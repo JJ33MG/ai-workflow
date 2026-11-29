@@ -51,7 +51,7 @@ export const LAUNCH: LaunchItem[] = [
   { id: "j-discovercars", stage: "soft", owner: "jarne", status: "done", title: "Aanmelden bij DiscoverCars (autoverhuur)", detail: "Klaar (26 nov): partner-ID routify33 staat in Railway. 'Compare cars' op elke trip gaat nu naar DiscoverCars met jouw ID.",
     link: "https://www.discovercars.com/affiliate",
     doneWhen: partner("discovercars") },
-  { id: "j-gyg", stage: "soft", owner: "jarne", status: "todo", title: "Aanmelden bij GetYourGuide Partner", detail: "Ga naar https://partner.getyourguide.com/en-us/signup (gratis). Website: https://roamgem.com. Na goedkeuring: in het Partner Portal staat je partner_id; stuur het aan Claude.",
+  { id: "j-gyg", stage: "soft", owner: "jarne", status: "done", title: "GetYourGuide Partner", detail: "Klaar (29 nov): partner_id QYLALAR staat in RoamGem (live en preview); elke activiteit via GetYourGuide levert commissie op. Zet nog de twee-stapsverificatie aan in het GetYourGuide-portaal, anders kun je straks niet meer inloggen.",
     link: "https://partner.getyourguide.com/en-us/signup",
     steps: ["Maak een partneraccount met de RoamGem-preview als website.", "Zet je partner-ID in Railway als GETYOURGUIDE_AFFILIATE_ID."],
     doneWhen: partner("getyourguide") },
