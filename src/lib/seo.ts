@@ -10,6 +10,13 @@ export const SEARCH_PATTERNS = [
   "funny coffee mug for <recipient> ('funny coffee mugs for coworkers', 'funny coffee mugs for men', 'funny coffee mugs christmas')",
   "retirement gift for <recipient> ('retirement gift for coworker', 'retirement gifts for nurses', 'retirement gift for dad')",
   "Buyers type the job name, then 'gift(s)', then recipient or product. They never type our slogan.",
+  // Illustrated collections (mountains, ocean, dogs and cats; the shop's direction since 29 Nov):
+  "<style> <subject> <product> ('retro sunset mountain shirt', 'vintage wave hoodie', 'minimalist pine tree tote bag')",
+  "<interest> <product> for women / for men ('hiking sweatshirt for women', 'surf hoodie men', 'dog mom shirt')",
+  "<interest> lover gift / gift for <interest person> ('mountain lover gift', 'gift for hiker', 'beach lover gift', 'dog dad gift')",
+  "<aesthetic> <product> ('granola girl sweatshirt', 'coastal cowgirl tee', 'cottagecore tote', 'outdoorsy crewneck')",
+  "For these, start the title with what it is and what is on it (e.g. 'Retro Mountain Sunset T-Shirt'), then who it is for, then the occasion.",
+  "One long phrase a buyer would really type beats five short generic words: 'retro mountain sunset shirt hiking gift' ranks, 'shirt' never will.",
 ];
 
 const TITLE_MAX = 140;

@@ -221,12 +221,13 @@ export async function renderPrintFile(
     const IN = dpi;
     if (width >= height * 0.9) {
       // Hoodie: the area is wider than tall and the pouch pocket sits below it. Top 1 in below the area's
-      // top edge, at most 11 in wide and 7.5 in tall, so it ends well above the pocket.
-      return placeContent(art, width, height, Math.min(width * 0.78, 11 * IN), Math.min(height * 0.62, 7.5 * IN), Math.round(1 * IN));
+      // top edge, at most 7.5 in tall so it ends well above the pocket. Since 29 Nov wider (up to 92% of the
+      // area and 12 in): wide designs looked small in Etsy's search results.
+      return placeContent(art, width, height, Math.min(width * 0.92, 12 * IN), Math.min(height * 0.62, 7.5 * IN), Math.round(1 * IN));
     }
     // T-shirt and sweater: a tall area that starts near the collar. Top 2.5 in down (about 3.5 in below the
     // collar, where printed shirts put it), up to 11.5 in wide and 9 in tall.
-    return placeContent(art, width, height, Math.min(width * 0.9, 11.5 * IN), Math.min(height * 0.56, 9 * IN), Math.round(2.5 * IN));
+    return placeContent(art, width, height, Math.min(width * 0.94, 12.5 * IN), Math.min(height * 0.62, 11 * IN), Math.round(2.5 * IN));
   }
   // A round ornament: a square inside the circle is 71% of its width; keep a margin inside that.
   if (layout === "round") return placeContent(art, width, height, width * 0.64, height * 0.64, "center");
