@@ -75,3 +75,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("noodknop in Telegram", () => {
     expect((await getSetting<{ on: boolean }>("copytrade.live"))?.on).toBe(false);
   });
 });
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("geld terugstorten", () => {
+  it("/terugstorten asks for approval first and refuses a wrong address", async () => {
+    const { db } = await import("../src/db.js");
+    const { handleCommand } = await import("../src/commands.js");
+    expect(await handleCommand("terugstorten", ["niet-een-adres"])).toMatch(/geen geldig Solana-adres/);
+    await db.approval.deleteMany({ where: { kind: "copytrade_withdraw" } });
+    expect(await handleCommand("terugstorten", ["So11111111111111111111111111111111111111112"])).toMatch(/keur het terugstorten goed/);
+    const a = await db.approval.findFirstOrThrow({ where: { kind: "copytrade_withdraw" } });
+    expect(a.status).toBe("pending");
+    expect(a.payload).toEqual({ to: "So11111111111111111111111111111111111111112" });
+  });
+});

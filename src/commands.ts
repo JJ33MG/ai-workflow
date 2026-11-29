@@ -5,7 +5,7 @@ import { decide, decideAll } from "./lib/approvals.js";
 import { approvalButtons, notify } from "./lib/telegram.js";
 import { decideIdea, ideaFeedback } from "./lib/ideaVotes.js";
 import { enqueue } from "./lib/tasks.js";
-import { stopLive } from "./agents/copytradeLive.js";
+import { requestWithdraw, stopLive } from "./agents/copytradeLive.js";
 
 const HELP = [
   "/status — agents en de cijfers van vandaag",
@@ -19,6 +19,7 @@ const HELP = [
   "/idee <onderwerp> — Scout denkt erover na en geeft 3 ideeën",
   "/waarom <reden> — vertel Scout waarom je je laatste idee koos of afwees",
   "/stoptrading — noodknop: de copy-trader koopt meteen niets meer met echt geld",
+  "/terugstorten <adres> — al het geld van de copy-trade-wallet naar jouw eigen Solana-adres (na jouw akkoord)",
 ].join("\n");
 
 /** Telegram commands. Replies are plain text. */
@@ -68,6 +69,8 @@ export async function handleCommand(command: string, args: string[]): Promise<st
       await enqueue(agentId, type);
       return `In de wachtrij gezet: ${agentId}:${type}`;
     }
+    case "terugstorten":
+      return requestWithdraw(args[0] ?? "");
     case "stoptrading":
       // Noodknop: directly, not through the task queue, so it works even when the queue is busy.
       return stopLive();

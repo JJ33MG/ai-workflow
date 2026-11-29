@@ -1,6 +1,6 @@
 // Live copy-trade wallet on Solana: swaps through Jupiter (free API), signed by a key that only lives in Railway
 // (COPYTRADE_WALLET_KEY). Holds only the small amount Jarne puts on it. Nothing here runs unless live mode is on.
-import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 import bs58 from "bs58";
 
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
@@ -96,4 +96,20 @@ export async function closeEmptyAccounts(conn: Conn, wallet: Keypair, mint: stri
   const signature = await conn.sendRawTransaction(tx.serialize());
   await conn.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
   return ixs.length;
+}
+
+/** Sends all SOL except the network fee to `to` (Jarne's own address). Returns the signature. */
+export async function sendAllSol(conn: Conn, wallet: Keypair, to: string): Promise<{ signature: string; lamports: number }> {
+  const dest = new PublicKey(to); // throws on an invalid address
+  const balance = await conn.getBalance(wallet.publicKey);
+  const lamports = balance - 10_000; // fee for one signature is 5,000 lamports; keep a margin
+  if (lamports <= 0) throw new Error("De wallet is leeg.");
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
+  const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight }).add(
+    SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: dest, lamports }),
+  );
+  tx.sign(wallet);
+  const signature = await conn.sendRawTransaction(tx.serialize());
+  await conn.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+  return { signature, lamports };
 }

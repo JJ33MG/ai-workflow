@@ -165,3 +165,31 @@ export async function liveCatchUp(exec: LiveExec): Promise<number> {
   const closed = await db.copyPosition.findMany({ where: { id: { in: open.map((o) => o.paperPositionId) }, closedAt: { not: null } }, select: { id: true } });
   return liveClose(closed.map((c) => c.id), exec);
 }
+
+export const WITHDRAW_KIND = "copytrade_withdraw";
+
+/** Asks Jarne to confirm sending everything back to his own address (live stops first). */
+export async function requestWithdraw(to: string): Promise<string> {
+  try {
+    new (await import("@solana/web3.js")).PublicKey(to);
+  } catch {
+    return "Dat is geen geldig Solana-adres. Gebruik: /terugstorten <jouw Solana-adres>";
+  }
+  await requestApproval({
+    agentId: "copytrade",
+    kind: WITHDRAW_KIND,
+    title: "Alles terugstorten van de copy-trade-wallet",
+    details: `Live stopt, en alle SOL gaat naar: ${to}\nKijk het adres goed na: een verkeerd adres is je geld kwijt. Tokens die nog open staan, verkoopt de Brain eerst als hun papieren trade sluit.`,
+    payload: { to },
+  });
+  return "Gevraagd: keur het terugstorten goed in het bericht hierboven.";
+}
+
+registerApprovalExecutor(WITHDRAW_KIND, async (p) => {
+  await stopLive();
+  if (config.dryRun) return "DRY_RUN: niets verstuurd.";
+  const secret = await walletSecret();
+  if (!secret) return "Er is geen wallet.";
+  const r = await sol.sendAllSol(sol.connection(), sol.loadWallet(secret), String(p.to));
+  return `Teruggestort: ${(r.lamports / 1e9).toFixed(4)} SOL. https://solscan.io/tx/${r.signature}`;
+});
