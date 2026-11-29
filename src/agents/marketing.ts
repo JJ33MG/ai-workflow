@@ -613,7 +613,8 @@ export const marketingAgent: AgentDefinition = {
   description:
     "Maakt per bedrijf een eigen marketingstrategie, voert kleine experimenten uit, meet ze en neemt over wat werkt naar de andere bedrijven.",
   dependsOn: ["database", "claude"],
-  chatTasks: ["marketing_review", "measure_plays", "pinterest_pins", "meta_posts"],
+  // pinterest_pins and meta_posts left out (29 Nov): every post needs Jarne's approval on Telegram first.
+  chatTasks: ["marketing_review", "measure_plays"],
   taskInfo: {
     marketing_review: "Per bedrijf de cijfers bekijken, de strategie bijwerken en nieuwe marketingacties kiezen (elke maandag)",
     run_play: "Een marketingactie uitvoeren: titels en tags vernieuwen of de Etsy-agent op niches richten (gratis)",
