@@ -210,6 +210,7 @@ export async function estimateCosts(input: {
 export interface OrderStatus {
   id: number;
   status: string;
+  costs?: { total: string; currency: string };
   shipments: { carrier: string; service: string; tracking_number: string; tracking_url: string; shipped_at: number }[];
 }
 

@@ -187,3 +187,21 @@ export function priceExit(strategy: string, entryPrice: number, price: number): 
   if (change <= SMART.stopLoss + 1e-9) return `stop-loss (${SMART.stopLoss * 100}%)`;
   return null;
 }
+
+/**
+ * The go-live rule, fixed in advance (29 Nov) so day 21 is not decided on luck: at least 100 closed trades,
+ * still a profit when costs are 5% each way instead of 3%, and a better return than holding SOL.
+ */
+export const DECISION = { minClosed: 100, stressCost: 0.05 };
+export function decide(closed: { stakeEur: number; entryPrice: number; exitPrice: number | null }[], solPct: number | null) {
+  const done = closed.filter((p) => p.exitPrice != null);
+  const raw = done.map((p) => ({ stake: p.stakeEur, buy: p.entryPrice / (1 + COST), sell: p.exitPrice! / (1 - COST) }));
+  const pnl5 = raw.reduce((s, r) => s + r.stake * ((r.sell * (1 - DECISION.stressCost)) / (r.buy * (1 + DECISION.stressCost)) - 1), 0);
+  const pnl3 = done.reduce((s, p) => s + pnlEur(p, p.exitPrice!), 0);
+  const pct = done.length ? pnl3 / done.reduce((s, p) => s + p.stakeEur, 0) : 0;
+  const reasons: string[] = [];
+  if (solPct != null && pct <= solPct) reasons.push(`niet beter dan SOL vasthouden (${(pct * 100).toFixed(1)}% tegen ${(solPct * 100).toFixed(1)}%)`);
+  if (done.length < DECISION.minClosed) reasons.push(`pas ${done.length} van ${DECISION.minClosed} trades gesloten`);
+  if (pnl5 <= 0) reasons.push("verlies als de kosten 5% zijn");
+  return { pass: reasons.length === 0, closed: done.length, pnl5, pct, reasons };
+}

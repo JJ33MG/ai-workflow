@@ -31,6 +31,8 @@ type Effort = "low" | "medium" | "high";
 interface AskOptions {
   agentId: string;
   purpose: string; // stored on the cost row
+  /** For a paying customer's order: still recorded, but never blocked by the daily budget. */
+  essential?: boolean;
   system: string;
   /** Defaults to CLAUDE_MODEL. Bulk work (e.g. drawing book pages) can use a cheaper model. */
   model?: string;
@@ -76,7 +78,7 @@ async function track(agentId: string, purpose: string, response: Anthropic.Messa
 
 /** Plain text answer. Enforces the daily budget and records the cost. */
 export async function askText(opts: AskOptions): Promise<string> {
-  await assertApiBudget();
+  if (!opts.essential) await assertApiBudget();
   const params = {
     model: opts.model ?? config.claude.model,
     max_tokens: opts.maxTokens ?? 16000,
@@ -95,7 +97,7 @@ export async function askText(opts: AskOptions): Promise<string> {
 
 /** Structured answer validated against a zod schema. */
 export async function askJson<S extends z.ZodType>(opts: AskOptions & { schema: S }): Promise<z.infer<S>> {
-  await assertApiBudget();
+  if (!opts.essential) await assertApiBudget();
   const response = await getClient().messages.parse({
     model: opts.model ?? config.claude.model,
     max_tokens: opts.maxTokens ?? 16000,

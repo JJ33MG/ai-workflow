@@ -19,6 +19,7 @@ import {
   pnlEur,
   smartSignal,
   priceExit,
+  decide,
   SMART,
   type BoardRow,
   type StrategyId,
@@ -198,7 +199,9 @@ export async function buildReport(deps: { now?: Date; solPrice?: () => Promise<n
   const dayNr = Math.floor((Date.parse(dayOf(now)) - Date.parse(start.day)) / 86_400_000) + 1;
   const since = new Date(now.getTime() - 24 * 3600_000);
   const positions = await db.copyPosition.findMany();
-  const lines: string[] = [`📈 Copy-trade op papier: dag ${dayNr} van ${TEST_DAYS}`, ""];
+  const solNow = start.solPrice ? await (deps.solPrice ?? solPriceNow)().catch(() => null) : null;
+  const solNowPct = solNow && start.solPrice ? solNow / start.solPrice - 1 : null;
+  const lines: string[] = [`📈 Copy-trade op papier: dag ${dayNr} van ${TEST_DAYS}`, "Live gaan mag pas bij: 100+ gesloten trades, winst ook met 5% kosten, en beter dan SOL.", ""];
 
   for (const s of STRATEGIES) {
     const r = summarize(positions, s.id, now);
@@ -210,10 +213,11 @@ export async function buildReport(deps: { now?: Date; solPrice?: () => Promise<n
         `${r.winRate != null ? `, ${Math.round(r.winRate * 100)}% winnend` : ""}`,
     );
     if (r.best) lines.push(`  beste: ${r.best.token} van ${r.best.handle} ${eur(r.best.eur)}${r.worst ? ` · slechtste: ${r.worst.token} ${eur(r.worst.eur)}` : ""}`);
+    const dec = decide(positions.filter((p) => p.strategy === s.id), solNowPct);
+    lines.push(`  klaar voor live: ${dec.pass ? "ja ✓" : `nee (${dec.reasons.join("; ")})`}`);
   }
 
-  const sol = start.solPrice ? await (deps.solPrice ?? solPriceNow)().catch(() => null) : null;
-  lines.push("", sol && start.solPrice ? `SOL vasthouden: ${pct(sol / start.solPrice - 1)} sinds de start` : "SOL vasthouden: nog geen vergelijking");
+  lines.push("", solNowPct != null ? `SOL vasthouden: ${pct(solNowPct)} sinds de start` : "SOL vasthouden: nog geen vergelijking");
 
   const today = await db.copyAlert.findMany({ where: { receivedAt: { gte: since }, note: { startsWith: "gekocht" } }, orderBy: { receivedAt: "asc" }, take: 8 });
   const sold = await db.copyPosition.findMany({ where: { closedAt: { gte: since } }, orderBy: { closedAt: "asc" } });
@@ -294,12 +298,15 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
   const start = (await getSetting<Start>(START_KEY)) ?? { day: dayOf(now), solPrice: null };
   const dayNr = Math.floor((Date.parse(dayOf(now)) - Date.parse(start.day)) / 86_400_000) + 1;
   const positions = await db.copyPosition.findMany({ orderBy: { openedAt: "desc" } });
+  const sol = start.solPrice ? await solPriceNow().catch(() => null) : null;
+  const solPct = sol && start.solPrice ? sol / start.solPrice - 1 : null;
   const strategies = STRATEGIES.map((st) => {
     const r = summarize(positions, st.id, now);
     const n = positions.filter((p) => p.strategy === st.id).length;
     const total = r.realizedEur + r.unrealizedEur;
     return { id: st.id, label: st.label, trades: n, open: r.open, totalEur: total, pct: n ? total / (n * STAKE_EUR) : null, winRate: r.winRate,
-             best: r.best && { token: r.best.token, handle: r.best.handle, eur: r.best.eur }, worst: r.worst && { token: r.worst.token, handle: r.worst.handle, eur: r.worst.eur } };
+             best: r.best && { token: r.best.token, handle: r.best.handle, eur: r.best.eur }, worst: r.worst && { token: r.worst.token, handle: r.worst.handle, eur: r.worst.eur },
+             decision: decide(positions.filter((p) => p.strategy === st.id), solPct) };
   });
   const recent = positions.slice(0, 40).map((p) => ({
     strategy: p.strategy, handle: p.handle, token: p.token, chain: p.chain, openedAt: p.openedAt, closedAt: p.closedAt, exitReason: p.exitReason,
@@ -324,7 +331,6 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
   });
   const unrealized = openValued.reduce((s2, o) => s2 + (o.eur ?? 0), 0);
   const sorted = [...w.closed].sort((a, b) => b.eur - a.eur);
-  const sol = start.solPrice ? await solPriceNow().catch(() => null) : null;
 
   const data = {
     day: dayNr, days: TEST_DAYS, startedOn: start.day,
@@ -337,7 +343,7 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
       best: sorted.slice(0, 3).map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),
       worst: sorted.slice(-3).reverse().map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),
     },
-    solPct: sol && start.solPrice ? sol / start.solPrice - 1 : null,
+    solPct,
   };
   if (!deps.now) reportCache = { at: Date.now(), data };
   return data;

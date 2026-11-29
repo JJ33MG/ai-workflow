@@ -19,6 +19,9 @@ export interface BriefingData {
   approvals: { id: string; title: string; amount?: string }[];
   /** The latest numbers the Routify agent read from the app; null until it has run once. */
   routify: RoutifyStats | null;
+  /** Revenue watchdog (29 Nov review): days since the last sale (or since the first cost), and what they cost. */
+  daysWithoutRevenue?: number;
+  costSinceRevenueCents?: number;
 }
 
 const sumEur = (rows: { amountCents: number; currency: string }[]) =>
@@ -86,6 +89,7 @@ export async function collectBriefingData(now = new Date()): Promise<BriefingDat
     opportunities,
     approvals,
     routify: await getSetting<RoutifyStats>("routify.stats"),
+    ...(await revenueWatch(now)),
   };
 }
 
@@ -93,6 +97,14 @@ export async function collectBriefingData(now = new Date()): Promise<BriefingDat
 export function focusInput(d: BriefingData): string {
   const money = (m: { yesterday: number; monthToDate: number }) => ({ yesterday: formatEur(m.yesterday), monthToDate: formatEur(m.monthToDate) });
   return JSON.stringify({ ...d, revenue: money(d.revenue), costs: money(d.costs) });
+}
+
+async function revenueWatch(now: Date) {
+  const lastSale = await db.sale.findFirst({ orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
+  const since = lastSale?.occurredAt ?? (await db.cost.findFirst({ orderBy: { occurredAt: "asc" }, select: { occurredAt: true } }))?.occurredAt;
+  if (!since) return {};
+  const costs = await db.cost.findMany({ where: { occurredAt: { gte: since } }, select: { amountCents: true, currency: true } });
+  return { daysWithoutRevenue: Math.floor((now.getTime() - since.getTime()) / 86_400_000), costSinceRevenueCents: sumEur(costs) };
 }
 
 export function formatBriefing(d: BriefingData, focus?: string): string {
@@ -105,6 +117,7 @@ export function formatBriefing(d: BriefingData, focus?: string): string {
     `Omzet: ${formatEur(d.revenue.yesterday)} gisteren · ${formatEur(d.revenue.monthToDate)} deze maand`,
     `Kosten: ${formatEur(d.costs.yesterday)} gisteren · ${formatEur(d.costs.monthToDate)} deze maand`,
     `Netto deze maand: ${formatEur(net)} — ${pct}% van €10.000`,
+    ...(d.daysWithoutRevenue ? [`⏱️ ${d.daysWithoutRevenue} dagen zonder omzet; die kostten ${formatEur(d.costSinceRevenueCents ?? d.costs.monthToDate)}.`] : []),
     ...(d.routify ? ["", "🚗 RoamGem", routifyLine(d.routify)] : []),
     "",
     "🤖 Agents (laatste 24 uur)",

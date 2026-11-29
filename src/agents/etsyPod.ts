@@ -1662,18 +1662,21 @@ async function syncSales(_payload: Record<string, unknown>, { log, taskId }: Tas
       where: { source_externalId: { source: "etsy", externalId: String(r.receipt_id) } },
     });
     if (exists) continue;
-    await db.sale.create({
-      data: {
-        agentId: ID,
-        source: "etsy",
-        externalId: String(r.receipt_id),
-        amountCents: etsy.moneyToCents(r.grandtotal),
-        currency: r.grandtotal.currency_code,
-        occurredAt: new Date(r.create_timestamp * 1000),
-        data: r as unknown as object,
-      },
-    });
-    await enqueue(ID, "fulfil_receipt", { receiptId: String(r.receipt_id) });
+    // Sale and fulfil task in one transaction: a restart in between must not leave a sale without an order.
+    await db.$transaction([
+      db.sale.create({
+        data: {
+          agentId: ID,
+          source: "etsy",
+          externalId: String(r.receipt_id),
+          amountCents: etsy.moneyToCents(r.grandtotal),
+          currency: r.grandtotal.currency_code,
+          occurredAt: new Date(r.create_timestamp * 1000),
+          data: r as unknown as object,
+        },
+      }),
+      db.task.create({ data: { agentId: ID, type: "fulfil_receipt", payload: { receiptId: String(r.receipt_id) } } }),
+    ]);
     newSales++;
   }
   await setSetting(RECEIPTS_CURSOR, cursor);
@@ -1740,6 +1743,7 @@ async function personalPrintFile(item: OrderItem, receiptId: string, approvedTex
     const verdict = await askJson({
       agentId: ID,
       purpose: "pod_name_check",
+      essential: true, // a paid order must not wait for tomorrow's budget
       model: config.kdp.reviewModel,
       effort: "low",
       maxTokens: 300,
@@ -1799,7 +1803,15 @@ async function fulfilReceipt(payload: Record<string, unknown>, { log, taskId }: 
     return { dryRun: true };
   }
 
-  const order = await printful.createDraftOrder({
+  // Safe to re-run: if a try already created the order (and the reply got lost), do not send it twice.
+  // An error here throws, so the task is retried later rather than risking a second order.
+  const existingOrder = await printful.getOrderByExternalId(`etsy-${receiptId}`);
+  const reuse = existingOrder?.status === "draft" && existingOrder.costs ? { id: existingOrder.id, status: existingOrder.status, costs: existingOrder.costs } : null;
+  if (existingOrder && !reuse) {
+    await log.info(`Printful-bestelling etsy-${receiptId} bestond al (${existingOrder.status}); niet opnieuw geplaatst`, undefined, taskId);
+    return { alreadyOrdered: true };
+  }
+  const order = reuse ?? await printful.createDraftOrder({
     externalId: `etsy-${receiptId}`,
     recipient: {
       name: r.name,

@@ -16,8 +16,8 @@ export interface ScheduleEntry {
 export const SCHEDULE: ScheduleEntry[] = [
   { cron: "0 7 * * *", agentId: "ceo", type: "briefing", label: "Dagelijks om 07:00", staleAfterMin: 26 * 60 },
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },
-  { cron: "0 10 * * *", agentId: "etsy-pod", type: "create_listings", label: "Dagelijks om 10:00", staleAfterMin: 26 * 60 },
-  { cron: "0 11 * * *", agentId: "etsy-digital", type: "create_digital", label: "Dagelijks om 11:00", staleAfterMin: 26 * 60 },
+  // create_listings (10:00) and create_digital (11:00) paused since 29 Nov (review): 130 listings, 0 visits from Etsy search,
+  // 0 sales. More listings is not the problem; they come back once the shop sells. Start one by hand in chat if needed.
   { cron: "30 12 * * *", agentId: "etsy-pod", type: "maintenance", label: "Dagelijks om 12:30", staleAfterMin: 26 * 60 },
   { cron: "15 * * * *", agentId: "etsy-pod", type: "sync_sales", label: "Elk uur om :15", staleAfterMin: 130 },
   { cron: "30 * * * *", agentId: "etsy-pod", type: "sync_shipments", label: "Elk uur om :30", staleAfterMin: 130 },
@@ -26,7 +26,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "0 13 * * *", agentId: "ebay", type: "ebay_list", label: "Dagelijks om 13:00", staleAfterMin: 26 * 60 },
   { cron: "20 * * * *", agentId: "ebay", type: "ebay_orders", label: "Elk uur om :20", staleAfterMin: 130 },
   { cron: "40 * * * *", agentId: "ebay", type: "ebay_shipments", label: "Elk uur om :40", staleAfterMin: 130 },
-  { cron: "0 8 * * *", agentId: "scout", type: "daily_ideas", label: "Dagelijks om 08:00", staleAfterMin: 26 * 60 },
+  { cron: "0 8 * * 1", agentId: "scout", type: "daily_ideas", label: "Maandag om 08:00 (sinds 29 nov wekelijks)", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 9 * * 0", agentId: "scout", type: "weekly_review", label: "Elke zondag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },

@@ -191,3 +191,14 @@ describe("CEO focus input", () => {
     expect(input).not.toContain("8136");
   });
 });
+
+describe("revenue watchdog in the briefing", () => {
+  it("says how many days without revenue and what that cost", () => {
+    const d = {
+      date: "zondag", revenue: { yesterday: 0, monthToDate: 0 }, costs: { yesterday: 303, monthToDate: 8553 },
+      agents: [], incidents: [], opportunities: [], approvals: [], routify: null, daysWithoutRevenue: 29,
+    };
+    expect(formatBriefing(d)).toContain("⏱️ 29 dagen zonder omzet; die kostten €85,53.");
+    expect(formatBriefing({ ...d, daysWithoutRevenue: 0 })).not.toContain("zonder omzet");
+  });
+});

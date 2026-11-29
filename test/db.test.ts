@@ -259,6 +259,11 @@ describe.skipIf(!url)("with database", async () => {
   it("blocks Claude calls once the daily budget is spent", async () => {
     await db.cost.create({ data: { agentId: "ceo", category: "claude_api", amountCents: 100_000, currency: "EUR" } });
     await expect(assertApiBudget()).rejects.toBeInstanceOf(BudgetExceededError);
+    // A paying customer's order is not held back by the budget (it fails later only because tests have no API key).
+    const { askText } = await import("../src/lib/claude.js");
+    const essential = askText({ agentId: "etsy-pod", purpose: "t", system: "s", prompt: "p", essential: true });
+    await expect(essential).rejects.not.toBeInstanceOf(BudgetExceededError);
+    await expect(askText({ agentId: "etsy-pod", purpose: "t", system: "s", prompt: "p" })).rejects.toBeInstanceOf(BudgetExceededError);
   });
   it("marketing: niche focus feeds the shared brain, and an SEO play is measured and judged", async () => {
     const log = { info: async () => {}, warn: async () => {}, error: async () => {} };

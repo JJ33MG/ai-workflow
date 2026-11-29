@@ -40,7 +40,9 @@ const app = express();
 app.use(express.json({ limit: "30mb" }));
 
 function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  const given = req.header("authorization")?.replace(/^Bearer /, "") ?? String(req.query.token ?? "");
+  // ?token= only for the OAuth start pages opened in a browser; everywhere else it would end up in history and logs.
+  const fromUrl = req.path.startsWith("/auth/") ? String(req.query.token ?? "") : "";
+  const given = req.header("authorization")?.replace(/^Bearer /, "") ?? fromUrl;
   const expected = config.adminToken;
   const ok =
     expected.length > 0 &&

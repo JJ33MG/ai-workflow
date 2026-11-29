@@ -155,3 +155,17 @@ describe("smart formula: confluence of good traders on a safe coin", () => {
     expect(priceExit("top10", entry, 5)).toBeNull();
   });
 });
+
+describe("the decision rule for going live (fixed in advance, 29 Nov)", () => {
+  it("passes only with 100+ closed trades, profit even at 5% costs, and beating SOL", async () => {
+    const { decide, buyPrice, sellPrice } = await import("../src/lib/copytrade.js");
+    const pos = (raw: number, n: number) => Array.from({ length: n }, () => ({ stakeEur: 10, entryPrice: buyPrice(1), exitPrice: sellPrice(raw) }));
+    expect(decide(pos(1.2, 120), 0.05)).toMatchObject({ pass: true, closed: 120 });
+    const few = decide(pos(1.2, 40), 0.05);
+    expect(few.pass).toBe(false);
+    expect(few.reasons).toContain("pas 40 van 100 trades gesloten");
+    // +8% raw: profit at 3% costs, loss at 5% costs (1.08 * 0.95 / 1.05 < 1)
+    expect(decide(pos(1.08, 120), 0).reasons).toContain("verlies als de kosten 5% zijn");
+    expect(decide(pos(1.2, 120), 0.5).reasons[0]).toMatch(/SOL/);
+  });
+});

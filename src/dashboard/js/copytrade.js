@@ -13,14 +13,15 @@ export function copyTradeBody(r) {
     h("p", { class: "muted" }, `Gestart op ${r.startedOn}. ${r.feed.total} trades uit de FOMO-feed ontvangen (${r.feed.last24h} in 24 uur). Elke papieren trade is €10, met 3% kosten bij kopen en bij verkopen. Er gaat geen echt geld in.`),
     h("h3", {}, "Strategieën"),
     table(
-      ["Strategie", "Trades", "Open", "Resultaat", "Rendement", "Winnend", "Beste", "Slechtste"],
+      ["Strategie", "Trades", "Open", "Resultaat", "Rendement", "Winnend", "Beste", "Slechtste", "Klaar voor live?"],
       r.strategies.map((s) =>
         h("tr", {}, h("td", {}, s.label), h("td", {}, String(s.trades)), h("td", {}, String(s.open)), h("td", {}, signedEur(s.totalEur)), h("td", {}, pctTxt(s.pct)),
           h("td", {}, s.winRate == null ? "–" : `${Math.round(s.winRate * 100)}%`), h("td", {}, s.best ? `${s.best.token} ${signedEur(s.best.eur)}` : "–"),
-          h("td", {}, s.worst ? `${s.worst.token} ${signedEur(s.worst.eur)}` : "–")),
+          h("td", {}, s.worst ? `${s.worst.token} ${signedEur(s.worst.eur)}` : "–"),
+          h("td", { title: s.decision.reasons.join("; ") }, s.decision.pass ? "ja ✓" : `nee: ${s.decision.reasons[0] ?? ""}`)),
       ),
     ),
-    h("p", { class: "muted" }, `Ter vergelijking: SOL vasthouden sinds de start ${pctTxt(r.solPct)}.`),
+    h("p", { class: "muted" }, `Ter vergelijking: SOL vasthouden sinds de start ${pctTxt(r.solPct)}. Live gaan mag pas bij minstens 100 gesloten trades, winst ook met 5% kosten, en beter dan SOL (afgesproken op 29 nov).`),
     h("h3", {}, "Wat als we álle trades hadden gekopieerd?"),
     h("p", {}, `${w.trades} trades van €10 (samen €${w.stakedEur}): ${w.closed} verkocht, ${w.open} nog open. Resultaat: ${signedEur(w.totalEur)} ` +
       `(${signedEur(w.realizedEur)} gerealiseerd, ${signedEur(w.unrealizedEur)} op papier voor de open trades).` +
