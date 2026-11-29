@@ -55,6 +55,16 @@ export async function importEtsyStats(files: Attachment[], note: string): Promis
   for (const fact of stats.facts) {
     await db.knowledge.create({ data: { agentId: "marketing", kind: "etsy_stats", title: fact.slice(0, 120), body: `${fact} (Etsy-cijfers van ${stats.period}, geüpload ${saved.uploadedAt.slice(0, 10)})`, tags: ["etsy", "stats", "ads"], score: 3 } });
   }
+  // Ads spend counts as a cost (29 Nov review: the dashboard's costs left Etsy Ads out). One row per day, safe to re-upload.
+  for (const f of files) {
+    if (!/csv|text/i.test(f.type) && !f.name.toLowerCase().endsWith(".csv")) continue;
+    for (const r of adsSpendRows(Buffer.from(f.data, "base64").toString("utf8"))) {
+      const note = `Etsy Ads ${r.day}`;
+      const existing = await db.cost.findFirst({ where: { category: "etsy_ads", note } });
+      if (existing) await db.cost.update({ where: { id: existing.id }, data: { amountCents: r.cents, currency: r.currency } });
+      else await db.cost.create({ data: { agentId: "marketing", category: "etsy_ads", amountCents: r.cents, currency: r.currency, note, occurredAt: new Date(`${r.day}T12:00:00Z`) } });
+    }
+  }
   await enqueue("marketing", "marketing_review", { instructions: `Nieuwe Etsy-cijfers van Jarne (${stats.period}). Pas de strategie hierop aan: ${stats.facts.join(" ")}` });
   return saved;
 }
@@ -64,4 +74,28 @@ export async function latestStatsBrief(): Promise<string> {
   const s = await getSetting<EtsyStats>(STATS_KEY);
   if (!s) return "Jarne has not uploaded Etsy Stats or Ads numbers yet.";
   return `Jarne's latest Etsy Stats/Ads upload (${s.period}, uploaded ${s.uploadedAt.slice(0, 10)}): ${JSON.stringify({ visits: s.visits, orders: s.orders, sources: s.sources, ads: s.ads, facts: s.facts })}`;
+}
+
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mrt: 3, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, dec: 12 };
+
+/** Daily spend from an Etsy Ads CSV export (Dutch or English); empty for any other file. */
+export function adsSpendRows(csv: string): { day: string; cents: number; currency: string }[] {
+  const lines = csv.trim().split(/\r?\n/);
+  const head = (lines[0] ?? "").split(",");
+  const col = head.findIndex((h) => /^(uitgaven|spend)/i.test(h.trim()));
+  if (col < 0) return [];
+  const currency = head[col].match(/\(([A-Z]{3})\)/)?.[1] ?? "USD";
+  const out: { day: string; cents: number; currency: string }[] = [];
+  for (const line of lines.slice(1)) {
+    const cells = line.split(",");
+    const cents = Math.round(Number(cells[col]) * 100);
+    const words = (cells[0] ?? "").toLowerCase().replace(/\./g, "").split(/\s+/);
+    const num = words.filter((w) => /^\d+$/.test(w));
+    const month = words.map((w) => MONTHS[w.slice(0, 3)]).find(Boolean);
+    const day = num.find((n) => n.length <= 2);
+    const year = num.find((n) => n.length === 4);
+    if (!(cents > 0) || !month || !day || !year) continue;
+    out.push({ day: `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`, cents, currency });
+  }
+  return out;
 }
