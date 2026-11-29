@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Agency Brain</title>
     <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -27,21 +29,25 @@
         </div>
         <div id="side-status" class="side-status"></div>
         <nav class="nav" aria-label="Onderdelen">
+          <div class="nav-group">Vandaag</div>
           <button data-section="map" aria-current="true">Het brein</button>
           <button data-section="overview">Overzicht</button>
-          <button data-section="businesses">Bedrijven</button>
           <button data-section="todo">Mijn to-do <span id="todo-count" class="count" hidden></span></button>
+          <div class="nav-group">Bedrijven</div>
+          <button data-section="businesses">Alle bedrijven</button>
           <button data-section="routify">RoamGem</button>
           <button data-section="copytrade">Copy-trade</button>
           <button data-section="ideas">Ideeën</button>
+          <div class="nav-group">Beheer</div>
           <button data-section="agents">Agents</button>
           <button data-section="chat">Chat</button>
           <button data-section="problems">Problemen <span id="problem-count" class="count" hidden></span></button>
-          <button data-section="plan">Bouwplan</button>
+          <button data-section="activity">Activiteit</button>
+          <button data-section="brain">Geheugen</button>
+          <div class="nav-group">Uitleg</div>
           <button data-section="handbook">Handleiding</button>
           <button data-section="guide">Oplossingen</button>
-          <button data-section="brain">Geheugen</button>
-          <button data-section="activity">Activiteit</button>
+          <button data-section="plan">Bouwplan</button>
         </nav>
         <div class="side-foot">
           <span id="updated" class="muted"></span>

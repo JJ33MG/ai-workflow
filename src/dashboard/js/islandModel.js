@@ -1,0 +1,59 @@
+// Turns the dashboard data into what the island shows: per building its state, label and window light,
+// who walks the paths, and the totals above the map. No DOM here, so it is tested on its own.
+
+const LIGHT = { live: "warm", manual: "warm", test: "blue", warn: "amber", error: "red" };
+const lightOf = (state) => LIGHT[state] ?? "off";
+const FAILING = new Set(["failing", "blocked"]);
+
+// Which agent walks to which building, and which agent's failure turns a building red.
+const AGENT_OF = { jij: "ceo", roamgem: "routify", etsy: "etsy-pod", ebay: "ebay", copy: "copytrade" };
+
+export function islandModel(d) {
+  const node = (id) => d.brain?.nodes?.find((n) => n.id === id)?.status;
+  const biz = (id) => d.businesses?.find((b) => b.id === id);
+  const agent = (id) => d.agents?.find((a) => a.id === id);
+  const steps = (d.routify?.items ?? []).filter((i) => i.owner === "jarne" && i.status !== "done");
+  const todo = {};
+  for (const s of steps) todo[s.business] = (todo[s.business] ?? 0) + 1;
+  const approvals = d.approvals?.length ?? 0;
+
+  const make = (state, label, detail = "") => ({ state, label, detail, light: lightOf(state) });
+  const fromNode = (id, fallback) => {
+    const s = node(id);
+    return s ? make(s.state, s.label, s.detail) : make(fallback, "Onbekend");
+  };
+
+  const b = {};
+  b.hall = fromNode("brain", "off");
+  b.jij = approvals
+    ? make("warn", `${approvals} ${approvals === 1 ? "beslissing" : "beslissingen"}`, "Er wachten beslissingen op jou in Overzicht en op Telegram.")
+    : make("live", `${steps.length} ${steps.length === 1 ? "stap" : "stappen"} open`, "Alles wat alleen jij kunt doen staat in Mijn to-do.");
+  b.roamgem = fromNode("biz:roadgem", "test");
+  b.etsy = fromNode("biz:etsy-pod", "test");
+  b.sticks = fromNode("biz:cartoon-content", "planned");
+  if (["planned", "off", "parked"].includes(b.sticks.state)) b.sticks.label = "In opbouw";
+
+  const ebaySteps = todo.ebay ?? 0;
+  b.ebay = ebaySteps
+    ? { ...make("warn", "Wacht op eBay", `${ebaySteps} ${ebaySteps === 1 ? "stap" : "stappen"} voor jou in Mijn to-do.`), gateClosed: true }
+    : { ...make("live", "Live", "De eBay-agent zet producten online."), gateClosed: false };
+
+  const ct = biz("copy-trade");
+  b.copy = ct?.stage === "earning" ? make("live", "Live", "Handelt met echt geld.") : make("test", "Op papier", "Volgt de toptraders met nepgeld; het rapport komt elke avond om 20:00.");
+
+  for (const [k, id] of Object.entries(AGENT_OF)) {
+    const a = agent(id);
+    if (a && FAILING.has(a.health) && b[k]) b[k] = { ...b[k], ...make("error", "Probleem", a.reason ?? "De agent faalt. Bekijk Problemen.") };
+  }
+
+  const walkers = Object.entries(AGENT_OF)
+    .filter(([, id]) => ["ok", "running"].includes(agent(id)?.health))
+    .map(([k]) => k);
+
+  return {
+    buildings: b,
+    walkers,
+    todo,
+    stats: { revenueMonth: d.money?.revenueMonth ?? 0, costsMonth: d.money?.costsMonth ?? 0, openSteps: steps.length, approvals },
+  };
+}

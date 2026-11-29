@@ -1,7 +1,9 @@
-// The brain map: every part of the company as one picture. Nodes are coloured by their
-// live status (always paired with an icon and a word); click one to see what it is,
-// how it works, whether it's live and what Jarne needs to do.
-import { $, act, empty, fill, h, openSection, state } from "./core.js";
+// The brain map: the company as a pixel island (island.js), fed by live data (islandModel.js).
+// Click a building for what it is, its numbers and what Jarne needs to do; the list below covers
+// every agent and connection with the same explanation panel.
+import { act, empty, eur, fill, h, openSection, state } from "./core.js";
+import { buildIsland } from "./island.js";
+import { islandModel } from "./islandModel.js";
 import { openChat } from "./chat.js";
 import { openBusiness } from "./businesses.js";
 
@@ -27,112 +29,23 @@ export const STATE_HELP = {
   parked: "Bewust stilgezet.",
 };
 
-// Positions on a 1200 × 760 canvas: businesses and their websites on the left,
-// the brain and agents in the middle, system services on the right, plans at the bottom.
-const POS = {
-  you: [600, 60],
-  brain: [600, 340],
-  "agent:etsy-pod": [400, 220],
-  "agent:kdp-coloring": [400, 470],
-  "agent:ceo": [800, 220],
-  "agent:debug": [800, 470],
-  "agent:marketing": [600, 560],
-  "biz:etsy-pod": [195, 220],
-  "biz:kdp-coloring": [195, 470],
-  "svc:etsy": [112, 90],
-  "svc:pinterest": [400, 95],
-  "svc:meta": [812, 95],
-  "svc:printful": [112, 345],
-  "svc:kdp": [112, 600],
-  "svc:telegram": [1088, 90],
-  "svc:claude": [1088, 270],
-  "svc:database": [1088, 420],
-  "svc:server": [1088, 570],
-  "biz:dropshipping": [380, 690],
-  "biz:cartoon-content": [600, 690],
-  "biz:roadgem": [820, 690],
+let selected = "hall"; // a building key, or a node id picked from the list below the map
+let raf = 0;
+let island = null;
+
+// What each building on the island stands for, and where its buttons go.
+const BUILDING = {
+  hall: { name: "Het stadhuis", kind: "Het brein", node: "brain", go: [["Bekijk agents", () => openSection("agents")]] },
+  jij: { name: "Jij", kind: "Eigenaar", node: "you", go: [["Naar mijn to-do", () => openSection("todo")], ["Beslissingen", () => openSection("overview")]] },
+  roamgem: { name: "RoamGem", kind: "Bedrijf", node: "biz:roadgem", biz: "roadgem", todo: "roamgem", go: [["Lanceerplan", () => openSection("routify")]] },
+  etsy: { name: "Etsy-winkel", kind: "Bedrijf", node: "biz:etsy-pod", biz: "etsy-pod", todo: "etsy" },
+  ebay: { name: "eBay", kind: "Bedrijf", todo: "ebay", go: [["Naar mijn to-do", () => openSection("todo")]],
+    explain: { what: "Dezelfde producten als de Etsy-winkel, ook op eBay. Printful drukt en verstuurt.", how: ["De eBay-agent kiest de beste producten en zet ze online.", "eBay moet eerst het magazijn in de VS toestaan; daarvoor staat een mailtje klaar.", "Bestellingen gaan vanzelf naar Printful."] } },
+  copy: { name: "Copy-trade", kind: "Bedrijf", biz: "copy-trade", todo: "copytrade", go: [["Trades en rapporten", () => openSection("copytrade")]],
+    explain: { what: "Volgt de beste traders van FOMO en koopt en verkoopt mee: eerst op papier, daarna met een klein bedrag.", how: ["Elke aankoop en verkoop van de toptraders komt binnen en wordt geprijsd.", "Vijf strategieën lopen naast elkaar; om 20:00 komt het rapport op Telegram.", "Live alleen na jouw akkoord, met harde limieten en de noodknop /stoptrading."] } },
+  sticks: { name: "The Sticks", kind: "Bedrijf", node: "biz:cartoon-content", todo: "sticks" },
 };
-const W = 196;
-const H = 68;
-const SVGNS = "http://www.w3.org/2000/svg";
-
-let selected = "brain";
-let highlight = null; // a state to emphasise, from the summary chips
-
-function s(tag, attrs = {}, text) {
-  const el = document.createElementNS(SVGNS, tag);
-  for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, v);
-  if (text != null) el.textContent = text;
-  return el;
-}
-
-const RANK = { error: 0, warn: 1, off: 2, planned: 2, parked: 2, manual: 3, test: 4, live: 5 };
-
-function edgeTone(a, b) {
-  const worst = RANK[a.status.state] < RANK[b.status.state] ? a.status.state : b.status.state;
-  return { tone: NODE_STATE[worst].tone, dashed: ["off", "planned", "parked"].includes(worst), flowing: ["live", "test", "manual"].includes(worst) };
-}
-
-function drawMap(d) {
-  const nodes = new Map(d.brain.nodes.map((n) => [n.id, n]));
-  const svg = s("svg", { viewBox: "0 0 1200 760", class: "map", role: "group", "aria-label": "Kaart van het bedrijf" });
-
-  // Faint zone labels so the layout explains itself.
-  [
-    [150, 30, "Bedrijven en hun websites"],
-    [600, 165, ""],
-    [1090, 30, "Systeem"],
-    [600, 630, "Later"],
-  ].forEach(([x, y, t]) => t && svg.append(s("text", { x, y, class: "zone", "text-anchor": "middle" }, t)));
-
-  for (const [a, b] of d.brain.edges) {
-    const na = nodes.get(a);
-    const nb = nodes.get(b);
-    if (!na || !nb || !POS[a] || !POS[b]) continue;
-    const { tone, dashed, flowing } = edgeTone(na, nb);
-    const dim = highlight && na.status.state !== highlight && nb.status.state !== highlight;
-    svg.append(
-      s("line", {
-        x1: POS[a][0],
-        y1: POS[a][1],
-        x2: POS[b][0],
-        y2: POS[b][1],
-        class: `edge tone-${tone} ${dashed ? "dashed" : ""} ${flowing ? "flow" : ""} ${dim ? "dim" : ""}`,
-      }),
-    );
-  }
-
-  for (const n of d.brain.nodes) {
-    const p = POS[n.id];
-    if (!p) continue;
-    const meta = NODE_STATE[n.status.state] ?? NODE_STATE.off;
-    const dim = highlight && n.status.state !== highlight;
-    const g = s("g", {
-      class: `node kind-${n.kind} tone-${meta.tone} ${n.id === selected ? "selected" : ""} ${dim ? "dim" : ""} ${["planned", "parked"].includes(n.status.state) ? "later" : ""}`,
-      transform: `translate(${p[0]},${p[1]})`,
-      tabindex: "0",
-      role: "button",
-      "aria-label": `${n.label}: ${n.status.label}`,
-      "aria-pressed": String(n.id === selected),
-    });
-    if (n.kind === "brain") {
-      g.append(s("circle", { r: 86, class: "brain-halo" }));
-      g.append(s("circle", { r: 72, class: "card" }));
-      g.append(s("text", { y: -6, class: "label big", "text-anchor": "middle" }, n.label));
-      g.append(s("text", { y: 22, class: "sub", "text-anchor": "middle" }, `${meta.icon} ${n.status.label}`));
-    } else {
-      g.append(s("rect", { x: -W / 2, y: -H / 2, width: W, height: H, rx: 12, class: "card" }));
-      g.append(s("rect", { x: -W / 2, y: -H / 2, width: 6, height: H, rx: 3, class: "stripe" }));
-      g.append(s("text", { x: -W / 2 + 16, y: -6, class: "label" }, n.label));
-      g.append(s("text", { x: -W / 2 + 16, y: 18, class: "sub" }, `${meta.icon} ${n.status.label}`));
-    }
-    const pick = () => select(n.id);
-    g.addEventListener("click", pick);
-    g.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick()));
-    svg.append(g);
-  }
-  return svg;
-}
+const LIGHT_LABEL = { warm: "Licht aan: live", blue: "Blauw: test", amber: "Oranje: wacht", red: "Rood: probleem", off: "Donker: nog niet gestart" };
 
 function select(id) {
   selected = id;
@@ -140,31 +53,87 @@ function select(id) {
   document.getElementById("map-panel")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
-function summary(d) {
-  const counts = {};
-  for (const n of d.brain.nodes) if (n.kind !== "you") counts[n.status.state] = (counts[n.status.state] ?? 0) + 1;
-  const order = ["live", "manual", "test", "warn", "error", "off", "planned", "parked"];
+function islandView(d, model) {
+  island = buildIsland(model);
+  const world = h("div", { class: "world" }, island.canvas);
+  island.canvas.setAttribute("role", "img");
+  island.canvas.setAttribute("aria-label", "Het eiland: het stadhuis in het midden, elk bedrijf als gebouw met paden naar het stadhuis.");
+  for (const [k, [x, y]] of Object.entries(island.anchors)) {
+    const b = model.buildings[k];
+    world.append(
+      h(
+        "button",
+        {
+          class: `isle-tag light-${b.light} ${island.above.has(k) ? "up" : ""}`,
+          style: `left:${(x / island.W) * 100}%;top:${(y / island.H) * 100}%`,
+          "aria-pressed": String(selected === k),
+          title: `${BUILDING[k].name}: ${b.label}`,
+          onclick: () => select(k),
+        },
+        h("i", { "aria-hidden": "true" }),
+        k === "hall" ? "Stadhuis" : BUILDING[k].name,
+      ),
+    );
+  }
+  startLoop();
+  return world;
+}
+
+function startLoop() {
+  cancelAnimationFrame(raf);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tick = (t) => {
+    if (!island?.canvas.isConnected) return;
+    if (island.canvas.offsetParent !== null) island.frame(t);
+    if (!still) raf = requestAnimationFrame(tick);
+  };
+  if (still) island.frame(0);
+  raf = requestAnimationFrame(tick);
+}
+
+function buildingPanel(d, model, k) {
+  const def = BUILDING[k], b = model.buildings[k];
+  const n = def.node ? d.brain.nodes.find((x) => x.id === def.node) : null;
+  const ex = def.explain ?? n?.explain;
+  const biz = def.biz ? d.businesses.find((x) => x.id === def.biz) : null;
+  const steps = def.todo ? model.todo[def.todo] ?? 0 : k === "jij" ? model.stats.openSteps : 0;
+  const facts = [];
+  if (biz) {
+    facts.push(["Omzet deze maand", eur(biz.revenueMonth ?? 0)], ["Kosten deze maand", eur(biz.costsMonth ?? 0)]);
+    const live = biz.products?.byStatus?.active;
+    if (live) facts.push(["Producten live", String(live)]);
+  }
+  if (steps) facts.push(["Voor jou", `${steps} ${steps === 1 ? "stap" : "stappen"} in Mijn to-do`]);
+  if (k === "jij" && model.stats.approvals) facts.push(["Beslissingen", String(model.stats.approvals)]);
+  return h(
+    "aside",
+    { class: "panel map-panel", id: "map-panel", "aria-live": "polite" },
+    h("div", { class: "kind" }, def.kind),
+    h("h2", { class: "flush" }, def.name),
+    h("div", { class: `isle-state light-${b.light}` }, h("i", { "aria-hidden": "true" }), h("strong", {}, b.label), b.detail && h("span", {}, ` · ${b.detail}`)),
+    ex && h("p", { class: "what" }, ex.what),
+    facts.length > 0 && h("dl", { class: "isle-facts" }, facts.flatMap(([a, v]) => [h("dt", {}, a), h("dd", {}, v)])),
+    ex && h("h3", {}, "Hoe het samenwerkt"),
+    ex && h("ol", { class: "how" }, ex.how.map((x) => h("li", {}, x))),
+    h(
+      "div",
+      { class: "actions" },
+      biz && h("button", { class: "btn btn-sm", onclick: () => openBusiness(biz.id) }, "Bekijk bedrijf"),
+      (def.go ?? []).map(([label, f], i) => h("button", { class: `btn btn-sm ${i === 0 ? "btn-primary" : ""}`, onclick: f }, label)),
+    ),
+  );
+}
+
+function stats(model) {
+  const s = model.stats;
+  const tile = (value, label, cls = "") => h("div", { class: `isle-stat ${cls}` }, h("b", {}, value), label);
   return h(
     "div",
-    { class: "state-chips", role: "group", "aria-label": "Status van alle onderdelen" },
-    order
-      .filter((k) => counts[k])
-      .map((k) =>
-        h(
-          "button",
-          {
-            class: `state-chip tone-${NODE_STATE[k].tone}`,
-            "aria-pressed": String(highlight === k),
-            title: STATE_HELP[k],
-            onclick: () => {
-              highlight = highlight === k ? null : k;
-              renderBrainMap(state.data);
-            },
-          },
-          h("span", { class: "chip-icon", "aria-hidden": "true" }, NODE_STATE[k].icon),
-          `${counts[k]} ${NODE_STATE[k].label.toLowerCase()}`,
-        ),
-      ),
+    { class: "isle-stats" },
+    tile(eur(s.revenueMonth), "omzet deze maand"),
+    tile(eur(s.costsMonth), "kosten deze maand"),
+    tile(String(s.openSteps), "stappen voor jou", s.openSteps ? "warn" : ""),
+    tile(String(s.approvals), s.approvals === 1 ? "beslissing wacht" : "beslissingen wachten", s.approvals ? "warn" : ""),
   );
 }
 
@@ -269,7 +238,8 @@ export function renderBrainMap(d) {
     fill("map", empty("Laden…"));
     return;
   }
-  const liveCount = d.brain.nodes.filter((n) => n.status.state === "live").length;
+  const model = islandModel(d);
+  const isBuilding = Object.hasOwn(BUILDING, selected);
   fill(
     "map",
     h(
@@ -278,17 +248,12 @@ export function renderBrainMap(d) {
       h(
         "div",
         {},
-        h("h1", { class: "flush" }, "Het brein van je bedrijf"),
-        h(
-          "p",
-          { class: "muted flush" },
-          `Elk blok is een onderdeel van je bedrijf, elke lijn een verbinding. De kleur, het teken en het woord tonen de echte status. ${liveCount} onderdelen zijn nu live. Klik op een blok voor uitleg.`,
-        ),
+        h("h1", { class: "flush" }, "Het brein"),
+        h("p", { class: "muted flush" }, "Je bedrijf als eiland. Het stadhuis is het brein, elk gebouw een bedrijf, de paden zijn hoe alles samenwerkt. Het licht in de ramen is de echte status; de poppetjes zijn agents die nu werken. Klik op een naam voor uitleg."),
       ),
-      summary(d),
     ),
-    h("div", { class: "map-wrap" }, h("div", { class: "panel map-canvas" }, drawMap(d)), panel(d)),
-    h("details", { class: "panel legend-box" }, h("summary", {}, "Wat betekenen de kleuren?"), h("dl", { class: "legend-list" }, Object.entries(NODE_STATE).flatMap(([k, m]) => [h("dt", { class: `tone-${m.tone}` }, h("span", { class: "chip-icon" }, m.icon), m.label), h("dd", {}, STATE_HELP[k])]))),
-    h("div", { class: "panel map-list-panel" }, h("h2", {}, "Alle onderdelen"), listView(d)),
+    stats(model),
+    h("div", { class: "map-wrap" }, h("div", {}, islandView(d, model), h("div", { class: "isle-legend" }, Object.entries(LIGHT_LABEL).map(([k, t]) => h("span", { class: `light-${k}` }, h("i", { "aria-hidden": "true" }), t)))), isBuilding ? buildingPanel(d, model, selected) : panel(d)),
+    h("div", { class: "panel map-list-panel" }, h("h2", {}, "Alle onderdelen: agents en koppelingen"), listView(d)),
   );
 }
