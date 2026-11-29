@@ -33,7 +33,7 @@ import { designsDir } from "./lib/design.js";
 import { enqueue, enqueueOnce, requeueInterrupted } from "./lib/tasks.js";
 import { notify, startCommandPolling } from "./lib/telegram.js";
 import { startScheduler } from "./scheduler.js";
-import { copyTradeReport, startCopyFeed } from "./agents/copytrade.js";
+import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 
 const app = express();
 // Large enough for a screenshot or a PDF sent to an agent in chat.
@@ -72,6 +72,19 @@ app.get("/api/dashboard", requireAdmin, async (_req, res) => {
 
 app.get("/api/copytrade", requireAdmin, async (_req, res) => {
   res.json(await copyTradeReport());
+});
+
+app.get("/api/copytrade/reports", requireAdmin, async (_req, res) => {
+  res.json(await listReports());
+});
+
+app.get("/api/copytrade/reports/:id", requireAdmin, async (req, res) => {
+  const r = await db.copyReport.findUnique({ where: { id: String(req.params.id) } });
+  if (!r) {
+    res.status(404).json({ error: "No such report" });
+    return;
+  }
+  res.json(r);
 });
 
 app.get("/api/businesses/:id", requireAdmin, async (req, res) => {

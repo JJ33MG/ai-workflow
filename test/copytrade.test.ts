@@ -116,3 +116,42 @@ describe("what if we had copied every trade", () => {
     expect(r.winRate).toBeCloseTo(0.5);
   });
 });
+
+describe("smart formula: confluence of good traders on a safe coin", () => {
+  it("counts as good: profit on both boards and at least 20 trades in 30 days", async () => {
+    const { followedBy } = await import("../src/lib/copytrade.js");
+    const b = [
+      { window: "30d" as const, rank: 1, userId: "a", handle: "a", pnlUsd: 9000, trades: 40 },
+      { window: "30d" as const, rank: 2, userId: "b", handle: "b", pnlUsd: 8000, trades: 5 },
+      { window: "30d" as const, rank: 3, userId: "c", handle: "c", pnlUsd: 7000, trades: 25 },
+      { window: "7d" as const, rank: 1, userId: "a", handle: "a", pnlUsd: 100, trades: 9 },
+      { window: "7d" as const, rank: 2, userId: "b", handle: "b", pnlUsd: 100, trades: 2 },
+      { window: "7d" as const, rank: 3, userId: "c", handle: "c", pnlUsd: -10, trades: 3 },
+    ];
+    expect(followedBy(b).smart).toEqual(["a"]);
+  });
+
+  it("buys only when 2+ good traders bought it within 6 hours, the coin is a day old with liquidity, and it has not run up 30%", async () => {
+    const { smartSignal } = await import("../src/lib/copytrade.js");
+    const now = new Date("2026-11-29T12:00:00Z");
+    const ago = (h: number) => new Date(now.getTime() - h * 3600_000);
+    const base = { good: ["a", "b", "c"], now, priceUsd: 1.1, liquidityUsd: 300_000, ageHours: 48 };
+    const buys = [{ userId: "a", priceUsd: 1.0, receivedAt: ago(2) }, { userId: "b", priceUsd: 1.05, receivedAt: ago(1) }];
+    expect(smartSignal({ ...base, buys })).toEqual({ ok: true, confluence: 2, reason: "2 goede traders binnen 6 uur" });
+    expect(smartSignal({ ...base, buys: [buys[0]] }).ok).toBe(false);
+    expect(smartSignal({ ...base, buys: [buys[0], { ...buys[1], receivedAt: ago(7) }] }).ok).toBe(false);
+    expect(smartSignal({ ...base, buys: [buys[0], { ...buys[1], userId: "x" }] }).ok).toBe(false);
+    expect(smartSignal({ ...base, buys, ageHours: 5 }).reason).toMatch(/jonger dan een dag/);
+    expect(smartSignal({ ...base, buys, liquidityUsd: 40_000 }).reason).toMatch(/liquiditeit/);
+    expect(smartSignal({ ...base, buys, priceUsd: 1.4 }).reason).toMatch(/al \+40% gestegen/);
+  });
+
+  it("takes profit at +40% and cuts the loss at -20% (on the price, before costs)", async () => {
+    const { priceExit } = await import("../src/lib/copytrade.js");
+    const entry = 1.03; // bought at 1.00 plus 3% costs
+    expect(priceExit("smart", entry, 1.39)).toBeNull();
+    expect(priceExit("smart", entry, 1.41)).toBe("winst genomen (+40%)");
+    expect(priceExit("smart", entry, 0.79)).toBe("stop-loss (-20%)");
+    expect(priceExit("top10", entry, 5)).toBeNull();
+  });
+});

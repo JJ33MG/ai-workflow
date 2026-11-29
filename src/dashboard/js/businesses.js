@@ -1,6 +1,7 @@
 import { moneyChart } from "./charts.js";
 import { AGENT_LABEL, STAGE, act, notStarted, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
 import { openChat } from "./chat.js";
+import { copyTradeBody } from "./copytrade.js";
 import { targetLabel } from "./overview.js";
 
 /** Product states as shown on the dashboard. */
@@ -273,47 +274,11 @@ function costLine(byCategory) {
 }
 
 /** Routify's own numbers (users, trips, Plus, affiliate clicks), read daily by the Routify agent. */
-const signedEur = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${eur(Math.abs(x) * 100)}`);
-const pctTxt = (x) => (x == null ? "–" : `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1).replace(".", ",")}%`);
-
-/** Copy-trade paper test: each strategy, the latest paper trades, and "what if we had copied every trade". */
+/** The copy-trade panel on the business page; the full view (with reports) is the Copy-trade tab. */
 function copyTradePanel(b) {
   if (b.id !== "copy-trade") return null;
   const panel = h("div", { class: "panel" }, h("h2", {}, "Copy-trade op papier"), empty("Laden…"));
-  api("/api/copytrade")
-    .then((r) => {
-      const w = r.whatIfAll;
-      panel.replaceChildren(
-        h("h2", {}, `Copy-trade op papier · dag ${r.day} van ${r.days}`),
-        h("p", { class: "muted" }, `Gestart op ${r.startedOn}. ${r.feed.total} trades uit de FOMO-feed ontvangen (${r.feed.last24h} in 24 uur). Elke papieren trade is €10, met 3% kosten bij kopen en bij verkopen. Er gaat geen echt geld in.`),
-        h("h3", {}, "Strategieën"),
-        table(
-          ["Strategie", "Trades", "Open", "Resultaat", "Rendement", "Winnend", "Beste", "Slechtste"],
-          r.strategies.map((s) =>
-            h("tr", {}, h("td", {}, s.label), h("td", {}, String(s.trades)), h("td", {}, String(s.open)), h("td", {}, signedEur(s.totalEur)), h("td", {}, pctTxt(s.pct)),
-              h("td", {}, s.winRate == null ? "–" : `${Math.round(s.winRate * 100)}%`), h("td", {}, s.best ? `${s.best.token} ${signedEur(s.best.eur)}` : "–"),
-              h("td", {}, s.worst ? `${s.worst.token} ${signedEur(s.worst.eur)}` : "–")),
-          ),
-        ),
-        h("p", { class: "muted" }, `Ter vergelijking: SOL vasthouden sinds de start ${pctTxt(r.solPct)}.`),
-        h("h3", {}, "Wat als we álle trades hadden gekopieerd?"),
-        h("p", {}, `${w.trades} trades van €10 (samen €${w.stakedEur}): ${w.closed} verkocht, ${w.open} nog open. Resultaat: ${signedEur(w.totalEur)} ` +
-          `(${signedEur(w.realizedEur)} gerealiseerd, ${signedEur(w.unrealizedEur)} op papier voor de open trades).` +
-          (w.winRate == null ? "" : ` ${Math.round(w.winRate * 100)}% van de verkochte trades was winst.`) + (w.unpriced ? ` ${w.unpriced} open trades konden niet geprijsd worden.` : "")),
-        w.best.length ? h("p", { class: "muted" }, `Beste: ${w.best.map((x) => `${x.token} van ${x.handle} ${signedEur(x.eur)}`).join(" · ")}. Slechtste: ${w.worst.map((x) => `${x.token} van ${x.handle} ${signedEur(x.eur)}`).join(" · ")}.`) : null,
-        h("h3", {}, "Laatste papieren trades"),
-        r.recent.length
-          ? table(
-              ["Wanneer", "Trader", "Coin", "Strategie", "Status", "Resultaat"],
-              r.recent.map((p) =>
-                h("tr", {}, h("td", {}, ago(p.openedAt)), h("td", {}, p.handle), h("td", {}, `${p.token} (${p.chain})`), h("td", {}, p.strategy),
-                  h("td", {}, p.closedAt ? `verkocht (${p.exitReason})` : "open"), h("td", {}, signedEur(p.eur))),
-              ),
-            )
-          : empty("Nog geen papieren trades: de gevolgde traders hebben nog niets gekocht."),
-      );
-    })
-    .catch((e) => panel.replaceChildren(h("h2", {}, "Copy-trade op papier"), empty(`Kon de cijfers niet laden: ${e.message}`)));
+  api("/api/copytrade").then((r) => panel.replaceChildren(...copyTradeBody(r))).catch((e) => panel.replaceChildren(h("h2", {}, "Copy-trade op papier"), empty(`Kon de cijfers niet laden: ${e.message}`)));
   return panel;
 }
 

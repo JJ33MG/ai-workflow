@@ -11,6 +11,7 @@ import { initStatsUpload, renderStatsUpload } from "./js/stats.js";
 import { renderOverview } from "./js/overview.js";
 import { renderPlan } from "./js/plan.js";
 import { renderRoutify } from "./js/routify.js";
+import { renderCopyTrade } from "./js/copytrade.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
 
 const TOKEN_KEY = "agency-brain-token";
@@ -52,6 +53,7 @@ function render() {
   renderOverview(d);
   renderPlan(d);
   renderRoutify(d);
+  renderCopyTrade();
   renderIdeas(d);
   renderStatsUpload(d);
   renderHandbook(d);

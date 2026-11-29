@@ -17,6 +17,9 @@ import {
   timeExit,
   whatIfAll,
   pnlEur,
+  smartSignal,
+  priceExit,
+  SMART,
   type BoardRow,
   type StrategyId,
 } from "../lib/copytrade.js";
@@ -42,7 +45,7 @@ async function solPriceNow(): Promise<number | null> {
 /** Who each strategy follows, from the newest leaderboard snapshot. */
 async function followed(): Promise<Record<StrategyId, string[]>> {
   const latest = await db.copyTrader.findFirst({ orderBy: { day: "desc" }, select: { day: true } });
-  if (!latest) return { top10: [], top50: [], steady: [], steady_safe: [] };
+  if (!latest) return { top10: [], top50: [], steady: [], steady_safe: [], smart: [] };
   const rows = await db.copyTrader.findMany({ where: { day: latest.day } });
   return followedBy(rows.map((r) => ({ ...r, window: r.window as BoardRow["window"] })));
 }
@@ -106,6 +109,18 @@ export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date
     let opened = 0;
     const skipped: string[] = [];
     for (const s of strategies) {
+      if (s.id === "smart") {
+        const since = new Date(now.getTime() - SMART.windowHours * 3600_000);
+        const earlier = await db.copyAlert.findMany({
+          where: { tokenAddress: t.tokenAddress, side: "buy", receivedAt: { gte: since }, NOT: { eventId: t.eventId } },
+          select: { userId: true, priceUsd: true, receivedAt: true },
+        });
+        const sig = smartSignal({ good: f.smart, buys: [...earlier, { userId: t.userId, priceUsd: price.priceUsd, receivedAt: now }], now,
+          priceUsd: price.priceUsd, liquidityUsd: price.liquidityUsd, ageHours: price.ageHours ?? null });
+        if (!sig.ok) { skipped.push(`smart: ${sig.reason}`); continue; }
+        const already = await db.copyPosition.findFirst({ where: { strategy: "smart", tokenAddress: t.tokenAddress, closedAt: null } });
+        if (already) { skipped.push("smart: zit er al in"); continue; }
+      }
       if (price.liquidityUsd < s.minLiquidityUsd) {
         skipped.push(`${s.id}: te weinig liquiditeit`);
         continue;
@@ -163,7 +178,7 @@ export async function markOpen(deps: { prices?: PriceFn; now?: Date } = {}) {
     if (price == null) unpriced++;
     else marked++;
     const last = price ?? p.lastPrice;
-    const why = timeExit(p.strategy as StrategyId, p.openedAt, now);
+    const why = timeExit(p.strategy as StrategyId, p.openedAt, now) ?? (price != null ? priceExit(p.strategy, p.entryPrice, price) : null);
     await db.copyPosition.update({
       where: { id: p.id },
       data: {
@@ -257,10 +272,16 @@ const defaultAssess = (facts: string) =>
     prompt: facts,
   });
 
-export async function sendReport() {
-  const text = await buildReport();
+export async function sendReport(deps: Parameters<typeof buildReport>[0] = {}) {
+  const text = await buildReport(deps);
+  await db.copyReport.create({ data: { day: dayOf(deps.now ?? new Date()), text } });
   await notify(text);
   return { sent: true, health: text.split("\n").find((l) => l.startsWith("Gezondheid")) ?? "" };
+}
+
+/** The stored evening reports, newest first (text left out: download one by id). */
+export async function listReports() {
+  return db.copyReport.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, day: true, createdAt: true } });
 }
 
 let reportCache: { at: number; data: unknown } | null = null;

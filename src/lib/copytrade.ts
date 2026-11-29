@@ -6,7 +6,7 @@ export const COST = 0.03;
 export const STAKE_EUR = 10;
 export const TEST_DAYS = 21;
 
-export type StrategyId = "top10" | "top50" | "steady" | "steady_safe";
+export type StrategyId = "top10" | "top50" | "steady" | "steady_safe" | "smart";
 
 export interface Strategy {
   id: StrategyId;
@@ -21,6 +21,7 @@ export const STRATEGIES: Strategy[] = [
   { id: "top50", label: "Top 50 van de maand", minLiquidityUsd: 0, maxHoldMin: null },
   { id: "steady", label: "Stabiele winnaars", minLiquidityUsd: 0, maxHoldMin: null },
   { id: "steady_safe", label: "Stabiel + grote coins, max 4 uur", minLiquidityUsd: 250_000, maxHoldMin: 4 * 60 },
+  { id: "smart", label: "Slimme formule: 2+ goede traders, veilige coin", minLiquidityUsd: 100_000, maxHoldMin: 48 * 60 },
 ];
 
 const MAX_DAYS = 7;
@@ -43,7 +44,9 @@ export function followedBy(board: BoardRow[]): Record<StrategyId, string[]> {
     .sort((a, b) => b.pnlUsd - a.pnlUsd)
     .slice(0, 40)
     .map((r) => r.userId);
-  return { top10: month.slice(0, 10).map((r) => r.userId), top50: month.slice(0, 50).map((r) => r.userId), steady, steady_safe: steady };
+  // Good traders for the smart formula: profit on both boards and enough trades to not be one lucky shot.
+  const smart = month.filter((r) => r.pnlUsd > 0 && r.trades >= 20 && weekWinners.has(r.userId)).map((r) => r.userId);
+  return { top10: month.slice(0, 10).map((r) => r.userId), top50: month.slice(0, 50).map((r) => r.userId), steady, steady_safe: steady, smart };
 }
 
 export const buyPrice = (price: number) => price * (1 + COST);
@@ -149,4 +152,38 @@ export function whatIfAll(alerts: FeedAlert[]) {
     realizedEur: closed.reduce((s, c) => s + c.eur, 0),
     winRate: closed.length ? closed.filter((c) => c.eur > 0).length / closed.length : null,
   };
+}
+
+export const SMART = { windowHours: 6, minTraders: 2, minAgeHours: 24, minLiquidityUsd: 100_000, maxRunUp: 0.3, takeProfit: 0.4, stopLoss: -0.2 };
+
+/** The smart formula's buy decision for one coin, from the recent buys of that coin in the feed. */
+export function smartSignal(o: {
+  good: string[];
+  buys: { userId: string; priceUsd: number | null; receivedAt: Date }[];
+  now: Date;
+  priceUsd: number;
+  liquidityUsd: number;
+  ageHours: number | null;
+}): { ok: boolean; confluence: number; reason: string } {
+  const good = new Set(o.good);
+  const recent = o.buys.filter((b) => good.has(b.userId) && o.now.getTime() - b.receivedAt.getTime() <= SMART.windowHours * 3600_000);
+  const traders = new Set(recent.map((b) => b.userId)).size;
+  const no = (reason: string) => ({ ok: false, confluence: traders, reason });
+  if (traders < SMART.minTraders) return no(`${traders} goede trader(s) binnen ${SMART.windowHours} uur`);
+  if (o.ageHours != null && o.ageHours < SMART.minAgeHours) return no("coin is jonger dan een dag");
+  if (o.liquidityUsd < SMART.minLiquidityUsd) return no("te weinig liquiditeit");
+  const first = recent.filter((b) => b.priceUsd != null).sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime())[0];
+  if (first?.priceUsd && o.priceUsd / first.priceUsd - 1 > SMART.maxRunUp) {
+    return no(`al +${Math.round((o.priceUsd / first.priceUsd - 1) * 100)}% gestegen sinds de eerste goede koper`);
+  }
+  return { ok: true, confluence: traders, reason: `${traders} goede traders binnen ${SMART.windowHours} uur` };
+}
+
+/** Take-profit or stop-loss for strategies that use them, on the market price against the price paid before costs. */
+export function priceExit(strategy: string, entryPrice: number, price: number): string | null {
+  if (strategy !== "smart") return null;
+  const change = price / (entryPrice / (1 + COST)) - 1;
+  if (change >= SMART.takeProfit - 1e-9) return `winst genomen (+${SMART.takeProfit * 100}%)`;
+  if (change <= SMART.stopLoss + 1e-9) return `stop-loss (${SMART.stopLoss * 100}%)`;
+  return null;
 }

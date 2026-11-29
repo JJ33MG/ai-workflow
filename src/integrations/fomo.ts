@@ -27,7 +27,7 @@ export async function fetchBoard(window: "30d" | "7d", key: string, fetchImpl: t
     }));
 }
 
-export type Price = { priceUsd: number; liquidityUsd: number };
+export type Price = { priceUsd: number; liquidityUsd: number; ageHours?: number | null };
 
 /** Prices for up to 30 tokens on one DexScreener chain, keyed by lower-case address. Unknown tokens are absent. */
 export async function fetchPrices(dexChainId: string, addresses: string[], fetchImpl: typeof fetch = fetch): Promise<Map<string, Price>> {
@@ -37,14 +37,15 @@ export async function fetchPrices(dexChainId: string, addresses: string[], fetch
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`Prijzen ophalen bij DexScreener mislukt (HTTP ${res.status}).`);
-  const pairs = (await res.json().catch(() => [])) as { baseToken?: { address?: string }; priceUsd?: string; liquidity?: { usd?: number } }[];
+  const pairs = (await res.json().catch(() => [])) as { baseToken?: { address?: string }; priceUsd?: string; liquidity?: { usd?: number }; pairCreatedAt?: number }[];
   for (const p of Array.isArray(pairs) ? pairs : []) {
     const addr = p.baseToken?.address?.toLowerCase();
     const price = Number(p.priceUsd);
     const liq = Number(p.liquidity?.usd ?? 0);
     if (!addr || !(price > 0)) continue;
     const seen = out.get(addr);
-    if (!seen || liq > seen.liquidityUsd) out.set(addr, { priceUsd: price, liquidityUsd: liq });
+    const ageHours = typeof p.pairCreatedAt === "number" ? (Date.now() - p.pairCreatedAt) / 3600_000 : null;
+    if (!seen || liq > seen.liquidityUsd) out.set(addr, ageHours == null ? { priceUsd: price, liquidityUsd: liq } : { priceUsd: price, liquidityUsd: liq, ageHours });
   }
   return out;
 }

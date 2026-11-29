@@ -332,3 +332,13 @@ model CopyPosition {
   @@index([strategy, closedAt])
   @@index([userId, tokenAddress])
 }
+
+/// Copy-trade paper test: each evening report as sent on Telegram, downloadable from the dashboard.
+model CopyReport {
+  id        String   @id @default(cuid())
+  day       String // YYYY-MM-DD
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

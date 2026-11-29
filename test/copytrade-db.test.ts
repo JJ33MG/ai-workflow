@@ -6,7 +6,7 @@ if (url) process.env.DATABASE_URL = url;
 
 describe.skipIf(!url)("copy-trade paper test", async () => {
   const { db } = await import("../src/db.js");
-  const { onTrade, refreshBoard, markOpen, buildReport, copyTradeReport } = await import("../src/agents/copytrade.js");
+  const { onTrade, refreshBoard, markOpen, buildReport, copyTradeReport, sendReport, listReports } = await import("../src/agents/copytrade.js");
   type Price = { priceUsd: number; liquidityUsd: number };
 
   const trade = (o: Record<string, unknown> = {}) => ({
@@ -21,6 +21,7 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     await db.copyPosition.deleteMany();
     await db.copyAlert.deleteMany();
     await db.copyTrader.deleteMany();
+    await db.copyReport.deleteMany();
     await db.setting.deleteMany({ where: { key: "copytrade.start" } });
     // u1 is in the top 10 and steady; u2 only in the top 10.
     await refreshBoard({
@@ -115,5 +116,33 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     expect(r.recent).toHaveLength(4);
     expect(r.whatIfAll).toMatchObject({ trades: 2, closed: 1, open: 1, stakedEur: 20 });
     expect(r.whatIfAll.unrealizedEur).toBeCloseTo(10 * (3 * 0.97 / 1.03 - 1), 2); // the open BONK valued at today's price
+  });
+
+  it("smart formula: buys when a second good trader buys the same safe coin, and takes profit at +40%", async () => {
+    await refreshBoard({
+      board: async (w) => [
+        { window: w, rank: 1, userId: "u1", handle: "heat", pnlUsd: 300_000, trades: 50 },
+        { window: w, rank: 3, userId: "u3", handle: "pain", pnlUsd: 90_000, trades: 30 },
+      ],
+      solPrice: async () => 200,
+      now,
+    });
+    const safe = async (_c: string, addrs: string[]) => new Map(addrs.map((a) => [a.toLowerCase(), { priceUsd: 1, liquidityUsd: 500_000, ageHours: 72 }]));
+    await onTrade(trade(), { prices: safe, now });
+    expect(await db.copyPosition.count({ where: { strategy: "smart" } })).toBe(0);
+    await onTrade(trade({ userId: "u3", handle: "pain" }), { prices: safe, now: new Date(now.getTime() + 3600_000) });
+    expect(await db.copyPosition.count({ where: { strategy: "smart" } })).toBe(1);
+    await markOpen({ prices: async (_c, addrs) => new Map(addrs.map((a) => [a.toLowerCase(), { priceUsd: 1.5, liquidityUsd: 500_000 }])), now: new Date(now.getTime() + 2 * 3600_000) });
+    expect((await db.copyPosition.findFirst({ where: { strategy: "smart" } }))?.exitReason).toBe("winst genomen (+40%)");
+  });
+
+  it("keeps every evening report so the dashboard can list and download it", async () => {
+    await sendReport({ now: new Date("2026-11-29T19:00:00Z"), solPrice: async () => 200, assess: async () => "Nog te vroeg." });
+    const list = await listReports();
+    expect(list).toHaveLength(1);
+    expect(list[0].day).toBe("2026-11-29");
+    const row = await db.copyReport.findUnique({ where: { id: list[0].id } });
+    expect(row?.text).toContain("Copy-trade op papier");
+    expect(row?.text).toContain("Nog te vroeg.");
   });
 });
