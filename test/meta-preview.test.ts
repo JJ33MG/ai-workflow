@@ -21,7 +21,7 @@ vi.mock("../src/db.js", () => ({
   db: {
     socialPost: { findMany: async () => [], create: async () => { posted.push("db"); return {}; } },
     listing: { findMany: async () => [{ id: "L1", title: "Snowplow Hoodie", niche: "snowplow", tags: [], etsyListingId: "99" }] },
-    approval: { findFirst: async () => null, count: async () => 0, create: async () => ({ id: "a" }) },
+    approval: { findFirst: async () => null, count: async () => 0, create: async () => ({ id: "a" }), findMany: async () => [] },
   },
   getSetting: async () => null,
   setSetting: async () => {},

@@ -49,6 +49,9 @@ export async function requestApproval(input: {
   // Jarne, 27 Nov: an approval about listings first shows the products themselves, then the buttons.
   const listingIds = Array.isArray(input.payload?.listingIds) ? (input.payload!.listingIds as string[]) : [];
   if (listingIds.length) await notifyPhotos(await listingPhotos(listingIds)).catch(() => undefined);
+  // A post to approve shows the photo exactly as it would go out.
+  const photoUrl = typeof input.payload?.photoUrl === "string" ? input.payload.photoUrl : null;
+  if (photoUrl) await notifyPhotos([{ url: photoUrl, caption: input.title.slice(0, 200) }]).catch(() => undefined);
   await notify(`🟡 Jouw akkoord nodig${amount}: ${input.title}\n${input.details}`, approvalButtons(approval.id, input.kind));
   return approval;
 }

@@ -551,8 +551,10 @@ async function metaPosts(payload: Record<string, unknown>, { log, taskId }: Task
   const posted = await db.socialPost.findMany({ where: { platform: { in: wanted } }, select: { platform: true, refId: true } });
   const done = (platform: string, id: string) => posted.some((p) => p.platform === platform && p.refId === id);
   const count = Math.min(5, Math.max(1, Number(payload.count) || config.meta.postsPerDay));
+  const waiting = new Set((await db.approval.findMany({ where: { kind: "social_post", status: "pending" }, select: { payload: true } }))
+    .map((a) => (a.payload as { listingId?: string } | null)?.listingId));
   const candidates = (await db.listing.findMany({ where: { status: "active", etsyListingId: { not: null } }, orderBy: [{ favorites: "desc" }, { createdAt: "desc" }] }))
-    .filter((l) => wanted.some((w) => !done(w, l.id)))
+    .filter((l) => wanted.some((w) => !done(w, l.id)) && !waiting.has(l.id))
     .slice(0, count);
   if (!candidates.length) return { posted: 0, note: "alle live listings zijn al gedeeld" };
 
@@ -573,7 +575,7 @@ async function metaPosts(payload: Record<string, unknown>, { log, taskId }: Task
     ),
   });
 
-  let made = 0;
+  let asked = 0;
   const drafts: { title: string; imageUrl: string; link: string; facebook: string; instagram: string }[] = [];
   for (const l of candidates) {
     const text = posts.find((p) => p.listingId === l.id);
@@ -584,26 +586,49 @@ async function metaPosts(payload: Record<string, unknown>, { log, taskId }: Task
       drafts.push({ title: l.title, imageUrl, link, facebook: text.facebook, instagram: text.instagram });
       continue;
     }
-    for (const platform of wanted) {
-      if (done(platform, l.id)) continue;
-      try {
-        const externalId =
-          platform === "facebook" ? await meta.postToFacebook(c, imageUrl, text.facebook) : await meta.postToInstagram(c, imageUrl, text.instagram);
-        await db.socialPost.create({ data: { platform, businessId: "etsy-pod", refId: l.id, externalId, title: l.title, link } });
-        made++;
-      } catch (err) {
-        // One platform failing (e.g. Instagram refusing the photo's shape) must not stop the other.
-        await log.warn(`${platform} post mislukt voor ${l.title}: ${(err as Error).message}`, undefined, taskId);
-      }
-    }
+    // Rule (Jarne, 27 Nov): every post goes to him first with the photo, the captions and the platforms.
+    const todo = wanted.filter((w) => !done(w, l.id));
+    await requestApproval({
+      agentId: ID,
+      kind: "social_post",
+      title: `Post op ${todo.map((w) => (w === "facebook" ? "Facebook" : "Instagram")).join(" en ")}: ${l.title}`,
+      details: `${todo.includes("facebook") ? `Facebook:\n${text.facebook}\n\n` : ""}${todo.includes("instagram") ? `Instagram:\n${text.instagram}` : ""}`.trim(),
+      payload: { listingId: l.id, title: l.title, link, photoUrl: imageUrl, facebook: text.facebook, instagram: text.instagram, platforms: todo },
+    });
+    asked++;
   }
   if (preview) {
     await log.info(`Voorbeeld van ${drafts.length} post(s) voor ${platforms} (niets geplaatst)`, { preview: drafts }, taskId);
     return { preview: drafts };
   }
-  await log.info(`${platforms}: ${made} post(s) geplaatst`, undefined, taskId);
-  return { posted: made };
+  await log.info(`${platforms}: ${asked} post(s) ter goedkeuring naar Jarne gestuurd`, undefined, taskId);
+  return { asked };
 }
+
+/** After Jarne's Approve: the post goes online on each platform it was asked for. */
+registerApprovalExecutor("social_post", async (p) => {
+  if (config.dryRun) return "DRY_RUN: niets geplaatst.";
+  const c = await meta.metaConnection();
+  if (!c) throw new Error("Instagram/Facebook is niet meer gekoppeld.");
+  const listingId = String(p.listingId);
+  const already = await db.socialPost.findMany({ where: { refId: listingId }, select: { platform: true } });
+  let made = 0;
+  const errors: string[] = [];
+  for (const platform of (p.platforms as string[]) ?? []) {
+    if (already.some((a) => a.platform === platform)) continue;
+    try {
+      const externalId = platform === "facebook"
+        ? await meta.postToFacebook(c, String(p.photoUrl), String(p.facebook))
+        : await meta.postToInstagram(c, String(p.photoUrl), String(p.instagram));
+      await db.socialPost.create({ data: { platform, businessId: "etsy-pod", refId: listingId, externalId, title: String(p.title), link: String(p.link) } });
+      made++;
+    } catch (err) {
+      // One platform failing (e.g. Instagram refusing the photo's shape) must not stop the other.
+      errors.push(`${platform}: ${(err as Error).message}`);
+    }
+  }
+  return `${made} post(s) geplaatst${errors.length ? `; mislukt: ${errors.join("; ")}` : ""}.`;
+});
 
 export const marketingAgent: AgentDefinition = {
   id: ID,
@@ -613,8 +638,8 @@ export const marketingAgent: AgentDefinition = {
   description:
     "Maakt per bedrijf een eigen marketingstrategie, voert kleine experimenten uit, meet ze en neemt over wat werkt naar de andere bedrijven.",
   dependsOn: ["database", "claude"],
-  // pinterest_pins and meta_posts left out (29 Nov): every post needs Jarne's approval on Telegram first.
-  chatTasks: ["marketing_review", "measure_plays"],
+  // meta_posts only asks approval per post, so chat may start it; pinterest_pins posts directly and stays out.
+  chatTasks: ["marketing_review", "measure_plays", "meta_posts"],
   taskInfo: {
     marketing_review: "Per bedrijf de cijfers bekijken, de strategie bijwerken en nieuwe marketingacties kiezen (elke maandag)",
     run_play: "Een marketingactie uitvoeren: titels en tags vernieuwen of de Etsy-agent op niches richten (gratis)",
