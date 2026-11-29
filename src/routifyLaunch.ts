@@ -55,7 +55,7 @@ export const LAUNCH: LaunchItem[] = [
     link: "https://partner.getyourguide.com/en-us/signup",
     steps: ["Maak een partneraccount met de RoamGem-preview als website.", "Zet je partner-ID in Railway als GETYOURGUIDE_AFFILIATE_ID."],
     doneWhen: partner("getyourguide") },
-  { id: "j-vrbo", stage: "soft", owner: "jarne", status: "todo", title: "Aanmelden bij Expedia Group (Vrbo)", detail: "Ga naar https://creator.expediagroup.com/affiliates en klik Join now. Kies 'website/app', vul https://roamgem.com in. Na goedkeuring: stuur Claude je affiliate-ID.",
+  { id: "j-vrbo", stage: "soft", owner: "jarne", status: "waiting", title: "Vrbo/Expedia via Partnerize: wacht op goedkeuring", detail: "Aangevraagd (29 nov): 21 Vrbo-campagnes staan op Pending in Partnerize (publisher-ID 1011l446310). Goedkeuring duurt dagen tot twee weken; je krijgt een mail. Daarna: Partnerize > Tracking > Create Tracking Link, kies Vrbo, plak een Vrbo-pagina en stuur Claude de link (begint met https://prf.hn/click/camref:). Tot dan lopen vakantiehuizen via Stay22.",
     link: "https://creator.expediagroup.com/affiliates",
     steps: ["Meld je aan voor het Travel Creator Program.", "Na goedkeuring: maak een deep link en zet hem in Railway als VRBO_DEEPLINK (met {url})."],
     doneWhen: partner("vrbo") },
