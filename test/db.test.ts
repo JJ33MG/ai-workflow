@@ -20,6 +20,12 @@ describe.skipIf(!url)("with database", async () => {
     }
   });
 
+  it("a scheduled job keeps the agent's own retry limit", async () => {
+    const { enqueueOnce } = await import("../src/lib/tasks.js");
+    const t = await enqueueOnce("scout", "daily_ideas", {}, { maxAttempts: 2 });
+    expect(t.maxAttempts).toBe(2);
+  });
+
   it("retries a failed task, then escalates after maxAttempts", async () => {
     let calls = 0;
     const flaky = new Map(agents);

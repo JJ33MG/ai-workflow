@@ -14,11 +14,11 @@ export async function enqueue(
 }
 
 /** Enqueue unless the same job is already waiting or running (used by cron). */
-export async function enqueueOnce(agentId: string, type: string, payload: Record<string, unknown> = {}) {
+export async function enqueueOnce(agentId: string, type: string, payload: Record<string, unknown> = {}, opts: { maxAttempts?: number } = {}) {
   const existing = await db.task.findFirst({
     where: { agentId, type, status: { in: ["pending", "running"] } },
   });
-  return existing ?? enqueue(agentId, type, payload);
+  return existing ?? enqueue(agentId, type, payload, opts);
 }
 
 /**

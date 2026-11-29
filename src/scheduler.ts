@@ -37,8 +37,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "0 20 * * *", agentId: "copytrade", type: "report", label: "Dagelijks om 20:00", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },
-  { cron: "0 18 * * *", agentId: "marketing", type: "pinterest_pins", label: "Dagelijks om 18:00", staleAfterMin: 26 * 60 },
-  { cron: "0 19 * * *", agentId: "marketing", type: "meta_posts", label: "Dagelijks om 19:00", staleAfterMin: 26 * 60 },
+  // pinterest_pins (18:00) and meta_posts (19:00) are off since 29 Nov: they posted after a one-time platform OK, while
+  // Jarne's rule is that every post is approved on Telegram first. Back on once each post goes through an approval.
 ];
 
 /** Live state of this process, read by the dashboard. */
@@ -59,7 +59,8 @@ export function startScheduler(): () => void {
       s.cron,
       async () => {
         const agent = await db.agent.findUnique({ where: { id: s.agentId } });
-        if (agent?.enabled) await enqueueOnce(s.agentId, s.type);
+        // The agent's own retry limit (e.g. 1 for work that costs money each try), as chat already does.
+        if (agent?.enabled) await enqueueOnce(s.agentId, s.type, {}, { maxAttempts: agents.get(s.agentId)?.maxAttempts?.[s.type] });
       },
       { timezone: config.timezone, name: `${s.agentId}:${s.type}` },
     );
