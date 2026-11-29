@@ -6,7 +6,7 @@ export const COST = 0.03;
 export const STAKE_EUR = 10;
 export const TEST_DAYS = 21;
 
-export type StrategyId = "top10" | "steady" | "steady_safe";
+export type StrategyId = "top10" | "top50" | "steady" | "steady_safe";
 
 export interface Strategy {
   id: StrategyId;
@@ -18,6 +18,7 @@ export interface Strategy {
 
 export const STRATEGIES: Strategy[] = [
   { id: "top10", label: "Top 10 van de maand", minLiquidityUsd: 0, maxHoldMin: null },
+  { id: "top50", label: "Top 50 van de maand", minLiquidityUsd: 0, maxHoldMin: null },
   { id: "steady", label: "Stabiele winnaars", minLiquidityUsd: 0, maxHoldMin: null },
   { id: "steady_safe", label: "Stabiel + grote coins, max 4 uur", minLiquidityUsd: 250_000, maxHoldMin: 4 * 60 },
 ];
@@ -40,9 +41,9 @@ export function followedBy(board: BoardRow[]): Record<StrategyId, string[]> {
   const steady = month
     .filter((r) => r.pnlUsd > 0 && weekWinners.has(r.userId))
     .sort((a, b) => b.pnlUsd - a.pnlUsd)
-    .slice(0, 15)
+    .slice(0, 40)
     .map((r) => r.userId);
-  return { top10: month.slice(0, 10).map((r) => r.userId), steady, steady_safe: steady };
+  return { top10: month.slice(0, 10).map((r) => r.userId), top50: month.slice(0, 50).map((r) => r.userId), steady, steady_safe: steady };
 }
 
 export const buyPrice = (price: number) => price * (1 + COST);

@@ -29,6 +29,10 @@ describe("copy-trade paper strategies", () => {
     expect([...f.top10].sort()).toEqual(["u1", "u10", "u2", "u3", "u4", "u5", "u6", "u7", "u8", "u9"]);
   });
 
+  it("top50 follows the fifty best of the 30-day board (here all 30)", () => {
+    expect(followedBy(board).top50).toHaveLength(30);
+  });
+
   it("steady follows only traders with profit on both boards, best 30-day first", () => {
     const f = followedBy(board);
     expect([...f.steady]).toEqual(["u1", "u5"]);

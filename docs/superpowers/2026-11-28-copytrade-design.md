@@ -28,7 +28,8 @@ FOMO (fomo.family) shows the traders with the most profit. Idea: an agent compar
 
 **Strategies** (stake €10 per paper trade, costs 3 % on the way in and 3 % on the way out for slippage and fees)
 - `top10`: the 10 best of the 30-day board; sell when the trader sells.
-- `steady`: traders with profit on both the 30-day and 7-day board, the 15 best by 30-day profit; sell when the trader sells.
+- `top50` (added 29 Nov): the 50 best of the 30-day board; sell when the trader sells.
+- `steady`: traders with profit on both the 30-day and 7-day board, the 40 best by 30-day profit (15 until 29 Nov); sell when the trader sells.
 - `steady_safe`: the steady traders, only tokens with at least $250,000 liquidity; sell when the trader sells or after 4 hours.
 - Every position closes after 7 days at the latest (a sell can be missed).
 
@@ -38,3 +39,5 @@ FOMO (fomo.family) shows the traders with the most profit. Idea: an agent compar
 - The report lists each problem with what was done; what cannot be fixed automatically is flagged so Claude Code fixes it.
 
 **Where**: Brain agent `copytrade`, business `copy-trade`, tables `CopyAlert`, `CopyTrader`, `CopyPosition`. `FOMO_API_KEY` in Railway.
+
+**29 Nov change**: in the first 2 days the 25 followed traders made only 1 trade the feed showed (the feed only shows positions from about $3,000). Wider groups give enough trades to judge. Every feed trade is now priced, so the dashboard also shows "what if we had copied every trade" from 29 Nov on.

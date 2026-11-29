@@ -36,19 +36,19 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
   it("copies a buy into every strategy that follows the trader, at the price plus costs", async () => {
     await onTrade(trade(), { prices: priced(1), now });
     const open = await db.copyPosition.findMany({ orderBy: { strategy: "asc" } });
-    expect(open.map((p) => p.strategy)).toEqual(["steady", "steady_safe", "top10"]);
+    expect(open.map((p) => p.strategy)).toEqual(["steady", "steady_safe", "top10", "top50"]);
     expect(open[0].entryPrice).toBeCloseTo(1.03);
     const alert = await db.copyAlert.findFirst();
-    expect(alert?.note).toContain("3 strategie");
+    expect(alert?.note).toContain("4 strategie");
   });
 
   it("skips small coins for the safe strategy, a trader nobody follows, and a second buy of the same coin", async () => {
     await onTrade(trade(), { prices: priced(1, 20_000), now });
-    expect((await db.copyPosition.findMany()).map((p) => p.strategy).sort()).toEqual(["steady", "top10"]);
+    expect((await db.copyPosition.findMany()).map((p) => p.strategy).sort()).toEqual(["steady", "top10", "top50"]);
     await onTrade(trade(), { prices: priced(1.2, 20_000), now });
-    expect(await db.copyPosition.count()).toBe(2);
+    expect(await db.copyPosition.count()).toBe(3);
     await onTrade(trade({ userId: "nobody" }), { prices: priced(1), now });
-    expect(await db.copyPosition.count()).toBe(2);
+    expect(await db.copyPosition.count()).toBe(3);
   });
 
   it("handles each feed event once", async () => {
@@ -56,7 +56,7 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     await onTrade(t, { prices: priced(1), now });
     await onTrade(t, { prices: priced(1), now });
     expect(await db.copyAlert.count()).toBe(1);
-    expect(await db.copyPosition.count()).toBe(3);
+    expect(await db.copyPosition.count()).toBe(4);
   });
 
   it("notes a chain it cannot price instead of guessing", async () => {
@@ -69,7 +69,7 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     await onTrade(trade(), { prices: priced(1), now });
     await onTrade(trade({ side: "sell" }), { prices: priced(2), now: new Date("2026-11-29T12:00:00Z") });
     const closed = await db.copyPosition.findMany({ where: { closedAt: { not: null } } });
-    expect(closed).toHaveLength(3);
+    expect(closed).toHaveLength(4);
     expect(closed[0].exitPrice).toBeCloseTo(1.94);
     expect(closed[0].exitReason).toBe("trader verkocht");
   });
@@ -77,7 +77,7 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
   it("marks open positions every half hour and closes the safe one after 4 hours", async () => {
     await onTrade(trade(), { prices: priced(1), now });
     const r = await markOpen({ prices: priced(1.5), now: new Date("2026-11-29T14:30:00Z") });
-    expect(r).toEqual({ marked: 3, closed: 1, unpriced: 0 });
+    expect(r).toEqual({ marked: 4, closed: 1, unpriced: 0 });
     const safe = await db.copyPosition.findFirst({ where: { strategy: "steady_safe" } });
     expect(safe?.exitReason).toBe("na 4 uur");
     expect(safe?.exitPrice).toBeCloseTo(1.455);
@@ -112,7 +112,7 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     expect(r.day).toBe(1);
     expect(r.strategies.find((s: any) => s.id === "top10")).toMatchObject({ trades: 1, open: 0 });
     expect(r.strategies[0].totalEur).toBeCloseTo(8.835, 2);
-    expect(r.recent).toHaveLength(3);
+    expect(r.recent).toHaveLength(4);
     expect(r.whatIfAll).toMatchObject({ trades: 2, closed: 1, open: 1, stakedEur: 20 });
     expect(r.whatIfAll.unrealizedEur).toBeCloseTo(10 * (3 * 0.97 / 1.03 - 1), 2); // the open BONK valued at today's price
   });

@@ -42,7 +42,7 @@ async function solPriceNow(): Promise<number | null> {
 /** Who each strategy follows, from the newest leaderboard snapshot. */
 async function followed(): Promise<Record<StrategyId, string[]>> {
   const latest = await db.copyTrader.findFirst({ orderBy: { day: "desc" }, select: { day: true } });
-  if (!latest) return { top10: [], steady: [], steady_safe: [] };
+  if (!latest) return { top10: [], top50: [], steady: [], steady_safe: [] };
   const rows = await db.copyTrader.findMany({ where: { day: latest.day } });
   return followedBy(rows.map((r) => ({ ...r, window: r.window as BoardRow["window"] })));
 }
@@ -335,7 +335,7 @@ export const copyTradeAgent: AgentDefinition = {
   phase: 1,
   businessId: "copy-trade",
   description:
-    "Volgt de beste traders van FOMO 21 dagen op papier, vergelijkt 3 strategieën met gewoon SOL vasthouden en stuurt elke avond een rapport. Er gaat geen geld in.",
+    "Volgt de beste traders van FOMO 21 dagen op papier, vergelijkt 4 strategieën met gewoon SOL vasthouden en stuurt elke avond een rapport. Er gaat geen geld in.",
   dependsOn: ["database", "telegram"],
   handlers: {
     board: async (_p, ctx) => {
