@@ -12,6 +12,7 @@ import { renderOverview } from "./js/overview.js";
 import { renderPlan } from "./js/plan.js";
 import { renderRoutify } from "./js/routify.js";
 import { renderCopyTrade } from "./js/copytrade.js";
+import { renderTodo } from "./js/todo.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
 
 const TOKEN_KEY = "agency-brain-token";
@@ -54,6 +55,7 @@ function render() {
   renderPlan(d);
   renderRoutify(d);
   renderCopyTrade();
+  renderTodo(d);
   renderIdeas(d);
   renderStatsUpload(d);
   renderHandbook(d);
@@ -118,6 +120,7 @@ $("brain-kind").addEventListener("change", () => state.data && renderBrain(state
 $("brain-search").addEventListener("input", () => state.data && renderBrain(state.data));
 $("plan-mine").addEventListener("change", () => state.data && renderPlan(state.data));
 $("routify-mine").addEventListener("change", () => state.data && renderRoutify(state.data));
+$("todo-done").addEventListener("change", () => state.data && renderTodo(state.data));
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && state.data && load());
 initChat();
 initStatsUpload();

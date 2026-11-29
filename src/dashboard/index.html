@@ -30,6 +30,7 @@
           <button data-section="map" aria-current="true">Het brein</button>
           <button data-section="overview">Overzicht</button>
           <button data-section="businesses">Bedrijven</button>
+          <button data-section="todo">Mijn to-do <span id="todo-count" class="count" hidden></span></button>
           <button data-section="routify">RoamGem</button>
           <button data-section="copytrade">Copy-trade</button>
           <button data-section="ideas">Ideeën</button>
@@ -153,6 +154,19 @@
             <p class="muted flush">Uit onze gesprekken en nieuwe voorstellen; nog niet ingepland.</p>
             <div id="routify-ideas" class="routify-ideas"></div>
           </div>
+        </section>
+
+        <section id="section-todo" class="section" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h1 class="flush">Mijn to-do</h1>
+                <p class="muted flush">Alles wat alleen jij kunt doen, per bedrijf. Elke stap heeft uitleg en een link. Tik op Klaar als je iets gedaan hebt.</p>
+              </div>
+              <label class="toggle"><input id="todo-done" type="checkbox" /> Toon ook wat klaar is</label>
+            </div>
+          </div>
+          <div id="todo-body" class="stack"></div>
         </section>
 
         <section id="section-copytrade" class="section" hidden>

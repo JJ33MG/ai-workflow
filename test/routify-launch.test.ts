@@ -37,3 +37,20 @@ describe("Routify launch list: waiting for approval", () => {
     expect(launchView({ setup: { partners: ["booking"] } } as never, {}).items.find((i) => i.id === "j-booking")!.status).toBe("done");
   });
 });
+
+describe("Jarne's to-do per business", () => {
+  it("puts every item under the right business", async () => {
+    const { businessOf } = await import("../src/routifyLaunch.js");
+    expect(businessOf("j-printify")).toBe("etsy");
+    expect(businessOf("j-etsyads")).toBe("etsy");
+    expect(businessOf("j-ebay")).toBe("ebay");
+    expect(businessOf("j-copytrade-fund")).toBe("copytrade");
+    expect(businessOf("j-ct-helius")).toBe("copytrade");
+    expect(businessOf("j-sticks-channel")).toBe("sticks");
+    expect(businessOf("j-marketing-plan")).toBe("general");
+    expect(businessOf("j-pinterest-app")).toBe("general");
+    expect(businessOf("j-stay22")).toBe("roamgem");
+    const v = launchView(null, {});
+    expect(v.items.every((i) => typeof i.business === "string")).toBe(true);
+  });
+});

@@ -12,7 +12,7 @@ const OWNERS = [
 ];
 const MARK = { done: "✓", doing: "≈", waiting: "⏳", todo: "○" };
 
-function line(item) {
+export function line(item) {
   const done = item.status === "done";
   return h(
     "div",

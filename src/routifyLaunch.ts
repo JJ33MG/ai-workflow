@@ -151,10 +151,21 @@ export const IDEAS: { title: string; detail: string }[] = [
   { title: "App in de stores", detail: "Later een iOS- en Android-app; tot dan werkt RoamGem als app vanaf het beginscherm." },
 ];
 
+/** Which business a to-do belongs to (the list began as RoamGem's; other businesses' items carry a prefix). */
+export type TodoBusiness = "roamgem" | "etsy" | "ebay" | "copytrade" | "sticks" | "general";
+export function businessOf(id: string): TodoBusiness {
+  if (/^j-(printify|etsyads)$/.test(id)) return "etsy";
+  if (id === "j-ebay") return "ebay";
+  if (/^j-(copytrade|ct-|fomo)/.test(id)) return "copytrade";
+  if (id.startsWith("j-sticks")) return "sticks";
+  if (/^j-(marketing-plan|pinterest-app|tax)$/.test(id)) return "general";
+  return "roamgem";
+}
+
 export function launchView(stats: (RoutifyStats & RoamGemSetup) | RoamGemSetup | null, ticks: Record<string, LaunchStatus>) {
   const items = LAUNCH.map(({ doneWhen, ...item }) => {
     const auto = Boolean(doneWhen && stats && doneWhen(stats));
-    return { ...item, auto, status: auto ? ("done" as const) : (ticks[item.id] ?? item.status) };
+    return { ...item, business: businessOf(item.id), auto, status: auto ? ("done" as const) : (ticks[item.id] ?? item.status) };
   });
   const progress = (stage: LaunchStage) => {
     const list = items.filter((i) => i.stage === stage);
