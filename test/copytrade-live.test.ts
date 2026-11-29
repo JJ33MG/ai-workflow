@@ -1,0 +1,77 @@
+// Live copy-trade with a fake wallet: no real swap happens in tests.
+import { beforeEach, describe, expect, it } from "vitest";
+
+const url = process.env.TEST_DATABASE_URL;
+if (url) process.env.DATABASE_URL = url;
+
+describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", async () => {
+  const { db, setSetting } = await import("../src/db.js");
+  const live = await import("../src/agents/copytradeLive.js");
+
+  const calls: string[] = [];
+  let solEur = 10; // wallet value in EUR
+  const exec = {
+    address: "Wallet111",
+    walletEur: async () => solEur,
+    buy: async (mint: string, eur: number) => { calls.push(`buy ${mint} ${eur}`); solEur -= eur; return { tx: "txin", solIn: "10000000", tokens: "5000" }; },
+    sell: async (mint: string) => { calls.push(`sell ${mint}`); solEur += 3; return { tx: "txout", solOut: "15000000" }; },
+    solToEur: (lamports: string) => (Number(lamports) / 1e9) * 200,
+  };
+  const pos = (id: string, mint = "Mint1") => ({ id, strategy: "smart", handle: "heat", token: "PONS", tokenAddress: mint, chain: "solana" });
+
+  beforeEach(async () => {
+    calls.length = 0;
+    solEur = 10;
+    await db.copyLiveTrade.deleteMany();
+    await setSetting("copytrade.live", { on: true });
+  });
+
+  it("buys €2 when live is on and closes the same trade when the paper position closes", async () => {
+    expect(await live.liveOpen(pos("p1"), exec)).toMatch(/gekocht/);
+    expect(calls).toEqual(["buy Mint1 2"]);
+    await live.liveClose(["p1"], exec);
+    expect(calls).toEqual(["buy Mint1 2", "sell Mint1"]);
+    const t = await db.copyLiveTrade.findFirstOrThrow();
+    expect(t).toMatchObject({ status: "closed", txIn: "txin", txOut: "txout", solIn: "10000000", solOut: "15000000" });
+  });
+
+  it("never buys when live is off, on another chain, or the wallet would drop under the floor", async () => {
+    await setSetting("copytrade.live", { on: false });
+    expect(await live.liveOpen(pos("p1"), exec)).toBe("live staat uit");
+    await setSetting("copytrade.live", { on: true });
+    expect(await live.liveOpen({ ...pos("p2"), chain: "base" }, exec)).toBe("alleen Solana");
+    solEur = 6;
+    expect(await live.liveOpen(pos("p3"), exec)).toMatch(/wallet onder/);
+    expect(calls).toEqual([]);
+  });
+
+  it("stops at 4 open trades and after €4 loss in a day", async () => {
+    for (const i of [1, 2, 3, 4]) await live.liveOpen(pos(`p${i}`, `M${i}`), { ...exec, walletEur: async () => 50 });
+    expect(await live.liveOpen(pos("p5", "M5"), { ...exec, walletEur: async () => 50 })).toBe("al 4 open trades");
+    await db.copyLiveTrade.deleteMany();
+    await db.copyLiveTrade.create({ data: { paperPositionId: "x", handle: "h", token: "T", mint: "M", stakeEur: 2, solIn: "30000000", tokens: "1", txIn: "a", solOut: "10000000", txOut: "b", status: "closed", closedAt: new Date() } });
+    // spent 0.03 SOL (€6), got 0.01 back (€2): €4 lost today
+    expect(await live.liveOpen(pos("p6"), { ...exec, walletEur: async () => 50 })).toBe("daglimiet van €4 verlies bereikt");
+  });
+
+  it("the stop command turns live off at once", async () => {
+    expect(await live.stopLive()).toMatch(/gestopt/);
+    expect(await live.liveOpen(pos("p1"), exec)).toBe("live staat uit");
+  });
+
+  it("records a failed buy without crashing and without a position", async () => {
+    const bad = { ...exec, buy: async () => { throw new Error("Jupiter gaf geen route: No route"); } };
+    expect(await live.liveOpen(pos("p1"), bad)).toMatch(/mislukt: Jupiter gaf geen route/);
+    expect(await db.copyLiveTrade.count({ where: { status: "open" } })).toBe(0);
+  });
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("noodknop in Telegram", () => {
+  it("/stoptrading turns live off at once", async () => {
+    const { setSetting, getSetting } = await import("../src/db.js");
+    const { handleCommand } = await import("../src/commands.js");
+    await setSetting("copytrade.live", { on: true });
+    expect(await handleCommand("stoptrading", [])).toMatch(/gestopt/);
+    expect((await getSetting<{ on: boolean }>("copytrade.live"))?.on).toBe(false);
+  });
+});

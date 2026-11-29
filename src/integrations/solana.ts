@@ -1,0 +1,99 @@
+// Live copy-trade wallet on Solana: swaps through Jupiter (free API), signed by a key that only lives in Railway
+// (COPYTRADE_WALLET_KEY). Holds only the small amount Jarne puts on it. Nothing here runs unless live mode is on.
+import { Connection, Keypair, PublicKey, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
+import bs58 from "bs58";
+
+export const SOL_MINT = "So11111111111111111111111111111111111111112";
+const JUP = "https://lite-api.jup.ag/swap/v1";
+const TOKEN_PROGRAM = new PublicKey("TokenkegQfeZyiNwAJbNbGkPFXFDQq3uDSZB7aXqvt8");
+const TOKEN_2022 = new PublicKey("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
+
+export function loadWallet(secret: string): Keypair {
+  if (!secret) throw new Error("Geen wallet: COPYTRADE_WALLET_KEY ontbreekt in Railway.");
+  return Keypair.fromSecretKey(bs58.decode(secret));
+}
+
+export const connection = (url = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com") => new Connection(url, "confirmed");
+
+type Conn = Pick<Connection, "getBalance" | "getParsedTokenAccountsByOwner" | "sendRawTransaction" | "confirmTransaction" | "getLatestBlockhash">;
+
+export async function solBalance(conn: Conn, owner: PublicKey): Promise<number> {
+  return conn.getBalance(owner);
+}
+
+/** Raw token amount (smallest unit) the wallet holds of a mint, over both token programs. */
+export async function tokenBalance(conn: Conn, owner: PublicKey, mint: string): Promise<bigint> {
+  let total = 0n;
+  for (const programId of [TOKEN_PROGRAM, TOKEN_2022]) {
+    const res = await conn.getParsedTokenAccountsByOwner(owner, { programId });
+    for (const a of res.value) {
+      const info = (a.account.data as { parsed?: { info?: { mint?: string; tokenAmount?: { amount?: string } } } }).parsed?.info;
+      if (info?.mint === mint) total += BigInt(info.tokenAmount?.amount ?? "0");
+    }
+  }
+  return total;
+}
+
+export interface Quote { inAmount: string; outAmount: string; [k: string]: unknown }
+
+export async function quote(o: { inputMint: string; outputMint: string; amount: bigint; slippageBps: number }, fetchImpl: typeof fetch = fetch): Promise<Quote> {
+  const q = new URLSearchParams({ inputMint: o.inputMint, outputMint: o.outputMint, amount: o.amount.toString(), slippageBps: String(o.slippageBps) });
+  const res = await fetchImpl(`${JUP}/quote?${q}`, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`Jupiter gaf geen prijs (HTTP ${res.status}).`);
+  const body = (await res.json()) as Quote & { error?: string };
+  if (!body.outAmount) throw new Error(`Jupiter gaf geen route: ${body.error ?? "onbekend"}`);
+  return body;
+}
+
+/** Signs and sends the swap Jupiter builds for this quote; returns the transaction signature once confirmed. */
+export async function swap(conn: Conn, wallet: Keypair, q: Quote, fetchImpl: typeof fetch = fetch): Promise<string> {
+  const res = await fetchImpl(`${JUP}/swap`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ quoteResponse: q, userPublicKey: wallet.publicKey.toBase58(), wrapAndUnwrapSol: true, dynamicComputeUnitLimit: true, prioritizationFeeLamports: "auto" }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`Jupiter kon de swap niet bouwen (HTTP ${res.status}).`);
+  const body = (await res.json()) as { swapTransaction?: string; lastValidBlockHeight?: number };
+  if (!body.swapTransaction) throw new Error("Jupiter gaf geen transactie terug.");
+  const tx = VersionedTransaction.deserialize(Buffer.from(body.swapTransaction, "base64"));
+  tx.sign([wallet]);
+  const signature = await conn.sendRawTransaction(tx.serialize(), { maxRetries: 3 });
+  const confirmed = await conn.confirmTransaction(
+    { signature, blockhash: tx.message.recentBlockhash, lastValidBlockHeight: body.lastValidBlockHeight ?? 0 },
+    "confirmed",
+  );
+  if (confirmed.value.err) throw new Error(`Transactie mislukt op de blockchain: ${JSON.stringify(confirmed.value.err)}`);
+  return signature;
+}
+
+/**
+ * Closes the wallet's empty token accounts for a mint, so the deposit Solana keeps per token account (about 0.002 SOL,
+ * a big share of a €2 trade) comes back after a sell.
+ */
+export async function closeEmptyAccounts(conn: Conn, wallet: Keypair, mint: string): Promise<number> {
+  const ixs: TransactionInstruction[] = [];
+  for (const programId of [TOKEN_PROGRAM, TOKEN_2022]) {
+    const res = await conn.getParsedTokenAccountsByOwner(wallet.publicKey, { programId });
+    for (const a of res.value) {
+      const info = (a.account.data as { parsed?: { info?: { mint?: string; tokenAmount?: { amount?: string } } } }).parsed?.info;
+      if (info?.mint !== mint || info.tokenAmount?.amount !== "0") continue;
+      ixs.push(new TransactionInstruction({
+        programId,
+        keys: [
+          { pubkey: a.pubkey, isSigner: false, isWritable: true },
+          { pubkey: wallet.publicKey, isSigner: false, isWritable: true },
+          { pubkey: wallet.publicKey, isSigner: true, isWritable: false },
+        ],
+        data: Buffer.from([9]), // CloseAccount
+      }));
+    }
+  }
+  if (!ixs.length) return 0;
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
+  const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight }).add(...ixs);
+  tx.sign(wallet);
+  const signature = await conn.sendRawTransaction(tx.serialize());
+  await conn.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
+  return ixs.length;
+}

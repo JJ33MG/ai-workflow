@@ -205,3 +205,19 @@ export function decide(closed: { stakeEur: number; entryPrice: number; exitPrice
   if (pnl5 <= 0) reasons.push("verlies als de kosten 5% zijn");
   return { pass: reasons.length === 0, closed: done.length, pnl5, pct, reasons };
 }
+
+/**
+ * Live trading with real money (Jarne, 29 Nov: "€10 for a day, to see how it works"). Hard limits that the code
+ * always checks before a buy: small stakes, few open trades, a daily loss stop and a floor under the wallet.
+ */
+export const LIVE = { stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5, slippageBps: 300 };
+
+/** Why a live buy may not happen now, or null when it may. */
+export function liveGate(s: { on: boolean; chain: string; open: number; dayLossEur: number; equityEur: number }): string | null {
+  if (!s.on) return "live staat uit";
+  if (s.chain !== "solana") return "alleen Solana";
+  if (s.open >= LIVE.maxOpen) return `al ${LIVE.maxOpen} open trades`;
+  if (s.dayLossEur >= LIVE.dayLossEur) return `daglimiet van €${LIVE.dayLossEur} verlies bereikt`;
+  if (s.equityEur < LIVE.floorEur + LIVE.stakeEur) return `wallet onder €${LIVE.floorEur + LIVE.stakeEur} (minimum €${LIVE.floorEur} plus deze trade)`;
+  return null;
+}

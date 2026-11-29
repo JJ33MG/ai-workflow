@@ -169,3 +169,17 @@ describe("the decision rule for going live (fixed in advance, 29 Nov)", () => {
     expect(decide(pos(1.2, 120), 0.5).reasons[0]).toMatch(/SOL/);
   });
 });
+
+describe("live trading gate (hard limits, 29 Nov)", () => {
+  it("allows a €2 buy only when live is on, on Solana, under every limit", async () => {
+    const { liveGate, LIVE } = await import("../src/lib/copytrade.js");
+    expect(LIVE).toMatchObject({ stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5 });
+    const ok = { on: true, chain: "solana", open: 1, dayLossEur: 0, equityEur: 9 };
+    expect(liveGate(ok)).toBeNull();
+    expect(liveGate({ ...ok, on: false })).toBe("live staat uit");
+    expect(liveGate({ ...ok, chain: "base" })).toBe("alleen Solana");
+    expect(liveGate({ ...ok, open: 4 })).toBe("al 4 open trades");
+    expect(liveGate({ ...ok, dayLossEur: 4 })).toBe("daglimiet van €4 verlies bereikt");
+    expect(liveGate({ ...ok, equityEur: 6.5 })).toBe("wallet onder €7 (minimum €5 plus deze trade)");
+  });
+});

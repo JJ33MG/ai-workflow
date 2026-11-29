@@ -342,3 +342,26 @@ model CopyReport {
 
   @@index([createdAt])
 }
+
+/// Copy-trade with real money: one buy (and later its sell) on the live Solana wallet.
+model CopyLiveTrade {
+  id              String    @id @default(cuid())
+  paperPositionId String
+  handle          String
+  token           String
+  mint            String
+  stakeEur        Float
+  solIn           String // lamports spent
+  tokens          String // raw token amount bought
+  txIn            String
+  openedAt        DateTime  @default(now())
+  solOut          String?
+  txOut           String?
+  closedAt        DateTime?
+  /// open | closed | failed
+  status          String    @default("open")
+  note            String?
+
+  @@index([status])
+  @@index([paperPositionId])
+}

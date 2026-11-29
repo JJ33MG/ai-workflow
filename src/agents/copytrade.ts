@@ -25,6 +25,7 @@ import {
   type StrategyId,
 } from "../lib/copytrade.js";
 import { agentLogger } from "../lib/logger.js";
+import { isLive, liveCatchUp, liveClose, liveOpen, realExec, requestLive, stopLive, type LiveExec } from "./copytradeLive.js";
 import { notify } from "../lib/telegram.js";
 import type { AgentDefinition } from "./types.js";
 
@@ -86,7 +87,8 @@ async function priceOf(prices: PriceFn, chain: string, address: string): Promise
 }
 
 /** One buy or sell from the feed: copy it into every strategy that follows the trader. */
-export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date } = {}): Promise<string> {
+export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date; live?: LiveExec | null } = {}): Promise<string> {
+  const liveExec = async () => (deps.live !== undefined ? deps.live : (await isLive()) ? await realExec() : null);
   const prices = deps.prices ?? fetchPrices;
   const now = deps.now ?? new Date();
   const exists = await db.copyAlert.findUnique({ where: { eventId: t.eventId } });
@@ -131,13 +133,18 @@ export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date
         skipped.push(`${s.id}: zit er al in`);
         continue;
       }
-      await db.copyPosition.create({
+      const created = await db.copyPosition.create({
         data: {
           strategy: s.id, userId: t.userId, handle: t.handle, token: t.token, tokenAddress: t.tokenAddress, chain: t.chain,
           stakeEur: STAKE_EUR, entryPrice: buyPrice(price.priceUsd), openedAt: now, lastPrice: price.priceUsd, lastPriceAt: now,
         },
       });
       opened++;
+      // Real money follows only the smart formula, and only within the hard limits.
+      if (s.id === "smart") {
+        const exec = await liveExec();
+        if (exec) skipped.push(`live: ${await liveOpen(created, exec)}`);
+      }
     }
     return note(`gekocht in ${opened} strategie(ën)${skipped.length ? `; ${skipped.join(", ")}` : ""}`, price);
   }
@@ -153,11 +160,13 @@ export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date
       data: { exitPrice: sellPrice(exit), closedAt: now, exitReason: price ? "trader verkocht" : "trader verkocht (laatste prijs)", lastPrice: exit, lastPriceAt: now },
     });
   }
+  const exec = await liveExec();
+  if (exec) await liveClose(open.map((p) => p.id), exec);
   return note(`verkocht in ${open.length} strategie(ën)`, price);
 }
 
 /** Every 30 minutes: price the open positions and close the ones whose time is up. */
-export async function markOpen(deps: { prices?: PriceFn; now?: Date } = {}) {
+export async function markOpen(deps: { prices?: PriceFn; now?: Date; live?: LiveExec | null } = {}) {
   const prices = deps.prices ?? fetchPrices;
   const now = deps.now ?? new Date();
   const open = await db.copyPosition.findMany({ where: { closedAt: null } });
@@ -189,7 +198,10 @@ export async function markOpen(deps: { prices?: PriceFn; now?: Date } = {}) {
     });
     if (why && last != null) closed++;
   }
-  return { marked, closed, unpriced };
+  // Live trades follow their paper trade out (also catching up sells that failed before).
+  const exec = deps.live !== undefined ? deps.live : (await db.copyLiveTrade.count({ where: { status: "open" } })) ? await realExec() : null;
+  const liveSold = exec ? await liveCatchUp(exec) : 0;
+  return { marked, closed, unpriced, ...(liveSold ? { liveSold } : {}) };
 }
 
 /** The evening report: today's trades, each strategy, SOL, health, and an honest assessment. */
@@ -283,6 +295,21 @@ export async function sendReport(deps: Parameters<typeof buildReport>[0] = {}) {
   return { sent: true, health: text.split("\n").find((l) => l.startsWith("Gezondheid")) ?? "" };
 }
 
+async function liveSummary() {
+  const exec = await realExec().catch(() => null);
+  const trades = await db.copyLiveTrade.findMany({ orderBy: { openedAt: "desc" }, take: 30 });
+  let walletEur: number | null = null;
+  if (exec) walletEur = await exec.walletEur().catch(() => null);
+  const eur = (l: string | null) => (exec && l ? exec.solToEur(l) : null);
+  return {
+    on: await isLive(),
+    address: exec?.address ?? null,
+    walletEur,
+    trades: trades.map((t) => ({ token: t.token, handle: t.handle, status: t.status, openedAt: t.openedAt, closedAt: t.closedAt,
+      eur: t.status === "closed" && eur(t.solOut) != null && eur(t.solIn) != null ? eur(t.solOut)! - eur(t.solIn)! : null, txIn: t.txIn, txOut: t.txOut, note: t.note })),
+  };
+}
+
 /** The stored evening reports, newest first (text left out: download one by id). */
 export async function listReports() {
   return db.copyReport.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, day: true, createdAt: true } });
@@ -344,6 +371,7 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
       worst: sorted.slice(-3).reverse().map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),
     },
     solPct,
+    live: await liveSummary(),
   };
   if (!deps.now) reportCache = { at: Date.now(), data };
   return data;
@@ -371,6 +399,12 @@ export const copyTradeAgent: AgentDefinition = {
       return r;
     },
     mark: async () => markOpen(),
+    live_request: async () => {
+      const exec = await realExec(true); // makes the wallet the first time
+      if (!exec) return { skipped: "geen wallet" };
+      return requestLive(exec);
+    },
+    live_stop: async () => ({ message: await stopLive() }),
     report: async (_p, ctx) => {
       const r = await sendReport();
       await ctx.log.info(`Copy-trade: rapport verstuurd. ${r.health}`, undefined, ctx.taskId);
@@ -381,7 +415,9 @@ export const copyTradeAgent: AgentDefinition = {
     board: "Elke ochtend de FOMO-ranglijsten (30 en 7 dagen) ophalen en kiezen wie we volgen",
     mark: "Elk half uur de open papieren trades prijzen en sluiten wanneer hun tijd om is",
     report: "Elke avond het rapport op Telegram: trades, resultaat per strategie, SOL, problemen en een inschatting",
+    live_request: "Jou om akkoord vragen om live te handelen met echt geld (€2 per trade, harde grenzen)",
+    live_stop: "Live handelen meteen stoppen (zelfde als /stoptrading)",
   },
-  chatTasks: ["board", "report"],
+  chatTasks: ["board", "report", "live_request", "live_stop"],
   maxAttempts: { board: 3, mark: 2, report: 2 },
 };

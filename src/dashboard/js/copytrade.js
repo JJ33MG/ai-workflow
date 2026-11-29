@@ -27,6 +27,15 @@ export function copyTradeBody(r) {
       `(${signedEur(w.realizedEur)} gerealiseerd, ${signedEur(w.unrealizedEur)} op papier voor de open trades).` +
       (w.winRate == null ? "" : ` ${Math.round(w.winRate * 100)}% van de verkochte trades was winst.`) + (w.unpriced ? ` ${w.unpriced} open trades konden niet geprijsd worden.` : "")),
     w.best.length ? h("p", { class: "muted" }, `Beste: ${w.best.map((x) => `${x.token} van ${x.handle} ${signedEur(x.eur)}`).join(" · ")}. Slechtste: ${w.worst.map((x) => `${x.token} van ${x.handle} ${signedEur(x.eur)}`).join(" · ")}.`) : null,
+    h("h3", {}, "Live met echt geld"),
+    h("p", {}, r.live.address
+      ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${eur(Math.round(r.live.walletEur * 100))})` : ""}. Volgt alleen de slimme formule op Solana, €2 per trade, noodknop /stoptrading.`
+      : "Nog geen wallet gekoppeld."),
+    r.live.trades.length
+      ? table(["Wanneer", "Coin", "Trader", "Status", "Resultaat", "Transactie"], r.live.trades.map((t) =>
+          h("tr", {}, h("td", {}, ago(t.openedAt)), h("td", {}, t.token), h("td", {}, t.handle), h("td", {}, t.status === "failed" ? `mislukt: ${t.note ?? ""}` : t.status),
+            h("td", {}, signedEur(t.eur)), h("td", {}, t.txIn ? h("a", { href: `https://solscan.io/tx/${t.txOut || t.txIn}`, target: "_blank", rel: "noopener noreferrer" }, "bekijk") : "–"))))
+      : null,
     h("h3", {}, "Laatste papieren trades"),
     r.recent.length
       ? table(
