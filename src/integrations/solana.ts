@@ -13,7 +13,16 @@ export function loadWallet(secret: string): Keypair {
   return Keypair.fromSecretKey(bs58.decode(secret));
 }
 
-export const connection = (url = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com") => new Connection(url, "confirmed");
+/** SOLANA_RPC_URL may be the full Helius link or just the Helius key; anything else falls back to the public RPC. */
+export function rpcUrl(raw = process.env.SOLANA_RPC_URL ?? ""): string {
+  const v = raw.trim().replace(/^["']|["']$/g, "");
+  if (/^https?:\/\//.test(v)) return v;
+  if (/^[\w.-]+\.[a-z]{2,}\//i.test(v)) return `https://${v}`; // a link pasted without https://
+  if (/^[A-Za-z0-9-]{20,}$/.test(v)) return `https://mainnet.helius-rpc.com/?api-key=${v}`;
+  return "https://api.mainnet-beta.solana.com";
+}
+
+export const connection = (url = rpcUrl()) => new Connection(url, "confirmed");
 
 type Conn = Pick<Connection, "getBalance" | "getParsedTokenAccountsByOwner" | "sendRawTransaction" | "confirmTransaction" | "getLatestBlockhash">;
 

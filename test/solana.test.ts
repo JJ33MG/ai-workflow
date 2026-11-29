@@ -35,3 +35,14 @@ describe("live wallet on Solana", () => {
     expect(await tokenBalance(conn as never, new PublicKey(SOL_MINT), "Mint1")).toBe(350n);
   });
 });
+
+describe("Solana connection setting", () => {
+  it("accepts the full Helius link, just the key, or nothing", async () => {
+    const { rpcUrl } = await import("../src/integrations/solana.js");
+    expect(rpcUrl("https://mainnet.helius-rpc.com/?api-key=abc")).toBe("https://mainnet.helius-rpc.com/?api-key=abc");
+    expect(rpcUrl(" 1234abcd-5678-90ef-1234-567890abcdef ")).toBe("https://mainnet.helius-rpc.com/?api-key=1234abcd-5678-90ef-1234-567890abcdef");
+    expect(rpcUrl("")).toBe("https://api.mainnet-beta.solana.com");
+    expect(rpcUrl("mainnet.helius-rpc.com/?api-key=x")).toBe("https://mainnet.helius-rpc.com/?api-key=x");
+    expect(rpcUrl("not a url")).toBe("https://api.mainnet-beta.solana.com");
+  });
+});
