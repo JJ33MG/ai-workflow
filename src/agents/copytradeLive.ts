@@ -9,10 +9,11 @@ import { Keypair } from "@solana/web3.js";
 import bs58 from "bs58";
 import * as sol from "../integrations/solana.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
-import { LIVE, liveGate } from "../lib/copytrade.js";
+import { LIVE, dayLossLimit, liveGate, liveStake } from "../lib/copytrade.js";
 import { notify } from "../lib/telegram.js";
 
 const LIVE_KEY = "copytrade.live";
+const DAY_KEY = "copytrade.liveDay";
 export const LIVE_KIND = "copytrade_live";
 
 export interface LiveExec {
@@ -43,19 +44,27 @@ export async function liveOpen(p: Paper, exec: LiveExec): Promise<string> {
   const on = await isLive();
   if (!on) return "live staat uit";
   const equityEur = await exec.walletEur(); // first: it also refreshes the SOL rate the loss check uses
-  const why = liveGate({ on, chain: p.chain, open, dayLossEur: await lossToday(exec), equityEur });
+  // The day's limit follows what the wallet held at its first check that day (so a bigger deposit scales it).
+  const today = new Date().toISOString().slice(0, 10);
+  let dayStart = await getSetting<{ day: string; equityEur: number }>(DAY_KEY);
+  if (dayStart?.day !== today) {
+    dayStart = { day: today, equityEur };
+    await setSetting(DAY_KEY, dayStart);
+  }
+  const stake = liveStake(equityEur);
+  const why = liveGate({ on, chain: p.chain, open, dayLossEur: await lossToday(exec), equityEur, dayLimitEur: dayLossLimit(dayStart.equityEur), stakeEur: stake });
   if (why) return why;
   try {
-    const r = await exec.buy(p.tokenAddress, LIVE.stakeEur);
+    const r = await exec.buy(p.tokenAddress, stake);
     await db.copyLiveTrade.create({
-      data: { paperPositionId: p.id, handle: p.handle, token: p.token, mint: p.tokenAddress, stakeEur: LIVE.stakeEur, solIn: r.solIn, tokens: r.tokens, txIn: r.tx },
+      data: { paperPositionId: p.id, handle: p.handle, token: p.token, mint: p.tokenAddress, stakeEur: stake, solIn: r.solIn, tokens: r.tokens, txIn: r.tx },
     });
-    await notify(`💸 Live gekocht: €${LIVE.stakeEur} ${p.token} (na ${p.handle}). https://solscan.io/tx/${r.tx}`).catch(() => undefined);
-    return `gekocht: €${LIVE.stakeEur} ${p.token}`;
+    await notify(`💸 Live gekocht: €${stake.toFixed(2)} ${p.token} (na ${p.handle}). https://solscan.io/tx/${r.tx}`).catch(() => undefined);
+    return `gekocht: €${stake.toFixed(2)} ${p.token}`;
   } catch (err) {
     const msg = (err as Error).message;
     await db.copyLiveTrade.create({
-      data: { paperPositionId: p.id, handle: p.handle, token: p.token, mint: p.tokenAddress, stakeEur: LIVE.stakeEur, solIn: "0", tokens: "0", txIn: "", status: "failed", note: msg.slice(0, 300) },
+      data: { paperPositionId: p.id, handle: p.handle, token: p.token, mint: p.tokenAddress, stakeEur: 0, solIn: "0", tokens: "0", txIn: "", status: "failed", note: msg.slice(0, 300) },
     });
     return `kopen mislukt: ${msg}`;
   }
@@ -97,8 +106,9 @@ export async function requestLive(exec: LiveExec): Promise<{ asked: boolean }> {
     title: "Copy-trade live zetten met echt geld",
     details:
       `Wallet: ${exec.address} (nu ongeveer €${eur.toFixed(2)}).\n` +
-      `Volgt de slimme formule op Solana: €${LIVE.stakeEur} per trade, maximaal ${LIVE.maxOpen} tegelijk, stopt voor de dag na €${LIVE.dayLossEur} verlies, ` +
-      `en stopt helemaal onder €${LIVE.floorEur}. Noodknop: /stoptrading. Let op: de papieren test heeft de afgesproken lat (100 trades, winst bij 5% kosten, beter dan SOL) nog niet gehaald.`,
+      `Volgt de slimme formule op Solana, helemaal zelf (geen akkoord per trade): ${LIVE.stakeShare * 100}% van de wallet per trade (minstens €${LIVE.stakeEur}, hoogstens €${LIVE.maxStakeEur}), ` +
+      `maximaal ${LIVE.maxOpen} tegelijk, stopt voor de dag na ${LIVE.dayLossShare * 100}% verlies (minstens €${LIVE.dayLossEur}), en stopt helemaal onder €${LIVE.floorEur}. ` +
+      `Winst nemen en verliezen beperken wordt elke 20 seconden gecontroleerd. Noodknop: /stoptrading. Let op: de papieren test heeft de afgesproken lat (100 trades, winst bij 5% kosten, beter dan SOL) nog niet gehaald.`,
   });
   return { asked: true };
 }
@@ -106,7 +116,7 @@ export async function requestLive(exec: LiveExec): Promise<{ asked: boolean }> {
 registerApprovalExecutor(LIVE_KIND, async () => {
   if (config.dryRun) return "DRY_RUN: live blijft uit.";
   await setSetting(LIVE_KEY, { on: true, since: new Date().toISOString() });
-  return `Live copy-trade staat aan: €${LIVE.stakeEur} per trade, noodknop /stoptrading.`;
+  return `Live copy-trade staat aan: ${LIVE.stakeShare * 100}% van de wallet per trade, noodknop /stoptrading.`;
 });
 
 const SOL_USD = async () => (await fetchPrices("solana", [sol.SOL_MINT])).get(sol.SOL_MINT.toLowerCase())?.priceUsd ?? 0;

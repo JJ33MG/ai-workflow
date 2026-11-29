@@ -210,14 +210,22 @@ export function decide(closed: { stakeEur: number; entryPrice: number; exitPrice
  * Live trading with real money (Jarne, 29 Nov: "€10 for a day, to see how it works"). Hard limits that the code
  * always checks before a buy: small stakes, few open trades, a daily loss stop and a floor under the wallet.
  */
-export const LIVE = { stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5, slippageBps: 300 };
+export const LIVE = { stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5, slippageBps: 300, stakeShare: 0.2, dayLossShare: 0.35, maxStakeEur: 50 };
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+/** Stake grows with the wallet (Jarne, 29 Nov: "if it works I put €100 on it"): 20% of it, at least €2, at most €50. */
+export const liveStake = (walletEur: number) => cents(Math.min(LIVE.maxStakeEur, Math.max(LIVE.stakeEur, walletEur * LIVE.stakeShare)));
+/** Stop for the day after losing 35% of what the wallet held, never less than the original €4. */
+export const dayLossLimit = (walletEur: number) => cents(Math.max(LIVE.dayLossEur, walletEur * LIVE.dayLossShare));
 
 /** Why a live buy may not happen now, or null when it may. */
-export function liveGate(s: { on: boolean; chain: string; open: number; dayLossEur: number; equityEur: number }): string | null {
+export function liveGate(s: { on: boolean; chain: string; open: number; dayLossEur: number; equityEur: number; dayLimitEur?: number; stakeEur?: number }): string | null {
+  const limit = s.dayLimitEur ?? LIVE.dayLossEur;
+  const stake = s.stakeEur ?? LIVE.stakeEur;
   if (!s.on) return "live staat uit";
   if (s.chain !== "solana") return "alleen Solana";
   if (s.open >= LIVE.maxOpen) return `al ${LIVE.maxOpen} open trades`;
-  if (s.dayLossEur >= LIVE.dayLossEur) return `daglimiet van €${LIVE.dayLossEur} verlies bereikt`;
-  if (s.equityEur < LIVE.floorEur + LIVE.stakeEur) return `wallet onder €${LIVE.floorEur + LIVE.stakeEur} (minimum €${LIVE.floorEur} plus deze trade)`;
+  if (s.dayLossEur >= limit) return `daglimiet van €${limit} verlies bereikt`;
+  if (s.equityEur < LIVE.floorEur + stake) return `wallet onder €${cents(LIVE.floorEur + stake)} (minimum €${LIVE.floorEur} plus deze trade)`;
   return null;
 }

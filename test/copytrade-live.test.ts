@@ -23,6 +23,7 @@ describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", asyn
     calls.length = 0;
     solEur = 10;
     await db.copyLiveTrade.deleteMany();
+    await db.setting.deleteMany({ where: { key: "copytrade.liveDay" } });
     await setSetting("copytrade.live", { on: true });
   });
 
@@ -49,9 +50,9 @@ describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", asyn
     for (const i of [1, 2, 3, 4]) await live.liveOpen(pos(`p${i}`, `M${i}`), { ...exec, walletEur: async () => 50 });
     expect(await live.liveOpen(pos("p5", "M5"), { ...exec, walletEur: async () => 50 })).toBe("al 4 open trades");
     await db.copyLiveTrade.deleteMany();
-    await db.copyLiveTrade.create({ data: { paperPositionId: "x", handle: "h", token: "T", mint: "M", stakeEur: 2, solIn: "30000000", tokens: "1", txIn: "a", solOut: "10000000", txOut: "b", status: "closed", closedAt: new Date() } });
-    // spent 0.03 SOL (€6), got 0.01 back (€2): €4 lost today
-    expect(await live.liveOpen(pos("p6"), { ...exec, walletEur: async () => 50 })).toBe("daglimiet van €4 verlies bereikt");
+    await db.copyLiveTrade.create({ data: { paperPositionId: "x", handle: "h", token: "T", mint: "M", stakeEur: 10, solIn: "100000000", tokens: "1", txIn: "a", solOut: "10000000", txOut: "b", status: "closed", closedAt: new Date() } });
+    // spent 0.1 SOL (€20), got 0.01 back (€2): €18 lost today, over 35% of the €50 the wallet started the day with
+    expect(await live.liveOpen(pos("p6"), { ...exec, walletEur: async () => 50 })).toBe("daglimiet van €17.5 verlies bereikt");
   });
 
   it("the stop command turns live off at once", async () => {
@@ -86,5 +87,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("geld terugstorten", () => {
     const a = await db.approval.findFirstOrThrow({ where: { kind: "copytrade_withdraw" } });
     expect(a.status).toBe("pending");
     expect(a.payload).toEqual({ to: "So11111111111111111111111111111111111111112" });
+  });
+});
+
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("fast check every 20 seconds", () => {
+  it("sells the live trade as soon as take-profit is hit", async () => {
+    const { db } = await import("../src/db.js");
+    const { fastLiveCheck } = await import("../src/agents/copytrade.js");
+    await db.copyLiveTrade.deleteMany();
+    const paper = await db.copyPosition.create({ data: { strategy: "smart", userId: "u", handle: "h", token: "PONS", tokenAddress: "MintFast", chain: "solana", entryPrice: 1.03 } });
+    await db.copyLiveTrade.create({ data: { paperPositionId: paper.id, handle: "h", token: "PONS", mint: "MintFast", stakeEur: 2, solIn: "10000000", tokens: "5", txIn: "t" } });
+    const sold: string[] = [];
+    const exec = { address: "W", walletEur: async () => 10, buy: async () => ({ tx: "", solIn: "0", tokens: "0" }),
+      sell: async (m: string) => { sold.push(m); return { tx: "tx2", solOut: "14000000" }; }, solToEur: (l: string) => Number(l) / 1e9 * 200 };
+    const r = await fastLiveCheck({ prices: async () => new Map([["mintfast", { priceUsd: 1.45, liquidityUsd: 1e6 }]]), live: exec });
+    expect(r).toMatchObject({ checked: 1, closed: 1, sold: 1 });
+    expect(sold).toEqual(["MintFast"]);
+    expect((await db.copyPosition.findUniqueOrThrow({ where: { id: paper.id } })).exitReason).toBe("winst genomen (+40%)");
+    await db.copyPosition.delete({ where: { id: paper.id } });
   });
 });

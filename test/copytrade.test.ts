@@ -173,7 +173,7 @@ describe("the decision rule for going live (fixed in advance, 29 Nov)", () => {
 describe("live trading gate (hard limits, 29 Nov)", () => {
   it("allows a €2 buy only when live is on, on Solana, under every limit", async () => {
     const { liveGate, LIVE } = await import("../src/lib/copytrade.js");
-    expect(LIVE).toMatchObject({ stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5 });
+    expect(LIVE).toMatchObject({ stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5, stakeShare: 0.2, dayLossShare: 0.35 });
     const ok = { on: true, chain: "solana", open: 1, dayLossEur: 0, equityEur: 9 };
     expect(liveGate(ok)).toBeNull();
     expect(liveGate({ ...ok, on: false })).toBe("live staat uit");
@@ -181,5 +181,19 @@ describe("live trading gate (hard limits, 29 Nov)", () => {
     expect(liveGate({ ...ok, open: 4 })).toBe("al 4 open trades");
     expect(liveGate({ ...ok, dayLossEur: 4 })).toBe("daglimiet van €4 verlies bereikt");
     expect(liveGate({ ...ok, equityEur: 6.5 })).toBe("wallet onder €7 (minimum €5 plus deze trade)");
+  });
+});
+
+
+describe("live stakes grow with the wallet", () => {
+  it("bets 20% of the wallet (at least €2, at most €50) and stops for the day after losing 35% of the day's start", async () => {
+    const { liveStake, dayLossLimit } = await import("../src/lib/copytrade.js");
+    expect(liveStake(12)).toBe(2.4);
+    expect(liveStake(8)).toBe(2);
+    expect(liveStake(100)).toBe(20);
+    expect(liveStake(1000)).toBe(50);
+    expect(dayLossLimit(12)).toBe(4.2);
+    expect(dayLossLimit(5)).toBe(4); // never below the original €4
+    expect(dayLossLimit(100)).toBe(35);
   });
 });

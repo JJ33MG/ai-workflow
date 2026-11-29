@@ -377,11 +377,52 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
   return data;
 }
 
+/**
+ * Every 20 seconds while real money is in a trade: price the coins and close at take-profit, stop-loss or time
+ * (paper and live together). The half-hourly round is too slow for small coins.
+ */
+export async function fastLiveCheck(deps: { prices?: PriceFn; now?: Date; live?: LiveExec | null } = {}) {
+  const open = await db.copyLiveTrade.findMany({ where: { status: "open" }, select: { paperPositionId: true } });
+  if (!open.length) return { checked: 0, closed: 0 };
+  const prices = deps.prices ?? fetchPrices;
+  const now = deps.now ?? new Date();
+  const paper = await db.copyPosition.findMany({ where: { id: { in: open.map((o) => o.paperPositionId) }, closedAt: null } });
+  const known = paper.length ? await prices("solana", [...new Set(paper.map((p) => p.tokenAddress))]) : new Map<string, Price>();
+  const closedIds: string[] = [];
+  for (const p of paper) {
+    const price = known.get(p.tokenAddress.toLowerCase())?.priceUsd;
+    const why = (price != null ? priceExit(p.strategy, p.entryPrice, price) : null) ?? timeExit(p.strategy as StrategyId, p.openedAt, now);
+    const last = price ?? p.lastPrice;
+    if (!why || last == null) continue;
+    await db.copyPosition.update({ where: { id: p.id }, data: { exitPrice: sellPrice(last), closedAt: now, exitReason: why, lastPrice: last, lastPriceAt: now } });
+    closedIds.push(p.id);
+  }
+  const exec = deps.live !== undefined ? deps.live : await realExec();
+  // Also sells live trades whose paper trade already closed elsewhere (a sell that failed before).
+  const sold = exec ? await liveCatchUp(exec) : 0;
+  return { checked: paper.length, closed: closedIds.length, sold };
+}
+
 /** Started by the server: the live feed (only with a key). */
 export function startCopyFeed(): () => void {
-  if (!config.fomo.apiKey) return () => {};
   const log = agentLogger(ID);
-  return startFeed(config.fomo.apiKey, async (t) => void (await onTrade(t)), (m) => void log.warn(m));
+  let busy = false;
+  const fast = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      await fastLiveCheck();
+    } catch (err) {
+      await log.warn(`Copy-trade snelle controle mislukt: ${(err as Error).message}`).catch(() => undefined);
+    } finally {
+      busy = false;
+    }
+  }, 20_000);
+  const stopFeed = config.fomo.apiKey ? startFeed(config.fomo.apiKey, async (t) => void (await onTrade(t)), (m) => void log.warn(m)) : () => {};
+  return () => {
+    clearInterval(fast);
+    stopFeed();
+  };
 }
 
 export const copyTradeAgent: AgentDefinition = {
