@@ -6,7 +6,7 @@ if (url) process.env.DATABASE_URL = url;
 
 describe.skipIf(!url)("copy-trade paper test", async () => {
   const { db } = await import("../src/db.js");
-  const { onTrade, refreshBoard, markOpen, buildReport } = await import("../src/agents/copytrade.js");
+  const { onTrade, refreshBoard, markOpen, buildReport, copyTradeReport } = await import("../src/agents/copytrade.js");
   type Price = { priceUsd: number; liquidityUsd: number };
 
   const trade = (o: Record<string, unknown> = {}) => ({
@@ -102,5 +102,18 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     const text = await buildReport({ now: new Date("2026-12-19T19:00:00Z"), solPrice: async () => 200, assess: async () => "" });
     expect(text).toContain("dag 21 van 21");
     expect(text).toContain("De 3 weken zijn om");
+  });
+
+  it("gives the dashboard each strategy, the latest trades and the what-if over every feed trade", async () => {
+    await onTrade(trade(), { prices: priced(1), now });
+    await onTrade(trade({ side: "sell" }), { prices: priced(2), now: new Date("2026-11-29T12:00:00Z") });
+    await onTrade(trade({ userId: "nobody", handle: "x", token: "BONK", tokenAddress: "Bonk1" }), { prices: priced(1), now });
+    const r = (await copyTradeReport({ prices: priced(3), now: new Date("2026-11-29T19:00:00Z") })) as any;
+    expect(r.day).toBe(1);
+    expect(r.strategies.find((s: any) => s.id === "top10")).toMatchObject({ trades: 1, open: 0 });
+    expect(r.strategies[0].totalEur).toBeCloseTo(8.835, 2);
+    expect(r.recent).toHaveLength(3);
+    expect(r.whatIfAll).toMatchObject({ trades: 2, closed: 1, open: 1, stakedEur: 20 });
+    expect(r.whatIfAll.unrealizedEur).toBeCloseTo(10 * (3 * 0.97 / 1.03 - 1), 2); // the open BONK valued at today's price
   });
 });

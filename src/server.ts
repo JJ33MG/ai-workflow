@@ -33,7 +33,7 @@ import { designsDir } from "./lib/design.js";
 import { enqueue, enqueueOnce, requeueInterrupted } from "./lib/tasks.js";
 import { notify, startCommandPolling } from "./lib/telegram.js";
 import { startScheduler } from "./scheduler.js";
-import { startCopyFeed } from "./agents/copytrade.js";
+import { copyTradeReport, startCopyFeed } from "./agents/copytrade.js";
 
 const app = express();
 // Large enough for a screenshot or a PDF sent to an agent in chat.
@@ -68,6 +68,10 @@ app.use("/dashboard", express.static(dashboardDir));
 
 app.get("/api/dashboard", requireAdmin, async (_req, res) => {
   res.json(await buildDashboard());
+});
+
+app.get("/api/copytrade", requireAdmin, async (_req, res) => {
+  res.json(await copyTradeReport());
 });
 
 app.get("/api/businesses/:id", requireAdmin, async (req, res) => {

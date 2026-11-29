@@ -88,3 +88,27 @@ describe("copy-trade paper strategies", () => {
     expect(s.worst?.token).toBe("LOSS");
   });
 });
+
+describe("what if we had copied every trade", () => {
+  it("pairs each buy with the same trader's next sell of that coin, after costs, and keeps the rest open", async () => {
+    const { whatIfAll } = await import("../src/lib/copytrade.js");
+    const at = (m: number) => new Date(Date.UTC(2026, 10, 29, 10, m));
+    const a = (o: Record<string, unknown>) => ({ userId: "u1", handle: "heat", token: "PONS", tokenAddress: "P", chain: "solana", priceUsd: 1, receivedAt: at(0), side: "buy", ...o });
+    const r = whatIfAll([
+      a({}),
+      a({ side: "buy", priceUsd: 1.5, receivedAt: at(1) }), // second buy of an open coin: ignored
+      a({ side: "sell", priceUsd: 2, receivedAt: at(5) }),
+      a({ userId: "u2", handle: "end", token: "WIF", tokenAddress: "W", priceUsd: 4, receivedAt: at(2) }),
+      a({ userId: "u2", handle: "end", token: "WIF", tokenAddress: "W", side: "sell", priceUsd: 2, receivedAt: at(9) }),
+      a({ userId: "u3", handle: "pain", token: "BONK", tokenAddress: "B", priceUsd: 1, receivedAt: at(3) }), // still open
+      a({ userId: "u4", side: "sell", receivedAt: at(4) }), // sell without a buy we saw: ignored
+      a({ userId: "u5", priceUsd: null, receivedAt: at(4) }), // no price: skipped
+    ]);
+    expect(r.opened).toBe(3);
+    expect(r.closed.map((c) => c.token)).toEqual(["PONS", "WIF"]); // in order of the sells
+    expect(r.closed[0].eur).toBeCloseTo(10 * (1.94 / 1.03 - 1), 4);
+    expect(r.closed[1].eur).toBeCloseTo(10 * (0.97 * 2 / (4 * 1.03) - 1), 4);
+    expect(r.open.map((o) => o.token)).toEqual(["BONK"]);
+    expect(r.winRate).toBeCloseTo(0.5);
+  });
+});

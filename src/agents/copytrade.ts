@@ -15,6 +15,8 @@ import {
   sellPrice,
   summarize,
   timeExit,
+  whatIfAll,
+  pnlEur,
   type BoardRow,
   type StrategyId,
 } from "../lib/copytrade.js";
@@ -96,9 +98,10 @@ export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date
   if (t.side === "buy") {
     const f = await followed();
     const strategies = STRATEGIES.filter((s) => f[s.id].includes(t.userId));
-    if (!strategies.length) return note("niet gevolgd");
+    // Every buy gets a price, also from traders we don't follow: the dashboard's "what if we copied everything" needs it.
     if (!dexChain(t.chain)) return note(`overgeslagen: ${t.chain} niet te prijzen`);
-    const price = await priceOf(prices, t.chain, t.tokenAddress);
+    const price = await priceOf(prices, t.chain, t.tokenAddress).catch(() => null);
+    if (!strategies.length) return note("niet gevolgd", price);
     if (!price) return note("overgeslagen: geen prijs gevonden");
     let opened = 0;
     const skipped: string[] = [];
@@ -124,8 +127,8 @@ export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date
   }
 
   const open = await db.copyPosition.findMany({ where: { userId: t.userId, tokenAddress: t.tokenAddress, closedAt: null } });
-  if (!open.length) return note("geen open positie");
   const price = await priceOf(prices, t.chain, t.tokenAddress).catch(() => null);
+  if (!open.length) return note("geen open positie", price);
   const exit = price?.priceUsd ?? open[0].lastPrice;
   if (exit == null) return note("verkoop gezien, maar geen prijs: blijft open tot de volgende prijsronde");
   for (const p of open) {
@@ -258,6 +261,65 @@ export async function sendReport() {
   const text = await buildReport();
   await notify(text);
   return { sent: true, health: text.split("\n").find((l) => l.startsWith("Gezondheid")) ?? "" };
+}
+
+let reportCache: { at: number; data: unknown } | null = null;
+
+/** Everything the dashboard shows: each strategy, the latest paper trades, and "what if we had copied every trade". */
+export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {}) {
+  const now = deps.now ?? new Date();
+  if (!deps.now && reportCache && Date.now() - reportCache.at < 5 * 60_000) return reportCache.data;
+  const prices = deps.prices ?? fetchPrices;
+  const start = (await getSetting<Start>(START_KEY)) ?? { day: dayOf(now), solPrice: null };
+  const dayNr = Math.floor((Date.parse(dayOf(now)) - Date.parse(start.day)) / 86_400_000) + 1;
+  const positions = await db.copyPosition.findMany({ orderBy: { openedAt: "desc" } });
+  const strategies = STRATEGIES.map((st) => {
+    const r = summarize(positions, st.id, now);
+    const n = positions.filter((p) => p.strategy === st.id).length;
+    const total = r.realizedEur + r.unrealizedEur;
+    return { id: st.id, label: st.label, trades: n, open: r.open, totalEur: total, pct: n ? total / (n * STAKE_EUR) : null, winRate: r.winRate,
+             best: r.best && { token: r.best.token, handle: r.best.handle, eur: r.best.eur }, worst: r.worst && { token: r.worst.token, handle: r.worst.handle, eur: r.worst.eur } };
+  });
+  const recent = positions.slice(0, 40).map((p) => ({
+    strategy: p.strategy, handle: p.handle, token: p.token, chain: p.chain, openedAt: p.openedAt, closedAt: p.closedAt, exitReason: p.exitReason,
+    eur: p.exitPrice != null ? pnlEur(p, p.exitPrice) : p.lastPrice != null ? pnlEur(p, sellPrice(p.lastPrice)) : null,
+  }));
+
+  const alerts = await db.copyAlert.findMany({ select: { userId: true, handle: true, side: true, token: true, tokenAddress: true, chain: true, priceUsd: true, receivedAt: true } });
+  const w = whatIfAll(alerts);
+  // Value the still-open what-if trades at today's price.
+  const byChain = new Map<string, Set<string>>();
+  for (const o of w.open) { const c = dexChain(o.chain); if (c) byChain.set(c, (byChain.get(c) ?? new Set()).add(o.tokenAddress)); }
+  const now$ = new Map<string, number>();
+  for (const [c, set] of byChain) {
+    const list = [...set];
+    for (let i = 0; i < list.length; i += 30) {
+      try { for (const [k, v] of await prices(c, list.slice(i, i + 30))) now$.set(k, v.priceUsd); } catch { /* unpriced stays out */ }
+    }
+  }
+  const openValued = w.open.map((o) => {
+    const pr = now$.get(o.tokenAddress.toLowerCase());
+    return { ...o, eur: pr != null ? pnlEur({ stakeEur: STAKE_EUR, entryPrice: o.entryPrice }, sellPrice(pr)) : null };
+  });
+  const unrealized = openValued.reduce((s2, o) => s2 + (o.eur ?? 0), 0);
+  const sorted = [...w.closed].sort((a, b) => b.eur - a.eur);
+  const sol = start.solPrice ? await solPriceNow().catch(() => null) : null;
+
+  const data = {
+    day: dayNr, days: TEST_DAYS, startedOn: start.day,
+    feed: { total: alerts.length, last24h: alerts.filter((a) => now.getTime() - a.receivedAt.getTime() < 86_400_000).length },
+    strategies, recent,
+    whatIfAll: {
+      trades: w.opened, closed: w.closed.length, open: w.open.length, unpriced: openValued.filter((o) => o.eur == null).length,
+      realizedEur: w.realizedEur, unrealizedEur: unrealized, totalEur: w.realizedEur + unrealized,
+      stakedEur: w.opened * STAKE_EUR, winRate: w.winRate,
+      best: sorted.slice(0, 3).map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),
+      worst: sorted.slice(-3).reverse().map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),
+    },
+    solPct: sol && start.solPrice ? sol / start.solPrice - 1 : null,
+  };
+  if (!deps.now) reportCache = { at: Date.now(), data };
+  return data;
 }
 
 /** Started by the server: the live feed (only with a key). */

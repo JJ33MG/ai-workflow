@@ -108,3 +108,44 @@ export function summarize(all: PaperPosition[], strategy: string, now: Date): St
     worst: sorted.length > 1 ? sorted[sorted.length - 1] : null,
   };
 }
+
+export interface FeedAlert {
+  userId: string;
+  handle: string;
+  side: string;
+  token: string;
+  tokenAddress: string;
+  chain: string;
+  priceUsd: number | null;
+  receivedAt: Date;
+}
+export interface WhatIfTrade { handle: string; token: string; tokenAddress: string; chain: string; entryPrice: number; openedAt: Date; eur?: number }
+
+/**
+ * "What if we had copied every trade in the feed": €10 per first buy of a coin by a trader, sold at that trader's
+ * next sell of the coin, with the same costs as the paper strategies. Buys without a price are skipped.
+ */
+export function whatIfAll(alerts: FeedAlert[]) {
+  const open = new Map<string, WhatIfTrade>();
+  const closed: (WhatIfTrade & { eur: number })[] = [];
+  let opened = 0;
+  for (const a of [...alerts].sort((x, y) => x.receivedAt.getTime() - y.receivedAt.getTime())) {
+    if (a.priceUsd == null || !(a.priceUsd > 0)) continue;
+    const key = `${a.userId}|${a.tokenAddress.toLowerCase()}`;
+    if (a.side === "buy" && !open.has(key)) {
+      open.set(key, { handle: a.handle, token: a.token, tokenAddress: a.tokenAddress, chain: a.chain, entryPrice: buyPrice(a.priceUsd), openedAt: a.receivedAt });
+      opened++;
+    } else if (a.side === "sell" && open.has(key)) {
+      const p = open.get(key)!;
+      open.delete(key);
+      closed.push({ ...p, eur: pnlEur({ stakeEur: STAKE_EUR, entryPrice: p.entryPrice }, sellPrice(a.priceUsd)) });
+    }
+  }
+  return {
+    opened,
+    closed,
+    open: [...open.values()],
+    realizedEur: closed.reduce((s, c) => s + c.eur, 0),
+    winRate: closed.length ? closed.filter((c) => c.eur > 0).length / closed.length : null,
+  };
+}
