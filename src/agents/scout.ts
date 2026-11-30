@@ -1,4 +1,4 @@
-// Scout: every day new business ideas, ways to earn more, trends and improvements to the Brain itself,
+// Scout: every day three new business ideas (Jarne, 30 Nov: only those), unrelated to what already runs,
 // researched on the live web and shaped by Jarne's earlier votes. It never spends money and never
 // changes code: "Build it" marks an idea for Claude Code to build in a session.
 import { z } from "zod";
@@ -82,8 +82,11 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
         purpose: `scout_x_${mode.origin}`,
         xDays: 7,
         system: "You scan X (Twitter) for a small online company's owner. Report concrete posts, numbers and dates; say what is rising now. Be brief.",
-        prompt:
-          `Today: ${today}. The company: print-on-demand gifts on Etsy (shirts, hoodies, mugs, ornaments, printables), a road-trip planner app ` +
+        prompt: mode.origin === "daily"
+          ? `Today: ${today}. Look at X posts from the last 7 days for new ways solo founders and small teams make money: new business models, ` +
+            `niches that are rising, services people ask for, products that sell out, B2B gaps AI makes possible. Report concrete examples ` +
+            `with numbers and dates, from any sector. Leave out print-on-demand, Etsy, eBay, travel, crypto and YouTube.`
+          : `Today: ${today}. The company: print-on-demand gifts on Etsy (shirts, hoodies, mugs, ornaments, printables), a road-trip planner app ` +
           `(RoamGem, Europe), eBay, and maybe coloring books on Amazon KDP. Look at X posts from the last 7 days and report: ` +
           `(1) gift and design trends, sayings and memes people want on shirts and mugs right now; (2) what Etsy and print-on-demand sellers ` +
           `say works (marketing, Etsy Ads, SEO, prices); (3) new tools, platforms or ways to earn money solo founders talk about; ` +
@@ -126,14 +129,15 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
       "Write in Dutch, short sentences. sourceUrls only from the research notes.",
     prompt:
       `Research notes:\n${research.text}\n\nSources found:\n${research.sources.map((s) => `- ${s.title}: ${s.url}`).join("\n")}\n\n` +
-      `Write exactly ${mode.count} ideas. ${mode.origin === "daily" ? "Mix the kinds; exactly one has outsideBox=true: something Jarne would not think of himself." : ""}` +
+      `Write exactly ${mode.count} ideas. ${mode.origin === "daily" ? "All of kind new_business, in three different sectors, none related to his current businesses; exactly one has outsideBox=true: something Jarne would not think of himself." : ""}` +
       `\nJarne's votes so far:\n${taste}`,
   });
 
   for (const url of xSources) if (!research.sources.some((s) => s.url === url)) research.sources.push({ url, title: "X / Grok" });
   const known = new Set(research.sources.map((s) => s.url));
   const created = [];
-  for (const i of ideas.slice(0, mode.count)) {
+  for (const raw of ideas.slice(0, mode.count)) {
+    const i = mode.origin === "daily" ? asNewBusiness(raw) : raw;
     const sources = i.sourceUrls
       .filter((u) => known.has(u))
       .slice(0, 5)
@@ -168,13 +172,17 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
   return { ideas: created.length };
 }
 
-const DAILY_FOCUS =
-  "Three ideas, one of each (Jarne, 26 Nov): " +
-  "(A) OPTIMIZE something already live (Etsy shop, Printify garments, eBay, RoamGem): a concrete change that should bring sales or visitors soon. " +
-  "(B) VIRAL OR RISING NOW: something going viral or clearly rising this week on X or the web (a saying, meme, event, product type, niche) " +
-  "that the agents can turn into money within days, e.g. trend merch, a printable, a quick digital product. Say how fast the window closes. " +
-  "(C) WILD NEW BUSINESS: an up-and-coming niche or money-making model a solo founder with AI agents could start; far-fetched is fine, " +
-  "unusual is welcome, as long as it is legal, honest and does not risk an account ban. Mark (C) outsideBox=true.";
+/** Jarne, 30 Nov: the daily ideas are only new businesses, so every one is filed as such. */
+export const asNewBusiness = <T extends { kind: string }>(i: T): T => ({ ...i, kind: "new_business" });
+
+export const DAILY_FOCUS =
+  "Three new businesses (Jarne, 30 Nov: from now on only new business ideas, nothing else). Each one an extra income stream " +
+  "the Brain's agents could start and mostly run, and each one with nothing to do with what already runs (not print-on-demand, " +
+  "Etsy, eBay, travel or road trips, copy-trading or crypto, YouTube cartoons). Three different sectors and models, e.g. a service, " +
+  "a digital product, a marketplace, B2B, local, a data or API product, a niche community, physical goods: anything goes. " +
+  "Creative and unusual is welcome, as long as it is legal, honest, does not risk an account ban and Jarne can start it from " +
+  "Prague with a small budget. For each: who pays and why, a realistic money range, the start cost, what the agents do versus " +
+  "what Jarne must do, and the first step this week. Mark the most unusual one outsideBox=true.";
 
 const WEEKLY_FOCUS =
   "Review the Brain itself. From the numbers, agents, failures and open steps above: what is slow, what keeps failing, what does " +
@@ -187,7 +195,7 @@ export const scoutAgent: AgentDefinition = {
   phase: 1,
   businessId: null,
   description:
-    "Zoekt elke dag op het web naar trends, nieuwe bedrijven en manieren om meer te verdienen, en stelt verbeteringen aan de Brain voor. Leert van jouw stemmen.",
+    "Zoekt elke dag op het web naar 3 nieuwe bedrijfsideeën voor extra inkomsten, los van wat al draait. Leert van jouw stemmen.",
   dependsOn: ["database", "claude", "telegram"],
   handlers: {
     daily_ideas: (_p, ctx) => scout({ origin: "daily", count: config.scout.ideasPerDay, focus: DAILY_FOCUS }, ctx),
@@ -200,7 +208,7 @@ export const scoutAgent: AgentDefinition = {
     },
   },
   taskInfo: {
-    daily_ideas: "Elke ochtend 3 ideeën: trends, nieuwe bedrijven, meer verdienen en één buiten de lijntjes, met bronnen (ongeveer €0,30)",
+    daily_ideas: "Elke ochtend 3 nieuwe bedrijfsideeën voor extra inkomsten, los van wat al draait, met bronnen (ongeveer €0,30)",
     weekly_review: "Elke zondag: wat is traag, gaat mis of doe je nog met de hand, en de 3 beste verbeteringen aan de Brain",
     think_about: "Op jouw vraag over één onderwerp nadenken en 3 ideeën geven (in chat: zeg waarover)",
   },

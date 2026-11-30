@@ -26,8 +26,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "0 13 * * *", agentId: "ebay", type: "ebay_list", label: "Dagelijks om 13:00", staleAfterMin: 26 * 60 },
   { cron: "20 * * * *", agentId: "ebay", type: "ebay_orders", label: "Elk uur om :20", staleAfterMin: 130 },
   { cron: "40 * * * *", agentId: "ebay", type: "ebay_shipments", label: "Elk uur om :40", staleAfterMin: 130 },
-  { cron: "0 8 * * 1", agentId: "scout", type: "daily_ideas", label: "Maandag om 08:00 (sinds 29 nov wekelijks)", staleAfterMin: 8 * 24 * 60 },
-  { cron: "0 9 * * 0", agentId: "scout", type: "weekly_review", label: "Elke zondag om 09:00", staleAfterMin: 8 * 24 * 60 },
+  // Jarne, 30 Nov: every day 3 new business ideas, and only those (the weekly Brain review is off).
+  { cron: "0 8 * * *", agentId: "scout", type: "daily_ideas", label: "Dagelijks om 08:00: 3 nieuwe bedrijfsideeën", staleAfterMin: 26 * 60 },
   { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
   { cron: "20 9 * * 1,3,5", agentId: "routify", type: "video_plans", label: "Ma, wo, vr om 09:20", staleAfterMin: 3 * 24 * 60 },
