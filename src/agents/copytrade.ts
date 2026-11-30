@@ -30,6 +30,8 @@ import { notify } from "../lib/telegram.js";
 import { rugcheck } from "../integrations/rugcheck.js";
 import { HELIUS_BUDGET, backtestSummary, creditsUsed, pollHl, pollWallets, sourceSets, startRefresh, traderTable } from "./copytradeSources.js";
 import { certaintyGroups } from "../lib/copytradeSources.js";
+import { chainFeatures, crowdOf, patternLabel } from "../lib/copytradePatterns.js";
+import { patternVerdict, runPatterns, storedPatterns } from "./copytradePatterns.js";
 import type { RugVerdict } from "../lib/copytradeSources.js";
 import type { AgentDefinition } from "./types.js";
 
@@ -108,7 +110,7 @@ export async function onTrade(
     data: { eventId: t.eventId, userId: t.userId, handle: t.handle, side: t.side, token: t.token, tokenAddress: t.tokenAddress, chain: t.chain, ts: t.ts, receivedAt: now, source },
   });
   const note = async (text: string, price?: Price | null) => {
-    await db.copyAlert.update({ where: { id: alert.id }, data: { note: text, priceUsd: price?.priceUsd, liquidityUsd: price?.liquidityUsd } });
+    await db.copyAlert.update({ where: { id: alert.id }, data: { note: text, priceUsd: price?.priceUsd, liquidityUsd: price?.liquidityUsd, ageHours: price?.ageHours ?? null } });
     return text;
   };
 
@@ -118,7 +120,9 @@ export async function onTrade(
     // Every buy gets a price, also from traders we don't follow: the dashboard's "what if we copied everything" needs it.
     if (!dexChain(t.chain)) return note(`overgeslagen: ${t.chain} niet te prijzen`);
     const price = await priceOf(prices, t.chain, t.tokenAddress).catch(() => null);
-    if (!strategies.length) return note("niet gevolgd", price);
+    // The pattern strategy looks at every priced buy, followed trader or not (30 Nov).
+    const pat = price ? await patternBuy(t, price, now, source, liveExec, rug).catch((err) => `patronen: fout ${(err as Error).message.slice(0, 80)}`) : null;
+    if (!strategies.length) return note(pat ? `niet gevolgd; ${pat}` : "niet gevolgd", price);
     if (!price) return note("overgeslagen: geen prijs gevonden");
     let opened = 0;
     const skipped: string[] = [];
@@ -167,7 +171,7 @@ export async function onTrade(
         skipped.push(`${s.id}: zit er al in`);
         continue;
       }
-      const created = await db.copyPosition.create({
+      await db.copyPosition.create({
         data: {
           strategy: s.id, userId: t.userId, handle: t.handle, token: t.token, tokenAddress: t.tokenAddress, chain: t.chain, source,
           stakeEur: STAKE_EUR, entryPrice: buyPrice(price.priceUsd), openedAt: now, lastPrice: price.priceUsd, lastPriceAt: now,
@@ -176,12 +180,8 @@ export async function onTrade(
         },
       });
       opened++;
-      // Real money follows only the smart formula, and only within the hard limits.
-      if (s.id === "smart") {
-        const exec = await liveExec();
-        if (exec) skipped.push(`live: ${await liveOpen(created, exec)}`);
-      }
     }
+    if (pat) skipped.push(pat);
     return note(`gekocht in ${opened} strategie(ën)${skipped.length ? `; ${skipped.join(", ")}` : ""}`, price);
   }
 
@@ -199,6 +199,37 @@ export async function onTrade(
   const exec = await liveExec();
   if (exec) await liveClose(open.map((p) => p.id), exec);
   return note(`verkocht in ${open.length} strategie(ën)`, price);
+}
+
+/**
+ * The pattern strategy (30 Nov): buy on paper only when this buy falls in a confirmed winning pattern and in no
+ * losing one, and the coin is clean on RugCheck. Real money follows only these trades, within the hard limits.
+ */
+async function patternBuy(t: FeedTrade, price: Price, now: Date, source: string, liveExec: () => Promise<LiveExec | null>, rug: (mint: string) => Promise<RugVerdict>): Promise<string | null> {
+  const since = new Date(now.getTime() - 6 * 3600_000);
+  const earlier = await db.copyAlert.findMany({
+    where: { tokenAddress: t.tokenAddress, side: "buy", receivedAt: { gte: since }, NOT: { eventId: t.eventId } },
+    select: { userId: true, priceUsd: true, receivedAt: true },
+  });
+  const crowd = crowdOf(earlier, { userId: t.userId, priceUsd: price.priceUsd, receivedAt: now });
+  const base = chainFeatures({ chain: t.chain, liquidityUsd: price.liquidityUsd, ageHours: price.ageHours ?? null, ...crowd });
+  const v = await patternVerdict(base, source === "fomo" ? t.userId : t.handle, now);
+  if (!v.take) return v.avoided.length ? `patronen: niet, verliespatroon (${v.avoided.map(patternLabel).join("; ")})` : null;
+  if (t.chain === "solana") {
+    const r = await rug(t.tokenAddress);
+    if (!r.ok) return `patronen: RugCheck: ${r.reasons.join(", ")}`;
+  }
+  if (await db.copyPosition.findFirst({ where: { strategy: "patterns", tokenAddress: t.tokenAddress, closedAt: null } })) return "patronen: zit er al in";
+  const created = await db.copyPosition.create({
+    data: {
+      strategy: "patterns", userId: t.userId, handle: t.handle, token: t.token, tokenAddress: t.tokenAddress, chain: t.chain, source,
+      stakeEur: STAKE_EUR, entryPrice: buyPrice(price.priceUsd), openedAt: now, lastPrice: price.priceUsd, lastPriceAt: now,
+      features: { ...v.f, matched: v.matched, liquidityUsd: price.liquidityUsd, ageHours: price.ageHours ?? null, buyers: crowd.buyers, source },
+    },
+  });
+  const exec = await liveExec();
+  const live = exec ? `; live: ${await liveOpen(created, exec)}` : "";
+  return `patronen: gekocht (${v.matched.map(patternLabel).join("; ")})${live}`;
 }
 
 /** Every 30 minutes: price the open positions and close the ones whose time is up. */
@@ -285,6 +316,11 @@ export async function buildReport(deps: { now?: Date; solPrice?: () => Promise<n
   const bySource = await db.copyAlert.groupBy({ by: ["source"], where: { receivedAt: { gte: since } }, _count: true }).catch(() => []);
   const sets = await sourceSets().catch(() => null);
   const bt = await backtestSummary().catch(() => null);
+  const pats = await storedPatterns();
+  if (pats?.report?.rules) {
+    lines.push("", `Patronen (op ${pats.report.total} gesloten trades): ${pats.report.rules.take.length} bevestigde winstpatronen, ${pats.report.rules.avoid.length} bevestigde verliespatronen.` +
+      (pats.report.rules.take.length ? ` Gevolgd: ${pats.report.rules.take.slice(0, 3).map(patternLabel).join("; ")}.` : " Nog geen winstpatroon: de patronen-strategie koopt nog niets."));
+  }
   lines.push("", `Bronnen (24 uur): ${bySource.map((b) => `${b.source} ${b._count}`).join(", ") || "nog niets"}` +
     (sets ? `; gevolgd: ${sets.wallets.length} goede wallets, ${sets.hl.length} Hyperliquid-traders` : "") + `; Helius ${await creditsUsed(now)} van ${HELIUS_BUDGET} credits deze maand.`);
   if (bt && (bt.wallets.trades || bt.hl.trades)) {
@@ -372,6 +408,20 @@ async function sourcesView(positions: Awaited<ReturnType<typeof db.copyPosition.
   };
 }
 
+/** The pattern study for the dashboard: the explanation, the strongest patterns each way, and every feature's groups. */
+async function patternsView() {
+  const s = await storedPatterns();
+  if (!s?.report?.patterns) return null;
+  const r = s.report;
+  const slim = (p: (typeof r.patterns)[number]) => ({ label: p.label, dims: p.dims.length, n: p.n, winRate: p.winRate, eurPer10: p.eurPer10, median: p.median,
+    discover: p.discover, check: p.check, confirmed: p.confirmed, verdict: p.verdict, explain: p.explain });
+  const pick = (v: "win" | "lose") => r.patterns.filter((p) => p.verdict === v).sort((a, b) => Number(b.confirmed) - Number(a.confirmed)).slice(0, 8).map(slim);
+  return {
+    at: s.at, summary: s.summary, total: r.total, enough: r.enough, baseline: r.baseline, checkFrom: r.checkFrom, sources: s.sources,
+    take: r.rules.take.map(patternLabel), avoid: r.rules.avoid.map(patternLabel), win: pick("win"), lose: pick("lose"), perDim: r.perDim,
+  };
+}
+
 async function liveSummary() {
   const exec = await realExec().catch(() => null);
   const trades = await db.copyLiveTrade.findMany({ orderBy: { openedAt: "desc" }, take: 30 });
@@ -455,6 +505,7 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
     solPct,
     live: { ...(await liveSummary()), keyStatus: await walletKeyStatus() },
     ...(await sourcesView(positions, now)),
+    patterns: await patternsView(),
   };
   if (!deps.now) reportCache = { at: Date.now(), data };
   return data;
@@ -527,6 +578,11 @@ export const copyTradeAgent: AgentDefinition = {
     sources_refresh: async (_p, ctx) => startRefresh((m) => ctx.log.info(m)),
     wallet_poll: async () => pollWallets(),
     hl_poll: async () => pollHl(),
+    patterns: async (_p, ctx) => {
+      const r = await runPatterns();
+      await ctx.log.info(`Patronen bekeken: ${r.total} gesloten trades, ${r.take} bevestigde winstpatronen, ${r.avoid} bevestigde verliespatronen${r.enough ? "" : " (nog te weinig trades voor regels)"}`, r, ctx.taskId);
+      return r;
+    },
     live_request: async () => {
       const exec = await realExec(true); // makes the wallet the first time
       if (!exec) return { skipped: "geen wallet" };
@@ -544,11 +600,12 @@ export const copyTradeAgent: AgentDefinition = {
     mark: "Elk half uur de open papieren trades prijzen en sluiten wanneer hun tijd om is",
     sources_refresh: "Elke ochtend de geschiedenis van de wallets en Hyperliquid-traders lezen, de goede kiezen en de backtest maken",
     wallet_poll: "Elke 5 minuten de nieuwe trades van de goede wallets meenemen",
+    patterns: "Twee keer per dag alle gesloten trades (winst én verlies) doorzoeken op patronen; alleen bevestigde winstpatronen worden gevolgd",
     hl_poll: "Elke 5 minuten de nieuwe trades van de goede Hyperliquid-traders meenemen (op papier)",
     report: "Elke avond het rapport op Telegram: trades, resultaat per strategie, SOL, problemen en een inschatting",
     live_request: "Jou om akkoord vragen om live te handelen met echt geld (€2 per trade, harde grenzen)",
     live_stop: "Live handelen meteen stoppen (zelfde als /stoptrading)",
   },
-  chatTasks: ["board", "report", "sources_refresh", "live_request", "live_stop"],
-  maxAttempts: { board: 3, mark: 2, report: 2, sources_refresh: 2, wallet_poll: 1, hl_poll: 1 },
+  chatTasks: ["board", "report", "sources_refresh", "patterns", "live_request", "live_stop"],
+  maxAttempts: { patterns: 2, board: 3, mark: 2, report: 2, sources_refresh: 2, wallet_poll: 1, hl_poll: 1 },
 };

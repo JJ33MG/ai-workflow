@@ -11,6 +11,7 @@ const STRATEGY_WHY = {
   smart: "Koopt pas als 2 goede traders dezelfde coin kopen binnen 6 uur, de coin oud en groot genoeg is en RugCheck niets gevaarlijks ziet. Verkoopt bij +40% of −20%.",
   smart_solo: "Eén zeer goede wallet is genoeg, als de coin veilig is (ouder dan een dag, genoeg liquiditeit, RugCheck in orde). Verkoopt bij +40% of −20%.",
   wallets: "Koopt mee met de wallets (Kolscan en de FOMO-traders) die in hun eigen geschiedenis winst maakten na onze kosten, en niet te vaak handelen.",
+  patterns: "Koopt alleen een trade die in een bevestigd winstpatroon valt (en in geen verliespatroon), welke trader het ook is. Echt geld volgt alleen deze strategie.",
   hl: "Volgt de consistente winnaars van Hyperliquid (winst deze week, deze maand en ooit), zonder hefboom: €10 per trade, ook shorts.",
 };
 
@@ -80,17 +81,82 @@ export function copyTradeBody(r) {
               h("td", {}, when(p.openedAt)), h("td", {}, p.closedAt ? p.exitReason ?? "verkocht" : "nog open"), h("td", {}, res(p.eur))))))
       : null,
 
+    ...patternsBlock(r.patterns),
+
     ...sourcesBlock(r),
 
     h("h3", { class: "ct-step" }, "8. Live met echt geld"),
     h("p", {}, r.live.address
-      ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${euro(r.live.walletEur)})` : ""}. Volgt alleen de slimme formule op Solana. Noodknop: /stoptrading. Walletsleutel: ${r.live.keyStatus ?? "onbekend"}.`
+      ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${euro(r.live.walletEur)})` : ""}. Volgt alleen de trades in een bevestigd winstpatroon (Solana). Noodknop: /stoptrading. Walletsleutel: ${r.live.keyStatus ?? "onbekend"}.`
       : "Nog geen wallet gekoppeld."),
     r.live.trades.length
       ? table(["Wanneer", "Coin", "Trader", "Status", "Resultaat", "Transactie"], r.live.trades.map((t) =>
           h("tr", {}, h("td", {}, ago(t.openedAt)), h("td", {}, t.token), h("td", {}, t.handle), h("td", {}, t.status === "failed" ? `mislukt: ${t.note ?? ""}` : t.status),
             h("td", {}, res(t.eur)), h("td", {}, t.txIn ? h("a", { href: `https://solscan.io/tx/${t.txOut || t.txIn}`, target: "_blank", rel: "noopener noreferrer" }, "bekijk") : "–"))))
       : null,
+  ];
+}
+
+// ---------- 4. Patterns (30 Nov) ----------
+
+const eur10 = (x) => `${x >= 0 ? "+" : "−"}€${Math.abs(x).toFixed(2).replace(".", ",")}`;
+const winPct = (x) => `${Math.round(x * 100)}%`;
+/** A bar from the middle: right and green for profit, left and red for loss, scaled to `max` euro. */
+function divBar(eur, max) {
+  const w = Math.min(50, (Math.abs(eur) / (max || 1)) * 50);
+  return h("span", { class: "ct-div", role: "img", "aria-label": `${eur10(eur)} per €10` },
+    h("span", { class: `ct-div-fill ${eur >= 0 ? "pos" : "neg"}`, style: eur >= 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%` }));
+}
+
+function patternCard(p, baseline) {
+  const max = Math.max(0.5, Math.abs(p.discover.mean * 10), Math.abs(p.check.mean * 10), Math.abs(p.eurPer10));
+  const row = (label, n, eur) => h("div", { class: "ct-pat-row" }, h("span", { class: "muted" }, `${label} (${n})`), divBar(eur, max), h("span", { class: `ct-res ${eur >= 0 ? "pos" : "neg"}` }, eur10(eur)));
+  return h("div", { class: `ct-pat ${p.verdict === "win" ? "win" : "lose"} ${p.confirmed ? "" : "unconfirmed"}` },
+    h("div", { class: "ct-pat-head" }, h("strong", {}, p.label), h("span", { class: "ct-badge" }, p.confirmed ? "bevestigd ✓" : "nog niet bevestigd")),
+    h("div", { class: "ct-pat-big" }, h("span", { class: `ct-res ${p.eurPer10 >= 0 ? "pos" : "neg"}` }, `${eur10(p.eurPer10)} per €10`),
+      h("span", { class: "muted" }, ` · ${winPct(p.winRate)} winst-trades · ${p.n} trades (gemiddeld: ${winPct(baseline.winRate)}, ${eur10(baseline.mean * 10)})`)),
+    row("oudere trades", p.discover.n, p.discover.mean * 10),
+    row("nieuwste trades", p.check.n, p.check.mean * 10),
+    h("p", { class: "muted ct-pat-text" }, p.explain));
+}
+
+function dimTable(d) {
+  const max = Math.max(0.5, ...d.rows.filter((x) => x.n >= 20).map((x) => Math.abs(x.mean * 10)));
+  return h("div", { class: "ct-dim" },
+    h("h4", {}, d.label[0].toUpperCase() + d.label.slice(1), d.explainOnly ? h("small", { class: "muted" }, " (pas achteraf bekend: verklaart, maar is geen koopregel)") : null),
+    table(["", "Per €10", "", "Winst-trades", "Trades"], d.rows.map((x) => {
+      const few = x.n < 20;
+      return h("tr", { class: few ? "ct-few" : "" }, h("td", {}, x.label), h("td", { class: "ct-div-cell" }, few ? "" : divBar(x.mean * 10, max)),
+        h("td", {}, few ? "te weinig" : h("span", { class: `ct-res ${x.mean >= 0 ? "pos" : "neg"}` }, eur10(x.mean * 10))), h("td", {}, few ? "–" : winPct(x.winRate)), h("td", {}, String(x.n)));
+    })));
+}
+
+function patternsBlock(p) {
+  const head = h("h3", { class: "ct-step" }, "4. Patronen: waarom wint of verliest een trade?");
+  if (!p) return [head, empty("De agent heeft de trades nog niet doorzocht. Dat gebeurt elke dag om 07:55 en 19:45.")];
+  const confirmedWin = p.win.filter((x) => x.confirmed);
+  const confirmedLose = p.lose.filter((x) => x.confirmed);
+  return [
+    head,
+    h("p", { class: "muted" }, `De agent bekeek ${p.total} gesloten trades (${p.sources.backtest} uit de backtest van de goede wallets en Hyperliquid-traders, ${p.sources.feed} uit de FOMO-feed), winst én verlies, ${ago(p.at)}. ` +
+      "Hij zoekt per kenmerk (markt, richting, liquiditeit, leeftijd van de coin, hoeveel traders tegelijk kopen, tijdstip, de trader zelf …) en per combinatie van twee wat beter of slechter doet dan gemiddeld. " +
+      "Een patroon wordt gevonden op de oudste twee derde van de trades en gecontroleerd op het nieuwste derde. Alleen wat op beide klopt, met genoeg trades en niet door één toevalstreffer, is bevestigd."),
+    p.summary ? h("p", { class: "ct-sentence" }, p.summary) : null,
+    h("div", { class: "kpis ct-cards" },
+      card("Gesloten trades bekeken", String(p.total), p.enough ? "genoeg om regels te maken" : "nog geen 100: nog geen regels", p.enough ? "" : "neg"),
+      card("Gemiddelde trade", h("span", {}, eur10(p.baseline.mean * 10)), `${winPct(p.baseline.winRate)} winst-trades`, p.baseline.mean >= 0 ? "pos" : "neg"),
+      card("Bevestigde winstpatronen", String(p.take.length), p.take.length ? "de patronen-strategie volgt deze" : "dus koopt de patronen-strategie nog niets", p.take.length ? "pos" : ""),
+      card("Bevestigde verliespatronen", String(p.avoid.length), "daar koopt de agent nooit", p.avoid.length ? "neg" : "")),
+    h("h4", {}, "Wat wint"),
+    p.win.length ? h("div", { class: "ct-pats" }, p.win.map((x) => patternCard(x, p.baseline))) : empty("Nog geen groep die duidelijk beter doet dan gemiddeld."),
+    h("h4", {}, "Wat verliest"),
+    p.lose.length ? h("div", { class: "ct-pats" }, p.lose.map((x) => patternCard(x, p.baseline))) : empty("Nog geen groep die duidelijk slechter doet dan gemiddeld."),
+    !confirmedWin.length && !confirmedLose.length && (p.win.length || p.lose.length)
+      ? h("p", { class: "muted" }, "Wat hierboven staat is nog niet bevestigd op de nieuwste trades: een aanwijzing, geen regel.")
+      : null,
+    h("details", { class: "ct-details" }, h("summary", {}, "Alle kenmerken, groep per groep"),
+      h("p", { class: "muted" }, "Per kenmerk: wat €10 per trade gemiddeld gaf, na kosten. Groepen met minder dan 20 trades tellen nog niet mee."),
+      h("div", { class: "ct-dims" }, p.perDim.filter((d) => d.rows.length > 1).map(dimTable))),
   ];
 }
 

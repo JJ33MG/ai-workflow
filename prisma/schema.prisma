@@ -290,6 +290,8 @@ model CopyAlert {
   receivedAt   DateTime @default(now())
   priceUsd     Float?
   liquidityUsd Float?
+  /// Age of the coin's pool in hours when the buy came in (30 Nov, for the pattern study).
+  ageHours     Float?
   /// What the paper trader did with it (opened 2, closed 1, skipped: chain not priced …).
   note         String?
   /// fomo | wallet | hyperliquid

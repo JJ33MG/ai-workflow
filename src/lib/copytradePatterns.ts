@@ -1,0 +1,245 @@
+// Copy-trade patterns (Jarne, 30 Nov): look at every closed trade, wins and losses, and find what the winners and the
+// losers have in common. Only what could be known at the moment of buying counts for the rules; a pattern counts only
+// when it also holds on the newest trades, which it was not found on. Pure: no database, no network.
+
+export interface Sample {
+  /** Return on the stake after our costs: 0.1 = +10%. */
+  ret: number;
+  openedAt: Date;
+  closedAt: Date;
+  trader: string;
+  /** Feature values known when buying, e.g. { market: "solana", liq: ">1M" }. Explanatory ones are listed in EXPLAIN_ONLY. */
+  f: Record<string, string>;
+}
+
+/** Features that are only known afterwards: they explain wins and losses but never become a buy rule. */
+export const EXPLAIN_ONLY = new Set(["hold"]);
+
+export const DIM_LABEL: Record<string, string> = {
+  market: "markt", side: "richting", coin: "soort coin", liq: "liquiditeit", age: "leeftijd van de coin", crowd: "kopers tegelijk",
+  runup: "al gestegen", hour: "tijdstip (Praag)", day: "dag", trader: "eerdere trades van de trader", hold: "hoe lang vastgehouden",
+};
+const VALUE_LABEL: Record<string, string> = {
+  "market=hyperliquid": "Hyperliquid", "market=solana": "Solana-coins", "market=evm": "coins op Ethereum/Base/BSC",
+  "side=long": "long (op stijging)", "side=short": "short (op daling)",
+  "coin=groot": "grote coin (BTC, ETH, SOL)", "coin=ander": "andere coin",
+  "liq=<25k": "liquiditeit onder $25k", "liq=25k-100k": "liquiditeit $25k–$100k", "liq=100k-1M": "liquiditeit $100k–$1M", "liq=>1M": "liquiditeit boven $1M",
+  "age=<1u": "coin jonger dan 1 uur", "age=1-24u": "coin 1–24 uur oud", "age=1-7d": "coin 1–7 dagen oud", "age=>7d": "coin ouder dan een week",
+  "crowd=alleen": "één trader koopt", "crowd=2": "2 traders kopen binnen 6 uur", "crowd=3+": "3 of meer traders kopen binnen 6 uur",
+  "runup=eerste": "wij kopen bij de eerste koper", "runup=<30%": "al tot 30% gestegen sinds de eerste koper", "runup=30%+": "al meer dan 30% gestegen",
+  "hour=nacht": "'s nachts (0–6 u)", "hour=ochtend": "'s ochtends (6–12 u)", "hour=middag": "'s middags (12–18 u)", "hour=avond": "'s avonds (18–24 u)",
+  "day=week": "op een weekdag", "day=weekend": "in het weekend",
+  "trader=plus": "trader stond in de plus", "trader=min": "trader stond in de min", "trader=nieuw": "trader met minder dan 5 eerdere trades",
+  "hold=<10m": "verkocht binnen 10 minuten", "hold=10m-1u": "verkocht na 10 min–1 uur", "hold=1-24u": "verkocht na 1–24 uur", "hold=>1d": "langer dan een dag vastgehouden",
+};
+export const valueLabel = (k: string) => VALUE_LABEL[k] ?? k.replace("=", ": ");
+export const patternLabel = (key: string) => key.split("&").map(valueLabel).join(" + ");
+
+/** Thresholds: a pattern needs this many trades in total, in the older part and in the newest part. */
+export const MIN_N = 30;
+const MIN_DISCOVER = 20;
+const MIN_CHECK = 10;
+/** Below this many closed trades in total no rule is made at all. */
+export const ENOUGH = 100;
+
+export interface Stat { n: number; winRate: number; mean: number; median: number }
+export interface Pattern extends Stat {
+  key: string;
+  dims: { dim: string; value: string }[];
+  label: string;
+  /** Mean in euro on a €10 stake. */
+  eurPer10: number;
+  discover: { n: number; mean: number };
+  check: { n: number; mean: number };
+  verdict: "win" | "lose" | "unclear";
+  confirmed: boolean;
+  explain: string;
+}
+export interface Rules { take: string[]; avoid: string[] }
+
+const median = (xs: number[]) => {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+export const stat = (rets: number[]): Stat => ({ n: rets.length, winRate: rets.length ? rets.filter((r) => r > 0).length / rets.length : 0, mean: mean(rets), median: median(rets) });
+const withoutExtreme = (rets: number[], drop: "best" | "worst") => {
+  if (rets.length < 2) return rets;
+  const s = [...rets].sort((a, b) => a - b);
+  return drop === "best" ? s.slice(0, -1) : s.slice(1);
+};
+const eur = (r: number) => `${r >= 0 ? "+" : "−"}€${Math.abs(r * 10).toFixed(2).replace(".", ",")}`;
+const pct0 = (x: number) => `${Math.round(x * 100)}%`;
+
+/** The hour of a trade as a part of the day, in Prague time. */
+export function sampleHour(d: Date): string {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Prague" }).format(d));
+  return h < 6 ? "nacht" : h < 12 ? "ochtend" : h < 18 ? "middag" : "avond";
+}
+export function sampleDay(d: Date): string {
+  const wd = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "Europe/Prague" }).format(d);
+  return wd === "Sat" || wd === "Sun" ? "weekend" : "week";
+}
+export function holdBucket(openedAt: Date, closedAt: Date): string {
+  const min = (closedAt.getTime() - openedAt.getTime()) / 60_000;
+  return min < 10 ? "<10m" : min < 60 ? "10m-1u" : min < 24 * 60 ? "1-24u" : ">1d";
+}
+/** A trader's record from the trades that closed before this one: plus, min, or nieuw (fewer than 5). */
+export function traderMark(earlier: number[]): string {
+  if (earlier.length < 5) return "nieuw";
+  return mean(earlier) > 0 ? "plus" : "min";
+}
+
+/** Adds the features every sample has: hour, day, hold time and the trader's earlier record (no look-ahead). */
+export function withCommonFeatures(samples: Sample[]): Sample[] {
+  const sorted = [...samples].sort((a, b) => a.openedAt.getTime() - b.openedAt.getTime());
+  const byTrader = new Map<string, Sample[]>();
+  for (const s of sorted) byTrader.set(s.trader, [...(byTrader.get(s.trader) ?? []), s]);
+  return sorted.map((s) => {
+    const earlier = (byTrader.get(s.trader) ?? []).filter((o) => o.closedAt.getTime() <= s.openedAt.getTime()).map((o) => o.ret);
+    return { ...s, f: { hour: sampleHour(s.openedAt), day: sampleDay(s.openedAt), trader: traderMark(earlier), hold: holdBucket(s.openedAt, s.closedAt), ...s.f } };
+  });
+}
+
+function judge(key: string, rets: Stat & { all: number[] }, base: Stat, disc: number[], chk: number[]): Pattern {
+  const dims = key.split("&").map((kv) => { const [dim, value] = kv.split("="); return { dim, value }; });
+  const winCand = rets.mean > 0 && rets.mean > base.mean && mean(withoutExtreme(rets.all, "best")) > 0;
+  const loseCand = rets.mean < 0 && rets.mean < base.mean && mean(withoutExtreme(rets.all, "worst")) < 0;
+  const verdict = winCand ? "win" : loseCand ? "lose" : "unclear";
+  const sized = disc.length >= MIN_DISCOVER && chk.length >= MIN_CHECK;
+  const confirmed = sized && (verdict === "win" ? mean(disc) > 0 && mean(chk) > 0 : verdict === "lose" ? mean(disc) < 0 && mean(chk) < 0 : false);
+  const label = patternLabel(key);
+  const word = rets.mean >= 0 ? "winst" : "verlies";
+  const hold = !sized
+    ? "te weinig nieuwe trades om het te controleren"
+    : verdict === "unclear" ? "geen duidelijk verschil met het gemiddelde"
+    : confirmed ? "het patroon houdt stand op de nieuwste trades" : "op de nieuwste trades houdt het geen stand: nog niet bevestigd";
+  return {
+    key, dims, label, n: rets.n, winRate: rets.winRate, mean: rets.mean, median: rets.median, eurPer10: rets.mean * 10,
+    discover: { n: disc.length, mean: mean(disc) }, check: { n: chk.length, mean: mean(chk) }, verdict, confirmed,
+    explain: `${label}: ${rets.n} trades, ${pct0(rets.winRate)} met winst, gemiddeld ${eur(rets.mean)} per €10 (${word}). ` +
+      `In de oudere ${disc.length} trades ${eur(mean(disc))}, in de nieuwste ${chk.length} ${eur(mean(chk))}: ${hold}.`,
+  };
+}
+
+/**
+ * Every feature value and every pair of two, with at least MIN_N trades, judged against the average trade.
+ * Found on the older two thirds, checked on the newest third: only patterns that hold on both become rules.
+ */
+export function findPatterns(input: Sample[]) {
+  const samples = [...input].sort((a, b) => a.openedAt.getTime() - b.openedAt.getTime());
+  const cut = samples.length ? samples[Math.floor((samples.length * 2) / 3)]?.openedAt.getTime() ?? Infinity : Infinity;
+  const base = stat(samples.map((s) => s.ret));
+  const groups = new Map<string, { all: number[]; disc: number[]; chk: number[] }>();
+  const add = (key: string, s: Sample) => {
+    const g = groups.get(key) ?? { all: [], disc: [], chk: [] };
+    g.all.push(s.ret);
+    (s.openedAt.getTime() < cut ? g.disc : g.chk).push(s.ret);
+    groups.set(key, g);
+  };
+  const perDimMap = new Map<string, Map<string, number[]>>();
+  for (const s of samples) {
+    const kv = Object.entries(s.f).filter(([, v]) => v != null && v !== "").sort(([a], [b]) => a.localeCompare(b));
+    for (const [d, v] of kv) {
+      const m = perDimMap.get(d) ?? new Map<string, number[]>();
+      m.set(v, [...(m.get(v) ?? []), s.ret]);
+      perDimMap.set(d, m);
+    }
+    const rule = kv.filter(([d]) => !EXPLAIN_ONLY.has(d)).map(([d, v]) => `${d}=${v}`);
+    for (let i = 0; i < rule.length; i++) {
+      add(rule[i], s);
+      for (let j = i + 1; j < rule.length; j++) add(`${rule[i]}&${rule[j]}`, s);
+    }
+  }
+  const patterns = [...groups.entries()]
+    .filter(([, g]) => g.all.length >= MIN_N)
+    .map(([key, g]) => judge(key, { ...stat(g.all), all: g.all }, base, g.disc, g.chk))
+    // Strongest first: a big average difference on many trades.
+    .sort((a, b) => Math.abs(b.mean) * Math.sqrt(b.n) - Math.abs(a.mean) * Math.sqrt(a.n));
+  const enough = samples.length >= ENOUGH;
+  const rules: Rules = {
+    take: enough ? patterns.filter((p) => p.confirmed && p.verdict === "win").map((p) => p.key) : [],
+    avoid: enough ? patterns.filter((p) => p.confirmed && p.verdict === "lose").map((p) => p.key) : [],
+  };
+  const perDim = [...perDimMap.entries()].map(([dim, m]) => ({
+    dim, label: DIM_LABEL[dim] ?? dim, explainOnly: EXPLAIN_ONLY.has(dim),
+    rows: [...m.entries()].map(([value, rets]) => ({ value, label: valueLabel(`${dim}=${value}`), ...stat(rets) })).sort((a, b) => b.mean - a.mean),
+  }));
+  return { total: samples.length, enough, baseline: base, checkFrom: Number.isFinite(cut) ? new Date(cut).toISOString() : null, patterns, perDim, rules };
+}
+export type PatternReport = ReturnType<typeof findPatterns>;
+
+/** Whether a new trade with these features falls in a confirmed winning pattern and in no confirmed losing one. */
+export function matchRules(f: Record<string, string | undefined>, rules: Rules): { take: boolean; matched: string[]; avoided: string[] } {
+  const fits = (key: string) => key.split("&").every((kv) => { const [d, v] = kv.split("="); return f[d] === v; });
+  const matched = rules.take.filter(fits);
+  const avoided = rules.avoid.filter(fits);
+  return { take: matched.length > 0 && avoided.length === 0, matched, avoided };
+}
+
+// ---------- turning trades into samples ----------
+
+const BIG = new Set(["BTC", "ETH", "SOL"]);
+/** What a Hyperliquid trade is known by when it opens. */
+export const hlFeatures = (coin: string, side: string) => ({ market: "hyperliquid", side, coin: BIG.has(coin.toUpperCase()) ? "groot" : "ander" });
+
+export function liqBucket(usd: number | null | undefined): string | undefined {
+  if (usd == null) return undefined;
+  return usd < 25_000 ? "<25k" : usd < 100_000 ? "25k-100k" : usd < 1_000_000 ? "100k-1M" : ">1M";
+}
+export function ageBucket(h: number | null | undefined): string | undefined {
+  if (h == null) return undefined;
+  return h < 1 ? "<1u" : h < 24 ? "1-24u" : h < 24 * 7 ? "1-7d" : ">7d";
+}
+/** What an on-chain buy is known by: chain, liquidity, age, how many traders bought it within 6 hours, how far it ran up. */
+export function chainFeatures(o: { chain: string; liquidityUsd?: number | null; ageHours?: number | null; buyers: number; runUp: number | null }): Record<string, string> {
+  const f: Record<string, string | undefined> = {
+    market: o.chain === "solana" ? "solana" : "evm",
+    liq: liqBucket(o.liquidityUsd), age: ageBucket(o.ageHours),
+    crowd: o.buyers >= 3 ? "3+" : o.buyers === 2 ? "2" : "alleen",
+    runup: o.runUp == null || o.runUp <= 0.001 ? "eerste" : o.runUp < 0.3 ? "<30%" : "30%+",
+  };
+  return Object.fromEntries(Object.entries(f).filter(([, v]) => v != null)) as Record<string, string>;
+}
+
+export interface PatternAlert {
+  userId: string; side: string; tokenAddress: string; chain: string; priceUsd: number | null; liquidityUsd?: number | null; ageHours?: number | null; receivedAt: Date;
+}
+const CROWD_MS = 6 * 3600_000;
+/** How many different traders bought this coin in the 6 hours up to now (this buy included), and the rise since the first. */
+export function crowdOf(earlierBuys: { userId: string; priceUsd: number | null; receivedAt: Date }[], me: { userId: string; priceUsd: number; receivedAt: Date }) {
+  const recent = earlierBuys.filter((b) => me.receivedAt.getTime() - b.receivedAt.getTime() <= CROWD_MS && b.receivedAt.getTime() <= me.receivedAt.getTime());
+  const buyers = new Set([...recent.map((b) => b.userId), me.userId]).size;
+  const first = recent.filter((b) => b.priceUsd != null).sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime())[0]?.priceUsd;
+  return { buyers, runUp: first ? me.priceUsd / first - 1 : null };
+}
+
+/**
+ * The copy-everything feed as samples: each priced buy, closed when the same trader sells, with what was known when
+ * buying. `cost` is charged on the way in and out, as the paper test does.
+ */
+export function feedSamples(alerts: PatternAlert[], cost: number): Sample[] {
+  const sorted = [...alerts].filter((a) => a.priceUsd != null && a.priceUsd > 0).sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime());
+  const buysByToken = new Map<string, { userId: string; priceUsd: number | null; receivedAt: Date }[]>();
+  const open = new Map<string, { entry: number; openedAt: Date; f: Record<string, string> }>();
+  const out: Sample[] = [];
+  for (const a of sorted) {
+    const token = a.tokenAddress.toLowerCase();
+    const key = `${a.userId}|${token}`;
+    if (a.side === "buy") {
+      const earlier = buysByToken.get(token) ?? [];
+      if (!open.has(key)) {
+        const c = crowdOf(earlier, { userId: a.userId, priceUsd: a.priceUsd!, receivedAt: a.receivedAt });
+        open.set(key, { entry: a.priceUsd! * (1 + cost), openedAt: a.receivedAt, f: chainFeatures({ chain: a.chain, liquidityUsd: a.liquidityUsd, ageHours: a.ageHours, ...c }) });
+      }
+      buysByToken.set(token, [...earlier, { userId: a.userId, priceUsd: a.priceUsd, receivedAt: a.receivedAt }]);
+    } else if (a.side === "sell" && open.has(key)) {
+      const p = open.get(key)!;
+      open.delete(key);
+      out.push({ ret: (a.priceUsd! * (1 - cost)) / p.entry - 1, openedAt: p.openedAt, closedAt: a.receivedAt, trader: a.userId, f: p.f });
+    }
+  }
+  return out;
+}

@@ -7,6 +7,8 @@ import { KOLSCAN_WALLETS } from "../data/kolscanWallets.js";
 import { fetchHlFills, fetchHlLeaderboard, fetchHlMids } from "../integrations/hyperliquid.js";
 import { readWallet, walletSwaps, type ReadWallet } from "../integrations/solana.js";
 import { COST, STAKE_EUR, entryAt, exitAt, pnlEur } from "../lib/copytrade.js";
+import { hlFeatures } from "../lib/copytradePatterns.js";
+import { type StoredPatterns, patternVerdict, storedPatterns } from "./copytradePatterns.js";
 import {
   HL_COST, copyReturn, isClose, isGoodTrader, isOpen, pairHlFills, pairSwaps, pickHlTraders, quality, sideOf,
   type ClosedTrade, type HlFill, type HlRow, type Quality,
@@ -26,7 +28,7 @@ const POLL_SIGS = 15;
 const HL_HISTORY_DAYS = 60;
 
 export interface TraderRecord { id: string; address: string; handle: string; source: "kolscan" | "fomo" | "hyperliquid"; quality: Quality; good: boolean; veryGood: boolean; checkedAt: string; backtest?: BacktestTrade[] }
-export interface BacktestTrade { ret: number; openedAt: string; closedAt: string; trader: string; source: "wallet" | "hyperliquid" }
+export interface BacktestTrade { ret: number; openedAt: string; closedAt: string; trader: string; source: "wallet" | "hyperliquid"; coin?: string; side?: string }
 
 const veryGood = (q: Quality) => isGoodTrader(q) && q.winRate >= 0.55 && q.mean >= 0.05;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -67,8 +69,9 @@ export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: ty
   const late = () => Date.now() > deadline.getTime();
   const log = deps.log ?? (async () => {});
   const result: { wallets?: number; goodWallets?: number; checked?: number; swaps?: number; closed?: number; hl?: number; goodHl?: number; credits?: number; errors: string[] } = { errors: [] };
-  const toBacktest = (trades: ClosedTrade[], cost: number, trader: string, source: BacktestTrade["source"]): BacktestTrade[] =>
-    trades.map((t) => ({ ret: copyReturn(t.ret, cost), openedAt: t.openedAt.toISOString(), closedAt: t.closedAt.toISOString(), trader, source }));
+  // Coin and side too (30 Nov): the pattern study looks at what kind of trade won or lost.
+  const toBacktest = (trades: (ClosedTrade & { coin?: string; mint?: string; side?: string })[], cost: number, trader: string, source: BacktestTrade["source"]): BacktestTrade[] =>
+    trades.map((t) => ({ ret: copyReturn(t.ret, cost), openedAt: t.openedAt.toISOString(), closedAt: t.closedAt.toISOString(), trader, source, coin: t.coin ?? t.mint, side: t.side }));
 
   // Hyperliquid first (fast): consistent winners on the full leaderboard, judged by their own fills of the last 60 days.
   try {
@@ -209,6 +212,7 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date } = {}
   const cursors = (await getSetting<Record<string, number>>(HL_CURSOR_KEY)) ?? {};
   let opened = 0;
   let closed = 0;
+  let stored: StoredPatterns | null | undefined;
   for (const r of records) {
     const since = new Date(cursors[r.address] ?? now.getTime());
     let fills: HlFill[];
@@ -226,16 +230,21 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date } = {}
       const kind = isOpen(f.dir) ? "buy" : isClose(f.dir) ? "sell" : null;
       await db.copyAlert.create({ data: { eventId, userId: r.id, handle: r.handle, side: kind ?? "other", token: f.coin, tokenAddress: f.coin, chain: "hyperliquid", ts: f.time, receivedAt: now, priceUsd: f.px, source: "hyperliquid", note: f.dir } });
       if (kind === "buy") {
-        const open = await db.copyPosition.findFirst({ where: { strategy: "hl", userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
-        if (open) continue; // adding to a position: we copied the first open only
-        await db.copyPosition.create({
-          data: { strategy: "hl", userId: r.id, handle: r.handle, token: f.coin, tokenAddress: f.coin, chain: "hyperliquid", side, source: "hyperliquid",
-            stakeEur: STAKE_EUR, entryPrice: entryAt({ chain: "hyperliquid", side }, f.px), openedAt: now, lastPrice: f.px, lastPriceAt: now,
-            features: { source: "hyperliquid", traderWinRate: r.quality.winRate } },
-        });
-        opened++;
+        // The hl strategy copies every good trader; the pattern strategy only the trades in a confirmed winning pattern (30 Nov).
+        stored ??= await storedPatterns();
+        const v = await patternVerdict(hlFeatures(f.coin, side), r.handle, now, stored);
+        for (const strategy of v.take ? ["hl", "patterns"] : ["hl"]) {
+          const open = await db.copyPosition.findFirst({ where: { strategy, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
+          if (open) continue; // adding to a position: we copied the first open only
+          await db.copyPosition.create({
+            data: { strategy, userId: r.id, handle: r.handle, token: f.coin, tokenAddress: f.coin, chain: "hyperliquid", side, source: "hyperliquid",
+              stakeEur: STAKE_EUR, entryPrice: entryAt({ chain: "hyperliquid", side }, f.px), openedAt: now, lastPrice: f.px, lastPriceAt: now,
+              features: strategy === "patterns" ? { ...v.f, matched: v.matched, source: "hyperliquid" } : { source: "hyperliquid", traderWinRate: r.quality.winRate } },
+          });
+          opened++;
+        }
       } else if (kind === "sell") {
-        const open = await db.copyPosition.findMany({ where: { strategy: "hl", userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
+        const open = await db.copyPosition.findMany({ where: { strategy: { in: ["hl", "patterns"] }, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
         for (const p of open) {
           await db.copyPosition.update({ where: { id: p.id }, data: { exitPrice: exitAt({ chain: "hyperliquid", side }, f.px), closedAt: now, exitReason: "trader sloot", lastPrice: f.px, lastPriceAt: now } });
           closed++;

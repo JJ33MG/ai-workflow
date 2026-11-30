@@ -1,5 +1,6 @@
 // Copy-trade with real money (Jarne, 29 Nov: "start with €10 next week and see how it works").
-// It follows the smart formula's paper trades: when that strategy buys on Solana, the live wallet buys €2 of the same
+// It follows the pattern strategy's paper trades (30 Nov; before: the smart formula): when that strategy buys on Solana,
+// that is a trade in a confirmed winning pattern, the live wallet buys €2 of the same
 // coin; when the paper trade closes, the live one sells. Hard limits in lib/copytrade.ts (LIVE, liveGate).
 // Live mode only starts after Jarne's Approve on Telegram, and /stoptrading turns it off at once.
 import { config } from "../config.js";
@@ -39,7 +40,7 @@ async function lossToday(exec: LiveExec): Promise<number> {
   return net < 0 ? -net : 0;
 }
 
-/** Buys €2 of the coin the smart strategy just bought on paper, if every limit allows it. Returns what happened. */
+/** Buys €2 of the coin the pattern strategy just bought on paper, if every limit allows it. Returns what happened. */
 export async function liveOpen(p: Paper, exec: LiveExec): Promise<string> {
   const open = await db.copyLiveTrade.count({ where: { status: "open" } });
   const on = await isLive();
@@ -120,7 +121,7 @@ export async function requestLive(exec: LiveExec): Promise<{ asked: boolean }> {
     title: "Copy-trade live zetten met echt geld",
     details:
       `Wallet: ${exec.address} (nu ongeveer €${eur.toFixed(2)}).\n` +
-      `Volgt de slimme formule op Solana, helemaal zelf (geen akkoord per trade): ${LIVE.stakeShare * 100}% van de wallet per trade (minstens €${LIVE.stakeEur}, hoogstens €${LIVE.maxStakeEur}), ` +
+      `Volgt alleen de trades in een bevestigd winstpatroon op Solana (strategie "Alleen bevestigde winstpatronen"), helemaal zelf (geen akkoord per trade): ${LIVE.stakeShare * 100}% van de wallet per trade (minstens €${LIVE.stakeEur}, hoogstens €${LIVE.maxStakeEur}), ` +
       `maximaal ${LIVE.maxOpen} tegelijk, stopt voor de dag na ${LIVE.dayLossShare * 100}% verlies (minstens €${LIVE.dayLossEur}), en stopt helemaal onder €${LIVE.floorEur}. ` +
       `Winst nemen en verliezen beperken wordt elke 20 seconden gecontroleerd. Noodknop: /stoptrading. Let op: de papieren test heeft de afgesproken lat (100 trades, winst bij 5% kosten, beter dan SOL) nog niet gehaald.`,
   });

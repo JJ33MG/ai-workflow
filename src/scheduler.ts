@@ -38,6 +38,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "25 7 * * *", agentId: "copytrade", type: "sources_refresh", label: "Dagelijks om 07:25", staleAfterMin: 26 * 60 },
   { cron: "*/5 * * * *", agentId: "copytrade", type: "wallet_poll", label: "Elke 5 minuten", staleAfterMin: 30 },
   { cron: "2-59/5 * * * *", agentId: "copytrade", type: "hl_poll", label: "Elke 5 minuten", staleAfterMin: 30 },
+  // After the morning refresh and before the evening report: look for patterns in every closed trade (30 Nov).
+  { cron: "55 7 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 07:55", staleAfterMin: 26 * 60 },
+  { cron: "45 19 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 19:45", staleAfterMin: 26 * 60 },
   { cron: "0 20 * * *", agentId: "copytrade", type: "report", label: "Dagelijks om 20:00", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },
