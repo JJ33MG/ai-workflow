@@ -32,6 +32,8 @@ import { HELIUS_BUDGET, backtestSummary, creditsUsed, pollHl, pollWallets, sourc
 import { certaintyGroups } from "../lib/copytradeSources.js";
 import { chainFeatures, crowdOf, patternLabel } from "../lib/copytradePatterns.js";
 import { patternVerdict, runPatterns, storedPatterns } from "./copytradePatterns.js";
+import { hlLiveSummary } from "./copytradeHl.js";
+import { hlExecFromEnv } from "../integrations/hyperliquidTrade.js";
 import type { RugVerdict } from "../lib/copytradeSources.js";
 import type { AgentDefinition } from "./types.js";
 
@@ -337,6 +339,8 @@ export async function buildReport(deps: { now?: Date; solPrice?: () => Promise<n
   }
   const liveTrades = await db.copyLiveTrade.findMany({ where: { OR: [{ openedAt: { gte: since } }, { closedAt: { gte: since } }, { status: "open" }] }, orderBy: { openedAt: "asc" } });
   lines.push(`Echt geld: live ${(await isLive()) ? "AAN" : "uit"}; walletsleutel ${await walletKeyStatus()}.`);
+  const hlToday = (await hlLiveSummary()).filter((t) => now.getTime() - new Date(t.openedAt).getTime() < 86_400_000);
+  lines.push(`Hyperliquid live: ${hlExecFromEnv() ? "gekoppeld" : "nog niet gekoppeld"}${hlToday.length ? `; vandaag ${hlToday.length} trade(s): ${hlToday.map((t) => `${t.side} ${t.coin} ${t.status === "closed" && t.eur != null ? `${t.eur >= 0 ? "+" : "−"}€${Math.abs(t.eur).toFixed(2)}` : t.status}`).join(", ")}` : ""}.`);
   for (const t of liveTrades) lines.push(`  💸 ${t.token} (na ${t.handle}): ${t.status === "open" ? "open" : t.status === "failed" ? `mislukt: ${t.note ?? ""}` : "verkocht"}${t.note && t.status === "open" ? ` (${t.note})` : ""}`);
 
   const alerts24 = await db.copyAlert.count({ where: { receivedAt: { gte: since } } });
@@ -440,6 +444,8 @@ async function liveSummary() {
     walletEur,
     trades: trades.map((t) => ({ token: t.token, handle: t.handle, status: t.status, openedAt: t.openedAt, closedAt: t.closedAt,
       eur: t.status === "closed" && eur(t.solOut) != null && eur(t.solIn) != null ? eur(t.solOut)! - eur(t.solIn)! : null, txIn: t.txIn, txOut: t.txOut, note: t.note })),
+    // Hyperliquid (30 Nov): connected when the API wallet key and account are in Railway.
+    hl: { connected: hlExecFromEnv() != null, trades: await hlLiveSummary() },
   };
 }
 

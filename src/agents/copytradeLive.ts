@@ -121,9 +121,11 @@ export async function requestLive(exec: LiveExec): Promise<{ asked: boolean }> {
     title: "Copy-trade live zetten met echt geld",
     details:
       `Wallet: ${exec.address} (nu ongeveer €${eur.toFixed(2)}).\n` +
-      `Volgt alleen de trades in een bevestigd winstpatroon op Solana (strategie "Alleen bevestigde winstpatronen"), en pas zodra die strategie zich op papier bewezen heeft (100 gesloten trades, winst ook bij 5% kosten), helemaal zelf (geen akkoord per trade): ${LIVE.stakeShare * 100}% van de wallet per trade (minstens €${LIVE.stakeEur}, hoogstens €${LIVE.maxStakeEur}), ` +
-      `maximaal ${LIVE.maxOpen} tegelijk, stopt voor de dag na ${LIVE.dayLossShare * 100}% verlies (minstens €${LIVE.dayLossEur}), en stopt helemaal onder €${LIVE.floorEur}. ` +
-      `Winst nemen en verliezen beperken wordt elke 20 seconden gecontroleerd. Noodknop: /stoptrading. Let op: de papieren test heeft de afgesproken lat (100 trades, winst bij 5% kosten, beter dan SOL) nog niet gehaald.`,
+      `Geldt voor Solana (deze wallet) en, zodra gekoppeld, Hyperliquid (1x, zonder hefboom; de API-wallet kan nooit geld opnemen).\n` +
+      `Volgt alleen de trades in een bevestigd winstpatroon (strategie "Alleen bevestigde winstpatronen"), en koopt pas zodra die strategie zich op papier bewezen heeft (100 gesloten trades, winst ook bij 5% kosten). ` +
+      `Daarna helemaal zelf, zonder akkoord per trade: ${LIVE.stakeShare * 100}% van de eerste €50 en 10% van wat erboven zit per trade (minstens €${LIVE.stakeEur}, hoogstens €${LIVE.maxStakeEur}), ` +
+      `maximaal ${LIVE.maxOpen} tegelijk, stopt voor de dag na ${Math.round(LIVE.dayLossShare * 100)}% verlies (minstens €${LIVE.dayLossEur}), en stopt helemaal onder €${LIVE.floorEur}. ` +
+      `Verkoopt wanneer de gevolgde trader verkoopt. Elke trade komt als melding op Telegram en in het avondrapport. Noodknop: /stoptrading.`,
   });
   return { asked: true };
 }

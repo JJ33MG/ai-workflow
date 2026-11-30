@@ -89,6 +89,16 @@ export function copyTradeBody(r) {
     h("p", {}, r.live.address
       ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${euro(r.live.walletEur)})` : ""}. Volgt alleen de trades in een bevestigd winstpatroon (Solana). Noodknop: /stoptrading. Walletsleutel: ${r.live.keyStatus ?? "onbekend"}.`
       : "Nog geen wallet gekoppeld."),
+    r.live.hl
+      ? h("p", {}, r.live.hl.connected
+          ? "Hyperliquid: gekoppeld. Volgt alleen de Hyperliquid-trades in een bevestigd winstpatroon, 1x zonder hefboom, met dezelfde grenzen (max 4 open, stop na 18% verlies op een dag)."
+          : "Hyperliquid: nog niet gekoppeld (de API-wallet en het accountadres staan nog niet in Railway).")
+      : null,
+    r.live.hl?.trades?.length
+      ? table(["Wanneer", "Coin", "Richting", "Trader", "Status", "Resultaat"], r.live.hl.trades.map((t) =>
+          h("tr", {}, h("td", {}, ago(t.openedAt)), h("td", {}, t.coin), h("td", {}, t.side), h("td", {}, t.handle),
+            h("td", {}, t.status === "failed" ? `mislukt: ${t.note ?? ""}` : t.status === "open" ? `open${t.note ? ` (${t.note})` : ""}` : "gesloten"), h("td", {}, res(t.eur)))))
+      : null,
     r.live.trades.length
       ? table(["Wanneer", "Coin", "Trader", "Status", "Resultaat", "Transactie"], r.live.trades.map((t) =>
           h("tr", {}, h("td", {}, ago(t.openedAt)), h("td", {}, t.token), h("td", {}, t.handle), h("td", {}, t.status === "failed" ? `mislukt: ${t.note ?? ""}` : t.status),

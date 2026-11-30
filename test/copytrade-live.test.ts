@@ -51,8 +51,8 @@ describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", asyn
     expect(await live.liveOpen(pos("p5", "M5"), { ...exec, walletEur: async () => 50 })).toBe("al 4 open trades");
     await db.copyLiveTrade.deleteMany();
     await db.copyLiveTrade.create({ data: { paperPositionId: "x", handle: "h", token: "T", mint: "M", stakeEur: 10, solIn: "100000000", tokens: "1", txIn: "a", solOut: "10000000", txOut: "b", status: "closed", closedAt: new Date() } });
-    // spent 0.1 SOL (€20), got 0.01 back (€2): €18 lost today, over 35% of the €50 the wallet started the day with
-    expect(await live.liveOpen(pos("p6"), { ...exec, walletEur: async () => 50 })).toBe("daglimiet van €17.5 verlies bereikt");
+    // spent 0.1 SOL (€20), got 0.01 back (€2): €18 lost today, over 18% of the €50 the wallet started the day with
+    expect(await live.liveOpen(pos("p6"), { ...exec, walletEur: async () => 50 })).toBe("daglimiet van €9 verlies bereikt");
   });
 
   it("a sell that fails is tried again at once with more slippage: 3%, then 6%, then 12% (30 Nov)", async () => {

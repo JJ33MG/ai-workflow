@@ -6,7 +6,9 @@ import { db, getSetting, setSetting } from "../db.js";
 import { KOLSCAN_WALLETS } from "../data/kolscanWallets.js";
 import { fetchHlFills, fetchHlLeaderboard, fetchHlMids } from "../integrations/hyperliquid.js";
 import { readWallet, walletSwaps, type ReadWallet } from "../integrations/solana.js";
-import { COST, STAKE_EUR, entryAt, exitAt, pnlEur } from "../lib/copytrade.js";
+import { COST, STAKE_EUR, decide, entryAt, exitAt, pnlEur } from "../lib/copytrade.js";
+import { type HlExec, hlExecFromEnv } from "../integrations/hyperliquidTrade.js";
+import { hlLiveClose, hlLiveOpen, hlRetryCloses } from "./copytradeHl.js";
 import { hlFeatures } from "../lib/copytradePatterns.js";
 import { type StoredPatterns, patternVerdict, storedPatterns } from "./copytradePatterns.js";
 import {
@@ -206,8 +208,12 @@ export async function pollWallets(deps: { wallet?: ReadWallet; now?: Date; onTra
 }
 
 /** New fills of the good Hyperliquid traders open and close paper positions of the "hl" strategy, without leverage. */
-export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date } = {}) {
+export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date; hl?: HlExec | null } = {}) {
   const now = deps.now ?? new Date();
+  // Real money (30 Nov): only with keys in Railway, live switched on, and the pattern strategy proven on paper.
+  const hl = deps.hl !== undefined ? deps.hl : hlExecFromEnv();
+  const toClose: string[] = [];
+  const liveNotes: string[] = [];
   const records = ((await getSetting<TraderRecord[]>(HL_KEY)) ?? []).filter((r) => r.good);
   const cursors = (await getSetting<Record<string, number>>(HL_CURSOR_KEY)) ?? {};
   let opened = 0;
@@ -236,23 +242,33 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date } = {}
         for (const strategy of v.take ? ["hl", "patterns"] : ["hl"]) {
           const open = await db.copyPosition.findFirst({ where: { strategy, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
           if (open) continue; // adding to a position: we copied the first open only
-          await db.copyPosition.create({
+          const created = await db.copyPosition.create({
             data: { strategy, userId: r.id, handle: r.handle, token: f.coin, tokenAddress: f.coin, chain: "hyperliquid", side, source: "hyperliquid",
               stakeEur: STAKE_EUR, entryPrice: entryAt({ chain: "hyperliquid", side }, f.px), openedAt: now, lastPrice: f.px, lastPriceAt: now,
               features: strategy === "patterns" ? { ...v.f, matched: v.matched, source: "hyperliquid" } : { source: "hyperliquid", traderWinRate: r.quality.winRate } },
           });
           opened++;
+          if (strategy === "patterns" && hl) {
+            const proof = decide(await db.copyPosition.findMany({ where: { strategy: "patterns", closedAt: { not: null } } }), null);
+            liveNotes.push(proof.pass ? await hlLiveOpen(created, hl) : `wacht op bewijs: ${proof.reasons[0]}`);
+          }
         }
       } else if (kind === "sell") {
         const open = await db.copyPosition.findMany({ where: { strategy: { in: ["hl", "patterns"] }, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
         for (const p of open) {
           await db.copyPosition.update({ where: { id: p.id }, data: { exitPrice: exitAt({ chain: "hyperliquid", side }, f.px), closedAt: now, exitReason: "trader sloot", lastPrice: f.px, lastPriceAt: now } });
+          if (p.strategy === "patterns") toClose.push(p.id);
           closed++;
         }
       }
     }
   }
   await setSetting(HL_CURSOR_KEY, cursors);
+  let liveClosed = 0;
+  if (hl) {
+    liveClosed = await hlLiveClose(toClose, hl).catch(() => 0);
+    liveClosed += await hlRetryCloses(hl).catch(() => 0);
+  }
   // Value what is still open at Hyperliquid's mid price.
   const open = await db.copyPosition.findMany({ where: { chain: "hyperliquid", closedAt: null } });
   if (open.length) {
@@ -262,7 +278,7 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date } = {}
       if (px) await db.copyPosition.update({ where: { id: p.id }, data: { lastPrice: px, lastPriceAt: now } });
     }
   }
-  return { traders: records.length, opened, closed, open: open.length, unrealizedEur: open.reduce((s, p) => s + (p.lastPrice ? pnlEur(p, exitAt(p, p.lastPrice)) : 0), 0) };
+  return { traders: records.length, opened, closed, liveClosed, live: liveNotes, open: open.length, unrealizedEur: open.reduce((s, p) => s + (p.lastPrice ? pnlEur(p, exitAt(p, p.lastPrice)) : 0), 0) };
 }
 
 export type { ClosedTrade };

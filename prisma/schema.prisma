@@ -357,6 +357,32 @@ model CopyReport {
 }
 
 /// Copy-trade with real money: one buy (and later its sell) on the live Solana wallet.
+/// Copy-trade with real money on Hyperliquid (30 Nov): follows the pattern strategy's Hyperliquid paper trades, 1x, no leverage.
+model CopyHlTrade {
+  id              String    @id @default(cuid())
+  paperPositionId String
+  handle          String
+  coin            String
+  /// long | short
+  side            String
+  stakeEur        Float
+  size            String
+  entryPx         Float
+  oidIn           String
+  /// EUR per USD at opening, to show results in euro
+  eurPerUsd       Float
+  openedAt        DateTime  @default(now())
+  exitPx          Float?
+  oidOut          String?
+  closedAt        DateTime?
+  /// open | closed | failed
+  status          String    @default("open")
+  note            String?
+
+  @@index([status])
+  @@index([paperPositionId])
+}
+
 model CopyLiveTrade {
   id              String    @id @default(cuid())
   paperPositionId String

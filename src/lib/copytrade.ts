@@ -232,7 +232,7 @@ export function decide(closed: { stakeEur: number; entryPrice: number; exitPrice
  * Live trading with real money (Jarne, 29 Nov: "€10 for a day, to see how it works"). Hard limits that the code
  * always checks before a buy: small stakes, few open trades, a daily loss stop and a floor under the wallet.
  */
-export const LIVE = { stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5, slippageBps: 300, stakeShare: 0.2, dayLossShare: 0.35, maxStakeEur: 50 };
+export const LIVE = { stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5, slippageBps: 300, stakeShare: 0.2, dayLossShare: 0.18, maxStakeEur: 50 };
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 /**
@@ -242,7 +242,7 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 export const LIVE_STEP = { upToEur: 50, shareAbove: 0.1 };
 export const liveStake = (walletEur: number) =>
   cents(Math.min(LIVE.maxStakeEur, Math.max(LIVE.stakeEur, Math.min(walletEur, LIVE_STEP.upToEur) * LIVE.stakeShare + Math.max(0, walletEur - LIVE_STEP.upToEur) * LIVE_STEP.shareAbove)));
-/** Stop for the day after losing 35% of what the wallet held, never less than the original €4. */
+/** Stop for the day after losing 18% of what the wallet held at the day's start (Jarne, 30 Nov), never less than €4. */
 export const dayLossLimit = (walletEur: number) => cents(Math.max(LIVE.dayLossEur, walletEur * LIVE.dayLossShare));
 
 /** Why a live buy may not happen now, or null when it may. */

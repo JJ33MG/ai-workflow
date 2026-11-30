@@ -16,6 +16,7 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",
+    "@nktkas/hyperliquid": "0.33.3",
     "@prisma/client": "^5.22.0",
     "@solana/web3.js": "^1.98.4",
     "bs58": "^6.0.0",
@@ -25,6 +26,7 @@
     "node-cron": "^4.6.0",
     "pdf-lib": "^1.17.1",
     "sharp": "^0.35.5",
+    "viem": "2.58.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
