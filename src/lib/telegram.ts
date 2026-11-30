@@ -68,6 +68,16 @@ export async function notifyPhotos(photos: Photo[]): Promise<void> {
   }
 }
 
+/** Sends a video (by public URL) to Jarne's chat, so he sees and hears it before approving. Never blocks the question. */
+export async function notifyVideo(url: string, caption?: string): Promise<void> {
+  if (!isTelegramConfigured()) return;
+  try {
+    await call("sendVideo", { chat_id: config.telegram.chatId, video: url, ...(caption ? { caption: caption.slice(0, 1024) } : {}), supports_streaming: true });
+  } catch (err) {
+    console.warn(`[telegram] video not sent: ${(err as Error).message}`);
+  }
+}
+
 export function splitMessage(text: string, max = MAX_LEN): string[] {
   const chunks: string[] = [];
   let rest = text;

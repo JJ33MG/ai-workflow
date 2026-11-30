@@ -24,6 +24,7 @@ import * as pinterest from "./integrations/pinterest.js";
 import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
+import { approvedVideos, requestVideoPost } from "./lib/videoPosts.js";
 import { businessById } from "./businesses.js";
 import { loadEtsySetup } from "./lib/etsySetup.js";
 import { agentLogger } from "./lib/logger.js";
@@ -244,6 +245,23 @@ app.post("/api/plan/:id", requireAdmin, async (req, res) => {
 });
 
 // A seasonal campaign started by hand (the marketing agent starts its own through plays).
+// A finished video goes to Jarne on Telegram for approval (with its sound, caption and platforms); approved ones wait here.
+app.post("/api/videos", requireAdmin, async (req, res) => {
+  const b = req.body as { agentId?: string; business?: string; title?: string; videoUrl?: string; caption?: string; platforms?: string[]; sound?: string };
+  try {
+    const a = await requestVideoPost({
+      agentId: b.agentId ?? "routify", business: b.business ?? "roadgem", title: String(b.title ?? "").slice(0, 120),
+      videoUrl: String(b.videoUrl ?? ""), caption: String(b.caption ?? "").slice(0, 2200), platforms: Array.isArray(b.platforms) ? b.platforms : [], sound: String(b.sound ?? ""),
+    });
+    res.json({ message: "Naar Jarne gestuurd ter goedkeuring", approvalId: a.id });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.get("/api/videos/approved", requireAdmin, async (_req, res) => {
+  res.json(await approvedVideos());
+});
+
 app.post("/api/marketing/campaigns", requireAdmin, async (req, res) => {
   const b = req.body as { businessId?: string; name?: string; direction?: string; from?: string; until?: string };
   if (!b.businessId || !businessById(b.businessId) || !b.name || !b.direction || !b.from || !b.until) {

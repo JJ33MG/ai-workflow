@@ -1,6 +1,6 @@
 import { db } from "../db.js";
 import { formatEur, toEurCents } from "./money.js";
-import { approvalButtons, notify, notifyPhotos, type Photo } from "./telegram.js";
+import { approvalButtons, notify, notifyPhotos, notifyVideo, type Photo } from "./telegram.js";
 import * as etsy from "../integrations/etsy.js";
 
 const STATUS_NL: Record<string, string> = {
@@ -52,6 +52,9 @@ export async function requestApproval(input: {
   // A post to approve shows the photo exactly as it would go out.
   const photoUrl = typeof input.payload?.photoUrl === "string" ? input.payload.photoUrl : null;
   if (photoUrl) await notifyPhotos([{ url: photoUrl, caption: input.title.slice(0, 200) }]).catch(() => undefined);
+  // A video to approve: the video itself, with its sound, exactly as it would go out.
+  const videoUrl = typeof input.payload?.videoUrl === "string" ? input.payload.videoUrl : null;
+  if (videoUrl) await notifyVideo(videoUrl, input.title.slice(0, 200)).catch(() => undefined);
   await notify(`🟡 Jouw akkoord nodig${amount}: ${input.title}\n${input.details}`, approvalButtons(approval.id, input.kind));
   return approval;
 }
