@@ -64,7 +64,7 @@ const defaultExplain = (facts: string) =>
     purpose: "copy-trade patronen uitleggen",
     model: config.models.cheap,
     effort: "low",
-    maxTokens: 450,
+    maxTokens: 1200,
     system:
       "Je legt Jarne in het Nederlands uit welke patronen de copy-trade-agent vond in zijn gesloten papieren trades. 3 à 5 korte, nuchtere zinnen: " +
       "wat werkt, wat niet, en waarom dat logisch kan zijn (bv. kleine nieuwe coins = rugpulls, grote coins = minder kosten). Gebruik alleen de cijfers " +
