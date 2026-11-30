@@ -292,6 +292,8 @@ model CopyAlert {
   liquidityUsd Float?
   /// What the paper trader did with it (opened 2, closed 1, skipped: chain not priced …).
   note         String?
+  /// fomo | wallet | hyperliquid
+  source       String   @default("fomo")
 
   @@index([receivedAt])
 }
@@ -306,6 +308,9 @@ model CopyTrader {
   handle    String
   pnlUsd    Float
   trades    Int
+  /// The trader's wallets from the FOMO leaderboard (30 Nov): followed on-chain next to the FOMO feed.
+  solWallet String?
+  evmWallet String?
   createdAt DateTime @default(now())
 
   @@unique([day, window, userId])
@@ -328,6 +333,12 @@ model CopyPosition {
   exitPrice    Float?
   closedAt     DateTime?
   exitReason   String?
+  /// long | short (Hyperliquid can short; on-chain coins are always long)
+  side         String    @default("long")
+  /// Where the trade came from: fomo | wallet | hyperliquid
+  source       String    @default("fomo")
+  /// What the buy decision rested on, for the certainty filter: buyers, liquidityUsd, ageHours, runUp, rugcheck, traderWinRate.
+  features     Json?
 
   @@index([strategy, closedAt])
   @@index([userId, tokenAddress])

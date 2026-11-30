@@ -2,6 +2,7 @@
 // (COPYTRADE_WALLET_KEY). Holds only the small amount Jarne puts on it. Nothing here runs unless live mode is on.
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 import bs58 from "bs58";
+import { parseSwap, type Swap } from "../lib/copytradeSources.js";
 
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
 const JUP = "https://lite-api.jup.ag/swap/v1";
@@ -121,4 +122,30 @@ export async function sendAllSol(conn: Conn, wallet: Keypair, to: string): Promi
   const signature = await conn.sendRawTransaction(tx.serialize());
   await conn.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
   return { signature, lamports };
+}
+
+// ---------- reading other wallets (copy-trade sources, 30 Nov) ----------
+
+/** Helius bills about 1 credit per signature list and 1 per parsed transaction (free plan: 1M a month). */
+export interface ReadWallet { signatures: (address: string, o: { limit: number; until?: string }) => Promise<{ signature: string; err: unknown }[]>; parsed: (sigs: string[]) => Promise<unknown[]> }
+export const readWallet = (conn: Connection = connection()): ReadWallet => ({
+  signatures: async (address, o) => (await conn.getSignaturesForAddress(new PublicKey(address), { limit: o.limit, ...(o.until ? { until: o.until } : {}) })).map((x) => ({ signature: x.signature, err: x.err })),
+  parsed: async (sigs) => conn.getParsedTransactions(sigs, { maxSupportedTransactionVersion: 0 }),
+});
+
+/** A wallet's recent swaps (newest signatures first from Solana; returned oldest first), and the credits it cost. */
+export async function walletSwaps(w: ReadWallet, address: string, o: { limit: number; until?: string }): Promise<{ swaps: Swap[]; newest: string | null; credits: number }> {
+  const sigs = (await w.signatures(address, o)).filter((s) => !s.err).map((s) => s.signature);
+  let credits = 1;
+  const swaps: Swap[] = [];
+  for (let i = 0; i < sigs.length; i += 25) {
+    const batch = sigs.slice(i, i + 25);
+    const txs = await w.parsed(batch);
+    credits += batch.length;
+    for (const tx of txs) {
+      const s = parseSwap(tx as Parameters<typeof parseSwap>[0], address);
+      if (s) swaps.push(s);
+    }
+  }
+  return { swaps: swaps.sort((a, b) => a.time.getTime() - b.time.getTime()), newest: sigs[0] ?? null, credits };
 }

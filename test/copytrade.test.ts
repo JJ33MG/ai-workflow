@@ -186,14 +186,49 @@ describe("live trading gate (hard limits, 29 Nov)", () => {
 
 
 describe("live stakes grow with the wallet", () => {
-  it("bets 20% of the wallet (at least €2, at most €50) and stops for the day after losing 35% of the day's start", async () => {
+  it("bets 20% of the wallet up to €50 and 10% of what is above (30 Nov; at least €2, at most €50), and stops for the day after losing 35% of the day's start", async () => {
     const { liveStake, dayLossLimit } = await import("../src/lib/copytrade.js");
     expect(liveStake(12)).toBe(2.4);
     expect(liveStake(8)).toBe(2);
-    expect(liveStake(100)).toBe(20);
+    expect(liveStake(50)).toBe(10);
+    expect(liveStake(100)).toBe(15); // €10 on the first €50, €5 on the next €50
     expect(liveStake(1000)).toBe(50);
     expect(dayLossLimit(12)).toBe(4.2);
     expect(dayLossLimit(5)).toBe(4); // never below the original €4
     expect(dayLossLimit(100)).toBe(35);
+  });
+});
+
+describe("new sources and strategies (30 Nov)", () => {
+  it("adds the wallets, Hyperliquid and smart_solo strategies, each following nobody until their sources fill them", async () => {
+    const { STRATEGIES, followedBy } = await import("../src/lib/copytrade.js");
+    expect(STRATEGIES.map((s) => s.id)).toEqual(["top10", "top50", "steady", "steady_safe", "smart", "smart_solo", "wallets", "hl"]);
+    const f = followedBy([]);
+    expect(f.smart_solo).toEqual([]);
+    expect(f.wallets).toEqual([]);
+    expect(f.hl).toEqual([]);
+  });
+  it("counts a short as a profit when the price falls", async () => {
+    const { pnlEur } = await import("../src/lib/copytrade.js");
+    expect(pnlEur({ stakeEur: 10, entryPrice: 100, side: "short" }, 90)).toBeCloseTo(1);
+    expect(pnlEur({ stakeEur: 10, entryPrice: 100, side: "long" }, 90)).toBeCloseTo(-1);
+    expect(pnlEur({ stakeEur: 10, entryPrice: 100 }, 110)).toBeCloseTo(1);
+  });
+  it("prices a Hyperliquid position with its own small costs, other coins with the usual 3%", async () => {
+    const { exitAt, HL_COST, COST } = await import("../src/lib/copytrade.js");
+    expect(exitAt({ chain: "hyperliquid", side: "long" }, 100)).toBeCloseTo(100 * (1 - HL_COST));
+    expect(exitAt({ chain: "hyperliquid", side: "short" }, 100)).toBeCloseTo(100 * (1 + HL_COST));
+    expect(exitAt({ chain: "solana" }, 100)).toBeCloseTo(100 * (1 - COST));
+  });
+  it("takes profit and stops losses for smart_solo too", async () => {
+    const { priceExit, buyPrice } = await import("../src/lib/copytrade.js");
+    expect(priceExit("smart_solo", buyPrice(1), 1.4)).toMatch(/winst/);
+    expect(priceExit("smart_solo", buyPrice(1), 0.8)).toMatch(/stop-loss/);
+    expect(priceExit("wallets", buyPrice(1), 0.5)).toBeNull();
+  });
+  it("stress-tests shorts too: 2% extra cost each way", async () => {
+    const { decide } = await import("../src/lib/copytrade.js");
+    const d = decide([{ stakeEur: 10, entryPrice: 100, exitPrice: 99, side: "short" }], null);
+    expect(d.pnl5).toBeCloseTo(10 * ((1 + 0.01) * 0.98 / 1.02 - 1), 6);
   });
 });

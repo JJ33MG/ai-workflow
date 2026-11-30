@@ -4,6 +4,11 @@ import type { BoardRow } from "../lib/copytrade.js";
 
 const API = "https://api.fomoapi.io";
 
+const walletOf = (t: Record<string, unknown>, k: "solana" | "evm") => {
+  const v = (t.wallets as Record<string, unknown> | undefined)?.[k];
+  return typeof v === "string" && /^[0-9A-Za-z]{30,50}$/.test(v) ? v : null;
+};
+
 export async function fetchBoard(window: "30d" | "7d", key: string, fetchImpl: typeof fetch = fetch): Promise<BoardRow[]> {
   if (!key) throw new Error("FOMO is niet ingesteld: zet FOMO_API_KEY in Railway (gratis sleutel op fomoapi.io/dashboard).");
   const res = await fetchImpl(`${API}/v2/leaderboard/${window}`, {
@@ -24,6 +29,9 @@ export async function fetchBoard(window: "30d" | "7d", key: string, fetchImpl: t
       userId: String(t.userId),
       pnlUsd: Number(t.pnlUsd ?? 0),
       trades: Number(t.trades ?? 0),
+      // { solana, evm } per trader (30 Nov); "not resolved" or missing when FOMO does not know it.
+      solWallet: walletOf(t, "solana"),
+      evmWallet: walletOf(t, "evm"),
     }));
 }
 

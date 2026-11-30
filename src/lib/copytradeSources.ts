@@ -1,7 +1,8 @@
 // Copy-trade, more and better sources (30 Nov): pure rules to read Hyperliquid and Solana wallets, pair their trades
 // into returns, judge a trader by what copying them would have given after our own costs, check a coin with
 // RugCheck, and group sold trades for the certainty filter. Network calls live in src/integrations.
-import { COST } from "./copytrade.js";
+import { COST, HL_COST } from "./copytrade.js";
+export { HL_COST };
 
 // ---------- trader quality ----------
 
@@ -163,8 +164,6 @@ export function pairHlFills(fills: HlFill[]): (ClosedTrade & { coin: string; sid
   return out;
 }
 
-/** Hyperliquid costs us little: about 0.05% fee and spread each way. */
-export const HL_COST = 0.001;
 
 // ---------- RugCheck ----------
 

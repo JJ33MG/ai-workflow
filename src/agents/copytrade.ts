@@ -27,6 +27,9 @@ import {
 import { agentLogger } from "../lib/logger.js";
 import { isLive, liveCatchUp, liveClose, liveOpen, realExec, requestLive, stopLive, type LiveExec } from "./copytradeLive.js";
 import { notify } from "../lib/telegram.js";
+import { rugcheck } from "../integrations/rugcheck.js";
+import { sourceSets } from "./copytradeSources.js";
+import type { RugVerdict } from "../lib/copytradeSources.js";
 import type { AgentDefinition } from "./types.js";
 
 const ID = "copytrade";
@@ -44,12 +47,14 @@ async function solPriceNow(): Promise<number | null> {
   return (await fetchPrices("solana", [WSOL])).get(WSOL.toLowerCase())?.priceUsd ?? null;
 }
 
-/** Who each strategy follows, from the newest leaderboard snapshot. */
+/** Who each strategy follows: the newest FOMO leaderboard, plus the wallets and Hyperliquid traders that passed their check. */
 async function followed(): Promise<Record<StrategyId, string[]>> {
   const latest = await db.copyTrader.findFirst({ orderBy: { day: "desc" }, select: { day: true } });
-  if (!latest) return { top10: [], top50: [], steady: [], steady_safe: [], smart: [] };
-  const rows = await db.copyTrader.findMany({ where: { day: latest.day } });
-  return followedBy(rows.map((r) => ({ ...r, window: r.window as BoardRow["window"] })));
+  const rows = latest ? await db.copyTrader.findMany({ where: { day: latest.day } }) : [];
+  const f = followedBy(rows.map((r) => ({ ...r, window: r.window as BoardRow["window"] })));
+  const s = await sourceSets().catch(() => ({ wallets: [] as string[], veryGood: [] as string[], hl: [] as string[] }));
+  // Good wallets also count as "good traders" for the smart formula's confluence.
+  return { ...f, smart: [...new Set([...f.smart, ...s.wallets])], smart_solo: s.veryGood, wallets: s.wallets, hl: s.hl };
 }
 
 /** Daily: store today's 30-day and 7-day boards; the first run also starts the 21-day clock. */
@@ -66,8 +71,8 @@ export async function refreshBoard(deps: {
     for (const r of await board(w)) {
       await db.copyTrader.upsert({
         where: { day_window_userId: { day, window: w, userId: r.userId } },
-        create: { day, window: w, rank: r.rank, userId: r.userId, handle: r.handle, pnlUsd: r.pnlUsd, trades: r.trades },
-        update: { rank: r.rank, handle: r.handle, pnlUsd: r.pnlUsd, trades: r.trades },
+        create: { day, window: w, rank: r.rank, userId: r.userId, handle: r.handle, pnlUsd: r.pnlUsd, trades: r.trades, solWallet: r.solWallet ?? null, evmWallet: r.evmWallet ?? null },
+        update: { rank: r.rank, handle: r.handle, pnlUsd: r.pnlUsd, trades: r.trades, solWallet: r.solWallet ?? null, evmWallet: r.evmWallet ?? null },
       });
       stored++;
     }
@@ -87,14 +92,19 @@ async function priceOf(prices: PriceFn, chain: string, address: string): Promise
 }
 
 /** One buy or sell from the feed: copy it into every strategy that follows the trader. */
-export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date; live?: LiveExec | null } = {}): Promise<string> {
+export async function onTrade(
+  t: FeedTrade,
+  deps: { prices?: PriceFn; now?: Date; live?: LiveExec | null; source?: string; rug?: (mint: string) => Promise<RugVerdict> } = {},
+): Promise<string> {
+  const source = deps.source ?? "fomo";
+  const rug = deps.rug ?? rugcheck;
   const liveExec = async () => (deps.live !== undefined ? deps.live : (await isLive()) ? await realExec() : null);
   const prices = deps.prices ?? fetchPrices;
   const now = deps.now ?? new Date();
   const exists = await db.copyAlert.findUnique({ where: { eventId: t.eventId } });
   if (exists) return "al verwerkt";
   const alert = await db.copyAlert.create({
-    data: { eventId: t.eventId, userId: t.userId, handle: t.handle, side: t.side, token: t.token, tokenAddress: t.tokenAddress, chain: t.chain, ts: t.ts, receivedAt: now },
+    data: { eventId: t.eventId, userId: t.userId, handle: t.handle, side: t.side, token: t.token, tokenAddress: t.tokenAddress, chain: t.chain, ts: t.ts, receivedAt: now, source },
   });
   const note = async (text: string, price?: Price | null) => {
     await db.copyAlert.update({ where: { id: alert.id }, data: { note: text, priceUsd: price?.priceUsd, liquidityUsd: price?.liquidityUsd } });
@@ -111,6 +121,15 @@ export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date
     if (!price) return note("overgeslagen: geen prijs gevonden");
     let opened = 0;
     const skipped: string[] = [];
+    let buyers = 1;
+    let runUp: number | null = null;
+    let verdict: RugVerdict | null = null;
+    // RugCheck once per buy, only when a smart formula is about to buy a Solana coin.
+    const safe = async () => {
+      if (t.chain !== "solana") return { ok: true, reasons: [], score: null } as RugVerdict;
+      verdict ??= await rug(t.tokenAddress);
+      return verdict;
+    };
     for (const s of strategies) {
       if (s.id === "smart") {
         const since = new Date(now.getTime() - SMART.windowHours * 3600_000);
@@ -120,9 +139,23 @@ export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date
         });
         const sig = smartSignal({ good: f.smart, buys: [...earlier, { userId: t.userId, priceUsd: price.priceUsd, receivedAt: now }], now,
           priceUsd: price.priceUsd, liquidityUsd: price.liquidityUsd, ageHours: price.ageHours ?? null });
+        buyers = Math.max(buyers, sig.confluence);
         if (!sig.ok) { skipped.push(`smart: ${sig.reason}`); continue; }
+        const firstPrice = earlier.filter((e) => e.priceUsd).sort((a, c) => a.receivedAt.getTime() - c.receivedAt.getTime())[0]?.priceUsd;
+        if (firstPrice) runUp = price.priceUsd / firstPrice - 1;
+        const v = await safe();
+        if (!v.ok) { skipped.push(`smart: RugCheck: ${v.reasons.join(", ")}`); continue; }
         const already = await db.copyPosition.findFirst({ where: { strategy: "smart", tokenAddress: t.tokenAddress, closedAt: null } });
         if (already) { skipped.push("smart: zit er al in"); continue; }
+      }
+      if (s.id === "smart_solo") {
+        // One very good trader is enough, but the coin must be safe: old enough, liquid and clean on RugCheck.
+        if (price.ageHours != null && price.ageHours < SMART.minAgeHours) { skipped.push("smart_solo: coin jonger dan een dag"); continue; }
+        if (price.liquidityUsd < SMART.minLiquidityUsd) { skipped.push("smart_solo: te weinig liquiditeit"); continue; }
+        const v = await safe();
+        if (!v.ok) { skipped.push(`smart_solo: RugCheck: ${v.reasons.join(", ")}`); continue; }
+        const already = await db.copyPosition.findFirst({ where: { strategy: "smart_solo", tokenAddress: t.tokenAddress, closedAt: null } });
+        if (already) { skipped.push("smart_solo: zit er al in"); continue; }
       }
       if (price.liquidityUsd < s.minLiquidityUsd) {
         skipped.push(`${s.id}: te weinig liquiditeit`);
@@ -135,8 +168,10 @@ export async function onTrade(t: FeedTrade, deps: { prices?: PriceFn; now?: Date
       }
       const created = await db.copyPosition.create({
         data: {
-          strategy: s.id, userId: t.userId, handle: t.handle, token: t.token, tokenAddress: t.tokenAddress, chain: t.chain,
+          strategy: s.id, userId: t.userId, handle: t.handle, token: t.token, tokenAddress: t.tokenAddress, chain: t.chain, source,
           stakeEur: STAKE_EUR, entryPrice: buyPrice(price.priceUsd), openedAt: now, lastPrice: price.priceUsd, lastPriceAt: now,
+          // What this buy rested on, for the certainty filter ("trades like this one").
+          features: { buyers, liquidityUsd: price.liquidityUsd, ageHours: price.ageHours ?? null, runUp, rugcheck: verdict ? (verdict as RugVerdict).score : null, source },
         },
       });
       opened++;

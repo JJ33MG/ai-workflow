@@ -6,7 +6,7 @@ export const COST = 0.03;
 export const STAKE_EUR = 10;
 export const TEST_DAYS = 21;
 
-export type StrategyId = "top10" | "top50" | "steady" | "steady_safe" | "smart";
+export type StrategyId = "top10" | "top50" | "steady" | "steady_safe" | "smart" | "smart_solo" | "wallets" | "hl";
 
 export interface Strategy {
   id: StrategyId;
@@ -22,6 +22,10 @@ export const STRATEGIES: Strategy[] = [
   { id: "steady", label: "Stabiele winnaars", minLiquidityUsd: 0, maxHoldMin: null },
   { id: "steady_safe", label: "Stabiel + grote coins, max 4 uur", minLiquidityUsd: 250_000, maxHoldMin: 4 * 60 },
   { id: "smart", label: "Slimme formule: 2+ goede traders, veilige coin", minLiquidityUsd: 100_000, maxHoldMin: 48 * 60 },
+  // 30 Nov: more and better sources.
+  { id: "smart_solo", label: "Eén zeer goede trader, veilige coin", minLiquidityUsd: 100_000, maxHoldMin: 48 * 60 },
+  { id: "wallets", label: "Goede wallets op de blockchain (Kolscan en FOMO)", minLiquidityUsd: 0, maxHoldMin: null },
+  { id: "hl", label: "Hyperliquid: consistente winnaars, zonder hefboom", minLiquidityUsd: 0, maxHoldMin: null },
 ];
 
 const MAX_DAYS = 7;
@@ -33,6 +37,9 @@ export interface BoardRow {
   handle: string;
   pnlUsd: number;
   trades: number;
+  /** The trader's own wallets, as FOMO shows them (30 Nov). */
+  solWallet?: string | null;
+  evmWallet?: string | null;
 }
 
 /** Which traders each strategy follows, from one day's leaderboards. */
@@ -46,14 +53,24 @@ export function followedBy(board: BoardRow[]): Record<StrategyId, string[]> {
     .map((r) => r.userId);
   // Good traders for the smart formula: profit on both boards and enough trades to not be one lucky shot.
   const smart = month.filter((r) => r.pnlUsd > 0 && r.trades >= 20 && weekWinners.has(r.userId)).map((r) => r.userId);
-  return { top10: month.slice(0, 10).map((r) => r.userId), top50: month.slice(0, 50).map((r) => r.userId), steady, steady_safe: steady, smart };
+  // The other strategies follow wallets and Hyperliquid traders chosen by their own record (filled in by the agent).
+  return { top10: month.slice(0, 10).map((r) => r.userId), top50: month.slice(0, 50).map((r) => r.userId), steady, steady_safe: steady, smart, smart_solo: [], wallets: [], hl: [] };
 }
 
 export const buyPrice = (price: number) => price * (1 + COST);
 export const sellPrice = (price: number) => price * (1 - COST);
 
 /** Profit in EUR of a position closed (or marked) at `exit` (already after costs). */
-export const pnlEur = (p: { stakeEur: number; entryPrice: number }, exit: number) => p.stakeEur * (exit / p.entryPrice - 1);
+export const pnlEur = (p: { stakeEur: number; entryPrice: number; side?: string | null }, exit: number) =>
+  p.side === "short" ? p.stakeEur * (1 - exit / p.entryPrice) : p.stakeEur * (exit / p.entryPrice - 1);
+
+/** Hyperliquid costs us little: about 0.05% fee and spread each way. */
+export const HL_COST = 0.001;
+/** Entry and exit prices after costs: Hyperliquid has its own small costs and can short; on-chain coins pay COST. */
+export const entryAt = (p: { chain?: string; side?: string | null }, price: number) =>
+  p.chain === "hyperliquid" ? (p.side === "short" ? price * (1 - HL_COST) : price * (1 + HL_COST)) : buyPrice(price);
+export const exitAt = (p: { chain?: string; side?: string | null }, price: number) =>
+  p.chain === "hyperliquid" ? (p.side === "short" ? price * (1 + HL_COST) : price * (1 - HL_COST)) : sellPrice(price);
 
 /** Why a position must close now even though the trader has not sold, or null. */
 export function timeExit(strategy: StrategyId, openedAt: Date, now: Date): string | null {
@@ -70,6 +87,8 @@ export const dexChain = (chain: string) => DEX[chain.toLowerCase()] ?? null;
 
 export interface PaperPosition {
   strategy: string;
+  chain?: string;
+  side?: string | null;
   handle: string;
   token: string;
   stakeEur: number;
@@ -106,7 +125,7 @@ export function summarize(all: PaperPosition[], strategy: string, now: Date): St
     open: open.length,
     todayEur: closed.filter((p) => sameDay(p.closedAt!, now)).reduce((s, p) => s + p.eur, 0),
     realizedEur: closed.reduce((s, p) => s + p.eur, 0),
-    unrealizedEur: open.reduce((s, p) => s + (p.lastPrice != null ? pnlEur(p, sellPrice(p.lastPrice)) : 0), 0),
+    unrealizedEur: open.reduce((s, p) => s + (p.lastPrice != null ? pnlEur(p, exitAt(p, p.lastPrice)) : 0), 0),
     winRate: closed.length ? closed.filter((p) => p.eur > 0).length / closed.length : null,
     best: sorted[0] ?? null,
     worst: sorted.length > 1 ? sorted[sorted.length - 1] : null,
@@ -181,7 +200,7 @@ export function smartSignal(o: {
 
 /** Take-profit or stop-loss for strategies that use them, on the market price against the price paid before costs. */
 export function priceExit(strategy: string, entryPrice: number, price: number): string | null {
-  if (strategy !== "smart") return null;
+  if (strategy !== "smart" && strategy !== "smart_solo") return null;
   const change = price / (entryPrice / (1 + COST)) - 1;
   if (change >= SMART.takeProfit - 1e-9) return `winst genomen (+${SMART.takeProfit * 100}%)`;
   if (change <= SMART.stopLoss + 1e-9) return `stop-loss (${SMART.stopLoss * 100}%)`;
@@ -193,10 +212,11 @@ export function priceExit(strategy: string, entryPrice: number, price: number): 
  * still a profit when costs are 5% each way instead of 3%, and a better return than holding SOL.
  */
 export const DECISION = { minClosed: 100, stressCost: 0.05 };
-export function decide(closed: { stakeEur: number; entryPrice: number; exitPrice: number | null }[], solPct: number | null) {
+export function decide(closed: { stakeEur: number; entryPrice: number; exitPrice: number | null; side?: string | null }[], solPct: number | null) {
   const done = closed.filter((p) => p.exitPrice != null);
-  const raw = done.map((p) => ({ stake: p.stakeEur, buy: p.entryPrice / (1 + COST), sell: p.exitPrice! / (1 - COST) }));
-  const pnl5 = raw.reduce((s, r) => s + r.stake * ((r.sell * (1 - DECISION.stressCost)) / (r.buy * (1 + DECISION.stressCost)) - 1), 0);
+  // Stress test: 2% more cost each way than paid (3% → 5% on-chain), also for shorts and Hyperliquid.
+  const extra = DECISION.stressCost - COST;
+  const pnl5 = done.reduce((s, p) => s + p.stakeEur * ((1 + pnlEur(p, p.exitPrice!) / p.stakeEur) * (1 - extra) / (1 + extra) - 1), 0);
   const pnl3 = done.reduce((s, p) => s + pnlEur(p, p.exitPrice!), 0);
   const pct = done.length ? pnl3 / done.reduce((s, p) => s + p.stakeEur, 0) : 0;
   const reasons: string[] = [];
@@ -213,8 +233,13 @@ export function decide(closed: { stakeEur: number; entryPrice: number; exitPrice
 export const LIVE = { stakeEur: 2, maxOpen: 4, dayLossEur: 4, floorEur: 5, slippageBps: 300, stakeShare: 0.2, dayLossShare: 0.35, maxStakeEur: 50 };
 
 const cents = (n: number) => Math.round(n * 100) / 100;
-/** Stake grows with the wallet (Jarne, 29 Nov: "if it works I put €100 on it"): 20% of it, at least €2, at most €50. */
-export const liveStake = (walletEur: number) => cents(Math.min(LIVE.maxStakeEur, Math.max(LIVE.stakeEur, walletEur * LIVE.stakeShare)));
+/**
+ * Stake grows with the wallet (Jarne, 29 Nov: "if it works I put €100 on it"; 30 Nov: smaller share above €50):
+ * 20% of the first €50 and 10% of the rest, at least €2, at most €50.
+ */
+export const LIVE_STEP = { upToEur: 50, shareAbove: 0.1 };
+export const liveStake = (walletEur: number) =>
+  cents(Math.min(LIVE.maxStakeEur, Math.max(LIVE.stakeEur, Math.min(walletEur, LIVE_STEP.upToEur) * LIVE.stakeShare + Math.max(0, walletEur - LIVE_STEP.upToEur) * LIVE_STEP.shareAbove)));
 /** Stop for the day after losing 35% of what the wallet held, never less than the original €4. */
 export const dayLossLimit = (walletEur: number) => cents(Math.max(LIVE.dayLossEur, walletEur * LIVE.dayLossShare));
 
