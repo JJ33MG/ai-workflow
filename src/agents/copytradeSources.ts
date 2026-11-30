@@ -6,7 +6,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { KOLSCAN_WALLETS } from "../data/kolscanWallets.js";
 import { fetchHlFills, fetchHlLeaderboard, fetchHlMids } from "../integrations/hyperliquid.js";
 import { readWallet, walletSwaps, type ReadWallet } from "../integrations/solana.js";
-import { STAKE_EUR, entryAt, exitAt, pnlEur } from "../lib/copytrade.js";
+import { COST, STAKE_EUR, entryAt, exitAt, pnlEur } from "../lib/copytrade.js";
 import {
   HL_COST, copyReturn, isClose, isGoodTrader, isOpen, pairHlFills, pairSwaps, pickHlTraders, quality, sideOf,
   type ClosedTrade, type HlFill, type HlRow, type Quality,
@@ -21,11 +21,11 @@ const CREDITS_KEY = "copytrade.heliusCredits";
 
 /** Helius free plan: 1M credits a month. The copy-trader stays well under it (the live wallet needs some too). */
 export const HELIUS_BUDGET = 600_000;
-const HISTORY_SIGS = 60; // per wallet per daily refresh (about 8 a second: all wallets well within 15 minutes)
+const HISTORY_SIGS = 120; // per wallet per check; wallets are checked in turns, oldest check first
 const POLL_SIGS = 15;
 const HL_HISTORY_DAYS = 60;
 
-export interface TraderRecord { id: string; address: string; handle: string; source: "kolscan" | "fomo" | "hyperliquid"; quality: Quality; good: boolean; veryGood: boolean; checkedAt: string }
+export interface TraderRecord { id: string; address: string; handle: string; source: "kolscan" | "fomo" | "hyperliquid"; quality: Quality; good: boolean; veryGood: boolean; checkedAt: string; backtest?: BacktestTrade[] }
 export interface BacktestTrade { ret: number; openedAt: string; closedAt: string; trader: string; source: "wallet" | "hyperliquid" }
 
 const veryGood = (q: Quality) => isGoodTrader(q) && q.winRate >= 0.55 && q.mean >= 0.05;
@@ -66,41 +66,11 @@ export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: ty
   const deadline = deps.deadline ?? new Date(Date.now() + REFRESH_MINUTES * 60_000);
   const late = () => Date.now() > deadline.getTime();
   const log = deps.log ?? (async () => {});
-  const result: { wallets?: number; goodWallets?: number; hl?: number; goodHl?: number; credits?: number; errors: string[] } = { errors: [] };
-  const backtest: BacktestTrade[] = [];
+  const result: { wallets?: number; goodWallets?: number; checked?: number; swaps?: number; closed?: number; hl?: number; goodHl?: number; credits?: number; errors: string[] } = { errors: [] };
+  const toBacktest = (trades: ClosedTrade[], cost: number, trader: string, source: BacktestTrade["source"]): BacktestTrade[] =>
+    trades.map((t) => ({ ret: copyReturn(t.ret, cost), openedAt: t.openedAt.toISOString(), closedAt: t.closedAt.toISOString(), trader, source }));
 
-  // Solana wallets: Kolscan plus the wallets FOMO shows for its traders.
-  try {
-    const latest = await db.copyTrader.findFirst({ orderBy: { day: "desc" }, select: { day: true } });
-    const fomo = latest ? await db.copyTrader.findMany({ where: { day: latest.day, solWallet: { not: null } }, select: { handle: true, solWallet: true } }) : [];
-    const list = new Map<string, { handle: string; source: "kolscan" | "fomo" }>();
-    for (const a of KOLSCAN_WALLETS) list.set(a, { handle: `kolscan ${short(a)}`, source: "kolscan" });
-    for (const f of fomo) if (f.solWallet && !list.has(f.solWallet)) list.set(f.solWallet, { handle: f.handle, source: "fomo" });
-    const w = deps.wallet ?? readWallet();
-    const records: TraderRecord[] = [];
-    let credits = 0;
-    for (const [address, meta] of list) {
-      if (late()) { result.errors.push(`tijd op: ${list.size - records.length} wallets niet gecontroleerd (volgende ronde)`); break; }
-      if ((await creditsUsed(now)) + credits + HISTORY_SIGS + 1 > HELIUS_BUDGET) { result.errors.push("Helius-maandbudget bereikt: niet alle wallets gecontroleerd"); break; }
-      try {
-        const r = await walletSwaps(w, address, { limit: HISTORY_SIGS });
-        credits += r.credits;
-        const trades = pairSwaps(r.swaps);
-        const q = quality(trades);
-        records.push({ id: `sol:${address}`, address, handle: meta.handle, source: meta.source, quality: q, good: isGoodTrader(q), veryGood: veryGood(q), checkedAt: now.toISOString() });
-        if (isGoodTrader(q)) for (const t of trades) backtest.push({ ret: copyReturn(t.ret), openedAt: t.openedAt.toISOString(), closedAt: t.closedAt.toISOString(), trader: meta.handle, source: "wallet" });
-      } catch (err) {
-        result.errors.push(`wallet ${short(address)}: ${(err as Error).message.slice(0, 120)}`);
-      }
-    }
-    await spend(credits, now);
-    await setSetting(WALLETS_KEY, records);
-    Object.assign(result, { wallets: records.length, goodWallets: records.filter((r) => r.good).length, credits });
-  } catch (err) {
-    result.errors.push(`wallets: ${(err as Error).message}`);
-  }
-
-  // Hyperliquid: consistent winners on the full leaderboard, judged by their own fills of the last 60 days.
+  // Hyperliquid first (fast): consistent winners on the full leaderboard, judged by their own fills of the last 60 days.
   try {
     const rows: HlRow[] = pickHlTraders(await fetchHlLeaderboard(deps.fetchImpl), 25);
     const records: TraderRecord[] = [];
@@ -111,20 +81,68 @@ export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: ty
         const trades = pairHlFills(await fetchHlFills(r.address, since, deps.fetchImpl));
         const q = quality(trades, HL_COST);
         const handle = r.name ?? `hl ${short(r.address)}`;
-        records.push({ id: `hl:${r.address}`, address: r.address, handle, source: "hyperliquid", quality: q, good: isGoodTrader(q), veryGood: veryGood(q), checkedAt: now.toISOString() });
-        if (isGoodTrader(q)) for (const t of trades) backtest.push({ ret: copyReturn(t.ret, HL_COST), openedAt: t.openedAt.toISOString(), closedAt: t.closedAt.toISOString(), trader: handle, source: "hyperliquid" });
+        records.push({ id: `hl:${r.address}`, address: r.address, handle, source: "hyperliquid", quality: q, good: isGoodTrader(q), veryGood: veryGood(q), checkedAt: now.toISOString(),
+          backtest: isGoodTrader(q) ? toBacktest(trades, HL_COST, handle, "hyperliquid") : [] });
       } catch (err) {
         result.errors.push(`hyperliquid ${short(r.address)}: ${(err as Error).message.slice(0, 120)}`);
       }
     }
-    await setSetting(HL_KEY, records);
+    if (records.length) await setSetting(HL_KEY, records);
     Object.assign(result, { hl: records.length, goodHl: records.filter((r) => r.good).length });
   } catch (err) {
     result.errors.push(`hyperliquid: ${(err as Error).message}`);
   }
 
+  // Solana wallets, in turns: Kolscan plus the FOMO traders who win this week and this month; the ones checked
+  // longest ago first, and earlier results kept, so a run that runs out of time loses nothing.
+  try {
+    const latest = await db.copyTrader.findFirst({ orderBy: { day: "desc" }, select: { day: true } });
+    const rows = latest ? await db.copyTrader.findMany({ where: { day: latest.day } }) : [];
+    const weekWin = new Set(rows.filter((r) => r.window === "7d" && r.pnlUsd > 0).map((r) => r.userId));
+    const fomo = rows.filter((r) => r.window === "30d" && r.pnlUsd > 0 && weekWin.has(r.userId) && r.solWallet);
+    const list = new Map<string, { handle: string; source: "kolscan" | "fomo" }>();
+    for (const a of KOLSCAN_WALLETS) list.set(a, { handle: `kolscan ${short(a)}`, source: "kolscan" });
+    for (const f of fomo) if (!list.has(f.solWallet!)) list.set(f.solWallet!, { handle: f.handle, source: "fomo" });
+    const known = new Map(((await getSetting<TraderRecord[]>(WALLETS_KEY)) ?? []).map((r) => [r.address, r]));
+    const order = [...list.keys()].sort((a, b) => (known.get(a)?.checkedAt ?? "").localeCompare(known.get(b)?.checkedAt ?? ""));
+    const w = deps.wallet ?? readWallet();
+    let credits = 0;
+    let checked = 0;
+    let swaps = 0;
+    let closed = 0;
+    for (const address of order) {
+      if (late()) { result.errors.push(`tijd op: ${order.length - checked} wallets volgende ronde`); break; }
+      if ((await creditsUsed(now)) + credits + HISTORY_SIGS + 1 > HELIUS_BUDGET) { result.errors.push("Helius-maandbudget bereikt: niet alle wallets gecontroleerd"); break; }
+      const meta = list.get(address)!;
+      try {
+        const r = await walletSwaps(w, address, { limit: HISTORY_SIGS });
+        credits += r.credits;
+        const trades = pairSwaps(r.swaps);
+        swaps += r.swaps.length;
+        closed += trades.length;
+        const q = quality(trades);
+        known.set(address, { id: `sol:${address}`, address, handle: meta.handle, source: meta.source, quality: q, good: isGoodTrader(q), veryGood: veryGood(q), checkedAt: now.toISOString(),
+          backtest: isGoodTrader(q) ? toBacktest(trades, COST, meta.handle, "wallet") : [] });
+        checked++;
+      } catch (err) {
+        result.errors.push(`wallet ${short(address)}: ${(err as Error).message.slice(0, 120)}`);
+      }
+    }
+    // Wallets no longer on the lists drop out.
+    const records = [...known.values()].filter((r) => list.has(r.address));
+    await spend(credits, now);
+    await setSetting(WALLETS_KEY, records);
+    Object.assign(result, { wallets: records.length, goodWallets: records.filter((r) => r.good).length, checked, swaps, closed, credits });
+  } catch (err) {
+    result.errors.push(`wallets: ${(err as Error).message}`);
+  }
+
+  const all = [...((await getSetting<TraderRecord[]>(WALLETS_KEY)) ?? []), ...((await getSetting<TraderRecord[]>(HL_KEY)) ?? [])];
+  const backtest = all.flatMap((r) => r.backtest ?? []);
   await setSetting(BACKTEST_KEY, { at: now.toISOString(), trades: backtest });
-  await log(`Bronnen vernieuwd: ${result.goodWallets ?? 0}/${result.wallets ?? 0} goede wallets, ${result.goodHl ?? 0}/${result.hl ?? 0} goede Hyperliquid-traders, backtest ${backtest.length} trades, ${result.credits ?? 0} Helius-credits${result.errors.length ? `; problemen: ${result.errors.slice(0, 5).join(" · ")}` : ""}`);
+  await log(`Bronnen vernieuwd: ${result.goodWallets ?? 0}/${result.wallets ?? 0} goede wallets (${result.checked ?? 0} nu gecontroleerd: ${result.swaps ?? 0} swaps, ${result.closed ?? 0} gesloten trades), ` +
+    `${result.goodHl ?? 0}/${result.hl ?? 0} goede Hyperliquid-traders, backtest ${backtest.length} trades, ${result.credits ?? 0} Helius-credits` +
+    `${result.errors.length ? `; problemen: ${result.errors.slice(0, 5).join(" · ")}` : ""}`);
   return { ...result, backtest: backtest.length };
 }
 
@@ -152,7 +170,7 @@ export async function backtestSummary() {
 /** The traders on the dashboard: good ones first, best average first. */
 export async function traderTable() {
   const all = [...((await getSetting<TraderRecord[]>(WALLETS_KEY)) ?? []), ...((await getSetting<TraderRecord[]>(HL_KEY)) ?? [])];
-  return all.sort((a, b) => Number(b.good) - Number(a.good) || b.quality.mean - a.quality.mean);
+  return all.map(({ backtest: _b, ...r }) => r).sort((a, b) => Number(b.good) - Number(a.good) || b.quality.mean - a.quality.mean);
 }
 
 // ---------- every few minutes: follow the good ones ----------

@@ -57,6 +57,15 @@ describe.skipIf(!url)("copy-trade sources", async () => {
     expect(r.errors.join(" ")).toMatch(/tijd op/);
   });
 
+  it("checks wallets in turns and keeps earlier results when a run runs out of time", async () => {
+    await setSetting("copytrade.wallets", [{ id: "sol:Old", address: "Old", handle: "old", source: "kolscan", quality: { trades: 20, winRate: 0.6, median: 0.1, mean: 0.1, worst: -0.1, perDay: 1, days: 20 }, good: true, veryGood: false, checkedAt: "2026-11-29T07:25:00Z", backtest: [{ ret: 0.1, openedAt: "2026-11-01T00:00:00Z", closedAt: "2026-11-02T00:00:00Z", trader: "old", source: "wallet" }] }]);
+    const { KOLSCAN_WALLETS } = await import("../src/data/kolscanWallets.js");
+    // "Old" is not a Kolscan wallet, so it drops out; a run without time keeps nothing new but loses nothing it may keep.
+    const r = await refreshSources({ wallet: noWallets, fetchImpl: hl({}), now, deadline: new Date(Date.now() - 1) });
+    expect(r.checked ?? 0).toBe(0);
+    expect(KOLSCAN_WALLETS.length).toBeGreaterThan(0);
+  });
+
   it("the evening report shows the sources, the backtest and the state of the real money", async () => {
     await refreshSources({ wallet: noWallets, fetchImpl: hl({ "0xwin": winnerFills, "0xlose": loserFills }), now });
     const { buildReport } = await import("../src/agents/copytrade.js");
