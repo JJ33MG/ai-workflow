@@ -1,6 +1,7 @@
 import { db } from "../db.js";
 import { formatEur, toEurCents } from "./money.js";
 import { approvalButtons, notify, notifyPhotos, notifyVideo, type Photo } from "./telegram.js";
+import { saveCard } from "./approvalCard.js";
 import * as etsy from "../integrations/etsy.js";
 
 const STATUS_NL: Record<string, string> = {
@@ -42,6 +43,15 @@ export async function requestApproval(input: {
   const approval = await db.approval.create({
     data: { ...input, payload: (input.payload ?? {}) as object },
   });
+  await announce({ ...input, id: approval.id });
+  return approval;
+}
+
+
+/** Shows an approval on Telegram: what it is about (photo, video or a picture card), then the question and the buttons. */
+export async function announce(a: { id: string; kind: string; title: string; details: string; amountCents?: number | null; currency?: string | null; payload?: unknown }) {
+  const input = { ...a, payload: (a.payload ?? {}) as Record<string, unknown> };
+  const approval = a;
   const amount =
     input.amountCents != null && input.currency
       ? ` (${formatEur(toEurCents(input.amountCents, input.currency))})`
@@ -55,8 +65,23 @@ export async function requestApproval(input: {
   // A video to approve: the video itself, with its sound, exactly as it would go out.
   const videoUrl = typeof input.payload?.videoUrl === "string" ? input.payload.videoUrl : null;
   if (videoUrl) await notifyVideo(videoUrl, input.title.slice(0, 200)).catch(() => undefined);
+  // Jarne, 30 Nov: everything to approve must be visible on Telegram. Without its own photo or video: a picture card.
+  if (!listingIds.length && !photoUrl && !videoUrl) {
+    const card = await saveCard({ title: input.title, details: input.details, amount: amount.replace(/^ \((.*)\)$/, "$1") || undefined }).catch(() => null);
+    if (card) await notifyPhotos([{ url: card, caption: input.title.slice(0, 200) }]).catch(() => undefined);
+  }
   await notify(`🟡 Jouw akkoord nodig${amount}: ${input.title}\n${input.details}`, approvalButtons(approval.id, input.kind));
-  return approval;
+}
+
+/** Sends the open approvals that went out as text only again, now with their picture card (30 Nov). */
+export async function resendPending(): Promise<number> {
+  const open = await db.approval.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } });
+  const textOnly = open.filter((a) => {
+    const p = (a.payload ?? {}) as Record<string, unknown>;
+    return !p.photoUrl && !p.videoUrl && !(Array.isArray(p.listingIds) && p.listingIds.length);
+  });
+  for (const a of textOnly) await announce(a);
+  return textOnly.length;
 }
 
 export async function decide(id: string, approve: boolean): Promise<string> {

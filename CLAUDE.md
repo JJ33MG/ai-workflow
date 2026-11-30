@@ -16,6 +16,7 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 - Respect `DRY_RUN`: no external writes while it is true.
 - Imports use `.js` extensions (NodeNext).
 - Businesses live in `src/businesses.ts`; an agent's `businessId` ties its sales and costs to a business.
+- Approvals are visual (Jarne, 30 Nov): everything he must approve must be visible on Telegram itself: the product photo, the post's photo, the finished video (playable, with sound), or else a picture card that `requestApproval` draws. Never ask him to approve a plan or script as if it were the finished thing.
 - Social posts (Jarne, 27 Nov): every post for every platform, also once automated, is first sent to Jarne on Telegram with the finished video or image itself, the caption and the platforms, and goes online only after his Approve tap. Never post without that approval. Every video has sound (royalty-free music, e.g. Mixkit, or a trending in-app sound); never post a silent video.
 - Chat tools (`src/chat.ts`) may only start jobs listed in an agent's `chatTasks`. Never add a job that spends money there.
 - Dashboard frontend (`src/dashboard/`) is plain ES modules with no build step. Insert server text with `h()` (text nodes), never `innerHTML`.

@@ -25,6 +25,8 @@ import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
 import { approvedVideos, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
+import { cardsDir } from "./lib/approvalCard.js";
+import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
 import { loadEtsySetup } from "./lib/etsySetup.js";
 import { agentLogger } from "./lib/logger.js";
@@ -65,6 +67,8 @@ app.get("/health", async (_req, res) => {
 app.use("/files/designs", express.static(designsDir(), { index: false }));
 // Finished videos: Telegram plays them from here before Jarne approves them (30 Nov).
 app.use("/files/videos", express.static(videosDir(), { index: false }));
+// Picture cards of approvals (30 Nov): every approval is visible on Telegram.
+app.use("/files/cards", express.static(cardsDir(), { index: false }));
 
 // The dashboard page itself holds no data; it asks for the admin token and calls /api/dashboard.
 const dashboardDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "dashboard");
@@ -261,6 +265,10 @@ app.post("/api/videos", requireAdmin, async (req, res) => {
   }
 });
 // Upload a finished mp4 (raw body, Content-Type video/mp4); returns its public address for POST /api/videos.
+// Sends the open approvals that only had text again, each with its picture card (30 Nov).
+app.post("/api/approvals/resend", requireAdmin, async (_req, res) => {
+  res.json({ resent: await resendPending() });
+});
 app.post("/api/videos/upload", requireAdmin, express.raw({ type: "video/mp4", limit: "46mb" }), async (req, res) => {
   try {
     res.json(await saveVideo(req.body as Buffer));
