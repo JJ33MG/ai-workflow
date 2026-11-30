@@ -49,6 +49,14 @@ describe.skipIf(!url)("copy-trade sources", async () => {
     expect(b.hl.totalEur).toBeCloseTo(12 * 10 * (1.08 * 0.999 / 1.001 - 1), 2);
   });
 
+  it("stops reading wallets at its deadline and says so, instead of blocking the queue (30 Nov)", async () => {
+    let calls = 0;
+    const slow = { signatures: async () => { calls++; return []; }, parsed: async () => [] };
+    const r = await refreshSources({ wallet: slow, fetchImpl: hl({}), now, deadline: new Date(Date.now() - 1) }); // the deadline runs on the real clock
+    expect(calls).toBe(0);
+    expect(r.errors.join(" ")).toMatch(/tijd op/);
+  });
+
   it("the evening report shows the sources, the backtest and the state of the real money", async () => {
     await refreshSources({ wallet: noWallets, fetchImpl: hl({ "0xwin": winnerFills, "0xlose": loserFills }), now });
     const { buildReport } = await import("../src/agents/copytrade.js");

@@ -128,13 +128,23 @@ export async function sendAllSol(conn: Conn, wallet: Keypair, to: string): Promi
 
 /** Helius bills about 1 credit per signature list and 1 per parsed transaction (free plan: 1M a month). */
 export interface ReadWallet { signatures: (address: string, o: { limit: number; until?: string }) => Promise<{ signature: string; err: unknown }[]>; parsed: (sigs: string[]) => Promise<unknown[]> }
-export const readWallet = (conn: Connection = connection()): ReadWallet => ({
+/**
+ * A connection for reading other wallets: no endless retry on "too many requests" (web3.js would wait and retry
+ * forever) and a 20-second limit per request; the caller paces itself instead.
+ */
+const readConnection = () =>
+  new Connection(rpcUrl(), {
+    commitment: "confirmed",
+    disableRetryOnRateLimit: true,
+    fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(20_000) }),
+  });
+export const readWallet = (conn: Connection = readConnection()): ReadWallet => ({
   signatures: async (address, o) => (await conn.getSignaturesForAddress(new PublicKey(address), { limit: o.limit, ...(o.until ? { until: o.until } : {}) })).map((x) => ({ signature: x.signature, err: x.err })),
   parsed: async (sigs) => conn.getParsedTransactions(sigs, { maxSupportedTransactionVersion: 0 }),
 });
 
 /** A wallet's recent swaps (newest signatures first from Solana; returned oldest first), and the credits it cost. */
-export async function walletSwaps(w: ReadWallet, address: string, o: { limit: number; until?: string }): Promise<{ swaps: Swap[]; newest: string | null; credits: number }> {
+export async function walletSwaps(w: ReadWallet, address: string, o: { limit: number; until?: string; pauseMs?: number }): Promise<{ swaps: Swap[]; newest: string | null; credits: number }> {
   const sigs = (await w.signatures(address, o)).filter((s) => !s.err).map((s) => s.signature);
   let credits = 1;
   const swaps: Swap[] = [];
@@ -142,6 +152,7 @@ export async function walletSwaps(w: ReadWallet, address: string, o: { limit: nu
     const batch = sigs.slice(i, i + 25);
     const txs = await w.parsed(batch);
     credits += batch.length;
+    await new Promise((r) => setTimeout(r, o.pauseMs ?? 250)); // stay under the free plan's requests per second
     for (const tx of txs) {
       const s = parseSwap(tx as Parameters<typeof parseSwap>[0], address);
       if (s) swaps.push(s);

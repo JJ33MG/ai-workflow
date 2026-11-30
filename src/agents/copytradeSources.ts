@@ -58,8 +58,13 @@ export async function sourceSets(): Promise<{ wallets: string[]; veryGood: strin
 
 // ---------- daily: history, quality and backtest ----------
 
-export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: typeof fetch; now?: Date; log?: (m: string) => Promise<void> } = {}) {
+export const REFRESH_MINUTES = 15;
+
+export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: typeof fetch; now?: Date; log?: (m: string) => Promise<void>; deadline?: Date } = {}) {
   const now = deps.now ?? new Date();
+  // Never longer than 15 minutes (30 Nov: a slow RPC must not hold up the rest of the Brain).
+  const deadline = deps.deadline ?? new Date(Date.now() + REFRESH_MINUTES * 60_000);
+  const late = () => Date.now() > deadline.getTime();
   const log = deps.log ?? (async () => {});
   const result: { wallets?: number; goodWallets?: number; hl?: number; goodHl?: number; credits?: number; errors: string[] } = { errors: [] };
   const backtest: BacktestTrade[] = [];
@@ -75,6 +80,7 @@ export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: ty
     const records: TraderRecord[] = [];
     let credits = 0;
     for (const [address, meta] of list) {
+      if (late()) { result.errors.push(`tijd op: ${list.size - records.length} wallets niet gecontroleerd (volgende ronde)`); break; }
       if ((await creditsUsed(now)) + credits + HISTORY_SIGS + 1 > HELIUS_BUDGET) { result.errors.push("Helius-maandbudget bereikt: niet alle wallets gecontroleerd"); break; }
       try {
         const r = await walletSwaps(w, address, { limit: HISTORY_SIGS });
@@ -100,6 +106,7 @@ export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: ty
     const records: TraderRecord[] = [];
     const since = new Date(now.getTime() - HL_HISTORY_DAYS * 86_400_000);
     for (const r of rows) {
+      if (late()) { result.errors.push("tijd op: niet alle Hyperliquid-traders gecontroleerd"); break; }
       try {
         const trades = pairHlFills(await fetchHlFills(r.address, since, deps.fetchImpl));
         const q = quality(trades, HL_COST);
@@ -232,3 +239,18 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date } = {}
 }
 
 export type { ClosedTrade };
+
+const RUNNING_KEY = "copytrade.sourcesRunning";
+/**
+ * The daily check runs beside the task queue, not in it (one task at a time there): the handler starts it and
+ * returns. A lock keeps two checks from running at once; a lock older than 30 minutes is a crashed run.
+ */
+export async function startRefresh(log: (m: string) => Promise<void>): Promise<{ started: boolean; reason?: string }> {
+  const lock = await getSetting<{ since: string }>(RUNNING_KEY);
+  if (lock && Date.now() - Date.parse(lock.since) < 30 * 60_000) return { started: false, reason: `loopt al sinds ${lock.since}` };
+  await setSetting(RUNNING_KEY, { since: new Date().toISOString() });
+  void refreshSources({ log })
+    .catch((err) => log(`Bronnen vernieuwen mislukt: ${(err as Error).message}`))
+    .finally(() => db.setting.deleteMany({ where: { key: RUNNING_KEY } }).catch(() => undefined));
+  return { started: true };
+}

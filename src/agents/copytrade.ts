@@ -28,7 +28,7 @@ import { agentLogger } from "../lib/logger.js";
 import { isLive, liveCatchUp, liveClose, liveOpen, realExec, requestLive, stopLive, walletKeyStatus, type LiveExec } from "./copytradeLive.js";
 import { notify } from "../lib/telegram.js";
 import { rugcheck } from "../integrations/rugcheck.js";
-import { HELIUS_BUDGET, backtestSummary, creditsUsed, pollHl, pollWallets, refreshSources, sourceSets, traderTable } from "./copytradeSources.js";
+import { HELIUS_BUDGET, backtestSummary, creditsUsed, pollHl, pollWallets, sourceSets, startRefresh, traderTable } from "./copytradeSources.js";
 import { certaintyGroups } from "../lib/copytradeSources.js";
 import type { RugVerdict } from "../lib/copytradeSources.js";
 import type { AgentDefinition } from "./types.js";
@@ -523,7 +523,8 @@ export const copyTradeAgent: AgentDefinition = {
       return r;
     },
     mark: async () => markOpen(),
-    sources_refresh: async (_p, ctx) => refreshSources({ log: (m) => ctx.log.info(m, undefined, ctx.taskId) }),
+    // Runs beside the queue (it can take minutes); its result appears in the log as "Bronnen vernieuwd".
+    sources_refresh: async (_p, ctx) => startRefresh((m) => ctx.log.info(m)),
     wallet_poll: async () => pollWallets(),
     hl_poll: async () => pollHl(),
     live_request: async () => {
