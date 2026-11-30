@@ -364,6 +364,11 @@ main {
 .stack {
   width: 100%;
 }
+/* Grid items may shrink below their widest table: tables scroll inside .table-wrap instead of widening the page. */
+.section > *,
+.stack > * {
+  min-width: 0;
+}
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
