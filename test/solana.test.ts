@@ -46,3 +46,22 @@ describe("Solana connection setting", () => {
     expect(rpcUrl("not a url")).toBe("https://api.mainnet-beta.solana.com");
   });
 });
+
+describe("reading other wallets politely (30 Nov)", () => {
+  it("waits and tries again on 'too many requests', at most 3 times, and passes other errors on", async () => {
+    const { paced } = await import("../src/integrations/solana.js");
+    let n = 0;
+    expect(await paced(async () => { if (++n < 3) throw new Error("429 Too Many Requests"); return "ok"; }, 1)).toBe("ok");
+    expect(n).toBe(3);
+    n = 0;
+    await expect(paced(async () => { n++; throw new Error("429 Too Many Requests"); }, 1)).rejects.toThrow(/429/);
+    expect(n).toBe(4);
+    await expect(paced(async () => { throw new Error("Transaction version (1) is not supported"); }, 1)).rejects.toThrow(/version/);
+  });
+  it("skips a transaction it cannot read instead of failing the wallet", async () => {
+    const { readWallet } = await import("../src/integrations/solana.js");
+    const conn = { getParsedTransaction: async (sig: string) => { if (sig === "bad") throw new Error("Transaction version (1) is not supported"); return { sig }; } };
+    const w = readWallet(conn as never, 0);
+    expect(await w.parsed(["a", "bad", "b"])).toEqual([{ sig: "a" }, null, { sig: "b" }]);
+  });
+});

@@ -138,13 +138,35 @@ const readConnection = () =>
     disableRetryOnRateLimit: true,
     fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(20_000) }),
   });
-export const readWallet = (conn: Connection = readConnection()): ReadWallet => ({
-  signatures: async (address, o) => (await conn.getSignaturesForAddress(new PublicKey(address), { limit: o.limit, ...(o.until ? { until: o.until } : {}) })).map((x) => ({ signature: x.signature, err: x.err })),
-  parsed: async (sigs) => conn.getParsedTransactions(sigs, { maxSupportedTransactionVersion: 0 }),
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** One call with its own short retry on "too many requests" (at most 3 waits), never the endless one. */
+export async function paced<T>(call: () => Promise<T>, waitMs = 1500): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await call();
+    } catch (err) {
+      if (i >= 3 || !/429|Too Many Requests/i.test((err as Error).message)) throw err;
+      await pause(waitMs * (i + 1));
+    }
+  }
+}
+export const readWallet = (conn: Connection = readConnection(), gapMs = 120): ReadWallet => ({
+  signatures: async (address, o) =>
+    (await paced(() => conn.getSignaturesForAddress(new PublicKey(address), { limit: o.limit, ...(o.until ? { until: o.until } : {}) }))).map((x) => ({ signature: x.signature, err: x.err })),
+  // One transaction at a time (a batch counts as many requests at once on the free plan), and one that cannot be
+  // read (a newer transaction version) is skipped instead of failing the whole wallet.
+  parsed: async (sigs) => {
+    const out: unknown[] = [];
+    for (const sig of sigs) {
+      out.push(await paced(() => conn.getParsedTransaction(sig, { maxSupportedTransactionVersion: 0 })).catch(() => null));
+      await pause(gapMs);
+    }
+    return out;
+  },
 });
 
 /** A wallet's recent swaps (newest signatures first from Solana; returned oldest first), and the credits it cost. */
-export async function walletSwaps(w: ReadWallet, address: string, o: { limit: number; until?: string; pauseMs?: number }): Promise<{ swaps: Swap[]; newest: string | null; credits: number }> {
+export async function walletSwaps(w: ReadWallet, address: string, o: { limit: number; until?: string }): Promise<{ swaps: Swap[]; newest: string | null; credits: number }> {
   const sigs = (await w.signatures(address, o)).filter((s) => !s.err).map((s) => s.signature);
   let credits = 1;
   const swaps: Swap[] = [];
@@ -152,7 +174,6 @@ export async function walletSwaps(w: ReadWallet, address: string, o: { limit: nu
     const batch = sigs.slice(i, i + 25);
     const txs = await w.parsed(batch);
     credits += batch.length;
-    await new Promise((r) => setTimeout(r, o.pauseMs ?? 250)); // stay under the free plan's requests per second
     for (const tx of txs) {
       const s = parseSwap(tx as Parameters<typeof parseSwap>[0], address);
       if (s) swaps.push(s);

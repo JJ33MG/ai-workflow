@@ -21,7 +21,7 @@ const CREDITS_KEY = "copytrade.heliusCredits";
 
 /** Helius free plan: 1M credits a month. The copy-trader stays well under it (the live wallet needs some too). */
 export const HELIUS_BUDGET = 600_000;
-const HISTORY_SIGS = 100; // per wallet per daily refresh
+const HISTORY_SIGS = 60; // per wallet per daily refresh (about 8 a second: all wallets well within 15 minutes)
 const POLL_SIGS = 15;
 const HL_HISTORY_DAYS = 60;
 
