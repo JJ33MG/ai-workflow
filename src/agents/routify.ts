@@ -6,7 +6,7 @@ import { getSetting, setSetting } from "../db.js";
 import { runPrizeRound } from "./routifyPrize.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
-import { requestApproval } from "../lib/approvals.js";
+import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { notify } from "../lib/telegram.js";
 import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchPhase, type Playbook } from "../lib/routifyVideos.js";
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig } from "../integrations/routify.js";
@@ -94,7 +94,8 @@ async function videoPlans({ log, taskId }: TaskContext, count = 3) {
   });
   const made = plans.slice(0, count);
   for (const [i, p] of made.entries()) {
-    await requestApproval({ agentId: "routify", kind: "routify_video", title: `RoamGem-video: ${p.title}`, details: formatVideoPlan(p, i + 1), payload: { plan: p } });
+    // Only a script: the finished video comes separately, playable on Telegram, before anything is posted.
+    await requestApproval({ agentId: "routify", kind: "routify_video", title: `RoamGem-script (nog geen video): ${p.title}`, details: formatVideoPlan(p, i + 1), payload: { plan: p } });
   }
   await log.info(`RoamGem-video's: ${made.map((p) => p.title).join(" · ")}`, undefined, taskId);
   return { plans: made.length, phase };
@@ -126,3 +127,10 @@ export const routifyAgent: AgentDefinition = {
   chatTasks: ["sync_stats", "viral_research", "video_plans"],
   maxAttempts: { viral_research: 2, video_plans: 2 },
 };
+
+/** An approved script is kept for making; the finished video comes back to Jarne on its own, with sound, to approve. */
+registerApprovalExecutor("routify_video", async (p) => {
+  const list = (await getSetting<unknown[]>("routify.approvedScripts")) ?? [];
+  await setSetting("routify.approvedScripts", [...list, { ...(p.plan as object), approvedAt: new Date().toISOString() }]);
+  return "Script goedgekeurd. De video wordt gemaakt en komt apart naar je, om te bekijken en dan pas goed te keuren.";
+});

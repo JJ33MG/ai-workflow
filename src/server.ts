@@ -24,7 +24,7 @@ import * as pinterest from "./integrations/pinterest.js";
 import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
-import { approvedVideos, requestVideoPost } from "./lib/videoPosts.js";
+import { approvedVideos, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
 import { businessById } from "./businesses.js";
 import { loadEtsySetup } from "./lib/etsySetup.js";
 import { agentLogger } from "./lib/logger.js";
@@ -63,6 +63,8 @@ app.get("/health", async (_req, res) => {
 
 // Design files must be publicly reachable: Printful downloads them to print.
 app.use("/files/designs", express.static(designsDir(), { index: false }));
+// Finished videos: Telegram plays them from here before Jarne approves them (30 Nov).
+app.use("/files/videos", express.static(videosDir(), { index: false }));
 
 // The dashboard page itself holds no data; it asks for the admin token and calls /api/dashboard.
 const dashboardDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "dashboard");
@@ -254,6 +256,14 @@ app.post("/api/videos", requireAdmin, async (req, res) => {
       videoUrl: String(b.videoUrl ?? ""), caption: String(b.caption ?? "").slice(0, 2200), platforms: Array.isArray(b.platforms) ? b.platforms : [], sound: String(b.sound ?? ""),
     });
     res.json({ message: "Naar Jarne gestuurd ter goedkeuring", approvalId: a.id });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+// Upload a finished mp4 (raw body, Content-Type video/mp4); returns its public address for POST /api/videos.
+app.post("/api/videos/upload", requireAdmin, express.raw({ type: "video/mp4", limit: "46mb" }), async (req, res) => {
+  try {
+    res.json(await saveVideo(req.body as Buffer));
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

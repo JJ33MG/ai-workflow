@@ -1,6 +1,9 @@
 // Videos for the socials (Jarne, 27 and 29 Nov): every video goes to him on Telegram first, with the video itself,
 // its sound, the caption and the platforms, and goes online only after his Approve. Never a silent video.
 // YouTube and TikTok are not connected yet: an approved video is kept in a list, ready to post once they are.
+import { randomBytes } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
@@ -51,3 +54,18 @@ registerApprovalExecutor(VIDEO_KIND, async (p) => {
   }
   return "Goedgekeurd en bewaard. YouTube en TikTok zijn nog niet gekoppeld: de video wordt geplaatst zodra de accounts er zijn (of post hem zelf vanuit Telegram).";
 });
+
+/** Where finished videos live; served at /files/videos so Telegram (and later the platforms) can fetch them. */
+export const videosDir = () => path.resolve(config.storageDir, "videos");
+export const MAX_VIDEO_BYTES = 45 * 1024 * 1024; // Telegram fetches videos by URL up to 50 MB
+
+/** Stores an uploaded mp4 under a random name and returns its public address. */
+export async function saveVideo(buf: Buffer, o: { dir?: string; publicUrl?: string } = {}): Promise<{ name: string; url: string }> {
+  if (buf.length < 12 || buf.subarray(4, 8).toString("latin1") !== "ftyp") throw new Error("Dat is geen mp4-video.");
+  if (buf.length > MAX_VIDEO_BYTES) throw new Error("De video is groter dan 45 MB.");
+  const dir = o.dir ?? videosDir();
+  await mkdir(dir, { recursive: true });
+  const name = `${randomBytes(8).toString("hex")}.mp4`;
+  await writeFile(path.join(dir, name), buf);
+  return { name, url: `${(o.publicUrl ?? config.publicUrl).replace(/\/$/, "")}/files/videos/${name}` };
+}

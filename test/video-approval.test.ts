@@ -53,3 +53,18 @@ describe("videos wait for Jarne's approval", () => {
     expect(list[0]).toMatchObject({ title: video.title, videoUrl: video.videoUrl, platforms: ["tiktok", "youtube"] });
   });
 });
+
+describe("storing a finished video so Telegram can play it (30 Nov)", () => {
+  it("keeps an mp4 under its own name, with a public address, and refuses anything else", async () => {
+    const fs = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "vid-"));
+    const { saveVideo } = await import("../src/lib/videoPosts.js");
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from("ftypisom"), Buffer.alloc(64)]);
+    const v = await saveVideo(mp4, { dir, publicUrl: "https://brain.example" });
+    expect(v.url).toMatch(/^https:\/\/brain\.example\/files\/videos\/[a-z0-9]{16}\.mp4$/);
+    expect((await fs.readFile(path.join(dir, v.name))).equals(mp4)).toBe(true);
+    await expect(saveVideo(Buffer.from("<html>"), { dir, publicUrl: "https://brain.example" })).rejects.toThrow(/mp4/);
+  });
+});
