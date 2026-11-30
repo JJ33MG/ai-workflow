@@ -18,6 +18,15 @@ Een cartoonserie over één vaste familie. Een tekenfilm in de vorm van korte af
   - kinderen die met hun ouders sparen.
 - **Taal:** Engels, voor het grootste publiek en de beste inkomsten.
 
+## Elke aflevering heeft een kern (Jarne, 30 nov)
+
+Er moet altijd iets achter zitten: één herkenbare waarheid over het gezinsleven, die mensen doet knikken, doorsturen naar hun eigen familie of nog eens kijken.
+
+- **Begin (eerste 3 seconden):** een zin die die waarheid aankondigt en nieuwsgierig maakt.
+- **Midden:** de personages laten het zien, elk op hun eigen manier.
+- **Slot:** een wending, en de verteller (de volwassen Finn) zegt wat het eigenlijk betekende.
+- **Taal:** korte, eenvoudige zinnen die meteen te volgen zijn.
+
 ## De familie
 
 | Personage | Wie | Wat hij of zij wil | Zwakte | Kenmerk |
@@ -40,13 +49,16 @@ Ze groeien uit de personages, en komen samen in een slot-aflevering: Finns verja
 
 ## Seizoen 1: de eerste 5 afleveringen (vastgelegd)
 
-1. **"Five Minutes Late" (vijf minuten te laat).** Het gezin moet om 8 u weg, en iedereen houdt het op zijn eigen manier op:
-   - Rob zoekt zijn sleutels, die in zijn hand zitten;
-   - Mia doet haar haar;
-   - Finn zoekt zijn ene schoen;
-   - Lena doet alles tegelijk.
-
-   Na alle chaos zitten ze eindelijk in de auto… en het is zaterdag.
+1. **"Five Minutes Late" (vijf minuten te laat).**
+   - **Kern:** we waren nooit te laat door sleutels, haar of schoenen, maar omdat we altijd op elkaar wachtten.
+   - **Opening:** "Every family has one person who makes everyone late. Ours had four."
+   - **Midden:** iedereen geeft de schuld aan een ander:
+     - Rob aan wie zijn sleutels "verplaatste", terwijl ze in zijn hand zitten;
+     - Mia aan Finns schoen, terwijl ze haar haar opnieuw doet;
+     - Finn aan Biscuit, die op zijn schoen slaapt.
+     - Lena zegt niets: zij is al tien minuten klaar, met ieders brooddoos, en wacht aan de deur.
+   - **Wending:** 7:59, iedereen in de auto. Rob: "Eight o'clock. On the dot." Lena: "Rob. It's Saturday."
+   - **Slot (verteller):** "Mum could have left at eight every morning. She never did. In our family, nobody left without the others."
 2. **"What's for Dinner?" (wat eten we vanavond?).** Iedereen wil iets anders: Rob barbecue, Lena gezond, Mia sushi, Finn "alleen frietjes". Ze stemmen, het staat gelijk, en de hond beslist.
 3. **"The First Job" (Mia's eerste bijbaantje).** Mia gaat babysitten bij de buren voor haar eigen geld, voor concertkaartjes. Thuis is ze een tiener die nergens zin in heeft, bij de buren de perfecte babysit. Rob en Lena gluren door het raam en herkennen hun eigen dochter niet.
 4. **"The First Sleepover" (Finns eerste keer logeren).** Finn gaat voor het eerst slapen bij een vriendje, groot en stoer. Om 22 u gaat de telefoon, en Rob rijdt in pyjama door de stad. In de auto, half slapend, zegt Finn: "I wasn't scared. I thought you'd miss me."
