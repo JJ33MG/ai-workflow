@@ -54,10 +54,16 @@ Ze groeien uit de personages, en komen samen in een slot-aflevering: Finns verja
 
 **Daarna:** Rob is vroeg thuis (zijn job), Finn zegt het, liefdesverdriet, oma komt logeren, en de finale op Finns verjaardag. Elke aflevering wordt eerst als idee aan Jarne voorgelegd.
 
+## Verteller en geluid
+
+- **Verteller (Jarne, 30 nov):** Finn als volwassene, die terugkijkt op zijn jeugd: "When I was six…". Hij vertelt wat de personages denken maar niet zeggen. Grappige momenten blijven grappig, maar alles krijgt de laag "zo was het thuis".
+- **Geen muziek:** alleen de verteller, korte zinnetjes van de personages zelf en kleine geluidseffecten (deur, wekker, hond).
+- **Tekenstijl A:** eenvoudige stickfiguren, warm en in kleur. Elk personage heeft een eigen kleur en kenmerk, en ze staan in een echt huis. Ze zien er in elke aflevering exact hetzelfde uit.
+
 ## Productie
 
 - **Formaat:** 1080 × 1920, ongeveer 60 seconden.
 - **Stem:** elk personage heeft een eigen, vaste stem.
-- **Geluid:** een eigen herkenbaar deuntje van 2 seconden, geluidseffecten, en muziek die bij de toon past. Geen generieke gratis nummers.
+- **Geluid:** de verteller en geluidseffecten, zonder muziek. Een korte herkenbare opening (titel en geluidje).
 - **Goedkeuring:** elke afgewerkte video gaat naar Jarne op Telegram en wordt pas gepost na zijn Approve.
 - **YouTube-regels:** elk verhaal is echt anders, nooit "dezelfde situatie met dezelfde afloop". Animatie heeft geen AI-label nodig.
