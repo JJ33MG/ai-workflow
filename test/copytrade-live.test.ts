@@ -55,6 +55,22 @@ describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", asyn
     expect(await live.liveOpen(pos("p6"), { ...exec, walletEur: async () => 50 })).toBe("daglimiet van €17.5 verlies bereikt");
   });
 
+  it("a sell that fails is tried again at once with more slippage: 3%, then 6%, then 12% (30 Nov)", async () => {
+    await live.liveOpen(pos("p1"), exec);
+    const tried: number[] = [];
+    const flaky = { ...exec, sell: async (mint: string, bps?: number) => { tried.push(bps ?? 0); if (tried.length < 3) throw new Error("slippage"); return exec.sell(mint); } };
+    expect(await live.liveClose(["p1"], flaky)).toBe(1);
+    expect(tried).toEqual([300, 600, 1200]);
+    expect((await db.copyLiveTrade.findFirstOrThrow()).status).toBe("closed");
+  });
+
+  it("keeps an unsold trade open with the reason when even 12% does not work", async () => {
+    await live.liveOpen(pos("p1"), exec);
+    const stuck = { ...exec, sell: async () => { throw new Error("geen route"); } };
+    expect(await live.liveClose(["p1"], stuck)).toBe(0);
+    expect(await db.copyLiveTrade.findFirstOrThrow()).toMatchObject({ status: "open", note: expect.stringMatching(/12%.*geen route/) });
+  });
+
   it("the stop command turns live off at once", async () => {
     expect(await live.stopLive()).toMatch(/gestopt/);
     expect(await live.liveOpen(pos("p1"), exec)).toBe("live staat uit");
@@ -106,5 +122,29 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("fast check every 20 seconds", (
     expect(sold).toEqual(["MintFast"]);
     expect((await db.copyPosition.findUniqueOrThrow({ where: { id: paper.id } })).exitReason).toBe("winst genomen (+40%)");
     await db.copyPosition.delete({ where: { id: paper.id } });
+  });
+});
+
+describe.skipIf(!url)("the wallet key, encrypted (30 Nov)", async () => {
+  const { db, getSetting, setSetting } = await import("../src/db.js");
+  const live = await import("../src/agents/copytradeLive.js");
+  const { Keypair } = await import("@solana/web3.js");
+  const bs58 = (await import("bs58")).default;
+
+  it("encrypts the stored key once the Railway key is set, and the wallet address stays the same", async () => {
+    const kp = Keypair.generate();
+    await setSetting("copytrade.walletSecret", bs58.encode(kp.secretKey));
+    delete process.env.COPYTRADE_SECRET_KEY;
+    expect((await live.realExec())!.address).toBe(kp.publicKey.toBase58());
+    expect(await live.walletKeyStatus()).toMatch(/COPYTRADE_SECRET_KEY/); // the Brain says it is missing
+    process.env.COPYTRADE_SECRET_KEY = "a long random phrase only Railway knows 1234";
+    expect((await live.realExec())!.address).toBe(kp.publicKey.toBase58());
+    const stored = await getSetting<unknown>("copytrade.walletSecret");
+    expect(typeof stored).toBe("object");
+    expect(JSON.stringify(stored)).not.toContain(bs58.encode(kp.secretKey));
+    expect((await live.realExec())!.address).toBe(kp.publicKey.toBase58());
+    expect(await live.walletKeyStatus()).toBe("versleuteld");
+    delete process.env.COPYTRADE_SECRET_KEY;
+    await db.setting.deleteMany({ where: { key: "copytrade.walletSecret" } });
   });
 });

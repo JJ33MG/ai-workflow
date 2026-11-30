@@ -34,6 +34,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "5 9 1 * *", agentId: "routify", type: "community_prize", label: "De 1e van de maand om 09:05", staleAfterMin: 32 * 24 * 60 },
   { cron: "10 7 * * *", agentId: "copytrade", type: "board", label: "Dagelijks om 07:10", staleAfterMin: 26 * 60 },
   { cron: "*/30 * * * *", agentId: "copytrade", type: "mark", label: "Elk half uur", staleAfterMin: 70 },
+  // 30 Nov: more sources. History, quality and backtest every morning; the good ones followed every 5 minutes.
+  { cron: "25 7 * * *", agentId: "copytrade", type: "sources_refresh", label: "Dagelijks om 07:25", staleAfterMin: 26 * 60 },
+  { cron: "*/5 * * * *", agentId: "copytrade", type: "wallet_poll", label: "Elke 5 minuten", staleAfterMin: 30 },
+  { cron: "2-59/5 * * * *", agentId: "copytrade", type: "hl_poll", label: "Elke 5 minuten", staleAfterMin: 30 },
   { cron: "0 20 * * *", agentId: "copytrade", type: "report", label: "Dagelijks om 20:00", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },

@@ -6,6 +6,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { fetchPrices } from "../integrations/fomo.js";
 import { Keypair } from "@solana/web3.js";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import bs58 from "bs58";
 import * as sol from "../integrations/solana.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
@@ -20,7 +21,7 @@ export interface LiveExec {
   address: string;
   walletEur: () => Promise<number>;
   buy: (mint: string, eur: number) => Promise<{ tx: string; solIn: string; tokens: string }>;
-  sell: (mint: string) => Promise<{ tx: string; solOut: string }>;
+  sell: (mint: string, slippageBps?: number) => Promise<{ tx: string; solOut: string }>;
   solToEur: (lamports: string) => number;
 }
 
@@ -70,6 +71,9 @@ export async function liveOpen(p: Paper, exec: LiveExec): Promise<string> {
   }
 }
 
+/** A sell that fails is tried again at once with more room for the price to move (30 Nov): a stop-loss must get out. */
+export const SELL_SLIPPAGE_BPS = [300, 600, 1200];
+
 /** Sells the live trades that belong to paper positions that just closed. */
 export async function liveClose(paperIds: string[], exec: LiveExec): Promise<number> {
   if (!paperIds.length) return 0;
@@ -77,7 +81,17 @@ export async function liveClose(paperIds: string[], exec: LiveExec): Promise<num
   let sold = 0;
   for (const t of trades) {
     try {
-      const r = await exec.sell(t.mint);
+      let r: { tx: string; solOut: string } | null = null;
+      let last: Error | null = null;
+      for (const bps of SELL_SLIPPAGE_BPS) {
+        try {
+          r = await exec.sell(t.mint, bps);
+          break;
+        } catch (err) {
+          last = err as Error;
+        }
+      }
+      if (!r) throw new Error(`ook met ${SELL_SLIPPAGE_BPS[SELL_SLIPPAGE_BPS.length - 1] / 100}% speling: ${last?.message ?? "onbekend"}`);
       await db.copyLiveTrade.update({ where: { id: t.id }, data: { status: "closed", solOut: r.solOut, txOut: r.tx, closedAt: new Date() } });
       const eur = exec.solToEur(r.solOut) - exec.solToEur(t.solIn);
       await notify(`💸 Live verkocht: ${t.token} ${eur >= 0 ? "+" : "-"}€${Math.abs(eur).toFixed(2)}. https://solscan.io/tx/${r.tx}`).catch(() => undefined);
@@ -127,14 +141,47 @@ const WALLET_KEY = "copytrade.walletSecret";
  * The wallet's secret key: COPYTRADE_WALLET_KEY in Railway if set, else the one the Brain made for itself
  * (stored in its own database on Railway, never shown anywhere). `create` makes one when there is none yet.
  */
+// 30 Nov: the stored key is encrypted (AES-256-GCM) with a key that only lives in Railway (COPYTRADE_SECRET_KEY).
+// Without that variable the Brain keeps working with the old, unencrypted key and says so; it never loses the wallet.
+type Sealed = { v: 1; iv: string; tag: string; data: string };
+const sealKey = () => (process.env.COPYTRADE_SECRET_KEY ? createHash("sha256").update(process.env.COPYTRADE_SECRET_KEY).digest() : null);
+function seal(secret: string, key: Buffer): Sealed {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key, iv);
+  const data = Buffer.concat([c.update(secret, "utf8"), c.final()]);
+  return { v: 1, iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: data.toString("base64") };
+}
+function unseal(s: Sealed, key: Buffer): string {
+  const d = createDecipheriv("aes-256-gcm", key, Buffer.from(s.iv, "base64"));
+  d.setAuthTag(Buffer.from(s.tag, "base64"));
+  return Buffer.concat([d.update(Buffer.from(s.data, "base64")), d.final()]).toString("utf8");
+}
+
 async function walletSecret(create = false): Promise<string> {
   if (process.env.COPYTRADE_WALLET_KEY) return process.env.COPYTRADE_WALLET_KEY;
-  const stored = await getSetting<string>(WALLET_KEY);
-  if (stored || !create) return stored ?? "";
-  const kp = Keypair.generate();
-  const secret = bs58.encode(kp.secretKey);
-  await setSetting(WALLET_KEY, secret);
+  const stored = await getSetting<string | Sealed>(WALLET_KEY);
+  const key = sealKey();
+  if (stored && typeof stored === "object") {
+    if (!key) throw new Error("COPYTRADE_SECRET_KEY ontbreekt in Railway: de versleutelde wallet kan niet geopend worden.");
+    return unseal(stored, key);
+  }
+  if (typeof stored === "string" && stored) {
+    if (key) await setSetting(WALLET_KEY, seal(stored, key)); // encrypt the old key in place: same wallet, same address
+    return stored;
+  }
+  if (!create) return "";
+  const secret = bs58.encode(Keypair.generate().secretKey);
+  await setSetting(WALLET_KEY, key ? seal(secret, key) : secret);
   return secret;
+}
+
+/** How the wallet key is kept, for the dashboard and the report: "versleuteld", "geen wallet", or what is missing. */
+export async function walletKeyStatus(): Promise<string> {
+  if (process.env.COPYTRADE_WALLET_KEY) return "in Railway (COPYTRADE_WALLET_KEY)";
+  const stored = await getSetting<string | Sealed>(WALLET_KEY);
+  if (!stored) return "geen wallet";
+  if (typeof stored === "object") return sealKey() ? "versleuteld" : "versleuteld, maar COPYTRADE_SECRET_KEY ontbreekt in Railway";
+  return "niet versleuteld: zet COPYTRADE_SECRET_KEY in Railway (een lange willekeurige zin), dan versleutelt de Brain de sleutel zelf";
 }
 
 /** The real wallet; null when there is none yet (unless `create`). */
@@ -156,10 +203,10 @@ export async function realExec(create = false): Promise<LiveExec | null> {
       const tx = await sol.swap(conn, wallet, q);
       return { tx, solIn: lamports.toString(), tokens: q.outAmount };
     },
-    sell: async (mint) => {
+    sell: async (mint, slippageBps = LIVE.slippageBps) => {
       const amount = await sol.tokenBalance(conn, wallet.publicKey, mint);
       if (amount === 0n) throw new Error("geen tokens om te verkopen");
-      const q = await sol.quote({ inputMint: mint, outputMint: sol.SOL_MINT, amount, slippageBps: LIVE.slippageBps });
+      const q = await sol.quote({ inputMint: mint, outputMint: sol.SOL_MINT, amount, slippageBps });
       const tx = await sol.swap(conn, wallet, q);
       await sol.closeEmptyAccounts(conn, wallet, mint).catch(() => 0);
       return { tx, solOut: q.outAmount };

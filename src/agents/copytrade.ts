@@ -25,10 +25,11 @@ import {
   type StrategyId,
 } from "../lib/copytrade.js";
 import { agentLogger } from "../lib/logger.js";
-import { isLive, liveCatchUp, liveClose, liveOpen, realExec, requestLive, stopLive, type LiveExec } from "./copytradeLive.js";
+import { isLive, liveCatchUp, liveClose, liveOpen, realExec, requestLive, stopLive, walletKeyStatus, type LiveExec } from "./copytradeLive.js";
 import { notify } from "../lib/telegram.js";
 import { rugcheck } from "../integrations/rugcheck.js";
-import { sourceSets } from "./copytradeSources.js";
+import { HELIUS_BUDGET, backtestSummary, creditsUsed, pollHl, pollWallets, refreshSources, sourceSets, traderTable } from "./copytradeSources.js";
+import { certaintyGroups } from "../lib/copytradeSources.js";
 import type { RugVerdict } from "../lib/copytradeSources.js";
 import type { AgentDefinition } from "./types.js";
 
@@ -276,9 +277,25 @@ export async function buildReport(deps: { now?: Date; solPrice?: () => Promise<n
       const key = `${p.handle}:${p.tokenAddress}:${p.exitReason}`;
       if (seen.has(key) || seen.size >= 8) continue;
       seen.add(key);
-      lines.push(`🔴 ${p.token} van ${p.handle} verkocht (${p.exitReason}): ${eur((p.stakeEur * (p.exitPrice ?? 0)) / p.entryPrice - p.stakeEur)}`);
+      lines.push(`🔴 ${p.token} van ${p.handle} verkocht (${p.exitReason}): ${eur(pnlEur(p, p.exitPrice ?? p.entryPrice))}`);
     }
   }
+
+  // 30 Nov: the new sources, the backtest and the real-money trades.
+  const bySource = await db.copyAlert.groupBy({ by: ["source"], where: { receivedAt: { gte: since } }, _count: true }).catch(() => []);
+  const sets = await sourceSets().catch(() => null);
+  const bt = await backtestSummary().catch(() => null);
+  lines.push("", `Bronnen (24 uur): ${bySource.map((b) => `${b.source} ${b._count}`).join(", ") || "nog niets"}` +
+    (sets ? `; gevolgd: ${sets.wallets.length} goede wallets, ${sets.hl.length} Hyperliquid-traders` : "") + `; Helius ${await creditsUsed(now)} van ${HELIUS_BUDGET} credits deze maand.`);
+  if (bt && (bt.wallets.trades || bt.hl.trades)) {
+    const line = (name: string, b: typeof bt.wallets) => b.trades
+      ? `${name}: ${b.trades} trades over ${b.days} dagen van ${b.traders} traders, ${eur(b.totalEur)} op €${STAKE_EUR} per trade, ${Math.round((b.winRate ?? 0) * 100)}% winst, mediaan ${pct(b.median ?? 0)}`
+      : `${name}: nog geen trades`;
+    lines.push(`Backtest (verleden, na onze kosten): ${line("wallets", bt.wallets)} · ${line("Hyperliquid", bt.hl)}. Het verleden is geen belofte.`);
+  }
+  const liveTrades = await db.copyLiveTrade.findMany({ where: { OR: [{ openedAt: { gte: since } }, { closedAt: { gte: since } }, { status: "open" }] }, orderBy: { openedAt: "asc" } });
+  lines.push(`Echt geld: live ${(await isLive()) ? "AAN" : "uit"}; walletsleutel ${await walletKeyStatus()}.`);
+  for (const t of liveTrades) lines.push(`  💸 ${t.token} (na ${t.handle}): ${t.status === "open" ? "open" : t.status === "failed" ? `mislukt: ${t.note ?? ""}` : "verkocht"}${t.note && t.status === "open" ? ` (${t.note})` : ""}`);
 
   const alerts24 = await db.copyAlert.count({ where: { receivedAt: { gte: since } } });
   const last = await db.copyAlert.findFirst({ orderBy: { receivedAt: "desc" } });
@@ -328,6 +345,31 @@ export async function sendReport(deps: Parameters<typeof buildReport>[0] = {}) {
   await db.copyReport.create({ data: { day: dayOf(deps.now ?? new Date()), text } });
   await notify(text);
   return { sent: true, health: text.split("\n").find((l) => l.startsWith("Gezondheid")) ?? "" };
+}
+
+/** The dashboard's view of the new sources (30 Nov): what comes in, who is followed, the backtest and "trades like this". */
+async function sourcesView(positions: Awaited<ReturnType<typeof db.copyPosition.findMany>>, now: Date) {
+  const since = new Date(now.getTime() - 24 * 3600_000);
+  const bySource = await db.copyAlert.groupBy({ by: ["source"], where: { receivedAt: { gte: since } }, _count: true }).catch(() => []);
+  const traders = await traderTable().catch(() => []);
+  const bt = await backtestSummary().catch(() => null);
+  // Sold paper trades with their features, plus the backtest's trades (whose feature is their source).
+  const closed = positions.filter((p) => p.exitPrice != null).map((p) => ({ ret: pnlEur(p, p.exitPrice!) / p.stakeEur, features: (p.features ?? { source: p.source }) as Record<string, unknown> }));
+  const fromBacktest = (bt?.trades ?? []).map((t) => ({ ret: t.ret, features: { source: t.source } }));
+  return {
+    sources: {
+      last24h: Object.fromEntries(bySource.map((b) => [b.source, b._count])),
+      wallets: traders.filter((t) => t.source !== "hyperliquid").length,
+      goodWallets: traders.filter((t) => t.source !== "hyperliquid" && t.good).length,
+      hl: traders.filter((t) => t.source === "hyperliquid").length,
+      goodHl: traders.filter((t) => t.source === "hyperliquid" && t.good).length,
+      heliusCredits: await creditsUsed(now),
+      heliusBudget: HELIUS_BUDGET,
+    },
+    traders: traders.slice(0, 40).map((t) => ({ handle: t.handle, address: t.address, source: t.source, good: t.good, veryGood: t.veryGood, ...t.quality })),
+    backtest: bt ? { at: bt.at, wallets: bt.wallets, hl: bt.hl } : null,
+    certainty: certaintyGroups([...closed, ...fromBacktest] as never),
+  };
 }
 
 async function liveSummary() {
@@ -411,7 +453,8 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
       worst: sorted.slice(-3).reverse().map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),
     },
     solPct,
-    live: await liveSummary(),
+    live: { ...(await liveSummary()), keyStatus: await walletKeyStatus() },
+    ...(await sourcesView(positions, now)),
   };
   if (!deps.now) reportCache = { at: Date.now(), data };
   return data;
@@ -471,7 +514,7 @@ export const copyTradeAgent: AgentDefinition = {
   phase: 1,
   businessId: "copy-trade",
   description:
-    "Volgt de beste traders van FOMO 21 dagen op papier, vergelijkt 4 strategieën met gewoon SOL vasthouden en stuurt elke avond een rapport. Er gaat geen geld in.",
+    "Volgt de beste traders (FOMO, goede wallets op de blockchain en Hyperliquid) op papier, vergelijkt de strategieën met gewoon SOL vasthouden en stuurt elke avond een rapport. Live met echt geld alleen na jouw akkoord.",
   dependsOn: ["database", "telegram"],
   handlers: {
     board: async (_p, ctx) => {
@@ -480,6 +523,9 @@ export const copyTradeAgent: AgentDefinition = {
       return r;
     },
     mark: async () => markOpen(),
+    sources_refresh: async (_p, ctx) => refreshSources({ log: (m) => ctx.log.info(m, undefined, ctx.taskId) }),
+    wallet_poll: async () => pollWallets(),
+    hl_poll: async () => pollHl(),
     live_request: async () => {
       const exec = await realExec(true); // makes the wallet the first time
       if (!exec) return { skipped: "geen wallet" };
@@ -495,10 +541,13 @@ export const copyTradeAgent: AgentDefinition = {
   taskInfo: {
     board: "Elke ochtend de FOMO-ranglijsten (30 en 7 dagen) ophalen en kiezen wie we volgen",
     mark: "Elk half uur de open papieren trades prijzen en sluiten wanneer hun tijd om is",
+    sources_refresh: "Elke ochtend de geschiedenis van de wallets en Hyperliquid-traders lezen, de goede kiezen en de backtest maken",
+    wallet_poll: "Elke 5 minuten de nieuwe trades van de goede wallets meenemen",
+    hl_poll: "Elke 5 minuten de nieuwe trades van de goede Hyperliquid-traders meenemen (op papier)",
     report: "Elke avond het rapport op Telegram: trades, resultaat per strategie, SOL, problemen en een inschatting",
     live_request: "Jou om akkoord vragen om live te handelen met echt geld (€2 per trade, harde grenzen)",
     live_stop: "Live handelen meteen stoppen (zelfde als /stoptrading)",
   },
-  chatTasks: ["board", "report", "live_request", "live_stop"],
-  maxAttempts: { board: 3, mark: 2, report: 2 },
+  chatTasks: ["board", "report", "sources_refresh", "live_request", "live_stop"],
+  maxAttempts: { board: 3, mark: 2, report: 2, sources_refresh: 2, wallet_poll: 1, hl_poll: 1 },
 };

@@ -8,8 +8,14 @@ const STRATEGY_WHY = {
   top50: "Koopt mee met de 50 beste traders van de maand.",
   steady: "Alleen traders die zowel deze week als deze maand winst maken, met minstens 20 trades.",
   steady_safe: "Zoals stabiele winnaars, maar alleen grote coins en hoogstens 4 uur vasthouden.",
-  smart: "Koopt pas als 2 goede traders dezelfde coin kopen binnen 6 uur, en de coin oud en groot genoeg is. Verkoopt bij +40% of −20%.",
+  smart: "Koopt pas als 2 goede traders dezelfde coin kopen binnen 6 uur, de coin oud en groot genoeg is en RugCheck niets gevaarlijks ziet. Verkoopt bij +40% of −20%.",
+  smart_solo: "Eén zeer goede wallet is genoeg, als de coin veilig is (ouder dan een dag, genoeg liquiditeit, RugCheck in orde). Verkoopt bij +40% of −20%.",
+  wallets: "Koopt mee met de wallets (Kolscan en de FOMO-traders) die in hun eigen geschiedenis winst maakten na onze kosten, en niet te vaak handelen.",
+  hl: "Volgt de consistente winnaars van Hyperliquid (winst deze week, deze maand en ooit), zonder hefboom: €10 per trade, ook shorts.",
 };
+
+const SOURCE = { kolscan: "Kolscan", fomo: "FOMO", hyperliquid: "Hyperliquid", wallet: "wallets" };
+const pctOrDash = (x) => (x == null ? "–" : pct(x));
 
 const res = (x) => { const r = result(x); return h("span", { class: `ct-res ${r.tone}` }, r.text, r.word && h("small", {}, ` ${r.word}`)); };
 const card = (label, value, sub, tone = "") => h("div", { class: `kpi ct-card ${tone}` }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), sub && h("div", { class: "sub" }, sub));
@@ -74,14 +80,47 @@ export function copyTradeBody(r) {
               h("td", {}, when(p.openedAt)), h("td", {}, p.closedAt ? p.exitReason ?? "verkocht" : "nog open"), h("td", {}, res(p.eur))))))
       : null,
 
-    h("h3", { class: "ct-step" }, "4. Live met echt geld"),
+    ...sourcesBlock(r),
+
+    h("h3", { class: "ct-step" }, "8. Live met echt geld"),
     h("p", {}, r.live.address
-      ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${euro(r.live.walletEur)})` : ""}. Volgt alleen de slimme formule op Solana. Noodknop: /stoptrading.`
+      ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${euro(r.live.walletEur)})` : ""}. Volgt alleen de slimme formule op Solana. Noodknop: /stoptrading. Walletsleutel: ${r.live.keyStatus ?? "onbekend"}.`
       : "Nog geen wallet gekoppeld."),
     r.live.trades.length
       ? table(["Wanneer", "Coin", "Trader", "Status", "Resultaat", "Transactie"], r.live.trades.map((t) =>
           h("tr", {}, h("td", {}, ago(t.openedAt)), h("td", {}, t.token), h("td", {}, t.handle), h("td", {}, t.status === "failed" ? `mislukt: ${t.note ?? ""}` : t.status),
             h("td", {}, res(t.eur)), h("td", {}, t.txIn ? h("a", { href: `https://solscan.io/tx/${t.txOut || t.txIn}`, target: "_blank", rel: "noopener noreferrer" }, "bekijk") : "–"))))
+      : null,
+  ];
+}
+
+/** 30 Nov: where the trades come from, who we follow and why, the backtest, and "trades like this one". */
+function sourcesBlock(r) {
+  if (!r.sources) return [];
+  const s = r.sources;
+  const b = r.backtest;
+  const btRow = (name, x) =>
+    h("tr", {}, h("td", {}, h("strong", {}, name)), h("td", {}, x?.trades ? String(x.trades) : "–"), h("td", {}, x?.trades ? `${x.days} dagen, ${x.traders} traders` : "nog geen gegevens"),
+      h("td", {}, x?.trades ? res(x.totalEur) : "–"), h("td", {}, x?.winRate == null ? "–" : `${Math.round(x.winRate * 100)}%`), h("td", {}, pctOrDash(x?.median)));
+  const c = r.certainty;
+  return [
+    h("h3", { class: "ct-step" }, "5. Bronnen en backtest"),
+    h("p", { class: "muted" }, `Laatste 24 uur: ${Object.entries(s.last24h).map(([k, v]) => `${SOURCE[k] ?? k} ${v}`).join(", ") || "nog niets"}. Gevolgd: ${s.goodWallets} van ${s.wallets} wallets en ${s.goodHl} van ${s.hl} Hyperliquid-traders. Helius: ${s.heliusCredits.toLocaleString("nl-NL")} van ${s.heliusBudget.toLocaleString("nl-NL")} gratis credits deze maand.`),
+    h("p", {}, "De backtest: wat €10 per trade van de goede traders in het verleden had opgeleverd, na onze kosten. Het verleden is geen belofte, maar het zegt veel sneller iets dan wachten."),
+    table(["Bron", "Trades", "Periode", "Resultaat op €10 per trade", "Winst-trades", "Mediaan"], [btRow("Wallets (Solana)", b?.wallets), btRow("Hyperliquid", b?.hl)]),
+
+    h("h3", { class: "ct-step" }, "6. De traders die we volgen"),
+    h("p", { class: "muted" }, "Een trader telt als goed bij minstens 10 trades, winst gemiddeld na onze kosten, minstens 40% winst-trades en hoogstens 15 trades per dag (sneller zijn bots die je niet kunt kopiëren)."),
+    r.traders.length
+      ? table(["Trader", "Bron", "Trades", "Per dag", "Winst-trades", "Mediaan", "Slechtste", "Volgen?"],
+          r.traders.map((t) => h("tr", {}, h("td", {}, t.handle), h("td", {}, SOURCE[t.source] ?? t.source), h("td", {}, String(t.trades)), h("td", {}, t.perDay.toFixed(1).replace(".", ",")),
+            h("td", {}, `${Math.round(t.winRate * 100)}%`), h("td", {}, pct(t.median)), h("td", {}, pct(t.worst)), h("td", {}, t.veryGood ? "ja, zeer goed ✓" : t.good ? "ja ✓" : "nee"))))
+      : empty("Nog niet gecontroleerd: dat gebeurt elke ochtend om 07:25."),
+
+    h("h3", { class: "ct-step" }, "7. Trades zoals deze (zekerheidsfilter)"),
+    h("p", { class: "muted" }, `Per soort trade: hoe vaak was het winst, en wat gaf de middelste trade. ${c.enough ? `Gebaseerd op ${c.total} verkochte trades (papier en backtest).` : `Nog te weinig gegevens: ${c.total} van de ${100} verkochte trades die nodig zijn. Tot dan geen kanscijfers.`}`),
+    c.enough && c.groups.length
+      ? table(["Soort trade", "Aantal", "Winst-trades", "Mediaan"], c.groups.map((g) => h("tr", {}, h("td", {}, g.label), h("td", {}, String(g.n)), h("td", {}, g.n < 20 ? "te weinig" : `${Math.round(g.winRate * 100)}%`), h("td", {}, g.n < 20 ? "–" : pct(g.median)))))
       : null,
   ];
 }

@@ -49,6 +49,15 @@ describe.skipIf(!url)("copy-trade sources", async () => {
     expect(b.hl.totalEur).toBeCloseTo(12 * 10 * (1.08 * 0.999 / 1.001 - 1), 2);
   });
 
+  it("the evening report shows the sources, the backtest and the state of the real money", async () => {
+    await refreshSources({ wallet: noWallets, fetchImpl: hl({ "0xwin": winnerFills, "0xlose": loserFills }), now });
+    const { buildReport } = await import("../src/agents/copytrade.js");
+    const text = await buildReport({ now, solPrice: async () => 200, assess: async () => "" });
+    expect(text).toContain("gevolgd: 0 goede wallets, 1 Hyperliquid-traders");
+    expect(text).toMatch(/Backtest \(verleden, na onze kosten\):.*Hyperliquid: 12 trades/);
+    expect(text).toMatch(/Echt geld: live uit; walletsleutel/);
+  });
+
   it("follows the good Hyperliquid trader from now on: an open and a close make one paper trade, without leverage", async () => {
     await refreshSources({ wallet: noWallets, fetchImpl: hl({ "0xwin": winnerFills, "0xlose": loserFills }), now });
     await pollHl({ fetchImpl: hl({}), now }); // first look: only sets the starting point

@@ -5,8 +5,15 @@ const reply = (status: number, body: unknown) => vi.fn(async () => new Response(
 
 describe("FOMO and DexScreener", () => {
   it("reads a leaderboard with the key", async () => {
-    const f = reply(200, { window: "30d", traders: [{ rank: 1, handle: "heat", userId: "id1", pnlUsd: 449000, trades: 70 }] });
-    expect(await fetchBoard("30d", "KEY", f)).toEqual([{ window: "30d", rank: 1, handle: "heat", userId: "id1", pnlUsd: 449000, trades: 70 }]);
+    const f = reply(200, { window: "30d", traders: [
+      { rank: 1, handle: "heat", userId: "id1", pnlUsd: 449000, trades: 70, wallets: { solana: "5AhfPStn66hRYoNNDfJHSDgCH7fBbwMQZUECRrhTo62F", evm: "0x7b4d16237683fe1765e727eadf99c6f02adf0b59" } },
+      { rank: 2, handle: "anon", userId: "id2", pnlUsd: 1000, trades: 3, wallets: { solana: "not resolved" } },
+    ] });
+    // The wallets (30 Nov) let the Brain follow a trader on-chain; "not resolved" means none.
+    expect(await fetchBoard("30d", "KEY", f)).toEqual([
+      { window: "30d", rank: 1, handle: "heat", userId: "id1", pnlUsd: 449000, trades: 70, solWallet: "5AhfPStn66hRYoNNDfJHSDgCH7fBbwMQZUECRrhTo62F", evmWallet: "0x7b4d16237683fe1765e727eadf99c6f02adf0b59" },
+      { window: "30d", rank: 2, handle: "anon", userId: "id2", pnlUsd: 1000, trades: 3, solWallet: null, evmWallet: null },
+    ]);
     expect(f).toHaveBeenCalledWith("https://api.fomoapi.io/v2/leaderboard/30d", expect.objectContaining({ headers: { authorization: "Bearer KEY" } }));
   });
 
