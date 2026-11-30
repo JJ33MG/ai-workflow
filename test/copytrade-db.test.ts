@@ -116,6 +116,14 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     expect(r.recent).toHaveLength(4);
     expect(r.whatIfAll).toMatchObject({ trades: 2, closed: 1, open: 1, stakedEur: 20 });
     expect(r.whatIfAll.unrealizedEur).toBeCloseTo(10 * (3 * 0.97 / 1.03 - 1), 2); // the open BONK valued at today's price
+    // Every what-if trade on its own line, newest first, so the dashboard can show each one.
+    // (both were bought at the same moment here, so their order is not fixed)
+    const byToken = Object.fromEntries(r.whatIfAll.list.map((t: any) => [t.token, t]));
+    expect(Object.keys(byToken).sort()).toEqual(["BONK", "PONS"]);
+    expect(byToken.BONK).toMatchObject({ status: "open", closedAt: null });
+    expect(byToken.PONS).toMatchObject({ status: "verkocht", handle: "heat", chain: "solana" });
+    expect(byToken.PONS.pct).toBeCloseTo(byToken.PONS.eur / 10, 5);
+    expect(byToken.PONS.closedAt).toBeTruthy();
   });
 
   it("smart formula: buys when a second good trader buys the same safe coin, and takes profit at +40%", async () => {

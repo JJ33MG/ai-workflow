@@ -1,51 +1,88 @@
-// Copy-trade paper test: each strategy, the what-if over the whole feed, the latest paper trades, and every
-// evening report to download. No real money is involved.
-import { $, ago, api, empty, eur, fill, h, table } from "./core.js";
+// Copy-trade paper test in four plain steps: the copy-everything test, the strategies, every trade, and live.
+// Every result says "winst" or "verlies" next to its sign. Plus every evening report to download.
+import { $, ago, api, empty, fill, h, table } from "./core.js";
+import { euro, pct, result, whatIfSummary } from "./copytradeText.js";
 
-const signedEur = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${eur(Math.abs(x) * 100)}`);
-const pctTxt = (x) => (x == null ? "–" : `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1).replace(".", ",")}%`);
+const STRATEGY_WHY = {
+  top10: "Koopt mee met de 10 traders die deze maand het meest verdienden.",
+  top50: "Koopt mee met de 50 beste traders van de maand.",
+  steady: "Alleen traders die zowel deze week als deze maand winst maken, met minstens 20 trades.",
+  steady_safe: "Zoals stabiele winnaars, maar alleen grote coins en hoogstens 4 uur vasthouden.",
+  smart: "Koopt pas als 2 goede traders dezelfde coin kopen binnen 6 uur, en de coin oud en groot genoeg is. Verkoopt bij +40% of −20%.",
+};
+
+const res = (x) => { const r = result(x); return h("span", { class: `ct-res ${r.tone}` }, r.text, r.word && h("small", {}, ` ${r.word}`)); };
+const card = (label, value, sub, tone = "") => h("div", { class: `kpi ct-card ${tone}` }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), sub && h("div", { class: "sub" }, sub));
+const when = (iso) => (iso ? ago(iso) : "–");
+
+let filter = "all";
+
+function tradeRows(list) {
+  const pick = list.filter((t) => filter === "all" || (filter === "open" ? t.status === "open" : filter === "win" ? (t.eur ?? 0) > 0.005 : (t.eur ?? 0) < -0.005));
+  return pick.length
+    ? table(
+        ["Coin", "Trader", "Gekocht", "Status", "Resultaat op €10", "In %"],
+        pick.map((t) =>
+          h("tr", {}, h("td", {}, h("strong", {}, t.token), h("span", { class: "muted" }, ` ${t.chain}`)), h("td", {}, t.handle), h("td", {}, when(t.openedAt)),
+            h("td", {}, t.status === "open" ? "nog open (op papier)" : `verkocht ${when(t.closedAt)}: de trader verkocht`), h("td", {}, res(t.eur)), h("td", {}, pct(t.pct)))),
+      )
+    : empty("Geen trades in deze selectie.");
+}
 
 /** The numbers block, shared by this tab and the business page. */
 export function copyTradeBody(r) {
   const w = r.whatIfAll;
+  const s = whatIfSummary(w);
+  const list = w.list ?? [];
+  const filterBtn = (id, label) =>
+    h("button", { class: `btn btn-sm ${filter === id ? "btn-primary" : ""}`, "aria-pressed": String(filter === id), onclick: () => { filter = id; fill("ct-trades", tradeRows(list)); document.querySelectorAll(".ct-filter button").forEach((b) => b.classList.toggle("btn-primary", b.textContent === label)); } }, label);
   return [
-    h("h2", {}, `Copy-trade op papier · dag ${r.day} van ${r.days}`),
-    h("p", { class: "muted" }, `Gestart op ${r.startedOn}. ${r.feed.total} trades uit de FOMO-feed ontvangen (${r.feed.last24h} in 24 uur). Elke papieren trade is €10, met 3% kosten bij kopen en bij verkopen. Er gaat geen echt geld in.`),
-    h("h3", {}, "Strategieën"),
+    h("h2", {}, `Dag ${r.day} van ${r.days} · alles op papier, er gaat geen echt geld in`),
+    h("p", { class: "muted" }, `Gestart op ${r.startedOn}. De Brain heeft ${r.feed.total} aankopen en verkopen van de toptraders ontvangen (${r.feed.last24h} in de laatste 24 uur). Elke papieren trade is €10, met 3% kosten bij kopen en 3% bij verkopen.`),
+
+    h("h3", { class: "ct-step" }, "1. Als je élke trade van de toptraders had gekopieerd"),
+    h("div", { class: "kpis ct-cards" },
+      card("Ingezet", s.staked, `${w.trades} trades × €10`),
+      card("Nu waard", s.worth, "verkocht + open trades aan de koers van nu"),
+      card("Resultaat", h("span", {}, s.total.text, h("small", {}, ` ${s.total.word}`)), s.totalPct, s.total.tone),
+      card("Verkocht (definitief)", h("span", {}, s.realized.text, h("small", {}, ` ${s.realized.word}`)), `${w.closed} trades · ${s.winners}`, s.realized.tone),
+      card("Nog open (op papier)", h("span", {}, s.unrealized.text, h("small", {}, ` ${s.unrealized.word}`)), `${w.open} trades · kan nog veranderen`, s.unrealized.tone),
+    ),
+    h("p", { class: "ct-sentence" }, s.sentence),
+    h("p", { class: "muted" }, `Ter vergelijking: wie gewoon SOL had gekocht op de startdag, staat nu op ${pct(r.solPct)}.`),
+
+    h("h3", { class: "ct-step" }, "2. De strategieën: welke traders volgen we, en werkt het?"),
+    h("p", { class: "muted" }, "Elke strategie kiest een deel van die trades. Pas als een strategie 100 trades heeft verkocht, ook met 5% kosten winst maakt en beter doet dan SOL, mag ze live met echt geld."),
     table(
-      ["Strategie", "Trades", "Open", "Resultaat", "Rendement", "Winnend", "Beste", "Slechtste", "Klaar voor live?"],
-      r.strategies.map((s) =>
-        h("tr", {}, h("td", {}, s.label), h("td", {}, String(s.trades)), h("td", {}, String(s.open)), h("td", {}, signedEur(s.totalEur)), h("td", {}, pctTxt(s.pct)),
-          h("td", {}, s.winRate == null ? "–" : `${Math.round(s.winRate * 100)}%`), h("td", {}, s.best ? `${s.best.token} ${signedEur(s.best.eur)}` : "–"),
-          h("td", {}, s.worst ? `${s.worst.token} ${signedEur(s.worst.eur)}` : "–"),
-          h("td", { title: s.decision.reasons.join("; ") }, s.decision.pass ? "ja ✓" : `nee: ${s.decision.reasons[0] ?? ""}`)),
+      ["Strategie", "Hoe kiest ze?", "Gekocht", "Nog open", "Resultaat", "Winst-trades", "Klaar voor live?"],
+      r.strategies.map((st) =>
+        h("tr", {}, h("td", {}, h("strong", {}, st.label)), h("td", { class: "muted ct-why" }, STRATEGY_WHY[st.id] ?? ""), h("td", {}, String(st.trades)), h("td", {}, String(st.open)),
+          h("td", {}, st.trades ? h("span", {}, res(st.totalEur), h("span", { class: "muted" }, ` (${pct(st.pct)})`)) : "nog geen trade"),
+          h("td", {}, st.winRate == null ? "–" : `${Math.round(st.winRate * 100)}%`),
+          h("td", { title: st.decision.reasons.join("; ") }, st.decision.pass ? "ja ✓" : `nog niet: ${st.decision.reasons[0] ?? ""}`)),
       ),
     ),
-    h("p", { class: "muted" }, `Ter vergelijking: SOL vasthouden sinds de start ${pctTxt(r.solPct)}. Live gaan mag pas bij minstens 100 gesloten trades, winst ook met 5% kosten, en beter dan SOL (afgesproken op 29 nov).`),
-    h("h3", {}, "Wat als we álle trades hadden gekopieerd?"),
-    h("p", {}, `${w.trades} trades van €10 (samen €${w.stakedEur}): ${w.closed} verkocht, ${w.open} nog open. Resultaat: ${signedEur(w.totalEur)} ` +
-      `(${signedEur(w.realizedEur)} gerealiseerd, ${signedEur(w.unrealizedEur)} op papier voor de open trades).` +
-      (w.winRate == null ? "" : ` ${Math.round(w.winRate * 100)}% van de verkochte trades was winst.`) + (w.unpriced ? ` ${w.unpriced} open trades konden niet geprijsd worden.` : "")),
-    w.best.length ? h("p", { class: "muted" }, `Beste: ${w.best.map((x) => `${x.token} van ${x.handle} ${signedEur(x.eur)}`).join(" · ")}. Slechtste: ${w.worst.map((x) => `${x.token} van ${x.handle} ${signedEur(x.eur)}`).join(" · ")}.`) : null,
-    h("h3", {}, "Live met echt geld"),
+
+    h("h3", { class: "ct-step" }, "3. Elke trade"),
+    h("p", { class: "muted" }, "Alle trades van de toptraders die we volgen, nieuwste eerst. Resultaat is wat €10 had opgeleverd, na kosten. Open trades zijn gewaardeerd aan de koers van nu."),
+    h("div", { class: "ct-filter", role: "group", "aria-label": "Toon" }, filterBtn("all", "Alles"), filterBtn("win", "Winst"), filterBtn("loss", "Verlies"), filterBtn("open", "Nog open")),
+    h("div", { id: "ct-trades" }, tradeRows(list)),
+    r.recent.length
+      ? h("details", { class: "ct-details" }, h("summary", {}, `Trades die een strategie kocht (${r.recent.length})`),
+          table(["Coin", "Trader", "Strategie", "Gekocht", "Waarom verkocht", "Resultaat op €10"],
+            r.recent.map((p) => h("tr", {}, h("td", {}, h("strong", {}, p.token)), h("td", {}, p.handle), h("td", {}, r.strategies.find((x) => x.id === p.strategy)?.label ?? p.strategy),
+              h("td", {}, when(p.openedAt)), h("td", {}, p.closedAt ? p.exitReason ?? "verkocht" : "nog open"), h("td", {}, res(p.eur))))))
+      : null,
+
+    h("h3", { class: "ct-step" }, "4. Live met echt geld"),
     h("p", {}, r.live.address
-      ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${eur(Math.round(r.live.walletEur * 100))})` : ""}. Volgt alleen de slimme formule op Solana, €2 per trade, noodknop /stoptrading.`
+      ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${euro(r.live.walletEur)})` : ""}. Volgt alleen de slimme formule op Solana. Noodknop: /stoptrading.`
       : "Nog geen wallet gekoppeld."),
     r.live.trades.length
       ? table(["Wanneer", "Coin", "Trader", "Status", "Resultaat", "Transactie"], r.live.trades.map((t) =>
           h("tr", {}, h("td", {}, ago(t.openedAt)), h("td", {}, t.token), h("td", {}, t.handle), h("td", {}, t.status === "failed" ? `mislukt: ${t.note ?? ""}` : t.status),
-            h("td", {}, signedEur(t.eur)), h("td", {}, t.txIn ? h("a", { href: `https://solscan.io/tx/${t.txOut || t.txIn}`, target: "_blank", rel: "noopener noreferrer" }, "bekijk") : "–"))))
+            h("td", {}, res(t.eur)), h("td", {}, t.txIn ? h("a", { href: `https://solscan.io/tx/${t.txOut || t.txIn}`, target: "_blank", rel: "noopener noreferrer" }, "bekijk") : "–"))))
       : null,
-    h("h3", {}, "Laatste papieren trades"),
-    r.recent.length
-      ? table(
-          ["Wanneer", "Trader", "Coin", "Strategie", "Status", "Resultaat"],
-          r.recent.map((p) =>
-            h("tr", {}, h("td", {}, ago(p.openedAt)), h("td", {}, p.handle), h("td", {}, `${p.token} (${p.chain})`), h("td", {}, p.strategy),
-              h("td", {}, p.closedAt ? `verkocht (${p.exitReason})` : "open"), h("td", {}, signedEur(p.eur))),
-          ),
-        )
-      : empty("Nog geen papieren trades: de gevolgde traders hebben nog niets gekocht."),
   ];
 }
 

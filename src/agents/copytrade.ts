@@ -368,6 +368,11 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
       realizedEur: w.realizedEur, unrealizedEur: unrealized, totalEur: w.realizedEur + unrealized,
       stakedEur: w.opened * STAKE_EUR, winRate: w.winRate,
       best: sorted.slice(0, 3).map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),
+      // Every what-if trade on its own line (newest first): coin, trader, open or sold, result in euro and percent of the €10.
+      list: [
+        ...w.closed.map((c) => ({ token: c.token, handle: c.handle, chain: c.chain, openedAt: c.openedAt, closedAt: c.closedAt, status: "verkocht", eur: c.eur, pct: c.eur / STAKE_EUR })),
+        ...openValued.map((o) => ({ token: o.token, handle: o.handle, chain: o.chain, openedAt: o.openedAt, closedAt: null, status: "open", eur: o.eur, pct: o.eur == null ? null : o.eur / STAKE_EUR })),
+      ].sort((a, b) => b.openedAt.getTime() - a.openedAt.getTime()).slice(0, 80),
       worst: sorted.slice(-3).reverse().map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),
     },
     solPct,

@@ -1947,3 +1947,57 @@ h1 {
     display: none;
   }
 }
+
+/* ---------- Copy-trade ---------- */
+.ct-cards .value small,
+.ct-res small {
+  font-size: 0.7em;
+  font-weight: 600;
+}
+.ct-card.pos .value,
+.ct-res.pos {
+  color: var(--good);
+}
+.ct-card.neg .value,
+.ct-res.neg {
+  color: var(--critical);
+}
+.ct-res {
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ct-sentence {
+  font-size: 15px;
+  max-width: 75ch;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent);
+}
+.ct-why {
+  min-width: 220px;
+  font-size: 12.5px;
+}
+.ct-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ct-details {
+  margin-top: 12px;
+}
+.ct-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ct-step {
+  font-family: var(--display);
+  font-size: 17px;
+  margin: 26px 0 8px;
+  padding-top: 18px;
+  border-top: 2px dashed var(--border);
+}
+.ct-sentence {
+  margin: 12px 0 6px;
+}

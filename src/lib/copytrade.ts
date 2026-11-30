@@ -131,7 +131,7 @@ export interface WhatIfTrade { handle: string; token: string; tokenAddress: stri
  */
 export function whatIfAll(alerts: FeedAlert[]) {
   const open = new Map<string, WhatIfTrade>();
-  const closed: (WhatIfTrade & { eur: number })[] = [];
+  const closed: (WhatIfTrade & { eur: number; closedAt: Date })[] = [];
   let opened = 0;
   for (const a of [...alerts].sort((x, y) => x.receivedAt.getTime() - y.receivedAt.getTime())) {
     if (a.priceUsd == null || !(a.priceUsd > 0)) continue;
@@ -142,7 +142,7 @@ export function whatIfAll(alerts: FeedAlert[]) {
     } else if (a.side === "sell" && open.has(key)) {
       const p = open.get(key)!;
       open.delete(key);
-      closed.push({ ...p, eur: pnlEur({ stakeEur: STAKE_EUR, entryPrice: p.entryPrice }, sellPrice(a.priceUsd)) });
+      closed.push({ ...p, closedAt: a.receivedAt, eur: pnlEur({ stakeEur: STAKE_EUR, entryPrice: p.entryPrice }, sellPrice(a.priceUsd)) });
     }
   }
   return {
