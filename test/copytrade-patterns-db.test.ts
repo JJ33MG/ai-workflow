@@ -53,4 +53,16 @@ describe.skipIf(!url)("copy-trade patterns", async () => {
     expect((p?.features as { matched: string[] }).matched).toEqual(["liq=>1M"]);
     expect((await db.copyAlert.findUnique({ where: { eventId: "p2" } }))?.ageHours).toBe(100);
   });
+
+  it("spends no real money until the pattern strategy has proven itself on paper", async () => {
+    await setSetting("copytrade.patterns", { at: "x", summary: "", traders: {}, sources: { backtest: 0, feed: 0 },
+      report: { rules: { take: ["liq=>1M"], avoid: [] } } });
+    let bought = 0;
+    const exec = { buy: async () => { bought++; throw new Error("mag niet"); } } as never;
+    const prices = async (_c: string, a: string[]) => new Map(a.map((x) => [x.toLowerCase(), { priceUsd: 1, liquidityUsd: 2_000_000, ageHours: 100 }]));
+    const r = await onTrade({ eventId: "p3", userId: "nobody", handle: "x", side: "buy", token: "PAT", tokenAddress: TOK, chain: "solana", ts: new Date() },
+      { prices, now: new Date(), live: exec, rug: async () => ({ ok: true, reasons: [], score: 1 }) });
+    expect(r).toMatch(/live: wacht tot de patronen-strategie zich op papier bewezen heeft/);
+    expect(bought).toBe(0);
+  });
 });

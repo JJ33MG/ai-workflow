@@ -228,7 +228,13 @@ async function patternBuy(t: FeedTrade, price: Price, now: Date, source: string,
     },
   });
   const exec = await liveExec();
-  const live = exec ? `; live: ${await liveOpen(created, exec)}` : "";
+  // Jarne, 30 Nov: €100 to start "whenever we find the actual good trades": real money only once this strategy has
+  // passed the same test as every strategy on paper (100 closed trades, profit even at 5% costs).
+  let live = "";
+  if (exec) {
+    const proof = decide(await db.copyPosition.findMany({ where: { strategy: "patterns", closedAt: { not: null } } }), null);
+    live = proof.pass ? `; live: ${await liveOpen(created, exec)}` : `; live: wacht tot de patronen-strategie zich op papier bewezen heeft (${proof.reasons[0]})`;
+  }
   return `patronen: gekocht (${v.matched.map(patternLabel).join("; ")})${live}`;
 }
 

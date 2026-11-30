@@ -121,7 +121,7 @@ export async function requestLive(exec: LiveExec): Promise<{ asked: boolean }> {
     title: "Copy-trade live zetten met echt geld",
     details:
       `Wallet: ${exec.address} (nu ongeveer €${eur.toFixed(2)}).\n` +
-      `Volgt alleen de trades in een bevestigd winstpatroon op Solana (strategie "Alleen bevestigde winstpatronen"), helemaal zelf (geen akkoord per trade): ${LIVE.stakeShare * 100}% van de wallet per trade (minstens €${LIVE.stakeEur}, hoogstens €${LIVE.maxStakeEur}), ` +
+      `Volgt alleen de trades in een bevestigd winstpatroon op Solana (strategie "Alleen bevestigde winstpatronen"), en pas zodra die strategie zich op papier bewezen heeft (100 gesloten trades, winst ook bij 5% kosten), helemaal zelf (geen akkoord per trade): ${LIVE.stakeShare * 100}% van de wallet per trade (minstens €${LIVE.stakeEur}, hoogstens €${LIVE.maxStakeEur}), ` +
       `maximaal ${LIVE.maxOpen} tegelijk, stopt voor de dag na ${LIVE.dayLossShare * 100}% verlies (minstens €${LIVE.dayLossEur}), en stopt helemaal onder €${LIVE.floorEur}. ` +
       `Winst nemen en verliezen beperken wordt elke 20 seconden gecontroleerd. Noodknop: /stoptrading. Let op: de papieren test heeft de afgesproken lat (100 trades, winst bij 5% kosten, beter dan SOL) nog niet gehaald.`,
   });
