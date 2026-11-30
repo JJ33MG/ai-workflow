@@ -24,7 +24,7 @@ import * as pinterest from "./integrations/pinterest.js";
 import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
-import { approvedVideos, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
+import { approvedVideos, keepVideo, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
@@ -272,6 +272,19 @@ app.post("/api/approvals/resend", requireAdmin, async (_req, res) => {
 app.post("/api/videos/upload", requireAdmin, express.raw({ type: "video/mp4", limit: "46mb" }), async (req, res) => {
   try {
     res.json(await saveVideo(req.body as Buffer));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+// The video library (30 Nov): every video made, kept without approval, ready for when posting starts.
+app.get("/api/videos/library", requireAdmin, async (_req, res) => {
+  res.json(await videoLibrary());
+});
+app.post("/api/videos/library", requireAdmin, async (req, res) => {
+  const b = req.body as { business?: string; title?: string; videoUrl?: string; note?: string };
+  if (!b.business || !b.title || !b.videoUrl) { res.status(400).json({ error: "business, title en videoUrl zijn verplicht" }); return; }
+  try {
+    res.json({ kept: (await keepVideo({ business: b.business, title: b.title, videoUrl: b.videoUrl, note: b.note })).length });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

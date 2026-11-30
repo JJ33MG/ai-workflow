@@ -69,3 +69,21 @@ export async function saveVideo(buf: Buffer, o: { dir?: string; publicUrl?: stri
   await writeFile(path.join(dir, name), buf);
   return { name, url: `${(o.publicUrl ?? config.publicUrl).replace(/\/$/, "")}/files/videos/${name}` };
 }
+
+// Jarne, 30 Nov: every video made so far is kept here, good or not, so posting can start once the accounts exist.
+// Keeping asks nothing; posting one still goes through requestVideoPost and his Approve.
+const LIBRARY_KEY = "video.library";
+export interface KeptVideo { business: string; title: string; videoUrl: string; note?: string; savedAt: string }
+
+export async function videoLibrary(): Promise<KeptVideo[]> {
+  return (await getSetting<KeptVideo[]>(LIBRARY_KEY)) ?? [];
+}
+
+export async function keepVideo(v: Omit<KeptVideo, "savedAt">): Promise<KeptVideo[]> {
+  if (!/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.mp4$/.test(v.videoUrl)) throw new Error("Bewaar alleen video's die op onze eigen opslag staan (/files/videos/…).");
+  const list = await videoLibrary();
+  if (list.some((k) => k.videoUrl === v.videoUrl)) return list;
+  const next = [{ ...v, title: v.title.slice(0, 120), note: v.note?.slice(0, 500), savedAt: new Date().toISOString() }, ...list];
+  await setSetting(LIBRARY_KEY, next);
+  return next;
+}
