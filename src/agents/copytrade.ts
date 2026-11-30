@@ -414,8 +414,8 @@ async function patternsView() {
   if (!s?.report?.patterns) return null;
   const r = s.report;
   const slim = (p: (typeof r.patterns)[number]) => ({ label: p.label, dims: p.dims.length, n: p.n, winRate: p.winRate, eurPer10: p.eurPer10, median: p.median,
-    discover: p.discover, check: p.check, confirmed: p.confirmed, verdict: p.verdict, explain: p.explain });
-  const pick = (v: "win" | "lose") => r.patterns.filter((p) => p.verdict === v).sort((a, b) => Number(b.confirmed) - Number(a.confirmed)).slice(0, 8).map(slim);
+    discover: p.discover, check: p.check, confirmed: p.confirmed, rule: p.rule, verdict: p.verdict, explain: p.explain });
+  const pick = (v: "win" | "lose") => r.patterns.filter((p) => p.verdict === v).sort((a, b) => Number(b.rule) - Number(a.rule) || Number(b.confirmed) - Number(a.confirmed)).slice(0, 8).map(slim);
   return {
     at: s.at, summary: s.summary, total: r.total, enough: r.enough, baseline: r.baseline, checkFrom: r.checkFrom, sources: s.sources,
     take: r.rules.take.map(patternLabel), avoid: r.rules.avoid.map(patternLabel), win: pick("win"), lose: pick("lose"), perDim: r.perDim,
@@ -580,7 +580,8 @@ export const copyTradeAgent: AgentDefinition = {
     hl_poll: async () => pollHl(),
     patterns: async (_p, ctx) => {
       const r = await runPatterns();
-      await ctx.log.info(`Patronen bekeken: ${r.total} gesloten trades, ${r.take} bevestigde winstpatronen, ${r.avoid} bevestigde verliespatronen${r.enough ? "" : " (nog te weinig trades voor regels)"}`, r, ctx.taskId);
+      await ctx.log.info(`Patronen bekeken: ${r.total} gesloten trades, ${r.take} winstregels, ${r.avoid} verliesregels${r.enough ? "" : " (nog te weinig trades voor regels)"}`, r, ctx.taskId);
+      if (r.aiError) await ctx.log.warn(`Patronen: AI-uitleg lukte niet (${r.aiError}); de cijfers staan er zonder uitleg`, undefined, ctx.taskId);
       return r;
     },
     live_request: async () => {

@@ -53,6 +53,10 @@ export interface Pattern extends Stat {
   check: { n: number; mean: number };
   verdict: "win" | "lose" | "unclear";
   confirmed: boolean;
+  /** Confirmed, within one market and not nearly everything: the patterns strategy follows (or avoids) it. */
+  rule: boolean;
+  /** What it was compared with, e.g. "gemiddelde op Hyperliquid". */
+  vs: string;
   explain: string;
 }
 export interface Rules { take: string[]; avoid: string[] }
@@ -65,11 +69,6 @@ const median = (xs: number[]) => {
 };
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 export const stat = (rets: number[]): Stat => ({ n: rets.length, winRate: rets.length ? rets.filter((r) => r > 0).length / rets.length : 0, mean: mean(rets), median: median(rets) });
-const withoutExtreme = (rets: number[], drop: "best" | "worst") => {
-  if (rets.length < 2) return rets;
-  const s = [...rets].sort((a, b) => a - b);
-  return drop === "best" ? s.slice(0, -1) : s.slice(1);
-};
 const eur = (r: number) => `${r >= 0 ? "+" : "−"}€${Math.abs(r * 10).toFixed(2).replace(".", ",")}`;
 const pct0 = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -103,24 +102,45 @@ export function withCommonFeatures(samples: Sample[]): Sample[] {
   });
 }
 
-function judge(key: string, rets: Stat & { all: number[] }, base: Stat, disc: number[], chk: number[]): Pattern {
+type Group = { all: number[]; disc: number[]; chk: number[] };
+/** Drop the most extreme 5% (at least one trade) on one side, so a few moonshots or one crash cannot make a pattern. */
+const trimmed = (rets: number[], drop: "best" | "worst") => {
+  const k = Math.max(1, Math.floor(rets.length * 0.05));
+  const s = [...rets].sort((a, b) => a - b);
+  return drop === "best" ? s.slice(0, -k) : s.slice(k);
+};
+/** Share of the compared trades above which a pattern is "nearly everything", not a choice. */
+const MAX_SHARE = 0.6;
+
+function judge(key: string, g: Group, base: Group, vs: string): Pattern {
   const dims = key.split("&").map((kv) => { const [dim, value] = kv.split("="); return { dim, value }; });
-  const winCand = rets.mean > 0 && rets.mean > base.mean && mean(withoutExtreme(rets.all, "best")) > 0;
-  const loseCand = rets.mean < 0 && rets.mean < base.mean && mean(withoutExtreme(rets.all, "worst")) < 0;
+  const st = stat(g.all);
+  const bm = mean(base.all);
+  const winCand = st.mean > 0 && st.mean > bm && mean(trimmed(g.all, "best")) > 0;
+  const loseCand = st.mean < 0 && st.mean < bm && mean(trimmed(g.all, "worst")) < 0;
   const verdict = winCand ? "win" : loseCand ? "lose" : "unclear";
-  const sized = disc.length >= MIN_DISCOVER && chk.length >= MIN_CHECK;
-  const confirmed = sized && (verdict === "win" ? mean(disc) > 0 && mean(chk) > 0 : verdict === "lose" ? mean(disc) < 0 && mean(chk) < 0 : false);
+  const [d, c] = [mean(g.disc), mean(g.chk)];
+  const sized = g.disc.length >= MIN_DISCOVER && g.chk.length >= MIN_CHECK;
+  // Better (or worse) than the average in the older trades AND in the newest ones, not just above zero.
+  const confirmed = sized && (verdict === "win" ? d > 0 && c > 0 && d > mean(base.disc) && c > mean(base.chk)
+    : verdict === "lose" ? d < 0 && c < 0 && d < mean(base.disc) && c < mean(base.chk) : false);
+  const broad = g.all.length > MAX_SHARE * base.all.length;
+  // A rule always names its market: what works on Hyperliquid says nothing about Solana coins.
+  const rule = confirmed && verdict !== "unclear" && dims.some((x) => x.dim === "market") && !broad;
   const label = patternLabel(key);
-  const word = rets.mean >= 0 ? "winst" : "verlies";
+  const word = st.mean >= 0 ? "winst" : "verlies";
   const hold = !sized
     ? "te weinig nieuwe trades om het te controleren"
-    : verdict === "unclear" ? "geen duidelijk verschil met het gemiddelde"
-    : confirmed ? "het patroon houdt stand op de nieuwste trades" : "op de nieuwste trades houdt het geen stand: nog niet bevestigd";
+    : verdict === "unclear" ? `geen duidelijk verschil met het ${vs}`
+    : !confirmed ? `op de nieuwste trades doet het niet beter dan het ${vs}: nog niet bevestigd`
+    : broad ? "bevestigd, maar het zijn bijna alle trades: geen keuze, dus geen regel"
+    : !rule ? "bevestigd, maar niet per markt: een aanwijzing, geen regel"
+    : `bevestigd: ${verdict === "win" ? "beter" : "slechter"} dan het ${vs}, ook op de nieuwste trades`;
   return {
-    key, dims, label, n: rets.n, winRate: rets.winRate, mean: rets.mean, median: rets.median, eurPer10: rets.mean * 10,
-    discover: { n: disc.length, mean: mean(disc) }, check: { n: chk.length, mean: mean(chk) }, verdict, confirmed,
-    explain: `${label}: ${rets.n} trades, ${pct0(rets.winRate)} met winst, gemiddeld ${eur(rets.mean)} per €10 (${word}). ` +
-      `In de oudere ${disc.length} trades ${eur(mean(disc))}, in de nieuwste ${chk.length} ${eur(mean(chk))}: ${hold}.`,
+    key, dims, label, ...st, eurPer10: st.mean * 10,
+    discover: { n: g.disc.length, mean: d }, check: { n: g.chk.length, mean: c }, verdict, confirmed, rule, vs,
+    explain: `${label}: ${st.n} trades, ${pct0(st.winRate)} met winst, gemiddeld ${eur(st.mean)} per €10 (${word}; ${vs} ${eur(bm)}). ` +
+      `In de oudere ${g.disc.length} trades ${eur(d)}, in de nieuwste ${g.chk.length} ${eur(c)}: ${hold}.`,
   };
 }
 
@@ -153,15 +173,22 @@ export function findPatterns(input: Sample[]) {
       for (let j = i + 1; j < rule.length; j++) add(`${rule[i]}&${rule[j]}`, s);
     }
   }
+  const overall: Group = { all: samples.map((x) => x.ret), disc: samples.filter((x) => x.openedAt.getTime() < cut).map((x) => x.ret), chk: samples.filter((x) => x.openedAt.getTime() >= cut).map((x) => x.ret) };
+  // A pattern inside one market is compared with that market's average; a market on its own with the overall average.
+  const compareWith = (key: string): [Group, string] => {
+    const m = key.split("&").find((kv) => kv.startsWith("market="));
+    if (!m || m === key) return [overall, "gemiddelde"];
+    return [groups.get(m) ?? overall, `gemiddelde op ${valueLabel(m)}`];
+  };
   const patterns = [...groups.entries()]
     .filter(([, g]) => g.all.length >= MIN_N)
-    .map(([key, g]) => judge(key, { ...stat(g.all), all: g.all }, base, g.disc, g.chk))
+    .map(([key, g]) => judge(key, g, ...compareWith(key)))
     // Strongest first: a big average difference on many trades.
     .sort((a, b) => Math.abs(b.mean) * Math.sqrt(b.n) - Math.abs(a.mean) * Math.sqrt(a.n));
   const enough = samples.length >= ENOUGH;
   const rules: Rules = {
-    take: enough ? patterns.filter((p) => p.confirmed && p.verdict === "win").map((p) => p.key) : [],
-    avoid: enough ? patterns.filter((p) => p.confirmed && p.verdict === "lose").map((p) => p.key) : [],
+    take: enough ? patterns.filter((p) => p.rule && p.verdict === "win").map((p) => p.key) : [],
+    avoid: enough ? patterns.filter((p) => p.rule && p.verdict === "lose").map((p) => p.key) : [],
   };
   const perDim = [...perDimMap.entries()].map(([dim, m]) => ({
     dim, label: DIM_LABEL[dim] ?? dim, explainOnly: EXPLAIN_ONLY.has(dim),

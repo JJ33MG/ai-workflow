@@ -33,8 +33,8 @@ describe.skipIf(!url)("copy-trade patterns", async () => {
     expect(r.take).toBeGreaterThan(0);
     const s = (await storedPatterns())!;
     expect(s.summary).toBe("Shorts op grote coins werken.");
-    expect(s.report.rules.take).toContain("side=short");
-    expect(s.report.rules.avoid).toContain("side=long");
+    expect(s.report.rules.take).toContain("market=hyperliquid&side=short");
+    expect(s.report.rules.avoid).toContain("market=hyperliquid&side=long");
     expect(s.sources.backtest).toBe(240);
   });
 

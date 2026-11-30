@@ -19,33 +19,42 @@ describe("pattern finder", () => {
   it("finds a winning and a losing pattern that hold on the newest trades", () => {
     const r = findPatterns(samples());
     expect(r.total).toBe(300);
-    const win = r.patterns.find((p) => p.key === "liq=>1M")!;
+    const win = r.patterns.find((p) => p.key === "liq=>1M&market=solana")!;
     expect(win.verdict).toBe("win");
     expect(win.confirmed).toBe(true);
     expect(win.n).toBe(100);
     expect(win.check.n).toBeGreaterThanOrEqual(30);
-    const lose = r.patterns.find((p) => p.key === "liq=<25k")!;
+    const lose = r.patterns.find((p) => p.key === "liq=<25k&market=solana")!;
     expect(lose.verdict).toBe("lose");
     expect(lose.confirmed).toBe(true);
     expect(lose.explain).toMatch(/verlies/);
-    expect(r.rules.take).toContain("liq=>1M");
-    expect(r.rules.avoid).toContain("liq=<25k");
+    expect(r.rules.take).toContain("liq=>1M&market=solana");
+    expect(r.rules.avoid).toContain("liq=<25k&market=solana");
     // noise is never a rule
-    expect(r.rules.take.concat(r.rules.avoid)).not.toContain("liq=25k-100k");
+    expect(r.rules.take.concat(r.rules.avoid)).not.toContain("liq=25k-100k&market=solana");
   });
 
   it("does not trust a pattern carried by one lucky trade", () => {
     const s = samples().map((x) => (x.f.liq === "25k-100k" ? { ...x, ret: -0.02 } : x));
     s[1] = { ...s[1], ret: 50 }; // one moonshot in an otherwise losing group
-    const p = findPatterns(s).patterns.find((x) => x.key === "liq=25k-100k")!;
+    const p = findPatterns(s).patterns.find((x) => x.key === "liq=25k-100k&market=solana")!;
     expect(p.verdict).not.toBe("win");
   });
 
   it("does not confirm a pattern that only worked in the old trades", () => {
     const s = samples().map((x, i) => (x.f.liq === ">1M" && i >= 200 ? { ...x, ret: -0.1 } : x));
-    const p = findPatterns(s).patterns.find((x) => x.key === "liq=>1M")!;
+    const p = findPatterns(s).patterns.find((x) => x.key === "liq=>1M&market=solana")!;
     expect(p.confirmed).toBe(false);
-    expect(findPatterns(s).rules.take).not.toContain("liq=>1M");
+    expect(findPatterns(s).rules.take).not.toContain("liq=>1M&market=solana");
+  });
+
+  it("never makes a rule of a pattern without a market, or of one that is nearly every trade", () => {
+    const r = findPatterns(samples());
+    expect(r.patterns.find((p) => p.key === "liq=>1M")!.rule).toBe(false); // no market named
+    expect(r.rules.take.every((k) => k.includes("market="))).toBe(true);
+    // 290 of 300 trades share a feature: confirmed or not, that is no choice
+    const wide = samples().map((x, i) => ({ ...x, ret: i % 30 ? 0.05 : -0.05, f: { ...x.f, day: i % 30 ? "week" : "weekend" } }));
+    expect(findPatterns(wide).patterns.find((p) => p.key === "day=week&market=solana")?.rule ?? false).toBe(false);
   });
 
   it("says when there is too little data instead of guessing", () => {

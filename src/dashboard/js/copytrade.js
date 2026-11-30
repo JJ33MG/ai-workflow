@@ -111,10 +111,11 @@ function divBar(eur, max) {
 function patternCard(p, baseline) {
   const max = Math.max(0.5, Math.abs(p.discover.mean * 10), Math.abs(p.check.mean * 10), Math.abs(p.eurPer10));
   const row = (label, n, eur) => h("div", { class: "ct-pat-row" }, h("span", { class: "muted" }, `${label} (${n})`), divBar(eur, max), h("span", { class: `ct-res ${eur >= 0 ? "pos" : "neg"}` }, eur10(eur)));
-  return h("div", { class: `ct-pat ${p.verdict === "win" ? "win" : "lose"} ${p.confirmed ? "" : "unconfirmed"}` },
-    h("div", { class: "ct-pat-head" }, h("strong", {}, p.label), h("span", { class: "ct-badge" }, p.confirmed ? "bevestigd ✓" : "nog niet bevestigd")),
+  const badge = p.rule ? (p.verdict === "win" ? "regel: wordt gevolgd ✓" : "regel: nooit kopen ✓") : p.confirmed ? "bevestigd, geen regel" : "nog niet bevestigd";
+  return h("div", { class: `ct-pat ${p.verdict === "win" ? "win" : "lose"} ${p.rule ? "" : "unconfirmed"}` },
+    h("div", { class: "ct-pat-head" }, h("strong", {}, p.label), h("span", { class: "ct-badge" }, badge)),
     h("div", { class: "ct-pat-big" }, h("span", { class: `ct-res ${p.eurPer10 >= 0 ? "pos" : "neg"}` }, `${eur10(p.eurPer10)} per €10`),
-      h("span", { class: "muted" }, ` · ${winPct(p.winRate)} winst-trades · ${p.n} trades (gemiddeld: ${winPct(baseline.winRate)}, ${eur10(baseline.mean * 10)})`)),
+      h("span", { class: "muted" }, ` · ${winPct(p.winRate)} winst-trades · ${p.n} trades`)),
     row("oudere trades", p.discover.n, p.discover.mean * 10),
     row("nieuwste trades", p.check.n, p.check.mean * 10),
     h("p", { class: "muted ct-pat-text" }, p.explain));
@@ -134,13 +135,12 @@ function dimTable(d) {
 function patternsBlock(p) {
   const head = h("h3", { class: "ct-step" }, "4. Patronen: waarom wint of verliest een trade?");
   if (!p) return [head, empty("De agent heeft de trades nog niet doorzocht. Dat gebeurt elke dag om 07:55 en 19:45.")];
-  const confirmedWin = p.win.filter((x) => x.confirmed);
-  const confirmedLose = p.lose.filter((x) => x.confirmed);
+  const ruleCount = p.win.filter((x) => x.rule).length + p.lose.filter((x) => x.rule).length;
   return [
     head,
     h("p", { class: "muted" }, `De agent bekeek ${p.total} gesloten trades (${p.sources.backtest} uit de backtest van de goede wallets en Hyperliquid-traders, ${p.sources.feed} uit de FOMO-feed), winst én verlies, ${ago(p.at)}. ` +
       "Hij zoekt per kenmerk (markt, richting, liquiditeit, leeftijd van de coin, hoeveel traders tegelijk kopen, tijdstip, de trader zelf …) en per combinatie van twee wat beter of slechter doet dan gemiddeld. " +
-      "Een patroon wordt gevonden op de oudste twee derde van de trades en gecontroleerd op het nieuwste derde. Alleen wat op beide klopt, met genoeg trades en niet door één toevalstreffer, is bevestigd."),
+      "Een patroon wordt gevonden op de oudste twee derde van de trades en gecontroleerd op het nieuwste derde. Een regel wordt het pas als het in beide periodes beter (of slechter) doet dan het gemiddelde van zijn markt, met minstens 30 trades, ook zonder de 5% grootste uitschieters, en als het geen bijna-alle-trades is."),
     p.summary ? h("p", { class: "ct-sentence" }, p.summary) : null,
     h("div", { class: "kpis ct-cards" },
       card("Gesloten trades bekeken", String(p.total), p.enough ? "genoeg om regels te maken" : "nog geen 100: nog geen regels", p.enough ? "" : "neg"),
@@ -151,8 +151,8 @@ function patternsBlock(p) {
     p.win.length ? h("div", { class: "ct-pats" }, p.win.map((x) => patternCard(x, p.baseline))) : empty("Nog geen groep die duidelijk beter doet dan gemiddeld."),
     h("h4", {}, "Wat verliest"),
     p.lose.length ? h("div", { class: "ct-pats" }, p.lose.map((x) => patternCard(x, p.baseline))) : empty("Nog geen groep die duidelijk slechter doet dan gemiddeld."),
-    !confirmedWin.length && !confirmedLose.length && (p.win.length || p.lose.length)
-      ? h("p", { class: "muted" }, "Wat hierboven staat is nog niet bevestigd op de nieuwste trades: een aanwijzing, geen regel.")
+    !ruleCount && (p.win.length || p.lose.length)
+      ? h("p", { class: "muted" }, "Wat hierboven staat is nog geen regel: een aanwijzing. Er gaat dus niets live.")
       : null,
     h("details", { class: "ct-details" }, h("summary", {}, "Alle kenmerken, groep per groep"),
       h("p", { class: "muted" }, "Per kenmerk: wat €10 per trade gemiddeld gaf, na kosten. Groepen met minder dan 20 trades tellen nog niet mee."),

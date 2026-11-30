@@ -47,10 +47,11 @@ export function factsOf(r: PatternReport): string[] {
     `${r.total} gesloten trades bekeken. Gemiddeld: ${pctTxt(r.baseline.winRate)} met winst, ${eurTxt(r.baseline.mean * 10)} per €10.`,
   ];
   if (!r.enough) lines.push(`Nog te weinig trades (minder dan 100) om regels te maken.`);
-  const win = r.patterns.filter((p) => p.verdict === "win" && p.confirmed).slice(0, 5);
-  const lose = r.patterns.filter((p) => p.verdict === "lose" && p.confirmed).slice(0, 5);
-  for (const p of win) lines.push(`WINST bevestigd: ${p.explain}`);
-  for (const p of lose) lines.push(`VERLIES bevestigd: ${p.explain}`);
+  const win = r.patterns.filter((p) => p.verdict === "win" && p.rule).slice(0, 5);
+  const lose = r.patterns.filter((p) => p.verdict === "lose" && p.rule).slice(0, 5);
+  for (const p of win) lines.push(`WINSTREGEL: ${p.explain}`);
+  for (const p of lose) lines.push(`VERLIESREGEL: ${p.explain}`);
+  for (const p of r.patterns.filter((x) => x.confirmed && !x.rule).slice(0, 3)) lines.push(`AANWIJZING (geen regel): ${p.explain}`);
   if (!win.length) lines.push("Nog geen bevestigd winstpatroon: er gaat dus niets live.");
   const hold = r.perDim.find((d) => d.dim === "hold");
   if (hold) lines.push(`Per houdtijd: ${hold.rows.map((x) => `${x.label} ${x.n}× gem. ${eurTxt(x.mean * 10)}`).join("; ")}.`);
@@ -75,7 +76,10 @@ export async function runPatterns(deps: { explain?: (facts: string) => Promise<s
   const s = deps.samples ?? (await buildSamples());
   const r = findPatterns(s.samples);
   const facts = factsOf(r);
-  const summary = (await (deps.explain ?? defaultExplain)(facts.join("\n")).catch(() => "")) || facts.slice(0, 3).join(" ");
+  let aiError: string | undefined;
+  const ai = await (deps.explain ?? defaultExplain)(facts.join("\n")).catch((err: Error) => { aiError = err.message.slice(0, 160); return ""; });
+  // Without the AI the plain facts are the explanation: nothing invented either way.
+  const summary = ai.trim() || facts.slice(0, 3).join(" ");
   const traders: Record<string, string> = {};
   const byTrader = new Map<string, number[]>();
   for (const x of s.samples) byTrader.set(x.trader, [...(byTrader.get(x.trader) ?? []), x.ret]);
@@ -85,7 +89,7 @@ export async function runPatterns(deps: { explain?: (facts: string) => Promise<s
   const patterns = r.patterns.filter((p, i) => keep.has(p.key) || (p.verdict !== "unclear" && i < 60)).slice(0, 80);
   const stored: StoredPatterns = { at: new Date().toISOString(), summary, report: { ...r, patterns }, traders, sources: { backtest: s.backtest, feed: s.feed } };
   await setSetting(KEY, stored);
-  return { total: r.total, take: r.rules.take.length, avoid: r.rules.avoid.length, enough: r.enough, summary };
+  return { total: r.total, take: r.rules.take.length, avoid: r.rules.avoid.length, enough: r.enough, summary, aiError };
 }
 
 export async function storedPatterns(): Promise<StoredPatterns | null> {
