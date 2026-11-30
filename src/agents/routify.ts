@@ -93,10 +93,10 @@ async function videoPlans({ log, taskId }: TaskContext, count = 3) {
       `\nWrite ${count} different plans, each from a different series (teaser, cost, gems, route, ai-checks, community, behind); about one in three plans uses 'community'.`,
   });
   const made = plans.slice(0, count);
-  for (const [i, p] of made.entries()) {
-    // Only a script: the finished video comes separately, playable on Telegram, before anything is posted.
-    await requestApproval({ agentId: "routify", kind: "routify_video", title: `RoamGem-script (nog geen video): ${p.title}`, details: formatVideoPlan(p, i + 1), payload: { plan: p } });
-  }
+  // Jarne, 30 Nov: only finished videos go to him for approval. Scripts are kept for making and announced in one line.
+  const kept = (await getSetting<unknown[]>("routify.scripts")) ?? [];
+  await setSetting("routify.scripts", [...kept, ...made.map((p) => ({ ...p, madeAt: new Date().toISOString() }))].slice(-30));
+  await notify(`🎬 ${made.length} nieuwe RoamGem-videoscripts klaar om te maken: ${made.map((p) => p.title).join(" · ")}. Je krijgt de afgewerkte video's apart, om te bekijken en goed te keuren.`).catch(() => undefined);
   await log.info(`RoamGem-video's: ${made.map((p) => p.title).join(" · ")}`, undefined, taskId);
   return { plans: made.length, phase };
 }
@@ -121,7 +121,7 @@ export const routifyAgent: AgentDefinition = {
   taskInfo: {
     sync_stats: "Haalt de cijfers van de afgelopen week op bij RoamGem.",
     viral_research: "Elke maandag: wat gaat nu viraal op TikTok, Reels en Shorts (Grok op X, Claude op het web) en maakt er een playbook van",
-    video_plans: "Ma, wo, vr: 3 videoplannen (hook, scènes per seconde, tekst, caption, hashtags) die op jouw akkoord wachten",
+    video_plans: "Ma, wo, vr: 3 videoscripts (hook, scènes per seconde, tekst, caption, hashtags); de afgewerkte video's komen apart naar jou ter goedkeuring",
     community_prize: "De 1e van de maand: de beste ontdekker van vorige maand; met jouw Goedkeuren krijgt die een jaar Plus",
   },
   chatTasks: ["sync_stats", "viral_research", "video_plans"],
