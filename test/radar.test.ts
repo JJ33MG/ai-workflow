@@ -142,3 +142,24 @@ describe("radar: a sharp run-up is a risk, not a reason", () => {
     expect(s.risks.join(" ")).toMatch(/\+131% in 6 maanden/);
   });
 });
+
+import { annualFromConcept, weekly, yearRows } from "../src/lib/radar.js";
+
+describe("radar: history for the charts", () => {
+  it("thins daily closes to weekly points and keeps the last day", () => {
+    const n = 1000;
+    const s = { t: Array.from({ length: n }, (_, i) => i * 86_400_000), close: Array.from({ length: n }, (_, i) => 10 + i), currency: "USD" };
+    const w = weekly(s, 200);
+    expect(w.length).toBeLessThanOrEqual(201);
+    expect(w[0]).toEqual([0, 10]);
+    expect(w.at(-1)).toEqual([(n - 1) * 86_400_000, 10 + n - 1]);
+  });
+  it("reads yearly values from SEC's companyconcept and keeps the last five years", () => {
+    const raw = { units: { USD: [{ val: 100, frame: "CY2021", form: "10-K" }, { val: 30, frame: "CY2022Q1", form: "10-Q" }, { val: 120, frame: "CY2022" }, { val: 5, form: "10-K" }] } };
+    expect(annualFromConcept(raw)).toEqual({ 2021: 100, 2022: 120 });
+    expect(yearRows({ 2019: 1, 2020: 2, 2021: 3, 2022: 4, 2023: 5, 2024: 6 }, { 2024: 1 })).toEqual([
+      { year: 2020, revenue: 2, netIncome: null }, { year: 2021, revenue: 3, netIncome: null }, { year: 2022, revenue: 4, netIncome: null },
+      { year: 2023, revenue: 5, netIncome: null }, { year: 2024, revenue: 6, netIncome: 1 },
+    ]);
+  });
+});

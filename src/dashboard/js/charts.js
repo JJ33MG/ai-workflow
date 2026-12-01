@@ -10,7 +10,7 @@ function s(tag, attrs = {}) {
 function tooltip() {
   return document.querySelector(".tooltip") ?? document.body.appendChild(h("div", { class: "tooltip", hidden: true }));
 }
-function showTip(e, text) {
+export function showTip(e, text) {
   const tip = tooltip();
   tip.hidden = false;
   tip.textContent = text;
@@ -18,7 +18,7 @@ function showTip(e, text) {
   tip.style.left = `${x}px`;
   tip.style.top = `${e.clientY - 38}px`;
 }
-const hideTip = () => (tooltip().hidden = true);
+export const hideTip = () => (tooltip().hidden = true);
 
 function niceMax(v, ticks = 4) {
   if (v <= 0) return ticks;

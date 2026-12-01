@@ -7,11 +7,11 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { EU_UNIVERSE } from "../data/euUniverse.js";
-import { form4Buys, secDocument, secFilings, secFrame, secTickers, yahooChart, yahooFundamentals } from "../integrations/marketData.js";
+import { form4Buys, secConcept, secDocument, secFilings, secFrame, secTickers, yahooChart, yahooFundamentals } from "../integrations/marketData.js";
 import { askJson } from "../lib/claude.js";
 import {
   type Candidate, DEFAULT_PLAN, type Holding, type Plan, REVENUE_TAGS, type Scored,
-  annualFundamentals, cleanUniverse, fillQ4, filedQuarters, fundamentals, momentum, planDeposit, prefilter, scoreCandidate,
+  type History, annualFromConcept, annualFundamentals, cleanUniverse, fillQ4, filedQuarters, fundamentals, weekly, yearRows, momentum, planDeposit, prefilter, scoreCandidate,
 } from "../lib/radar.js";
 import { notify } from "../lib/telegram.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
@@ -21,7 +21,7 @@ const RADAR_KEY = "invest.radar";
 const BOOK_KEY = "invest.book";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export interface Pick extends Scored { explain?: string; symbol: string }
+export interface Pick extends Scored { explain?: string; symbol: string; history?: History }
 export interface Radar { at: string; us: Pick[]; eu: Pick[]; scanned: { us: number; usPriced: number; eu: number }; errors: string[] }
 export interface Book { plan: Plan; holdings: Holding[] }
 
@@ -184,7 +184,36 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
   }
   eu.sort((a, b) => b.score - a.score);
   const euTop = eu.slice(0, 10);
-  // 5. A plain explanation for the top companies (one cheap call).
+  // 5. History for the charts: five years of prices and yearly revenue and profit (SEC for the US, Yahoo for Europe).
+  for (const p of usTop) {
+    try {
+      const cik = priced.find((x) => x.ticker === p.symbol)!.cik;
+      let rev: Record<number, number> = {};
+      for (const tag of REVENUE_TAGS) {
+        const got = annualFromConcept(await secConcept(cik, tag).catch(() => null));
+        rev = { ...got, ...rev }; // the first tag wins per year, later tags fill the gaps
+        await sleep(150);
+      }
+      const ni = annualFromConcept(await secConcept(cik, "NetIncomeLoss").catch(() => null));
+      const px = await yahooChart(p.symbol.replace(/\./g, "-"), "5y").catch(() => null);
+      p.history = { prices: px ? weekly(px) : [], years: yearRows(rev, ni), currency: px?.currency || "USD" };
+    } catch (err) {
+      errors.push(`geschiedenis ${p.symbol}: ${(err as Error).message.slice(0, 80)}`);
+    }
+    await sleep(250);
+  }
+  for (const p of euTop) {
+    try {
+      const fund = await yahooFundamentals(p.symbol, ["annualTotalRevenue", "annualNetIncome"]).catch(() => ({} as Record<string, { date: string; value: number }[]>));
+      const byYear = (rows?: { date: string; value: number }[]) => Object.fromEntries((rows ?? []).map((r) => [Number(r.date.slice(0, 4)), r.value]));
+      const px = await yahooChart(p.symbol, "5y").catch(() => null);
+      p.history = { prices: px ? weekly(px) : [], years: yearRows(byYear(fund.annualTotalRevenue), byYear(fund.annualNetIncome)), currency: px?.currency || "" };
+    } catch (err) {
+      errors.push(`geschiedenis ${p.symbol}: ${(err as Error).message.slice(0, 80)}`);
+    }
+    await sleep(300);
+  }
+  // 6. A plain explanation for the top companies (one cheap call).
   const explained = await explainPicks([...usTop.slice(0, 10), ...euTop.slice(0, 5)]).catch((e: Error) => { errors.push(`uitleg: ${e.message.slice(0, 100)}`); return new Map<string, string>(); });
   for (const p of [...usTop, ...euTop]) p.explain = explained.get(p.symbol);
   const radar: Radar = { at: now.toISOString(), us: usTop, eu: euTop, scanned: { us: us.length, usPriced: priced.length, eu: eu.length }, errors: errors.slice(0, 20) };

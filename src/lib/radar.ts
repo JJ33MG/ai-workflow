@@ -264,3 +264,39 @@ export function cleanUniverse<T extends { ticker: string; name: string; f: Funda
     return true;
   });
 }
+
+// ---------- history for the charts (Jarne, 1 Dec: "meer visueel", 3 to 5 years) ----------
+
+export interface YearRow { year: number; revenue: number | null; netIncome: number | null }
+export interface History { prices: [number, number][]; years: YearRow[]; currency: string }
+
+/** Daily closes thinned to about one point a week (oldest first), to keep the stored radar small. */
+export function weekly(s: PriceSeries, maxPoints = 270): [number, number][] {
+  const step = Math.max(1, Math.ceil(s.close.length / maxPoints));
+  const out: [number, number][] = [];
+  for (let i = 0; i < s.close.length; i += step) out.push([s.t[i], Math.round(s.close[i] * 100) / 100]);
+  const last = s.close.length - 1;
+  if (out.at(-1)?.[0] !== s.t[last]) out.push([s.t[last], Math.round(s.close[last] * 100) / 100]);
+  return out;
+}
+
+/**
+ * SEC companyconcept (one tag of one company): { units: { USD: [{ val, frame?, form }] } }. The entries with an
+ * annual calendar frame ("CY2023") give one value per year.
+ */
+export function annualFromConcept(raw: unknown): Record<number, number> {
+  const out: Record<number, number> = {};
+  const units = (raw as { units?: Record<string, { val?: number; frame?: string }[]> } | null)?.units ?? {};
+  for (const rows of Object.values(units)) {
+    for (const r of rows) {
+      const m = typeof r.frame === "string" ? /^CY(\d{4})$/.exec(r.frame) : null;
+      if (m && typeof r.val === "number") out[Number(m[1])] = r.val;
+    }
+  }
+  return out;
+}
+
+/** The last `n` years with a revenue, oldest first, with net income where known. */
+export function yearRows(rev: Record<number, number>, ni: Record<number, number>, n = 5): YearRow[] {
+  return Object.keys(rev).map(Number).sort((a, b) => a - b).slice(-n).map((year) => ({ year, revenue: rev[year] ?? null, netIncome: ni[year] ?? null }));
+}

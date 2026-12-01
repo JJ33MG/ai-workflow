@@ -86,3 +86,11 @@ export function form4Buys(xml: string): number {
   }
   return usd;
 }
+
+/** One tag of one company, all periods (SEC companyconcept). A missing tag (404) is null. */
+export async function secConcept(cik: number, tag: string, fetchImpl: typeof fetch = fetch): Promise<unknown | null> {
+  const res = await get(`https://data.sec.gov/api/xbrl/companyconcept/CIK${String(cik).padStart(10, "0")}/us-gaap/${tag}.json`, SEC_UA, fetchImpl);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`SEC-concept ${tag}: HTTP ${res.status}`);
+  return res.json();
+}

@@ -1,6 +1,7 @@
 // The investment radar (Jarne, 1 Dec): this week's companies with their reasons and risks, his plan and holdings,
 // and how to split a deposit. Nothing here buys anything; it is not advice.
 import { $, ago, api, empty, fill, h, table } from "./core.js";
+import { priceChart, revenueChart, splitBar } from "./investCharts.js";
 
 let loaded = 0;
 const eur = (n) => `€${Math.round(n).toLocaleString("nl-NL")}`;
@@ -14,6 +15,7 @@ function pickRow(p, i) {
       h("span", { class: "inv-score" }, `score ${p.score}`)),
     bar,
     p.explain ? h("p", {}, p.explain) : null,
+    p.history ? h("div", { class: "inv-charts" }, priceChart(p.history.prices, p.history.currency), revenueChart(p.history.years, p.history.currency)) : null,
     p.reasons.length ? h("p", { class: "inv-ok" }, `✓ ${p.reasons.join(" · ")}`) : null,
     p.risks.length ? h("p", { class: "inv-risk" }, `⚠ ${p.risks.join(" · ")}`) : null,
     h("a", { href: `https://finance.yahoo.com/quote/${encodeURIComponent(p.symbol)}`, target: "_blank", rel: "noopener", class: "muted" }, "Koers en nieuws ↗"));
@@ -29,6 +31,7 @@ function depositBlock() {
       const r = await api("/api/invest/deposit", { method: "POST", body: JSON.stringify({ amount }) });
       fill("inv-deposit-out",
         h("p", {}, `Na deze storting is je portefeuille ongeveer ${eur(r.totalAfter)} waard. Voorstel volgens je plan:`),
+        splitBar([{ name: "basis", eur: r.core.eur }, ...r.picks.map((p) => ({ name: p.name, eur: p.eur }))]),
         table(["Waar", "Bedrag", "Waarom"], [
           h("tr", {}, h("td", {}, r.core.name), h("td", {}, eur(r.core.eur)), h("td", {}, "de basis: breed gespreid, voor de lange termijn")),
           ...r.picks.map((p) => h("tr", {}, h("td", {}, `${p.name} (${p.ticker})`), h("td", {}, eur(p.eur)), h("td", {}, p.why))),
@@ -67,6 +70,7 @@ function bookBlock(book) {
       ? table(["Positie", "Waarde", "Deel", ""], book.holdings.map((x) => h("tr", {}, h("td", {}, `${x.name ?? x.ticker} (${x.ticker})${x.core ? " · basis" : ""}`), h("td", {}, eur(x.valueEur)),
           h("td", {}, total ? `${Math.round((x.valueEur / total) * 100)}%` : "–"), h("td", {}, h("button", { class: "btn btn-sm", onclick: () => del(x.ticker) }, "Weg")))))
       : empty("Nog niets ingevuld. Vul na een aankoop hier in wat je kocht: dan houdt de radar je verdeling bij en waarschuwt hij als er iets verandert."),
+    total ? splitBar([{ name: "basis", eur: total - sat }, ...book.holdings.filter((x) => !x.core).map((x) => ({ name: x.name ?? x.ticker, eur: x.valueEur }))]) : null,
     total ? h("p", { class: sat / total > book.plan.satelliteMaxPct ? "inv-risk" : "muted" }, `Losse bedrijven: ${Math.round((sat / total) * 100)}% van ${eur(total)}.`) : null,
     h("div", { class: "inv-row" }, t, n, v, h("label", { class: "muted" }, c, " basis-ETF"), h("button", { class: "btn btn-sm", onclick: add }, "Toevoegen of bijwerken")));
 }
