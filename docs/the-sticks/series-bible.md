@@ -20,7 +20,10 @@ Een cartoonserie over één vaste familie. Een tekenfilm in de vorm van korte af
 
 ## Elke aflevering heeft een kern (Jarne, 30 nov)
 
-Er moet altijd iets achter zitten: één herkenbare waarheid over het gezinsleven, die mensen doet knikken, doorsturen naar hun eigen familie of nog eens kijken.
+Er moet altijd iets achter zitten. Het is nooit "een verhaal om een verhaal te vertellen". Elke aflevering heeft:
+
+- **Een afloop (de "stitch"):** de ontknoping die alles oplost of plots in een ander licht zet. Voorbeeld uit aflevering 1: het is zaterdag, dus al dat haasten was voor niets, en ze gaan pannenkoeken eten. Die mag nooit ontbreken.
+- **Een betekenis of mening:** een wijze les, een herkenbare waarheid, of gewoon een grappige, stomme aflevering waarin Finn iets geks zegt. Maar ook dan zit er een mening achter, en het moet betekenis hebben.
 
 - **Begin (eerste 3 seconden):** een zin die die waarheid aankondigt en nieuwsgierig maakt.
 - **Midden:** de personages laten het zien, elk op hun eigen manier.
@@ -58,7 +61,8 @@ Ze groeien uit de personages, en komen samen in een slot-aflevering: Finns verja
      - Finn aan Biscuit, die op zijn schoen slaapt.
      - Lena zegt niets: zij is al tien minuten klaar, met ieders brooddoos, en wacht aan de deur.
    - **Wending:** 7:59, iedereen in de auto. Rob: "Eight o'clock. On the dot." Lena: "Rob. It's Saturday."
-   - **Slot (verteller):** "Mum could have left at eight every morning. She never did. In our family, nobody left without the others."
+   - **Afloop:** stilte, Rob begint te lachen, dan iedereen. Ze gaan niet naar school maar pannenkoeken eten, en Finn heeft nog altijd één schoen aan.
+   - **Slot (Finn):** "Mum could leave at eight every day, all by herself. But she never does. I asked her why. She said, we don't leave without each other."
 2. **"What's for Dinner?" (wat eten we vanavond?).** Iedereen wil iets anders: Rob barbecue, Lena gezond, Mia sushi, Finn "alleen frietjes". Ze stemmen, het staat gelijk, en de hond beslist.
 3. **"The First Job" (Mia's eerste bijbaantje).** Mia gaat babysitten bij de buren voor haar eigen geld, voor concertkaartjes. Thuis is ze een tiener die nergens zin in heeft, bij de buren de perfecte babysit. Rob en Lena gluren door het raam en herkennen hun eigen dochter niet.
 4. **"The First Sleepover" (Finns eerste keer logeren).** Finn gaat voor het eerst slapen bij een vriendje, groot en stoer. Om 22 u gaat de telefoon, en Rob rijdt in pyjama door de stad. In de auto, half slapend, zegt Finn: "I wasn't scared. I thought you'd miss me."
