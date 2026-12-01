@@ -18,6 +18,15 @@ Een cartoonserie over één vaste familie. Een tekenfilm in de vorm van korte af
   - kinderen die met hun ouders sparen.
 - **Taal:** Engels, voor het grootste publiek en de beste inkomsten.
 
+## Het niveau (Jarne, 1 dec)
+
+Aflevering 1 is de lat; aflevering 2 (pizza-avond) zat eronder. Elke aflevering moet:
+
+- **iets speciaals zijn:** een moment dat je één keer meemaakt en nooit vergeet (de eerste tand, het eerste rapport, de eerste keer alleen), geen gewone avond of terugkerende routine;
+- **super herkenbaar zijn:** elke ouder of elk kind denkt "dat was bij ons ook zo";
+- **grappig mogen zijn, maar altijd een boodschap hebben:** de afloop zet alles in een ander licht en zegt iets waars over families;
+- **hetzelfde thema en dezelfde sfeer houden:** dezelfde familie, stijl, stemmen en verteller als aflevering 1.
+
 ## Elke aflevering heeft een kern (Jarne, 30 nov)
 
 Er moet altijd iets achter zitten. Het is nooit "een verhaal om een verhaal te vertellen". Elke aflevering heeft:
@@ -75,6 +84,7 @@ Ze groeien uit de personages, en komen samen in een slot-aflevering: Finns verja
 - **Verteller (Jarne, 30 nov):** de kleine Finn (6) zelf. Hij vertelt over zijn familie zoals een kind dat doet: recht voor zijn raap, flapt dingen eruit, en ziet soms meer dan de volwassenen. In het slot zegt hij in zijn eigen woorden wat het betekende (bijvoorbeeld: "I asked her why. She said, we don't leave without each other.").
 - **Stemmen (gratis, Kokoro, gekozen door Jarne op 30 nov):** Finn = am_puck, hoger gezet (x1.38); Mia = af_heart (x1.15); Rob = am_michael (x0.94, zwaarder); Lena = bf_emma.
 - **Geen muziek:** alleen de verteller, korte zinnetjes van de personages zelf en kleine geluidseffecten (deur, wekker, hond).
+- **Geen lachband (Jarne, 1 dec):** nooit achtergrondgelach of andere "publieksgeluiden". Lachen doen de personages zelf, in beeld, of niet.
 - **Tekenstijl A:** eenvoudige stickfiguren, warm en in kleur. Elk personage heeft een eigen kleur en kenmerk, en ze staan in een echt huis. Ze zien er in elke aflevering exact hetzelfde uit.
 
 ## Productie
