@@ -146,17 +146,18 @@ export const isClose = (dir: string) => /^Close (Long|Short)$/.test(dir);
 export const sideOf = (dir: string): "long" | "short" => (/Short/.test(dir) ? "short" : "long");
 
 /** Opens and closes per coin into trades (average entry, partial closes), as a return on the money put in: no leverage. */
-export function pairHlFills(fills: HlFill[]): (ClosedTrade & { coin: string; side: "long" | "short" })[] {
-  const pos = new Map<string, { side: "long" | "short"; sz: number; entry: number; openedAt: Date }>();
-  const out: (ClosedTrade & { coin: string; side: "long" | "short" })[] = [];
+export type HlTrade = ClosedTrade & { coin: string; side: "long" | "short"; entry: number; exit: number; usd: number };
+export function pairHlFills(fills: HlFill[]): HlTrade[] {
+  const pos = new Map<string, { side: "long" | "short"; sz: number; entry: number; openedAt: Date; usd: number }>();
+  const out: HlTrade[] = [];
   for (const f of [...fills].sort((a, b) => a.time.getTime() - b.time.getTime())) {
     const key = `${f.coin}|${sideOf(f.dir)}`;
     const p = pos.get(key);
     if (isOpen(f.dir)) {
-      if (p) { p.entry = (p.entry * p.sz + f.px * f.sz) / (p.sz + f.sz); p.sz += f.sz; } else pos.set(key, { side: sideOf(f.dir), sz: f.sz, entry: f.px, openedAt: f.time });
+      if (p) { p.entry = (p.entry * p.sz + f.px * f.sz) / (p.sz + f.sz); p.sz += f.sz; p.usd = Math.max(p.usd, p.entry * p.sz); } else pos.set(key, { side: sideOf(f.dir), sz: f.sz, entry: f.px, openedAt: f.time, usd: f.px * f.sz });
     } else if (isClose(f.dir) && p) {
       const ret = p.side === "long" ? f.px / p.entry - 1 : 1 - f.px / p.entry;
-      out.push({ coin: f.coin, side: p.side, ret, openedAt: p.openedAt, closedAt: f.time });
+      out.push({ coin: f.coin, side: p.side, ret, openedAt: p.openedAt, closedAt: f.time, entry: p.entry, exit: f.px, usd: p.usd });
       p.sz -= f.sz;
       if (p.sz <= 1e-12) pos.delete(key);
     }

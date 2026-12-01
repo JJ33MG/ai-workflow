@@ -166,3 +166,31 @@ describe("pattern finder, deeper (Jarne, 1 Dec: high win rate)", () => {
     for (const key of r.rules.take) expect(r.patterns.find((x) => x.key === key)!.winRate).toBeGreaterThanOrEqual(0.6);
   });
 });
+
+import { traderFeatures } from "../src/lib/copytradePatterns.js";
+import { pairHlFills } from "../src/lib/copytradeSources.js";
+
+describe("trader features (Jarne, 1 Dec): conviction and form", () => {
+  const at = new Date(Date.UTC(2026, 10, 20));
+  const prior = (rets: number[], usd = 1000) => rets.map((ret, i) => ({ ret, usd, closedAt: new Date(at.getTime() - (rets.length - i) * 3600_000) }));
+  it("calls a stake big, normal or small against the trader's own usual stake", () => {
+    expect(traderFeatures(prior([0.1, 0.1, 0.1, 0.1, 0.1]), 3000, at).inzet).toBe("groot");
+    expect(traderFeatures(prior([0.1, 0.1, 0.1, 0.1, 0.1]), 1000, at).inzet).toBe("normaal");
+    expect(traderFeatures(prior([0.1, 0.1, 0.1, 0.1, 0.1]), 300, at).inzet).toBe("klein");
+    expect(traderFeatures(prior([0.1, 0.1]), 3000, at).inzet).toBeUndefined(); // too little history
+  });
+  it("calls the trader's form from his last 10 closed trades before this one", () => {
+    expect(traderFeatures(prior([0.1, 0.1, 0.1, 0.1, -0.1, 0.1]), undefined, at).vorm).toBe("goed");
+    expect(traderFeatures(prior([-0.1, -0.1, -0.1, 0.1, -0.1]), undefined, at).vorm).toBe("slecht");
+    const later = [{ ret: -0.5, usd: 1000, closedAt: new Date(at.getTime() + 3600_000) }];
+    expect(traderFeatures([...prior([0.1, 0.1, 0.1, 0.1, 0.1]), ...later], undefined, at).vorm).toBe("goed"); // the future does not count
+  });
+  it("keeps the entry, exit and size of each Hyperliquid trade for the exit test", () => {
+    const t = (min: number) => new Date(at.getTime() + min * 60_000);
+    const trades = pairHlFills([
+      { coin: "ETH", px: 100, sz: 2, time: t(0), dir: "Open Long", tid: "1" },
+      { coin: "ETH", px: 110, sz: 2, time: t(60), dir: "Close Long", tid: "2" },
+    ]);
+    expect(trades[0]).toMatchObject({ entry: 100, exit: 110, usd: 200, side: "long" });
+  });
+});

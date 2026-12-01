@@ -6,9 +6,11 @@ import { config } from "../config.js";
 import { askText } from "../lib/claude.js";
 import { COST, pnlEur } from "../lib/copytrade.js";
 import {
-  type PatternReport, type RuleHistory, type Rules, type Sample, feedSamples, patternLabel, trackRules, findPatterns, hlFeatures, matchRules, sampleDay, sampleHour, withCommonFeatures,
+  type PatternReport, type RuleHistory, type Rules, type Sample, feedSamples, patternLabel, trackRules, traderFeatures, findPatterns, hlFeatures, matchRules, sampleDay, sampleHour, withCommonFeatures,
 } from "../lib/copytradePatterns.js";
-import type { BacktestTrade } from "./copytradeSources.js"; // type only: no import cycle at runtime
+import type { BacktestTrade } from "./copytradeSources.js";
+import { contextFeatures } from "../lib/marketContext.js";
+import { loadContext } from "./copytradeContext.js"; // type only: no import cycle at runtime
 
 const KEY = "copytrade.patterns";
 const BACKTEST_KEY = "copytrade.backtest";
@@ -42,16 +44,28 @@ async function paperByRule(): Promise<Record<string, number[]>> {
 /** All closed trades as samples: the backtest (wallets and Hyperliquid) and the FOMO feed (copy everything). */
 export async function buildSamples(): Promise<{ samples: Sample[]; backtest: number; feed: number }> {
   const bt = (await getSetting<{ trades: BacktestTrade[] }>(BACKTEST_KEY))?.trades ?? [];
-  const fromBacktest: Sample[] = bt.map((t) => ({
-    ret: t.ret, openedAt: new Date(t.openedAt), closedAt: new Date(t.closedAt), trader: t.trader,
-    f: t.source === "hyperliquid" && t.coin && t.side ? hlFeatures(t.coin, t.side) : { market: t.source === "hyperliquid" ? "hyperliquid" : "solana" },
-  }));
+  // 1 Dec: the market around each trade and the trader's own conviction and form, from data before that moment only.
+  const ctx = (await loadContext()) ?? { btc: [] };
+  const byTrader = new Map<string, { ret: number; usd?: number; closedAt: Date }[]>();
+  for (const t of bt) (byTrader.get(t.trader) ?? byTrader.set(t.trader, []).get(t.trader)!).push({ ret: t.ret, usd: t.usd, closedAt: new Date(t.closedAt) });
+  const fromBacktest: Sample[] = bt.map((t) => {
+    const openedAt = new Date(t.openedAt);
+    const hl = t.source === "hyperliquid" && t.coin && t.side;
+    return {
+      ret: t.ret, openedAt, closedAt: new Date(t.closedAt), trader: t.trader,
+      f: {
+        ...(hl ? hlFeatures(t.coin!, t.side!) : { market: t.source === "hyperliquid" ? "hyperliquid" : "solana" }),
+        ...contextFeatures(ctx, openedAt, hl ? { coin: t.coin, side: t.side } : undefined),
+        ...traderFeatures(byTrader.get(t.trader) ?? [], t.usd, openedAt),
+      },
+    };
+  });
   // Wallet and Hyperliquid trades are in the backtest already; the feed adds what FOMO's traders did.
   const alerts = await db.copyAlert.findMany({
     where: { source: "fomo" },
     select: { userId: true, side: true, tokenAddress: true, chain: true, priceUsd: true, liquidityUsd: true, ageHours: true, receivedAt: true },
   });
-  const fromFeed = feedSamples(alerts, COST);
+  const fromFeed = feedSamples(alerts, COST).map((x) => ({ ...x, f: { ...x.f, ...contextFeatures(ctx, x.openedAt) } }));
   return { samples: withCommonFeatures([...fromBacktest, ...fromFeed]), backtest: fromBacktest.length, feed: fromFeed.length };
 }
 
@@ -136,10 +150,19 @@ export function tradeFeatures(base: Record<string, string>, trader: string, now:
   return { ...base, hour: sampleHour(now), day: sampleDay(now), trader: traders[trader] ?? "nieuw" };
 }
 
-/** Whether a new trade falls in a confirmed winning pattern (and in no losing one), with the features it was judged on. */
-export async function patternVerdict(base: Record<string, string>, trader: string, now: Date, stored?: StoredPatterns | null) {
+/**
+ * Whether a new trade falls in a confirmed winning pattern (and in no losing one), with the features it was judged on:
+ * its own, the market right now (1 Dec) and, when known, the trader's conviction and form.
+ */
+export async function patternVerdict(base: Record<string, string>, trader: string, now: Date, stored?: StoredPatterns | null,
+  extra: { coin?: string; side?: string; prior?: { ret: number; usd?: number; closedAt: Date }[]; usd?: number } = {}) {
   const p = stored === undefined ? await storedPatterns() : stored;
   const rules: Rules = p?.report.rules ?? { take: [], avoid: [] };
-  const f = tradeFeatures(base, trader, now, p?.traders ?? {});
+  const ctx = await loadContext().catch(() => null);
+  const f = {
+    ...tradeFeatures(base, trader, now, p?.traders ?? {}),
+    ...(ctx ? contextFeatures(ctx, now, extra.coin && extra.side ? { coin: extra.coin, side: extra.side } : undefined) : {}),
+    ...(extra.prior ? traderFeatures(extra.prior, extra.usd, now) : {}),
+  };
   return { ...matchRules(f, rules), f };
 }

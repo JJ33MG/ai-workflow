@@ -4,7 +4,7 @@
 // minutes: follow the good ones and feed their trades into the same paper strategies. All free sources.
 import { db, getSetting, setSetting } from "../db.js";
 import { KOLSCAN_WALLETS } from "../data/kolscanWallets.js";
-import { fetchHlFills, fetchHlLeaderboard, fetchHlMids } from "../integrations/hyperliquid.js";
+import { fetchHlFills, fetchHlFillsAll, fetchHlLeaderboard, fetchHlMids } from "../integrations/hyperliquid.js";
 import { readWallet, walletSwaps, type ReadWallet } from "../integrations/solana.js";
 import { COST, STAKE_EUR, decide, entryAt, exitAt, pnlEur } from "../lib/copytrade.js";
 import { type HlExec, hlExecFromEnv } from "../integrations/hyperliquidTrade.js";
@@ -27,10 +27,13 @@ const CREDITS_KEY = "copytrade.heliusCredits";
 export const HELIUS_BUDGET = 600_000;
 const HISTORY_SIGS = 120; // per wallet per check; wallets are checked in turns, oldest check first
 const POLL_SIGS = 15;
-const HL_HISTORY_DAYS = 60;
+const HL_HISTORY_DAYS = 90; // 1 Dec: longer history, every page of fills
+const HL_TRADERS = 50;
 
 export interface TraderRecord { id: string; address: string; handle: string; source: "kolscan" | "fomo" | "hyperliquid"; quality: Quality; good: boolean; veryGood: boolean; checkedAt: string; backtest?: BacktestTrade[] }
-export interface BacktestTrade { ret: number; openedAt: string; closedAt: string; trader: string; source: "wallet" | "hyperliquid"; coin?: string; side?: string }
+export interface BacktestTrade { ret: number; openedAt: string; closedAt: string; trader: string; source: "wallet" | "hyperliquid"; coin?: string; side?: string;
+  /** Hyperliquid (1 Dec): entry and exit price and the size in dollars, for the exit test and the trader's conviction. */
+  entry?: number; exit?: number; usd?: number }
 
 const veryGood = (q: Quality) => isGoodTrader(q) && q.winRate >= 0.55 && q.mean >= 0.05;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -72,18 +75,19 @@ export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: ty
   const log = deps.log ?? (async () => {});
   const result: { wallets?: number; goodWallets?: number; checked?: number; swaps?: number; closed?: number; hl?: number; goodHl?: number; credits?: number; errors: string[] } = { errors: [] };
   // Coin and side too (30 Nov): the pattern study looks at what kind of trade won or lost.
-  const toBacktest = (trades: (ClosedTrade & { coin?: string; mint?: string; side?: string })[], cost: number, trader: string, source: BacktestTrade["source"]): BacktestTrade[] =>
-    trades.map((t) => ({ ret: copyReturn(t.ret, cost), openedAt: t.openedAt.toISOString(), closedAt: t.closedAt.toISOString(), trader, source, coin: t.coin ?? t.mint, side: t.side }));
+  const toBacktest = (trades: (ClosedTrade & { coin?: string; mint?: string; side?: string; entry?: number; exit?: number; usd?: number })[], cost: number, trader: string, source: BacktestTrade["source"]): BacktestTrade[] =>
+    trades.map((t) => ({ ret: copyReturn(t.ret, cost), openedAt: t.openedAt.toISOString(), closedAt: t.closedAt.toISOString(), trader, source, coin: t.coin ?? t.mint, side: t.side,
+      ...(t.entry ? { entry: t.entry, exit: t.exit, usd: Math.round(t.usd ?? 0) } : {}) }));
 
   // Hyperliquid first (fast): consistent winners on the full leaderboard, judged by their own fills of the last 60 days.
   try {
-    const rows: HlRow[] = pickHlTraders(await fetchHlLeaderboard(deps.fetchImpl), 25);
+    const rows: HlRow[] = pickHlTraders(await fetchHlLeaderboard(deps.fetchImpl), HL_TRADERS);
     const records: TraderRecord[] = [];
     const since = new Date(now.getTime() - HL_HISTORY_DAYS * 86_400_000);
     for (const r of rows) {
       if (late()) { result.errors.push("tijd op: niet alle Hyperliquid-traders gecontroleerd"); break; }
       try {
-        const trades = pairHlFills(await fetchHlFills(r.address, since, deps.fetchImpl));
+        const trades = pairHlFills(await fetchHlFillsAll(r.address, since, deps.fetchImpl));
         const q = quality(trades, HL_COST);
         const handle = r.name ?? `hl ${short(r.address)}`;
         records.push({ id: `hl:${r.address}`, address: r.address, handle, source: "hyperliquid", quality: q, good: isGoodTrader(q), veryGood: veryGood(q), checkedAt: now.toISOString(),
@@ -238,7 +242,8 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date; hl?: 
       if (kind === "buy") {
         // The hl strategy copies every good trader; the pattern strategy only the trades in a confirmed winning pattern (30 Nov).
         stored ??= await storedPatterns();
-        const v = await patternVerdict(hlFeatures(f.coin, side), r.handle, now, stored);
+        const prior = (r.backtest ?? []).map((b) => ({ ret: b.ret, usd: b.usd, closedAt: new Date(b.closedAt) }));
+        const v = await patternVerdict(hlFeatures(f.coin, side), r.handle, now, stored, { coin: f.coin, side, prior, usd: f.px * f.sz });
         for (const strategy of v.take ? ["hl", "patterns"] : ["hl"]) {
           const open = await db.copyPosition.findFirst({ where: { strategy, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
           if (open) continue; // adding to a position: we copied the first open only

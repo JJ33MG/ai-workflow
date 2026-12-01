@@ -32,6 +32,7 @@ import { HELIUS_BUDGET, backtestSummary, creditsUsed, pollHl, pollWallets, sourc
 import { certaintyGroups } from "../lib/copytradeSources.js";
 import { chainFeatures, crowdOf, patternLabel } from "../lib/copytradePatterns.js";
 import { patternVerdict, runPatterns, storedPatterns } from "./copytradePatterns.js";
+import { refreshContext } from "./copytradeContext.js";
 import { hlLiveSummary } from "./copytradeHl.js";
 import { hlExecFromEnv } from "../integrations/hyperliquidTrade.js";
 import type { RugVerdict } from "../lib/copytradeSources.js";
@@ -591,6 +592,17 @@ export const copyTradeAgent: AgentDefinition = {
     sources_refresh: async (_p, ctx) => startRefresh((m) => ctx.log.info(m)),
     wallet_poll: async () => pollWallets(),
     hl_poll: async () => pollHl(),
+    // 1 Dec: BTC trend, market mood and funding for the coins the Hyperliquid traders trade most (free public data).
+    context: async (_p, ctx) => {
+      const bt = (await getSetting<{ trades: { coin?: string; source: string }[] }>("copytrade.backtest"))?.trades ?? [];
+      const count = new Map<string, number>();
+      for (const t of bt) if (t.source === "hyperliquid" && t.coin) count.set(t.coin, (count.get(t.coin) ?? 0) + 1);
+      for (const p of await db.copyPosition.findMany({ where: { chain: "hyperliquid", closedAt: null }, select: { tokenAddress: true } })) count.set(p.tokenAddress, 1e9);
+      const coins = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+      const r = await refreshContext({ coins, pauseMs: 300 });
+      if (r.errors.length) await ctx.log.warn(`Marktcontext: ${r.errors.slice(0, 4).join(" · ")}`, undefined, ctx.taskId);
+      return r;
+    },
     patterns: async (_p, ctx) => {
       const r = await runPatterns();
       await ctx.log.info(`Patronen bekeken: ${r.total} gesloten trades, ${r.take} winstregels, ${r.avoid} verliesregels${r.enough ? "" : " (nog te weinig trades voor regels)"}; nieuw: ${r.changes.new.length}, vervallen: ${r.changes.dropped.length}, terug: ${r.changes.back.length}`, r, ctx.taskId);
@@ -616,10 +628,11 @@ export const copyTradeAgent: AgentDefinition = {
     wallet_poll: "Elke 5 minuten de nieuwe trades van de goede wallets meenemen",
     patterns: "Twee keer per dag alle gesloten trades (winst én verlies) doorzoeken op patronen; alleen bevestigde winstpatronen worden gevolgd",
     hl_poll: "Elke 5 minuten de nieuwe trades van de goede Hyperliquid-traders meenemen (op papier)",
+    context: "Elk uur de markt rond de trades bijwerken: BTC-trend en onrust, de Fear & Greed-stemming en de funding per coin (gratis openbare data)",
     report: "Elke avond het rapport op Telegram: trades, resultaat per strategie, SOL, problemen en een inschatting",
     live_request: "Jou om akkoord vragen om live te handelen met echt geld (€2 per trade, harde grenzen)",
     live_stop: "Live handelen meteen stoppen (zelfde als /stoptrading)",
   },
   chatTasks: ["board", "report", "sources_refresh", "patterns", "live_request", "live_stop"],
-  maxAttempts: { patterns: 2, board: 3, mark: 2, report: 2, sources_refresh: 2, wallet_poll: 1, hl_poll: 1 },
+  maxAttempts: { context: 1, patterns: 2, board: 3, mark: 2, report: 2, sources_refresh: 2, wallet_poll: 1, hl_poll: 1 },
 };

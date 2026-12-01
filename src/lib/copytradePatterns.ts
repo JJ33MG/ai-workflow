@@ -18,6 +18,8 @@ export const EXPLAIN_ONLY = new Set(["hold"]);
 export const DIM_LABEL: Record<string, string> = {
   market: "markt", side: "richting", coin: "soort coin", liq: "liquiditeit", age: "leeftijd van de coin", crowd: "kopers tegelijk",
   runup: "al gestegen", hour: "tijdstip (Praag)", day: "dag", trader: "eerdere trades van de trader", hold: "hoe lang vastgehouden",
+  btc: "BTC de 24 uur ervoor", vol: "onrust in de markt", stemming: "stemming (Fear & Greed)", funding: "funding voor deze kant",
+  inzet: "inzet van de trader", vorm: "vorm van de trader",
 };
 const VALUE_LABEL: Record<string, string> = {
   "market=hyperliquid": "Hyperliquid", "market=solana": "Solana-coins", "market=evm": "coins op Ethereum/Base/BSC",
@@ -30,6 +32,12 @@ const VALUE_LABEL: Record<string, string> = {
   "hour=nacht": "'s nachts (0–6 u)", "hour=ochtend": "'s ochtends (6–12 u)", "hour=middag": "'s middags (12–18 u)", "hour=avond": "'s avonds (18–24 u)",
   "day=week": "op een weekdag", "day=weekend": "in het weekend",
   "trader=plus": "trader stond in de plus", "trader=min": "trader stond in de min", "trader=nieuw": "trader met minder dan 5 eerdere trades",
+  "btc=op": "BTC steeg (24 u)", "btc=af": "BTC daalde (24 u)", "btc=vlak": "BTC vlak (24 u)",
+  "vol=rustig": "rustige markt", "vol=normaal": "gewone markt", "vol=wild": "wilde markt",
+  "stemming=angst": "angst in de markt", "stemming=neutraal": "neutrale stemming", "stemming=hebzucht": "hebzucht in de markt",
+  "funding=betaalt": "deze kant betaalt funding", "funding=ontvangt": "deze kant krijgt funding", "funding=nul": "bijna geen funding",
+  "inzet=groot": "trader zet meer in dan normaal", "inzet=normaal": "gewone inzet van de trader", "inzet=klein": "trader zet minder in dan normaal",
+  "vorm=goed": "trader in goede vorm (laatste 10)", "vorm=gemiddeld": "trader in gewone vorm", "vorm=slecht": "trader in slechte vorm (laatste 10)",
   "hold=<10m": "verkocht binnen 10 minuten", "hold=10m-1u": "verkocht na 10 min–1 uur", "hold=1-24u": "verkocht na 1–24 uur", "hold=>1d": "langer dan een dag vastgehouden",
 };
 export const valueLabel = (k: string) => VALUE_LABEL[k] ?? k.replace("=", ": ");
@@ -331,4 +339,26 @@ export function trackRules(prev: RuleHistory, patterns: Judged[], at: string, pa
     history[key].paper = { n: rets.length, wins: rets.filter((r) => r > 0).length, eur: Math.round(rets.reduce((a, b) => a + b, 0) * 10 * 100) / 100 };
   }
   return { history, changes };
+}
+
+// ---------- the trader himself (Jarne, 1 Dec) ----------
+
+/**
+ * Conviction and form: is this stake bigger than the trader's usual one (median of his earlier trades), and did his
+ * last 10 closed trades before this moment mostly win? Only trades closed before `at` count: no peeking ahead.
+ */
+export function traderFeatures(prior: { ret: number; usd?: number; closedAt: Date }[], usd: number | undefined, at: Date): Record<string, string> {
+  const before = prior.filter((p) => p.closedAt.getTime() < at.getTime()).sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
+  const out: Record<string, string> = {};
+  const sizes = before.map((p) => p.usd).filter((x): x is number => typeof x === "number" && x > 0);
+  if (usd && sizes.length >= 5) {
+    const m = median(sizes);
+    out.inzet = usd > 2 * m ? "groot" : usd < 0.5 * m ? "klein" : "normaal";
+  }
+  const last = before.slice(-10);
+  if (last.length >= 5) {
+    const wr = last.filter((p) => p.ret > 0).length / last.length;
+    out.vorm = wr >= 0.6 ? "goed" : wr <= 0.4 ? "slecht" : "gemiddeld";
+  }
+  return out;
 }
