@@ -12,6 +12,7 @@ import { hlLiveClose, hlLiveOpen, hlRetryCloses } from "./copytradeHl.js";
 import { hlFeatures } from "../lib/copytradePatterns.js";
 import { type StoredPatterns, patternVerdict, storedPatterns } from "./copytradePatterns.js";
 import { exitPlan } from "./copytradeExits.js";
+import { politely } from "./copytradeContext.js";
 import { type ExitId, planExit } from "../lib/exitSim.js";
 import {
   HL_COST, copyReturn, isClose, isGoodTrader, isOpen, pairHlFills, pairSwaps, pickHlTraders, quality, sideOf,
@@ -89,7 +90,7 @@ export async function refreshSources(deps: { wallet?: ReadWallet; fetchImpl?: ty
     for (const r of rows) {
       if (late()) { result.errors.push("tijd op: niet alle Hyperliquid-traders gecontroleerd"); break; }
       try {
-        const trades = pairHlFills(await fetchHlFillsAll(r.address, since, deps.fetchImpl));
+        const trades = pairHlFills(await politely(() => fetchHlFillsAll(r.address, since, deps.fetchImpl)));
         const q = quality(trades, HL_COST);
         const handle = r.name ?? `hl ${short(r.address)}`;
         records.push({ id: `hl:${r.address}`, address: r.address, handle, source: "hyperliquid", quality: q, good: isGoodTrader(q), veryGood: veryGood(q), checkedAt: now.toISOString(),

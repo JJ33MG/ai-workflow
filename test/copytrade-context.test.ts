@@ -40,3 +40,21 @@ describe("copy-trade market context", () => {
     expect(ctx.funding!.SOL.length).toBe(1);
   });
 });
+
+describe("copy-trade market context: polite to Hyperliquid (1 Dec)", () => {
+  it("skips builder markets (names with a colon) and waits and retries once when Hyperliquid says too many requests", async () => {
+    settings.clear();
+    let first = true;
+    const calls: string[] = [];
+    const base = fakeFetch(calls);
+    const f = (async (url: string, init?: { body?: string }) => {
+      const body = init?.body ? JSON.parse(init.body) : null;
+      if (body?.type === "fundingHistory" && body.coin === "ETH" && first) { first = false; return new Response("", { status: 429 }); }
+      return base(url, init);
+    }) as unknown as typeof fetch;
+    const r = await refreshContext({ fetchImpl: f, now, coins: ["ETH", "xyz:MSTR", "para:PAPER"], retryMs: 1 });
+    expect(r.errors).toEqual([]);
+    expect(r.coins).toBe(1);
+    expect(calls.filter((c) => c.startsWith("fundingHistory"))).toEqual(["fundingHistory:ETH"]);
+  });
+});

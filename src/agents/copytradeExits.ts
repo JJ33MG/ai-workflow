@@ -11,6 +11,7 @@ import { EXIT_IDS, type ExitId, type ExitRow, type ExitStat, chooseExit, simulat
 import type { Candle } from "../lib/marketContext.js";
 import type { BacktestTrade } from "./copytradeSources.js";
 import { buildSamples, storedPatterns } from "./copytradePatterns.js";
+import { mainCoin, politely } from "./copytradeContext.js";
 
 const KEY = "copytrade.exits";
 const MAX_COINS = 30;
@@ -28,13 +29,13 @@ export async function exitPlan(): Promise<ExitStudy | null> {
   return getSetting<ExitStudy>(KEY);
 }
 
-export async function runExitStudy(deps: { fetchImpl?: typeof fetch; now?: Date; samples?: Awaited<ReturnType<typeof buildSamples>> } = {}) {
+export async function runExitStudy(deps: { fetchImpl?: typeof fetch; now?: Date; samples?: Awaited<ReturnType<typeof buildSamples>>; pauseMs?: number } = {}) {
   const now = deps.now ?? new Date();
   const bt = ((await getSetting<{ trades: BacktestTrade[] }>("copytrade.backtest"))?.trades ?? [])
     .filter((t) => t.source === "hyperliquid" && t.coin && t.side && t.entry && t.exit);
   const count = new Map<string, number>();
   for (const t of bt) count.set(t.coin!, (count.get(t.coin!) ?? 0) + 1);
-  const coins = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, MAX_COINS).map(([c]) => c);
+  const coins = [...count.entries()].filter(([c]) => mainCoin(c)).sort((a, b) => b[1] - a[1]).slice(0, MAX_COINS).map(([c]) => c);
   const candles = new Map<string, Candle[]>();
   const errors: string[] = [];
   for (const coin of coins) {
@@ -42,7 +43,8 @@ export async function runExitStudy(deps: { fetchImpl?: typeof fetch; now?: Date;
     const start = new Date(Math.min(...mine.map((t) => Date.parse(t.openedAt))) - 3600_000);
     const end = new Date(Math.min(now.getTime(), Math.max(...mine.map((t) => Date.parse(t.closedAt))) + 96 * 3600_000));
     try {
-      candles.set(coin, await fetchHlCandles(coin, start, end, "1h", deps.fetchImpl));
+      candles.set(coin, await politely(() => fetchHlCandles(coin, start, end, "1h", deps.fetchImpl)));
+      if (deps.pauseMs) await new Promise((r) => setTimeout(r, deps.pauseMs));
     } catch (e) {
       errors.push(`${coin}: ${(e as Error).message.slice(0, 80)}`);
     }

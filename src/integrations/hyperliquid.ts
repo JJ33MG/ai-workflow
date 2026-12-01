@@ -50,6 +50,7 @@ export async function fetchHlFillsAll(address: string, since: Date, fetchImpl: t
     const page = await fetchHlFills(address, new Date(from), fetchImpl);
     out.push(...page);
     if (page.length < 2000) break;
+    await new Promise((r) => setTimeout(r, 500)); // Hyperliquid limits requests per minute
     from = Math.max(...page.map((f) => f.time.getTime())) + 1;
   }
   const seen = new Set<string>();

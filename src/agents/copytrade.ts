@@ -598,7 +598,7 @@ export const copyTradeAgent: AgentDefinition = {
     hl_poll: async () => pollHl(),
     // 1 Dec: which way of selling the patterns strategy uses, tested on the backtest trades every morning.
     exits: async (_p, ctx) => {
-      const r = await runExitStudy();
+      const r = await runExitStudy({ pauseMs: 700 });
       await ctx.log.info(`Verkoopmanieren getest op ${r.trades} backtest-trades (${r.coins} coins): de patronen-strategie gebruikt nu "${EXITS[r.plan].label}" (op basis van ${r.basis === "patronen" ? "de trades in de winstpatronen" : "alle trades"})${r.errors.length ? `; problemen: ${r.errors.slice(0, 3).join(" · ")}` : ""}`, r, ctx.taskId);
       return r;
     },
@@ -609,7 +609,7 @@ export const copyTradeAgent: AgentDefinition = {
       for (const t of bt) if (t.source === "hyperliquid" && t.coin) count.set(t.coin, (count.get(t.coin) ?? 0) + 1);
       for (const p of await db.copyPosition.findMany({ where: { chain: "hyperliquid", closedAt: null }, select: { tokenAddress: true } })) count.set(p.tokenAddress, 1e9);
       const coins = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
-      const r = await refreshContext({ coins, pauseMs: 300 });
+      const r = await refreshContext({ coins, pauseMs: 700 });
       if (r.errors.length) await ctx.log.warn(`Marktcontext: ${r.errors.slice(0, 4).join(" · ")}`, undefined, ctx.taskId);
       return r;
     },

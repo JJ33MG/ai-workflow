@@ -25,11 +25,26 @@ export async function loadContext(): Promise<StoredContext | null> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function refreshContext(deps: { fetchImpl?: typeof fetch; now?: Date; coins: string[]; pauseMs?: number }) {
+/** Builder markets on Hyperliquid ("xyz:MSTR", "para:PAPER") have no public funding history: left out. */
+export const mainCoin = (coin: string) => !coin.includes(":");
+
+/** One Hyperliquid call, retried after a pause when it says too many requests (HTTP 429). */
+export async function politely<T>(call: () => Promise<T>, retryMs = 2500, tries = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await call();
+    } catch (e) {
+      if (i >= tries || !/te veel aanvragen|429/.test((e as Error).message)) throw e;
+      await sleep(retryMs * i);
+    }
+  }
+}
+
+export async function refreshContext(deps: { fetchImpl?: typeof fetch; now?: Date; coins: string[]; pauseMs?: number; retryMs?: number }) {
   const now = deps.now ?? new Date();
   const prev = await getSetting<StoredContext>(KEY);
   const errors: string[] = [];
-  const btc = await fetchHlCandles("BTC", new Date(now.getTime() - CONTEXT_DAYS * 86_400_000), now, "1h", deps.fetchImpl).catch((e: Error) => {
+  const btc = await politely(() => fetchHlCandles("BTC", new Date(now.getTime() - CONTEXT_DAYS * 86_400_000), now, "1h", deps.fetchImpl), deps.retryMs).catch((e: Error) => {
     errors.push(`BTC: ${e.message}`);
     return prev?.btc ?? [];
   });
@@ -39,12 +54,13 @@ export async function refreshContext(deps: { fetchImpl?: typeof fetch; now?: Dat
   });
   const oldest = now.getTime() - FUNDING_DAYS * 86_400_000;
   const funding: Record<string, FundingPoint[]> = { ...(prev?.funding ?? {}) };
-  for (const coin of deps.coins.slice(0, CONTEXT_COINS)) {
+  for (const coin of deps.coins.filter(mainCoin).slice(0, CONTEXT_COINS)) {
     const have = funding[coin] ?? [];
     let from = Math.max(oldest, (have.at(-1)?.t ?? 0) + 1);
     try {
       for (let i = 0; i < FUNDING_PAGES && from < now.getTime(); i++) {
-        const page = await fetchHlFunding(coin, new Date(from), deps.fetchImpl);
+        const at = from;
+        const page = await politely(() => fetchHlFunding(coin, new Date(at), deps.fetchImpl), deps.retryMs);
         have.push(...page.filter((p) => p.t >= from));
         if (page.length < 500) break;
         from = page.at(-1)!.t + 1;
