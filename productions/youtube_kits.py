@@ -1,0 +1,18 @@
+"""Puts each video's YouTube kit (thumbnail, title, description, tags) into the Brain's video library. Run: python3 youtube_kits.py"""
+import json, os, urllib.request
+B = "https://ai-workflow-production-4c95.up.railway.app"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+def call(path, data=None, ctype="application/json"):
+    req = urllib.request.Request(B + path, data=data, headers={"Content-Type": ctype} if data is not None else {}, method="POST" if data is not None else "GET")
+    with urllib.request.urlopen(req, timeout=120) as r: return json.load(r)
+
+lib = call("/api/videos/library")
+for kit in json.load(open(os.path.join(HERE, "youtube_kits.json"))):
+    v = next((x for x in lib if x["title"].startswith(kit["match"])), None)
+    if not v: print("niet gevonden:", kit["match"]); continue
+    body = {k: kit[k] for k in ("ytTitle", "ytDescription", "ytTags")}
+    if kit.get("thumb"):
+        body["thumbUrl"] = call("/api/videos/thumb", open(os.path.join(HERE, kit["thumb"]), "rb").read(), "image/jpeg")["url"]
+    body["videoUrl"] = v["videoUrl"]
+    print(kit["match"], call("/api/videos/library/kit", json.dumps(body).encode()))

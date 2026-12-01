@@ -19,6 +19,7 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 - Approvals are visual (Jarne, 30 Nov): everything he must approve must be visible on Telegram itself: the product photo, the post's photo, the finished video (playable, with sound), or else a picture card that `requestApproval` draws. Never ask him to approve a plan or script as if it were the finished thing.
 - Social posts (Jarne, 27 Nov): every post for every platform, also once automated, is first sent to Jarne on Telegram with the finished video or image itself, the caption and the platforms, and goes online only after his Approve tap. Never post without that approval. Every video has sound (royalty-free music, e.g. Mixkit, or a trending in-app sound); never post a silent video.
 - Chat tools (`src/chat.ts`) may only start jobs listed in an agent's `chatTasks`. Never add a job that spends money there.
+- YouTube (Jarne, 1 Dec): every finished video goes into the video library (`/api/videos/library`) with its upload kit: thumbnail for long videos, YouTube title, description (with sources for The Black Box Files) and tags (`productions/youtube_kits.json` + `productions/youtube_kits.py`). Jarne uploads from the dashboard's Video's page.
 - Dashboard frontend (`src/dashboard/`) is plain ES modules with no build step. Insert server text with `h()` (text nodes), never `innerHTML`.
 
 ## Checks
