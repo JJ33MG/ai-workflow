@@ -234,3 +234,13 @@ export function mergePrintAreas(old: PrintArea[], fresh: PrintArea[]): PrintArea
   }
   return out;
 }
+
+const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The version of a design that is live on Etsy now: the row itself, else a live row with the same print or title (Printify first). */
+export function liveTwin<T extends { id: string; title: string; designSvg: string; status: string; etsyListingId: string | null; supplier: string }>(row: T, rows: T[]): T | null {
+  const live = (r: T) => r.status === "active" && Boolean(r.etsyListingId);
+  if (live(row)) return row;
+  const twins = rows.filter((r) => r.id !== row.id && live(r) && ((row.designSvg && r.designSvg === row.designSvg) || sameTitle(r.title, row.title)));
+  return twins.find((r) => r.supplier === "printify") ?? twins[0] ?? null;
+}

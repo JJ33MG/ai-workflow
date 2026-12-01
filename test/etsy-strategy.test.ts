@@ -166,3 +166,24 @@ describe("mergePrintAreas: the new print on the old product's variants", () => {
     expect(mergePrintAreas([], fresh)).toBeNull();
   });
 });
+
+import { liveTwin } from "../src/lib/etsyStrategy.js";
+
+describe("liveTwin: the version of a design that is on Etsy now", () => {
+  const row = (id: string, o: Partial<{ title: string; designSvg: string; status: string; etsyListingId: string | null; supplier: string }>) => ({
+    id, title: "Merry Woofmas Christmas Sweatshirt, Cute Puppy", designSvg: "<svg>a</svg>", status: "active", etsyListingId: "1", supplier: "printify", ...o,
+  });
+  const pick = row("old", { status: "ended", etsyListingId: null, supplier: "printful" });
+  it("is the design itself when that one is live", () => {
+    const self = row("self", {});
+    expect(liveTwin(self, [self])?.id).toBe("self");
+  });
+  it("finds the live listing with the same print or the same title", () => {
+    expect(liveTwin(pick, [pick, row("svg", { title: "Other title" })])?.id).toBe("svg");
+    expect(liveTwin(pick, [pick, row("title", { designSvg: "<svg>b</svg>" })])?.id).toBe("title");
+  });
+  it("prefers a Printify listing, and ignores listings that are not live", () => {
+    expect(liveTwin(pick, [row("pf", { supplier: "printful", etsyListingId: "2" }), row("py", { etsyListingId: "3" })])?.id).toBe("py");
+    expect(liveTwin(pick, [row("draft", { status: "uploaded", etsyListingId: null })])).toBeNull();
+  });
+});

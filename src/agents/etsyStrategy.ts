@@ -24,6 +24,7 @@ import {
   launchPrice,
   launchVariantPrices,
   leadPhotos,
+  liveTwin,
   mergePrintAreas,
   redoMode,
   type LaunchPrice,
@@ -453,12 +454,14 @@ async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }
     await db.listing.update({ where: { id: row.id }, data: { status: "removed", printifyProductId: null, error: "niet meer bij de 12 beste ontwerpen" } });
   }
   if (!ids.length) return { made: 0 };
-  const open = await db.approval.findMany({ where: { kind: "printify_redo", status: "pending" }, select: { payload: true } });
-  if (open.some((a) => ((a.payload as { redo?: RedoItem[] } | null)?.redo ?? []).some((x) => ids.includes(x.newId)))) return { made: ids.length, note: "wacht al op Jarne" };
   const items = await redoItems(best.filter((r) => done[r.id]).map((r) => ({ oldId: r.id, newId: done[r.id] })));
   if (!items.length) return { made: 0 };
   // The earlier card said the old versions stay next to the new ones (Jarne, 1 Dec: that doubles the prints); this one replaces it.
+  // A new redo card replaces one still waiting for the same designs.
   await db.approval.updateMany({ where: { kind: "printify_publish", status: "pending", title: { contains: "beste ontwerpen opnieuw" } }, data: { status: "rejected", decidedAt: new Date() } });
+  for (const a of await db.approval.findMany({ where: { kind: "printify_redo", status: "pending" }, select: { id: true, payload: true } })) {
+    if (((a.payload as { redo?: RedoItem[] } | null)?.redo ?? []).some((x) => ids.includes(x.newId))) await db.approval.update({ where: { id: a.id }, data: { status: "rejected", decidedAt: new Date() } });
+  }
   const photos: { url: string; caption: string }[] = [];
   for (const [i, it] of items.entries()) {
     if (it.oldPhoto && it.mode !== "new") photos.push({ url: it.oldPhoto, caption: `${i + 1}. nu live · ${it.title.slice(0, 70)}` });
@@ -478,12 +481,14 @@ async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }
       items.map((x, i) => `${i + 1}. ${x.title.slice(0, 70)} · ${MODE_NL[x.mode]}`).join("\n"),
     payload: { redo: items, photos },
   });
-  await log.info(`${items.length} beste ontwerpen opnieuw gemaakt; voorstel om de live listings te vervangen naar Jarne\n${items.map((x) => `${x.title.slice(0, 60)}: ${x.mode}`).join("\n")}`, undefined, taskId);
+  await log.info(`${items.length} beste ontwerpen opnieuw gemaakt; voorstel om de live listings te vervangen naar Jarne\n${items.map((x) => `${x.title.slice(0, 60)}: ${x.mode}${x.etsyListingId ? ` (Etsy ${x.etsyListingId})` : ""}`).join("\n")}`, undefined, taskId);
   return { made: items.length };
 }
 
 interface RedoItem {
   oldId: string;
+  /** The live Etsy listing it replaces, if any. */
+  etsyListingId?: string | null;
   newId: string;
   mode: RedoMode;
   title: string;
@@ -500,10 +505,15 @@ const MODE_NL: Record<RedoMode, string> = {
 /** Per design: how the new print takes the place of the version on Etsy, with the photo of now and of the new one. */
 async function redoItems(pairs: { oldId: string; newId: string }[]): Promise<RedoItem[]> {
   const shop = await shopId();
-  const rows = new Map((await db.listing.findMany({ where: { id: { in: pairs.flatMap((p) => [p.oldId, p.newId]) } } })).map((r) => [r.id, r]));
+  const newIds = new Set(pairs.map((p) => p.newId));
+  const all = await db.listing.findMany({ where: { status: { not: "removed" } } });
+  const rows = new Map(all.map((r) => [r.id, r]));
+  // The live listing of each design, which can be another row than the design the pick chose (an older upload, Printify vs Printful).
+  const others = all.filter((r) => !newIds.has(r.id));
   const out: RedoItem[] = [];
   for (const p of pairs) {
-    const old = rows.get(p.oldId);
+    const pick = rows.get(p.oldId);
+    const old = pick ? (liveTwin(pick, others) ?? pick) : undefined;
     const fresh = rows.get(p.newId);
     if (!old || !fresh?.printifyProductId || fresh.status !== "uploaded") continue;
     const live = old.status === "active" && Boolean(old.etsyListingId);
@@ -516,6 +526,7 @@ async function redoItems(pairs: { oldId: string; newId: string }[]): Promise<Red
     const lead = b ? leadPhotos(b.images) : { lifestyle: fresh.imageUrl, flat: null };
     out.push({
       oldId: old.id,
+      etsyListingId: old.status === "active" ? old.etsyListingId : null,
       newId: fresh.id,
       mode: redoMode({ live, printify: oldIsPrintify }, same),
       title: old.title,
