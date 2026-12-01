@@ -2174,3 +2174,14 @@ h1 {
   padding: 8px;
   margin: 6px 0;
 }
+.inv-list { display: grid; gap: 12px; }
+.inv-pick { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); min-width: 0; }
+.inv-pick p { margin: 6px 0 0; font-size: 13px; }
+.inv-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.inv-score { margin-left: auto; font-weight: 700; }
+.inv-bar { height: 6px; border-radius: 3px; background: var(--border); margin-top: 6px; overflow: hidden; }
+.inv-bar span { display: block; height: 100%; background: #3f8f5a; }
+.inv-ok { color: #2f7a4a; }
+.inv-risk { color: #b0472f; }
+.inv-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.inv-input { min-width: 0; flex: 1 1 140px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; }

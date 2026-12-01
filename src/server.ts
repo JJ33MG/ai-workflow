@@ -14,6 +14,7 @@ import { config } from "./config.js";
 import { setPlanStatus } from "./brain.js";
 import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
+import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
@@ -290,6 +291,32 @@ app.post("/api/videos/library/kit", requireAdmin, async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }
+});
+// The investment radar (Jarne, 1 Dec): the weekly picks, his plan and holdings, and how to split a deposit.
+app.get("/api/invest", requireAdmin, async (_req, res) => {
+  res.json({ radar: await loadRadar(), book: await loadBook() });
+});
+app.post("/api/invest/holdings", requireAdmin, async (req, res) => {
+  const b = req.body as { ticker?: string; name?: string; valueEur?: number; core?: boolean };
+  const ticker = String(b.ticker ?? "").trim().toUpperCase().slice(0, 20);
+  const valueEur = Number(b.valueEur);
+  if (!ticker || !Number.isFinite(valueEur) || valueEur < 0) { res.status(400).json({ error: "ticker en bedrag (€) zijn verplicht" }); return; }
+  const book = await loadBook();
+  book.holdings = [...book.holdings.filter((h) => h.ticker !== ticker), { ticker, name: String(b.name ?? "").slice(0, 80) || undefined, valueEur: Math.round(valueEur), core: Boolean(b.core) }];
+  await saveBook(book);
+  res.json(book);
+});
+app.delete("/api/invest/holdings", requireAdmin, async (req, res) => {
+  const ticker = String((req.body as { ticker?: string } | undefined)?.ticker ?? req.query.ticker ?? "").toUpperCase();
+  const book = await loadBook();
+  book.holdings = book.holdings.filter((h) => h.ticker !== ticker);
+  await saveBook(book);
+  res.json(book);
+});
+app.post("/api/invest/deposit", requireAdmin, async (req, res) => {
+  const amount = Number((req.body as { amount?: number }).amount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000) { res.status(400).json({ error: "een bedrag in euro" }); return; }
+  res.json(await depositPlan(amount));
 });
 // The video library (30 Nov): every video made, kept without approval, ready for when posting starts.
 app.get("/api/videos/library", requireAdmin, async (_req, res) => {

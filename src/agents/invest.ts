@@ -1,0 +1,226 @@
+// The investment radar (Jarne, 1 Dec). Every week it scans the listed US companies (official SEC numbers: revenue,
+// profit, shares, insider purchases) and about 85 large European ones (Yahoo), adds the price trend, and scores where
+// several signals point the same way at once. The top companies come with a plain explanation and their risks. It
+// keeps Jarne's plan and holdings and splits any deposit by that plan. It never buys anything and gives no advice:
+// Jarne decides and buys himself at his broker.
+import { z } from "zod";
+import { config } from "../config.js";
+import { getSetting, setSetting } from "../db.js";
+import { EU_UNIVERSE } from "../data/euUniverse.js";
+import { form4Buys, secDocument, secFilings, secFrame, secTickers, yahooChart, yahooFundamentals } from "../integrations/marketData.js";
+import { askJson } from "../lib/claude.js";
+import {
+  type Candidate, DEFAULT_PLAN, type Holding, type Plan, REVENUE_TAGS, type Scored,
+  annualFundamentals, filedQuarters, fundamentals, momentum, planDeposit, prefilter, scoreCandidate,
+} from "../lib/radar.js";
+import { notify } from "../lib/telegram.js";
+import type { AgentDefinition, TaskContext } from "./types.js";
+
+const ID = "invest";
+const RADAR_KEY = "invest.radar";
+const BOOK_KEY = "invest.book";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export interface Pick extends Scored { explain?: string; symbol: string }
+export interface Radar { at: string; us: Pick[]; eu: Pick[]; scanned: { us: number; usPriced: number; eu: number }; errors: string[] }
+export interface Book { plan: Plan; holdings: Holding[] }
+
+export const loadRadar = () => getSetting<Radar>(RADAR_KEY);
+export async function loadBook(): Promise<Book> {
+  return (await getSetting<Book>(BOOK_KEY)) ?? { plan: DEFAULT_PLAN, holdings: [] };
+}
+export async function saveBook(b: Book) {
+  await setSetting(BOOK_KEY, b);
+}
+
+/** Checks every free source from the server (the sandbox where Claude works cannot reach them). */
+async function probe(_p: Record<string, unknown>, { log, taskId }: TaskContext) {
+  const out: string[] = [];
+  const t = async (name: string, f: () => Promise<string>) => {
+    try { out.push(`✓ ${name}: ${await f()}`); } catch (e) { out.push(`✗ ${name}: ${(e as Error).message.slice(0, 140)}`); }
+  };
+  await t("SEC tickerlijst", async () => `${(await secTickers()).length} bedrijven`);
+  const q = filedQuarters(new Date(), 1)[0];
+  await t(`SEC omzet ${q}`, async () => `${(await secFrame("us-gaap", "RevenueFromContractWithCustomerExcludingAssessedTax", "USD", q)).size} bedrijven`);
+  await t("SEC filings Apple", async () => `${(await secFilings(320193)).length} filings`);
+  await t("Yahoo koers AAPL", async () => `${(await yahooChart("AAPL", "1y"))?.close.length ?? 0} dagen`);
+  await t("Yahoo koers RHM.DE", async () => `${(await yahooChart("RHM.DE", "1y"))?.close.length ?? 0} dagen`);
+  await t("Yahoo cijfers RHM.DE", async () => JSON.stringify(Object.fromEntries(Object.entries(await yahooFundamentals("RHM.DE", ["annualTotalRevenue", "annualNetIncome"])).map(([k, v]) => [k, v.length]))));
+  await log.info(`Beleggingsradar: bronnen getest\n${out.join("\n")}`, undefined, taskId);
+  return { results: out };
+}
+
+/** Last 90 days of open-market purchases by insiders, in dollars (at most 15 Form 4 filings read). */
+async function insiderBuys(cik: number): Promise<number> {
+  const since = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10);
+  const f4 = (await secFilings(cik)).filter((f) => f.form === "4" && f.date >= since).slice(0, 15);
+  let usd = 0;
+  for (const f of f4) {
+    usd += form4Buys(await secDocument(cik, f.accession, f.doc).catch(() => ""));
+    await sleep(150);
+  }
+  return usd;
+}
+
+const Explain = z.object({ items: z.array(z.object({ symbol: z.string(), explain: z.string() })) });
+
+async function explainPicks(picks: Pick[]): Promise<Map<string, string>> {
+  if (!picks.length) return new Map();
+  const facts = picks.map((p) => `${p.symbol} (${p.name}, ${p.region}): score ${p.score}. Signalen: ${p.reasons.join("; ") || "geen"}. Risico's: ${p.risks.join("; ") || "geen genoemd"}.`).join("\n");
+  const r = await askJson({
+    agentId: ID,
+    purpose: "beleggingsradar uitleggen",
+    model: config.models.cheap,
+    effort: "low",
+    maxTokens: 3000,
+    system:
+      "Je schrijft voor Jarne (Nederlands, eenvoudig) per bedrijf 2 korte zinnen: wat het bedrijf doet en waarom het nu op de radar staat, " +
+      "en 1 zin met het grootste risico. Gebruik alleen de gegeven cijfers en algemeen bekende feiten over wat het bedrijf doet; verzin geen " +
+      "nieuws, koersdoelen of voorspellingen. Geen koopadvies: zeg nooit 'kopen' of 'verkopen'.",
+    prompt: facts,
+    schema: Explain,
+  });
+  return new Map(r.items.map((x) => [x.symbol, x.explain]));
+}
+
+/** The weekly scan: US companies from SEC numbers, European ones from Yahoo, prices and trend for both. */
+export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskContext) {
+  const now = new Date();
+  const errors: string[] = [];
+  // 1. US: revenue and net income per quarter for every company, a few calls per period (SEC frames).
+  const tickers = (await secTickers()).filter((t) => /nyse|nasdaq/i.test(t.exchange));
+  const byCik = new Map<number, (typeof tickers)[number]>();
+  for (const t of tickers) if (!byCik.has(t.cik)) byCik.set(t.cik, t);
+  const quarters = filedQuarters(now, 9);
+  const rev = new Map<number, (number | null)[]>();
+  const ni = new Map<number, (number | null)[]>();
+  for (const [qi, q] of quarters.entries()) {
+    for (const tag of REVENUE_TAGS) {
+      const frame = await secFrame("us-gaap", tag, "USD", q).catch((e: Error) => { errors.push(e.message); return new Map(); });
+      for (const [cik, pt] of frame) {
+        const row = rev.get(cik) ?? Array(quarters.length).fill(null);
+        if (row[qi] == null) row[qi] = pt.val;
+        rev.set(cik, row);
+      }
+      await sleep(150);
+    }
+    const nf = await secFrame("us-gaap", "NetIncomeLoss", "USD", q).catch((e: Error) => { errors.push(e.message); return new Map(); });
+    for (const [cik, pt] of nf) {
+      const row = ni.get(cik) ?? Array(quarters.length).fill(null);
+      row[qi] = pt.val;
+      ni.set(cik, row);
+    }
+    await sleep(150);
+  }
+  // Shares outstanding (for the market value): the newest instant frame that exists.
+  let shares = new Map<number, { val: number }>();
+  for (const q of quarters.slice(0, 3)) {
+    shares = await secFrame("dei", "EntityCommonStockSharesOutstanding", "shares", `${q}I`).catch(() => new Map());
+    if (shares.size > 500) break;
+  }
+  const us: Candidate[] = [];
+  for (const [cik, r] of rev) {
+    const t = byCik.get(cik);
+    if (!t) continue;
+    const f = fundamentals(r, ni.get(cik) ?? []);
+    const c = { ticker: t.ticker, name: t.name, region: "VS" as const, f, m: null, marketCap: null, cik } as Candidate & { cik: number };
+    if (prefilter(c)) us.push(c);
+  }
+  // 2. Prices for the strongest growers (most of the score), politely.
+  us.sort((a, b) => (b.f!.growth ?? 0) - (a.f!.growth ?? 0));
+  const priced: (Candidate & { cik: number })[] = [];
+  for (const c of us.slice(0, 260) as (Candidate & { cik: number })[]) {
+    const s = await yahooChart(c.ticker.replace(/\./g, "-"), "2y").catch(() => null);
+    if (s) {
+      c.m = momentum(s);
+      const sh = shares.get(c.cik)?.val;
+      c.marketCap = sh && c.m ? sh * c.m.price : null;
+      priced.push(c);
+    }
+    await sleep(250);
+  }
+  // 3. Insider purchases for the 30 best before the final ranking.
+  const first = priced.map(scoreCandidate).sort((a, b) => b.score - a.score).slice(0, 30);
+  for (const s of first) {
+    const c = priced.find((x) => x.ticker === s.ticker)!;
+    c.insiderBuysUsd = await insiderBuys(c.cik).catch(() => undefined);
+  }
+  const usTop: Pick[] = first.map((s) => scoreCandidate(priced.find((x) => x.ticker === s.ticker)!)).sort((a, b) => b.score - a.score).slice(0, 15)
+    .map((s) => ({ ...s, symbol: s.ticker }));
+  // 4. Europe: annual numbers and the trend from Yahoo.
+  const eu: Pick[] = [];
+  for (const e of EU_UNIVERSE) {
+    try {
+      const s = await yahooChart(e.symbol, "2y");
+      const fund = await yahooFundamentals(e.symbol, ["annualTotalRevenue", "annualNetIncome", "annualOrdinarySharesNumber"]).catch(() => ({} as Record<string, { value: number }[]>));
+      const f = annualFundamentals((fund.annualTotalRevenue ?? []).map((x) => x.value), (fund.annualNetIncome ?? []).map((x) => x.value));
+      const m = s ? momentum(s) : null;
+      const sh = fund.annualOrdinarySharesNumber?.at(-1)?.value;
+      // Market value in the listing currency; revenue is in the reporting currency: only used when they agree (same order).
+      const marketCap = sh && m ? sh * m.price : null;
+      const sc = scoreCandidate({ ticker: e.symbol, name: `${e.name} (${e.sector})`, region: "Europa", f, m, marketCap });
+      eu.push({ ...sc, symbol: e.symbol, ...(f ? {} : { risks: [...sc.risks, "geen jaarcijfers gevonden: alleen de koers telt"] }) });
+    } catch (err) {
+      errors.push(`${e.symbol}: ${(err as Error).message.slice(0, 80)}`);
+    }
+    await sleep(300);
+  }
+  eu.sort((a, b) => b.score - a.score);
+  const euTop = eu.slice(0, 10);
+  // 5. A plain explanation for the top companies (one cheap call).
+  const explained = await explainPicks([...usTop.slice(0, 10), ...euTop.slice(0, 5)]).catch((e: Error) => { errors.push(`uitleg: ${e.message.slice(0, 100)}`); return new Map<string, string>(); });
+  for (const p of [...usTop, ...euTop]) p.explain = explained.get(p.symbol);
+  const radar: Radar = { at: now.toISOString(), us: usTop, eu: euTop, scanned: { us: us.length, usPriced: priced.length, eu: eu.length }, errors: errors.slice(0, 20) };
+  await setSetting(RADAR_KEY, radar);
+  const line = (p: Pick, i: number) => `${i + 1}. ${p.name.slice(0, 40)} (${p.symbol}) · score ${p.score}\n   ${p.reasons.slice(0, 2).join("; ")}${p.risks[0] ? `\n   risico: ${p.risks[0]}` : ""}`;
+  const msg = `📡 Beleggingsradar van deze week\n${radar.scanned.us} groeiende Amerikaanse bedrijven bekeken (${radar.scanned.usPriced} met koers) en ${radar.scanned.eu} Europese.\n\n🇺🇸 Top 5\n${usTop.slice(0, 5).map(line).join("\n")}\n\n🇪🇺 Top 5\n${euTop.slice(0, 5).map(line).join("\n")}\n\nAlles en de uitleg: dashboard → Beleggen. Geen advies: jij beslist.`;
+  await notify(msg).catch(() => undefined);
+  await log.info(`Beleggingsradar: ${us.length} VS-groeiers, ${priced.length} met koers, ${eu.length} Europees; top VS ${usTop.slice(0, 3).map((p) => p.symbol).join(", ")}; top EU ${euTop.slice(0, 3).map((p) => p.symbol).join(", ")}${errors.length ? `; problemen: ${errors.slice(0, 3).join(" · ")}` : ""}`, undefined, taskId);
+  return { us: us.length, priced: priced.length, eu: eu.length, errors: errors.length };
+}
+
+/** Every weekday: has something changed for what Jarne holds? A big fall, or the trend broken. */
+async function alerts(_p: Record<string, unknown>, { log, taskId }: TaskContext) {
+  const book = await loadBook();
+  const radar = await loadRadar();
+  const notes: string[] = [];
+  for (const h of book.holdings.filter((x) => !x.core)) {
+    const s = await yahooChart(h.ticker, "1y").catch(() => null);
+    const m = s ? momentum(s) : null;
+    if (!m) continue;
+    if (m.fromHigh < -0.2) notes.push(`${h.name ?? h.ticker}: ${Math.round(m.fromHigh * 100)}% onder de top van het jaar. Kijk of het verhaal nog klopt.`);
+    if (m.aboveMa200 === false) notes.push(`${h.name ?? h.ticker}: koers onder het gemiddelde van 200 dagen (de trend is gebroken).`);
+    const now = [...(radar?.us ?? []), ...(radar?.eu ?? [])].find((p) => p.symbol === h.ticker);
+    if (now && now.score < 35) notes.push(`${h.name ?? h.ticker}: radarscore nu ${now.score}: ${now.risks[0] ?? "de signalen zijn zwakker"}.`);
+    await sleep(300);
+  }
+  if (notes.length) await notify(`📡 Beleggingsradar: let op\n${notes.join("\n")}\n\nGeen advies: jij beslist.`).catch(() => undefined);
+  await log.info(`Beleggingsradar: ${book.holdings.length} posities gecontroleerd, ${notes.length} melding(en)`, undefined, taskId);
+  return { notes: notes.length };
+}
+
+export async function depositPlan(amount: number) {
+  const book = await loadBook();
+  const radar = await loadRadar();
+  const picks = [...(radar?.us ?? []), ...(radar?.eu ?? [])].filter((p) => p.score >= 55).sort((a, b) => b.score - a.score)
+    .map((p) => ({ ticker: p.symbol, name: p.name, score: p.score }));
+  return planDeposit(amount, book.plan, book.holdings, picks);
+}
+
+export const investAgent: AgentDefinition = {
+  id: ID,
+  name: "Beleggingsradar",
+  phase: 1,
+  businessId: null,
+  description:
+    "Zoekt elke week in alle grote beursbedrijven (VS en Europa) naar bedrijven waar meerdere signalen tegelijk goed staan: groei die versnelt, winst, een redelijke prijs, een trend die begint en bestuurders die zelf kopen. Legt uit waarom en wat het risico is, verdeelt je stortingen volgens je plan, en waarschuwt als er iets verandert bij wat je hebt. Koopt nooit zelf en geeft geen advies.",
+  dependsOn: ["database", "claude", "telegram"],
+  handlers: { radar_probe: probe, radar_scan: scan, radar_alerts: alerts },
+  taskInfo: {
+    radar_probe: "De gratis databronnen testen (SEC, Yahoo) en het resultaat in het logboek zetten",
+    radar_scan: "Elke zondag alle groeiende beursbedrijven scannen en de top met uitleg en risico's naar Telegram en het dashboard sturen",
+    radar_alerts: "Elke werkdag kijken of er iets verandert bij wat je hebt (grote daling, trend gebroken, score gezakt)",
+  },
+  chatTasks: ["radar_probe", "radar_scan", "radar_alerts"],
+  maxAttempts: { radar_probe: 1, radar_scan: 2, radar_alerts: 2 },
+};

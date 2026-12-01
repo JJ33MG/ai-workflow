@@ -1,0 +1,232 @@
+// The investment radar (Jarne, 1 Dec): scans listed companies for several signals pointing the same way at once:
+// growth that speeds up, profit, a price that is not already absurd for that growth, a trend that is starting rather
+// than three years old, insiders buying. It never buys: it explains why a company stands out, and what the risk is.
+// Pure functions only; the agent (src/agents/invest.ts) fetches the data.
+
+export interface Ticker { cik: number; name: string; ticker: string; exchange: string }
+export interface FramePoint { val: number; end: string; start?: string }
+export interface PriceSeries { t: number[]; close: number[]; currency: string }
+
+const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
+
+/** SEC company_tickers_exchange.json: { fields: [cik, name, ticker, exchange], data: [[...], ...] }. */
+export function parseTickers(raw: unknown): Ticker[] {
+  const o = raw as { fields?: string[]; data?: unknown[][] } | null;
+  if (!o?.fields || !Array.isArray(o.data)) return [];
+  const idx = (k: string) => o.fields!.indexOf(k);
+  const [c, n, t, e] = [idx("cik"), idx("name"), idx("ticker"), idx("exchange")];
+  return o.data.flatMap((r) => {
+    const cik = num(r[c]);
+    return Number.isFinite(cik) && typeof r[t] === "string" ? [{ cik, name: String(r[n] ?? ""), ticker: String(r[t]), exchange: String(r[e] ?? "") }] : [];
+  });
+}
+
+/** SEC XBRL frames API: one value per company for one period. { data: [{ cik, end, start?, val }] }. */
+export function parseFrame(raw: unknown): Map<number, FramePoint> {
+  const out = new Map<number, FramePoint>();
+  const data = (raw as { data?: unknown[] } | null)?.data;
+  if (!Array.isArray(data)) return out;
+  for (const d of data) {
+    const o = d as Record<string, unknown>;
+    const cik = num(o.cik), val = num(o.val);
+    if (Number.isFinite(cik) && Number.isFinite(val)) out.set(cik, { val, end: String(o.end ?? ""), ...(o.start ? { start: String(o.start) } : {}) });
+  }
+  return out;
+}
+
+/** The calendar quarters whose numbers are normally filed by `now` (a quarter is filed within about 45 days), newest first. */
+export function filedQuarters(now: Date, count = 9): string[] {
+  const out: string[] = [];
+  let y = now.getUTCFullYear(), q = Math.floor(now.getUTCMonth() / 3) + 1;
+  const end = (yy: number, qq: number) => Date.UTC(yy, qq * 3, 0);
+  // step back to the newest quarter that ended at least 50 days ago
+  for (;;) {
+    q -= 1;
+    if (q === 0) { q = 4; y -= 1; }
+    if (now.getTime() - end(y, q) >= 50 * 86_400_000) break;
+  }
+  for (let i = 0; i < count; i++) {
+    out.push(`CY${y}Q${q}`);
+    q -= 1;
+    if (q === 0) { q = 4; y -= 1; }
+  }
+  return out;
+}
+
+/** Revenue tags differ per company: the first tag that has a value wins, per quarter. */
+export const REVENUE_TAGS = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax"];
+
+export interface Fundamentals {
+  revenueTtm: number;
+  growth: number | null; // TTM against the TTM a year earlier
+  qGrowth: number | null; // latest quarter against the same quarter a year earlier
+  qGrowthYearAgo: number | null; // that same comparison one year earlier: is growth speeding up?
+  netMargin: number | null;
+  netMarginPrev: number | null;
+  quarters: number;
+}
+
+/** From quarterly revenue and net income (newest first, null where missing) to the numbers the score uses. */
+export function fundamentals(rev: (number | null)[], ni: (number | null)[]): Fundamentals | null {
+  const sum = (xs: (number | null)[]) => (xs.every((x) => x != null) ? (xs as number[]).reduce((a, b) => a + b, 0) : null);
+  const ttm = sum(rev.slice(0, 4));
+  if (ttm == null || ttm <= 0) return null;
+  const prev = sum(rev.slice(4, 8));
+  const g = (a: number | null | undefined, b: number | null | undefined) => (a != null && b != null && b > 0 ? a / b - 1 : null);
+  const niT = sum(ni.slice(0, 4));
+  const niP = sum(ni.slice(4, 8));
+  return {
+    revenueTtm: ttm,
+    growth: g(ttm, prev),
+    qGrowth: g(rev[0], rev[4]),
+    qGrowthYearAgo: g(rev[4], rev[8]),
+    netMargin: niT != null ? niT / ttm : null,
+    netMarginPrev: niP != null && prev ? niP / prev : null,
+    quarters: rev.filter((x) => x != null).length,
+  };
+}
+
+/** Yahoo's chart API: { chart: { result: [{ meta: { currency }, timestamp: [...], indicators: { adjclose: [{ adjclose }], quote: [{ close }] } }] } }. */
+export function parseChart(raw: unknown): PriceSeries | null {
+  const r = (raw as { chart?: { result?: unknown[] } } | null)?.chart?.result?.[0] as
+    | { meta?: { currency?: string }; timestamp?: number[]; indicators?: { adjclose?: { adjclose?: (number | null)[] }[]; quote?: { close?: (number | null)[] }[] } }
+    | undefined;
+  if (!r?.timestamp?.length) return null;
+  const closes = r.indicators?.adjclose?.[0]?.adjclose ?? r.indicators?.quote?.[0]?.close ?? [];
+  const t: number[] = [], close: number[] = [];
+  r.timestamp.forEach((ts, i) => {
+    const c = closes[i];
+    if (typeof c === "number" && Number.isFinite(c) && c > 0) { t.push(ts * 1000); close.push(c); }
+  });
+  return close.length ? { t, close, currency: r.meta?.currency ?? "" } : null;
+}
+
+export interface Momentum { r3m: number | null; r6m: number | null; r12m: number | null; aboveMa200: boolean | null; fromHigh: number; price: number }
+/** Price trend from daily closes (oldest first): returns over 3, 6 and 12 months, above the 200-day average, distance from the high. */
+export function momentum(s: PriceSeries): Momentum | null {
+  const c = s.close;
+  if (c.length < 60) return null;
+  const last = c[c.length - 1];
+  const back = (days: number) => (c.length > days ? last / c[c.length - 1 - days] - 1 : null);
+  const ma = c.length >= 200 ? c.slice(-200).reduce((a, b) => a + b, 0) / 200 : null;
+  return { r3m: back(63), r6m: back(126), r12m: back(250), aboveMa200: ma == null ? null : last > ma, fromHigh: last / Math.max(...c.slice(-250)) - 1, price: last };
+}
+
+export interface Candidate {
+  ticker: string;
+  name: string;
+  region: "VS" | "Europa";
+  f: Fundamentals | null;
+  m: Momentum | null;
+  marketCap: number | null;
+  insiderBuysUsd?: number;
+}
+export interface Scored extends Candidate { score: number; parts: Record<string, number>; reasons: string[]; risks: string[] }
+
+const pct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(Math.round(x * 100))}%`;
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+/**
+ * The score (0-100) and its plain reasons: growth (30), growth speeding up (15), profit (15), price for that growth
+ * (15), a starting trend (15), insiders buying (10). Risks are named separately; some cost points.
+ */
+export function scoreCandidate(c: Candidate): Scored {
+  const parts: Record<string, number> = {};
+  const reasons: string[] = [];
+  const risks: string[] = [];
+  const f = c.f, m = c.m;
+  if (f?.growth != null) {
+    parts.groei = clamp((f.growth / 0.4) * 30, 0, 30);
+    if (f.growth >= 0.15) reasons.push(`omzet groeit ${pct(f.growth)} op jaarbasis`);
+    if (f.growth < 0) risks.push(`omzet krimpt (${pct(f.growth)})`);
+  }
+  if (f?.qGrowth != null && f.qGrowthYearAgo != null) {
+    const acc = f.qGrowth - f.qGrowthYearAgo;
+    parts.versnelling = clamp((acc / 0.15) * 15, 0, 15);
+    if (acc > 0.05 && f.qGrowth > 0.1) reasons.push(`groei versnelt: laatste kwartaal ${pct(f.qGrowth)} tegen ${pct(f.qGrowthYearAgo)} een jaar eerder`);
+    if (acc < -0.1) risks.push(`groei vertraagt: ${pct(f.qGrowth)} tegen ${pct(f.qGrowthYearAgo)} een jaar eerder`);
+  }
+  if (f?.netMargin != null) {
+    parts.winst = (f.netMargin > 0 ? 10 : 0) + (f.netMarginPrev != null && f.netMargin > f.netMarginPrev ? 5 : 0);
+    if (f.netMargin > 0.1) reasons.push(`winstgevend: ${Math.round(f.netMargin * 100)}% nettomarge${f.netMarginPrev != null && f.netMargin > f.netMarginPrev ? ", en die stijgt" : ""}`);
+    if (f.netMargin < 0) risks.push("maakt nog verlies");
+  }
+  if (c.marketCap && f?.revenueTtm && f.growth != null && f.growth > 0.03) {
+    const ps = c.marketCap / f.revenueTtm;
+    const psg = ps / (f.growth * 100); // price/sales per point of growth: lower is cheaper for its growth
+    parts.prijs = clamp(15 - ((psg - 0.1) / 0.6) * 15, 0, 15);
+    if (psg <= 0.25) reasons.push(`prijs redelijk voor die groei (koers/omzet ${ps.toFixed(1)}x)`);
+    if (ps > 25) risks.push(`erg duur: ${Math.round(ps)}x de jaaromzet`);
+  }
+  if (m) {
+    let pts = 0;
+    if (m.aboveMa200) pts += 6;
+    if (m.r6m != null && m.r6m > 0) pts += clamp((m.r6m / 0.3) * 6, 0, 6);
+    if (m.r3m != null && m.r3m > 0) pts += 3;
+    if (m.r12m != null && m.r12m > 2) { pts -= 10; risks.push(`al ${pct(m.r12m)} gestegen in een jaar: veel zit al in de prijs`); }
+    parts.trend = clamp(pts, 0, 15);
+    if (m.aboveMa200 && m.r6m != null && m.r6m > 0.1 && (m.r12m == null || m.r12m < 1)) reasons.push(`koers in een stijgende trend (${pct(m.r6m)} in 6 maanden)`);
+    if (m.fromHigh < -0.35) risks.push(`${pct(m.fromHigh)} onder de top van het afgelopen jaar`);
+  }
+  if (c.insiderBuysUsd != null) {
+    parts.insiders = clamp((c.insiderBuysUsd / 1_000_000) * 10, 0, 10);
+    if (c.insiderBuysUsd >= 100_000) reasons.push(`bestuurders kochten zelf voor $${Math.round(c.insiderBuysUsd / 1000).toLocaleString("nl-NL")}k aandelen (laatste 90 dagen)`);
+  }
+  const score = Math.round(Object.values(parts).reduce((a, b) => a + b, 0));
+  return { ...c, score, parts, reasons, risks };
+}
+
+/** The first, rough pass on fundamentals only: which companies are worth fetching prices for. */
+export function prefilter(c: { f: Fundamentals | null }, minRevenue = 500_000_000): boolean {
+  return !!c.f && c.f.revenueTtm >= minRevenue && c.f.quarters >= 8 && (c.f.growth ?? 0) > 0.05;
+}
+
+// ---------- the portfolio plan and a deposit ----------
+
+export interface Plan { corePct: number; satelliteMaxPct: number; perStockMaxPct: number; coreFund: string }
+export const DEFAULT_PLAN: Plan = { corePct: 0.85, satelliteMaxPct: 0.15, perStockMaxPct: 0.04, coreFund: "brede wereld- of S&P 500-ETF (bv. VWCE of CSPX)" };
+export interface Holding { ticker: string; name?: string; valueEur: number; core?: boolean }
+
+/**
+ * How to split a deposit: first top up the core to its share, then the satellite picks (best score first), never above
+ * the per-stock and total satellite limits of the whole portfolio after the deposit. What is left goes to the core.
+ */
+export function planDeposit(amount: number, plan: Plan, holdings: Holding[], picks: { ticker: string; name: string; score: number }[]) {
+  const total = holdings.reduce((a, h) => a + h.valueEur, 0) + amount;
+  const core = holdings.filter((h) => h.core).reduce((a, h) => a + h.valueEur, 0);
+  const sat = holdings.filter((h) => !h.core).reduce((a, h) => a + h.valueEur, 0);
+  let left = amount;
+  const out: { ticker: string; name: string; eur: number; why: string }[] = [];
+  const coreNeed = Math.max(0, plan.corePct * total - core);
+  const toCore = Math.min(left, coreNeed);
+  left -= toCore;
+  let satRoom = Math.max(0, plan.satelliteMaxPct * total - sat);
+  for (const p of picks) {
+    if (left < 1 || satRoom < 1) break;
+    const have = holdings.find((h) => h.ticker === p.ticker)?.valueEur ?? 0;
+    const room = Math.max(0, plan.perStockMaxPct * total - have);
+    const eur = Math.floor(Math.min(room, left, satRoom));
+    if (eur < 50) continue; // too small to be worth the trading cost
+    out.push({ ticker: p.ticker, name: p.name, eur, why: `score ${p.score}, tot ${Math.round(plan.perStockMaxPct * 100)}% van je portefeuille` });
+    left -= eur;
+    satRoom -= eur;
+  }
+  const coreTotal = Math.round(toCore + left);
+  return { core: { name: plan.coreFund, eur: coreTotal }, picks: out, totalAfter: Math.round(total) };
+}
+
+/** European companies (Yahoo annual numbers, oldest first): growth from the last two years, margin from net income. */
+export function annualFundamentals(rev: number[], ni: number[]): Fundamentals | null {
+  if (rev.length < 2 || !(rev[rev.length - 1] > 0)) return null;
+  const [last, prev] = [rev[rev.length - 1], rev[rev.length - 2]];
+  const [nl, np] = [ni[ni.length - 1], ni[ni.length - 2]];
+  return {
+    revenueTtm: last,
+    growth: prev > 0 ? last / prev - 1 : null,
+    qGrowth: rev.length >= 3 && prev > 0 ? last / prev - 1 : null,
+    qGrowthYearAgo: rev.length >= 3 && rev[rev.length - 3] > 0 ? prev / rev[rev.length - 3] - 1 : null,
+    netMargin: nl != null ? nl / last : null,
+    netMarginPrev: np != null && prev > 0 ? np / prev : null,
+    quarters: rev.length * 4,
+  };
+}
