@@ -111,7 +111,9 @@ def big_number(tag, number, lines=(), col=AMBER):
     def draw(d, t):
         grid(d); stamp(d, tag)
         a = ease(t / 0.8)
-        d.text(Q(W / 2, 430), number, font=font("ExtraBold", int(120 + 160 * a)), fill=col, anchor="mm")
+        size = int(120 + 160 * a)
+        while size > 40 and d.textlength(number, font=font("ExtraBold", size)) > 1720 * S: size -= 8  # never wider than the frame
+        d.text(Q(W / 2, 430), number, font=font("ExtraBold", size), fill=col, anchor="mm")
         for i, l in enumerate(lines):
             if t > 0.6 + i * 0.7: d.text(Q(W / 2, 720 + i * 80), l, font=font("Bold", 44, mono=True) if i == 0 else font("Medium", 38), fill=LINE if i == 0 else DIM, anchor="mm")
     return draw
