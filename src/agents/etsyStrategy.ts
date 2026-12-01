@@ -433,8 +433,10 @@ async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }
   // Clothes and bags (the collections' products since 29 Nov); no mugs.
   const types = new Set(catalog.map((c) => c.typeId).filter((t) => t !== "mug"));
   const done = (await getSetting<Record<string, string>>(REDO_KEY)) ?? {};
+  // The redone products themselves are copies, never a design to redo again.
+  const copies = new Set(Object.values(done));
   const rows = await db.listing.findMany({ where: { source: "agent", designSvg: { not: "" }, status: { in: ["active", "ended", "uploaded"] } } });
-  const best = bestIllustrated(rows.filter((r) => types.has(r.productType)), Math.min(12, Number(payload.count) || 12));
+  const best = bestIllustrated(rows.filter((r) => types.has(r.productType) && !copies.has(r.id)), Math.min(12, Number(payload.count) || 12));
   for (const r of best) {
     if (done[r.id]) continue;
     try {
@@ -590,7 +592,29 @@ async function applyRedo(payload: Record<string, unknown>, { log, taskId }: Task
   return { done: lines.length };
 }
 
+/** Read-only: per design among the best, every version that exists (live on Etsy, Printify draft, copies), in the log. */
+async function redoCheck(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
+  const done = (await getSetting<Record<string, string>>(REDO_KEY)) ?? {};
+  const applied = (await getSetting<Record<string, string>>(REDO_APPLIED)) ?? {};
+  const all = await db.listing.findMany({ where: { status: { not: "removed" } } });
+  const byId = new Map(all.map((r) => [r.id, r]));
+  const lines: string[] = [];
+  const show = (r: (typeof all)[number]) => `${r.id} ${r.status} ${r.supplier} etsy=${r.etsyListingId ?? "-"} printify=${r.printifyProductId ?? "-"} ${r.productType} "${r.title.slice(0, 50)}"`;
+  for (const [oldId, newId] of Object.entries(done)) {
+    const old = byId.get(oldId);
+    const fresh = byId.get(newId);
+    lines.push(`ONTWERP ${old ? show(old) : `${oldId} (weg)`}`);
+    lines.push(`  kopie ${fresh ? show(fresh) : `${newId} (verwijderd)`}${applied[newId] ? ` toegepast=${applied[newId]}` : ""}`);
+    if (old) {
+      for (const r of all) if (r.id !== oldId && r.id !== newId && ((old.designSvg && r.designSvg === old.designSvg) || r.title.trim().toLowerCase() === old.title.trim().toLowerCase())) lines.push(`  zelfde ${show(r)}`);
+    }
+  }
+  await log.info(`Redo-controle (${Object.keys(done).length} ontwerpen)\n${lines.join("\n")}`, undefined, taskId);
+  return { designs: Object.keys(done).length };
+}
+
 export const strategyHandlers = {
+  redo_check: redoCheck,
   printify_print_check: printifyPrintCheck,
   photo_order_proposal: photoOrderProposal,
   apply_photo_order: applyPhotoOrder,
@@ -613,5 +637,6 @@ export const strategyTaskInfo: Record<keyof typeof strategyHandlers, string> = {
   apply_collection_seo: "Na Jarnes akkoord: de nieuwe titels en tags van de collectielistings op Etsy zetten",
   autorenew_off: "Automatisch verlengen uitzetten op alle listings buiten de drie collecties (gratis, niets verwijderd)",
   redo_best_designs: "De 12 beste geïllustreerde ontwerpen opnieuw maken met grote print en lifestylefoto, en Jarne vragen ze in de plaats van de live listing te zetten (foto van nu en nieuw)",
+  redo_check: "Alleen lezen: per ontwerp bij de 12 beste alle versies (live op Etsy, Printify-concept, kopieën) in het logboek",
   apply_redo: "Na Jarnes akkoord: de live listings krijgen de grotere print (of de nieuwe versie vervangt de oude); nooit twee keer hetzelfde ontwerp op Etsy",
 };
