@@ -91,7 +91,8 @@ interface PhotoPlan {
 /** Looks up the lifestyle mockup of every live Printify listing and asks Jarne, with the photos, to put it first. */
 async function photoOrderProposal(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
   if (!printify.isPrintifyConfigured()) return { skipped: "Printify niet gekoppeld" };
-  if (await pendingOf("printify_photo_order")) return { skipped: "er wacht al een voorstel op Jarne" };
+  // A new proposal replaces an earlier one that still waits (same listings, newer photos).
+  await db.approval.updateMany({ where: { kind: "printify_photo_order", status: "pending" }, data: { status: "rejected", decidedAt: new Date() } });
   const shop = await shopId();
   const rows = await db.listing.findMany({ where: { supplier: "printify", status: "active", etsyListingId: { not: null }, printifyProductId: { not: null } }, orderBy: { createdAt: "asc" } });
   const plan: PhotoPlan[] = [];
@@ -100,7 +101,7 @@ async function photoOrderProposal(_payload: Record<string, unknown>, { log, task
     const p = await printify.getProduct(shop, r.printifyProductId!).catch(() => null);
     const lead = p ? leadPhotos(p.images) : { lifestyle: null, flat: null };
     if (lead.lifestyle) plan.push({ listingId: r.id, etsyListingId: r.etsyListingId!, title: r.title, lifestyle: lead.lifestyle, flat: lead.flat });
-    else without.push(r.title);
+    else without.push(`${r.title.slice(0, 50)} (camera's: ${[...new Set((p?.images ?? []).map((i) => cameraLabel(i.src)))].join(", ") || "geen"})`);
     await keepAlive(taskId);
   }
   if (!plan.length) {
@@ -112,10 +113,10 @@ async function photoOrderProposal(_payload: Record<string, unknown>, { log, task
     kind: "printify_photo_order",
     title: `Lifestylefoto als eerste foto op ${plan.length} Printify-listing(s)`,
     details:
-      `Hierboven per listing de nieuwe eerste foto (iemand die het draagt), daarna de vlakke mockup die tweede wordt. ` +
+      `Hierboven per listing de nieuwe eerste foto (${plan.some((p) => /hanging/.test(cameraLabel(p.lifestyle))) ? "sfeerfoto: met model als Printify die heeft, anders aan een hanger" : "met model of in een sfeer"}), daarna de vlakke mockup die tweede wordt. ` +
       `Er wordt niets verwijderd behalve, bij een listing met al 10 foto's, de laatste foto om plaats te maken.\n` +
       plan.map((p, i) => `${i + 1}. ${p.title.slice(0, 70)}`).join("\n") +
-      (without.length ? `\nGeen lifestyle-mockup bij Printify (blijft zoals het is): ${without.length}` : ""),
+      (without.length ? `\nGeen sfeerfoto bij Printify (blijft zoals het is): ${without.length}` : ""),
     payload: {
       plan,
       photos: plan.flatMap((p, i) => [
@@ -124,7 +125,7 @@ async function photoOrderProposal(_payload: Record<string, unknown>, { log, task
       ]).slice(0, 40),
     },
   });
-  await log.info(`Voorstel lifestylefoto vooraan (${plan.length} listing(s)) naar Jarne gestuurd`, undefined, taskId);
+  await log.info(`Voorstel lifestylefoto vooraan (${plan.length} listing(s)) naar Jarne gestuurd${without.length ? `\nZonder sfeerfoto bij Printify:\n${without.join("\n")}` : ""}`, undefined, taskId);
   return { plan: plan.length };
 }
 

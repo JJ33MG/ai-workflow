@@ -114,3 +114,12 @@ describe("the best illustrated designs", () => {
     expect(best.map((r) => r.id)).toEqual(["d", "c", "b"]);
   });
 });
+
+describe("lifestyle ranking", () => {
+  const img = (label: string) => ({ src: `https://images-api.printify.com/mockup/p/1/2/x.jpg?camera_label=${label}`, variant_ids: [1], position: "front" });
+  it("prefers a person over a scene over a shirt on a hanger", () => {
+    expect(leadPhotos([{ ...img("front"), is_default: true }, img("hanging-2"), img("context-1"), img("person-3")]).lifestyle).toMatch(/person-3$/);
+    expect(leadPhotos([{ ...img("front"), is_default: true }, img("hanging-2"), img("context-1")]).lifestyle).toMatch(/context-1$/);
+    expect(leadPhotos([{ ...img("front"), is_default: true }, img("hanging-2")]).lifestyle).toMatch(/hanging-2$/);
+  });
+});

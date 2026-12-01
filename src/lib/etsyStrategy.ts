@@ -62,7 +62,9 @@ export function leadPhotos(images: MockupImage[]): { lifestyle: string | null; f
   const def = images.find((i) => i.is_default) ?? images[0];
   const sameColour = (i: MockupImage) => !def.variant_ids?.length || (i.variant_ids ?? []).some((id) => def.variant_ids!.includes(id));
   const flat = isLifestyle(def.src) ? images.find((i) => !isLifestyle(i.src) && /front|^$/.test(cameraLabel(i.src)) && sameColour(i))?.src ?? null : def.src;
-  const lifestyle = images.find((i) => isLifestyle(i.src) && sameColour(i))?.src ?? images.find((i) => isLifestyle(i.src))?.src ?? null;
+  // A person wearing it beats a room or scene, which beats a shirt on a hanger; the default colour first.
+  const rank = (i: MockupImage) => (/person|model|duo|couple|worn|man|woman|male|female/.test(cameraLabel(i.src) || i.src) ? 0 : /hanging/.test(cameraLabel(i.src)) ? 2 : 1) * 2 + (sameColour(i) ? 0 : 1);
+  const lifestyle = images.filter((i) => isLifestyle(i.src)).sort((a, b) => rank(a) - rank(b))[0]?.src ?? null;
   return { lifestyle, flat };
 }
 
