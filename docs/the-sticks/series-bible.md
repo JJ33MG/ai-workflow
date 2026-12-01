@@ -68,7 +68,8 @@ Ze groeien uit de personages, en komen samen in een slot-aflevering: Finns verja
 
 ## Verteller en geluid
 
-- **Verteller (Jarne, 30 nov):** Finn als volwassene, die terugkijkt op zijn jeugd: "When I was six…". Hij vertelt wat de personages denken maar niet zeggen. Grappige momenten blijven grappig, maar alles krijgt de laag "zo was het thuis".
+- **Verteller (Jarne, 30 nov):** de kleine Finn (6) zelf. Hij vertelt over zijn familie zoals een kind dat doet: recht voor zijn raap, flapt dingen eruit, en ziet soms meer dan de volwassenen. In het slot zegt hij in zijn eigen woorden wat het betekende (bijvoorbeeld: "I asked her why. She said, we don't leave without each other.").
+- **Stemmen (gratis, Kokoro, gekozen door Jarne op 30 nov):** Finn = am_puck, hoger gezet (x1.38); Mia = af_heart (x1.15); Rob = am_michael (x0.94, zwaarder); Lena = bf_emma.
 - **Geen muziek:** alleen de verteller, korte zinnetjes van de personages zelf en kleine geluidseffecten (deur, wekker, hond).
 - **Tekenstijl A:** eenvoudige stickfiguren, warm en in kleur. Elk personage heeft een eigen kleur en kenmerk, en ze staan in een echt huis. Ze zien er in elke aflevering exact hetzelfde uit.
 
