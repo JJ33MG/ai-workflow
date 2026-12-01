@@ -26,6 +26,7 @@ import {
   leadPhotos,
   liveTwin,
   mergePrintAreas,
+  rootRedo,
   redoMode,
   type LaunchPrice,
   type PrintArea,
@@ -432,7 +433,9 @@ async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }
   const catalog = printifyCatalog().length ? printifyCatalog() : await loadPrintifyCatalog();
   // Clothes and bags (the collections' products since 29 Nov); no mugs.
   const types = new Set(catalog.map((c) => c.typeId).filter((t) => t !== "mug"));
-  const done = (await getSetting<Record<string, string>>(REDO_KEY)) ?? {};
+  // Before 1 Dec a run could pick the previous run's copies as designs: fold those chains back to the original.
+  const done = rootRedo((await getSetting<Record<string, string>>(REDO_KEY)) ?? {});
+  await setSetting(REDO_KEY, done);
   // The redone products themselves are copies, never a design to redo again.
   const copies = new Set(Object.values(done));
   const rows = await db.listing.findMany({ where: { source: "agent", designSvg: { not: "" }, status: { in: ["active", "ended", "uploaded"] } } });
@@ -459,11 +462,9 @@ async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }
   const items = await redoItems(best.filter((r) => done[r.id]).map((r) => ({ oldId: r.id, newId: done[r.id] })));
   if (!items.length) return { made: 0 };
   // The earlier card said the old versions stay next to the new ones (Jarne, 1 Dec: that doubles the prints); this one replaces it.
-  // A new redo card replaces one still waiting for the same designs.
   await db.approval.updateMany({ where: { kind: "printify_publish", status: "pending", title: { contains: "beste ontwerpen opnieuw" } }, data: { status: "rejected", decidedAt: new Date() } });
-  for (const a of await db.approval.findMany({ where: { kind: "printify_redo", status: "pending" }, select: { id: true, payload: true } })) {
-    if (((a.payload as { redo?: RedoItem[] } | null)?.redo ?? []).some((x) => ids.includes(x.newId))) await db.approval.update({ where: { id: a.id }, data: { status: "rejected", decidedAt: new Date() } });
-  }
+  // There is one redo card at a time: the new one replaces any still waiting.
+  await db.approval.updateMany({ where: { kind: "printify_redo", status: "pending" }, data: { status: "rejected", decidedAt: new Date() } });
   const photos: { url: string; caption: string }[] = [];
   for (const [i, it] of items.entries()) {
     if (it.oldPhoto && it.mode !== "new") photos.push({ url: it.oldPhoto, caption: `${i + 1}. nu live · ${it.title.slice(0, 70)}` });
@@ -609,7 +610,13 @@ async function redoCheck(_payload: Record<string, unknown>, { log, taskId }: Tas
       for (const r of all) if (r.id !== oldId && r.id !== newId && ((old.designSvg && r.designSvg === old.designSvg) || r.title.trim().toLowerCase() === old.title.trim().toLowerCase())) lines.push(`  zelfde ${show(r)}`);
     }
   }
-  await log.info(`Redo-controle (${Object.keys(done).length} ontwerpen)\n${lines.join("\n")}`, undefined, taskId);
+  let drafts = "";
+  if (printify.isPrintifyConfigured() && !config.dryRun) {
+    const products = await printify.listAllProducts(await shopId()).catch(() => []);
+    const off = products.filter((p) => !p.external?.id);
+    drafts = `\nPrintify: ${products.length} producten, ${off.length} niet op Etsy:\n${off.map((p) => `  ${p.id} "${p.title.slice(0, 60)}"`).join("\n")}`;
+  }
+  await log.info(`Redo-controle (${Object.keys(done).length} ontwerpen)\n${lines.join("\n")}${drafts}`, undefined, taskId);
   return { designs: Object.keys(done).length };
 }
 

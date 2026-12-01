@@ -244,3 +244,20 @@ export function liveTwin<T extends { id: string; title: string; designSvg: strin
   const twins = rows.filter((r) => r.id !== row.id && live(r) && ((row.designSvg && r.designSvg === row.designSvg) || sameTitle(r.title, row.title)));
   return twins.find((r) => r.supplier === "printify") ?? twins[0] ?? null;
 }
+
+/** The redo map (design → its copy) with chains of copies of copies folded back: original design → latest copy. */
+export function rootRedo(done: Record<string, string>): Record<string, string> {
+  const copies = new Set(Object.values(done));
+  const out: Record<string, string> = {};
+  for (const root of Object.keys(done)) {
+    if (copies.has(root)) continue;
+    let last = done[root];
+    const seen = new Set([root]);
+    while (done[last] && !seen.has(last)) {
+      seen.add(last);
+      last = done[last];
+    }
+    out[root] = last;
+  }
+  return out;
+}

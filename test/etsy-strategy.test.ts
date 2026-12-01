@@ -187,3 +187,15 @@ describe("liveTwin: the version of a design that is on Etsy now", () => {
     expect(liveTwin(pick, [row("draft", { status: "uploaded", etsyListingId: null })])).toBeNull();
   });
 });
+
+import { rootRedo } from "../src/lib/etsyStrategy.js";
+
+describe("rootRedo: a copy of a copy belongs to the original design", () => {
+  it("maps each original to its latest copy", () => {
+    expect(rootRedo({ a: "a1", a1: "a2", a2: "a3", b: "b1" })).toEqual({ a: "a3", b: "b1" });
+  });
+  it("keeps a clean map as it is and survives a loop", () => {
+    expect(rootRedo({ a: "a1" })).toEqual({ a: "a1" });
+    expect(rootRedo({ a: "b", b: "a", c: "c1" })).toEqual({ c: "c1" });
+  });
+});

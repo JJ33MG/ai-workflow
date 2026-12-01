@@ -80,6 +80,17 @@ export interface PrintifyProduct {
 export const listProducts = (shopId: number) =>
   printify<{ data: PrintifyProduct[] }>("GET", `/shops/${shopId}/products.json?limit=50`).then((r) => r.data);
 
+/** Every product of the shop, page by page. */
+export async function listAllProducts(shopId: number): Promise<PrintifyProduct[]> {
+  const out: PrintifyProduct[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const r = await printify<{ data: PrintifyProduct[]; last_page?: number }>("GET", `/shops/${shopId}/products.json?limit=50&page=${page}`);
+    out.push(...r.data);
+    if (r.data.length < 50 || (r.last_page && page >= r.last_page)) break;
+  }
+  return out;
+}
+
 /** Variants of a garment at one provider, with the print area size per variant. */
 export const variantsWithPlaceholders = (blueprintId: number, providerId: number) =>
   printify<{ variants: { id: number; title: string; options: Record<string, string>; placeholders: { position: string; width: number; height: number }[] }[] }>(
