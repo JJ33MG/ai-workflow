@@ -1,0 +1,30 @@
+"""Black Box Files thumbnails (1280x720), same look as the episodes. Run: /tmp/claude-0/tts/bin/python thumbs.py OUT_DIR"""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from PIL import Image, ImageDraw
+from bbkit import W, H, S, BG, LINE, AMBER, RED, DIM, PAPER, Q, font, grid, plane_side
+
+THUMBS = {
+    "01_gimli": ("OUT OF FUEL", "AT 41,000 FT", "Air Canada 143 · 1983", RED),
+    "02_ba9": ("ALL 4 ENGINES", "WENT SILENT", "British Airways 9 · 1982", AMBER),
+    "03_ba5390": ("CAPTAIN HALF OUT", "THE WINDOW", "British Airways 5390 · 1990", RED),
+}
+
+def thumb(top, bottom, sub, col, out):
+    im = Image.new("RGB", (W * S, H * S), BG)
+    d = ImageDraw.Draw(im)
+    grid(d)
+    plane_side(d, 1430, 300, s=1.5, col=LINE, nose_down=0.12)
+    d.text(Q(90, 70), "THE BLACK BOX FILES", font=font("Bold", 40, mono=True), fill=DIM)
+    for i, (txt, c) in enumerate(((top, PAPER), (bottom, col))):
+        size = 190
+        while d.textlength(txt, font=font("ExtraBold", size)) > 1740 * S: size -= 6
+        d.text(Q(90, 560 + i * 210), txt, font=font("ExtraBold", size), fill=c, anchor="ls")
+    d.text(Q(92, 990), sub, font=font("SemiBold", 52), fill=AMBER)
+    d.text(Q(1830, 990), "EVERYONE SURVIVED", font=font("Bold", 40, mono=True), fill=(90, 200, 140), anchor="ra")
+    im.resize((1280, 720), Image.LANCZOS).save(out, quality=92)
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    os.makedirs(out, exist_ok=True)
+    for k, v in THUMBS.items(): thumb(*v, f"{out}/blackbox_{k}_thumb.jpg")
