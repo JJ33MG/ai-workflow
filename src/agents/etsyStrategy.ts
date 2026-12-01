@@ -271,7 +271,6 @@ async function applyLaunchPrices(_payload: Record<string, unknown>, { log, taskI
 
 // ---------- 4. SEO for the three collections, and auto-renew off outside them ----------
 
-const SEO_ASKED = "seo.collections.asked";
 const SEO_BEFORE = "seo.collections.before";
 const SEO_BATCH = 6;
 
@@ -308,7 +307,11 @@ export function seoCardText(changes: SeoChange[]): string {
  */
 async function collectionSeo(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
   if (!(await etsyReady())) return { skipped: "dry run of Etsy niet gekoppeld" };
-  const asked = new Set((await getSetting<string[]>(SEO_ASKED)) ?? []);
+  // Listings already proposed (waiting, approved or applied) are skipped; a withdrawn or rejected proposal may come again.
+  const asked = new Set(
+    (await db.approval.findMany({ where: { kind: "collection_seo", status: { in: ["pending", "approved", "executed"] } }, select: { payload: true } }))
+      .flatMap((a) => ((a.payload as { changes?: { listingId: string }[] } | null)?.changes ?? []).map((c) => c.listingId)),
+  );
   const rows = (await db.listing.findMany({ where: { status: "active", etsyListingId: { not: null } }, orderBy: { createdAt: "desc" } }))
     .filter((r) => collectionOf(r) && !asked.has(r.id));
   if (!rows.length) return { asked: 0, note: "alle collectielistings zijn al voorgelegd" };
@@ -364,8 +367,6 @@ async function collectionSeo(_payload: Record<string, unknown>, { log, taskId }:
       details: `${seoCardText(changes)}\nDe 13 nieuwe tags per listing staan in het logboek. Na Approve worden ze op Etsy gezet; de oude worden bewaard.`,
       payload: { changes, listingIds: changes.map((c) => c.listingId), card: true },
     });
-    for (const c of changes) asked.add(c.listingId);
-    await setSetting(SEO_ASKED, [...asked]);
     await log.info(`SEO-voorstel collecties naar Jarne:\n${changes.map((c) => `${c.after.title}\n  tags: ${c.after.tags.join(", ")}`).join("\n")}`, undefined, taskId);
     batches++;
   }
@@ -424,7 +425,8 @@ const REDO_KEY = "etsy.redo.best";
 async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }: TaskContext) {
   if (config.dryRun || !printify.isPrintifyConfigured()) return { skipped: "dry run of Printify niet gekoppeld" };
   const catalog = printifyCatalog().length ? printifyCatalog() : await loadPrintifyCatalog();
-  const types = new Set(catalog.map((c) => c.typeId));
+  // Clothes and bags (the collections' products since 29 Nov); no mugs.
+  const types = new Set(catalog.map((c) => c.typeId).filter((t) => t !== "mug"));
   const done = (await getSetting<Record<string, string>>(REDO_KEY)) ?? {};
   const rows = await db.listing.findMany({ where: { source: "agent", designSvg: { not: "" }, status: { in: ["active", "ended", "uploaded"] } } });
   const best = bestIllustrated(rows.filter((r) => types.has(r.productType)), Math.min(12, Number(payload.count) || 12));
@@ -439,6 +441,9 @@ async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }
     await keepAlive(taskId);
   }
   const ids = best.map((r) => done[r.id]).filter(Boolean);
+  // Products made in an earlier run for a design that is no longer among the best stay off Etsy (Printify drafts only).
+  const dropped = Object.entries(done).filter(([old]) => !best.some((r) => r.id === old)).map(([, id]) => id);
+  if (dropped.length) await db.listing.updateMany({ where: { id: { in: dropped }, status: "uploaded" }, data: { status: "removed", error: "niet meer bij de 12 beste ontwerpen" } });
   if (!ids.length) return { made: 0 };
   const open = await db.approval.findMany({ where: { kind: "printify_publish", status: "pending" }, select: { payload: true } });
   if (open.some((a) => ((a.payload as { listingIds?: string[] } | null)?.listingIds ?? []).some((id) => ids.includes(id)))) return { made: ids.length, note: "wacht al op Jarne" };
@@ -448,15 +453,16 @@ async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }
   for (const [i, f] of fresh.entries()) {
     const p = await printify.getProduct(shop, f.printifyProductId!).catch(() => null);
     const lead = p ? leadPhotos(p.images) : { lifestyle: f.imageUrl, flat: null };
-    if (lead.lifestyle) photos.push({ url: lead.lifestyle, caption: `${i + 1}. ${f.title.slice(0, 80)} · ${eur(f.priceCents)}` });
-    if (lead.flat) photos.push({ url: lead.flat, caption: `${i + 1}. vlakke mockup` });
+    if (lead.lifestyle) photos.push({ url: lead.lifestyle, caption: `${i + 1}. sfeerfoto · ${f.title.slice(0, 80)} · ${eur(f.priceCents)}` });
+    if (lead.flat) photos.push({ url: lead.flat, caption: `${i + 1}. ${lead.lifestyle ? "vlakke mockup" : `${f.title.slice(0, 80)} · ${eur(f.priceCents)}`}` });
   }
   await requestApproval({
     agentId: ID,
     kind: "printify_publish",
     title: `${fresh.length} beste ontwerpen opnieuw: grote print en lifestylefoto`,
     details:
-      `De ${fresh.length} beste geïllustreerde ontwerpen, opnieuw gemaakt bij Printify met de grotere print, telkens de foto met model eerst en de vlakke mockup erna. ` +
+      `De ${fresh.length} beste geïllustreerde ontwerpen (collecties eerst), opnieuw gemaakt bij Printify met de grotere print. Per product de sfeerfoto eerst als Printify die heeft ` +
+      `(${photos.filter((p) => p.caption.includes("sfeer")).length} van ${fresh.length}; de Europese drukker maakt voor hoodies en sweaters alleen vlakke mockups), anders de vlakke mockup. ` +
       `Na Approve zet Printify ze als nieuwe listings op Etsy ($0,20 per stuk); de oude versies blijven staan.\n` +
       fresh.map((f, i) => `${i + 1}. ${f.title.slice(0, 70)} · ${eur(f.priceCents)}`).join("\n"),
     payload: { listingIds: fresh.map((f) => f.id), photos },

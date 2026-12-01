@@ -60,7 +60,7 @@ vi.mock("../src/db.js", () => ({
       findFirst: async () => hoodie,
       update: async () => { calls.push("db:update"); },
     },
-    approval: { count: async () => 0, updateMany: async () => ({ count: 0 }) },
+    approval: { count: async () => 0, updateMany: async () => ({ count: 0 }), findMany: async () => [] },
     task: { update: async () => ({}) },
   },
   getSetting: async (k: string) => settings.get(k) ?? null,

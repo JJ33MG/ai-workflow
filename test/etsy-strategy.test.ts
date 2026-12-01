@@ -25,6 +25,10 @@ describe("collectionOf: the three collections", () => {
     expect(collectionOf({ niche: "", title: "Cat Lover Christmas Gift Tote Bag" })).toBe("honden-katten");
     expect(collectionOf({ niche: "electricians", title: "Electrician Gift T-Shirt for Men, Amped Up Always" })).toBeNull();
     expect(collectionOf({ niche: "translators", title: "Translator Christmas Gift, Interpreter Sweatshirt" })).toBeNull();
+    // A job gift with a collection word in its tags or in passing is not part of a collection.
+    expect(collectionOf({ niche: "mail carriers", title: "Mail Carrier Christmas Gift, Funny Coffee Mug", tags: ["dog proof mailman"] })).toBeNull();
+    expect(collectionOf({ niche: "cyclists", title: "Cycling Mug, Gift for Road Biker or Mountain Biker" })).toBeNull();
+    expect(collectionOf({ niche: "hikers", title: "Hiking Mug, Will Hike for Coffee" })).toBe("bergen");
   });
 });
 
@@ -103,7 +107,7 @@ describe("the best illustrated designs", () => {
     expect(illustrationScore(drawn)).toBe(5);
     expect(illustrationScore(typeOnly)).toBe(0);
   });
-  it("keeps drawn designs only, one per design, favourites and collections first", () => {
+  it("keeps drawn designs only, one per design, collections first, then favourites", () => {
     const best = bestIllustrated([
       row("a", typeOnly, 9, "Electrician Shirt"),
       row("b", drawn, 0, "Translator Shirt"),
@@ -111,7 +115,7 @@ describe("the best illustrated designs", () => {
       row("d", drawn.replace("M1 1", "M3 3"), 2, "Cute Cocoa Hoodie"),
       row("e", drawn.replace("M1 1", "M2 2"), 0, "Retro Mountain Sunset Tee"),
     ]);
-    expect(best.map((r) => r.id)).toEqual(["d", "c", "b"]);
+    expect(best.map((r) => r.id)).toEqual(["c", "d", "b"]);
   });
 });
 

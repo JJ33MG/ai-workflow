@@ -17,9 +17,16 @@ export const COLLECTIONS: Collection[] = [
   { id: "honden-katten", label: "Honden en katten", re: /\b(dogs?|puppy|puppies|pup|woof\w*|cats?|kitten|kitty|meow\w*|purr\w*|paws?|pet|corgi|dachshund|golden retriever)\b/i },
 ];
 
-/** Which of the three collections a listing belongs to (niche first, then title, then tags), or null. */
+/** Job gifts that only mention a collection word in passing ("mountain biker", "mail carrier vs. the dog"). */
+const NOT_A_COLLECTION = /\b(mountain bik\w*|cycl\w*|mail ?(carrier|man)|postal|nurse|teacher|translator|interpreter|electrician|dispatcher|coworker gift)\b/i;
+
+/**
+ * Which of the three collections a listing belongs to, from its niche and title only (tags are too broad: a
+ * mail-carrier mug can carry a dog tag), or null.
+ */
 export function collectionOf(l: { niche?: string | null; title: string; tags?: string[] }): Collection["id"] | null {
-  for (const text of [l.niche ?? "", l.title, (l.tags ?? []).join(" | ")]) {
+  if (NOT_A_COLLECTION.test(`${l.niche ?? ""} ${l.title}`)) return null;
+  for (const text of [l.niche ?? "", l.title]) {
     const hit = COLLECTIONS.find((c) => c.re.test(text));
     if (hit) return hit.id;
   }
@@ -186,8 +193,9 @@ export function bestIllustrated<T extends { id: string; designSvg: string; favor
     .filter((r) => illustrationScore(r.designSvg) >= minShapes)
     .sort(
       (a, b) =>
-        b.favorites - a.favorites ||
+        // The shop's direction since 29 Nov: the three collections first, then what buyers favoured.
         Number(collectionOf(b) !== null) - Number(collectionOf(a) !== null) ||
+        b.favorites - a.favorites ||
         illustrationScore(b.designSvg) - illustrationScore(a.designSvg) ||
         b.createdAt.getTime() - a.createdAt.getTime(),
     )
