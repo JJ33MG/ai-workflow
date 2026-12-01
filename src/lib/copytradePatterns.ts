@@ -110,7 +110,7 @@ export function withCommonFeatures(samples: Sample[]): Sample[] {
   });
 }
 
-type Group = { all: number[]; disc: number[]; chk: number[] };
+type Group = { all: number[]; disc: number[]; chk: number[]; folds?: number[][] };
 /** Drop the most extreme 5% (at least one trade) on one side, so a few moonshots or one crash cannot make a pattern. */
 const trimmed = (rets: number[], drop: "best" | "worst") => {
   const k = Math.max(1, Math.floor(rets.length * 0.05));
@@ -119,10 +119,36 @@ const trimmed = (rets: number[], drop: "best" | "worst") => {
 };
 /** Share of the compared trades above which a pattern is "nearly everything", not a choice. */
 const MAX_SHARE = 0.6;
+
+// ---------- against luck (Jarne, 1 Dec) ----------
+// With thousands of groups tested, some look good by chance. A rule must therefore (1) win more often than its market's
+// average even at the low end of its 95% range, widened for the number of groups tested (Bonferroni), and (2) hold in
+// each of three periods, not just on average.
+const erf = (x: number) => {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return x >= 0 ? y : -y;
+};
+const normCdf = (z: number) => 0.5 * (1 + erf(z / Math.SQRT2));
+/** The z for a one-sided chance alpha (bisection on the normal distribution). */
+export function zFor(alpha: number): number {
+  let lo = 0, hi = 10;
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (1 - normCdf(mid) > alpha) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+/** Wilson score interval of a win rate: the low and high end. */
+export function wilson(p: number, n: number, z: number): [number, number] {
+  if (!n) return [0, 1];
+  const d = 1 + (z * z) / n;
+  const c = (p + (z * z) / (2 * n)) / d;
+  const w = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return [c - w, c + w];
+}
+const FOLD_MIN = 8;
 /** Jarne, 1 Dec: a winning rule must also win often, not just on average (one big win hides many small losses). */
 export const MIN_WIN_RATE = 0.6;
 
-function judge(key: string, g: Group, base: Group, vs: string): Pattern {
+function judge(key: string, g: Group, base: Group, vs: string, z = 1.645): Pattern {
   const dims = key.split("&").map((kv) => { const [dim, value] = kv.split("="); return { dim, value }; });
   const st = stat(g.all);
   const bm = mean(base.all);
@@ -137,7 +163,17 @@ function judge(key: string, g: Group, base: Group, vs: string): Pattern {
   const broad = g.all.length > MAX_SHARE * base.all.length;
   // A rule always names its market: what works on Hyperliquid says nothing about Solana coins.
   const often = verdict !== "win" || st.winRate >= MIN_WIN_RATE;
-  const rule = confirmed && verdict !== "unclear" && dims.some((x) => x.dim === "market") && !broad && often;
+  // Against luck: the win rate clears the market's even at the edge of its range, and every period agrees.
+  const baseWin = base.all.filter((r) => r > 0).length / (base.all.length || 1);
+  const [low, high] = wilson(st.winRate, st.n, z);
+  // A winning rule must win more OFTEN than its market (Jarne wants a high win rate); a losing one must lose more
+  // MONEY (it often loses by size, not by frequency): the top of its average's range stays below the market's average.
+  const sd = Math.sqrt(g.all.reduce((a, r) => a + (r - st.mean) ** 2, 0) / Math.max(1, g.all.length - 1));
+  const meanHigh = st.mean + (z * sd) / Math.sqrt(Math.max(1, st.n));
+  const sure = verdict === "win" ? low > baseWin : verdict === "lose" ? meanHigh < bm : false;
+  const folds = (g.folds ?? []).filter((f) => f.length >= FOLD_MIN);
+  const steady = folds.length >= 2 && folds.every((f) => (verdict === "win" ? mean(f) > 0 : mean(f) < 0));
+  const rule = confirmed && verdict !== "unclear" && dims.some((x) => x.dim === "market") && !broad && often && sure && steady;
   const label = patternLabel(key);
   const word = st.mean >= 0 ? "winst" : "verlies";
   const hold = !sized
@@ -145,6 +181,10 @@ function judge(key: string, g: Group, base: Group, vs: string): Pattern {
     : verdict === "unclear" ? `geen duidelijk verschil met het ${vs}`
     : !confirmed ? `op de nieuwste trades doet het niet beter dan het ${vs}: nog niet bevestigd`
     : broad ? "bevestigd, maar het zijn bijna alle trades: geen keuze, dus geen regel"
+    : !sure ? (verdict === "win"
+      ? `kan toeval zijn: na correctie voor alle geteste groepen ligt de winstkans tussen ${pct0(low)} en ${pct0(high)} (gemiddeld ${pct0(baseWin)})`
+      : `kan toeval zijn: na correctie voor alle geteste groepen kan het gemiddelde tot ${eur(meanHigh)} per €10 zijn (gemiddeld ${eur(bm)})`)
+    : !steady ? "houdt niet stand in elke periode: geen regel"
     : !often ? `bevestigd, maar wint maar in ${pct0(st.winRate)} van de trades (minstens 60% nodig): geen regel`
     : !rule ? "bevestigd, maar niet per markt: een aanwijzing, geen regel"
     : `bevestigd: ${verdict === "win" ? "beter" : "slechter"} dan het ${vs}, ook op de nieuwste trades`;
@@ -164,11 +204,13 @@ export function findPatterns(input: Sample[]) {
   const samples = [...input].sort((a, b) => a.openedAt.getTime() - b.openedAt.getTime());
   const cut = samples.length ? samples[Math.floor((samples.length * 2) / 3)]?.openedAt.getTime() ?? Infinity : Infinity;
   const base = stat(samples.map((s) => s.ret));
-  const groups = new Map<string, { all: number[]; disc: number[]; chk: number[] }>();
+  const cut1 = samples.length ? samples[Math.floor(samples.length / 3)]?.openedAt.getTime() ?? Infinity : Infinity;
+  const groups = new Map<string, Group>();
   const add = (key: string, s: Sample) => {
-    const g = groups.get(key) ?? { all: [], disc: [], chk: [] };
+    const g = groups.get(key) ?? { all: [], disc: [], chk: [], folds: [[], [], []] };
     g.all.push(s.ret);
     (s.openedAt.getTime() < cut ? g.disc : g.chk).push(s.ret);
+    g.folds![s.openedAt.getTime() < cut1 ? 0 : s.openedAt.getTime() < cut ? 1 : 2].push(s.ret);
     groups.set(key, g);
   };
   const perDimMap = new Map<string, Map<string, number[]>>();
@@ -196,9 +238,12 @@ export function findPatterns(input: Sample[]) {
     if (!m || m === key) return [overall, "gemiddelde"];
     return [groups.get(m) ?? overall, `gemiddelde op ${valueLabel(m)}`];
   };
+  const tested = [...groups.values()].filter((g) => g.all.length >= MIN_N).length;
+  // Bonferroni: the more groups tested, the surer each must be (one-sided 5% over all of them together).
+  const z = zFor(0.05 / Math.max(1, tested));
   const patterns = [...groups.entries()]
     .filter(([, g]) => g.all.length >= MIN_N)
-    .map(([key, g]) => judge(key, g, ...compareWith(key)))
+    .map(([key, g]) => judge(key, g, ...compareWith(key), z))
     // Strongest first: a big average difference on many trades.
     .sort((a, b) => Math.abs(b.mean) * Math.sqrt(b.n) - Math.abs(a.mean) * Math.sqrt(a.n));
   const enough = samples.length >= ENOUGH;
@@ -210,7 +255,7 @@ export function findPatterns(input: Sample[]) {
     dim, label: DIM_LABEL[dim] ?? dim, explainOnly: EXPLAIN_ONLY.has(dim),
     rows: [...m.entries()].map(([value, rets]) => ({ value, label: valueLabel(`${dim}=${value}`), ...stat(rets) })).sort((a, b) => b.mean - a.mean),
   }));
-  return { total: samples.length, enough, baseline: base, checkFrom: Number.isFinite(cut) ? new Date(cut).toISOString() : null, patterns, perDim, rules };
+  return { total: samples.length, tested, enough, baseline: base, checkFrom: Number.isFinite(cut) ? new Date(cut).toISOString() : null, patterns, perDim, rules };
 }
 export type PatternReport = ReturnType<typeof findPatterns>;
 

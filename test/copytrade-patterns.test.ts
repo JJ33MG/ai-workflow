@@ -194,3 +194,28 @@ describe("trader features (Jarne, 1 Dec): conviction and form", () => {
     expect(trades[0]).toMatchObject({ entry: 100, exit: 110, usd: 200, side: "long" });
   });
 });
+
+describe("pattern finder against luck (Jarne, 1 Dec)", () => {
+  // Pure noise: 8 random yes/no features, wins and losses at random. Any rule found here is luck.
+  function noise(seed: number): Sample[] {
+    let x = seed;
+    const rnd = () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
+    return Array.from({ length: 1500 }, (_, i) => {
+      const f: Record<string, string> = { market: "hyperliquid" };
+      for (let k = 0; k < 8; k++) f[`k${k}`] = rnd() < 0.5 ? "a" : "b";
+      return { ret: rnd() < 0.6 ? 0.02 : -0.025, openedAt: day(i), closedAt: new Date(day(i).getTime() + 600_000), trader: `t${i % 9}`, f };
+    });
+  }
+  it("finds no rules in pure noise, however many combinations it tries", () => {
+    for (const seed of [1, 7, 42, 2026]) {
+      const r = findPatterns(noise(seed));
+      expect(r.rules.take, `seed ${seed}`).toEqual([]);
+      expect(r.rules.avoid, `seed ${seed}`).toEqual([]);
+    }
+  });
+  it("still finds a real edge, and says how many groups it tested", () => {
+    const r = findPatterns(samples());
+    expect(r.rules.take).toContain("liq=>1M&market=solana");
+    expect(r.tested).toBeGreaterThan(1);
+  });
+});
