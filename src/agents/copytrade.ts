@@ -429,6 +429,7 @@ async function patternsView() {
   return {
     at: s.at, summary: s.summary, total: r.total, enough: r.enough, baseline: r.baseline, checkFrom: r.checkFrom, sources: s.sources,
     take: r.rules.take.map(patternLabel), avoid: r.rules.avoid.map(patternLabel), win: pick("win"), lose: pick("lose"), perDim: r.perDim,
+    history: s.history ?? {}, changes: s.changes ?? { new: [], dropped: [], back: [] },
   };
 }
 

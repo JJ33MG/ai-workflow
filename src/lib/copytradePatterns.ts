@@ -111,6 +111,8 @@ const trimmed = (rets: number[], drop: "best" | "worst") => {
 };
 /** Share of the compared trades above which a pattern is "nearly everything", not a choice. */
 const MAX_SHARE = 0.6;
+/** Jarne, 1 Dec: a winning rule must also win often, not just on average (one big win hides many small losses). */
+export const MIN_WIN_RATE = 0.6;
 
 function judge(key: string, g: Group, base: Group, vs: string): Pattern {
   const dims = key.split("&").map((kv) => { const [dim, value] = kv.split("="); return { dim, value }; });
@@ -126,7 +128,8 @@ function judge(key: string, g: Group, base: Group, vs: string): Pattern {
     : verdict === "lose" ? d < 0 && c < 0 && d < mean(base.disc) && c < mean(base.chk) : false);
   const broad = g.all.length > MAX_SHARE * base.all.length;
   // A rule always names its market: what works on Hyperliquid says nothing about Solana coins.
-  const rule = confirmed && verdict !== "unclear" && dims.some((x) => x.dim === "market") && !broad;
+  const often = verdict !== "win" || st.winRate >= MIN_WIN_RATE;
+  const rule = confirmed && verdict !== "unclear" && dims.some((x) => x.dim === "market") && !broad && often;
   const label = patternLabel(key);
   const word = st.mean >= 0 ? "winst" : "verlies";
   const hold = !sized
@@ -134,6 +137,7 @@ function judge(key: string, g: Group, base: Group, vs: string): Pattern {
     : verdict === "unclear" ? `geen duidelijk verschil met het ${vs}`
     : !confirmed ? `op de nieuwste trades doet het niet beter dan het ${vs}: nog niet bevestigd`
     : broad ? "bevestigd, maar het zijn bijna alle trades: geen keuze, dus geen regel"
+    : !often ? `bevestigd, maar wint maar in ${pct0(st.winRate)} van de trades (minstens 60% nodig): geen regel`
     : !rule ? "bevestigd, maar niet per markt: een aanwijzing, geen regel"
     : `bevestigd: ${verdict === "win" ? "beter" : "slechter"} dan het ${vs}, ook op de nieuwste trades`;
   return {
@@ -168,9 +172,13 @@ export function findPatterns(input: Sample[]) {
       perDimMap.set(d, m);
     }
     const rule = kv.filter(([d]) => !EXPLAIN_ONLY.has(d)).map(([d, v]) => `${d}=${v}`);
+    // Every feature, every pair and every three together: each run searches all combinations anew.
     for (let i = 0; i < rule.length; i++) {
       add(rule[i], s);
-      for (let j = i + 1; j < rule.length; j++) add(`${rule[i]}&${rule[j]}`, s);
+      for (let j = i + 1; j < rule.length; j++) {
+        add(`${rule[i]}&${rule[j]}`, s);
+        for (let k = j + 1; k < rule.length; k++) add(`${rule[i]}&${rule[j]}&${rule[k]}`, s);
+      }
     }
   }
   const overall: Group = { all: samples.map((x) => x.ret), disc: samples.filter((x) => x.openedAt.getTime() < cut).map((x) => x.ret), chk: samples.filter((x) => x.openedAt.getTime() >= cut).map((x) => x.ret) };
@@ -269,4 +277,58 @@ export function feedSamples(alerts: PatternAlert[], cost: number): Sample[] {
     }
   }
   return out;
+}
+
+// ---------- the memory of rules (Jarne, 1 Dec) ----------
+
+/** One rule ever found: every run searches anew AND re-checks it on all data, so nothing is followed out of habit. */
+export interface RuleRecord {
+  label: string;
+  verdict: "win" | "lose" | "unclear";
+  firstSeen: string;
+  lastChecked: string;
+  /** Runs since it was first found, and in how many of them it held as a rule. */
+  runs: number;
+  heldRuns: number;
+  active: boolean;
+  /** Numbers on the latest check (all closed trades of that kind). */
+  n: number;
+  winRate: number;
+  eurPer10: number;
+  lastStatus: string;
+  /** What the patterns strategy's own paper trades under this rule did: count, wins, euro on €10 stakes. */
+  paper?: { n: number; wins: number; eur: number };
+}
+export type RuleHistory = Record<string, RuleRecord>;
+type Judged = { key: string; label: string; rule: boolean; verdict: "win" | "lose" | "unclear"; n: number; winRate: number; eurPer10: number };
+
+export function trackRules(prev: RuleHistory, patterns: Judged[], at: string, paper: Record<string, number[]> = {}) {
+  const history: RuleHistory = Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, { ...v }]));
+  const changes = { new: [] as string[], dropped: [] as string[], back: [] as string[] };
+  const byKey = new Map(patterns.map((p) => [p.key, p]));
+  for (const p of patterns.filter((x) => x.rule)) {
+    const h = history[p.key];
+    if (!h) changes.new.push(p.key);
+    else if (!h.active) changes.back.push(p.key);
+    history[p.key] = {
+      label: p.label, verdict: p.verdict, firstSeen: h?.firstSeen ?? at, lastChecked: at,
+      runs: (h?.runs ?? 0) + 1, heldRuns: (h?.heldRuns ?? 0) + 1, active: true,
+      n: p.n, winRate: p.winRate, eurPer10: p.eurPer10, lastStatus: "houdt stand", paper: h?.paper,
+    };
+  }
+  for (const [key, h] of Object.entries(history)) {
+    if (h.lastChecked === at) continue;
+    const p = byKey.get(key);
+    if (h.active) changes.dropped.push(key);
+    Object.assign(h, {
+      lastChecked: at, runs: h.runs + 1, active: false,
+      ...(p ? { n: p.n, winRate: p.winRate, eurPer10: p.eurPer10, verdict: p.verdict } : {}),
+      lastStatus: !p ? "te weinig trades om te controleren" : p.verdict === "unclear" ? "geen duidelijk verschil meer" : "niet meer bevestigd op de nieuwste trades",
+    });
+  }
+  for (const [key, rets] of Object.entries(paper)) {
+    if (!history[key] || !rets.length) continue;
+    history[key].paper = { n: rets.length, wins: rets.filter((r) => r > 0).length, eur: Math.round(rets.reduce((a, b) => a + b, 0) * 10 * 100) / 100 };
+  }
+  return { history, changes };
 }

@@ -149,7 +149,7 @@ function patternsBlock(p) {
   return [
     head,
     h("p", { class: "muted" }, `De agent bekeek ${p.total} gesloten trades (${p.sources.backtest} uit de backtest van de goede wallets en Hyperliquid-traders, ${p.sources.feed} uit de FOMO-feed), winst én verlies, ${ago(p.at)}. ` +
-      "Hij zoekt per kenmerk (markt, richting, liquiditeit, leeftijd van de coin, hoeveel traders tegelijk kopen, tijdstip, de trader zelf …) en per combinatie van twee wat beter of slechter doet dan gemiddeld. " +
+      "Bij elke controle (07:55 en 19:45) zoekt hij opnieuw, per kenmerk (markt, richting, liquiditeit, leeftijd van de coin, hoeveel traders tegelijk kopen, tijdstip, de trader zelf …) en per combinatie van twee en van drie, wat beter of slechter doet dan gemiddeld, en controleert hij ook elke regel die hij ooit vond opnieuw. Een winstregel moet in minstens 60% van de trades winnen. " +
       "Een patroon wordt gevonden op de oudste twee derde van de trades en gecontroleerd op het nieuwste derde. Een regel wordt het pas als het in beide periodes beter (of slechter) doet dan het gemiddelde van zijn markt, met minstens 30 trades, ook zonder de 5% grootste uitschieters, en als het geen bijna-alle-trades is."),
     p.summary ? h("p", { class: "ct-sentence" }, p.summary) : null,
     h("div", { class: "kpis ct-cards" },
@@ -164,9 +164,27 @@ function patternsBlock(p) {
     !ruleCount && (p.win.length || p.lose.length)
       ? h("p", { class: "muted" }, "Wat hierboven staat is nog geen regel: een aanwijzing. Er gaat dus niets live.")
       : null,
+    ...historyBlock(p),
     h("details", { class: "ct-details" }, h("summary", {}, "Alle kenmerken, groep per groep"),
       h("p", { class: "muted" }, "Per kenmerk: wat €10 per trade gemiddeld gaf, na kosten. Groepen met minder dan 20 trades tellen nog niet mee."),
       h("div", { class: "ct-dims" }, p.perDim.filter((d) => d.rows.length > 1).map(dimTable))),
+  ];
+}
+
+/** Jarne, 1 Dec: every rule ever found, re-checked each run; new, still holding, or dropped, with its own paper trades. */
+function historyBlock(p) {
+  const rows = Object.entries(p.history ?? {}).sort(([, a], [, b]) => Number(b.active) - Number(a.active) || b.winRate - a.winRate);
+  const c = p.changes ?? { new: [], dropped: [], back: [] };
+  const tag = (k, x) => (c.new.includes(k) ? "nieuw ✦" : c.back.includes(k) ? "terug ✓" : c.dropped.includes(k) ? "net vervallen ✗" : x.active ? "houdt stand ✓" : "vervallen");
+  return [
+    h("h4", {}, "Geheugen: elke regel ooit gevonden, opnieuw gecontroleerd"),
+    rows.length
+      ? table(["Regel", "Nu", "Winst-trades", "Per €10", "Trades", "Hield stand", "Eigen papieren trades", "Sinds"],
+          rows.map(([k, x]) => h("tr", {}, h("td", {}, x.label), h("td", {}, tag(k, x)), h("td", {}, `${Math.round(x.winRate * 100)}%`), h("td", {}, eur10(x.eurPer10)),
+            h("td", {}, String(x.n)), h("td", {}, `${x.heldRuns} van ${x.runs} keer`),
+            h("td", {}, x.paper?.n ? `${x.paper.wins} van ${x.paper.n} winst, ${x.paper.eur >= 0 ? "+" : "−"}€${Math.abs(x.paper.eur).toFixed(2)}` : "nog geen"),
+            h("td", {}, ago(x.firstSeen)))))
+      : empty("Nog geen regels in het geheugen: de volgende controle vult het."),
   ];
 }
 

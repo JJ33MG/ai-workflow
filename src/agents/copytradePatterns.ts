@@ -4,14 +4,15 @@
 import { db, getSetting, setSetting } from "../db.js";
 import { config } from "../config.js";
 import { askText } from "../lib/claude.js";
-import { COST } from "../lib/copytrade.js";
+import { COST, pnlEur } from "../lib/copytrade.js";
 import {
-  type PatternReport, type Rules, type Sample, feedSamples, findPatterns, hlFeatures, matchRules, sampleDay, sampleHour, withCommonFeatures,
+  type PatternReport, type RuleHistory, type Rules, type Sample, feedSamples, patternLabel, trackRules, findPatterns, hlFeatures, matchRules, sampleDay, sampleHour, withCommonFeatures,
 } from "../lib/copytradePatterns.js";
 import type { BacktestTrade } from "./copytradeSources.js"; // type only: no import cycle at runtime
 
 const KEY = "copytrade.patterns";
 const BACKTEST_KEY = "copytrade.backtest";
+const HISTORY_KEY = "copytrade.ruleHistory";
 
 export interface StoredPatterns {
   at: string;
@@ -20,6 +21,22 @@ export interface StoredPatterns {
   /** Each trader's record over all their closed trades, for new trades: plus | min | nieuw. */
   traders: Record<string, string>;
   sources: { backtest: number; feed: number };
+  /** Every rule ever found, re-checked each run (Jarne, 1 Dec). */
+  history?: RuleHistory;
+  /** What changed in this run: new rules, rules that stopped holding, rules that came back. */
+  changes?: { new: string[]; dropped: string[]; back: string[] };
+}
+
+/** Per rule: the returns of the patterns strategy's closed paper trades that were taken under it. */
+async function paperByRule(): Promise<Record<string, number[]>> {
+  const closed = await db.copyPosition.findMany({ where: { strategy: "patterns", closedAt: { not: null }, exitPrice: { not: null } } });
+  const out: Record<string, number[]> = {};
+  for (const p of closed) {
+    const matched = ((p.features as { matched?: string[] } | null)?.matched ?? []);
+    const ret = pnlEur(p, p.exitPrice!) / p.stakeEur;
+    for (const key of matched) (out[key] ??= []).push(ret);
+  }
+  return out;
 }
 
 /** All closed trades as samples: the backtest (wallets and Hyperliquid) and the FOMO feed (copy everything). */
@@ -58,15 +75,27 @@ export function factsOf(r: PatternReport): string[] {
   return lines;
 }
 
+/** What the re-check of all earlier rules found, for the report and the explanation. */
+export function historyFacts(t: ReturnType<typeof trackRules>): string[] {
+  const all = Object.entries(t.history);
+  const lines = [`Geheugen: ${all.length} regel(s) ooit gevonden, ${all.filter(([, h]) => h.active).length} houden nu nog stand.`];
+  if (t.changes.new.length) lines.push(`NIEUW deze keer: ${t.changes.new.map(patternLabel).join("; ")}.`);
+  if (t.changes.back.length) lines.push(`TERUG (hield weer stand): ${t.changes.back.map(patternLabel).join("; ")}.`);
+  if (t.changes.dropped.length) lines.push(`VERVALLEN (houdt niet meer stand): ${t.changes.dropped.map((k) => `${patternLabel(k)} (${t.history[k].lastStatus})`).join("; ")}.`);
+  for (const [k, h] of all) if (h.paper?.n) lines.push(`Papieren trades onder ${patternLabel(k)}: ${h.paper.wins} van ${h.paper.n} met winst, ${h.paper.eur >= 0 ? "+" : "−"}€${Math.abs(h.paper.eur).toFixed(2)}.`);
+  return lines;
+}
+
 const defaultExplain = (facts: string) =>
   askText({
     agentId: "copytrade",
     purpose: "copy-trade patronen uitleggen",
     model: config.models.cheap,
     effort: "low",
-    maxTokens: 1200,
+    maxTokens: 2000,
     system:
-      "Je legt Jarne in het Nederlands uit welke patronen de copy-trade-agent vond in zijn gesloten papieren trades. 3 à 5 korte, nuchtere zinnen: " +
+      "Je legt Jarne in het Nederlands uit welke patronen de copy-trade-agent vond in zijn gesloten papieren trades. Hoogstens 5 korte, nuchtere zinnen (samen onder 120 woorden): " +
+      "wat nieuw is, wat niet meer standhoudt, " +
       "wat werkt, wat niet, en waarom dat logisch kan zijn (bv. kleine nieuwe coins = rugpulls, grote coins = minder kosten). Gebruik alleen de cijfers " +
       "die je krijgt, verzin niets, noem altijd hoeveel trades het zijn, en zeg het als er nog te weinig is. Geen beleggingsadvies.",
     prompt: facts,
@@ -75,7 +104,10 @@ const defaultExplain = (facts: string) =>
 export async function runPatterns(deps: { explain?: (facts: string) => Promise<string>; samples?: Awaited<ReturnType<typeof buildSamples>> } = {}) {
   const s = deps.samples ?? (await buildSamples());
   const r = findPatterns(s.samples);
-  const facts = factsOf(r);
+  // Every run: search all combinations anew (findPatterns) AND re-check every rule ever found on all data.
+  const at = new Date().toISOString();
+  const tracked = trackRules((await getSetting<RuleHistory>(HISTORY_KEY)) ?? {}, r.enough ? r.patterns : [], at, await paperByRule());
+  const facts = [...factsOf(r), ...historyFacts(tracked)];
   let aiError: string | undefined;
   const ai = await (deps.explain ?? defaultExplain)(facts.join("\n")).catch((err: Error) => { aiError = err.message.slice(0, 160); return ""; });
   // Without the AI the plain facts are the explanation: nothing invented either way.
@@ -87,9 +119,12 @@ export async function runPatterns(deps: { explain?: (facts: string) => Promise<s
   // The dashboard needs the strongest patterns and every rule, not all thousand pairs.
   const keep = new Set([...r.rules.take, ...r.rules.avoid]);
   const patterns = r.patterns.filter((p, i) => keep.has(p.key) || (p.verdict !== "unclear" && i < 60)).slice(0, 80);
-  const stored: StoredPatterns = { at: new Date().toISOString(), summary, report: { ...r, patterns }, traders, sources: { backtest: s.backtest, feed: s.feed } };
+  const stored: StoredPatterns = {
+    at, summary, report: { ...r, patterns }, traders, sources: { backtest: s.backtest, feed: s.feed }, history: tracked.history, changes: tracked.changes,
+  };
   await setSetting(KEY, stored);
-  return { total: r.total, take: r.rules.take.length, avoid: r.rules.avoid.length, enough: r.enough, summary, aiError };
+  await setSetting(HISTORY_KEY, tracked.history);
+  return { total: r.total, take: r.rules.take.length, avoid: r.rules.avoid.length, enough: r.enough, summary, aiError, changes: tracked.changes };
 }
 
 export async function storedPatterns(): Promise<StoredPatterns | null> {

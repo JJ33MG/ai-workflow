@@ -19,7 +19,7 @@ describe.skipIf(!url)("copy-trade patterns", async () => {
              trader: `hl ${i % 4}`, source: "hyperliquid", coin: short ? "BTC" : "PEPE", side: short ? "short" : "long" };
   });
   const reset = async () => {
-    await db.setting.deleteMany({ where: { key: { in: ["copytrade.patterns", "copytrade.backtest"] } } });
+    await db.setting.deleteMany({ where: { key: { in: ["copytrade.patterns", "copytrade.backtest", "copytrade.ruleHistory"] } } });
     await db.copyPosition.deleteMany({ where: { tokenAddress: TOK } });
     await db.copyAlert.deleteMany({ where: { tokenAddress: TOK } });
   };
@@ -36,6 +36,19 @@ describe.skipIf(!url)("copy-trade patterns", async () => {
     expect(s.report.rules.take).toContain("market=hyperliquid&side=short");
     expect(s.report.rules.avoid).toContain("market=hyperliquid&side=long");
     expect(s.sources.backtest).toBe(240);
+  });
+
+  it("remembers every rule and re-checks it on the next run, with the paper trades taken under it (Jarne, 1 Dec)", async () => {
+    await setSetting("copytrade.backtest", { at: new Date().toISOString(), trades: backtest });
+    const first = await runPatterns({ explain: async () => "x" });
+    expect(first.changes.new).toContain("market=hyperliquid&side=short");
+    await db.copyPosition.create({ data: { strategy: "patterns", userId: "u", handle: "h", token: "BTC", tokenAddress: TOK, chain: "hyperliquid", entryPrice: 100,
+      exitPrice: 110, closedAt: new Date(), side: "long", features: { matched: ["market=hyperliquid&side=short"] } } });
+    const second = await runPatterns({ explain: async () => "x" });
+    expect(second.changes.new).not.toContain("market=hyperliquid&side=short");
+    const h = (await storedPatterns())!.history!["market=hyperliquid&side=short"];
+    expect(h).toMatchObject({ active: true, runs: 2, heldRuns: 2 });
+    expect(h.paper?.n).toBe(1);
   });
 
   it("the patterns strategy buys only in a confirmed winning pattern and never in a losing one", async () => {

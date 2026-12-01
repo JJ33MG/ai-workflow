@@ -106,3 +106,63 @@ describe("samples from the feed", () => {
     expect(hlFeatures("btc", "short")).toEqual({ market: "hyperliquid", side: "short", coin: "groot" });
   });
 });
+
+// Jarne, 1 Dec: every check looks for new patterns AND re-checks every rule found before; nothing is kept on habit.
+import { trackRules } from "../src/lib/copytradePatterns.js";
+
+describe("trackRules: a memory of every rule, re-checked each run", () => {
+  const p = (key: string, o: Partial<{ rule: boolean; verdict: "win" | "lose" | "unclear"; n: number; winRate: number; eurPer10: number }> = {}) =>
+    ({ key, label: key, rule: true, verdict: "win" as const, n: 100, winRate: 0.7, eurPer10: 0.5, ...o });
+  it("marks a rule new the first time, keeps counting it while it holds", () => {
+    const a = trackRules({}, [p("market=hyperliquid&hour=avond")], "2026-12-01T07:55:00Z");
+    expect(a.changes.new).toEqual(["market=hyperliquid&hour=avond"]);
+    const b = trackRules(a.history, [p("market=hyperliquid&hour=avond", { n: 120, winRate: 0.75 })], "2026-12-01T19:45:00Z");
+    expect(b.changes.new).toEqual([]);
+    const h = b.history["market=hyperliquid&hour=avond"];
+    expect(h).toMatchObject({ active: true, runs: 2, heldRuns: 2, firstSeen: "2026-12-01T07:55:00Z", n: 120, winRate: 0.75 });
+  });
+  it("drops a rule that no longer holds on the newest data, with its current numbers, and brings it back if it returns", () => {
+    const a = trackRules({}, [p("x=1&market=solana")], "t1");
+    const b = trackRules(a.history, [p("x=1&market=solana", { rule: false, verdict: "unclear", winRate: 0.5 })], "t2");
+    expect(b.changes.dropped).toEqual(["x=1&market=solana"]);
+    expect(b.history["x=1&market=solana"]).toMatchObject({ active: false, runs: 2, heldRuns: 1, winRate: 0.5, lastStatus: "geen duidelijk verschil meer" });
+    const c = trackRules(b.history, [p("x=1&market=solana")], "t3");
+    expect(c.changes.back).toEqual(["x=1&market=solana"]);
+    expect(c.history["x=1&market=solana"].active).toBe(true);
+  });
+  it("says when an old rule has too few trades left to check", () => {
+    const a = trackRules({}, [p("y=2&market=solana")], "t1");
+    const b = trackRules(a.history, [], "t2");
+    expect(b.history["y=2&market=solana"]).toMatchObject({ active: false, lastStatus: "te weinig trades om te controleren" });
+  });
+  it("adds the real paper results of the trades taken under each rule", () => {
+    const a = trackRules({}, [p("z=3&market=hyperliquid")], "t1", { "z=3&market=hyperliquid": [0.1, -0.05, 0.2] });
+    expect(a.history["z=3&market=hyperliquid"].paper).toEqual({ n: 3, wins: 2, eur: 2.5 });
+  });
+});
+
+describe("pattern finder, deeper (Jarne, 1 Dec: high win rate)", () => {
+  // Only the combination of three features wins: hyperliquid + evening + long. Each pair alone is mixed.
+  function three(): Sample[] {
+    const out: Sample[] = [];
+    for (let i = 0; i < 960; i++) {
+      const hour = i % 2 ? "avond" : "ochtend";
+      const side = Math.floor(i / 2) % 2 ? "long" : "short";
+      const coin = Math.floor(i / 4) % 2 ? "groot" : "ander";
+      const hit = hour === "avond" && side === "long" && coin === "groot";
+      const ret = hit ? (i % 10 === 0 ? -0.02 : 0.06) : (i % 2 ? 0.01 : -0.012);
+      out.push({ ret, openedAt: day(i), closedAt: new Date(day(i).getTime() + 600_000), trader: `t${i % 9}`, f: { market: "hyperliquid", hour, side, coin } });
+    }
+    return out;
+  }
+  it("finds a pattern of three features", () => {
+    const r = findPatterns(three());
+    const p = r.patterns.find((x) => x.dims.length === 4 || x.dims.length === 3);
+    expect(r.patterns.some((x) => x.key.split("&").length >= 3 && x.rule && x.verdict === "win")).toBe(true);
+    expect(p).toBeTruthy();
+  });
+  it("makes no winning rule that wins less than 60% of the time", () => {
+    const r = findPatterns(three());
+    for (const key of r.rules.take) expect(r.patterns.find((x) => x.key === key)!.winRate).toBeGreaterThanOrEqual(0.6);
+  });
+});
