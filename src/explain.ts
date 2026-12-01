@@ -200,6 +200,21 @@ export const NODES: BrainNode[] = [
     },
   },
   {
+    id: "biz:beleggen",
+    kind: "business",
+    label: "Beleggingsradar",
+    explain: {
+      what: "Je eigen beleggingen: de Brain zoekt elke week in alle grote beursbedrijven (VS en Europa) waar meerdere signalen tegelijk goed staan.",
+      how: [
+        "Officiële cijfers van de SEC (omzet, winst, aandelen, aankopen door bestuurders) en koersen en Europese jaarcijfers van Yahoo, allemaal gratis.",
+        "Een score op groei, versnelling, winst, prijs, trend en aankopen door bestuurders; de top komt met uitleg en risico's op Telegram (zondag 18:07).",
+        "Verdeelt elke storting volgens je plan en waarschuwt elke werkdag bij wat je hebt. Koopt nooit zelf; geen advies.",
+      ],
+      where: "Beleggen (in het menu), en Bedrijven → Beleggingsradar.",
+      you: "Na een aankoop invullen wat je kocht, zodat de radar je verdeling bijhoudt.",
+    },
+  },
+  {
     id: "biz:roadgem",
     kind: "business",
     label: "RoamGem",
@@ -357,6 +372,7 @@ export const EDGES: [string, string][] = [
   ["brain", "biz:dropshipping"],
   ["brain", "biz:cartoon-content"],
   ["brain", "biz:black-box-files"],
+  ["brain", "biz:beleggen"],
   ["brain", "biz:roadgem"],
 ];
 
@@ -427,5 +443,6 @@ export const PLAN: PlanItem[] = [
   { id: "routing", phase: "Groei", title: "Problemen doorgeven tussen agents", detail: "De CEO wijst een probleem toe aan de agent die het best kan oplossen.", owner: "systeem", status: "todo" },
   { id: "dropshipping", phase: "Dropshipping", title: "Dropshipping-agent en eerste winkel", detail: "Fase 3; vraagt advertentiebudget met harde limiet.", owner: "systeem", status: "todo" },
   { id: "cartoon", phase: "YouTube", title: "The Sticks en The Black Box Files", detail: "Live sinds 1 dec: de Brain maakt de video's, Jarne uploadt ze (Video's in het dashboard).", owner: "systeem", status: "done" },
+  { id: "invest", phase: "Groei", title: "Beleggingsradar", detail: "Live sinds 1 dec: elke zondag een scan van de grote beursbedrijven (VS en Europa) met uitleg en risico's, stortingen volgens je plan, dagelijkse waarschuwingen. Staat onder Beleggen.", owner: "systeem", status: "done", node: "biz:beleggen" },
   { id: "roadgem", phase: "RoamGem", title: "RoamGem-agent", detail: "Leest elke ochtend de cijfers van de RoamGem-app voor het dashboard en de briefing.", owner: "systeem", status: "done" },
 ];

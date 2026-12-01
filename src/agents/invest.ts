@@ -228,7 +228,7 @@ export const investAgent: AgentDefinition = {
   id: ID,
   name: "Beleggingsradar",
   phase: 1,
-  businessId: null,
+  businessId: "beleggen",
   description:
     "Zoekt elke week in alle grote beursbedrijven (VS en Europa) naar bedrijven waar meerdere signalen tegelijk goed staan: groei die versnelt, winst, een redelijke prijs, een trend die begint en bestuurders die zelf kopen. Legt uit waarom en wat het risico is, verdeelt je stortingen volgens je plan, en waarschuwt als er iets verandert bij wat je hebt. Koopt nooit zelf en geeft geen advies.",
   dependsOn: ["database", "claude", "telegram"],

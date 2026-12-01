@@ -107,6 +107,17 @@ export const BUSINESSES: BusinessDefinition[] = [
     plan: "3 weken papieren test met een dagrapport op Telegram. Alleen als een strategie duidelijk wint, vraagt de Brain Jarne om live te gaan met het minimumbedrag en een harde limiet.",
   },
   {
+    id: "beleggen",
+    name: "Beleggingsradar (eigen beleggingen)",
+    kind: "Beleggen",
+    description: "Elke zondag scant de Brain alle grote beursbedrijven in de VS en Europa op groei, winst, prijs, trend en aankopen door bestuurders, en legt de top uit met de risico's. Hij verdeelt je stortingen volgens je plan (85% brede ETF, hoogstens 15% losse bedrijven, 4% per bedrijf) en waarschuwt bij wat je hebt. Hij koopt nooit zelf; geen advies.",
+    phase: 1,
+    liveSince: "2026-12-01",
+    channels: ["SEC (officiële cijfers VS)", "Yahoo (koersen en Europese cijfers)"],
+    targetCents: [0, 0],
+    plan: "Elke zondag een scan met de top op Telegram en in Beleggen; elke werkdag een controle van wat je hebt. Jij beslist en koopt zelf bij je broker.",
+  },
+  {
     id: "kdp-coloring",
     name: "Kleurboeken",
     kind: "Zelfpublicatie",

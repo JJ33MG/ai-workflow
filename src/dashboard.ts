@@ -248,7 +248,7 @@ export async function buildDashboard(now = new Date()) {
         plan: b.plan,
         phase: b.phase,
         channels: b.channels,
-        stage: b.parked ? "parked" : recentSales > 0 ? "earning" : ids.length > 0 ? "setting-up" : b.liveSince ? "live" : "planned",
+        stage: b.parked ? "parked" : recentSales > 0 ? "earning" : b.liveSince ? "live" : ids.length > 0 ? "setting-up" : "planned",
         liveSince: b.liveSince,
         links: b.links,
         health: (ids.length === 0 ? "off" : worst) as CheckStatus,
