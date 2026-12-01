@@ -64,6 +64,8 @@ export interface Fundamentals {
   netMargin: number | null;
   netMarginPrev: number | null;
   quarters: number;
+  /** From annual numbers (Europe): the growth comparison is year on year, not quarter on quarter. */
+  annual?: boolean;
 }
 
 /** From quarterly revenue and net income (newest first, null where missing) to the numbers the score uses. */
@@ -143,8 +145,9 @@ export function scoreCandidate(c: Candidate): Scored {
   if (f?.qGrowth != null && f.qGrowthYearAgo != null) {
     const acc = f.qGrowth - f.qGrowthYearAgo;
     parts.versnelling = clamp((acc / 0.15) * 15, 0, 15);
-    if (acc > 0.05 && f.qGrowth > 0.1) reasons.push(`groei versnelt: laatste kwartaal ${pct(f.qGrowth)} tegen ${pct(f.qGrowthYearAgo)} een jaar eerder`);
-    if (acc < -0.1) risks.push(`groei vertraagt: ${pct(f.qGrowth)} tegen ${pct(f.qGrowthYearAgo)} een jaar eerder`);
+    const [now, then] = f.annual ? ["dit jaar", "vorig jaar"] : ["laatste kwartaal", "een jaar eerder"];
+    if (acc > 0.05 && f.qGrowth > 0.1) reasons.push(`groei versnelt: ${now} ${pct(f.qGrowth)} tegen ${pct(f.qGrowthYearAgo)} ${then}`);
+    if (acc < -0.1) risks.push(`groei vertraagt: ${now} ${pct(f.qGrowth)} tegen ${pct(f.qGrowthYearAgo)} ${then}`);
   }
   if (f?.netMargin != null) {
     parts.winst = (f.netMargin > 0 ? 10 : 0) + (f.netMarginPrev != null && f.netMargin > f.netMarginPrev ? 5 : 0);
@@ -228,5 +231,35 @@ export function annualFundamentals(rev: number[], ni: number[]): Fundamentals | 
     netMargin: nl != null ? nl / last : null,
     netMarginPrev: np != null && prev > 0 ? np / prev : null,
     quarters: rev.length * 4,
+    annual: true,
   };
+}
+
+/**
+ * Companies file the fourth quarter only inside the full year (10-K), so the SEC quarter frame for Q4 is mostly empty.
+ * Q4 = full year minus Q1-Q3, when all three are known. `row` and `quarters` are newest first ("CY2025Q4" …).
+ */
+export function fillQ4(row: (number | null)[], quarters: string[], annual: Record<number, number>): (number | null)[] {
+  const out = [...row];
+  quarters.forEach((q, i) => {
+    const m = /^CY(\d{4})Q4$/.exec(q);
+    if (!m || out[i] != null) return;
+    const y = Number(m[1]);
+    const pick = (qq: number) => { const j = quarters.indexOf(`CY${y}Q${qq}`); return j >= 0 ? out[j] : null; };
+    const [a, b, c] = [pick(1), pick(2), pick(3)];
+    if (annual[y] != null && a != null && b != null && c != null) out[i] = annual[y] - a - b - c;
+  });
+  return out;
+}
+
+/** Funds, trusts and ETFs are not companies; two listings of one business (same revenue) count once. */
+export function cleanUniverse<T extends { ticker: string; name: string; f: Fundamentals | null }>(xs: T[]): T[] {
+  const seen = new Set<number>();
+  return xs.filter((x) => {
+    if (/\b(fund|etf|trust|etn)\b/i.test(x.name)) return false;
+    const key = Math.round(x.f?.revenueTtm ?? Math.random() * 1e12);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

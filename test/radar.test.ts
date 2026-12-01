@@ -106,3 +106,30 @@ describe("radar: insiders and European numbers", () => {
     expect(parseYahooSeries(raw)).toEqual({ annualTotalRevenue: [{ date: "2024-12-31", value: 7 }, { date: "2025-12-31", value: 9 }], annualNetIncome: [{ date: "2025-12-31", value: 1 }] });
   });
 });
+
+import { cleanUniverse, fillQ4 } from "../src/lib/radar.js";
+
+describe("radar: fixes after the first real scan (1 Dec)", () => {
+  it("works out a missing fourth quarter from the full year minus the first three", () => {
+    const quarters = ["CY2026Q3", "CY2026Q2", "CY2026Q1", "CY2025Q4", "CY2025Q3", "CY2025Q2", "CY2025Q1", "CY2024Q4", "CY2024Q3"];
+    const row = [30, 28, 26, null, 24, 22, 20, null, 18];
+    expect(fillQ4(row, quarters, { 2025: 100, 2024: 80 })).toEqual([30, 28, 26, 34, 24, 22, 20, null, 18]); // 2024: Q1-Q3 unknown
+    expect(fillQ4([1, null], ["CY2026Q1", "CY2025Q4"], {})).toEqual([1, null]);
+  });
+  it("leaves out funds and trusts, and one of two listings with the same numbers", () => {
+    const f = (rev: number) => ({ revenueTtm: rev, growth: 0.2, qGrowth: 0.2, qGrowthYearAgo: 0.1, netMargin: 0.1, netMarginPrev: 0.1, quarters: 9 });
+    const out = cleanUniverse([
+      { ticker: "USO", name: "United States Oil Fund, LP", f: f(5e9) },
+      { ticker: "PAA", name: "PLAINS ALL AMERICAN PIPELINE LP", f: f(4e10) },
+      { ticker: "PAGP", name: "PLAINS GP HOLDINGS LP", f: f(4e10) },
+      { ticker: "ELF", name: "e.l.f. Beauty, Inc.", f: f(1.5e9) },
+      { ticker: "XYZ", name: "Some Royalty Trust", f: f(9e8) },
+    ]);
+    expect(out.map((x) => x.ticker)).toEqual(["PAA", "ELF"]);
+  });
+  it("says 'this year' for annual numbers, not 'last quarter'", () => {
+    const s = scoreCandidate({ ticker: "X.DE", name: "X", region: "Europa", marketCap: null, m: null,
+      f: { revenueTtm: 100, growth: 0.3, qGrowth: 0.3, qGrowthYearAgo: 0.1, netMargin: 0.1, netMarginPrev: 0.08, quarters: 12, annual: true } });
+    expect(s.reasons.join(" ")).toMatch(/dit jaar \+30% tegen \+10% vorig jaar/);
+  });
+});

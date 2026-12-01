@@ -11,7 +11,7 @@ import { form4Buys, secDocument, secFilings, secFrame, secTickers, yahooChart, y
 import { askJson } from "../lib/claude.js";
 import {
   type Candidate, DEFAULT_PLAN, type Holding, type Plan, REVENUE_TAGS, type Scored,
-  annualFundamentals, filedQuarters, fundamentals, momentum, planDeposit, prefilter, scoreCandidate,
+  annualFundamentals, cleanUniverse, fillQ4, filedQuarters, fundamentals, momentum, planDeposit, prefilter, scoreCandidate,
 } from "../lib/radar.js";
 import { notify } from "../lib/telegram.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
@@ -72,9 +72,9 @@ async function explainPicks(picks: Pick[]): Promise<Map<string, string>> {
     purpose: "beleggingsradar uitleggen",
     model: config.models.cheap,
     effort: "low",
-    maxTokens: 3000,
+    maxTokens: 8000,
     system:
-      "Je schrijft voor Jarne (Nederlands, eenvoudig) per bedrijf 2 korte zinnen: wat het bedrijf doet en waarom het nu op de radar staat, " +
+      "Je schrijft voor Jarne (Nederlands, eenvoudig) per bedrijf hoogstens 3 korte zinnen (samen onder 60 woorden): wat het bedrijf doet en waarom het nu op de radar staat, " +
       "en 1 zin met het grootste risico. Gebruik alleen de gegeven cijfers en algemeen bekende feiten over wat het bedrijf doet; verzin geen " +
       "nieuws, koersdoelen of voorspellingen. Geen koopadvies: zeg nooit 'kopen' of 'verkopen'.",
     prompt: facts,
@@ -112,20 +112,37 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
     }
     await sleep(150);
   }
+  // Q4 is filed only inside the full year: the annual frames give it back (full year minus Q1-Q3).
+  const years = [...new Set(quarters.filter((q) => q.endsWith("Q4")).map((q) => Number(q.slice(2, 6))))];
+  const annualRev = new Map<number, Record<number, number>>();
+  const annualNi = new Map<number, Record<number, number>>();
+  for (const y of years) {
+    for (const tag of REVENUE_TAGS) {
+      const frame = await secFrame("us-gaap", tag, "USD", `CY${y}`).catch(() => new Map());
+      for (const [cik, pt] of frame) { const r = annualRev.get(cik) ?? {}; if (r[y] == null) r[y] = pt.val; annualRev.set(cik, r); }
+      await sleep(150);
+    }
+    const nf = await secFrame("us-gaap", "NetIncomeLoss", "USD", `CY${y}`).catch(() => new Map());
+    for (const [cik, pt] of nf) { const r = annualNi.get(cik) ?? {}; r[y] = pt.val; annualNi.set(cik, r); }
+    await sleep(150);
+  }
+  for (const [cik, r] of rev) rev.set(cik, fillQ4(r, quarters, annualRev.get(cik) ?? {}));
+  for (const [cik, r] of ni) ni.set(cik, fillQ4(r, quarters, annualNi.get(cik) ?? {}));
   // Shares outstanding (for the market value): the newest instant frame that exists.
   let shares = new Map<number, { val: number }>();
   for (const q of quarters.slice(0, 3)) {
     shares = await secFrame("dei", "EntityCommonStockSharesOutstanding", "shares", `${q}I`).catch(() => new Map());
     if (shares.size > 500) break;
   }
-  const us: Candidate[] = [];
+  const found: (Candidate & { cik: number })[] = [];
   for (const [cik, r] of rev) {
     const t = byCik.get(cik);
     if (!t) continue;
     const f = fundamentals(r, ni.get(cik) ?? []);
     const c = { ticker: t.ticker, name: t.name, region: "VS" as const, f, m: null, marketCap: null, cik } as Candidate & { cik: number };
-    if (prefilter(c)) us.push(c);
+    if (prefilter(c)) found.push(c);
   }
+  const us: Candidate[] = cleanUniverse(found);
   // 2. Prices for the strongest growers (most of the score), politely.
   us.sort((a, b) => (b.f!.growth ?? 0) - (a.f!.growth ?? 0));
   const priced: (Candidate & { cik: number })[] = [];

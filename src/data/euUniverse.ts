@@ -5,7 +5,7 @@ export const EU_UNIVERSE: { symbol: string; name: string; sector: string }[] = [
   { symbol: "RHM.DE", name: "Rheinmetall", sector: "defensie" }, { symbol: "SAAB-B.ST", name: "Saab", sector: "defensie" },
   { symbol: "BA.L", name: "BAE Systems", sector: "defensie" }, { symbol: "LDO.MI", name: "Leonardo", sector: "defensie" },
   { symbol: "HO.PA", name: "Thales", sector: "defensie" }, { symbol: "KOG.OL", name: "Kongsberg Gruppen", sector: "defensie" },
-  { symbol: "HAG.DE", name: "Hensoldt", sector: "defensie" }, { symbol: "RENK.DE", name: "Renk", sector: "defensie" },
+  { symbol: "HAG.DE", name: "Hensoldt", sector: "defensie" }, { symbol: "R3NK.DE", name: "Renk", sector: "defensie" },
   { symbol: "AIR.PA", name: "Airbus", sector: "luchtvaart" }, { symbol: "SAF.PA", name: "Safran", sector: "luchtvaart" },
   { symbol: "RR.L", name: "Rolls-Royce", sector: "luchtvaart" }, { symbol: "MTX.DE", name: "MTU Aero Engines", sector: "luchtvaart" },
   // technology and semiconductors
