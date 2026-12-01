@@ -24,7 +24,7 @@ import * as pinterest from "./integrations/pinterest.js";
 import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
-import { approvedVideos, dropVideo, keepVideo, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
+import { approvedVideos, dropVideo, keepVideo, markPosted, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
@@ -285,6 +285,14 @@ app.post("/api/videos/library", requireAdmin, async (req, res) => {
   if (!b.business || !b.title || !b.videoUrl) { res.status(400).json({ error: "business, title en videoUrl zijn verplicht" }); return; }
   try {
     res.json({ kept: (await keepVideo({ business: b.business, title: b.title, videoUrl: b.videoUrl, note: b.note })).length });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.post("/api/videos/library/posted", requireAdmin, async (req, res) => {
+  const b = req.body as { videoUrl?: string; postedUrl?: string };
+  try {
+    res.json({ posted: await markPosted(String(b.videoUrl ?? ""), String(b.postedUrl ?? "")) });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

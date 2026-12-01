@@ -25,6 +25,7 @@ export const LEVEL = { error: "fout", warn: "waarschuwing", info: "info" };
 export const STAGE = {
   earning: { label: "Verdient", status: "ok" },
   "setting-up": { label: "In opbouw", status: "warn" },
+  live: { label: "Live", status: "ok" },
   planned: { label: "Gepland", status: "off" },
   parked: { label: "Geparkeerd", status: "off" },
 };

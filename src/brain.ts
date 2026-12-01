@@ -38,7 +38,7 @@ export async function setPlanStatus(id: string, status: PlanStatus): Promise<Pla
 interface Inputs {
   checks: HealthCheck[];
   agents: { id: string; severity: string; health: string; reason: string; enabled: boolean }[];
-  businesses: { id: string; stage: string; revenueMonth: number; products: { total: number; byStatus?: Record<string, number> } }[];
+  businesses: { id: string; stage: string; liveSince?: string; revenueMonth: number; products: { total: number; byStatus?: Record<string, number> } }[];
   approvals: unknown[];
   plan: (PlanItem & { status: PlanStatus })[];
 }
@@ -103,6 +103,7 @@ export function buildBrain({ checks, agents, businesses, approvals, plan }: Inpu
     const id = `biz:${b.id}`;
     if (b.stage === "parked") status[id] = { state: "parked", label: "Geparkeerd", detail: "Bewust stilgezet." };
     else if (b.stage === "planned") status[id] = { state: "planned", label: "Gepland", detail: "Komt in een latere fase." };
+    else if (b.stage === "live") status[id] = { state: "live", label: "Live", detail: `Online sinds ${b.liveSince ?? "kort"}; nog geen inkomsten.` };
     else if (b.stage === "earning") status[id] = { state: "live", label: "Verdient", detail: "Er zijn verkopen in de laatste 30 dagen." };
     else if ((b.products.byStatus?.active ?? 0) > 0) {
       const live = b.products.byStatus!.active;

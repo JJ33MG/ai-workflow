@@ -142,7 +142,12 @@ describe.skipIf(!url)("with database", async () => {
     const etsy = d.businesses.find((b) => b.id === "etsy-pod")!;
     expect(etsy.stage).toBe("earning");
     expect(etsy.revenueMonth).toBe(1799);
-    expect(d.businesses.find((b) => b.id === "cartoon-content")!.stage).toBe("planned");
+    // The YouTube channels went online on 1 Dec without an agent of their own: live, with their links.
+    const sticks = d.businesses.find((b) => b.id === "cartoon-content")!;
+    expect(sticks.stage).toBe("live");
+    expect(sticks.links?.[0].url).toMatch(/^https:\/\/www\.youtube\.com\//);
+    expect(d.businesses.find((b) => b.id === "black-box-files")!.stage).toBe("live");
+    expect(d.businesses.find((b) => b.id === "dropshipping")?.stage ?? "planned").toBe("planned");
     expect(d.businesses.find((b) => b.id === "kdp-coloring")!.stage).toBe("setting-up"); // has an agent, no sales yet
     expect(d.businesses.find((b) => b.id === "roadgem")!.stage).toBe("setting-up");
     const detail = await buildBusinessDetail("etsy-pod");

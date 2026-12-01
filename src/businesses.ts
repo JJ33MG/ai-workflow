@@ -45,6 +45,10 @@ export interface BusinessDefinition {
   plan: string;
   /** Deliberately on hold: shown, but not part of the current roadmap. */
   parked?: boolean;
+  /** Online without an agent of its own (e.g. a YouTube channel Jarne posts to): the day it went live. */
+  liveSince?: string;
+  /** Where to see it online. */
+  links?: { label: string; url: string }[];
   products?: () => Promise<Product[]>;
   /** Exact count per status over all products (products() shows only the newest). */
   productCounts?: () => Promise<Record<string, number>>;
@@ -159,9 +163,11 @@ export const BUSINESSES: BusinessDefinition[] = [
     kind: "YouTube-kanaal",
     description: "Een tekenfilmserie over één vaste familie (Rob, Lena, Mia, Finn en hond Biscuit), verteld door de kleine Finn (6). Shorts van ongeveer 1 minuut die op elkaar voortbouwen; elke aflevering heeft een afloop en een betekenis.",
     phase: 4,
+    liveSince: "2026-12-01",
+    links: [{ label: "Kanaal @TheSticksuk", url: "https://www.youtube.com/@TheSticksuk" }],
     channels: ["YouTube Shorts", "TikTok", "Instagram Reels"],
     targetCents: [0, 0],
-    plan: "Seizoen 1: 12 afleveringen (seriebijbel in docs/the-sticks). 5 Shorts per week; om de 2 weken een langere aflevering voor kijkuren. Gratis stemmen, geen muziek. Elke video eerst naar Jarne; posten pas na zijn akkoord.",
+    plan: "Live sinds 1 dec (aflevering 1 staat online). Seizoen 1: 12 afleveringen (seriebijbel in docs/the-sticks). 5 Shorts per week; om de 2 weken een langere aflevering voor kijkuren. Gratis stemmen, geen muziek. Elke video eerst naar Jarne; posten pas na zijn akkoord.",
   },
   {
     id: "black-box-files",
@@ -169,9 +175,11 @@ export const BUSINESSES: BusinessDefinition[] = [
     kind: "YouTube-kanaal",
     description: "Documentaires van 10 à 12 minuten over vliegtuigincidenten waarbij iedereen het overleefde, uitgelegd vanuit de officiële onderzoeksrapporten. Bij elke video een Short als lokker.",
     phase: 4,
+    liveSince: "2026-12-01",
+    links: [{ label: "Gimli Glider (lange video)", url: "https://www.youtube.com/watch?v=pnbnZywpe-I" }],
     channels: ["YouTube (lange video's)", "YouTube Shorts"],
     targetCents: [0, 0],
-    plan: "Eerst 6 video's: Gimli Glider, British Airways 9, British Airways 5390, Air Transat 236, Qantas 32, US Airways 1549. Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
+    plan: "Live sinds 1 dec (Gimli Glider, lange video en Short). Eerst 6 video's: Gimli Glider, British Airways 9, British Airways 5390, Air Transat 236, Qantas 32, US Airways 1549. Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
   },
   {
     id: "roadgem",

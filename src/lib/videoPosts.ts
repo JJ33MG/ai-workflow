@@ -73,7 +73,7 @@ export async function saveVideo(buf: Buffer, o: { dir?: string; publicUrl?: stri
 // Jarne, 30 Nov: every video made so far is kept here, good or not, so posting can start once the accounts exist.
 // Keeping asks nothing; posting one still goes through requestVideoPost and his Approve.
 const LIBRARY_KEY = "video.library";
-export interface KeptVideo { business: string; title: string; videoUrl: string; note?: string; savedAt: string }
+export interface KeptVideo { business: string; title: string; videoUrl: string; note?: string; savedAt: string; /** Where it went online (YouTube, TikTok, Instagram). */ postedUrl?: string }
 
 export async function videoLibrary(): Promise<KeptVideo[]> {
   return (await getSetting<KeptVideo[]>(LIBRARY_KEY)) ?? [];
@@ -86,6 +86,19 @@ export async function keepVideo(v: Omit<KeptVideo, "savedAt">): Promise<KeptVide
   const next = [{ ...v, title: v.title.slice(0, 120), note: v.note?.slice(0, 500), savedAt: new Date().toISOString() }, ...list];
   await setSetting(LIBRARY_KEY, next);
   return next;
+}
+
+const POSTED = /^https:\/\/(www\.)?(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)\/[\w\-./?=&]+$/;
+
+/** Records where a kept video went online, so the library shows what is posted and what is still waiting. */
+export async function markPosted(videoUrl: string, postedUrl: string): Promise<boolean> {
+  if (!POSTED.test(postedUrl)) throw new Error("Alleen een link naar YouTube, TikTok of Instagram.");
+  const list = await videoLibrary();
+  const v = list.find((k) => k.videoUrl === videoUrl);
+  if (!v) return false;
+  v.postedUrl = postedUrl;
+  await setSetting(LIBRARY_KEY, list);
+  return true;
 }
 
 /** Takes a video off the list (Jarne, 1 Dec: old versions). The file itself stays on the server. */

@@ -12,6 +12,7 @@ function card(v) {
       h("strong", {}, v.title),
       v.note ? h("p", { class: "muted" }, v.note) : null,
       h("p", { class: "muted" }, `Bewaard ${ago(v.savedAt)}`),
+      v.postedUrl ? h("p", {}, h("a", { href: v.postedUrl, target: "_blank", rel: "noopener" }, "Online ↗")) : h("p", { class: "muted" }, "Nog niet geplaatst"),
       h("div", { class: "vid-actions" },
         h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden"),
         h("button", { class: "btn btn-sm", onclick: (e) => remove(e.currentTarget, v) }, "Uit de lijst"))));

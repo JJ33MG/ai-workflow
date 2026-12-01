@@ -37,3 +37,17 @@ describe("video library", () => {
     expect(await dropVideo("https://x/files/videos/nope.mp4")).toBe(false);
   });
 });
+
+const { markPosted } = await import("../src/lib/videoPosts.js");
+
+describe("video library: posted on YouTube (Jarne, 1 Dec)", () => {
+  it("keeps the YouTube link with the video", async () => {
+    await keepVideo({ business: "black-box-files", title: "Gimli", videoUrl: "https://x/files/videos/gimli.mp4" });
+    expect(await markPosted("https://x/files/videos/gimli.mp4", "https://www.youtube.com/watch?v=pnbnZywpe-I")).toBe(true);
+    expect((await videoLibrary()).find((v) => v.videoUrl.endsWith("gimli.mp4"))?.postedUrl).toBe("https://www.youtube.com/watch?v=pnbnZywpe-I");
+  });
+  it("only takes a YouTube, TikTok or Instagram link, and only for a video in the library", async () => {
+    await expect(markPosted("https://x/files/videos/gimli.mp4", "https://evil.example/x")).rejects.toThrow();
+    expect(await markPosted("https://x/files/videos/nope.mp4", "https://www.youtube.com/shorts/abc")).toBe(false);
+  });
+});

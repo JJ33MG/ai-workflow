@@ -69,6 +69,7 @@ function renderDetail(d, b, detail) {
       statusPill(stage.status, stage.label),
     ),
     h("p", {}, b.description),
+    b.links?.length ? h("p", {}, ...b.links.flatMap((l, i) => [i ? " · " : "", h("a", { href: l.url, target: "_blank", rel: "noopener" }, `${l.label} ↗`)])) : null,
     notStarted(b) &&
       h(
         "div",

@@ -426,6 +426,6 @@ export const PLAN: PlanItem[] = [
   { id: "scout", phase: "Groei", title: "Scout: elke dag ideeën, trends en Brain-verbeteringen", detail: "Elke ochtend 08:00 drie ideeën met bronnen via Telegram (Bouwen / Later / Nee), elke zondag een Brain-review, en /idee <onderwerp> op vraag. Leert van je stemmen. Staat onder Ideeën.", owner: "systeem", status: "done" },
   { id: "routing", phase: "Groei", title: "Problemen doorgeven tussen agents", detail: "De CEO wijst een probleem toe aan de agent die het best kan oplossen.", owner: "systeem", status: "todo" },
   { id: "dropshipping", phase: "Dropshipping", title: "Dropshipping-agent en eerste winkel", detail: "Fase 3; vraagt advertentiebudget met harde limiet.", owner: "systeem", status: "todo" },
-  { id: "cartoon", phase: "AI-cartoonkanaal", title: "AI-cartoonkanaal", detail: "Fase 4.", owner: "systeem", status: "todo" },
+  { id: "cartoon", phase: "YouTube", title: "The Sticks en The Black Box Files", detail: "Live sinds 1 dec: de Brain maakt de video's, Jarne uploadt ze (Video's in het dashboard).", owner: "systeem", status: "done" },
   { id: "roadgem", phase: "RoamGem", title: "RoamGem-agent", detail: "Leest elke ochtend de cijfers van de RoamGem-app voor het dashboard en de briefing.", owner: "systeem", status: "done" },
 ];
