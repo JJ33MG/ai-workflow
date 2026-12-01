@@ -127,3 +127,42 @@ describe("lifestyle ranking", () => {
     expect(leadPhotos([{ ...img("front"), is_default: true }, img("hanging-2")]).lifestyle).toMatch(/hanging-2$/);
   });
 });
+
+// Jarne, 1 Dec: the 12 redone designs were the same prints as listings already on Etsy. A redo replaces the live
+// listing (same Etsy listing, new print) instead of standing next to it.
+import { mergePrintAreas, redoMode } from "../src/lib/etsyStrategy.js";
+
+describe("redoMode: a redo never stands next to the live listing", () => {
+  it("updates the live Printify listing in place when the garment and printer are the same", () => {
+    expect(redoMode({ live: true, printify: true }, true)).toBe("update");
+  });
+  it("replaces a live listing it cannot update (other printer or garment): new one on, old one off", () => {
+    expect(redoMode({ live: true, printify: true }, false)).toBe("replace");
+    expect(redoMode({ live: true, printify: false }, true)).toBe("replace");
+  });
+  it("publishes as new only when the old version is not on Etsy", () => {
+    expect(redoMode({ live: false, printify: true }, true)).toBe("new");
+  });
+});
+
+describe("mergePrintAreas: the new print on the old product's variants", () => {
+  const img = (id: string) => ({ id, x: 0.5, y: 0.45, scale: 1.2, angle: 0 });
+  const fresh = [
+    { variant_ids: [1, 2, 3], placeholders: [{ position: "front", images: [img("dark-new")] }] },
+    { variant_ids: [4, 5], placeholders: [{ position: "front", images: [img("light-new")] }] },
+  ];
+  it("gives each old print area the new images of the area its variants are in", () => {
+    const old = [
+      { variant_ids: [4], placeholders: [{ position: "front", images: [img("light-old")] }] },
+      { variant_ids: [1, 2], placeholders: [{ position: "front", images: [img("dark-old")] }] },
+    ];
+    expect(mergePrintAreas(old, fresh)).toEqual([
+      { variant_ids: [4], placeholders: [{ position: "front", images: [img("light-new")] }] },
+      { variant_ids: [1, 2], placeholders: [{ position: "front", images: [img("dark-new")] }] },
+    ]);
+  });
+  it("returns null when an old variant has no new print (then the listing is replaced instead)", () => {
+    expect(mergePrintAreas([{ variant_ids: [9], placeholders: [] }], fresh)).toBeNull();
+    expect(mergePrintAreas([], fresh)).toBeNull();
+  });
+});

@@ -73,7 +73,7 @@ export interface PrintifyProduct {
   is_locked?: boolean;
   images: { src: string; variant_ids: number[]; position: string; is_default: boolean; is_selected_for_publishing?: boolean }[];
   variants: { id: number; price: number; cost?: number; is_enabled: boolean; title: string }[];
-  print_areas?: { placeholders: { position: string; images: { id: string; x: number; y: number; scale: number; angle: number }[] }[] }[];
+  print_areas?: { variant_ids: number[]; placeholders: { position: string; images: { id: string; x: number; y: number; scale: number; angle: number }[] }[] }[];
   external?: { id: string; handle: string } | null;
 }
 
@@ -94,6 +94,9 @@ export const uploadImage = (fileName: string, url: string) =>
 export const createProduct = (shopId: number, body: unknown) => printify<PrintifyProduct>("POST", `/shops/${shopId}/products.json`, body);
 
 export const getProduct = (shopId: number, productId: string) => printify<PrintifyProduct>("GET", `/shops/${shopId}/products/${productId}.json`);
+
+/** Removes a product from Printify (only for drafts that never went to Etsy). */
+export const deleteProduct = (shopId: number, productId: string) => printify<unknown>("DELETE", `/shops/${shopId}/products/${productId}.json`);
 
 export const updateProduct = (shopId: number, productId: string, body: unknown) =>
   printify<PrintifyProduct>("PUT", `/shops/${shopId}/products/${productId}.json`, body);

@@ -207,3 +207,30 @@ export function bestIllustrated<T extends { id: string; designSvg: string; favor
     })
     .slice(0, max);
 }
+
+// ---------- redoing a design that is already on Etsy (Jarne, 1 Dec) ----------
+
+/** update: the live Printify listing gets the new print (same Etsy listing, keeps favourites and history);
+ *  replace: the new one goes on and the old listing goes off; new: the old version is not on Etsy. Never both live. */
+export type RedoMode = "update" | "replace" | "new";
+export function redoMode(old: { live: boolean; printify: boolean }, sameProduct: boolean): RedoMode {
+  if (!old.live) return "new";
+  return old.printify && sameProduct ? "update" : "replace";
+}
+
+export interface PrintArea {
+  variant_ids: number[];
+  placeholders: { position: string; images: { id: string; x: number; y: number; scale: number; angle: number }[] }[];
+}
+
+/** The old product's print areas with the new product's print (matched by variant), or null if a variant has none. */
+export function mergePrintAreas(old: PrintArea[], fresh: PrintArea[]): PrintArea[] | null {
+  if (!old.length) return null;
+  const out: PrintArea[] = [];
+  for (const area of old) {
+    const match = fresh.find((f) => area.variant_ids.some((v) => f.variant_ids.includes(v)));
+    if (!match) return null;
+    out.push({ variant_ids: area.variant_ids, placeholders: match.placeholders });
+  }
+  return out;
+}

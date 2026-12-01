@@ -24,7 +24,11 @@ import {
   launchPrice,
   launchVariantPrices,
   leadPhotos,
+  mergePrintAreas,
+  redoMode,
   type LaunchPrice,
+  type PrintArea,
+  type RedoMode,
 } from "../lib/etsyStrategy.js";
 import { SEARCH_PATTERNS, cleanSeo } from "../lib/seo.js";
 import { enqueue } from "../lib/tasks.js";
@@ -441,34 +445,138 @@ async function redoBestDesigns(payload: Record<string, unknown>, { log, taskId }
     await keepAlive(taskId);
   }
   const ids = best.map((r) => done[r.id]).filter(Boolean);
-  // Products made in an earlier run for a design that is no longer among the best stay off Etsy (Printify drafts only).
-  const dropped = Object.entries(done).filter(([old]) => !best.some((r) => r.id === old)).map(([, id]) => id);
-  if (dropped.length) await db.listing.updateMany({ where: { id: { in: dropped }, status: "uploaded" }, data: { status: "removed", error: "niet meer bij de 12 beste ontwerpen" } });
-  if (!ids.length) return { made: 0 };
-  const open = await db.approval.findMany({ where: { kind: "printify_publish", status: "pending" }, select: { payload: true } });
-  if (open.some((a) => ((a.payload as { listingIds?: string[] } | null)?.listingIds ?? []).some((id) => ids.includes(id)))) return { made: ids.length, note: "wacht al op Jarne" };
+  // Products made in an earlier run for a design that is no longer among the best never go on Etsy: off Printify too.
   const shop = await shopId();
-  const fresh = await db.listing.findMany({ where: { id: { in: ids }, status: "uploaded" } });
-  const photos: { url: string; caption: string }[] = [];
-  for (const [i, f] of fresh.entries()) {
-    const p = await printify.getProduct(shop, f.printifyProductId!).catch(() => null);
-    const lead = p ? leadPhotos(p.images) : { lifestyle: f.imageUrl, flat: null };
-    if (lead.lifestyle) photos.push({ url: lead.lifestyle, caption: `${i + 1}. sfeerfoto · ${f.title.slice(0, 80)} · ${eur(f.priceCents)}` });
-    if (lead.flat) photos.push({ url: lead.flat, caption: `${i + 1}. ${lead.lifestyle ? "vlakke mockup" : `${f.title.slice(0, 80)} · ${eur(f.priceCents)}`}` });
+  const dropped = Object.entries(done).filter(([old]) => !best.some((r) => r.id === old)).map(([, id]) => id);
+  for (const row of await db.listing.findMany({ where: { id: { in: dropped }, status: { in: ["uploaded", "removed"] }, etsyListingId: null } })) {
+    if (row.printifyProductId) await printify.deleteProduct(shop, row.printifyProductId).catch(() => undefined);
+    await db.listing.update({ where: { id: row.id }, data: { status: "removed", printifyProductId: null, error: "niet meer bij de 12 beste ontwerpen" } });
   }
+  if (!ids.length) return { made: 0 };
+  const open = await db.approval.findMany({ where: { kind: "printify_redo", status: "pending" }, select: { payload: true } });
+  if (open.some((a) => ((a.payload as { redo?: RedoItem[] } | null)?.redo ?? []).some((x) => ids.includes(x.newId)))) return { made: ids.length, note: "wacht al op Jarne" };
+  const items = await redoItems(best.filter((r) => done[r.id]).map((r) => ({ oldId: r.id, newId: done[r.id] })));
+  if (!items.length) return { made: 0 };
+  // The earlier card said the old versions stay next to the new ones (Jarne, 1 Dec: that doubles the prints); this one replaces it.
+  await db.approval.updateMany({ where: { kind: "printify_publish", status: "pending", title: { contains: "beste ontwerpen opnieuw" } }, data: { status: "rejected", decidedAt: new Date() } });
+  const photos: { url: string; caption: string }[] = [];
+  for (const [i, it] of items.entries()) {
+    if (it.oldPhoto && it.mode !== "new") photos.push({ url: it.oldPhoto, caption: `${i + 1}. nu live · ${it.title.slice(0, 70)}` });
+    if (it.newPhoto) photos.push({ url: it.newPhoto, caption: `${i + 1}. nieuw: grotere print · ${MODE_NL[it.mode]}` });
+  }
+  const count = (m: RedoMode) => items.filter((x) => x.mode === m).length;
   await requestApproval({
     agentId: ID,
-    kind: "printify_publish",
-    title: `${fresh.length} beste ontwerpen opnieuw: grote print en lifestylefoto`,
+    kind: "printify_redo",
+    title: `${items.length} beste ontwerpen met grotere print, in de plaats van de huidige listing`,
     details:
-      `De ${fresh.length} beste geïllustreerde ontwerpen (collecties eerst), opnieuw gemaakt bij Printify met de grotere print. Per product de sfeerfoto eerst als Printify die heeft ` +
-      `(${photos.filter((p) => p.caption.includes("sfeer")).length} van ${fresh.length}; de Europese drukker maakt voor hoodies en sweaters alleen vlakke mockups), anders de vlakke mockup. ` +
-      `Na Approve zet Printify ze als nieuwe listings op Etsy ($0,20 per stuk); de oude versies blijven staan.\n` +
-      fresh.map((f, i) => `${i + 1}. ${f.title.slice(0, 70)} · ${eur(f.priceCents)}`).join("\n"),
-    payload: { listingIds: fresh.map((f) => f.id), photos },
+      `Deze ${items.length} ontwerpen staan al op Etsy. Ze komen er niet dubbel op: na Approve krijgt de bestaande listing de grotere print ` +
+      `(${count("update")}x, zelfde listing, favorieten en geschiedenis blijven)` +
+      (count("replace") ? `, of gaat de nieuwe versie online en de oude offline (${count("replace")}x, ander product of andere drukker)` : "") +
+      (count("new") ? `; ${count("new")}x staat de oude versie niet meer op Etsy en komt de nieuwe erbij` : "") +
+      `. Per ontwerp eerst de foto van nu, dan de nieuwe.\n` +
+      items.map((x, i) => `${i + 1}. ${x.title.slice(0, 70)} · ${MODE_NL[x.mode]}`).join("\n"),
+    payload: { redo: items, photos },
   });
-  await log.info(`${fresh.length} beste ontwerpen opnieuw gemaakt en met foto's naar Jarne gestuurd`, undefined, taskId);
-  return { made: fresh.length };
+  await log.info(`${items.length} beste ontwerpen opnieuw gemaakt; voorstel om de live listings te vervangen naar Jarne\n${items.map((x) => `${x.title.slice(0, 60)}: ${x.mode}`).join("\n")}`, undefined, taskId);
+  return { made: items.length };
+}
+
+interface RedoItem {
+  oldId: string;
+  newId: string;
+  mode: RedoMode;
+  title: string;
+  oldPhoto: string | null;
+  newPhoto: string | null;
+}
+
+const MODE_NL: Record<RedoMode, string> = {
+  update: "vervangt de print op de live listing",
+  replace: "nieuwe listing online, de oude offline",
+  new: "nieuw (de oude staat niet op Etsy)",
+};
+
+/** Per design: how the new print takes the place of the version on Etsy, with the photo of now and of the new one. */
+async function redoItems(pairs: { oldId: string; newId: string }[]): Promise<RedoItem[]> {
+  const shop = await shopId();
+  const rows = new Map((await db.listing.findMany({ where: { id: { in: pairs.flatMap((p) => [p.oldId, p.newId]) } } })).map((r) => [r.id, r]));
+  const out: RedoItem[] = [];
+  for (const p of pairs) {
+    const old = rows.get(p.oldId);
+    const fresh = rows.get(p.newId);
+    if (!old || !fresh?.printifyProductId || fresh.status !== "uploaded") continue;
+    const live = old.status === "active" && Boolean(old.etsyListingId);
+    const oldIsPrintify = old.supplier === "printify" && Boolean(old.printifyProductId);
+    const [a, b] = await Promise.all([
+      oldIsPrintify ? printify.getProduct(shop, old.printifyProductId!).catch(() => null) : null,
+      printify.getProduct(shop, fresh.printifyProductId).catch(() => null),
+    ]);
+    const same = Boolean(a && b && a.blueprint_id === b.blueprint_id && a.print_provider_id === b.print_provider_id && mergePrintAreas((a.print_areas ?? []) as PrintArea[], (b.print_areas ?? []) as PrintArea[]));
+    const lead = b ? leadPhotos(b.images) : { lifestyle: fresh.imageUrl, flat: null };
+    out.push({
+      oldId: old.id,
+      newId: fresh.id,
+      mode: redoMode({ live, printify: oldIsPrintify }, same),
+      title: old.title,
+      oldPhoto: old.imageUrl ?? (old.etsyListingId ? await etsy.getMainImageUrl(Number(old.etsyListingId)).catch(() => null) : null),
+      newPhoto: lead.lifestyle ?? lead.flat,
+    });
+  }
+  return out;
+}
+
+registerApprovalExecutor("printify_redo", async (p) => {
+  await enqueue(ID, "apply_redo", { redo: p.redo });
+  return "De live listings krijgen nu de grotere print; niets komt er dubbel op.";
+});
+
+const REDO_APPLIED = "etsy.redo.applied";
+
+/** After Jarne's Approve: each design ends up on Etsy once, with the new print. Safe to repeat. */
+async function applyRedo(payload: Record<string, unknown>, { log, taskId }: TaskContext) {
+  if (!(await etsyReady()) || !printify.isPrintifyConfigured()) return { skipped: "dry run of Etsy/Printify niet gekoppeld" };
+  const shop = await shopId();
+  const applied = (await getSetting<Record<string, string>>(REDO_APPLIED)) ?? {};
+  const lines: string[] = [];
+  for (const it of (payload.redo as RedoItem[] | undefined) ?? []) {
+    if (applied[it.newId]) continue;
+    const old = await db.listing.findUnique({ where: { id: it.oldId } });
+    const fresh = await db.listing.findUnique({ where: { id: it.newId } });
+    if (!old || !fresh?.printifyProductId) continue;
+    let mode = it.mode;
+    if (mode === "update") {
+      try {
+        const [a, b] = await Promise.all([printify.getProduct(shop, old.printifyProductId!), printify.getProduct(shop, fresh.printifyProductId)]);
+        const areas = mergePrintAreas((a.print_areas ?? []) as PrintArea[], (b.print_areas ?? []) as PrintArea[]);
+        if (!areas) throw new Error("printzones passen niet");
+        await printify.updateProduct(shop, old.printifyProductId!, { print_areas: areas });
+        // Only the photos change on Etsy: title, tags, text and prices stay as they are.
+        await printify.publishProduct(shop, old.printifyProductId!, ["images"]);
+        // printifyLink puts the lifestyle photo first again once Printify is done.
+        await db.listing.update({ where: { id: old.id }, data: { status: "publishing", designSvg: fresh.designSvg, designFile: fresh.designFile } });
+        await printify.deleteProduct(shop, fresh.printifyProductId).catch(() => undefined);
+        await db.listing.update({ where: { id: fresh.id }, data: { status: "removed", printifyProductId: null, error: `print op de live listing gezet (${old.title.slice(0, 40)})` } });
+      } catch (err) {
+        await log.warn(`Print vervangen lukte niet voor ${old.title.slice(0, 50)} (${(err as Error).message.slice(0, 120)}); de nieuwe versie vervangt de oude listing`, undefined, taskId);
+        mode = "replace";
+      }
+    }
+    if (mode !== "update") {
+      await printify.publishProduct(shop, fresh.printifyProductId);
+      await db.listing.update({ where: { id: fresh.id }, data: { status: "publishing" } });
+      if (mode === "replace" && old.etsyListingId && old.status === "active") {
+        await etsy.deactivateListing(old.etsyListingId);
+        await db.listing.update({ where: { id: old.id }, data: { status: "ended", error: "vervangen door de versie met grotere print" } });
+      }
+    }
+    applied[it.newId] = mode;
+    await setSetting(REDO_APPLIED, applied);
+    lines.push(`${old.title.slice(0, 60)}: ${MODE_NL[mode]}`);
+    await keepAlive(taskId);
+  }
+  await log.info(`Grotere print op ${lines.length} ontwerp(en), niets dubbel\n${lines.join("\n")}`, undefined, taskId);
+  return { done: lines.length };
 }
 
 export const strategyHandlers = {
@@ -481,6 +589,7 @@ export const strategyHandlers = {
   apply_collection_seo: applyCollectionSeo,
   autorenew_off: autorenewOff,
   redo_best_designs: redoBestDesigns,
+  apply_redo: applyRedo,
 };
 
 export const strategyTaskInfo: Record<keyof typeof strategyHandlers, string> = {
@@ -492,5 +601,6 @@ export const strategyTaskInfo: Record<keyof typeof strategyHandlers, string> = {
   collection_seo: `Titels en tags van de live listings in de collecties ${COLLECTIONS.map((c) => c.label.toLowerCase()).join(", ")} herschrijven rond één lange zoekzin (minste concurrentie), als voor/na-kaart ter goedkeuring`,
   apply_collection_seo: "Na Jarnes akkoord: de nieuwe titels en tags van de collectielistings op Etsy zetten",
   autorenew_off: "Automatisch verlengen uitzetten op alle listings buiten de drie collecties (gratis, niets verwijderd)",
-  redo_best_designs: "De 12 beste geïllustreerde ontwerpen opnieuw maken met grote print en lifestylefoto, en met hun foto's ter goedkeuring sturen",
+  redo_best_designs: "De 12 beste geïllustreerde ontwerpen opnieuw maken met grote print en lifestylefoto, en Jarne vragen ze in de plaats van de live listing te zetten (foto van nu en nieuw)",
+  apply_redo: "Na Jarnes akkoord: de live listings krijgen de grotere print (of de nieuwe versie vervangt de oude); nooit twee keer hetzelfde ontwerp op Etsy",
 };
