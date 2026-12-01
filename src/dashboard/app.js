@@ -12,6 +12,7 @@ import { renderOverview } from "./js/overview.js";
 import { renderPlan } from "./js/plan.js";
 import { renderRoutify } from "./js/routify.js";
 import { renderCopyTrade } from "./js/copytrade.js";
+import { renderVideos } from "./js/videos.js";
 import { renderTodo } from "./js/todo.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
 
@@ -55,6 +56,7 @@ function render() {
   renderPlan(d);
   renderRoutify(d);
   renderCopyTrade();
+  renderVideos();
   renderTodo(d);
   renderIdeas(d);
   renderStatsUpload(d);
