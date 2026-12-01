@@ -93,6 +93,38 @@ describe.skipIf(!url)("copy-trade sources", async () => {
     expect(await db.copyPosition.count({ where: { strategy: "hl" } })).toBe(1);
   });
 
+  it("sells the patterns strategy's positions the way the exit study chose (Jarne, 1 Dec), the hl strategy follows the trader", async () => {
+    await refreshSources({ wallet: noWallets, fetchImpl: hl({ "0xwin": winnerFills, "0xlose": loserFills }), now });
+    await setSetting("copytrade.patterns", { at: "x", summary: "", traders: {}, sources: { backtest: 0, feed: 0 }, report: { rules: { take: ["market=hyperliquid"], avoid: [] } } });
+    await setSetting("copytrade.exits", { at: "x", plan: "min24", basis: "alle", overall: null, rules: null });
+    await pollHl({ fetchImpl: hl({}), now });
+    const live = { "0xwin": [
+      { coin: "BTC", px: "100", sz: "1", side: "B", time: now.getTime() + 60_000, dir: "Open Long", tid: "x1" },
+      { coin: "BTC", px: "101", sz: "1", side: "A", time: now.getTime() + 120_000, dir: "Close Long", tid: "x2" },
+    ] };
+    await pollHl({ fetchImpl: hl(live, { BTC: "101" }), now: new Date(now.getTime() + 600_000) });
+    expect((await db.copyPosition.findFirstOrThrow({ where: { strategy: "hl" } })).closedAt).not.toBeNull();
+    const held = await db.copyPosition.findFirstOrThrow({ where: { strategy: "patterns" } });
+    expect(held.closedAt).toBeNull(); // the trader sold within the hour; the plan holds at least a day
+    await pollHl({ fetchImpl: hl({ "0xwin": [] }, { BTC: "112" }), now: new Date(now.getTime() + 25 * 3600_000) });
+    const sold = await db.copyPosition.findFirstOrThrow({ where: { strategy: "patterns" } });
+    expect(sold.exitReason).toMatch(/24 uur/);
+    expect(sold.exitPrice).toBeGreaterThan(110);
+  });
+
+  it("closes a patterns position at its profit target under the take-profit plan", async () => {
+    await refreshSources({ wallet: noWallets, fetchImpl: hl({ "0xwin": winnerFills, "0xlose": loserFills }), now });
+    await setSetting("copytrade.patterns", { at: "x", summary: "", traders: {}, sources: { backtest: 0, feed: 0 }, report: { rules: { take: ["market=hyperliquid"], avoid: [] } } });
+    await setSetting("copytrade.exits", { at: "x", plan: "tp_sl", basis: "alle", overall: null, rules: null });
+    await pollHl({ fetchImpl: hl({}), now });
+    const live = { "0xwin": [{ coin: "BTC", px: "100", sz: "1", side: "B", time: now.getTime() + 60_000, dir: "Open Long", tid: "y1" }] };
+    await pollHl({ fetchImpl: hl(live, { BTC: "100" }), now: new Date(now.getTime() + 600_000) });
+    await pollHl({ fetchImpl: hl({ "0xwin": [] }, { BTC: "104" }), now: new Date(now.getTime() + 3600_000) });
+    const p = await db.copyPosition.findFirstOrThrow({ where: { strategy: "patterns" } });
+    expect(p.exitReason).toBe("winstdoel bereikt");
+    expect((await db.copyPosition.findFirstOrThrow({ where: { strategy: "hl" } })).closedAt).toBeNull();
+  });
+
   it("feeds new swaps of good wallets into the strategies, from the second look on", async () => {
     await setSetting("copytrade.wallets", [{ id: "sol:W1", address: "W1", handle: "wugi", source: "kolscan", quality: { trades: 20, winRate: 0.9, median: 0.2, mean: 0.3, worst: -0.1, perDay: 1, days: 20 }, good: true, veryGood: true, checkedAt: now.toISOString() }]);
     const owner = "W1";

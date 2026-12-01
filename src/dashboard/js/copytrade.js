@@ -165,9 +165,27 @@ function patternsBlock(p) {
       ? h("p", { class: "muted" }, "Wat hierboven staat is nog geen regel: een aanwijzing. Er gaat dus niets live.")
       : null,
     ...historyBlock(p),
+    ...exitsBlock(p),
     h("details", { class: "ct-details" }, h("summary", {}, "Alle kenmerken, groep per groep"),
       h("p", { class: "muted" }, "Per kenmerk: wat €10 per trade gemiddeld gaf, na kosten. Groepen met minder dan 20 trades tellen nog niet mee."),
       h("div", { class: "ct-dims" }, p.perDim.filter((d) => d.rows.length > 1).map(dimTable))),
+  ];
+}
+
+/** Jarne, 1 Dec: which way of selling works best on the same past trades; the patterns strategy uses the chosen one. */
+function exitsBlock(p) {
+  const e = p.exits;
+  const head = h("h4", {}, "Wanneer verkopen? (getest op dezelfde trades)");
+  if (!e) return [head, empty("Nog niet getest: dat gebeurt elke ochtend om 07:45.")];
+  const st = (e.basis === "patronen" && e.rules ? e.rules : e.overall).stats;
+  const rows = Object.entries(st).sort(([, a], [, b]) => b.mean - a.mean);
+  return [
+    head,
+    h("p", { class: "muted" }, `Elke ochtend speelt de agent de backtest-trades opnieuw af op uurkoersen, met elke manier van verkopen. Een andere manier dan "mee met de trader" wordt pas gekozen als hij beter doet in de oudere én in de nieuwste trades. Getest op ${e.basis === "patronen" ? "de trades in de winstpatronen" : "alle backtest-trades"}, ${ago(e.at)}.`),
+    h("p", { class: "ct-sentence" }, `Nu gebruikt: ${p.exitLabels[e.plan] ?? e.plan}.`),
+    table(["Manier", "Per €10", "Winst-trades", "Oudere trades", "Nieuwste trades", "Trades"],
+      rows.map(([k, x]) => h("tr", {}, h("td", {}, `${p.exitLabels[k] ?? k}${k === e.plan ? " ✓" : ""}`), h("td", {}, eur10(x.mean * 10)), h("td", {}, `${Math.round(x.winRate * 100)}%`),
+        h("td", {}, eur10(x.older * 10)), h("td", {}, eur10(x.newest * 10)), h("td", {}, String(x.n))))),
   ];
 }
 

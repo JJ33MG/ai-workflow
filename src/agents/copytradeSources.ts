@@ -11,6 +11,8 @@ import { type HlExec, hlExecFromEnv } from "../integrations/hyperliquidTrade.js"
 import { hlLiveClose, hlLiveOpen, hlRetryCloses } from "./copytradeHl.js";
 import { hlFeatures } from "../lib/copytradePatterns.js";
 import { type StoredPatterns, patternVerdict, storedPatterns } from "./copytradePatterns.js";
+import { exitPlan } from "./copytradeExits.js";
+import { type ExitId, planExit } from "../lib/exitSim.js";
 import {
   HL_COST, copyReturn, isClose, isGoodTrader, isOpen, pairHlFills, pairSwaps, pickHlTraders, quality, sideOf,
   type ClosedTrade, type HlFill, type HlRow, type Quality,
@@ -223,6 +225,7 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date; hl?: 
   let opened = 0;
   let closed = 0;
   let stored: StoredPatterns | null | undefined;
+  const plan: ExitId = (await exitPlan().catch(() => null))?.plan ?? "follow";
   for (const r of records) {
     const since = new Date(cursors[r.address] ?? now.getTime());
     let fills: HlFill[];
@@ -261,7 +264,14 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date; hl?: 
       } else if (kind === "sell") {
         const open = await db.copyPosition.findMany({ where: { strategy: { in: ["hl", "patterns"] }, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
         for (const p of open) {
-          await db.copyPosition.update({ where: { id: p.id }, data: { exitPrice: exitAt({ chain: "hyperliquid", side }, f.px), closedAt: now, exitReason: "trader sloot", lastPrice: f.px, lastPriceAt: now } });
+          // The patterns strategy sells the way the exit study chose (1 Dec); the hl strategy always follows the trader.
+          const feats = (p.features ?? {}) as Record<string, unknown>;
+          const verdict = p.strategy === "patterns" ? planExit(plan, { side, entry: p.entryPrice, openedAt: p.openedAt }, f.px, now, { traderClosed: true, best: feats.best as number | undefined }) : { close: true, reason: "trader sloot" };
+          if (!verdict.close) {
+            await db.copyPosition.update({ where: { id: p.id }, data: { features: { ...feats, traderClosedAt: now.toISOString() }, lastPrice: f.px, lastPriceAt: now } });
+            continue;
+          }
+          await db.copyPosition.update({ where: { id: p.id }, data: { exitPrice: exitAt({ chain: "hyperliquid", side }, f.px), closedAt: now, exitReason: verdict.reason, lastPrice: f.px, lastPriceAt: now } });
           if (p.strategy === "patterns") toClose.push(p.id);
           closed++;
         }
@@ -269,19 +279,32 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date; hl?: 
     }
   }
   await setSetting(HL_CURSOR_KEY, cursors);
-  let liveClosed = 0;
-  if (hl) {
-    liveClosed = await hlLiveClose(toClose, hl).catch(() => 0);
-    liveClosed += await hlRetryCloses(hl).catch(() => 0);
-  }
-  // Value what is still open at Hyperliquid's mid price.
+  // Value what is still open at Hyperliquid's mid price; the patterns strategy's positions also close here when the
+  // chosen way of selling says so (profit target, stop, trailing stop, time). Before the live closes below.
   const open = await db.copyPosition.findMany({ where: { chain: "hyperliquid", closedAt: null } });
   if (open.length) {
     const mids = await fetchHlMids(deps.fetchImpl).catch(() => new Map<string, number>());
     for (const p of open) {
       const px = mids.get(p.tokenAddress);
-      if (px) await db.copyPosition.update({ where: { id: p.id }, data: { lastPrice: px, lastPriceAt: now } });
+      if (!px) continue;
+      const feats = (p.features ?? {}) as Record<string, unknown>;
+      if (p.strategy === "patterns" && plan !== "follow") {
+        const v = planExit(plan, { side: p.side, entry: p.entryPrice, openedAt: p.openedAt }, px, now, { traderClosed: Boolean(feats.traderClosedAt), best: feats.best as number | undefined });
+        if (v.close) {
+          await db.copyPosition.update({ where: { id: p.id }, data: { exitPrice: exitAt(p, px), closedAt: now, exitReason: v.reason, lastPrice: px, lastPriceAt: now } });
+          toClose.push(p.id);
+          closed++;
+          continue;
+        }
+        if (v.best !== feats.best) await db.copyPosition.update({ where: { id: p.id }, data: { features: { ...feats, best: v.best } } });
+      }
+      await db.copyPosition.update({ where: { id: p.id }, data: { lastPrice: px, lastPriceAt: now } });
     }
+  }
+  let liveClosed = 0;
+  if (hl) {
+    liveClosed = await hlLiveClose(toClose, hl).catch(() => 0);
+    liveClosed += await hlRetryCloses(hl).catch(() => 0);
   }
   return { traders: records.length, opened, closed, liveClosed, live: liveNotes, open: open.length, unrealizedEur: open.reduce((s, p) => s + (p.lastPrice ? pnlEur(p, exitAt(p, p.lastPrice)) : 0), 0) };
 }
