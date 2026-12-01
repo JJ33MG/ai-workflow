@@ -30,7 +30,12 @@ import {
   verdictFor,
   type ViewSnapshot,
 } from "../lib/marketing.js";
+import sharp from "sharp";
+import * as printify from "../integrations/printify.js";
+import { designUrl, saveDesign } from "../lib/design.js";
+import { COLLECTIONS, collectionLabel, collectionOf, leadPhotos, weeklyPostKind, type PostKind } from "../lib/etsyStrategy.js";
 import { notify } from "../lib/telegram.js";
+import { shopId as printifyShopId } from "./printifyFlow.js";
 import { enqueue } from "../lib/tasks.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -528,9 +533,62 @@ const MetaSchema = z.object({
   posts: z.array(z.object({ listingId: z.string(), facebook: z.string(), instagram: z.string() })),
 });
 
+type MetaListing = { id: string; title: string; niche: string; tags: string[]; etsyListingId: string | null; printifyProductId?: string | null };
+
+/** The lifestyle mockup from Printify (a person wearing it) when there is one, else the listing's main photo on Etsy. */
+async function lifestylePhoto(l: MetaListing): Promise<{ lifestyle: string | null; flat: string | null }> {
+  if (l.printifyProductId && printify.isPrintifyConfigured()) {
+    const p = await printify.getProduct(await printifyShopId(), l.printifyProductId).catch(() => null);
+    const lead = p ? leadPhotos(p.images) : null;
+    if (lead?.lifestyle) return lead;
+  }
+  const main = l.etsyListingId ? await etsy.getLargeImageUrl(l.etsyListingId).catch(() => null) : null;
+  return { lifestyle: main, flat: main };
+}
+
+const fetchImage = (url: string) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null).then((b) => (b ? Buffer.from(b) : null));
+
+/** "Detail" post: a square close-up of the print, cut from the flat mockup (the print sits in its middle). */
+export async function detailPhoto(mockup: Buffer): Promise<Buffer> {
+  const { width = 1000, height = 1000 } = await sharp(mockup).metadata();
+  const side = Math.round(Math.min(width, height) * 0.5);
+  return sharp(mockup)
+    .extract({ left: Math.round((width - side) / 2), top: Math.round(height * 0.24), width: side, height: Math.min(side, height - Math.round(height * 0.24)) })
+    .resize(1080, 1080, { fit: "cover" })
+    .flatten({ background: "#ffffff" })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+}
+
+/** "Which one would you pick?" post: two products side by side with a 1 and a 2. */
+export async function choicePhoto(a: Buffer, b: Buffer): Promise<Buffer> {
+  const tiles = await Promise.all([a, b].map((x) => sharp(x).resize(540, 1080, { fit: "cover" }).toBuffer()));
+  const badge = (n: number) =>
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><circle cx="60" cy="60" r="54" fill="#ffffff" stroke="#191526" stroke-width="6"/><text x="60" y="80" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="60" fill="#191526">${n}</text></svg>`);
+  return sharp({ create: { width: 1080, height: 1080, channels: 3, background: "#ffffff" } })
+    .composite([
+      { input: tiles[0], left: 0, top: 0 },
+      { input: tiles[1], left: 540, top: 0 },
+      { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="6" height="1080"><rect width="6" height="1080" fill="#ffffff"/></svg>`), left: 537, top: 0 },
+      { input: badge(1), left: 30, top: 30 },
+      { input: badge(2), left: 570, top: 30 },
+    ])
+    .jpeg({ quality: 90 })
+    .toBuffer();
+}
+
+const KIND_BRIEF: Record<PostKind, string> = {
+  product: "A product post: the item itself on a person (lifestyle photo), what it is, the illustration, and who would love it.",
+  detail: "A detail post: the photo is a close-up of the print. Talk about the illustration's details, the colours and the print quality; one line on what the product is.",
+  choice:
+    "A 'which one would you pick?' post: the photo shows two products, 1 on the left and 2 on the right. Name both briefly and ask readers to answer 1 or 2 in the comments. " +
+    "Facebook: give both links (1: …, 2: …). Use the first listing's id as listingId.",
+};
+
 /**
- * One post a day (by default) on the Facebook Page and on Instagram, each about a live listing that
- * platform hasn't shown yet. Facebook gets the link; Instagram points to the link in the bio.
+ * Instagram and Facebook of the shop (Jarne, 29 Nov): only the three collections (mountains, ocean, dogs and cats),
+ * with the lifestyle photo, on a weekly plan of 5 posts that take turns: product, detail, "which one would you pick?".
+ * Every post still goes to Jarne first (photo, captions, platforms) and goes online only after his Approve.
  */
 async function metaPosts(payload: Record<string, unknown>, { log, taskId }: TaskContext) {
   const c = await meta.metaConnection();
@@ -542,21 +600,39 @@ async function metaPosts(payload: Record<string, unknown>, { log, taskId }: Task
   const approved = preview || await platformApproved(
     "meta",
     platforms,
-    `Elke dag ${config.meta.postsPerDay} post(s) op ${platforms} over een live Etsy-listing, met de productfoto. Gratis.`,
+    `Vijf posts per week op ${platforms} over de collecties (bergen, oceaan, honden en katten), met de lifestylefoto. Elke post eerst naar jou. Gratis.`,
     "meta_posts",
   );
   if (!approved) return { skipped: "wacht op akkoord" };
+  const forced = ["product", "detail", "choice"].includes(String(payload.kind)) ? (payload.kind as PostKind) : null;
+  const kind = forced ?? (preview ? "product" : weeklyPostKind());
+  if (!kind) return { skipped: "rustdag in het weekplan (posts op ma, di, do, vr en za)" };
 
   const wanted = ["facebook", ...(c.instagramId ? ["instagram"] : [])];
   const posted = await db.socialPost.findMany({ where: { platform: { in: wanted } }, select: { platform: true, refId: true } });
-  const done = (platform: string, id: string) => posted.some((p) => p.platform === platform && p.refId === id);
-  const count = Math.min(5, Math.max(1, Number(payload.count) || config.meta.postsPerDay));
+  const refOf = (ids: string[]) => (kind === "product" ? ids[0] : `${kind}:${ids.join("+")}`);
+  const done = (platform: string, ref: string) => posted.some((p) => p.platform === platform && p.refId === ref);
+  const inChoice = new Set(posted.filter((p) => p.refId.startsWith("choice:")).flatMap((p) => p.refId.slice(7).split("+")));
   const waiting = new Set((await db.approval.findMany({ where: { kind: "social_post", status: "pending" }, select: { payload: true } }))
-    .map((a) => (a.payload as { listingId?: string } | null)?.listingId));
-  const candidates = (await db.listing.findMany({ where: { status: "active", etsyListingId: { not: null } }, orderBy: [{ favorites: "desc" }, { createdAt: "desc" }] }))
-    .filter((l) => wanted.some((w) => !done(w, l.id)) && !waiting.has(l.id))
-    .slice(0, count);
-  if (!candidates.length) return { posted: 0, note: "alle live listings zijn al gedeeld" };
+    .flatMap((a) => {
+      const p = (a.payload ?? {}) as { postListings?: string[]; listingId?: string };
+      return p.postListings ?? [p.listingId];
+    }));
+  // The collections take turns by day; within one, the most favourited and newest first.
+  const lead = COLLECTIONS[Math.floor(Date.now() / 86_400_000) % COLLECTIONS.length].id;
+  const live = (await db.listing.findMany({ where: { status: "active", etsyListingId: { not: null } }, orderBy: [{ favorites: "desc" }, { createdAt: "desc" }] }))
+    .filter((l) => collectionOf(l) && !waiting.has(l.id))
+    .sort((a, b) => Number(collectionOf(b) === lead) - Number(collectionOf(a) === lead));
+  let groups: MetaListing[][];
+  if (kind === "choice") {
+    const free = live.filter((l) => !inChoice.has(l.id));
+    const col = COLLECTIONS.map((x) => free.filter((l) => collectionOf(l) === x.id)).find((g) => g.length >= 2) ?? free;
+    groups = col.length >= 2 ? [[col[0], col[1]]] : [];
+  } else {
+    const count = kind === "product" ? Math.min(5, Math.max(1, Number(payload.count) || config.meta.postsPerDay)) : 1;
+    groups = live.filter((l) => wanted.some((w) => !done(w, refOf([l.id])))).slice(0, count).map((l) => [l]);
+  }
+  if (!groups.length) return { posted: 0, note: `geen collectielisting meer om te delen als ${kind}` };
 
   const { posts } = await askJson({
     agentId: ID,
@@ -564,36 +640,49 @@ async function metaPosts(payload: Record<string, unknown>, { log, taskId }: Task
     effort: "low",
     schema: MetaSchema,
     system:
-      "You write social posts that make people want a gift from a small Etsy shop. Warm, short, human; a relatable line about the recipient " +
-      "(their job or hobby), then what the product is and who it's a perfect gift for. No fake urgency, no ALL CAPS, at most 2 emoji. " +
+      "You write social posts for a small Etsy shop with illustrated clothing and gifts in three collections: mountains and hiking, ocean and beach, dogs and cats. " +
+      "Warm, short, human; a relatable line about the hiker, beach lover or dog/cat person, then the product. No fake urgency, no ALL CAPS, at most 2 emoji. " +
       "Facebook: 2-4 sentences and end with the listing link given to you. Instagram: 2-4 sentences, then 'Link in bio', then 8-12 relevant " +
       "hashtags on one line; never a URL, never a brand name as hashtag. Write in the language of the listing. " +
+      `${KIND_BRIEF[kind]} ` +
       `Today is ${new Date().toISOString().slice(0, 10)}: when a gift occasion is near (Christmas, Valentine's, Mother's Day, Father's Day, ` +
       "graduation), mention it; never mention an occasion or awareness week that is more than 6 weeks away.",
     prompt: JSON.stringify(
-      candidates.map((l) => ({ listingId: l.id, title: l.title, niche: l.niche, tags: l.tags, link: `https://www.etsy.com/listing/${l.etsyListingId}` })),
+      groups.map((g) => g.map((l) => ({ listingId: l.id, title: l.title, niche: l.niche, tags: l.tags, collection: collectionLabel(collectionOf(l)!), link: `https://www.etsy.com/listing/${l.etsyListingId}` }))),
     ),
   });
 
   let asked = 0;
   const drafts: { title: string; imageUrl: string; link: string; facebook: string; instagram: string }[] = [];
-  for (const l of candidates) {
+  for (const g of groups) {
+    const l = g[0];
     const text = posts.find((p) => p.listingId === l.id);
-    const imageUrl = text && (await etsy.getLargeImageUrl(l.etsyListingId!).catch(() => null));
-    if (!text || !imageUrl) continue;
+    if (!text) continue;
+    const photos = await Promise.all(g.map(lifestylePhoto));
+    let imageUrl: string | null = photos[0].lifestyle;
+    if (kind === "detail") {
+      const flat = photos[0].flat ? await fetchImage(photos[0].flat) : null;
+      imageUrl = flat ? designUrl(await saveDesign(await detailPhoto(flat), `social-detail-${l.id}`, "jpg")) : null;
+    } else if (kind === "choice") {
+      const [a, b] = await Promise.all(photos.map((p) => (p.lifestyle ? fetchImage(p.lifestyle) : null)));
+      imageUrl = a && b ? designUrl(await saveDesign(await choicePhoto(a, b), `social-choice-${g.map((x) => x.id).join("-")}`, "jpg")) : null;
+    }
+    if (!imageUrl) continue;
     const link = `https://www.etsy.com/listing/${l.etsyListingId}`;
+    const title = kind === "choice" ? `Welke kies jij? ${g.map((x) => x.title.slice(0, 40)).join(" / ")}` : `${kind === "detail" ? "Detail: " : ""}${l.title}`;
     if (preview) {
-      drafts.push({ title: l.title, imageUrl, link, facebook: text.facebook, instagram: text.instagram });
+      drafts.push({ title, imageUrl, link, facebook: text.facebook, instagram: text.instagram });
       continue;
     }
     // Rule (Jarne, 27 Nov): every post goes to him first with the photo, the captions and the platforms.
-    const todo = wanted.filter((w) => !done(w, l.id));
+    const ref = refOf(g.map((x) => x.id));
+    const todo = wanted.filter((w) => !done(w, ref));
     await requestApproval({
       agentId: ID,
       kind: "social_post",
-      title: `Post op ${todo.map((w) => (w === "facebook" ? "Facebook" : "Instagram")).join(" en ")}: ${l.title}`,
+      title: `Post op ${todo.map((w) => (w === "facebook" ? "Facebook" : "Instagram")).join(" en ")}: ${title}`,
       details: `${todo.includes("facebook") ? `Facebook:\n${text.facebook}\n\n` : ""}${todo.includes("instagram") ? `Instagram:\n${text.instagram}` : ""}`.trim(),
-      payload: { listingId: l.id, title: l.title, link, photoUrl: imageUrl, facebook: text.facebook, instagram: text.instagram, platforms: todo },
+      payload: { listingId: l.id, postListings: g.map((x) => x.id), refId: ref, postKind: kind, title, link, photoUrl: imageUrl, facebook: text.facebook, instagram: text.instagram, platforms: todo },
     });
     asked++;
   }
@@ -601,8 +690,8 @@ async function metaPosts(payload: Record<string, unknown>, { log, taskId }: Task
     await log.info(`Voorbeeld van ${drafts.length} post(s) voor ${platforms} (niets geplaatst)`, { preview: drafts }, taskId);
     return { preview: drafts };
   }
-  await log.info(`${platforms}: ${asked} post(s) ter goedkeuring naar Jarne gestuurd`, undefined, taskId);
-  return { asked };
+  await log.info(`${platforms}: ${asked} ${kind}-post(s) ter goedkeuring naar Jarne gestuurd`, undefined, taskId);
+  return { asked, kind };
 }
 
 /** After Jarne's Approve: the post goes online on each platform it was asked for. */
@@ -610,7 +699,8 @@ registerApprovalExecutor("social_post", async (p) => {
   if (config.dryRun) return "DRY_RUN: niets geplaatst.";
   const c = await meta.metaConnection();
   if (!c) throw new Error("Instagram/Facebook is niet meer gekoppeld.");
-  const listingId = String(p.listingId);
+  // A detail or "which one" post has its own reference, so the same listing can still get a product post.
+  const listingId = String(p.refId ?? p.listingId);
   const already = await db.socialPost.findMany({ where: { refId: listingId }, select: { platform: true } });
   let made = 0;
   const errors: string[] = [];
@@ -645,7 +735,7 @@ export const marketingAgent: AgentDefinition = {
     run_play: "Een marketingactie uitvoeren: titels en tags vernieuwen of de Etsy-agent op niches richten (gratis)",
     measure_plays: "Marketingacties na 14 dagen meten tegen de rest; wat slechter doet wordt teruggedraaid",
     pinterest_pins: "Elke dag een paar live Etsy-listings pinnen op Pinterest, met een link naar de listing (gratis)",
-    meta_posts: "Elke dag een post op Facebook en Instagram over een live Etsy-listing (gratis)",
+    meta_posts: "Weekplan: 5 posts per week op Facebook en Instagram uit de drie collecties met de lifestylefoto, om de beurt product, detail en 'welke kies jij?' (elke post eerst naar Jarne; gratis)",
     seo_rewrite_all: "Alle Etsy-titels en tags herschrijven naar hoe kopers zoeken ('<beroep> gifts', 'for men', 'christmas sweatshirt'), in rondes van 40",
   },
   handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, pinterest_pins: pinterestPins, meta_posts: metaPosts, seo_rewrite_all: seoRewriteAll },

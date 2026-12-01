@@ -41,6 +41,7 @@ import * as printify from "../integrations/printify.js";
 import { createPrintifyListing, loadPrintifyCatalog, printifyEntries, printifyLink, printifyOwn, printifyPhotos, printifySetup, publishPrintify, requestPrintifyPublish } from "./printifyFlow.js";
 import { FONT_GUIDE, SHOP_LOOK, STYLE_BRIEFS, STYLES, batchStyles, designRulesFor, personalizedDay, type DesignStyle } from "../lib/designStyles.js";
 import { enqueue, enqueueOnce } from "../lib/tasks.js";
+import { strategyHandlers, strategyTaskInfo } from "./etsyStrategy.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 const ID = "etsy-pod";
@@ -1951,6 +1952,7 @@ export const etsyPodAgent: AgentDefinition = {
     catalog_setup: "Het productaanbod opzoeken: per product (mokken, T-shirts, hoodies, totebags, posters) de Printful-varianten en de Etsy-categorie en het verzendprofiel",
     fix_return_policy: "Het retourbeleid van de winkel op alle listings zetten die er nog geen hebben (live en concept)",
     fulfil_receipt: "De Printful-bestelling maken voor een Etsy-verkoop (automatisch bevestigd onder de uitgavelimiet)",
+    ...strategyTaskInfo,
   },
   handlers: {
     create_listings: createListings,
@@ -1982,5 +1984,7 @@ export const etsyPodAgent: AgentDefinition = {
     sync_shipments: syncShipments,
     refresh_listings: refreshListings,
     retitle_listings: retitleListings,
+    // Jarne's strategy of 29 Nov (agents/etsyStrategy.ts): every live change waits for his Approve.
+    ...strategyHandlers,
   },
 };

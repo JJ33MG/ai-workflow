@@ -219,8 +219,15 @@ export async function renderPrintFile(
   // under the collar, others on the pocket). Printful print files are 150 dpi.
   if (layout === "chest") {
     const IN = dpi;
+    if (width >= height * 0.9 && dpi >= 300) {
+      // Printify hoodie (Jarne, 1 Dec: prints looked ~5 in wide on black hoodies). Printify's front area for the
+      // Gildan 18500 is only 3531 × 2908 px (11.8 × 9.7 in) and already ends above the pouch pocket; the Printful
+      // rule below kept 62% of its height free for a pocket that is not in it, so a square illustration got
+      // 1803 px = 6 in. Here the design may use nearly the whole area: up to 11.3 × 8.5 in, from 0.3 in below the top.
+      return placeContent(art, width, height, width * 0.96, height * 0.88, Math.round(Math.min(height * 0.03, 0.3 * IN)));
+    }
     if (width >= height * 0.9) {
-      // Hoodie: the area is wider than tall and the pouch pocket sits below it. Top 1 in below the area's
+      // Printful hoodie: the area is wider than tall and the pouch pocket sits below it. Top 1 in below the area's
       // top edge, at most 7.5 in tall so it ends well above the pocket. Since 29 Nov wider (up to 92% of the
       // area and 12 in): wide designs looked small in Etsy's search results.
       return placeContent(art, width, height, Math.min(width * 0.92, 12 * IN), Math.min(height * 0.62, 7.5 * IN), Math.round(1 * IN));

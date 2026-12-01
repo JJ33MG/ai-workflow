@@ -41,3 +41,15 @@ describe("every approval is visible on Telegram", () => {
     expect(png.subarray(1, 4).toString()).toBe("PNG");
   });
 });
+
+describe("an approval with its own photos (strategy of 29 Nov)", () => {
+  it("shows the given photos instead of one per listing, and a before/after card when asked", async () => {
+    sent.length = 0;
+    const { requestApproval } = await import("../src/lib/approvals.js");
+    await requestApproval({ agentId: "etsy-pod", kind: "printify_photo_order", title: "Fotos", details: "x", payload: { photos: [{ url: "https://img/life.jpg", caption: "1" }] } });
+    expect(sent).toEqual(["photo:https://img/life.jpg", "text:🟡 Jouw akkoord nodig: Fotos"]);
+    sent.length = 0;
+    await requestApproval({ agentId: "etsy-pod", kind: "collection_seo", title: "SEO", details: "Voor: a\nNa: b", payload: { photos: [{ url: "https://img/p.jpg" }], card: true } });
+    expect(sent).toEqual(["photo:https://img/p.jpg", "photo:https://brain.example/files/cards/c1.png", "text:🟡 Jouw akkoord nodig: SEO"]);
+  });
+});

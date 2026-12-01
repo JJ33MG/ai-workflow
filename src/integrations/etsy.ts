@@ -293,6 +293,23 @@ export async function updateListingSeo(listingId: string, title: string, tags: s
   await etsy("PATCH", `/shops/${await shopId()}/listings/${listingId}`, { title, tags });
 }
 
+/** Turns Etsy's automatic renewal (another $0.20 after four months or a sale) on or off. Free; nothing is removed. */
+export async function setAutoRenew(listingId: string, on: boolean): Promise<void> {
+  await etsy("PATCH", `/shops/${await shopId()}/listings/${listingId}`, { should_auto_renew: on });
+}
+
+/** A listing's photos (id and a 570 px URL), in display order. */
+export async function getListingImages(listingId: string): Promise<{ id: number; url: string; rank: number }[]> {
+  const res = await etsy<{ results: { listing_image_id: number; rank: number; url_570xN: string }[] }>("GET", `/listings/${listingId}/images`);
+  return res.results.sort((a, b) => a.rank - b.rank).map((r) => ({ id: r.listing_image_id, url: r.url_570xN, rank: r.rank }));
+}
+
+/** How many active Etsy listings match a search phrase: the competition for that phrase. */
+export async function searchCount(keywords: string): Promise<number> {
+  const res = await etsy<{ count: number }>("GET", `/listings/active?keywords=${encodeURIComponent(keywords)}&limit=1`);
+  return res.count;
+}
+
 /** A listing's photo ids, in display order. */
 export async function getListingImageIds(listingId: string): Promise<number[]> {
   const res = await etsy<{ results: { listing_image_id: number; rank: number }[] }>("GET", `/listings/${listingId}/images`);
@@ -384,6 +401,7 @@ export interface EtsyListing {
   return_policy_id?: number | null;
   num_favorers?: number;
   listing_type?: string;
+  should_auto_renew?: boolean;
 }
 
 /** Every active listing in the shop, including ones placed by hand or through Printful. */

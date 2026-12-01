@@ -28,7 +28,7 @@ vi.mock("../src/lib/approvals.js", () => ({
 vi.mock("../src/db.js", () => ({
   db: {
     socialPost: { findMany: async () => [], create: async () => { posted.push("db"); return {}; } },
-    listing: { findMany: async () => [{ id: "L1", title: "Snowplow Hoodie", niche: "snowplow", tags: [], etsyListingId: "99" }] },
+    listing: { findMany: async () => [{ id: "L1", title: "Retro Mountain Sunset Hoodie", niche: "mountain lovers", tags: [], etsyListingId: "99" }, { id: "L9", title: "Snowplow Hoodie", niche: "snowplow", tags: [], etsyListingId: "98" }] },
     approval: { findFirst: async () => ({ status: "approved" }), count: async () => 0, findMany: async () => [] },
   },
   getSetting: async () => true,
@@ -39,7 +39,7 @@ describe("social posts wait for Jarne's approval, one by one", () => {
   it("asks on Telegram with the photo and both captions, and posts nothing yet", async () => {
     const { marketingAgent } = await import("../src/agents/marketing.js");
     const log = { info: vi.fn(async () => {}), warn: async () => {}, error: async () => {} };
-    const res = await marketingAgent.handlers.meta_posts({}, { log });
+    const res = await marketingAgent.handlers.meta_posts({ kind: "product" }, { log });
     expect(res).toMatchObject({ asked: 1 });
     expect(posted).toEqual([]);
     expect(asked[0]).toMatchObject({ kind: "social_post", payload: { listingId: "L1", photoUrl: "https://i.etsystatic.com/x.jpg", platforms: ["facebook", "instagram"] } });

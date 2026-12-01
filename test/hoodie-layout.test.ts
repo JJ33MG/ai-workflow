@@ -58,3 +58,25 @@ describe("Printify print files are 300 dpi", () => {
     expect(Math.abs(box.top * 4273 - 2.5 * 300)).toBeLessThan(0.15 * 300); // same chest line
   });
 });
+
+// Jarne, 1 Dec: illustrated prints on black Printify hoodies looked only ~5 inches wide. Printify's hoodie area
+// (Gildan 18500 at Textildruck Europa) is 3531 × 2908 px at 300 dpi and already ends above the pocket.
+describe("Printify hoodie: an illustration prints large", () => {
+  const BADGE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+    <circle cx="500" cy="500" r="420" fill="#2b3a67"/><path d="M200 650 L420 330 L560 520 L640 420 L800 650 Z" fill="#c8472b"/>
+    <text x="500" y="800" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="90" fill="#f6f1e7">STAY WILD</text></svg>`;
+  it("a square design is at least 8 inches wide and tall (was 6 in)", async () => {
+    const png = await renderPrintFile(BADGE, "chest", 3531, 2908, "light", 300);
+    const box = await inkBox(png);
+    expect(box.w * 3531).toBeGreaterThan(8 * 300);
+    expect(box.h * 2908).toBeGreaterThan(8 * 300);
+    expect(box.top * 2908).toBeLessThan(0.35 * 300); // starts near the top of the area, not 1 in down
+    expect((box.top + box.h) * 2908).toBeLessThanOrEqual(2908); // stays inside the area (which ends above the pocket)
+    expect(Math.abs(box.left + box.w / 2 - 0.5)).toBeLessThan(0.02);
+  });
+  it("a wide slogan fills most of the width", async () => {
+    const wide = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200"><text x="500" y="150" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="120">COZY SEASON</text></svg>`;
+    const box = await inkBox(await renderPrintFile(wide, "chest", 3531, 2908, "dark", 300));
+    expect(box.w * 3531).toBeGreaterThan(10.5 * 300);
+  });
+});

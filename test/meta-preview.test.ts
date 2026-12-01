@@ -20,7 +20,7 @@ vi.mock("../src/integrations/etsy.js", () => ({ getLargeImageUrl: async () => "h
 vi.mock("../src/db.js", () => ({
   db: {
     socialPost: { findMany: async () => [], create: async () => { posted.push("db"); return {}; } },
-    listing: { findMany: async () => [{ id: "L1", title: "Snowplow Hoodie", niche: "snowplow", tags: [], etsyListingId: "99" }] },
+    listing: { findMany: async () => [{ id: "L1", title: "Retro Mountain Sunset Hoodie", niche: "mountain lovers", tags: [], etsyListingId: "99" }, { id: "L9", title: "Snowplow Hoodie", niche: "snowplow", tags: [], etsyListingId: "98" }] },
     approval: { findFirst: async () => null, count: async () => 0, create: async () => ({ id: "a" }), findMany: async () => [] },
   },
   getSetting: async () => null,
@@ -33,7 +33,7 @@ describe("Meta post preview", () => {
     const log = { info: vi.fn(async () => {}), warn: async () => {}, error: async () => {} };
     const res = (await marketingAgent.handlers.meta_posts({ preview: true }, { log })) as { preview: unknown[] };
     expect(res.preview).toEqual([
-      { title: "Snowplow Hoodie", imageUrl: "https://i.etsystatic.com/x.jpg", link: "https://www.etsy.com/listing/99", facebook: "FB text https://www.etsy.com/listing/99", instagram: "IG text. Link in bio #gift" },
+      { title: "Retro Mountain Sunset Hoodie", imageUrl: "https://i.etsystatic.com/x.jpg", link: "https://www.etsy.com/listing/99", facebook: "FB text https://www.etsy.com/listing/99", instagram: "IG text. Link in bio #gift" },
     ]);
     expect(posted).toEqual([]);
   });

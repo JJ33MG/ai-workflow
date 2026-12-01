@@ -1,0 +1,199 @@
+// The Etsy strategy Jarne agreed on 29 Nov: three illustrated collections (mountains, ocean, dogs and cats),
+// a lifestyle photo first, honest launch prices with a real two-week sale, one long search phrase per listing,
+// and a weekly social plan. Pure helpers here; the tasks that use them are in agents/etsyStrategy.ts.
+import { priceFor, saleProfit } from "./pricing.js";
+
+// ---------- collections ----------
+
+export interface Collection {
+  id: "bergen" | "oceaan" | "honden-katten";
+  label: string;
+  re: RegExp;
+}
+
+export const COLLECTIONS: Collection[] = [
+  { id: "bergen", label: "Bergen", re: /\b(mountains?|hik(e|er|ers|ing)|pines?|peaks?|camp(er|ing)?|outdoors?y?|forest|wander|trail|alpine|summit|adventure)\b/i },
+  { id: "oceaan", label: "Oceaan", re: /\b(ocean|beach|surf(er|ing)?|waves?|sea|coastal|tide|lighthouse|salt air|sail(or|ing)?|island|shore|mermaid)\b/i },
+  { id: "honden-katten", label: "Honden en katten", re: /\b(dogs?|puppy|puppies|pup|woof\w*|cats?|kitten|kitty|meow\w*|purr\w*|paws?|pet|corgi|dachshund|golden retriever)\b/i },
+];
+
+/** Which of the three collections a listing belongs to (niche first, then title, then tags), or null. */
+export function collectionOf(l: { niche?: string | null; title: string; tags?: string[] }): Collection["id"] | null {
+  for (const text of [l.niche ?? "", l.title, (l.tags ?? []).join(" | ")]) {
+    const hit = COLLECTIONS.find((c) => c.re.test(text));
+    if (hit) return hit.id;
+  }
+  return null;
+}
+
+export const collectionLabel = (id: string) => COLLECTIONS.find((c) => c.id === id)?.label ?? id;
+
+// ---------- Printify mockups: lifestyle first ----------
+
+export interface MockupImage {
+  src: string;
+  variant_ids?: number[];
+  position?: string;
+  is_default?: boolean;
+}
+
+/** Printify names each mockup camera in its URL (?camera_label=person-1, context-2, front, folded…). */
+export function cameraLabel(src: string): string {
+  try {
+    return new URL(src).searchParams.get("camera_label")?.toLowerCase() ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** A photo of the product worn or in a scene: a person, a model, a room or a lifestyle shot, not a back view. */
+export function isLifestyle(src: string): boolean {
+  const label = cameraLabel(src) || src.toLowerCase();
+  if (/back|folded|flat|close-?up|detail|size|collar|sleeve/.test(label)) return false;
+  return /person|lifestyle|context|model|duo|couple|hanging|worn|scene|man|woman|female|male/.test(label);
+}
+
+/**
+ * The two photos that should lead an Etsy listing: Printify's lifestyle mockup first (when it has one) and the
+ * flat front mockup second. Both in the colour of the default mockup, so photo 1 and 2 show the same product.
+ */
+export function leadPhotos(images: MockupImage[]): { lifestyle: string | null; flat: string | null } {
+  if (!images.length) return { lifestyle: null, flat: null };
+  const def = images.find((i) => i.is_default) ?? images[0];
+  const sameColour = (i: MockupImage) => !def.variant_ids?.length || (i.variant_ids ?? []).some((id) => def.variant_ids!.includes(id));
+  const flat = isLifestyle(def.src) ? images.find((i) => !isLifestyle(i.src) && /front|^$/.test(cameraLabel(i.src)) && sameColour(i))?.src ?? null : def.src;
+  const lifestyle = images.find((i) => isLifestyle(i.src) && sameColour(i))?.src ?? images.find((i) => isLifestyle(i.src))?.src ?? null;
+  return { lifestyle, flat };
+}
+
+/**
+ * How far apart two small grey thumbnails are (0 = the same picture, 255 = opposite). Etsy re-encodes the photos
+ * it receives, so the same mockup on Etsy is a few points away; two different mockups are far apart.
+ */
+export function thumbDistance(a: Uint8Array, b: Uint8Array): number {
+  if (a.length !== b.length || !a.length) return 255;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  return sum / a.length;
+}
+
+/** Below this the two thumbnails are the same photo. */
+export const SAME_PHOTO = 14;
+
+/** Index of the photo in `candidates` that is the same as `target`, or -1. */
+export function findSamePhoto(target: Uint8Array, candidates: Uint8Array[]): number {
+  let best = -1;
+  let bestD = SAME_PHOTO;
+  candidates.forEach((c, i) => {
+    const d = thumbDistance(target, c);
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  });
+  return best;
+}
+
+// ---------- launch prices ----------
+
+/** What a buyer pays (Jarne, 29 Nov): a shop without reviews starts low. In US dollars, the shop sells in euros. */
+export const LAUNCH_TARGET_USD: Record<string, number> = { tshirt: 22, sweatshirt: 32, hoodie: 36 };
+/** Every item keeps at least this much profit, also on the last day of the sale. */
+export const LAUNCH_MIN_PROFIT_CENTS = 300;
+/** The real sale: two weeks, the deepest of these that still leaves the minimum profit at the launch price. */
+export const SALE_STEPS = [0.15, 0.1];
+export const SALE_DAYS = 14;
+
+/** The nearest price ending in ,99 to a euro amount. */
+export const nearest99 = (cents: number) => Math.max(99, Math.round(cents / 100) * 100 - 1);
+
+export interface LaunchPrice {
+  typeId: string;
+  targetCents: number;
+  /** The normal price, without a discount. */
+  priceCents: number;
+  profitCents: number;
+  salePct: number;
+  salePriceCents: number;
+  saleProfitCents: number;
+}
+
+/**
+ * The launch price of one product: the target (in euros, ending in ,99), raised only when the two-week sale would
+ * otherwise leave less than the minimum profit. Costs include Printify's shipping, which the buyer pays.
+ */
+export function launchPrice(i: { typeId: string; costCents: number; shippingCents: number; usdToEur: number; targetUsd?: number; salePct?: number }): LaunchPrice {
+  const targetCents = nearest99((i.targetUsd ?? LAUNCH_TARGET_USD[i.typeId] ?? 30) * 100 * i.usdToEur);
+  const base = { shippingChargedCents: i.shippingCents, printfulTotalCents: i.costCents + i.shippingCents };
+  const fits = (pct: number) => saleProfit({ ...base, priceCents: targetCents, discountPct: pct }).profitCents >= LAUNCH_MIN_PROFIT_CENTS;
+  const salePct = i.salePct ?? SALE_STEPS.find(fits) ?? SALE_STEPS[SALE_STEPS.length - 1];
+  const priceCents = Math.max(targetCents, priceFor(LAUNCH_MIN_PROFIT_CENTS, base, salePct));
+  return {
+    typeId: i.typeId,
+    targetCents,
+    priceCents,
+    profitCents: saleProfit({ ...base, priceCents }).profitCents,
+    salePct,
+    salePriceCents: Math.round(priceCents * (1 - salePct)),
+    saleProfitCents: saleProfit({ ...base, priceCents, discountPct: salePct }).profitCents,
+  };
+}
+
+/**
+ * Per size: the launch price, but a bigger size that costs more gets what it needs to keep the minimum profit
+ * in the sale. Shape Printify takes in a product update.
+ */
+export function launchVariantPrices(variants: { id: number; cost?: number }[], plan: { priceCents: number; salePct: number }, shippingCents: number) {
+  return variants.map((v) => ({
+    id: v.id,
+    price: Math.max(plan.priceCents, priceFor(LAUNCH_MIN_PROFIT_CENTS, { shippingChargedCents: shippingCents, printfulTotalCents: (v.cost ?? 0) + shippingCents }, plan.salePct)),
+    is_enabled: true,
+  }));
+}
+
+// ---------- social plan ----------
+
+export type PostKind = "product" | "detail" | "choice";
+const POST_KINDS: PostKind[] = ["product", "detail", "choice"];
+/** Five posts a week: Monday, Tuesday, Thursday, Friday and Saturday (getUTCDay numbers). */
+const POST_DAYS = [1, 2, 4, 5, 6];
+
+/** Today's post in the weekly plan, or null on a rest day. The three kinds take turns, also across weeks. */
+export function weeklyPostKind(now = new Date()): PostKind | null {
+  const slot = POST_DAYS.indexOf(now.getUTCDay());
+  if (slot < 0) return null;
+  // Weeks since a fixed Monday (5 Jan 1970 was a Monday).
+  const week = Math.floor((now.getTime() / 86_400_000 - 4) / 7);
+  return POST_KINDS[(week * POST_DAYS.length + slot) % POST_KINDS.length];
+}
+
+// ---------- the best illustrated designs ----------
+
+/** How much drawing a design has (shapes, not letters): typography-only designs score 0. */
+export function illustrationScore(svg: string): number {
+  if (!svg) return 0;
+  const noText = svg.replace(/<text[\s\S]*?<\/text>/gi, "");
+  const shapes = noText.match(/<(path|circle|ellipse|polygon|polyline|line)\b/gi)?.length ?? 0;
+  return shapes;
+}
+
+/** The `max` best illustrated designs: drawn ones only, one per design, collections and favourites first. */
+export function bestIllustrated<T extends { id: string; designSvg: string; favorites: number; niche: string; title: string; tags: string[]; createdAt: Date }>(rows: T[], max = 12, minShapes = 4): T[] {
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => illustrationScore(r.designSvg) >= minShapes)
+    .sort(
+      (a, b) =>
+        b.favorites - a.favorites ||
+        Number(collectionOf(b) !== null) - Number(collectionOf(a) !== null) ||
+        illustrationScore(b.designSvg) - illustrationScore(a.designSvg) ||
+        b.createdAt.getTime() - a.createdAt.getTime(),
+    )
+    .filter((r) => {
+      const key = r.designSvg.replace(/\s+/g, "");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, max);
+}

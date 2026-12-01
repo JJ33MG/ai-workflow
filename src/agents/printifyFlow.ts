@@ -15,6 +15,7 @@ import sharp from "sharp";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { designsDir } from "../lib/design.js";
+import { findSamePhoto, launchVariantPrices, leadPhotos, type LaunchPrice } from "../lib/etsyStrategy.js";
 import type { TaskContext } from "./types.js";
 
 const CATALOG_KEY = "printify.catalog";
@@ -103,7 +104,16 @@ export const loadPrintifyCatalog = async () => {
 };
 export const printifyCatalog = () => catalog;
 
-async function shopId(): Promise<number> {
+/** The launch prices Jarne approved (strategy of 29 Nov), per product type; none until he approves them. */
+export const LAUNCH_KEY = "pricing.launch";
+export interface LaunchPlan {
+  approvedAt: string;
+  plans: Record<string, LaunchPrice>;
+  saleFrom: string;
+  saleUntil: string;
+}
+
+export async function shopId(): Promise<number> {
   const setup = await getSetting<{ shopId: number | null }>(SETUP_KEY);
   if (setup?.shopId) return setup.shopId;
   const shop = (await printify.listShops()).find((s) => /etsy/i.test(s.sales_channel));
@@ -248,7 +258,10 @@ export async function createPrintifyListing(i: {
   const created = await printify.createProduct(shop, productBody({ title: i.title, description: i.description, tags: i.tags, blueprintId: c.blueprintId, providerId: c.providerId, variants: provisional, imageIds, position: c.placeholder.position }));
   // A price per size from Printify's cost (S to XL cost the same; 2XL and 3XL a little more).
   // Printify's costs are treated as euros (if they are dollars, that only overestimates them).
-  const priced = pricePerVariant(created.variants.filter((v) => v.is_enabled), c.shippingCents, c.minPriceCents);
+  // Once Jarne approved the launch prices (no permanent discount), new products follow them.
+  const launch = (await getSetting<LaunchPlan>(LAUNCH_KEY))?.plans[c.typeId];
+  const enabled = created.variants.filter((v) => v.is_enabled);
+  const priced = launch ? launchVariantPrices(enabled, launch, c.shippingCents) : pricePerVariant(enabled, c.shippingCents, c.minPriceCents);
   const price = Math.min(...priced.map((v) => v.price));
   const cost = Math.min(...created.variants.filter((v) => v.is_enabled).map((v) => v.cost ?? 0));
   await printify.updateProduct(shop, created.id, { variants: priced });
@@ -258,7 +271,8 @@ export async function createPrintifyListing(i: {
   }
   await db.listing.update({
     where: { id: listing.id },
-    data: { printifyProductId: created.id, priceCents: price, designFile: files.dark || files.light, status: "uploaded", imageUrl: created.images.find((im) => im.is_default)?.src ?? created.images[0]?.src ?? null },
+    // The lifestyle mockup (a person wearing it) is the photo Jarne approves and the first photo on Etsy.
+    data: { printifyProductId: created.id, priceCents: price, designFile: files.dark || files.light, status: "uploaded", imageUrl: leadPhotos(created.images).lifestyle ?? created.images.find((im) => im.is_default)?.src ?? created.images[0]?.src ?? null },
   });
   return listing.id;
 }
@@ -306,6 +320,8 @@ export async function printifyLink(): Promise<number> {
     await db.listing.deleteMany({ where: { etsyListingId: etsyId, id: { not: r.id } } });
     await db.listing.update({ where: { id: r.id }, data: { etsyListingId: etsyId, status: "active" } });
     await topUpPhotos({ ...r, etsyListingId: etsyId }, p).catch(() => undefined);
+    // Jarne approved publishing this product with its lifestyle photo first and the flat mockup second.
+    await putLifestyleFirst(etsyId, p.images).catch(() => undefined);
     linked++;
   }
   return linked;
@@ -450,4 +466,45 @@ async function sizeCard(): Promise<Buffer> {
   <text x="1000" y="1250" text-anchor="middle" font-family="sans-serif" font-size="80" fill="#2B3A67">Size up one for a relaxed, oversized look.</text>
   <text x="1000" y="1480" text-anchor="middle" font-family="sans-serif" font-size="64" fill="#6B6B6B">Printed on demand in Europe · see the size chart in the menu</text></svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+/** A small grey thumbnail to recognise the same photo after Etsy re-encoded it. */
+async function thumbOf(url: string | Buffer): Promise<Uint8Array | null> {
+  const buf = typeof url === "string" ? await fetch(url).then((res) => (res.ok ? res.arrayBuffer() : null)).catch(() => null) : url;
+  if (!buf) return null;
+  return new Uint8Array(await sharp(Buffer.from(buf as ArrayBuffer)).resize(24, 24, { fit: "fill" }).greyscale().raw().toBuffer());
+}
+
+const ETSY_MAX_PHOTOS = 10;
+
+/**
+ * Puts Printify's lifestyle mockup first on an Etsy listing and the flat front mockup second. A photo that is
+ * already on the listing is moved (recognised by its thumbnail), a missing one is uploaded; with 10 photos the last
+ * one makes room. Safe to repeat: a second run finds both photos in place. Returns what it did, or null when
+ * Printify has no lifestyle mockup for this product.
+ */
+export async function putLifestyleFirst(etsyId: string, images: printify.PrintifyProduct["images"]): Promise<string | null> {
+  const lead = leadPhotos(images);
+  if (!lead.lifestyle) return null;
+  const done: string[] = [];
+  for (const [rank, src] of [[1, lead.lifestyle], [2, lead.flat]] as const) {
+    if (!src) continue;
+    const want = await thumbOf(src);
+    if (!want) continue;
+    const onEtsy = await etsy.getListingImages(etsyId);
+    const thumbs = await Promise.all(onEtsy.map((im) => thumbOf(im.url)));
+    const at = findSamePhoto(want, thumbs.map((t) => t ?? new Uint8Array()));
+    if (at === rank - 1) continue; // already in place
+    if (at >= 0) {
+      await etsy.setImageRank(etsyId, onEtsy[at].id, rank);
+      done.push(`foto ${at + 1} → ${rank}`);
+      continue;
+    }
+    if (onEtsy.length >= ETSY_MAX_PHOTOS) await etsy.deleteListingImage(etsyId, onEtsy[onEtsy.length - 1].id);
+    const img = await fetch(src).then((res) => (res.ok ? res.arrayBuffer() : null)).catch(() => null);
+    if (!img) continue;
+    await etsy.uploadListingImage(etsyId, await sharp(Buffer.from(img)).png().toBuffer(), rank);
+    done.push(`nieuw op ${rank}`);
+  }
+  return done.join(", ") || "stond al goed";
 }

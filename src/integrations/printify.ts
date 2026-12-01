@@ -99,13 +99,15 @@ export const updateProduct = (shopId: number, productId: string, body: unknown) 
   printify<PrintifyProduct>("PUT", `/shops/${shopId}/products/${productId}.json`, body);
 
 /** Printify puts the product on Etsy through Jarne's connection (title, text, photos, prices, shipping). */
-export const publishProduct = (shopId: number, productId: string) =>
-  printify<unknown>("POST", `/shops/${shopId}/products/${productId}/publish.json`, {
-    title: true,
-    description: true,
-    images: true,
-    variants: true,
-    tags: true,
-    keyFeatures: true,
-    shipping_template: true,
-  });
+export const publishProduct = (shopId: number, productId: string, only?: ("title" | "description" | "images" | "variants" | "tags")[]) =>
+  printify<unknown>("POST", `/shops/${shopId}/products/${productId}/publish.json`, only
+    ? { title: false, description: false, images: false, variants: false, tags: false, keyFeatures: false, shipping_template: false, ...Object.fromEntries(only.map((k) => [k, true])) }
+    : {
+        title: true,
+        description: true,
+        images: true,
+        variants: true,
+        tags: true,
+        keyFeatures: true,
+        shipping_template: true,
+      });

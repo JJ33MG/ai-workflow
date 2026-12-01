@@ -31,6 +31,12 @@ async function listingPhotos(ids: string[]): Promise<Photo[]> {
   return out;
 }
 
+/** The photos an approval carries itself: payload.photos = [{ url, caption }]. */
+function photosOf(payload: Record<string, unknown> | undefined): Photo[] {
+  const raw = Array.isArray(payload?.photos) ? (payload!.photos as { url?: unknown; caption?: unknown }[]) : [];
+  return raw.filter((p) => typeof p?.url === "string" && p.url).map((p) => ({ url: String(p.url), ...(typeof p.caption === "string" ? { caption: p.caption } : {}) }));
+}
+
 export async function requestApproval(input: {
   agentId: string;
   kind: string;
@@ -58,7 +64,10 @@ export async function announce(a: { id: string; kind: string; title: string; det
       : "";
   // Jarne, 27 Nov: an approval about listings first shows the products themselves, then the buttons.
   const listingIds = Array.isArray(input.payload?.listingIds) ? (input.payload!.listingIds as string[]) : [];
-  if (listingIds.length) await notifyPhotos(await listingPhotos(listingIds)).catch(() => undefined);
+  // Its own photos (e.g. the lifestyle and the flat mockup of each product) replace the one photo per listing.
+  const photos = photosOf(input.payload);
+  if (photos.length) await notifyPhotos(photos).catch(() => undefined);
+  else if (listingIds.length) await notifyPhotos(await listingPhotos(listingIds)).catch(() => undefined);
   // A post to approve shows the photo exactly as it would go out.
   const photoUrl = typeof input.payload?.photoUrl === "string" ? input.payload.photoUrl : null;
   if (photoUrl) await notifyPhotos([{ url: photoUrl, caption: input.title.slice(0, 200) }]).catch(() => undefined);
@@ -66,7 +75,8 @@ export async function announce(a: { id: string; kind: string; title: string; det
   const videoUrl = typeof input.payload?.videoUrl === "string" ? input.payload.videoUrl : null;
   if (videoUrl) await notifyVideo(videoUrl, input.title.slice(0, 200)).catch(() => undefined);
   // Jarne, 30 Nov: everything to approve must be visible on Telegram. Without its own photo or video: a picture card.
-  if (!listingIds.length && !photoUrl && !videoUrl) {
+  // A before/after (payload.card) is drawn as a card too, next to the photos of the products it changes.
+  if ((!listingIds.length && !photos.length && !photoUrl && !videoUrl) || input.payload.card === true) {
     const card = await saveCard({ title: input.title, details: input.details, amount: amount.replace(/^ \((.*)\)$/, "$1") || undefined }).catch(() => null);
     if (card) await notifyPhotos([{ url: card, caption: input.title.slice(0, 200) }]).catch(() => undefined);
   }
@@ -78,7 +88,7 @@ export async function resendPending(): Promise<number> {
   const open = await db.approval.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } });
   const textOnly = open.filter((a) => {
     const p = (a.payload ?? {}) as Record<string, unknown>;
-    return !p.photoUrl && !p.videoUrl && !(Array.isArray(p.listingIds) && p.listingIds.length);
+    return !p.photoUrl && !p.videoUrl && !photosOf(p).length && !(Array.isArray(p.listingIds) && p.listingIds.length);
   });
   for (const a of textOnly) await announce(a);
   return textOnly.length;
