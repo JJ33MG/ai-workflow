@@ -24,7 +24,7 @@ import * as pinterest from "./integrations/pinterest.js";
 import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
-import { approvedVideos, dropVideo, keepVideo, markPosted, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
+import { approvedVideos, dropVideo, keepVideo, markPosted, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
@@ -272,6 +272,21 @@ app.post("/api/approvals/resend", requireAdmin, async (_req, res) => {
 app.post("/api/videos/upload", requireAdmin, express.raw({ type: "video/mp4", limit: "46mb" }), async (req, res) => {
   try {
     res.json(await saveVideo(req.body as Buffer));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.post("/api/videos/thumb", requireAdmin, express.raw({ type: ["image/jpeg", "image/png"], limit: "3mb" }), async (req, res) => {
+  try {
+    res.json(await saveThumb(req.body as Buffer));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.post("/api/videos/library/kit", requireAdmin, async (req, res) => {
+  const b = req.body as { videoUrl?: string; thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string };
+  try {
+    res.json({ updated: await setUploadKit(String(b.videoUrl ?? ""), b) });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

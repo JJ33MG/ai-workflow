@@ -2149,3 +2149,28 @@ h1 {
   gap: 6px;
   margin-top: 4px;
 }
+.vid-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-top: 6px;
+}
+.vid-kit summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.vid-desc {
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 12px;
+  max-height: 180px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  margin: 6px 0;
+}

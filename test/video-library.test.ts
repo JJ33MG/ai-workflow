@@ -51,3 +51,26 @@ describe("video library: posted on YouTube (Jarne, 1 Dec)", () => {
     expect(await markPosted("https://x/files/videos/nope.mp4", "https://www.youtube.com/shorts/abc")).toBe(false);
   });
 });
+
+const { saveThumb, setUploadKit } = await import("../src/lib/videoPosts.js");
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+describe("video library: thumbnail and upload text per video (Jarne, 1 Dec)", () => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100)]);
+  it("stores a JPEG or PNG thumbnail and refuses anything else", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "thumb-"));
+    const r = await saveThumb(jpeg, { dir, publicUrl: "https://x" });
+    expect(r.url).toMatch(/^https:\/\/x\/files\/videos\/[0-9a-f]{16}\.jpg$/);
+    await expect(saveThumb(Buffer.from("<svg/>"), { dir, publicUrl: "https://x" })).rejects.toThrow();
+  });
+  it("keeps the thumbnail, title, description and tags with the video", async () => {
+    await keepVideo({ business: "black-box-files", title: "BA9", videoUrl: "https://x/files/videos/ba9.mp4" });
+    expect(await setUploadKit("https://x/files/videos/ba9.mp4", { thumbUrl: "https://x/files/videos/abc.jpg", ytTitle: "All Four Engines Stopped", ytDescription: "24 June 1982 …", ytTags: "ba9, 747" })).toBe(true);
+    const v = (await videoLibrary()).find((x) => x.videoUrl.endsWith("ba9.mp4"))!;
+    expect(v).toMatchObject({ thumbUrl: "https://x/files/videos/abc.jpg", ytTitle: "All Four Engines Stopped", ytTags: "ba9, 747" });
+    await expect(setUploadKit("https://x/files/videos/ba9.mp4", { thumbUrl: "https://evil/x.jpg" })).rejects.toThrow();
+    expect(await setUploadKit("https://x/files/videos/none.mp4", { ytTitle: "x" })).toBe(false);
+  });
+});

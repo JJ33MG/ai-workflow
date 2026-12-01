@@ -70,10 +70,25 @@ export async function saveVideo(buf: Buffer, o: { dir?: string; publicUrl?: stri
   return { name, url: `${(o.publicUrl ?? config.publicUrl).replace(/\/$/, "")}/files/videos/${name}` };
 }
 
+/** Stores an uploaded JPEG or PNG thumbnail next to the videos and returns its public address. */
+export async function saveThumb(buf: Buffer, o: { dir?: string; publicUrl?: string } = {}): Promise<{ name: string; url: string }> {
+  const jpg = buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const png = buf.length > 8 && buf.subarray(1, 4).toString("latin1") === "PNG";
+  if (!jpg && !png) throw new Error("Dat is geen JPEG of PNG.");
+  if (buf.length > 2 * 1024 * 1024) throw new Error("De thumbnail is groter dan 2 MB (YouTube's grens).");
+  const dir = o.dir ?? videosDir();
+  await mkdir(dir, { recursive: true });
+  const name = `${randomBytes(8).toString("hex")}.${jpg ? "jpg" : "png"}`;
+  await writeFile(path.join(dir, name), buf);
+  return { name, url: `${(o.publicUrl ?? config.publicUrl).replace(/\/$/, "")}/files/videos/${name}` };
+}
+
 // Jarne, 30 Nov: every video made so far is kept here, good or not, so posting can start once the accounts exist.
 // Keeping asks nothing; posting one still goes through requestVideoPost and his Approve.
 const LIBRARY_KEY = "video.library";
-export interface KeptVideo { business: string; title: string; videoUrl: string; note?: string; savedAt: string; /** Where it went online (YouTube, TikTok, Instagram). */ postedUrl?: string }
+export interface KeptVideo { business: string; title: string; videoUrl: string; note?: string; savedAt: string; /** Where it went online (YouTube, TikTok, Instagram). */ postedUrl?: string;
+  /** Everything for the upload (Jarne, 1 Dec): the thumbnail and the YouTube title, description and tags to copy. */
+  thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string }
 
 export async function videoLibrary(): Promise<KeptVideo[]> {
   return (await getSetting<KeptVideo[]>(LIBRARY_KEY)) ?? [];
@@ -97,6 +112,20 @@ export async function markPosted(videoUrl: string, postedUrl: string): Promise<b
   const v = list.find((k) => k.videoUrl === videoUrl);
   if (!v) return false;
   v.postedUrl = postedUrl;
+  await setSetting(LIBRARY_KEY, list);
+  return true;
+}
+
+/** Sets the thumbnail and the YouTube text of a kept video; only fields given change. */
+export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string }): Promise<boolean> {
+  if (kit.thumbUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.(jpg|png)$/.test(kit.thumbUrl)) throw new Error("De thumbnail moet op onze eigen opslag staan (/files/videos/…jpg of png).");
+  const list = await videoLibrary();
+  const v = list.find((k) => k.videoUrl === videoUrl);
+  if (!v) return false;
+  if (kit.thumbUrl) v.thumbUrl = kit.thumbUrl;
+  if (kit.ytTitle != null) v.ytTitle = kit.ytTitle.slice(0, 100);
+  if (kit.ytDescription != null) v.ytDescription = kit.ytDescription.slice(0, 5000);
+  if (kit.ytTags != null) v.ytTags = kit.ytTags.slice(0, 500);
   await setSetting(LIBRARY_KEY, list);
   return true;
 }

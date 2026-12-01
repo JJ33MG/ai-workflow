@@ -13,9 +13,39 @@ function card(v) {
       v.note ? h("p", { class: "muted" }, v.note) : null,
       h("p", { class: "muted" }, `Bewaard ${ago(v.savedAt)}`),
       v.postedUrl ? h("p", {}, h("a", { href: v.postedUrl, target: "_blank", rel: "noopener" }, "Online ↗")) : h("p", { class: "muted" }, "Nog niet geplaatst"),
+      ...uploadKit(v),
       h("div", { class: "vid-actions" },
         h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden"),
         h("button", { class: "btn btn-sm", onclick: (e) => remove(e.currentTarget, v) }, "Uit de lijst"))));
+}
+
+/** Jarne, 1 Dec: everything for the YouTube upload in one place: the thumbnail, and the title, description and tags to copy. */
+function uploadKit(v) {
+  if (!v.thumbUrl && !v.ytTitle) return [];
+  const copyBtn = (label, text) => h("button", { class: "btn btn-sm", onclick: (e) => copy(e.currentTarget, text, label) }, label);
+  return [
+    v.thumbUrl ? h("img", { class: "vid-thumb", src: v.thumbUrl, alt: `Thumbnail: ${v.title}`, loading: "lazy" }) : null,
+    h("details", { class: "vid-kit" },
+      h("summary", {}, "Voor YouTube: titel, beschrijving, tags"),
+      v.ytTitle ? h("p", {}, h("strong", {}, "Titel: "), v.ytTitle) : null,
+      v.ytDescription ? h("pre", { class: "vid-desc" }, v.ytDescription) : null,
+      v.ytTags ? h("p", { class: "muted" }, h("strong", {}, "Tags: "), v.ytTags) : null),
+    h("div", { class: "vid-actions" },
+      v.thumbUrl ? h("a", { class: "btn btn-sm", href: v.thumbUrl, download: "", target: "_blank", rel: "noopener" }, "Thumbnail downloaden") : null,
+      v.ytTitle ? copyBtn("Titel kopiëren", v.ytTitle) : null,
+      v.ytDescription ? copyBtn("Beschrijving kopiëren", v.ytDescription) : null,
+      v.ytTags ? copyBtn("Tags kopiëren", v.ytTags) : null),
+  ];
+}
+
+async function copy(btn, text, label) {
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = "Gekopieerd ✓";
+  } catch {
+    btn.textContent = "Kopiëren lukte niet: selecteer de tekst";
+  }
+  setTimeout(() => { btn.textContent = label; }, 2000);
 }
 
 async function remove(btn, v) {
