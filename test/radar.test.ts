@@ -133,3 +133,12 @@ describe("radar: fixes after the first real scan (1 Dec)", () => {
     expect(s.reasons.join(" ")).toMatch(/dit jaar \+30% tegen \+10% vorig jaar/);
   });
 });
+
+describe("radar: a sharp run-up is a risk, not a reason", () => {
+  it("names more than +80% in 6 months as a risk and does not praise the trend", () => {
+    const s = scoreCandidate({ ticker: "RUN", name: "Run", region: "VS", marketCap: null, f: null,
+      m: { r3m: 0.5, r6m: 1.31, r12m: 1.5, aboveMa200: true, fromHigh: -0.02, price: 10 } });
+    expect(s.reasons.join(" ")).not.toMatch(/stijgende trend/);
+    expect(s.risks.join(" ")).toMatch(/\+131% in 6 maanden/);
+  });
+});

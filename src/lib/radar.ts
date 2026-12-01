@@ -168,7 +168,8 @@ export function scoreCandidate(c: Candidate): Scored {
     if (m.r3m != null && m.r3m > 0) pts += 3;
     if (m.r12m != null && m.r12m > 2) { pts -= 10; risks.push(`al ${pct(m.r12m)} gestegen in een jaar: veel zit al in de prijs`); }
     parts.trend = clamp(pts, 0, 15);
-    if (m.aboveMa200 && m.r6m != null && m.r6m > 0.1 && (m.r12m == null || m.r12m < 1)) reasons.push(`koers in een stijgende trend (${pct(m.r6m)} in 6 maanden)`);
+    if (m.r6m != null && m.r6m > 0.8) { pts -= 5; risks.push(`al ${pct(m.r6m)} in 6 maanden: na zo'n sprint volgt vaak een terugval`); }
+    else if (m.aboveMa200 && m.r6m != null && m.r6m > 0.1 && (m.r12m == null || m.r12m < 1)) reasons.push(`koers in een stijgende trend (${pct(m.r6m)} in 6 maanden)`);
     if (m.fromHigh < -0.35) risks.push(`${pct(m.fromHigh)} onder de top van het afgelopen jaar`);
   }
   if (c.insiderBuysUsd != null) {
