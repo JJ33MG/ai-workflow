@@ -87,3 +87,12 @@ export async function keepVideo(v: Omit<KeptVideo, "savedAt">): Promise<KeptVide
   await setSetting(LIBRARY_KEY, next);
   return next;
 }
+
+/** Takes a video off the list (Jarne, 1 Dec: old versions). The file itself stays on the server. */
+export async function dropVideo(videoUrl: string): Promise<boolean> {
+  const list = await videoLibrary();
+  const next = list.filter((v) => v.videoUrl !== videoUrl);
+  if (next.length === list.length) return false;
+  await setSetting(LIBRARY_KEY, next);
+  return true;
+}

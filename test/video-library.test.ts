@@ -12,7 +12,7 @@ vi.mock("../src/db.js", () => ({
   getSetting: async (k: string) => settings.get(k) ?? null,
   setSetting: async (k: string, v: unknown) => { settings.set(k, v); },
 }));
-const { keepVideo, videoLibrary } = await import("../src/lib/videoPosts.js");
+const { keepVideo, videoLibrary, dropVideo } = await import("../src/lib/videoPosts.js");
 
 describe("video library", () => {
   it("keeps a video once, newest first, without asking approval", async () => {
@@ -28,5 +28,12 @@ describe("video library", () => {
 
   it("refuses a video that is not on our own storage", async () => {
     await expect(keepVideo({ business: "routify", title: "x", videoUrl: "http://elders/v.mp4" })).rejects.toThrow();
+  });
+
+  it("takes a video off the list (the file stays on the server)", async () => {
+    await keepVideo({ business: "the-sticks", title: "Oude versie", videoUrl: "https://x/files/videos/old.mp4" });
+    expect(await dropVideo("https://x/files/videos/old.mp4")).toBe(true);
+    expect((await videoLibrary()).some((v) => v.videoUrl.endsWith("old.mp4"))).toBe(false);
+    expect(await dropVideo("https://x/files/videos/nope.mp4")).toBe(false);
   });
 });

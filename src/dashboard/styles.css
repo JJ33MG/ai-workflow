@@ -2143,3 +2143,9 @@ h1 {
   justify-self: start;
   margin-top: 4px;
 }
+.vid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}

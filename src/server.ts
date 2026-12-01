@@ -24,7 +24,7 @@ import * as pinterest from "./integrations/pinterest.js";
 import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
-import { approvedVideos, keepVideo, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
+import { approvedVideos, dropVideo, keepVideo, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
@@ -288,6 +288,10 @@ app.post("/api/videos/library", requireAdmin, async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }
+});
+app.delete("/api/videos/library", requireAdmin, async (req, res) => {
+  const url = String((req.body as { videoUrl?: string } | undefined)?.videoUrl ?? req.query.videoUrl ?? "");
+  res.json({ removed: await dropVideo(url) });
 });
 app.get("/api/videos/approved", requireAdmin, async (_req, res) => {
   res.json(await approvedVideos());

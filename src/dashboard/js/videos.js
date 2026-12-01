@@ -12,7 +12,17 @@ function card(v) {
       h("strong", {}, v.title),
       v.note ? h("p", { class: "muted" }, v.note) : null,
       h("p", { class: "muted" }, `Bewaard ${ago(v.savedAt)}`),
-      h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden")));
+      h("div", { class: "vid-actions" },
+        h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden"),
+        h("button", { class: "btn btn-sm", onclick: (e) => remove(e.currentTarget, v) }, "Uit de lijst"))));
+}
+
+async function remove(btn, v) {
+  // A second click confirms (the page has no dialogs).
+  if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "Zeker? Klik nog eens"; return; }
+  btn.disabled = true;
+  await api("/api/videos/library", { method: "DELETE", body: JSON.stringify({ videoUrl: v.videoUrl }) });
+  await renderVideos(true);
 }
 
 export async function renderVideos(force = false) {
