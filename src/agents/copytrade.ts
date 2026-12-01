@@ -593,7 +593,7 @@ export const copyTradeAgent: AgentDefinition = {
     hl_poll: async () => pollHl(),
     patterns: async (_p, ctx) => {
       const r = await runPatterns();
-      await ctx.log.info(`Patronen bekeken: ${r.total} gesloten trades, ${r.take} winstregels, ${r.avoid} verliesregels${r.enough ? "" : " (nog te weinig trades voor regels)"}`, r, ctx.taskId);
+      await ctx.log.info(`Patronen bekeken: ${r.total} gesloten trades, ${r.take} winstregels, ${r.avoid} verliesregels${r.enough ? "" : " (nog te weinig trades voor regels)"}; nieuw: ${r.changes.new.length}, vervallen: ${r.changes.dropped.length}, terug: ${r.changes.back.length}`, r, ctx.taskId);
       if (r.aiError) await ctx.log.warn(`Patronen: AI-uitleg lukte niet (${r.aiError}); de cijfers staan er zonder uitleg`, undefined, ctx.taskId);
       return r;
     },
