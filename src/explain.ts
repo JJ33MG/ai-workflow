@@ -182,11 +182,21 @@ export const NODES: BrainNode[] = [
   {
     id: "biz:cartoon-content",
     kind: "business",
-    label: "AI-cartoonkanaal",
+    label: "The Sticks",
     explain: {
-      what: "AI-cartoonvideo's voor YouTube, TikTok en Instagram. Gepland voor fase 4.",
-      how: ["Inkomsten uit advertenties en affiliate-links; stuurt ook bezoekers naar de winkels."],
-      where: "Bedrijven → AI-cartoonkanaal.",
+      what: "YouTube-kanaal: een tekenfilmserie over één familie, verteld door de kleine Finn. Shorts van ongeveer 1 minuut die op elkaar voortbouwen.",
+      how: ["Claude maakt de afleveringen 's nachts; elke video staat in Video's en gaat pas online na jouw akkoord.", "Inkomsten uit YouTube-advertenties zodra het kanaal de drempel haalt."],
+      where: "Bedrijven → The Sticks (YouTube), en Video's.",
+    },
+  },
+  {
+    id: "biz:black-box-files",
+    kind: "business",
+    label: "The Black Box Files",
+    explain: {
+      what: "YouTube-kanaal met documentaires van 10 à 12 minuten over vliegtuigincidenten waarbij iedereen het overleefde.",
+      how: ["Feiten uit de officiële onderzoeksrapporten; bij elke video een Short als lokker.", "Lange video's brengen de kijkuren voor YouTube-inkomsten."],
+      where: "Bedrijven → The Black Box Files (YouTube), en Video's.",
     },
   },
   {
@@ -346,6 +356,7 @@ export const EDGES: [string, string][] = [
   ["biz:kdp-coloring", "svc:kdp"],
   ["brain", "biz:dropshipping"],
   ["brain", "biz:cartoon-content"],
+  ["brain", "biz:black-box-files"],
   ["brain", "biz:roadgem"],
 ];
 
