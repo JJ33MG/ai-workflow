@@ -2203,3 +2203,5 @@ h1 {
 .inv-seg.pick, .inv-key.pick { background: var(--series-2); }
 .inv-legend { display: flex; gap: 14px; font-size: 12px; flex-wrap: wrap; }
 .inv-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.vid-actions .btn { white-space: normal; text-align: left; max-width: 100%; }
+.vid-note { margin: 6px 0 0; overflow-wrap: anywhere; }

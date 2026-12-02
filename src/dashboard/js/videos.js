@@ -4,6 +4,10 @@ import { $, ago, api, empty, fill, h } from "./core.js";
 
 const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem" };
 let loaded = 0;
+// Which channel belongs to which business (same rule as the server's channelFor), and the channels linked so far.
+const CHANNEL = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i };
+let linked = [];
+const isLinked = (biz) => linked.some((c) => CHANNEL[biz]?.test(c.title));
 
 function card(v) {
   return h("div", { class: "vid-card" },
@@ -16,7 +20,9 @@ function card(v) {
       ...uploadKit(v),
       h("div", { class: "vid-actions" },
         !v.postedUrl && v.ytTitle && (v.business === "the-sticks" || v.business === "black-box-files")
-          ? h("button", { class: "btn btn-sm btn-primary", onclick: (e) => sendToYoutube(e.currentTarget, v) }, "Naar YouTube sturen")
+          ? (isLinked(v.business)
+            ? h("button", { class: "btn btn-sm btn-primary", onclick: (e) => sendToYoutube(e.currentTarget, v) }, "Naar YouTube sturen")
+            : h("button", { class: "btn btn-sm btn-primary", onclick: (e) => linkChannel(e.currentTarget, v.business) }, `Eerst ${BUSINESS[v.business]} koppelen`))
           : null,
         h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden"),
         h("button", { class: "btn btn-sm", onclick: (e) => remove(e.currentTarget, v) }, "Uit de lijst"))));
@@ -67,7 +73,28 @@ async function sendToYoutube(btn, v) {
     btn.textContent = "Gevraagd op Telegram ✓";
   } catch (e) {
     btn.disabled = false;
-    btn.textContent = e.message.slice(0, 120);
+    note(btn, e.message);
+  }
+}
+
+// A message under the buttons, so a long text wraps instead of stretching a button off the screen.
+function note(btn, text) {
+  const row = btn.closest(".vid-actions");
+  row.parentElement.querySelector(".vid-note")?.remove();
+  row.after(h("p", { class: "muted vid-note" }, text));
+}
+
+// Not linked yet: get Google's consent link and show it as the next step for this channel.
+async function linkChannel(btn, biz) {
+  btn.disabled = true;
+  try {
+    const { url } = await api("/api/youtube/connect");
+    const link = h("a", { class: "btn btn-sm btn-primary", href: url, target: "_blank", rel: "noopener" }, "Open Google ↗");
+    btn.replaceWith(link);
+    note(link, `Log in met je Google-account en kies daar het kanaal ${BUSINESS[biz]}. Bij "App niet geverifieerd": Geavanceerd → Ga naar de app → alles toestaan. Daarna deze pagina vernieuwen.`);
+  } catch (e) {
+    btn.disabled = false;
+    note(btn, e.message);
   }
 }
 
@@ -75,6 +102,7 @@ async function sendToYoutube(btn, v) {
 async function youtubePanel() {
   try {
     const yt = await api("/api/youtube/links");
+    linked = yt.channels;
     const linkBtn = h("button", { class: "btn btn-sm", onclick: async (e) => {
       const b = e.currentTarget;
       b.disabled = true;
