@@ -2205,3 +2205,39 @@ h1 {
 .inv-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .vid-actions .btn { white-space: normal; text-align: left; max-width: 100%; }
 .vid-note { margin: 6px 0 0; overflow-wrap: anywhere; }
+
+/* Decisions page (Jarne, 2 Dec): every open decision with its video or photos and big Yes/No buttons. */
+.count-warn { background: var(--warning); color: #1a1400; }
+.dec-banner {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between;
+  width: 100%; margin-bottom: 14px; padding: 12px 16px; text-align: left; cursor: pointer;
+  background: var(--warning-bg); color: var(--text); border: 1px solid var(--warning); border-radius: var(--radius); font: inherit;
+}
+.dec-banner:hover { filter: brightness(0.97); }
+.dec-card { display: grid; gap: 12px; min-width: 0; }
+.dec-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dec-amount { margin-left: auto; }
+.dec-title { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.dec-media { display: grid; gap: 10px; min-width: 0; }
+.dec-media video { width: 100%; max-width: 300px; max-height: 480px; border-radius: 8px; background: #000; }
+.dec-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.dec-photos figure { margin: 0; min-width: 0; }
+.dec-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
+.dec-photos figcaption { font-size: 0.8rem; color: var(--text-2); margin-top: 4px; overflow-wrap: anywhere; }
+.dec-caption { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 10px 12px; border-radius: 8px; }
+.dec-platforms { display: flex; flex-wrap: wrap; gap: 6px; }
+.dec-changes { display: grid; gap: 10px; }
+.dec-change { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.dec-change.no-photo { grid-template-columns: minmax(0, 1fr); }
+.dec-change img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; }
+.dec-before { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--muted); overflow-wrap: anywhere; }
+.dec-after { font-weight: 600; overflow-wrap: anywhere; }
+.dec-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tag { font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; }
+.tag-add { background: var(--good-bg); color: var(--text); }
+.tag-del { background: var(--critical-bg); color: var(--text); }
+.dec-details.pre, .dec-details .pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+.dec-details summary { cursor: pointer; color: var(--accent); }
+.dec-meaning { margin: 0; padding-left: 18px; color: var(--text-2); }
+.dec-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dec-actions .btn { min-width: 120px; padding: 12px 20px; font-size: 1rem; font-weight: 600; }

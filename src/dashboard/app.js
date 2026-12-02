@@ -16,6 +16,7 @@ import { renderVideos } from "./js/videos.js";
 import { renderInvest } from "./js/invest.js";
 import { renderAivis } from "./js/aivis.js";
 import { renderTodo } from "./js/todo.js";
+import { renderDecisions } from "./js/decisions.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
 
 const TOKEN_KEY = "agency-brain-token";
@@ -53,6 +54,7 @@ function render() {
   sideStatus.className = `side-status s-${d.overall.status}`;
   sideStatus.textContent = d.overall.headline;
 
+  renderDecisions(d);
   renderBrainMap(d);
   renderOverview(d);
   renderPlan(d);

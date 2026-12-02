@@ -1,4 +1,5 @@
 import { STATS_KEY, type EtsyStats } from "./lib/etsyStats.js";
+import { approvalMedia, listingIdsOf } from "./lib/approvalMedia.js";
 import { agents as registry } from "./agents/index.js";
 import { BUSINESSES, businessById } from "./businesses.js";
 import { MONTHLY_GOAL_CENTS } from "./agents/ceo.js";
@@ -202,7 +203,13 @@ export async function buildDashboard(now = new Date()) {
     createdAt: l.createdAt,
   }));
 
-  const approvals = await db.approval.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } });
+  const pending = await db.approval.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } });
+  // Jarne, 2 Dec: each decision shows on the dashboard with what it is about (video, photos, before/after).
+  const listingIds = [...new Set(pending.flatMap((a) => listingIdsOf(a.payload)))];
+  const listingRows = listingIds.length
+    ? await db.listing.findMany({ where: { id: { in: listingIds } }, select: { id: true, title: true, priceCents: true, imageUrl: true } })
+    : [];
+  const approvals = pending.map((a) => ({ ...a, media: approvalMedia(a.payload, listingRows) }));
 
   // ---- Task runs per day, last 14 days ----
   const from = startOfDay(new Date(now.getTime() - 13 * DAY), config.timezone);

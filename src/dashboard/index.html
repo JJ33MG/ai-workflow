@@ -30,6 +30,7 @@
         <div id="side-status" class="side-status"></div>
         <nav class="nav" aria-label="Onderdelen">
           <div class="nav-group">Vandaag</div>
+          <button data-section="decisions">Beslissingen <span id="decision-count" class="count count-warn" hidden></span></button>
           <button data-section="map" aria-current="true">Het brein</button>
           <button data-section="overview">Overzicht</button>
           <button data-section="todo">Mijn to-do <span id="todo-count" class="count" hidden></span></button>
@@ -62,11 +63,21 @@
       </aside>
 
       <main>
+        <section id="section-decisions" class="section" hidden>
+          <div class="panel">
+            <h1 class="flush">Beslissingen</h1>
+            <p class="muted flush">Alles wat op jouw ja of nee wacht, met de video, de foto's of de wijziging zelf. Dezelfde vragen staan op Telegram; wat je hier kiest, geldt ook daar.</p>
+          </div>
+          <div id="decisions" class="stack"></div>
+        </section>
+
         <section id="section-map" class="section">
+          <div id="decisions-banner-map"></div>
           <div id="map" class="stack"></div>
         </section>
 
         <section id="section-overview" class="section" hidden>
+          <div id="decisions-banner-overview"></div>
           <div id="banner" class="banner"></div>
           <div id="kpis" class="kpis"></div>
           <div class="panel" id="stats-upload">
