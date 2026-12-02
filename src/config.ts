@@ -130,8 +130,9 @@ export const config = {
   },
   // YouTube uploads for The Sticks and The Black Box Files (Jarne, 1 Dec): a Google Cloud OAuth client.
   youtube: {
-    clientId: str("YOUTUBE_CLIENT_ID"),
-    clientSecret: str("YOUTUBE_CLIENT_SECRET"),
+    // Pasted keys often carry a space, a line break or quotes: strip those so Google sees the key itself.
+    clientId: str("YOUTUBE_CLIENT_ID").trim().replace(/^["']|["']$/g, ""),
+    clientSecret: str("YOUTUBE_CLIENT_SECRET").trim().replace(/^["']|["']$/g, ""),
   },
   printful: {
     token: str("PRINTFUL_TOKEN"),
