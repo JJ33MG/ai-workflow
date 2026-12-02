@@ -8,6 +8,8 @@ THUMBS = {
     "01_gimli": ("OUT OF FUEL", "AT 41,000 FT", "Air Canada 143 · 1983", RED),
     "02_ba9": ("ALL 4 ENGINES", "WENT SILENT", "British Airways 9 · 1982", AMBER),
     "03_ba5390": ("CAPTAIN HALF OUT", "THE WINDOW", "British Airways 5390 · 1990", RED),
+    "04_air_transat_236": ("BOTH ENGINES OUT", "OVER THE ATLANTIC", "Air Transat 236 · 2001", AMBER),
+    "05_us_airways_1549": ("NO ENGINES", "ONE RIVER", "US Airways 1549 · 2009", RED),
 }
 
 def thumb(top, bottom, sub, col, out):

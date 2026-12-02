@@ -67,5 +67,31 @@
     "ytTitle": "The windscreen blew out. The captain went with it. #shorts",
     "ytDescription": "British Airways Flight 5390, 1990: at 17,300 feet the windscreen fails and the captain is pulled halfway out. All 87 on board survived. Full story on the channel.\n\nNarration voice is synthetic.",
     "ytTags": "british airways 5390, windscreen, aviation, shorts"
+  },
+  {
+    "match": "Black Box Files 4: Air Transat 236 (lange video",
+    "thumb": "blackbox/thumbs_out/blackbox_04_air_transat_236_thumb.jpg",
+    "ytTitle": "Both Engines Stopped Over the Atlantic | Air Transat Flight 236",
+    "ytDescription": "24 August 2001. An Air Transat Airbus A330 from Toronto to Lisbon, with 306 people on board, starts losing fuel over the Atlantic in the middle of the night. A fuel line cracked after a maintenance mistake a few days earlier. The crew doesn't recognise the leak, and fuel from the good side flows straight out of it. First the right engine stops. Then the left.\n\nWith no engines and the cabin lights gone, the A330 glides for about 19 minutes to a small airbase in the Azores, Lajes, and lands at around 200 knots. All 306 people on board survived.\n\nThis is the story of Air Transat Flight 236: the wrong part, the checklist from memory, the longest glide of an airliner, and what changed after.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- GPIAA (Portugal), Accident Investigation Final Report 22/ACCID/GPIAA/2001: All Engines-out Landing Due to Fuel Exhaustion, Air Transat A330-243 C-GITS, Lajes, Azores, 24 August 2001\n- The Globe and Mail, on Captain Robert Piché and First Officer Dirk de Jager\n- CBC News, \"Air Transat fined $250,000 for mistake\"\n\nTimes are UTC. Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #airtransat #airbusa330",
+    "ytTags": "air transat 236, airbus a330, azores glider, fuel leak, both engines failed, robert piche, lajes, aviation story, aviation documentary"
+  },
+  {
+    "match": "Black Box Files 4: Air Transat 236 (Short",
+    "ytTitle": "Both engines stopped over the Atlantic. #shorts",
+    "ytDescription": "Air Transat 236, 2001: an A330 runs out of fuel over the ocean and glides 19 minutes to the Azores. All 306 survived. Full story on the channel.\n\nNarration voice is synthetic.",
+    "ytTags": "air transat 236, airbus a330, aviation, shorts"
+  },
+  {
+    "match": "Black Box Files 5: US Airways 1549 (lange video",
+    "thumb": "blackbox/thumbs_out/blackbox_05_us_airways_1549_thumb.jpg",
+    "ytTitle": "No Engines, One River | US Airways Flight 1549 on the Hudson",
+    "ytDescription": "15 January 2009. An Airbus A320 leaves LaGuardia for Charlotte with 155 people on board. Less than two minutes later, at 2,818 feet over New York, it flies into a flock of Canada geese. Both engines lose almost all thrust.\n\nThe crew had seconds to choose: back to LaGuardia, Teterboro, or the river. About three and a half minutes after the birds, Flight 1549 touched down on the Hudson. Ferries, fire and Coast Guard boats picked everyone up. All 155 people on board survived.\n\nThis is the story of US Airways Flight 1549, told with the words from the cockpit voice recorder, and what the investigation found and changed afterwards.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- NTSB Aircraft Accident Report NTSB/AAR-10/03: Loss of Thrust in Both Engines After Encountering a Flock of Birds and Subsequent Ditching on the Hudson River (4 May 2010), including the cockpit voice recorder transcript\n- Smithsonian National Air and Space Museum, on the aircraft and crew\n- Congressional Record (2009), on the crew\n\nTimes are local (EST). Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #hudson #usairways1549",
+    "ytTags": "us airways 1549, miracle on the hudson, sully, airbus a320, bird strike, ditching, hudson river, aviation story, aviation documentary"
+  },
+  {
+    "match": "Black Box Files 5: US Airways 1549 (Short",
+    "ytTitle": "Both engines lost at 2,818 ft. Over New York. #shorts",
+    "ytDescription": "US Airways 1549, 2009: geese take out both engines; the A320 lands on the Hudson. All 155 survived. Full story on the channel.\n\nNarration voice is synthetic.",
+    "ytTags": "us airways 1549, hudson, bird strike, aviation, shorts"
   }
 ]
