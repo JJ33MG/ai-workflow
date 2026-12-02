@@ -14,7 +14,8 @@ const GROUPS = [
 export function renderTodo(d) {
   if (!$("todo-body")) return;
   const items = (d?.routify?.items ?? []).filter((i) => i.owner === "jarne");
-  const open = items.filter((i) => i.status !== "done");
+  // Waiting on a partner or service is not something Jarne can do now: shown apart, not counted.
+  const open = items.filter((i) => i.status !== "done" && i.status !== "waiting");
   const badge = $("todo-count");
   if (badge) {
     badge.textContent = String(open.length);
@@ -25,15 +26,18 @@ export function renderTodo(d) {
     "todo-body",
     GROUPS.map(([id, name, sub]) => {
       const mine = items.filter((i) => i.business === id);
-      const todo = mine.filter((i) => i.status !== "done");
+      const todo = mine.filter((i) => i.status !== "done" && i.status !== "waiting");
+      const waiting = mine.filter((i) => i.status === "waiting");
       const done = mine.filter((i) => i.status === "done");
       if (!mine.length) return null;
       return h(
         "div",
         { class: "panel" },
-        h("h2", {}, `${name} · ${todo.length ? `${todo.length} te doen` : "alles klaar ✓"}`),
+        h("h2", {}, `${name} · ${todo.length ? `${todo.length} te doen` : waiting.length ? "niets te doen, wacht" : "alles klaar ✓"}`),
         h("p", { class: "muted flush" }, sub),
         todo.length ? h("div", { class: "plan-lines" }, todo.map(line)) : empty("Niets meer te doen.", true),
+        waiting.length ? h("h3", { class: "muted" }, `Wacht op goedkeuring of iets anders (${waiting.length})`) : null,
+        waiting.length ? h("div", { class: "plan-lines" }, waiting.map(line)) : null,
         showDone && done.length ? h("div", { class: "plan-lines" }, done.map(line)) : null,
       );
     }),

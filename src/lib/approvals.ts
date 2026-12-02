@@ -84,8 +84,9 @@ export async function announce(a: { id: string; kind: string; title: string; det
 }
 
 /** Sends the open approvals that went out as text only again, now with their picture card (30 Nov). */
-export async function resendPending(): Promise<number> {
-  const open = await db.approval.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } });
+/** Sends text-only pending approvals again (or just the given ones), e.g. when Jarne can't find a card on Telegram. */
+export async function resendPending(ids?: string[]): Promise<number> {
+  const open = await db.approval.findMany({ where: { status: "pending", ...(ids?.length ? { id: { in: ids } } : {}) }, orderBy: { createdAt: "asc" } });
   const textOnly = open.filter((a) => {
     const p = (a.payload ?? {}) as Record<string, unknown>;
     return !p.photoUrl && !p.videoUrl && !photosOf(p).length && !(Array.isArray(p.listingIds) && p.listingIds.length);

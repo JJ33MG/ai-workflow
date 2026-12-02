@@ -268,8 +268,9 @@ app.post("/api/videos", requireAdmin, async (req, res) => {
 });
 // Upload a finished mp4 (raw body, Content-Type video/mp4); returns its public address for POST /api/videos.
 // Sends the open approvals that only had text again, each with its picture card (30 Nov).
-app.post("/api/approvals/resend", requireAdmin, async (_req, res) => {
-  res.json({ resent: await resendPending() });
+app.post("/api/approvals/resend", requireAdmin, async (req, res) => {
+  const ids = (req.body as { ids?: unknown } | undefined)?.ids;
+  res.json({ resent: await resendPending(Array.isArray(ids) ? ids.map(String) : undefined) });
 });
 app.post("/api/videos/upload", requireAdmin, express.raw({ type: "video/mp4", limit: "46mb" }), async (req, res) => {
   try {
