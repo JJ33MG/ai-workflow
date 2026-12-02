@@ -1,0 +1,45 @@
+// YouTube for The Sticks and The Black Box Files (Jarne, 1 Dec): what the Brain sends when a video goes up. The upload
+// itself only happens after Jarne's Approve on Telegram (src/agents/youtubeUpload.ts).
+
+export const YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube"];
+
+/** Google's consent link. prompt=consent so a refresh token always comes back; select_account to pick the channel. */
+export function authUrl(clientId: string, redirectUri: string, state: string): string {
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  u.searchParams.set("client_id", clientId);
+  u.searchParams.set("redirect_uri", redirectUri);
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("scope", YT_SCOPES.join(" "));
+  u.searchParams.set("access_type", "offline");
+  u.searchParams.set("prompt", "consent select_account");
+  u.searchParams.set("include_granted_scopes", "true");
+  u.searchParams.set("state", state);
+  return u.toString();
+}
+
+/** YouTube category per channel: Film & Animation (1) for The Sticks, Science & Technology (28) for The Black Box Files. */
+const CATEGORY: Record<string, string> = { "the-sticks": "1", "black-box-files": "28" };
+
+export function videoResource(v: { business: string; ytTitle: string; ytDescription: string; ytTags: string }) {
+  return {
+    snippet: {
+      title: v.ytTitle.slice(0, 100),
+      description: v.ytDescription.slice(0, 5000),
+      tags: v.ytTags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 30),
+      categoryId: CATEGORY[v.business] ?? "22",
+      defaultLanguage: "en",
+      defaultAudioLanguage: "en",
+    },
+    // Not made for kids (Jarne, 1 Dec). Public is asked for; until Google audits the API project, YouTube keeps uploads private.
+    status: { privacyStatus: "public", selfDeclaredMadeForKids: false, embeddable: true },
+  };
+}
+
+const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i };
+
+/** The linked channel for a business, by name. */
+export function channelFor(business: string, links: Record<string, { title: string }>): string | null {
+  const re = CHANNEL_NAME[business];
+  if (!re) return null;
+  return Object.entries(links).find(([, l]) => re.test(l.title))?.[0] ?? null;
+}

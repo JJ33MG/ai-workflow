@@ -15,6 +15,7 @@ import { setPlanStatus } from "./brain.js";
 import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
+import { finishLink, linkedChannels, requestUpload, startLink } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
@@ -335,6 +336,37 @@ app.post("/api/videos/library/posted", requireAdmin, async (req, res) => {
   const b = req.body as { videoUrl?: string; postedUrl?: string };
   try {
     res.json({ posted: await markPosted(String(b.videoUrl ?? ""), String(b.postedUrl ?? "")) });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+// YouTube uploads (Jarne, 1 Dec): link each channel once, then send a library video there after his Approve on Telegram.
+app.get("/api/youtube/links", requireAdmin, async (_req, res) => {
+  res.json({ configured: Boolean(config.youtube.clientId && config.youtube.clientSecret), channels: await linkedChannels() });
+});
+app.get("/api/youtube/connect", requireAdmin, async (_req, res) => {
+  try {
+    res.json({ url: await startLink() });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.get("/api/youtube/callback", async (req, res) => {
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+  const page = (msg: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px/1.5 system-ui;max-width:560px;margin:48px auto;padding:0 16px">${esc(msg)}</body>`;
+  if (req.query.error) { res.status(400).send(page(`Koppelen afgebroken: ${String(req.query.error)}`)); return; }
+  try {
+    const title = await finishLink(String(req.query.code ?? ""), String(req.query.state ?? ""));
+    await agentLogger("marketing").info(`YouTube-kanaal gekoppeld: ${title}`);
+    res.send(page(`Gekoppeld: ${title}. Je kunt dit tabblad sluiten. Voor het andere kanaal: klik in het dashboard nog eens op "YouTube-kanaal koppelen" en kies dat kanaal.`));
+  } catch (err) {
+    res.status(400).send(page(`Koppelen mislukt: ${(err as Error).message}`));
+  }
+});
+app.post("/api/videos/youtube", requireAdmin, async (req, res) => {
+  try {
+    await requestUpload(String((req.body as { videoUrl?: string }).videoUrl ?? ""));
+    res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

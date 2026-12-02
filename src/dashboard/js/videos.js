@@ -15,6 +15,9 @@ function card(v) {
       v.postedUrl ? h("p", {}, h("a", { href: v.postedUrl, target: "_blank", rel: "noopener" }, "Online ↗")) : h("p", { class: "muted" }, "Nog niet geplaatst"),
       ...uploadKit(v),
       h("div", { class: "vid-actions" },
+        !v.postedUrl && v.ytTitle && (v.business === "the-sticks" || v.business === "black-box-files")
+          ? h("button", { class: "btn btn-sm btn-primary", onclick: (e) => sendToYoutube(e.currentTarget, v) }, "Naar YouTube sturen")
+          : null,
         h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden"),
         h("button", { class: "btn btn-sm", onclick: (e) => remove(e.currentTarget, v) }, "Uit de lijst"))));
 }
@@ -56,6 +59,46 @@ async function remove(btn, v) {
   await renderVideos(true);
 }
 
+// Sends the video to Jarne on Telegram first; only his Approve there puts it on YouTube.
+async function sendToYoutube(btn, v) {
+  btn.disabled = true;
+  try {
+    await api("/api/videos/youtube", { method: "POST", body: JSON.stringify({ videoUrl: v.videoUrl }) });
+    btn.textContent = "Gevraagd op Telegram ✓";
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = e.message.slice(0, 120);
+  }
+}
+
+// The linked YouTube channels, and a button to link (another) one through Google's consent screen.
+async function youtubePanel() {
+  try {
+    const yt = await api("/api/youtube/links");
+    const linkBtn = h("button", { class: "btn btn-sm", onclick: async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try {
+        const { url } = await api("/api/youtube/connect");
+        fill("yt-link", h("a", { class: "btn btn-sm btn-primary", href: url, target: "_blank", rel: "noopener" }, "Open Google en kies het kanaal ↗"));
+      } catch (err) {
+        b.disabled = false;
+        b.textContent = err.message.slice(0, 120);
+      }
+    } }, "YouTube-kanaal koppelen");
+    return h("div", { class: "panel" },
+      h("h2", {}, "YouTube"),
+      yt.configured
+        ? h("p", { class: "muted" }, yt.channels.length
+          ? `Gekoppeld: ${yt.channels.map((c) => c.title).join(", ")}. Koppel elk kanaal één keer (telkens dat kanaal kiezen bij Google).`
+          : "Nog geen kanaal gekoppeld. Klik hieronder, log in en kies het kanaal; daarna nog eens voor het andere kanaal.")
+        : h("p", { class: "muted" }, "YOUTUBE_CLIENT_ID en YOUTUBE_CLIENT_SECRET staan nog niet in Railway."),
+      yt.configured ? h("div", { class: "vid-actions", id: "yt-link" }, linkBtn) : null);
+  } catch {
+    return null;
+  }
+}
+
 export async function renderVideos(force = false) {
   if (!$("videos-body")) return;
   if (!force && Date.now() - loaded < 60_000) return;
@@ -65,7 +108,7 @@ export async function renderVideos(force = false) {
     if (!list.length) return fill("videos-body", empty("Nog geen video's bewaard."));
     const groups = new Map();
     for (const v of list) groups.set(v.business, [...(groups.get(v.business) ?? []), v]);
-    fill("videos-body", ...[...groups.entries()].map(([biz, vids]) =>
+    fill("videos-body", await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
       h("div", { class: "panel" }, h("h2", {}, `${BUSINESS[biz] ?? biz} (${vids.length})`), h("div", { class: "vid-grid" }, vids.map(card)))));
   } catch (e) {
     fill("videos-body", empty(`Kon de video's niet laden: ${e.message}`));

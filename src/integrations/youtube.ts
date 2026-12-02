@@ -1,0 +1,51 @@
+// YouTube Data API v3 and Google OAuth: exchange the consent code, refresh the access token, name the linked channel,
+// upload a video (resumable) and set its thumbnail.
+
+const TOKEN = "https://oauth2.googleapis.com/token";
+
+export async function exchangeCode(code: string, clientId: string, clientSecret: string, redirectUri: string, fetchImpl: typeof fetch = fetch) {
+  const res = await fetchImpl(TOKEN, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: "authorization_code" }) });
+  const j = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; error?: string; error_description?: string };
+  if (!res.ok || !j.access_token) throw new Error(`Google gaf geen sleutel terug: ${j.error_description ?? j.error ?? res.status}`);
+  return { accessToken: j.access_token, refreshToken: j.refresh_token ?? null };
+}
+
+export async function refreshAccess(refreshToken: string, clientId: string, clientSecret: string, fetchImpl: typeof fetch = fetch): Promise<string> {
+  const res = await fetchImpl(TOKEN, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ refresh_token: refreshToken, client_id: clientId, client_secret: clientSecret, grant_type: "refresh_token" }) });
+  const j = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
+  if (!res.ok || !j.access_token) throw new Error(`YouTube-koppeling verlopen of ingetrokken (${j.error ?? res.status}): koppel het kanaal opnieuw.`);
+  return j.access_token;
+}
+
+/** The channel the user picked on Google's screen. */
+export async function myChannel(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<{ id: string; title: string }> {
+  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: { authorization: `Bearer ${accessToken}` } });
+  const j = (await res.json().catch(() => ({}))) as { items?: { id: string; snippet?: { title?: string } }[] };
+  const c = j.items?.[0];
+  if (!res.ok || !c) throw new Error(`Geen YouTube-kanaal gevonden voor dit account (HTTP ${res.status}).`);
+  return { id: c.id, title: c.snippet?.title ?? c.id };
+}
+
+/** Resumable upload: one request opens a session with the metadata, the second sends the file. */
+export async function uploadVideo(accessToken: string, resource: unknown, mp4: Buffer, fetchImpl: typeof fetch = fetch): Promise<{ id: string; privacyStatus: string }> {
+  const start = await fetchImpl("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
+    method: "POST",
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json; charset=UTF-8", "x-upload-content-type": "video/mp4", "x-upload-content-length": String(mp4.length) },
+    body: JSON.stringify(resource),
+  });
+  const session = start.headers.get("location");
+  if (!start.ok || !session) throw new Error(`YouTube weigerde de upload te starten (HTTP ${start.status}): ${(await start.text().catch(() => "")).slice(0, 200)}`);
+  const put = await fetchImpl(session, { method: "PUT", headers: { "content-type": "video/mp4", "content-length": String(mp4.length) }, body: new Uint8Array(mp4) });
+  const j = (await put.json().catch(() => ({}))) as { id?: string; status?: { privacyStatus?: string }; error?: { message?: string } };
+  if (!put.ok || !j.id) throw new Error(`Upload naar YouTube mislukt (HTTP ${put.status}): ${j.error?.message ?? ""}`);
+  return { id: j.id, privacyStatus: j.status?.privacyStatus ?? "unknown" };
+}
+
+export async function setThumbnail(accessToken: string, videoId: string, image: Buffer, type: "image/jpeg" | "image/png", fetchImpl: typeof fetch = fetch) {
+  const res = await fetchImpl(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}`, {
+    method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": type }, body: new Uint8Array(image),
+  });
+  if (!res.ok) throw new Error(`Thumbnail weigerde (HTTP ${res.status}): ${(await res.text().catch(() => "")).slice(0, 160)}`);
+}

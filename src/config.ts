@@ -128,6 +128,11 @@ export const config = {
   printify: {
     token: str("PRINTIFY_API_TOKEN"),
   },
+  // YouTube uploads for The Sticks and The Black Box Files (Jarne, 1 Dec): a Google Cloud OAuth client.
+  youtube: {
+    clientId: str("YOUTUBE_CLIENT_ID"),
+    clientSecret: str("YOUTUBE_CLIENT_SECRET"),
+  },
   printful: {
     token: str("PRINTFUL_TOKEN"),
     storeId: str("PRINTFUL_STORE_ID"),
