@@ -69,6 +69,39 @@ describe("youtube flow", () => {
     await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log } as never, api, false);
     expect(uploads).toBe(1);
   });
+  it("sends the captions along after the upload", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    await writeFile(path.join(dir, "videos", "abcd1234.mp4"), Buffer.from("fake mp4"));
+    await writeFile(path.join(dir, "videos", "0123456789abcdef.srt"), "1\n00:00:00,000 --> 00:00:01,000\nHi\n\n");
+    await setUploadKit(VIDEO, { captionsUrl: "https://brain.example/files/videos/0123456789abcdef.srt" });
+    const sent: string[] = [];
+    const api = {
+      refreshAccess: async () => "access",
+      uploadVideo: async () => ({ id: "vid7", privacyStatus: "public" }),
+      setThumbnail: async () => undefined,
+      uploadCaptions: async (_t: string, id: string, srt: string) => { sent.push(`${id}:${srt.split("\n")[2]}`); },
+    };
+    await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, api, false);
+    expect(sent).toEqual(["vid7:Hi"]);
+  });
+
+  it("adds captions to a video that is already online", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    await writeFile(path.join(dir, "videos", "0123456789abcdef.srt"), "1\n00:00:00,000 --> 00:00:01,000\nHi\n\n");
+    await setUploadKit(VIDEO, { captionsUrl: "https://brain.example/files/videos/0123456789abcdef.srt" });
+    const { markPosted } = await import("../src/lib/videoPosts.js");
+    await markPosted(VIDEO, "https://www.youtube.com/shorts/abcDEF12345");
+    const sent: string[] = [];
+    const api = { refreshAccess: async () => "access", uploadCaptions: async (_t: string, id: string) => { sent.push(id); } };
+    const r = await yt.captionsTask({ videoUrl: VIDEO }, { log: { info: async () => undefined } } as never, api as never, false);
+    expect(sent).toEqual(["abcDEF12345"]);
+    expect(r).toMatchObject({ videoId: "abcDEF12345" });
+  });
+
   it("does nothing in dry run", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     const api = { refreshAccess: vi.fn(), uploadVideo: vi.fn(), setThumbnail: vi.fn() };

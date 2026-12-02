@@ -83,12 +83,25 @@ export async function saveThumb(buf: Buffer, o: { dir?: string; publicUrl?: stri
   return { name, url: `${(o.publicUrl ?? config.publicUrl).replace(/\/$/, "")}/files/videos/${name}` };
 }
 
+/** Stores a video's captions (.srt) next to the videos. */
+export async function saveCaptions(srt: string, o: { dir?: string; publicUrl?: string } = {}): Promise<{ name: string; url: string }> {
+  if (!/^\uFEFF?1\r?\n\d{2}:\d{2}:\d{2},\d{3} --> /.test(srt)) throw new Error("Dat is geen .srt-ondertitelbestand.");
+  if (srt.length > 1024 * 1024) throw new Error("Het ondertitelbestand is groter dan 1 MB.");
+  const dir = o.dir ?? videosDir();
+  await mkdir(dir, { recursive: true });
+  const name = `${randomBytes(8).toString("hex")}.srt`;
+  await writeFile(path.join(dir, name), srt, "utf8");
+  return { name, url: `${(o.publicUrl ?? config.publicUrl).replace(/\/$/, "")}/files/videos/${name}` };
+}
+
 // Jarne, 30 Nov: every video made so far is kept here, good or not, so posting can start once the accounts exist.
 // Keeping asks nothing; posting one still goes through requestVideoPost and his Approve.
 const LIBRARY_KEY = "video.library";
 export interface KeptVideo { business: string; title: string; videoUrl: string; note?: string; savedAt: string; /** Where it went online (YouTube, TikTok, Instagram). */ postedUrl?: string;
   /** Everything for the upload (Jarne, 1 Dec): the thumbnail and the YouTube title, description and tags to copy. */
-  thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string }
+  thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string;
+  /** Captions (.srt) from the script, sent to YouTube with the upload (2 Dec). */
+  captionsUrl?: string }
 
 export async function videoLibrary(): Promise<KeptVideo[]> {
   return (await getSetting<KeptVideo[]>(LIBRARY_KEY)) ?? [];
@@ -117,12 +130,14 @@ export async function markPosted(videoUrl: string, postedUrl: string): Promise<b
 }
 
 /** Sets the thumbnail and the YouTube text of a kept video; only fields given change. */
-export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string }): Promise<boolean> {
+export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string }): Promise<boolean> {
+  if (kit.captionsUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.srt$/.test(kit.captionsUrl)) throw new Error("De ondertitels moeten op onze eigen opslag staan (/files/videos/…srt).");
   if (kit.thumbUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.(jpg|png)$/.test(kit.thumbUrl)) throw new Error("De thumbnail moet op onze eigen opslag staan (/files/videos/…jpg of png).");
   const list = await videoLibrary();
   const v = list.find((k) => k.videoUrl === videoUrl);
   if (!v) return false;
   if (kit.thumbUrl) v.thumbUrl = kit.thumbUrl;
+  if (kit.captionsUrl) v.captionsUrl = kit.captionsUrl;
   if (kit.ytTitle != null) v.ytTitle = kit.ytTitle.slice(0, 100);
   if (kit.ytDescription != null) v.ytDescription = kit.ytDescription.slice(0, 5000);
   if (kit.ytTags != null) v.ytTags = kit.ytTags.slice(0, 500);

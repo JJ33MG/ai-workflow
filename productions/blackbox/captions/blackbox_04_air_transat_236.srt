@@ -1,0 +1,528 @@
+1
+00:00:00,250 --> 00:00:05,836
+The twenty-fourth of August, two thousand
+and one. Thirty-nine thousand feet above
+
+2
+00:00:05,836 --> 00:00:09,038
+the Atlantic Ocean, in the middle of the
+night.
+
+3
+00:00:09,988 --> 00:00:16,515
+Air Transat Flight two three six. An
+Airbus A330, from Toronto to Lisbon, with
+
+4
+00:00:16,515 --> 00:00:21,368
+two hundred and ninety-three passengers
+and thirteen crew.
+
+5
+00:00:22,218 --> 00:00:28,053
+At thirteen minutes past six, the right
+engine stops. Thirteen minutes later, the
+
+6
+00:00:28,053 --> 00:00:29,638
+left engine stops too.
+
+7
+00:00:31,388 --> 00:00:37,784
+The nearest runway is on a small island in
+the Azores. About sixty-five nautical
+
+8
+00:00:37,784 --> 00:00:38,664
+miles away.
+
+9
+00:00:39,614 --> 00:00:43,674
+There is no fuel left on board. Not a
+little. None.
+
+10
+00:00:44,824 --> 00:00:50,564
+How does a two-year-old airliner run dry
+over the middle of the ocean? It started a
+
+11
+00:00:50,564 --> 00:00:54,644
+week earlier, with one wrong part, in a
+maintenance hangar.
+
+12
+00:00:55,794 --> 00:00:59,950
+This is the story of Air Transat Flight
+two three six.
+
+13
+00:01:04,500 --> 00:01:10,510
+The aircraft was an Airbus A330,
+registration Charlie Golf India Tango
+
+14
+00:01:10,510 --> 00:01:16,864
+Sierra. Built in nineteen ninety-nine,
+with two Rolls-Royce Trent engines.
+
+15
+00:01:17,714 --> 00:01:23,496
+Between the seventeenth and the nineteenth
+of August, mechanics found metal chips in
+
+16
+00:01:23,496 --> 00:01:29,071
+the oil of the right engine. The engine
+came off, and a loaned Rolls-Royce engine
+
+17
+00:01:29,071 --> 00:01:29,622
+went on.
+
+18
+00:01:30,572 --> 00:01:36,108
+The loaned engine was an older build. And
+on that older build, the hydraulic pump
+
+19
+00:01:36,108 --> 00:01:39,936
+from the old engine would not fit next to
+the fuel tube.
+
+20
+00:01:40,886 --> 00:01:45,868
+There was a service bulletin that
+explained exactly what to do. The lead
+
+21
+00:01:45,868 --> 00:01:51,681
+technician tried to read it. But a network
+fault blocked his access. So he relied on
+
+22
+00:01:51,681 --> 00:01:52,650
+verbal advice.
+
+23
+00:01:53,600 --> 00:01:59,603
+He fitted a newer fuel tube next to an
+older hydraulic line. Two parts that were
+
+24
+00:01:59,603 --> 00:02:02,004
+never meant to sit side by side.
+
+25
+00:02:02,854 --> 00:02:08,711
+They did not fit. The two tubes touched.
+Later, the laboratory found score marks on
+
+26
+00:02:08,711 --> 00:02:14,426
+the fuel tube, consistent with a blunt
+instrument, such as a screwdriver, used to
+
+27
+00:02:14,426 --> 00:02:15,626
+force them apart.
+
+28
+00:02:16,776 --> 00:02:22,096
+The engine flew sixty-seven and a half
+hours like that. Touching. Vibrating.
+
+29
+00:02:22,096 --> 00:02:27,556
+Until the fuel tube cracked. An L-shaped
+crack, about eighty millimetres long.
+
+30
+00:02:30,906 --> 00:02:36,774
+Flight two three six left Toronto in the
+evening of the twenty-third of August,
+
+31
+00:02:36,774 --> 00:02:41,230
+local time. Fifty-two minutes past
+midnight, Universal time.
+
+32
+00:02:42,080 --> 00:02:47,987
+It carried forty-six point nine tonnes of
+fuel. That included five and a half tonnes
+
+33
+00:02:47,987 --> 00:02:51,996
+extra, carried on purpose, to save money
+on the next leg.
+
+34
+00:02:52,946 --> 00:02:58,374
+In the cockpit: a captain of forty-eight,
+with sixteen thousand eight hundred flying
+
+35
+00:02:58,374 --> 00:03:03,414
+hours. And a first officer of twenty-
+eight, with four thousand eight hundred.
+
+36
+00:03:04,264 --> 00:03:08,108
+Their names were Robert Piché and Dirk de
+Jager.
+
+37
+00:03:08,958 --> 00:03:14,579
+At four thirty-eight, over the Atlantic,
+the cracked tube gave way. Fuel began to
+
+38
+00:03:14,579 --> 00:03:19,714
+pour out of the right engine. At its
+worst, about thirteen tonnes an hour.
+
+39
+00:03:20,864 --> 00:03:25,548
+Nothing in the cockpit said: leak. There
+was no clear warning for that.
+
+40
+00:03:26,498 --> 00:03:31,543
+At five minutes past five, the crew
+noticed odd oil readings on the right
+
+41
+00:03:31,543 --> 00:03:36,726
+engine. They did not know the reason. The
+leaking fuel was cooling the oil.
+
+42
+00:03:37,676 --> 00:03:42,780
+Before anyone understood what was
+happening, more than six tonnes of fuel
+
+43
+00:03:42,780 --> 00:03:43,968
+had already gone.
+
+44
+00:03:47,118 --> 00:03:52,607
+At five thirty-three, a message: fuel
+imbalance. The right wing had much less
+
+45
+00:03:52,607 --> 00:03:53,962
+fuel than the left.
+
+46
+00:03:54,912 --> 00:03:59,890
+The crew ran the procedure for an
+imbalance, from memory. At five thirty-
+
+47
+00:03:59,890 --> 00:04:05,140
+six, they opened the crossfeed, to move
+fuel from the left side to the right.
+
+48
+00:04:06,490 --> 00:04:12,313
+That is the logical thing to do, when the
+problem is an imbalance. But the problem
+
+49
+00:04:12,313 --> 00:04:13,094
+was a leak.
+
+50
+00:04:14,044 --> 00:04:19,655
+Now the left tanks were feeding the leak
+in the right engine. Fuel from both wings
+
+51
+00:04:19,655 --> 00:04:21,776
+was flowing out into the night.
+
+52
+00:04:22,926 --> 00:04:28,736
+At five forty-five, the fuel on board was
+below what they needed to reach Lisbon.
+
+53
+00:04:28,736 --> 00:04:34,474
+The crew turned for Lajes, an air base on
+the island of Terceira, in the Azores.
+
+54
+00:04:35,424 --> 00:04:40,256
+The investigators later worked out two
+other endings. If the crew had done
+
+55
+00:04:40,256 --> 00:04:45,545
+nothing at all, and left the crossfeed
+closed, they would have reached Lajes with
+
+56
+00:04:45,545 --> 00:04:47,308
+almost four tonnes of fuel.
+
+57
+00:04:48,258 --> 00:04:53,840
+If they had run the fuel leak procedure at
+five forty-five, they would have landed
+
+58
+00:04:53,840 --> 00:04:55,678
+with more than five tonnes.
+
+59
+00:04:56,628 --> 00:05:02,688
+The report calls not running the fuel leak
+procedure the key factor that led to the
+
+60
+00:05:02,688 --> 00:05:03,856
+fuel exhaustion.
+
+61
+00:05:07,206 --> 00:05:12,462
+At one minute past six, the captain
+ordered the cabin to be prepared. For a
+
+62
+00:05:12,462 --> 00:05:14,074
+ditching. In the ocean.
+
+63
+00:05:15,024 --> 00:05:20,817
+At six thirteen, at thirty-nine thousand
+feet, about a hundred and fifty miles from
+
+64
+00:05:20,817 --> 00:05:23,260
+Lajes, the right engine flamed out.
+
+65
+00:05:24,610 --> 00:05:27,302
+At six twenty-three, a mayday.
+
+66
+00:05:28,252 --> 00:05:33,778
+At six twenty-six, at about thirty-four
+thousand five hundred feet, the left
+
+67
+00:05:33,778 --> 00:05:38,576
+engine flamed out too. About sixty-five
+nautical miles from Lajes.
+
+68
+00:05:39,926 --> 00:05:45,570
+The cabin lights went out. About five
+minutes later, the oxygen masks dropped.
+
+69
+00:05:46,520 --> 00:05:53,754
+An Airbus A330 with three hundred and six
+people on board was now a glider. A very
+
+70
+00:05:53,754 --> 00:05:54,636
+heavy one.
+
+71
+00:05:55,586 --> 00:06:01,204
+The flight recorders lost their power too.
+The last nineteen minutes of the flight
+
+72
+00:06:01,204 --> 00:06:02,574
+were never recorded.
+
+73
+00:06:05,724 --> 00:06:11,310
+The captain had never received formal
+training on gliding approaches. Airline
+
+74
+00:06:11,310 --> 00:06:15,736
+pilots are not trained to glide a wide-
+body jet to a runway.
+
+75
+00:06:16,686 --> 00:06:21,202
+There would be one approach. No go-around.
+No second try.
+
+76
+00:06:22,152 --> 00:06:27,663
+Around six thirty-eight, eight nautical
+miles from the runway, they were at about
+
+77
+00:06:27,663 --> 00:06:29,908
+thirteen thousand feet. Too high.
+
+78
+00:06:31,058 --> 00:06:36,629
+So the captain flew a full three-hundred-
+and-sixty-degree turn, and then a series
+
+79
+00:06:36,629 --> 00:06:40,230
+of S-turns, to lose height without losing
+the runway.
+
+80
+00:06:41,380 --> 00:06:46,472
+Runway three three, at Lajes. Ten thousand
+feet long. In the dark.
+
+81
+00:06:49,622 --> 00:06:55,047
+At six forty-five, they crossed the
+threshold at about two hundred knots. Far
+
+82
+00:06:55,047 --> 00:06:57,090
+faster than a normal landing.
+
+83
+00:06:58,040 --> 00:07:03,205
+The aircraft touched down hard, about a
+thousand feet along the runway, and
+
+84
+00:07:03,205 --> 00:07:03,756
+bounced.
+
+85
+00:07:05,106 --> 00:07:10,613
+With no engines, there was no anti-skid.
+The wheels locked. The tyres were worn
+
+86
+00:07:10,613 --> 00:07:13,750
+down to the bearings, and one wheel came
+off.
+
+87
+00:07:14,700 --> 00:07:20,344
+It stopped seven thousand six hundred feet
+down the runway. Small fires broke out at
+
+88
+00:07:20,344 --> 00:07:24,376
+the left landing gear. By six fifty-four,
+they were all out.
+
+89
+00:07:25,326 --> 00:07:31,922
+The evacuation took about ninety seconds.
+One exit jammed, after opening only twenty
+
+90
+00:07:31,922 --> 00:07:34,042
+to twenty-five centimetres.
+
+91
+00:07:34,992 --> 00:07:40,876
+Two passengers were seriously injured in
+the evacuation. Nobody died.
+
+92
+00:07:41,826 --> 00:07:46,948
+From the second flameout to the runway,
+the glide had lasted about nineteen
+
+93
+00:07:46,948 --> 00:07:47,494
+minutes.
+
+94
+00:07:50,844 --> 00:07:56,984
+Portugal's air accident investigators did
+not name one single cause. They listed
+
+95
+00:07:56,984 --> 00:07:59,440
+causes and contributing factors.
+
+96
+00:08:00,390 --> 00:08:06,168
+It began in maintenance. An engine in an
+unexpected configuration. Verbal advice,
+
+97
+00:08:06,168 --> 00:08:11,945
+instead of the service bulletin. And two
+tubes that touched. The report calls the
+
+98
+00:08:11,945 --> 00:08:15,298
+fracture of the fuel tube the initiating
+event.
+
+99
+00:08:16,448 --> 00:08:21,845
+It continued in the cockpit. The crew did
+not correctly evaluate the situation
+
+100
+00:08:21,845 --> 00:08:27,381
+before taking action. And by running the
+imbalance procedure, fuel from the left
+
+101
+00:08:27,381 --> 00:08:30,564
+tanks was fed to the leak in the right
+engine.
+
+102
+00:08:31,714 --> 00:08:36,923
+But the same report found that the
+captain's skill averted a catastrophic
+
+103
+00:08:36,923 --> 00:08:41,846
+accident. And that the first officer gave
+full and effective support.
+
+104
+00:08:42,996 --> 00:08:48,879
+Afterwards, Airbus added an alert for when
+the fuel used and the fuel on board no
+
+105
+00:08:48,879 --> 00:08:54,617
+longer add up, and revised its fuel leak
+procedure. Air Transat added fuel leak
+
+106
+00:08:54,617 --> 00:08:57,232
+scenarios to its simulator training.
+
+107
+00:08:58,382 --> 00:09:04,536
+And Transport Canada fined Air Transat two
+hundred and fifty thousand dollars. A
+
+108
+00:09:04,536 --> 00:09:06,690
+Canadian record at the time.
+
+109
+00:09:07,640 --> 00:09:13,308
+One wrong part. One leak with no warning.
+One checklist, run from memory.
+
+110
+00:09:14,258 --> 00:09:19,926
+And one very long glide, at night, over
+the ocean, to a runway on an island.
+
+111
+00:09:20,876 --> 00:09:24,192
+Three hundred and six people walked away.
+

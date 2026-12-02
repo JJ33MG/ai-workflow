@@ -27,7 +27,7 @@ import * as pinterest from "./integrations/pinterest.js";
 import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
-import { approvedVideos, dropVideo, keepVideo, markPosted, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
+import { approvedVideos, dropVideo, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
@@ -287,8 +287,22 @@ app.post("/api/videos/thumb", requireAdmin, express.raw({ type: ["image/jpeg", "
     res.status(400).json({ error: (err as Error).message });
   }
 });
+// Captions (.srt) per video (2 Dec): sent to YouTube with the upload, or added later to a video already online.
+app.post("/api/videos/captions", requireAdmin, express.text({ type: ["application/x-subrip", "text/plain"], limit: "1mb" }), async (req, res) => {
+  try {
+    res.json(await saveCaptions(String(req.body ?? "")));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.post("/api/videos/youtube/captions", requireAdmin, async (req, res) => {
+  const videoUrl = String((req.body as { videoUrl?: string }).videoUrl ?? "");
+  if (!videoUrl) { res.status(400).json({ error: "videoUrl ontbreekt" }); return; }
+  await enqueue("marketing", "youtube_captions", { videoUrl }, { maxAttempts: 1 });
+  res.json({ ok: true });
+});
 app.post("/api/videos/library/kit", requireAdmin, async (req, res) => {
-  const b = req.body as { videoUrl?: string; thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string };
+  const b = req.body as { videoUrl?: string; thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string };
   try {
     res.json({ updated: await setUploadKit(String(b.videoUrl ?? ""), b) });
   } catch (err) {

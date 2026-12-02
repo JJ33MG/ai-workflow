@@ -37,7 +37,7 @@ import { COLLECTIONS, collectionLabel, collectionOf, leadPhotos, weeklyPostKind,
 import { notify } from "../lib/telegram.js";
 import { shopId as printifyShopId } from "./printifyFlow.js";
 import { enqueue } from "../lib/tasks.js";
-import { uploadTask } from "./youtubeUpload.js";
+import { captionsTask, uploadTask } from "./youtubeUpload.js";
 import { runCheck } from "./aiVisibility.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -739,8 +739,9 @@ export const marketingAgent: AgentDefinition = {
     pinterest_pins: "Elke dag een paar live Etsy-listings pinnen op Pinterest, met een link naar de listing (gratis)",
     meta_posts: "Weekplan: 5 posts per week op Facebook en Instagram uit de drie collecties met de lifestylefoto, om de beurt product, detail en 'welke kies jij?' (elke post eerst naar Jarne; gratis)",
     ai_visibility: "Elke maandag: aan ChatGPT, Perplexity en Claude de vragen stellen die mensen stellen, en kijken of RoamGem, de YouTube-kanalen en de Etsy-winkel genoemd worden (hoogstens €3 per maand)",
+    youtube_captions: "Ondertitels (uit het script) zetten bij een video die al op YouTube staat (Jarne klikt in Video's)",
     youtube_upload: "Een video uit de bibliotheek op YouTube zetten met titel, beschrijving, tags en thumbnail (alleen na Jarnes Approve op Telegram)",
     seo_rewrite_all: "Alle Etsy-titels en tags herschrijven naar hoe kopers zoeken ('<beroep> gifts', 'for men', 'christmas sweatshirt'), in rondes van 40",
   },
-  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, pinterest_pins: pinterestPins, meta_posts: metaPosts, seo_rewrite_all: seoRewriteAll, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx) },
+  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, pinterest_pins: pinterestPins, meta_posts: metaPosts, seo_rewrite_all: seoRewriteAll, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx) },
 };

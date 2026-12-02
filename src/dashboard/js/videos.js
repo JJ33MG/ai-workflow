@@ -24,6 +24,10 @@ function card(v) {
             ? h("button", { class: "btn btn-sm btn-primary", onclick: (e) => sendToYoutube(e.currentTarget, v) }, "Naar YouTube sturen")
             : h("button", { class: "btn btn-sm btn-primary", onclick: (e) => linkChannel(e.currentTarget, v.business) }, `Eerst ${BUSINESS[v.business]} koppelen`))
           : null,
+        v.postedUrl && v.captionsUrl && /youtube\.com|youtu\.be/.test(v.postedUrl) && isLinked(v.business)
+          ? h("button", { class: "btn btn-sm", onclick: (e) => sendCaptions(e.currentTarget, v) }, "Ondertitels naar YouTube")
+          : null,
+        v.captionsUrl ? h("a", { class: "btn btn-sm", href: v.captionsUrl, download: "", target: "_blank", rel: "noopener" }, "Ondertitels (.srt)") : null,
         h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden"),
         h("button", { class: "btn btn-sm", onclick: (e) => remove(e.currentTarget, v) }, "Uit de lijst"))));
 }
@@ -71,6 +75,18 @@ async function sendToYoutube(btn, v) {
   try {
     await api("/api/videos/youtube", { method: "POST", body: JSON.stringify({ videoUrl: v.videoUrl }) });
     btn.textContent = "Gevraagd op Telegram ✓";
+  } catch (e) {
+    btn.disabled = false;
+    note(btn, e.message);
+  }
+}
+
+// Captions for a video already on YouTube: the marketing agent adds them in the background.
+async function sendCaptions(btn, v) {
+  btn.disabled = true;
+  try {
+    await api("/api/videos/youtube/captions", { method: "POST", body: JSON.stringify({ videoUrl: v.videoUrl }) });
+    btn.textContent = "Bezig ✓ (zie Activiteit)";
   } catch (e) {
     btn.disabled = false;
     note(btn, e.message);

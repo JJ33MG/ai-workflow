@@ -1,7 +1,8 @@
 // YouTube for The Sticks and The Black Box Files (Jarne, 1 Dec): what the Brain sends when a video goes up. The upload
 // itself only happens after Jarne's Approve on Telegram (src/agents/youtubeUpload.ts).
 
-export const YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube"];
+// force-ssl: adding captions (2 Dec); links made before then lack it and need linking again for captions.
+export const YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube", "https://www.googleapis.com/auth/youtube.force-ssl"];
 
 /** Google's consent link. prompt=consent so a refresh token always comes back; select_account to pick the channel. */
 export function authUrl(clientId: string, redirectUri: string, state: string): string {
@@ -42,4 +43,10 @@ export function channelFor(business: string, links: Record<string, { title: stri
   const re = CHANNEL_NAME[business];
   if (!re) return null;
   return Object.entries(links).find(([, l]) => re.test(l.title))?.[0] ?? null;
+}
+
+/** The YouTube video id in a watch, Shorts or youtu.be link. */
+export function youtubeId(url: string): string | null {
+  const m = /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
+  return m ? m[1] : null;
 }

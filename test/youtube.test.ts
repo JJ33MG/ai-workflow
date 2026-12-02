@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { openSealed, seal } from "../src/lib/seal.js";
 import { YT_SCOPES, authUrl, channelFor, videoResource } from "../src/lib/youtube.js";
-import { uploadVideo } from "../src/integrations/youtube.js";
+import { uploadCaptions, uploadVideo } from "../src/integrations/youtube.js";
 
 describe("seal: tokens are stored encrypted", () => {
   it("round-trips with the key and refuses without it", () => {
@@ -18,6 +18,7 @@ describe("youtube: linking and what is sent", () => {
     const u = new URL(authUrl("cid.apps.googleusercontent.com", "https://brain.example/api/youtube/callback", "st4te"));
     expect(u.origin + u.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     expect(u.searchParams.get("scope")).toBe(YT_SCOPES.join(" "));
+    expect(YT_SCOPES).toContain("https://www.googleapis.com/auth/youtube.force-ssl"); // captions need it
     expect(u.searchParams.get("access_type")).toBe("offline");
     expect(u.searchParams.get("prompt")).toBe("consent select_account");
     expect(u.searchParams.get("state")).toBe("st4te");
@@ -53,5 +54,23 @@ describe("youtube: the resumable upload", () => {
     expect(calls[0].headers.authorization).toBe("Bearer tok");
     expect(JSON.parse(String(calls[0].body))).toEqual({ snippet: { title: "t" } });
     expect(calls[1]).toMatchObject({ url: "https://upload.example/session/1", method: "PUT" });
+  });
+});
+
+describe("youtube: captions", () => {
+  it("sends the captions as English, with the video id, in one multipart request", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fake = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response(JSON.stringify({ id: "cap1" }), { status: 200 }); }) as unknown as typeof fetch;
+    await uploadCaptions("tok", "vid9", "1\n00:00:00,000 --> 00:00:01,000\nHi\n\n", fake);
+    expect(calls[0].url).toBe("https://www.googleapis.com/upload/youtube/v3/captions?part=snippet&uploadType=multipart");
+    const body = String(calls[0].init.body);
+    expect(body).toContain('"videoId":"vid9"');
+    expect(body).toContain('"language":"en"');
+    expect(body).toContain("00:00:00,000 --> 00:00:01,000");
+    expect((calls[0].init.headers as Record<string, string>)["content-type"]).toMatch(/^multipart\/related; boundary=/);
+  });
+  it("says to link again when the old link lacks the caption permission", async () => {
+    const fake = (async () => new Response(JSON.stringify({ error: { message: "Request had insufficient authentication scopes." } }), { status: 403 })) as unknown as typeof fetch;
+    await expect(uploadCaptions("tok", "vid9", "x", fake)).rejects.toThrow(/opnieuw/);
   });
 });

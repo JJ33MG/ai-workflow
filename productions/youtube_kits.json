@@ -3,95 +3,110 @@
     "match": "The Sticks S1E1",
     "ytTitle": "Five Minutes Late | The Sticks, Episode 1",
     "ytDescription": "Every family has one person who makes everyone late. Ours had four.\n\nThe Sticks is a cartoon about one ordinary family, told by six-year-old Finn. Every episode is a small moment from family life. New episode every week.\n\nVoices are synthetic (text-to-speech).\n\n#familycartoon #animation #shorts",
-    "ytTags": "family cartoon, animated short, stick figure animation, funny family, relatable"
+    "ytTags": "family cartoon, animated short, stick figure animation, funny family, relatable",
+    "captions": "sticks/captions/the_sticks_s1e1.srt"
   },
   {
     "match": "The Sticks S1E2",
     "ytTitle": "What's for Dinner? | The Sticks, Episode 2",
     "ytDescription": "In my family, every night at six o'clock, there's a big fight. About dinner.\n\nDad wants barbecue. Mum wants something healthy. Mia wants sushi. Finn wants fries. Four votes, four winners. Nobody won.\n\nThe Sticks is a cartoon about one ordinary family, told by six-year-old Finn. Every episode is a small moment from family life. New episode every week.\n\nVoices are synthetic (text-to-speech).\n\n#familycartoon #animation #shorts",
-    "ytTags": "family cartoon, animated short, stick figure animation, funny family, family dinner, relatable"
+    "ytTags": "family cartoon, animated short, stick figure animation, funny family, family dinner, relatable",
+    "captions": "sticks/captions/the_sticks_s1e2.srt"
   },
   {
     "match": "The Sticks S1E3",
     "ytTitle": "My Hero | The Sticks, Episode 3",
     "ytDescription": "At parents' evening, my teacher read my homework out loud. Dad still talks about it.\n\nThe homework was: write about your hero. Dad was sure it was him. He even wore his good cap.\n\nThe Sticks is a cartoon about one ordinary family, told by six-year-old Finn. Every episode is a small moment from family life. New episode every week.\n\nVoices are synthetic (text-to-speech).\n\n#familycartoon #animation #shorts",
-    "ytTags": "family cartoon, animated short, stick figure animation, mum, parents evening, my hero, relatable, wholesome"
+    "ytTags": "family cartoon, animated short, stick figure animation, mum, parents evening, my hero, relatable, wholesome",
+    "captions": "sticks/captions/the_sticks_s1e3.srt"
   },
   {
     "match": "The Sticks S1E4",
     "ytTitle": "The First Sleepover | The Sticks, Episode 4",
     "ytDescription": "The first time I slept somewhere else, I was the bravest person in our house. For about three hours.\n\nFinn's first sleepover at his friend Leo's. Pizza, a pillow fort, a scary movie. And a phone call at ten o'clock.\n\nThe Sticks is a cartoon about one ordinary family, told by six-year-old Finn. Every episode is a small moment from family life. New episode every week.\n\nVoices are synthetic (text-to-speech).\n\n#familycartoon #animation #shorts",
-    "ytTags": "family cartoon, animated short, stick figure animation, first sleepover, dad and son, parenting, relatable, wholesome"
+    "ytTags": "family cartoon, animated short, stick figure animation, first sleepover, dad and son, parenting, relatable, wholesome",
+    "captions": "sticks/captions/the_sticks_s1e4.srt"
   },
   {
     "match": "The Sticks S1E5",
     "ytTitle": "Mum Can't Sleep | The Sticks, Episode 5",
     "ytDescription": "Grown-ups think kids sleep through everything. We don't.\n\nThree o'clock at night. Mum is awake with everything a mum carries in her head. And the kitchen light is already on.\n\nThe Sticks is a cartoon about one ordinary family, told by six-year-old Finn. Every episode is a small moment from family life. New episode every week.\n\nVoices are synthetic (text-to-speech).\n\n#familycartoon #animation #shorts",
-    "ytTags": "family cartoon, animated short, stick figure animation, mum, parenting, insomnia, marriage, relatable, wholesome"
+    "ytTags": "family cartoon, animated short, stick figure animation, mum, parenting, insomnia, marriage, relatable, wholesome",
+    "captions": "sticks/captions/the_sticks_s1e5.srt"
   },
   {
     "match": "Black Box Files 1: The Gimli Glider (lange video",
     "thumb": "blackbox/thumbs_out/blackbox_01_gimli_thumb.jpg",
     "ytTitle": "The Plane That Ran Out of Fuel at 41,000 Feet | The Gimli Glider",
     "ytDescription": "23 July 1983. A brand-new Air Canada Boeing 767 runs out of fuel halfway across Canada, at 41,000 feet. Both engines stop. The cockpit goes dark. And the man in the left seat happens to be a glider pilot.\n\nThis is the story of Air Canada Flight 143: how a units mistake (pounds instead of kilograms) left it with less than half the fuel it needed, and how the crew glided a 767 onto a disused runway in Gimli, Manitoba. All 69 people on board survived.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- Final Report of the Board of Inquiry, Air Canada Boeing 767 C-GAUN, Gimli, 23 July 1983 (G. H. Lockwood, April 1985)\n- AOPA Pilot, \"The Gimli Glider\" (July 2000)\n- Wikipedia, \"Gimli Glider\"; code7700.com, Air Canada 143 case study\n\nDrawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #gimliglider #aircanada",
-    "ytTags": "gimli glider, air canada 143, boeing 767, out of fuel, aviation story, plane incident, emergency landing, aviation documentary, glider pilot, metric mistake"
+    "ytTags": "gimli glider, air canada 143, boeing 767, out of fuel, aviation story, plane incident, emergency landing, aviation documentary, glider pilot, metric mistake",
+    "captions": "blackbox/captions/blackbox_01_gimli_glider.srt"
   },
   {
     "match": "Black Box Files 1: The Gimli Glider (Short",
     "ytTitle": "Out of fuel at 41,000 feet. Both engines gone. #shorts",
     "ytDescription": "Air Canada 143, 1983: a 767 runs out of fuel mid-flight and glides to a closed runway. Everyone survived. Full story on the channel.\n\nNarration voice is synthetic.",
-    "ytTags": "gimli glider, air canada 143, aviation, shorts"
+    "ytTags": "gimli glider, air canada 143, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_01_gimli_glider_short.srt"
   },
   {
     "match": "Black Box Files 2: British Airways 9 (lange video",
     "thumb": "blackbox/thumbs_out/blackbox_02_ba9_thumb.jpg",
     "ytTitle": "All Four Engines Stopped Over the Ocean | British Airways Flight 9",
     "ytDescription": "24 June 1982. A British Airways Boeing 747, the City of Edinburgh, with 263 people on board, flies into a cloud of volcanic ash at night over Indonesia. One by one, all four engines stop.\n\nWhat the captain told his passengers next became one of the most famous announcements in aviation. This is the story of British Airways Flight 9: why nobody saw the ash coming, how the crew kept trying to restart the engines while the 747 glided down, and how they landed in Jakarta. Everyone on board survived.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- Wikipedia, \"British Airways Flight 009\", and its sources (M. Job, Air Disaster Vol. 2; N. Faith, Black Box; London Gazette 49375)\n- BBC News, \"When volcanic ash stopped a Jumbo at 37,000ft\" (2010); BBC News, \"The captain who glided jumbo jet to safety\" (2026)\n- Smithsonian Global Volcanism Program, Galunggung report, June 1982; WMO, \"Aviation hazards: volcanic ash clouds and gases\"\n\nDrawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #britishairways #boeing747",
-    "ytTags": "british airways 9, ba009, boeing 747, volcanic ash, all engines failed, eric moody, galunggung, aviation story, aviation documentary"
+    "ytTags": "british airways 9, ba009, boeing 747, volcanic ash, all engines failed, eric moody, galunggung, aviation story, aviation documentary",
+    "captions": "blackbox/captions/blackbox_02_ba9.srt"
   },
   {
     "match": "Black Box Files 2: British Airways 9 (Short",
     "ytTitle": "All four engines stopped. At night. Over the ocean. #shorts",
     "ytDescription": "British Airways Flight 9, 1982: a 747 flies into volcanic ash and loses all four engines. Everyone survived. Full story on the channel.\n\nNarration voice is synthetic.",
-    "ytTags": "british airways 9, boeing 747, volcanic ash, aviation, shorts"
+    "ytTags": "british airways 9, boeing 747, volcanic ash, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_02_ba9_short.srt"
   },
   {
     "match": "Black Box Files 3: British Airways 5390 (lange video",
     "thumb": "blackbox/thumbs_out/blackbox_03_ba5390_thumb.jpg",
     "ytTitle": "The Captain Was Pulled Out of the Window | British Airways Flight 5390",
     "ytDescription": "10 June 1990. Seventeen thousand feet above Oxfordshire, the cockpit windscreen of a British Airways BAC One-Eleven blows out. Captain Tim Lancaster is pulled halfway out of the aircraft. His crew holds on to him, while co-pilot Alastair Atchison has to land the plane.\n\nThis is the story of British Airways Flight 5390, Birmingham to Málaga, with 81 passengers and 6 crew: the night shift that fitted the wrong bolts, the minutes that followed, and the landing at Southampton. All 87 people on board survived.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- AAIB Aircraft Accident Report 1/92: BAC One-Eleven G-BJRT over Didcot, Oxfordshire, 10 June 1990 (February 1992)\n- Wikipedia, \"British Airways Flight 5390\"; code7700.com, BA 5390 case study\n- Nigel Ogden interview, \"This is your captain screaming\", Sydney Morning Herald (5 Feb 2005)\n\nTimes are local (BST). Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #britishairways #aircrash",
-    "ytTags": "british airways 5390, windscreen blowout, tim lancaster, bac one-eleven, pilot sucked out, southampton, aviation story, aviation documentary"
+    "ytTags": "british airways 5390, windscreen blowout, tim lancaster, bac one-eleven, pilot sucked out, southampton, aviation story, aviation documentary",
+    "captions": "blackbox/captions/blackbox_03_ba5390.srt"
   },
   {
     "match": "Black Box Files 3: British Airways 5390 (Short",
     "ytTitle": "The windscreen blew out. The captain went with it. #shorts",
     "ytDescription": "British Airways Flight 5390, 1990: at 17,300 feet the windscreen fails and the captain is pulled halfway out. All 87 on board survived. Full story on the channel.\n\nNarration voice is synthetic.",
-    "ytTags": "british airways 5390, windscreen, aviation, shorts"
+    "ytTags": "british airways 5390, windscreen, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_03_ba5390_short.srt"
   },
   {
     "match": "Black Box Files 4: Air Transat 236 (lange video",
     "thumb": "blackbox/thumbs_out/blackbox_04_air_transat_236_thumb.jpg",
     "ytTitle": "Both Engines Stopped Over the Atlantic | Air Transat Flight 236",
     "ytDescription": "24 August 2001. An Air Transat Airbus A330 from Toronto to Lisbon, with 306 people on board, starts losing fuel over the Atlantic in the middle of the night. A fuel line cracked after a maintenance mistake a few days earlier. The crew doesn't recognise the leak, and fuel from the good side flows straight out of it. First the right engine stops. Then the left.\n\nWith no engines and the cabin lights gone, the A330 glides for about 19 minutes to a small airbase in the Azores, Lajes, and lands at around 200 knots. All 306 people on board survived.\n\nThis is the story of Air Transat Flight 236: the wrong part, the checklist from memory, the longest glide of an airliner, and what changed after.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- GPIAA (Portugal), Accident Investigation Final Report 22/ACCID/GPIAA/2001: All Engines-out Landing Due to Fuel Exhaustion, Air Transat A330-243 C-GITS, Lajes, Azores, 24 August 2001\n- The Globe and Mail, on Captain Robert Piché and First Officer Dirk de Jager\n- CBC News, \"Air Transat fined $250,000 for mistake\"\n\nTimes are UTC. Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #airtransat #airbusa330",
-    "ytTags": "air transat 236, airbus a330, azores glider, fuel leak, both engines failed, robert piche, lajes, aviation story, aviation documentary"
+    "ytTags": "air transat 236, airbus a330, azores glider, fuel leak, both engines failed, robert piche, lajes, aviation story, aviation documentary",
+    "captions": "blackbox/captions/blackbox_04_air_transat_236.srt"
   },
   {
     "match": "Black Box Files 4: Air Transat 236 (Short",
     "ytTitle": "Both engines stopped over the Atlantic. #shorts",
     "ytDescription": "Air Transat 236, 2001: an A330 runs out of fuel over the ocean and glides 19 minutes to the Azores. All 306 survived. Full story on the channel.\n\nNarration voice is synthetic.",
-    "ytTags": "air transat 236, airbus a330, aviation, shorts"
+    "ytTags": "air transat 236, airbus a330, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_04_air_transat_236_short.srt"
   },
   {
     "match": "Black Box Files 5: US Airways 1549 (lange video",
     "thumb": "blackbox/thumbs_out/blackbox_05_us_airways_1549_thumb.jpg",
     "ytTitle": "No Engines, One River | US Airways Flight 1549 on the Hudson",
     "ytDescription": "15 January 2009. An Airbus A320 leaves LaGuardia for Charlotte with 155 people on board. Less than two minutes later, at 2,818 feet over New York, it flies into a flock of Canada geese. Both engines lose almost all thrust.\n\nThe crew had seconds to choose: back to LaGuardia, Teterboro, or the river. About three and a half minutes after the birds, Flight 1549 touched down on the Hudson. Ferries, fire and Coast Guard boats picked everyone up. All 155 people on board survived.\n\nThis is the story of US Airways Flight 1549, told with the words from the cockpit voice recorder, and what the investigation found and changed afterwards.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- NTSB Aircraft Accident Report NTSB/AAR-10/03: Loss of Thrust in Both Engines After Encountering a Flock of Birds and Subsequent Ditching on the Hudson River (4 May 2010), including the cockpit voice recorder transcript\n- Smithsonian National Air and Space Museum, on the aircraft and crew\n- Congressional Record (2009), on the crew\n\nTimes are local (EST). Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #hudson #usairways1549",
-    "ytTags": "us airways 1549, miracle on the hudson, sully, airbus a320, bird strike, ditching, hudson river, aviation story, aviation documentary"
+    "ytTags": "us airways 1549, miracle on the hudson, sully, airbus a320, bird strike, ditching, hudson river, aviation story, aviation documentary",
+    "captions": "blackbox/captions/blackbox_05_us_airways_1549.srt"
   },
   {
     "match": "Black Box Files 5: US Airways 1549 (Short",
     "ytTitle": "Both engines lost at 2,818 ft. Over New York. #shorts",
     "ytDescription": "US Airways 1549, 2009: geese take out both engines; the A320 lands on the Hudson. All 155 survived. Full story on the channel.\n\nNarration voice is synthetic.",
-    "ytTags": "us airways 1549, hudson, bird strike, aviation, shorts"
+    "ytTags": "us airways 1549, hudson, bird strike, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_05_us_airways_1549_short.srt"
   }
 ]

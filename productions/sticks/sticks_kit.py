@@ -71,6 +71,12 @@ def build(dirpath, lines, shots, cues, out_mp4):
         end = (cur if keys else t0) + extra
         plan.append((start, end, draw, zm)); t0 = end
     total = t0
+    # Captions for YouTube (2 Dec: AI search reads them), the same lines as the on-screen subtitles.
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    from captions import write_srt
+    write_srt(subs, out_mp4.replace(".mp4", ".srt"))
+    if os.environ.get("CAPTIONS_ONLY"):
+        print(f"captions -> {out_mp4.replace('.mp4', '.srt')}"); return
     audio += [(sfx("sting"), 0.1, 0.7)] + cues([p[0] for p in plan])
     _P = (plan, subs, dirpath + "/f")
     with Pool(4) as pool: list(pool.imap_unordered(_frame, range(int(total * FPS)), chunksize=30))

@@ -13,7 +13,7 @@ import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
 import { markPosted, videoLibrary, videosDir } from "../lib/videoPosts.js";
-import { authUrl, channelFor, videoResource } from "../lib/youtube.js";
+import { authUrl, channelFor, videoResource, youtubeId } from "../lib/youtube.js";
 import type { TaskContext } from "./types.js";
 
 const LINKS_KEY = "youtube.links";
@@ -77,7 +77,7 @@ registerApprovalExecutor("youtube_upload", async (p) => {
   return "De video gaat nu naar YouTube.";
 });
 
-type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail">;
+type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail"> & Partial<Pick<typeof ytApi, "uploadCaptions">>;
 const localFile = (url: string) => path.join(videosDir(), path.basename(new URL(url).pathname));
 
 /** After the Approve: the upload itself. Safe to repeat: a video with a YouTube link is never uploaded again. */
@@ -106,8 +106,35 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
       thumb = ` (thumbnail lukte niet: ${(err as Error).message.slice(0, 100)}; zet hem met de hand in Studio)`;
     }
   }
+  let caps = "";
+  if (v.captionsUrl && api.uploadCaptions) {
+    try {
+      await api.uploadCaptions(access, r.id, await readFile(localFile(v.captionsUrl), "utf8"));
+      caps = ", met ondertitels";
+    } catch (err) {
+      caps = ` (ondertitels lukten niet: ${(err as Error).message.slice(0, 120)})`;
+    }
+  }
+  thumb += caps;
   const privateNote = r.privacyStatus === "private" ? " YouTube zette hem op privé (de koppeling is nog niet door Google gecontroleerd): zet hem in Studio op Openbaar." : "";
   await log.info(`Op YouTube (${link.title}): ${v.ytTitle} → ${url}${thumb}.${privateNote}`, undefined, taskId);
   await notify(`📺 Op YouTube gezet (${link.title}): ${v.ytTitle}\n${url}${thumb}.${privateNote}`).catch(() => undefined);
   return { id: r.id, url, privacyStatus: r.privacyStatus };
+}
+
+/** Captions for a video that is already on YouTube (2 Dec): from the library, to the linked channel. */
+export async function captionsTask(payload: Record<string, unknown>, { log, taskId }: TaskContext, api: Pick<typeof ytApi, "refreshAccess" | "uploadCaptions"> = ytApi, dryRun = config.dryRun) {
+  const videoUrl = String(payload.videoUrl ?? "");
+  if (dryRun) return { skipped: "DRY_RUN: niets gezet" };
+  const v = (await videoLibrary()).find((x) => x.videoUrl === videoUrl);
+  const videoId = v?.postedUrl ? youtubeId(v.postedUrl) : null;
+  if (!v || !videoId || !v.captionsUrl) throw new Error("Deze video staat niet op YouTube of heeft geen ondertitels.");
+  const all = await links();
+  const channelId = channelFor(v.business, all);
+  const secret = sealSecret();
+  if (!channelId || !secret) throw new Error("Koppel eerst het YouTube-kanaal van dit bedrijf.");
+  const access = await api.refreshAccess(openSealed(all[channelId].refresh, secret), config.youtube.clientId, config.youtube.clientSecret);
+  await api.uploadCaptions(access, videoId, await readFile(localFile(v.captionsUrl), "utf8"));
+  await log.info(`Ondertitels gezet op YouTube: ${v.ytTitle ?? v.title}`, undefined, taskId);
+  return { videoId };
 }

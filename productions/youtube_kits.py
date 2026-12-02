@@ -1,4 +1,4 @@
-"""Puts each video's YouTube kit (thumbnail, title, description, tags) into the Brain's video library. Run: python3 youtube_kits.py"""
+"""Puts each video's YouTube kit (thumbnail, title, description, tags, captions) into the Brain's video library. Run: python3 youtube_kits.py"""
 import json, os, urllib.request
 B = "https://ai-workflow-production-4c95.up.railway.app"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,5 +14,8 @@ for kit in json.load(open(os.path.join(HERE, "youtube_kits.json"))):
     body = {k: kit[k] for k in ("ytTitle", "ytDescription", "ytTags")}
     if kit.get("thumb"):
         body["thumbUrl"] = call("/api/videos/thumb", open(os.path.join(HERE, kit["thumb"]), "rb").read(), "image/jpeg")["url"]
+    # Captions once per video (2 Dec): the script as .srt, sent to YouTube with the upload.
+    if kit.get("captions") and not v.get("captionsUrl"):
+        body["captionsUrl"] = call("/api/videos/captions", open(os.path.join(HERE, kit["captions"]), "rb").read(), "application/x-subrip")["url"]
     body["videoUrl"] = v["videoUrl"]
     print(kit["match"], call("/api/videos/library/kit", json.dumps(body).encode()))

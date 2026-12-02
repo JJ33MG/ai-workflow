@@ -1,0 +1,503 @@
+1
+00:00:00,250 --> 00:00:06,059
+July the twenty-third, nineteen eighty-
+three. Forty-one thousand feet above
+
+2
+00:00:06,059 --> 00:00:07,358
+northern Ontario.
+
+3
+00:00:08,308 --> 00:00:16,520
+Air Canada Flight 143. A brand-new Boeing
+767, with sixty-one passengers and eight
+
+4
+00:00:16,520 --> 00:00:19,424
+crew, on its way to Edmonton.
+
+5
+00:00:20,274 --> 00:00:25,654
+Then a warning tone fills the cockpit. Low
+fuel pressure. Left engine.
+
+6
+00:00:26,404 --> 00:00:32,083
+Then the right. And then, a silence no
+airline pilot ever wants to hear. Both
+
+7
+00:00:32,083 --> 00:00:33,632
+engines have stopped.
+
+8
+00:00:35,582 --> 00:00:40,770
+According to the flight computer, there
+was plenty of fuel on board. The flight
+
+9
+00:00:40,770 --> 00:00:42,018
+computer was wrong.
+
+10
+00:00:42,968 --> 00:00:48,490
+Because somewhere between Montreal and
+this cockpit, one small number had slipped
+
+11
+00:00:48,490 --> 00:00:50,604
+through. One point seven seven.
+
+12
+00:00:51,754 --> 00:00:58,683
+Pounds had become kilograms. And Flight
+143 had taken off with less than half the
+
+13
+00:00:58,683 --> 00:00:59,966
+fuel it needed.
+
+14
+00:01:01,116 --> 00:01:06,646
+What happened next is one of the most
+remarkable landings in aviation history.
+
+15
+00:01:06,646 --> 00:01:12,530
+On an old air force runway that, that very
+evening, was full of families watching a
+
+16
+00:01:12,530 --> 00:01:13,168
+car race.
+
+17
+00:01:14,318 --> 00:01:17,490
+This is the story of the Gimli Glider.
+
+18
+00:01:22,040 --> 00:01:28,429
+In nineteen eighty-three, the Boeing 767
+was the newest airliner in Air Canada's
+
+19
+00:01:28,429 --> 00:01:33,300
+fleet. Twelve had been ordered. Only four
+had been delivered.
+
+20
+00:01:34,150 --> 00:01:39,681
+It was a new kind of aeroplane. A so-
+called glass cockpit, where screens and
+
+21
+00:01:39,681 --> 00:01:42,626
+computers replaced many of the old dials.
+
+22
+00:01:43,476 --> 00:01:49,841
+And it was different in one more way.
+Canada was moving to the metric system. So
+
+23
+00:01:49,841 --> 00:01:56,285
+unlike every other aircraft in the fleet,
+the 767 measured its fuel in kilograms,
+
+24
+00:01:56,285 --> 00:01:57,160
+not pounds.
+
+25
+00:01:58,010 --> 00:02:03,942
+Everywhere else, Air Canada still worked
+in pounds. And the fuel itself was sold by
+
+26
+00:02:03,942 --> 00:02:07,158
+the litre. Three units, for one tank of
+fuel.
+
+27
+00:02:10,308 --> 00:02:15,937
+On the morning of the twenty-third of
+July, the aircraft that would fly as
+
+28
+00:02:15,937 --> 00:02:21,947
+Flight 143 had a fault. The processor
+behind its fuel gauges had a channel that
+
+29
+00:02:21,947 --> 00:02:22,936
+did not work.
+
+30
+00:02:23,786 --> 00:02:27,582
+In the cockpit, that meant the fuel gauges
+were blank.
+
+31
+00:02:28,532 --> 00:02:33,993
+Under the airline's rules, the aircraft
+could only fly like that if the fuel was
+
+32
+00:02:33,993 --> 00:02:39,591
+checked by hand. With drip sticks under
+the wings, a little like the dipstick in a
+
+33
+00:02:39,591 --> 00:02:39,864
+car.
+
+34
+00:02:40,814 --> 00:02:45,284
+Somewhere along the way, a
+misunderstanding took hold. Captain Bob
+
+35
+00:02:45,284 --> 00:02:50,905
+Pearson understood that the aircraft had
+already been flying like this, and that it
+
+36
+00:02:50,905 --> 00:02:56,526
+was allowed. The inquiry later found that
+taking off with blank fuel gauges was not
+
+37
+00:02:56,526 --> 00:03:00,522
+allowed, and called it a significant cause
+of the accident.
+
+38
+00:03:03,872 --> 00:03:09,390
+In Montreal, ground crew and pilots worked
+out the fuel together. The flight plan
+
+39
+00:03:09,390 --> 00:03:14,772
+said they needed twenty-two thousand three
+hundred kilograms to reach Edmonton.
+
+40
+00:03:15,622 --> 00:03:21,260
+The drip sticks showed seven thousand six
+hundred and eighty-two litres already in
+
+41
+00:03:21,260 --> 00:03:26,554
+the tanks. To compare that with the flight
+plan, they had to turn litres into
+
+42
+00:03:26,554 --> 00:03:27,242
+kilograms.
+
+43
+00:03:28,092 --> 00:03:33,905
+The number they were given was one point
+seven seven. It was the right number for
+
+44
+00:03:33,905 --> 00:03:39,789
+every other aircraft in the fleet. Because
+one point seven seven turns litres into
+
+45
+00:03:39,789 --> 00:03:41,368
+pounds. Not kilograms.
+
+46
+00:03:42,318 --> 00:03:48,068
+So seven thousand six hundred and eighty-
+two litres became thirteen thousand five
+
+47
+00:03:48,068 --> 00:03:53,327
+hundred and ninety-seven. Everyone
+believed those were kilograms. They were
+
+48
+00:03:53,327 --> 00:03:53,818
+pounds.
+
+49
+00:03:54,968 --> 00:04:00,452
+Working from that number, they asked for
+just under five thousand litres more. The
+
+50
+00:04:00,452 --> 00:04:03,060
+right amount was about twenty thousand.
+
+51
+00:04:04,010 --> 00:04:09,719
+In Ottawa, during a short stop, the check
+was done again. The same factor gave the
+
+52
+00:04:09,719 --> 00:04:15,289
+same kind of answer. And because it was
+the answer everyone expected, nobody was
+
+53
+00:04:15,289 --> 00:04:15,846
+alarmed.
+
+54
+00:04:16,796 --> 00:04:22,431
+Flight 143 left Ottawa believing it
+carried more than twenty thousand
+
+55
+00:04:22,431 --> 00:04:26,760
+kilograms of fuel. It carried less than
+half of that.
+
+56
+00:04:30,110 --> 00:04:35,563
+On board: sixty-one passengers and eight
+crew. In the cockpit, Captain Robert
+
+57
+00:04:35,563 --> 00:04:38,538
+Pearson and First Officer Maurice Quintal.
+
+58
+00:04:39,388 --> 00:04:44,996
+Over Red Lake, in northern Ontario, a
+warning sounded. Low fuel pressure on the
+
+59
+00:04:44,996 --> 00:04:50,816
+left side. The pilots thought a fuel pump
+had failed, and turned towards Winnipeg.
+
+60
+00:04:51,766 --> 00:04:55,154
+Then the left engine stopped. And then the
+right.
+
+61
+00:04:56,904 --> 00:05:03,327
+In a 767, the engines also make the
+electricity. When they went quiet, most of
+
+62
+00:05:03,327 --> 00:05:06,868
+the screens in the glass cockpit went
+dark.
+
+63
+00:05:07,818 --> 00:05:13,564
+A small propeller, the ram air turbine,
+dropped out of the belly into the wind. It
+
+64
+00:05:13,564 --> 00:05:18,118
+gave the pilots just enough hydraulic
+power to move the controls.
+
+65
+00:05:19,068 --> 00:05:22,504
+They were now flying a glider. A very
+heavy one.
+
+66
+00:05:26,254 --> 00:05:32,114
+There was no checklist for losing both
+engines. Nobody had expected it to happen.
+
+67
+00:05:32,964 --> 00:05:37,839
+But Captain Pearson was also an
+experienced glider pilot. He looked for
+
+68
+00:05:37,839 --> 00:05:43,125
+the speed at which the aircraft would
+glide the furthest, and settled on just
+
+69
+00:05:43,125 --> 00:05:44,704
+over two hundred knots.
+
+70
+00:05:45,654 --> 00:05:49,066
+Winnipeg was too far. They would not make
+it.
+
+71
+00:05:49,916 --> 00:05:55,623
+First Officer Quintal knew another place.
+Years before, he had served at an air
+
+72
+00:05:55,623 --> 00:05:58,512
+force station near Lake Winnipeg. Gimli.
+
+73
+00:05:59,462 --> 00:06:04,997
+What nobody in the cockpit knew, was that
+the old base had become a motor racing
+
+74
+00:06:04,997 --> 00:06:10,462
+park. And that on this summer evening,
+there was a race on, with families along
+
+75
+00:06:10,462 --> 00:06:11,154
+the strip.
+
+76
+00:06:14,504 --> 00:06:20,117
+Without engines, the landing gear had to
+fall into place by its own weight. The
+
+77
+00:06:20,117 --> 00:06:23,172
+main wheels locked. The nose wheel did
+not.
+
+78
+00:06:24,122 --> 00:06:29,070
+And they were too high. Too high to land,
+and too fast to simply dive.
+
+79
+00:06:29,920 --> 00:06:35,448
+So Pearson did something airline pilots
+almost never do in a jet. A forward slip.
+
+80
+00:06:35,448 --> 00:06:40,975
+He crossed the controls and turned the
+aircraft partly sideways into the airflow,
+
+81
+00:06:40,975 --> 00:06:44,660
+so it would lose height quickly without
+gaining speed.
+
+82
+00:06:45,810 --> 00:06:50,932
+On the ground, people saw a huge jet
+coming straight at them. Completely
+
+83
+00:06:50,932 --> 00:06:51,430
+silent.
+
+84
+00:06:52,380 --> 00:06:57,687
+The main wheels touched down. Pearson
+braked hard. The nose wheel collapsed, and
+
+85
+00:06:57,687 --> 00:07:02,464
+the nose of the aircraft scraped along the
+runway in a shower of sparks.
+
+86
+00:07:03,414 --> 00:07:06,562
+It stopped before it reached the people on
+the strip.
+
+87
+00:07:07,512 --> 00:07:13,418
+A small fire in the nose was put out with
+hand-held extinguishers. Some passengers
+
+88
+00:07:13,418 --> 00:07:18,747
+were hurt on the steep escape slides at
+the back. But nobody was seriously
+
+89
+00:07:18,747 --> 00:07:22,276
+injured. All sixty-nine people on board
+survived.
+
+90
+00:07:25,626 --> 00:07:31,006
+The Board of Inquiry published its report
+in April nineteen eighty-five.
+
+91
+00:07:31,856 --> 00:07:37,015
+It found that the wrong fuel calculation
+was the shared responsibility of the
+
+92
+00:07:37,015 --> 00:07:42,375
+flight crew and the maintenance staff,
+especially in Montreal. That the aircraft
+
+93
+00:07:42,375 --> 00:07:47,668
+should never have taken off with blank
+fuel gauges. And that Air Canada had not
+
+94
+00:07:47,668 --> 00:07:52,693
+made clear who was responsible for
+calculating the fuel in a situation like
+
+95
+00:07:52,693 --> 00:07:53,028
+this.
+
+96
+00:07:54,178 --> 00:07:59,683
+But the crew was also praised. Pearson and
+Quintal later received a diploma for
+
+97
+00:07:59,683 --> 00:08:01,286
+outstanding airmanship.
+
+98
+00:08:02,236 --> 00:08:07,557
+And the aircraft? It was repaired, and
+flew for Air Canada for another twenty-
+
+99
+00:08:07,557 --> 00:08:12,946
+five years, until it was retired in two
+thousand and eight. Its nickname stayed
+
+100
+00:08:12,946 --> 00:08:14,720
+with it. The Gimli Glider.
+
+101
+00:08:15,870 --> 00:08:21,809
+Nobody on Flight 143 did anything wildly
+reckless. A faulty processor. A new
+
+102
+00:08:21,809 --> 00:08:27,904
+aeroplane. A new system of measurement.
+And a number that was right everywhere
+
+103
+00:08:27,904 --> 00:08:31,186
+else. Small things, each one easy to miss.
+
+104
+00:08:32,136 --> 00:08:37,251
+And when they all lined up, it was a
+glider pilot's instinct, and a memory of
+
+105
+00:08:37,251 --> 00:08:41,236
+an old air force base, that brought sixty-
+nine people home.
+
+106
+00:08:42,186 --> 00:08:44,902
+This has been The Black Box Files.
+

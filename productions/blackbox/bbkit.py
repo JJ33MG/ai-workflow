@@ -230,6 +230,12 @@ def sources(lines):
     return draw
 
 # ---------- rendering ----------
+def write_srt(subs, path):
+    """The narration as YouTube captions (2 Dec: AI search reads them)."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    from captions import write_srt as w
+    w(subs, path)
+
 def plan_timeline(dirpath, lines, shots, gap=0.25, pause=0.2):
     durs = {k: narrate(dirpath, k, txt) for k, txt in lines}
     t0 = 0.0; plan = []; voice = []
@@ -290,6 +296,15 @@ def render(dirpath, lines, shots, cues, out_mp4, short=None):
     os.makedirs(dirpath, exist_ok=True)
     plan, voice, total = plan_timeline(dirpath, lines, shots)
     starts = [p[0] for p in plan]
+    texts = dict(lines)
+    write_srt([(at, at + dur(src) + 0.1, texts[os.path.basename(src)[:-4]]) for src, at, _ in voice], out_mp4.replace(".mp4", ".srt"))
+    if short:
+        a, b = short[1], short[2]
+        off, send = plan[a][0], plan[b][1]
+        write_srt([(at - off, at - off + dur(src) + 0.1, texts[os.path.basename(src)[:-4]]) for src, at, _ in voice if off <= at < send],
+                  out_mp4.replace(".mp4", "_short.srt"))
+    if os.environ.get("CAPTIONS_ONLY"):
+        print(f"captions -> {out_mp4.replace('.mp4', '.srt')}"); return
     audio = voice + drone_bed(total) + cues(starts, total)
     frames = f"{dirpath}/f"; os.makedirs(frames, exist_ok=True)
     for f in os.listdir(frames): os.remove(os.path.join(frames, f))

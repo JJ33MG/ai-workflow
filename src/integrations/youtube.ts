@@ -49,3 +49,18 @@ export async function setThumbnail(accessToken: string, videoId: string, image: 
   });
   if (!res.ok) throw new Error(`Thumbnail weigerde (HTTP ${res.status}): ${(await res.text().catch(() => "")).slice(0, 160)}`);
 }
+
+/** Captions (an .srt file) for a video, in English (2 Dec: AI search reads captions). Needs the youtube.force-ssl scope. */
+export async function uploadCaptions(accessToken: string, videoId: string, srt: string, fetchImpl: typeof fetch = fetch) {
+  const boundary = `brain${Date.now().toString(36)}`;
+  const meta = JSON.stringify({ snippet: { videoId, language: "en", name: "English", isDraft: false } });
+  const body = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: application/octet-stream\r\n\r\n${srt}\r\n--${boundary}--`;
+  const res = await fetchImpl("https://www.googleapis.com/upload/youtube/v3/captions?part=snippet&uploadType=multipart", {
+    method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": `multipart/related; boundary=${boundary}` }, body,
+  });
+  if (!res.ok) {
+    const msg = ((await res.json().catch(() => ({}))) as { error?: { message?: string } }).error?.message ?? "";
+    if (res.status === 403 && /scope/i.test(msg)) throw new Error("Deze koppeling mag nog geen ondertitels zetten: koppel het kanaal opnieuw in Video's (één keer).");
+    throw new Error(`Ondertitels weigerden (HTTP ${res.status}): ${msg.slice(0, 160)}`);
+  }
+}

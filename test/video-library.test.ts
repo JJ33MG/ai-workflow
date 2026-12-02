@@ -74,3 +74,20 @@ describe("video library: thumbnail and upload text per video (Jarne, 1 Dec)", ()
     expect(await setUploadKit("https://x/files/videos/none.mp4", { ytTitle: "x" })).toBe(false);
   });
 });
+
+describe("video library: captions per video (2 Dec: AI search reads them)", () => {
+  const srt = "1\n00:00:00,250 --> 00:00:05,836\nThe twenty-fourth of August.\n\n";
+  it("stores an .srt file and refuses anything that is not one", async () => {
+    const { saveCaptions } = await import("../src/lib/videoPosts.js");
+    const dir = await mkdtemp(path.join(tmpdir(), "srt-"));
+    const r = await saveCaptions(srt, { dir, publicUrl: "https://x" });
+    expect(r.url).toMatch(/^https:\/\/x\/files\/videos\/[0-9a-f]{16}\.srt$/);
+    await expect(saveCaptions("<script>", { dir, publicUrl: "https://x" })).rejects.toThrow();
+  });
+  it("keeps the captions with the video", async () => {
+    await keepVideo({ business: "black-box-files", title: "AT236", videoUrl: "https://x/files/videos/at.mp4" });
+    expect(await setUploadKit("https://x/files/videos/at.mp4", { captionsUrl: "https://x/files/videos/0123456789abcdef.srt" })).toBe(true);
+    expect((await videoLibrary()).find((x) => x.videoUrl.endsWith("at.mp4"))?.captionsUrl).toBe("https://x/files/videos/0123456789abcdef.srt");
+    await expect(setUploadKit("https://x/files/videos/at.mp4", { captionsUrl: "https://evil/x.srt" })).rejects.toThrow();
+  });
+});
