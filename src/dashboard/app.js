@@ -14,6 +14,7 @@ import { renderRoutify } from "./js/routify.js";
 import { renderCopyTrade } from "./js/copytrade.js";
 import { renderVideos } from "./js/videos.js";
 import { renderInvest } from "./js/invest.js";
+import { renderAivis } from "./js/aivis.js";
 import { renderTodo } from "./js/todo.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
 
@@ -59,6 +60,7 @@ function render() {
   renderCopyTrade();
   renderVideos();
   renderInvest();
+  renderAivis();
   renderTodo(d);
   renderIdeas(d);
   renderStatsUpload(d);

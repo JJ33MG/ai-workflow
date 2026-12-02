@@ -46,6 +46,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "55 7 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 07:55", staleAfterMin: 26 * 60 },
   { cron: "45 19 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 19:45", staleAfterMin: 26 * 60 },
   { cron: "0 20 * * *", agentId: "copytrade", type: "report", label: "Dagelijks om 20:00", staleAfterMin: 26 * 60 },
+  // AI visibility (2 Dec): before the Monday review, so the review can use it.
+  { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },
   // meta_posts sends each post to Jarne on Telegram (photo, captions, platforms); it goes online only after his Approve.

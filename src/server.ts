@@ -15,6 +15,7 @@ import { setPlanStatus } from "./brain.js";
 import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
+import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { finishLink, linkedChannels, requestUpload, startLink } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
@@ -293,6 +294,10 @@ app.post("/api/videos/library/kit", requireAdmin, async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }
+});
+// AI visibility (2 Dec): does ChatGPT, Perplexity or Claude name the businesses, and which sites do they lean on.
+app.get("/api/aivis", requireAdmin, async (_req, res) => {
+  res.json(await loadAiVisibility());
 });
 // The investment radar (Jarne, 1 Dec): the weekly picks, his plan and holdings, and how to split a deposit.
 app.get("/api/invest", requireAdmin, async (_req, res) => {

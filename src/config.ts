@@ -44,6 +44,22 @@ export const config = {
   },
 
   /** Grok (xAI): searches X in real time; a helper next to Claude. */
+  // AI visibility (Jarne, 2 Dec): ChatGPT and Perplexity are asked the questions people ask, as cheaply as possible.
+  openai: {
+    apiKey: str("OPENAI_API_KEY").trim(),
+    model: str("OPENAI_MODEL", "gpt-5-mini"),
+    /** USD per million tokens, for the cost record (input, output). */
+    priceIn: num("OPENAI_PRICE_IN", 0.25),
+    priceOut: num("OPENAI_PRICE_OUT", 2),
+  },
+  perplexity: {
+    apiKey: str("PERPLEXITY_API_KEY").trim(),
+    model: str("PERPLEXITY_MODEL", "sonar"),
+  },
+  aiVisibility: {
+    /** Hard cap per calendar month for the whole check, in euro (Jarne: closer to €3 than €8). */
+    monthlyCapEur: num("AI_VISIBILITY_CAP_EUR", 3),
+  },
   grok: {
     apiKey: str("XAI_API_KEY"),
     model: str("XAI_MODEL", "grok-4.7"),
