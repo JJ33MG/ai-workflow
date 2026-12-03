@@ -67,7 +67,7 @@ def runway(tag, total_m, needed_m, left_m, labels=("needed", "left over")):
         d.rectangle([Q(x0, y - 70), Q(xn, y + 70)], outline=AMBER, width=int(6 * S))
         d.text(Q(x0, y - 120), f"{total_m:,} m runway", font=font("Bold", 34, mono=True), fill=LINE)
         if t > 2.6:
-            d.text(Q((x0 + xn) / 2, y + 120), f"{labels[0]}: {needed_m:,} m", font=font("Bold", 36, mono=True), fill=AMBER, anchor="mm")
+            if labels[0]: d.text(Q((x0 + xn) / 2, y + 120), f"{labels[0]}: {needed_m:,} m", font=font("Bold", 36, mono=True), fill=AMBER, anchor="mm")
             d.text(Q((xn + x1) / 2, y + 120), f"{labels[1]}: {left_m:,} m", font=font("Bold", 36, mono=True), fill=GREEN, anchor="mm")
     return draw
 

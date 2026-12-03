@@ -5,7 +5,7 @@ from bbkit import *
 
 ASH = (110, 104, 96)
 
-def volcano(tag, plume=1.0):
+def volcano(tag, plume=1.0, label="Redoubt Volcano, Alaska"):
     def draw(d, t):
         grid(d); stamp(d, tag)
         d.polygon([Q(260, 940), Q(860, 470), Q(960, 455), Q(1060, 470), Q(1660, 940)], fill=(34, 40, 54), outline=LAND)
@@ -17,11 +17,11 @@ def volcano(tag, plume=1.0):
             r = 40 + 220 * u * k
             x = 960 + 160 * u * k * math.sin(i * 1.3 + t * 0.4)
             d.ellipse([Q(x - r, 455 - h - r * 0.45), Q(x + r, 455 - h + r * 0.45)], fill=fade(ASH, 0.35 + 0.4 * (1 - u)))
-        d.text(Q(960, 990), "Redoubt Volcano, Alaska · 3,108 m", font=font("SemiBold", 32), fill=DIM, anchor="mm")
+        d.text(Q(960, 990), label, font=font("SemiBold", 32), fill=DIM, anchor="mm")
     return draw
 
-def in_ash(tag, glow=True):
-    """The 747 inside the cloud: everything goes brown, sparks of static on the windscreen (St Elmo's fire)."""
+def in_ash(tag, glow=False):
+    """The 747 inside the cloud: everything goes brown. glow draws St Elmo's fire, which no source reports for KLM 867: keep it off there."""
     def draw(d, t):
         grid(d); stamp(d, tag)
         k = ease(t / 2.0)

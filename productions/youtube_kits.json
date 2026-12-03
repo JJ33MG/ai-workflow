@@ -108,5 +108,49 @@
     "ytDescription": "US Airways 1549, 2009: geese take out both engines; the A320 lands on the Hudson. All 155 survived. Full story on the channel.\n\nNarration voice is synthetic.",
     "ytTags": "us airways 1549, hudson, bird strike, aviation, shorts",
     "captions": "blackbox/captions/blackbox_05_us_airways_1549_short.srt"
+  },
+  {
+    "match": "Black Box Files 6: Qantas 32 (lange video",
+    "thumb": "blackbox/thumbs_out/blackbox_06_qantas_32_thumb.jpg",
+    "ytTitle": "Engine Burst 4 Minutes In | Qantas Flight 32, the A380 That Came Back",
+    "ytDescription": "4 November 2010. A Qantas Airbus A380 leaves Singapore for Sydney with 469 people on board. Four minutes after takeoff, over Batam Island, a turbine disc in the No. 2 engine bursts. Pieces go through the left wing, a fuel tank and the belly; about 650 wires are cut.\n\nFive pilots work through a multitude of warnings for almost an hour. The aircraft is 41 tonnes over its maximum landing weight, and the landing calculator first says: no result. Flight 32 lands back in Singapore and stops about 150 metres from the end of the runway. Then the No. 1 engine refuses to stop, for three hours.\n\nThis is the story of Qantas Flight 32, from the official investigation report, and what changed afterwards.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- ATSB Transport Safety Report AO-2010-089: In-flight uncontained engine failure overhead Batam Island, Indonesia, 4 November 2010, VH-OQA, Airbus A380-842 (final, 27 June 2013), https://www.atsb.gov.au/investigations/ao-2010-089\n- Captain's name: ABC Four Corners (2011); the report names no one\n\nTimes are Singapore local time (UTC+8). ECAM messages are quoted from the report's appendix. Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #qantas #a380 #qf32",
+    "ytTags": "qantas 32, qf32, airbus a380, rolls-royce trent 900, uncontained engine failure, singapore, batam, atsb, aviation, air incident, everyone survived, black box files",
+    "captions": "blackbox/captions/blackbox_06_qantas_32.srt"
+  },
+  {
+    "match": "Black Box Files 6: Qantas 32 (Short,",
+    "ytTitle": "A turbine disc burst. 469 people on board. #shorts",
+    "ytDescription": "Qantas 32, 2010: an A380's engine bursts four minutes after leaving Singapore. Everyone on board was unhurt. Full story on the channel.\n\nSource: ATSB report AO-2010-089. Narration voice is synthetic.",
+    "ytTags": "qantas 32, a380, engine failure, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_06_qantas_32_short.srt"
+  },
+  {
+    "match": "Black Box Files 6: Qantas 32 (Short 2",
+    "ytTitle": "The engine that would not stop. #shorts",
+    "ytDescription": "Qantas 32, 2010: after a safe landing, the A380's No. 1 engine kept running for three hours, until firefighters filled it with foam. Full story on the channel.\n\nSource: ATSB report AO-2010-089. Narration voice is synthetic.",
+    "ytTags": "qantas 32, a380, engine, firefighters, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_06_qantas_32_short2.srt"
+  },
+  {
+    "match": "Black Box Files 7: KLM 867 (lange video",
+    "thumb": "blackbox/thumbs_out/blackbox_07_klm_867_thumb.jpg",
+    "ytTitle": "All 4 Engines Filled With Glass | KLM Flight 867 and the Redoubt Volcano",
+    "ytDescription": "15 December 1989. A KLM Boeing 747-400 from Amsterdam descends towards Anchorage, Alaska, with 245 people on board. Ahead: a cloud \"just a little browner than the normal cloud\". It is ash from Redoubt Volcano, 150 miles away.\n\nThe crew climb at full power to get out. About a minute later, all four engines run down. The jumbo falls towards the Talkeetna Mountains while the crew try to restart, again and again. At 13,300 feet all four engines are running again. Everyone on board was unhurt.\n\nThis is the story of KLM Flight 867: why volcanic ash turns into glass inside a jet engine, why climbing made it worse, and what changed for every pilot afterwards.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- NTSB final report ANC90FA020 (1992)\n- Przedpelski (GE) & Casadevall (USGS), 'Impact of volcanic ash from 15 December 1989 Redoubt Volcano eruption on GE CF6-80C2 turbofan engines', USGS Bulletin 2047 (1994), https://avo.alaska.edu/pdfs/B2047_p129to135.pdf\n- USGS Fact Sheet 030-97, Volcanic Ash: Danger to Aircraft in the North Pacific, https://pubs.usgs.gov/fs/fs030-97/\n- US Senate hearing S. Hrg. 109-521, Volcanic Hazards: Impacts on Aviation (2006), radio transcript and USGS testimony\n- Anchorage Daily News, 16 December 1989; UAF Geophysical Institute (2019)\n\nTimes are Alaska Standard Time. Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #klm #volcano #boeing747",
+    "ytTags": "klm 867, boeing 747-400, volcanic ash, redoubt volcano, anchorage, alaska, all engines failed, ntsb, usgs, aviation, air incident, everyone survived, black box files",
+    "captions": "blackbox/captions/blackbox_07_klm_867.srt"
+  },
+  {
+    "match": "Black Box Files 7: KLM 867 (Short,",
+    "ytTitle": "All four engines stopped. Over Alaska. #shorts",
+    "ytDescription": "KLM 867, 1989: a 747 flies into volcanic ash and loses all four engines. Everyone survived. Full story on the channel.\n\nSources: NTSB ANC90FA020; USGS Bulletin 2047. Narration voice is synthetic.",
+    "ytTags": "klm 867, volcanic ash, boeing 747, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_07_klm_867_short.srt"
+  },
+  {
+    "match": "Black Box Files 7: KLM 867 (Short 2",
+    "ytTitle": "Why volcanic ash turns jet engines into glass. #shorts",
+    "ytDescription": "KLM 867, 1989: the ash melted in the engines and set as glass, and full power made it worse. Full story on the channel.\n\nSource: Przedpelski & Casadevall, USGS Bulletin 2047 (1994). Narration voice is synthetic.",
+    "ytTags": "volcanic ash, jet engine, klm 867, science, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_07_klm_867_short2.srt"
   }
 ]
