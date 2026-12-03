@@ -105,7 +105,7 @@ def orbits(d, t):
 def disc(d, t):
     """The IP turbine disc coming free: it spins faster, then breaks into three pieces."""
     grid(d); stamp(d, "INTERMEDIATE PRESSURE TURBINE DISC (ILLUSTRATION)")
-    cx, cy, r = 960, 520, 250
+    cx, cy, r = 960, 500, 230
     spin = t * (2 + t * 3)
     if t < 3.0:
         d.ellipse([Q(cx - r, cy - r), Q(cx + r, cy + r)], outline=LINE, width=int(6 * S))
@@ -115,12 +115,12 @@ def disc(d, t):
             d.line([Q(cx + r * math.cos(a), cy + r * math.sin(a)), Q(cx + (r + 40) * math.cos(a), cy + (r + 40) * math.sin(a))], fill=LINE, width=int(4 * S))
         d.text(Q(cx, cy + 360), "free of its shaft: speeding up", font=font("Bold", 36, mono=True), fill=AMBER, anchor="mm")
     else:
-        k = ease((t - 3.0) / 1.0) * 380
+        k = ease((t - 3.0) / 1.0) * 150  # small enough that every piece stays in the frame
         for j in range(3):
             a = math.radians(j * 120 + 30)
             ox, oy = cx + k * math.cos(a), cy + k * math.sin(a)
             d.pieslice([Q(ox - r, oy - r), Q(ox + r, oy + r)], j * 120 + 5, j * 120 + 115, outline=RED, width=int(6 * S))
-        d.text(Q(cx, cy + 400), "burst: three large pieces", font=font("Bold", 36, mono=True), fill=RED, anchor="mm")
+        d.text(Q(cx, cy + 470), "burst: three large pieces", font=font("Bold", 36, mono=True), fill=RED, anchor="mm")
 
 def oil_fire(d, t):
     """The oil feed stub pipe: oil through the crack into very hot air, lighting by itself."""

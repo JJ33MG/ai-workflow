@@ -10,7 +10,7 @@ Where sources disagree the script uses the GE/USGS engine analysis and the NTSB:
 climb power, at about 27,900 ft; engines 1 and 2 back at 17,200 ft, 3 and 4 at 13,300 ft at 11:55. It gives no single
 "minutes without engines" number (sources say 4, 5, 8 or 12). The radio transcript does not say which pilot spoke.
 Not used (not in any source read): the aircraft's name, St Elmo's fire on this flight. Times are Alaska Standard Time."""
-import math, os, sys
+import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bbkit import *
 from scenes_klm867 import volcano, in_ash, engine_cut, ASH
@@ -124,10 +124,11 @@ def windscreen(d, t):
     grid(d); stamp(d, "THE WINDSCREEN AFTER THE ASH")
     d.polygon([Q(560, 260), Q(1360, 260), Q(1460, 820), Q(460, 820)], outline=LINE, fill=(30, 36, 50), width=int(5 * S))
     k = ease(t / 3.0)
-    for i in range(900):
-        x = 480 + (i * 97) % 960; y = 280 + (i * 53) % 520
-        if x > 960 - 400 * (1 - k):
-            d.point(Q(x, y), fill=PAPER)
+    rnd = random.Random(7)  # the same speckles every frame
+    for i in range(1400):
+        x = rnd.uniform(600, 1320); y = rnd.uniform(285, 800)
+        if x > 1320 - 720 * k:
+            d.ellipse([Q(x - 3, y - 3), Q(x + 3, y + 3)], fill=fade(PAPER, 0.6))
     d.text(Q(960, 900), "eroded by the ash: windscreen, windows, wings, engine nacelles", font=font("SemiBold", 30), fill=DIM, anchor="mm")
 
 SHOTS = [

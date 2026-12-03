@@ -13,8 +13,8 @@ def volcano(tag, plume=1.0, label="Redoubt Volcano, Alaska"):
         k = ease(t / 3.0) * plume
         for i in range(26):  # the ash column climbs and spreads
             u = (i / 26)
-            h = 440 * u * k
-            r = 40 + 220 * u * k
+            h = 300 * u * k
+            r = 40 + 150 * u * k
             x = 960 + 160 * u * k * math.sin(i * 1.3 + t * 0.4)
             d.ellipse([Q(x - r, 455 - h - r * 0.45), Q(x + r, 455 - h + r * 0.45)], fill=fade(ASH, 0.35 + 0.4 * (1 - u)))
         d.text(Q(960, 990), label, font=font("SemiBold", 32), fill=DIM, anchor="mm")
