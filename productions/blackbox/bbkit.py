@@ -290,34 +290,44 @@ def encode(frames_dir, wav, out_mp4):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", f"{frames_dir}/%06d.jpg", "-i", wav, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "21",
                     "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-shortest", out_mp4], check=True)
 
+def short_suffix(n):
+    """First Short: _short; the second (3 Dec: two Shorts per video): _short2, and so on."""
+    return "_short" if n == 0 else f"_short{n + 1}"
+
 def render(dirpath, lines, shots, cues, out_mp4, short=None):
-    """cues(starts, total) -> list of (sfx path, at, volume). short = (title, first shot, last shot) for the vertical Short."""
+    """cues(starts, total) -> list of (sfx path, at, volume). short = (title, first shot, last shot) for the vertical Short,
+    or a list of those for several Shorts (written as _short.mp4, _short2.mp4, ...)."""
     global _PLAN
     os.makedirs(dirpath, exist_ok=True)
     plan, voice, total = plan_timeline(dirpath, lines, shots)
     starts = [p[0] for p in plan]
     texts = dict(lines)
+    shorts = [] if not short else ([short] if isinstance(short, tuple) else list(short))
     write_srt([(at, at + dur(src) + 0.1, texts[os.path.basename(src)[:-4]]) for src, at, _ in voice], out_mp4.replace(".mp4", ".srt"))
-    if short:
-        a, b = short[1], short[2]
+    for n, (_, a, b) in enumerate(shorts):
         off, send = plan[a][0], plan[b][1]
         write_srt([(at - off, at - off + dur(src) + 0.1, texts[os.path.basename(src)[:-4]]) for src, at, _ in voice if off <= at < send],
-                  out_mp4.replace(".mp4", "_short.srt"))
+                  out_mp4.replace(".mp4", f"{short_suffix(n)}.srt"))
     if os.environ.get("CAPTIONS_ONLY"):
         print(f"captions -> {out_mp4.replace('.mp4', '.srt')}"); return
-    audio = voice + drone_bed(total) + cues(starts, total)
-    frames = f"{dirpath}/f"; os.makedirs(frames, exist_ok=True)
-    for f in os.listdir(frames): os.remove(os.path.join(frames, f))
-    _PLAN = plan
-    with Pool(4) as pool: list(pool.imap_unordered(_frame, [(i, frames, "long") for i in range(int(total * FPS))], chunksize=60))
-    mix(audio, total, f"{dirpath}/audio.wav"); encode(frames, f"{dirpath}/audio.wav", out_mp4)
-    print(f"long: {total/60:.1f} min -> {out_mp4}")
-    if short:
+    if not os.environ.get("SHORTS_ONLY"):
+        audio = voice + drone_bed(total) + cues(starts, total)
+        frames = f"{dirpath}/f"; os.makedirs(frames, exist_ok=True)
+        for f in os.listdir(frames): os.remove(os.path.join(frames, f))
+        _PLAN = plan
+        with Pool(4) as pool: list(pool.imap_unordered(_frame, [(i, frames, "long") for i in range(int(total * FPS))], chunksize=60))
+        mix(audio, total, f"{dirpath}/audio.wav"); encode(frames, f"{dirpath}/audio.wav", out_mp4)
+        print(f"long: {total/60:.1f} min -> {out_mp4}")
+    for n, sh in enumerate(shorts):
+        _render_short(dirpath, plan, voice, total, texts, cues, starts, out_mp4, sh, short_suffix(n))
+
+def _render_short(dirpath, plan, voice, total, texts, cues, starts, out_mp4, short, suffix):
+    global _PLAN
+    if True:  # kept indented as before the split into several Shorts
         stitle, a, b = short
         sub_plan = plan[a:b + 1]; off = sub_plan[0][0]
         _PLAN = [(s - off, e - off, dr) for s, e, dr in sub_plan]
         stotal = _PLAN[-1][1]
-        texts = dict(lines)
         subs, svoice = [], []
         for src, at, vol in voice:
             if off <= at < off + stotal:
@@ -334,5 +344,5 @@ def render(dirpath, lines, shots, cues, out_mp4, short=None):
         with Pool(4) as pool: list(pool.imap_unordered(_frame, [(i, sframes, "short") for i in range(int(stotal * FPS))], chunksize=60))
         scues = [c for c in cues(starts, total) if off <= c[1] < off + stotal]
         mix(svoice + drone_bed(stotal) + [(s, at - off, v) for s, at, v in scues] + [(sfx("hit"), stotal - end_card, 0.6)], stotal, f"{dirpath}/audio_s.wav")
-        out_s = out_mp4.replace(".mp4", "_short.mp4"); encode(sframes, f"{dirpath}/audio_s.wav", out_s)
+        out_s = out_mp4.replace(".mp4", f"{suffix}.mp4"); encode(sframes, f"{dirpath}/audio_s.wav", out_s)
         print(f"short: {stotal:.0f} s -> {out_s}")
