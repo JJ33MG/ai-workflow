@@ -126,7 +126,7 @@ def levers(d, t):
 SHOTS = [
     (["n1"], 0.6, date_card("17 JANUARY 2008", "London Heathrow · 12:40 · 10 °C")),
     (["n2"], 0.5, plane_card("BOEING 777-236ER · 152 ON BOARD", "Beijing to London")),
-    (["n3"], 0.8, gauges("ENGINE THRUST · ABOUT 720 FT", ["LEFT", "RIGHT"], [2.0, 0.4], warn=["ROLLED BACK", "ROLLED BACK"], value=90)),
+    (["n3"], 0.8, gauges("ENGINE THRUST · ABOUT 720 FT (ILLUSTRATION)", ["LEFT", "RIGHT"], [2.0, 0.4], warn=["ROLLED BACK", "ROLLED BACK"], value=90, floor=0.4)),
     (["n4"], 0.8, levers),
     (["n5"], 0.8, short_final("FINAL APPROACH · RUNWAY 27L (ILLUSTRATION)", GLIDE, touchdown_label="≈ 330 m short")),
     (["n6"], 0.6, big_number("ON BOARD · 152 PEOPLE", "All survived", [], col=GREEN)),
@@ -149,7 +149,7 @@ SHOTS = [
     (["c2"], 0.8, fuel_flow),
     (["c3"], 0.6, fuel_path("FUEL-OIL HEAT EXCHANGER · OVER 1,000 SMALL TUBES (ILLUSTRATION)", ice=0.0)),
     (["c4"], 0.8, fuel_path("ICE AT THE FACE OF THE HEAT EXCHANGER (ILLUSTRATION)", ice=1.0)),
-    (["c5"], 0.8, gauges("ENGINE THRUST · 720 FT AND 620 FT", ["LEFT", "RIGHT"], [2.4, 0.4], warn=["ROLLED BACK", "ROLLED BACK"], value=90)),
+    (["c5"], 0.8, gauges("ENGINE THRUST · 720 FT AND 620 FT (ILLUSTRATION)", ["LEFT", "RIGHT"], [2.4, 0.4], warn=["ROLLED BACK", "ROLLED BACK"], value=90, floor=0.4)),
     (["c6"], 0.8, levers),
     ([], 2.2, chapter(4, "Fifty-seven seconds")),
     (["d1"], 0.6, card("ABOUT 800 FT", "Co-pilot flying", ["As briefed", "500 ft: cleared to land"])),

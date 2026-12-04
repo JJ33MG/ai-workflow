@@ -75,8 +75,9 @@ def plane_card(tag, label, engines=2):
         d.text(Q(960, 860), label, font=font("SemiBold", 40), fill=LINE, anchor="mm")
     return draw
 
-def gauges(tag, names, off_at, warn=None, value=92):
-    """Engine N1 dials; each stops at its off_at second (None = keeps running). warn: text per dial when it stops."""
+def gauges(tag, names, off_at, warn=None, value=92, floor=0.0):
+    """Engine N1 dials; each stops at its off_at second (None = keeps running). warn: text per dial when it stops.
+    floor: the share of the value a dial falls to (0 = stopped; above 0 for an engine that rolls back but keeps running)."""
     def draw(d, t):
         grid(d); stamp(d, tag)
         n_ = len(names); gap = 1600 / n_
@@ -84,7 +85,7 @@ def gauges(tag, names, off_at, warn=None, value=92):
         for i, name in enumerate(names):
             cx = 160 + gap * (i + 0.5); cy = 540
             off = off_at[i]
-            n = 1.0 if off is None or t < off else max(0.0, 1.0 - (t - off) / 2.5)
+            n = 1.0 if off is None or t < off else max(floor, 1.0 - (t - off) / 2.5)
             d.arc([Q(cx - r, cy - r), Q(cx + r, cy + r)], 150, 390, fill=DIM, width=int(10 * S))
             d.arc([Q(cx - r, cy - r), Q(cx + r, cy + r)], 150, 150 + 240 * n * 0.92, fill=LINE if n > 0.2 else RED, width=int(10 * S))
             d.text(Q(cx, cy), f"{int(value * n)}%", font=font("Bold", int(64 * r / 200), mono=True), fill=LINE if n > 0.2 else RED, anchor="mm")
