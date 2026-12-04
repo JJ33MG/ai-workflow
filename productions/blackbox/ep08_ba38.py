@@ -70,7 +70,7 @@ LINES = [
     ("f6", "The rules did not cover it, the report says, because the risk was unrecognised at that time."),
     ("f7", "It was not the last time. On the twenty-eighth of November two thousand and eight, another Boeing seven seven seven had an engine roll back in flight. The report made eighteen safety recommendations."),
     # closing
-    ("h1", "Ten hours in the cold. A few grams of ice. Fifty-seven seconds."),
+    ("h1", "Ten hours in the cold. A little ice in the fuel. Fifty-seven seconds."),
     ("h2", "And a crew that kept the aircraft flying, all the way to the grass. All one hundred and fifty-two people walked away."),
 ]
 
@@ -192,7 +192,7 @@ def cues(st, total):
             (sfx("chime"), I("d5"), 0.6), (sfx("wind"), I("d6"), 0.5), (sfx("hit"), I("d7") + 2.0, 0.8), (sfx("hit"), I("e7"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
 SHORTS = [("Both engines lost thrust. 720 feet above London.", 0, 6),
-          ("A few grams of ice. 152 people.", _AT["c2"], _AT["c6"])]
+          ("Ice in the fuel. Both engines. 152 people.", _AT["c2"], _AT["c6"])]
 
 if __name__ == "__main__":
     render(DIR, LINES, SHOTS, cues, f"{DIR}/blackbox_08_ba38.mp4", short=SHORTS)

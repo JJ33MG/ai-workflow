@@ -1,0 +1,57 @@
+1
+00:00:00,250 --> 00:00:06,201
+The air was gusty. The autothrottle pushed
+the engines up and down to hold the speed.
+
+2
+00:00:06,201 --> 00:00:11,592
+For the first time in ten hours, the
+engines asked for a lot of fuel at once:
+
+3
+00:00:11,592 --> 00:00:14,462
+more than twelve thousand pounds an hour.
+
+4
+00:00:15,612 --> 00:00:21,696
+Every drop of fuel passes through a fuel-
+oil heat exchanger. Hot engine oil warms
+
+5
+00:00:21,696 --> 00:00:26,296
+the fuel as it flows through more than a
+thousand small tubes.
+
+6
+00:00:27,246 --> 00:00:33,087
+Then the ice that had built up inside the
+fuel system let go. It reached the face of
+
+7
+00:00:33,087 --> 00:00:35,938
+the heat exchanger, and blocked the fuel.
+
+8
+00:00:37,088 --> 00:00:42,843
+Twenty-six seconds after the highest fuel
+flow, at about seven hundred and twenty
+
+9
+00:00:42,843 --> 00:00:47,532
+feet, the right engine rolled back. Seven
+seconds later, the left.
+
+10
+00:00:48,682 --> 00:00:53,959
+The engines did not stop. They kept
+running, above idle, but far below the
+
+11
+00:00:53,959 --> 00:00:59,806
+thrust the computers were asking for. The
+fuel valves were wide open. The fuel was
+
+12
+00:00:59,806 --> 00:01:00,590
+not coming.
+
