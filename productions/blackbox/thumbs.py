@@ -12,6 +12,8 @@ THUMBS = {
     "05_us_airways_1549": ("NO ENGINES", "ONE RIVER", "US Airways 1549 · 2009", RED),
     "06_qantas_32": ("ENGINE BURST", "4 MINUTES IN", "Qantas 32 · A380 · 2010", RED),
     "07_klm_867": ("ALL 4 ENGINES", "FILLED WITH GLASS", "KLM 867 · Alaska · 1989", AMBER),
+    "08_ba38": ("LOST THRUST", "AT 720 FEET", "British Airways 38 · Heathrow · 2008", RED),
+    "09_air_france_358": ("OFF THE RUNWAY", "INTO A RAVINE", "Air France 358 · Toronto · 2005", AMBER),
 }
 
 def thumb(top, bottom, sub, col, out):

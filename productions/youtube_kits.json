@@ -152,5 +152,49 @@
     "ytDescription": "KLM 867, 1989: the ash melted in the engines and set as glass, and full power made it worse. Full story on the channel.\n\nSource: Przedpelski & Casadevall, USGS Bulletin 2047 (1994). Narration voice is synthetic.",
     "ytTags": "volcanic ash, jet engine, klm 867, science, aviation, shorts",
     "captions": "blackbox/captions/blackbox_07_klm_867_short2.srt"
+  },
+  {
+    "match": "Black Box Files 8: British Airways 38 (lange video",
+    "thumb": "blackbox/thumbs_out/blackbox_08_ba38_thumb.jpg",
+    "ytTitle": "Lost Thrust at 720 Feet | British Airways Flight 38 at Heathrow",
+    "ytDescription": "17 January 2008. A British Airways Boeing 777 is on final approach to London Heathrow after ten and a half hours from Beijing, with 152 people on board. At about 720 feet, the right engine stops giving the thrust it is asked for. Seven seconds later, the left does the same. The thrust levers go fully forward. Nothing comes.\n\nFifty-seven seconds later, the aircraft comes down on the grass, 330 metres short of runway 27L. Everyone on board survived.\n\nThis is the story of British Airways Flight 38: ten hours of cold over Siberia, a little water in the fuel, and what the investigators found inside the fuel-oil heat exchanger.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- AAIB Aircraft Accident Report 1/2010 (EW/C2008/01/01): Report on the accident to Boeing 777-236ER, G-YMMM, at London Heathrow Airport on 17 January 2008 (published 9 February 2010), https://www.gov.uk/aaib-reports/1-2010-boeing-777-236er-g-ymmm-17-january-2008\n\nCockpit quotes are from the cockpit voice recorder as printed in the report. Times are UTC (UK local time in January). Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #britishairways #boeing777 #heathrow",
+    "ytTags": "british airways 38, ba38, boeing 777, heathrow, fuel icing, fuel oil heat exchanger, rolls-royce trent 800, aaib, aviation, air incident, everyone survived, black box files",
+    "captions": "blackbox/captions/blackbox_08_ba38.srt"
+  },
+  {
+    "match": "Black Box Files 8: British Airways 38 (Short,",
+    "ytTitle": "Both engines lost thrust. 720 feet above London. #shorts",
+    "ytDescription": "British Airways 38, 2008: a Boeing 777 loses thrust on both engines on short final to Heathrow. Everyone survived. Full story on the channel.\n\nSource: AAIB report 1/2010. Narration voice is synthetic.",
+    "ytTags": "british airways 38, boeing 777, heathrow, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_08_ba38_short.srt"
+  },
+  {
+    "match": "Black Box Files 8: British Airways 38 (Short 2",
+    "ytTitle": "A few grams of ice. 152 people. #shorts",
+    "ytDescription": "British Airways 38, 2008: ice from the water in the fuel blocked both engines' fuel on the approach. Full story on the channel.\n\nSource: AAIB report 1/2010. Narration voice is synthetic.",
+    "ytTags": "fuel icing, boeing 777, jet engine, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_08_ba38_short2.srt"
+  },
+  {
+    "match": "Black Box Files 9: Air France 358 (lange video",
+    "thumb": "blackbox/thumbs_out/blackbox_09_air_france_358_thumb.jpg",
+    "ytTitle": "Off the Runway, Into a Ravine | Air France Flight 358 in Toronto",
+    "ytDescription": "2 August 2005. An Air France Airbus A340 from Paris lands at Toronto Pearson in the middle of a thunderstorm, with 309 people on board. It touches down 3,800 feet along a 9,000-foot runway, with a tailwind, on a runway under water. It cannot stop. At about 80 knots it runs off the end, into the ravine of Etobicoke Creek, and catches fire.\n\nEight doors, and not all of them work. In a little more than two minutes, every one of the 309 people is out. The aircraft burns.\n\nThis is the story of Air France Flight 358, from the Transportation Safety Board of Canada's report, and what changed afterwards.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- Transportation Safety Board of Canada, Aviation Investigation Report A05H0002: Runway Overrun and Fire, Air France Airbus A340-313 F-GLZQ, Toronto/Lester B. Pearson International Airport, 02 August 2005 (released 12 December 2007), https://www.tsb.gc.ca/eng/rapports-reports/aviation/2005/a05h0002/a05h0002.html\n\nPA quotes are as printed in the report. Times are Toronto local time. Drawings are illustrations, not to scale. Narration voice is synthetic (text-to-speech).\n\n#aviation #airfrance #a340 #toronto",
+    "ytTags": "air france 358, airbus a340, toronto pearson, runway overrun, evacuation, thunderstorm, tsb canada, aviation, air incident, everyone survived, black box files",
+    "captions": "blackbox/captions/blackbox_09_air_france_358.srt"
+  },
+  {
+    "match": "Black Box Files 9: Air France 358 (Short,",
+    "ytTitle": "Off the end of the runway. Into a ravine. #shorts",
+    "ytDescription": "Air France 358, 2005: an A340 overruns in a Toronto thunderstorm and burns. All 309 got out. Full story on the channel.\n\nSource: TSB report A05H0002. Narration voice is synthetic.",
+    "ytTags": "air france 358, a340, toronto, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_09_air_france_358_short.srt"
+  },
+  {
+    "match": "Black Box Files 9: Air France 358 (Short 2",
+    "ytTitle": "\"Everything is OK. Remain seated.\" #shorts",
+    "ytDescription": "Air France 358, 2005: fire outside, the PA dying, doors that would not work, and 309 people out in a little over two minutes. Full story on the channel.\n\nSource: TSB report A05H0002. Narration voice is synthetic.",
+    "ytTags": "evacuation, air france 358, cabin crew, aviation, shorts",
+    "captions": "blackbox/captions/blackbox_09_air_france_358_short2.srt"
   }
 ]

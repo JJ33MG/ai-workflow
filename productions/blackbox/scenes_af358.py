@@ -22,20 +22,20 @@ def storm(tag, lightning=True):
             d.line([Q(*p) for p in pts], fill=PAPER, width=int(6 * S))
     return draw
 
-def overrun(tag, runway_m, touchdown_m, exit_speed=None, ravine=True, show_s=6.0):
+def overrun(tag, runway_m, touchdown_m, exit_speed=None, ravine=True, show_s=6.0, unit="m"):
     """Top-down runway: touchdown point, where the aircraft left the end, and the ravine beyond it."""
     def draw(d, t):
         grid(d); stamp(d, tag)
         x0, x1, y = 160, 1500, 520
         d.rectangle([Q(x0, y - 60), Q(x1, y + 60)], fill=(44, 48, 60), outline=DIM, width=int(3 * S))
         for x in range(x0 + 40, x1 - 40, 110): d.rectangle([Q(x, y - 5), Q(x + 55, y + 5)], fill=DIM)
-        d.text(Q(x0, y - 110), f"runway 24L · {runway_m:,} m", font=font("Bold", 32, mono=True), fill=LINE)
+        d.text(Q(x0, y - 110), f"runway 24L · {runway_m:,} {unit}", font=font("Bold", 32, mono=True), fill=LINE)
         if ravine:
             d.polygon([Q(1640, 300), Q(1760, 300), Q(1800, 760), Q(1600, 760)], fill=(16, 30, 28), outline=GREEN)
             d.text(Q(1700, 800), "ravine", font=font("SemiBold", 30), fill=GREEN, anchor="mm")
         xt = x0 + (x1 - x0) * touchdown_m / runway_m
         d.line([Q(xt, y - 80), Q(xt, y + 80)], fill=AMBER, width=int(4 * S))
-        d.text(Q(xt, y + 120), f"touchdown ≈ {touchdown_m:,} m", font=font("Bold", 30, mono=True), fill=AMBER, anchor="mm")
+        d.text(Q(xt, y + 120), f"touchdown ≈ {touchdown_m:,} {unit}", font=font("Bold", 30, mono=True), fill=AMBER, anchor="mm")
         d.rectangle([Q(x0, y - 60), Q(xt, y + 60)], fill=fade(DIM, 0.35))
         u = ease(t / show_s)
         xe = xt + (1700 - xt) * u
@@ -46,8 +46,8 @@ def overrun(tag, runway_m, touchdown_m, exit_speed=None, ravine=True, show_s=6.0
     return draw
 
 def exits(tag, doors, note=""):
-    """The A340 from above with its eight floor-level exits. doors: list of 8 states, 'used', 'no' or 'unknown'
-    (left side front to back, then right side front to back)."""
+    """The A340 from above with its eight floor-level exits. doors: list of 8 states, 'used' (slide), 'jump' (used without
+    a working slide), 'no' or 'unknown' (left side front to back, then right side front to back)."""
     def draw(d, t):
         grid(d); stamp(d, tag)
         cx, cy = 960, 540
@@ -55,7 +55,7 @@ def exits(tag, doors, note=""):
         d.polygon([Q(cx - 120, cy - 70), Q(cx + 120, cy - 70), Q(cx - 60, cy - 400), Q(cx - 160, cy - 400)], outline=LINE)
         d.polygon([Q(cx - 120, cy + 70), Q(cx + 120, cy + 70), Q(cx - 60, cy + 400), Q(cx - 160, cy + 400)], outline=LINE)
         xs = [cx + 560, cx + 260, cx - 280, cx - 620]
-        col = {"used": GREEN, "no": RED, "unknown": DIM}
+        col = {"used": GREEN, "no": RED, "unknown": DIM, "jump": AMBER}
         for i, state in enumerate(doors[:8]):
             if t < 0.4 * i: continue
             side = -1 if i < 4 else 1
@@ -63,6 +63,9 @@ def exits(tag, doors, note=""):
             d.rectangle([Q(x - 30, y - 12), Q(x + 30, y + 12)], fill=col[state])
             if state == "used":
                 d.polygon([Q(x - 26, y + side * 12), Q(x + 26, y + side * 12), Q(x + 46, y + side * 150), Q(x - 46, y + side * 150)], outline=GREEN, width=int(3 * S))
+        for i, name in enumerate(["L1", "L2", "L3", "L4", "R1", "R2", "R3", "R4"]):
+            side = -1 if i < 4 else 1
+            d.text(Q(xs[i % 4], cy + side * 35), name, font=font("Bold", 24, mono=True), fill=DIM, anchor="mm")
         d.text(Q(cx + 840, cy), "nose →", font=font("Bold", 26, mono=True), fill=DIM, anchor="lm")
         if note: d.text(Q(cx, 980), note, font=font("SemiBold", 32), fill=LINE, anchor="mm")
     return draw
