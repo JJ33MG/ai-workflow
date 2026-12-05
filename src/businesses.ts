@@ -190,7 +190,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     links: [{ label: "Gimli Glider (lange video)", url: "https://www.youtube.com/watch?v=pnbnZywpe-I" }],
     channels: ["YouTube (lange video's)", "YouTube Shorts"],
     targetCents: [0, 0],
-    plan: "Live sinds 1 dec (Gimli Glider, lange video en Short). Eerst 6 video's: Gimli Glider, British Airways 9, British Airways 5390, Air Transat 236, Qantas 32, US Airways 1549. Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
+    plan: "Live sinds 1 dec. Klaar (5 dec): 9 afleveringen, elk een lange video met thumbnail en ondertitels plus Shorts (vanaf ep 6 twee per aflevering): Gimli Glider, British Airways 9, British Airways 5390, Air Transat 236, US Airways 1549, Qantas 32, KLM 867, British Airways 38, Air France 358. Elke nacht 2 nieuwe afleveringen (volgende: SAS 751, Alaska 1282, Delta 4819, Qantas 72). Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Online pas na Jarnes Approve. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
   },
   {
     id: "roadgem",
