@@ -3,7 +3,7 @@ real footage with "Day n | Place" labels, a paper map on which the red route dra
 with "Coming soon · roamgem.com". Footage: free Pixabay clips fetched by the Brain (/api/stock/videos). Vertical 1080x1920.
 Version without music, cut on a fixed beat, so Jarne picks a trending sound in TikTok/Instagram when posting.
 Run with /tmp/claude-0/tts/bin/python (PIL, numpy)."""
-import math, os, subprocess
+import math, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 W, H, FPS = 1080, 1920, 30
@@ -66,9 +66,10 @@ def cutout(photo, w, angle, border=18):
 def title_card(photo, top, bottom, t):
     """Red card: huge condensed title, a cut-out photo landing over it."""
     im = Image.new("RGB", (W, H), RED); d = ImageDraw.Draw(im)
-    f = font(BEBAS, 300)
-    d.text((W // 2, 470), top, font=f, fill=WHITE, anchor="mm")
-    d.text((W // 2, 1470), bottom, font=f, fill=WHITE, anchor="mm")
+    for y, txt in ((470, top), (1470, bottom)):
+        size = 300
+        while size > 120 and d.textlength(txt, font=font(BEBAS, size)) > W - 100: size -= 10  # never wider than the frame
+        d.text((W // 2, y), txt, font=font(BEBAS, size), fill=WHITE, anchor="mm")
     k = ease(t / 0.5)
     c = cutout(photo, 620, -6 + 4 * (1 - k))
     x = (W - c.width) // 2; y = int(960 - c.height / 2 - 120 * (1 - k))
@@ -146,14 +147,22 @@ def render_frames(shots, work):
         total = int(round(secs * FPS))
         if kind == "clip":
             src = clip_frames(a["src"], a.get("start", 1.0), secs + 0.2, f"{work}/c{si}", a.get("fix", ""))
+        if kind == "clips":  # one long narration line over several clips, equal parts
+            part = secs / len(a["list"])
+            src = []
+            for ci, (cs, cst) in enumerate(a["list"]):
+                got = clip_frames(cs, cst, part + 0.2, f"{work}/c{si}_{ci}")
+                src += got[:int(round(part * FPS))]
         for i in range(total):
             t = i / FPS
             if kind == "title": im = title_card(a["photo"], a["top"], a["bottom"], t)
-            elif kind == "clip":
+            elif kind in ("clip", "clips"):
                 im = Image.open(src[min(i, len(src) - 1)]).convert("RGB")
                 if a.get("label"): im = label(im, a["label"])
             elif kind == "map": im = paper_map(a["places"], a["upto"], t, final=a.get("final", False), title=a.get("title", "DOLOMITES"))
             elif kind == "polaroid": im = polaroid_card(a["photo"], a["caption"], t)
+            elif kind == "receipt": im = receipt_card(a["title"], a["rows"], a["total"], a["note"], t)
+            elif kind == "vehicles": im = vehicle_card(a["title"], a["rows"], a["note"], t)
             else: im = end_card(t)
             im.save(f"{frames}/{n:05d}.jpg", quality=90); n += 1
     return frames, n / FPS
@@ -189,3 +198,68 @@ def render(shots, out_mp4, work):
                     "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest",
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-c:a", "aac", out_mp4], check=True)
     return n / FPS
+
+# ---------- explainer cards (5 Dec: every reel explains one thing the app does) ----------
+def receipt_card(title, rows, total, note, t, per=0.6):
+    """A receipt on the paper colour: rows appear one by one, then the total; note in small print (estimates)."""
+    im = Image.new("RGB", (W, H), CREAM); d = ImageDraw.Draw(im)
+    d.text((W // 2, 330), title, font=font(BEBAS, 120), fill=RED, anchor="mm")
+    x0, x1 = 150, W - 150
+    d.rounded_rectangle([x0 - 40, 470, x1 + 40, 1420], radius=24, fill=WHITE)
+    for i, (name, value) in enumerate(rows):
+        if t < 0.3 + i * per: break
+        y = 580 + i * 150
+        d.text((x0, y), name, font=font(INTER.format("Medium"), 56), fill=INK, anchor="lm")
+        d.text((x1, y), value, font=font(INTER.format("Bold"), 60), fill=INK, anchor="rm")
+        d.line([(x0, y + 60), (x1, y + 60)], fill=(225, 220, 210), width=3)
+    if t > 0.3 + len(rows) * per:
+        y = 580 + len(rows) * 150 + 40
+        d.text((x0, y), "Total", font=font(INTER.format("Bold"), 64), fill=RED, anchor="lm")
+        d.text((x1, y), total, font=font(INTER.format("ExtraBold"), 80), fill=RED, anchor="rm")
+    d.text((W // 2, 1500), note, font=font(INTER.format("Medium"), 34), fill=(110, 105, 95), anchor="mm")
+    return im
+
+def vehicle_card(title, rows, note, t):
+    """Bars per vehicle (label, euros); the longest fills the width."""
+    im = Image.new("RGB", (W, H), CREAM); d = ImageDraw.Draw(im)
+    d.text((W // 2, 360), title, font=font(BEBAS, 120), fill=RED, anchor="mm")
+    top = max(v for _, v in rows)
+    for i, (name, v) in enumerate(rows):
+        y = 620 + i * 230
+        k = ease((t - 0.2 - i * 0.35) / 0.6)
+        d.text((120, y - 60), name, font=font(INTER.format("SemiBold"), 54), fill=INK, anchor="lm")
+        d.rounded_rectangle([120, y, W - 120, y + 80], radius=16, outline=(210, 200, 182), width=4)
+        if k > 0:
+            d.rounded_rectangle([120, y, 120 + (W - 240) * v / top * k, y + 80], radius=16, fill=RED if i == 0 else GREEN)
+            d.text((W - 120, y - 60), f"€{v:,.0f}", font=font(INTER.format("Bold"), 56), fill=INK, anchor="rm")
+    d.text((W // 2, 1460), note, font=font(INTER.format("Medium"), 34), fill=(110, 105, 95), anchor="mm")
+    return im
+
+# The voice Jarne chose (5 Dec): Kokoro "am_santa", warm and slow; music: Mixkit 135 ("track 5"), quietly under it.
+VOICE = ("am_santa", 0.9, 1.0)
+BED_TRACK = "/tmp/claude-0/reel/music/135.mp3"
+
+def narrate_lines(lines, work):
+    """Each (key, text) as its own mp3; returns {key: seconds}."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tts"))
+    from say import say
+    os.makedirs(work, exist_ok=True)
+    out = {}
+    for k, text in lines:
+        mp3 = f"{work}/{k}.mp3"
+        if not os.path.exists(mp3): say(text, VOICE[0], mp3, speed=VOICE[1], pitch=VOICE[2])
+        out[k] = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3]))
+    return out
+
+def encode_narrated(frames, total, voice, out_mp4, bed=BED_TRACK, bed_start=20.0):
+    """Frames + the voice lines at their times (loud and clear) + the music bed quiet underneath."""
+    inputs = ["-framerate", str(FPS), "-i", f"{frames}/%05d.jpg", "-ss", str(bed_start), "-t", f"{total:.2f}", "-i", bed]
+    filt = [f"[1:a]loudnorm=I=-30:TP=-6,afade=t=in:d=0.6,afade=t=out:st={total - 1.5:.2f}:d=1.5[bed]"]
+    for j, (src, at) in enumerate(voice):
+        inputs += ["-i", src]; ms = int(at * 1000)
+        filt.append(f"[{j + 2}:a]adelay={ms}|{ms},volume=1.0[v{j}]")
+    filt.append("".join(f"[v{j}]" for j in range(len(voice))) + f"amix=inputs={len(voice)}:normalize=0,loudnorm=I=-15:TP=-1.5[vo]")
+    filt.append("[vo][bed]amix=inputs=2:normalize=0:duration=first,apad,atrim=0:" + f"{total:.2f}" + "[a]")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "0:v", "-map", "[a]",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "9M", "-bufsize", "18M", "-preset", "medium",
+                    "-c:a", "aac", "-b:a", "192k", out_mp4], check=True)
