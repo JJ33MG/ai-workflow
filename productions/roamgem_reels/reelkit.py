@@ -20,11 +20,15 @@ def font(path, size):
 def ease(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 
 # ---------- footage ----------
+# One look for every clip (5 Dec: "consistent"): a little more contrast, warm highlights, cool shadows, soft vignette, film grain.
+GRADE = ("eq=contrast=1.08:saturation=0.9:gamma=0.97,colorbalance=rs=0.03:bs=-0.03:rh=0.05:bh=-0.04:rm=0.02:bm=-0.02,"
+         "vignette=PI/5,noise=alls=7:allf=t")
+
 def clip_frames(src, start, dur, out_dir):
     """Cuts dur seconds from src at start, crops to 9:16 and scales to 1080x1920 frames (jpg) in out_dir."""
     os.makedirs(out_dir, exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(dur), "-i", src,
-                    "-vf", f"fps={FPS},scale=-2:{H},crop={W}:{H},eq=saturation=1.08:contrast=1.04", "-q:v", "3",
+                    "-vf", f"fps={FPS},scale=-2:{H},crop={W}:{H},{GRADE}", "-q:v", "3",
                     f"{out_dir}/%05d.jpg"], check=True)
     return sorted(os.path.join(out_dir, f) for f in os.listdir(out_dir))
 
@@ -80,7 +84,7 @@ def project(places):
     ox = (W - max(xs) * s) / 2; oy = 960 - max(ys) * s / 2
     return [(p[0], ox + x * s, oy + y * s) for p, x, y in zip(places, xs, ys)]
 
-def paper_map(places, upto, t, grow=1.2, final=False):
+def paper_map(places, upto, t, grow=1.2, final=False, title="DOLOMITES"):
     """A cream paper map; the red route draws from stop upto-1 to stop upto during the shot."""
     im = Image.new("RGB", (W, H), CREAM); d = ImageDraw.Draw(im)
     for i in range(0, H, 46):  # faint contour lines
@@ -103,7 +107,7 @@ def paper_map(places, upto, t, grow=1.2, final=False):
         f = font(INTER.format("Bold"), 48)
         d.rounded_rectangle(d.textbbox((x + off[0], y + off[1]), name, font=f, anchor=off[2]), radius=8, fill=CREAM)
         d.text((x + off[0], y + off[1]), name, font=f, fill=INK, anchor=off[2])
-    d.text((W // 2, 300), "DOLOMITES", font=font(BEBAS, 150), fill=RED, anchor="mm")
+    d.text((W // 2, 300), title, font=font(BEBAS, 150), fill=RED, anchor="mm")
     if final:
         d.text((W // 2, 1560), f"{len(places)} stops · by car", font=font(INTER.format("SemiBold"), 50), fill=INK, anchor="mm")
     return im
@@ -131,6 +135,35 @@ def end_card(t):
     return im
 
 # ---------- assembly ----------
+def render_frames(shots, work):
+    """All frames once; the music versions only differ in sound."""
+    frames = f"{work}/frames"; os.makedirs(frames, exist_ok=True)
+    for f in os.listdir(frames): os.remove(os.path.join(frames, f))
+    n = 0
+    for si, (secs, kind, a) in enumerate(shots):
+        total = int(round(secs * FPS))
+        if kind == "clip":
+            src = clip_frames(a["src"], a.get("start", 1.0), secs + 0.2, f"{work}/c{si}")
+        for i in range(total):
+            t = i / FPS
+            if kind == "title": im = title_card(a["photo"], a["top"], a["bottom"], t)
+            elif kind == "clip":
+                im = Image.open(src[min(i, len(src) - 1)]).convert("RGB")
+                if a.get("label"): im = label(im, a["label"])
+            elif kind == "map": im = paper_map(a["places"], a["upto"], t, final=a.get("final", False), title=a.get("title", "DOLOMITES"))
+            elif kind == "polaroid": im = polaroid_card(a["photo"], a["caption"], t)
+            else: im = end_card(t)
+            im.save(f"{frames}/{n:05d}.jpg", quality=90); n += 1
+    return frames, n / FPS
+
+def encode_with_music(frames, total, music, start, out_mp4, fade_in=0.3, fade_out=1.5):
+    """The frames with a stretch of a track: starts at `start` seconds, fades out at the end."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", f"{frames}/%05d.jpg",
+                    "-ss", str(start), "-t", f"{total:.2f}", "-i", music,
+                    "-filter_complex", f"[1:a]afade=t=in:d={fade_in},afade=t=out:st={max(0, total - fade_out):.2f}:d={fade_out},loudnorm=I=-14:TP=-1.5[a]",
+                    "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "9M", "-bufsize", "18M", "-preset", "medium",
+                    "-c:a", "aac", "-b:a", "192k", "-shortest", out_mp4], check=True)
+
 def render(shots, out_mp4, work):
     """shots: list of (seconds, kind, args). kind: 'title', 'clip', 'map', 'polaroid', 'end'."""
     frames = f"{work}/frames"; os.makedirs(frames, exist_ok=True)
