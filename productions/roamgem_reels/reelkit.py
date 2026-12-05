@@ -21,14 +21,16 @@ def ease(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 
 # ---------- footage ----------
 # One look for every clip (5 Dec: "consistent"): a little more contrast, warm highlights, cool shadows, soft vignette, film grain.
+# For clips filmed flat (log): bring back contrast and colour before the common look.
+LOG_FIX = "eq=contrast=1.45:saturation=1.6:gamma=0.92:brightness=0.02"
 GRADE = ("eq=contrast=1.08:saturation=0.9:gamma=0.97,colorbalance=rs=0.03:bs=-0.03:rh=0.05:bh=-0.04:rm=0.02:bm=-0.02,"
          "vignette=PI/5,noise=alls=7:allf=t")
 
-def clip_frames(src, start, dur, out_dir):
+def clip_frames(src, start, dur, out_dir, fix=""):
     """Cuts dur seconds from src at start, crops to 9:16 and scales to 1080x1920 frames (jpg) in out_dir."""
     os.makedirs(out_dir, exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(dur), "-i", src,
-                    "-vf", f"fps={FPS},scale=-2:{H},crop={W}:{H},{GRADE}", "-q:v", "3",
+                    "-vf", f"fps={FPS},scale=-2:{H},crop={W}:{H},{fix + ',' if fix else ''}{GRADE}", "-q:v", "3",
                     f"{out_dir}/%05d.jpg"], check=True)
     return sorted(os.path.join(out_dir, f) for f in os.listdir(out_dir))
 
@@ -143,7 +145,7 @@ def render_frames(shots, work):
     for si, (secs, kind, a) in enumerate(shots):
         total = int(round(secs * FPS))
         if kind == "clip":
-            src = clip_frames(a["src"], a.get("start", 1.0), secs + 0.2, f"{work}/c{si}")
+            src = clip_frames(a["src"], a.get("start", 1.0), secs + 0.2, f"{work}/c{si}", a.get("fix", ""))
         for i in range(total):
             t = i / FPS
             if kind == "title": im = title_card(a["photo"], a["top"], a["bottom"], t)
