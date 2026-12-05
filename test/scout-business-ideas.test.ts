@@ -18,4 +18,12 @@ describe("Scout: from 30 Nov only new business ideas, every day (Jarne)", () => 
     expect(DAILY_FOCUS).toMatch(/nothing to do with/i);
     expect(DAILY_FOCUS).not.toMatch(/OPTIMIZE/);
   });
+
+  // Jarne, 5 Dec: ideas must be websites/web apps like RoamGem that run themselves, never "you approach customers".
+  it("asks for self-running websites like RoamGem, with paying users, found without outreach by Jarne", () => {
+    expect(DAILY_FOCUS).toMatch(/websites? or web apps?/i);
+    expect(DAILY_FOCUS).toMatch(/RoamGem/);
+    expect(DAILY_FOCUS).toMatch(/no cold (email|outreach)/i);
+    expect(DAILY_FOCUS).toMatch(/paying users/i);
+  });
 });

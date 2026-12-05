@@ -36,7 +36,7 @@ const IdeasSchema = z.object({
 const ABOUT_JARNE =
   "Jarne is a Belgian solo founder living in Prague. He runs an 'AI Agency Brain': Claude agents that run online businesses for him. " +
   "He has little time and a small budget, wants passive income that agents can run, and does not want his personal identity linked " +
-  "to the shops. Rules: no fake reviews, fake users, spam, trademark copying or anything that risks an account ban; spending money " +
+  "to the shops. He does no sales work himself: no cold emails, calls or approaching customers (5 Dec). Rules: no fake reviews, fake users, spam, trademark copying or anything that risks an account ban; spending money " +
   "always needs his approval.";
 
 /** What the Brain does today, for the researcher: businesses, numbers, open steps and the last ideas. */
@@ -176,13 +176,19 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
 export const asNewBusiness = <T extends { kind: string }>(i: T): T => ({ ...i, kind: "new_business" });
 
 export const DAILY_FOCUS =
-  "Three new businesses (Jarne, 30 Nov: from now on only new business ideas, nothing else). Each one an extra income stream " +
-  "the Brain's agents could start and mostly run, and each one with nothing to do with what already runs (not print-on-demand, " +
-  "Etsy, eBay, travel or road trips, copy-trading or crypto, YouTube cartoons). Three different sectors and models, e.g. a service, " +
-  "a digital product, a marketplace, B2B, local, a data or API product, a niche community, physical goods: anything goes. " +
-  "Creative and unusual is welcome, as long as it is legal, honest, does not risk an account ban and Jarne can start it from " +
-  "Prague with a small budget. For each: who pays and why, a realistic money range, the start cost, what the agents do versus " +
-  "what Jarne must do, and the first step this week. Mark the most unusual one outsideBox=true.";
+  "Three new businesses (Jarne, 30 Nov: only new business ideas). Jarne, 5 Dec: each one must be a website or web app like " +
+  "RoamGem (the road-trip planner the Brain built): a small online product Claude can build in days to a few weeks, that then " +
+  "runs itself, where people sign up and pay (subscription, one-off pass or credits; affiliate income only as an extra). " +
+  "Goal: 50 to 100 paying users each, so 2 or 3 of them together give Jarne a living. Each must have nothing to do with what " +
+  "already runs (not print-on-demand, Etsy, eBay, travel or road trips, copy-trading or crypto, YouTube cartoons or aviation " +
+  "documentaries), and the three must be in different themes. Users must find it on their own: search engines and AI search " +
+  "(ChatGPT, Perplexity), app/tool directories, shareable results, SEO pages per topic or city, communities where the product " +
+  "itself is the post. No cold email, no cold outreach, no calls, no sales work by Jarne, no influencer deals he must negotiate. " +
+  "Prefer: a clear painful problem people already search for, an existing competitor that proves people pay (and what it costs), " +
+  "something AI makes much cheaper or better, low running cost per user, legal and honest, no account-ban risk, startable from " +
+  "Prague. For each: what the site does in one sentence, who pays and how much, proof of demand (searches, competitors and their " +
+  "prices, with sources), how users find it without Jarne, the build time and running cost, a realistic path to 50-100 paying " +
+  "users, and the first step. Mark the most unusual one outsideBox=true.";
 
 const WEEKLY_FOCUS =
   "Review the Brain itself. From the numbers, agents, failures and open steps above: what is slow, what keeps failing, what does " +
@@ -195,7 +201,7 @@ export const scoutAgent: AgentDefinition = {
   phase: 1,
   businessId: null,
   description:
-    "Zoekt elke dag op het web naar 3 nieuwe bedrijfsideeën voor extra inkomsten, los van wat al draait. Leert van jouw stemmen.",
+    "Zoekt elke dag op het web naar 3 nieuwe websites of web-apps zoals RoamGem: kleine online producten die zichzelf draaien met betalende gebruikers, zonder dat Jarne klanten moet benaderen. Leert van jouw stemmen.",
   dependsOn: ["database", "claude", "telegram"],
   handlers: {
     daily_ideas: (_p, ctx) => scout({ origin: "daily", count: config.scout.ideasPerDay, focus: DAILY_FOCUS }, ctx),
@@ -208,7 +214,7 @@ export const scoutAgent: AgentDefinition = {
     },
   },
   taskInfo: {
-    daily_ideas: "Elke ochtend 3 nieuwe bedrijfsideeën voor extra inkomsten, los van wat al draait, met bronnen (ongeveer €0,30)",
+    daily_ideas: "Elke ochtend 3 nieuwe ideeën voor websites of web-apps zoals RoamGem, die zichzelf draaien met betalende gebruikers, met bewijs van vraag en bronnen (ongeveer €0,30)",
     weekly_review: "Elke zondag: wat is traag, gaat mis of doe je nog met de hand, en de 3 beste verbeteringen aan de Brain",
     think_about: "Op jouw vraag over één onderwerp nadenken en 3 ideeën geven (in chat: zeg waarover)",
   },
