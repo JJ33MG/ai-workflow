@@ -1,15 +1,17 @@
 // Videos for the socials (Jarne, 27 and 29 Nov): every video goes to him on Telegram first, with the video itself,
 // its sound, the caption and the platforms, and goes online only after his Approve. Never a silent video.
-// YouTube and TikTok are not connected yet: an approved video is kept in a list, ready to post once they are.
+// After the Approve the Brain posts it itself at the next good time (lib/socialVideo.ts, 5 Dec); TikTok Jarne posts himself.
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
+import { nextPostSlot } from "./postSlot.js";
+import { enqueue } from "./tasks.js";
 
 export const VIDEO_KIND = "video_post";
-const APPROVED_KEY = "video.approved";
+export const APPROVED_KEY = "video.approved";
 const PLATFORM_NAME: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube Shorts", instagram: "Instagram Reels", facebook: "Facebook" };
 
 export interface VideoPost {
@@ -45,14 +47,17 @@ export async function approvedVideos(): Promise<ApprovedVideo[]> {
 registerApprovalExecutor(VIDEO_KIND, async (p) => {
   if (config.dryRun) return "DRY_RUN: niets bewaard of geplaatst.";
   const list = await approvedVideos();
-  if (!list.some((v) => v.videoUrl === p.videoUrl)) {
-    list.push({
-      business: String(p.business), title: String(p.title), videoUrl: String(p.videoUrl), caption: String(p.caption),
-      platforms: (p.platforms as string[]) ?? [], sound: String(p.sound), approvedAt: new Date().toISOString(),
-    });
-    await setSetting(APPROVED_KEY, list);
-  }
-  return "Goedgekeurd en bewaard. YouTube en TikTok zijn nog niet gekoppeld: de video wordt geplaatst zodra de accounts er zijn (of post hem zelf vanuit Telegram).";
+  if (list.some((v) => v.videoUrl === p.videoUrl)) return "Deze video was al goedgekeurd en ingepland.";
+  list.push({
+    business: String(p.business), title: String(p.title), videoUrl: String(p.videoUrl), caption: String(p.caption),
+    platforms: (p.platforms as string[]) ?? [], sound: String(p.sound), approvedAt: new Date().toISOString(),
+  });
+  await setSetting(APPROVED_KEY, list);
+  // 5 Dec: after the Approve the Brain posts it itself, at the next good time (12:15 or 19:45 Prague).
+  const at = nextPostSlot();
+  await enqueue("marketing", "video_publish", { videoUrl: String(p.videoUrl) }, { runAfter: at, maxAttempts: 3 });
+  const when = at.toLocaleString("nl-BE", { timeZone: "Europe/Prague", weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return `Goedgekeurd en ingepland: ${when} gaat hij online op de gekozen platformen (TikTok post je zelf).`;
 });
 
 /** Where finished videos live; served at /files/videos so Telegram (and later the platforms) can fetch them. */

@@ -1,5 +1,5 @@
 // Every RoamGem video goes to Jarne on Telegram first: the video itself, its sound, caption and platforms (rule of
-// 27 Nov, extended to videos on 29 Nov). After his Approve it is kept until YouTube and TikTok are connected.
+// 27 Nov, extended to videos on 29 Nov). After his Approve it is planned for posting (5 Dec), once.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const asked: { kind: string; title: string; details: string; payload: Record<string, unknown> }[] = [];
@@ -13,6 +13,8 @@ vi.mock("../src/lib/approvals.js", () => ({
   requestApproval: async (a: (typeof asked)[number]) => { asked.push(a); return { id: `a${asked.length}` }; },
   registerApprovalExecutor: (kind: string, fn: (p: Record<string, unknown>) => Promise<string>) => executors.set(kind, fn),
 }));
+const queued: unknown[][] = [];
+vi.mock("../src/lib/tasks.js", () => ({ enqueue: async (...a: unknown[]) => { queued.push(a); return {}; } }));
 vi.mock("../src/db.js", () => ({
   getSetting: async (k: string) => settings.get(k) ?? null,
   setSetting: async (k: string, v: unknown) => { settings.set(k, v); },
@@ -42,12 +44,14 @@ describe("videos wait for Jarne's approval", () => {
     expect(asked).toHaveLength(0);
   });
 
-  it("after Approve keeps the video for posting once the accounts exist, once", async () => {
+  it("after Approve keeps the video and plans its posting, once (a second tap plans nothing)", async () => {
     const { requestVideoPost, approvedVideos } = await import("../src/lib/videoPosts.js");
     await requestVideoPost(video);
     const run = executors.get("video_post")!;
-    expect(await run(asked[0].payload)).toMatch(/bewaard/);
+    expect(await run(asked[0].payload)).toMatch(/ingepland/);
     await run(asked[0].payload);
+    expect(queued).toHaveLength(1);
+    expect(queued[0].slice(0, 2)).toEqual(["marketing", "video_publish"]);
     const list = await approvedVideos();
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ title: video.title, videoUrl: video.videoUrl, platforms: ["tiktok", "youtube"] });

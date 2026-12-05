@@ -19,7 +19,7 @@ export function authUrl(clientId: string, redirectUri: string, state: string): s
 }
 
 /** YouTube category per channel: Film & Animation (1) for The Sticks, Science & Technology (28) for The Black Box Files. */
-const CATEGORY: Record<string, string> = { "the-sticks": "1", "black-box-files": "28" };
+const CATEGORY: Record<string, string> = { routify: "19", roadgem: "19", "the-sticks": "1", "black-box-files": "28" };
 
 export function videoResource(v: { business: string; ytTitle: string; ytDescription: string; ytTags: string }) {
   return {
@@ -36,7 +36,7 @@ export function videoResource(v: { business: string; ytTitle: string; ytDescript
   };
 }
 
-const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i };
+const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i };
 
 /** The linked channel for a business, by name. */
 export function channelFor(business: string, links: Record<string, { title: string }>): string | null {

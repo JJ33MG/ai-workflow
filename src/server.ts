@@ -689,8 +689,14 @@ app.post(["/hooks/ebay/deletion", "/hooks/ebay/deletion/"], (_req, res) => {
 });
 
 // Instagram + Facebook (one Meta app): open /auth/meta/start?token=ADMIN_TOKEN in a browser once.
-app.get("/auth/meta/start", requireAdmin, async (_req, res) => {
-  res.redirect(await meta.buildAuthUrl());
+app.get("/auth/meta/start", requireAdmin, async (req, res) => {
+  res.redirect(await meta.buildAuthUrl(String(req.query.business ?? "etsy-pod")));
+});
+// 5 Dec: the Facebook login link for one business's own Page (RoamGem: ?business=routify), to send to Jarne.
+app.get("/api/meta/connect", requireAdmin, async (req, res) => {
+  if (!meta.isMetaConfigured()) { res.status(400).json({ error: "META_APP_ID en META_APP_SECRET ontbreken in Railway" }); return; }
+  const business = String(req.query.business ?? "etsy-pod");
+  res.json({ business, page: meta.pageNameFor(business), url: await meta.buildAuthUrl(business), connected: await meta.metaConnectionFor(business) ? true : false });
 });
 
 app.get("/auth/meta/callback", async (req, res) => {
@@ -698,7 +704,8 @@ app.get("/auth/meta/callback", async (req, res) => {
     const c = await meta.handleCallback(String(req.query.code ?? ""), String(req.query.state ?? ""));
     const what = c.instagramUsername ? `Facebook-pagina ${c.pageName} en Instagram ${c.instagramUsername}` : `Facebook-pagina ${c.pageName} (geen Instagram gekoppeld)`;
     await agentLogger("marketing").info(`Meta gekoppeld: ${what}`);
-    await enqueue("marketing", "meta_posts");
+    // Only the shop's own Page starts the shop's product posts.
+    if (c.pageName === meta.pageNameFor("etsy-pod")) await enqueue("marketing", "meta_posts");
     res.send(`Connected: ${what}. You can close this tab.`);
   } catch (err) {
     res.status(400).send(`Instagram/Facebook connection failed: ${(err as Error).message}`);

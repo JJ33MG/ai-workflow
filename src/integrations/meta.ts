@@ -27,12 +27,24 @@ export interface MetaConnection {
 export const isMetaConfigured = () => Boolean(config.meta.appId && config.meta.appSecret);
 export const metaConnection = () => getSetting<MetaConnection>(CONNECTION_KEY);
 
+// Each business posts on its own Page (5 Dec): the shop keeps its connection (CONNECTION_KEY); every other business has
+// its own, under CONNECTION_KEY.<business>. A business without its own connection never borrows another's.
+const SHOP = "etsy-pod";
+const PAGE_NAME: Record<string, string> = { routify: "RoamGem", roadgem: "RoamGem" };
+const connectionKey = (business: string) => {
+  if (business === SHOP) return CONNECTION_KEY;
+  return `${CONNECTION_KEY}.${business === "roadgem" ? "routify" : business}`;
+};
+/** The name of the business's own Facebook Page. */
+export const pageNameFor = (business: string) => (business === SHOP ? config.meta.pageName : PAGE_NAME[business] ?? business);
+export const metaConnectionFor = (business: string) => getSetting<MetaConnection>(connectionKey(business));
+
 const graph = () => `https://graph.facebook.com/${config.meta.graphVersion}`;
 const redirectUri = () => `${config.publicUrl}/auth/meta/callback`;
 
-export async function buildAuthUrl(): Promise<string> {
+export async function buildAuthUrl(business = SHOP): Promise<string> {
   const state = randomBytes(16).toString("hex");
-  await setSetting(PENDING_KEY, { state });
+  await setSetting(PENDING_KEY, { state, business });
   const params = new URLSearchParams({
     client_id: config.meta.appId,
     redirect_uri: redirectUri(),
@@ -65,21 +77,22 @@ interface PageInfo {
   instagram_business_account?: { id: string };
 }
 
-/** META_PAGE_ID wins; otherwise the Page with an Instagram account; otherwise the first Page. */
-/** The shop's own Page: META_PAGE_ID, else the Page with the shop's name, else the only Page. Never a guess. */
-export function pickPage(pages: PageInfo[], wanted = config.meta.pageId, shopName = config.meta.pageName): PageInfo | null {
+/** The business's own Page: META_PAGE_ID (shop only), else the Page with its name, else (shop only) the only Page. Never a guess. */
+export function pickPage(pages: PageInfo[], wanted = config.meta.pageId, shopName = config.meta.pageName, onlyPageOk = true): PageInfo | null {
   if (wanted) return pages.find((p) => p.id === wanted) ?? null;
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const named = pages.find((p) => norm(p.name) === norm(shopName));
   if (named) return named;
-  return pages.length === 1 ? pages[0] : null;
+  return onlyPageOk && pages.length === 1 ? pages[0] : null;
 }
 
 export async function handleCallback(code: string, state: string): Promise<MetaConnection> {
-  const pending = await getSetting<{ state: string }>(PENDING_KEY);
+  const pending = await getSetting<{ state: string; business?: string }>(PENDING_KEY);
   if (!pending || pending.state !== state) throw new Error("OAuth state mismatch; start again");
+  const business = pending.business ?? SHOP;
+  const shop = business === SHOP;
   // A new connection replaces the old one entirely: if this attempt fails, nothing posts to an old Page.
-  await setSetting(CONNECTION_KEY, null);
+  await setSetting(connectionKey(business), null);
   const short = await call<{ access_token: string }>("GET", "/oauth/access_token", {
     client_id: config.meta.appId,
     client_secret: config.meta.appSecret,
@@ -97,10 +110,10 @@ export async function handleCallback(code: string, state: string): Promise<MetaC
     fields: "id,name,access_token,instagram_business_account",
     access_token: long.access_token,
   });
-  const page = pickPage(pages.data);
+  const page = shop ? pickPage(pages.data) : pickPage(pages.data, "", pageNameFor(business), false);
   if (!page) {
     const names = pages.data.map((p) => `${p.name} (${p.id})`).join(", ") || "geen";
-    throw new Error(`Geen Facebook-pagina "${config.meta.pageName}" gevonden. Pagina's die Meta toegaf: ${names}. Kies bij het koppelen de juiste pagina, of zet META_PAGE_ID in Railway.`);
+    throw new Error(`Geen Facebook-pagina "${pageNameFor(business)}" gevonden. Pagina's die Meta toegaf: ${names}. Kies bij het koppelen de juiste pagina, of zet META_PAGE_ID in Railway.`);
   }
 
   let instagramUsername: string | null = null;
@@ -110,7 +123,7 @@ export async function handleCallback(code: string, state: string): Promise<MetaC
     instagramUsername = ig.username;
   }
   const connection: MetaConnection = { pageId: page.id, pageName: page.name, pageToken: page.access_token, instagramId, instagramUsername };
-  await setSetting(CONNECTION_KEY, connection);
+  await setSetting(connectionKey(business), connection);
   await setSetting(PENDING_KEY, null);
   return connection;
 }
@@ -149,4 +162,40 @@ export async function postToInstagram(c: MetaConnection, imageUrl: string, capti
     access_token: c.pageToken,
   });
   return published.id;
+}
+
+// ---------- Reels (5 Dec): finished vertical videos, fetched by Meta from their https address ----------
+export interface Posted { id: string; url: string }
+
+/** An Instagram Reel: a REELS container from the video's address, wait until Meta has processed it, then publish. */
+export async function postReelToInstagram(c: MetaConnection, videoUrl: string, caption: string, pollMs = 10000): Promise<Posted> {
+  if (!c.instagramId) throw new Error("Er is geen Instagram-bedrijfsaccount aan de Facebook-pagina gekoppeld");
+  const container = await call<{ id: string }>("POST", `/${c.instagramId}/media`, {
+    media_type: "REELS", video_url: videoUrl, caption: caption.slice(0, 2200), share_to_feed: "true", access_token: c.pageToken,
+  });
+  let done = false;
+  for (let i = 0; i < 60 && !done; i++) {  // videos take a while: up to ten minutes
+    const { status_code } = await call<{ status_code?: string }>("GET", `/${container.id}`, { fields: "status_code", access_token: c.pageToken });
+    if (status_code === "ERROR" || status_code === "EXPIRED") throw new Error(`Instagram kon de video niet verwerken (${status_code})`);
+    done = !status_code || status_code === "FINISHED";
+    if (!done) await sleep(pollMs);
+  }
+  if (!done) throw new Error("Instagram was na tien minuten nog niet klaar met de video");
+  const published = await call<{ id: string }>("POST", `/${c.instagramId}/media_publish`, { creation_id: container.id, access_token: c.pageToken });
+  const { permalink } = await call<{ permalink?: string }>("GET", `/${published.id}`, { fields: "permalink", access_token: c.pageToken });
+  return { id: published.id, url: permalink ?? `https://www.instagram.com/${c.instagramUsername ?? ""}` };
+}
+
+/** A Facebook Reel on the Page: start, let Meta fetch the file from its address, then publish with the text. */
+export async function postReelToFacebook(c: MetaConnection, videoUrl: string, description: string): Promise<Posted> {
+  const { video_id } = await call<{ video_id: string }>("POST", `/${c.pageId}/video_reels`, { upload_phase: "start", access_token: c.pageToken });
+  const up = await fetch(`https://rupload.facebook.com/video-upload/${config.meta.graphVersion}/${video_id}`, {
+    method: "POST", headers: { authorization: `OAuth ${c.pageToken}`, file_url: videoUrl },
+  });
+  const upJson = (await up.json().catch(() => ({}))) as { success?: boolean; debug_info?: { message?: string } };
+  if (!up.ok || !upJson.success) throw new Error(`Facebook kon de video niet ophalen: ${up.status} ${upJson.debug_info?.message ?? ""}`);
+  await call("POST", `/${c.pageId}/video_reels`, {
+    upload_phase: "finish", video_id, video_state: "PUBLISHED", description: description.slice(0, 2200), access_token: c.pageToken,
+  });
+  return { id: video_id, url: `https://www.facebook.com/reel/${video_id}` };
 }
