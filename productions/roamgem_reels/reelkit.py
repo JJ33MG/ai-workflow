@@ -26,11 +26,12 @@ LOG_FIX = "eq=contrast=1.45:saturation=1.6:gamma=0.92:brightness=0.02"
 GRADE = ("eq=contrast=1.08:saturation=0.9:gamma=0.97,colorbalance=rs=0.03:bs=-0.03:rh=0.05:bh=-0.04:rm=0.02:bm=-0.02,"
          "vignette=PI/5,noise=alls=7:allf=t")
 
-def clip_frames(src, start, dur, out_dir, fix=""):
-    """Cuts dur seconds from src at start, crops to 9:16 and scales to 1080x1920 frames (jpg) in out_dir."""
+def clip_frames(src, start, dur, out_dir, fix="", x=0.5):
+    """Cuts dur seconds from src at start, crops to 9:16 and scales to 1080x1920 frames (jpg) in out_dir.
+    x: where the crop sits across a wide clip (0 = left edge, 0.5 = centre, 1 = right edge)."""
     os.makedirs(out_dir, exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(dur), "-i", src,
-                    "-vf", f"fps={FPS},scale=-2:{H},crop={W}:{H},{fix + ',' if fix else ''}{GRADE}", "-q:v", "3",
+                    "-vf", f"fps={FPS},scale=-2:{H},crop={W}:{H}:(iw-{W})*{x}:0,{fix + ',' if fix else ''}{GRADE}", "-q:v", "3",
                     f"{out_dir}/%05d.jpg"], check=True)
     return sorted(os.path.join(out_dir, f) for f in os.listdir(out_dir))
 
@@ -146,7 +147,7 @@ def render_frames(shots, work):
     for si, (secs, kind, a) in enumerate(shots):
         total = int(round(secs * FPS))
         if kind == "clip":
-            src = clip_frames(a["src"], a.get("start", 1.0), secs + 0.2, f"{work}/c{si}", a.get("fix", ""))
+            src = clip_frames(a["src"], a.get("start", 1.0), secs + 0.2, f"{work}/c{si}", a.get("fix", ""), a.get("x", 0.5))
         if kind == "clips":  # one long narration line over several clips, equal parts
             part = secs / len(a["list"])
             src = []
