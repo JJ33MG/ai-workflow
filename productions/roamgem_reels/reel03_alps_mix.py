@@ -2,7 +2,7 @@
 Route (a suggestion): Hallstatt, Innsbruck, Ladis, Vöran, Passo Giau, Cortina. Footage: Pixabay (Pixabay Content License):
 Hallstatt 181518/181377, Innsbruck 320197 (paraglider; filmed flat, so given contrast back), Ladis with its castle 262519, Vöran 17227, Passo Giau 11948 (each named in the
 clip's own tags, so labelled); unlabelled: castle in the mist 122406, autumn village 387208, the driving series
-386843/386846/387326. Music: Mixkit 897 "Tears of Joy" (Mixkit Stock Music Free License), cut on its beat (76 bpm)."""
+386843/386846/387326. Music: Mixkit 135, "music 5" Jarne chose (Mixkit Stock Music Free License), cut on its beat."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reelkit import LOG_FIX, render_frames, encode_with_music, still
@@ -10,7 +10,7 @@ from reelkit import LOG_FIX, render_frames, encode_with_music, still
 C = "/tmp/claude-0/reel/clips"
 STOPS = [("Hallstatt", 47.562, 13.649, "down"), ("Innsbruck", 47.269, 11.404, "up"), ("Ladis", 47.075, 10.648, "down"),
          ("Vöran", 46.606, 11.226, "down"), ("Passo Giau", 46.483, 12.054, "down"), ("Cortina", 46.537, 12.136, "up")]
-BPM, TRACK, START = 76, "/tmp/claude-0/reel/music/897.mp3", 2.0
+BPM, TRACK, START = 92, "/tmp/claude-0/reel/music/135.mp3", 20.0  # 5 Dec: Jarne found 897 irritating; music 5 (Mixkit 135)
 
 def shots(b):
     two, four = 2 * b, 4 * b

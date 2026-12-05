@@ -168,11 +168,11 @@ def render_frames(shots, work):
             im.save(f"{frames}/{n:05d}.jpg", quality=90); n += 1
     return frames, n / FPS
 
-def encode_with_music(frames, total, music, start, out_mp4, fade_in=0.3, fade_out=1.5):
+def encode_with_music(frames, total, music, start, out_mp4, fade_in=0.3, fade_out=1.5, loudness=-18):
     """The frames with a stretch of a track: starts at `start` seconds, fades out at the end."""
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", f"{frames}/%05d.jpg",
                     "-ss", str(start), "-t", f"{total:.2f}", "-i", music,
-                    "-filter_complex", f"[1:a]afade=t=in:d={fade_in},afade=t=out:st={max(0, total - fade_out):.2f}:d={fade_out},loudnorm=I=-14:TP=-1.5[a]",
+                    "-filter_complex", f"[1:a]afade=t=in:d={fade_in},afade=t=out:st={max(0, total - fade_out):.2f}:d={fade_out},loudnorm=I={loudness}:TP=-2[a]",
                     "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "9M", "-bufsize", "18M", "-preset", "medium",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", out_mp4], check=True)
 
