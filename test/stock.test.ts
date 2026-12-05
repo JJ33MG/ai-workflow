@@ -43,3 +43,17 @@ describe("stock footage", () => {
     await expect(fetchStock("x", 1, { key: "", dir: "/tmp", publicUrl: "x" })).rejects.toThrow(/PIXABAY_API_KEY/);
   });
 });
+
+import { parseMixkit } from "../src/lib/stock.js";
+describe("music from Mixkit", () => {
+  it("finds the tracks and their mp3 files on a Mixkit tag page", () => {
+    const html = `<div data-test-id="music"><h2 class="item-grid-card__title">Sun and Hope</h2>
+      <div data-audio-player-preview-url-value="https://assets.mixkit.co/music/123/123.mp3"></div></div>
+      <h2 class="item-grid-card__title">Road Trip</h2><div data-audio-player-preview-url-value="https://assets.mixkit.co/music/456/456.mp3"></div>
+      <a href="https://evil.example/x.mp3">x</a>`;
+    expect(parseMixkit(html)).toEqual([
+      { id: "123", title: "Sun and Hope", mp3: "https://assets.mixkit.co/music/123/123.mp3" },
+      { id: "456", title: "Road Trip", mp3: "https://assets.mixkit.co/music/456/456.mp3" },
+    ]);
+  });
+});

@@ -1,5 +1,5 @@
 import { toEurCents } from "./lib/money.js";
-import { fetchStock, stockDir } from "./lib/stock.js";
+import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,6 +75,7 @@ app.use("/files/videos", express.static(videosDir(), { index: false }));
 app.use("/files/cards", express.static(cardsDir(), { index: false }));
 // Free stock clips (Pixabay) for the video kits (5 Dec).
 app.use("/files/stock", express.static(stockDir(), { index: false }));
+app.use("/files/music", express.static(musicDir(), { index: false }));
 
 // The dashboard page itself holds no data; it asks for the admin token and calls /api/dashboard.
 const dashboardDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "dashboard");
@@ -304,6 +305,16 @@ app.post("/api/stock/videos", requireAdmin, async (req, res) => {
   if (!b.query) { res.status(400).json({ error: "query ontbreekt" }); return; }
   try {
     res.json(await fetchStock(String(b.query), Number(b.count ?? 5)));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+// Free music (Mixkit) for the video kits (5 Dec): a tag page, the tracks kept on our storage.
+app.post("/api/stock/music", requireAdmin, async (req, res) => {
+  const b = req.body as { tag?: string; count?: number };
+  if (!b.tag) { res.status(400).json({ error: "tag ontbreekt" }); return; }
+  try {
+    res.json(await fetchMusic(String(b.tag), Number(b.count ?? 6)));
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

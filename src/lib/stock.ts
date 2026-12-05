@@ -49,3 +49,49 @@ export async function fetchStock(query: string, count: number,
   }
   return out;
 }
+
+// ---------- music (5 Dec): free Mixkit tracks (Mixkit Stock Music Free License), fetched by the Brain ----------
+export interface Track { id: string; title: string; mp3: string }
+
+/** Tracks on a Mixkit tag page: every mp3 on assets.mixkit.co, named by the card title just before it. */
+export function parseMixkit(html: string): Track[] {
+  const titles = [...html.matchAll(/class="item-grid-card__title"[^>]*>\s*([^<]+?)\s*</g)].map((m) => ({ at: m.index ?? 0, t: m[1] }));
+  const out: Track[] = [];
+  const seen = new Set<string>();
+  for (const m of html.matchAll(/https:\/\/assets\.mixkit\.co\/music\/(?:preview\/)?([\w-]+)\/[\w.-]+\.mp3/g)) {
+    const id = m[1];
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const title = [...titles].reverse().find((x) => x.at < (m.index ?? 0))?.t ?? id;
+    out.push({ id, title: title.replace(/&amp;/g, "&").replace(/&#39;/g, "'"), mp3: m[0] });
+  }
+  return out;
+}
+
+export const musicDir = () => path.resolve(config.storageDir, "music");
+
+/** Up to `count` tracks for a Mixkit tag (e.g. "acoustic", "cinematic", "indie"), kept on our storage. */
+export async function fetchMusic(tag: string, count: number, o: { dir?: string; publicUrl?: string; fetchImpl?: typeof fetch } = {}) {
+  const f = o.fetchImpl ?? fetch;
+  const dir = o.dir ?? musicDir();
+  const base = (o.publicUrl ?? config.publicUrl).replace(/\/$/, "");
+  const slug = tag.toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 40);
+  const page = await f(`https://mixkit.co/free-stock-music/tag/${slug}/`, { headers: { "user-agent": "Mozilla/5.0 (RoamGem video kit)" } });
+  if (!page.ok) throw new Error(`Mixkit gaf HTTP ${page.status} voor "${slug}".`);
+  const tracks = parseMixkit(await page.text()).slice(0, Math.max(1, Math.min(15, count)));
+  await mkdir(dir, { recursive: true });
+  const out: (Track & { url: string; license: string; source: string })[] = [];
+  for (const t of tracks) {
+    const name = `mixkit-${t.id.replace(/[^\w-]/g, "")}.mp3`;
+    const file = path.join(dir, name);
+    if (!(await access(file).then(() => true, () => false))) {
+      const r = await f(t.mp3);
+      if (!r.ok) continue;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 30 * 1024 * 1024) continue;
+      await writeFile(file, buf);
+    }
+    out.push({ ...t, url: `${base}/files/music/${name}`, license: "Mixkit Stock Music Free License", source: `https://mixkit.co/free-stock-music/tag/${slug}/` });
+  }
+  return out;
+}
