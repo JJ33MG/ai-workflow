@@ -295,6 +295,11 @@ app.post("/api/videos/captions", requireAdmin, express.text({ type: ["applicatio
     res.status(400).json({ error: (err as Error).message });
   }
 });
+// Look on the linked channels now for videos that are already online (5 Dec); also runs every 6 hours.
+app.post("/api/videos/youtube/sync", requireAdmin, async (_req, res) => {
+  await enqueue("marketing", "youtube_sync", {}, { maxAttempts: 1 });
+  res.json({ message: "Ik kijk nu op je kanalen welke video's al online staan." });
+});
 app.post("/api/videos/youtube/captions", requireAdmin, async (req, res) => {
   const videoUrl = String((req.body as { videoUrl?: string }).videoUrl ?? "");
   if (!videoUrl) { res.status(400).json({ error: "videoUrl ontbreekt" }); return; }

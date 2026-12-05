@@ -13,7 +13,7 @@ import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
 import { markPosted, videoLibrary, videosDir } from "../lib/videoPosts.js";
-import { authUrl, channelFor, videoResource, youtubeId } from "../lib/youtube.js";
+import { authUrl, channelFor, matchUploads, videoResource, youtubeId } from "../lib/youtube.js";
 import type { TaskContext } from "./types.js";
 
 const LINKS_KEY = "youtube.links";
@@ -137,4 +137,31 @@ export async function captionsTask(payload: Record<string, unknown>, { log, task
   await api.uploadCaptions(access, videoId, await readFile(localFile(v.captionsUrl), "utf8"));
   await log.info(`Ondertitels gezet op YouTube: ${v.ytTitle ?? v.title}`, undefined, taskId);
   return { videoId };
+}
+
+/** Jarne, 5 Dec: the Brain checks the linked channels itself. Every library video that is online now (same YouTube title,
+ * on the channel of its business) is marked as posted, and its captions follow. Reads only; marking changes the library. */
+export async function syncPostedTask(_payload: Record<string, unknown>, { log, taskId }: TaskContext,
+  api: Pick<typeof ytApi, "refreshAccess" | "channelUploads"> = ytApi) {
+  const all = await links();
+  const secret = sealSecret();
+  if (!secret || !Object.keys(all).length) return { marked: 0, skipped: "geen gekoppeld kanaal" };
+  const lib = await videoLibrary();
+  const marked: { title: string; url: string }[] = [];
+  for (const [channelId, link] of Object.entries(all)) {
+    const mine = lib.filter((v) => channelFor(v.business, all) === channelId);
+    if (!mine.length) continue;
+    const access = await api.refreshAccess(openSealed(link.refresh, secret), config.youtube.clientId, config.youtube.clientSecret);
+    for (const m of matchUploads(mine, await api.channelUploads(access))) {
+      await markPosted(m.videoUrl, m.postedUrl);
+      const v = mine.find((x) => x.videoUrl === m.videoUrl)!;
+      marked.push({ title: v.ytTitle ?? v.title, url: m.postedUrl });
+      if (v.captionsUrl) await enqueue("marketing", "youtube_captions", { videoUrl: v.videoUrl }, { maxAttempts: 1 });
+    }
+  }
+  if (marked.length) {
+    await log.info(`Online gevonden op YouTube: ${marked.length} video('s): ${marked.map((m) => m.title).join("; ")}`, undefined, taskId);
+    await notify(`📺 Op je kanalen gevonden en als geplaatst gemarkeerd (${marked.length}):\n${marked.map((m) => `• ${m.title}`).join("\n")}\nOndertitels worden er automatisch bij gezet.`).catch(() => undefined);
+  }
+  return { marked: marked.length };
 }

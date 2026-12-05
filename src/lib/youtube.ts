@@ -50,3 +50,27 @@ export function youtubeId(url: string): string | null {
   const m = /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
   return m ? m[1] : null;
 }
+
+/** A title reduced to its words: lower case, without hashtags, punctuation or extra spaces (5 Dec, channel sync). */
+export function normTitle(t: string): string {
+  return t.toLowerCase().replace(/(\d)[,.](\d)/g, "$1$2").replace(/#\w+/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+/** Library videos that are on the channel now: unposted, with exactly one library video and one upload per title. */
+export function matchUploads(
+  library: { videoUrl: string; ytTitle?: string; postedUrl?: string }[],
+  uploads: { id: string; title: string }[],
+): { videoUrl: string; postedUrl: string; videoId: string }[] {
+  const count = new Map<string, number>();
+  for (const v of library) if (v.ytTitle) count.set(normTitle(v.ytTitle), (count.get(normTitle(v.ytTitle)) ?? 0) + 1);
+  const taken = new Set(library.map((v) => (v.postedUrl ? youtubeId(v.postedUrl) : null)).filter(Boolean));
+  const out: { videoUrl: string; postedUrl: string; videoId: string }[] = [];
+  for (const v of library) {
+    if (v.postedUrl || !v.ytTitle || count.get(normTitle(v.ytTitle)) !== 1) continue;
+    const up = uploads.filter((u) => normTitle(u.title) === normTitle(v.ytTitle!) && !taken.has(u.id));
+    if (up.length !== 1) continue;
+    taken.add(up[0].id);
+    out.push({ videoUrl: v.videoUrl, postedUrl: `https://www.youtube.com/watch?v=${up[0].id}`, videoId: up[0].id });
+  }
+  return out;
+}

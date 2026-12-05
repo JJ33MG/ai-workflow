@@ -64,3 +64,26 @@ export async function uploadCaptions(accessToken: string, videoId: string, srt: 
     throw new Error(`Ondertitels weigerden (HTTP ${res.status}): ${msg.slice(0, 160)}`);
   }
 }
+
+/** Every video on the linked channel (its uploads playlist), newest first: id and title. Up to 200. */
+export async function channelUploads(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<{ id: string; title: string }[]> {
+  const auth = { headers: { authorization: `Bearer ${accessToken}` } };
+  const ch = await fetchImpl("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true", auth);
+  const cj = (await ch.json().catch(() => ({}))) as { items?: { contentDetails?: { relatedPlaylists?: { uploads?: string } } }[] };
+  const playlist = cj.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  if (!ch.ok || !playlist) throw new Error(`Kon de uploads van het kanaal niet lezen (HTTP ${ch.status}).`);
+  const out: { id: string; title: string }[] = [];
+  let page = "";
+  for (let i = 0; i < 4; i++) {
+    const res = await fetchImpl(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${encodeURIComponent(playlist)}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`, auth);
+    const j = (await res.json().catch(() => ({}))) as { items?: { snippet?: { title?: string; resourceId?: { videoId?: string } } }[]; nextPageToken?: string };
+    if (!res.ok) throw new Error(`Kon de uploads van het kanaal niet lezen (HTTP ${res.status}).`);
+    for (const it of j.items ?? []) {
+      const id = it.snippet?.resourceId?.videoId;
+      if (id) out.push({ id, title: it.snippet?.title ?? "" });
+    }
+    if (!j.nextPageToken) break;
+    page = j.nextPageToken;
+  }
+  return out;
+}

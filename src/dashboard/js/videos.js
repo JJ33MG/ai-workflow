@@ -137,7 +137,13 @@ async function youtubePanel() {
           ? `Gekoppeld: ${yt.channels.map((c) => c.title).join(", ")}. Koppel elk kanaal één keer (telkens dat kanaal kiezen bij Google).`
           : "Nog geen kanaal gekoppeld. Klik hieronder, log in en kies het kanaal; daarna nog eens voor het andere kanaal.")
         : h("p", { class: "muted" }, "YOUTUBE_CLIENT_ID en YOUTUBE_CLIENT_SECRET staan nog niet in Railway."),
-      yt.configured ? h("div", { class: "vid-actions", id: "yt-link" }, linkBtn) : null);
+      yt.channels.length ? h("p", { class: "muted" }, "Wat je zelf op YouTube zet, vindt de Brain om de 6 uur vanzelf terug (op YouTube-titel): het wordt als geplaatst gemarkeerd en de ondertitels komen erbij.") : null,
+      yt.configured ? h("div", { class: "vid-actions", id: "yt-link" }, linkBtn,
+        yt.channels.length ? h("button", { class: "btn btn-sm", onclick: async (e) => {
+          const b = e.currentTarget;
+          b.disabled = true;
+          try { b.textContent = (await api("/api/videos/youtube/sync", { method: "POST" })).message; } catch (err) { b.textContent = err.message.slice(0, 120); }
+        } }, "Nu op de kanalen nakijken") : null) : null);
   } catch {
     return null;
   }
