@@ -300,3 +300,99 @@ export function annualFromConcept(raw: unknown): Record<number, number> {
 export function yearRows(rev: Record<number, number>, ni: Record<number, number>, n = 5): YearRow[] {
   return Object.keys(rev).map(Number).sort((a, b) => a - b).slice(-n).map((year) => ({ year, revenue: rev[year] ?? null, netIncome: ni[year] ?? null }));
 }
+
+// ---------- caveats (Jarne, 6 Dec: "het moet zeker alle kanttekeningen bevatten") ----------
+/** The latest full year of one company; null where the number is not reported. */
+export interface QualityInput {
+  revenue: number | null; netIncome: number | null; operatingIncome: number | null; operatingCashFlow: number | null;
+  /** Cash paid for acquisitions that year (positive). */
+  acquisitions: number | null;
+  goodwill: number | null; goodwillPrev: number | null; shares: number | null; sharesPrev: number | null;
+  /** A holding: gains on its stakes are its business. */
+  holding?: boolean;
+}
+export interface Quality {
+  risks: string[]; penalty: number; checked: string[]; unchecked: string[];
+  flags: { acquisitions: boolean; oneOff: boolean; cash: boolean; dilution: boolean };
+  operatingMargin: number | null;
+}
+
+const big = (x: number) => {
+  const a = Math.abs(x);
+  return a >= 1e9 ? `${(x / 1e9).toFixed(1).replace(".", ",")} mld` : a >= 1e6 ? `${Math.round(x / 1e6)} mln` : `${Math.round(x).toLocaleString("nl-NL")}`;
+};
+
+/** Four checks on the latest year: acquisitions, one-off profit, cash behind the profit, new shares. */
+export function qualityChecks(q: QualityInput): Quality {
+  const risks: string[] = [];
+  const checked: string[] = [];
+  const unchecked: string[] = [];
+  const flags = { acquisitions: false, oneOff: false, cash: false, dilution: false };
+  let penalty = 0;
+  const rev = q.revenue && q.revenue > 0 ? q.revenue : null;
+
+  // 1. Growth bought: cash paid for companies, or goodwill (the premium paid for them) jumping.
+  if (rev && (q.acquisitions != null || (q.goodwill != null && q.goodwillPrev != null))) {
+    checked.push("overnames");
+    const paid = q.acquisitions != null && q.acquisitions >= 0.1 * rev;
+    const gwUp = q.goodwill != null && q.goodwillPrev != null && q.goodwillPrev > 0 && q.goodwill / q.goodwillPrev - 1 >= 0.5 && q.goodwill - q.goodwillPrev >= 0.1 * rev;
+    if (paid || gwUp) {
+      flags.acquisitions = true; penalty += 10;
+      const parts = [paid ? `${big(q.acquisitions!)} betaald voor overnames (${Math.round((q.acquisitions! / rev) * 100)}% van de omzet)` : null,
+        gwUp ? `goodwill +${Math.round((q.goodwill! / q.goodwillPrev! - 1) * 100)}%` : null].filter(Boolean);
+      risks.push(`groei komt deels van overnames: ${parts.join(", ")}. Dat is gekochte omzet, geen eigen groei; kijk naar de groei zonder overnames`);
+    }
+  } else unchecked.push("overnames");
+
+  // 2. Profit from outside the business: net profit far above operating profit.
+  if (rev && q.netIncome != null && q.operatingIncome != null) {
+    checked.push("eenmalige winst");
+    if (q.netIncome > 0.05 * rev && (q.operatingIncome <= 0 || q.netIncome > 1.3 * q.operatingIncome)) {
+      flags.oneOff = true;
+      const nums = `nettowinst ${big(q.netIncome)} tegenover bedrijfswinst ${big(q.operatingIncome)}`;
+      if (q.holding) risks.push(`winst komt vooral uit beleggingen en belangen (${nums}); voor een holding is dat normaal, maar die winst schommelt met de beurs`);
+      else { penalty += 10; risks.push(`winst komt vooral van buiten de gewone zaak (${nums}): verkoop van belangen, herwaarderingen of andere eenmalige posten. De echte marge is lager`); }
+    }
+  } else unchecked.push("eenmalige winst");
+
+  // 3. Profit that does not arrive as cash.
+  if (q.netIncome != null && q.operatingCashFlow != null) {
+    checked.push("kasstroom");
+    const profit = q.operatingIncome != null && q.operatingIncome > 0 ? Math.min(q.netIncome, q.operatingIncome) : q.netIncome;
+    if (!q.holding && profit > 0 && q.operatingCashFlow < 0.5 * profit) {
+      flags.cash = true; penalty += 5;
+      risks.push(`winst komt maar deels binnen als geld: kasstroom ${big(q.operatingCashFlow)} tegenover winst ${big(profit)}`);
+    }
+  } else unchecked.push("kasstroom");
+
+  // 4. Many new shares: dilution, or an acquisition paid in shares.
+  if (q.shares != null && q.sharesPrev != null && q.sharesPrev > 0) {
+    checked.push("verwatering");
+    const up = q.shares / q.sharesPrev - 1;
+    if (up >= 0.1) { flags.dilution = true; penalty += 5; risks.push(`aantal aandelen +${Math.round(up * 100)}% in een jaar: verwatering of een overname betaald met aandelen; elk aandeel krijgt een kleiner stuk van de winst`); }
+  } else unchecked.push("verwatering");
+
+  const operatingMargin = rev && q.operatingIncome != null ? q.operatingIncome / rev : null;
+  return { risks, penalty, checked, unchecked, flags, operatingMargin };
+}
+
+/** The caveats applied to a pick: points off, risks added, and the reasons they undermine corrected. */
+export function applyQuality<T extends Scored>(p: T, q: Quality): T & { checks: { checked: string[]; unchecked: string[] } } {
+  let reasons = p.reasons.map((r) => (q.flags.acquisitions && r.startsWith("omzet groeit") ? `${r} (deels door overnames)` : r));
+  if (q.flags.oneOff && q.penalty > 0) {
+    reasons = reasons.filter((r) => !r.startsWith("winstgevend"));
+    if (q.operatingMargin != null && q.operatingMargin > 0) reasons.push(`bedrijfsmarge ${Math.round(q.operatingMargin * 100)}% (zonder eenmalige posten)`);
+  }
+  return { ...p, score: Math.max(0, p.score - q.penalty), reasons, risks: [...p.risks, ...q.risks], checks: { checked: q.checked, unchecked: q.unchecked } };
+}
+
+/** SEC instant concepts (goodwill, shares at year end): the value at the end of each calendar year ("CY2025Q4I"). */
+export function instantByYear(raw: unknown): Record<number, number> {
+  const out: Record<number, number> = {};
+  const units = (raw as { units?: Record<string, { val?: number; frame?: string }[]> } | null)?.units ?? {};
+  for (const rows of Object.values(units)) for (const r of rows) {
+    const m = typeof r.frame === "string" ? /^CY(\d{4})Q4I$/.exec(r.frame) : null;
+    if (m && typeof r.val === "number") out[Number(m[1])] = r.val;
+  }
+  return out;
+}

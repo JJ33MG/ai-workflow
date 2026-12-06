@@ -357,6 +357,11 @@ app.get("/api/aivis", requireAdmin, async (_req, res) => {
 app.get("/api/invest", requireAdmin, async (_req, res) => {
   res.json({ radar: await loadRadar(), book: await loadBook() });
 });
+// Run the weekly radar scan now (6 Dec: after the caveat checks were added).
+app.post("/api/invest/scan", requireAdmin, async (_req, res) => {
+  await enqueue("invest", "radar_scan", {}, { maxAttempts: 1 });
+  res.json({ message: "De radar scant nu opnieuw; over ongeveer een kwartier staat het resultaat op Telegram en in Beleggen." });
+});
 app.post("/api/invest/holdings", requireAdmin, async (req, res) => {
   const b = req.body as { ticker?: string; name?: string; valueEur?: number; core?: boolean };
   const ticker = String(b.ticker ?? "").trim().toUpperCase().slice(0, 20);

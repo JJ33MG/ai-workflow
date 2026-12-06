@@ -17,7 +17,8 @@ function pickRow(p, i) {
     p.explain ? h("p", {}, p.explain) : null,
     p.history ? h("div", { class: "inv-charts" }, priceChart(p.history.prices, p.history.currency), revenueChart(p.history.years, p.history.currency)) : null,
     p.reasons.length ? h("p", { class: "inv-ok" }, `✓ ${p.reasons.join(" · ")}`) : null,
-    p.risks.length ? h("p", { class: "inv-risk" }, `⚠ ${p.risks.join(" · ")}`) : null,
+    ...p.risks.map((r) => h("p", { class: "inv-risk" }, `⚠ ${r}`)),
+    p.checks ? h("p", { class: "muted" }, `Gecontroleerd: ${p.checks.checked.join(", ") || "niets"}${p.checks.unchecked.length ? ` · niet te controleren (cijfers ontbreken): ${p.checks.unchecked.join(", ")}` : ""}${p.risks.length ? "" : " · geen kanttekeningen gevonden"}`) : null,
     h("a", { href: `https://finance.yahoo.com/quote/${encodeURIComponent(p.symbol)}`, target: "_blank", rel: "noopener", class: "muted" }, "Koers en nieuws ↗"));
 }
 

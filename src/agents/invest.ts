@@ -12,6 +12,7 @@ import { askJson } from "../lib/claude.js";
 import {
   type Candidate, DEFAULT_PLAN, type Holding, type Plan, REVENUE_TAGS, type Scored,
   type History, annualFromConcept, annualFundamentals, cleanUniverse, fillQ4, filedQuarters, fundamentals, weekly, yearRows, momentum, planDeposit, prefilter, scoreCandidate,
+  applyQuality, instantByYear, qualityChecks,
 } from "../lib/radar.js";
 import { notify } from "../lib/telegram.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
@@ -75,7 +76,7 @@ async function explainPicks(picks: Pick[]): Promise<Map<string, string>> {
     maxTokens: 8000,
     system:
       "Je schrijft voor Jarne (Nederlands, eenvoudig) per bedrijf hoogstens 3 korte zinnen (samen onder 60 woorden): wat het bedrijf doet en waarom het nu op de radar staat, " +
-      "en 1 zin met het grootste risico. Gebruik alleen de gegeven cijfers en algemeen bekende feiten over wat het bedrijf doet; verzin geen " +
+      "en 1 zin met de belangrijkste kanttekening. Staat er een kanttekening over overnames, eenmalige winst, kasstroom of verwatering, noem die dan altijd. Gebruik alleen de gegeven cijfers en algemeen bekende feiten over wat het bedrijf doet; verzin geen " +
       "nieuws, koersdoelen of voorspellingen. Geen koopadvies: zeg nooit 'kopen' of 'verkopen'.",
     prompt: facts,
     schema: Explain,
@@ -162,20 +163,52 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
     const c = priced.find((x) => x.ticker === s.ticker)!;
     c.insiderBuysUsd = await insiderBuys(c.cik).catch(() => undefined);
   }
-  const usTop: Pick[] = first.map((s) => scoreCandidate(priced.find((x) => x.ticker === s.ticker)!)).sort((a, b) => b.score - a.score).slice(0, 15)
-    .map((s) => ({ ...s, symbol: s.ticker }));
+  // 3b. The caveats (6 Dec): acquisitions, one-off profit, cash behind the profit, new shares, from the latest full year.
+  const usChecked: Pick[] = [];
+  for (const s of first) {
+    const c = priced.find((x) => x.ticker === s.ticker)!;
+    const scored = scoreCandidate(c);
+    try {
+      const yr = Math.max(...Object.keys(annualRev.get(c.cik) ?? {}).map(Number), 0);
+      const concept = async (tag: string) => { const r = await secConcept(c.cik, tag).catch(() => null); await sleep(150); return r; };
+      const opi = annualFromConcept(await concept("OperatingIncomeLoss"));
+      const ocf = annualFromConcept(await concept("NetCashProvidedByUsedInOperatingActivities"));
+      const acq = annualFromConcept(await concept("PaymentsToAcquireBusinessesNetOfCashAcquired"));
+      const gw = instantByYear(await concept("Goodwill"));
+      const sh = annualFromConcept(await concept("WeightedAverageNumberOfDilutedSharesOutstanding"));
+      const y = yr || Math.max(...Object.keys(opi).map(Number), 0);
+      const q = qualityChecks({
+        revenue: annualRev.get(c.cik)?.[y] ?? null, netIncome: annualNi.get(c.cik)?.[y] ?? null, operatingIncome: opi[y] ?? null,
+        operatingCashFlow: ocf[y] ?? null, acquisitions: acq[y] ?? (Object.keys(acq).length ? 0 : null),
+        goodwill: gw[y] ?? null, goodwillPrev: gw[y - 1] ?? null, shares: sh[y] ?? null, sharesPrev: sh[y - 1] ?? null,
+      });
+      usChecked.push({ ...applyQuality(scored, q), symbol: s.ticker });
+    } catch (err) {
+      errors.push(`controle ${s.ticker}: ${(err as Error).message.slice(0, 80)}`);
+      usChecked.push({ ...scored, symbol: s.ticker, risks: [...scored.risks, "kanttekeningen konden niet gecontroleerd worden"] });
+    }
+  }
+  const usTop: Pick[] = usChecked.sort((a, b) => b.score - a.score).slice(0, 15);
   // 4. Europe: annual numbers and the trend from Yahoo.
   const eu: Pick[] = [];
   for (const e of EU_UNIVERSE) {
     try {
       const s = await yahooChart(e.symbol, "2y");
-      const fund = await yahooFundamentals(e.symbol, ["annualTotalRevenue", "annualNetIncome", "annualOrdinarySharesNumber"]).catch(() => ({} as Record<string, { value: number }[]>));
+      const fund = await yahooFundamentals(e.symbol, ["annualTotalRevenue", "annualNetIncome", "annualOrdinarySharesNumber", "annualOperatingIncome", "annualOperatingCashFlow", "annualGoodwill", "annualDilutedAverageShares", "annualPurchaseOfBusiness"]).catch(() => ({} as Record<string, { value: number }[]>));
       const f = annualFundamentals((fund.annualTotalRevenue ?? []).map((x) => x.value), (fund.annualNetIncome ?? []).map((x) => x.value));
       const m = s ? momentum(s) : null;
       const sh = fund.annualOrdinarySharesNumber?.at(-1)?.value;
       // Market value in the listing currency; revenue is in the reporting currency: only used when they agree (same order).
       const marketCap = sh && m ? sh * m.price : null;
-      const sc = scoreCandidate({ ticker: e.symbol, name: `${e.name} (${e.sector})`, region: "Europa", f, m, marketCap });
+      const last = (k: string, back = 0) => { const rows = fund[k] ?? []; return rows.length > back ? rows[rows.length - 1 - back].value : null; };
+      const buy = last("annualPurchaseOfBusiness");
+      const q = qualityChecks({
+        revenue: last("annualTotalRevenue"), netIncome: last("annualNetIncome"), operatingIncome: last("annualOperatingIncome"),
+        operatingCashFlow: last("annualOperatingCashFlow"), acquisitions: buy == null ? null : Math.abs(buy),
+        goodwill: last("annualGoodwill"), goodwillPrev: last("annualGoodwill", 1), shares: last("annualDilutedAverageShares"), sharesPrev: last("annualDilutedAverageShares", 1),
+        holding: /holding/i.test(e.sector),
+      });
+      const sc = applyQuality(scoreCandidate({ ticker: e.symbol, name: `${e.name} (${e.sector})`, region: "Europa", f, m, marketCap }), q);
       eu.push({ ...sc, symbol: e.symbol, ...(f ? {} : { risks: [...sc.risks, "geen jaarcijfers gevonden: alleen de koers telt"] }) });
     } catch (err) {
       errors.push(`${e.symbol}: ${(err as Error).message.slice(0, 80)}`);
@@ -218,7 +251,7 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
   for (const p of [...usTop, ...euTop]) p.explain = explained.get(p.symbol);
   const radar: Radar = { at: now.toISOString(), us: usTop, eu: euTop, scanned: { us: us.length, usPriced: priced.length, eu: eu.length }, errors: errors.slice(0, 20) };
   await setSetting(RADAR_KEY, radar);
-  const line = (p: Pick, i: number) => `${i + 1}. ${p.name.slice(0, 40)} (${p.symbol}) · score ${p.score}\n   ${p.reasons.slice(0, 2).join("; ")}${p.risks[0] ? `\n   risico: ${p.risks[0]}` : ""}`;
+  const line = (p: Pick, i: number) => `${i + 1}. ${p.name.slice(0, 40)} (${p.symbol}) · score ${p.score}\n   ${p.reasons.slice(0, 2).join("; ")}${p.risks.length ? `\n   ⚠️ ${p.risks.join("\n   ⚠️ ")}` : "\n   ✓ geen kanttekeningen gevonden"}`;
   const msg = `📡 Beleggingsradar van deze week\n${radar.scanned.us} groeiende Amerikaanse bedrijven bekeken (${radar.scanned.usPriced} met koers) en ${radar.scanned.eu} Europese.\n\n🇺🇸 Top 5\n${usTop.slice(0, 5).map(line).join("\n")}\n\n🇪🇺 Top 5\n${euTop.slice(0, 5).map(line).join("\n")}\n\nAlles en de uitleg: dashboard → Beleggen. Geen advies: jij beslist.`;
   await notify(msg).catch(() => undefined);
   await log.info(`Beleggingsradar: ${us.length} VS-groeiers, ${priced.length} met koers, ${eu.length} Europees; top VS ${usTop.slice(0, 3).map((p) => p.symbol).join(", ")}; top EU ${euTop.slice(0, 3).map((p) => p.symbol).join(", ")}${errors.length ? `; problemen: ${errors.slice(0, 3).join(" · ")}` : ""}`, undefined, taskId);
