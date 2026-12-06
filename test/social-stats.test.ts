@@ -45,6 +45,19 @@ describe("Instagram", () => {
 });
 
 describe("Facebook", () => {
+  it("uses Meta's newer media-views metric for reach when it is there", async () => {
+    const f = graph({
+      "/P1": { followers_count: 40 },
+      "/P1/posts": { data: [{ id: "P1_9", message: "m" }] },
+      "/P1_9/insights": (u: URL) => (u.searchParams.get("metric") === "post_total_media_view_unique"
+        ? { data: [{ name: "post_total_media_view_unique", values: [{ value: 77 }] }] }
+        : Response.json({ error: { message: "deprecated" } }, { status: 400 })),
+    });
+    const p = await ms.facebookStats(conn, f);
+    expect(p.posts[0].reach).toBe(77);
+    expect(p.insights).toBe(true);
+  });
+
   it("reads the Page's followers and each post's reactions, comments, shares and reach", async () => {
     const f = graph({
       "/P1": { followers_count: 40, fan_count: 38, name: "RoamGem" },

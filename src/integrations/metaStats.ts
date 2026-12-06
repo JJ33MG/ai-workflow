@@ -53,12 +53,18 @@ export async function facebookStats(c: MetaConnection, f: typeof fetch = fetch):
   let any = false;
   const posts: SocialPost[] = [];
   for (const p of list.data ?? []) {
-    const ins = await insights(p.id, "post_impressions_unique", c.pageToken, f);
-    if (ins) any = true;
+    // Meta replaced the impressions metrics with "media views" (Nov 2025): try the new one first, then the old.
+    let ins = await insights(p.id, "post_total_media_view_unique", c.pageToken, f);
+    let reach = ins ? metric(ins, "post_total_media_view_unique") : null;
+    if (reach == null) {
+      ins = await insights(p.id, "post_impressions_unique", c.pageToken, f);
+      reach = ins ? metric(ins, "post_impressions_unique") : null;
+    }
+    if (reach != null) any = true;
     posts.push({
       id: p.id, title: firstLine(p.message ?? ""), kind: "Post", url: p.permalink_url ?? "", at: p.created_time ?? "", thumb: p.full_picture ?? "",
       likes: p.reactions?.summary?.total_count ?? 0, comments: p.comments?.summary?.total_count ?? 0, shares: p.shares?.count ?? 0,
-      views: null, reach: ins ? metric(ins, "post_impressions_unique") : null,
+      views: null, reach,
     });
   }
   return { followers: page.followers_count ?? page.fan_count ?? 0, posts, insights: any };
