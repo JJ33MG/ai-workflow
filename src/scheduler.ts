@@ -50,6 +50,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "23 */6 * * *", agentId: "marketing", type: "youtube_sync", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "41 */6 * * *", agentId: "marketing", type: "youtube_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
+  { cron: "47 */6 * * *", agentId: "marketing", type: "social_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },
   // meta_posts sends each post to Jarne on Telegram (photo, captions, platforms); it goes online only after his Approve.

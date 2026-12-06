@@ -1,4 +1,4 @@
-// YouTube statistics (Jarne, 6 Dec): per linked channel its subscribers and totals, and per video its views, likes and
+// Statistics per video (Jarne, 6 Dec): YouTube, Instagram and Facebook. Per linked channel its subscribers and totals, and per video its views, likes and
 // comments, with the views gained in the last day and week. Read-only; the Brain fetches them every 6 hours.
 import { ago, api, empty, fill, h, kpi, table, toast } from "./core.js";
 
@@ -53,6 +53,41 @@ function channelPanel(c) {
       : empty("Nog geen video's op dit kanaal."));
 }
 
+// ---------- Instagram and Facebook (6 Dec) ----------
+const PAGE_BIZ = { routify: "RoamGem", "etsy-pod": "Etsy-winkel" };
+function socialRow(p, withShares) {
+  return h("tr", {},
+    h("td", {}, p.thumb ? h("img", { class: "yt-thumb", src: p.thumb, alt: "", loading: "lazy" }) : null),
+    h("td", {}, p.url ? h("a", { href: p.url, target: "_blank", rel: "noopener" }, p.title || "(zonder tekst)") : (p.title || "(zonder tekst)"),
+      h("div", { class: "muted" }, `${p.kind} · ${date(p.at)}`)),
+    h("td", { class: "num" }, n(p.views ?? p.reach)),
+    h("td", { class: "num" }, plus(p.day)),
+    h("td", { class: "num" }, plus(p.week)),
+    h("td", { class: "num" }, n(p.likes)),
+    h("td", { class: "num" }, n(p.comments)),
+    withShares ? h("td", { class: "num" }, n(p.shares)) : null);
+}
+function socialBlock(label, a, withShares) {
+  if (!a) return null;
+  if (a.error) return h("div", {}, h("h3", {}, label), h("p", { class: "muted" }, `Kon de cijfers niet ophalen: ${a.error}`));
+  const posts = a.posts ?? [];
+  const sortedPosts = [...posts];
+  if (sort === "views") sortedPosts.sort((x, y) => (y.views ?? y.reach ?? 0) - (x.views ?? x.reach ?? 0));
+  else if (sort === "day") sortedPosts.sort((x, y) => (y.day ?? -1) - (x.day ?? -1));
+  const headers = ["", "Post", withShares ? "Bereik" : "Weergaven", "24 u", "7 dagen", withShares ? "Reacties (emoji)" : "Likes", "Commentaren"];
+  if (withShares) headers.push("Gedeeld");
+  return h("div", {},
+    h("h3", {}, `${label} · ${n(a.followers)} volgers`),
+    a.insights ? null : h("p", { class: "muted" }, "Weergaven en bereik nog onbekend: daarvoor moet de pagina één keer opnieuw gekoppeld worden (extra toestemming 'insights')."),
+    posts.length ? table(headers, sortedPosts.map((p) => socialRow(p, withShares))) : empty("Nog geen posts."));
+}
+function pagePanel(p) {
+  return h("div", { class: "panel" },
+    h("h2", { class: "flush" }, `${PAGE_BIZ[p.business] ?? p.page}: Instagram en Facebook`),
+    socialBlock(p.instagram ? `Instagram @${p.instagram.username}` : "Instagram", p.instagram, false),
+    socialBlock(`Facebook-pagina ${p.page}`, p.facebook, true));
+}
+
 function draw() {
   const head = h("div", { class: "panel" },
     h("p", { class: "flush" },
@@ -62,7 +97,10 @@ function draw() {
       ...Object.entries(SORTS).map(([k, label]) => h("button", { class: `btn btn-sm ${k === sort ? "btn-primary" : ""}`, onclick: () => { sort = k; draw(); } }, label)),
       h("button", { class: "btn btn-sm", onclick: (e) => refresh(e.currentTarget) }, "↻ Nu ophalen")));
   const channels = data?.channels ?? [];
-  fill("youtube-body", head, ...(channels.length ? channels.map(channelPanel) : [empty("Nog geen gekoppeld kanaal of nog geen cijfers. Klik op 'Nu ophalen'.")]));
+  const pages = data?.social?.pages ?? [];
+  fill("youtube-body", head,
+    ...(channels.length ? channels.map(channelPanel) : [empty("Nog geen gekoppeld YouTube-kanaal of nog geen cijfers. Klik op 'Nu ophalen'.")]),
+    ...pages.map(pagePanel));
 }
 
 async function refresh(btn) {

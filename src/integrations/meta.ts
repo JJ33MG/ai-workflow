@@ -12,6 +12,9 @@ const SCOPES = [
   "instagram_basic",
   "instagram_content_publish",
   "business_management",
+  // 6 Dec: views and reach for the dashboard's statistics (read-only).
+  "instagram_manage_insights",
+  "read_insights",
 ];
 const CONNECTION_KEY = "meta.connection";
 const PENDING_KEY = "meta.oauth.pending";
@@ -44,7 +47,9 @@ const redirectUri = () => `${config.publicUrl}/auth/meta/callback`;
 
 export async function buildAuthUrl(business = SHOP): Promise<string> {
   const state = randomBytes(16).toString("hex");
-  await setSetting(PENDING_KEY, { state, business });
+  const open = ((await getSetting<{ state: string; business?: string }[] | { state: string; business?: string }>(PENDING_KEY)) ?? []);
+  const list = (Array.isArray(open) ? open : [open]).filter((p) => p.business !== business).slice(-4);
+  await setSetting(PENDING_KEY, [...list, { state, business }]);
   const params = new URLSearchParams({
     client_id: config.meta.appId,
     redirect_uri: redirectUri(),
@@ -87,8 +92,10 @@ export function pickPage(pages: PageInfo[], wanted = config.meta.pageId, shopNam
 }
 
 export async function handleCallback(code: string, state: string): Promise<MetaConnection> {
-  const pending = await getSetting<{ state: string; business?: string }>(PENDING_KEY);
-  if (!pending || pending.state !== state) throw new Error("OAuth state mismatch; start again");
+  const stored = (await getSetting<{ state: string; business?: string }[] | { state: string; business?: string }>(PENDING_KEY)) ?? [];
+  const all = Array.isArray(stored) ? stored : [stored];
+  const pending = all.find((p) => p.state === state);
+  if (!pending) throw new Error("OAuth state mismatch; start again");
   const business = pending.business ?? SHOP;
   const shop = business === SHOP;
   // A new connection replaces the old one entirely: if this attempt fails, nothing posts to an old Page.
@@ -124,7 +131,7 @@ export async function handleCallback(code: string, state: string): Promise<MetaC
   }
   const connection: MetaConnection = { pageId: page.id, pageName: page.name, pageToken: page.access_token, instagramId, instagramUsername };
   await setSetting(connectionKey(business), connection);
-  await setSetting(PENDING_KEY, null);
+  await setSetting(PENDING_KEY, all.filter((p) => p.state !== state));
   return connection;
 }
 

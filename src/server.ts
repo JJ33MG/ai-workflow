@@ -20,6 +20,7 @@ import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { finishLink, linkedChannels, requestUpload, startLink } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
+import { SOCIAL_KEY } from "./lib/socialStats.js";
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
 import * as etsy from "./integrations/etsy.js";
@@ -322,10 +323,11 @@ app.post("/api/stock/music", requireAdmin, async (req, res) => {
 });
 // YouTube statistics per channel and per video (6 Dec): fetched every 6 hours; "refresh" fetches them now.
 app.get("/api/youtube/stats", requireAdmin, async (_req, res) => {
-  res.json((await getSetting(STATS_KEY)) ?? { at: null, channels: [] });
+  res.json({ ...((await getSetting<object>(STATS_KEY)) ?? { at: null, channels: [] }), social: (await getSetting(SOCIAL_KEY)) ?? { at: null, pages: [] } });
 });
 app.post("/api/youtube/stats/refresh", requireAdmin, async (_req, res) => {
   await enqueue("marketing", "youtube_stats", {}, { maxAttempts: 1 });
+  await enqueue("marketing", "social_stats", {}, { maxAttempts: 1 });
   res.json({ message: "Ik haal de cijfers nu op; over een minuutje staan ze er." });
 });
 // Look on the linked channels now for videos that are already online (5 Dec); also runs every 6 hours.
