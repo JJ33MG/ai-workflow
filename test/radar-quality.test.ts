@@ -2,7 +2,7 @@
 // instead of the business, profit that never arrives as cash, and many new shares are checked for each pick, named
 // as risks, and cost points. What could not be checked is said too.
 import { describe, expect, it } from "vitest";
-import { applyQuality, instantByYear, qualityChecks } from "../src/lib/radar.js";
+import { applyQuality, instantByYear, latestVsYearAgo, qualityChecks } from "../src/lib/radar.js";
 
 const base = { revenue: 10_000, netIncome: 1_000, operatingIncome: 1_200, operatingCashFlow: 1_300, acquisitions: 0, goodwill: 2_000, goodwillPrev: 1_900, shares: 100, sharesPrev: 99 };
 
@@ -67,5 +67,15 @@ describe("SEC instants", () => {
   it("takes the year-end value of an instant concept (goodwill)", () => {
     const raw = { units: { USD: [{ val: 5, frame: "CY2024Q4I" }, { val: 9, frame: "CY2025Q4I" }, { val: 7, frame: "CY2025Q2I" }] } };
     expect(instantByYear(raw)).toEqual({ 2024: 5, 2025: 9 });
+  });
+});
+
+describe("the latest quarter against a year earlier", () => {
+  it("catches a merger after the last full year: goodwill and shares now against the same quarter a year ago", () => {
+    const gw = { units: { USD: [{ val: 400, frame: "CY2025Q3I" }, { val: 420, frame: "CY2025Q4I" }, { val: 9000, frame: "CY2026Q3I" }, { val: 410, frame: "CY2026Q1I" }] } };
+    expect(latestVsYearAgo(gw)).toEqual({ now: 9000, prev: 400 });
+    const sh = { units: { shares: [{ val: 59, frame: "CY2025Q3" }, { val: 95, frame: "CY2026Q3" }, { val: 60, frame: "CY2025" }] } };
+    expect(latestVsYearAgo(sh)).toEqual({ now: 95, prev: 59 });
+    expect(latestVsYearAgo({ units: { USD: [{ val: 1, frame: "CY2026Q3I" }] } })).toBeNull();
   });
 });

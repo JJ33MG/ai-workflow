@@ -12,7 +12,7 @@ import { askJson } from "../lib/claude.js";
 import {
   type Candidate, DEFAULT_PLAN, type Holding, type Plan, REVENUE_TAGS, type Scored,
   type History, annualFromConcept, annualFundamentals, cleanUniverse, fillQ4, filedQuarters, fundamentals, weekly, yearRows, momentum, planDeposit, prefilter, scoreCandidate,
-  applyQuality, instantByYear, qualityChecks,
+  applyQuality, instantByYear, latestVsYearAgo, qualityChecks,
 } from "../lib/radar.js";
 import { notify } from "../lib/telegram.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
@@ -174,13 +174,19 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
       const opi = annualFromConcept(await concept("OperatingIncomeLoss"));
       const ocf = annualFromConcept(await concept("NetCashProvidedByUsedInOperatingActivities"));
       const acq = annualFromConcept(await concept("PaymentsToAcquireBusinessesNetOfCashAcquired"));
-      const gw = instantByYear(await concept("Goodwill"));
-      const sh = annualFromConcept(await concept("WeightedAverageNumberOfDilutedSharesOutstanding"));
+      const gwRaw = await concept("Goodwill");
+      const shRaw = await concept("WeightedAverageNumberOfDilutedSharesOutstanding");
+      const gw = instantByYear(gwRaw);
+      const sh = annualFromConcept(shRaw);
+      // A merger after the last full year shows in the newest quarter: that comparison wins when it is there.
+      const gwQ = latestVsYearAgo(gwRaw);
+      const shQ = latestVsYearAgo(shRaw);
       const y = yr || Math.max(...Object.keys(opi).map(Number), 0);
       const q = qualityChecks({
         revenue: annualRev.get(c.cik)?.[y] ?? null, netIncome: annualNi.get(c.cik)?.[y] ?? null, operatingIncome: opi[y] ?? null,
         operatingCashFlow: ocf[y] ?? null, acquisitions: acq[y] ?? (Object.keys(acq).length ? 0 : null),
-        goodwill: gw[y] ?? null, goodwillPrev: gw[y - 1] ?? null, shares: sh[y] ?? null, sharesPrev: sh[y - 1] ?? null,
+        goodwill: gwQ?.now ?? gw[y] ?? null, goodwillPrev: gwQ?.prev ?? gw[y - 1] ?? null,
+        shares: shQ?.now ?? sh[y] ?? null, sharesPrev: shQ?.prev ?? sh[y - 1] ?? null,
       });
       usChecked.push({ ...applyQuality(scored, q), symbol: s.ticker });
     } catch (err) {
@@ -194,7 +200,7 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
   for (const e of EU_UNIVERSE) {
     try {
       const s = await yahooChart(e.symbol, "2y");
-      const fund = await yahooFundamentals(e.symbol, ["annualTotalRevenue", "annualNetIncome", "annualOrdinarySharesNumber", "annualOperatingIncome", "annualOperatingCashFlow", "annualGoodwill", "annualDilutedAverageShares", "annualPurchaseOfBusiness"]).catch(() => ({} as Record<string, { value: number }[]>));
+      const fund = await yahooFundamentals(e.symbol, ["annualTotalRevenue", "annualNetIncome", "annualOrdinarySharesNumber", "annualOperatingIncome", "annualOperatingCashFlow", "annualGoodwill", "annualDilutedAverageShares", "annualPurchaseOfBusiness", "quarterlyGoodwill", "quarterlyDilutedAverageShares"]).catch(() => ({} as Record<string, { value: number }[]>));
       const f = annualFundamentals((fund.annualTotalRevenue ?? []).map((x) => x.value), (fund.annualNetIncome ?? []).map((x) => x.value));
       const m = s ? momentum(s) : null;
       const sh = fund.annualOrdinarySharesNumber?.at(-1)?.value;
@@ -205,7 +211,11 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
       const q = qualityChecks({
         revenue: last("annualTotalRevenue"), netIncome: last("annualNetIncome"), operatingIncome: last("annualOperatingIncome"),
         operatingCashFlow: last("annualOperatingCashFlow"), acquisitions: buy == null ? null : Math.abs(buy),
-        goodwill: last("annualGoodwill"), goodwillPrev: last("annualGoodwill", 1), shares: last("annualDilutedAverageShares"), sharesPrev: last("annualDilutedAverageShares", 1),
+        // The newest quarter against the same quarter a year earlier wins (a merger after the last full year), else the years.
+        goodwill: (last("quarterlyGoodwill", 4) != null ? last("quarterlyGoodwill") : null) ?? last("annualGoodwill"),
+        goodwillPrev: last("quarterlyGoodwill", 4) ?? last("annualGoodwill", 1),
+        shares: (last("quarterlyDilutedAverageShares", 4) != null ? last("quarterlyDilutedAverageShares") : null) ?? last("annualDilutedAverageShares"),
+        sharesPrev: last("quarterlyDilutedAverageShares", 4) ?? last("annualDilutedAverageShares", 1),
         holding: /holding/i.test(e.sector),
       });
       const sc = applyQuality(scoreCandidate({ ticker: e.symbol, name: `${e.name} (${e.sector})`, region: "Europa", f, m, marketCap }), q);

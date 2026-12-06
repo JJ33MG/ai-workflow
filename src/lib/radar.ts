@@ -396,3 +396,17 @@ export function instantByYear(raw: unknown): Record<number, number> {
   }
   return out;
 }
+
+/** The newest quarter of a concept (instant "CY2026Q3I" or quarter "CY2026Q3") against the same quarter a year earlier. */
+export function latestVsYearAgo(raw: unknown): { now: number; prev: number } | null {
+  const units = (raw as { units?: Record<string, { val?: number; frame?: string }[]> } | null)?.units ?? {};
+  const byQ = new Map<number, number>(); // year*4 + quarter → value
+  for (const rows of Object.values(units)) for (const r of rows) {
+    const m = typeof r.frame === "string" ? /^CY(\d{4})Q([1-4])I?$/.exec(r.frame) : null;
+    if (m && typeof r.val === "number") byQ.set(Number(m[1]) * 4 + Number(m[2]), r.val);
+  }
+  if (!byQ.size) return null;
+  const last = Math.max(...byQ.keys());
+  const prev = byQ.get(last - 4);
+  return prev == null ? null : { now: byQ.get(last)!, prev };
+}
