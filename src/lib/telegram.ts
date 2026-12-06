@@ -16,6 +16,8 @@ async function call<T>(method: string, body: Record<string, unknown>): Promise<T
 }
 
 export type Button = { text: string; callback_data: string };
+/** A button that opens a link (6 Dec: the clip, and the page to submit it). */
+export type UrlButton = { text: string; url: string };
 
 /** Approve and reject under every approval; publications also get "approve all" (money decisions never do). */
 export function approvalButtons(id: string, kind: string): Button[][] {
@@ -33,7 +35,7 @@ export function parseButton(data: string | undefined): { command: ButtonCommand;
 }
 
 /** Sends to Jarne's chat, optionally with buttons under the (last) message. Without a bot token it prints to stdout. */
-export async function notify(text: string, buttons?: Button[][]): Promise<void> {
+export async function notify(text: string, buttons?: (Button | UrlButton)[][]): Promise<void> {
   if (!isTelegramConfigured()) {
     console.log(`[telegram:not-configured]\n${text}`);
     return;

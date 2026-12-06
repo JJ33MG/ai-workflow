@@ -1,6 +1,7 @@
 import { toEurCents } from "./lib/money.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { clipsDir, fetchSource, listDriveFolder } from "./lib/clipSource.js";
+import { type Campaign, loadCampaigns, saveCampaigns } from "./lib/clipping.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -368,6 +369,23 @@ app.post("/api/clips/fetch", requireAdmin, async (req, res) => {
 app.post("/api/clips/post", requireAdmin, async (req, res) => {
   try { await postClip(String((req.body as { videoUrl?: string }).videoUrl ?? "")); res.json({ message: "De clip gaat nu naar clipzss." }); }
   catch (err) { res.status(400).json({ error: (err as Error).message }); }
+});
+// The campaigns the clipping agent works for (6 Dec): list, add or update one (by id), and make one clip now.
+app.get("/api/clips/campaigns", requireAdmin, async (_req, res) => { res.json(await loadCampaigns()); });
+app.post("/api/clips/campaigns", requireAdmin, async (req, res) => {
+  const c = req.body as Campaign;
+  if (!c?.id || !c.name || !c.url || !Array.isArray(c.footage)) { res.status(400).json({ error: "id, name, url en footage zijn verplicht" }); return; }
+  const list = (await loadCampaigns()).filter((x) => x.id !== c.id);
+  await saveCampaigns([...list, c]);
+  res.json({ campaigns: list.length + 1 });
+});
+app.post("/api/clips/make", requireAdmin, async (_req, res) => {
+  await enqueue("clipping", "clip_make", {}, { maxAttempts: 1 });
+  res.json({ message: "Er wordt nu een clip gemaakt." });
+});
+app.post("/api/clips/digest", requireAdmin, async (_req, res) => {
+  await enqueue("clipping", "clip_digest", {}, { maxAttempts: 1 });
+  res.json({ message: "Het dagbericht gaat nu naar Telegram." });
 });
 app.get("/api/clips/folder", requireAdmin, async (req, res) => {
   try { res.json(await listDriveFolder(String(req.query.url ?? ""))); } catch (err) { res.status(400).json({ error: (err as Error).message }); }

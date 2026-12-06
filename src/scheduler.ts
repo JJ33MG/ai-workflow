@@ -49,6 +49,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   // AI visibility (2 Dec): before the Monday review, so the review can use it.
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "23 */6 * * *", agentId: "marketing", type: "youtube_sync", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
+  // Clipping (6 Dec): one clip every 2 hours in US daytime (15:00-03:00 Prague), capped by CLIP_POSTS_PER_DAY; the digest at 09:00.
+  { cron: "11 15,17,19,21,23,1,3 * * *", agentId: "clipping", type: "clip_make", label: "Om de 2 uur, 15:00-03:00", staleAfterMin: 26 * 60 },
+  { cron: "0 9 * * *", agentId: "clipping", type: "clip_digest", label: "Dagelijks om 09:00", staleAfterMin: 26 * 60 },
   { cron: "41 */6 * * *", agentId: "marketing", type: "youtube_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "47 */6 * * *", agentId: "marketing", type: "social_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
