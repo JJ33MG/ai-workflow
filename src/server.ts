@@ -1,7 +1,7 @@
 import { toEurCents } from "./lib/money.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { clipsDir, fetchSource, listDriveFolder } from "./lib/clipSource.js";
-import { type Campaign, loadCampaigns, saveCampaigns } from "./lib/clipping.js";
+import { type Campaign, loadCampaigns, loadPosted, saveCampaigns, savePosted } from "./lib/clipping.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -382,6 +382,15 @@ app.post("/api/clips/campaigns", requireAdmin, async (req, res) => {
 app.post("/api/clips/make", requireAdmin, async (_req, res) => {
   await enqueue("clipping", "clip_make", {}, { maxAttempts: 1 });
   res.json({ message: "Er wordt nu een clip gemaakt." });
+});
+// A clip made by hand (6 Dec: the first two) joins the list for the daily message.
+app.post("/api/clips/posted", requireAdmin, async (req, res) => {
+  const b = req.body as { campaignId?: string; videoUrl?: string; title?: string };
+  if (!b.campaignId || !b.videoUrl) { res.status(400).json({ error: "campaignId en videoUrl zijn verplicht" }); return; }
+  const posted = await loadPosted();
+  if (!posted.some((p) => p.videoUrl === b.videoUrl)) posted.push({ campaignId: b.campaignId, videoUrl: b.videoUrl, postedUrl: null, at: new Date().toISOString(), title: String(b.title ?? "") });
+  await savePosted(posted);
+  res.json({ clips: posted.length });
 });
 app.post("/api/clips/digest", requireAdmin, async (_req, res) => {
   await enqueue("clipping", "clip_digest", {}, { maxAttempts: 1 });
