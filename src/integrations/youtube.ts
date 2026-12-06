@@ -87,3 +87,42 @@ export async function channelUploads(accessToken: string, fetchImpl: typeof fetc
   }
   return out;
 }
+
+// ---------- Statistics (6 Dec): read-only, for the dashboard ----------
+export interface VideoStat { id: string; title: string; publishedAt: string; privacy: string; seconds: number; views: number; likes: number; comments: number; thumb: string }
+
+/** ISO 8601 duration (PT1H2M3S) in seconds. */
+export function isoSeconds(d: string): number {
+  const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d ?? "") ?? [];
+  return (+(m[1] ?? 0)) * 86400 + (+(m[2] ?? 0)) * 3600 + (+(m[3] ?? 0)) * 60 + (+(m[4] ?? 0));
+}
+
+/** Views, likes and comments of these videos (also private ones, with the owner's token), 50 per call. */
+export async function videoStats(accessToken: string, ids: string[], fetchImpl: typeof fetch = fetch): Promise<VideoStat[]> {
+  const out: VideoStat[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const part = ids.slice(i, i + 50);
+    const res = await fetchImpl(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,contentDetails&maxResults=50&id=${part.map(encodeURIComponent).join(",")}`,
+      { headers: { authorization: `Bearer ${accessToken}` } });
+    const j = (await res.json().catch(() => ({}))) as { items?: { id: string; snippet?: { title?: string; publishedAt?: string; thumbnails?: Record<string, { url?: string }> }; statistics?: Record<string, string>; status?: { privacyStatus?: string }; contentDetails?: { duration?: string } }[] };
+    if (!res.ok) throw new Error(`Kon de cijfers van de video's niet lezen (HTTP ${res.status}).`);
+    for (const it of j.items ?? []) {
+      const th = it.snippet?.thumbnails ?? {};
+      out.push({
+        id: it.id, title: it.snippet?.title ?? "", publishedAt: it.snippet?.publishedAt ?? "", privacy: it.status?.privacyStatus ?? "unknown",
+        seconds: isoSeconds(it.contentDetails?.duration ?? ""), views: +(it.statistics?.viewCount ?? 0), likes: +(it.statistics?.likeCount ?? 0),
+        comments: +(it.statistics?.commentCount ?? 0), thumb: (th.medium ?? th.default ?? th.high)?.url ?? "",
+      });
+    }
+  }
+  return out;
+}
+
+/** The linked channel's subscribers, total views and number of videos. */
+export async function channelStats(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<{ subscribers: number; views: number; videos: number }> {
+  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true", { headers: { authorization: `Bearer ${accessToken}` } });
+  const j = (await res.json().catch(() => ({}))) as { items?: { statistics?: Record<string, string> }[] };
+  const s = j.items?.[0]?.statistics;
+  if (!res.ok || !s) throw new Error(`Kon de cijfers van het kanaal niet lezen (HTTP ${res.status}).`);
+  return { subscribers: +(s.subscriberCount ?? 0), views: +(s.viewCount ?? 0), videos: +(s.videoCount ?? 0) };
+}

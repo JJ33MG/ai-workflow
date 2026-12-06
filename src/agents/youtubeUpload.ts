@@ -13,7 +13,8 @@ import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
 import { markPosted, videoLibrary, videosDir } from "../lib/videoPosts.js";
-import { authUrl, channelFor, matchUploads, videoResource, youtubeId } from "../lib/youtube.js";
+import { authUrl, businessForChannel, channelFor, matchUploads, videoResource, youtubeId } from "../lib/youtube.js";
+import { growth, HISTORY_KEY, remember, STATS_KEY, type History } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
 
 const LINKS_KEY = "youtube.links";
@@ -164,4 +165,36 @@ export async function syncPostedTask(_payload: Record<string, unknown>, { log, t
     await notify(`📺 Op je kanalen gevonden en als geplaatst gemarkeerd (${marked.length}):\n${marked.map((m) => `• ${m.title}`).join("\n")}\nOndertitels worden er automatisch bij gezet.`).catch(() => undefined);
   }
   return { marked: marked.length };
+}
+
+/** Jarne, 6 Dec: the statistics of every linked channel and each of its videos, for the dashboard. Reads only. */
+export async function statsTask(_payload: Record<string, unknown>, { log, taskId }: TaskContext,
+  api: Pick<typeof ytApi, "refreshAccess" | "channelStats" | "channelUploads" | "videoStats"> = ytApi, now = new Date()) {
+  const all = await links();
+  const secret = sealSecret();
+  if (!secret || !Object.keys(all).length) return { skipped: "geen gekoppeld kanaal" };
+  const today = now.toISOString().slice(0, 10);
+  let history = (await getSetting<History>(HISTORY_KEY)) ?? {};
+  const channels = [];
+  for (const [id, link] of Object.entries(all)) {
+    const base = { id, title: link.title, business: businessForChannel(link.title) };
+    try {
+      const access = await api.refreshAccess(openSealed(link.refresh, secret), config.youtube.clientId, config.youtube.clientSecret);
+      const ch = await api.channelStats(access);
+      const uploads = await api.channelUploads(access);
+      const vids = await api.videoStats(access, uploads.map((u) => u.id));
+      const views = Object.fromEntries(vids.map((v) => [v.id, v.views]));
+      const g = growth(history, today, views);
+      history = remember(history, today, views);
+      const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week }))
+        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+      channels.push({ ...base, ...ch, list });
+    } catch (err) {
+      channels.push({ ...base, error: (err as Error).message, list: [] });
+    }
+  }
+  await setSetting(HISTORY_KEY, history);
+  await setSetting(STATS_KEY, { at: now.toISOString(), channels });
+  await log.info(`YouTube-cijfers bijgewerkt: ${channels.map((c) => c.title).join(", ")}`, undefined, taskId);
+  return { channels: channels.length };
 }

@@ -2241,3 +2241,6 @@ h1 {
 .dec-meaning { margin: 0; padding-left: 18px; color: var(--text-2); }
 .dec-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .dec-actions .btn { min-width: 120px; padding: 12px 20px; font-size: 1rem; font-weight: 600; }
+
+/* YouTube statistics (6 Dec) */
+.yt-thumb { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; display: block; }

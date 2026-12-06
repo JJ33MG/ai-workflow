@@ -13,6 +13,7 @@ import { renderPlan } from "./js/plan.js";
 import { renderRoutify } from "./js/routify.js";
 import { renderCopyTrade } from "./js/copytrade.js";
 import { renderVideos } from "./js/videos.js";
+import { renderYoutube } from "./js/youtube.js";
 import { renderInvest } from "./js/invest.js";
 import { renderAivis } from "./js/aivis.js";
 import { renderTodo } from "./js/todo.js";
@@ -61,6 +62,7 @@ function render() {
   renderRoutify(d);
   renderCopyTrade();
   renderVideos();
+  renderYoutube();
   renderInvest();
   renderAivis();
   renderTodo(d);
