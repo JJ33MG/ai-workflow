@@ -193,6 +193,16 @@ export const BUSINESSES: BusinessDefinition[] = [
     plan: "Live sinds 1 dec. Klaar (5 dec): 9 afleveringen, elk een lange video met thumbnail en ondertitels plus Shorts (vanaf ep 6 twee per aflevering): Gimli Glider, British Airways 9, British Airways 5390, Air Transat 236, US Airways 1549, Qantas 32, KLM 867, British Airways 38, Air France 358. Elke nacht 2 nieuwe afleveringen (volgende: SAS 751, Alaska 1282, Delta 4819, Qantas 72). Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Online pas na Jarnes Approve. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
   },
   {
+    id: "clipping",
+    name: "Clipping (Content Rewards)",
+    kind: "Korte video's tegen betaling per weergave",
+    description: "Korte clips uit het materiaal van betaalde campagnes op Content Rewards (Whop), gepost op een eigen kanaal; betaald per 1.000 geverifieerde weergaven (meestal $0,50 tot $2).",
+    phase: 4,
+    channels: ["YouTube Shorts (clipzss, @clipzshtorts)"],
+    targetCents: [0, 5000],
+    plan: "Test van 2 weken (vanaf 6 dec): alleen campagnes die YouTube Shorts toelaten en hun eigen materiaal aanbieden; 3 à 5 clips per dag, elke clip anders geknipt en met eigen tekst; elke clip eerst naar Jarne op Telegram, posten pas na zijn Approve; daarna de link indienen bij de campagne. Aparte accounts, nooit RoamGem of de YouTube-kanalen. Haalt het na 2 weken minder dan €50, dan stoppen.",
+  },
+  {
     id: "roadgem",
     name: "RoamGem",
     kind: "App",

@@ -2,7 +2,7 @@
 // comments, with the views gained in the last day and week. Read-only; the Brain fetches them every 6 hours.
 import { ago, api, empty, fill, h, kpi, table, toast } from "./core.js";
 
-const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem" };
+const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", clipping: "Clipping (clipzss)" };
 const PRIVACY = { public: "Openbaar", private: "Privé", unlisted: "Niet vermeld" };
 const SORTS = { new: "Nieuwste eerst", views: "Meeste weergaven", day: "Meeste groei (24 u)" };
 let loaded = 0;

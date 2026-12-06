@@ -36,11 +36,11 @@ export function videoResource(v: { business: string; ytTitle: string; ytDescript
   };
 }
 
-const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i };
+const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i, clipping: /clip/i };
 
 /** The business a linked channel belongs to, by its name (null if none). */
 export function businessForChannel(title: string): string | null {
-  for (const biz of ["the-sticks", "black-box-files", "routify"]) if (CHANNEL_NAME[biz].test(title)) return biz;
+  for (const biz of ["the-sticks", "black-box-files", "routify", "clipping"]) if (CHANNEL_NAME[biz].test(title)) return biz;
   return null;
 }
 
