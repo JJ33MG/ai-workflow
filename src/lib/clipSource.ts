@@ -27,11 +27,14 @@ export function directUrl(url: string): string {
   return url;
 }
 
-/** The files of a shared Drive folder, from its embedded view. */
-export function parseDriveFolder(html: string): { id: string; name: string }[] {
-  const out: { id: string; name: string }[] = [];
-  const re = /\/file\/d\/([\w-]+)\/[^"]*"[\s\S]*?flip-entry-title">([^<]*)</g;
-  for (let m; (m = re.exec(html)); ) if (!out.some((x) => x.id === m![1])) out.push({ id: m[1], name: m[2].trim() });
+/** The files and subfolders of a shared Drive folder, from its embedded view. */
+export function parseDriveFolder(html: string): { id: string; name: string; folder?: true }[] {
+  const out: { id: string; name: string; folder?: true }[] = [];
+  const re = /href="https:\/\/drive\.google\.com\/(file\/d|drive\/folders)\/([\w-]+)[^"]*"[\s\S]*?flip-entry-title">([^<]*)</g;
+  for (let m; (m = re.exec(html)); ) {
+    if (out.some((x) => x.id === m![2])) continue;
+    out.push(m[1] === "file/d" ? { id: m[2], name: m[3].trim() } : { id: m[2], name: m[3].trim(), folder: true });
+  }
   return out;
 }
 

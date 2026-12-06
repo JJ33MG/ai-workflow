@@ -25,5 +25,7 @@ describe("campaign footage", () => {
     const html = '<div class="flip-entry" id="entry-AAA111"><a href="https://drive.google.com/file/d/AAA111/view?usp=drive_web"><div class="flip-entry-title">YouTube watermark.png</div></a></div>'
       + '<div class="flip-entry" id="entry-BBB222"><a href="https://drive.google.com/file/d/BBB222/view"><div class="flip-entry-title">TikTok watermark.png</div></a></div>';
     expect(parseDriveFolder(html)).toEqual([{ id: "AAA111", name: "YouTube watermark.png" }, { id: "BBB222", name: "TikTok watermark.png" }]);
+    const sub = '<div class="flip-entry"><a href="https://drive.google.com/drive/folders/1QWW" target="_blank"><div class="flip-entry-visual"></div><div class="flip-entry-title">B-roll</div></a></div>';
+    expect(parseDriveFolder(sub)).toEqual([{ id: "1QWW", name: "B-roll", folder: true }]);
   });
 });
