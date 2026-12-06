@@ -12,6 +12,11 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 3 | Christmas markets, Cologne to Strasbourg | ready-made trips; whole-trip price with 6 hotel nights | reel05_christmas_markets.py |
 | 4 | Famous or hidden? | gems with their Google rating | reel06_famous_vs_hidden.py |
 | 5 | Vignette in Austria? (one question, one answer) | vignettes and the GO-Box in the cost tables | reel07_vignette_austria.py |
+| 6 | Tuscany with kids (ready-made trip) | stays tonight (hotel, holiday home, campsite) + whole-trip price + ZTL | reel08_tuscany_kids.py |
+| 7 | Vignette in Switzerland? (one question, one answer) | yearly vignette, heavy-vehicle charge | reel09_vignette_switzerland.py |
+
+Not made (6 Dec): Norway fjords by campervan. RoamGem's page counts €0 tolls for it, but Norway has road tolls and car
+ferries, so its whole-trip price is too low. No video until the app counts them.
 
 Rule (Jarne, 5 Dec): a trip price always includes the nights, at the app's averages (hotel €110, campsite €35 for
 campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Never show driving costs alone as "the trip".
@@ -27,6 +32,6 @@ campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Nev
 ## Other formats to rotate in (approved by Jarne before the first of each)
 - Budget challenge: "7 days, €X, is it enough?" with RoamGem's real costs
 - One question, one answer: more from the app's own tables (Crit'Air, Umweltplakette, ZTL in Italy, Swiss vignette)
-- Ready-made trips: Norway fjords by campervan, Tuscany with kids
+- Ready-made trips: Norway fjords by campervan (only after the app counts Norway's tolls and ferries)
 - Same route, three vehicles: car, electric, campervan
 - Screen recording of the real app planning a trip
