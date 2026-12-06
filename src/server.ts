@@ -1,5 +1,6 @@
 import { toEurCents } from "./lib/money.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
+import { clipsDir, fetchSource, listDriveFolder } from "./lib/clipSource.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,6 +78,8 @@ app.use("/files/videos", express.static(videosDir(), { index: false }));
 app.use("/files/cards", express.static(cardsDir(), { index: false }));
 // Free stock clips (Pixabay) for the video kits (5 Dec).
 app.use("/files/stock", express.static(stockDir(), { index: false }));
+// Clipping (6 Dec): campaign footage and the speech model, fetched only from Drive, Dropbox or Hugging Face; admin only.
+app.use("/files/clips", requireAdmin, express.static(clipsDir(), { index: false }));
 app.use("/files/music", express.static(musicDir(), { index: false }));
 
 // The dashboard page itself holds no data; it asks for the admin token and calls /api/dashboard.
@@ -358,6 +361,13 @@ app.get("/api/invest", requireAdmin, async (_req, res) => {
   res.json({ radar: await loadRadar(), book: await loadBook() });
 });
 // Run the weekly radar scan now (6 Dec: after the caveat checks were added).
+app.post("/api/clips/fetch", requireAdmin, async (req, res) => {
+  const b = req.body as { url?: string; name?: string };
+  try { res.json(await fetchSource(String(b.url ?? ""), b.name)); } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+});
+app.get("/api/clips/folder", requireAdmin, async (req, res) => {
+  try { res.json(await listDriveFolder(String(req.query.url ?? ""))); } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+});
 app.post("/api/invest/scan", requireAdmin, async (_req, res) => {
   await enqueue("invest", "radar_scan", {}, { maxAttempts: 1 });
   res.json({ message: "De radar scant nu opnieuw; over ongeveer een kwartier staat het resultaat op Telegram en in Beleggen." });

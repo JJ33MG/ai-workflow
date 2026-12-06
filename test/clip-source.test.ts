@@ -1,0 +1,29 @@
+// Clipping (6 Dec): the Brain fetches a campaign's own footage (Google Drive, Dropbox) and the speech model, only from a
+// short list of hosts, and Drive links become direct downloads.
+import { describe, expect, it } from "vitest";
+import { allowedSource, directUrl, parseDriveFolder } from "../src/lib/clipSource.js";
+
+describe("campaign footage", () => {
+  it("only fetches from the allowed hosts", () => {
+    expect(allowedSource("https://drive.google.com/file/d/abc/view")).toBe(true);
+    expect(allowedSource("https://www.dropbox.com/s/x/a.mp4?dl=0")).toBe(true);
+    expect(allowedSource("https://huggingface.co/Systran/faster-whisper-base/resolve/main/model.bin")).toBe(true);
+    expect(allowedSource("https://evil.example/drive.google.com")).toBe(false);
+    expect(allowedSource("http://drive.google.com/file/d/abc/view")).toBe(false);
+    expect(allowedSource("https://169.254.169.254/latest")).toBe(false);
+  });
+
+  it("turns a Drive or Dropbox share link into a direct download", () => {
+    expect(directUrl("https://drive.google.com/file/d/1glTrGbI_bcBmnQ1nrG937jTjr_9hycmW/view?usp=drive_link"))
+      .toBe("https://drive.usercontent.google.com/download?id=1glTrGbI_bcBmnQ1nrG937jTjr_9hycmW&export=download&confirm=t");
+    expect(directUrl("https://drive.google.com/open?id=XYZ")).toBe("https://drive.usercontent.google.com/download?id=XYZ&export=download&confirm=t");
+    expect(directUrl("https://www.dropbox.com/s/x/a.mp4?dl=0")).toBe("https://www.dropbox.com/s/x/a.mp4?dl=1");
+    expect(directUrl("https://huggingface.co/a/b/resolve/main/c.bin")).toBe("https://huggingface.co/a/b/resolve/main/c.bin");
+  });
+
+  it("lists the files of a shared Drive folder", () => {
+    const html = '<div class="flip-entry" id="entry-AAA111"><a href="https://drive.google.com/file/d/AAA111/view?usp=drive_web"><div class="flip-entry-title">YouTube watermark.png</div></a></div>'
+      + '<div class="flip-entry" id="entry-BBB222"><a href="https://drive.google.com/file/d/BBB222/view"><div class="flip-entry-title">TikTok watermark.png</div></a></div>';
+    expect(parseDriveFolder(html)).toEqual([{ id: "AAA111", name: "YouTube watermark.png" }, { id: "BBB222", name: "TikTok watermark.png" }]);
+  });
+});
