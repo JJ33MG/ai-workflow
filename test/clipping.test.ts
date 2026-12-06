@@ -25,6 +25,8 @@ describe("a moment nobody used", () => {
       expect(b - a).toBeLessThanOrEqual(14);
       expect(overlaps([a, b], [[9, 20]])).toBe(false);
     }
+    // never in the first seconds of a file (fade-in from black)
+    expect(candidateWindows(cuts, 50, [], { min: 8, max: 14, skipStart: 1.5 }).every(([a]) => a >= 1.5)).toBe(true)
     // a single long shot is trimmed to the maximum rather than skipped
     expect(candidateWindows([0, 40], 40, [], { min: 8, max: 14 })[0]).toEqual([0, 14]);
   });

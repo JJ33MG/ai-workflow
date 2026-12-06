@@ -40,8 +40,9 @@ export function parseScenes(stderr: string): number[] {
 export const overlaps = ([a, b]: [number, number], used: [number, number][]) => used.some(([c, d]) => a < d && c < b);
 
 /** Windows made of whole shots, from min to max seconds (a long shot is trimmed to max), never on a used moment. */
-export function candidateWindows(cuts: number[], duration: number, used: [number, number][], len: { min: number; max: number }): [number, number][] {
-  const pts = [...new Set([0, ...cuts.filter((c) => c > 0 && c < duration)])].sort((x, y) => x - y);
+export function candidateWindows(cuts: number[], duration: number, used: [number, number][], len: { min: number; max: number; skipStart?: number }): [number, number][] {
+  const first = len.skipStart ?? 0;
+  const pts = [...new Set([first, ...cuts.filter((c) => c > first && c < duration)])].sort((x, y) => x - y);
   const out: [number, number][] = [];
   for (let i = 0; i < pts.length; i++) {
     const start = pts[i];

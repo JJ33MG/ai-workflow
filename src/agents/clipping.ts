@@ -100,9 +100,16 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
   for (const f of shuffle(campaign.footage)) {
     const file = await footageFile(f);
     const sc = await scenes(f.id, file);
-    const wins = shuffle(candidateWindows(sc.cuts, sc.duration, used[f.id] ?? [], { min: Math.max(8, campaign.minSec), max: Math.min(14, campaign.maxSec) })).slice(0, 5);
+    const wins = shuffle(candidateWindows(sc.cuts, sc.duration, used[f.id] ?? [], { min: Math.max(8, campaign.minSec), max: Math.min(14, campaign.maxSec), skipStart: 1.5 })).slice(0, 8);
     if (!wins.length) continue;
-    const images = await Promise.all(wins.map((w) => strip(file, w)));
+    // Too dark to see (night scenes, fades): out before Claude looks.
+    const all = await Promise.all(wins.map(async (w) => ({ w, img: await strip(file, w) })));
+    const lit = [];
+    for (const x of all) { const st = await sharp(x.img).stats(); const mean = st.channels.slice(0, 3).reduce((s, c) => s + c.mean, 0) / 3; if (mean >= 24) lit.push(x); }
+    if (!lit.length) { used[f.id] = [...(used[f.id] ?? []), ...wins]; await saveUsed(used); continue; }
+    const chosen = lit.slice(0, 5);
+    wins.splice(0, wins.length, ...chosen.map((x) => x.w));
+    const images = chosen.map((x) => x.img);
     const choice = await askJson({
       agentId: ID, purpose: `clip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 800, images, schema: Pick,
       system: "You pick the best moment for a short vertical clip and write its on-screen text, following the campaign brief exactly. "
