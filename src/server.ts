@@ -18,7 +18,7 @@ import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
-import { finishLink, linkedChannels, requestUpload, startLink } from "./agents/youtubeUpload.js";
+import { finishLink, linkedChannels, postClip, requestUpload, startLink } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
@@ -364,6 +364,10 @@ app.get("/api/invest", requireAdmin, async (_req, res) => {
 app.post("/api/clips/fetch", requireAdmin, async (req, res) => {
   const b = req.body as { url?: string; name?: string };
   try { res.json(await fetchSource(String(b.url ?? ""), b.name)); } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+});
+app.post("/api/clips/post", requireAdmin, async (req, res) => {
+  try { await postClip(String((req.body as { videoUrl?: string }).videoUrl ?? "")); res.json({ message: "De clip gaat nu naar clipzss." }); }
+  catch (err) { res.status(400).json({ error: (err as Error).message }); }
 });
 app.get("/api/clips/folder", requireAdmin, async (req, res) => {
   try { res.json(await listDriveFolder(String(req.query.url ?? ""))); } catch (err) { res.status(400).json({ error: (err as Error).message }); }

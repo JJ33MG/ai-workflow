@@ -73,6 +73,18 @@ export async function requestUpload(videoUrl: string) {
   });
 }
 
+/** Jarne, 6 Dec: the clipping channel (clipzss) posts its clips without approval. Every other business keeps the Approve. */
+export async function postClip(videoUrl: string) {
+  const v = (await videoLibrary()).find((x) => x.videoUrl === videoUrl);
+  if (!v) throw new Error("Deze clip staat niet in de bibliotheek.");
+  if (v.business !== "clipping") throw new Error("Alleen clips van clipzss gaan zonder goedkeuring; al het andere wacht op Jarnes Approve.");
+  if (v.postedUrl) throw new Error(`Al geplaatst: ${v.postedUrl}`);
+  if (!v.ytTitle) throw new Error("De clip heeft nog geen titel.");
+  const channelId = channelFor(v.business, await links());
+  if (!channelId) throw new Error("Het kanaal clipzss is niet gekoppeld.");
+  await enqueue("marketing", "youtube_upload", { videoUrl, channelId }, { maxAttempts: 2 });
+}
+
 registerApprovalExecutor("youtube_upload", async (p) => {
   await enqueue("marketing", "youtube_upload", { videoUrl: p.videoUrl, channelId: p.channelId }, { maxAttempts: 2 });
   return "De video gaat nu naar YouTube.";
