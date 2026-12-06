@@ -8,7 +8,7 @@ import type { TaskContext } from "../agents/types.js";
 import { metaConnectionFor, pageNameFor, postReelToFacebook, postReelToInstagram, type MetaConnection, type Posted } from "../integrations/meta.js";
 import { enqueue } from "./tasks.js";
 import { APPROVED_KEY, setUploadKit, videoLibrary, type ApprovedVideo } from "./videoPosts.js";
-export { nextPostSlot } from "./postSlot.js";
+export { nextFreeSlot, nextPostSlot } from "./postSlot.js";
 
 type Kept = ApprovedVideo & { posted?: Record<string, string> };
 export interface PublishDeps {

@@ -7,7 +7,7 @@ import path from "node:path";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
-import { nextPostSlot } from "./postSlot.js";
+import { nextFreeSlot } from "./postSlot.js";
 import { enqueue } from "./tasks.js";
 
 export const VIDEO_KIND = "video_post";
@@ -23,8 +23,10 @@ export interface VideoPost {
   platforms: string[];
   /** The track or in-app sound; required. */
   sound: string;
+  /** Post within minutes of the Approve instead of at the next free slot. */
+  asap?: boolean;
 }
-export type ApprovedVideo = Omit<VideoPost, "agentId"> & { approvedAt: string };
+export type ApprovedVideo = Omit<VideoPost, "agentId" | "asap"> & { approvedAt: string; plannedAt?: string };
 
 export async function requestVideoPost(v: VideoPost) {
   if (!v.sound?.trim()) throw new Error("Een video zonder geluid gaat nooit naar buiten: geef het geluid op.");
@@ -36,7 +38,7 @@ export async function requestVideoPost(v: VideoPost) {
     kind: VIDEO_KIND,
     title: `Video voor ${platforms.map((p) => PLATFORM_NAME[p]).join(", ")}: ${v.title}`,
     details: `Geluid: ${v.sound.trim()}\nPlatforms: ${platforms.map((p) => PLATFORM_NAME[p]).join(", ")}\n\nCaption:\n${v.caption}`,
-    payload: { business: v.business, title: v.title, videoUrl: v.videoUrl, caption: v.caption, platforms, sound: v.sound.trim() },
+    payload: { business: v.business, title: v.title, videoUrl: v.videoUrl, caption: v.caption, platforms, sound: v.sound.trim(), asap: Boolean(v.asap) },
   });
 }
 
@@ -48,13 +50,15 @@ registerApprovalExecutor(VIDEO_KIND, async (p) => {
   if (config.dryRun) return "DRY_RUN: niets bewaard of geplaatst.";
   const list = await approvedVideos();
   if (list.some((v) => v.videoUrl === p.videoUrl)) return "Deze video was al goedgekeurd en ingepland.";
+  // 5 Dec: after the Approve the Brain posts it itself, at the next free slot (12:15 or 19:45 Prague, one post per slot),
+  // or within minutes when the request asked for that.
+  const taken = list.filter((v) => v.business === String(p.business) && v.plannedAt).map((v) => new Date(v.plannedAt!));
+  const at = p.asap ? new Date(Date.now() + 60_000) : nextFreeSlot(new Date(), taken);
   list.push({
     business: String(p.business), title: String(p.title), videoUrl: String(p.videoUrl), caption: String(p.caption),
-    platforms: (p.platforms as string[]) ?? [], sound: String(p.sound), approvedAt: new Date().toISOString(),
+    platforms: (p.platforms as string[]) ?? [], sound: String(p.sound), approvedAt: new Date().toISOString(), plannedAt: at.toISOString(),
   });
   await setSetting(APPROVED_KEY, list);
-  // 5 Dec: after the Approve the Brain posts it itself, at the next good time (12:15 or 19:45 Prague).
-  const at = nextPostSlot();
   await enqueue("marketing", "video_publish", { videoUrl: String(p.videoUrl) }, { runAfter: at, maxAttempts: 3 });
   const when = at.toLocaleString("nl-BE", { timeZone: "Europe/Prague", weekday: "short", hour: "2-digit", minute: "2-digit" });
   return `Goedgekeurd en ingepland: ${when} gaat hij online op de gekozen platformen (TikTok post je zelf).`;

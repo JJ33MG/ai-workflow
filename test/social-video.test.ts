@@ -114,6 +114,28 @@ describe("a good time to post", () => {
   });
 });
 
+describe("several approved videos", () => {
+  it("each gets its own slot: the next free one, never two at the same time", () => {
+    const now = new Date("2026-12-05T08:00:00Z");
+    const first = social.nextFreeSlot(now, []);
+    expect(first.toISOString()).toBe("2026-12-05T11:15:00.000Z");
+    expect(social.nextFreeSlot(now, [first]).toISOString()).toBe("2026-12-05T18:45:00.000Z");
+    expect(social.nextFreeSlot(now, [first, new Date("2026-12-05T18:45:00Z")]).toISOString()).toBe("2026-12-06T11:15:00.000Z");
+  });
+
+  it("approving three videos plans them on three different slots; 'asap' goes out within minutes", async () => {
+    const run = executors.get("video_post")!;
+    await run({ ...approved, videoUrl: "https://b/1.mp4", asap: true });
+    await run({ ...approved, videoUrl: "https://b/2.mp4" });
+    await run({ ...approved, videoUrl: "https://b/3.mp4" });
+    const times = queued.map((q) => q.opts!.runAfter!.getTime());
+    expect(new Set(times).size).toBe(3);
+    expect(times[0] - Date.now()).toBeLessThan(5 * 60_000);
+    const list = settings.get("video.approved") as { plannedAt?: string }[];
+    expect(list.every((v) => v.plannedAt)).toBe(true);
+  });
+});
+
 describe("after Approve", () => {
   it("plans the post for the next good time; DRY_RUN plans nothing", async () => {
     const run = executors.get("video_post")!;

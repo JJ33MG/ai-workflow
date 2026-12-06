@@ -262,11 +262,11 @@ app.post("/api/plan/:id", requireAdmin, async (req, res) => {
 // A seasonal campaign started by hand (the marketing agent starts its own through plays).
 // A finished video goes to Jarne on Telegram for approval (with its sound, caption and platforms); approved ones wait here.
 app.post("/api/videos", requireAdmin, async (req, res) => {
-  const b = req.body as { agentId?: string; business?: string; title?: string; videoUrl?: string; caption?: string; platforms?: string[]; sound?: string };
+  const b = req.body as { agentId?: string; business?: string; title?: string; videoUrl?: string; caption?: string; platforms?: string[]; sound?: string; asap?: boolean };
   try {
     const a = await requestVideoPost({
       agentId: b.agentId ?? "routify", business: b.business ?? "roadgem", title: String(b.title ?? "").slice(0, 120),
-      videoUrl: String(b.videoUrl ?? ""), caption: String(b.caption ?? "").slice(0, 2200), platforms: Array.isArray(b.platforms) ? b.platforms : [], sound: String(b.sound ?? ""),
+      videoUrl: String(b.videoUrl ?? ""), caption: String(b.caption ?? "").slice(0, 2200), platforms: Array.isArray(b.platforms) ? b.platforms : [], sound: String(b.sound ?? ""), asap: b.asap === true,
     });
     res.json({ message: "Naar Jarne gestuurd ter goedkeuring", approvalId: a.id });
   } catch (err) {

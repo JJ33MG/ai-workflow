@@ -21,3 +21,13 @@ export function nextPostSlot(now: Date = new Date()): Date {
   }
   return new Date(earliest);
 }
+
+/** The next slot no other planned post already has (one post per slot). */
+export function nextFreeSlot(now: Date, taken: Date[]): Date {
+  const busy = new Set(taken.map((d) => Math.round(d.getTime() / 60_000)));
+  let at = nextPostSlot(now);
+  for (let i = 0; i < 400 && busy.has(Math.round(at.getTime() / 60_000)); i++) {
+    at = nextPostSlot(new Date(at.getTime() - 4 * 60_000));  // the slot after this one
+  }
+  return at;
+}
