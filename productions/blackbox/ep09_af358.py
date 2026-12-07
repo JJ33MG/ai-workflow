@@ -168,9 +168,10 @@ def cues(st, total):
             (sfx("chime"), I("d5"), 0.5), (sfx("hit"), I("f4"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
 from bbkit import shot_of
-SHORTS = [{"title": "Off the end of the runway. Into a ravine.", "a": shot_of(SHOTS, "n1"), "b": shot_of(SHOTS, "n4"),
+SHORTS = [{"title": "Off the end of the runway. Into a ravine.", "a": shot_of(SHOTS, "n3"), "b": shot_of(SHOTS, "n4"),
+           "intro": ["August two thousand and five. An Air France A340 with three hundred and nine people on board comes in to land in Toronto, in a thunderstorm."],
            "outro": "Fire outside, smoke inside, three hundred and nine people. How many would get out?"},
-          {"title": "\"Everything is OK. Remain seated.\"", "a": shot_of(SHOTS, "d3"), "b": shot_of(SHOTS, "e4"),
+          {"title": "\"Everything is OK. Remain seated.\"", "a": shot_of(SHOTS, "d3"), "b": shot_of(SHOTS, "e2"),
            "intro": ["August two thousand and five. An Air France A340 with three hundred and nine people on board has just run off the end of the runway in Toronto, and down into a ravine.",
                      "The aircraft has stopped. Now everyone has to get out."],
            "outro": "Would everyone get out before the fire reached them?"}]

@@ -207,7 +207,8 @@ def cues(st, total):
             (sfx("hit"), I("e7"), 0.5), (sfx("hit"), I("f4"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
 from bbkit import shot_of
-SHORTS = [{"title": "All four engines stopped. Over Alaska.", "a": shot_of(SHOTS, "n1"), "b": shot_of(SHOTS, "n6"),
+SHORTS = [{"title": "All four engines stopped. Over Alaska.", "a": shot_of(SHOTS, "n3"), "b": shot_of(SHOTS, "n6"),
+           "intro": ["December nineteen eighty-nine. A KLM Boeing seven forty-seven with two hundred and forty-five people on board is descending towards Anchorage, Alaska."],
            "outro": "Two hundred and forty-five people, four silent engines, and mountains below. What could the crew still do?"},
           {"title": "Why ash turns jet engines into glass.", "a": shot_of(SHOTS, "f2"), "b": shot_of(SHOTS, "f5"),
            "intro": ["December nineteen eighty-nine. A KLM Boeing seven forty-seven flies into a cloud of volcanic ash over Alaska.",

@@ -1,48 +1,43 @@
 1
-00:00:00,250 --> 00:00:06,098
-Friday the fifteenth of December, nineteen
-eighty-nine. Above Alaska. Twelve minutes
+00:00:00,250 --> 00:00:06,421
+December nineteen eighty-nine. A KLM
+Boeing seven forty-seven with two hundred
 
 2
-00:00:06,098 --> 00:00:07,838
-to twelve in the morning.
+00:00:06,421 --> 00:00:12,038
+and forty-five people on board is
+descending towards Anchorage, Alaska.
 
 3
-00:00:08,788 --> 00:00:15,061
-KLM Flight eight six seven, a Boeing seven
-forty-seven, from Amsterdam, descending
-
-4
-00:00:15,061 --> 00:00:19,880
-towards Anchorage. Two hundred and forty-
-five people on board.
-
-5
-00:00:20,730 --> 00:00:26,342
+00:00:12,688 --> 00:00:18,300
 Ahead of them, a cloud. The crew tell the
 controller it looks just a little browner
 
-6
-00:00:26,342 --> 00:00:27,694
+4
+00:00:18,300 --> 00:00:19,652
 than a normal cloud.
 
-7
-00:00:28,844 --> 00:00:35,136
+5
+00:00:20,802 --> 00:00:27,094
 It is not a normal cloud. It is ash, from
 a volcano a hundred and fifty miles away.
 
-8
-00:00:36,086 --> 00:00:39,378
+6
+00:00:28,044 --> 00:00:31,336
 About a minute later, all four engines
 stop.
 
-9
-00:00:40,728 --> 00:00:46,228
+7
+00:00:32,686 --> 00:00:38,186
 Over snow-covered mountains, the jumbo jet
 begins to fall, in silence.
 
-10
-00:00:47,378 --> 00:00:51,582
-This is the story of KLM Flight eight six
-seven.
+8
+00:00:39,386 --> 00:00:45,129
+Two hundred and forty-five people, four
+silent engines, and mountains below. What
+
+9
+00:00:45,129 --> 00:00:46,830
+could the crew still do?
 

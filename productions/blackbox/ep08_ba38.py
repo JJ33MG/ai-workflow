@@ -192,9 +192,10 @@ def cues(st, total):
             (sfx("chime"), I("d5"), 0.6), (sfx("wind"), I("d6"), 0.5), (sfx("hit"), I("d7") + 2.0, 0.8), (sfx("hit"), I("e7"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
 from bbkit import shot_of
-SHORTS = [{"title": "Both engines lost thrust. 720 feet above London.", "a": shot_of(SHOTS, "n1"), "b": shot_of(SHOTS, "n5"),
+SHORTS = [{"title": "Both engines lost thrust. 720 feet above London.", "a": shot_of(SHOTS, "n3"), "b": shot_of(SHOTS, "n5"),
+           "intro": ["January two thousand and eight. A British Airways Boeing seven seven seven with one hundred and fifty-two people on board is less than a minute from landing at London Heathrow."],
            "outro": "A Boeing seven seven seven on the grass at Heathrow. Why did both engines fail at the same moment?"},
-          {"title": "Ice in the fuel. Both engines. 152 people.", "a": shot_of(SHOTS, "c2"), "b": shot_of(SHOTS, "c6"),
+          {"title": "Ice in the fuel. Both engines. 152 people.", "a": shot_of(SHOTS, "c2"), "b": shot_of(SHOTS, "c5"),
            "intro": ["January two thousand and eight. A British Airways Boeing seven seven seven, with one hundred and fifty-two people on board, is about to land at London Heathrow after ten hours from Beijing.",
                      "Then, less than a minute from the runway, both engines lose power. This is what was happening inside them."],
            "outro": "Seven hundred feet above the ground, and the thrust will not come. What could the pilots do?"}]

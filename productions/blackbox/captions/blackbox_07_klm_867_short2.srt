@@ -1,58 +1,62 @@
 1
-00:00:00,250 --> 00:00:06,306
+00:00:00,250 --> 00:00:06,551
+December nineteen eighty-nine. A KLM
+Boeing seven forty-seven flies into a
+
+2
+00:00:06,551 --> 00:00:09,446
+cloud of volcanic ash over Alaska.
+
+3
+00:00:09,796 --> 00:00:14,024
+About a minute later, all four engines
+stop. Here is why.
+
+4
+00:00:14,674 --> 00:00:20,730
 Inside a jet engine, the air is burned
 with fuel, at temperatures far above the
 
-2
-00:00:06,306 --> 00:00:08,606
+5
+00:00:20,730 --> 00:00:23,030
 melting point of volcanic ash.
 
-3
-00:00:09,556 --> 00:00:15,681
+6
+00:00:23,980 --> 00:00:30,105
 So the ash melted in the fire. Behind the
 flame it cooled again, and set as glass,
 
-4
-00:00:15,681 --> 00:00:19,640
+7
+00:00:30,105 --> 00:00:34,064
 on the vanes that guide the hot gas into
 the turbine.
 
-5
-00:00:20,790 --> 00:00:25,692
+8
+00:00:35,214 --> 00:00:40,116
 The glass blocked about eight percent of
 the way through. Enough to make the
 
-6
-00:00:25,692 --> 00:00:29,626
+9
+00:00:40,116 --> 00:00:44,050
 compressors stall. The engines did not
 overheat. They choked.
 
-7
-00:00:30,776 --> 00:00:36,115
+10
+00:00:45,200 --> 00:00:50,539
 And the full power for the climb made it
 worse. More power, a hotter fire, more
 
-8
-00:00:36,115 --> 00:00:40,980
+11
+00:00:50,539 --> 00:00:55,404
 melted ash. At idle, the fire would have
 stayed below the melting point.
 
-9
-00:00:42,130 --> 00:00:47,333
-Why did they start again? With the fuel
-off, the engines cooled. The glass went
-
-10
-00:00:47,333 --> 00:00:52,601
-brittle, cracked, and broke away. Even
-after landing, about forty percent of the
-
-11
-00:00:52,601 --> 00:00:54,182
-vanes were still coated.
-
 12
-00:00:55,332 --> 00:01:00,688
-The engine analysis credits the decisive
-and skilful actions of the crew.
+00:00:56,604 --> 00:01:01,877
+So how do you get four engines full of
+glass running again, with the mountains
+
+13
+00:01:01,877 --> 00:01:02,824
+coming closer?
 

@@ -1,57 +1,75 @@
 1
-00:00:00,250 --> 00:00:06,201
+00:00:00,250 --> 00:00:06,397
+January two thousand and eight. A British
+Airways Boeing seven seven seven, with one
+
+2
+00:00:06,397 --> 00:00:12,544
+hundred and fifty-two people on board, is
+about to land at London Heathrow after ten
+
+3
+00:00:12,544 --> 00:00:13,934
+hours from Beijing.
+
+4
+00:00:14,284 --> 00:00:19,922
+Then, less than a minute from the runway,
+both engines lose power. This is what was
+
+5
+00:00:19,922 --> 00:00:21,416
+happening inside them.
+
+6
+00:00:22,066 --> 00:00:28,017
 The air was gusty. The autothrottle pushed
 the engines up and down to hold the speed.
 
-2
-00:00:06,201 --> 00:00:11,592
+7
+00:00:28,017 --> 00:00:33,408
 For the first time in ten hours, the
 engines asked for a lot of fuel at once:
 
-3
-00:00:11,592 --> 00:00:14,462
+8
+00:00:33,408 --> 00:00:36,278
 more than twelve thousand pounds an hour.
 
-4
-00:00:15,612 --> 00:00:21,696
+9
+00:00:37,428 --> 00:00:43,512
 Every drop of fuel passes through a fuel-
 oil heat exchanger. Hot engine oil warms
 
-5
-00:00:21,696 --> 00:00:26,296
+10
+00:00:43,512 --> 00:00:48,112
 the fuel as it flows through more than a
 thousand small tubes.
 
-6
-00:00:27,246 --> 00:00:33,087
+11
+00:00:49,062 --> 00:00:54,903
 Then the ice that had built up inside the
 fuel system let go. It reached the face of
 
-7
-00:00:33,087 --> 00:00:35,938
+12
+00:00:54,903 --> 00:00:57,754
 the heat exchanger, and blocked the fuel.
 
-8
-00:00:37,088 --> 00:00:42,843
+13
+00:00:58,904 --> 00:01:04,659
 Twenty-six seconds after the highest fuel
 flow, at about seven hundred and twenty
 
-9
-00:00:42,843 --> 00:00:47,532
+14
+00:01:04,659 --> 00:01:09,348
 feet, the right engine rolled back. Seven
 seconds later, the left.
 
-10
-00:00:48,682 --> 00:00:53,959
-The engines did not stop. They kept
-running, above idle, but far below the
+15
+00:01:10,548 --> 00:01:16,191
+Seven hundred feet above the ground, and
+the thrust will not come. What could the
 
-11
-00:00:53,959 --> 00:00:59,806
-thrust the computers were asking for. The
-fuel valves were wide open. The fuel was
-
-12
-00:00:59,806 --> 00:01:00,590
-not coming.
+16
+00:01:16,191 --> 00:01:16,888
+pilots do?
 

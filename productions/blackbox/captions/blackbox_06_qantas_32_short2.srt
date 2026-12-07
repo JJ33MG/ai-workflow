@@ -1,67 +1,68 @@
 1
-00:00:00,250 --> 00:00:05,699
+00:00:00,250 --> 00:00:06,533
+November twenty ten. A Qantas A380 with
+four hundred and sixty-nine people on
+
+2
+00:00:06,533 --> 00:00:12,979
+board has just made an emergency landing
+in Singapore, after one of its engines
+
+3
+00:00:12,979 --> 00:00:13,958
+burst apart.
+
+4
+00:00:14,308 --> 00:00:18,344
+They are on the ground. They are safe. Or
+so it seems.
+
+5
+00:00:18,994 --> 00:00:24,443
 They were down. But it was not over. Fuel
 was still leaking. The brakes on the left
 
-2
-00:00:05,699 --> 00:00:08,654
+6
+00:00:24,443 --> 00:00:27,398
 side were nine hundred degrees, and
 climbing.
 
-3
-00:00:09,604 --> 00:00:15,531
+7
+00:00:28,348 --> 00:00:34,275
 The crew shut down the engines. Three and
 four stopped. Number one did not. Its fuel
 
-4
-00:00:15,531 --> 00:00:18,776
+8
+00:00:34,275 --> 00:00:37,520
 valves had lost their wiring. It kept
 running.
 
-5
-00:00:19,726 --> 00:00:24,754
+9
+00:00:38,470 --> 00:00:43,498
 They tried the master switch. The fire
 button. The fire bottles. Circuit
 
-6
-00:00:24,754 --> 00:00:29,851
+10
+00:00:43,498 --> 00:00:48,595
 breakers. Engineers came, and tried
 everything they knew. The engine kept
 
-7
-00:00:29,851 --> 00:00:30,410
+11
+00:00:48,595 --> 00:00:49,154
 running.
 
-8
-00:00:31,360 --> 00:00:37,217
+12
+00:00:50,104 --> 00:00:55,961
 So the passengers stayed on board, with
 the doors closed, until it was safe. About
 
-9
-00:00:37,217 --> 00:00:42,860
+13
+00:00:55,961 --> 00:01:01,604
 fifty minutes after landing, they began to
 leave by stairs. One door. One hour.
 
-10
-00:00:43,810 --> 00:00:49,645
-In the end, the fire service pumped water,
-and then foam, into the engine's intake.
-
-11
-00:00:49,645 --> 00:00:55,550
-Three hours after landing, the number one
-engine finally stopped. The airline's word
-
-12
-00:00:55,550 --> 00:00:56,534
-for it: drown.
-
-13
-00:00:57,684 --> 00:01:03,095
-Four hundred and forty passengers. Twenty-
-nine crew. There were no reported
-
 14
-00:01:03,095 --> 00:01:03,736
-injuries.
+00:01:02,604 --> 00:01:05,968
+So how do you stop an engine that will not
+stop?
 

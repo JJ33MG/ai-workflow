@@ -1,62 +1,52 @@
 1
-00:00:00,250 --> 00:00:05,935
-Thursday the seventeenth of January, two
-thousand and eight. London Heathrow.
+00:00:00,250 --> 00:00:06,319
+January two thousand and eight. A British
+Airways Boeing seven seven seven with one
 
 2
-00:00:05,935 --> 00:00:10,070
-Twenty to one in the afternoon. A mild
-day, ten degrees.
+00:00:06,319 --> 00:00:12,316
+hundred and fifty-two people on board is
+less than a minute from landing at London
 
 3
-00:00:11,020 --> 00:00:16,330
-British Airways Flight thirty-eight, a
-Boeing seven seven seven, is on final
+00:00:12,316 --> 00:00:12,974
+Heathrow.
 
 4
-00:00:16,330 --> 00:00:22,059
-approach after ten and a half hours from
-Beijing. One hundred and fifty-two people
-
-5
-00:00:22,059 --> 00:00:22,688
-on board.
-
-6
-00:00:23,538 --> 00:00:28,761
+00:00:13,624 --> 00:00:18,847
 At about seven hundred feet, with less
 than a minute to go, the right engine
 
-7
-00:00:28,761 --> 00:00:34,396
+5
+00:00:18,847 --> 00:00:24,482
 stops giving the thrust it is asked for.
 Seven seconds later, the left engine does
 
-8
-00:00:34,396 --> 00:00:35,014
+6
+00:00:24,482 --> 00:00:25,100
 the same.
 
-9
-00:00:36,164 --> 00:00:40,344
+7
+00:00:26,250 --> 00:00:30,430
 The thrust levers go fully forward.
 Nothing comes.
 
-10
-00:00:41,494 --> 00:00:47,189
+8
+00:00:31,580 --> 00:00:37,275
 Fifty-seven seconds after the first engine
 rolled back, the aircraft hits the grass,
 
-11
-00:00:47,189 --> 00:00:50,714
+9
+00:00:37,275 --> 00:00:40,800
 three hundred and thirty metres short of
 the runway.
 
-12
-00:00:51,864 --> 00:00:54,628
-Everyone on board would survive.
+10
+00:00:42,000 --> 00:00:48,334
+A Boeing seven seven seven on the grass at
+Heathrow. Why did both engines fail at the
 
-13
-00:00:55,578 --> 00:00:59,470
-This is the story of British Airways
-Flight thirty-eight.
+11
+00:00:48,334 --> 00:00:49,228
+same moment?
 
