@@ -206,8 +206,13 @@ def cues(st, total):
             (sfx("chime"), I("d2"), 0.6), (sfx("wind"), I("d3"), 0.5), (sfx("spool"), I("e2"), 0.5), (sfx("spool"), I("e4"), 0.6),
             (sfx("hit"), I("e7"), 0.5), (sfx("hit"), I("f4"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
-SHORTS = [("All four engines stopped. Over Alaska.", 0, 6),
-          ("Why ash turns jet engines into glass.", _AT["f2"], _AT["f7"])]
+from bbkit import shot_of
+SHORTS = [{"title": "All four engines stopped. Over Alaska.", "a": shot_of(SHOTS, "n1"), "b": shot_of(SHOTS, "n6"),
+           "outro": "Two hundred and forty-five people, four silent engines, and mountains below. What could the crew still do?"},
+          {"title": "Why ash turns jet engines into glass.", "a": shot_of(SHOTS, "f2"), "b": shot_of(SHOTS, "f5"),
+           "intro": ["December nineteen eighty-nine. A KLM Boeing seven forty-seven flies into a cloud of volcanic ash over Alaska.",
+                     "About a minute later, all four engines stop. Here is why."],
+           "outro": "So how do you get four engines full of glass running again, with the mountains coming closer?"}]
 
 if __name__ == "__main__":
     render(DIR, LINES, SHOTS, cues, f"{DIR}/blackbox_07_klm_867.mp4", short=SHORTS)

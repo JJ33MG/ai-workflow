@@ -7,8 +7,8 @@ numbers and the date. Rules below beat habit; facts and honesty rules (CLAUDE.md
 
 ## All channels
 
-- **The first second decides.** A Short opens on a concrete, tense image and sentence: a fact that puts people on the
-  edge of their seat. No calm scene-setting, no logo, no "at night…" build-up.
+- **The first second decides.** A Short opens on a concrete, tense image and a clear sentence (see "How a Short is built"): a fact that puts people on the
+  edge of their seat, and that tells the viewer where they are. No slow build-up, no logo, no vague "at night…" opening.
   - 7 Dec: "Both engines stopped over the Atlantic." 158% watched (people rewatch); "All four engines stopped. At
     night. Over the ocean." 8% watched: almost everyone swiped away.
 - **Title = the hook, not the label.** Lead with the situation that makes you want to know more. No episode numbers in
@@ -23,8 +23,16 @@ numbers and the date. Rules below beat habit; facts and honesty rules (CLAUDE.md
 
 ## The Black Box Files
 
+- **How a Short is built (Jarne, 7 Dec, after watching two: "het begin is heel verwarrend")**:
+  1. Set the scene first, in one or two tense sentences: when, which aircraft, how many people, what goes wrong.
+     A viewer who knows nothing must understand where they are. (Use the `intro` of a Short in `bbkit`.)
+  2. Then the strongest moment, briefly explained: give something away, so it is worth watching.
+  3. End on a question (`outro`), then "Full story on our channel". Never give the ending away: no "everyone
+     survived", no "this is the story of".
+  This beats "start in the middle of the moment": tense, but clear.
+
 - Shorts carry the channel (7 Dec: 335, 117, 36 views) while long videos stay low (1-17). Every episode gets at least
-  one Short cut from its single most dramatic moment, starting in the middle of it.
+  one Short about its single most dramatic moment, built as above.
 - Hashtags: `#aviation #aviationsafety #<airline>`.
 
 ## The Sticks

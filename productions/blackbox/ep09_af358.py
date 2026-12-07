@@ -167,8 +167,13 @@ def cues(st, total):
             (sfx("hit"), I("c5") + 0.6, 0.6), (sfx("hit"), I("c8") + 3.5, 0.8), (sfx("hit"), I("d2"), 0.7), (sfx("chime"), I("d4"), 0.5),
             (sfx("chime"), I("d5"), 0.5), (sfx("hit"), I("f4"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
-SHORTS = [("Off the end of the runway. Into a ravine.", 0, 5),
-          ("\"Everything is OK. Remain seated.\"", _AT["d3"], _AT["e4"])]
+from bbkit import shot_of
+SHORTS = [{"title": "Off the end of the runway. Into a ravine.", "a": shot_of(SHOTS, "n1"), "b": shot_of(SHOTS, "n4"),
+           "outro": "Fire outside, smoke inside, three hundred and nine people. How many would get out?"},
+          {"title": "\"Everything is OK. Remain seated.\"", "a": shot_of(SHOTS, "d3"), "b": shot_of(SHOTS, "e4"),
+           "intro": ["August two thousand and five. An Air France A340 with three hundred and nine people on board has just run off the end of the runway in Toronto, and down into a ravine.",
+                     "The aircraft has stopped. Now everyone has to get out."],
+           "outro": "Would everyone get out before the fire reached them?"}]
 
 if __name__ == "__main__":
     render(DIR, LINES, SHOTS, cues, f"{DIR}/blackbox_09_air_france_358.mp4", short=SHORTS)

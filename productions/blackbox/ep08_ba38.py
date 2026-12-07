@@ -191,8 +191,13 @@ def cues(st, total):
             (sfx("hit"), I("n7"), 0.7), (sfx("cabin"), I("a5"), 0.3), (sfx("wind"), I("b2"), 0.4), (sfx("spool"), I("c5") + 0.4, 0.6),
             (sfx("chime"), I("d5"), 0.6), (sfx("wind"), I("d6"), 0.5), (sfx("hit"), I("d7") + 2.0, 0.8), (sfx("hit"), I("e7"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
-SHORTS = [("Both engines lost thrust. 720 feet above London.", 0, 6),
-          ("Ice in the fuel. Both engines. 152 people.", _AT["c2"], _AT["c6"])]
+from bbkit import shot_of
+SHORTS = [{"title": "Both engines lost thrust. 720 feet above London.", "a": shot_of(SHOTS, "n1"), "b": shot_of(SHOTS, "n5"),
+           "outro": "A Boeing seven seven seven on the grass at Heathrow. Why did both engines fail at the same moment?"},
+          {"title": "Ice in the fuel. Both engines. 152 people.", "a": shot_of(SHOTS, "c2"), "b": shot_of(SHOTS, "c6"),
+           "intro": ["January two thousand and eight. A British Airways Boeing seven seven seven, with one hundred and fifty-two people on board, is about to land at London Heathrow after ten hours from Beijing.",
+                     "Then, less than a minute from the runway, both engines lose power. This is what was happening inside them."],
+           "outro": "Seven hundred feet above the ground, and the thrust will not come. What could the pilots do?"}]
 
 if __name__ == "__main__":
     render(DIR, LINES, SHOTS, cues, f"{DIR}/blackbox_08_ba38.mp4", short=SHORTS)

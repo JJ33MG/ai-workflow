@@ -178,7 +178,11 @@ def cues(st, total):
             (sfx("chime"), I("e6"), 0.5), (sfx("wind"), I("f1"), 0.6), (sfx("chime"), I("f4"), 0.4), (sfx("hit"), I("f6") + 6.0, 0.9),
             (sfx("hit"), I("g5"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
-SHORTS = [("No engines. Out of the cloud at 300 metres.", _AT["f1"], _AT["f8"])]
+from bbkit import shot_of
+SHORTS = [{"title": "No engines. Out of the cloud at 300 metres.", "a": shot_of(SHOTS, "f1"), "b": shot_of(SHOTS, "f7"),
+           "intro": ["December nineteen ninety-one. A Scandinavian Airlines jet takes off from Stockholm with one hundred and twenty-nine people on board.",
+                     "Ice from its own wings goes into both engines. Seventy-eight seconds after take-off, both engines are destroyed."],
+           "outro": "Three pieces, and fuel all over the snow. Did anyone survive?"}]
 
 if __name__ == "__main__":
     render(DIR, LINES, SHOTS, cues, f"{DIR}/blackbox_10_sas_751.mp4", short=SHORTS)

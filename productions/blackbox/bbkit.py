@@ -304,9 +304,11 @@ def render(dirpath, lines, shots, cues, out_mp4, short=None):
     plan, voice, total = plan_timeline(dirpath, lines, shots)
     starts = [p[0] for p in plan]
     texts = dict(lines)
-    shorts = [] if not short else ([short] if isinstance(short, tuple) else list(short))
+    shorts = [] if not short else ([short] if isinstance(short, (tuple, dict)) else list(short))
     write_srt([(at, at + dur(src) + 0.1, texts[os.path.basename(src)[:-4]]) for src, at, _ in voice], out_mp4.replace(".mp4", ".srt"))
-    for n, (_, a, b) in enumerate(shorts):
+    for n, sh in enumerate(shorts):
+        if isinstance(sh, dict): continue  # its captions are written by _render_short, with the intro and the question
+        _, a, b = sh
         off, send = plan[a][0], plan[b][1]
         write_srt([(at - off, at - off + dur(src) + 0.1, texts[os.path.basename(src)[:-4]]) for src, at, _ in voice if off <= at < send],
                   out_mp4.replace(".mp4", f"{short_suffix(n)}.srt"))
@@ -325,21 +327,51 @@ def render(dirpath, lines, shots, cues, out_mp4, short=None):
         with Pool(4) as pool: list(pool.imap_unordered(_frame, [(i, frames, "long") for i in range(int(total * FPS))], chunksize=60))
         mix(audio, total, f"{dirpath}/audio.wav"); encode(frames, f"{dirpath}/audio.wav", out_mp4)
         print(f"long: {total/60:.1f} min -> {out_mp4}")
+    pick = [int(x) for x in os.environ.get("SHORT_PICK", "").split(",") if x]  # e.g. SHORT_PICK=2: only the second Short
     for n, sh in enumerate(shorts):
+        if pick and n + 1 not in pick: continue
         _render_short(dirpath, plan, voice, total, texts, cues, starts, out_mp4, sh, short_suffix(n))
 
+def shot_of(shots, key):
+    """The index of the shot in which line `key` is spoken (to pick a Short's range by its lines)."""
+    return next(i for i, (keys, _, _) in enumerate(shots) if key in keys)
+
+def _teaser_card(text):
+    """The question a Short ends on (7 Dec): big, centred, before 'Full story on our channel'."""
+    def draw(d, t):
+        grid(d)
+        for j, part in enumerate(textwrap.wrap(text, 30)):
+            d.text(Q(W / 2, 420 + j * 100), part, font=font("ExtraBold", 72), fill=PAPER, anchor="mm")
+    return draw
+
 def _render_short(dirpath, plan, voice, total, texts, cues, starts, out_mp4, short, suffix):
+    """short = (title, first shot, last shot), or (Jarne, 7 Dec: Shorts must first sketch the situation and end on a
+    question, without giving the ending away) a dict: title, a, b (shot range), intro (lines said first, over the
+    episode's opening picture), outro (the question it ends on)."""
     global _PLAN
     if True:  # kept indented as before the split into several Shorts
-        stitle, a, b = short
+        spec = short if isinstance(short, dict) else {"title": short[0], "a": short[1], "b": short[2]}
+        stitle, a, b = spec["title"], spec["a"], spec["b"]
         sub_plan = plan[a:b + 1]; off = sub_plan[0][0]
-        _PLAN = [(s - off, e - off, dr) for s, e, dr in sub_plan]
-        stotal = _PLAN[-1][1]
         subs, svoice = [], []
+        # the set-up: new lines over the episode's first picture
+        lead = 0.0; intro_plan = []
+        for j, line in enumerate(spec.get("intro", [])):
+            key = f"s{suffix}_i{j}"; d_ = narrate(dirpath, key, line)
+            svoice.append((f"{dirpath}/{key}.mp3", lead + 0.25, 1.0)); subs.append((lead + 0.25, lead + 0.25 + d_ + 0.1, line))
+            lead += 0.25 + d_ + 0.2
+        if lead: intro_plan = [(0.0, lead + 0.3, plan[0][2])]; lead += 0.3
+        _PLAN = intro_plan + [(s - off + lead, e - off + lead, dr) for s, e, dr in sub_plan]
+        stotal = _PLAN[-1][1]; seg_end = off + stotal - lead  # where the clipped part ends on the long timeline
         for src, at, vol in voice:
-            if off <= at < off + stotal:
+            if off <= at < seg_end:
                 k = os.path.basename(src)[:-4]
-                subs.append((at - off, at - off + dur(src) + 0.1, texts[k])); svoice.append((src, at - off, vol))
+                subs.append((at - off + lead, at - off + lead + dur(src) + 0.1, texts[k])); svoice.append((src, at - off + lead, vol))
+        if spec.get("outro"):
+            key = f"s{suffix}_o"; d_ = narrate(dirpath, key, spec["outro"])
+            svoice.append((f"{dirpath}/{key}.mp3", stotal + 0.3, 1.0)); subs.append((stotal + 0.3, stotal + 0.4 + d_, spec["outro"]))
+            _PLAN.append((stotal, stotal + d_ + 0.9, _teaser_card(spec["outro"]))); stotal += d_ + 0.9
+        off -= lead  # sound cues keep their place in the shifted timeline
         _SHORT.clear(); _SHORT.update({"title": stitle, "subs": subs})
         # The Short ends on the tension, then a card: "Full story on our channel".
         end_card = 2.5
@@ -349,7 +381,8 @@ def _render_short(dirpath, plan, voice, total, texts, cues, starts, out_mp4, sho
         sframes = f"{dirpath}/fs"; os.makedirs(sframes, exist_ok=True)
         for f in os.listdir(sframes): os.remove(os.path.join(sframes, f))
         with Pool(4) as pool: list(pool.imap_unordered(_frame, [(i, sframes, "short") for i in range(int(stotal * FPS))], chunksize=60))
-        scues = [c for c in cues(starts, total) if off <= c[1] < off + stotal]
+        scues = [c for c in cues(starts, total) if off + lead <= c[1] < seg_end]
         mix(svoice + drone_bed(stotal) + [(s, at - off, v) for s, at, v in scues] + [(sfx("hit"), stotal - end_card, 0.6)], stotal, f"{dirpath}/audio_s.wav")
         out_s = out_mp4.replace(".mp4", f"{suffix}.mp4"); encode(sframes, f"{dirpath}/audio_s.wav", out_s)
+        write_srt(sorted(subs), out_s.replace(".mp4", ".srt"))
         print(f"short: {stotal:.0f} s -> {out_s}")

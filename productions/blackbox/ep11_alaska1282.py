@@ -184,7 +184,11 @@ def cues(st, total):
             (sfx("chime"), I("f6"), 0.4), (sfx("chime"), I("f8"), 0.4), (sfx("hit"), I("f10") + 2.5, 0.6), (sfx("hit"), I("g6"), 0.5),
             (sfx("hit"), st[-1], 0.6)]
 
-SHORTS = [("Five empty seats next to the hole", _AT["c1"], _AT["c7"])]
+from bbkit import shot_of
+SHORTS = [{"title": "Five empty seats next to the hole", "a": shot_of(SHOTS, "c1"), "b": shot_of(SHOTS, "c5"),
+           "intro": ["January twenty twenty-four. An almost new Alaska Airlines Boeing seven thirty-seven is climbing out of Portland, Oregon, with one hundred and seventy-seven people on board.",
+                     "At almost fifteen thousand feet, a panel in the side of the cabin blows out."],
+           "outro": "Had passengers really been lost?"}]
 
 if __name__ == "__main__":
     render(DIR, LINES, SHOTS, cues, f"{DIR}/blackbox_11_alaska_1282.mp4", short=SHORTS)

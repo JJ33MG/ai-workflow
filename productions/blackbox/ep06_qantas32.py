@@ -237,8 +237,13 @@ def cues(st, total):
             (sfx("chime"), I("c1"), 0.5), (sfx("chime"), I("c2") + 1.0, 0.4), (sfx("wind"), I("d1"), 0.3), (sfx("hit"), I("d6") + 1.5, 0.6),
             (sfx("chime"), I("e2"), 0.6), (sfx("hit"), I("e3") + 0.5, 0.7), (sfx("spool"), I("f2"), 0.5), (sfx("hit"), I("f6"), 0.5), (sfx("hit"), st[-1], 0.6)]
 
-SHORTS = [("A turbine disc burst. 469 people on board.", 0, 6),
-          ("The engine that would not stop.", _AT["f1"], _AT["f6"])]
+from bbkit import shot_of
+SHORTS = [("A turbine disc burst. 469 people on board.", 0, 6),  # online since 7 Dec: kept as it is
+          # 7 Dec (Jarne): set the scene first, end on a question, never give the ending away
+          {"title": "The engine that would not stop.", "a": shot_of(SHOTS, "f1"), "b": shot_of(SHOTS, "f4"),
+           "intro": ["November twenty ten. A Qantas A380 with four hundred and sixty-nine people on board has just made an emergency landing in Singapore, after one of its engines burst apart.",
+                     "They are on the ground. They are safe. Or so it seems."],
+           "outro": "So how do you stop an engine that will not stop?"}]
 
 if __name__ == "__main__":
     render(DIR, LINES, SHOTS, cues, f"{DIR}/blackbox_06_qantas_32.mp4", short=SHORTS)
