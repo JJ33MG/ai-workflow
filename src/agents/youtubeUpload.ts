@@ -342,10 +342,11 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
       history = remember(history, today, views);
       // Watch time per video (7 Dec): only when the channel was linked with the Analytics permission.
       let watch: Record<string, ytApi.VideoAnalytics> | null = null;
-      if (api.videoAnalytics) { try { watch = await api.videoAnalytics(access); } catch { watch = null; } }
+      let analyticsError: string | undefined;
+      if (api.videoAnalytics) { try { watch = await api.videoAnalytics(access); } catch (err) { analyticsError = (err as Error).message.slice(0, 300); } }
       const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week, ...(watch?.[v.id] ?? {}) }))
         .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-      channels.push({ ...base, ...ch, analytics: watch != null, list });
+      channels.push({ ...base, ...ch, analytics: watch != null, ...(analyticsError ? { analyticsError } : {}), list });
     } catch (err) {
       channels.push({ ...base, error: (err as Error).message, list: [] });
     }
