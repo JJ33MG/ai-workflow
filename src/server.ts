@@ -19,7 +19,7 @@ import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
-import { finishLink, linkedChannels, postClip, requestUpload, startLink } from "./agents/youtubeUpload.js";
+import { finishLink, linkedChannels, postClip, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
@@ -448,11 +448,13 @@ app.post("/api/videos/library/posted", requireAdmin, async (req, res) => {
 });
 // YouTube uploads (Jarne, 1 Dec): link each channel once, then send a library video there after his Approve on Telegram.
 app.get("/api/youtube/links", requireAdmin, async (_req, res) => {
-  res.json({ configured: Boolean(config.youtube.clientId && config.youtube.clientSecret), channels: await linkedChannels() });
+  res.json({ configured: Boolean(config.youtube.clientId && config.youtube.clientSecret), projects: youtubeProjects(), channels: await linkedChannels() });
 });
-app.get("/api/youtube/connect", requireAdmin, async (_req, res) => {
+// ?project=N links the channel through Google project N (its own upload quota); default project 1.
+app.get("/api/youtube/connect", requireAdmin, async (req, res) => {
   try {
-    res.json({ url: await startLink() });
+    const n = Number(req.query.project ?? 1);
+    res.json({ url: await startLink(Number.isInteger(n) && n >= 1 && n <= 9 ? n : 1) });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

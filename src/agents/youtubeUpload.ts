@@ -21,33 +21,54 @@ const LINKS_KEY = "youtube.links";
 const STATE_KEY = "youtube.oauthState";
 export const redirectUri = () => `${config.publicUrl.replace(/\/$/, "")}/api/youtube/callback`;
 
-export interface Link { title: string; refresh: Sealed; linkedAt: string }
+/** client: the Google project the channel was linked through (1 = YOUTUBE_CLIENT_ID; missing on older links = 1). */
+export interface Link { title: string; refresh: Sealed; linkedAt: string; client?: number }
 const links = async () => (await getSetting<Record<string, Link>>(LINKS_KEY)) ?? {};
 
 export async function linkedChannels() {
-  return Object.entries(await links()).map(([id, l]) => ({ id, title: l.title, linkedAt: l.linkedAt }));
+  return Object.entries(await links()).map(([id, l]) => ({ id, title: l.title, linkedAt: l.linkedAt, project: l.client ?? 1 }));
+}
+
+/** The Google project's key for project n (1 = the first pair in Railway), or null when it is not in Railway. */
+function project(n: number): { id: string; secret: string } | null {
+  if (n === 1) return config.youtube.clientId && config.youtube.clientSecret ? { id: config.youtube.clientId, secret: config.youtube.clientSecret } : null;
+  return config.youtube.extra[String(n)] ?? null;
+}
+/** How many Google projects are configured: project 1 plus the extra ones (counted up to the highest number). */
+export function youtubeProjects(): number {
+  return Math.max(project(1) ? 1 : 0, ...Object.keys(config.youtube.extra).map(Number));
+}
+/** The key a linked channel must use: the project it was linked through. */
+export function clientFor(link: Link): { id: string; secret: string } {
+  const c = project(link.client ?? 1);
+  if (!c) throw new Error(`Google-project ${link.client ?? 1} van ${link.title} staat niet (meer) in Railway.`);
+  return c;
 }
 
 /** The Google consent link for linking (or re-linking) one channel. */
-export async function startLink(): Promise<string> {
-  if (!config.youtube.clientId || !config.youtube.clientSecret) throw new Error("YOUTUBE_CLIENT_ID en YOUTUBE_CLIENT_SECRET staan nog niet in Railway.");
+export async function startLink(client = 1): Promise<string> {
+  const c = project(client);
+  if (!c) throw new Error(client === 1 ? "YOUTUBE_CLIENT_ID en YOUTUBE_CLIENT_SECRET staan nog niet in Railway." : `YOUTUBE_CLIENT_ID_${client} en YOUTUBE_CLIENT_SECRET_${client} (project ${client}) staan nog niet in Railway.`);
   const state = randomBytes(16).toString("hex");
-  await setSetting(STATE_KEY, { state, at: new Date().toISOString() });
-  return authUrl(config.youtube.clientId, redirectUri(), state);
+  await setSetting(STATE_KEY, { state, at: new Date().toISOString(), client });
+  return authUrl(c.id, redirectUri(), state);
 }
 
 /** Google sent Jarne back: check the state, swap the code for a refresh token, find which channel he picked, store it sealed. */
 export async function finishLink(code: string, state: string, fetchImpl: typeof fetch = fetch): Promise<string> {
-  const s = await getSetting<{ state: string; at: string }>(STATE_KEY);
+  const s = await getSetting<{ state: string; at: string; client?: number }>(STATE_KEY);
   if (!s || s.state !== state || Date.now() - Date.parse(s.at) > 30 * 60_000) throw new Error("Deze koppellink is verlopen of ongeldig: vraag een nieuwe aan in het dashboard.");
   await setSetting(STATE_KEY, null);
   const secret = sealSecret();
   if (!secret) throw new Error("Er is geen sleutel om de koppeling veilig te bewaren (COPYTRADE_SECRET_KEY of TOKEN_SECRET_KEY in Railway).");
-  const t = await ytApi.exchangeCode(code, config.youtube.clientId, config.youtube.clientSecret, redirectUri(), fetchImpl);
+  const client = s.client ?? 1;
+  const c = project(client);
+  if (!c) throw new Error(`Google-project ${client} staat niet meer in Railway.`);
+  const t = await ytApi.exchangeCode(code, c.id, c.secret, redirectUri(), fetchImpl);
   if (!t.refreshToken) throw new Error("Google gaf geen blijvende sleutel. Haal de toegang weg op myaccount.google.com/permissions en koppel opnieuw.");
   const ch = await ytApi.myChannel(t.accessToken, fetchImpl);
   const all = await links();
-  all[ch.id] = { title: ch.title, refresh: seal(t.refreshToken, secret), linkedAt: new Date().toISOString() };
+  all[ch.id] = { title: ch.title, refresh: seal(t.refreshToken, secret), linkedAt: new Date().toISOString(), client };
   await setSetting(LINKS_KEY, all);
   return ch.title;
 }
@@ -104,7 +125,7 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   const link = (await links())[channelId];
   const secret = sealSecret();
   if (!link || !secret) throw new Error("Het kanaal is niet (meer) gekoppeld: koppel het opnieuw in Video's.");
-  const access = await api.refreshAccess(openSealed(link.refresh, secret), config.youtube.clientId, config.youtube.clientSecret);
+  const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
   const mp4 = await readFile(localFile(videoUrl));
   const r = await api.uploadVideo(access, videoResource({ business: v.business, ytTitle: v.ytTitle ?? v.title, ytDescription: v.ytDescription ?? "", ytTags: v.ytTags ?? "" }), mp4);
   const url = `https://www.youtube.com/watch?v=${r.id}`;
@@ -146,7 +167,7 @@ export async function captionsTask(payload: Record<string, unknown>, { log, task
   const channelId = channelFor(v.business, all);
   const secret = sealSecret();
   if (!channelId || !secret) throw new Error("Koppel eerst het YouTube-kanaal van dit bedrijf.");
-  const access = await api.refreshAccess(openSealed(all[channelId].refresh, secret), config.youtube.clientId, config.youtube.clientSecret);
+  const access = await api.refreshAccess(openSealed(all[channelId].refresh, secret), clientFor(all[channelId]).id, clientFor(all[channelId]).secret);
   await api.uploadCaptions(access, videoId, await readFile(localFile(v.captionsUrl), "utf8"));
   await log.info(`Ondertitels gezet op YouTube: ${v.ytTitle ?? v.title}`, undefined, taskId);
   return { videoId };
@@ -164,7 +185,7 @@ export async function syncPostedTask(_payload: Record<string, unknown>, { log, t
   for (const [channelId, link] of Object.entries(all)) {
     const mine = lib.filter((v) => channelFor(v.business, all) === channelId);
     if (!mine.length) continue;
-    const access = await api.refreshAccess(openSealed(link.refresh, secret), config.youtube.clientId, config.youtube.clientSecret);
+    const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
     for (const m of matchUploads(mine, await api.channelUploads(access))) {
       await markPosted(m.videoUrl, m.postedUrl);
       const v = mine.find((x) => x.videoUrl === m.videoUrl)!;
@@ -191,7 +212,7 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
   for (const [id, link] of Object.entries(all)) {
     const base = { id, title: link.title, business: businessForChannel(link.title) };
     try {
-      const access = await api.refreshAccess(openSealed(link.refresh, secret), config.youtube.clientId, config.youtube.clientSecret);
+      const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
       const ch = await api.channelStats(access);
       const uploads = await api.channelUploads(access);
       const vids = await api.videoStats(access, uploads.map((u) => u.id));

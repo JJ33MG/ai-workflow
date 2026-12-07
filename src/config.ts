@@ -149,6 +149,12 @@ export const config = {
     // Pasted keys often carry a space, a line break or quotes: strip those so Google sees the key itself.
     clientId: str("YOUTUBE_CLIENT_ID").trim().replace(/^["']|["']$/g, ""),
     clientSecret: str("YOUTUBE_CLIENT_SECRET").trim().replace(/^["']|["']$/g, ""),
+    // Jarne, 7 Dec: more Google projects, one per channel, so each channel has its own daily upload quota (±6 uploads a day).
+    // Project 1 is the pair above; project N is YOUTUBE_CLIENT_ID_N + YOUTUBE_CLIENT_SECRET_N (N = 2..9).
+    extra: Object.fromEntries([2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, {
+      id: str(`YOUTUBE_CLIENT_ID_${n}`).trim().replace(/^["']|["']$/g, ""),
+      secret: str(`YOUTUBE_CLIENT_SECRET_${n}`).trim().replace(/^["']|["']$/g, ""),
+    }]).filter(([, c]) => (c as { id: string }).id && (c as { secret: string }).secret)) as Record<string, { id: string; secret: string }>,
   },
   printful: {
     token: str("PRINTFUL_TOKEN"),

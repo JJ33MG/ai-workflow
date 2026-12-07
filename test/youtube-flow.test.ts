@@ -19,6 +19,8 @@ const dir = await mkdtemp(path.join(tmpdir(), "yt-"));
 process.env.STORAGE_DIR = dir;
 process.env.YOUTUBE_CLIENT_ID = "cid";
 process.env.YOUTUBE_CLIENT_SECRET = "csecret";
+process.env.YOUTUBE_CLIENT_ID_2 = "cid2";
+process.env.YOUTUBE_CLIENT_SECRET_2 = "csecret2";
 process.env.COPYTRADE_SECRET_KEY = "test secret";
 const yt = await import("../src/agents/youtubeUpload.js");
 const { keepVideo, setUploadKit, videoLibrary } = await import("../src/lib/videoPosts.js");
@@ -100,6 +102,33 @@ describe("youtube flow", () => {
     const r = await yt.captionsTask({ videoUrl: VIDEO }, { log: { info: async () => undefined } } as never, api as never, false);
     expect(sent).toEqual(["abcDEF12345"]);
     expect(r).toMatchObject({ videoId: "abcDEF12345" });
+  });
+
+  // Jarne, 7 Dec: one Google project per channel, so each channel gets its own daily upload quota (±6 uploads).
+  it("links a channel through another Google project and keeps using that project's key for it", async () => {
+    expect(yt.youtubeProjects()).toBe(2);
+    const url = await yt.startLink(2);
+    expect(new URL(url).searchParams.get("client_id")).toBe("cid2");
+    await expect(yt.startLink(3)).rejects.toThrow(/project 3/);
+    const used: string[] = [];
+    const fetchImpl = (async (u: string, init?: { body?: URLSearchParams }) => {
+      if (String(u).includes("oauth2")) { used.push(String(init?.body?.get("client_id"))); return new Response(JSON.stringify({ access_token: "a", refresh_token: "r2" })); }
+      return new Response(JSON.stringify({ items: [{ id: "UC9", snippet: { title: "clipzss" } }] }));
+    }) as unknown as typeof fetch;
+    const state = new URL(url).searchParams.get("state")!;
+    expect(await yt.finishLink("code", state, fetchImpl)).toBe("clipzss");
+    expect(used).toEqual(["cid2"]);
+    expect((settings.get("youtube.links") as Record<string, { client: number }>).UC9.client).toBe(2);
+    expect((await yt.linkedChannels())[0]).toMatchObject({ title: "clipzss", project: 2 });
+    // every later call for that channel uses project 2's key; an older link without a project uses the first
+    const seen: string[] = [];
+    const api = { refreshAccess: async (_r: string, id: string) => { seen.push(id); return "access"; }, uploadVideo: async () => ({ id: "v", privacyStatus: "public" }), setThumbnail: async () => undefined };
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    await writeFile(path.join(dir, "videos", "abcd1234.mp4"), Buffer.from("fake mp4"));
+    await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC9" }, { log: { info: async () => undefined } } as never, api, false);
+    expect(seen).toEqual(["cid2"]);
+    expect(yt.clientFor({ title: "x", refresh: seal("r", "test secret"), linkedAt: "x" }).id).toBe("cid");
   });
 
   it("does nothing in dry run", async () => {

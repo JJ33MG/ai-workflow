@@ -119,22 +119,25 @@ async function youtubePanel() {
   try {
     const yt = await api("/api/youtube/links");
     linked = yt.channels;
-    const linkBtn = h("button", { class: "btn btn-sm", onclick: async (e) => {
+    // Jarne, 7 Dec: one Google project per channel (each its own upload quota). One button per project.
+    const projects = Math.max(1, yt.projects ?? 1);
+    const linkBtns = Array.from({ length: projects }, (_, i) => h("button", { class: "btn btn-sm", onclick: async (e) => {
       const b = e.currentTarget;
       b.disabled = true;
       try {
-        const { url } = await api("/api/youtube/connect");
-        fill("yt-link", h("a", { class: "btn btn-sm btn-primary", href: url, target: "_blank", rel: "noopener" }, "Open Google en kies het kanaal ↗"));
+        const { url } = await api(`/api/youtube/connect?project=${i + 1}`);
+        fill("yt-link", h("a", { class: "btn btn-sm btn-primary", href: url, target: "_blank", rel: "noopener" }, `Open Google en kies het kanaal (project ${i + 1}) ↗`));
       } catch (err) {
         b.disabled = false;
         b.textContent = err.message.slice(0, 120);
       }
-    } }, "YouTube-kanaal koppelen");
+    } }, projects > 1 ? `Koppelen via project ${i + 1}` : "YouTube-kanaal koppelen"));
+    const linkBtn = h("span", {}, ...linkBtns);
     return h("div", { class: "panel" },
       h("h2", {}, "YouTube"),
       yt.configured
         ? h("p", { class: "muted" }, yt.channels.length
-          ? `Gekoppeld: ${yt.channels.map((c) => c.title).join(", ")}. Koppel elk kanaal één keer (telkens dat kanaal kiezen bij Google).`
+          ? `Gekoppeld: ${yt.channels.map((c) => projects > 1 ? `${c.title} (project ${c.project})` : c.title).join(", ")}. Koppel elk kanaal één keer (telkens dat kanaal kiezen bij Google).`
           : "Nog geen kanaal gekoppeld. Klik hieronder, log in en kies het kanaal; daarna nog eens voor het andere kanaal.")
         : h("p", { class: "muted" }, "YOUTUBE_CLIENT_ID en YOUTUBE_CLIENT_SECRET staan nog niet in Railway."),
       yt.channels.length ? h("p", { class: "muted" }, "Wat je zelf op YouTube zet, vindt de Brain om de 6 uur vanzelf terug (op YouTube-titel): het wordt als geplaatst gemarkeerd en de ondertitels komen erbij.") : null,
