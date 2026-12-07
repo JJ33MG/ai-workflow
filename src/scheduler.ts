@@ -54,6 +54,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "11 1,2,3,4,5,6 * * *", agentId: "clipping", type: "clip_make", label: "Elke nacht, 01:00-06:00", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * *", agentId: "clipping", type: "clip_digest", label: "Dagelijks om 09:00", staleAfterMin: 26 * 60 },
   { cron: "41 */6 * * *", agentId: "marketing", type: "youtube_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
+  { cron: "23 7,19 * * *", agentId: "marketing", type: "youtube_link_shorts", label: "Dagelijks om 07:23 en 19:23", staleAfterMin: 13 * 60 },
   { cron: "47 */6 * * *", agentId: "marketing", type: "social_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },

@@ -1,7 +1,7 @@
 // Jarne, 1 Dec: the Brain puts finished videos on YouTube itself, but only after his Approve on Telegram.
 import { describe, expect, it } from "vitest";
 import { openSealed, seal } from "../src/lib/seal.js";
-import { YT_SCOPES, authUrl, channelFor, videoResource } from "../src/lib/youtube.js";
+import { YT_SCOPES, authUrl, channelFor, episodeKey, fullStoryLink, videoResource } from "../src/lib/youtube.js";
 import { setPublic, uploadCaptions, uploadVideo } from "../src/integrations/youtube.js";
 
 describe("seal: tokens are stored encrypted", () => {
@@ -83,5 +83,14 @@ describe("youtube: captions", () => {
     expect(calls[0].url).toBe("https://www.googleapis.com/youtube/v3/videos?part=status");
     expect(calls[0].method).toBe("PUT");
     expect(JSON.parse(calls[0].body!)).toEqual({ id: "v1", status: { privacyStatus: "public", selfDeclaredMadeForKids: false, embeddable: true } });
+  });
+  // 7 Dec: the Shorts get the views; their description points to the long video with its real link.
+  it("puts the long video's link in a Short's description", () => {
+    expect(fullStoryLink("Both engines gone. Full story on the channel.\n\nSource: SHK", "https://youtu.be/x"))
+      .toBe("Both engines gone. Full story: https://youtu.be/x\n\nSource: SHK");
+    expect(fullStoryLink("No link line here.", "https://youtu.be/x")).toBe("Full story: https://youtu.be/x\n\nNo link line here.");
+    expect(fullStoryLink("Full story: https://youtu.be/x\n\nNo link line here.", "https://youtu.be/x")).toBe("Full story: https://youtu.be/x\n\nNo link line here.");
+    expect(episodeKey("Black Box Files 10: SAS 751 (Short 2, 1:03)")).toBe("Black Box Files 10:");
+    expect(episodeKey("The Sticks S1E7: Finn Says It")).toBeNull();
   });
 });

@@ -136,3 +136,13 @@ export async function setPublic(accessToken: string, videoId: string, fetchImpl:
   });
   if (!res.ok) throw new Error(`YouTube weigerde het publiceren (${res.status}): ${(await res.text()).slice(0, 200)}`);
 }
+
+/** 7 Dec: change a video's title, description, tags and category (a Short gets the link of its long video). */
+export async function updateSnippet(accessToken: string, videoId: string, snippet: unknown, fetchImpl: typeof fetch = fetch) {
+  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/videos?part=snippet", {
+    method: "PUT",
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ id: videoId, snippet }),
+  });
+  if (!res.ok) throw new Error(`YouTube weigerde de nieuwe beschrijving (${res.status}): ${(await res.text()).slice(0, 200)}`);
+}

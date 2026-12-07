@@ -217,6 +217,7 @@ def chapter(num, name):
         d.rectangle([Q(0, 0), Q(W, H)], fill=BG); a = ease(t / 0.6)
         d.text(Q(W / 2, 480), f"CHAPTER {num}", font=font("Bold", 30, mono=True), fill=fade(AMBER, a), anchor="mm")
         d.text(Q(W / 2, 560), name, font=font("ExtraBold", 80), fill=fade(PAPER, a), anchor="mm")
+    draw.chapter = name  # read by CHAPTERS_ONLY to write the YouTube chapters
     return draw
 
 def split(t_switch, first, second):
@@ -309,6 +310,11 @@ def render(dirpath, lines, shots, cues, out_mp4, short=None):
         off, send = plan[a][0], plan[b][1]
         write_srt([(at - off, at - off + dur(src) + 0.1, texts[os.path.basename(src)[:-4]]) for src, at, _ in voice if off <= at < send],
                   out_mp4.replace(".mp4", f"{short_suffix(n)}.srt"))
+    if os.environ.get("CHAPTERS_ONLY"):  # YouTube chapters (7 Dec): 0:00 first, then the start of every chapter card
+        marks = [(a, getattr(dr, "chapter")) for a, _, dr in plan if hasattr(dr, "chapter")]
+        if not marks or marks[0][0] > 0.5: marks.insert(0, (0.0, "Intro"))
+        else: marks[0] = (0.0, marks[0][1])
+        print("\n".join(f"{int(a // 60)}:{int(a % 60):02d} {n}" for a, n in marks)); return
     if os.environ.get("CAPTIONS_ONLY"):
         print(f"captions -> {out_mp4.replace('.mp4', '.srt')}"); return
     if not os.environ.get("SHORTS_ONLY"):

@@ -339,6 +339,10 @@ app.post("/api/videos/youtube/sync", requireAdmin, async (_req, res) => {
   await enqueue("marketing", "youtube_sync", {}, { maxAttempts: 1 });
   res.json({ message: "Ik kijk nu op je kanalen welke video's al online staan." });
 });
+app.post("/api/videos/youtube/link-shorts", requireAdmin, async (_req, res) => {
+  await enqueue("marketing", "youtube_link_shorts", {}, { maxAttempts: 1 });
+  res.json({ message: "De Black Box-Shorts krijgen nu de link van hun lange video." });
+});
 app.post("/api/videos/youtube/captions", requireAdmin, async (req, res) => {
   const videoUrl = String((req.body as { videoUrl?: string }).videoUrl ?? "");
   if (!videoUrl) { res.status(400).json({ error: "videoUrl ontbreekt" }); return; }

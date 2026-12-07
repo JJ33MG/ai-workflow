@@ -13,7 +13,7 @@ import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
 import { markPosted, videoLibrary, videosDir } from "../lib/videoPosts.js";
-import { authUrl, businessForChannel, channelFor, matchUploads, videoResource, youtubeId } from "../lib/youtube.js";
+import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, matchUploads, videoResource, youtubeId } from "../lib/youtube.js";
 import { nextFreeSlot, type Slots } from "../lib/postSlot.js";
 import { growth, HISTORY_KEY, remember, STATS_KEY, type History } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
@@ -151,7 +151,7 @@ registerApprovalExecutor("youtube_upload", async (p) => {
   return `Ingepland: deze video gaat ${when} op YouTube.`;
 });
 
-type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail"> & Partial<Pick<typeof ytApi, "uploadCaptions">>;
+type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail"> & Partial<Pick<typeof ytApi, "uploadCaptions" | "updateSnippet">>;
 const localFile = (url: string) => path.join(videosDir(), path.basename(new URL(url).pathname));
 
 /** After the Approve: the upload itself. Safe to repeat: a video with a YouTube link is never uploaded again. */
@@ -167,9 +167,21 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   if (!link || !secret) throw new Error("Het kanaal is niet (meer) gekoppeld: koppel het opnieuw in Video's.");
   const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
   const mp4 = await readFile(localFile(videoUrl));
-  const r = await api.uploadVideo(access, videoResource({ business: v.business, ytTitle: v.ytTitle ?? v.title, ytDescription: v.ytDescription ?? "", ytTags: v.ytTags ?? "" }), mp4);
+  // 7 Dec: Shorts and the long video of one episode point to each other: a Short gets the long one's link.
+  const lib = await videoLibrary();
+  const key = episodeKey(v.title);
+  const isShort = /\(Short/.test(v.title);
+  const longUrl = key && isShort ? lib.find((x) => x.title.startsWith(key) && !/\(Short/.test(x.title) && x.postedUrl)?.postedUrl : undefined;
+  const description = longUrl ? fullStoryLink(v.ytDescription ?? "", longUrl) : v.ytDescription ?? "";
+  const r = await api.uploadVideo(access, videoResource({ business: v.business, ytTitle: v.ytTitle ?? v.title, ytDescription: description, ytTags: v.ytTags ?? "" }), mp4);
   const url = `https://www.youtube.com/watch?v=${r.id}`;
   await markPosted(videoUrl, url);
+  let linked = "";
+  if (key && !isShort && api.updateSnippet) {
+    const r2 = await linkShorts(access, await videoLibrary(), key, url, api.updateSnippet);
+    linked = r2.failed.length ? ` (link in de Short lukte niet: ${r2.failed[0].slice(0, 100)})` : r2.done ? ", Shorts verwijzen er nu naar" : "";
+  }
+  if (longUrl) await rememberLinked([videoUrl]);
   let thumb = "";
   if (v.thumbUrl) {
     try {
@@ -189,12 +201,59 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
       caps = ` (ondertitels lukten niet: ${(err as Error).message.slice(0, 120)})`;
     }
   }
-  thumb += caps;
+  thumb += caps + linked;
   const privateNote = v.business === "clipping" ? " Wacht privé tot je hem publiceert in Clips indienen."
     : r.privacyStatus === "private" ? " YouTube zette hem op privé (de koppeling is nog niet door Google gecontroleerd): zet hem in Studio op Openbaar." : "";
   await log.info(`Op YouTube (${link.title}): ${v.ytTitle} → ${url}${thumb}.${privateNote}`, undefined, taskId);
   await notify(`📺 Op YouTube gezet (${link.title}): ${v.ytTitle}\n${url}${thumb}.${privateNote}`).catch(() => undefined);
   return { id: r.id, url, privacyStatus: r.privacyStatus };
+}
+
+// 7 Dec: Shorts point to the long video of their episode. Each Short is updated once (50 quota units), remembered here.
+const SHORTS_LINKED = "youtube.shortsLinked";
+async function rememberLinked(urls: string[]) {
+  const set = new Set((await getSetting<string[]>(SHORTS_LINKED)) ?? []);
+  urls.forEach((u) => set.add(u));
+  await setSetting(SHORTS_LINKED, [...set]);
+}
+
+/** Put the long video's link in every posted Short of that episode not linked yet. */
+async function linkShorts(access: string, lib: Awaited<ReturnType<typeof videoLibrary>>, key: string, longUrl: string,
+  update: typeof ytApi.updateSnippet) {
+  const already = new Set((await getSetting<string[]>(SHORTS_LINKED)) ?? []);
+  const failed: string[] = [];
+  const done: string[] = [];
+  for (const sh of lib.filter((x) => x.title.startsWith(key) && /\(Short/.test(x.title) && x.postedUrl && !already.has(x.videoUrl))) {
+    const id = youtubeId(sh.postedUrl!);
+    if (!id) continue;
+    try {
+      const res = videoResource({ business: sh.business, ytTitle: sh.ytTitle ?? sh.title, ytDescription: fullStoryLink(sh.ytDescription ?? "", longUrl), ytTags: sh.ytTags ?? "" });
+      await update(access, id, res.snippet);
+      done.push(sh.videoUrl);
+    } catch (err) {
+      failed.push((err as Error).message);
+    }
+  }
+  if (done.length) await rememberLinked(done);
+  return { done: done.length, failed };
+}
+
+/** Once (and after each sync): every Black Box Short already online gets the link of its long video, if that is online. */
+export async function linkShortsTask(_payload: Record<string, unknown>, { log, taskId }: TaskContext,
+  api: Pick<typeof ytApi, "refreshAccess" | "updateSnippet"> = ytApi) {
+  const all = await links();
+  const channelId = channelFor("black-box-files", all);
+  const secret = sealSecret();
+  if (!channelId || !secret) return { skipped: "Black Box niet gekoppeld" };
+  const lib = await videoLibrary();
+  const longs = lib.filter((x) => episodeKey(x.title) && !/\(Short/.test(x.title) && x.postedUrl);
+  if (!longs.length) return { linked: 0 };
+  const link = all[channelId];
+  const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
+  let n = 0;
+  for (const l of longs) n += (await linkShorts(access, lib, episodeKey(l.title)!, l.postedUrl!, api.updateSnippet)).done;
+  if (n) await log.info(`${n} Black Box-Short(s) verwijzen nu naar hun lange video`, undefined, taskId);
+  return { linked: n };
 }
 
 /** Captions for a video that is already on YouTube (2 Dec): from the library, to the linked channel. */

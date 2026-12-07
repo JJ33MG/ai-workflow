@@ -160,6 +160,49 @@ describe("youtube flow", () => {
     await expect(yt.publishClip(VIDEO, { refreshAccess: async () => "a", setPublic: async () => undefined })).rejects.toThrow(/clip/);
   });
 
+  it("links Shorts and the long video of the same episode both ways", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    const LONG = "https://brain.example/files/videos/long0001.mp4";
+    const SHORT = "https://brain.example/files/videos/short001.mp4";
+    for (const f of ["long0001.mp4", "short001.mp4"]) await writeFile(path.join(dir, "videos", f), Buffer.from("mp4"));
+    await keepVideo({ business: "black-box-files", title: "Black Box Files 12: Test (Short, 0:59)", videoUrl: SHORT });
+    await setUploadKit(SHORT, { ytTitle: "No engines #shorts", ytDescription: "Glide. Full story on the channel.", ytTags: "x" });
+    await keepVideo({ business: "black-box-files", title: "Black Box Files 12: Test (lange video, 9:00)", videoUrl: LONG });
+    await setUploadKit(LONG, { ytTitle: "Long", ytDescription: "Long story", ytTags: "x" });
+    const sent: { description: string }[] = [];
+    const updated: { id: string; description: string }[] = [];
+    let n = 0;
+    const api = {
+      refreshAccess: async () => "access",
+      uploadVideo: async (_t: string, r: unknown) => { sent.push((r as { snippet: { description: string } }).snippet); n++; return { id: n === 1 ? "SHORTid0001" : "LONGid00001", privacyStatus: "public" }; },
+      setThumbnail: async () => undefined,
+      updateSnippet: async (_t: string, id: string, sn: unknown) => { updated.push({ id, description: (sn as { description: string }).description }); },
+    };
+    const ctx = { log: { info: async () => undefined } } as never;
+    await yt.uploadTask({ videoUrl: SHORT, channelId: "UC2" }, ctx, api, false);
+    expect(sent[0].description).toBe("Glide. Full story on the channel."); // the long one is not online yet
+    await yt.uploadTask({ videoUrl: LONG, channelId: "UC2" }, ctx, api, false);
+    expect(updated).toEqual([{ id: "SHORTid0001", description: "Glide. Full story: https://www.youtube.com/watch?v=LONGid00001" }]);
+  });
+
+  it("gives Shorts that are already online the link of their long video, once", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { markPosted } = await import("../src/lib/videoPosts.js");
+    const L = "https://brain.example/files/videos/long0013.mp4", SH = "https://brain.example/files/videos/shrt0013.mp4";
+    await keepVideo({ business: "black-box-files", title: "Black Box Files 13: X (lange video, 9:00)", videoUrl: L });
+    await keepVideo({ business: "black-box-files", title: "Black Box Files 13: X (Short, 0:59)", videoUrl: SH });
+    await setUploadKit(SH, { ytTitle: "Short", ytDescription: "Full story on the channel.", ytTags: "" });
+    await markPosted(L, "https://www.youtube.com/watch?v=LONG0000013");
+    await markPosted(SH, "https://www.youtube.com/shorts/SHRT0000013");
+    const done: string[] = [];
+    const api = { refreshAccess: async () => "a", updateSnippet: async (_t: string, id: string, sn: unknown) => { done.push(`${id}|${(sn as { description: string }).description}`); } };
+    await yt.linkShortsTask({}, { log: { info: async () => undefined } } as never, api);
+    await yt.linkShortsTask({}, { log: { info: async () => undefined } } as never, api);
+    expect(done.filter((x) => x.startsWith("SHRT0000013"))).toEqual(["SHRT0000013|Full story: https://www.youtube.com/watch?v=LONG0000013"]);
+  });
+
   it("does nothing in dry run", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     const api = { refreshAccess: vi.fn(), uploadVideo: vi.fn(), setThumbnail: vi.fn() };

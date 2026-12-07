@@ -81,3 +81,15 @@ export function matchUploads(
   }
   return out;
 }
+
+/** "Black Box Files 10:" for a Black Box library title (long video and its Shorts share it); null for anything else. */
+export function episodeKey(title: string): string | null {
+  return title.match(/^(Black Box Files \d+:)/)?.[1] ?? null;
+}
+
+/** 7 Dec: a Short's description points to the long video with its real link. */
+export function fullStoryLink(description: string, longUrl: string): string {
+  if (description.includes(`Full story: ${longUrl}`)) return description;
+  if (description.includes("Full story on the channel.")) return description.replace("Full story on the channel.", `Full story: ${longUrl}`);
+  return `Full story: ${longUrl}\n\n${description}`;
+}
