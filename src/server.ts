@@ -399,6 +399,19 @@ app.get("/api/clips/submit", requireAdmin, async (_req, res) => {
   for (const p of posted) if (!p.postedUrl) p.postedUrl = lib.find((v) => v.videoUrl === p.videoUrl)?.postedUrl ?? null;
   res.json(submitList(posted, await loadCampaigns()));
 });
+// Publish all (Jarne, 7 Dec): every waiting clip goes public at once; he then submits them one after the other.
+app.post("/api/clips/publish-all", requireAdmin, async (_req, res) => {
+  const ready = submitList(await loadPosted(), await loadCampaigns()).filter((r) => r.state === "ready");
+  const done: string[] = [];
+  const failed: string[] = [];
+  for (const r of ready) {
+    try { await publishClip(r.videoUrl); done.push(r.videoUrl); } catch (err) { failed.push(`${r.title}: ${(err as Error).message}`); }
+  }
+  let posted = await loadPosted();
+  for (const v of done) posted = markLive(posted, v);
+  await savePosted(posted);
+  res.json({ message: `${done.length} clip${done.length === 1 ? "" : "s"} openbaar: dien ze nu in, binnen 30 minuten.${failed.length ? ` Niet gelukt: ${failed.join("; ")}` : ""}` });
+});
 // Publish: the clip goes public now and Jarne has 30 minutes to submit it.
 app.post("/api/clips/publish", requireAdmin, async (req, res) => {
   const videoUrl = String((req.body as { videoUrl?: string }).videoUrl ?? "");

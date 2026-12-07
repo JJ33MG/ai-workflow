@@ -163,7 +163,7 @@ export const clippingAgent: AgentDefinition = {
   dependsOn: ["database", "claude", "telegram"],
   handlers: { clip_make: makeClip, clip_digest: digest },
   taskInfo: {
-    clip_make: "Om de 2 uur tijdens de Amerikaanse dag: één nieuwe clip maken voor een campagne en op clipzss zetten (hoogstens CLIP_POSTS_PER_DAY per dag)",
+    clip_make: "Elk uur tussen 01:00 en 06:00: één nieuwe clip maken voor een campagne en privé op clipzss zetten (hoogstens CLIP_POSTS_PER_DAY per dag); Jarne publiceert en dient ze in via Clips indienen",
     clip_digest: "Elke ochtend om 09:00: de clips van de laatste 24 uur naar Jarne op Telegram, met een knop om elke clip in te dienen",
   },
   chatTasks: ["clip_digest"],

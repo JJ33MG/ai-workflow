@@ -44,6 +44,17 @@ async function publish(v, btn) {
   }
 }
 
+async function publishAll(btn) {
+  btn.disabled = true;
+  btn.textContent = "Bezig…";
+  try {
+    toast((await api("/api/clips/publish-all", { method: "POST" })).message);
+  } catch (e) {
+    toast(`Lukte niet: ${e.message}`);
+  }
+  await renderClips(true);
+}
+
 function row(v) {
   const box = h("input", { type: "checkbox", "aria-label": "Ingediend" });
   box.checked = Boolean(v.submittedAt);
@@ -70,6 +81,8 @@ function row(v) {
 
 function draw() {
   const todo = list.filter((v) => !v.submittedAt && v.state !== "late");
+  const ready = list.filter((v) => v.state === "ready");
+  const liveOpen = list.filter((v) => v.state === "live" && !v.submittedAt);
   const shown = showDone ? list : todo;
   fill("clips-body",
     h("div", { class: "panel" },
@@ -77,8 +90,10 @@ function draw() {
         kpi("Klaar om te publiceren", String(list.filter((v) => v.state === "ready").length), "nog privé"),
         kpi("Nu live", String(list.filter((v) => v.state === "live" && !v.submittedAt).length), "indienen binnen 30 min"),
         kpi("Ingediend", String(list.filter((v) => v.submittedAt).length))),
-      h("p", { class: "muted" }, "Content Rewards neemt een clip alleen binnen 30 minuten nadat hij openbaar werd. Per clip: 1) 🚀 Publiceren, 2) 📋 Kopieer link, 3) 📤 Indienen: klik daar op Submit clip en plak de link, 4) vink hem hier af. Doe ze één voor één."),
+      h("p", { class: "muted" }, "Content Rewards neemt een clip alleen binnen 30 minuten nadat hij openbaar werd. Klik 🚀 Alles publiceren, en dan per clip: 📋 Kopieer link, 📤 Indienen (Submit clip, link plakken), vink hem af. Of publiceer ze één voor één."),
       h("div", { class: "vid-actions" },
+        ready.length ? h("button", { class: "btn btn-primary", onclick: (e) => publishAll(e.currentTarget) }, `🚀 Alles publiceren (${ready.length})`) : null,
+        liveOpen.length ? h("button", { class: "btn", onclick: (e) => copy(liveOpen.map((v) => v.postedUrl).join("\n"), e.currentTarget) }, `📋 Kopieer alle ${liveOpen.length} links`) : null,
         h("button", { class: "btn btn-sm", onclick: () => { showDone = !showDone; draw(); } }, showDone ? "Alleen wat nog moet" : "Ook ingediende en te late tonen"),
         h("button", { class: "btn btn-sm", onclick: () => renderClips(true) }, "↻ Vernieuwen"))),
     h("div", { class: "panel" },
