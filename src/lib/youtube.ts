@@ -31,8 +31,9 @@ export function videoResource(v: { business: string; ytTitle: string; ytDescript
       defaultLanguage: "en",
       defaultAudioLanguage: "en",
     },
-    // Not made for kids (Jarne, 1 Dec). Public is asked for; until Google audits the API project, YouTube keeps uploads private.
-    status: { privacyStatus: "public", selfDeclaredMadeForKids: false, embeddable: true },
+    // Not made for kids (Jarne, 1 Dec). Clips (7 Dec) go up private: Content Rewards takes a clip only within 30 minutes
+    // of it going live, so it becomes public when Jarne clicks Publish, right before he submits it.
+    status: { privacyStatus: v.business === "clipping" ? "private" : "public", selfDeclaredMadeForKids: false, embeddable: true },
   };
 }
 

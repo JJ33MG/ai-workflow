@@ -127,6 +127,20 @@ export async function planUpload(videoUrl: string, channelId: string, business: 
   return at;
 }
 
+/** Jarne, 7 Dec: a clip waits private on clipzss; his Publish click makes it public, then he submits it within 30 minutes. */
+export async function publishClip(videoUrl: string, api: Pick<typeof ytApi, "refreshAccess" | "setPublic"> = ytApi) {
+  const v = (await videoLibrary()).find((x) => x.videoUrl === videoUrl);
+  if (!v || v.business !== "clipping") throw new Error("Alleen een clip van clipzss kan hier gepubliceerd worden.");
+  const id = v.postedUrl ? youtubeId(v.postedUrl) : null;
+  if (!id) throw new Error("Deze clip staat nog niet op YouTube.");
+  const all = await links();
+  const channelId = channelFor("clipping", all);
+  const secret = sealSecret();
+  if (!channelId || !secret) throw new Error("Het kanaal clipzss is niet gekoppeld.");
+  const link = all[channelId];
+  await api.setPublic(await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret), id);
+}
+
 registerApprovalExecutor("youtube_upload", async (p) => {
   const videoUrl = String(p.videoUrl);
   const channelId = String(p.channelId);
@@ -176,7 +190,8 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
     }
   }
   thumb += caps;
-  const privateNote = r.privacyStatus === "private" ? " YouTube zette hem op privé (de koppeling is nog niet door Google gecontroleerd): zet hem in Studio op Openbaar." : "";
+  const privateNote = v.business === "clipping" ? " Wacht privé tot je hem publiceert in Clips indienen."
+    : r.privacyStatus === "private" ? " YouTube zette hem op privé (de koppeling is nog niet door Google gecontroleerd): zet hem in Studio op Openbaar." : "";
   await log.info(`Op YouTube (${link.title}): ${v.ytTitle} → ${url}${thumb}.${privateNote}`, undefined, taskId);
   await notify(`📺 Op YouTube gezet (${link.title}): ${v.ytTitle}\n${url}${thumb}.${privateNote}`).catch(() => undefined);
   return { id: r.id, url, privacyStatus: r.privacyStatus };

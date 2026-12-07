@@ -20,7 +20,7 @@ export interface Campaign {
   /** Text every caption must carry (credits, required hashtags). */
   captionExtra?: string;
 }
-export interface PostedClip { campaignId: string; videoUrl: string; postedUrl: string | null; at: string; title: string; submittedAt?: string }
+export interface PostedClip { campaignId: string; videoUrl: string; postedUrl: string | null; at: string; title: string; submittedAt?: string; liveAt?: string }
 
 const CAMPAIGNS = "clipping.campaigns";
 const USED = "clipping.used";
@@ -70,28 +70,38 @@ export function pickCampaign(list: Campaign[], posted: PostedClip[], now: Date):
 
 export const postedToday = (posted: PostedClip[], now: Date) => posted.filter((p) => now.getTime() - Date.parse(p.at) < DAY).length;
 
-/** Jarne's one message a day: every clip of the last 24 hours, with a button to the clip and one to submit it. */
-export function digestMessage(posted: PostedClip[], campaigns: Campaign[], now: Date) {
-  const recent = posted.filter((p) => p.postedUrl && now.getTime() - Date.parse(p.at) < DAY);
-  if (!recent.length) return { text: "📤 clipzss: geen nieuwe clips in de laatste 24 uur.", buttons: [] as { text: string; url: string }[][] };
-  const name = (id: string) => campaigns.find((c) => c.id === id)?.name ?? "campagne";
-  const lines = recent.map((p, i) => `${i + 1}. ${name(p.campaignId)}: ${p.title}`);
+/** 09:00: one message: how many clips wait to be published and submitted, with a button to the dashboard page.
+ * Content Rewards takes a clip only within 30 minutes of going live, so they wait private until Jarne publishes them. */
+export function digestMessage(posted: PostedClip[], campaigns: Campaign[], now: Date, dashboardUrl: string) {
+  const ready = submitList(posted, campaigns, now).filter((r) => r.state === "ready").length;
+  if (!ready) return { text: "📤 clipzss: geen clips klaar om in te dienen.", buttons: [] as { text: string; url: string }[][] };
   return {
-    text: `📤 clipzss: ${recent.length} nieuwe clip${recent.length > 1 ? "s" : ""} om in te dienen. Per clip: tik "Indienen", dan Submit clip, en plak de link van de clip.\n\n${lines.join("\n")}`,
-    buttons: recent.map((p, i) => [
-      { text: `▶️ Clip ${i + 1}`, url: p.postedUrl! },
-      { text: `📤 Indienen: ${name(p.campaignId)}`.slice(0, 60), url: campaigns.find((c) => c.id === p.campaignId)?.url ?? "https://contentrewards.com" },
-    ]),
+    text: `📤 clipzss: ${ready} clip${ready > 1 ? "s" : ""} klaar (nog privé). Op de pc: open "Clips indienen", klik per clip op Publiceren en dien hem meteen in: Content Rewards neemt een clip alleen binnen 30 minuten na publiceren.`,
+    buttons: [[{ text: "🖥️ Open Clips indienen", url: dashboardUrl }]],
   };
 }
 
-/** Jarne, 7 Dec: the dashboard list for submitting on the PC: every clip that is online, newest first. */
-export function submitList(posted: PostedClip[], campaigns: Campaign[]) {
-  return posted.filter((p) => p.postedUrl).sort((a, b) => b.at.localeCompare(a.at)).map((p) => {
+// Clips posted before this moment went up public at once; their 30 minutes are long over.
+const PRIVATE_SINCE = Date.parse("2026-12-07T21:00:00Z");
+const WINDOW = 30 * 60_000;
+
+/** Jarne, 7 Dec: the dashboard list for submitting on the PC: every uploaded clip with its state. ready: still private,
+ * click Publish; live: public, submit within minutesLeft; late: the 30 minutes are over. Live first, then ready, newest first. */
+export function submitList(posted: PostedClip[], campaigns: Campaign[], now = new Date()) {
+  const order = { live: 0, ready: 1, late: 2 } as const;
+  return posted.filter((p) => p.postedUrl).map((p) => {
     const c = campaigns.find((x) => x.id === p.campaignId);
+    const live = p.liveAt ? Date.parse(p.liveAt) : Date.parse(p.at) < PRIVATE_SINCE ? Date.parse(p.at) : null;
+    const left = live == null ? null : Math.max(0, Math.ceil((live + WINDOW - now.getTime()) / 60_000));
+    const state: keyof typeof order = live == null ? "ready" : left! > 0 ? "live" : "late";
     return { videoUrl: p.videoUrl, postedUrl: p.postedUrl!, title: p.title, at: p.at, campaign: c?.name ?? "campagne",
-      submitUrl: c?.url ?? "https://contentrewards.com", submittedAt: p.submittedAt ?? null };
-  });
+      submitUrl: c?.url ?? "https://contentrewards.com", submittedAt: p.submittedAt ?? null, state, minutesLeft: left };
+  }).sort((a, b) => order[a.state] - order[b.state] || b.at.localeCompare(a.at));
+}
+
+/** Jarne clicked Publish: the clip is public now and its 30 minutes start. */
+export function markLive(posted: PostedClip[], videoUrl: string, now = new Date()): PostedClip[] {
+  return posted.map((p) => (p.videoUrl === videoUrl ? { ...p, liveAt: now.toISOString() } : p));
 }
 
 /** Tick a clip off as submitted (or undo it). */

@@ -126,3 +126,13 @@ export async function channelStats(accessToken: string, fetchImpl: typeof fetch 
   if (!res.ok || !s) throw new Error(`Kon de cijfers van het kanaal niet lezen (HTTP ${res.status}).`);
   return { subscribers: +(s.subscriberCount ?? 0), views: +(s.viewCount ?? 0), videos: +(s.videoCount ?? 0) };
 }
+
+/** Clips (7 Dec): make a private video public. Content Rewards' 30 minutes start now. */
+export async function setPublic(accessToken: string, videoId: string, fetchImpl: typeof fetch = fetch) {
+  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/videos?part=status", {
+    method: "PUT",
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ id: videoId, status: { privacyStatus: "public", selfDeclaredMadeForKids: false, embeddable: true } }),
+  });
+  if (!res.ok) throw new Error(`YouTube weigerde het publiceren (${res.status}): ${(await res.text()).slice(0, 200)}`);
+}

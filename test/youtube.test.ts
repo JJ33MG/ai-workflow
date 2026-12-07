@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { openSealed, seal } from "../src/lib/seal.js";
 import { YT_SCOPES, authUrl, channelFor, videoResource } from "../src/lib/youtube.js";
-import { uploadCaptions, uploadVideo } from "../src/integrations/youtube.js";
+import { setPublic, uploadCaptions, uploadVideo } from "../src/integrations/youtube.js";
 
 describe("seal: tokens are stored encrypted", () => {
   it("round-trips with the key and refuses without it", () => {
@@ -30,6 +30,9 @@ describe("youtube: linking and what is sent", () => {
       status: { privacyStatus: "public", selfDeclaredMadeForKids: false, embeddable: true },
     });
     expect(videoResource({ business: "the-sticks", ytTitle: "x", ytDescription: "", ytTags: "" }).snippet.categoryId).toBe("1");
+    // clipzss (7 Dec): Content Rewards takes a clip only within 30 minutes of going live, so clips go up private and
+    // become public when Jarne clicks Publish, right before he submits it.
+    expect(videoResource({ business: "clipping", ytTitle: "x", ytDescription: "", ytTags: "" }).status.privacyStatus).toBe("private");
     expect(videoResource({ business: "the-sticks", ytTitle: "x".repeat(150), ytDescription: "", ytTags: "" }).snippet.title).toHaveLength(100);
   });
   it("finds the linked channel for a business by its name", () => {
@@ -72,5 +75,13 @@ describe("youtube: captions", () => {
   it("says to link again when the old link lacks the caption permission", async () => {
     const fake = (async () => new Response(JSON.stringify({ error: { message: "Request had insufficient authentication scopes." } }), { status: 403 })) as unknown as typeof fetch;
     await expect(uploadCaptions("tok", "vid9", "x", fake)).rejects.toThrow(/opnieuw/);
+  });
+  it("makes a private video public (clips, 7 Dec)", async () => {
+    const calls: { url: string; method?: string; body?: string }[] = [];
+    const f = (async (url: string, init?: { method?: string; body?: string }) => { calls.push({ url, method: init?.method, body: init?.body }); return new Response(JSON.stringify({ id: "v1", status: { privacyStatus: "public" } })); }) as unknown as typeof fetch;
+    await setPublic("tok", "v1", f);
+    expect(calls[0].url).toBe("https://www.googleapis.com/youtube/v3/videos?part=status");
+    expect(calls[0].method).toBe("PUT");
+    expect(JSON.parse(calls[0].body!)).toEqual({ id: "v1", status: { privacyStatus: "public", selfDeclaredMadeForKids: false, embeddable: true } });
   });
 });

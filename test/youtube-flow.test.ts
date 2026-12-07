@@ -148,6 +148,18 @@ describe("youtube flow", () => {
     expect((await yt.planUpload("https://b/1.mp4", "UC3", "the-sticks", now)).toISOString()).toBe(a.toISOString());
   });
 
+  it("publishes a waiting clip on clipzss when Jarne clicks Publish", async () => {
+    settings.set("youtube.links", { UC9: { title: "clipzss", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const CLIP = "https://brain.example/files/videos/clip0001.mp4";
+    await keepVideo({ business: "clipping", title: "gnome", videoUrl: CLIP });
+    const { markPosted } = await import("../src/lib/videoPosts.js");
+    await markPosted(CLIP, "https://www.youtube.com/watch?v=abcDEF12345");
+    const made: string[] = [];
+    await yt.publishClip(CLIP, { refreshAccess: async () => "access", setPublic: async (_t: string, id: string) => { made.push(id); } });
+    expect(made).toEqual(["abcDEF12345"]);
+    await expect(yt.publishClip(VIDEO, { refreshAccess: async () => "a", setPublic: async () => undefined })).rejects.toThrow(/clip/);
+  });
+
   it("does nothing in dry run", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     const api = { refreshAccess: vi.fn(), uploadVideo: vi.fn(), setThumbnail: vi.fn() };

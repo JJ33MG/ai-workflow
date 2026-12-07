@@ -142,13 +142,13 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
   return { skipped: "materiaal op" };
 }
 
-/** 09:00: one Telegram message with every clip of the last 24 hours and a button to submit it. */
+/** 09:00: one Telegram message: how many clips wait to be published and submitted, with a button to the dashboard. */
 export async function digest(_p: Record<string, unknown>, { log, taskId }: TaskContext) {
   const posted = await loadPosted();
   const lib = await videoLibrary();
   for (const p of posted) if (!p.postedUrl) p.postedUrl = lib.find((v) => v.videoUrl === p.videoUrl)?.postedUrl ?? null;
   await savePosted(posted);
-  const m = digestMessage(posted, await loadCampaigns(), new Date());
+  const m = digestMessage(posted, await loadCampaigns(), new Date(), `${config.publicUrl.replace(/\/$/, "")}/dashboard/`);
   await notify(m.text, m.buttons);
   await log.info(`Dagbericht clipzss verstuurd (${m.buttons.length} clips)`, undefined, taskId);
   return { clips: m.buttons.length };

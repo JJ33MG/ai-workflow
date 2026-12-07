@@ -1,7 +1,7 @@
 // Clipping automation (Jarne, 6 Dec): the Brain picks a campaign, a moment nobody used yet, makes the clip, posts it on
 // clipzss without approval, and once a day sends Jarne one Telegram message with every new clip and a button to submit it.
 import { describe, expect, it } from "vitest";
-import { candidateWindows, digestMessage, markSubmitted, overlaps, parseScenes, pickCampaign, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
+import { candidateWindows, digestMessage, markLive, markSubmitted, overlaps, parseScenes, pickCampaign, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -50,24 +50,6 @@ describe("which campaign next", () => {
   });
 });
 
-describe("the daily message", () => {
-  it("one line per new clip with a button to the clip and one to submit it at its campaign", () => {
-    const posted: PostedClip[] = [
-      { campaignId: "a", videoUrl: "v1", postedUrl: "https://www.youtube.com/watch?v=1", at: "2026-12-07T10:00:00Z", title: "leaf" },
-      { campaignId: "a", videoUrl: "v0", postedUrl: "https://www.youtube.com/watch?v=0", at: "2026-12-05T10:00:00Z", title: "old" },
-    ];
-    const m = digestMessage(posted, [camp("a", { name: "TROLLHEIM" })], new Date("2026-12-08T08:00:00Z"));
-    expect(m.text).toMatch(/1 nieuwe clip/);
-    expect(m.text).toMatch(/TROLLHEIM/);
-    expect(m.text).not.toMatch(/old/);
-    expect(m.buttons[0]).toEqual([
-      { text: "▶️ Clip 1", url: "https://www.youtube.com/watch?v=1" },
-      { text: "📤 Indienen: TROLLHEIM", url: "https://contentrewards.com/c/campaigns/a" },
-    ]);
-    expect(digestMessage([], [], new Date()).text).toMatch(/geen nieuwe clips/i);
-  });
-});
-
 // Jarne, 7 Dec: submitting is easier on the PC, so the dashboard lists every clip with its link, its campaign and
 // whether he already submitted it; ticking it off is remembered.
 describe("submitting from the dashboard", () => {
@@ -87,6 +69,38 @@ describe("submitting from the dashboard", () => {
     expect(done.find((p) => p.videoUrl === "v1")?.submittedAt).toBe("2026-12-07T19:00:00.000Z");
     expect(submitList(done, [camp("a")]).find((r) => r.videoUrl === "v1")?.submittedAt).toBe("2026-12-07T19:00:00.000Z");
     expect(markSubmitted(done, "v1", false, now).find((p) => p.videoUrl === "v1")?.submittedAt).toBeUndefined();
+  });
+});
+
+// Jarne, 7 Dec: Content Rewards only takes a clip within 30 minutes of it going live. Clips wait private; Jarne
+// publishes one when he is at the PC and submits it within the 30 minutes.
+describe("the 30-minute window", () => {
+  const now = new Date("2026-12-07T22:00:00Z");
+  const posted: PostedClip[] = [
+    { campaignId: "a", videoUrl: "ready", postedUrl: "https://www.youtube.com/watch?v=r", at: "2026-12-07T21:30:00Z", title: "ready" },
+    { campaignId: "a", videoUrl: "live", postedUrl: "https://www.youtube.com/watch?v=l", at: "2026-12-07T21:10:00Z", title: "live", liveAt: "2026-12-07T21:50:00Z" },
+    { campaignId: "a", videoUrl: "late", postedUrl: "https://www.youtube.com/watch?v=x", at: "2026-12-07T21:05:00Z", title: "late", liveAt: "2026-12-07T21:00:00Z" },
+    { campaignId: "a", videoUrl: "old", postedUrl: "https://www.youtube.com/watch?v=o", at: "2026-12-06T10:00:00Z", title: "old public" },
+  ];
+  it("says per clip: ready to publish, live with minutes left, or too late", () => {
+    const l = submitList(posted, [camp("a")], now);
+    const s = Object.fromEntries(l.map((r) => [r.videoUrl, [r.state, r.minutesLeft]]));
+    expect(s.ready).toEqual(["ready", null]);
+    expect(s.live).toEqual(["live", 20]);
+    expect(s.late).toEqual(["late", 0]);
+    expect(s.old).toEqual(["late", 0]); // posted public before 7 Dec 21:00 UTC: its window is long gone
+    expect(l[0].videoUrl).toBe("live"); // live ones first, then ready ones
+  });
+  it("publishing a clip starts its 30 minutes", () => {
+    const p = markLive(posted, "ready", now);
+    expect(p.find((x) => x.videoUrl === "ready")?.liveAt).toBe(now.toISOString());
+    expect(submitList(p, [camp("a")], now).find((r) => r.videoUrl === "ready")?.minutesLeft).toBe(30);
+  });
+  it("the morning message counts the clips ready to publish and points to the dashboard", () => {
+    const m = digestMessage(posted, [camp("a")], now, "https://brain.example/dashboard/");
+    expect(m.text).toMatch(/1 clip klaar/);
+    expect(m.text).toMatch(/30 minuten/);
+    expect(m.buttons).toEqual([[{ text: "🖥️ Open Clips indienen", url: "https://brain.example/dashboard/" }]]);
   });
 });
 

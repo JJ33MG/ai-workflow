@@ -1,6 +1,6 @@
-// Submitting clips from the PC (Jarne, 7 Dec): every clipzss clip that is online, with its campaign. Per clip: copy the
-// link, open the campaign on Content Rewards, paste it at "Submit clip", and tick it off here. Nothing is submitted by
-// the Brain itself: joining and submitting stay Jarne's own clicks.
+// Submitting clips from the PC (Jarne, 7 Dec). Content Rewards takes a clip only within 30 minutes of it going live, so
+// clips wait private on clipzss. Per clip: Publish (now public, the 30 minutes start), copy the link, open the campaign,
+// paste it at "Submit clip", tick it off. Nothing is submitted by the Brain itself: that stays Jarne's own click.
 import { ago, api, empty, fill, h, kpi, table, toast } from "./core.js";
 
 let loaded = 0;
@@ -30,34 +30,59 @@ async function tick(v, done, box) {
   }
 }
 
+async function publish(v, btn) {
+  btn.disabled = true;
+  btn.textContent = "Bezig…";
+  try {
+    const r = await api("/api/clips/publish", { method: "POST", body: JSON.stringify({ videoUrl: v.videoUrl }) });
+    toast(r.message);
+    await renderClips(true);
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = "🚀 Publiceren";
+    toast(`Lukte niet: ${e.message}`);
+  }
+}
+
 function row(v) {
-  const copyBtn = h("button", { class: "btn btn-sm", onclick: (e) => copy(v.postedUrl, e.currentTarget) }, "📋 Kopieer link");
   const box = h("input", { type: "checkbox", "aria-label": "Ingediend" });
   box.checked = Boolean(v.submittedAt);
   box.addEventListener("change", () => tick(v, box.checked, box));
-  return h("tr", { class: v.submittedAt ? "muted" : "" },
-    h("td", {}, h("label", { class: "clip-done" }, box, v.submittedAt ? ` ${ago(v.submittedAt)}` : "")),
+  let actions;
+  if (v.state === "ready") {
+    actions = h("div", { class: "vid-actions" },
+      h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "🚀 Publiceren"),
+      h("span", { class: "muted" }, "nog privé"));
+  } else if (v.state === "live") {
+    actions = h("div", { class: "vid-actions" },
+      h("strong", {}, `⏱ nog ${v.minutesLeft} min`),
+      h("button", { class: "btn btn-sm", onclick: (e) => copy(v.postedUrl, e.currentTarget) }, "📋 Kopieer link"),
+      h("a", { class: "btn btn-sm btn-primary", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Indienen: ${v.campaign}`));
+  } else {
+    actions = h("span", { class: "muted" }, v.submittedAt ? "ingediend" : "te laat: de 30 minuten zijn voorbij");
+  }
+  return h("tr", { class: v.submittedAt || v.state === "late" ? "muted" : "" },
+    h("td", {}, v.state === "ready" ? "" : h("label", { class: "clip-done" }, box, v.submittedAt ? ` ${ago(v.submittedAt)}` : "")),
     h("td", {}, h("a", { href: v.postedUrl, target: "_blank", rel: "noopener" }, v.title || v.postedUrl),
-      h("div", { class: "muted" }, `${v.campaign} · ${ago(v.at)}`)),
-    h("td", {}, h("div", { class: "vid-actions" }, copyBtn,
-      h("a", { class: "btn btn-sm btn-primary", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Indienen: ${v.campaign}`))));
+      h("div", { class: "muted" }, `${v.campaign} · gemaakt ${ago(v.at)}`)),
+    h("td", {}, actions));
 }
 
 function draw() {
-  const open = list.filter((v) => !v.submittedAt);
-  const shown = showDone ? list : open;
+  const todo = list.filter((v) => !v.submittedAt && v.state !== "late");
+  const shown = showDone ? list : todo;
   fill("clips-body",
     h("div", { class: "panel" },
       h("div", { class: "kpis" },
-        kpi("Nog in te dienen", String(open.length)),
-        kpi("Ingediend", String(list.length - open.length)),
-        kpi("Clips online", String(list.length))),
-      h("p", { class: "muted" }, "Per clip: 1) Kopieer link, 2) Indienen opent de campagne: klik daar op Submit clip en plak de link, 3) vink hem hier af."),
+        kpi("Klaar om te publiceren", String(list.filter((v) => v.state === "ready").length), "nog privé"),
+        kpi("Nu live", String(list.filter((v) => v.state === "live" && !v.submittedAt).length), "indienen binnen 30 min"),
+        kpi("Ingediend", String(list.filter((v) => v.submittedAt).length))),
+      h("p", { class: "muted" }, "Content Rewards neemt een clip alleen binnen 30 minuten nadat hij openbaar werd. Per clip: 1) 🚀 Publiceren, 2) 📋 Kopieer link, 3) 📤 Indienen: klik daar op Submit clip en plak de link, 4) vink hem hier af. Doe ze één voor één."),
       h("div", { class: "vid-actions" },
-        h("button", { class: "btn btn-sm", onclick: () => { showDone = !showDone; draw(); } }, showDone ? "Alleen nog in te dienen" : "Ook ingediende tonen"),
+        h("button", { class: "btn btn-sm", onclick: () => { showDone = !showDone; draw(); } }, showDone ? "Alleen wat nog moet" : "Ook ingediende en te late tonen"),
         h("button", { class: "btn btn-sm", onclick: () => renderClips(true) }, "↻ Vernieuwen"))),
     h("div", { class: "panel" },
-      shown.length ? table(["Ingediend", "Clip", ""], shown.map(row)) : empty(list.length ? "Alles is ingediend. 🎉" : "Nog geen clips online.")));
+      shown.length ? table(["Ingediend", "Clip", ""], shown.map(row)) : empty(list.length ? "Niets meer te doen. 🎉" : "Nog geen clips.")));
 }
 
 export async function renderClips(force = false) {

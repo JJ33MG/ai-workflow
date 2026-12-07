@@ -1,7 +1,7 @@
 import { toEurCents } from "./lib/money.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { clipsDir, fetchSource, listDriveFolder } from "./lib/clipSource.js";
-import { type Campaign, loadCampaigns, loadPosted, markSubmitted, saveCampaigns, savePosted, submitList } from "./lib/clipping.js";
+import { type Campaign, loadCampaigns, loadPosted, markLive, markSubmitted, saveCampaigns, savePosted, submitList } from "./lib/clipping.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,7 @@ import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
-import { finishLink, linkedChannels, postClip, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
+import { finishLink, linkedChannels, postClip, publishClip, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
@@ -393,7 +393,23 @@ app.post("/api/clips/posted", requireAdmin, async (req, res) => {
   res.json({ clips: posted.length });
 });
 // Jarne, 7 Dec: submit the clips from the PC: the list with link and campaign, and tick one off as submitted.
-app.get("/api/clips/submit", requireAdmin, async (_req, res) => { res.json(submitList(await loadPosted(), await loadCampaigns())); });
+app.get("/api/clips/submit", requireAdmin, async (_req, res) => {
+  const posted = await loadPosted();
+  const lib = await videoLibrary();
+  for (const p of posted) if (!p.postedUrl) p.postedUrl = lib.find((v) => v.videoUrl === p.videoUrl)?.postedUrl ?? null;
+  res.json(submitList(posted, await loadCampaigns()));
+});
+// Publish: the clip goes public now and Jarne has 30 minutes to submit it.
+app.post("/api/clips/publish", requireAdmin, async (req, res) => {
+  const videoUrl = String((req.body as { videoUrl?: string }).videoUrl ?? "");
+  try {
+    await publishClip(videoUrl);
+    await savePosted(markLive(await loadPosted(), videoUrl));
+    res.json({ message: "Openbaar: dien hem nu in, binnen 30 minuten." });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
 app.post("/api/clips/submit", requireAdmin, async (req, res) => {
   const b = req.body as { videoUrl?: string; done?: boolean };
   if (!b.videoUrl) { res.status(400).json({ error: "videoUrl is verplicht" }); return; }
