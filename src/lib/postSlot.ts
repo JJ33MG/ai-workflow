@@ -1,6 +1,7 @@
 // When a social post goes online (5 Dec): the next of 12:15 and 19:45 Prague time, the two daily peaks in
 // the marketing plan (12–13 h and 19–21 h), at least five minutes from now.
-const SLOTS = [[12, 15], [19, 45]] as const;
+export type Slots = readonly (readonly [number, number])[];
+const SLOTS: Slots = [[12, 15], [19, 45]];
 
 /** Minutes Prague is ahead of UTC at that moment (60 in winter, 120 in summer). */
 function pragueOffset(at: Date): number {
@@ -9,11 +10,11 @@ function pragueOffset(at: Date): number {
   return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - at.getTime()) / 60000);
 }
 
-export function nextPostSlot(now: Date = new Date()): Date {
+export function nextPostSlot(now: Date = new Date(), slots: Slots = SLOTS): Date {
   const earliest = now.getTime() + 5 * 60_000;
   const local = new Date(now.getTime() + pragueOffset(now) * 60_000);  // Prague wall clock, read with UTC getters
   for (let day = 0; day < 3; day++) {
-    for (const [h, m] of SLOTS) {
+    for (const [h, m] of slots) {
       const wall = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + day, h, m);
       const at = new Date(wall - pragueOffset(new Date(wall)) * 60_000);
       if (at.getTime() >= earliest) return at;
@@ -23,11 +24,11 @@ export function nextPostSlot(now: Date = new Date()): Date {
 }
 
 /** The next slot no other planned post already has (one post per slot). */
-export function nextFreeSlot(now: Date, taken: Date[]): Date {
+export function nextFreeSlot(now: Date, taken: Date[], slots: Slots = SLOTS): Date {
   const busy = new Set(taken.map((d) => Math.round(d.getTime() / 60_000)));
-  let at = nextPostSlot(now);
+  let at = nextPostSlot(now, slots);
   for (let i = 0; i < 400 && busy.has(Math.round(at.getTime() / 60_000)); i++) {
-    at = nextPostSlot(new Date(at.getTime() - 4 * 60_000));  // the slot after this one
+    at = nextPostSlot(new Date(at.getTime() - 4 * 60_000), slots);  // the slot after this one
   }
   return at;
 }

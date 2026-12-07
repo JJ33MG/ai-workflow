@@ -51,7 +51,7 @@ describe("youtube flow", () => {
     expect(String(asked[0].title)).toMatch(/The Black Box Files/);
     expect(queued).toHaveLength(0); // nothing goes up before the Approve
     await executors.youtube_upload({ videoUrl: VIDEO, channelId: "UC2" });
-    expect(queued[0]).toEqual(["marketing", "youtube_upload", { videoUrl: VIDEO, channelId: "UC2" }, { maxAttempts: 2 }]);
+    expect(queued[0]).toMatchObject(["marketing", "youtube_upload", { videoUrl: VIDEO, channelId: "UC2" }, { maxAttempts: 2, runAfter: expect.any(Date) }]);
   });
   it("uploads after the Approve, sets the link, and never uploads the same video twice", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
@@ -129,6 +129,23 @@ describe("youtube flow", () => {
     await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC9" }, { log: { info: async () => undefined } } as never, api, false);
     expect(seen).toEqual(["cid2"]);
     expect(yt.clientFor({ title: "x", refresh: seal("r", "test secret"), linkedAt: "x" }).id).toBe("cid");
+  });
+
+  // Jarne, 7 Dec: approve several at once; the Brain spreads them over the days: The Sticks one a day at 19:45,
+  // The Black Box Files four a day, every other channel its own slots. Never two in the same slot of one channel.
+  it("plans each approved upload in the next free slot of its channel", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" }, UC3: { title: "The Sticks", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const now = new Date("2026-12-07T20:00:00Z"); // 21:00 Prague
+    const a = await yt.planUpload("https://b/1.mp4", "UC3", "the-sticks", now);
+    const b = await yt.planUpload("https://b/2.mp4", "UC3", "the-sticks", now);
+    expect(a.toISOString()).toBe("2026-12-08T18:45:00.000Z"); // 19:45 Prague tomorrow
+    expect(b.toISOString()).toBe("2026-12-09T18:45:00.000Z");
+    const c = await yt.planUpload("https://b/3.mp4", "UC2", "black-box-files", now);
+    const d = await yt.planUpload("https://b/4.mp4", "UC2", "black-box-files", now);
+    expect(c.toISOString()).toBe("2026-12-07T21:30:00.000Z"); // 22:30 Prague today
+    expect(d.toISOString()).toBe("2026-12-08T10:00:00.000Z"); // 11:00 Prague tomorrow
+    // the same video approved twice keeps its slot
+    expect((await yt.planUpload("https://b/1.mp4", "UC3", "the-sticks", now)).toISOString()).toBe(a.toISOString());
   });
 
   it("does nothing in dry run", async () => {

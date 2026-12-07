@@ -14,6 +14,7 @@ import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
 import { markPosted, videoLibrary, videosDir } from "../lib/videoPosts.js";
 import { authUrl, businessForChannel, channelFor, matchUploads, videoResource, youtubeId } from "../lib/youtube.js";
+import { nextFreeSlot, type Slots } from "../lib/postSlot.js";
 import { growth, HISTORY_KEY, remember, STATS_KEY, type History } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
 
@@ -88,8 +89,8 @@ export async function requestUpload(videoUrl: string) {
     title: `YouTube · ${all[channelId].title}: ${v.ytTitle}`.slice(0, 200),
     details:
       `${(v.ytDescription ?? "").slice(0, 400)}\n\nTags: ${v.ytTags ?? "–"}\n` +
-      `Na Approve zet de Brain deze video op ${all[channelId].title}, met titel, beschrijving, tags${v.thumbUrl ? ", thumbnail" : ""} en "niet voor kinderen". ` +
-      "Zolang Google de koppeling niet gecontroleerd heeft, zet YouTube hem eerst op privé; dan zet jij hem met één tik openbaar.",
+      `Na Approve zet de Brain deze video op ${all[channelId].title}, met titel, beschrijving, tags${v.thumbUrl ? ", thumbnail" : ""} en "niet voor kinderen", ` +
+      "op het volgende vrije moment van dat kanaal (The Sticks 1 per dag om 19:45, Black Box 4 per dag).",
     payload: { videoUrl, channelId },
   });
 }
@@ -106,9 +107,34 @@ export async function postClip(videoUrl: string) {
   await enqueue("marketing", "youtube_upload", { videoUrl, channelId }, { maxAttempts: 2 });
 }
 
+// Jarne, 7 Dec: each channel has its own Google project now, so approve several at once and the Brain spreads them:
+// The Sticks one a day at 19:45, The Black Box Files four a day, any other channel at 12:15 and 19:45 (Prague).
+const PLAN_KEY = "youtube.planned";
+const UPLOAD_SLOTS: Record<string, Slots> = {
+  "the-sticks": [[19, 45]],
+  "black-box-files": [[11, 0], [14, 30], [18, 0], [22, 30]],
+};
+type Planned = { videoUrl: string; channelId: string; at: string };
+
+/** The next free upload slot of this channel; the same video keeps the slot it already has. */
+export async function planUpload(videoUrl: string, channelId: string, business: string, now = new Date()): Promise<Date> {
+  const all = ((await getSetting<Planned[]>(PLAN_KEY)) ?? []).filter((p) => Date.parse(p.at) > now.getTime() - 86_400_000);
+  const mine = all.find((p) => p.videoUrl === videoUrl);
+  if (mine) return new Date(mine.at);
+  const taken = all.filter((p) => p.channelId === channelId).map((p) => new Date(p.at));
+  const at = nextFreeSlot(now, taken, UPLOAD_SLOTS[business] ?? [[12, 15], [19, 45]]);
+  await setSetting(PLAN_KEY, [...all, { videoUrl, channelId, at: at.toISOString() }]);
+  return at;
+}
+
 registerApprovalExecutor("youtube_upload", async (p) => {
-  await enqueue("marketing", "youtube_upload", { videoUrl: p.videoUrl, channelId: p.channelId }, { maxAttempts: 2 });
-  return "De video gaat nu naar YouTube.";
+  const videoUrl = String(p.videoUrl);
+  const channelId = String(p.channelId);
+  const business = (await videoLibrary()).find((v) => v.videoUrl === videoUrl)?.business ?? "";
+  const at = await planUpload(videoUrl, channelId, business);
+  await enqueue("marketing", "youtube_upload", { videoUrl, channelId }, { maxAttempts: 2, runAfter: at });
+  const when = at.toLocaleString("nl-BE", { timeZone: "Europe/Prague", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  return `Ingepland: deze video gaat ${when} op YouTube.`;
 });
 
 type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail"> & Partial<Pick<typeof ytApi, "uploadCaptions">>;
