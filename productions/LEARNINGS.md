@@ -21,6 +21,28 @@ numbers and the date. Rules below beat habit; facts and honesty rules (CLAUDE.md
 - **Shorts send viewers to the long video:** keep "Full story on the channel." in a Short's description; the Brain
   swaps in the real link (`fullStoryLink`).
 
+## The blueprint (Jarne, 7 Dec: "goed om als blueprint te gebruiken om YouTube een succes te maken")
+
+From a video on the new rules for faceless channels. How they apply here:
+
+1. **Be unique or be ignored.** YouTube pushes mass-produced, repetitive ("inauthentic") content down and can stop
+   paying for it. Every video needs its own drawings, its own research and a recognisable personality: a point of
+   view, the same voice, colours and format per channel. Never a template filled with new words.
+2. **Make it for the TV, not only the phone.** More YouTube is now watched on TVs: long videos must look good full
+   screen at 1080p (sharp drawings, no tiny text, no empty frames).
+3. **Go long.** Documentary-style long videos (8+ minutes, so mid-roll ads fit) earn more and are what TV viewers
+   choose. Shorts are the door; the long video is the house.
+4. **Don't copy your own niche.** Borrow ideas that already work from other niches (a thumbnail style, a format, a
+   kind of topic), not the 16th copy of the same aviation video.
+5. **Build a show, not a channel.** Same format every time, so a viewer knows what they get and comes back: The Black
+   Box Files and The Sticks are shows; keep their look, voice and structure the same.
+6. **Go global.** YouTube can dub videos automatically and titles and descriptions can be translated. Faceless
+   stories translate well.
+7. **AI for quality, not quantity.** Fewer, better videos beat many weak ones. Spend effort on the script, the
+   pictures, the voice and the edit.
+8. **Tags hardly matter.** YouTube reads what is said and shown and watches whether people stay. Effort goes into the
+   video itself (captions do help: YouTube reads them).
+
 ## The Black Box Files
 
 - **How a Short is built (Jarne, 7 Dec, after watching two: "het begin is heel verwarrend")**:
