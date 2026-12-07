@@ -1,7 +1,7 @@
 // Clipping automation (Jarne, 6 Dec): the Brain picks a campaign, a moment nobody used yet, makes the clip, posts it on
 // clipzss without approval, and once a day sends Jarne one Telegram message with every new clip and a button to submit it.
 import { describe, expect, it } from "vitest";
-import { candidateWindows, digestMessage, overlaps, parseScenes, pickCampaign, type Campaign, type PostedClip } from "../src/lib/clipping.js";
+import { candidateWindows, digestMessage, markSubmitted, overlaps, parseScenes, pickCampaign, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -65,6 +65,28 @@ describe("the daily message", () => {
       { text: "📤 Indienen: TROLLHEIM", url: "https://contentrewards.com/c/campaigns/a" },
     ]);
     expect(digestMessage([], [], new Date()).text).toMatch(/geen nieuwe clips/i);
+  });
+});
+
+// Jarne, 7 Dec: submitting is easier on the PC, so the dashboard lists every clip with its link, its campaign and
+// whether he already submitted it; ticking it off is remembered.
+describe("submitting from the dashboard", () => {
+  const posted: PostedClip[] = [
+    { campaignId: "a", videoUrl: "v1", postedUrl: "https://www.youtube.com/watch?v=1", at: "2026-12-06T10:00:00Z", title: "leaf" },
+    { campaignId: "a", videoUrl: "v2", postedUrl: "https://www.youtube.com/watch?v=2", at: "2026-12-07T10:00:00Z", title: "gnome" },
+    { campaignId: "a", videoUrl: "v3", postedUrl: null, at: "2026-12-07T11:00:00Z", title: "not online yet" },
+  ];
+  it("lists the clips that are online, newest first, with their campaign and submit link", () => {
+    const l = submitList(posted, [camp("a", { name: "TROLLHEIM" })]);
+    expect(l.map((r) => r.title)).toEqual(["gnome", "leaf"]);
+    expect(l[0]).toMatchObject({ videoUrl: "v2", postedUrl: "https://www.youtube.com/watch?v=2", campaign: "TROLLHEIM", submitUrl: "https://contentrewards.com/c/campaigns/a", submittedAt: null });
+  });
+  it("remembers a clip as submitted, and can undo it", () => {
+    const now = new Date("2026-12-07T19:00:00Z");
+    const done = markSubmitted(posted, "v1", true, now);
+    expect(done.find((p) => p.videoUrl === "v1")?.submittedAt).toBe("2026-12-07T19:00:00.000Z");
+    expect(submitList(done, [camp("a")]).find((r) => r.videoUrl === "v1")?.submittedAt).toBe("2026-12-07T19:00:00.000Z");
+    expect(markSubmitted(done, "v1", false, now).find((p) => p.videoUrl === "v1")?.submittedAt).toBeUndefined();
   });
 });
 

@@ -20,7 +20,7 @@ export interface Campaign {
   /** Text every caption must carry (credits, required hashtags). */
   captionExtra?: string;
 }
-export interface PostedClip { campaignId: string; videoUrl: string; postedUrl: string | null; at: string; title: string }
+export interface PostedClip { campaignId: string; videoUrl: string; postedUrl: string | null; at: string; title: string; submittedAt?: string }
 
 const CAMPAIGNS = "clipping.campaigns";
 const USED = "clipping.used";
@@ -83,4 +83,22 @@ export function digestMessage(posted: PostedClip[], campaigns: Campaign[], now: 
       { text: `📤 Indienen: ${name(p.campaignId)}`.slice(0, 60), url: campaigns.find((c) => c.id === p.campaignId)?.url ?? "https://contentrewards.com" },
     ]),
   };
+}
+
+/** Jarne, 7 Dec: the dashboard list for submitting on the PC: every clip that is online, newest first. */
+export function submitList(posted: PostedClip[], campaigns: Campaign[]) {
+  return posted.filter((p) => p.postedUrl).sort((a, b) => b.at.localeCompare(a.at)).map((p) => {
+    const c = campaigns.find((x) => x.id === p.campaignId);
+    return { videoUrl: p.videoUrl, postedUrl: p.postedUrl!, title: p.title, at: p.at, campaign: c?.name ?? "campagne",
+      submitUrl: c?.url ?? "https://contentrewards.com", submittedAt: p.submittedAt ?? null };
+  });
+}
+
+/** Tick a clip off as submitted (or undo it). */
+export function markSubmitted(posted: PostedClip[], videoUrl: string, done: boolean, now = new Date()): PostedClip[] {
+  return posted.map((p) => {
+    if (p.videoUrl !== videoUrl) return p;
+    const { submittedAt: _, ...rest } = p;
+    return done ? { ...rest, submittedAt: now.toISOString() } : rest;
+  });
 }

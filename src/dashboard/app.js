@@ -14,6 +14,7 @@ import { renderRoutify } from "./js/routify.js";
 import { renderCopyTrade } from "./js/copytrade.js";
 import { renderVideos } from "./js/videos.js";
 import { renderYoutube } from "./js/youtube.js";
+import { renderClips } from "./js/clips.js";
 import { renderInvest } from "./js/invest.js";
 import { renderAivis } from "./js/aivis.js";
 import { renderTodo } from "./js/todo.js";
@@ -63,6 +64,7 @@ function render() {
   renderCopyTrade();
   renderVideos();
   renderYoutube();
+  renderClips();
   renderInvest();
   renderAivis();
   renderTodo(d);
@@ -110,6 +112,7 @@ window.addEventListener("section", (e) => {
   active = e.detail;
   if (active === "businesses") renderBusinesses(state.data);
   if (active === "chat") renderChat(state.data);
+  if (active === "clips") renderClips(true);
 });
 
 $("login-form").addEventListener("submit", (e) => {

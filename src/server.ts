@@ -1,7 +1,7 @@
 import { toEurCents } from "./lib/money.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { clipsDir, fetchSource, listDriveFolder } from "./lib/clipSource.js";
-import { type Campaign, loadCampaigns, loadPosted, saveCampaigns, savePosted } from "./lib/clipping.js";
+import { type Campaign, loadCampaigns, loadPosted, markSubmitted, saveCampaigns, savePosted, submitList } from "./lib/clipping.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -391,6 +391,14 @@ app.post("/api/clips/posted", requireAdmin, async (req, res) => {
   if (!posted.some((p) => p.videoUrl === b.videoUrl)) posted.push({ campaignId: b.campaignId, videoUrl: b.videoUrl, postedUrl: null, at: new Date().toISOString(), title: String(b.title ?? "") });
   await savePosted(posted);
   res.json({ clips: posted.length });
+});
+// Jarne, 7 Dec: submit the clips from the PC: the list with link and campaign, and tick one off as submitted.
+app.get("/api/clips/submit", requireAdmin, async (_req, res) => { res.json(submitList(await loadPosted(), await loadCampaigns())); });
+app.post("/api/clips/submit", requireAdmin, async (req, res) => {
+  const b = req.body as { videoUrl?: string; done?: boolean };
+  if (!b.videoUrl) { res.status(400).json({ error: "videoUrl is verplicht" }); return; }
+  await savePosted(markSubmitted(await loadPosted(), String(b.videoUrl), b.done !== false));
+  res.json({ ok: true });
 });
 app.post("/api/clips/digest", requireAdmin, async (_req, res) => {
   await enqueue("clipping", "clip_digest", {}, { maxAttempts: 1 });
