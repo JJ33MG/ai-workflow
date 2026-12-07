@@ -245,5 +245,35 @@
   "ytDescription": "Everybody in my family is scared of something. The night the lights went out, we found out it was the same thing.\n\nA big storm, a power cut, and a dad who can't find the torch that's in his own pocket. Finn is very brave for Biscuit, until one by one the family says what nobody wanted to say first.\n\nThe Sticks is a cartoon about one ordinary family, told by six-year-old Finn. Every episode is a small moment from family life. New episode every day.\n\nVoices are synthetic (text-to-speech).\n\n#familycartoon #animation #shorts",
   "ytTags": "family cartoon, animated short, stick figure animation, power outage, scared of the dark, thunderstorm, family moments, kids and parents, relatable parenting, wholesome cartoon, The Sticks, Finn, short story animation, bedtime fears",
   "captions": "sticks/captions/the_sticks_s1e12.srt"
+ },
+ {
+  "match": "Black Box Files 10: SAS 751 (lange video",
+  "thumb": "blackbox/thumbs_out/blackbox_10_sas_751_thumb.jpg",
+  "ytTitle": "Both Engines Gone in 78 Seconds | SAS Flight 751 at Gottröra",
+  "ytDescription": "27 December 1991. A Scandinavian Airlines MD-81 takes off from Stockholm-Arlanda for Copenhagen with 129 people on board. Overnight, clear ice had formed on top of its wings, over deeply chilled fuel, and the morning check did not find it. At liftoff the ice breaks loose and goes into both rear-mounted engines. The right engine surges, and an automatic system nobody at the airline knew about, ATR, quietly pushes the power up on both engines. 78 seconds after take-off, both engines have destroyed themselves.\n\nWith a third captain from the cabin helping in the cockpit, the crew glide out of the cloud at about 300 metres, pick a field, go through the trees and slide to a stop in three pieces. There is no fire. All 129 people on board survive.\n\nThis is the story of SAS Flight 751, from the Swedish Board of Accident Investigation's report, and what changed afterwards.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- Statens haverikommission (SHK, Swedish Board of Accident Investigation), Report C 1993:57: Air Traffic Accident on 27 December 1991 at Gottröra, AB county, Case L-124/91 (20 October 1993), English translation, with appendices (CVR transcript, NTSB comments), https://www.faa.gov/sites/faa.gov/files/2022-11/SAS751_Acc_Report_English.pdf\n\nQuotes are as printed in the report (English text). Times are Swedish local time. Narration voice is synthetic. Drawings are illustrations.\n\n#aviation #sas #md80 #stockholm",
+  "ytTags": "sas 751, scandinavian airlines, gottröra, md-81, clear ice, engine surge, dual engine failure, forced landing, arlanda, shk report, aviation, air incident, everyone survived, black box files",
+  "captions": "blackbox/captions/blackbox_10_sas_751.srt"
+ },
+ {
+  "match": "Black Box Files 10: SAS 751 (Short,",
+  "ytTitle": "No engines. Out of the cloud at 300 metres. #shorts",
+  "ytDescription": "SAS 751, 1991: both engines destroyed by ice from the wings, a glide out of the cloud, through the trees into a snowy field. Three pieces, no fire, all 129 alive. Full story on the channel.\n\nSources:\n- SHK (Swedish Board of Accident Investigation) report C 1993:57\n\nNarration voice is synthetic. Drawings are illustrations.",
+  "ytTags": "sas 751, md-81, forced landing, gottröra, aviation, shorts",
+  "captions": "blackbox/captions/blackbox_10_sas_751_short.srt"
+ },
+ {
+  "match": "Black Box Files 11: Alaska 1282 (lange video",
+  "thumb": "blackbox/thumbs_out/blackbox_11_alaska_1282_thumb.jpg",
+  "ytTitle": "A Hole in the Plane at 14,830 Feet | Alaska Airlines Flight 1282",
+  "ytDescription": "5 January 2024. Six minutes after leaving Portland, Oregon, an almost new Alaska Airlines Boeing 737-9 is climbing through about 14,830 feet when there is a loud bang. The door plug next to row 26 is gone. The cabin depressurizes, the oxygen masks drop and the cockpit door bursts open. Fourteen minutes later the aircraft is back on the ground in Portland, and everyone on board is alive.\n\nThe plug was found. Its four bolts never were. This is the story of Alaska Airlines Flight 1282, from the NTSB's final report: the flight, the five empty seats next to the hole, and the September 2023 week in Boeing's Renton factory when the plug was opened for rivet work and closed again without its bolts.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nSources:\n- National Transportation Safety Board, Aviation Investigation Report AIR-25-04: In-Flight Separation of Left Mid Exit Door Plug, Alaska Airlines Flight 1282, Boeing 737-9, N704AL, Portland, Oregon, January 5, 2024 (DCA24MA063, adopted 24 June 2025), https://www.ntsb.gov/investigations/AccidentReports/Reports/AIR2504.pdf\n\nQuotes are as printed in the report; no cockpit audio survived. Times are Pacific time. Narration voice is synthetic. Drawings are illustrations.\n\n#aviation #alaskaairlines #boeing737 #ntsb",
+  "ytTags": "alaska airlines 1282, boeing 737-9, 737 max, door plug, rapid decompression, portland, ntsb, aviation, air incident, everyone survived, black box files",
+  "captions": "blackbox/captions/blackbox_11_alaska_1282.srt"
+ },
+ {
+  "match": "Black Box Files 11: Alaska 1282 (Short,",
+  "ytTitle": "Five empty seats next to the hole #shorts",
+  "ytDescription": "Alaska 1282, 2024: the door plug at row 26 is gone at 14,830 feet, a mother thinks her son has been blown out, and the crew believe passengers are lost. Everyone survived. Full story on the channel.\n\nSource: NTSB report AIR-25-04. Narration voice is synthetic. Drawings are illustrations.",
+  "ytTags": "alaska airlines 1282, door plug, 737 max, aviation, shorts",
+  "captions": "blackbox/captions/blackbox_11_alaska_1282_short.srt"
  }
 ]

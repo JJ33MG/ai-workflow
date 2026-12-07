@@ -1,0 +1,573 @@
+1
+00:00:00,250 --> 00:00:05,688
+The twenty-seventh of December, nineteen
+ninety-one. Stockholm Arlanda. Eight
+
+2
+00:00:05,688 --> 00:00:08,654
+forty-seven in the morning, in light snow.
+
+3
+00:00:09,604 --> 00:00:15,419
+Scandinavian Airlines Flight seven five
+one to Copenhagen lifts off, with one
+
+4
+00:00:15,419 --> 00:00:18,440
+hundred and twenty-nine people on board.
+
+5
+00:00:19,290 --> 00:00:24,814
+As it leaves the ground, three passengers
+see ice coming off the top of the wings.
+
+6
+00:00:25,764 --> 00:00:31,144
+Seventy-eight seconds after take-off, both
+engines have destroyed themselves.
+
+7
+00:00:32,094 --> 00:00:38,056
+Just over four minutes after take-off, it
+lies in a snowy field, in three pieces.
+
+8
+00:00:38,056 --> 00:00:42,178
+All one hundred and twenty-nine people on
+board survive.
+
+9
+00:00:43,328 --> 00:00:48,660
+This is the story of Scandinavian Airlines
+Flight seven five one.
+
+10
+00:00:53,210 --> 00:00:59,420
+The aircraft was a McDonnell Douglas
+MD-81, less than a year old. Two engines,
+
+11
+00:00:59,420 --> 00:01:02,286
+mounted on the rear of the fuselage.
+
+12
+00:01:03,136 --> 00:01:08,587
+The evening before, it had flown in from
+Zurich: an hour and forty minutes at
+
+13
+00:01:08,587 --> 00:01:14,108
+cruising height, in air between minus
+fifty-three and minus sixty-two degrees.
+
+14
+00:01:14,958 --> 00:01:20,493
+It landed with about two and a half tonnes
+of fuel in each wing tank. Deeply chilled
+
+15
+00:01:20,493 --> 00:01:23,986
+fuel, enough to chill the upper surface of
+the wings.
+
+16
+00:01:24,936 --> 00:01:30,627
+On this type, the inner part of those
+tanks lies almost exactly in front of the
+
+17
+00:01:30,627 --> 00:01:31,996
+engine air intakes.
+
+18
+00:01:33,146 --> 00:01:38,843
+That night there was snow and rain, just
+above zero. For clear ice, the report
+
+19
+00:01:38,843 --> 00:01:41,838
+says, the conditions were almost optimal.
+
+20
+00:01:42,788 --> 00:01:48,414
+At about two in the morning, a technician
+noticed ice on top of the wings. No
+
+21
+00:01:48,414 --> 00:01:51,336
+instruction obliged him to pass that on.
+
+22
+00:01:54,486 --> 00:02:00,091
+At about half past seven, the mechanic
+preparing the aircraft saw frost under the
+
+23
+00:02:00,091 --> 00:02:02,098
+wings. So he checked the top.
+
+24
+00:02:02,948 --> 00:02:08,624
+He climbed a ladder, put one knee on the
+wing, and felt the front of the left wing
+
+25
+00:02:08,624 --> 00:02:10,632
+with his hand. Slush. No ice.
+
+26
+00:02:11,782 --> 00:02:16,665
+But the ice was further back, where he
+could not reach. To check there, he would
+
+27
+00:02:16,665 --> 00:02:19,106
+have had to go out onto a slippery wing.
+
+28
+00:02:20,056 --> 00:02:25,209
+The aircraft was de-iced with eight
+hundred and fifty litres of hot fluid.
+
+29
+00:02:25,209 --> 00:02:29,804
+Nobody had discussed clear ice.
+Afterwards, nobody checked for it.
+
+30
+00:02:30,754 --> 00:02:36,359
+During engine start, the captain asked if
+they had got it good and clean. The
+
+31
+00:02:36,359 --> 00:02:42,182
+mechanic: Yes, there was a lot of ice and
+snow. Now it's fine. It's perfect now.
+
+32
+00:02:45,932 --> 00:02:52,299
+Eight forty-seven. Runway zero eight. A
+rolling take-off, with the autothrottle
+
+33
+00:02:52,299 --> 00:02:52,944
+engaged.
+
+34
+00:02:53,794 --> 00:02:59,647
+The nose comes up. The captain hears a
+noise he cannot identify. Three passengers
+
+35
+00:02:59,647 --> 00:03:01,742
+see ice coming off the wings.
+
+36
+00:03:02,692 --> 00:03:08,108
+The clear ice is swallowed by both
+engines. The fan blades are dented at
+
+37
+00:03:08,108 --> 00:03:08,936
+their tips.
+
+38
+00:03:10,086 --> 00:03:16,450
+Twenty-five seconds after rotation, in
+cloud, the right engine surges. Bangs.
+
+39
+00:03:16,450 --> 00:03:20,170
+Vibration. Jerks like repeated heavy
+braking.
+
+40
+00:03:21,320 --> 00:03:24,924
+The first officer: think it's a compressor
+stall.
+
+41
+00:03:25,874 --> 00:03:31,358
+The instruments are hard to read. The
+captain pulls the right throttle back. A
+
+42
+00:03:31,358 --> 00:03:36,702
+little. A surge normally stops if power is
+reduced enough. This one goes on.
+
+43
+00:03:39,852 --> 00:03:45,665
+What nobody in the cockpit knew: one
+second after the first surge, an automatic
+
+44
+00:03:45,665 --> 00:03:47,872
+system had switched itself on.
+
+45
+00:03:48,822 --> 00:03:55,015
+Automatic Thrust Restoration. A-T-R. Built
+to raise thrust automatically after an
+
+46
+00:03:55,015 --> 00:03:58,762
+engine failure. With no warning light of
+its own.
+
+47
+00:03:59,712 --> 00:04:05,131
+But the autothrottle moves both levers
+together. So it raised the power on both
+
+48
+00:04:05,131 --> 00:04:10,687
+engines, including the surging one. And as
+they climbed, the levers kept creeping
+
+49
+00:04:10,687 --> 00:04:11,236
+forward.
+
+50
+00:04:11,336 --> 00:04:16,886
+The captain's pull left the right lever
+only three percent below where it started.
+
+51
+00:04:16,886 --> 00:04:19,932
+As soon as he let go, it moved forward
+again.
+
+52
+00:04:21,082 --> 00:04:26,731
+Within the airline, nobody knew about this
+system. The pilots had never been trained
+
+53
+00:04:26,731 --> 00:04:27,134
+on it.
+
+54
+00:04:28,284 --> 00:04:34,137
+Sixty-four seconds after rotation, the
+left engine starts to surge too. The
+
+55
+00:04:34,137 --> 00:04:35,776
+pilots never realise.
+
+56
+00:04:36,726 --> 00:04:42,758
+Fifty-one seconds after its first surge,
+the right engine fails. Two seconds later,
+
+57
+00:04:42,758 --> 00:04:47,482
+the left. Seventy-eight seconds after
+take-off. No thrust at all.
+
+58
+00:04:48,632 --> 00:04:54,609
+Then a fire warning, left engine. The
+first officer fires the extinguisher. The
+
+59
+00:04:54,609 --> 00:04:55,668
+warning stops.
+
+60
+00:04:56,618 --> 00:05:02,375
+In a simulator trial, simply reaching the
+first action in the checklist took about
+
+61
+00:05:02,375 --> 00:05:06,798
+as long as that morning's surging took to
+destroy both engines.
+
+62
+00:05:10,148 --> 00:05:15,907
+At the back, an off-duty captain has
+recognised the surging. A cabin attendant
+
+63
+00:05:15,907 --> 00:05:18,048
+calls the cockpit. No answer.
+
+64
+00:05:18,998 --> 00:05:24,280
+In seat two C sits another of the
+airline's captains, in uniform. Through
+
+65
+00:05:24,280 --> 00:05:29,706
+the open cockpit door, he sees what is
+happening, and goes forward to help.
+
+66
+00:05:30,656 --> 00:05:35,148
+He is handed the checklist, and starts the
+auxiliary power unit.
+
+67
+00:05:36,098 --> 00:05:41,570
+The captain's own screens go dark. He
+flies on a small backup instrument. And
+
+68
+00:05:41,570 --> 00:05:46,686
+behind him, the assisting captain, again
+and again: look straight ahead.
+
+69
+00:05:48,036 --> 00:05:53,437
+The first officer tells Stockholm they
+have engine problems and need to return.
+
+70
+00:05:53,437 --> 00:05:57,880
+Control gives a right turn back. The
+captain keeps gliding north.
+
+71
+00:05:58,830 --> 00:06:04,974
+He calls: prepare for on ground emergency.
+In the cabin, the purser: keep your seat
+
+72
+00:06:04,974 --> 00:06:06,898
+belts fastened. Keep calm.
+
+73
+00:06:08,048 --> 00:06:12,972
+Still in cloud, the assisting captain
+lowers the flaps, bit by bit.
+
+74
+00:06:13,922 --> 00:06:19,218
+The captain: flaps. The answer: yes, we
+have flaps, we have flaps. Look straight
+
+75
+00:06:19,218 --> 00:06:21,006
+ahead. Look straight ahead.
+
+76
+00:06:24,556 --> 00:06:29,720
+No engines. At about three hundred metres,
+they come out of the cloud.
+
+77
+00:06:30,670 --> 00:06:36,365
+A large field to the right is out of
+reach. One lies ahead. The captain turns
+
+78
+00:06:36,365 --> 00:06:38,066
+right, to avoid houses.
+
+79
+00:06:39,216 --> 00:06:45,364
+Seventeen seconds to go. Shall we get the
+wheels down? Yes. Gear down, gear down.
+
+80
+00:06:46,714 --> 00:06:49,934
+In the cabin: bend down, hold your knees.
+
+81
+00:06:51,084 --> 00:06:56,640
+At fifty-six metres, the first officer
+calls Stockholm: we are crashing to the
+
+82
+00:06:56,640 --> 00:06:57,424
+ground now.
+
+83
+00:06:58,774 --> 00:07:03,698
+Seven seconds later, tall conifers tear
+off most of the right wing.
+
+84
+00:07:03,798 --> 00:07:09,544
+It hits the sloping ground tail first,
+slides about a hundred and ten metres over
+
+85
+00:07:09,544 --> 00:07:11,530
+the frozen field, and stops.
+
+86
+00:07:12,680 --> 00:07:19,054
+Three pieces. Fuel spread across the snow.
+No fire. All one hundred and twenty-nine
+
+87
+00:07:19,054 --> 00:07:20,052
+people alive.
+
+88
+00:07:23,602 --> 00:07:29,430
+Under the guidance of the cabin crew, the
+aircraft is evacuated quickly, and without
+
+89
+00:07:29,430 --> 00:07:29,846
+panic.
+
+90
+00:07:30,796 --> 00:07:36,683
+Three of the eight emergency exits cannot
+be used. But the breaks in the fuselage
+
+91
+00:07:36,683 --> 00:07:41,552
+are new ways out. About half of those who
+get out unaided use them.
+
+92
+00:07:42,702 --> 00:07:48,709
+One passenger is trapped, and is freed
+later by rescuers. Apart from four people,
+
+93
+00:07:48,709 --> 00:07:51,082
+everyone gets out by themselves.
+
+94
+00:07:52,032 --> 00:07:56,660
+In the front of the cabin, the
+investigators found, the brace position
+
+95
+00:07:56,660 --> 00:08:01,684
+cut the load on the spine from thirteen
+and a half kilonewtons to about two.
+
+96
+00:08:02,834 --> 00:08:08,855
+Eight people are seriously injured. One
+passenger is left with a disabling back
+
+97
+00:08:08,855 --> 00:08:12,894
+injury. Eighty-four have minor injuries.
+No one dies.
+
+98
+00:08:14,044 --> 00:08:20,233
+At five past nine, a passenger phoned the
+emergency number from a nearby cottage. A
+
+99
+00:08:20,233 --> 00:08:25,304
+police helicopter found the site by the
+aircraft's emergency beacon.
+
+100
+00:08:28,454 --> 00:08:33,697
+The Swedish Board of Accident
+Investigation found it beyond all doubt:
+
+101
+00:08:33,697 --> 00:08:38,490
+clear ice had come off the wings at lift-
+off, into the engines.
+
+102
+00:08:39,640 --> 00:08:45,213
+The problem was not new. An airline
+bulletin had called clear ice on this type
+
+103
+00:08:45,213 --> 00:08:48,428
+the greatest current threat to flight
+safety.
+
+104
+00:08:49,578 --> 00:08:56,347
+Eighteen minutes later, another MD-81, de-
+iced by the same personnel, left for Oslo.
+
+105
+00:08:56,347 --> 00:09:00,886
+There, both wings were found partly
+covered in clear ice.
+
+106
+00:09:01,836 --> 00:09:08,002
+The cause: the airline's instructions and
+routines were inadequate to ensure clear
+
+107
+00:09:08,002 --> 00:09:10,408
+ice was removed before take-off.
+
+108
+00:09:11,558 --> 00:09:17,502
+Contributory: the pilots were not trained
+to identify and eliminate surging. And
+
+109
+00:09:17,502 --> 00:09:20,994
+A-T-R raised the power without their
+knowledge.
+
+110
+00:09:22,144 --> 00:09:27,397
+With power reduced on the right engine and
+held on the left, the board wrote, the
+
+111
+00:09:27,397 --> 00:09:30,380
+aircraft could probably have returned to
+land.
+
+112
+00:09:31,330 --> 00:09:36,763
+The American safety board said the crew
+should have used the checklist. But: there
+
+113
+00:09:36,763 --> 00:09:41,666
+is no doubt the flight crew did an
+outstanding job in landing the airplane
+
+114
+00:09:41,666 --> 00:09:43,190
+once it lost all power.
+
+115
+00:09:44,540 --> 00:09:50,178
+Afterwards, the airline ordered a hands-on
+check of the upper wings before every
+
+116
+00:09:50,178 --> 00:09:55,604
+departure. And pilots were told: in a
+surge on take-off, first disconnect the
+
+117
+00:09:55,604 --> 00:09:56,520
+autothrottle.
+
+118
+00:09:57,470 --> 00:10:03,365
+Ice that nobody could reach. A system
+nobody knew. Two engines gone in seventy-
+
+119
+00:10:03,365 --> 00:10:04,410
+eight seconds.
+
+120
+00:10:05,360 --> 00:10:11,441
+And a field, just ahead, below the cloud.
+All one hundred and twenty-nine people on
+
+121
+00:10:11,441 --> 00:10:12,540
+board survived.
+

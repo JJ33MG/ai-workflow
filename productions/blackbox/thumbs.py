@@ -14,13 +14,26 @@ THUMBS = {
     "07_klm_867": ("ALL 4 ENGINES", "FILLED WITH GLASS", "KLM 867 · Alaska · 1989", AMBER),
     "08_ba38": ("LOST THRUST", "AT 720 FEET", "British Airways 38 · Heathrow · 2008", RED),
     "09_air_france_358": ("OFF THE RUNWAY", "INTO A RAVINE", "Air France 358 · Toronto · 2005", AMBER),
+    "10_sas_751": ("BOTH ENGINES GONE", "IN 78 SECONDS", "SAS 751 · Gottröra · 1991", RED),
+    "11_alaska_1282": ("A HOLE IN THE PLANE", "AT 14,830 FEET", "Alaska 1282 · Portland · 2024", RED),
 }
 
-def thumb(top, bottom, sub, col, out):
+def _md81(d):
+    from scenes_sas751 import md81_side
+    md81_side(d, 1380, 300, s=1.35, col=LINE)
+
+def _b737_hole(d):  # episode 11: the 737-9 with the hole where the left plug was
+    plane_side(d, 1430, 300, s=1.5, col=LINE, nose_down=0.12)
+    d.rectangle([Q(1196, 254), Q(1236, 336)], fill=(4, 6, 10), outline=RED, width=int(7 * S))
+
+PLANES = {"10_sas_751": _md81, "11_alaska_1282": _b737_hole}  # episodes with their own aircraft drawing
+
+def thumb(top, bottom, sub, col, out, plane=None):
     im = Image.new("RGB", (W * S, H * S), BG)
     d = ImageDraw.Draw(im)
     grid(d)
-    plane_side(d, 1430, 300, s=1.5, col=LINE, nose_down=0.12)
+    if plane: plane(d)
+    else: plane_side(d, 1430, 300, s=1.5, col=LINE, nose_down=0.12)
     d.text(Q(90, 70), "THE BLACK BOX FILES", font=font("Bold", 40, mono=True), fill=DIM)
     for i, (txt, c) in enumerate(((top, PAPER), (bottom, col))):
         size = 190
@@ -33,4 +46,4 @@ def thumb(top, bottom, sub, col, out):
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    for k, v in THUMBS.items(): thumb(*v, f"{out}/blackbox_{k}_thumb.jpg")
+    for k, v in THUMBS.items(): thumb(*v, f"{out}/blackbox_{k}_thumb.jpg", plane=PLANES.get(k))
