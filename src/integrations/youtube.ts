@@ -146,3 +146,22 @@ export async function updateSnippet(accessToken: string, videoId: string, snippe
   });
   if (!res.ok) throw new Error(`YouTube weigerde de nieuwe beschrijving (${res.status}): ${(await res.text()).slice(0, 200)}`);
 }
+
+export interface VideoAnalytics { avgSeconds: number; avgPercent: number; minutes: number }
+
+/** 7 Dec: per video since the channel's start: average watch time, share of the video watched, minutes watched.
+ * Needs the yt-analytics.readonly permission (channels linked before 7 Dec must be linked once more). */
+export async function videoAnalytics(accessToken: string, fetchImpl: typeof fetch = fetch, today = new Date()): Promise<Record<string, VideoAnalytics>> {
+  const u = new URL("https://youtubeanalytics.googleapis.com/v2/reports");
+  u.searchParams.set("ids", "channel==MINE");
+  u.searchParams.set("startDate", "2026-01-01");
+  u.searchParams.set("endDate", today.toISOString().slice(0, 10));
+  u.searchParams.set("metrics", "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage");
+  u.searchParams.set("dimensions", "video");
+  u.searchParams.set("sort", "-views");
+  u.searchParams.set("maxResults", "200");
+  const res = await fetchImpl(u.toString(), { headers: { authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new Error(`YouTube Analytics ${res.status}: ${(await res.text()).slice(0, 160)}`);
+  const j = (await res.json()) as { rows?: (string | number)[][] };
+  return Object.fromEntries((j.rows ?? []).map((r) => [String(r[0]), { minutes: Math.round(Number(r[2])), avgSeconds: Math.round(Number(r[3])), avgPercent: Math.round(Number(r[4])) }]));
+}

@@ -21,7 +21,7 @@ function sorted(list) {
   return l;
 }
 
-function row(v) {
+function row(v, withWatch) {
   return h("tr", {},
     h("td", {}, v.thumb ? h("img", { class: "yt-thumb", src: v.thumb, alt: "", loading: "lazy" }) : null),
     h("td", {}, h("a", { href: v.url, target: "_blank", rel: "noopener" }, v.title || v.id),
@@ -30,7 +30,9 @@ function row(v) {
     h("td", { class: "num" }, plus(v.day)),
     h("td", { class: "num" }, plus(v.week)),
     h("td", { class: "num" }, n(v.likes)),
-    h("td", { class: "num" }, n(v.comments)));
+    h("td", { class: "num" }, n(v.comments)),
+    withWatch ? h("td", { class: "num" }, v.avgSeconds == null ? "–" : length(v.avgSeconds)) : null,
+    withWatch ? h("td", { class: "num" }, v.avgPercent == null ? "–" : `${v.avgPercent}%`) : null);
 }
 
 function channelPanel(c) {
@@ -48,8 +50,9 @@ function channelPanel(c) {
       kpi("Laatste 24 u", plus(day), "weergaven erbij"),
       kpi("Laatste 7 dagen", plus(week), "weergaven erbij"),
       kpi("Video's", n(list.length), priv ? `${priv} nog privé` : "allemaal zichtbaar")),
+    c.analytics ? null : h("p", { class: "muted" }, "Kijkduur per video nog onbekend: koppel dit kanaal één keer opnieuw (Video's → Koppelen via zijn project) voor de toestemming 'YouTube Analytics'."),
     list.length
-      ? table(["", "Video", "Weergaven", "24 u", "7 dagen", "Likes", "Reacties"], sorted(list).map(row))
+      ? table(["", "Video", "Weergaven", "24 u", "7 dagen", "Likes", "Reacties", ...(c.analytics ? ["Gem. kijkduur", "% bekeken"] : [])], sorted(list).map((v) => row(v, c.analytics)))
       : empty("Nog geen video's op dit kanaal."));
 }
 

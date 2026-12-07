@@ -67,6 +67,27 @@ describe("growth", () => {
 });
 
 describe("the stats task", () => {
+  // Jarne, 7 Dec: how long people watch each video, from YouTube Analytics (needs one re-link per channel).
+  it("adds the average watch time and the share of the video watched when Analytics allows it", async () => {
+    settings.set("youtube.links", { UCbb: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const api = {
+      refreshAccess: async () => "tok",
+      channelStats: async () => ({ subscribers: 1, views: 10, videos: 1 }),
+      channelUploads: async () => [{ id: "v1", title: "A" }],
+      videoStats: async () => [{ id: "v1", title: "A", publishedAt: "2026-12-01T00:00:00Z", privacy: "public", seconds: 600, views: 9, likes: 0, comments: 0, thumb: "" }],
+      videoAnalytics: async () => ({ v1: { avgSeconds: 150, avgPercent: 25, minutes: 22 } }),
+    };
+    await statsTask({}, { log }, api, new Date("2026-12-07T12:00:00Z"));
+    const s = settings.get("youtube.stats") as { channels: { analytics: boolean; list: Record<string, unknown>[] }[] };
+    expect(s.channels[0].analytics).toBe(true);
+    expect(s.channels[0].list[0]).toMatchObject({ avgSeconds: 150, avgPercent: 25, minutes: 22 });
+    // without the Analytics permission the rest still works, and the dashboard says a re-link is needed
+    await statsTask({}, { log }, { ...api, videoAnalytics: async () => { throw new Error("403 insufficient scopes"); } }, new Date("2026-12-07T12:00:00Z"));
+    const t = settings.get("youtube.stats") as { channels: { analytics: boolean; list: Record<string, unknown>[] }[] };
+    expect(t.channels[0].analytics).toBe(false);
+    expect(t.channels[0].list[0].views).toBe(9);
+  });
+
   it("fetches every linked channel, stores the stats with growth, and the day's snapshot", async () => {
     const sealed = seal("refresh-token", "test secret");
     settings.set("youtube.links", { UCbb: { title: "The Black Box Files", refresh: sealed, linkedAt: "x" } });

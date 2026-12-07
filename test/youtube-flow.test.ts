@@ -37,7 +37,7 @@ describe("youtube flow", () => {
   it("gives a Google link and remembers its state", async () => {
     const url = await yt.startLink();
     expect(url).toContain("accounts.google.com");
-    expect((settings.get("youtube.oauthState") as { state: string }).state).toBe(new URL(url).searchParams.get("state"));
+    expect((settings.get("youtube.oauthState") as { state: string }[]).at(-1)?.state).toBe(new URL(url).searchParams.get("state"));
   });
   it("refuses a callback with a wrong state", async () => {
     await yt.startLink();

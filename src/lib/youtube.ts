@@ -2,7 +2,7 @@
 // itself only happens after Jarne's Approve on Telegram (src/agents/youtubeUpload.ts).
 
 // force-ssl: adding captions (2 Dec); links made before then lack it and need linking again for captions.
-export const YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube", "https://www.googleapis.com/auth/youtube.force-ssl"];
+export const YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube", "https://www.googleapis.com/auth/youtube.force-ssl", "https://www.googleapis.com/auth/yt-analytics.readonly"];
 
 /** Google's consent link. prompt=consent so a refresh token always comes back; select_account to pick the channel. */
 export function authUrl(clientId: string, redirectUri: string, state: string): string {

@@ -19,6 +19,7 @@ describe("youtube: linking and what is sent", () => {
     expect(u.origin + u.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     expect(u.searchParams.get("scope")).toBe(YT_SCOPES.join(" "));
     expect(YT_SCOPES).toContain("https://www.googleapis.com/auth/youtube.force-ssl"); // captions need it
+    expect(YT_SCOPES).toContain("https://www.googleapis.com/auth/yt-analytics.readonly"); // watch time per video (7 Dec)
     expect(u.searchParams.get("access_type")).toBe("offline");
     expect(u.searchParams.get("prompt")).toBe("consent select_account");
     expect(u.searchParams.get("state")).toBe("st4te");

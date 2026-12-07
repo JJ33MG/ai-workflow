@@ -51,15 +51,21 @@ export async function startLink(client = 1): Promise<string> {
   const c = project(client);
   if (!c) throw new Error(client === 1 ? "YOUTUBE_CLIENT_ID en YOUTUBE_CLIENT_SECRET staan nog niet in Railway." : `YOUTUBE_CLIENT_ID_${client} en YOUTUBE_CLIENT_SECRET_${client} (project ${client}) staan nog niet in Railway.`);
   const state = randomBytes(16).toString("hex");
-  await setSetting(STATE_KEY, { state, at: new Date().toISOString(), client });
+  // Several links may be open at once (7 Dec: re-linking four channels in a row): keep the recent ones.
+  const prev = await getSetting<unknown>(STATE_KEY);
+  const open = (Array.isArray(prev) ? prev as { state: string; at: string; client?: number }[] : [])
+    .filter((x) => Date.now() - Date.parse(x.at) < 30 * 60_000).slice(-9);
+  await setSetting(STATE_KEY, [...open, { state, at: new Date().toISOString(), client }]);
   return authUrl(c.id, redirectUri(), state);
 }
 
 /** Google sent Jarne back: check the state, swap the code for a refresh token, find which channel he picked, store it sealed. */
 export async function finishLink(code: string, state: string, fetchImpl: typeof fetch = fetch): Promise<string> {
-  const s = await getSetting<{ state: string; at: string; client?: number }>(STATE_KEY);
-  if (!s || s.state !== state || Date.now() - Date.parse(s.at) > 30 * 60_000) throw new Error("Deze koppellink is verlopen of ongeldig: vraag een nieuwe aan in het dashboard.");
-  await setSetting(STATE_KEY, null);
+  const saved = await getSetting<unknown>(STATE_KEY);
+  const list = (Array.isArray(saved) ? saved : saved ? [saved] : []) as { state: string; at: string; client?: number }[];
+  const s = list.find((x) => x.state === state);
+  if (!s || Date.now() - Date.parse(s.at) > 30 * 60_000) throw new Error("Deze koppellink is verlopen of ongeldig: vraag een nieuwe aan in het dashboard.");
+  await setSetting(STATE_KEY, list.filter((x) => x.state !== state));
   const secret = sealSecret();
   if (!secret) throw new Error("Er is geen sleutel om de koppeling veilig te bewaren (COPYTRADE_SECRET_KEY of TOKEN_SECRET_KEY in Railway).");
   const client = s.client ?? 1;
@@ -317,7 +323,7 @@ export async function syncPostedTask(_payload: Record<string, unknown>, { log, t
 
 /** Jarne, 6 Dec: the statistics of every linked channel and each of its videos, for the dashboard. Reads only. */
 export async function statsTask(_payload: Record<string, unknown>, { log, taskId }: TaskContext,
-  api: Pick<typeof ytApi, "refreshAccess" | "channelStats" | "channelUploads" | "videoStats"> = ytApi, now = new Date()) {
+  api: Pick<typeof ytApi, "refreshAccess" | "channelStats" | "channelUploads" | "videoStats"> & Partial<Pick<typeof ytApi, "videoAnalytics">> = ytApi, now = new Date()) {
   const all = await links();
   const secret = sealSecret();
   if (!secret || !Object.keys(all).length) return { skipped: "geen gekoppeld kanaal" };
@@ -334,9 +340,12 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
       const views = Object.fromEntries(vids.map((v) => [v.id, v.views]));
       const g = growth(history, today, views);
       history = remember(history, today, views);
-      const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week }))
+      // Watch time per video (7 Dec): only when the channel was linked with the Analytics permission.
+      let watch: Record<string, ytApi.VideoAnalytics> | null = null;
+      if (api.videoAnalytics) { try { watch = await api.videoAnalytics(access); } catch { watch = null; } }
+      const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week, ...(watch?.[v.id] ?? {}) }))
         .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-      channels.push({ ...base, ...ch, list });
+      channels.push({ ...base, ...ch, analytics: watch != null, list });
     } catch (err) {
       channels.push({ ...base, error: (err as Error).message, list: [] });
     }
