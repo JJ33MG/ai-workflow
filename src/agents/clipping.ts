@@ -114,7 +114,8 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
       agentId: ID, purpose: `clip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 800, images, schema: Pick,
       system: "You pick the best moment for a short vertical clip and write its on-screen text, following the campaign brief exactly. "
         + "Each image shows one candidate window (start, middle, end). Reject windows that are too dark to see, show no real gameplay, or show menus or logos. "
-        + "The on-screen text must match what happens in the clip. Use one of the campaign's video types and its text style; write your own line in the same style rather than repeating one word for word.",
+        + "The on-screen text must match what happens in the clip. Use one of the campaign's video types and its text style; write your own line in the same style rather than repeating one word for word. "
+        + "The first second decides whether people swipe away (Jarne, 7 Dec, from our numbers): prefer a window that opens on something striking, and make the text and title a hook that makes people want to see the rest, not a calm description.",
       prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}\nVideo types:\n${campaign.types.map((t) => `- ${t.name}: show ${t.show}. Text examples: ${t.lines.join(" | ")}`).join("\n")}\n\nThere are ${wins.length} candidate windows, images 0 to ${wins.length - 1}. Pick one.`,
     });
     if (choice.pick < 0 || choice.pick >= wins.length) { used[f.id] = [...(used[f.id] ?? []), ...wins]; await saveUsed(used); continue; }

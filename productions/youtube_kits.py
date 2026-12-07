@@ -9,7 +9,8 @@ def call(path, data=None, ctype="application/json"):
 
 lib = call("/api/videos/library")
 for kit in json.load(open(os.path.join(HERE, "youtube_kits.json"))):
-    v = next((x for x in lib if x["title"].startswith(kit["match"])), None)
+    # "The Sticks S1E1" must not match "The Sticks S1E12": the next character may not be a digit.
+    v = next((x for x in lib if x["title"].startswith(kit["match"]) and not x["title"][len(kit["match"]):][:1].isdigit()), None)
     if not v: print("niet gevonden:", kit["match"]); continue
     if v.get("postedUrl") and kit["match"] not in os.environ.get("FORCE", ""): continue  # already on YouTube (FORCE="match" to update it anyway)
     body = {k: kit[k] for k in ("ytTitle", "ytDescription", "ytTags")}
