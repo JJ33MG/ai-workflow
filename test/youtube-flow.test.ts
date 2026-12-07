@@ -203,6 +203,19 @@ describe("youtube flow", () => {
     expect(done.filter((x) => x.startsWith("SHRT0000013"))).toEqual(["SHRT0000013|Full story: https://www.youtube.com/watch?v=LONG0000013"]);
   });
 
+  it("brings a video that is already online up to date with its kit: title, description, tags and thumbnail", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { markPosted } = await import("../src/lib/videoPosts.js");
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    await writeFile(path.join(dir, "videos", "thmb0001.jpg"), Buffer.from("jpg"));
+    await setUploadKit(VIDEO, { ytDescription: "New\n\nChapters\n0:00 Intro", thumbUrl: "https://brain.example/files/videos/thmb0001.jpg" });
+    await markPosted(VIDEO, "https://www.youtube.com/watch?v=ONLINE00001");
+    const calls: string[] = [];
+    await yt.refreshOnline(VIDEO, { refreshAccess: async () => "a", updateSnippet: async (_t: string, id: string, sn: unknown) => { calls.push(`snippet ${id} ${(sn as { description: string }).description.split("\n")[0]}`); }, setThumbnail: async (_t: string, id: string) => { calls.push(`thumb ${id}`); } });
+    expect(calls).toEqual(["snippet ONLINE00001 New", "thumb ONLINE00001"]);
+  });
+
   it("does nothing in dry run", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     const api = { refreshAccess: vi.fn(), uploadVideo: vi.fn(), setThumbnail: vi.fn() };

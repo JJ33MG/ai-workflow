@@ -11,7 +11,7 @@ lib = call("/api/videos/library")
 for kit in json.load(open(os.path.join(HERE, "youtube_kits.json"))):
     v = next((x for x in lib if x["title"].startswith(kit["match"])), None)
     if not v: print("niet gevonden:", kit["match"]); continue
-    if v.get("postedUrl"): continue  # already on YouTube: the kit there is what was uploaded
+    if v.get("postedUrl") and kit["match"] not in os.environ.get("FORCE", ""): continue  # already on YouTube (FORCE="match" to update it anyway)
     body = {k: kit[k] for k in ("ytTitle", "ytDescription", "ytTags")}
     if kit.get("thumb"):
         body["thumbUrl"] = call("/api/videos/thumb", open(os.path.join(HERE, kit["thumb"]), "rb").read(), "image/jpeg")["url"]

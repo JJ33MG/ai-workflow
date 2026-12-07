@@ -19,7 +19,7 @@ import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
-import { finishLink, linkedChannels, postClip, publishClip, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
+import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
@@ -338,6 +338,11 @@ app.post("/api/youtube/stats/refresh", requireAdmin, async (_req, res) => {
 app.post("/api/videos/youtube/sync", requireAdmin, async (_req, res) => {
   await enqueue("marketing", "youtube_sync", {}, { maxAttempts: 1 });
   res.json({ message: "Ik kijk nu op je kanalen welke video's al online staan." });
+});
+// 7 Dec: bring a video that is already online up to date with its kit (new thumbnail, chapters).
+app.post("/api/videos/youtube/refresh", requireAdmin, async (req, res) => {
+  try { await refreshOnline(String((req.body as { videoUrl?: string }).videoUrl ?? "")); res.json({ message: "Bijgewerkt op YouTube." }); }
+  catch (err) { res.status(400).json({ error: (err as Error).message }); }
 });
 app.post("/api/videos/youtube/link-shorts", requireAdmin, async (_req, res) => {
   await enqueue("marketing", "youtube_link_shorts", {}, { maxAttempts: 1 });

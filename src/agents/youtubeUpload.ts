@@ -256,6 +256,21 @@ export async function linkShortsTask(_payload: Record<string, unknown>, { log, t
   return { linked: n };
 }
 
+/** 7 Dec: a video that is already online gets its current kit: title, description (chapters, hashtags), tags, thumbnail. */
+export async function refreshOnline(videoUrl: string, api: Pick<typeof ytApi, "refreshAccess" | "updateSnippet" | "setThumbnail"> = ytApi) {
+  const v = (await videoLibrary()).find((x) => x.videoUrl === videoUrl);
+  const id = v?.postedUrl ? youtubeId(v.postedUrl) : null;
+  if (!v || !id) throw new Error("Deze video staat niet op YouTube.");
+  const all = await links();
+  const channelId = channelFor(v.business, all);
+  const secret = sealSecret();
+  if (!channelId || !secret) throw new Error("Koppel eerst het YouTube-kanaal van dit bedrijf.");
+  const link = all[channelId];
+  const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
+  await api.updateSnippet(access, id, videoResource({ business: v.business, ytTitle: v.ytTitle ?? v.title, ytDescription: v.ytDescription ?? "", ytTags: v.ytTags ?? "" }).snippet);
+  if (v.thumbUrl) await api.setThumbnail(access, id, await readFile(localFile(v.thumbUrl)), v.thumbUrl.endsWith(".png") ? "image/png" : "image/jpeg");
+}
+
 /** Captions for a video that is already on YouTube (2 Dec): from the library, to the linked channel. */
 export async function captionsTask(payload: Record<string, unknown>, { log, taskId }: TaskContext, api: Pick<typeof ytApi, "refreshAccess" | "uploadCaptions"> = ytApi, dryRun = config.dryRun) {
   const videoUrl = String(payload.videoUrl ?? "");

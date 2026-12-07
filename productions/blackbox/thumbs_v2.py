@@ -4,7 +4,7 @@ Run: /tmp/claude-0/tts/bin/python thumbs_v2.py OUT_DIR"""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image, ImageDraw, ImageFilter
-from bbkit import W, H, S, BG, LINE, AMBER, RED, DIM, PAPER, Q, font, grid
+from bbkit import W, H, S, BG, LINE, AMBER, RED, DIM, PAPER, Q, font, grid, plane_side
 from scenes_sas751 import md81_side
 
 ICE = (170, 220, 255)
@@ -42,20 +42,63 @@ def sas_a(out):
     _tag(d, "")
     im.resize((1280, 720), Image.LANCZOS).save(out, quality=92)
 
-def sas_b(out):
-    """'78 SECONDS' as one huge number, the plane small and alone in the cloud, both engines marked red."""
+def _fit(d, txt, size, maxw, weight="ExtraBold"):
+    while d.textlength(txt, font=font(weight, size)) > maxw * S and size > 60: size -= 8
+    return font(weight, size)
+
+def number_thumb(big, word, line, tag, out, plane):
+    """Style B (Jarne chose it, 7 Dec): one huge number, one word, one short line, the plane small on the right."""
     im, d = _base(); grid(d)
-    d.text(Q(80, 560), "78", font=font("ExtraBold", 520), fill=AMBER, anchor="ls")
-    d.text(Q(80, 760), "SECONDS", font=font("ExtraBold", 190), fill=PAPER, anchor="ls")
-    d.text(Q(86, 860), "from take-off to no engines", font=font("SemiBold", 62), fill=LINE, anchor="ls")
-    im = _glow(im, 1420, 560, 260, (40, 50, 70)); d = ImageDraw.Draw(im)
-    md81_side(d, 1530, 620, s=0.82, col=PAPER)
-    d.rounded_rectangle([Q(1530 - 330 * 0.82, 620 - 62 * 0.82), Q(1530 - 200 * 0.82, 620 - 30 * 0.82)], radius=int(10 * S), outline=RED, width=int(8 * S))
-    _burst(d, 1530 - 265 * 0.82, 620 - 46 * 0.82, 95, RED)
-    d.text(Q(80, 1000), "SAS 751 · 1991", font=font("Bold", 56), fill=AMBER, anchor="ls")
+    d.text(Q(80, 560), big, font=_fit(d, big, 520, 1020), fill=AMBER, anchor="ls")
+    d.text(Q(80, 760), word, font=_fit(d, word, 190, 1020), fill=PAPER, anchor="ls")
+    d.text(Q(86, 860), line, font=_fit(d, line, 62, 1060, "SemiBold"), fill=LINE, anchor="ls")
+    im = _glow(im, 1590, 600, 240, (40, 50, 70)); d = ImageDraw.Draw(im)
+    plane(d)
+    d.text(Q(80, 1000), tag, font=font("Bold", 56), fill=AMBER, anchor="ls")
     d.text(Q(80, 80), "THE BLACK BOX FILES", font=font("Bold", 38, mono=True), fill=DIM)
     im.resize((1280, 720), Image.LANCZOS).save(out, quality=92)
 
+def _md81_burst(d):
+    k = 0.68; cx, cy = 1590, 620
+    md81_side(d, cx, cy, s=k, col=PAPER)
+    d.rounded_rectangle([Q(cx - 330 * k, cy - 62 * k), Q(cx - 200 * k, cy - 30 * k)], radius=int(10 * S), outline=RED, width=int(8 * S))
+    _burst(d, cx - 265 * k, cy - 46 * k, 95, RED)
+
+def _jet(engines=2, burst=True, ash=False):
+    def draw(d):
+        k = 0.68; cx, cy = 1590, 620
+        if ash:  # a grey cloud of volcanic ash around the plane
+            for i in range(14):
+                x = cx - 280 + (i * 97) % 560; y = cy - 110 + (i * 53) % 220
+                d.ellipse([Q(x - 60, y - 44), Q(x + 60, y + 44)], fill=(48, 50, 56))
+        plane_side(d, cx, cy, s=k, col=PAPER, engines=engines)
+        d.rounded_rectangle([Q(cx, cy + 34 * k), Q(cx + 110 * k, cy + 62 * k)], radius=int(10 * S), outline=RED, width=int(8 * S))
+        if burst: _burst(d, cx + 55 * k, cy + 48 * k, 95, RED)
+    return draw
+
+def _b737_hole(d):
+    k = 0.68; cx, cy = 1590, 620
+    plane_side(d, cx, cy, s=k, col=PAPER)
+    d.rectangle([Q(cx - 156 * k, cy - 31 * k), Q(cx - 129 * k, cy + 24 * k)], fill=(4, 6, 10), outline=RED, width=int(6 * S))
+
+def _ravine(d):
+    k = 0.68; cx, cy = 1590, 600
+    d.polygon([Q(1240, 760), Q(1380, 700), Q(1560, 740), Q(1740, 690), Q(1920, 760), Q(1920, 1080), Q(1240, 1080)], fill=(28, 34, 30))
+    plane_side(d, cx, cy, s=k, col=PAPER, engines=2, nose_down=8)
+    for i in range(6):  # flames at the fuselage: the report says fire started outside before the aircraft stopped
+        x = cx - 170 + i * 50
+        d.polygon([Q(x, cy - 24), Q(x + 18, cy - 100 - (i % 3) * 26), Q(x + 36, cy - 24)], fill=(220, 90 + i * 12, 40))
+
+# Facts from the official reports (see research/*.md); the number is never the same as in the title.
+EPISODES = {
+    "06_qantas_32": ("469", "ON BOARD", "and an engine that burst apart", "Qantas 32 · A380 · 2010", _jet(burst=True)),
+    "07_klm_867": ("4", "ENGINES DOWN", "inside a cloud of volcanic ash", "KLM 867 · Alaska · 1989", _jet(burst=False, ash=True)),
+    "08_ba38": ("-34°C", "THE FUEL", "ice formed in it, all the way from Beijing", "British Airways 38 · 2008", _jet(burst=False)),
+    "09_air_france_358": ("309", "ON BOARD", "and then the plane caught fire", "Air France 358 · Toronto · 2005", _ravine),
+    "10_sas_751": ("78", "SECONDS", "from take-off to no engines", "SAS 751 · 1991", _md81_burst),
+    "11_alaska_1282": ("26", "ROW", "the two seats next to the hole were empty", "Alaska 1282 · 2024", _b737_hole),
+}
+
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-    sas_a(f"{out}/sas_a.jpg"); sas_b(f"{out}/sas_b.jpg")
+    for k, v in EPISODES.items(): number_thumb(*v[:4], f"{out}/blackbox_{k}_thumb.jpg", v[4])
