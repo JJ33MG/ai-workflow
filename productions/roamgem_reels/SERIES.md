@@ -14,6 +14,8 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 5 | Vignette in Austria? (one question, one answer) | vignettes and the GO-Box in the cost tables | reel07_vignette_austria.py |
 | 6 | Tuscany with kids (ready-made trip) | stays tonight (hotel, holiday home, campsite) + whole-trip price + ZTL | reel08_tuscany_kids.py |
 | 7 | Vignette in Switzerland? (one question, one answer) | yearly vignette, heavy-vehicle charge | reel09_vignette_switzerland.py |
+| 8 | Car, electric or campervan? Brussels to Nice | vehicle choice: charging stop for electric, campsites + higher toll class for campervan; whole-trip price with 4 nights per vehicle | reel10_vehicles.py |
+| 9 | Crit'Air in France? (one question, one answer) | the per-country warnings in each day's costs (FR Crit'Air, DE Umweltplakette) | reel11_critair.py |
 
 Not made (6 Dec): Norway fjords by campervan. RoamGem's page counts €0 tolls for it, but Norway has road tolls and car
 ferries, so its whole-trip price is too low. No video until the app counts them.
