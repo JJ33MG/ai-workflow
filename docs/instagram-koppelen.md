@@ -12,3 +12,8 @@ Nog te doen (Jarne, ~5 min):
 3. Kies "Inloggen met Instagram", log in als clipssz83.
 4. Kies een bedrijfsportfolio (niet All You Can Wish), dan clipssz83, sla het advertentieaccount over, bevestig.
 5. Je komt uit op "Instagram gekoppeld: @clipssz83". Claude checkt /api/instagram/clips/status.
+
+Inloglink (met prompt=login, nagekeken in de get-started-gids, stap 4):
+https://www.facebook.com/v21.0/dialog/oauth?client_id=2401771533912171&config_id=1784698645936518&redirect_uri=https%3A%2F%2Fai-workflow-production-4c95.up.railway.app%2Fapi%2Finstagram%2Fcallback&response_type=code&prompt=login
+
+Lukt koppelen niet: op Clips indienen staat bij elke Instagram-clip "Download" en "Kopieer tekst" om met de hand te posten.
