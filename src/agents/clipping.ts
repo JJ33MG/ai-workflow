@@ -16,7 +16,7 @@ import { clipsDir, fetchSource } from "../lib/clipSource.js";
 import { scoutTask } from "../lib/crScout.js";
 import { transcribe } from "../lib/transcribe.js";
 import {
-  type Campaign, candidateWindows, digestMessage, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
+  type Campaign, candidateWindows, clipLength, digestMessage, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
   type Segment, srtFor, talkWindows,
 } from "../lib/clipping.js";
 import { notify } from "../lib/telegram.js";
@@ -105,7 +105,7 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
   for (const f of shuffle(campaign.footage)) {
     const file = await footageFile(f);
     const sc = await scenes(f.id, file);
-    const wins = shuffle(candidateWindows(sc.cuts, sc.duration, used[f.id] ?? [], { min: Math.max(8, campaign.minSec), max: Math.min(14, campaign.maxSec), skipStart: 1.5 })).slice(0, 8);
+    const wins = shuffle(candidateWindows(sc.cuts, sc.duration, used[f.id] ?? [], { ...clipLength(campaign), skipStart: 1.5 })).slice(0, 8);
     if (!wins.length) continue;
     // Too dark to see (night scenes, fades): out before Claude looks.
     const all = await Promise.all(wins.map(async (w) => ({ w, img: await strip(file, w) })));

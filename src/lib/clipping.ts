@@ -40,6 +40,12 @@ export function parseScenes(stderr: string): number[] {
 export const overlaps = ([a, b]: [number, number], used: [number, number][]) => used.some(([c, d]) => a < d && c < b);
 
 /** Windows made of whole shots, from min to max seconds (a long shot is trimmed to max), never on a used moment. */
+/** Clip length per campaign: short (8-14 s) by default, but never under a campaign's minimum (Marvel MCOC: 30 s on Shorts) nor over its maximum. */
+export function clipLength(c: Pick<Campaign, "minSec" | "maxSec">): { min: number; max: number } {
+  const min = Math.max(8, c.minSec);
+  return { min, max: Math.min(c.maxSec, min > 14 ? min + 8 : 14) };
+}
+
 export function candidateWindows(cuts: number[], duration: number, used: [number, number][], len: { min: number; max: number; skipStart?: number }): [number, number][] {
   const first = len.skipStart ?? 0;
   const pts = [...new Set([first, ...cuts.filter((c) => c > first && c < duration)])].sort((x, y) => x - y);

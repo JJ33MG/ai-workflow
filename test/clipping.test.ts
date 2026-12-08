@@ -1,7 +1,7 @@
 // Clipping automation (Jarne, 6 Dec): the Brain picks a campaign, a moment nobody used yet, makes the clip, posts it on
 // clipzss without approval, and once a day sends Jarne one Telegram message with every new clip and a button to submit it.
 import { describe, expect, it } from "vitest";
-import { candidateWindows, digestMessage, markLive, markSubmitted, overlaps, parseScenes, pickCampaign, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
+import { candidateWindows, clipLength, digestMessage, markLive, markSubmitted, overlaps, parseScenes, pickCampaign, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -112,5 +112,17 @@ describe("on-screen text", () => {
     expect(svg).toContain("&amp; me");
     expect((svg.match(/<text /g) ?? []).length).toBeGreaterThanOrEqual(3);
     expect(svg).toContain('stroke="#000"');
+  });
+});
+
+describe("clipLength", () => {
+  it("keeps short clips for campaigns without a long minimum", () => {
+    expect(clipLength({ minSec: 5, maxSec: 60 })).toEqual({ min: 8, max: 14 });
+  });
+  it("follows a campaign that needs at least 30 seconds", () => {
+    expect(clipLength({ minSec: 30, maxSec: 45 })).toEqual({ min: 30, max: 38 });
+  });
+  it("never goes over the campaign maximum", () => {
+    expect(clipLength({ minSec: 30, maxSec: 32 })).toEqual({ min: 30, max: 32 });
   });
 });
