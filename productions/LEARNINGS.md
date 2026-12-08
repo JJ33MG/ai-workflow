@@ -56,6 +56,11 @@ From a video on the new rules for faceless channels. How they apply here:
 - Shorts carry the channel (7 Dec: 335, 117, 36 views) while long videos stay low (1-17). Every episode gets at least
   one Short about its single most dramatic moment, built as above.
 - Hashtags: `#aviation #aviationsafety #<airline>`.
+- 8 Dec, watch time of the long videos (YouTube Analytics): US Airways 1549, 7:00 long, 58% watched; Air Transat
+  9:32, 30%; Gimli 8:52, 23%; British Airways 5390, 12:13, 17%. The shortest held best and the longest worst. Few
+  views so far, so a hint, not a rule: aim for 8-9 minutes (enough for mid-roll ads), cut anything that only repeats.
+- 8 Dec, Shorts: "Both engines lost at 2,818 ft. Over New York." 97% watched; "A turbine disc burst. 469 people on
+  board." now 443 views. A concrete number plus a place in the first line keeps working.
 
 ## The Sticks
 

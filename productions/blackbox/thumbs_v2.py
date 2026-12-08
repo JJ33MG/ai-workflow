@@ -89,6 +89,14 @@ def _ravine(d):
         x = cx - 170 + i * 50
         d.polygon([Q(x, cy - 24), Q(x + 18, cy - 100 - (i % 3) * 26), Q(x + 36, cy - 24)], fill=(220, 90 + i * 12, 40))
 
+def _a330_down(d):
+    k = 0.68; cx, cy = 1590, 600
+    plane_side(d, cx, cy, s=k, col=PAPER, engines=2, nose_down=16)  # 8.4 degrees, drawn twice as steep to be seen
+    for i in range(4):  # loose things going up
+        x = cx - 120 + i * 70
+        d.line([Q(x, cy - 70), Q(x, cy - 150 - (i % 2) * 30)], fill=RED, width=int(5 * S))
+        d.polygon([Q(x - 12, cy - 150 - (i % 2) * 30), Q(x, cy - 175 - (i % 2) * 30), Q(x + 12, cy - 150 - (i % 2) * 30)], fill=RED)
+
 # Facts from the official reports (see research/*.md); the number is never the same as in the title.
 EPISODES = {
     "06_qantas_32": ("469", "ON BOARD", "and an engine that burst apart", "Qantas 32 · A380 · 2010", _jet(burst=True)),
@@ -97,6 +105,7 @@ EPISODES = {
     "09_air_france_358": ("309", "ON BOARD", "and then the plane caught fire", "Air France 358 · Toronto · 2005", _ravine),
     "10_sas_751": ("78", "SECONDS", "from take-off to no engines", "SAS 751 · 1991", _md81_burst),
     "11_alaska_1282": ("26", "ROW", "the two seats next to the hole were empty", "Alaska 1282 · 2024", _b737_hole),
+    "12_qantas_72": ("8.4°", "NOSE DOWN", "in a clear sky, by its own computers", "Qantas 72 · A330 · 2008", _a330_down),
 }
 
 if __name__ == "__main__":
