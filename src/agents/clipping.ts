@@ -117,8 +117,13 @@ export async function makeClip(p: Record<string, unknown>, { log, taskId }: Task
     const campaign = pickCampaign(all.filter((c) => !tried.has(c.id)), posted, now);
     if (!campaign) return { skipped: tried.size ? "geen campagne met bruikbaar materiaal" : "geen actieve campagne met materiaal" };
     tried.add(campaign.id);
-    const r = campaign.kind === "talk" ? await makeTalkClip(campaign, posted, used, now, { log, taskId, platform }) : await makeGameplayClip(campaign, posted, used, now, { log, taskId, platform });
-    if (!("skipped" in r)) return r;
+    // One campaign going wrong (an answer cut off, a render error) must not cost the night's clip: on to the next one.
+    try {
+      const r = campaign.kind === "talk" ? await makeTalkClip(campaign, posted, used, now, { log, taskId, platform }) : await makeGameplayClip(campaign, posted, used, now, { log, taskId, platform });
+      if (!("skipped" in r)) return r;
+    } catch (err) {
+      await log.warn(`${campaign.name}: clip niet gelukt (${(err as Error).message.slice(0, 200)}); de volgende campagne`, undefined, taskId);
+    }
   }
 }
 
@@ -141,7 +146,7 @@ async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<t
     wins.splice(0, wins.length, ...chosen.map((x) => x.w));
     const images = chosen.map((x) => x.img);
     const choice = await askJson({
-      agentId: ID, purpose: `clip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 800, images, schema: Pick,
+      agentId: ID, purpose: `clip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 2000, images, schema: Pick,
       system: "You pick the best moment for a short vertical clip and write its on-screen text, following the campaign brief exactly. "
         + "Each image shows one candidate window (start, middle, end). Reject windows that are too dark to see, show no real gameplay, or show menus or logos. "
         + "The on-screen text must match what happens in the clip. Use one of the campaign's video types and its text style; write your own line in the same style rather than repeating one word for word. "
@@ -203,7 +208,7 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
     const wins = shuffle(talkWindows(segs, used[f.id] ?? [], { min: Math.max(15, campaign.minSec), max: Math.min(55, campaign.maxSec) })).slice(0, 12);
     if (!wins.length) continue;
     const choice = await askJson({
-      agentId: ID, purpose: `podcastclip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 900, schema: TalkPick,
+      agentId: ID, purpose: `podcastclip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 2000, schema: TalkPick,
       system: "You pick the best moment for a short vertical clip from a podcast, interview or game stream, following the campaign brief exactly. "
         + "The moment must make sense on its own to someone who never heard the show: a clear point, story or strong line, no half sentences, no ad reads, no 'as I said earlier'. "
         + "The first second decides whether people swipe away: prefer a moment that opens strong, and make the on-screen hook and the title make people want to hear the rest. Never put words in the speaker's mouth.",
