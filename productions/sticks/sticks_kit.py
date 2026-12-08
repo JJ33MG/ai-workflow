@@ -22,6 +22,27 @@ def say(dirpath, key, who, txt):
         kokoro(txt, v, path, speed=sp, pitch=pitch)
     return dur(path)
 
+def say_natural(dirpath, key, who, chunks):
+    """Jarne, 7 Dec: Finn must sound like a real child talking. A line in chunks: (text, speed factor, pause after in s).
+    Each chunk is spoken on its own (so the speed and the stress change within a line) and joined with real pauses."""
+    from say import say as kokoro
+    path = f"{dirpath}/{key}.mp3"
+    if os.path.exists(path): return dur(path)
+    v, sp, pitch = VOICES[who]
+    parts = []
+    for i, (text, f, pause) in enumerate(chunks):
+        cp = f"{dirpath}/{key}_c{i}.mp3"
+        kokoro(text, v, cp, speed=sp * f, pitch=pitch)
+        parts.append(cp)
+        if pause > 0:
+            sil = f"{dirpath}/{key}_p{i}.mp3"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"anullsrc=r=24000:cl=mono", "-t", str(pause), "-b:a", "160k", sil], check=True)
+            parts.append(sil)
+    lst = f"{dirpath}/{key}_list.txt"
+    open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "24000", "-ac", "1", "-b:a", "160k", path], check=True)
+    return dur(path)
+
 def ease(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 def walk(t, speed=7.0, amp=22): s = math.sin(t * speed); return {"lh": amp * s, "rh": -amp * s, "ls": 20 * s, "rs": -20 * s}
 def shoe(d, x, y, col=(60, 60, 200)):
