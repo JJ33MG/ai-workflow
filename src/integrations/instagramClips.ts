@@ -5,7 +5,7 @@ import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 
 const KEY = "instagram.clips";
-export interface ClipsInstagram { token: string; igId: string | null; username: string | null; at: string }
+export interface ClipsInstagram { token: string; igId: string | null; username: string | null; businessId: string | null; at: string }
 
 const graph = () => `https://graph.facebook.com/${config.meta.graphVersion}`;
 export const clipsRedirectUri = () => `${config.publicUrl.replace(/\/$/, "")}/api/instagram/callback`;
@@ -29,12 +29,12 @@ export function pickInstagram(answers: Record<string, unknown>[], wanted = ""): 
   return found.find((f) => wanted && f.username?.toLowerCase() === wanted.toLowerCase()) ?? found[0] ?? null;
 }
 
-/** What Meta lets this token see: the places an Instagram account can show up. For finding the account and for checks. */
+/** What Meta lets this token see. Unified login gives a business-integration system-user token: the Instagram accounts
+ *  are under /me/assigned_instagram_accounts and the business under /me?fields=client_business_id (Meta's docs, 9 Dec). */
 export async function probe(token: string) {
   return {
-    me: await get("/me", { fields: "id,name", access_token: token }),
-    pages: await get("/me/accounts", { fields: "id,name,instagram_business_account{id,username}", access_token: token }),
-    instagram: await get("/me/instagram_accounts", { fields: "id,username", access_token: token }),
+    me: await get("/me", { fields: "id,client_business_id", access_token: token }),
+    instagram: await get("/me/assigned_instagram_accounts", { fields: "id,username", access_token: token }),
   };
 }
 
@@ -47,8 +47,9 @@ export async function finishClipsLink(code: string, wanted = process.env.CLIPS_I
   const token = typeof t.access_token === "string" ? t.access_token : "";
   if (!token) throw new Error(`Meta gaf geen sleutel: ${JSON.stringify(t.error ?? t).slice(0, 300)}`);
   const p = await probe(token);
-  const ig = pickInstagram([p.pages, p.instagram], wanted);
-  const link: ClipsInstagram = { token, igId: ig?.id ?? null, username: ig?.username ?? null, at: new Date().toISOString() };
+  const ig = pickInstagram([p.instagram], wanted);
+  const businessId = typeof p.me.client_business_id === "string" ? p.me.client_business_id : null;
+  const link: ClipsInstagram = { token, igId: ig?.id ?? null, username: ig?.username ?? null, businessId, at: new Date().toISOString() };
   await setSetting(KEY, link);
   return link;
 }
