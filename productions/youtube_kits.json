@@ -303,5 +303,12 @@
   "ytDescription": "Qantas 72, 2008: an A330 with 315 people in a clear sky, and its own flight computers push the nose down. Full story on the channel.\n\nSource: ATSB report AO-2008-070 Final. Narration voice is synthetic. Drawings are illustrations.\n\n#aviation #aviationsafety #qantas",
   "ytTags": "qantas 72, a330, in-flight upset, aviation, shorts",
   "captions": "blackbox/captions/blackbox_12_qantas_72_short.srt"
+ },
+ {
+  "match": "What If 2:",
+  "ytTitle": "What if you dropped a ball 10 times higher every time? #shorts",
+  "ytDescription": "1 m, 10 m, 100 m... all the way to the Moon. How long does the ball fall, and how fast does it hit?\n\n1 m: 0.45 s, 16 km/h. 10 km: 45 s, 1,594 km/h (faster than sound). 100 km: 2 min 25 s, 5,006 km/h. 1,000 km: 8.5 min, 14,833 km/h. 100,000 km: 16.8 h, 39,045 km/h. From as far as the Moon (384,400 km): 5 days, 39,941 km/h. From any height it can never hit faster than the escape speed, about 40,270 km/h.\n\nAssumptions: no air, the Earth not spinning, no Moon pulling, gravity weakening with distance (Newton). Computed twice: the exact formula for falling straight down, and a step-by-step simulation. Values: NASA Earth fact sheet.\n\nWhich what if next?\n\n#whatif #science #gravity",
+  "ytTags": "what if, gravity, free fall, escape velocity, science, physics",
+  "captions": "whatif/captions/whatif_02_drop.srt"
  }
 ]
