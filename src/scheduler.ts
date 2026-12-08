@@ -52,6 +52,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Clipping (6 Dec): one clip every 2 hours in US daytime (15:00-03:00 Prague), capped by CLIP_POSTS_PER_DAY; the digest at 09:00.
   // Jarne, 7 Dec: clips wait private and he publishes them all at once in the morning, so they are made at night.
   { cron: "11 1,2,3,4,5,6 * * *", agentId: "clipping", type: "clip_make", label: "Elke nacht, 01:00-06:00", staleAfterMin: 26 * 60 },
+  { cron: "45 8 * * *", agentId: "clipping", type: "clip_scout", label: "Dagelijks om 08:45", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * *", agentId: "clipping", type: "clip_digest", label: "Dagelijks om 09:00", staleAfterMin: 26 * 60 },
   { cron: "41 */6 * * *", agentId: "marketing", type: "youtube_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "23 7,19 * * *", agentId: "marketing", type: "youtube_link_shorts", label: "Dagelijks om 07:23 en 19:23", staleAfterMin: 13 * 60 },

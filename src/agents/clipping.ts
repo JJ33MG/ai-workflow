@@ -13,6 +13,7 @@ import { getSetting, setSetting } from "../db.js";
 import { wrap } from "../lib/approvalCard.js";
 import { askJson } from "../lib/claude.js";
 import { fetchSource } from "../lib/clipSource.js";
+import { scoutTask } from "../lib/crScout.js";
 import {
   type Campaign, candidateWindows, digestMessage, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
 } from "../lib/clipping.js";
@@ -162,11 +163,20 @@ export const clippingAgent: AgentDefinition = {
   businessId: "clipping",
   description: "Maakt clips voor Content Rewards-campagnes uit hun eigen materiaal, in hun eigen video-types, en post ze op clipzss (zonder goedkeuring, alleen dit kanaal). Elke ochtend één Telegram-bericht met de nieuwe clips en een knop om ze in te dienen.",
   dependsOn: ["database", "claude", "telegram"],
-  handlers: { clip_make: makeClip, clip_digest: digest },
+  handlers: {
+    clip_make: makeClip, clip_digest: digest,
+    // 8 Dec: new Content Rewards campaigns that allow YouTube, once a day (public pages only; joining stays Jarne's click)
+    clip_scout: async (_p, { log, taskId }) => {
+      const r = await scoutTask({ get: getSetting, set: setSetting, notify: (t, b) => notify(t, b) });
+      await log.info(`Campagne-speurtocht: ${r.campaigns} campagnes op ${r.pages} pagina's, ${r.found} nieuw voor Jarne`, undefined, taskId);
+      return r;
+    },
+  },
   taskInfo: {
     clip_make: "Elk uur tussen 01:00 en 06:00: één nieuwe clip maken voor een campagne en privé op clipzss zetten (hoogstens CLIP_POSTS_PER_DAY per dag); Jarne publiceert en dient ze in via Clips indienen",
+    clip_scout: "Elke ochtend om 08:45: nieuwe campagnes op Content Rewards die YouTube toelaten (alleen openbare pagina's) naar Jarne op Telegram",
     clip_digest: "Elke ochtend om 09:00: de clips van de laatste 24 uur naar Jarne op Telegram, met een knop om elke clip in te dienen",
   },
-  chatTasks: ["clip_digest"],
-  maxAttempts: { clip_make: 1, clip_digest: 2 },
+  chatTasks: ["clip_digest", "clip_scout"],
+  maxAttempts: { clip_make: 1, clip_digest: 2, clip_scout: 1 },
 };

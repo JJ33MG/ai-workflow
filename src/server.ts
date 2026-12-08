@@ -438,6 +438,10 @@ app.post("/api/clips/submit", requireAdmin, async (req, res) => {
   await savePosted(markSubmitted(await loadPosted(), String(b.videoUrl), b.done !== false));
   res.json({ ok: true });
 });
+app.post("/api/clips/scout", requireAdmin, async (_req, res) => {
+  await enqueue("clipping", "clip_scout", {}, { maxAttempts: 1 });
+  res.json({ message: "De Brain zoekt nu nieuwe campagnes; wat nieuw is, komt op Telegram." });
+});
 app.post("/api/clips/digest", requireAdmin, async (_req, res) => {
   await enqueue("clipping", "clip_digest", {}, { maxAttempts: 1 });
   res.json({ message: "Het dagbericht gaat nu naar Telegram." });
