@@ -1,7 +1,7 @@
 // Clipping (6 Dec): the Brain fetches a campaign's own footage (Google Drive, Dropbox) and the speech model, only from a
 // short list of hosts, and Drive links become direct downloads.
 import { describe, expect, it } from "vitest";
-import { allowedSource, directUrl, parseDriveFolder } from "../src/lib/clipSource.js";
+import { allowedSource, directUrl, parseDriveFolder, streamArgs, twitchVod } from "../src/lib/clipSource.js";
 
 describe("campaign footage", () => {
   it("only fetches from the allowed hosts", () => {
@@ -27,5 +27,21 @@ describe("campaign footage", () => {
     expect(parseDriveFolder(html)).toEqual([{ id: "AAA111", name: "YouTube watermark.png" }, { id: "BBB222", name: "TikTok watermark.png" }]);
     const sub = '<div class="flip-entry"><a href="https://drive.google.com/drive/folders/1QWW" target="_blank"><div class="flip-entry-visual"></div><div class="flip-entry-title">B-roll</div></a></div>';
     expect(parseDriveFolder(sub)).toEqual([{ id: "1QWW", name: "B-roll", folder: true }]);
+  });
+});
+
+describe("twitch streams", () => {
+  it("knows a Twitch VOD link", () => {
+    expect(twitchVod("https://www.twitch.tv/videos/2951415949")).toBe("2951415949");
+    expect(twitchVod("https://twitch.tv/videos/2951415949?t=1h2m")).toBe("2951415949");
+    expect(twitchVod("https://www.twitch.tv/lacy")).toBeNull();
+    expect(twitchVod("https://evil.example/videos/123")).toBeNull();
+  });
+  it("downloads only the campaign's part of the stream, at 720p at most", () => {
+    const a = streamArgs("https://www.twitch.tv/videos/2951415949", 2860, 6460, "/data/clips/x.mp4");
+    expect(a).toContain("--download-sections");
+    expect(a[a.indexOf("--download-sections") + 1]).toBe("*2860-6460");
+    expect(a.join(" ")).toContain("height<=720");
+    expect(a.slice(-3)).toEqual(["-o", "/data/clips/x.mp4", "https://www.twitch.tv/videos/2951415949"]);
   });
 });

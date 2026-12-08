@@ -1,11 +1,13 @@
 // Clipping (Jarne, 6 Dec): campaign footage lives on Google Drive or Dropbox, and the speech model on Hugging Face. The
 // Brain fetches only from these hosts (never an address the request makes up), keeps the file on its storage and serves it.
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
 import { config } from "../config.js";
 
 const HOSTS = ["drive.google.com", "drive.usercontent.google.com", "docs.google.com", "www.dropbox.com", "dl.dropboxusercontent.com", "huggingface.co"];
@@ -71,6 +73,46 @@ export async function fetchSource(url: string, name: string | undefined, f: type
     })().catch(async (err) => { await rm(`${file}.part`, { force: true }); console.warn(`[clips] ${safe}: ${(err as Error).message}`); throw err; })
       .finally(() => names.delete(safe));
     names.set(safe, job);
+    job.catch(() => undefined);
+  }
+  return { file, url: pub, status: "downloading" };
+}
+
+// Streamer campaigns (Jarne, 9 Dec: Reach CORE Gaming): the footage is a Twitch VOD, and only one stretch of it counts.
+// yt-dlp (in the Docker image) downloads just that stretch; only twitch.tv/videos/<id> links are accepted.
+export function twitchVod(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || !["www.twitch.tv", "twitch.tv", "m.twitch.tv"].includes(u.hostname)) return null;
+    return /^\/videos\/(\d+)\/?$/.exec(u.pathname)?.[1] ?? null;
+  } catch { return null; }
+}
+
+export function streamArgs(url: string, from: number, to: number, out: string): string[] {
+  return ["--no-playlist", "--no-progress", "-f", "best[height<=720]/best", "--download-sections", `*${Math.round(from)}-${Math.round(to)}`,
+    "--force-keyframes-at-cuts", "--merge-output-format", "mp4", "-o", out, url];
+}
+
+const streams = new Map<string, Promise<void>>();
+/** Like fetchSource, for one stretch of a Twitch VOD (seconds from the start of the stream). */
+export async function fetchStream(url: string, name: string, from: number, to: number): Promise<{ file: string; url: string; status: "ready" | "downloading" }> {
+  const vod = twitchVod(url);
+  if (!vod) throw new Error("Alleen Twitch-video's (twitch.tv/videos/...).");
+  if (!(to > from) || to - from > 3 * 3600) throw new Error("Stuk van de stream ongeldig (hoogstens 3 uur).");
+  const safe = name.replace(/[^\w.-]/g, "").slice(0, 80) || `twitch-${vod}-${Math.round(from)}.mp4`;
+  const dir = clipsDir();
+  await mkdir(dir, { recursive: true });
+  const file = path.join(dir, safe);
+  const pub = `${config.publicUrl.replace(/\/$/, "")}/files/clips/${safe}`;
+  if (await stat(file).then(() => true, () => false)) return { file, url: pub, status: "ready" };
+  if (!streams.has(safe)) {
+    const part = `${file}.part.mp4`;
+    const job = (async () => {
+      await promisify(execFile)("yt-dlp", streamArgs(`https://www.twitch.tv/videos/${vod}`, from, to, part), { timeout: 45 * 60_000, maxBuffer: 16 * 1024 * 1024 });
+      await rename(part, file);
+    })().catch(async (err) => { await rm(part, { force: true }); console.warn(`[clips] ${safe}: ${(err as Error).message.slice(0, 300)}`); throw err; })
+      .finally(() => streams.delete(safe));
+    streams.set(safe, job);
     job.catch(() => undefined);
   }
   return { file, url: pub, status: "downloading" };

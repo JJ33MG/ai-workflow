@@ -3,6 +3,10 @@
 import { getSetting, setSetting } from "../db.js";
 
 export interface VideoType { name: string; lines: string[]; show: string }
+/** One footage source. Drive by default; with `url` a Twitch VOD, of which only `from`-`to` (seconds) is used.
+ *  `hashtags` replaces the campaign's for clips from this source (Reach: tag the streamer who is in the clip). */
+export interface Footage { id: string; name: string; url?: string; from?: number; to?: number; hashtags?: string[] }
+
 export interface Campaign {
   id: string; name: string;
   /** The campaign page: where Jarne submits a clip. */
@@ -15,8 +19,8 @@ export interface Campaign {
   brief: string;
   types: VideoType[];
   hashtags: string[];
-  /** Files on Google Drive with the campaign's own footage. */
-  footage: { id: string; name: string }[];
+  /** Files on Google Drive with the campaign's own footage, or (streamer campaigns) one stretch of a Twitch VOD. */
+  footage: Footage[];
   /** Text every caption must carry (credits, required hashtags). */
   captionExtra?: string;
 }

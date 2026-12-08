@@ -10,6 +10,9 @@ RUN apt-get update \
      openssl ffmpeg \
   && rm -rf /var/lib/apt/lists/*
 
+# yt-dlp (9 Dec): streamer clip campaigns give Twitch VODs as footage; the standalone build needs no Python.
+ADD --chmod=755 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux /usr/local/bin/yt-dlp
+
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

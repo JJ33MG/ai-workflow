@@ -12,11 +12,11 @@ import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { wrap } from "../lib/approvalCard.js";
 import { askJson } from "../lib/claude.js";
-import { clipsDir, fetchSource } from "../lib/clipSource.js";
+import { clipsDir, fetchSource, fetchStream } from "../lib/clipSource.js";
 import { scoutTask } from "../lib/crScout.js";
 import { transcribe } from "../lib/transcribe.js";
 import {
-  type Campaign, candidateWindows, clipLength, digestMessage, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
+  type Campaign, type Footage, candidateWindows, clipLength, digestMessage, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
   type Segment, srtFor, talkWindows,
 } from "../lib/clipping.js";
 import { notify } from "../lib/telegram.js";
@@ -28,11 +28,11 @@ const ID = "clipping";
 const run = promisify(execFile);
 const perDay = () => Number(process.env.CLIP_POSTS_PER_DAY ?? 4);
 
-/** The footage file on our storage, downloaded once (waits up to 30 minutes for a big file). */
-async function footageFile(f: { id: string; name: string }): Promise<string> {
-  const name = `cr-${f.id}${path.extname(f.name) || ".mp4"}`;
-  const r = await fetchSource(`https://drive.google.com/file/d/${f.id}/view`, name);
-  for (let i = 0; i < 180 && !(await stat(r.file).then(() => true, () => false)); i++) await new Promise((ok) => setTimeout(ok, 10_000));
+/** The footage file on our storage, downloaded once (waits up to 45 minutes for a big file or a stream). */
+async function footageFile(f: Footage): Promise<string> {
+  const name = `cr-${f.id.replace(/[^\w-]/g, "_")}${path.extname(f.name) || ".mp4"}`;
+  const r = f.url ? await fetchStream(f.url, name, f.from ?? 0, f.to ?? 3600) : await fetchSource(`https://drive.google.com/file/d/${f.id}/view`, name);
+  for (let i = 0; i < 270 && !(await stat(r.file).then(() => true, () => false)); i++) await new Promise((ok) => setTimeout(ok, 10_000));
   if (!(await stat(r.file).then(() => true, () => false))) throw new Error(`Materiaal ${f.name} kwam niet binnen.`);
   return r.file;
 }
@@ -130,10 +130,10 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
     await render(file, win, choice.lines, out);
     const videoUrl = `${config.publicUrl.replace(/\/$/, "")}/files/videos/${name}`;
     await keepVideo({ business: "clipping", title: `${campaign.name}: ${choice.title}`.slice(0, 120), videoUrl, note: `${campaign.name}, ${f.name} ${win[0]}-${win[1]} s, type ${choice.type}` });
-    const tags = campaign.hashtags.map((h) => h.replace(/^#/, ""));
+    const tags = (f.hashtags ?? campaign.hashtags).map((h) => h.replace(/^#/, ""));
     await setUploadKit(videoUrl, {
       ytTitle: `${choice.title.replace(/#\w+/g, "").trim()} #shorts`.slice(0, 100),
-      ytDescription: `${choice.caption}\n\n${campaign.captionExtra ? `${campaign.captionExtra}\n` : ""}${campaign.hashtags.join(" ")}`,
+      ytDescription: `${choice.caption}\n\n${campaign.captionExtra ? `${campaign.captionExtra}\n` : ""}${(f.hashtags ?? campaign.hashtags).join(" ")}`,
       ytTags: tags.join(","),
     });
     used[f.id] = [...(used[f.id] ?? []), win];
@@ -175,7 +175,7 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
     if (!wins.length) continue;
     const choice = await askJson({
       agentId: ID, purpose: `podcastclip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 900, schema: TalkPick,
-      system: "You pick the best moment for a short vertical clip from a podcast or interview, following the campaign brief exactly. "
+      system: "You pick the best moment for a short vertical clip from a podcast, interview or game stream, following the campaign brief exactly. "
         + "The moment must make sense on its own to someone who never heard the show: a clear point, story or strong line, no half sentences, no ad reads, no 'as I said earlier'. "
         + "The first second decides whether people swipe away: prefer a moment that opens strong, and make the on-screen hook and the title make people want to hear the rest. Never put words in the speaker's mouth.",
       prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}\n\nCandidate moments (what is said):\n${wins.map((w, i) => `${i}. [${Math.round(w.end - w.start)} s] ${w.text.slice(0, 700)}`).join("\n")}\n\nPick one.`,
@@ -191,8 +191,8 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
     await keepVideo({ business: "clipping", title: `${campaign.name}: ${choice.title}`.slice(0, 120), videoUrl, note: `${campaign.name}, ${f.name} ${Math.round(w.start)}-${Math.round(w.end)} s (talk)` });
     await setUploadKit(videoUrl, {
       ytTitle: `${choice.title.replace(/#\w+/g, "").trim()} #shorts`.slice(0, 100),
-      ytDescription: `${choice.caption}\n\n${campaign.captionExtra ? `${campaign.captionExtra}\n` : ""}${campaign.hashtags.join(" ")}`,
-      ytTags: campaign.hashtags.map((h) => h.replace(/^#/, "")).join(","),
+      ytDescription: `${choice.caption}\n\n${campaign.captionExtra ? `${campaign.captionExtra}\n` : ""}${(f.hashtags ?? campaign.hashtags).join(" ")}`,
+      ytTags: (f.hashtags ?? campaign.hashtags).map((h) => h.replace(/^#/, "")).join(","),
     });
     used[f.id] = [...(used[f.id] ?? []), [w.start, w.end]];
     await saveUsed(used);
