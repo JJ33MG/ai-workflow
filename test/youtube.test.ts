@@ -1,7 +1,7 @@
 // Jarne, 1 Dec: the Brain puts finished videos on YouTube itself, but only after his Approve on Telegram.
 import { describe, expect, it } from "vitest";
 import { openSealed, seal } from "../src/lib/seal.js";
-import { YT_SCOPES, authUrl, channelFor, episodeKey, fullStoryLink, videoResource } from "../src/lib/youtube.js";
+import { YT_SCOPES, authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, videoResource } from "../src/lib/youtube.js";
 import { setPublic, uploadCaptions, uploadVideo } from "../src/integrations/youtube.js";
 
 describe("seal: tokens are stored encrypted", () => {
@@ -40,6 +40,10 @@ describe("youtube: linking and what is sent", () => {
     const links = { UC1: { title: "The Sticks", refresh: {} }, UC2: { title: "The Black Box Files", refresh: {} } };
     expect(channelFor("the-sticks", links)).toBe("UC1");
     expect(channelFor("black-box-files", links)).toBe("UC2");
+    // 8 Dec: the fifth channel, What If (any name with "what if" in it), Science & Technology
+    expect(channelFor("whatif", { UC5: { title: "What If Lab" } })).toBe("UC5");
+    expect(businessForChannel("What If Lab")).toBe("whatif");
+    expect(videoResource({ business: "whatif", ytTitle: "x", ytDescription: "", ytTags: "" }).snippet.categoryId).toBe("28");
     expect(channelFor("routify", links)).toBeNull();
   });
 });

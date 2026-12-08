@@ -193,6 +193,16 @@ export const BUSINESSES: BusinessDefinition[] = [
     plan: "Live sinds 1 dec. Klaar (5 dec): 9 afleveringen, elk een lange video met thumbnail en ondertitels plus Shorts (vanaf ep 6 twee per aflevering): Gimli Glider, British Airways 9, British Airways 5390, Air Transat 236, US Airways 1549, Qantas 32, KLM 867, British Airways 38, Air France 358. Elke nacht 2 nieuwe afleveringen (volgende: SAS 751, Alaska 1282, Delta 4819, Qantas 72). Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Online pas na Jarnes Approve. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
   },
   {
+    id: "whatif",
+    name: "What If (YouTube)",
+    kind: "YouTube-kanaal",
+    description: "Gezichtsloos YouTube-kanaal met 'What if…'-video's: één vraag, echt uitgerekend (natuurkunde, aarde, ruimte), als simulatie in een eigen stijl. Show-format, werkt in elke taal.",
+    phase: 4,
+    channels: ["YouTube (What If, nog aan te maken)"],
+    targetCents: [0, 5000],
+    plan: "Vanaf 8 dec (Jarne: 'een account openen voor what ifs'): 1 Short per dag, elke berekening nagerekend en met de aannames in beeld; eerst naar Jarne op Telegram, online pas na zijn Approve. Na 4 weken kijken naar views en kijkduur.",
+  },
+  {
     id: "clipping",
     name: "Clipping (Content Rewards)",
     kind: "Korte video's tegen betaling per weergave",

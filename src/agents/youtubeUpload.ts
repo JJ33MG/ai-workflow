@@ -119,6 +119,7 @@ const PLAN_KEY = "youtube.planned";
 const UPLOAD_SLOTS: Record<string, Slots> = {
   "the-sticks": [[19, 45]],
   "black-box-files": [[11, 0], [14, 30], [18, 0], [22, 30]],
+  whatif: [[17, 30]],
 };
 type Planned = { videoUrl: string; channelId: string; at: string };
 

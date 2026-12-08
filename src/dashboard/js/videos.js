@@ -2,7 +2,7 @@
 // anything; posting still goes through Jarne's Approve on Telegram.
 import { $, ago, api, empty, fill, h } from "./core.js";
 
-const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem" };
+const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", clipping: "clipzss", whatif: "What If" };
 let loaded = 0;
 // Which channel belongs to which business (same rule as the server's channelFor), and the channels linked so far.
 const CHANNEL = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i };
