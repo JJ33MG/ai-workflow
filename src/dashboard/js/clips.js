@@ -39,7 +39,7 @@ async function publish(v, btn) {
     await renderClips(true);
   } catch (e) {
     btn.disabled = false;
-    btn.textContent = "🚀 Publiceren";
+    btn.textContent = v.platform === "instagram" ? "📸 Publiceren op Instagram" : "🚀 Publiceren";
     toast(`Lukte niet: ${e.message}`);
   }
 }
@@ -60,7 +60,15 @@ function row(v) {
   box.checked = Boolean(v.submittedAt);
   box.addEventListener("change", () => tick(v, box.checked, box));
   let actions;
-  if (v.state === "ready") {
+  const ig = v.platform === "instagram";
+  if (v.state === "ready" && ig) {
+    // Instagram (9 Dec): the Reel waits on our server; Publish posts it, or Jarne downloads it and posts it by hand.
+    actions = h("div", { class: "vid-actions" },
+      v.publishing ? h("span", { class: "muted" }, "⏳ wordt gepost…")
+        : h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "📸 Publiceren op Instagram"),
+      h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download"),
+      v.caption ? h("button", { class: "btn btn-sm", onclick: (e) => copy(v.caption, e.currentTarget) }, "📋 Kopieer tekst") : null);
+  } else if (v.state === "ready") {
     actions = h("div", { class: "vid-actions" },
       h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "🚀 Publiceren"),
       h("span", { class: "muted" }, "nog privé"));
@@ -74,14 +82,14 @@ function row(v) {
   }
   return h("tr", { class: v.submittedAt || v.state === "late" ? "muted" : "" },
     h("td", {}, v.state === "ready" ? "" : h("label", { class: "clip-done" }, box, v.submittedAt ? ` ${ago(v.submittedAt)}` : "")),
-    h("td", {}, h("a", { href: v.postedUrl, target: "_blank", rel: "noopener" }, v.title || v.postedUrl),
-      h("div", { class: "muted" }, `${v.campaign} · gemaakt ${ago(v.at)}`)),
+    h("td", {}, h("a", { href: v.postedUrl || v.videoUrl, target: "_blank", rel: "noopener" }, v.title || v.postedUrl || "clip"),
+      h("div", { class: "muted" }, `${ig ? "📸 Instagram" : "▶️ YouTube"} · ${v.campaign} · gemaakt ${ago(v.at)}`)),
     h("td", {}, actions));
 }
 
 function draw() {
   const todo = list.filter((v) => !v.submittedAt && v.state !== "late");
-  const ready = list.filter((v) => v.state === "ready");
+  const ready = list.filter((v) => v.state === "ready" && v.platform !== "instagram");
   const liveOpen = list.filter((v) => v.state === "live" && !v.submittedAt);
   const shown = showDone ? list : todo;
   fill("clips-body",

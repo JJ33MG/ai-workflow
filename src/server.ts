@@ -16,6 +16,7 @@ import { loadPrintifyCatalog } from "./agents/printifyFlow.js";
 import { isPrintifyConfigured } from "./integrations/printify.js";
 import { config } from "./config.js";
 import { clipsInstagram, clipsRedirectUri, finishClipsLink, probe } from "./integrations/instagramClips.js";
+import { isPublishing, publishInstagramClip } from "./agents/clipping.js";
 import { setPlanStatus } from "./brain.js";
 import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
@@ -390,8 +391,9 @@ app.post("/api/clips/campaigns", requireAdmin, async (req, res) => {
   await saveCampaigns([...list, c]);
   res.json({ campaigns: list.length + 1 });
 });
-app.post("/api/clips/make", requireAdmin, async (_req, res) => {
-  await enqueue("clipping", "clip_make", {}, { maxAttempts: 1 });
+app.post("/api/clips/make", requireAdmin, async (req, res) => {
+  const ig = (req.body as { platform?: string } | undefined)?.platform === "instagram";
+  await enqueue("clipping", ig ? "clip_make_ig" : "clip_make", {}, { maxAttempts: 1 });
   res.json({ message: "Er wordt nu een clip gemaakt." });
 });
 // A clip made by hand (6 Dec: the first two) joins the list for the daily message.
@@ -408,11 +410,12 @@ app.get("/api/clips/submit", requireAdmin, async (_req, res) => {
   const posted = await loadPosted();
   const lib = await videoLibrary();
   for (const p of posted) if (!p.postedUrl) p.postedUrl = lib.find((v) => v.videoUrl === p.videoUrl)?.postedUrl ?? null;
-  res.json(submitList(posted, await loadCampaigns()));
+  res.json(submitList(posted, await loadCampaigns()).map((r) => ({ ...r, publishing: isPublishing(r.videoUrl) })));
 });
 // Publish all (Jarne, 7 Dec): every waiting clip goes public at once; he then submits them one after the other.
 app.post("/api/clips/publish-all", requireAdmin, async (_req, res) => {
-  const ready = submitList(await loadPosted(), await loadCampaigns()).filter((r) => r.state === "ready");
+  // YouTube clips only: Instagram Reels go one at a time (a new account posts a few a day, each with its own half hour).
+  const ready = submitList(await loadPosted(), await loadCampaigns()).filter((r) => r.state === "ready" && r.platform === "youtube");
   const done: string[] = [];
   const failed: string[] = [];
   for (const r of ready) {
@@ -427,6 +430,10 @@ app.post("/api/clips/publish-all", requireAdmin, async (_req, res) => {
 app.post("/api/clips/publish", requireAdmin, async (req, res) => {
   const videoUrl = String((req.body as { videoUrl?: string }).videoUrl ?? "");
   try {
+    if ((await loadPosted()).find((p) => p.videoUrl === videoUrl)?.platform === "instagram") {
+      res.json({ message: await publishInstagramClip(videoUrl) });
+      return;
+    }
     await publishClip(videoUrl);
     await savePosted(markLive(await loadPosted(), videoUrl));
     res.json({ message: "Openbaar: dien hem nu in, binnen 30 minuten." });

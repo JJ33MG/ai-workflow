@@ -1,7 +1,7 @@
 // Clipping automation (Jarne, 6 Dec): the Brain picks a campaign, a moment nobody used yet, makes the clip, posts it on
 // clipzss without approval, and once a day sends Jarne one Telegram message with every new clip and a button to submit it.
 import { describe, expect, it } from "vitest";
-import { candidateWindows, clipDescription, clipLength, digestMessage, markLive, markSubmitted, overlaps, parseScenes, pickCampaign, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
+import { candidateWindows, clipDescription, clipLength, digestMessage, markLive, markSubmitted, overlaps, parseScenes, pickCampaign, postedToday, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -133,5 +133,24 @@ describe("clipDescription", () => {
   });
   it("puts a required tag on the first line (Foltyn: tag him first)", () => {
     expect(clipDescription("He found Area 51", { captionPrefix: "@FoltynFamily" }, ["#GTA6"])).toBe("@FoltynFamily\nHe found Area 51\n\n#GTA6");
+  });
+});
+
+describe("Instagram clips (9 Dec)", () => {
+  const now = new Date("2026-12-09T15:00:00Z");
+  const ig = (extra: Partial<PostedClip> = {}): PostedClip => ({ campaignId: "c1", videoUrl: "https://x/v/ig1.mp4", postedUrl: null, at: "2026-12-09T02:00:00Z", title: "Ig clip", platform: "instagram", ...extra });
+  it("wait in the list with no link yet, ready to publish, with the platform and the file to download", () => {
+    const [r] = submitList([ig()], [camp("c1")], now);
+    expect(r).toMatchObject({ state: "ready", platform: "instagram", videoUrl: "https://x/v/ig1.mp4", postedUrl: null });
+  });
+  it("count apart from the YouTube clips for the daily limit", () => {
+    const yt: PostedClip = { campaignId: "c1", videoUrl: "y", postedUrl: null, at: "2026-12-09T03:00:00Z", title: "", };
+    expect(postedToday([ig(), yt], now, "instagram")).toBe(1);
+    expect(postedToday([ig(), yt], now, "youtube")).toBe(1);
+    expect(postedToday([ig(), yt], now)).toBe(1);
+  });
+  it("are live with their Instagram link once published", () => {
+    const [r] = submitList([ig({ liveAt: "2026-12-09T14:50:00Z", postedUrl: "https://www.instagram.com/reel/abc/" })], [camp("c1")], now);
+    expect(r).toMatchObject({ state: "live", postedUrl: "https://www.instagram.com/reel/abc/", minutesLeft: 20 });
   });
 });

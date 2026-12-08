@@ -20,6 +20,9 @@ import {
   type Segment, srtFor, talkWindows,
 } from "../lib/clipping.js";
 import { notify } from "../lib/telegram.js";
+import { agentLogger } from "../lib/logger.js";
+import { clipsInstagram } from "../integrations/instagramClips.js";
+import { postReelToInstagram } from "../integrations/meta.js";
 import { keepVideo, setUploadKit, videoLibrary, videosDir } from "../lib/videoPosts.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 import { postClip } from "./youtubeUpload.js";
@@ -27,6 +30,9 @@ import { postClip } from "./youtubeUpload.js";
 const ID = "clipping";
 const run = promisify(execFile);
 const perDay = () => Number(process.env.CLIP_POSTS_PER_DAY ?? 4);
+// Instagram (9 Dec): a new account starts slow (2-3 Reels a day), raised later with IG_CLIPS_PER_DAY.
+const igPerDay = () => Number(process.env.IG_CLIPS_PER_DAY ?? 3);
+type Platform = "youtube" | "instagram";
 
 /** The footage file on our storage, downloaded once (waits up to 45 minutes for a big file or a stream). */
 async function footageFile(f: Footage): Promise<string> {
@@ -97,10 +103,12 @@ async function render(file: string, [a, b]: [number, number], lines: string[], o
 const shuffle = <T>(xs: T[]) => xs.map((x) => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
 
 /** One clip: campaign, moment, text, render, post. */
-export async function makeClip(_p: Record<string, unknown>, { log, taskId }: TaskContext) {
+export async function makeClip(p: Record<string, unknown>, { log, taskId }: TaskContext) {
   const now = new Date();
   const posted = await loadPosted();
-  if (postedToday(posted, now) >= perDay()) return { skipped: `al ${perDay()} clips in 24 uur` };
+  const platform: Platform = p.platform === "instagram" ? "instagram" : "youtube";
+  const limit = platform === "instagram" ? igPerDay() : perDay();
+  if (postedToday(posted, now, platform) >= limit) return { skipped: `al ${limit} ${platform}-clips in 24 uur` };
   const all = await loadCampaigns();
   const used = await loadUsed();
   // The campaign with the fewest clips first; when its footage will not come (Drive quota, all moments used), the next one.
@@ -109,13 +117,13 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
     const campaign = pickCampaign(all.filter((c) => !tried.has(c.id)), posted, now);
     if (!campaign) return { skipped: tried.size ? "geen campagne met bruikbaar materiaal" : "geen actieve campagne met materiaal" };
     tried.add(campaign.id);
-    const r = campaign.kind === "talk" ? await makeTalkClip(campaign, posted, used, now, { log, taskId }) : await makeGameplayClip(campaign, posted, used, now, { log, taskId });
+    const r = campaign.kind === "talk" ? await makeTalkClip(campaign, posted, used, now, { log, taskId, platform }) : await makeGameplayClip(campaign, posted, used, now, { log, taskId, platform });
     if (!("skipped" in r)) return r;
   }
 }
 
 async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<typeof loadPosted>>, used: Awaited<ReturnType<typeof loadUsed>>,
-  now: Date, { log, taskId }: Pick<TaskContext, "log" | "taskId">) {
+  now: Date, { log, taskId, platform = "youtube" }: Pick<TaskContext, "log" | "taskId"> & { platform?: Platform }) {
   // The footage file with the most room left.
   for (const f of shuffle(campaign.footage)) {
     let file: string;
@@ -155,9 +163,11 @@ async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<t
     });
     used[f.id] = [...(used[f.id] ?? []), win];
     await saveUsed(used);
-    posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title });
+    posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title, platform,
+      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, f.hashtags ?? campaign.hashtags) } : {}) });
     await savePosted(posted);
-    if (!config.dryRun) await postClip(videoUrl);
+    // Instagram clips wait on our storage: a Reel is live the moment it is posted, so Jarne's Publish tap posts it.
+    if (!config.dryRun && platform === "youtube") await postClip(videoUrl);
     await log.info(`Clip gemaakt voor ${campaign.name}: "${choice.lines.join(" ")}" (${f.name} ${win[0]}-${win[1]} s)${config.dryRun ? " · DRY_RUN: niet gepost" : " · naar clipzss"}`, undefined, taskId);
     return { campaign: campaign.name, videoUrl, window: win };
   }
@@ -184,7 +194,7 @@ async function transcriptOf(f: { id: string }, file: string): Promise<Segment[]>
 /** Jarne, 8 Dec: a clip from a podcast or interview: a moment that stands on its own, chosen from what is said,
  * with the words burned in. Same daily cap, campaign rules and private upload as the gameplay clips. */
 async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeof loadPosted>>, used: Awaited<ReturnType<typeof loadUsed>>,
-  now: Date, { log, taskId }: Pick<TaskContext, "log" | "taskId">) {
+  now: Date, { log, taskId, platform = "youtube" }: Pick<TaskContext, "log" | "taskId"> & { platform?: Platform }) {
   for (const f of shuffle(campaign.footage)) {
     let file: string;
     // A source that will not download (Drive quota, a stream that is gone): try the next one instead of failing the clip.
@@ -215,9 +225,11 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
     });
     used[f.id] = [...(used[f.id] ?? []), [w.start, w.end]];
     await saveUsed(used);
-    posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title });
+    posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title, platform,
+      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, f.hashtags ?? campaign.hashtags) } : {}) });
     await savePosted(posted);
-    if (!config.dryRun) await postClip(videoUrl);
+    // Instagram clips wait on our storage: a Reel is live the moment it is posted, so Jarne's Publish tap posts it.
+    if (!config.dryRun && platform === "youtube") await postClip(videoUrl);
     await log.info(`Podcastclip gemaakt voor ${campaign.name}: "${choice.lines.join(" ")}" (${f.name} ${Math.round(w.start)}-${Math.round(w.end)} s)`, undefined, taskId);
     return { campaign: campaign.name, videoUrl, window: [w.start, w.end] };
   }
@@ -246,6 +258,7 @@ export const clippingAgent: AgentDefinition = {
   dependsOn: ["database", "claude", "telegram"],
   handlers: {
     clip_make: makeClip, clip_digest: digest,
+    clip_make_ig: (p, ctx) => makeClip({ ...p, platform: "instagram" }, ctx),
     // 8 Dec: new Content Rewards campaigns that allow YouTube, once a day (public pages only; joining stays Jarne's click)
     clip_scout: async (_p, { log, taskId }) => {
       const r = await scoutTask({ get: getSetting, set: setSetting, notify: (t, b) => notify(t, b) });
@@ -255,9 +268,44 @@ export const clippingAgent: AgentDefinition = {
   },
   taskInfo: {
     clip_make: "Elk uur tussen 01:00 en 06:00: één nieuwe clip maken voor een campagne en privé op clipzss zetten (hoogstens CLIP_POSTS_PER_DAY per dag); Jarne publiceert en dient ze in via Clips indienen",
+    clip_make_ig: "Elke nacht 01:41-03:41: een clip voor Instagram (hoogstens IG_CLIPS_PER_DAY per dag, andere momenten dan YouTube); hij wacht op de server tot Jarne op Publiceren op Instagram tikt",
     clip_scout: "Elke ochtend om 08:45: nieuwe campagnes op Content Rewards die YouTube toelaten (alleen openbare pagina's) naar Jarne op Telegram",
     clip_digest: "Elke dag om 18:31 (middag in de VS, de kijkers die betalen): hoeveel clips klaarstaan, met een knop naar Clips indienen",
   },
   chatTasks: ["clip_digest", "clip_scout"],
-  maxAttempts: { clip_make: 1, clip_digest: 2, clip_scout: 1 },
+  maxAttempts: { clip_make: 1, clip_make_ig: 1, clip_digest: 2, clip_scout: 1 },
 };
+
+// ---------- Instagram (Jarne, 9 Dec) ----------
+const publishing = new Set<string>();
+/** Jarne tapped Publish on an Instagram clip: post the Reel now (Meta needs a minute or two to process it), then mark it
+ *  live with its link and tell him on Telegram, because his 30 minutes to submit start then. Runs in the background. */
+export async function publishInstagramClip(videoUrl: string): Promise<string> {
+  const clip = (await loadPosted()).find((p) => p.videoUrl === videoUrl && p.platform === "instagram");
+  if (!clip) throw new Error("Deze clip is geen Instagram-clip.");
+  if (clip.liveAt) throw new Error(`Staat al online: ${clip.postedUrl ?? ""}`);
+  if (publishing.has(videoUrl)) return "Is al bezig, nog even geduld.";
+  const link = await clipsInstagram();
+  if (!link?.igId) throw new Error("Instagram is nog niet gekoppeld. Download de clip en post hem met de hand, of koppel eerst het account.");
+  if (config.dryRun) throw new Error("DRY_RUN staat aan: niets wordt gepost.");
+  publishing.add(videoUrl);
+  void (async () => {
+    const log = agentLogger(ID);
+    try {
+      const conn = { pageId: "", pageName: "", pageToken: link.token, instagramId: link.igId, instagramUsername: link.username };
+      const r = await postReelToInstagram(conn, videoUrl, clip.caption ?? clip.title);
+      const all = (await loadPosted()).map((p) => (p.videoUrl === videoUrl ? { ...p, postedUrl: r.url, liveAt: new Date().toISOString() } : p));
+      await savePosted(all);
+      await log.info(`Instagram-reel online: ${clip.title} → ${r.url}`);
+      const c = (await loadCampaigns()).find((x) => x.id === clip.campaignId);
+      await notify(`📸 Reel staat online: ${clip.title}\n${r.url}\nDien hem nu in (binnen 30 minuten).`, c ? [[{ text: `📤 Indienen: ${c.name}`, url: c.url }]] : undefined);
+    } catch (err) {
+      await log.warn(`Instagram-reel niet gelukt (${clip.title}): ${(err as Error).message}`);
+      await notify(`⚠️ Reel niet gelukt: ${clip.title}\n${(err as Error).message}`);
+    } finally {
+      publishing.delete(videoUrl);
+    }
+  })();
+  return "Bezig met posten op Instagram (1 à 2 minuten). Je krijgt een Telegram-bericht zodra hij online staat; dan begint je half uur.";
+}
+export const isPublishing = (videoUrl: string) => publishing.has(videoUrl);

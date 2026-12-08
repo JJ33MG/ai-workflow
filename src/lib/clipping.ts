@@ -26,7 +26,10 @@ export interface Campaign {
   /** Text that must open the caption, on its own first line (Foltyn: "tag him on the first line"). */
   captionPrefix?: string;
 }
-export interface PostedClip { campaignId: string; videoUrl: string; postedUrl: string | null; at: string; title: string; submittedAt?: string; liveAt?: string }
+/** platform (9 Dec): a clip is made for one place. YouTube clips upload private at once; Instagram clips wait on our storage
+ *  until Jarne taps Publish, because a Reel is live the moment it is posted. `caption` is the Instagram text. */
+export interface PostedClip { campaignId: string; videoUrl: string; postedUrl: string | null; at: string; title: string; submittedAt?: string; liveAt?: string; platform?: "youtube" | "instagram"; caption?: string }
+export const platformOf = (p: Pick<PostedClip, "platform">) => p.platform ?? "youtube";
 
 const CAMPAIGNS = "clipping.campaigns";
 const USED = "clipping.used";
@@ -85,7 +88,8 @@ export function pickCampaign(list: Campaign[], posted: PostedClip[], now: Date):
   return ok.reduce((best, c) => (count(c) < count(best) ? c : best));
 }
 
-export const postedToday = (posted: PostedClip[], now: Date) => posted.filter((p) => now.getTime() - Date.parse(p.at) < DAY).length;
+export const postedToday = (posted: PostedClip[], now: Date, platform: "youtube" | "instagram" = "youtube") =>
+  posted.filter((p) => platformOf(p) === platform && now.getTime() - Date.parse(p.at) < DAY).length;
 
 /** 09:00: one message: how many clips wait to be published and submitted, with a button to the dashboard page.
  * Content Rewards takes a clip only within 30 minutes of going live, so they wait private until Jarne publishes them. */
@@ -106,12 +110,12 @@ const WINDOW = 30 * 60_000;
  * click Publish; live: public, submit within minutesLeft; late: the 30 minutes are over. Live first, then ready, newest first. */
 export function submitList(posted: PostedClip[], campaigns: Campaign[], now = new Date()) {
   const order = { live: 0, ready: 1, late: 2 } as const;
-  return posted.filter((p) => p.postedUrl).map((p) => {
+  return posted.filter((p) => p.postedUrl || platformOf(p) === "instagram").map((p) => {
     const c = campaigns.find((x) => x.id === p.campaignId);
     const live = p.liveAt ? Date.parse(p.liveAt) : Date.parse(p.at) < PRIVATE_SINCE ? Date.parse(p.at) : null;
     const left = live == null ? null : Math.max(0, Math.ceil((live + WINDOW - now.getTime()) / 60_000));
     const state: keyof typeof order = live == null ? "ready" : left! > 0 ? "live" : "late";
-    return { videoUrl: p.videoUrl, postedUrl: p.postedUrl!, title: p.title, at: p.at, campaign: c?.name ?? "campagne",
+    return { videoUrl: p.videoUrl, postedUrl: p.postedUrl, platform: platformOf(p), caption: p.caption ?? null, title: p.title, at: p.at, campaign: c?.name ?? "campagne",
       submitUrl: c?.url ?? "https://contentrewards.com", submittedAt: p.submittedAt ?? null, state, minutesLeft: left };
   }).sort((a, b) => order[a.state] - order[b.state] || b.at.localeCompare(a.at));
 }

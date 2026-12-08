@@ -52,6 +52,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Clipping (6 Dec): one clip every 2 hours in US daytime (15:00-03:00 Prague), capped by CLIP_POSTS_PER_DAY; the digest at 09:00.
   // Jarne, 7 Dec: clips wait private and he publishes them all at once in the morning, so they are made at night.
   { cron: "11 1,2,3,4,5,6 * * *", agentId: "clipping", type: "clip_make", label: "Elke nacht, 01:00-06:00", staleAfterMin: 26 * 60 },
+  // Instagram (9 Dec): its own clips, made at night and posted when Jarne taps Publish.
+  { cron: "41 1,2,3 * * *", agentId: "clipping", type: "clip_make_ig", label: "Elke nacht, 01:41-03:41", staleAfterMin: 26 * 60 },
   { cron: "45 8 * * *", agentId: "clipping", type: "clip_scout", label: "Dagelijks om 08:45", staleAfterMin: 26 * 60 },
   // 8 Dec: campaigns pay only for viewers in the US, Canada, UK and north-west Europe; publish in the US afternoon.
   { cron: "31 18 * * *", agentId: "clipping", type: "clip_digest", label: "Dagelijks om 18:31 (middag in de VS)", staleAfterMin: 26 * 60 },
