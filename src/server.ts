@@ -15,6 +15,7 @@ import { importEtsyStats } from "./lib/etsyStats.js";
 import { loadPrintifyCatalog } from "./agents/printifyFlow.js";
 import { isPrintifyConfigured } from "./integrations/printify.js";
 import { config } from "./config.js";
+import { clipsInstagram, clipsRedirectUri, finishClipsLink, probe } from "./integrations/instagramClips.js";
 import { setPlanStatus } from "./brain.js";
 import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
@@ -533,6 +534,25 @@ app.get("/api/youtube/callback", async (req, res) => {
   } catch (err) {
     res.status(400).send(page(`Koppelen mislukt: ${(err as Error).message}`));
   }
+});
+// Instagram for the clips account (9 Dec): Meta's login link (Unified login) ends here with a code.
+app.get("/api/instagram/callback", async (req, res) => {
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+  const page = (msg: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px/1.5 system-ui;max-width:560px;margin:48px auto;padding:0 16px">${esc(msg)}</body>`;
+  if (req.query.error) { res.status(400).send(page(`Koppelen afgebroken: ${String(req.query.error_description ?? req.query.error)}`)); return; }
+  try {
+    const link = await finishClipsLink(String(req.query.code ?? ""));
+    const who = link.username ? `@${link.username}` : "het account (Instagram-id nog niet gevonden, Claude kijkt het na)";
+    await agentLogger("clipping").info(`Instagram gekoppeld voor clips: ${who}`);
+    res.send(page(`Instagram gekoppeld: ${who}. Je kunt dit tabblad sluiten.`));
+  } catch (err) {
+    res.status(400).send(page(`Koppelen mislukt: ${(err as Error).message}`));
+  }
+});
+app.get("/api/instagram/clips/status", requireAdmin, async (_req, res) => {
+  const link = await clipsInstagram();
+  if (!link) { res.json({ linked: false, redirectUri: clipsRedirectUri() }); return; }
+  res.json({ linked: true, igId: link.igId, username: link.username, at: link.at, seen: await probe(link.token) });
 });
 app.post("/api/videos/youtube", requireAdmin, async (req, res) => {
   try {
