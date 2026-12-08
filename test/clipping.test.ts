@@ -1,7 +1,7 @@
 // Clipping automation (Jarne, 6 Dec): the Brain picks a campaign, a moment nobody used yet, makes the clip, posts it on
 // clipzss without approval, and once a day sends Jarne one Telegram message with every new clip and a button to submit it.
 import { describe, expect, it } from "vitest";
-import { candidateWindows, clipLength, digestMessage, markLive, markSubmitted, overlaps, parseScenes, pickCampaign, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
+import { candidateWindows, clipDescription, clipLength, digestMessage, markLive, markSubmitted, overlaps, parseScenes, pickCampaign, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -124,5 +124,14 @@ describe("clipLength", () => {
   });
   it("never goes over the campaign maximum", () => {
     expect(clipLength({ minSec: 30, maxSec: 32 })).toEqual({ min: 30, max: 32 });
+  });
+});
+
+describe("clipDescription", () => {
+  it("puts the caption first, then the campaign's extra text and the hashtags", () => {
+    expect(clipDescription("Wait for it", { captionExtra: "Marvel Contest of Champions" }, ["#mcoc"])).toBe("Wait for it\n\nMarvel Contest of Champions\n#mcoc");
+  });
+  it("puts a required tag on the first line (Foltyn: tag him first)", () => {
+    expect(clipDescription("He found Area 51", { captionPrefix: "@FoltynFamily" }, ["#GTA6"])).toBe("@FoltynFamily\nHe found Area 51\n\n#GTA6");
   });
 });

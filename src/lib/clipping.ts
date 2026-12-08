@@ -23,6 +23,8 @@ export interface Campaign {
   footage: Footage[];
   /** Text every caption must carry (credits, required hashtags). */
   captionExtra?: string;
+  /** Text that must open the caption, on its own first line (Foltyn: "tag him on the first line"). */
+  captionPrefix?: string;
 }
 export interface PostedClip { campaignId: string; videoUrl: string; postedUrl: string | null; at: string; title: string; submittedAt?: string; liveAt?: string }
 
@@ -45,6 +47,11 @@ export const overlaps = ([a, b]: [number, number], used: [number, number][]) => 
 
 /** Windows made of whole shots, from min to max seconds (a long shot is trimmed to max), never on a used moment. */
 /** Clip length per campaign: short (8-14 s) by default, but never under a campaign's minimum (Marvel MCOC: 30 s on Shorts) nor over its maximum. */
+/** The post's description: [required first line], the caption, then the campaign's extra text and the hashtags. */
+export function clipDescription(caption: string, c: Pick<Campaign, "captionExtra" | "captionPrefix">, hashtags: string[]): string {
+  return `${c.captionPrefix ? `${c.captionPrefix}\n` : ""}${caption}\n\n${c.captionExtra ? `${c.captionExtra}\n` : ""}${hashtags.join(" ")}`;
+}
+
 export function clipLength(c: Pick<Campaign, "minSec" | "maxSec">): { min: number; max: number } {
   const min = Math.max(8, c.minSec);
   return { min, max: Math.min(c.maxSec, min > 14 ? min + 8 : 14) };
