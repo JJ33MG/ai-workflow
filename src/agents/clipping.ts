@@ -3,7 +3,7 @@
 // message with every new clip and a button to submit it. Every clip is a moment nobody used, in the campaign's own types.
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import sharp from "sharp";
@@ -12,10 +12,12 @@ import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { wrap } from "../lib/approvalCard.js";
 import { askJson } from "../lib/claude.js";
-import { fetchSource } from "../lib/clipSource.js";
+import { clipsDir, fetchSource } from "../lib/clipSource.js";
 import { scoutTask } from "../lib/crScout.js";
+import { transcribe } from "../lib/transcribe.js";
 import {
   type Campaign, candidateWindows, digestMessage, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
+  type Segment, srtFor, talkWindows,
 } from "../lib/clipping.js";
 import { notify } from "../lib/telegram.js";
 import { keepVideo, setUploadKit, videoLibrary, videosDir } from "../lib/videoPosts.js";
@@ -77,11 +79,13 @@ export function textSvg(lines: string[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${rows.join("")}</svg>`;
 }
 
-async function render(file: string, [a, b]: [number, number], lines: string[], out: string) {
+async function render(file: string, [a, b]: [number, number], lines: string[], out: string, srt?: string) {
   const png = `${out}.text.png`;
   await sharp(Buffer.from(textSvg(lines))).png().toFile(png);
+  // Talk clips (8 Dec): the spoken words burned in under the picture, white with a black outline.
+  const caps = srt ? `,subtitles=filename='${srt}':force_style='FontName=Noto Sans,Bold=1,FontSize=11,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=70'` : "";
   const fc = "[0:v]fps=30,split[a][b];[a]scale=-2:1920,crop=1080:1920,boxblur=28:2,eq=brightness=-0.12:saturation=0.9[bg];"
-    + "[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[v1];[v1][1:v]overlay=0:0,format=yuv420p[v]";
+    + `[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[v1];[v1][1:v]overlay=0:0${caps},format=yuv420p[v]`;
   await run("ffmpeg", ["-v", "error", "-y", "-ss", String(a), "-t", String(b - a), "-i", file, "-i", png, "-filter_complex", fc,
     "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "21", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "-af", "loudnorm=I=-14:TP=-1.5", out], { maxBuffer: 16 * 1024 * 1024 });
 }
@@ -95,8 +99,8 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
   if (postedToday(posted, now) >= perDay()) return { skipped: `al ${perDay()} clips in 24 uur` };
   const campaign = pickCampaign(await loadCampaigns(), posted, now);
   if (!campaign) return { skipped: "geen actieve campagne met materiaal" };
-  if (campaign.kind !== "gameplay") return { skipped: `${campaign.name}: podcastclips volgen later` };
   const used = await loadUsed();
+  if (campaign.kind === "talk") return makeTalkClip(campaign, posted, used, now, { log, taskId });
   // The footage file with the most room left.
   for (const f of shuffle(campaign.footage)) {
     const file = await footageFile(f);
@@ -141,6 +145,64 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
     return { campaign: campaign.name, videoUrl, window: win };
   }
   await log.warn(`${campaign.name}: geen ongebruikte momenten meer in het materiaal`, undefined, taskId);
+  return { skipped: "materiaal op" };
+}
+
+const TalkPick = z.object({
+  pick: z.number().int().describe("index of the chosen moment, or -1 if none stands on its own"),
+  lines: z.array(z.string()).min(1).max(2).describe("on-screen hook above the picture, short"),
+  title: z.string().describe("YouTube Shorts title, under 70 characters, no hashtags"),
+  caption: z.string().describe("a short caption in English that invites a comment"),
+});
+
+/** What is said in a footage file, written down once and kept next to it. */
+async function transcriptOf(f: { id: string }, file: string): Promise<Segment[]> {
+  const p = path.join(clipsDir(), `${f.id.replace(/[^\w-]/g, "_")}.transcript.json`);
+  try { return JSON.parse(await readFile(p, "utf8")) as Segment[]; } catch { /* not yet */ }
+  const segs = await transcribe(file, config.storageDir);
+  await writeFile(p, JSON.stringify(segs));
+  return segs;
+}
+
+/** Jarne, 8 Dec: a clip from a podcast or interview: a moment that stands on its own, chosen from what is said,
+ * with the words burned in. Same daily cap, campaign rules and private upload as the gameplay clips. */
+async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeof loadPosted>>, used: Awaited<ReturnType<typeof loadUsed>>,
+  now: Date, { log, taskId }: Pick<TaskContext, "log" | "taskId">) {
+  for (const f of shuffle(campaign.footage)) {
+    const file = await footageFile(f);
+    const segs = await transcriptOf(f, file);
+    const wins = shuffle(talkWindows(segs, used[f.id] ?? [], { min: Math.max(15, campaign.minSec), max: Math.min(55, campaign.maxSec) })).slice(0, 12);
+    if (!wins.length) continue;
+    const choice = await askJson({
+      agentId: ID, purpose: `podcastclip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 900, schema: TalkPick,
+      system: "You pick the best moment for a short vertical clip from a podcast or interview, following the campaign brief exactly. "
+        + "The moment must make sense on its own to someone who never heard the show: a clear point, story or strong line, no half sentences, no ad reads, no 'as I said earlier'. "
+        + "The first second decides whether people swipe away: prefer a moment that opens strong, and make the on-screen hook and the title make people want to hear the rest. Never put words in the speaker's mouth.",
+      prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}\n\nCandidate moments (what is said):\n${wins.map((w, i) => `${i}. [${Math.round(w.end - w.start)} s] ${w.text.slice(0, 700)}`).join("\n")}\n\nPick one.`,
+    });
+    if (choice.pick < 0 || choice.pick >= wins.length) { used[f.id] = [...(used[f.id] ?? []), ...wins.map((w) => [w.start, w.end] as [number, number])]; await saveUsed(used); continue; }
+    const w = wins[choice.pick];
+    const name = `clip-${randomBytes(8).toString("hex")}.mp4`;
+    const out = path.join(videosDir(), name);
+    const srt = `${out}.srt`;
+    await writeFile(srt, srtFor(segs, w));
+    await render(file, [w.start, w.end], choice.lines, out, srt);
+    const videoUrl = `${config.publicUrl.replace(/\/$/, "")}/files/videos/${name}`;
+    await keepVideo({ business: "clipping", title: `${campaign.name}: ${choice.title}`.slice(0, 120), videoUrl, note: `${campaign.name}, ${f.name} ${Math.round(w.start)}-${Math.round(w.end)} s (talk)` });
+    await setUploadKit(videoUrl, {
+      ytTitle: `${choice.title.replace(/#\w+/g, "").trim()} #shorts`.slice(0, 100),
+      ytDescription: `${choice.caption}\n\n${campaign.captionExtra ? `${campaign.captionExtra}\n` : ""}${campaign.hashtags.join(" ")}`,
+      ytTags: campaign.hashtags.map((h) => h.replace(/^#/, "")).join(","),
+    });
+    used[f.id] = [...(used[f.id] ?? []), [w.start, w.end]];
+    await saveUsed(used);
+    posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title });
+    await savePosted(posted);
+    if (!config.dryRun) await postClip(videoUrl);
+    await log.info(`Podcastclip gemaakt voor ${campaign.name}: "${choice.lines.join(" ")}" (${f.name} ${Math.round(w.start)}-${Math.round(w.end)} s)`, undefined, taskId);
+    return { campaign: campaign.name, videoUrl, window: [w.start, w.end] };
+  }
+  await log.warn(`${campaign.name}: geen ongebruikte momenten meer in de podcast`, undefined, taskId);
   return { skipped: "materiaal op" };
 }
 

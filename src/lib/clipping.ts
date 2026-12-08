@@ -112,3 +112,36 @@ export function markSubmitted(posted: PostedClip[], videoUrl: string, done: bool
     return done ? { ...rest, submittedAt: now.toISOString() } : rest;
   });
 }
+
+// ---------- Talk clips (Jarne, 8 Dec): podcasts and interviews ----------
+export interface Segment { start: number; end: number; text: string }
+export interface TalkWindow { start: number; end: number; text: string }
+
+/** Windows of whole spoken segments between min and max seconds that touch no used range; the text is what is said. */
+export function talkWindows(segs: Segment[], used: [number, number][], { min, max }: { min: number; max: number }): TalkWindow[] {
+  const out: TalkWindow[] = [];
+  for (let i = 0; i < segs.length; i++) {
+    for (let j = i; j < segs.length; j++) {
+      const len = segs[j].end - segs[i].start;
+      if (len > max) break;
+      if (len < min) continue;
+      if (overlaps([segs[i].start, segs[j].end], used)) break;
+      out.push({ start: segs[i].start, end: segs[j].end, text: segs.slice(i, j + 1).map((s) => s.text.trim()).join(" ") });
+      break;  // the shortest fitting window from each start is enough
+    }
+  }
+  return out;
+}
+
+const ts = (s: number) => {
+  const ms = Math.round(Math.max(0, s) * 1000);
+  const p = (n: number, w = 2) => String(n).padStart(w, "0");
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
+};
+
+/** The captions of a window as .srt, timed from the window's start. */
+export function srtFor(segs: Segment[], win: { start: number; end: number }): string {
+  return segs.filter((s) => s.end > win.start && s.start < win.end)
+    .map((s, i) => `${i + 1}\n${ts(s.start - win.start)} --> ${ts(Math.min(s.end, win.end) - win.start)}\n${s.text.trim()}\n`)
+    .join("\n");
+}

@@ -1,6 +1,7 @@
 import { toEurCents } from "./lib/money.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { clipsDir, fetchSource, listDriveFolder } from "./lib/clipSource.js";
+import { transcribe } from "./lib/transcribe.js";
 import { type Campaign, loadCampaigns, loadPosted, markLive, markSubmitted, saveCampaigns, savePosted, submitList } from "./lib/clipping.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
@@ -437,6 +438,18 @@ app.post("/api/clips/submit", requireAdmin, async (req, res) => {
   if (!b.videoUrl) { res.status(400).json({ error: "videoUrl is verplicht" }); return; }
   await savePosted(markSubmitted(await loadPosted(), String(b.videoUrl), b.done !== false));
   res.json({ ok: true });
+});
+// 8 Dec: try the speech to text on one of our own videos (first minute); the podcast clips use the same.
+app.post("/api/clips/transcribe-test", requireAdmin, async (req, res) => {
+  try {
+    const url = String((req.body as { videoUrl?: string }).videoUrl ?? "");
+    const file = path.join(videosDir(), path.basename(new URL(url).pathname));
+    const t0 = Date.now();
+    const segs = await transcribe(file, config.storageDir, 60);
+    res.json({ seconds: Math.round((Date.now() - t0) / 1000), segments: segs.slice(0, 12) });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
 });
 app.post("/api/clips/scout", requireAdmin, async (_req, res) => {
   await enqueue("clipping", "clip_scout", {}, { maxAttempts: 1 });
