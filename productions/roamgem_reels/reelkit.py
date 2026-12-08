@@ -88,7 +88,7 @@ def project(places):
     ox = (W - max(xs) * s) / 2; oy = 960 - max(ys) * s / 2
     return [(p[0], ox + x * s, oy + y * s) for p, x, y in zip(places, xs, ys)]
 
-def paper_map(places, upto, t, grow=1.2, final=False, title="DOLOMITES"):
+def paper_map(places, upto, t, grow=1.2, final=False, title="DOLOMITES", by="car"):
     """A cream paper map; the red route draws from stop upto-1 to stop upto during the shot."""
     im = Image.new("RGB", (W, H), CREAM); d = ImageDraw.Draw(im)
     for i in range(0, H, 46):  # faint contour lines
@@ -113,7 +113,7 @@ def paper_map(places, upto, t, grow=1.2, final=False, title="DOLOMITES"):
         d.text((x + off[0], y + off[1]), name, font=f, fill=INK, anchor=off[2])
     d.text((W // 2, 300), title, font=font(BEBAS, 150), fill=RED, anchor="mm")
     if final:
-        d.text((W // 2, 1560), f"{len(places)} stops · by car", font=font(INTER.format("SemiBold"), 50), fill=INK, anchor="mm")
+        d.text((W // 2, 1560), f"{len(places)} stops · by {by}", font=font(INTER.format("SemiBold"), 50), fill=INK, anchor="mm")
     return im
 
 def polaroid_card(photo, caption, t):
@@ -160,7 +160,7 @@ def render_frames(shots, work):
             elif kind in ("clip", "clips"):
                 im = Image.open(src[min(i, len(src) - 1)]).convert("RGB")
                 if a.get("label"): im = label(im, a["label"])
-            elif kind == "map": im = paper_map(a["places"], a["upto"], t, final=a.get("final", False), title=a.get("title", "DOLOMITES"))
+            elif kind == "map": im = paper_map(a["places"], a["upto"], t, final=a.get("final", False), title=a.get("title", "DOLOMITES"), by=a.get("by", "car"))
             elif kind == "polaroid": im = polaroid_card(a["photo"], a["caption"], t)
             elif kind == "receipt": im = receipt_card(a["title"], a["rows"], a["total"], a["note"], t)
             elif kind == "vehicles": im = vehicle_card(a["title"], a["rows"], a["note"], t)

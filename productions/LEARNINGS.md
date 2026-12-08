@@ -72,7 +72,9 @@ From a video on the new rules for faceless channels. How they apply here:
 
 ## RoamGem
 
-- (To fill in once Analytics has numbers for the reels; 7 Dec: the Alps intro, 33 s, got 230 views in its first day.)
+- 8 Dec: on YouTube the short scenic Alps intro (33 s) leads with 231 views; the Christmas markets trip 86; Garda
+  costs 41. On Instagram it is the other way round: the cost question ("What does a drive to Lake Garda really cost?")
+  114 views, the others 3-7. So: a scenic trip with a cost question as the hook works for both; keep reels short.
 
 ## clipzss
 

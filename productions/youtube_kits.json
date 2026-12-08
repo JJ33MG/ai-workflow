@@ -310,5 +310,17 @@
   "ytDescription": "1 m, 10 m, 100 m... all the way to the Moon. How long does the ball fall, and how fast does it hit?\n\n1 m: 0.45 s, 16 km/h. 10 km: 45 s, 1,594 km/h (faster than sound). 100 km: 2 min 25 s, 5,006 km/h. 1,000 km: 8.5 min, 14,833 km/h. 100,000 km: 16.8 h, 39,045 km/h. From as far as the Moon (384,400 km): 5 days, 39,941 km/h. From any height it can never hit faster than the escape speed, about 40,270 km/h.\n\nAssumptions: no air, the Earth not spinning, no Moon pulling, gravity weakening with distance (Newton). Computed twice: the exact formula for falling straight down, and a step-by-step simulation. Values: NASA Earth fact sheet.\n\nWhich what if next?\n\n#whatif #science #gravity",
   "ytTags": "what if, gravity, free fall, escape velocity, science, physics",
   "captions": "whatif/captions/whatif_02_drop.srt"
+ },
+ {
+  "match": "RoamGem 10:",
+  "ytTitle": "A week of Norway's fjords by campervan: what does it really cost?",
+  "ytDescription": "Bergen to Ålesund by campervan: 7 days, 700 km, never more than about 200 km a day. Fuel about €129, 7 nights at a campsite €245: about €374. Norway's road tolls (AutoPASS) and fjord ferries come on top, and RoamGem tells you they are not included.\n\nWith quiet gems on the way, each a real place checked on Google Maps.\n\nRoamGem plans your road trip day by day: the gems, a bed every night, and the real costs. Coming soon: roamgem.com\n\nEstimates. Footage: Pixabay. Gem photos: Google Maps.\n\n#roadtrip #norway #campervan",
+  "ytTags": "norway road trip, fjords, campervan, bergen, alesund, geiranger, road trip costs"
+ },
+ {
+  "match": "RoamGem 11:",
+  "ytTitle": "Do you need a vignette to drive in Norway?",
+  "ytDescription": "No sticker to buy: Norway has no vignette. Road tolls are charged to your number plate automatically (AutoPASS), and fjord ferries are paid on top. No reliable average exists for those, so RoamGem doesn't guess: it tells you on every day in Norway that they are not included.\n\nRoamGem plans your road trip day by day, with the real costs. Coming soon: roamgem.com\n\nCheck before you go. Footage: Pixabay.\n\n#roadtrip #norway #travel",
+  "ytTags": "norway, vignette, autopass, tolls, road trip, fjord ferry"
  }
 ]

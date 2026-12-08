@@ -16,9 +16,12 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 7 | Vignette in Switzerland? (one question, one answer) | yearly vignette, heavy-vehicle charge | reel09_vignette_switzerland.py |
 | 8 | Car, electric or campervan? Brussels to Nice | vehicle choice: charging stop for electric, campsites + higher toll class for campervan; whole-trip price with 4 nights per vehicle | reel10_vehicles.py |
 | 9 | Crit'Air in France? (one question, one answer) | the per-country warnings in each day's costs (FR Crit'Air, DE Umweltplakette) | reel11_critair.py |
+| 10 | Norway's fjords by campervan, Bergen to Ålesund (question hook: what does it cost?) | ready-made trip; whole-trip price with 7 campsite nights; tolls and ferries "not included"; 3 real gems | reel12_norway_fjords.py |
+| 11 | Vignette in Norway? (one question, one answer) | no vignette; AutoPASS and ferries shown as not included | reel13_norway_tolls.py |
 
-Not made (6 Dec): Norway fjords by campervan. RoamGem's page counts €0 tolls for it, but Norway has road tolls and car
-ferries, so its whole-trip price is too low. No video until the app counts them.
+Norway (8 Dec): made as reels 10 and 11, now that the app shows Norway's tolls and ferries as "not included".
+Not made (8 Dec): weather per day. The planned trip's weather is today's forecast, not the trip's dates (a June trip
+showed 3 °C and rain), so a weather reel would mislead until the app shows the season's weather.
 
 Rule (Jarne, 5 Dec): a trip price always includes the nights, at the app's averages (hotel €110, campsite €35 for
 campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Never show driving costs alone as "the trip".
