@@ -1,7 +1,7 @@
 // Clipping (6 Dec): the Brain fetches a campaign's own footage (Google Drive, Dropbox) and the speech model, only from a
 // short list of hosts, and Drive links become direct downloads.
 import { describe, expect, it } from "vitest";
-import { allowedSource, directUrl, parseDriveFolder, streamArgs, twitchVod, videoSource } from "../src/lib/clipSource.js";
+import { allowedSource, directUrl, downloadError, fetchSource, parseDriveFolder, streamArgs, twitchVod, videoSource } from "../src/lib/clipSource.js";
 
 describe("campaign footage", () => {
   it("only fetches from the allowed hosts", () => {
@@ -54,5 +54,16 @@ describe("video sources", () => {
     expect(videoSource("https://www.youtube.com/live/dQw4w9WgXcQ")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     expect(videoSource("https://www.youtube.com/@FoltynGaming3/videos")).toBeNull();
     expect(videoSource("https://evil.example/watch?v=dQw4w9WgXcQ")).toBeNull();
+  });
+});
+
+describe("failed downloads", () => {
+  it("are remembered, so the clip maker stops waiting at once (Drive: quota exceeded)", async () => {
+    const page = async () => new Response("<html>Quota exceeded</html>", { headers: { "content-type": "text/html" } });
+    const name = `quota-test-${Date.now()}.mp4`;
+    const r = await fetchSource("https://drive.google.com/file/d/abc/view", name, page as unknown as typeof fetch);
+    expect(r.status).toBe("downloading");
+    for (let i = 0; i < 50 && !downloadError(r.file); i++) await new Promise((ok) => setTimeout(ok, 10));
+    expect(downloadError(r.file)).toMatch(/webpagina|quota/i);
   });
 });

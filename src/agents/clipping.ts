@@ -12,7 +12,7 @@ import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { wrap } from "../lib/approvalCard.js";
 import { askJson } from "../lib/claude.js";
-import { clipsDir, fetchSource, fetchStream } from "../lib/clipSource.js";
+import { clipsDir, downloadError, fetchSource, fetchStream } from "../lib/clipSource.js";
 import { scoutTask } from "../lib/crScout.js";
 import { transcribe } from "../lib/transcribe.js";
 import {
@@ -32,7 +32,11 @@ const perDay = () => Number(process.env.CLIP_POSTS_PER_DAY ?? 4);
 async function footageFile(f: Footage): Promise<string> {
   const name = `cr-${f.id.replace(/[^\w-]/g, "_")}${path.extname(f.name) || ".mp4"}`;
   const r = f.url ? await fetchStream(f.url, name, f.from ?? 0, f.to ?? 3600) : await fetchSource(`https://drive.google.com/file/d/${f.id}/view`, name);
-  for (let i = 0; i < 270 && !(await stat(r.file).then(() => true, () => false)); i++) await new Promise((ok) => setTimeout(ok, 10_000));
+  for (let i = 0; i < 270 && !(await stat(r.file).then(() => true, () => false)); i++) {
+    const err = downloadError(r.file);
+    if (err) throw new Error(`Materiaal ${f.name} kwam niet binnen: ${err}`);
+    await new Promise((ok) => setTimeout(ok, 10_000));
+  }
   if (!(await stat(r.file).then(() => true, () => false))) throw new Error(`Materiaal ${f.name} kwam niet binnen.`);
   return r.file;
 }
@@ -97,13 +101,26 @@ export async function makeClip(_p: Record<string, unknown>, { log, taskId }: Tas
   const now = new Date();
   const posted = await loadPosted();
   if (postedToday(posted, now) >= perDay()) return { skipped: `al ${perDay()} clips in 24 uur` };
-  const campaign = pickCampaign(await loadCampaigns(), posted, now);
-  if (!campaign) return { skipped: "geen actieve campagne met materiaal" };
+  const all = await loadCampaigns();
   const used = await loadUsed();
-  if (campaign.kind === "talk") return makeTalkClip(campaign, posted, used, now, { log, taskId });
+  // The campaign with the fewest clips first; when its footage will not come (Drive quota, all moments used), the next one.
+  const tried = new Set<string>();
+  for (;;) {
+    const campaign = pickCampaign(all.filter((c) => !tried.has(c.id)), posted, now);
+    if (!campaign) return { skipped: tried.size ? "geen campagne met bruikbaar materiaal" : "geen actieve campagne met materiaal" };
+    tried.add(campaign.id);
+    const r = campaign.kind === "talk" ? await makeTalkClip(campaign, posted, used, now, { log, taskId }) : await makeGameplayClip(campaign, posted, used, now, { log, taskId });
+    if (!("skipped" in r)) return r;
+  }
+}
+
+async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<typeof loadPosted>>, used: Awaited<ReturnType<typeof loadUsed>>,
+  now: Date, { log, taskId }: Pick<TaskContext, "log" | "taskId">) {
   // The footage file with the most room left.
   for (const f of shuffle(campaign.footage)) {
-    const file = await footageFile(f);
+    let file: string;
+    // A source that will not download (Drive quota, a stream that is gone): try the next one instead of failing the clip.
+    try { file = await footageFile(f); } catch (err) { await log.warn(`${campaign.name}: ${(err as Error).message}`, undefined, taskId); continue; }
     const sc = await scenes(f.id, file);
     const wins = shuffle(candidateWindows(sc.cuts, sc.duration, used[f.id] ?? [], { ...clipLength(campaign), skipStart: 1.5 })).slice(0, 8);
     if (!wins.length) continue;
@@ -169,7 +186,9 @@ async function transcriptOf(f: { id: string }, file: string): Promise<Segment[]>
 async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeof loadPosted>>, used: Awaited<ReturnType<typeof loadUsed>>,
   now: Date, { log, taskId }: Pick<TaskContext, "log" | "taskId">) {
   for (const f of shuffle(campaign.footage)) {
-    const file = await footageFile(f);
+    let file: string;
+    // A source that will not download (Drive quota, a stream that is gone): try the next one instead of failing the clip.
+    try { file = await footageFile(f); } catch (err) { await log.warn(`${campaign.name}: ${(err as Error).message}`, undefined, taskId); continue; }
     const segs = await transcriptOf(f, file);
     const wins = shuffle(talkWindows(segs, used[f.id] ?? [], { min: Math.max(15, campaign.minSec), max: Math.min(55, campaign.maxSec) })).slice(0, 12);
     if (!wins.length) continue;

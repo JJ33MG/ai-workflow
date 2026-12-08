@@ -50,6 +50,9 @@ export async function listDriveFolder(url: string, f: typeof fetch = fetch) {
 }
 
 const names = new Map<string, Promise<void>>();
+const failed = new Map<string, string>();
+/** Why the last download to this file failed (it will not arrive), or undefined. */
+export const downloadError = (file: string) => failed.get(file);
 /** Starts the download in the background and returns where the file will be; a second call for the same link waits for nothing. */
 export async function fetchSource(url: string, name: string | undefined, f: typeof fetch = fetch): Promise<{ file: string; url: string; status: "ready" | "downloading" }> {
   if (!allowedSource(url)) throw new Error("Deze site staat niet op de lijst (Google Drive, Dropbox, Hugging Face).");
@@ -60,17 +63,23 @@ export async function fetchSource(url: string, name: string | undefined, f: type
   const pub = `${config.publicUrl.replace(/\/$/, "")}/files/clips/${safe}`;
   if (await stat(file).then(() => true, () => false)) return { file, url: pub, status: "ready" };
   if (!names.has(safe)) {
+    failed.delete(file);
     const job = (async () => {
       const res = await f(directUrl(url), { redirect: "follow" });
       const type = res.headers.get("content-type") ?? "";
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-      if (type.includes("text/html")) throw new Error("Drive gaf een webpagina in plaats van het bestand (is de link openbaar?).");
+      if (type.includes("text/html")) {
+        const html = await res.text().catch(() => "");
+        throw new Error(/quota exceeded|too many users/i.test(html)
+          ? "Google Drive: te veel mensen downloaden dit bestand (quota), probeer het later (tot 24 uur)."
+          : "Drive gaf een webpagina in plaats van het bestand (is de link openbaar?).");
+      }
       const len = Number(res.headers.get("content-length") ?? 0);
       if (len > MAX_BYTES) throw new Error("Bestand te groot.");
       const part = `${file}.part`;
       await pipeline(Readable.fromWeb(res.body as never), createWriteStream(part));
       await rename(part, file);
-    })().catch(async (err) => { await rm(`${file}.part`, { force: true }); console.warn(`[clips] ${safe}: ${(err as Error).message}`); throw err; })
+    })().catch(async (err) => { await rm(`${file}.part`, { force: true }); failed.set(file, (err as Error).message); console.warn(`[clips] ${safe}: ${(err as Error).message}`); throw err; })
       .finally(() => names.delete(safe));
     names.set(safe, job);
     job.catch(() => undefined);
@@ -121,6 +130,7 @@ export async function fetchStream(url: string, name: string, from: number, to: n
   const pub = `${config.publicUrl.replace(/\/$/, "")}/files/clips/${safe}`;
   if (await stat(file).then(() => true, () => false)) return { file, url: pub, status: "ready" };
   if (!streams.has(safe)) {
+    failed.delete(file);
     const part = `${file}.part.mp4`;
     const job = (async () => {
       await promisify(execFile)("yt-dlp", streamArgs(src, from, to, part), { timeout: 45 * 60_000, maxBuffer: 16 * 1024 * 1024 });
@@ -128,7 +138,9 @@ export async function fetchStream(url: string, name: string, from: number, to: n
     })().catch(async (err) => {
       await rm(part, { force: true });
       const e = err as Error & { stderr?: string };
-      console.warn(`[clips] ${safe}: ${String(e.stderr ?? e.message).trim().split("\n").slice(-4).join(" | ").slice(0, 600)}`);
+      const why = String(e.stderr ?? e.message).trim().split("\n").slice(-4).join(" | ").slice(0, 600);
+      failed.set(file, why);
+      console.warn(`[clips] ${safe}: ${why}`);
       throw err;
     })
       .finally(() => streams.delete(safe));
