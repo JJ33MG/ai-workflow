@@ -1,0 +1,538 @@
+1
+00:00:00,250 --> 00:00:06,065
+The seventh of October, two thousand and
+eight. Over the Indian Ocean, off the
+
+2
+00:00:06,065 --> 00:00:08,078
+coast of Western Australia.
+
+3
+00:00:09,028 --> 00:00:15,240
+Qantas Flight seventy-two, an Airbus A330
+from Singapore to Perth, cruises at
+
+4
+00:00:15,240 --> 00:00:20,888
+thirty-seven thousand feet. Three hundred
+and fifteen people on board.
+
+5
+00:00:21,738 --> 00:00:26,847
+The weather is clear. There is no
+turbulence. Many passengers have their
+
+6
+00:00:26,847 --> 00:00:27,982
+seat belts open.
+
+7
+00:00:28,832 --> 00:00:34,466
+Then, with no warning, the aircraft pushes
+its own nose down. Hard. Anyone not
+
+8
+00:00:34,466 --> 00:00:37,500
+strapped in is thrown against the ceiling.
+
+9
+00:00:38,650 --> 00:00:44,534
+The pilots are holding the controls. For
+two seconds, the aircraft does not listen.
+
+10
+00:00:45,684 --> 00:00:49,480
+This is the story of Qantas Flight
+seventy-two.
+
+11
+00:00:54,030 --> 00:00:59,722
+It left Singapore at nine thirty-two in
+the morning, local time. Three hundred and
+
+12
+00:00:59,722 --> 00:01:05,276
+three passengers, nine cabin crew, and
+three pilots: a captain, a first officer,
+
+13
+00:01:05,276 --> 00:01:08,122
+and a second officer for the long flight.
+
+14
+00:01:08,972 --> 00:01:15,276
+The aircraft was an Airbus A330. Fly by
+wire: the pilots' side-sticks talk to
+
+15
+00:01:15,276 --> 00:01:20,352
+flight computers, and the computers move
+the control surfaces.
+
+16
+00:01:21,202 --> 00:01:26,590
+To fly, those computers need to know the
+aircraft's speed, its height, and its
+
+17
+00:01:26,590 --> 00:01:30,182
+angle of attack: how steeply the wing
+meets the air.
+
+18
+00:01:31,132 --> 00:01:36,422
+That information comes from three
+identical units, called ADIRUs. Three, so
+
+19
+00:01:36,422 --> 00:01:40,160
+that if one goes wrong, the other two can
+outvote it.
+
+20
+00:01:41,310 --> 00:01:46,818
+About three hours into the flight, the
+first officer went for a rest. The second
+
+21
+00:01:46,818 --> 00:01:49,090
+officer took the right-hand seat.
+
+22
+00:01:52,140 --> 00:01:58,242
+Twenty to five, U-T-C. One of the three
+units, ADIRU number one, starts sending
+
+23
+00:01:58,242 --> 00:02:02,104
+wrong numbers. Not all the time. In sudden
+spikes.
+
+24
+00:02:03,254 --> 00:02:08,878
+Two seconds later, the autopilot switches
+itself off. The captain takes over by
+
+25
+00:02:08,878 --> 00:02:09,234
+hand.
+
+26
+00:02:10,084 --> 00:02:15,820
+Then the warning screen fills up. Message
+after message, each with its own chime.
+
+27
+00:02:15,820 --> 00:02:21,272
+Stall warnings. Overspeed warnings. All of
+them brief, and all of them false.
+
+28
+00:02:22,622 --> 00:02:27,919
+On the captain's screen, the speed and the
+height are jumping around. The first
+
+29
+00:02:27,919 --> 00:02:32,612
+officer's screen and the backup
+instruments are steady. So the captain
+
+30
+00:02:32,612 --> 00:02:33,618
+flies on those.
+
+31
+00:02:34,568 --> 00:02:39,910
+Not one of the messages asks for urgent
+action. Not one says anything is wrong
+
+32
+00:02:39,910 --> 00:02:45,663
+with the flight controls. But the captain
+does not trust what he is seeing, and asks
+
+33
+00:02:45,663 --> 00:02:48,060
+for the first officer to come back.
+
+34
+00:02:51,210 --> 00:02:57,305
+Twelve forty-two, local time. The second
+officer is on the cabin phone, asking for
+
+35
+00:02:57,305 --> 00:03:01,318
+the first officer. And the aircraft
+pitches nose down.
+
+36
+00:03:02,468 --> 00:03:08,483
+Abrupt, the pilots said, but smooth. Not
+like turbulence. Eight point four degrees
+
+37
+00:03:08,483 --> 00:03:09,216
+nose down.
+
+38
+00:03:10,166 --> 00:03:15,493
+The captain pulls back on his side-stick
+at once. For about two seconds, nothing
+
+39
+00:03:15,493 --> 00:03:19,554
+happens. Then the aircraft answers, and he
+brings it back up.
+
+40
+00:03:20,504 --> 00:03:26,220
+In those two seconds, it falls a hundred
+and fifty feet. Six hundred and ninety,
+
+41
+00:03:26,220 --> 00:03:29,292
+before it is back at thirty-seven
+thousand.
+
+42
+00:03:30,442 --> 00:03:36,514
+In the cabin, the aircraft drops away from
+under anyone who is not strapped in. Minus
+
+43
+00:03:36,514 --> 00:03:42,014
+zero point eight g at the centre of the
+aircraft. At the back, probably more.
+
+44
+00:03:42,114 --> 00:03:47,925
+People hit the ceiling, and fall. Overhead
+panels break. The second officer switches
+
+45
+00:03:47,925 --> 00:03:53,182
+the seat belt signs on, and tells everyone
+to sit down and fasten them, now.
+
+46
+00:03:56,732 --> 00:04:02,178
+In the cockpit, the pilots work through
+the messages. Switch here. Computer off
+
+47
+00:04:02,178 --> 00:04:04,728
+and on again. The messages come back.
+
+48
+00:04:05,878 --> 00:04:11,592
+Twelve forty-five. A second pitch-down.
+Less severe this time: three and a half
+
+49
+00:04:11,592 --> 00:04:16,944
+degrees. Again, for two seconds, the
+controls do not respond. Four hundred
+
+50
+00:04:16,944 --> 00:04:17,306
+feet.
+
+51
+00:04:18,456 --> 00:04:23,738
+Now the messages scroll faster than they
+can be read. The alarms cannot be
+
+52
+00:04:23,738 --> 00:04:28,948
+silenced. The crew later called them a
+significant source of distraction.
+
+53
+00:04:30,098 --> 00:04:36,075
+The captain tells the passengers: we have
+flight control problems. Stay seated, with
+
+54
+00:04:36,075 --> 00:04:37,854
+your seat belts fastened.
+
+55
+00:04:38,804 --> 00:04:44,219
+He switches off the auto-thrust too, and
+flies the rest of the way entirely by
+
+56
+00:04:44,219 --> 00:04:46,440
+hand, on the backup instruments.
+
+57
+00:04:49,590 --> 00:04:55,163
+The first officer is back in his seat.
+They decide: land, as soon as possible.
+
+58
+00:04:55,163 --> 00:04:58,306
+Another pitch-down could come at any
+moment.
+
+59
+00:04:59,156 --> 00:05:05,291
+The nearest airport that can take an A330
+is Learmonth, a small airfield on the
+
+60
+00:05:05,291 --> 00:05:09,096
+coast, about a hundred and fifty
+kilometres away.
+
+61
+00:05:10,246 --> 00:05:15,947
+They call a PAN: flight control computer
+problems, injuries on board. Then the
+
+62
+00:05:15,947 --> 00:05:21,794
+reports from the cabin come in. Several
+serious injuries. They declare a MAYDAY.
+
+63
+00:05:22,744 --> 00:05:28,170
+By satellite phone, they call the
+airline's engineers in Sydney. ADIRU one,
+
+64
+00:05:28,170 --> 00:05:33,596
+the engineers say, seems to be behind it
+all. But they cannot make it stop.
+
+65
+00:05:34,546 --> 00:05:40,856
+The GPS approach will not load. The cabin
+pressure has to be controlled by hand. The
+
+66
+00:05:40,856 --> 00:05:42,734
+automatic brakes are out.
+
+67
+00:05:43,684 --> 00:05:49,477
+The captain loses height in wide, slow
+circles, carefully, in case it happens
+
+68
+00:05:49,477 --> 00:05:49,928
+again.
+
+69
+00:05:51,278 --> 00:05:57,042
+At one thirty-two in the afternoon, local
+time, Qantas seventy-two lands at
+
+70
+00:05:57,042 --> 00:05:57,810
+Learmonth.
+
+71
+00:06:01,160 --> 00:06:06,819
+Twelve people were seriously injured. More
+than a hundred others, slightly. No one
+
+72
+00:06:06,819 --> 00:06:07,164
+died.
+
+73
+00:06:08,314 --> 00:06:13,826
+At least sixty passengers had been sitting
+with their seat belts open. They, and
+
+74
+00:06:13,826 --> 00:06:18,374
+anyone out of their seat, were hurt far
+more often, and far worse.
+
+75
+00:06:19,524 --> 00:06:25,841
+The Australian Transport Safety Bureau
+investigated for three years. Its report
+
+76
+00:06:25,841 --> 00:06:28,480
+runs to over three hundred pages.
+
+77
+00:06:29,330 --> 00:06:34,809
+The unit at the centre of it was ADIRU
+number one. Now and then, it mixed up its
+
+78
+00:06:34,809 --> 00:06:40,014
+own data: the value of one measurement,
+sent out under the label of another.
+
+79
+00:06:40,114 --> 00:06:45,605
+So a number that meant something else
+arrived at the flight computers as angle
+
+80
+00:06:45,605 --> 00:06:48,350
+of attack. Huge. And labelled as valid.
+
+81
+00:06:49,500 --> 00:06:55,421
+Why the unit did this was never found. A
+software bug, heat, vibration, radio
+
+82
+00:06:55,421 --> 00:07:00,112
+interference, a nearby naval transmitter:
+all found unlikely.
+
+83
+00:07:01,062 --> 00:07:06,421
+One possibility could not be ruled out: a
+particle from space, striking a chip
+
+84
+00:07:06,421 --> 00:07:09,994
+inside it. There was not enough evidence
+either way.
+
+85
+00:07:10,944 --> 00:07:16,182
+The same unit had done it once before, in
+two thousand and six, on the same
+
+86
+00:07:16,182 --> 00:07:21,769
+aircraft. In over a hundred and twenty-
+eight million hours of use, this failure
+
+87
+00:07:21,769 --> 00:07:23,236
+was seen three times.
+
+88
+00:07:26,386 --> 00:07:32,101
+But one unit sending spikes should not be
+able to push an aircraft's nose down. That
+
+89
+00:07:32,101 --> 00:07:34,142
+is what the other two are for.
+
+90
+00:07:35,092 --> 00:07:40,819
+The flight computers had a rule. If one
+unit's angle of attack suddenly disagrees
+
+91
+00:07:40,819 --> 00:07:46,122
+with the others, ignore it, and hold the
+last good value, for one point two
+
+92
+00:07:46,122 --> 00:07:46,688
+seconds.
+
+93
+00:07:46,788 --> 00:07:52,273
+It worked, almost always. But if a second
+spike arrived exactly one point two
+
+94
+00:07:52,273 --> 00:07:55,408
+seconds after the first, it slipped
+through.
+
+95
+00:07:56,958 --> 00:08:01,779
+That morning, it did. The computers
+believed the aircraft's nose was
+
+96
+00:08:01,779 --> 00:08:04,402
+dangerously high, and pushed it down.
+
+97
+00:08:05,352 --> 00:08:10,852
+In over twenty-eight million flight hours
+on these aircraft, it was the only known
+
+98
+00:08:10,852 --> 00:08:13,132
+time this had moved a flight path.
+
+99
+00:08:14,082 --> 00:08:20,171
+The design had been reviewed, analysed,
+tested and simulated. None of it had found
+
+100
+00:08:20,171 --> 00:08:20,542
+this.
+
+101
+00:08:23,692 --> 00:08:28,520
+The crew's response, the bureau found, was
+timely and appropriate.
+
+102
+00:08:29,470 --> 00:08:34,923
+Airbus gave pilots a procedure for this
+failure, and then rewrote how its flight
+
+103
+00:08:34,923 --> 00:08:39,626
+computers handle angle of attack and the
+other data from these units.
+
+104
+00:08:40,576 --> 00:08:46,451
+As a result, the report says, passengers,
+crew and operators can be confident that
+
+105
+00:08:46,451 --> 00:08:49,532
+the same type of accident will not
+reoccur.
+
+106
+00:08:50,682 --> 00:08:56,302
+The unit's maker improved its built-in
+tests, to catch the failure if it ever
+
+107
+00:08:56,302 --> 00:08:58,054
+happens in another unit.
+
+108
+00:08:58,904 --> 00:09:04,568
+And one lesson is for everyone who flies.
+When you are in your seat, keep your seat
+
+109
+00:09:04,568 --> 00:09:09,276
+belt fastened. Even when the sign is off.
+Even when the sky is clear.
+
+110
+00:09:10,626 --> 00:09:16,389
+One unit out of three. Two spikes, one
+point two seconds apart. Two seconds when
+
+111
+00:09:16,389 --> 00:09:18,550
+the aircraft would not listen.
+
+112
+00:09:19,500 --> 00:09:24,701
+And a crew who flew three hundred and
+fifteen people, by hand, to a small
+
+113
+00:09:24,701 --> 00:09:28,264
+airfield on the coast. Everyone on board
+survived.
+

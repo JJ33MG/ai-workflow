@@ -156,7 +156,7 @@ def cues(st, total):
             (sfx("wind"), I("e6"), 0.4), (sfx("spool"), I("e7"), 0.4), (sfx("hit"), I("g4"), 0.6), (sfx("hit"), st[-1], 0.6)]
 
 from bbkit import shot_of
-SHORTS = [{"title": "The plane pushed its own nose down.", "a": shot_of(SHOTS, "c1"), "b": shot_of(SHOTS, "c6"),
+SHORTS = [{"title": "The plane pushed its own nose down.", "a": shot_of(SHOTS, "c1"), "b": shot_of(SHOTS, "c4"),
            "intro": ["October two thousand and eight. A Qantas Airbus A330 with three hundred and fifteen people on board cruises at thirty-seven thousand feet, in a clear sky.",
                      "Then its own flight computers push the nose down."],
            "outro": "The computers had done it once. Would they do it again, before the crew could land?"}]
