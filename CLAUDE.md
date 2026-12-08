@@ -22,6 +22,8 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 - YouTube (Jarne, 1 Dec): every finished video goes into the video library (`/api/videos/library`) with its upload kit: thumbnail for long videos, YouTube title, description (with sources for The Black Box Files) and tags (`productions/youtube_kits.json` + `productions/youtube_kits.py`). Jarne uploads from the dashboard's Video's page.
 - Dashboard frontend (`src/dashboard/`) is plain ES modules with no build step. Insert server text with `h()` (text nodes), never `innerHTML`.
 
+- Steps for Jarne (Jarne, 9 Dec, after an hour lost on the Instagram link): before giving Jarne any steps on an outside site (Meta, Google, Railway, Content Rewards), research the current flow fully first (official docs, the exact screens and buttons as they are now), and send one complete, checked list with direct links. Never change the plan halfway because the first steps were guessed; if a step turns out different, say so plainly and give the whole corrected list once.
+
 ## Checks
 
 ```
