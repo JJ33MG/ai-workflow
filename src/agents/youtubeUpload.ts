@@ -13,7 +13,9 @@ import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
 import { markPosted, videoLibrary, videosDir } from "../lib/videoPosts.js";
-import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, matchUploads, videoResource, youtubeId } from "../lib/youtube.js";
+import { z } from "zod";
+import { askJson } from "../lib/claude.js";
+import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
 import { nextFreeSlot, type Slots } from "../lib/postSlot.js";
 import { growth, HISTORY_KEY, remember, STATS_KEY, type History } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
@@ -158,11 +160,23 @@ registerApprovalExecutor("youtube_upload", async (p) => {
   return `Ingepland: deze video gaat ${when} op YouTube.`;
 });
 
-type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail"> & Partial<Pick<typeof ytApi, "uploadCaptions" | "updateSnippet">>;
+type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail"> & Partial<Pick<typeof ytApi, "uploadCaptions" | "updateSnippet">>
+  & { translate?: (title: string, description: string) => Promise<Localizations> };
+
+const Translation = z.object(Object.fromEntries(LANGUAGES.map((l) => [l, z.object({ title: z.string(), description: z.string() })])) as Record<(typeof LANGUAGES)[number], z.ZodObject<{ title: z.ZodString; description: z.ZodString }>>);
+/** 8 Dec: the title and description in Spanish, Portuguese, German, French and Hindi (the cheap model; a few cents). */
+export async function translateKit(title: string, description: string): Promise<Localizations> {
+  return askJson({
+    agentId: "marketing", purpose: "YouTube-titel en -beschrijving vertalen", model: config.models.cheap, effort: "low", maxTokens: 6000, schema: Translation,
+    system: "Translate a YouTube title and description into Spanish (es), Brazilian Portuguese (pt), German (de), French (fr) and Hindi (hi). "
+      + "Natural, like a native YouTuber would write it; keep the hook. Keep numbers, names, flight numbers, URLs, timestamps (chapters) and #hashtags exactly as they are. Titles under 100 characters.",
+    prompt: `Title: ${title}\n\nDescription:\n${description}`,
+  });
+}
 const localFile = (url: string) => path.join(videosDir(), path.basename(new URL(url).pathname));
 
 /** After the Approve: the upload itself. Safe to repeat: a video with a YouTube link is never uploaded again. */
-export async function uploadTask(payload: Record<string, unknown>, { log, taskId }: TaskContext, api: Api = ytApi, dryRun = config.dryRun) {
+export async function uploadTask(payload: Record<string, unknown>, { log, taskId }: TaskContext, api: Api = { ...ytApi, translate: translateKit }, dryRun = config.dryRun) {
   const videoUrl = String(payload.videoUrl ?? "");
   const channelId = String(payload.channelId ?? "");
   if (dryRun) return { skipped: "DRY_RUN: niets geplaatst" };
@@ -180,7 +194,13 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   const isShort = /\(Short/.test(v.title);
   const longUrl = key && isShort ? lib.find((x) => x.title.startsWith(key) && !/\(Short/.test(x.title) && x.postedUrl)?.postedUrl : undefined;
   const description = longUrl ? fullStoryLink(v.ytDescription ?? "", longUrl) : v.ytDescription ?? "";
-  const r = await api.uploadVideo(access, videoResource({ business: v.business, ytTitle: v.ytTitle ?? v.title, ytDescription: description, ytTags: v.ytTags ?? "" }), mp4);
+  let resource: object = videoResource({ business: v.business, ytTitle: v.ytTitle ?? v.title, ytDescription: description, ytTags: v.ytTags ?? "" });
+  let langs = "";
+  if (api.translate && v.business !== "clipping") {  // clips stay private for Content Rewards; no need
+    try { resource = withLocalizations(resource, await api.translate(v.ytTitle ?? v.title, description)); langs = ", in 6 talen"; }
+    catch { langs = " (vertalen lukte niet; alleen Engels)"; }
+  }
+  const r = await api.uploadVideo(access, resource, mp4);
   const url = `https://www.youtube.com/watch?v=${r.id}`;
   await markPosted(videoUrl, url);
   let linked = "";
@@ -208,7 +228,7 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
       caps = ` (ondertitels lukten niet: ${(err as Error).message.slice(0, 120)})`;
     }
   }
-  thumb += caps + linked;
+  thumb += caps + linked + langs;
   const privateNote = v.business === "clipping" ? " Wacht privé tot je hem publiceert in Clips indienen."
     : r.privacyStatus === "private" ? " YouTube zette hem op privé (de koppeling is nog niet door Google gecontroleerd): zet hem in Studio op Openbaar." : "";
   await log.info(`Op YouTube (${link.title}): ${v.ytTitle} → ${url}${thumb}.${privateNote}`, undefined, taskId);

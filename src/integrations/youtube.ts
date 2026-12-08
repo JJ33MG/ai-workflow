@@ -30,7 +30,8 @@ export async function myChannel(accessToken: string, fetchImpl: typeof fetch = f
 
 /** Resumable upload: one request opens a session with the metadata, the second sends the file. */
 export async function uploadVideo(accessToken: string, resource: unknown, mp4: Buffer, fetchImpl: typeof fetch = fetch): Promise<{ id: string; privacyStatus: string }> {
-  const start = await fetchImpl("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
+  const parts = (resource as { localizations?: unknown }).localizations ? "snippet,status,localizations" : "snippet,status";
+  const start = await fetchImpl(`https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=${parts}`, {
     method: "POST",
     headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json; charset=UTF-8", "x-upload-content-type": "video/mp4", "x-upload-content-length": String(mp4.length) },
     body: JSON.stringify(resource),

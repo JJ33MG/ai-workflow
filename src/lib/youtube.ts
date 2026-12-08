@@ -93,3 +93,13 @@ export function fullStoryLink(description: string, longUrl: string): string {
   if (description.includes("Full story on the channel.")) return description.replace("Full story on the channel.", `Full story: ${longUrl}`);
   return `Full story: ${longUrl}\n\n${description}`;
 }
+
+export type Localizations = Record<string, { title: string; description: string }>;
+/** 8 Dec (blueprint rule 6, go global): the languages every title and description is also sent in. */
+export const LANGUAGES = ["es", "pt", "de", "fr", "hi"] as const;
+
+/** Adds translated titles and descriptions to an upload; YouTube shows them to viewers in those languages. */
+export function withLocalizations<T extends object>(resource: T, loc: Localizations): T & { localizations: Localizations } {
+  const clean = Object.fromEntries(Object.entries(loc).map(([k, v]) => [k, { title: v.title.slice(0, 100), description: v.description.slice(0, 5000) }]));
+  return { ...resource, localizations: clean };
+}

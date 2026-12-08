@@ -216,6 +216,27 @@ describe("youtube flow", () => {
     expect(calls).toEqual(["snippet ONLINE00001 New", "thumb ONLINE00001"]);
   });
 
+  // 8 Dec (blueprint rule 6, go global): every upload also carries its title and description in 5 languages.
+  it("sends the title and description in five more languages, and still uploads when translating fails", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    await writeFile(path.join(dir, "videos", "abcd1234.mp4"), Buffer.from("fake mp4"));
+    const sent: { localizations?: Record<string, { title: string }> }[] = [];
+    const base = { refreshAccess: async () => "access", setThumbnail: async () => undefined,
+      uploadVideo: async (_t: string, r: unknown) => { sent.push(r as never); return { id: "vidL", privacyStatus: "public" }; } };
+    const loc = { es: { title: "Cuatro motores", description: "d" }, pt: { title: "Quatro", description: "d" }, de: { title: "Vier", description: "d" }, fr: { title: "Quatre", description: "d" }, hi: { title: "चार", description: "d" } };
+    await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, { ...base, translate: async () => loc }, false);
+    expect(Object.keys(sent[0].localizations ?? {})).toEqual(["es", "pt", "de", "fr", "hi"]);
+    expect(sent[0].localizations?.es.title).toBe("Cuatro motores");
+    const V2 = "https://brain.example/files/videos/abcd5678.mp4";
+    await writeFile(path.join(dir, "videos", "abcd5678.mp4"), Buffer.from("fake mp4"));
+    await keepVideo({ business: "black-box-files", title: "BA9 again", videoUrl: V2 });
+    await setUploadKit(V2, { ytTitle: "Again", ytDescription: "d", ytTags: "" });
+    await yt.uploadTask({ videoUrl: V2, channelId: "UC2" }, { log: { info: async () => undefined } } as never, { ...base, translate: async () => { throw new Error("budget"); } }, false);
+    expect(sent[1].localizations).toBeUndefined();
+  });
+
   it("does nothing in dry run", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     const api = { refreshAccess: vi.fn(), uploadVideo: vi.fn(), setThumbnail: vi.fn() };

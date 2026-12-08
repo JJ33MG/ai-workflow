@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { openSealed, seal } from "../src/lib/seal.js";
 import { YT_SCOPES, authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, videoResource } from "../src/lib/youtube.js";
 import { setPublic, uploadCaptions, uploadVideo } from "../src/integrations/youtube.js";
+import { withLocalizations } from "../src/lib/youtube.js";
 
 describe("seal: tokens are stored encrypted", () => {
   it("round-trips with the key and refuses without it", () => {
@@ -97,5 +98,13 @@ describe("youtube: captions", () => {
     expect(fullStoryLink("Full story: https://youtu.be/x\n\nNo link line here.", "https://youtu.be/x")).toBe("Full story: https://youtu.be/x\n\nNo link line here.");
     expect(episodeKey("Black Box Files 10: SAS 751 (Short 2, 1:03)")).toBe("Black Box Files 10:");
     expect(episodeKey("The Sticks S1E7: Finn Says It")).toBeNull();
+  });
+  it("adds translations as YouTube localizations and asks for that part on upload (8 Dec)", async () => {
+    const r = withLocalizations(videoResource({ business: "the-sticks", ytTitle: "t", ytDescription: "d", ytTags: "" }), { es: { title: "x".repeat(150), description: "y" } });
+    expect(r.localizations.es.title).toHaveLength(100);
+    const urls: string[] = [];
+    const f = (async (url: string) => { urls.push(url); return urls.length === 1 ? new Response("", { headers: { location: "https://up/x" } }) : new Response(JSON.stringify({ id: "v", status: { privacyStatus: "public" } })); }) as unknown as typeof fetch;
+    await uploadVideo("tok", r, Buffer.from("m"), f);
+    expect(urls[0]).toContain("part=snippet,status,localizations");
   });
 });
