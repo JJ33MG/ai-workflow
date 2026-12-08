@@ -206,7 +206,7 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
   return { skipped: "materiaal op" };
 }
 
-/** 09:00: one Telegram message: how many clips wait to be published and submitted, with a button to the dashboard. */
+/** 18:31 (US afternoon): one Telegram message: how many clips wait to be published and submitted, with a button to the dashboard. */
 export async function digest(_p: Record<string, unknown>, { log, taskId }: TaskContext) {
   const posted = await loadPosted();
   const lib = await videoLibrary();
@@ -237,7 +237,7 @@ export const clippingAgent: AgentDefinition = {
   taskInfo: {
     clip_make: "Elk uur tussen 01:00 en 06:00: één nieuwe clip maken voor een campagne en privé op clipzss zetten (hoogstens CLIP_POSTS_PER_DAY per dag); Jarne publiceert en dient ze in via Clips indienen",
     clip_scout: "Elke ochtend om 08:45: nieuwe campagnes op Content Rewards die YouTube toelaten (alleen openbare pagina's) naar Jarne op Telegram",
-    clip_digest: "Elke ochtend om 09:00: de clips van de laatste 24 uur naar Jarne op Telegram, met een knop om elke clip in te dienen",
+    clip_digest: "Elke dag om 18:31 (middag in de VS, de kijkers die betalen): hoeveel clips klaarstaan, met een knop naar Clips indienen",
   },
   chatTasks: ["clip_digest", "clip_scout"],
   maxAttempts: { clip_make: 1, clip_digest: 2, clip_scout: 1 },

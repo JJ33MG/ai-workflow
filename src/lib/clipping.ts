@@ -76,7 +76,7 @@ export function digestMessage(posted: PostedClip[], campaigns: Campaign[], now: 
   const ready = submitList(posted, campaigns, now).filter((r) => r.state === "ready").length;
   if (!ready) return { text: "📤 clipzss: geen clips klaar om in te dienen.", buttons: [] as { text: string; url: string }[][] };
   return {
-    text: `📤 clipzss: ${ready} clip${ready > 1 ? "s" : ""} klaar (nog privé). Op de pc: open "Clips indienen", klik per clip op Publiceren en dien hem meteen in: Content Rewards neemt een clip alleen binnen 30 minuten na publiceren.`,
+    text: `📤 clipzss: ${ready} clip${ready > 1 ? "s" : ""} klaar (nog privé). Op de pc: open "Clips indienen", klik op Alles publiceren en dien ze meteen in: Content Rewards neemt een clip alleen binnen 30 minuten na publiceren. Nu is het middag in de VS: de kijkers die betalen.`,
     buttons: [[{ text: "🖥️ Open Clips indienen", url: dashboardUrl }]],
   };
 }
