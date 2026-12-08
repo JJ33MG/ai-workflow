@@ -34,6 +34,6 @@ campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Nev
 ## Other formats to rotate in (approved by Jarne before the first of each)
 - Budget challenge: "7 days, €X, is it enough?" with RoamGem's real costs
 - One question, one answer: more from the app's own tables (Crit'Air, Umweltplakette, ZTL in Italy, Swiss vignette)
-- Ready-made trips: Norway fjords by campervan (only after the app counts Norway's tolls and ferries)
+- Ready-made trips: Norway fjords by campervan. Since 8 Dec the app shows Norway's tolls and fjord ferries as "not included" (no reliable per-km average exists); a Norway reel must say so on screen and in the voice-over, never show its total as the full price.
 - Same route, three vehicles: car, electric, campervan
 - Screen recording of the real app planning a trip
