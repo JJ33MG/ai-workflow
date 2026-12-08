@@ -1,6 +1,6 @@
 import { toEurCents } from "./lib/money.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
-import { clipsDir, fetchSource, fetchStream, twitchVod, listDriveFolder } from "./lib/clipSource.js";
+import { clipsDir, fetchSource, fetchStream, videoSource, listDriveFolder } from "./lib/clipSource.js";
 import { transcribe } from "./lib/transcribe.js";
 import { type Campaign, loadCampaigns, loadPosted, markLive, markSubmitted, saveCampaigns, savePosted, submitList } from "./lib/clipping.js";
 import { timingSafeEqual } from "node:crypto";
@@ -374,7 +374,7 @@ app.get("/api/invest", requireAdmin, async (_req, res) => {
 // Run the weekly radar scan now (6 Dec: after the caveat checks were added).
 app.post("/api/clips/fetch", requireAdmin, async (req, res) => {
   const b = req.body as { url?: string; name?: string; from?: number; to?: number };
-  try { res.json(twitchVod(String(b.url ?? "")) ? await fetchStream(String(b.url), b.name ?? "", Number(b.from ?? 0), Number(b.to ?? 60)) : await fetchSource(String(b.url ?? ""), b.name)); } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+  try { res.json(videoSource(String(b.url ?? "")) ? await fetchStream(String(b.url), b.name ?? "", Number(b.from ?? 0), Number(b.to ?? 60)) : await fetchSource(String(b.url ?? ""), b.name)); } catch (err) { res.status(400).json({ error: (err as Error).message }); }
 });
 app.post("/api/clips/post", requireAdmin, async (req, res) => {
   try { await postClip(String((req.body as { videoUrl?: string }).videoUrl ?? "")); res.json({ message: "De clip gaat nu naar clipzss." }); }

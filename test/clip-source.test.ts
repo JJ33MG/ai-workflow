@@ -1,7 +1,7 @@
 // Clipping (6 Dec): the Brain fetches a campaign's own footage (Google Drive, Dropbox) and the speech model, only from a
 // short list of hosts, and Drive links become direct downloads.
 import { describe, expect, it } from "vitest";
-import { allowedSource, directUrl, parseDriveFolder, streamArgs, twitchVod } from "../src/lib/clipSource.js";
+import { allowedSource, directUrl, parseDriveFolder, streamArgs, twitchVod, videoSource } from "../src/lib/clipSource.js";
 
 describe("campaign footage", () => {
   it("only fetches from the allowed hosts", () => {
@@ -43,5 +43,16 @@ describe("twitch streams", () => {
     expect(a[a.indexOf("--download-sections") + 1]).toBe("*2860-6460");
     expect(a.join(" ")).toContain("height<=720");
     expect(a.slice(-3)).toEqual(["-o", "/data/clips/x.mp4", "https://www.twitch.tv/videos/2951415949"]);
+  });
+});
+
+describe("video sources", () => {
+  it("accepts Twitch VODs and YouTube videos, as one clean link", () => {
+    expect(videoSource("https://www.twitch.tv/videos/2951415949?t=1h")).toBe("https://www.twitch.tv/videos/2951415949");
+    expect(videoSource("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(videoSource("https://youtu.be/dQw4w9WgXcQ")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(videoSource("https://www.youtube.com/live/dQw4w9WgXcQ")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(videoSource("https://www.youtube.com/@FoltynGaming3/videos")).toBeNull();
+    expect(videoSource("https://evil.example/watch?v=dQw4w9WgXcQ")).toBeNull();
   });
 });

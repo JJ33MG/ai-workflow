@@ -88,18 +88,33 @@ export function twitchVod(url: string): string | null {
   } catch { return null; }
 }
 
+/** A Twitch VOD or a YouTube video (Foltyn: new GTA 6 uploads) as one clean link; anything else is refused. */
+export function videoSource(url: string): string | null {
+  const vod = twitchVod(url);
+  if (vod) return `https://www.twitch.tv/videos/${vod}`;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return null;
+    let id: string | null = null;
+    if (["www.youtube.com", "youtube.com", "m.youtube.com"].includes(u.hostname)) {
+      id = u.pathname === "/watch" ? u.searchParams.get("v") : /^\/(?:live|shorts)\/([\w-]{11})\/?$/.exec(u.pathname)?.[1] ?? null;
+    } else if (u.hostname === "youtu.be") id = /^\/([\w-]{11})\/?$/.exec(u.pathname)?.[1] ?? null;
+    return id && /^[\w-]{11}$/.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
+  } catch { return null; }
+}
+
 export function streamArgs(url: string, from: number, to: number, out: string): string[] {
   return ["--no-playlist", "--no-progress", "-f", "best[height<=720]/best", "--download-sections", `*${Math.round(from)}-${Math.round(to)}`,
-    "--force-keyframes-at-cuts", "--merge-output-format", "mp4", "-o", out, url];
+    "--merge-output-format", "mp4", "-o", out, url];
 }
 
 const streams = new Map<string, Promise<void>>();
-/** Like fetchSource, for one stretch of a Twitch VOD (seconds from the start of the stream). */
+/** Like fetchSource, for one stretch of a Twitch VOD or YouTube video (seconds from the start). */
 export async function fetchStream(url: string, name: string, from: number, to: number): Promise<{ file: string; url: string; status: "ready" | "downloading" }> {
-  const vod = twitchVod(url);
-  if (!vod) throw new Error("Alleen Twitch-video's (twitch.tv/videos/...).");
+  const src = videoSource(url);
+  if (!src) throw new Error("Alleen Twitch-video's (twitch.tv/videos/...) of YouTube-video's.");
   if (!(to > from) || to - from > 3 * 3600) throw new Error("Stuk van de stream ongeldig (hoogstens 3 uur).");
-  const safe = name.replace(/[^\w.-]/g, "").slice(0, 80) || `twitch-${vod}-${Math.round(from)}.mp4`;
+  const safe = name.replace(/[^\w.-]/g, "").slice(0, 80) || `${createHash("sha1").update(src).digest("hex").slice(0, 12)}-${Math.round(from)}.mp4`;
   const dir = clipsDir();
   await mkdir(dir, { recursive: true });
   const file = path.join(dir, safe);
@@ -108,9 +123,14 @@ export async function fetchStream(url: string, name: string, from: number, to: n
   if (!streams.has(safe)) {
     const part = `${file}.part.mp4`;
     const job = (async () => {
-      await promisify(execFile)("yt-dlp", streamArgs(`https://www.twitch.tv/videos/${vod}`, from, to, part), { timeout: 45 * 60_000, maxBuffer: 16 * 1024 * 1024 });
+      await promisify(execFile)("yt-dlp", streamArgs(src, from, to, part), { timeout: 45 * 60_000, maxBuffer: 16 * 1024 * 1024 });
       await rename(part, file);
-    })().catch(async (err) => { await rm(part, { force: true }); console.warn(`[clips] ${safe}: ${(err as Error).message.slice(0, 300)}`); throw err; })
+    })().catch(async (err) => {
+      await rm(part, { force: true });
+      const e = err as Error & { stderr?: string };
+      console.warn(`[clips] ${safe}: ${String(e.stderr ?? e.message).trim().split("\n").slice(-4).join(" | ").slice(0, 600)}`);
+      throw err;
+    })
       .finally(() => streams.delete(safe));
     streams.set(safe, job);
     job.catch(() => undefined);
