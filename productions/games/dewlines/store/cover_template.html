@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:F;font-weight:600;src:url(data:font/woff2;base64,__FONT__) format('woff2')}
+html,body{margin:0;height:100%;overflow:hidden;background:#e6eddc}
+svg{display:block;width:100vw;height:100vh}
+</style></head><body><svg id="s"></svg><script>
+// Store cover for Dewlines: a wooden garden bed of clay pipes, water running from the spring to a flower in full bloom, the title.
+const W=innerWidth,H=innerHeight,s=document.getElementById('s');s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+const u=Math.min(W,H)/100, land=W>H*1.2, sq=!land&&H<W*1.2;
+let r=5;const rnd=()=>(r=r*16807%2147483647)/2147483647;let o='';
+o+=`<defs><linearGradient id=bg x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color=#f1f5e8 /><stop offset=1 stop-color=#c9d9b9 /></linearGradient>
+<linearGradient id=wood x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color=#d6ae80 /><stop offset=1 stop-color=#bd9165 /></linearGradient>
+<radialGradient id=pool cx=.4 cy=.35 r=.7><stop offset=0 stop-color=#93d6f4 /><stop offset=1 stop-color=#3a93c4 /></radialGradient>
+<filter id=sh x=-20% y=-20% width=140% height=140%><feDropShadow dx=0 dy=${u*1.2} stdDeviation=${u*1.4} flood-color=#3c5a2c flood-opacity=.28 /></filter></defs>`;
+o+=`<rect width=${W} height=${H} fill=url(#bg) />`;
+for(let i=0;i<34;i++){const x=rnd()*W,y=rnd()*H,sz=(6+rnd()*12)*u,a=rnd()*360;o+=`<g transform="translate(${x} ${y}) rotate(${a})" opacity=${0.12+rnd()*0.14}><path d="M0 ${-sz/2}Q${sz*0.45} 0 0 ${sz/2}Q${-sz*0.45} 0 0 ${-sz/2}z" fill=${rnd()<.5?'#7fa66a':'#a9c393'} /><path d="M0 ${-sz/2}V${sz/2}" stroke=#fff stroke-opacity=.5 stroke-width=${u*0.25} /></g>`}
+// board
+const n=4, bs=land?H*0.8:sq?H*0.6:W*0.86, bx=land?W*0.5:(W-bs)/2, by=land?H*0.1:sq?H*0.34:H*0.34, pad=bs*0.05, c=(bs-2*pad)/n;
+o+=`<g filter=url(#sh)><rect x=${bx} y=${by+u} width=${bs} height=${bs} rx=${bs*0.05} fill=#a9805a /><rect x=${bx} y=${by} width=${bs} height=${bs} rx=${bs*0.05} fill=url(#wood) /></g>`;
+o+=`<rect x=${bx+pad*0.55} y=${by+pad*0.55} width=${bs-pad*1.1} height=${bs-pad*1.1} rx=${bs*0.03} fill=#88a573 />`;
+// tiles: mask (N1 E2 S4 W8) and whether water runs in it; S = spring, F = flower
+const G=[[['S',2],[12,1],[10,0],[6,0]],[[5,0],[3,1],[10,1],[12,1]],[[3,0],[7,0],[12,0],[5,1]],[[9,0],[10,0],[6,0],['F',1]]];
+const DX=[0,1,0,-1],DY=[-1,0,1,0];
+function arm(cx,cy,m,w,col){let p='';for(let d=0;d<4;d++)if(m&(1<<d))p+=`<line x1=${cx} y1=${cy} x2=${cx+DX[d]*c/2} y2=${cy+DY[d]*c/2} stroke=${col} stroke-width=${w} />`;return p+`<circle cx=${cx} cy=${cy} r=${w/2} fill=${col} />`}
+let fl='';
+G.forEach((row,y)=>row.forEach(([t,wet],x)=>{
+  const tx=bx+pad+x*c, ty=by+pad+y*c, g=c*0.05, cx=tx+c/2, cy=ty+c/2;
+  o+=`<rect x=${tx+g} y=${ty+g+c*0.035} width=${c-2*g} height=${c-2*g} rx=${c*0.16} fill=#d8ccb1 /><rect x=${tx+g} y=${ty+g} width=${c-2*g} height=${c-2*g} rx=${c*0.16} fill=${t==='S'?'#eef3f2':'#f6f0e1'} />`;
+  const m=t==='S'?2:t==='F'?1:t;
+  o+=arm(cx,cy,m,c*0.34,t==='S'?'#9aa79a':'#c98a60')+arm(cx,cy,m,c*0.19,t==='S'?'#e4ebe6':'#ecd5b4');
+  if(wet){o+=arm(cx,cy,m,c*0.13,'#4fa9d6');for(let d=0;d<4;d++)if(m&(1<<d))o+=`<line x1=${cx} y1=${cy} x2=${cx+DX[d]*c/2} y2=${cy+DY[d]*c/2} stroke=#cdeefc stroke-width=${c*0.035} stroke-dasharray="${c*0.06} ${c*0.12}" />`}
+  if(t==='S'){o+=`<circle cx=${cx} cy=${cy} r=${c*0.3} fill=#8e9c8d /><circle cx=${cx} cy=${cy-c*0.015} r=${c*0.28} fill=#b2bdb0 /><circle cx=${cx} cy=${cy} r=${c*0.21} fill=url(#pool) /><circle cx=${cx} cy=${cy} r=${c*0.12} fill=none stroke=#fff stroke-opacity=.6 stroke-width=${c*0.015} /><ellipse cx=${cx-c*0.08} cy=${cy-c*0.09} rx=${c*0.04} ry=${c*0.02} fill=#fff opacity=.8 transform="rotate(-35 ${cx-c*0.08} ${cy-c*0.09})" />`}
+  if(t==='F'){ // big flower in full bloom, drawn last so it can grow over the tile above
+    const k=1.6, px=cx, py=cy+c*0.12, hx=px+c*0.04, hy=py-c*0.08*k-c*0.42*k;
+    fl+=`<path d="M${px-c*0.2*k} ${py-c*0.02*k}H${px+c*0.2*k}L${px+c*0.15*k} ${py+c*0.24*k}H${px-c*0.15*k}z" fill=#b9724b /><rect x=${px-c*0.24*k} y=${py-c*0.08*k} width=${c*0.48*k} height=${c*0.11*k} rx=${c*0.03*k} fill=#d48a5e />`;
+    fl+=`<path d="M${px} ${py-c*0.08*k}Q${px-c*0.03*k} ${(py+hy)/2} ${hx} ${hy}" stroke=#5d8f4c stroke-width=${c*0.05*k} fill=none stroke-linecap=round />`;
+    for(const sd of [-1,1])fl+=`<ellipse cx=${px+sd*c*0.07*k} cy=${py-c*0.25*k} rx=${c*0.04*k} ry=${c*0.09*k} fill=#6fa65a transform="rotate(${sd*55} ${px+sd*c*0.07*k} ${py-c*0.25*k})" />`;
+    for(let q=0;q<6;q++)fl+=`<ellipse cx=${hx} cy=${hy-c*0.15*k} rx=${c*0.1*k} ry=${c*0.15*k} fill=${q%2?'#f29bb2':'#e0728f'} transform="rotate(${q*60+10} ${hx} ${hy})" />`;
+    fl+=`<circle cx=${hx} cy=${hy} r=${c*0.08*k} fill=#f6d06a /><circle cx=${hx-c*0.02*k} cy=${hy-c*0.02*k} r=${c*0.03*k} fill=#fff3c4 opacity=.7 />`;
+    for(let q=0;q<14;q++){const a=rnd()*6.28,d=(0.35+rnd()*0.5)*c*k,x2=hx+Math.cos(a)*d,y2=hy+Math.sin(a)*d*0.8,z=c*(0.03+rnd()*0.04)*k;
+      fl+=q%3?`<ellipse cx=${x2} cy=${y2} rx=${z} ry=${z*0.55} fill=${q%2?'#f29bb2':'#f7b8c8'} transform="rotate(${rnd()*180} ${x2} ${y2})" />`:`<path d="M${x2} ${y2-z}L${x2+z*0.3} ${y2-z*0.3}L${x2+z} ${y2}L${x2+z*0.3} ${y2+z*0.3}L${x2} ${y2+z}L${x2-z*0.3} ${y2+z*0.3}L${x2-z} ${y2}L${x2-z*0.3} ${y2-z*0.3}z" fill=#ffe38a />`}
+  }
+}));
+o+=fl;
+// title clear of CrazyGames' label zone (top-left corner): lower on landscape, centred on portrait and square
+const ts=u*(land?15:sq?13:16), tx=land?W*0.07:W/2, ty=land?H*0.5:sq?H*0.2:H*0.2, anc=land?'start':'middle';
+o+=`<text x=${tx} y=${ty} text-anchor=${anc} font-family=F font-weight=600 font-size=${ts} fill=#3f86b4 stroke=#fffdf6 stroke-width=${ts*0.12} paint-order=stroke stroke-linejoin=round>Dewlines</text>`;
+o+=`<text x=${tx+(land?ts*0.04:0)} y=${ty+ts*0.55} text-anchor=${anc} font-family=F font-weight=600 font-size=${ts*0.3} fill=#43703a stroke=#fffdf6 stroke-width=${ts*0.06} paint-order=stroke stroke-linejoin=round>Turn the pipes. Water the flowers.</text>`;
+// a drop above the title, the game's little mark
+const dx=land?tx+ts*3.9:W/2+ts*2.5, dy=ty-ts*0.95, dz=ts*0.2;
+o+=`<path d="M${dx} ${dy-dz*1.4}C${dx+dz*0.7} ${dy-dz*0.4} ${dx+dz} ${dy} ${dx+dz} ${dy+dz*0.4}A${dz} ${dz} 0 0 1 ${dx-dz} ${dy+dz*0.4}C${dx-dz} ${dy} ${dx-dz*0.7} ${dy-dz*0.4} ${dx} ${dy-dz*1.4}z" fill=#4fa9d6 stroke=#fffdf6 stroke-width=${dz*0.25} /><ellipse cx=${dx-dz*0.35} cy=${dy+dz*0.2} rx=${dz*0.18} ry=${dz*0.32} fill=#fff opacity=.7 />`;
+s.innerHTML=o;
+</script></body></html>

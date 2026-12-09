@@ -245,9 +245,9 @@ function sceneTop(l) {
 }
 function layout(l) {
   if (COVER) return coverLayout();
-  const portrait = H > W * 1.1, gy = H * (portrait ? 0.7 : 0.8), span = l.T + 4.2;
+  const portrait = H > W * 1.1, gy = H * (portrait ? 0.72 : 0.8), span = l.T + 4.2;
   const fit = Math.min((W * 0.95) / span, (gy - 72) / (sceneTop(l) + 0.4));
-  const sDes = Math.min(H * 0.075, W / 9.5), sMax = Math.min(H * 0.11, W / 7);
+  const sDes = Math.min(H * 0.075, W / 8), sMax = Math.min(H * 0.11, W / 7);
   const s = Math.min(Math.max(fit, sDes), sMax), vis = W / s, pan = vis < span - 0.01;
   const minL = pan ? -1.9 : -1.9 - (vis - span) / 2, maxL = pan ? l.T + 2.3 - vis : minL;
   return { s, gy, vis, pan, minL, maxL, portrait };
@@ -487,6 +487,7 @@ function drawBackground(c, l) {
       line(cx, cy, cx - R * 0.5, gy, 4, "rgba(60,40,90,.6)"); line(cx, cy, cx + R * 0.5, gy, 4, "rgba(60,40,90,.6)");
     }
   }
+  { const hz = ctx.createLinearGradient(0, c.gy - s * 4, 0, c.gy); hz.addColorStop(0, "rgba(255,255,255,0)"); hz.addColorStop(1, l.deco === "fair" ? "rgba(255,190,140,.22)" : "rgba(255,255,255,.22)"); ctx.fillStyle = hz; ctx.fillRect(-20, c.gy - s * 4, W + 40, s * 4); }
   if (l.deco === "fair") { // string lights
     ctx.strokeStyle = "rgba(40,30,60,.6)"; ctx.lineWidth = 1.5; ctx.beginPath(); const y0 = H * 0.17;
     for (let x = -20; x <= W + 20; x += 10) ctx.lineTo(x, y0 + 18 * Math.abs(Math.sin((x + c.L * c.s * 0.2) * 0.012)));
@@ -554,9 +555,10 @@ function drawBirds(c, l) {
 function buddyPose(l) {
   const b = buddyAt(l, S.clock), m = S.mood, t = S.clock;
   let jump = 0; if (m.e === "cheer") jump = Math.abs(Math.sin(m.t * 7)) * 0.25 * Math.max(0, 1 - m.t / 2.5);
-  const rot = m.e === "faint" ? (() => { const k = Math.min(1, m.t / 0.75); return 1.45 * (1 - Math.cos(k * Math.PI)) / 2 + (k === 1 ? 0 : 0) - 0.08 * Math.sin(Math.min(1, Math.max(0, (m.t - 0.75) / 0.4)) * Math.PI); })() : 0;
+  // faint: tip over backwards (away from the archer), one small bounce, lying on the back
+  const rot = m.e === "faint" ? 1.4 * (1 - Math.cos(Math.min(1, m.t / 0.75) * Math.PI)) / 2 - 0.1 * Math.sin(Math.min(1, Math.max(0, (m.t - 0.75) / 0.35)) * Math.PI) : 0;
   const shiver = m.e === "nervous" ? Math.sin(t * 50) * 0.008 : 0;
-  return { x: b.x + shiver, y: b.y + jump, rot };
+  return { x: b.x + shiver, y: b.y + jump + 0.3 * Math.sin(Math.max(0, rot)), rot };
 }
 function drawBuddyAll(c, l) {
   const bp = buddyPose(l), P = l.look, m = S.mood;
@@ -682,14 +684,14 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function drawTutorial(c) {
-  const t = (S.clock % 2.2) / 2.2, k = Math.min(1, Math.max(0, (t - 0.15) / 0.5)), sx = c.X(0.9), sy = c.Y(1.6), d = Math.min(W, H) * 0.22;
+  const t = (S.clock % 2.2) / 2.2, k = Math.min(1, Math.max(0, (t - 0.15) / 0.5)), sx = Math.max(c.X(2.2), W * 0.5), sy = Math.max(H * 0.36, c.Y(3.2)), d = Math.min(W, H) * 0.22;
   const x = sx - d * k * 0.85, y = sy + d * k * 0.55;
   if (t < 0.85) {
     ctx.setLineDash([4, 6]); line(sx, sy, x, y, 3, "rgba(255,255,255,.8)"); ctx.setLineDash([]);
     circ(sx, sy, 7, "rgba(255,255,255,.6)");
     circ(x, y, 18, "rgba(255,255,255,.35)"); circ(x, y, 11, "#fff"); ctx.strokeStyle = "#1d2238"; ctx.lineWidth = 3; ctx.stroke();
   }
-  label("Pull back · let go", sx - d * 0.4, sy + d * 0.55 + 46, 17);
+  label("Pull back · let go", sx - d * 0.3, sy - 30, 18);
 }
 function flyStep(l) {
   const a = S.arrow, h = stepArrow(a, l, S.clock, S);

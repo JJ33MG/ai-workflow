@@ -703,7 +703,7 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => { if (document.hidden && ac) ac.suspend?.(); });
-if (TEST || location.hash === "#qa") window.__dl = { L: () => S.L, R: () => S.R.slice(), go, need: (i) => (turns(S.L.cells[i]) ? taps(S.L.cells[i], S.R[i], S.L.sol[i]) : 0),
+if (TEST || location.hash === "#qa") window.__dl = { audio: () => ac && ac.state, L: () => S.L, R: () => S.R.slice(), go, need: (i) => (turns(S.L.cells[i]) ? taps(S.L.cells[i], S.R[i], S.L.sol[i]) : 0),
   center: (i) => { const p = cellXY(i); return { x: p.x + B.c / 2, y: p.y + B.c / 2 }; } };
 if (TEST) window.__tg = { S, go, tapCell, hint, undo, LEVELS, LV, flow, solve, cellXY: (i) => { const p = cellXY(i); return { x: p.x + B.c / 2, y: p.y + B.c / 2 }; }, B: () => B,
   step: (ms) => { vt += ms; frame(); }, finger: (x, y) => { finger = { x, y, t0: now() }; }, title, levels };
