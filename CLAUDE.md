@@ -24,7 +24,7 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 
 - Steps for Jarne (Jarne, 9 Dec, after an hour lost on the Instagram link): before giving Jarne any steps on an outside site (Meta, Google, Railway, Content Rewards), research the current flow fully first (official docs, the exact screens and buttons as they are now), and send one complete, checked list with direct links. Never change the plan halfway because the first steps were guessed; if a step turns out different, say so plainly and give the whole corrected list once.
 
-- Links (Jarne, 9 Dec): whenever Jarne has to upload, open, submit or download something, give him every direct link in the same message (download links for files that work in his browser, the page to submit on, the dashboard page), without waiting to be asked.
+- Links (Jarne, 9 Dec): whenever Jarne has to upload, open, submit or download something, give him every direct link in the same message (download links for files that work in his browser, the page to submit on, the dashboard page), without waiting to be asked. Files he must upload somewhere (images, videos, zips) are also sent straight into the chat as downloads (SendUserFile), not only as links.
 
 ## Checks
 
