@@ -404,3 +404,25 @@ model CopyLiveTrade {
   @@index([status])
   @@index([paperPositionId])
 }
+
+/// Crypto market data (Jarne, 9 Dec): one daily candle per Coinbase EUR product (public data, UTC days), kept for years
+/// so coins can be compared over days and weeks and rules can be tested on history. Read-only: nothing is ever traded.
+model CryptoCandle {
+  product String // e.g. BTC-EUR
+  day     String // YYYY-MM-DD (UTC)
+  open    Float
+  high    Float
+  low     Float
+  close   Float
+  volume  Float
+
+  @@id([product, day])
+  @@index([day])
+}
+
+/// The daily crypto snapshot: the day's scores, signals and Jarne's holdings, so streaks and changes can be compared.
+model CryptoSnapshot {
+  day       String   @id // YYYY-MM-DD (Prague)
+  data      Json
+  createdAt DateTime @default(now())
+}

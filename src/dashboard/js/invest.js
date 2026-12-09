@@ -87,15 +87,73 @@ function cryptoBlock() {
       h("h2", {}, `Je crypto op Coinbase: ${eur(c.totalEur)}`),
       h("p", { class: "muted" }, "Alleen gelezen (sleutel met enkel View). Kopen of verkopen doe je zelf in de Coinbase-app."),
       c.holdings.length
-        ? table(["Munt", "Aantal", "Waarde", "Aandeel", "Winst/verlies"], c.holdings.map((x) => [
+        ? table(["Munt", "Aantal", "Waarde", "Aandeel", "Winst/verlies"], c.holdings.map((x) => h("tr", {}, [
             x.asset,
             String(x.amount),
             eur(x.valueEur),
             `${Math.round(x.share * 100)}%`,
             x.costEur != null ? `${x.valueEur - x.costEur >= 0 ? "+" : ""}${eur(x.valueEur - x.costEur)}` : "–",
-          ]))
+          ].map((v) => h("td", {}, v)))))
         : empty("Geen munten gevonden."));
   }).catch((e) => fill(box, h("h2", {}, "Je crypto op Coinbase"), empty(`Ophalen lukte niet: ${e.message}`)));
+  return box;
+}
+
+// Crypto, every day (Jarne, 9 Dec): the coins by score, the watchlist (days in a row in the top 5 and the move since),
+// and the weekly backtest of simple rules against just holding bitcoin. Numbers only; nothing is bought.
+const tr = (cells) => h("tr", {}, cells.map((c) => h("td", {}, c)));
+const pc = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toLocaleString("nl-BE", { maximumFractionDigits: Math.abs(x) >= 0.1 ? 0 : 1 })}%`);
+const px = (n) => `€${n.toLocaleString("nl-BE", n >= 100 ? { maximumFractionDigits: 0 } : n >= 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumSignificantDigits: 3 })}`;
+
+function backtestTable(rows) {
+  return table(["Regel", "Per jaar", "Ergste daling", "Trades", "Maanden beter dan BTC", "€1 werd"], rows.map((m) => tr([
+    m.name,
+    m.cagr == null ? "–" : pc(m.cagr),
+    pc(m.maxDrawdown),
+    String(m.trades),
+    m.monthsBeatBtc == null ? "–" : `${Math.round(m.monthsBeatBtc * 100)}%`,
+    `€${m.endValue.toLocaleString("nl-BE", { maximumFractionDigits: 2 })}`,
+  ])));
+}
+
+function cryptoMarketBlock() {
+  const title = "Crypto: elke dag vergeleken";
+  const box = h("div", { class: "panel" }, h("h2", {}, title), h("p", { class: "muted" }, "Laden…"));
+  const run = async (btn) => {
+    btn.disabled = true;
+    try { const r = await api("/api/invest/crypto/run", { method: "POST" }); btn.replaceWith(h("p", { class: "muted" }, r.message)); }
+    catch (e) { btn.disabled = false; btn.replaceWith(h("p", { class: "inv-risk" }, `Lukte niet: ${e.message}`)); }
+  };
+  const runBtn = () => { const b = h("button", { class: "btn btn-sm" }, "Nu bijwerken"); b.addEventListener("click", () => run(b)); return b; };
+  api("/api/invest/crypto").then((c) => {
+    if (!c.latest) return fill(box, h("h2", {}, title), empty("Nog geen cijfers. Elke ochtend om 08:13 komen ze vanzelf; de eerste keer haalt de Brain 4 jaar dagkoersen op."), runBtn());
+    const s = c.latest;
+    const top = s.coins.slice(0, 15);
+    fill(box,
+      h("h2", {}, title),
+      h("p", { class: "muted" }, `Slotkoersen van ${s.candleDay}, bijgewerkt ${ago(s.at)} · ${s.coins.length} munten (grootste in euro op Coinbase, plus wat je hebt). ` +
+        "Score 0-100 = trend 40 (boven 200- en 50-daags gemiddelde) + momentum 30 (90 dagen, sterker dan BTC over 30 dagen) + rust 30 (dicht bij jaartop, weinig schommeling). Een hoge score zegt hoe sterk en rustig een munt de laatste tijd was, niet dat hij stijgt. Er wordt niets automatisch gekocht."),
+      table(["#", "Munt", "Score", "Koers", "1d", "7d", "30d", "90d", "t.o.v. BTC 30d", "Onder jaartop", "Schommeling/jaar", "200d-trend"], top.map((x, i) => tr([
+        String(i + 1), x.base, x.score == null ? "–" : String(x.score), px(x.close), pc(x.r1), pc(x.r7), pc(x.r30), pc(x.r90),
+        x.product === "BTC-EUR" ? "–" : pc(x.rsBtc30), x.fromHigh1y == null ? "–" : pc(x.fromHigh1y), x.vol30 == null ? "–" : `${Math.round(x.vol30 * 100)}%`,
+        x.aboveMa200 == null ? "te kort" : x.aboveMa200 ? "boven" : "onder",
+      ]))),
+      h("h3", {}, "Volglijst: hoe lang in de top 5, en wat deed hij sindsdien"),
+      c.watchlist.length
+        ? table(["Munt", "Dagen op rij in top 5", "Sinds", "Koers toen", "Nu", "Verschil"], c.watchlist.map((w) => tr([w.base, String(w.days), w.sinceDay, px(w.closeAtEntry), px(w.close), pc(w.changeSince)])))
+        : empty("Nog niets: de volglijst groeit met elke dag."),
+      h("p", { class: "muted" }, `${c.history.length} dag(en) bewaard. Na een paar weken zie je hier welke munten sterk blijven en wat dat opleverde.`),
+      h("h3", {}, "Backtest: eenvoudige regels tegen gewoon BTC houden"),
+      c.backtest
+        ? h("div", {},
+            h("p", { class: "muted" }, `${c.backtest.full[0].startDay} tot ${c.backtest.full[0].endDay}, ${c.backtest.coins.length} munten, getest ${ago(c.backtest.at)}.`),
+            backtestTable(c.backtest.full),
+            h("h3", {}, "Laatste 12 maanden apart"),
+            backtestTable(c.backtest.last12m),
+            ...c.backtest.notes.map((n) => h("p", { class: "muted" }, n)))
+        : empty("Nog geen backtest (elke zondag om 08:37, of na \"Nu bijwerken\")."),
+      runBtn());
+  }).catch((e) => fill(box, h("h2", {}, title), empty(`Ophalen lukte niet: ${e.message}`)));
   return box;
 }
 
@@ -118,7 +176,7 @@ export async function renderInvest(force = false) {
             radar.errors.length ? h("details", {}, h("summary", { class: "muted" }, `${radar.errors.length} probleem(en) bij het ophalen`), h("p", { class: "muted" }, radar.errors.join(" · "))) : null),
         ]
       : [h("div", { class: "panel" }, empty("De eerste scan komt eraan (elke zondag om 18:07, of nu via Agents → Beleggingsradar → radar_scan)."))];
-    fill("invest-body", cryptoBlock(), ...picks, depositBlock(), bookBlock(book));
+    fill("invest-body", cryptoBlock(), cryptoMarketBlock(), ...picks, depositBlock(), bookBlock(book));
   } catch (e) {
     fill("invest-body", empty(`Kon de radar niet laden: ${e.message}`));
   }

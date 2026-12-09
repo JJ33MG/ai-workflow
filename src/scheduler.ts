@@ -42,6 +42,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "50 * * * *", agentId: "copytrade", type: "context", label: "Elk uur om :50", staleAfterMin: 130 },
   { cron: "7 18 * * 0", agentId: "invest", type: "radar_scan", label: "Elke zondag om 18:07", staleAfterMin: 8 * 24 * 60 },
   { cron: "13 8 * * 1-5", agentId: "invest", type: "radar_alerts", label: "Elke werkdag om 08:13", staleAfterMin: 4 * 24 * 60 },
+  // Crypto (Jarne, 9 Dec): every morning the coins compared on Telegram; on Sunday the rules tested on the history.
+  { cron: "13 8 * * *", agentId: "invest", type: "crypto_daily", label: "Dagelijks om 08:13", staleAfterMin: 26 * 60 },
+  { cron: "37 8 * * 0", agentId: "invest", type: "crypto_backtest", label: "Elke zondag om 08:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "45 7 * * *", agentId: "copytrade", type: "exits", label: "Dagelijks om 07:45", staleAfterMin: 26 * 60 },
   { cron: "55 7 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 07:55", staleAfterMin: 26 * 60 },
   { cron: "45 19 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 19:45", staleAfterMin: 26 * 60 },

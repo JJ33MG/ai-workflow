@@ -15,6 +15,7 @@ import {
   applyQuality, instantByYear, latestVsYearAgo, qualityChecks,
 } from "../lib/radar.js";
 import { notify } from "../lib/telegram.js";
+import { cryptoBacktest, cryptoDaily } from "./investCrypto.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 const ID = "invest";
@@ -302,14 +303,16 @@ export const investAgent: AgentDefinition = {
   phase: 1,
   businessId: "beleggen",
   description:
-    "Zoekt elke week in alle grote beursbedrijven (VS en Europa) naar bedrijven waar meerdere signalen tegelijk goed staan: groei die versnelt, winst, een redelijke prijs, een trend die begint en bestuurders die zelf kopen. Legt uit waarom en wat het risico is, verdeelt je stortingen volgens je plan, en waarschuwt als er iets verandert bij wat je hebt. Koopt nooit zelf en geeft geen advies.",
+    "Zoekt elke week in alle grote beursbedrijven (VS en Europa) naar bedrijven waar meerdere signalen tegelijk goed staan: groei die versnelt, winst, een redelijke prijs, een trend die begint en bestuurders die zelf kopen. Legt uit waarom en wat het risico is, verdeelt je stortingen volgens je plan, en waarschuwt als er iets verandert bij wat je hebt. Elke ochtend ook een crypto-overzicht (Coinbase): jouw waarde, de markt, de top 5 op score en welke munten dagen op rij sterk blijven, en elke zondag een test van eenvoudige regels op 4 jaar geschiedenis. Koopt nooit zelf en geeft geen advies.",
   dependsOn: ["database", "claude", "telegram"],
-  handlers: { radar_probe: probe, radar_scan: scan, radar_alerts: alerts },
+  handlers: { radar_probe: probe, radar_scan: scan, radar_alerts: alerts, crypto_daily: (p, ctx) => cryptoDaily(p, ctx), crypto_backtest: (p, ctx) => cryptoBacktest(p, ctx) },
   taskInfo: {
     radar_probe: "De gratis databronnen testen (SEC, Yahoo) en het resultaat in het logboek zetten",
     radar_scan: "Elke zondag alle groeiende beursbedrijven scannen en de top met uitleg en risico's naar Telegram en het dashboard sturen",
     radar_alerts: "Elke werkdag kijken of er iets verandert bij wat je hebt (grote daling, trend gebroken, score gezakt)",
+    crypto_daily: "Elke ochtend de crypto-koersen van Coinbase bijwerken (de eerste keer 4 jaar terug), elke munt een score geven en jouw Coinbase-waarde, de markt, de top 5 en de volglijst naar Telegram sturen. Koopt nooit iets.",
+    crypto_backtest: "Elke zondag eenvoudige regels testen op de crypto-geschiedenis (tegen gewoon BTC houden), met kosten en zonder vooruitkijken",
   },
-  chatTasks: ["radar_probe", "radar_scan", "radar_alerts"],
-  maxAttempts: { radar_probe: 1, radar_scan: 2, radar_alerts: 2 },
+  chatTasks: ["radar_probe", "radar_scan", "radar_alerts", "crypto_daily", "crypto_backtest"],
+  maxAttempts: { radar_probe: 1, radar_scan: 2, radar_alerts: 2, crypto_daily: 2, crypto_backtest: 1 },
 };

@@ -21,6 +21,8 @@ import { setPlanStatus } from "./brain.js";
 import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
+import { loadBacktest, loadSnapshots } from "./agents/investCrypto.js";
+import { watchlist } from "./lib/cryptoReport.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
@@ -520,6 +522,22 @@ app.get("/api/games", requireAdmin, async (_req, res) => {
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
+});
+// Crypto (Jarne, 9 Dec): the latest scores, the last 60 daily snapshots, the watchlist and the weekly backtest.
+app.get("/api/invest/crypto", requireAdmin, async (_req, res) => {
+  const history = await loadSnapshots(60);
+  res.json({
+    latest: history.at(-1) ?? null,
+    history: history.map((s) => ({ day: s.day, top5: s.top5, portfolioEur: s.portfolio?.totalEur ?? null, scores: Object.fromEntries(s.coins.map((c) => [c.product, c.score])) })),
+    watchlist: watchlist(history, 1),
+    backtest: await loadBacktest(),
+  });
+});
+// Update the crypto numbers now (the first run fetches about 4 years of daily prices), then the backtest.
+app.post("/api/invest/crypto/run", requireAdmin, async (_req, res) => {
+  await enqueue("invest", "crypto_daily", {}, { maxAttempts: 1 });
+  await enqueue("invest", "crypto_backtest", {}, { maxAttempts: 1, runAfter: new Date(Date.now() + 60_000) });
+  res.json({ message: "De crypto-cijfers worden nu bijgewerkt (de eerste keer 4 jaar terug, een paar minuten); het bericht komt op Telegram en hier. De backtest volgt erna." });
 });
 app.get("/api/calendar", requireAdmin, async (req, res) => {
   const today = dayOf(new Date());
