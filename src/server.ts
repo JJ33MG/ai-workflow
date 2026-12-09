@@ -25,6 +25,7 @@ import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { coinbasePortfolio } from "./integrations/coinbase.js";
+import { gamesOverview } from "./lib/games.js";
 import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
@@ -91,6 +92,9 @@ app.use("/files/music", express.static(musicDir(), { index: false }));
 // The dashboard page itself holds no data; it asks for the admin token and calls /api/dashboard.
 const dashboardDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "dashboard");
 app.get("/", (_req, res) => res.redirect("/dashboard/"));
+// Browser games (Jarne, 10 Dec): every game playable and its CrazyGames kit downloadable from the dashboard.
+const gamesDir = path.resolve("productions/games");
+app.use("/games", express.static(gamesDir, { index: false, dotfiles: "deny" }));
 app.use("/dashboard", express.static(dashboardDir));
 
 app.get("/api/dashboard", requireAdmin, async (_req, res) => {
@@ -508,6 +512,13 @@ app.get("/api/invest/coinbase", requireAdmin, async (_req, res) => {
     res.json({ linked: true, ...(await coinbasePortfolio(keyName, privateKey)) });
   } catch (err) {
     res.json({ linked: true, error: (err as Error).message });
+  }
+});
+app.get("/api/games", requireAdmin, async (_req, res) => {
+  try {
+    res.json(await gamesOverview(gamesDir));
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
   }
 });
 app.get("/api/calendar", requireAdmin, async (req, res) => {

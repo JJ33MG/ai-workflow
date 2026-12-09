@@ -2276,3 +2276,5 @@ h1 {
   .cal-dow { display: inline; text-transform: capitalize; }
   .cal-items { font-size: 15px; }
 }
+
+.game-submit { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; max-height: 420px; overflow: auto; background: var(--surface-2); padding: 12px; border-radius: 8px; }

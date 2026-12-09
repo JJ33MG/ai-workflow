@@ -1,0 +1,32 @@
+// The Games page (Jarne, 10 Dec: "everything you build must always be in the dashboard"): per game its play link,
+// status on CrazyGames and the kit to submit (zip, covers, preview videos, form answers). productions/games/games.json
+// holds the list; the files come from each game's folder.
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+
+export interface GameInfo {
+  slug: string; name: string; kind: string; status: string; added: string; crazygamesId: string | null;
+  play: string | null; zip: string | null; covers: string[]; videos: string[]; submit: string | null;
+}
+
+export async function gamesOverview(dir: string): Promise<GameInfo[]> {
+  const list = JSON.parse(await readFile(path.join(dir, "games.json"), "utf8")) as Partial<GameInfo>[];
+  const out: GameInfo[] = [];
+  for (const g of list) {
+    if (!g.slug || !/^[a-z0-9-]+$/.test(g.slug)) continue;
+    const root = path.join(dir, g.slug);
+    const url = (rel: string) => `/games/${g.slug}/${rel}`;
+    const store = existsSync(path.join(root, "store")) ? (await readdir(path.join(root, "store"))).sort() : [];
+    out.push({
+      slug: g.slug, name: g.name ?? g.slug, kind: g.kind ?? "", status: g.status ?? "building", added: g.added ?? "",
+      crazygamesId: g.crazygamesId ?? null,
+      play: existsSync(path.join(root, "build/index.html")) ? url("build/index.html") : null,
+      zip: existsSync(path.join(root, `${g.slug}.zip`)) ? url(`${g.slug}.zip`) : null,
+      covers: store.filter((f) => f.startsWith("cover_") && f.endsWith(".png")).map((f) => url(`store/${f}`)),
+      videos: store.filter((f) => f.endsWith(".mp4")).map((f) => url(`store/${f}`)),
+      submit: store.includes("SUBMIT.md") ? await readFile(path.join(root, "store/SUBMIT.md"), "utf8") : null,
+    });
+  }
+  return out;
+}

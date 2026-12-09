@@ -1,0 +1,6 @@
+[
+  { "slug": "gravity-toss", "name": "Gravity Toss", "kind": "Mikspel met echte zwaartekracht, 24 levels", "status": "submitted", "crazygamesId": "206745", "added": "2026-12-09" },
+  { "slug": "dewlines", "name": "Dewlines", "kind": "Denkspel: leidingen draaien, 48 levels", "status": "ready", "added": "2026-12-10" },
+  { "slug": "chirpy-swings", "name": "Chirpy Swings", "kind": "Reflexspel met één knop, eindeloos", "status": "ready", "added": "2026-12-10" },
+  { "slug": "fruit-plunk", "name": "Fruit Plunk", "kind": "Boogschieten: schiet het fruit van het hoofd", "status": "building", "added": "2026-12-10" }
+]

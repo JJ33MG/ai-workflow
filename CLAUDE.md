@@ -26,6 +26,8 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 
 - Links (Jarne, 9 Dec): whenever Jarne has to upload, open, submit or download something, give him every direct link in the same message (download links for files that work in his browser, the page to submit on, the dashboard page), without waiting to be asked. Files he must upload somewhere (images, videos, zips) are also sent straight into the chat as downloads (SendUserFile), not only as links.
 
+- Dashboard first (Jarne, 10 Dec): everything Jarne asks to build or set up (games, apps, channels, tools, reports) must always be visible and usable in the Brain dashboard: a page or block with its status, the link to open or play it, and its downloads. Never leave a result only in chat or in a folder.
+
 ## Checks
 
 ```
