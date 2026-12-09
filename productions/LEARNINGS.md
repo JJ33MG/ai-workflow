@@ -90,6 +90,13 @@ From a video on the new rules for faceless channels. How they apply here:
   (today: Mont-Saint-Michel against a spot 5 km away with 217 reviews), put the famous name and a concrete number in the
   first line, keep reels around 60 s or less. Instagram numbers could not be read (Meta error on the account) and
   Facebook shows no views yet; watch-time only for the Alps intro (14 s, 45%).
+- 9 Dec evening (Jarne: "the first ones looked better from the first second"): views now Famous or hidden? 280, Alps 238,
+  Vignette in Austria? 165 (under 1 day), Christmas markets 134, Garda costs 113, Tuscany with kids 43. The first second is
+  the same red title card with one polaroid on every reel, so the difference is the topic: a short question anyone has an
+  opinion on (famous or hidden, do I need a vignette) or a big famous area wins; a narrow audience ("with kids") or a long
+  specific route loses. Rules from now: every day at least one of the two reels is famous-vs-hidden or a short yes/no
+  question; titles stay short. Opening test for one week: one reel opens on the red card, the other on its most striking
+  moving shot with the question big over it; compare views and watch time per opening and write the result here.
 
 ## What If
 
