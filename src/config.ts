@@ -145,6 +145,8 @@ export const config = {
     token: str("PRINTIFY_API_TOKEN"),
   },
   // YouTube uploads for The Sticks and The Black Box Files (Jarne, 1 Dec): a Google Cloud OAuth client.
+  // Coinbase, read-only (Jarne, 9 Dec): balances for the investment radar; never trades.
+  coinbase: { keyName: str("COINBASE_API_KEY_NAME").trim(), privateKey: str("COINBASE_API_PRIVATE_KEY") },
   youtube: {
     // Pasted keys often carry a space, a line break or quotes: strip those so Google sees the key itself.
     clientId: str("YOUTUBE_CLIENT_ID").trim().replace(/^["']|["']$/g, ""),

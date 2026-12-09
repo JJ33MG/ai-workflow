@@ -24,6 +24,7 @@ import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
+import { coinbasePortfolio } from "./integrations/coinbase.js";
 import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
@@ -499,6 +500,16 @@ app.post("/api/invest/deposit", requireAdmin, async (req, res) => {
 });
 // The video library (30 Nov): every video made, kept without approval, ready for when posting starts.
 // The calendar (Jarne, 9 Dec): ?from=YYYY-MM-DD&to=YYYY-MM-DD (default: this month). Claude and the nightly jobs add entries.
+// Jarne's crypto on Coinbase (read-only key): holdings in euro for the investment page.
+app.get("/api/invest/coinbase", requireAdmin, async (_req, res) => {
+  const { keyName, privateKey } = config.coinbase;
+  if (!keyName || !privateKey) { res.json({ linked: false }); return; }
+  try {
+    res.json({ linked: true, ...(await coinbasePortfolio(keyName, privateKey)) });
+  } catch (err) {
+    res.json({ linked: true, error: (err as Error).message });
+  }
+});
 app.get("/api/calendar", requireAdmin, async (req, res) => {
   const today = dayOf(new Date());
   const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from)) ? String(req.query.from) : `${today.slice(0, 8)}01`;

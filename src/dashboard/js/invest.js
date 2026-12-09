@@ -76,6 +76,29 @@ function bookBlock(book) {
     h("div", { class: "inv-row" }, t, n, v, h("label", { class: "muted" }, c, " basis-ETF"), h("button", { class: "btn btn-sm", onclick: add }, "Toevoegen of bijwerken")));
 }
 
+// Jarne's crypto on Coinbase (9 Dec): read with a View-only key; the Brain never trades.
+function cryptoBlock() {
+  const box = h("div", { class: "panel" }, h("h2", {}, "Je crypto op Coinbase"), h("p", { class: "muted" }, "Laden…"));
+  const eur = (n) => `€${n.toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  api("/api/invest/coinbase").then((c) => {
+    if (!c.linked) return fill(box, h("h2", {}, "Je crypto op Coinbase"), empty("Nog niet gekoppeld: zet COINBASE_API_KEY_NAME en COINBASE_API_PRIVATE_KEY in Railway (sleutel met alleen View)."));
+    if (c.error) return fill(box, h("h2", {}, "Je crypto op Coinbase"), empty(`Ophalen lukte niet: ${c.error}`));
+    fill(box,
+      h("h2", {}, `Je crypto op Coinbase: ${eur(c.totalEur)}`),
+      h("p", { class: "muted" }, "Alleen gelezen (sleutel met enkel View). Kopen of verkopen doe je zelf in de Coinbase-app."),
+      c.holdings.length
+        ? table(["Munt", "Aantal", "Waarde", "Aandeel", "Winst/verlies"], c.holdings.map((x) => [
+            x.asset,
+            String(x.amount),
+            eur(x.valueEur),
+            `${Math.round(x.share * 100)}%`,
+            x.costEur != null ? `${x.valueEur - x.costEur >= 0 ? "+" : ""}${eur(x.valueEur - x.costEur)}` : "–",
+          ]))
+        : empty("Geen munten gevonden."));
+  }).catch((e) => fill(box, h("h2", {}, "Je crypto op Coinbase"), empty(`Ophalen lukte niet: ${e.message}`)));
+  return box;
+}
+
 export async function renderInvest(force = false) {
   if (!$("invest-body")) return;
   if (!force && Date.now() - loaded < 60_000) return;
@@ -95,7 +118,7 @@ export async function renderInvest(force = false) {
             radar.errors.length ? h("details", {}, h("summary", { class: "muted" }, `${radar.errors.length} probleem(en) bij het ophalen`), h("p", { class: "muted" }, radar.errors.join(" · "))) : null),
         ]
       : [h("div", { class: "panel" }, empty("De eerste scan komt eraan (elke zondag om 18:07, of nu via Agents → Beleggingsradar → radar_scan)."))];
-    fill("invest-body", ...picks, depositBlock(), bookBlock(book));
+    fill("invest-body", cryptoBlock(), ...picks, depositBlock(), bookBlock(book));
   } catch (e) {
     fill("invest-body", empty(`Kon de radar niet laden: ${e.message}`));
   }
