@@ -1,7 +1,6 @@
-// Loads the shared game logic for the Node tools: from index.html (between LOGIC-BEGIN and LOGIC-END) when present.
+// Loads the shared game logic for the Node tools from index.html (between LOGIC-BEGIN and LOGIC-END).
 const fs = require("fs"), path = require("path");
-const html = path.join(__dirname, "..", "index.html");
-let src = fs.existsSync(html) ? fs.readFileSync(html, "utf8") : "";
+const src = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const a = src.indexOf("// LOGIC-BEGIN"), b = src.indexOf("// LOGIC-END");
-src = a >= 0 && b > a ? src.slice(a, b) : fs.readFileSync(path.join(__dirname, "logic.cjs"), "utf8").split("// LOGIC-END")[0];
-module.exports = new Function(src + "\nreturn { DX, DY, BIT, rotm, BASE, NROT, turns, chans, taps, parseLevel, flow, solve, levelCost, chOf };")();
+if (a < 0 || b < a) throw new Error("LOGIC markers missing in index.html");
+module.exports = new Function(src.slice(a, b) + "\nreturn { DX, DY, BIT, rotm, BASE, NROT, turns, chans, taps, parseLevel, flow, solve, levelCost, chOf };")();
