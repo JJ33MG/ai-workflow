@@ -319,6 +319,27 @@
   "captions": "whatif/captions/whatif_03_moon.srt"
  },
  {
+  "match": "What If 4:",
+  "ytTitle": "What if you jumped into a tunnel straight through the Earth? #shorts",
+  "ytDescription": "Jump into a tunnel that goes right through the middle of the Earth. How long until you come out the other side?\n\nAfter 1 minute: 17.7 km down, deeper than the deepest hole ever dug (12.3 km), at 2,123 km/h. After 5 minutes: 444 km, deeper than the Space Station is high. At 12.7 minutes you reach the core, 2,891 km down, and gravity is 9% STRONGER than on the surface (10.7 m/s²). At 19 minutes, the centre: top speed 35,708 km/h, faster than the Space Station. After 38 min 11 s you float up on the other side and stop. The simple textbook Earth (same density everywhere) says 42 minutes, and in it a straight tunnel between any two places takes the same time: London to Paris, 344 km, also takes about 42 minutes. Any straight tunnel: 38 to 42 minutes.\n\nAssumptions: no air, no friction, no heat, the Earth not spinning. Real density inside the Earth from PREM (the Preliminary Reference Earth Model), checked against NASA's mass and moment of inertia. Every number computed twice: the energy integral and a step-by-step simulation. Values: NASA Earth fact sheet, CODATA (NIST) for G, PREM (Dziewonski & Anderson 1981).\n\nWhich what if next?\n\n#whatif #science #earth",
+  "ytTags": "what if, gravity tunnel, earth core, gravity, PREM, science, physics",
+  "captions": "whatif/captions/whatif_04_tunnel.srt"
+ },
+ {
+  "match": "What If 5:",
+  "ytTitle": "What if the Earth stopped spinning for one second? #shorts",
+  "ytDescription": "The ground under you stops for one second. You, the air and the oceans don't.\n\nAt the equator the ground moves at 1,674 km/h (465 m/s), faster than sound. When it stops, everything loose keeps going east: 465 m in that one second, 4.4 football pitches. Further from the equator it is gentler: New York 1,269 km/h, Oslo 839 km/h, the North Pole 0. The air keeps going too: a one-second wind 3.5 times the fastest tornado wind ever measured, faster than sound everywhere below 42 degrees latitude, and the oceans slide east into every west coast. Stopping the Earth means taking away its spin energy, 2.1 × 10²⁹ J, as much as the Sun puts out in 9.3 minutes, and then giving it all back. Afterwards the Earth runs exactly one second late: one leap second (27 have been added since 1972).\n\nAssumptions: only the solid Earth stops, for exactly one second; nothing breaks it; the speed of sound at 20 °C. No known force could do this. Every number computed twice (two formulas for the ground speed, a round and an ellipsoid Earth, two values for the moment of inertia). Values: NASA Earth fact sheet, WGS84, NIST, IAU (solar luminosity), IERS (leap seconds), NOAA (tornado winds).\n\nWhich what if next?\n\n#whatif #science #earth",
+  "ytTags": "what if, earth rotation, earth stops spinning, leap second, science, physics",
+  "captions": "whatif/captions/whatif_05_spin.srt"
+ },
+ {
+  "match": "What If 6:",
+  "ytTitle": "What if a raindrop were as big as a car? #shorts",
+  "ytDescription": "A normal raindrop is 2 mm and falls at 23 km/h, as fast as a bike. What if it were 4 metres wide?\n\nThe biggest real raindrops are about 6 mm, shaped like a burger bun, and fall at 33 km/h; bigger ones break apart. Pretend one holds together, falling from a cloud 2 km up: 20 cm (the size of the record hailstone), 4.4 kg of water, hits at 247 km/h. 1 m: 524 kg, 500 km/h (5 times wider, only twice as fast: fall speed grows with the square root of size). 4 m, as big as a car: 33.5 tonnes of water hitting at 646 km/h, the energy of 129 kg of TNT. But it can't hold together: it is hundreds of thousands of times past the limit surface tension can hold, so it bursts into the water of 8 billion ordinary raindrops, about one for every person on Earth.\n\nAssumptions: a round ball of water (drag coefficient 0.47), calm air, a cloud 2 km up. Real drop speeds measured by Gunn & Kinzer (1949), checked with the Atlas (1973) formula; the big drops computed twice (the exact formula for falling with air drag and a step-by-step simulation with thinner air higher up).\n\nWhich what if next?\n\n#whatif #science #weather",
+  "ytTags": "what if, raindrop, terminal velocity, rain, weather, science, physics",
+  "captions": "whatif/captions/whatif_06_raindrop.srt"
+ },
+ {
   "match": "RoamGem 10:",
   "ytTitle": "A week of Norway's fjords by campervan: what does it really cost?",
   "ytDescription": "Bergen to Ålesund by campervan: 7 days, 700 km, never more than about 200 km a day. Fuel about €129, 7 nights at a campsite €245: about €374. Norway's road tolls (AutoPASS) and fjord ferries come on top, and RoamGem tells you they are not included.\n\nWith quiet gems on the way, each a real place checked on Google Maps.\n\nRoamGem plans your road trip day by day: the gems, a bed every night, and the real costs. Coming soon: roamgem.com\n\nEstimates. Footage: Pixabay. Gem photos: Google Maps.\n\n#roadtrip #norway #campervan",

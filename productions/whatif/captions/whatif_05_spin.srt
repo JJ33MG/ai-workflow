@@ -1,0 +1,95 @@
+1
+00:00:00,150 --> 00:00:02,526
+What if the Earth stopped spinning for one second?
+
+2
+00:00:03,376 --> 00:00:09,922
+Right now, the ground at the equator is moving at one thousand six hundred and seventy-four kilometres an hour.
+
+3
+00:00:09,922 --> 00:00:10,984
+Faster than sound.
+
+4
+00:00:11,834 --> 00:00:13,128
+Then the Earth stops.
+
+5
+00:00:13,128 --> 00:00:13,744
+You don't.
+
+6
+00:00:13,744 --> 00:00:15,900
+Everything loose keeps flying east:
+
+7
+00:00:15,900 --> 00:00:19,226
+four hundred and sixty-five metres in that one second.
+
+8
+00:00:20,076 --> 00:00:21,860
+Further north, it's gentler.
+
+9
+00:00:21,860 --> 00:00:24,218
+New York, twelve hundred and seventy.
+
+10
+00:00:24,218 --> 00:00:26,130
+Oslo, eight hundred and forty.
+
+11
+00:00:26,130 --> 00:00:27,468
+The North Pole, zero.
+
+12
+00:00:28,318 --> 00:00:30,810
+The air and the oceans keep going too.
+
+13
+00:00:30,810 --> 00:00:36,973
+For one second, a wind three and a half times faster than the strongest tornado ever measured.
+
+14
+00:00:36,973 --> 00:00:39,334
+Supersonic, below forty-two degrees.
+
+15
+00:00:40,184 --> 00:00:43,581
+Stopping the planet means taking away its spin energy:
+
+16
+00:00:43,581 --> 00:00:46,474
+as much as the Sun shines out in nine minutes.
+
+17
+00:00:46,474 --> 00:00:47,984
+Then giving it all back.
+
+18
+00:00:48,834 --> 00:00:50,582
+And the strangest part?
+
+19
+00:00:50,582 --> 00:00:54,458
+Afterwards, the Earth runs exactly one second late.
+
+20
+00:00:54,458 --> 00:00:55,674
+One leap second.
+
+21
+00:00:55,674 --> 00:00:58,410
+We've added twenty-seven since 1972.
+
+22
+00:00:59,260 --> 00:01:00,029
+Assumptions:
+
+23
+00:01:00,029 --> 00:01:03,298
+only the solid Earth stops, for exactly one second.
+
+24
+00:01:03,298 --> 00:01:04,516
+Which what if next?
