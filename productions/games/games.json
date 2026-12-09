@@ -1,6 +1,71 @@
 [
-  { "slug": "gravity-toss", "name": "Gravity Toss", "kind": "Mikspel met echte zwaartekracht, 24 levels", "status": "submitted", "crazygamesId": "206745", "added": "2026-12-09" },
-  { "slug": "dewlines", "name": "Dewlines", "kind": "Denkspel: leidingen draaien, 48 levels", "status": "ready", "added": "2026-12-10" },
-  { "slug": "chirpy-swings", "name": "Chirpy Swings", "kind": "Reflexspel met één knop, eindeloos", "status": "ready", "added": "2026-12-10" },
-  { "slug": "fruit-plunk", "name": "Fruit Plunk", "kind": "Boogschieten: schiet het fruit van het hoofd", "status": "building", "added": "2026-12-10" }
+  {
+    "slug": "gravity-toss",
+    "name": "Gravity Toss",
+    "kind": "Mikspel met echte zwaartekracht, 24 levels",
+    "status": "submitted",
+    "crazygamesId": "206745",
+    "added": "2026-12-09",
+    "videos": [
+      {
+        "name": "preview landscape 1920x1080",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/e11ffeb916b0b534.mp4"
+      },
+      {
+        "name": "preview portrait 1080x1620",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/2c174e57300d1f4d.mp4"
+      }
+    ]
+  },
+  {
+    "slug": "dewlines",
+    "name": "Dewlines",
+    "kind": "Denkspel: leidingen draaien, 48 levels",
+    "status": "ready",
+    "added": "2026-12-10",
+    "videos": [
+      {
+        "name": "preview landscape 1920x1080",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/7ece7bdbd0f5a772.mp4"
+      },
+      {
+        "name": "preview portrait 1080x1620",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/a02bf33f61c12c4c.mp4"
+      }
+    ]
+  },
+  {
+    "slug": "chirpy-swings",
+    "name": "Chirpy Swings",
+    "kind": "Reflexspel met één knop, eindeloos",
+    "status": "ready",
+    "added": "2026-12-10",
+    "videos": [
+      {
+        "name": "preview landscape 1920x1080",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/95a814c770811b81.mp4"
+      },
+      {
+        "name": "preview portrait 1080x1620",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/4ed61631bea29257.mp4"
+      }
+    ]
+  },
+  {
+    "slug": "fruit-plunk",
+    "name": "Fruit Plunk",
+    "kind": "Boogschieten: schiet het fruit van het hoofd",
+    "status": "building",
+    "added": "2026-12-10",
+    "videos": [
+      {
+        "name": "preview landscape 1920x1080",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/7d1bf9bd766b6194.mp4"
+      },
+      {
+        "name": "preview portrait 1080x1620",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/7997760f1e4d761f.mp4"
+      }
+    ]
+  }
 ]

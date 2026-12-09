@@ -20,7 +20,7 @@ describe("games overview", () => {
     expect(list).toEqual([{
       slug: "dewlines", name: "Dewlines", kind: "Denkspel", status: "ready", added: "2026-12-10", crazygamesId: null,
       play: "/games/dewlines/build/index.html", zip: "/games/dewlines/dewlines.zip",
-      covers: ["/games/dewlines/store/cover_square_800x800.png"], videos: ["/games/dewlines/store/preview_portrait_1080x1620.mp4"],
+      covers: ["/games/dewlines/store/cover_square_800x800.png"], videos: [{ name: "preview portrait 1080x1620", url: "/games/dewlines/store/preview_portrait_1080x1620.mp4" }],
       submit: "# Dewlines",
     }]);
   });

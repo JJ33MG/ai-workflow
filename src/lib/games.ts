@@ -7,10 +7,11 @@ import path from "node:path";
 
 export interface GameInfo {
   slug: string; name: string; kind: string; status: string; added: string; crazygamesId: string | null;
-  play: string | null; zip: string | null; covers: string[]; videos: string[]; submit: string | null;
+  play: string | null; zip: string | null; covers: string[]; videos: { name: string; url: string }[]; submit: string | null;
 }
 
 export async function gamesOverview(dir: string): Promise<GameInfo[]> {
+  // Preview videos are not kept in git: games.json names them on the Brain's video storage.
   const list = JSON.parse(await readFile(path.join(dir, "games.json"), "utf8")) as Partial<GameInfo>[];
   const out: GameInfo[] = [];
   for (const g of list) {
@@ -24,7 +25,7 @@ export async function gamesOverview(dir: string): Promise<GameInfo[]> {
       play: existsSync(path.join(root, "build/index.html")) ? url("build/index.html") : null,
       zip: existsSync(path.join(root, `${g.slug}.zip`)) ? url(`${g.slug}.zip`) : null,
       covers: store.filter((f) => f.startsWith("cover_") && f.endsWith(".png")).map((f) => url(`store/${f}`)),
-      videos: store.filter((f) => f.endsWith(".mp4")).map((f) => url(`store/${f}`)),
+      videos: g.videos?.length ? g.videos : store.filter((f) => f.endsWith(".mp4")).map((f) => ({ name: f.replace(/\.mp4$/, "").replace(/_/g, " "), url: url(`store/${f}`) })),
       submit: store.includes("SUBMIT.md") ? await readFile(path.join(root, "store/SUBMIT.md"), "utf8") : null,
     });
   }

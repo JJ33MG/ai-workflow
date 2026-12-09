@@ -21,7 +21,7 @@ function card(g) {
       g.zip ? h("a", { class: "btn", href: g.zip, download: "" }, "⬇ Zip voor CrazyGames") : null,
       g.status !== "submitted" && g.status !== "live" ? h("a", { class: "btn", href: "https://developer.crazygames.com/", target: "_blank", rel: "noopener" }, "📤 Indienen op CrazyGames") : null),
     g.covers.length ? h("p", {}, h("strong", {}, "Covers: "), ...g.covers.flatMap((u, i) => [i ? " · " : "", h("a", { href: u, download: "" }, label(u))])) : null,
-    g.videos.length ? h("p", {}, h("strong", {}, "Previewvideo's: "), ...g.videos.flatMap((u, i) => [i ? " · " : "", h("a", { href: u, download: "" }, label(u))])) : null,
+    g.videos.length ? h("p", {}, h("strong", {}, "Previewvideo's: "), ...g.videos.flatMap((v, i) => [i ? " · " : "", h("a", { href: v.url, download: "", target: "_blank", rel: "noopener" }, v.name)])) : null,
     g.submit ? h("details", {}, h("summary", {}, "Antwoorden voor het formulier"), h("pre", { class: "game-submit" }, g.submit)) : null);
 }
 
