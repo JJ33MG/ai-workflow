@@ -312,6 +312,13 @@
   "captions": "whatif/captions/whatif_02_drop.srt"
  },
  {
+  "match": "What If 3:",
+  "ytTitle": "What if the Moon came twice as close, again and again? #shorts",
+  "ytDescription": "Halve the Moon's distance, then halve it again. What happens to the month, the tides and the sky?\n\nToday, 384,400 km: a month of 27.3 days, an ocean tide of about 0.5 m, the Moon as wide as a pea at arm's length. 192,200 km: 9.6 days, tides of 4.4 m (a double-decker bus). 96,100 km: 3.4 days, 36 m, as wide as your thumb. 48,050 km: 29 hours, 300 m (almost the Eiffel Tower), and only one moonrise every 5.8 days. 24,025 km, closer than the GPS satellites: one orbit in 10.2 hours, faster than the Earth turns, so the Moon rises in the west. 12,012 km: inside the Roche limit (about 18,400 km), where Earth's tides tear the Moon apart into a ring.\n\nAssumptions: no Sun, the Moon on a circular orbit, simple equilibrium ocean tides on a rigid Earth (real coastlines make tides bigger or smaller), the Moon held together by its own gravity, nothing else changes. Every number computed twice: Kepler's law and a step-by-step orbit simulation for the month; the exact tidal potential in closed form and as a series for the tides. Values: NASA Earth and Moon fact sheets, CODATA (NIST) for G, GPS.gov for the GPS orbit.\n\nWhich what if next?\n\n#whatif #science #moon",
+  "ytTags": "what if, moon, tides, roche limit, orbit, science, physics",
+  "captions": "whatif/captions/whatif_03_moon.srt"
+ },
+ {
   "match": "RoamGem 10:",
   "ytTitle": "A week of Norway's fjords by campervan: what does it really cost?",
   "ytDescription": "Bergen to Ålesund by campervan: 7 days, 700 km, never more than about 200 km a day. Fuel about €129, 7 nights at a campsite €245: about €374. Norway's road tolls (AutoPASS) and fjord ferries come on top, and RoamGem tells you they are not included.\n\nWith quiet gems on the way, each a real place checked on Google Maps.\n\nRoamGem plans your road trip day by day: the gems, a bed every night, and the real costs. Coming soon: roamgem.com\n\nEstimates. Footage: Pixabay. Gem photos: Google Maps.\n\n#roadtrip #norway #campervan",

@@ -85,6 +85,12 @@ From a video on the new rules for faceless channels. How they apply here:
   costs 41. On Instagram it is the other way round: the cost question ("What does a drive to Lake Garda really cost?")
   114 views, the others 3-7. So: a scenic trip with a cost question as the hook works for both; keep reels short.
 
+## What If
+
+- 9 Dec: no What If channel in `/api/youtube/stats` yet, so no numbers; episodes 1-3 wait in the library. Once it has
+  views, compare the first spoken line (ep 1 "twice as fast every second", ep 2 "ten times higher every time", ep 3
+  "the Moon twice as close, again and again") and how much of each Short is watched, and write it here.
+
 ## clipzss
 
 - (To fill in: which campaigns and openings get views. 7 Dec: first clips 66-174 views in a day.)
