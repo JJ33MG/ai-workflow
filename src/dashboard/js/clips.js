@@ -73,10 +73,12 @@ function row(v) {
     actions = h("div", { class: "vid-actions" },
       h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "🚀 Publiceren"),
       h("span", { class: "muted" }, "nog privé"),
+      h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download"),
       h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Campagne: ${v.campaign}`));
   } else if (v.state === "live") {
     actions = h("div", { class: "vid-actions" },
       h("strong", {}, `⏱ nog ${v.minutesLeft} min`),
+      h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download video"),
       h("button", { class: "btn btn-sm", onclick: (e) => copy(v.postedUrl, e.currentTarget) }, "📋 Kopieer link"),
       h("a", { class: "btn btn-sm btn-primary", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Indienen: ${v.campaign}`));
   } else {
