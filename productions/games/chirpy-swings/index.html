@@ -1,0 +1,463 @@
+<title>Chirpy Swings</title>
+<meta name="claude:search" content="A one-tap timing game. A little chick leaps from swing to swing at a twilight fair: tap when the next swing passes the glowing ring to land, hit it dead centre for a Perfect and build combos. It speeds up, and every ten leaps brings a new twist: drifting clouds, blinking swings, loop-de-loops and ropes that snap.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap">
+<style>
+/* VOICE a cosy fairground toy at dusk
+   IDEA one chick, a string of fairy lights, swings that never stop
+   PICTURE the whole screen is the sky: lights wire, swings, the chick, the ring to land in
+   COLOUR warm sky that cools into night as you climb; yellow chick, wooden swings, gold for Perfect
+   TYPE Baloo 2 for numbers and headings + Nunito for text
+   LAYOUT score on top, the swings in the middle, hint at the bottom; same on phone and desktop */
+:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.78);--panel:rgba(30,18,60,.55);--chick:#ffd23f;--accent:#ff6b8b;--gold:#ffc83d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#2a1f55;color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+.hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:flex-start;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));pointer-events:none}
+.chip{background:var(--panel);border-radius:14px;padding:6px 12px;font:800 16px/1.2 "Baloo 2",system-ui,sans-serif;white-space:nowrap;color:#fff;border:0;min-height:44px;display:flex;align-items:center;gap:6px}
+button.chip{pointer-events:auto;cursor:pointer;min-width:44px;justify-content:center;font-size:20px}
+.score{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 4px);transform:translateX(-50%);text-align:center;pointer-events:none}
+.score b{display:block;font:800 60px/1 "Baloo 2",system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 rgba(40,20,80,.35)}
+.score b.pop{animation:pop .25s ease-out}
+@keyframes pop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+.banner{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 84px);transform:translateX(-50%);background:#fff;color:#3a2470;border-radius:16px;padding:8px 16px;font:800 18px/1.2 "Baloo 2",system-ui,sans-serif;text-align:center;box-shadow:0 5px 0 rgba(40,20,80,.3);pointer-events:none;width:max-content;max-width:min(92vw,460px);animation:drop .45s cubic-bezier(.3,1.6,.5,1)}
+.banner small{display:block;font:700 14px/1.3 Nunito,system-ui,sans-serif;color:#6a5a92}
+@keyframes drop{0%{transform:translate(-50%,-30px) scale(.7);opacity:0}100%{transform:translate(-50%,0) scale(1);opacity:1}}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);background:var(--panel);border-radius:14px;padding:9px 16px;font-weight:800;font-size:16px;pointer-events:none;text-align:center;width:max-content;max-width:min(92vw,440px)}
+.card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,380px);max-height:88vh;overflow:auto;background:#fff;color:#2b1d55;border-radius:24px;padding:22px 20px 20px;text-align:center;box-shadow:0 10px 0 rgba(40,20,80,.35)}
+@media (orientation:portrait){.card{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 28px);transform:translateX(-50%)}}
+.card h1{font:800 50px/0.95 "Baloo 2",system-ui,sans-serif;margin:0 0 8px;color:var(--accent)}
+.card h1 span{display:block;color:#f5a400}
+.card h2{font:800 34px/1.05 "Baloo 2",system-ui,sans-serif;margin:0 0 4px;color:var(--accent)}
+.card p{margin:4px 0;font-size:16px}
+.card .big{font:800 64px/1 "Baloo 2",system-ui,sans-serif;color:#2b1d55;margin:2px 0}
+.card .sub{color:#6a5a92;font-size:15px}
+.card .new{display:inline-block;background:var(--gold);color:#5a3a00;border-radius:10px;padding:2px 10px;font:800 15px/1.4 "Baloo 2",system-ui,sans-serif}
+.card button.go{margin-top:14px;font:800 20px/1 "Baloo 2",system-ui,sans-serif;background:var(--accent);color:#fff;border:0;border-radius:16px;padding:14px 28px;min-height:52px;cursor:pointer;box-shadow:0 5px 0 #c23e5e}
+.card button.go:active{transform:translateY(3px);box-shadow:0 2px 0 #c23e5e}
+</style>
+<canvas id="game" aria-label="Game: tap to leap to the next swing"></canvas>
+<div class="hud">
+  <div class="chip" id="best">★ 0</div>
+  <button class="chip" id="mute" type="button" aria-label="Sound on or off">🔊</button>
+</div>
+<div class="score" id="scorebox" hidden><b id="score">0</b></div>
+<div class="banner" id="banner" hidden></div>
+<div class="hint" id="hint" hidden></div>
+<div class="card" id="card" hidden></div>
+<script>
+{
+// CG: the CrazyGames build (Basic Launch, no SDK): nothing is saved, the best score lasts for the session only.
+const CG = false;
+let saved = {};
+if (!CG) try { saved = JSON.parse(localStorage.getItem("chirpy-swings") || "{}"); } catch { saved = {}; }
+const S = { state: "title", best: saved.best || 0, muted: !!saved.muted, seen: !!saved.seen, score: 0, hops: 0, combo: 0, newBest: false };
+const save = () => { if (CG) return; try { localStorage.setItem("chirpy-swings", JSON.stringify({ best: S.best, muted: S.muted, seen: S.seen })); } catch {} };
+const $ = (id) => document.getElementById(id);
+const cv = $("game"), ctx = cv.getContext("2d");
+const touch = matchMedia("(pointer: coarse)").matches;
+let W = 0, H = 0, DPR = 1;
+
+// ---- sound: a tiny synth, started by the first tap ----
+let ac = null;
+function snd(kind, k = 0) {
+  if (S.muted) return;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const t = ac.currentTime, out = ac.createGain(); out.gain.value = 0.9; out.connect(ac.destination);
+    const tone = (f1, f2, dur, type, at = 0, vol = 0.16) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+      o.frequency.setValueAtTime(f1, t + at); o.frequency.exponentialRampToValueAtTime(f2, t + at + dur);
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + dur + 0.02);
+    };
+    if (kind === "jump") { tone(520, 1050, 0.12, "triangle", 0, 0.18); tone(1050, 1400, 0.06, "sine", 0.08, 0.08); }
+    if (kind === "land") { tone(190, 80, 0.14, "sine", 0, 0.32); tone(900, 700, 0.03, "square", 0, 0.03); }
+    if (kind === "perfect") { const b = 660 * Math.pow(2, Math.min(k, 12) / 12); [1, 1.25, 1.5, 2].forEach((m, i) => tone(b * m, b * m, 0.16, "triangle", i * 0.045, 0.13)); }
+    if (kind === "bonus") [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, f, 0.14, "square", i * 0.05, 0.05));
+    if (kind === "miss") { tone(880, 180, 0.65, "triangle", 0, 0.2); tone(440, 110, 0.5, "sine", 0.1, 0.12); }
+    if (kind === "snap") { tone(300, 60, 0.18, "sawtooth", 0, 0.12); }
+    if (kind === "twist") [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.2, "triangle", i * 0.08, 0.15));
+    if (kind === "click") tone(700, 900, 0.06, "sine", 0, 0.12);
+  } catch {}
+}
+
+// ---- random numbers: seeded per run so a test can replay one ----
+let seedV = 1;
+const rnd = () => (seedV = (seedV * 16807) % 2147483647) / 2147483647;
+
+// ---- difficulty: n = leaps already made. Swings speed up and seats shrink until about 55 leaps, then hold. ----
+function diff(n) {
+  const m = Math.min(n, 55);
+  return { per: Math.max(1.15, 2.4 - 0.03 * m), hw: Math.max(33, 54 - 0.4 * m), amp: Math.min(0.7, 0.55 + 0.003 * m), tj: Math.max(0.27, 0.34 - 0.0013 * m) };
+}
+const TWISTS = [
+  null,
+  ["New twist: drifting clouds", "Clouds slide side to side. Same timing!"],
+  ["New twist: blinky swings", "They glow every other swing. Land on a glow."],
+  ["New twist: loop-de-loops", "They spin all the way round. Land at the bottom."],
+  ["New twist: worn ropes", "Ropes snap if you sit too long. Keep moving!"],
+  ["Faster!", "Everything at once now"],
+];
+const PALETTES = [ // sky top, sky bottom, far hills, near hills
+  ["#ff8f8f", "#ffd59e", "#e9827f", "#c9636e"],
+  ["#8a6cf0", "#ffb0c4", "#a8749e", "#7d5687"],
+  ["#4a3ea8", "#d48fc9", "#6c4d97", "#4e3679"],
+  ["#1b1f5c", "#5a4a9e", "#352f78", "#241f58"],
+  ["#0c2440", "#2c7a86", "#15435a", "#0c2c40"],
+  ["#ff7eb3", "#ffe29a", "#e48aa6", "#c46a8f"],
+];
+const tierOf = (n) => Math.min(Math.floor(n / 10), 5);
+const R_CHICK = 24;
+
+// ---- platforms: every one hangs from the lights wire at y = 0 (y points down) ----
+let plats = [], cur = 0;
+function makePlat(i, prev) {
+  if (i === 0) return { i, x: 0, type: "perch", y0: 165, hw: 46, rest: { x: 0, y: 165 } };
+  const n = i - 1, d = diff(n), tier = tierOf(n), first = n % 10 === 0 && n > 0 && n <= 40;
+  const pool = ["swing"]; if (tier >= 1) pool.push("cloud", "swing"); if (tier >= 3) pool.push("loop");
+  let type = pool[Math.floor(rnd() * pool.length)];
+  if (first && tier === 1) type = "cloud";
+  if (first && tier === 3) type = "loop";
+  const x = prev.x + 235 + rnd() * 45, w = (2 * Math.PI) / d.per, ph = rnd() * Math.PI * 2;
+  const p = { i, x, type, hw: d.hw, w, ph, tj: d.tj, fray: tier >= 4 && type !== "perch" };
+  if (type === "swing") { p.L = 145 + rnd() * 45; p.amp = d.amp; p.rest = { x, y: p.L }; }
+  if (type === "cloud") { p.y0 = 150 + rnd() * 40; p.ax = 95 + rnd() * 15; p.rest = { x, y: p.y0 }; }
+  if (type === "loop") { p.R = 72; p.w = w / 1.3; p.hubY = 95 + rnd() * 25; p.rest = { x, y: p.hubY + p.R }; }
+  // Blinky: glows on every other pass through the middle (blink period = two swing passes), solid while glowing.
+  if (tier >= 2 && type !== "loop" && (rnd() < 0.4 || (first && tier === 2))) { p.blink = true; p.bw = p.w / 2; p.bph = -p.ph / 2; }
+  return p;
+}
+function seatAt(p, t) {
+  if (p.dropT != null) { const dt = Math.max(0, t - p.dropT), s = p.dropFrom; return { x: s.x, y: s.y + 900 * dt * dt, a: s.a + dt * 3 }; }
+  if (p.type === "perch") return { x: p.x, y: p.y0, a: 0 };
+  if (p.type === "swing") { const th = p.amp * Math.sin(p.w * t + p.ph); return { x: p.x + p.L * Math.sin(th), y: p.L * Math.cos(th), a: th }; }
+  if (p.type === "cloud") { const q = p.w * t + p.ph; return { x: p.x + p.ax * Math.sin(q), y: p.y0 + 4 * Math.sin(2 * q), a: 0 }; }
+  const q = p.w * t + p.ph; return { x: p.x + p.R * Math.sin(q), y: p.hubY + p.R * Math.cos(q), a: 0 };
+}
+const glow = (p, t) => (p.blink ? 0.5 + 0.5 * Math.cos(p.bw * t + p.bph) : 1);
+const solid = (p, t) => p.dropT == null && glow(p, t) > 0.3;
+// Where the chick stands on a seat: local (u along the plank, v up from it) to world.
+const onSeat = (s, u) => ({ x: s.x + u * Math.cos(s.a) - (R_CHICK + 5) * Math.sin(s.a), y: s.y - u * Math.sin(s.a) - (R_CHICK + 5) * Math.cos(s.a) });
+function judge(p, t) {
+  const s = seatAt(p, t), dx = s.x - p.rest.x, dy = s.y - p.rest.y, ok = solid(p, t) && Math.abs(dx) <= p.hw + 6 && Math.abs(dy) <= 26;
+  return { ok, perfect: ok && Math.abs(dx) <= Math.max(8, p.hw * 0.22), dx, edge: Math.abs(dx) / p.hw };
+}
+
+// ---- game clock: seconds of play, frozen for a hit-stop; taps between frames get their exact time ----
+let simT = 0, lastPerf = performance.now(), hitstop = 0;
+const nowT = () => simT + (hitstop > 0 ? 0 : Math.min(0.05, (performance.now() - lastPerf) / 1000));
+
+// ---- the chick ----
+const C = { mode: "ride", off: 0, x: 0, y: 0, sx: 1, sy: 1, rot: 0, vx: 0, vy: 0, g: 0, t0: 0, from: null, to: null, H: 0, rideT: 0, blink: 0, flap: 0, why: "" };
+let parts = [], texts = [], rings = [], shake = 0, cam = { x: 0, tx: 0 }, sky = { from: 0, to: 0, k: 1 }, deadT = 0, bannerT = 0, ready = false;
+
+function reset() {
+  seedV = (testSeed ?? Math.floor(Math.random() * 2e9)) || 1;
+  plats = [makePlat(0)]; for (let i = 1; i <= 5; i++) plats.push(makePlat(i, plats[i - 1]));
+  cur = 0; S.score = 0; S.hops = 0; S.combo = 0; S.newBest = false;
+  Object.assign(C, { mode: "ride", off: 0, sx: 1, sy: 1, rot: 0, rideT: simT, why: "" });
+  parts = []; texts = []; rings = []; sky = { from: 0, to: 0, k: 1 };
+  cam.x = cam.tx = targetCam(); $("score").textContent = "0"; $("banner").hidden = true;
+}
+const plat = (i) => plats.find((p) => p.i === i);
+function startRun() {
+  reset(); S.state = "play"; $("card").hidden = true; $("scorebox").hidden = false;
+  if (!S.seen) showHint(); else $("hint").hidden = true;
+}
+function showHint() { $("hint").hidden = false; $("hint").textContent = touch ? "Tap when the ring lights up" : "Click or press Space when the ring lights up"; }
+
+function tap() {
+  if (S.state === "title") { snd("click"); startRun(); return; }
+  if (S.state === "over") { if (nowT() - deadT > 0.35) { snd("click"); startRun(); } return; }
+  if (S.state !== "play" || C.mode !== "ride") return;
+  const t = nowT(), p = plat(cur), q = plat(cur + 1), s = seatAt(p, t), from = onSeat(s, C.off);
+  C.mode = "jump"; C.t0 = t; C.tj = q.tj; C.from = from; C.to = { x: q.rest.x, y: q.rest.y - R_CHICK - 5 };
+  C.H = 70 + Math.max(0, from.y - C.to.y) * 0.6; C.sx = 0.75; C.sy = 1.3;
+  for (let i = 0; i < 6; i++) burst(from.x, from.y + R_CHICK, "#fff3c4", 1, 120);
+  snd("jump");
+}
+function land(t) {
+  const q = plat(cur + 1), j = judge(q, t);
+  if (!j.ok) {
+    const fromS = C.from, to = C.to;
+    Object.assign(C, { mode: "fall", vx: (to.x - fromS.x) / C.tj, vy: (to.y - fromS.y + 4 * C.H) / C.tj, g: (8 * C.H) / (C.tj * C.tj), x: to.x, y: to.y });
+    C.why = !solid(q, t) ? "That swing was asleep!" : j.edge < 2.2 ? "So close!" : "Missed the swing!";
+    return die(t);
+  }
+  cur++; S.hops++; C.mode = "ride"; C.rideT = t; C.off = Math.max(-q.hw * 0.8, Math.min(q.hw * 0.8, -j.dx)); C.sx = 1.35; C.sy = 0.7;
+  q.bump = t;
+  let gain = 1, label = j.edge > 0.75 ? "Close!" : j.edge > 0.45 ? "Good" : "Nice!", col = "#ffffff";
+  if (j.perfect) { S.combo++; gain = 2; label = S.combo > 1 ? `Perfect ×${S.combo}` : "Perfect!"; col = "#ffd84a"; hitstop = 0.06; shake = 7; snd("perfect", S.combo); rings.push({ x: q.rest.x, y: q.rest.y, t }); for (let i = 0; i < 22; i++) burst(q.rest.x, q.rest.y - 10, i % 2 ? "#ffd84a" : "#fff", 1.4, 340); }
+  else { S.combo = 0; shake = 4; snd("land"); for (let i = 0; i < 8; i++) burst(C.to.x, q.rest.y, q.type === "cloud" ? "#fff" : "#e8b07a", 1, 160); }
+  if (j.perfect && S.combo % 5 === 0) { gain += 5; texts.push({ x: q.rest.x, y: q.rest.y - 120, s: "Combo bonus +5", col: "#ff8fb1", t, big: 0.8 }); snd("bonus"); }
+  S.score += gain;
+  texts.push({ x: q.rest.x, y: q.rest.y - 70, s: label, col, t, big: j.perfect ? 1.25 : 0.9 });
+  texts.push({ x: q.rest.x + 58, y: q.rest.y - 30, s: `+${gain}`, col: "#fff", t, big: 0.6 });
+  const sc = $("score"); sc.textContent = S.score; sc.classList.remove("pop"); void sc.offsetWidth; sc.classList.add("pop");
+  if (S.score > S.best) { S.best = S.score; S.newBest = true; }
+  hudBest();
+  if (S.hops >= 2 && !S.seen) { S.seen = true; save(); $("hint").hidden = true; }
+  if (S.hops % 10 === 0 && S.hops <= 50) twist(tierOf(S.hops), t);
+  while (plats[plats.length - 1].i < cur + 5) plats.push(makePlat(plats[plats.length - 1].i + 1, plats[plats.length - 1]));
+  plats = plats.filter((p) => p.i >= cur - 2);
+}
+function twist(tier, t) {
+  const tw = TWISTS[tier]; if (!tw) return;
+  const b = $("banner"); b.replaceChildren(document.createTextNode(tw[0])); const sm = document.createElement("small"); sm.textContent = tw[1]; b.append(sm);
+  b.hidden = false; b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; bannerT = t;
+  sky = { from: skyTier(), to: tier, k: 0 }; snd("twist");
+  for (let i = 0; i < 30; i++) burst(cam.x + Math.random() * viewW(), -20, ["#ff6b8b", "#ffd84a", "#7fe0ff", "#a7f07a"][i % 4], 1.2, 200, true);
+}
+function die(t) {
+  S.state = "dead"; deadT = t; S.combo = 0; shake = 12; snd("miss");
+  for (let i = 0; i < 14; i++) burst(C.x, C.y, i % 3 ? "#ffd23f" : "#fff3c4", 1.3, 260);
+}
+function gameOver() {
+  S.state = "over"; deadT = nowT(); save();
+  card((add) => {
+    add("h2", C.why || "Oops!");
+    add("p", "Score", "sub");
+    add("div", String(S.score), "big");
+    if (S.newBest && S.score > 0) add("span", "New best!", "new"); else add("p", `Best ${S.best}`, "sub");
+    add("button", touch ? "Tap to leap again" : "Click or Space to leap again", "go").onclick = (e) => { e.stopPropagation(); tap(); };
+  });
+}
+function card(build) {
+  const el = $("card"); el.replaceChildren();
+  const add = (tag, text, cls, parent = el) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; parent.append(e); return e; };
+  build(add); el.hidden = false; $("hint").hidden = true; $("banner").hidden = true;
+}
+function title() {
+  S.state = "title"; reset(); $("scorebox").hidden = true;
+  card((add) => {
+    const h = add("h1", "Chirpy"); add("span", "Swings", "", h);
+    add("p", "Leap from swing to swing.");
+    add("p", "Tap as the next swing comes in. Land dead centre for a Perfect!", "sub");
+    if (S.best) add("p", `Best ${S.best}`, "sub");
+    add("button", "Play", "go").onclick = (e) => { e.stopPropagation(); tap(); };
+  });
+}
+function hudBest() { $("best").textContent = `★ ${S.best}`; $("mute").textContent = S.muted ? "🔇" : "🔊"; }
+
+// ---- particles and text ----
+function burst(x, y, col, size, speed, confetti = false) {
+  const a = confetti ? Math.PI / 2 + (Math.random() - 0.5) : Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
+  parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (confetti ? 0 : speed * 0.3), r: (2 + Math.random() * 3) * size, life: confetti ? 2.2 : 0.6 + Math.random() * 0.4, col, rot: Math.random() * 6, conf: confetti });
+}
+
+// ---- view ----
+const portrait = () => H > W * 1.1;
+function scale() { return Math.min(W / (260 * (portrait() ? 1.75 : 2.5)), H / 600); }
+const viewW = () => W / scale();
+const targetCam = () => (plat(cur)?.rest.x ?? 0) - viewW() * (portrait() ? 0.24 : 0.26);
+const baseY = () => H * (portrait() ? 0.56 : 0.6) - 170 * scale();
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cam.x = cam.tx = targetCam();
+}
+const skyTier = () => (sky.k >= 1 ? sky.to : sky.from);
+const mix = (a, b, k) => { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const c = (s) => Math.round(((pa >> s) & 255) * (1 - k) + ((pb >> s) & 255) * k); return `rgb(${c(16)},${c(8)},${c(0)})`; };
+
+function drawSky(t) {
+  const A = PALETTES[sky.from], B = PALETTES[sky.to], k = Math.min(1, sky.k), col = (i) => mix(A[i], B[i], k);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, col(0)); g.addColorStop(1, col(1));
+  ctx.fillStyle = g; ctx.fillRect(-30, -30, W + 60, H + 60);
+  const dark = (sky.from >= 3 ? 1 - k : 0) + (sky.to >= 3 && sky.to < 5 ? k : 0);
+  const sc = scale(), r0 = seedOf(7);
+  if (dark > 0.02) for (let i = 0; i < 90; i++) { const x = ((r0() * W * 1.5 - cam.x * sc * 0.05) % (W + 20) + W + 20) % (W + 20), y = r0() * H * 0.7, tw = 0.5 + 0.5 * Math.sin(t * 2 + i); ctx.fillStyle = `rgba(255,255,240,${dark * (0.3 + 0.6 * tw)})`; ctx.fillRect(x, y, 2, 2); }
+  // moon or sun
+  const mx = W * 0.8, my = H * 0.17, mr = Math.min(W, H) * 0.07;
+  ctx.fillStyle = `rgba(255,250,220,${0.25})`; ctx.beginPath(); ctx.arc(mx, my, mr * 1.6, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff6d8"; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
+  // hills: two layers that move slower than the swings
+  for (const [layer, par, amp, base] of [[2, 0.15, 40, 0.8], [3, 0.35, 55, 0.9]]) {
+    ctx.fillStyle = col(layer); ctx.beginPath(); ctx.moveTo(-10, H + 10);
+    const off = cam.x * sc * par;
+    for (let x = -10; x <= W + 30; x += 20) { const wx = (x + off) / sc; ctx.lineTo(x, H * base - amp * sc * (0.6 + 0.4 * Math.sin(wx * 0.006 + layer) + 0.3 * Math.sin(wx * 0.017))); }
+    ctx.lineTo(W + 30, H + 10); ctx.fill();
+  }
+  // background clouds
+  ctx.fillStyle = "rgba(255,255,255,.17)";
+  for (let i = 0; i < 5; i++) { const span = W + 300, x = ((i * 397 - cam.x * sc * 0.25 - t * 8) % span + span) % span - 150, y = H * (0.12 + 0.09 * (i % 3)); puffs(x, y, 30 + (i % 3) * 10); }
+}
+function puffs(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.arc(x + r * 0.9, y + r * 0.2, r * 0.75, 0, 7); ctx.arc(x - r * 0.9, y + r * 0.25, r * 0.7, 0, 7); ctx.arc(x + r * 0.2, y - r * 0.5, r * 0.7, 0, 7); ctx.fill(); }
+function seedOf(n) { let v = n * 9301 + 49297; return () => (v = (v * 16807) % 2147483647) / 2147483647; }
+
+function drawWire(t) {
+  const x0 = Math.floor(cam.x / 60) * 60 - 60, x1 = cam.x + viewW() + 60, cols = ["#ff6b8b", "#ffd84a", "#7fe0ff", "#a7f07a", "#ffa24c"];
+  ctx.strokeStyle = "rgba(40,20,60,.75)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x1, 0); ctx.stroke();
+  for (let x = x0; x < x1; x += 60) {
+    const i = Math.round(x / 60), c = cols[((i % 5) + 5) % 5], on = 0.65 + 0.35 * Math.sin(t * 3 + i * 1.7);
+    ctx.globalAlpha = 0.35 * on; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 30, 10, 13, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x + 30, 9, 5, 7, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#3a2a4a"; ctx.fillRect(x + 27, 0, 6, 3);
+  }
+}
+function plank(w, h, colA, colB) {
+  rr(-w / 2, -h / 2, w, h, h / 2, colB); rr(-w / 2, -h / 2, w, h * 0.55, h / 3, colA);
+}
+function rr(x, y, w, h, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); }
+function drawPlat(p, t, isNext) {
+  const s = seatAt(p, t), gl = glow(p, t), sol = solid(p, t);
+  const bump = p.bump != null ? Math.max(0, 1 - (t - p.bump) * 5) * 6 : 0;
+  ctx.save(); ctx.globalAlpha = p.blink ? 0.25 + 0.75 * gl : 1;
+  if (p.type === "swing" || p.type === "perch") {
+    const top = p.dropT != null ? null : { x: p.x, y: 0 };
+    if (top) {
+      ctx.strokeStyle = p.fray && p.i === cur ? fraycol(t) : "#5a3a2a"; ctx.lineWidth = 3;
+      const e1 = { x: s.x - Math.cos(s.a) * (p.hw - 6), y: s.y + Math.sin(s.a) * (p.hw - 6) + bump }, e2 = { x: s.x + Math.cos(s.a) * (p.hw - 6), y: s.y - Math.sin(s.a) * (p.hw - 6) + bump };
+      ctx.beginPath(); ctx.moveTo(top.x - 4, 0); ctx.lineTo(e1.x, e1.y); ctx.moveTo(top.x + 4, 0); ctx.lineTo(e2.x, e2.y); ctx.stroke();
+      ctx.fillStyle = "#3a2a4a"; ctx.beginPath(); ctx.arc(top.x, 2, 5, 0, 7); ctx.fill();
+    }
+    ctx.translate(s.x, s.y + bump); ctx.rotate(-s.a);
+    plank(p.hw * 2 + 8, 14, p.type === "perch" ? "#ffb15c" : "#e9a15f", p.type === "perch" ? "#c86f2c" : "#a85f2a");
+    if (p.blink) { ctx.globalAlpha = gl; ctx.fillStyle = "#fff59a"; ctx.shadowColor = "#fff27a"; ctx.shadowBlur = 18 * gl; rr(-p.hw - 4, -7, p.hw * 2 + 8, 6, 3, "#fff59a"); ctx.shadowBlur = 0; }
+  } else if (p.type === "cloud") {
+    ctx.translate(s.x, s.y + bump);
+    ctx.fillStyle = "rgba(120,90,170,.25)"; puffs(0, 10, p.hw * 0.45);
+    ctx.fillStyle = p.blink ? mix("#ffffff", "#fff6a0", gl) : "#ffffff"; puffs(0, 4, p.hw * 0.45);
+    if (p.blink && gl > 0.3) { ctx.shadowColor = "#fff27a"; ctx.shadowBlur = 16 * gl; puffs(0, 4, p.hw * 0.42); ctx.shadowBlur = 0; }
+  } else if (p.type === "loop") {
+    const hub = { x: p.x, y: p.hubY };
+    ctx.strokeStyle = "#5a3a2a"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hub.x, 0); ctx.lineTo(hub.x, hub.y); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.setLineDash([4, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hub.x, hub.y, p.R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = "#8a5a3a"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(hub.x, hub.y); ctx.lineTo(s.x, s.y + bump); ctx.stroke();
+    ctx.save(); ctx.translate(hub.x, hub.y); ctx.rotate(p.w * t * 1.5);
+    for (let k = 0; k < 4; k++) { ctx.fillStyle = ["#ff6b8b", "#ffd84a", "#7fe0ff", "#a7f07a"][k]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 16, k * Math.PI / 2, k * Math.PI / 2 + 1.1); ctx.fill(); }
+    ctx.restore(); ctx.fillStyle = "#3a2a4a"; ctx.beginPath(); ctx.arc(hub.x, hub.y, 4, 0, 7); ctx.fill();
+    ctx.translate(s.x, s.y + bump); plank(p.hw * 2 + 8, 14, "#ff9ab3", "#d0577a");
+  }
+  ctx.restore();
+  // the landing ring: where the next seat has to be when the chick comes down
+  if (isNext && S.state !== "title") {
+    // lit = a tap right now would land (the hop takes p.tj seconds)
+    const pulse = 0.5 + 0.5 * Math.sin(t * 6), near = C.mode === "ride" && S.state === "play" && judge(p, t + p.tj).ok;
+    if (near) { ctx.fillStyle = "rgba(255,236,120,.28)"; ctx.beginPath(); ctx.ellipse(p.rest.x, p.rest.y + 2, p.hw + 4, 15, 0, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = near ? `rgba(255,236,120,${0.75 + 0.25 * pulse})` : "rgba(255,255,255,.55)"; ctx.lineWidth = near ? 4 : 3; ctx.setLineDash([7, 7]);
+    ctx.beginPath(); ctx.ellipse(p.rest.x, p.rest.y + 2, p.hw + 4, 15, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = near ? "rgba(255,236,120,.9)" : "rgba(255,255,255,.6)"; ctx.beginPath(); ctx.moveTo(p.rest.x, p.rest.y + 26); ctx.lineTo(p.rest.x - 7, p.rest.y + 38); ctx.lineTo(p.rest.x + 7, p.rest.y + 38); ctx.fill();
+  }
+}
+function fraycol(t) { const k = C.mode === "ride" ? Math.min(1, Math.max(0, (t - C.rideT) / FRAY)) : 0; return mix("#5a3a2a", "#ff3b3b", k); }
+const FRAY = 3.4;
+
+function drawChick(x, y, sx, sy, rot, t, dead) {
+  ctx.save(); ctx.translate(x, y + R_CHICK); ctx.rotate(rot); ctx.scale(sx, sy); ctx.translate(0, -R_CHICK);
+  const r = R_CHICK;
+  ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.beginPath(); ctx.ellipse(2, r * 0.95, r * 0.8, r * 0.18, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#f5a400"; ctx.beginPath(); ctx.moveTo(-2, -r * 0.92); ctx.quadraticCurveTo(-8, -r * 1.45, 2, -r * 1.35); ctx.quadraticCurveTo(4, -r * 1.2, 6, -r * 1.42); ctx.quadraticCurveTo(10, -r * 1.1, 4, -r * 0.9); ctx.fill();
+  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.1); g.addColorStop(0, "#fff2a8"); g.addColorStop(0.55, "#ffd23f"); g.addColorStop(1, "#f2a516");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff1b8"; ctx.beginPath(); ctx.ellipse(-2, r * 0.42, r * 0.55, r * 0.42, 0, 0, 7); ctx.fill();
+  const fl = C.mode === "jump" || dead ? Math.sin(t * 40) * 0.6 : 0;
+  ctx.fillStyle = "#f2b01e"; ctx.save(); ctx.translate(-r * 0.55, r * 0.1); ctx.rotate(-0.5 + fl); ctx.beginPath(); ctx.ellipse(-r * 0.15, 0, r * 0.42, r * 0.24, 0, 0, 7); ctx.fill(); ctx.restore();
+  ctx.fillStyle = "#ff8c42"; ctx.beginPath(); ctx.moveTo(r * 0.82, -r * 0.12); ctx.lineTo(r * 1.28, r * 0.02); ctx.lineTo(r * 0.82, r * 0.18); ctx.fill();
+  ctx.fillStyle = "rgba(255,110,130,.45)"; ctx.beginPath(); ctx.ellipse(r * 0.5, r * 0.25, r * 0.17, r * 0.1, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#2b1d38"; ctx.strokeStyle = "#2b1d38"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  if (dead) { ctx.beginPath(); ctx.moveTo(r * 0.2, -r * 0.35); ctx.lineTo(r * 0.5, -r * 0.1); ctx.moveTo(r * 0.5, -r * 0.35); ctx.lineTo(r * 0.2, -r * 0.1); ctx.stroke(); }
+  else if (C.blink > 0) { ctx.beginPath(); ctx.moveTo(r * 0.2, -r * 0.2); ctx.lineTo(r * 0.52, -r * 0.2); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.ellipse(r * 0.38, -r * 0.2, r * 0.13, r * 0.17, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(r * 0.42, -r * 0.28, r * 0.05, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+// ---- main loop ----
+function update(dt, t) {
+  sky.k = Math.min(1, sky.k + dt / 1.5);
+  C.sx += (1 - C.sx) * Math.min(1, dt * 12); C.sy += (1 - C.sy) * Math.min(1, dt * 12);
+  C.blink = C.blink > 0 ? C.blink - dt : Math.random() < dt * 0.4 ? 0.12 : 0;
+  if (C.mode === "ride") {
+    const p = plat(cur), s = seatAt(p, t), at = onSeat(s, C.off);
+    C.x = at.x; C.y = at.y; C.rot = -s.a * 0.6;
+    if (S.state === "play" && p.fray && t - C.rideT > FRAY) {
+      p.dropFrom = s; p.dropT = t; snd("snap"); C.why = "The rope snapped!";
+      Object.assign(C, { mode: "fall", vx: 0, vy: 0, g: 1800 }); die(t);
+    }
+  } else if (C.mode === "jump") {
+    const u = Math.min(1, (t - C.t0) / C.tj);
+    C.x = C.from.x + (C.to.x - C.from.x) * u; C.y = C.from.y + (C.to.y - C.from.y) * u - C.H * 4 * u * (1 - u);
+    C.rot = Math.sin(u * Math.PI) * 0.25;
+    if (u >= 0.5 && C.sy > 1.05) { C.sy = 1; C.sx = 1; }
+    if (t - C.t0 >= C.tj) land(C.t0 + C.tj);
+  } else if (C.mode === "fall") {
+    C.vy += C.g * dt; C.x += C.vx * dt; C.y += C.vy * dt; C.rot += dt * 7;
+  }
+  if (S.state === "dead" && t - deadT > 1.0) gameOver();
+  cam.tx = S.state === "dead" || S.state === "over" ? cam.tx : targetCam();
+  cam.x += (cam.tx - cam.x) * Math.min(1, dt * 4);
+  for (const q of parts) { q.vy += (q.conf ? 60 : 500) * dt; q.x += q.vx * dt * (q.conf ? 0.3 : 1); q.y += q.vy * dt * (q.conf ? 0.5 : 1); q.life -= dt; q.rot += dt * 8; }
+  parts = parts.filter((q) => q.life > 0);
+  texts = texts.filter((q) => t - q.t < 1.1); rings = rings.filter((q) => t - q.t < 0.6);
+  if (!$("banner").hidden && t - bannerT > 2.6) $("banner").hidden = true;
+}
+function draw(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.save();
+  if (shake > 0.3) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); }
+  drawSky(t);
+  const sc = scale();
+  ctx.translate(-cam.x * sc, baseY()); ctx.scale(sc, sc); ctx.translate(0, 0);
+  drawWire(t);
+  for (const p of plats) if (p.rest.x > cam.x - 200 && p.rest.x < cam.x + viewW() + 200) drawPlat(p, t, p.i === cur + 1 && C.mode !== "fall");
+  for (const q of rings) { const k = (t - q.t) / 0.6; ctx.strokeStyle = `rgba(255,216,74,${1 - k})`; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(q.x, q.y, 50 + k * 110, 16 + k * 40, 0, 0, 7); ctx.stroke(); }
+  // worn-rope timer above the chick
+  const p = plat(cur);
+  if (C.mode === "ride" && p?.fray && S.state === "play") {
+    const k = Math.min(1, (t - C.rideT) / FRAY);
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(C.x, C.y - 46, 11, 0, 7); ctx.stroke();
+    ctx.strokeStyle = mix("#7fe07a", "#ff3b3b", k); ctx.beginPath(); ctx.arc(C.x, C.y - 46, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - k)); ctx.stroke();
+  }
+  drawChick(C.x, C.y, C.sx, C.sy, C.rot, t, S.state === "dead" || S.state === "over");
+  for (const q of parts) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 2)); ctx.fillStyle = q.col;
+    if (q.conf) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillRect(-q.r, -q.r / 2, q.r * 2, q.r); ctx.restore(); }
+    else { ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  for (const q of texts) {
+    const k = (t - q.t) / 1.1, pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.6 : 1.2 - Math.min(0.2, (k - 0.12)), y = q.y - k * 50;
+    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+    ctx.font = `800 ${Math.round(34 * q.big * pop)}px "Baloo 2", system-ui, sans-serif`; ctx.textAlign = "center"; ctx.lineJoin = "round";
+    ctx.lineWidth = 7; ctx.strokeStyle = "rgba(50,20,80,.75)"; ctx.strokeText(q.s, q.x, y); ctx.fillStyle = q.col; ctx.fillText(q.s, q.x, y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+function frame() {
+  const now = performance.now(), dtReal = Math.min(0.05, (now - lastPerf) / 1000); lastPerf = now;
+  let dt = dtReal;
+  if (hitstop > 0) { hitstop -= dtReal; dt = 0; }
+  simT += dt; shake *= Math.pow(0.0015, dtReal);
+  update(dt, simT); draw(simT);
+  requestAnimationFrame(frame);
+}
+
+// ---- input: tap or click anywhere, or Space / Enter / Up ----
+cv.addEventListener("pointerdown", (e) => { e.preventDefault(); tap(); });
+$("card").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "BUTTON") tap(); });
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space" || e.code === "Enter" || e.code === "ArrowUp" || e.key === " ") { e.preventDefault(); if (!e.repeat) tap(); }
+  if (e.code === "KeyM") toggleMute();
+});
+function toggleMute() { S.muted = !S.muted; save(); hudBest(); if (!S.muted) snd("click"); }
+$("mute").addEventListener("pointerdown", (e) => e.stopPropagation());
+$("mute").onclick = (e) => { e.stopPropagation(); toggleMute(); e.currentTarget.blur(); };
+window.addEventListener("resize", resize);
+document.addEventListener("visibilitychange", () => { try { if (ac) document.hidden ? ac.suspend() : ac.resume(); } catch {} });
+let testSeed = null;
+if (location.hash.startsWith("#test")) window.__cs = { S, C, plats: () => plats, cur: () => cur, plat, seatAt, solid, judge, nowT, tap, startRun, seed: (v) => (testSeed = v), skipTo: (hops) => { // start a run as if this many leaps were made (for previews and tests)
+  reset(); S.state = "play"; $("card").hidden = true; $("scorebox").hidden = false; $("hint").hidden = true; S.seen = true;
+  plats = [makePlat(0)]; plats[0].x = plats[0].rest.x = 0;
+  for (let i = 1; i <= hops + 5; i++) plats.push(makePlat(i, plats[i - 1]));
+  cur = hops; const p0 = plat(cur); p0.type = "perch"; p0.y0 = 165; p0.rest = { x: p0.x, y: 165 }; p0.fray = false; p0.blink = false;
+  plats = plats.filter((p) => p.i >= cur - 2); S.hops = hops; S.score = hops; $("score").textContent = hops; sky = { from: tierOf(hops), to: tierOf(hops), k: 1 }; C.rideT = simT; cam.x = cam.tx = targetCam();
+} };
+resize(); hudBest(); title();
+document.fonts?.ready?.then(() => {});
+requestAnimationFrame(frame);
+}
+</script>

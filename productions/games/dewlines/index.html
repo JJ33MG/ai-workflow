@@ -1,0 +1,688 @@
+<title>Dewlines</title>
+<meta name="claude:search" content="A calm pipe-turning puzzle. Tap tiles to turn clay pipes so water runs from a little spring to thirsty flowers, which bloom when they drink. 48 levels in six gardens from 3x3 to 7x7: stone tiles that do not turn, two flowers at once, bridges where streams cross, and a no-spill garden. Moves, 1 to 3 stars, undo and hints.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;800&display=swap">
+<style>
+/* VOICE occasion: a quiet garden puzzle for a coffee break
+   IDEA a wooden garden bed of clay pipes; one spring, one or two sleepy flowers that open when the water arrives
+   PICTURE the board is the whole game: cream stone tiles on moss, terracotta channels, clear blue water
+   COLOUR sage and cream ground, wood frame, terracotta pipes, water blue, petal pink; one green for every button
+   TYPE Fredoka for headings, numbers and buttons + Nunito for text
+   LAYOUT HUD strip on top, square board in the middle, three big buttons at the bottom; same on phone and desktop */
+:root{color-scheme:light;--ink:#2d3a2a;--dim:#5f6d59;--panel:rgba(255,253,246,.9);--water:#4fa9d6;--leaf:#5d8f4c;--leafd:#43703a;--petal:#ec8fa8;--gold:#f2c14e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#e6eddc;color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));pointer-events:none}
+.chip{background:var(--panel);border-radius:16px;padding:6px 13px;font:600 18px/1.15 Fredoka,system-ui,sans-serif;white-space:nowrap;color:var(--ink);border:0;box-shadow:0 3px 0 rgba(70,95,55,.16);text-align:left}
+.chip small{display:block;font:800 12px/1.25 Nunito,system-ui,sans-serif;color:var(--dim)}
+.chip small b{color:#d9a21b;font-weight:800}
+button.chip{pointer-events:auto;cursor:pointer;min-height:48px}
+.chip.icon{width:48px;height:48px;padding:0;display:grid;place-items:center}
+.icon svg{width:24px;height:24px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:10px;padding:0 max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px))}
+.bar button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:52px;min-width:0;flex:0 1 128px;padding:0 12px;border:0;border-radius:16px;background:var(--panel);font:600 18px/1 Fredoka,system-ui,sans-serif;color:var(--ink);box-shadow:0 4px 0 rgba(70,95,55,.2);cursor:pointer}
+.bar button svg{width:22px;height:22px;flex:none}
+.bar button:active,.chip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(70,95,55,.2)}
+.bar button:disabled{opacity:.42;cursor:default}
+.bar button.glow{box-shadow:0 4px 0 rgba(70,95,55,.2),0 0 0 3px var(--gold)}
+.tip{position:fixed;left:50%;transform:translateX(-50%);background:var(--panel);border-radius:14px;padding:7px 14px;font-weight:800;font-size:15px;pointer-events:none;text-align:center;width:max-content;max-width:min(92vw,460px);box-shadow:0 3px 0 rgba(70,95,55,.14);transition:opacity .25s}
+.tip.warn{background:#fff1e3;color:#9a4a12}
+.card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,400px);max-height:88vh;overflow:auto;background:#fffdf6;color:var(--ink);border-radius:24px;padding:22px 20px 18px;text-align:center;box-shadow:0 10px 0 rgba(70,95,55,.22),0 20px 60px rgba(40,60,30,.25);animation:pop .32s cubic-bezier(.3,1.5,.6,1)}
+.card.wide{width:min(94vw,560px)}
+@keyframes pop{from{transform:translate(-50%,-46%) scale(.92);opacity:0}}
+.card h2{font:600 32px/1.05 Fredoka,system-ui,sans-serif;margin:0 0 8px;color:var(--leafd)}
+.card h2.big{font-size:56px;letter-spacing:.5px;color:#3f86b4;margin-bottom:2px}
+.card p{margin:4px 0;font-size:16px}
+.card .soft{color:var(--dim);font-size:15px}
+.stars{display:flex;justify-content:center;gap:6px;margin:6px 0 8px}
+.stars svg{width:46px;height:46px;animation:star .5s cubic-bezier(.3,1.6,.5,1) both}
+.stars svg:nth-child(2){animation-delay:.12s}.stars svg:nth-child(3){animation-delay:.24s}
+@keyframes star{from{transform:scale(0) rotate(-40deg)}}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.go{font:600 20px/1 Fredoka,system-ui,sans-serif;background:var(--leaf);color:#fff;border:0;border-radius:16px;padding:14px 26px;min-height:52px;cursor:pointer;box-shadow:0 4px 0 var(--leafd)}
+.go.alt{background:#efe8d6;color:var(--ink);box-shadow:0 4px 0 #d3c8ad}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--leafd)}
+.gname{display:flex;justify-content:space-between;font:600 16px/1.2 Fredoka,system-ui,sans-serif;color:var(--leafd);margin:14px 2px 6px;text-align:left}
+.gname span{font:800 13px/1.2 Nunito,system-ui,sans-serif;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+@media (max-width:480px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.grid button{border:0;border-radius:12px;min-height:52px;padding:0;font:600 19px/1 Fredoka,system-ui,sans-serif;background:#eef3e6;color:var(--ink);cursor:pointer}
+.grid button small{display:block;font-size:11px;color:#d9a21b;margin-top:3px;letter-spacing:1px}
+.grid button.here{background:#dff0fa;outline:3px solid var(--water)}
+.grid button:disabled{opacity:.38;cursor:default}
+.logo{width:120px;height:96px;display:block;margin:0 auto 4px}
+</style>
+<canvas id="game" aria-label="Puzzle board: tap a tile to turn its pipe"></canvas>
+<div class="hud">
+  <button class="chip" id="lvl" type="button">Level 1<small>Sprout Patch</small></button>
+  <div class="chip" id="moves">Moves 0<small>★★★ in 3</small></div>
+  <button class="chip icon" id="mute" type="button" aria-label="Sound on or off"></button>
+</div>
+<div class="tip" id="tip">Tap a pipe to turn it</div>
+<div class="bar">
+  <button id="undo" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+  <button id="hint" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.6 0 6 2.6 6 5.8 0 2.4-1.5 3.6-2.6 4.8-.7.8-1 1.5-1 2.4h-4.8c0-.9-.3-1.6-1-2.4C7.5 12.4 6 11.2 6 8.8 6 5.6 8.4 3 12 3Z"/><path d="M9.6 19h4.8M10.4 21.5h3.2"/></svg>Hint</button>
+  <button id="reset" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>Restart</button>
+</div>
+<div class="card" id="card" hidden></div>
+<script>
+{
+// LOGIC-BEGIN (shared by the game, tools/gen.cjs and tools/test.cjs; keep it plain JS)
+// Directions: 0 N, 1 E, 2 S, 3 W. A pipe is one or two channels, each a 4-bit mask of open sides.
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0], BIT = [1, 2, 4, 8];
+const rotm = (m, r) => ((m << r) | (m >> (4 - r))) & 15;
+// E end cap, I straight, L corner, T tee, X cross, B bridge (two channels that do not mix), S spring, F flower.
+const BASE = { E: [1], I: [5], L: [3], T: [7], X: [15], B: [5, 10], S: [1], F: [1] };
+const NROT = { E: 4, I: 2, L: 4, T: 4, X: 1, B: 1, S: 4, F: 4 };
+const turns = (c) => c.t !== "." && c.t !== "S" && c.t !== "F" && !c.fx && NROT[c.t] > 1;
+const chans = (c, r) => (c.t === "." ? [] : BASE[c.t].map((m) => rotm(m, r & 3)));
+const taps = (c, from, to) => { const n = NROT[c.t]; return (((to - from) % n) + n) % n; };
+// Level text: rows of tokens, type letter + rotation digit, "*" = fixed stone tile, "." = no tile.
+function parseLevel(d) {
+  const rows = d.g.split("/"), n = rows.length, cells = [], rot = [];
+  for (const row of rows) for (const tok of row.trim().split(/\s+/)) {
+    if (tok === ".") { cells.push({ t: ".", fx: false }); rot.push(0); continue; }
+    cells.push({ t: tok[0], fx: tok.includes("*") }); rot.push(+tok[1]);
+  }
+  if (cells.length !== n * n) throw new Error("bad level size");
+  return { n, cells, rot, sol: d.s ? [...d.s].map(Number) : null, par: d.p || 0, ns: !!d.ns, name: d.name || "" };
+}
+function chOf(c, r, d) { const ms = chans(c, r); for (let k = 0; k < ms.length; k++) if (ms[k] & BIT[d]) return k; return -1; }
+// Water flow from the spring. Returns wet channels with their depth and entry side, the open (leaking) ends, and the result.
+function flow(L, R) {
+  const { n, cells } = L, wet = new Map(), leaks = [], q = [];
+  const s = cells.findIndex((c) => c.t === "S");
+  wet.set(s * 2, { i: s, ch: 0, depth: 0, from: -1 }); q.push(s * 2);
+  for (let qi = 0; qi < q.length; qi++) {
+    const w = wet.get(q[qi]), m = chans(cells[w.i], R[w.i])[w.ch], x = w.i % n, y = (w.i / n) | 0;
+    for (let d = 0; d < 4; d++) {
+      if (!(m & BIT[d])) continue;
+      const nx = x + DX[d], ny = y + DY[d];
+      if (nx < 0 || ny < 0 || nx >= n || ny >= n) { leaks.push([w.i, d]); continue; }
+      const j = ny * n + nx, od = (d + 2) & 3, ch = chOf(cells[j], R[j], od);
+      if (ch < 0) { leaks.push([w.i, d]); continue; }
+      const key = j * 2 + ch;
+      if (!wet.has(key)) { wet.set(key, { i: j, ch, depth: w.depth + 1, from: od }); q.push(key); }
+    }
+  }
+  const flowers = cells.map((c, i) => (c.t === "F" ? i : -1)).filter((i) => i >= 0);
+  const watered = flowers.filter((i) => wet.has(i * 2)).length;
+  return { wet, leaks, flowers, watered, win: watered === flowers.length && (!L.ns || leaks.length === 0) };
+}
+// Fewest taps from R0 to any winning board (depth-first from the spring, branch and bound).
+// Returns { cost, R } or null when nothing at or under `bound` was found within `limit` steps.
+function solve(L, R0, bound = 1e9, limit = 2e6) {
+  const { n, cells, ns } = L, N = n * n, A = new Int8Array(N).fill(-1), wet = new Uint8Array(N * 2);
+  for (let i = 0; i < N; i++) if (!turns(cells[i])) A[i] = R0[i];
+  const nF = cells.filter((c) => c.t === "F").length;
+  let best = null, bestCost = bound + 1, nodes = 0, wf = 0, aborted = false;
+  const s = cells.findIndex((c) => c.t === "S");
+  const portsOf = (i, ch, skip, next) => { const m = chans(cells[i], A[i])[ch]; for (let d = 0; d < 4; d++) if (m & BIT[d] && d !== skip) next = { i, d, next }; return next; };
+  const record = (cost) => {
+    const R = Array.from(A, (a, i) => (a < 0 ? R0[i] : a));
+    if (!flow(L, R).win) return false;
+    best = R; bestCost = cost; return true;
+  };
+  function rec(p, cost) {
+    if (aborted || cost >= bestCost) return;
+    if (++nodes > limit) { aborted = true; return; }
+    if (!ns && wf === nF) { record(cost); return; }
+    if (!p) { if (wf === nF) record(cost); return; }
+    const { i, d, next } = p, x = i % n + DX[d], y = ((i / n) | 0) + DY[d];
+    if (x < 0 || y < 0 || x >= n || y >= n || cells[y * n + x].t === ".") { if (!ns) rec(next, cost); return; }
+    const j = y * n + x, od = (d + 2) & 3, c = cells[j];
+    const enter = (ch, r, k) => {
+      const key = j * 2 + ch; if (wet[key]) return rec(next, cost + k);
+      const was = A[j]; A[j] = r; wet[key] = 1; if (c.t === "F") wf++;
+      rec(portsOf(j, ch, od, next), cost + k);
+      wet[key] = 0; A[j] = was; if (c.t === "F") wf--;
+    };
+    if (A[j] >= 0) { const ch = chOf(c, A[j], od); if (ch < 0) { if (!ns) rec(next, cost); return; } return enter(ch, A[j], 0); }
+    const opts = [];
+    for (let r = 0; r < NROT[c.t]; r++) { const ch = chOf(c, r, od); if (ch >= 0) opts.push([taps(c, R0[j], r), r, ch]); }
+    opts.sort((a, b) => a[0] - b[0]);
+    for (const [k, r, ch] of opts) enter(ch, r, k);
+    if (!ns) rec(next, cost);   // leave it unturned: water spills here, which is allowed in this garden
+  }
+  wet[s * 2] = 1;
+  rec(portsOf(s, 0, -1, null), 0);
+  return best ? { cost: bestCost, R: best, exact: !aborted, nodes } : aborted ? { cost: -1, R: null, exact: false, nodes } : null;
+}
+const levelCost = (L, R0, R) => L.cells.reduce((a, c, i) => a + (turns(c) ? taps(c, R0[i], R[i]) : 0), 0);
+// LOGIC-END
+// LEVELS-BEGIN
+const GARDENS = ["Sprout Patch","Clover Meadow","Stone Path","Twin Blooms","Little Bridges","Not a Drop"];
+const LEVELS = [
+  {"g":"S1 L1 ./. I1 ./. L3 F3","s":"120000003","p":3},
+  {"g":"S2 . ./L1 L1 ./. L2 F3","s":"200020003","p":6},
+  {"g":"L0 F3 ./I3 L3 S3/L2 L1 L3","s":"130013033","p":8},
+  {"g":". F2 . L3/. I3 T1 ./I0 L3 I0 L0/T2 I3 S1 L0","s":"0203001000122313","p":8},
+  {"g":". E0 . ./L0 S1 I2 L1/. L2 F2 I1/I2 I2 L1 L1","s":"0000011202202203","p":8},
+  {"g":"L0 L1 . ./L3 . E3 S2/L2 I3 I2 L1/L3 I0 F3 I0","s":"0100303211130130","p":8},
+  {"g":"L0 S3 L3 ./I1 I2 L2 ./I3 . L2 L1/L3 I0 L0 F0","s":"1330022000120130","p":12},
+  {"g":"T2 L1 I0 L1/F2 E3 L3 S3/I1 L0 L1 L1/L3 I0 I0 L1","s":"2101231300020113","p":12},
+  {"g":"L2 I3 F3 S1 L0/L3 I1 I0 I0 L2/I0 L2 E3 I2 I0/L3 L2 T0 L0 I2/L2 . T2 I3 I2","s":"1131201113023203200220232","p":9},
+  {"g":"S2 L2 L3 . L3/L1 L0 I3 E2 L3/I0 I3 F0 . L3/. L3 I0 I0 T3/T1 L0 L0 . .","s":"2120303023030030300310000","p":13},
+  {"g":"L2 I3 . . L1/E3 L0 . I2 I0/L1 F2 S1 L0 L0/T3 L2 L0 I3 I3/T3 L3 L1 L0 .","s":"2300130020121203020333030","p":13},
+  {"g":"T3 L0 T0 E3 S2/. I0 L0 . I3/. I3 L3 . I3/L3 F3 L1 L3 I1/L2 I0 I0 I0 L0","s":"3003200000033001313001113","p":13},
+  {"g":"I3 I1 T3 I1 L0/F2 L3 L0 I2 I1/L2 L1 L1 L3 ./S2 L3 I0 I0 L3/L3 I0 I2 I2 L2","s":"3131023021021302011201113","p":14},
+  {"g":"L2 T1 L0 S3 L1/. E2 I3 I0 L2/L1 T3 L2 I0 L0/E0 F1 L1 L2 L0/I3 E3 L2 L2 I1","s":"2113102002130120121333031","p":17},
+  {"g":"T0 L0 L2 I2 L2/F1 L3 L1 T1 E0/I2 L3 I2 L0 I0/T0 L1 L2 L1 L3/I1 S0 L1 I2 L1","s":"0022212110201200120210013","p":19},
+  {"g":"I0 L1 L2 L3 S3/T0 L2 I3 L2 L3/L2 I0 L0 L0 L2/L2 L0 L2 L0 L3/I2 L3 F3 I0 T0","s":"0121302302112130203320300","p":25},
+  {"g":"I3 L1* I2 L0 T0/T1 S0 L0 L3 L1/I2 I2 T2 I3 I1/T3 I1 L1 F2 I0*/T1 L0 I1 L1 L3*","s":"3112010002222303112010103","p":9},
+  {"g":"L1 L1* L2* T2 T3/L0 L3* I3 E1 L1/L1 L2 L1 S3 I2/I2 I1 L1 L2 I3/T2 F0 T2 I3 I2","s":"1122313011020322012320232","p":9},
+  {"g":"L2 E2 I3 L0 L1/I0 T3 F1 L3* I1/L1* S3 L2 I2 L2/L0* I1* L2 T3 L2/E1 L1 L1 I2 L3","s":"2231203130131130133211123","p":9},
+  {"g":"S1 I2 L2* I3 L2/E3 I2 L0* L0 F2/L1 E0 I0 I0* I3/T0 L0 L1* L0 I3/L1 L2 L3 I0 L1","s":"1123232022100000013012013","p":12},
+  {"g":"F2 I2 I2 I2 I1 E0/I3 I2 L1 L2 L1 I0/I0* L1 T2 S0 I0* T2/I0* I3 L1 L3 L1 T1/I3 I2 L2 I0* T3 T3/L0* I0 I2 L3* I3 T3","s":"222210021210012002030211022033011333","p":10},
+  {"g":"L3 I2 L3 E2 I1 L3/S2 L3 L2 L3 T1 T3/I0* L2 L2 L2 L0 L3/L1 I2 I0 L2* F0 I3/L3 L2 E3 I1 I3 I0*/T2 I2 L0 L0* I0 L3*","s":"323213232313022212011200323030220013","p":12},
+  {"g":"L3 I1 T2 L0 I1* L0/E2 I0 L3 I3 T3 I0*/S2 T1 T3 I3 F1 L0/I1 L1 L0 I0* I0 T1/I1 L3 I1* L1 I1 E2/L1 L3* L2 I1 T2 T2","s":"312112203030213013010001011312032122","p":17},
+  {"g":"L0 L2 L0 L3 L0 L0/I2 I0* L3 L3* I1 I1/F1 L2 E3 L2 L1 I0/L1* I2 I1* L1 T0 I3/I0* L3 L3 L1 E2 L1/L0* S3 I2 T2 L2 T0","s":"012120200301133130111303033121032220","p":20},
+  {"g":"L0 I0 I0 I0 L1/T1 I3 I0 F3 F0/L2 I2 S3 L1 T2/T2 L3 I1 I0 I1/L3 E2 L1 L1 L3","s":"1111201130013122310132113","p":12},
+  {"g":"F2 L2 E1 E3 S2/I1 I1 I2 L0 I3/L2 T2 I2 I0 L1/L3 L0 L2 E1 L0/F0 L0 I3 I0 L0","s":"2213201200011131321000300","p":16},
+  {"g":"L2 E3 T1 L1 L1/F2 L2 I3 I1 F2/I3 L0 I2 S3 I1/I1 L1 T3 I2 L1/L2 I0 L2 I0 I3","s":"2311122312011300011301303","p":17},
+  {"g":"L3 I3 T1 F1 I3 L2/I3 L3 L2 I3 T1 I3/F2 T1 L3 I0 L1 L2/I0* T3 I2 L0 T1 L0/I1 L3 L0 I1 L0* S3/L1 L2 L3 L1 L2 L2","s":"331112332310213013032120012003030322","p":17},
+  {"g":"I3 T2 I1 E2 E3 T2/T3 F2 T1 L3 E3 T2/E2 I3 L0 E2 E3 I0/T2 I1 L2 S3 L0 T0/I3 I3 L3 L1 F1 L3/L1 L2 I2 T2 I0 L0","s":"321232321332200230201300300212101313","p":19},
+  {"g":"I0 I0 L3 I3 L0 I3/E2 L1 L1* I0 I1* L2/I1 L0 L1 F3 L3 I1/T1 F2 L2 L0 L3 T1/L1 I1 I3 I3 S0 I3/I3 L2 L1 L2 I2 L2","s":"003303211112100330121212100000303013","p":25},
+  {"g":"L0 I2 L0 F2 L0 L0/I3 L3 L2 L0 I3 E1/T2 I2 S3 L1 L1 I3/I3 L2 I2 I0 L0 I0/L2 L1 I0 I1 I3 L0/L3 T2 L3 E0 F0 L3","s":"112200030331013113011120030100323003","p":26},
+  {"g":"T2 L3 L3 L0 T2 L3/L0 T3 I3 E2 L1 I1/I0* I3 L2 F3 L2 F3/I3 L0* I2 I2 L0 L1/I3 I2 T2 I3 L2 T1/L1 I2 I0 I2 S3 I1","s":"212023120211000313001131022321011131","p":29},
+  {"g":"L0 L0 L2 L3 L0 E2/I2 E2 L1 B0 L0 I1/I3 L1 I0 L1 B0 F3/I1 L0 L3 L2 L3 I0/T0 S1 I0 B0 L0 I1/L3 E0 L0 L2 L0 I1","s":"002302221001310103103020011031300201","p":9},
+  {"g":"S2 L3 I2 I2 I0 L1/L2 B0 L1 L2 I3 L1/L2 T0 L1 L2 I0 L2/L0* B0 L0 L2 E2 L3/T0 I1 F0 L1 L2 L3/L1 L0* I0 F3 I2 I3","s":"232201002231113202002223000123101323","p":13},
+  {"g":"L0 T3 L1 L1 L0 L2/T1 I1 L2 L3 T3 L0/L0 L2 I0 T0 S2 L3/L0 L0 I2 I2 B0 L0/L1 L0 F2 I3 L2 L1/L2 I0 L2 L3 L1 I3","s":"031102112330020023011102132303013313","p":16},
+  {"g":"L3 L0 T0 L3 I1 T2/L2 B0 I2 I0 L0 L2/L2 L2 L1 I3 L1 F3/T0 S2 I1 I3 I0 L0/T3 L0 L1 E2 I3 L0/I0 I2 L0 L3 T3 L0","s":"120312001122202303020300303230020330","p":19},
+  {"g":"L0 L0 L0 I1 I3 I1/T0 T3 L1 L1 L3 L0/I2 T3 F2 S1 B0 L0/L0 I0 L1 L0 L3 L0/I3 I3 T3 L1 I2 L2/L0 E0 I1 L1 L3 L1","s":"000131031112232103000202333013001131","p":20},
+  {"g":"L0 I2 L0 F1 I2 L0/L1 S3 I1 L1 L0 L2/L1 L0 I1 L0 B0 L1/I2 L3 L1 B0 T0 I1/T2 T1 E1 I3 L3 L2/L1 F1 I0 L1 L2 L0","s":"112112030113100102230020211003111320","p":28},
+  {"g":"F2 S2 T0 T0 L0 I3/L3 B0 I2 L0 L3 L2/I2 L1 L0 T3 L2 I1/L0 I1 B0 L1 I3 F0/I0* L2 B0 L0 L3 E1/L1 L1 L1 L3* T1 E0","s":"220003001212202030110330010231030310","p":30},
+  {"g":"I0 L2 F2 L2 I0 L0/F2 L0 L0 L1 L0 I1/I1 L1 L3 L0 B0 L0/I1 L3 B0 L1 L3 S3/L1 T2 L1 I2 L3 L3/I2 I2 T3 I3 I1 L0","s":"022112200300013103010313032202223113","p":33},
+  {"g":"L0 I0 L2* I3 I3 I3/I1 I0 I1 I1 L0 E1/F0 I0 L2 I0 T0 L2*/T1 I0 T2 L0 I2 S0/L3 T1 L0 L0 E3 I0/T2 T2 I0 I1 I1 L3","s":"112333000101000112102000310000220113","p":9,"ns":true},
+  {"g":"E2 T3 L0 E1 T2 T2/L1* L2 S0 L1 I2 T0/I3 L2 I2 I2 I2 F3/I1 I1 L2 I3 I3 E0/L2 T3* I0 E1 L2 I2/L2 E1 E2 E1 L3 L2","s":"112122130120011113002330031322212132","p":22,"ns":true},
+  {"g":"I1 L0 F3 T0 L3 I1/T3 I3 E1 L3 E1 F2/L2 L2 T0 I2 L1 I1/S1 T3 L1 I0 I3 I0*/L3 E0 L1 I0 T2* I3/L1 T0 I2 E0 T1 L0","s":"113031302312203120112000300120102133","p":26,"ns":true},
+  {"g":"L3 I1* I0 I1* L1 L3 L3/I3 L1 L0 L3 B0 I2 L1/S0 I1 L0 L2 L2 L2 I0*/L1 L1 E3 L3 F2 E2 I1/L3 L2 I0 T0 B0 I2 T0/L1 L2 T2 L1 L2 I1 F0/E2 T2 L3 L1 L0 E1 I2","s":"1111233010101201003201133220301101212203102231012","p":24,"ns":true},
+  {"g":"L2 I2 L3 T1 I2 I1 I1/I3 L2 L2 F1 L0 I0 T2/I3 I1 L1* I1* L2 L2 T2/S0 L2 T0 I0 T2 F3 I0/L1 I2 I3 L0 I1 I1 L2/L0 L0 T3 L1 E1 I1 I3/I1 E2 T0 I3 I3 L2 T2","s":"1121211013120200113220031130123001200310131203322","p":30,"ns":true},
+  {"g":"L3 L1 I2 T2 I2 E1 I3/E0 I1 L1 F0 I1 I1 I1/T2 I1 L0 E2 L3 I3 I1/L2 T0 L0 L3 T0 I3 I0/I1 L1 T2* I3 S1 L0 I2/I0 I1 E3 L1 T1* B0 E0/F0 T2 L3 I2 L0* L3 T2","s":"3111133001011120023311212030002012201001030232032","p":32,"ns":true},
+  {"g":"L2 T2 I3 L2 I0 L2 E2/T0 I0 I1 I0 I1 L2 L1/L0 L3 L3 I0 L3 F0 I3/L2 F1 L3* L3 L2 T2 L1/L3 I2 E1 L3 I2 L1 T1/I0 S1 L1 L1 I2 T0 E0/E1* I0 T1 I0 I2 L3* I0","s":"2232022001011203112002133013321113101201131131130","p":37,"ns":true},
+  {"g":"L3 I1* I0 I0 L3 I3 T3/T1 E1 I0 L2 L1 L3 E2/I1 I2 T2 L1 S2 T2 L2*/I1 L2 I0 T1 L3 T3 I1/I0* T1 T2 T0 F1 B0 L1/I3 F2 L3 L1 L1 E1 L3/L2 L0 L3 I0 T2 T0 I0","s":"1111233030202202212020201020012010302311030330200","p":38,"ns":true}
+];
+// LEVELS-END
+// CG: the CrazyGames build (Basic Launch, no SDK): nothing is saved and every level is open.
+const CG = false;
+const REC = location.hash === "#rec", TEST = REC || location.hash === "#test";
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+const $ = (id) => document.getElementById(id);
+let saved = {};
+if (!CG) try { saved = JSON.parse(localStorage.getItem("dewlines") || "{}"); } catch { saved = {}; }
+const S = {
+  level: Math.min(saved.level ?? 0, LEVELS.length - 1), stars: Array.isArray(saved.stars) ? saved.stars : [], muted: !!saved.muted,
+  L: null, R: [], va: [], anim: [], hist: [], moves: 0, state: "card", water: new Map(), dry: [], leaks: [], f: null,
+  bloom: [], parts: [], ring: null, tut: 0, seen: {}, hints: 0,
+};
+window.claude?.hot?.snapshot?.(() => ({ level: S.level, stars: S.stars, muted: S.muted }));
+const save = () => { if (CG) return; try { localStorage.setItem("dewlines", JSON.stringify({ level: S.level, stars: S.stars, muted: S.muted })); } catch {} };
+const ROT_MS = 150, FILL_MS = 80;
+let vt = 0;
+const now = () => (REC ? vt : performance.now());
+const timers = [];
+const later = (ms, fn) => timers.push({ at: now() + ms, fn });
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+const back = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const garden = (i = S.level) => i >> 3;
+const starsFor = (moves, par) => (moves <= par ? 3 : moves <= par + Math.ceil(par / 2) ? 2 : 1);
+
+// ---- sound: soft synth (WebAudio), started by the first touch ----
+let ac = null, master = null;
+function audio() {
+  if (REC) return null;
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
+      const dl = ac.createDelay(), fb = ac.createGain(), wet = ac.createGain();   // a little room so it sounds like a garden, not a beep
+      dl.delayTime.value = 0.19; fb.gain.value = 0.28; wet.gain.value = 0.22;
+      master.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(ac.destination);
+    }
+    if (ac.state === "suspended") ac.resume();
+    return ac;
+  } catch { return null; }
+}
+function tone(f1, f2, dur, type, at, vol, attack = 0.005) {
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+const PENTA = [0, 2, 4, 7, 9];
+const note = (k) => 523.25 * Math.pow(2, (PENTA[k % 5] + 12 * Math.floor(k / 5)) / 12);
+function snd(kind, at = 0, k = 0) {
+  if (S.muted || !audio()) return;
+  try {
+    if (kind === "turn") { tone(430, 250, 0.08, "sine", 0, 0.22); tone(1900, 1500, 0.025, "triangle", 0, 0.03); }
+    if (kind === "stuck") { tone(180, 150, 0.12, "sine", 0, 0.2); }
+    if (kind === "undo") { tone(300, 420, 0.09, "sine", 0, 0.18); }
+    if (kind === "drop") { const f = note(k); tone(f, f * 1.55, 0.11, "sine", at, 0.07, 0.004); }
+    if (kind === "hint") { tone(note(7), note(7), 0.35, "sine", 0, 0.09, 0.02); tone(note(9), note(9), 0.45, "sine", 0.1, 0.08, 0.02); }
+    if (kind === "bloom") [0, 2, 4, 5, 7, 9].forEach((n, i) => { tone(note(n), note(n), 0.7, "sine", at + i * 0.085, 0.09, 0.01); tone(note(n) * 2, note(n) * 2, 0.35, "triangle", at + i * 0.085, 0.025, 0.01); });
+    if (kind === "star") tone(note(10 + k * 2), note(10 + k * 2), 0.5, "sine", at, 0.08, 0.01);
+  } catch {}
+}
+
+// ---- layout ----
+let W = 0, H = 0, DPR = 1, B = { x: 0, y: 0, size: 0, pad: 0, c: 0 }, bg = null;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const top = document.querySelector(".hud").getBoundingClientRect().bottom + 10;
+  const bot = document.querySelector(".bar").getBoundingClientRect().top - 52;
+  const size = Math.max(120, Math.min(W - 24, bot - top, 720));
+  B = { size, x: (W - size) / 2, y: top + Math.max(0, (bot - top - size) / 2), pad: size * 0.045 };
+  if (S.L) B.c = (size - 2 * B.pad) / S.L.n;
+  $("tip").style.top = `${B.y + size + 10}px`;
+  bg = makeBg();
+}
+function makeBg() {
+  const o = document.createElement("canvas"); o.width = cv.width; o.height = cv.height;
+  const g = o.getContext("2d"); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#eef2e4"); gr.addColorStop(1, "#cfdcc0");
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) {     // big soft leaves around the edges
+    const x = rnd() * W, y = rnd() * H, s = 40 + rnd() * 90, a = rnd() * 6.3;
+    g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = 0.1 + rnd() * 0.1;
+    g.fillStyle = rnd() < 0.5 ? "#7fa66a" : "#a9c393";
+    g.beginPath(); g.moveTo(0, -s / 2); g.quadraticCurveTo(s * 0.45, 0, 0, s / 2); g.quadraticCurveTo(-s * 0.45, 0, 0, -s / 2); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -s / 2); g.lineTo(0, s / 2); g.stroke();
+    g.restore();
+  }
+  return o;
+}
+const cellXY = (i) => { const n = S.L.n; return { x: B.x + B.pad + (i % n) * B.c, y: B.y + B.pad + ((i / n) | 0) * B.c }; };
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+
+// ---- drawing ----
+const PETALS = [["#f29bb2", "#e0728f"], ["#b9a3ea", "#9277d6"], ["#f7b36e", "#e38f45"]];
+function drawBoard(t) {
+  const { x, y, size, pad } = B, n = S.L.n, c = B.c;
+  ctx.fillStyle = "rgba(60,80,45,.18)"; rr(ctx, x + 2, y + 10, size, size, 26); ctx.fill();
+  ctx.fillStyle = "#a9805a"; rr(ctx, x, y + 6, size, size, 26); ctx.fill();
+  const wg = ctx.createLinearGradient(0, y, 0, y + size); wg.addColorStop(0, "#d2aa7c"); wg.addColorStop(1, "#bf9468");
+  ctx.fillStyle = wg; rr(ctx, x, y, size, size, 26); ctx.fill();
+  ctx.fillStyle = "#88a573"; rr(ctx, x + pad * 0.55, y + pad * 0.55, size - pad * 1.1, size - pad * 1.1, 16); ctx.fill();
+  ctx.fillStyle = "rgba(40,60,30,.18)"; rr(ctx, x + pad * 0.55, y + pad * 0.55, size - pad * 1.1, pad * 0.35, 16); ctx.fill();
+  for (let i = 0; i < n * n; i++) drawTile(i, t);
+  for (let i = 0; i < n * n; i++) if (S.L.cells[i].t === "F") drawFlower(i, t);
+  drawLeaks(t);
+}
+function drawTile(i, t) {
+  const cell = S.L.cells[i], { x, y } = cellXY(i), c = B.c, g = c * 0.05, cx = x + c / 2, cy = y + c / 2;
+  if (cell.t === ".") {          // bare moss with a tuft of grass
+    let r = i * 97 + 13; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    ctx.strokeStyle = "rgba(70,110,55,.55)"; ctx.lineWidth = Math.max(1.5, c * 0.025); ctx.lineCap = "round";
+    for (let k = 0; k < 3; k++) { const bx = x + c * (0.25 + rnd() * 0.5), by = y + c * (0.4 + rnd() * 0.4), h = c * (0.08 + rnd() * 0.08);
+      for (const a of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + a * h * 0.6, by - h * 0.6, bx + a * h, by - h); ctx.stroke(); } }
+    return;
+  }
+  const a = S.anim[i]; let p = 1, sc = 1, shake = 0;
+  if (a) { p = clamp((t - a.t0) / a.dur); if (a.shake) shake = Math.sin(p * Math.PI * 4) * (1 - p) * 0.12; else sc = 1 - 0.07 * Math.sin(p * Math.PI); if (p >= 1) S.anim[i] = null; }
+  const ang = a && !a.shake ? (a.from + (a.to - a.from) * ease(p)) * Math.PI / 2 : S.va[i] * Math.PI / 2;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.rotate(shake);
+  // the tile: cream stone, or darker stone with four pins when it is fixed
+  ctx.fillStyle = cell.fx ? "#b8ab90" : "#d8ccb1"; rr(ctx, -c / 2 + g, -c / 2 + g + c * 0.035, c - 2 * g, c - 2 * g, c * 0.16); ctx.fill();
+  ctx.fillStyle = cell.fx ? "#ddd3be" : cell.t === "S" ? "#eef3f2" : "#f6f0e1"; rr(ctx, -c / 2 + g, -c / 2 + g, c - 2 * g, c - 2 * g, c * 0.16); ctx.fill();
+  if (cell.fx) { ctx.fillStyle = "#a89a7d"; for (const [px, py] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(px * c * 0.33, py * c * 0.33, c * 0.035, 0, 7); ctx.fill(); } }
+  if (S.ring && S.ring.i === i) {
+    const q = clamp((t - S.ring.t0) / S.ring.dur); if (q >= 1 && !S.ring.loop) S.ring = null;
+    else { ctx.strokeStyle = `rgba(242,193,78,${S.ring.loop ? 0.55 + 0.45 * Math.sin(t / 180) : 1 - q})`; ctx.lineWidth = c * 0.06; rr(ctx, -c / 2 + g * 0.4, -c / 2 + g * 0.4, c - g * 0.8, c - g * 0.8, c * 0.18); ctx.stroke(); }
+  }
+  ctx.rotate(ang);
+  drawPipes(i, cell, c, t, a && !a.shake && p < 1);
+  ctx.restore();
+}
+// Pipes in the tile's own frame (rotation 0): clay outer, sand groove, water on top.
+function arms(m, c, w, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "butt";
+  for (let d = 0; d < 4; d++) if (m & BIT[d]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(DX[d] * c / 2, DY[d] * c / 2); ctx.stroke(); }
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, w / 2, 0, 7); ctx.fill();
+}
+function drawPipes(i, cell, c, t, turning) {
+  const base = BASE[cell.t], R = S.R[i];
+  const layer = (m, k) => {
+    if (cell.t === "B" && k === 1) {      // the bridge: the east-west channel arches over the other, with a soft shadow
+      ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.fillRect(-c * 0.3, -c * 0.2 + c * 0.05, c * 0.6, c * 0.42);
+    }
+    const W1 = c * 0.32, W2 = c * 0.19, W3 = c * 0.13;
+    if (cell.t === "S") { arms(m, c, W1, "#9aa79a"); arms(m, c, W2, "#e4ebe6"); }
+    else { arms(m, c, W1, cell.t === "B" && k === 1 ? "#d79b70" : "#c98d66"); arms(m, c, W2, "#efdcc1"); }
+    if (cell.t === "E") { ctx.fillStyle = "#c98d66"; ctx.beginPath(); ctx.arc(0, 0, c * 0.2, 0, 7); ctx.fill(); ctx.fillStyle = "#e7cfae"; ctx.beginPath(); ctx.arc(0, 0, c * 0.12, 0, 7); ctx.fill(); }
+    // water
+    const w = S.water.get(i * 2 + k), dryW = !w && S.dry.find((d) => d.key === i * 2 + k && d.r === R);
+    if (turning || (!w && !dryW)) return;
+    const from = w ? w.from : dryW.from, ent = from < 0 ? -1 : (from - R + 8) & 3;
+    const ph = w ? clamp((t - w.t0) / FILL_MS) : 1, alpha = w ? 1 : clamp(1 - (t - dryW.t) / 220);
+    if (ph <= 0 || alpha <= 0) return;
+    ctx.globalAlpha = alpha; ctx.lineCap = "round";
+    for (let d = 0; d < 4; d++) {
+      if (!(m & BIT[d])) continue;
+      const isIn = d === ent, fr = isIn ? clamp(ph * 2) : clamp(ph * 2 - (ent < 0 ? 0 : 1)), ex = DX[d] * c / 2, ey = DY[d] * c / 2;
+      if (fr <= 0) continue;
+      const [x0, y0, x1, y1] = isIn ? [ex, ey, ex * (1 - fr), ey * (1 - fr)] : [0, 0, ex * fr, ey * fr];
+      ctx.strokeStyle = "#4fa9d6"; ctx.lineWidth = W3; ctx.lineCap = "butt"; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = "rgba(205,238,252,.85)"; ctx.lineWidth = W3 * 0.28; ctx.setLineDash([c * 0.06, c * 0.12]);
+      ctx.lineDashOffset = -(t / 18) % (c * 0.18) * (isIn ? 1 : 1);
+      ctx.beginPath(); isIn ? (ctx.moveTo(x0, y0), ctx.lineTo(x1, y1)) : (ctx.moveTo(x0, y0), ctx.lineTo(x1, y1)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (ph > 0.5 || ent < 0) { ctx.fillStyle = "#4fa9d6"; ctx.beginPath(); ctx.arc(0, 0, W3 / 2, 0, 7); ctx.fill(); }
+    if (cell.t === "E" && ph >= 0.5) { ctx.fillStyle = "#4fa9d6"; ctx.beginPath(); ctx.arc(0, 0, c * 0.09, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  };
+  base.forEach((m, k) => layer(m, k));
+  if (cell.t === "S") {        // the spring: a stone basin, always full, with slow ripples
+    ctx.rotate(-S.va[i] * Math.PI / 2);
+    ctx.fillStyle = "#8e9c8d"; ctx.beginPath(); ctx.arc(0, 0, c * 0.3, 0, 7); ctx.fill();
+    ctx.fillStyle = "#b2bdb0"; ctx.beginPath(); ctx.arc(0, -c * 0.015, c * 0.28, 0, 7); ctx.fill();
+    const wg = ctx.createRadialGradient(-c * 0.06, -c * 0.07, c * 0.02, 0, 0, c * 0.22); wg.addColorStop(0, "#8fd3f2"); wg.addColorStop(1, "#3e98c8");
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(0, 0, c * 0.21, 0, 7); ctx.fill();
+    for (let k = 0; k < 2; k++) { const q = ((t / 1600 + k / 2) % 1); ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - q)})`; ctx.lineWidth = c * 0.015; ctx.beginPath(); ctx.arc(0, 0, c * 0.04 + q * c * 0.16, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(-c * 0.08, -c * 0.09, c * 0.04, c * 0.02, -0.6, 0, 7); ctx.fill();
+  }
+}
+function drawFlower(i, t) {
+  const { x, y } = cellXY(i), c = B.c, cx = x + c / 2, cy = y + c / 2 + c * 0.1;
+  const fi = S.L.cells.slice(0, i).filter((q) => q.t === "F").length, [pc, pd] = PETALS[fi % 3];
+  const bl = S.bloom[i] || { target: 0, t0: 0, from: 0 };
+  const open = bl.target ? clamp(back(clamp((t - bl.t0) / 750)), 0, 1.3) : (bl.from || 0) * (1 - ease(clamp((t - bl.t0) / 300)));
+  const sway = Math.sin(t / 900 + i) * 0.05;
+  // pot
+  ctx.fillStyle = "#b9724b"; ctx.beginPath(); ctx.moveTo(cx - c * 0.2, cy - c * 0.02); ctx.lineTo(cx + c * 0.2, cy - c * 0.02); ctx.lineTo(cx + c * 0.15, cy + c * 0.26); ctx.lineTo(cx - c * 0.15, cy + c * 0.26); ctx.fill();
+  ctx.fillStyle = "#d48a5e"; rr(ctx, cx - c * 0.24, cy - c * 0.08, c * 0.48, c * 0.11, c * 0.03); ctx.fill();
+  ctx.fillStyle = open > 0.05 ? "#6b4a32" : "#8a6a4e"; ctx.beginPath(); ctx.ellipse(cx, cy - c * 0.08, c * 0.19, c * 0.03, 0, 0, 7); ctx.fill();
+  // stem and leaves (a bud droops until it drinks)
+  const lift = clamp(open), hx = cx + Math.sin(sway) * c * 0.1 + (1 - lift) * c * 0.1, hy = cy - c * 0.08 - c * (0.24 + 0.12 * lift);
+  ctx.strokeStyle = "#5d8f4c"; ctx.lineWidth = c * 0.045; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx, cy - c * 0.08); ctx.quadraticCurveTo(cx - c * 0.02, (cy + hy) / 2, hx, hy); ctx.stroke();
+  ctx.fillStyle = "#6fa65a";
+  for (const s of [-1, 1]) { ctx.save(); ctx.translate(cx + s * c * 0.01, cy - c * 0.16); ctx.rotate(s * (0.9 - 0.3 * lift)); ctx.beginPath(); ctx.ellipse(0, -c * 0.06, c * 0.035, c * 0.075, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(sway + (1 - lift) * 0.9);
+  if (open < 0.08) { ctx.fillStyle = "#79b062"; ctx.beginPath(); ctx.ellipse(0, -c * 0.03, c * 0.055, c * 0.085, 0, 0, 7); ctx.fill(); ctx.fillStyle = pc; ctx.beginPath(); ctx.ellipse(0, -c * 0.09, c * 0.025, c * 0.035, 0, 0, 7); ctx.fill(); }
+  else {
+    const L = c * 0.2 * open, Wd = c * 0.1 * Math.min(1, open);
+    for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3 + t / 6000); ctx.fillStyle = k % 2 ? pc : pd; ctx.beginPath(); ctx.ellipse(0, -L * 0.6, Wd, L * 0.62, 0, 0, 7); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle = "#f6d06a"; ctx.beginPath(); ctx.arc(0, 0, c * 0.07 * Math.min(1, open), 0, 7); ctx.fill();
+    ctx.fillStyle = "#e3a93c"; for (let k = 0; k < 5; k++) { const a = k * 1.26; ctx.beginPath(); ctx.arc(Math.cos(a) * c * 0.03, Math.sin(a) * c * 0.03, c * 0.009, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+}
+function drawLeaks(t) {
+  const c = B.c, n = S.L.n;
+  for (const [i, d] of S.leaks) {
+    const w = [...S.water.values()].find((q) => q.i === i);
+    if (!w || t - w.t0 < FILL_MS || (S.anim[i] && !S.anim[i].shake)) continue;
+    const { x, y } = cellXY(i), ex = x + c / 2 + DX[d] * c * 0.5, ey = y + c / 2 + DY[d] * c * 0.5;
+    if (S.L.ns) { const q = (t / 900) % 1; ctx.strokeStyle = `rgba(230,120,40,${0.8 * (1 - q)})`; ctx.lineWidth = c * 0.04; ctx.beginPath(); ctx.arc(ex, ey, c * (0.08 + 0.18 * q), 0, 7); ctx.stroke(); }
+    ctx.fillStyle = "rgba(79,169,214,.35)"; ctx.beginPath(); ctx.ellipse(ex + DX[d] * c * 0.05, ey + DY[d] * c * 0.05 + c * 0.04, c * 0.13, c * 0.06, 0, 0, 7); ctx.fill();
+    for (let k = 0; k < 3; k++) {
+      const q = ((t / 700) + k / 3 + i * 0.13) % 1, px = ex + DX[d] * c * 0.16 * q + (k - 1) * c * 0.05 * q, py = ey + DY[d] * c * 0.16 * q + c * 0.08 * q * q;
+      ctx.fillStyle = `rgba(79,169,214,${1 - q})`; ctx.beginPath(); ctx.arc(px, py, c * 0.03 * (1 - q * 0.5), 0, 7); ctx.fill();
+    }
+  }
+}
+function drawParts(dt) {
+  for (const p of S.parts) {
+    p.life -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.99; p.a += p.va * dt;
+    const al = clamp(p.life / p.max * 2); ctx.globalAlpha = al; ctx.fillStyle = p.col;
+    ctx.save(); ctx.translate(p.x + Math.sin(p.a * 2) * p.sw, p.y); ctx.rotate(p.a);
+    if (p.kind === "petal") { ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, 7); ctx.fill(); }
+    else { ctx.beginPath(); for (let k = 0; k < 8; k++) { const r = k % 2 ? p.s * 0.35 : p.s; ctx.lineTo(Math.cos(k * Math.PI / 4) * r, Math.sin(k * Math.PI / 4) * r); } ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1; S.parts = S.parts.filter((p) => p.life > 0);
+}
+function burst(i) {
+  const { x, y } = cellXY(i), c = B.c, cx = x + c / 2, cy = y + c * 0.25;
+  const fi = S.L.cells.slice(0, i).filter((q) => q.t === "F").length, [pc, pd] = PETALS[fi % 3];
+  for (let k = 0; k < 26; k++) {
+    const a = Math.random() * 6.28, v = 60 + Math.random() * 220, petal = k % 3 !== 0;
+    S.parts.push({ kind: petal ? "petal" : "spark", x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, g: petal ? 140 : 90, s: petal ? c * 0.06 + Math.random() * c * 0.04 : c * 0.05,
+      a: Math.random() * 6, va: (Math.random() - 0.5) * 6, sw: petal ? 6 : 0, life: 1.4 + Math.random() * 0.8, max: 2.2, col: petal ? (k % 2 ? pc : pd) : "#ffe38a" });
+  }
+}
+let prevT = now();
+function frame() {
+  const t = now(), dt = Math.min(0.05, (t - prevT) / 1000); prevT = t;
+  for (let k = timers.length - 1; k >= 0; k--) if (timers[k].at <= t) { const f = timers[k].fn; timers.splice(k, 1); f(); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (bg) ctx.drawImage(bg, 0, 0, W, H);
+  if (S.L) drawBoard(t);
+  drawParts(dt);
+  S.dry = S.dry.filter((d) => t - d.t < 240);
+  if (REC && finger) { const q = clamp((t - finger.t0) / 380); ctx.fillStyle = `rgba(255,255,255,${0.55 * (1 - q)})`; ctx.beginPath(); ctx.arc(finger.x, finger.y, 16 + 22 * q, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(60,80,50,${0.5 * (1 - q)})`; ctx.lineWidth = 3; ctx.stroke(); }
+  if (!REC) requestAnimationFrame(frame);
+}
+let finger = null;
+
+// ---- game ----
+function refresh(delay = 0, sound = true) {
+  const t = now(), f = flow(S.L, S.R), nw = new Map(), fresh = [];
+  for (const [key, w] of f.wet) {
+    const old = S.water.get(key);
+    if (old && old.from === w.from && old.i === w.i) nw.set(key, old); else fresh.push([key, w]);
+  }
+  for (const [key, w] of S.water) if (!f.wet.has(key) || nw.get(key) !== w) if (!nw.has(key) || nw.get(key).from !== w.from) S.dry.push({ key, from: w.from, r: w.r, t });
+  const minD = Math.min(...fresh.map(([, w]) => w.depth));
+  let blips = 0;
+  for (const [key, w] of fresh.sort((a, b) => a[1].depth - b[1].depth)) {
+    const t0 = t + delay + (w.depth - minD) * FILL_MS;
+    nw.set(key, { ...w, t0, r: S.R[w.i] });
+    if (sound && blips < 16 && w.depth > 0) { snd("drop", (t0 - t) / 1000, w.depth + 2); blips++; }
+  }
+  S.water = nw; S.leaks = f.leaks; S.f = f;
+  for (const fi of f.flowers) {
+    const wet = nw.get(fi * 2), bl = S.bloom[fi] || (S.bloom[fi] = { target: 0, t0: 0 });
+    if (wet && !bl.target) { bl.target = 1; bl.t0 = wet.t0 + FILL_MS * 0.6; }
+    else if (!wet && bl.target) { bl.target = 0; bl.from = clamp(back(clamp((t - bl.t0) / 750))); bl.t0 = t; }
+  }
+  return f;
+}
+function tapCell(i) {
+  if (S.state !== "play") return;
+  const c = S.L.cells[i];
+  if (!c || c.t === ".") return;
+  audio();
+  if (!turns(c)) { S.anim[i] = { shake: true, t0: now(), dur: 360 }; snd("stuck"); if (c.fx) tip("Stone tiles stay put. Turn the others."); return; }
+  turn(i, 1);
+  S.hist.push({ i, k: 1 }); S.moves++;
+  snd("turn");
+  if (S.L === LV(0) && S.tut === 0) { S.tut = 1; }
+  after();
+}
+function turn(i, k, dur = ROT_MS) {
+  const from = S.anim[i] && !S.anim[i].shake ? S.anim[i].to : S.va[i];
+  S.R[i] = (S.R[i] + k) & 3; S.va[i] = from + k;
+  S.anim[i] = { from: S.va[i] - k, to: S.va[i], t0: now(), dur: dur * Math.max(1, k * 0.8) };
+}
+function after(delay = ROT_MS) {
+  const f = refresh(delay);
+  hud();
+  if (f.win) {
+    S.state = "won"; S.ring = null; $("tip").style.opacity = 0;
+    const t = now(), last = Math.max(...f.flowers.map((fi) => S.water.get(fi * 2).t0));
+    const wait = last - t + FILL_MS + 250;
+    later(wait, () => { for (const fi of f.flowers) burst(fi); snd("bloom"); });
+    later(wait + 1250, win);
+    return;
+  }
+  guide(f);
+}
+function guide(f) {
+  const lv = S.level, gi = garden();
+  if (lv === 0) {
+    const nxt = nextWrong();
+    S.ring = nxt >= 0 ? { i: nxt, t0: now(), loop: true } : null;
+    tip(S.tut === 0 ? "Tap a pipe to turn it" : "Lead the water to the flower");
+    return;
+  }
+  if (S.L.ns && f.leaks.length && f.watered) return tip("Water is spilling. Close every open pipe end.", true);
+  tip(TIPS[gi] && S.moves < 3 ? TIPS[gi] : lv === 1 && S.moves < 3 ? "Stuck? Try Undo or Hint" : f.watered < f.flowers.length && f.flowers.length > 1 && f.watered ? "One flower is drinking. Now the other!" : "");
+}
+const TIPS = ["", "Not every pipe is needed", "Stone tiles do not turn", "Water both flowers", "Bridges let two streams cross", "Not a drop may spill"];
+const INTRO = [null, null,
+  ["Stone Path", "Tiles with four pins are set in stone. They cannot turn, so build your path around them."],
+  ["Twin Blooms", "Two thirsty flowers now. Split the water with a T-pipe so both can drink."],
+  ["Little Bridges", "A bridge carries one stream over another. The two never mix."],
+  ["Not a Drop", "In this garden nothing may spill: every open pipe end must lead somewhere. Round caps close off a branch."]];
+function nextWrong() {
+  // the first tile on the solved route that is still turned the wrong way
+  const sol = S.L.sol, f = flow(S.L, sol);
+  const order = [...f.wet.values()].sort((a, b) => a.depth - b.depth);
+  for (const w of order) { const c = S.L.cells[w.i]; if (turns(c) && taps(c, S.R[w.i], sol[w.i]) > 0) return w.i; }
+  return -1;
+}
+let tipT = null;
+function tip(text, warn = false) {
+  const el = $("tip"); el.textContent = text; el.classList.toggle("warn", warn); el.style.opacity = text ? 1 : 0;
+}
+function hint() {
+  if (S.state !== "play") return;
+  audio();
+  // aim at a solved board as close as possible to the current one, so the hint never undoes good work
+  const cur = levelCost(S.L, S.R, S.L.sol);
+  const r = solve(S.L, S.R, cur, 120000);
+  const target = r && r.R ? r.R : S.L.sol, f = flow(S.L, target);
+  const order = [...f.wet.values()].sort((a, b) => a.depth - b.depth);
+  let pick = -1;
+  for (const w of order) { const c = S.L.cells[w.i]; if (turns(c) && taps(c, S.R[w.i], target[w.i]) > 0) { pick = w.i; break; } }
+  if (pick < 0) return;
+  const k = taps(S.L.cells[pick], S.R[pick], target[pick]);
+  turn(pick, k, ROT_MS * 1.3);
+  S.hist.push({ i: pick, k }); S.moves += k; S.hints++;
+  S.ring = { i: pick, t0: now(), dur: 1100 };
+  snd("hint");
+  after(ROT_MS * 1.3 * Math.max(1, k * 0.8));
+}
+function undo() {
+  if (S.state !== "play" || !S.hist.length) return;
+  audio();
+  const h = S.hist.pop(), c = S.L.cells[h.i], n = NROT[c.t];
+  const from = S.va[h.i]; S.R[h.i] = (S.R[h.i] - h.k + 8) & 3; S.va[h.i] = from - h.k;
+  S.anim[h.i] = { from, to: S.va[h.i], t0: now(), dur: ROT_MS };
+  S.moves -= h.k; snd("undo"); after();
+}
+const LV = (i) => LEVELS[i]._L || (LEVELS[i]._L = parseLevel(LEVELS[i]));
+function go(i, intro = true) {
+  S.level = i; save();
+  const L = LV(i);
+  S.L = L; S.R = L.rot.slice(); S.va = S.R.slice(); S.anim = []; S.hist = []; S.moves = 0; S.hints = 0;
+  S.water = new Map(); S.dry = []; S.bloom = []; S.parts = []; S.ring = null; S.tut = 0;
+  resize();
+  hideCard();
+  refresh(0, false);
+  hud(); guide(S.f);
+  S.state = "play";
+  const gi = garden(i);
+  if (intro && INTRO[gi] && i % 8 === 0 && !S.seen[gi] && !TEST) {
+    S.seen[gi] = 1; S.state = "card";
+    card((add) => { add("h2", INTRO[gi][0]); add("p", INTRO[gi][1]); const row = add("div", "", "row"); add("button", "Got it", "go", row).onclick = () => { hideCard(); S.state = "play"; }; });
+  }
+}
+function restart() { if (S.state !== "play" && S.state !== "won") return; if (S.state === "won") return; audio(); snd("undo"); go(S.level, false); }
+function hud() {
+  const L = S.L, total = S.stars.reduce((a, b) => a + (b || 0), 0);
+  $("lvl").firstChild.nodeValue = `Level ${S.level + 1}`;
+  $("lvl").querySelector("small").textContent = GARDENS[garden()];
+  $("moves").firstChild.nodeValue = `Moves ${S.moves}`;
+  const sm = $("moves").querySelector("small"); sm.replaceChildren();
+  const b = document.createElement("b"); b.textContent = "★".repeat(starsFor(S.moves, L.par)); sm.append(b, ` · best ${L.par} · ★ ${total}`);
+  $("undo").disabled = !S.hist.length;
+  $("mute").innerHTML = S.muted ? ICON.off : ICON.on;
+}
+const ICON = {
+  on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m17 9 5 6M22 9l-5 6"/></svg>',
+};
+const STAR = (on) => `<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.2l-5.8 3.2 1.2-6.5L2.6 9.4l6.5-.8z" fill="${on ? "#f2c14e" : "#e4dfcf"}" stroke="${on ? "#d9a21b" : "#d3ccb6"}" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+function card(build, wide = false) {
+  const el = $("card"); el.replaceChildren(); el.classList.toggle("wide", wide);
+  const add = (tag, text, cls, parent = el) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; parent.append(e); return e; };
+  build(add); el.hidden = false; el.scrollTop = 0;
+}
+function hideCard() { $("card").hidden = true; }
+const CHEERS = ["It bloomed!", "Fresh as dew!", "Happy flower!", "Lovely!", "Well watered!", "In full bloom!"];
+function win() {
+  const stars = starsFor(S.moves, S.L.par), last = S.level === LEVELS.length - 1;
+  S.stars[S.level] = Math.max(S.stars[S.level] || 0, stars); save(); hud();
+  for (let k = 0; k < stars; k++) snd("star", 0.15 + k * 0.12, k);
+  S.state = "done";
+  card((add) => {
+    add("h2", last ? "Every garden blooms!" : S.L.cells.filter((c) => c.t === "F").length > 1 ? "Both bloomed!" : CHEERS[S.level % CHEERS.length]);
+    const st = add("div", "", "stars"); st.innerHTML = [0, 1, 2].map((k) => STAR(k < stars)).join("");
+    add("p", `${S.moves} move${S.moves === 1 ? "" : "s"} · ${stars === 3 ? "as few as possible" : `${S.L.par} gets three stars`}`);
+    if (S.hints) add("p", `${S.hints} hint${S.hints === 1 ? "" : "s"} used`, "soft");
+    const row = add("div", "", "row");
+    add("button", "Replay", "go alt", row).onclick = () => go(S.level, false);
+    add("button", last ? "All levels" : "Next level", "go", row).onclick = () => (last ? levels() : go(S.level + 1));
+  });
+}
+function levels() {
+  if (S.state === "won") return;
+  const prev = S.state; S.state = "card";
+  card((add) => {
+    add("h2", "Gardens");
+    GARDENS.forEach((name, gi) => {
+      const got = S.stars.slice(gi * 8, gi * 8 + 8).reduce((a, b) => a + (b || 0), 0);
+      const h = add("div", name, "gname"); add("span", `★ ${got}/24`, "", h);
+      const grid = add("div", "", "grid");
+      for (let i = gi * 8; i < gi * 8 + 8 && i < LEVELS.length; i++) {
+        const open = CG || i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0;
+        const b = add("button", String(i + 1), i === S.level ? "here" : "", grid); b.disabled = !open; b.type = "button";
+        add("small", "★".repeat(S.stars[i] || 0) || "·", "", b);
+        b.onclick = () => go(i);
+      }
+    });
+    const row = add("div", "", "row");
+    add("button", "Back", "go alt", row).onclick = () => { if (prev === "play") { hideCard(); S.state = "play"; } else title(); };
+  }, true);
+}
+function title() {
+  S.state = "card";
+  card((add) => {
+    const logo = add("div", ""); logo.innerHTML = LOGO;
+    add("h2", "Dewlines", "big");
+    add("p", "Turn the pipes. Water the flowers.");
+    add("p", `${LEVELS.length} calm puzzles in ${GARDENS.length} little gardens`, "soft");
+    const row = add("div", "", "row");
+    add("button", "Levels", "go alt", row).onclick = levels;
+    add("button", S.stars.some(Boolean) ? "Continue" : "Play", "go", row).onclick = () => { audio(); go(S.level); };
+  });
+}
+const LOGO = '<svg class="logo" viewBox="0 0 120 96"><path d="M8 70h46" stroke="#c98d66" stroke-width="16"/><path d="M8 70h46" stroke="#4fa9d6" stroke-width="7"/><path d="M60 88h40l4-26H56z" fill="#b9724b"/><rect x="52" y="56" width="56" height="11" rx="3" fill="#d48a5e"/><path d="M80 56C80 44 78 36 82 28" stroke="#5d8f4c" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="70" cy="44" rx="5" ry="10" fill="#6fa65a" transform="rotate(-50 70 44)"/>' +
+  [0, 1, 2, 3, 4, 5].map((k) => `<ellipse cx="82" cy="12" rx="7" ry="13" fill="${k % 2 ? "#f29bb2" : "#e0728f"}" transform="rotate(${k * 60} 82 25)"/>`).join("") + '<circle cx="82" cy="25" r="7" fill="#f6d06a"/><circle cx="24" cy="40" r="6" fill="#4fa9d6"/><path d="M24 26c4 6 6 9 6 13a6 6 0 0 1-12 0c0-4 2-7 6-13z" fill="#4fa9d6"/></svg>';
+
+// ---- input ----
+cv.addEventListener("pointerdown", (e) => {
+  if (!S.L || S.state !== "play") return;
+  const n = S.L.n, x = Math.floor((e.clientX - B.x - B.pad) / B.c), y = Math.floor((e.clientY - B.y - B.pad) / B.c);
+  if (x < 0 || y < 0 || x >= n || y >= n) return;
+  tapCell(y * n + x);
+});
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+$("undo").onclick = undo; $("hint").onclick = hint; $("reset").onclick = restart; $("lvl").onclick = levels;
+$("mute").onclick = () => { S.muted = !S.muted; save(); hud(); if (!S.muted) { audio(); snd("turn"); } };
+window.addEventListener("keydown", (e) => {
+  if (e.key === "z" && (e.ctrlKey || e.metaKey)) undo();
+  if (e.key === "Enter" && !$("card").hidden) $("card").querySelector(".row .go:last-child")?.click();
+});
+window.addEventListener("resize", resize);
+document.addEventListener("visibilitychange", () => { if (document.hidden && ac) ac.suspend?.(); });
+if (TEST) window.__tg = { S, go, tapCell, hint, undo, LEVELS, LV, flow, solve, cellXY: (i) => { const p = cellXY(i); return { x: p.x + B.c / 2, y: p.y + B.c / 2 }; }, B: () => B,
+  step: (ms) => { vt += ms; frame(); }, finger: (x, y) => { finger = { x, y, t0: now() }; }, title, levels };
+function boot(d) {
+  if (d && Number.isInteger(d.level)) { S.level = Math.min(d.level, LEVELS.length - 1); S.stars = d.stars || []; S.muted = !!d.muted; }
+  resize(); go(S.level, false); frame();
+  if (!TEST) title();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
