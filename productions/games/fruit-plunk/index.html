@@ -648,7 +648,7 @@ function frame(now) {
   let want = lay.minL;
   if (lay.pan) {
     if (S.state === "fly" && S.arrow) want = S.arrow.x - lay.vis * 0.45;
-    else if (S.state === "react") want = S.focus != null ? S.focus - lay.vis * 0.55 : lay.maxL;
+    else if (S.state === "react" || (S.state === "done" && S.focus != null)) want = S.focus != null ? S.focus - lay.vis * 0.55 : lay.maxL;
     want = Math.min(lay.maxL, Math.max(lay.minL, want));
   }
   if (COVER) S.camL = lay.L; else { const k = S.state === "fly" ? 10 : 4.5; S.camL += (want - S.camL) * (1 - Math.exp(-dt * k)); if (!lay.pan) S.camL = want; }
