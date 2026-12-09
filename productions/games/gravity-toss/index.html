@@ -1,5 +1,5 @@
 <title>Gravity Toss</title>
-<meta name="claude:search" content="A small physics throwing game. Drag back from a red ball and let go to toss it onto a landing pad on the Moon, Mars, Earth, Jupiter and other worlds, each with its real surface gravity. Short levels with three throws, stars and a flight readout in metres and seconds, like a slingshot or artillery puzzle.">
+<meta name="claude:search" content="A small physics throwing game. Drag back and let go to toss a red ball onto a landing pad on the Moon, Mars, Earth, Jupiter and other worlds, each with its real surface gravity. Sixteen short levels with moving pads and pads on rock towers, three throws each, stars, sound and a flight readout in metres and seconds, like a slingshot or artillery puzzle.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap">
@@ -9,110 +9,150 @@
    PICTURE the whole screen is the world: sky, planet, ground, the ball, the pad, the arc
    COLOUR each world's own sky and ground; red ball, green pad, white readouts
    TYPE Baloo 2 for headings and numbers + Nunito for text
-   LAYOUT one screen: HUD strip on top, world in the middle, hint and button at the bottom; same on phone */
+   LAYOUT one screen: HUD strip on top, world in the middle, hint at the bottom; same on phone */
 :root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.72);--panel:rgba(10,14,30,.72);--ball:#e8362f;--pad:#3ccf63}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:#0e1320;color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block}
-.hud{position:fixed;left:0;right:0;top:0;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
-.chip{background:var(--panel);border-radius:14px;padding:6px 12px;font:800 15px/1.2 "Baloo 2",system-ui,sans-serif;white-space:nowrap}
+.hud{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));pointer-events:none}
+.chip{background:var(--panel);border-radius:14px;padding:6px 11px;font:800 15px/1.2 "Baloo 2",system-ui,sans-serif;white-space:nowrap;color:#fff;border:0}
 .chip small{display:block;font:600 12px/1.2 Nunito,system-ui,sans-serif;color:var(--dim)}
-.balls{display:flex;gap:6px}
+button.chip{pointer-events:auto;cursor:pointer;min-height:44px}
+.right{display:flex;gap:8px;align-items:center}
+.balls{display:flex;gap:6px;align-items:center;min-height:44px}
 .balls i{width:14px;height:14px;border-radius:50%;background:var(--ball);box-shadow:inset -3px -3px 0 rgba(0,0,0,.25)}
 .balls i.used{background:rgba(255,255,255,.25);box-shadow:none}
-.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);background:var(--panel);border-radius:14px;padding:8px 14px;font-weight:800;font-size:15px;pointer-events:none;text-align:center;max-width:min(92vw,420px)}
-.card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,360px);background:#fff;color:#141a2e;border-radius:22px;padding:22px 22px 18px;text-align:center;box-shadow:0 12px 0 rgba(0,0,0,.25)}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);background:var(--panel);border-radius:14px;padding:8px 14px;font-weight:800;font-size:15px;pointer-events:none;text-align:center;max-width:min(92vw,420px)}
+.card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,380px);max-height:86vh;overflow:auto;background:#fff;color:#141a2e;border-radius:22px;padding:22px 20px 18px;text-align:center;box-shadow:0 12px 0 rgba(0,0,0,.25)}
 .card h2{font:800 32px/1.05 "Baloo 2",system-ui,sans-serif;margin:0 0 6px}
 .card p{margin:4px 0;font-size:16px}
 .stars{font:800 30px/1 "Baloo 2",system-ui,sans-serif;color:#f5b800;letter-spacing:4px;margin:8px 0}
 .stars .off{color:#d9dce6}
-.card button{margin-top:12px;font:800 18px/1 "Baloo 2",system-ui,sans-serif;background:var(--ball);color:#fff;border:0;border-radius:14px;padding:13px 22px;min-height:48px;cursor:pointer;box-shadow:0 4px 0 #9c1e19}
-.card button:active{transform:translateY(3px);box-shadow:0 1px 0 #9c1e19}
+.card button.go{margin-top:12px;font:800 18px/1 "Baloo 2",system-ui,sans-serif;background:var(--ball);color:#fff;border:0;border-radius:14px;padding:13px 22px;min-height:48px;cursor:pointer;box-shadow:0 4px 0 #9c1e19}
+.card button.go:active{transform:translateY(3px);box-shadow:0 1px 0 #9c1e19}
 .card .fact{color:#4a5272;font-size:14px;margin-top:8px}
+.worlds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.grid button{border:0;border-radius:12px;min-height:58px;font:800 18px/1 "Baloo 2",system-ui,sans-serif;background:#eef0f6;color:#141a2e;cursor:pointer}
+.grid button small{display:block;font-size:13px;color:#f5b800;margin-top:3px;letter-spacing:1px}
+.grid button.here{background:#ffe3e1;outline:3px solid var(--ball)}
+.grid button:disabled{opacity:.35;cursor:default}
+.wname{font:700 13px/1.2 Nunito,system-ui,sans-serif;color:#4a5272;text-align:left;margin:10px 0 0}
 .note{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 4px);font-size:11px;color:var(--dim);pointer-events:none}
 </style>
 <canvas id="game" aria-label="Game: toss the red ball onto the green pad"></canvas>
 <div class="hud">
   <div class="chip" id="world">Moon<small>gravity 1.62 m/s²</small></div>
-  <div class="chip" id="level">Level 1/8<small>pad at 120 m</small></div>
-  <div class="chip balls" id="balls"></div>
+  <button class="chip" id="levels" type="button">Level 1/16<small>★ 0 of 48</small></button>
+  <div class="right"><div class="chip balls" id="balls"></div><button class="chip" id="mute" type="button" aria-label="Sound on or off">🔊</button></div>
 </div>
 <div class="hint" id="hint">Drag back from the ball, then let go</div>
 <div class="card" id="card" hidden></div>
 <div class="note">No air on any world in this game · gravity: NASA planetary fact sheets</div>
 <script>
 {
-// Real surface gravity (NASA planetary fact sheets). T = pad distance (m), P = pad width (m), wall = [x, height] in m.
+// Real surface gravity (NASA planetary fact sheets).
 const WORLDS = [
-  { name: "Moon", g: 1.62, T: 120, P: 14, wall: null, sky: ["#06081a", "#1b2140"], ground: "#b9b4ad", dark: "#8d8780", planet: ["#3f7fd8", "Earth"], fact: "On the Moon the same throw goes about six times as far as on Earth." },
-  { name: "Mars", g: 3.71, T: 80, P: 10, wall: [42, 18], sky: ["#d98a58", "#f2c6a0"], ground: "#b4532f", dark: "#8a3a1f", planet: null, fact: "Mars pulls with 38% of Earth's gravity." },
-  { name: "Earth", g: 9.81, T: 30, P: 4, wall: [16, 7], sky: ["#4aa3e8", "#bfe4ff"], ground: "#5bbf55", dark: "#3e9a3c", planet: null, fact: "The same ball, the same throw: home is the hardest so far." },
-  { name: "Pluto", g: 0.62, T: 300, P: 30, wall: null, sky: ["#05060f", "#191c30"], ground: "#e7dccb", dark: "#c3b49d", planet: ["#f0e6d6", "Charon"], fact: "On Pluto a ball falls 16 times more slowly than on Earth." },
-  { name: "Venus", g: 8.87, T: 36, P: 4, wall: [20, 10], sky: ["#e7b85c", "#f6dd9b"], ground: "#9b6a3a", dark: "#7a4f27", planet: null, fact: "Venus is almost Earth's size, with 90% of its gravity." },
-  { name: "Titan", g: 1.35, T: 200, P: 18, wall: [105, 70], sky: ["#c98a2a", "#efc777"], ground: "#6b5233", dark: "#4f3b22", planet: ["#e9d6a2", "Saturn"], fact: "Titan, Saturn's biggest moon, has a thick sky; here we leave the air out." },
-  { name: "Jupiter (cloud tops)", g: 24.79, T: 14, P: 2.2, wall: [7.5, 3], sky: ["#c79a6c", "#efd9b8"], ground: "#a8714a", dark: "#86553a", planet: null, fact: "At Jupiter's cloud tops things weigh 2.5 times what they weigh on Earth." },
-  { name: "Ceres", g: 0.28, T: 900, P: 80, wall: [470, 330], sky: ["#03040a", "#14161f"], ground: "#8e8a84", dark: "#6c6863", planet: ["#f5c542", "the Sun"], fact: "On Ceres you could almost throw a ball into orbit around it." },
+  { name: "Moon", g: 1.62, sky: ["#06081a", "#1b2140"], ground: "#b9b4ad", dark: "#8d8780", planet: "#3f7fd8", fact: "On the Moon the same throw goes about six times as far as on Earth." },
+  { name: "Mars", g: 3.71, sky: ["#d98a58", "#f2c6a0"], ground: "#b4532f", dark: "#8a3a1f", planet: null, fact: "Mars pulls with 38% of Earth's gravity." },
+  { name: "Earth", g: 9.81, sky: ["#4aa3e8", "#bfe4ff"], ground: "#5bbf55", dark: "#3e9a3c", planet: null, fact: "The same ball, the same throw: home is one of the hardest worlds." },
+  { name: "Pluto", g: 0.62, sky: ["#05060f", "#191c30"], ground: "#e7dccb", dark: "#c3b49d", planet: "#f0e6d6", fact: "On Pluto a ball falls 16 times more slowly than on Earth." },
+  { name: "Venus", g: 8.87, sky: ["#e7b85c", "#f6dd9b"], ground: "#9b6a3a", dark: "#7a4f27", planet: null, fact: "Venus is almost Earth's size, with 90% of its gravity." },
+  { name: "Titan", g: 1.35, sky: ["#c98a2a", "#efc777"], ground: "#6b5233", dark: "#4f3b22", planet: "#e9d6a2", fact: "Titan, Saturn's biggest moon, has a thick sky; here we leave the air out." },
+  { name: "Jupiter (cloud tops)", g: 24.79, sky: ["#c79a6c", "#efd9b8"], ground: "#a8714a", dark: "#86553a", planet: null, fact: "At Jupiter's cloud tops things weigh 2.5 times what they weigh on Earth." },
+  { name: "Ceres", g: 0.28, sky: ["#03040a", "#14161f"], ground: "#8e8a84", dark: "#6c6863", planet: "#f5c542", fact: "On Ceres you could almost throw a ball into orbit around it." },
+];
+// Two levels per world. T = pad centre (m), P = pad width (m), wall = [x, height] (m), H = pad on a rock tower this high (m),
+// move = [swing (m), seconds per swing]. Every level was checked to be solvable with the 22 m/s throw.
+const LEVELS = [
+  { w: 0, T: 120, P: 14 }, { w: 0, T: 150, P: 14, move: [25, 4] },
+  { w: 1, T: 80, P: 10, wall: [42, 18] }, { w: 1, T: 70, P: 10, H: 20 },
+  { w: 2, T: 30, P: 4, wall: [16, 7] }, { w: 2, T: 32, P: 5, wall: [14, 5], move: [4, 3] },
+  { w: 3, T: 300, P: 30 }, { w: 3, T: 260, P: 30, wall: [130, 40], H: 60 },
+  { w: 4, T: 36, P: 4, wall: [20, 10] }, { w: 4, T: 34, P: 4.5, move: [5, 3] },
+  { w: 5, T: 200, P: 18, wall: [105, 70] }, { w: 5, T: 180, P: 20, H: 40 },
+  { w: 6, T: 14, P: 2.2, wall: [7.5, 3] }, { w: 6, T: 15, P: 2.4, wall: [8, 2], move: [2.5, 2.5] },
+  { w: 7, T: 900, P: 80, wall: [470, 330] }, { w: 7, T: 800, P: 90, wall: [380, 250], H: 200 },
 ];
 const VMAX = 22;           // fastest throw, m/s (a strong human arm)
 const cv = document.getElementById("game"), ctx = cv.getContext("2d");
 const $ = (id) => document.getElementById(id);
+const LV = (i = S.level) => ({ ...WORLDS[LEVELS[i].w], ...LEVELS[i] });
 let W = 0, H = 0, DPR = 1;
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem("gravity-toss") || "{}"); } catch { saved = {}; }
-const S = { level: Math.min(saved.level ?? 0, WORLDS.length - 1), stars: saved.stars ?? [], throwsLeft: 3, ball: null, aim: null, trail: [], ghosts: [], state: "aim", last: null };
-window.claude?.hot?.snapshot?.(() => ({ level: S.level, stars: S.stars }));
+const S = { level: Math.min(saved.level ?? 0, LEVELS.length - 1), stars: saved.stars ?? [], muted: !!saved.muted, throwsLeft: 3, ball: null, aim: null, trail: [], ghosts: [], dust: [], shake: 0, state: "aim", last: null };
+window.claude?.hot?.snapshot?.(() => ({ level: S.level, stars: S.stars, muted: S.muted }));
+const save = () => { try { localStorage.setItem("gravity-toss", JSON.stringify({ level: S.level, stars: S.stars, muted: S.muted })); } catch {} };
 
-function save() { try { localStorage.setItem("gravity-toss", JSON.stringify({ level: S.level, stars: S.stars })); } catch {} }
+// ---- sound: tiny synth, started by the first touch ----
+let ac = null;
+function snd(kind) {
+  if (S.muted) return;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    const t = ac.currentTime, out = ac.createGain(); out.connect(ac.destination);
+    const tone = (f1, f2, dur, type, at = 0, vol = 0.18) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f1, t + at); o.frequency.exponentialRampToValueAtTime(f2, t + at + dur);
+      g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + dur); o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + dur);
+    };
+    if (kind === "throw") { const b = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = b; f.type = "bandpass"; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.25); g.gain.value = 0.35; n.connect(f); f.connect(g); g.connect(out); n.start(t); }
+    if (kind === "land") tone(140, 50, 0.25, "sine", 0, 0.35);
+    if (kind === "miss") { tone(330, 220, 0.12, "square", 0, 0.08); tone(220, 150, 0.16, "square", 0.12, 0.08); }
+    if (kind === "win") [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.18, "triangle", i * 0.1, 0.2));
+  } catch {}
+}
+
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = W * DPR; cv.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-// Camera: launch point at the left, pad and a margin on the right, ground at 78% of the height.
+// Camera: launch point at the left, pad and a margin on the right; on an upright phone the ground sits higher.
 function cam() {
-  const w = WORLDS[S.level];
-  const span = w.T * 1.32, s = (W * 0.9) / span, gy = H * (H > W * 1.2 ? 0.64 : 0.78);  // phone upright: ground higher, less empty sky
+  const l = LV(), s = (W * 0.9) / (l.T * 1.32), gy = H * (H > W * 1.2 ? 0.64 : 0.78);
   return { s, gy, toX: (m) => W * 0.08 + m * s, toY: (m) => gy - m * s };
 }
-function seed(n) { let v = n * 9301 + 49297; return () => (v = (v * 16807) % 2147483647) / 2147483647; }
+const seed = (n) => { let v = n * 9301 + 49297; return () => (v = (v * 16807) % 2147483647) / 2147483647; };
+const padX = (l, now = performance.now()) => l.move ? l.T + l.move[0] * Math.sin((now / 1000) * (2 * Math.PI / l.move[1])) : l.T;
 
-function drawWorld(c, w) {
+function drawWorld(c, l) {
   const g = ctx.createLinearGradient(0, 0, 0, c.gy);
-  g.addColorStop(0, w.sky[0]); g.addColorStop(1, w.sky[1]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const r = seed(S.level + 3);
-  if (w.sky[0] < "#2") for (let i = 0; i < 90; i++) { ctx.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`; ctx.fillRect(r() * W, r() * c.gy * 0.9, 1.6, 1.6); }
-  if (w.planet) {
+  g.addColorStop(0, l.sky[0]); g.addColorStop(1, l.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  const r = seed(l.w + 3);
+  if (l.sky[0] < "#2") for (let i = 0; i < 90; i++) { ctx.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`; ctx.fillRect(r() * W, r() * c.gy * 0.9, 1.6, 1.6); }
+  if (l.planet) {
     const R = Math.min(W, H) * 0.09, px = W * 0.78, py = H * 0.2;
-    ctx.fillStyle = w.planet[0]; ctx.beginPath(); ctx.arc(px, py, R, 0, 7); ctx.fill();
+    ctx.fillStyle = l.planet; ctx.beginPath(); ctx.arc(px, py, R, 0, 7); ctx.fill();
     ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.arc(px + R * 0.35, py + R * 0.1, R, 0, 7); ctx.fill();
   }
-  // far hills, then the ground with craters / stones stamped from one seed
-  ctx.fillStyle = w.dark; ctx.beginPath(); ctx.moveTo(0, c.gy);
-  for (let x = 0; x <= W; x += 24) ctx.lineTo(x, c.gy - 18 - 14 * Math.sin(x * 0.013 + S.level) - 10 * Math.sin(x * 0.041));
-  ctx.lineTo(W, c.gy); ctx.fill();
-  ctx.fillStyle = w.ground; ctx.fillRect(0, c.gy, W, H - c.gy);
+  ctx.fillStyle = l.dark; ctx.beginPath(); ctx.moveTo(-20, c.gy);
+  for (let x = -20; x <= W + 20; x += 24) ctx.lineTo(x, c.gy - 18 - 14 * Math.sin(x * 0.013 + l.w) - 10 * Math.sin(x * 0.041));
+  ctx.lineTo(W + 20, c.gy); ctx.fill();
+  ctx.fillStyle = l.ground; ctx.fillRect(-20, c.gy, W + 40, H - c.gy + 20);
   for (let i = 0; i < 26; i++) {
     const x = r() * W, y = c.gy + 10 + r() * (H - c.gy - 20), rr = 3 + r() * 9;
     ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.beginPath(); ctx.ellipse(x, y, rr * 1.6, rr * 0.6, 0, 0, 7); ctx.fill();
   }
 }
-function drawPad(c, w) {
-  const x1 = c.toX(w.T - w.P / 2), x2 = c.toX(w.T + w.P / 2), y = c.gy;
+function rock(x, top, bw, bottom, l) {
+  ctx.fillStyle = l.dark; ctx.fillRect(x, top, bw, bottom - top);
+  ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(x, top, bw * 0.3, bottom - top);
+  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.fillRect(x + bw * 0.75, top, bw * 0.25, bottom - top);
+}
+function drawPad(c, l) {
+  const cx = padX(l), x1 = c.toX(cx - l.P / 2), x2 = c.toX(cx + l.P / 2), y = c.toY(l.H || 0);
+  if (l.H) rock(x1, y, x2 - x1, c.gy, l);
   ctx.fillStyle = "#1e7a3a"; ctx.fillRect(x1, y - 6, x2 - x1, 12);
   ctx.fillStyle = "#3ccf63"; ctx.fillRect(x1, y - 8, x2 - x1, 8);
   ctx.fillStyle = "#fff"; ctx.fillRect(x2 - 3, y - 54, 3, 46);
   ctx.fillStyle = "#3ccf63"; ctx.beginPath(); ctx.moveTo(x2, y - 54); ctx.lineTo(x2 + 24, y - 46); ctx.lineTo(x2, y - 38); ctx.fill();
-  label(`${w.T} m`, (x1 + x2) / 2, y + 26);
-}
-function drawWall(c, w) {
-  if (!w.wall) return;
-  const [m, h] = w.wall, bw = Math.max(14, w.T * 0.035 * c.s), x = c.toX(m) - bw / 2, top = c.toY(h);
-  ctx.fillStyle = w.dark; ctx.fillRect(x, top, bw, c.gy - top);
-  ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(x, top, bw * 0.3, c.gy - top);
-  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.fillRect(x + bw * 0.75, top, bw * 0.25, c.gy - top);
+  if (l.move) { ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fillRect(c.toX(l.T - l.move[0] - l.P / 2), c.gy + 8, (l.move[0] * 2 + l.P) * c.s, 3); }
+  label(l.H ? `${l.T} m · ${l.H} m up` : `${l.T} m`, c.toX(l.T), c.gy + 30);
 }
 function label(t, x, y) {
   ctx.font = "800 15px 'Baloo 2', system-ui, sans-serif"; ctx.textAlign = "center";
@@ -125,15 +165,21 @@ function drawBall(x, y, rad, alpha = 1) {
   ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.arc(x - rad * 0.35, y - rad * 0.35, rad * 0.28, 0, 7); ctx.fill();
   ctx.globalAlpha = 1;
 }
-function frame() {
-  const w = WORLDS[S.level], c = cam();
-  drawWorld(c, w); drawWall(c, w); drawPad(c, w);
+let prevF = performance.now();
+function frame(now) {
+  const dtf = Math.min(0.05, (now - prevF) / 1000); prevF = now;
+  const l = LV(), c = cam();
+  ctx.save();
+  if (S.shake > 0.3) { ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake); S.shake *= 0.86; }
+  drawWorld(c, l);
+  if (l.wall) { const bw = Math.max(14, l.T * 0.035 * c.s); rock(c.toX(l.wall[0]) - bw / 2, c.toY(l.wall[1]), bw, c.gy, l); }
+  drawPad(c, l);
   const rad = Math.max(8, Math.min(W, H) * 0.022), lx = c.toX(0), ly = c.gy - rad;
   for (const gst of S.ghosts) { ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.setLineDash([2, 7]); ctx.lineWidth = 3; ctx.beginPath(); gst.forEach(([x, y], i) => i ? ctx.lineTo(c.toX(x), c.toY(y) - rad) : ctx.moveTo(c.toX(x), c.toY(y) - rad)); ctx.stroke(); ctx.setLineDash([]); }
   if (S.aim && S.state === "aim") {
-    const { vx, vy } = S.aim;  // preview: the first 40% of the arc, as dots
-    const tFull = (2 * vy) / w.g; ctx.fillStyle = "rgba(255,255,255,.9)";
-    for (let i = 1; i <= 14; i++) { const t = (tFull * 0.4 * i) / 14, x = vx * t, y = vy * t - 0.5 * w.g * t * t; ctx.beginPath(); ctx.arc(c.toX(x), c.toY(y) - rad, 3.2 - i * 0.12, 0, 7); ctx.fill(); }
+    const { vx, vy } = S.aim, tFull = (2 * vy) / l.g;  // preview: the first 40% of the arc, as dots
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    for (let i = 1; i <= 14; i++) { const t = (tFull * 0.4 * i) / 14, x = vx * t, y = vy * t - 0.5 * l.g * t * t; ctx.beginPath(); ctx.arc(c.toX(x), c.toY(y) - rad, 3.2 - i * 0.12, 0, 7); ctx.fill(); }
     label(`${Math.round(Math.hypot(vx, vy) * 3.6)} km/h`, lx + 40, ly - 34);
   }
   if (S.trail.length) { ctx.strokeStyle = "rgba(232,54,47,.55)"; ctx.lineWidth = 3; ctx.beginPath(); S.trail.forEach(([x, y], i) => i ? ctx.lineTo(c.toX(x), c.toY(y) - rad) : ctx.moveTo(c.toX(x), c.toY(y) - rad)); ctx.stroke(); }
@@ -142,66 +188,106 @@ function frame() {
     if (by < 60) { drawBall(bx, 70, rad * 0.8, 0.9); label(`↑ ${Math.round(S.ball.y)} m high`, bx, 102); }
     else drawBall(bx, by, rad);
   } else if (S.state !== "done") drawBall(lx, ly, rad);
+  for (const p of S.dust) { p.x += p.vx * dtf; p.y += p.vy * dtf; p.vy += 260 * dtf; p.life -= dtf; ctx.globalAlpha = Math.max(0, p.life * 1.6); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1; S.dust = S.dust.filter((p) => p.life > 0);
+  ctx.restore();
   requestAnimationFrame(frame);
+}
+function puff(mx, my, col, n = 18) {
+  const c = cam(), x = c.toX(mx), y = c.toY(my);
+  for (let i = 0; i < n; i++) { const a = Math.PI * (1 + Math.random()), v = 60 + Math.random() * 160; S.dust.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + Math.random() * 4, life: 0.5 + Math.random() * 0.4, col }); }
 }
 let lastT = 0;
 function step(now) {
   if (S.state !== "fly") return;
-  const w = WORLDS[S.level];
-  const dt = Math.min(0.05, (now - lastT) / 1000) * Math.max(1, Math.sqrt(9.81 / w.g)); // low gravity plays faster so flights stay short
+  const l = LV();
+  const dt = Math.min(0.05, (now - lastT) / 1000) * Math.max(1, Math.sqrt(9.81 / l.g)); // low gravity plays faster so flights stay short
   lastT = now; const b = S.ball;
   for (let k = 0; k < 4; k++) {
-    const h = dt / 4; b.vy -= w.g * h; b.x += b.vx * h; b.y += b.vy * h; b.t += h;
-    if (w.wall) { const [m, wh] = w.wall, half = Math.max(w.T * 0.0175, 0.4); if (b.x > m - half && b.x < m + half && b.y < wh) return land(b, "wall"); }
-    if (b.y <= 0) { b.y = 0; return land(b, Math.abs(b.x - w.T) <= w.P / 2 ? "pad" : "ground"); }
+    const h = dt / 4, py = b.y; b.vy -= l.g * h; b.x += b.vx * h; b.y += b.vy * h; b.t += h;
+    if (l.wall) { const [m, wh] = l.wall, half = Math.max(l.T * 0.0175, 0.4); if (b.x > m - half && b.x < m + half && b.y < wh) return land(b, "wall"); }
+    if (l.H) { const cx = padX(l, now); if (Math.abs(b.x - cx) <= l.P / 2 && b.y <= l.H) { if (py >= l.H && b.vy < 0) { b.y = l.H; return land(b, "pad"); } return land(b, "wall"); } }
+    if (b.y <= 0) { b.y = 0; return land(b, !l.H && Math.abs(b.x - padX(l, now)) <= l.P / 2 ? "pad" : "ground"); }
   }
   S.trail.push([b.x, b.y]); $("hint").textContent = `${b.x.toFixed(0)} m · ${b.t.toFixed(1)} s in the air`; requestAnimationFrame(step);
 }
 function land(b, where) {
-  const w = WORLDS[S.level];
+  const l = LV();
   S.state = "landed"; S.ghosts.push(S.trail.slice()); S.trail = [];
   S.last = { x: b.x, t: b.t, where };
+  puff(b.x, b.y, where === "pad" ? "#3ccf63" : l.ground, where === "pad" ? 26 : 16); S.shake = where === "pad" ? 6 : 10; snd("land");
   if (where === "pad") {
-    const stars = S.throwsLeft + 1;           // 3 left after this throw's use -> first try = 3 stars
+    const stars = S.throwsLeft + 1;           // first throw leaves 2 -> 3 stars
     S.stars[S.level] = Math.max(S.stars[S.level] || 0, stars); save();
-    setTimeout(() => showCard("win", stars), 450);
-  } else if (S.throwsLeft === 0) setTimeout(() => showCard("lose"), 450);
+    setTimeout(() => { snd("win"); showWin(stars); }, 500);
+  } else if (S.throwsLeft === 0) setTimeout(() => { snd("miss"); showLose(); }, 500);
   else {
-    const off = b.x - w.T;
+    const off = b.x - l.T;
     $("hint").textContent = where === "wall" ? "Hit the rock. Throw higher." : `${Math.abs(off).toFixed(0)} m too ${off < 0 ? "short" : "far"}. Again!`;
-    setTimeout(() => { S.ball = null; S.state = "aim"; }, 600);
+    setTimeout(() => { snd("miss"); S.ball = null; S.state = "aim"; }, 500);
   }
   hud();
 }
-function showCard(kind, stars = 0) {
-  const w = WORLDS[S.level], l = S.last, card = $("card"), last = S.level === WORLDS.length - 1;
+function card(build) {
+  const el = $("card"); el.replaceChildren();
+  const add = (tag, text, cls, parent = el) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; parent.append(e); return e; };
+  build(add); el.hidden = false; $("hint").hidden = true;
+}
+function showWin(stars) {
+  const l = LV(), last = S.level === LEVELS.length - 1;
   S.state = "done"; S.ball = null;
-  card.replaceChildren();
-  const add = (tag, text, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; card.append(e); return e; };
-  if (kind === "win") {
-    add("h2", last ? "Every world done!" : `Landed on ${w.name}!`);
-    const st = add("div", "", "stars"); for (let i = 0; i < 3; i++) { const s = document.createElement("span"); s.textContent = "★"; if (i >= stars) s.className = "off"; st.append(s); }
-    add("p", `${l.x.toFixed(1)} m in ${l.t.toFixed(1)} s of flight`);
-    add("p", w.fact, "fact");
-    add("button", last ? "Play again from the Moon" : "Next world →").onclick = () => go(last ? 0 : S.level + 1);
-  } else {
+  card((add) => {
+    add("h2", last ? "Every world done!" : `Landed on ${l.name}!`);
+    const st = add("div", "", "stars"); for (let i = 0; i < 3; i++) add("span", "★", i >= stars ? "off" : "", st);
+    add("p", `${S.last.x.toFixed(1)} m in ${S.last.t.toFixed(1)} s of flight`);
+    add("p", l.fact, "fact");
+    add("button", last ? "Pick a level" : "Next level →", "go").onclick = () => last ? showLevels() : go(S.level + 1);
+  });
+}
+function showLose() {
+  const l = LV(); S.state = "done"; S.ball = null;
+  card((add) => {
     add("h2", "Out of balls");
-    add("p", `Closest throw this round: see the white arcs. Gravity here: ${w.g} m/s².`);
-    add("button", "Try again").onclick = () => go(S.level);
-  }
-  card.hidden = false; $("hint").hidden = true;
+    add("p", `The white arcs show your throws. Gravity on ${l.name}: ${l.g} m/s².`);
+    add("button", "Try again", "go").onclick = () => go(S.level);
+  });
+}
+function showLevels() {
+  S.state = "done";
+  card((add) => {
+    add("h2", "Pick a level");
+    const worlds = add("div", "", "worlds");
+    WORLDS.forEach((wd, wi) => {
+      const box = add("div", "", "", worlds);
+      add("p", `${wd.name.replace(" (cloud tops)", "")} · ${wd.g}`, "wname", box);
+      const grid = add("div", "", "grid", box);
+      LEVELS.forEach((lv, i) => {
+        if (lv.w !== wi) return;
+        const open = i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0;
+        const b = add("button", String(i + 1), i === S.level ? "here" : "", grid); b.disabled = !open;
+        add("small", "★".repeat(S.stars[i] || 0) || "·", "", b);
+        b.onclick = () => go(i);
+      });
+    });
+    add("button", "Back to the game", "go").onclick = () => { $("card").hidden = true; $("hint").hidden = false; S.state = "aim"; };
+  });
 }
 function go(i) {
   S.level = i; S.throwsLeft = 3; S.ball = null; S.trail = []; S.ghosts = []; S.state = "aim"; S.aim = null; save();
-  $("card").hidden = true; $("hint").hidden = false; $("hint").textContent = i === 0 ? "Drag back from the ball, then let go" : `New world: gravity ${WORLDS[i].g} m/s²`;
+  const l = LV();
+  $("card").hidden = true; $("hint").hidden = false;
+  $("hint").textContent = i === 0 ? "Drag back from the ball, then let go" : l.H ? "The pad sits on a rock tower: land on top" : l.move ? "The pad moves. Time your throw" : `New world: gravity ${l.g} m/s²`;
   hud();
 }
 function hud() {
-  const w = WORLDS[S.level];
-  $("world").firstChild.nodeValue = w.name; $("world").querySelector("small").textContent = `gravity ${w.g} m/s²`;
-  $("level").firstChild.nodeValue = `Level ${S.level + 1}/${WORLDS.length}`; $("level").querySelector("small").textContent = `pad at ${w.T} m`;
+  const l = LV(), total = S.stars.reduce((a, b) => a + (b || 0), 0);
+  $("world").firstChild.nodeValue = l.name; $("world").querySelector("small").textContent = `gravity ${l.g} m/s²`;
+  $("levels").firstChild.nodeValue = `Level ${S.level + 1}/${LEVELS.length}`; $("levels").querySelector("small").textContent = `★ ${total} of ${LEVELS.length * 3}`;
   $("balls").replaceChildren(...[0, 1, 2].map((i) => { const e = document.createElement("i"); if (i >= S.throwsLeft) e.className = "used"; return e; }));
+  $("mute").textContent = S.muted ? "🔇" : "🔊";
 }
+$("levels").onclick = () => { if (S.state !== "fly") showLevels(); };
+$("mute").onclick = () => { S.muted = !S.muted; save(); hud(); };
 // Input: press anywhere, pull back, release. Pull length sets speed (up to VMAX), direction sets angle.
 let start = null;
 cv.addEventListener("pointerdown", (e) => { if (S.state !== "aim") return; start = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
@@ -214,11 +300,14 @@ cv.addEventListener("pointermove", (e) => {
 cv.addEventListener("pointerup", () => {
   start = null; if (!S.aim || S.state !== "aim") { S.aim = null; return; }
   S.ball = { x: 0, y: 0, vx: S.aim.vx, vy: S.aim.vy, t: 0 }; S.aim = null; S.trail = [[0, 0]];
-  S.throwsLeft--; S.state = "fly"; hud(); lastT = performance.now(); requestAnimationFrame(step);
+  S.throwsLeft--; S.state = "fly"; snd("throw"); hud(); lastT = performance.now(); requestAnimationFrame(step);
 });
 cv.addEventListener("pointercancel", () => { start = null; S.aim = null; });
 window.addEventListener("resize", resize);
-function boot(d) { if (d && Number.isInteger(d.level)) { S.level = d.level; S.stars = d.stars || []; } resize(); go(S.level); requestAnimationFrame(frame); }
+function boot(d) {
+  if (d && Number.isInteger(d.level)) { S.level = Math.min(d.level, LEVELS.length - 1); S.stars = d.stars || []; S.muted = !!d.muted; }
+  resize(); go(S.level); requestAnimationFrame(frame);
+}
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>
