@@ -81,7 +81,8 @@ function row(v) {
     h("td", {}, h("div", { class: "vid-actions" },
       publishBtn,
       link ? h("button", { class: "btn btn-sm", onclick: (e) => copy(String(link).trim(), e.currentTarget) }, `📋 Kopieer ${ig ? "Instagram" : "YouTube"}-link`) : null,
-      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Indienen: ${v.campaign}`),
+      // Jarne, 10 Dec: opening the campaign to submit counts as submitted (the box unticks it if it did not go through).
+      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener", onclick: () => { if (!v.submittedAt && v.state !== "ready") tick(v, true, box); } }, `📤 Indienen: ${v.campaign}`),
       h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download video"),
       ig && v.state === "ready" && v.caption ? h("button", { class: "btn btn-sm", onclick: (e) => copy(v.caption, e.currentTarget) }, "📝 Bijschrift (alleen bij zelf posten)") : null)));
 }
