@@ -273,7 +273,7 @@ export const clippingAgent: AgentDefinition = {
   },
   taskInfo: {
     clip_make: "Elk uur tussen 01:00 en 06:00: één nieuwe clip maken voor een campagne en privé op clipzss zetten (hoogstens CLIP_POSTS_PER_DAY per dag); Jarne publiceert en dient ze in via Clips indienen",
-    clip_make_ig: "Elke nacht 01:41-03:41: een clip voor Instagram (hoogstens IG_CLIPS_PER_DAY per dag, andere momenten dan YouTube); hij wacht op de server tot Jarne op Publiceren op Instagram tikt",
+    clip_make_ig: "Elke nacht 01:26-06:56: een clip voor Instagram (hoogstens IG_CLIPS_PER_DAY per dag, andere momenten dan YouTube); hij wacht op de server tot Jarne op Publiceren op Instagram tikt",
     clip_scout: "Elke ochtend om 08:45: nieuwe campagnes op Content Rewards die YouTube toelaten (alleen openbare pagina's) naar Jarne op Telegram",
     clip_digest: "Elke dag om 18:31 (middag in de VS, de kijkers die betalen): hoeveel clips klaarstaan, met een knop naar Clips indienen",
   },
