@@ -181,7 +181,7 @@ function showHint() { $("hint").hidden = false; $("hint").textContent = touch ? 
 
 function tap() {
   if (S.state === "title") { snd("click"); startRun(); return; }
-  if (S.state === "over") { if (nowT() - deadT > 0.35) { snd("click"); startRun(); } return; }
+  if (S.state === "over" || S.state === "dead") { if (nowT() - deadT > (S.state === "dead" ? 0.45 : 0.25)) { snd("click"); startRun(); } return; }
   if (S.state !== "play" || C.mode !== "ride") return;
   const t = nowT(), p = plat(cur), q = plat(cur + 1), s = seatAt(p, t), from = onSeat(s, C.off);
   C.mode = "jump"; C.t0 = t; C.tj = q.tj; C.from = from; C.to = { x: q.rest.x, y: q.rest.y - R_CHICK - 5 };
@@ -231,7 +231,7 @@ function gameOver() {
     add("h2", C.why || "Oops!");
     add("p", "Score", "sub");
     add("div", String(S.score), "big");
-    if (S.newBest && S.score > 0) add("span", "New best!", "new"); else add("p", `Best ${S.best}`, "sub");
+    if (S.newBest && S.score > 0) add("p").append(Object.assign(document.createElement("span"), { className: "new", textContent: "New best!" })); else add("p", `Best ${S.best}`, "sub");
     add("button", touch ? "Tap to leap again" : "Click or Space to leap again", "go").onclick = (e) => { e.stopPropagation(); tap(); };
   });
 }
@@ -395,7 +395,7 @@ function update(dt, t) {
   } else if (C.mode === "fall") {
     C.vy += C.g * dt; C.x += C.vx * dt; C.y += C.vy * dt; C.rot += dt * 7;
   }
-  if (S.state === "dead" && t - deadT > 1.0) gameOver();
+  if (S.state === "dead" && t - deadT > 0.8) gameOver();
   cam.tx = S.state === "dead" || S.state === "over" ? cam.tx : targetCam();
   cam.x += (cam.tx - cam.x) * Math.min(1, dt * 4);
   for (const q of parts) { q.vy += (q.conf ? 60 : 500) * dt; q.x += q.vx * dt * (q.conf ? 0.3 : 1); q.y += q.vy * dt * (q.conf ? 0.5 : 1); q.life -= dt; q.rot += dt * 8; }

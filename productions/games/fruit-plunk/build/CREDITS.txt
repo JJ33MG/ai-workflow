@@ -1,0 +1,2 @@
+Fruit Plunk: code, drawings and sounds made for this game (canvas drawings, WebAudio sounds, no outside assets).
+Fonts: Baloo 2 and Nunito (SIL Open Font License 1.1), via Fontsource.

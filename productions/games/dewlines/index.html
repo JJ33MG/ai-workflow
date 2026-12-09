@@ -53,6 +53,10 @@ button.chip{pointer-events:auto;cursor:pointer;min-height:48px}
 .grid button small{display:block;font-size:11px;color:#d9a21b;margin-top:3px;letter-spacing:1px}
 .grid button.here{background:#dff0fa;outline:3px solid var(--water)}
 .grid button:disabled{opacity:.38;cursor:default}
+.side .hud{right:auto;bottom:0;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.side .bar{left:auto;top:0;flex-direction:column;justify-content:center;padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) 0}
+.side .bar button{flex:none;width:128px}
+.side .tip{left:max(12px,env(safe-area-inset-left,0px));transform:none;top:auto!important;bottom:max(12px,env(safe-area-inset-bottom,0px));width:auto;max-width:var(--tipw,160px);text-align:left}
 .logo{width:120px;height:96px;display:block;margin:0 auto 4px}
 </style>
 <canvas id="game" aria-label="Puzzle board: tap a tile to turn its pipe"></canvas>
@@ -229,7 +233,8 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 const back = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 const garden = (i = S.level) => i >> 3;
-const starsFor = (moves, par) => (moves <= par ? 3 : moves <= par + Math.ceil(par / 2) ? 2 : 1);
+// stars by moves; a level finished with a hint tops out at two
+const starsFor = (moves, par, hints = 0) => Math.min(hints ? 2 : 3, moves <= par ? 3 : moves <= par + Math.ceil(par / 2) ? 2 : 1);
 
 // ---- sound: soft synth (WebAudio), started by the first touch ----
 let ac = null, master = null;
@@ -275,12 +280,22 @@ function resize() {
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const top = document.querySelector(".hud").getBoundingClientRect().bottom + 10;
-  const bot = document.querySelector(".bar").getBoundingClientRect().top - 52;
-  const size = Math.max(120, Math.min(W - 24, bot - top, 720));
-  B = { size, x: (W - size) / 2, y: top + Math.max(0, (bot - top - size) / 2), pad: size * 0.045 };
-  if (S.L) B.c = (size - 2 * B.pad) / S.L.n;
-  $("tip").style.top = `${B.y + size + 10}px`;
+  // wide and short screens (a phone on its side): HUD in a column on the left, buttons in a column on the right
+  const side = W > H * 1.25 && H < 600;
+  document.body.classList.toggle("side", side);
+  if (side) {
+    const l = document.querySelector(".hud").getBoundingClientRect().right + 12, r = document.querySelector(".bar").getBoundingClientRect().left - 12;
+    const size = Math.max(120, Math.min(r - l, H - 20, 720));
+    B = { size, x: l + (r - l - size) / 2, y: (H - size) / 2, pad: size * 0.045 };
+    document.body.style.setProperty("--tipw", `${Math.max(120, B.x - 24)}px`);
+  } else {
+    const top = document.querySelector(".hud").getBoundingClientRect().bottom + 10;
+    const bot = document.querySelector(".bar").getBoundingClientRect().top - 52;
+    const size = Math.max(120, Math.min(W - 24, bot - top, 720));
+    B = { size, x: (W - size) / 2, y: top + Math.max(0, (bot - top - size) / 2), pad: size * 0.045 };
+    $("tip").style.top = `${B.y + size + 10}px`;
+  }
+  if (S.L) B.c = (size => (size - 2 * B.pad) / S.L.n)(B.size);
   bg = makeBg();
 }
 function makeBg() {
@@ -351,11 +366,12 @@ function drawPipes(i, cell, c, t, turning) {
   const base = BASE[cell.t], R = S.R[i];
   const layer = (m, k) => {
     if (cell.t === "B" && k === 1) {      // the bridge: the east-west channel arches over the other, with a soft shadow
-      ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.fillRect(-c * 0.3, -c * 0.2 + c * 0.05, c * 0.6, c * 0.42);
+      ctx.fillStyle = "rgba(70,45,25,.28)"; ctx.fillRect(-c / 2 + c * 0.1, -c * 0.17 + c * 0.05, c - c * 0.2, c * 0.34);
     }
-    const W1 = c * 0.32, W2 = c * 0.19, W3 = c * 0.13;
+    const W1 = c * 0.34, W2 = c * 0.19, W3 = c * 0.13;
     if (cell.t === "S") { arms(m, c, W1, "#9aa79a"); arms(m, c, W2, "#e4ebe6"); }
-    else { arms(m, c, W1, cell.t === "B" && k === 1 ? "#d79b70" : "#c98d66"); arms(m, c, W2, "#efdcc1"); }
+    else { arms(m, c, W1, cell.t === "B" && k === 1 ? "#b8774c" : "#c98a60"); arms(m, c, W2, "#ecd5b4"); }
+    if (cell.t === "B" && k === 1) { ctx.fillStyle = "rgba(255,240,220,.55)"; for (const s of [-1, 1]) ctx.fillRect(-c * 0.42, s * c * 0.17 - c * 0.012, c * 0.84, c * 0.024); }
     if (cell.t === "E") { ctx.fillStyle = "#c98d66"; ctx.beginPath(); ctx.arc(0, 0, c * 0.2, 0, 7); ctx.fill(); ctx.fillStyle = "#e7cfae"; ctx.beginPath(); ctx.arc(0, 0, c * 0.12, 0, 7); ctx.fill(); }
     // water
     const w = S.water.get(i * 2 + k), dryW = !w && S.dry.find((d) => d.key === i * 2 + k && d.r === R);
@@ -391,6 +407,7 @@ function drawPipes(i, cell, c, t, turning) {
 }
 function drawFlower(i, t) {
   const { x, y } = cellXY(i), c = B.c, cx = x + c / 2, cy = y + c / 2 + c * 0.1;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(1.22, 1.22); ctx.translate(-cx, -cy);
   const fi = S.L.cells.slice(0, i).filter((q) => q.t === "F").length, [pc, pd] = PETALS[fi % 3];
   const bl = S.bloom[i] || { target: 0, t0: 0, from: 0 };
   const open = bl.target ? clamp(back(clamp((t - bl.t0) / 750)), 0, 1.3) : (bl.from || 0) * (1 - ease(clamp((t - bl.t0) / 300)));
@@ -413,7 +430,7 @@ function drawFlower(i, t) {
     ctx.fillStyle = "#f6d06a"; ctx.beginPath(); ctx.arc(0, 0, c * 0.07 * Math.min(1, open), 0, 7); ctx.fill();
     ctx.fillStyle = "#e3a93c"; for (let k = 0; k < 5; k++) { const a = k * 1.26; ctx.beginPath(); ctx.arc(Math.cos(a) * c * 0.03, Math.sin(a) * c * 0.03, c * 0.009, 0, 7); ctx.fill(); }
   }
-  ctx.restore();
+  ctx.restore(); ctx.restore();
 }
 function drawLeaks(t) {
   const c = B.c, n = S.L.n;
@@ -589,12 +606,13 @@ function go(i, intro = true) {
 }
 function restart() { if (S.state !== "play" && S.state !== "won") return; if (S.state === "won") return; audio(); snd("undo"); go(S.level, false); }
 function hud() {
-  const L = S.L, total = S.stars.reduce((a, b) => a + (b || 0), 0);
+  const L = S.L;
   $("lvl").firstChild.nodeValue = `Level ${S.level + 1}`;
   $("lvl").querySelector("small").textContent = GARDENS[garden()];
   $("moves").firstChild.nodeValue = `Moves ${S.moves}`;
   const sm = $("moves").querySelector("small"); sm.replaceChildren();
-  const b = document.createElement("b"); b.textContent = "★".repeat(starsFor(S.moves, L.par)); sm.append(b, ` · best ${L.par} · ★ ${total}`);
+  const st = starsFor(S.moves, L.par, S.hints), b = document.createElement("b"); b.textContent = "★".repeat(st);
+  sm.append(b, st === 3 ? ` up to ${L.par} moves` : st === 2 && S.moves <= L.par + Math.ceil(L.par / 2) ? ` up to ${L.par + Math.ceil(L.par / 2)} moves` : "");
   $("undo").disabled = !S.hist.length;
   $("mute").innerHTML = S.muted ? ICON.off : ICON.on;
 }
@@ -611,15 +629,15 @@ function card(build, wide = false) {
 function hideCard() { $("card").hidden = true; }
 const CHEERS = ["It bloomed!", "Fresh as dew!", "Happy flower!", "Lovely!", "Well watered!", "In full bloom!"];
 function win() {
-  const stars = starsFor(S.moves, S.L.par), last = S.level === LEVELS.length - 1;
+  const stars = starsFor(S.moves, S.L.par, S.hints), last = S.level === LEVELS.length - 1;
   S.stars[S.level] = Math.max(S.stars[S.level] || 0, stars); save(); hud();
   for (let k = 0; k < stars; k++) snd("star", 0.15 + k * 0.12, k);
   S.state = "done";
   card((add) => {
     add("h2", last ? "Every garden blooms!" : S.L.cells.filter((c) => c.t === "F").length > 1 ? "Both bloomed!" : CHEERS[S.level % CHEERS.length]);
     const st = add("div", "", "stars"); st.innerHTML = [0, 1, 2].map((k) => STAR(k < stars)).join("");
-    add("p", `${S.moves} move${S.moves === 1 ? "" : "s"} · ${stars === 3 ? "as few as possible" : `${S.L.par} gets three stars`}`);
-    if (S.hints) add("p", `${S.hints} hint${S.hints === 1 ? "" : "s"} used`, "soft");
+    add("p", `${S.moves} move${S.moves === 1 ? "" : "s"} · ${stars === 3 ? "as few as possible" : `${S.L.par} moves get three stars`}`);
+    if (S.hints) add("p", `${S.hints} hint${S.hints === 1 ? "" : "s"} used: try it without for three stars`, "soft");
     const row = add("div", "", "row");
     add("button", "Replay", "go alt", row).onclick = () => go(S.level, false);
     add("button", last ? "All levels" : "Next level", "go", row).onclick = () => (last ? levels() : go(S.level + 1));
@@ -676,6 +694,8 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => { if (document.hidden && ac) ac.suspend?.(); });
+if (TEST || location.hash === "#qa") window.__dl = { L: () => S.L, R: () => S.R.slice(), go, need: (i) => (turns(S.L.cells[i]) ? taps(S.L.cells[i], S.R[i], S.L.sol[i]) : 0),
+  center: (i) => { const p = cellXY(i); return { x: p.x + B.c / 2, y: p.y + B.c / 2 }; } };
 if (TEST) window.__tg = { S, go, tapCell, hint, undo, LEVELS, LV, flow, solve, cellXY: (i) => { const p = cellXY(i); return { x: p.x + B.c / 2, y: p.y + B.c / 2 }; }, B: () => B,
   step: (ms) => { vt += ms; frame(); }, finger: (x, y) => { finger = { x, y, t0: now() }; }, title, levels };
 function boot(d) {
