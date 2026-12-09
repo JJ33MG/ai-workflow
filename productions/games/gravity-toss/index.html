@@ -31,6 +31,7 @@ button.chip{pointer-events:auto;cursor:pointer;min-height:44px}
 .stars .off{color:#d9dce6}
 .card button.go{margin-top:12px;font:800 18px/1 "Baloo 2",system-ui,sans-serif;background:var(--ball);color:#fff;border:0;border-radius:14px;padding:13px 22px;min-height:48px;cursor:pointer;box-shadow:0 4px 0 #9c1e19}
 .card button.go:active{transform:translateY(3px);box-shadow:0 1px 0 #9c1e19}
+.card h2.big{font-size:48px;color:var(--ball)}
 .card .fact{color:#4a5272;font-size:14px;margin-top:8px}
 .worlds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
@@ -93,11 +94,13 @@ const cv = document.getElementById("game"), ctx = cv.getContext("2d");
 const $ = (id) => document.getElementById(id);
 const LV = (i = S.level) => ({ ...WORLDS[LEVELS[i].w], ...LEVELS[i] });
 let W = 0, H = 0, DPR = 1;
+// CG: the CrazyGames build (Basic Launch, no SDK): nothing is saved and every level is open.
+const CG = false;
 let saved = {};
-try { saved = JSON.parse(localStorage.getItem("gravity-toss") || "{}"); } catch { saved = {}; }
+if (!CG) try { saved = JSON.parse(localStorage.getItem("gravity-toss") || "{}"); } catch { saved = {}; }
 const S = { level: Math.min(saved.level ?? 0, LEVELS.length - 1), stars: saved.stars ?? [], muted: !!saved.muted, throwsLeft: 3, ball: null, aim: null, trail: [], ghosts: [], dust: [], shake: 0, state: "aim", last: null };
 window.claude?.hot?.snapshot?.(() => ({ level: S.level, stars: S.stars, muted: S.muted }));
-const save = () => { try { localStorage.setItem("gravity-toss", JSON.stringify({ level: S.level, stars: S.stars, muted: S.muted })); } catch {} };
+const save = () => { if (CG) return; try { localStorage.setItem("gravity-toss", JSON.stringify({ level: S.level, stars: S.stars, muted: S.muted })); } catch {} };
 
 // ---- sound: tiny synth, started by the first touch ----
 let ac = null;
@@ -127,8 +130,13 @@ function resize() {
 }
 // Camera: launch point at the left, pad and a margin on the right; on an upright phone the ground sits higher.
 function cam() {
-  const l = LV(), s = (W * 0.9) / (l.T * 1.32), gy = H * (H > W * 1.2 ? 0.64 : 0.78);
-  return { s, gy, toX: (m) => W * 0.08 + m * s, toY: (m) => gy - m * s };
+  const l = LV(), gy = H * (H > W * 1.2 ? 0.64 : 0.78);
+  // Fit the width, but also the tallest thing on the level (crate stack, rock, tower) into 70% of the sky: wide screens.
+  const csM = l.knock ? l.P / (Math.max(...l.knock.map((r) => r.length)) + 0.6) : 0;
+  const tall = Math.max(l.wall ? l.wall[1] : 0, l.H || 0, l.knock ? csM * (l.knock.length + 0.5) : 0, ...(l.rocks || []).map(([, y, r]) => y + r), l.T * 0.08);
+  const s = Math.min((W * 0.9) / (l.T * 1.32), (gy * 0.7) / tall);
+  const ox = Math.max(W * 0.08, (W - l.T * 1.24 * s) / 2);   // centre the scene when the height decides the zoom
+  return { s, gy, ox, toX: (m) => ox + m * s, toY: (m) => gy - m * s };
 }
 const seed = (n) => { let v = n * 9301 + 49297; return () => (v = (v * 16807) % 2147483647) / 2147483647; };
 const padX = (l, now = performance.now()) => l.move ? l.T + l.move[0] * Math.sin((now / 1000) * (2 * Math.PI / l.move[1])) : l.T;
@@ -252,7 +260,7 @@ function crateShape(x, y, a, w) {
 }
 function drawKnock(c, l) {
   if (!K) { label("Loading the physics…", W / 2, H / 2); return; }
-  const pu = c.s / K.k, X = (u) => W * 0.08 + u * pu, Y = (u) => c.gy + u * pu;
+  const pu = c.s / K.k, X = (u) => c.ox + u * pu, Y = (u) => c.gy + u * pu;
   if (l.wall) { const bw = 35 * pu; rock(X(l.wall[0] * K.k) - bw / 2, Y(-l.wall[1] * K.k), bw, c.gy, l); }
   for (const [x, y, r] of l.rocks || []) {
     const cx = X(x * K.k), cy = Y(-y * K.k), R = r * K.k * pu;
@@ -374,7 +382,7 @@ function showLevels() {
       const grid = add("div", "", "grid", box);
       LEVELS.forEach((lv, i) => {
         if (lv.w !== wi) return;
-        const open = i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0;
+        const open = CG || i === 0 || (S.stars[i - 1] || 0) > 0 || (S.stars[i] || 0) > 0;
         const b = add("button", String(i + 1), i === S.level ? "here" : "", grid); b.disabled = !open;
         add("small", "★".repeat(S.stars[i] || 0) || "·", "", b);
         b.onclick = () => go(i);
@@ -418,9 +426,19 @@ cv.addEventListener("pointerup", () => {
 cv.addEventListener("pointercancel", () => { start = null; S.aim = null; });
 window.addEventListener("resize", resize);
 if (location.hash === "#test") window.__gt = { S, go, K: () => K, LV, throwIt: (vx, vy) => { S.aim = { vx, vy }; cv.dispatchEvent(new PointerEvent("pointerup")); } };
+function title() {
+  S.state = "done";
+  card((add) => {
+    add("h2", "Gravity Toss", "big");
+    add("p", "One red ball. Eight worlds. Real gravity.");
+    add("p", "Drag back, let go, land it on the pad.", "fact");
+    add("button", "Play", "go").onclick = () => go(S.level);
+  });
+}
 function boot(d) {
   if (d && Number.isInteger(d.level)) { S.level = Math.min(d.level, LEVELS.length - 1); S.stars = d.stars || []; S.muted = !!d.muted; }
   resize(); go(S.level); requestAnimationFrame(frame);
+  if (location.hash !== "#test") title();
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }

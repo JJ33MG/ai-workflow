@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:B;font-weight:800;src:url(data:font/woff2;base64,__FONT__) format('woff2')}
+html,body{margin:0;height:100%;overflow:hidden;background:#06081a}
+svg{display:block;width:100vw;height:100vh}
+</style></head><body><svg id="s"></svg><script>
+// Store cover for Gravity Toss: one Moon scene, the red ball hitting a crate stack on the pad, Earth in the sky, the title.
+const W=innerWidth,H=innerHeight,s=document.getElementById('s');s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+const u=Math.min(W,H)/100, land=W>H*1.2, gy=H*(land?0.76:0.76);
+let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647;let o='';
+o+=`<defs><linearGradient id=sky x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color=#05071a /><stop offset=1 stop-color=#28306a /></linearGradient>
+<linearGradient id=gr x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color=#c9c4bd /><stop offset=1 stop-color=#8f8a84 /></linearGradient>
+<radialGradient id=ball cx=.35 cy=.3 r=.75><stop offset=0 stop-color=#ff8a7a /><stop offset=.45 stop-color=#e8362f /><stop offset=1 stop-color=#8f1712 /></radialGradient>
+<radialGradient id=earth cx=.35 cy=.35 r=.8><stop offset=0 stop-color=#7fc0ff /><stop offset=.7 stop-color=#2f6fd0 /><stop offset=1 stop-color=#173a7a /></radialGradient></defs>`;
+o+=`<rect width=${W} height=${H} fill=url(#sky) />`;
+for(let i=0;i<160;i++){o+=`<circle cx=${rnd()*W} cy=${rnd()*gy*0.95} r=${(0.12+rnd()*0.3)*u} fill=#fff opacity=${0.35+rnd()*0.6} />`}
+const ex=W*(land?0.8:0.24), ey=H*(land?0.24:0.47), er=u*(land?17:13);
+o+=`<circle cx=${ex} cy=${ey} r=${er} fill=url(#earth) /><path d="M${ex-er*0.6} ${ey-er*0.2} q${er*0.3} ${-er*0.3} ${er*0.6} ${-er*0.05} t${er*0.4} ${er*0.35} q${-er*0.2} ${er*0.3} ${-er*0.7} ${er*0.1}z" fill=#4fb45a opacity=.85 /><circle cx=${ex+er*0.35} cy=${ey+er*0.1} r=${er} fill=#000 opacity=.28 />`;
+let hills=`M0 ${gy}`;for(let x=0;x<=W+20;x+=20) hills+=` L${x} ${gy-u*3-u*2.4*Math.sin(x*0.004)-u*1.4*Math.sin(x*0.013)}`;
+o+=`<path d="${hills} L${W} ${gy} Z" fill=#77726c />`;
+o+=`<rect y=${gy} width=${W} height=${H-gy} fill=url(#gr) />`;
+for(let i=0;i<40;i++){const x=rnd()*W,y=gy+u+rnd()*(H-gy-2*u),rr=(0.8+rnd()*3)*u;o+=`<ellipse cx=${x} cy=${y} rx=${rr*1.7} ry=${rr*0.55} fill=#000 opacity=.12 /><ellipse cx=${x} cy=${y-rr*0.12} rx=${rr*1.4} ry=${rr*0.35} fill=#fff opacity=.08 />`}
+const px=W*(land?0.74:0.66), pw=u*(land?30:30), ph=u*2.6;
+o+=`<rect x=${px-pw/2} y=${gy-ph} width=${pw} height=${ph} fill=#1e7a3a /><rect x=${px-pw/2} y=${gy-ph} width=${pw} height=${ph*0.4} fill=#3ccf63 />`;
+o+=`<rect x=${px+pw/2-u*0.5} y=${gy-ph-u*12} width=${u*0.6} height=${u*12} fill=#fff /><path d="M${px+pw/2+u*0.1} ${gy-ph-u*12} l${u*5} ${u*1.8} l${-u*5} ${u*1.8}z" fill=#3ccf63 />`;
+const cs=u*(land?10:10);
+function crate(x,y,a){return `<g transform="translate(${x} ${y}) rotate(${a})"><rect x=${-cs/2} y=${-cs/2} width=${cs} height=${cs} fill=#7c8aa8 stroke=#00000055 stroke-width=${u*0.3} /><rect x=${-cs/2} y=${cs/2-cs*0.16} width=${cs} height=${cs*0.16} fill=#5d6a86 /><rect x=${cs/2-cs*0.16} y=${-cs/2} width=${cs*0.16} height=${cs} fill=#5d6a86 /><rect x=${-cs/2+cs*0.12} y=${-cs*0.09} width=${cs*0.6} height=${cs*0.18} fill=#f5b800 />${[0,1,2].map(i=>`<rect x=${-cs/2+cs*0.17+i*cs*0.2} y=${-cs*0.09} width=${cs*0.08} height=${cs*0.18} fill=#1c2233 />`).join('')}</g>`}
+o+=crate(px-cs*0.55,gy-ph-cs/2,0)+crate(px+cs*0.5,gy-ph-cs/2,4)+crate(px+cs*0.1,gy-ph-cs*1.6,-14)+crate(px+cs*1.25,gy-ph-cs*2.8,32)+crate(px+cs*2.4,gy-ph-cs*1.4,58);
+for(let i=0;i<26;i++){const a=Math.PI*(1+rnd()), d=(2+rnd()*9)*u;o+=`<circle cx=${px-cs*1.2+Math.cos(a)*d} cy=${gy-ph-cs*0.6+Math.sin(a)*d*0.7} r=${(0.4+rnd()*1)*u} fill=#e9e4dc opacity=${0.4+rnd()*0.5} />`}
+const bx=px-cs*1.3, by=gy-ph-cs*0.8, sx=W*0.06, sy=gy-u*2;
+o+=`<path d="M${sx} ${sy} Q${(sx+bx)/2} ${gy-H*(land?0.62:0.5)} ${bx} ${by}" fill=none stroke=#ff6a5c stroke-width=${u*0.7} stroke-dasharray="${u*0.2} ${u*1.6}" stroke-linecap=round opacity=.9 />`;
+const br=u*(land?6.4:6.4);
+o+=`<ellipse cx=${bx} cy=${gy-ph+u*0.2} rx=${br*1.1} ry=${br*0.25} fill=#000 opacity=.25 /><circle cx=${bx} cy=${by} r=${br} fill=url(#ball) /><circle cx=${bx-br*0.35} cy=${by-br*0.38} r=${br*0.25} fill=#fff opacity=.6 />`;
+const ts=u*(land?15:17), tx=land?W*0.06:W/2, ty=land?H*0.3:H*0.17, anc=land?'start':'middle';
+const T=(t,y)=>`<text x=${tx} y=${y} text-anchor=${anc} font-family=B font-weight=800 font-size=${ts} fill=#e8362f stroke=#fff stroke-width=${ts*0.09} paint-order=stroke>${t}</text>`;
+o+= land? T('Gravity Toss',ty) : T('Gravity',ty)+T('Toss',ty+ts*0.9);
+s.innerHTML=o;
+</script></body></html>

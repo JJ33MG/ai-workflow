@@ -1,0 +1,4 @@
+Gravity Toss: code, drawings and sounds made for this game.
+Physics: matter-js 0.19.0 (MIT License), https://github.com/liabru/matter-js
+Fonts: Baloo 2 and Nunito (SIL Open Font License 1.1), via Fontsource.
+Gravity values: NASA planetary fact sheets.
