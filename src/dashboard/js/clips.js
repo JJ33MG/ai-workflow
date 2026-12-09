@@ -67,7 +67,7 @@ function row(v) {
       v.publishing ? h("span", { class: "muted" }, "⏳ wordt gepost…")
         : h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "📸 Publiceren op Instagram"),
       h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download"),
-      v.caption ? h("button", { class: "btn btn-sm", onclick: (e) => copy(v.caption, e.currentTarget) }, "📋 Kopieer tekst") : null,
+      v.caption ? h("button", { class: "btn btn-sm", title: "Alleen als je de Reel zelf post: de tekst onder de video", onclick: (e) => copy(v.caption, e.currentTarget) }, "📝 Bijschrift (alleen bij zelf posten)") : null,
       h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Campagne: ${v.campaign}`));
   } else if (v.state === "ready") {
     actions = h("div", { class: "vid-actions" },
@@ -79,7 +79,8 @@ function row(v) {
     actions = h("div", { class: "vid-actions" },
       h("strong", {}, `⏱ nog ${v.minutesLeft} min`),
       h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download video"),
-      h("button", { class: "btn btn-sm", onclick: (e) => copy(v.postedUrl, e.currentTarget) }, "📋 Kopieer link"),
+      h("button", { class: "btn btn-sm btn-primary", onclick: (e) => copy(String(v.postedUrl).trim(), e.currentTarget) }, `📋 Kopieer ${v.platform === "instagram" ? "Instagram" : "YouTube"}-link`),
+      h("code", { class: "muted" }, v.postedUrl),
       h("a", { class: "btn btn-sm btn-primary", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Indienen: ${v.campaign}`));
   } else {
     actions = h("div", { class: "vid-actions" },
