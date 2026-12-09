@@ -28,6 +28,8 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 
 - Dashboard first (Jarne, 10 Dec): everything Jarne asks to build or set up (games, apps, channels, tools, reports) must always be visible and usable in the Brain dashboard: a page or block with its status, the link to open or play it, and its downloads. Never leave a result only in chat or in a folder.
 
+- Always working (Jarne, 10 Dec): Claude is the top CEO above the CEO agent and keeps improving the Brain and its businesses day and night. The backlog is `docs/werklijst.md`; a scheduled work block every few hours takes the top item that does not wait on Jarne, finishes it and logs it in the calendar. Jarne steers; all existing rules (spending, approvals, bans, push windows) stay in force.
+
 ## Checks
 
 ```

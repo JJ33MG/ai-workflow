@@ -1,0 +1,32 @@
+# Werklijst van Claude (Jarne, 10 dec: "jij moet nooit rust hebben; maak de Brain zo goed en winstgevend mogelijk")
+
+Elk werkblok: neem het bovenste punt dat niet op Jarne wacht, werk het af (test-first, commit), zet het resultaat in de
+kalender en in het dashboard, en streep het hier af. Nieuwe ideeën komen onderaan bij "Ideeën". Regels blijven gelden:
+geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, RoamGem pas live na Jarnes akkoord, niet
+pushen tussen 01:00 en 06:30 (Brain).
+
+## Nu (lancering RoamGem 17 dec)
+- [ ] Nieuwe homepage afwerken, screenshots naar Jarne (wacht daarna op akkoord)
+- [ ] Jaarprijs Plus naar €35 (Stripe nieuwe prijs, cadeaubon mee, "bespaar"-tekst in 6 talen)
+- [ ] Huurauto- en camperblok: keuze in de planner, blok op de trip-pagina, onderzoek prijs-API's (DiscoverCars, Rentalcars, Roadsurfer, Indie Campers)
+- [ ] Nieuwe trip-pagina (kaart groot, dag als tijdlijn, Trip pass bij de gems)
+- [ ] Kostenpagina's per route en voertuig, NL en DE eerst
+- [ ] Testers-uitnodiging + feedbackformulier; lanceringsposts; lijst van plekken om te delen
+- [ ] TikTok- en Meta-pixel: stappen voor Jarne uitzoeken (volledig, met links)
+- [ ] Instagram-reels "Vignette in Austria/Switzerland" stonden niet op Instagram: oorzaak zoeken en herstellen
+
+## Daarna
+- [ ] Partnerprogramma's aanvragen/uitzoeken: campings (ACSI, Pitchup), veerboten (Direct Ferries), vignetten, camperverhuur
+- [ ] Reisverslag delen ("kopieer deze trip"), gems beoordelen na bezoek
+- [ ] Wandelingen bij elke overnachting (link naar Komoot/AllTrails)
+- [ ] RoamGem sneller op gsm (bundel splitsen, lichtere foto's), /costs in alle talen
+- [ ] Games: 3 nieuwe per week; reactie CrazyGames op Gravity Toss verwerken in alle spellen; Poki/GameDistribution onderzoeken
+- [ ] Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
+- [ ] YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
+- [ ] Crypto: wekelijkse vergelijking "welke signalen klopten" op de pagina Beleggen
+- [ ] Brain: elke week kosten vs. opbrengst per bedrijf, stoppen wat niets oplevert
+
+## Wacht op Jarne
+- Juridische gegevens (naam, adres, IČO); Resend-verificatie; testers; spellen testen en indienen; video's goedkeuren
+
+## Ideeën
