@@ -17,7 +17,7 @@ const file = 'file://' + path.resolve(__dirname, '..', 'build/index.html');
     await shot('wincard', 0, () => { const F = window.__fp, s = F.solve(0, F.S.clock); F.fire(s.best.deg, s.best.p); }, 2600);
     await shot('bonk', 1, () => { const F = window.__fp; for (let a = 0; a < 40; a += 0.5) for (let q = 0.3; q <= 1; q += 0.01) { const h = F.simulate(F.LV(), a * Math.PI / 180, q, F.S.clock); if (h.kind === 'head') { F.fire(a, q); return; } } }, 1500);
     await shot('near', 4, () => { const F = window.__fp; for (let a = 0; a < 40; a += 0.5) for (let q = 0.3; q <= 1; q += 0.01) { const h = F.simulate(F.LV(), a * Math.PI / 180, q, F.S.clock); if (h.kind === 'hat') { F.fire(a, q); return; } } }, 1300);
-    for (const L of [8, 12, 14, 17, 19, 21]) await shot('lvl' + (L + 1), L, () => { window.__fp.S.aim = { ang: 0.45, p: 0.7 }; }, 300);
+    for (const L of [7, 8, 10, 12, 14, 16, 17, 19, 21]) await shot('lvl' + (L + 1), L, () => { window.__fp.S.aim = { ang: 0.45, p: 0.7 }; }, 300);
     await p.evaluate(() => window.__fp.go(5)); await p.click('#levels'); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${tag}_levels.png` });
     await p.close();
   }

@@ -550,7 +550,7 @@ function guide(f) {
     tip(S.tut === 0 ? "Tap a pipe to turn it" : "Lead the water to the flower");
     return;
   }
-  if (S.L.ns && f.leaks.length && f.watered) return tip("Water is spilling. Close every open pipe end.", true);
+  if (S.L.ns && f.leaks.length) return f.watered === f.flowers.length ? tip(`${f.flowers.length > 1 ? "The flowers drink" : "The flower drinks"}, but water spills. Close every open end.`, true) : tip(TIPS[5]);
   tip(TIPS[gi] && S.moves < 3 ? TIPS[gi] : lv === 1 && S.moves < 3 ? "Stuck? Try Undo or Hint" : f.watered < f.flowers.length && f.flowers.length > 1 && f.watered ? "One flower is drinking. Now the other!" : "");
 }
 const TIPS = ["", "Not every pipe is needed", "Stone tiles do not turn", "Water both flowers", "Bridges let two streams cross", "Not a drop may spill"];

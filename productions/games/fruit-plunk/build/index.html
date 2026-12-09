@@ -619,7 +619,7 @@ function drawTrails(c) {
 }
 function drawWorld(c, l, inset) {
   drawObstacles(c, l);
-  if (!inset) drawWindsock(c, l);
+  if (!inset && !COVER) drawWindsock(c, l);
   drawTrails(c);
   drawStuck(c);
   drawBuddyAll(c, l);
@@ -857,7 +857,7 @@ $("mute").onclick = () => { S.muted = !S.muted; save(); hud(); snd("click"); };
 
 // ---------- input: press anywhere, pull back, let go ----------
 let start = null;
-const fullPull = () => Math.max(140, Math.min(W, H) * 0.42);
+const fullPull = () => Math.max(170, Math.min(W, H) * 0.5);
 function aimFrom(dx, dy) {
   const len = Math.hypot(dx, dy), p = Math.min(len / fullPull(), 1);
   let ang = Math.atan2(dy, dx); if (ang > 1.48) ang = dy > 0 ? 1.48 : -0.35; if (ang < -0.35) ang = -0.35;
@@ -884,24 +884,24 @@ if (location.hash === "#test") window.__fp = { S, go, LV, LEVELS, solve, simulat
 // ---------- cover mode (store art: #cover) ----------
 function coverLayout() {
   const land = W > H * 1.2, sq = !land && H < W * 1.2;
-  const s = land ? H * 0.155 : sq ? H * 0.115 : H * 0.1, gy = H * (land ? 0.84 : sq ? 0.9 : 0.86);
-  const archerX = land ? W * 0.47 : sq ? W * 0.17 : W * 0.15;
+  const s = land ? H * 0.155 : sq ? H * 0.115 : W * 0.185, gy = H * (land ? 0.84 : sq ? 0.9 : 0.89);
+  const archerX = land ? W * 0.47 : sq ? W * 0.17 : W * 0.13;
   return { s, gy, L: -archerX / s, land, sq, vis: W / s, pan: false, minL: 0, maxL: 0 };
 }
 function setupCover() {
-  document.getElementById("hud").hidden = true; $("hint").hidden = true; $("card").hidden = true;
+  document.getElementById("hud").style.display = "none"; $("hint").hidden = true; $("card").hidden = true;
   const land = W > H * 1.2, sq = !land && H < W * 1.2;
-  LEVELS[0] = { p: 0, T: land ? 4.2 : sq ? 4.6 : 5.2, fruit: "apple", arrows: 5 };
+  LEVELS[0] = { p: 0, T: land ? 4.2 : sq ? 4.6 : 3.7, fruit: "apple", arrows: 5 };
   S.level = 0; S.state = "cover"; S.left = 0; S.clock = 1.1; S.lastAng = 0.32; setMood("cheer"); S.mood.t = 0.62; S.archer = { e: "yay", t: 0 }; S.fruitOff = true;
   const l = LV(), f = fruitAt(l, 0);
-  S.fly = { x: f.x + 0.75, y: f.y + 0.55, rot: -0.5, vr: 0, vx: 0, vy: 0, arrow: true, arel: Math.PI + 0.1 };
+  S.fly = { x: f.x + (land ? 0.75 : 0.55), y: f.y + (land ? 0.55 : 0.75), rot: -0.5, vr: 0, vx: 0, vy: 0, arrow: true, arel: Math.PI + 0.1 };
   const tr = []; for (let i = 0; i <= 40; i++) { const x = LX + ((f.x - LX) * i) / 40, k = (x - LX) / (f.x - LX); tr.push([x, LY + (f.y - LY) * k + 1.5 * k * (1 - k) * 2]); } S.ghosts = [tr];
-  const r = seed(3); for (let i = 0; i < 60; i++) { const a = r() * Math.PI * 2, d = 0.3 + r() * 1.3; S.parts.push({ x: f.x + 0.3 + Math.cos(a) * d * 1.3, y: f.y + 0.4 + Math.sin(a) * d, vx: 0, vy: 0, rot: r() * 6, vr: 0, life: 9, col: ["#e5392f", "#ffd23c", "#3c7fe0", "#4cb840", "#ff8fb0", "#fff"][i % 6], kind: "conf" }); }
+  const r = seed(3); for (let i = 0; i < 48; i++) { const a = r() * Math.PI * 2, d = 0.45 + r() * 1.2; S.parts.push({ x: f.x + 0.35 + Math.cos(a) * d * 1.2, y: f.y + 0.3 + Math.sin(a) * d * 0.9, vx: 0, vy: 0, rot: r() * 6, vr: 0, life: 9, col: ["#e5392f", "#ffd23c", "#3c7fe0", "#4cb840", "#ff8fb0", "#fff"][i % 6], kind: "conf" }); }
   S.bubbles = [{ who: "buddy", text: "Plunk!", t: 1, life: 99, big: true }];
 }
 function drawCoverTitle(lay) {
-  const ts = lay.land ? H * 0.17 : lay.sq ? H * 0.16 : W * 0.2, tx = lay.land ? W * 0.05 : W / 2, anc = lay.land ? "left" : "center";
-  const ty = lay.land ? H * 0.46 : lay.sq ? H * 0.34 : H * 0.2;
+  const ts = lay.land ? H * 0.17 : lay.sq ? H * 0.16 : W * 0.22, tx = lay.land ? W * 0.05 : W / 2, anc = lay.land ? "left" : "center";
+  const ty = lay.land ? H * 0.46 : lay.sq ? H * 0.34 : H * 0.24;
   ctx.font = `800 ${ts}px 'Baloo 2', system-ui, sans-serif`; ctx.textAlign = anc; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
   const T = (t, y, col) => { ctx.lineWidth = ts * 0.2; ctx.strokeStyle = "#1d2238"; ctx.strokeText(t, tx, y + ts * 0.05); ctx.lineWidth = ts * 0.13; ctx.strokeStyle = "#fff"; ctx.strokeText(t, tx, y); ctx.fillStyle = col; ctx.fillText(t, tx, y); };
   T("Fruit", ty, "#e5392f"); T("Plunk!", ty + ts * 0.88, "#f5a000");
