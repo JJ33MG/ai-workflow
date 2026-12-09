@@ -84,6 +84,12 @@ From a video on the new rules for faceless channels. How they apply here:
 - 8 Dec: on YouTube the short scenic Alps intro (33 s) leads with 231 views; the Christmas markets trip 86; Garda
   costs 41. On Instagram it is the other way round: the cost question ("What does a drive to Lake Garda really cost?")
   114 views, the others 3-7. So: a scenic trip with a cost question as the hook works for both; keep reels short.
+- 9 Dec 2026, YouTube: "Famous or hidden?" (51 s) 280 views in its first day, the most of any RoamGem video (Alps intro
+  236 in 3 days, Christmas markets 121, Garda costs 103); "Tuscany with kids" (1:11, posted the same day) only 18. So the
+  short question with a famous place against a hidden one wins; long ready-made trips start slow. Do more famous-vs-hidden
+  (today: Mont-Saint-Michel against a spot 5 km away with 217 reviews), put the famous name and a concrete number in the
+  first line, keep reels around 60 s or less. Instagram numbers could not be read (Meta error on the account) and
+  Facebook shows no views yet; watch-time only for the Alps intro (14 s, 45%).
 
 ## What If
 

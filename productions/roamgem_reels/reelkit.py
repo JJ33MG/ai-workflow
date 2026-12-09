@@ -164,7 +164,8 @@ def render_frames(shots, work):
             elif kind == "polaroid": im = polaroid_card(a["photo"], a["caption"], t)
             elif kind == "receipt": im = receipt_card(a["title"], a["rows"], a["total"], a["note"], t)
             elif kind == "vehicles": im = vehicle_card(a["title"], a["rows"], a["note"], t)
-            elif kind == "gem": im = gem_card(a["photo"], a["name"], a["rating"], a["credit"], a["n"], t)
+            elif kind == "gem": im = gem_card(a["photo"], a["name"], a["rating"], a["credit"], a["n"], t, a.get("heading"))
+            elif kind == "stay": im = stay_card(a["photo"], a["heading"], a["name"], a["line"], a["credit"], a["n"], t)
             else: im = end_card(t)
             im.save(f"{frames}/{n:05d}.jpg", quality=90); n += 1
     return frames, n / FPS
@@ -266,10 +267,10 @@ def encode_narrated(frames, total, voice, out_mp4, bed=BED_TRACK, bed_start=20.0
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "9M", "-bufsize", "18M", "-preset", "medium",
                     "-c:a", "aac", "-b:a", "192k", out_mp4], check=True)
 
-def gem_card(photo, name, rating, credit, n, t):
+def gem_card(photo, name, rating, credit, n, t, heading=None):
     """A gem RoamGem found: polaroid with the real photo, its name, the Google rating, and the photo credit."""
     im = Image.new("RGB", (W, H), (236, 233, 226)); d = ImageDraw.Draw(im)
-    d.text((W // 2, 250), f"GEM {n} ON THE WAY", font=font(BEBAS, 96), fill=RED, anchor="mm")
+    d.text((W // 2, 250), heading or f"GEM {n} ON THE WAY", font=font(BEBAS, 96), fill=RED, anchor="mm")
     k = ease(t / 0.45)
     p = ImageOps.fit(photo, (800, 680))
     frame = Image.new("RGB", (860, 1000), WHITE); frame.paste(p, (30, 30))
@@ -282,4 +283,27 @@ def gem_card(photo, name, rating, credit, n, t):
     fr = frame.convert("RGBA").rotate((-3 if n % 2 else 3) * (1 - 0.6 * k), expand=True, resample=Image.BICUBIC)
     im.paste(fr, ((W - fr.width) // 2, int(400 + 160 * (1 - k))), fr)  # slides up from below, never over the heading
     d.text((W // 2, 1560), "a real place, checked on Google Maps", font=font(INTER.format("Medium"), 40), fill=INK, anchor="mm")
+    return im
+
+def stay_card(photo, heading, name, line, credit, n, t):
+    """Tonight's stay as the app shows it (9 Dec): a real place from Google, its rating and the price per night (an estimate)."""
+    im = Image.new("RGB", (W, H), (236, 233, 226)); d = ImageDraw.Draw(im)
+    size = 110
+    while size > 60 and d.textlength(heading, font=font(BEBAS, size)) > W - 120: size -= 4
+    d.text((W // 2, 250), heading, font=font(BEBAS, size), fill=RED, anchor="mm")
+    k = ease(t / 0.45)
+    p = ImageOps.fit(photo, (800, 620))
+    frame = Image.new("RGB", (860, 960), WHITE); frame.paste(p, (30, 30))
+    fd = ImageDraw.Draw(frame)
+    fd.rounded_rectangle([50, 50, 250, 110], radius=12, fill=GREEN)
+    fd.text((150, 80), "TONIGHT", font=font(BEBAS, 52), fill=WHITE, anchor="mm")
+    size = 54
+    while size > 30 and fd.textlength(name, font=font(INTER.format("Bold"), size)) > 800: size -= 2
+    fd.text((430, 725), name, font=font(INTER.format("Bold"), size), fill=INK, anchor="mm")
+    fd.text((430, 805), line, font=font(INTER.format("SemiBold"), 40), fill=(170, 120, 20), anchor="mm")
+    fd.text((430, 900), credit, font=font(INTER.format("Medium"), 26), fill=(120, 115, 105), anchor="mm")
+    fr = frame.convert("RGBA").rotate((-3 if n % 2 else 3) * (1 - 0.6 * k), expand=True, resample=Image.BICUBIC)
+    im.paste(fr, ((W - fr.width) // 2, int(400 + 160 * (1 - k))), fr)
+    d.text((W // 2, 1650), "Prices are estimates.", font=font(INTER.format("Medium"), 38), fill=INK, anchor="mm")
+    d.text((W // 2, 1710), "The booking site shows the real price.", font=font(INTER.format("Medium"), 38), fill=INK, anchor="mm")
     return im
