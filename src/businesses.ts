@@ -190,7 +190,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     links: [{ label: "Gimli Glider (lange video)", url: "https://www.youtube.com/watch?v=pnbnZywpe-I" }],
     channels: ["YouTube (lange video's)", "YouTube Shorts"],
     targetCents: [0, 0],
-    plan: "Live sinds 1 dec. Klaar (5 dec): 9 afleveringen, elk een lange video met thumbnail en ondertitels plus Shorts (vanaf ep 6 twee per aflevering): Gimli Glider, British Airways 9, British Airways 5390, Air Transat 236, US Airways 1549, Qantas 32, KLM 867, British Airways 38, Air France 358. Elke nacht 2 nieuwe afleveringen (volgende: SAS 751, Alaska 1282, Delta 4819, Qantas 72). Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Online pas na Jarnes Approve. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
+    plan: "Live sinds 1 dec. 13 afleveringen klaar (9 dec: British Airways 2276), elk een lange video met thumbnail, ondertitels en hoofdstukken plus een Short. Sinds 8 dec (Jarne): 1 aflevering en 1 Short per dag, kwaliteit boven aantal (volgende: Air France 66, JAL 516, Air Canada 759, Qantas 1, Emirates 521). Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Online pas na Jarnes Approve. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
   },
   {
     id: "whatif",
@@ -200,7 +200,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     phase: 4,
     channels: ["YouTube (What If, nog aan te maken)"],
     targetCents: [0, 5000],
-    plan: "Vanaf 8 dec (Jarne: 'een account openen voor what ifs'): 1 Short per dag, elke berekening nagerekend en met de aannames in beeld; eerst naar Jarne op Telegram, online pas na zijn Approve. Na 4 weken kijken naar views en kijkduur.",
+    plan: "3 Shorts klaar (gooien, vallen, de maan steeds dichterbij); wachten op het kanaal en Jarnes Approve. Vanaf 8 dec (Jarne: 'een account openen voor what ifs'): 1 Short per dag, elke berekening nagerekend en met de aannames in beeld; eerst naar Jarne op Telegram, online pas na zijn Approve. Na 4 weken kijken naar views en kijkduur.",
   },
   {
     id: "clipping",
@@ -208,9 +208,21 @@ export const BUSINESSES: BusinessDefinition[] = [
     kind: "Korte video's tegen betaling per weergave",
     description: "Korte clips uit het materiaal van betaalde campagnes op Content Rewards (Whop), gepost op een eigen kanaal; betaald per 1.000 geverifieerde weergaven (meestal $0,50 tot $2).",
     phase: 4,
-    channels: ["YouTube Shorts (clipzss, @clipzshtorts)"],
+    channels: ["YouTube Shorts (clipzss)", "Instagram Reels (clipssz83, sinds 9 dec)"],
     targetCents: [0, 5000],
-    plan: "Test van 2 weken (vanaf 6 dec): alleen campagnes die YouTube Shorts toelaten en hun eigen materiaal aanbieden; 3 à 5 clips per dag, elke clip anders geknipt en met eigen tekst; elke clip eerst naar Jarne op Telegram, posten pas na zijn Approve; daarna de link indienen bij de campagne. Aparte accounts, nooit RoamGem of de YouTube-kanalen. Haalt het na 2 weken minder dan €50, dan stoppen.",
+    plan: "Elke nacht 5 YouTube-clips (privé geüpload) en 3 Instagram-clips (wachten op de server), elke clip een ander moment met eigen tekst, binnen de regels van de campagne. Jarne publiceert en dient in op Clips indienen (binnen 30 minuten). Campagnes (9 dec): Trollheim, Marvel MCOC, The Sandbox, CORE Gaming (x2), Ohnepixel x Caedrel (Twitch-streams). Aparte accounts, nooit RoamGem of de YouTube-kanalen.",
+  },
+  {
+    // Jarne, 9 Dec: browser games built with Claude, published on CrazyGames (ad revenue share after Full Launch).
+    id: "games",
+    name: "Browsergames (CrazyGames)",
+    kind: "Spellen",
+    description: "Eigen kleine browsergames, met Claude gebouwd en gepubliceerd op CrazyGames. Eerste spel: Gravity Toss (een rode bal op 8 werelden met hun echte zwaartekracht, 24 levels).",
+    phase: 4,
+    links: [{ label: "Gravity Toss (speelbaar)", url: "https://claude.ai/artifact/GhhcDK9DyQf7U4QiPwZ6wW" }],
+    channels: ["CrazyGames (Basic Launch, dan Full Launch)", "Later eventueel Poki"],
+    targetCents: [0, 5000],
+    plan: "9 dec: Gravity Toss ingediend (Game ID 206745, wacht op review). Basic Launch = 7 tot 21 dagen bij een klein publiek zonder inkomsten; goede cijfers geven Full Launch en een deel van de advertentie-inkomsten. Daarna om de week één goed spel, gekozen op de cijfers van het vorige.",
   },
   {
     id: "roadgem",
