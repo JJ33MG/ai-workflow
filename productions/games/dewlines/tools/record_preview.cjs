@@ -24,8 +24,8 @@ const fs = require('fs'); const dir = `${SP}/frames_${name}`; fs.rmSync(dir, { r
       await hold(gap);
     }
   };
-  await solveLevel(11, 0.3); await hold(3.0);
-  await solveLevel(26, 0.27); await hold(18);
+  await solveLevel(9, 0.3); await hold(3.0);
+  await solveLevel(25, 0.25); await hold(18);
   await b.close();
   console.log(name, f, 'frames');
 })();

@@ -73,11 +73,18 @@ LEVELS.forEach((d, i) => {
         await p.evaluate(() => window.__dl.go(3)); await p.waitForTimeout(100);
         await p.click("#lvl"); await p.waitForTimeout(300);
         const open = await p.$$eval(".grid button:not([disabled])", (bs) => bs.length);
-        ok(isBuild ? open === 48 : open < 48, `level picker opens ${open} levels`);
+        ok(isBuild ? open === LEVELS.length : open < LEVELS.length, `level picker opens ${open} of ${LEVELS.length} levels`);
         await p.screenshot({ path: shot.replace(".png", "_levels.png") });
         const store = await p.evaluate(() => { try { return localStorage.getItem("dewlines"); } catch { return "x"; } });
         ok(isBuild ? store === null : !!store, `localStorage ${isBuild ? "written in CG build" : "not written"}: ${store}`);
       }
+      // the biggest board keeps every tile a comfortable tap target (at least 40 px)
+      const big = LEVELS.reduce((m, d, i) => (parseLevel(d).n > parseLevel(LEVELS[m]).n ? i : m), 0);
+      await p.evaluate((i) => window.__dl.go(i, false), big); await p.waitForTimeout(150);
+      const tile = await p.evaluate(() => { const a = window.__dl.center(0), b = window.__dl.center(1); return b.x - a.x; });
+      ok(tile >= 40, `${w}x${h} level ${big + 1} tiles are ${tile.toFixed(1)} px`);
+      console.log(`  ${w}x${h}: level ${big + 1} (${parseLevel(LEVELS[big]).n}x${parseLevel(LEVELS[big]).n}) tiles ${tile.toFixed(1)} px`);
+      if (!isBuild) await p.screenshot({ path: shot.replace(".png", `_l${big + 1}.png`) });
       ok(errs.length === 0, `${path.basename(path.dirname(file))} ${w}x${h} console: ${errs.join(" | ")}`);
       console.log(`${isBuild ? "build" : "dev"} ${w}x${h}: level 1 by clicks ok, ${errs.length} console errors`);
       await ctx.close();

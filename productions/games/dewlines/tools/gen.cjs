@@ -98,7 +98,7 @@ function toLevel(spec, net, rnd) {
   for (let k = 0; k < (spec.fixed || 0) && fixable.length; k++) cells[fixable.splice(Math.floor(rnd() * fixable.length), 1)[0]].fx = true;
   const rot = sol.map((r, i) => {
     const c = cells[i]; if (!turns(c)) return r;
-    if (c.net && rnd() < 0.9) { let q; do q = Math.floor(rnd() * 4); while (taps(c, r, q) === 0); return q; }
+    if (c.net && rnd() < (spec.wrong ?? 0.9)) { let q; do q = Math.floor(rnd() * 4); while (taps(c, r, q) === 0); return q; }
     return Math.floor(rnd() * 4);
   });
   return { n, cells, rot, ns: !!spec.ns, genSol: sol };
@@ -106,16 +106,22 @@ function toLevel(spec, net, rnd) {
 const tok = (c, r) => (c.t === "." ? "." : c.t + r + (c.fx ? "*" : ""));
 const encode = (L, R) => Array.from({ length: L.n }, (_, y) => Array.from({ length: L.n }, (_, x) => tok(L.cells[y * L.n + x], R[y * L.n + x])).join(" ")).join("/");
 
+// k = 0..7 inside a garden; ramp(a, b) goes from a at the garden's first level to b at its last.
+const G = (f) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => f(k, (a, b) => Math.round(a + ((b - a) * k) / 7)));
+// minPar/maxPar: the proven fewest-taps count must land in this window, so each garden ends clearly harder.
+// spurs: dead-end side branches off the watered route; wrong: share of route tiles that start turned the wrong way.
 const GARDENS = [
   { name: "Sprout Patch", specs: [
     null, // level 1 is hand-made (tutorial)
-    { n: 3, len: [4, 5], decoy: 0 }, { n: 3, len: [5, 6], decoy: 0.5 }, { n: 4, len: [5, 6], decoy: 0.3 },
-    { n: 4, len: [6, 7], decoy: 0.5 }, { n: 4, len: [7, 8], decoy: 0.6 }, { n: 4, len: [8, 9], decoy: 0.8 }, { n: 4, len: [9, 11], decoy: 1 } ] },
-  { name: "Clover Meadow", specs: [6, 7, 8, 9, 10, 11, 12, 13].map((l, k) => ({ n: 5, len: [l, l + 2], decoy: 0.7 + k * 0.05 })) },
-  { name: "Stone Path", specs: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ n: k < 4 ? 5 : 6, len: [9 + k, 11 + k], decoy: 1, fixed: 3 + (k >> 1) })) },
-  { name: "Twin Blooms", specs: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ n: k < 3 ? 5 : 6, flowers: 2, len: [6 + k, 8 + k], len2: [3 + (k >> 1), 5 + (k >> 1)], decoy: 1, fixed: k > 4 ? 2 : 0 })) },
-  { name: "Little Bridges", specs: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ n: 6, flowers: k < 4 ? 1 : 2, bridges: k < 3 ? 1 : 2, len: [12 + k, 15 + k], len2: [4, 6], decoy: 1, fixed: k > 5 ? 2 : 0 })) },
-  { name: "Not a Drop", specs: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ n: k < 3 ? 6 : 7, ns: true, flowers: k < 2 ? 1 : 2, spurs: 1 + (k % 3), bridges: k > 4 ? 1 : 0, len: [10 + k, 13 + k], len2: [4, 7], decoy: 1, fixed: 2 + (k >> 2) })) },
+    { n: 3, len: [4, 5], decoy: 0 }, { n: 4, len: [6, 7], decoy: 0.3, minPar: 7 }, { n: 4, len: [7, 8], decoy: 0.5, minPar: 9 },
+    { n: 4, len: [8, 10], decoy: 0.8, minPar: 11 }, { n: 5, len: [9, 11], decoy: 0.8, minPar: 12 }, { n: 5, len: [10, 12], decoy: 1, minPar: 14, spurs: 1 },
+    { n: 5, len: [12, 14], decoy: 1, minPar: 17, maxPar: 20, spurs: 1, wrong: 0.95 } ] },
+  { name: "Clover Meadow", specs: G((k, r) => ({ n: k < 4 ? 5 : 6, len: [r(9, 20), r(11, 23)], decoy: 1, spurs: k < 2 ? 0 : 1 + (k >> 2), wrong: k < 4 ? 0.9 : 0.95, minPar: r(10, 32), maxPar: k ? 99 : 16 })) },
+  { name: "Stone Path", specs: G((k, r) => ({ n: k < 2 ? 5 : k < 6 ? 6 : 7, len: [r(10, 24), r(12, 27)], decoy: 1, fixed: r(3, 7), spurs: k < 2 ? 0 : 1 + (k >> 2), wrong: 0.95, minPar: r(11, 38), maxPar: k ? 99 : 18 })) },
+  { name: "Twin Blooms", specs: G((k, r) => ({ n: k < 1 ? 5 : k < 5 ? 6 : 7, flowers: 2, len: [r(7, 18), r(9, 21)], len2: [r(3, 8), r(5, 11)], decoy: 1, fixed: k > 3 ? 2 + (k > 5) : 0, spurs: k > 2 ? 1 : 0, wrong: 0.95, minPar: r(12, 44), maxPar: k ? 99 : 18 })) },
+  { name: "Little Bridges", specs: G((k, r) => ({ n: k < 4 ? 6 : 7, flowers: k < 4 ? 1 : 2, bridges: k < 3 ? 1 : 2, len: [r(12, 22), r(15, 25)], len2: [4, r(6, 9)], decoy: 1, fixed: k > 4 ? 2 : 0, spurs: k > 3 ? 1 : 0, wrong: 0.95, minPar: r(12, 50), maxPar: k ? 99 : 16 })) },
+  { name: "Not a Drop", specs: G((k, r) => ({ n: k < 2 ? 6 : 7, ns: true, flowers: k < 2 ? 1 : 2, spurs: 1 + (k % 3), bridges: k > 4 ? 1 : 0, len: [r(10, 20), r(13, 23)], len2: [4, r(7, 10)], decoy: 1, fixed: 2 + (k >> 2), wrong: 0.95, minPar: r(12, 55), maxPar: k ? 99 : 20 })) },
+  { name: "Midnight Pond", specs: G((k, r) => ({ n: k < 1 ? 6 : k < 5 ? 7 : 8, ns: k % 2 === 1, flowers: k < 1 ? 1 : 2, bridges: k < 1 ? 1 : 1 + (k > 3), spurs: 1 + (k % 2), len: [r(12, 26), r(15, 30)], len2: [4, r(7, 12)], decoy: k === 6 ? 0.7 : 1, fixed: r(2, 5), wrong: k > 4 ? 1 : 0.95, minPar: k ? r(22, 62) : 18, maxPar: k ? 99 : 24 })) },
 ];
 const LEVEL1 = { g: "S1 L1 ./. I1 ./. L3 F3", s: "121000003".replace(/./g, (c) => c), ns: false };
 
@@ -127,12 +133,15 @@ function main() {
     if (!r || !r.exact) throw new Error("level 1 unsolved");
     out.push({ g: LEVEL1.g, s: r.R.join(""), p: r.cost });
   }
+  const ONLY = process.env.ONLY ? +process.env.ONLY : -1;
   GARDENS.forEach((gd, gi) => {
+    if (ONLY >= 0 && gi !== ONLY) return;
     const lv = [];
     gd.specs.forEach((spec, si) => {
       if (!spec) return;
+      const T0 = Date.now();
       spec = { flowers: 1, bridges: 0, len2: [3, 5], ...spec };
-      for (let seed = 1; seed < 5000; seed++) {
+      for (let seed = 1; seed < 20000; seed++) {
         const rnd = mulberry(gi * 100000 + si * 1000 + seed * 7919);
         const net = build(spec, rnd); if (!net) continue;
         const L = toLevel(spec, net, rnd);
@@ -141,10 +150,11 @@ function main() {
         if (!flow(L, L.genSol).win) throw new Error("generator made an unwatered layout");
         const r = solve(L, L.rot, genCost, 3e6);
         if (!r || !r.R || !r.exact) continue;           // keep only levels whose fewest-taps count is proven
-        if (r.cost < spec.n * 1.3) continue; // too easy for its size
+        if (r.cost < Math.max(spec.n * 1.3, spec.minPar || 0) || r.cost > (spec.maxPar || 999)) continue; // outside its difficulty window
         lv.push({ g: encode(L, L.rot), s: r.R.join(""), p: r.cost, ns: spec.ns || undefined, n: spec.n, nodes: r.nodes });
         break;
       }
+      console.error(`  g${gi} spec ${si}: ${lv.length && lv[lv.length - 1].p} after ${Date.now() - T0} ms`);
       if (lv.length !== si + (gi === 0 ? 0 : 1)) throw new Error(`no level for garden ${gi} spec ${si}`);
     });
     // smooth curve inside a garden: by size, then by taps needed
@@ -153,6 +163,7 @@ function main() {
   });
   const block = "const GARDENS = " + JSON.stringify(GARDENS.map((g) => g.name)) + ";\nconst LEVELS = [\n" + out.map((l) => "  " + JSON.stringify(l)).join(",\n") + "\n];\n";
   const file = path.join(__dirname, "..", "index.html");
+  if (ONLY >= 0) return;
   if (fs.existsSync(file)) {
     const src = fs.readFileSync(file, "utf8");
     const a = src.indexOf("// LEVELS-BEGIN\n"), b = src.indexOf("// LEVELS-END");
