@@ -10,13 +10,23 @@ const BIZ = {
 };
 // What runs every night by itself (Prague time).
 const NIGHTLY = [
-  ["01:00–06:00", "🎬", "Clips maken en privé uploaden (YouTube clipzss, 3 op Instagram)"],
-  ["02:00", "✈️", "Nieuwe Black Box-aflevering + Short"],
-  ["03:23", "🔴", "Nieuwe What If-aflevering"],
-  ["04:47", "🧭", "Nieuwe RoamGem-reels"],
-  ["11:00 · 14:30 · 18:00 · 22:30", "✈️", "Uploadmomenten Black Box"],
-  ["12:15 · 19:45", "📣", "Socials (na jouw goedkeuring op Telegram)"],
+  ["01:11–06:11", "🎬", "Clips maken: elk uur 1 voor YouTube clipzss (max 5 per dag), 01:41–03:41 3 voor Instagram"],
+  ["02:00", "✈️", "Black Box: 1 nieuwe aflevering + 1 Short"],
+  ["03:23", "🔴", "What If: 1 nieuwe Short"],
+  ["04:47", "🧭", "RoamGem: 2 nieuwe reels"],
+  ["06:47", "📅", "Kalender bijwerken met wat er die nacht gemaakt is"],
+  ["07:00", "🧠", "Ochtendbriefing op Telegram"],
+  ["07:10–07:55", "📈", "Copy-trade: overzicht, uitstappen en patronen (op papier)"],
+  ["07:30 · 13:00", "📦", "eBay: controle en nieuwe advertenties"],
+  ["08:00", "💡", "Scout: 3 nieuwe bedrijfsideeën"],
+  ["08:13", "🪙", "Crypto-update op Telegram (+ aandelen-signalen op werkdagen)"],
+  ["08:45", "🎬", "Nieuwe Content Rewards-campagnes zoeken"],
+  ["11:00 · 14:30 · 18:00 · 22:30", "✈️", "Uploadmomenten YouTube (goedgekeurde video's)"],
+  ["12:15 · 19:45", "📣", "RoamGem-reels online (na jouw goedkeuring op Telegram)"],
   ["18:31", "🎬", "Overzicht clips om in te dienen"],
+  ["20:00", "📈", "Copy-trade dagrapport"],
+  ["Doorlopend", "🔁", "Elke 5 min wallets, elk half uur gezondheidscheck, elk uur Etsy/eBay-verkopen, om de 6 uur YouTube- en socialcijfers"],
+  ["Wekelijks", "🗓️", "Ma: AI-zichtbaarheid, marketingreview, virale research · zo: aandelenradar en crypto-backtest · 3 nieuwe spellen per week"],
 ];
 const DOW = ["ma", "di", "wo", "do", "vr", "za", "zo"];
 const MONTHS = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
@@ -71,6 +81,6 @@ export async function renderCalendar() {
       Array.from({ length: lead }, () => h("div", { class: "cal-pad", "aria-hidden": "true" })),
       data.days.map((d) => dayCell(d, today))),
     h("div", { class: "panel" },
-      h("h3", { class: "flush" }, "Elke dag vanzelf"),
+      h("h3", { class: "flush" }, "Wat er elke dag gebeurt"),
       h("ul", { class: "cal-nightly" }, NIGHTLY.map(([t, icon, text]) => h("li", {}, h("strong", {}, t), ` ${icon} ${text}`)))));
 }
