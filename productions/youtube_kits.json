@@ -322,5 +322,20 @@
   "ytTitle": "Do you need a vignette to drive in Norway?",
   "ytDescription": "No sticker to buy: Norway has no vignette. Road tolls are charged to your number plate automatically (AutoPASS), and fjord ferries are paid on top. No reliable average exists for those, so RoamGem doesn't guess: it tells you on every day in Norway that they are not included.\n\nRoamGem plans your road trip day by day, with the real costs. Coming soon: roamgem.com\n\nCheck before you go. Footage: Pixabay.\n\n#roadtrip #norway #travel",
   "ytTags": "norway, vignette, autopass, tolls, road trip, fjord ferry"
+ },
+ {
+  "match": "Black Box Files 13: British Airways 2276 (lange video",
+  "thumb": "blackbox/thumbs_out/blackbox_13_ba_2276_thumb.jpg",
+  "ytTitle": "Engine Burst at 77 Knots, Fire on the Runway | British Airways Flight 2276",
+  "ytDescription": "8 September 2015, Las Vegas, 39°C. A British Airways Boeing 777 with 170 people on board is on its take-off run to London when there is a bang: the left engine has burst apart, and its fuel line has been torn off. The crew stop the aircraft on the runway. Outside, fuel is burning under the wing. Inside, the passengers are told to remain in their seats.\n\nSeventy-six seconds to decide to leave, eight doors of which only two could be used, an engine that kept running, and a crack in a compressor disk that no inspection was looking for. This is the story of British Airways Flight 2276, from the NTSB's final report.\n\nThe Black Box Files tells the stories of air incidents where everyone survived: what went wrong, what saved them, and what changed after.\n\nChapters\n0:00 Intro\n0:43 Las Vegas to Gatwick\n1:40 Seventy-seven knots\n2:45 Fire\n3:51 Remain seated\n5:06 Two doors\n6:20 The fire crews\n7:04 A crack nobody looked for\n8:32 What changed\n\nSources:\n- National Transportation Safety Board (NTSB), Aviation Investigation Final Report DCA15FA185: British Airways flight 2276, Boeing 777-236ER, G-VIIO, uncontained engine failure and fire, Las Vegas, Nevada, 8 September 2015 (published 19 June 2018), https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/91943/pdf\n- NTSB investigation docket: https://data.ntsb.gov/Docket?ProjectID=91943\n\nTimes are Pacific daylight time, as in the report. Quotes are as printed in the report. Narration voice is synthetic (text-to-speech). Drawings are illustrations, not to scale.\n\n#aviation #aviationsafety #britishairways",
+  "ytTags": "british airways 2276, ba2276, boeing 777, ge90, engine fire, uncontained engine failure, rejected takeoff, evacuation, las vegas, ntsb, aviation",
+  "captions": "blackbox/captions/blackbox_13_ba_2276.srt"
+ },
+ {
+  "match": "Black Box Files 13: British Airways 2276 (Short,",
+  "ytTitle": "An engine burst on take-off in Las Vegas. 170 on board. #shorts",
+  "ytDescription": "British Airways 2276, 2015: a Boeing 777's left engine bursts apart on the runway, fuel burns under the wing, and the cabin is told to stay seated. Full story on the channel.\n\nSource: NTSB final report DCA15FA185. Narration voice is synthetic. Drawings are illustrations.\n\n#aviation #aviationsafety #britishairways",
+  "ytTags": "british airways 2276, boeing 777, engine fire, las vegas, aviation, shorts",
+  "captions": "blackbox/captions/blackbox_13_ba_2276_short.srt"
  }
 ]

@@ -97,6 +97,15 @@ def _a330_down(d):
         d.line([Q(x, cy - 70), Q(x, cy - 150 - (i % 2) * 30)], fill=RED, width=int(5 * S))
         d.polygon([Q(x - 12, cy - 150 - (i % 2) * 30), Q(x, cy - 175 - (i % 2) * 30), Q(x + 12, cy - 150 - (i % 2) * 30)], fill=RED)
 
+def _b777_fire(d):
+    """The 777 stopped on the runway, fire under the left engine and black smoke rising over the fuselage."""
+    from scenes_ba2276 import _flames, _smoke
+    k = 0.68; cx, cy = 1590, 600
+    d.rectangle([Q(1180, cy + 110), Q(1920, cy + 170)], fill=(40, 44, 52))
+    _smoke(d, cx + 40, cy - 30, 0.5, 1.0, -150, -70, n=12, size=70)
+    plane_side(d, cx, cy, s=k, col=PAPER)
+    _flames(d, cx + 20, cy + 60, 120, 0.4, 1.0)
+
 # Facts from the official reports (see research/*.md); the number is never the same as in the title.
 EPISODES = {
     "06_qantas_32": ("469", "ON BOARD", "and an engine that burst apart", "Qantas 32 · A380 · 2010", _jet(burst=True)),
@@ -106,6 +115,7 @@ EPISODES = {
     "10_sas_751": ("78", "SECONDS", "from take-off to no engines", "SAS 751 · 1991", _md81_burst),
     "11_alaska_1282": ("26", "ROW", "the two seats next to the hole were empty", "Alaska 1282 · 2024", _b737_hole),
     "12_qantas_72": ("8.4°", "NOSE DOWN", "in a clear sky, by its own computers", "Qantas 72 · A330 · 2008", _a330_down),
+    "13_ba_2276": ("2", "DOORS", "of the eight could be used", "British Airways 2276 · Las Vegas · 2015", _b777_fire),
 }
 
 if __name__ == "__main__":

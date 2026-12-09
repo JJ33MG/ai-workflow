@@ -61,6 +61,15 @@ From a video on the new rules for faceless channels. How they apply here:
   views so far, so a hint, not a rule: aim for 8-9 minutes (enough for mid-roll ads), cut anything that only repeats.
 - 8 Dec, Shorts: "Both engines lost at 2,818 ft. Over New York." 97% watched; "A turbine disc burst. 469 people on
   board." now 443 views. A concrete number plus a place in the first line keeps working.
+- 9 Dec, watch time of the long videos, corrected: British Airways 9 (11:13) now shows 37% watched, 4:08 on average:
+  the most minutes per viewer of any long video, more than US Airways 1549 (7:00, 58%, 4:01). Air Transat 9:32 2:50,
+  Gimli 8:52 2:00, BA 5390 12:13 2:07. So length alone is not what loses people: viewers stay about 2-4 minutes, and
+  the two that held longest both open on the big moment in the first seconds ("All four engines stopped", "No
+  engines"). Keep 8-10 minutes, but put the most dramatic picture and sentence in the first 10 seconds and get to the
+  incident itself before minute 2. Still few views (7-17 each), so a hint.
+- 9 Dec, Shorts: "A turbine disc burst. 469 people on board." keeps growing (727 views, 52% watched); the newest
+  Shorts with a vaguer first line ("The engine that would not stop.", 9 views) start slower. What happened + how many
+  people + where, in the title and the first spoken line.
 
 ## The Sticks
 
