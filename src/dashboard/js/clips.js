@@ -67,24 +67,39 @@ function row(v) {
       v.publishing ? h("span", { class: "muted" }, "⏳ wordt gepost…")
         : h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "📸 Publiceren op Instagram"),
       h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download"),
-      v.caption ? h("button", { class: "btn btn-sm", onclick: (e) => copy(v.caption, e.currentTarget) }, "📋 Kopieer tekst") : null);
+      v.caption ? h("button", { class: "btn btn-sm", onclick: (e) => copy(v.caption, e.currentTarget) }, "📋 Kopieer tekst") : null,
+      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Campagne: ${v.campaign}`));
   } else if (v.state === "ready") {
     actions = h("div", { class: "vid-actions" },
       h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "🚀 Publiceren"),
-      h("span", { class: "muted" }, "nog privé"));
+      h("span", { class: "muted" }, "nog privé"),
+      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Campagne: ${v.campaign}`));
   } else if (v.state === "live") {
     actions = h("div", { class: "vid-actions" },
       h("strong", {}, `⏱ nog ${v.minutesLeft} min`),
       h("button", { class: "btn btn-sm", onclick: (e) => copy(v.postedUrl, e.currentTarget) }, "📋 Kopieer link"),
       h("a", { class: "btn btn-sm btn-primary", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Indienen: ${v.campaign}`));
   } else {
-    actions = h("span", { class: "muted" }, v.submittedAt ? "ingediend" : "te laat: de 30 minuten zijn voorbij");
+    actions = h("div", { class: "vid-actions" },
+      h("span", { class: "muted" }, v.submittedAt ? "ingediend" : "te laat: de 30 minuten zijn voorbij"),
+      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Campagne: ${v.campaign}`));
   }
   return h("tr", { class: v.submittedAt || v.state === "late" ? "muted" : "" },
     h("td", {}, v.state === "ready" ? "" : h("label", { class: "clip-done" }, box, v.submittedAt ? ` ${ago(v.submittedAt)}` : "")),
     h("td", {}, h("a", { href: v.postedUrl || v.videoUrl, target: "_blank", rel: "noopener" }, v.title || v.postedUrl || "clip"),
       h("div", { class: "muted" }, `${ig ? "📸 Instagram" : "▶️ YouTube"} · ${v.campaign} · gemaakt ${ago(v.at)}`)),
     h("td", {}, actions));
+}
+
+// Jarne, 9 Dec: the campaign pages always one click away, not only once a clip is live.
+function campaignLinks() {
+  const seen = new Map();
+  for (const v of list) if (!seen.has(v.submitUrl)) seen.set(v.submitUrl, v.campaign);
+  if (!seen.size) return null;
+  return h("div", { class: "panel" },
+    h("h3", {}, "📤 Indienen op Content Rewards"),
+    h("p", { class: "muted" }, "Open de campagne, klik op Submit clip en plak de link van de clip."),
+    h("div", { class: "vid-actions" }, ...[...seen].map(([url, name]) => h("a", { class: "btn btn-sm", href: url, target: "_blank", rel: "noopener" }, name))));
 }
 
 function draw() {
@@ -104,6 +119,7 @@ function draw() {
         liveOpen.length ? h("button", { class: "btn", onclick: (e) => copy(liveOpen.map((v) => v.postedUrl).join("\n"), e.currentTarget) }, `📋 Kopieer alle ${liveOpen.length} links`) : null,
         h("button", { class: "btn btn-sm", onclick: () => { showDone = !showDone; draw(); } }, showDone ? "Alleen wat nog moet" : "Ook ingediende en te late tonen"),
         h("button", { class: "btn btn-sm", onclick: () => renderClips(true) }, "↻ Vernieuwen"))),
+    campaignLinks(),
     h("div", { class: "panel" },
       shown.length ? table(["Ingediend", "Clip", ""], shown.map(row)) : empty(list.length ? "Niets meer te doen. 🎉" : "Nog geen clips.")));
 }
