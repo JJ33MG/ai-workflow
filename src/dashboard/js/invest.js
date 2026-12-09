@@ -76,6 +76,21 @@ function bookBlock(book) {
     h("div", { class: "inv-row" }, t, n, v, h("label", { class: "muted" }, c, " basis-ETF"), h("button", { class: "btn btn-sm", onclick: add }, "Toevoegen of bijwerken")));
 }
 
+// The daily crypto research (10 Dec): why coins move, written each morning from the numbers and the news.
+function cryptoNotesBlock() {
+  const box = h("div", { class: "panel" }, h("h2", {}, "Crypto: het verhaal van vandaag"), h("p", { class: "muted" }, "Laden…"));
+  api("/api/invest/crypto/notes").then((notes) => {
+    if (!notes.length) return fill(box, h("h2", {}, "Crypto: het verhaal van vandaag"), empty("Het eerste rapport komt morgenochtend om 08:41."));
+    const [today, ...older] = notes;
+    fill(box,
+      h("h2", {}, `Crypto: het verhaal van ${today.day}`),
+      h("p", { class: "muted" }, "Elke ochtend: welke munten het goed doen (2 weken en 24 uur), waarom volgens het nieuws, en wat dat betekent. Geen garantie; crypto kan snel keren."),
+      h("pre", { class: "game-submit" }, today.text),
+      older.length ? h("details", {}, h("summary", {}, `Vorige rapporten (${older.length})`), ...older.map((n) => h("details", {}, h("summary", {}, n.day), h("pre", { class: "game-submit" }, n.text)))) : null);
+  }).catch((e) => fill(box, h("h2", {}, "Crypto: het verhaal van vandaag"), empty(`Laden mislukt: ${e.message}`)));
+  return box;
+}
+
 // Jarne's crypto on Coinbase (9 Dec): read with a View-only key; the Brain never trades.
 function cryptoBlock() {
   const box = h("div", { class: "panel" }, h("h2", {}, "Je crypto op Coinbase"), h("p", { class: "muted" }, "Laden…"));
@@ -176,7 +191,7 @@ export async function renderInvest(force = false) {
             radar.errors.length ? h("details", {}, h("summary", { class: "muted" }, `${radar.errors.length} probleem(en) bij het ophalen`), h("p", { class: "muted" }, radar.errors.join(" · "))) : null),
         ]
       : [h("div", { class: "panel" }, empty("De eerste scan komt eraan (elke zondag om 18:07, of nu via Agents → Beleggingsradar → radar_scan)."))];
-    fill("invest-body", cryptoBlock(), cryptoMarketBlock(), ...picks, depositBlock(), bookBlock(book));
+    fill("invest-body", cryptoNotesBlock(), cryptoBlock(), cryptoMarketBlock(), ...picks, depositBlock(), bookBlock(book));
   } catch (e) {
     fill("invest-body", empty(`Kon de radar niet laden: ${e.message}`));
   }

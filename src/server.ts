@@ -539,6 +539,20 @@ app.post("/api/invest/crypto/run", requireAdmin, async (_req, res) => {
   await enqueue("invest", "crypto_backtest", {}, { maxAttempts: 1, runAfter: new Date(Date.now() + 60_000) });
   res.json({ message: "De crypto-cijfers worden nu bijgewerkt (de eerste keer 4 jaar terug, een paar minuten); het bericht komt op Telegram en hier. De backtest volgt erna." });
 });
+// The daily crypto research (Jarne, 10 Dec): Claude reads the numbers and the news each morning and writes why coins
+// move and what that means for buying; kept 60 days, shown on Beleggen and sent on Telegram.
+app.get("/api/invest/crypto/notes", requireAdmin, async (_req, res) => {
+  res.json((await getSetting<{ day: string; text: string; at: string }[]>("crypto.notes")) ?? []);
+});
+app.post("/api/invest/crypto/notes", requireAdmin, async (req, res) => {
+  const text = String((req.body as { text?: string })?.text ?? "").trim().slice(0, 6000);
+  if (!text) { res.status(400).json({ error: "text is verplicht" }); return; }
+  const day = dayOf(new Date());
+  const list = ((await getSetting<{ day: string; text: string; at: string }[]>("crypto.notes")) ?? []).filter((n) => n.day !== day);
+  await setSetting("crypto.notes", [{ day, text, at: new Date().toISOString() }, ...list].slice(0, 60));
+  if ((req.body as { notify?: boolean })?.notify !== false) await notify(text.slice(0, 4000));
+  res.json({ ok: true, day });
+});
 app.get("/api/calendar", requireAdmin, async (req, res) => {
   const today = dayOf(new Date());
   const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from)) ? String(req.query.from) : `${today.slice(0, 8)}01`;
