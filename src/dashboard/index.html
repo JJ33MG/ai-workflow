@@ -33,6 +33,7 @@
           <button data-section="decisions">Beslissingen <span id="decision-count" class="count count-warn" hidden></span></button>
           <button data-section="map" aria-current="true">Het brein</button>
           <button data-section="overview">Overzicht</button>
+          <button data-section="calendar">Kalender</button>
           <button data-section="todo">Mijn to-do <span id="todo-count" class="count" hidden></span></button>
           <div class="nav-group">Bedrijven</div>
           <button data-section="businesses">Alle bedrijven</button>
@@ -238,6 +239,13 @@
           </div>
         </section>
 
+        <section id="section-calendar" class="section" hidden>
+          <div class="panel">
+            <h1 class="flush">Kalender</h1>
+            <p class="muted flush">Per dag wat elk bedrijf deed en wat gepland is. Video's en verkopen tellen vanzelf; nieuwe dingen schrijven Claude en de nachtelijke taken erbij.</p>
+          </div>
+          <div id="calendar-body" class="stack"></div>
+        </section>
         <section id="section-ideas" class="section" hidden>
           <div class="panel">
             <h1 class="flush">Ideeën van Scout</h1>

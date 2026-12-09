@@ -15,6 +15,7 @@ import { renderCopyTrade } from "./js/copytrade.js";
 import { renderVideos } from "./js/videos.js";
 import { renderYoutube } from "./js/youtube.js";
 import { renderClips } from "./js/clips.js";
+import { renderCalendar } from "./js/calendar.js";
 import { renderInvest } from "./js/invest.js";
 import { renderAivis } from "./js/aivis.js";
 import { renderTodo } from "./js/todo.js";
@@ -113,6 +114,7 @@ window.addEventListener("section", (e) => {
   if (active === "businesses") renderBusinesses(state.data);
   if (active === "chat") renderChat(state.data);
   if (active === "clips") renderClips(true);
+  if (active === "calendar") renderCalendar();
 });
 
 $("login-form").addEventListener("submit", (e) => {

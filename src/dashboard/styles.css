@@ -2200,7 +2200,7 @@ h1 {
 .inv-line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; }
 .inv-area { fill: var(--series-1); opacity: 0.1; }
 .inv-grid { stroke: var(--border); stroke-width: 1; }
-.inv-cross { stroke: var(--muted, #888); stroke-width: 1; stroke-dasharray: 3 3; }
+.inv-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .inv-dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
 .inv-axis { font-size: 10px; fill: var(--muted, #777); }
 .inv-neg { fill: #b0472f; }
@@ -2254,3 +2254,25 @@ h1 {
 
 /* YouTube statistics (6 Dec) */
 .yt-thumb { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; display: block; }
+
+/* Calendar (9 Dec): a month grid on a computer, a list of days on a phone. */
+.cal-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cal-head h2 { text-transform: capitalize; min-width: 10ch; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-dowhead { font-size: 13px; color: var(--muted); text-transform: uppercase; padding: 0 4px; }
+.cal-day { min-height: 110px; border: 1px solid var(--border); border-radius: 10px; padding: 6px; background: var(--surface); min-width: 0; }
+.cal-day.is-today { outline: 2px solid var(--accent); }
+.cal-date { font-weight: 600; font-size: 14px; }
+.cal-dow { display: none; }
+.cal-items { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; line-height: 1.3; }
+.cal-item { display: flex; gap: 4px; overflow-wrap: anywhere; }
+.cal-item.is-planned { opacity: .75; font-style: italic; }
+.cal-nightly { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 760px) {
+  .cal-grid { grid-template-columns: 1fr; }
+  .cal-dowhead, .cal-pad, .cal-day.is-empty { display: none; }
+  .cal-day { min-height: 0; }
+  .cal-dow { display: inline; text-transform: capitalize; }
+  .cal-items { font-size: 15px; }
+}

@@ -24,6 +24,7 @@ import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
+import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
@@ -497,6 +498,31 @@ app.post("/api/invest/deposit", requireAdmin, async (req, res) => {
   res.json(await depositPlan(amount));
 });
 // The video library (30 Nov): every video made, kept without approval, ready for when posting starts.
+// The calendar (Jarne, 9 Dec): ?from=YYYY-MM-DD&to=YYYY-MM-DD (default: this month). Claude and the nightly jobs add entries.
+app.get("/api/calendar", requireAdmin, async (req, res) => {
+  const today = dayOf(new Date());
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from)) ? String(req.query.from) : `${today.slice(0, 8)}01`;
+  const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to)) ? String(req.query.to) : today;
+  if (to < from || Date.parse(to) - Date.parse(from) > 62 * 86_400_000) { res.status(400).json({ error: "hoogstens 62 dagen" }); return; }
+  const entries = (await getSetting<CalendarEntry[]>("calendar.entries")) ?? [];
+  const sales = await db.sale.findMany({ where: { occurredAt: { gte: new Date(Date.parse(from) - 86_400_000), lte: new Date(Date.parse(to) + 2 * 86_400_000) } }, select: { agentId: true, amountCents: true, occurredAt: true } });
+  const businessOf = (agentId: string) => agents.get(agentId)?.businessId ?? "company";
+  res.json({ from, to, days: buildCalendar({ entries, videos: await videoLibrary(), sales: sales.map((s) => ({ business: businessOf(s.agentId), amountCents: s.amountCents, occurredAt: s.occurredAt })), from, to }) });
+});
+app.post("/api/calendar", requireAdmin, async (req, res) => {
+  try {
+    const list = addEntry((await getSetting<CalendarEntry[]>("calendar.entries")) ?? [], req.body as Omit<CalendarEntry, "id">);
+    await setSetting("calendar.entries", list);
+    res.json(list[list.length - 1]);
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.delete("/api/calendar/:id", requireAdmin, async (req, res) => {
+  const list = (await getSetting<CalendarEntry[]>("calendar.entries")) ?? [];
+  await setSetting("calendar.entries", list.filter((e) => e.id !== req.params.id));
+  res.json({ ok: true });
+});
 app.get("/api/videos/library", requireAdmin, async (_req, res) => {
   res.json(await videoLibrary());
 });
