@@ -32,6 +32,7 @@ export const STATE_HELP = {
 let selected = "hall"; // a building key, or a node id picked from the list below the map
 let raf = 0;
 let island = null;
+let isleScroll = null; // sideways scroll of the island on a phone
 
 // What each building on the island stands for, and where its buttons go.
 const BUILDING = {
@@ -43,7 +44,17 @@ const BUILDING = {
     explain: { what: "Dezelfde producten als de Etsy-winkel, ook op eBay. Printful drukt en verstuurt.", how: ["De eBay-agent kiest de beste producten en zet ze online.", "eBay moet eerst het magazijn in de VS toestaan; daarvoor staat een mailtje klaar.", "Bestellingen gaan vanzelf naar Printful."] } },
   copy: { name: "Copy-trade", kind: "Bedrijf", biz: "copy-trade", todo: "copytrade", go: [["Trades en rapporten", () => openSection("copytrade")]],
     explain: { what: "Volgt de beste traders van FOMO en koopt en verkoopt mee: eerst op papier, daarna met een klein bedrag.", how: ["Elke aankoop en verkoop van de toptraders komt binnen en wordt geprijsd.", "Vijf strategieën lopen naast elkaar; om 20:00 komt het rapport op Telegram.", "Live alleen na jouw akkoord, met harde limieten en de noodknop /stoptrading."] } },
-  sticks: { name: "The Sticks", kind: "Bedrijf", node: "biz:cartoon-content", todo: "sticks" },
+  sticks: { name: "The Sticks", kind: "Bedrijf", node: "biz:cartoon-content", biz: "cartoon-content", todo: "sticks", go: [["Video's", () => openSection("videos")]] },
+  blackbox: { name: "The Black Box Files", tag: "Black Box", kind: "Bedrijf", node: "biz:black-box-files", biz: "black-box-files", todo: "black-box-files", go: [["Video's", () => openSection("videos")]] },
+  whatif: { name: "What If", kind: "Bedrijf", node: "biz:whatif", biz: "whatif", todo: "whatif", go: [["Video's", () => openSection("videos")]],
+    explain: { what: "Gezichtsloos YouTube-kanaal met 'What if…'-Shorts: één vraag, echt uitgerekend (natuurkunde, aarde, ruimte), als simulatie.", how: ["Claude maakt de Shorts en rekent elke berekening na; de aannames staan in beeld.", "Elke Short gaat eerst naar jou op Telegram en komt pas online na jouw Approve.", "Na 4 weken kijken we naar views en kijkduur."] } },
+  clips: { name: "Clipping", kind: "Bedrijf", node: "biz:clipping", biz: "clipping", todo: "clipping", go: [["Clips indienen", () => openSection("clips")]],
+    explain: { what: "Korte clips uit betaalde campagnes op Content Rewards, op eigen kanalen (YouTube clipzss en Instagram). Betaald per 1.000 weergaven.", how: ["Elke nacht maakt de clipping-agent nieuwe clips, elk een ander moment met eigen tekst, binnen de regels van de campagne.", "De clips staan privé klaar; jij zet ze openbaar en dient ze binnen 30 minuten in op Clips indienen.", "Aparte accounts: nooit RoamGem of de andere YouTube-kanalen."] } },
+  games: { name: "Browsergames", tag: "Games", kind: "Bedrijf", node: "biz:games", biz: "games", todo: "games",
+    explain: { what: "Eigen kleine browsergames, met Claude gebouwd en gepubliceerd op CrazyGames. Eerste spel: Gravity Toss.", how: ["CrazyGames test een nieuw spel eerst bij een klein publiek (Basic Launch).", "Goede cijfers geven Full Launch en een deel van de advertentie-inkomsten.", "Daarna om de week één nieuw spel, gekozen op de cijfers van het vorige."] } },
+  books: { name: "Kleurboeken", kind: "Bedrijf", node: "biz:kdp-coloring", biz: "kdp-coloring", todo: "kdp-coloring" },
+  bank: { name: "Beleggingsradar", tag: "Beleggen", kind: "Eigen beleggingen", node: "biz:beleggen", biz: "beleggen", todo: "beleggen", go: [["Naar Beleggen", () => openSection("invest")]] },
+  depot: { name: "Dropshipping", kind: "Bedrijf", node: "biz:dropshipping", biz: "dropshipping", todo: "dropshipping" },
 };
 const LIGHT_LABEL = { warm: "Licht aan: live", blue: "Blauw: test", amber: "Oranje: wacht", red: "Rood: probleem", off: "Donker: nog niet gestart" };
 
@@ -71,12 +82,15 @@ function islandView(d, model) {
           onclick: () => select(k),
         },
         h("i", { "aria-hidden": "true" }),
-        k === "hall" ? "Stadhuis" : BUILDING[k].name,
+        k === "hall" ? "Stadhuis" : (BUILDING[k].tag ?? BUILDING[k].name),
       ),
     );
   }
   startLoop();
-  return world;
+  // On a phone the island keeps a readable size and scrolls sideways; remember where Jarne scrolled to.
+  const scroller = h("div", { class: "world-scroll", onscroll: (e) => (isleScroll = e.currentTarget.scrollLeft) }, world);
+  requestAnimationFrame(() => { scroller.scrollLeft = isleScroll ?? (scroller.scrollWidth - scroller.clientWidth) / 2; });
+  return scroller;
 }
 
 function startLoop() {

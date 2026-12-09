@@ -56,4 +56,57 @@ describe("island model from the dashboard data", () => {
     d.agents.find((a) => a.id === "routify")!.health = "paused";
     expect(islandModel(d).walkers).toEqual(["jij", "etsy", "ebay", "copy"]);
   });
+
+  it("gives every business its own building, with the state from its brain node", () => {
+    const d = base();
+    d.brain.nodes.push(
+      node("biz:black-box-files", "live", "Live", "Online sinds 2026-12-01"),
+      node("biz:beleggen", "live", "Live"),
+      node("biz:kdp-coloring", "manual", "Live (handmatig)", "Boek staat op Amazon."),
+      node("biz:dropshipping", "planned", "Gepland"),
+    );
+    const m = islandModel(d);
+    for (const k of ["hall", "jij", "roamgem", "etsy", "sticks", "ebay", "copy", "blackbox", "whatif", "clips", "games", "books", "bank", "depot"]) expect(m.buildings[k]).toBeDefined();
+    expect(m.buildings.blackbox).toMatchObject({ state: "live", label: "Live", light: "warm" });
+    expect(m.buildings.bank).toMatchObject({ state: "live", light: "warm" });
+    expect(m.buildings.books).toMatchObject({ state: "manual", label: "Live (handmatig)", light: "warm", detail: "Boek staat op Amazon." });
+  });
+
+  it("keeps the dropshipping warehouse dark until it starts", () => {
+    const d = base();
+    expect(islandModel(d).buildings.depot).toMatchObject({ state: "planned", label: "Nog niet gestart", light: "off" });
+    d.brain.nodes.push(node("biz:dropshipping", "planned", "Gepland"));
+    expect(islandModel(d).buildings.depot).toMatchObject({ state: "planned", label: "Nog niet gestart", light: "off" });
+    d.brain.nodes.push(node("biz:dropshipping", "parked", "Geparkeerd"));
+    d.brain.nodes = d.brain.nodes.filter((n) => !(n.id === "biz:dropshipping" && n.status.state === "planned"));
+    expect(islandModel(d).buildings.depot).toMatchObject({ state: "parked", label: "Geparkeerd", light: "off" });
+  });
+
+  it("uses the business stage when a business has no brain node, and shows started work as in progress", () => {
+    const d = base();
+    d.businesses.push({ id: "clipping", stage: "live", revenueMonth: 0, costsMonth: 0 }, { id: "whatif", stage: "planned", revenueMonth: 0, costsMonth: 0 }, { id: "games", stage: "setting-up", revenueMonth: 0, costsMonth: 0 });
+    const m = islandModel(d);
+    expect(m.buildings.clips).toMatchObject({ state: "live", label: "Live", light: "warm" });
+    expect(m.buildings.whatif).toMatchObject({ state: "test", label: "In opbouw", light: "blue" });
+    expect(m.buildings.games).toMatchObject({ state: "test", label: "In opbouw", light: "blue" });
+  });
+
+  it("lets the new agents walk and turns their building red when they fail", () => {
+    const d = base();
+    d.agents.push({ id: "clipping", health: "ok" }, { id: "invest", health: "running" }, { id: "kdp-coloring", health: "failing" });
+    const m = islandModel(d);
+    expect(m.walkers).toEqual(["jij", "roamgem", "etsy", "ebay", "copy", "clips", "bank"]);
+    expect(m.buildings.books).toMatchObject({ state: "error", light: "red" });
+  });
+
+  it("puts a worker at the door of a lit business without an agent, never at a dark one", () => {
+    const d = base();
+    d.brain.nodes.push(node("biz:black-box-files", "live", "Live"), node("biz:cartoon-content", "live", "Live"));
+    d.brain.nodes = d.brain.nodes.filter((n) => !(n.id === "biz:cartoon-content" && n.status.state === "planned"));
+    d.businesses.push({ id: "games", stage: "planned", revenueMonth: 0, costsMonth: 0 });
+    const m = islandModel(d);
+    expect(m.idlers).toEqual(expect.arrayContaining(["blackbox", "sticks", "games", "whatif"]));
+    expect(m.idlers).not.toContain("depot");
+    expect(m.idlers).not.toContain("etsy");
+  });
 });
