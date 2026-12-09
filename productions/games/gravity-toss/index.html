@@ -1,5 +1,5 @@
 <title>Gravity Toss</title>
-<meta name="claude:search" content="A small physics throwing game. Drag back and let go to toss a red ball onto a landing pad on the Moon, Mars, Earth, Jupiter and other worlds, each with its real surface gravity. Sixteen short levels with moving pads and pads on rock towers, three throws each, stars, sound and a flight readout in metres and seconds, like a slingshot or artillery puzzle.">
+<meta name="claude:search" content="A small physics throwing game. Drag back and let go to toss a red ball onto a landing pad on the Moon, Mars, Earth, Jupiter and other worlds, each with its real surface gravity. Twenty-four short levels with moving pads, pads on rock towers and stacks of space crates to knock off, three throws each, stars, sound and a flight readout in metres and seconds, like a slingshot or artillery puzzle.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap">
@@ -33,8 +33,8 @@ button.chip{pointer-events:auto;cursor:pointer;min-height:44px}
 .card button.go:active{transform:translateY(3px);box-shadow:0 1px 0 #9c1e19}
 .card .fact{color:#4a5272;font-size:14px;margin-top:8px}
 .worlds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
-.grid button{border:0;border-radius:12px;min-height:58px;font:800 18px/1 "Baloo 2",system-ui,sans-serif;background:#eef0f6;color:#141a2e;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.grid button{border:0;border-radius:12px;min-height:54px;padding:0;font:800 18px/1 "Baloo 2",system-ui,sans-serif;background:#eef0f6;color:#141a2e;cursor:pointer}
 .grid button small{display:block;font-size:13px;color:#f5b800;margin-top:3px;letter-spacing:1px}
 .grid button.here{background:#ffe3e1;outline:3px solid var(--ball)}
 .grid button:disabled{opacity:.35;cursor:default}
@@ -44,12 +44,13 @@ button.chip{pointer-events:auto;cursor:pointer;min-height:44px}
 <canvas id="game" aria-label="Game: toss the red ball onto the green pad"></canvas>
 <div class="hud">
   <div class="chip" id="world">Moon<small>gravity 1.62 m/s²</small></div>
-  <button class="chip" id="levels" type="button">Level 1/16<small>★ 0 of 48</small></button>
+  <button class="chip" id="levels" type="button">Level 1/24<small>★ 0 of 72</small></button>
   <div class="right"><div class="chip balls" id="balls"></div><button class="chip" id="mute" type="button" aria-label="Sound on or off">🔊</button></div>
 </div>
 <div class="hint" id="hint">Drag back from the ball, then let go</div>
 <div class="card" id="card" hidden></div>
 <div class="note">No air on any world in this game · gravity: NASA planetary fact sheets</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
 <script>
 {
 // Real surface gravity (NASA planetary fact sheets).
@@ -65,15 +66,27 @@ const WORLDS = [
 ];
 // Two levels per world. T = pad centre (m), P = pad width (m), wall = [x, height] (m), H = pad on a rock tower this high (m),
 // move = [swing (m), seconds per swing]. Every level was checked to be solvable with the 22 m/s throw.
+// Three levels per world: land on the pad, land on a moving or raised pad, then knock a stack of space crates off it.
+// T = pad centre (m), P = pad width (m), wall = [x, height] (m), H = pad on a rock tower this high (m),
+// move = [swing (m), seconds per swing], knock = rows of crates from the bottom ("x" crate, "." gap),
+// rocks = [x, y, radius] floating bouncy rocks (m), dust = [x, y] stardust to pick up in flight (m).
 const LEVELS = [
   { w: 0, T: 120, P: 14 }, { w: 0, T: 150, P: 14, move: [25, 4] },
+  { w: 0, T: 110, P: 26, knock: ["xx", "xx", "xx"], dust: [[55, 50], [80, 38]] },
   { w: 1, T: 80, P: 10, wall: [42, 18] }, { w: 1, T: 70, P: 10, H: 20 },
+  { w: 1, T: 80, P: 20, knock: ["x", "x", "x", "x"], wall: [40, 14], dust: [[40, 24]] },
   { w: 2, T: 30, P: 4, wall: [16, 7] }, { w: 2, T: 32, P: 5, wall: [14, 5], move: [4, 3] },
+  { w: 2, T: 30, P: 8, knock: ["x.x", "x.x", "x.x"], rocks: [[15, 12, 1.6]], dust: [[9, 7], [21, 7]] },
   { w: 3, T: 300, P: 30 }, { w: 3, T: 260, P: 30, wall: [130, 40], H: 60 },
+  { w: 3, T: 260, P: 52, knock: ["xx", "xx", "xx", "xx"], dust: [[130, 110], [190, 90]] },
   { w: 4, T: 36, P: 4, wall: [20, 10] }, { w: 4, T: 34, P: 4.5, move: [5, 3] },
+  { w: 4, T: 34, P: 8, knock: ["xx", "xx", "xx"], wall: [18, 8], dust: [[18, 13]] },
   { w: 5, T: 200, P: 18, wall: [105, 70] }, { w: 5, T: 180, P: 20, H: 40 },
+  { w: 5, T: 180, P: 36, knock: ["x.x", "x.x", "xxx"], rocks: [[90, 70, 9]], dust: [[60, 80], [125, 80]] },
   { w: 6, T: 14, P: 2.2, wall: [7.5, 3] }, { w: 6, T: 15, P: 2.4, wall: [8, 2], move: [2.5, 2.5] },
+  { w: 6, T: 14, P: 3.6, knock: ["x", "x", "x", "x"], wall: [7, 2], dust: [[7, 3.6]] },
   { w: 7, T: 900, P: 80, wall: [470, 330] }, { w: 7, T: 800, P: 90, wall: [380, 250], H: 200 },
+  { w: 7, T: 800, P: 160, knock: ["xx", "xx", "xx"], rocks: [[400, 320, 40]], dust: [[250, 300], [560, 280]] },
 ];
 const VMAX = 22;           // fastest throw, m/s (a strong human arm)
 const cv = document.getElementById("game"), ctx = cv.getContext("2d");
@@ -101,6 +114,7 @@ function snd(kind) {
       const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = b; f.type = "bandpass"; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.25); g.gain.value = 0.35; n.connect(f); f.connect(g); g.connect(out); n.start(t); }
     if (kind === "land") tone(140, 50, 0.25, "sine", 0, 0.35);
     if (kind === "miss") { tone(330, 220, 0.12, "square", 0, 0.08); tone(220, 150, 0.16, "square", 0.12, 0.08); }
+    if (kind === "dust") [1319, 1760].forEach((f, i) => tone(f, f, 0.09, "sine", i * 0.06, 0.12));
     if (kind === "win") [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.18, "triangle", i * 0.1, 0.2));
   } catch {}
 }
@@ -165,6 +179,102 @@ function drawBall(x, y, rad, alpha = 1) {
   ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.arc(x - rad * 0.35, y - rad * 0.35, rad * 0.28, 0, 7); ctx.fill();
   ctx.globalAlpha = 1;
 }
+
+// ---- knock levels: real rigid bodies (Matter.js). 1000 units = the distance to the pad; y points down, ground top at 0.
+let K = null;
+function initKnock(l) {
+  const MT = window.Matter;
+  if (!MT) { K = null; return; }
+  const k = 1000 / l.T, B = MT.Bodies, E = MT.Engine.create();
+  E.gravity.y = 1; E.gravity.scale = (l.g * k) / 1e6;            // g in m/s² -> units per ms²
+  E.timing.timeScale = Math.min(4, Math.max(1, Math.sqrt(9.81 / l.g)));
+  const widest = Math.max(...l.knock.map((r) => r.length));
+  const cs = (l.P / (widest + 0.6)) * k, pw = l.P * k, ph = cs * 0.5, stat = { isStatic: true, friction: 0.9, frictionAir: 0 };
+  const parts = [B.rectangle(800, 300, 6000, 600, { ...stat, label: "ground" }), B.rectangle(1000, -ph / 2, pw, ph, { ...stat, label: "pad" })];
+  if (l.wall) parts.push(B.rectangle(l.wall[0] * k, (-l.wall[1] * k) / 2, 35, l.wall[1] * k, { ...stat, label: "wall" }));
+  for (const [x, y, r] of l.rocks || []) parts.push(B.circle(x * k, -y * k, r * k, { ...stat, restitution: 0.7, label: "rock" }));
+  const crates = [];
+  l.knock.forEach((row, ri) => {
+    const n = row.length;
+    [...row].forEach((ch, ci) => {
+      if (ch !== "x") return;
+      const x = 1000 + (ci - (n - 1) / 2) * cs * 1.02, y = -ph - cs / 2 - ri * cs * 1.001;
+      crates.push(B.rectangle(x, y, cs * 0.98, cs * 0.98, { friction: 0.35, frictionAir: 0, restitution: 0.1, density: 0.001, label: "crate" }));
+    });
+  });
+  MT.Composite.add(E.world, [...parts, ...crates]);
+  K = { MT, E, k, cs, pw, ph, crates, ball: null, dust: (l.dust || []).map(([x, y]) => ({ x: x * k, y: -y * k, got: false })), still: 0, flown: 0 };
+}
+function launchKnock(aim) {
+  const { MT, E, k, cs } = K, r = cs * 0.42;
+  if (K.ball) MT.Composite.remove(E.world, K.ball);
+  K.ball = MT.Bodies.circle(0, -r, r, { density: 0.08, restitution: 0.15, friction: 0.2, frictionAir: 0, label: "ball" });
+  MT.Composite.add(E.world, K.ball);
+  MT.Body.setVelocity(K.ball, { x: (aim.vx * k) / 60, y: (-aim.vy * k) / 60 });
+  K.still = 0; K.flown = 0;
+}
+const onPad = (b) => Math.abs(b.position.x - 1000) < K.pw / 2 && b.position.y < -K.ph * 0.5 - K.cs * 0.3;
+function knockTick(l) {
+  if (!K || S.state !== "fly") return;
+  const { MT, E, k } = K;
+  MT.Engine.update(E, 1000 / 60);
+  const b = K.ball, p = b.position;
+  K.flown += 1 / 60;
+  S.trail.push([p.x / k, -p.y / k - K.cs * 0.42 / k]);
+  for (const d of K.dust) if (!d.got && Math.hypot(d.x - p.x, d.y - p.y) < K.cs * 0.9) { d.got = true; snd("dust"); }
+  if (K.flown > 0.4 && b.velocity.y > 0 && b.position.y > -K.cs * 0.6) { if (!K.hit) { K.hit = true; S.shake = 6; snd("land"); puff(p.x / k, 0, l.ground, 12); } }
+  const moving = [b, ...K.crates].some((c) => c.speed > 0.4) ;
+  K.still = moving ? 0 : K.still + 1;
+  const gone = p.x < -600 || p.x > 2800 || p.y > 400;
+  $("hint").textContent = `${(p.x / k).toFixed(0)} m · ${K.flown.toFixed(1)} s`;
+  if (K.still > 45 || gone || K.flown > 14) endKnock(l);
+}
+function endKnock(l) {
+  S.state = "landed"; S.ghosts.push(S.trail.slice()); S.trail = []; K.hit = false;
+  const left = K.crates.filter(onPad).length, got = K.dust.filter((d) => d.got).length;
+  S.last = { x: K.ball.position.x / K.k, t: K.flown, left, got, dust: K.dust.length };
+  if (left === 0) {
+    const stars = S.throwsLeft + 1;
+    S.stars[S.level] = Math.max(S.stars[S.level] || 0, stars); save();
+    setTimeout(() => { snd("win"); showWin(stars); }, 400);
+  } else if (S.throwsLeft === 0) setTimeout(() => { snd("miss"); showLose(); }, 400);
+  else { $("hint").textContent = `${left} crate${left === 1 ? "" : "s"} still on the pad. Again!`; setTimeout(() => { S.state = "aim"; }, 300); }
+  hud();
+}
+function crateShape(x, y, a, w) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = "#7c8aa8"; ctx.fillRect(-w / 2, -w / 2, w, w);
+  ctx.fillStyle = "#5d6a86"; ctx.fillRect(-w / 2, w / 2 - w * 0.16, w, w * 0.16); ctx.fillRect(w / 2 - w * 0.16, -w / 2, w * 0.16, w);
+  ctx.fillStyle = "#f5b800"; ctx.fillRect(-w / 2 + w * 0.12, -w * 0.09, w * 0.6, w * 0.18);
+  ctx.fillStyle = "#1c2233"; for (let i = 0; i < 3; i++) ctx.fillRect(-w / 2 + w * 0.17 + i * w * 0.2, -w * 0.09, w * 0.08, w * 0.18);
+  ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 2; ctx.strokeRect(-w / 2, -w / 2, w, w);
+  ctx.restore();
+}
+function drawKnock(c, l) {
+  if (!K) { label("Loading the physics…", W / 2, H / 2); return; }
+  const pu = c.s / K.k, X = (u) => W * 0.08 + u * pu, Y = (u) => c.gy + u * pu;
+  if (l.wall) { const bw = 35 * pu; rock(X(l.wall[0] * K.k) - bw / 2, Y(-l.wall[1] * K.k), bw, c.gy, l); }
+  for (const [x, y, r] of l.rocks || []) {
+    const cx = X(x * K.k), cy = Y(-y * K.k), R = r * K.k * pu;
+    ctx.fillStyle = l.dark; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.2)"; ctx.beginPath(); ctx.arc(cx - R * 0.3, cy - R * 0.3, R * 0.45, 0, 7); ctx.fill();
+  }
+  const x1 = X(1000 - K.pw / 2), x2 = X(1000 + K.pw / 2), pt = Y(-K.ph);
+  ctx.fillStyle = "#1e7a3a"; ctx.fillRect(x1, pt, x2 - x1, c.gy - pt);
+  ctx.fillStyle = "#3ccf63"; ctx.fillRect(x1, pt, x2 - x1, Math.max(4, (c.gy - pt) * 0.35));
+  label(`${l.T} m`, (x1 + x2) / 2, c.gy + 30);
+  for (const d of K.dust) if (!d.got) {
+    const dx = X(d.x), dy = Y(d.y), r = Math.max(7, K.cs * 0.35 * pu), t = performance.now() / 300;
+    ctx.fillStyle = "#ffe46b"; ctx.beginPath(); ctx.moveTo(dx, dy - r); ctx.lineTo(dx + r * 0.6, dy); ctx.lineTo(dx, dy + r); ctx.lineTo(dx - r * 0.6, dy); ctx.fill();
+    ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t); ctx.beginPath(); ctx.arc(dx, dy, r * 1.5, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  for (const b of K.crates) crateShape(X(b.position.x), Y(b.position.y), b.angle, K.cs * pu);
+  const rad = Math.max(6, K.cs * 0.42 * pu);
+  if (K.ball && S.state !== "aim") {
+    const bx = X(K.ball.position.x), by = Y(K.ball.position.y);
+    if (by < 60) { drawBall(bx, 70, rad * 0.8, 0.9); label(`↑ ${Math.round(-K.ball.position.y / K.k)} m high`, bx, 102); } else drawBall(bx, by, rad);
+  } else if (S.state !== "done") drawBall(X(0), c.gy - rad, rad);
+}
 let prevF = performance.now();
 function frame(now) {
   const dtf = Math.min(0.05, (now - prevF) / 1000); prevF = now;
@@ -172,8 +282,8 @@ function frame(now) {
   ctx.save();
   if (S.shake > 0.3) { ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake); S.shake *= 0.86; }
   drawWorld(c, l);
-  if (l.wall) { const bw = Math.max(14, l.T * 0.035 * c.s); rock(c.toX(l.wall[0]) - bw / 2, c.toY(l.wall[1]), bw, c.gy, l); }
-  drawPad(c, l);
+  if (l.knock) { knockTick(l); drawKnock(c, l); }
+  else { if (l.wall) { const bw = Math.max(14, l.T * 0.035 * c.s); rock(c.toX(l.wall[0]) - bw / 2, c.toY(l.wall[1]), bw, c.gy, l); } drawPad(c, l); }
   const rad = Math.max(8, Math.min(W, H) * 0.022), lx = c.toX(0), ly = c.gy - rad;
   for (const gst of S.ghosts) { ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.setLineDash([2, 7]); ctx.lineWidth = 3; ctx.beginPath(); gst.forEach(([x, y], i) => i ? ctx.lineTo(c.toX(x), c.toY(y) - rad) : ctx.moveTo(c.toX(x), c.toY(y) - rad)); ctx.stroke(); ctx.setLineDash([]); }
   if (S.aim && S.state === "aim") {
@@ -183,7 +293,8 @@ function frame(now) {
     label(`${Math.round(Math.hypot(vx, vy) * 3.6)} km/h`, lx + 40, ly - 34);
   }
   if (S.trail.length) { ctx.strokeStyle = "rgba(232,54,47,.55)"; ctx.lineWidth = 3; ctx.beginPath(); S.trail.forEach(([x, y], i) => i ? ctx.lineTo(c.toX(x), c.toY(y) - rad) : ctx.moveTo(c.toX(x), c.toY(y) - rad)); ctx.stroke(); }
-  if (S.ball) {
+  if (l.knock) { /* drawn by drawKnock */ }
+  else if (S.ball) {
     const bx = c.toX(S.ball.x), by = c.toY(S.ball.y) - rad;
     if (by < 60) { drawBall(bx, 70, rad * 0.8, 0.9); label(`↑ ${Math.round(S.ball.y)} m high`, bx, 102); }
     else drawBall(bx, by, rad);
@@ -239,7 +350,7 @@ function showWin(stars) {
   card((add) => {
     add("h2", last ? "Every world done!" : `Landed on ${l.name}!`);
     const st = add("div", "", "stars"); for (let i = 0; i < 3; i++) add("span", "★", i >= stars ? "off" : "", st);
-    add("p", `${S.last.x.toFixed(1)} m in ${S.last.t.toFixed(1)} s of flight`);
+    add("p", l.knock ? `Pad cleared${S.last.dust ? ` · ✦ ${S.last.got} of ${S.last.dust} stardust` : ""}` : `${S.last.x.toFixed(1)} m in ${S.last.t.toFixed(1)} s of flight`);
     add("p", l.fact, "fact");
     add("button", last ? "Pick a level" : "Next level →", "go").onclick = () => last ? showLevels() : go(S.level + 1);
   });
@@ -275,8 +386,9 @@ function showLevels() {
 function go(i) {
   S.level = i; S.throwsLeft = 3; S.ball = null; S.trail = []; S.ghosts = []; S.state = "aim"; S.aim = null; save();
   const l = LV();
+  if (l.knock) initKnock(l); else K = null;
   $("card").hidden = true; $("hint").hidden = false;
-  $("hint").textContent = i === 0 ? "Drag back from the ball, then let go" : l.H ? "The pad sits on a rock tower: land on top" : l.move ? "The pad moves. Time your throw" : `New world: gravity ${l.g} m/s²`;
+  $("hint").textContent = i === 0 ? "Drag back from the ball, then let go" : l.knock ? "Knock every crate off the pad" : l.H ? "The pad sits on a rock tower: land on top" : l.move ? "The pad moves. Time your throw" : `New world: gravity ${l.g} m/s²`;
   hud();
 }
 function hud() {
@@ -299,11 +411,13 @@ cv.addEventListener("pointermove", (e) => {
 });
 cv.addEventListener("pointerup", () => {
   start = null; if (!S.aim || S.state !== "aim") { S.aim = null; return; }
+  if (LV().knock) { if (!K) return; launchKnock(S.aim); S.aim = null; S.trail = [[0, 0]]; S.throwsLeft--; S.state = "fly"; snd("throw"); hud(); return; }
   S.ball = { x: 0, y: 0, vx: S.aim.vx, vy: S.aim.vy, t: 0 }; S.aim = null; S.trail = [[0, 0]];
   S.throwsLeft--; S.state = "fly"; snd("throw"); hud(); lastT = performance.now(); requestAnimationFrame(step);
 });
 cv.addEventListener("pointercancel", () => { start = null; S.aim = null; });
 window.addEventListener("resize", resize);
+if (location.hash === "#test") window.__gt = { S, go, K: () => K, LV, throwIt: (vx, vy) => { S.aim = { vx, vy }; cv.dispatchEvent(new PointerEvent("pointerup")); } };
 function boot(d) {
   if (d && Number.isInteger(d.level)) { S.level = Math.min(d.level, LEVELS.length - 1); S.stars = d.stars || []; S.muted = !!d.muted; }
   resize(); go(S.level); requestAnimationFrame(frame);
