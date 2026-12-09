@@ -129,7 +129,12 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
       "Write in Dutch, short sentences. sourceUrls only from the research notes.",
     prompt:
       `Research notes:\n${research.text}\n\nSources found:\n${research.sources.map((s) => `- ${s.title}: ${s.url}`).join("\n")}\n\n` +
-      `Write exactly ${mode.count} ideas. ${mode.origin === "daily" ? "All of kind new_business, in three different sectors, none related to his current businesses; exactly one has outsideBox=true: something Jarne would not think of himself." : ""}` +
+      `Write exactly ${mode.count} ideas. ${mode.origin === "daily" ? "All of kind new_business, in three different sectors, none related to his current businesses; exactly one has outsideBox=true: something Jarne would not think of himself. " +
+        // Jarne, 10 Dec: out of the box, what is coming up now, small gaps in the market; the first euro matters most.
+        "Look for what is only now emerging (a new platform, rule, tool or habit of the last weeks), small gaps nobody serves well, " +
+        "and things an AI agent team can build and run at near-zero cost. No generic ideas (dropshipping, a newsletter, an AI wrapper) " +
+        "unless the notes show a specific, dated opening. For each idea say in whyNow what changed recently, and in money how many " +
+        "days to the FIRST euro and through which exact payer; rank the ideas by the shortest honest time to the first euro." : ""}` +
       `\nJarne's votes so far:\n${taste}`,
   });
 
