@@ -377,5 +377,26 @@
   "ytDescription": "British Airways 2276, 2015: a Boeing 777's left engine bursts apart on the runway, fuel burns under the wing, and the cabin is told to stay seated. Full story on the channel.\n\nSource: NTSB final report DCA15FA185. Narration voice is synthetic. Drawings are illustrations.\n\n#aviation #aviationsafety #britishairways",
   "ytTags": "british airways 2276, boeing 777, engine fire, las vegas, aviation, shorts",
   "captions": "blackbox/captions/blackbox_13_ba_2276_short.srt"
+ },
+ {
+  "match": "What If 7:",
+  "ytTitle": "What if the Sun disappeared, right now? #shorts",
+  "ytDescription": "The Sun vanishes. What happens to us, minute by minute and year by year?\n\nFor 8 min 19 s nothing changes: the last sunlight is still on its way (150 million km at the speed of light), and gravity, which travels just as fast, keeps Earth circling an empty spot. Then it goes dark and Earth flies off in a straight line at 29.8 km/s (107,000 km/h, Paris to New York in 3 min 16 s), with the Moon still around us. Inland it cools: 13 °C after a day, 3 °C after a week, -21 °C after a month (colder than a freezer), -92 °C after a year (colder than the record -89.2 °C at Vostok), when we are already past Jupiter's orbit. In 43,000 years we would be as far away as the nearest star. In the end only Earth's own inner heat is left: about -237 °C, cold enough for the air itself to freeze.\n\nAssumptions: inland, far from the oceans; the air and the ground cool together; today's greenhouse effect kept (without it, -36 °C after a month and -110 °C after a year); Earth's inner heat (47 TW) coming up from below. Every number computed twice: the cooling with a finite-difference ground model and with an exact half-space formula. Values: NASA Earth and Sun fact sheets, IAU (astronomical unit), NIST (speed of light, Stefan-Boltzmann constant), Davies & Davies 2010 (Earth's heat flow), ESA Gaia (Proxima Centauri), WMO (record cold).\n\nWhich what if next?\n\n#whatif #science #sun",
+  "ytTags": "what if, sun, space, speed of light, earth, cold, science, physics",
+  "captions": "whatif/captions/whatif_07_sun.srt"
+ },
+ {
+  "match": "What If 8:",
+  "ytTitle": "What if you jumped as high as you can on every planet and moon? #shorts",
+  "ytDescription": "Your best jump on Earth, 50 cm. Same jump, other worlds: how high, and how long in the air?\n\nJupiter's cloud tops: 20 cm, 0.25 s. Earth: 50 cm, 0.64 s. Mars: 1.3 m, 1.7 s. The Moon: 3.0 m, right up to a basketball hoop, 3.9 s. Pluto: 8 m, over a two-storey house, 10 s. Deimos, Mars's 12 km moon: about 3 km, more than three Burj Khalifas, over an hour in the air. Bennu, the asteroid NASA's OSIRIS-REx visited: its escape speed is only 20 cm/s, your jump is 3.1 m/s, so you never come back.\n\nAssumptions: the same take-off speed everywhere (3.1 m/s, from a 0.5 m jump on Earth), no air, round worlds, no spin. Jupiter has no ground at all. Computed twice: simple constant gravity, and Newton's gravity that weakens with height (formula and step-by-step simulation); the second matters on the tiny worlds. Values: NASA planetary fact sheets, JPL (Deimos), OSIRIS-REx team (Bennu).\n\nWhich what if next?\n\n#whatif #science #planets",
+  "ytTags": "what if, jump, gravity, planets, moon, mars, asteroid, science, physics",
+  "captions": "whatif/captions/whatif_08_jump.srt"
+ },
+ {
+  "match": "What If 9:",
+  "ytTitle": "What if the Earth were twice as wide? #shorts",
+  "ytDescription": "Same rock, twice as wide: 8 times the mass and twice the gravity. What changes for you?\n\nYour weight: 70 kg on the scale becomes 140 kg, like carrying a second person. Your best jump: 25 cm instead of 50, a third of a second in the air. A ball thrown at 50 km/h: 10 m instead of 20. The horizon from eye height: 6.6 km instead of 4.7, twice the planet but only 1.4 times farther. And space: orbit needs 15.8 km/s instead of 7.9, so even a perfect rocket needs 34 kg of fuel for every kilo of rocket instead of 5, seven times as much.\n\nAssumptions: the same average density as Earth (5,513 kg/m³), no air drag for the jump and the throw, eyes 1.7 m up, an ideal hydrogen/oxygen rocket (452 s) with no air or gravity losses. Every number computed twice (formula and simulation, or two formulas). Values: NASA Earth fact sheet, NIST (G, g), NASA (RS-25 engine).\n\nWhich what if next?\n\n#whatif #science #earth",
+  "ytTags": "what if, earth, gravity, super earth, rocket, horizon, science, physics",
+  "captions": "whatif/captions/whatif_09_double.srt"
  }
 ]
