@@ -55,43 +55,35 @@ async function publishAll(btn) {
   await renderClips(true);
 }
 
+// Jarne, 9 Dec: every clip shows the same four things, always: the video's own link (to submit), copy it, the campaign
+// page to submit on, and the file to download (some campaigns take the file). Plus one clear status.
 function row(v) {
+  const ig = v.platform === "instagram";
   const box = h("input", { type: "checkbox", "aria-label": "Ingediend" });
   box.checked = Boolean(v.submittedAt);
   box.addEventListener("change", () => tick(v, box.checked, box));
-  let actions;
-  const ig = v.platform === "instagram";
-  if (v.state === "ready" && ig) {
-    // Instagram (9 Dec): the Reel waits on our server; Publish posts it, or Jarne downloads it and posts it by hand.
-    actions = h("div", { class: "vid-actions" },
-      v.publishing ? h("span", { class: "muted" }, "⏳ wordt gepost…")
-        : h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "📸 Publiceren op Instagram"),
-      h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download"),
-      v.caption ? h("button", { class: "btn btn-sm", title: "Alleen als je de Reel zelf post: de tekst onder de video", onclick: (e) => copy(v.caption, e.currentTarget) }, "📝 Bijschrift (alleen bij zelf posten)") : null,
-      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Campagne: ${v.campaign}`));
-  } else if (v.state === "ready") {
-    actions = h("div", { class: "vid-actions" },
-      h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, "🚀 Publiceren"),
-      h("span", { class: "muted" }, "nog privé"),
-      h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download"),
-      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Campagne: ${v.campaign}`));
-  } else if (v.state === "live") {
-    actions = h("div", { class: "vid-actions" },
-      h("strong", {}, `⏱ nog ${v.minutesLeft} min`),
-      h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download video"),
-      h("button", { class: "btn btn-sm btn-primary", onclick: (e) => copy(String(v.postedUrl).trim(), e.currentTarget) }, `📋 Kopieer ${v.platform === "instagram" ? "Instagram" : "YouTube"}-link`),
-      h("code", { class: "muted" }, v.postedUrl),
-      h("a", { class: "btn btn-sm btn-primary", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Indienen: ${v.campaign}`));
-  } else {
-    actions = h("div", { class: "vid-actions" },
-      h("span", { class: "muted" }, v.submittedAt ? "ingediend" : "te laat: de 30 minuten zijn voorbij"),
-      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Campagne: ${v.campaign}`));
-  }
+  const status = v.submittedAt ? h("strong", { class: "ok" }, "✅ ingediend")
+    : v.state === "live" ? h("strong", {}, `⏱ nog ${v.minutesLeft} min: nu indienen`)
+    : v.state === "late" ? h("span", { class: "muted" }, "❌ te laat (30 min voorbij)")
+    : v.publishing ? h("span", { class: "muted" }, "⏳ wordt gepost…")
+    : h("span", { class: "muted" }, ig ? "⏳ nog niet op Instagram" : "⏳ nog privé op YouTube");
+  const link = v.state === "ready" ? null : v.postedUrl;
+  const publishBtn = v.state === "ready" && !v.publishing
+    ? h("button", { class: "btn btn-sm btn-primary", onclick: (e) => publish(v, e.currentTarget) }, ig ? "📸 Publiceren op Instagram" : "🚀 Publiceren op YouTube")
+    : null;
   return h("tr", { class: v.submittedAt || v.state === "late" ? "muted" : "" },
-    h("td", {}, v.state === "ready" ? "" : h("label", { class: "clip-done" }, box, v.submittedAt ? ` ${ago(v.submittedAt)}` : "")),
-    h("td", {}, h("a", { href: v.postedUrl || v.videoUrl, target: "_blank", rel: "noopener" }, v.title || v.postedUrl || "clip"),
-      h("div", { class: "muted" }, `${ig ? "📸 Instagram" : "▶️ YouTube"} · ${v.campaign} · gemaakt ${ago(v.at)}`)),
-    h("td", {}, actions));
+    h("td", {}, v.state === "ready" ? "" : h("label", { class: "clip-done" }, box, " ingediend")),
+    h("td", {},
+      h("div", {}, h("strong", {}, `${ig ? "📸 Instagram" : "▶️ YouTube"} · ${v.campaign}`)),
+      h("div", { class: "muted" }, `${v.title || "clip"} · gemaakt ${ago(v.at)}`),
+      h("div", {}, status),
+      link ? h("div", {}, h("a", { href: link, target: "_blank", rel: "noopener" }, link)) : null),
+    h("td", {}, h("div", { class: "vid-actions" },
+      publishBtn,
+      link ? h("button", { class: "btn btn-sm", onclick: (e) => copy(String(link).trim(), e.currentTarget) }, `📋 Kopieer ${ig ? "Instagram" : "YouTube"}-link`) : null,
+      h("a", { class: "btn btn-sm", href: v.submitUrl, target: "_blank", rel: "noopener" }, `📤 Indienen: ${v.campaign}`),
+      h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "⬇ Download video"),
+      ig && v.state === "ready" && v.caption ? h("button", { class: "btn btn-sm", onclick: (e) => copy(v.caption, e.currentTarget) }, "📝 Bijschrift (alleen bij zelf posten)") : null)));
 }
 
 // Jarne, 9 Dec: the campaign pages always one click away, not only once a clip is live.
@@ -124,7 +116,7 @@ function draw() {
         h("button", { class: "btn btn-sm", onclick: () => renderClips(true) }, "↻ Vernieuwen"))),
     campaignLinks(),
     h("div", { class: "panel" },
-      shown.length ? table(["Ingediend", "Clip", ""], shown.map(row)) : empty(list.length ? "Niets meer te doen. 🎉" : "Nog geen clips.")));
+      shown.length ? table(["", "Clip", "Doen"], shown.map(row)) : empty(list.length ? "Niets meer te doen. 🎉" : "Nog geen clips.")));
 }
 
 export async function renderClips(force = false) {
