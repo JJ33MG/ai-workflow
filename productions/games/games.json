@@ -54,17 +54,17 @@
   {
     "slug": "fruit-plunk",
     "name": "Fruit Plunk",
-    "kind": "Boogschieten: schiet het fruit van het hoofd",
-    "status": "building",
+    "kind": "Boogschieten: schiet het fruit van het hoofd, 22 levels",
+    "status": "ready",
     "added": "2026-12-10",
     "videos": [
       {
         "name": "preview landscape 1920x1080",
-        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/7d1bf9bd766b6194.mp4"
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/fa1b9de497da009f.mp4"
       },
       {
         "name": "preview portrait 1080x1620",
-        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/7997760f1e4d761f.mp4"
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/65b53d298dd098c4.mp4"
       }
     ]
   }

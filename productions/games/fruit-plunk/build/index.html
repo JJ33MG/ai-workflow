@@ -894,7 +894,7 @@ function setupCover() {
   LEVELS[0] = { p: 0, T: land ? 4.2 : sq ? 4.6 : 3.7, fruit: "apple", arrows: 5 };
   S.level = 0; S.state = "cover"; S.left = 0; S.clock = 1.1; S.lastAng = 0.32; setMood("cheer"); S.mood.t = 0.62; S.archer = { e: "yay", t: 0 }; S.fruitOff = true;
   const l = LV(), f = fruitAt(l, 0);
-  S.fly = { x: f.x + (land ? 0.75 : 0.55), y: f.y + (land ? 0.55 : 0.75), rot: -0.5, vr: 0, vx: 0, vy: 0, arrow: true, arel: Math.PI + 0.1 };
+  S.fly = { x: f.x + (land ? 0.75 : sq ? 1.05 : 0.55), y: f.y + (land ? 0.55 : sq ? 0.5 : 0.75), rot: -0.5, vr: 0, vx: 0, vy: 0, arrow: true, arel: Math.PI + 0.1 };
   const tr = []; for (let i = 0; i <= 40; i++) { const x = LX + ((f.x - LX) * i) / 40, k = (x - LX) / (f.x - LX); tr.push([x, LY + (f.y - LY) * k + 1.5 * k * (1 - k) * 2]); } S.ghosts = [tr];
   const r = seed(3); for (let i = 0; i < 48; i++) { const a = r() * Math.PI * 2, d = 0.45 + r() * 1.2; S.parts.push({ x: f.x + 0.35 + Math.cos(a) * d * 1.2, y: f.y + 0.3 + Math.sin(a) * d * 0.9, vx: 0, vy: 0, rot: r() * 6, vr: 0, life: 9, col: ["#e5392f", "#ffd23c", "#3c7fe0", "#4cb840", "#ff8fb0", "#fff"][i % 6], kind: "conf" }); }
   S.bubbles = [{ who: "buddy", text: "Plunk!", t: 1, life: 99, big: true }];
