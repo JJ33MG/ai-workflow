@@ -21,7 +21,8 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] "Kopieer deze trip" gebouwd (10 dec) — wacht op Jarnes akkoord
 - [ ] Gems beoordelen na bezoek
 - [x] Wandelingen bij elke overnachting (link naar Google Maps; Komoot/AllTrails hebben geen openbare link op coördinaten) — wacht op Jarnes akkoord
-- [ ] RoamGem sneller op gsm (bundel splitsen, lichtere foto's), /costs in alle talen
+- [x] RoamGem sneller op gsm: pagina's laden apart, hoofdbundel 470 → 205 kB, trip-pagina 200 → 23 kB (10 dec) — gaat live met de rest na akkoord
+- [ ] Lichtere foto's, /costs in fr/es/it
 - [ ] Games: 3 nieuwe per week; reactie CrazyGames op Gravity Toss verwerken in alle spellen; Poki/GameDistribution onderzoeken
 - [x] Clips: Marvel-materiaal kwam 's nachts nooit binnen (Drive-quota); de Brain haalt ontbrekend materiaal nu overdag op (10 dec). Trollheim en Sandbox: alle momenten gebruikt, nieuwe campagnes nodig
 - [ ] Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
