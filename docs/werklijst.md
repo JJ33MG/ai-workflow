@@ -7,7 +7,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (lancering RoamGem 17 dec)
 - [x] Nieuwe homepage live (10 dec)
-- [ ] Jaarprijs Plus naar €35 (Stripe nieuwe prijs, cadeaubon mee, "bespaar"-tekst in 6 talen)
+- [x] Jaarprijs Plus €35 live (10 dec); Jarne controleert het bedrag in Stripe-checkout
 - [ ] Huurauto- en camperblok: keuze in de planner, blok op de trip-pagina, onderzoek prijs-API's (DiscoverCars, Rentalcars, Roadsurfer, Indie Campers)
 - [ ] Nieuwe trip-pagina (kaart groot, dag als tijdlijn, Trip pass bij de gems)
 - [ ] Kostenpagina's per route en voertuig, NL en DE eerst
