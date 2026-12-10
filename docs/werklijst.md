@@ -13,7 +13,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] Kostenpagina's per route en voertuig, NL en DE eerst
 - [ ] Testers-uitnodiging + feedbackformulier; lanceringsposts; lijst van plekken om te delen
 - [ ] TikTok- en Meta-pixel: stappen voor Jarne uitzoeken (volledig, met links)
-- [ ] Instagram-reels "Vignette in Austria/Switzerland" stonden niet op Instagram: oorzaak zoeken en herstellen
+- [x] Instagram-reels: oorzaak gevonden (Meta trok het recht om op RoamGems Instagram te posten in, nacht 8-9 dec); fix + retry-knop gebouwd. Na deploy: Jarne koppelt RoamGem opnieuw (Video's → RoamGem opnieuw koppelen), daarna gaan de 2 reels vanzelf alsnog
 
 ## Daarna
 - [ ] Partnerprogramma's aanvragen/uitzoeken: campings (ACSI, Pitchup), veerboten (Direct Ferries), vignetten, camperverhuur
@@ -27,6 +27,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] Brain: elke week kosten vs. opbrengst per bedrijf, stoppen wat niets oplevert
 
 ## Wacht op Jarne
+- RoamGem opnieuw koppelen met Meta (Instagram-recht weg sinds 9 dec): dashboard Video's → RoamGem opnieuw koppelen, Instagram-account aanvinken
 - Juridische gegevens (naam, adres, IČO); Resend-verificatie; testers; spellen testen en indienen; video's goedkeuren
 
 ## Ideeën
