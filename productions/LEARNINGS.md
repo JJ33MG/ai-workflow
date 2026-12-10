@@ -71,6 +71,13 @@ From a video on the new rules for faceless channels. How they apply here:
   Shorts with a vaguer first line ("The engine that would not stop.", 9 views) start slower. What happened + how many
   people + where, in the title and the first spoken line.
 
+- 10 Dec (stats read 9 Dec 23:41 UTC): the four Shorts posted on 9 Dec (10:00, 13:30, 17:00, 21:30) have 0-1 views each
+  after 2-14 hours ("Ice in the fuel. Both engines. 152 people.", "Both engines lost thrust. 720 feet above London.",
+  "Off the end of the runway. Into a ravine.", "Why volcanic ash turns jet engines into glass."), while one Short a day
+  on 5-6 Dec reached 116-727. Their first lines follow the rules, so the likely difference is the volume: four Black Box
+  Shorts in one day compete with each other. A hint (analytics lag 1-2 days, check again on 11 Dec): spread Shorts,
+  at most one or two per day per channel. Long KLM 867 (8:25): 8 views in its first day.
+
 ## The Sticks
 
 - Recognisable moments from real family life hold people: "The First Sleepover" 60% watched, "Mum Can't Sleep" most

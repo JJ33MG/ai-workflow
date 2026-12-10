@@ -413,5 +413,20 @@
   "ytDescription": "Japan Airlines 516, Tokyo Haneda, January 2024: a landing A350 with 379 people on board collides with another aircraft on the runway and stops in the grass, on fire, with no public address and no intercom. Full story on the channel.\n\nSource: JTSB interim report (25 December 2024). Narration voice is synthetic. Drawings are illustrations.\n\n#aviation #aviationsafety #japanairlines",
   "ytTags": "japan airlines 516, haneda, a350, runway collision, evacuation, aviation, shorts",
   "captions": "blackbox/captions/blackbox_14_japan_airlines_516_short.srt"
+ },
+ {
+  "match": "Black Box Files 15: Air Canada 759 (lange video",
+  "thumb": "blackbox/thumbs_out/blackbox_15_air_canada_759_thumb.jpg",
+  "ytTitle": "Cleared to Land, Lined Up With a Taxiway | Air Canada Flight 759",
+  "ytDescription": "Just before midnight in San Francisco, an Air Canada A320 with 140 people on board follows a straight line of lights toward the airport. It is not the runway it was cleared to land on. It is the taxiway next to it, where four airliners are waiting in line to take off.\n\nA closed parallel runway, a notice buried in line 8 of 14, a backup frequency that was never entered, two tired pilots and a tower with one controller: this is the story of Air Canada Flight 759, from the US National Transportation Safety Board's report.\n\nThe Black Box Files tells the stories of air incidents where everyone on board survived: what went wrong, what saved them, and what changed after.\n\nThe Black Box Files, episode 15.\n\nChapters\n0:00 Intro\n0:33 A late flight\n1:40 A dark runway\n2:59 Lined up\n4:28 Where is that guy going?\n6:01 Sixty feet\n7:26 The missing recording\n8:09 What changed\n\nSources:\n- National Transportation Safety Board (NTSB), Aircraft Incident Report NTSB/AIR-18/01: Taxiway Overflight, Air Canada Flight 759, Airbus A320-211, C-FKCK, San Francisco, California, July 7, 2017 (adopted 25 September 2018), https://www.ntsb.gov/investigations/AccidentReports/Reports/AIR1801.pdf\n- NTSB public docket for this incident: DCA17IA148\n\nTimes are Pacific daylight time, as in the report. Quotes are as printed in the report. Narration voice is synthetic (text-to-speech). Drawings are illustrations; distances across the airfield are not to scale.\n\n#aviation #aviationsafety #aircanada",
+  "ytTags": "air canada 759, ac759, san francisco, sfo, taxiway overflight, near miss, airbus a320, go-around, ntsb, aviation",
+  "captions": "blackbox/captions/blackbox_15_air_canada_759.srt"
+ },
+ {
+  "match": "Black Box Files 15: Air Canada 759 (Short,",
+  "ytTitle": "Lined up with a taxiway full of jets. 140 on board. #shorts",
+  "ytDescription": "San Francisco, July 2017, just before midnight: an Air Canada A320 with 140 people on board is cleared to land, but it is lined up with the taxiway, where four airliners wait to take off. Full story on the channel.\n\nSource: NTSB Aircraft Incident Report NTSB/AIR-18/01 (2018). Narration voice is synthetic. Drawings are illustrations.\n\n#aviation #aviationsafety #aircanada",
+  "ytTags": "air canada 759, san francisco, taxiway, near miss, a320, aviation, shorts",
+  "captions": "blackbox/captions/blackbox_15_air_canada_759_short.srt"
  }
 ]
