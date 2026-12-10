@@ -42,6 +42,14 @@ export const loadPosted = async () => (await getSetting<PostedClip[]>(POSTED)) ?
 export const savePosted = (p: PostedClip[]) => setSetting(POSTED, p.slice(-2000));
 
 /** Scene cut times from ffmpeg `select='gt(scene,x)',showinfo` output. */
+/** The file a campaign's footage is kept under on the server. */
+export const footageName = (f: Footage) => `cr-${f.id.replace(/[^\w-]/g, "_")}${/\.[A-Za-z0-9]+$/.exec(f.name)?.[0] ?? ".mp4"}`;
+
+/** Drive footage of active campaigns not on disk yet: fetched by day, when Drive's download quota is free (10 Dec). */
+export function missingFootage(campaigns: Pick<Campaign, "active" | "footage">[], onDisk: (name: string) => boolean): Footage[] {
+  return campaigns.filter((c) => c.active).flatMap((c) => c.footage).filter((f) => !f.url && !onDisk(footageName(f)));
+}
+
 export function parseScenes(stderr: string): number[] {
   return [...stderr.matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1]));
 }

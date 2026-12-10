@@ -1,7 +1,7 @@
 // Clipping automation (Jarne, 6 Dec): the Brain picks a campaign, a moment nobody used yet, makes the clip, posts it on
 // clipzss without approval, and once a day sends Jarne one Telegram message with every new clip and a button to submit it.
 import { describe, expect, it } from "vitest";
-import { candidateWindows, clipDescription, clipLength, digestMessage, markLive, markSubmitted, overlaps, parseScenes, pickCampaign, postedToday, submitList, type Campaign, type PostedClip } from "../src/lib/clipping.js";
+import { candidateWindows, clipDescription, clipLength, digestMessage, footageName, markLive, missingFootage, markSubmitted, overlaps, parseScenes, pickCampaign, postedToday, submitList, type Campaign, type Footage, type PostedClip } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -152,5 +152,17 @@ describe("Instagram clips (9 Dec)", () => {
   it("are live with their Instagram link once published", () => {
     const [r] = submitList([ig({ liveAt: "2026-12-09T14:50:00Z", postedUrl: "https://www.instagram.com/reel/abc/" })], [camp("c1")], now);
     expect(r).toMatchObject({ state: "live", postedUrl: "https://www.instagram.com/reel/abc/", minutesLeft: 20 });
+  });
+});
+
+describe("footage to fetch by day (10 Dec: Drive refused the Marvel footage every night)", () => {
+  const camp = (id: string, active: boolean, footage: Footage[]) => ({ id, active, footage }) as unknown as Campaign;
+  it("lists the Drive files of active campaigns that are not on disk yet, never a stream or an inactive campaign", () => {
+    const list = [
+      camp("a", true, [{ id: "d1", name: "Trailer.mp4" }, { id: "d2", name: "Old.mov" }, { id: "tw", name: "Stream", url: "https://www.twitch.tv/videos/1" }]),
+      camp("b", false, [{ id: "d3", name: "x.mp4" }]),
+    ];
+    expect(footageName({ id: "d1", name: "Trailer.mp4" })).toBe("cr-d1.mp4");
+    expect(missingFootage(list, (n) => n === "cr-d2.mov").map((f) => f.id)).toEqual(["d1"]);
   });
 });

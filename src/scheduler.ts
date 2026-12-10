@@ -58,6 +58,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Instagram (9 Dec): its own clips, made at night and posted when Jarne taps Publish.
   // Jarne, 10 Dec: build a stock now (10-15 a day within two weeks): three tries an hour, capped by IG_CLIPS_PER_DAY.
   { cron: "26,41,56 1,2,3,4,5,6 * * *", agentId: "clipping", type: "clip_make_ig", label: "Elke nacht, 01:26-06:56 (voorraad Instagram)", staleAfterMin: 26 * 60 },
+  { cron: "5 8-22/2 * * *", agentId: "clipping", type: "clip_prefetch", label: "Overdag om de twee uur: ontbrekend clipmateriaal ophalen", staleAfterMin: 26 * 60 },
   { cron: "45 8 * * *", agentId: "clipping", type: "clip_scout", label: "Dagelijks om 08:45", staleAfterMin: 26 * 60 },
   // 8 Dec: campaigns pay only for viewers in the US, Canada, UK and north-west Europe; publish in the US afternoon.
   { cron: "31 18 * * *", agentId: "clipping", type: "clip_digest", label: "Dagelijks om 18:31 (middag in de VS)", staleAfterMin: 26 * 60 },

@@ -23,6 +23,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] Wandelingen bij elke overnachting (link naar Google Maps; Komoot/AllTrails hebben geen openbare link op coördinaten) — wacht op Jarnes akkoord
 - [ ] RoamGem sneller op gsm (bundel splitsen, lichtere foto's), /costs in alle talen
 - [ ] Games: 3 nieuwe per week; reactie CrazyGames op Gravity Toss verwerken in alle spellen; Poki/GameDistribution onderzoeken
+- [x] Clips: Marvel-materiaal kwam 's nachts nooit binnen (Drive-quota); de Brain haalt ontbrekend materiaal nu overdag op (10 dec). Trollheim en Sandbox: alle momenten gebruikt, nieuwe campagnes nodig
 - [ ] Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
 - [ ] YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
 - [ ] Crypto: wekelijkse vergelijking "welke signalen klopten" op de pagina Beleggen

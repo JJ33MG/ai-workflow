@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 // Clipping (Jarne, 6 Dec): every two hours in US daytime the Brain makes one clip for a Content Rewards campaign and posts
 // it on clipzss without approval (his exception for this channel only); once a day at 09:00 it sends him one Telegram
 // message with every new clip and a button to submit it. Every clip is a moment nobody used, in the campaign's own types.
@@ -18,6 +19,7 @@ import { transcribe } from "../lib/transcribe.js";
 import {
   type Campaign, type Footage, candidateWindows, clipDescription, clipLength, digestMessage, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
   type Segment, srtFor, talkWindows,
+  footageName, missingFootage,
 } from "../lib/clipping.js";
 import { notify } from "../lib/telegram.js";
 import { agentLogger } from "../lib/logger.js";
@@ -36,7 +38,7 @@ type Platform = "youtube" | "instagram";
 
 /** The footage file on our storage, downloaded once (waits up to 45 minutes for a big file or a stream). */
 async function footageFile(f: Footage): Promise<string> {
-  const name = `cr-${f.id.replace(/[^\w-]/g, "_")}${path.extname(f.name) || ".mp4"}`;
+  const name = footageName(f);
   const r = f.url ? await fetchStream(f.url, name, f.from ?? 0, f.to ?? 3600) : await fetchSource(`https://drive.google.com/file/d/${f.id}/view`, name);
   for (let i = 0; i < 270 && !(await stat(r.file).then(() => true, () => false)); i++) {
     const err = downloadError(r.file);
@@ -264,6 +266,13 @@ export const clippingAgent: AgentDefinition = {
   handlers: {
     clip_make: makeClip, clip_digest: digest,
     clip_make_ig: (p, ctx) => makeClip({ ...p, platform: "instagram" }, ctx),
+    // 10 Dec: Drive refused the Marvel footage every night (download quota); fetch missing footage by day instead.
+    clip_prefetch: async (_p, { log, taskId }) => {
+      const missing = missingFootage(await loadCampaigns(), (n) => existsSync(path.join(clipsDir(), n)));
+      for (const f of missing) await fetchSource(`https://drive.google.com/file/d/${f.id}/view`, footageName(f)).catch(() => undefined);
+      if (missing.length) await log.info(`Materiaal ophalen overdag: ${missing.length} bestand(en) gestart (${missing.map((f) => f.name).join(", ").slice(0, 300)})`, undefined, taskId);
+      return { started: missing.length };
+    },
     // 8 Dec: new Content Rewards campaigns that allow YouTube, once a day (public pages only; joining stays Jarne's click)
     clip_scout: async (_p, { log, taskId }) => {
       const r = await scoutTask({ get: getSetting, set: setSetting, notify: (t, b) => notify(t, b) });
@@ -274,6 +283,7 @@ export const clippingAgent: AgentDefinition = {
   taskInfo: {
     clip_make: "Elk uur tussen 01:00 en 06:00: één nieuwe clip maken voor een campagne en privé op clipzss zetten (hoogstens CLIP_POSTS_PER_DAY per dag); Jarne publiceert en dient ze in via Clips indienen",
     clip_make_ig: "Elke nacht 01:26-06:56: een clip voor Instagram (hoogstens IG_CLIPS_PER_DAY per dag, andere momenten dan YouTube); hij wacht op de server tot Jarne op Publiceren op Instagram tikt",
+    clip_prefetch: "Overdag om de twee uur (08:05-22:05): materiaal van Google Drive ophalen dat 's nachts niet binnenkwam (Drive-quota), zodat de nachtclips het klaar hebben",
     clip_scout: "Elke ochtend om 08:45: nieuwe campagnes op Content Rewards die YouTube toelaten (alleen openbare pagina's) naar Jarne op Telegram",
     clip_digest: "Elke dag om 18:31 (middag in de VS, de kijkers die betalen): hoeveel clips klaarstaan, met een knop naar Clips indienen",
   },
