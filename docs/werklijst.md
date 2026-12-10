@@ -6,7 +6,7 @@ geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, Roa
 pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (lancering RoamGem 17 dec)
-- [ ] Nieuwe homepage afwerken, screenshots naar Jarne (wacht daarna op akkoord)
+- [x] Nieuwe homepage live (10 dec)
 - [ ] Jaarprijs Plus naar €35 (Stripe nieuwe prijs, cadeaubon mee, "bespaar"-tekst in 6 talen)
 - [ ] Huurauto- en camperblok: keuze in de planner, blok op de trip-pagina, onderzoek prijs-API's (DiscoverCars, Rentalcars, Roadsurfer, Indie Campers)
 - [ ] Nieuwe trip-pagina (kaart groot, dag als tijdlijn, Trip pass bij de gems)
