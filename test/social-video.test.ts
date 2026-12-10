@@ -16,6 +16,8 @@ vi.mock("../src/lib/approvals.js", () => ({
   requestApproval: async () => ({ id: "ap1" }),
   registerApprovalExecutor: (k: string, fn: (p: Record<string, unknown>) => Promise<string>) => executors.set(k, fn),
 }));
+const sent: string[] = [];
+vi.mock("../src/lib/telegram.js", () => ({ notify: async (t: string) => { sent.push(t); } }));
 vi.mock("../src/lib/tasks.js", () => ({
   enqueue: async (agent: string, type: string, payload: Record<string, unknown>, opts?: { runAfter?: Date }) => { queued.push({ agent, type, payload, opts }); return {}; },
 }));
@@ -28,7 +30,7 @@ const VIDEO = "https://brain.example/files/videos/r5.mp4";
 const approved = { business: "routify", title: "RoamGem 3: Christmas markets", videoUrl: VIDEO, caption: "Six markets, one road trip. Coming soon: roamgem.com #roadtrip", platforms: ["instagram", "facebook", "youtube"], sound: "Mixkit 135" };
 const log = { info: async () => undefined, warn: async () => undefined, error: async () => undefined } as never;
 
-beforeEach(() => { settings.clear(); queued.length = 0; dryRun = false; vi.unstubAllGlobals(); });
+beforeEach(() => { settings.clear(); queued.length = 0; sent.length = 0; dryRun = false; vi.unstubAllGlobals(); });
 
 describe("each business posts on its own Page", () => {
   it("RoamGem videos go to the Page called RoamGem, never to the shop's Page", () => {
@@ -100,6 +102,31 @@ describe("Reels", () => {
     const r = await meta.postReelToFacebook(c, VIDEO, approved.caption);
     expect(r).toEqual({ id: "v77", url: "https://www.facebook.com/reel/v77" });
     expect(calls.map((x) => x.split(" ").slice(0, 2).join(" "))).toEqual(["POST graph.facebook.com", "POST rupload.facebook.com", "POST graph.facebook.com"]);
+  });
+});
+
+describe("Meta errors", () => {
+  const c = { pageId: "2", pageName: "RoamGem", pageToken: "t2", instagramId: "ig2", instagramUsername: "roam_gem" };
+
+  it("a missing-permission error is recognised, and carries Meta's code", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ error: { message: "Unsupported post request. Object with ID 'ig2' does not exist, cannot be loaded due to missing permissions, or does not support this operation.", code: 100, error_subcode: 33 } }, { status: 400 }));
+    const err = await meta.postReelToInstagram(c, VIDEO, "x", 0).catch((e: Error) => e);
+    expect(String(err)).toMatch(/code 100\/33/);
+    expect(meta.isMetaPermissionError(String(err))).toBe(true);
+    expect(meta.isMetaPermissionError("Instagram kon de video niet verwerken (ERROR)")).toBe(false);
+    expect(meta.isMetaPermissionError("Meta POST /x failed: 400 (#10) Application does not have permission for this action")).toBe(true);
+    expect(meta.isMetaPermissionError("Meta GET /x failed: 400 Error validating access token (code 190)")).toBe(true);
+  });
+
+  it("a Reel that is published counts as posted even when its permalink cannot be read (never posted twice)", async () => {
+    vi.stubGlobal("fetch", async (url: string) => {
+      const p = new URL(String(url)).pathname.replace(/^\/v[\d.]+/, "");
+      if (p === "/ig2/media") return Response.json({ id: "cont1" });
+      if (p === "/cont1") return Response.json({ status_code: "FINISHED" });
+      if (p === "/ig2/media_publish") return Response.json({ id: "media9" });
+      return Response.json({ error: { message: "temporarily unavailable", code: 2 } }, { status: 500 });
+    });
+    expect(await meta.postReelToInstagram(c, VIDEO, "x", 0)).toEqual({ id: "media9", url: "https://www.instagram.com/roam_gem/" });
   });
 });
 
@@ -176,23 +203,112 @@ describe("after Approve", () => {
     expect(queued).toHaveLength(1);
   });
 
-  it("one platform failing does not stop the others, and the task fails so it is retried for that one", async () => {
+  it("one platform failing does not stop the others; the failure is recorded, Jarne is told, and only that one is retried later", async () => {
     settings.set("video.approved", [{ ...approved, platforms: ["instagram", "facebook"], approvedAt: "x" }]);
     settings.set("meta.connection.routify", { pageId: "2", pageName: "RoamGem", pageToken: "t2", instagramId: "ig2", instagramUsername: "roam_gem" });
     const deps = {
-      instagram: async () => { throw new Error("Instagram could not process the video"); },
+      instagram: async () => { throw new Error("Instagram kon de video niet verwerken (ERROR)"); },
       facebook: async () => ({ id: "v1", url: "https://www.facebook.com/reel/v1" }),
       youtubeChannel: async () => null,
     };
-    await expect(social.publishVideoTask({ videoUrl: VIDEO }, { log }, deps)).rejects.toThrow(/instagram/);
-    expect((settings.get("video.approved") as { posted?: Record<string, string> }[])[0].posted).toEqual({ facebook: "https://www.facebook.com/reel/v1" });
+    const now = new Date("2026-12-09T11:15:00Z");
+    const r = await social.publishVideoTask({ videoUrl: VIDEO }, { log }, deps, now) as { failed: Record<string, string> };
+    expect(r.failed.instagram).toMatch(/verwerken/);
+    const kept = (settings.get("video.approved") as { posted?: Record<string, string>; failed?: Record<string, { error: string; tries: number }> }[])[0];
+    expect(kept.posted).toEqual({ facebook: "https://www.facebook.com/reel/v1" });
+    // visible in /api/videos/approved (and on the dashboard)
+    expect(kept.failed?.instagram).toMatchObject({ error: expect.stringMatching(/verwerken/), tries: 1 });
+    // a retry of just Instagram, later
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ type: "video_publish", payload: { videoUrl: VIDEO, only: ["instagram"] } });
+    expect(queued[0].opts!.runAfter!.getTime()).toBeGreaterThan(now.getTime() + 10 * 60_000);
+    // Jarne hears it on Telegram, with what did go online
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(/Instagram/);
+    expect(sent[0]).toMatch(/RoamGem 3/);
+    expect(sent[0]).toMatch(/facebook\.com\/reel\/v1/);
+
+    // the retry only touches Instagram; success clears the failure
+    let fbCalls = 0;
+    const ok = { ...deps, instagram: async () => ({ id: "m1", url: "https://www.instagram.com/reel/m1/" }), facebook: async () => { fbCalls++; return { id: "v2", url: "x" }; } };
+    await social.publishVideoTask({ videoUrl: VIDEO, only: ["instagram"] }, { log }, ok, now);
+    const after = (settings.get("video.approved") as { posted?: Record<string, string>; failed?: Record<string, unknown> }[])[0];
+    expect(after.posted?.instagram).toBe("https://www.instagram.com/reel/m1/");
+    expect(after.failed?.instagram).toBeUndefined();
+    expect(fbCalls).toBe(0);
   });
 
+  it("keeps retrying with growing pauses, tells Jarne once more when it gives up, and never piles up retries", async () => {
+    settings.set("video.approved", [{ ...approved, platforms: ["instagram"], approvedAt: "x" }]);
+    settings.set("meta.connection.routify", { pageId: "2", pageName: "RoamGem", pageToken: "t2", instagramId: "ig2", instagramUsername: "roam_gem" });
+    const deps = { instagram: async () => { throw new Error("boom"); }, facebook: async () => { throw new Error("no"); }, youtubeChannel: async () => null };
+    const now = new Date("2026-12-09T11:15:00Z");
+    for (let i = 0; i < social.MAX_TRIES; i++) await social.publishVideoTask({ videoUrl: VIDEO, only: ["instagram"] }, { log }, deps, now);
+    expect(queued).toHaveLength(social.MAX_TRIES - 1);
+    const delays = queued.map((q) => q.opts!.runAfter!.getTime() - now.getTime());
+    expect([...delays].sort((a, b) => a - b)).toEqual(delays);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatch(/opgegeven|niet meer/i);
+    const kept = (settings.get("video.approved") as { failed?: Record<string, { tries: number; gaveUp?: boolean }> }[])[0];
+    expect(kept.failed?.instagram).toMatchObject({ tries: social.MAX_TRIES, gaveUp: true });
+  });
+
+  it("a Meta permission error says to link the Page again, and linking it again retries what failed", async () => {
+    settings.set("video.approved", [{ ...approved, platforms: ["instagram", "facebook"], approvedAt: "x", posted: { facebook: "https://www.facebook.com/reel/v1" } }]);
+    settings.set("meta.connection.routify", { pageId: "2", pageName: "RoamGem", pageToken: "t2", instagramId: "ig2", instagramUsername: "roam_gem" });
+    const err = "Meta POST /ig2/media failed: 400 Unsupported post request. Object with ID 'ig2' does not exist, cannot be loaded due to missing permissions, or does not support this operation.";
+    const deps = { instagram: async () => { throw new Error(err); }, facebook: async () => { throw new Error("no"); }, youtubeChannel: async () => null };
+    await social.publishVideoTask({ videoUrl: VIDEO }, { log }, deps);
+    expect(sent[0]).toMatch(/opnieuw koppelen/i);
+    expect(sent[0]).toMatch(/RoamGem/);
+    queued.length = 0;
+    const n = await social.retryFailedAfterReconnect("routify");
+    expect(n).toBe(1);
+    expect(queued[0]).toMatchObject({ type: "video_publish", payload: { videoUrl: VIDEO, only: ["instagram"] } });
+    // another business's reconnect retries nothing of RoamGem
+    queued.length = 0;
+    expect(await social.retryFailedAfterReconnect("etsy-pod")).toBe(0);
+  });
+});
+
+describe("retrying one platform by hand (admin endpoint / dashboard button)", () => {
+  const base = { ...approved, platforms: ["instagram", "facebook", "youtube"], approvedAt: "x", posted: { facebook: "https://www.facebook.com/reel/v1", youtube: "queued" } };
+
+  it("queues only that platform for an approved video that is not on it yet", async () => {
+    settings.set("video.approved", [{ ...base, failed: { instagram: { error: "boom", at: "x", tries: 3, gaveUp: true } } }]);
+    const msg = await social.retryPlatform(VIDEO, "instagram");
+    expect(msg).toMatch(/Instagram/);
+    expect(queued).toEqual([expect.objectContaining({ type: "video_publish", payload: { videoUrl: VIDEO, only: ["instagram"] } })]);
+    // the counter starts again so the automatic retries work after it
+    const kept = (settings.get("video.approved") as { failed?: Record<string, { tries: number; gaveUp?: boolean }> }[])[0];
+    expect(kept.failed?.instagram).toMatchObject({ tries: 0, gaveUp: false });
+  });
+
+  it("refuses what was never approved, a platform that was not approved for it, or one it is already on", async () => {
+    settings.set("video.approved", [base]);
+    await expect(social.retryPlatform("https://brain.example/files/videos/other.mp4", "instagram")).rejects.toThrow(/goedgekeurd/);
+    await expect(social.retryPlatform(VIDEO, "tiktok")).rejects.toThrow(/platform/);
+    await expect(social.retryPlatform(VIDEO, "facebook")).rejects.toThrow(/al online/);
+    settings.set("video.approved", [{ ...base, platforms: ["facebook"] }]);
+    await expect(social.retryPlatform(VIDEO, "instagram")).rejects.toThrow(/platform/);
+    expect(queued).toHaveLength(0);
+  });
+
+  it("DRY_RUN queues nothing", async () => {
+    dryRun = true;
+    settings.set("video.approved", [base]);
+    expect(await social.retryPlatform(VIDEO, "instagram")).toMatch(/DRY_RUN/);
+    expect(queued).toHaveLength(0);
+  });
+});
+
+describe("after Approve (continued)", () => {
   it("never posts to the shop's Page when RoamGem's Page is not linked", async () => {
     settings.set("video.approved", [{ ...approved, platforms: ["instagram"], approvedAt: "x" }]);
     settings.set("meta.connection", { pageId: "1", pageName: "All You Can Wish", pageToken: "t1", instagramId: "ig1", instagramUsername: "allyoucanwish" });
     const deps = { instagram: async () => { throw new Error("must not post"); }, facebook: async () => { throw new Error("must not post"); }, youtubeChannel: async () => null };
-    await expect(social.publishVideoTask({ videoUrl: VIDEO }, { log }, deps)).rejects.toThrow(/RoamGem.*niet gekoppeld|koppel/i);
+    const r = await social.publishVideoTask({ videoUrl: VIDEO }, { log }, deps) as { failed: Record<string, string> };
+    expect(r.failed.instagram).toMatch(/RoamGem.*niet gekoppeld|koppel/i);
   });
 
   it("DRY_RUN posts nothing", async () => {

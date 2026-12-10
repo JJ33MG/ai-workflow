@@ -5,12 +5,20 @@
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
-import { metaConnectionFor, pageNameFor, postReelToFacebook, postReelToInstagram, type MetaConnection, type Posted } from "../integrations/meta.js";
+import { isMetaPermissionError, metaConnectionFor, pageNameFor, postReelToFacebook, postReelToInstagram, type MetaConnection, type Posted } from "../integrations/meta.js";
 import { enqueue } from "./tasks.js";
+import { notify } from "./telegram.js";
 import { APPROVED_KEY, setUploadKit, videoLibrary, type ApprovedVideo } from "./videoPosts.js";
 export { nextFreeSlot, nextPostSlot } from "./postSlot.js";
 
-type Kept = ApprovedVideo & { posted?: Record<string, string> };
+/** A platform that did not work yet (10 Dec): shown in /api/videos/approved and on the dashboard's Video's page. */
+export interface PlatformFailure { error: string; at: string; tries: number; gaveUp?: boolean }
+type Kept = ApprovedVideo & { posted?: Record<string, string>; failed?: Record<string, PlatformFailure> };
+const NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube" };
+const RETRYABLE = ["instagram", "facebook", "youtube"];
+/** Tries per platform before the Brain stops on its own; the pauses between them grow. */
+export const MAX_TRIES = 5;
+const RETRY_AFTER_MIN = [30, 120, 360, 720];
 export interface PublishDeps {
   instagram: (c: MetaConnection, videoUrl: string, caption: string) => Promise<Posted>;
   facebook: (c: MetaConnection, videoUrl: string, caption: string) => Promise<Posted>;
@@ -33,18 +41,22 @@ export function shortKit(caption: string) {
   return { ytTitle: title, ytDescription: caption, ytTags: tags };
 }
 
-export async function publishVideoTask(payload: Record<string, unknown>, { log, taskId }: TaskContext, deps: PublishDeps = realDeps) {
+export async function publishVideoTask(payload: Record<string, unknown>, { log, taskId }: TaskContext, deps: PublishDeps = realDeps, now = new Date()) {
   const videoUrl = String(payload.videoUrl ?? "");
+  // A retry of one platform (10 Dec) carries `only`; the first run tries every approved platform.
+  const only = Array.isArray(payload.only) ? (payload.only as unknown[]).map(String) : null;
   if (config.dryRun) return { skipped: "DRY_RUN: niets geplaatst" };
   const list = (await getSetting<Kept[]>(APPROVED_KEY)) ?? [];
   const v = list.find((x) => x.videoUrl === videoUrl);
   if (!v) return { skipped: "niet goedgekeurd" };
   v.posted ??= {};
+  v.failed ??= {};
   const save = () => setSetting(APPROVED_KEY, list);
   const done: string[] = [];
-  const errors: string[] = [];
+  const failed: Record<string, string> = {};
   for (const platform of v.platforms) {
-    if (v.posted[platform]) { done.push(platform); continue; }
+    if (only && !only.includes(platform)) continue;
+    if (v.posted[platform]) { done.push(platform); delete v.failed[platform]; continue; }
     try {
       if (platform === "instagram" || platform === "facebook") {
         const c = await metaConnectionFor(v.business);
@@ -61,15 +73,78 @@ export async function publishVideoTask(payload: Record<string, unknown>, { log, 
       } else {
         continue;  // TikTok: no account yet; Jarne posts it himself
       }
+      delete v.failed[platform];
       await save();
       done.push(platform);
     } catch (err) {
-      errors.push(`${platform}: ${(err as Error).message}`);
+      const message = (err as Error).message;
+      const tries = (v.failed[platform]?.tries ?? 0) + 1;
+      v.failed[platform] = { error: message.slice(0, 500), at: now.toISOString(), tries, gaveUp: tries >= MAX_TRIES };
+      failed[platform] = message;
     }
   }
+  if (!Object.keys(v.failed).length) delete v.failed;
   await save();
-  await log.info(`Video "${v.title}" geplaatst op ${done.join(", ") || "niets"}${errors.length ? `; mislukt: ${errors.join("; ")}` : ""}`, { posted: v.posted }, taskId);
-  // A failure makes the task retry; what is already online is skipped then.
-  if (errors.length) throw new Error(`Niet alles geplaatst: ${errors.join("; ")}`);
-  return { done, posted: v.posted };
+  const errors = Object.entries(failed).map(([p, e]) => `${p}: ${e}`);
+  await log[errors.length ? "warn" : "info"](`Video "${v.title}" geplaatst op ${done.join(", ") || "niets"}${errors.length ? `; mislukt: ${errors.join("; ")}` : ""}`, { posted: v.posted, failed: v.failed }, taskId);
+  if (errors.length) {
+    // 10 Dec: no silent stop after three quick retries. The failed platforms alone are tried again with growing pauses,
+    // the failure stays on the video (dashboard), and Jarne hears it on Telegram the first time and when the Brain stops.
+    const again = Object.keys(failed).filter((p) => !v.failed![p].gaveUp);
+    if (again.length) {
+      const tries = Math.max(...again.map((p) => v.failed![p].tries));
+      const pause = RETRY_AFTER_MIN[Math.min(tries - 1, RETRY_AFTER_MIN.length - 1)] * 60_000;
+      await enqueue("marketing", "video_publish", { videoUrl, only: again }, { runAfter: new Date(now.getTime() + pause), maxAttempts: 1 });
+    }
+    const tell = Object.keys(failed).filter((p) => v.failed![p].tries === 1 || v.failed![p].gaveUp);
+    if (tell.length) await notify(failureText(v, tell)).catch(() => undefined);
+  }
+  return { done, posted: v.posted, ...(errors.length ? { failed } : {}) };
+}
+
+function failureText(v: Kept, platforms: string[]): string {
+  const page = pageNameFor(v.business);
+  const online = Object.entries(v.posted ?? {}).filter(([, u]) => u !== "queued").map(([p, u]) => `${NAME[p] ?? p}: ${u}`);
+  const lines = platforms.map((p) => {
+    const f = v.failed![p];
+    const next = f.gaveUp ? `De Brain heeft het na ${f.tries} pogingen opgegeven en probeert niet meer vanzelf.` : "De Brain probeert het later vanzelf opnieuw.";
+    const fix = isMetaPermissionError(f.error)
+      ? ` Meta geeft de Brain geen toegang meer tot ${p === "instagram" ? "het Instagram-account" : "de pagina"} van ${page}: ${page} opnieuw koppelen (dashboard, Video's, knop "${page} opnieuw koppelen", en vink daar de Instagram-account aan). Na het koppelen gaat hij vanzelf alsnog online.`
+      : "";
+    return `• ${NAME[p] ?? p}: ${f.error}\n  ${next}${fix}`;
+  });
+  return `⚠️ Video "${v.title}" staat nog niet overal online.\n${lines.join("\n")}` +
+    (online.length ? `\n\nWel online:\n${online.join("\n")}` : "") +
+    `\n\nDashboard (Video's, Goedgekeurde video's): ${config.publicUrl.replace(/\/$/, "")}/`;
+}
+
+/** The dashboard button and admin endpoint (10 Dec): try one platform again for a video Jarne already approved. */
+export async function retryPlatform(videoUrl: string, platform: string): Promise<string> {
+  const list = (await getSetting<Kept[]>(APPROVED_KEY)) ?? [];
+  const v = list.find((x) => x.videoUrl === videoUrl);
+  if (!v) throw new Error("Deze video is niet goedgekeurd; alleen goedgekeurde video's gaan online.");
+  if (!RETRYABLE.includes(platform) || !v.platforms.includes(platform)) throw new Error(`Dit platform is niet goedgekeurd voor deze video (wel: ${v.platforms.join(", ")}).`);
+  if (v.posted?.[platform]) throw new Error(`Staat al online op ${NAME[platform]}: ${v.posted[platform]}`);
+  if (config.dryRun) return "DRY_RUN: niets ingepland of geplaatst.";
+  if (v.failed?.[platform]) v.failed[platform] = { ...v.failed[platform], tries: 0, gaveUp: false };
+  await setSetting(APPROVED_KEY, list);
+  await enqueue("marketing", "video_publish", { videoUrl, only: [platform] }, { maxAttempts: 1 });
+  return `"${v.title}" gaat binnen een minuut opnieuw naar ${NAME[platform]}.`;
+}
+
+/** After a business links its Page again, what failed on Instagram or Facebook for it is tried again right away. */
+export async function retryFailedAfterReconnect(business: string): Promise<number> {
+  const norm = (b: string) => (b === "roadgem" ? "routify" : b);
+  const list = (await getSetting<Kept[]>(APPROVED_KEY)) ?? [];
+  let n = 0;
+  for (const v of list) {
+    if (norm(v.business) !== norm(business)) continue;
+    const again = ["instagram", "facebook"].filter((p) => v.failed?.[p] && !v.posted?.[p]);
+    if (!again.length) continue;
+    for (const p of again) v.failed![p] = { ...v.failed![p], tries: 0, gaveUp: false };
+    await enqueue("marketing", "video_publish", { videoUrl: v.videoUrl, only: again }, { maxAttempts: 1 });
+    n++;
+  }
+  if (n) await setSetting(APPROVED_KEY, list);
+  return n;
 }

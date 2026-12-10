@@ -152,6 +152,57 @@ async function youtubePanel() {
   }
 }
 
+// Approved videos and where they went online (10 Dec): a platform that failed shows its error and a button to try it
+// again. Only videos Jarne already approved are listed, so the button posts nothing he did not approve.
+const PLATFORM = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", tiktok: "TikTok" };
+const PERMISSION = /missing permissions|does not have permission|\(#(10|200|190)\)|code (10|190|200)\b|code 100\/33\b|access token|OAuthException/i;
+
+function platformRow(v, p) {
+  const posted = v.posted?.[p];
+  const failed = v.failed?.[p];
+  if (posted) return h("li", {}, `${PLATFORM[p] ?? p}: `, posted === "queued" ? "in de wachtrij" : h("a", { href: posted, target: "_blank", rel: "noopener" }, "online ↗"));
+  if (p === "tiktok") return h("li", { class: "muted" }, "TikTok: post je zelf");
+  if (!failed) return h("li", { class: "muted" }, `${PLATFORM[p] ?? p}: nog niet`);
+  const retry = h("button", { class: "btn btn-sm btn-primary", onclick: async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try { note(b, (await api("/api/videos/retry", { method: "POST", body: JSON.stringify({ videoUrl: v.videoUrl, platform: p }) })).message); }
+    catch (err) { b.disabled = false; note(b, err.message); }
+  } }, `Opnieuw naar ${PLATFORM[p] ?? p}`);
+  const page = BUSINESS[v.business] ?? v.business;
+  const relink = PERMISSION.test(failed.error) ? h("button", { class: "btn btn-sm", onclick: async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try {
+      const { url } = await api(`/api/meta/connect?business=${encodeURIComponent(v.business)}`);
+      const link = h("a", { class: "btn btn-sm btn-primary", href: url, target: "_blank", rel: "noopener" }, "Open Facebook ↗");
+      b.replaceWith(link);
+      note(link, `Log in, kies de pagina ${page} en vink de Instagram-account aan. Daarna gaat de video vanzelf alsnog online.`);
+    } catch (err) { b.disabled = false; note(b, err.message); }
+  } }, `${page} opnieuw koppelen`) : null;
+  return h("li", {},
+    h("span", { class: "error-text" }, `${PLATFORM[p] ?? p}: mislukt`),
+    h("span", { class: "muted" }, ` (${failed.tries}× geprobeerd, laatst ${ago(failed.at)}${failed.gaveUp ? ", gestopt" : ", probeert later opnieuw"}): ${failed.error}`),
+    h("div", { class: "vid-actions" }, retry, relink));
+}
+
+async function approvedPanel() {
+  try {
+    const list = (await api("/api/videos/approved")).slice().reverse().slice(0, 12);
+    if (!list.length) return null;
+    const failing = list.filter((v) => v.failed && Object.keys(v.failed).length).length;
+    return h("div", { class: "panel" },
+      h("h2", {}, "Goedgekeurde video's"),
+      h("p", { class: "muted" }, failing ? `${failing} video('s) staan nog niet overal online.` : "Alles wat goedgekeurd is, staat online of is ingepland."),
+      ...list.map((v) => h("div", { class: "vid-meta" },
+        h("strong", {}, v.title),
+        h("p", { class: "muted" }, v.plannedAt ? `Ingepland ${new Date(v.plannedAt).toLocaleString("nl-BE")}` : `Goedgekeurd ${ago(v.approvedAt)}`),
+        h("ul", {}, v.platforms.map((p) => platformRow(v, p))))));
+  } catch {
+    return null;
+  }
+}
+
 export async function renderVideos(force = false) {
   if (!$("videos-body")) return;
   if (!force && Date.now() - loaded < 60_000) return;
@@ -161,7 +212,7 @@ export async function renderVideos(force = false) {
     if (!list.length) return fill("videos-body", empty("Nog geen video's bewaard."));
     const groups = new Map();
     for (const v of list) groups.set(v.business, [...(groups.get(v.business) ?? []), v]);
-    fill("videos-body", await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
+    fill("videos-body", await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
       h("div", { class: "panel" }, h("h2", {}, `${BUSINESS[biz] ?? biz} (${vids.length})`), h("div", { class: "vid-grid" }, vids.map(card)))));
   } catch (e) {
     fill("videos-body", empty(`Kon de video's niet laden: ${e.message}`));

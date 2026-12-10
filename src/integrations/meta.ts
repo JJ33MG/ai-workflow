@@ -70,9 +70,21 @@ async function call<T>(method: "GET" | "POST", path: string, params: Record<stri
           headers: { "content-type": "application/x-www-form-urlencoded" },
           body: query,
         });
-  const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } };
-  if (!res.ok || json.error) throw new Error(`Meta ${method} ${path} failed: ${res.status} ${json.error?.message ?? ""}`);
+  const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number; error_subcode?: number } };
+  if (!res.ok || json.error) {
+    const e = json.error;
+    const code = e?.code != null ? ` (code ${e.code}${e.error_subcode != null ? `/${e.error_subcode}` : ""})` : "";
+    throw new Error(`Meta ${method} ${path} failed: ${res.status} ${e?.message ?? ""}${code}`);
+  }
   return json;
+}
+
+/**
+ * Meta no longer lets this Page token act on the account (9 Dec: RoamGem's Instagram answered "does not exist, cannot be
+ * loaded due to missing permissions" while Facebook still worked). Retrying does not help; linking the Page again does.
+ */
+export function isMetaPermissionError(message: string): boolean {
+  return /missing permissions|does not have permission|\(#(10|200|190)\)|code (10|190|200)\b|code 100\/33\b|access token|OAuthException|session has been invalidated/i.test(message);
 }
 
 interface PageInfo {
@@ -91,7 +103,7 @@ export function pickPage(pages: PageInfo[], wanted = config.meta.pageId, shopNam
   return onlyPageOk && pages.length === 1 ? pages[0] : null;
 }
 
-export async function handleCallback(code: string, state: string): Promise<MetaConnection> {
+export async function handleCallback(code: string, state: string): Promise<MetaConnection & { business: string }> {
   const stored = (await getSetting<{ state: string; business?: string }[] | { state: string; business?: string }>(PENDING_KEY)) ?? [];
   const all = Array.isArray(stored) ? stored : [stored];
   const pending = all.find((p) => p.state === state);
@@ -132,7 +144,7 @@ export async function handleCallback(code: string, state: string): Promise<MetaC
   const connection: MetaConnection = { pageId: page.id, pageName: page.name, pageToken: page.access_token, instagramId, instagramUsername };
   await setSetting(connectionKey(business), connection);
   await setSetting(PENDING_KEY, all.filter((p) => p.state !== state));
-  return connection;
+  return { ...connection, business };
 }
 
 /** A photo post on the Facebook Page; the link in the text is clickable there. */
@@ -189,8 +201,10 @@ export async function postReelToInstagram(c: MetaConnection, videoUrl: string, c
   }
   if (!done) throw new Error("Instagram was na tien minuten nog niet klaar met de video");
   const published = await call<{ id: string }>("POST", `/${c.instagramId}/media_publish`, { creation_id: container.id, access_token: c.pageToken });
-  const { permalink } = await call<{ permalink?: string }>("GET", `/${published.id}`, { fields: "permalink", access_token: c.pageToken });
-  return { id: published.id, url: permalink ?? `https://www.instagram.com/${c.instagramUsername ?? ""}` };
+  // Published is online: a failing permalink lookup must not make the caller post it a second time.
+  const permalink = await call<{ permalink?: string }>("GET", `/${published.id}`, { fields: "permalink", access_token: c.pageToken })
+    .then((r) => r.permalink).catch(() => undefined);
+  return { id: published.id, url: permalink ?? `https://www.instagram.com/${c.instagramUsername ? `${c.instagramUsername}/` : ""}` };
 }
 
 /** A Facebook Reel on the Page: start, let Meta fetch the file from its address, then publish with the text. */

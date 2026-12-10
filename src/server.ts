@@ -41,6 +41,7 @@ import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
 import { approvedVideos, dropVideo, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
+import { retryFailedAfterReconnect, retryPlatform } from "./lib/socialVideo.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
@@ -656,6 +657,18 @@ app.delete("/api/videos/library", requireAdmin, async (req, res) => {
 app.get("/api/videos/approved", requireAdmin, async (_req, res) => {
   res.json(await approvedVideos());
 });
+// 10 Dec: post an approved video again to one platform it is not on yet (e.g. Instagram after a Meta error).
+// Only videos Jarne approved, only platforms approved for them; DRY_RUN queues nothing.
+app.post("/api/videos/retry", requireAdmin, async (req, res) => {
+  const b = req.body as { videoUrl?: string; platform?: string };
+  try {
+    const message = await retryPlatform(String(b.videoUrl ?? ""), String(b.platform ?? ""));
+    await agentLogger("marketing").info(`Opnieuw plaatsen gevraagd: ${message}`);
+    res.json({ message });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
 
 app.post("/api/marketing/campaigns", requireAdmin, async (req, res) => {
   const b = req.body as { businessId?: string; name?: string; direction?: string; from?: string; until?: string };
@@ -935,6 +948,9 @@ app.get("/auth/meta/callback", async (req, res) => {
     await agentLogger("marketing").info(`Meta gekoppeld: ${what}`);
     // Only the shop's own Page starts the shop's product posts.
     if (c.pageName === meta.pageNameFor("etsy-pod")) await enqueue("marketing", "meta_posts");
+    // 10 Dec: approved Reels that failed on Instagram/Facebook for this business go out now that Meta allows it again.
+    const retried = await retryFailedAfterReconnect(c.business);
+    if (retried) await agentLogger("marketing").info(`${retried} goedgekeurde video('s) van ${c.pageName} opnieuw ingepland voor Instagram/Facebook na het koppelen`);
     res.send(`Connected: ${what}. You can close this tab.`);
   } catch (err) {
     res.status(400).send(`Instagram/Facebook connection failed: ${(err as Error).message}`);
