@@ -11,8 +11,9 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] Huurauto- en camperblok: keuze in de planner, blok op de trip-pagina, onderzoek prijs-API's (DiscoverCars, Rentalcars, Roadsurfer, Indie Campers)
 - [ ] Nieuwe trip-pagina (kaart groot, dag als tijdlijn, Trip pass bij de gems)
 - [ ] Kostenpagina's per route en voertuig, NL en DE eerst
-- [ ] Testers-uitnodiging + feedbackformulier; lanceringsposts; lijst van plekken om te delen
-- [ ] TikTok- en Meta-pixel: stappen voor Jarne uitzoeken (volledig, met links)
+- [x] Lanceringskit klaar: docs/roamgem-launch/ (testers, posts, 32 plekken, pixels)
+- [x] Pixel-stappen uitgezocht (docs/roamgem-launch/pixels.md); Dockerfile geeft pixel-ID's nu door
+- [ ] TikTok-pixel in de code (loader achter cookie-toestemming, events, privacy/cookie-tekst in 6 talen) — na het huurautoblok
 - [x] Instagram-reels: oorzaak gevonden (Meta trok het recht om op RoamGems Instagram te posten in, nacht 8-9 dec); fix + retry-knop gebouwd. Na deploy: Jarne koppelt RoamGem opnieuw (Video's → RoamGem opnieuw koppelen), daarna gaan de 2 reels vanzelf alsnog
 
 ## Daarna
