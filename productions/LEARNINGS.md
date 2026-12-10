@@ -77,6 +77,12 @@ From a video on the new rules for faceless channels. How they apply here:
   on 5-6 Dec reached 116-727. Their first lines follow the rules, so the likely difference is the volume: four Black Box
   Shorts in one day compete with each other. A hint (analytics lag 1-2 days, check again on 11 Dec): spread Shorts,
   at most one or two per day per channel. Long KLM 867 (8:25): 8 views in its first day.
+- 10 Dec 22:20 (stats read 21:18 UTC): confirmed. The 9 Dec Shorts are still at 1 view each after 24-36 hours, and the
+  three 10 Dec Shorts (10:00, 13:30, 17:00 UTC) sit at 0. Every Black Box Short since 8 Dec opens on engines ("Both
+  engines...", "All four engines..."), so YouTube may also be reading the channel as repetitive. Same pattern on clipzss:
+  the first Trollheim clips (6-7 Dec) reached 120-220 views, the many posted since 0-14. RoamGem's 2 a day with
+  different questions keeps 79-280. Advice: Black Box 1 Short a day (keep 4 a day in stock), and vary the hook away from
+  engines (fire, weather, a crew decision, a passenger).
 
 ## The Sticks
 
