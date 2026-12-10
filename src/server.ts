@@ -23,7 +23,7 @@ import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
 import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadBacktest, loadSnapshots } from "./agents/investCrypto.js";
-import { watchlist } from "./lib/cryptoReport.js";
+import { signalCheck, watchlist } from "./lib/cryptoReport.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
@@ -539,6 +539,7 @@ app.get("/api/invest/crypto", requireAdmin, async (_req, res) => {
     latest: history.at(-1) ?? null,
     history: history.map((s) => ({ day: s.day, top5: s.top5, portfolioEur: s.portfolio?.totalEur ?? null, scores: Object.fromEntries(s.coins.map((c) => [c.product, c.score])) })),
     watchlist: watchlist(history, 1),
+    signalCheck: signalCheck(history, 7),
     backtest: await loadBacktest(),
   });
 });

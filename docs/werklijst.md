@@ -27,7 +27,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] Clips: Marvel-materiaal kwam 's nachts nooit binnen (Drive-quota); de Brain haalt ontbrekend materiaal nu overdag op (10 dec). Trollheim en Sandbox: alle momenten gebruikt, nieuwe campagnes nodig
 - [ ] Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
 - [ ] YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
-- [ ] Crypto: wekelijkse vergelijking "welke signalen klopten" op de pagina Beleggen
+- [x] Crypto: "welke signalen klopten" op de pagina Beleggen: de top 5 van elk rapport een week later tegen BTC (11 dec; eerste uitslag 17 dec)
 - [ ] Brain: elke week kosten vs. opbrengst per bedrijf, stoppen wat niets oplevert
 
 ## Wacht op Jarne

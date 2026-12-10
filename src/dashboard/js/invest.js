@@ -158,6 +158,14 @@ function cryptoMarketBlock() {
         ? table(["Munt", "Dagen op rij in top 5", "Sinds", "Koers toen", "Nu", "Verschil"], c.watchlist.map((w) => tr([w.base, String(w.days), w.sinceDay, px(w.closeAtEntry), px(w.close), pc(w.changeSince)])))
         : empty("Nog niets: de volglijst groeit met elke dag."),
       h("p", { class: "muted" }, `${c.history.length} dag(en) bewaard. Na een paar weken zie je hier welke munten sterk blijven en wat dat opleverde.`),
+      h("h3", {}, "Welke signalen klopten: de top 5 een week later, tegen gewoon BTC houden"),
+      c.signalCheck && c.signalCheck.total
+        ? h("div", {},
+            h("p", {}, `${c.signalCheck.hits} van de ${c.signalCheck.total} keer deed de top 5 het beter dan bitcoin; gemiddeld ${pc(c.signalCheck.avgEdge)} t.o.v. BTC per week.`),
+            table(["Rapport", "Top 5", "Top 5 na een week", "BTC na een week", "Beter dan BTC?"], c.signalCheck.checks.slice(-10).reverse().map((x) => tr([
+              x.day, x.top5.map((p) => p.split("-")[0]).join(", "), pc(x.top5Ret), pc(x.btcRet), x.beat ? "ja" : "nee",
+            ]))))
+        : empty(`Nog geen uitslag: de eerste komt op ${c.signalCheck?.firstResultDay ?? "een week na het eerste rapport"}.`),
       h("h3", {}, "Backtest: eenvoudige regels tegen gewoon BTC houden"),
       c.backtest
         ? h("div", {},

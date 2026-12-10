@@ -43,6 +43,35 @@ export function streaks(history: Snapshot[]): Streak[] {
 /** The watchlist: coins that held a top-5 score for at least minDays reports in a row, longest first. */
 export const watchlist = (history: Snapshot[], minDays = 3) => streaks(history).filter((s) => s.days >= minDays).sort((a, b) => b.days - a.days);
 
+export interface SignalCheck { day: string; laterDay: string; top5: string[]; top5Ret: number; btcRet: number; beat: boolean }
+
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Which signals were right (10 Dec): each report's top 5 (equal parts) against holding bitcoin, from that report's closes
+ * to the first report at least `horizon` days later. history: oldest first. Never advice; a scorecard of past picks.
+ */
+export function signalCheck(history: Snapshot[], horizon = 7) {
+  const checks: SignalCheck[] = [];
+  for (const s of history) {
+    const later = history.find((x) => x.day >= addDays(s.day, horizon));
+    if (!later) continue;
+    const move = (p: string) => {
+      const a = s.coins.find((c) => c.product === p)?.close;
+      const b = later.coins.find((c) => c.product === p)?.close;
+      return a && b ? b / a - 1 : null;
+    };
+    const rets = s.top5.map(move).filter((r): r is number => r != null);
+    const btc = move("BTC-EUR");
+    if (!rets.length || btc == null) continue;
+    const top5Ret = rets.reduce((a, b) => a + b, 0) / rets.length;
+    checks.push({ day: s.day, laterDay: later.day, top5: s.top5, top5Ret, btcRet: btc, beat: top5Ret > btc });
+  }
+  const hits = checks.filter((c) => c.beat).length;
+  const avgEdge = checks.length ? checks.reduce((a, c) => a + c.top5Ret - c.btcRet, 0) / checks.length : null;
+  return { horizon, checks, hits, total: checks.length, avgEdge, firstResultDay: history.length ? addDays(history[0].day, horizon) : null };
+}
+
 // --- Formatting (Dutch, short lines for a phone) ---------------------------------------------------------------------
 
 const nf = (n: number, d = 0) => n.toLocaleString("nl-BE", { minimumFractionDigits: d, maximumFractionDigits: d });
