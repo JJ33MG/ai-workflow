@@ -22,6 +22,8 @@ COPY tsconfig.json ./
 COPY src ./src
 # The browser games (9 Dec): playable and downloadable from the dashboard's Games page.
 COPY productions/games ./productions/games
+# Claude's backlog and the launch kit, shown on the dashboard's Werklijst page (10 Dec).
+COPY docs ./docs
 
 ENV NODE_ENV=production
 # exec makes node itself the main process, so Railway's stop signal (SIGTERM) reaches the

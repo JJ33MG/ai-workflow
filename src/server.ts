@@ -5,6 +5,7 @@ import { transcribe } from "./lib/transcribe.js";
 import { type Campaign, loadCampaigns, loadPosted, markLive, markSubmitted, saveCampaigns, savePosted, submitList } from "./lib/clipping.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { collectBriefingData, formatBriefing } from "./agents/ceo.js";
@@ -28,6 +29,7 @@ import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, reque
 import { db, getSetting, setSetting } from "./db.js";
 import { coinbasePortfolio } from "./integrations/coinbase.js";
 import { gamesOverview } from "./lib/games.js";
+import { DOCS, docPath } from "./lib/docsPage.js";
 import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
@@ -516,6 +518,12 @@ app.get("/api/invest/coinbase", requireAdmin, async (_req, res) => {
   } catch (err) {
     res.json({ linked: true, error: (err as Error).message });
   }
+});
+app.get("/api/docs", requireAdmin, (_req, res) => { res.json(DOCS.map(({ id, title }) => ({ id, title }))); });
+app.get("/api/docs/:id", requireAdmin, async (req, res) => {
+  const file = docPath(path.resolve("."), String(req.params.id));
+  if (!file) { res.status(404).json({ error: "onbekend document" }); return; }
+  try { res.json({ text: await readFile(file, "utf8") }); } catch { res.status(404).json({ error: "niet gevonden" }); }
 });
 app.get("/api/games", requireAdmin, async (_req, res) => {
   try {

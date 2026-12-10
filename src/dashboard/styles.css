@@ -2278,3 +2278,7 @@ h1 {
 }
 
 .game-submit { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; max-height: 420px; overflow: auto; background: var(--surface-2); padding: 12px; border-radius: 8px; }
+
+.doc-text { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.doc-gap { height: 8px; }
+.doc-done { color: var(--muted); }

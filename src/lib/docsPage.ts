@@ -1,0 +1,16 @@
+// The "Werklijst" page (Jarne, 10 Dec: everything built shows in the dashboard): Claude's backlog and the RoamGem
+// launch kit, read from the repository's docs folder. Only these files, never a path from the request.
+import path from "node:path";
+
+export const DOCS = [
+  { id: "werklijst", title: "Werklijst van Claude", file: "docs/werklijst.md" },
+  { id: "testers", title: "RoamGem: testers uitnodigen", file: "docs/roamgem-launch/testers.md" },
+  { id: "launch-posts", title: "RoamGem: posts voor de lancering", file: "docs/roamgem-launch/launch-posts.md" },
+  { id: "where-to-share", title: "RoamGem: waar delen", file: "docs/roamgem-launch/where-to-share.md" },
+  { id: "pixels", title: "RoamGem: TikTok- en Meta-pixel", file: "docs/roamgem-launch/pixels.md" },
+] as const;
+
+export function docPath(root: string, id: string): string | null {
+  const d = DOCS.find((x) => x.id === id);
+  return d ? path.join(root, d.file) : null;
+}
