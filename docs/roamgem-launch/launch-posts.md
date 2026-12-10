@@ -167,7 +167,7 @@ Algemene Reddit-regels die altijd gelden: een account met echte geschiedenis (ge
 Product Hunt-lancering: **niet** tijdens de soft launch; beter in januari, op een dinsdag–donderdag vanaf 00:01 Pacific (09:01 Praag), als de testersfeedback verwerkt is. Tekst staat alvast klaar.
 
 - **Name:** RoamGem
-- **Tagline (max 60 tekens):** `Plan a European road trip and know what it costs` (49)
+- **Tagline (max 60 tekens):** `Plan a European road trip and know what it costs` (48)
 - **Description:**
 > RoamGem plans European road trips from a start and an end point: every day's drive, a place to sleep, and estimated costs per day for fuel or charging, tolls, vignettes and low-emission zones. For car, EV, campervan and caravan, in six languages. Gems along the road are checked: real places on Google Maps, rated by travellers, within about 20 km of your route. First trip free, no account; €4.99 Trip pass per trip or Plus at €9/month.
 - **First comment (maker):**
