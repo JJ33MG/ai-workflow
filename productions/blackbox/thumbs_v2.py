@@ -106,6 +106,15 @@ def _b777_fire(d):
     plane_side(d, cx, cy, s=k, col=PAPER)
     _flames(d, cx + 20, cy + 60, 120, 0.4, 1.0)
 
+def _runway_night(d):
+    """The A350 on short final with its landing lights, the small Dash 8 on the runway ahead: three white tail lights."""
+    from scenes_jal516 import a350_side, dash8_side
+    gy = 700
+    d.rectangle([Q(1150, gy), Q(1920, gy + 60)], fill=(30, 34, 42))
+    for x in range(1170, 1920, 60): d.ellipse([Q(x - 4, gy + 26), Q(x + 4, gy + 34)], fill=(255, 250, 230))
+    a350_side(d, 1270, gy - 30, s=0.5, col=PAPER, pitch=3.5, lights=True)
+    dash8_side(d, 1790, gy, s=0.68, col=AMBER, t=0.05)
+
 # Facts from the official reports (see research/*.md); the number is never the same as in the title.
 EPISODES = {
     "06_qantas_32": ("469", "ON BOARD", "and an engine that burst apart", "Qantas 32 · A380 · 2010", _jet(burst=True)),
@@ -116,6 +125,7 @@ EPISODES = {
     "11_alaska_1282": ("26", "ROW", "the two seats next to the hole were empty", "Alaska 1282 · 2024", _b737_hole),
     "12_qantas_72": ("8.4°", "NOSE DOWN", "in a clear sky, by its own computers", "Qantas 72 · A330 · 2008", _a330_down),
     "13_ba_2276": ("2", "DOORS", "of the eight could be used", "British Airways 2276 · Las Vegas · 2015", _b777_fire),
+    "14_japan_airlines_516": ("40", "SECONDS", "a plane stood on the runway in the dark", "Japan Airlines 516 · Tokyo · 2024", _runway_night),
 }
 
 if __name__ == "__main__":
