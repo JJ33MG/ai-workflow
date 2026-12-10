@@ -8,6 +8,7 @@ export const DOCS = [
   { id: "launch-posts", title: "RoamGem: posts voor de lancering", file: "docs/roamgem-launch/launch-posts.md" },
   { id: "where-to-share", title: "RoamGem: waar delen", file: "docs/roamgem-launch/where-to-share.md" },
   { id: "pixels", title: "RoamGem: TikTok- en Meta-pixel", file: "docs/roamgem-launch/pixels.md" },
+  { id: "partners", title: "Partnerprogramma's RoamGem", file: "docs/roamgem-launch/partners.md" },
 ] as const;
 
 export function docPath(root: string, id: string): string | null {
