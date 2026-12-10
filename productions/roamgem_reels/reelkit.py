@@ -160,11 +160,13 @@ def render_frames(shots, work):
             elif kind in ("clip", "clips"):
                 im = Image.open(src[min(i, len(src) - 1)]).convert("RGB")
                 if a.get("label"): im = label(im, a["label"])
+                if a.get("hook"): im = hook_text(im, a["hook"], t, a.get("hook_y"))
             elif kind == "map": im = paper_map(a["places"], a["upto"], t, final=a.get("final", False), title=a.get("title", "DOLOMITES"), by=a.get("by", "car"))
             elif kind == "polaroid": im = polaroid_card(a["photo"], a["caption"], t)
             elif kind == "receipt": im = receipt_card(a["title"], a["rows"], a["total"], a["note"], t)
             elif kind == "vehicles": im = vehicle_card(a["title"], a["rows"], a["note"], t)
             elif kind == "gem": im = gem_card(a["photo"], a["name"], a["rating"], a["credit"], a["n"], t, a.get("heading"))
+            elif kind == "passport": im = passport_card(a["photo"], a["name"], a["line"], t)
             elif kind == "stay": im = stay_card(a["photo"], a["heading"], a["name"], a["line"], a["credit"], a["n"], t)
             else: im = end_card(t)
             im.save(f"{frames}/{n:05d}.jpg", quality=90); n += 1
@@ -306,4 +308,48 @@ def stay_card(photo, heading, name, line, credit, n, t):
     im.paste(fr, ((W - fr.width) // 2, int(400 + 160 * (1 - k))), fr)
     d.text((W // 2, 1650), "Prices are estimates.", font=font(INTER.format("Medium"), 38), fill=INK, anchor="mm")
     d.text((W // 2, 1710), "The booking site shows the real price.", font=font(INTER.format("Medium"), 38), fill=INK, anchor="mm")
+    return im
+
+# ---------- opening test (10 Dec): the most striking moving shot with the question big over it ----------
+def hook_text(im, lines, t=1.0, y0=None):
+    """The question in huge white condensed letters over moving footage, on a soft dark band so it stays readable."""
+    im = im.convert("RGBA")
+    n = len(lines); size = 230
+    d = ImageDraw.Draw(im)
+    while size > 120 and max(d.textlength(x, font=font(BEBAS, size)) for x in lines) > W - 90: size -= 10
+    step = int(size * 0.92); y0 = y0 if y0 is not None else 760 - (n - 1) * step // 2
+    band = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bd = ImageDraw.Draw(band)
+    bd.rectangle([0, y0 - step, W, y0 + (n - 1) * step + step], fill=(0, 0, 0, 95))
+    im = Image.alpha_composite(im, band.filter(ImageFilter.GaussianBlur(60)))
+    a = 255 if t >= 0.15 else int(255 * (0.55 + 0.45 * t / 0.15))  # readable from the very first frame
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sd = ImageDraw.Draw(sh)
+    for i, x in enumerate(lines): sd.text((W // 2 + 5, y0 + i * step + 6), x, font=font(BEBAS, size), fill=(0, 0, 0, int(a * 0.8)), anchor="mm")
+    im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(8)))
+    td = ImageDraw.Draw(im)
+    for i, x in enumerate(lines): td.text((W // 2, y0 + i * step), x, font=font(BEBAS, size), fill=(255, 255, 255, a), anchor="mm")
+    return im.convert("RGB")
+
+def passport_card(photo, name, line, t):
+    """The trip passport (app: "Check in when you are at the gem (within 300 m) to collect it for your trip passport"):
+    a passport page with the gem's photo and a stamp landing on it. A drawing of the idea, not a screenshot."""
+    im = Image.new("RGB", (W, H), GREEN); d = ImageDraw.Draw(im)
+    d.text((W // 2, 260), "TRIP PASSPORT", font=font(BEBAS, 130), fill=CREAM, anchor="mm")
+    page = Image.new("RGB", (860, 1080), CREAM); pd = ImageDraw.Draw(page)
+    pd.rectangle([20, 20, 840, 1060], outline=(205, 190, 165), width=4)
+    page.paste(ImageOps.fit(photo, (760, 500)), (50, 60))
+    size = 56
+    while size > 30 and pd.textlength(name, font=font(INTER.format("Bold"), size)) > 780: size -= 2
+    pd.text((430, 620), name, font=font(INTER.format("Bold"), size), fill=INK, anchor="mm")
+    pd.text((430, 685), line, font=font(INTER.format("SemiBold"), 38), fill=(110, 105, 95), anchor="mm")
+    im.paste(page, ((W - 860) // 2, 400))
+    k = ease((t - 0.6) / 0.25)
+    if t > 0.6:  # the stamp drops onto the page
+        st = Image.new("RGBA", (520, 300), (0, 0, 0, 0)); sd = ImageDraw.Draw(st)
+        sd.rounded_rectangle([10, 10, 510, 290], radius=30, outline=RED + (235,), width=12)
+        sd.text((260, 115), "COLLECTED", font=font(BEBAS, 120), fill=RED + (235,), anchor="mm")
+        sd.text((260, 215), "I'M HERE · WITHIN 300 M", font=font(INTER.format("Bold"), 34), fill=RED + (235,), anchor="mm")
+        sc = 1.6 - 0.6 * k
+        st = st.resize((int(520 * sc), int(300 * sc))).rotate(-12, expand=True, resample=Image.BICUBIC)
+        im.paste(st, ((W - st.width) // 2, 1300 - st.height // 2), st)
+    d.text((W // 2, 1640), "Check in at the gem to collect it.", font=font(INTER.format("Medium"), 42), fill=CREAM, anchor="mm")
     return im

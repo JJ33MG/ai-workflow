@@ -104,6 +104,13 @@ From a video on the new rules for faceless channels. How they apply here:
   specific route loses. Rules from now: every day at least one of the two reels is famous-vs-hidden or a short yes/no
   question; titles stay short. Opening test for one week: one reel opens on the red card, the other on its most striking
   moving shot with the question big over it; compare views and watch time per opening and write the result here.
+- 10 Dec 2026 (stats read 9 Dec 23:41 UTC): the yes/no questions are the fastest starters: "Do you need a vignette in
+  Switzerland?" 203 views about 5 hours after posting, "...in Austria?" 188 in about 12 hours, against "Famous or hidden?"
+  280 in its first 1.5 days and "Tuscany with kids" 66 in a day. Watch time (only the older reels have it): Christmas
+  markets 23 s average (30%), Garda costs 18 s (28%), Alps intro 13 s (41%): people leave in the first 15-25 s, so the
+  question and its answer come early. Today: one famous-vs-hidden (Lake Bled) and one yes/no question (tolls in
+  Italy). Opening test day 1: RoamGem 14 (Lake Bled) opens on the moving shot with the question over it, RoamGem 15 (tolls)
+  on the red card. Instagram still unreadable (Meta error), Facebook reels show no views (reach 0).
 
 ## What If
 

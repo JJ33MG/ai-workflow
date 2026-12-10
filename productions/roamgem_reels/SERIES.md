@@ -20,6 +20,8 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 11 | Vignette in Norway? (one question, one answer) | no vignette; AutoPASS and ferries shown as not included | reel13_norway_tolls.py |
 | 12 | Famous or hidden? Mont-Saint-Michel (famous vs hidden, the best-performing format) | checked gems: the three checks (on Google Maps, rated, within about 20 km of the road); 2 real gems from a Brussels to Saint-Malo trip | reel14_mont_saint_michel_hidden.py |
 | 13 | Where do you sleep each night? Würzburg to Füssen (question hook) | a bed every night: tonight's stays (real places, Google rating, about €110 a night, choose for tonight, move tonight's stop); whole-trip price with 3 hotel nights; 2 real gems | reel15_bed_every_night.py |
+| 14 | Famous or hidden? Lake Bled (famous vs hidden). Opening: moving shot (Lake Bled from the air) with the question big over it | the trip passport: check in at the gem within 300 m to collect it; Austrian and Slovenian vignettes on the way; 1 real gem (Slap Peričnik) from a Salzburg to Lake Bled trip | reel16_bled_hidden.py |
+| 15 | Do you pay tolls in Italy? (one question, one answer). Opening: red title card | the toll-free route (about €17 less, 1 h 36 min longer); whole-trip price with 3 hotel nights; ZTL warning; 2 real gems from a Verona to Florence trip | reel17_tolls_italy.py |
 
 Norway (8 Dec): made as reels 10 and 11, now that the app shows Norway's tolls and ferries as "not included".
 Not made (8 Dec): weather per day. The planned trip's weather is today's forecast, not the trip's dates (a June trip
@@ -29,10 +31,11 @@ Rule (Jarne, 5 Dec): a trip price always includes the nights, at the app's avera
 campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Never show driving costs alone as "the trip".
 
 ## Next, in this order
-(9 Dec: "A bed every night" made as reel 13, "Checked gems" explained in reel 12.)
+(9 Dec: "A bed every night" made as reel 13, "Checked gems" explained in reel 12. 10 Dec: the trip passport explained
+in reel 14, the toll-free route in reel 15.)
 1. Campervan or electric (charging stops)
 2. Weather per day and navigation in Google Maps
-3. Photo challenges and the trip passport
+3. Photo challenges (the passport itself is in reel 14)
 4. Give a road trip (gift voucher)
 
 Famous or hidden? leads the numbers (9 Dec), so make one in most daily pairs, each on a new route with a famous place
@@ -44,3 +47,10 @@ that has its own footage (named in the clip tags) and a gem with few reviews clo
 - Ready-made trips: Norway fjords by campervan. Since 8 Dec the app shows Norway's tolls and fjord ferries as "not included" (no reliable per-km average exists); a Norway reel must say so on screen and in the voice-over, never show its total as the full price.
 - Same route, three vehicles: car, electric, campervan
 - Screen recording of the real app planning a trip
+
+## Opening test (10-16 Dec)
+Every day one reel opens on the red title card, the other on its most striking moving shot with the question big over
+it (`hook` on a clip shot in reelkit). After a week, compare views and watch time per opening in LEARNINGS.md.
+| Day | Red card | Moving shot + question |
+|---|---|---|
+| 10 Dec | RoamGem 15, Tolls in Italy? (reel17) | RoamGem 14, Lake Bled or hidden? (reel16) |
