@@ -83,6 +83,17 @@ From a video on the new rules for faceless channels. How they apply here:
   the first Trollheim clips (6-7 Dec) reached 120-220 views, the many posted since 0-14. RoamGem's 2 a day with
   different questions keeps 79-280. Advice: Black Box 1 Short a day (keep 4 a day in stock), and vary the hook away from
   engines (fire, weather, a crew decision, a passenger).
+- 11 Dec (stats read 10 Dec 23:41 UTC): the 9 Dec Shorts finally moved after about 1.5 days: "Why volcanic ash..." 12,
+  "Both engines lost thrust. 720 feet above London." 11, "Ice in the fuel..." 5, "Off the end of the runway..." 1. So
+  judge a Short after 2 days, not after a few hours. Of the 10 Dec Shorts, the only one that does not open on engines or
+  a failure, the cabin line "\"Everything is OK. Remain seated.\"", leads with 6 views in about 14 hours; the three posted
+  later that day sit at 0-1. A first, small sign for people-and-crew hooks; check again on 12-13 Dec. Long KLM 867
+  (8:25): 16 views, 1:41 average (20%).
+- Topic queue (11 Dec): the remaining planned topics could not be made. Delta 4819 (Toronto 2025): TSB has no final
+  report yet (page updated 12 Feb 2026: still in analysis; only a preliminary report). Air France 66 (bea.aero),
+  Qantas 1 (ATSB and its ASN copy) and Emirates 521 (gcaa.gov.ae) are refused by the session's network. Reports that
+  can be read from here: NTSB (ntsb.gov) and AAIB reports stored on assets.publishing.service.gov.uk (newer ones; older
+  AAIB PDFs on assets.digital.cabinet-office.gov.uk are refused).
 
 ## The Sticks
 
