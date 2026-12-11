@@ -48,3 +48,22 @@ describe("the daily scout task", () => {
     expect(sent).toHaveLength(1); // nothing new: no message
   });
 });
+
+describe("wider scout (11 Dec: Trollheim and Sandbox ran out of moments; clipzss also posts Instagram Reels now)", () => {
+  const IG = HTML.replace('[\\"tiktok\\"]', '[\\"tiktok\\",\\"instagram\\"]');
+  it("also keeps campaigns that allow Instagram but not YouTube, and says which platforms", () => {
+    const list = parseCampaigns(IG);
+    expect(list[2]).toMatchObject({ youtube: false, instagram: true });
+    expect(pickNew(list, new Set()).map((c) => c.title)).toContain("TikTok only");
+    expect(scoutMessage(pickNew(list, new Set())).text).toMatch(/TikTok only.*Instagram/);
+  });
+
+  it("also reads Content Rewards' own campaign listing pages, not only the organizers it knows", async () => {
+    const fetched: string[] = [];
+    const fetchImpl = (async (url: string) => { fetched.push(url); return new Response(""); }) as unknown as typeof fetch;
+    const { scoutTask } = await import("../src/lib/crScout.js");
+    await scoutTask({ get: async () => null, set: async () => {}, notify: async () => {}, fetchImpl });
+    expect(fetched).toContain("https://contentrewards.com/campaigns");
+    expect(fetched).toContain("https://contentrewards.com/discover");
+  });
+});
