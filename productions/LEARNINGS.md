@@ -134,6 +134,10 @@ From a video on the new rules for faceless channels. How they apply here:
 - 9 Dec: no What If channel in `/api/youtube/stats` yet, so no numbers; episodes 1-3 wait in the library. Once it has
   views, compare the first spoken line (ep 1 "twice as fast every second", ep 2 "ten times higher every time", ep 3
   "the Moon twice as close, again and again") and how much of each Short is watched, and write it here.
+- 11 Dec (stats read 02:30 UTC): still 0 videos on the What If channel, 15 Shorts in stock (ep 1-15). YouTube Analytics
+  for its Google project (565549122974) answers 403 "API not used in project or disabled": enable the YouTube Analytics
+  API there, or watch time will never show for What If. Planned 2 a day from 12 Dec (calendar), not 3: Black Box showed
+  that several Shorts a day on a young channel stay at 0-1 views (see 10 Dec above).
 
 ## clipzss
 
