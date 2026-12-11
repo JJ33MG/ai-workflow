@@ -128,6 +128,14 @@ From a video on the new rules for faceless channels. How they apply here:
   question and its answer come early. Today: one famous-vs-hidden (Lake Bled) and one yes/no question (tolls in
   Italy). Opening test day 1: RoamGem 14 (Lake Bled) opens on the moving shot with the question over it, RoamGem 15 (tolls)
   on the red card. Instagram still unreadable (Meta error), Facebook reels show no views (reach 0).
+- 11 Dec 2026 (stats read 10 Dec 23:41 UTC): the views stop after the first day. The yes/no questions barely moved in
+  24 hours (Switzerland 203 -> 203, Austria 188 -> 190), Famous or hidden? stays at 280, Alps 238; only Tuscany with kids
+  still crept up (66 -> 82). So a Short gets almost all its views on day 1: the hook and the first second decide it, not
+  time. Watch time now also for the first reels: Famous or hidden? 15 s average (30% of 51 s), Tuscany with kids 8 s (12%
+  of 71 s, the worst): the long, narrow-audience title also loses people fastest. RoamGem 14 and 15 (opening test day 1)
+  were not on YouTube yet, so the opening test has no numbers. Instagram still unreadable, Facebook reach 0. Today, to
+  keep the test fair, the formats swap openings: famous-vs-hidden (Hallstatt) on the red card, the yes/no question
+  ("Is a campervan cheaper than a hotel?") on the moving shot; both kept to 53 and 68 s.
 
 ## What If
 

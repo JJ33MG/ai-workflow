@@ -167,6 +167,7 @@ def render_frames(shots, work):
             elif kind == "vehicles": im = vehicle_card(a["title"], a["rows"], a["note"], t)
             elif kind == "gem": im = gem_card(a["photo"], a["name"], a["rating"], a["credit"], a["n"], t, a.get("heading"))
             elif kind == "passport": im = passport_card(a["photo"], a["name"], a["line"], t)
+            elif kind == "list": im = list_card(a["title"], a["rows"], a["note"], t)
             elif kind == "stay": im = stay_card(a["photo"], a["heading"], a["name"], a["line"], a["credit"], a["n"], t)
             else: im = end_card(t)
             im.save(f"{frames}/{n:05d}.jpg", quality=90); n += 1
@@ -352,4 +353,24 @@ def passport_card(photo, name, line, t):
         st = st.resize((int(520 * sc), int(300 * sc))).rotate(-12, expand=True, resample=Image.BICUBIC)
         im.paste(st, ((W - st.width) // 2, 1300 - st.height // 2), st)
     d.text((W // 2, 1640), "Check in at the gem to collect it.", font=font(INTER.format("Medium"), 42), fill=CREAM, anchor="mm")
+    return im
+
+def list_card(title, rows, note, t, per=0.5):
+    """A short list on the paper colour (11 Dec): each row a bold line and a small line under it, appearing one by one.
+    For app features that are a list (walks per overnight stop, campervan sizes)."""
+    im = Image.new("RGB", (W, H), CREAM); d = ImageDraw.Draw(im)
+    size = 120
+    while size > 70 and d.textlength(title, font=font(BEBAS, size)) > W - 100: size -= 4
+    d.text((W // 2, 330), title, font=font(BEBAS, size), fill=RED, anchor="mm")
+    d.rounded_rectangle([90, 470, W - 90, 470 + 60 + len(rows) * 220], radius=24, fill=WHITE)
+    for i, (big, small) in enumerate(rows):
+        if t < 0.3 + i * per: break
+        y = 580 + i * 220
+        bs = 58
+        while bs > 36 and d.textlength(big, font=font(INTER.format("Bold"), bs)) > W - 260: bs -= 2
+        d.ellipse([140, y - 14, 168, y + 14], fill=RED)
+        d.text((200, y), big, font=font(INTER.format("Bold"), bs), fill=INK, anchor="lm")
+        d.text((200, y + 72), small, font=font(INTER.format("Medium"), 42), fill=(110, 105, 95), anchor="lm")
+    for j, line in enumerate(note.split("\n")):
+        d.text((W // 2, 1560 + j * 56), line, font=font(INTER.format("Medium"), 38), fill=INK, anchor="mm")
     return im

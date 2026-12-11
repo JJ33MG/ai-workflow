@@ -22,6 +22,8 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 13 | Where do you sleep each night? Würzburg to Füssen (question hook) | a bed every night: tonight's stays (real places, Google rating, about €110 a night, choose for tonight, move tonight's stop); whole-trip price with 3 hotel nights; 2 real gems | reel15_bed_every_night.py |
 | 14 | Famous or hidden? Lake Bled (famous vs hidden). Opening: moving shot (Lake Bled from the air) with the question big over it | the trip passport: check in at the gem within 300 m to collect it; Austrian and Slovenian vignettes on the way; 1 real gem (Slap Peričnik) from a Salzburg to Lake Bled trip | reel16_bled_hidden.py |
 | 15 | Do you pay tolls in Italy? (one question, one answer). Opening: red title card | the toll-free route (about €17 less, 1 h 36 min longer); whole-trip price with 3 hotel nights; ZTL warning; 2 real gems from a Verona to Florence trip | reel17_tolls_italy.py |
+| 16 | Famous or hidden? Hallstatt (famous vs hidden). Opening: red title card | walks near each overnight stop ("Walks and hikes near {town}", opens the trails on Google Maps); whole-trip price with 2 hotel nights and the Austrian vignette (€256.07); 1 real gem (Vorderer Gosausee, 11 km from Hallstatt) from a Munich to Hallstatt trip | reel18_hallstatt_hidden.py |
+| 17 | Is a campervan cheaper than a hotel? (yes/no question). Opening: moving shot (lavender field) with the question big over it | campervan: higher toll class, campsites at €35 against hotels at €110 (Frankfurt to Avignon, car + hotels €478 vs campervan + campsites €337 with 3 nights); the rental campervan choice (sizes, price on the rental site); 2 real gems from a Frankfurt to Avignon campervan trip | reel19_campervan_or_hotel.py |
 
 Norway (8 Dec): made as reels 10 and 11, now that the app shows Norway's tolls and ferries as "not included".
 Not made (8 Dec): weather per day. The planned trip's weather is today's forecast, not the trip's dates (a June trip
@@ -32,8 +34,9 @@ campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Nev
 
 ## Next, in this order
 (9 Dec: "A bed every night" made as reel 13, "Checked gems" explained in reel 12. 10 Dec: the trip passport explained
-in reel 14, the toll-free route in reel 15.)
-1. Campervan or electric (charging stops)
+in reel 14, the toll-free route in reel 15. 11 Dec: walks near each overnight stop in reel 16, campervan and the
+rental campervan in reel 17.)
+1. Electric with charging stops (campervan done in reel 17)
 2. Weather per day and navigation in Google Maps
 3. Photo challenges (the passport itself is in reel 14)
 4. Give a road trip (gift voucher)
@@ -54,3 +57,4 @@ it (`hook` on a clip shot in reelkit). After a week, compare views and watch tim
 | Day | Red card | Moving shot + question |
 |---|---|---|
 | 10 Dec | RoamGem 15, Tolls in Italy? (reel17) | RoamGem 14, Lake Bled or hidden? (reel16) |
+| 11 Dec | RoamGem 16, Hallstatt or hidden? (reel18) | RoamGem 17, Campervan or hotel? (reel19) |
