@@ -19,7 +19,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
-- [ ] Gems beoordelen na bezoek
+- [ ] Gems beoordelen na bezoek — in de maak (13 dec)
 - [x] Wandelingen bij elke overnachting (link naar Google Maps; Komoot/AllTrails hebben geen openbare link op coördinaten) — live (10 dec, akkoord Jarne)
 - [x] RoamGem sneller op gsm: pagina's laden apart, hoofdbundel 470 → 205 kB, trip-pagina 200 → 23 kB (10 dec) — live (10 dec)
 - [ ] Lichtere foto's, /costs in fr/es/it — klaar (12 dec, 759 nieuwe pagina's, foto's tot 75% lichter); wacht op Jarnes akkoord om te pushen
@@ -34,7 +34,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
 - [ ] YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
 - [x] Crypto: "welke signalen klopten" op de pagina Beleggen: de top 5 van elk rapport een week later tegen BTC (11 dec; eerste uitslag 17 dec)
-- [ ] Brain: elke week kosten vs. opbrengst per bedrijf, stoppen wat niets oplevert
+- [x] Brain: elke week kosten vs. opbrengst per bedrijf (dashboard Bedrijven → Kosten vs. opbrengst; maandag 08:40 stopkandidaten in het ochtendoverzicht; stopt zelf niets) — gebouwd 13 dec, push na 06:30
 
 ## Wacht op Jarne
 - **Belangrijkst (12 dec): nieuwe clipcampagnes kiezen** — alle campagnes (ook Marvel) hebben geen nieuwe momenten meer; 144 nieuwe op Telegram, kies er 2-3 en stuur de links
