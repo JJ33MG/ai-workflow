@@ -1,6 +1,7 @@
 // Copy-trade patterns (Jarne, 30 Nov): look at every closed trade, wins and losses, and find what the winners and the
 // losers have in common. Only what could be known at the moment of buying counts for the rules; a pattern counts only
 // when it also holds on the newest trades, which it was not found on. Pure: no database, no network.
+import { SAFETY_DIMS, SAFETY_VALUES } from "./tokenSafety.js";
 
 export interface Sample {
   /** Return on the stake after our costs: 0.1 = +10%. */
@@ -23,6 +24,8 @@ export const DIM_LABEL: Record<string, string> = {
   runup: "al gestegen", hour: "tijdstip (Praag)", day: "dag", trader: "eerdere trades van de trader", hold: "hoe lang vastgehouden",
   btc: "BTC de 24 uur ervoor", vol: "onrust in de markt", stemming: "stemming (Fear & Greed)", funding: "funding voor deze kant",
   inzet: "inzet van de trader", vorm: "vorm van de trader",
+  // 12 Dec: the safety check, the run-up before our entry and the good wallets buying with it.
+  ...SAFETY_DIMS,
 };
 const VALUE_LABEL: Record<string, string> = {
   "market=hyperliquid": "Hyperliquid", "market=solana": "Solana-coins", "market=evm": "coins op Ethereum/Base/BSC",
@@ -43,7 +46,7 @@ const VALUE_LABEL: Record<string, string> = {
   "vorm=goed": "trader in goede vorm (laatste 10)", "vorm=gemiddeld": "trader in gewone vorm", "vorm=slecht": "trader in slechte vorm (laatste 10)",
   "hold=<10m": "verkocht binnen 10 minuten", "hold=10m-1u": "verkocht na 10 min–1 uur", "hold=1-24u": "verkocht na 1–24 uur", "hold=>1d": "langer dan een dag vastgehouden",
 };
-export const valueLabel = (k: string) => VALUE_LABEL[k] ?? k.replace("=", ": ");
+export const valueLabel = (k: string) => VALUE_LABEL[k] ?? SAFETY_VALUES[k] ?? k.replace("=", ": ");
 export const patternLabel = (key: string) => key.split("&").map(valueLabel).join(" + ");
 
 /** Thresholds: a pattern needs this many trades in total, in the older part and in the newest part. */
