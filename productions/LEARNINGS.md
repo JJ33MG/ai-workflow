@@ -136,6 +136,16 @@ From a video on the new rules for faceless channels. How they apply here:
   were not on YouTube yet, so the opening test has no numbers. Instagram still unreadable, Facebook reach 0. Today, to
   keep the test fair, the formats swap openings: famous-vs-hidden (Hallstatt) on the red card, the yes/no question
   ("Is a campervan cheaper than a hotel?") on the moving shot; both kept to 53 and 68 s.
+- 12 Dec 2026 (stats read 11 Dec 23:41 UTC): still only 7 RoamGem videos on YouTube (the last posted 9 Dec), so
+  RoamGem 8-17 wait in the library and the opening test (RoamGem 14-17) still has no numbers. The 7 barely moved in a
+  day (Switzerland 203 -> 204, Austria 190 -> 192, Tuscany 82, Famous or hidden? 280, Alps 238, Christmas 136, Garda
+  115): views come on day 1 only, confirmed. Watch time now for the two yes/no questions: Switzerland 12 s average
+  (47% of 27 s), Austria 6 s (25% of 26 s); Famous or hidden? 15 s (30%), Tuscany 13 s (19%). The shortest reel with
+  the answer in the first seconds keeps people longest, so today's yes/no reel says "Only a little" in its second
+  line. Facebook reach 0-1 on all 8 posts, Instagram still unreadable (Meta 400 on the account). Today: famous-vs-hidden
+  (Dubrovnik, gem with 157 reviews 18 km away) on the moving shot, yes/no ("Is an electric car cheaper on a road
+  trip?") on the red card, both 61 s; two new countries (Croatia, Czechia). To get opening-test numbers at all, the
+  library backlog (RoamGem 8-19) has to be posted; the test week should count from the first posted test reel.
 
 ## What If
 

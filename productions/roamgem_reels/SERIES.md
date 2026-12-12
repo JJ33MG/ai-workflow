@@ -24,6 +24,8 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 15 | Do you pay tolls in Italy? (one question, one answer). Opening: red title card | the toll-free route (about €17 less, 1 h 36 min longer); whole-trip price with 3 hotel nights; ZTL warning; 2 real gems from a Verona to Florence trip | reel17_tolls_italy.py |
 | 16 | Famous or hidden? Hallstatt (famous vs hidden). Opening: red title card | walks near each overnight stop ("Walks and hikes near {town}", opens the trails on Google Maps); whole-trip price with 2 hotel nights and the Austrian vignette (€256.07); 1 real gem (Vorderer Gosausee, 11 km from Hallstatt) from a Munich to Hallstatt trip | reel18_hallstatt_hidden.py |
 | 17 | Is a campervan cheaper than a hotel? (yes/no question). Opening: moving shot (lavender field) with the question big over it | campervan: higher toll class, campsites at €35 against hotels at €110 (Frankfurt to Avignon, car + hotels €478 vs campervan + campsites €337 with 3 nights); the rental campervan choice (sizes, price on the rental site); 2 real gems from a Frankfurt to Avignon campervan trip | reel19_campervan_or_hotel.py |
+| 18 | Famous or hidden? Dubrovnik (famous vs hidden). Opening: moving shot (Dubrovnik's old port from the air) with the question big over it | navigation: "Start this day" opens the day's drive in Google Maps with the day's gems as stops, Waze to tonight's town, "Open in Google Maps" per gem (free plan); whole-trip price with 2 hotel nights and the Croatian tolls (€263.00); 1 real gem (Lookout Elaphites, 157 reviews, 18 km from Dubrovnik) from a Split to Dubrovnik trip | reel20_dubrovnik_hidden.py |
+| 19 | Is an electric car cheaper on a road trip? (yes/no question). Opening: red title card (ELECTRIC / CHEAPER?) | electric with charging stops: charging at public-charger prices (Cologne to Prague €85.40 electric vs €91.67 petrol, Czech vignette included; with 2 hotel nights €305.40 vs €311.67); charging stop on the 579 km day (Erfurt), hotel with charging, charge before the border; 1 real gem (Barbarine) from a Cologne to Prague EV trip | reel21_electric_cheaper.py |
 
 Norway (8 Dec): made as reels 10 and 11, now that the app shows Norway's tolls and ferries as "not included".
 Not made (8 Dec): weather per day. The planned trip's weather is today's forecast, not the trip's dates (a June trip
@@ -35,11 +37,12 @@ campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Nev
 ## Next, in this order
 (9 Dec: "A bed every night" made as reel 13, "Checked gems" explained in reel 12. 10 Dec: the trip passport explained
 in reel 14, the toll-free route in reel 15. 11 Dec: walks near each overnight stop in reel 16, campervan and the
-rental campervan in reel 17.)
-1. Electric with charging stops (campervan done in reel 17)
-2. Weather per day and navigation in Google Maps
-3. Photo challenges (the passport itself is in reel 14)
-4. Give a road trip (gift voucher)
+rental campervan in reel 17. 12 Dec: navigation in Google Maps in reel 18, electric with charging stops in reel 19.)
+1. Photo challenges (the passport itself is in reel 14; "Photo challenge, 50 points" at the gem)
+2. Give a road trip (gift voucher)
+3. Copy this trip
+4. A cost page per country (/api/road-costs/country/<slug>)
+5. Weather per day: only once the app shows the season's weather (see above)
 
 Famous or hidden? leads the numbers (9 Dec), so make one in most daily pairs, each on a new route with a famous place
 that has its own footage (named in the clip tags) and a gem with few reviews close to it.
@@ -58,3 +61,4 @@ it (`hook` on a clip shot in reelkit). After a week, compare views and watch tim
 |---|---|---|
 | 10 Dec | RoamGem 15, Tolls in Italy? (reel17) | RoamGem 14, Lake Bled or hidden? (reel16) |
 | 11 Dec | RoamGem 16, Hallstatt or hidden? (reel18) | RoamGem 17, Campervan or hotel? (reel19) |
+| 12 Dec | RoamGem 19, Electric cheaper? (reel21) | RoamGem 18, Dubrovnik or hidden? (reel20) |
