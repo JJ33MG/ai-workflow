@@ -535,3 +535,68 @@ model MarketSignal {
   @@index([kind, knownAt])
   @@index([coins], type: Gin)
 }
+
+/// The paper portfolio of €100 (Jarne, 12 Dec): one position the learning trader opened on its own "instappen",
+/// with the stake, costs and exit rule of that moment. Paper only: no money ever moves.
+model PaperTrade {
+  id          String    @id @default(cuid())
+  /// The journal entry of the signal (its trader's sell is the fallback exit)
+  journalId   String    @unique
+  /// The coin as people know it (name or symbol), its address or Hyperliquid coin, and its chain
+  label       String
+  symbol      String
+  chain       String
+  source      String
+  side        String    @default("long")
+  stakeEur    Float
+  /// Market price at entry before costs; the cost paid on each side (0.03 = 3%) and where it came from (jupiter | vast | hyperliquid)
+  entryPx     Float
+  cost        Float
+  costBasis   String
+  /// Jupiter's quote at entry: { roundTrip, buyImpact, sellImpact, route, usd }
+  slippage    Json?
+  score       Float
+  reason      String
+  /// The safety check and the features at entry
+  features    Json
+  /// The way of selling chosen for this source when it opened (follow | ladder | ladder_trail | trail | time24)
+  exitRule    String
+  openedAt    DateTime
+  best        Float?
+  soldShare   Float     @default(0)
+  realizedEur Float     @default(0)
+  lastPx      Float?
+  lastPxAt    DateTime?
+  closedAt    DateTime?
+  exitPx      Float?
+  exitReason  String?
+  pnlEur      Float?
+  /// Every sale: [{ at, share, px, pnlEur, reason }]
+  sales       Json?
+
+  @@index([closedAt])
+  @@index([openedAt])
+}
+
+/// The paper portfolio's value once per hour (the last mark of that hour), with BTC's price for the comparison.
+model PaperEquity {
+  id        String   @id @default(cuid())
+  /// The hour, e.g. 2026-12-12T15
+  hour      String   @unique
+  at        DateTime
+  equityEur Float
+  cashEur   Float
+  openEur   Float
+  open      Int
+  btcUsd    Float?
+}
+
+/// The paper portfolio's daily summary (21:05 Prague), as sent on Telegram.
+model PaperDay {
+  day       String   @id
+  equityEur Float
+  resultEur Float
+  btcPct    Float?
+  text      String
+  createdAt DateTime @default(now())
+}

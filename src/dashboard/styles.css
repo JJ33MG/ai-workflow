@@ -2328,3 +2328,6 @@ h1 {
 .lt-sim .chart { max-width: 760px; }
 .lt-half { min-width: 0; }
 .lt-hist { margin-top: 16px; }
+
+/* Papieren portefeuille €100 (12 Dec) */
+.lt-paper tr.lt-chosen td { background: var(--surface-2); }

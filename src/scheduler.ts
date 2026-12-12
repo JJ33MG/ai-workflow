@@ -58,6 +58,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "39 * * * *", agentId: "learner", type: "sources_social", label: "Elk uur om :39 (Reddit, Telegram-kanalen)", staleAfterMin: 130 },
   { cron: "14,44 * * * *", agentId: "learner", type: "sources_x", label: "Elk half uur (X via Grok, alleen met xAI-sleutel, max €0,35/dag)", staleAfterMin: 70 },
   { cron: "51 2 * * *", agentId: "learner", type: "retro", label: "Elke nacht om 02:51 (retro-studie gemiste winnaars)", staleAfterMin: 26 * 60 },
+  // The paper portfolio of €100 (Jarne, 12 Dec): marked every quarter hour, one message at 21:05, exits tested every morning.
+  { cron: "4,19,34,49 * * * *", agentId: "learner", type: "paper_mark", label: "Elk kwartier (papieren portefeuille)", staleAfterMin: 60 },
+  { cron: "5 21 * * *", agentId: "learner", type: "paper_daily", label: "Dagelijks om 21:05 (bericht papieren portefeuille)", staleAfterMin: 26 * 60 },
+  { cron: "47 6 * * *", agentId: "learner", type: "paper_exits", label: "Dagelijks om 06:47 (verkoopmanieren testen)", staleAfterMin: 26 * 60 },
   // AI visibility (2 Dec): before the Monday review, so the review can use it.
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "23 */6 * * *", agentId: "marketing", type: "youtube_sync", label: "Om de 6 uur", staleAfterMin: 13 * 60 },

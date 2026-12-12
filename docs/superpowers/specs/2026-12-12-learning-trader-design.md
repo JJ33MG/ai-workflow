@@ -37,3 +37,21 @@ Build on what exists (src/lib/copytrade*.ts, exitSim, marketContext, crypto sign
 table, a nightly post-mortem task, a lesson store with walk-forward tests, a scoring model (simple, explainable:
 logistic regression / rule scores), a decision step in the paper trader, a weekly-vs-BTC scoreboard and the readiness
 check, daily stock radar, and a dashboard section.
+
+## Paper portfolio of €100 (approved by Jarne, 12 Dec 2026)
+Starts with €100 on paper at deploy (the first quarter-hourly mark) and follows only the trader's own "instappen".
+- Rules (`src/lib/paperPortfolio.ts`): stake by score (60 → €2, +€1 per 10 points, at most €5 and 5% of the equity),
+  at most 5 open, no new trades after −€10 in a Prague day, one position per coin. Costs: Hyperliquid 0.1% each way;
+  a Solana coin pays half of Jupiter's quoted buy-and-sell round trip plus 1% each way; otherwise 3% each way.
+- Safety per coin (`src/lib/tokenSafety.ts`): GoPlus (EVM) and RugCheck's full report (Solana), free and keyless, stored
+  as features at entry; never enter on a honeypot, sell tax above 10%, an active mint authority on Solana, an owner who
+  can change balances, or top-10 holders above 80%.
+- Late entry and confirmation: DexScreener's 1h/6h change before our entry (`voorloop`, `voorloop6u`) and the good
+  wallets that bought the coin within 30 minutes (`goedekopers`), as features for the model and the lesson search.
+- Exits (`src/lib/paperExits.ts`, `src/agents/paperExitStudy.ts`): with the trader, half at +100% (Hyperliquid +10%)
+  then with the trader, the ladder with a 30% (3%) trailing stop, a trailing stop alone, 24 hours. Replayed every morning
+  on the journal's closed trades on hourly candles (Hyperliquid, GeckoTerminal), after costs; per source the best on the
+  older two thirds is used only when it also beats selling with the trader on the newest third.
+- Tables `PaperTrade`, `PaperEquity` (hourly), `PaperDay`; jobs `paper_mark` (every quarter hour), `paper_exits`
+  (06:47), `paper_daily` (21:05, one Dutch Telegram message); dashboard block at the top of Beleggen and Copy-trade.
+- Never live: no live-trading code path is called; Jupiter is asked for a quote only.

@@ -39,6 +39,11 @@ describe("FOMO and DexScreener", () => {
     expect(f).toHaveBeenCalledWith("https://api.dexscreener.com/tokens/v1/solana/AAA,BBB,CCC", expect.anything());
   });
 
+  it("carries DexScreener's 1 and 6 hour price change and the coin's symbol when it has them (12 Dec)", async () => {
+    const f = reply(200, [{ baseToken: { address: "AAA", symbol: "WIF", name: "dogwifhat" }, priceUsd: "2", liquidity: { usd: 9e5 }, priceChange: { h1: 12.5, h6: -3 } }]);
+    expect((await fetchPrices("solana", ["AAA"], f)).get("aaa")).toMatchObject({ priceUsd: 2, liquidityUsd: 9e5, change1h: 12.5, change6h: -3, symbol: "WIF", name: "dogwifhat" });
+  });
+
   it("keeps only buys and sells with the ids it needs", () => {
     const base = { type: "alert", eventId: "e1", userId: "u1", trader: "heat", token: "PONS", tokenAddress: "Abc", chain: "solana", ts: 1788378000000 };
     expect(parseAlert({ ...base, alertType: "buy" })).toEqual({

@@ -10,6 +10,9 @@ import { LEARNER_ID, busy, done } from "./learnerActivity.js";
 import type { Price } from "../integrations/fomo.js";
 import { backfillJournal, chainSignalFeatures, journalSignal, type SignalInput } from "./learnerJournal.js";
 import { domainSamples, keptLessons, learnLessons } from "./learnerLessons.js";
+import { type SafetyFn, coinName, entryChecks } from "./learnerEntryChecks.js";
+import { SAFETY_SKIP, paperEnter, type PaperSignal } from "./paperPortfolio.js";
+import { type SafetyReport, neverEnter } from "../lib/tokenSafety.js";
 
 const MODEL_KEY = "learner.model";
 export const BRAIN = "brain";
@@ -27,12 +30,19 @@ export async function judgeFeatures(f: Record<string, string>): Promise<Judgment
  * One signal: journaled, scored, and on "enter" bought on paper in the brain strategy (a Solana coin only when RugCheck
  * finds nothing dangerous). Returns a short note for the alert, or null when nothing was bought.
  */
-export async function learnSignal(s: SignalInput, opts: { rug?: (mint: string) => Promise<RugVerdict> } = {}): Promise<string | null> {
+export async function learnSignal(s: SignalInput, opts: { rug?: (mint: string) => Promise<RugVerdict>; paper?: (p: PaperSignal) => Promise<string> } = {}): Promise<string | null> {
   const e = await journalSignal(s);
   if (e.scoredAt) return null; // already judged (the same event twice)
   const j = await judgeFeatures(s.features);
   await db.journalEntry.update({ where: { id: e.id }, data: { score: j.score, decision: j.decision, reason: j.reason.slice(0, 300), scoredAt: s.at } });
   if (j.decision !== "enter") return null;
+  // Hard "never enter" rules from the safety check at entry (Jarne, 12 Dec): logged with the reason.
+  const red = neverEnter((s.info as { safety?: SafetyReport | null }).safety, s.chain);
+  if (red) {
+    await db.journalEntry.update({ where: { id: e.id }, data: { decision: "skip", reason: `${SAFETY_SKIP} (${red}); ${j.reason}`.slice(0, 300) } });
+    await agentLogger(LEARNER_ID).info(`Eigen oordeel: ${s.label} (${s.chain}) zou instappen (score ${j.score}), maar nooit bij een rode vlag: ${red}.`);
+    return `brein: niet, veiligheid (${red})`;
+  }
   if (s.chain === "solana" && opts.rug) {
     const r = await opts.rug(s.symbol).catch(() => ({ ok: false, reasons: ["RugCheck niet bereikbaar"], score: null }) as RugVerdict);
     if (!r.ok) {
@@ -40,7 +50,10 @@ export async function learnSignal(s: SignalInput, opts: { rug?: (mint: string) =
       return `brein: niet, RugCheck`;
     }
   }
-  if (await db.copyPosition.findFirst({ where: { strategy: BRAIN, tokenAddress: s.symbol, side: s.side, closedAt: null } })) return "brein: zit er al in";
+  // The paper portfolio of €100 follows every own "instappen" within its limits (paper only).
+  const paper = await (opts.paper ?? paperEnter)({ journalId: e.id, label: s.label, symbol: s.symbol, chain: s.chain, source: s.source, side: s.side, priceUsd: s.priceUsd, at: s.at,
+    score: j.score, reason: j.reason, features: s.features, safety: (s.info as { safety?: unknown }).safety ?? undefined }).catch((err: Error) => `papier: fout ${err.message.slice(0, 80)}`);
+  if (await db.copyPosition.findFirst({ where: { strategy: BRAIN, tokenAddress: s.symbol, side: s.side, closedAt: null } })) return `brein: zit er al in; ${paper}`;
   await db.copyPosition.create({
     data: {
       strategy: BRAIN, userId: s.trader, handle: s.traderKey, token: s.label, tokenAddress: s.symbol, chain: s.chain, side: s.side, source: s.source,
@@ -50,7 +63,7 @@ export async function learnSignal(s: SignalInput, opts: { rug?: (mint: string) =
   });
   // Each own decision to buy is in the activity feed (the many skips are counted, not logged one by one).
   await agentLogger(LEARNER_ID).info(`Eigen oordeel: ${s.label} (${s.chain}${s.side === "short" ? ", short" : ""}) op papier gekocht na ${s.traderKey}. ${j.reason}`);
-  return `brein: gekocht (${DECISION_LABEL[j.decision]}, score ${j.score})`;
+  return `brein: gekocht (${DECISION_LABEL[j.decision]}, score ${j.score}); ${paper}`;
 }
 
 /**
@@ -77,8 +90,11 @@ export async function retrain(deps: { now?: Date; taskId?: string; backfill?: bo
 
 /** An on-chain buy from the feed (FOMO or a good wallet): journaled and judged, followed by anyone or not. */
 export async function journalChainBuy(t: { eventId: string; userId: string; handle: string; token: string; tokenAddress: string; chain: string }, price: Price, at: Date, source: string,
-  rug?: (mint: string) => Promise<RugVerdict>) {
+  rug?: (mint: string) => Promise<RugVerdict>, safety?: SafetyFn) {
   const traderKey = source === "fomo" ? t.userId : t.handle;
   const { features, info } = await chainSignalFeatures({ eventId: t.eventId, userId: t.userId, traderKey, chain: t.chain, tokenAddress: t.tokenAddress, label: t.token, price, at, source });
-  return learnSignal({ eventId: t.eventId, chain: t.chain, side: "long", symbol: t.tokenAddress, label: t.token, trader: t.userId, traderKey, source, priceUsd: price.priceUsd, at, features, info }, { rug });
+  // 12 Dec: the safety check, the run-up before our entry and the good wallets buying with it (all known at entry).
+  const extra = await entryChecks({ eventId: t.eventId, userId: t.userId, chain: t.chain, tokenAddress: t.tokenAddress, price, at }, { safety }).catch(() => ({ features: {}, info: {} }));
+  return learnSignal({ eventId: t.eventId, chain: t.chain, side: "long", symbol: t.tokenAddress, label: coinName(t.token, price), trader: t.userId, traderKey, source, priceUsd: price.priceUsd, at,
+    features: { ...features, ...extra.features }, info: { ...info, ...extra.info } }, { rug });
 }

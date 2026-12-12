@@ -3,3 +3,5 @@
 process.env.ANTHROPIC_API_KEY = "";
 process.env.TELEGRAM_BOT_TOKEN = "";
 process.env.XAI_API_KEY = "";
+// Free public data (safety checks, Jupiter quotes, candles) stays off in tests unless a test passes its own fetch.
+process.env.FREE_DATA_OFFLINE = "1";

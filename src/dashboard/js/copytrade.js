@@ -4,6 +4,7 @@ import { $, ago, api, empty, fill, h, table } from "./core.js";
 import { euro, pct, result, whatIfSummary } from "./copytradeText.js";
 import { learnerSection } from "./learner.js";
 import { learnerSimSection } from "./learnerSim.js";
+import { paperSection } from "./paperPortfolio.js";
 
 const STRATEGY_WHY = {
   top10: "Koopt mee met de 10 traders die deze maand het meest verdienden.",
@@ -275,7 +276,7 @@ export async function renderCopyTrade() {
   if (!$("copytrade-body")) return;
   try {
     const [r, reports] = await Promise.all([api("/api/copytrade"), api("/api/copytrade/reports")]);
-    fill("copytrade-body", learnerSimSection(), learnerSection(), h("div", { class: "panel" }, ...copyTradeBody(r)));
+    fill("copytrade-body", paperSection(), learnerSimSection(), learnerSection(), h("div", { class: "panel" }, ...copyTradeBody(r)));
     fill(
       "copytrade-reports",
       reports.length === 0

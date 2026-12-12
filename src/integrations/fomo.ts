@@ -37,7 +37,11 @@ export async function fetchBoard(window: "30d" | "7d", key: string, fetchImpl: t
 }
 
 /** `pair`: the facts of the same DexScreener pair (txns, volume, socials, boosts) for the learning trader (12 Dec). */
-export type Price = { priceUsd: number; liquidityUsd: number; ageHours?: number | null; pair?: PairInfo };
+export type Price = {
+  priceUsd: number; liquidityUsd: number; ageHours?: number | null; pair?: PairInfo;
+  /** 12 Dec (paper portfolio): DexScreener's price change over 1 and 6 hours in percent, and the coin's symbol and name. */
+  change1h?: number; change6h?: number; symbol?: string; name?: string;
+};
 
 /** Prices for up to 30 tokens on one DexScreener chain, keyed by lower-case address. Unknown tokens are absent. */
 export async function fetchPrices(dexChainId: string, addresses: string[], fetchImpl: typeof fetch = fetch): Promise<Map<string, Price>> {
@@ -47,7 +51,7 @@ export async function fetchPrices(dexChainId: string, addresses: string[], fetch
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`Prijzen ophalen bij DexScreener mislukt (HTTP ${res.status}).`);
-  const pairs = (await res.json().catch(() => [])) as { baseToken?: { address?: string }; priceUsd?: string; liquidity?: { usd?: number }; pairCreatedAt?: number }[];
+  const pairs = (await res.json().catch(() => [])) as { baseToken?: { address?: string; symbol?: string; name?: string }; priceUsd?: string; liquidity?: { usd?: number }; pairCreatedAt?: number; priceChange?: { h1?: number; h6?: number } }[];
   for (const p of Array.isArray(pairs) ? pairs : []) {
     const addr = p.baseToken?.address?.toLowerCase();
     const price = Number(p.priceUsd);
@@ -56,7 +60,12 @@ export async function fetchPrices(dexChainId: string, addresses: string[], fetch
     const seen = out.get(addr);
     const ageHours = typeof p.pairCreatedAt === "number" ? (Date.now() - p.pairCreatedAt) / 3600_000 : null;
     const pair = parsePairInfo(p) ?? undefined;
-    if (!seen || liq > seen.liquidityUsd) out.set(addr, { priceUsd: price, liquidityUsd: liq, ...(ageHours == null ? {} : { ageHours }), ...(pair ? { pair } : {}) });
+    const extra: Partial<Price> = {};
+    if (Number.isFinite(Number(p.priceChange?.h1)) && p.priceChange?.h1 != null) extra.change1h = Number(p.priceChange.h1);
+    if (Number.isFinite(Number(p.priceChange?.h6)) && p.priceChange?.h6 != null) extra.change6h = Number(p.priceChange.h6);
+    if (p.baseToken?.symbol) extra.symbol = p.baseToken.symbol;
+    if (p.baseToken?.name) extra.name = p.baseToken.name;
+    if (!seen || liq > seen.liquidityUsd) out.set(addr, { ...(ageHours == null ? { priceUsd: price, liquidityUsd: liq } : { priceUsd: price, liquidityUsd: liq, ageHours }), ...(pair ? { pair } : {}), ...extra });
   }
   return out;
 }
