@@ -26,58 +26,82 @@ export function approvalButtons(id: string, kind: string): Button[][] {
   return rows;
 }
 
-type ButtonCommand = "approve" | "reject" | "idea_build" | "idea_later" | "idea_no";
+type ButtonCommand = "approve" | "reject" | "idea_build" | "idea_later" | "idea_no" | "pending";
 
-/** A tapped button back into a command: approvals and Scout's idea votes. */
+/** A tapped button back into a command: approvals, Scout's idea votes, and "show what waits" from a digest. */
 export function parseButton(data: string | undefined): { command: ButtonCommand; args: string[] } | null {
-  const m = /^(approve|reject|idea_build|idea_later|idea_no):([A-Za-z0-9_-]{1,64})$/.exec(data ?? "");
+  const m = /^(approve|reject|idea_build|idea_later|idea_no|pending):([A-Za-z0-9_-]{1,64})$/.exec(data ?? "");
   return m ? { command: m[1] as ButtonCommand, args: [m[2]] } : null;
 }
 
-/** Sends to Jarne's chat, optionally with buttons under the (last) message. Without a bot token it prints to stdout. */
-export async function notify(text: string, buttons?: (Button | UrlButton)[][]): Promise<void> {
+/**
+ * Low-level: sends text to Jarne's chat, optionally with buttons under the (last) message. Without a bot token it prints
+ * to stdout. Senders never call this directly: they go through lib/notify.ts, which decides what goes out and when.
+ */
+export async function sendText(text: string, buttons?: (Button | UrlButton)[][]): Promise<void> {
   if (!isTelegramConfigured()) {
     console.log(`[telegram:not-configured]\n${text}`);
     return;
   }
   const chunks = splitMessage(text);
   for (const [i, chunk] of chunks.entries()) {
-    const markup = buttons && i === chunks.length - 1 ? { reply_markup: { inline_keyboard: buttons } } : {};
+    const markup = buttons?.length && i === chunks.length - 1 ? { reply_markup: { inline_keyboard: buttons } } : {};
     await call("sendMessage", { chat_id: config.telegram.chatId, text: chunk, ...markup });
   }
 }
 
 export type Photo = { url: string; caption?: string };
+export type Media = { type: "photo" | "video"; url: string; caption?: string };
 
 /** Telegram albums: at most 10 photos each, captions cut to 1024 characters, photos without an address skipped. */
 export function mediaGroups(photos: Photo[]): { type: "photo"; media: string; caption?: string }[][] {
-  const items = photos.filter((p) => p.url).map((p) => ({ type: "photo" as const, media: p.url, ...(p.caption ? { caption: p.caption.slice(0, 1024) } : {}) }));
-  const groups: (typeof items)[] = [];
-  for (let i = 0; i < items.length; i += 10) groups.push(items.slice(i, i + 10));
+  return albumGroups(photos.map((p) => ({ type: "photo" as const, ...p }))) as { type: "photo"; media: string; caption?: string }[][];
+}
+
+/** Albums of photos and videos mixed (Telegram allows both in one album): at most 10 each, captions cut to 1024. */
+export function albumGroups(items: Media[]): { type: "photo" | "video"; media: string; caption?: string }[][] {
+  const list = items.filter((p) => p.url).map((p) => ({ type: p.type, media: p.url, ...(p.caption ? { caption: p.caption.slice(0, 1024) } : {}) }));
+  const groups: (typeof list)[] = [];
+  for (let i = 0; i < list.length; i += 10) groups.push(list.slice(i, i + 10));
   return groups;
 }
 
-/** Sends photos (by public URL) to Jarne's chat: one photo alone, more as albums. A failing photo never blocks the rest. */
-export async function notifyPhotos(photos: Photo[]): Promise<void> {
+/** One photo or video with its caption and the buttons right under it: one message. Falls back to text when the media fails. */
+export async function sendMedia(m: Media, caption: string, buttons?: (Button | UrlButton)[][]): Promise<void> {
+  if (!isTelegramConfigured()) {
+    console.log(`[telegram:not-configured] ${m.type} ${m.url}\n${caption}`);
+    return;
+  }
+  const markup = buttons?.length ? { reply_markup: { inline_keyboard: buttons } } : {};
+  try {
+    if (m.type === "video") await call("sendVideo", { chat_id: config.telegram.chatId, video: m.url, caption: caption.slice(0, 1024), supports_streaming: true, ...markup });
+    else await call("sendPhoto", { chat_id: config.telegram.chatId, photo: m.url, caption: caption.slice(0, 1024), ...markup });
+  } catch (err) {
+    console.warn(`[telegram] ${m.type} not sent: ${(err as Error).message}`);
+    await sendText(`${caption}\n(${m.type === "video" ? "video" : "foto"}: ${m.url})`, buttons);
+  }
+}
+
+/** Photos and videos as albums (one item alone as itself). A failing album never blocks the rest. */
+export async function sendAlbum(items: Media[]): Promise<void> {
   if (!isTelegramConfigured()) return;
-  for (const group of mediaGroups(photos)) {
+  for (const group of albumGroups(items)) {
     try {
-      if (group.length === 1) await call("sendPhoto", { chat_id: config.telegram.chatId, photo: group[0].media, caption: group[0].caption });
+      const one = group[0];
+      if (group.length === 1 && one.type === "video") await call("sendVideo", { chat_id: config.telegram.chatId, video: one.media, caption: one.caption, supports_streaming: true });
+      else if (group.length === 1) await call("sendPhoto", { chat_id: config.telegram.chatId, photo: one.media, caption: one.caption });
       else await call("sendMediaGroup", { chat_id: config.telegram.chatId, media: group });
     } catch (err) {
-      console.warn(`[telegram] photos not sent: ${(err as Error).message}`);
+      console.warn(`[telegram] album not sent: ${(err as Error).message}`);
     }
   }
 }
 
-/** Sends a video (by public URL) to Jarne's chat, so he sees and hears it before approving. Never blocks the question. */
-export async function notifyVideo(url: string, caption?: string): Promise<void> {
-  if (!isTelegramConfigured()) return;
-  try {
-    await call("sendVideo", { chat_id: config.telegram.chatId, video: url, ...(caption ? { caption: caption.slice(0, 1024) } : {}), supports_streaming: true });
-  } catch (err) {
-    console.warn(`[telegram] video not sent: ${(err as Error).message}`);
-  }
+/** After a tap: the row with the tapped item goes; the rest of a batch stays tappable. "alles" clears everything. */
+export function remainingButtons(rows: { callback_data?: string; url?: string; text: string }[][] | undefined, arg: string) {
+  if (!rows || arg === "alles" || arg === "all") return [];
+  const left = rows.filter((r) => !r.some((b) => b.callback_data?.endsWith(`:${arg}`)));
+  return left.some((r) => r.some((b) => b.callback_data)) ? left : [];
 }
 
 export function splitMessage(text: string, max = MAX_LEN): string[] {
@@ -102,7 +126,7 @@ interface Update {
     photo?: { file_id: string; file_size?: number }[];
     document?: { file_id: string; file_name?: string; mime_type?: string };
   };
-  callback_query?: { id: string; data?: string; message?: { chat: { id: number }; message_id: number } };
+  callback_query?: { id: string; data?: string; message?: { chat: { id: number }; message_id: number; reply_markup?: { inline_keyboard?: { text: string; callback_data?: string; url?: string }[][] } } };
 }
 
 export type CommandHandler = (command: string, args: string[]) => Promise<string>;
@@ -140,23 +164,24 @@ export function startCommandPolling(handler: CommandHandler, onFile?: FileHandle
             await call("answerCallbackQuery", { callback_query_id: cb.id, text: parsed && fromJarne ? "Bezig…" : "Niet toegestaan" }).catch(() => {});
             if (!parsed || !fromJarne) continue;
             const reply = await handler(parsed.command, parsed.args).catch((err: Error) => `Error: ${err.message}`);
-            // The buttons are used: take them away so a second tap cannot happen.
-            await call("editMessageReplyMarkup", { chat_id: config.telegram.chatId, message_id: cb.message!.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
-            await notify(reply);
+            // The tapped item's buttons are used: take them away so a second tap cannot happen (the rest of a batch stays).
+            const left = remainingButtons(cb.message!.reply_markup?.inline_keyboard, parsed.args[0]);
+            await call("editMessageReplyMarkup", { chat_id: config.telegram.chatId, message_id: cb.message!.message_id, reply_markup: { inline_keyboard: left } }).catch(() => {});
+            if (reply) await sendText(reply);
             continue;
           }
           const msg = u.message;
           if (!msg || String(msg.chat.id) !== config.telegram.chatId) continue;
           // A screenshot or PDF: the CEO agent looks at it and answers.
           if (onFile && (msg.photo?.length || msg.document)) {
-            await notify("📎 Ontvangen, de CEO kijkt ernaar…");
+            await sendText("📎 Ontvangen, de CEO kijkt ernaar…");
             try {
               const files = msg.photo?.length
                 ? [{ name: "screenshot.jpg", type: "image/jpeg", data: await downloadFile(msg.photo[msg.photo.length - 1].file_id) }]
                 : [{ name: msg.document!.file_name ?? "bestand", type: msg.document!.mime_type ?? "", data: await downloadFile(msg.document!.file_id) }];
-              await notify(await onFile(msg.caption ?? "", files));
+              await sendText(await onFile(msg.caption ?? "", files));
             } catch (err) {
-              await notify(`Kon het bestand niet bekijken: ${(err as Error).message}`);
+              await sendText(`Kon het bestand niet bekijken: ${(err as Error).message}`);
             }
             continue;
           }
@@ -166,7 +191,7 @@ export function startCommandPolling(handler: CommandHandler, onFile?: FileHandle
           const reply = await handler(command.slice(1).split("@")[0].toLowerCase(), args).catch(
             (err: Error) => `Error: ${err.message}`,
           );
-          await notify(reply);
+          if (reply) await sendText(reply);
         }
       } catch (err) {
         console.error("[telegram] polling error:", err);

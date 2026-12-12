@@ -34,7 +34,7 @@ import sharp from "sharp";
 import * as printify from "../integrations/printify.js";
 import { designUrl, saveDesign } from "../lib/design.js";
 import { COLLECTIONS, collectionLabel, collectionOf, leadPhotos, weeklyPostKind, type PostKind } from "../lib/etsyStrategy.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import { shopId as printifyShopId } from "./printifyFlow.js";
 import { enqueue } from "../lib/tasks.js";
 import { captionsTask, linkShortsTask, statsTask, syncPostedTask, uploadTask } from "./youtubeUpload.js";
@@ -181,7 +181,7 @@ async function marketingReview(payload: Record<string, unknown>, ctx: TaskContex
     await log.info(`Marketing ${b.name}: strategie bijgewerkt, ${created} nieuwe actie(s)`, { focus: review.strategy.focus }, taskId);
   }
 
-  if (summaries.length) await notify(`📣 Marketing, deze week\n${summaries.map((s) => `• ${s}`).join("\n")}\n\nTo-do's voor jou staan op het dashboard bij Bedrijven.`);
+  if (summaries.length) await toDigest("etsy", `Marketing-review van de week: ${summaries.length} bedrijf/bedrijven bijgewerkt → Bedrijven`, { kind: "marketing_review", key: "marketing-review" });
   return { businesses: businesses.map((b) => b.id), measured };
 }
 
@@ -752,7 +752,7 @@ export const marketingAgent: AgentDefinition = {
     youtube_upload: "Een video uit de bibliotheek op YouTube zetten met titel, beschrijving, tags en thumbnail (alleen na Jarnes Approve op Telegram)",
     video_check: "Eén video uit de bibliotheek controleren (tweede agent): geluid, loudness, geen piep, formaat, lengte, en of titel, beschrijving en hashtags kloppen met de notitie (een fractie van een cent)",
     video_autopost: "Elk uur om :50 (niet 01:00-06:30): video's van kanalen die zelf mogen plaatsen controleren; goed = ingepland zoals na Jarnes Approve, niet goed = naar Jarne met de redenen",
-    video_overview: "Elke dag om 20:15: overzicht naar Jarne van wat vandaag zelf online ging, wat volgt, en wat de controle naar hem terugstuurde",
+    video_overview: "Elke dag om 20:55: wat vandaag zelf online ging en wat de controle naar Jarne terugstuurde, als regels in het avondoverzicht (21:05)",
     seo_rewrite_all: "Alle Etsy-titels en tags herschrijven naar hoe kopers zoeken ('<beroep> gifts', 'for men', 'christmas sweatshirt'), in rondes van 40",
   },
   handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, pinterest_pins: pinterestPins, meta_posts: metaPosts, seo_rewrite_all: seoRewriteAll, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: (p, ctx) => statsTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),

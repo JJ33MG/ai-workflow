@@ -28,7 +28,7 @@ import {
 } from "../lib/copytrade.js";
 import { agentLogger } from "../lib/logger.js";
 import { isLive, liveCatchUp, liveClose, liveOpen, realExec, requestLive, stopLive, walletKeyStatus, type LiveExec } from "./copytradeLive.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import { rugcheck } from "../integrations/rugcheck.js";
 import { HELIUS_BUDGET, backtestSummary, creditsUsed, pollHl, pollWallets, sourceSets, startRefresh, traderTable } from "./copytradeSources.js";
 import { certaintyGroups } from "../lib/copytradeSources.js";
@@ -407,10 +407,20 @@ const defaultAssess = (facts: string) =>
     prompt: facts,
   });
 
+/** The daily paper report in one line: the test day, how many strategies are ready for live, problems. */
+export function reportLine(text: string): string {
+  const day = /dag (\d+) van (\d+)/.exec(text);
+  const ready = (text.match(/klaar voor live: ja/g) ?? []).length;
+  const total = (text.match(/klaar voor live:/g) ?? []).length;
+  const problems = /⚠️ Problemen/.test(text);
+  return `Copy-trade papier${day ? ` dag ${day[1]}/${day[2]}` : ""}: ${ready} van ${total} klaar voor live${problems ? " · ⚠️ problemen" : ""} → Copy-trade`;
+}
+
 export async function sendReport(deps: Parameters<typeof buildReport>[0] = {}) {
   const text = await buildReport(deps);
   await db.copyReport.create({ data: { day: dayOf(deps.now ?? new Date()), text } });
-  await notify(text);
+  // 12 Dec: one line in the evening digest; the full report stays on the dashboard (Copy-trade, Dagrapporten).
+  await toDigest("trader", reportLine(text), { kind: "copytrade_report", key: "copytrade-report" });
   return { sent: true, health: text.split("\n").find((l) => l.startsWith("Gezondheid")) ?? "" };
 }
 

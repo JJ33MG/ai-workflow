@@ -12,7 +12,7 @@ import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { isAuto } from "../lib/autonomy.js";
 import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import { markPosted, replaceVideoFile, videoLibrary, videosDir } from "../lib/videoPosts.js";
 import { platformPauses } from "../lib/socialVideo.js";
 import { z } from "zod";
@@ -273,7 +273,9 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   const privateNote = v.business === "clipping" ? " Wacht privé tot je hem publiceert in Clips indienen."
     : r.privacyStatus === "private" ? " YouTube zette hem op privé (de koppeling is nog niet door Google gecontroleerd): zet hem in Studio op Openbaar." : "";
   await log.info(`Op YouTube (${link.title}): ${v.ytTitle} → ${url}${thumb}.${privateNote}`, undefined, taskId);
-  await notify(`📺 Op YouTube gezet (${link.title}): ${v.ytTitle}\n${url}${thumb}.${privateNote}`).catch(() => undefined);
+  // 12 Dec: one short line in the next digest (the link and the details are in the log and on the Video's page).
+  const short = (v.ytTitle ?? v.title).replace(/\s*#shorts?\b/gi, "").trim();
+  await toDigest("video", `${link.title}: ${short.length > 40 ? `${short.slice(0, 39)}…` : short}${r.privacyStatus === "private" && v.business !== "clipping" ? " (⚠️ privé: zet op Openbaar)" : ""}`, { kind: "youtube_upload" }).catch(() => undefined);
   return { id: r.id, url, privacyStatus: r.privacyStatus };
 }
 
@@ -378,7 +380,7 @@ export async function syncPostedTask(_payload: Record<string, unknown>, { log, t
   }
   if (marked.length) {
     await log.info(`Online gevonden op YouTube: ${marked.length} video('s): ${marked.map((m) => m.title).join("; ")}`, undefined, taskId);
-    await notify(`📺 Op je kanalen gevonden en als geplaatst gemarkeerd (${marked.length}):\n${marked.map((m) => `• ${m.title}`).join("\n")}\nOndertitels worden er automatisch bij gezet.`).catch(() => undefined);
+    await toDigest("video", `${marked.length} video('s) op je kanalen gevonden en als geplaatst gemarkeerd`, { kind: "youtube_sync" }).catch(() => undefined);
   }
   return { marked: marked.length };
 }

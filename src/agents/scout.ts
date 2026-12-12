@@ -8,8 +8,8 @@ import { config } from "../config.js";
 import { db } from "../db.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
-import { IDEA_KINDS, formatIdea, ideaButtons, tasteDigest } from "../lib/ideas.js";
-import { notify } from "../lib/telegram.js";
+import { IDEA_KINDS, tasteDigest } from "../lib/ideas.js";
+import { queueIdea } from "../lib/notify.js";
 import { collectBriefingData, formatBriefing } from "./ceo.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -126,7 +126,10 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
       "brain (make the Brain itself better: automate something manual, fix what keeps failing, a new agent or integration), " +
       "trend (a timely trend or season to ride). Be specific and realistic about money (a range), cost, effort (low/medium/high) " +
       "and risks; never promise income. The first step is something Jarne or the agents can do this week. " +
-      "Write in Dutch, short sentences. sourceUrls only from the research notes.",
+      "Write in Dutch, short sentences. sourceUrls only from the research notes. Jarne reads each idea on his phone in six lines " +
+      "(12 Dec), so keep these fields short: summary one sentence (max 20 words); money a realistic amount per month and where " +
+      "that number comes from (max 20 words); cost the euros and Jarne's own hours (max 12 words); risks one sentence (max 15 words). " +
+      "Put longer detail in whyNow and firstStep.",
     prompt:
       `Research notes:\n${research.text}\n\nSources found:\n${research.sources.map((s) => `- ${s.title}: ${s.url}`).join("\n")}\n\n` +
       `Write exactly ${mode.count} ideas. ${mode.origin === "daily" ? "All of kind new_business, in three different sectors, none related to his current businesses; exactly one has outsideBox=true: something Jarne would not think of himself. " +
@@ -167,12 +170,9 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
     );
   }
 
-  const header =
-    mode.origin === "weekly" ? "🔧 Scout: wekelijkse Brain-review" : mode.origin === "topic" ? `🔎 Scout: ${mode.focus.slice(0, 80)}` : "💡 Scout: ideeën van vandaag";
-  await notify(`${header}\n${created.length} idee(ën). Tik per idee: Bouwen, Later of Nee. Alles staat ook op het dashboard onder Ideeën.`);
-  for (const [n, idea] of created.entries()) {
-    await notify(formatIdea({ ...idea, sources: idea.sources as { url: string; title?: string }[] }, n + 1), ideaButtons(idea.id));
-  }
+  // 12 Dec: no header message; each idea goes out in the short format with Ja / Nee / Later (lib/notify.ts), after the
+  // quiet hours and within the daily cap; what does not fit waits as a line in the next digest and on the Ideeën page.
+  for (const idea of created) await queueIdea(idea.id);
   await log.info(`Scout: ${created.length} idee(ën) (${mode.origin}): ${created.map((c) => c.title).join(" · ")}`, undefined, taskId);
   return { ideas: created.length };
 }

@@ -1,19 +1,22 @@
-// An approval about a video shows the video itself on Telegram before the buttons (Jarne, 27 Nov).
+// Routing (Jarne, 12 Dec): an approval is not sent the moment it is asked; it is queued for the Telegram tick, which
+// sends it after the quiet hours, batched with others and within the daily cap. A quiet one (the autopost check decides
+// it) is not queued at all.
 import { describe, expect, it, vi } from "vitest";
 
-const sent: string[] = [];
-vi.mock("../src/lib/telegram.js", () => ({
-  notify: async (text: string) => { sent.push(`text:${text.split("\n")[0]}`); },
-  notifyPhotos: async () => { sent.push("photos"); },
-  notifyVideo: async (url: string) => { sent.push(`video:${url}`); },
-  approvalButtons: () => [],
-}));
-vi.mock("../src/db.js", () => ({ db: { approval: { create: async () => ({ id: "a1" }) }, listing: { findMany: async () => [] } } }));
+const queued: string[] = [];
+vi.mock("../src/lib/notify.js", () => ({ queueApproval: async (id: string) => { queued.push(id); }, showPending: async () => "" }));
+vi.mock("../src/db.js", () => ({ db: { approval: { create: async (q: { data: { title: string } }) => ({ id: q.data.title === "Video" ? "a1" : "a2" }) } } }));
 
-describe("approvals with a video", () => {
-  it("sends the video first, then the question with the buttons", async () => {
+describe("requestApproval", () => {
+  it("queues the approval for Jarne's Telegram instead of sending at once", async () => {
     const { requestApproval } = await import("../src/lib/approvals.js");
-    await requestApproval({ agentId: "routify", kind: "video_post", title: "Video: markets", details: "Geluid: x", payload: { videoUrl: "https://cdn.example/v.mp4" } });
-    expect(sent).toEqual(["video:https://cdn.example/v.mp4", "text:🟡 Jouw akkoord nodig: Video: markets"]);
+    await requestApproval({ agentId: "routify", kind: "video_post", title: "Video", details: "Geluid: x", payload: { videoUrl: "https://cdn.example/v.mp4" } });
+    expect(queued).toEqual(["a1"]);
+  });
+
+  it("does not queue a quiet request (the autopost check shows it only when it fails)", async () => {
+    const { requestApproval } = await import("../src/lib/approvals.js");
+    await requestApproval({ agentId: "marketing", kind: "youtube_upload", title: "Quiet", details: "x", quiet: true });
+    expect(queued).toEqual(["a1"]);
   });
 });

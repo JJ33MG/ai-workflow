@@ -1,8 +1,6 @@
 import { db } from "../db.js";
-import { formatEur, toEurCents } from "./money.js";
-import { approvalButtons, notify, notifyPhotos, notifyVideo, type Photo } from "./telegram.js";
-import { saveCard } from "./approvalCard.js";
-import * as etsy from "../integrations/etsy.js";
+import { hasOwnMedia } from "./approvalView.js";
+import { queueApproval, showPending } from "./notify.js";
 
 const STATUS_NL: Record<string, string> = {
   approved: "goedgekeurd",
@@ -18,23 +16,6 @@ const executors = new Map<string, ApprovalExecutor>();
 /** Agents register what should happen when Jarne approves a given kind. */
 export function registerApprovalExecutor(kind: string, fn: ApprovalExecutor) {
   executors.set(kind, fn);
-}
-
-/** A photo per listing (Printify's mockup or the listing's main photo on Etsy), with its title and price. */
-async function listingPhotos(ids: string[]): Promise<Photo[]> {
-  const rows = await db.listing.findMany({ where: { id: { in: ids.slice(0, 20) } }, select: { title: true, priceCents: true, imageUrl: true, etsyListingId: true } });
-  const out: Photo[] = [];
-  for (const r of rows) {
-    const url = r.imageUrl ?? (r.etsyListingId ? await etsy.getLargeImageUrl(r.etsyListingId).catch(() => null) : null);
-    if (url) out.push({ url, caption: `${r.title}${r.priceCents ? ` · €${(r.priceCents / 100).toFixed(2)}` : ""}` });
-  }
-  return out;
-}
-
-/** The photos an approval carries itself: payload.photos = [{ url, caption }]. */
-function photosOf(payload: Record<string, unknown> | undefined): Photo[] {
-  const raw = Array.isArray(payload?.photos) ? (payload!.photos as { url?: unknown; caption?: unknown }[]) : [];
-  return raw.filter((p) => typeof p?.url === "string" && p.url).map((p) => ({ url: String(p.url), ...(typeof p.caption === "string" ? { caption: p.caption } : {}) }));
 }
 
 export async function requestApproval(input: {
@@ -57,44 +38,20 @@ export async function requestApproval(input: {
 }
 
 
-/** Shows an approval on Telegram: what it is about (photo, video or a picture card), then the question and the buttons. */
+/**
+ * Shows an approval to Jarne on Telegram (12 Dec): queued, and the Telegram tick (lib/notify.ts, every 5 minutes) sends
+ * it with the media first (video, photos or a picture card), three short lines and the buttons; several together as one
+ * album with buttons per item. Never in the quiet hours; above the daily cap it is counted in the next digest instead.
+ */
 export async function announce(a: { id: string; kind: string; title: string; details: string; amountCents?: number | null; currency?: string | null; payload?: unknown }) {
-  const input = { ...a, payload: (a.payload ?? {}) as Record<string, unknown> };
-  const approval = a;
-  const amount =
-    input.amountCents != null && input.currency
-      ? ` (${formatEur(toEurCents(input.amountCents, input.currency))})`
-      : "";
-  // Jarne, 27 Nov: an approval about listings first shows the products themselves, then the buttons.
-  const listingIds = Array.isArray(input.payload?.listingIds) ? (input.payload!.listingIds as string[]) : [];
-  // Its own photos (e.g. the lifestyle and the flat mockup of each product) replace the one photo per listing.
-  const photos = photosOf(input.payload);
-  if (photos.length) await notifyPhotos(photos).catch(() => undefined);
-  else if (listingIds.length) await notifyPhotos(await listingPhotos(listingIds)).catch(() => undefined);
-  // A post to approve shows the photo exactly as it would go out.
-  const photoUrl = typeof input.payload?.photoUrl === "string" ? input.payload.photoUrl : null;
-  if (photoUrl) await notifyPhotos([{ url: photoUrl, caption: input.title.slice(0, 200) }]).catch(() => undefined);
-  // A video to approve: the video itself, with its sound, exactly as it would go out.
-  const videoUrl = typeof input.payload?.videoUrl === "string" ? input.payload.videoUrl : null;
-  if (videoUrl) await notifyVideo(videoUrl, input.title.slice(0, 200)).catch(() => undefined);
-  // Jarne, 30 Nov: everything to approve must be visible on Telegram. Without its own photo or video: a picture card.
-  // A before/after (payload.card) is drawn as a card too, next to the photos of the products it changes.
-  if ((!listingIds.length && !photos.length && !photoUrl && !videoUrl) || input.payload.card === true) {
-    const card = await saveCard({ title: input.title, details: input.details, amount: amount.replace(/^ \((.*)\)$/, "$1") || undefined }).catch(() => null);
-    if (card) await notifyPhotos([{ url: card, caption: input.title.slice(0, 200) }]).catch(() => undefined);
-  }
-  await notify(`🟡 Jouw akkoord nodig${amount}: ${input.title}\n${input.details}`, approvalButtons(approval.id, input.kind));
+  await queueApproval(a.id);
 }
 
-/** Sends the open approvals that went out as text only again, now with their picture card (30 Nov). */
-/** Sends text-only pending approvals again (or just the given ones), e.g. when Jarne can't find a card on Telegram. */
+/** Sends the pending approvals that went out as text only again, now visual (30 Nov); or just the given ones (2 Dec). */
 export async function resendPending(ids?: string[]): Promise<number> {
   const open = await db.approval.findMany({ where: { status: "pending", ...(ids?.length ? { id: { in: ids } } : {}) }, orderBy: { createdAt: "asc" } });
-  const textOnly = open.filter((a) => {
-    const p = (a.payload ?? {}) as Record<string, unknown>;
-    return !p.photoUrl && !p.videoUrl && !photosOf(p).length && !(Array.isArray(p.listingIds) && p.listingIds.length);
-  });
-  for (const a of textOnly) await announce(a);
+  const textOnly = open.filter((a) => !hasOwnMedia(a));
+  if (textOnly.length) await showPending(textOnly.map((a) => a.id));
   return textOnly.length;
 }
 
@@ -109,18 +66,20 @@ export async function decide(id: string, approve: boolean): Promise<string> {
     return existing ? `Al ${STATUS_NL[existing.status] ?? existing.status}: ${existing.title}` : `Geen beslissing met id ${id}`;
   }
   const approval = await db.approval.findUniqueOrThrow({ where: { id } });
-  if (!approve) return `Afgewezen: ${approval.title}`;
+  const short = approval.title.length > 60 ? `${approval.title.slice(0, 59)}…` : approval.title;
+  if (!approve) return `❌ Afgewezen: ${short}`;
 
   const executor = executors.get(approval.kind);
-  if (!executor) return `Goedgekeurd: ${approval.title} (er hoeft niets uitgevoerd te worden)`;
+  if (!executor) return `✅ Goedgekeurd: ${short}`;
   try {
     const outcome = await executor(approval.payload as Record<string, unknown>);
     await db.approval.update({ where: { id }, data: { status: "executed" } });
-    return `Goedgekeurd en uitgevoerd: ${approval.title}\n${outcome}`;
+    const first = String(outcome ?? "").split("\n")[0];
+    return `✅ Goedgekeurd: ${short}${first ? `\n${first.length > 140 ? `${first.slice(0, 139)}…` : first}` : ""}`;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await db.approval.update({ where: { id }, data: { status: "failed" } });
-    return `Goedgekeurd, maar uitvoeren mislukte: ${message}`;
+    return `⚠️ Goedgekeurd, maar mislukt: ${short}\n${message.slice(0, 200)}`;
   }
 }
 

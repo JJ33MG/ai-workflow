@@ -2331,3 +2331,10 @@ h1 {
 
 /* Papieren portefeuille €100 (12 Dec) */
 .lt-paper tr.lt-chosen td { background: var(--surface-2); }
+
+/* Telegram page (12 Dec): the day's messages and the settings. */
+.tg-form { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; }
+.tg-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
+.tg-field input { min-width: 7rem; }
+.tg-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.tg-digest { white-space: pre-wrap; margin: 0.25rem 0 0; font: inherit; }

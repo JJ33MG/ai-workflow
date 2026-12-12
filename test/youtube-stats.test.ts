@@ -6,7 +6,7 @@ const settings = new Map<string, unknown>();
 vi.mock("../src/db.js", () => ({ db: {}, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); } }));
 vi.mock("../src/lib/approvals.js", () => ({ requestApproval: async () => ({ id: "x" }), registerApprovalExecutor: () => undefined }));
 vi.mock("../src/lib/tasks.js", () => ({ enqueue: async () => ({}) }));
-vi.mock("../src/lib/telegram.js", () => ({ notify: async () => undefined }));
+vi.mock("../src/lib/notify.js", () => ({ toDigest: async () => undefined, urgent: async () => undefined, queueApproval: async () => undefined, showPending: async () => "" }));
 process.env.YOUTUBE_CLIENT_ID = "cid";
 process.env.YOUTUBE_CLIENT_SECRET = "csecret";
 process.env.COPYTRADE_SECRET_KEY = "test secret";

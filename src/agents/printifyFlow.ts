@@ -4,7 +4,7 @@
 // Orders for these listings are fulfilled by Printify itself; the Printful order flow skips them
 // (they have no printfulVariant).
 import { getSetting, setSetting, db } from "../db.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import * as printify from "../integrations/printify.js";
 import { requestApproval } from "../lib/approvals.js";
 import type { CatalogEntry, CatalogVariant } from "../lib/catalogSetup.js";
@@ -182,7 +182,8 @@ export async function printifySetup(_payload: Record<string, unknown>, { log, ta
   if (!(await getSetting<boolean>("printify.explored"))) {
     const ideas = await printifyExplore(blueprints ?? undefined).catch(() => [] as string[]);
     if (ideas.length) {
-      await notify(`🧵 Printify: mokken, posters en tassen staan nu klaar.\n${lines.join("\n")}\n\nWat een drukker in de EU nog meer maakt:\n${ideas.join("\n")}\n\nZeg welke je erbij wil.`);
+      await log.info(`Printify: wat een drukker in de EU nog meer maakt`, { ideas }, taskId);
+      await toDigest("etsy", `Printify klaar: ${out.length} producttypes; ${ideas.length} extra mogelijkheden → Activiteit`, { kind: "printify_setup" });
       await setSetting("printify.explored", true);
     }
   }

@@ -14,7 +14,7 @@ import {
   type History, annualFromConcept, annualFundamentals, cleanUniverse, fillQ4, filedQuarters, fundamentals, weekly, yearRows, momentum, planDeposit, prefilter, scoreCandidate,
   applyQuality, instantByYear, latestVsYearAgo, qualityChecks,
 } from "../lib/radar.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import { cryptoBacktest, cryptoDaily } from "./investCrypto.js";
 import { logStockAdvice } from "./learnerInvest.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
@@ -270,9 +270,8 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
   await setSetting(RADAR_KEY, radar);
   // The learning trader (12 Dec): each company's call of the day into the journal, reviewed after 1 and 4 weeks.
   await logStockAdvice([...usTop, ...euTop], now).catch((e: Error) => errors.push(`dagboek: ${e.message.slice(0, 80)}`));
-  const line = (p: Pick, i: number) => `${i + 1}. ${p.name.slice(0, 40)} (${p.symbol}) · score ${p.score}\n   ${p.reasons.slice(0, 2).join("; ")}${p.risks.length ? `\n   ⚠️ ${p.risks.join("\n   ⚠️ ")}` : "\n   ✓ geen kanttekeningen gevonden"}`;
-  const msg = `📡 Beleggingsradar van vandaag\n${radar.scanned.us} groeiende Amerikaanse bedrijven bekeken (${radar.scanned.usPriced} met koers) en ${radar.scanned.eu} Europese.\n\n🇺🇸 Top 5\n${usTop.slice(0, 5).map(line).join("\n")}\n\n🇪🇺 Top 5\n${euTop.slice(0, 5).map(line).join("\n")}\n\nAlles en de uitleg: dashboard → Beleggen. Geen advies: jij beslist.`;
-  await notify(msg).catch(() => undefined);
+  // 12 Dec: one line in the evening digest; the top 5 with the explanations stay on the dashboard (Beleggen).
+  await toDigest("beleggen", `Aandelenradar: VS ${usTop.slice(0, 3).map((p) => p.symbol).join(", ") || "–"} · EU ${euTop.slice(0, 3).map((p) => p.symbol).join(", ") || "–"} → Beleggen`, { kind: "radar_scan", key: "radar-scan" }).catch(() => undefined);
   await log.info(`Beleggingsradar: ${us.length} VS-groeiers, ${priced.length} met koers, ${eu.length} Europees; top VS ${usTop.slice(0, 3).map((p) => p.symbol).join(", ")}; top EU ${euTop.slice(0, 3).map((p) => p.symbol).join(", ")}${errors.length ? `; problemen: ${errors.slice(0, 3).join(" · ")}` : ""}`, undefined, taskId);
   return { us: us.length, priced: priced.length, eu: eu.length, errors: errors.length };
 }
@@ -292,7 +291,7 @@ async function alerts(_p: Record<string, unknown>, { log, taskId }: TaskContext)
     if (now && now.score < 35) notes.push(`${h.name ?? h.ticker}: radarscore nu ${now.score}: ${now.risks[0] ?? "de signalen zijn zwakker"}.`);
     await sleep(300);
   }
-  if (notes.length) await notify(`📡 Beleggingsradar: let op\n${notes.join("\n")}\n\nGeen advies: jij beslist.`).catch(() => undefined);
+  if (notes.length) await toDigest("beleggen", `Let op bij je aandelen: ${notes.map((n) => n.split(":")[0]).join(", ")} → Beleggen`, { kind: "radar_alerts", key: "radar-alerts" }).catch(() => undefined);
   await log.info(`Beleggingsradar: ${book.holdings.length} posities gecontroleerd, ${notes.length} melding(en)`, undefined, taskId);
   return { notes: notes.length };
 }

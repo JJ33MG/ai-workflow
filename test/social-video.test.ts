@@ -17,7 +17,8 @@ vi.mock("../src/lib/approvals.js", () => ({
   registerApprovalExecutor: (k: string, fn: (p: Record<string, unknown>) => Promise<string>) => executors.set(k, fn),
 }));
 const sent: string[] = [];
-vi.mock("../src/lib/telegram.js", () => ({ notify: async (t: string) => { sent.push(t); } }));
+// 12 Dec: a failed platform is one short line in the next digest (lib/notify.ts).
+vi.mock("../src/lib/notify.js", () => ({ toDigest: async (_g: string, t: string) => { sent.push(t); } }));
 vi.mock("../src/lib/tasks.js", () => ({
   enqueue: async (agent: string, type: string, payload: Record<string, unknown>, opts?: { runAfter?: Date }) => { queued.push({ agent, type, payload, opts }); return {}; },
 }));
@@ -267,11 +268,12 @@ describe("after Approve", () => {
     expect(queued).toHaveLength(1);
     expect(queued[0]).toMatchObject({ type: "video_publish", payload: { videoUrl: VIDEO, only: ["instagram"] } });
     expect(queued[0].opts!.runAfter!.getTime()).toBeGreaterThan(now.getTime() + 10 * 60_000);
-    // Jarne hears it on Telegram, with what did go online
+    // Jarne reads it in the next digest, short, with what did go online
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatch(/Instagram/);
+    expect(sent[0]).toMatch(/Instagram mislukt/);
     expect(sent[0]).toMatch(/RoamGem 3/);
-    expect(sent[0]).toMatch(/facebook\.com\/reel\/v1/);
+    expect(sent[0]).toMatch(/wel op Facebook/);
+    expect(sent[0].length).toBeLessThan(120);
 
     // the retry only touches Instagram; success clears the failure
     let fbCalls = 0;
@@ -293,7 +295,7 @@ describe("after Approve", () => {
     const delays = queued.map((q) => q.opts!.runAfter!.getTime() - now.getTime());
     expect([...delays].sort((a, b) => a - b)).toEqual(delays);
     expect(sent).toHaveLength(2);
-    expect(sent[1]).toMatch(/opgegeven|niet meer/i);
+    expect(sent[1]).toMatch(/opgegeven/i);
     const kept = (settings.get("video.approved") as { failed?: Record<string, { tries: number; gaveUp?: boolean }> }[])[0];
     expect(kept.failed?.instagram).toMatchObject({ tries: social.MAX_TRIES, gaveUp: true });
   });

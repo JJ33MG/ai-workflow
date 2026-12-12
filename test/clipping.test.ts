@@ -1,7 +1,7 @@
 // Clipping automation (Jarne, 6 Dec): the Brain picks a campaign, a moment nobody used yet, makes the clip, posts it on
 // clipzss without approval, and once a day sends Jarne one Telegram message with every new clip and a button to submit it.
 import { describe, expect, it } from "vitest";
-import { candidateWindows, clipDescription, clipLength, digestMessage, footageName, markLive, missingFootage, markSubmitted, overlaps, parseScenes, pickCampaign, postedToday, submitList, type Campaign, type Footage, type PostedClip } from "../src/lib/clipping.js";
+import { candidateWindows, clipDescription, clipLength, footageName, markLive, missingFootage, markSubmitted, overlaps, parseScenes, pickCampaign, postedToday, submitList, type Campaign, type Footage, type PostedClip } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -95,12 +95,6 @@ describe("the 30-minute window", () => {
     const p = markLive(posted, "ready", now);
     expect(p.find((x) => x.videoUrl === "ready")?.liveAt).toBe(now.toISOString());
     expect(submitList(p, [camp("a")], now).find((r) => r.videoUrl === "ready")?.minutesLeft).toBe(30);
-  });
-  it("the morning message counts the clips ready to publish and points to the dashboard", () => {
-    const m = digestMessage(posted, [camp("a")], now, "https://brain.example/dashboard/");
-    expect(m.text).toMatch(/1 clip klaar/);
-    expect(m.text).toMatch(/30 minuten/);
-    expect(m.buttons).toEqual([[{ text: "🖥️ Open Clips indienen", url: "https://brain.example/dashboard/" }]]);
   });
 });
 

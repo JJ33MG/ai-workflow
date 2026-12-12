@@ -14,7 +14,9 @@ export interface ScheduleEntry {
 }
 
 export const SCHEDULE: ScheduleEntry[] = [
-  { cron: "0 7 * * *", agentId: "ceo", type: "briefing", label: "Dagelijks om 07:00", staleAfterMin: 26 * 60 },
+  { cron: "0 7 * * *", agentId: "ceo", type: "briefing", label: "Dagelijks om 07:00 (focus voor het ochtendoverzicht)", staleAfterMin: 26 * 60 },
+  // Jarne's Telegram (12 Dec, lib/notify.ts): approvals and ideas out in batches, the digests at 08:45 and 21:05 Prague.
+  { cron: "*/5 * * * *", agentId: "ceo", type: "telegram_tick", label: "Elke 5 minuten (Telegram: bundelen, stille uren, overzichten 08:45 en 21:05)", staleAfterMin: 20 },
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },
   // create_listings (10:00) and create_digital (11:00) paused since 29 Nov (review): 130 listings, 0 visits from Etsy search,
   // 0 sales. More listings is not the problem; they come back once the shop sells. Start one by hand in chat if needed.
@@ -40,7 +42,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "7 18 * * 1-5", agentId: "invest", type: "radar_scan", label: "Elke werkdag om 18:07", staleAfterMin: 4 * 24 * 60 },
   { cron: "13 8 * * 1-5", agentId: "invest", type: "radar_alerts", label: "Elke werkdag om 08:13", staleAfterMin: 4 * 24 * 60 },
   // Crypto (Jarne, 9 Dec): every morning the coins compared on Telegram; on Sunday the rules tested on the history.
-  { cron: "13 8 * * *", agentId: "invest", type: "crypto_daily", label: "Dagelijks om 08:13", staleAfterMin: 26 * 60 },
+  { cron: "13 8 * * *", agentId: "invest", type: "crypto_daily", label: "Dagelijks om 08:13 (in het ochtendoverzicht)", staleAfterMin: 26 * 60 },
   { cron: "37 8 * * 0", agentId: "invest", type: "crypto_backtest", label: "Elke zondag om 08:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "45 7 * * *", agentId: "copytrade", type: "exits", label: "Dagelijks om 07:45", staleAfterMin: 26 * 60 },
   { cron: "55 7 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 07:55", staleAfterMin: 26 * 60 },
@@ -61,9 +63,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "14 * * * *", agentId: "learner", type: "sources_x", label: "Elk uur, vraagt alleen als het aan de beurt is: standaard 3× per dag (Grok: X + hele web, alleen met xAI-sleutel, max €0,35/dag)", staleAfterMin: 130 },
   { cron: "31 * * * *", agentId: "learner", type: "sources_research", label: "Elk uur, vraagt alleen als het aan de beurt is: standaard 1× per dag om 12:31 (Grok-onderzoeksvraag, max €0,35/dag samen)", staleAfterMin: 130 },
   { cron: "51 2 * * *", agentId: "learner", type: "retro", label: "Elke nacht om 02:51 (retro-studie gemiste winnaars)", staleAfterMin: 26 * 60 },
-  // The paper portfolio of €100 (Jarne, 12 Dec): marked every quarter hour, one message at 21:05, exits tested every morning.
+  // The paper portfolio of €100 (Jarne, 12 Dec): marked every quarter hour, its line in the evening digest (21:05), exits tested every morning.
   { cron: "4,19,34,49 * * * *", agentId: "learner", type: "paper_mark", label: "Elk kwartier (papieren portefeuille)", staleAfterMin: 60 },
-  { cron: "5 21 * * *", agentId: "learner", type: "paper_daily", label: "Dagelijks om 21:05 (bericht papieren portefeuille)", staleAfterMin: 26 * 60 },
+  { cron: "58 20 * * *", agentId: "learner", type: "paper_daily", label: "Dagelijks om 20:58 (papieren portefeuille, in het avondoverzicht)", staleAfterMin: 26 * 60 },
   { cron: "47 6 * * *", agentId: "learner", type: "paper_exits", label: "Dagelijks om 06:47 (verkoopmanieren testen)", staleAfterMin: 26 * 60 },
   // AI visibility (2 Dec): before the Monday review, so the review can use it.
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
@@ -77,13 +79,13 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "5 8-22/2 * * *", agentId: "clipping", type: "clip_prefetch", label: "Overdag om de twee uur: ontbrekend clipmateriaal ophalen", staleAfterMin: 26 * 60 },
   { cron: "45 8 * * *", agentId: "clipping", type: "clip_scout", label: "Dagelijks om 08:45", staleAfterMin: 26 * 60 },
   // 8 Dec: campaigns pay only for viewers in the US, Canada, UK and north-west Europe; publish in the US afternoon.
-  { cron: "31 18 * * *", agentId: "clipping", type: "clip_digest", label: "Dagelijks om 18:31 (middag in de VS)", staleAfterMin: 26 * 60 },
+  { cron: "52 20 * * *", agentId: "clipping", type: "clip_digest", label: "Dagelijks om 20:52 (in het avondoverzicht, middag in de VS)", staleAfterMin: 26 * 60 },
   { cron: "41 */6 * * *", agentId: "marketing", type: "youtube_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "23 7,19 * * *", agentId: "marketing", type: "youtube_link_shorts", label: "Dagelijks om 07:23 en 19:23", staleAfterMin: 13 * 60 },
   { cron: "47 */6 * * *", agentId: "marketing", type: "social_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   // Zelf plaatsen (Jarne, 12 Dec): checked videos of the channels in lib/autonomy.ts go without his Approve; never at night.
   { cron: "50 0,6-23 * * *", agentId: "marketing", type: "video_autopost", label: "Elk uur om :50 (niet 01:00-06:30): controleren en zelf plaatsen", staleAfterMin: 8 * 60 },
-  { cron: "15 20 * * *", agentId: "marketing", type: "video_overview", label: "Dagelijks om 20:15: wat zelf online ging", staleAfterMin: 26 * 60 },
+  { cron: "55 20 * * *", agentId: "marketing", type: "video_overview", label: "Dagelijks om 20:55: wat zelf online ging (in het avondoverzicht)", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },
   // meta_posts sends each post to Jarne on Telegram (photo, captions, platforms); it goes online only after his Approve.

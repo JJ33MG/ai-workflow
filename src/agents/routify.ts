@@ -7,7 +7,7 @@ import { runPrizeRound } from "./routifyPrize.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchPhase, type Playbook } from "../lib/routifyVideos.js";
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig } from "../integrations/routify.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
@@ -65,7 +65,7 @@ async function viralResearch({ log, taskId }: TaskContext) {
     prompt: `Research notes:\n${web.text}\n\n${xNotes ? `X notes:\n${xNotes}` : ""}\n\nWrite the playbook: 5-8 formats that fit RoamGem (with why, a real example and how RoamGem does it), 10 hooks, do's, don'ts, best posting times (Europe), current trends.`,
   });
   await setSetting(PLAYBOOK_KEY, { ...playbook, at: new Date().toISOString() });
-  await notify(`📈 RoamGem viral-playbook bijgewerkt\n${playbook.formats.slice(0, 5).map((f) => `• ${f.name}: ${f.forRoutify}`).join("\n")}\nHooks: ${playbook.hooks.slice(0, 3).join(" | ")}`);
+  await toDigest("roamgem", `Viral-playbook bijgewerkt (${playbook.formats.length} formats) → RoamGem`, { kind: "viral_research", key: "routify-playbook" });
   await log.info(`Viral-playbook: ${playbook.formats.length} formats, ${playbook.hooks.length} hooks`, undefined, taskId);
   return { formats: playbook.formats.length };
 }
@@ -96,7 +96,7 @@ async function videoPlans({ log, taskId }: TaskContext, count = 3) {
   // Jarne, 30 Nov: only finished videos go to him for approval. Scripts are kept for making and announced in one line.
   const kept = (await getSetting<unknown[]>("routify.scripts")) ?? [];
   await setSetting("routify.scripts", [...kept, ...made.map((p) => ({ ...p, madeAt: new Date().toISOString() }))].slice(-30));
-  await notify(`🎬 ${made.length} nieuwe RoamGem-videoscripts klaar om te maken: ${made.map((p) => p.title).join(" · ")}. Je krijgt de afgewerkte video's apart, om te bekijken en goed te keuren.`).catch(() => undefined);
+  await toDigest("roamgem", `${made.length} nieuwe videoscripts (video's komen apart ter goedkeuring)`, { kind: "video_plans", key: "routify-plans" }).catch(() => undefined);
   await log.info(`RoamGem-video's: ${made.map((p) => p.title).join(" · ")}`, undefined, taskId);
   return { plans: made.length, phase };
 }

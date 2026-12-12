@@ -4,13 +4,6 @@ import type { Button } from "./telegram.js";
 export const IDEA_KINDS = ["new_business", "grow", "brain", "trend"] as const;
 export type IdeaKind = (typeof IDEA_KINDS)[number];
 
-const KIND_LABEL: Record<string, string> = {
-  new_business: "Nieuw bedrijf",
-  grow: "Meer verdienen",
-  brain: "Brain beter maken",
-  trend: "Trend",
-};
-
 export interface IdeaView {
   id: string;
   kind: string;
@@ -26,27 +19,45 @@ export interface IdeaView {
   sources: { url: string; title?: string }[];
 }
 
+/** Ja / Nee / Later under every idea (the commands stay idea_build / idea_no / idea_later). */
 export const ideaButtons = (id: string): Button[][] => [
   [
-    { text: "👍 Bouwen", callback_data: `idea_build:${id}` },
-    { text: "🕐 Later", callback_data: `idea_later:${id}` },
+    { text: "👍 Ja", callback_data: `idea_build:${id}` },
     { text: "👎 Nee", callback_data: `idea_no:${id}` },
+    { text: "🕐 Later", callback_data: `idea_later:${id}` },
   ],
 ];
 
-/** One idea as a Telegram message. */
-export function formatIdea(i: IdeaView, n: number): string {
-  const sources = i.sources.slice(0, 3).map((s) => `• ${s.title ? `${s.title}: ` : ""}${s.url}`);
+const cut = (s: string, n: number) => {
+  const t = s.replace(/\s+/g, " ").trim();
+  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
+};
+const firstSentence = (s: string, n: number) => cut(s.replace(/\s+/g, " ").trim().match(/^.+?[.!?](\s|$)/)?.[0]?.trim() ?? s, n);
+/** The sentence with an amount per month if there is one (the money field often starts with time to the first euro). */
+const monthly = (s: string, n: number) => {
+  const sentences = s.replace(/\s+/g, " ").trim().match(/[^.!?]+[.!?]?/g) ?? [s];
+  const perMonth = (x: string) => /€\s?\d[^.]*(per maand|\/maand|per month|\/month|p\/m)/i.test(x);
+  const range = (x: string) => /€\s?\d[\d.,]*\s?[-–]\s?€?\d/.test(x);
+  const hit = sentences.find((x) => perMonth(x) && range(x)) ?? sentences.find(perMonth);
+  return hit ? cut(hit.trim(), n) : firstSentence(s, n);
+};
+const host = (u: string) => {
+  try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; }
+};
+
+/**
+ * One idea as a Telegram message, in Jarne's fixed format (12 Dec): what it is, how much he can earn (and where that
+ * number comes from), the cost, the risk. At most six short lines; everything else is on the dashboard (Ideeën).
+ */
+export function formatIdea(i: Pick<IdeaView, "title" | "summary" | "money" | "cost" | "effort" | "risks" | "outsideBox"> & { sources?: { url: string }[] }): string {
+  const src = host(i.sources?.[0]?.url ?? "");
+  const money = monthly(i.money, 80);
   return [
-    `💡 Idee ${n}${i.outsideBox ? " (buiten de lijntjes)" : ""} · ${KIND_LABEL[i.kind] ?? i.kind}`,
-    i.title,
-    "",
-    i.summary,
-    `Waarom nu: ${i.whyNow}`,
-    `Opbrengst: ${i.money} · Kosten: ${i.cost} · Moeite: ${i.effort}`,
-    `Eerste stap: ${i.firstStep}`,
-    `Risico's: ${i.risks}`,
-    ...(sources.length ? ["Bronnen:", ...sources] : []),
+    `💡 ${cut(i.title, 70)}${i.outsideBox ? " (buiten de lijntjes)" : ""}`,
+    `Wat: ${firstSentence(i.summary, 110)}`,
+    `Verdienen: ${money}${src && !money.includes(src) ? ` (bron: ${src})` : ""}`,
+    `Kost: ${firstSentence(i.cost, 60)} · moeite ${cut(i.effort, 20)}`,
+    `Risico: ${firstSentence(i.risks, 100)}`,
   ].join("\n");
 }
 

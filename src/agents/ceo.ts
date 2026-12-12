@@ -2,7 +2,7 @@ import { config } from "../config.js";
 import { db, getSetting } from "../db.js";
 import { askText, isClaudeConfigured } from "../lib/claude.js";
 import { formatEur, startOfDay, startOfMonth, toEurCents } from "../lib/money.js";
-import { notify } from "../lib/telegram.js";
+import { telegramTick, toDigest } from "../lib/notify.js";
 import { routifyLine, type RoutifyStats } from "../integrations/routify.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 import { RETIRED_AGENTS } from "./retired.js";
@@ -145,6 +145,10 @@ export function formatBriefing(d: BriefingData, focus?: string): string {
   return lines.join("\n");
 }
 
+/**
+ * 07:00: the briefing data (for /api/briefing/preview and the dashboard) and one focus line for the morning digest
+ * (Jarne, 12 Dec: no long briefing on Telegram any more; the digest at 08:45 carries the numbers and this focus).
+ */
 async function briefing(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
   const data = await collectBriefingData();
   let focus: string | undefined;
@@ -158,17 +162,26 @@ async function briefing(_payload: Record<string, unknown>, { log, taskId }: Task
         system:
           "You are the CEO agent of a small set of AI-run online businesses aiming for €10,000/month net profit. " +
           "Principles: cash first; one business earning before the next starts; human approval for money and risk. " +
-          "Given yesterday's data, write 2–4 short bullet points in Dutch (plain text, starting with •) on what Jarne should focus on today. Be specific and honest; no filler.",
+          "Given yesterday's data, write ONE short Dutch sentence (at most 15 words, plain text, no bullet) on the single thing Jarne should focus on today. Be specific and honest; no filler.",
         prompt: focusInput(data),
       });
     } catch (err) {
       await log.warn(`CEO focus skipped: ${(err as Error).message}`, undefined, taskId);
     }
   }
+  const line = focus?.replace(/^[•\-\s]+/, "").split("\n")[0].trim();
+  if (line) await toDigest("focus", line, { kind: "ceo_focus", key: "ceo-focus" });
+  if (data.daysWithoutRevenue && data.daysWithoutRevenue >= 7) {
+    await toDigest("focus", `${data.daysWithoutRevenue} dagen zonder omzet (kostte ${formatEur(data.costSinceRevenueCents ?? 0)})`, { kind: "revenue_watch", key: "revenue-watch" });
+  }
   const text = formatBriefing(data, focus);
-  await notify(text);
-  await log.info("Morning briefing sent", undefined, taskId);
-  return { length: text.length };
+  await log.info("Briefing klaar: focus in het ochtendoverzicht", { focus: line ?? null }, taskId);
+  return { length: text.length, focus: line ?? null };
+}
+
+/** Every 5 minutes: waiting approvals and ideas out (outside the quiet hours, within the cap), and the digest when due. */
+async function telegramTickTask() {
+  return telegramTick();
 }
 
 export const ceoAgent: AgentDefinition = {
@@ -177,10 +190,11 @@ export const ceoAgent: AgentDefinition = {
   phase: 1,
   businessId: null,
   chatTasks: ["briefing"],
-  description: "Leest alle logboeken, verkopen en kosten en stuurt Jarne elke ochtend één briefing met de focus voor vandaag.",
+  description: "Leest alle logboeken, verkopen en kosten; zet de focus voor vandaag in het ochtendoverzicht en houdt Jarnes Telegram rustig (twee overzichten per dag, goedkeuringen gebundeld).",
   dependsOn: ["database", "claude", "telegram"],
-  handlers: { briefing },
+  handlers: { briefing, telegram_tick: telegramTickTask },
   taskInfo: {
-    briefing: "Omzet, kosten, wat elke agent deed, problemen en beslissingen verzamelen; de briefing via Telegram sturen",
+    briefing: "Omzet, kosten, wat elke agent deed, problemen en beslissingen verzamelen; één focuszin in het ochtendoverzicht",
+    telegram_tick: "Elke 5 minuten: wachtende goedkeuringen en ideeën naar Telegram (niet tussen 23:00 en 08:00, hoogstens 8 losse berichten per dag) en het ochtend- of avondoverzicht wanneer het tijd is",
   },
 };

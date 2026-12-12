@@ -15,7 +15,7 @@ vi.mock("../src/lib/approvals.js", () => ({
   registerApprovalExecutor: (k: string, fn: (p: Record<string, unknown>) => Promise<string>) => { executors[k] = fn; },
 }));
 vi.mock("../src/lib/tasks.js", () => ({ enqueue: async (...a: unknown[]) => { queued.push(a); return {}; } }));
-vi.mock("../src/lib/telegram.js", () => ({ notify: async () => undefined }));
+vi.mock("../src/lib/notify.js", () => ({ toDigest: async () => undefined, urgent: async () => undefined, queueApproval: async () => undefined, showPending: async () => "" }));
 const dir = await mkdtemp(path.join(tmpdir(), "yt-"));
 process.env.STORAGE_DIR = dir;
 process.env.YOUTUBE_CLIENT_ID = "cid";

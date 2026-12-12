@@ -83,7 +83,7 @@ async function autonomyPanel(log) {
       h("span", { class: "muted" }, ` (${ago(e.at)})${e.outcome === "jarne" ? `: ${e.reasons.join("; ")}` : ""}`)));
     return h("div", { class: "panel" },
       h("h2", {}, "Zelf plaatsen"),
-      h("p", { class: "muted" }, "Aangevinkt: een video gaat zonder jouw akkoord online zodra de tweede agent hem gecontroleerd heeft (geluid, loudness, geen piep, formaat, tekst klopt met de notitie, 3 hashtags). Niet goed: hij komt naar jou op Telegram, met de redenen. Elk uur om :50 (niet 's nachts); om 20:15 een overzicht. Gepauzeerde platformen worden nooit gebruikt."),
+      h("p", { class: "muted" }, "Aangevinkt: een video gaat zonder jouw akkoord online zodra de tweede agent hem gecontroleerd heeft (geluid, loudness, geen piep, formaat, tekst klopt met de notitie, 3 hashtags). Niet goed: hij komt naar jou op Telegram, met de redenen. Elk uur om :50 (niet 's nachts); wat zelf online ging staat in het avondoverzicht (21:05). Gepauzeerde platformen worden nooit gebruikt."),
       ...rows,
       recent.length ? h("details", {}, h("summary", {}, "Laatste beslissingen"), h("ul", {}, recent)) : null);
   } catch {

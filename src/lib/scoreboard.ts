@@ -95,7 +95,12 @@ export function readiness(rows: WeekRow[]) {
 
 const pc = (x: number | null) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1).replace(".", ",")}%`);
 
-/** The one Telegram message when the rule is first met. */
+/** The one digest line when the rule is first met (12 Dec: in the evening digest, not a message of its own). */
+export function readyLine(weeks: WeekRow[]): string {
+  return `🏁 ${weeks.length} weken op rij beter dan BTC (na kosten, op papier): klaar voor de €100 — jij beslist → Beleggen`;
+}
+
+/** The full text when the rule is first met (dashboard and log). */
 export function readyMessage(weeks: WeekRow[]): string {
   return [
     `🧠 Lerende trader: ${weeks.length} weken op rij beter dan BTC, na kosten, op papier.`,

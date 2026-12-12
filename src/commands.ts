@@ -1,20 +1,18 @@
-import { collectBriefingData, formatBriefing } from "./agents/ceo.js";
 import { agents } from "./agents/index.js";
 import { db } from "./db.js";
 import { decide, decideAll } from "./lib/approvals.js";
-import { approvalButtons, notify } from "./lib/telegram.js";
+import { digestPreview, showPending } from "./lib/notify.js";
 import { decideIdea, ideaFeedback } from "./lib/ideaVotes.js";
 import { enqueue } from "./lib/tasks.js";
 import { requestWithdraw, stopLive } from "./agents/copytradeLive.js";
 
 const HELP = [
-  "/status — agents en de cijfers van vandaag",
+  "/status — het overzicht zoals het nu is (cijfers en wat er gebeurde)",
   "/approvals — beslissingen die op jou wachten",
   "/approve <id> · /reject <id> — goedkeuren of afwijzen",
   "/alles — alle wachtende publicaties (listings en downloads) in één keer goedkeuren",
   "Of tik op de knoppen onder een bericht.",
-  "/brief — stuur de ochtendbriefing nu",
-  "/run <agent> <taak> — start een taak, bv. /run etsy-pod create_listings",
+    "/run <agent> <taak> — start een taak, bv. /run etsy-pod create_listings",
   "/pause <agent> · /resume <agent> — agent pauzeren of hervatten",
   "/idee <onderwerp> — Scout denkt erover na en geeft 3 ideeën",
   "/waarom <reden> — vertel Scout waarom je je laatste idee koos of afwees",
@@ -28,21 +26,14 @@ export async function handleCommand(command: string, args: string[]): Promise<st
     case "start":
     case "help":
       return HELP;
-    case "status": {
-      const d = await collectBriefingData();
-      return formatBriefing(d);
-    }
+    case "status":
     case "brief":
-      await enqueue("ceo", "briefing");
-      return "Briefing staat in de wachtrij; je krijgt hem binnen een minuut.";
-    case "approvals": {
-      const pending = await db.approval.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } });
-      if (!pending.length) return "Er wacht niets op een beslissing.";
-      // Each decision as its own message with buttons, so nothing needs copying.
-      for (const a of pending) await notify(`🟡 ${a.title}`, approvalButtons(a.id, a.kind));
-      const publications = pending.filter((a) => a.kind === "etsy_publish").length;
-      return `${pending.length} beslissing(en) hierboven.${publications > 1 ? ` Alle ${publications} publicaties in één keer: /alles` : ""}`;
-    }
+      // 12 Dec: the overview as the next digest would show it (short), instead of the long briefing.
+      return digestPreview();
+    case "approvals":
+    case "pending":
+      // Jarne asked: every waiting decision now, visual (media and buttons), outside the daily cap.
+      return showPending();
     case "alles":
       return decideAll("etsy_publish");
     case "approve":

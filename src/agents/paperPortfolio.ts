@@ -2,7 +2,7 @@
 // with €100 on paper, under the rules a real €100 would get (src/lib/paperPortfolio.ts): stake by confidence, at most 5
 // open, a daily loss stop, real costs (Jupiter's quote for Solana coins), and the way of selling the exit study chose per
 // source (the trader's sell as fallback). Every buy and sell is recorded with its reason, the value once an hour, one
-// short Dutch message at 21:05. Paper only: this file never calls a live-trading path and never moves money.
+// short line in the evening digest (21:05). Paper only: this file never calls a live-trading path and never moves money.
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { fetchPrices, type Price } from "../integrations/fomo.js";
@@ -13,9 +13,9 @@ import { dexChain } from "../lib/copytrade.js";
 import { warningMatches } from "../lib/outside.js";
 import { agentLogger } from "../lib/logger.js";
 import { type PaperRuleId, paramsFor, planPaperExit, ruleLabel } from "../lib/paperExits.js";
-import { LIMITS_TEXT, PAPER, type PaperPos, dailyMessage, paperGate, posReturn, sellPart, sideCost, stakeFor, valuation } from "../lib/paperPortfolio.js";
+import { LIMITS_TEXT, PAPER, type PaperPos, dailyMessage, digestLine, paperGate, posReturn, sellPart, sideCost, stakeFor, valuation } from "../lib/paperPortfolio.js";
 import { pragueMidnight } from "../lib/scoreboard.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import { type SafetyReport, safetyFeatures } from "../lib/tokenSafety.js";
 import { loadContext } from "./copytradeContext.js";
 import { LEARNER_ID, done } from "./learnerActivity.js";
@@ -234,7 +234,7 @@ async function dayFacts(now: Date) {
   };
 }
 
-/** 21:05 Prague: one short Dutch message with the day, stored for the dashboard. Sent once per day. */
+/** 20:58 Prague: the day stored for the dashboard, and one line for the evening digest (21:05). Once per day. */
 export async function paperDaily(deps: { now?: Date; send?: (text: string) => Promise<void>; taskId?: string } = {}) {
   const now = deps.now ?? new Date();
   const { facts } = await dayFacts(now);
@@ -245,7 +245,8 @@ export async function paperDaily(deps: { now?: Date; send?: (text: string) => Pr
     create: { day: facts.day, equityEur: facts.equityEur, resultEur: facts.dayResultEur, btcPct: facts.btcToday, text },
     update: { equityEur: facts.equityEur, resultEur: facts.dayResultEur, btcPct: facts.btcToday, text },
   });
-  if (!seen) await (deps.send ?? notify)(text);
+  // 12 Dec: one line in the evening digest (21:05); the full text is stored for the dashboard.
+  if (!seen) await (deps.send ?? ((t: string) => toDigest("trader", t, { kind: "paper_daily", key: "paper-daily", now })))(digestLine(facts));
   await done("paper_daily", `Papieren portefeuille: ${text.split("\n")[1]}; ${text.split("\n")[2]}`, undefined, deps.taskId, now);
   return { sent: !seen, equityEur: facts.equityEur, dayResultEur: facts.dayResultEur };
 }
