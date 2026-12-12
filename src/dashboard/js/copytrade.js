@@ -2,6 +2,7 @@
 // Every result says "winst" or "verlies" next to its sign. Plus every evening report to download.
 import { $, ago, api, empty, fill, h, table } from "./core.js";
 import { euro, pct, result, whatIfSummary } from "./copytradeText.js";
+import { learnerSection } from "./learner.js";
 
 const STRATEGY_WHY = {
   top10: "Koopt mee met de 10 traders die deze maand het meest verdienden.",
@@ -12,6 +13,7 @@ const STRATEGY_WHY = {
   smart_solo: "Eén zeer goede wallet is genoeg, als de coin veilig is (ouder dan een dag, genoeg liquiditeit, RugCheck in orde). Verkoopt bij +40% of −20%.",
   wallets: "Koopt mee met de wallets (Kolscan en de FOMO-traders) die in hun eigen geschiedenis winst maakten na onze kosten, en niet te vaak handelen.",
   patterns: "Koopt alleen een trade die in een bevestigd winstpatroon valt (en in geen verliespatroon), welke trader het ook is. Echt geld volgt alleen deze strategie.",
+  brain: "De lerende trader: elk signaal krijgt een score van 0 tot 100 uit zijn model en de lessen die standhouden; hij koopt op papier alleen bij 60+ (instappen) en verkoopt met de trader.",
   hl: "Volgt de consistente winnaars van Hyperliquid (winst deze week, deze maand en ooit), zonder hefboom: €10 per trade, ook shorts.",
 };
 
@@ -271,7 +273,7 @@ export async function renderCopyTrade() {
   if (!$("copytrade-body")) return;
   try {
     const [r, reports] = await Promise.all([api("/api/copytrade"), api("/api/copytrade/reports")]);
-    fill("copytrade-body", h("div", { class: "panel" }, ...copyTradeBody(r)));
+    fill("copytrade-body", learnerSection(), h("div", { class: "panel" }, ...copyTradeBody(r)));
     fill(
       "copytrade-reports",
       reports.length === 0
