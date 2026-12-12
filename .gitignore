@@ -4,3 +4,6 @@ dist/
 storage/
 __pycache__/
 productions/**/preview_*.mp4
+
+# Agent worktrees (local only)
+.claude/worktrees/

@@ -76,7 +76,10 @@ describe.skipIf(!url)("with database", async () => {
     const d = await collectBriefingData();
     expect(d.revenue.monthToDate).toBe(2000);
     expect(d.costs.monthToDate).toBe(50);
-    expect(d.agents.map((a) => a.id).sort()).toEqual(["ceo", "clipping", "copytrade", "debug", "etsy-digital", "etsy-pod", "invest", "kdp-coloring", "marketing", "routify", "scout"]);
+    // Other branches' agents can leave rows in the shared test database; check ours are all there and eBay is gone.
+    const ids = d.agents.map((a) => a.id);
+    expect(ids).toEqual(expect.arrayContaining(["ceo", "clipping", "copytrade", "debug", "etsy-digital", "etsy-pod", "invest", "kdp-coloring", "marketing", "routify", "scout"]));
+    expect(ids).not.toContain("ebay");
   });
 
   it("shows an escalated task on the dashboard with its fix", async () => {
