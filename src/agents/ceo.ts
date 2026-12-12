@@ -1,6 +1,7 @@
 import { config } from "../config.js";
 import { db, getSetting } from "../db.js";
 import { askText, isClaudeConfigured } from "../lib/claude.js";
+import { weeklyEconomicsTask } from "../lib/economics.js";
 import { formatEur, startOfDay, startOfMonth, toEurCents } from "../lib/money.js";
 import { telegramTick, toDigest } from "../lib/notify.js";
 import { routifyLine, type RoutifyStats } from "../integrations/routify.js";
@@ -184,6 +185,20 @@ async function telegramTickTask() {
   return telegramTick();
 }
 
+/**
+ * Monday 08:40 (backlog, 12 Dec): costs vs. revenue per business over the last 4 complete weeks; one line per stop
+ * candidate in the 08:45 morning digest. It never stops or pauses anything: Jarne decides.
+ */
+async function economicsWeekly(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
+  const r = await weeklyEconomicsTask();
+  await log.info(
+    r.stopCandidates.length ? `Kosten vs. opbrengst (${r.week}): stopkandidaat ${r.stopCandidates.join(", ")}` : `Kosten vs. opbrengst (${r.week}): geen stopkandidaten`,
+    r,
+    taskId,
+  );
+  return r;
+}
+
 export const ceoAgent: AgentDefinition = {
   id: ID,
   name: "CEO Agent",
@@ -192,9 +207,10 @@ export const ceoAgent: AgentDefinition = {
   chatTasks: ["briefing"],
   description: "Leest alle logboeken, verkopen en kosten; zet de focus voor vandaag in het ochtendoverzicht en houdt Jarnes Telegram rustig (twee overzichten per dag, goedkeuringen gebundeld).",
   dependsOn: ["database", "claude", "telegram"],
-  handlers: { briefing, telegram_tick: telegramTickTask },
+  handlers: { briefing, telegram_tick: telegramTickTask, economics_weekly: economicsWeekly },
   taskInfo: {
     briefing: "Omzet, kosten, wat elke agent deed, problemen en beslissingen verzamelen; één focuszin in het ochtendoverzicht",
+    economics_weekly: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf over de laatste 4 weken; elke stopkandidaat als één regel in het ochtendoverzicht (stopt zelf niets, Jarne beslist)",
     telegram_tick: "Elke 5 minuten: wachtende goedkeuringen en ideeën naar Telegram (niet tussen 23:00 en 08:00, hoogstens 8 losse berichten per dag) en het ochtend- of avondoverzicht wanneer het tijd is",
   },
 };

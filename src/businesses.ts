@@ -45,6 +45,8 @@ export interface BusinessDefinition {
   plan: string;
   /** Deliberately on hold: shown, but not part of the current roadmap. */
   parked?: boolean;
+  /** Still launching (why, in Dutch): costs without revenue count as an investment, not as a stop candidate. */
+  launching?: string;
   /** Online without an agent of its own (e.g. a YouTube channel Jarne posts to): the day it went live. */
   liveSince?: string;
   /** Where to see it online. */
@@ -232,6 +234,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     phase: 5,
     channels: ["RoamGem website/app", "Plus-abonnementen en Trip pass", "Affiliates (Travelpayouts: Tiqets, Klook, Localrent, GetRentacar, Airalo; DiscoverCars; SafetyWing-reisverzekering, 10% per aankoop, live sinds 5 dec; Booking.com via CJ in aanvraag)", "Betalingen via Stripe Managed Payments", "Sociale media (5 dec): YouTube RoamGem, Facebook-pagina RoamGem, Instagram @roam_gem, Pinterest (roamgem.com geclaimd); TikTok en X volgen", "Zoekmachines: Bing Webmaster Tools (5 dec, ChatGPT zoekt via Bing)"],
     targetCents: [0, 0],
+    launching: "soft launch half december, harde lancering eind januari of februari",
     plan: "Soft launch half december met testers, harde lancering eind januari of februari; de stappen staan op de RoamGem-pagina. De RoamGem-agent volgt elke ochtend gebruikers, trips, Plus, kliks en de gem-bibliotheek.",
   },
 ];

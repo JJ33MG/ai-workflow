@@ -1,4 +1,5 @@
 import { toEurCents } from "./lib/money.js";
+import { loadEconomics } from "./lib/economics.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { clipsDir, fetchSource, fetchStream, videoSource, listDriveFolder } from "./lib/clipSource.js";
 import { transcribe } from "./lib/transcribe.js";
@@ -283,6 +284,12 @@ app.post("/api/marketing/etsy-stats", requireAdmin, async (req, res) => {
   } catch (err) {
     res.status(err instanceof AttachmentError ? 400 : 500).json({ error: (err as Error).message });
   }
+});
+
+// Costs vs. revenue per business per ISO week (Prague) with the verdict over the last 4 complete weeks (dashboard "Kosten vs. opbrengst").
+app.get("/api/economics/weekly", requireAdmin, async (req, res) => {
+  const weeks = Math.min(52, Math.max(1, Number(req.query.weeks) || 8));
+  res.json(await loadEconomics(new Date(), weeks));
 });
 
 // What the API money goes to: per purpose (task), per agent and per model, over the last N days.

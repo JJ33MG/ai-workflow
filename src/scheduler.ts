@@ -17,6 +17,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "0 7 * * *", agentId: "ceo", type: "briefing", label: "Dagelijks om 07:00 (focus voor het ochtendoverzicht)", staleAfterMin: 26 * 60 },
   // Jarne's Telegram (12 Dec, lib/notify.ts): approvals and ideas out in batches, the digests at 08:45 and 21:05 Prague.
   { cron: "*/5 * * * *", agentId: "ceo", type: "telegram_tick", label: "Elke 5 minuten (Telegram: bundelen, stille uren, overzichten 08:45 en 21:05)", staleAfterMin: 20 },
+  // Backlog (12 Dec): costs vs. revenue per business; stop candidates as lines in the 08:45 morning digest. Never stops anything.
+  { cron: "40 8 * * 1", agentId: "ceo", type: "economics_weekly", label: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf (stopkandidaten in het ochtendoverzicht)", staleAfterMin: 8 * 24 * 60 },
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },
   // create_listings (10:00) and create_digital (11:00) paused since 29 Nov (review): 130 listings, 0 visits from Etsy search,
   // 0 sales. More listings is not the problem; they come back once the shop sells. Start one by hand in chat if needed.
