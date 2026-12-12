@@ -58,7 +58,9 @@ describe.skipIf(!url)("wat als je had ingezet (database and dashboard)", async (
     expect(r.winners[0]).toMatchObject({ label: "MOON", by: "live", eur: 14 });
     expect(r.winners.some((w) => w.label === "LATE")).toBe(false);
     // LATE is in copy-everything (it is a journaled trade), but its late score is ignored; it gets a walk-forward one.
-    expect(r.btc!.invested).toBe(r.all.invested);
+    // BTC gets the trader's money (stake × his trades), so the two compare like for like.
+    expect(r.btcBasis).toBe("brain");
+    expect(r.btc!.invested).toBe(10 * r.brain!.n);
     expect(r.btc!.profit).toBeGreaterThan(0);
     expect(r.series).toHaveLength(30);
     expect(r.histogram.all.reduce((a, b) => a + b, 0)).toBe(r.all.n);
@@ -78,6 +80,19 @@ describe.skipIf(!url)("wat als je had ingezet (database and dashboard)", async (
       "Winst / verlies", "Slechtste moment", "Aantal trades", "Winstpercentage", "Beste keuzes (top 10)", "Slechtste keuzes (top 10)", "MOON", "Hoe de rendementen verdeeld zijn",
       "Op papier, na kosten. De keuzes zijn getoetst op trades die de trader op dat moment nog niet kende. Geen garantie voor later."]) expect(text).toContain(s);
     expect(text).not.toMatch(/undefined|NaN|Infinity|Laden mislukt/);
+    expect(text).toContain("in BTC op dag 1, evenveel als de trader inzette");
+    // The chart is in % (comparable lines), with compact labels that fit in the left margin.
+    const svg = box.all("svg")[0];
+    const labels = svg.all("text").filter((t) => t.attrs["text-anchor"] === "end" && /%$/.test(t.text)).map((t) => t.text);
+    expect(labels.length).toBeGreaterThanOrEqual(3);
+    for (const l of labels) expect(l).toMatch(/^(0|[+−]\d+(,\d+)?)%$/);
+    expect(labels).toContain("0%");
+    const left = Number(svg.all("line").find((l) => l.attrs.class === "lt-zero")!.attrs.x1);
+    const longest = Math.max(...labels.map((l) => l.length));
+    expect(left).toBeGreaterThanOrEqual(10 + longest * 7);
+    // @ts-expect-error plain JS module without types
+    const { axisPct } = await import("../src/dashboard/js/learnerSim.js");
+    expect([axisPct(-0.3, 0.1), axisPct(0.1, 0.1), axisPct(0, 0.1), axisPct(0.025, 0.025), axisPct(-0.005, 0.0025)]).toEqual(["−30%", "+10%", "0%", "+2,5%", "−0,5%"]);
     expect(box.all("path").filter((p) => /^line /.test(p.attrs.class ?? ""))).toHaveLength(3);
     expect(box.all("rect").filter((p) => /lt-bar/.test(p.attrs.class ?? ""))).toHaveLength(12);
   });

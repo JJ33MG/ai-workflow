@@ -90,7 +90,7 @@ describe("samples from the feed", () => {
   const at = (m: number) => new Date(Date.UTC(2026, 10, 30, 10, m));
   it("pairs a trader's buy and sell with what was known when buying, after costs", () => {
     const s = feedSamples([
-      { userId: "a", side: "buy", tokenAddress: "T", chain: "solana", priceUsd: 1, liquidityUsd: 2_000_000, ageHours: 0.5, receivedAt: at(0) },
+      { userId: "a", side: "buy", tokenAddress: "T", token: "BONK", chain: "solana", priceUsd: 1, liquidityUsd: 2_000_000, ageHours: 0.5, receivedAt: at(0) },
       { userId: "b", side: "buy", tokenAddress: "t", chain: "solana", priceUsd: 1.5, liquidityUsd: 2_000_000, receivedAt: at(5) },
       { userId: "b", side: "sell", tokenAddress: "T", chain: "solana", priceUsd: 3, receivedAt: at(9) },
       { userId: "a", side: "sell", tokenAddress: "T", chain: "solana", priceUsd: 2, receivedAt: at(20) },
@@ -100,6 +100,9 @@ describe("samples from the feed", () => {
     expect(b.ret).toBeCloseTo(1);
     expect(b.f).toEqual({ market: "solana", liq: ">1M", crowd: "2", runup: "30%+" });
     expect(s.find((x) => x.trader === "a")!.f).toMatchObject({ crowd: "alleen", runup: "eerste", age: "<1u" });
+    // The coin itself goes along for the journal, never as a feature.
+    expect(s.find((x) => x.trader === "a")).toMatchObject({ symbol: "T", label: "BONK" });
+    expect(s.find((x) => x.trader === "b")!.label).toBeUndefined();
   });
   it("labels chains and Hyperliquid coins", () => {
     expect(chainFeatures({ chain: "base", buyers: 1, runUp: null }).market).toBe("evm");

@@ -48,22 +48,26 @@ export async function buildSamples(): Promise<{ samples: Sample[]; backtest: num
   const ctx = (await loadContext()) ?? { btc: [] };
   const byTrader = new Map<string, { ret: number; usd?: number; closedAt: Date }[]>();
   for (const t of bt) (byTrader.get(t.trader) ?? byTrader.set(t.trader, []).get(t.trader)!).push({ ret: t.ret, usd: t.usd, closedAt: new Date(t.closedAt) });
+  // Wallet and Hyperliquid trades are in the backtest already; the feed adds what FOMO's traders did.
+  const alerts = await db.copyAlert.findMany({
+    where: { source: "fomo" },
+    select: { userId: true, side: true, tokenAddress: true, token: true, chain: true, priceUsd: true, liquidityUsd: true, ageHours: true, receivedAt: true },
+  });
+  // The coin's name (12 Dec, for the journal): a wallet trade knows only its mint; FOMO's feed often knows its name.
+  const names = new Map(alerts.filter((a) => a.token && !a.token.endsWith("…")).map((a) => [a.tokenAddress.toLowerCase(), a.token]));
   const fromBacktest: Sample[] = bt.map((t) => {
     const openedAt = new Date(t.openedAt);
     const hl = t.source === "hyperliquid" && t.coin && t.side;
+    const label = t.coin ? (t.source === "hyperliquid" ? t.coin : names.get(t.coin.toLowerCase())) : undefined;
     return {
       ret: t.ret, openedAt, closedAt: new Date(t.closedAt), trader: t.trader,
+      ...(t.coin ? { symbol: t.coin } : {}), ...(label ? { label } : {}),
       f: {
         ...(hl ? hlFeatures(t.coin!, t.side!) : { market: t.source === "hyperliquid" ? "hyperliquid" : "solana" }),
         ...contextFeatures(ctx, openedAt, hl ? { coin: t.coin, side: t.side } : undefined),
         ...traderFeatures(byTrader.get(t.trader) ?? [], t.usd, openedAt),
       },
     };
-  });
-  // Wallet and Hyperliquid trades are in the backtest already; the feed adds what FOMO's traders did.
-  const alerts = await db.copyAlert.findMany({
-    where: { source: "fomo" },
-    select: { userId: true, side: true, tokenAddress: true, chain: true, priceUsd: true, liquidityUsd: true, ageHours: true, receivedAt: true },
   });
   const fromFeed = feedSamples(alerts, COST).map((x) => ({ ...x, f: { ...x.f, ...contextFeatures(ctx, x.openedAt) } }));
   return { samples: withCommonFeatures([...fromBacktest, ...fromFeed]), backtest: fromBacktest.length, feed: fromFeed.length };

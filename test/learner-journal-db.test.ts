@@ -79,11 +79,36 @@ describe.skipIf(!url)("learning trader journal", async () => {
     await setSetting("learner.journalStart", "2026-12-01T00:00:00.000Z");
     const sample = (d: number, ret: number) => ({ ret, openedAt: new Date(Date.UTC(2026, 10, d)), closedAt: new Date(Date.UTC(2026, 10, d, 3)), trader: "hl x", f: { market: "hyperliquid", side: "long", coin: "groot", hold: "1-24u" } });
     const samples = { samples: [sample(1, 0.05), sample(2, -0.02), { ...sample(1, 0.1), openedAt: new Date("2026-12-05T00:00:00Z") }], backtest: 3, feed: 0 };
-    expect(await backfillJournal({ samples })).toEqual({ samples: 2, added: 2 });
-    expect(await backfillJournal({ samples })).toEqual({ samples: 2, added: 0 });
+    expect(await backfillJournal({ samples })).toEqual({ samples: 2, added: 2, named: 0 });
+    expect(await backfillJournal({ samples })).toEqual({ samples: 2, added: 0, named: 0 });
     const rows = await db.journalEntry.findMany({ where: { kind: "history" }, orderBy: { at: "asc" } });
     expect(rows.map((r) => r.ret)).toEqual([0.05, -0.02]);
     expect(rows[0]).toMatchObject({ market: "hyperliquid", side: "long", durationMin: 180, source: "hyperliquid" });
+  });
+
+  it("carries the coin into backfilled trades, and names older rows that were saved without it on the next run", async () => {
+    await db.journalEntry.deleteMany();
+    await setSetting("learner.journalStart", "2026-12-01T00:00:00.000Z");
+    const base = (d: number, f: Record<string, string>) => ({ ret: 0.1, openedAt: new Date(Date.UTC(2026, 10, d)), closedAt: new Date(Date.UTC(2026, 10, d, 3)), trader: `t${d}`, f });
+    const hl = { ...base(1, { market: "hyperliquid", side: "long", coin: "ander" }), symbol: "WIF", label: "WIF" };
+    const feed = { ...base(2, { market: "solana" }), symbol: "MintAddr1111111111111111111111111111111", label: "BONK" };
+    const mint = { ...base(3, { market: "solana" }), symbol: "MintAddr2222222222222222222222222222222" };
+    const none = base(4, { market: "evm" });
+    // As the old backfill saved them: the chain or the kind of coin as symbol, no name.
+    const { symbol: _a, label: _b, ...hlOld } = hl;
+    const { symbol: _c, label: _d, ...feedOld } = feed;
+    await backfillJournal({ samples: { samples: [hlOld, feedOld], backtest: 1, feed: 1 } });
+    const before = await db.journalEntry.findMany({ where: { kind: "history" }, orderBy: { at: "asc" } });
+    expect(before.map((r) => [r.symbol, r.label])).toEqual([["ander", null], ["solana", null]]);
+
+    const r = await backfillJournal({ samples: { samples: [hl, feed, mint, none], backtest: 2, feed: 2 } });
+    expect(r).toEqual({ samples: 4, added: 2, named: 2 });
+    const rows = await db.journalEntry.findMany({ where: { kind: "history" }, orderBy: { at: "asc" } });
+    expect(rows.map((x) => [x.symbol, x.label])).toEqual([
+      ["WIF", "WIF"], ["MintAddr1111111111111111111111111111111", "BONK"], ["MintAddr2222222222222222222222222222222", null], ["evm", null],
+    ]);
+    // Nothing left to name: a third run touches nothing.
+    expect((await backfillJournal({ samples: { samples: [hl, feed, mint, none], backtest: 2, feed: 2 } })).named).toBe(0);
   });
   it("journals the opens of the good Hyperliquid traders and closes them with the trader, after Hyperliquid's costs", async () => {
     const { refreshSources, pollHl } = await import("../src/agents/copytradeSources.js");

@@ -2,7 +2,7 @@
 // per trade over the last 7/30/90 days. The picks are only ever judged out-of-sample: a live score given before the
 // outcome was known, or a walk-forward model trained on trades that had closed before the trade was opened.
 import { describe, expect, it } from "vitest";
-import { BUCKETS, MIN_JUDGED, type SimTrade, judgeOutOfSample, parseSimParams, simulate } from "../src/lib/learnerSim.js";
+import { BUCKETS, MIN_JUDGED, type SimTrade, coinLabel, judgeOutOfSample, parseSimParams, simulate } from "../src/lib/learnerSim.js";
 import { makeSamples } from "./learnerSamples.js";
 
 const DAY = 86_400_000;
@@ -63,10 +63,20 @@ describe("the three lines", () => {
     expect(r.brain!.n).toBe(3);
     expect(r.brain!.profit).toBeCloseTo(7);
     expect(r.brain!.maxDrawdown).toBeCloseTo(1);
-    expect(r.series.at(-1)!.brain).toBeCloseTo(7);
-    expect(r.series.at(-1)!.all).toBeCloseTo(2);
+    // The chart compares returns, not euros: profit on the money each line had put in so far.
+    expect(r.series.at(-1)!.brain).toBeCloseTo(7 / 30);
+    expect(r.series.at(-1)!.all).toBeCloseTo(2 / 40);
+    expect(r.series.at(-1)!.brainEur).toBeCloseTo(7);
+    expect(r.series.at(-1)!.allEur).toBeCloseTo(2);
+    // After a (+2) and b (−5): −3 on €20 for copying everything; the trader only had a in: +2 on €10.
+    const mid = r.series.find((p) => p.day === "2026-12-03")!;
+    expect(mid.all).toBeCloseTo(-0.15);
+    expect(mid.allEur).toBeCloseTo(-3);
+    expect(mid.brain).toBeCloseTo(0.2);
+    // Nothing closed yet: nothing put in, 0%.
     const before = r.series.find((p) => p.day === "2026-12-01")!;
     expect(before.all).toBe(0);
+    expect(before.brain).toBe(0);
     expect(r.winners.map((w) => w.label)).toEqual(["D", "A"]);
     expect(r.losers.map((w) => w.label)).toEqual(["C"]);
     expect(r.winners[0]).toMatchObject({ source: "fomo", by: "live" });
@@ -90,12 +100,34 @@ describe("the three lines", () => {
     const btc = [{ day: "2026-11-30", close: 80_000 }, { day: "2026-12-01", close: 100_000 }, { day: "2026-12-03", close: 90_000 }, { day: "2026-12-06", close: 110_000 }];
     const r = simulate({ trades, btc, stake: 50, days: 7, now: NOW });
     // The period starts on 1 Dec; BTC is bought at the close of the day before (30 Nov, €80k).
+    // Too few judged trades for a trader line: BTC gets the money of copying everything, and says so.
+    expect(r.brain).toBeNull();
+    expect(r.btcBasis).toBe("all");
     expect(r.btc!.invested).toBe(100);
     expect(r.btc!.profit).toBeCloseTo(100 * (110 / 80 - 1));
-    expect(r.series.find((p) => p.day === "2026-12-02")!.btc).toBeCloseTo(100 * (100 / 80 - 1));
-    expect(r.series.find((p) => p.day === "2026-12-04")!.btc).toBeCloseTo(100 * (90 / 80 - 1));
+    // The chart line is BTC's own change since the start, whatever the amount.
+    expect(r.series.find((p) => p.day === "2026-12-02")!.btc).toBeCloseTo(100 / 80 - 1);
+    expect(r.series.find((p) => p.day === "2026-12-04")!.btc).toBeCloseTo(90 / 80 - 1);
+    expect(r.series.find((p) => p.day === "2026-12-04")!.btcEur).toBeCloseTo(100 * (90 / 80 - 1));
     expect(r.btc!.maxDrawdown).toBeCloseTo(100 * (100 / 80 - 90 / 80));
     expect(r.btc!.n).toBe(1);
+  });
+
+  it("puts in BTC the same money the trader put in, not the money of copying everything", () => {
+    const s = (d: number) => new Date(NOW.getTime() - d * DAY);
+    const trades = [
+      trade("a", 3, 0.1, { live: live("enter", s(3.1)) }),
+      trade("b", 2, 0.1, { live: live("skip", s(2.1)) }),
+      trade("c", 2, -0.1, { live: live("skip", s(2.1)) }),
+    ];
+    const btc = [{ day: "2026-11-30", close: 80_000 }, { day: "2026-12-06", close: 60_000 }];
+    const r = simulate({ trades, btc, stake: 50, days: 7, now: NOW, minJudged: 1 });
+    expect(r.brain!.invested).toBe(50);
+    expect(r.all.invested).toBe(150);
+    expect(r.btcBasis).toBe("brain");
+    expect(r.btc!.invested).toBe(50);
+    expect(r.btc!.profit).toBeCloseTo(50 * (60 / 80 - 1));
+    expect(r.series.at(-1)!.btc).toBeCloseTo(-0.25);
   });
 
   it("says so when there is no BTC price instead of drawing a flat line", () => {
@@ -159,5 +191,19 @@ describe("out-of-sample only", () => {
     const r = simulate({ trades, btc: [], stake: 10, days: 30, now: NOW });
     expect(r.picks.live).toBe(1);
     expect(r.picks.judged).toBe(r.picks.live + r.picks.walkForward);
+  });
+});
+
+describe("the coin's name", () => {
+  it("uses the token's name, else the Hyperliquid coin or a short token address, else says the coin is unknown", () => {
+    expect(coinLabel({ label: "BONK", symbol: "DezX…", market: "solana" })).toBe("BONK");
+    expect(coinLabel({ label: null, symbol: "ETH", market: "hyperliquid" })).toBe("ETH");
+    expect(coinLabel({ label: null, symbol: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", market: "solana" })).toBe("DezX…B263");
+    expect(coinLabel({ label: null, symbol: "0x6982508145454ce325ddbe47a25d4ec3d2311933", market: "evm" })).toBe("0x6982…1933");
+    // Old backfilled rows: the symbol was the chain or the coin kind; the coin itself is not known.
+    expect(coinLabel({ label: null, symbol: "solana", market: "solana" })).toBe("onbekende coin (solana)");
+    expect(coinLabel({ label: null, symbol: "evm", market: "evm" })).toBe("onbekende coin (evm)");
+    expect(coinLabel({ label: null, symbol: "ander", market: "hyperliquid" })).toBe("onbekende coin (hyperliquid)");
+    expect(coinLabel({ label: "", symbol: "?", market: null })).toBe("onbekende coin");
   });
 });

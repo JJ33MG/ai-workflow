@@ -2,7 +2,7 @@
 // walk-forward model) and the stored daily BTC-EUR closes of the crypto module. Read-only, paper only.
 import { db } from "../db.js";
 import { cleanFeatures } from "../lib/journal.js";
-import { type SimResult, type SimTrade, simulate } from "../lib/learnerSim.js";
+import { type SimResult, type SimTrade, coinLabel, simulate } from "../lib/learnerSim.js";
 
 export async function learnerSim(o: { stake: number; days: number; now?: Date }): Promise<SimResult> {
   const now = o.now ?? new Date();
@@ -11,7 +11,7 @@ export async function learnerSim(o: { stake: number; days: number; now?: Date })
     select: { id: true, at: true, closedAt: true, ret: true, label: true, symbol: true, source: true, market: true, side: true, trader: true, features: true, score: true, decision: true, reason: true, scoredAt: true },
   });
   const trades: SimTrade[] = rows.filter((r) => Number.isFinite(r.ret)).map((r) => ({
-    id: r.id, at: r.at, closedAt: r.closedAt!, ret: r.ret!, label: r.label ?? r.symbol, source: r.source, market: r.market, side: r.side, trader: r.trader ?? r.symbol,
+    id: r.id, at: r.at, closedAt: r.closedAt!, ret: r.ret!, label: coinLabel(r), source: r.source, market: r.market, side: r.side, trader: r.trader ?? r.symbol,
     f: cleanFeatures((r.features ?? {}) as Record<string, unknown>),
     live: r.scoredAt && r.decision ? { decision: r.decision, score: r.score, reason: r.reason, scoredAt: r.scoredAt } : null,
   }));

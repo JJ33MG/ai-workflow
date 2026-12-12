@@ -10,6 +10,9 @@ export interface Sample {
   trader: string;
   /** Feature values known when buying, e.g. { market: "solana", liq: ">1M" }. Explanatory ones are listed in EXPLAIN_ONLY. */
   f: Record<string, string>;
+  /** The coin itself (12 Dec, for the journal): token address or Hyperliquid coin, and its name when known. Never a feature. */
+  symbol?: string;
+  label?: string;
 }
 
 /** Features that are only known afterwards: they explain wins and losses but never become a buy rule. */
@@ -293,7 +296,7 @@ export function chainFeatures(o: { chain: string; liquidityUsd?: number | null; 
 }
 
 export interface PatternAlert {
-  userId: string; side: string; tokenAddress: string; chain: string; priceUsd: number | null; liquidityUsd?: number | null; ageHours?: number | null; receivedAt: Date;
+  userId: string; side: string; tokenAddress: string; token?: string | null; chain: string; priceUsd: number | null; liquidityUsd?: number | null; ageHours?: number | null; receivedAt: Date;
 }
 const CROWD_MS = 6 * 3600_000;
 /** How many different traders bought this coin in the 6 hours up to now (this buy included), and the rise since the first. */
@@ -311,7 +314,7 @@ export function crowdOf(earlierBuys: { userId: string; priceUsd: number | null; 
 export function feedSamples(alerts: PatternAlert[], cost: number): Sample[] {
   const sorted = [...alerts].filter((a) => a.priceUsd != null && a.priceUsd > 0).sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime());
   const buysByToken = new Map<string, { userId: string; priceUsd: number | null; receivedAt: Date }[]>();
-  const open = new Map<string, { entry: number; openedAt: Date; f: Record<string, string> }>();
+  const open = new Map<string, { entry: number; openedAt: Date; f: Record<string, string>; label?: string }>();
   const out: Sample[] = [];
   for (const a of sorted) {
     const token = a.tokenAddress.toLowerCase();
@@ -320,13 +323,13 @@ export function feedSamples(alerts: PatternAlert[], cost: number): Sample[] {
       const earlier = buysByToken.get(token) ?? [];
       if (!open.has(key)) {
         const c = crowdOf(earlier, { userId: a.userId, priceUsd: a.priceUsd!, receivedAt: a.receivedAt });
-        open.set(key, { entry: a.priceUsd! * (1 + cost), openedAt: a.receivedAt, f: chainFeatures({ chain: a.chain, liquidityUsd: a.liquidityUsd, ageHours: a.ageHours, ...c }) });
+        open.set(key, { entry: a.priceUsd! * (1 + cost), openedAt: a.receivedAt, f: chainFeatures({ chain: a.chain, liquidityUsd: a.liquidityUsd, ageHours: a.ageHours, ...c }), label: a.token || undefined });
       }
       buysByToken.set(token, [...earlier, { userId: a.userId, priceUsd: a.priceUsd, receivedAt: a.receivedAt }]);
     } else if (a.side === "sell" && open.has(key)) {
       const p = open.get(key)!;
       open.delete(key);
-      out.push({ ret: (a.priceUsd! * (1 - cost)) / p.entry - 1, openedAt: p.openedAt, closedAt: a.receivedAt, trader: a.userId, f: p.f });
+      out.push({ ret: (a.priceUsd! * (1 - cost)) / p.entry - 1, openedAt: p.openedAt, closedAt: a.receivedAt, trader: a.userId, f: p.f, symbol: a.tokenAddress, ...(p.label ? { label: p.label } : {}) });
     }
   }
   return out;

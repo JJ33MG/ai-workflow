@@ -152,12 +152,25 @@ export async function backfillJournal(deps: { samples?: Awaited<ReturnType<typeo
       skipDuplicates: true,
       data: old.slice(i, i + 500).map((x) => ({
         key: historyKey(x), domain: "trade", kind: "history", source: x.f.market === "hyperliquid" ? "hyperliquid" : "historie", market: x.f.market ?? null,
-        symbol: x.f.coin ?? x.f.market ?? "?", trader: x.trader, side: x.f.side ?? "long", at: x.openedAt, features: x.f, closedAt: x.closedAt, ret: x.ret,
+        symbol: x.symbol ?? x.f.coin ?? x.f.market ?? "?", label: x.label ?? null, trader: x.trader, side: x.f.side ?? "long", at: x.openedAt, features: x.f, closedAt: x.closedAt, ret: x.ret,
         durationMin: (x.closedAt.getTime() - x.openedAt.getTime()) / 60_000, exitReason: "trader verkocht",
       })),
     });
     added += r.count;
   }
-  return { samples: old.length, added };
+  // Rows imported before the coin was carried over (12 Dec) show "solana" instead of the coin: fill in what is known
+  // now. Only rows without a name are touched, and only with a coin from the samples.
+  let named = 0;
+  const known = new Map(old.filter((x) => x.symbol || x.label).map((x) => [historyKey(x), x]));
+  if (known.size) {
+    const bare = await db.journalEntry.findMany({ where: { kind: "history", label: null }, select: { id: true, key: true, symbol: true } });
+    for (const e of bare) {
+      const x = known.get(e.key);
+      if (!x || (!x.label && (x.symbol ?? e.symbol) === e.symbol)) continue;
+      await db.journalEntry.update({ where: { id: e.id }, data: { label: x.label ?? null, symbol: x.symbol ?? e.symbol } });
+      named++;
+    }
+  }
+  return { samples: old.length, added, named };
 }
 

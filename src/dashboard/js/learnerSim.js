@@ -25,6 +25,7 @@ const NOTE = "Op papier, na kosten. De keuzes zijn getoetst op trades die de tra
 
 const euro = (x, sign = false) => (x == null ? "–" : `${sign && x > 0 ? "+" : ""}${eur(Math.round(x * 100)).replace("-", "−")}`);
 const pc = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toLocaleString("nl-BE", { maximumFractionDigits: 1 })}%`);
+const euroWhole = (x) => (Number.isInteger(x) ? eur(Math.round(x * 100), 0) : eur(Math.round(x * 100)));
 const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
 const dateNl = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString("nl-BE", { day: "numeric", month: "short" });
@@ -37,22 +38,40 @@ const SHORT = ["< −50", "−50…−10", "−10…0", "0…+10", "+10…+50", 
 function step(range, n = 4) {
   const raw = (range || 1) / n;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((m) => m >= raw);
+  return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((m) => m >= raw * 0.98);
 }
 
-/** The running total in € per day for each line, one euro axis with zero marked, a crosshair tip and a legend. */
+/** A compact axis label for a return: "−30%", "0%", "+2,5%", with as many decimals as the step needs. */
+export function axisPct(v, st) {
+  const p = v * 100;
+  if (Math.abs(p) < Math.abs(st * 100) / 1000) return "0%";
+  const sp = Math.abs(st * 100);
+  const digits = [0, 1, 2].find((d) => Math.abs(sp * 10 ** d - Math.round(sp * 10 ** d)) < 1e-6) ?? 2;
+  return `${p > 0 ? "+" : "−"}${Math.abs(p).toLocaleString("nl-BE", { maximumFractionDigits: digits })}%`;
+}
+/** Width in drawing units of an axis label at 12px: generous, so a "−" and the last digit are never cut off. */
+const labelWidth = (t) => [...t].reduce((w, c) => w + (c === "," || c === "." ? 3.5 : c === "%" ? 10 : c === "−" || c === "+" ? 8 : 7.2), 0);
+
+/**
+ * The return so far per day for each line, in % of the money that line had put in so far (BTC: its change since the
+ * start), so a line with €315 in and one with €2.171 in can be compared. Zero marked, crosshair tip with the € amounts.
+ */
 export function simLineChart(series, shown) {
-  const W = narrow() ? 360 : 640, H = narrow() ? 230 : 260, L = 58, R = 14, T = 12, B = 26;
+  const W = narrow() ? 360 : 640, H = narrow() ? 230 : 260, R = 14, T = 12, B = 26;
   const vals = series.flatMap((p) => shown.map((l) => p[l.key]).filter((v) => v != null));
   const st = step(Math.max(...vals, 0) - Math.min(...vals, 0));
   const lo = Math.floor(Math.min(0, ...vals) / st) * st;
   const hi = Math.max(lo + st, Math.ceil(Math.max(0, ...vals) / st) * st);
+  const ticks = [];
+  for (let v = lo; v <= hi + st / 2; v += st) ticks.push({ v, t: axisPct(v, st) });
+  // The left margin follows the widest label (Jarne, 12 Dec: "−2.500,00" lost its minus sign on the left).
+  const L = Math.ceil(10 + Math.max(...ticks.map((k) => labelWidth(k.t))));
   const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const x = (i) => L + ((W - L - R) * i) / Math.max(1, series.length - 1);
-  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Winst of verlies opgeteld per dag, per keuze" });
-  for (let v = lo; v <= hi + st / 2; v += st) {
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Rendement tot dan per dag, in procent van wat elke keuze inzette" });
+  for (const { v, t } of ticks) {
     svg.append(s("line", { class: Math.abs(v) < st / 1000 ? "lt-zero" : "gridline", x1: L, x2: W - R, y1: y(v), y2: y(v) }));
-    svg.append(svgText({ x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "axis-label" }, euro(Math.abs(v) < st / 1000 ? 0 : v)));
+    svg.append(svgText({ x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "axis-label" }, t));
   }
   const every = Math.max(1, Math.ceil(series.length / (narrow() ? 4 : 6)));
   series.forEach((p, i) => {
@@ -74,13 +93,14 @@ export function simLineChart(series, shown) {
     cross.setAttribute("x1", x(i));
     cross.setAttribute("x2", x(i));
     cross.setAttribute("visibility", "visible");
-    showTip(e, `${dateNl(series[i].day)}: ${shown.map((l) => `${l.label} ${euro(series[i][l.key], true)}`).join(" · ")}`);
+    showTip(e, `${dateNl(series[i].day)}: ${shown.map((l) => `${l.label} ${pc(series[i][l.key])} (${euro(series[i][`${l.key}Eur`], true)})`).join(" · ")}`);
   });
   hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
   svg.append(hit);
   return h("div", { class: "chart lt-sim-chart" },
-    h("div", { class: "legend" }, shown.map((l) => h("span", {}, h("i", { class: `lt-key ${l.cls}` }), `${l.label}: ${euro(series.at(-1)[l.key], true)}`))),
-    svg);
+    h("div", { class: "legend" }, shown.map((l) => h("span", {}, h("i", { class: `lt-key ${l.cls}` }), `${l.label}: ${pc(series.at(-1)[l.key])}`))),
+    svg,
+    h("p", { class: "muted lt-small" }, "Rendement in % van wat elke keuze tot die dag had ingezet (gesloten trades × inzet); BTC: de koers tegenover dag 1. De bedragen in € staan in de kaarten hieronder."));
 }
 
 /** How the returns spread: per bucket the share of trades, the trader's picks next to copying everything. */
@@ -116,7 +136,13 @@ export function simHistogram(hist) {
     svg);
 }
 
-function kpiCard(l, line) {
+function btcSub(line, basis) {
+  return basis === "brain"
+    ? `${euroWhole(line.invested)} in BTC op dag 1, evenveel als de trader inzette`
+    : `${euroWhole(line.invested)} in BTC op dag 1, evenveel als alles blind kopiëren inzette (de trader heeft te weinig trades voor een eigen bedrag)`;
+}
+
+function kpiCard(l, line, basis) {
   if (!line) return null;
   const stat = (label, value, cls = "") => h("div", { class: "lt-stat" }, h("div", { class: "label" }, label), h("div", { class: `value ${cls}` }, value));
   return h("div", { class: "kpi lt-card" },
@@ -127,7 +153,7 @@ function kpiCard(l, line) {
       stat("Aantal trades", l.key === "btc" ? "1 aankoop" : String(line.n)),
       stat("Winstpercentage", l.key === "btc" ? "–" : pct0(line.winRate))),
     h("div", { class: "sub" }, l.key === "btc"
-      ? `${euro(line.invested)} in BTC op dag 1`
+      ? btcSub(line, basis)
       : `${euro(line.invested)} ingezet${line.best ? ` · beste ${line.best.label} ${pc(line.best.ret)}` : ""}${line.worst ? ` · slechtste ${line.worst.label} ${pc(line.worst.ret)}` : ""}`));
 }
 
@@ -147,7 +173,7 @@ function render(r) {
     r.picks.note ? h("p", { class: r.picks.enough ? "muted" : "lt-warn" }, r.picks.note) : null,
     ...r.notes.map((n) => h("p", { class: "muted" }, n)),
     r.all.n ? simLineChart(r.series, shown) : empty("Geen gesloten trades in deze periode: niets te tonen."),
-    h("div", { class: "kpis lt-kpis" }, shown.map((l) => kpiCard(l, r[l.key]))),
+    h("div", { class: "kpis lt-kpis" }, shown.map((l) => kpiCard(l, r[l.key], r.btcBasis))),
     r.picks.enough ? h("div", { class: "lt-pair" }, picksTable(r.winners, "Beste keuzes (top 10)"), picksTable(r.losers, "Slechtste keuzes (top 10)"),
       r.picks.walkForward ? h("p", { class: "muted lt-small" }, "\"toets\": deze trade kwam van vóór de live scores; het oordeel komt van een model dat alleen trades kende die al gesloten waren vóór deze trade opende.") : null) : null,
     r.all.n ? h("div", { class: "lt-hist" }, h("h3", {}, "Hoe de rendementen verdeeld zijn"), simHistogram(r.histogram)) : null,

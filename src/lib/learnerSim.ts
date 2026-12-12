@@ -23,6 +23,24 @@ export const MIN_JUDGED = 20;
 export const BUCKETS = ["< −50%", "−50 tot −10%", "−10 tot 0%", "0 tot +10%", "+10 tot +50%", "> +50%"] as const;
 const bucketOf = (r: number) => (r < -0.5 ? 0 : r < -0.1 ? 1 : r < 0 ? 2 : r < 0.1 ? 3 : r <= 0.5 ? 4 : 5);
 
+/** What older backfilled rows carried instead of the coin: the chain, the kind of coin, or nothing. */
+const PLACEHOLDERS = new Set(["solana", "evm", "hyperliquid", "groot", "ander", "?", ""]);
+
+/**
+ * The coin as people know it: the token's name when the journal has one, else the Hyperliquid coin or a short token
+ * address, and only when nothing is known "onbekende coin (solana)".
+ */
+export function coinLabel(e: { label: string | null; symbol: string; market: string | null }): string {
+  if (e.label && !PLACEHOLDERS.has(e.label)) return e.label;
+  const sym = e.symbol ?? "";
+  if (!PLACEHOLDERS.has(sym) && sym !== e.market) {
+    if (/^0x[0-9a-fA-F]{20,}$/.test(sym)) return `${sym.slice(0, 6)}…${sym.slice(-4)}`;
+    if (sym.length > 20) return `${sym.slice(0, 4)}…${sym.slice(-4)}`;
+    return sym;
+  }
+  return e.market ? `onbekende coin (${e.market})` : "onbekende coin";
+}
+
 export type SimParams = { ok: true; stake: number; days: number } | { ok: false; error: string };
 
 /** ?stake=10&days=30 → checked numbers (defaults €10 and 30 days). */
@@ -120,7 +138,13 @@ export interface SimResult {
   brain: Line | null;
   all: Line;
   btc: Line | null;
-  series: { day: string; brain: number | null; all: number; btc: number | null }[];
+  /** Whose money went into BTC: the trader's (stake × his trades), or copying everything's when the trader has no line. */
+  btcBasis: "brain" | "all" | null;
+  /**
+   * Per day the return so far, comparable between the lines: profit on the money put in so far (the trades closed so
+   * far × stake; 0 when nothing closed yet), and for BTC its change since the start. The € amounts next to it.
+   */
+  series: { day: string; brain: number | null; all: number; btc: number | null; brainEur: number | null; allEur: number; btcEur: number | null }[];
   winners: PickRow[];
   losers: PickRow[];
   histogram: { buckets: string[]; brain: number[] | null; all: number[] };
@@ -139,8 +163,8 @@ function drawdown(values: number[]): number {
   return cents(dd);
 }
 
-/** One line: stake per trade, in the order the trades closed; and its running total at the end of every day. */
-function lineOf(list: SimTrade[], stake: number, days: string[]): { line: Line; curve: number[] } {
+/** One line: stake per trade, in the order the trades closed; its running total and its return so far at the end of every day. */
+function lineOf(list: SimTrade[], stake: number, days: string[]): { line: Line; curve: number[]; pctCurve: number[] } {
   const sorted = [...list].sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
   let run = 0;
   const running = sorted.map((t) => (run += stake * t.ret));
@@ -148,10 +172,12 @@ function lineOf(list: SimTrade[], stake: number, days: string[]): { line: Line; 
   const invested = stake * sorted.length;
   const byRet = [...sorted].sort((a, b) => b.ret - a.ret);
   const curve: number[] = [];
+  const pctCurve: number[] = [];
   let i = 0, total = 0;
   for (const d of days) {
     while (i < sorted.length && dayOf(sorted[i].closedAt) <= d) total += stake * sorted[i++].ret;
     curve.push(cents(total));
+    pctCurve.push(i ? total / (stake * i) : 0);
   }
   return {
     line: {
@@ -160,6 +186,7 @@ function lineOf(list: SimTrade[], stake: number, days: string[]): { line: Line; 
       best: byRet[0] ? ref(byRet[0], stake) : null, worst: byRet.at(-1) ? ref(byRet.at(-1)!, stake) : null,
     },
     curve,
+    pctCurve,
   };
 }
 
@@ -170,17 +197,18 @@ const hist = (list: SimTrade[]) => {
 };
 
 /** BTC bought with `invested` at the close of the day before the period (UTC daily closes), valued every day. */
-function btcLine(btc: { day: string; close: number }[], invested: number, days: string[]): { line: Line; curve: number[] } | null {
+function btcLine(btc: { day: string; close: number }[], invested: number, days: string[]): { line: Line; curve: number[]; pctCurve: number[] } | null {
   const c = [...btc].sort((a, b) => a.day.localeCompare(b.day));
   const start = c.filter((x) => x.day < days[0]).at(-1);
   if (!start || !invested) return null;
   let j = 0, px = start.close;
-  const curve = days.map((d) => {
+  const pctCurve = days.map((d) => {
     while (j < c.length && c[j].day <= d) px = c[j++].close;
-    return cents(invested * (px / start.close - 1));
+    return px / start.close - 1;
   });
+  const curve = pctCurve.map((p) => cents(invested * p));
   const profit = curve.at(-1)!;
-  return { line: { n: 1, invested: cents(invested), profit, pct: profit / invested, winRate: null, maxDrawdown: drawdown(curve), best: null, worst: null }, curve };
+  return { line: { n: 1, invested: cents(invested), profit, pct: pctCurve.at(-1)!, winRate: null, maxDrawdown: drawdown(curve), best: null, worst: null }, curve, pctCurve };
 }
 
 /** The whole "wat als" for one stake and period. `trades` are all closed journal trades (older ones train the model). */
@@ -207,7 +235,9 @@ export function simulate(i: { trades: SimTrade[]; btc: { day: string; close: num
 
   const all = lineOf(inPeriod, i.stake, days);
   const brain = enough ? lineOf(picks, i.stake, days) : null;
-  const btc = btcLine(i.btc, all.line.invested, days);
+  // BTC gets the same money the trader put in; without a trader line (or without picks), that of copying everything.
+  const btcBasis = brain && brain.line.n ? "brain" : "all";
+  const btc = btcLine(i.btc, btcBasis === "brain" ? brain!.line.invested : all.line.invested, days);
   if (!inPeriod.length) notes.push("Geen gesloten trades in deze periode.");
   if (!btc) notes.push(inPeriod.length ? "Geen BTC-koers van vóór de periode gevonden: de BTC-lijn ontbreekt." : "Zonder trades geen bedrag om in BTC te steken.");
 
@@ -221,7 +251,11 @@ export function simulate(i: { trades: SimTrade[]; btc: { day: string; close: num
     brain: brain?.line ?? null,
     all: all.line,
     btc: btc?.line ?? null,
-    series: days.map((day, k) => ({ day, brain: brain ? brain.curve[k] : null, all: all.curve[k], btc: btc ? btc.curve[k] : null })),
+    btcBasis: btc ? btcBasis : null,
+    series: days.map((day, k) => ({
+      day, brain: brain ? brain.pctCurve[k] : null, all: all.pctCurve[k], btc: btc ? btc.pctCurve[k] : null,
+      brainEur: brain ? brain.curve[k] : null, allEur: all.curve[k], btcEur: btc ? btc.curve[k] : null,
+    })),
     winners: enough ? picks.filter((t) => t.ret > 0).sort((a, b) => b.ret - a.ret).slice(0, 10).map(row) : [],
     losers: enough ? picks.filter((t) => t.ret < 0).sort((a, b) => a.ret - b.ret).slice(0, 10).map(row) : [],
     histogram: { buckets: [...BUCKETS], brain: enough ? hist(picks) : null, all: hist(inPeriod) },
