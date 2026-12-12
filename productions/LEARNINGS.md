@@ -156,6 +156,17 @@ From a video on the new rules for faceless channels. How they apply here:
   for its Google project (565549122974) answers 403 "API not used in project or disabled": enable the YouTube Analytics
   API there, or watch time will never show for What If. Planned 2 a day from 12 Dec (calendar), not 3: Black Box showed
   that several Shorts a day on a young channel stay at 0-1 views (see 10 Dec above).
+- 12 Dec, Jarne watched them: "the whole time a beeping sound, like a phone ringing: not good. And the sound is too loud:
+  the voice is perfect, but the music is much too loud, you can't always hear the voice." The beep was `sfx_chime`: a
+  pure ~385 Hz sine of 1 s with a hard start and stop, played on every number (1-3 times per step, 6-12 s of beep per
+  Short in ep 3-18). Old mix: music only ~11 dB under the voice, plus chimes, then a dynamic loudnorm (-14.2 to -16.2
+  LUFS). All 18 remixed (sound only, same video stream and timing, captions unchanged).
+  Mix rule from now on, in `productions/whatif/mix.py` (every episode calls `render()`; `--audio-only` remixes under the
+  existing video): no chime, drone, ping, jet whine or generated tone ever (`mix.py` refuses any effect but `wind` and
+  `hit`); voice compressed 3:1 and on top (about -13.5 LUFS in the file); music low-passed at 7 kHz and ducked under the
+  voice, about -28 to -31 LUFS (15-17 dB under the voice, 18-24 dB under it while he speaks); effects low-passed,
+  about -29.5 LUFS; master -14.1 LUFS, true peak -1.5 to -1.9 dBTP. The native AAC encoder's PNS made +2 dBTP
+  overshoots on whooshes: encode with `-aac_pns 0 -aac_tns 0`.
 
 ## clipzss
 

@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, "/tmp/claude-0/tts")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from say import say
+from mix import render, AUDIO_ONLY  # the shared sound mix (12 Dec: no beeps, voice on top)
 from physics_iss import (H, R, r0, GM, g_alt, v_circ, period, laps_day, fall_1s, curve_1s, drift, deorbit_dv, fall_time,
                          v_perigee, ke, COIN_KG, MELT_CU, BULLET, PLANE_KMH, PITCH, PERIGEE_H, hav)
 D = "/tmp/claude-0/whatif14"; W, H_, FPS = 1080, 1920, 30
@@ -331,7 +332,7 @@ def srt(lines_at, path):
 
 if __name__ == "__main__":
     os.makedirs(f"{D}/f", exist_ok=True)
-    if not os.environ.get("KEEP"): [os.remove(f"{D}/f/{f}") for f in os.listdir(f"{D}/f")]  # KEEP=1: only draw missing frames
+    if not os.environ.get("KEEP") and not AUDIO_ONLY: [os.remove(f"{D}/f/{f}") for f in os.listdir(f"{D}/f")]  # KEEP=1: only draw missing frames
     lines = [("hook", HOOK)] + [(f"s{i}", st[3]) for i, st in enumerate(STAGES)] + [("outro", OUTRO)]
     t = 0.0; plan = []; voice = []; subs = []
     for key, text in lines:
@@ -352,27 +353,16 @@ if __name__ == "__main__":
     if "--frames" in sys.argv: [frame((int(x * FPS), plan)) for x in map(float, sys.argv[sys.argv.index("--frames") + 1].split(","))]; print(plan, total); sys.exit()
     if "--plan" in sys.argv: print(plan, total); sys.exit()
     todo = [(i, plan) for i in range(int(total * FPS)) if not os.path.exists(f"{D}/f/{i:05d}.jpg")]
-    with Pool(4) as pool: list(pool.imap_unordered(frame, todo, chunksize=8))
-    ins, flt = [], []
-    for j, (p, at) in enumerate(voice):
-        ins += ["-i", p]; flt.append(f"[{j}:a]adelay={int(at*1000)}|{int(at*1000)}[v{j}]")
-    n = len(voice); ws = []
-    SFX = "/home/user/ai-workflow/productions/blackbox/sfx/sfx_{}.mp3"
+    if not AUDIO_ONLY:
+        with Pool(4) as pool: list(pool.imap_unordered(frame, todo, chunksize=8))
+    fxs = []  # (sound, start s, volume, length s): whooshes and thuds only
     for (s_, e, kind, k) in plan:
         if kind != "stage": continue
-        fx = [("wind", s_ + 0.3, 0.3, 1.2), ("chime", s_ + 1.2, 0.35, 1.4)]  # a whoosh as the scene changes, a chime for the numbers
+        fx = [("wind", s_ + 0.3, 0.3, 1.2)]  # a whoosh as the scene changes
         key = STAGES[k][0]
-        if key == "fall": fx.append(("chime", s_ + 3.6, 0.45, 1.6))          # 4.3 m = 4.3 m
-        if key == "throw": fx.append(("chime", s_ + 4.0, 0.45, 1.6))         # the coin comes round ahead
         if key == "deorbit": fx.append(("hit", s_ + 3.8, 0.35, 1.5))         # it reaches the air
         if key == "burn": fx.append(("wind", s_ + 1.0, 0.5, 2.5))            # the shooting star
-        for name, at, vol, ln in fx:
-            ins += ["-i", SFX.format(name)]
-            flt.append(f"[{n + len(ws)}:a]atrim=0:{ln},afade=t=out:st={ln - 0.3}:d=0.3,volume={vol},adelay={int(at*1000)}|{int(at*1000)}[w{len(ws)}]"); ws.append(1)
-    ins += ["-i", f"{D}/music.mp3"]; mi = n + len(ws)
-    flt.append(f"[{mi}:a]aloop=loop=-1:size=2e9,atrim=0:{total:.2f},volume=0.12,afade=t=out:st={total-1.5:.2f}:d=1.5[m]")
-    flt.append("".join(f"[v{j}]" for j in range(n)) + "".join(f"[w{j}]" for j in range(len(ws))) + f"[m]amix=inputs={n + len(ws) + 1}:normalize=0,atrim=0:{total:.2f},loudnorm=I=-14:TP=-1.5[a]")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", ";".join(flt), "-map", "[a]", f"{D}/audio.wav"], check=True)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", f"{D}/f/%05d.jpg", "-i", f"{D}/audio.wav", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "21", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "-shortest", f"{D}/whatif_iss_coin.mp4"], check=True)
+        fxs += fx
+    render(D, voice, fxs, f"{D}/music.mp3", total, f"{D}/whatif_iss_coin.mp4", FPS)
     srt(subs, f"{D}/whatif_iss_coin.srt")
     print("total", round(total, 1))

@@ -110,7 +110,9 @@ export interface KeptVideo { business: string; title: string; videoUrl: string; 
   /** Everything for the upload (Jarne, 1 Dec): the thumbnail and the YouTube title, description and tags to copy. */
   thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string;
   /** Captions (.srt) from the script, sent to YouTube with the upload (2 Dec). */
-  captionsUrl?: string }
+  captionsUrl?: string;
+  /** When the file was last swapped for a remade one (replaceVideoFile, 12 Dec). */
+  replacedAt?: string }
 
 export async function videoLibrary(): Promise<KeptVideo[]> {
   return (await getSetting<KeptVideo[]>(LIBRARY_KEY)) ?? [];
@@ -150,6 +152,26 @@ export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; y
   if (kit.ytTitle != null) v.ytTitle = kit.ytTitle.slice(0, 100);
   if (kit.ytDescription != null) v.ytDescription = kit.ytDescription.slice(0, 5000);
   if (kit.ytTags != null) v.ytTags = kit.ytTags.slice(0, 500);
+  await setSetting(LIBRARY_KEY, list);
+  return true;
+}
+
+/**
+ * 12 Dec (What If sound fix): a remade file takes the place of the old one in the library. Title, note, savedAt and the
+ * whole upload kit (thumbnail, captions, YouTube text) stay; only videoUrl changes. Not for a video already online or
+ * already approved for the socials: Jarne approved the old file, so that one goes to him again instead.
+ */
+export async function replaceVideoFile(videoUrl: string, newVideoUrl: string): Promise<boolean> {
+  if (!/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.mp4$/.test(newVideoUrl)) throw new Error("De nieuwe video moet op onze eigen opslag staan (/files/videos/…mp4).");
+  const list = await videoLibrary();
+  const v = list.find((k) => k.videoUrl === videoUrl);
+  if (!v) return false;
+  if (newVideoUrl === videoUrl) return true;
+  if (v.postedUrl) throw new Error(`Deze video staat al online (${v.postedUrl}); een nieuwe versie bewaar je als nieuwe video.`);
+  if (list.some((k) => k.videoUrl === newVideoUrl)) throw new Error("De nieuwe video staat al in de bibliotheek.");
+  if ((await approvedVideos()).some((a) => a.videoUrl === videoUrl)) throw new Error("Deze video is al goedgekeurd om te posten; vraag de nieuwe versie opnieuw goed te keuren.");
+  v.videoUrl = newVideoUrl;
+  v.replacedAt = new Date().toISOString();
   await setSetting(LIBRARY_KEY, list);
   return true;
 }

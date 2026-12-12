@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, "/tmp/claude-0/tts")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from say import say
+from mix import render, AUDIO_ONLY  # the shared sound mix (12 Dec: no beeps, voice on top)
 from physics_rain import gk, mass, hit_rk4, hit_closed, bond, weber
 D = "/tmp/claude-0/whatif6"; W, H, FPS = 1080, 1920, 30
 F = "/usr/share/fonts/opentype/inter/Inter-{}.otf"
@@ -185,7 +186,8 @@ def srt(lines_at, path):
     open(path, "w").write("\n".join(f"{i + 1}\n{ts(a)} --> {ts(b)}\n{txt}\n" for i, (a, b, txt) in enumerate(lines_at)))
 
 if __name__ == "__main__":
-    os.makedirs(f"{D}/f", exist_ok=True); [os.remove(f"{D}/f/{f}") for f in os.listdir(f"{D}/f")]
+    os.makedirs(f"{D}/f", exist_ok=True)
+    if not AUDIO_ONLY: [os.remove(f"{D}/f/{f}") for f in os.listdir(f"{D}/f")]
     lines = [("hook", HOOK)] + [(f"s{i}", st[2]) for i, st in enumerate(STAGES)] + [("outro", OUTRO)]
     t = 0.0; plan = []; voice = []; subs = []
     for key, text in lines:
@@ -202,22 +204,13 @@ if __name__ == "__main__":
         plan.append((start, t, kind, int(key[1:]) if kind == "stage" else 0))
     total = t + 0.5
     if "--frames" in sys.argv: [frame((int(x * FPS), plan)) for x in map(float, sys.argv[sys.argv.index("--frames") + 1].split(","))]; print(plan); sys.exit()
-    with Pool(4) as pool: list(pool.imap_unordered(frame, [(i, plan) for i in range(int(total * FPS))], chunksize=40))
-    ins, flt = [], []
-    for j, (p, at) in enumerate(voice):
-        ins += ["-i", p]; flt.append(f"[{j}:a]adelay={int(at*1000)}|{int(at*1000)}[v{j}]")
-    n = len(voice); ws = []
-    SFX = "/home/user/ai-workflow/productions/blackbox/sfx/sfx_{}.mp3"
+    if not AUDIO_ONLY:
+        with Pool(4) as pool: list(pool.imap_unordered(frame, [(i, plan) for i in range(int(total * FPS))], chunksize=40))
+    fxs = []  # (sound, start s, volume, length s): whooshes and thuds only
     EXTRA = {0: [], 1: [], 2: [("hit", 1.0, 0.3, 0.8)], 3: [("hit", 1.0, 0.4, 0.9)], 4: [("hit", 1.0, 0.55, 1.2)], 5: [("hit", 1.0, 0.5, 2.0)]}
     for (s_, e, kind, k) in plan:
         if kind != "stage": continue
-        for name, at, vol, ln in [("wind", 0.1, 0.12 + 0.05 * k, 1.4)] + EXTRA[k] + [("chime", 1.3, 0.3, 1.4)]:
-            ins += ["-i", SFX.format(name)]; at += s_
-            flt.append(f"[{n + len(ws)}:a]atrim=0:{ln},afade=t=out:st={ln - 0.3}:d=0.3,volume={vol},adelay={int(at*1000)}|{int(at*1000)}[w{len(ws)}]"); ws.append(1)
-    ins += ["-i", f"{D}/music.mp3"]; mi = n + len(ws)
-    flt.append(f"[{mi}:a]aloop=loop=-1:size=2e9,atrim=0:{total:.2f},volume=0.12,afade=t=out:st={total-1.5:.2f}:d=1.5[m]")
-    flt.append("".join(f"[v{j}]" for j in range(n)) + "".join(f"[w{j}]" for j in range(len(ws))) + f"[m]amix=inputs={n + len(ws) + 1}:normalize=0,atrim=0:{total:.2f},loudnorm=I=-14:TP=-1.5[a]")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", ";".join(flt), "-map", "[a]", f"{D}/audio.wav"], check=True)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", f"{D}/f/%05d.jpg", "-i", f"{D}/audio.wav", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "21", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "-shortest", f"{D}/whatif_raindrop.mp4"], check=True)
+        fxs += [(name, s_ + at, vol, ln) for name, at, vol, ln in [("wind", 0.1, 0.12 + 0.05 * k, 1.4)] + EXTRA[k]]
+    render(D, voice, fxs, f"{D}/music.mp3", total, f"{D}/whatif_raindrop.mp4", FPS)
     srt(subs, f"{D}/whatif_raindrop.srt")
     print("total", round(total, 1))

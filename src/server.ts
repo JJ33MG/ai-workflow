@@ -25,7 +25,7 @@ import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadBacktest, loadSnapshots } from "./agents/investCrypto.js";
 import { signalCheck, watchlist } from "./lib/cryptoReport.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
-import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
+import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, replaceLibraryFile, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { coinbasePortfolio } from "./integrations/coinbase.js";
 import { gamesOverview } from "./lib/games.js";
@@ -595,6 +595,17 @@ app.post("/api/videos/library", requireAdmin, async (req, res) => {
   if (!b.business || !b.title || !b.videoUrl) { res.status(400).json({ error: "business, title en videoUrl zijn verplicht" }); return; }
   try {
     res.json({ kept: (await keepVideo({ business: b.business, title: b.title, videoUrl: b.videoUrl, note: b.note })).length });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+// 12 Dec: a remade file (e.g. a new sound mix) replaces a library video's file; title, note and upload kit stay.
+app.post("/api/videos/library/replace", requireAdmin, async (req, res) => {
+  const b = req.body as { videoUrl?: string; newVideoUrl?: string };
+  try {
+    const replaced = await replaceLibraryFile(String(b.videoUrl ?? ""), String(b.newVideoUrl ?? ""));
+    if (!replaced) { res.status(404).json({ error: "Deze video staat niet in de bibliotheek." }); return; }
+    res.json({ replaced, videoUrl: b.newVideoUrl });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

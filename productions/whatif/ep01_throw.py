@@ -5,6 +5,7 @@ from multiprocessing import Pool
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, "/tmp/claude-0/tts")
 from say import say
+from mix import render, AUDIO_ONLY  # the shared sound mix (12 Dec: no beeps, voice on top)
 D = "/tmp/claude-0/whatif"; W, H, FPS = 1080, 1920, 30
 F = "/usr/share/fonts/opentype/inter/Inter-{}.otf"
 def font(w, s): return ImageFont.truetype(F.format(w), s)
@@ -144,8 +145,9 @@ def dur(p): return float(subprocess.check_output(["ffprobe", "-v", "error", "-sh
 
 if __name__ == "__main__":
     for f_ in os.listdir(D):
-        if f_.endswith(".mp3") and f_ != "music.mp3": os.remove(f"{D}/{f_}")  # new speed: speak again
-    os.makedirs(f"{D}/f", exist_ok=True); [os.remove(f"{D}/f/{f}") for f in os.listdir(f"{D}/f")]
+        if f_.endswith(".mp3") and f_ != "music.mp3" and not AUDIO_ONLY: os.remove(f"{D}/{f_}")  # new speed: speak again
+    os.makedirs(f"{D}/f", exist_ok=True)
+    if not AUDIO_ONLY: [os.remove(f"{D}/f/{f}") for f in os.listdir(f"{D}/f")]
     for st in STAGES:
         if st[0] < 40270: PATHS[st[0]] = path(st[0])
     lines = [("hook", HOOK)] + [(f"s{i}", st[2]) for i, st in enumerate(STAGES)] + [("outro", OUTRO)]
@@ -158,19 +160,11 @@ if __name__ == "__main__":
         kind = "hook" if key == "hook" else "outro" if key == "outro" else "stage"
         plan.append((start, t, kind, int(key[1:]) if kind == "stage" else 0))
     total = t + 0.5
-    with Pool(4) as pool: list(pool.imap_unordered(frame, [(i, plan) for i in range(int(total * FPS))], chunksize=40))
-    # audio: voice, a whoosh on every throw, music low underneath
-    ins, flt = [], []
-    for j, (p, at) in enumerate(voice):
-        ins += ["-i", p]; flt.append(f"[{j}:a]adelay={int(at*1000)}|{int(at*1000)}[v{j}]")
-    n = len(voice); ws = []
-    for j, (s, e, kind, k) in enumerate(plan):
-        if kind == "stage":
-            ins += ["-i", "/home/user/ai-workflow/productions/blackbox/sfx/sfx_wind.mp3"]
-            flt.append(f"[{n + len(ws)}:a]atrim=0:1.2,afade=t=out:st=0.8:d=0.4,volume=0.35,adelay={int(s*1000)}|{int(s*1000)}[w{len(ws)}]"); ws.append(1)
-    ins += ["-i", f"{D}/music.mp3"]; mi = n + len(ws)
-    flt.append(f"[{mi}:a]aloop=loop=-1:size=2e9,atrim=0:{total:.2f},volume=0.12,afade=t=out:st={total-1.5:.2f}:d=1.5[m]")
-    flt.append("".join(f"[v{j}]" for j in range(n)) + "".join(f"[w{j}]" for j in range(len(ws))) + f"[m]amix=inputs={n + len(ws) + 1}:normalize=0,atrim=0:{total:.2f},loudnorm=I=-14:TP=-1.5[a]")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", ";".join(flt), "-map", "[a]", f"{D}/audio.wav"], check=True)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", f"{D}/f/%05d.jpg", "-i", f"{D}/audio.wav", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "21", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "-shortest", f"{D}/whatif_throw.mp4"], check=True)
+    if not AUDIO_ONLY:
+        with Pool(4) as pool: list(pool.imap_unordered(frame, [(i, plan) for i in range(int(total * FPS))], chunksize=40))
+    # audio: voice on top, a soft whoosh on every throw, music low and ducked underneath (mix.py)
+    fxs = []  # (sound, start s, volume, length s): whooshes and thuds only
+    for (s, e, kind, k) in plan:
+        if kind == "stage": fxs.append(("wind", s, 0.35, 1.2))
+    render(D, voice, fxs, f"{D}/music.mp3", total, f"{D}/whatif_throw.mp4", FPS)
     print("total", round(total, 1))

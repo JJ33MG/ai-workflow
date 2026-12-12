@@ -8,7 +8,8 @@ const settings = new Map<string, unknown>();
 const asked: Record<string, unknown>[] = [];
 const queued: unknown[] = [];
 const executors: Record<string, (p: Record<string, unknown>) => Promise<string>> = {};
-vi.mock("../src/db.js", () => ({ db: {}, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); } }));
+const open = { approval: 0, task: 0 };
+vi.mock("../src/db.js", () => ({ db: { approval: { count: async () => open.approval }, task: { count: async () => open.task } }, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); } }));
 vi.mock("../src/lib/approvals.js", () => ({
   requestApproval: async (a: Record<string, unknown>) => { asked.push(a); return { id: "ap1" }; },
   registerApprovalExecutor: (k: string, fn: (p: Record<string, unknown>) => Promise<string>) => { executors[k] = fn; },
@@ -266,5 +267,24 @@ describe("youtube flow", () => {
     const r = await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, api as never, true);
     expect(r).toMatchObject({ skipped: expect.any(String) });
     expect(api.uploadVideo).not.toHaveBeenCalled();
+  });
+});
+
+describe("replace a library video's file (12 Dec)", () => {
+  const NEW = "https://brain.example/files/videos/abcd5678.mp4";
+  it("swaps the file and keeps the YouTube kit", async () => {
+    open.approval = 0; open.task = 0;
+    expect(await yt.replaceLibraryFile(VIDEO, NEW)).toBe(true);
+    expect((await videoLibrary()).find((v) => v.videoUrl === NEW)).toMatchObject({ title: "BA9", ytTitle: "All Four Engines Stopped", ytTags: "ba9, 747" });
+  });
+  it("refuses while an approval, a queued job or an upload slot still points at the old file", async () => {
+    open.approval = 1;
+    await expect(yt.replaceLibraryFile(VIDEO, NEW)).rejects.toThrow(/goedkeuring/);
+    open.approval = 0; open.task = 1;
+    await expect(yt.replaceLibraryFile(VIDEO, NEW)).rejects.toThrow(/taak/);
+    open.task = 0;
+    settings.set("youtube.planned", [{ videoUrl: VIDEO, channelId: "UC2", at: new Date().toISOString() }]);
+    await expect(yt.replaceLibraryFile(VIDEO, NEW)).rejects.toThrow(/upload-moment/);
+    expect((await videoLibrary()).some((v) => v.videoUrl === VIDEO)).toBe(true);
   });
 });

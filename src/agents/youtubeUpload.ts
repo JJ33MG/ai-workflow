@@ -6,13 +6,13 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
-import { getSetting, setSetting } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
 import * as ytApi from "../integrations/youtube.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
-import { markPosted, videoLibrary, videosDir } from "../lib/videoPosts.js";
+import { markPosted, replaceVideoFile, videoLibrary, videosDir } from "../lib/videoPosts.js";
 import { z } from "zod";
 import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
@@ -135,6 +135,18 @@ export async function planUpload(videoUrl: string, channelId: string, business: 
   const at = nextFreeSlot(now, taken, UPLOAD_SLOTS[business] ?? [[12, 15], [19, 45]]);
   await setSetting(PLAN_KEY, [...all, { videoUrl, channelId, at: at.toISOString() }]);
   return at;
+}
+
+/**
+ * 12 Dec: swap a library video's file for a remade one (same title, note and upload kit). Refused while an approval,
+ * a queued job or an upload slot still points at the old file: Jarne would approve or get something he did not see.
+ */
+export async function replaceLibraryFile(videoUrl: string, newVideoUrl: string): Promise<boolean> {
+  if (((await getSetting<Planned[]>(PLAN_KEY)) ?? []).some((p) => p.videoUrl === videoUrl)) throw new Error("Deze video heeft al een upload-moment op YouTube; vervang hem niet meer.");
+  const where = { payload: { path: ["videoUrl"], equals: videoUrl } };
+  if (await db.approval.count({ where: { ...where, status: { in: ["pending", "approved"] } } })) throw new Error("Er staat nog een goedkeuring open voor deze video; weiger die eerst.");
+  if (await db.task.count({ where: { ...where, status: { in: ["pending", "running"] } } })) throw new Error("Er staat nog een taak klaar voor deze video (upload of post).");
+  return replaceVideoFile(videoUrl, newVideoUrl);
 }
 
 /** Jarne, 7 Dec: a clip waits private on clipzss; his Publish click makes it public, then he submits it within 30 minutes. */

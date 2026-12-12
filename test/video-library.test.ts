@@ -91,3 +91,28 @@ describe("video library: captions per video (2 Dec: AI search reads them)", () =
     await expect(setUploadKit("https://x/files/videos/at.mp4", { captionsUrl: "https://evil/x.srt" })).rejects.toThrow();
   });
 });
+
+describe("video library: replace a video's file, keep its kit (12 Dec, What If sound fix)", () => {
+  it("points the entry at the new file and keeps title, note, savedAt and the upload kit", async () => {
+    const { replaceVideoFile } = await import("../src/lib/videoPosts.js");
+    await keepVideo({ business: "whatif", title: "What If 1", videoUrl: "https://x/files/videos/w1old.mp4", note: "round Earth" });
+    await setUploadKit("https://x/files/videos/w1old.mp4", { ytTitle: "What if?", ytDescription: "desc", ytTags: "a, b", captionsUrl: "https://x/files/videos/c1.srt" });
+    const before = (await videoLibrary()).find((x) => x.videoUrl.endsWith("w1old.mp4"))!;
+    expect(await replaceVideoFile("https://x/files/videos/w1old.mp4", "https://x/files/videos/w1new.mp4")).toBe(true);
+    const lib = await videoLibrary();
+    expect(lib.some((x) => x.videoUrl.endsWith("w1old.mp4"))).toBe(false);
+    const v = lib.find((x) => x.videoUrl.endsWith("w1new.mp4"))!;
+    expect(v).toMatchObject({ business: "whatif", title: "What If 1", note: "round Earth", savedAt: before.savedAt, ytTitle: "What if?", ytDescription: "desc", ytTags: "a, b", captionsUrl: "https://x/files/videos/c1.srt" });
+    expect(v.replacedAt).toMatch(/^\d{4}-/);
+    expect(lib.indexOf(v)).toBe(0);
+  });
+  it("refuses a file elsewhere, one already in the library, and a video already online", async () => {
+    const { replaceVideoFile } = await import("../src/lib/videoPosts.js");
+    await keepVideo({ business: "whatif", title: "What If 2", videoUrl: "https://x/files/videos/w2.mp4" });
+    await expect(replaceVideoFile("https://x/files/videos/w2.mp4", "https://evil/x.mp4")).rejects.toThrow();
+    await expect(replaceVideoFile("https://x/files/videos/w2.mp4", "https://x/files/videos/w1new.mp4")).rejects.toThrow(/al in de bibliotheek/);
+    await markPosted("https://x/files/videos/w2.mp4", "https://www.youtube.com/shorts/abc");
+    await expect(replaceVideoFile("https://x/files/videos/w2.mp4", "https://x/files/videos/w2new.mp4")).rejects.toThrow(/online/);
+    expect(await replaceVideoFile("https://x/files/videos/none.mp4", "https://x/files/videos/w3.mp4")).toBe(false);
+  });
+});
