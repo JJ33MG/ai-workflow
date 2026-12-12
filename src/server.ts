@@ -43,7 +43,7 @@ import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
 import { approvedVideos, dropVideo, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
-import { platformPauses, retryFailedAfterReconnect, retryPlatform, setPlatformPause } from "./lib/socialVideo.js";
+import { platformPauses, retryFailedAfterReconnect, retryPlatform, setPlatformCap, setPlatformPause } from "./lib/socialVideo.js";
 import { AUTONOMY_ROWS, autonomy, setAutonomy } from "./lib/autonomy.js";
 import { autopostLog, videoStatuses } from "./lib/autopost.js";
 import { cardsDir } from "./lib/approvalCard.js";
@@ -712,6 +712,13 @@ app.post("/api/social/pause", requireAdmin, async (req, res) => {
   const b = req.body as { business?: string; platform?: string; reason?: string | null };
   if (!b.business || !b.platform) { res.status(400).json({ error: "business en platform zijn verplicht" }); return; }
   res.json(await setPlatformPause(b.business, b.platform, b.reason ? String(b.reason).slice(0, 200) : null));
+});
+// 12 Dec: a daily cap per business+platform until a date (e.g. RoamGem Instagram 1 a day the first week back).
+app.post("/api/social/cap", requireAdmin, async (req, res) => {
+  const b = req.body as { business?: string; platform?: string; perDay?: number | null; until?: string };
+  if (!b.business || !b.platform) { res.status(400).json({ error: "business en platform zijn verplicht" }); return; }
+  if (b.perDay && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.until))) { res.status(400).json({ error: "until (JJJJ-MM-DD) is verplicht" }); return; }
+  res.json(await setPlatformCap(b.business, b.platform, b.perDay ? Math.max(1, Math.floor(Number(b.perDay))) : null, String(b.until ?? "")));
 });
 app.post("/api/videos/retry", requireAdmin, async (req, res) => {
   const b = req.body as { videoUrl?: string; platform?: string };

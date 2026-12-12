@@ -195,6 +195,33 @@ describe("after Approve", () => {
     expect(await social.platformPauses()).toEqual({});
   });
 
+  it("a daily cap (12 Dec: RoamGem's Instagram, 1 a day the first week after the suspension) moves the second post to the next day", async () => {
+    const V2 = "https://brain.example/files/videos/r6.mp4";
+    await keepVideo({ business: "routify", title: approved.title, videoUrl: VIDEO });
+    await keepVideo({ business: "routify", title: "RoamGem 4", videoUrl: V2 });
+    const now = new Date("2026-12-13T12:00:00Z");
+    settings.set("video.approved", [
+      { ...approved, approvedAt: "2026-12-12T17:00:00Z", posted: { instagram: "u1" }, postedAt: { instagram: "2026-12-13T08:00:00Z" } },
+      { ...approved, videoUrl: V2, title: "RoamGem 4", approvedAt: "2026-12-13T09:00:00Z" },
+    ]);
+    settings.set("meta.connection.routify", { pageId: "2", pageName: "RoamGem", pageToken: "t2", instagramId: "ig2", instagramUsername: "roam_gem" });
+    await social.setPlatformCap("routify", "instagram", 1, "2026-12-19");
+    const posted: string[] = [];
+    const deps = {
+      instagram: async () => { posted.push("ig"); return { id: "m", url: "u2" }; },
+      facebook: async () => { posted.push("fb"); return { id: "v", url: "https://www.facebook.com/reel/v" }; },
+      youtubeChannel: async () => null,
+    };
+    const r = await social.publishVideoTask({ videoUrl: V2 }, { log }, deps, now) as { failed: Record<string, string> };
+    expect(posted).toEqual(["fb"]);
+    expect(r.failed.instagram).toBeUndefined();
+    const again = queued.find((q) => q.type === "video_publish");
+    expect(again?.payload).toEqual({ videoUrl: V2, only: ["instagram"] });
+    expect(again?.opts?.runAfter?.toISOString()).toBe("2026-12-14T08:05:00.000Z");
+    // after the end date the cap no longer applies
+    expect(await social.capFor("routify", "instagram", new Date("2026-12-20T00:00:00Z"))).toBeNull();
+  });
+
   it("posts to Instagram and Facebook on the business's own Page, YouTube through the channel upload, and never twice", async () => {
     await keepVideo({ business: "routify", title: approved.title, videoUrl: VIDEO });
     settings.set("video.approved", [{ ...approved, approvedAt: "2026-12-05T17:00:00Z" }]);

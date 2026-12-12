@@ -47,6 +47,20 @@ export async function setPlatformPause(business: string, platform: string, reaso
   return all;
 }
 
+// 12 Dec: a daily cap per business+platform until a date (RoamGem's Instagram: 1 a day the first week back).
+const CAP_KEY = "social.dailyCap";
+type Cap = { perDay: number; until: string };
+export async function capFor(business: string, platform: string, now = new Date()): Promise<Cap | null> {
+  const c = ((await getSetting<Record<string, Cap>>(CAP_KEY)) ?? {})[`${business}:${platform}`];
+  return c && now.toISOString().slice(0, 10) <= c.until ? c : null;
+}
+export async function setPlatformCap(business: string, platform: string, perDay: number | null, until = "") {
+  const all = (await getSetting<Record<string, Cap>>(CAP_KEY)) ?? {};
+  if (perDay) all[`${business}:${platform}`] = { perDay, until }; else delete all[`${business}:${platform}`];
+  await setSetting(CAP_KEY, all);
+  return all;
+}
+
 export function shortKit(caption: string) {
   const first = caption.split("\n")[0].replace(/#\w+/g, "").trim();
   const title = (first.split(/(?<=[.!?])\s/)[0] || first).slice(0, 95);
@@ -71,6 +85,17 @@ export async function publishVideoTask(payload: Record<string, unknown>, { log, 
   for (const platform of v.platforms) {
     if (only && !only.includes(platform)) continue;
     if (pauses[`${v.business}:${platform}`]) continue;  // paused (account suspended, appeal running): never tried
+    const cap = await capFor(v.business, platform, now);
+    if (cap && !v.posted[platform]) {
+      const recent = list.map((x) => x.business === v.business ? (x as Kept).postedAt?.[platform] : undefined)
+        .filter((t): t is string => !!t && now.getTime() - Date.parse(t) < 86_400_000).sort();
+      if (recent.length >= cap.perDay) {
+        const at = new Date(Date.parse(recent[0]) + 86_400_000 + 5 * 60_000);
+        await enqueue("marketing", "video_publish", { videoUrl, only: [platform] }, { runAfter: at, maxAttempts: 1 });
+        await log.info(`${v.title}: ${NAME[platform] ?? platform} hoogstens ${cap.perDay} per dag; verschoven naar ${at.toISOString()}`, undefined, taskId);
+        continue;
+      }
+    }
     if (v.posted[platform]) { done.push(platform); delete v.failed[platform]; continue; }
     try {
       if (platform === "instagram" || platform === "facebook") {
