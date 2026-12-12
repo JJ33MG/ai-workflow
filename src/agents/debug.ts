@@ -2,7 +2,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { apiSpendTodayCents } from "../lib/budget.js";
 import { askText, isClaudeConfigured } from "../lib/claude.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import { diagnose } from "../lib/troubleshoot.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -65,17 +65,13 @@ async function check(_payload: Record<string, unknown>, { log, taskId }: TaskCon
         await log.warn(`Could not get diagnosis: ${(err as Error).message}`, undefined, taskId);
       }
     }
-    await notify(
-      `🔴 ${escalated.length} taak/taken zijn ${escalated[0].maxAttempts}× mislukt en wachten op jou:\n` +
-        escalated
-          .map((t) => {
-            const guide = diagnose(t.error);
-            const hint = guide.id === "unknown" ? "" : `\n  → ${guide.title}: ${guide.fix[0]}`;
-            return `• ${t.agentId}:${t.type} — ${t.error}${hint}`;
-          })
-          .join("\n") +
-        (diagnosis ? `\n\nWaarschijnlijke oplossing:\n${diagnosis}` : ""),
-    );
+    // 12 Dec: one short line in the next digest; the errors, the fixes and the diagnosis go to the log (dashboard: Problemen).
+    const details = escalated.map((t) => {
+      const guide = diagnose(t.error);
+      return `${t.agentId}:${t.type} — ${t.error}${guide.id === "unknown" ? "" : ` → ${guide.title}: ${guide.fix[0]}`}`;
+    });
+    await log.error(`${escalated.length} taak/taken ${escalated[0].maxAttempts}× mislukt: ${escalated.map((t) => `${t.agentId}:${t.type}`).join(", ")}`, { details, diagnosis: diagnosis || null }, taskId);
+    await toDigest("systeem", `🔴 ${escalated.length} taak/taken blijven mislukken (${escalated.slice(0, 2).map((t) => t.type).join(", ")}${escalated.length > 2 ? ", …" : ""}) → Problemen`, { kind: "debug_escalation" });
   }
   const today = new Date().toISOString().slice(0, 10);
   if (shouldWarnBudget(spent, config.budget.dailyApiCapCents, await getSetting<string>(BUDGET_WARNED_KEY), today)) {

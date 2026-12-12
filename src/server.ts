@@ -55,7 +55,8 @@ import { loadPrintfulSetup } from "./lib/printfulSetup.js";
 import { hasPrintfulToken } from "./integrations/printful.js";
 import { designsDir } from "./lib/design.js";
 import { enqueue, enqueueOnce, requeueInterrupted } from "./lib/tasks.js";
-import { notify, startCommandPolling } from "./lib/telegram.js";
+import { startCommandPolling } from "./lib/telegram.js";
+import { savePolicy, telegramOverview, toDigest, urgent } from "./lib/notify.js";
 import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
@@ -261,7 +262,8 @@ app.post("/api/routify/event", async (req, res) => {
     res.status(400).json({ error: "kind must be feedback or error, with a message" });
     return;
   }
-  await notify(text);
+  // 12 Dec: feedback and errors are a line in the next digest (not urgent unless the site is down: Railway's hook says so).
+  await toDigest("roamgem", `${text.split("\n")[0]}: ${text.split("\n")[1]?.slice(0, 60) ?? ""}`, { kind: "routify_event" });
   await agentLogger("routify").info(text.slice(0, 500));
   res.json({ ok: true });
 });
@@ -605,7 +607,8 @@ app.post("/api/invest/crypto/notes", requireAdmin, async (req, res) => {
   const day = dayOf(new Date());
   const list = ((await getSetting<{ day: string; text: string; at: string }[]>("crypto.notes")) ?? []).filter((n) => n.day !== day);
   await setSetting("crypto.notes", [{ day, text, at: new Date().toISOString() }, ...list].slice(0, 60));
-  if ((req.body as { notify?: boolean })?.notify !== false) await notify(text.slice(0, 4000));
+  // 12 Dec: one line in the morning digest; the full note is on Beleggen.
+  if ((req.body as { notify?: boolean })?.notify !== false) await toDigest("beleggen", `Crypto-notitie: ${text.split("\n").find((l) => /€/.test(l))?.replace(/^\W+/, "").slice(0, 70) ?? "nieuw"} → Beleggen`, { kind: "crypto_note", key: "crypto-note" });
   res.json({ ok: true, day });
 });
 app.get("/api/calendar", requireAdmin, async (req, res) => {
@@ -633,6 +636,11 @@ app.delete("/api/calendar/:id", requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 // Zelf plaatsen (Jarne, 12 Dec): per business and platform, may a checked video go online without his Approve.
+// Jarne's Telegram (12 Dec): what went out today, what waits for a digest, and the settings (quiet hours, cap, digest times).
+app.get("/api/telegram", requireAdmin, async (_req, res) => { res.json(await telegramOverview()); });
+app.post("/api/telegram", requireAdmin, async (req, res) => {
+  try { res.json({ policy: await savePolicy((req.body ?? {}) as Record<string, unknown>) }); } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+});
 app.get("/api/autonomy", requireAdmin, async (_req, res) => {
   res.json({ rows: AUTONOMY_ROWS, settings: await autonomy(), pauses: await platformPauses() });
 });
@@ -951,10 +959,7 @@ app.post("/hooks/railway/:secret", async (req, res) => {
   }
   const body = req.body as { type?: string; resource?: { service?: { name?: string } }; details?: { status?: string } };
   const what = String(body.type ?? "event").replace("Deployment.", "deploy ");
-  await notify(
-    `🚨 Railway: ${what}${body.resource?.service?.name ? ` (${body.resource.service.name})` : ""}. ` +
-      "Ik (Claude) kan de logs bekijken en het oplossen: zeg het me in de chat.",
-  );
+  await urgent(`🚨 Railway: ${what}${body.resource?.service?.name ? ` (${body.resource.service.name})` : ""}. Zeg het me in de chat, dan los ik het op.`, { kind: "site_down" });
   res.json({ ok: true });
 });
 

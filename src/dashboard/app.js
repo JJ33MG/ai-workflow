@@ -17,6 +17,7 @@ import { renderYoutube } from "./js/youtube.js";
 import { renderClips } from "./js/clips.js";
 import { renderCalendar } from "./js/calendar.js";
 import { renderGames } from "./js/games.js";
+import { renderTelegram } from "./js/telegram.js";
 import { renderDocs } from "./js/docs.js";
 import { renderInvest } from "./js/invest.js";
 import { renderAivis } from "./js/aivis.js";
@@ -118,6 +119,7 @@ window.addEventListener("section", (e) => {
   if (active === "clips") renderClips(true);
   if (active === "calendar") renderCalendar();
   if (active === "games") renderGames();
+  if (active === "telegram") renderTelegram();
   if (active === "docs") renderDocs();
 });
 
@@ -145,7 +147,9 @@ initChat();
 initStatsUpload();
 
 try {
-  const saved = sessionStorage.getItem("agency-brain-section");
+  // A link from Telegram (".../dashboard/#decisions") opens that page; otherwise the last one opened.
+  const fromLink = location.hash.slice(1);
+  const saved = fromLink && document.getElementById(`section-${fromLink}`) ? fromLink : sessionStorage.getItem("agency-brain-section");
   if (saved && document.getElementById(`section-${saved}`)) openSection(saved);
 } catch {
   /* storage unavailable */

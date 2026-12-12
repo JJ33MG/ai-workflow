@@ -31,7 +31,7 @@ const told: string[] = [];
 vi.mock("../src/db.js", () => ({ db: {}, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); } }));
 vi.mock("../src/lib/approvals.js", () => ({ requestApproval: async () => ({ id: "ap" }), registerApprovalExecutor: () => undefined }));
 vi.mock("../src/lib/tasks.js", () => ({ enqueue: async (...a: unknown[]) => { queued.push(a); return {}; } }));
-vi.mock("../src/lib/telegram.js", () => ({ notify: async (t: string) => { told.push(t); } }));
+vi.mock("../src/lib/notify.js", () => ({ toDigest: async (_g: string, t: string) => { told.push(t); }, urgent: async () => undefined, queueApproval: async () => undefined, showPending: async () => "" }));
 const dir = await mkdtemp(path.join(tmpdir(), "yts-"));
 process.env.STORAGE_DIR = dir;
 process.env.YOUTUBE_CLIENT_ID = "cid";

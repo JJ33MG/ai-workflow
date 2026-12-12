@@ -17,11 +17,11 @@ import { clipsDir, downloadError, fetchSource, fetchStream } from "../lib/clipSo
 import { scoutTask } from "../lib/crScout.js";
 import { transcribe } from "../lib/transcribe.js";
 import {
-  type Campaign, type Footage, candidateWindows, clipDescription, clipLength, digestMessage, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
-  type Segment, srtFor, talkWindows,
+  type Campaign, type Footage, candidateWindows, clipDescription, clipLength, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
+  type Segment, srtFor, submitList, talkWindows,
   footageName, missingFootage,
 } from "../lib/clipping.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest, urgent } from "../lib/notify.js";
 import { agentLogger } from "../lib/logger.js";
 import { clipsInstagram } from "../integrations/instagramClips.js";
 import { postReelToInstagram } from "../integrations/meta.js";
@@ -253,16 +253,16 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
   return { skipped: "materiaal op" };
 }
 
-/** 18:31 (US afternoon): one Telegram message: how many clips wait to be published and submitted, with a button to the dashboard. */
+/** 20:52: how many clips wait to be published and submitted, as one line in the evening digest (21:05, US afternoon). */
 export async function digest(_p: Record<string, unknown>, { log, taskId }: TaskContext) {
   const posted = await loadPosted();
   const lib = await videoLibrary();
   for (const p of posted) if (!p.postedUrl) p.postedUrl = lib.find((v) => v.videoUrl === p.videoUrl)?.postedUrl ?? null;
   await savePosted(posted);
-  const m = digestMessage(posted, await loadCampaigns(), new Date(), `${config.publicUrl.replace(/\/$/, "")}/dashboard/`);
-  await notify(m.text, m.buttons);
-  await log.info(`Dagbericht clipzss verstuurd (${m.buttons.length} clips)`, undefined, taskId);
-  return { clips: m.buttons.length };
+  const ready = submitList(posted, await loadCampaigns(), new Date()).filter((r) => r.state === "ready").length;
+  if (ready) await toDigest("clipzss", `${ready} clip${ready > 1 ? "s" : ""} klaar om te publiceren en in te dienen → Clips indienen`, { kind: "clip_digest", key: "clip-digest" });
+  await log.info(`Dagregel clipzss in het avondoverzicht (${ready} clips klaar)`, undefined, taskId);
+  return { clips: ready };
 }
 
 export const clippingAgent: AgentDefinition = {
@@ -270,7 +270,7 @@ export const clippingAgent: AgentDefinition = {
   name: "Clipping-agent",
   phase: 4,
   businessId: "clipping",
-  description: "Maakt clips voor Content Rewards-campagnes uit hun eigen materiaal, in hun eigen video-types, en post ze op clipzss (zonder goedkeuring, alleen dit kanaal). Elke ochtend één Telegram-bericht met de nieuwe clips en een knop om ze in te dienen.",
+  description: "Maakt clips voor Content Rewards-campagnes uit hun eigen materiaal, in hun eigen video-types, en post ze op clipzss (zonder goedkeuring, alleen dit kanaal). Elke avond een regel in het overzicht met de clips die klaarstaan; een reel die live gaat meldt hij meteen (30 minuten om in te dienen).",
   dependsOn: ["database", "claude", "telegram"],
   handlers: {
     clip_make: makeClip, clip_digest: digest,
@@ -284,8 +284,11 @@ export const clippingAgent: AgentDefinition = {
     },
     // 8 Dec: new Content Rewards campaigns that allow YouTube, once a day (public pages only; joining stays Jarne's click)
     clip_scout: async (_p, { log, taskId }) => {
-      const r = await scoutTask({ get: getSetting, set: setSetting, notify: (t, b) => notify(t, b) });
-      await log.info(`Campagne-speurtocht: ${r.campaigns} campagnes op ${r.pages} pagina's, ${r.found} nieuw voor Jarne`, undefined, taskId);
+      // 12 Dec: the new campaigns as one line in the morning digest; the list with links is in the log (Activiteit).
+      let list = "";
+      const r = await scoutTask({ get: getSetting, set: setSetting, notify: async (t) => { list = t; } });
+      if (r.found) await toDigest("clipzss", `${r.found} nieuwe campagne(s) op Content Rewards → Activiteit`, { kind: "clip_scout", key: "clip-scout" });
+      await log.info(`Campagne-speurtocht: ${r.campaigns} campagnes op ${r.pages} pagina's, ${r.found} nieuw voor Jarne`, list ? { list } : undefined, taskId);
       return r;
     },
   },
@@ -293,8 +296,8 @@ export const clippingAgent: AgentDefinition = {
     clip_make: "Elk uur tussen 01:00 en 06:00: één nieuwe clip maken voor een campagne en privé op clipzss zetten (hoogstens CLIP_POSTS_PER_DAY per dag); Jarne publiceert en dient ze in via Clips indienen",
     clip_make_ig: "Elke nacht 01:26-06:56: een clip voor Instagram (hoogstens IG_CLIPS_PER_DAY per dag, andere momenten dan YouTube); hij wacht op de server tot Jarne op Publiceren op Instagram tikt",
     clip_prefetch: "Overdag om de twee uur (08:05-22:05): materiaal van Google Drive ophalen dat 's nachts niet binnenkwam (Drive-quota), zodat de nachtclips het klaar hebben",
-    clip_scout: "Elke ochtend om 08:45: nieuwe campagnes op Content Rewards voor YouTube of Instagram (alleen openbare pagina's) naar Jarne op Telegram",
-    clip_digest: "Elke dag om 18:31 (middag in de VS, de kijkers die betalen): hoeveel clips klaarstaan, met een knop naar Clips indienen",
+    clip_scout: "Elke ochtend om 08:45: nieuwe campagnes op Content Rewards voor YouTube of Instagram (alleen openbare pagina's); één regel in het overzicht, de lijst in Activiteit",
+    clip_digest: "Elke dag om 20:52: hoeveel clips klaarstaan, als regel in het avondoverzicht (21:05, middag in de VS)",
   },
   chatTasks: ["clip_digest", "clip_scout"],
   maxAttempts: { clip_make: 1, clip_make_ig: 1, clip_digest: 2, clip_scout: 1 },
@@ -322,10 +325,16 @@ export async function publishInstagramClip(videoUrl: string): Promise<string> {
       await savePosted(all);
       await log.info(`Instagram-reel online: ${clip.title} → ${r.url}`);
       const c = (await loadCampaigns()).find((x) => x.id === clip.campaignId);
-      await notify(`📸 Reel staat online: ${clip.title}\n${r.url}\nDien hem nu in (binnen 30 minuten).`, c ? [[{ text: `📤 Indienen: ${c.name}`, url: c.url }]] : undefined);
+      // Urgent (12 Dec): his 30 minutes to submit start now. Reels that go live together become one message.
+      const until = new Date(Date.now() + 30 * 60_000).toLocaleTimeString("nl-BE", { timeZone: config.timezone, hour: "2-digit", minute: "2-digit" });
+      await urgent(`📸 Reel online: ${clip.title.slice(0, 50)}\nIndienen vóór ${until}: ${r.url}`, {
+        kind: "reel_live",
+        buttons: c ? [[{ text: `📤 Indienen: ${c.name}`.slice(0, 60), url: c.url }]] : undefined,
+        batch: { key: "reel-live", summary: (texts) => `📸 ${texts.length} reels online\nIndienen vóór ${until} → Clips indienen` },
+      });
     } catch (err) {
       await log.warn(`Instagram-reel niet gelukt (${clip.title}): ${(err as Error).message}`);
-      await notify(`⚠️ Reel niet gelukt: ${clip.title}\n${(err as Error).message}`);
+      await urgent(`⚠️ Reel niet gelukt: ${clip.title.slice(0, 50)}\n${(err as Error).message.slice(0, 120)}`, { kind: "reel_failed" });
     } finally {
       publishing.delete(videoUrl);
     }

@@ -99,17 +99,6 @@ export function pickCampaign(list: Campaign[], posted: PostedClip[], now: Date):
 export const postedToday = (posted: PostedClip[], now: Date, platform: "youtube" | "instagram" = "youtube") =>
   posted.filter((p) => platformOf(p) === platform && now.getTime() - Date.parse(p.at) < DAY).length;
 
-/** 09:00: one message: how many clips wait to be published and submitted, with a button to the dashboard page.
- * Content Rewards takes a clip only within 30 minutes of going live, so they wait private until Jarne publishes them. */
-export function digestMessage(posted: PostedClip[], campaigns: Campaign[], now: Date, dashboardUrl: string) {
-  const ready = submitList(posted, campaigns, now).filter((r) => r.state === "ready").length;
-  if (!ready) return { text: "📤 clipzss: geen clips klaar om in te dienen.", buttons: [] as { text: string; url: string }[][] };
-  return {
-    text: `📤 clipzss: ${ready} clip${ready > 1 ? "s" : ""} klaar (nog privé). Op de pc: open "Clips indienen", klik op Alles publiceren en dien ze meteen in: Content Rewards neemt een clip alleen binnen 30 minuten na publiceren. Nu is het middag in de VS: de kijkers die betalen.`,
-    buttons: [[{ text: "🖥️ Open Clips indienen", url: dashboardUrl }]],
-  };
-}
-
 // Clips posted before this moment went up public at once; their 30 minutes are long over.
 const PRIVATE_SINCE = Date.parse("2026-12-07T21:00:00Z");
 const WINDOW = 30 * 60_000;

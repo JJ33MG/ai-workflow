@@ -64,7 +64,7 @@ export const learnerAgent: AgentDefinition = {
     sources_research: "Alleen met een xAI-sleutel, standaard 1× per dag om 12:31: Grok zoekt op X en het web wat nieuw en nuttig is voor een lerende memecoin-trader (wat pumps, rugs en dumps voorafgaat, wanneer verkopen, nieuwe gratis databronnen). Ideeën alleen ter beoordeling; wat bij een bestaand kenmerk past, wordt een kandidaat-les die de walk-forward-test pas na vandaag beoordeelt. Alleen als er binnen de daglimiet ruimte blijft voor de marktvragen",
     retro: "Elke nacht (02:51) de retro-studie: overgeslagen winnaars boven +50% naast overgeslagen verliezers van 30 dagen, wat toen bekend was tegen wat pas nu bekend is (DexScreener); alleen wat toen bekend was gaat als kandidaat-les naar de test",
     paper_mark: "Elk kwartier de papieren portefeuille van €100 bijwerken: open posities prijzen, verkopen volgens de gekozen verkoopmanier (of met de trader) en de waarde van het uur bewaren",
-    paper_daily: "Elke avond (21:05) één kort bericht over de papieren portefeuille: waarde, resultaat van vandaag, open posities, beste en slechtste trade, tegen BTC",
+    paper_daily: "Elke avond om 20:58: de dag van de papieren portefeuille bewaren (dashboard) en één regel in het avondoverzicht (21:05): waarde, resultaat van vandaag, open posities, tegen BTC",
     paper_exits: "Elke ochtend (06:47) manieren van verkopen testen op de gesloten trades van het dagboek (na kosten, op de nieuwste trades nagekeken) en per bron de beste kiezen voor de papieren portefeuille",
   },
   chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review", "retro", "paper_mark", "paper_exits"],

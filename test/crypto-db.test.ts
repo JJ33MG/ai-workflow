@@ -51,8 +51,9 @@ describe.skipIf(!url)("crypto daily job", async () => {
     expect(btc).toBeGreaterThan(1400);
     expect((await db.cryptoCandle.findFirst({ where: { product: "BTC-EUR" }, orderBy: { day: "desc" } }))!.day).toBe("2026-12-07");
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain("Jouw Coinbase: €500");
-    expect(sent[0]).toContain("1. SOL");
+    expect(sent[0]).toContain("Coinbase €500");
+    expect(sent[0]).toContain("top SOL");
+    expect(sent[0].split("\n")).toHaveLength(1); // one short digest line (12 Dec)
 
     // Next day: only a few days per coin are fetched again.
     const calls2: string[] = [];

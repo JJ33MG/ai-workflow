@@ -12,7 +12,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { announce, decide } from "./approvals.js";
 import { autonomy, isAuto, normBusiness, type Autonomy } from "./autonomy.js";
-import { notify } from "./telegram.js";
+import { toDigest } from "./notify.js";
 import { checkVideo, type CheckResult, type Target } from "./videoCheck.js";
 import { APPROVED_KEY, videoLibrary, type ApprovedVideo, type KeptVideo } from "./videoPosts.js";
 import { platformPauses } from "./socialVideo.js";
@@ -73,6 +73,9 @@ export const isNight = (d: Date) => { const m = pragueMinutes(d); return m >= 60
 /** A clipzss reel goes live the moment it is posted and must be submitted within 30 minutes: only 12:00-21:59 Prague. */
 export const isClipHour = (d: Date) => { const m = pragueMinutes(d); return m >= 12 * 60 && m < 22 * 60; };
 
+const short = (s: string) => { const t = s.replace(/\s*#shorts?\b/gi, "").trim(); return t.length > 40 ? `${t.slice(0, 39)}…` : t; };
+/** "te stil: -19.72 LUFS (moet tussen -18 en -11)" → "te stil". */
+const shortReason = (r?: string) => (r ?? "controle").split(":")[0].slice(0, 30);
 const reasonsText = (c: CheckResult) => `🔎 De controle hield hem tegen, daarom vraag ik het jou:\n${c.reasons.map((r) => `• ${r}`).join("\n")}`;
 const passedText = (c: CheckResult) => `✓ Automatisch goedgekeurd na controle: ${c.passed.join("; ") || "alles in orde"}`;
 
@@ -118,7 +121,8 @@ async function handleRequest(a: Approval, lib: KeptVideo[], auto: Autonomy, paus
   // A quiet request was never shown: now it goes to him the normal way, video and buttons, with the reasons on top.
   // One he has seen already gets the reasons as a short note, so he knows it will not go on its own.
   if (p.quiet && !p.checkSig && !p.shown) await announce({ ...a, details });
-  else await notify(`🔎 "${t.title}" gaat niet vanzelf online; hij wacht op jouw akkoord:\n${c.reasons.map((r) => `• ${r}`).join("\n")}`).catch(() => undefined);
+  // One he has seen already: a short line in the next digest (12 Dec), not a message of its own.
+  else await toDigest("video", `Wacht op jou: ${short(t.title)} (${shortReason(c.reasons[0])})`, { kind: "autopost_check" }).catch(() => undefined);
   return { ...base, outcome: "jarne" };
 }
 
@@ -200,7 +204,7 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
         const e: AutopostEvent = { ...base, outcome: "jarne" };
         if (!done.has(`${e.videoUrl}|jarne|${e.reasons.join("|")}`)) {
           events.push(e); await record(e);
-          await notify(`🔎 Clip "${clip.title}" gaat niet vanzelf op Instagram; hij wacht op jouw Publiceren (Clips indienen):\n${c.reasons.map((r) => `• ${r}`).join("\n")}`).catch(() => undefined);
+          await toDigest("clipzss", `Reel wacht op Publiceren: ${short(clip.title)} (${shortReason(c.reasons[0])}) → Clips indienen`, { kind: "autopost_clip" }).catch(() => undefined);
         }
       } catch (err) {
         await log.warn(`Autopost: clip ${clip.title} niet afgehandeld: ${(err as Error).message}`, undefined, taskId);
@@ -221,7 +225,7 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
   return { auto: autoN, toJarne: toJarne.length, checked: checks };
 }
 
-// ---------- the daily overview (20:15 Prague) ----------
+// ---------- the daily overview (20:55 Prague, into the evening digest) ----------
 
 const LABEL: Record<string, string> = { "black-box-files": "The Black Box Files", whatif: "What If", "the-sticks": "The Sticks", routify: "RoamGem", "etsy-pod": "All You Can Wish", clipping: "clipzss" };
 const PLATFORM: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
@@ -279,11 +283,35 @@ export async function dailyOverviewText(now = new Date(), clips?: { videoUrl: st
   return lines.join("\n");
 }
 
+/** 20:55 (12 Dec): what went online on its own today, per channel, as short lines in the evening digest (21:05). */
 export async function dailyOverviewTask(_payload: Record<string, unknown>, { log, taskId }: TaskContext, now = new Date(), clips?: AutopostDeps["loadClips"]) {
-  const text = await dailyOverviewText(now, await (clips ?? realDeps.loadClips)().catch(() => []));
-  await notify(text).catch(() => undefined);
-  await log.info("Dagoverzicht zelf plaatsen verstuurd", { text }, taskId);
-  return { sent: true };
+  const loaded = await (clips ?? realDeps.loadClips)().catch(() => []);
+  const text = await dailyOverviewText(now, loaded);
+  const lines = await dailyOverviewLines(now, loaded);
+  for (const [i, l] of lines.entries()) await toDigest(l.group, l.line, { kind: "video_overview", key: `video-overview-${i}`, now });
+  await log.info("Dagoverzicht zelf plaatsen in het avondoverzicht gezet", { text }, taskId);
+  return { sent: true, lines: lines.length };
+}
+
+/** The overview in at most two digest lines: what went online per channel (counts first), and what the check did. */
+export async function dailyOverviewLines(now = new Date(), clips?: { videoUrl: string; title: string; platform?: string; liveAt?: string }[]): Promise<{ group: "video" | "clipzss"; line: string }[]> {
+  const today = day(now);
+  const lib = await videoLibrary();
+  const approved = (await getSetting<(ApprovedVideo & { postedAt?: Record<string, string> })[]>(APPROVED_KEY)) ?? [];
+  const log = (await autopostLog()).filter((e) => day(e.at) === today);
+  const count = new Map<string, number>();
+  const add = (b: string) => count.set(normBusiness(b), (count.get(normBusiness(b)) ?? 0) + 1);
+  for (const v of lib) if (v.postedAt && day(v.postedAt) === today && v.business !== "clipping") add(v.business);
+  for (const a of approved) for (const [p, at] of Object.entries(a.postedAt ?? {})) if (day(at) === today && p !== "youtube") add(a.business);
+  const reels = (clips ?? []).filter((c) => c.platform === "instagram" && c.liveAt && day(c.liveAt) === today).length;
+  const autoN = log.filter((e) => e.outcome === "auto").length;
+  const back = log.filter((e) => e.outcome === "jarne").length;
+  const online = [...count.entries()].filter(([b]) => b !== "clipping").map(([b, n]) => `${LABEL[b] ?? b} ${n}`);
+  const out: { group: "video" | "clipzss"; line: string }[] = [
+    { group: "video", line: `Vandaag online: ${online.join(", ") || "niets"} · controle: ${autoN} zelf, ${back} naar jou` },
+  ];
+  if (reels) out.push({ group: "clipzss", line: `${reels} reel(s) online vandaag` });
+  return out;
 }
 
 /** For the dashboard (Video's): per library video its last check and whether it goes online on its own. */

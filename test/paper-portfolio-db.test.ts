@@ -141,7 +141,7 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
     expect(eq[0].btcUsd).toBe(101_000);
   });
 
-  it("sends one short Dutch message a day, and the dashboard shows the portfolio", async () => {
+  it("sends one short digest line a day, and the dashboard shows the portfolio", async () => {
     await learnSignal(signal(1));
     await learnSignal(signal(2, { chain: "base", safety: null }));
     await paperMark({ prices: async (_c, a) => new Map(a.map((x) => [x.toLowerCase(), { priceUsd: 1.1, liquidityUsd: 1e6 }])), btc: async () => 100_000, now: at(30) });
@@ -150,8 +150,9 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
     expect(r.sent).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
     const text = (send.mock.calls[0] as unknown as string[])[0];
-    expect(text).toContain("Papieren portefeuille (€100 sinds");
-    expect(text).toContain("Open (2): COIN1 €5,00");
+    expect(text).toContain("Papier €100: nu €");
+    expect(text).toContain("2 open");
+    expect(text.split("\n")).toHaveLength(1); // one short digest line (12 Dec)
     expect(text).not.toMatch(/undefined|NaN/);
     expect((await paperDaily({ now: at(610), send })).sent).toBe(false);
     expect(send).toHaveBeenCalledTimes(1);

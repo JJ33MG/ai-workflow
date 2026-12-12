@@ -12,11 +12,19 @@ vi.mock("../src/config.js", async (orig) => {
 });
 const sent: { text: string; buttons?: unknown }[] = [];
 const videos: string[] = [];
-vi.mock("../src/lib/telegram.js", async (orig) => ({
+// 12 Dec: approvals are queued for Jarne's Telegram (lib/notify.ts) and other notes are digest lines. Recorded here:
+// the video of every approval shown to him, its short caption, and the digest lines.
+const captions: string[] = [];
+vi.mock("../src/lib/notify.js", async (orig) => ({
   ...((await orig()) as object),
-  notify: async (text: string, buttons?: unknown) => { sent.push({ text, buttons }); },
-  notifyVideo: async (u: string) => { videos.push(u); },
-  notifyPhotos: async () => undefined,
+  queueApproval: async (id: string) => {
+    const { db } = await import("../src/db.js");
+    const { approvalCaption } = await import("../src/lib/approvalView.js");
+    const a = await db.approval.findUniqueOrThrow({ where: { id } });
+    videos.push(String((a.payload as Record<string, unknown>).videoUrl));
+    captions.push(approvalCaption(a));
+  },
+  toDigest: async (_group: string, text: string) => { sent.push({ text }); },
 }));
 
 // Saturday 12 Dec 2026, 14:50 Prague (13:50 UTC): a normal afternoon run.
@@ -28,7 +36,7 @@ const log = { info: async () => undefined, warn: async () => undefined, error: a
 describe.skipIf(!url)("autopost", async () => {
   const { db, setSetting, getSetting } = await import("../src/db.js");
   await import("../src/agents/youtubeUpload.js");  // registers the youtube_upload executor, as the server does
-  const { autopostTask, autopostLog, dailyOverviewText } = await import("../src/lib/autopost.js");
+  const { autopostTask, autopostLog, dailyOverviewText, dailyOverviewLines } = await import("../src/lib/autopost.js");
   const { setAutonomy, autonomy } = await import("../src/lib/autonomy.js");
   const { keepVideo, setUploadKit, requestVideoPost, approvedVideos, markPosted } = await import("../src/lib/videoPosts.js");
   const { setPlatformPause } = await import("../src/lib/socialVideo.js");
@@ -58,7 +66,7 @@ describe.skipIf(!url)("autopost", async () => {
     await db.approval.deleteMany(); await db.task.deleteMany(); await db.log.deleteMany();
     await db.setting.deleteMany({ where: { key: { in: ["video.library", "youtube.planned", "video.approved", "autopost.log", "autonomy", "social.paused", "youtube.links", "video.checks"] } } });
     await setSetting("youtube.links", { UC1: { title: "The Black Box Files", refresh: { iv: "", tag: "", data: "" }, linkedAt: "x" } });
-    sent.length = 0; videos.length = 0; published.length = 0; checked.length = 0; clips = []; verdict = {}; cfg.dryRun = false;
+    sent.length = 0; videos.length = 0; captions.length = 0; published.length = 0; checked.length = 0; clips = []; verdict = {}; cfg.dryRun = false;
   });
   const bb = async (n: string, title = `Black Box Files 9: KLM (Short ${n})`) => {
     await keepVideo({ business: "black-box-files", title, videoUrl: V(n), note: "KLM 867, 1989, ash over Alaska" });
@@ -98,7 +106,8 @@ describe.skipIf(!url)("autopost", async () => {
     const [a] = await pending();
     expect(a.details).toMatch(/controle hield hem tegen[\s\S]*387 Hz/);
     expect(videos).toEqual([V("2")]);
-    expect(sent.at(-1)!.text).toMatch(/Jouw akkoord nodig[\s\S]*387 Hz/);
+    expect(captions.at(-1)).toMatch(/⚠️ een piep/);  // the reason, short, under the video
+    expect(captions.at(-1)!.split("\n").length).toBeLessThanOrEqual(3);
     await autopostTask({}, { log }, await deps(), AFTERNOON);
     expect(await db.approval.count()).toBe(1);
     expect(videos).toHaveLength(1);  // not shown twice
@@ -204,5 +213,11 @@ describe.skipIf(!url)("autopost", async () => {
     expect(text).toMatch(/clipzss\n• online: Instagram: Clip 9/);
     expect(text).toMatch(/1 zelf goedgekeurd, 1 naar jou teruggestuurd/);
     expect(text).toMatch(/Ash over Alaska 7 — te stil: -24 LUFS/);
+    // 12 Dec: in the evening digest it is two short lines, counts first.
+    const lines = await dailyOverviewLines(new Date(), [{ videoUrl: V("c9"), title: "Clip 9", platform: "instagram", liveAt: new Date().toISOString() }]);
+    expect(lines).toEqual([
+      { group: "video", line: "Vandaag online: What If 1 · controle: 1 zelf, 1 naar jou" },
+      { group: "clipzss", line: "1 reel(s) online vandaag" },
+    ]);
   });
 });

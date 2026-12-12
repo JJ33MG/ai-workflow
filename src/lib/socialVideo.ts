@@ -7,7 +7,7 @@ import { getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { isMetaPermissionError, metaConnectionFor, pageNameFor, postReelToFacebook, postReelToInstagram, type MetaConnection, type Posted } from "../integrations/meta.js";
 import { enqueue } from "./tasks.js";
-import { notify } from "./telegram.js";
+import { toDigest } from "./notify.js";
 import { APPROVED_KEY, setUploadKit, videoLibrary, type ApprovedVideo } from "./videoPosts.js";
 export { nextFreeSlot, nextPostSlot } from "./postSlot.js";
 
@@ -138,25 +138,23 @@ export async function publishVideoTask(payload: Record<string, unknown>, { log, 
       await enqueue("marketing", "video_publish", { videoUrl, only: again }, { runAfter: new Date(now.getTime() + pause), maxAttempts: 1 });
     }
     const tell = Object.keys(failed).filter((p) => v.failed![p].tries === 1 || v.failed![p].gaveUp);
-    if (tell.length) await notify(failureText(v, tell)).catch(() => undefined);
+    // 12 Dec: one short line in the next digest; the full error and the retry plan are on the video (dashboard: Video's).
+    if (tell.length) await toDigest("video", failureText(v, tell), { kind: "video_publish_failed" }).catch(() => undefined);
   }
   return { done, posted: v.posted, ...(errors.length ? { failed } : {}) };
 }
 
-function failureText(v: Kept, platforms: string[]): string {
+/** One short line: which platform failed for which video, and what happens now (or what Jarne must do). */
+export function failureText(v: Kept, platforms: string[]): string {
   const page = pageNameFor(v.business);
-  const online = Object.entries(v.posted ?? {}).filter(([, u]) => u !== "queued").map(([p, u]) => `${NAME[p] ?? p}: ${u}`);
-  const lines = platforms.map((p) => {
+  const title = v.title.length > 40 ? `${v.title.slice(0, 39)}…` : v.title;
+  const parts = platforms.map((p) => {
     const f = v.failed![p];
-    const next = f.gaveUp ? `De Brain heeft het na ${f.tries} pogingen opgegeven en probeert niet meer vanzelf.` : "De Brain probeert het later vanzelf opnieuw.";
-    const fix = isMetaPermissionError(f.error)
-      ? ` Meta geeft de Brain geen toegang meer tot ${p === "instagram" ? "het Instagram-account" : "de pagina"} van ${page}: ${page} opnieuw koppelen (dashboard, Video's, knop "${page} opnieuw koppelen", en vink daar de Instagram-account aan). Na het koppelen gaat hij vanzelf alsnog online.`
-      : "";
-    return `• ${NAME[p] ?? p}: ${f.error}\n  ${next}${fix}`;
+    const what = isMetaPermissionError(f.error) ? `${page} opnieuw koppelen` : f.gaveUp ? `opgegeven na ${f.tries} pogingen` : "probeert later opnieuw";
+    return `${NAME[p] ?? p} mislukt (${what})`;
   });
-  return `⚠️ Video "${v.title}" staat nog niet overal online.\n${lines.join("\n")}` +
-    (online.length ? `\n\nWel online:\n${online.join("\n")}` : "") +
-    `\n\nDashboard (Video's, Goedgekeurde video's): ${config.publicUrl.replace(/\/$/, "")}/`;
+  const online = Object.keys(v.posted ?? {}).filter((p) => v.posted![p] !== "queued").map((p) => NAME[p] ?? p);
+  return `⚠️ ${title}: ${parts.join(", ")}${online.length ? `; wel op ${online.join(", ")}` : ""} → Video's`;
 }
 
 /** The dashboard button and admin endpoint (10 Dec): try one platform again for a video Jarne already approved. */

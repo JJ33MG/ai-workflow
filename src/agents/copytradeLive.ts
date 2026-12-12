@@ -12,7 +12,7 @@ import bs58 from "bs58";
 import * as sol from "../integrations/solana.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { LIVE, dayLossLimit, liveGate, liveStake } from "../lib/copytrade.js";
-import { notify } from "../lib/telegram.js";
+import { urgent } from "../lib/notify.js";
 
 const LIVE_KEY = "copytrade.live";
 const DAY_KEY = "copytrade.liveDay";
@@ -61,7 +61,7 @@ export async function liveOpen(p: Paper, exec: LiveExec): Promise<string> {
     await db.copyLiveTrade.create({
       data: { paperPositionId: p.id, handle: p.handle, token: p.token, mint: p.tokenAddress, stakeEur: stake, solIn: r.solIn, tokens: r.tokens, txIn: r.tx },
     });
-    await notify(`💸 Live gekocht: €${stake.toFixed(2)} ${p.token} (na ${p.handle}). https://solscan.io/tx/${r.tx}`).catch(() => undefined);
+    await urgent(`💸 Echt geld: €${stake.toFixed(2)} ${p.token} gekocht (na ${p.handle}).\nhttps://solscan.io/tx/${r.tx}`, { kind: "live_trade" }).catch(() => undefined);
     return `gekocht: €${stake.toFixed(2)} ${p.token}`;
   } catch (err) {
     const msg = (err as Error).message;
@@ -95,7 +95,7 @@ export async function liveClose(paperIds: string[], exec: LiveExec): Promise<num
       if (!r) throw new Error(`ook met ${SELL_SLIPPAGE_BPS[SELL_SLIPPAGE_BPS.length - 1] / 100}% speling: ${last?.message ?? "onbekend"}`);
       await db.copyLiveTrade.update({ where: { id: t.id }, data: { status: "closed", solOut: r.solOut, txOut: r.tx, closedAt: new Date() } });
       const eur = exec.solToEur(r.solOut) - exec.solToEur(t.solIn);
-      await notify(`💸 Live verkocht: ${t.token} ${eur >= 0 ? "+" : "-"}€${Math.abs(eur).toFixed(2)}. https://solscan.io/tx/${r.tx}`).catch(() => undefined);
+      await urgent(`💸 Echt geld: ${t.token} verkocht, ${eur >= 0 ? "+" : "−"}€${Math.abs(eur).toFixed(2)}.\nhttps://solscan.io/tx/${r.tx}`, { kind: "live_trade" }).catch(() => undefined);
       sold++;
     } catch (err) {
       // Stays open: the next price round tries again.

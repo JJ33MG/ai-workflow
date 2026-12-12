@@ -114,6 +114,12 @@ export function dailyMessage(f: DailyFacts): string {
   return lines.join("\n");
 }
 
+/** The day in one line for the evening digest (12 Dec); dailyMessage stays the dashboard's text. */
+export function digestLine(f: DailyFacts): string {
+  const since = f.equityEur / PAPER.startEur - 1;
+  return `Papier €${PAPER.startEur}: nu ${amount(f.equityEur)} (${pc(since)}, BTC ${pc(f.btcSinceStart)}) · vandaag ${eur(f.dayResultEur)}, ${f.opened} gekocht, ${f.closed.length} verkocht, ${f.open.length} open${f.stoppedToday ? " · daglimiet bereikt" : ""}`;
+}
+
 /** The limits as the dashboard and the message show them. */
 export const LIMITS_TEXT = [
   `Start: €${PAPER.startEur} cash op papier; volgt alleen de eigen "instappen"-beslissingen van de lerende trader.`,

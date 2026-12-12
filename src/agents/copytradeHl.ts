@@ -5,7 +5,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { type HlExec, eurPerUsd } from "../integrations/hyperliquidTrade.js";
 import { dayLossLimit, liveStake } from "../lib/copytrade.js";
 import { hlGate } from "../lib/hlOrders.js";
-import { notify } from "../lib/telegram.js";
+import { urgent } from "../lib/notify.js";
 import { isLive } from "./copytradeLive.js";
 
 const DAY_KEY = "copytrade.hlDay";
@@ -44,7 +44,7 @@ export async function hlLiveOpen(p: Paper, exec: HlExec, deps: Deps = {}): Promi
   try {
     const r = await exec.open(p.token, side, stake / eur);
     await db.copyHlTrade.create({ data: { paperPositionId: p.id, handle: p.handle, coin: p.token, side, stakeEur: stake, size: r.size, entryPx: r.avgPx, oidIn: r.oid, eurPerUsd: eur } });
-    await notify(`💸 Hyperliquid live: ${side} ${p.token} voor €${stake.toFixed(2)} (na ${p.handle}), 1x zonder hefboom.`).catch(() => undefined);
+    await urgent(`💸 Echt geld (Hyperliquid): ${side} ${p.token} voor €${stake.toFixed(2)} (na ${p.handle}), zonder hefboom.`, { kind: "live_trade" }).catch(() => undefined);
     return `gekocht: ${side} ${p.token} €${stake.toFixed(2)}`;
   } catch (err) {
     const msg = (err as Error).message;
@@ -63,7 +63,7 @@ export async function hlLiveClose(paperIds: string[], exec: HlExec): Promise<num
       const r = await exec.close(t.coin, t.side === "short" ? "short" : "long", t.size);
       await db.copyHlTrade.update({ where: { id: t.id }, data: { status: "closed", exitPx: r.avgPx, oidOut: r.oid, closedAt: new Date() } });
       const eur = hlPnlEur(t, r.avgPx);
-      await notify(`💸 Hyperliquid live gesloten: ${t.side} ${t.coin} ${eur >= 0 ? "+" : "−"}€${Math.abs(eur).toFixed(2)}.`).catch(() => undefined);
+      await urgent(`💸 Echt geld (Hyperliquid): ${t.side} ${t.coin} gesloten, ${eur >= 0 ? "+" : "−"}€${Math.abs(eur).toFixed(2)}.`, { kind: "live_trade" }).catch(() => undefined);
       closed++;
     } catch (err) {
       await db.copyHlTrade.update({ where: { id: t.id }, data: { note: `sluiten mislukt: ${(err as Error).message}`.slice(0, 300) } });

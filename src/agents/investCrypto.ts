@@ -9,9 +9,9 @@ import { coinbasePortfolio } from "../integrations/coinbase.js";
 import { type Candle, type MarketDeps, STABLECOINS, dayOfUtc, fetchDailyCandles, fetchProducts, pickUniverse } from "../integrations/coinbaseMarket.js";
 import { dayOf } from "../lib/calendar.js";
 import { type BacktestReport, BTC, type Series, backtest } from "../lib/cryptoBacktest.js";
-import { type Snapshot, formatBacktest, formatDaily, watchlist } from "../lib/cryptoReport.js";
+import { type Snapshot, backtestLine, digestLine, formatBacktest, formatDaily, watchlist } from "../lib/cryptoReport.js";
 import { computeSignals, rank } from "../lib/cryptoSignals.js";
-import { notify } from "../lib/telegram.js";
+import { toDigest } from "../lib/notify.js";
 import { logCryptoAdvice } from "./learnerInvest.js";
 import type { TaskContext } from "./types.js";
 
@@ -132,10 +132,10 @@ export async function cryptoDaily(_p: Record<string, unknown>, { log, taskId }: 
   const history = await loadSnapshots(60);
   const prev = history.filter((s) => s.day < day).at(-1) ?? null;
   const watch = watchlist(history.filter((s) => s.day <= day));
-  const text = formatDaily(snap, prev, watch);
-  // A message to Jarne himself, like the other radar messages (DRY_RUN only stops writes to outside platforms).
-  await (deps.send ?? notify)(text).catch((e: Error) => errors.push(`telegram: ${e.message.slice(0, 80)}`));
-  await log.info(`Crypto: ${coins.length} munten, ${up.added} dagkoersen bijgewerkt; top 5 ${snap.top5.map((p) => p.split("-")[0]).join(", ") || "–"}; volglijst ${watch.length}${errors.length ? `; problemen: ${errors.slice(0, 3).join(" · ")}` : ""}`, undefined, taskId);
+  // 12 Dec: one line in the morning digest; the full report (formatDaily) is on the dashboard (Beleggen).
+  const line = digestLine(snap, prev);
+  await (deps.send ?? ((t: string) => toDigest("beleggen", t, { kind: "crypto_daily", key: "crypto-daily" })))(line).catch((e: Error) => errors.push(`telegram: ${e.message.slice(0, 80)}`));
+  await log.info(`Crypto: ${coins.length} munten, ${up.added} dagkoersen bijgewerkt; top 5 ${snap.top5.map((p) => p.split("-")[0]).join(", ") || "–"}; volglijst ${watch.length}${errors.length ? `; problemen: ${errors.slice(0, 3).join(" · ")}` : ""}`, { report: formatDaily(snap, prev, watch) }, taskId);
   return { coins: coins.length, candles: up.added, top5: snap.top5, watch: watch.length, errors: errors.length };
 }
 
@@ -149,8 +149,8 @@ export async function cryptoBacktest(_p: Record<string, unknown>, { log, taskId 
     return { skipped: "te weinig geschiedenis" };
   }
   await setSetting(BACKTEST_KEY, report);
-  await (deps.send ?? notify)(formatBacktest(report)).catch(() => undefined);
+  await (deps.send ?? ((t: string) => toDigest("beleggen", t, { kind: "crypto_backtest", key: "crypto-backtest" })))(backtestLine(report)).catch(() => undefined);
   const btc = report.full.find((m) => m.strategy === "btc_hold");
-  await log.info(`Crypto-backtest: ${report.coins.length} munten, ${report.full[0].startDay} – ${report.full[0].endDay}; BTC houden ${btc?.cagr != null ? `${Math.round(btc.cagr * 100)}%/jaar` : "–"}`, undefined, taskId);
+  await log.info(`Crypto-backtest: ${report.coins.length} munten, ${report.full[0].startDay} – ${report.full[0].endDay}; BTC houden ${btc?.cagr != null ? `${Math.round(btc.cagr * 100)}%/jaar` : "–"}`, { report: formatBacktest(report) }, taskId);
   return { coins: report.coins.length, strategies: report.full.length };
 }

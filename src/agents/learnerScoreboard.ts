@@ -1,11 +1,11 @@
 // The learning trader's weekly scoreboard (Jarne, 12 Dec): own decisions (the brain strategy's closed paper trades)
 // against copying every signal and against holding BTC, per ISO week in Prague time. When its own decisions first beat
-// BTC three completed weeks in a row, Jarne gets one Telegram message with the numbers. It never trades: the €100 start
+// BTC three completed weeks in a row, Jarne gets one line in the evening digest (12 Dec). It never trades: the €100 start
 // is his decision and his action.
 import { db, getSetting, setSetting } from "../db.js";
 import { pnlEur } from "../lib/copytrade.js";
-import { type Price, type WeekRow, readiness, readyMessage, weeklyScores } from "../lib/scoreboard.js";
-import { notify } from "../lib/telegram.js";
+import { type Price, type WeekRow, readiness, readyLine, weeklyScores } from "../lib/scoreboard.js";
+import { toDigest } from "../lib/notify.js";
 import { loadContext } from "./copytradeContext.js";
 import { busy, done } from "./learnerActivity.js";
 import { BRAIN } from "./learnerBrain.js";
@@ -43,7 +43,7 @@ export async function runScoreboard(deps: { now?: Date; send?: (text: string) =>
   const s = await computeScoreboard(now);
   let notifiedAt = (await getSetting<string>(NOTIFIED_KEY)) ?? null;
   if (s.readiness.ready && !notifiedAt) {
-    await (deps.send ?? notify)(readyMessage(s.readiness.weeks.slice(-3)));
+    await (deps.send ?? ((t: string) => toDigest("trader", t, { kind: "learner_ready", now })))(readyLine(s.readiness.weeks.slice(-3)));
     notifiedAt = now.toISOString();
     await setSetting(NOTIFIED_KEY, notifiedAt);
   }

@@ -18,25 +18,38 @@ const idea = {
 };
 
 describe("idea buttons", () => {
-  it("offers build, later and no, and Telegram turns a tap back into the command", () => {
+  it("offers Ja, Nee and Later, and Telegram turns a tap back into the command", () => {
     const [row] = ideaButtons("abc123");
-    expect(row.map((b) => b.callback_data)).toEqual(["idea_build:abc123", "idea_later:abc123", "idea_no:abc123"]);
+    expect(row.map((b) => b.text)).toEqual(["👍 Ja", "👎 Nee", "🕐 Later"]);
+    expect(row.map((b) => b.callback_data)).toEqual(["idea_build:abc123", "idea_no:abc123", "idea_later:abc123"]);
     expect(parseButton("idea_build:abc123")).toEqual({ command: "idea_build", args: ["abc123"] });
     expect(parseButton("approve:xyz")).toEqual({ command: "approve", args: ["xyz"] });
     expect(parseButton("idea_hack:abc")).toBeNull();
   });
 });
 
-describe("formatIdea", () => {
-  it("shows the kind, the why-now, money, cost, effort, first step, risks and the sources", () => {
-    const text = formatIdea(idea, 1);
-    for (const part of ["Valentine's mugs for nurses", "Trend", "12 weeks away", "€100-300", "low", "10 Valentine", "Crowded", "https://example.com/a"]) {
-      expect(text).toContain(part);
-    }
+describe("formatIdea: Jarne's fixed short format (12 Dec)", () => {
+  it("shows what it is, what it earns with its source, the cost and the risk, in at most six lines", () => {
+    const text = formatIdea(idea);
+    const lines = text.split("\n");
+    expect(lines.length).toBeLessThanOrEqual(6);
+    expect(lines[0]).toBe("💡 Valentine's mugs for nurses");
+    expect(lines[1]).toBe("Wat: Nurse gifts peak in February.");
+    expect(lines[2]).toBe("Verdienen: €100-300 in February (bron: example.com)");
+    expect(lines[3]).toBe("Kost: €0 (existing agent) · moeite low");
+    expect(lines[4]).toBe("Risico: Crowded niche.");
+    expect(text).not.toContain("12 weeks away"); // the why-now and first step stay on the dashboard
+  });
+
+  it("keeps long fields to one short sentence", () => {
+    const long = { ...idea, summary: "A tool that does one thing very well. It also does many other things nobody asked for, and more.", risks: "x".repeat(300) };
+    const lines = formatIdea(long).split("\n");
+    expect(lines[1]).toBe("Wat: A tool that does one thing very well.");
+    expect(lines[4].length).toBeLessThanOrEqual(110);
   });
 
   it("marks the outside-the-box idea", () => {
-    expect(formatIdea({ ...idea, outsideBox: true }, 2)).toContain("buiten de lijntjes");
+    expect(formatIdea({ ...idea, outsideBox: true })).toContain("buiten de lijntjes");
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvalButtons, parseButton } from "../src/lib/telegram.js";
+import { approvalButtons, parseButton, remainingButtons } from "../src/lib/telegram.js";
 
 describe("Telegram approval buttons", () => {
   it("puts approve and reject buttons under every approval, and approve-all under publications", () => {
@@ -21,5 +21,20 @@ describe("Telegram approval buttons", () => {
     expect(parseButton("approve:alles")).toEqual({ command: "approve", args: ["alles"] });
     expect(parseButton("run:etsy-pod")).toBeNull();
     expect(parseButton(undefined)).toBeNull();
+  });
+
+  it("a digest's 'show what waits' button is a command too", () => {
+    expect(parseButton("pending:all")).toEqual({ command: "pending", args: ["all"] });
+  });
+
+  it("after a tap only that item's row goes; the rest of a batch stays tappable", () => {
+    const rows = [
+      [{ text: "✅ 1", callback_data: "approve:a" }, { text: "❌ 1", callback_data: "reject:a" }],
+      [{ text: "✅ 2", callback_data: "approve:b" }, { text: "❌ 2", callback_data: "reject:b" }],
+      [{ text: "ℹ️ Meer", url: "https://brain.example/dashboard/#decisions" }],
+    ];
+    expect(remainingButtons(rows, "a")).toEqual([rows[1], rows[2]]);
+    expect(remainingButtons([rows[0], rows[2]], "a")).toEqual([]); // only a link left: no buttons
+    expect(remainingButtons(rows, "alles")).toEqual([]);
   });
 });

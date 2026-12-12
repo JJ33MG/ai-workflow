@@ -146,6 +146,28 @@ export function formatDaily(today: Snapshot, prev: Snapshot | null, watch: Strea
   ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }
 
+/** The day in one line for the morning digest (12 Dec): your Coinbase, BTC, the top of the score. Details: Beleggen. */
+export function digestLine(today: Snapshot, prev: Snapshot | null): string {
+  const p = today.portfolio;
+  const before = prev?.portfolio?.totalEur;
+  const parts = [
+    p ? `Coinbase ${eur(p.totalEur)}${before ? ` (sinds gisteren ${signedEur(p.totalEur - before)})` : ""}` : null,
+    ...["BTC-EUR"].map((x) => today.coins.find((c) => c.product === x)).filter((c): c is SnapshotCoin => !!c).map((c) => `BTC ${price(c.close)} (1d ${pct(c.r1)})`),
+    today.top5.length ? `top ${today.top5.slice(0, 3).map((x) => x.split("-")[0]).join(", ")}` : null,
+  ].filter(Boolean);
+  return `Crypto: ${parts.join(" · ")} → Beleggen`;
+}
+
+/** The weekly backtest in one line: the best rule against simply holding BTC. */
+export function backtestLine(r: BacktestReport): string {
+  const btc = r.last12m.find((m) => m.strategy === "btc_hold");
+  const best = [...r.last12m].sort((a, b) => (b.cagr ?? -9) - (a.cagr ?? -9))[0];
+  if (!best || !btc) return "Crypto-backtest bijgewerkt → Beleggen";
+  return best.strategy === "btc_hold"
+    ? `Crypto-backtest (12 mnd): BTC houden blijft het best (${pct(btc.cagr)}/jaar) → Beleggen`
+    : `Crypto-backtest (12 mnd): ${best.name} ${pct(best.cagr)}/jaar tegen BTC ${pct(btc.cagr)} → Beleggen`;
+}
+
 const metricLine = (m: Metrics) =>
   `• ${m.name}: ${m.cagr == null ? "–" : `${pct(m.cagr)}/jaar`} · ergste daling ${pct(m.maxDrawdown)} · ${m.trades} ${m.trades === 1 ? "trade" : "trades"}${m.monthsBeatBtc != null ? ` · ${nf(m.monthsBeatBtc * 100)}% maanden beter dan BTC` : ""}`;
 
