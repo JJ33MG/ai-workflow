@@ -34,6 +34,7 @@ import { chainFeatures, crowdOf, patternLabel } from "../lib/copytradePatterns.j
 import { patternVerdict, runPatterns, storedPatterns } from "./copytradePatterns.js";
 import { refreshContext } from "./copytradeContext.js";
 import { exitPlan, runExitStudy } from "./copytradeExits.js";
+import { closeSignals, journalChainBuy, sweepJournal } from "./learnerJournal.js";
 import { EXITS } from "../lib/exitSim.js";
 import { hlLiveSummary } from "./copytradeHl.js";
 import { hlExecFromEnv } from "../integrations/hyperliquidTrade.js";
@@ -125,6 +126,8 @@ export async function onTrade(
     // Every buy gets a price, also from traders we don't follow: the dashboard's "what if we copied everything" needs it.
     if (!dexChain(t.chain)) return note(`overgeslagen: ${t.chain} niet te prijzen`);
     const price = await priceOf(prices, t.chain, t.tokenAddress).catch(() => null);
+    // The learning trader's journal (12 Dec): every priced buy, followed or not, with what was known at that moment.
+    if (price) await journalChainBuy(t, price, now, source).catch(() => null);
     // The pattern strategy looks at every priced buy, followed trader or not (30 Nov).
     const pat = price ? await patternBuy(t, price, now, source, liveExec, rug).catch((err) => `patronen: fout ${(err as Error).message.slice(0, 80)}`) : null;
     if (!strategies.length) return note(pat ? `niet gevolgd; ${pat}` : "niet gevolgd", price);
@@ -192,6 +195,7 @@ export async function onTrade(
 
   const open = await db.copyPosition.findMany({ where: { userId: t.userId, tokenAddress: t.tokenAddress, closedAt: null } });
   const price = await priceOf(prices, t.chain, t.tokenAddress).catch(() => null);
+  if (price) await closeSignals({ trader: t.userId, symbol: t.tokenAddress, priceUsd: price.priceUsd, at: now }).catch(() => 0);
   if (!open.length) return note("geen open positie", price);
   const exit = price?.priceUsd ?? open[0].lastPrice;
   if (exit == null) return note("verkoop gezien, maar geen prijs: blijft open tot de volgende prijsronde");
@@ -591,7 +595,8 @@ export const copyTradeAgent: AgentDefinition = {
       await ctx.log.info(`Copy-trade: ranglijsten bewaard (${r.stored} rijen), top 10 ${r.top10}, stabiel ${r.steady}`, undefined, ctx.taskId);
       return r;
     },
-    mark: async () => markOpen(),
+    // 12 Dec: the learning trader's journal closes signals nobody sold within 7 days in the same round.
+    mark: async () => ({ ...(await markOpen()), journal: await sweepJournal().catch((e: Error) => ({ error: e.message.slice(0, 120) })) }),
     // Runs beside the queue (it can take minutes); its result appears in the log as "Bronnen vernieuwd".
     sources_refresh: async (_p, ctx) => startRefresh((m) => ctx.log.info(m)),
     wallet_poll: async () => pollWallets(),
