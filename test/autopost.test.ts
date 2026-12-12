@@ -166,7 +166,8 @@ describe.skipIf(!url)("autopost", async () => {
     expect((await pending())).toHaveLength(1);
   });
 
-  it("posts one waiting clipzss reel per run, in the afternoon only, never twice", async () => {
+  it("posts one waiting clipzss reel per run, only at the 3 reel moments (12:50, 17:50, 20:50 Prague), never twice", async () => {
+    const SLOT = new Date("2026-12-12T11:50:00Z");  // 12:50 Prague
     clips = [
       { videoUrl: V("c1"), title: "Clip 1", platform: "instagram", at: "2026-12-12T03:00:00Z", caption: "wow" },
       { videoUrl: V("c2"), title: "Clip 2", platform: "instagram", at: "2026-12-12T04:00:00Z" },
@@ -174,20 +175,23 @@ describe.skipIf(!url)("autopost", async () => {
     ];
     await autopostTask({}, { log }, await deps(), new Date("2026-12-12T08:50:00Z"));  // 09:50 Prague: too early
     expect(published).toEqual([]);
-    await autopostTask({}, { log }, await deps(), AFTERNOON);
-    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    await autopostTask({}, { log }, await deps(), AFTERNOON);  // 14:50 Prague: between the reel moments
+    expect(published).toEqual([]);
+    await autopostTask({}, { log }, await deps(), SLOT);
+    await autopostTask({}, { log }, await deps(), new Date("2026-12-12T16:50:00Z"));  // 17:50 Prague
     expect(published).toEqual([V("c1"), V("c2")]);
     await setPlatformPause("clipping", "instagram", "x");
     clips.push({ videoUrl: V("c4"), title: "Clip 4", platform: "instagram", at: "2026-12-12T05:00:00Z" });
-    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    await autopostTask({}, { log }, await deps(), new Date("2026-12-12T19:50:00Z"));  // 20:50 Prague
     expect(published).toHaveLength(2);
   });
 
   it("a clip that fails waits for Jarne's Publish tap and he hears why, once", async () => {
     clips = [{ videoUrl: V("c5"), title: "Clip 5", platform: "instagram", at: "2026-12-12T03:00:00Z" }];
     verdict[V("c5")] = bad("geen geluid (geen audiospoor)");
-    await autopostTask({}, { log }, await deps(), AFTERNOON);
-    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    const SLOT = new Date("2026-12-12T16:50:00Z");  // 17:50 Prague, a reel moment
+    await autopostTask({}, { log }, await deps(), SLOT);
+    await autopostTask({}, { log }, await deps(), SLOT);
     expect(published).toEqual([]);
     expect(sent.filter((s) => /Clip 5/.test(s.text))).toHaveLength(1);
   });

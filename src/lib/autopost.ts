@@ -70,8 +70,10 @@ const pragueMinutes = (d: Date) => {
 };
 /** Jarne, 12 Dec: nothing is decided at night (01:00-06:30 Prague). */
 export const isNight = (d: Date) => { const m = pragueMinutes(d); return m >= 60 && m < 390; };
-/** A clipzss reel goes live the moment it is posted and must be submitted within 30 minutes: only 12:00-21:59 Prague. */
-export const isClipHour = (d: Date) => { const m = pragueMinutes(d); return m >= 12 * 60 && m < 22 * 60; };
+/** A clipzss reel goes live the moment it is posted and must be submitted within 30 minutes. Jarne, 12 Dec: only at 3
+ *  moments a day (the :50 runs of 12, 17 and 20 h Prague), so he gets 3 "reel live" messages, not one every hour. */
+export const CLIP_HOURS = [12, 17, 20];
+export const isClipHour = (d: Date) => CLIP_HOURS.includes(Math.floor(pragueMinutes(d) / 60));
 
 const short = (s: string) => { const t = s.replace(/\s*#shorts?\b/gi, "").trim(); return t.length > 40 ? `${t.slice(0, 39)}…` : t; };
 /** "te stil: -19.72 LUFS (moet tussen -18 en -11)" → "te stil". */
@@ -186,7 +188,7 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
     }
   }
 
-  // 3. clipzss reels waiting for the Publish tap: one per hour, in the afternoon, after the check.
+  // 3. clipzss reels waiting for the Publish tap: one per run at the 3 reel moments (12:50, 17:50, 20:50), after the check.
   if (auto.clipping?.instagram && !pauses["clipping:instagram"] && isClipHour(now) && !only) {
     const done = new Set((await autopostLog()).filter((e) => e.kind === "clip").map((e) => `${e.videoUrl}|${e.outcome}|${e.reasons.join("|")}`));
     const started = new Set((await autopostLog()).filter((e) => e.kind === "clip" && e.outcome === "auto").map((e) => e.videoUrl));
