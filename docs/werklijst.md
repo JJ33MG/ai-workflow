@@ -32,6 +32,11 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] Brain: elke week kosten vs. opbrengst per bedrijf, stoppen wat niets oplevert
 
 ## Wacht op Jarne
+- **Belangrijkst (12 dec): nieuwe clipcampagnes kiezen** — alle campagnes (ook Marvel) hebben geen nieuwe momenten meer; 144 nieuwe op Telegram, kies er 2-3 en stuur de links
+- **RoamGem-video's 8-19 goedkeuren** (Video's → Naar YouTube sturen): sinds 9 dec niets meer online; de openingstest wacht daarop
+- Black Box: Shorts terug naar 1 per dag? En kies nieuwe onderwerpen (advies: Austin, dan Shetland); lijst is op
+- What If: YouTube Analytics API aanzetten voor project 565549122974 (console.developers.google.com)
+- IndexNow-sleutel (INDEXNOW_KEY) in Railway van RoamGem zetten: akkoord nodig
 - Partnerprogramma's aanvragen (top 5 in dashboard → Werklijst → Partnerprogramma's); Awin kan als particulier
 - Resend staat op Failed (10 dec): screenshot van resend.com/domains nodig om het foute record te vinden
 - RoamGem opnieuw koppelen met Meta (Instagram-recht weg sinds 9 dec): dashboard Video's → RoamGem opnieuw koppelen, Instagram-account aanvinken
