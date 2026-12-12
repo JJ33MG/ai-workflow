@@ -11,6 +11,8 @@ export const MIN_TRAIN = 100;
 /** Jarne, 1 Dec: a winning rule must also win often; the model enters only at 60+ (60% chance of a win after costs). */
 export const ENTER_AT = 60;
 export const SKIP_BELOW = 45;
+/** The start of the reason when the model was not trained yet (its "doubt" is then no judgment at all). */
+export const NOT_READY_REASON = "nog te weinig gesloten trades om te leren";
 /** A feature value must occur this often to get its own weight. */
 const MIN_COUNT = 10;
 const L2 = 1;
@@ -111,7 +113,7 @@ const sgn = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n)}`;
 /** The score of one new signal: the model's chance of a win after costs, plus a few points per lesson that holds. */
 export function judge(model: StoredModel | null, lessons: LessonRef[], f: Record<string, string>): Judgment {
   if (!model?.ready) {
-    return { score: 50, decision: "doubt", reason: `nog te weinig gesloten trades om te leren (${model?.n ?? 0} van de ${MIN_TRAIN})`, p: null, lessons: [] };
+    return { score: 50, decision: "doubt", reason: `${NOT_READY_REASON} (${model?.n ?? 0} van de ${MIN_TRAIN})`, p: null, lessons: [] };
   }
   const p = predict(model, f);
   const parts: { label: string; pts: number }[] = [];

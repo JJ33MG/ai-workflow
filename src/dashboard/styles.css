@@ -2292,3 +2292,39 @@ h1 {
 /* The learning trader (12 Dec): its activity feed. */
 .lt-feed { list-style: none; padding: 0; margin: 0.5rem 0; max-height: 18rem; overflow-y: auto; font-size: 0.9em; }
 .lt-feed li { padding: 0.2rem 0; border-bottom: 1px solid rgba(127, 127, 127, 0.15); }
+
+/* "Wat als je had ingezet?" (12 Dec): the learning trader's picks, copy-all and BTC with a stake per trade. */
+.lt-sim { --lt-brain: var(--accent); --lt-all: var(--series-2); --lt-btc: #8b8a83; }
+.lt-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 8px 0; }
+.lt-stake { width: 6.5em; padding: 6px 8px; font: inherit; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); }
+.lt-periods { display: flex; gap: 6px; }
+.lt-periods .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.lt-note { font-size: 12.5px; color: var(--text-2); background: var(--surface-2); border-radius: 4px; padding: 6px 10px; }
+.lt-warn { background: var(--warning-bg); border-radius: 4px; padding: 8px 10px; }
+.lt-small { font-size: 12px; }
+.chart .line.lt-brain { stroke: var(--lt-brain); stroke-width: 3; }
+.chart .line.lt-all { stroke: var(--lt-all); }
+.chart .line.lt-btc { stroke: var(--lt-btc); stroke-dasharray: 6 4; }
+.chart .end.lt-brain { fill: var(--lt-brain); }
+.chart .end.lt-all { fill: var(--lt-all); }
+.chart .end.lt-btc { fill: var(--lt-btc); }
+.chart .lt-zero { stroke: var(--text-2); stroke-width: 1.2; }
+.chart .lt-bar.lt-brain { fill: var(--lt-brain); }
+.chart .lt-bar.lt-all { fill: var(--lt-all); }
+.chart .lt-neg { fill: var(--critical); }
+.chart .lt-pos { fill: var(--good); }
+.lt-key { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.lt-key.lt-brain { background: var(--lt-brain); }
+.lt-key.lt-all { background: var(--lt-all); }
+.lt-key.lt-btc { background: repeating-linear-gradient(90deg, var(--lt-btc) 0 4px, transparent 4px 6px); }
+.lt-kpis { margin: 12px 0; }
+.lt-card-head { font-weight: 650; margin-bottom: 6px; }
+.lt-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.lt-stat .label { font-size: 12px; color: var(--text-2); }
+.lt-stat .value { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.lt-pair { display: grid; gap: 4px; }
+.lt-nowrap { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lt-reason { min-width: 16em; font-size: 13px; }
+.lt-sim .chart { max-width: 760px; }
+.lt-half { min-width: 0; }
+.lt-hist { margin-top: 16px; }

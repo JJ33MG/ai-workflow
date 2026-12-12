@@ -1,0 +1,230 @@
+// "Wat als je had ingezet?" (Jarne, 12 Dec): what a fixed stake per trade would have made over the last 7, 30 or 90 days
+// with three choices: only the learning trader's own "instappen", blindly copying every journaled trade, or the same
+// money in BTC at the start. Returns are the journal's, after our realistic costs. Pure: no database, no network.
+//
+// Honesty rule: a trade only counts as one of the trader's picks when it was judged out-of-sample, i.e. without knowing
+// its outcome. Either the live score the model gave when the signal came in (before the trade closed), or a walk-forward
+// score from a model trained only on trades that had closed before the start of the trade's week (so never on the trade
+// itself, nor on anything that closed after it opened). Too few such judgments in the period: no line, and it says so.
+import type { Sample } from "./copytradePatterns.js";
+import { MIN_TRAIN, NOT_READY_REASON, type StoredModel, judge, trainLogistic } from "./learnerModel.js";
+import { dayOf } from "./calendar.js";
+import { pragueMidnight } from "./scoreboard.js";
+
+const DAY = 86_400_000;
+/** The walk-forward model is retrained at the start of every block of this many days (from the period's start). */
+const BLOCK_DAYS = 7;
+export const SIM_DAYS = [7, 30, 90] as const;
+export const STAKE_MIN = 1;
+export const STAKE_MAX = 1000;
+/** Fewer out-of-sample judgments than this in the period: no "Keuzes van de trader" line. */
+export const MIN_JUDGED = 20;
+
+export const BUCKETS = ["< −50%", "−50 tot −10%", "−10 tot 0%", "0 tot +10%", "+10 tot +50%", "> +50%"] as const;
+const bucketOf = (r: number) => (r < -0.5 ? 0 : r < -0.1 ? 1 : r < 0 ? 2 : r < 0.1 ? 3 : r <= 0.5 ? 4 : 5);
+
+export type SimParams = { ok: true; stake: number; days: number } | { ok: false; error: string };
+
+/** ?stake=10&days=30 → checked numbers (defaults €10 and 30 days). */
+export function parseSimParams(q: { stake?: unknown; days?: unknown }): SimParams {
+  const days = q.days == null || q.days === "" ? 30 : Number(q.days);
+  if (!(SIM_DAYS as readonly number[]).includes(days)) return { ok: false, error: `Kies 7, 30 of 90 dagen.` };
+  const stake = q.stake == null || q.stake === "" ? 10 : Number(String(q.stake).replace(",", "."));
+  if (!Number.isFinite(stake) || stake < STAKE_MIN || stake > STAKE_MAX) return { ok: false, error: `De inzet per trade moet tussen €${STAKE_MIN} en €${STAKE_MAX} liggen.` };
+  return { ok: true, stake: Math.round(stake * 100) / 100, days };
+}
+
+export interface SimTrade {
+  id: string;
+  at: Date;
+  closedAt: Date;
+  /** Return after costs: 0.1 = +10% */
+  ret: number;
+  label: string;
+  source: string | null;
+  market: string | null;
+  side: string;
+  trader: string;
+  f: Record<string, string>;
+  /** The score the model gave when the signal came in, if any. */
+  live?: { decision: string; score: number | null; reason: string | null; scoredAt: Date } | null;
+}
+
+export interface Judged { decision: string; score: number | null; reason: string; by: "live" | "walk-forward" }
+
+const cache = new Map<string, Pick<StoredModel, "bias" | "w">>();
+
+function trainedOn(train: SimTrade[], blockStart: number) {
+  // The key covers which trades and which outcomes: a corrected outcome gives a new model.
+  let h = 0;
+  for (let i = 0; i < train.length; i++) h = (h + train[i].ret * ((i % 97) + 1)) % 1e9;
+  const key = `${blockStart}|${train.length}|${h.toFixed(6)}`;
+  let m = cache.get(key);
+  if (!m) {
+    const samples: Sample[] = train.map((t) => ({ ret: t.ret, openedAt: t.at, closedAt: t.closedAt, trader: t.trader, f: t.f }));
+    m = trainLogistic(samples);
+    if (cache.size > 64) cache.clear();
+    cache.set(key, m);
+  }
+  return m;
+}
+
+/**
+ * The out-of-sample judgment of each target trade, or null when there is none: the live score when it was given before
+ * the trade closed by a trained model, else a walk-forward score from a model fitted on the trades closed before the
+ * start of the trade's block (blocks of 7 days counted from `anchor`). Lessons are left out of walk-forward scores.
+ */
+export function judgeOutOfSample(trades: SimTrade[], targets: SimTrade[], anchor: Date): Map<string, Judged | null> {
+  const closed = [...trades].sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
+  const models = new Map<number, Pick<StoredModel, "bias" | "w"> | null>();
+  const out = new Map<string, Judged | null>();
+  for (const t of targets) {
+    const l = t.live;
+    if (l && l.scoredAt.getTime() < t.closedAt.getTime() && !(l.reason ?? "").startsWith(NOT_READY_REASON)) {
+      out.set(t.id, { decision: l.decision, score: l.score, reason: l.reason ?? "", by: "live" });
+      continue;
+    }
+    const block = anchor.getTime() + Math.floor((t.at.getTime() - anchor.getTime()) / (BLOCK_DAYS * DAY)) * BLOCK_DAYS * DAY;
+    if (!models.has(block)) {
+      const train = closed.filter((x) => x.closedAt.getTime() < block);
+      models.set(block, train.length >= MIN_TRAIN ? trainedOn(train, block) : null);
+    }
+    const m = models.get(block);
+    if (!m) { out.set(t.id, null); continue; }
+    const j = judge({ at: "", n: MIN_TRAIN, ready: true, test: null, from: null, to: null, ...m }, [], t.f);
+    out.set(t.id, { decision: j.decision, score: j.score, reason: j.reason, by: "walk-forward" });
+  }
+  return out;
+}
+
+export interface TradeRef { id: string; label: string; source: string | null; market: string | null; side: string; at: string; day: string; ret: number; eur: number }
+export interface Line {
+  n: number;
+  invested: number;
+  profit: number;
+  /** Profit on the money put in */
+  pct: number | null;
+  winRate: number | null;
+  /** The biggest fall of the running total from its highest point so far, in € (0 = never went down) */
+  maxDrawdown: number;
+  best: TradeRef | null;
+  worst: TradeRef | null;
+}
+export interface PickRow extends TradeRef { score: number | null; reason: string; by: "live" | "walk-forward" }
+export interface SimResult {
+  stake: number;
+  days: number;
+  from: string;
+  to: string;
+  picks: { enough: boolean; judged: number; live: number; walkForward: number; total: number; minJudged: number; note: string | null };
+  brain: Line | null;
+  all: Line;
+  btc: Line | null;
+  series: { day: string; brain: number | null; all: number; btc: number | null }[];
+  winners: PickRow[];
+  losers: PickRow[];
+  histogram: { buckets: string[]; brain: number[] | null; all: number[] };
+  notes: string[];
+}
+
+const cents = (x: number) => Math.round(x * 100) / 100;
+
+function ref(t: SimTrade, stake: number): TradeRef {
+  return { id: t.id, label: t.label, source: t.source, market: t.market, side: t.side, at: t.at.toISOString(), day: dayOf(t.closedAt), ret: t.ret, eur: cents(stake * t.ret) };
+}
+
+function drawdown(values: number[]): number {
+  let peak = 0, dd = 0;
+  for (const v of values) { peak = Math.max(peak, v); dd = Math.max(dd, peak - v); }
+  return cents(dd);
+}
+
+/** One line: stake per trade, in the order the trades closed; and its running total at the end of every day. */
+function lineOf(list: SimTrade[], stake: number, days: string[]): { line: Line; curve: number[] } {
+  const sorted = [...list].sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
+  let run = 0;
+  const running = sorted.map((t) => (run += stake * t.ret));
+  const profit = run;
+  const invested = stake * sorted.length;
+  const byRet = [...sorted].sort((a, b) => b.ret - a.ret);
+  const curve: number[] = [];
+  let i = 0, total = 0;
+  for (const d of days) {
+    while (i < sorted.length && dayOf(sorted[i].closedAt) <= d) total += stake * sorted[i++].ret;
+    curve.push(cents(total));
+  }
+  return {
+    line: {
+      n: sorted.length, invested: cents(invested), profit: cents(profit), pct: invested ? profit / invested : null,
+      winRate: sorted.length ? sorted.filter((t) => t.ret > 0).length / sorted.length : null, maxDrawdown: drawdown(running),
+      best: byRet[0] ? ref(byRet[0], stake) : null, worst: byRet.at(-1) ? ref(byRet.at(-1)!, stake) : null,
+    },
+    curve,
+  };
+}
+
+const hist = (list: SimTrade[]) => {
+  const b = BUCKETS.map(() => 0);
+  for (const t of list) b[bucketOf(t.ret)]++;
+  return b;
+};
+
+/** BTC bought with `invested` at the close of the day before the period (UTC daily closes), valued every day. */
+function btcLine(btc: { day: string; close: number }[], invested: number, days: string[]): { line: Line; curve: number[] } | null {
+  const c = [...btc].sort((a, b) => a.day.localeCompare(b.day));
+  const start = c.filter((x) => x.day < days[0]).at(-1);
+  if (!start || !invested) return null;
+  let j = 0, px = start.close;
+  const curve = days.map((d) => {
+    while (j < c.length && c[j].day <= d) px = c[j++].close;
+    return cents(invested * (px / start.close - 1));
+  });
+  const profit = curve.at(-1)!;
+  return { line: { n: 1, invested: cents(invested), profit, pct: profit / invested, winRate: null, maxDrawdown: drawdown(curve), best: null, worst: null }, curve };
+}
+
+/** The whole "wat als" for one stake and period. `trades` are all closed journal trades (older ones train the model). */
+export function simulate(i: { trades: SimTrade[]; btc: { day: string; close: number }[]; stake: number; days: number; now: Date; minJudged?: number }): SimResult {
+  const minJudged = i.minJudged ?? MIN_JUDGED;
+  const days: string[] = [];
+  for (let k = i.days - 1; k >= 0; k--) days.push(dayOf(new Date(i.now.getTime() - k * DAY)));
+  const from = pragueMidnight(days[0]);
+  const inPeriod = i.trades.filter((t) => t.closedAt.getTime() >= from.getTime() && t.closedAt.getTime() <= i.now.getTime() && Number.isFinite(t.ret));
+  const judged = judgeOutOfSample(i.trades, inPeriod, from);
+  const counted = inPeriod.filter((t) => judged.get(t.id));
+  const nLive = counted.filter((t) => judged.get(t.id)!.by === "live").length;
+  const enough = counted.length >= minJudged;
+  const picks = inPeriod.filter((t) => judged.get(t.id)?.decision === "enter");
+  const notes: string[] = [];
+
+  let note: string | null = null;
+  if (!enough) {
+    note = `Te weinig trades die de trader vooraf, zonder de uitkomst te kennen, kon beoordelen: ${counted.length} van de ${inPeriod.length} in deze periode (minstens ${minJudged} nodig). ` +
+      "Daarom geen lijn \"Keuzes van de trader\": liever niets dan een verzonnen cijfer.";
+  } else if (counted.length < inPeriod.length) {
+    note = `De trader kon ${counted.length} van de ${inPeriod.length} trades vooraf beoordelen; alleen daaruit kiest hij.`;
+  }
+
+  const all = lineOf(inPeriod, i.stake, days);
+  const brain = enough ? lineOf(picks, i.stake, days) : null;
+  const btc = btcLine(i.btc, all.line.invested, days);
+  if (!inPeriod.length) notes.push("Geen gesloten trades in deze periode.");
+  if (!btc) notes.push(inPeriod.length ? "Geen BTC-koers van vóór de periode gevonden: de BTC-lijn ontbreekt." : "Zonder trades geen bedrag om in BTC te steken.");
+
+  const row = (t: SimTrade): PickRow => {
+    const j = judged.get(t.id)!;
+    return { ...ref(t, i.stake), score: j.score, reason: j.reason, by: j.by };
+  };
+  return {
+    stake: i.stake, days: i.days, from: from.toISOString(), to: i.now.toISOString(),
+    picks: { enough, judged: counted.length, live: nLive, walkForward: counted.length - nLive, total: inPeriod.length, minJudged, note },
+    brain: brain?.line ?? null,
+    all: all.line,
+    btc: btc?.line ?? null,
+    series: days.map((day, k) => ({ day, brain: brain ? brain.curve[k] : null, all: all.curve[k], btc: btc ? btc.curve[k] : null })),
+    winners: enough ? picks.filter((t) => t.ret > 0).sort((a, b) => b.ret - a.ret).slice(0, 10).map(row) : [],
+    losers: enough ? picks.filter((t) => t.ret < 0).sort((a, b) => a.ret - b.ret).slice(0, 10).map(row) : [],
+    histogram: { buckets: [...BUCKETS], brain: enough ? hist(picks) : null, all: hist(inPeriod) },
+    notes,
+  };
+}

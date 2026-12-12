@@ -59,6 +59,8 @@ import { notify, startCommandPolling } from "./lib/telegram.js";
 import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
+import { learnerSim } from "./agents/learnerSim.js";
+import { parseSimParams } from "./lib/learnerSim.js";
 
 const app = express();
 // Large enough for a screenshot or a PDF sent to an agent in chat.
@@ -116,6 +118,17 @@ app.get("/api/copytrade", requireAdmin, async (_req, res) => {
 // The learning trader (Jarne, 12 Dec): scoreboard, readiness, lessons, post-mortems, scored signals and activity.
 app.get("/api/learner", requireAdmin, async (_req, res) => {
   res.json(await learnerReport());
+});
+
+// "Wat als je had ingezet?" (Jarne, 12 Dec): a stake per trade over 7/30/90 days, the trader's out-of-sample picks
+// against copying everything and plain BTC.
+app.get("/api/learner/sim", requireAdmin, async (req, res) => {
+  const p = parseSimParams({ stake: req.query.stake, days: req.query.days });
+  if (!p.ok) {
+    res.status(400).json({ error: p.error });
+    return;
+  }
+  res.json(await learnerSim({ stake: p.stake, days: p.days }));
 });
 
 app.get("/api/copytrade/reports", requireAdmin, async (_req, res) => {

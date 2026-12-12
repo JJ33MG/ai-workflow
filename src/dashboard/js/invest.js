@@ -3,6 +3,7 @@
 import { $, ago, api, empty, fill, h, table } from "./core.js";
 import { priceChart, revenueChart, splitBar } from "./investCharts.js";
 import { learnerSection } from "./learner.js";
+import { learnerSimSection } from "./learnerSim.js";
 
 let loaded = 0;
 const eur = (n) => `€${Math.round(n).toLocaleString("nl-NL")}`;
@@ -200,7 +201,7 @@ export async function renderInvest(force = false) {
             radar.errors.length ? h("details", {}, h("summary", { class: "muted" }, `${radar.errors.length} probleem(en) bij het ophalen`), h("p", { class: "muted" }, radar.errors.join(" · "))) : null),
         ]
       : [h("div", { class: "panel" }, empty("De eerste scan komt eraan (elke werkdag om 18:07, of nu via Agents → Beleggingsradar → radar_scan)."))];
-    fill("invest-body", learnerSection({ invest: true }), cryptoNotesBlock(), cryptoBlock(), cryptoMarketBlock(), ...picks, depositBlock(), bookBlock(book));
+    fill("invest-body", learnerSimSection(), learnerSection({ invest: true }), cryptoNotesBlock(), cryptoBlock(), cryptoMarketBlock(), ...picks, depositBlock(), bookBlock(book));
   } catch (e) {
     fill("invest-body", empty(`Kon de radar niet laden: ${e.message}`));
   }
