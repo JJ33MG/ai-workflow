@@ -1,6 +1,6 @@
 // Routify: its numbers from the app, the steps to the soft and the hard launch (Jarne's and
 // Claude's), and ideas for later. Steps Routify reports on tick themselves off.
-import { $, act, fill, h, kpi } from "./core.js";
+import { $, act, fill, h, kpi, table } from "./core.js";
 
 const STAGES = [
   ["soft", "Soft launch", "Echte mensen kunnen plannen en betalen; een kleine groep testers. Doel: half december."],
@@ -55,6 +55,14 @@ export function renderRoutify(d) {
         ]
       : [kpi("Routify", "Nog geen cijfers", "De Routify-agent haalt ze elke ochtend om 08:10 op")],
   );
+
+  // 12 Dec (Jarne: "why 7 users before launch?"): who the accounts are; addresses masked by RoamGem itself.
+  const people = s?.people;
+  const KIND = { team: "Team (jij/admin)", test: "Testaccount", real: "Echte bezoeker" };
+  fill("routify-people", people ? [
+    h("p", { class: "muted" }, `Accounts: ${people.counts.real} echte bezoeker(s), ${people.counts.test} testaccount(s), ${people.counts.team} van het team.`),
+    table(["Sinds", "Account", "Soort", "Trips", "Plus"], people.list.map((u) => h("tr", {}, [u.since, u.email, KIND[u.kind] ?? u.kind, String(u.trips), u.plus ? "ja" : "nee"].map((t) => h("td", {}, t))))),
+  ] : []);
 
   const mine = $("routify-mine")?.checked;
   fill(
