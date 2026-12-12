@@ -1,15 +1,15 @@
 // Records a ~30 s clip frame by frame (?debug&manual: the page advances exactly 1/FPS per frame, so the clip is smooth
 // even on a software GPU), then muxes the ocean music under it.
 // Serve build/ first: python3 -m http.server 8766 --directory build.
-// Usage: node tools/record.mjs [out.mp4]   (chapter 1)   |   node tools/record.mjs ch2 [out.mp4]   (chapter 2)
+// Usage: node tools/record.mjs [out.mp4]   (chapter 1)   |   node tools/record.mjs ch2 [out.mp4]   (chapter 2)   |   node tools/record.mjs ch3 [out.mp4]
 import { chromium } from "./pw.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const CH2 = process.argv[2] === "ch2";
-const out = (CH2 ? process.argv[3] : process.argv[2]) ?? path.join(here, CH2 ? "../store/preview_ch2_1280x720.mp4" : "../store/preview_ch1_1280x720.mp4");
+const CH2 = process.argv[2] === "ch2", CH3 = process.argv[2] === "ch3";
+const out = (CH2 || CH3 ? process.argv[3] : process.argv[2]) ?? path.join(here, CH3 ? "../store/preview_ch3_1280x720.mp4" : CH2 ? "../store/preview_ch2_1280x720.mp4" : "../store/preview_ch1_1280x720.mp4");
 const FPS = 24, DUR = 30;
 const dir = mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "p3d-rec-"));
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -21,7 +21,7 @@ await p.goto("http://localhost:8766/index.html?debug&manual");
 await p.waitForFunction(() => window.__p3d);
 
 // The director runs inside the page: scenes, each with a setup and a camera path; actions fire once at their time.
-if (!CH2) await p.evaluate(() => {
+if (!CH2 && !CH3) await p.evaluate(() => {
   const a = window.__p3d;
   const ease = (x) => x * x * (3 - 2 * x);
   const lerp = (u, v, k) => u + (v - u) * Math.min(1, Math.max(0, k));
@@ -160,6 +160,82 @@ if (CH2) await p.evaluate(() => {
     // 25.5-30 s: the beach: the raft runs onto the sand, chapter 2 complete
     once("s5", () => { a.quiet(); a.steer(false); a.G.flags.night3 = true; a.setPhase(3.22); a.toIslandFront(30); a.G.ch2.levelT = 1; a.G.ch2.level = 1; a.G.ch2.v = 3.6; a.hints(false); a.P.pos.set(0, 0.35, -1.3); a.G.ch2.pet.x = 0.5; a.G.ch2.pet.z = -0.9; });
     a.look(0.05, -0.08);
+  };
+});
+
+// Chapter 3: landing, felling a palm, building the hut, fresh water, the bow, the antenna at sunset.
+if (CH3) await p.evaluate(() => {
+  const a = window.__p3d;
+  const ease = (x) => x * x * (3 - 2 * x);
+  const lerp = (u, v, k) => u + (v - u) * Math.min(1, Math.max(0, k));
+  const yawTo = (x, z) => Math.atan2(-(x - a.P.pos.x), -(z - a.P.pos.z));
+  const pitchTo = (x, y, z) => Math.atan2(y - (a.P.pos.y + 1.62), Math.hypot(x - a.P.pos.x, z - a.P.pos.z));
+  const done = new Set();
+  const once = (id, fn) => { if (!done.has(id)) { done.add(id); fn(); } };
+  const stand = (x, z) => { a.P.pos.set(x, a.topAt(x, z) + 0.02, z); a.P.vel.set(0, 0, 0); };
+  window.__rec = (t) => {
+    // 0-5 s: on the beach by the raft; the dog bounds ahead; look up at the island
+    if (t < 5) {
+      once("s0", () => { a.ch3Game(false); a.forceLock(true); a.quiet(); a.G.rain.next = 1e9; a.setPhase(3.1); a.shark.biteT = 1e9; a.hints(false); stand(-2, 13.4); a.ch3.pet.x = -1; a.ch3.pet.z = 12.5; });
+      a.look(lerp(Math.PI - 0.3, 0.1, ease(t / 2.6)), lerp(-0.15, 0.08, ease(t / 2.6)));
+      if (t > 2.6) once("w-down", () => a.key("KeyW", true));
+      if (t > 4.4) once("w-up", () => a.key("KeyW", false));
+      return;
+    }
+    // 5-10 s: chop a palm with the stone axe; it crashes down
+    if (t < 10) {
+      once("s1", () => { a.key("KeyW", false); a.quiet(); a.give({ axe: 1 }); a.select("axe"); const q = a.PROPS.find((p) => p.kind === "palm" && p.x === 5 && p.z === 4); stand(q.x + 1.5, q.z + 0.6); window.__palm = q; });
+      const q = window.__palm, gy = a.topAt(q.x, q.z);
+      if (!a.gone(q.id)) a.look(yawTo(q.x, q.z), pitchTo(q.x, gy + 1.1, q.z));
+      else a.look(lerp(yawTo(q.x, q.z), yawTo(q.x, q.z) + 0.9, (t - 8) / 1.5), lerp(pitchTo(q.x, gy + 1.1, q.z), 0.2, (t - 8) / 1.5));
+      for (const [i, at] of [[0, 5.6], [1, 6.3], [2, 7.0], [3, 7.7]]) if (t > at) once("chop" + i, () => a.use());
+      return;
+    }
+    // 10-15 s: building the hut: walls go up block by block, then a thatch roof
+    if (t < 15) {
+      once("s2", () => {
+        a.quiet(); a.hints(true); a.give({ plank: 30, stone: 20, thatch: 20 });
+        for (let x = -4; x <= 1; x++) for (let z = 8; z <= 12; z++) a.setCellAt(x, 1, z, "wood");
+        a.addLandObj("bed", -3, 9); a.addLandObj("campfire", -1, 15); a.addLandObj("torch", 0, 13);
+        for (let x = -4; x <= 1; x++) for (const z of [8]) for (let y = 2; y <= 3; y++) a.setCellAt(x, y, z, "stone");
+        for (let z = 9; z <= 11; z++) for (let y = 2; y <= 3; y++) a.setCellAt(-4, y, z, "stone");
+        stand(6.5, 15.2); a.select("stone");
+        window.__walls = []; for (let z = 9; z <= 12; z++) for (let y = 2; y <= 3; y++) window.__walls.push([1, y, z]);
+        for (const x of [0, -3, -4]) for (let y = 2; y <= 3; y++) window.__walls.push([x, y, 12]);
+      });
+      const k = (t - 10) / 3.6, n = Math.floor(k * window.__walls.length);
+      for (let i = 0; i < Math.min(n, window.__walls.length); i++) once("wall" + i, () => { const [x, y, z] = window.__walls[i]; a.setCellAt(x, y, z, "stone"); });
+      const w = window.__walls[Math.min(window.__walls.length - 1, n)];
+      a.look(lerp(a.P.yaw, yawTo(w[0], w[2]), 0.15), lerp(a.P.pitch, pitchTo(w[0], w[1], w[2]), 0.15));
+      if (t > 13.8) once("roof", () => { a.select("thatch"); for (let x = -5; x <= 2; x++) for (let z = 7; z <= 13; z++) a.setCellAt(x, 4, z, "thatch"); for (let x = -4; x <= 1; x++) for (let z = 8; z <= 12; z++) a.setCellAt(x, 5, z, "thatch"); });
+      return;
+    }
+    // 15-19.5 s: the waterfall: walk up to the pool and drink
+    if (t < 19.5) {
+      once("s3", () => { a.quiet(); a.hints(true); a.select("hook"); a.G.stats.water = 35; stand(a.POOL.x + 3.2, a.POOL.z + 0.6); });
+      const k = (t - 15) / 2.6;
+      a.look(lerp(yawTo(a.POOL.x - 2, a.POOL.z), yawTo(a.POOL.x, a.POOL.z), ease(k)), lerp(0.3, pitchTo(a.POOL.x, a.POOL.y, a.POOL.z), ease(k)));
+      if (t > 17.8 && a.aim3().kind === "pool") once("drink", () => a.use());
+      return;
+    }
+    // 19.5-24.5 s: the bow: draw, release, the arrow hits the boar
+    if (t < 24.5) {
+      once("s4", () => { a.key("KeyW", false); a.quiet(); a.hints(false); a.give({ bow: 1, arrow: 6 }); a.select("bow"); a.setPhase(3.42);
+        const b = a.boars[0]; b.x = -4; b.z = 7.4; b.y = a.topAt(-4, 7.4); b.state = "test"; b.yaw = 2; a.boars[1].x = 40; a.boars[2].x = 40;
+        for (let x = -5; x <= 2; x++) for (let z = 7; z <= 13; z++) for (let y = 1; y <= 5; y++) { const c = a.cellAt(x, y, z); if (c && c.p) a.setCellAt(x, y, z, null); }
+        stand(2.4, 12.8); a.ch3.pet.x = 1.4; a.ch3.pet.z = 11.6; });
+      const b = a.boars[0];
+      if (!b.dead) a.look(yawTo(b.x, b.z) + 0.02, pitchTo(b.x, b.y + 0.95, b.z));
+      if (t > 20.2) once("draw1", () => a.charge());
+      if (t > 21.2) once("rel1", () => a.release());
+      if (t > 21.8) once("draw2", () => { b.state = "test"; a.charge(); });
+      if (t > 22.8) once("rel2", () => a.release());
+      return;
+    }
+    // 24.5-30 s: the antenna on the hilltop at sunset; the survivors' smoke on the horizon
+    once("s5", () => { a.quiet(); a.hints(false); a.select("hook"); a.setPhase(3.64); a.addLandObj("antenna", a.SUMMIT.x, a.SUMMIT.z); a.ch3.revealed = true; stand(a.SUMMIT.x + 7, a.SUMMIT.z + 2.5); });
+    const k = (t - 24.5) / 5.5;
+    a.look(lerp(yawTo(a.SUMMIT.x, a.SUMMIT.z) + 0.1, yawTo(-190, -45) - 0.1, ease(k)), lerp(0.25, 0.08, ease(k)));
   };
 });
 

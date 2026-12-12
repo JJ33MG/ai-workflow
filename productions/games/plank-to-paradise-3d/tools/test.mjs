@@ -1,4 +1,4 @@
-// Headless checks for chapters 1 and 2, with real mouse and keyboard events where it matters (?debug, pointer lock faked).
+// Headless checks for chapters 1, 2 and 3, with real mouse and keyboard events where it matters (?debug, pointer lock faked).
 // Serve build/ first: python3 -m http.server 8766 --directory build. Usage: node tools/test.mjs
 import { chromium } from "./pw.mjs";
 
@@ -24,6 +24,7 @@ const fresh = async () => { await ev(() => { const a = window.__p3d; a.newGame(f
 
 await ev(() => { window.__p3d.clearSave(); });
 await fresh();
+if (!process.env.ONLY3) { // ONLY3=1 node tools/test.mjs runs just the chapter-3 checks
 
 // ---------- 0 start of the story ----------
 {
@@ -642,7 +643,10 @@ await ch2(); await rig();
   check(card.stats.length === 5 && card.stats.some((x) => /Metres sailed/.test(x)) && card.stats.some((x) => /Crew\s*Dog/.test(x)), "and stats (days, metres sailed, fish, crew, deaths)", card.stats);
   check(await ev(() => window.__p3d.G.goals.island && JSON.parse(localStorage.getItem("ptp3d.save.debug")).flags.chapter2Done), "goal 'reach the island' done and saved");
   await p.keyboard.press("Enter"); await adv(0.1);
-  check(!(await ev(() => window.__p3d.card())), "Enter closes the card (stay a while)");
+  check(!(await ev(() => window.__p3d.card())), "Enter closes the card…");
+  await ev(() => window.__p3d.endIntro()); await adv(0.3);
+  const s3 = await st();
+  check(s3.chapter === 3 && s3.pos[1] > 0.3 && (await ev(() => window.__p3d.pet3()?.onScene)), "…and chapter 3 begins: you stand on the beach, the dog with you", { chapter: s3.chapter, pos: s3.pos.map((v) => +v.toFixed(1)) });
 }
 
 // ---------- 22 save and load in chapter 2 ----------
@@ -650,7 +654,7 @@ await ch2(); await rig();
 {
   await ev(() => { const a = window.__p3d; a.G.flags.setSail = true; a.setFrame(-321, -77, 1.1); Object.assign(a.G.ch2.pet, { kind: "cat", state: "raft", x: 1, z: 1, food: 66 }); a.G.ch2.storm.phase = "done"; a.G.goals.storm = true; a.G.goals.pet = true; a.G.ch2.dist = 345; a.give({ nails: 3 }); a.G.flags.rod = true; a.objOf("campfire").data.nailed = true; });
   const saved = JSON.parse(await ev(() => window.__p3d.save()));
-  check(saved.v === 2 && saved.chapter === 2 && saved.ch2.frame.x === -321, "the chapter-2 game saves (format version 2)", { v: saved.v, chapter: saved.chapter });
+  check(saved.v === 3 && saved.chapter === 2 && saved.ch2.frame.x === -321, "the chapter-2 game saves (format version 3)", { v: saved.v, chapter: saved.chapter });
   await p.goto(BASE + "&continue");
   await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
   await ev(() => window.__p3d.forceLock(true)); await adv(0.2);
@@ -676,7 +680,7 @@ await ch2(); await rig();
   const s = await st();
   check(s.chapter === 1 && s.blocks === 3 && s.inv.plank === 4 && s.inv.spear === 1 && s.goals.spear && s.sel === "spear", "a chapter-1 save (version 1) loads", { chapter: s.chapter, blocks: s.blocks, plank: s.inv.plank });
   check(await ev(() => window.__p3d.objOf("chest").data.items.scrap === 3), "…with its chest contents");
-  check(JSON.parse(await ev(() => window.__p3d.save())).v === 2, "and is saved again as version 2");
+  check(JSON.parse(await ev(() => window.__p3d.save())).v === 3, "and is saved again as version 3");
 }
 
 // ---------- 24 balance: the first shark bite while swimming is a warning (half damage) ----------
@@ -701,6 +705,397 @@ await fresh();
   const night = 100 - (await ev(() => window.__p3d.shark.biteT));
   check(night > day * 1.4, "at night the shark comes for the raft sooner", { day: +day.toFixed(1), night: +night.toFixed(1) });
 }
+
+} // end of the chapter 1 and 2 checks
+
+// ======================================= chapter 3: the island =======================================
+const ch3 = async (phase = 3.25) => { await ev((ph) => { const a = window.__p3d; a.ch3Game(false); a.forceLock(true); a.quiet(); a.G.rain.next = 1e9; a.setPhase(ph); a.shark.biteT = 1e9; a.crabs.forEach((c, i) => { c.x = 30 + i; c.z = 30; c.dead = true; c.respawnAt = 1e9; c.mesh.visible = false; }); }, phase); await adv(0.2); };
+const standAt = (x, z, dy = 0.02) => ev(([x, z, dy]) => { const a = window.__p3d; a.P.pos.set(x, a.topAt(x, z) + dy, z); a.P.vel.set(0, 0, 0); }, [x, z, dy]);
+const lookAt = (x, y, z) => ev(([x, y, z]) => { const a = window.__p3d; const e = a.P.pos.y + 1.62 + a.eye(); const dx = x - a.P.pos.x, dz = z - a.P.pos.z; a.look(Math.atan2(-dx, -dz), Math.atan2(y - e, Math.hypot(dx, dz))); }, [x, y, z]);
+const press = async (code, hold = 0.05) => { await adv(0.02); await p.keyboard.down(code); await adv(hold); await p.keyboard.up(code); await adv(0.05); };
+const aim3 = () => ev(() => window.__p3d.aim3());
+const groundY = (x, z) => ev(([x, z]) => window.__p3d.topAt(x, z), [x, z]);
+// a free flat-ish land spot: the island top at (x, z)
+const prop = (kind, i = 0) => ev(([k, i]) => { const a = window.__p3d; const ps = a.PROPS.filter((p) => p.kind === k && !a.gone(p.id)); return ps[i] ? { ...ps[i] } : null; }, [kind, i]);
+
+// ---------- 26 a prepared chapter 3: on the beach with the dog ----------
+await ch3();
+{
+  const s = await st();
+  const goals = await ev(() => [...document.querySelectorAll("#goal li")].map((l) => l.textContent));
+  check(s.chapter === 3 && s.pos[1] > 0.3, "?chapter=3: you start on the island's beach", { chapter: s.chapter, pos: s.pos.map((v) => +v.toFixed(1)) });
+  check(goals.length === 5 && /shelter/.test(goals[0]) && /fresh water/.test(goals[1]) && /bow/.test(goals[2]) && /crop/.test(goals[3]) && /antenna/.test(goals[4]), "goal list: shelter, fresh water, bow, first crop, antenna on the hill", goals);
+  check(s.inv.campfire === 1 && s.inv.chest === 1 && s.inv.knife === 1, "the raft's campfire, chest and tools come ashore with you", { campfire: s.inv.campfire, chest: s.inv.chest });
+  check(await ev(() => document.body.classList.contains("ch3") && getComputedStyle(document.getElementById("compass")).display === "none"), "chapter-3 HUD (no sailing compass)");
+}
+
+// ---------- 27 walking on the island: up the smooth slope to the hilltop, keyboard only ----------
+await ch3();
+{
+  const S = await ev(() => window.__p3d.SUMMIT);
+  await standAt(-2, 11);
+  const y0 = (await st()).pos[1];
+  let maxY = y0, stuck = 0, last = null;
+  for (let i = 0; i < 70; i++) {
+    const s = await st();
+    if (Math.hypot(s.pos[0] - S.x, s.pos[2] - S.z) < 1.2) break;
+    await ev(([x, z]) => { const a = window.__p3d; a.look(Math.atan2(-(x - a.P.pos.x), -(z - a.P.pos.z)), -0.1); }, [S.x, S.z]);
+    await p.keyboard.down("KeyW"); await adv(0.25);
+    maxY = Math.max(maxY, s.pos[1]);
+    if (last && Math.hypot(s.pos[0] - last[0], s.pos[2] - last[2]) < 0.05) stuck++;
+    last = s.pos;
+  }
+  await p.keyboard.up("KeyW"); await adv(0.3);
+  const s = await st();
+  check(Math.hypot(s.pos[0] - S.x, s.pos[2] - S.z) < 2 && s.pos[1] > S.h - 1, "holding W walks you up the hill to the top (no jumping needed)", { pos: s.pos.map((v) => +v.toFixed(1)), summit: S, stuck });
+  // a one-block step: you hop up by yourself while walking into it
+  await ev(() => { const a = window.__p3d; a.P.pos.set(4.2, a.topAt(4.2, 12) + 0.02, 12); a.look(Math.PI / 2, 0); }); // facing -x, on flat sand
+  const by = Math.round(await groundY(3, 12) + 0.5);
+  await ev(([y]) => { const a = window.__p3d; a.setCellAt(3, y, 12, "wood"); }, [by]);
+  let topY = 0;
+  await p.keyboard.down("KeyW"); for (let i = 0; i < 6; i++) { await adv(0.15); topY = Math.max(topY, (await st()).pos[1]); } await p.keyboard.up("KeyW"); await adv(0.3);
+  const s2 = { pos: [(await st()).pos[0], topY] };
+  check(s2.pos[0] < 3.5 && s2.pos[1] > by + 0.4, "walking into a single block hops you up onto it (auto-jump)", { pos: s2.pos.map((v) => +v.toFixed(2)), block: by });
+  await ev(([y]) => window.__p3d.setCellAt(3, y, 12, null), [by]);
+}
+
+// ---------- 28 gathering and crafting: stones, a palm, a bush; the axe, the workbench, the bow (at the bench), the bed ----------
+await ch3();
+{
+  const pb = await prop("pebble");
+  await standAt(pb.x + 1.6, pb.z); await lookAt(pb.x + 0.08, (await groundY(pb.x, pb.z)) + 0.12, pb.z + 0.05); await adv(0.05);
+  const am = await aim3();
+  check(am.kind === "prop" && am.prop.kind === "pebble" && /pick up the stone/.test((await ev(() => window.__p3d.hint())).hint), "looking at a loose stone: F picks it up", { aim: am.kind, hint: (await ev(() => window.__p3d.hint())).hint });
+  await press("KeyF");
+  check((await st()).inv.stone === 1 && (await ev((id) => window.__p3d.gone(id), pb.id)), "+1 stone, the stone is gone from the ground");
+  // chop a palm with the knife
+  const palm = await prop("palm", 3);
+  await standAt(palm.x + 1.4, palm.z + 0.3);
+  await ev(() => window.__p3d.select("knife"));
+  const pl0 = (await st()).inv.plank;
+  for (let i = 0; i < 12 && !(await ev((id) => window.__p3d.gone(id), palm.id)); i++) { await lookAt(palm.x, (await groundY(palm.x, palm.z)) + 1.2, palm.z); await press("KeyF", 0.05); await adv(0.45); }
+  const s1 = await st();
+  check(await ev((id) => window.__p3d.gone(id), palm.id), "chopping a palm with the knife fells it (a few hits)");
+  check(s1.inv.plank >= pl0 + 4 && s1.inv.leaf >= 5 && s1.inv.coconut >= 3, "a felled palm gives planks, leaves and a coconut", { plank: s1.inv.plank, leaf: s1.inv.leaf, coconut: s1.inv.coconut, seedCoco: s1.inv.seedCoco });
+  // a bush, by hand
+  const bush = await prop("bush", 2);
+  await ev(() => window.__p3d.select("hook"));
+  await standAt(bush.x + 1.5, bush.z);
+  const lf0 = (await st()).inv.leaf;
+  for (let i = 0; i < 4 && !(await ev((id) => window.__p3d.gone(id), bush.id)); i++) { await lookAt(bush.x, (await groundY(bush.x, bush.z)) + 0.45 * bush.s, bush.z); await press("KeyF"); await adv(0.3); }
+  check((await st()).inv.leaf >= lf0 + 2, "ripping a bush by hand gives leaves", { leaf: (await st()).inv.leaf, aim: await aim3(), bush });
+  // craft with the keyboard: C, then a number
+  await ev(() => { const a = window.__p3d; a.give({ stone: 6, plank: 6, rope: 4, leaf: 8 }); });
+  await press("KeyC");
+  check(await ev(() => window.__p3d.panel() === "craft" && document.querySelectorAll("#panel .row").length === 17), "C opens the chapter-3 craft list (17 recipes)", await ev(() => document.querySelectorAll("#panel .row").length));
+  const rowOf = (id) => ev((id) => [...document.querySelectorAll("#panel .row")].findIndex((r) => r.querySelector("b").textContent === window.__p3d.RECIPES && false || r.querySelector("img").src && r.dataset), id);
+  void rowOf;
+  await press("Digit4"); // stone axe
+  check((await st()).inv.axe === 1, "craft a stone axe");
+  // the bow needs a workbench
+  await ev(() => { const a = window.__p3d; const ui = [...document.querySelectorAll("#panel .row")]; ui[14].click(); });
+  check((await st()).inv.bow === 0, "the bow can't be made away from a workbench", await ev(() => document.getElementById("toast").textContent));
+  await press("Digit5"); // workbench
+  await press("KeyC");
+  check((await st()).inv.workbench === 1, "craft a workbench");
+  // place it on the ground in front of you
+  await ev(() => window.__p3d.select("workbench"));
+  await ev(() => { const a = window.__p3d; a.P.pos.set(1.5, a.topAt(1.5, 11) + 0.02, 11); a.look(Math.PI / 2, -0.6); });
+  await adv(0.1);
+  check(!!(await aim3()).placeObj, "looking at the ground with the workbench: a + shows where it goes");
+  await press("KeyF");
+  check(await ev(() => window.__p3d.landObjs.size === 1 && window.__p3d.nearBench()), "F places the workbench; you stand at it");
+  await press("KeyC");
+  const rows = await ev(() => [...document.querySelectorAll("#panel .row")].map((r) => r.querySelector("b").textContent));
+  await ev((i) => document.querySelectorAll("#panel .row")[i].click(), rows.indexOf("Bow"));
+  check((await st()).inv.bow === 1, "at the workbench the bow can be made", rows.indexOf("Bow"));
+  await ev((i) => document.querySelectorAll("#panel .row")[i].click(), rows.indexOf("Sleeping mat"));
+  check((await st()).inv.bed === 1, "craft a sleeping mat (bed)");
+  check((await st()).goals.bow, "goal 'craft a bow' ticked");
+  await press("KeyC");
+  // F on the workbench opens the craft list too
+  await ev(() => { const a = window.__p3d; const o = [...a.landObjs.values()][0]; a.select("hook"); a.P.pos.set(o.x + 1.6, a.topAt(o.x + 1.6, o.z) + 0.02, o.z); }); await adv(0.05);
+  const wb = await ev(() => { const o = [...window.__p3d.landObjs.values()][0]; return { x: o.x, y: o.base + 0.6, z: o.z }; });
+  await lookAt(wb.x, wb.y, wb.z); await adv(0.05); await press("KeyF");
+  check(await ev(() => window.__p3d.panel() === "craft"), "F on the workbench opens crafting");
+  await press("KeyC");
+}
+
+// ---------- 29 building on land: place blocks with F on the +, remove with R, dig sand, rock needs a pickaxe ----------
+await ch3();
+{
+  await ev(() => { const a = window.__p3d; a.give({ plank: 5 }); a.select("plank"); a.P.pos.set(1.5, a.topAt(1.5, 11) + 0.02, 11); a.look(Math.PI / 2, -0.6); });
+  await adv(0.1);
+  const a1 = await aim3();
+  check(!!a1.place && (await ev(() => document.getElementById("reelhint").textContent)).includes("place"), "with planks: looking at the ground shows a + and a ghost block", a1.place);
+  const pl0 = (await st()).inv.plank;
+  await press("KeyF");
+  const c = await ev(([x, y, z]) => window.__p3d.cellAt(x, y, z), a1.place);
+  check(c && c.t === "wood" && c.p && (await st()).inv.plank === pl0 - 1, "F places a wood block", c);
+  // stack a second one on top (look at its top face)
+  await lookAt(a1.place[0], a1.place[1] + 0.52, a1.place[2]); await adv(0.05);
+  const a2 = await aim3();
+  await press("KeyF");
+  check(a2.place && a2.place[1] === a1.place[1] + 1 && (await ev(([x, y, z]) => !!window.__p3d.cellAt(x, y, z), a2.place)), "…and another on top of it", a2.place);
+  // hold R: it comes back
+  await lookAt(a1.place[0], a1.place[1] + 1.2, a1.place[2]); await adv(0.05);
+  await p.keyboard.down("KeyR"); await adv(1.0); await p.keyboard.up("KeyR"); await adv(0.05);
+  check(!(await ev(([x, y, z]) => !!window.__p3d.cellAt(x, y, z), a2.place)) && (await st()).inv.plank === pl0 - 1, "holding R removes the block and gives the plank back");
+  // dig sand on the beach
+  await ev(() => { const a = window.__p3d; a.select("hook"); a.P.pos.set(-1, a.topAt(-1, 14) + 0.02, 14); a.look(0, -1.0); }); await adv(0.1);
+  const bl = (await aim3()).block;
+  await p.keyboard.down("KeyR"); await adv(0.9); await p.keyboard.up("KeyR"); await adv(0.05);
+  check(bl && bl.t === "sand" && (await st()).inv.sand === 1, "digging the beach gives sand", bl);
+  // rock: needs a pickaxe
+  const rockCell = await ev(() => { const a = window.__p3d; for (let x = -15; x < 10; x++) for (let z = -12; z < 4; z++) { const y = a.topAt(x, z); const c = a.cellAt(x, Math.round(y - 0.5), z); if (c && c.t === "rock" && c.h === 1) return [x, Math.round(y - 0.5), z]; } return null; });
+  await ev(([x, y, z]) => { const a = window.__p3d; a.P.pos.set(x + 1.6, a.topAt(x + 1.6, z) + 0.02, z); }, rockCell); await lookAt(rockCell[0], rockCell[1] + 0.5, rockCell[2]); await adv(0.05);
+  await p.keyboard.down("KeyR"); await adv(1.6); await p.keyboard.up("KeyR"); await adv(0.05);
+  check(!!(await ev(([x, y, z]) => window.__p3d.cellAt(x, y, z), rockCell)) && /pickaxe/.test(await ev(() => document.getElementById("toast").textContent)), "rock can't be dug by hand: 'you need a pickaxe'", { rockCell, toast: await ev(() => document.getElementById("toast").textContent), aim: await aim3() });
+  await ev(() => { const a = window.__p3d; a.give({ pickaxe: 1 }); a.select("pickaxe"); }); await lookAt(rockCell[0], rockCell[1] + 0.5, rockCell[2]); await adv(0.05);
+  await p.keyboard.down("KeyR"); await adv(1.4); await p.keyboard.up("KeyR"); await adv(0.05);
+  check(!(await ev(([x, y, z]) => window.__p3d.cellAt(x, y, z), rockCell)) && (await st()).inv.stone >= 1, "with the pickaxe the rock breaks into stones");
+}
+
+// ---------- 30 the bed sets your respawn point; dying drops a bag where you fell ----------
+await ch3();
+{
+  await ev(() => { const a = window.__p3d; a.give({ bed: 1, plank: 3, rope: 2 }); a.select("bed"); a.P.pos.set(1.5, a.topAt(1.5, 11) + 0.02, 11); a.look(Math.PI / 2, -0.6); });
+  await adv(0.1); await press("KeyF");
+  const bed = await ev(() => { const o = [...window.__p3d.landObjs.values()].find((o) => o.type === "bed"); return o ? { x: o.x, z: o.z, base: o.base } : null; });
+  check(!!bed && (await ev(() => !!window.__p3d.ch3.spawn)), "placing the sleeping mat sets your respawn point", bed);
+  // die far away on the hill
+  await standAt(4, -3);
+  const death = (await st()).pos;
+  await ev(() => { window.__p3d.G.stats.hp = -5; }); await adv(3.2);
+  const s = await st();
+  check(!s.dead && Math.hypot(s.pos[0] - bed.x, s.pos[2] - bed.z) < 0.8, "after dying you wake on your mat", { pos: s.pos.map((v) => +v.toFixed(1)), bed });
+  const bag = await ev(() => window.__p3d.bags3.map((b) => ({ x: b.x, z: b.z, plank: b.items.plank })));
+  check(bag.length === 1 && Math.hypot(bag[0].x - death[0], bag[0].z - death[2]) < 1 && bag[0].plank >= 3 && s.inv.plank === 0, "your things lie in a bag where you fell", bag);
+  await standAt(bag[0].x + 1.5, bag[0].z); await lookAt(bag[0].x, (await groundY(bag[0].x, bag[0].z)) + 0.35, bag[0].z); await adv(0.05);
+  await press("KeyF");
+  check((await st()).inv.plank === bag[0].plank && (await ev(() => window.__p3d.bags3.length)) === 0, "F on the bag gives everything back");
+  // drowning in deep water: the bag lands on the nearest beach
+  await ev(() => { const a = window.__p3d; a.P.pos.set(0, -1.2, 30); a.P.vel.set(0, 0, 0); a.G.stats.hp = -5; }); await adv(3.2);
+  const bag2 = await ev(() => window.__p3d.bags3.map((b) => ({ x: b.x, y: b.y, z: b.z })));
+  check(bag2.length === 1 && bag2[0].y > 0.1 && (await ev(([x, z]) => window.__p3d.topAt(x, z) !== null, [bag2[0].x, bag2[0].z])), "dying at sea: the bag washes up on the beach", bag2);
+  // sleep through the night on the mat
+  await ev(() => { const a = window.__p3d; a.setPhase(3.8); a.select("hook"); });
+  const bm = await ev(() => { const o = [...window.__p3d.landObjs.values()].find((o) => o.type === "bed"); return { x: o.x, y: o.base + 0.15, z: o.z }; });
+  await standAt(bm.x + 1.5, bm.z); await lookAt(bm.x, bm.y, bm.z); await adv(0.05);
+  check(/sleep/.test((await ev(() => window.__p3d.hint())).hint), "at night: 'F: sleep until morning'", (await ev(() => window.__p3d.hint())).hint);
+  await press("KeyF"); await adv(2.6);
+  const s3 = await st();
+  check(s3.day === 5 && s3.phase < 0.1 && !(await ev(() => window.__p3d.sleeping())), "sleeping skips the night to the morning", { day: s3.day, phase: +s3.phase.toFixed(2) });
+}
+
+// ---------- 31 fresh water: the pool under the waterfall ----------
+await ch3();
+{
+  const P0 = await ev(() => window.__p3d.POOL);
+  await ev(() => { window.__p3d.G.stats.water = 30; });
+  await standAt(P0.x + 2.6, P0.z + 0.3); await lookAt(P0.x, P0.y, P0.z); await adv(0.05);
+  check((await aim3()).kind === "pool" && /fresh water/.test((await ev(() => window.__p3d.hint())).hint), "looking at the pool: 'F: drink fresh water'", (await ev(() => window.__p3d.hint())).hint);
+  await press("KeyF");
+  const s = await st();
+  check(s.stats.water > 60 && s.goals.water, "drinking at the pool: water and goal 'find fresh water'", { water: +s.stats.water.toFixed(0) });
+  await ev(() => window.__p3d.select("cup")); await adv(0.05); await press("KeyF");
+  check((await st()).inv.cupWater === 1, "the cup can be filled there too");
+}
+
+// ---------- 32 farming: plant, water, watch it grow in stages, harvest ----------
+await ch3();
+{
+  await ev(() => { const a = window.__p3d; a.give({ planter: 1, seedPotato: 1, cupWater: 1 }); a.select("planter"); a.P.pos.set(1.5, a.topAt(1.5, 11) + 0.02, 11); a.look(Math.PI / 2, -0.6); });
+  await adv(0.1); await press("KeyF");
+  const pl = await ev(() => { const o = [...window.__p3d.landObjs.values()].find((o) => o.type === "planter"); return { x: o.x, y: o.base + 0.45, z: o.z }; });
+  await lookAt(pl.x, pl.y, pl.z); await ev(() => window.__p3d.select("seedPotato")); await adv(0.05);
+  check(/plant the Seed potato/.test((await ev(() => window.__p3d.hint())).hint), "with a seed, looking at the planter: 'F: plant'", (await ev(() => window.__p3d.hint())).hint);
+  await press("KeyF");
+  const planter = () => ev(() => { const o = [...window.__p3d.landObjs.values()].find((o) => o.type === "planter"); return { crop: o.data.crop, g: o.data.g, key: o.mesh.userData.key, wet: window.__p3d.G.time < o.data.wetUntil }; });
+  check((await planter()).crop === "potato", "the seed potato is planted", await planter());
+  await fast(60);
+  check((await planter()).g === 0, "dry soil: nothing grows");
+  await ev(() => window.__p3d.select("cupWater")); await adv(0.05); await press("KeyF");
+  check((await planter()).wet && (await st()).inv.cup >= 1, "watering with the cup: wet soil, the cup is empty again", { aim: await aim3(), hint: await ev(() => window.__p3d.hint()) });
+  const keys = new Set();
+  for (let i = 0; i < 16; i++) { await ev(() => Object.assign(window.__p3d.G.stats, { hp: 100, food: 90, water: 90 })); await fast(25); keys.add((await planter()).key); }
+  const q = await planter();
+  check(q.g >= 1 && keys.has("potato1") && keys.has("potato2") && q.key === "potato3", "it grows over about a day in visible stages until ripe", { g: +q.g.toFixed(2), stages: [...keys] });
+  await ev(() => window.__p3d.select("hook")); await lookAt(pl.x, pl.y, pl.z); await adv(0.05);
+  await press("KeyF");
+  const s = await st();
+  check(s.inv.potato >= 3 && s.inv.seedPotato >= 1 && s.goals.crop, "harvest: potatoes, a seed back, goal 'first crop'", { potato: s.inv.potato, seed: s.inv.seedPotato, aim: await aim3(), pos: s.pos, dead: s.dead, pl, hint: await ev(() => window.__p3d.hint()) });
+  // cook a potato on a campfire
+  await ev(() => { const a = window.__p3d; a.select("campfire"); a.P.pos.set(1.5, a.topAt(1.5, 10) + 0.02, 10); a.look(Math.PI / 2, -0.6); }); await adv(0.1); await press("KeyF");
+  const fire = await ev(() => { const o = [...window.__p3d.landObjs.values()].find((o) => o.type === "campfire"); return o ? { x: o.x, y: o.base + 0.5, z: o.z } : null; });
+  await ev(() => window.__p3d.select("potato")); await lookAt(fire.x, fire.y, fire.z); await adv(0.05); await press("KeyF");
+  await fast(11); await ev(() => window.__p3d.select("hook")); await lookAt(fire.x, fire.y, fire.z); await adv(0.05); await press("KeyF");
+  check((await st()).inv.bakedPotato === 1, "a potato bakes on the campfire on land", { fire });
+}
+
+// ---------- 33 crabs on the beach: they pinch; a spear hit gives meat ----------
+await ch3();
+{
+  await ev(() => { const a = window.__p3d; const c = a.crabs[0]; Object.assign(c, { x: -2, z: 13.2, y: a.topAt(-2, 13.2), dead: false, hp: 1, shy: 0 }); c.mesh.visible = true; a.P.pos.set(-2, a.topAt(-2, 12.5) + 0.02, 12.5); });
+  const hp0 = (await st()).stats.hp;
+  await adv(3);
+  check((await st()).stats.hp < hp0 - 1 && /crab/.test(await ev(() => document.getElementById("toast").textContent)), "a crab next to you pinches (a little damage)", { hp: +(await st()).stats.hp.toFixed(1) });
+  await ev(() => window.__p3d.select("spear"));
+  const c = await ev(() => { const c = window.__p3d.crabs[0]; return { x: c.x, y: c.y, z: c.z }; });
+  await lookAt(c.x, c.y + 0.15, c.z); await adv(0.02); await press("KeyF"); await adv(0.4);
+  check(await ev(() => window.__p3d.crabs[0].dead) && (await st()).inv.meat === 1, "one spear hit: the crab is caught, +1 raw meat");
+}
+
+// ---------- 34 boars: the brave one charges, the others flee; the bow hits a boar ----------
+await ch3();
+{
+  const setBoar = (i, x, z) => ev(([i, x, z]) => { const a = window.__p3d; const b = a.boars[i]; b.x = x; b.z = z; b.y = a.topAt(x, z); b.state = "wander"; b.home = { x, z }; b.cd = 0; }, [i, x, z]);
+  await ev(() => { const a = window.__p3d; a.boars.forEach((b) => { b.x = 40; b.z = 40; b.home = { x: 40, z: 40 }; }); a.P.pos.set(3, a.topAt(3, 11) + 0.02, 11); a.G.ch2.pet.state = "none"; });
+  await setBoar(0, -1, 11); // a shy one, 4 m away
+  await adv(1.5);
+  const d0 = await ev(() => { const a = window.__p3d, b = a.boars[0]; return { d: Math.hypot(b.x - a.P.pos.x, b.z - a.P.pos.z), state: b.state }; });
+  check(d0.d > 5 || d0.state === "flee", "a shy boar runs away from you", d0);
+  await ev(() => { window.__p3d.boars[0].x = 40; });
+  await setBoar(1, 0, 11); // the brave one
+  const hp0 = (await st()).stats.hp;
+  let charged = false;
+  for (let i = 0; i < 20; i++) { await adv(0.2); if ((await ev(() => window.__p3d.boars[1].state)) === "charge") charged = true; }
+  check(charged && (await st()).stats.hp < hp0 - 8, "the brave boar charges and rams you", { hp: +(await st()).stats.hp.toFixed(0) });
+  // the bow: a boar 8 m away, draw with F, let go
+  await ev(() => { const a = window.__p3d; a.boars[1].x = 40; a.give({ bow: 1, arrow: 4 }); a.select("bow"); a.G.stats.hp = 100; });
+  await setBoar(2, -5, 11);
+  await ev(() => { const a = window.__p3d; a.boars[2].state = "test"; }); // stands still for the shot
+  const bb = await ev(() => { const b = window.__p3d.boars[2]; return { x: b.x, y: b.y, z: b.z, hp: b.hp }; });
+  await lookAt(bb.x, bb.y + 0.75, bb.z); await adv(0.02);
+  await p.keyboard.down("KeyF"); await adv(0.9);
+  check((await ev(() => window.__p3d.bow.draw)) > 0.9, "holding F draws the bow");
+  await p.keyboard.up("KeyF");
+  for (let i = 0; i < 20; i++) await adv(0.05);
+  const hit = await ev(() => { const b = window.__p3d.boars[2]; return { hp: b.hp, dead: b.dead }; });
+  check(hit.hp < bb.hp && (await st()).inv.arrow === 3, "the arrow flies and hits the boar", { before: bb.hp, after: hit.hp });
+  // two more arrows bring it down: meat
+  for (let k = 0; k < 3 && !(await ev(() => window.__p3d.boars[2].dead)); k++) { const nb = await ev(() => { const b = window.__p3d.boars[2]; b.state = "test"; return { x: b.x, y: b.y, z: b.z }; }); await lookAt(nb.x, nb.y + 0.75, nb.z); await p.keyboard.down("KeyF"); await adv(0.9); await p.keyboard.up("KeyF"); for (let i = 0; i < 20; i++) await adv(0.05); }
+  await adv(1.6);
+  check(await ev(() => window.__p3d.boars[2].dead) && (await st()).inv.meat >= 2, "a hunted boar gives meat", { meat: (await st()).inv.meat });
+  // arrows that miss stick in the ground and can be picked up again
+  await lookAt(-3, (await groundY(-3, 9)), 9); await p.keyboard.down("KeyF"); await adv(0.3); await p.keyboard.up("KeyF"); for (let i = 0; i < 30; i++) await adv(0.05);
+  check(await ev(() => window.__p3d.arrows3.some((a) => a.stuck)), "a missed arrow sticks in the ground");
+}
+
+// ---------- 35 the pet on land: follows, digs things up, growls at boars ----------
+await ch3();
+{
+  await ev(() => { const a = window.__p3d; a.boars.forEach((b) => { b.x = 40; b.z = 40; b.home = { x: 40, z: 40 }; }); });
+  await standAt(-8, 6);
+  for (let i = 0; i < 25; i++) await adv(0.2);
+  const pp = await ev(() => { const a = window.__p3d, q = a.pet3(); return { d: Math.hypot(q.x - a.P.pos.x, q.z - a.P.pos.z), y: q.y, ground: a.topAt(q.x, q.z) }; });
+  check(pp.d < 3.2 && Math.abs(pp.y - pp.ground) < 0.3, "the dog follows you over the island", pp);
+  await ev(() => { window.__p3d.PET.digNext = 0; });
+  const inv0 = JSON.stringify((await st()).inv);
+  for (let i = 0; i < 20; i++) await adv(0.2);
+  check(JSON.stringify((await st()).inv) !== inv0 && /dug up/.test(await ev(() => document.getElementById("toast").textContent)), "now and then it digs something up for you", await ev(() => document.getElementById("toast").textContent));
+  await ev(() => { const a = window.__p3d, q = a.pet3(), b = a.boars[0]; b.x = q.x + 4; b.z = q.z; b.y = a.topAt(b.x, b.z); b.home = { x: b.x, z: b.z }; b.state = "test"; });
+  await adv(1);
+  check((await ev(() => window.__p3d.G.count.growls)) >= 1, "it growls at a boar that comes close");
+}
+
+// ---------- 36 the antenna on the hilltop reveals the survivors on the map; shelter; the chapter completes ----------
+await ch3();
+{
+  await ev(() => { const a = window.__p3d; a.give({ antenna: 1 }); a.select("antenna"); a.P.pos.set(1.5, a.topAt(1.5, 11) + 0.02, 11); a.look(Math.PI / 2, -0.6); });
+  await adv(0.1); await press("KeyF");
+  check((await st()).inv.antenna === 1 && /hilltop/.test(await ev(() => document.getElementById("toast").textContent)), "the antenna can't stand down on the beach");
+  await press("KeyM"); await adv(0.1);
+  check(await ev(() => window.__p3d.mapOpen()), "M opens the island map");
+  await p.screenshot({ path: "/tmp/ptp3_map_before.png" }); await press("KeyM");
+  const S = await ev(() => window.__p3d.SUMMIT);
+  await ev(([x, z]) => { const a = window.__p3d; a.P.pos.set(x + 1.6, a.topAt(x + 1.6, z) + 0.02, z); }, [S.x, S.z]);
+  await lookAt(S.x, (await groundY(S.x, S.z)), S.z); await adv(0.05);
+  await press("KeyF");
+  const s = await st();
+  check(s.inv.antenna === 0 && s.goals.antenna && (await ev(() => window.__p3d.ch3.revealed)), "on the hilltop the antenna goes up: goal done, the survivors are revealed");
+  check((await ev(() => [window.__p3d.msg(), ...window.__p3d.msgs()])).some((k) => /rAntenna/.test(k)), "the radio is clear now: the survivors speak");
+  await press("KeyM"); await adv(0.1);
+  const px = await ev(() => { const c = document.getElementById("mapc"), g = c.getContext("2d"); const d = g.getImageData(0, 0, c.width, c.height).data; let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i + 1] < 70 && d[i + 2] < 70) red++; return red; });
+  check(px > 300, "the map shows the survivors' islets as red marks", px);
+  await press("KeyM");
+  // a shelter: floor under the mat, walls on three sides, a roof (built with the block API), then all goals done
+  await ev(() => {
+    const a = window.__p3d, x0 = -10, z0 = 10, gy = Math.round(a.topAt(x0, z0) - 0.5);
+    a.setCellAt(x0, gy, z0, "wood");
+    a.addLandObj("bed", x0, z0);
+    const fy = gy + 1;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) for (let y = fy; y <= fy + 1; y++) a.setCellAt(x0 + dx * 1, y, z0 + dz, "stone");
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) a.setCellAt(x0 + dx, fy + 2, z0 + dz, "thatch");
+    a.ch3.spawn = { x: x0, z: z0, y: gy + 0.5 };
+    a.checkGoals();
+  });
+  await adv(1);
+  const sh = await ev(() => window.__p3d.shelter());
+  check(sh.ok && (await st()).goals.shelter, "a mat with a floor, walls and a roof counts as a shelter", sh);
+  await ev(() => { const a = window.__p3d; a.G.goals.water = a.G.goals.bow = a.G.goals.crop = true; a.setCellAt(-30, 0, -30, null); });
+  await ev(() => window.__p3d.setCellAt(-10, 30, 10, null)); // any change re-checks
+  for (let i = 0; i < 30 && !(await ev(() => window.__p3d.card())); i++) await adv(0.5);
+  const card = await ev(() => ({ open: window.__p3d.card(), h: document.querySelector("#card h1")?.textContent, teaser: document.querySelector("#card .teaser")?.textContent, stats: [...document.querySelectorAll("#card .stats li")].map((l) => l.textContent) }));
+  check(card.open && /Chapter 3 complete/.test(card.h), "all five goals: 'Chapter 3 complete'", card.h);
+  check(/Chapter 4/.test(card.teaser) && /village/.test(card.teaser) && /signal fire/.test(card.teaser), "with the chapter 4 teaser (rescue, a village, the final choice)", card.teaser);
+  check(card.stats.length === 6 && card.stats.some((x) => /Blocks placed/.test(x)) && card.stats.some((x) => /Crops harvested/.test(x)), "and stats", card.stats);
+  await p.keyboard.press("Enter"); await adv(0.1);
+}
+
+// ---------- 37 the shark: safe in the lagoon, hunts you in deep water ----------
+await ch3();
+{
+  const L = await ev(() => window.__p3d.LAGOON);
+  await ev(([x, z]) => { const a = window.__p3d; a.P.pos.set(x + 1, -0.6, z); a.shark.biteT = 1e9; a.sharkTo(x + 12, z, "circle"); }, [L.x, L.z]);
+  for (let i = 0; i < 20; i++) await adv(0.2);
+  check((await st()).shark !== "hunt" && (await ev(([x, z]) => !window.__p3d.deep(x, z), [L.x + 1, L.z])), "in the lagoon the shark leaves you alone");
+  await ev(() => { const a = window.__p3d; a.P.pos.set(0, -1.2, 32); a.P.vel.set(0, 0, 0); a.sharkTo(8, 34, "circle"); });
+  let hunted = false;
+  for (let i = 0; i < 20 && !hunted; i++) { await adv(0.2); if ((await st()).shark === "hunt") hunted = true; }
+  check(hunted, "out in the open sea it hunts you");
+}
+
+// ---------- 38 save and load in chapter 3; a chapter-2 (version 2) save migrates ----------
+await ch3();
+{
+  await ev(() => {
+    const a = window.__p3d;
+    a.setCellAt(1, 1, 11, "wood"); a.setCellAt(1, 2, 11, "thatch");
+    a.addLandObj("chest", 3, 12).data.items = { stone: 7 };
+    a.addLandObj("planter", 4, 12).data = { crop: "banana", g: 0.4, wetUntil: a.G.time + 100 };
+    a.give({ axe: 1, arrow: 5 }); a.G.goals.water = true; a.ch3.revealed = true; a.G.count.placed = 9;
+    a.P.pos.set(-12, a.topAt(-12, 8) + 0.02, 8);
+  });
+  const gone = await prop("palm"); await ev((id) => { const a = window.__p3d; a.ch3.gone[id] = a.G.time; }, gone.id);
+  await adv(0.2);
+  const saved = JSON.parse(await ev(() => window.__p3d.save()));
+  check(saved.v === 3 && saved.chapter === 3 && saved.ch3.edits.length >= 2 && saved.ch3.objs.length === 2, "the chapter-3 game saves (format 3, block changes and camp objects)", { v: saved.v, edits: saved.ch3.edits.length, objs: saved.ch3.objs.length });
+  await p.goto(BASE + "&continue&chapter=3");
+  await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
+  await ev(() => window.__p3d.forceLock(true)); await adv(0.3);
+  const s = await st();
+  const q = await ev(([id]) => { const a = window.__p3d; return { wood: a.cellAt(1, 1, 11)?.t, thatch: a.cellAt(1, 2, 11)?.t, objs: [...a.landObjs.values()].map((o) => o.type).sort().join(","), chest: [...a.landObjs.values()].find((o) => o.type === "chest")?.data.items.stone,
+    crop: [...a.landObjs.values()].find((o) => o.type === "planter")?.data.crop, revealed: a.ch3.revealed, gone: a.gone(id), pet: a.pet3()?.onScene, placed: a.G.count.placed }; }, [gone.id]);
+  check(s.chapter === 3 && Math.abs(s.pos[0] + 12) < 0.1 && Math.abs(s.pos[2] - 8) < 0.1, "after a reload: chapter 3, where you stood", s.pos.map((v) => +v.toFixed(1)));
+  check(q.wood === "wood" && q.thatch === "thatch" && q.objs === "chest,planter" && q.chest === 7 && q.crop === "banana", "your blocks, the chest with its stones and the planted banana come back", q);
+  check(q.revealed && q.gone && q.pet && q.placed === 9 && s.inv.axe === 1 && s.inv.arrow === 5 && s.goals.water, "the felled palm, the radio, the dog, goals and inventory come back", q);
+}
+{
+  const v2 = { v: 2, chapter: 2, time: 800, stats: { hp: 90, food: 60, water: 70 }, inv: { hook: 1, plank: 3, rope: 1, sail: 0, rudder: 0, cloth: 0 }, flags: { radio: true, chapterDone: true, setSail: true },
+    goals: { raft: true, spear: true, scared: true, cooked: true, survive: true, sail: true, rudder: true, pet: false, storm: false, island: false }, count: { fish: 3, scared: 1, deaths: 0, cooked: 1, caught: 10, crafted: 4, barks: 0 },
+    rain: { until: -1, next: 900 }, cells: [[0, 0], [1, 0], [0, 1], [1, 1]], objs: [{ type: "sail", x: 0, z: 0, data: {} }, { type: "rudder", x: 0, z: 1, data: {} }], pos: [0.5, 0.2], yaw: 0, sel: "hook", tail: null, lost: null, shark: { biteT: 40 },
+    ch2: { frame: { x: -200, z: -50, h: 0.4 }, v: 0, omega: 0, level: 0, sailT: 60, dist: 210, trail: [], started: 740, wind: { yaw: 0, s: 1 }, storm: { phase: "none", t: 0, k: 0 }, pet: { kind: null, state: "none", x: 0, z: 0, food: 80 }, door: null, wrecks: [], bank: null, seen: {}, floating: [] } };
+  await p.goto(BASE + "&menu"); await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
+  await ev((v2) => localStorage.setItem("ptp3d.save.debug", JSON.stringify(v2)), v2);
+  await p.goto(BASE + "&continue");
+  await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
+  await ev(() => window.__p3d.forceLock(true)); await adv(0.1);
+  const s = await st();
+  check(s.chapter === 2 && s.blocks === 4 && Math.abs((await ev(() => window.__p3d.Fr.x)) + 200) < 0.01 && s.inv.plank === 3, "a chapter-2 save (version 2) loads", { chapter: s.chapter, blocks: s.blocks });
+  check(JSON.parse(await ev(() => window.__p3d.save())).v === 3, "…and is saved again as version 3");
+}
+
 
 await ev(() => window.__p3d.clearSave());
 check(errors.length === 0, "no console errors or warnings", errors);

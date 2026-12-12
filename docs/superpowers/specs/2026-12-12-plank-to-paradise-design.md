@@ -106,6 +106,17 @@ comfortable (Q/E, AZERTY A/E, switch hotbar slots; nothing needs a mouse wheel).
   sits by the fire, barks before the shark comes, can be petted and fed, never dies), and one storm (high waves, rain,
   lightning, loose things slide off unless nailed down). The island shows first as the camp's smoke and a silhouette;
   the chapter ends when the raft touches its beach. The first shark bite while swimming is now a half-damage warning.
+- **Chapter 3 — The island (approved by Jarne on 12 Dec, built the same day; plan:
+  `docs/superpowers/plans/2026-12-12-plank-to-paradise-ch3.md`):** land with the pet; the whole island is walkable (beach,
+  lagoon, a smooth voxel slope up the hill, a waterfall with a fresh-water pool). Chop palms and bushes, collect stones,
+  dig sand and clay; craft a stone axe, pickaxe, bow and arrows, torches, a sleeping mat, a chest, planter boxes and a
+  workbench (some recipes need it). Build a camp from wood, cobble, sand and thatch blocks with the same look-and-place
+  "+". The mat sets the respawn point and sleeps through the night; dying on land drops a bag where you fell. Farm
+  coconut, banana and potato in planters (water them; they grow in visible stages over 1–2 days). Crabs pinch on the
+  beach, boars flee or charge (hunt them with the bow), seagulls circle; the shark keeps to deep water. The pet follows,
+  digs things up, sleeps by the mat and growls at boars. An antenna on the hilltop makes the radio clear and puts the
+  three survivors' islets on the map. Goals: shelter, fresh water, a bow, a first crop, the antenna; then "Hoofdstuk 3
+  voltooid" and the chapter 4 teaser (rescue the survivors, a village, stay in Paradise or light the signal fire).
 - Save in localStorage with "New game" / "Continue". Dutch and English, picked from the browser language, with a
   toggle in the settings panel (CrazyGames is mostly English).
 

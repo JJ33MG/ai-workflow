@@ -85,3 +85,82 @@ export function drawMap(cv, d) {
   // title
   g.fillStyle = "#3b2a12"; g.font = "800 italic 18px Georgia, serif"; g.textAlign = "left"; g.fillText(d.tr("mapTitle"), 30, 40);
 }
+
+// Chapter 3: the island map, drawn from the live blocks (so your camp shows up), with the pool, the lagoon, your bed,
+// the antenna, bags, you, and — once the antenna stands — the survivors' islets on a compressed outer ring.
+// d: { tr, typeAt(x, z) -> {t, h, p} | null, half, pos: {x, z, yaw}, pool, lagoon, summit, bed, antenna, bags, fires, survivors: [{x, z, name}], t }
+const COL3 = { sand: "#ecd08c", grass: "#7cbf4e", dirt: "#a0744b", rock: "#a3a198", clay: "#c4825a", wood: "#b9834a", stone: "#8d8b84", thatch: "#d8bf62" };
+function parchment(g, W, H) {
+  g.beginPath();
+  const edge = (i, n) => 10 + 7 * Math.abs(Math.sin(i * 12.9898 + n * 3.1)), N = 22;
+  for (let i = 0; i <= N; i++) g.lineTo(edge(i, 1) + (W - 20) * (i / N), edge(i, 2));
+  for (let i = 0; i <= N; i++) g.lineTo(W - edge(i, 3), edge(i, 4) + (H - 20) * (i / N));
+  for (let i = N; i >= 0; i--) g.lineTo(edge(i, 5) + (W - 20) * (i / N), H - edge(i, 6));
+  for (let i = N; i >= 0; i--) g.lineTo(edge(i, 7), edge(i, 8) + (H - 20) * (i / N));
+  g.closePath(); g.fillStyle = "#ead6aa"; g.fill(); g.clip();
+  for (let i = 0; i < 240; i++) {
+    const r = Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1, q = Math.abs(Math.sin(i * 12.9898) * 23421.631) % 1;
+    g.fillStyle = i % 3 ? "rgba(150,110,60,0.10)" : "rgba(255,250,230,0.25)";
+    g.fillRect(Math.floor(r * W / 6) * 6, Math.floor(q * H / 6) * 6, 6, 6);
+  }
+}
+export function drawIslandMap(cv, d) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  g.save();
+  parchment(g, W, H);
+  const cx = W / 2, cz = H / 2 + 10, IN = 27, k1 = Math.min((H - 130) / 2, (W - 200) / 2) / IN; // pixels per metre on the island
+  const RING = 230, k2 = (Math.min(W / 2, H / 2) - 26 - IN * k1) / (RING - IN);
+  const map = (x, z) => { const r = Math.hypot(x, z); if (r <= IN) return [cx + x * k1, cz + z * k1]; const rr = IN * k1 + (Math.min(r, RING) - IN) * k2; return [cx + (x / r) * rr, cz + (z / r) * rr]; };
+  // sea hatching and the shallow water
+  g.strokeStyle = "rgba(60,110,140,0.22)"; g.lineWidth = 1;
+  for (let y = 30; y < H - 20; y += 18) { g.beginPath(); for (let x = 20; x < W - 20; x += 12) g.lineTo(x, y + Math.sin(x * 0.15 + y) * 2); g.stroke(); }
+  g.strokeStyle = "rgba(90,60,30,0.25)"; g.setLineDash([4, 6]); g.beginPath(); g.arc(cx, cz, IN * k1, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+  // the island, block by block (north = -z is up)
+  for (let z = -d.half; z < d.half; z++) for (let x = -d.half; x < d.half; x++) {
+    if (Math.hypot(x, z) > IN) continue;
+    const c = d.typeAt(x, z); if (!c) continue;
+    const top = c.h; // shade by height
+    g.fillStyle = COL3[c.t] || "#ecd08c";
+    const [px, pz] = map(x - 0.5, z - 0.5);
+    g.fillRect(Math.floor(px), Math.floor(pz), Math.ceil(k1) + 1, Math.ceil(k1) + 1);
+    if (c.p) { g.strokeStyle = "rgba(60,30,10,0.55)"; g.lineWidth = 1; g.strokeRect(Math.floor(px) + 0.5, Math.floor(pz) + 0.5, Math.ceil(k1) - 1, Math.ceil(k1) - 1); }
+    void top;
+  }
+  // the lagoon label, the pool, the summit
+  const lab = (txt, x, z, col = "#5a3a1f", font = "600 italic 12px Georgia, serif") => { g.fillStyle = col; g.font = font; g.textAlign = "center"; g.fillText(txt, x, z); };
+  { const [x, z] = map(d.lagoon.x + 1, d.lagoon.z); lab(d.tr("mapLagoon"), x, z, "#2a6a8a"); }
+  { const [x, z] = map(d.pool.x, d.pool.z); g.fillStyle = "#4fb4d8"; g.beginPath(); g.arc(x, z, d.pool.r * k1, 0, Math.PI * 2); g.fill(); g.strokeStyle = "#2a6a8a"; g.lineWidth = 1.5; g.stroke(); lab(d.tr("mapPool"), x + 4, z - d.pool.r * k1 - 5, "#2a6a8a"); }
+  { const [x, z] = map(d.summit.x, d.summit.z); g.fillStyle = "#5a3a1f"; g.beginPath(); g.moveTo(x, z - 7); g.lineTo(x + 6, z + 4); g.lineTo(x - 6, z + 4); g.closePath(); g.fill(); lab(d.tr("mapHill"), x, z + 17); }
+  for (const f of d.fires) { const [x, z] = map(f.x, f.z); g.fillStyle = "#ff8a3a"; g.fillRect(x - 3, z - 3, 6, 6); }
+  if (d.bed) { const [x, z] = map(d.bed.x, d.bed.z); g.fillStyle = "#4f8fc8"; g.fillRect(x - 5, z - 4, 10, 8); g.strokeStyle = "#1f3a5a"; g.lineWidth = 1.5; g.strokeRect(x - 5, z - 4, 10, 8); lab(d.tr("mapBed"), x, z - 9, "#1f3a5a", "700 12px Georgia, serif"); }
+  if (d.antenna) { const [x, z] = map(d.antenna.x, d.antenna.z); g.strokeStyle = "#c0322e"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, z + 6); g.lineTo(x, z - 10); g.moveTo(x - 5, z - 6); g.lineTo(x + 5, z - 6); g.stroke(); for (let i = 1; i <= 3; i++) { g.beginPath(); g.arc(x, z - 10, i * 5 + ((d.t * 8) % 5), -2.4, -0.7); g.stroke(); } }
+  for (const b of d.bags) { const [x, z] = map(b.x, b.z); g.fillStyle = "#e8484f"; g.fillRect(x - 3, z - 9, 6, 4); g.fillStyle = "#cbbd98"; g.fillRect(x - 4, z - 4, 8, 7); lab(d.tr("mapBag"), x, z + 14, "#7a2a1a"); }
+  // the survivors: a red mark, a name and the distance, with a dashed line from the island
+  for (const s of d.survivors) {
+    const [x, z] = map(s.x, s.z), [ex, ez] = map((s.x / Math.hypot(s.x, s.z)) * IN, (s.z / Math.hypot(s.x, s.z)) * IN);
+    g.strokeStyle = "rgba(192,50,46,0.6)"; g.setLineDash([5, 5]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(ex, ez); g.lineTo(x, z); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#e8c77e"; g.beginPath(); g.ellipse(x, z, 13, 8, 0.3, 0, Math.PI * 2); g.fill(); g.fillStyle = "#6da84a"; g.fillRect(x - 3, z - 5, 6, 6);
+    const pulse = 1 + 0.2 * Math.sin(d.t * 4);
+    g.strokeStyle = "#c0322e"; g.lineWidth = 3; g.beginPath(); g.arc(x, z, 14 * pulse, 0, Math.PI * 2); g.stroke();
+    lab(s.name, x, z - 20, "#7a2a1a", "800 13px Georgia, serif");
+    lab(`${Math.round(Math.hypot(s.x, s.z) / 10) * 10} m`, x, z + 26, "#5a3a1f", "600 11px system-ui");
+  }
+  // you
+  const [px, pz] = map(d.pos.x, d.pos.z);
+  g.save(); g.translate(px, pz); g.rotate(-d.pos.yaw);
+  const pulse = 1 + 0.15 * Math.sin(d.t * 5); g.scale(pulse, pulse);
+  g.fillStyle = "#e8484f"; g.strokeStyle = "#5a1010"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+  lab(d.tr("mapYou"), px, pz + 22, "#5a1010", "700 12px system-ui");
+  // compass rose
+  const rx = W - 52, rz = 58;
+  g.strokeStyle = "#5a3a1f"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(rx, rz - 24); g.lineTo(rx + 6, rz); g.lineTo(rx, rz + 24); g.lineTo(rx - 6, rz); g.closePath(); g.stroke();
+  g.beginPath(); g.moveTo(rx, rz - 24); g.lineTo(rx + 6, rz); g.lineTo(rx - 6, rz); g.closePath(); g.fillStyle = "#c0322e"; g.fill();
+  lab(d.tr("cN"), rx, rz - 29, "#5a3a1f", "800 13px Georgia, serif");
+  g.restore();
+  g.fillStyle = "#3b2a12"; g.font = "800 italic 18px Georgia, serif"; g.textAlign = "left"; g.fillText(d.tr("mapTitle3"), 30, 40);
+  if (!d.survivors.length) { g.fillStyle = "#7a5a35"; g.font = "600 italic 12px Georgia, serif"; g.fillText(d.tr("mapNoSignal"), 30, 58); }
+}

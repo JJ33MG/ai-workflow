@@ -1,4 +1,4 @@
-// Store screenshots of chapters 1 and 2 from the player's view (1280x720 at 2x). Serve build/ first:
+// Store screenshots of chapters 1, 2 and 3 from the player's view (1280x720 at 2x). Serve build/ first:
 //   python3 -m http.server 8766 --directory build
 // Usage: node tools/shots.mjs [outDir] [only]   (only = a shot number to render just that one)
 import { chromium } from "./pw.mjs";
@@ -169,6 +169,108 @@ if (want(10)) {
   for (let i = 0; i < 6; i++) await adv(0.5);
   await ev(() => { window.__p3d.quiet(); window.__p3d.hideItemName(); });
   await shot("screenshot_10_island.png");
+}
+
+
+// ---------- chapter 3: the island ----------
+// a lived-in camp: a wood-floored hut with cobble walls, a doorway and a window, a thatch roof; bed and chest inside;
+// campfire, workbench, torches, three planters out front; the dog
+async function setup3(phase, opts = {}) {
+  await ev(([phase, opts]) => {
+    const a = window.__p3d;
+    a.ch3Game(false); a.forceLock(true); a.quiet(); a.G.rain.next = 1e9; a.rain(false); a.shark.biteT = 1e9;
+    a.setPhase(phase);
+    if (opts.camp !== false) {
+      const set = (x, y, z, t) => a.setCellAt(x, y, z, t);
+      for (const q of a.PROPS) if (q.kind === "palm" && q.x >= -6 && q.x <= 3 && q.z >= 6 && q.z <= 14) a.ch3.gone[q.id] = a.G.time; // the palms where the hut stands were felled for it
+      a.refreshProps();
+      // floor (y = 1) for x -4..1, z 8..12
+      for (let x = -4; x <= 1; x++) for (let z = 8; z <= 12; z++) set(x, 1, z, "wood");
+      a.addLandObj("bed", -3, 9); a.addLandObj("chest", 0, 9); a.ch3.spawn = { x: -3, z: 9, y: 1.74 };
+      a.addLandObj("campfire", -1, 15); a.addLandObj("workbench", 2, 14); a.addLandObj("torch", -3, 13); a.addLandObj("torch", 0, 13);
+      const pl = [[4, 11, "potato", 1], [5, 11, "banana", 0.6], [6, 11, "coconut", 0.3]];
+      for (const [x, z, crop, g] of pl) { const o = a.addLandObj("planter", x, z); o.data = { crop, g, wetUntil: a.G.time + 300 }; }
+
+      for (let y = 2; y <= 3; y++) for (let x = -4; x <= 1; x++) for (let z = 8; z <= 12; z++) {
+        const edge = x === -4 || x === 1 || z === 8 || z === 12;
+        if (!edge) continue;
+        if (z === 12 && (x === -2 || x === -1)) continue; // the doorway
+        if (y === 3 && x === -4 && z === 10) continue; // a window
+        if (y === 3 && z === 12 && x === 0) continue;
+        set(x, y, z, (x === -4 || x === 1) && (z === 8 || z === 12) ? "wood" : "stone");
+      }
+      for (let x = -5; x <= 2; x++) for (let z = 7; z <= 13; z++) set(x, 4, z, "thatch");
+      for (let x = -4; x <= 1; x++) for (let z = 8; z <= 12; z++) set(x, 5, z, "thatch");
+      for (let x = -3; x <= 0; x++) for (let z = 9; z <= 11; z++) set(x, 6, z, "thatch");
+      a.G.count.placed = 140;
+    }
+    a.give({ axe: 1, bow: 1, arrow: 8, pickaxe: 1, torch: 2, plank: 12, stone: 9, thatch: 6, cupWater: 1, seedBanana: 1, banana: 2, cookedMeat: 1 });
+    Object.assign(a.G.goals, opts.goals || {});
+  }, [phase, opts]);
+  await adv(1.2);
+  await ev(() => { window.__p3d.hideItemName(); window.__p3d.quiet(); window.__p3d.hints(false); });
+}
+const place = (x, z, yaw, pitch, dy = 0.02) => ev(([x, z, yaw, pitch, dy]) => { const a = window.__p3d; a.P.pos.set(x, a.topAt(x, z) + dy, z); a.P.vel.set(0, 0, 0); a.look(yaw, pitch); }, [x, z, yaw, pitch, dy]);
+const yawTo = (fx, fz, tx, tz) => Math.atan2(-(tx - fx), -(tz - fz));
+
+// 11 the camp with the shelter at golden hour: hut, fire, torches, the dog by the fire
+if (want(11)) {
+  await setup3(3.58);
+  await ev(() => { const a = window.__p3d; a.ch3.pet.x = -0.2; a.ch3.pet.z = 15.6; a.select("axe"); });
+  await place(5.2, 17.2, yawTo(5.2, 17.2, -1.2, 11.5) , -0.06);
+  for (let i = 0; i < 4; i++) await adv(0.5);
+  await ev(() => { const a = window.__p3d; a.ch3.pet.x = -0.1; a.ch3.pet.z = 15.7; a.PET.digNext = 999; a.quiet(); a.hideItemName(); });
+  await adv(0.3);
+  await shot("screenshot_11_camp.png");
+}
+
+// 12 the farm: planters with potatoes (ripe), a banana plant and a young coconut palm; watering with the cup
+if (want(12)) {
+  await setup3(3.3);
+  await ev(() => { const a = window.__p3d; a.select("cupWater"); });
+  await place(5.2, 13.6, yawTo(5.2, 13.6, 5, 11), -0.5);
+  for (let i = 0; i < 3; i++) await adv(0.5);
+  await ev(() => { window.__p3d.quiet(); window.__p3d.hideItemName(); window.__p3d.hints(true); });
+  await adv(0.1);
+  await shot("screenshot_12_farm.png");
+}
+
+// 13 bow hunting: a boar in the bushes on the slope, the bow at full draw, the dog growling beside you
+if (want(13)) {
+  await setup3(3.4, { camp: false });
+  await ev(() => { const a = window.__p3d; const b = a.boars[0]; b.x = -4; b.z = 7.6; b.y = a.topAt(b.x, b.z); b.state = "test"; b.yaw = 2.0; b.home = { x: b.x, z: b.z }; a.boars[1].x = 40; a.boars[2].x = 40; a.select("bow"); });
+  await place(2.2, 12.6, yawTo(2.2, 12.6, -4, 7.6), -0.08);
+  await ev(() => { const a = window.__p3d; a.ch3.pet.x = 1.2; a.ch3.pet.z = 11.2; a.ch3.pet.y = a.topAt(1.2, 11.2); });
+  await p.keyboard.down("KeyF");
+  for (let i = 0; i < 4; i++) await adv(0.3);
+  await ev(() => { const a = window.__p3d; const b = a.boars[0]; a.look(Math.atan2(-(b.x - a.P.pos.x), -(b.z - a.P.pos.z)) + 0.04, Math.atan2(b.y + 0.9 - (a.P.pos.y + 1.62), Math.hypot(b.x - a.P.pos.x, b.z - a.P.pos.z))); a.quiet(); a.hideItemName(); });
+  await adv(0.1);
+  await shot("screenshot_13_bow.png");
+  await p.keyboard.up("KeyF"); await adv(0.1);
+}
+
+// 14 the antenna on the hilltop at sunset, the survivors' signal smoke on the horizon
+if (want(14)) {
+  await setup3(3.645, { goals: { shelter: true, water: true, bow: true, crop: true } });
+  await ev(() => { const a = window.__p3d; const S = a.SUMMIT; a.addLandObj("antenna", S.x, S.z); a.ch3.revealed = true; a.G.goals.antenna = true; a.select("hook"); });
+  await ev(() => { const a = window.__p3d; a.ch3.revealed = true; });
+  await ev(() => { const a = window.__p3d; a.checkGoals(); });
+  const S = await ev(() => window.__p3d.SUMMIT);
+  await place(S.x + 7, S.z + 2.5, yawTo(S.x + 7, S.z + 2.5, -190, -45) - 0.12, 0.1);
+  for (let i = 0; i < 4; i++) await adv(0.5);
+  await ev(() => { window.__p3d.quiet(); window.__p3d.hideItemName(); });
+  await shot("screenshot_14_antenna.png");
+}
+
+// 15 the island map: your camp, the pool, the antenna, and the three survivors' islets
+if (want(15)) {
+  await setup3(3.4, { goals: { shelter: true, water: true, bow: true } });
+  await ev(() => { const a = window.__p3d; a.addLandObj("antenna", a.SUMMIT.x, a.SUMMIT.z); a.ch3.revealed = true; a.G.goals.antenna = true; a.P.pos.set(2, a.topAt(2, 15) + 0.02, 15); a.look(0.3, -0.1); });
+  await adv(0.5);
+  await ev(() => { const a = window.__p3d; a.quiet(); a.map(true); });
+  await adv(0.3);
+  await shot("screenshot_15_map.png");
+  await ev(() => window.__p3d.map(false));
 }
 
 errors.splice(0, errors.length, ...errors.filter((e) => !/GPU stall due to ReadPixels/.test(e)));

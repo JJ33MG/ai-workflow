@@ -163,6 +163,15 @@
   body.ch2 #compass{display:block}
   body.ch2 #windbox{display:flex}
   body.ch2 #radio{top:66px}
+  /* chapter 3: a longer hotbar (smaller slots, the materials above it), the craft list scrolls, the sleep fade */
+  body.ch3 #hotwrap{flex-direction:column-reverse;align-items:center;gap:5px}
+  body.ch3 #hotbar{flex-wrap:wrap;justify-content:center;max-width:96vw}
+  body.ch3 .slot{width:46px;height:46px}
+  body.ch3 .slot img{width:30px;height:30px}
+  body.ch3 #itemname{bottom:128px}
+  #panel .rows{max-height:min(62vh,560px);overflow-y:auto;scrollbar-width:thin}
+  #fade{inset:0;z-index:5;background:#05080c;opacity:0;transition:opacity 1.1s;pointer-events:none}
+  #fade.on{opacity:1}
   #compass{left:50%;top:12px;width:min(380px,56vw);height:38px;margin-left:calc(min(380px,56vw) / -2);overflow:hidden;border-radius:9px;background:rgba(18,32,40,.42);backdrop-filter:blur(3px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
   #compass:after{content:"";position:absolute;left:50%;top:0;width:2px;height:9px;margin-left:-1px;background:#ffd37a}
   #compass .strip span{position:absolute;left:0;top:0;width:0;height:100%;display:flex;align-items:center;justify-content:center;transition:opacity .15s}
@@ -233,6 +242,7 @@
 <div class="hud" id="itemname"></div>
 <div class="hud" id="hotwrap"><div id="hotbar"></div><div id="bag"></div></div>
 <div class="hud" id="panel"></div>
+<div class="hud" id="fade"></div>
 <div class="hud" id="death"><span id="deathTxt"></span></div>
 <div id="card"><div class="inner"></div></div>
 <div id="intro"><div class="lines"></div><div id="introSkip"></div></div>

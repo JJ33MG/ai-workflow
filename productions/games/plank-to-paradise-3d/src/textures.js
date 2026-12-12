@@ -398,6 +398,59 @@ export const CANVAS = {
     x = 13; y = 10;
     for (let i = 0; i < 7; i++) { px(x, y, col); x--; y += r() < 0.4 ? 1 : 0; }
   }),
+  // chapter 3 building blocks: cobblestone, palm-leaf thatch, clay
+  cobble: draw(311, (px, r) => {
+    const S = PAL.stone;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      // stones of about 5x4 pixels in offset rows, darker mortar lines between them
+      const row = Math.floor(y / 4), off = row % 2 ? 3 : 0;
+      const mortar = y % 4 === 3 || (x + off) % 6 === 5;
+      px(x, y, mortar ? (n < 0.5 ? "#6a6862" : "#5c5a55") : n < 0.2 ? S[2] : n < 0.75 ? S[1] : S[0]);
+    }
+  }),
+  thatch: draw(313, (px, r) => {
+    const T = ["#e8d27a", "#d4b95e", "#b99b45", "#8f7533", "#9ab55a"];
+    for (let x = 0; x < 16; x++) {
+      const shift = Math.floor(r() * 3);
+      for (let y = 0; y < 16; y++) {
+        const n = r();
+        let c = (y + shift) % 5 === 0 ? T[3] : n < 0.3 ? T[2] : n < 0.8 ? T[1] : T[0];
+        if (n > 0.95) c = T[4];
+        if ((y + shift) % 5 === 4 && n < 0.5) c = T[2];
+        px(x, y, c);
+      }
+    }
+  }),
+  clay: draw(317, (px, r) => {
+    const C = ["#c98a63", "#b5764f", "#9e6242", "#d79c76"];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      px(x, y, n < 0.15 ? C[2] : n < 0.6 ? C[1] : n < 0.92 ? C[0] : C[3]);
+    }
+    for (let i = 0; i < 4; i++) { const y = Math.floor(r() * 16), x = Math.floor(r() * 12); for (let k = 0; k < 4; k++) px(x + k, y, "#a86a48"); }
+  }),
+  banana: draw(321, (px, r) => {
+    const Y = ["#ffe066", "#f5cf3c", "#d9b02a", "#8a6a1c"];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = r(); px(x, y, y < 2 ? Y[3] : n < 0.2 ? Y[2] : n < 0.8 ? Y[1] : Y[0]); }
+  }),
+  meat: draw(323, (px, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = r(); px(x, y, (x + y) % 7 === 0 ? "#f4d6c8" : n < 0.3 ? "#c4505a" : n < 0.85 ? "#d8646c" : "#e88a8a"); }
+  }),
+  cookedMeat: draw(325, (px, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = r(); px(x, y, (x * 3 + y) % 9 === 0 ? "#4a2814" : n < 0.3 ? "#7a4422" : n < 0.85 ? "#955a2e" : "#b8763e"); }
+  }),
+  boar: draw(327, (px, r) => {
+    const B = ["#6e4c35", "#5a3d2a", "#4a3122", "#85603f"];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = r(); px(x, y, (x + y * 2) % 5 === 0 ? B[2] : n < 0.3 ? B[1] : n < 0.88 ? B[0] : B[3]); }
+  }),
+  crab: draw(329, (px, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = r(); px(x, y, n < 0.25 ? "#c8402e" : n < 0.85 ? "#e0553a" : "#f07a52"); }
+  }),
+  soil: draw(319, (px, r) => {
+    const D = ["#5e3f27", "#4d331f", "#6f4b2f", "#3c2817"];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = r(); px(x, y, n < 0.2 ? D[3] : n < 0.6 ? D[1] : n < 0.92 ? D[0] : D[2]); }
+  }),
   // Foam mask: white pixel clusters, sampled in world space by the water shader.
   foam: draw(127, (px, r, g) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, 16, 16);

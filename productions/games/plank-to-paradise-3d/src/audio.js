@@ -102,6 +102,41 @@ function glide(t, f0, f1, f2, dur, peak, type = "triangle", cut = 1800) { // a p
   o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + dur + 0.1);
 }
 export const sfx = {
+  // chapter 3
+  chop() { // an axe biting into wood
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    burst(t, 0.12, 0.3, "bandpass", 1100, 2.5); burst(t + 0.01, 0.2, 0.15, "lowpass", 380);
+  },
+  mine() { // stone on stone
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    burst(t, 0.08, 0.28, "highpass", 2600, 1.2); tone(1350 + Math.random() * 200, t, 0.08, 0.05, "triangle", 3000);
+  },
+  dig() { if (!ctx) return; const t = ctx.currentTime; burst(t, 0.22, 0.2, "lowpass", 650, 1); burst(t + 0.05, 0.12, 0.08, "bandpass", 1600, 1); },
+  rustle() { if (!ctx) return; const t = ctx.currentTime; for (let i = 0; i < 3; i++) burst(t + i * 0.05, 0.12, 0.09, "bandpass", 2600 + i * 400, 0.8); },
+  fall() { // a palm crashing down
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.creak(); burst(t + 0.5, 0.9, 0.3, "lowpass", 220); burst(t + 0.5, 0.5, 0.18, "bandpass", 1800, 0.7);
+  },
+  bowDraw() { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(90, t); o.frequency.linearRampToValueAtTime(140, t + 0.5); const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1200; bp.Q.value = 5; env(g, t, 0.05, 0.035, 0.5); o.connect(bp).connect(g).connect(master); o.start(t); o.stop(t + 0.6); },
+  bowShot() { if (!ctx) return; const t = ctx.currentTime; glide(t, 180, 120, 90, 0.12, 0.12, "triangle", 900); this.whoosh(0.7); },
+  thud() { if (!ctx) return; const t = ctx.currentTime; burst(t, 0.08, 0.22, "bandpass", 500, 2); tone(140, t, 0.08, 0.08, "sine", 600); },
+  grunt() { // a boar
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 2; i++) { glide(t + i * 0.18, 140, 170, 95, 0.16, 0.14, "sawtooth", 700); burst(t + i * 0.18, 0.12, 0.08, "lowpass", 500); }
+  },
+  squeal() { if (!ctx) return; glide(ctx.currentTime, 700, 1200, 500, 0.45, 0.1, "sawtooth", 2200); },
+  pinch() { if (!ctx) return; const t = ctx.currentTime; burst(t, 0.04, 0.2, "highpass", 3500, 1); burst(t + 0.07, 0.04, 0.16, "highpass", 3800, 1); },
+  gull() { // "kee-ow"
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    glide(t, 1300, 1700, 1100, 0.22, 0.035, "sawtooth", 2600); glide(t + 0.26, 1500, 1250, 900, 0.32, 0.03, "sawtooth", 2400);
+  },
+  growl() { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420; o.type = "sawtooth"; o.frequency.setValueAtTime(85, t); o.frequency.linearRampToValueAtTime(110, t + 0.7); env(g, t, 0.08, 0.12, 0.8); o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + 1); },
+  snore() { if (!ctx) return; const t = ctx.currentTime; burst(t, 0.6, 0.03, "lowpass", 300, 1); },
   bark(n = 2) { // a small dog: short "wuf" bursts (pitched saw through a lowpass + a puff of noise)
     if (!ctx) return;
     const t = ctx.currentTime;

@@ -1,8 +1,9 @@
-// Plank to Paradise — chapter 1 "On the raft" and chapter 2 "Sailing" (first person, blocky voxel style).
+// Plank to Paradise — chapter 1 "On the raft", chapter 2 "Sailing" and chapter 3 "The island" (first person, blocky voxel style).
 // Story: the plane went down, you wake on one plank, a radio speaks of survivors. Chapter 1: survive two days on a
 // growing raft with a shark circling, hunger and thirst, then a crate with a sail and a map fragment ends the chapter.
 // Chapter 2: build a sail and a rudder, steer across the sea (wreckage, a sandbank, a dog or cat on a door, a storm)
-// until the raft touches the island's beach.
+// until the raft touches the island's beach. Chapter 3: live on the island — gather, craft, build a camp, farm,
+// hunt, and raise an antenna on the hill so the radio finds the other survivors.
 // The raft is the frame of reference: raft blocks, objects, the player on the raft, the shark and the fish use
 // raft-local coordinates. `F` (frame) says where the raft is in the world; world things are drawn through it.
 import * as THREE from "three";
@@ -12,25 +13,29 @@ import { startAudio, sfx, setRain, setWind } from "./audio.js";
 import { Shark } from "./shark.js";
 import { makeFish, makeSpear, makeKnife, makeCup, makeBottle, makeScrap, makeCampfire, animateCampfire, makeCatcher, setCatcherLevel, makeChest, makeTail,
   makeSail, setSailShape, makeRudder, makeDoor, makePet, animatePet, makeSandbank, sandbankTop, COCONUT_SPOTS, makeWing, makeWreckCrate, makeCoconut, makeNails, makeRod, makeClothRoll } from "./props.js";
-import { makeIsland, ISLE_HALF, islandLandAt, groundTop } from "./island.js";
-import { drawMap } from "./map.js";
+import { makeIsland, ISLE_HALF, islandLandAt, groundTop, landMats, cellAt, topAt, floorAt, setCell, MAXY, resetCells, rebuildProps, cellEdits, applyEdits,
+  PROPS, PROP_INFO, POOL, LAGOON, SUMMIT, CAMP, LANDING, CLIFF, bedTop, animateWater } from "./island.js";
+import { makeAxe, makePickaxe, makeBow, setBowDraw, makeArrow, makeTorch, animateTorch, makeWorkbench, makeBed, makePlanter, setCrop, makeAntenna, makeBag,
+  makeBlockItem, makeBanana, makePotato, makeMeat, makeSeed, makeCrab, animateCrab, makeBoar, animateBoar, makeGull, animateGull, makeIslet } from "./props3.js";
+import { drawMap, drawIslandMap } from "./map.js";
 import { iconURL, ICONS } from "./icons.js";
 import { tr, raw, fillKeys, getLang, setLang, applyStatic } from "./i18n.js";
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has("debug");
 const MANUAL = params.has("manual");
-const CH2_START = params.get("chapter") === "2"; // start a prepared chapter 2 (tests, screenshots, a quick look) // recordings: the page only advances when told to (fixed frame rate)
+const CH2_START = params.get("chapter") === "2";
+const CH3_START = params.get("chapter") === "3"; // a prepared chapter 3; // start a prepared chapter 2 (tests, screenshots, a quick look) // recordings: the page only advances when told to (fixed frame rate)
 const SAVE_KEY = DEBUG ? "ptp3d.save.debug" : "ptp3d.save.v2";
 const LEGACY_KEY = "ptp3d.save.v1"; // chapter-1 saves (format version 1) are migrated on load
-const SAVE_V = 2;
+const SAVE_V = 3;
 
 // ---------- tuning ----------
 const DAY = 360;              // seconds per in-game day
 const START_PHASE = 0.06;     // the game starts in the morning of day 1
 const SURVIVE_PHASE = 1.6;    // sunset of day 2 (phases counted from the first sunrise)
 const FOOD_RATE = 100 / 430, WATER_RATE = 100 / 310;
-const COOK_T = { fish: 8, cup: 10 };
+const COOK_T = { fish: 8, cup: 10, meat: 10, potato: 9 };
 const LOST_LIFE = 180;        // the barrel with your things floats for 3 minutes
 // chapter 2
 const CH2_PHASE = 2.04;       // chapter 2 starts at dawn of day 3
@@ -79,7 +84,9 @@ const _white = new THREE.Color(0xffffff);
 
 // ---------- game state ----------
 const INV0 = { hook: 1, plank: 0, leaf: 0, rope: 0, scrap: 0, spear: 0, knife: 0, campfire: 0, catcher: 0, chest: 0, fish: 0, cooked: 0, cup: 0, cupWater: 0, bottle: 0,
-  sail: 0, rudder: 0, nails: 0, coconut: 0, cloth: 0 };
+  sail: 0, rudder: 0, nails: 0, coconut: 0, cloth: 0,
+  axe: 0, pickaxe: 0, bow: 0, arrow: 0, torch: 0, stone: 0, sand: 0, thatch: 0, clay: 0, workbench: 0, bed: 0, planter: 0, antenna: 0,
+  seedCoco: 0, seedBanana: 0, seedPotato: 0, banana: 0, potato: 0, bakedPotato: 0, meat: 0, cookedMeat: 0 };
 function freshCh2() {
   return {
     frame: { x: 0, z: 0, h: 0 }, v: 0, omega: 0, level: 0, sailT: 0, dist: 0, trail: [], started: G.time,
@@ -91,9 +98,10 @@ function freshState() {
   return {
     v: SAVE_V, chapter: 1,
     time: 0, stats: { hp: 100, food: 85, water: 78 }, inv: { ...INV0 },
-    flags: {}, goals: { raft: false, spear: false, scared: false, cooked: false, survive: false, sail: false, rudder: false, pet: false, storm: false, island: false },
+    flags: {}, goals: { raft: false, spear: false, scared: false, cooked: false, survive: false, sail: false, rudder: false, pet: false, storm: false, island: false,
+      shelter: false, water: false, bow: false, crop: false, antenna: false },
     count: { fish: 0, scared: 0, deaths: 0, cooked: 0, caught: 0, crafted: 0, barks: 0 },
-    rain: { k: 0, until: -1, next: 105 }, ch2: null,
+    rain: { k: 0, until: -1, next: 105 }, ch2: null, ch3: null,
   };
 }
 let G = freshState();
@@ -209,6 +217,8 @@ function grillMesh(o, i) {
   if (!g) return;
   const done = g.t >= COOK_T[g.kind];
   if (g.kind === "fish") { const f = makeFish(done, 0.8), w = new THREE.Group(); f.rotation.x = Math.PI / 2; w.rotation.y = Math.PI / 2; w.position.y = 0.02; w.add(f); s.add(w); }
+  else if (g.kind === "meat") { const m = makeMeat(done); m.scale.setScalar(1.3); m.position.y = 0.04; s.add(m); }
+  else if (g.kind === "potato") { const m = makePotato(done); m.position.y = 0.05; s.add(m); }
   else { const c = makeCup(true); c.position.y = 0.06; s.add(c); }
   s.userData.done = done;
 }
@@ -288,15 +298,30 @@ function heldModel(id) {
     case "rudder": g = sc(makeRudder(), 0.16); g.position.set(0, 0.0, -0.08); g.rotation.y = 0.6; break;
     case "nails": g = makeNails(); g.position.set(0, 0.07, -0.05); g.rotation.set(0.3, 0.4, 0); break;
     case "coconut": g = makeCoconut(); g.position.set(0, 0.07, -0.05); g.rotation.y = 0.4; break;
+    case "axe": g = makeAxe(); g.position.set(0, 0.04, -0.02); g.rotation.set(0.5, 0, 0); g.scale.setScalar(0.75); break;
+    case "pickaxe": g = makePickaxe(); g.position.set(0, 0.04, -0.02); g.rotation.set(0.5, 0, 0); g.scale.setScalar(0.72); break;
+    case "bow": g = makeBow(); g.position.set(-0.05, 0.06, -0.06); g.rotation.set(0, 0, 0.2); g.scale.setScalar(0.62); break;
+    case "torch": g = makeTorch(); g.position.set(0, -0.08, -0.06); g.rotation.set(-0.25, 0, 0); g.scale.setScalar(0.42); break;
+    case "stone": g = makeBlockItem("rock"); g.position.set(0, 0.05, -0.04); g.rotation.set(0.2, 0.6, 0); g.scale.set(0.9, 0.7, 0.8); break;
+    case "sand": case "thatch": case "clay": g = makeBlockItem(id); g.position.set(0, 0.05, -0.04); g.rotation.set(0.2, 0.6, 0); break;
+    case "workbench": g = sc(makeWorkbench(), 0.13); g.position.set(0, -0.02, -0.05); g.rotation.y = 0.5; break;
+    case "bed": g = sc(makeBed(), 0.16); g.position.set(0, 0.02, -0.05); g.rotation.y = 0.5; break;
+    case "planter": g = sc(makePlanter(), 0.15); g.position.set(0, 0.0, -0.05); g.rotation.y = 0.5; break;
+    case "antenna": g = sc(makeAntenna(), 0.045); g.position.set(0, -0.06, -0.05); break;
+    case "banana": g = makeBanana(); g.position.set(0, 0.07, -0.05); g.rotation.set(0.3, 0.4, 0.3); break;
+    case "potato": case "bakedPotato": g = makePotato(id === "bakedPotato"); g.position.set(0, 0.07, -0.05); break;
+    case "meat": case "cookedMeat": g = makeMeat(id === "cookedMeat"); g.position.set(0, 0.07, -0.05); g.rotation.y = 0.6; break;
+    case "seedCoco": case "seedBanana": case "seedPotato": g = makeSeed(id); g.position.set(0, 0.07, -0.05); break;
     default: g = new THREE.Group();
   }
   return (heldModels[id] = g);
 }
 
 // ---------- items, hotbar ----------
-const HOTBAR = ["hook", "spear", "knife", "plank", "campfire", "catcher", "chest", "sail", "rudder", "nails", "fish", "cooked", "coconut", "cup", "cupWater", "bottle"];
-const MATERIALS = ["leaf", "rope", "scrap", "cloth"];
-const mats = () => (G.chapter === 2 ? MATERIALS : MATERIALS.slice(0, 3));
+const HOTBAR = ["hook", "spear", "knife", "axe", "pickaxe", "bow", "torch", "plank", "stone", "sand", "thatch", "campfire", "workbench", "chest", "bed", "planter", "catcher", "antenna",
+  "sail", "rudder", "nails", "seedCoco", "seedBanana", "seedPotato", "fish", "cooked", "meat", "cookedMeat", "potato", "bakedPotato", "banana", "coconut", "cup", "cupWater", "bottle"];
+const MATERIALS = ["leaf", "rope", "scrap", "cloth", "clay", "arrow"];
+const mats = () => (G.chapter === 3 ? MATERIALS : G.chapter === 2 ? MATERIALS.slice(0, 4) : MATERIALS.slice(0, 3));
 let sel = "hook";
 const owned = () => HOTBAR.filter((k) => k === "hook" || inv[k] > 0);
 const name = (k) => tr("it_" + (k === "hook" && G.flags.rod ? "rod" : k));
@@ -305,6 +330,7 @@ const rod = makeRod(); rod.rotation.x = 0.55; rod.position.set(0, 0.02, 0);
 const rodTip = new THREE.Object3D(); rodTip.position.set(0, 0.02, -0.85); rod.add(rodTip);
 function setHeld() {
   held.clear();
+  if (sel === "bow" && heldModels.bow) setBowDraw(heldModels.bow, 0, inv.arrow > 0);
   if (sel === "hook") {
     held.add(coil);
     if (G.flags.rod) held.add(rod);
@@ -430,13 +456,15 @@ for (let i = 0; i < 4; i++) {
   const ripple = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 4).rotateX(-Math.PI / 2).rotateY(Math.PI / 4), rippleMat.clone()); scene.add(ripple);
   fishes.push({ mesh, ripple, a: (i / 4) * Math.PI * 2 + Math.random(), r: 1.6 + Math.random() * 2.6, w: (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.3), jumpT: 3 + Math.random() * 8, jump: 0, away: 0, x: 0, z: 0, y: 0 });
 }
+const LAGOON_C = { x: LAGOON.x + 1, z: LAGOON.z, half: 0.3 };
 function updateFish(dt) {
+  const C = isCh3() ? LAGOON_C : raftCenter;
   for (const f of fishes) {
     if (f.away > 0) { f.away -= dt; f.mesh.visible = f.ripple.visible = false; continue; }
     f.mesh.visible = true; f.ripple.visible = false;
-    const R = raftCenter.half + f.r;
+    const R = C.half + f.r;
     f.a += (f.w * dt * 1.6) / R;
-    f.x = raftCenter.x + Math.cos(f.a) * R; f.z = raftCenter.z + Math.sin(f.a) * R;
+    f.x = C.x + Math.cos(f.a) * R; f.z = C.z + Math.sin(f.a) * R;
     const w = waveH(f.x, f.z, t);
     f.jumpT -= dt;
     if (f.jumpT <= 0 && f.jump <= 0) { f.jump = 1; splashAt(f.x, f.z, 5, 1.2); }
@@ -470,6 +498,7 @@ function pickBlock(from) {
   }
   return best;
 }
+const ISLE_C = { x: 0, z: 0, half: 27 }, noBlock = () => null;
 const sharkCtx = {
   t: 0, center: raftCenter, radius: 1, swimmer: null, pickBlock,
   blockAt: (x, z) => cells.has(key(x, z)),
@@ -544,9 +573,12 @@ function updateSmoke(dt) {
 function ensureIsland() {
   if (!island) {
     island = makeIsland();
-    island.position.set(ISLE_W.x, 0, ISLE_W.z); island.rotation.y = ISLE_YAW;
-    for (const m of island.children) { m.material.fog = false; m.material.emissive = new THREE.Color(0); m.material.needsUpdate = true; m.castShadow = false; m.receiveShadow = true; }
+  }
+  if (island.parent !== worldRoot) {
     worldRoot.add(island);
+    island.position.set(ISLE_W.x, 0, ISLE_W.z); island.rotation.y = ISLE_YAW;
+    for (const m of landMats()) { m.fog = false; m.needsUpdate = true; }
+    island.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   }
   island.visible = true;
   const u = ocean.material.uniforms;
@@ -554,11 +586,11 @@ function ensureIsland() {
 }
 // The island has its own distance haze: hidden far away, a pale silhouette that sharpens as you come closer.
 function updateIslandHaze() {
-  if (!island) return;
+  if (!island || isCh3()) return;
   // hidden by distance, and by fog (a storm or the night hides it sooner)
   const f = THREE.MathUtils.smoothstep(islandDist() - 30, 150, Math.max(380, Math.min(1060, look.fogFar * 2.1)));
   island.visible = f < 0.995;
-  for (const m of island.children) { m.material.color.setScalar(1 - f); m.material.emissive.copy(look.horizon).multiplyScalar(f * 0.97); }
+  for (const m of landMats()) { m.color.setScalar(1 - f); m.emissive.copy(look.horizon).multiplyScalar(f * 0.97); }
 }
 // ground height of land (sandbank, island) at a world spot, or null for water
 function landTopW(wx, wz) {
@@ -858,7 +890,7 @@ const HEARTS = [];
 for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false })); s.scale.setScalar(0.22); s.visible = false; raft.add(s); HEARTS.push({ s, age: 9 }); }
 function hearts(n = 3) {
   if (!PET.mesh) return;
-  for (let i = 0; i < n; i++) { const h = HEARTS.find((q) => q.age > 1.4); if (!h) return; h.age = -i * 0.18; h.s.position.set(PET.mesh.position.x + (Math.random() - 0.5) * 0.3, RAFT_TOP + 0.7, PET.mesh.position.z + (Math.random() - 0.5) * 0.3); }
+  for (let i = 0; i < n; i++) { const h = HEARTS.find((q) => q.age > 1.4); if (!h) return; h.age = -i * 0.18; h.s.position.set(PET.mesh.position.x + (Math.random() - 0.5) * 0.3, PET.mesh.parent === scene ? PET.mesh.position.y + 0.7 : RAFT_TOP + 0.7, PET.mesh.position.z + (Math.random() - 0.5) * 0.3); }
 }
 function chooseChoice(kind) {
   const pet = G.ch2.pet;
@@ -1232,23 +1264,25 @@ function renderStats() {
 // goals + tip line
 const GOALS = ["survive", "raft", "spear", "scared", "cooked"];
 const GOALS2 = ["sail", "rudder", "pet", "storm", "island"];
-const goalList = () => (G.chapter === 2 ? GOALS2 : GOALS);
+const goalList = () => (G.chapter === 3 ? GOALS3 : G.chapter === 2 ? GOALS2 : GOALS);
 function goalText(g) {
   if (g === "survive") return tr("gSurvive", { d: Math.min(2, dayNum()) });
   if (g === "raft") return tr("gRaft", { n: Math.min(9, cells.size) });
   if (g === "pet") return tr("g_pet", { x: petName() });
+  if (G.chapter === 3) return goalText3(g);
   if (g === "island") return G.goals.island || !G.ch2 ? tr("g_island") : tr("g_islandD", { d: Math.round(Math.max(0, islandDist() - 25) / 10) * 10 });
   return tr("g_" + g);
 }
 function renderGoals() {
   const ul = $("goal");
   ul.replaceChildren();
-  $("goalhead").textContent = G.chapter === 2 ? tr("goalsCh2") : G.flags.radio ? tr("goalsCh1") : tr("goalsStart");
+  $("goalhead").textContent = G.chapter === 3 ? tr("goalsCh3") : G.chapter === 2 ? tr("goalsCh2") : G.flags.radio ? tr("goalsCh1") : tr("goalsStart");
   if (!G.flags.radio) {
     const li = el("li", "", tr("gCrate")); ul.appendChild(li);
   } else for (const g of goalList()) { const li = el("li", G.goals[g] ? "done" : "", goalText(g)); ul.appendChild(li); }
-  fillKeys($("keys"), raw(G.chapter === 2 ? "keysHud2" : "keysHud"));
+  fillKeys($("keys"), raw(G.chapter === 3 ? "keysHud3" : G.chapter === 2 ? "keysHud2" : "keysHud"));
   document.body.classList.toggle("ch2", G.chapter === 2);
+  document.body.classList.toggle("ch3", G.chapter === 3);
   lastTip = null; updateTip();
 }
 let lastTip = null;
@@ -1277,6 +1311,7 @@ function tipText2() {
 }
 function tipText() {
   const f = G.flags, s = G.stats;
+  if (G.chapter === 3 && G.ch3) return tipText3();
   if (G.chapter === 2 && G.ch2) return tipText2();
   if (!f.radio) return raw("tipCrate");
   if (G.goals.survive && !G.flags.chapterDone) return f.sailOut ? raw("tipSail") : raw("tipFinish", { list: GOALS.filter((g) => !G.goals[g]).map((g) => raw("g_" + g + "_s")).join(", ") });
@@ -1296,14 +1331,14 @@ function tipText() {
 const objsOf = (type) => [...objs.values()].filter((o) => o.type === type);
 function goalDone(k) {
   if (G.goals[k]) return;
-  G.goals[k] = true; sfx.goal(); toast(tr("goalDone", { g: tr("g_" + k + "_s") }), 2.4); renderGoals();
+  G.goals[k] = true; sfx.goal(); toast(tr("goalDone", { g: tr((G.chapter === 3 ? "g3_" : "g_") + k + "_s") }), 2.4); renderGoals();
 }
 function checkGoals() {
   const g = G.goals;
   const before = { ...g };
   if (cells.size >= 9 && has3x3()) g.raft = true;
   if (phaseAbs() >= SURVIVE_PHASE) g.survive = true;
-  for (const k of goalList()) if (g[k] && !before[k]) { sfx.goal(); toast(tr("goalDone", { g: tr("g_" + k + "_s") }), 2.4); }
+  for (const k of goalList()) if (g[k] && !before[k]) { sfx.goal(); toast(tr("goalDone", { g: tr((G.chapter === 3 ? "g3_" : "g_") + k + "_s") }), 2.4); }
   renderGoals();
 }
 
@@ -1318,13 +1353,25 @@ const RECIPES = [
   { id: "chest", gives: { chest: 1 }, cost: { plank: 4, rope: 1 } },
   { id: "sail", gives: { sail: 1 }, cost: { cloth: 1, rope: 2, plank: 3 }, ch: 2, one: true },
   { id: "rudder", gives: { rudder: 1 }, cost: { plank: 3, rope: 1 }, ch: 2, one: true },
+  // chapter 3 (bench: needs a workbench close by)
+  { id: "axe", gives: { axe: 1 }, cost: { plank: 1, stone: 2, rope: 1 }, ch: 3 },
+  { id: "workbench", gives: { workbench: 1 }, cost: { plank: 4, stone: 2 }, ch: 3 },
+  { id: "thatch", gives: { thatch: 2 }, cost: { leaf: 3 }, ch: 3 },
+  { id: "torch", gives: { torch: 2 }, cost: { plank: 1, leaf: 1, rope: 1 }, ch: 3 },
+  { id: "bed", gives: { bed: 1 }, cost: { leaf: 6, rope: 2, plank: 2 }, ch: 3 },
+  { id: "pickaxe", gives: { pickaxe: 1 }, cost: { plank: 2, stone: 3, rope: 1 }, ch: 3, bench: true },
+  { id: "planter", gives: { planter: 1 }, cost: { plank: 3, clay: 2 }, ch: 3, bench: true },
+  { id: "bow", gives: { bow: 1 }, cost: { plank: 2, rope: 2 }, ch: 3, bench: true },
+  { id: "arrow", gives: { arrow: 4 }, cost: { plank: 1, stone: 1, leaf: 1 }, ch: 3, bench: true },
+  { id: "antenna", gives: { antenna: 1 }, cost: { scrap: 4, rope: 3, plank: 4 }, ch: 3, bench: true, one: true },
 ];
-const recipes = () => RECIPES.filter((r) => !r.ch || G.chapter >= r.ch);
-const haveOne = (id) => (inv[id] || 0) > 0 || !!objOf(id);
-const canCraft = (r) => Object.entries(r.cost).every(([k, n]) => (inv[k] || 0) >= n) && (!r.needs || inv[r.needs] > 0 || (r.needs === "knife" && inv.spear > 0)) && !(r.one && haveOne(r.id));
+const ORDER3 = ["rope", "knife", "spear", "axe", "workbench", "thatch", "campfire", "torch", "bed", "chest", "cup", "catcher", "pickaxe", "planter", "bow", "arrow", "antenna"];
+const recipes = () => (G.chapter === 3 ? ORDER3.map((id) => RECIPES.find((r) => r.id === id)) : RECIPES.filter((r) => !r.ch || r.ch === G.chapter || (r.ch === 2 && G.chapter === 2)));
+const haveOne = (id) => (inv[id] || 0) > 0 || !!objOf(id) || landObjsOf(id).length > 0;
+const canCraft = (r) => Object.entries(r.cost).every(([k, n]) => (inv[k] || 0) >= n) && (!r.needs || inv[r.needs] > 0 || (r.needs === "knife" && inv.spear > 0)) && !(r.one && haveOne(r.id)) && (!r.bench || (isCh3() && nearBench()));
 function craft(id) {
   const r = RECIPES.find((x) => x.id === id);
-  if (!r || !canCraft(r)) { sfx.denied(); flashPanel(); return false; }
+  if (!r || !canCraft(r)) { sfx.denied(); flashPanel(); if (r && r.bench && !nearBench() && Object.entries(r.cost).every(([k, n]) => (inv[k] || 0) >= n)) toast(tr("needBench"), 2.4); return false; }
   for (const [k, n] of Object.entries(r.cost)) inv[k] -= n;
   give(r.gives, true);
   sfx.craft(); G.count.crafted++;
@@ -1332,7 +1379,8 @@ function craft(id) {
   if (id === "spear") G.goals.spear = true;
   if (id === "sail") goalDone("sail");
   if (id === "rudder") goalDone("rudder");
-  if (!G.flags["made_" + id]) { G.flags["made_" + id] = true; if (["spear", "campfire", "catcher", "chest", "sail", "rudder"].includes(id)) selectItem(id); }
+  if (id === "bow" && isCh3()) { goalDone("bow"); say("diary", "dBow"); checkCh3End(); }
+  if (!G.flags["made_" + id]) { G.flags["made_" + id] = true; if (["spear", "campfire", "catcher", "chest", "sail", "rudder", "axe", "pickaxe", "bow", "workbench", "bed", "planter", "antenna", "torch"].includes(id)) selectItem(id); }
   checkGoals(); renderPanel(); saveSoon();
   return true;
 }
@@ -1365,6 +1413,7 @@ function renderPanel() {
       for (const [k, n] of Object.entries(r.cost)) { const c = el("span", (inv[k] || 0) >= n ? "have" : "lack"); c.append(img(k), document.createTextNode(`${inv[k] || 0}/${n}`)); cost.appendChild(c); }
       if (r.needs) { const c = el("span", inv[r.needs] || inv.spear ? "have" : "lack"); c.append(img(r.needs), document.createTextNode(tr("needs"))); cost.appendChild(c); }
       if (r.one && haveOne(r.id)) { const c = el("span", "have"); c.append(img(r.id), document.createTextNode("✓")); cost.appendChild(c); }
+      if (r.bench) { const ok = isCh3() && nearBench(); const c = el("span", ok ? "have" : "lack"); c.append(img("workbench"), document.createTextNode(ok ? "✓" : tr("needsBench"))); cost.appendChild(c); }
       const txt = el("div", "txt"); txt.append(el("b", "", name(r.id)), el("small", "", tr("d_" + r.id)));
       row.append(el("span", "num", String(i + 1)), img(r.id), txt, cost);
       row.addEventListener("click", () => { ui.row = i; craft(r.id); });
@@ -1372,6 +1421,7 @@ function renderPanel() {
     });
     const foot = el("div", "foot"); fillKeys(foot, raw("craftKeys"));
     p.replaceChildren(el("h2", "", tr("craftTitle")), list, foot);
+    list.querySelector(".sel")?.scrollIntoView?.({ block: "nearest" });
   } else {
     const rows = chestRows(), items = ui.chest.data.items;
     ui.row = Math.max(0, Math.min(rows.length - 1, ui.row));
@@ -1531,15 +1581,16 @@ function objAction(o, it) { // what a click does on this object with this item: 
   if (o.type === "campfire") {
     const g = o.data.grill;
     const done = g.findIndex((x) => x && x.t >= COOK_T[x.kind]);
-    if (done >= 0) return { label: raw(g[done].kind === "fish" ? "actTakeFish" : "actTakeCup"), run: () => takeFromGrill(o, done) };
+    if (done >= 0) return { label: raw(g[done].kind === "fish" ? "actTakeFish" : g[done].kind === "cup" ? "actTakeCup" : g[done].kind === "meat" ? "actTakeMeat" : "actTakePotato"), run: () => takeFromGrill(o, done) };
     const free = g.findIndex((x) => !x);
     const busy = g.find((x) => x);
     const prog = busy ? raw("actCooking", { p: Math.floor((100 * busy.t) / COOK_T[busy.kind]) }) : "";
     const plus = prog ? ` · ${prog}` : "";
     if (it === "fish" && free >= 0) return { label: raw("actGrill") + plus, run: () => putOnGrill(o, free, "fish") };
+    if ((it === "meat" || it === "potato") && free >= 0) return { label: raw(it === "meat" ? "actGrillMeat" : "actGrillPotato") + plus, run: () => putOnGrill(o, free, it) };
     if (it === "cup" && free >= 0) return { label: raw("actBoil") + plus, run: () => putOnGrill(o, free, "cup") };
     if (busy) return { label: prog, run: null };
-    return { label: raw("actFireIdle"), run: null };
+    return { label: raw(isCh3() ? "actFireIdle3" : "actFireIdle"), run: null };
   }
   if (o.type === "catcher") {
     if (o.data.water >= 1) return it === "cup" ? { label: raw("actFillCup"), run: () => { o.data.water -= 1; inv.cup--; inv.cupWater++; sfx.drink(); renderHotbar(); setHeld(); } }
@@ -1547,7 +1598,7 @@ function objAction(o, it) { // what a click does on this object with this item: 
     return { label: raw("actCatcherEmpty", { p: Math.floor(o.data.water * 100) }), run: null };
   }
   if (o.type === "chest") return { label: raw("actChest"), run: () => openPanel("chest", o) };
-  if (o.type === "rudder") return { label: raw("actSteer"), run: () => startSteer(o) };
+  if (o.type === "rudder") return isCh3() ? null : { label: raw("actSteer"), run: () => startSteer(o) };
   return null;
 }
 function putOnGrill(o, i, kind) {
@@ -1557,11 +1608,12 @@ function putOnGrill(o, i, kind) {
 function takeFromGrill(o, i) {
   const g = o.data.grill[i];
   o.data.grill[i] = null; grillMesh(o, i);
-  give(g.kind === "fish" ? { cooked: 1 } : { cupWater: 1 });
+  give({ [DONE_OF[g.kind]]: 1 });
   sfx.pop();
 }
 function primaryDown() {
   if (dead || !started) return;
+  if (isCh3()) { primary3(); return; }
   if (P_steer) { stopSteer(); return; }
   const o = aim.obj ? objAction(aim.obj, sel) : null;
   if (o && o.run && hook.state === "held") { o.run(); swing = 1; saveSoon(); return; }
@@ -1583,9 +1635,9 @@ function primaryDown() {
     case "cup": toast(tr("cupHint"), 2.2); sfx.denied(); break;
   }
 }
-function primaryUp() { if (hook.state === "charging") endCharge(true); }
+function primaryUp() { if (hook.state === "charging") endCharge(true); if (bow.drawing) releaseBow(); }
 function secondaryDown() {
-  btn.r = true;
+  btn.r = true; digHold.done = false; digHold.key = null; digHold.why = null;
   if (sel === "hook" && hook.state === "water") hook.reeling = true;
   removeHold.t = 0; removeHold.done = false; removeHold.cell = null;
 }
@@ -1596,9 +1648,11 @@ function eat(k) {
   const s = G.stats;
   if (k === "cooked") { s.food = Math.min(100, s.food + 38); s.water = Math.min(100, s.water + 4); toast(tr("ateCooked")); }
   else if (k === "coconut") { s.food = Math.min(100, s.food + 16); s.water = Math.min(100, s.water + 24); sfx.drink(); toast(tr("ateCoco")); }
+  else if (FOOD3[k]) { const [fd, wt, msgK] = FOOD3[k]; s.food = Math.min(100, s.food + fd); s.water = Math.max(0, Math.min(100, s.water + wt)); toast(tr(msgK), 2.2); if (k === "meat") G.stats.hp = Math.max(1, G.stats.hp - 3); }
   else { s.food = Math.min(100, s.food + 12); s.water = Math.max(0, s.water - 5); toast(tr("ateRaw"), 2.4); }
   renderHotbar(); setHeld(); renderStats();
 }
+const FOOD3 = { banana: [14, 5, "ateBanana"], potato: [9, 0, "atePotato"], bakedPotato: [28, 0, "ateBaked"], meat: [10, -4, "ateMeat"], cookedMeat: [42, 0, "ateCookedMeat"] };
 function drinkAmount(n) { G.stats.water = Math.min(100, G.stats.water + n); sfx.drink(); toast(tr("drank")); renderStats(); }
 function drink(k) {
   if (!(inv[k] > 0)) return;
@@ -1740,7 +1794,8 @@ function updateStats(dt) {
 }
 function die() {
   stopSteer(true);
-  dead = { t: 0, x: P.pos.x, z: P.pos.z };
+  dead = { t: 0, x: P.pos.x, z: P.pos.z, y: P.pos.y };
+  if (sleeping) { sleeping = null; $("fade").classList.remove("on"); }
   G.count.deaths++;
   endCharge(false); hook.reeling = false; if (ui.panel) closePanel();
   $("death").classList.add("show");
@@ -1748,6 +1803,7 @@ function die() {
   sfx.hurt();
 }
 function respawn() {
+  if (isCh3()) { respawn3(); return; }
   // everything you carried (not the hook) goes into a barrel near the raft
   const items = {};
   for (const [k, n] of Object.entries(inv)) if (k !== "hook" && n > 0) { items[k] = n; inv[k] = 0; }
@@ -1782,7 +1838,7 @@ function updateRain(dt) {
   r.k = rainK;
   setRain(Math.min(1.8, rainK));
   rainMesh.userData.update(dt, camera.position, rainK);
-  for (const o of objs.values()) if (o.type === "catcher") { if (rainK > 0.3) o.data.water = Math.min(4, o.data.water + (dt / 9) * rainK); setCatcherLevel(o.mesh, o.data.water / 4); }
+  for (const o of allObjs()) if (o.type === "catcher") { if (rainK > 0.3) o.data.water = Math.min(4, o.data.water + (dt / 9) * rainK); setCatcherLevel(o.mesh, o.data.water / 4); }
 }
 
 // ---------- chapter 2: rig, HUD (compass, wind, map, pet) ----------
@@ -1813,7 +1869,7 @@ function buildCompass() {
 }
 function updateHud2(dt) {
   const c2 = G.ch2;
-  setWind(c2 ? 0.2 + (c2.v / VMAX) * 0.6 + stormK * 1.7 : 0);
+  setWind(isCh3() ? 0.18 : c2 ? 0.2 + (c2.v / VMAX) * 0.6 + stormK * 1.7 : 0);
   if (!c2) return;
   if (!hud2.marks) buildCompass();
   // compass: bearings clockwise from north (-z); your view yaw in the world is P.yaw + Fr.h
@@ -1831,7 +1887,7 @@ function updateHud2(dt) {
   wa.classList.toggle("sailing", !!P_steer || c2.v > 0.3);
   // the pet's food bar
   const pb = $("bar_pet");
-  const on = c2.pet.state === "raft";
+  const on = c2.pet.state === "raft" || (c2.pet.state === "land" && isCh3());
   pb.style.display = on ? "" : "none";
   if (on) {
     if (pb.dataset.kind !== c2.pet.kind) { pb.dataset.kind = c2.pet.kind; pb.querySelector("img").src = iconURL(c2.pet.kind); }
@@ -1841,6 +1897,7 @@ function updateHud2(dt) {
   if (hud2.mapOpen) renderMap();
 }
 function renderMap() {
+  if (isCh3()) { renderMap3(); return; }
   const c2 = G.ch2, pois = [];
   for (const w of c2.wrecks) if (c2.seen["w" + w.kind]) pois.push({ kind: "wreck", x: w.x, z: w.z });
   if (c2.bank && c2.seen.bank) pois.push({ kind: "bank", x: c2.bank.x, z: c2.bank.z });
@@ -1848,7 +1905,7 @@ function renderMap() {
   drawMap($("mapc"), { tr, isle: { x: ISLE_W.x, z: ISLE_W.z, yaw: ISLE_YAW }, landAt: islandLandAt, half: ISLE_HALF, pos: { x: Fr.x, z: Fr.z, h: Fr.h }, trail: c2.trail, campL: CAMP_L, pois, t });
 }
 function toggleMap(on = !hud2.mapOpen) {
-  if (!G.ch2) return;
+  if (!G.ch2 && !G.ch3) return;
   hud2.mapOpen = on;
   $("mapbox").classList.toggle("open", on);
   if (on) { fillKeys($("mapbox").querySelector(".foot"), raw("mapClose")); renderMap(); }
@@ -1858,6 +1915,7 @@ function toggleMap(on = !hud2.mapOpen) {
 // ---------- story ----------
 function updateStory(dt) {
   const f = G.flags, ph = phaseAbs();
+  if (isCh3()) return;
   if (G.chapter === 2) {
     if (!f.night3 && ph >= 2.74) { f.night3 = true; say("diary", "dNight3"); }
     return;
@@ -1927,7 +1985,7 @@ function completeChapter2() {
   const teaser = el("div", "teaser"); teaser.append(el("b", "", tr("teaserHead2")), el("p", "", tr("teaserTxt2")));
   const go = el("button", "btn", tr("cardGo2")); go.id = "cardGo";
   const neu = el("button", "btn ghost", tr("newGame"));
-  go.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); });
+  go.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); startChapter3(true); });
   neu.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); newGame(true); });
   const btns = el("div", "btns"); btns.append(go, neu);
   showCard("ch2", [el("small", "", tr("cardKicker")), el("h1", "", tr("cardTitle2")), el("p", "lead", tr("cardLead2")), statList(stats), teaser, btns]);
@@ -1975,6 +2033,1199 @@ function startChapter2(withIntro) {
   const after = () => { say("diary", "dCh2Start"); say("radio", "rCh2"); say("diary", "dMapLook"); };
   if (withIntro) startIntro(["intro2_1", "intro2_2", "intro2_3"], after); else after();
   saveGame();
+}
+
+// =====================================================================================================
+// ---------- chapter 3: the island ----------
+// The frame is set to the island's own pose, so scene coordinates are island coordinates (one block = one metre).
+// =====================================================================================================
+const CH3_PHASE = 3.05;       // chapter 3 starts on the morning of day 4
+const REACH3 = 5.2;           // how far you can place and dig
+const BLOCK_OF = { plank: "wood", stone: "stone", sand: "sand", thatch: "thatch" };   // hotbar item -> block type
+const ITEM_OF = { wood: "plank", stone: "stone", sand: "sand", thatch: "thatch", clay: "clay", grass: "clay", dirt: "clay", rock: "stone" };
+const DIG_T = { sand: 0.45, clay: 0.6, grass: 0.65, dirt: 0.6, wood: 0.55, thatch: 0.45, rock: 1.2, stone: 1.1 };
+const LAND_OBJ = new Set(["campfire", "catcher", "chest", "workbench", "bed", "planter", "torch", "antenna"]);
+const LOBJ_TOP = { campfire: 0.62, catcher: 0.95, chest: 0.7, workbench: 0.92, bed: 0.24, planter: 0.47, torch: 0, antenna: 0 };
+const SEED_KIND = { seedCoco: "coconut", seedBanana: "banana", seedPotato: "potato" };
+const GROW_DAYS = { potato: 1.0, banana: 1.5, coconut: 2.0 };
+const HARVEST = { potato: { potato: 3, seedPotato: 1 }, banana: { banana: 3, seedBanana: 1 }, coconut: { coconut: 2, seedCoco: 1 } };
+const REGROW = { palm: 1.5, bush: 0.5, rock: 2, pebble: 0.75, wildPotato: 1, wildBanana: 1, wreck: 1e9 };
+const SURVIVORS = [{ id: "lena", x: 120, z: -150 }, { id: "omar", x: -190, z: -45 }, { id: "vos", x: 150, z: 120 }];
+const GOALS3 = ["shelter", "water", "bow", "crop", "antenna"];
+const WEAPON_REACH = { spear: 4.2, knife: 2.6, axe: 2.7, pickaxe: 2.7 };
+function freshCh3() {
+  return { edits: [], gone: {}, objs: [], bags: [], spawn: null, raft: { x: LANDING.x, z: LANDING.z, yaw: 0.35 }, pet: { x: LANDING.x + 1.2, z: LANDING.z - 4 },
+    revealed: false, salvage: 0, seen: {}, chopped: {} };
+}
+const landObjs = new Map(); // "x,y,z" (the block the object stands in) -> { type, x, y, z, base, mesh, hit, data }
+const lkey = (x, y, z) => `${x},${y},${z}`;
+const allObjs = () => (landObjs.size ? [...objs.values(), ...landObjs.values()] : [...objs.values()]);
+const landObjsOf = (type) => [...landObjs.values()].filter((o) => o.type === type);
+const isCh3 = () => G.chapter === 3 && !!G.ch3;
+
+// ---- entering the island (new chapter or a load) ----
+const islets = [];
+function ensureIslets() {
+  if (islets.length) return;
+  SURVIVORS.forEach((s, i) => {
+    const g = makeIslet(i + 1); g.position.set(s.x, -0.6, s.z); g.rotation.y = i * 1.7; scene.add(g);
+    const sm = new THREE.Group(); sm.position.set(s.x, 1, s.z); scene.add(sm);
+    for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), smokeMat.clone()); m.userData.k = k / 14; m.userData.r = k * 1.3; sm.add(m); }
+    islets.push({ g, sm, s });
+  });
+}
+function showIslets(on) { for (const i of islets) { i.g.visible = on; i.sm.visible = on && !!G.ch3?.revealed; } }
+function enterIsland() {
+  Fr = { x: ISLE_W.x, z: ISLE_W.z, h: ISLE_YAW }; if (G.ch2) G.ch2.frame = Fr;
+  applyFrame();
+  ensureIsland();
+  scene.add(island); island.position.set(0, 0, 0); island.rotation.y = 0; island.visible = true;
+  for (const m of landMats()) { m.fog = true; m.color.setScalar(1); m.emissive.setScalar(0); m.needsUpdate = true; }
+  island.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  Object.assign(raftRect, { minX: 1e4, maxX: 1e4 + 1, minZ: 1e4, maxZ: 1e4 + 1 });
+  ocean.material.uniforms.uRaft.value.set(1e4, 1e4, 1e4 + 1, 1e4 + 1);
+  ocean.material.uniforms.uBank.value.set(1e5, 1e5, 4, 3);
+  stormK = 0; frame.amp = 1; ocean.material.uniforms.uAmp.value = 1;
+  const r = G.ch3.raft; raft.position.set(r.x, -0.12, r.z); raft.rotation.set(0, r.yaw, 0);
+  tail.visible = false; smoke.visible = false;
+  for (const m of [bankMesh, doorMesh, ...wingMeshes]) if (m) m.visible = false;
+  ensureIslets(); showIslets(true);
+  spawnAnimals();
+  for (const h of HEARTS) scene.add(h.s);
+  document.body.classList.add("ch3"); document.body.classList.remove("ch2");
+}
+function leaveIsland() {
+  for (const o of landObjs.values()) scene.remove(o.mesh, o.hit);
+  landObjs.clear();
+  for (const b of bags3) scene.remove(b.mesh);
+  bags3.length = 0;
+  for (const a of arrows3) scene.remove(a.mesh);
+  arrows3.length = 0;
+  for (const a of [...crabs, ...boars, ...gulls]) scene.remove(a.mesh);
+  crabs.length = boars.length = gulls.length = 0;
+  if (voxDirty) { resetCells(); voxDirty = false; }
+  if (propsDirty) { rebuildProps(); propsDirty = false; }
+  showIslets(false);
+  raft.position.set(0, 0, 0); raft.rotation.set(0, 0, 0);
+  ghost3.visible = plus3.visible = aimEdge3.visible = false;
+  for (const l of torchLights) l.intensity = 0;
+  sleeping = null; $("fade").classList.remove("on");
+  document.body.classList.remove("ch3");
+}
+let voxDirty = false, propsDirty = false;
+const goneSet = () => new Set(Object.keys(G.ch3.gone).map(Number));
+function refreshProps() { rebuildProps(goneSet()); propsDirty = true; }
+
+function startChapter3(withIntro) {
+  G.chapter = 3;
+  G.ch3 = freshCh3();
+  // everything on the raft comes ashore with you (the sail and the rudder stay on the beached raft)
+  const got = {};
+  for (const o of [...objs.values()]) {
+    if (o.type === "sail" || o.type === "rudder") continue;
+    got[o.type] = (got[o.type] || 0) + 1;
+    if (o.type === "chest") for (const [k, n] of Object.entries(o.data.items || {})) got[k] = (got[k] || 0) + n;
+    if (o.type === "campfire") for (const g of o.data.grill || []) if (g) { const k = g.t >= COOK_T[g.kind] ? DONE_OF[g.kind] : g.kind; got[k] = (got[k] || 0) + 1; }
+    raft.remove(o.mesh, o.hit); objs.delete(key(o.x, o.z));
+  }
+  for (const [k, n] of Object.entries(got)) inv[k] = (inv[k] || 0) + n;
+  for (const d of [...debris]) removeDebris(d);
+  stopSteer(true);
+  if (G.ch2?.pet.kind && G.ch2.pet.state === "raft") G.ch2.pet.state = "land";
+  G.time = Math.max(G.time, (CH3_PHASE - START_PHASE) * DAY);
+  G.rain.until = -1; G.rain.next = G.time + 260; rainK = 0;
+  for (const g of GOALS3) G.goals[g] = false;
+  resetCells(); voxDirty = false; rebuildProps(); propsDirty = false;
+  enterIsland();
+  placePetLand();
+  const sy = topAt(LANDING.x, LANDING.z - 3.5) ?? 0.5;
+  P.pos.set(LANDING.x, sy + 0.05, LANDING.z - 3.5); P.vel.set(0, 0, 0); P.onGround = false; P.inWater = false;
+  lookTarget.yaw = P.yaw = 0.15; lookTarget.pitch = P.pitch = -0.05;
+  sel = "hook";
+  setHeld(); renderHotbar(); renderGoals(); renderStats(); applyLook();
+  const after = () => { say("diary", "dCh3Start"); say("radio", "rCh3"); say("diary", "dCh3Plan"); };
+  if (withIntro) startIntro(["intro3_1", "intro3_2", "intro3_3"], after); else after();
+  saveGame();
+}
+const DONE_OF = { fish: "cooked", cup: "cupWater", meat: "cookedMeat", potato: "bakedPotato" };
+
+// ---- collision on land: blocks, the seabed in the shallows, palm trunks, rocks, objects, the wreck ----
+const deepAt = (x, z) => !islandLandAt(x, z) && bedTop(x, z) < -2.2;
+function propSolid(px, py, pz) {
+  let best = null;
+  for (const p of PROPS) {
+    if (Math.abs(p.x - px) > 4 || Math.abs(p.z - pz) > 4) continue;
+    if (G.ch3.gone[p.id] !== undefined && p.kind !== "palm") continue;
+    const g = groundTop(p.x, p.z);
+    if (p.kind === "palm") {
+      const stump = G.ch3.gone[p.id] !== undefined, top = stump ? g + 0.5 : g + 30;
+      if (Math.hypot(px - p.x, pz - p.z) < RAD + (stump ? 0.3 : 0.3) && py < top && py + HEIGHT > g) best = Math.max(best ?? -1e9, top);
+    } else if (p.kind === "rock") {
+      const top = g + p.s * (0.85 - p.sink * 0.9);
+      if (Math.hypot(px - p.x, pz - p.z) < RAD + p.s * 0.5 && py < top && py + HEIGHT > g - 0.5) best = Math.max(best ?? -1e9, top);
+    } else if (p.kind === "wreck") {
+      const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = px - p.x, dz = pz - p.z;
+      const lx = c * dx - s * dz, lz = s * dx + c * dz, top = g + 1.15;
+      if (Math.abs(lx) < 2.8 + RAD && Math.abs(lz) < 0.8 + RAD && py < top && py + HEIGHT > g) best = Math.max(best ?? -1e9, top);
+    }
+  }
+  return best;
+}
+function collides3(px, py, pz) {
+  let best = null;
+  const x0 = Math.round(px - RAD), x1 = Math.round(px + RAD), z0 = Math.round(pz - RAD), z1 = Math.round(pz + RAD);
+  const y0 = Math.round(py - 0.5), y1 = Math.round(py + HEIGHT + 0.5);
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    for (let y = Math.max(-1, y0); y <= y1; y++) {
+      const c = cellAt(x, y, z); if (!c) continue;
+      const bot = y - 0.5, top = bot + c.h;
+      if (bot < py + HEIGHT && top > py) best = Math.max(best ?? -1e9, top);
+    }
+    if (!islandLandAt(x, z)) { const b = bedTop(x, z); if (b >= -1.6 && b > py && b < py + HEIGHT) best = Math.max(best ?? -1e9, b); }
+  }
+  for (const o of landObjs.values()) {
+    if (Math.abs(px - o.x) > 1.2 || Math.abs(pz - o.z) > 1.2) continue;
+    if (o.type === "antenna") { if (Math.hypot(px - o.x, pz - o.z) < RAD + 0.12 && py < o.base + 6) best = Math.max(best ?? -1e9, o.base + 6.2); continue; }
+    const top = o.base + LOBJ_TOP[o.type];
+    if (!LOBJ_TOP[o.type]) continue;
+    if (Math.abs(px - o.x) < RAD + 0.42 && Math.abs(pz - o.z) < RAD + 0.42 && py < top && py + HEIGHT > o.base) best = Math.max(best ?? -1e9, top);
+  }
+  const ps = propSolid(px, py, pz);
+  if (ps !== null) best = Math.max(best ?? -1e9, ps);
+  return best;
+}
+// the solid top under a point (hooks and arrows landing)
+function solidTopAt(x, y, z) {
+  const c = cellAt(Math.round(x), Math.round(y), Math.round(z));
+  if (c) { const top = Math.round(y) - 0.5 + c.h; if (y < top) return top; }
+  if (!islandLandAt(x, z)) { const b = bedTop(x, z); if (y < b) return b; }
+  return null;
+}
+
+// ---- walking on the island ----
+let eyeOff = 0;
+function updatePlayer3(dt) {
+  const frozen = ui.panel || dead || sleeping;
+  const f = frozen ? 0 : (down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0);
+  const s = frozen ? 0 : (down("KeyD", "ArrowRight") ? 1 : 0) - (down("KeyA", "ArrowLeft") ? 1 : 0);
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  const wx = fx * f + Math.cos(P.yaw) * s, wz = fz * f - Math.sin(P.yaw) * s;
+  const len = Math.hypot(wx, wz) || 1;
+  const water = waveH(P.pos.x, P.pos.z, t);
+  P.inWater = !P.onGround && P.pos.y < water - 0.35;
+  P.waterT = P.inWater ? P.waterT + dt : 0;
+  const wading = P.onGround && P.pos.y < water - 0.25;
+  const speed = P.inWater ? 2.3 : wading ? 2.8 : 4.1;
+  const accel = P.onGround ? 14 : P.inWater ? 5 : 4;
+  P.vel.x += ((wx / len) * speed * (f || s ? 1 : 0) - P.vel.x) * Math.min(1, accel * dt);
+  P.vel.z += ((wz / len) * speed * (f || s ? 1 : 0) - P.vel.z) * Math.min(1, accel * dt);
+  const jump = !frozen && down("Space");
+  if (P.inWater) {
+    P.vel.y += (water - 1.3 - P.pos.y) * 9 * dt - P.vel.y * 2.5 * dt;
+    if (jump) P.vel.y += 9 * dt;
+  } else {
+    P.vel.y -= 20 * dt;
+    if (P.onGround && jump) { P.vel.y = 6.6; P.onGround = false; }
+  }
+  const wasAbove = P.pos.y > water - 0.2;
+  P.wall = false;
+  let climb = false;
+  // half-block steps are walked up by themselves; a whole block makes you hop up (auto-jump) while you keep walking
+  const stepTo = (x, z) => {
+    const c = collides3(x, P.pos.y, z);
+    if (c === null) return true;
+    const up = c - P.pos.y;
+    if ((P.onGround || P.inWater) && up > 0 && up < 0.56 && collides3(x, c + 0.001, z) === null) { P.pos.y = c; eyeOff -= up; return true; }
+    if (up > 0 && up < 1.12 && collides3(x, c + 0.001, z) === null) climb = true;
+    return false;
+  };
+  const nx = P.pos.x + P.vel.x * dt;
+  if (stepTo(nx, P.pos.z)) P.pos.x = nx; else { P.vel.x = 0; P.wall = true; }
+  const nz = P.pos.z + P.vel.z * dt;
+  if (stepTo(P.pos.x, nz)) P.pos.z = nz; else { P.vel.z = 0; P.wall = true; }
+  if (climb && (f || s) && !frozen) {
+    if (P.onGround) { P.vel.y = 6.9; P.onGround = false; }
+    else if (P.inWater) P.vel.y = Math.max(P.vel.y, 4.6); // climbing out of the water onto a ledge
+  }
+  const ny = P.pos.y + P.vel.y * dt;
+  const top = collides3(P.pos.x, ny, P.pos.z);
+  if (top === null) { P.pos.y = ny; P.onGround = false; }
+  else if (P.vel.y <= 0 && P.pos.y >= top - 0.45) { P.pos.y = top; P.vel.y = 0; P.onGround = true; }
+  else { P.vel.y = Math.min(0, P.vel.y); }
+  if (P.onGround && collides3(P.pos.x, P.pos.y + 0.001, P.pos.z) !== null) P.pos.y = collides3(P.pos.x, P.pos.y, P.pos.z);
+  if (P.onGround && collides3(P.pos.x, P.pos.y - 0.06, P.pos.z) === null) P.onGround = false;
+  P.onLand = P.onGround;
+  if (P.inWater) P.onLand = false;
+  if (wasAbove && P.pos.y < water - 0.2 && P.vel.y < -2 && !P.onGround) {
+    sfx.splash(1.2); splashAt(P.pos.x, P.pos.z, 14, 3);
+    if (deepAt(P.pos.x, P.pos.z)) toast(tr("deepWater"), 2.4);
+  }
+  if (P.inWater && deepAt(P.pos.x, P.pos.z) && !G.flags.deepWarn) { G.flags.deepWarn = true; toast(tr("deepWater"), 3); sfx.sharkPulse(2); }
+  eyeOff += (0 - eyeOff) * Math.min(1, dt * 12);
+  const moving = (f || s) && (P.onGround || P.inWater);
+  if (moving) { P.walkT += dt * (P.inWater ? 5 : 9); P.stepT -= dt; if (P.stepT <= 0 && P.onGround) { sfx.step(); P.stepT = 0.4; } }
+  P.pos.x = THREE.MathUtils.clamp(P.pos.x, -90, 90); P.pos.z = THREE.MathUtils.clamp(P.pos.z, -90, 90);
+  if (P.pos.y < -12) { P.pos.y = 2; P.vel.set(0, 0, 0); }
+}
+
+// ---- aiming on land: blocks (DDA ray), objects, plants, animals, the pet, bags, arrows, the pool ----
+let a3 = { kind: null };
+function voxRay(o, d, maxT) {
+  let x = Math.round(o.x), y = Math.round(o.y), z = Math.round(o.z);
+  const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
+  const tdx = sx ? Math.abs(1 / d.x) : Infinity, tdy = sy ? Math.abs(1 / d.y) : Infinity, tdz = sz ? Math.abs(1 / d.z) : Infinity;
+  let tmx = sx ? (x + 0.5 * sx - o.x) / d.x : Infinity, tmy = sy ? (y + 0.5 * sy - o.y) / d.y : Infinity, tmz = sz ? (z + 0.5 * sz - o.z) / d.z : Infinity;
+  let nx = 0, ny = 0, nz = 0, tc = 0;
+  for (let i = 0; i < 80; i++) {
+    const c = y >= -1 && y <= MAXY ? cellAt(x, y, z) : null;
+    if (c) {
+      if (c.h >= 1) return { x, y, z, nx, ny, nz, t: tc, c };
+      const topY = y - 0.5 + c.h, yc = o.y + d.y * tc;
+      if (yc <= topY + 1e-6) return { x, y, z, nx, ny, nz, t: tc, c };
+      if (d.y < 0) { const tt = (topY - o.y) / d.y, tExit = Math.min(tmx, tmy, tmz); if (tt <= tExit) return { x, y, z, nx: 0, ny: 1, nz: 0, t: tt, c }; }
+    }
+    if (tmx < tmy && tmx < tmz) { if (tmx > maxT) break; x += sx; tc = tmx; tmx += tdx; nx = -sx; ny = 0; nz = 0; }
+    else if (tmy < tmz) { if (tmy > maxT) break; y += sy; tc = tmy; tmy += tdy; nx = 0; ny = -sy; nz = 0; }
+    else { if (tmz > maxT) break; z += sz; tc = tmz; tmz += tdz; nx = 0; ny = 0; nz = -sz; }
+  }
+  return null;
+}
+function raySphere(o, d, cx, cy, cz, r) {
+  const ox = o.x - cx, oy = o.y - cy, oz = o.z - cz;
+  const b = ox * d.x + oy * d.y + oz * d.z, c = ox * ox + oy * oy + oz * oz - r * r, disc = b * b - c;
+  if (disc < 0) return null;
+  const t0 = -b - Math.sqrt(disc);
+  return t0 > 0 ? t0 : c < 0 ? 0 : null;
+}
+function rayCyl(o, d, cx, cz, y0, y1, r) { // vertical cylinder
+  const ox = o.x - cx, oz = o.z - cz, a = d.x * d.x + d.z * d.z;
+  if (a < 1e-6) return null;
+  const b = ox * d.x + oz * d.z, c = ox * ox + oz * oz - r * r, disc = b * b - a * c;
+  if (disc < 0) return null;
+  const tt = (-b - Math.sqrt(disc)) / a, tq = tt > 0 ? tt : c < 0 ? 0 : null;
+  if (tq === null) return null;
+  const y = o.y + d.y * tq;
+  return y >= y0 && y <= y1 ? tq : null;
+}
+const PROP_RAY = {
+  palm: (o, d, p, g) => rayCyl(o, d, p.x, p.z, g - 0.2, g + 3.2, 0.45),
+  bush: (o, d, p, g) => raySphere(o, d, p.x, g + 0.45 * p.s, p.z, 0.62 * p.s),
+  rock: (o, d, p, g) => raySphere(o, d, p.x, g + 0.35 * p.s, p.z, 0.62 * p.s),
+  pebble: (o, d, p, g) => raySphere(o, d, p.x + 0.08, g + 0.12, p.z + 0.05, 0.36),
+  wildPotato: (o, d, p, g) => raySphere(o, d, p.x, g + 0.2, p.z, 0.42),
+  wildBanana: (o, d, p, g) => rayCyl(o, d, p.x, p.z, g, g + 1.7, 0.5),
+  wreck: (o, d, p, g) => raySphere(o, d, p.x, g + 0.8, p.z, 1.6),
+};
+const _o3 = new THREE.Vector3(), _d3 = new THREE.Vector3();
+function computeAim3() {
+  aim = { place: null, spots: [], remove: null, obj: null, onTop: false, pet: false, door: false, coco: null };
+  a3 = { kind: null, t: Infinity, block: null, place: null, placeObj: null };
+  camera.updateMatrixWorld(true);
+  camera.getWorldDirection(_d3); _o3.copy(camera.position);
+  const o = _o3, d = _d3;
+  const near = (kind, tt, extra) => { if (tt !== null && tt < a3.t) { a3.t = tt; a3.kind = kind; Object.assign(a3, extra); } };
+  const vh = voxRay(o, d, 7);
+  if (vh) near("block", vh.t, { block: vh });
+  ray.setFromCamera({ x: 0, y: 0 }, camera); ray.far = 4.5;
+  const oh = ray.intersectObjects([...landObjs.values()].map((q) => q.hit), false);
+  if (oh.length) near("obj", oh[0].distance, { obj: oh[0].object.userData.obj });
+  for (const p of PROPS) {
+    if (Math.abs(p.x - o.x) > 7 || Math.abs(p.z - o.z) > 7) continue;
+    if (G.ch3.gone[p.id] !== undefined) continue;
+    const tt = PROP_RAY[p.kind](o, d, p, groundTop(p.x, p.z));
+    if (tt !== null && tt < 4.2) near("prop", tt, { prop: p });
+  }
+  for (const c of crabs) if (!c.dead) near("crab", raySphere(o, d, c.x, c.y + 0.15, c.z, 0.38), { animal: c });
+  for (const b of boars) if (!b.dead) near("boar", raySphere(o, d, b.x, b.y + 0.55, b.z, 0.7), { animal: b });
+  for (const b of bags3) { const tt = raySphere(o, d, b.x, b.y + 0.35, b.z, 0.5); if (tt !== null && tt < 4) near("bag", tt, { bag: b }); }
+  for (const a of arrows3) if (a.stuck) { const tt = raySphere(o, d, a.mesh.position.x, a.mesh.position.y, a.mesh.position.z, 0.32); if (tt !== null && tt < 4) near("arrow", tt, { arrow: a }); }
+  if (PET.mesh && PET.mesh.parent === scene && !BLOCK_OF[sel] && !LAND_OBJ.has(sel)) { ray.far = 3.6; const ph = ray.intersectObject(PET.hit, false); if (ph.length) near("pet", ph[0].distance, {}); }
+  // fresh water: the pool's surface, or the falling water
+  if (d.y < 0) { const tt = (POOL.y - o.y) / d.y; if (tt < 4.5 && Math.hypot(o.x + d.x * tt - POOL.x, o.z + d.z * tt - POOL.z) < POOL.r + 0.55) near("pool", tt - 0.01, {}); }
+  if (Math.abs(d.x) > 1e-4) { const tt = (CLIFF.face + 0.1 - o.x) / d.x, yy = o.y + d.y * tt, zz = o.z + d.z * tt; if (tt > 0 && tt < 4.5 && Math.abs(zz - POOL.z) < 0.85 && yy > POOL.y && yy < CLIFF.top) near("pool", tt, {}); }
+  if (a3.kind === "obj") aim.obj = a3.obj;
+  if (a3.kind === "pet") aim.pet = true;
+  // where a block or an object would go (only when nothing else is in front of the block)
+  const hb = a3.kind === "block" && vh && vh.t < REACH3 ? vh : null;
+  if (hb && BLOCK_OF[sel] && inv[sel] > 0) {
+    let p = null;
+    if (hb.c.h < 1 && hb.ny === 1) p = [hb.x, hb.y, hb.z]; // building onto a half block fills it up
+    else { const q = [hb.x + hb.nx, hb.y + hb.ny, hb.z + hb.nz]; if (!cellAt(...q) && q[1] >= -1 && q[1] <= MAXY) p = q; }
+    if (p && placeFree(p[0], p[1], p[2])) a3.place = p;
+  }
+  if (hb && LAND_OBJ.has(sel) && inv[sel] > 0 && hb.ny === 1) {
+    const base = hb.y - 0.5 + hb.c.h, cy = hb.c.h < 1 ? hb.y : hb.y + 1;
+    if ((hb.c.h < 1 || !cellAt(hb.x, cy, hb.z)) && !cellAt(hb.x, cy + (hb.c.h < 1 ? 1 : 0), hb.z) && !landObjs.has(lkey(hb.x, cy, hb.z)) && !playerIn(hb.x, base, hb.z, sel === "torch" ? 0.2 : 0.45) && !propAt(hb.x, hb.z)) a3.placeObj = { x: hb.x, y: cy, z: hb.z, base };
+  }
+}
+const playerIn = (x, y0, z, r = 0.5) => Math.abs(P.pos.x - x) < r + RAD && Math.abs(P.pos.z - z) < r + RAD && P.pos.y < y0 + 1 && P.pos.y + HEIGHT > y0;
+const propAt = (x, z) => PROPS.some((p) => (p.kind === "palm" || p.kind === "rock") && Math.hypot(p.x - x, p.z - z) < (p.kind === "rock" ? p.s * 0.55 + 0.4 : 0.6));
+function placeFree(x, y, z) {
+  if (playerIn(x, y - 0.5, z)) return false;
+  if (landObjs.has(lkey(x, y, z))) return false;
+  if (propAt(x, z) && y - 0.5 < groundTop(x, z) + 3) return false;
+  if (PET.mesh && PET.mesh.parent === scene && Math.abs(PET.mesh.position.x - x) < 0.6 && Math.abs(PET.mesh.position.z - z) < 0.6 && Math.abs(PET.mesh.position.y - (y - 0.5)) < 0.6) return false;
+  return true;
+}
+
+// the ghost block / "+" on land
+const ghost3 = new THREE.Group();
+ghost3.add(new THREE.Mesh(ghostBox.geometry, ghostBox.material), new THREE.LineSegments(ghostEdge.geometry, ghostEdge.material));
+ghost3.visible = false; ghost3.renderOrder = 5; scene.add(ghost3);
+const plus3 = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86), new THREE.MeshBasicMaterial({ map: markerTex, transparent: true, depthWrite: false, fog: false, color: 0xffd37a, side: THREE.DoubleSide }));
+plus3.visible = false; plus3.renderOrder = 6; scene.add(plus3);
+const aimEdge3 = new THREE.LineSegments(aimEdge.geometry, aimEdge.material); aimEdge3.visible = false; scene.add(aimEdge3);
+function showPlace3() {
+  const block = !!a3.place && !btn.r, obj = !!a3.placeObj && !btn.r;
+  ghost3.visible = block || obj; plus3.visible = block || obj;
+  if (!ghost3.visible) return;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+  if (block) {
+    const [x, y, z] = a3.place, c = cellAt(x, y, z);
+    ghost3.scale.set(1, c ? 1 - c.h + 0.002 : 1, 1); ghost3.position.set(x, c ? y - 0.5 + c.h + (1 - c.h) / 2 : y, z);
+    const hb = a3.block; // the + lies on the face you look at
+    plus3.position.set(hb.x + hb.nx * 0.505, hb.ny ? hb.y - 0.5 + hb.c.h + 0.01 : hb.y, hb.z + hb.nz * 0.505);
+    plus3.lookAt(plus3.position.x + hb.nx, plus3.position.y + (hb.ny || 0), plus3.position.z + hb.nz);
+  } else {
+    const p = a3.placeObj;
+    ghost3.scale.set(0.8, sel === "antenna" ? 3 : 0.8, 0.8); ghost3.position.set(p.x, p.base + (sel === "antenna" ? 1.2 : 0.4), p.z);
+    plus3.position.set(p.x, p.base + 0.01, p.z); plus3.lookAt(p.x, p.base + 1, p.z);
+  }
+  plus3.scale.setScalar(1 + pulse * 0.06);
+  ghostBox.material.opacity = 0.26 + Math.sin(t * 5) * 0.08;
+}
+
+// ---- land objects ----
+function makeLandObjMesh(type) {
+  switch (type) {
+    case "campfire": return makeCampfire(); case "catcher": return makeCatcher(); case "chest": return makeChest();
+    case "workbench": return makeWorkbench(); case "bed": return makeBed(); case "planter": return makePlanter();
+    case "torch": return makeTorch(); default: return makeAntenna();
+  }
+}
+function addLandObj(type, x, y, z, base, data) {
+  const mesh = makeLandObjMesh(type);
+  mesh.position.set(x, base, z);
+  mesh.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  const hit = new THREE.Mesh(hitGeo); hit.visible = false; hit.position.set(x, base + 0.5, z);
+  if (type === "antenna") { hit.scale.set(0.5, 3, 0.5); hit.position.y = base + 1.5; }
+  if (type === "torch") hit.scale.set(0.4, 1, 0.4);
+  if (type === "bed") { hit.scale.set(1, 0.4, 1); hit.position.y = base + 0.2; }
+  scene.add(mesh, hit);
+  const o = { type, x, y, z, base, mesh, hit, data: data ?? (type === "campfire" ? { grill: [null, null] } : type === "catcher" ? { water: 0 } : type === "chest" ? { items: {} } : type === "planter" ? { crop: null, g: 0, wetUntil: -1 } : {}) };
+  mesh.rotation.y = o.data.rot || 0;
+  hit.userData.obj = o;
+  if (type === "campfire") for (let i = 0; i < 2; i++) if (o.data.grill[i]) grillMesh(o, i);
+  if (type === "planter") updatePlanter(o, 0);
+  landObjs.set(lkey(x, y, z), o);
+  return o;
+}
+function removeLandObj(o) { scene.remove(o.mesh, o.hit); landObjs.delete(lkey(o.x, o.y, o.z)); }
+const objsOn = (x, y, z) => [...landObjs.values()].filter((o) => o.x === x && o.z === z && (o.y === y + 1 || o.y === y));
+function nearBench(r = 4.2) { return landObjsOf("workbench").some((o) => Math.hypot(o.x - P.pos.x, o.z - P.pos.z) < r && Math.abs(o.base - P.pos.y) < 3); }
+const bedObj = () => landObjsOf("bed")[0] || null;
+
+// ---- placing and digging ----
+function placeBlock3() {
+  computeAim3();
+  if (!a3.place) { toast(tr("placeWhere3")); sfx.denied(); return false; }
+  const [x, y, z] = a3.place;
+  setCell(x, y, z, { t: BLOCK_OF[sel], h: 1, p: true }); voxDirty = true;
+  inv[sel]--; sfx.knock(); swing = 1;
+  G.count.placed = (G.count.placed || 0) + 1;
+  if (!G.flags.built3) { G.flags.built3 = true; toast(tr("built3Tip"), 3); }
+  renderHotbar(); setHeld(); checkShelter(); saveSoon();
+  return true;
+}
+function placeObj3(type) {
+  computeAim3();
+  const p = a3.placeObj;
+  if (!p) { toast(tr("placeWhere3")); sfx.denied(); return false; }
+  if (type === "antenna" && p.base < SUMMIT.h - 1.05) { toast(tr("antennaHill"), 3); sfx.denied(); return false; }
+  if (type === "bed" && bedObj()) { const old = bedObj(); removeLandObj(old); inv.bed = (inv.bed || 0) + 1; toast(tr("bedMoved"), 2.4); }
+  const rot = Math.round((P.yaw + Math.PI) / (Math.PI / 2)) * (Math.PI / 2);
+  const o = addLandObj(type, p.x, p.y, p.z, p.base, undefined);
+  o.data.rot = rot; o.mesh.rotation.y = rot;
+  inv[type]--; sfx.knock(); swing = 1;
+  if (type === "bed") { G.ch3.spawn = { x: o.x, z: o.z, y: o.base + LOBJ_TOP.bed }; toast(tr("spawnSet"), 2.6); if (!G.flags.bedTip) { G.flags.bedTip = true; say("diary", "dBed"); } }
+  if (type === "campfire" && !G.flags.fire3) { G.flags.fire3 = true; say("diary", "dFire3"); }
+  if (type === "workbench" && !G.flags.bench) { G.flags.bench = true; say("diary", "dBench"); }
+  if (type === "planter" && !G.flags.planterTip) { G.flags.planterTip = true; toast(tr("planterTip"), 3); }
+  if (type === "antenna") antennaUp();
+  renderHotbar(); setHeld(); renderGoals(); checkShelter(); saveSoon();
+  return true;
+}
+const digHold = { key: null, t: 0, done: false };
+function digTarget() { // what R would remove now: a land object or a block, or why not
+  if (a3.kind === "obj" && a3.obj) return { obj: a3.obj, time: 0.6 };
+  if (a3.kind !== "block" || !a3.block || a3.block.t > REACH3) return null;
+  const b = a3.block;
+  if (b.y <= -1) return { why: "digBottom" };
+  if (objsOn(b.x, b.y, b.z).length) return { why: "digUnder" };
+  const hard = b.c.t === "rock" || b.c.t === "stone";
+  if (hard && sel !== "pickaxe" && !(b.c.p && b.c.t === "stone")) return { why: "needPick", block: b };
+  return { block: b, time: (DIG_T[b.c.t] ?? 0.6) * (sel === "pickaxe" && hard ? 0.8 : sel === "axe" && (b.c.t === "wood" || b.c.t === "thatch") ? 0.6 : 1) * (b.c.h < 1 ? 0.6 : 1) };
+}
+function updateRemove3(dt) {
+  const ringEl = $("ring");
+  const tg = btn.r && !digHold.done && !ui.panel && !dead ? digTarget() : null;
+  const id = tg ? (tg.obj ? "o" + lkey(tg.obj.x, tg.obj.y, tg.obj.z) : tg.block ? `b${tg.block.x},${tg.block.y},${tg.block.z}` : null) : null;
+  if (tg && tg.why && digHold.why !== tg.why) { digHold.why = tg.why; toast(tr(tg.why), 2); sfx.denied(); }
+  if (!tg || !tg.time) { digHold.t = 0; digHold.key = null; ringEl.style.opacity = "0"; aimEdge3.visible = false; return; }
+  if (digHold.key !== id) { digHold.key = id; digHold.t = 0; }
+  digHold.t += dt;
+  const k = Math.min(1, digHold.t / tg.time);
+  ringEl.style.opacity = "1";
+  ringEl.querySelector(".fg").style.strokeDashoffset = String(113.1 * (1 - k));
+  aimEdge3.visible = true;
+  if (tg.obj) { aimEdge3.position.set(tg.obj.x, tg.obj.base + 0.5, tg.obj.z); aimEdge3.scale.set(0.9, tg.obj.type === "antenna" ? 6 : 1, 0.9); }
+  else { const b = tg.block; aimEdge3.position.set(b.x, b.y - 0.5 + b.c.h / 2, b.z); aimEdge3.scale.set(1, b.c.h, 1); }
+  aimEdge3.material.opacity = 0.5 + 0.5 * k;
+  if (Math.random() < dt * 8 && tg.block) { const b = tg.block; burst(b.x + (Math.random() - 0.5) * 0.6, b.y - 0.5 + b.c.h, b.z + (Math.random() - 0.5) * 0.6, DIG_COL[b.c.t] || 0xcfb07a, 2, 1.2, 0.7); }
+  if (k < 1) return;
+  digHold.done = true; digHold.key = null; ringEl.style.opacity = "0"; aimEdge3.visible = false; swing = 1;
+  if (tg.obj) { pickUpObj(tg.obj); return; }
+  const b = tg.block;
+  setCell(b.x, b.y, b.z, null); voxDirty = true;
+  const item = ITEM_OF[b.c.t], got = { [item]: 1 };
+  if (!b.c.p && b.c.t === "grass" && (Math.random() < 0.15 || !G.flags.potatoDug)) { G.flags.potatoDug = true; got.seedPotato = 1; }
+  give(got);
+  (b.c.t === "rock" || b.c.t === "stone" ? sfx.mine : sfx.dig).call(sfx);
+  burst(b.x, b.y, b.z, DIG_COL[b.c.t] || 0xcfb07a, 12, 2.4, 1.2);
+  G.count.dug = (G.count.dug || 0) + 1;
+  checkShelter(); saveSoon();
+}
+const DIG_COL = { sand: 0xf0d79a, clay: 0xb5764f, grass: 0x6dbd45, dirt: 0xa0744b, rock: 0x9a988f, stone: 0x9a988f, wood: 0xcf9b5c, thatch: 0xd4b95e };
+function pickUpObj(o) {
+  const got = { [o.type]: 1 };
+  if (o.type === "chest") for (const [k, n] of Object.entries(o.data.items || {})) got[k] = (got[k] || 0) + n;
+  if (o.type === "planter" && o.data.crop) { const sk = Object.keys(SEED_KIND).find((k) => SEED_KIND[k] === o.data.crop); got[sk] = (got[sk] || 0) + 1; }
+  if (o.type === "campfire") for (const g of o.data.grill) if (g) { const k = g.t >= COOK_T[g.kind] ? DONE_OF[g.kind] : g.kind; got[k] = (got[k] || 0) + 1; }
+  if (o.type === "bed") G.ch3.spawn = null;
+  if (o.type === "antenna") { toast(tr("antennaKeep"), 2); return; }
+  removeLandObj(o); give(got); sfx.knock();
+  checkShelter(); saveSoon();
+}
+
+// ---- object actions on land (the raft's campfire, catcher and chest actions, plus the new ones) ----
+function objAction3(o, it) {
+  if (o.type === "workbench") return { label: raw("actBench"), run: () => openPanel("craft") };
+  if (o.type === "bed") {
+    const night = isNightNow();
+    return { label: raw(night ? "actSleep" : "actBedDay"), run: () => useBed(o) };
+  }
+  if (o.type === "torch") return { label: raw("actTorch"), run: null };
+  if (o.type === "antenna") return { label: raw("actAntenna"), run: () => toggleMap(true) };
+  if (o.type === "planter") {
+    const d = o.data;
+    if (!d.crop) {
+      if (SEED_KIND[it] && inv[it] > 0) return { label: raw("actPlant", { x: raw("it_" + it) }), run: () => plant(o, it) };
+      return { label: raw("actPlanterEmpty"), run: null };
+    }
+    if (d.g >= 1) return { label: raw("actHarvest", { x: raw("crop_" + d.crop) }), run: () => harvest(o) };
+    const wet = G.time < d.wetUntil;
+    if (it === "cupWater" && inv.cupWater > 0) return { label: raw("actWater"), run: () => waterPlanter(o) };
+    return { label: raw(wet ? "actGrowing" : "actDry", { p: Math.floor(d.g * 100), x: raw("crop_" + d.crop) }), run: null };
+  }
+  return objAction(o, it);
+}
+const isNightNow = () => { const ph = dayPhase(); return ph > 0.66 || ph < 0.02; };
+function plant(o, it) {
+  inv[it]--; o.data.crop = SEED_KIND[it]; o.data.g = 0; o.data.wetUntil = Math.max(o.data.wetUntil, -1);
+  sfx.dig(); updatePlanter(o, 0); renderHotbar(); setHeld();
+  toast(tr("planted", { x: tr("crop_" + o.data.crop) }), 2.6);
+  if (!G.flags.planted) { G.flags.planted = true; say("diary", "dPlanted"); }
+}
+function waterPlanter(o) {
+  inv.cupWater--; inv.cup = (inv.cup || 0) + 1;
+  o.data.wetUntil = G.time + DAY * 1.02;
+  sfx.splash(0.4); burst(o.x, o.base + 0.6, o.z, 0x7fd7ea, 8, 1.2, 0.7);
+  updatePlanter(o, 0); toast(tr("watered"), 2.2); renderHotbar(); setHeld();
+}
+function harvest(o) {
+  const kind = o.data.crop;
+  give(HARVEST[kind]); sfx.pop(); setTimeout(() => sfx.pop(), 90);
+  burst(o.x, o.base + 0.7, o.z, 0x6fc046, 10, 1.8, 0.8);
+  o.data.crop = null; o.data.g = 0; updatePlanter(o, 0);
+  G.count.harvested = (G.count.harvested || 0) + 1;
+  if (!G.goals.crop) { goalDone("crop"); say("diary", "dCrop"); }
+  saveSoon();
+}
+function updatePlanter(o, dt) {
+  const d = o.data;
+  if (rainK > 0.3) d.wetUntil = Math.max(d.wetUntil, G.time + DAY * 0.4);
+  const wet = G.time < d.wetUntil;
+  if (d.crop && d.g < 1 && wet && dt > 0) {
+    const was = d.g;
+    d.g = Math.min(1, d.g + dt / (GROW_DAYS[d.crop] * DAY));
+    if (was < 1 && d.g >= 1) { toast(tr("ripe", { x: tr("crop_" + d.crop) }), 2.6); sfx.goal(); }
+  }
+  const stage = !d.crop ? 0 : d.g >= 1 ? 3 : d.g < 0.04 ? 0 : d.g < 0.5 ? 1 : 2;
+  setCrop(o.mesh, d.crop, stage, wet);
+}
+function growAll(sec) { // crops while you sleep
+  for (const o of landObjsOf("planter")) {
+    const d = o.data; if (!d.crop || d.g >= 1) continue;
+    const wetLeft = Math.max(0, d.wetUntil - G.time);
+    d.g = Math.min(1, d.g + Math.min(sec, wetLeft) / (GROW_DAYS[d.crop] * DAY));
+    d.wetUntil -= 0; updatePlanter(o, 0);
+  }
+}
+
+// ---- the bed: respawn point and sleeping through the night ----
+let sleeping = null;
+function useBed(o) {
+  G.ch3.spawn = { x: o.x, z: o.z, y: o.base + LOBJ_TOP.bed };
+  if (!isNightNow()) { toast(tr("spawnSet"), 2.4); sfx.pop(); return; }
+  sleeping = { t: 0, done: false };
+  $("fade").classList.add("on"); sfx.snore();
+  P.pos.set(o.x, o.base + LOBJ_TOP.bed + 0.02, o.z); P.vel.set(0, 0, 0);
+}
+function updateSleep(dt) {
+  if (!sleeping) return;
+  sleeping.t += dt;
+  if (!sleeping.done && sleeping.t > 1.3) {
+    sleeping.done = true;
+    const abs = phaseAbs(), target = (dayPhase() > 0.5 ? Math.floor(abs) + 1 : Math.floor(abs)) + 0.03;
+    const skip = Math.max(0, (target - abs) * DAY);
+    growAll(skip);
+    G.time += skip;
+    const s = G.stats; s.food = Math.max(5, s.food - 12); s.water = Math.max(5, s.water - 15); s.hp = Math.min(100, s.hp + 35);
+    if (G.ch2?.pet) G.ch2.pet.food = Math.max(10, G.ch2.pet.food - 10);
+    G.count.nights = (G.count.nights || 0) + 1;
+    applyLook(); renderStats();
+    say("diary", G.count.nights === 1 ? "dSlept1" : "dSlept");
+  }
+  if (sleeping.t > 2.2) { $("fade").classList.remove("on"); sleeping = null; saveSoon(); }
+}
+
+// ---- shelter: a placed floor under the bed, a placed roof 2-4 blocks above it, walls on 3 of 4 sides ----
+function shelterState() {
+  const bed = bedObj();
+  if (!bed) return { bed: false };
+  const { x, y, z } = bed;
+  const same = cellAt(x, y, z), below = cellAt(x, y - 1, z);
+  const floor = !!((same && same.p) || (below && below.p));
+  let roof = false;
+  for (let yy = y + 2; yy <= y + 4; yy++) if (cellAt(x, yy, z)?.p) roof = true;
+  let walls = 0;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 1; k <= 4; k++) if (cellAt(x + dx * k, y, z + dz * k) || cellAt(x + dx * k, y + 1, z + dz * k)) { walls++; break; }
+  return { bed: true, floor, roof, walls, ok: floor && roof && walls >= 3 };
+}
+function checkShelter() {
+  if (!isCh3() || G.goals.shelter) return;
+  if (shelterState().ok) { goalDone("shelter"); say("diary", "dShelter"); checkCh3End(); }
+}
+
+// ---- gathering: palms, bushes, rocks, stones, wild plants, the wreck ----
+const PROP_HITS = { palm: 4, bush: 2, rock: 5 };
+const chops = {}; // prop id -> hits so far
+function gatherProp(p, tool) {
+  const g = groundTop(p.x, p.z);
+  if (p.kind === "pebble") { G.ch3.gone[p.id] = G.time; refreshProps(); give({ stone: 1 }); sfx.mine(); burst(p.x, g + 0.2, p.z, 0x9a988f, 6, 1.2, 0.7); return true; }
+  if (p.kind === "wildPotato") { G.ch3.gone[p.id] = G.time; refreshProps(); give({ seedPotato: 2, potato: 1 }); sfx.dig(); burst(p.x, g + 0.2, p.z, 0xa0744b, 10, 1.6, 0.8); seedFound(); return true; }
+  if (p.kind === "wildBanana") { G.ch3.gone[p.id] = G.time; refreshProps(); give({ seedBanana: 1, banana: 2 }); sfx.rustle(); burst(p.x, g + 1, p.z, 0x6fc046, 10, 1.6, 0.8); seedFound(); return true; }
+  if (p.kind === "wreck") {
+    if (G.ch3.salvage >= 4) { toast(tr("wreckEmpty"), 2); sfx.denied(); return false; }
+    G.ch3.salvage++; give(G.ch3.salvage === 1 ? { scrap: 3, rope: 1, nails: 2 } : { scrap: 2, rope: 1 }); sfx.knock(); sfx.scrape();
+    burst(p.x, g + 0.8, p.z, 0xad9c84, 10, 2, 0.9);
+    if (G.ch3.salvage === 1) say("diary", "dWreck3");
+    return true;
+  }
+  if (p.kind === "palm" && tool !== "axe" && tool !== "knife") { toast(tr("needAxe"), 2.2); sfx.denied(); return false; }
+  if (p.kind === "rock" && tool !== "pickaxe") { toast(tr("needPick"), 2.2); sfx.denied(); return false; }
+  chops[p.id] = (chops[p.id] || 0) + (p.kind === "palm" ? (tool === "axe" ? 1 : 0.55) : 1);
+  const info = PROP_INFO.get(p.id);
+  if (p.kind === "palm") { sfx.chop(); burst(p.x, g + 1.2, p.z, 0xb9834a, 8, 2.2, 0.9); shakeK = Math.max(shakeK, 0.12); if (info) burst(info.tx, info.top, info.tz, 0x6fc046, 5, 1.5, 1.2); }
+  else if (p.kind === "bush") { sfx.rustle(); burst(p.x, g + 0.6, p.z, 0x5c9c35, 10, 2, 0.9); }
+  else { sfx.mine(); burst(p.x, g + 0.6, p.z, 0xd8dde0, 8, 2.6, 0.6); give({ stone: 1 }); }
+  if (chops[p.id] + 1e-6 < PROP_HITS[p.kind]) return true;
+  chops[p.id] = 0;
+  G.ch3.gone[p.id] = G.time; refreshProps();
+  if (p.kind === "palm") {
+    const got = { plank: 4, leaf: 3, coconut: 1 };
+    if (!G.flags.palmSeed || Math.random() < 0.35) { G.flags.palmSeed = true; got.seedCoco = 1; }
+    give(got); fallingPalm(p, info); G.count.palms = (G.count.palms || 0) + 1;
+    if (!G.flags.chop1) { G.flags.chop1 = true; say("diary", "dChop"); }
+  } else if (p.kind === "bush") {
+    const got = { leaf: 2 };
+    if (!G.flags.bushSeed || Math.random() < 0.3) { G.flags.bushSeed = true; got.seedBanana = 1; }
+    give(got);
+  } else { give({ stone: 1 }); }
+  if (got1Seed()) seedFound();
+  saveSoon();
+  return true;
+}
+const got1Seed = () => inv.seedCoco > 0 || inv.seedBanana > 0 || inv.seedPotato > 0;
+function seedFound() { if (!G.flags.seedTip) { G.flags.seedTip = true; say("diary", "dSeeds"); } }
+// a palm crashing down (a quick animation of a trunk and a crown)
+const fallers = [];
+function fallingPalm(p, info) {
+  const g = new THREE.Group(), h = info ? info.top - groundTop(p.x, p.z) : 6;
+  const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, 0.5), mat("log")); trunk.position.y = h / 2; g.add(trunk);
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 2.4), mat("palmLeaf")); crown.position.y = h; g.add(crown);
+  g.position.set(p.x, groundTop(p.x, p.z), p.z);
+  const a = Math.atan2(P.pos.x - p.x, P.pos.z - p.z) + Math.PI / 2 + 0.6; g.rotation.y = a;
+  g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  scene.add(g); fallers.push({ g, t: 0, h }); sfx.fall();
+}
+function updateFallers(dt) {
+  for (let i = fallers.length - 1; i >= 0; i--) {
+    const f = fallers[i]; f.t += dt;
+    const k = Math.min(1, f.t / 1.1);
+    f.g.rotation.z = k * k * 1.45;
+    if (f.t > 1.1 && !f.boom) { f.boom = true; shakeK = Math.max(shakeK, 0.3); const c = f.g.localToWorld(new THREE.Vector3(0, f.h * 0.8, 0)); burst(c.x, c.y + 0.3, c.z, 0x6fc046, 16, 3, 1.3); sfx.thud(); }
+    if (f.t > 1.9) { scene.remove(f.g); fallers.splice(i, 1); }
+  }
+}
+let regrowT = 0;
+function updateRegrow(dt) {
+  regrowT -= dt; if (regrowT > 0) return; regrowT = 3;
+  let changed = false;
+  for (const [id, when] of Object.entries(G.ch3.gone)) {
+    const p = PROPS[+id]; if (!p) continue;
+    if (G.time - when > REGROW[p.kind] * DAY && Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > 2.5) { delete G.ch3.gone[id]; changed = true; }
+  }
+  if (changed) refreshProps();
+}
+
+// ---- bags with your things (death on land) ----
+const bags3 = [];
+function addBag(x, y, z, items) {
+  const mesh = makeBag(); mesh.position.set(x, y, z); mesh.rotation.y = Math.random() * 6; scene.add(mesh);
+  const b = { x, y, z, items, mesh }; bags3.push(b); return b;
+}
+function takeBag(b) {
+  give(b.items); scene.remove(b.mesh); bags3.splice(bags3.indexOf(b), 1);
+  sfx.pop(); setTimeout(() => sfx.pop(), 90); say("diary", "dGotBag"); saveSoon();
+}
+function bagSpot(x, z, y) { // where you fell, or the nearest beach if you drowned
+  const top = floorAt(x, z, y + 0.6);
+  if (top !== null && top > 0.1 && islandLandAt(x, z)) return { x, y: top, z };
+  const l = Math.hypot(x, z) || 1;
+  for (let d = l; d > 0; d -= 0.5) { const px = (x / l) * d, pz = (z / l) * d, tp = topAt(px, pz); if (tp !== null && tp > 0.1) return { x: px, y: tp, z: pz }; }
+  return { x: LANDING.x, y: topAt(LANDING.x, LANDING.z - 4) ?? 0.5, z: LANDING.z - 4 };
+}
+function respawn3() {
+  const items = {};
+  for (const [k, n] of Object.entries(inv)) if (k !== "hook" && n > 0) { items[k] = n; inv[k] = 0; }
+  if (Object.keys(items).length) { const s = bagSpot(dead.x, dead.z, dead.y); addBag(s.x, s.y, s.z, items); }
+  const sp = G.ch3.spawn && bedObj() ? G.ch3.spawn : null;
+  if (sp) P.pos.set(sp.x, sp.y + 0.05, sp.z);
+  else { const y = topAt(LANDING.x, LANDING.z - 4) ?? 0.5; P.pos.set(LANDING.x, y + 0.05, LANDING.z - 4); }
+  P.vel.set(0, 0, 0); P.onGround = false; P.inWater = false; P.waterT = 0;
+  const s = G.stats; s.hp = 70; s.food = Math.max(s.food, 45); s.water = Math.max(s.water, 45);
+  if (shark.state === "hunt" || shark.state === "bite") { shark.hit(); shark.flash = 0; }
+  dead = null; $("death").classList.remove("show");
+  sel = "hook"; setHeld(); renderHotbar(); renderStats(); renderGoals();
+  say("diary", Object.keys(items).length ? (sp ? "dRespawnBed" : "dRespawnBeach") : "dRespawnEmpty");
+  saveGame();
+}
+
+// ---- the bow and arrows ----
+const bow = { draw: 0, drawing: false, sndT: 0 };
+const arrows3 = [];
+function startDraw() {
+  if (!(inv.arrow > 0)) { toast(tr("noArrows"), 2.4); sfx.denied(); return; }
+  bow.drawing = true; bow.draw = 0; sfx.bowDraw();
+}
+function releaseBow() {
+  if (!bow.drawing) return;
+  bow.drawing = false;
+  if (bow.draw < 0.12 || !(inv.arrow > 0)) { bow.draw = 0; return; }
+  inv.arrow--;
+  camera.updateMatrixWorld(true); camera.getWorldDirection(_fw);
+  const mesh = makeArrow(); scene.add(mesh);
+  const pos = camera.position.clone().addScaledVector(_fw, 0.6); pos.y -= 0.08;
+  const a = { mesh, pos, vel: _fw.clone().multiplyScalar(13 + 25 * bow.draw), stuck: false, power: bow.draw, age: 0 };
+  arrows3.push(a);
+  if (arrows3.length > 24) { const old = arrows3.find((q) => q.stuck); if (old) { scene.remove(old.mesh); arrows3.splice(arrows3.indexOf(old), 1); } }
+  sfx.bowShot(); bow.draw = 0; swing = 0.6;
+  G.count.arrows = (G.count.arrows || 0) + 1;
+  renderHotbar();
+}
+const _ap = new THREE.Vector3();
+function segHit(a, b, cx, cy, cz, r) { // segment a->b against a sphere
+  _ap.subVectors(b, a); const l2 = _ap.lengthSq() || 1;
+  const k = Math.max(0, Math.min(1, ((cx - a.x) * _ap.x + (cy - a.y) * _ap.y + (cz - a.z) * _ap.z) / l2));
+  return Math.hypot(a.x + _ap.x * k - cx, a.y + _ap.y * k - cy, a.z + _ap.z * k - cz) < r;
+}
+function updateArrows(dt) {
+  if (bow.drawing) {
+    if (!btn.l || sel !== "bow") releaseBow();
+    else bow.draw = Math.min(1, bow.draw + dt / 0.75);
+  }
+  for (let i = arrows3.length - 1; i >= 0; i--) {
+    const a = arrows3[i];
+    if (a.stuck) {
+      if (Math.hypot(a.mesh.position.x - P.pos.x, a.mesh.position.z - P.pos.z) < 0.9 && Math.abs(a.mesh.position.y - P.pos.y) < 1.6) { pickArrow(a); }
+      continue;
+    }
+    a.age += dt;
+    const prev = a.pos.clone();
+    a.vel.y -= 9.8 * dt;
+    a.pos.addScaledVector(a.vel, dt);
+    a.mesh.position.copy(a.pos); a.mesh.lookAt(_ap.copy(a.pos).add(a.vel)); // the arrow's +z points along its flight
+    let hit = null;
+    for (const b of boars) if (!b.dead && segHit(prev, a.pos, b.x, b.y + 0.55, b.z, 0.62)) hit = b;
+    for (const c of crabs) if (!c.dead && segHit(prev, a.pos, c.x, c.y + 0.15, c.z, 0.35)) hit = c;
+    if (hit) { hurtAnimal(hit, a.power > 0.75 ? 2 : 1, a.vel); sfx.thud(); dropArrow(a, hit.x, hit.y + 0.05, hit.z, Math.random() < 0.7); arrows3.splice(arrows3.indexOf(a), 1); continue; }
+    const top = solidTopAt(a.pos.x, a.pos.y, a.pos.z);
+    if (top !== null) { a.stuck = true; a.pos.addScaledVector(a.vel, -0.25 * dt); a.mesh.position.copy(a.pos); sfx.thud(); continue; }
+    if (a.pos.y < waveH(a.pos.x, a.pos.z, t) && !islandLandAt(a.pos.x, a.pos.z)) { splashAt(a.pos.x, a.pos.z, 5, 1.2); sfx.splash(0.3); scene.remove(a.mesh); arrows3.splice(i, 1); continue; }
+    if (a.age > 8) { scene.remove(a.mesh); arrows3.splice(i, 1); }
+  }
+}
+function dropArrow(a, x, y, z, keep) {
+  if (!keep) { scene.remove(a.mesh); return; }
+  const n = { mesh: a.mesh, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), stuck: true, power: 0, age: 0 };
+  a.mesh.position.set(x + 0.3, (topAt(x, z) ?? y) + 0.05, z); a.mesh.rotation.set(0, Math.random() * 6, 0); a.mesh.rotateX(-1.5);
+  arrows3.push(n);
+}
+function pickArrow(a) { scene.remove(a.mesh); arrows3.splice(arrows3.indexOf(a), 1); inv.arrow = (inv.arrow || 0) + 1; sfx.pop(); renderHotbar(); }
+
+// ---- wildlife ----
+const crabs = [], boars = [], gulls = [];
+const CRAB_SPOTS = [[-6, 14], [2, 13], [8, 10.5], [-12, 10], [14, 9.5], [-17, 2], [12, -9], [-3, -14]];
+const BOAR_HOMES = [[-9, -6], [3, -4], [-12, 2]];
+function beachSpot() { // a random sand spot near the water
+  for (let i = 0; i < 40; i++) {
+    const [x, z] = CRAB_SPOTS[Math.floor(Math.random() * CRAB_SPOTS.length)], px = x + (Math.random() - 0.5) * 3, pz = z + (Math.random() - 0.5) * 3;
+    const tp = topAt(px, pz); if (tp !== null && tp <= 1.05 && tp > 0.1) return { x: px, z: pz, y: tp };
+  }
+  return { x: CRAB_SPOTS[0][0], z: CRAB_SPOTS[0][1], y: topAt(CRAB_SPOTS[0][0], CRAB_SPOTS[0][1]) ?? 0.5 };
+}
+function spawnAnimals() {
+  if (crabs.length) return;
+  for (let i = 0; i < 5; i++) { const s = beachSpot(); const c = { kind: "crab", mesh: makeCrab(), x: s.x, z: s.z, y: s.y, yaw: Math.random() * 6, dir: 1, t: Math.random() * 3, walk: 0, moving: false, pinchT: 0, pinchK: 0, hp: 1, dead: false, respawnAt: 0 }; scene.add(c.mesh); crabs.push(c); }
+  BOAR_HOMES.forEach(([x, z], i) => { const y = topAt(x, z) ?? 1; const b = { kind: "boar", mesh: makeBoar(), x, z, y, home: { x, z }, yaw: i * 2, speed: 0, state: "wander", t: Math.random() * 3, tx: x, tz: z, hp: 3, brave: i === 1, dead: false, deadT: 0, respawnAt: 0, cd: 0 }; scene.add(b.mesh); boars.push(b); });
+  for (let i = 0; i < 7; i++) {
+    const sit = i >= 5, s = beachSpot();
+    const gl = { kind: "gull", mesh: makeGull(), a: Math.random() * 6, r: 9 + Math.random() * 9, h: 9 + Math.random() * 6, w: (0.25 + Math.random() * 0.2) * (i % 2 ? 1 : -1), cx: (Math.random() - 0.5) * 16, cz: 4 + Math.random() * 8, flap: Math.random() * 6, sit, x: s.x, z: s.z, y: s.y, vy: 0, t: 0 };
+    gl.mesh.scale.setScalar(1.2); scene.add(gl.mesh); gulls.push(gl);
+  }
+}
+const groundFor = (x, z, y) => { const f = floorAt(x, z, y + 1.05); return f; };
+function moveAnimal(a, dx, dz, dt, minH = 0.4, maxStep = 1.05) {
+  const nx = a.x + dx * dt, nz = a.z + dz * dt;
+  const g = groundFor(nx, nz, a.y);
+  if (g === null || g < minH || g - a.y > maxStep || a.y - g > 2.5 || !islandLandAt(nx, nz)) return false;
+  if (propSolid(nx, a.y + 0.2, nz) !== null) return false;
+  for (const o of landObjs.values()) if (Math.abs(o.x - nx) < 0.6 && Math.abs(o.z - nz) < 0.6 && LOBJ_TOP[o.type] > 0.3) return false;
+  a.x = nx; a.z = nz; a.y += (g - a.y) * Math.min(1, dt * 14);
+  if (Math.abs(g - a.y) < 0.02) a.y = g;
+  return true;
+}
+function hurtAnimal(a, dmg, dir) {
+  if (a.dead) return;
+  a.hp -= dmg;
+  burst(a.x, a.y + (a.kind === "boar" ? 0.7 : 0.2), a.z, 0xd9474f, 6, 2, 0.7);
+  if (a.kind === "crab") {
+    a.dead = true; a.respawnAt = G.time + DAY * 0.4; a.mesh.visible = false; give({ meat: 1 }); sfx.pop(); G.count.crabs = (G.count.crabs || 0) + 1;
+    burst(a.x, a.y + 0.15, a.z, 0xe0553a, 10, 2, 0.8); return;
+  }
+  sfx.squeal();
+  if (a.hp <= 0) { a.dead = true; a.deadT = 0; a.speed = 0; G.count.boars = (G.count.boars || 0) + 1; a.respawnAt = G.time + DAY * 0.8; if (!G.flags.boar1) { G.flags.boar1 = true; say("diary", "dBoarDown"); } return; }
+  a.state = a.brave || Math.random() < 0.4 ? "charge" : "flee"; a.t = a.state === "charge" ? 5 : 4;
+  if (dir) { a.x += dir.x * 0.02; a.z += dir.z * 0.02; }
+}
+let crabToastT = 0, petGrowlT = 0;
+function updateAnimals(dt) {
+  crabToastT -= dt;
+  const px = P.pos.x, pz = P.pos.z, onLandP = !P.inWater && !dead && !sleeping;
+  for (const c of crabs) {
+    if (c.dead) { if (G.time > c.respawnAt && Math.hypot(px - c.x, pz - c.z) > 12) { const s = beachSpot(); Object.assign(c, { x: s.x, z: s.z, y: s.y, dead: false, hp: 1 }); c.mesh.visible = true; } continue; }
+    const d = Math.hypot(px - c.x, pz - c.z);
+    c.t -= dt; c.pinchT -= dt; c.pinchK = Math.max(0, c.pinchK - dt * 3);
+    let vx = 0, vz = 0;
+    c.shy = (c.shy || 0) - dt;
+    if (c.shy > 0 && d < 7) { // after a pinch it scuttles off for a while (a nuisance, not a danger)
+      vx = ((c.x - px) / (d || 1)) * 1.1; vz = ((c.z - pz) / (d || 1)) * 1.1;
+      c.yaw = Math.atan2(px - c.x, pz - c.z) + Math.PI / 2;
+    } else if (d < 4.5 && onLandP && Math.abs(P.pos.y - c.y) < 1.2 && c.shy <= 0) { // curious: it scuttles up to your feet, sideways
+      if (d > 0.75) { vx = ((px - c.x) / d) * 0.9; vz = ((pz - c.z) / d) * 0.9; }
+      c.yaw = Math.atan2(px - c.x, pz - c.z) + Math.PI / 2;
+      if (d < 1.0 && c.pinchT <= 0) {
+        c.pinchT = 2.4; c.pinchK = 1; c.shy = 7 + Math.random() * 5; sfx.pinch(); damage(3); hurtK = 0.5;
+        if (crabToastT <= 0) { crabToastT = 8; toast(tr("crabPinch"), 2.2); }
+        if (!G.flags.crab1) { G.flags.crab1 = true; say("diary", "dCrab"); }
+      }
+    } else {
+      if (c.t <= 0) { c.t = 1.5 + Math.random() * 2.5; c.moving = Math.random() < 0.65; c.dir = Math.random() < 0.5 ? 1 : -1; if (Math.random() < 0.3) c.yaw += (Math.random() - 0.5) * 1.5; }
+      if (c.moving) { vx = Math.sin(c.yaw - Math.PI / 2) * c.dir * 0.7; vz = Math.cos(c.yaw - Math.PI / 2) * c.dir * 0.7; } // it walks along its body (sideways)
+    }
+    if (vx || vz) { if (!moveAnimal(c, vx, vz, dt, 0.05, 0.6)) { c.dir *= -1; c.t = Math.min(c.t, 0.5); } else c.walk += dt; }
+    c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.y = c.yaw;
+    animateCrab(c.mesh, c.walk, c.pinchK, t);
+  }
+  for (const b of boars) {
+    if (b.dead) {
+      b.deadT += dt;
+      if (b.deadT < 1.4) { animateBoar(b.mesh, 0, t, dt, Math.min(1, b.deadT * 2)); b.mesh.position.set(b.x, b.y, b.z); }
+      else if (b.mesh.visible) { b.mesh.visible = false; burst(b.x, b.y + 0.4, b.z, 0xffffff, 12, 2, 1.2); give({ meat: 2 }); sfx.pop(); }
+      if (G.time > b.respawnAt && Math.hypot(px - b.home.x, pz - b.home.z) > 14) { Object.assign(b, { x: b.home.x, z: b.home.z, y: topAt(b.home.x, b.home.z) ?? 1, dead: false, hp: 3, state: "wander", deadT: 0 }); b.mesh.visible = true; b.mesh.rotation.z = 0; }
+      continue;
+    }
+    const d = Math.hypot(px - b.x, pz - b.z);
+    b.t -= dt; b.cd -= dt;
+    if (b.state === "wander" && onLandP && d < 9 && Math.abs(P.pos.y - b.y) < 3) {
+      if (!G.flags.boarSeen) { G.flags.boarSeen = true; say("diary", "dBoar"); }
+      if (b.brave && d < 6.5 && b.cd <= 0) { b.state = "charge"; b.t = 5; sfx.grunt(); }
+      else if (!b.brave && d < 6) { b.state = "flee"; b.t = 3.5; sfx.grunt(); }
+    }
+    let sp = 0, dirx = 0, dirz = 0;
+    if (b.state === "wander") {
+      const dd = Math.hypot(b.tx - b.x, b.tz - b.z);
+      if (b.t <= 0 || dd < 0.3) { b.t = 3 + Math.random() * 4; const a = Math.random() * 6.3, r = Math.random() * 5; b.tx = b.home.x + Math.cos(a) * r; b.tz = b.home.z + Math.sin(a) * r; b.pause = Math.random() < 0.4; }
+      if (!b.pause && dd > 0.3) { sp = 1.1; dirx = (b.tx - b.x) / dd; dirz = (b.tz - b.z) / dd; }
+    } else if (b.state === "flee") {
+      sp = 4.6; dirx = (b.x - px) / (d || 1); dirz = (b.z - pz) / (d || 1);
+      if (b.t <= 0 || d > 14) { b.state = "wander"; b.t = 0; }
+    } else if (b.state === "charge") {
+      sp = 5.4; dirx = (px - b.x) / (d || 1); dirz = (pz - b.z) / (d || 1);
+      if (d < 1.15 && onLandP) { // the hit: it knocks you back and trots off
+        damage(12); P.vel.x += dirx * 7; P.vel.z += dirz * 7; P.vel.y = 3.5; P.onGround = false; shakeK = Math.max(shakeK, 0.6);
+        sfx.grunt(); toast(tr("boarHit"), 2.4); b.state = "retreat"; b.t = 3; b.cd = 7;
+      }
+      if (b.t <= 0 || !onLandP || d > 16) { b.state = "retreat"; b.t = 2; b.cd = 5; }
+    } else if (b.state === "retreat") {
+      sp = 2.2; dirx = (b.x - px) / (d || 1); dirz = (b.z - pz) / (d || 1);
+      if (b.t <= 0) { b.state = "wander"; b.t = 0; }
+    }
+    if (sp > 0) {
+      if (!moveAnimal(b, dirx * sp, dirz * sp, dt, 0.4, 1.05)) {
+        // blocked: slide along one axis, else give up and wander
+        if (!moveAnimal(b, dirx * sp, 0, dt) && !moveAnimal(b, 0, dirz * sp, dt)) { if (b.state === "wander") b.t = 0; else if (b.state !== "charge") b.state = "wander"; sp = 0; }
+      }
+      const want = Math.atan2(dirx, dirz);
+      b.yaw += angDiff(b.yaw, want) * Math.min(1, dt * (sp > 3 ? 10 : 4));
+    }
+    b.speed += (sp - b.speed) * Math.min(1, dt * 6);
+    if (Math.random() < dt * 0.06 && d < 18) sfx.grunt();
+    b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.y = b.yaw;
+    animateBoar(b.mesh, b.speed, t, dt, 0);
+  }
+  for (const g of gulls) {
+    if (g.sit) {
+      const d = Math.hypot(px - g.x, pz - g.z);
+      g.mesh.position.set(g.x, g.y, g.z); animateGull(g.mesh, 0, t, true);
+      g.mesh.rotation.y += Math.sin(t * 0.7 + g.a) * dt * 0.5;
+      if (d < 4.5 && onLandP) { g.sit = false; g.t = 0; g.vy = 3; sfx.gull(); g.cx = g.x; g.cz = g.z; g.a = Math.atan2(g.z - g.cz, g.x - g.cx); }
+      continue;
+    }
+    g.t += dt;
+    if (g.vy > 0) { g.y += g.vy * dt; g.vy -= dt * 0.3; g.x += Math.sin(g.mesh.rotation.y) * 3 * dt; g.z += Math.cos(g.mesh.rotation.y) * 3 * dt; if (g.y > g.h) g.vy = 0; g.flap += dt * 16; }
+    else {
+      g.a += g.w * dt; g.flap += dt * (Math.sin(g.a * 3) > 0.3 ? 10 : 0.5);
+      const tx = g.cx + Math.cos(g.a) * g.r, tz = g.cz + Math.sin(g.a) * g.r;
+      g.x += (tx - g.x) * Math.min(1, dt * 1.5); g.z += (tz - g.z) * Math.min(1, dt * 1.5); g.y += (g.h + Math.sin(g.t * 0.5) - g.y) * dt;
+      g.mesh.rotation.y = Math.atan2(-Math.sin(g.a) * Math.sign(g.w), Math.cos(g.a) * Math.sign(g.w));
+      if (Math.random() < dt * 0.04 && Math.hypot(px - g.x, pz - g.z) < 30) sfx.gull();
+      // the ones that were sitting land again after a while
+      if (g.t > 25 && gulls.indexOf(g) >= 5) { const s = beachSpot(); if (Math.hypot(px - s.x, pz - s.z) > 8) { Object.assign(g, { sit: true, x: s.x, z: s.z, y: s.y }); } }
+    }
+    g.mesh.position.set(g.x, g.y, g.z); animateGull(g.mesh, g.flap, t, false);
+  }
+}
+
+// ---- the pet on land ----
+const zzz = (() => { const c = document.createElement("canvas"); c.width = 32; c.height = 16; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.font = "bold 14px system-ui"; g.fillText("z", 2, 14); g.font = "bold 10px system-ui"; g.fillText("z", 14, 9); g.font = "bold 7px system-ui"; g.fillText("z", 23, 6); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false })); s.scale.set(0.5, 0.25, 1); s.visible = false; scene.add(s); return s; })();
+const DIG_LOOT = [{ stone: 1 }, { seedPotato: 1 }, { clay: 1 }, { scrap: 1 }, { rope: 1 }, { seedBanana: 1 }, { coconut: 1 }, { stone: 2 }, { scrap: 1 }, { seedCoco: 1 }];
+function placePetLand() {
+  const c2 = G.ch2;
+  if (!c2?.pet.kind || c2.pet.state !== "land") return;
+  if (!PET.mesh || PET.mesh.userData.kind !== c2.pet.kind) buildPet(c2.pet.kind);
+  scene.add(PET.mesh);
+  const p = G.ch3.pet; p.y = topAt(p.x, p.z) ?? 0.5;
+  PET.mesh.position.set(p.x, p.y, p.z);
+  PET.digNext = 50 + Math.random() * 30; PET.digT = 0;
+}
+function updatePet3(dt) {
+  for (const h of HEARTS) { h.age += dt; h.s.visible = h.age >= 0 && h.age < 1.4; if (h.s.visible) { h.s.position.y += dt * 0.6; h.s.material.opacity = 1 - h.age / 1.4; } }
+  const c2 = G.ch2;
+  zzz.visible = false;
+  if (!c2 || c2.pet.state !== "land" || !PET.mesh) return;
+  const pet = c2.pet, p = G.ch3.pet;
+  if (p.y === undefined) p.y = topAt(p.x, p.z) ?? 0.5;
+  PET.barkT = Math.max(0, PET.barkT - dt); PET.happyT = Math.max(0, PET.happyT - dt); PET.eatT = Math.max(0, PET.eatT - dt);
+  const barkOpen = PET.barkT > 0 ? Math.max(0, Math.sin(PET.barkT * 24)) : 0;
+  const voice = (n = 2) => { pet.kind === "dog" ? sfx.bark(n) : n > 2 ? sfx.hiss() : sfx.meow(); PET.barkT = 0.3 * n; };
+  pet.food = Math.max(0, pet.food - dt * (100 / 900));
+  const sad = pet.food < 30;
+  const px = P.pos.x, pz = P.pos.z, d = Math.hypot(px - p.x, pz - p.z);
+  let tx = p.x, tz = p.z, face = null, sitHere = false, sleep = false, dig = false;
+  petGrowlT -= dt;
+  const boar = boars.find((b) => !b.dead && Math.hypot(b.x - p.x, b.z - p.z) < 9);
+  const bed = bedObj();
+  if (boar) { // it plants its feet between you and the boar and growls
+    face = Math.atan2(boar.x - p.x, boar.z - p.z);
+    if (petGrowlT <= 0) { petGrowlT = 2.6; if (pet.kind === "dog") { sfx.growl(); setTimeout(() => voice(2), 500); } else voice(3); if (!G.flags.growl) { G.flags.growl = true; toast(tr(pet.kind === "dog" ? "petGrowlDog" : "petGrowlCat"), 2.6); } G.count.growls = (G.count.growls || 0) + 1; }
+    if (d > 2.5) { tx = px + (boar.x - px) * 0.15; tz = pz + (boar.z - pz) * 0.15; }
+  } else if (bed && (look.night > 0.55 || sleeping) && Math.hypot(bed.x - px, bed.z - pz) < 14) { // by the bed at night
+    const a = (bed.data.rot || 0) + Math.PI / 2;
+    tx = bed.x + Math.sin(a) * 0.75; tz = bed.z + Math.cos(a) * 0.75;
+    if (Math.hypot(tx - p.x, tz - p.z) < 0.25) { sleep = true; face = (bed.data.rot || 0); }
+  } else if (PET.digT > 0) {
+    PET.digT -= dt; dig = true; face = PET.yaw;
+    if (Math.random() < dt * 10) burst(p.x + Math.sin(PET.yaw) * 0.35, p.y + 0.05, p.z + Math.cos(PET.yaw) * 0.35, 0xd8b884, 2, 1.4, 0.6);
+    if (PET.digT <= 0) {
+      const got = DIG_LOOT[Math.floor(Math.random() * DIG_LOOT.length)];
+      give(got, true); const k = Object.keys(got)[0];
+      toast(tr("petDug", { x: petName(), y: name(k) }), 2.8); voice(2); PET.happyT = 2; hearts(2);
+      G.count.petDigs = (G.count.petDigs || 0) + 1;
+      if (!G.flags.petDig) { G.flags.petDig = true; say("diary", "dPetDig"); }
+    }
+  } else {
+    if (d > 2.2) { tx = px - ((px - p.x) / d) * 1.5; tz = pz - ((pz - p.z) / d) * 1.5; }
+    else { // close by: it doesn't sit right in front of you (where you look and work), it moves to your side
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+      if (((p.x - px) * fx + (p.z - pz) * fz) > 0.6 * d && d < 3) { tx = px + Math.cos(P.yaw) * 1.3 - fx * 0.3; tz = pz - Math.sin(P.yaw) * 1.3 - fz * 0.3; }
+    }
+    face = Math.atan2(px - p.x, pz - p.z);
+    PET.digNext = (PET.digNext ?? 60) - dt;
+    if (PET.digNext <= 0 && d < 8 && PET.speed < 0.3) { PET.digNext = 80 + Math.random() * 50; PET.digT = 2.4; }
+  }
+  if (d > 18 && !sleep) { // far behind: it catches up (runs in from behind you)
+    const bx = px + Math.sin(P.yaw) * 2, bz = pz + Math.cos(P.yaw) * 2, by = topAt(bx, bz);
+    if (by !== null && by > 0.1) { p.x = bx; p.z = bz; p.y = by; }
+  }
+  if (PET.eatT > 0) { tx = p.x; tz = p.z; }
+  const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
+  let sp = 0;
+  if (dist > 0.15 && !dig) {
+    const v = Math.min(dist * 3, d > 6 ? 5 : 3), a = { x: p.x, z: p.z, y: p.y };
+    if (moveAnimal(a, (dx / dist) * v, (dz / dist) * v, dt, 0.05, 1.1) || moveAnimal(a, (dx / dist) * v, 0, dt, 0.05, 1.1) || moveAnimal(a, 0, (dz / dist) * v, dt, 0.05, 1.1)) { p.x = a.x; p.z = a.z; p.y = a.y; sp = v; face = Math.atan2(dx, dz); PET.stuck = 0; }
+    else { PET.stuck = (PET.stuck || 0) + dt; if (PET.stuck > 2.5) { const by = topAt(px, pz); if (by !== null) { p.x = px + 0.8; p.z = pz; p.y = topAt(p.x, p.z) ?? by; } PET.stuck = 0; } }
+  }
+  const gy = floorAt(p.x, p.z, p.y + 0.3); if (gy !== null) p.y += (gy - p.y) * Math.min(1, dt * 10);
+  // keep a little space from your feet
+  const fd = Math.hypot(p.x - px, p.z - pz);
+  if (fd < 0.5 && fd > 0.001) { const a = { x: p.x, z: p.z, y: p.y }; if (moveAnimal(a, ((p.x - px) / fd) * 1.5, ((p.z - pz) / fd) * 1.5, dt, 0.05, 1.1)) { p.x = a.x; p.z = a.z; p.y = a.y; } }
+  PET.speed += (sp - PET.speed) * Math.min(1, dt * 8);
+  PET.still = PET.speed < 0.2 ? PET.still + dt : 0;
+  if (face !== null) PET.yaw += angDiff(PET.yaw, face) * Math.min(1, dt * 7);
+  PET.mesh.position.set(p.x, p.y, p.z); PET.mesh.rotation.y = PET.yaw;
+  animatePet(PET.mesh, {
+    speed: dig ? 3 : PET.speed, sit: sleep || (PET.still > 0.6 && !boar && !dig) || sitHere, bark: barkOpen, sad: (sad && !PET.happyT) || sleep,
+    happy: PET.happyT > 0, pant: !sad && PET.speed > 1, lookUp: PET.happyT > 0 ? 1 : 0,
+  }, t, dt);
+  if (dig) { PET.mesh.userData.head.rotation.x = 0.8 + Math.sin(t * 20) * 0.1; }
+  if (boar) PET.mesh.userData.head.rotation.x = 0.25;
+  if (sleep) { PET.mesh.userData.head.rotation.x = 0.9; zzz.visible = true; zzz.position.set(p.x, p.y + 0.85 + Math.sin(t * 1.5) * 0.06, p.z); zzz.material.opacity = 0.6 + 0.4 * Math.sin(t * 2); }
+}
+function petAction3() {
+  const c2 = G.ch2;
+  if (!c2 || a3.kind !== "pet") return null;
+  const nm = raw("pet_" + (c2.pet.kind || "animal"));
+  if (["fish", "cooked", "meat", "cookedMeat"].includes(sel) && inv[sel] > 0) { const k = sel; return { label: raw("actFeed3", { x: nm }), run: () => petFeed(k) }; }
+  return { label: raw("actPet", { x: nm }), run: petPet };
+}
+
+// ---- torches and fire light: a small pool of point lights given to the nearest flames ----
+const torchLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa04a, 0, 10, 1.5); scene.add(l); return l; });
+function updateLights3() {
+  const night = Math.max(look.night, stormK * 0.6);
+  const torches = landObjsOf("torch").sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z));
+  let i = 0;
+  if (sel === "torch" && inv.torch > 0 && night > 0.2) { const l = torchLights[i++]; l.position.copy(camera.position).add(_v.set(0.25, -0.2, 0).applyQuaternion(camera.quaternion)); l.intensity = (0.8 + night * 3) * (0.9 + 0.1 * Math.sin(t * 17)); }
+  for (const o of torches) { animateTorch(o.mesh, t, o.x * 3 + o.z); if (i < torchLights.length) { const l = torchLights[i++]; l.position.set(o.x, o.base + 1, o.z); l.intensity = (0.6 + night * 3.4) * (0.9 + 0.1 * Math.sin(t * 13 + o.x)); } }
+  for (; i < torchLights.length; i++) torchLights[i].intensity = 0;
+  const heldT = heldModels.torch; if (heldT) animateTorch(heldT, t, 1);
+}
+
+// ---- fresh water, the antenna and the survivors ----
+function drinkPool() {
+  if (sel === "cup" && inv.cup > 0) { inv.cup--; inv.cupWater = (inv.cupWater || 0) + 1; sfx.drink(); toast(tr("cupFilled"), 2); renderHotbar(); setHeld(); }
+  else { drinkAmount(35); }
+  burst(POOL.x + (Math.random() - 0.5), POOL.y + 0.1, POOL.z + (Math.random() - 0.5), 0x7fd7ea, 8, 1.4, 0.7);
+  if (!G.goals.water) { goalDone("water"); say("diary", "dWater"); checkCh3End(); }
+}
+function antennaUp() {
+  if (G.ch3.revealed) return;
+  G.ch3.revealed = true;
+  goalDone("antenna");
+  showIslets(true);
+  sfx.radio();
+  say("radio", "rAntenna1"); say("radio", "rAntenna2"); say("diary", "dAntenna");
+  toast(tr("survivorsFound"), 3.4);
+  checkCh3End();
+}
+function updateIslets(dt) {
+  for (const i of islets) {
+    i.sm.visible = i.g.visible && !!G.ch3?.revealed;
+    if (!i.sm.visible) continue;
+    for (const m of i.sm.children) {
+      const u = m.userData; u.k = (u.k + dt * 0.03) % 1;
+      const k = u.k, sz = 1 + k * 5;
+      m.position.set(k * k * 14 + Math.sin(u.r + k * 5), k * 45, Math.cos(u.r + k * 4));
+      m.scale.setScalar(sz);
+      m.material.color.setScalar(0.9 * Math.max(0.35, Math.min(1, look.light / 2.2 + 0.25)));
+      m.material.opacity = 0.5 * (1 - k) * Math.min(1, k * 10);
+    }
+  }
+}
+function renderMap3() {
+  const c3 = G.ch3;
+  drawIslandMap($("mapc"), {
+    tr, topAt, typeAt: (x, z) => { for (let y = MAXY; y >= -1; y--) { const c = cellAt(x, y, z); if (c) return c; } return null; }, half: ISLE_HALF,
+    pos: { x: P.pos.x, z: P.pos.z, yaw: P.yaw }, pool: POOL, lagoon: LAGOON, summit: SUMMIT,
+    bed: bedObj(), antenna: landObjsOf("antenna")[0] || null, bags: bags3, fires: landObjsOf("campfire"),
+    survivors: c3.revealed ? SURVIVORS.map((s) => ({ ...s, name: tr("surv_" + s.id) })) : [], t,
+  });
+}
+
+// ---- story, goals and the end of chapter 3 ----
+function updateStory3() {
+  const f = G.flags, ph = phaseAbs();
+  if (!f.oldFire && Math.hypot(P.pos.x - CAMP.x, P.pos.z - CAMP.z) < 3.2) { f.oldFire = true; say("diary", "dOldFire"); say("radio", "rOldFire"); }
+  if (!f.night4 && ph >= 3.66) { f.night4 = true; say("diary", bedObj() ? "dNight4Bed" : "dNight4"); }
+  if (!f.ch3Bow && G.goals.bow) f.ch3Bow = true;
+  if (f.ch3EndAt && !f.chapter3Done && G.time > f.ch3EndAt) completeChapter3();
+}
+function checkCh3End() {
+  if (!isCh3() || G.flags.ch3EndAt || G.flags.chapter3Done) return;
+  if (GOALS3.every((g) => G.goals[g])) { G.flags.ch3EndAt = G.time + 9; say("radio", "rCh3End"); }
+}
+function completeChapter3() {
+  if (G.flags.chapter3Done) return;
+  G.flags.chapter3Done = true;
+  $("radio").classList.remove("show"); msgQ.length = 0; msg = null;
+  sfx.jingle();
+  const kind = G.ch2?.pet.kind && G.ch2.pet.state === "land" ? G.ch2.pet.kind : null;
+  const stats = [[tr("stDays"), String(Math.min(dayNum(), 99))], [tr("stBlocks"), String(G.count.placed || 0)], [tr("stCrops"), String(G.count.harvested || 0)],
+    [tr("stBoars"), String(G.count.boars || 0)], [tr("stDeaths"), String(G.count.deaths)], [tr("stCrew"), kind ? tr(kind === "dog" ? "crewDog" : "crewCat") : tr("crewNone")]];
+  const teaser = el("div", "teaser"); teaser.append(el("b", "", tr("teaserHead3")), el("p", "", tr("teaserTxt3")));
+  const go = el("button", "btn", tr("cardGo3")); go.id = "cardGo";
+  const neu = el("button", "btn ghost", tr("newGame"));
+  go.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); });
+  neu.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); newGame(true); });
+  const btns = el("div", "btns"); btns.append(go, neu);
+  showCard("ch3", [el("small", "", tr("cardKicker")), el("h1", "", tr("cardTitle3")), el("p", "lead", tr("cardLead3")), statList(stats), teaser, btns]);
+  renderGoals(); saveGame();
+}
+function goalText3(g) { return tr("g3_" + g); }
+function tipText3() {
+  const s = G.stats, gl = G.goals;
+  if (G.flags.chapter3Done) return "";
+  if (bags3.length && !G.flags.bagTip) return raw("tipBag");
+  if (s.water < 30 && !(inv.bottle || inv.cupWater || inv.coconut)) return gl.water ? raw("tipDrinkPool") : raw("tipFindWater");
+  if (s.food < 30 && !["fish", "cooked", "coconut", "banana", "potato", "bakedPotato", "cookedMeat", "meat"].some((k) => inv[k] > 0)) return raw("tipFood3");
+  if (!(inv.axe > 0) && !(G.count.palms > 0)) return inv.stone >= 2 && inv.rope >= 1 && inv.plank >= 1 ? raw("tipCraftAxe") : raw("tipGather");
+  if (!landObjsOf("workbench").length && !(inv.workbench > 0)) return raw("tipBench");
+  if (inv.workbench > 0 && !landObjsOf("workbench").length) return raw("tipPlaceBench");
+  if (!gl.water) return raw("tipFindWater");
+  if (!gl.bow) return raw("tipBow");
+  if (!gl.shelter) {
+    const sh = shelterState();
+    if (!sh.bed) return inv.bed > 0 ? raw("tipPlaceBed") : raw("tipBed");
+    if (!sh.floor) return raw("tipFloor");
+    if (sh.walls < 3) return raw("tipWalls", { n: sh.walls });
+    if (!sh.roof) return raw("tipRoof");
+  }
+  if (!gl.crop) {
+    const pl = landObjsOf("planter");
+    if (!pl.length) return inv.planter > 0 ? raw("tipPlacePlanter") : raw("tipPlanter");
+    if (!pl.some((o) => o.data.crop)) return got1Seed() ? raw("tipPlant") : raw("tipSeeds");
+    if (pl.some((o) => o.data.crop && o.data.g >= 1)) return raw("tipHarvest");
+    if (pl.some((o) => o.data.crop && G.time >= o.data.wetUntil)) return raw("tipWaterCrop");
+    return raw("tipWait");
+  }
+  if (!gl.antenna) return inv.antenna > 0 ? raw("tipPlaceAntenna") : raw("tipAntenna");
+  return raw("tipCh3Done");
+}
+function hint3() {
+  if (dead || !started || sleeping) return "";
+  if (btn.r && digHold.key) return raw("hDigging");
+  const k = a3.kind;
+  if (k === "obj") { const o = objAction3(a3.obj, sel); if (o) return o.run ? raw("clickDo", { a: o.label }) : o.label; }
+  if (k === "pet") { const pa = petAction3(); if (pa) return raw("clickDo", { a: pa.label }); }
+  if (k === "bag") return raw("clickDo", { a: raw("actBag") });
+  if (k === "arrow") return raw("clickDo", { a: raw("actArrow") });
+  if (k === "pool") return raw("clickDo", { a: raw(sel === "cup" && inv.cup > 0 ? "actFillPool" : "actDrinkPool") });
+  if (k === "prop") {
+    const p = a3.prop;
+    if (p.kind === "palm") return sel === "axe" || sel === "knife" ? raw("clickDo", { a: raw("actChop") }) : raw("needAxe");
+    if (p.kind === "rock") return sel === "pickaxe" ? raw("clickDo", { a: raw("actMine") }) : raw("needPick");
+    return raw("clickDo", { a: raw("act_" + p.kind) });
+  }
+  if ((k === "crab" || k === "boar") && WEAPON_REACH[sel]) return raw("clickDo", { a: raw(k === "crab" ? "actHitCrab" : "actHitBoar") });
+  if (sel === "bow") return inv.arrow > 0 ? (bow.drawing ? raw("hBowRelease") : raw("hBow")) : raw("noArrows");
+  if (BLOCK_OF[sel]) return a3.place ? (G.flags.built3 ? raw("hPlace3Short") : raw("hPlace3")) : raw("hLookGround");
+  if (LAND_OBJ.has(sel) && inv[sel] > 0) return a3.placeObj ? raw(sel === "antenna" ? "hPlaceAntenna" : "hPlaceObj", { x: name(sel) }) : raw("hLookGround");
+  if (SEED_KIND[sel]) return raw("hSeed");
+  if (sel === "cupWater") return raw("hCupWater");
+  if (sel === "cup") return raw("hCup3");
+  if (["banana", "potato", "bakedPotato", "cookedMeat", "cooked", "coconut"].includes(sel)) return raw("hEat");
+  if (sel === "meat" || sel === "fish") return raw("hEatRaw3");
+  if (k === "block" && a3.block.t < REACH3) {
+    const dt = digTarget();
+    if (dt?.why === "needPick") return raw("needPick");
+    if (dt?.block) return raw("hDig", { x: raw("blk_" + dt.block.c.t) });
+  }
+  return "";
+}
+function resolveThrust3() {
+  const tool = sel, reach = WEAPON_REACH[tool] ?? 2.5, cone = THREE.MathUtils.degToRad(tool === "spear" ? 20 : 28);
+  camera.getWorldDirection(_fw);
+  // animals first
+  let best = null, bd = Infinity;
+  for (const a of [...crabs, ...boars]) {
+    if (a.dead) continue;
+    const v = _v.set(a.x, a.y + (a.kind === "boar" ? 0.55 : 0.15), a.z).sub(camera.position), d = v.length();
+    if (d < reach + (a.kind === "boar" ? 0.6 : 0.3) && _fw.angleTo(v) < cone + (d < 1.4 ? 0.5 : 0) && d < bd) { bd = d; best = a; }
+  }
+  if (best) { hurtAnimal(best, 1, _fw); sfx.stab(); return; }
+  if (P.inWater && shark.state !== "flee" && shark.head(_h).distanceTo(camera.position) < reach + 0.6) { hitShark(); return; }
+  // fish in the lagoon
+  for (const f of fishes) {
+    if (f.away > 0 || (tool !== "spear" && tool !== "knife")) continue;
+    const v = new THREE.Vector3(f.x, f.y + 0.1, f.z).sub(camera.position), d = v.length();
+    if (d < reach + 0.3 && _fw.angleTo(v) < cone) { f.away = 12 + Math.random() * 10; splashAt(f.x, f.z, 10, 2); G.count.fish++; give({ fish: 1 }); sfx.pop(); return; }
+  }
+  if (a3.kind === "prop" && a3.t < reach + 0.4) gatherProp(a3.prop, tool);
+}
+function primary3() {
+  if (dead || !started || sleeping) return;
+  computeAim3();
+  if (a3.kind === "obj" && hook.state === "held") { const o = objAction3(a3.obj, sel); if (o && o.run) { o.run(); swing = 1; saveSoon(); return; } }
+  if (a3.kind === "pet" && hook.state === "held") { const pa = petAction3(); if (pa) { pa.run(); swing = 1; saveSoon(); return; } }
+  if (a3.kind === "bag") { takeBag(a3.bag); swing = 1; G.flags.bagTip = true; return; }
+  if (a3.kind === "arrow") { pickArrow(a3.arrow); swing = 1; return; }
+  if (a3.kind === "pool" && hook.state === "held") { drinkPool(); swing = 1; saveSoon(); return; }
+  if (a3.kind === "prop" && ["pebble", "wildPotato", "wildBanana", "wreck"].includes(a3.prop.kind) && hook.state === "held") { gatherProp(a3.prop, sel); swing = 1; saveSoon(); return; }
+  if (a3.kind === "prop" && a3.prop.kind === "bush" && !WEAPON_REACH[sel] && hook.state === "held" && sel !== "bow") { gatherProp(a3.prop, "hand"); swing = 1; return; }
+  if (BLOCK_OF[sel] && inv[sel] > 0) { placeBlock3(); return; }
+  if (LAND_OBJ.has(sel) && inv[sel] > 0) { placeObj3(sel); return; }
+  switch (sel) {
+    case "hook":
+      if (hook.state === "held") { hook.state = "charging"; hook.charge = 0; }
+      else if (hook.state === "water") hook.reeling = true;
+      break;
+    case "spear": case "knife": case "axe": case "pickaxe": thrust(); break;
+    case "bow": startDraw(); break;
+    case "fish": case "cooked": case "coconut": case "banana": case "potato": case "bakedPotato": case "meat": case "cookedMeat": eat(sel); break;
+    case "cupWater": case "bottle": drink(sel); break;
+    case "nails": toast(tr("hNails3"), 2.2); sfx.denied(); break;
+    case "cup": toast(tr("hCup3"), 2.2); sfx.denied(); break;
+    default: if (SEED_KIND[sel]) { toast(tr("hSeed"), 2.4); sfx.denied(); }
+  }
+}
+// everything chapter 3 does in a frame (after the player moved)
+function updateCh3(dt) {
+  updateSleep(dt);
+  updateAnimals(dt);
+  updatePet3(dt);
+  updateArrows(dt);
+  updateFallers(dt);
+  updateRegrow(dt);
+  updateLights3();
+  updateIslets(dt);
+  animateWater(t);
+  for (const o of landObjsOf("planter")) updatePlanter(o, dt);
+  for (const o of landObjsOf("antenna")) o.mesh.userData.light.visible = Math.sin(t * 4) > 0;
+  updateStory3();
+  if (Math.random() < dt * 0.5) checkShelter();
+  checkCh3End();
 }
 
 // ---------- update ----------
@@ -2051,12 +3302,13 @@ function updateHook(dt) {
     hook.vel.y -= 12 * dt;
     hook.pos.addScaledVector(hook.vel, dt);
     const w = waveH(hook.pos.x, hook.pos.z, t);
-    const onRaft = cells.has(key(Math.round(hook.pos.x), Math.round(hook.pos.z))) && hook.pos.y < bob + RAFT_TOP + 0.05;
-    if (hook.pos.y < w || onRaft) {
+    const onRaft = !isCh3() && cells.has(key(Math.round(hook.pos.x), Math.round(hook.pos.z))) && hook.pos.y < bob + RAFT_TOP + 0.05;
+    const onLand3 = isCh3() && solidTopAt(hook.pos.x, hook.pos.y, hook.pos.z) !== null;
+    if (hook.pos.y < w || onRaft || onLand3) {
       hook.state = "water";
-      if (!onRaft) { sfx.splash(0.7); splashAt(hook.pos.x, hook.pos.z, 6, 1.4); } else sfx.knock();
+      if (!onRaft && !onLand3) { sfx.splash(0.7); splashAt(hook.pos.x, hook.pos.z, 6, 1.4); } else sfx.knock();
       // open water: a fish may bite if you wait
-      const far = !onRaft && rectGap(hook.pos.x, hook.pos.z) > 2.2;
+      const far = isCh3() ? !onLand3 && !islandLandAt(hook.pos.x, hook.pos.z) && bedTop(hook.pos.x, hook.pos.z) < -0.4 : !onRaft && rectGap(hook.pos.x, hook.pos.z) > 2.2;
       const rodK = G.flags.rod; // the fishing rod: a bite every cast, and sooner
       hook.biteT = far && (cfg.alwaysBite || rodK || Math.random() < 0.7) ? (cfg.alwaysBite ? 1.2 : rodK ? 1 + Math.random() * 1.6 : 2 + Math.random() * 3.5) : Infinity;
     }
@@ -2065,6 +3317,7 @@ function updateHook(dt) {
   if (hook.state === "water") {
     const w = waveH(hook.pos.x, hook.pos.z, t);
     hook.pos.y = w + 0.02;
+    if (isCh3()) { const lt = topAt(hook.pos.x, hook.pos.z); if (lt !== null && lt > hook.pos.y - 0.02) hook.pos.y = lt + 0.02; }
     if (hook.carry.length || hook.reeling) hook.biteT = hook.fish ? hook.biteT : Infinity;
     if (!hook.fish && hook.biteT < Infinity) {
       hook.biteT -= dt;
@@ -2083,7 +3336,7 @@ function updateHook(dt) {
     if (!hook.fish) for (const d of debris) if (!d.caught && Math.hypot(d.x - hook.pos.x, d.z - hook.pos.z) < CATCH_R * (d.type === "sail" || d.type === "wreck" ? 1.3 : 1)) {
       d.caught = true; d.off.set(d.x - hook.pos.x, 0, d.z - hook.pos.z).multiplyScalar(0.5); hook.carry.push(d); sfx.pop();
     }
-    const onRaft = cells.has(key(Math.round(hook.pos.x), Math.round(hook.pos.z)));
+    const onRaft = !isCh3() && cells.has(key(Math.round(hook.pos.x), Math.round(hook.pos.z)));
     if (Math.hypot(P.pos.x - hook.pos.x, P.pos.z - hook.pos.z) < 1.4 || (onRaft && hook.reeling)) collectHook();
   }
   for (const d of hook.carry) { d.x = hook.pos.x + d.off.x; d.z = hook.pos.z + d.off.z; }
@@ -2132,7 +3385,7 @@ function storyRadio() {
   renderGoals();
 }
 
-const currentK = () => (G.chapter === 2 ? 0.06 : 1); // chapter 2: the current has died down
+const currentK = () => (G.chapter >= 2 ? 0.06 : 1); // chapter 2: the current has died down
 const TYPES2 = ["plank", "plank", "plank", "leaf", "leaf", "scrap", "barrel"];
 function updateDebris(dt) {
   spawnT -= dt;
@@ -2147,7 +3400,7 @@ function updateDebris(dt) {
     } else if (spawnT <= 0 && rigged && G.ch2.v > 1 && free < 4) {
       spawnDebris(TYPES2[Math.floor(Math.random() * TYPES2.length)], raftCenter.x + (Math.random() - 0.5) * 24, raftCenter.z - 45 - Math.random() * 15); spawnT = 18 + Math.random() * 14;
     } else if (spawnT <= 0) spawnT = 3;
-  } else if (spawnT <= 0 && free < 11 && G.flags.radio) { spawnDebris(TYPES[Math.floor(Math.random() * TYPES.length)], -38 - Math.random() * 6, -16 + Math.random() * 26); spawnT = 2.6 + Math.random() * 2.2; }
+  } else if (spawnT <= 0 && free < 11 && G.flags.radio && G.chapter === 1) { spawnDebris(TYPES[Math.floor(Math.random() * TYPES.length)], -38 - Math.random() * 6, -16 + Math.random() * 26); spawnT = 2.6 + Math.random() * 2.2; }
   beacon.visible = false;
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i];
@@ -2179,6 +3432,7 @@ function updateDebris(dt) {
 let hintTxt = "";
 function setHint() {
   let h = "";
+  if (isCh3()) { h = hint3(); if (h !== hintTxt) { hintTxt = h; fillKeys($("reelhint"), h); } $("reelhint").style.opacity = h ? "1" : "0"; return; }
   const o = aim.obj ? objAction(aim.obj, sel) : null;
   const pa = !o ? petAction() : null;
   if (dead || !started) h = "";
@@ -2245,19 +3499,25 @@ function step(dt) {
   t += dt;
   if (!dead && !card.open) G.time += dt;
   sharkCtx.t = t;
-  if (G.ch2) { updateStorm(dt); updateSail(dt); }
+  const ch3 = isCh3();
+  if (G.chapter === 2 && G.ch2) { updateStorm(dt); updateSail(dt); }
   applyLook();
   const prevBob = bob;
-  bob = waveH(0, 0, t) * 0.9;
-  raft.position.y = bob;
-  raft.rotation.z = (waveH(1.5, 0, t) - waveH(-1.5, 0, t)) * 0.12;
-  raft.rotation.x = -(waveH(0, 1.5, t) - waveH(0, -1.5, t)) * 0.12;
-  updatePlayer(dt, prevBob);
+  if (ch3) { // the raft lies beached in the shallows; you walk the island
+    bob = 0; raft.position.y = -0.12 + waveH(raft.position.x, raft.position.z, t) * 0.25; raft.rotation.z = 0; raft.rotation.x = 0;
+    updatePlayer3(dt);
+  } else {
+    bob = waveH(0, 0, t) * 0.9;
+    raft.position.y = bob;
+    raft.rotation.z = (waveH(1.5, 0, t) - waveH(-1.5, 0, t)) * 0.12;
+    raft.rotation.x = -(waveH(0, 1.5, t) - waveH(0, -1.5, t)) * 0.12;
+    updatePlayer(dt, prevBob);
+  }
   if (settings.smooth) { const k = 1 - Math.exp(-dt * 24); P.yaw += (lookTarget.yaw - P.yaw) * k; P.pitch += (lookTarget.pitch - P.pitch) * k; }
   else { P.yaw = lookTarget.yaw; P.pitch = lookTarget.pitch; }
   shakeK = Math.max(0, shakeK - dt * 1.6);
   const sh = shakeK * shakeK * 0.08;
-  camera.position.set(P.pos.x + (Math.random() - 0.5) * sh, P.pos.y + EYE + (P.onGround ? Math.sin(P.walkT * 2) * 0.03 : 0) + (Math.random() - 0.5) * sh, P.pos.z);
+  camera.position.set(P.pos.x + (Math.random() - 0.5) * sh, P.pos.y + EYE + (ch3 ? eyeOff : 0) + (P.onGround ? Math.sin(P.walkT * 2) * 0.03 : 0) + (Math.random() - 0.5) * sh, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, raft.rotation.z * 0.5 + Math.sin(t * 0.8) * 0.004);
   // hands
   const charge = hook.state === "charging" ? hook.charge : 0;
@@ -2265,10 +3525,13 @@ function step(dt) {
   let th = 0;
   if (thrustT > 0) {
     thrustT -= dt; const k = 1 - thrustT / 0.4; th = Math.sin(Math.min(1, k) * Math.PI);
-    if (!thrustHit && k > 0.35) { thrustHit = true; resolveThrust(); }
+    if (!thrustHit && k > 0.35) { thrustHit = true; ch3 ? resolveThrust3() : resolveThrust(); }
   }
-  view.position.set(0.3 + Math.sin(P.walkT) * 0.01, -0.3 + Math.abs(Math.cos(P.walkT)) * 0.01 - charge * 0.04 + Math.sin(t * 1.3) * 0.003 + th * 0.06, -0.5 + charge * 0.12 - swing * 0.1 - th * (sel === "spear" ? 0.75 : 0.35));
-  view.rotation.set(charge * 0.6 - swing * 0.5 - th * 0.15, 0.08 - th * 0.08, 0);
+  const chop = sel === "axe" || sel === "pickaxe"; // tools swing down instead of stabbing
+  const bd = sel === "bow" ? bow.draw : 0;
+  view.position.set(0.3 + Math.sin(P.walkT) * 0.01 - bd * 0.12, -0.3 + Math.abs(Math.cos(P.walkT)) * 0.01 - charge * 0.04 + Math.sin(t * 1.3) * 0.003 + th * (chop ? -0.04 : 0.06) + bd * 0.08, -0.5 + charge * 0.12 - swing * 0.1 - th * (sel === "spear" ? 0.75 : chop ? 0.15 : 0.35) + bd * 0.08);
+  view.rotation.set(charge * 0.6 - swing * 0.5 - th * (chop ? -0.9 : 0.15) + (chop ? 0.5 * (1 - th) - 0.3 : 0), 0.08 - th * 0.08 + bd * 0.1, 0);
+  if (sel === "bow" && heldModels.bow) setBowDraw(heldModels.bow, bd, inv.arrow > 0);
   tip.position.set(0.03, 0.16, -0.15);
   view.visible = started && !P_steer; // at the tiller both hands are on the rudder
   updateHook(dt);
@@ -2276,24 +3539,28 @@ function step(dt) {
   updateFish(dt);
   updateParts(dt);
   // the shark: a swimmer is prey once they have been in the water a moment
-  sharkCtx.radius = raftCenter.half;
-  sharkCtx.swimmer = P.inWater && P.waterT > 0.6 && !dead ? P.pos : null;
+  sharkCtx.radius = ch3 ? 27 : raftCenter.half;
+  sharkCtx.center = ch3 ? ISLE_C : raftCenter;
+  sharkCtx.pickBlock = ch3 ? noBlock : pickBlock;
+  sharkCtx.swimmer = P.inWater && P.waterT > 0.6 && !dead && (!ch3 || deepAt(P.pos.x, P.pos.z)) ? P.pos : null;
   // the shark is bolder at night and in the storm: it comes for the raft sooner and hunts faster
   const night = look.night > 0.5 ? 1 : 0;
   if (shark.state === "circle") shark.biteT -= dt * (0.6 * night + 1.2 * stormK);
   sharkCtx.aggro = 1 + 0.2 * night + 0.25 * stormK;
   shark.update(dt, sharkCtx);
-  if (G.ch2) { updatePet(dt); updatePOIs(dt); updateWake(dt); updateRig(dt); updateSmoke(dt); }
+  if (G.chapter === 2 && G.ch2) { updatePet(dt); updatePOIs(dt); updateWake(dt); updateRig(dt); updateSmoke(dt); }
+  if (ch3) updateCh3(dt);
   for (const m of cells.values()) {
     const u = m.userData;
     if (u.shake > 0) { u.shake = Math.max(0, u.shake - dt * 2.2); m.position.x = u.cell[0] + (Math.random() - 0.5) * 0.1 * u.shake; m.position.z = u.cell[1] + (Math.random() - 0.5) * 0.1 * u.shake; m.position.y = BLOCK_Y + (Math.random() - 0.5) * 0.06 * u.shake; }
   }
   // objects: fire, cooking, catcher water
-  let fire = null;
-  for (const o of objs.values()) {
+  let fire = null, fireD = Infinity;
+  for (const o of allObjs()) {
     if (o.type !== "campfire") continue;
     animateCampfire(o.mesh, t, dt, Math.max(look.night, stormK * 0.6));
-    fire = fire || o;
+    const fd = Math.hypot(o.mesh.position.x - P.pos.x, o.mesh.position.z - P.pos.z) + (landObjs.size && o.mesh.parent === raft ? 1e3 : 0);
+    if (fd < fireD) { fireD = fd; fire = o; }
     o.data.grill.forEach((g, i) => {
       if (!g) return;
       const wasDone = g.t >= COOK_T[g.kind];
@@ -2301,7 +3568,7 @@ function step(dt) {
       if (!wasDone && g.t >= COOK_T[g.kind]) {
         grillMesh(o, i); sfx.sizzle(); sfx.pop();
         if (g.kind === "fish") { G.count.cooked++; if (!G.goals.cooked) G.goals.cooked = true; checkGoals(); toast(tr("fishDone"), 2); }
-        else toast(tr("cupDone"), 2);
+        else toast(tr(g.kind === "cup" ? "cupDone" : "foodDone"), 2);
       }
     });
     if (Math.random() < dt * 3 && o.mesh.getWorldPosition(tmp).distanceTo(camera.position) < 8) sfx.crackle();
@@ -2310,9 +3577,10 @@ function step(dt) {
   else fireLight.intensity = 0;
   updateRain(dt);
   // building and aiming
-  computeAim();
-  const placing = (sel === "plank" || OBJ_TYPES.has(sel)) && inv[sel] > 0;
-  showMarkers(placing && !btn.r && !aim.obj);
+  if (ch3) { computeAim3(); showMarkers(false); ghost.visible = false; showPlace3(); updateRemove3(dt); }
+  else computeAim();
+  const placing = !ch3 && (sel === "plank" || OBJ_TYPES.has(sel)) && inv[sel] > 0;
+  if (!ch3) showMarkers(placing && !btn.r && !aim.obj);
   ghost.visible = placing && !!aim.place && !btn.r && !aim.obj;
   if (ghost.visible) {
     const top = OBJ_TYPES.has(sel);
@@ -2320,7 +3588,7 @@ function step(dt) {
     ghost.position.set(aim.place[0], top ? RAFT_TOP + 0.4 : BLOCK_Y, aim.place[1]);
     ghostBox.material.opacity = 0.26 + Math.sin(t * 5) * 0.08;
   }
-  updateRemove(dt);
+  if (!ch3) updateRemove(dt);
   target = findTarget();
   showTarget();
   // survival, story, sky
@@ -2370,7 +3638,8 @@ function step(dt) {
 }
 
 // ---------- save / load ----------
-// Format version 2 (chapter 2). A version-1 save (chapter 1, also under the old key) is migrated when it is read.
+// Format version 3 (chapter 3). Version-1 (chapter 1, also under the old key) and version-2 (chapter 2) saves are
+// migrated when they are read: nothing in them changes meaning, chapter 3 adds its own `ch3` block.
 function saveSoon() { if (saveSoonT < 0) saveSoonT = 0.5; }
 function serialize() {
   const lost = debris.find((d) => d.type === "lost") || hook.carry.find((d) => d.type === "lost");
@@ -2383,6 +3652,12 @@ function serialize() {
     lost: lost ? { x: lost.x, z: lost.z, items: lost.items, life: lost.life } : null,
     shark: { biteT: shark.biteT },
     ch2: G.ch2 ? { ...G.ch2, frame: { ...Fr }, floating } : null,
+    ch3: isCh3() ? {
+      ...G.ch3, edits: cellEdits(), pos3: [P.pos.x, P.pos.y, P.pos.z],
+      objs: [...landObjs.values()].map((o) => ({ type: o.type, x: o.x, y: o.y, z: o.z, base: o.base, data: o.data })),
+      bags: bags3.map((b) => ({ x: b.x, y: b.y, z: b.z, items: b.items })),
+      arrows: arrows3.filter((a) => a.stuck).map((a) => a.mesh.position.toArray().map((v) => +v.toFixed(2))),
+    } : null,
   };
 }
 function saveGame() {
@@ -2390,11 +3665,12 @@ function saveGame() {
   if (!started) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch {}
 }
-// v1 -> v2: chapter 1, no chapter-2 state; everything else has the same shape
+// v1 -> v3: chapter 1, no chapter-2/3 state; v2 -> v3: chapter 1 or 2, no chapter-3 state. The rest keeps its shape.
 function migrate(s) {
   if (!s || !Array.isArray(s.cells)) return null;
-  if (s.v === 1) return { ...s, v: 2, chapter: 1, ch2: null, migratedFrom: 1 };
-  if (s.v === 2) return s;
+  if (s.v === 1) return { ...s, v: SAVE_V, chapter: 1, ch2: null, ch3: null, migratedFrom: 1 };
+  if (s.v === 2) return { ...s, v: SAVE_V, chapter: s.chapter === 2 ? 2 : 1, ch3: null, migratedFrom: 2 };
+  if (s.v === 3) return s;
   return null;
 }
 function readSave() {
@@ -2405,6 +3681,9 @@ function readSave() {
   } catch { return null; }
 }
 function clearWorld() {
+  leaveIsland();
+  if (PET.mesh && PET.mesh.parent) PET.mesh.parent.remove(PET.mesh);
+  for (const h of HEARTS) raft.add(h.s);
   for (const m of [...cells.values()]) raft.remove(m);
   cells.clear();
   for (const o of objs.values()) raft.remove(o.mesh, o.hit);
@@ -2469,6 +3748,19 @@ function newChapter2Game(withIntro) {
   tail.visible = false;
   startChapter2(withIntro);
 }
+// ?chapter=3 (tests, screenshots, a quick look): chapters 1 and 2 done, with a dog, then chapter 3 begins on the beach
+function newChapter3Game(withIntro) {
+  newChapter2Game(false);
+  msgQ.length = 0; msg = null;
+  Object.assign(G.ch2.pet, { kind: "dog", state: "raft", x: 0, z: 0, food: 85 });
+  Object.assign(G.flags, { setSail: true, steered: true, sailPlaced: true, rudderPlaced: true, chapter2Done: true, rod: true });
+  for (const g of ["sail", "rudder", "pet", "storm", "island"]) G.goals[g] = true;
+  addObj("sail", 0, 1); addObj("rudder", 0, 2);
+  Object.assign(G.inv, { cloth: 0, plank: 6, rope: 3, leaf: 2, scrap: 1, fish: 1, coconut: 2, nails: 2 });
+  G.ch2.dist = 1150; G.count.deaths = 0;
+  G.time = (2.95 - START_PHASE) * DAY;
+  startChapter3(withIntro);
+}
 function loadGame(s = readSave()) {
   if (!s) return false;
   try {
@@ -2476,12 +3768,12 @@ function loadGame(s = readSave()) {
     G = freshState();
     Object.assign(G.stats, s.stats); Object.assign(G.inv, s.inv); Object.assign(G.flags, s.flags); Object.assign(G.goals, s.goals); Object.assign(G.count, s.count);
     Object.assign(G.rain, s.rain || {}); G.time = s.time || 0; inv = G.inv;
-    G.chapter = s.chapter === 2 && s.ch2 ? 2 : 1;
+    G.chapter = s.chapter === 3 && s.ch3 && s.ch2 ? 3 : s.chapter >= 2 && s.ch2 ? 2 : 1;
     for (const [x, z] of s.cells) addBlock(x, z);
     if (!cells.has("0,0")) addBlock(0, 0);
     for (const o of s.objs || []) if (cells.has(key(o.x, o.z)) && OBJ_TYPES.has(o.type)) addObj(o.type, o.x, o.z, o.data);
     if (s.tail && G.chapter === 1) { Object.assign(tailState, s.tail); tail.visible = true; } else tail.visible = false;
-    if (G.chapter === 2) {
+    if (G.chapter >= 2) {
       const c2 = Object.assign(freshCh2(), s.ch2);
       c2.pet = Object.assign(freshCh2().pet, s.ch2.pet || {});
       c2.storm = Object.assign({ phase: "none", t: 0, k: 0 }, s.ch2.storm || {});
@@ -2489,9 +3781,10 @@ function loadGame(s = readSave()) {
       stormK = c2.storm.k || 0;
       ensureIsland();
       if (c2.bank) showBank();
-      for (const w of c2.wrecks) { showWing(w); if (!w.looted) spawnWreckLoot(w); }
+      for (const w of c2.wrecks) { showWing(w); if (!w.looted && G.chapter === 2) spawnWreckLoot(w); }
       if (c2.door) showDoor();
-      if (c2.pet.state === "raft" && c2.pet.kind) { buildPet(c2.pet.kind); raft.add(PET.mesh); if (!cells.has(key(Math.round(c2.pet.x), Math.round(c2.pet.z)))) { c2.pet.x = 0; c2.pet.z = 0; } }
+      if (G.chapter === 3) load3(s);
+      else if (c2.pet.state === "raft" && c2.pet.kind) { buildPet(c2.pet.kind); raft.add(PET.mesh); if (!cells.has(key(Math.round(c2.pet.x), Math.round(c2.pet.z)))) { c2.pet.x = 0; c2.pet.z = 0; } }
       for (const f of c2.floating || []) { const l = toLocal(f.x, f.z, {}); spawnDebris("obj", l.x, l.z, { objType: f.type, objData: f.data, slow: true, special: true }); }
       delete c2.floating;
     }
@@ -2502,12 +3795,13 @@ function loadGame(s = readSave()) {
     const [px, pz] = s.pos || [0, 0];
     const onRaft = cells.has(key(Math.round(px), Math.round(pz)));
     P.pos.set(onRaft ? px : 0, RAFT_TOP + bob + 0.05, onRaft ? pz : 0); P.vel.set(0, 0, 0);
+    if (G.chapter === 3) { const [x, y, z] = s.ch3.pos3 || [LANDING.x, 1, LANDING.z - 4]; P.pos.set(x, (topAt(x, z) ?? y) > y + 0.6 ? topAt(x, z) + 0.05 : y + 0.05, z); P.onGround = false; }
     lookTarget.yaw = P.yaw = s.yaw ?? 0.35; lookTarget.pitch = P.pitch = -0.15;
     sel = s.sel || "hook";
     rainK = G.time < G.rain.until ? 1 : 0;
     started = true; view.visible = true; document.body.classList.remove("menu");
     setHeld(); renderHotbar(); renderGoals(); renderStats(); applyLook();
-    say("diary", G.chapter === 2 ? "dWelcomeBack2" : "dWelcomeBack", { d: dayNum() });
+    say("diary", G.chapter === 3 ? "dWelcomeBack3" : G.chapter === 2 ? "dWelcomeBack2" : "dWelcomeBack", { d: dayNum() });
     // a finished chapter 1 (also from an old save): offer chapter 2 right away
     if (G.chapter === 1 && G.flags.chapterDone && !DEBUG) setTimeout(() => { if (G.chapter === 1 && !card.open) completeChapter(); }, 600);
     return true;
@@ -2515,6 +3809,20 @@ function loadGame(s = readSave()) {
     console.warn("save could not be loaded, starting fresh", e && e.message);
     return false;
   }
+}
+// chapter 3 from a save: the island with your changes, your camp, your bags and the pet
+function load3(s) {
+  const c3 = Object.assign(freshCh3(), s.ch3);
+  G.ch3 = c3;
+  for (const g of GOALS3) G.goals[g] = !!s.goals?.[g];
+  applyEdits(c3.edits || []); voxDirty = (c3.edits || []).length > 0;
+  rebuildProps(goneSet()); propsDirty = true;
+  enterIsland();
+  for (const o of c3.objs || []) if (LAND_OBJ.has(o.type)) addLandObj(o.type, o.x, o.y, o.z, o.base, o.data);
+  for (const b of c3.bags || []) addBag(b.x, b.y, b.z, b.items);
+  for (const [x, y, z] of c3.arrows || []) { const m = makeArrow(); m.position.set(x, y, z); m.rotation.x = -1.5; scene.add(m); arrows3.push({ mesh: m, pos: m.position.clone(), vel: new THREE.Vector3(), stuck: true, power: 0, age: 0 }); }
+  delete c3.objs; delete c3.bags; delete c3.arrows; delete c3.edits; delete c3.pos3;
+  placePetLand();
 }
 window.addEventListener("pagehide", saveGame);
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveGame(); });
@@ -2547,17 +3855,18 @@ function renderMenu() {
   cont.textContent = started ? tr("resume") : tr("continue");
   neu.textContent = confirmNew ? tr("newConfirm") : tr("newGame");
   neu.classList.toggle("primary", !started && !save);
-  $("menuSub").textContent = save && !started ? `${tr(save.chapter === 2 ? "menuSub2" : "menuSub")} · ${tr("menuSave", { d: Math.floor(START_PHASE + (save.time || 0) / DAY) + 1 })}` : tr(G.chapter === 2 ? "menuSub2" : "menuSub");
+  const sub = (c) => tr(c === 3 ? "menuSub3" : c === 2 ? "menuSub2" : "menuSub");
+  $("menuSub").textContent = save && !started ? `${sub(save.chapter)} · ${tr("menuSave", { d: Math.floor(START_PHASE + (save.time || 0) / DAY) + 1 })}` : sub(G.chapter);
 }
 $("btnContinue").addEventListener("click", (e) => {
   e.stopPropagation(); startAudio();
-  if (!started && !loadGame()) (CH2_START ? newChapter2Game(true) : newGame(true));
+  if (!started && !loadGame()) (CH3_START ? newChapter3Game(true) : CH2_START ? newChapter2Game(true) : newGame(true));
   lockPointer();
 });
 $("btnNew").addEventListener("click", (e) => {
   e.stopPropagation(); startAudio();
   if ((started || readSave()) && !confirmNew) { confirmNew = true; renderMenu(); return; }
-  confirmNew = false; CH2_START ? newChapter2Game(true) : newGame(true); lockPointer(); renderMenu();
+  confirmNew = false; CH3_START ? newChapter3Game(true) : CH2_START ? newChapter2Game(true) : newGame(true); lockPointer(); renderMenu();
 });
 overlay.addEventListener("click", () => { if (started) lockPointer(); });
 
@@ -2584,7 +3893,7 @@ requestAnimationFrame(loop);
 // ---------- debug hooks (tests, screenshots, recording: ?debug) ----------
 if (DEBUG) {
   overlay.classList.add("hidden");
-  if (!params.has("menu")) { if (!(params.has("continue") && loadGame())) (CH2_START ? newChapter2Game(params.has("intro")) : newGame(params.has("intro"))); }
+  if (!params.has("menu")) { if (!(params.has("continue") && loadGame())) (CH3_START ? newChapter3Game(params.has("intro")) : CH2_START ? newChapter2Game(params.has("intro")) : newGame(params.has("intro"))); }
   window.__p3d = {
     P, hook, debris, cells, objs, keys, shark, fishes, cfg, RECIPES,
     get G() { return G; }, get inv() { return inv; },
@@ -2639,9 +3948,16 @@ if (DEBUG) {
     placeWreck: (kind, dist) => { const w = { kind, ...aheadW(dist, 0), looted: false }; G.ch2.wrecks.push(w); showWing(w); spawnWreckLoot(w); },
     toLocalW: (x, z) => toLocal(x, z, {}), toWorldL: (x, z) => toWorld(x, z, {}),
     map: (on) => toggleMap(on), mapOpen: () => hud2.mapOpen, aim: () => ({ pet: aim.pet, door: aim.door, coco: !!aim.coco, obj: aim.obj ? aim.obj.type : null }),
-    islandVisible: () => !!island && island.visible, islandHaze: () => (island ? 1 - island.children[0].material.color.r : 1),
+    islandVisible: () => !!island && island.visible, islandHaze: () => (island ? 1 - landMats()[0].color.r : 1),
     compass: () => ({ isle: hud2.isle?.style.transform, op: hud2.isle?.style.opacity }),
     msg: () => (msg ? msg.key : null), msgs: () => msgQ.map((m) => m.key),
+    // chapter 3
+    ch3Game: (intro) => newChapter3Game(!!intro), startChapter3, get ch3() { return G.ch3; }, landObjs, bags3, arrows3, crabs, boars, gulls, PROPS, POOL, SUMMIT, LANDING, CAMP, LAGOON, SURVIVORS,
+    cellAt, topAt, setCellAt: (x, y, z, t) => { setCell(x, y, z, t ? { t, h: 1, p: true } : null); voxDirty = true; checkShelter(); },
+    aim3: () => { computeAim3(); return { kind: a3.kind, t: a3.t, place: a3.place, placeObj: a3.placeObj ? { ...a3.placeObj } : null, prop: a3.prop ? { kind: a3.prop.kind, id: a3.prop.id } : null, block: a3.block ? { x: a3.block.x, y: a3.block.y, z: a3.block.z, t: a3.block.c.t } : null, obj: a3.obj?.type ?? null }; },
+    addLandObj: (type, x, z) => { const y0 = topAt(x, z); const c = cellAt(x, Math.round(y0 - 0.5 + 0.01), z); const cy = c && c.h < 1 ? Math.round(y0 - 0.5 + 0.01) : Math.round(y0 + 0.5); return addLandObj(type, x, cy, z, y0); },
+    refreshProps, shelter: shelterState, gone: (id) => G.ch3.gone[id] !== undefined, bow, pet3: () => (G.ch3 ? { ...G.ch3.pet, kind: G.ch2?.pet.kind, state: G.ch2?.pet.state, digT: PET.digT, digNext: PET.digNext, sleeping: zzz.visible, onScene: PET.mesh?.parent === scene } : null),
+    eye: () => eyeOff, voxRay: (o, d, m) => { const r = voxRay(o, d, m); return r && { x: r.x, y: r.y, z: r.z, nx: r.nx, ny: r.ny, nz: r.nz, t: r.t }; }, cam: () => ({ p: camera.position.toArray(), d: camera.getWorldDirection(new THREE.Vector3()).toArray() }), sleeping: () => !!sleeping, nearBench, isNight: isNightNow, completeChapter3, deep: (x, z) => deepAt(x, z),
     state: () => ({ chapter: G.chapter, hook: hook.state, carry: hook.carry.length, carryTypes: hook.carry.map((d) => d.type), fishOn: hook.fish, inv: { ...inv }, blocks: cells.size, cells: [...cells.keys()], pos: P.pos.toArray(), place: aim.place, remove: aim.remove, removeT: removeHold.t, t, stats: { ...G.stats }, shark: shark.state, day: dayNum(), phase: dayPhase(), goals: { ...G.goals }, obj: aim.obj ? aim.obj.type : null, dead: !!dead, sel }),
   };
 }
