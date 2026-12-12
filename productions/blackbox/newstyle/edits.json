@@ -1,0 +1,17 @@
+[
+ {
+  "name": "s17_floating_e",
+  "ref": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-9caa8deda442a882.jpg",
+  "prompt": "Edit this image: remove the landing gear and wheels completely. Make the airliner sit lower, floating in the river like a boat, with the water line at the bottom of the fuselage and covering the lower half of both engines, small ripples around it. Keep everything else the same: the people, the sky, the city, the colours. No text."
+ },
+ {
+  "name": "s20_wings_e",
+  "ref": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-e07133c424b87681.jpg",
+  "prompt": "Edit this image: remove the landing gear and wheels completely. Make the airliner sit lower, floating in the river like a boat, with the water line at the bottom of the fuselage and covering the lower half of both engines, small ripples around it. Keep everything else the same: the people, the sky, the city, the colours. No text."
+ },
+ {
+  "name": "s23_end_e",
+  "ref": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-0dc557a08e1e786f.jpg",
+  "prompt": "Edit this image: remove the landing gear and wheels completely. Make the airliner sit lower, floating in the river like a boat, with the water line at the bottom of the fuselage and covering the lower half of both engines, small ripples around it. Keep everything else the same: the people, the sky, the city, the colours. No text."
+ }
+]

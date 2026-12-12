@@ -7,3 +7,4 @@ productions/**/preview_*.mp4
 
 # Agent worktrees (local only)
 .claude/worktrees/
+productions/blackbox/samples/*.mp4

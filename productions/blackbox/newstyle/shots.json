@@ -1,0 +1,84 @@
+[
+ {
+  "name": "s01_ny",
+  "prompt": "High aerial view of New York City in winter, mid-afternoon, Manhattan skyline and the wide Hudson River, light snow on rooftops, hazy cold air, an airliner small in the distance climbing away from LaGuardia airport. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s02_takeoff",
+  "prompt": "Low angle from the side of a snowy runway edge: a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering lifting off, nose up, landing gear still down, grey winter sky, distant city. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s03_climb",
+  "prompt": "Air-to-air view from slightly above and behind: a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering climbing over the boroughs of New York in winter, the East River and Manhattan below, cold clear afternoon. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s04_cabin",
+  "prompt": "Inside the cabin of a narrow-body airliner, view down the single aisle, rows of passengers in winter coats and sweaters seated three and three, cold daylight through the oval windows, calm ordinary moment, faces generic. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s05_cockpit",
+  "prompt": "Inside an Airbus A320 cockpit, over-the-shoulder view from the observer seat at the back of the cockpit, looking forward: we see the backs of the heads, the shoulders and headsets of the two pilots, faces turned away from the camera, on the left the captain, a calm clean-shaven man in his late fifties with short silver-grey hair, white short-sleeved pilot shirt with four gold stripes on black epaulettes, plain dark navy tie, thin headset, on the right the first officer, a clean-shaven man in his late forties with short dark-brown hair, white short-sleeved pilot shirt with three gold stripes on black epaulettes, plain dark navy tie, thin headset, both seated facing the windscreen, hands near the side-stick controllers, glass instrument screens glowing softly with abstract shapes and no readable characters, the winter New York skyline through the windscreen. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s06_captain",
+  "prompt": "Use this man as the character, same face and hair and uniform. Close-up inside an airliner cockpit, three-quarter view of the captain, a calm clean-shaven man in his late fifties with short silver-grey hair, white short-sleeved pilot shirt with four gold stripes on black epaulettes, plain dark navy tie, thin headset, seated in the left seat, glancing out of the side window with sudden attention, cold daylight on his face. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark.",
+  "ref": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-2f6afa6bad426b79.jpg"
+ },
+ {
+  "name": "s07_geese_pov",
+  "prompt": "View through an airliner cockpit windscreen: a large flock of Canada geese in a loose V formation directly ahead and slightly above, very close, dark wings spread, grey winter sky, the Bronx far below, motion and urgency. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s09_engine",
+  "prompt": "Close dramatic view under the wing of a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering: the left engine intake in the foreground, several Canada geese flying straight towards it, wings flapping, cold grey sky, sense of impending impact, no blood. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s10_rollback",
+  "prompt": "Rear three-quarter view of a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering in flight at low altitude over New York in winter, both engines trailing a thin wisp of grey smoke, the aircraft now silent and gliding, ominous calm. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s11_manhattan",
+  "prompt": "Very high wide aerial view looking down along Manhattan island and the Hudson River on a cold winter afternoon: dense skyscrapers, bridges, ice-grey water, and far below a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering small, gliding south above the river. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s12_glide",
+  "prompt": "Side view at the same altitude: a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering gliding low over the Hudson River, wing flaps extended, gear up, the dense Manhattan skyline right behind it, grey winter light, quiet tension. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s13_sidestick",
+  "prompt": "Use this man as the character, same face and hair and uniform. Close-up in the cockpit: the left hand of the captain, a calm clean-shaven man in his late fifties with short silver-grey hair, white short-sleeved pilot shirt with four gold stripes on black epaulettes, plain dark navy tie, thin headset firmly on the side-stick controller next to his seat, his focused face slightly out of focus behind, river and city visible through the side window. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark.",
+  "ref": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-2f6afa6bad426b79.jpg"
+ },
+ {
+  "name": "s14_atc",
+  "prompt": "Inside a dim air traffic control radar room: a controller in a headset leaning towards a dark radar screen showing only abstract green sweep lines and dots (no readable text), cold blue light, tension. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s15_brace",
+  "prompt": "Inside an airliner cabin, passengers in winter clothing in the brace position, heads down on their knees, arms over their heads, a flight attendant in a dark uniform strapped into a jump seat facing them, dim cold light, quiet fear, no injuries. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s17_floating",
+  "prompt": "a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering floating level on the icy grey Hudson River just after landing on water, both wings resting on the surface, small waves, Manhattan skyline behind in cold winter mist, late afternoon. The aircraft floats low in the water like a boat: landing gear retracted and not visible, the lower part of the fuselage and both engines partly under the water line, water around the belly. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s18_cutaway",
+  "prompt": "Cut-away cross-section view of the rear of the airliner fuselage floating in a river, the side wall removed like a museum model to show the cabin inside: rows of seats, and icy river water flowing in across the floor at the back of the cabin, passengers in winter coats moving forward, the waterline outside visible, realistic, calm documentary tone. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s19_door",
+  "prompt": "The front left door of a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering open as it floats on the river, an inflated yellow-grey evacuation slide raft on the water beside it, passengers in winter coats stepping out onto the raft, flight attendant helping, cold mist. The aircraft floats low in the water like a boat: landing gear retracted and not visible, the lower part of the fuselage and both engines partly under the water line, water around the belly. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s20_wings",
+  "prompt": "Wide view of a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering floating on the icy Hudson River, passengers in winter coats standing in a line on both wings, water lapping over the wing surface at their ankles, Manhattan skyline behind, grey winter afternoon. The aircraft floats low in the water like a boat: landing gear retracted and not visible, the lower part of the fuselage and both engines partly under the water line, water around the belly. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s22_ferries",
+  "prompt": "Aerial view from above: a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering floating on the grey Hudson River, its wings lined with standing passengers, several white commuter ferries and small rescue boats surrounding it, wakes in the water, winter afternoon, Manhattan piers nearby. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ },
+ {
+  "name": "s23_end",
+  "prompt": "Quiet final image: a twin-engine Airbus A320 narrow-body airliner (low swept wings with small wingtip fences, exactly two engines, one under each wing, single tail fin, pointed nose with six cockpit windows), plain white fuselage with a dark grey belly and plain dark grey tail, no logos, no lettering floating alone on the calm grey Hudson River at dusk, seen from water level, faint city lights of Manhattan behind, mist, reflective and solemn. The aircraft floats low in the water like a boat: landing gear retracted and not visible, the lower part of the fuselage and both engines partly under the water line, water around the belly. Photorealistic cinematic 3D reconstruction render, high-end documentary style, realistic proportions, cold January afternoon light, muted blue-grey colours, subtle film look, vertical 9:16 frame. No text, no letters, no numbers, no logos, no writing, no watermark."
+ }
+]
