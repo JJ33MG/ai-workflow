@@ -1,7 +1,7 @@
-// Builds build/ (index.html, game.js, game.css, fonts, audio, CREDITS.txt) and the CrazyGames zip.
+// Builds build/ (index.html, game.js, game.css, fonts, audio, CREDITS.txt).
 // Usage: node build.mjs   (run tools/sfx.py first if the sounds changed)
 import { build } from "esbuild";
-import { cpSync, mkdirSync, rmSync, readdirSync, statSync, writeFileSync, readFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, readdirSync, statSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
@@ -26,9 +26,8 @@ const urls = (js.match(/https?:\/\/[^\s"'`)]+/g) ?? []).filter((u) => !/w3\.org|
 if (urls.length) console.warn("note: URLs inside the bundle (not fetched at runtime):", [...new Set(urls)].slice(0, 5));
 
 const size = (d) => readdirSync(d).reduce((s, f) => { const p = path.join(d, f); return s + (statSync(p).isDirectory() ? size(p) : statSync(p).size); }, 0);
+// The CrazyGames zip only on request (milestone 3): `node build.mjs --zip`.
 const zip = path.join(here, "plank-to-paradise.zip");
 rmSync(zip, { force: true });
-execFileSync("zip", ["-qr", zip, "."], { cwd: out });
-writeFileSync(path.join(here, "build/.size"), "");
-rmSync(path.join(here, "build/.size"));
-console.log(`build ${(size(out) / 1024 / 1024).toFixed(2)} MB, game.js ${(statSync(path.join(out, "game.js")).size / 1024).toFixed(0)} KB, zip ${(statSync(zip).size / 1024 / 1024).toFixed(2)} MB`);
+if (process.argv.includes("--zip")) execFileSync("zip", ["-qr", zip, "."], { cwd: out });
+console.log(`build ${(size(out) / 1024 / 1024).toFixed(2)} MB, game.js ${(statSync(path.join(out, "game.js")).size / 1024).toFixed(0)} KB${process.argv.includes("--zip") ? `, zip ${(statSync(zip).size / 1024 / 1024).toFixed(2)} MB` : ""}`);

@@ -1,4 +1,4 @@
-// Unit tests for the game rules (node --test tests/).
+// Unit tests for the game rules (node --test tests/logic.nodetest.mjs; named so the repo-wide vitest run skips it).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RECIPES, rollDebris, DEBRIS } from "../src/logic/items.js";

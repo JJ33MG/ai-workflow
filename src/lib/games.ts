@@ -6,8 +6,8 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
 export interface GameInfo {
-  slug: string; name: string; kind: string; status: string; added: string; crazygamesId: string | null;
-  play: string | null; zip: string | null; covers: string[]; videos: { name: string; url: string }[]; submit: string | null;
+  slug: string; name: string; kind: string; status: string; added: string; crazygamesId: string | null; note: string | null;
+  play: string | null; zip: string | null; covers: string[]; screenshots: string[]; videos: { name: string; url: string }[]; submit: string | null;
 }
 
 export async function gamesOverview(dir: string): Promise<GameInfo[]> {
@@ -21,10 +21,12 @@ export async function gamesOverview(dir: string): Promise<GameInfo[]> {
     const store = existsSync(path.join(root, "store")) ? (await readdir(path.join(root, "store"))).sort() : [];
     out.push({
       slug: g.slug, name: g.name ?? g.slug, kind: g.kind ?? "", status: g.status ?? "building", added: g.added ?? "",
-      crazygamesId: g.crazygamesId ?? null,
+      crazygamesId: g.crazygamesId ?? null, note: g.note ?? null,
       play: existsSync(path.join(root, "build/index.html")) ? url("build/index.html") : null,
       zip: existsSync(path.join(root, `${g.slug}.zip`)) ? url(`${g.slug}.zip`) : null,
       covers: store.filter((f) => f.startsWith("cover_") && f.endsWith(".png")).map((f) => url(`store/${f}`)),
+      // In-game screenshots (e.g. a test version Jarne should look at before it has covers).
+      screenshots: store.filter((f) => f.startsWith("screenshot_") && f.endsWith(".png")).map((f) => url(`store/${f}`)),
       videos: g.videos?.length ? g.videos : store.filter((f) => f.endsWith(".mp4")).map((f) => ({ name: f.replace(/\.mp4$/, "").replace(/_/g, " "), url: url(`store/${f}`) })),
       submit: store.includes("SUBMIT.md") ? await readFile(path.join(root, "store/SUBMIT.md"), "utf8") : null,
     });
