@@ -24,13 +24,24 @@ export function placeObject(raft, x, y, type) {
 }
 export const objectsOf = (raft, type) => Object.entries(raft.objects).filter(([, o]) => o.type === type);
 
-// Tiles the shark may bite: never the starting plank, never one with an object, only on the outside of the raft.
+// Tiles the shark may bite: never the starting plank, never one with an object, only on the outside of the raft,
+// and never one whose loss would cut other tiles off (built things always stay).
 export function edgeTiles(raft) {
   return Object.keys(raft.tiles).filter((k) => {
     if (k === "0,0" || k in raft.objects) return false;
     const [x, y] = parse(k);
-    return N4.some(([dx, dy]) => !hasTile(raft, x + dx, y + dy));
+    if (!N4.some(([dx, dy]) => !hasTile(raft, x + dx, y + dy))) return false;
+    return connectedWithout(raft, k) === Object.keys(raft.tiles).length - 1;
   });
+}
+
+function connectedWithout(raft, gone) {
+  const seen = new Set(["0,0"]), todo = ["0,0"];
+  while (todo.length) {
+    const [x, y] = parse(todo.pop());
+    for (const [dx, dy] of N4) { const n = key(x + dx, y + dy); if (n !== gone && n in raft.tiles && !seen.has(n)) { seen.add(n); todo.push(n); } }
+  }
+  return seen.size;
 }
 
 // Removing a tile must not cut the raft in two: keep only tiles still connected to 0,0.

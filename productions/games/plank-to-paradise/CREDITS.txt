@@ -1,0 +1,13 @@
+Plank to Paradise — credits and licences
+
+Code, all drawings and all sound effects: made for this game (art drawn in code from one style sheet,
+src/style.js and src/art/textures.js; effects synthesized by tools/sfx.py). No outside images or samples.
+
+Music (Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree, free for use in games):
+  - audio/music_ocean.mp3: Mixkit track 443 (tag "calm"), https://mixkit.co/free-stock-music/tag/calm/
+  - audio/music_storm.mp3: Mixkit track 871 (tag "tension")
+  Fetched through the AI Agency Brain's /api/stock/music endpoint, converted to mono and loudness-matched.
+
+Font: Fredoka by Milena Brandão (SIL Open Font License 1.1), via Fontsource (@fontsource/fredoka 5.3.1).
+
+Engine: Phaser 3.90.0 (MIT License, © Phaser Studio Inc.), bundled into game.js.

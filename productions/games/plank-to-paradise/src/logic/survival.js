@@ -9,7 +9,7 @@ export function tick(stats, dt, { sleeping = false } = {}) {
   stats.thirst = Math.max(0, stats.thirst - RATES.thirst * dt * f);
   const empty = (stats.hunger === 0) + (stats.thirst === 0);
   if (empty) stats.health = Math.max(0, stats.health - RATES.starve * empty * dt);
-  else if (stats.hunger > 50 && stats.thirst > 50) stats.health = Math.min(100, stats.health + RATES.regen * dt);
+  else if (stats.health > 0 && stats.hunger > 50 && stats.thirst > 50) stats.health = Math.min(100, stats.health + RATES.regen * dt);
   return stats;
 }
 

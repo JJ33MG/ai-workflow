@@ -49,6 +49,8 @@ test("the shark never bites the centre plank or a tile with an object", () => {
   placeTile(s.raft, 1, 0); placeTile(s.raft, -1, 0);
   placeObject(s.raft, 1, 0, "bed");
   assert.deepEqual(edgeTiles(s.raft), ["-1,0"]);
+  placeTile(s.raft, -2, 0);
+  assert.deepEqual(edgeTiles(s.raft), ["-2,0"], "biting -1,0 would cut -2,0 off");
 });
 
 test("removing a tile drops tiles that are no longer connected", () => {
@@ -65,6 +67,9 @@ test("empty hunger or thirst drains health; full stats regenerate", () => {
   const ok = { health: 50, hunger: 90, thirst: 90 };
   tick(ok, 10);
   assert.ok(ok.health > 50);
+  const gone = { health: 0, hunger: 90, thirst: 90 };
+  tick(gone, 1);
+  assert.equal(gone.health, 0, "no regeneration once health hits 0 (the player passes out)");
 });
 
 test("death drops only the backpack as a bundle; chest and raft stay", () => {
