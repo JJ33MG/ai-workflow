@@ -17,6 +17,9 @@ export function createStick() {
   stick.addEventListener("pointermove", (e) => { if (e.pointerId === id) move(e); });
   const end = (e) => { if (e.pointerId !== id) return; id = null; v.x = v.y = 0; nub.style.transform = ""; };
   stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
+  if (isTouch()) document.body.classList.add("touch");
   window.addEventListener("touchstart", () => document.body.classList.add("touch"), { once: true, passive: true });
   return v;
 }
+
+export const isTouch = () => { try { return matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0; } catch { return false; } };

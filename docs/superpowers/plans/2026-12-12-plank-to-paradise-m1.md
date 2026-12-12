@@ -36,7 +36,7 @@
 
 **Files:**
 - Create: `productions/games/plank-to-paradise/src/logic/{items.js,inventory.js,raft.js,survival.js,clock.js,goals.js,death.js,save.js}`
-- Test: `productions/games/plank-to-paradise/tests/logic.test.mjs` (`node --test`)
+- Test: `productions/games/plank-to-paradise/tests/logic.nodetest.mjs` (`node --test`; not named *.test.* so the repo vitest run skips it)
 
 **Interfaces (produces):**
 - `ITEMS: Record<id, {name, kind: 'material'|'food'|'tool'|'place', food?, drink?}>`, `RECIPES: {id, out, n, needs: Record<id,number>}[]` — rope, hook upgrade, spear, fishing rod, raft tile, grill, rain catcher, chest, bed, sail.
@@ -48,14 +48,14 @@
 - `death.js`: `die(state)` → moves backpack into `state.bundle {items, x, y, left: 180}` (merging with an existing bundle), keeps chests/raft/hook level, respawn stats; `tickBundle(state,dt)`; `recover(state)`.
 - `save.js`: `serialize(state)`, `deserialize(json)` (returns null on bad/old data), `SAVE_KEY = 'ptp.save.v1'`.
 
-- [ ] Write tests: crafting consumes exactly the recipe; tile adjacency; edgeTiles excludes centre and object tiles; hunger 0 drains health; death moves only backpack, merges bundles, keeps chest; bundle expires at 180 s; recover restores items; save round-trip and corrupt save → null; goal order ends with "Build a sail".
-- [ ] Run `node --test tests/` → FAIL, implement, → PASS. Commit.
+- [x] Write tests: crafting consumes exactly the recipe; tile adjacency; edgeTiles excludes centre and object tiles; hunger 0 drains health; death moves only backpack, merges bundles, keeps chest; bundle expires at 180 s; recover restores items; save round-trip and corrupt save → null; goal order ends with "Build a sail".
+- [x] Run `node --test tests/` → FAIL, implement, → PASS. Commit.
 
 ### Task 2: Style sheet, textures and sounds
 
 **Files:** `src/style.js` (palette, outline 3 px at 1x, highlight top-left, shadow bottom-right, water drop-shadow), `src/art/draw.js`, `src/art/textures.js` (`makeTextures(scene)` + `iconURL(id)` for the DOM), `tools/sfx.py` (renders `assets/sfx/*.mp3`), `assets/music/{ocean,storm}.mp3` (Mixkit 443 and 871, re-encoded mono 96 kbps, loudness-normalized so music sits ~10 dB under effects).
-- [ ] Render a contact sheet of every texture (Playwright, DPR 2) and look at it; fix anything off-style.
-- [ ] Check every effect: peak ≤ −3 dBFS, no tone held ≥ 0.6 s. Commit.
+- [x] Render a contact sheet of every texture (Playwright, DPR 2) and look at it; fix anything off-style.
+- [x] Check every effect: peak ≤ −3 dBFS, no tone held ≥ 0.6 s. Commit.
 
 ### Task 3: Scenes, world and HUD
 
@@ -69,15 +69,15 @@
 - Storm: 60 s warning banner, 70 s storm (rain, lightning, waves that wash 1–2 loose stacks out of the backpack as hookable debris).
 - Night darkness via multiply overlay; bed skips the night.
 - `window.__ptp` debug hook (state, give, setTime, teleport debris, kill) only for tests.
-- [ ] `node build.mjs` → `build/index.html`, `build/game.js`, audio, fonts, `CREDITS.txt`, zip. Commit.
+- [x] `node build.mjs` → `build/index.html`, `build/game.js`, audio, fonts, `CREDITS.txt`, zip. Commit.
 
 ### Task 4: Playthrough, screenshots, clip
 
-**Files:** `tests/e2e.cjs`, `tests/shots.cjs`, `tests/record.cjs`, `store/*.png`, `store/preview_gameplay.mp4` (git-ignored; uploaded name listed).
-- [ ] e2e from crash to sail with real pointer/keyboard input plus debug time-skips: asserts no console errors, save/reload keeps raft + inventory, death → bundle → hook it back, chest items survive death, final banner "An island on the horizon…".
-- [ ] Screenshots at DPR 2: crash, onboarding, grown raft by day, night/storm, shark, crafting menu. Look at each; fix and re-shoot. Commit.
+**Files:** `tests/e2e.mjs`, `tests/shots.mjs`, `tests/record.mjs`, `store/screenshot_*.png`, `store/preview_gameplay_1280x720.mp4` (git-ignored like the other preview videos).
+- [x] e2e from crash to sail with real pointer/keyboard input plus debug time-skips: asserts no console errors, save/reload keeps raft + inventory, death → bundle → hook it back, chest items survive death, final banner "An island on the horizon…".
+- [x] Screenshots at DPR 2: crash, onboarding, grown raft by day, night/storm, shark, crafting menu. Look at each; fix and re-shoot. Commit.
 
 ### Task 5: Dashboard
 
 **Files:** `src/lib/games.ts` (pass `note`, list `screenshots` = store PNGs that are not covers), `src/dashboard/js/games.js` (status `testing` = "🧪 Proefversie — speel en geef feedback", show note and screenshots), `test/games.test.ts`, `productions/games/games.json` (entry slug `plank-to-paradise`, status `testing`, note `Proefversie: oceaan`).
-- [ ] Extend the vitest test for `note` and `screenshots` → FAIL → implement → PASS; `npm run typecheck`. Commit.
+- [x] Extend the vitest test for `note` and `screenshots` → FAIL → implement → PASS; `npm run typecheck`. Commit.

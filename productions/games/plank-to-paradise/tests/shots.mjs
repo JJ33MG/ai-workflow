@@ -6,7 +6,7 @@ import { newState, serialize, SAVE_KEY } from "../src/logic/save.js";
 import { placeTile, placeObject } from "../src/logic/raft.js";
 import { DAY_SECONDS } from "../src/logic/clock.js";
 
-const OUT = process.argv[2] ?? new URL("../store/", import.meta.url).pathname;
+const OUT = process.argv[2] ?? new globalThis.URL("../store/", import.meta.url).pathname;
 const URL = "http://localhost:8765/index.html?debug";
 const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 const errors = [];
@@ -102,6 +102,7 @@ const start = async (p) => {
     sh.mode = "bite"; sh.target = "0,2"; sh.side = { dx: 1, dy: 0 }; sh.x = 100; sh.y = 128; sh.dir = Math.PI; sh.biteT = 0.2;
     window.__ptp.st.raft.tiles["0,2"].hp = 45;
     sc.select("spear"); sc.player.want = 0.9; sc.player.x = 40; sc.player.y = 100;
+    sc.updateHints = () => { sc.hud.hand(null); sc.hud.pulse(null); };
   });
   await p.waitForTimeout(2200);
   await shot(p, "screenshot_5_shark");
@@ -116,6 +117,20 @@ const start = async (p) => {
   await p.waitForTimeout(1500);
   await shot(p, "screenshot_7_backpack");
   await p.close();
+}
+// 8. phone, touch layout (portrait 390x844)
+{
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await p.goto(URL);
+  await p.evaluate(([k, v]) => localStorage.setItem(k, v), [SAVE_KEY, serialize(grown({ hour: 9.5 }))]);
+  await p.reload();
+  await p.waitForSelector("#continue", { timeout: 30000 }); await p.tap("#continue");
+  await p.waitForFunction(() => window.__ptp?.scene?.sys.isActive(), null, { timeout: 30000 });
+  await p.waitForTimeout(3000);
+  await shot(p, "screenshot_8_phone");
+  await ctx.close();
 }
 console.log(errors.length ? `console errors: ${errors.join(" | ")}` : "no console errors");
 await b.close();
