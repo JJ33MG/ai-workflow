@@ -60,8 +60,11 @@ become the partner (friendship → partner, a small celebration; age-appropriate
 character sets plus simple animations (walk, fish, chop, build, idle).
 
 ## Look and sound
-- Top-down 2D, one consistent cartoon style from free CC0 asset packs (e.g. Kenney: pirate/survival/top-down tiles,
-  characters, UI, particles) — never mixed styles; plus our own small consistent touches (water shader, shadows).
+- Top-down 2D, one consistent cartoon style. Jarne, 12 Dec: free only, no paid packs. Use free CC0 asset packs
+  (e.g. Kenney) as the base; where a pack lacks something (shark, plane debris, staged house, crops, characters),
+  make it ourselves in exactly the same style (same palette, outline, lighting, scale) — vector/canvas-drawn or
+  generated and then hand-matched — so nothing looks mixed. Pick the base pack first and derive a style sheet
+  (palette, outline width, shading) that all own art follows.
 - Animated water, gentle waves, day–night lighting, weather (rain, storm), small juicy feedback (splashes, pop-ups,
   screen shake on bites).
 - Audio: CC0/royalty-free music (calm ocean theme, island theme, tense storm layer) and effects (hook throw, splash,
