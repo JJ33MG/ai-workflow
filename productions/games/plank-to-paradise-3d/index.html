@@ -15,7 +15,25 @@
   #cross:after{top:8px;left:2px;height:2px;width:14px}
   #charge{left:50%;top:calc(50% + 26px);width:96px;height:8px;margin-left:-48px;background:rgba(10,30,40,.45);border:2px solid rgba(255,255,255,.75);transition:opacity .15s;opacity:0}
   #charge>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffe08a,#ff9e4a)}
-  #reelhint{left:50%;top:calc(50% + 28px);transform:translateX(-50%);font:700 13px/1 system-ui;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.6);opacity:0;transition:opacity .2s;white-space:nowrap}
+  #reelhint{left:50%;top:calc(50% + 44px);transform:translateX(-50%);padding:6px 11px;border-radius:999px;background:rgba(12,28,38,.5);font:700 14px/1 system-ui;letter-spacing:.01em;text-shadow:0 1px 2px rgba(0,0,0,.5);opacity:0;transition:opacity .2s;white-space:nowrap}
+  #ring{left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;opacity:0;transition:opacity .1s}
+  #ring circle{fill:none;stroke-width:4}
+  #ring .bg{stroke:rgba(0,0,0,.3)}
+  #ring .fg{stroke:#ff8a6a;stroke-dasharray:113.1;stroke-dashoffset:113.1;transform:rotate(-90deg);transform-origin:22px 22px;stroke-linecap:round}
+  #buildhint{left:50%;bottom:122px;transform:translate(-50%,8px);padding:9px 16px;border-radius:10px;background:#ffd37a;color:#3b2a12;font:800 15px/1.2 system-ui;box-shadow:0 3px 0 #b9834a,0 6px 16px rgba(0,0,0,.25);opacity:0;transition:opacity .3s,transform .3s;white-space:nowrap}
+  #buildhint.show{opacity:1;transform:translate(-50%,0)}
+  body.paused #reelhint,body.paused #buildhint,body.paused #ring{visibility:hidden}
+  #gear{position:fixed;right:14px;top:40px;z-index:9;width:34px;height:34px;border-radius:9px;border:0;background:rgba(18,32,40,.45);color:#fff;font:400 20px/34px system-ui;cursor:pointer;padding:0}
+  #gear:hover{background:rgba(18,32,40,.7)}
+  #settings{position:fixed;right:14px;top:82px;z-index:9;width:min(300px,calc(100vw - 28px));padding:14px 16px 12px;border-radius:12px;background:rgba(14,30,40,.92);box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 14px/1.3 system-ui;display:none}
+  #settings.open{display:block}
+  #settings h2{margin:0 0 10px;font:800 12px/1 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#ffd37a}
+  #settings label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+  #settings input[type=range]{flex:1;accent-color:#ffd37a}
+  #settings input[type=checkbox]{width:18px;height:18px;accent-color:#ffd37a}
+  #settings .row{display:flex;justify-content:space-between;align-items:center}
+  #settings small{display:block;margin-top:8px;opacity:.65;font-weight:500}
+  #closeset{border:0;background:#ffd37a;color:#3b2a12;font:800 13px/1 system-ui;padding:8px 12px;border-radius:8px;cursor:pointer}
   #hotbar{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:rgba(18,32,40,.42);border-radius:10px;pointer-events:auto;backdrop-filter:blur(3px)}
   .slot{position:relative;width:54px;height:54px;border-radius:6px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.16);display:grid;place-items:center;cursor:pointer}
   .slot img{width:36px;height:36px;image-rendering:pixelated}
@@ -46,17 +64,27 @@
   #overlay ul{list-style:none;padding:0;margin:20px 0 0;font:600 13px/1.7 system-ui;opacity:.88}
   kbd{display:inline-block;min-width:20px;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.18);font:700 12px/1.4 system-ui}
   #loading{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#2a8cab;font:700 20px system-ui}
-  @media (max-width:600px){.slot{width:44px;height:44px}.slot img{width:28px;height:28px}#keys{display:none}}
+  @media (max-width:600px){#buildhint{font-size:13px;white-space:normal;width:86vw;text-align:center}.slot{width:44px;height:44px}.slot img{width:28px;height:28px}#keys{display:none}}
 </style>
 </head>
-<body>
+<body class="paused">
 <div id="game"></div>
 <div class="hud" id="under"></div>
 <div class="hud" id="cross"></div>
 <div class="hud" id="charge"><i></i></div>
-<div class="hud" id="reelhint">Houd een muisknop in om binnen te halen</div>
+<div class="hud" id="reelhint"></div>
+<svg class="hud" id="ring" viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="18"/><circle class="fg" cx="22" cy="22" r="18"/></svg>
+<div class="hud" id="buildhint"></div>
 <div class="hud" id="goalbox"><b>Doelen</b><ul id="goal"></ul></div>
-<div class="hud" id="keys"><kbd>T</kbd> dag / zonsondergang</div>
+<div class="hud" id="keys"><kbd>T</kbd> dag / zonsondergang · <kbd>P</kbd> muis</div>
+<button id="gear" title="Instellingen (P)" aria-label="Instellingen">⚙</button>
+<div id="settings">
+  <h2>Muis</h2>
+  <label>Gevoeligheid <input id="sens" type="range" min="0.2" max="2.5" step="0.05" value="1"> <span id="sensval">1.00×</span></label>
+  <label>Vloeiend kijken <input id="smooth" type="checkbox" checked></label>
+  <label>Omhoog/omlaag omkeren <input id="invy" type="checkbox"></label>
+  <div class="row"><small>Open met <kbd>P</kbd> of het tandwiel</small><button id="closeset">Klaar</button></div>
+</div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="itemname"></div>
 <div class="hud" id="hotbar"></div>
@@ -67,9 +95,9 @@
     <span id="start">Klik om te spelen</span>
     <ul>
       <li><kbd>WASD</kbd> / <kbd>ZQSD</kbd> / pijltjes lopen · <kbd>Spatie</kbd> springen / zwemmen</li>
-      <li>Linksklik inhouden en loslaten: haak gooien · nog eens klikken (of rechts): binnenhalen</li>
-      <li><kbd>1</kbd>–<kbd>6</kbd> of muiswiel: kies · Plank + rechtsklik: bouwen · linksklik: weghalen</li>
-      <li><kbd>Esc</kbd> loslaten</li>
+      <li><b>Haak (1)</b>: kijk naar drijfhout (het licht op) en klik · muisknop ingedrukt houden: binnenhalen</li>
+      <li><b>Plank (2)</b>: klik op een <b>+</b> naast het vlot · rechts 1 s ingedrukt op een blok: weghalen</li>
+      <li><kbd>1</kbd>–<kbd>6</kbd> of muiswiel: kies · <kbd>P</kbd> of ⚙: muisgevoeligheid · <kbd>Esc</kbd> loslaten</li>
     </ul>
   </div>
 </div>

@@ -1,6 +1,7 @@
 // Ocean, sky, sun, clouds and the voxel island.
 import * as THREE from "three";
-import { tex, mat } from "./textures.js";
+import { tex } from "./textures.js";
+import { ISLAND, ISLE_HALF, bedTexture } from "./island.js";
 
 // ---- waves (same formula in JS and in the water shader) ----
 export const raftRect = { minX: -1.5, maxX: 1.5, minZ: -1.5, maxZ: 1.5 };
@@ -34,7 +35,7 @@ export const look = {
   light: 1, hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), hemi: 1,
 };
 const PRESETS = {
-  day: { zenith: 0x2f86d6, horizon: 0xc4e6f3, sun: 0xfff4d8, deep: 0x0a5a86, shallow: 0x2bb8c8, elev: 50, az: 140,
+  day: { zenith: 0x2f86d6, horizon: 0xc4e6f3, sun: 0xfff4d8, deep: 0x0a5a86, shallow: 0x2bb8c8, elev: 50, az: 35,
     glow: 0.35, light: 2.4, hemiSky: 0xcfe9ff, hemiGround: 0x3aa0b0, hemi: 1.15 },
   sunset: { zenith: 0x2a3d7c, horizon: 0xf7a46a, sun: 0xffb466, deep: 0x163a62, shallow: 0x3f86a0, elev: 4, az: 212,
     glow: 1.0, light: 1.7, hemiSky: 0xf2b08a, hemiGround: 0x3a5a80, hemi: 0.75 },
@@ -70,21 +71,37 @@ export function makeOcean() {
     uTime: { value: 0 }, uRaft: { value: new THREE.Vector4() }, uDeep: { value: look.deep }, uShallow: { value: look.shallow },
     uHorizon: { value: look.horizon }, uZenith: { value: look.zenith }, uSun: { value: look.sun }, uSunDir: { value: look.sunDir },
     uFogNear: { value: 70 }, uFogFar: { value: 520 }, uFogColor: { value: new THREE.Color() }, uFoam: { value: tex("foam") },
-    uUnder: { value: 0 },
+    uUnder: { value: 0 }, uLight: { value: 1 }, uBed: { value: bedTexture }, uSand: { value: tex("sand") },
+    uIsleMin: { value: new THREE.Vector2(ISLAND.x - ISLE_HALF - 0.5, ISLAND.z - ISLE_HALF - 0.5) }, uIsleSize: { value: ISLE_HALF * 2 },
+    uLagoon: { value: new THREE.Color(0x52e0d2) },
   };
   const m = new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide, extensions: {},
     vertexShader: /* glsl */`${WAVE_GLSL}
       varying vec3 vW;
+uniform sampler2D uBed; uniform vec2 uIsleMin; uniform float uIsleSize;
+float seabed(vec2 p){ // height of the stepped sand floor around the island (-20 = open sea)
+  vec2 uv = (p - uIsleMin) / uIsleSize;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return -20.0;
+  return texture2D(uBed, uv).r * 25.5 - 10.0;
+}
       void main(){
         vec3 p = position; p.y = waveH(p.xz);
+        float bedV = seabed(p.xz);
+        if (bedV > -19.0) p.y *= mix(0.3, 1.0, smoothstep(0.0, 4.0, -bedV)); // calmer water in the lagoon
         vW = p;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */`${WAVE_GLSL}
-      uniform vec3 uDeep, uShallow, uHorizon, uZenith, uSun, uSunDir, uFogColor;
-      uniform float uFogNear, uFogFar, uUnder; uniform sampler2D uFoam;
+      uniform vec3 uDeep, uShallow, uHorizon, uZenith, uSun, uSunDir, uFogColor, uLagoon;
+      uniform float uFogNear, uFogFar, uUnder, uLight; uniform sampler2D uFoam, uSand;
       varying vec3 vW;
+uniform sampler2D uBed; uniform vec2 uIsleMin; uniform float uIsleSize;
+float seabed(vec2 p){ // height of the stepped sand floor around the island (-20 = open sea)
+  vec2 uv = (p - uIsleMin) / uIsleSize;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return -20.0;
+  return texture2D(uBed, uv).r * 25.5 - 10.0;
+}
       void main(){
         vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
         if (N.y < 0.0) N = -N;
@@ -93,13 +110,21 @@ export function makeOcean() {
         float h = vW.y;
         // body colour: crests lighter, troughs deeper
         vec3 col = mix(uDeep, uShallow, smoothstep(-0.18, 0.22, h) * 0.85 + 0.1);
+        // lagoon around the island: the stepped sand floor shines through turquoise shallow water
+        float bed = seabed(vW.xz), depth = h - bed;
+        float shallowK = 1.0 - smoothstep(1.5, 6.0, depth);
+        if (bed > -19.0) {
+          vec3 sandC = texture2D(uSand, vW.xz).rgb * vec3(0.86, 1.0, 0.98);
+          vec3 lag = mix(sandC, uLagoon * (0.75 + 0.25 * uLight), smoothstep(0.1, 2.6, depth));
+          col = mix(col, lag * (0.55 + 0.45 * uLight), shallowK);
+        }
         // sun diffuse on facets gives the low-poly look
         float diff = max(dot(N, uSunDir), 0.0);
         col *= 0.72 + 0.4 * diff;
         // sky reflection (fresnel)
         float fr = pow(1.0 - max(dot(N, V), 0.0), 4.0);
         vec3 sky = mix(uHorizon, uZenith, 0.35);
-        col = mix(col, sky, clamp(fr * 0.85, 0.0, 0.75));
+        col = mix(col, sky, clamp(fr * 0.85, 0.0, 0.75) * (1.0 - 0.6 * shallowK));
         // sun glints
         vec3 Hh = normalize(uSunDir + V);
         float spec = pow(max(dot(N, Hh), 0.0), 220.0);
@@ -110,6 +135,12 @@ export function makeOcean() {
         float foamAmt = smoothstep(0.17, 0.25, h) * 0.32 + (1.0 - smoothstep(0.0, 0.9, raftD)) * 0.95;
         float foam = step(1.0 - foamAmt, f) * (1.0 - smoothstep(25.0, 60.0, dist));
         col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.8);
+        // surf line where the water meets the beach (visible from far away)
+        if (bed > -19.0) {
+          float surf = 1.0 - smoothstep(0.15, 0.9 + 0.25 * sin(uTime * 1.3 + vW.x * 0.4), depth);
+          float sf = texture2D(uFoam, vW.xz * 0.5 + vec2(uTime * 0.05, 0.0)).r;
+          col = mix(col, vec3(0.96, 0.99, 1.0), clamp(surf * 0.55 + step(1.0 - surf, sf) * surf, 0.0, 0.9));
+        }
         // tiny sparkle pixels
         vec2 cell = floor(vW.xz * 4.0);
         float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
@@ -191,64 +222,3 @@ export function makeClouds() {
   return group;
 }
 
-// ---- voxel island far on the horizon ----
-export const ISLAND = new THREE.Vector3(-55, 0, -120);
-export function makeIsland() {
-  const g = new THREE.Group();
-  const cols = [];
-  let seed = 9;
-  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const R = 15;
-  for (let x = -R - 2; x <= R + 2; x++) for (let z = -R - 2; z <= R + 2; z++) {
-    const d = Math.hypot(x * 1.0, z * 1.35) + Math.sin(x * 0.7) * 1.2 + Math.cos(z * 0.6) * 1.2;
-    if (d > R) continue;
-    const top = Math.round(Math.max(0, (1 - d / R) * 6.5 - 0.6 + Math.sin(x * 0.4 + z * 0.3)));
-    cols.push([x, z, top, d]);
-  }
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  const sandMat = mat("sand");
-  const grassMats = [mat("grassSide"), mat("grassSide"), mat("grassTop"), mat("sand"), mat("grassSide"), mat("grassSide")];
-  const sand = [], grass = [];
-  for (const [x, z, top, d] of cols) {
-    for (let y = -2; y <= top; y++) {
-      const isTop = y === top;
-      (isTop && top >= 3 ? grass : sand).push([x, y, z]);
-      if (y < top - 1) y = top - 2; // only top layers are visible
-    }
-  }
-  const inst = (list, m) => {
-    const im = new THREE.InstancedMesh(box, m, list.length);
-    const M = new THREE.Matrix4();
-    list.forEach(([x, y, z], i) => im.setMatrixAt(i, M.makeTranslation(x, y, z)));
-    return im;
-  };
-  g.add(inst(sand, sandMat), inst(grass, grassMats));
-  // palm trees
-  const logMat = mat("log"), leafMat = mat("leaf");
-  const palms = [[-4, 2], [3, -3], [6, 4], [-1, -6], [-8, -2]];
-  const trunk = [], leaves = [];
-  for (const [px, pz] of palms) {
-    const col = cols.find((c) => c[0] === px && c[1] === pz);
-    const base = col ? col[2] + 1 : 3;
-    const h = 7 + Math.floor(r() * 3), lean = r() < 0.5 ? 1 : -1;
-    let tx = px, tz = pz;
-    for (let k = 0; k < h; k++) {
-      if (k === 3 || k === 6) tx += lean;
-      trunk.push([tx, base + k, tz]);
-    }
-    const ty = base + h;
-    leaves.push([tx, ty, tz]);
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      leaves.push([tx + dx, ty, tz + dz], [tx + dx * 2, ty, tz + dz * 2], [tx + dx * 3, ty - 1, tz + dz * 3], [tx + dx * 4, ty - 2, tz + dz * 4]);
-    }
-    for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) leaves.push([tx + dx, ty, tz + dz], [tx + dx * 2, ty - 1, tz + dz * 2]);
-    leaves.push([tx, ty + 1, tz]);
-  }
-  g.add(inst(trunk, logMat), inst(leaves, leafMat));
-  // a few rocks
-  const rocks = [[9, -2, 1], [-11, 3, 0], [10, 0, 0]].map(([x, z]) => [x, 1, z]);
-  g.add(inst(rocks, mat("stone")));
-  g.position.copy(ISLAND);
-  g.rotation.y = 0.4;
-  return g;
-}

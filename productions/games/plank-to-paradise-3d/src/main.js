@@ -1,7 +1,8 @@
 // Plank to Paradise — 3D look spike (first person, blocky style). Throwaway prototype.
 import * as THREE from "three";
 import { tex, mat, CANVAS, PAL } from "./textures.js";
-import { waveH, raftRect, look, setTimeOfDay, makeOcean, makeSky, makeSun, makeClouds, makeIsland } from "./world.js";
+import { waveH, raftRect, look, setTimeOfDay, makeOcean, makeSky, makeSun, makeClouds } from "./world.js";
+import { makeIsland, ISLAND } from "./island.js";
 import { startAudio, sfx } from "./audio.js";
 
 const params = new URLSearchParams(location.search);
@@ -45,6 +46,7 @@ function applyLook() {
   sunLight.color.copy(look.sun); sunLight.intensity = look.light;
   sky.material.uniforms.uGlow.value = look.glow;
   ocean.material.uniforms.uFogColor.value.copy(look.horizon);
+  ocean.material.uniforms.uLight.value = look.light / 2.4;
   sun.userData.core.material.color.copy(look.sun).lerp(new THREE.Color(0xffffff), 0.55);
   clouds.children[0].children[0].material.emissive.copy(look.horizon).lerp(new THREE.Color(0xffffff), 0.45);
   sun.userData.halo.material.color.copy(look.sun);
@@ -95,6 +97,7 @@ const solids = [ // small props you can't walk through: [x, z, halfSize, height]
 
 // ---------- player ----------
 const P = { pos: new THREE.Vector3(0, RAFT_TOP, 0.4), vel: new THREE.Vector3(), yaw: 0.25, pitch: -0.12, onGround: true, inWater: false, wall: false, walkT: 0, stepT: 0 };
+const lookTarget = { yaw: P.yaw, pitch: P.pitch }; // the mouse moves this; the camera glides after it (smoothing)
 const EYE = 1.62, RAD = 0.3, HEIGHT = 1.8;
 let bob = 0, t = 0;
 
@@ -219,38 +222,126 @@ spawnDebris("plank", -20, -10);
 spawnDebris("leaf", 9, 5);
 spawnDebris("stick", -6, 7);
 
-// ---------- ghost block for building ----------
+// ---------- building: "+" markers on every free spot next to the raft ----------
+// Pick = the marker closest to the crosshair within a wide cone, so no precise aiming is needed.
+const BUILDABLE = new Set(["plank"]);
+const PICK_ANGLE = THREE.MathUtils.degToRad(26), PICK_REACH = 8.5, MARK_Y = 0.12;
+function plusTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  g.fillStyle = "rgba(255,255,255,0.22)"; g.fillRect(4, 4, 56, 56);
+  g.strokeStyle = "#fff"; g.lineWidth = 5; g.strokeRect(6, 6, 52, 52);
+  g.fillStyle = "#fff"; g.fillRect(28, 16, 8, 32); g.fillRect(16, 28, 32, 8);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+const markerTex = plusTexture();
+const markerGeo = new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2);
+const markers = [];
+function marker(i) {
+  if (!markers[i]) {
+    const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ map: markerTex, transparent: true, depthWrite: false, fog: false, color: 0xffffff }));
+    m.renderOrder = 4; raft.add(m); markers[i] = m;
+  }
+  return markers[i];
+}
 const ghost = new THREE.Group();
-const ghostBox = new THREE.Mesh(new THREE.BoxGeometry(1.002, 1.002, 1.002), new THREE.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, opacity: 0.4, depthWrite: false, fog: false }));
-const ghostEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, fog: false }));
-ghost.add(ghostBox, ghostEdge); ghost.visible = false; raft.add(ghost);
-const aimEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)), new THREE.LineBasicMaterial({ color: 0x1b2a33, transparent: true, opacity: 0.7 }));
+const ghostBox = new THREE.Mesh(new THREE.BoxGeometry(1.002, 1.002, 1.002), new THREE.MeshBasicMaterial({ color: 0xffe3a0, transparent: true, opacity: 0.35, depthWrite: false, fog: false }));
+const ghostEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: 0xffd37a, transparent: true, opacity: 0.95, fog: false }));
+ghost.add(ghostBox, ghostEdge); ghost.visible = false; ghost.renderOrder = 5; raft.add(ghost);
+const aimEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.03, 1.03, 1.03)), new THREE.LineBasicMaterial({ color: 0xff6a5a, transparent: true, opacity: 0.9, fog: false }));
 aimEdge.visible = false; raft.add(aimEdge);
 const ray = new THREE.Raycaster();
-let aim = { place: null, remove: null, valid: false };
+let aim = { place: null, valid: false, spots: [], remove: null };
+function freeSpots() {
+  const out = new Map();
+  for (const m of cells.values()) {
+    const [x, z] = m.userData.cell;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!cells.has(key(x + a, z + b))) out.set(key(x + a, z + b), [x + a, z + b]);
+  }
+  return [...out.values()];
+}
+const _fw = new THREE.Vector3(), _mp = new THREE.Vector3();
 function computeAim() {
-  aim = { place: null, remove: null, valid: false };
+  aim = { place: null, valid: false, spots: [], remove: null };
+  camera.updateMatrixWorld(true); raft.updateMatrixWorld(true);
+  camera.getWorldDirection(_fw);
+  if (BUILDABLE.has(SLOTS[slot]) && inv[SLOTS[slot]] > 0) {
+    let best = null, bestA = PICK_ANGLE;
+    for (const [x, z] of freeSpots()) {
+      raft.localToWorld(_mp.set(x, MARK_Y, z));
+      const blocked = Math.abs(P.pos.x - x) < 0.5 + RAD && Math.abs(P.pos.z - z) < 0.5 + RAD && P.pos.y < bob + RAFT_TOP - 0.05;
+      const spot = { x, z, blocked, angle: 0 };
+      _mp.sub(camera.position); const dist = _mp.length();
+      spot.angle = _fw.angleTo(_mp);
+      if (!blocked && dist < PICK_REACH && spot.angle < bestA) { bestA = spot.angle; best = spot; }
+      aim.spots.push(spot);
+    }
+    if (best) { aim.place = [best.x, best.z]; aim.valid = true; }
+  }
+  // block under the crosshair (for the hold-to-remove)
   ray.setFromCamera({ x: 0, y: 0 }, camera);
   ray.far = 5.5;
   const hits = ray.intersectObjects([...cells.values()], false);
-  if (hits.length) {
-    const h = hits[0], [cx, cz] = h.object.userData.cell, n = h.face.normal;
-    aim.remove = [cx, cz];
-    if (Math.abs(n.y) < 0.5) aim.place = [cx + Math.round(n.x), cz + Math.round(n.z)];
-  } else {
-    const o = ray.ray.origin, d = ray.ray.direction, yTop = bob + RAFT_TOP;
-    if (d.y < -0.05) {
-      const k = (yTop - o.y) / d.y;
-      if (k > 0 && k < 6.5) aim.place = [Math.round(o.x + d.x * k), Math.round(o.z + d.z * k)];
-    }
+  if (hits.length) aim.remove = hits[0].object.userData.cell;
+}
+function showMarkers(on) {
+  let i = 0;
+  if (on) for (const sp of aim.spots) {
+    const m = marker(i++), sel = aim.place && aim.place[0] === sp.x && aim.place[1] === sp.z;
+    m.visible = true;
+    m.position.set(sp.x, MARK_Y + (sel ? 0.04 : 0), sp.z);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4 + sp.x + sp.z);
+    m.scale.setScalar(sel ? 1.04 + pulse * 0.06 : 0.92);
+    m.material.color.set(sp.blocked ? 0xff8a7a : sel ? 0xffd37a : 0xffffff);
+    m.material.opacity = sp.blocked ? 0.35 : sel ? 1 : 0.5 + pulse * 0.2;
   }
-  if (aim.place) {
-    const [x, z] = aim.place;
-    const adj = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => cells.has(key(x + a, z + b)));
-    const overlapsMe = Math.abs(P.pos.x - x) < 0.5 + RAD && Math.abs(P.pos.z - z) < 0.5 + RAD && P.pos.y < bob + RAFT_TOP - 0.05;
-    aim.valid = !cells.has(key(x, z)) && adj && !overlapsMe && inv.plank > 0;
-    if (cells.has(key(x, z)) || !adj) aim.place = null;
+  for (; i < markers.length; i++) markers[i].visible = false;
+}
+const removeHold = { cell: null, t: 0, done: false };
+const REMOVE_TIME = 1.0;
+
+// ---------- hook aim assist: the floating item nearest the crosshair (wide cone) lights up and the throw goes there ----------
+const ASSIST_ANGLE = THREE.MathUtils.degToRad(20), ASSIST_RANGE = 30, CATCH_R = 2.3;
+let target = null;
+const hlRing = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.2, 4, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 4),
+  new THREE.MeshBasicMaterial({ color: 0xffd37a, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+hlRing.renderOrder = 4;
+const hlArrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 4).rotateX(Math.PI).rotateY(Math.PI / 4),
+  new THREE.MeshBasicMaterial({ color: 0xffd37a, fog: false }));
+const hullMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, side: THREE.BackSide, fog: false });
+const hull = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hullMat);
+const hl = new THREE.Group(); hl.add(hlRing, hlArrow); hl.visible = false; scene.add(hl);
+function findTarget() {
+  if (SLOTS[slot] !== "hook" || !(hook.state === "held" || hook.state === "charging")) return null;
+  camera.getWorldDirection(_fw);
+  let best = null, bestS = Infinity;
+  for (const d of debris) {
+    if (d.caught) continue;
+    _mp.set(d.x, waveH(d.x, d.z, t), d.z).sub(camera.position);
+    const dist = _mp.length();
+    if (dist > ASSIST_RANGE || dist < 1.2) continue;
+    const a = _fw.angleTo(_mp);
+    if (a > ASSIST_ANGLE) continue;
+    const sc = a + dist * 0.003;
+    if (sc < bestS) { bestS = sc; best = d; }
   }
+  return best;
+}
+function showTarget() {
+  if (hull.parent && (!target || hull.parent !== target.mesh)) hull.parent.remove(hull);
+  hl.visible = !!target;
+  if (!target) return;
+  const d = target, it = ITEMS[d.type];
+  if (d.type !== "leaf" && hull.parent !== d.mesh) {
+    hull.geometry = it.geo; hull.scale.setScalar(1.14); d.mesh.add(hull);
+  }
+  const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+  hl.position.set(d.x, waveH(d.x, d.z, t) + 0.04, d.z);
+  hlRing.scale.setScalar(1 + pulse * 0.12);
+  hlArrow.position.y = 1.3 + pulse * 0.18;
+  hlArrow.rotation.y = t * 1.5;
+  hullMat.color.setRGB(1, 0.86 + pulse * 0.1, 0.45 + pulse * 0.2);
 }
 
 // ---------- UI ----------
@@ -286,13 +377,40 @@ function renderHotbar() {
     el.classList.toggle("empty", it !== "hook" && !inv[it]);
     el.querySelector(".count").textContent = it === "hook" ? "" : inv[it] ? String(inv[it]) : "";
   });
-  $("itemname").textContent = ITEMS[SLOTS[slot]].name + (SLOTS[slot] === "plank" ? " — rechtsklik op het water naast het vlot" : SLOTS[slot] === "hook" ? " — houd linksklik in, laat los om te gooien" : "");
+  $("itemname").textContent = ITEMS[SLOTS[slot]].name + (SLOTS[slot] === "plank" ? " — klik op een + om te bouwen · rechts 1 s ingedrukt: weghalen" : SLOTS[slot] === "hook" ? " — richt op drijfhout en klik" : "");
   $("itemname").classList.remove("show"); void $("itemname").offsetWidth; $("itemname").classList.add("show");
 }
 function select(i) { slot = (i + SLOTS.length) % SLOTS.length; setHeld(); renderHotbar(); }
 let toastT = 0;
 function toast(txt) { const el = $("toast"); el.textContent = txt; el.classList.add("show"); toastT = 1.6; }
 let caught = 0, placed = 0, islandSeen = false;
+let built = false;
+try { built = !DEBUG && localStorage.getItem("p3d.built") === "1"; } catch {}
+// one clear line under the crosshair for what the mouse does right now
+let hintTxt = "";
+function setHint() {
+  const it = SLOTS[slot];
+  let h = "", b = "";
+  if (it === "hook") {
+    const name = target ? ITEMS[target.type].name.toLowerCase() : "";
+    if (hook.state === "charging") h = target ? `Loslaten: haak naar de ${name}` : "Loslaten om te gooien";
+    else if (hook.state === "held") h = target ? `Klik: haak naar de ${name}` : caught < 3 ? "Richt op drijfhout: het licht op" : "";
+    else if (hook.state === "flying") h = "";
+    else if (hook.reeling) h = hook.carry.length ? `Binnenhalen… (${hook.carry.length} vast)` : "Binnenhalen…";
+    else h = hook.carry.length ? `Beet! Houd de muisknop ingedrukt om binnen te halen` : "Houd de muisknop ingedrukt om binnen te halen";
+  } else if (BUILDABLE.has(it)) {
+    if (!inv[it]) h = "Geen planken: haak er eerst een paar uit zee (1)";
+    else if (mouse.r && removeHold.cell) h = "Ingedrukt houden om weg te halen…";
+    else if (aim.place) h = built ? "" : "Klik: plank op de gele + leggen";
+    else h = "Kijk naar een + naast het vlot";
+  }
+  if (!built && inv.plank > 0 && !BUILDABLE.has(it) && hook.state === "held") b = "Kies de plank (2) en klik op een + om te bouwen";
+  if (h !== hintTxt) { hintTxt = h; $("reelhint").textContent = h; }
+  $("reelhint").style.opacity = h ? "1" : "0";
+  const bh = $("buildhint");
+  if (bh.textContent !== b) bh.textContent = b;
+  bh.classList.toggle("show", !!b);
+}
 function renderGoal() {
   const g = $("goal");
   g.replaceChildren();
@@ -310,29 +428,55 @@ let locked = false;
 const overlay = $("overlay");
 function lockPointer() {
   startAudio();
-  const r = renderer.domElement.requestPointerLock?.();
-  if (r && r.catch) r.catch(() => {});
+  showSettings(false);
+  // raw mouse movement (no OS acceleration) where the browser supports it
+  let r;
+  try { r = renderer.domElement.requestPointerLock?.({ unadjustedMovement: true }); } catch { r = null; }
+  if (r && r.catch) r.catch(() => { const r2 = renderer.domElement.requestPointerLock?.(); if (r2 && r2.catch) r2.catch(() => {}); });
 }
 overlay.addEventListener("click", lockPointer);
+
+// ---------- settings: mouse sensitivity, smoothing, invert Y ----------
+const BASE_SENS = 0.0014; // rad per pixel at 1.0 (lower than before; the old feel was 1.6)
+const settings = { sens: 1.0, smooth: true, invertY: false };
+const STORE = !DEBUG;
+try { if (STORE) Object.assign(settings, JSON.parse(localStorage.getItem("p3d.settings") || "{}")); } catch {}
+function saveSettings() { try { if (STORE) localStorage.setItem("p3d.settings", JSON.stringify(settings)); } catch {} }
+const sensEl = $("sens"), sensVal = $("sensval"), smoothEl = $("smooth"), invEl = $("invy"), panel = $("settings");
+function syncSettingsUI() { sensEl.value = String(settings.sens); sensVal.textContent = settings.sens.toFixed(2) + "×"; smoothEl.checked = settings.smooth; invEl.checked = settings.invertY; }
+sensEl.addEventListener("input", () => { settings.sens = Number(sensEl.value); syncSettingsUI(); saveSettings(); });
+smoothEl.addEventListener("change", () => { settings.smooth = smoothEl.checked; saveSettings(); });
+invEl.addEventListener("change", () => { settings.invertY = invEl.checked; saveSettings(); });
+function showSettings(on) { panel.classList.toggle("open", on); if (on && locked) document.exitPointerLock?.(); }
+$("gear").addEventListener("click", (e) => { e.stopPropagation(); showSettings(!panel.classList.contains("open")); });
+$("closeset").addEventListener("click", (e) => { e.stopPropagation(); showSettings(false); });
+panel.addEventListener("click", (e) => e.stopPropagation());
+syncSettingsUI();
 document.addEventListener("pointerlockchange", () => {
   locked = document.pointerLockElement === renderer.domElement;
   overlay.classList.toggle("hidden", locked);
+  document.body.classList.toggle("paused", !locked);
   if (!locked) { keys.clear(); mouse.l = mouse.r = false; endCharge(false); hook.reeling = false; $("start").textContent = "Klik om verder te spelen"; }
 });
 document.addEventListener("mousemove", (e) => {
   if (!locked) return;
-  P.yaw -= e.movementX * 0.0022;
-  P.pitch = Math.max(-1.55, Math.min(1.55, P.pitch - e.movementY * 0.0022));
+  // ignore the odd huge jump some browsers report right after locking
+  const mx = Math.max(-180, Math.min(180, e.movementX)), my = Math.max(-180, Math.min(180, e.movementY));
+  const k = BASE_SENS * settings.sens;
+  lookTarget.yaw -= mx * k;
+  lookTarget.pitch = Math.max(-1.5, Math.min(1.5, lookTarget.pitch - my * k * (settings.invertY ? -1 : 1)));
 });
 const mouse = { l: false, r: false };
 renderer.domElement.addEventListener("mousedown", (e) => { if (!locked) return; if (e.button === 0) { mouse.l = true; primaryDown(); } if (e.button === 2) { mouse.r = true; secondaryDown(); } });
-document.addEventListener("mouseup", (e) => { if (e.button === 0) { mouse.l = false; primaryUp(); } if (e.button === 2) mouse.r = false; if (!mouse.l && !mouse.r) hook.reeling = false; });
+document.addEventListener("mouseup", (e) => { if (e.button === 0) { mouse.l = false; primaryUp(); } if (e.button === 2) { mouse.r = false; removeHold.cell = null; removeHold.t = 0; removeHold.done = false; } if (!mouse.l && !mouse.r) hook.reeling = false; });
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("wheel", (e) => { if (locked) select(slot + (e.deltaY > 0 ? 1 : -1)); }, { passive: true });
 document.addEventListener("keydown", (e) => {
   keys.add(e.code);
   if (/^Digit[1-6]$/.test(e.code)) select(Number(e.code.slice(5)) - 1);
   if (e.code === "KeyT") { timeTarget = timeTarget > 0.5 ? 0 : 1; toast(timeTarget ? "Zonsondergang" : "Overdag"); }
+  if (e.code === "KeyP") showSettings(!panel.classList.contains("open"));
+  if (e.code === "Escape") showSettings(false);
   if (e.code === "Space") e.preventDefault();
 });
 document.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -344,24 +488,40 @@ function primaryDown() {
   if (it === "hook") {
     if (hook.state === "held") { hook.state = "charging"; hook.charge = 0; }
     else if (hook.state === "water") hook.reeling = true;
-  } else if (it === "plank" && aim.remove && cells.size > 1) {
-    const [x, z] = aim.remove;
-    removeBlock(x, z); inv.plank++; sfx.knock(); swing = 1; renderHotbar(); setHeld();
-  }
+  } else if (BUILDABLE.has(it)) placeBlock();
 }
 function primaryUp() { if (hook.state === "charging") endCharge(true); }
 function secondaryDown() {
   const it = SLOTS[slot];
   if (it === "hook" && hook.state === "water") hook.reeling = true;
-  if (it === "plank") placeBlock();
+  if (BUILDABLE.has(it)) { removeHold.t = 0; removeHold.done = false; removeHold.cell = null; }
 }
 function placeBlock() {
   computeAim();
-  if (!aim.place || !aim.valid) return false;
+  if (!aim.place || !aim.valid) { if (!inv.plank) toast("Geen planken meer: haak er eerst een paar uit zee"); return false; }
   addBlock(aim.place[0], aim.place[1]);
   inv.plank--; placed++; sfx.knock(); sfx.splash(0.35); swing = 1;
+  if (!built) { built = true; try { if (STORE) localStorage.setItem("p3d.built", "1"); } catch {} }
   renderHotbar(); setHeld(); renderGoal();
   return true;
+}
+// right button held on a raft block for a second removes it (with a ring filling around the crosshair)
+function updateRemove(dt) {
+  const ringEl = $("ring");
+  const active = mouse.r && BUILDABLE.has(SLOTS[slot]) && !removeHold.done;
+  const cell = active ? aim.remove : null;
+  if (!cell || cells.size <= 1) { if (!removeHold.done) removeHold.t = 0; removeHold.cell = null; ringEl.style.opacity = "0"; aimEdge.visible = false; return; }
+  if (!removeHold.cell || removeHold.cell[0] !== cell[0] || removeHold.cell[1] !== cell[1]) { removeHold.cell = cell; removeHold.t = 0; }
+  removeHold.t += dt;
+  const k = Math.min(1, removeHold.t / REMOVE_TIME);
+  ringEl.style.opacity = "1";
+  ringEl.querySelector(".fg").style.strokeDashoffset = String(113.1 * (1 - k));
+  aimEdge.visible = true; aimEdge.position.set(cell[0], BLOCK_Y, cell[1]);
+  aimEdge.material.opacity = 0.5 + 0.5 * k;
+  if (k >= 1) {
+    removeBlock(cell[0], cell[1]); inv.plank++; sfx.knock(); swing = 1; renderHotbar(); setHeld();
+    removeHold.done = true; removeHold.cell = null; ringEl.style.opacity = "0"; aimEdge.visible = false;
+  }
 }
 function endCharge(doThrow) {
   if (hook.state !== "charging") return;
@@ -369,9 +529,20 @@ function endCharge(doThrow) {
   const c = Math.max(0.15, hook.charge);
   camera.updateMatrixWorld(true);
   tip.getWorldPosition(hook.pos);
-  const pitch = Math.min(1.2, P.pitch + 0.4); // throw a little above the crosshair so it arcs out
-  const dir = new THREE.Vector3(-Math.sin(P.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(P.yaw) * Math.cos(pitch));
-  hook.vel.copy(dir).multiplyScalar(6 + 14 * c);
+  const tg = target ?? findTarget();
+  if (tg) {
+    // aim assist: a lob that lands right on the highlighted item (where it will have drifted to)
+    const dist = Math.hypot(tg.x - hook.pos.x, tg.z - hook.pos.z);
+    const T = THREE.MathUtils.clamp(0.45 + dist * 0.035, 0.5, 1.5);
+    const tx = tg.x + CURRENT.x * T, tz = tg.z + CURRENT.z * T;
+    hook.vel.set((tx - hook.pos.x) / T, (0 - hook.pos.y) / T + 6 * T, (tz - hook.pos.z) / T);
+    hook.aimed = tg;
+  } else {
+    const pitch = Math.min(1.2, P.pitch + 0.4); // throw a little above the crosshair so it arcs out
+    const dir = new THREE.Vector3(-Math.sin(P.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(P.yaw) * Math.cos(pitch));
+    hook.vel.copy(dir).multiplyScalar(6 + 14 * c);
+    hook.aimed = null;
+  }
   hook.state = "flying"; hook.carry = [];
   hookObj.visible = true; ropeMesh.visible = true;
   sfx.whoosh(c); swing = 1;
@@ -423,12 +594,17 @@ function updatePlayer(dt, prevBob) {
   if (moving) { P.walkT += dt * (P.inWater ? 5 : 9); P.stepT -= dt; if (P.stepT <= 0 && P.onGround) { sfx.step(); P.stepT = 0.42; } }
   // keep within the playable sea
   P.pos.x = THREE.MathUtils.clamp(P.pos.x, -60, 60); P.pos.z = THREE.MathUtils.clamp(P.pos.z, -60, 60);
+  // the island is scenery for now: swim up to its lagoon but not onto it
+  const ix = P.pos.x - ISLAND.x, iz = P.pos.z - ISLAND.z, ie = Math.hypot(ix / 27, iz / 22);
+  if (ie < 1) { P.pos.x = ISLAND.x + ix / ie; P.pos.z = ISLAND.z + iz / ie; }
 }
 
 let reelSnd = 0;
 function updateHook(dt) {
   const tipW = new THREE.Vector3();
   camera.updateMatrixWorld(true);
+  // holding a mouse button while the hook is out reels it in
+  if (hook.state === "water" && (mouse.l || mouse.r) && SLOTS[slot] === "hook") hook.reeling = true;
   tip.getWorldPosition(tipW);
   if (hook.state === "charging") hook.charge = Math.min(1, hook.charge + dt / 1.1);
   if (hook.state === "flying") {
@@ -448,12 +624,12 @@ function updateHook(dt) {
     if (hook.reeling) {
       _v.set(P.pos.x - hook.pos.x, 0, P.pos.z - hook.pos.z);
       const d = _v.length();
-      hook.pos.addScaledVector(_v.normalize(), Math.min(d, 5.2 * dt));
+      hook.pos.addScaledVector(_v.normalize(), Math.min(d, 6.5 * dt));
       reelSnd -= dt; if (reelSnd <= 0) { sfx.reel(); reelSnd = 0.14; }
     } else hook.pos.addScaledVector(CURRENT, dt * 0.4);
     hookObj.rotation.set(0.3 * Math.sin(t * 2), hookObj.rotation.y, 0.2 * Math.sin(t * 1.6));
     // anything near the hook comes along
-    for (const d of debris) if (!d.caught && Math.hypot(d.x - hook.pos.x, d.z - hook.pos.z) < 1.6) {
+    for (const d of debris) if (!d.caught && Math.hypot(d.x - hook.pos.x, d.z - hook.pos.z) < CATCH_R) {
       d.caught = true; d.off.set(d.x - hook.pos.x, 0, d.z - hook.pos.z).multiplyScalar(0.5); hook.carry.push(d); sfx.pop();
     }
     const onRaft = cells.has(key(Math.round(hook.pos.x), Math.round(hook.pos.z)));
@@ -523,7 +699,9 @@ function step(dt) {
   raft.rotation.z = (waveH(1.5, 0, t) - waveH(-1.5, 0, t)) * 0.12;
   raft.rotation.x = -(waveH(0, 1.5, t) - waveH(0, -1.5, t)) * 0.12;
   updatePlayer(dt, prevBob);
-  // camera
+  // camera: glide after the mouse target (light smoothing) so small hand jitters don't throw the aim off
+  if (settings.smooth) { const k = 1 - Math.exp(-dt * 24); P.yaw += (lookTarget.yaw - P.yaw) * k; P.pitch += (lookTarget.pitch - P.pitch) * k; }
+  else { P.yaw = lookTarget.yaw; P.pitch = lookTarget.pitch; }
   camera.position.set(P.pos.x, P.pos.y + EYE + (P.onGround ? Math.sin(P.walkT * 2) * 0.03 : 0), P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, raft.rotation.z * 0.5 + Math.sin(t * 0.8) * 0.004);
   // hands
@@ -534,18 +712,19 @@ function step(dt) {
   tip.position.set(0.03, 0.16, -0.15);
   updateHook(dt);
   updateDebris(dt);
-  // build preview
-  const building = SLOTS[slot] === "plank";
-  if (building) computeAim();
-  ghost.visible = building && !!aim.place;
+  // building: markers + the block that a click would place
+  const building = BUILDABLE.has(SLOTS[slot]);
+  if (building) computeAim(); else aim = { place: null, valid: false, spots: [], remove: null };
+  showMarkers(building && !mouse.r);
+  ghost.visible = building && !!aim.place && !mouse.r;
   if (ghost.visible) {
     ghost.position.set(aim.place[0], BLOCK_Y, aim.place[1]);
-    ghostEdge.material.color.set(aim.valid ? 0xffffff : 0xff6a5a);
-    ghostBox.material.color.set(aim.valid ? 0xfff4dc : 0xff8a7a);
-    ghostBox.material.opacity = 0.36 + Math.sin(t * 5) * 0.1;
+    ghostBox.material.opacity = 0.26 + Math.sin(t * 5) * 0.08;
   }
-  aimEdge.visible = building && !!aim.remove && !ghost.visible;
-  if (aimEdge.visible) aimEdge.position.set(aim.remove[0], BLOCK_Y, aim.remove[1]);
+  updateRemove(dt);
+  // hook: highlight what the throw will go to
+  target = findTarget();
+  showTarget();
   // sky, sun, light follow the camera
   sky.position.copy(camera.position);
   sun.position.copy(camera.position).addScaledVector(look.sunDir, 800);
@@ -570,7 +749,7 @@ function step(dt) {
   const cb = $("charge");
   cb.style.opacity = charge > 0 ? "1" : "0";
   cb.firstElementChild.style.width = `${Math.round(charge * 100)}%`;
-  $("reelhint").style.opacity = hook.state === "water" && !hook.reeling ? "1" : "0";
+  setHint();
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $("toast").classList.remove("show"); }
 }
 
@@ -588,7 +767,19 @@ if (DEBUG) {
   overlay.classList.add("hidden");
   window.__p3d = {
     P, inv, hook, debris, cells, keys, ITEMS,
-    look: (yaw, pitch) => { P.yaw = yaw; P.pitch = pitch; },
+    look: (yaw, pitch) => { P.yaw = lookTarget.yaw = yaw; P.pitch = lookTarget.pitch = pitch; },
+    islandYaw: Math.atan2(-(ISLAND.x), -(ISLAND.z)),
+    fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); },
+    setBuilt: (v) => { built = v; },
+    hideItemName: () => $("itemname").classList.remove("show"),
+    hints: (on) => { $("reelhint").style.visibility = on ? "" : "hidden"; },
+    forceLock: (on) => { locked = on; overlay.classList.toggle("hidden", true); document.body.classList.toggle("paused", !on); },
+    settings, showSettings,
+    mouseMove: (dx, dy) => document.dispatchEvent(new MouseEvent("mousemove", { movementX: dx, movementY: dy })),
+    markers: () => { camera.updateMatrixWorld(true); return aim.spots.map((sp) => { const v = raft.localToWorld(new THREE.Vector3(sp.x, MARK_Y, sp.z)).project(camera);
+      return { x: sp.x, z: sp.z, sx: (v.x + 1) / 2 * innerWidth, sy: (1 - v.y) / 2 * innerHeight, visible: !!markers.find((m) => m.visible && m.position.x === sp.x && m.position.z === sp.z), selected: !!aim.place && aim.place[0] === sp.x && aim.place[1] === sp.z, deg: sp.angle * 180 / Math.PI }; }); },
+    target: () => (target ? { type: target.type, x: target.x, z: target.z, idx: debris.indexOf(target) } : null),
+    hint: () => ({ hint: $("reelhint").textContent, build: $("buildhint").textContent, buildShown: $("buildhint").classList.contains("show") }),
     setTime: (k) => { timeK = timeTarget = k; applyLook(); },
     select, give: (o) => { for (const [k, n] of Object.entries(o)) inv[k] += n; setHeld(); renderHotbar(); },
     charge: () => primaryDown(), release: () => primaryUp(),
@@ -599,6 +790,6 @@ if (DEBUG) {
     audio: () => startAudio(),
     advance: (dt) => { let r = dt; while (r > 1e-4) { const d = Math.min(r, 1 / 30); step(d); r -= d; } renderer.render(scene, camera); },
     key: (code, on) => (on ? keys.add(code) : keys.delete(code)),
-    state: () => ({ hook: hook.state, carry: hook.carry.length, inv: { ...inv }, blocks: cells.size, pos: P.pos.toArray(), aim, t }),
+    state: () => ({ hook: hook.state, carry: hook.carry.length, carryTypes: hook.carry.map((d) => d.type), inv: { ...inv }, blocks: cells.size, cells: [...cells.keys()], pos: P.pos.toArray(), place: aim.place, remove: aim.remove, removeT: removeHold.t, t }),
   };
 }

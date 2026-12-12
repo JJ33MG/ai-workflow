@@ -12,6 +12,12 @@ export const PAL = {
   skin: ["#f2c39b", "#e2a982", "#c98d68"],
   sleeve: ["#4f9fc9", "#3a84ad", "#2b6a8f"],
   stone: ["#b8b6ad", "#9a988f", "#7b7a73"],
+  dirt: ["#b98a5c", "#a0744b", "#865d3b", "#6b482d"],
+  drift: ["#c9b9a0", "#ad9c84", "#8f7f69", "#6f6150", "#524739"], // sun-bleached wreck wood
+  palm: ["#a6e05e", "#7ccb45", "#5aac36", "#3f8a2b", "#2c6a22"],
+  bush: ["#79b944", "#5c9c35", "#46802b", "#336322"],
+  coconut: ["#8a5a32", "#6f4526", "#56341c"],
+  cloth: ["#f4ecd6", "#e4d8b8", "#cbbd98"],
 };
 
 // Small deterministic random so the textures look the same on every load.
@@ -134,13 +140,92 @@ export const CANVAS = {
     }
   }),
   grassSide: draw(89, (px, r) => {
-    const G = PAL.grass, S = PAL.sand;
+    const G = PAL.grass, D = PAL.dirt;
     for (let x = 0; x < 16; x++) {
-      const drip = 3 + Math.floor(r() * 3);
+      const drip = 6 + Math.floor(r() * 4);
       for (let y = 0; y < 16; y++) {
         const n = r();
-        px(x, y, y < drip ? (n < 0.3 ? G[2] : G[1]) : (n < 0.15 ? S[3] : n < 0.6 ? S[2] : S[1]));
+        px(x, y, y < drip ? (y === 0 && n < 0.4 ? G[0] : n < 0.3 ? G[2] : G[1]) : y === drip ? G[2] : (n < 0.15 ? D[3] : n < 0.55 ? D[1] : n < 0.9 ? D[0] : D[2]));
       }
+    }
+  }),
+  dirt: draw(91, (px, r) => {
+    const D = PAL.dirt;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      px(x, y, n < 0.12 ? D[3] : n < 0.5 ? D[1] : n < 0.9 ? D[0] : D[2]);
+    }
+    for (let i = 0; i < 5; i++) px(Math.floor(r() * 16), Math.floor(r() * 16), PAL.stone[1]);
+  }),
+  // grass top with a few tiny flowers and darker tufts
+  meadow: draw(93, (px, r) => {
+    const G = PAL.grass;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      px(x, y, n < 0.2 ? G[2] : n < 0.86 ? G[1] : G[0]);
+    }
+    for (const [x, y, c] of [[3, 4, "#fff6d6"], [11, 9, "#ffd25e"], [7, 13, "#fff6d6"], [13, 2, "#ff9db0"]]) { px(x, y, c); px(x, y + 1, G[2]); }
+  }),
+  // palm frond block: a light midrib along the length, veins going out
+  palmLeaf: draw(131, (px, r) => {
+    const L = PAL.palm;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const vein = (x + Math.abs(y - 7.5) * 1.2) % 4 < 1;
+      const n = r();
+      let c = vein ? L[3] : n < 0.3 ? L[2] : n < 0.85 ? L[1] : L[0];
+      if (y === 7 || y === 8) c = y === 7 ? L[0] : "#c9ec8a";
+      if (y === 0 || y === 15) c = L[4];
+      px(x, y, c);
+    }
+  }),
+  bush: draw(137, (px, r) => {
+    const B = PAL.bush;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      px(x, y, n < 0.18 ? B[3] : n < 0.5 ? B[2] : n < 0.9 ? B[1] : B[0]);
+    }
+    for (const [x, y] of [[4, 5], [10, 11], [12, 4]]) { px(x, y, "#e8484f"); px(x + 1, y, "#b8323a"); }
+  }),
+  coconut: draw(139, (px, r) => {
+    const C = PAL.coconut;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      px(x, y, n < 0.25 ? C[2] : n < 0.75 ? C[1] : C[0]);
+    }
+    px(5, 5, C[2]); px(10, 5, C[2]); px(7, 9, C[2]);
+  }),
+  driftPlanks: draw(149, (px, r) => {
+    const W = PAL.drift;
+    for (let row = 0; row < 4; row++) {
+      const base = [1, 2, 1, 1][row], gap = [6, 12, 3, 9][row];
+      for (let y = row * 4; y < row * 4 + 4; y++)
+        for (let x = 0; x < 16; x++) {
+          const n = r();
+          let c = n < 0.2 ? W[base + 1] : n > 0.92 ? W[base - 1] : W[base];
+          if (y === row * 4 + 3) c = W[4];
+          if (x === gap && y !== row * 4 + 3) c = W[3];
+          if (n < 0.03) c = "#6f8f7a"; // a little algae
+          px(x, y, c);
+        }
+    }
+  }),
+  cloth: draw(151, (px, r) => {
+    const C = PAL.cloth;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      let c = n < 0.2 ? C[1] : C[0];
+      if (x % 8 === 0) c = C[2];
+      if (x > 9 && x < 14 && y > 3 && y < 8) c = n < 0.5 ? "#d9b48a" : "#cfa57a"; // patch
+      px(x, y, c);
+    }
+  }),
+  rock: draw(157, (px, r) => {
+    const S = PAL.stone;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      let c = n < 0.22 ? S[2] : n < 0.82 ? S[1] : S[0];
+      if ((x * 3 + y * 5) % 17 === 0) c = S[2];
+      px(x, y, c);
     }
   }),
   log: draw(97, (px, r) => {
@@ -206,7 +291,7 @@ export function tex(name) {
   if (cache[name]) return cache[name];
   const t = new THREE.CanvasTexture(CANVAS[name]);
   t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestMipmapNearestFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter; // calm from afar, crisp pixels up close (mag stays nearest)
   t.colorSpace = name === "foam" ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.generateMipmaps = true;

@@ -18,12 +18,13 @@ p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
 await p.goto("http://localhost:8766/index.html?debug&manual");
 await p.waitForFunction(() => window.__p3d);
 const ev = (fn, a) => p.evaluate(fn, a);
+await ev(() => window.__p3d.forceLock(true));
 await ev(() => { const a = window.__p3d; a.clearDebris(); a.P.pos.set(0.2, 0.35, 0.9);
   a.spawn("plank", -5.5, -10.3); a.spawn("crate", -4.0, -11.2); a.spawn("leaf", -20, -6); a.spawn("stick", -6, -14); a.spawn("barrel", -26, -3); a.spawn("plank", -30, -12); });
 
 const ease = (x) => x * x * (3 - 2 * x);
 const lerp = (a, b, k) => a + (b - a) * Math.min(1, Math.max(0, k));
-const ISLAND = Math.atan2(55, 120);
+const ISLAND = await ev(() => window.__p3d.islandYaw);
 // timeline: [t0, t1, fn(k)] where k runs 0..1 over the segment; actions fire once at their time
 const look = [];
 const seg = (t0, t1, y0, y1, p0, p1) => look.push({ t0, t1, y0, y1, p0, p1 });
