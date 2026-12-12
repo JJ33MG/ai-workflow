@@ -38,6 +38,7 @@ import { refreshContext } from "./copytradeContext.js";
 import { exitPlan, runExitStudy } from "./copytradeExits.js";
 import { closeSignals, sweepJournal } from "./learnerJournal.js";
 import { journalChainBuy } from "./learnerBrain.js";
+import type { SafetyFn } from "./learnerEntryChecks.js";
 import { EXITS } from "../lib/exitSim.js";
 import { hlLiveSummary } from "./copytradeHl.js";
 import { hlExecFromEnv } from "../integrations/hyperliquidTrade.js";
@@ -111,7 +112,7 @@ async function priceOf(prices: PriceFn, chain: string, address: string): Promise
 /** One buy or sell from the feed: copy it into every strategy that follows the trader. */
 export async function onTrade(
   t: FeedTrade,
-  deps: { prices?: PriceFn; now?: Date; live?: LiveExec | null; source?: string; rug?: (mint: string) => Promise<RugVerdict> } = {},
+  deps: { prices?: PriceFn; now?: Date; live?: LiveExec | null; source?: string; rug?: (mint: string) => Promise<RugVerdict>; safety?: SafetyFn } = {},
 ): Promise<string> {
   const source = deps.source ?? "fomo";
   const rug = deps.rug ?? rugcheck;
@@ -138,7 +139,7 @@ export async function onTrade(
     const price = await priceOf(prices, t.chain, t.tokenAddress).catch(() => null);
     // The learning trader's journal (12 Dec): every priced buy, followed or not, with what was known at that moment.
     // It also judges the signal itself and, on "enter", buys it on paper in its own strategy (brain).
-    const brain = price ? await journalChainBuy(t, price, now, source, rug).catch(() => null) : null;
+    const brain = price ? await journalChainBuy(t, price, now, source, rug, deps.safety).catch(() => null) : null;
     // The pattern strategy looks at every priced buy, followed trader or not (30 Nov).
     const pat = price ? await patternBuy(t, price, now, source, liveExec, rug).catch((err) => `patronen: fout ${(err as Error).message.slice(0, 80)}`) : null;
     if (!strategies.length) return note([pat ? `niet gevolgd; ${pat}` : "niet gevolgd", brain].filter(Boolean).join("; "), price);

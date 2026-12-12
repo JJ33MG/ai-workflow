@@ -7,6 +7,8 @@ import { retrain } from "./learnerBrain.js";
 import { runPostmortem } from "./learnerPostmortem.js";
 import { runScoreboard } from "./learnerScoreboard.js";
 import { reviewAdvice } from "./learnerInvest.js";
+import { paperDaily, paperMark } from "./paperPortfolio.js";
+import { runPaperExitStudy } from "./paperExitStudy.js";
 import type { AgentDefinition, TaskHandler } from "./types.js";
 
 /** Every job: a failure leaves the activity feed with what went wrong instead of "busy" forever. */
@@ -34,6 +36,10 @@ export const learnerAgent: AgentDefinition = {
     retrain: tracked("hertrainen", async (_p, ctx) => retrain({ taskId: ctx.taskId })),
     scoreboard: tracked("scorebord", async (_p, ctx) => runScoreboard({ taskId: ctx.taskId })),
     advice_review: tracked("adviezen nakijken", async (_p, ctx) => reviewAdvice({ taskId: ctx.taskId })),
+    // 12 Dec: the paper portfolio of €100 (paper only, never live).
+    paper_mark: tracked("papieren portefeuille bijwerken", async () => paperMark()),
+    paper_daily: tracked("dagbericht papieren portefeuille", async (_p, ctx) => paperDaily({ taskId: ctx.taskId })),
+    paper_exits: tracked("verkoopmanieren testen", async (_p, ctx) => runPaperExitStudy({ taskId: ctx.taskId, pauseMs: 2_200 })),
   },
   taskInfo: {
     postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, plus het slechtste moment van de eigen keuzes (7 en 30 dagen: waarom) en de overgeslagen trades die boven +50% sloten (waarom gemist), en kandidaat-lessen die daarna op nieuwe trades getest worden",
@@ -41,7 +47,10 @@ export const learnerAgent: AgentDefinition = {
     retrain: "Om de 4 uur: oudere trades bijhalen, de lessen opnieuw zoeken en testen op trades die ze niet zagen, en het model opnieuw trainen (walk-forward)",
     scoreboard: "Elke nacht (00:21) het weekscorebord: eigen oordeel tegen alles kopiëren en BTC per week; na 3 weken op rij beter dan BTC één bericht aan Jarne (hij beslist over de €100)",
     advice_review: "Elke ochtend (09:41) de crypto- en aandelenadviezen van 1 en 4 weken geleden nakijken tegen BTC en de wereld-ETF, en de beleggingslessen opnieuw testen",
+    paper_mark: "Elk kwartier de papieren portefeuille van €100 bijwerken: open posities prijzen, verkopen volgens de gekozen verkoopmanier (of met de trader) en de waarde van het uur bewaren",
+    paper_daily: "Elke avond (21:05) één kort bericht over de papieren portefeuille: waarde, resultaat van vandaag, open posities, beste en slechtste trade, tegen BTC",
+    paper_exits: "Elke ochtend (06:47) manieren van verkopen testen op de gesloten trades van het dagboek (na kosten, op de nieuwste trades nagekeken) en per bron de beste kiezen voor de papieren portefeuille",
   },
-  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review"],
-  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2 },
+  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review", "paper_mark", "paper_exits"],
+  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2, paper_mark: 1, paper_daily: 2, paper_exits: 1 },
 };

@@ -60,6 +60,7 @@ import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
 import { learnerSim } from "./agents/learnerSim.js";
+import { paperView } from "./agents/paperPortfolio.js";
 import { parseSimParams } from "./lib/learnerSim.js";
 
 const app = express();
@@ -129,6 +130,11 @@ app.get("/api/learner/sim", requireAdmin, async (req, res) => {
     return;
   }
   res.json(await learnerSim({ stake: p.stake, days: p.days }));
+});
+
+// The paper portfolio of €100 (Jarne, 12 Dec): value, against BTC, the curve, open positions, every trade and the exits.
+app.get("/api/learner/paper", requireAdmin, async (_req, res) => {
+  res.json(await paperView());
 });
 
 app.get("/api/copytrade/reports", requireAdmin, async (_req, res) => {
