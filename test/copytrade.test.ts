@@ -202,12 +202,13 @@ describe("live stakes grow with the wallet", () => {
 describe("new sources and strategies (30 Nov)", () => {
   it("adds the wallets, Hyperliquid and smart_solo strategies, each following nobody until their sources fill them", async () => {
     const { STRATEGIES, followedBy } = await import("../src/lib/copytrade.js");
-    expect(STRATEGIES.map((s) => s.id)).toEqual(["top10", "top50", "steady", "steady_safe", "smart", "smart_solo", "wallets", "hl", "patterns"]);
+    expect(STRATEGIES.map((s) => s.id)).toEqual(["top10", "top50", "steady", "steady_safe", "smart", "smart_solo", "wallets", "hl", "patterns", "brain"]);
     const f = followedBy([]);
     expect(f.smart_solo).toEqual([]);
     expect(f.wallets).toEqual([]);
     expect(f.hl).toEqual([]);
     expect(f.patterns).toEqual([]); // the pattern strategy follows no one: it judges every trade by its patterns
+    expect(f.brain).toEqual([]); // the learning trader follows no one either: it judges every signal itself (12 Dec)
   });
   it("counts a short as a profit when the price falls", async () => {
     const { pnlEur } = await import("../src/lib/copytrade.js");

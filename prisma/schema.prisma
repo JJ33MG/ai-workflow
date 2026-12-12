@@ -426,3 +426,89 @@ model CryptoSnapshot {
   data      Json
   createdAt DateTime @default(now())
 }
+
+/// The learning trader's journal (Jarne, 12 Dec): every signal it saw (followed or skipped), every backfilled trade and
+/// every daily investment advice, with what was known at that moment (`features`: categorical values like the pattern
+/// study's, `info`: the raw numbers) and the outcome once closed (`ret`: return after realistic costs; for advice the
+/// return above the benchmark). Paper only: nothing here moves money.
+model JournalEntry {
+  id          String    @id @default(cuid())
+  /// sig:<eventId> | hist:<…> | adv:<domain>:<day>:<symbol>
+  key         String    @unique
+  /// trade | crypto | stock
+  domain      String
+  /// signal | history | advice
+  kind        String
+  source      String?
+  /// hyperliquid | solana | evm | crypto | VS | Europa
+  market      String?
+  /// Token address, Hyperliquid coin, Coinbase product or ticker
+  symbol      String
+  label       String?
+  trader      String?
+  side        String    @default("long")
+  at          DateTime
+  features    Json
+  info        Json?
+  /// Entry price after costs (signals), or the close at the advice
+  entryPrice  Float?
+  /// The model's score 0-100 and decision: enter | skip | doubt (advice: kopen | wachten | niet)
+  score       Float?
+  decision    String?
+  reason      String?
+  scoredAt    DateTime?
+  closedAt    DateTime?
+  exitPrice   Float?
+  ret         Float?
+  durationMin Float?
+  exitReason  String?
+  /// Advice reviews: { ret1w, bench1w, ret4w, bench4w }
+  outcome     Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([domain, at])
+  @@index([domain, closedAt])
+  @@index([trader, symbol, closedAt])
+}
+
+/// A lesson of the learning trader: a condition on journal features ("market=hyperliquid&vorm=goed") with its expected
+/// effect, kept only while it holds on later trades it was not found on (walk-forward). Candidates come from the pattern
+/// search and from the post-mortems; nothing is kept on an explanation alone.
+model Lesson {
+  id          String    @id @default(cuid())
+  /// trade | crypto | stock
+  domain      String
+  key         String
+  label       String
+  /// patroon | post-mortem
+  origin      String
+  /// candidate | kept | dropped
+  status      String    @default("candidate")
+  /// win (better than average) | lose (worse)
+  direction   String
+  why         String?
+  /// Numbers on the unseen (test) trades
+  n           Int       @default(0)
+  winRate     Float?
+  median      Float?
+  mean        Float?
+  baseWinRate Float?
+  baseMean    Float?
+  trainN      Int       @default(0)
+  trainMean   Float?
+  /// Trades from here on were not used to find it
+  testFrom    DateTime
+  periodTo    DateTime?
+  verdict     String?
+  runs        Int       @default(0)
+  heldRuns    Int       @default(0)
+  keptAt      DateTime?
+  droppedAt   DateTime?
+  testedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([domain, key])
+  @@index([status])
+}

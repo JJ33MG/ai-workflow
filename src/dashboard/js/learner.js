@@ -1,0 +1,129 @@
+// The learning trader (Jarne, 12 Dec) on the Beleggen and Copy-trade pages: what it is doing now, its own decisions
+// against copying everything and against BTC per week, how far it is from the €100 rule, the lessons that hold, today's
+// post-mortems and the latest signals it judged. Paper only. All server text goes in through h() as text nodes.
+import { ago, api, empty, fill, h, stamp, table, until } from "./core.js";
+
+const pc = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toLocaleString("nl-BE", { maximumFractionDigits: 1 })}%`);
+const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
+const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
+const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen" };
+const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken" };
+const DECISION = { enter: "instappen", skip: "overslaan", doubt: "twijfel" };
+const ADVICE = { kopen: "geleidelijk kopen", wachten: "wachten", niet: "niet kopen" };
+
+function activityBlock(a) {
+  return h("div", {},
+    h("h3", {}, a.busy ? `Nu bezig met: ${a.now}` : `Nu: ${a.now}`),
+    h("p", { class: "muted" }, `${a.busy ? "Gestart" : "Sinds"} ${ago(a.since)}. Laatste signaal beoordeeld: ${a.lastSignalAt ? ago(a.lastSignalAt) : "nog geen"}. ` +
+      `Vandaag ${a.today.signalsScored} signalen beoordeeld (${Object.entries(a.today.decisions).map(([k, v]) => `${v}× ${k}`).join(", ")}), ` +
+      `${a.today.lessonsAdded} les(sen) erbij, ${a.today.lessonsDropped} vervallen, ${a.today.candidates} nieuwe kandidaat-les(sen) in de test.`),
+    table(["Werk", "Laatst", "Wat eruit kwam", "Volgende keer"], Object.entries(JOB).map(([k, label]) => h("tr", {},
+      h("td", {}, label), h("td", {}, a.last[k] ? ago(a.last[k].at) : "nog niet"), h("td", {}, a.last[k]?.summary ?? "–"), h("td", {}, a.next[k] ? until(a.next[k]) : "–")))),
+    a.feed.length
+      ? h("details", {}, h("summary", {}, `Logboek (${a.feed.length} laatste regels)`),
+          h("ul", { class: "lt-feed" }, a.feed.map((l) => h("li", {}, h("span", { class: "muted" }, `${stamp(l.at)} · `), l.message))))
+      : null);
+}
+
+function scoreboardBlock(s) {
+  const r = s.readiness;
+  const bar = h("div", { class: "inv-bar" }, h("span", { style: `width:${Math.round((r.streak / r.needed) * 100)}%` }));
+  return h("div", {},
+    h("h3", {}, `Klaar voor de €100? ${r.streak} van ${r.needed} weken op rij beter dan BTC`),
+    bar,
+    h("p", { class: r.ready ? "inv-ok" : "muted" }, r.ready
+      ? `Ja: ${r.weeksInRow} weken op rij beter dan BTC, na kosten.${s.notifiedAt ? ` Jarne kreeg het bericht ${ago(s.notifiedAt)}.` : ""} Jij beslist; de Brain handelt nooit zelf met echt geld.`
+      : `Regel van Jarne: 3 afgesloten weken (maandag–zondag, Praagse tijd) op rij een hoger rendement dan BTC die week, na kosten, met minstens ${s.minTrades} eigen trades per week. Tot dan alleen papier.`),
+    s.weeks.length
+      ? table(["Week", "Eigen oordeel (per trade)", "Trades", "Alles kopiëren", "BTC die week", "Beter dan BTC?"], s.weeks.slice().reverse().map((w) => h("tr", {},
+          h("td", {}, `${w.key}${w.complete ? "" : " (loopt)"}`), h("td", { class: tone(w.brain.ret) }, pc(w.brain.ret)), h("td", {}, w.brain.n ? `${w.brain.n} (${w.brain.wins} winst)` : "0"),
+          h("td", { class: tone(w.copyAll.ret) }, `${pc(w.copyAll.ret)}${w.copyAll.n ? ` (${w.copyAll.n})` : ""}`), h("td", { class: tone(w.btc) }, pc(w.btc)),
+          h("td", {}, w.beat == null ? "loopt nog" : w.beat ? "ja ✓" : w.brain.n < s.minTrades ? "nee (te weinig trades)" : "nee"))))
+      : empty("Nog geen afgesloten trades: het scorebord vult zich vanzelf."));
+}
+
+function modelBlock(m) {
+  if (!m) return h("p", { class: "muted" }, "Nog geen model: het eerste wordt getraind bij de volgende ronde (om de 4 uur).");
+  if (!m.ready) return h("p", { class: "muted" }, `Model: nog te weinig gesloten trades om te leren (${m.n} van de 100). Tot dan is elk signaal "twijfel" en koopt het eigen oordeel niets.`);
+  const t = m.test;
+  return h("div", {},
+    h("p", {}, `Model getraind ${ago(m.at)} op ${m.n} gesloten trades. Getest op de nieuwste ${t.n} trades die het bij het trainen niet zag: ` +
+      `"instappen" ${t.enterN}× met gemiddeld ${pc(t.enterMean)} per trade (${pct0(t.enterWinRate)} winst), tegen ${pc(t.baseMean)} voor alles samen (${pct0(t.baseWinRate)} winst). ` +
+      `Rangschikking: ${t.auc == null ? "–" : `${Math.round(t.auc * 100)}/100 (50 = toeval)`}.`),
+    h("p", { class: "muted" }, `Wat de kans op winst verhoogt: ${m.plus.map((x) => x.label).join(", ") || "nog niets duidelijk"}. Wat ze verlaagt: ${m.min.map((x) => x.label).join(", ") || "nog niets duidelijk"}.`));
+}
+
+function lessonsBlock(lessons, counts) {
+  const kept = lessons.filter((l) => l.status === "kept");
+  const dropped = lessons.filter((l) => l.status === "dropped");
+  const n = (status) => counts.filter((c) => c.status === status).reduce((a, c) => a + c.n, 0);
+  return h("div", {},
+    h("h3", {}, `Lessen die standhouden (${kept.length})`),
+    h("p", { class: "muted" }, `Een les telt pas als ze op latere trades die ze niet kende nog klopt (minstens 20), en zeker genoeg is na correctie voor alle geteste lessen. ${n("candidate")} kandidaat-les(sen) worden nog getest.`),
+    kept.length
+      ? table(["Waar", "Les", "Effect", "Nieuwe trades", "Winst-trades (gemiddeld)", "Mediaan", "Sinds", "Herkomst"], kept.map((l) => h("tr", {},
+          h("td", {}, DOMAIN[l.domain] ?? l.domain), h("td", {}, h("strong", {}, l.label), l.why ? h("div", { class: "muted" }, l.why) : null),
+          h("td", { class: l.direction === "win" ? "inv-ok" : "inv-risk" }, l.direction === "win" ? "beter dan gemiddeld" : "slechter dan gemiddeld"),
+          h("td", {}, String(l.n)), h("td", {}, `${pct0(l.winRate)} (${pct0(l.baseWinRate)})`), h("td", {}, pc(l.median)),
+          h("td", {}, l.keptAt ? ago(l.keptAt) : "–"), h("td", {}, l.origin))))
+      : empty("Nog geen les die standhoudt. Dat is eerlijk: liever geen les dan een verhaal op toeval."),
+    dropped.length
+      ? h("details", {}, h("summary", {}, `Vervallen deze week (${dropped.length})`), table(["Les", "Waarom vervallen"], dropped.map((l) => h("tr", {}, h("td", {}, l.label), h("td", {}, l.verdict ?? "–")))))
+      : null);
+}
+
+function postmortemBlock(pms) {
+  if (!pms.length) return h("div", {}, h("h3", {}, "Post-mortems van vandaag"), empty("Nog geen: elke nacht om 03:31 en elke middag om 15:31."));
+  const GROUP = { winnaar: "🟢", verliezer: "🔴", steekproef: "⚪" };
+  return h("div", {}, h("h3", {}, "Post-mortems van vandaag"),
+    ...pms.map((p) => h("details", { open: p === pms[0] },
+      h("summary", {}, `${p.kind === "nacht" ? "Nacht" : "Middag"} · ${stamp(p.at)} · ${p.trades.length} trades · ${p.lessons.filter((l) => l.accepted).length} kandidaat-les(sen)`),
+      p.error ? h("p", { class: "inv-risk" }, `Uitleg lukte niet: ${p.error}. De fiches staan er zonder uitleg.`) : null,
+      h("ul", {}, p.trades.map((t) => h("li", {}, `${GROUP[t.group] ?? ""} ${t.label} ${pc(t.ret)}: ${t.why || "geen uitleg"}${t.feature ? ` (telde: ${t.feature})` : ""}`))),
+      p.lessons.length ? h("p", {}, "Kandidaat-lessen (worden eerst getest op nieuwe trades):") : null,
+      p.lessons.length ? h("ul", {}, p.lessons.map((l) => h("li", { class: l.accepted ? "" : "muted" }, `${l.label} → ${l.direction === "win" ? "beter" : "slechter"}: ${l.why}${l.accepted ? "" : ` (${l.note ?? "weggelaten"})`}`))) : null)));
+}
+
+function signalsBlock(signals) {
+  return h("div", {}, h("h3", {}, "Laatste signalen en het eigen oordeel"),
+    signals.length
+      ? table(["Wanneer", "Coin", "Markt", "Score", "Oordeel", "Waarom", "Uitkomst (kopiëren)"], signals.map((s) => h("tr", {},
+          h("td", {}, ago(s.at)), h("td", {}, `${s.label}${s.side === "short" ? " (short)" : ""}`), h("td", {}, s.market ?? "–"), h("td", {}, s.score == null ? "–" : String(Math.round(s.score))),
+          h("td", { class: s.decision === "enter" ? "inv-ok" : s.decision === "skip" ? "inv-risk" : "" }, DECISION[s.decision] ?? "–"), h("td", {}, s.reason ?? "–"),
+          h("td", { class: tone(s.ret) }, s.closedAt ? pc(s.ret) : "nog open"))))
+      : empty("Nog geen signalen beoordeeld."));
+}
+
+function adviceBlock(advice) {
+  const NAME = { crypto: "Crypto (tegen BTC)", stock: "Aandelen (tegen een wereld-ETF)" };
+  return h("div", {}, h("h3", {}, "Beleggingsadviezen nagekeken"),
+    h("p", { class: "muted" }, "Elke dag krijgt elke munt en elk bedrijf op de radar een advies (geleidelijk kopen, wachten of niet kopen). Na 1 en na 4 weken kijkt de Brain of het klopte: kopen klopt als het beter deed dan de maatstaf, niet kopen als het slechter deed. Geen advies om blind te volgen: jij beslist."),
+    ...advice.map((d) => h("div", {}, h("h4", {}, `${NAME[d.domain] ?? d.domain}: ${d.logged} adviezen, ${d.today} vandaag`),
+      table(["Advies", "Na 1 week: klopte", "Gemiddeld t.o.v. maatstaf", "Na 4 weken: klopte", "Gemiddeld t.o.v. maatstaf"], ["kopen", "wachten", "niet"].map((a) => {
+        const w = d.card.find((c) => c.advice === a && c.horizon === "1w");
+        const m = d.card.find((c) => c.advice === a && c.horizon === "4w");
+        const cell = (x) => (x.n ? (x.right == null ? `${x.n} (geen oordeel)` : `${pct0(x.right)} van ${x.n}`) : "nog niets");
+        return h("tr", {}, h("td", {}, ADVICE[a]), h("td", {}, cell(w)), h("td", { class: tone(w.meanExcess) }, pc(w.meanExcess)), h("td", {}, cell(m)), h("td", { class: tone(m.meanExcess) }, pc(m.meanExcess)));
+      })))));
+}
+
+/** The whole section, loading on its own; `invest` adds the review of the daily investment calls. */
+export function learnerSection({ invest = false } = {}) {
+  const title = "Lerende trader (papier): eigen oordeel, lessen en scorebord";
+  const box = h("div", { class: "panel" }, h("h2", {}, title), h("p", { class: "muted" }, "Laden…"));
+  api("/api/learner").then((r) => {
+    const j = (d, k) => r.journal.filter((x) => x.domain === d && (!k || x.kind === k)).reduce((a, x) => a + x.n, 0);
+    fill(box,
+      h("h2", {}, title),
+      h("p", { class: "muted" }, `Dagboek: ${j("trade", "signal")} signalen sinds de start en ${j("trade", "history")} oudere trades; ${j("crypto")} crypto- en ${j("stock")} aandelenadviezen. ` +
+        "Het volgt op papier alleen zijn eigen \"instappen\" (score 60+). Nooit echt geld: de €100 is jouw beslissing als de regel hieronder gehaald is."),
+      activityBlock(r.activity),
+      scoreboardBlock(r.scoreboard),
+      modelBlock(r.model),
+      lessonsBlock(r.lessons, r.lessonCounts),
+      postmortemBlock(r.postmortems),
+      signalsBlock(r.signals),
+      invest ? adviceBlock(r.advice) : null);
+  }).catch((e) => fill(box, h("h2", {}, title), empty(`Laden mislukt: ${e.message}`)));
+  return box;
+}

@@ -2288,3 +2288,7 @@ h1 {
 .vid-check { border-left: 3px solid var(--border); padding-left: 8px; margin: 6px 0; }
 .vid-check ul { margin: 2px 0 4px 16px; padding: 0; }
 .auto-toggle { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; cursor: pointer; }
+
+/* The learning trader (12 Dec): its activity feed. */
+.lt-feed { list-style: none; padding: 0; margin: 0.5rem 0; max-height: 18rem; overflow-y: auto; font-size: 0.9em; }
+.lt-feed li { padding: 0.2rem 0; border-bottom: 1px solid rgba(127, 127, 127, 0.15); }

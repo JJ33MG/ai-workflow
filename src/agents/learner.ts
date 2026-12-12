@@ -1,0 +1,47 @@
+// The learning trader (Jarne, 12 Dec): it journals every signal, studies its winners and losers, keeps only lessons that
+// hold on later trades, judges each new signal itself and trades only its own decisions, on paper. Never with money:
+// the €100 start is Jarne's decision once it beat BTC three weeks in a row.
+// Design: docs/superpowers/specs/2026-12-12-learning-trader-design.md
+import { LEARNER_ID, failed } from "./learnerActivity.js";
+import { retrain } from "./learnerBrain.js";
+import { runPostmortem } from "./learnerPostmortem.js";
+import { runScoreboard } from "./learnerScoreboard.js";
+import { reviewAdvice } from "./learnerInvest.js";
+import type { AgentDefinition, TaskHandler } from "./types.js";
+
+/** Every job: a failure leaves the activity feed with what went wrong instead of "busy" forever. */
+const tracked = (job: string, fn: TaskHandler): TaskHandler => async (p, ctx) => {
+  try {
+    return await fn(p, ctx);
+  } catch (err) {
+    await failed(job, (err as Error).message, ctx.taskId).catch(() => undefined);
+    throw err;
+  }
+};
+
+export const learnerAgent: AgentDefinition = {
+  id: LEARNER_ID,
+  name: "Lerende trader (papier)",
+  phase: 1,
+  businessId: "copy-trade",
+  description:
+    "Houdt een dagboek bij van elk signaal (gevolgd of niet) met wat er op dat moment bekend was, bekijkt elke nacht de grootste winnaars en verliezers, " +
+    "bewaart alleen lessen die op latere trades standhouden, geeft elk nieuw signaal een score en volgt op papier alleen zijn eigen oordeel. Nooit echt geld.",
+  dependsOn: ["database", "claude"],
+  handlers: {
+    postmortem: tracked("post-mortem", async (_p, ctx) => runPostmortem({ taskId: ctx.taskId })),
+    postmortem_light: tracked("post-mortem", async (_p, ctx) => runPostmortem({ light: true, taskId: ctx.taskId })),
+    retrain: tracked("hertrainen", async (_p, ctx) => retrain({ taskId: ctx.taskId })),
+    scoreboard: tracked("scorebord", async (_p, ctx) => runScoreboard({ taskId: ctx.taskId })),
+    advice_review: tracked("adviezen nakijken", async (_p, ctx) => reviewAdvice({ taskId: ctx.taskId })),
+  },
+  taskInfo: {
+    postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, en kandidaat-lessen die daarna op nieuwe trades getest worden",
+    postmortem_light: "Elke middag (15:31) een lichtere post-mortem van de laatste 12 uur",
+    retrain: "Om de 4 uur: oudere trades bijhalen, de lessen opnieuw zoeken en testen op trades die ze niet zagen, en het model opnieuw trainen (walk-forward)",
+    scoreboard: "Elke nacht (00:21) het weekscorebord: eigen oordeel tegen alles kopiëren en BTC per week; na 3 weken op rij beter dan BTC één bericht aan Jarne (hij beslist over de €100)",
+    advice_review: "Elke ochtend (09:41) de crypto- en aandelenadviezen van 1 en 4 weken geleden nakijken tegen BTC en de wereld-ETF, en de beleggingslessen opnieuw testen",
+  },
+  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review"],
+  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2 },
+};

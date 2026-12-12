@@ -12,6 +12,7 @@ import { type BacktestReport, BTC, type Series, backtest } from "../lib/cryptoBa
 import { type Snapshot, formatBacktest, formatDaily, watchlist } from "../lib/cryptoReport.js";
 import { computeSignals, rank } from "../lib/cryptoSignals.js";
 import { notify } from "../lib/telegram.js";
+import { logCryptoAdvice } from "./learnerInvest.js";
 import type { TaskContext } from "./types.js";
 
 const UNIVERSE_KEY = "invest.crypto.universe";
@@ -126,6 +127,8 @@ export async function cryptoDaily(_p: Record<string, unknown>, { log, taskId }: 
     portfolio, ...(portfolioError ? { portfolioError: portfolioError.slice(0, 200) } : {}),
   };
   await db.cryptoSnapshot.upsert({ where: { day }, create: { day, data: snap as object }, update: { data: snap as object } });
+  // The learning trader (12 Dec): every coin's call of the day goes into the journal, to be reviewed after 1 and 4 weeks.
+  await logCryptoAdvice(snap, now).catch((e: Error) => errors.push(`dagboek: ${e.message.slice(0, 80)}`));
   const history = await loadSnapshots(60);
   const prev = history.filter((s) => s.day < day).at(-1) ?? null;
   const watch = watchlist(history.filter((s) => s.day <= day));

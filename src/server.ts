@@ -58,6 +58,7 @@ import { enqueue, enqueueOnce, requeueInterrupted } from "./lib/tasks.js";
 import { notify, startCommandPolling } from "./lib/telegram.js";
 import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
+import { learnerReport } from "./agents/learnerView.js";
 
 const app = express();
 // Large enough for a screenshot or a PDF sent to an agent in chat.
@@ -110,6 +111,11 @@ app.get("/api/dashboard", requireAdmin, async (_req, res) => {
 
 app.get("/api/copytrade", requireAdmin, async (_req, res) => {
   res.json(await copyTradeReport());
+});
+
+// The learning trader (Jarne, 12 Dec): scoreboard, readiness, lessons, post-mortems, scored signals and activity.
+app.get("/api/learner", requireAdmin, async (_req, res) => {
+  res.json(await learnerReport());
 });
 
 app.get("/api/copytrade/reports", requireAdmin, async (_req, res) => {

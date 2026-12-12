@@ -12,6 +12,8 @@ import { hlLiveClose, hlLiveOpen, hlRetryCloses } from "./copytradeHl.js";
 import { hlFeatures } from "../lib/copytradePatterns.js";
 import { type StoredPatterns, patternVerdict, storedPatterns } from "./copytradePatterns.js";
 import { exitPlan } from "./copytradeExits.js";
+import { closeSignals, hlSignalFeatures } from "./learnerJournal.js";
+import { learnSignal } from "./learnerBrain.js";
 import { politely } from "./copytradeContext.js";
 import { type ExitId, planExit } from "../lib/exitSim.js";
 import {
@@ -247,6 +249,10 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date; hl?: 
         // The hl strategy copies every good trader; the pattern strategy only the trades in a confirmed winning pattern (30 Nov).
         stored ??= await storedPatterns();
         const prior = (r.backtest ?? []).map((b) => ({ ret: b.ret, usd: b.usd, closedAt: new Date(b.closedAt) }));
+        // The learning trader's journal (12 Dec): every open of a good Hyperliquid trader, with what was known then.
+        await hlSignalFeatures({ coin: f.coin, side, traderKey: r.handle, at: now, usd: f.px * f.sz, prior, traderWinRate: r.quality.winRate })
+          .then((x) => learnSignal({ eventId, chain: "hyperliquid", side, symbol: f.coin, label: f.coin, trader: r.id, traderKey: r.handle, source: "hyperliquid", priceUsd: f.px, at: now, ...x }))
+          .catch(() => null);
         const v = await patternVerdict(hlFeatures(f.coin, side), r.handle, now, stored, { coin: f.coin, side, prior, usd: f.px * f.sz });
         for (const strategy of v.take ? ["hl", "patterns"] : ["hl"]) {
           const open = await db.copyPosition.findFirst({ where: { strategy, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
@@ -263,7 +269,8 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date; hl?: 
           }
         }
       } else if (kind === "sell") {
-        const open = await db.copyPosition.findMany({ where: { strategy: { in: ["hl", "patterns"] }, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
+        await closeSignals({ trader: r.id, symbol: f.coin, side, priceUsd: f.px, at: now, reason: "trader sloot" }).catch(() => 0);
+        const open = await db.copyPosition.findMany({ where: { strategy: { in: ["hl", "patterns", "brain"] }, userId: r.id, tokenAddress: f.coin, side, closedAt: null } });
         for (const p of open) {
           // The patterns strategy sells the way the exit study chose (1 Dec); the hl strategy always follows the trader.
           const feats = (p.features ?? {}) as Record<string, unknown>;

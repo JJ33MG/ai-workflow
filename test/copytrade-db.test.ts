@@ -5,7 +5,7 @@ const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
 
 describe.skipIf(!url)("copy-trade paper test", async () => {
-  const { db } = await import("../src/db.js");
+  const { db, setSetting } = await import("../src/db.js");
   const { onTrade, refreshBoard, markOpen, buildReport, copyTradeReport, sendReport, listReports } = await import("../src/agents/copytrade.js");
   type Price = { priceUsd: number; liquidityUsd: number };
 
@@ -23,6 +23,8 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     await db.copyTrader.deleteMany();
     await db.copyReport.deleteMany();
     await db.setting.deleteMany({ where: { key: "copytrade.start" } });
+    // These tests check how each strategy copies; since 12 Dec the memecoin ones are stopped by default.
+    await setSetting("copytrade.stopped", []);
     // u1 is in the top 10 and steady; u2 only in the top 10.
     await refreshBoard({
       board: async (w) =>
@@ -41,6 +43,21 @@ describe.skipIf(!url)("copy-trade paper test", async () => {
     expect(open[0].entryPrice).toBeCloseTo(1.03);
     const alert = await db.copyAlert.findFirst();
     expect(alert?.note).toContain("4 strategie");
+  });
+
+  it("opens nothing new in the stopped memecoin strategies (Jarne, 12 Dec), but still closes what is open and keeps the history", async () => {
+    await onTrade(trade(), { prices: priced(1), now });
+    expect(await db.copyPosition.count({ where: { closedAt: null } })).toBe(4);
+    await db.setting.deleteMany({ where: { key: "copytrade.stopped" } }); // the default: memecoin strategies stopped
+    await onTrade(trade({ eventId: "e-new", tokenAddress: "Other", token: "OTH" }), { prices: priced(1), now });
+    expect(await db.copyPosition.count({ where: { tokenAddress: "Other" } })).toBe(0);
+    expect((await db.copyAlert.findFirstOrThrow({ where: { eventId: "e-new" } })).note).toMatch(/^niet gevolgd/);
+    await onTrade(trade({ eventId: "e-sell", side: "sell" }), { prices: priced(1.1), now });
+    expect(await db.copyPosition.count({ where: { closedAt: { not: null } } })).toBe(4);
+    const r = (await copyTradeReport({ now, prices: priced(1) })) as { strategies: { id: string; stopped: string | null; trades: number }[] };
+    expect(r.strategies.find((x) => x.id === "top10")).toMatchObject({ trades: 1, stopped: expect.stringMatching(/gestopt op 12 dec/) });
+    expect(r.strategies.find((x) => x.id === "hl")?.stopped).toBeNull();
+    expect(r.strategies.find((x) => x.id === "patterns")?.stopped).toBeNull();
   });
 
   it("skips small coins for the safe strategy, a trader nobody follows, and a second buy of the same coin", async () => {
