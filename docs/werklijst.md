@@ -19,7 +19,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
-- [ ] Gems beoordelen na bezoek — in de maak (13 dec)
+- [ ] Gems beoordelen na bezoek — klaar (13 dec): duim omhoog/omlaag + korte notitie, totaal vanaf 3 beoordelingen; wacht op Jarnes akkoord om te pushen
 - [x] Wandelingen bij elke overnachting (link naar Google Maps; Komoot/AllTrails hebben geen openbare link op coördinaten) — live (10 dec, akkoord Jarne)
 - [x] RoamGem sneller op gsm: pagina's laden apart, hoofdbundel 470 → 205 kB, trip-pagina 200 → 23 kB (10 dec) — live (10 dec)
 - [ ] Lichtere foto's, /costs in fr/es/it — klaar (12 dec, 759 nieuwe pagina's, foto's tot 75% lichter); wacht op Jarnes akkoord om te pushen
