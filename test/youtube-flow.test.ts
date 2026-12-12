@@ -140,12 +140,30 @@ describe("youtube flow", () => {
     const b = await yt.planUpload("https://b/2.mp4", "UC3", "the-sticks", now);
     expect(a.toISOString()).toBe("2026-12-08T18:45:00.000Z"); // 19:45 Prague tomorrow
     expect(b.toISOString()).toBe("2026-12-09T18:45:00.000Z");
+    // Jarne, 12 Dec: The Black Box Files back to one a day (four a day stayed at 0-1 views), at 18:00 Prague
     const c = await yt.planUpload("https://b/3.mp4", "UC2", "black-box-files", now);
     const d = await yt.planUpload("https://b/4.mp4", "UC2", "black-box-files", now);
-    expect(c.toISOString()).toBe("2026-12-07T21:30:00.000Z"); // 22:30 Prague today
-    expect(d.toISOString()).toBe("2026-12-08T10:00:00.000Z"); // 11:00 Prague tomorrow
+    expect(c.toISOString()).toBe("2026-12-08T17:00:00.000Z"); // 18:00 Prague tomorrow
+    expect(d.toISOString()).toBe("2026-12-09T17:00:00.000Z");
     // the same video approved twice keeps its slot
     expect((await yt.planUpload("https://b/1.mp4", "UC3", "the-sticks", now)).toISOString()).toBe(a.toISOString());
+  });
+
+  it("an upload planned under the old four-a-day slots moves to the next free day when the channel already had one today", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const now = new Date();
+    settings.set("youtube.planned", [
+      { videoUrl: "https://b/earlier.mp4", channelId: "UC2", at: new Date(now.getTime() - 3 * 3600_000).toISOString() },
+      { videoUrl: VIDEO, channelId: "UC2", at: new Date(now.getTime() - 60_000).toISOString() },
+    ]);
+    const uploaded: unknown[] = [];
+    const api = { refreshAccess: async () => "a", uploadVideo: async () => { uploaded.push(1); return { id: "x" }; }, setThumbnail: async () => undefined };
+    const r = await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, api as never, false);
+    expect(uploaded).toHaveLength(0);
+    expect(r).toMatchObject({ moved: expect.any(String) });
+    const again = queued.at(-1) as [string, string, Record<string, unknown>, { runAfter: Date }];
+    expect(again[1]).toBe("youtube_upload");
+    expect(again[3].runAfter.getTime()).toBeGreaterThan(now.getTime() + 3600_000);
   });
 
   it("publishes a waiting clip on clipzss when Jarne clicks Publish", async () => {

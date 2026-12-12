@@ -12,7 +12,7 @@ const BIZ = {
 const NIGHTLY = [
   ["01:11–06:11", "🎬", "Clips maken: elk uur 1 voor YouTube clipzss (max 5 per dag), 01:41–03:41 3 voor Instagram"],
   ["02:00", "✈️", "Black Box: 1 nieuwe aflevering + 1 Short"],
-  ["03:23", "🔴", "What If: 1 nieuwe Short"],
+  ["03:23", "🔴", "What If: 3 nieuwe Shorts (online 2 per dag na jouw goedkeuring)"],
   ["04:47", "🧭", "RoamGem: 2 nieuwe reels"],
   ["06:47", "📅", "Kalender bijwerken met wat er die nacht gemaakt is"],
   ["07:00", "🧠", "Ochtendbriefing op Telegram"],
@@ -21,7 +21,7 @@ const NIGHTLY = [
   ["08:00", "💡", "Scout: 3 nieuwe bedrijfsideeën"],
   ["08:13", "🪙", "Crypto-update op Telegram (+ aandelen-signalen op werkdagen)"],
   ["08:45", "🎬", "Nieuwe Content Rewards-campagnes zoeken"],
-  ["11:00 · 14:30 · 18:00 · 22:30", "✈️", "Uploadmomenten YouTube (goedgekeurde video's)"],
+  ["18:00", "✈️", "Black Box: 1 video per dag op YouTube (goedgekeurd); The Sticks 19:45"],
   ["12:15 · 19:45", "📣", "RoamGem-reels online (na jouw goedkeuring op Telegram)"],
   ["18:31", "🎬", "Overzicht clips om in te dienen"],
   ["20:00", "📈", "Copy-trade dagrapport"],

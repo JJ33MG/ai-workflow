@@ -116,11 +116,12 @@ export async function postClip(videoUrl: string) {
 }
 
 // Jarne, 7 Dec: each channel has its own Google project now, so approve several at once and the Brain spreads them:
-// The Sticks one a day at 19:45, The Black Box Files four a day, any other channel at 12:15 and 19:45 (Prague).
+// The Sticks one a day at 19:45, The Black Box Files one a day at 18:00 (Jarne, 12 Dec: four a day stayed at 0-1
+// views), any other channel at 12:15 and 19:45 (Prague).
 const PLAN_KEY = "youtube.planned";
 const UPLOAD_SLOTS: Record<string, Slots> = {
   "the-sticks": [[19, 45]],
-  "black-box-files": [[11, 0], [14, 30], [18, 0], [22, 30]],
+  "black-box-files": [[18, 0]],
   whatif: [[17, 30]],
 };
 type Planned = { videoUrl: string; channelId: string; at: string };
@@ -183,6 +184,19 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   const v = (await videoLibrary()).find((x) => x.videoUrl === videoUrl);
   if (!v) return { skipped: "niet meer in de bibliotheek" };
   if (v.postedUrl) return { skipped: `al geplaatst: ${v.postedUrl}` };
+  // A one-a-day channel: an upload planned under older, busier slots waits until a day after the channel's last one.
+  if ((UPLOAD_SLOTS[v.business] ?? []).length === 1) {
+    const planned = (await getSetting<Planned[]>(PLAN_KEY)) ?? [];
+    const now = Date.now();
+    const last = Math.max(0, ...planned.filter((p) => p.channelId === channelId && p.videoUrl !== videoUrl && Date.parse(p.at) <= now).map((p) => Date.parse(p.at)));
+    if (now - last < 20 * 3600_000) {
+      await setSetting(PLAN_KEY, planned.filter((p) => p.videoUrl !== videoUrl));
+      const at = await planUpload(videoUrl, channelId, v.business, new Date(last + 20 * 3600_000));
+      await enqueue("marketing", "youtube_upload", { videoUrl, channelId }, { maxAttempts: 2, runAfter: at });
+      await log.info(`${v.title}: één per dag op dit kanaal, verschoven naar ${at.toISOString()}`, undefined, taskId);
+      return { moved: at.toISOString() };
+    }
+  }
   const link = (await links())[channelId];
   const secret = sealSecret();
   if (!link || !secret) throw new Error("Het kanaal is niet (meer) gekoppeld: koppel het opnieuw in Video's.");
