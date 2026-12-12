@@ -14,6 +14,7 @@ import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
 import { markPosted, replaceVideoFile, videoLibrary, videosDir } from "../lib/videoPosts.js";
+import { platformPauses } from "../lib/socialVideo.js";
 import { z } from "zod";
 import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
@@ -207,6 +208,9 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   const v = (await videoLibrary()).find((x) => x.videoUrl === videoUrl);
   if (!v) return { skipped: "niet meer in de bibliotheek" };
   if (v.postedUrl) return { skipped: `al geplaatst: ${v.postedUrl}` };
+  // 12 Dec (Jarne): a paused channel (e.g. Black Box Shorts on hold) uploads nothing until the pause is lifted.
+  const pause = (await platformPauses())[`${v.business}:youtube`];
+  if (pause) return { skipped: `YouTube gepauzeerd voor ${v.business}: ${pause}` };
   // A one-a-day channel: an upload planned under older, busier slots waits until a day after the channel's last one.
   if ((UPLOAD_SLOTS[v.business] ?? []).length === 1) {
     const planned = (await getSetting<Planned[]>(PLAN_KEY)) ?? [];

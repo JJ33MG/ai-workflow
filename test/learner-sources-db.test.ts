@@ -28,6 +28,7 @@ describe.skipIf(!url)("learning trader outside sources", async () => {
   const reset = async () => {
     await db.marketSignal.deleteMany();
     await db.journalEntry.deleteMany();
+    await db.paperTrade.deleteMany();
     await db.setting.deleteMany({ where: { key: { startsWith: "learner." } } });
     await db.log.deleteMany({ where: { agentId: "learner" } });
     resetJournalCache();

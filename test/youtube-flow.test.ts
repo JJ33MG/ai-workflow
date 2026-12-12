@@ -72,6 +72,16 @@ describe("youtube flow", () => {
     await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log } as never, api, false);
     expect(uploads).toBe(1);
   });
+  it("does not upload while the channel's YouTube is paused (12 Dec: Black Box Shorts on hold)", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    settings.set("social.paused", { "black-box-files:youtube": "even stil" });
+    let uploads = 0;
+    const api = { refreshAccess: async () => "access", uploadVideo: async () => { uploads++; return { id: "x", privacyStatus: "private" }; }, setThumbnail: async () => undefined };
+    const r = await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, api, false);
+    expect(r).toMatchObject({ skipped: expect.stringContaining("gepauzeerd") });
+    expect(uploads).toBe(0);
+  });
+
   it("sends the captions along after the upload", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     const { mkdir } = await import("node:fs/promises");
