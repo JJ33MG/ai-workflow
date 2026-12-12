@@ -2,7 +2,7 @@
 // per trade over the last 7/30/90 days. The picks are only ever judged out-of-sample: a live score given before the
 // outcome was known, or a walk-forward model trained on trades that had closed before the trade was opened.
 import { describe, expect, it } from "vitest";
-import { BUCKETS, MIN_JUDGED, type SimTrade, coinLabel, judgeOutOfSample, parseSimParams, simulate } from "../src/lib/learnerSim.js";
+import { BIG_WIN, BUCKETS, MIN_JUDGED, type SimTrade, coinLabel, judgeOutOfSample, missedWinners, parseSimParams, simulate, worstMoment } from "../src/lib/learnerSim.js";
 import { makeSamples } from "./learnerSamples.js";
 
 const DAY = 86_400_000;
@@ -205,5 +205,77 @@ describe("the coin's name", () => {
     expect(coinLabel({ label: null, symbol: "evm", market: "evm" })).toBe("onbekende coin (evm)");
     expect(coinLabel({ label: null, symbol: "ander", market: "hyperliquid" })).toBe("onbekende coin (hyperliquid)");
     expect(coinLabel({ label: "", symbol: "?", market: null })).toBe("onbekende coin");
+  });
+});
+
+describe("the worst moment (Jarne, 12 Dec: why did it happen?)", () => {
+  const s = (d: number) => new Date(NOW.getTime() - d * DAY);
+  const small = { market: "solana", liq: "<25k" };
+  const big = { market: "solana", liq: ">1M" };
+  // Running total at €10: +2, −1, −5, −4, −6, −1. The biggest fall: from +2 (after a) to −6 (after e) = €8, trades b..e.
+  const trades = [
+    trade("a", 6, 0.2, { live: live("enter", s(6.1)), f: big }),
+    trade("b", 5, -0.3, { live: live("enter", s(5.1)), f: small }),
+    trade("c", 4, -0.4, { live: live("enter", s(4.1)), f: small }),
+    trade("d", 3, 0.1, { live: live("enter", s(3.1)), f: big }),
+    trade("e", 2, -0.2, { live: live("enter", s(2.1)), f: small }),
+    trade("f", 1, 0.5, { live: live("enter", s(1.1)), f: big }),
+    trade("skipped", 3.5, -0.9, { live: live("skip", s(3.6)), f: small }),
+  ];
+
+  it("finds the biggest fall of the trader's own picks, the trades in it and what they had in common", () => {
+    const w = worstMoment({ trades, stake: 10, days: 7, now: NOW, minJudged: 1 })!;
+    expect(w.drop).toBeCloseTo(8);
+    expect(w.n).toBe(4);
+    expect(w.picks).toBe(6);
+    expect(w.losers).toBe(3);
+    // The biggest losses first; the skipped trade was never the trader's.
+    expect(w.trades.map((t) => t.label)).toEqual(["C", "B", "E", "D"]);
+    expect(w.from).toBe(trades[1].closedAt.toISOString());
+    expect(w.to).toBe(trades[4].closedAt.toISOString());
+    // 3 of the 4 had liquidity under $25k, against 3 of all 6 picks.
+    expect(w.common[0]).toMatchObject({ key: "liq=<25k", count: 3, share: 0.75, baseCount: 3, baseShare: 0.5 });
+    expect(w.common.some((c) => c.key === "market=solana")).toBe(false);
+  });
+
+  it("has nothing to say without a fall or without enough out-of-sample judgments", () => {
+    expect(worstMoment({ trades: trades.filter((t) => t.ret > 0), stake: 10, days: 7, now: NOW, minJudged: 1 })).toBeNull();
+    expect(worstMoment({ trades, stake: 10, days: 7, now: NOW })).toBeNull();
+  });
+});
+
+describe("missed winners (Jarne, 12 Dec: catch the big winners it skips)", () => {
+  const s = (d: number) => new Date(NOW.getTime() - d * DAY);
+  const wallet = { market: "solana", src: "wallet" };
+  const fomo = { market: "solana", src: "fomo" };
+  const trades = [
+    trade("w1", 3, 0.8, { live: live("skip", s(3.1), "overslaan (30): FOMO −12"), f: wallet }),
+    trade("w2", 2, 0.6, { live: live("doubt", s(2.1), "twijfel (50): liquiditeit onder $25k −5"), f: wallet }),
+    trade("small", 2, 0.2, { live: live("skip", s(2.1)), f: wallet }),
+    trade("l1", 3, -0.3, { live: live("skip", s(3.1)), f: fomo }),
+    trade("l2", 3, -0.4, { live: live("skip", s(3.1)), f: fomo }),
+    trade("l3", 2, -0.2, { live: live("skip", s(2.1)), f: fomo }),
+    trade("l4", 1, -0.1, { live: live("doubt", s(1.1)), f: wallet }),
+    trade("taken", 1, 0.9, { live: live("enter", s(1.1)), f: wallet }),
+    trade("unjudged", 1, 2.0, { f: wallet }),
+  ];
+
+  it("lists the skipped trades that closed above +50% after costs, with the model's reason, and what set them apart", () => {
+    expect(BIG_WIN).toBe(0.5);
+    const m = missedWinners({ trades, days: 7, now: NOW, minJudged: 1 })!;
+    expect(m.top.map((t) => t.label)).toEqual(["W1", "W2"]);
+    expect(m.top[0]).toMatchObject({ decision: "skip", reason: "overslaan (30): FOMO −12", by: "live" });
+    expect(m.skipped).toBe(7);
+    expect(m.winners).toBe(2);
+    expect(m.losers).toBe(4);
+    // Both skipped winners came from a good wallet, against 1 of the 4 skipped losers.
+    expect(m.distinguishing[0]).toMatchObject({ key: "src=wallet", count: 2, share: 1, baseCount: 1, baseShare: 0.25 });
+  });
+
+  it("says nothing without enough out-of-sample judgments, and an empty list when nothing big was missed", () => {
+    expect(missedWinners({ trades, days: 7, now: NOW })).toBeNull();
+    const m = missedWinners({ trades: trades.filter((t) => t.ret < 0.5), days: 7, now: NOW, minJudged: 1 })!;
+    expect(m.top).toEqual([]);
+    expect(m.distinguishing).toEqual([]);
   });
 });

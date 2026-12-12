@@ -43,12 +43,22 @@ export interface LessonTest {
   baseN: number; baseWinRate: number; baseMean: number; baseMedian: number;
   trainN: number; trainMean: number | null;
   low: number; high: number;
+  /** The deepest fall of the running total (stake 1 per trade, in time order): the lesson's trades alone, and all trades of the market */
+  drawdown: number; baseDrawdown: number;
   periodTo: Date | null;
   verdict: string;
 }
 
+/** The deepest fall of the running total of these returns (in order), in stakes. */
+function deepestFall(rets: number[]): number {
+  let run = 0, top = 0, dd = 0;
+  for (const r of rets) { run += r; top = Math.max(top, run); dd = Math.max(dd, top - run); }
+  return dd;
+}
+
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+const times = (x: number) => x.toFixed(1).replace(".", ",");
 const sgn = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1).replace(".", ",")}%`;
 
 /**
@@ -69,7 +79,8 @@ export function testLesson(samples: Sample[], key: string, direction: Direction,
   const [low, high] = wilson(st.winRate, st.n, z);
   const out = {
     n: st.n, winRate: st.winRate, mean: st.mean, median: st.median, baseN: base.n, baseWinRate: base.winRate, baseMean: base.mean, baseMedian: base.median,
-    trainN: gTrain.length, trainMean: gTrain.length ? mean(gTrain.map((s) => s.ret)) : null, low, high, periodTo: test.length ? test[test.length - 1].openedAt : null,
+    trainN: gTrain.length, trainMean: gTrain.length ? mean(gTrain.map((s) => s.ret)) : null, low, high,
+    drawdown: deepestFall(g.map((s) => s.ret)), baseDrawdown: deepestFall([...test].sort((a, b) => a.openedAt.getTime() - b.openedAt.getTime()).map((s) => s.ret)), periodTo: test.length ? test[test.length - 1].openedAt : null,
   };
   if (st.n < MIN_TEST || st.n + gTrain.length < MIN_TOTAL) {
     return { ...out, enough: false, holds: false, verdict: `wacht op nieuwe trades: ${st.n} van de ${MIN_TEST} die nodig zijn om het eerlijk te testen` };
@@ -84,11 +95,17 @@ export function testLesson(samples: Sample[], key: string, direction: Direction,
   const halves = [g.slice(0, half), g.slice(half)];
   const steady = halves.every((h) => (better ? mean(h.map((s) => s.ret)) > base.mean : mean(h.map((s) => s.ret)) < base.mean));
   const broad = base.n > 0 && st.n > MAX_SHARE * base.n;
-  const holds = edgeOk && sure && steady && !broad;
+  // Safety (Jarne, 12 Dec): a winning lesson adds entries, so its trades must also make money after costs on their own,
+  // and taken alone must not fall deeper than all the market's trades together did. A losing lesson only takes entries away.
+  const losesMoney = better && st.mean <= 0;
+  const deeper = better && out.drawdown > out.baseDrawdown;
+  const holds = edgeOk && sure && steady && !broad && !losesMoney && !deeper;
   const nums = `${st.n} nieuwe trades, ${pct(st.winRate)} met winst, mediaan ${sgn(st.median)} (gemiddelde trade: ${pct(base.winRate)}, ${sgn(base.median)})`;
   const verdict = holds ? `houdt stand: ${nums}`
     : broad ? `geen keuze: het zijn bijna alle trades (${nums})`
     : !edgeOk ? `houdt niet stand op de nieuwe trades: ${nums}`
+    : losesMoney ? `beter dan gemiddeld maar verliest na kosten nog geld (gemiddeld ${sgn(st.mean)}): meer instappen zou niets opleveren (${nums})`
+    : deeper ? `zou meer instappen, maar met een diepere daling dan alle trades samen (${times(out.drawdown)} tegen ${times(out.baseDrawdown)} keer de inzet per trade): ${nums}`
     : !sure ? `kan toeval zijn: winstkans tussen ${pct(low)} en ${pct(high)} (${nums})`
     : `niet in beide helften van de nieuwe periode: ${nums}`;
   return { ...out, enough: true, holds, verdict };

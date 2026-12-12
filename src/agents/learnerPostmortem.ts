@@ -7,34 +7,61 @@ import { db, getSetting, setSetting } from "../db.js";
 import { fetchHlCandles } from "../integrations/hyperliquid.js";
 import { askJson } from "../lib/claude.js";
 import { condKey, knownValues, validConditions } from "../lib/lessons.js";
-import { LIGHT, NIGHT, POSTMORTEM_SYSTEM, type PmAnswer, type PmEntry, type StoredPostmortem, factSheet, featureMenu, labelOf, pickForPostmortem, pricePath } from "../lib/postmortem.js";
+import { LIGHT, NIGHT, POSTMORTEM_SYSTEM, type PmAnswer, type PmEntry, type PmGroup, type StoredPostmortem, factSheet, featureMenu, labelOf, lessonGroup, missedSummary, pickForPostmortem, pricePath, worstSummary } from "../lib/postmortem.js";
 import type { Candle } from "../lib/marketContext.js";
+import { agentLogger } from "../lib/logger.js";
 import { LEARNER_ID, busy, done } from "./learnerActivity.js";
 import { domainSamples, proposeLessons } from "./learnerLessons.js";
+import { type Insights, learnerInsights } from "./learnerSim.js";
 
 const KEY = "learner.postmortems";
 const KEEP = 20;
 
 const Answer = z.object({
   trades: z.array(z.object({ id: z.string(), why: z.string(), feature: z.string() })),
-  lessons: z.array(z.object({ conditions: z.array(z.object({ dim: z.string(), value: z.string() })), direction: z.enum(["win", "lose"]), why: z.string() })),
+  lessons: z.array(z.object({ conditions: z.array(z.object({ dim: z.string(), value: z.string() })), direction: z.enum(["win", "lose"]), why: z.string(), group: z.string().optional() })),
+  worst: z.string().optional(),
+  missed: z.string().optional(),
 });
+
+/** At most this many trades of the worst moment and of the missed winners go into the prompt (kept small). */
+const WORST_IN_PROMPT = 4;
+const MISSED_IN_PROMPT = 3;
+const MAX_LESSONS = 5;
+const eur = (x: number) => `€${x.toFixed(2).replace(".", ",")}`;
 
 export const loadPostmortems = async () => (await getSetting<StoredPostmortem[]>(KEY)) ?? [];
 
 const defaultAsk = (prompt: string): Promise<PmAnswer> =>
-  askJson({ agentId: LEARNER_ID, purpose: "post-mortem lerende trader", model: config.models.cheap, effort: "low", maxTokens: 1500, system: POSTMORTEM_SYSTEM, prompt, schema: Answer });
+  askJson({ agentId: LEARNER_ID, purpose: "post-mortem lerende trader", model: config.models.cheap, effort: "low", maxTokens: 2000, system: POSTMORTEM_SYSTEM, prompt, schema: Answer });
 
 type CandleFn = (coin: string, from: Date, to: Date) => Promise<Candle[]>;
 
-export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (prompt: string) => Promise<PmAnswer>; candles?: CandleFn; rand?: () => number; taskId?: string } = {}) {
+export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (prompt: string) => Promise<PmAnswer>; candles?: CandleFn; rand?: () => number; taskId?: string; insights?: Insights | null } = {}) {
   const now = opts.now ?? new Date();
   const kind: StoredPostmortem["kind"] = opts.light ? "middag" : "nacht";
   const hours = opts.light ? 12 : 24;
   await busy(`post-mortem (${kind}): de winnaars en verliezers van de laatste ${hours} uur bekijken`, now);
   const recent = await db.journalEntry.findMany({ where: { domain: "trade", closedAt: { gte: new Date(now.getTime() - hours * 3600_000), lte: now }, ret: { not: null } } });
   const pick = pickForPostmortem(recent, opts.light ? LIGHT : NIGHT, opts.rand);
-  const chosen = [...pick.winners.map((e) => ({ e, group: "winnaar" as const })), ...pick.losers.map((e) => ({ e, group: "verliezer" as const })), ...pick.random.map((e) => ({ e, group: "steekproef" as const }))];
+  const chosen: { e: (typeof recent)[number]; group: PmGroup }[] = [...pick.winners.map((e) => ({ e, group: "winnaar" as const })), ...pick.losers.map((e) => ({ e, group: "verliezer" as const })), ...pick.random.map((e) => ({ e, group: "steekproef" as const }))];
+  // The worst moment of its own picks and the big winners it skipped (Jarne, 12 Dec): the same out-of-sample judgments as
+  // the sim. A failure here never stops the ordinary post-mortem.
+  let insights: Insights | null = null;
+  try {
+    insights = opts.insights !== undefined ? opts.insights : await learnerInsights(now);
+  } catch (err) {
+    await agentLogger(LEARNER_ID).warn(`Post-mortem (${kind}): slechtste moment en gemiste winnaars niet berekend: ${(err as Error).message.slice(0, 200)}`, undefined, opts.taskId);
+  }
+  const worst = insights?.worst30 ?? insights?.worst7 ?? null;
+  const missed = insights?.missed ?? null;
+  const extraIds = [...(worst?.trades.slice(0, WORST_IN_PROMPT).map((t) => ({ id: t.id, group: "slechtste moment" as const })) ?? []),
+    ...(missed?.top.slice(0, MISSED_IN_PROMPT).map((t) => ({ id: t.id, group: "gemiste winnaar" as const })) ?? [])].filter((x) => !chosen.some((c) => c.e.id === x.id));
+  if (extraIds.length) {
+    const rows = new Map((await db.journalEntry.findMany({ where: { id: { in: extraIds.map((x) => x.id) } } })).map((e) => [e.id, e]));
+    for (const x of extraIds) if (rows.has(x.id)) chosen.push({ e: rows.get(x.id)!, group: x.group });
+  }
+  const missedReason = new Map(missed?.top.map((t) => [t.id, t.reason]) ?? []);
   if (chosen.length < 3) {
     await done("postmortem", `Post-mortem (${kind}): te weinig afgesloten trades in de laatste ${hours} uur (${recent.length}); niets gevraagd`, undefined, opts.taskId, now);
     return { trades: recent.length, asked: false, proposed: 0 };
@@ -48,11 +75,18 @@ export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (
       const px = (e.info as { priceUsd?: number } | null)?.priceUsd;
       path = px ? pricePath(await candles(e.symbol, e.at, e.closedAt).catch(() => []), px, e.side) : null;
     }
-    sheets.push(factSheet(e as PmEntry, path));
+    const why = missedReason.get(e.id);
+    sheets.push(factSheet(e as PmEntry, path) + (why ? ` | reden model: ${why}` : ""));
   }
   const samples = await domainSamples("trade");
   const known = knownValues(samples);
-  const prompt = `Toegestane kenmerken en waarden:\n${featureMenu(known)}\n\nTrades (${chosen.map((c) => `${c.e.id}: ${c.group}`).join(", ")}):\n${sheets.join("\n")}`;
+  const context = [
+    worst ? worstSummary(worst) : null,
+    insights?.worst7 && insights.worst30 && insights.worst7.from !== insights.worst30.from ? `Laatste 7 dagen: −${eur(insights.worst7.drop)} over ${insights.worst7.n} trades.` : null,
+    missed?.winners ? missedSummary(missed) : null,
+  ].filter(Boolean);
+  const prompt = `Toegestane kenmerken en waarden:\n${featureMenu(known)}\n\n${context.length ? `${context.join("\n")}\n\n` : ""}` +
+    `Trades (${chosen.map((c) => `${c.e.id}: ${c.group}`).join(", ")}):\n${sheets.join("\n")}`;
   let answer: PmAnswer | null = null;
   let error: string | undefined;
   try {
@@ -63,11 +97,11 @@ export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (
   const why = new Map((answer?.trades ?? []).map((t) => [t.id, t]));
   const lessons: StoredPostmortem["lessons"] = [];
   const cands: { key: string; direction: "win" | "lose"; testFrom: Date; why: string }[] = [];
-  for (const l of (answer?.lessons ?? []).slice(0, 3)) {
+  for (const l of (answer?.lessons ?? []).slice(0, MAX_LESSONS)) {
     const ok = validConditions(l.conditions, known);
     const key = ok ? condKey(ok) : l.conditions.map((c) => `${c.dim}=${c.value}`).join("&");
     if (ok) cands.push({ key, direction: l.direction, testFrom: now, why: l.why });
-    lessons.push({ key, label: ok ? labelOf(key) : key, direction: l.direction, why: l.why.slice(0, 300), accepted: Boolean(ok), ...(ok ? {} : { note: "niet op bestaande kenmerken: weggelaten" }) });
+    lessons.push({ key, label: ok ? labelOf(key) : key, direction: l.direction, why: l.why.slice(0, 300), accepted: Boolean(ok), group: lessonGroup(l.group), ...(ok ? {} : { note: "niet op bestaande kenmerken: weggelaten" }) });
   }
   // Nothing is kept on Claude's word: a candidate's test starts now, on trades nobody has seen yet.
   const proposed = await proposeLessons("trade", cands, "post-mortem");
@@ -75,8 +109,22 @@ export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (
     at: now.toISOString(), kind,
     trades: chosen.map(({ e, group }) => ({ id: e.id, label: e.label ?? e.symbol, ret: e.ret, group, why: why.get(e.id)?.why.slice(0, 300) ?? "", feature: why.get(e.id)?.feature.slice(0, 40) ?? "" })),
     lessons, ...(error ? { error } : {}),
+    ...(insights?.worst7 || insights?.worst30 ? { worst: { d7: insights.worst7, d30: insights.worst30, why: answer?.worst?.slice(0, 400) ?? "" } } : {}),
+    ...(missed ? { missed: { ...missed, top: missed.top.map((t) => ({ ...t, why: why.get(t.id)?.why.slice(0, 300) ?? "" })), why: answer?.missed?.slice(0, 400) ?? "" } } : {}),
   };
   await setSetting(KEY, [stored, ...(await loadPostmortems())].slice(0, KEEP));
-  await done("postmortem", `Post-mortem (${kind}): ${chosen.length} trades bekeken (${pick.winners.length} winnaars, ${pick.losers.length} verliezers, ${pick.random.length} willekeurig); ${cands.length} kandidaat-les(sen), ${proposed} nieuw, die nu op latere trades getest worden${error ? `; uitleg lukte niet: ${error}` : ""}`, { proposed, error }, opts.taskId, now);
+  const log = agentLogger(LEARNER_ID);
+  const fromGroup = (g: string) => lessons.filter((l) => l.group === g && l.accepted).length;
+  if (worst) {
+    const common = worst.common.slice(0, 3).map((c) => `${c.label} (${c.count} van ${worst.n})`).join(", ") || "niets opvallends";
+    await log.info(`Slechtste moment (${worst.days} dagen): −${eur(worst.drop)} bij €10 per trade, ${worst.n} trades (${worst.losers} verlies); gemeen: ${common}` +
+      `${stored.worst?.why ? `. Oorzaak: ${stored.worst.why}` : ""}; ${fromGroup("slechtste moment")} kandidaat-les(sen) in de test`, { worst: { ...worst, trades: worst.trades.map((t) => t.id) } }, opts.taskId);
+  }
+  if (missed) {
+    const top = missed.top.map((t) => `${t.label} ${t.ret >= 0 ? "+" : "−"}${Math.abs(Math.round(t.ret * 100))}%`).join(", ");
+    await log.info(`Gemiste winnaars (${missed.days} dagen): ${missed.winners} overgeslagen trades sloten boven +50% na kosten (tegen ${missed.losers} overgeslagen verliezers)` +
+      `${top ? `: ${top}` : ""}${stored.missed?.why ? `. Waarom: ${stored.missed.why}` : ""}; ${fromGroup("gemiste winnaars")} kandidaat-les(sen) in de test`, { missed: missed.top.map((t) => t.id) }, opts.taskId);
+  }
+  await done("postmortem", `Post-mortem (${kind}): ${chosen.length} trades bekeken (${pick.winners.length} winnaars, ${pick.losers.length} verliezers, ${pick.random.length} willekeurig${extraIds.length ? `, ${chosen.filter((c) => c.group === "slechtste moment").length} uit het slechtste moment, ${chosen.filter((c) => c.group === "gemiste winnaar").length} gemiste winnaars` : ""}); ${cands.length} kandidaat-les(sen), ${proposed} nieuw, die nu op latere trades getest worden${error ? `; uitleg lukte niet: ${error}` : ""}`, { proposed, error }, opts.taskId, now);
   return { trades: recent.length, asked: true, proposed, error };
 }

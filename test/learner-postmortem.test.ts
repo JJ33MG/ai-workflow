@@ -89,6 +89,66 @@ describe.skipIf(!url)("post-mortem run", async () => {
     expect((await db.log.findFirstOrThrow({ where: { agentId: "learner" }, orderBy: { createdAt: "desc" } })).message).toMatch(/Post-mortem \(nacht\): 5 trades/);
   });
 
+  it("adds the worst moment of its own picks and the big winners it skipped, compactly, in the same single call", async () => {
+    const DAY = 86_400_000;
+    const judged = (i: number, daysAgo: number, ret: number, decision: string, f: Record<string, string>, reason = `${decision} (40): FOMO −10`) => {
+      const closedAt = new Date(now.getTime() - daysAgo * DAY);
+      const at = new Date(closedAt.getTime() - 3600_000);
+      return { key: `sig:wm${i}`, domain: "trade", kind: "signal", market: "solana", symbol: `W${i}`, label: `W${i}`, trader: "u", side: "long", at, closedAt, ret, features: f,
+        decision, score: decision === "enter" ? 70 : 30, reason, scoredAt: at };
+    };
+    const data = [];
+    // 22 own picks over three weeks: winning, then six small coins losing in a row (the worst moment), then winning again.
+    for (let i = 0; i < 22; i++) {
+      const losing = i >= 8 && i < 14;
+      data.push(judged(i, 20 - i * 0.8, losing ? -0.3 : 0.1, "enter", { market: "solana", liq: losing ? "<25k" : ">1M" }));
+    }
+    // Skipped: two big winners from a good wallet, three losers from FOMO.
+    data.push(judged(30, 6, 1.2, "skip", { market: "solana", src: "wallet", liq: ">1M" }, "overslaan (30): goede wallet −3, FOMO −12"));
+    data.push(judged(31, 5, 0.7, "doubt", { market: "solana", src: "wallet", liq: "<25k" }));
+    for (let i = 32; i < 35; i++) data.push(judged(i, 4, -0.4, "skip", { market: "solana", src: "fomo", liq: "<25k" }));
+    await db.journalEntry.createMany({ data });
+    await db.journalEntry.createMany({ data: [entry(1, 0.4, { market: "solana", liq: ">1M" }), entry(2, -0.3, { market: "solana", liq: "<25k" }), entry(3, 0.05, { market: "solana", liq: ">1M" })] });
+    const prompts: string[] = [];
+    const r = await runPostmortem({ now, rand: () => 0, candles: async () => [], ask: async (p) => {
+      prompts.push(p);
+      return {
+        trades: [...p.matchAll(/\[([a-z0-9]+)\]/g)].map((m) => ({ id: m[1], why: "uitleg", feature: "liq" })),
+        worst: "zes kleine coins na elkaar, allemaal onder $25k liquiditeit",
+        missed: "goede wallets werden onderschat door het FOMO-gewicht",
+        lessons: [
+          { conditions: [{ dim: "liq", value: "<25k" }, { dim: "market", value: "solana" }], direction: "lose", why: "kleine coins vallen samen", group: "slechtste moment" },
+          { conditions: [{ dim: "src", value: "wallet" }], direction: "win", why: "goede wallets", group: "gemiste winnaars" },
+        ],
+      };
+    } });
+    expect(prompts).toHaveLength(1);
+    const p = prompts[0];
+    expect(p).toMatch(/Slechtste moment/);
+    expect(p).toMatch(/Gemiste winnaars/);
+    expect(p).toMatch(/liq=<25k/);
+    expect(p.length).toBeLessThan(9000);
+    const ids = Object.fromEntries((await db.journalEntry.findMany()).map((e) => [e.key, e.id]));
+    expect(p).toContain(`[${ids["sig:wm30"]}]`);
+    expect(p).toContain(`[${ids["sig:wm10"]}]`);
+    expect(r).toMatchObject({ asked: true, proposed: 2 });
+    const [pm] = await loadPostmortems();
+    expect(pm.worst!.d30!.drop).toBeCloseTo(18);
+    expect(pm.worst!.d30!.n).toBe(6);
+    expect(pm.worst!.d30!.common[0]).toMatchObject({ key: "liq=<25k", count: 6 });
+    expect(pm.worst!.why).toMatch(/zes kleine coins/);
+    expect(pm.missed!.top.map((t) => t.label)).toEqual(["W30", "W31"]);
+    expect(pm.missed!.top[0].reason).toMatch(/FOMO −12/);
+    expect(pm.missed!.distinguishing[0]).toMatchObject({ key: "src=wallet", count: 2 });
+    expect(pm.missed!.why).toMatch(/goede wallets/);
+    expect(pm.trades.some((t) => t.group === "slechtste moment")).toBe(true);
+    expect(pm.trades.some((t) => t.group === "gemiste winnaar")).toBe(true);
+    expect(pm.lessons.map((l) => l.group)).toEqual(["slechtste moment", "gemiste winnaars"]);
+    const logs = (await db.log.findMany({ where: { agentId: "learner" } })).map((l) => l.message).join("\n");
+    expect(logs).toMatch(/Slechtste moment \(30 dagen\): −€18,00/);
+    expect(logs).toMatch(/Gemiste winnaars \(30 dagen\): 2 overgeslagen/);
+  });
+
   it("does not ask anything with fewer than three closed trades, and survives a failed call", async () => {
     let asked = 0;
     await db.journalEntry.createMany({ data: [entry(1, 0.4, { market: "solana" }), entry(2, -0.1, { market: "solana" })] });

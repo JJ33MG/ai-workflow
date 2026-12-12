@@ -3,6 +3,7 @@
 import { db } from "../db.js";
 import { dayOf } from "../lib/calendar.js";
 import { DECISION_LABEL, type Decision } from "../lib/learnerModel.js";
+import type { StoredPostmortem } from "../lib/postmortem.js";
 import { pragueMidnight } from "../lib/scoreboard.js";
 import { nextRunOf } from "../scheduler.js";
 import { valueLabel } from "../lib/copytradePatterns.js";
@@ -43,6 +44,16 @@ export async function activityView(now = new Date()) {
 const top = (w: Record<string, number>, sign: 1 | -1, n = 5) =>
   Object.entries(w).filter(([, v]) => v * sign > 0.05).sort((a, b) => (b[1] - a[1]) * sign).slice(0, n).map(([k, v]) => ({ key: k, label: valueLabel(k), weight: Math.round(v * 100) / 100 }));
 
+/** The latest worst-moment analysis and missed-winners list (Jarne, 12 Dec), with the candidate lessons they gave. */
+function insightsOf(pms: StoredPostmortem[]) {
+  const w = pms.find((p) => p.worst);
+  const m = pms.find((p) => p.missed);
+  return {
+    worst: w?.worst ? { at: w.at, ...w.worst, lessons: w.lessons.filter((l) => l.group === "slechtste moment") } : null,
+    missed: m?.missed ? { at: m.at, ...m.missed, lessons: m.lessons.filter((l) => l.group === "gemiste winnaars") } : null,
+  };
+}
+
 /** Everything the dashboard shows of the learning trader, in one call. */
 export async function learnerReport(now = new Date()) {
   const today = pragueMidnight(dayOf(now));
@@ -62,6 +73,7 @@ export async function learnerReport(now = new Date()) {
       mean: l.mean, baseWinRate: l.baseWinRate, baseMean: l.baseMean, trainN: l.trainN, testFrom: l.testFrom, periodTo: l.periodTo, keptAt: l.keptAt, droppedAt: l.droppedAt, verdict: l.verdict, runs: l.runs, heldRuns: l.heldRuns })),
     lessonCounts: counts.map((c) => ({ domain: c.domain, status: c.status, n: c._count })),
     postmortems: pms.filter((p) => Date.parse(p.at) >= today.getTime() - 86_400_000).slice(0, 3),
+    insights: insightsOf(pms),
     signals: signals.map((e) => ({ at: e.at, label: e.label ?? e.symbol, market: e.market, side: e.side, source: e.source, score: e.score, decision: e.decision, reason: e.reason, ret: e.ret, closedAt: e.closedAt })),
     journal: journal.map((j) => ({ domain: j.domain, kind: j.kind, n: j._count })),
     advice: await adviceOverview(),

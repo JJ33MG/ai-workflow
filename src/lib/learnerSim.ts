@@ -9,6 +9,8 @@
 import type { Sample } from "./copytradePatterns.js";
 import { MIN_TRAIN, NOT_READY_REASON, type StoredModel, judge, trainLogistic } from "./learnerModel.js";
 import { dayOf } from "./calendar.js";
+import { entryFeatures } from "./journal.js";
+import { lessonLabel } from "./lessons.js";
 import { pragueMidnight } from "./scoreboard.js";
 
 const DAY = 86_400_000;
@@ -157,11 +159,17 @@ function ref(t: SimTrade, stake: number): TradeRef {
   return { id: t.id, label: t.label, source: t.source, market: t.market, side: t.side, at: t.at.toISOString(), day: dayOf(t.closedAt), ret: t.ret, eur: cents(stake * t.ret) };
 }
 
-function drawdown(values: number[]): number {
-  let peak = 0, dd = 0;
-  for (const v of values) { peak = Math.max(peak, v); dd = Math.max(dd, peak - v); }
-  return cents(dd);
+/** The biggest fall of a running total from its highest point so far: how deep, and between which points (−1 = the start). */
+function drawdownSpan(values: number[]): { dd: number; peak: number; trough: number } {
+  let top = 0, topAt = -1, dd = 0, peak = -1, trough = -1;
+  values.forEach((v, i) => {
+    if (v > top) { top = v; topAt = i; }
+    if (top - v > dd) { dd = top - v; peak = topAt; trough = i; }
+  });
+  return { dd, peak, trough };
 }
+
+const drawdown = (values: number[]) => cents(drawdownSpan(values).dd);
 
 /** One line: stake per trade, in the order the trades closed; its running total and its return so far at the end of every day. */
 function lineOf(list: SimTrade[], stake: number, days: string[]): { line: Line; curve: number[]; pctCurve: number[] } {
@@ -211,18 +219,122 @@ function btcLine(btc: { day: string; close: number }[], invested: number, days: 
   return { line: { n: 1, invested: cents(invested), profit, pct: pctCurve.at(-1)!, winRate: null, maxDrawdown: drawdown(curve), best: null, worst: null }, curve, pctCurve };
 }
 
+/** The period's days, its trades, their out-of-sample judgments and the trader's own picks ("instappen"). */
+function brainWindow(trades: SimTrade[], nDays: number, now: Date, minJudged: number) {
+  const days: string[] = [];
+  for (let k = nDays - 1; k >= 0; k--) days.push(dayOf(new Date(now.getTime() - k * DAY)));
+  const from = pragueMidnight(days[0]);
+  const inPeriod = trades.filter((t) => t.closedAt.getTime() >= from.getTime() && t.closedAt.getTime() <= now.getTime() && Number.isFinite(t.ret));
+  const judged = judgeOutOfSample(trades, inPeriod, from);
+  const counted = inPeriod.filter((t) => judged.get(t.id));
+  const picks = inPeriod.filter((t) => judged.get(t.id)?.decision === "enter");
+  return { days, from, inPeriod, judged, counted, enough: counted.length >= minJudged, picks };
+}
+
+/** How often a feature value occurs in a group against a comparison group. */
+export interface FeatureShare { key: string; label: string; count: number; share: number; baseCount: number; baseShare: number }
+
+/**
+ * The feature values (known at entry) a group has clearly more often than the comparison group: at least twice in the
+ * group (once when the group is a single trade), sorted by how much more often.
+ */
+export function featureShares(group: SimTrade[], base: SimTrade[], max = 5): FeatureShare[] {
+  if (!group.length) return [];
+  const counts = (list: SimTrade[]) => {
+    const m = new Map<string, number>();
+    for (const t of list) for (const [k, v] of Object.entries(entryFeatures(t.f))) m.set(`${k}=${v}`, (m.get(`${k}=${v}`) ?? 0) + 1);
+    return m;
+  };
+  const g = counts(group);
+  const b = counts(base);
+  const minCount = Math.min(2, group.length);
+  return [...g.entries()]
+    .map(([key, count]) => ({ key, label: lessonLabel(key), count, share: count / group.length, baseCount: b.get(key) ?? 0, baseShare: base.length ? (b.get(key) ?? 0) / base.length : 0 }))
+    .filter((x) => x.count >= minCount && x.share > x.baseShare)
+    .sort((x, y) => y.share - y.baseShare - (x.share - x.baseShare) || y.count - x.count || x.key.localeCompare(y.key))
+    .slice(0, max);
+}
+
+export interface WorstMoment {
+  days: number;
+  /** When the first trade of the fall closed, and when the lowest point was reached */
+  from: string;
+  to: string;
+  /** The fall of the running total in €, at the stake per trade */
+  drop: number;
+  /** Trades in the fall, how many of them lost, and all own picks in the period */
+  n: number;
+  losers: number;
+  picks: number;
+  /** The trades of the fall, biggest losses first (at most 12) */
+  trades: TradeRef[];
+  /** What the trades of the fall had more often than all own picks in the period */
+  common: FeatureShare[];
+}
+
+/**
+ * The trader's worst moment in the last `days` (Jarne, 12 Dec: understand why it happened): the biggest fall of the
+ * running total of its own out-of-sample picks (the same equity line as the sim), the trades that made it, and what they
+ * had in common against all its picks of the period. Null without enough out-of-sample judgments or without any fall.
+ */
+export function worstMoment(i: { trades: SimTrade[]; stake: number; days: number; now: Date; minJudged?: number; max?: number }): WorstMoment | null {
+  const w = brainWindow(i.trades, i.days, i.now, i.minJudged ?? MIN_JUDGED);
+  if (!w.enough || !w.picks.length) return null;
+  const sorted = [...w.picks].sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
+  let run = 0;
+  const span = drawdownSpan(sorted.map((t) => (run += i.stake * t.ret)));
+  if (!(span.dd > 0)) return null;
+  const fall = sorted.slice(span.peak + 1, span.trough + 1);
+  return {
+    days: i.days, from: fall[0].closedAt.toISOString(), to: fall.at(-1)!.closedAt.toISOString(), drop: cents(span.dd),
+    n: fall.length, losers: fall.filter((t) => t.ret < 0).length, picks: sorted.length,
+    trades: [...fall].sort((a, b) => a.ret - b.ret).slice(0, i.max ?? 12).map((t) => ref(t, i.stake)),
+    common: featureShares(fall, sorted),
+  };
+}
+
+/** A big winner after costs: more than +50% (Jarne, 12 Dec). */
+export const BIG_WIN = 0.5;
+
+export interface MissedRow extends PickRow { decision: string }
+export interface MissedWinners {
+  days: number;
+  /** Trades judged "overslaan" or "twijfel" out-of-sample in the period, the big winners among them and the losers */
+  skipped: number;
+  winners: number;
+  losers: number;
+  /** The biggest skipped winners, with the reason the model gave */
+  top: MissedRow[];
+  /** What the skipped big winners had more often than the skipped losers (visible at entry) */
+  distinguishing: FeatureShare[];
+}
+
+/**
+ * The big winners the trader did not take (Jarne, 12 Dec): trades it judged "overslaan" or "twijfel" without knowing
+ * the outcome that closed above +50% after costs, why it skipped them, and what set them apart from the many skipped
+ * losers. Null without enough out-of-sample judgments.
+ */
+export function missedWinners(i: { trades: SimTrade[]; days: number; now: Date; stake?: number; minJudged?: number; minRet?: number; max?: number }): MissedWinners | null {
+  const w = brainWindow(i.trades, i.days, i.now, i.minJudged ?? MIN_JUDGED);
+  if (!w.enough) return null;
+  const skipped = w.inPeriod.filter((t) => ["skip", "doubt"].includes(w.judged.get(t.id)?.decision ?? ""));
+  const big = skipped.filter((t) => t.ret > (i.minRet ?? BIG_WIN)).sort((a, b) => b.ret - a.ret);
+  const losers = skipped.filter((t) => t.ret < 0);
+  return {
+    days: i.days, skipped: skipped.length, winners: big.length, losers: losers.length,
+    top: big.slice(0, i.max ?? 3).map((t) => {
+      const j = w.judged.get(t.id)!;
+      return { ...ref(t, i.stake ?? 10), score: j.score, reason: j.reason, by: j.by, decision: j.decision };
+    }),
+    distinguishing: featureShares(big, losers),
+  };
+}
+
 /** The whole "wat als" for one stake and period. `trades` are all closed journal trades (older ones train the model). */
 export function simulate(i: { trades: SimTrade[]; btc: { day: string; close: number }[]; stake: number; days: number; now: Date; minJudged?: number }): SimResult {
   const minJudged = i.minJudged ?? MIN_JUDGED;
-  const days: string[] = [];
-  for (let k = i.days - 1; k >= 0; k--) days.push(dayOf(new Date(i.now.getTime() - k * DAY)));
-  const from = pragueMidnight(days[0]);
-  const inPeriod = i.trades.filter((t) => t.closedAt.getTime() >= from.getTime() && t.closedAt.getTime() <= i.now.getTime() && Number.isFinite(t.ret));
-  const judged = judgeOutOfSample(i.trades, inPeriod, from);
-  const counted = inPeriod.filter((t) => judged.get(t.id));
+  const { days, from, inPeriod, judged, counted, enough, picks } = brainWindow(i.trades, i.days, i.now, minJudged);
   const nLive = counted.filter((t) => judged.get(t.id)!.by === "live").length;
-  const enough = counted.length >= minJudged;
-  const picks = inPeriod.filter((t) => judged.get(t.id)?.decision === "enter");
   const notes: string[] = [];
 
   let note: string | null = null;

@@ -36,7 +36,7 @@ export const learnerAgent: AgentDefinition = {
     advice_review: tracked("adviezen nakijken", async (_p, ctx) => reviewAdvice({ taskId: ctx.taskId })),
   },
   taskInfo: {
-    postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, en kandidaat-lessen die daarna op nieuwe trades getest worden",
+    postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, plus het slechtste moment van de eigen keuzes (7 en 30 dagen: waarom) en de overgeslagen trades die boven +50% sloten (waarom gemist), en kandidaat-lessen die daarna op nieuwe trades getest worden",
     postmortem_light: "Elke middag (15:31) een lichtere post-mortem van de laatste 12 uur",
     retrain: "Om de 4 uur: oudere trades bijhalen, de lessen opnieuw zoeken en testen op trades die ze niet zagen, en het model opnieuw trainen (walk-forward)",
     scoreboard: "Elke nacht (00:21) het weekscorebord: eigen oordeel tegen alles kopiëren en BTC per week; na 3 weken op rij beter dan BTC één bericht aan Jarne (hij beslist over de €100)",

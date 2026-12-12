@@ -1,6 +1,6 @@
 // The learning trader (Jarne, 12 Dec) on the Beleggen and Copy-trade pages: what it is doing now, its own decisions
 // against copying everything and against BTC per week, how far it is from the €100 rule, the lessons that hold, today's
-// post-mortems and the latest signals it judged. Paper only. All server text goes in through h() as text nodes.
+// post-mortems, its worst moment and the big winners it skipped, and the latest signals it judged. Paper only. All server text goes in through h() as text nodes.
 import { ago, api, empty, fill, h, stamp, table, until } from "./core.js";
 
 const pc = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toLocaleString("nl-BE", { maximumFractionDigits: 1 })}%`);
@@ -74,7 +74,7 @@ function lessonsBlock(lessons, counts) {
 
 function postmortemBlock(pms) {
   if (!pms.length) return h("div", {}, h("h3", {}, "Post-mortems van vandaag"), empty("Nog geen: elke nacht om 03:31 en elke middag om 15:31."));
-  const GROUP = { winnaar: "🟢", verliezer: "🔴", steekproef: "⚪" };
+  const GROUP = { winnaar: "🟢", verliezer: "🔴", steekproef: "⚪", "slechtste moment": "📉", "gemiste winnaar": "💎" };
   return h("div", {}, h("h3", {}, "Post-mortems van vandaag"),
     ...pms.map((p) => h("details", { open: p === pms[0] },
       h("summary", {}, `${p.kind === "nacht" ? "Nacht" : "Middag"} · ${stamp(p.at)} · ${p.trades.length} trades · ${p.lessons.filter((l) => l.accepted).length} kandidaat-les(sen)`),
@@ -82,6 +82,52 @@ function postmortemBlock(pms) {
       h("ul", {}, p.trades.map((t) => h("li", {}, `${GROUP[t.group] ?? ""} ${t.label} ${pc(t.ret)}: ${t.why || "geen uitleg"}${t.feature ? ` (telde: ${t.feature})` : ""}`))),
       p.lessons.length ? h("p", {}, "Kandidaat-lessen (worden eerst getest op nieuwe trades):") : null,
       p.lessons.length ? h("ul", {}, p.lessons.map((l) => h("li", { class: l.accepted ? "" : "muted" }, `${l.label} → ${l.direction === "win" ? "beter" : "slechter"}: ${l.why}${l.accepted ? "" : ` (${l.note ?? "weggelaten"})`}`))) : null)));
+}
+
+const euro = (x) => `€${Math.abs(x).toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const shareList = (xs, vs) => xs.length
+  ? h("ul", {}, xs.map((x) => h("li", {}, `${x.label}: ${x.count}× (${pct0(x.share)}), tegen ${pct0(x.baseShare)} ${vs}`)))
+  : h("p", { class: "muted" }, "Niets dat duidelijk vaker voorkwam.");
+const candList = (ls) => ls.length
+  ? h("div", {}, h("p", {}, "Kandidaat-lessen hieruit (alleen bewaard als ze op latere trades standhouden):"),
+      h("ul", {}, ls.map((l) => h("li", { class: l.accepted ? "" : "muted" }, `${l.label} → ${l.direction === "win" ? "beter" : "slechter"}: ${l.why}${l.accepted ? "" : ` (${l.note ?? "weggelaten"})`}`))))
+  : null;
+
+/** The worst moment of its own picks (7 and 30 days) and why it happened (Jarne, 12 Dec). */
+function worstBlock(w) {
+  const title = "Slechtste moment van het eigen oordeel";
+  if (!w || (!w.d7 && !w.d30)) return h("div", {}, h("h3", {}, title), empty("Nog geen: pas als er genoeg trades vooraf beoordeeld zijn (minstens 20 in de periode) en de eigen keuzes ooit daalden."));
+  const period = (m, label) => m ? h("div", {},
+    h("h4", {}, `${label}: −${euro(m.drop)} bij €10 per trade, van ${stamp(m.from)} tot ${stamp(m.to)}`),
+    h("p", { class: "muted" }, `${m.n} trades in die daling (${m.losers} met verlies), van de ${m.picks} eigen keuzes in de periode.`),
+    table(["Coin", "Gesloten", "Resultaat na kosten", "€"], m.trades.map((t) => h("tr", {},
+      h("td", {}, `${t.label}${t.side === "short" ? " (short)" : ""}`), h("td", {}, t.day), h("td", { class: tone(t.ret) }, pc(t.ret)), h("td", { class: tone(t.eur) }, `${t.eur < 0 ? "−" : "+"}${euro(t.eur)}`)))),
+    h("p", {}, "Wat deze trades vaker hadden dan alle eigen keuzes:"),
+    shareList(m.common, "van alle eigen keuzes")) : null;
+  return h("div", {}, h("h3", {}, title),
+    h("p", { class: "muted" }, `Bekeken ${ago(w.at)}: de grootste val van de lopende winst van zijn eigen keuzes ("instappen", vooraf beoordeeld zonder de uitkomst te kennen).`),
+    w.why ? h("p", {}, h("strong", {}, "Oorzaak volgens de post-mortem: "), w.why) : null,
+    period(w.d7, "Laatste 7 dagen"),
+    period(w.d30, "Laatste 30 dagen"),
+    candList(w.lessons ?? []));
+}
+
+/** The big winners it skipped, why, and what set them apart from the skipped losers (Jarne, 12 Dec). */
+function missedBlock(m) {
+  const title = "Gemiste winnaars (overgeslagen, toch boven +50%)";
+  if (!m) return h("div", {}, h("h3", {}, title), empty("Nog geen: pas als er genoeg trades vooraf beoordeeld zijn (minstens 20 in 30 dagen)."));
+  return h("div", {}, h("h3", {}, title),
+    h("p", { class: "muted" }, `Bekeken ${ago(m.at)}, laatste ${m.days} dagen: ${m.winners} van de ${m.skipped} overgeslagen of twijfel-trades sloten boven +50% na kosten, tegen ${m.losers} die verlies maakten.`),
+    m.why ? h("p", {}, h("strong", {}, "Waarom gemist volgens de post-mortem: "), m.why) : null,
+    m.top.length
+      ? table(["Coin", "Resultaat na kosten", "Oordeel vooraf", "Waarom overgeslagen (model)", "Uitleg"], m.top.map((t) => h("tr", {},
+          h("td", {}, `${t.label}${t.side === "short" ? " (short)" : ""}`), h("td", { class: tone(t.ret) }, pc(t.ret)),
+          h("td", {}, `${DECISION[t.decision] ?? t.decision}${t.score == null ? "" : ` (${Math.round(t.score)})`}`), h("td", {}, t.reason || "–"), h("td", {}, t.why || "–"))))
+      : empty("Geen grote winnaar overgeslagen in deze periode.", true),
+    m.top.length ? h("p", {}, "Wat de gemiste winnaars vaker hadden dan de overgeslagen verliezers (zichtbaar bij instap):") : null,
+    m.top.length ? shareList(m.distinguishing, "van de overgeslagen verliezers") : null,
+    h("p", { class: "muted" }, "Een les die meer laat instappen wordt alleen bewaard als ze op latere trades na kosten wint, niet vaker verliest en niet dieper daalt dan alle trades samen."),
+    candList(m.lessons ?? []));
 }
 
 function signalsBlock(signals) {
@@ -122,6 +168,8 @@ export function learnerSection({ invest = false } = {}) {
       modelBlock(r.model),
       lessonsBlock(r.lessons, r.lessonCounts),
       postmortemBlock(r.postmortems),
+      worstBlock(r.insights?.worst),
+      missedBlock(r.insights?.missed),
       signalsBlock(r.signals),
       invest ? adviceBlock(r.advice) : null);
   }).catch((e) => fill(box, h("h2", {}, title), empty(`Laden mislukt: ${e.message}`)));

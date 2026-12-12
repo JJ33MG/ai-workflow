@@ -2,6 +2,7 @@
 // few of the last day, each as a compact fact sheet from the journal. Claude is asked why each won or lost and which
 // feature mattered, and may propose lessons only as conditions on existing features; those go to the walk-forward test.
 // Pure: no database, no network.
+import type { FeatureShare, MissedRow, MissedWinners, WorstMoment } from "./learnerSim.js";
 import type { Candle } from "./marketContext.js";
 import { lessonLabel } from "./lessons.js";
 
@@ -70,21 +71,57 @@ export function featureMenu(known: Map<string, Set<string>>): string {
   return [...known.entries()].filter(([k]) => k !== "hold").sort(([a], [b]) => a.localeCompare(b)).map(([k, vs]) => `${k}: ${[...vs].sort().join(" | ")}`).join("\n");
 }
 
+const eur = (x: number) => `€${x.toFixed(2).replace(".", ",")}`;
+const shares = (xs: FeatureShare[], vs: string) => xs.map((x) => `${x.key} (${x.count}×, ${Math.round(x.share * 100)}% tegen ${Math.round(x.baseShare * 100)}% ${vs})`).join("; ") || "niets opvallends";
+
+/** The worst moment in two compact lines for the prompt. */
+export function worstSummary(w: WorstMoment): string {
+  return `Slechtste moment van de eigen keuzes (${w.days} dagen): −${eur(w.drop)} (inzet €10 per trade) van ${w.from.slice(0, 16).replace("T", " ")} tot ${w.to.slice(0, 16).replace("T", " ")} UTC, ` +
+    `${w.n} trades (${w.losers} verlies) van de ${w.picks} eigen keuzes.\nVaker dan gewoonlijk: ${shares(w.common, "van alle eigen keuzes")}`;
+}
+
+/** The missed winners in two compact lines for the prompt. */
+export function missedSummary(m: MissedWinners): string {
+  return `Gemiste winnaars (${m.days} dagen): ${m.winners} overgeslagen trades sloten boven +50% na kosten, tegen ${m.losers} overgeslagen verliezers (van ${m.skipped} overgeslagen/twijfel).\n` +
+    `Vaker bij de gemiste winnaars dan bij de overgeslagen verliezers: ${shares(m.distinguishing, "van de overgeslagen verliezers")}`;
+}
+
 export const POSTMORTEM_SYSTEM =
   "Je bent de lerende trader van Jarne (papier, geen echt geld). Je krijgt feitenfiches van afgesloten papieren trades: wat bekend was bij instap, " +
   "het resultaat na kosten en hoe het eindigde. Zeg per trade in één korte Nederlandse zin waarom hij volgens de cijfers won of verloor, en welk kenmerk het meest telde " +
-  "(de naam van één kenmerk uit de lijst). Stel daarna hoogstens 3 kandidaat-lessen voor, elk als 1 tot 3 voorwaarden (kenmerk = waarde) uit de lijst van toegestane " +
+  "(de naam van één kenmerk uit de lijst). Stel daarna kandidaat-lessen voor, elk als 1 tot 3 voorwaarden (kenmerk = waarde) uit de lijst van toegestane " +
   "kenmerken en waarden, met richting win (beter dan gemiddeld) of lose (slechter), en één zin waarom. Gebruik nooit iets buiten die lijst en nooit 'hold' (pas achteraf bekend). " +
+  "Er kunnen twee extra groepen zijn. 'slechtste moment': de trades van de grootste daling van de eigen keuzes; zeg in 'worst' in 1-2 zinnen wat de oorzaak was " +
+  "(wat ze gemeen hadden). 'gemiste winnaar': trades die het model oversloeg (met zijn reden) maar die boven +50% sloten; zeg in 'missed' in 1-2 zinnen waarom ze " +
+  "overgeslagen werden en of er bij instap iets zichtbaar was dat ze van de vele overgeslagen verliezers onderscheidde (of dat het geluk lijkt). " +
+  "Geef dan hoogstens 5 kandidaat-lessen in totaal, met 'group' = de groep waar ze vandaan komen (slechtste moment, gemiste winnaars of algemeen). " +
+  "Een les die meer laat instappen moet ook veilig zijn: ze wordt alleen bewaard als ze op latere trades na kosten wint zonder diepere daling. " +
   "Een paar trades bewijzen niets: lessen worden pas bewaard als ze op latere trades standhouden. Verzin niets; geen beleggingsadvies.";
 
-export interface PmAnswer { trades: { id: string; why: string; feature: string }[]; lessons: { conditions: { dim: string; value: string }[]; direction: "win" | "lose"; why: string }[] }
+export const LESSON_GROUPS = ["slechtste moment", "gemiste winnaars", "algemeen"] as const;
+export type LessonGroup = (typeof LESSON_GROUPS)[number];
+export const lessonGroup = (g: string | undefined): LessonGroup => (LESSON_GROUPS as readonly string[]).includes(g ?? "") ? (g as LessonGroup) : "algemeen";
+
+export interface PmAnswer {
+  trades: { id: string; why: string; feature: string }[];
+  lessons: { conditions: { dim: string; value: string }[]; direction: "win" | "lose"; why: string; group?: string }[];
+  /** The cause of the worst moment, and why the big winners were skipped */
+  worst?: string;
+  missed?: string;
+}
+
+export type PmGroup = "winnaar" | "verliezer" | "steekproef" | "slechtste moment" | "gemiste winnaar";
 
 /** What the dashboard keeps of one post-mortem. */
 export interface StoredPostmortem {
   at: string;
   kind: "nacht" | "middag";
-  trades: { id: string; label: string; ret: number | null; group: "winnaar" | "verliezer" | "steekproef"; why: string; feature: string }[];
-  lessons: { key: string; label: string; direction: "win" | "lose"; why: string; accepted: boolean; note?: string }[];
+  trades: { id: string; label: string; ret: number | null; group: PmGroup; why: string; feature: string }[];
+  lessons: { key: string; label: string; direction: "win" | "lose"; why: string; accepted: boolean; note?: string; group?: LessonGroup }[];
+  /** The worst moment of its own picks in the last 7 and 30 days, and Claude's explanation of the cause */
+  worst?: { d7: WorstMoment | null; d30: WorstMoment | null; why: string };
+  /** The big winners it skipped in the last 30 days, each with the model's reason and Claude's, and what set them apart */
+  missed?: Omit<MissedWinners, "top"> & { top: (MissedRow & { why: string })[]; why: string };
   error?: string;
 }
 

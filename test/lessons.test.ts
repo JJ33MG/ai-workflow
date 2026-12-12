@@ -26,6 +26,34 @@ describe("lessons (pure)", () => {
     expect(noise.holds).toBe(false);
   });
 
+  it("never keeps a lesson that adds entries which lose money after costs or fall deeper than the market", () => {
+    const T = Date.UTC(2026, 10, 1);
+    const at = (i: number) => new Date(T + i * 3600_000);
+    const mk = (i: number, ret: number, src: string) => ({ ret, openedAt: at(i), closedAt: at(i + 1), trader: "t", f: { market: "solana", src } });
+    // Base: most trades lose big. The wallet trades win often but small, and lose big: better than the market, still a loss.
+    const a = Array.from({ length: 200 }, (_, i) => (i % 5 === 0 ? mk(i, i % 25 === 0 ? -0.3 : 0.01, "wallet") : mk(i, i % 3 ? -0.2 : 0.05, "fomo")));
+    const t = testLesson(a, "market=solana&src=wallet", "win", at(0), 2.5);
+    expect(t.enough).toBe(true);
+    expect(t.mean).toBeLessThan(0);
+    expect(t.mean).toBeGreaterThan(t.baseMean);
+    expect(t.holds).toBe(false);
+    expect(t.verdict).toMatch(/na kosten/);
+    // Wins often and earns, but all its losses come at once while the rest of the market rises: alone it falls deeper.
+    const b = Array.from({ length: 200 }, (_, i) => {
+      if (i % 5) return mk(i, i > 80 && i < 120 ? 0.02 : -0.001, "fomo");
+      const k = i / 5;
+      return mk(i, k >= 16 && k < 24 ? -0.15 : 0.05, "wallet");
+    });
+    const u = testLesson(b, "market=solana&src=wallet", "win", at(0), 2.5);
+    expect(u.mean).toBeGreaterThan(0);
+    expect(u.drawdown).toBeGreaterThan(u.baseDrawdown);
+    expect(u.holds).toBe(false);
+    expect(u.verdict).toMatch(/daling/);
+    // A losing lesson only takes entries away: it is not held to this.
+    const real = testLesson(makeSamples(700), "market=hyperliquid&vorm=goed", "win", makeSamples(700)[400].openedAt, 2.5);
+    expect(real.holds).toBe(true);
+  });
+
   it("waits while there are too few unseen trades", () => {
     const s = makeSamples(400);
     const t = testLesson(s, "market=hyperliquid&vorm=goed", "win", s[390].openedAt, 2.5);
