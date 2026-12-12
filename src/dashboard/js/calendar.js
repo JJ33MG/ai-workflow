@@ -21,7 +21,7 @@ const NIGHTLY = [
   ["08:00", "💡", "Scout: 3 nieuwe bedrijfsideeën"],
   ["08:13", "🪙", "Crypto-update op Telegram (+ aandelen-signalen op werkdagen)"],
   ["08:45", "🎬", "Nieuwe Content Rewards-campagnes zoeken"],
-  ["18:00", "✈️", "Black Box: 1 video per dag op YouTube (goedgekeurd); The Sticks 19:45"],
+  ["12:45 · 17:30 · 18:00 · 19:45", "✈️", "YouTube (goedgekeurd): What If 12:45 en 17:30, Black Box 18:00, The Sticks 19:45"],
   ["12:15 · 19:45", "📣", "RoamGem-reels online (na jouw goedkeuring op Telegram)"],
   ["18:31", "🎬", "Overzicht clips om in te dienen"],
   ["20:00", "📈", "Copy-trade dagrapport"],

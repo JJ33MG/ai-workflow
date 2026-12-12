@@ -145,6 +145,11 @@ describe("youtube flow", () => {
     const d = await yt.planUpload("https://b/4.mp4", "UC2", "black-box-files", now);
     expect(c.toISOString()).toBe("2026-12-08T17:00:00.000Z"); // 18:00 Prague tomorrow
     expect(d.toISOString()).toBe("2026-12-09T17:00:00.000Z");
+    // What If: two a day (12:45 and 17:30 Prague)
+    const w1 = await yt.planUpload("https://b/w1.mp4", "UC5", "whatif", now);
+    const w2 = await yt.planUpload("https://b/w2.mp4", "UC5", "whatif", now);
+    const w3 = await yt.planUpload("https://b/w3.mp4", "UC5", "whatif", now);
+    expect([w1, w2, w3].map((x) => x.toISOString())).toEqual(["2026-12-08T11:45:00.000Z", "2026-12-08T16:30:00.000Z", "2026-12-09T11:45:00.000Z"]);
     // the same video approved twice keeps its slot
     expect((await yt.planUpload("https://b/1.mp4", "UC3", "the-sticks", now)).toISOString()).toBe(a.toISOString());
   });
