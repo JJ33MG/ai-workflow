@@ -161,9 +161,3 @@ export async function backfillJournal(deps: { samples?: Awaited<ReturnType<typeo
   return { samples: old.length, added };
 }
 
-/** An on-chain buy from the feed (FOMO or a good wallet) into the journal, followed or not. */
-export async function journalChainBuy(t: { eventId: string; userId: string; handle: string; token: string; tokenAddress: string; chain: string }, price: Price, at: Date, source: string) {
-  const traderKey = source === "fomo" ? t.userId : t.handle;
-  const { features, info } = await chainSignalFeatures({ eventId: t.eventId, userId: t.userId, traderKey, chain: t.chain, tokenAddress: t.tokenAddress, price, at, source });
-  return journalSignal({ eventId: t.eventId, chain: t.chain, side: "long", symbol: t.tokenAddress, label: t.token, trader: t.userId, traderKey, source, priceUsd: price.priceUsd, at, features, info });
-}

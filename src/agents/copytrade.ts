@@ -34,7 +34,8 @@ import { chainFeatures, crowdOf, patternLabel } from "../lib/copytradePatterns.j
 import { patternVerdict, runPatterns, storedPatterns } from "./copytradePatterns.js";
 import { refreshContext } from "./copytradeContext.js";
 import { exitPlan, runExitStudy } from "./copytradeExits.js";
-import { closeSignals, journalChainBuy, sweepJournal } from "./learnerJournal.js";
+import { closeSignals, sweepJournal } from "./learnerJournal.js";
+import { journalChainBuy } from "./learnerBrain.js";
 import { EXITS } from "../lib/exitSim.js";
 import { hlLiveSummary } from "./copytradeHl.js";
 import { hlExecFromEnv } from "../integrations/hyperliquidTrade.js";
@@ -127,10 +128,11 @@ export async function onTrade(
     if (!dexChain(t.chain)) return note(`overgeslagen: ${t.chain} niet te prijzen`);
     const price = await priceOf(prices, t.chain, t.tokenAddress).catch(() => null);
     // The learning trader's journal (12 Dec): every priced buy, followed or not, with what was known at that moment.
-    if (price) await journalChainBuy(t, price, now, source).catch(() => null);
+    // It also judges the signal itself and, on "enter", buys it on paper in its own strategy (brain).
+    const brain = price ? await journalChainBuy(t, price, now, source, rug).catch(() => null) : null;
     // The pattern strategy looks at every priced buy, followed trader or not (30 Nov).
     const pat = price ? await patternBuy(t, price, now, source, liveExec, rug).catch((err) => `patronen: fout ${(err as Error).message.slice(0, 80)}`) : null;
-    if (!strategies.length) return note(pat ? `niet gevolgd; ${pat}` : "niet gevolgd", price);
+    if (!strategies.length) return note([pat ? `niet gevolgd; ${pat}` : "niet gevolgd", brain].filter(Boolean).join("; "), price);
     if (!price) return note("overgeslagen: geen prijs gevonden");
     let opened = 0;
     const skipped: string[] = [];
@@ -190,6 +192,7 @@ export async function onTrade(
       opened++;
     }
     if (pat) skipped.push(pat);
+    if (brain) skipped.push(brain);
     return note(`gekocht in ${opened} strategie(ën)${skipped.length ? `; ${skipped.join(", ")}` : ""}`, price);
   }
 

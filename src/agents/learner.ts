@@ -3,6 +3,7 @@
 // the €100 start is Jarne's decision once it beat BTC three weeks in a row.
 // Design: docs/superpowers/specs/2026-12-12-learning-trader-design.md
 import { LEARNER_ID } from "./learnerActivity.js";
+import { retrain } from "./learnerBrain.js";
 import { runPostmortem } from "./learnerPostmortem.js";
 import type { AgentDefinition } from "./types.js";
 
@@ -18,11 +19,13 @@ export const learnerAgent: AgentDefinition = {
   handlers: {
     postmortem: async (_p, ctx) => runPostmortem({ taskId: ctx.taskId }),
     postmortem_light: async (_p, ctx) => runPostmortem({ light: true, taskId: ctx.taskId }),
+    retrain: async (_p, ctx) => retrain({ taskId: ctx.taskId }),
   },
   taskInfo: {
     postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, en kandidaat-lessen die daarna op nieuwe trades getest worden",
     postmortem_light: "Elke middag (15:31) een lichtere post-mortem van de laatste 12 uur",
+    retrain: "Om de 4 uur: oudere trades bijhalen, de lessen opnieuw zoeken en testen op trades die ze niet zagen, en het model opnieuw trainen (walk-forward)",
   },
-  chatTasks: ["postmortem"],
-  maxAttempts: { postmortem: 1, postmortem_light: 1 },
+  chatTasks: ["postmortem", "retrain"],
+  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2 },
 };

@@ -6,7 +6,7 @@ export const COST = 0.03;
 export const STAKE_EUR = 10;
 export const TEST_DAYS = 21;
 
-export type StrategyId = "top10" | "top50" | "steady" | "steady_safe" | "smart" | "smart_solo" | "wallets" | "hl" | "patterns";
+export type StrategyId = "top10" | "top50" | "steady" | "steady_safe" | "smart" | "smart_solo" | "wallets" | "hl" | "patterns" | "brain";
 
 export interface Strategy {
   id: StrategyId;
@@ -28,6 +28,8 @@ export const STRATEGIES: Strategy[] = [
   { id: "hl", label: "Hyperliquid: consistente winnaars, zonder hefboom", minLiquidityUsd: 0, maxHoldMin: null },
   // 30 Nov: only trades in a pattern that won in the past and also on the newest trades. Real money follows only this.
   { id: "patterns", label: "Alleen bevestigde winstpatronen", minLiquidityUsd: 0, maxHoldMin: null },
+  // 12 Dec: the learning trader's own decisions only (score 60+ from its model and the lessons that hold).
+  { id: "brain", label: "Eigen oordeel van de lerende trader", minLiquidityUsd: 0, maxHoldMin: null },
 ];
 
 const MAX_DAYS = 7;
@@ -56,7 +58,7 @@ export function followedBy(board: BoardRow[]): Record<StrategyId, string[]> {
   // Good traders for the smart formula: profit on both boards and enough trades to not be one lucky shot.
   const smart = month.filter((r) => r.pnlUsd > 0 && r.trades >= 20 && weekWinners.has(r.userId)).map((r) => r.userId);
   // The other strategies follow wallets and Hyperliquid traders chosen by their own record (filled in by the agent).
-  return { top10: month.slice(0, 10).map((r) => r.userId), top50: month.slice(0, 50).map((r) => r.userId), steady, steady_safe: steady, smart, smart_solo: [], wallets: [], hl: [], patterns: [] };
+  return { top10: month.slice(0, 10).map((r) => r.userId), top50: month.slice(0, 50).map((r) => r.userId), steady, steady_safe: steady, smart, smart_solo: [], wallets: [], hl: [], patterns: [], brain: [] };
 }
 
 export const buyPrice = (price: number) => price * (1 + COST);
