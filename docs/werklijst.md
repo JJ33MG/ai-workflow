@@ -23,7 +23,11 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] Wandelingen bij elke overnachting (link naar Google Maps; Komoot/AllTrails hebben geen openbare link op coördinaten) — live (10 dec, akkoord Jarne)
 - [x] RoamGem sneller op gsm: pagina's laden apart, hoofdbundel 470 → 205 kB, trip-pagina 200 → 23 kB (10 dec) — live (10 dec)
 - [ ] Lichtere foto's, /costs in fr/es/it
-- [ ] Games: Plank to Paradise (één groot topspel) in plaats van 3 kleine per week; Gravity Toss afgewezen op kwaliteit (12 dec)
+- [x] Games: Plank to Paradise 3D-proef live (12 dec): eiland, bouwen met +, mikhulp, Q/E-wisselen
+- [ ] Plank to Paradise hoofdstuk 1 (verhaal goedgekeurd 12 dec): crash, haai, honger/dorst, vissen, maken (C), opslaan — in de maak
+- [x] Trader: gratis bronnen (nieuws, CoinGecko, DexScreener), terugblik gemiste winnaars, €100-portefeuille op papier, Grok op X + web (3+1 vragen/dag, max €0,35/dag) — live (12 dec)
+- [ ] Black Box nieuwe stijl (3D-reconstructie zoals TikTok-voorbeeld, goedkoop: AI-beelden + paar videoshots): voorbeeld-Short in de maak, max $2
+- [ ] Telegram rustig: 2 overzichten per dag (08:45, 21:05), korte goedkeuringen, ideeën in vast kort formaat, nachtrust — in de maak
 - [x] Clips: Marvel-materiaal kwam 's nachts nooit binnen (Drive-quota); de Brain haalt ontbrekend materiaal nu overdag op (10 dec). Trollheim en Sandbox: alle momenten gebruikt, nieuwe campagnes nodig
 - [x] Clips: campagne-speurtocht verbreed (11 dec): ook campagnes voor alleen Instagram, en de overzichtspagina's van Content Rewards zelf
 - [ ] Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
@@ -34,12 +38,11 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Wacht op Jarne
 - **Belangrijkst (12 dec): nieuwe clipcampagnes kiezen** — alle campagnes (ook Marvel) hebben geen nieuwe momenten meer; 144 nieuwe op Telegram, kies er 2-3 en stuur de links
 - **RoamGem-video's 8-19 goedkeuren** (Video's → Naar YouTube sturen): sinds 9 dec niets meer online; de openingstest wacht daarop
-- Black Box: Shorts terug naar 1 per dag? En kies nieuwe onderwerpen (advies: Austin, dan Shetland); lijst is op
-- What If: YouTube Analytics API aanzetten voor project 565549122974 (console.developers.google.com)
+- Black Box: kies nieuwe onderwerpen (advies: Austin, dan Shetland; ook schepen/duikboten mogen nu); lijst is op. (1 per dag: gedaan 12 dec)
 - IndexNow-sleutel (INDEXNOW_KEY) in Railway van RoamGem zetten: akkoord nodig
 - Partnerprogramma's aanvragen (top 5 in dashboard → Werklijst → Partnerprogramma's); Awin kan als particulier
 - Resend staat op Failed (10 dec): screenshot van resend.com/domains nodig om het foute record te vinden
-- RoamGem opnieuw koppelen met Meta (Instagram-recht weg sinds 9 dec): dashboard Video's → RoamGem opnieuw koppelen, Instagram-account aanvinken
+- Reddit voor de trader: overgeslagen (Reddit vereist goedkeuring per app; Grok dekt het)
 - Juridische gegevens (naam, adres, IČO); Resend-verificatie; testers; spellen testen en indienen; video's goedkeuren
 
 ## Ideeën
