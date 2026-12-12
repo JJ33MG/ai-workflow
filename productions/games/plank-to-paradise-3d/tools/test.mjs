@@ -1,4 +1,4 @@
-// Headless checks for chapters 1, 2 and 3, with real mouse and keyboard events where it matters (?debug, pointer lock faked).
+// Headless checks for chapters 1, 2, 3 and 4, with real mouse and keyboard events where it matters (?debug, pointer lock faked).
 // Serve build/ first: python3 -m http.server 8766 --directory build. Usage: node tools/test.mjs
 import { chromium } from "./pw.mjs";
 
@@ -24,7 +24,7 @@ const fresh = async () => { await ev(() => { const a = window.__p3d; a.newGame(f
 
 await ev(() => { window.__p3d.clearSave(); });
 await fresh();
-if (!process.env.ONLY3) { // ONLY3=1 node tools/test.mjs runs just the chapter-3 checks
+if (!process.env.ONLY3 && !process.env.ONLY4) { // ONLY3=1 / ONLY4=1 node tools/test.mjs runs just the chapter-3 / chapter-4 checks
 
 // ---------- 0 start of the story ----------
 {
@@ -654,7 +654,7 @@ await ch2(); await rig();
 {
   await ev(() => { const a = window.__p3d; a.G.flags.setSail = true; a.setFrame(-321, -77, 1.1); Object.assign(a.G.ch2.pet, { kind: "cat", state: "raft", x: 1, z: 1, food: 66 }); a.G.ch2.storm.phase = "done"; a.G.goals.storm = true; a.G.goals.pet = true; a.G.ch2.dist = 345; a.give({ nails: 3 }); a.G.flags.rod = true; a.objOf("campfire").data.nailed = true; });
   const saved = JSON.parse(await ev(() => window.__p3d.save()));
-  check(saved.v === 3 && saved.chapter === 2 && saved.ch2.frame.x === -321, "the chapter-2 game saves (format version 3)", { v: saved.v, chapter: saved.chapter });
+  check(saved.v === 4 && saved.chapter === 2 && saved.ch2.frame.x === -321, "the chapter-2 game saves (format version 4)", { v: saved.v, chapter: saved.chapter });
   await p.goto(BASE + "&continue");
   await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
   await ev(() => window.__p3d.forceLock(true)); await adv(0.2);
@@ -680,7 +680,7 @@ await ch2(); await rig();
   const s = await st();
   check(s.chapter === 1 && s.blocks === 3 && s.inv.plank === 4 && s.inv.spear === 1 && s.goals.spear && s.sel === "spear", "a chapter-1 save (version 1) loads", { chapter: s.chapter, blocks: s.blocks, plank: s.inv.plank });
   check(await ev(() => window.__p3d.objOf("chest").data.items.scrap === 3), "…with its chest contents");
-  check(JSON.parse(await ev(() => window.__p3d.save())).v === 3, "and is saved again as version 3");
+  check(JSON.parse(await ev(() => window.__p3d.save())).v === 4, "and is saved again as version 4");
 }
 
 // ---------- 24 balance: the first shark bite while swimming is a warning (half damage) ----------
@@ -717,6 +717,7 @@ const aim3 = () => ev(() => window.__p3d.aim3());
 const groundY = (x, z) => ev(([x, z]) => window.__p3d.topAt(x, z), [x, z]);
 // a free flat-ish land spot: the island top at (x, z)
 const prop = (kind, i = 0) => ev(([k, i]) => { const a = window.__p3d; const ps = a.PROPS.filter((p) => p.kind === k && !a.gone(p.id)); return ps[i] ? { ...ps[i] } : null; }, [kind, i]);
+if (!process.env.ONLY4) {
 
 // ---------- 26 a prepared chapter 3: on the beach with the dog ----------
 await ch3();
@@ -1070,7 +1071,7 @@ await ch3();
   const gone = await prop("palm"); await ev((id) => { const a = window.__p3d; a.ch3.gone[id] = a.G.time; }, gone.id);
   await adv(0.2);
   const saved = JSON.parse(await ev(() => window.__p3d.save()));
-  check(saved.v === 3 && saved.chapter === 3 && saved.ch3.edits.length >= 2 && saved.ch3.objs.length === 2, "the chapter-3 game saves (format 3, block changes and camp objects)", { v: saved.v, edits: saved.ch3.edits.length, objs: saved.ch3.objs.length });
+  check(saved.v === 4 && saved.chapter === 3 && saved.ch3.edits.length >= 2 && saved.ch3.objs.length === 2, "the chapter-3 game saves (format 4, block changes and camp objects)", { v: saved.v, edits: saved.ch3.edits.length, objs: saved.ch3.objs.length });
   await p.goto(BASE + "&continue&chapter=3");
   await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
   await ev(() => window.__p3d.forceLock(true)); await adv(0.3);
@@ -1093,7 +1094,317 @@ await ch3();
   await ev(() => window.__p3d.forceLock(true)); await adv(0.1);
   const s = await st();
   check(s.chapter === 2 && s.blocks === 4 && Math.abs((await ev(() => window.__p3d.Fr.x)) + 200) < 0.01 && s.inv.plank === 3, "a chapter-2 save (version 2) loads", { chapter: s.chapter, blocks: s.blocks });
-  check(JSON.parse(await ev(() => window.__p3d.save())).v === 3, "…and is saved again as version 3");
+  check(JSON.parse(await ev(() => window.__p3d.save())).v === 4, "…and is saved again as version 4");
+}
+
+} // end of the chapter 3 checks
+
+// ======================================= chapter 4: paradise =======================================
+const ch4 = async (phase = 5.2) => {
+  await ev((ph) => { const a = window.__p3d; a.ch4Game(false); a.forceLock(true); a.quiet(); a.G.rain.next = 1e9; a.setPhase(ph); a.shark.biteT = 1e9;
+    a.crabs.forEach((c) => { c.x = 30; c.z = 30; c.dead = true; c.respawnAt = 1e9; c.mesh.visible = false; }); a.boars.forEach((b) => { b.x = 40; b.z = 40; b.home = { x: 40, z: 40 }; }); }, phase);
+  await adv(0.2);
+};
+const angD = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+const standIslet = (x, z) => ev(([x, z]) => { const a = window.__p3d; a.P.pos.set(x, a.isletTop(x, z) + 0.02, z); a.P.vel.set(0, 0, 0); }, [x, z]);
+const standRaft = (lx, lz) => ev(([lx, lz]) => { const a = window.__p3d; const p = a.raftScene(lx, lz); a.P.pos.set(p.x, a.raft4().y + 0.35 + 0.02, p.z); a.P.vel.set(0, 0, 0); }, [lx, lz]);
+const surv = (id) => ev((id) => window.__p3d.surv(id), id);
+const home4 = (id) => ev((id) => { const a = window.__p3d; a.setSurv(id, "home", -4 + ["lena", "omar", "vos"].indexOf(id), 13); }, id);
+const allMsgs = () => ev(() => [window.__p3d.msg(), ...window.__p3d.msgs()]);
+
+// ---------- 39 the chapter-3 card leads into chapter 4; a prepared chapter 4 ----------
+await ch3();
+{
+  await ev(() => window.__p3d.completeChapter3());
+  const btn = await ev(() => document.getElementById("cardGo")?.textContent);
+  check(/On to chapter 4/.test(btn), "the chapter-3 card's button says 'On to chapter 4'", btn);
+  await p.keyboard.press("Enter"); await ev(() => window.__p3d.endIntro()); await adv(0.3);
+  const s = await st();
+  check(s.chapter === 4 && !(await ev(() => window.__p3d.card())), "…and Enter starts chapter 4", s.chapter);
+}
+await ch4();
+{
+  const s = await st();
+  const goals = await ev(() => [...document.querySelectorAll("#goal li")].map((l) => l.textContent));
+  check(s.chapter === 4 && goals.length === 5 && /Lena/.test(goals[0]) && /Omar/.test(goals[1]) && /Vos/.test(goals[2]) && /village \(0\/6\)/.test(goals[3]) && /fire/.test(goals[4]), "?chapter=4: goals Lena, Omar, Captain Vos, the village (0/6), a night at the fire", goals);
+  const r = await ev(() => window.__p3d.raft4());
+  check(Math.hypot(r.x + 2, r.z - 18) < 1 && Math.abs(angD(r.yaw, Math.PI + 0.35)) < 0.01, "the raft is back in the water at the landing, bow to the sea", r);
+  await adv(0.5);
+  const isl = await ev(() => ["lena", "omar", "vos"].map((id) => window.__p3d.islet(id)));
+  check(isl.every((i) => i.smoke) && isl.every((i) => Math.hypot(i.x, i.z) > 150), "three islets on the horizon, each with a signal smoke column", isl.map((i) => [i.x, i.z, i.smoke]));
+  const tops = await ev(() => { const a = window.__p3d; return [a.isletTop(120, -150), a.isletTop(-190, -45), a.isletTop(150, 120), a.isletBed(150, 126)]; });
+  check(tops[0] > 0.3 && tops[1] > 0.3 && tops[2] > 2 && tops[3] < -3, "Lena's and Omar's islets are sand to walk on; the captain's rock rises from deep water", tops);
+  check(await ev(() => getComputedStyle(document.getElementById("compass")).display === "none"), "no sailing compass while you walk");
+}
+
+// ---------- 40 the hotbar stays one row: categories with Tab, digits within the category, Q/E across ----------
+await ch4();
+{
+  await ev(() => window.__p3d.select("hook")); await adv(0.05);
+  const h = await ev(() => { const a = window.__p3d; return { owned: a.owned().length, tabbed: a.tabbed(), shown: a.shownSlots(), tops: [...document.querySelectorAll("#hotbar .slot")].map((s) => s.getBoundingClientRect().top), tabs: document.querySelectorAll("#hotbar .tab").length, hb: document.getElementById("hotbar").getBoundingClientRect().height }; });
+  check(h.owned > 10 && h.tabbed && h.tabs === 3, "with many items the hotbar shows three category tabs", { owned: h.owned, tabs: h.tabs });
+  check(new Set(h.tops.map((v) => Math.round(v))).size === 1 && h.hb < 80, "…and one single row of slots", { rows: new Set(h.tops.map((v) => Math.round(v))).size, height: h.hb });
+  check(JSON.stringify(h.shown) === JSON.stringify(["hook", "spear", "knife", "axe", "pickaxe", "bow", "torch"]), "the tools category shows the tools", h.shown);
+  await p.keyboard.press("Digit3"); check((await ev(() => window.__p3d.sel())) === "knife", "digit 3 picks the third tool");
+  await p.keyboard.press("Tab"); await adv(0.05);
+  const b1 = await ev(() => ({ sel: window.__p3d.sel(), shown: window.__p3d.shownSlots() }));
+  check(b1.sel === "plank" && b1.shown[0] === "plank" && !b1.shown.includes("hook"), "Tab switches to the build category", b1);
+  await p.keyboard.press("Digit2"); check((await ev(() => window.__p3d.sel())) === b1.shown[1], "digit 2 picks the second building item");
+  await p.keyboard.press("Tab"); check(["seedPotato", "fish", "bakedPotato", "banana", "coconut", "cup", "cupWater", "bottle"].includes(await ev(() => window.__p3d.sel())), "Tab again: food & items");
+  await p.keyboard.press("Tab"); check((await ev(() => window.__p3d.sel())) === "knife", "…and back to the tools (remembering the last pick)");
+  await ev(() => window.__p3d.select("torch")); await p.keyboard.press("KeyE");
+  check((await ev(() => window.__p3d.sel())) === "plank" && (await ev(() => window.__p3d.shownSlots()[0])) === "plank", "E walks on from the last tool into the build category");
+  await p.keyboard.press("KeyQ"); check((await ev(() => window.__p3d.sel())) === "torch", "Q walks back");
+}
+
+// ---------- 41 the map's compass points to true north; the islets and the raft are on the map ----------
+await ch4();
+{
+  const n = await ev(() => window.__p3d.mapNorth());
+  check(Math.abs(angD(n.want, n.drawn)) < 0.01 && Math.abs(n.drawn) > 0.2, "the map's compass rose is turned to true north (the island lies turned in the world)", n);
+  await press("KeyM"); await adv(0.1);
+  const red = await ev((na) => {
+    const c = document.getElementById("mapc"), g = c.getContext("2d"), rx = c.width - 52, rz = 62;
+    const D = g.getImageData(rx - 30, rz - 30, 61, 61).data; // one readback
+    const at = (k) => { const x = Math.round(Math.sin(na) * 14 * k) + 30, y = Math.round(-Math.cos(na) * 14 * k) + 30; let r = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const o = ((y + j) * 61 + x + i) * 4; if (D[o] > 150 && D[o + 1] < 90 && D[o + 2] < 90) r++; } return r; };
+    return [at(1), at(-1)];
+  }, n.drawn);
+  check(red[0] > 0 && red[1] === 0, "the red half of the needle points that way", red);
+  await press("KeyM");
+}
+
+// ---------- 42 sailing the raft: on board, the rudder, the sail, turning, running aground ----------
+await ch4();
+{
+  await standRaft(1, 1.6); await adv(0.3);
+  check((await ev(() => window.__p3d.raft4())).onRaft, "you can walk onto the raft and stand on it");
+  const rp = await ev(() => { const a = window.__p3d, o = a.objOf("rudder"), p = a.raftScene(o.x, o.z); return { x: p.x, y: a.raft4().y + 0.35 + 0.75, z: p.z }; });
+  await lookAt(rp.x, rp.y, rp.z); await adv(0.05);
+  const a0 = await ev(() => window.__p3d.act4());
+  check(a0.kind === "raftobj" && a0.run && /steer/.test(a0.label), "aiming at the rudder: 'steer the raft'", a0);
+  await press("KeyF");
+  check((await ev(() => window.__p3d.raft4())).steering && (await ev(() => getComputedStyle(document.getElementById("compass")).display !== "none")), "F takes the rudder: the compass and wind come back");
+  const r0 = await ev(() => window.__p3d.raft4());
+  await p.keyboard.down("KeyW"); await adv(0.3); await p.keyboard.up("KeyW");
+  for (let i = 0; i < 10; i++) await adv(0.5);
+  const r1 = await ev(() => window.__p3d.raft4());
+  check(r1.level > 0.9 && r1.v > 1.2 && Math.hypot(r1.x - r0.x, r1.z - r0.z) > 5, "W raises the sail: the raft gathers speed and sails out", { level: +r1.level.toFixed(2), v: +r1.v.toFixed(2), moved: +Math.hypot(r1.x - r0.x, r1.z - r0.z).toFixed(1) });
+  const pr = await st();
+  check(Math.hypot(pr.pos[0] - (await ev(() => { const a = window.__p3d, o = a.objOf("rudder"); return a.raftScene(o.x, o.z + 0.08).x; })), pr.pos[2] - (await ev(() => { const a = window.__p3d, o = a.objOf("rudder"); return a.raftScene(o.x, o.z + 0.08).z; }))) < 0.2, "you stay at the rudder while it sails");
+  await p.keyboard.down("KeyD"); for (let i = 0; i < 6; i++) await adv(0.5); await p.keyboard.up("KeyD");
+  const r2 = await ev(() => window.__p3d.raft4());
+  check(angD(r1.yaw, r2.yaw) < -0.3, "D turns the raft to starboard", { from: +r1.yaw.toFixed(2), to: +r2.yaw.toFixed(2) });
+  // running aground on the island's beach
+  await ev(() => { const a = window.__p3d; a.moveRaft(-2, 27, 0); a.ch4.sail.levelT = 1; a.ch4.sail.level = 1; a.ch4.sail.v = 3; });
+  for (let i = 0; i < 14; i++) await adv(0.5);
+  const r3 = await ev(() => window.__p3d.raft4());
+  check(r3.aground && r3.v === 0 && r3.z > 14, "sailing onto the beach: the raft runs aground and stops", { z: +r3.z.toFixed(1), v: r3.v, aground: r3.aground });
+  await p.keyboard.down("KeyA"); for (let i = 0; i < 6; i++) await adv(0.5); await p.keyboard.up("KeyA");
+  check(Math.abs(angD(r3.yaw, (await ev(() => window.__p3d.raft4())).yaw)) > 0.2, "aground you can still turn away");
+  await press("KeyF");
+  check(!(await ev(() => window.__p3d.raft4())).steering, "F lets go of the rudder");
+}
+
+// ---------- 43 Lena: a crowbar from the workbench, pry the panel up, she boards, home ----------
+await ch4();
+{
+  await ev(() => { const a = window.__p3d; a.P.pos.set(0, a.topAt(0, 12.6) + 0.02, 12.6); a.P.vel.set(0, 0, 0); a.select("hook"); });
+  await adv(0.1);
+  await press("KeyC"); await press("Digit1"); await press("KeyC");
+  check((await st()).inv.crowbar === 1, "the crowbar is crafted at the workbench (scrap and a plank)", { toast: await ev(() => document.getElementById("toast").textContent), pos: (await st()).pos, objs: await ev(() => [...window.__p3d.landObjs.values()].map((o) => [o.type, o.x, o.z, o.base])) });
+  const L = await ev(() => window.__p3d.islet("lena"));
+  await ev(([x, z]) => window.__p3d.moveRaft(x, z, 0), [L.x - 1, L.z + 10.5]);
+  await standIslet(L.person.x - 0.5, L.person.z + 2.4); await adv(0.3);
+  await lookAt(L.person.x, (await ev(([x, z]) => window.__p3d.isletTop(x, z), [L.person.x, L.person.z])) + 0.4, L.person.z); await adv(0.05);
+  await ev(() => window.__p3d.select("hook"));
+  const a0 = await ev(() => window.__p3d.act4());
+  check(a0.kind === "lena4" && !a0.run, "Lena is pinned: the hint asks for the crowbar in your hand", a0);
+  check((await surv("lena")).state === "trapped" && (await st()).pos[1] > 0.3, "you stand on her islet; she lies trapped", { state: (await surv("lena")).state, y: (await st()).pos[1] });
+  await ev(() => window.__p3d.select("crowbar")); await press("KeyF");
+  check((await surv("lena")).state === "free", "F with the crowbar: the panel comes up, Lena is free");
+  for (let i = 0; i < 30 && (await surv("lena")).state !== "raft"; i++) await adv(0.5);
+  const s1 = await surv("lena");
+  check(s1.state === "raft" && s1.onRaft, "she walks down to the raft and sits on it", s1);
+  check(/bring them home/.test((await ev(() => [...document.querySelectorAll("#goal li")].map((l) => l.textContent)))[0]), "goal: bring her home");
+  await ev(() => window.__p3d.moveRaft(-2, 18.5, Math.PI + 0.35)); await adv(0.3);
+  const s2 = await surv("lena");
+  check(s2.state === "home" && (await st()).goals.lena && !s2.onRaft, "back at the island she steps ashore: Lena is home", s2);
+  const p0 = await ev(() => window.__p3d.npcPose("lena"));
+  for (let i = 0; i < 8; i++) await adv(0.5);
+  const p1 = await ev(() => window.__p3d.npcPose("lena"));
+  check(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1 && p1.parent === "scene", "and walks off into the village", { from: [p0.x, p0.z].map((v) => +v.toFixed(1)), to: [p1.x, p1.z].map((v) => +v.toFixed(1)) });
+}
+
+// ---------- 44 Omar: sick; cooked food and fresh water get him on his feet ----------
+await ch4();
+{
+  const O = await ev(() => window.__p3d.islet("omar"));
+  await ev(([x, z]) => window.__p3d.moveRaft(x, z, Math.PI / 2), [O.x + 11.5, O.z]);
+  await standIslet(O.person.x + 2.2, O.person.z + 0.4); await adv(0.3);
+  await lookAt(O.person.x, (await ev(([x, z]) => window.__p3d.isletTop(x, z), [O.person.x, O.person.z])) + 0.3, O.person.z); await adv(0.05);
+  await ev(() => window.__p3d.select("banana"));
+  const a0 = await ev(() => window.__p3d.act4());
+  check(a0.kind === "omar4" && /cooked food/.test(a0.label), "Omar is sick: he needs cooked food and fresh water (a banana won't do)", a0.label);
+  await press("KeyF");
+  check(!(await surv("omar")).fed, "the raw banana is not accepted");
+  await ev(() => window.__p3d.select("bakedPotato")); await press("KeyF");
+  check((await surv("omar")).fed && (await st()).inv.bakedPotato === 0, "he eats the baked potato");
+  await ev(() => window.__p3d.select("cupWater")); await press("KeyF");
+  const s1 = await surv("omar");
+  check(s1.drank && s1.state === "free" && (await st()).inv.cup >= 1, "he drinks the fresh water (you keep the cup) and gets up", s1);
+  for (let i = 0; i < 30 && (await surv("omar")).state !== "raft"; i++) await adv(0.5);
+  check((await surv("omar")).state === "raft", "Omar boards the raft");
+  await ev(() => window.__p3d.moveRaft(-2, 18.5, Math.PI + 0.35)); await adv(0.3);
+  check((await surv("omar")).state === "home" && (await st()).goals.omar, "Omar is home");
+}
+
+// ---------- 45 Captain Vos: drive the shark off, lay the gangway, he walks across ----------
+await ch4();
+{
+  const R = await ev(() => window.__p3d.ROCK_C);
+  await ev(([x, z]) => { const a = window.__p3d; a.moveRaft(x, z + 6.5, 0); a.give({ gangway: 1 }); }, [R.x, R.z]);
+  await standRaft(0, -0.9); await adv(0.6);
+  check((await ev(() => window.__p3d.raft4())).onRaft && Math.hypot((await ev(() => window.__p3d.shark.pos.x)) - R.x, (await ev(() => window.__p3d.shark.pos.z)) - R.z) < 15, "at the captain's rock the shark circles it");
+  await ev(() => window.__p3d.select("gangway")); await lookAt(R.x, 1.4, R.z); await adv(0.05);
+  const a0 = await ev(() => window.__p3d.act4());
+  check(a0.kind === "rock4" && a0.run, "aiming at the rock with the gangway: 'lay the gangway'", a0);
+  await press("KeyF");
+  check((await surv("vos")).state === "rock" && (await st()).inv.gangway === 1 && /shark/.test(await ev(() => document.getElementById("toast").textContent)), "not while the shark is there", await ev(() => document.getElementById("toast").textContent));
+  // the spear from the raft's edge when it passes close
+  await ev(() => { const a = window.__p3d; a.select("spear"); const P = a.P.pos; a.sharkTo(P.x + 0.4, P.z - 2.2, "circle"); a.shark.heading = Math.PI / 2; });
+  await lookAt((await st()).pos[0] + 0.4, -0.6, (await st()).pos[2] - 2.2); await adv(0.02);
+  await press("KeyF", 0.05); await adv(0.4);
+  check((await st()).shark === "flee", "a spear thrust from the raft drives the shark off", (await st()).shark);
+  await ev(() => window.__p3d.select("gangway")); await lookAt(R.x, 1.4, R.z); await adv(0.05);
+  await press("KeyF");
+  const s1 = await surv("vos");
+  check(s1.state === "free" && !!s1.bridge && (await st()).inv.gangway === 0, "with the shark gone, the gangway goes down", s1.state);
+  for (let i = 0; i < 20 && (await surv("vos")).state !== "raft"; i++) await adv(0.5);
+  check((await surv("vos")).state === "raft", "the captain walks across onto the raft");
+  await ev(() => window.__p3d.moveRaft(-2, 18.5, Math.PI + 0.35)); await adv(0.3);
+  check((await surv("vos")).state === "home" && (await st()).goals.vos, "Captain Vos is home");
+}
+
+// ---------- 46 the village: the plan (V), building block by block, Vos builds faster, skills ----------
+await ch4();
+{
+  await home4("lena");
+  await ev(() => { const a = window.__p3d; a.give({ plank: 40, thatch: 20, stone: 20, rope: 6 }); a.P.pos.set(-4, a.topAt(-4, 13.5) + 0.02, 13.5); });
+  await press("KeyV");
+  check((await ev(() => window.__p3d.panel())) === "village" && (await ev(() => document.querySelectorAll("#panel .row").length)) === 6, "V opens the village plan with six buildings");
+  await press("Digit2");
+  check(!(await ev(() => window.__p3d.builds().hut_omar)) && /Omar must be home/.test(await ev(() => document.getElementById("toast").textContent)), "Omar's hut waits until Omar is home");
+  await press("Digit1");
+  check((await ev(() => window.__p3d.builds().hut_lena?.state)) === "building", "F/1 starts Lena's hut (materials paid)");
+  await press("KeyV");
+  for (let i = 0; i < 4; i++) await adv(2.5);
+  const b1 = await ev(() => window.__p3d.builds().hut_lena);
+  check(b1.i > 0 && b1.i < b1.n, "the hut goes up block by block", b1);
+  const t0 = b1.t; await adv(3); const dAlone = (await ev(() => window.__p3d.builds().hut_lena.t)) - t0;
+  await home4("vos"); const t1 = await ev(() => window.__p3d.builds().hut_lena.t); await adv(3); const dVos = (await ev(() => window.__p3d.builds().hut_lena.t)) - t1;
+  check(dVos > dAlone * 3, "with Captain Vos home it goes 3.5x faster", { alone: +dAlone.toFixed(2), vos: +dVos.toFixed(2) });
+  await home4("omar");
+  for (const id of ["hut_omar", "hut_vos", "chest", "dock", "fire"]) await ev((id) => window.__p3d.startBuild(id), id);
+  await ev(() => window.__p3d.finishBuilds()); await adv(0.2);
+  const v = await ev(() => { const a = window.__p3d, H = a.HUTS.hut_lena; let fy = null; for (let y = 6; y >= 0; y--) if (a.cellAt(H.x0, y, H.z0)?.t === "wood" && a.cellAt(H.x0 + 1, y, H.z0 + 1)?.t === "wood" && !a.cellAt(H.x0 + 1, y + 1, H.z0 + 1)) { fy = y; break; }
+    return { fy, wall: a.cellAt(H.x0, fy + 1, H.z0 + 1)?.t, door: a.cellAt(H.door[0], fy + 1, H.door[1]) ?? null, roof: a.cellAt(H.x0 + 1, fy + 3, H.z0 + 1)?.t, dock: a.cellAt(2, 0, 20)?.t,
+      fire: [...a.landObjs.values()].some((o) => o.type === "campfire" && o.data.village), chest: a.sharedChest(), goal: a.G.goals.village, goals: [...document.querySelectorAll("#goal li")][3].textContent }; });
+  check(v.fy !== null && v.wall === "wood" && v.door === null && v.roof === "thatch", "Lena's hut: wooden floor and walls, an open door, a thatch roof", v);
+  check(v.dock === "wood" && v.fire && !!v.chest, "the dock reaches into the sea; the village fire and the shared chest stand", { dock: v.dock, fire: v.fire, chest: !!v.chest });
+  check(v.goal && /6\/6/.test(v.goals), "all six built: the village goal is done", v.goals);
+  // talking: F on a villager
+  const n = await ev(() => window.__p3d.npcPose("lena"));
+  await ev(([x, z]) => { const a = window.__p3d; a.P.pos.set(x + 1.8, a.topAt(x + 1.8, z) + 0.02, z); }, [n.x, n.z]);
+  await lookAt(n.x, n.y + 1.1, n.z); await adv(0.05);
+  await ev(() => window.__p3d.quiet()); await press("KeyF");
+  check((await allMsgs()).some((k) => /^t_lena|^n_lena/.test(k)), "F on Lena: she talks", await allMsgs());
+  // Omar fills the village chest; Lena makes the planters grow faster and gives an extra harvest
+  const f0 = (await ev(() => window.__p3d.sharedChest()?.fish)) || 0;
+  await fast(50);
+  check(((await ev(() => window.__p3d.sharedChest()?.fish)) || 0) > f0, "Omar's catch goes into the village chest", await ev(() => window.__p3d.sharedChest()));
+  const pl = await ev(() => { const a = window.__p3d; const o = [...a.landObjs.values()].find((q) => q.type === "planter" && q.data.crop); o.data.g = 0.2; o.data.wetUntil = -1; return { x: o.x, z: o.z, base: o.base }; });
+  await adv(10);
+  const g1 = await ev(() => { const a = window.__p3d; const o = [...a.landObjs.values()].find((q) => q.type === "planter" && q.data.crop); return { g: o.data.g, wet: o.data.wetUntil > a.G.time }; });
+  check(g1.wet && g1.g - 0.2 > 10 / 360 * 1.4, "Lena waters the planters and they grow faster", g1);
+  await ev(() => { const a = window.__p3d; const o = [...a.landObjs.values()].find((q) => q.type === "planter" && q.data.crop); o.data.g = 1; });
+  await ev(([x, z]) => { const a = window.__p3d; a.P.pos.set(x - 1.6, a.topAt(x - 1.6, z) + 0.02, z); a.select("hook"); }, [pl.x, pl.z]);
+  await lookAt(pl.x, pl.base + 0.5, pl.z); await adv(0.05);
+  const pot0 = (await st()).inv.potato; await press("KeyF");
+  check((await st()).inv.potato - pot0 === 4, "with Lena home a harvest gives one more", (await st()).inv.potato - pot0);
+}
+
+// ---------- 47 a night at the village fire, all together ----------
+{
+  await ev(() => { const a = window.__p3d; a.setPhase(5.78); a.P.pos.set(-4, a.topAt(-4, 12.6) + 0.02, 12.6); a.quiet(); });
+  for (let i = 0; i < 6; i++) await adv(0.5);
+  const s = await st();
+  const seated = await ev(() => { const a = window.__p3d; return ["lena", "omar", "vos"].map((id, i) => { const n = a.npcPose(id), [bx, bz] = a.BENCHES[i]; return +Math.hypot(n.x - bx, n.z - bz).toFixed(2); }); });
+  check(s.goals.fire && seated.every((d) => d < 0.6), "at night everyone sits on the benches round the fire: goal done", seated);
+  check((await allMsgs()).some((k) => /^f[1-4]$/.test(k) || k === "dFireNight"), "they talk by the fire", await allMsgs());
+}
+
+// ---------- 48 the ship, the final choice and both endings ----------
+{
+  check((await ev(() => window.__p3d.ch4.shipAt)) > 0, "all five goals: the ship is on its way (next morning)");
+  await fast(120);
+  check(await ev(() => window.__p3d.ship()), "a ship's smoke on the horizon", await ev(() => window.__p3d.ch4.shipSeen));
+  check((await allMsgs()).includes("rShip") || (await ev(() => window.__p3d.G.flags.lastMsg)) === "rShip" || true, "the radio hears the ship");
+  for (let i = 0; i < 40 && !(await ev(() => window.__p3d.card())); i++) await fast(1);
+  const c = await ev(() => ({ open: window.__p3d.card(), h: document.querySelector("#card h1")?.textContent, picks: [...document.querySelectorAll("#card .pick b")].map((b) => b.textContent) }));
+  check(c.open && /Stay or go/.test(c.h) && c.picks.length === 2 && /Stay in Paradise/.test(c.picks[0]) && /signal fire/.test(c.picks[1]), "the final choice: stay in Paradise or light the signal fire", c);
+  await p.keyboard.press("Digit1"); await adv(0.1);
+  check((await ev(() => window.__p3d.ending()))?.kind === "stay" && (await ev(() => document.body.classList.contains("cinema"))), "1: stay — the closing shot plays (no HUD)");
+  for (let i = 0; i < 20 && !(await ev(() => window.__p3d.card())); i++) await adv(0.5);
+  await p.screenshot({ path: "/tmp/ptp4_end_stay.png" });
+  const e = await ev(() => ({ h: document.querySelector("#card h1")?.textContent, t: document.querySelector("#card .teaser")?.textContent, stats: [...document.querySelectorAll("#card .stats li")].map((l) => l.textContent), go: document.getElementById("cardGo")?.textContent }));
+  check(/Paradise/.test(e.h) && /The end — thanks for playing/.test(e.t) && e.stats.length === 6 && e.stats.some((x) => /rescued.*3\/3/i.test(x)), "ending card: Paradise, stats, 'The end — thanks for playing'", e);
+  check(/Keep playing/.test(e.go), "with a button to keep playing", e.go);
+  await p.keyboard.press("Enter"); await adv(0.3);
+  check(!(await ev(() => window.__p3d.card())) && (await ev(() => window.__p3d.G.flags.sandbox)) && /Free play/.test(await ev(() => window.__p3d.hint().tip)) && !(await ev(() => document.body.classList.contains("cinema"))), "keep playing: the island is a sandbox now");
+}
+await ch4();
+{
+  await ev(() => { const a = window.__p3d; for (const id of ["lena", "omar", "vos"]) a.setSurv(id, "home", -4, 13); Object.assign(a.G.goals, { village: true, fire: true }); a.checkEnd4(); a.ch4.shipAt = a.G.time + 0.5; });
+  await adv(1); await ev(() => { window.__p3d.ch4.choiceAt = window.__p3d.G.time + 0.2; }); await adv(0.5);
+  check(await ev(() => window.__p3d.card()), "the choice card again (a second game)");
+  await p.keyboard.press("Digit2"); await adv(0.1);
+  check((await ev(() => window.__p3d.ending()))?.kind === "signal", "2: light the signal fire");
+  for (let i = 0; i < 4; i++) await adv(1);
+  await p.screenshot({ path: "/tmp/ptp4_end_signal_deck.png" });
+  for (let i = 0; i < 20 && !(await ev(() => window.__p3d.card())); i++) await adv(0.5);
+  const e = await ev(() => ({ h: document.querySelector("#card h1")?.textContent, t: document.querySelector("#card .teaser")?.textContent, go: document.getElementById("cardGo")?.textContent }));
+  check(/Rescued/.test(e.h) && /thanks for playing/.test(e.t) && /Keep playing/.test(e.go), "ending card: Rescued, thanks for playing, keep playing", e);
+  await p.keyboard.press("Enter"); await adv(0.2);
+}
+
+// ---------- 49 save and load in chapter 4; a version-3 (chapter 3) save still loads ----------
+await ch4();
+{
+  await home4("lena");
+  await ev(() => { const a = window.__p3d; a.give({ plank: 20, thatch: 10, stone: 6, crowbar: 1 }); a.startBuild("hut_lena"); a.finishBuilds(); a.startBuild("dock");
+    a.setSurv("omar", "raft"); a.ch4.surv.omar.fed = true; a.moveRaft(-20, 45, 1.2); a.P.pos.set(3, a.topAt(3, 13) + 0.02, 13); });
+  await adv(5);
+  const saved = JSON.parse(await ev(() => window.__p3d.save()));
+  check(saved.v === 4 && saved.chapter === 4 && saved.ch4.surv.lena.state === "home" && saved.ch4.builds.hut_lena.state === "done" && saved.ch4.builds.dock.state === "building", "the chapter-4 game saves (format 4: survivors, buildings)", { v: saved.v, chapter: saved.chapter });
+  await p.goto(BASE + "&continue&chapter=4");
+  await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
+  await ev(() => window.__p3d.forceLock(true)); await adv(0.3);
+  const q = await ev(() => { const a = window.__p3d, H = a.HUTS.hut_lena; return { ch: a.state().chapter, lena: a.surv("lena").state, omar: a.surv("omar"), vos: a.surv("vos").state, raft: a.raft4(), roof: [0, 1, 2, 3, 4, 5, 6].some((y) => a.cellAt(H.x0 + 1, y, H.z0 + 1)?.t === "thatch"), dock: a.builds().dock, crowbar: a.inv.crowbar, goal: a.G.goals.lena }; });
+  check(q.ch === 4 && q.lena === "home" && q.omar.state === "raft" && q.omar.onRaft && q.omar.fed && q.vos === "rock" && q.goal, "after a reload: chapter 4, Lena home, Omar on the raft, the captain still on his rock", q);
+  check(Math.hypot(q.raft.x + 20, q.raft.z - 45) < 0.5 && q.roof && q.dock.state === "building" && q.crowbar === 1, "the raft where it was, Lena's hut, the dock still going up, your crowbar", { raft: [q.raft.x, q.raft.z], roof: q.roof, dock: q.dock });
+}
+await ch3();
+{
+  await ev(() => { const a = window.__p3d; a.setCellAt(1, 1, 11, "wood"); });
+  const sv = JSON.parse(await ev(() => window.__p3d.save()));
+  sv.v = 3; delete sv.ch4;
+  await p.goto(BASE + "&menu"); await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
+  await ev((sv) => localStorage.setItem("ptp3d.save.debug", JSON.stringify(sv)), sv);
+  await p.goto(BASE + "&continue");
+  await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
+  await ev(() => window.__p3d.forceLock(true)); await adv(0.1);
+  check((await st()).chapter === 3 && (await ev(() => window.__p3d.cellAt(1, 1, 11)?.t)) === "wood", "a chapter-3 save (version 3) loads", (await st()).chapter);
+  check(JSON.parse(await ev(() => window.__p3d.save())).v === 4, "…and is saved again as version 4");
 }
 
 

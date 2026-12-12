@@ -1,4 +1,4 @@
-// Store screenshots of chapters 1, 2 and 3 from the player's view (1280x720 at 2x). Serve build/ first:
+// Store screenshots of chapters 1, 2, 3 and 4 from the player's view (1280x720 at 2x). Serve build/ first:
 //   python3 -m http.server 8766 --directory build
 // Usage: node tools/shots.mjs [outDir] [only]   (only = a shot number to render just that one)
 import { chromium } from "./pw.mjs";
@@ -271,6 +271,91 @@ if (want(15)) {
   await adv(0.3);
   await shot("screenshot_15_map.png");
   await ev(() => window.__p3d.map(false));
+}
+
+
+// ---------------- chapter 4: paradise ----------------
+async function setup4(phase, opts = {}) {
+  await ev(([phase, opts]) => {
+    const a = window.__p3d;
+    a.ch4Game(false); a.forceLock(true); a.quiet(); a.G.rain.next = 1e9; a.rain(false); a.shark.biteT = 1e9; a.setPhase(phase);
+    if (opts.home) ["lena", "omar", "vos"].forEach((id, i) => a.setSurv(id, "home", -5 + i, 13));
+    if (opts.village) { a.give({ plank: 60, thatch: 30, stone: 30, rope: 8 }); for (const id of a.BUILDS) a.startBuild(id); a.finishBuilds(); }
+    a.give({ crowbar: 1, gangway: 1, cookedMeat: 1 });
+  }, [phase, opts]);
+  await adv(0.6);
+  await ev(() => { window.__p3d.hideItemName(); window.__p3d.quiet(); window.__p3d.hints(false); });
+}
+const look4 = (fx, fy, fz, tx, ty, tz) => ev(([fx, fy, fz, tx, ty, tz]) => { const a = window.__p3d; a.P.pos.set(fx, fy, fz); a.P.vel.set(0, 0, 0); const e = fy + 1.62; a.look(Math.atan2(-(tx - fx), -(tz - fz)), Math.atan2(ty - e, Math.hypot(tx - fx, tz - fz))); }, [fx, fy, fz, tx, ty, tz]);
+
+// 16 the rescue: on Lena's islet with the crowbar, the raft beached behind her, home on the horizon
+if (want(16)) {
+  await setup4(5.42);
+  const L = await ev(() => window.__p3d.islet("lena"));
+  await ev(([x, z]) => { const a = window.__p3d; a.moveRaft(x - 7.5, z + 8.4, -0.67); a.select("crowbar"); }, [L.x, L.z]);
+  const top = await ev(([x, z]) => window.__p3d.isletTop(x, z), [L.person.x + 2.4, L.person.z - 2]);
+  await look4(L.person.x + 2.4, top + 0.02, L.person.z - 2.1, L.person.x - 1.3, 0.7, L.person.z + 0.9);
+  for (let i = 0; i < 3; i++) await adv(0.4);
+  await ev(() => { window.__p3d.quiet(); window.__p3d.hints(true); });
+  await adv(0.05);
+  await shot("screenshot_16_rescue.png");
+}
+
+// 17 the village by day: three huts, the fire ring with benches, the dock with Omar fishing, Vos at work
+if (want(17)) {
+  await setup4(5.3, { home: true, village: true });
+  await ev(() => { const a = window.__p3d; a.give({ plank: 10, thatch: 4 }); });
+  for (let i = 0; i < 16; i++) await adv(0.5);
+  await look4(3.2, 0.52, 20.5, -2.5, 2.2, 8);  // from the end of the dock, back at the village
+  await ev(() => { const a = window.__p3d; a.select("hook"); for (const c of a.crabs) { c.x = 30; c.z = 30; c.dead = true; c.respawnAt = 1e9; c.mesh.visible = false; } });
+  for (let i = 0; i < 2; i++) await adv(0.3);
+  await ev(() => { window.__p3d.quiet(); window.__p3d.hideItemName(); });
+  await shot("screenshot_17_village.png");
+}
+
+// 18 night at the village fire: everyone on the benches, the fire, the huts behind them; you take the fourth bench
+if (want(18)) {
+  await setup4(5.7, { home: true, village: true });
+  for (let i = 0; i < 10; i++) await adv(0.5);
+  await ev(() => { const a = window.__p3d; a.setPhase(5.79); a.select("hook"); });
+  const by = await ev(() => window.__p3d.topAt(-4, 11));
+  await look4(-4, by + 0.02, 11.25, -4, 0.9, 8.6);
+  await ev(() => { window.__p3d.quiet(); });
+  for (let i = 0; i < 14; i++) await adv(0.5);
+  await ev(() => { const a = window.__p3d; a.look(a.P.yaw, -0.22); a.hints(false); a.hideItemName(); });
+  await adv(0.1);
+  await shot("screenshot_18_fire_night.png");
+}
+
+// 19 the final choice: a ship's smoke on the horizon, the choice card
+if (want(19)) {
+  await setup4(6.12, { home: true, village: true });
+  await ev(() => { const a = window.__p3d; Object.assign(a.G.goals, { fire: true }); a.checkEnd4(); a.ch4.shipAt = a.G.time + 0.2; });
+  await adv(1);
+  const [sx, , sz] = await ev(() => window.__p3d.shipPos());
+  const yaw0 = Math.atan2(-(sx - 4), -(sz - 14));
+  await look4(4, (await ev(() => window.__p3d.topAt(4, 14))) + 0.02, 14, sx, 6, sz);
+  await ev((y) => { const a = window.__p3d; a.look(y + 0.42, 0.02); }, yaw0); // the ship left of the card
+  await adv(0.5);
+  await ev(() => { window.__p3d.quiet(); window.__p3d.openFinalChoice(); });
+  await adv(0.1);
+  await shot("screenshot_19_choice.png");
+}
+
+// 20 the ending: "Paradise" — sunset over the village, the ship gone, the end card
+if (want(20)) {
+  await setup4(5.3, { home: true, village: true });
+  await ev(() => { const a = window.__p3d; Object.assign(a.G.goals, { fire: true }); a.startEnding("stay"); });
+  for (let i = 0; i < 24 && !(await ev(() => window.__p3d.card())); i++) await adv(0.4);
+  await shot("screenshot_20_ending.png");
+}
+
+// 21 the other ending: from the ship's deck, a last look back at the island and the signal fire
+if (want(21)) {
+  await setup4(5.25, { home: true, village: true });
+  await ev(() => { const a = window.__p3d; a.startEnding("signal"); });
+  for (let i = 0; i < 16; i++) await adv(0.4);
+  await shot("screenshot_21_rescued.png");
 }
 
 errors.splice(0, errors.length, ...errors.filter((e) => !/GPU stall due to ReadPixels/.test(e)));

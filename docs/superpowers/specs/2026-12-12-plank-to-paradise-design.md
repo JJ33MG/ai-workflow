@@ -117,6 +117,15 @@ comfortable (Q/E, AZERTY A/E, switch hotbar slots; nothing needs a mouse wheel).
   digs things up, sleeps by the mat and growls at boars. An antenna on the hilltop makes the radio clear and puts the
   three survivors' islets on the map. Goals: shelter, fresh water, a bow, a first crop, the antenna; then "Hoofdstuk 3
   voltooid" and the chapter 4 teaser (rescue the survivors, a village, stay in Paradise or light the signal fire).
+- **Chapter 4 — Paradise (the final chapter; approved by Jarne on 12 Dec, built the same day; plan:
+  `docs/superpowers/plans/2026-12-12-plank-to-paradise-ch4.md`):** the radio reaches Lena, Omar and Captain Vos on three
+  islets. Sail the raft out (rudder, sail, wind and compass again) and rescue each: Lena is pinned under fuselage (craft
+  a crowbar), Omar is sick (bring cooked food and fresh water), Captain Vos stands on a rock with the shark circling
+  (drive it off, lay a gangway). Back home they help: Omar fishes into the village chest, Lena makes crops grow faster,
+  the captain builds 3.5x faster. Build the village (three huts, a shared chest, a dock, the village fire with benches);
+  at night everyone sits at the fire and talks. Then a ship's smoke: stay in Paradise or light the signal fire. Both
+  endings: stats, "The end — thanks for playing" and keep playing as a sandbox. The hotbar became one row with
+  category tabs (Tab), the island map's compass points to true north, the antenna and the signal smoke are easier to see.
 - Save in localStorage with "New game" / "Continue". Dutch and English, picked from the browser language, with a
   toggle in the settings panel (CrazyGames is mostly English).
 

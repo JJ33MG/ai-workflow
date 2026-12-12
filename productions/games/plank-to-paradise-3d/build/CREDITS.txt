@@ -1,11 +1,13 @@
-Plank to Paradise — chapter 1 "On the raft", chapter 2 "Sailing" and chapter 3 "The island" — credits and licences
+Plank to Paradise — chapter 1 "On the raft", chapter 2 "Sailing", chapter 3 "The island" and chapter 4 "Paradise" — credits and licences
 
 Original game: story, names, characters and levels made for this game (not based on any existing game).
 
 Code, all 16x16 textures (drawn in code from one palette: src/textures.js), all HUD icons (src/icons.js), all 3D models
 (built from boxes in code: src/props.js, src/shark.js, src/island.js — the sail, rudder, door, dog, cat, sandbank and
 wreckage of chapter 2 too; the island's terrain, waterfall, tools, camp objects, crops, crab, boar, seagulls and
-islets of chapter 3: src/terrain.js, src/island.js, src/props3.js), the maps (drawn in code: src/map.js) and all sound effects (synthesized live with
+islets of chapter 3: src/terrain.js, src/island.js, src/props3.js; the survivors Lena, Omar and Captain Vos, their
+islets, the crowbar, the gangway, the village huts, dock and fire, and the ship of chapter 4: src/props4.js, src/islets.js,
+src/village.js), the maps (drawn in code: src/map.js) and all sound effects (synthesized live with
 Web Audio: src/audio.js — including the bark, meow, purr, wind, thunder, creaking rudder, axe chops, digging, the bow,
 boar grunts, crab pinches, gull cries and the growl): made for this game.
 No outside images, models or samples.

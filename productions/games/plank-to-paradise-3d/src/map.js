@@ -88,7 +88,8 @@ export function drawMap(cv, d) {
 
 // Chapter 3: the island map, drawn from the live blocks (so your camp shows up), with the pool, the lagoon, your bed,
 // the antenna, bags, you, and — once the antenna stands — the survivors' islets on a compressed outer ring.
-// d: { tr, typeAt(x, z) -> {t, h, p} | null, half, pos: {x, z, yaw}, pool, lagoon, summit, bed, antenna, bags, fires, survivors: [{x, z, name}], t }
+// d: { tr, typeAt(x, z) -> {t, h, p} | null, half, pos: {x, z, yaw}, pool, lagoon, summit, bed, antenna, bags, fires,
+//      survivors: [{x, z, name, done}], raft: {x, z, yaw} | null, north (yaw of true north in island space), title, t }
 const COL3 = { sand: "#ecd08c", grass: "#7cbf4e", dirt: "#a0744b", rock: "#a3a198", clay: "#c4825a", wood: "#b9834a", stone: "#8d8b84", thatch: "#d8bf62" };
 function parchment(g, W, H) {
   g.beginPath();
@@ -142,9 +143,19 @@ export function drawIslandMap(cv, d) {
     g.strokeStyle = "rgba(192,50,46,0.6)"; g.setLineDash([5, 5]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(ex, ez); g.lineTo(x, z); g.stroke(); g.setLineDash([]);
     g.fillStyle = "#e8c77e"; g.beginPath(); g.ellipse(x, z, 13, 8, 0.3, 0, Math.PI * 2); g.fill(); g.fillStyle = "#6da84a"; g.fillRect(x - 3, z - 5, 6, 6);
     const pulse = 1 + 0.2 * Math.sin(d.t * 4);
-    g.strokeStyle = "#c0322e"; g.lineWidth = 3; g.beginPath(); g.arc(x, z, 14 * pulse, 0, Math.PI * 2); g.stroke();
-    lab(s.name, x, z - 20, "#7a2a1a", "800 13px Georgia, serif");
+    if (s.done) { g.strokeStyle = "#2f7d32"; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 7, z); g.lineTo(x - 2, z + 5); g.lineTo(x + 8, z - 6); g.stroke(); }
+    else { g.strokeStyle = "#c0322e"; g.lineWidth = 3; g.beginPath(); g.arc(x, z, 14 * pulse, 0, Math.PI * 2); g.stroke(); }
+    lab(s.name, x, z - 20, s.done ? "#2f5a20" : "#7a2a1a", "800 13px Georgia, serif");
     lab(`${Math.round(Math.hypot(s.x, s.z) / 10) * 10} m`, x, z + 26, "#5a3a1f", "600 11px system-ui");
+  }
+  // the raft (chapter 4): a little boat where it lies
+  if (d.raft) {
+    const [rx, rz] = map(d.raft.x, d.raft.z);
+    g.save(); g.translate(rx, rz); g.rotate(-d.raft.yaw);
+    g.fillStyle = "#b9834a"; g.fillRect(-5, -7, 10, 14); g.strokeStyle = "#5a3a1f"; g.lineWidth = 1.5; g.strokeRect(-5, -7, 10, 14);
+    g.fillStyle = "#f4ecd6"; g.fillRect(-4, -4, 8, 3);
+    g.restore();
+    lab(d.tr("mapRaft"), rx + 16, rz + 4, "#5a3a1f", "600 italic 11px Georgia, serif");
   }
   // you
   const [px, pz] = map(d.pos.x, d.pos.z);
@@ -154,13 +165,15 @@ export function drawIslandMap(cv, d) {
   g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
   g.restore();
   lab(d.tr("mapYou"), px, pz + 22, "#5a1010", "700 12px system-ui");
-  // compass rose
-  const rx = W - 52, rz = 58;
+  // compass rose, turned so its needle points to true north (the island lies turned in the world)
+  const rx = W - 52, rz = 62, na = d.north || 0;
+  g.save(); g.translate(rx, rz); g.rotate(na);
   g.strokeStyle = "#5a3a1f"; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(rx, rz - 24); g.lineTo(rx + 6, rz); g.lineTo(rx, rz + 24); g.lineTo(rx - 6, rz); g.closePath(); g.stroke();
-  g.beginPath(); g.moveTo(rx, rz - 24); g.lineTo(rx + 6, rz); g.lineTo(rx - 6, rz); g.closePath(); g.fillStyle = "#c0322e"; g.fill();
-  lab(d.tr("cN"), rx, rz - 29, "#5a3a1f", "800 13px Georgia, serif");
+  g.beginPath(); g.moveTo(0, -24); g.lineTo(6, 0); g.lineTo(0, 24); g.lineTo(-6, 0); g.closePath(); g.stroke();
+  g.beginPath(); g.moveTo(0, -24); g.lineTo(6, 0); g.lineTo(-6, 0); g.closePath(); g.fillStyle = "#c0322e"; g.fill();
   g.restore();
-  g.fillStyle = "#3b2a12"; g.font = "800 italic 18px Georgia, serif"; g.textAlign = "left"; g.fillText(d.tr("mapTitle3"), 30, 40);
+  lab(d.tr("cN"), rx + Math.sin(na) * 31, rz - Math.cos(na) * 31 + 4, "#5a3a1f", "800 13px Georgia, serif");
+  g.restore();
+  g.fillStyle = "#3b2a12"; g.font = "800 italic 18px Georgia, serif"; g.textAlign = "left"; g.fillText(d.title || d.tr("mapTitle3"), 30, 40);
   if (!d.survivors.length) { g.fillStyle = "#7a5a35"; g.font = "600 italic 12px Georgia, serif"; g.fillText(d.tr("mapNoSignal"), 30, 58); }
 }

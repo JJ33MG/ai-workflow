@@ -115,7 +115,7 @@
   #card small{font:800 12px/1 system-ui;letter-spacing:.16em;text-transform:uppercase;color:#9a6838}
   #card h1{margin:6px 0 6px;font:900 clamp(28px,5vw,42px)/1.05 system-ui;color:#3b2a12}
   #card .lead{margin:0 0 14px;font:600 15px/1.4 system-ui}
-  #card .stats{list-style:none;margin:0 auto 14px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  #card .stats{list-style:none;margin:0 auto 14px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:6px}
   #card .stats li{padding:8px 4px;border-radius:9px;background:rgba(122,79,41,.12);font:600 11px/1.2 system-ui}
   #card .stats b{display:block;font:900 22px/1.1 system-ui;margin-top:3px}
   #card .teaser{padding:12px 14px;border-radius:10px;background:#2b4f60;color:#eaf7fb;text-align:left}
@@ -165,7 +165,19 @@
   body.ch2 #radio{top:66px}
   /* chapter 3: a longer hotbar (smaller slots, the materials above it), the craft list scrolls, the sleep fade */
   body.ch3 #hotwrap{flex-direction:column-reverse;align-items:center;gap:5px}
-  body.ch3 #hotbar{flex-wrap:wrap;justify-content:center;max-width:96vw}
+  body.ch3 #hotbar{flex-wrap:nowrap;justify-content:center;max-width:96vw}
+  /* the grouped hotbar: three category tabs (tools / build / food & items) and one row of slots */
+  #hotbar .tabs{display:flex;flex-direction:column;gap:2px;justify-content:center;margin-right:2px}
+  #hotbar .tab{display:flex;align-items:center;gap:3px;width:42px;height:13px;padding:0 3px;border-radius:4px;background:rgba(255,255,255,.07);cursor:pointer;font:800 10px/1 system-ui;opacity:.7}
+  #hotbar .tab img{width:11px;height:11px;image-rendering:pixelated}
+  #hotbar .tab.sel{background:rgba(255,211,122,.3);box-shadow:inset 0 0 0 1px #ffd37a;opacity:1}
+  #hotbar .tab.empty{opacity:.3}
+  #hotbar .tabkey{font:700 8px/1 system-ui;padding:1px 3px;align-self:center;opacity:.65}
+  /* chapter 4: the compass and the wind come back while you steer the raft; the closing shots hide the HUD */
+  body.sail4 #compass{display:block}
+  body.sail4 #windbox{display:flex}
+  body.sail4 #radio{top:66px}
+  body.cinema .hud,body.cinema #gear{visibility:hidden}
   body.ch3 .slot{width:46px;height:46px}
   body.ch3 .slot img{width:30px;height:30px}
   body.ch3 #itemname{bottom:128px}

@@ -312,6 +312,16 @@ export function setCell(x, y, z, cell) {
   if (cell) cells.set(K(x, y, z), cell); else cells.delete(K(x, y, z));
   rebuildAround(x, z);
 }
+// change many blocks at once (a building going up): each touched chunk is rebuilt only once
+export function setCells(list) {
+  const touched = new Set();
+  for (const [x, y, z, cell] of list) { if (cell) cells.set(K(x, y, z), cell); else cells.delete(K(x, y, z)); touched.add(`${x},${z}`); }
+  for (const C of CHUNKS) {
+    let hit = false;
+    for (const k of touched) { const [x, z] = k.split(",").map(Number); if (!(x < C.x0 - 1 || x > C.x0 + CH || z < C.z0 - 1 || z > C.z0 + CH)) { hit = true; break; } }
+    if (hit) { const B = new Builder(); meshCells(B, C.x0, C.x0 + CH, C.z0, C.z0 + CH); B.into(C.group); }
+  }
+}
 // reset to the untouched island (new game / load)
 export function resetCells() {
   cells.clear();

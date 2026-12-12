@@ -90,6 +90,17 @@ export const ICONS = {
   meat: icon((px, rect) => { rect(3, 5, 9, 7, "#d8646c"); rect(4, 4, 7, 1, "#e88a8a"); rect(3, 11, 9, 1, "#a8404a"); rect(11, 7, 4, 2, "#f4ecd6"); rect(14, 6, 1, 4, "#f4ecd6"); px(6, 7, "#f4d6c8"); }),
   cookedMeat: icon((px, rect) => { rect(3, 5, 9, 7, "#955a2e"); rect(4, 4, 7, 1, "#b8763e"); rect(3, 11, 9, 1, "#5e351a"); rect(11, 7, 4, 2, "#f4ecd6"); rect(14, 6, 1, 4, "#f4ecd6"); line(px, 4, 9, 10, 6, "#4a2814"); }),
   bag: icon((px, rect) => { rect(3, 6, 10, 9, PAL.cloth[1]); rect(5, 4, 6, 2, PAL.cloth[0]); rect(6, 3, 4, 1, R[1]); rect(12, 1, 1, 9, W[3]); rect(13, 1, 3, 3, "#e8484f"); }),
+  // chapter 4
+  crowbar: icon((px, rect) => { line(px, 3, 14, 11, 4, M[2], 2); line(px, 11, 4, 13, 3, M[2], 2); px(14, 4, M[3]); px(14, 5, M[3]); rect(2, 13, 3, 2, "#d9534f"); px(9, 6, M[0]); }),
+  gangway: icon((px, rect) => { for (let i = 0; i < 5; i++) rect(2 + i * 2, 3 + i * 2, 8, 2, i % 2 ? W[2] : W[1]); line(px, 1, 4, 10, 13, PAL.log[2]); line(px, 6, 2, 15, 11, PAL.log[2]); }),
+  lena: icon((px, rect) => { rect(4, 2, 8, 3, "#8a4a2a"); rect(4, 5, 8, 6, "#f2c39b"); rect(3, 4, 2, 6, "#8a4a2a"); rect(11, 4, 2, 7, "#8a4a2a"); rect(12, 9, 2, 3, "#8a4a2a"); px(6, 7, "#1a1410"); px(9, 7, "#1a1410"); rect(7, 9, 2, 1, "#b5654f"); rect(3, 12, 10, 4, "#d9534f"); }),
+  omar: icon((px, rect) => { rect(4, 2, 8, 3, "#231c18"); rect(4, 5, 8, 6, "#c98d68"); px(6, 7, "#1a1410"); px(9, 7, "#1a1410"); rect(4, 9, 8, 3, "#231c18"); rect(7, 10, 2, 1, "#8a4a3a"); rect(3, 12, 10, 4, "#3f9a6a"); }),
+  vos: icon((px, rect) => { rect(3, 1, 10, 3, "#ffffff"); rect(3, 4, 10, 1, "#1a1a1e"); rect(7, 2, 2, 1, "#f2c94c"); rect(4, 5, 8, 6, "#e2a982"); px(6, 7, "#1a1410"); px(9, 7, "#1a1410"); rect(4, 9, 8, 3, "#d6d6d0"); rect(3, 12, 10, 4, "#2b3f66"); px(8, 13, "#f2c94c"); px(8, 15, "#f2c94c"); }),
+  hut: icon((px, rect) => { for (let i = 0; i < 6; i++) rect(2 + i, 7 - i, 12 - i * 2, 1, i % 2 ? "#d8bf62" : "#c4a64e"); rect(3, 8, 10, 7, W[2]); rect(3, 8, 10, 1, W[1]); rect(7, 10, 3, 5, "#4a3020"); rect(4, 10, 2, 2, "#ffe9a0"); }),
+  dock: icon((px, rect) => { rect(0, 11, 16, 5, "#3aa0d0"); rect(0, 12, 16, 1, "#58c2e6"); rect(1, 7, 14, 3, W[1]); rect(1, 7, 14, 1, W[0]); for (const x of [2, 7, 12]) rect(x, 10, 2, 5, PAL.log[2]); }),
+  villageFire: icon((px, rect) => { rect(0, 13, 4, 2, PAL.log[1]); rect(12, 13, 4, 2, PAL.log[1]); rect(4, 13, 8, 2, PAL.stone[1]); rect(6, 6, 4, 7, "#ff9a3a"); rect(7, 2, 2, 5, "#ffd35a"); rect(5, 9, 1, 3, "#ff6a2a"); rect(10, 8, 1, 4, "#ff6a2a"); }),
+  ship: icon((px, rect) => { rect(0, 12, 16, 4, "#3aa0d0"); rect(2, 9, 13, 3, "#8a2a24"); rect(2, 9, 13, 1, "#22262a"); rect(9, 5, 4, 4, "#e9ecee"); rect(5, 4, 2, 5, "#f2c94c"); rect(4, 0, 3, 3, "#8a8f94"); rect(3, 6, 2, 3, "#2e6fa8"); }),
+  stay: icon((px, rect) => { rect(0, 13, 16, 3, "#f3d99a"); line(px, 4, 13, 6, 3, PAL.log[1], 2); rect(2, 2, 8, 2, PAL.palm[1]); rect(1, 4, 3, 1, PAL.palm[2]); rect(8, 4, 3, 1, PAL.palm[2]); rect(9, 8, 6, 5, W[2]); for (let i = 0; i < 3; i++) rect(9 + i, 7 - i, 6 - i * 2, 1, "#d8bf62"); rect(11, 10, 2, 3, "#4a3020"); }),
   survivor: icon((px, rect) => { rect(6, 2, 4, 4, "#f2c39b"); rect(5, 6, 6, 6, "#e8484f"); rect(6, 12, 2, 3, "#3a4a59"); rect(9, 12, 2, 3, "#3a4a59"); rect(3, 6, 2, 4, "#e8484f"); rect(11, 3, 2, 4, "#e8484f"); }),
 };
 export const iconURL = (k) => ICONS[k].toDataURL();

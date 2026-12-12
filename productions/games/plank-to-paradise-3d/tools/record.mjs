@@ -1,15 +1,15 @@
 // Records a ~30 s clip frame by frame (?debug&manual: the page advances exactly 1/FPS per frame, so the clip is smooth
 // even on a software GPU), then muxes the ocean music under it.
 // Serve build/ first: python3 -m http.server 8766 --directory build.
-// Usage: node tools/record.mjs [out.mp4]   (chapter 1)   |   node tools/record.mjs ch2 [out.mp4]   (chapter 2)   |   node tools/record.mjs ch3 [out.mp4]
+// Usage: node tools/record.mjs [out.mp4]   (chapter 1)   |   node tools/record.mjs ch2|ch3|ch4 [out.mp4]
 import { chromium } from "./pw.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const CH2 = process.argv[2] === "ch2", CH3 = process.argv[2] === "ch3";
-const out = (CH2 || CH3 ? process.argv[3] : process.argv[2]) ?? path.join(here, CH3 ? "../store/preview_ch3_1280x720.mp4" : CH2 ? "../store/preview_ch2_1280x720.mp4" : "../store/preview_ch1_1280x720.mp4");
+const CH2 = process.argv[2] === "ch2", CH3 = process.argv[2] === "ch3", CH4 = process.argv[2] === "ch4";
+const out = (CH2 || CH3 || CH4 ? process.argv[3] : process.argv[2]) ?? path.join(here, CH4 ? "../store/preview_ch4_1280x720.mp4" : CH3 ? "../store/preview_ch3_1280x720.mp4" : CH2 ? "../store/preview_ch2_1280x720.mp4" : "../store/preview_ch1_1280x720.mp4");
 const FPS = 24, DUR = 30;
 const dir = mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "p3d-rec-"));
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -21,7 +21,7 @@ await p.goto("http://localhost:8766/index.html?debug&manual");
 await p.waitForFunction(() => window.__p3d);
 
 // The director runs inside the page: scenes, each with a setup and a camera path; actions fire once at their time.
-if (!CH2 && !CH3) await p.evaluate(() => {
+if (!CH2 && !CH3 && !CH4) await p.evaluate(() => {
   const a = window.__p3d;
   const ease = (x) => x * x * (3 - 2 * x);
   const lerp = (u, v, k) => u + (v - u) * Math.min(1, Math.max(0, k));
@@ -236,6 +236,69 @@ if (CH3) await p.evaluate(() => {
     once("s5", () => { a.quiet(); a.hints(false); a.select("hook"); a.setPhase(3.64); a.addLandObj("antenna", a.SUMMIT.x, a.SUMMIT.z); a.ch3.revealed = true; stand(a.SUMMIT.x + 7, a.SUMMIT.z + 2.5); });
     const k = (t - 24.5) / 5.5;
     a.look(lerp(yawTo(a.SUMMIT.x, a.SUMMIT.z) + 0.1, yawTo(-190, -45) - 0.1, ease(k)), lerp(0.25, 0.08, ease(k)));
+  };
+});
+
+
+// chapter 4: sail out, free Lena, drive the shark off the captain's rock, the village goes up, the fire at night, the last look back
+if (CH4) await p.evaluate(() => {
+  const a = window.__p3d;
+  const ease = (x) => x * x * (3 - 2 * x);
+  const lerp = (u, v, k) => u + (v - u) * Math.min(1, Math.max(0, k));
+  const done = new Set();
+  const once = (id, fn) => { if (!done.has(id)) { done.add(id); fn(); } };
+  const lookAt = (x, y, z) => { const e = a.P.pos.y + 1.62; a.look(Math.atan2(-(x - a.P.pos.x), -(z - a.P.pos.z)), Math.atan2(y - e, Math.hypot(x - a.P.pos.x, z - a.P.pos.z))); };
+  const fresh = (ph) => { a.ch4Game(false); a.forceLock(true); a.quiet(); a.G.rain.next = 1e9; a.rain(false); a.shark.biteT = 1e9; a.setPhase(ph); a.give({ crowbar: 1, gangway: 1 });
+    for (const b of a.boars) { b.x = 40; b.z = 40; b.home = { x: 40, z: 40 }; } for (const c of a.crabs) { c.x = 30; c.z = 30; c.dead = true; c.respawnAt = 1e9; c.mesh.visible = false; } };
+  const still = () => Object.assign(a.ch4.sail, { levelT: 0, level: 0, v: 0, omega: 0 });
+  let base = 0;
+  window.__rec = (t) => {
+    // 0-6 s: at the rudder, the sail full, the raft running for Lena's islet and its smoke
+    if (t < 6) {
+      once("s0", () => { fresh(5.22); a.hints(true); a.moveRaft(78, -97, -0.67); a.steer4(true); Object.assign(a.ch4.sail, { levelT: 1, level: 1, v: 3.6 }); a.quiet(); });
+      if (t < 0.1) base = a.P.yaw;
+      a.look(base + Math.sin(t * 0.5) * 0.12, lerp(0.02, -0.06, t / 6));
+      return;
+    }
+    // 6-11 s: on her islet: the crowbar lifts the panel, Lena gets up and walks to the beached raft
+    if (t < 11) {
+      const L = a.islet("lena");
+      once("s1", () => { a.steer4(false); still(); a.quiet(); a.moveRaft(L.x - 7.5, L.z + 8.4, -0.67); a.select("crowbar"); a.hideItemName(); const x = L.person.x + 3.2, z = L.person.z + 1.4; a.P.pos.set(x, a.isletTop(x, z) + 0.02, z); a.P.vel.set(0, 0, 0); });
+      const p = a.npcPose("lena");
+      if (t < 7.2) lookAt(L.person.x - 0.1, 0.7, L.person.z); else lookAt(p.x, p.y + 1.1, p.z);
+      if (t > 6.8) once("pry", () => a.use());
+      return;
+    }
+    // 11-16.5 s: the captain's rock; the shark circles; a spear thrust from the raft, then the gangway, and he walks across
+    if (t < 16.5) {
+      const R = a.ROCK_C;
+      once("s2", () => { a.quiet(); still(); a.moveRaft(R.x, R.z + 6.5, 0); a.setSurv("lena", "raft"); /* Lena rides along */ a.select("spear"); a.hideItemName(); const p = a.raftScene(0.3, -0.9); a.P.pos.set(p.x, a.raft4().y + 0.37, p.z); a.P.vel.set(0, 0, 0); a.sharkTo(R.x + 5, R.z + 3, "circle"); });
+      const P = a.P.pos;
+      if (t < 12.3) { const h = a.shark.head(); lookAt(lerp(R.x, h.x, (t - 11) / 1.3), lerp(2, -0.4, (t - 11) / 1.3), lerp(R.z, h.z, (t - 11) / 1.3)); }
+      if (t > 12.3 && t < 13.6) { once("near", () => { a.sharkTo(P.x + 0.4, P.z - 2.2, "circle"); a.shark.heading = Math.PI / 2; }); lookAt(P.x + 0.4, -0.6, P.z - 2.2); }
+      if (t > 12.5) once("stab", () => a.use());
+      if (t > 13.6) { once("gw", () => { a.select("gangway"); a.hideItemName(); }); const p = a.npcPose("vos"); lookAt(lerp(R.x, p.x, (t - 13.6) * 2), lerp(1.6, p.y + 1.2, (t - 13.6) * 2), lerp(R.z, p.z, (t - 13.6) * 2)); }
+      if (t > 13.8) once("lay", () => { lookAt(R.x, 1.4, R.z); a.use(); });
+      return;
+    }
+    // 16.5-22 s: the village goes up: Captain Vos hammers, Omar's hut rises block by block; Omar fishes off the dock
+    if (t < 22) {
+      once("s3", () => { fresh(5.32); a.hints(false); ["lena", "omar", "vos"].forEach((id, i) => a.setSurv(id, "home", -5 + i, 13)); a.give({ plank: 60, thatch: 30, stone: 30, rope: 8 });
+        for (const id of ["hut_lena", "hut_vos", "chest", "dock", "fire"]) a.startBuild(id); a.finishBuilds(); a.startBuild("hut_omar"); a.ch4.builds.hut_omar.t = 18;
+        a.NPC.vos.x = 9.5; a.NPC.vos.z = 9.5; a.NPC.omar.x = 2.5; a.NPC.omar.z = 21; a.NPC.lena.x = -11; a.NPC.lena.z = 10.4; a.select("axe"); a.hideItemName();
+        a.P.pos.set(3.2, 0.52, 20.5); a.quiet(); });
+      const k = ease((t - 16.5) / 5.5);
+      lookAt(lerp(7.5, -3, k), lerp(2.4, 1.6, k), lerp(7.5, 8, k));
+      return;
+    }
+    // 22-26.5 s: night at the village fire; they talk
+    if (t < 26.5) {
+      once("s4", () => { a.setPhase(5.79); a.finishBuilds(); a.quiet(); a.select("hook"); a.hideItemName(); const by = a.topAt(-4, 11); a.P.pos.set(-4, by + 0.02, 11.25); a.P.vel.set(0, 0, 0); a.G.goals.fire = false; });
+      lookAt(lerp(-5, -3, (t - 22) / 4.5), 1.7, 8.6);
+      return;
+    }
+    // 26.5-30 s: the signal fire was lit; from the ship's deck, a last look back at the island
+    once("s5", () => { a.quiet(); a.setPhase(5.4); a.startEnding("signal"); a.endingT(4.2); });
   };
 });
 

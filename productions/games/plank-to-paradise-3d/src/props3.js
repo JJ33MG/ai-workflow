@@ -153,13 +153,14 @@ export function setCrop(g, kind, stage, wet) {
 }
 export function makeAntenna() { // a tall pole with crossbars, a wire to the radio box and a blinking light
   const g = new THREE.Group();
-  box(B(0.16, 6.2, 0.16), M.log, 0, 3.1, 0, g);
+  box(B(0.24, 6.2, 0.24), M.log, 0, 3.1, 0, g); // a thick mast: it has to be seen from the beach
+  for (let i = 0; i < 3; i++) box(B(0.27, 0.3, 0.27), flat(i % 2 ? 0xffffff : 0xd9443c), 0, 4.75 + i * 0.3, 0, g); // red and white bands
   for (const [y, w] of [[4.6, 1.5], [5.3, 1.1], [5.9, 0.7]]) box(B(w, 0.06, 0.06), M.metal, 0, y, 0, g);
   for (const s of [-1, 1]) box(B(0.04, 0.04, 2.6), M.rope, 0, 2.3, s * 0.8, g, s * 0.38, 0, 0); // guy ropes
   box(B(0.5, 0.36, 0.3), M.metal, 0.3, 0.18, 0.15, g); box(B(0.2, 0.1, 0.02), flat(0xffd37a, { emissive: 0x806020 }), 0.3, 0.24, 0.31, g); // radio box
   box(B(0.03, 0.03, 0.03), M.metal, 0.08, 6.25, 0, g);
-  const light = box(B(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: 0xff3a3a }), 0, 6.3, 0, g); light.castShadow = false;
-  for (let i = 0; i < 3; i++) box(B(0.06, 0.25, 0.06), M.metal, 0.08, 6.4 + i * 0.25, 0, g); // whip
+  const light = box(B(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xff3a3a }), 0, 6.35, 0, g); light.castShadow = false;
+  for (let i = 0; i < 3; i++) box(B(0.06, 0.25, 0.06), M.metal, 0.08, 6.55 + i * 0.25, 0, g); // whip
   g.userData.light = light;
   return g;
 }

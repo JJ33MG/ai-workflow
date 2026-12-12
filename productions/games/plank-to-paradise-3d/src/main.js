@@ -1,9 +1,11 @@
-// Plank to Paradise — chapter 1 "On the raft", chapter 2 "Sailing" and chapter 3 "The island" (first person, blocky voxel style).
+// Plank to Paradise — chapter 1 "On the raft", chapter 2 "Sailing", chapter 3 "The island" and chapter 4 "Paradise"
+// (first person, blocky voxel style).
 // Story: the plane went down, you wake on one plank, a radio speaks of survivors. Chapter 1: survive two days on a
 // growing raft with a shark circling, hunger and thirst, then a crate with a sail and a map fragment ends the chapter.
 // Chapter 2: build a sail and a rudder, steer across the sea (wreckage, a sandbank, a dog or cat on a door, a storm)
 // until the raft touches the island's beach. Chapter 3: live on the island — gather, craft, build a camp, farm,
-// hunt, and raise an antenna on the hill so the radio finds the other survivors.
+// hunt, and raise an antenna on the hill so the radio finds the other survivors. Chapter 4: sail out to the three
+// survivors' islets, rescue them, build a village together, and make the final choice when a ship comes.
 // The raft is the frame of reference: raft blocks, objects, the player on the raft, the shark and the fish use
 // raft-local coordinates. `F` (frame) says where the raft is in the world; world things are drawn through it.
 import * as THREE from "three";
@@ -14,9 +16,12 @@ import { Shark } from "./shark.js";
 import { makeFish, makeSpear, makeKnife, makeCup, makeBottle, makeScrap, makeCampfire, animateCampfire, makeCatcher, setCatcherLevel, makeChest, makeTail,
   makeSail, setSailShape, makeRudder, makeDoor, makePet, animatePet, makeSandbank, sandbankTop, COCONUT_SPOTS, makeWing, makeWreckCrate, makeCoconut, makeNails, makeRod, makeClothRoll } from "./props.js";
 import { makeIsland, ISLE_HALF, islandLandAt, groundTop, landMats, cellAt, topAt, floorAt, setCell, MAXY, resetCells, rebuildProps, cellEdits, applyEdits,
-  PROPS, PROP_INFO, POOL, LAGOON, SUMMIT, CAMP, LANDING, CLIFF, bedTop, animateWater } from "./island.js";
+  PROPS, PROP_INFO, POOL, LAGOON, SUMMIT, CAMP, LANDING, CLIFF, bedTop, animateWater, setCells } from "./island.js";
 import { makeAxe, makePickaxe, makeBow, setBowDraw, makeArrow, makeTorch, animateTorch, makeWorkbench, makeBed, makePlanter, setCrop, makeAntenna, makeBag,
-  makeBlockItem, makeBanana, makePotato, makeMeat, makeSeed, makeCrab, animateCrab, makeBoar, animateBoar, makeGull, animateGull, makeIslet } from "./props3.js";
+  makeBlockItem, makeBanana, makePotato, makeMeat, makeSeed, makeCrab, animateCrab, makeBoar, animateBoar, makeGull, animateGull } from "./props3.js";
+import { makePerson, animatePerson, makeIsletLand, makeCrowbar, makeGangwayItem, makeGangway, makeShip, glowSprite } from "./props4.js";
+import { ISLETS, isletTop, isletBed, isletNear, ROCK_TOP } from "./islets.js";
+import { FIRE as VFIRE, BENCHES, CHEST_SPOT, HUTS, DOCK, BUILDS, BUILD_COST, buildSpot, hutOps, dockOps, benchOps } from "./village.js";
 import { drawMap, drawIslandMap } from "./map.js";
 import { iconURL, ICONS } from "./icons.js";
 import { tr, raw, fillKeys, getLang, setLang, applyStatic } from "./i18n.js";
@@ -25,10 +30,11 @@ const params = new URLSearchParams(location.search);
 const DEBUG = params.has("debug");
 const MANUAL = params.has("manual");
 const CH2_START = params.get("chapter") === "2";
-const CH3_START = params.get("chapter") === "3"; // a prepared chapter 3; // start a prepared chapter 2 (tests, screenshots, a quick look) // recordings: the page only advances when told to (fixed frame rate)
+const CH3_START = params.get("chapter") === "3"; // a prepared chapter 3 (tests, screenshots, a quick look)
+const CH4_START = params.get("chapter") === "4"; // a prepared chapter 4
 const SAVE_KEY = DEBUG ? "ptp3d.save.debug" : "ptp3d.save.v2";
 const LEGACY_KEY = "ptp3d.save.v1"; // chapter-1 saves (format version 1) are migrated on load
-const SAVE_V = 3;
+const SAVE_V = 4;
 
 // ---------- tuning ----------
 const DAY = 360;              // seconds per in-game day
@@ -86,7 +92,7 @@ const _white = new THREE.Color(0xffffff);
 const INV0 = { hook: 1, plank: 0, leaf: 0, rope: 0, scrap: 0, spear: 0, knife: 0, campfire: 0, catcher: 0, chest: 0, fish: 0, cooked: 0, cup: 0, cupWater: 0, bottle: 0,
   sail: 0, rudder: 0, nails: 0, coconut: 0, cloth: 0,
   axe: 0, pickaxe: 0, bow: 0, arrow: 0, torch: 0, stone: 0, sand: 0, thatch: 0, clay: 0, workbench: 0, bed: 0, planter: 0, antenna: 0,
-  seedCoco: 0, seedBanana: 0, seedPotato: 0, banana: 0, potato: 0, bakedPotato: 0, meat: 0, cookedMeat: 0 };
+  seedCoco: 0, seedBanana: 0, seedPotato: 0, banana: 0, potato: 0, bakedPotato: 0, meat: 0, cookedMeat: 0, crowbar: 0, gangway: 0 };
 function freshCh2() {
   return {
     frame: { x: 0, z: 0, h: 0 }, v: 0, omega: 0, level: 0, sailT: 0, dist: 0, trail: [], started: G.time,
@@ -99,9 +105,9 @@ function freshState() {
     v: SAVE_V, chapter: 1,
     time: 0, stats: { hp: 100, food: 85, water: 78 }, inv: { ...INV0 },
     flags: {}, goals: { raft: false, spear: false, scared: false, cooked: false, survive: false, sail: false, rudder: false, pet: false, storm: false, island: false,
-      shelter: false, water: false, bow: false, crop: false, antenna: false },
+      shelter: false, water: false, bow: false, crop: false, antenna: false, lena: false, omar: false, vos: false, village: false, fire: false },
     count: { fish: 0, scared: 0, deaths: 0, cooked: 0, caught: 0, crafted: 0, barks: 0 },
-    rain: { k: 0, until: -1, next: 105 }, ch2: null, ch3: null,
+    rain: { k: 0, until: -1, next: 105 }, ch2: null, ch3: null, ch4: null,
   };
 }
 let G = freshState();
@@ -312,18 +318,38 @@ function heldModel(id) {
     case "potato": case "bakedPotato": g = makePotato(id === "bakedPotato"); g.position.set(0, 0.07, -0.05); break;
     case "meat": case "cookedMeat": g = makeMeat(id === "cookedMeat"); g.position.set(0, 0.07, -0.05); g.rotation.y = 0.6; break;
     case "seedCoco": case "seedBanana": case "seedPotato": g = makeSeed(id); g.position.set(0, 0.07, -0.05); break;
+    case "crowbar": g = makeCrowbar(); g.position.set(0, 0.04, -0.02); g.rotation.set(0.45, 0, 0); g.scale.setScalar(0.7); break;
+    case "gangway": g = makeGangwayItem(); g.position.set(0, 0.05, -0.06); g.rotation.set(0.3, 0.5, 0); g.scale.setScalar(0.9); break;
     default: g = new THREE.Group();
   }
   return (heldModels[id] = g);
 }
 
 // ---------- items, hotbar ----------
-const HOTBAR = ["hook", "spear", "knife", "axe", "pickaxe", "bow", "torch", "plank", "stone", "sand", "thatch", "campfire", "workbench", "chest", "bed", "planter", "catcher", "antenna",
-  "sail", "rudder", "nails", "seedCoco", "seedBanana", "seedPotato", "fish", "cooked", "meat", "cookedMeat", "potato", "bakedPotato", "banana", "coconut", "cup", "cupWater", "bottle"];
+// The hotbar is grouped: tools, things to build, food and other items. Up to FLAT_MAX items it is one plain row; with
+// more, it shows category tabs and only the current category (Q/E still walk through everything, Tab switches).
+const CATS = [
+  ["hook", "spear", "knife", "axe", "pickaxe", "bow", "torch", "crowbar"],
+  ["plank", "stone", "sand", "thatch", "campfire", "workbench", "chest", "bed", "planter", "catcher", "antenna", "sail", "rudder", "nails", "gangway"],
+  ["seedCoco", "seedBanana", "seedPotato", "fish", "cooked", "meat", "cookedMeat", "potato", "bakedPotato", "banana", "coconut", "cup", "cupWater", "bottle"],
+];
+const CAT_ICON = ["axe", "plank", "banana"], FLAT_MAX = 10;
+const HOTBAR = CATS.flat();
+const CAT_OF = Object.fromEntries(CATS.flatMap((c, i) => c.map((k) => [k, i])));
 const MATERIALS = ["leaf", "rope", "scrap", "cloth", "clay", "arrow"];
-const mats = () => (G.chapter === 3 ? MATERIALS : G.chapter === 2 ? MATERIALS.slice(0, 4) : MATERIALS.slice(0, 3));
+const mats = () => (G.chapter >= 3 ? MATERIALS : G.chapter === 2 ? MATERIALS.slice(0, 4) : MATERIALS.slice(0, 3));
 let sel = "hook";
 const owned = () => HOTBAR.filter((k) => k === "hook" || inv[k] > 0);
+const tabbed = () => owned().length > FLAT_MAX;
+const shownSlots = () => (tabbed() ? owned().filter((k) => CAT_OF[k] === CAT_OF[sel]) : owned());
+const lastInCat = {};
+function nextCat(d = 1) { // Tab: the next category that has something in it
+  const o = owned();
+  for (let i = 1; i <= 3; i++) {
+    const c = (((CAT_OF[sel] + d * i) % 3) + 3) % 3, list = o.filter((k) => CAT_OF[k] === c);
+    if (list.length) { selectItem(list.includes(lastInCat[c]) ? lastInCat[c] : list[0]); toast(tr("cat" + c), 1.1); return; }
+  }
+}
 const name = (k) => tr("it_" + (k === "hook" && G.flags.rod ? "rod" : k));
 
 const rod = makeRod(); rod.rotation.x = 0.55; rod.position.set(0, 0.02, 0);
@@ -1195,7 +1221,7 @@ function updateMsg(dt) {
   const box = $("radio");
   if (!msg && msgQ.length) {
     msg = { ...msgQ.shift(), t: 0 };
-    box.replaceChildren(img(msg.kind === "radio" ? "radio" : "diary"), el("span", "txt", ""));
+    box.replaceChildren(img(msg.kind === "radio" ? "radio" : ICONS[msg.kind] ? msg.kind : "diary"), el("span", "txt", ""));
     box.classList.toggle("isradio", msg.kind === "radio");
     box.classList.add("show");
     if (msg.kind === "radio") sfx.radio(); else sfx.pop();
@@ -1215,9 +1241,24 @@ const hotbar = $("hotbar"), bag = $("bag");
 function renderHotbar() {
   ensureSel();
   hotbar.replaceChildren();
-  owned().forEach((it, i) => {
+  lastInCat[CAT_OF[sel]] = sel;
+  const tabs = tabbed();
+  hotbar.classList.toggle("tabbed", tabs);
+  if (tabs) {
+    const o = owned(), box = el("div", "tabs");
+    CAT_ICON.forEach((ic, c) => {
+      const n = o.filter((k) => CAT_OF[k] === c).length;
+      const b = el("div", "tab" + (c === CAT_OF[sel] ? " sel" : "") + (n ? "" : " empty")); b.title = tr("cat" + c);
+      b.append(img(ic), el("span", "", String(n)));
+      b.addEventListener("click", () => { const list = o.filter((k) => CAT_OF[k] === c); if (list.length) selectItem(list.includes(lastInCat[c]) ? lastInCat[c] : list[0]); });
+      box.appendChild(b);
+    });
+    box.appendChild(el("kbd", "tabkey", "Tab"));
+    hotbar.appendChild(box);
+  }
+  shownSlots().forEach((it, i) => {
     const s = el("div", "slot" + (it === sel ? " sel" : ""));
-    s.append(img(it), el("span", "count", it === "hook" ? "" : String(inv[it])), el("span", "key", String(i + 1)));
+    s.append(img(it), el("span", "count", it === "hook" ? "" : String(inv[it])), el("span", "key", i < 9 ? String(i + 1) : ""));
     s.addEventListener("click", () => selectItem(it));
     hotbar.appendChild(s);
   });
@@ -1264,11 +1305,13 @@ function renderStats() {
 // goals + tip line
 const GOALS = ["survive", "raft", "spear", "scared", "cooked"];
 const GOALS2 = ["sail", "rudder", "pet", "storm", "island"];
-const goalList = () => (G.chapter === 3 ? GOALS3 : G.chapter === 2 ? GOALS2 : GOALS);
+const goalList = () => (G.chapter === 4 ? GOALS4 : G.chapter === 3 ? GOALS3 : G.chapter === 2 ? GOALS2 : GOALS);
+const goalKey = (k) => (G.chapter === 4 ? "g4_" : G.chapter === 3 ? "g3_" : "g_") + k + "_s";
 function goalText(g) {
   if (g === "survive") return tr("gSurvive", { d: Math.min(2, dayNum()) });
   if (g === "raft") return tr("gRaft", { n: Math.min(9, cells.size) });
   if (g === "pet") return tr("g_pet", { x: petName() });
+  if (G.chapter === 4) return goalText4(g);
   if (G.chapter === 3) return goalText3(g);
   if (g === "island") return G.goals.island || !G.ch2 ? tr("g_island") : tr("g_islandD", { d: Math.round(Math.max(0, islandDist() - 25) / 10) * 10 });
   return tr("g_" + g);
@@ -1276,13 +1319,14 @@ function goalText(g) {
 function renderGoals() {
   const ul = $("goal");
   ul.replaceChildren();
-  $("goalhead").textContent = G.chapter === 3 ? tr("goalsCh3") : G.chapter === 2 ? tr("goalsCh2") : G.flags.radio ? tr("goalsCh1") : tr("goalsStart");
+  $("goalhead").textContent = G.chapter === 4 ? tr("goalsCh4") : G.chapter === 3 ? tr("goalsCh3") : G.chapter === 2 ? tr("goalsCh2") : G.flags.radio ? tr("goalsCh1") : tr("goalsStart");
   if (!G.flags.radio) {
     const li = el("li", "", tr("gCrate")); ul.appendChild(li);
   } else for (const g of goalList()) { const li = el("li", G.goals[g] ? "done" : "", goalText(g)); ul.appendChild(li); }
-  fillKeys($("keys"), raw(G.chapter === 3 ? "keysHud3" : G.chapter === 2 ? "keysHud2" : "keysHud"));
+  fillKeys($("keys"), raw(G.chapter === 4 ? "keysHud4" : G.chapter === 3 ? "keysHud3" : G.chapter === 2 ? "keysHud2" : "keysHud"));
   document.body.classList.toggle("ch2", G.chapter === 2);
-  document.body.classList.toggle("ch3", G.chapter === 3);
+  document.body.classList.toggle("ch3", G.chapter >= 3);
+  document.body.classList.toggle("ch4", G.chapter === 4);
   lastTip = null; updateTip();
 }
 let lastTip = null;
@@ -1311,6 +1355,7 @@ function tipText2() {
 }
 function tipText() {
   const f = G.flags, s = G.stats;
+  if (G.chapter === 4 && G.ch4) return tipText4();
   if (G.chapter === 3 && G.ch3) return tipText3();
   if (G.chapter === 2 && G.ch2) return tipText2();
   if (!f.radio) return raw("tipCrate");
@@ -1331,14 +1376,14 @@ function tipText() {
 const objsOf = (type) => [...objs.values()].filter((o) => o.type === type);
 function goalDone(k) {
   if (G.goals[k]) return;
-  G.goals[k] = true; sfx.goal(); toast(tr("goalDone", { g: tr((G.chapter === 3 ? "g3_" : "g_") + k + "_s") }), 2.4); renderGoals();
+  G.goals[k] = true; sfx.goal(); toast(tr("goalDone", { g: tr(goalKey(k)) }), 2.4); renderGoals();
 }
 function checkGoals() {
   const g = G.goals;
   const before = { ...g };
   if (cells.size >= 9 && has3x3()) g.raft = true;
   if (phaseAbs() >= SURVIVE_PHASE) g.survive = true;
-  for (const k of goalList()) if (g[k] && !before[k]) { sfx.goal(); toast(tr("goalDone", { g: tr((G.chapter === 3 ? "g3_" : "g_") + k + "_s") }), 2.4); }
+  for (const k of goalList()) if (g[k] && !before[k]) { sfx.goal(); toast(tr("goalDone", { g: tr(goalKey(k)) }), 2.4); }
   renderGoals();
 }
 
@@ -1364,9 +1409,13 @@ const RECIPES = [
   { id: "bow", gives: { bow: 1 }, cost: { plank: 2, rope: 2 }, ch: 3, bench: true },
   { id: "arrow", gives: { arrow: 4 }, cost: { plank: 1, stone: 1, leaf: 1 }, ch: 3, bench: true },
   { id: "antenna", gives: { antenna: 1 }, cost: { scrap: 4, rope: 3, plank: 4 }, ch: 3, bench: true, one: true },
+  // chapter 4
+  { id: "crowbar", gives: { crowbar: 1 }, cost: { scrap: 2, plank: 1 }, ch: 4, bench: true },
+  { id: "gangway", gives: { gangway: 1 }, cost: { plank: 6, rope: 2 }, ch: 4, bench: true },
 ];
 const ORDER3 = ["rope", "knife", "spear", "axe", "workbench", "thatch", "campfire", "torch", "bed", "chest", "cup", "catcher", "pickaxe", "planter", "bow", "arrow", "antenna"];
-const recipes = () => (G.chapter === 3 ? ORDER3.map((id) => RECIPES.find((r) => r.id === id)) : RECIPES.filter((r) => !r.ch || r.ch === G.chapter || (r.ch === 2 && G.chapter === 2)));
+const ORDER4 = ["crowbar", "gangway", ...ORDER3];
+const recipes = () => (G.chapter >= 3 ? (G.chapter === 4 ? ORDER4 : ORDER3).map((id) => RECIPES.find((r) => r.id === id)) : RECIPES.filter((r) => !r.ch || r.ch === G.chapter || (r.ch === 2 && G.chapter === 2)));
 const haveOne = (id) => (inv[id] || 0) > 0 || !!objOf(id) || landObjsOf(id).length > 0;
 const canCraft = (r) => Object.entries(r.cost).every(([k, n]) => (inv[k] || 0) >= n) && (!r.needs || inv[r.needs] > 0 || (r.needs === "knife" && inv.spear > 0)) && !(r.one && haveOne(r.id)) && (!r.bench || (isCh3() && nearBench()));
 function craft(id) {
@@ -1379,8 +1428,10 @@ function craft(id) {
   if (id === "spear") G.goals.spear = true;
   if (id === "sail") goalDone("sail");
   if (id === "rudder") goalDone("rudder");
-  if (id === "bow" && isCh3()) { goalDone("bow"); say("diary", "dBow"); checkCh3End(); }
-  if (!G.flags["made_" + id]) { G.flags["made_" + id] = true; if (["spear", "campfire", "catcher", "chest", "sail", "rudder", "axe", "pickaxe", "bow", "workbench", "bed", "planter", "antenna", "torch"].includes(id)) selectItem(id); }
+  if (id === "bow" && G.chapter === 3 && isCh3()) { goalDone("bow"); say("diary", "dBow"); checkCh3End(); }
+  if (id === "crowbar" && !G.flags.crowbarTip) { G.flags.crowbarTip = true; say("diary", "dCrowbar"); }
+  if (id === "gangway" && !G.flags.gangwayTip) { G.flags.gangwayTip = true; say("diary", "dGangway"); }
+  if (!G.flags["made_" + id]) { G.flags["made_" + id] = true; if (["spear", "campfire", "catcher", "chest", "sail", "rudder", "axe", "pickaxe", "bow", "workbench", "bed", "planter", "antenna", "torch", "crowbar", "gangway"].includes(id)) selectItem(id); }
   checkGoals(); renderPanel(); saveSoon();
   return true;
 }
@@ -1403,6 +1454,7 @@ function chestRows() {
 function renderPanel() {
   if (!ui.panel) return;
   const p = $("panel"), list = el("div", "rows");
+  if (ui.panel === "village") { renderVillagePanel(p, list); return; }
   if (ui.panel === "craft") {
     const RS = recipes();
     ui.row = Math.max(0, Math.min(RS.length - 1, ui.row));
@@ -1436,7 +1488,7 @@ function renderPanel() {
       list.appendChild(row);
     });
     const foot = el("div", "foot"); fillKeys(foot, raw("chestKeys"));
-    p.replaceChildren(el("h2", "", tr("chestTitle")), list, foot);
+    p.replaceChildren(el("h2", "", tr(ui.chest.data.shared ? "chestVillage" : "chestTitle")), list, foot);
   }
 }
 function chestMove(k, dir) {
@@ -1458,7 +1510,8 @@ function chestAll(dir) {
 function panelKey(code) {
   const up = code === "KeyW" || code === "ArrowUp", down = code === "KeyS" || code === "ArrowDown";
   if (up) ui.row--; if (down) ui.row++;
-  if (code === "KeyC" || code === "KeyR" || code === "Tab") { closePanel(); return; }
+  if (code === "KeyC" || code === "KeyR" || code === "Tab" || code === "KeyV") { closePanel(); return; }
+  if (ui.panel === "village") { villageKey(code); renderPanel(); return; }
   if (ui.panel === "craft") {
     const RS = recipes();
     if (code === "Enter" || code === "Space" || code === "KeyF") craft(RS[Math.max(0, Math.min(RS.length - 1, ui.row))].id);
@@ -1534,8 +1587,8 @@ document.addEventListener("mousemove", (e) => {
 renderer.domElement.addEventListener("mousedown", (e) => {
   if (!locked) return;
   if (ui.panel) {
-    if (e.button === 0) panelKey(ui.panel === "craft" ? "Enter" : "KeyD");
-    if (e.button === 2) { if (ui.panel === "craft") closePanel(); else panelKey("KeyA"); }
+    if (e.button === 0) panelKey(ui.panel === "chest" ? "KeyD" : "Enter");
+    if (e.button === 2) { if (ui.panel !== "chest") closePanel(); else panelKey("KeyA"); }
     return;
   }
   if (e.button === 0) { btn.l = true; primaryDown(); }
@@ -1552,11 +1605,13 @@ document.addEventListener("keydown", (e) => {
   if (!locked) return;
   if (ui.panel) { if (!e.repeat || /Arrow|Key[WS]/.test(e.code)) panelKey(e.code); return; }
   keys.add(e.code);
-  if (/^Digit[1-9]$/.test(e.code) && Number(e.code.slice(5)) <= owned().length) selectIndex(Number(e.code.slice(5)) - 1);
+  if (/^Digit[1-9]$/.test(e.code)) { const list = shownSlots(), n = Number(e.code.slice(5)); if (n <= list.length) selectItem(list[n - 1]); }
+  if (e.code === "Tab" && !e.repeat && tabbed()) nextCat(e.shiftKey ? -1 : 1);
+  if (e.code === "KeyV" && !e.repeat && isCh4() && !dead) openPanel("village");
   // Q/E (AZERTY: A/E, same physical keys) walk the hotbar left/right without a mouse wheel.
   if (e.code === "KeyQ" && !e.repeat) selectIndex(selIndex() - 1);
   if (e.code === "KeyE" && !e.repeat) selectIndex(selIndex() + 1);
-  if (e.code === "KeyC" && !e.repeat && !dead) openPanel("craft");
+  if (e.code === "KeyC" && !e.repeat && !dead && !P_steer4 && !ending4) openPanel("craft");
   if (e.code === "KeyM" && !e.repeat) toggleMap();
   if (e.code === "KeyF" && !e.repeat) { btn.l = true; primaryDown(); }
   if (e.code === "KeyR" && !e.repeat) { btn.r = true; secondaryDown(); }
@@ -1598,7 +1653,8 @@ function objAction(o, it) { // what a click does on this object with this item: 
     return { label: raw("actCatcherEmpty", { p: Math.floor(o.data.water * 100) }), run: null };
   }
   if (o.type === "chest") return { label: raw("actChest"), run: () => openPanel("chest", o) };
-  if (o.type === "rudder") return isCh3() ? null : { label: raw("actSteer"), run: () => startSteer(o) };
+  if (o.type === "rudder") return isCh4() ? (P_steer4 ? null : { label: raw("actSteer4"), run: () => startSteer4(o) }) : isCh3() ? null : { label: raw("actSteer"), run: () => startSteer(o) };
+  if (o.type === "sail" && isCh4()) return { label: raw("actSail4"), run: null };
   return null;
 }
 function putOnGrill(o, i, kind) {
@@ -1793,7 +1849,7 @@ function updateStats(dt) {
   if (s.hp <= 0 && !dead) die();
 }
 function die() {
-  stopSteer(true);
+  stopSteer(true); if (P_steer4) stopSteer4(true);
   dead = { t: 0, x: P.pos.x, z: P.pos.z, y: P.pos.y };
   if (sleeping) { sleeping = null; $("fade").classList.remove("on"); }
   G.count.deaths++;
@@ -1868,23 +1924,24 @@ function buildCompass() {
   const isle = el("span", "isle"); isle.append(img("map")); strip.appendChild(isle); hud2.isle = isle;
 }
 function updateHud2(dt) {
-  const c2 = G.ch2;
-  setWind(isCh3() ? 0.18 : c2 ? 0.2 + (c2.v / VMAX) * 0.6 + stormK * 1.7 : 0);
+  const c2 = G.ch2, c4 = isCh4() ? G.ch4 : null;
+  setWind(c4 ? 0.18 + Math.min(1, c4.sail.v / VMAX4) * 0.5 : isCh3() ? 0.18 : c2 ? 0.2 + (c2.v / VMAX) * 0.6 + stormK * 1.7 : 0);
   if (!c2) return;
   if (!hud2.marks) buildCompass();
   // compass: bearings clockwise from north (-z); your view yaw in the world is P.yaw + Fr.h
   const view = P.yaw + Fr.h, W = $("compass").clientWidth || 360, ppr = W / 2.2;
   const place = (m, yawW) => { const d = angDiff(view, yawW), x = W / 2 - d * ppr; m.style.transform = `translateX(${x.toFixed(1)}px)`; m.style.opacity = Math.abs(d) < 1.05 ? "1" : "0"; };
   for (const m of hud2.marks) place(m, -(+m.dataset.deg) * Math.PI / 180);
-  place(hud2.isle, Math.atan2(-(ISLE_W.x - Fr.x), -(ISLE_W.z - Fr.z)));
+  if (c4) { const tg = sailTarget4(); if (tg) place(hud2.isle, Math.atan2(-(tg.x - P.pos.x), -(tg.z - P.pos.z)) + Fr.h); else hud2.isle.style.opacity = "0"; }
+  else place(hud2.isle, Math.atan2(-(ISLE_W.x - Fr.x), -(ISLE_W.z - Fr.z)));
   // wind arrow: up = blowing the way you look
-  const w = c2.wind, wa = $("windbox");
+  const w = c4 ? c4.wind : c2.wind, wa = $("windbox"), vNow = c4 ? c4.sail.v : c2.v;
   wa.querySelector(".arrow").style.transform = `rotate(${(-(w.yaw - view) * 180 / Math.PI).toFixed(1)}deg)`;
-  const kn = Math.round(c2.v * 1.94 * 10) / 10;
+  const kn = Math.round(vNow * 1.94 * 10) / 10;
   const lbl = kn > 0.05 ? `${tr("wind")} · ${tr("speed")} ${tr("knots", { v: kn.toFixed(1) })}` : tr("wind");
   const lab = wa.querySelector(".lbl"); if (lab.textContent !== lbl) lab.textContent = lbl;
   wa.querySelector(".fill").style.width = `${Math.round(Math.min(1, w.s / 1.6) * 100)}%`;
-  wa.classList.toggle("sailing", !!P_steer || c2.v > 0.3);
+  wa.classList.toggle("sailing", !!P_steer || !!P_steer4 || vNow > 0.3);
   // the pet's food bar
   const pb = $("bar_pet");
   const on = c2.pet.state === "raft" || (c2.pet.state === "land" && isCh3());
@@ -1950,7 +2007,7 @@ function showCard(kind, parts, keys) {
   toastT = 0; $("toast").classList.remove("show");
   const c = $("card");
   c.querySelector(".inner").replaceChildren(...parts);
-  c.classList.toggle("choice", kind === "choice");
+  c.classList.toggle("choice", kind === "choice" || kind === "choice4");
   c.classList.add("show");
   if (locked && !DEBUG) document.exitPointerLock?.();
 }
@@ -2061,20 +2118,24 @@ const landObjs = new Map(); // "x,y,z" (the block the object stands in) -> { typ
 const lkey = (x, y, z) => `${x},${y},${z}`;
 const allObjs = () => (landObjs.size ? [...objs.values(), ...landObjs.values()] : [...objs.values()]);
 const landObjsOf = (type) => [...landObjs.values()].filter((o) => o.type === type);
-const isCh3 = () => G.chapter === 3 && !!G.ch3;
+const isCh3 = () => (G.chapter === 3 || G.chapter === 4) && !!G.ch3; // on the island: chapters 3 and 4
+const isCh4 = () => G.chapter === 4 && !!G.ch4 && !!G.ch3;
 
 // ---- entering the island (new chapter or a load) ----
 const islets = [];
 function ensureIslets() {
   if (islets.length) return;
   SURVIVORS.forEach((s, i) => {
-    const g = makeIslet(i + 1); g.position.set(s.x, -0.6, s.z); g.rotation.y = i * 1.7; scene.add(g);
-    const sm = new THREE.Group(); sm.position.set(s.x, 1, s.z); scene.add(sm);
-    for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), smokeMat.clone()); m.userData.k = k / 14; m.userData.r = k * 1.3; sm.add(m); }
-    islets.push({ g, sm, s });
+    const g = makeIsletLand(i); scene.add(g);
+    const spot = g.userData.spot;
+    // signal smoke: a tall, dark column, so it can be seen from the island (Jarne: it has to stand out)
+    const sm = new THREE.Group(); sm.position.set(spot.fire.x, s.id === "vos" ? ROCK_TOP : 0.8, spot.fire.z); scene.add(sm);
+    for (let k = 0; k < 24; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), smokeMat.clone()); m.userData.k = k / 24; m.userData.r = k * 1.3; sm.add(m); }
+    islets.push({ g, sm, s, spot });
   });
 }
-function showIslets(on) { for (const i of islets) { i.g.visible = on; i.sm.visible = on && !!G.ch3?.revealed; } }
+const smokeOn = (i) => !!G.ch3?.revealed && (!isCh4() || ["trapped", "sick", "rock"].includes(G.ch4.surv[i.s.id]?.state));
+function showIslets(on) { for (const i of islets) { i.g.visible = on; i.sm.visible = on && smokeOn(i); } }
 function enterIsland() {
   Fr = { x: ISLE_W.x, z: ISLE_W.z, h: ISLE_YAW }; if (G.ch2) G.ch2.frame = Fr;
   applyFrame();
@@ -2091,6 +2152,7 @@ function enterIsland() {
   for (const m of [bankMesh, doorMesh, ...wingMeshes]) if (m) m.visible = false;
   ensureIslets(); showIslets(true);
   spawnAnimals();
+  if (isCh4()) enter4();
   for (const h of HEARTS) scene.add(h.s);
   document.body.classList.add("ch3"); document.body.classList.remove("ch2");
 }
@@ -2106,6 +2168,7 @@ function leaveIsland() {
   if (voxDirty) { resetCells(); voxDirty = false; }
   if (propsDirty) { rebuildProps(); propsDirty = false; }
   showIslets(false);
+  leave4();
   raft.position.set(0, 0, 0); raft.rotation.set(0, 0, 0);
   ghost3.visible = plus3.visible = aimEdge3.visible = false;
   for (const l of torchLights) l.intensity = 0;
@@ -2150,7 +2213,7 @@ function startChapter3(withIntro) {
 const DONE_OF = { fish: "cooked", cup: "cupWater", meat: "cookedMeat", potato: "bakedPotato" };
 
 // ---- collision on land: blocks, the seabed in the shallows, palm trunks, rocks, objects, the wreck ----
-const deepAt = (x, z) => !islandLandAt(x, z) && bedTop(x, z) < -2.2;
+const deepAt = (x, z) => { const ib = isletBed(x, z); if (ib !== null) return ib < -2.2; return !islandLandAt(x, z) && bedTop(x, z) < -2.2; };
 function propSolid(px, py, pz) {
   let best = null;
   for (const p of PROPS) {
@@ -2192,12 +2255,21 @@ function collides3(px, py, pz) {
   }
   const ps = propSolid(px, py, pz);
   if (ps !== null) best = Math.max(best ?? -1e9, ps);
+  if (G.chapter === 4) { // the raft you can walk on, and the islets' sand, rock and shallows
+    const rt = raftTopUnder(px, pz);
+    if (rt !== null && py < rt && py + HEIGHT > rt - 1.0) best = Math.max(best ?? -1e9, rt);
+    if (isletNear(px, pz, 3)) for (const [a, b] of [[-RAD, -RAD], [RAD, -RAD], [-RAD, RAD], [RAD, RAD], [0, 0]]) {
+      const tp = isletTop(px + a, pz + b) ?? isletBed(px + a, pz + b);
+      if (tp !== null && tp >= -1.6 && py < tp && py + HEIGHT > tp - 3) best = Math.max(best ?? -1e9, tp);
+    }
+  }
   return best;
 }
 // the solid top under a point (hooks and arrows landing)
 function solidTopAt(x, y, z) {
   const c = cellAt(Math.round(x), Math.round(y), Math.round(z));
   if (c) { const top = Math.round(y) - 0.5 + c.h; if (y < top) return top; }
+  if (G.chapter === 4) { const it = isletTop(x, z); if (it !== null && y < it) return it; }
   if (!islandLandAt(x, z)) { const b = bedTop(x, z); if (y < b) return b; }
   return null;
 }
@@ -2264,7 +2336,8 @@ function updatePlayer3(dt) {
   eyeOff += (0 - eyeOff) * Math.min(1, dt * 12);
   const moving = (f || s) && (P.onGround || P.inWater);
   if (moving) { P.walkT += dt * (P.inWater ? 5 : 9); P.stepT -= dt; if (P.stepT <= 0 && P.onGround) { sfx.step(); P.stepT = 0.4; } }
-  P.pos.x = THREE.MathUtils.clamp(P.pos.x, -90, 90); P.pos.z = THREE.MathUtils.clamp(P.pos.z, -90, 90);
+  const LIM = G.chapter === 4 ? 420 : 90; // chapter 4: the sea out to the islets
+  P.pos.x = THREE.MathUtils.clamp(P.pos.x, -LIM, LIM); P.pos.z = THREE.MathUtils.clamp(P.pos.z, -LIM, LIM);
   if (P.pos.y < -12) { P.pos.y = 2; P.vel.set(0, 0, 0); }
 }
 
@@ -2343,6 +2416,7 @@ function computeAim3() {
   // fresh water: the pool's surface, or the falling water
   if (d.y < 0) { const tt = (POOL.y - o.y) / d.y; if (tt < 4.5 && Math.hypot(o.x + d.x * tt - POOL.x, o.z + d.z * tt - POOL.z) < POOL.r + 0.55) near("pool", tt - 0.01, {}); }
   if (Math.abs(d.x) > 1e-4) { const tt = (CLIFF.face + 0.1 - o.x) / d.x, yy = o.y + d.y * tt, zz = o.z + d.z * tt; if (tt > 0 && tt < 4.5 && Math.abs(zz - POOL.z) < 0.85 && yy > POOL.y && yy < CLIFF.top) near("pool", tt, {}); }
+  if (isCh4()) aim4(o, d, near);
   if (a3.kind === "obj") aim.obj = a3.obj;
   if (a3.kind === "pet") aim.pet = true;
   // where a block or an object would go (only when nothing else is in front of the block)
@@ -2414,6 +2488,8 @@ function addLandObj(type, x, y, z, base, data) {
   scene.add(mesh, hit);
   const o = { type, x, y, z, base, mesh, hit, data: data ?? (type === "campfire" ? { grill: [null, null] } : type === "catcher" ? { water: 0 } : type === "chest" ? { items: {} } : type === "planter" ? { crop: null, g: 0, wetUntil: -1 } : {}) };
   mesh.rotation.y = o.data.rot || 0;
+  if (o.data.village) { mesh.scale.setScalar(type === "campfire" ? 1.6 : 1.2); hit.scale.set(1.4, 1.2, 1.4); }
+  if (type === "antenna") { const h = glowSprite("255,70,60"); h.position.set(0, 6.35, 0); mesh.add(h); mesh.userData.halo = h; }
   hit.userData.obj = o;
   if (type === "campfire") for (let i = 0; i < 2; i++) if (o.data.grill[i]) grillMesh(o, i);
   if (type === "planter") updatePlanter(o, 0);
@@ -2543,8 +2619,9 @@ function waterPlanter(o) {
   updatePlanter(o, 0); toast(tr("watered"), 2.2); renderHotbar(); setHeld();
 }
 function harvest(o) {
-  const kind = o.data.crop;
-  give(HARVEST[kind]); sfx.pop(); setTimeout(() => sfx.pop(), 90);
+  const kind = o.data.crop, got = { ...HARVEST[kind] };
+  if (isHome("lena")) { const food = Object.keys(got)[0]; got[food]++; G.count.lenaExtra = (G.count.lenaExtra || 0) + 1; }
+  give(got); sfx.pop(); setTimeout(() => sfx.pop(), 90);
   burst(o.x, o.base + 0.7, o.z, 0x6fc046, 10, 1.8, 0.8);
   o.data.crop = null; o.data.g = 0; updatePlanter(o, 0);
   G.count.harvested = (G.count.harvested || 0) + 1;
@@ -2554,10 +2631,12 @@ function harvest(o) {
 function updatePlanter(o, dt) {
   const d = o.data;
   if (rainK > 0.3) d.wetUntil = Math.max(d.wetUntil, G.time + DAY * 0.4);
+  const lena = isHome("lena"); // the gardener: everything stays watered and grows faster
+  if (lena && d.crop) d.wetUntil = Math.max(d.wetUntil, G.time + DAY * 0.3);
   const wet = G.time < d.wetUntil;
   if (d.crop && d.g < 1 && wet && dt > 0) {
     const was = d.g;
-    d.g = Math.min(1, d.g + dt / (GROW_DAYS[d.crop] * DAY));
+    d.g = Math.min(1, d.g + (dt * (lena ? LENA_GROW : 1)) / (GROW_DAYS[d.crop] * DAY));
     if (was < 1 && d.g >= 1) { toast(tr("ripe", { x: tr("crop_" + d.crop) }), 2.6); sfx.goal(); }
   }
   const stage = !d.crop ? 0 : d.g >= 1 ? 3 : d.g < 0.04 ? 0 : d.g < 0.5 ? 1 : 2;
@@ -2567,7 +2646,8 @@ function growAll(sec) { // crops while you sleep
   for (const o of landObjsOf("planter")) {
     const d = o.data; if (!d.crop || d.g >= 1) continue;
     const wetLeft = Math.max(0, d.wetUntil - G.time);
-    d.g = Math.min(1, d.g + Math.min(sec, wetLeft) / (GROW_DAYS[d.crop] * DAY));
+    const lena = isHome("lena");
+    d.g = Math.min(1, d.g + (lena ? sec * LENA_GROW : Math.min(sec, wetLeft)) / (GROW_DAYS[d.crop] * DAY));
     d.wetUntil -= 0; updatePlanter(o, 0);
   }
 }
@@ -2714,6 +2794,7 @@ function respawn3() {
   if (sp) P.pos.set(sp.x, sp.y + 0.05, sp.z);
   else { const y = topAt(LANDING.x, LANDING.z - 4) ?? 0.5; P.pos.set(LANDING.x, y + 0.05, LANDING.z - 4); }
   P.vel.set(0, 0, 0); P.onGround = false; P.inWater = false; P.waterT = 0;
+  if (isCh4()) raftHomeIfLost();
   const s = G.stats; s.hp = 70; s.food = Math.max(s.food, 45); s.water = Math.max(s.water, 45);
   if (shark.state === "hunt" || shark.state === "bite") { shark.hit(); shark.flash = 0; }
   dead = null; $("death").classList.remove("show");
@@ -2770,6 +2851,7 @@ function updateArrows(dt) {
     for (const b of boars) if (!b.dead && segHit(prev, a.pos, b.x, b.y + 0.55, b.z, 0.62)) hit = b;
     for (const c of crabs) if (!c.dead && segHit(prev, a.pos, c.x, c.y + 0.15, c.z, 0.35)) hit = c;
     if (hit) { hurtAnimal(hit, a.power > 0.75 ? 2 : 1, a.vel); sfx.thud(); dropArrow(a, hit.x, hit.y + 0.05, hit.z, Math.random() < 0.7); arrows3.splice(arrows3.indexOf(a), 1); continue; }
+    if (isCh4() && shark.state !== "flee") { const h = shark.head(_h); if (segHit(prev, a.pos, h.x, h.y, h.z, 1.0)) { hitShark(); splashAt(a.pos.x, a.pos.z, 6, 1.4); scene.remove(a.mesh); arrows3.splice(i, 1); continue; } }
     const top = solidTopAt(a.pos.x, a.pos.y, a.pos.z);
     if (top !== null) { a.stuck = true; a.pos.addScaledVector(a.vel, -0.25 * dt); a.mesh.position.copy(a.pos); sfx.thud(); continue; }
     if (a.pos.y < waveH(a.pos.x, a.pos.z, t) && !islandLandAt(a.pos.x, a.pos.z)) { splashAt(a.pos.x, a.pos.z, 5, 1.2); sfx.splash(0.3); scene.remove(a.mesh); arrows3.splice(i, 1); continue; }
@@ -3052,15 +3134,16 @@ function antennaUp() {
 }
 function updateIslets(dt) {
   for (const i of islets) {
-    i.sm.visible = i.g.visible && !!G.ch3?.revealed;
+    i.sm.visible = i.g.visible && smokeOn(i);
     if (!i.sm.visible) continue;
+    const near = Math.hypot(i.sm.position.x - P.pos.x, i.sm.position.z - P.pos.z) < 40 ? 0.35 : 1; // up close it is a thinner plume
     for (const m of i.sm.children) {
-      const u = m.userData; u.k = (u.k + dt * 0.03) % 1;
-      const k = u.k, sz = 1 + k * 5;
-      m.position.set(k * k * 14 + Math.sin(u.r + k * 5), k * 45, Math.cos(u.r + k * 4));
-      m.scale.setScalar(sz);
-      m.material.color.setScalar(0.9 * Math.max(0.35, Math.min(1, look.light / 2.2 + 0.25)));
-      m.material.opacity = 0.5 * (1 - k) * Math.min(1, k * 10);
+      const u = m.userData; u.k = (u.k + dt * 0.022) % 1;
+      const k = u.k, sz = (1.2 + k * 11) * (0.5 + 0.5 * near);
+      m.position.set(k * k * 26 + Math.sin(u.r + k * 5) * 2, 1 + k * 85 * (0.6 + 0.4 * near), Math.cos(u.r + k * 4) * 2);
+      m.scale.setScalar(sz); m.rotation.y = u.r + k;
+      m.material.color.setScalar(0.62 * Math.max(0.4, Math.min(1, look.light / 2.2 + 0.3)));
+      m.material.opacity = 0.78 * (1 - k) * Math.min(1, k * 8);
     }
   }
 }
@@ -3070,7 +3153,9 @@ function renderMap3() {
     tr, topAt, typeAt: (x, z) => { for (let y = MAXY; y >= -1; y--) { const c = cellAt(x, y, z); if (c) return c; } return null; }, half: ISLE_HALF,
     pos: { x: P.pos.x, z: P.pos.z, yaw: P.yaw }, pool: POOL, lagoon: LAGOON, summit: SUMMIT,
     bed: bedObj(), antenna: landObjsOf("antenna")[0] || null, bags: bags3, fires: landObjsOf("campfire"),
-    survivors: c3.revealed ? SURVIVORS.map((s) => ({ ...s, name: tr("surv_" + s.id) })) : [], t,
+    survivors: c3.revealed ? SURVIVORS.map((s) => ({ ...s, name: tr("surv_" + s.id), done: isCh4() && G.ch4.surv[s.id].state !== "trapped" && G.ch4.surv[s.id].state !== "sick" && G.ch4.surv[s.id].state !== "rock" })) : [], t,
+    north: ISLE_YAW, // the island is turned in the world: the rose points to true north
+    raft: isCh4() ? { ...G.ch3.raft } : null, title: isCh4() ? tr("mapTitle4") : null,
   });
 }
 
@@ -3083,11 +3168,11 @@ function updateStory3() {
   if (f.ch3EndAt && !f.chapter3Done && G.time > f.ch3EndAt) completeChapter3();
 }
 function checkCh3End() {
-  if (!isCh3() || G.flags.ch3EndAt || G.flags.chapter3Done) return;
+  if (G.chapter !== 3 || !isCh3() || G.flags.ch3EndAt || G.flags.chapter3Done) return;
   if (GOALS3.every((g) => G.goals[g])) { G.flags.ch3EndAt = G.time + 9; say("radio", "rCh3End"); }
 }
-function completeChapter3() {
-  if (G.flags.chapter3Done) return;
+function completeChapter3(again) {
+  if (G.flags.chapter3Done && !again) return;
   G.flags.chapter3Done = true;
   $("radio").classList.remove("show"); msgQ.length = 0; msg = null;
   sfx.jingle();
@@ -3097,7 +3182,7 @@ function completeChapter3() {
   const teaser = el("div", "teaser"); teaser.append(el("b", "", tr("teaserHead3")), el("p", "", tr("teaserTxt3")));
   const go = el("button", "btn", tr("cardGo3")); go.id = "cardGo";
   const neu = el("button", "btn ghost", tr("newGame"));
-  go.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); });
+  go.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); startChapter4(true); });
   neu.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); newGame(true); });
   const btns = el("div", "btns"); btns.append(go, neu);
   showCard("ch3", [el("small", "", tr("cardKicker")), el("h1", "", tr("cardTitle3")), el("p", "lead", tr("cardLead3")), statList(stats), teaser, btns]);
@@ -3135,6 +3220,7 @@ function tipText3() {
 }
 function hint3() {
   if (dead || !started || sleeping) return "";
+  if (isCh4()) { const h4 = hint4(); if (h4 !== null) return h4; }
   if (btn.r && digHold.key) return raw("hDigging");
   const k = a3.kind;
   if (k === "obj") { const o = objAction3(a3.obj, sel); if (o) return o.run ? raw("clickDo", { a: o.label }) : o.label; }
@@ -3175,7 +3261,7 @@ function resolveThrust3() {
     if (d < reach + (a.kind === "boar" ? 0.6 : 0.3) && _fw.angleTo(v) < cone + (d < 1.4 ? 0.5 : 0) && d < bd) { bd = d; best = a; }
   }
   if (best) { hurtAnimal(best, 1, _fw); sfx.stab(); return; }
-  if (P.inWater && shark.state !== "flee" && shark.head(_h).distanceTo(camera.position) < reach + 0.6) { hitShark(); return; }
+  if ((P.inWater || onRaft4()) && shark.state !== "flee" && shark.head(_h).distanceTo(camera.position) < reach + 0.6) { hitShark(); return; }
   // fish in the lagoon
   for (const f of fishes) {
     if (f.away > 0 || (tool !== "spear" && tool !== "knife")) continue;
@@ -3186,6 +3272,7 @@ function resolveThrust3() {
 }
 function primary3() {
   if (dead || !started || sleeping) return;
+  if (isCh4() && primary4()) return;
   computeAim3();
   if (a3.kind === "obj" && hook.state === "held") { const o = objAction3(a3.obj, sel); if (o && o.run) { o.run(); swing = 1; saveSoon(); return; } }
   if (a3.kind === "pet" && hook.state === "held") { const pa = petAction3(); if (pa) { pa.run(); swing = 1; saveSoon(); return; } }
@@ -3222,10 +3309,770 @@ function updateCh3(dt) {
   updateIslets(dt);
   animateWater(t);
   for (const o of landObjsOf("planter")) updatePlanter(o, dt);
-  for (const o of landObjsOf("antenna")) o.mesh.userData.light.visible = Math.sin(t * 4) > 0;
-  updateStory3();
-  if (Math.random() < dt * 0.5) checkShelter();
-  checkCh3End();
+  for (const o of landObjsOf("antenna")) { // a blinking beacon whose glow keeps its size far away
+    const on = Math.sin(t * 4) > 0, u = o.mesh.userData;
+    u.light.visible = on;
+    if (u.halo) { u.halo.visible = on; u.halo.scale.setScalar(Math.max(1.4, camera.position.distanceTo(o.mesh.position) * 0.05) * (0.8 + 0.4 * look.night)); }
+  }
+  if (G.chapter === 3) { updateStory3(); if (Math.random() < dt * 0.5) checkShelter(); checkCh3End(); }
+  if (isCh4()) updateCh4(dt);
+}
+
+// =====================================================================================================
+// ---------- chapter 4: paradise ----------
+// Still the island's frame, but the raft is a boat again: it moves and turns in island coordinates, you can walk on
+// it, and at the rudder you sail it out to the three survivors' islets. Back home they help you build a village.
+// =====================================================================================================
+const CH4_PHASE = 5.08;           // chapter 4 starts on the morning of day 6
+const GOALS4 = ["lena", "omar", "vos", "village", "fire"];
+const SURV_IDS = ["lena", "omar", "vos"];
+const VMAX4 = 4.2;                // top speed of the raft in chapter 4 (a trip to an islet takes about a minute)
+const BUILD_T = 90, VOS_SPEED = 3.5, LENA_GROW = 1.6, FISH_EVERY = 45;
+const HOME_R = 34;                // the raft counts as home this close to the island's centre
+const BOARD_R = 26;               // a freed survivor walks to the raft when it is this close
+const BONFIRE = { x: 6, z: 13 };  // the signal fire on the beach (one ending)
+const SHIP0 = { x: 70, z: 230 };  // where the ship first shows up on the horizon
+const BUILD_ICON = { hut_lena: "hut", hut_omar: "hut", hut_vos: "hut", chest: "chest", dock: "dock", fire: "villageFire" };
+const FOODS4 = ["cooked", "cookedMeat", "bakedPotato"], WATERS4 = ["cupWater", "bottle"];
+function freshCh4() {
+  return { surv: { lena: { state: "trapped" }, omar: { state: "sick", fed: false, drank: false }, vos: { state: "rock", bridge: null } },
+    builds: {}, sail: { level: 0, levelT: 0, v: 0, omega: 0, turn: 0 }, wind: { yaw: 0.9, s: 1 }, fishT: 0, fish: 0, omarFish: 0,
+    talk: {}, fireNight: false, chatT: 0, shipAt: null, shipSeen: false, choiceAt: null, ending: null, dist: 0 };
+}
+const NPC = {};
+let P_steer4 = null, ending4 = null, gangMesh = null, shipMesh = null, bonfireMesh = null, shipSmoke = null;
+const surv4 = (id) => G.ch4.surv[id];
+const isHome = (id) => isCh4() && surv4(id).state === "home";
+const homeCount = () => SURV_IDS.filter((id) => surv4(id).state === "home").length;
+const built4 = (id) => G.ch4?.builds[id]?.state === "done";
+const builtCount = () => BUILDS.filter(built4).length;
+const isletOf = (id) => islets[SURV_IDS.indexOf(id)];
+const sharedChest = () => landObjsOf("chest").find((o) => o.data.shared) || null;
+
+// ---- the raft as a boat in island coordinates ----
+const _rl = {}, RAFT_C = { x: 0, z: 0 }, ROCK_C = { x: ISLETS[2].x, z: ISLETS[2].z };
+function raftToScene(lx, lz, out = {}) { const r = G.ch3.raft, c = Math.cos(r.yaw), s = Math.sin(r.yaw); out.x = r.x + c * lx + s * lz; out.z = r.z - s * lx + c * lz; return out; }
+function sceneToRaft(x, z, out = {}) { const r = G.ch3.raft, c = Math.cos(r.yaw), s = Math.sin(r.yaw), dx = x - r.x, dz = z - r.z; out.x = c * dx - s * dz; out.z = s * dx + c * dz; return out; }
+function raftTopUnder(px, pz) {
+  if (!G.ch3) return null;
+  for (const [a, b] of [[0, 0], [-RAD, -RAD], [RAD, -RAD], [-RAD, RAD], [RAD, RAD]]) {
+    const l = sceneToRaft(px + a, pz + b, _rl);
+    if (cells.has(key(Math.round(l.x), Math.round(l.z)))) return raft.position.y + RAFT_TOP;
+  }
+  return null;
+}
+const onRaft4 = () => isCh4() && P.onGround && !P.inWater && raftTopUnder(P.pos.x, P.pos.z) !== null && Math.abs(P.pos.y - (raft.position.y + RAFT_TOP)) < 0.15;
+// ground or sea floor under a point (land counts as its top)
+function seaFloor4(x, z) {
+  if (islandLandAt(x, z)) return topAt(x, z) ?? 0.5;
+  if (Math.abs(x) < ISLE_HALF && Math.abs(z) < ISLE_HALF) { if (cellAt(Math.round(x), 0, Math.round(z))) return 0.5; return bedTop(x, z); }
+  const ib = isletBed(x, z);
+  return ib !== null ? ib : -20;
+}
+function raftBlocked(px, pz, yaw) { // how deep the raft's probe points would sit in sand, rock or the dock (0 = afloat)
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  let n = 0;
+  for (const m of cells.values()) {
+    const [x, z] = m.userData.cell;
+    for (const [ox, oz] of [[0, 0], [0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]]) { const lx = x + ox, lz = z + oz; n += Math.max(0, seaFloor4(px + c * lx + s * lz, pz - s * lx + c * lz) + 0.35); }
+  }
+  return n;
+}
+function moveRaftTo(x, z, yaw) {
+  const r = G.ch3.raft, dyaw = yaw - r.yaw, carry = !P_steer4 && onRaft4();
+  const l = carry ? sceneToRaft(P.pos.x, P.pos.z, {}) : null;
+  r.x = x; r.z = z; r.yaw = yaw;
+  raft.position.x = x; raft.position.z = z; raft.rotation.y = yaw;
+  if (carry) { const p = raftToScene(l.x, l.z, {}); P.pos.x = p.x; P.pos.z = p.z; }
+  if (carry || P_steer4) { P.yaw += dyaw; lookTarget.yaw += dyaw; }
+}
+let creak4 = 0;
+function updateRaft4(dt) {
+  const c4 = G.ch4, S = c4.sail, r = G.ch3.raft, w = c4.wind;
+  w.yaw = 0.9 + 0.4 * Math.sin(G.time / 130) + 0.15 * Math.sin(G.time / 37); w.s = 1;
+  const sail = objOf("sail"), rudder = objOf("rudder");
+  let turn = 0;
+  if (P_steer4 && !ui.panel && !dead) {
+    turn = (down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0);
+    if (down("KeyW", "ArrowUp") && sail && S.levelT !== 1) { S.levelT = 1; sfx.flap(); toast(tr("sailUp"), 1.2); }
+    if (down("KeyS", "ArrowDown") && sail && S.levelT !== 0) { S.levelT = 0; sfx.flap(); toast(tr("sailDown"), 1.2); }
+  }
+  if (!sail) S.levelT = 0;
+  S.level += Math.sign(S.levelT - S.level) * Math.min(Math.abs(S.levelT - S.level), dt * 0.6);
+  S.turn += (turn - S.turn) * Math.min(1, dt * 4);
+  const headW = r.yaw + Fr.h, rel = angDiff(headW, w.yaw), fill = Math.max(0.4, 0.6 + 0.4 * Math.cos(rel));
+  const aboard = !!P_steer4 || onRaft4();
+  const vt = aboard ? S.level * fill * VMAX4 : 0;
+  S.v += (vt - S.v) * Math.min(1, dt * 0.7); if (S.v < 0.01 && vt === 0) S.v = 0;
+  const wantW = rudder ? S.turn * 0.34 * (0.45 + 0.55 * Math.min(1, S.v / 2.5)) : 0;
+  S.omega += (wantW - S.omega) * Math.min(1, dt * 2);
+  if (Math.abs(turn) > 0 && Math.abs(S.omega) > 0.05) { creak4 -= dt; if (creak4 <= 0) { sfx.creak(); creak4 = 1.4 + Math.random(); } }
+  // forward about the raft's centre, turning about it too; sand, rock and the dock stop it (turning in place still works)
+  const C = raftCenter, cs = raftToScene(C.x, C.z, {});
+  const stepL = S.v * dt, ny = r.yaw + S.omega * dt, c = Math.cos(ny), s = Math.sin(ny);
+  if (stepL !== 0 || S.omega !== 0) {
+    const ncx = cs.x - Math.sin(r.yaw) * stepL, ncz = cs.z - Math.cos(r.yaw) * stepL;
+    const nx = ncx - (c * C.x + s * C.z), nz = ncz - (-s * C.x + c * C.z);
+    // moving is fine while it doesn't push the raft further onto the ground (so a beached raft can always get off);
+    // a little scraping over the sand is fine too
+    const now = raftBlocked(r.x, r.z, r.yaw), nb = raftBlocked(nx, nz, ny);
+    if (nb <= now + 1e-6 || nb < 0.6) { moveRaftTo(nx, nz, ny); c4.dist += Math.abs(stepL); c4.aground = nb > 0.05 && stepL === 0 ? c4.aground : false; }
+    else {
+      if (S.v > 0.6) { sfx.bump(); shakeK = Math.max(shakeK, 0.45); toast(tr("aground4"), 2.2); }
+      S.v = 0; c4.aground = true;
+      const px0 = cs.x - (c * C.x + s * C.z), pz0 = cs.z - (-s * C.x + c * C.z);
+      if (S.omega !== 0) moveRaftTo(px0, pz0, ny); // turning on the spot always works
+    }
+  }
+  // afloat it bobs on the waves; aground it barely moves
+  const standing = !P_steer4 && onRaft4();
+  const floor = seaFloor4(cs.x, cs.z), afloat = floor < -0.7, wv = waveH(r.x, r.z, t), y0 = raft.position.y;
+  raft.position.y = afloat ? wv * 0.85 : -0.12 + wv * 0.25;
+  if (standing) P.pos.y += raft.position.y - y0;
+  bob = 0;
+  raft.rotation.x = afloat ? -(waveH(r.x, r.z + 1.5, t) - waveH(r.x, r.z - 1.5, t)) * 0.1 : 0;
+  raft.rotation.z = afloat ? (waveH(r.x + 1.5, r.z, t) - waveH(r.x - 1.5, r.z, t)) * 0.1 : 0;
+  // the water calms down around the raft (waves and the shader use its box in island coordinates)
+  let a = Infinity, b = -Infinity, e = Infinity, f = -Infinity;
+  for (const [lx, lz] of [[raftRect0.minX, raftRect0.minZ], [raftRect0.maxX, raftRect0.minZ], [raftRect0.minX, raftRect0.maxZ], [raftRect0.maxX, raftRect0.maxZ]]) { const p = raftToScene(lx, lz, _rl); a = Math.min(a, p.x); b = Math.max(b, p.x); e = Math.min(e, p.z); f = Math.max(f, p.z); }
+  Object.assign(raftRect, { minX: a, maxX: b, minZ: e, maxZ: f });
+  ocean.material.uniforms.uRaft.value.set(a, e, b, f);
+  // the sail and the rudder
+  if (sail) {
+    const billow = Math.min(1, fill * w.s) * (0.85 + 0.15 * Math.sin(t * 2.3));
+    setSailShape(sail.mesh, S.level, billow, THREE.MathUtils.clamp(rel * 0.45, -0.8, 0.8), w.yaw - headW, t);
+  }
+  if (rudder) rudder.mesh.userData.pivot.rotation.y = -S.turn * 0.45;
+  if (S.v > 1.8 && Math.random() < dt * S.v * 0.6) { const p = raftToScene(raftRect0.minX + Math.random() * (raftRect0.maxX - raftRect0.minX), raftRect0.minZ - 0.3, _rl); splashAt(p.x, p.z, 4, 1.4); }
+  if (S.level > 0.5 && S.v > 1 && !G.flags.setSail4) { G.flags.setSail4 = true; say("diary", "dSetSail4"); }
+}
+const raftRect0 = { minX: -1.5, maxX: 1.5, minZ: -1.5, maxZ: 1.5 }; // the raft's own box (raft-local), from its blocks
+function measureRaft() {
+  let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+  for (const m of cells.values()) { const [x, z] = m.userData.cell; a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); }
+  Object.assign(raftRect0, { minX: a - 0.5, maxX: b + 0.5, minZ: c - 0.5, maxZ: d + 0.5 });
+}
+function lockAtRudder() {
+  const o = P_steer4;
+  if (!objs.has(key(o.x, o.z))) { stopSteer4(true); return; }
+  const p = raftToScene(o.x, o.z + 0.08, _rl);
+  P.pos.set(p.x, raft.position.y + RAFT_TOP, p.z); P.vel.set(0, 0, 0); P.onGround = true; P.inWater = false; P.onLand = false; P.waterT = 0;
+}
+function startSteer4(o) {
+  P_steer4 = o; keys.clear(); G.flags.steered4 = true;
+  lookTarget.yaw = G.ch3.raft.yaw; lookTarget.pitch = -0.08;
+  document.body.classList.add("sail4"); toast(tr("steerOn4"), 3); sfx.creak();
+}
+function stopSteer4(quiet) {
+  if (!P_steer4) return;
+  P_steer4 = null; keys.clear(); document.body.classList.remove("sail4");
+  if (!quiet) toast(tr("steerOff4"), 1.6);
+}
+// after a death far out (or a load with the raft lost at sea) the current brings the raft back to the beach
+function raftHomeIfLost() {
+  const r = G.ch3.raft;
+  if (Math.hypot(r.x, r.z) < 60) return;
+  moveRaftTo(LANDING.x, LANDING.z + 0.5, Math.PI + 0.35); G.ch4.sail.v = 0; G.ch4.sail.level = G.ch4.sail.levelT = 0;
+  toast(tr("raftHome"), 3);
+}
+// where the compass points while you sail: the next survivor, or home with someone aboard
+function sailTarget4() {
+  if (SURV_IDS.some((id) => surv4(id).state === "raft" || surv4(id).state === "free")) return { x: LANDING.x, z: LANDING.z };
+  const id = SURV_IDS.find((k) => ["trapped", "sick", "rock"].includes(surv4(k).state));
+  if (id) { const I = ISLETS[SURV_IDS.indexOf(id)]; return { x: I.x, z: I.z }; }
+  return Math.hypot(P.pos.x, P.pos.z) > 45 ? { x: LANDING.x, z: LANDING.z } : null;
+}
+// the shark: around the island, following the raft far out, and circling the captain's rock
+function sharkPlace4() {
+  const nearRock = surv4("vos").state === "rock" && Math.hypot(P.pos.x - ROCK_C.x, P.pos.z - ROCK_C.z) < 50;
+  if (nearRock) {
+    if (shark.state !== "flee" && Math.hypot(shark.pos.x - ROCK_C.x, shark.pos.z - ROCK_C.z) > 40) { shark.pos.set(ROCK_C.x + 7, 0, ROCK_C.z); shark.state = "circle"; }
+    sharkCtx.center = ROCK_C; sharkCtx.radius = 1.6; return;
+  }
+  if (Math.hypot(P.pos.x, P.pos.z) > 50) { const p = raftToScene(raftCenter.x, raftCenter.z, RAFT_C); RAFT_C.x = p.x; RAFT_C.z = p.z; sharkCtx.center = RAFT_C; sharkCtx.radius = 3.5; }
+}
+
+// ---- the survivors ----
+function seatCells() { // free raft blocks for passengers, the bow first
+  const rud = objOf("rudder");
+  return [...cells.values()].map((m) => m.userData.cell).filter(([x, z]) => !objs.has(key(x, z)))
+    .sort((p, q) => Math.hypot(q[0] - (rud?.x ?? 0), q[1] - (rud?.z ?? 2)) - Math.hypot(p[0] - (rud?.x ?? 0), p[1] - (rud?.z ?? 2)));
+}
+function groundY4(x, z, y = 10) {
+  const it = isletTop(x, z); if (it !== null) return it;
+  const ib = isletBed(x, z); if (ib !== null) return Math.max(ib, -0.9);
+  const f = floorAt(x, z, y + 1.1); if (f !== null) return f;
+  return topAt(x, z) ?? -0.9;
+}
+function placeNPC(id) {
+  const st = surv4(id);
+  let n = NPC[id];
+  if (!n) { n = NPC[id] = { id, mesh: makePerson(id), x: 0, y: 0, z: 0, yaw: 0, speed: 0, stuck: 0, mode: "idle", walkT: 0 }; }
+  if (n.mesh.parent) n.mesh.parent.remove(n.mesh);
+  const I = isletOf(id);
+  if (["trapped", "sick", "rock"].includes(st.state)) {
+    const sp = I.spot.person; n.x = sp.x; n.z = sp.z; n.yaw = sp.yaw;
+    n.y = id === "vos" ? ROCK_TOP : isletTop(sp.x, sp.z) + (id === "omar" ? 0.08 : 0);
+    scene.add(n.mesh);
+  } else if (st.state === "raft") {
+    const seats = seatCells(), seat = seats[st.seat ?? 0] || seats[0] || [0, 0];
+    n.mesh.position.set(seat[0], RAFT_TOP, seat[1]); n.mesh.rotation.y = Math.PI; raft.add(n.mesh);
+  } else {
+    n.x = st.x ?? VFIRE.x + 1; n.z = st.z ?? VFIRE.z + 1; n.y = groundY4(n.x, n.z, 8); n.yaw = 0;
+    scene.add(n.mesh);
+  }
+  if (id === "lena" && I.spot.panel) I.spot.panel.rotation.z = st.state === "trapped" ? 0 : 0.9;
+}
+function boardRaft(id) {
+  const st = surv4(id), used = SURV_IDS.filter((k) => k !== id && surv4(k).state === "raft").map((k) => surv4(k).seat);
+  let seat = 0; while (used.includes(seat)) seat++;
+  st.state = "raft"; st.seat = seat;
+  placeNPC(id); sfx.knock(); hearts4(id);
+  toast(tr("aboard", { x: tr("surv_" + id) }), 2.4);
+  if (!G.flags.aboardTip) { G.flags.aboardTip = true; say("diary", "dAboard"); }
+  renderGoals(); saveSoon();
+}
+function hearts4(id) { const n = NPC[id]; if (!n) return; const p = n.mesh.getWorldPosition(new THREE.Vector3()); burst(p.x, p.y + 2, p.z, 0xff7a8a, 8, 1.4, 0.8); }
+function talkLine(id, k, vars) {
+  if (msg && SURV_IDS.includes(msg.kind)) { msg = null; $("radio").classList.remove("show"); }
+  for (let i = msgQ.length - 1; i >= 0; i--) if (SURV_IDS.includes(msgQ[i].kind)) msgQ.splice(i, 1);
+  msgQ.push({ kind: id, text: `${tr("surv_" + id)}: ${tr(k, vars)}`, key: k });
+  if (NPC[id]) NPC[id].talkT = 2.5;
+}
+function freeLena() {
+  const st = surv4("lena"); if (st.state !== "trapped") return;
+  st.state = "free"; const n = NPC.lena; st.x = n.x; st.z = n.z;
+  const panel = isletOf("lena").spot.panel; if (panel) panel.userData.lift = 0.001;
+  sfx.scrape(); sfx.knock(); shakeK = Math.max(shakeK, 0.3); burst(n.x, n.y + 0.5, n.z, 0xd8dde0, 12, 2, 0.9);
+  talkLine("lena", "r_lena"); say("diary", "dLenaFree"); saveSoon();
+}
+function giveOmar(k) {
+  const st = surv4("omar"); if (st.state !== "sick" || !(inv[k] > 0)) return;
+  inv[k]--; if (k === "cupWater") inv.cup = (inv.cup || 0) + 1;
+  if (FOODS4.includes(k)) { st.fed = true; sfx.eat(); talkLine("omar", "r_omar_food"); } else { st.drank = true; sfx.drink(); talkLine("omar", "r_omar_water"); }
+  renderHotbar(); setHeld();
+  if (st.fed && st.drank) { st.state = "free"; const n = NPC.omar; st.x = n.x; st.z = n.z; setTimeout(() => talkLine("omar", "r_omar"), 1800); say("diary", "dOmarUp"); }
+  saveSoon();
+}
+function layGangway() {
+  const st = surv4("vos"); if (st.state !== "rock" || !(inv.gangway > 0)) return false;
+  // the raft must lie right next to the rock
+  let best = null, bd = Infinity;
+  for (const m of cells.values()) { const [x, z] = m.userData.cell, p = raftToScene(x, z, {}), d = Math.hypot(p.x - ROCK_C.x, p.z - ROCK_C.z); if (d < bd) { bd = d; best = p; } }
+  if (!best || bd > 7.5) { toast(tr("raftTooFar"), 2.6); sfx.denied(); return false; }
+  if (shark.state !== "flee") { toast(tr("sharkStill"), 3); sfx.denied(); sfx.sharkPulse(2); return false; }
+  inv.gangway--; renderHotbar(); setHeld();
+  const dx = ROCK_C.x - best.x, dz = ROCK_C.z - best.z, d = Math.hypot(dx, dz);
+  st.bridge = { x0: best.x, z0: best.z, x1: best.x + dx / d * (d - 1.2), z1: best.z + dz / d * (d - 1.2) };
+  showGangway(); st.state = "free"; st.walk = 0;
+  sfx.knock(); setTimeout(() => sfx.knock(), 150); toast(tr("bridgeLaid"), 2.4); talkLine("vos", "r_vos");
+  saveSoon();
+  return true;
+}
+function showGangway() {
+  const b = surv4("vos").bridge;
+  if (gangMesh) { scene.remove(gangMesh); gangMesh = null; }
+  if (!b || surv4("vos").state === "home") return;
+  const len = Math.hypot(b.x1 - b.x0, b.z1 - b.z0);
+  gangMesh = makeGangway(len); gangMesh.position.set(b.x0, 0.3, b.z0);
+  gangMesh.rotation.y = Math.atan2(b.x1 - b.x0, b.z1 - b.z0);
+  gangMesh.rotation.x = -Math.atan2(ROCK_TOP - 0.3, len); scene.add(gangMesh);
+}
+// the raft is back at the island: passengers step ashore and go home
+function arriveHome() {
+  const aboard = SURV_IDS.filter((id) => surv4(id).state === "raft");
+  if (!aboard.length) return;
+  const cs = raftToScene(raftCenter.x, raftCenter.z, {});
+  const l = Math.hypot(cs.x, cs.z) || 1;
+  let spot = { x: LANDING.x, z: LANDING.z - 4 };
+  for (let d = l; d > 0; d -= 0.5) { const px = (cs.x / l) * d, pz = (cs.z / l) * d, tp = topAt(px, pz); if (tp !== null && tp > 0.1) { spot = { x: px, z: pz }; break; } }
+  aboard.forEach((id, i) => {
+    const st = surv4(id); st.state = "home"; st.x = spot.x + i * 0.9 - 0.9; st.z = spot.z;
+    placeNPC(id); hearts4(id);
+    goalDone(id); say("diary", "dHome_" + id);
+    toast(tr("passengersHome", { x: tr("surv_" + id) }), 2.8);
+  });
+  if (gangMesh && surv4("vos").state === "home") { scene.remove(gangMesh); gangMesh = null; }
+  if (homeCount() === 1 && !G.flags.villageTip) { G.flags.villageTip = true; setTimeout(() => say("diary", "dVillagePlan"), 2500); }
+  renderGoals(); checkEnd4(); saveSoon();
+}
+// a villager's place in the day and at night
+function villagerTarget(id) {
+  const night = isNightNow() || (ending4 && ending4.kind === "stay");
+  const i = SURV_IDS.indexOf(id);
+  if (night) {
+    if (built4("fire")) { const [bx, bz] = BENCHES[i]; return { x: bx, z: bz, mode: "sit", face: VFIRE }; }
+    if (built4("hut_" + id)) { const sp = buildSpot("hut_" + id); return { x: sp.x, z: sp.z, mode: "sit" }; }
+    return { x: VFIRE.x + [1.6, -1.6, 0][i], z: VFIRE.z + [0.8, 0.8, -1.6][i], mode: "sit", face: VFIRE };
+  }
+  if (id === "omar") return built4("dock") ? { x: 2.5, z: DOCK.z1, mode: "fish", face: { x: 2.5, z: 60 } } : { x: 1.5, z: 14.4, mode: "fish", face: { x: 1.5, z: 60 } };
+  if (id === "lena") {
+    const n = NPC.lena, pl = landObjsOf("planter").sort((a, b) => Math.hypot(a.x - n.x, a.z - n.z) - Math.hypot(b.x - n.x, b.z - n.z))[0];
+    if (pl) return { x: pl.x + 0.95, z: pl.z + 0.2, mode: "work", face: pl };
+    return { x: -9.5, z: 12.5, mode: "idle" };
+  }
+  const b = BUILDS.find((k) => G.ch4.builds[k]?.state === "building");
+  if (b) { const sp = buildSpot(b); return { x: sp.x + 2.6, z: sp.z + 2.2, mode: "work", face: sp }; }
+  if (built4("hut_vos")) { const sp = buildSpot("hut_vos"); return { x: sp.door.x, z: sp.door.z, mode: "idle" }; }
+  return { x: -2.5, z: 12, mode: "idle" };
+}
+function walkNPC(n, tx, tz, dt, sp = 1.7) {
+  const dx = tx - n.x, dz = tz - n.z, d = Math.hypot(dx, dz);
+  if (d < 0.12) { n.speed = 0; return true; }
+  const v = Math.min(sp, d * 2.5), nx = n.x + (dx / d) * v * dt, nz = n.z + (dz / d) * v * dt;
+  const g = groundY4(nx, nz, n.y);
+  const blocked = g === null || g - n.y > 1.1 || propSolid(nx, n.y + 0.2, nz) !== null || [...landObjs.values()].some((o) => LOBJ_TOP[o.type] > 0.3 && Math.abs(o.x - nx) < 0.55 && Math.abs(o.z - nz) < 0.55);
+  if (!blocked) { n.x = nx; n.z = nz; n.y += (g - n.y) * Math.min(1, dt * 12); n.stuck = 0; n.speed = v; }
+  else {
+    n.speed = 0; n.stuck += dt;
+    if (n.stuck > 1.6) { const k = Math.min(1, 1.3 / d); n.x += dx * k; n.z += dz * k; n.y = groundY4(n.x, n.z, n.y + 3); n.stuck = 0; } // a hop over the obstacle
+  }
+  n.yaw += angDiff(n.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 8);
+  return false;
+}
+function updateNPCs(dt) {
+  for (const id of SURV_IDS) {
+    const n = NPC[id], st = surv4(id);
+    if (!n) continue;
+    n.talkT = Math.max(0, (n.talkT || 0) - dt);
+    const dp = Math.hypot(P.pos.x - n.x, P.pos.z - n.z), toP = Math.atan2(P.pos.x - n.x, P.pos.z - n.z);
+    const pose = { talk: n.talkT > 0 };
+    if (st.state === "raft") { pose.sit = true; animatePerson(n.mesh, pose, t, dt); continue; }
+    if (st.state === "trapped") { pose.lie = true; pose.wave = dp < 14; }
+    else if (st.state === "sick") { pose.lie = true; pose.sick = true; }
+    else if (st.state === "rock") { pose.wave = dp < 60; n.yaw += angDiff(n.yaw, toP) * Math.min(1, dt * 3); }
+    else if (st.state === "free") {
+      if (id === "vos" && st.bridge) { // across the gangway to the raft
+        st.walk = Math.min(1, (st.walk || 0) + dt / 3.2);
+        const b = st.bridge, k = st.walk, seats = seatCells(), seat = raftToScene(...(seats[0] || [0, 0]), {});
+        const pts = [[ROCK_C.x, ROCK_C.z, ROCK_TOP], [b.x1, b.z1, ROCK_TOP], [b.x0, b.z0, raft.position.y + RAFT_TOP], [seat.x, seat.z, raft.position.y + RAFT_TOP]];
+        const seg = Math.min(2, Math.floor(k * 3)), kk = k * 3 - seg, A = pts[seg], Bp = pts[seg + 1];
+        n.x = A[0] + (Bp[0] - A[0]) * kk; n.z = A[1] + (Bp[1] - A[1]) * kk; n.y = A[2] + (Bp[2] - A[2]) * kk;
+        n.yaw = Math.atan2(Bp[0] - A[0], Bp[1] - A[1]); n.speed = 1.6;
+        if (k >= 1) { boardRaft("vos"); continue; }
+      } else { // walk down to the raft and climb aboard
+        const seats = seatCells(), target = raftToScene(...(seats[0] || [0, 0]), {});
+        const dr = Math.hypot(target.x - n.x, target.z - n.z);
+        if (dr > BOARD_R) { n.speed = 0; n.yaw += angDiff(n.yaw, Math.atan2(target.x - n.x, target.z - n.z)) * Math.min(1, dt * 3); pose.wave = true; if (!n.waitTip) { n.waitTip = true; toast(tr("boardWait", { x: tr("surv_" + id) }), 3); } }
+        else if (dr < 1.5) { boardRaft(id); continue; }
+        else {
+          const v = Math.min(1.8, dr * 2), dx = target.x - n.x, dz = target.z - n.z;
+          n.x += (dx / dr) * v * dt; n.z += (dz / dr) * v * dt; n.speed = v; n.yaw = Math.atan2(dx, dz);
+          const onR = raftTopUnder(n.x, n.z); n.y += ((onR ?? groundY4(n.x, n.z, n.y)) - n.y) * Math.min(1, dt * 10);
+        }
+        st.x = n.x; st.z = n.z;
+      }
+      pose.speed = n.speed;
+    } else if (st.state === "home") {
+      const tg = villagerTarget(id), arrived = walkNPC(n, tg.x, tg.z, dt, ending4 ? 6 : 1.7);
+      pose.speed = n.speed;
+      if (arrived) {
+        if (tg.face) n.yaw += angDiff(n.yaw, Math.atan2(tg.face.x - n.x, tg.face.z - n.z)) * Math.min(1, dt * 6);
+        pose.sit = tg.mode === "sit"; pose.fish = tg.mode === "fish"; pose.work = tg.mode === "work" && (id === "vos" || Math.sin(t * 0.7) > 0.3);
+        if (tg.mode === "sit") { const f = floorAt(n.x, n.z, n.y + 0.6); if (f !== null) n.y = f; }
+      }
+      if (dp < 2.6 && n.talkT > 0) { n.yaw += angDiff(n.yaw, toP) * Math.min(1, dt * 6); pose.sit = false; pose.fish = false; pose.work = false; }
+      st.x = n.x; st.z = n.z;
+      if (pose.work && id === "vos" && dp < 14 && Math.random() < dt * 2.2) sfx.knock();
+    }
+    n.mesh.position.set(n.x, n.y, n.z); n.mesh.rotation.y = n.yaw;
+    animatePerson(n.mesh, pose, t, dt);
+  }
+  // Lena's panel swings up once she is free
+  const panel = isletOf("lena")?.spot.panel;
+  if (panel && panel.userData.lift) { panel.userData.lift = Math.min(1, panel.userData.lift + dt * 1.2); panel.rotation.z = 0.9 * Math.sin(panel.userData.lift * Math.PI / 2); }
+}
+// a villager's words (F)
+const LINES = { lena: ["t_lena_1", "t_lena_2", "t_lena_3"], omar: ["t_omar_1", "t_omar_2", "t_omar_3"], vos: ["t_vos_1", "t_vos_2", "t_vos_3"] };
+function talkTo(id) {
+  const c4 = G.ch4, st = surv4(id);
+  if (st.state === "trapped" || st.state === "sick" || st.state === "rock") { talkLine(id, "s_" + id); return; }
+  if (id === "omar" && c4.omarFish > 0) { const n = c4.omarFish; c4.omarFish = 0; give({ fish: n }, true); talkLine("omar", "t_omar_fish", { n }); toast(tr("omarFishHand", { n }), 2.4); return; }
+  if (isNightNow()) { talkLine(id, "n_" + id); return; }
+  c4.talk[id] = ((c4.talk[id] ?? -1) + 1) % LINES[id].length;
+  talkLine(id, LINES[id][c4.talk[id]]);
+}
+
+// ---- the village: plan, building, skills ----
+function canBuild(id) {
+  const b = G.ch4.builds[id], who = HUTS[id]?.who;
+  return !b && (!who || isHome(who)) && Object.entries(BUILD_COST[id]).every(([k, n]) => (inv[k] || 0) >= n);
+}
+function startBuild(id) {
+  const c4 = G.ch4;
+  if (c4.builds[id]) { sfx.denied(); return false; }
+  const who = HUTS[id]?.who;
+  if (who && !isHome(who)) { toast(tr("vNeedHome", { x: tr("surv_" + who) }), 2.4); sfx.denied(); flashPanel(); return false; }
+  if (!canBuild(id)) { toast(tr("vNeedMats"), 2.2); sfx.denied(); flashPanel(); return false; }
+  for (const [k, n] of Object.entries(BUILD_COST[id])) inv[k] -= n;
+  const ops = HUTS[id] ? hutOps(id, cellAt) : id === "dock" ? dockOps(cellAt) : id === "fire" ? benchOps(cellAt) : [];
+  c4.builds[id] = { state: "building", t: 0, i: 0, ops };
+  sfx.craft(); toast(tr("vStarted", { x: tr("b_" + id) }), 2.6);
+  if (!G.flags.buildTip4) { G.flags.buildTip4 = true; say("diary", isHome("vos") ? "dBuildVos" : "dBuildAlone"); }
+  renderHotbar(); setHeld(); renderGoals(); saveSoon();
+  return true;
+}
+function applyOps(ops) {
+  const list = [];
+  for (const [x, y, z, ty, h] of ops) {
+    const c = cellAt(x, y, z);
+    if (c && c.p) continue;                  // never touch the player's own blocks
+    if (landObjs.has(lkey(x, y, z))) continue;
+    if (!ty && !c) continue;
+    list.push([x, y, z, ty ? { t: ty, h, p: true } : null]);
+  }
+  if (list.length) { setCells(list); voxDirty = true; }
+}
+function putLandObj(type, x, z, data) { // on top of the ground at (x, z), or the nearest free spot
+  for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) {
+    const px = x + dx, pz = z + dz, y0 = topAt(px, pz); if (y0 === null) continue;
+    const c = cellAt(px, Math.round(y0 - 0.5 + 0.01), pz), cy = c && c.h < 1 ? Math.round(y0 - 0.5 + 0.01) : Math.round(y0 + 0.5);
+    if (landObjs.has(lkey(px, cy, pz))) continue;
+    return addLandObj(type, px, cy, pz, y0, data);
+  }
+  return null;
+}
+let knockT4 = 0;
+function updateBuilds(dt) {
+  const c4 = G.ch4;
+  knockT4 -= dt;
+  for (const id of BUILDS) {
+    const b = c4.builds[id];
+    if (!b || b.state !== "building") continue;
+    b.t = Math.min(BUILD_T, b.t + dt * (isHome("vos") ? VOS_SPEED : 1));
+    const want = Math.ceil(b.ops.length * (b.t / BUILD_T)), batch = [];
+    while (b.i < want) {
+      const op = b.ops[b.i];
+      if (op[3] && playerIn(op[0], op[1] - 0.5, op[2], 0.5)) { if (!b.waitTip) { b.waitTip = true; toast(tr("buildBlocked"), 2.4); } break; }
+      batch.push(op); b.i++;
+    }
+    if (batch.length) {
+      applyOps(batch);
+      const [x, y, z] = batch[batch.length - 1];
+      if (Math.hypot(P.pos.x - x, P.pos.z - z) < 22 && knockT4 <= 0) { sfx.knock(); knockT4 = 0.25; burst(x, y, z, 0xcf9b5c, 4, 1.2, 0.6); }
+    }
+    if (b.t >= BUILD_T && b.i >= b.ops.length) finishBuild(id);
+  }
+}
+function finishBuild(id) {
+  const c4 = G.ch4, b = c4.builds[id];
+  b.state = "done"; delete b.ops;
+  if (id === "fire") putLandObj("campfire", VFIRE.x, VFIRE.z, { grill: [null, null], village: true });
+  if (id === "chest") putLandObj("chest", CHEST_SPOT.x, CHEST_SPOT.z, { items: {}, shared: true });
+  sfx.goal(); toast(tr("vFinished", { x: tr("b_" + id) }), 2.8);
+  say("diary", "dBuilt_" + id);
+  if (builtCount() === BUILDS.length && !G.goals.village) { goalDone("village"); say("diary", "dVillage"); }
+  renderGoals(); checkEnd4(); saveSoon();
+}
+function renderVillagePanel(p, list) {
+  const c4 = G.ch4;
+  ui.row = Math.max(0, Math.min(BUILDS.length - 1, ui.row));
+  BUILDS.forEach((id, i) => {
+    const b = c4.builds[id], who = HUTS[id]?.who, ok = canBuild(id);
+    const row = el("div", "row" + (i === ui.row ? " sel" : "") + (ok ? " ok" : ""));
+    const cost = el("div", "cost");
+    if (b?.state === "done") { const c = el("span", "have"); c.append(img(BUILD_ICON[id]), document.createTextNode("✓ " + tr("vDone"))); cost.appendChild(c); }
+    else if (b) { const c = el("span", "have"); c.append(img(isHome("vos") ? "vos" : BUILD_ICON[id]), document.createTextNode(tr("vBuilding", { p: Math.floor((100 * b.t) / BUILD_T) }))); cost.appendChild(c); }
+    else {
+      for (const [k, n] of Object.entries(BUILD_COST[id])) { const c = el("span", (inv[k] || 0) >= n ? "have" : "lack"); c.append(img(k), document.createTextNode(`${inv[k] || 0}/${n}`)); cost.appendChild(c); }
+      if (who && !isHome(who)) { const c = el("span", "lack"); c.append(img(who), document.createTextNode(tr("vHome"))); cost.appendChild(c); }
+    }
+    const txt = el("div", "txt"); txt.append(el("b", "", tr("b_" + id)), el("small", "", tr("vd_" + id)));
+    row.append(el("span", "num", String(i + 1)), img(BUILD_ICON[id]), txt, cost);
+    row.addEventListener("click", () => { ui.row = i; startBuild(id); renderPanel(); });
+    list.appendChild(row);
+  });
+  const foot = el("div", "foot"); fillKeys(foot, raw(isHome("vos") ? "vKeysVos" : "vKeys"));
+  p.replaceChildren(el("h2", "", tr("vTitle")), list, foot);
+}
+function villageKey(code) {
+  if (["Enter", "Space", "KeyF"].includes(code)) startBuild(BUILDS[ui.row]);
+  const dm = /^Digit([1-6])$/.exec(code); if (dm) { ui.row = +dm[1] - 1; startBuild(BUILDS[ui.row]); }
+}
+function updateSkills(dt) {
+  const c4 = G.ch4;
+  if (isHome("omar") && !isNightNow()) {
+    c4.fishT += dt;
+    if (c4.fishT >= FISH_EVERY) {
+      c4.fishT = 0;
+      const chest = sharedChest();
+      if (chest) { const it = chest.data.items; if ((it.fish || 0) < 24) { it.fish = (it.fish || 0) + 1; c4.fish++; if (!G.flags.omarChest) { G.flags.omarChest = true; toast(tr("omarFishTip"), 2.8); } } }
+      else if (c4.omarFish < 4) { c4.omarFish++; c4.fish++; if (c4.omarFish === 1 && !G.flags.omarHand) { G.flags.omarHand = true; toast(tr("omarHasFish"), 2.8); } }
+    }
+  }
+  if (isHome("lena") && landObjsOf("planter").some((o) => o.data.crop) && !G.flags.lenaWater) { G.flags.lenaWater = true; toast(tr("lenaWater"), 2.8); }
+}
+
+// ---- evenings at the fire, the ship and the two endings ----
+function updateFire4(dt) {
+  const c4 = G.ch4, nearFire = Math.hypot(P.pos.x - VFIRE.x, P.pos.z - VFIRE.z) < 6.5;
+  if (!G.goals.fire && built4("fire") && homeCount() === 3 && isNightNow() && nearFire && !sleeping) {
+    for (const id of SURV_IDS) { const n = NPC[id], [bx, bz] = BENCHES[SURV_IDS.indexOf(id)]; if (Math.hypot(n.x - bx, n.z - bz) > 3) { n.x = bx; n.z = bz; n.y = groundY4(bx, bz, 6); } }
+    c4.fireNight = true; c4.chatT = 40;
+    talkLine("lena", "f1"); msgQ.push({ kind: "omar", text: `${tr("surv_omar")}: ${tr("f2")}`, key: "f2" }, { kind: "vos", text: `${tr("surv_vos")}: ${tr("f3")}`, key: "f3" }, { kind: "lena", text: `${tr("surv_lena")}: ${tr("f4")}`, key: "f4" });
+    say("diary", "dFireNight");
+    goalDone("fire"); checkEnd4(); saveSoon();
+    return;
+  }
+  // later evenings: now and then somebody says something
+  if (G.goals.fire && isNightNow() && nearFire && homeCount() === 3 && !msg && !msgQ.length) {
+    c4.chatT -= dt;
+    if (c4.chatT <= 0) { c4.chatT = 35 + Math.random() * 20; const id = SURV_IDS[Math.floor(Math.random() * 3)]; talkLine(id, "n_" + id); }
+  }
+}
+function checkEnd4() {
+  const c4 = G.ch4;
+  if (!isCh4() || c4.shipAt || c4.ending || !GOALS4.every((g) => G.goals[g])) return;
+  c4.shipAt = G.time + (isNightNow() ? Math.max(15, ((1.08 - dayPhase()) % 1) * DAY) : 20); // the next morning
+}
+function showShip(on) {
+  if (!shipMesh) {
+    shipMesh = makeShip(); scene.add(shipMesh);
+    shipSmoke = new THREE.Group(); shipMesh.add(shipSmoke); shipSmoke.position.set(0, 11, -11.5);
+    for (let k = 0; k < 18; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), smokeMat.clone()); m.userData.k = k / 18; m.userData.r = k * 1.7; shipSmoke.add(m); }
+  }
+  shipMesh.visible = on;
+}
+function updateShip(dt) {
+  if (!shipMesh || !shipMesh.visible) return;
+  if (!ending4) { shipMesh.position.x -= dt * 1.2; shipMesh.position.y = waveH(shipMesh.position.x, shipMesh.position.z, t) * 0.4 - 0.2; }
+  for (const m of shipSmoke.children) {
+    const u = m.userData; u.k = (u.k + dt * 0.05) % 1;
+    const k = u.k; m.position.set(Math.sin(u.r + k * 4), k * 26, -k * k * 16); m.scale.setScalar(1.2 + k * 7);
+    m.material.color.setScalar(0.32 + k * 0.25); m.material.opacity = 0.75 * (1 - k) * Math.min(1, k * 8);
+  }
+}
+let choiceSel4 = 0;
+function openFinalChoice() {
+  choiceSel4 = 0; stopSteer4(true); if (ui.panel) closePanel();
+  const opts = [["stay", "choiceStay", "stay"], ["signal", "choiceSignal", "villageFire"]];
+  const row = el("div", "choices");
+  const btns = opts.map(([k, label, ic], i) => {
+    const b = el("button", "pick" + (i === choiceSel4 ? " sel" : "")); b.dataset.kind = k;
+    b.append(img(ic), el("b", "", tr(label)), el("kbd", "", String(i + 1)));
+    b.addEventListener("click", (e) => { e.stopPropagation(); startEnding4(k); });
+    row.appendChild(b); return b;
+  });
+  const mark = () => btns.forEach((b, i) => b.classList.toggle("sel", i === choiceSel4));
+  const move = (d) => { choiceSel4 = (choiceSel4 + d + 2) % 2; mark(); };
+  const foot = el("p", "foot"); fillKeys(foot, raw("choiceKeys"));
+  showCard("choice4", [el("small", "", tr("finalKicker")), el("h1", "", tr("finalTitle")), el("p", "lead", tr("finalLead")), row, foot], {
+    Digit1: () => startEnding4("stay"), Digit2: () => startEnding4("signal"), Numpad1: () => startEnding4("stay"), Numpad2: () => startEnding4("signal"),
+    ArrowLeft: () => move(-1), ArrowRight: () => move(1), KeyA: () => move(-1), KeyD: () => move(1), KeyQ: () => move(-1), KeyE: () => move(1),
+    Enter: () => startEnding4(opts[choiceSel4][0]), Space: () => startEnding4(opts[choiceSel4][0]), KeyF: () => startEnding4(opts[choiceSel4][0]),
+  });
+  sfx.pop();
+}
+function startEnding4(kind) {
+  const c4 = G.ch4;
+  if (card.open) closeCard();
+  stopSteer4(true); if (ui.panel) closePanel();
+  c4.ending = kind; c4.choiceAt = null;
+  ending4 = { kind, t: 0, carded: false };
+  document.body.classList.add("cinema");
+  $("radio").classList.remove("show"); msgQ.length = 0; msg = null;
+  showShip(true);
+  if (kind === "signal") {
+    if (!bonfireMesh) { bonfireMesh = makeCampfire(); bonfireMesh.scale.setScalar(3.2); scene.add(bonfireMesh); }
+    bonfireMesh.position.set(BONFIRE.x, topAt(BONFIRE.x, BONFIRE.z) ?? 0.5, BONFIRE.z); bonfireMesh.visible = true;
+    shipMesh.position.set(70, 0, 260); shipMesh.rotation.y = Math.PI;
+    sfx.crackle(); sfx.whoosh(1.4);
+  } else {
+    const ph = dayPhase(); if (ph < 0.6 || ph > 0.9) G.time += (((0.62 - ph) % 1) + 1) % 1 * DAY; // that evening
+    shipMesh.position.set(SHIP0.x, 0, SHIP0.z); shipMesh.rotation.y = -Math.PI / 2;
+    for (const id of SURV_IDS) { const n = NPC[id], [bx, bz] = BENCHES[SURV_IDS.indexOf(id)]; if (n && surv4(id).state === "home") { n.x = bx; n.z = bz; n.y = groundY4(bx, bz, 6); } }
+  }
+  sfx.jingle(); applyLook();
+  saveGame();
+}
+const _ce = new THREE.Vector3();
+function updateEnding4(dt) {
+  const e = ending4; e.t += dt;
+  const ease = (x) => x * x * (3 - 2 * x), lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+  if (e.kind === "stay") { // on the hill at sunset: the village, the fire, and the ship sailing away
+    const k = ease(Math.min(1, e.t / 8)), h = (topAt(-7, 1) ?? 4) + 3.2;
+    camera.position.set(lerp(-9, -6, k), h + k * 0.8, lerp(0.5, 2.5, k));
+    _ce.set(lerp(VFIRE.x, 60, k * 0.75), lerp(1.2, 6, k), lerp(VFIRE.z, 300, k * 0.75));
+    camera.lookAt(_ce);
+    shipMesh.position.x -= dt * 4;
+  } else if (e.t < 3.6) { // the bonfire roars, the ship turns toward the island
+    const k = ease(e.t / 3.6);
+    shipMesh.position.set(lerp(70, 34, k), 0, lerp(260, 120, k));
+    camera.position.set(BONFIRE.x - 4.5, (topAt(BONFIRE.x, BONFIRE.z) ?? 0.5) + 2.4, BONFIRE.z - 5);
+    _ce.set(lerp(BONFIRE.x, shipMesh.position.x, 0.55), 3, lerp(BONFIRE.z, shipMesh.position.z, 0.55)); camera.lookAt(_ce);
+    if (bonfireMesh) animateCampfire(bonfireMesh, t, dt, 1);
+  } else { // from the ship's deck: a last look back at the island
+    const k = (e.t - 3.6) / 5;
+    shipMesh.rotation.y = 0; shipMesh.position.set(34, waveH(34, 120, t) * 0.3 - 0.2, 120 + k * 45);
+    camera.position.set(shipMesh.position.x + 1.2, shipMesh.position.y + 4.3, shipMesh.position.z - 13.4);
+    _ce.set(lerp(20, 0, k), -2, 0); camera.lookAt(_ce);
+    if (bonfireMesh) animateCampfire(bonfireMesh, t, dt, 1);
+  }
+  if (e.t > 8.6 && !e.carded) { e.carded = true; showEndCard(e.kind); }
+}
+function showEndCard(kind) {
+  G.flags.gameDone = true;
+  sfx.jingle();
+  const stats = [[tr("stDays"), String(Math.min(dayNum(), 99))], [tr("stRescued"), `${homeCount()}/3`], [tr("stBuildings"), String(builtCount())],
+    [tr("stFishOmar"), String(G.ch4.fish || 0)], [tr("stCrops"), String(G.count.harvested || 0)], [tr("stDeaths"), String(G.count.deaths)]];
+  const thanks = el("div", "teaser"); thanks.append(el("b", "", tr("endThanks")), el("p", "", tr("endThanksTxt")));
+  const go = el("button", "btn", tr("endKeep")); go.id = "cardGo";
+  const neu = el("button", "btn ghost", tr("newGame"));
+  go.addEventListener("click", (e) => { e.stopPropagation(); keepPlaying(); });
+  neu.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); newGame(true); });
+  const btns = el("div", "btns"); btns.append(go, neu);
+  showCard("end", [el("small", "", tr("endKicker")), el("h1", "", tr(kind === "stay" ? "endStayTitle" : "endSignalTitle")), el("p", "lead", tr(kind === "stay" ? "endStayLead" : "endSignalLead")), statList(stats), thanks, btns]);
+  saveGame();
+}
+function keepPlaying() {
+  closeCard();
+  ending4 = null; document.body.classList.remove("cinema");
+  G.flags.sandbox = true;
+  if (shipMesh) shipMesh.visible = false;
+  renderGoals(); say("diary", G.ch4.ending === "stay" ? "dSandboxStay" : "dSandboxSignal");
+  saveGame();
+}
+
+// ---- entering chapter 4, and leaving it (a load or a new game) ----
+function ensureRaftRig() { // the beached raft gets its sail and rudder back if they went missing
+  if (!objOf("sail")) { const free = [...cells.values()].map((m) => m.userData.cell).find(([x, z]) => !objs.has(key(x, z)) && cells.has(key(x, z + 1))); if (free) addObj("sail", free[0], free[1]); }
+  if (!objOf("rudder")) { const back = [...cells.values()].map((m) => m.userData.cell).filter(([x, z]) => !objs.has(key(x, z)) && !cells.has(key(x, z + 1))).sort((a, b) => Math.abs(a[0]) - Math.abs(b[0]))[0]; if (back) addObj("rudder", back[0], back[1]); }
+}
+function enter4() {
+  measureRaft();
+  const r = G.ch3.raft; raft.position.set(r.x, 0, r.z); raft.rotation.set(0, r.yaw, 0);
+  for (const id of SURV_IDS) placeNPC(id);
+  showGangway();
+  showShip(!!G.ch4.shipSeen && !G.ch4.ending);
+  if (G.ch4.ending === "signal") { if (!bonfireMesh) { bonfireMesh = makeCampfire(); bonfireMesh.scale.setScalar(3.2); scene.add(bonfireMesh); } bonfireMesh.position.set(BONFIRE.x, topAt(BONFIRE.x, BONFIRE.z) ?? 0.5, BONFIRE.z); bonfireMesh.visible = true; }
+  if (shipMesh && G.ch4.shipSeen && !G.ch4.ending) { shipMesh.position.set(SHIP0.x, 0, SHIP0.z); shipMesh.rotation.y = -Math.PI / 2; }
+  document.body.classList.add("ch4");
+}
+function leave4() {
+  for (const id of SURV_IDS) { const n = NPC[id]; if (n && n.mesh.parent) n.mesh.parent.remove(n.mesh); }
+  if (gangMesh) { scene.remove(gangMesh); gangMesh = null; }
+  if (shipMesh) shipMesh.visible = false;
+  if (bonfireMesh) bonfireMesh.visible = false;
+  for (const i of islets) if (i.spot.panel) { i.spot.panel.rotation.z = 0; i.spot.panel.userData.lift = 0; }
+  P_steer4 = null; ending4 = null;
+  document.body.classList.remove("ch4", "sail4", "cinema");
+}
+function startChapter4(withIntro) {
+  G.chapter = 4;
+  G.ch4 = freshCh4();
+  G.flags.chapter3Done = true;
+  G.ch3.revealed = true; G.ch3.salvage = 0; // the tide uncovered more of the wreck: scrap for a crowbar
+  for (const g of GOALS4) G.goals[g] = false;
+  G.time = Math.max(G.time, (CH4_PHASE - START_PHASE) * DAY);
+  G.rain.until = -1; G.rain.next = G.time + 300; rainK = 0;
+  ensureRaftRig();
+  // the raft is pushed back into the water and turned to face the sea
+  G.ch3.raft = { x: LANDING.x, z: LANDING.z + 0.5, yaw: Math.PI + 0.35 };
+  enter4();
+  showIslets(true);
+  sel = "hook"; setHeld(); renderHotbar(); renderGoals(); renderStats(); applyLook();
+  const after = () => { say("diary", "dCh4Start"); say("radio", "rCh4"); say("diary", "dCh4Plan"); };
+  if (withIntro) startIntro(["intro4_1", "intro4_2", "intro4_3"], after); else after();
+  saveGame();
+}
+// everything chapter 4 does in a frame (after chapter 3's island update)
+function updateCh4(dt) {
+  const c4 = G.ch4;
+  updateNPCs(dt);
+  // passengers step ashore once the raft is back
+  const cs = raftToScene(raftCenter.x, raftCenter.z, _rl);
+  if (Math.hypot(cs.x, cs.z) < HOME_R) arriveHome();
+  updateBuilds(dt);
+  updateSkills(dt);
+  updateFire4(dt);
+  if (c4.shipAt && G.time >= c4.shipAt && !c4.shipSeen) {
+    c4.shipSeen = true; showShip(true); shipMesh.position.set(SHIP0.x, 0, SHIP0.z); shipMesh.rotation.y = -Math.PI / 2;
+    sfx.radio(); say("radio", "rShip"); say("diary", "dShip"); c4.choiceAt = G.time + 14;
+  }
+  updateShip(dt);
+  if (c4.choiceAt && G.time >= c4.choiceAt && !c4.ending && !card.open && !ui.panel && !sleeping && !dead) { c4.choiceAt = null; openFinalChoice(); }
+}
+
+// ---- aiming and actions in chapter 4 ----
+function aim4(o, d, near) {
+  ray.far = 4.5;
+  const rh = ray.intersectObjects([...objs.values()].map((q) => q.hit), false);
+  if (rh.length) near("raftobj", rh[0].distance, { obj: rh[0].object.userData.obj });
+  for (const id of SURV_IDS) {
+    const n = NPC[id], st = surv4(id); if (!n || st.state === "raft") continue;
+    const p = n.mesh.getWorldPosition(_v);
+    if (st.state === "trapped") { const tt = raySphere(o, d, p.x, p.y + 0.5, p.z, 1.15); if (tt !== null && tt < 4.5) near("lena4", tt, {}); continue; }
+    if (st.state === "sick") { const tt = raySphere(o, d, p.x, p.y + 0.3, p.z, 1.0); if (tt !== null && tt < 4.5) near("omar4", tt, {}); continue; }
+    if (st.state === "rock") { const tt = raySphere(o, d, ROCK_C.x, ROCK_TOP * 0.6, ROCK_C.z, 3.6); if (tt !== null && tt < 11) near("rock4", tt, {}); continue; }
+    const tt = raySphere(o, d, p.x, p.y + 1.1, p.z, 0.55); if (tt !== null && tt < 4) near("villager", tt, { npc: id });
+  }
+}
+function act4() { // { label, run } for what F does now (run null = just information)
+  const k = a3.kind;
+  if (k === "raftobj") return objAction(a3.obj, sel);
+  if (k === "lena4") return sel === "crowbar" && inv.crowbar > 0 ? { label: raw("actPry"), run: freeLena } : { label: raw(inv.crowbar > 0 ? "actPickCrowbar" : "actNeedCrowbar"), run: null };
+  if (k === "omar4") {
+    const st = surv4("omar");
+    if (FOODS4.includes(sel) && inv[sel] > 0 && !st.fed) return { label: raw("actGiveOmar", { x: raw("it_" + sel) }), run: () => giveOmar(sel) };
+    if (WATERS4.includes(sel) && inv[sel] > 0 && !st.drank) return { label: raw("actGiveOmar", { x: raw("it_" + sel) }), run: () => giveOmar(sel) };
+    return { label: raw("actOmarNeeds", { a: st.fed ? "✓" : "✗", b: st.drank ? "✓" : "✗" }), run: () => talkLine("omar", "s_omar") };
+  }
+  if (k === "rock4") return sel === "gangway" && inv.gangway > 0 ? { label: raw("actGangway"), run: layGangway } : { label: raw(inv.gangway > 0 ? "actPickGangway" : "actNeedGangway"), run: () => talkLine("vos", "s_vos") };
+  if (k === "villager") return { label: raw("actTalk", { x: raw("surv_" + a3.npc) }), run: () => talkTo(a3.npc) };
+  return null;
+}
+function primary4() { // true: chapter 4 handled the F press
+  if (ending4) return true;
+  if (P_steer4) { stopSteer4(); return true; }
+  computeAim3();
+  const a = act4();
+  if (a && a.run && hook.state === "held") { a.run(); swing = 1; saveSoon(); return true; }
+  if (a && !a.run) { toast(a.label.replace(/\[|\]/g, ""), 2.2); sfx.denied(); return true; }
+  return false;
+}
+function hint4() {
+  if (ending4) return "";
+  if (P_steer4) return raw("hSteer4");
+  const a = act4();
+  if (a) return a.run ? raw("clickDo", { a: a.label }) : a.label;
+  if (onRaft4() && (sel === "spear" || sel === "knife") && shark.state !== "flee" && shark.head(_h).distanceTo(camera.position) < 6) return raw("hStabShark");
+  return null;
+}
+function goalText4(g) {
+  if (g === "village") return tr("g4_village", { n: builtCount() });
+  const st = G.ch4 && SURV_IDS.includes(g) ? surv4(g).state : null;
+  if (st === "raft" || st === "free") return tr("g4_" + g) + " — " + tr("g4OnWay");
+  return tr("g4_" + g);
+}
+function tipText4() {
+  const c4 = G.ch4, s = G.stats, gl = G.goals;
+  if (c4.ending || G.flags.sandbox) return raw("tipFree4");
+  if (P_steer4) return raw("tipSteer4");
+  if (s.water < 30 && !(inv.bottle || inv.cupWater || inv.coconut)) return raw("tipDrinkPool");
+  if (s.food < 30 && !["fish", "cooked", "coconut", "banana", "potato", "bakedPotato", "cookedMeat", "meat"].some((k) => inv[k] > 0)) return raw("tipFood3");
+  if (SURV_IDS.some((id) => surv4(id).state === "raft")) return raw("tipSailHome");
+  const wait = SURV_IDS.find((id) => surv4(id).state === "free");
+  if (wait) return raw("tipBoard", { x: raw("surv_" + wait) });
+  const away = (id) => { const I = ISLETS[SURV_IDS.indexOf(id)]; return Math.hypot(P.pos.x - I.x, P.pos.z - I.z) > 30; };
+  const sailTo = (id) => raw(onRaft4() ? "tipSteerTo" : "tipSailTo", { x: raw("surv_" + id) });
+  if (surv4("lena").state === "trapped") {
+    if (!(inv.crowbar > 0)) return inv.scrap >= 2 && inv.plank >= 1 ? raw("tipCrowbar") : raw("tipScrap4");
+    return away("lena") ? sailTo("lena") : raw("tipPry");
+  }
+  if (surv4("omar").state === "sick") {
+    const st = surv4("omar");
+    if (!st.fed && !FOODS4.some((k) => inv[k] > 0)) return raw("tipOmarFood");
+    if (!st.drank && !WATERS4.some((k) => inv[k] > 0)) return raw("tipOmarWater");
+    return away("omar") ? sailTo("omar") : raw("tipOmarGive");
+  }
+  if (surv4("vos").state === "rock") {
+    if (!(inv.gangway > 0)) return raw("tipGangway");
+    if (away("vos")) return sailTo("vos");
+    return shark.state === "flee" ? raw("tipLayGangway") : raw("tipDriveShark");
+  }
+  if (!gl.village) return BUILDS.some((k) => c4.builds[k]?.state === "building") ? raw("tipBuilding", { n: builtCount() }) : raw("tipVillage", { n: builtCount() });
+  if (!gl.fire) return raw("tipFireNight");
+  return raw("tipShip");
 }
 
 // ---------- update ----------
@@ -3503,7 +4350,10 @@ function step(dt) {
   if (G.chapter === 2 && G.ch2) { updateStorm(dt); updateSail(dt); }
   applyLook();
   const prevBob = bob;
-  if (ch3) { // the raft lies beached in the shallows; you walk the island
+  if (isCh4()) { // the raft is a boat again: it floats, sails and carries you
+    updateRaft4(dt);
+    if (P_steer4) lockAtRudder(); else if (!ending4) updatePlayer3(dt);
+  } else if (ch3) { // the raft lies beached in the shallows; you walk the island
     bob = 0; raft.position.y = -0.12 + waveH(raft.position.x, raft.position.z, t) * 0.25; raft.rotation.z = 0; raft.rotation.x = 0;
     updatePlayer3(dt);
   } else {
@@ -3518,7 +4368,8 @@ function step(dt) {
   shakeK = Math.max(0, shakeK - dt * 1.6);
   const sh = shakeK * shakeK * 0.08;
   camera.position.set(P.pos.x + (Math.random() - 0.5) * sh, P.pos.y + EYE + (ch3 ? eyeOff : 0) + (P.onGround ? Math.sin(P.walkT * 2) * 0.03 : 0) + (Math.random() - 0.5) * sh, P.pos.z);
-  camera.rotation.set(P.pitch, P.yaw, raft.rotation.z * 0.5 + Math.sin(t * 0.8) * 0.004);
+  camera.rotation.set(P.pitch, P.yaw, (isCh4() ? 0 : raft.rotation.z * 0.5) + Math.sin(t * 0.8) * 0.004);
+  if (ending4) updateEnding4(dt); // the closing shots take the camera
   // hands
   const charge = hook.state === "charging" ? hook.charge : 0;
   swing = Math.max(0, swing - dt * 4);
@@ -3533,7 +4384,7 @@ function step(dt) {
   view.rotation.set(charge * 0.6 - swing * 0.5 - th * (chop ? -0.9 : 0.15) + (chop ? 0.5 * (1 - th) - 0.3 : 0), 0.08 - th * 0.08 + bd * 0.1, 0);
   if (sel === "bow" && heldModels.bow) setBowDraw(heldModels.bow, bd, inv.arrow > 0);
   tip.position.set(0.03, 0.16, -0.15);
-  view.visible = started && !P_steer; // at the tiller both hands are on the rudder
+  view.visible = started && !P_steer && !P_steer4 && !ending4; // at the tiller both hands are on the rudder
   updateHook(dt);
   updateDebris(dt);
   updateFish(dt);
@@ -3541,6 +4392,7 @@ function step(dt) {
   // the shark: a swimmer is prey once they have been in the water a moment
   sharkCtx.radius = ch3 ? 27 : raftCenter.half;
   sharkCtx.center = ch3 ? ISLE_C : raftCenter;
+  if (isCh4()) sharkPlace4();
   sharkCtx.pickBlock = ch3 ? noBlock : pickBlock;
   sharkCtx.swimmer = P.inWater && P.waterT > 0.6 && !dead && (!ch3 || deepAt(P.pos.x, P.pos.z)) ? P.pos : null;
   // the shark is bolder at night and in the storm: it comes for the raft sooner and hunts faster
@@ -3658,6 +4510,7 @@ function serialize() {
       bags: bags3.map((b) => ({ x: b.x, y: b.y, z: b.z, items: b.items })),
       arrows: arrows3.filter((a) => a.stuck).map((a) => a.mesh.position.toArray().map((v) => +v.toFixed(2))),
     } : null,
+    ch4: isCh4() ? { ...G.ch4, sail: { ...G.ch4.sail, v: 0, omega: 0, turn: 0 } } : null,
   };
 }
 function saveGame() {
@@ -3665,12 +4518,14 @@ function saveGame() {
   if (!started) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch {}
 }
-// v1 -> v3: chapter 1, no chapter-2/3 state; v2 -> v3: chapter 1 or 2, no chapter-3 state. The rest keeps its shape.
+// v1 -> v4: chapter 1, no chapter-2/3/4 state; v2 -> v4: chapter 1 or 2; v3 -> v4: chapters 1-3, no chapter-4 state.
+// The rest keeps its shape.
 function migrate(s) {
   if (!s || !Array.isArray(s.cells)) return null;
-  if (s.v === 1) return { ...s, v: SAVE_V, chapter: 1, ch2: null, ch3: null, migratedFrom: 1 };
-  if (s.v === 2) return { ...s, v: SAVE_V, chapter: s.chapter === 2 ? 2 : 1, ch3: null, migratedFrom: 2 };
-  if (s.v === 3) return s;
+  if (s.v === 1) return { ...s, v: SAVE_V, chapter: 1, ch2: null, ch3: null, ch4: null, migratedFrom: 1 };
+  if (s.v === 2) return { ...s, v: SAVE_V, chapter: s.chapter === 2 ? 2 : 1, ch3: null, ch4: null, migratedFrom: 2 };
+  if (s.v === 3) return { ...s, v: SAVE_V, chapter: Math.min(3, s.chapter || 1), ch4: null, migratedFrom: 3 };
+  if (s.v === 4) return s;
   return null;
 }
 function readSave() {
@@ -3748,6 +4603,23 @@ function newChapter2Game(withIntro) {
   tail.visible = false;
   startChapter2(withIntro);
 }
+// ?chapter=4 (tests, screenshots, a quick look): chapter 3 done (a small camp, the antenna on the hill), then chapter 4
+function newChapter4Game(withIntro) {
+  newChapter3Game(false);
+  msgQ.length = 0; msg = null;
+  const put = (type, x, z) => putLandObj(type, x, z);
+  put("antenna", SUMMIT.x, SUMMIT.z); put("workbench", -1, 11); put("campfire", 1, 12); put("chest", 3, 11);
+  const bed = put("bed", -2, 12); G.ch3.spawn = { x: bed.x, z: bed.z, y: bed.base + LOBJ_TOP.bed };
+  const pl = put("planter", -12, 10); pl.data.crop = "potato"; pl.data.g = 0.3; pl.data.wetUntil = G.time + 200; updatePlanter(pl, 0);
+  put("planter", -12, 11);
+  G.ch3.revealed = true;
+  Object.assign(G.goals, { shelter: true, water: true, bow: true, crop: true, antenna: true });
+  Object.assign(G.flags, { chapter3Done: true, oldFire: true, night4: true, built3: true, bedTip: true, fire3: true, bench: true, planterTip: true, chop1: true, seedTip: true, planted: true });
+  Object.assign(G.count, { placed: 40, harvested: 2, boars: 1, palms: 3 });
+  Object.assign(G.inv, { axe: 1, pickaxe: 1, bow: 1, arrow: 6, torch: 2, plank: 14, stone: 8, rope: 4, leaf: 4, scrap: 2, thatch: 4, cup: 1, cupWater: 1, bakedPotato: 1, banana: 2, seedPotato: 1 });
+  G.time = Math.max(G.time, (CH4_PHASE - 0.2 - START_PHASE) * DAY);
+  startChapter4(withIntro);
+}
 // ?chapter=3 (tests, screenshots, a quick look): chapters 1 and 2 done, with a dog, then chapter 3 begins on the beach
 function newChapter3Game(withIntro) {
   newChapter2Game(false);
@@ -3768,7 +4640,7 @@ function loadGame(s = readSave()) {
     G = freshState();
     Object.assign(G.stats, s.stats); Object.assign(G.inv, s.inv); Object.assign(G.flags, s.flags); Object.assign(G.goals, s.goals); Object.assign(G.count, s.count);
     Object.assign(G.rain, s.rain || {}); G.time = s.time || 0; inv = G.inv;
-    G.chapter = s.chapter === 3 && s.ch3 && s.ch2 ? 3 : s.chapter >= 2 && s.ch2 ? 2 : 1;
+    G.chapter = s.chapter === 4 && s.ch4 && s.ch3 && s.ch2 ? 4 : s.chapter >= 3 && s.ch3 && s.ch2 ? 3 : s.chapter >= 2 && s.ch2 ? 2 : 1;
     for (const [x, z] of s.cells) addBlock(x, z);
     if (!cells.has("0,0")) addBlock(0, 0);
     for (const o of s.objs || []) if (cells.has(key(o.x, o.z)) && OBJ_TYPES.has(o.type)) addObj(o.type, o.x, o.z, o.data);
@@ -3783,7 +4655,8 @@ function loadGame(s = readSave()) {
       if (c2.bank) showBank();
       for (const w of c2.wrecks) { showWing(w); if (!w.looted && G.chapter === 2) spawnWreckLoot(w); }
       if (c2.door) showDoor();
-      if (G.chapter === 3) load3(s);
+      if (G.chapter === 4) G.ch4 = load4(s);
+      if (G.chapter >= 3) load3(s);
       else if (c2.pet.state === "raft" && c2.pet.kind) { buildPet(c2.pet.kind); raft.add(PET.mesh); if (!cells.has(key(Math.round(c2.pet.x), Math.round(c2.pet.z)))) { c2.pet.x = 0; c2.pet.z = 0; } }
       for (const f of c2.floating || []) { const l = toLocal(f.x, f.z, {}); spawnDebris("obj", l.x, l.z, { objType: f.type, objData: f.data, slow: true, special: true }); }
       delete c2.floating;
@@ -3795,20 +4668,32 @@ function loadGame(s = readSave()) {
     const [px, pz] = s.pos || [0, 0];
     const onRaft = cells.has(key(Math.round(px), Math.round(pz)));
     P.pos.set(onRaft ? px : 0, RAFT_TOP + bob + 0.05, onRaft ? pz : 0); P.vel.set(0, 0, 0);
-    if (G.chapter === 3) { const [x, y, z] = s.ch3.pos3 || [LANDING.x, 1, LANDING.z - 4]; P.pos.set(x, (topAt(x, z) ?? y) > y + 0.6 ? topAt(x, z) + 0.05 : y + 0.05, z); P.onGround = false; }
+    if (G.chapter >= 3) { const [x, y, z] = s.ch3.pos3 || [LANDING.x, 1, LANDING.z - 4]; P.pos.set(x, (topAt(x, z) ?? y) > y + 0.6 ? topAt(x, z) + 0.05 : y + 0.05, z); P.onGround = false; }
+    if (G.chapter === 4) { if (G.ch4.ending) G.flags.sandbox = true; raftHomeIfLost(); }
     lookTarget.yaw = P.yaw = s.yaw ?? 0.35; lookTarget.pitch = P.pitch = -0.15;
     sel = s.sel || "hook";
     rainK = G.time < G.rain.until ? 1 : 0;
     started = true; view.visible = true; document.body.classList.remove("menu");
     setHeld(); renderHotbar(); renderGoals(); renderStats(); applyLook();
-    say("diary", G.chapter === 3 ? "dWelcomeBack3" : G.chapter === 2 ? "dWelcomeBack2" : "dWelcomeBack", { d: dayNum() });
+    say("diary", G.chapter === 4 ? "dWelcomeBack4" : G.chapter === 3 ? "dWelcomeBack3" : G.chapter === 2 ? "dWelcomeBack2" : "dWelcomeBack", { d: dayNum() });
     // a finished chapter 1 (also from an old save): offer chapter 2 right away
     if (G.chapter === 1 && G.flags.chapterDone && !DEBUG) setTimeout(() => { if (G.chapter === 1 && !card.open) completeChapter(); }, 600);
+    // a finished chapter 3 (saved before chapter 4 existed): offer chapter 4 right away
+    if (G.chapter === 3 && G.flags.chapter3Done && !DEBUG) setTimeout(() => { if (G.chapter === 3 && !card.open) completeChapter3(true); }, 600);
     return true;
   } catch (e) {
     console.warn("save could not be loaded, starting fresh", e && e.message);
     return false;
   }
+}
+// chapter 4 from a save: survivors, buildings, the raft's sail and the story so far
+function load4(s) {
+  const f = freshCh4(), c4 = Object.assign(f, s.ch4);
+  c4.surv = { lena: { ...freshCh4().surv.lena, ...(s.ch4.surv?.lena || {}) }, omar: { ...freshCh4().surv.omar, ...(s.ch4.surv?.omar || {}) }, vos: { ...freshCh4().surv.vos, ...(s.ch4.surv?.vos || {}) } };
+  c4.sail = { ...freshCh4().sail, ...(s.ch4.sail || {}), v: 0, omega: 0, turn: 0 };
+  c4.builds = s.ch4.builds || {}; c4.wind = { ...freshCh4().wind, ...(s.ch4.wind || {}) };
+  for (const g of GOALS4) G.goals[g] = !!s.goals?.[g];
+  return c4;
 }
 // chapter 3 from a save: the island with your changes, your camp, your bags and the pet
 function load3(s) {
@@ -3855,18 +4740,18 @@ function renderMenu() {
   cont.textContent = started ? tr("resume") : tr("continue");
   neu.textContent = confirmNew ? tr("newConfirm") : tr("newGame");
   neu.classList.toggle("primary", !started && !save);
-  const sub = (c) => tr(c === 3 ? "menuSub3" : c === 2 ? "menuSub2" : "menuSub");
+  const sub = (c) => tr(c === 4 ? "menuSub4" : c === 3 ? "menuSub3" : c === 2 ? "menuSub2" : "menuSub");
   $("menuSub").textContent = save && !started ? `${sub(save.chapter)} · ${tr("menuSave", { d: Math.floor(START_PHASE + (save.time || 0) / DAY) + 1 })}` : sub(G.chapter);
 }
 $("btnContinue").addEventListener("click", (e) => {
   e.stopPropagation(); startAudio();
-  if (!started && !loadGame()) (CH3_START ? newChapter3Game(true) : CH2_START ? newChapter2Game(true) : newGame(true));
+  if (!started && !loadGame()) (CH4_START ? newChapter4Game(true) : CH3_START ? newChapter3Game(true) : CH2_START ? newChapter2Game(true) : newGame(true));
   lockPointer();
 });
 $("btnNew").addEventListener("click", (e) => {
   e.stopPropagation(); startAudio();
   if ((started || readSave()) && !confirmNew) { confirmNew = true; renderMenu(); return; }
-  confirmNew = false; CH3_START ? newChapter3Game(true) : CH2_START ? newChapter2Game(true) : newGame(true); lockPointer(); renderMenu();
+  confirmNew = false; CH4_START ? newChapter4Game(true) : CH3_START ? newChapter3Game(true) : CH2_START ? newChapter2Game(true) : newGame(true); lockPointer(); renderMenu();
 });
 overlay.addEventListener("click", () => { if (started) lockPointer(); });
 
@@ -3893,7 +4778,7 @@ requestAnimationFrame(loop);
 // ---------- debug hooks (tests, screenshots, recording: ?debug) ----------
 if (DEBUG) {
   overlay.classList.add("hidden");
-  if (!params.has("menu")) { if (!(params.has("continue") && loadGame())) (CH3_START ? newChapter3Game(params.has("intro")) : CH2_START ? newChapter2Game(params.has("intro")) : newGame(params.has("intro"))); }
+  if (!params.has("menu")) { if (!(params.has("continue") && loadGame())) (CH4_START ? newChapter4Game(params.has("intro")) : CH3_START ? newChapter3Game(params.has("intro")) : CH2_START ? newChapter2Game(params.has("intro")) : newGame(params.has("intro"))); }
   window.__p3d = {
     P, hook, debris, cells, objs, keys, shark, fishes, cfg, RECIPES,
     get G() { return G; }, get inv() { return inv; },
@@ -3954,10 +4839,25 @@ if (DEBUG) {
     // chapter 3
     ch3Game: (intro) => newChapter3Game(!!intro), startChapter3, get ch3() { return G.ch3; }, landObjs, bags3, arrows3, crabs, boars, gulls, PROPS, POOL, SUMMIT, LANDING, CAMP, LAGOON, SURVIVORS,
     cellAt, topAt, setCellAt: (x, y, z, t) => { setCell(x, y, z, t ? { t, h: 1, p: true } : null); voxDirty = true; checkShelter(); },
-    aim3: () => { computeAim3(); return { kind: a3.kind, t: a3.t, place: a3.place, placeObj: a3.placeObj ? { ...a3.placeObj } : null, prop: a3.prop ? { kind: a3.prop.kind, id: a3.prop.id } : null, block: a3.block ? { x: a3.block.x, y: a3.block.y, z: a3.block.z, t: a3.block.c.t } : null, obj: a3.obj?.type ?? null }; },
+    aim3: () => { computeAim3(); return { kind: a3.kind, npc: a3.npc ?? null, t: a3.t, place: a3.place, placeObj: a3.placeObj ? { ...a3.placeObj } : null, prop: a3.prop ? { kind: a3.prop.kind, id: a3.prop.id } : null, block: a3.block ? { x: a3.block.x, y: a3.block.y, z: a3.block.z, t: a3.block.c.t } : null, obj: a3.obj?.type ?? null }; },
     addLandObj: (type, x, z) => { const y0 = topAt(x, z); const c = cellAt(x, Math.round(y0 - 0.5 + 0.01), z); const cy = c && c.h < 1 ? Math.round(y0 - 0.5 + 0.01) : Math.round(y0 + 0.5); return addLandObj(type, x, cy, z, y0); },
     refreshProps, shelter: shelterState, gone: (id) => G.ch3.gone[id] !== undefined, bow, pet3: () => (G.ch3 ? { ...G.ch3.pet, kind: G.ch2?.pet.kind, state: G.ch2?.pet.state, digT: PET.digT, digNext: PET.digNext, sleeping: zzz.visible, onScene: PET.mesh?.parent === scene } : null),
     eye: () => eyeOff, voxRay: (o, d, m) => { const r = voxRay(o, d, m); return r && { x: r.x, y: r.y, z: r.z, nx: r.nx, ny: r.ny, nz: r.nz, t: r.t }; }, cam: () => ({ p: camera.position.toArray(), d: camera.getWorldDirection(new THREE.Vector3()).toArray() }), sleeping: () => !!sleeping, nearBench, isNight: isNightNow, completeChapter3, deep: (x, z) => deepAt(x, z),
+    // chapter 4
+    ch4Game: (intro) => newChapter4Game(!!intro), startChapter4, get ch4() { return G.ch4; }, NPC, ISLETS, ROCK_C, VFIRE, BENCHES, HUTS, DOCK, BUILDS,
+    raft4: () => ({ ...G.ch3.raft, y: raft.position.y, v: G.ch4.sail.v, level: G.ch4.sail.level, aground: !!G.ch4.aground, onRaft: onRaft4(), steering: !!P_steer4 }),
+    moveRaft: (x, z, yaw) => { moveRaftTo(x, z, yaw ?? G.ch3.raft.yaw); }, raftScene: (lx, lz) => raftToScene(lx, lz, {}), seats: () => seatCells(),
+    steer4: (on) => { if (on) startSteer4(objOf("rudder")); else stopSteer4(true); }, act4: () => { computeAim3(); const a = act4(); return a ? { label: a.label, run: !!a.run, kind: a3.kind } : { kind: a3.kind }; },
+    surv: (id) => ({ ...G.ch4.surv[id], pos: NPC[id] ? NPC[id].mesh.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) : null, onRaft: NPC[id]?.mesh.parent === raft }),
+    startBuild, finishBuilds: () => { for (const id of BUILDS) { const b = G.ch4.builds[id]; if (b && b.state === "building") { b.t = BUILD_T; applyOps(b.ops.slice(b.i)); b.i = b.ops.length; finishBuild(id); } } },
+    builds: () => Object.fromEntries(Object.entries(G.ch4.builds).map(([k, b]) => [k, { state: b.state, t: b.t, i: b.i, n: b.ops?.length }])),
+    sharedChest: () => sharedChest()?.data.items ?? null, sailTarget: () => sailTarget4(), checkEnd4, openFinalChoice, startEnding: startEnding4, keepPlaying,
+    ending: () => (ending4 ? { kind: ending4.kind, t: ending4.t, carded: ending4.carded } : null), skipEnding: () => { if (ending4) ending4.t = 8.5; }, endingT: (v) => { if (ending4) ending4.t = v; },
+    ship: () => !!shipMesh?.visible, shipPos: () => (shipMesh ? shipMesh.position.toArray() : null), tabbed, shownSlots, nextCat, isNightNow, VMAX4,
+    setSurv: (id, state, x, z) => { Object.assign(G.ch4.surv[id], { state, x, z }); if (state === "home") G.goals[id] = true; placeNPC(id); renderGoals(); },
+    talkTo, layGangway, hitShark, npcPose: (id) => { const n = NPC[id]; return n ? { x: n.x, y: n.y, z: n.z, speed: n.speed, parent: n.mesh.parent === raft ? "raft" : n.mesh.parent === scene ? "scene" : null } : null; },
+    mapNorth: () => { const a = toLocal(Fr.x, Fr.z - 100, {}); return { want: Math.atan2(a.x, -a.z), drawn: ISLE_YAW }; },
+    islet: (id) => { const i = islets[SURV_IDS.indexOf(id)]; return { x: i.s.x, z: i.s.z, person: { ...i.spot.person }, smoke: i.sm.visible }; }, isletTop, isletBed,
     state: () => ({ chapter: G.chapter, hook: hook.state, carry: hook.carry.length, carryTypes: hook.carry.map((d) => d.type), fishOn: hook.fish, inv: { ...inv }, blocks: cells.size, cells: [...cells.keys()], pos: P.pos.toArray(), place: aim.place, remove: aim.remove, removeT: removeHold.t, t, stats: { ...G.stats }, shark: shark.state, day: dayNum(), phase: dayPhase(), goals: { ...G.goals }, obj: aim.obj ? aim.obj.type : null, dead: !!dead, sel }),
   };
 }
