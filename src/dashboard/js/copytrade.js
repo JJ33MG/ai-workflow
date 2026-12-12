@@ -65,7 +65,8 @@ export function copyTradeBody(r) {
     table(
       ["Strategie", "Hoe kiest ze?", "Gekocht", "Nog open", "Resultaat", "Winst-trades", "Klaar voor live?"],
       r.strategies.map((st) =>
-        h("tr", {}, h("td", {}, h("strong", {}, st.label)), h("td", { class: "muted ct-why" }, STRATEGY_WHY[st.id] ?? ""), h("td", {}, String(st.trades)), h("td", {}, String(st.open)),
+        h("tr", {}, h("td", {}, h("strong", {}, st.label), st.stopped ? h("div", { class: "inv-risk" }, "gestopt: opent niets nieuws") : null),
+          h("td", { class: "muted ct-why" }, STRATEGY_WHY[st.id] ?? "", st.stopped ? h("div", {}, st.stopped) : null), h("td", {}, String(st.trades)), h("td", {}, String(st.open)),
           h("td", {}, st.trades ? h("span", {}, res(st.totalEur), h("span", { class: "muted" }, ` (${pct(st.pct)})`)) : "nog geen trade"),
           h("td", {}, st.winRate == null ? "–" : `${Math.round(st.winRate * 100)}%`),
           h("td", { title: st.decision.reasons.join("; ") }, st.decision.pass ? "ja ✓" : `nog niet: ${st.decision.reasons[0] ?? ""}`)),

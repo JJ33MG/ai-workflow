@@ -16,6 +16,14 @@ export interface Strategy {
   maxHoldMin: number | null;
 }
 
+/**
+ * Jarne, 12 Dec: after two weeks the memecoin copy strategies lost after costs (18% winners). They open no new paper
+ * trades; open ones still close with the trader and their history stays visible. The list is the setting
+ * `copytrade.stopped` when it exists (so one can be resumed without a deploy), else this default.
+ */
+export const DEFAULT_STOPPED: StrategyId[] = ["top10", "top50", "steady", "steady_safe", "smart", "smart_solo", "wallets"];
+export const STOP_REASON = "gestopt op 12 dec: memecoins blind kopiëren verloor op papier na kosten (18% winnaars); opent niets nieuws, de geschiedenis blijft zichtbaar";
+
 export const STRATEGIES: Strategy[] = [
   { id: "top10", label: "Top 10 van de maand", minLiquidityUsd: 0, maxHoldMin: null },
   { id: "top50", label: "Top 50 van de maand", minLiquidityUsd: 0, maxHoldMin: null },

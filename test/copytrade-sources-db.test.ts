@@ -17,6 +17,8 @@ describe.skipIf(!url)("copy-trade sources", async () => {
     await db.copyAlert.deleteMany();
     await db.copyTrader.deleteMany();
     await db.setting.deleteMany({ where: { key: { startsWith: "copytrade." } } });
+    // These tests check how each strategy copies; since 12 Dec the memecoin ones are stopped by default.
+    await setSetting("copytrade.stopped", []);
   });
 
   // A fake Hyperliquid: one consistent winner with 12 winning longs in October, one loser.

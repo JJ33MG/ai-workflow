@@ -21,6 +21,8 @@ import {
   priceExit,
   decide,
   SMART,
+  DEFAULT_STOPPED,
+  STOP_REASON,
   type BoardRow,
   type StrategyId,
 } from "../lib/copytrade.js";
@@ -65,6 +67,11 @@ async function followed(): Promise<Record<StrategyId, string[]>> {
   const s = await sourceSets().catch(() => ({ wallets: [] as string[], veryGood: [] as string[], hl: [] as string[] }));
   // Good wallets also count as "good traders" for the smart formula's confluence.
   return { ...f, smart: [...new Set([...f.smart, ...s.wallets])], smart_solo: s.veryGood, wallets: s.wallets, hl: s.hl };
+}
+
+/** The strategies that open no new paper trades (Jarne, 12 Dec): the setting when it exists, else the memecoin ones. */
+export async function stoppedStrategies(): Promise<Set<string>> {
+  return new Set((await getSetting<string[]>("copytrade.stopped")) ?? DEFAULT_STOPPED);
 }
 
 /** Daily: store today's 30-day and 7-day boards; the first run also starts the 21-day clock. */
@@ -123,7 +130,9 @@ export async function onTrade(
 
   if (t.side === "buy") {
     const f = await followed();
-    const strategies = STRATEGIES.filter((s) => f[s.id].includes(t.userId));
+    // 12 Dec: stopped strategies open nothing new; their open positions still close with the trader.
+    const stopped = await stoppedStrategies();
+    const strategies = STRATEGIES.filter((s) => !stopped.has(s.id) && f[s.id].includes(t.userId));
     // Every buy gets a price, also from traders we don't follow: the dashboard's "what if we copied everything" needs it.
     if (!dexChain(t.chain)) return note(`overgeslagen: ${t.chain} niet te prijzen`);
     const price = await priceOf(prices, t.chain, t.tokenAddress).catch(() => null);
@@ -300,11 +309,12 @@ export async function buildReport(deps: { now?: Date; solPrice?: () => Promise<n
   const solNowPct = solNow && start.solPrice ? solNow / start.solPrice - 1 : null;
   const lines: string[] = [`📈 Copy-trade op papier: dag ${dayNr} van ${TEST_DAYS}`, "Live gaan mag pas bij: 100+ gesloten trades, winst ook met 5% kosten, en beter dan SOL.", ""];
 
+  const stopped = await stoppedStrategies();
   for (const s of STRATEGIES) {
     const r = summarize(positions, s.id, now);
     const n = positions.filter((p) => p.strategy === s.id).length;
     const total = r.realizedEur + r.unrealizedEur;
-    lines.push(`• ${s.label}: vandaag ${r.openedToday} gekocht, ${r.closedToday} verkocht (${eur(r.todayEur)})`);
+    lines.push(`• ${s.label}${stopped.has(s.id) ? " (gestopt: opent niets nieuws)" : ""}: vandaag ${r.openedToday} gekocht, ${r.closedToday} verkocht (${eur(r.todayEur)})`);
     lines.push(
       `  totaal ${eur(total)} op ${n} trades van €${STAKE_EUR}${n ? ` (${pct(total / (n * STAKE_EUR))})` : ""}, ${r.open} open` +
         `${r.winRate != null ? `, ${Math.round(r.winRate * 100)}% winnend` : ""}`,
@@ -479,11 +489,12 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
   const positions = await db.copyPosition.findMany({ orderBy: { openedAt: "desc" } });
   const sol = start.solPrice ? await solPriceNow().catch(() => null) : null;
   const solPct = sol && start.solPrice ? sol / start.solPrice - 1 : null;
+  const stopped = await stoppedStrategies();
   const strategies = STRATEGIES.map((st) => {
     const r = summarize(positions, st.id, now);
     const n = positions.filter((p) => p.strategy === st.id).length;
     const total = r.realizedEur + r.unrealizedEur;
-    return { id: st.id, label: st.label, trades: n, open: r.open, totalEur: total, pct: n ? total / (n * STAKE_EUR) : null, winRate: r.winRate,
+    return { id: st.id, label: st.label, stopped: stopped.has(st.id) ? STOP_REASON : null, trades: n, open: r.open, totalEur: total, pct: n ? total / (n * STAKE_EUR) : null, winRate: r.winRate,
              best: r.best && { token: r.best.token, handle: r.best.handle, eur: r.best.eur }, worst: r.worst && { token: r.worst.token, handle: r.worst.handle, eur: r.worst.eur },
              decision: decide(positions.filter((p) => p.strategy === st.id), solPct) };
   });
