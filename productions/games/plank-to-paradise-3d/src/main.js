@@ -474,6 +474,9 @@ document.addEventListener("wheel", (e) => { if (locked) select(slot + (e.deltaY 
 document.addEventListener("keydown", (e) => {
   keys.add(e.code);
   if (/^Digit[1-6]$/.test(e.code)) select(Number(e.code.slice(5)) - 1);
+  // Q/E (AZERTY: A/E, same physical keys) walk the hotbar left/right without a mouse wheel.
+  if (e.code === "KeyQ" && !e.repeat) select(slot - 1);
+  if (e.code === "KeyE" && !e.repeat) select(slot + 1);
   if (e.code === "KeyT") { timeTarget = timeTarget > 0.5 ? 0 : 1; toast(timeTarget ? "Zonsondergang" : "Overdag"); }
   if (e.code === "KeyP") showSettings(!panel.classList.contains("open"));
   if (e.code === "Escape") showSettings(false);
