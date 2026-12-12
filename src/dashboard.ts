@@ -1,6 +1,7 @@
 import { STATS_KEY, type EtsyStats } from "./lib/etsyStats.js";
 import { approvalMedia, listingIdsOf } from "./lib/approvalMedia.js";
 import { agents as registry } from "./agents/index.js";
+import { RETIRED_AGENTS } from "./agents/retired.js";
 import { BUSINESSES, businessById } from "./businesses.js";
 import { MONTHLY_GOAL_CENTS } from "./agents/ceo.js";
 import { config } from "./config.js";
@@ -60,7 +61,7 @@ export async function buildDashboard(now = new Date()) {
   };
 
   // ---- Agents ----
-  const rows = await db.agent.findMany({ orderBy: [{ phase: "asc" }, { id: "asc" }] });
+  const rows = (await db.agent.findMany({ orderBy: [{ phase: "asc" }, { id: "asc" }] })).filter((r) => !RETIRED_AGENTS.has(r.id));
   const agents = await Promise.all(
     rows.map(async (row) => {
       const def = registry.get(row.id);

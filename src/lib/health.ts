@@ -238,19 +238,7 @@ export async function runHealthChecks(now = new Date()): Promise<HealthCheck[]> 
     checks.push(routifyCheck(last, up));
   }
 
-  if (!isEbayConfigured()) {
-    checks.push({
-      id: "ebay",
-      label: "eBay",
-      status: "off",
-      detail: "Niet gekoppeld: producten staan alleen op Etsy",
-      fix: "Maak een eBay-verkoopaccount en een developer-app (developer.ebay.com), zet EBAY_CLIENT_ID, EBAY_CLIENT_SECRET en EBAY_RUNAME in Railway en open /auth/ebay/start?token=ADMIN_TOKEN.",
-    });
-  } else if (!(await isEbayConnected())) {
-    checks.push({ id: "ebay", label: "eBay", status: "error", detail: "Sleutels ingesteld, maar het verkoopaccount is niet gekoppeld", fix: "Open /auth/ebay/start?token=ADMIN_TOKEN en geef toegang." });
-  } else {
-    checks.push(ebayCheck(await getSetting<EbayStatus>("ebay.status"), await getSetting<string>("ebay.limitUntil")));
-  }
+  // eBay stopped (Jarne, 12 Dec): no check.
 
   const catalog = getCatalog();
   if (catalog.length) {

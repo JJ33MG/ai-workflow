@@ -5,6 +5,7 @@ import { formatEur, startOfDay, startOfMonth, toEurCents } from "../lib/money.js
 import { notify } from "../lib/telegram.js";
 import { routifyLine, type RoutifyStats } from "../integrations/routify.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
+import { RETIRED_AGENTS } from "./retired.js";
 
 const ID = "ceo";
 export const MONTHLY_GOAL_CENTS = 10_000_00;
@@ -42,7 +43,7 @@ export async function collectBriefingData(now = new Date()): Promise<BriefingDat
   ]);
 
   const since = new Date(now.getTime() - 24 * 3600 * 1000);
-  const agents = await db.agent.findMany({ orderBy: [{ phase: "asc" }, { id: "asc" }] });
+  const agents = (await db.agent.findMany({ orderBy: [{ phase: "asc" }, { id: "asc" }] })).filter((a) => !RETIRED_AGENTS.has(a.id));
   const agentRows = await Promise.all(
     agents.map(async (a) => {
       const [done, failed, logs] = await Promise.all([
