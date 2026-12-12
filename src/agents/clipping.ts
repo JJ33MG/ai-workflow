@@ -37,6 +37,15 @@ const igPerDay = () => Number(process.env.IG_CLIPS_PER_DAY ?? 3);
 type Platform = "youtube" | "instagram";
 
 /** The footage file on our storage, downloaded once (waits up to 45 minutes for a big file or a stream). */
+/** 12 Dec: "material used up" once a day per campaign, not every 15 minutes all night. */
+async function firstToday(campaignId: string): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  const seen = (await getSetting<Record<string, string>>("clipping.usedUpWarned")) ?? {};
+  if (seen[campaignId] === day) return false;
+  await setSetting("clipping.usedUpWarned", { ...seen, [campaignId]: day });
+  return true;
+}
+
 async function footageFile(f: Footage): Promise<string> {
   const name = footageName(f);
   const r = f.url ? await fetchStream(f.url, name, f.from ?? 0, f.to ?? 3600) : await fetchSource(`https://drive.google.com/file/d/${f.id}/view`, name);
@@ -178,7 +187,7 @@ async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<t
     await log.info(`Clip gemaakt voor ${campaign.name}: "${choice.lines.join(" ")}" (${f.name} ${win[0]}-${win[1]} s)${config.dryRun ? " · DRY_RUN: niet gepost" : " · naar clipzss"}`, undefined, taskId);
     return { campaign: campaign.name, videoUrl, window: win };
   }
-  await log.warn(`${campaign.name}: geen ongebruikte momenten meer in het materiaal`, undefined, taskId);
+  if (await firstToday(campaign.id)) await log.warn(`${campaign.name}: geen ongebruikte momenten meer in het materiaal`, undefined, taskId);
   return { skipped: "materiaal op" };
 }
 
@@ -240,7 +249,7 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
     await log.info(`Podcastclip gemaakt voor ${campaign.name}: "${choice.lines.join(" ")}" (${f.name} ${Math.round(w.start)}-${Math.round(w.end)} s)`, undefined, taskId);
     return { campaign: campaign.name, videoUrl, window: [w.start, w.end] };
   }
-  await log.warn(`${campaign.name}: geen ongebruikte momenten meer in de podcast`, undefined, taskId);
+  if (await firstToday(campaign.id)) await log.warn(`${campaign.name}: geen ongebruikte momenten meer in de podcast`, undefined, taskId);
   return { skipped: "materiaal op" };
 }
 

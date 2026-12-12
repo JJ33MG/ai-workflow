@@ -229,6 +229,39 @@ const RULES: Rule[] = [
     ],
   },
   {
+    id: "ebay-overseas-warehouse",
+    match: /(Location_Mismatch_Inventory_Block|overseas warehouse|whappeals)/i,
+    area: "eBay",
+    title: "eBay blokkeert verzending vanuit het buitenland",
+    why: "Je eBay-adres staat in een ander land dan Printful (VS/Letland), en eBay laat zulke listings pas toe na goedkeuring van hun team (Overseas Warehouse Block Policy).",
+    fix: [
+      "Vul het formulier van eBay in: https://ebaycbt.my.salesforce-sites.com/s?id=a5tId0000008R7ZIAU (eBay-account-e-mail + gebruikersnaam; uitleg: print-on-demand, Printful verstuurt rechtstreeks naar de koper).",
+      "eBay beslist binnen ongeveer 30 dagen. Daarna zet de Brain de klaargezette producten vanzelf online.",
+    ],
+  },
+  {
+    id: "meta-instagram-permission",
+    match: /Meta POST \/\d+\/media failed: 400|Object with ID '\d+' does not exist, cannot be loaded due to missing permissions/i,
+    area: "Instagram",
+    title: "Instagram-recht ingetrokken",
+    why: "Meta heeft het recht om op dit Instagram-account te posten ingetrokken (sinds 9 dec bij RoamGem).",
+    fix: [
+      "Dashboard → Video's → \"RoamGem opnieuw koppelen\", en vink het Instagram-account aan.",
+      "Daarna: druk hier op Opnieuw, dan gaan de wachtende reels alsnog.",
+    ],
+  },
+  {
+    id: "clips-material-used-up",
+    match: /geen ongebruikte momenten meer/i,
+    area: "Clips",
+    title: "Clipmateriaal op",
+    why: "Elk bruikbaar moment uit het materiaal van deze campagne is al een clip geweest; dezelfde clip twee keer mag niet.",
+    fix: [
+      "Kies nieuwe campagnes uit de lijst die de Brain elke ochtend op Telegram stuurt, klik Join en stuur Claude de link.",
+      "Heeft de campagne nieuw materiaal toegevoegd, stuur dan de nieuwe link: Claude zet het erbij.",
+    ],
+  },
+  {
     id: "network",
     match: /(fetch failed|ENOTFOUND|ETIMEDOUT|ECONNRESET|socket hang up)/i,
     area: "Netwerk",

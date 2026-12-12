@@ -202,3 +202,12 @@ describe("revenue watchdog in the briefing", () => {
     expect(formatBriefing({ ...d, daysWithoutRevenue: 0 })).not.toContain("zonder omzet");
   });
 });
+
+describe("known failures explained (12 Dec: Jarne, 'read all problems in the Brain and fix them')", () => {
+  it("eBay's overseas warehouse block points to the whappeals form", async () => {
+    const { diagnose } = await import("../src/lib/troubleshoot.js");
+    expect(diagnose("eBay POST /sell/inventory/v1/offer/1/publish failed: 400 ... SRM_HIS_WH_Location_Mismatch_Inventory_Block").id).toBe("ebay-overseas-warehouse");
+    expect(diagnose("Meta POST /17841412603835936/media failed: 400 Unsupported post request. Object with ID '17841412603835936' does not exist").id).toBe("meta-instagram-permission");
+    expect(diagnose("TROLLHEIM: GNOMES: geen ongebruikte momenten meer in het materiaal").id).toBe("clips-material-used-up");
+  });
+});
