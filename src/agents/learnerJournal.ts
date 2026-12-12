@@ -80,7 +80,7 @@ export async function journalSignal(s: SignalInput) {
   return db.journalEntry.create({
     data: {
       key, domain: "trade", kind: "signal", source: s.source, market: marketOf(s.chain), symbol: s.symbol, label: s.label, trader: s.trader, side: s.side,
-      at: s.at, features: cleanFeatures(s.features), info: s.info as object, entryPrice: signalEntry(s.chain, s.side, s.priceUsd),
+      at: s.at, features: cleanFeatures(s.features), info: { ...s.info, priceUsd: s.priceUsd } as object, entryPrice: signalEntry(s.chain, s.side, s.priceUsd),
     },
   });
 }

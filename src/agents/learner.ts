@@ -1,0 +1,28 @@
+// The learning trader (Jarne, 12 Dec): it journals every signal, studies its winners and losers, keeps only lessons that
+// hold on later trades, judges each new signal itself and trades only its own decisions, on paper. Never with money:
+// the €100 start is Jarne's decision once it beat BTC three weeks in a row.
+// Design: docs/superpowers/specs/2026-12-12-learning-trader-design.md
+import { LEARNER_ID } from "./learnerActivity.js";
+import { runPostmortem } from "./learnerPostmortem.js";
+import type { AgentDefinition } from "./types.js";
+
+export const learnerAgent: AgentDefinition = {
+  id: LEARNER_ID,
+  name: "Lerende trader (papier)",
+  phase: 1,
+  businessId: "copy-trade",
+  description:
+    "Houdt een dagboek bij van elk signaal (gevolgd of niet) met wat er op dat moment bekend was, bekijkt elke nacht de grootste winnaars en verliezers, " +
+    "bewaart alleen lessen die op latere trades standhouden, geeft elk nieuw signaal een score en volgt op papier alleen zijn eigen oordeel. Nooit echt geld.",
+  dependsOn: ["database", "claude"],
+  handlers: {
+    postmortem: async (_p, ctx) => runPostmortem({ taskId: ctx.taskId }),
+    postmortem_light: async (_p, ctx) => runPostmortem({ light: true, taskId: ctx.taskId }),
+  },
+  taskInfo: {
+    postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, en kandidaat-lessen die daarna op nieuwe trades getest worden",
+    postmortem_light: "Elke middag (15:31) een lichtere post-mortem van de laatste 12 uur",
+  },
+  chatTasks: ["postmortem"],
+  maxAttempts: { postmortem: 1, postmortem_light: 1 },
+};

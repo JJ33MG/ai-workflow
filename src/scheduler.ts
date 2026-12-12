@@ -45,6 +45,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "55 7 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 07:55", staleAfterMin: 26 * 60 },
   { cron: "45 19 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 19:45", staleAfterMin: 26 * 60 },
   { cron: "0 20 * * *", agentId: "copytrade", type: "report", label: "Dagelijks om 20:00", staleAfterMin: 26 * 60 },
+  // The learning trader (Jarne, 12 Dec): a post-mortem every night and a lighter one in the afternoon (one cheap call each).
+  { cron: "31 3 * * *", agentId: "learner", type: "postmortem", label: "Elke nacht om 03:31", staleAfterMin: 26 * 60 },
+  { cron: "31 15 * * *", agentId: "learner", type: "postmortem_light", label: "Dagelijks om 15:31", staleAfterMin: 26 * 60 },
   // AI visibility (2 Dec): before the Monday review, so the review can use it.
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "23 */6 * * *", agentId: "marketing", type: "youtube_sync", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
