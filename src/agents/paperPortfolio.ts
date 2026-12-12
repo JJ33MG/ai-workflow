@@ -10,6 +10,7 @@ import { fetchHlMids } from "../integrations/hyperliquid.js";
 import { type RoundTrip, quoteRoundTrip } from "../integrations/jupiter.js";
 import { dayOf } from "../lib/calendar.js";
 import { dexChain } from "../lib/copytrade.js";
+import { warningMatches } from "../lib/outside.js";
 import { agentLogger } from "../lib/logger.js";
 import { type PaperRuleId, paramsFor, planPaperExit, ruleLabel } from "../lib/paperExits.js";
 import { LIMITS_TEXT, PAPER, type PaperPos, dailyMessage, paperGate, posReturn, sellPart, sideCost, stakeFor, valuation } from "../lib/paperPortfolio.js";
@@ -69,6 +70,37 @@ export interface PaperSignal {
   score: number; reason: string; features: Record<string, string>; safety?: unknown;
 }
 
+/** The reason of the newest warning on X about this coin known in the 24 hours up to `now`, or null. */
+export async function xWarningFor(coin: { symbol: string; label: string; chain: string }, now: Date): Promise<string | null> {
+  const rows = await db.marketSignal.findMany({ where: { kind: "x_warning", knownAt: { gte: new Date(now.getTime() - 86_400_000), lte: now } }, orderBy: { knownAt: "desc" }, select: { value: true }, take: 500 });
+  const hit = rows.map((r) => (r.value ?? {}) as { ticker?: string; contract?: string; reason?: string }).find((w) => warningMatches(w, coin));
+  return hit ? String(hit.reason ?? "waarschuwing").slice(0, 160) : null;
+}
+
+export interface XWarningNote { ticker: string | null; contract: string | null; reason: string; url: string | null; postedAt: Date }
+
+/**
+ * New warnings on X about coins the paper portfolio holds: noted on the open position (shown in the dashboard, for the
+ * exit study later). Never a forced sell. Returns how many positions got a new note.
+ */
+export async function noteXWarnings(warnings: XWarningNote[], now: Date): Promise<number> {
+  if (!warnings.length) return 0;
+  const open = await db.paperTrade.findMany({ where: { closedAt: null } });
+  let noted = 0;
+  for (const p of open) {
+    const mine = warnings.filter((w) => warningMatches(w, { symbol: p.symbol, label: p.label, chain: p.chain }));
+    if (!mine.length) continue;
+    const prev = Array.isArray(p.xWarnings) ? (p.xWarnings as { at: string; reason: string; url: string | null }[]) : [];
+    const seen = new Set(prev.map((w) => `${w.at}|${w.url ?? w.reason}`));
+    const add = mine.map((w) => ({ at: w.postedAt.toISOString(), knownAt: now.toISOString(), reason: w.reason, url: w.url })).filter((w) => !seen.has(`${w.at}|${w.url ?? w.reason}`));
+    if (!add.length) continue;
+    await db.paperTrade.update({ where: { id: p.id }, data: { xWarnings: [...prev, ...add] as object } });
+    await agentLogger(LEARNER_ID).info(`Papieren portefeuille: waarschuwing op X over open positie ${p.label}: ${add[0].reason} (alleen genoteerd, geen gedwongen verkoop).`);
+    noted++;
+  }
+  return noted;
+}
+
 /** One "instappen" of the learning trader into the paper portfolio, within the limits. Returns a short note. */
 export async function paperEnter(s: PaperSignal, deps: { quote?: QuoteFn; now?: Date } = {}): Promise<string> {
   const now = deps.now ?? s.at;
@@ -79,7 +111,8 @@ export async function paperEnter(s: PaperSignal, deps: { quote?: QuoteFn; now?: 
   const today = await dayStart(dayOf(now), start);
   const stake = stakeFor(s.score, v.equityEur);
   const already = Boolean(await db.paperTrade.findFirst({ where: { symbol: s.symbol, side: s.side, closedAt: null } }));
-  const no = paperGate({ open: v.openCount, dayResultEur: v.equityEur - today.equityEur, cashEur: v.cashEur, stakeEur: stake, already });
+  const warn = await xWarningFor({ symbol: s.symbol, label: s.label, chain: s.chain }, now);
+  const no = paperGate({ open: v.openCount, dayResultEur: v.equityEur - today.equityEur, cashEur: v.cashEur, stakeEur: stake, already, xWarning: warn });
   if (no) {
     if (no !== "zit er al in") await agentLogger(LEARNER_ID).info(`Papieren portefeuille: ${s.label} niet gekocht (${no}).`);
     return `papier: niet (${no})`;
@@ -240,6 +273,7 @@ export async function paperView(now = new Date()) {
     pnlEur: r.closedAt ? r.pnlEur : r.realizedEur + (r.lastPx != null ? r.stakeEur * (1 - r.soldShare) * posReturn(asPos(r), r.lastPx) : 0),
     pct: r.closedAt ? (r.pnlEur ?? 0) / r.stakeEur : r.lastPx != null ? posReturn(asPos(r), r.lastPx) : null, soldShare: r.soldShare, sales: r.sales,
     safety: safetyOf(r),
+    xWarnings: Array.isArray(r.xWarnings) ? (r.xWarnings as { at: string; knownAt: string; reason: string; url: string | null }[]) : [],
   });
   return {
     start, startEur: start.startEur, equityEur: v.equityEur, cashEur: v.cashEur, openEur: v.openEur,

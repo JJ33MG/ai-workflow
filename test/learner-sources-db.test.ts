@@ -160,32 +160,114 @@ describe.skipIf(!url)("learning trader outside sources", async () => {
     expect(f2).toMatchObject({ telegram: "genoemd", reddit: "geen" });
   });
 
-  it("keeps X dormant without a key, and stores Grok's mentions within the daily cap with a key", async () => {
+  it("keeps Grok dormant without a key; with a key asks when due, stores mentions, warnings and web findings without look-ahead, and stops at the cap", async () => {
     const { config } = await import("../src/config.js");
     const key = config.grok.apiKey;
     const f = fakeFetch({});
+    // 10:14 Prague (winter time, UTC+1): a market question is due.
+    const due = new Date("2026-12-12T09:14:00Z");
+    const answer = (text: string, ticks = 5e8) => ({ output: [{ type: "message", content: [{ type: "output_text", text }] }], usage: { cost_in_usd_ticks: ticks } });
     try {
       (config.grok as { apiKey: string }).apiKey = "";
-      expect(await src.collectX({ fetchImpl: f, now })).toMatchObject({ status: "no_key" });
+      expect(await src.collectX({ fetchImpl: f, now: due })).toMatchObject({ status: "no_key" });
       expect((f as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(0);
-      expect((await src.sourcesView(now)).sources.find((x) => x.id === "x-grok")).toMatchObject({ note: "wacht op xAI-sleutel" });
+      expect((await src.sourcesView(due)).sources.find((x) => x.id === "x-grok")).toMatchObject({ note: "wacht op xAI-sleutel", every: "3× per dag, max €0,35/dag" });
 
       (config.grok as { apiKey: string }).apiKey = "test-key";
       await db.cost.deleteMany({ where: { category: "grok_x" } });
-      const text = JSON.stringify({ posts: [{ account: "whale", followers: 250000, ticker: "PEPE", contract: null, postedAt: new Date(now.getTime() - 5 * 60_000).toISOString(), url: "https://x.com/whale/status/1" }] });
-      const grok = fakeFetch({ "https://api.x.ai/v1/responses": { output: [{ type: "message", content: [{ type: "output_text", text }] }], usage: { cost_in_usd_ticks: 5e8 } } });
-      const r = await src.collectX({ fetchImpl: grok, now });
-      expect(r).toMatchObject({ status: "ok", added: 1 });
-      expect(await db.cost.count({ where: { category: "grok_x" } })).toBe(1);
-      expect(await src.outsideAt({ symbol: "PEPE", chain: "hyperliquid" }, new Date(now.getTime() + 60_000))).toMatchObject({ x: "groot" });
-      // Over the cap: no question asked.
+      await db.paperTrade.deleteMany({ where: { journalId: "LSX1" } });
+      // An open paper position and a coin judged "twijfel" an hour ago: both watched.
+      await db.paperTrade.create({ data: { journalId: "LSX1", label: "WIF", symbol: "WifMint1111111111111111111", chain: "solana", source: "fomo", stakeEur: 3, entryPx: 1, cost: 0.03, costBasis: "vast", score: 70, reason: "x", features: {}, exitRule: "follow", openedAt: new Date(due.getTime() - 5 * H) } });
+      await db.journalEntry.create({ data: { key: "sig:LSXPEPE", domain: "trade", kind: "signal", trader: "t", symbol: "PEPE", label: "PEPE", market: "hyperliquid", side: "long", at: new Date(due.getTime() - H), features: {}, decision: "doubt", scoredAt: new Date(due.getTime() - H) } });
+      expect(await src.watchList(due)).toEqual([{ ticker: "WIF", contract: "WifMint1111111111111111111" }, { ticker: "PEPE", contract: null }]);
+
+      // Not due at 11:14 Prague: nothing asked.
+      const idle = fakeFetch({});
+      expect(await src.collectX({ fetchImpl: idle, now: new Date(due.getTime() + H) })).toMatchObject({ status: "not_due" });
+      expect((idle as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(0);
+
+      const text = JSON.stringify({
+        posts: [{ account: "whale", followers: 250000, likes: 900, paid: true, ticker: "PEPE", contract: null, postedAt: new Date(due.getTime() - 5 * 60_000).toISOString(), url: "https://x.com/whale/status/1", sources: [] }],
+        warnings: [{ ticker: "WIF", contract: "WifMint1111111111111111111", reason: "dev sold", url: "https://x.com/s/status/2", postedAt: new Date(due.getTime() - 2 * H).toISOString(), sources: ["https://x.com/s/status/2"] }],
+        findings: [{ ticker: "WIF", contract: "WifMint1111111111111111111", type: "unlock", finding: "Unlock on 20 Dec", url: "https://wif.example/news", publishedAt: "2026-12-11T09:00:00Z", sources: [] }],
+      });
+      const grok = fakeFetch({ "https://api.x.ai/v1/responses": answer(text) });
+      const r = await src.collectX({ fetchImpl: grok, now: due });
+      expect(r).toMatchObject({ status: "ok", kind: "market", added: 3, warnings: 1, findings: 1, noted: 1 });
+      const sent = JSON.parse(String(((grok as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][1]).body));
+      expect(sent.model).toBe(config.grok.sourcesModel);
+      expect(sent.tools.map((t: { type: string }) => t.type)).toEqual(["x_search", "web_search"]);
+      expect(await db.cost.findFirst({ where: { category: "grok_x" } })).toMatchObject({ data: { kind: "market" } });
+      const post = await db.marketSignal.findFirstOrThrow({ where: { kind: "x_post" } });
+      expect(post.value).toMatchObject({ likes: 900, paid: true, followers: 250000 });
+      const w = await db.marketSignal.findFirstOrThrow({ where: { kind: "x_warning" } });
+      expect(w).toMatchObject({ source: "x", at: new Date(due.getTime() - 2 * H), knownAt: due });
+      expect(await db.marketSignal.findFirstOrThrow({ where: { kind: "web_finding" } })).toMatchObject({ source: "web", at: new Date("2026-12-11T09:00:00Z"), knownAt: due });
+      expect((await db.paperTrade.findUniqueOrThrow({ where: { journalId: "LSX1" } })).xWarnings).toHaveLength(1);
+      // Features: the warning was posted 2 hours before but only known at the fetch, so an entry an hour before it sees nothing.
+      const wif = { symbol: "WifMint1111111111111111111", label: "WIF", chain: "solana" };
+      expect((await src.outsideAt(wif, new Date(due.getTime() - H))).xwaarschuwing).toBeUndefined();
+      expect(await src.outsideAt(wif, new Date(due.getTime() + 60_000))).toMatchObject({ xwaarschuwing: "ja" });
+      expect(await src.outsideAt({ symbol: "PEPE", chain: "hyperliquid" }, new Date(due.getTime() + 60_000))).toMatchObject({ x: "groot", xwaarschuwing: "nee" });
+      // Hours later (before the next question) X still counts as watched.
+      expect(await src.outsideAt({ symbol: "PEPE", chain: "hyperliquid" }, new Date(due.getTime() + 6 * H))).toMatchObject({ x: "groot" });
+      // The same hour again: nothing asked twice.
+      expect(await src.collectX({ fetchImpl: grok, now: new Date(due.getTime() + 5 * 60_000) })).toMatchObject({ status: "not_due" });
+
+      const view = await src.sourcesView(new Date(due.getTime() + 60_000));
+      expect(view.grok).toMatchObject({ text: "Grok: 3 marktvragen + 1 onderzoeksvraag per dag, max €0,35/dag, X + hele web", marketHours: [2, 10, 18], researchHours: [12] });
+      expect(view.grok.spentTodayCents).toBeGreaterThan(0);
+      expect(view.warnings.map((x) => x.kind).sort()).toEqual(["web_finding", "x_warning"]);
+
+      // Research at 12:31 Prague: ideas stored for review; one that maps to a feature becomes a candidate lesson (origin grok).
+      await db.lesson.deleteMany({ where: { origin: "grok" } });
+      const research = new Date("2026-12-12T11:31:00Z");
+      const ideas = JSON.stringify({ ideas: [{ idea: "Long boosts dump", why: "study", evidence_url: "https://example.com/s", testable_as: "promotijd=>6u:lose" }, { idea: "Read LP locks", why: "", evidence_url: null, testable_as: "lplock=ja:win" }] });
+      const rr = await src.collectResearch({ fetchImpl: fakeFetch({ "https://api.x.ai/v1/responses": answer(ideas) }), now: research });
+      expect(rr).toMatchObject({ status: "ok", ideas: 2, proposed: 1 });
+      expect(await db.lesson.findFirst({ where: { origin: "grok" } })).toMatchObject({ key: "promotijd=>6u", direction: "lose", status: "candidate" });
+      expect(await db.marketSignal.count({ where: { kind: "grok_research" } })).toBe(2);
+      expect((await src.sourcesView(research)).ideas[0]).toMatchObject({ testableAs: expect.any(String) });
+
+      // Over the cap: no question asked, and research leaves room for the market questions still to come.
       await db.cost.create({ data: { agentId: "learner", category: "grok_x", amountCents: 40, currency: "EUR" } });
       const g2 = fakeFetch({});
-      expect(await src.collectX({ fetchImpl: g2, now: new Date(now.getTime() + 30 * 60_000) })).toMatchObject({ status: "cap" });
+      expect(await src.collectX({ fetchImpl: g2, now: new Date("2026-12-12T17:14:00Z") })).toMatchObject({ status: "cap" });
       expect((g2 as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(0);
+      expect((await src.sourcesView(new Date("2026-12-12T17:15:00Z"))).sources.find((x) => x.id === "x-grok")?.note).toMatch(/daglimiet bereikt .* van €0,35/);
     } finally {
       (config.grok as { apiKey: string }).apiKey = key;
       await db.cost.deleteMany({ where: { category: "grok_x" } });
+      await db.paperTrade.deleteMany({ where: { journalId: "LSX1" } });
+      await db.lesson.deleteMany({ where: { origin: "grok" } });
+    }
+  });
+
+  it("honors a raised cap and more questions a day from the admin setting; the Brain itself never writes it", async () => {
+    const { config } = await import("../src/config.js");
+    const g = await import("../src/integrations/grokX.js");
+    const key = config.grok.apiKey;
+    try {
+      (config.grok as { apiKey: string }).apiKey = "test-key";
+      await db.cost.deleteMany({ where: { category: "grok_x" } });
+      expect(await g.loadGrokSettings()).toEqual({ capCents: 35, marketPerDay: 3, researchPerDay: 1 });
+      await db.cost.create({ data: { agentId: "learner", category: "grok_x", amountCents: 40, currency: "EUR", occurredAt: new Date("2026-12-12T06:00:00Z") } });
+      // 14:14 Prague: not due at 3 a day, and over the default cap anyway.
+      const t = new Date("2026-12-12T13:14:00Z");
+      const none = fakeFetch({});
+      expect(await src.collectX({ fetchImpl: none, now: t })).toMatchObject({ status: "not_due" });
+      await expect(g.saveGrokSettings({ capCents: 5000 })).rejects.toThrow(/capCents/);
+      await expect(g.saveGrokSettings({ marketPerDay: 2.5 })).rejects.toThrow(/marketPerDay/);
+      expect(await g.saveGrokSettings({ capCents: 100, marketPerDay: 6 })).toEqual({ capCents: 100, marketPerDay: 6, researchPerDay: 1 });
+      const grok = fakeFetch({ "https://api.x.ai/v1/responses": { output: [{ type: "message", content: [{ type: "output_text", text: "{\"posts\":[]}" }] }], usage: { cost_in_usd_ticks: 5e8 } } });
+      expect(await src.collectX({ fetchImpl: grok, now: t })).toMatchObject({ status: "ok", kind: "market" });
+      const sent = JSON.parse(String(((grok as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][1]).body));
+      expect(sent.input.at(-1).content).toContain(`${new Date(t.getTime() - 4 * H).toISOString().slice(0, 16)}Z`);
+      expect((await src.sourcesView(t)).grok.text).toBe("Grok: 6 marktvragen + 1 onderzoeksvraag per dag, max €1,00/dag, X + hele web");
+    } finally {
+      (config.grok as { apiKey: string }).apiKey = key;
+      await db.cost.deleteMany({ where: { category: "grok_x" } });
+      await db.setting.deleteMany({ where: { key: "learner.grok" } });
     }
   });
 });

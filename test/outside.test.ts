@@ -228,6 +228,26 @@ describe("promotion and social signals (Jarne, 12 Dec)", async () => {
     expect(g.promotijd).toBeUndefined();
   });
 
+  it("says xwaarschuwing only from warnings known before the entry (24 h), and \"nee\" only for a coin Grok was asked about", () => {
+    const row = (kind: string, ago: number, value: unknown) => ({ kind, knownAt: new Date(at.getTime() - ago), value, coins: [] });
+    const coin = { symbol: "Mint1111111111111111111111", label: "PEPE", chain: "solana" };
+    const watch = row("x_watch", 3 * H, { watch: [{ ticker: "PEPE", contract: "Mint1111111111111111111111" }] });
+    const base = { covered: { x_fetch: true, x_watch: true }, hits: [], news: [], global: null };
+    // Known an hour before the entry: counts.
+    expect(o.outsideFeatures({ ...base, social: [watch, row("x_warning", H, { ticker: "PEPE", contract: "Mint1111111111111111111111", reason: "rug" })] } as never, coin, at).xwaarschuwing).toBe("ja");
+    // Known only after the entry (even if posted before): never used.
+    expect(o.outsideFeatures({ ...base, social: [watch, row("x_warning", -60_000, { ticker: "PEPE", contract: "Mint1111111111111111111111", reason: "rug" })] } as never, coin, at).xwaarschuwing).toBe("nee");
+    // Older than 24 hours: not counted.
+    expect(o.outsideFeatures({ ...base, social: [watch, row("x_warning", 25 * H, { ticker: "PEPE", reason: "rug" })] } as never, coin, at).xwaarschuwing).toBe("nee");
+    // Another coin with the same ticker but a different contract: no match.
+    expect(o.outsideFeatures({ ...base, social: [watch, row("x_warning", H, { ticker: "PEPE", contract: "Other222222222222222222222", reason: "rug" })] } as never, coin, at).xwaarschuwing).toBe("nee");
+    // Never asked about this coin: nothing said.
+    expect(o.outsideFeatures({ ...base, social: [] } as never, coin, at).xwaarschuwing).toBeUndefined();
+    expect(o.warningMatches({ ticker: "BTC" }, { symbol: "BTC", chain: "hyperliquid" })).toBe(true);
+    expect(o.SNAPSHOT_DIMS.has("xwaarschuwing")).toBe(true);
+    expect(o.OUTSIDE_DIMS.has("xwaarschuwing")).toBe(true);
+  });
+
   it("reads GeckoTerminal hourly candles and the price 1 and 24 hours later", () => {
     const t0 = Date.parse("2026-12-01T10:00:00Z") / 1000;
     const list = Array.from({ length: 30 }, (_, i) => [t0 + (29 - i) * 3600, 1, 1, 1, 1 + (29 - i) * 0.1, 5]);
@@ -258,18 +278,111 @@ describe("promotion and social signals (Jarne, 12 Dec)", async () => {
   });
 });
 
-describe("Grok X source (dormant without a key)", async () => {
+describe("Grok source: X and the whole web (dormant without a key)", async () => {
   const g = await import("../src/integrations/grokX.js");
-  it("asks only for the last 30 minutes, with the accounts when a list is set", () => {
-    const now = new Date("2026-12-12T12:00:00Z");
-    const b = g.xSearchBody({ model: "m", accounts: ["a", "b"], now }) as unknown as { tools: { type: string; from_date?: string; allowed_x_handles?: string[] }[]; input: { content: string }[] };
-    expect(b.tools[0]).toMatchObject({ type: "x_search", from_date: "2026-12-12", allowed_x_handles: ["a", "b"] });
-    expect(b.input.at(-1)!.content).toMatch(/11:30/);
-    expect((g.xSearchBody({ model: "m", accounts: [], now }) as unknown as { tools: { allowed_x_handles?: string[] }[] }).tools[0].allowed_x_handles).toBeUndefined();
+  type Body = { tools: { type: string; from_date?: string; allowed_x_handles?: string[] }[]; input: { content: string }[]; max_turns: number };
+  const now = new Date("2026-12-12T12:00:00Z");
+
+  it("asks about the last 8 hours with X search and web search: warnings about the watched coins first, then at most 15 mentions", () => {
+    const b = g.marketBody({ model: "m", accounts: ["a", "b"], now, watch: [{ ticker: "PEPE", contract: null }, { ticker: "WIF", contract: "So1Mint111" }] }) as unknown as Body;
+    expect(b.tools.map((t) => t.type)).toEqual(["x_search", "web_search"]);
+    expect(b.tools[0]).toMatchObject({ from_date: "2026-12-12" });
+    // Warnings may come from anyone: the account list is only a filter when no coin is watched.
+    expect(b.tools[0].allowed_x_handles).toBeUndefined();
+    const q = b.input.at(-1)!.content;
+    expect(q).toContain("2026-12-12T04:00Z");
+    expect(q).toMatch(/\$PEPE; \$WIF \/ contract So1Mint111/);
+    expect(q).toMatch(/rug pull, scam, hack, exploit or honeypot/);
+    expect(q).toMatch(/hacks, delistings, team news, listings, unlock dates/);
+    expect(q).toMatch(/at most 15 posts, the most important first/);
+    expect(q).toMatch(/#ad/);
+    expect(q.indexOf("Warnings")).toBeLessThan(q.indexOf("Mentions"));
+    expect(b.input[0].content).toMatch(/Never guess.*JSON only/);
+    const plain = g.marketBody({ model: "m", accounts: ["a"], now }) as unknown as Body;
+    expect(plain.tools[0].allowed_x_handles).toEqual(["a"]);
+    expect(plain.input.at(-1)!.content).not.toMatch(/warnings/);
+    // Only the warnings (when the full question does not fit the cap): no mentions asked.
+    expect((g.marketBody({ model: "m", accounts: [], now, watch: [{ ticker: "PEPE", contract: null }], mentions: false }) as unknown as Body).input.at(-1)!.content).not.toMatch(/Mentions/);
+    expect(g.WINDOW_MIN).toBe(360 + 120);
   });
-  it("parses the posts JSON, also inside a code block, and drops junk", () => {
-    const text = "```json\n{\"posts\":[{\"account\":\"@whale\",\"followers\":120000,\"ticker\":\"$pepe\",\"contract\":\"So1Mint\",\"postedAt\":\"2026-12-12T11:45:00Z\",\"url\":\"https://x.com/whale/status/1\"},{\"account\":\"\"}]}\n```";
-    expect(g.parseXPosts(text)).toEqual([{ account: "whale", followers: 120000, ticker: "PEPE", contract: "So1Mint", postedAt: new Date("2026-12-12T11:45:00Z"), url: "https://x.com/whale/status/1" }]);
+
+  it("parses posts with likes and paid, warnings and web findings with their sources, and drops junk", () => {
+    const text = "```json\n" + JSON.stringify({
+      posts: [
+        { account: "@whale", followers: 120000, likes: "1,234", paid: true, ticker: "$pepe", contract: "So1Mint", postedAt: "2026-12-12T11:45:00Z", url: "https://x.com/whale/status/1", sources: ["https://x.com/whale/status/1", "javascript:x"] },
+        { account: "small", followers: null, likes: null, paid: "unknown", ticker: "WIF", contract: null, postedAt: "2026-12-12T11:00:00Z", url: "https://evil.com/x" },
+        { account: "" },
+      ],
+      warnings: [
+        { ticker: "PEPE", contract: null, reason: "  dev sold   everything ", url: "https://x.com/sleuth/status/2", postedAt: "2026-12-12T10:00:00Z", sources: ["https://x.com/sleuth/status/2"] },
+        { ticker: null, contract: null, reason: "no coin", postedAt: "2026-12-12T10:00:00Z" },
+        { ticker: "WIF", reason: "", postedAt: "2026-12-12T10:00:00Z" },
+      ],
+      findings: [{ ticker: "WIF", contract: "So1Mint111", type: "unlock", finding: "Unlock of 5% on 20 Dec", url: "https://wif.example/news", publishedAt: "2026-12-11T09:00:00Z", sources: [] },
+        { ticker: "WIF", type: "rumour", finding: "something", publishedAt: "not a date" }],
+    }) + "\n```";
+    const a = g.parseMarketAnswer(text);
+    expect(a.posts).toEqual([
+      { account: "whale", followers: 120000, likes: 1234, paid: true, ticker: "PEPE", contract: "So1Mint", postedAt: new Date("2026-12-12T11:45:00Z"), url: "https://x.com/whale/status/1", sources: ["https://x.com/whale/status/1"] },
+      { account: "small", followers: null, likes: null, paid: null, ticker: "WIF", contract: null, postedAt: new Date("2026-12-12T11:00:00Z"), url: null, sources: [] },
+    ]);
+    expect(a.warnings).toEqual([{ ticker: "PEPE", contract: null, reason: "dev sold everything", url: "https://x.com/sleuth/status/2", postedAt: new Date("2026-12-12T10:00:00Z"), sources: ["https://x.com/sleuth/status/2"] }]);
+    expect(a.findings).toEqual([
+      { ticker: "WIF", contract: "So1Mint111", type: "unlock", finding: "Unlock of 5% on 20 Dec", url: "https://wif.example/news", publishedAt: new Date("2026-12-11T09:00:00Z"), sources: [] },
+      { ticker: "WIF", contract: null, type: "other", finding: "something", url: null, publishedAt: null, sources: [] },
+    ]);
     expect(g.parseXPosts("geen idee")).toEqual([]);
+    expect(g.parseMarketAnswer("{broken")).toEqual({ posts: [], warnings: [], findings: [] });
+    const many = JSON.stringify({ posts: Array.from({ length: 20 }, (_, i) => ({ account: `a${i}`, ticker: "PEPE", postedAt: "2026-12-12T11:00:00Z" })) });
+    expect(g.parseXPosts(many)).toHaveLength(15);
+  });
+
+  it("parses research ideas; testable_as only in the form feature=value:win|lose", () => {
+    const ideas = g.parseIdeas(JSON.stringify({ ideas: [
+      { idea: "Boosted coins dump after 6 hours", why: "study", evidence_url: "https://example.com/study", testable_as: "promotijd=>6u:lose" },
+      { idea: "Watch LP unlocks", why: "", evidence_url: null, testable_as: "something vague" },
+      { idea: "" },
+    ] }));
+    expect(ideas).toEqual([
+      { idea: "Boosted coins dump after 6 hours", why: "study", evidenceUrl: "https://example.com/study", testableAs: "promotijd=>6u:lose" },
+      { idea: "Watch LP unlocks", why: "", evidenceUrl: null, testableAs: null },
+    ]);
+    const b = g.researchBody({ model: "m", now, features: ["dexboost=ja", "x=groot"] }) as unknown as Body;
+    expect(b.tools.map((t) => t.type)).toEqual(["x_search", "web_search"]);
+    expect(b.input.at(-1)!.content).toMatch(/at most 10 posts/);
+    expect(b.input.at(-1)!.content).toContain("dexboost=ja, x=groot");
+  });
+
+  it("plans within the cap: warnings first, then mentions, research only with room for the market questions still to come", () => {
+    const expected = { market: 8, warnings: 4, research: 6 };
+    expect(g.planQuestion({ want: "market", spentCents: 0, expected, watched: 3, marketLeft: 0 })).toBe("market");
+    expect(g.planQuestion({ want: "market", spentCents: 29, expected, watched: 3, marketLeft: 0 })).toBe("warnings");
+    expect(g.planQuestion({ want: "market", spentCents: 29, expected, watched: 0, marketLeft: 0 })).toBeNull();
+    expect(g.planQuestion({ want: "market", spentCents: 32, expected, watched: 3, marketLeft: 0 })).toBeNull();
+    expect(g.planQuestion({ want: "research", spentCents: 16, expected, watched: 0, marketLeft: 1 })).toBe("research");
+    expect(g.planQuestion({ want: "research", spentCents: 22, expected, watched: 0, marketLeft: 1 })).toBeNull();
+    expect(g.planQuestion({ want: "research", spentCents: 22, expected, watched: 0, marketLeft: 0 })).toBe("research");
+    // A raised cap is honored.
+    expect(g.planQuestion({ want: "market", spentCents: 40, expected, watched: 0, marketLeft: 0, capCents: 100 })).toBe("market");
+  });
+
+  it("spreads the questions evenly over the day (Prague): by default 02, 10, 18 and research at 12; the default cap stays €0.35", () => {
+    expect(g.GROK_DEFAULTS).toEqual({ capCents: 35, marketPerDay: 3, researchPerDay: 1 });
+    expect(g.GROK_X_DAILY_CAP_CENTS).toBe(35);
+    expect(g.GROK_SCHEDULE_TEXT).toBe("Grok: 3 marktvragen + 1 onderzoeksvraag per dag, max €0,35/dag, X + hele web");
+    expect(g.slotHours(3, g.MARKET_OFFSET_H)).toEqual([2, 10, 18]);
+    expect(g.slotHours(1, g.RESEARCH_OFFSET_H)).toEqual([12]);
+    expect(g.slotHours(6, g.MARKET_OFFSET_H)).toEqual([2, 6, 10, 14, 18, 22]);
+    expect(g.slotHours(0, 2)).toEqual([]);
+    expect(g.windowMin(3)).toBe(480);
+    expect(g.windowMin(6)).toBe(240);
+    // 2026-12-12 is winter time: Prague = UTC+1.
+    expect(g.isDue(new Date("2026-12-12T09:14:00Z"), 3, g.MARKET_OFFSET_H)).toBe(true);
+    expect(g.isDue(new Date("2026-12-12T10:14:00Z"), 3, g.MARKET_OFFSET_H)).toBe(false);
+    expect(g.isDue(new Date("2026-12-12T10:14:00Z"), 6, g.MARKET_OFFSET_H)).toBe(false);
+    expect(g.isDue(new Date("2026-12-12T13:14:00Z"), 6, g.MARKET_OFFSET_H)).toBe(true);
+    expect(g.isDue(new Date("2026-12-12T11:31:00Z"), 1, g.RESEARCH_OFFSET_H)).toBe(true);
+    expect(g.marketQuestionsLeft(new Date("2026-12-12T11:31:00Z"))).toBe(1);
+    expect(g.scheduleText({ capCents: 100, marketPerDay: 6, researchPerDay: 2 })).toBe("Grok: 6 marktvragen + 2 onderzoeksvragen per dag, max €1,00/dag, X + hele web");
   });
 });

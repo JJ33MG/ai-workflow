@@ -28,7 +28,7 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
   const { db, setSetting } = await import("../src/db.js");
   const { learnSignal } = await import("../src/agents/learnerBrain.js");
   const { resetJournalCache } = await import("../src/agents/learnerJournal.js");
-  const { paperDaily, paperEnter, paperMark, paperView } = await import("../src/agents/paperPortfolio.js");
+  const { noteXWarnings, paperDaily, paperEnter, paperMark, paperView } = await import("../src/agents/paperPortfolio.js");
   const { exitRuleFor, runPaperExitStudy } = await import("../src/agents/paperExitStudy.js");
   const { onTrade } = await import("../src/agents/copytrade.js");
 
@@ -37,6 +37,7 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
     await db.paperTrade.deleteMany();
     await db.paperEquity.deleteMany();
     await db.paperDay.deleteMany();
+    await db.marketSignal.deleteMany({ where: { kind: "x_warning", uid: { startsWith: PFX } } });
     await db.journalEntry.deleteMany({ where: { OR: [{ symbol: { startsWith: PFX } }, { key: { startsWith: `sig:${PFX}` } }] } });
     await db.copyPosition.deleteMany({ where: { tokenAddress: { startsWith: PFX } } });
     await db.copyAlert.deleteMany({ where: { tokenAddress: { startsWith: PFX } } });
@@ -78,6 +79,30 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
     expect(await db.log.count({ where: { agentId: "learner", message: { contains: "COIN6 niet gekocht (al 5 posities open)" }, createdAt: { gte: since } } })).toBe(1);
     // The same coin again while it is open: no second position.
     expect(await paperEnter({ journalId: "other", label: "COIN1", symbol: `${PFX}TOK1`, chain: "solana", source: "fomo", side: "long", priceUsd: 1, at: at(30), score: 80, reason: "x", features: {} })).toBe("papier: niet (zit er al in)");
+  });
+
+  it("never buys a coin with a warning on X known in the last 24 hours, and only notes a warning on an open position", async () => {
+    const warn = (uid: string, ticker: string, knownAt: Date) => db.marketSignal.create({ data: { uid: `${PFX}${uid}`, source: "x", kind: "x_warning", coins: [ticker], value: { ticker, contract: null, reason: "dev sold everything", url: "https://x.com/s/status/1" }, at: knownAt, knownAt } });
+    await warn("w7", "COIN7", at(-60));
+    // Known only after the signal: not used for this entry.
+    await warn("w8", "COIN8", at(30));
+    // Known more than 24 hours earlier: no longer counts.
+    await warn("w9", "COIN9", at(-25 * 60));
+    expect(await learnSignal(signal(7))).toMatch(/papier: niet \(waarschuwing op X in de laatste 24 uur: dev sold everything\)/);
+    expect(await db.paperTrade.count({ where: { label: "COIN7" } })).toBe(0);
+    expect(await db.log.count({ where: { agentId: "learner", message: { contains: "COIN7 niet gekocht (waarschuwing op X" } } })).toBeGreaterThan(0);
+    await learnSignal(signal(8));
+    await learnSignal(signal(9));
+    expect(await db.paperTrade.count({ where: { label: { in: ["COIN8", "COIN9"] } } })).toBe(2);
+    // A warning about an open position: noted (shown on the dashboard), never a forced sell.
+    const w = { ticker: "COIN8", contract: null, reason: "team dump", url: "https://x.com/s/status/2", postedAt: at(40) };
+    expect(await noteXWarnings([w], at(45))).toBe(1);
+    expect(await noteXWarnings([w], at(46))).toBe(0);
+    const p = await db.paperTrade.findFirstOrThrow({ where: { label: "COIN8" } });
+    expect(p.closedAt).toBeNull();
+    expect(p.xWarnings).toEqual([{ at: at(40).toISOString(), knownAt: at(45).toISOString(), reason: "team dump", url: "https://x.com/s/status/2" }]);
+    const view = await paperView(at(50));
+    expect(view.open.find((o) => o.label === "COIN8")?.xWarnings).toHaveLength(1);
   });
 
   it("uses Jupiter's quote for a Solana coin's costs, and stops for the day after losing €10", async () => {

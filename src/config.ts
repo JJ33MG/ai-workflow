@@ -63,6 +63,8 @@ export const config = {
   grok: {
     apiKey: str("XAI_API_KEY"),
     model: str("XAI_MODEL", "grok-4.7"),
+    /** The learning trader's X and web questions use the cheapest model (this source only; Scout keeps `model`). */
+    sourcesModel: str("XAI_SOURCES_MODEL", "grok-4.3"),
     /** At most this many Grok questions a day (Scout's morning scan counts as one). */
     dailyCalls: num("GROK_DAILY_CALLS", 4),
   },

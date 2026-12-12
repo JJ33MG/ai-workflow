@@ -64,7 +64,7 @@ describe.skipIf(!url)("learning trader on the dashboard", async () => {
       "Slechtste moment", "−€18,00", "vijf kleine coins na elkaar", "XCOIN", "Gemiste winnaars", "MOONCOIN", "overslaan (30): FOMO −12", "goede wallets onderschat", "goede wallet",
       "Bronnen: gratis buiteninformatie", "CoinDesk (nieuws)", "verbonden", "niet bereikbaar: HTTP 503", "Bitcoin surges to record high", "positief", "Nu trending op CoinGecko", "PEPE (#30)",
       "Retro-studie: wat hadden we kunnen weten?", "Bekend bij instap en vaker bij de gemiste winnaars", "geboost op DexScreener", "Pas nu bekend", "met website of socials (nu)", "Retro-studie gemiste winnaars",
-      "Na het signaal: doorstijgen of dumpen?", "60% dumpt", "6 van 10", "X via Grok (xAI)", "wacht op xAI-sleutel", "Reddit r/CryptoMoonShots"]) expect(text).toContain(s);
+      "Na het signaal: doorstijgen of dumpen?", "60% dumpt", "6 van 10", "Grok: X + hele web (xAI)", "Grok: 3 marktvragen + 1 onderzoeksvraag per dag, max €0,35/dag, X + hele web", "Ideeën van Grok (nog niet getest)", "wacht op xAI-sleutel", "Reddit r/CryptoMoonShots"]) expect(text).toContain(s);
     expect(text).not.toMatch(/undefined|NaN|Laden mislukt/);
   });
 });

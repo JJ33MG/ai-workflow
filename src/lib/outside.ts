@@ -38,9 +38,16 @@ export const SNAP_KINDS = ["cg_trending", "dex_boosts_latest", "dex_boosts_top",
 export type SnapKind = (typeof SNAP_KINDS)[number];
 export const BOOST_KINDS: SnapKind[] = ["dex_boosts_latest", "dex_boosts_top"];
 /** One marker row per fetch of a social source: without a recent fetch, its feature says nothing. */
-export const MARKER_KINDS = ["reddit_fetch", "telegram_fetch", "x_fetch"] as const;
+export const MARKER_KINDS = ["reddit_fetch", "telegram_fetch", "x_fetch", "x_watch"] as const;
 export type MarkerKind = (typeof MARKER_KINDS)[number];
 export const SOCIAL_KINDS = ["reddit", "telegram", "x_post"] as const;
+/**
+ * Grok's warnings (Jarne, 12 Dec): x_warning = an X post warning about a watched coin (rug, scam, hack, …); x_watch = the
+ * marker of one question, its coins the ones asked about (so "no warning" is only said of a coin that was asked about).
+ */
+export const WARN_KINDS = ["x_warning", "x_watch"] as const;
+/** Grok asks about X 3 times a day: an X question within the last 24 hours counts as watched. */
+export const X_COVER_MS = 24 * 3600_000;
 
 // ---------- news ----------
 
@@ -245,6 +252,18 @@ export function coinKeys(c: { symbol: string; label?: string | null }): string[]
 
 // ---------- features at entry ----------
 
+/**
+ * Does a warning (or a watch marker) name this coin? An on-chain coin by its contract when the warning has one, else by
+ * its ticker; a Hyperliquid coin by its ticker.
+ */
+export function warningMatches(w: { ticker?: unknown; contract?: unknown }, coin: { symbol: string; label?: string | null; chain?: string | null }): boolean {
+  const onChain = coin.chain !== "hyperliquid" && /^[0-9A-Za-z]{20,}$/.test(coin.symbol);
+  const contract = typeof w.contract === "string" && w.contract ? w.contract.toLowerCase() : null;
+  if (onChain && contract) return contract === coin.symbol.toLowerCase();
+  const sym = (coin.label ?? (onChain ? "" : coin.symbol)).toUpperCase();
+  return Boolean(sym) && typeof w.ticker === "string" && w.ticker.toUpperCase() === sym;
+}
+
 export interface SignalRow { kind?: string; knownAt: Date; value: unknown }
 export interface OutsideRows {
   /** Per snapshot source (and per social fetch marker): was there one in the 2 hours before the entry */
@@ -255,7 +274,7 @@ export interface OutsideRows {
   news: SignalRow[];
   /** The latest global-market snapshot before the entry */
   global: SignalRow | null;
-  /** Reddit posts, Telegram channel posts and X mentions (Grok) of the 24 hours before the entry */
+  /** Reddit posts, Telegram channel posts, X mentions, X warnings and Grok's watch markers of the 24 hours before the entry */
   social?: (SignalRow & { coins?: string[] })[];
 }
 export interface CoinRef { symbol: string; label?: string | null; chain?: string | null; name?: string | null }
@@ -312,6 +331,10 @@ export function outsideFeatures(rows: OutsideRows, coin: CoinRef, at: Date): Rec
     const xs = social.filter((r) => r.kind === "x_post" && ((r.coins ?? []).includes(sym) || (onChain && (r.coins ?? []).includes(addr)) || String(obj(r.value).ticker ?? "").toUpperCase() === sym));
     out.x = !xs.length ? "geen" : xs.some((r) => Number(obj(r.value).followers ?? 0) >= 100_000) ? "groot" : "genoemd";
   }
+  // A warning on X about this coin known before the entry (24 hours); "nee" only when Grok was asked about this coin.
+  const ref = { symbol: coin.symbol, label: coin.label, chain: coin.chain };
+  if (social.some((r) => r.kind === "x_warning" && warningMatches(obj(r.value), ref))) out.xwaarschuwing = "ja";
+  else if (social.some((r) => r.kind === "x_watch" && ((obj(r.value).watch as unknown[] | undefined) ?? []).some((w) => warningMatches(obj(w), ref)))) out.xwaarschuwing = "nee";
   return out;
 }
 
@@ -423,7 +446,7 @@ export function promoGroups(f: Record<string, string>): string[] {
 /** The outside features: the scoring model and the lessons use them like any other feature known at entry. */
 export { OUTSIDE_DIMS } from "./copytradePatterns.js";
 /** Features that a snapshot recomputes honestly afterwards (rows known before the entry); pair features cannot be. */
-export const SNAPSHOT_DIMS = new Set(["cg", "dexboost", "dexprofiel", "nieuws", "nieuwstoon", "marktnieuws", "markt24u", "promotijd", "reddit", "telegram", "x"]);
+export const SNAPSHOT_DIMS = new Set(["cg", "dexboost", "dexprofiel", "nieuws", "nieuwstoon", "marktnieuws", "markt24u", "promotijd", "reddit", "telegram", "x", "xwaarschuwing"]);
 
 // ---------- retro study ----------
 

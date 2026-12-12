@@ -32,6 +32,8 @@ export async function recordCost(input: {
   currency: string;
   note?: string;
   data?: unknown;
+  /** When it was spent (default: now); a job that knows its own "now" passes it. */
+  occurredAt?: Date;
 }): Promise<void> {
   await db.cost.create({
     data: { ...input, data: input.data === undefined ? undefined : (input.data as object) },

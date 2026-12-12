@@ -60,6 +60,7 @@ import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
 import { learnerSim } from "./agents/learnerSim.js";
+import { loadGrokSettings, saveGrokSettings, scheduleText } from "./integrations/grokX.js";
 import { paperView } from "./agents/paperPortfolio.js";
 import { parseSimParams } from "./lib/learnerSim.js";
 
@@ -135,6 +136,23 @@ app.get("/api/learner/sim", requireAdmin, async (req, res) => {
 // The paper portfolio of €100 (Jarne, 12 Dec): value, against BTC, the curve, open positions, every trade and the exits.
 app.get("/api/learner/paper", requireAdmin, async (_req, res) => {
   res.json(await paperView());
+});
+
+// Grok's cap and questions per day (Jarne, 12 Dec): one setting, read at run time. Only this admin request changes it;
+// the Brain never raises its own cap.
+app.get("/api/learner/grok", requireAdmin, async (_req, res) => {
+  const settings = await loadGrokSettings();
+  res.json({ settings, text: scheduleText(settings) });
+});
+app.post("/api/learner/grok", requireAdmin, async (req, res) => {
+  const b = (req.body ?? {}) as { capCents?: unknown; marketPerDay?: unknown; researchPerDay?: unknown };
+  try {
+    const settings = await saveGrokSettings({ capCents: b.capCents, marketPerDay: b.marketPerDay, researchPerDay: b.researchPerDay });
+    await agentLogger("learner").info(`Grok-instelling gewijzigd door de beheerder: ${scheduleText(settings)}`);
+    res.json({ settings, text: scheduleText(settings) });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
 });
 
 app.get("/api/copytrade/reports", requireAdmin, async (_req, res) => {

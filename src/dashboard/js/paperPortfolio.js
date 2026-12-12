@@ -71,7 +71,8 @@ function openTable(list) {
   if (!list.length) return empty("Geen open posities.");
   return table(["Coin", "Gekocht", "Inzet", "Nu", "Verkoopt", "Waarom gekocht"],
     list.map((t) => h("tr", {},
-      h("td", {}, t.label, h("div", { class: "muted lt-small" }, `${CHAIN[t.chain] ?? t.chain}${t.side === "short" ? ", short" : ""} · ${SOURCE[t.source] ?? t.source}${t.safety ? ` · check: ${SAFE[t.safety] ?? t.safety}` : ""}`)),
+      h("td", {}, t.label, h("div", { class: "muted lt-small" }, `${CHAIN[t.chain] ?? t.chain}${t.side === "short" ? ", short" : ""} · ${SOURCE[t.source] ?? t.source}${t.safety ? ` · check: ${SAFE[t.safety] ?? t.safety}` : ""}`),
+        ...(t.xWarnings ?? []).map((w) => h("div", { class: "inv-risk lt-small" }, `Waarschuwing op X (${when(w.knownAt)}): ${w.reason}`))),
       h("td", {}, when(t.openedAt)),
       h("td", {}, money(t.stakeEur), t.soldShare > 0 ? h("div", { class: "muted lt-small" }, `${pct0(t.soldShare)} al verkocht`) : null),
       h("td", { class: tone(t.pnlEur) }, `${money(t.pnlEur, true)} (${pc(t.pct)})`),

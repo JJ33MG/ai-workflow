@@ -2,7 +2,7 @@
 // "instappen" decisions with €100 on paper, under the rules a real €100 would get: a stake by confidence (€2–€5, never
 // more than 5% of what the portfolio is worth), at most 5 open positions, no new trades after losing €10 in a day, and
 // the real costs (Hyperliquid 0.1% each way; on-chain 3% each way, or for a Solana coin what Jupiter quotes for the buy
-// and the sell plus 1% for fees and delay). Pure: no database, no network. It never trades: nothing here moves money.
+// and the sell plus 1% for fees and delay), and never a coin with a warning on X in the last 24 hours. Pure: no database, no network. It never trades: nothing here moves money.
 import { COST, HL_COST } from "./copytrade.js";
 import { netReturn } from "./paperExits.js";
 
@@ -18,8 +18,9 @@ export function stakeFor(score: number, equityEur: number): number {
 }
 
 /** Why no new paper trade may open now, or null when it may. */
-export function paperGate(s: { open: number; dayResultEur: number; cashEur: number; stakeEur: number; already: boolean }): string | null {
+export function paperGate(s: { open: number; dayResultEur: number; cashEur: number; stakeEur: number; already: boolean; xWarning?: string | null }): string | null {
   if (s.already) return "zit er al in";
+  if (s.xWarning) return `waarschuwing op X in de laatste 24 uur: ${s.xWarning}`;
   if (s.open >= PAPER.maxOpen) return `al ${PAPER.maxOpen} posities open`;
   if (s.dayResultEur <= -PAPER.dayLossEur) return `daglimiet: vandaag al €${Math.abs(s.dayResultEur).toFixed(2).replace(".", ",")} verlies (stop bij €${PAPER.dayLossEur})`;
   if (!(s.stakeEur > 0)) return "portefeuille te klein voor een inzet van minstens €1";
@@ -119,5 +120,6 @@ export const LIMITS_TEXT = [
   `Inzet per trade naar vertrouwen: score 60 → €${PAPER.minStake}, elke 10 punten €1 meer, hoogstens €${PAPER.maxStake} en nooit meer dan ${PAPER.maxShare * 100}% van de waarde.`,
   `Hoogstens ${PAPER.maxOpen} posities tegelijk open; na €${PAPER.dayLossEur} verlies op een dag geen nieuwe trades meer die dag.`,
   `Kosten: Hyperliquid ${String(HL_COST * 100).replace(".", ",")}% per kant; Solana-coin: de helft van wat kopen en meteen verkopen volgens Jupiter kost, plus ${PAPER.feeBuffer * 100}% per kant; anders ${COST * 100}% per kant.`,
+  "Nooit kopen bij een waarschuwing op X over de coin in de laatste 24 uur (rug, scam, hack, …); een waarschuwing over een open positie wordt alleen genoteerd, nooit gedwongen verkocht.",
   "Nooit echt geld: dit is een test op papier.",
 ];

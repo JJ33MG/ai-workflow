@@ -8,7 +8,7 @@ import { runPostmortem } from "./learnerPostmortem.js";
 import { runScoreboard } from "./learnerScoreboard.js";
 import { reviewAdvice } from "./learnerInvest.js";
 import { runRetroStudy } from "./learnerRetro.js";
-import { collectFast, collectNews, collectSocial, collectX } from "./learnerSources.js";
+import { collectFast, collectNews, collectResearch, collectSocial, collectX } from "./learnerSources.js";
 import { paperDaily, paperMark } from "./paperPortfolio.js";
 import { runPaperExitStudy } from "./paperExitStudy.js";
 import type { AgentDefinition, TaskHandler } from "./types.js";
@@ -44,6 +44,7 @@ export const learnerAgent: AgentDefinition = {
     sources_social: async (_p, ctx) => collectSocial({ taskId: ctx.taskId }),
     // Dormant without XAI_API_KEY; at most €0.35 a day (src/integrations/grokX.ts).
     sources_x: async (_p, ctx) => collectX({ taskId: ctx.taskId }),
+    sources_research: async (_p, ctx) => collectResearch({ taskId: ctx.taskId }),
     retro: tracked("retro-studie", async (_p, ctx) => runRetroStudy({ taskId: ctx.taskId })),
     // 12 Dec: the paper portfolio of €100 (paper only, never live).
     paper_mark: tracked("papieren portefeuille bijwerken", async () => paperMark()),
@@ -59,12 +60,13 @@ export const learnerAgent: AgentDefinition = {
     sources_fast: "Elke 20 minuten gratis buiteninformatie bewaren: trending coins en de hele markt (CoinGecko), boosts en profielen (DexScreener); elk signaal krijgt alleen wat vóór de instap bekend was",
     sources_news: "Elk uur de koppen van CoinDesk, Cointelegraph, The Block en Decrypt: welke coins genoemd worden en de toon (positief/negatief)",
     sources_social: "Elk uur vermeldingen van coins op Reddit (r/CryptoCurrency, r/SolanaMemeCoins, r/CryptoMoonShots) en in openbare Telegram-kanalen uit de instelling (standaard geen)",
-    sources_x: "Elk half uur, alleen met een xAI-sleutel: welke bekende X-accounts een crypto-ticker noemden in het laatste half uur (Grok), hoogstens €0,35 per dag",
+    sources_x: "Alleen met een xAI-sleutel, standaard 3× per dag (02:14, 10:14, 18:14; instelling learner.grok): één Grok-vraag met X en het hele web over de laatste 8 uur. Eerst waarschuwingen (rug, scam, hack, …) en webnieuws over de open papieren posities en de coins met \"instappen\" of \"twijfel\" van de laatste 24 uur, dan de belangrijkste vermeldingen door bekende accounts (hoogstens 15, met likes en of het betaald lijkt). Hoogstens €0,35 per dag samen met de onderzoeksvraag",
+    sources_research: "Alleen met een xAI-sleutel, standaard 1× per dag om 12:31: Grok zoekt op X en het web wat nieuw en nuttig is voor een lerende memecoin-trader (wat pumps, rugs en dumps voorafgaat, wanneer verkopen, nieuwe gratis databronnen). Ideeën alleen ter beoordeling; wat bij een bestaand kenmerk past, wordt een kandidaat-les die de walk-forward-test pas na vandaag beoordeelt. Alleen als er binnen de daglimiet ruimte blijft voor de marktvragen",
     retro: "Elke nacht (02:51) de retro-studie: overgeslagen winnaars boven +50% naast overgeslagen verliezers van 30 dagen, wat toen bekend was tegen wat pas nu bekend is (DexScreener); alleen wat toen bekend was gaat als kandidaat-les naar de test",
     paper_mark: "Elk kwartier de papieren portefeuille van €100 bijwerken: open posities prijzen, verkopen volgens de gekozen verkoopmanier (of met de trader) en de waarde van het uur bewaren",
     paper_daily: "Elke avond (21:05) één kort bericht over de papieren portefeuille: waarde, resultaat van vandaag, open posities, beste en slechtste trade, tegen BTC",
     paper_exits: "Elke ochtend (06:47) manieren van verkopen testen op de gesloten trades van het dagboek (na kosten, op de nieuwste trades nagekeken) en per bron de beste kiezen voor de papieren portefeuille",
   },
   chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review", "retro", "paper_mark", "paper_exits"],
-  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2, sources_fast: 1, sources_news: 1, sources_social: 1, sources_x: 1, retro: 2, paper_mark: 1, paper_daily: 2, paper_exits: 1 },
+  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2, sources_fast: 1, sources_news: 1, sources_social: 1, sources_x: 1, sources_research: 1, retro: 2, paper_mark: 1, paper_daily: 2, paper_exits: 1 },
 };

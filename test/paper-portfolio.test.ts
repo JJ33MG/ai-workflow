@@ -31,6 +31,10 @@ describe("stake, limits and costs", () => {
     expect(paperGate({ ...ok, already: true })).toBe("zit er al in");
     expect(paperGate({ ...ok, cashEur: 2 })).toMatch(/cash/);
     expect(paperGate({ ...ok, stakeEur: 0 })).toMatch(/minstens €1/);
+    // A warning on X in the last 24 hours: never bought (before any other limit but "already in").
+    expect(paperGate({ ...ok, xWarning: "dev sold" })).toBe("waarschuwing op X in de laatste 24 uur: dev sold");
+    expect(paperGate({ ...ok, xWarning: null })).toBeNull();
+    expect(valueLabel("xwaarschuwing=ja")).toBe("waarschuwing op X (24 u ervoor)");
   });
   it("costs: Hyperliquid 0.1%, Solana half Jupiter's round trip plus 1%, else 3% each way", () => {
     expect(sideCost("hyperliquid")).toEqual({ cost: HL_COST, basis: "hyperliquid" });

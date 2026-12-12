@@ -521,7 +521,7 @@ model MarketSignal {
   uid       String   @unique
   /// coindesk | cointelegraph | theblock | decrypt | coingecko | dexscreener
   source    String
-  /// news | cg_trending | cg_global | dex_boosts_latest | dex_boosts_top | dex_profiles
+  /// news | cg_trending | cg_global | dex_boosts_latest | dex_boosts_top | dex_profiles | reddit | telegram | x_post | x_warning | x_watch | web_finding | grok_research | *_fetch
   kind      String
   /// Lower-case token addresses and upper-case symbols the row names (searchable)
   coins     String[]
@@ -573,6 +573,8 @@ model PaperTrade {
   pnlEur      Float?
   /// Every sale: [{ at, share, px, pnlEur, reason }]
   sales       Json?
+  /// Warnings on X about this coin that came in while it was open: [{ at, knownAt, reason, url }] (paper only; never forces a sell)
+  xWarnings   Json?
 
   @@index([closedAt])
   @@index([openedAt])

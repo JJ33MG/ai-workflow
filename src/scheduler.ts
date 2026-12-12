@@ -56,7 +56,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "4,24,44 * * * *", agentId: "learner", type: "sources_fast", label: "Elke 20 minuten (CoinGecko trending, DexScreener boosts)", staleAfterMin: 70 },
   { cron: "9 * * * *", agentId: "learner", type: "sources_news", label: "Elk uur om :09 (cryptonieuws)", staleAfterMin: 130 },
   { cron: "39 * * * *", agentId: "learner", type: "sources_social", label: "Elk uur om :39 (Reddit, Telegram-kanalen)", staleAfterMin: 130 },
-  { cron: "14,44 * * * *", agentId: "learner", type: "sources_x", label: "Elk half uur (X via Grok, alleen met xAI-sleutel, max €0,35/dag)", staleAfterMin: 70 },
+  // Grok (X + the whole web): the jobs run every hour and skip unless due under the setting learner.grok (by default 3
+  // market questions at 02:14, 10:14, 18:14 and 1 research question at 12:31 Prague, max €0.35 a day together).
+  { cron: "14 * * * *", agentId: "learner", type: "sources_x", label: "Elk uur, vraagt alleen als het aan de beurt is: standaard 3× per dag (Grok: X + hele web, alleen met xAI-sleutel, max €0,35/dag)", staleAfterMin: 130 },
+  { cron: "31 * * * *", agentId: "learner", type: "sources_research", label: "Elk uur, vraagt alleen als het aan de beurt is: standaard 1× per dag om 12:31 (Grok-onderzoeksvraag, max €0,35/dag samen)", staleAfterMin: 130 },
   { cron: "51 2 * * *", agentId: "learner", type: "retro", label: "Elke nacht om 02:51 (retro-studie gemiste winnaars)", staleAfterMin: 26 * 60 },
   // The paper portfolio of €100 (Jarne, 12 Dec): marked every quarter hour, one message at 21:05, exits tested every morning.
   { cron: "4,19,34,49 * * * *", agentId: "learner", type: "paper_mark", label: "Elk kwartier (papieren portefeuille)", staleAfterMin: 60 },

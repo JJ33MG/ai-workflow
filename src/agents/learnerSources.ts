@@ -3,11 +3,16 @@
 // MarketSignal with the moment the Brain knew them (knownAt), so a signal's features only use what was known before it.
 // Paper only: nothing here trades or spends money.
 import { db, getSetting, setSetting } from "../db.js";
-import { fetchXMentions, GROK_X_DAILY_CAP_CENTS, grokXSpentToday, isGrokXConfigured } from "../integrations/grokX.js";
+import {
+  type XWatch, fetchMarket, fetchResearch, grokXSpentToday, isGrokXConfigured, loadGrokSettings, MAX_WATCH, scheduleText, slotHours, MARKET_OFFSET_H, RESEARCH_OFFSET_H,
+} from "../integrations/grokX.js";
+import { isKnownFeatureValue, knownFeatureValues } from "../lib/copytradePatterns.js";
+import { noteXWarnings } from "./paperPortfolio.js";
+import { proposeLessons } from "./learnerLessons.js";
 import { fetchCgGlobal, fetchCgTrending, fetchDexBoosts, fetchDexProfiles, fetchNewsFeed, fetchRedditNew, fetchTelegramPreview } from "../integrations/outsideSources.js";
 import { agentLogger } from "../lib/logger.js";
 import {
-  COVER_MS, type CoinRef, MARKER_KINDS, type MarkerKind, NEWS_FEEDS, REDDIT_SUBS, SOCIAL_KINDS, type OutsideRows, SNAP_KINDS, SNAPSHOT_DIMS, SOURCE_URLS, type SnapKind, WINDOW_MS, coinKeys, extractTickers,
+  COVER_MS, type CoinRef, MARKER_KINDS, WARN_KINDS, X_COVER_MS, type MarkerKind, NEWS_FEEDS, REDDIT_SUBS, SOCIAL_KINDS, type OutsideRows, SNAP_KINDS, SNAPSHOT_DIMS, SOURCE_URLS, type SnapKind, WINDOW_MS, coinKeys, extractTickers,
   headlineSentiment, outsideFeatures, sentimentBucket,
 } from "../lib/outside.js";
 import { LEARNER_ID, recordRun } from "./learnerActivity.js";
@@ -38,7 +43,8 @@ export const SOURCES: { id: string; name: string; url: string; every: string }[]
   { id: "dex-profiles", name: "DexScreener profielen", url: SOURCE_URLS.dexProfiles, every: "elke 20 min" },
   ...REDDIT_SUBS.map((sub) => ({ id: `reddit-${sub}`, name: `Reddit r/${sub}`, url: `https://www.reddit.com/r/${sub}/new/`, every: "elk uur" })),
   { id: "telegram", name: "Telegram-kanalen (openbare preview)", url: "https://t.me/s/", every: "elk uur" },
-  { id: "x-grok", name: "X via Grok (xAI)", url: "https://x.ai/api", every: "elk half uur" },
+  { id: "x-grok", name: "Grok: X + hele web (xAI)", url: "https://x.ai/api", every: "marktvragen per dag (instelling learner.grok)" },
+  { id: "grok-research", name: "Grok-onderzoeksvraag (xAI)", url: "https://x.ai/api", every: "onderzoeksvragen per dag (instelling learner.grok)" },
 ];
 /** Public Telegram channels to read (a setting; empty by default) and X accounts for Grok (empty = big crypto accounts). */
 export const TELEGRAM_KEY = "learner.telegramChannels";
@@ -193,39 +199,134 @@ export async function collectSocial(deps: { fetchImpl?: typeof fetch; now?: Date
   return { added, errors, summary };
 }
 
+const euro = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
+
 /**
- * Every 30 minutes, only with an xAI key: Grok's X search for crypto tickers mentioned in the last 30 minutes, within the
- * daily cap (€0.35). Without a key nothing happens and the dashboard says it waits for the key.
+ * The coins Grok is asked about for warnings, at most 10: first the paper portfolio's open positions, then the coins the
+ * trader judged "instappen" or "twijfel" in the last 24 hours (newest first).
+ */
+export async function watchList(now: Date): Promise<XWatch[]> {
+  const open = await db.paperTrade.findMany({ where: { closedAt: null }, orderBy: { openedAt: "desc" }, select: { symbol: true, label: true, chain: true } });
+  const judged = await db.journalEntry.findMany({
+    where: { domain: "trade", decision: { in: ["enter", "doubt"] }, scoredAt: { gte: new Date(now.getTime() - DAY), lte: now } },
+    orderBy: { scoredAt: "desc" }, select: { symbol: true, label: true, market: true }, take: 100,
+  });
+  const out: XWatch[] = [];
+  const seen = new Set<string>();
+  for (const c of [...open.map((o) => ({ symbol: o.symbol, label: o.label, hl: o.chain === "hyperliquid" })), ...judged.map((j) => ({ symbol: j.symbol, label: j.label, hl: j.market === "hyperliquid" }))]) {
+    const contract = !c.hl && /^[0-9A-Za-z]{20,64}$/.test(c.symbol) ? c.symbol : null;
+    const t = (c.hl ? c.symbol : c.label ?? "").replace(/^\$/, "").toUpperCase();
+    const ticker = /^[A-Z0-9]{2,12}$/.test(t) ? t : null;
+    const key = contract?.toLowerCase() ?? ticker;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ticker, contract });
+    if (out.length >= MAX_WATCH) break;
+  }
+  return out;
+}
+
+const keysOf = (w: { ticker: string | null; contract: string | null }) => [...(w.ticker ? [w.ticker] : []), ...(w.contract ? [w.contract.toLowerCase()] : [])];
+const atOf = (d: Date | null, now: Date) => (d && d.getTime() <= now.getTime() ? d : now);
+
+/**
+ * Every hour at :14, only with an xAI key and only when due (by default 3 times a day, 02:14, 10:14 and 18:14 Prague):
+ * one Grok question with X search and web search about the last 8 hours. Warnings first (the watched coins on X and the
+ * web), then the mentions; within the daily cap of the setting "learner.grok". Without a key nothing happens.
  */
 export async function collectX(deps: { fetchImpl?: typeof fetch; now?: Date; taskId?: string } = {}) {
   const now = deps.now ?? new Date();
   if (!isGrokXConfigured()) {
-    await saveStatus([{ id: "x-grok", ok: null, count: 0, note: "wacht op xAI-sleutel" }], now, deps.taskId);
-    return { status: "no_key" as const, added: 0 };
+    await saveStatus([{ id: "x-grok", ok: null, count: 0, note: "wacht op xAI-sleutel" }, { id: "grok-research", ok: null, count: 0, note: "wacht op xAI-sleutel" }], now, deps.taskId);
+    return { status: "no_key" as const, added: 0, warnings: 0 };
   }
+  const settings = await loadGrokSettings();
   const accounts = ((await getSetting<string[]>(X_ACCOUNTS_KEY)) ?? []).filter((a) => typeof a === "string" && /^@?\w{1,30}$/.test(a));
-  let r: Awaited<ReturnType<typeof fetchXMentions>>;
+  const watch = await watchList(now);
+  let r: Awaited<ReturnType<typeof fetchMarket>>;
   try {
-    r = await fetchXMentions({ agentId: LEARNER_ID, accounts, now, fetchImpl: deps.fetchImpl });
+    r = await fetchMarket({ agentId: LEARNER_ID, accounts, watch, now, fetchImpl: deps.fetchImpl, settings });
   } catch (e) {
     await saveStatus([{ id: "x-grok", ok: false, count: 0, error: (e as Error).message }], now, deps.taskId);
-    return { status: "error" as const, added: 0 };
+    return { status: "error" as const, added: 0, warnings: 0 };
   }
+  if (r.status === "not_due") return { status: "not_due" as const, added: 0, warnings: 0 };
   if (r.status === "cap") {
-    await saveStatus([{ id: "x-grok", ok: null, count: 0, note: `daglimiet bereikt (€${(r.spentCents / 100).toFixed(2).replace(".", ",")} van €${(GROK_X_DAILY_CAP_CENTS / 100).toFixed(2).replace(".", ",")}); morgen weer` }], now, deps.taskId);
-    return { status: "cap" as const, added: 0 };
+    await saveStatus([{ id: "x-grok", ok: null, count: 0, note: `daglimiet bereikt (${euro(r.spentCents)} van ${euro(r.capCents)}); morgen weer` }], now, deps.taskId);
+    return { status: "cap" as const, added: 0, warnings: 0 };
   }
-  if (r.status !== "ok") return { status: r.status, added: 0 };
-  const data = r.posts.map((p) => ({
+  if (r.status !== "ok") return { status: r.status, added: 0, warnings: 0 };
+  const posts = r.posts.map((p) => ({
     uid: `x:${p.account}:${p.ticker}:${p.postedAt.toISOString()}`, source: "x", kind: "x_post", coins: [p.ticker, ...(p.contract ? [p.contract.toLowerCase()] : [])],
-    value: { account: p.account, followers: p.followers, ticker: p.ticker, contract: p.contract, url: p.url }, at: p.postedAt.getTime() <= now.getTime() ? p.postedAt : now, knownAt: now,
+    value: { account: p.account, followers: p.followers, likes: p.likes, paid: p.paid, ticker: p.ticker, contract: p.contract, url: p.url, sources: p.sources }, at: atOf(p.postedAt, now), knownAt: now,
   }));
+  // No look-ahead: `at` is when it was posted or published, `knownAt` when the Brain learned it (now).
+  const warnings = r.warnings.map((w) => ({
+    uid: `xw:${keysOf(w).join(":")}:${w.postedAt.toISOString()}:${(w.url ?? w.reason).slice(0, 200)}`, source: "x", kind: "x_warning", coins: keysOf(w),
+    value: { ticker: w.ticker, contract: w.contract, reason: w.reason, url: w.url, sources: w.sources }, at: atOf(w.postedAt, now), knownAt: now,
+  }));
+  const findings = r.findings.map((f) => ({
+    uid: `web:${keysOf(f).join(":")}:${(f.url ?? f.finding).slice(0, 300)}`, source: "web", kind: "web_finding", coins: keysOf(f),
+    value: { ticker: f.ticker, contract: f.contract, type: f.type, finding: f.finding, url: f.url, publishedAt: f.publishedAt?.toISOString() ?? null, sources: f.sources }, at: atOf(f.publishedAt, now), knownAt: now,
+  }));
+  const data = [...posts, ...warnings, ...findings];
   const added = data.length ? (await db.marketSignal.createMany({ data, skipDuplicates: true })).count : 0;
-  await db.marketSignal.createMany({ data: [marker("x_fetch", now, r.posts.length)], skipDuplicates: true });
+  // Markers: x_watch names the coins asked about for warnings; x_fetch only when the mentions were asked too.
+  const markers = [
+    ...(watch.length ? [{ uid: `x_watch:${now.toISOString()}`, source: "x", kind: "x_watch", coins: watch.flatMap(keysOf), value: { count: r.warnings.length, watch: watch.map((w) => ({ ticker: w.ticker, contract: w.contract })) } as object, at: now, knownAt: now }] : []),
+    ...(r.kind === "market" ? [marker("x_fetch", now, r.posts.length)] : []),
+  ];
+  if (markers.length) await db.marketSignal.createMany({ data: markers, skipDuplicates: true });
+  const noted = await noteXWarnings(r.warnings, now);
   const spent = await grokXSpentToday(now);
-  await saveStatus([{ id: "x-grok", ok: true, count: r.posts.length, note: `vandaag €${(spent / 100).toFixed(2).replace(".", ",")} van €${(GROK_X_DAILY_CAP_CENTS / 100).toFixed(2).replace(".", ",")}` }], now, deps.taskId);
-  await recordRun("sources_x", `X via Grok: ${r.posts.length} vermelding(en) (${[...new Set(r.posts.map((p) => p.ticker))].slice(0, 6).join(", ") || "geen"})`, now);
-  return { status: "ok" as const, added };
+  await saveStatus([{ id: "x-grok", ok: true, count: r.posts.length + r.warnings.length + r.findings.length, note: `vandaag ${euro(spent)} van ${euro(settings.capCents)}${r.kind === "warnings" ? "; alleen waarschuwingen (krap binnen de daglimiet)" : ""}` }], now, deps.taskId);
+  if (r.warnings.length) await agentLogger(LEARNER_ID).warn(`Grok: ${r.warnings.length} waarschuwing(en) op X: ${r.warnings.slice(0, 3).map((w) => `${w.ticker ?? w.contract}: ${w.reason}`).join("; ")}${noted ? ` (genoteerd bij ${noted} open positie(s))` : ""}`, undefined, deps.taskId);
+  await recordRun("sources_x", `Grok (X + web): ${r.posts.length} vermelding(en) (${[...new Set(r.posts.map((p) => p.ticker))].slice(0, 6).join(", ") || "geen"}), ` +
+    `${r.warnings.length} waarschuwing(en) en ${r.findings.length} webbericht(en) over ${watch.length} gevolgde coin(s); vandaag ${euro(spent)} van ${euro(settings.capCents)}`, now);
+  return { status: "ok" as const, kind: r.kind, added, warnings: r.warnings.length, findings: r.findings.length, noted };
+}
+
+/**
+ * Every hour at :31, only with an xAI key and only when due (by default once a day at 12:31 Prague): Grok's research
+ * question. Ideas are stored for review only; an idea that maps to an existing feature becomes a candidate lesson
+ * (origin "grok") that the walk-forward test judges on trades after today. Nothing is applied automatically.
+ */
+export async function collectResearch(deps: { fetchImpl?: typeof fetch; now?: Date; taskId?: string } = {}) {
+  const now = deps.now ?? new Date();
+  if (!isGrokXConfigured()) {
+    await saveStatus([{ id: "grok-research", ok: null, count: 0, note: "wacht op xAI-sleutel" }], now, deps.taskId);
+    return { status: "no_key" as const, ideas: 0, proposed: 0 };
+  }
+  const settings = await loadGrokSettings();
+  let r: Awaited<ReturnType<typeof fetchResearch>>;
+  try {
+    r = await fetchResearch({ agentId: LEARNER_ID, features: knownFeatureValues(), now, fetchImpl: deps.fetchImpl, settings });
+  } catch (e) {
+    await saveStatus([{ id: "grok-research", ok: false, count: 0, error: (e as Error).message }], now, deps.taskId);
+    return { status: "error" as const, ideas: 0, proposed: 0 };
+  }
+  if (r.status === "not_due") return { status: "not_due" as const, ideas: 0, proposed: 0 };
+  if (r.status === "cap") {
+    await saveStatus([{ id: "grok-research", ok: null, count: 0, note: `overgeslagen: ruimte binnen de daglimiet blijft voor de marktvragen (${euro(r.spentCents)} van ${euro(r.capCents)})` }], now, deps.taskId);
+    return { status: "cap" as const, ideas: 0, proposed: 0 };
+  }
+  if (r.status !== "ok") return { status: r.status, ideas: 0, proposed: 0 };
+  const day = now.toISOString().slice(0, 13);
+  const rows = r.ideas.map((x, i) => ({
+    uid: `grok_research:${day}:${i}`, source: "grok", kind: "grok_research", coins: [] as string[],
+    value: { idea: x.idea, why: x.why, evidenceUrl: x.evidenceUrl, testableAs: x.testableAs, tested: Boolean(x.testableAs && isKnownFeatureValue(x.testableAs.split(":")[0])) }, at: now, knownAt: now,
+  }));
+  if (rows.length) await db.marketSignal.createMany({ data: rows, skipDuplicates: true });
+  const cands = r.ideas.flatMap((x) => {
+    if (!x.testableAs) return [];
+    const [key, dir] = x.testableAs.split(":");
+    return isKnownFeatureValue(key) ? [{ key, direction: dir as "win" | "lose", testFrom: now, why: `Idee van Grok: ${x.idea}${x.evidenceUrl ? ` (${x.evidenceUrl})` : ""}` }] : [];
+  });
+  const proposed = cands.length ? await proposeLessons("trade", cands, "grok") : 0;
+  const spent = await grokXSpentToday(now);
+  await saveStatus([{ id: "grok-research", ok: true, count: r.ideas.length, note: `vandaag ${euro(spent)} van ${euro(settings.capCents)}` }], now, deps.taskId);
+  await recordRun("sources_research", `Grok-onderzoek: ${r.ideas.length} idee(ën), ${proposed} als kandidaat-les in de walk-forward-test (nooit vanzelf toegepast)`, now);
+  return { status: "ok" as const, ideas: r.ideas.length, proposed };
 }
 
 /** Old rows out: headlines after 60 days, snapshots after 45. */
@@ -239,7 +340,12 @@ export async function pruneSignals(now = new Date()) {
 export async function outsideRowsAt(coin: CoinRef, at: Date): Promise<OutsideRows> {
   const t = at.getTime();
   const from = new Date(t - WINDOW_MS);
-  const cover = await db.marketSignal.groupBy({ by: ["kind"], where: { kind: { in: [...SNAP_KINDS, ...MARKER_KINDS] }, knownAt: { gte: new Date(t - COVER_MS), lte: at } }, _count: true });
+  // Snapshots and Reddit/Telegram must be within 2 hours; Grok asks only a few times a day, so its markers within 24 hours.
+  const X_MARKERS = ["x_fetch", "x_watch"];
+  const cover = [
+    ...(await db.marketSignal.groupBy({ by: ["kind"], where: { kind: { in: [...SNAP_KINDS, ...MARKER_KINDS].filter((k) => !X_MARKERS.includes(k)) }, knownAt: { gte: new Date(t - COVER_MS), lte: at } }, _count: true })),
+    ...(await db.marketSignal.groupBy({ by: ["kind"], where: { kind: { in: X_MARKERS }, knownAt: { gte: new Date(t - X_COVER_MS), lte: at } }, _count: true })),
+  ];
   const covered = Object.fromEntries(cover.map((c) => [c.kind, c._count > 0])) as Partial<Record<SnapKind | MarkerKind, boolean>>;
   const keys = coin.chain === "hyperliquid" ? coinKeys({ symbol: coin.symbol, label: coin.label ?? coin.symbol }).filter((k) => k === k.toUpperCase()) : coinKeys(coin);
   const snapCovered = cover.some((c) => (SNAP_KINDS as readonly string[]).includes(c.kind));
@@ -249,7 +355,7 @@ export async function outsideRowsAt(coin: CoinRef, at: Date): Promise<OutsideRow
   const news = await db.marketSignal.findMany({ where: { kind: "news", knownAt: { gte: from, lte: at } }, select: { knownAt: true, value: true }, take: 2000 });
   const global = await db.marketSignal.findFirst({ where: { kind: "cg_global", knownAt: { gte: new Date(t - COVER_MS), lte: at } }, orderBy: { knownAt: "desc" }, select: { knownAt: true, value: true } });
   const social = cover.some((c) => (MARKER_KINDS as readonly string[]).includes(c.kind))
-    ? await db.marketSignal.findMany({ where: { kind: { in: [...SOCIAL_KINDS] }, knownAt: { gte: from, lte: at } }, select: { kind: true, knownAt: true, value: true, coins: true }, take: 5000 })
+    ? await db.marketSignal.findMany({ where: { kind: { in: [...SOCIAL_KINDS, ...WARN_KINDS] }, knownAt: { gte: from, lte: at } }, select: { kind: true, knownAt: true, value: true, coins: true }, take: 5000 })
     : [];
   return { covered, hits, news, global, social };
 }
@@ -296,9 +402,25 @@ export async function sourcesView(now = new Date()) {
   const heads = await db.marketSignal.findMany({ where: { kind: "news", knownAt: { lte: now } }, orderBy: [{ at: "desc" }], take: 12 });
   const counts = await db.marketSignal.groupBy({ by: ["kind"], _count: true });
   const day = await db.marketSignal.count({ where: { kind: "news", knownAt: { gte: new Date(now.getTime() - DAY), lte: now } } });
+  const grok = await loadGrokSettings();
+  const warned = await db.marketSignal.findMany({ where: { kind: { in: ["x_warning", "web_finding"] }, knownAt: { lte: now } }, orderBy: { knownAt: "desc" }, take: 12 });
+  const ideas = await db.marketSignal.findMany({ where: { kind: "grok_research", knownAt: { lte: now } }, orderBy: { knownAt: "desc" }, take: 10 });
   return {
-    sources: SOURCES.map((s) => ({ ...s, ok: status[s.id]?.ok ?? null, at: status[s.id]?.at ?? null, okAt: status[s.id]?.okAt ?? null, count: status[s.id]?.count ?? 0, error: status[s.id]?.error ?? null,
-      note: status[s.id]?.note ?? (s.id === "x-grok" && !isGrokXConfigured() ? "wacht op xAI-sleutel" : null) })),
+    grok: {
+      settings: grok, text: scheduleText(grok), configured: isGrokXConfigured(), spentTodayCents: await grokXSpentToday(now),
+      marketHours: slotHours(grok.marketPerDay, MARKET_OFFSET_H), researchHours: slotHours(grok.researchPerDay, RESEARCH_OFFSET_H),
+    },
+    warnings: warned.map((r) => {
+      const v = r.value as { ticker?: string | null; contract?: string | null; reason?: string; finding?: string; type?: string; url?: string | null };
+      return { kind: r.kind, at: r.at.toISOString(), knownAt: r.knownAt.toISOString(), coin: v.ticker ?? v.contract ?? "?", text: v.reason ?? v.finding ?? "", type: v.type ?? null, url: v.url ?? null };
+    }),
+    ideas: ideas.map((r) => {
+      const v = r.value as { idea?: string; why?: string; evidenceUrl?: string | null; testableAs?: string | null; tested?: boolean };
+      return { at: r.knownAt.toISOString(), idea: v.idea ?? "", why: v.why ?? "", url: v.evidenceUrl ?? null, testableAs: v.testableAs ?? null, tested: Boolean(v.tested) };
+    }),
+    sources: SOURCES.map((s) => ({ ...s,
+      every: s.id === "x-grok" ? `${grok.marketPerDay}× per dag, max ${euro(grok.capCents)}/dag` : s.id === "grok-research" ? `${grok.researchPerDay}× per dag (binnen dezelfde daglimiet)` : s.every, ok: status[s.id]?.ok ?? null, at: status[s.id]?.at ?? null, okAt: status[s.id]?.okAt ?? null, count: status[s.id]?.count ?? 0, error: status[s.id]?.error ?? null,
+      note: status[s.id]?.note ?? ((s.id === "x-grok" || s.id === "grok-research") && !isGrokXConfigured() ? "wacht op xAI-sleutel" : null) })),
     counts: { ...Object.fromEntries(counts.map((c) => [c.kind, c._count])), news: counts.find((c) => c.kind === "news")?._count ?? 0, news24h: day } as Record<string, number>,
     headlines: heads.map((r) => {
       const v = r.value as { title?: string; link?: string; feed?: string; sentiment?: number };

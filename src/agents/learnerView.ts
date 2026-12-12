@@ -16,7 +16,7 @@ import { loadRetro } from "./learnerRetro.js";
 import { sourcesView } from "./learnerSources.js";
 import { computeScoreboard, loadScoreboard } from "./learnerScoreboard.js";
 
-const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review", "sources_fast", "sources_news", "sources_social", "sources_x", "retro"] as const;
+const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review", "sources_fast", "sources_news", "sources_social", "sources_x", "sources_research", "retro"] as const;
 
 /** "Nu bezig met …", the last run of each job, today's counts and the latest log lines. */
 export async function activityView(now = new Date()) {

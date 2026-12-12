@@ -8,7 +8,7 @@ const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
 const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen" };
 const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken",
-  sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (X via Grok)", retro: "Retro-studie gemiste winnaars" };
+  sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (Grok: X + web)", sources_research: "Grok-onderzoeksvraag", retro: "Retro-studie gemiste winnaars" };
 const TONE = { positief: "inv-ok", negatief: "inv-risk", neutraal: "" };
 /** Only plain web links from the server become clickable (never javascript: or data:). */
 const link = (url, text) => (/^https?:\/\//.test(url ?? "") ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text) : text);
@@ -149,6 +149,7 @@ function sourcesBlock(v) {
     h("p", { class: "muted" }, `Bewaard: ${v.counts.news ?? 0} nieuwskoppen (${v.counts.news24h ?? 0} in de laatste 24 uur), ${v.counts.cg_trending ?? 0} trending-momentopnames, ` +
       `${(v.counts.dex_boosts_latest ?? 0) + (v.counts.dex_boosts_top ?? 0)} boost-momentopnames, ${v.counts.dex_profiles ?? 0} profiel-momentopnames.` +
       (m && m.mcapChange24h != null ? ` Hele cryptomarkt: ${m.mcapChange24h >= 0 ? "+" : "−"}${Math.abs(m.mcapChange24h).toLocaleString("nl-BE", { maximumFractionDigits: 1 })}% in 24 uur${m.btcDominance != null ? `, BTC ${Math.round(m.btcDominance)}% van de markt` : ""}.` : "")),
+    grokBlock(v),
     h("h4", {}, `Nu trending op CoinGecko${v.trendingAt ? ` (${ago(v.trendingAt)})` : ""}`),
     v.trending.length ? h("p", {}, v.trending.map((t) => `${t.symbol}${t.rank ? ` (#${t.rank})` : ""}`).join(", ")) : empty("Nog geen trending-lijst.", true),
     v.boosts.length ? h("p", { class: "muted" }, `Geboost op DexScreener: ${v.boosts.map((b) => `${b.chain} ${b.address.length > 12 ? `${b.address.slice(0, 4)}…${b.address.slice(-4)}` : b.address}${b.total ? ` (${b.total})` : ""}`).join(", ")}`) : null,
@@ -157,6 +158,34 @@ function sourcesBlock(v) {
       ? table(["Wanneer", "Kop", "Bron", "Coins", "Toon"], v.headlines.map((x) => h("tr", {},
           h("td", {}, ago(x.at)), h("td", {}, link(x.link, x.title)), h("td", {}, x.feed), h("td", {}, x.coins.join(", ") || "–"), h("td", { class: TONE[x.tone] ?? "" }, x.tone))))
       : empty("Nog geen nieuws opgehaald (elk uur).", true));
+}
+
+const eur = (c) => `€${(c / 100).toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const hours = (xs, min) => (xs.length ? xs.map((x) => `${String(x).padStart(2, "0")}:${min}`).join(", ") : "geen");
+
+/** Grok (X + the whole web): the schedule and today's spend, the latest warnings and web findings, and its ideas (Jarne, 12 Dec). */
+function grokBlock(v) {
+  const g = v.grok;
+  if (!g) return null;
+  return h("div", {},
+    h("h4", {}, "Grok: X en het hele web"),
+    h("p", {}, g.text),
+    h("p", { class: "muted" }, `${g.configured ? "" : "Wacht op de xAI-sleutel (XAI_API_KEY). "}Vandaag uitgegeven: ${eur(g.spentTodayCents)} van ${eur(g.settings.capCents)}. ` +
+      `Marktvragen om ${hours(g.marketHours, "14")}, onderzoeksvraag om ${hours(g.researchHours, "31")} (Praag). Eerst waarschuwingen over open posities en coins in overweging, dan vermeldingen, dan onderzoek; ` +
+      "een vraag wordt overgeslagen als er minder dan haar verwachte kosten over is. Instelling learner.grok, alleen door de beheerder te wijzigen."),
+    h("h4", {}, "Laatste waarschuwingen (X) en webberichten"),
+    v.warnings?.length
+      ? table(["Bekend", "Coin", "Wat", "Bron"], v.warnings.map((w) => h("tr", {},
+          h("td", {}, ago(w.knownAt)), h("td", {}, w.coin),
+          h("td", { class: w.kind === "x_warning" ? "inv-risk" : "" }, `${w.kind === "x_warning" ? "waarschuwing op X" : `web${w.type ? ` (${w.type})` : ""}`}: ${w.text}`),
+          h("td", {}, w.url ? link(w.url, "open") : "–"))))
+      : empty("Nog geen waarschuwingen of webberichten.", true),
+    h("h4", {}, "Ideeën van Grok (nog niet getest)"),
+    h("p", { class: "muted" }, "Nooit vanzelf toegepast. Een idee dat bij een bestaand kenmerk past, staat als kandidaat-les (oorsprong grok) in de walk-forward-test en telt pas als het op latere trades standhoudt."),
+    v.ideas?.length
+      ? h("ul", {}, v.ideas.map((x) => h("li", {}, h("strong", {}, x.idea), x.why ? ` – ${x.why}` : "",
+          h("div", { class: "muted" }, `${ago(x.at)}${x.testableAs ? ` · test: ${x.testableAs}${x.tested ? " (kandidaat-les)" : " (geen bestaand kenmerk)"}` : " · niet als kenmerk te testen"}`, x.url ? " · " : "", x.url ? link(x.url, "bron") : null))))
+      : empty("Nog geen ideeën.", true));
 }
 
 /** The retro study: per missed winner what we would have known then and what we know only now, and the conclusion (Jarne, 12 Dec). */
