@@ -76,5 +76,13 @@
     "status": "testing",
     "added": "2026-12-12",
     "note": "Proefversie: oceaan"
+  },
+  {
+    "slug": "plank-to-paradise-3d",
+    "name": "Plank to Paradise 3D",
+    "kind": "Proef: eerste persoon op een blokkenvlot, haken en bouwen",
+    "status": "testing",
+    "added": "2026-12-12",
+    "note": "Proef van het uitzicht (3D, blokkenstijl)"
   }
 ]

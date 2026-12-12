@@ -1,0 +1,223 @@
+// All textures are 16x16 pixel art drawn in code from one palette (no outside images).
+import * as THREE from "three";
+
+export const PAL = {
+  wood: ["#e3b77c", "#cf9b5c", "#b9834a", "#9a6838", "#7a4f29", "#5a3a1f"],
+  rope: ["#ead29a", "#d1b375", "#a98a50", "#7d6437"],
+  metal: ["#d8dde0", "#a9b2b7", "#7d878d", "#555e64", "#3b4247"],
+  leaf: ["#9bdc5c", "#6fc046", "#4f9e35", "#367a2a", "#25591f"],
+  sand: ["#fbe9b7", "#f3d99a", "#e6c682", "#d3ae6a"],
+  grass: ["#8fd65a", "#6dbd45", "#529d36"],
+  log: ["#a27a4c", "#8a643b", "#6e4d2c", "#523820"],
+  skin: ["#f2c39b", "#e2a982", "#c98d68"],
+  sleeve: ["#4f9fc9", "#3a84ad", "#2b6a8f"],
+  stone: ["#b8b6ad", "#9a988f", "#7b7a73"],
+};
+
+// Small deterministic random so the textures look the same on every load.
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+function canvas() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 16;
+  return c;
+}
+
+function draw(seed, fn) {
+  const c = canvas(), g = c.getContext("2d"), r = rng(seed);
+  const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+  fn(px, r, g);
+  return c;
+}
+
+const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+
+export const CANVAS = {
+  planks: draw(11, (px, r) => {
+    const W = PAL.wood;
+    for (let row = 0; row < 4; row++) {
+      const base = [1, 2, 1, 2][row], joint = [5, 11, 2, 13][row];
+      for (let y = row * 4; y < row * 4 + 4; y++)
+        for (let x = 0; x < 16; x++) {
+          let c = W[base];
+          const n = r();
+          if (n < 0.18) c = W[base + 1];
+          else if (n > 0.9) c = W[base - 1];
+          if (y === row * 4) c = W[0];
+          if (y === row * 4 + 3) c = W[4];
+          if (x === joint && y !== row * 4 + 3) c = W[4];
+          px(x, y, c);
+        }
+      px((joint + 2) % 16, row * 4 + 1, W[5]);
+      px((joint + 14) % 16, row * 4 + 1, W[5]);
+    }
+  }),
+  crate: draw(23, (px, r) => {
+    const W = PAL.wood;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = r() < 0.2 ? W[2] : W[1];
+      if (y % 5 === 0) c = W[3];
+      if (x < 2 || x > 13 || y < 2 || y > 13) c = r() < 0.25 ? W[4] : W[3];
+      if ((x === 0 || x === 15 || y === 0 || y === 15)) c = W[5];
+      if (Math.abs(x - y) < 1.5 && x > 1 && x < 14) c = r() < 0.3 ? W[4] : W[3];
+      px(x, y, c);
+    }
+    for (const [x, y] of [[1, 1], [14, 1], [1, 14], [14, 14]]) px(x, y, PAL.metal[2]);
+  }),
+  barrel: draw(37, (px, r) => {
+    const W = PAL.wood;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const stave = Math.floor(x / 3);
+      let c = W[1 + (stave % 2)];
+      if (x % 3 === 2) c = W[4];
+      if (r() < 0.12) c = W[3];
+      if (y === 2 || y === 3 || y === 12 || y === 13) c = y === 2 || y === 12 ? PAL.metal[3] : PAL.metal[4];
+      px(x, y, c);
+    }
+  }),
+  barrelTop: draw(41, (px, r) => {
+    const W = PAL.wood;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      let c = d > 7 ? PAL.metal[4] : d > 6 ? PAL.metal[3] : (Math.floor(x / 4) % 2 ? W[1] : W[2]);
+      if (d < 6 && r() < 0.12) c = W[3];
+      px(x, y, c);
+    }
+    px(5, 7, PAL.wood[5]);
+  }),
+  rope: draw(53, (px, r) => {
+    const R = PAL.rope;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const t = (x + y) % 4;
+      let c = t === 0 ? R[3] : t === 1 ? R[1] : t === 2 ? R[0] : R[2];
+      if (r() < 0.08) c = R[2];
+      px(x, y, c);
+    }
+  }),
+  leaf: draw(67, (px, r) => {
+    const L = PAL.leaf;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      let c = n < 0.15 ? L[3] : n < 0.45 ? L[2] : n < 0.85 ? L[1] : L[0];
+      if (n < 0.04) c = L[4];
+      px(x, y, c);
+    }
+  }),
+  // Palm frond with a transparent background (for the floating leaf and island fronds).
+  frond: draw(71, (px, r) => {
+    const L = PAL.leaf;
+    for (let y = 1; y < 15; y++) {
+      px(7, y, L[3]); px(8, y, L[2]);
+      const w = Math.round(Math.sin((y / 15) * Math.PI) * 6);
+      for (let k = 1; k <= w; k++) {
+        if ((y + k) % 3 === 0 && k > 2) continue;
+        px(7 - k, y + (k > 3 ? 1 : 0) > 15 ? 15 : y + (k > 3 ? 1 : 0), k === w ? L[3] : pick(r, [L[1], L[2], L[0]]));
+        px(8 + k, y + (k > 3 ? 1 : 0) > 15 ? 15 : y + (k > 3 ? 1 : 0), k === w ? L[3] : pick(r, [L[1], L[2], L[2]]));
+      }
+    }
+  }),
+  sand: draw(79, (px, r) => {
+    const S = PAL.sand;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      px(x, y, n < 0.1 ? S[3] : n < 0.35 ? S[2] : n < 0.9 ? S[1] : S[0]);
+    }
+  }),
+  grassTop: draw(83, (px, r) => {
+    const G = PAL.grass;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      px(x, y, n < 0.2 ? G[2] : n < 0.85 ? G[1] : G[0]);
+    }
+  }),
+  grassSide: draw(89, (px, r) => {
+    const G = PAL.grass, S = PAL.sand;
+    for (let x = 0; x < 16; x++) {
+      const drip = 3 + Math.floor(r() * 3);
+      for (let y = 0; y < 16; y++) {
+        const n = r();
+        px(x, y, y < drip ? (n < 0.3 ? G[2] : G[1]) : (n < 0.15 ? S[3] : n < 0.6 ? S[2] : S[1]));
+      }
+    }
+  }),
+  log: draw(97, (px, r) => {
+    const L = PAL.log;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = y % 4 === 0 ? L[3] : y % 4 === 1 ? L[0] : L[1];
+      if (r() < 0.15) c = L[2];
+      if ((x === 3 || x === 11) && y % 4 !== 0) c = L[2];
+      px(x, y, c);
+    }
+  }),
+  metal: draw(101, (px, r) => {
+    const M = PAL.metal;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      let c = n < 0.2 ? M[2] : n < 0.8 ? M[1] : M[0];
+      if (x === 0 || y === 15) c = M[3];
+      if (x === 15 || y === 0) c = M[0];
+      px(x, y, c);
+    }
+  }),
+  stick: draw(103, (px, r) => {
+    const W = PAL.wood;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = x % 5 === 0 ? W[4] : W[3];
+      if (r() < 0.2) c = W[2];
+      if (r() < 0.05) c = W[5];
+      px(x, y, c);
+    }
+  }),
+  skin: draw(107, (px, r) => {
+    const S = PAL.skin;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, r() < 0.15 ? S[1] : S[0]);
+  }),
+  sleeve: draw(109, (px, r) => {
+    const S = PAL.sleeve;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = r() < 0.2 ? S[1] : S[0];
+      if (y > 12) c = S[2];
+      if (y === 12) c = "#f3efe2";
+      px(x, y, c);
+    }
+  }),
+  stone: draw(113, (px, r) => {
+    const S = PAL.stone;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      px(x, y, n < 0.2 ? S[2] : n < 0.8 ? S[1] : S[0]);
+    }
+  }),
+  // Foam mask: white pixel clusters, sampled in world space by the water shader.
+  foam: draw(127, (px, r, g) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, 16, 16);
+    for (let i = 0; i < 70; i++) {
+      const v = Math.floor(80 + r() * 175);
+      px(Math.floor(r() * 16), Math.floor(r() * 16), `rgb(${v},${v},${v})`);
+    }
+  }),
+};
+
+const cache = {};
+export function tex(name) {
+  if (cache[name]) return cache[name];
+  const t = new THREE.CanvasTexture(CANVAS[name]);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestMipmapNearestFilter;
+  t.colorSpace = name === "foam" ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true;
+  return (cache[name] = t);
+}
+
+export function mat(name, extra = {}) {
+  return new THREE.MeshLambertMaterial({ map: tex(name), ...extra });
+}
+
+// Icon for the hotbar: a 16x16 texture scaled up (CSS pixelated).
+export function iconURL(name) {
+  return CANVAS[name].toDataURL();
+}

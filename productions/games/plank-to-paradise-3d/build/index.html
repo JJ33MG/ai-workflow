@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Plank to Paradise — 3D proef</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#7fc3df;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;user-select:none}
+  #game canvas{display:block}
+  .hud{position:fixed;pointer-events:none;z-index:2}
+  #cross{left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px}
+  #cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+  #cross:before{left:8px;top:2px;width:2px;height:14px}
+  #cross:after{top:8px;left:2px;height:2px;width:14px}
+  #charge{left:50%;top:calc(50% + 26px);width:96px;height:8px;margin-left:-48px;background:rgba(10,30,40,.45);border:2px solid rgba(255,255,255,.75);transition:opacity .15s;opacity:0}
+  #charge>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffe08a,#ff9e4a)}
+  #reelhint{left:50%;top:calc(50% + 28px);transform:translateX(-50%);font:700 13px/1 system-ui;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.6);opacity:0;transition:opacity .2s;white-space:nowrap}
+  #hotbar{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:rgba(18,32,40,.42);border-radius:10px;pointer-events:auto;backdrop-filter:blur(3px)}
+  .slot{position:relative;width:54px;height:54px;border-radius:6px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.16);display:grid;place-items:center;cursor:pointer}
+  .slot img{width:36px;height:36px;image-rendering:pixelated}
+  .slot.empty img{opacity:.28;filter:grayscale(1)}
+  .slot.sel{border-color:#ffd37a;background:rgba(255,211,122,.2);box-shadow:0 0 0 2px rgba(255,211,122,.35)}
+  .slot .count{position:absolute;right:4px;bottom:2px;font:800 14px/1 system-ui;text-shadow:0 1px 0 #000,0 0 3px #000}
+  .slot .key{position:absolute;left:4px;top:3px;font:700 10px/1 system-ui;opacity:.6}
+  #itemname{left:50%;bottom:90px;transform:translateX(-50%);font:700 14px/1.2 system-ui;text-shadow:0 1px 3px rgba(0,0,0,.7);opacity:0;white-space:nowrap}
+  #itemname.show{animation:fade 2.6s forwards}
+  @keyframes fade{0%,70%{opacity:1}100%{opacity:0}}
+  #toast{left:50%;top:30%;transform:translate(-50%,6px);font:800 20px/1 system-ui;text-shadow:0 2px 4px rgba(0,0,0,.55);opacity:0;transition:opacity .25s,transform .25s}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #goalbox{left:16px;top:14px;background:rgba(18,32,40,.38);border-radius:10px;padding:10px 14px 10px 12px;backdrop-filter:blur(3px);max-width:min(330px,70vw)}
+  #goalbox b{display:block;font:800 11px/1 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#ffd37a;margin-bottom:6px}
+  #goal{margin:0;padding:0;list-style:none;font:600 14px/1.45 system-ui;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  #goal li:before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border:2px solid #fff;vertical-align:0}
+  #goal li.done{opacity:.6;text-decoration:line-through}
+  #goal li.done:before{background:#8fd65a;border-color:#8fd65a}
+  #keys{right:16px;top:14px;font:600 12px/1.55 system-ui;text-align:right;opacity:.85;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+  #under{inset:0;background:radial-gradient(ellipse at center,rgba(20,110,140,.25),rgba(5,40,70,.6));opacity:0;transition:opacity .2s}
+  body.under #under{opacity:1}
+  #overlay{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(8,30,48,.35),rgba(8,30,48,.72));cursor:pointer;transition:opacity .25s}
+  #overlay.hidden{opacity:0;pointer-events:none}
+  #overlay .card{text-align:center;padding:28px 34px;max-width:min(520px,92vw)}
+  #overlay h1{margin:0 0 4px;font:900 clamp(34px,6vw,58px)/1 system-ui;letter-spacing:-.01em;text-shadow:0 4px 0 #9a6838,0 6px 18px rgba(0,0,0,.4)}
+  #overlay p{margin:6px 0 20px;font:600 15px/1.4 system-ui;opacity:.9}
+  #start{display:inline-block;padding:14px 26px;border-radius:10px;background:#ffd37a;color:#3b2a12;font:900 19px/1 system-ui;box-shadow:0 4px 0 #b9834a}
+  #overlay ul{list-style:none;padding:0;margin:20px 0 0;font:600 13px/1.7 system-ui;opacity:.88}
+  kbd{display:inline-block;min-width:20px;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.18);font:700 12px/1.4 system-ui}
+  #loading{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#2a8cab;font:700 20px system-ui}
+  @media (max-width:600px){.slot{width:44px;height:44px}.slot img{width:28px;height:28px}#keys{display:none}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud" id="under"></div>
+<div class="hud" id="cross"></div>
+<div class="hud" id="charge"><i></i></div>
+<div class="hud" id="reelhint">Houd een muisknop in om binnen te halen</div>
+<div class="hud" id="goalbox"><b>Doelen</b><ul id="goal"></ul></div>
+<div class="hud" id="keys"><kbd>T</kbd> dag / zonsondergang</div>
+<div class="hud" id="toast"></div>
+<div class="hud" id="itemname"></div>
+<div class="hud" id="hotbar"></div>
+<div id="overlay">
+  <div class="card">
+    <h1>Plank to Paradise</h1>
+    <p>Proef van het uitzicht: je dobbert op een klein vlot midden op zee.</p>
+    <span id="start">Klik om te spelen</span>
+    <ul>
+      <li><kbd>WASD</kbd> / <kbd>ZQSD</kbd> / pijltjes lopen · <kbd>Spatie</kbd> springen / zwemmen</li>
+      <li>Linksklik inhouden en loslaten: haak gooien · nog eens klikken (of rechts): binnenhalen</li>
+      <li><kbd>1</kbd>–<kbd>6</kbd> of muiswiel: kies · Plank + rechtsklik: bouwen · linksklik: weghalen</li>
+      <li><kbd>Esc</kbd> loslaten</li>
+    </ul>
+  </div>
+</div>
+<div id="loading">Laden…</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
