@@ -1,7 +1,10 @@
-Plank to Paradise (3D look spike) — credits and licences
+Plank to Paradise — chapter 1 "On the raft" — credits and licences
 
-Code, all 16x16 textures (drawn in code from one palette, src/textures.js) and all sound effects
-(synthesized live with Web Audio, src/audio.js): made for this game. No outside images, models or samples.
+Original game: story, names, characters and levels made for this game (not based on any existing game).
+
+Code, all 16x16 textures (drawn in code from one palette: src/textures.js), all HUD icons (src/icons.js), all 3D models
+(built from boxes in code: src/props.js, src/shark.js) and all sound effects (synthesized live with Web Audio:
+src/audio.js): made for this game. No outside images, models or samples.
 Engine: three.js 0.170.0 (MIT licence), bundled locally.
 
 Music (Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree, free for use in games):

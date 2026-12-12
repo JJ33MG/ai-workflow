@@ -1,5 +1,5 @@
 // Soft synthesized effects (filtered noise, no pure beeps) + the calm Mixkit ocean track + a gentle wave bed.
-let ctx = null, master = null, noiseBuf = null, music = null;
+let ctx = null, master = null, noiseBuf = null, music = null, rainGain = null, musicVol = 0.32;
 
 export function startAudio() {
   if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
@@ -14,9 +14,10 @@ export function startAudio() {
   let b = 0;
   for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.6 + b * 2.5; }
   waveBed();
+  rainBed();
   music = new Audio("audio/music_ocean.mp3");
   music.loop = true;
-  music.volume = 0.32;
+  music.volume = musicVol;
   music.play().catch(() => {});
 }
 
@@ -40,6 +41,36 @@ function waveBed() {
   lfo.connect(lg).connect(g.gain);
   s.connect(lp).connect(g).connect(master);
   s.start(); lfo.start();
+}
+
+// Rain: bright hiss whose level follows the shower (setRain).
+function rainBed() {
+  const s = ctx.createBufferSource();
+  s.buffer = noiseBuf; s.loop = true;
+  const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 900;
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 6000;
+  rainGain = ctx.createGain(); rainGain.gain.value = 0;
+  s.connect(hp).connect(lp).connect(rainGain).connect(master);
+  s.start();
+}
+export function setRain(k) { if (rainGain) rainGain.gain.setTargetAtTime(0.07 * k, ctx.currentTime, 0.4); }
+export function setMusic(k) { musicVol = 0.32 * k; if (music) music.volume = musicVol; }
+export const audioReady = () => !!ctx;
+
+// soft pitched tone through a lowpass (used for the shark pulse, the radio and the jingle; never a bare beep)
+function tone(f, t, dur, peak, type = "triangle", cut = 900) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = cut;
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  env(g, t, 0.02, peak, dur);
+  o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + dur + 0.1);
+  return o;
+}
+function burst(t, dur, peak, type, f, q = 1) {
+  const s = noise(dur), fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  const g = ctx.createGain(); env(g, t, 0.004, peak, dur);
+  s.connect(fl).connect(g).connect(master);
+  return fl;
 }
 
 function env(g, t, a, peak, dec) {
@@ -103,5 +134,106 @@ export const sfx = {
     const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 420 + Math.random() * 120; bp.Q.value = 2.5;
     const g = ctx.createGain(); env(g, t, 0.004, 0.07, 0.07);
     s.connect(bp).connect(g).connect(master);
+  },
+  // the shark is coming: two low, soft pulses (lowpassed, not a beep)
+  sharkPulse(n = 2) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < n; i++) { tone(55, t + i * 0.42, 0.34, 0.22, "sawtooth", 180); tone(58, t + i * 0.42 + 0.21, 0.3, 0.17, "sawtooth", 160); }
+  },
+  chomp() { // jaws on wood: a crunch and a dull thump
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    burst(t, 0.18, 0.32, "bandpass", 1100, 1.5);
+    burst(t + 0.05, 0.12, 0.18, "bandpass", 2400, 3);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.2);
+    env(g, t, 0.004, 0.25, 0.22); o.connect(g).connect(master); o.start(t); o.stop(t + 0.3);
+  },
+  crack() { // wood splitting: a few quick dry clicks
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 4; i++) burst(t + i * 0.035 + Math.random() * 0.02, 0.05, 0.22, "bandpass", 1800 + Math.random() * 1500, 4);
+    burst(t, 0.35, 0.12, "lowpass", 600);
+  },
+  hurt() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    burst(t, 0.25, 0.3, "lowpass", 500);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.25);
+    env(g, t, 0.004, 0.3, 0.28); o.connect(g).connect(master); o.start(t); o.stop(t + 0.35);
+  },
+  heartbeat() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (const d of [0, 0.22]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.setValueAtTime(62, t + d); o.frequency.exponentialRampToValueAtTime(40, t + d + 0.12); env(g, t + d, 0.01, d ? 0.12 : 0.18, 0.13); o.connect(g).connect(master); o.start(t + d); o.stop(t + d + 0.2); }
+  },
+  eat() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 3; i++) burst(t + i * 0.16, 0.08, 0.14, "bandpass", 1500 + Math.random() * 600, 2);
+  },
+  drink() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), tt = t + i * 0.22;
+      o.type = "sine"; o.frequency.setValueAtTime(260, tt); o.frequency.exponentialRampToValueAtTime(420, tt + 0.08);
+      env(g, tt, 0.01, 0.09, 0.1); o.connect(g).connect(master); o.start(tt); o.stop(tt + 0.16);
+    }
+  },
+  craft() {
+    if (!ctx) return;
+    this.knock(); setTimeout(() => this.knock(), 140);
+    const t = ctx.currentTime + 0.3; tone(523, t, 0.25, 0.06); tone(784, t + 0.09, 0.3, 0.05);
+  },
+  stab() {
+    if (!ctx) return;
+    const t = ctx.currentTime, f = burst(t, 0.18, 0.14, "bandpass", 900, 1.4);
+    f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.15);
+  },
+  sharkHit() {
+    if (!ctx) return;
+    this.splash(1.4);
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.25);
+    env(g, t, 0.004, 0.3, 0.3); o.connect(g).connect(master); o.start(t); o.stop(t + 0.4);
+  },
+  crackle() { // one fire crackle
+    if (!ctx) return;
+    burst(ctx.currentTime, 0.03, 0.05 + Math.random() * 0.05, "highpass", 2500 + Math.random() * 2000, 1);
+  },
+  sizzle() {
+    if (!ctx) return;
+    burst(ctx.currentTime, 0.6, 0.05, "highpass", 4000, 0.8);
+  },
+  radio() { // a burst of radio static
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    burst(t, 0.5, 0.09, "bandpass", 1800, 0.9);
+    burst(t + 0.55, 0.25, 0.06, "bandpass", 2600, 1.2);
+  },
+  rumble() { // the crash in the intro
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    burst(t, 2.2, 0.35, "lowpass", 220);
+    burst(t + 0.15, 1.0, 0.2, "lowpass", 900);
+    setTimeout(() => this.splash(2), 1600);
+  },
+  jingle() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [392, 494, 587, 784].forEach((f, i) => tone(f, t + i * 0.13, 0.5, 0.08, "triangle", 2200));
+    tone(392, t + 0.55, 1.2, 0.05, "triangle", 1200); tone(587, t + 0.55, 1.2, 0.04, "triangle", 1400);
+  },
+  goal() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(659, t, 0.3, 0.07, "triangle", 2000); tone(988, t + 0.1, 0.4, 0.06, "triangle", 2200);
+  },
+  denied() {
+    if (!ctx) return;
+    burst(ctx.currentTime, 0.1, 0.1, "bandpass", 300, 2);
   },
 };

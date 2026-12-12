@@ -18,6 +18,9 @@ export const PAL = {
   bush: ["#79b944", "#5c9c35", "#46802b", "#336322"],
   coconut: ["#8a5a32", "#6f4526", "#56341c"],
   cloth: ["#f4ecd6", "#e4d8b8", "#cbbd98"],
+  shark: ["#8597a6", "#66798a", "#4f6172", "#3a4a59"],
+  fish: ["#f2f7f6", "#b9d6dc", "#6fa6bd", "#4a86a3"],
+  cooked: ["#f0c27a", "#c98a45", "#93592b", "#5e351a"],
 };
 
 // Small deterministic random so the textures look the same on every load.
@@ -275,6 +278,85 @@ export const CANVAS = {
       const n = r();
       px(x, y, n < 0.2 ? S[2] : n < 0.8 ? S[1] : S[0]);
     }
+  }),
+  // shark skin: slate blue-grey with darker speckles and gill slits along one band
+  sharkTop: draw(211, (px, r) => {
+    const S = PAL.shark;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      let c = n < 0.18 ? S[2] : n < 0.85 ? S[1] : S[0];
+      if (y < 3) c = n < 0.5 ? S[2] : S[3];
+      px(x, y, c);
+    }
+  }),
+  sharkBelly: draw(213, (px, r) => {
+    const S = PAL.shark;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      let c = n < 0.2 ? "#d6dfe3" : "#eef3f4";
+      if (y < 3) c = n < 0.5 ? S[0] : "#c8d3d8";
+      px(x, y, c);
+    }
+  }),
+  sharkGill: draw(217, (px, r) => {
+    const S = PAL.shark;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = r() < 0.2 ? S[2] : S[1];
+      if ((x === 3 || x === 7 || x === 11) && y > 3 && y < 13) c = S[3];
+      px(x, y, c);
+    }
+  }),
+  fishRaw: draw(223, (px, r) => {
+    const F = PAL.fish;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = y < 6 ? F[2] : y < 11 ? F[1] : F[0];
+      if ((x + y * 2) % 5 === 0 && y > 3 && y < 12) c = F[3];
+      if (r() < 0.08) c = F[0];
+      px(x, y, c);
+    }
+  }),
+  fishCooked: draw(227, (px, r) => {
+    const F = PAL.cooked;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = y < 6 ? F[2] : y < 11 ? F[1] : F[0];
+      if ((x + y) % 6 === 0) c = F[3]; // grill stripes
+      if (r() < 0.1) c = F[2];
+      px(x, y, c);
+    }
+  }),
+  chest: draw(229, (px, r) => {
+    const W = PAL.wood;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = r() < 0.2 ? W[3] : W[2];
+      if (y % 4 === 3) c = W[4];
+      if (x === 0 || x === 15 || y === 0 || y === 15) c = W[5];
+      if (x === 2 || x === 13) c = PAL.metal[3];
+      if (y === 6 || y === 7) c = PAL.metal[y === 6 ? 2 : 3];
+      px(x, y, c);
+    }
+    for (const [x, y] of [[7, 8], [8, 8], [7, 9], [8, 9]]) px(x, y, "#e6c35a"); // latch
+  }),
+  // white painted aircraft skin with one teal stripe and rivets (made up, no airline)
+  planePaint: draw(231, (px, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = r() < 0.15 ? "#dfe4e6" : "#f1f3f2";
+      if (y >= 9 && y <= 11) c = r() < 0.2 ? "#1f8f8a" : "#25a69e";
+      if (y === 12) c = "#f2b544";
+      if ((x % 5 === 0) && (y === 2 || y === 14)) c = "#a9b2b7";
+      if (r() < 0.04) c = "#c4cacc";
+      px(x, y, c);
+    }
+  }),
+  // cracks on a bitten raft block (transparent background); three stages share one canvas row each
+  crack: draw(233, (px, r, g) => {
+    g.clearRect(0, 0, 16, 16);
+    const col = "#2b1a0c";
+    let x = 8, y = 0;
+    for (let i = 0; i < 18; i++) { px(x, y, col); y++; x += Math.floor(r() * 3) - 1; x = Math.max(1, Math.min(14, x)); if (y > 15) break; }
+    x = 3; y = 4;
+    for (let i = 0; i < 9; i++) { px(x, y, col); x++; y += r() < 0.5 ? 1 : 0; }
+    x = 13; y = 10;
+    for (let i = 0; i < 7; i++) { px(x, y, col); x--; y += r() < 0.4 ? 1 : 0; }
   }),
   // Foam mask: white pixel clusters, sampled in world space by the water shader.
   foam: draw(127, (px, r, g) => {

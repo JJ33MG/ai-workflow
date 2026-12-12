@@ -33,26 +33,57 @@ export const look = {
   zenith: new THREE.Color(), horizon: new THREE.Color(), sun: new THREE.Color(), deep: new THREE.Color(),
   shallow: new THREE.Color(), sunDir: new THREE.Vector3(), glow: 0, fogNear: 70, fogFar: 520,
   light: 1, hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), hemi: 1,
+  sunPos: new THREE.Vector3(), moonPos: new THREE.Vector3(), sunUp: 1, moonUp: 0, night: 0, rain: 0,
 };
 const PRESETS = {
-  day: { zenith: 0x2f86d6, horizon: 0xc4e6f3, sun: 0xfff4d8, deep: 0x0a5a86, shallow: 0x2bb8c8, elev: 50, az: 35,
-    glow: 0.35, light: 2.4, hemiSky: 0xcfe9ff, hemiGround: 0x3aa0b0, hemi: 1.15 },
-  sunset: { zenith: 0x2a3d7c, horizon: 0xf7a46a, sun: 0xffb466, deep: 0x163a62, shallow: 0x3f86a0, elev: 4, az: 212,
-    glow: 1.0, light: 1.7, hemiSky: 0xf2b08a, hemiGround: 0x3a5a80, hemi: 0.75 },
+  dawn: { zenith: 0x4a6fae, horizon: 0xf5c49a, sun: 0xffd2a0, deep: 0x1d4f78, shallow: 0x3b93a8,
+    glow: 0.8, light: 1.5, hemiSky: 0xf0c8b0, hemiGround: 0x3a6a8a, hemi: 0.85, night: 0 },
+  day: { zenith: 0x2f86d6, horizon: 0xc4e6f3, sun: 0xfff4d8, deep: 0x0a5a86, shallow: 0x2bb8c8,
+    glow: 0.35, light: 2.4, hemiSky: 0xcfe9ff, hemiGround: 0x3aa0b0, hemi: 1.15, night: 0 },
+  sunset: { zenith: 0x2a3d7c, horizon: 0xf7a46a, sun: 0xffb466, deep: 0x163a62, shallow: 0x3f86a0,
+    glow: 1.0, light: 1.7, hemiSky: 0xf2b08a, hemiGround: 0x3a5a80, hemi: 0.75, night: 0 },
+  night: { zenith: 0x0a1430, horizon: 0x24375f, sun: 0xa8bdf0, deep: 0x08203b, shallow: 0x1d4a6b,
+    glow: 0.12, light: 0.75, hemiSky: 0x5a70b0, hemiGround: 0x13324a, hemi: 0.7, night: 1 },
+  rain: { zenith: 0x5d6f80, horizon: 0x9aa8b2, sun: 0xdfe6ea, deep: 0x214a63, shallow: 0x3f7f8f,
+    glow: 0, light: 1.1, hemiSky: 0xb8c4cc, hemiGround: 0x3a6a78, hemi: 1.0, night: 0 },
 };
-const _a = new THREE.Color(), _b = new THREE.Color();
-export function setTimeOfDay(k) { // 0 = day, 1 = sunset
-  const A = PRESETS.day, B = PRESETS.sunset;
-  for (const key of ["zenith", "horizon", "sun", "deep", "shallow", "hemiSky", "hemiGround"])
-    look[key].copy(_a.setHex(A[key])).lerp(_b.setHex(B[key]), k);
-  const elev = THREE.MathUtils.degToRad(A.elev + (B.elev - A.elev) * k);
-  const az = THREE.MathUtils.degToRad(A.az + (B.az - A.az) * k);
-  look.sunDir.set(Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az)).normalize();
-  look.glow = A.glow + (B.glow - A.glow) * k;
-  look.light = A.light + (B.light - A.light) * k;
-  look.hemi = A.hemi + (B.hemi - A.hemi) * k;
+// A day runs from phase 0 (sunrise) to 1. The sun is up for the first 70 %, the moon for the rest.
+export const SUN_UP = 0.7;
+const KEYS = [[0, "dawn"], [0.07, "day"], [0.55, "day"], [0.655, "sunset"], [0.735, "night"], [0.955, "night"], [1, "dawn"]];
+const COLS = ["zenith", "horizon", "sun", "deep", "shallow", "hemiSky", "hemiGround"];
+const NUMS = ["glow", "light", "hemi", "night"];
+const _a = new THREE.Color(), _b = new THREE.Color(), _c = new THREE.Color();
+const smooth = (k) => k * k * (3 - 2 * k);
+function arc(k, peakDeg, out) { // k 0..1 across the sky from east (+x) over the south to west (-x)
+  const elev = Math.sin(Math.PI * k) * THREE.MathUtils.degToRad(peakDeg) - (k < 0 || k > 1 ? 0.3 : 0);
+  const az = THREE.MathUtils.degToRad(100 + 160 * k);
+  return out.set(Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az)).normalize();
 }
-setTimeOfDay(0);
+export function setDayPhase(p, rain = 0) {
+  p = ((p % 1) + 1) % 1;
+  let i = 0;
+  while (i < KEYS.length - 2 && p >= KEYS[i + 1][0]) i++;
+  const [p0, n0] = KEYS[i], [p1, n1] = KEYS[i + 1];
+  const k = smooth(Math.min(1, Math.max(0, (p - p0) / (p1 - p0))));
+  const A = PRESETS[n0], B = PRESETS[n1], R = PRESETS.rain;
+  const rk = rain * (1 - 0.6 * (A.night + (B.night - A.night) * k)); // rain greys the day more than the night
+  for (const key of COLS) look[key].copy(_a.setHex(A[key])).lerp(_b.setHex(B[key]), k).lerp(_c.setHex(R[key]), rk * 0.75);
+  for (const key of NUMS) look[key] = A[key] + (B[key] - A[key]) * k;
+  look.glow *= 1 - rain; look.light *= 1 - 0.4 * rain; look.rain = rain;
+  arc(p / SUN_UP, 62, look.sunPos);
+  arc((p - SUN_UP) / (1 - SUN_UP), 48, look.moonPos);
+  if (p >= SUN_UP) arc(1.02, 62, look.sunPos);
+  else arc(-0.02, 48, look.moonPos);
+  look.sunUp = Math.min(1, Math.max(0, look.sunPos.y * 12 + 0.4));
+  look.moonUp = Math.min(1, Math.max(0, look.moonPos.y * 12 + 0.2)) * (1 - rain * 0.7);
+  // the light comes from the sun by day and from the moon by night
+  look.sunDir.copy(p < SUN_UP ? look.sunPos : look.moonPos);
+  if (look.sunDir.y < 0.12) look.sunDir.y = 0.12, look.sunDir.normalize();
+  look.fogNear = 70 - 40 * rain; look.fogFar = 520 - 330 * rain - 120 * look.night;
+}
+// old entry point (0 = day, 1 = sunset), kept for the debug tools
+export function setTimeOfDay(k) { setDayPhase(0.3 + k * 0.35); }
+setDayPhase(0.3);
 
 // ---- ocean ----
 export function makeOcean() {
@@ -162,12 +193,12 @@ float seabed(vec2 p){ // height of the stepped sand floor around the island (-20
 // ---- sky ----
 export function makeSky() {
   const uniforms = { uZenith: { value: look.zenith }, uHorizon: { value: look.horizon }, uSun: { value: look.sun },
-    uSunDir: { value: look.sunDir }, uGlow: { value: 0 } };
+    uSunDir: { value: look.sunPos }, uGlow: { value: 0 }, uNight: { value: 0 } };
   const m = new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: /* glsl */`varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uZenith, uHorizon, uSun, uSunDir; uniform float uGlow; varying vec3 vD;
+      uniform vec3 uZenith, uHorizon, uSun, uSunDir; uniform float uGlow, uNight; varying vec3 vD;
       void main(){
         vec3 d = normalize(vD);
         float y = max(d.y, 0.0);
@@ -176,6 +207,10 @@ export function makeSky() {
         col += uSun * (pow(s, 6.0) * 0.25 * uGlow + pow(s, 60.0) * 0.35);
         // warm band near the horizon around the sun at sunset
         col = mix(col, uSun, uGlow * 0.35 * pow(1.0 - y, 10.0) * pow(s, 1.5));
+        // blocky stars at night: the sky direction is cut into little squares, a few of them light up
+        vec3 q = floor(d * 160.0);
+        float r = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        col += vec3(0.85, 0.9, 1.0) * step(0.9972, r) * uNight * smoothstep(0.02, 0.25, d.y) * (0.6 + 0.4 * fract(r * 91.0));
         if (d.y < 0.0) col = uHorizon;
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -222,3 +257,44 @@ export function makeClouds() {
   return group;
 }
 
+
+// Blocky square moon with a few darker "craters" and a soft halo.
+export function makeMoon() {
+  const g = new THREE.Group();
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshBasicMaterial({ color: 0xa8c0ff, transparent: true, opacity: 0.12, fog: false, depthWrite: false }));
+  halo.position.z = -1;
+  const core = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: 0xf1f4ff, fog: false, depthWrite: false, transparent: true }));
+  g.add(halo, core);
+  for (const [x, y, s] of [[-6, 5, 7], [7, -4, 5], [-2, -8, 4], [8, 8, 3]]) {
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ color: 0xc9d0e6, fog: false, depthWrite: false, transparent: true }));
+    c.position.set(x, y, 0.5); g.add(c);
+  }
+  g.renderOrder = -9;
+  return g;
+}
+
+// Rain: thin falling streaks in a box that follows the camera.
+export function makeRain(n = 700) {
+  const geo = new THREE.BoxGeometry(0.025, 0.7, 0.025);
+  const m = new THREE.MeshBasicMaterial({ color: 0xd8e8f4, transparent: true, opacity: 0.0, depthWrite: false });
+  const mesh = new THREE.InstancedMesh(geo, m, n);
+  mesh.frustumCulled = false;
+  const drops = [];
+  for (let i = 0; i < n; i++) drops.push({ x: (Math.random() - 0.5) * 36, y: Math.random() * 16, z: (Math.random() - 0.5) * 36, v: 15 + Math.random() * 5 });
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0.08)), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
+  mesh.userData.update = (dt, cam, k) => {
+    mesh.visible = k > 0.02;
+    m.opacity = 0.55 * k;
+    if (!mesh.visible) return;
+    const shown = Math.floor(n * k);
+    for (let i = 0; i < n; i++) {
+      const d = drops[i];
+      d.y -= d.v * dt; d.x += 1.2 * dt;
+      if (d.y < -1) { d.y += 16; d.x = (Math.random() - 0.5) * 36; d.z = (Math.random() - 0.5) * 36; }
+      M.compose(V.set(cam.x + d.x, cam.y - 4 + d.y, cam.z + d.z), Q, S.setScalar(i < shown ? 1 : 0));
+      mesh.setMatrixAt(i, M);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  return mesh;
+}

@@ -75,6 +75,33 @@ seasons, events.
   a companion that follows you (on the raft and later on the island), with small helpful behaviour (warns for sharks,
   finds things on the island).
 
+## Verhaal (story, approved by Jarne on 12 Dec, after playing the 3D spike)
+Jarne's verdict on the spike: style and walking feel are good, but there was no shark, nothing useful to catch, you
+could simply swim to the island (so why build a raft?) and there was no story or goal. Keyboard-only play must be
+comfortable (Q/E, AZERTY A/E, switch hotbar slots; nothing needs a mouse wheel).
+
+- **Prologue:** your plane crashes into the ocean. You wake on one plank among the wreckage. A floating crate holds an
+  emergency radio: "…survivors… island… follow the sun…". Goal of the whole game: find the other survivors and build
+  a home together.
+- **Chapter 1 — surviving on the raft (day 1–2).** No island is visible: you drift.
+  - A shark circles the raft from the start (a fin above the water, a menacing head and teeth when it comes close).
+    Every so often it bites a raft block, which shakes, cracks and breaks if you don't react. In the water it attacks
+    you, so swimming is deadly. Hit it with a spear or knife and it flees for a while.
+  - Hunger, thirst and health bars. Catch fish with the hook (a cast into open water sometimes hooks a fish) or with
+    the spear from the raft edge; cook fish on a campfire block. Collect rainwater in a water catcher during rain
+    showers, or boil seawater in a cup over the fire.
+  - Crafting on one key (C) with a small menu: rope, knife, spear, campfire, water catcher, cup, storage chest.
+  - Debris to hook: planks, palm leaves, scrap metal, barrels with loot.
+  - Death: you respawn on the raft. Items in your chest are kept; what you carried floats in a barrel nearby (hook it
+    back before it sinks). Cozy, but with real danger.
+  - Goal list on screen: survive 2 days, a raft of 3×3, make a spear, scare off the shark once, cook a fish. Short
+    diary and radio lines tell the story.
+  - At the end of day 2 a floating crate with sail cloth and a map fragment arrives, then "Chapter 1 complete" with a
+    teaser for chapter 2 (sailing, and a dog or a cat on a floating door).
+- **Chapter 2 (next):** the sail lets the raft steer; follow the map toward the island (island.js is kept for it).
+- Save in localStorage with "New game" / "Continue". Dutch and English, picked from the browser language, with a
+  toggle in the settings panel (CrazyGames is mostly English).
+
 ## After the version 1 ending (Claude's call)
 The save keeps going as an open sandbox: debris and fish keep coming, trees/rocks/berries regrow, the garden keeps
 producing, and a small daily goal list ("Today: catch 5 fish, upgrade the pier") gives a reason to return. Updates add
