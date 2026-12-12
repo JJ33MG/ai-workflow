@@ -1,0 +1,86 @@
+# Plank to Paradise — game design (Jarne, 12 Dec 2026)
+
+## Why
+Gravity Toss was rejected by CrazyGames: "the overall quality of the game does not yet meet the expectations of our
+platform" (their quality guidelines: high-quality consistent graphics and audio, in-gameplay onboarding, clear goals,
+responsive feel, progression, no boring repetition). Jarne wants one bigger, polished top game instead of small ones,
+built on a game he loved: start with nothing in the middle of the ocean and grow it into a home and a community.
+Success = accepted on CrazyGames, players stay long and return (that is what earns ad revenue there).
+
+## The game in one line
+Your plane crashes into the sea. You start on one plank. Fish debris out of the water, grow a raft, survive, reach an
+island, build a home, and welcome other castaways until the island becomes a small community.
+
+## Originality
+Same genre and similar mechanics as other ocean-survival games are fine; nothing copied: own name ("Plank to
+Paradise", no existing game with this title found on 12 Dec), own top-down 2D look, own story (plane crash), own second
+half (island life, castaways, partner, community), own characters. No names, art, sounds or UI from other games.
+
+## Feel: cozy survival with real stakes (Jarne's rule)
+- Dying is genuinely possible and happens now and then (hunger, thirst, shark, storm, night dangers on the island).
+- On death you lose only what you carry: your backpack floats/lies where you died and can be recovered for a limited
+  time (e.g. 3 in-game minutes), then it sinks/disappears.
+- Items in a chest are always safe (Minecraft-style). The game teaches this early ("Storm coming — store your valuables").
+- Everything built (raft tiles, house, farm) stays. You respawn on the raft centre, later in your bed on the island.
+
+## Version 1 content (≈ 60–90 minutes)
+1. Crash intro (10–15 s, skippable): plane over the ocean, splash, you on a plank. Onboarding is played, not read:
+   "Drag the hook to grab the crate" with a hand/mouse gesture overlay.
+2. Ocean phase:
+   - Debris drifts past (planks, plastic, barrels, crates, palm leaves, plane parts, rare finds like a fishing rod,
+     a rain catcher, a small sail). Throw the hook (aim + hold for distance), reel in.
+   - Hunger and thirst bars; fishing (simple timing mini-game) and cooking on a small grill; rain catcher / still for water.
+   - Crafting with a small, readable recipe list (hook upgrades, spear, grill, rain catcher, chest, sail, paddles, bed).
+   - Build: place raft tiles around you to grow; build objects on tiles.
+   - Danger: a shark circles and bites raft tiles; fend off with the spear. Storms (warning first) that wash loose
+     items away. Day–night cycle.
+   - Goal markers: "Build a sail" → the raft can steer; an island appears on the horizon.
+3. Island phase:
+   - Walk the island: trees (wood), rocks (stone), berries, coconuts, fresh water source, crabs, a wreck to explore.
+   - Build a shelter, then a real house in steps (walls, roof, door), a garden (plant, water, harvest vegetables),
+     a fishing pier, a campfire. Nights are darker with a mild night danger (e.g. crabs/wild boar) near unlit areas.
+   - First castaway: after the house stands, another survivor washes ashore (one person, friendly). Helping them
+     (food, a bed) makes them stay; they add a small passive bonus (e.g. gathers wood). Story beat: they can become
+     your partner later (kept simple and age-appropriate: friendship → "partner" status with a small celebration).
+   - End of version 1: "Your island has a name" moment and a teaser: "More castaways are coming…" (sets up updates).
+4. Progression and goals: a clear goal list at all times (top-left), unlocks that feel good (new tools, bigger raft,
+   new areas), small rewards and sounds for every milestone.
+
+Later updates (not version 1): more castaways and the community (village, jobs, trading), more islands, boats,
+seasons, events.
+
+## Look and sound
+- Top-down 2D, one consistent cartoon style from free CC0 asset packs (e.g. Kenney: pirate/survival/top-down tiles,
+  characters, UI, particles) — never mixed styles; plus our own small consistent touches (water shader, shadows).
+- Animated water, gentle waves, day–night lighting, weather (rain, storm), small juicy feedback (splashes, pop-ups,
+  screen shake on bites).
+- Audio: CC0/royalty-free music (calm ocean theme, island theme, tense storm layer) and effects (hook throw, splash,
+  chop, build, eat, shark). Consistent levels: music clearly under effects, no harsh tones (lesson from What If).
+
+## Technical
+- HTML5, runs in any modern browser, desktop first, also mobile (touch controls). Target 60 fps on a mid-range laptop,
+  stable 30+ on phones. Small download (keep total under ~25 MB; lazy-load the island phase if needed).
+- Engine: a proven 2D web framework (e.g. Phaser 3) — builder's choice if a better fit, but plain, maintainable code.
+- Controls: WASD/arrows + mouse (AZERTY-friendly: also ZQSD), click-drag to aim the hook; touch joystick + buttons on
+  mobile. Avoid Esc/Ctrl+W bindings (CrazyGames restricted keys).
+- Save: autosave to the CrazyGames SDK data module when available, localStorage fallback.
+- CrazyGames SDK v3: gameplayStart/stop, loading events, midgame ads only at natural breaks (after sleeping, after
+  reaching the island), never mid-action; rewarded ad optional (e.g. recover backpack after its timer) — no ads in the
+  first minutes.
+- English UI text, short and clear; icons wherever possible.
+
+## Quality bar (checked before Jarne sees it)
+- Played through in a real browser (Playwright) from crash to the first castaway; no console errors; save/load works;
+  death → backpack recovery → chest safety all verified.
+- Screenshots and a 30–60 s gameplay trailer; covers in CrazyGames sizes (1920x1080, 800x1200, 800x800).
+- Measured: first 20 seconds = player is hooking debris; time to island ≈ 15–25 min; no dead time > 30 s without a goal.
+
+## Non-goals / anti-goals
+- No 3D, no multiplayer in version 1.
+- No copying another game's look, names, sounds or exact UI.
+- No pay-to-win or aggressive ads; no text walls.
+- Failure even if it "works": a muddy mixed art style, harsh audio, onboarding by text pages, or a boring first minute.
+
+## Delivery
+Playable link on the Brain (/games/plank-to-paradise/), zip for CrazyGames, covers, trailer, on the dashboard's Games
+page. Jarne plays it and decides on submission.
