@@ -186,6 +186,29 @@ function platformRow(v, p) {
     h("div", { class: "vid-actions" }, retry, relink));
 }
 
+// 12 Dec (Jarne: "I can't find the relink button"): always on top, one button per Facebook Page / Instagram account,
+// whether or not a video failed. The link opens Facebook's own login; nothing is posted from here.
+const META_PAGES = [["routify", "RoamGem"], ["etsy-pod", "All You Can Wish"]];
+async function metaPanel() {
+  const rows = await Promise.all(META_PAGES.map(async ([biz, label]) => {
+    let status = "";
+    try { status = (await api(`/api/meta/connect?business=${biz}`)).connected ? "gekoppeld" : "niet gekoppeld"; } catch (err) { status = err.message; }
+    const btn = h("button", { class: "btn btn-sm btn-primary", onclick: async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try {
+        const { url } = await api(`/api/meta/connect?business=${biz}`);
+        const link = h("a", { class: "btn btn-sm btn-primary", href: url, target: "_blank", rel: "noopener" }, "Open Facebook ↗");
+        b.replaceWith(link);
+        note(link, `Log in, kies de pagina ${label} en vink ook de Instagram-account aan. Daarna gaan wachtende video's vanzelf alsnog online.`);
+      } catch (err) { b.disabled = false; note(b, err.message); }
+    } }, `${label} opnieuw koppelen`);
+    return h("div", { class: "vid-actions" }, h("span", {}, `${label} (Facebook + Instagram): ${status} `), btn);
+  }));
+  return h("div", { class: "panel" }, h("h2", {}, "Instagram en Facebook koppelen"),
+    h("p", { class: "muted" }, "Werkt posten op Instagram of Facebook niet (bijvoorbeeld \"missing permissions\"), koppel de pagina dan hier opnieuw."), ...rows);
+}
+
 async function approvedPanel() {
   try {
     const list = (await api("/api/videos/approved")).slice().reverse().slice(0, 12);
@@ -212,7 +235,7 @@ export async function renderVideos(force = false) {
     if (!list.length) return fill("videos-body", empty("Nog geen video's bewaard."));
     const groups = new Map();
     for (const v of list) groups.set(v.business, [...(groups.get(v.business) ?? []), v]);
-    fill("videos-body", await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
+    fill("videos-body", await metaPanel(), await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
       h("div", { class: "panel" }, h("h2", {}, `${BUSINESS[biz] ?? biz} (${vids.length})`), h("div", { class: "vid-grid" }, vids.map(card)))));
   } catch (e) {
     fill("videos-body", empty(`Kon de video's niet laden: ${e.message}`));
