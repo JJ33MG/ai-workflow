@@ -7,6 +7,8 @@ import { retrain } from "./learnerBrain.js";
 import { runPostmortem } from "./learnerPostmortem.js";
 import { runScoreboard } from "./learnerScoreboard.js";
 import { reviewAdvice } from "./learnerInvest.js";
+import { runRetroStudy } from "./learnerRetro.js";
+import { collectFast, collectNews, collectSocial, collectX } from "./learnerSources.js";
 import type { AgentDefinition, TaskHandler } from "./types.js";
 
 /** Every job: a failure leaves the activity feed with what went wrong instead of "busy" forever. */
@@ -34,6 +36,13 @@ export const learnerAgent: AgentDefinition = {
     retrain: tracked("hertrainen", async (_p, ctx) => retrain({ taskId: ctx.taskId })),
     scoreboard: tracked("scorebord", async (_p, ctx) => runScoreboard({ taskId: ctx.taskId })),
     advice_review: tracked("adviezen nakijken", async (_p, ctx) => reviewAdvice({ taskId: ctx.taskId })),
+    // Outside information (Jarne, 12 Dec): free public sources, no key, no money.
+    sources_fast: async (_p, ctx) => collectFast({ taskId: ctx.taskId }),
+    sources_news: async (_p, ctx) => collectNews({ taskId: ctx.taskId }),
+    sources_social: async (_p, ctx) => collectSocial({ taskId: ctx.taskId }),
+    // Dormant without XAI_API_KEY; at most €0.35 a day (src/integrations/grokX.ts).
+    sources_x: async (_p, ctx) => collectX({ taskId: ctx.taskId }),
+    retro: tracked("retro-studie", async (_p, ctx) => runRetroStudy({ taskId: ctx.taskId })),
   },
   taskInfo: {
     postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, plus het slechtste moment van de eigen keuzes (7 en 30 dagen: waarom) en de overgeslagen trades die boven +50% sloten (waarom gemist), en kandidaat-lessen die daarna op nieuwe trades getest worden",
@@ -41,7 +50,12 @@ export const learnerAgent: AgentDefinition = {
     retrain: "Om de 4 uur: oudere trades bijhalen, de lessen opnieuw zoeken en testen op trades die ze niet zagen, en het model opnieuw trainen (walk-forward)",
     scoreboard: "Elke nacht (00:21) het weekscorebord: eigen oordeel tegen alles kopiëren en BTC per week; na 3 weken op rij beter dan BTC één bericht aan Jarne (hij beslist over de €100)",
     advice_review: "Elke ochtend (09:41) de crypto- en aandelenadviezen van 1 en 4 weken geleden nakijken tegen BTC en de wereld-ETF, en de beleggingslessen opnieuw testen",
+    sources_fast: "Elke 20 minuten gratis buiteninformatie bewaren: trending coins en de hele markt (CoinGecko), boosts en profielen (DexScreener); elk signaal krijgt alleen wat vóór de instap bekend was",
+    sources_news: "Elk uur de koppen van CoinDesk, Cointelegraph, The Block en Decrypt: welke coins genoemd worden en de toon (positief/negatief)",
+    sources_social: "Elk uur vermeldingen van coins op Reddit (r/CryptoCurrency, r/SolanaMemeCoins, r/CryptoMoonShots) en in openbare Telegram-kanalen uit de instelling (standaard geen)",
+    sources_x: "Elk half uur, alleen met een xAI-sleutel: welke bekende X-accounts een crypto-ticker noemden in het laatste half uur (Grok), hoogstens €0,35 per dag",
+    retro: "Elke nacht (02:51) de retro-studie: overgeslagen winnaars boven +50% naast overgeslagen verliezers van 30 dagen, wat toen bekend was tegen wat pas nu bekend is (DexScreener); alleen wat toen bekend was gaat als kandidaat-les naar de test",
   },
-  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review"],
-  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2 },
+  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review", "retro"],
+  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2, sources_fast: 1, sources_news: 1, sources_social: 1, sources_x: 1, retro: 2 },
 };

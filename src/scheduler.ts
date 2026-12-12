@@ -52,6 +52,12 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "17 */4 * * *", agentId: "learner", type: "retrain", label: "Om de 4 uur (00:17, 04:17, …)", staleAfterMin: 5 * 60 },
   { cron: "21 0 * * *", agentId: "learner", type: "scoreboard", label: "Elke nacht om 00:21 (weekscorebord en klaar-regel)", staleAfterMin: 26 * 60 },
   { cron: "41 9 * * *", agentId: "learner", type: "advice_review", label: "Dagelijks om 09:41 (adviezen van 1 en 4 weken geleden nakijken)", staleAfterMin: 26 * 60 },
+  // Outside information (Jarne, 12 Dec): free public sources, well within their rate limits.
+  { cron: "4,24,44 * * * *", agentId: "learner", type: "sources_fast", label: "Elke 20 minuten (CoinGecko trending, DexScreener boosts)", staleAfterMin: 70 },
+  { cron: "9 * * * *", agentId: "learner", type: "sources_news", label: "Elk uur om :09 (cryptonieuws)", staleAfterMin: 130 },
+  { cron: "39 * * * *", agentId: "learner", type: "sources_social", label: "Elk uur om :39 (Reddit, Telegram-kanalen)", staleAfterMin: 130 },
+  { cron: "14,44 * * * *", agentId: "learner", type: "sources_x", label: "Elk half uur (X via Grok, alleen met xAI-sleutel, max €0,35/dag)", staleAfterMin: 70 },
+  { cron: "51 2 * * *", agentId: "learner", type: "retro", label: "Elke nacht om 02:51 (retro-studie gemiste winnaars)", staleAfterMin: 26 * 60 },
   // AI visibility (2 Dec): before the Monday review, so the review can use it.
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "23 */6 * * *", agentId: "marketing", type: "youtube_sync", label: "Om de 6 uur", staleAfterMin: 13 * 60 },

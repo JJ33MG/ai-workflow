@@ -12,9 +12,11 @@ import { LEARNER_ID, loadActivity } from "./learnerActivity.js";
 import { loadModel } from "./learnerBrain.js";
 import { adviceOverview } from "./learnerInvest.js";
 import { loadPostmortems } from "./learnerPostmortem.js";
+import { loadRetro } from "./learnerRetro.js";
+import { sourcesView } from "./learnerSources.js";
 import { computeScoreboard, loadScoreboard } from "./learnerScoreboard.js";
 
-const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review"] as const;
+const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review", "sources_fast", "sources_news", "sources_social", "sources_x", "retro"] as const;
 
 /** "Nu bezig met …", the last run of each job, today's counts and the latest log lines. */
 export async function activityView(now = new Date()) {
@@ -77,5 +79,7 @@ export async function learnerReport(now = new Date()) {
     signals: signals.map((e) => ({ at: e.at, label: e.label ?? e.symbol, market: e.market, side: e.side, source: e.source, score: e.score, decision: e.decision, reason: e.reason, ret: e.ret, closedAt: e.closedAt })),
     journal: journal.map((j) => ({ domain: j.domain, kind: j.kind, n: j._count })),
     advice: await adviceOverview(),
+    sources: await sourcesView(now),
+    retro: await loadRetro(),
   };
 }

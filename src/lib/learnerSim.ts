@@ -374,3 +374,20 @@ export function simulate(i: { trades: SimTrade[]; btc: { day: string; close: num
     notes,
   };
 }
+
+/**
+ * Every trade it skipped (or doubted) out-of-sample in the last `days`, split into big winners (above +50% after costs)
+ * and losers, each with the judgment it had: the input of the retro study (Jarne, 12 Dec). Null without enough
+ * out-of-sample judgments.
+ */
+export function skippedOutcomes(i: { trades: SimTrade[]; days: number; now: Date; minJudged?: number; minRet?: number }) {
+  const w = brainWindow(i.trades, i.days, i.now, i.minJudged ?? MIN_JUDGED);
+  if (!w.enough) return null;
+  const skipped = w.inPeriod.filter((t) => ["skip", "doubt"].includes(w.judged.get(t.id)?.decision ?? ""));
+  const withJ = (t: SimTrade) => ({ t, j: w.judged.get(t.id)! });
+  return {
+    skipped: skipped.length,
+    winners: skipped.filter((t) => t.ret > (i.minRet ?? BIG_WIN)).sort((a, b) => b.ret - a.ret).map(withJ),
+    losers: skipped.filter((t) => t.ret < 0).sort((a, b) => a.ret - b.ret).map(withJ),
+  };
+}

@@ -7,7 +7,11 @@ const pc = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 10
 const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
 const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen" };
-const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken" };
+const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken",
+  sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (X via Grok)", retro: "Retro-studie gemiste winnaars" };
+const TONE = { positief: "inv-ok", negatief: "inv-risk", neutraal: "" };
+/** Only plain web links from the server become clickable (never javascript: or data:). */
+const link = (url, text) => (/^https?:\/\//.test(url ?? "") ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text) : text);
 const DECISION = { enter: "instappen", skip: "overslaan", doubt: "twijfel" };
 const ADVICE = { kopen: "geleidelijk kopen", wachten: "wachten", niet: "niet kopen" };
 
@@ -130,6 +134,66 @@ function missedBlock(m) {
     candList(m.lessons ?? []));
 }
 
+/** Which free outside sources are connected, when they were last fetched, the latest headlines and what trends now (Jarne, 12 Dec). */
+function sourcesBlock(v) {
+  const title = "Bronnen: gratis buiteninformatie";
+  if (!v) return h("div", {}, h("h3", {}, title), empty("Nog geen bronnen opgehaald."));
+  const m = v.market;
+  return h("div", {}, h("h3", {}, title),
+    h("p", { class: "muted" }, "Openbare bronnen zonder sleutel of kosten. Elk signaal krijgt alleen wat de Brain vóór de instap al had opgehaald (geen kijken in de toekomst); " +
+      "die kenmerken gaan mee in het model en in het zoeken naar lessen (ook in combinatie met de andere kenmerken)."),
+    table(["Bron", "Hoe vaak", "Laatst opgehaald", "Stand", "Items"], v.sources.map((s) => h("tr", {},
+      h("td", {}, link(s.url, s.name)), h("td", {}, s.every), h("td", {}, s.at ? ago(s.at) : "nog niet"),
+      h("td", { class: s.ok == null ? "" : s.ok ? "inv-ok" : "inv-risk" }, s.ok == null ? (s.note ?? "nog niet geprobeerd") : s.ok ? `verbonden${s.note ? ` (${s.note})` : ""}` : `niet bereikbaar${s.error ? `: ${s.error}` : ""}${s.okAt ? ` (laatst gelukt ${ago(s.okAt)})` : ""}`),
+      h("td", {}, String(s.count))))),
+    h("p", { class: "muted" }, `Bewaard: ${v.counts.news ?? 0} nieuwskoppen (${v.counts.news24h ?? 0} in de laatste 24 uur), ${v.counts.cg_trending ?? 0} trending-momentopnames, ` +
+      `${(v.counts.dex_boosts_latest ?? 0) + (v.counts.dex_boosts_top ?? 0)} boost-momentopnames, ${v.counts.dex_profiles ?? 0} profiel-momentopnames.` +
+      (m && m.mcapChange24h != null ? ` Hele cryptomarkt: ${m.mcapChange24h >= 0 ? "+" : "−"}${Math.abs(m.mcapChange24h).toLocaleString("nl-BE", { maximumFractionDigits: 1 })}% in 24 uur${m.btcDominance != null ? `, BTC ${Math.round(m.btcDominance)}% van de markt` : ""}.` : "")),
+    h("h4", {}, `Nu trending op CoinGecko${v.trendingAt ? ` (${ago(v.trendingAt)})` : ""}`),
+    v.trending.length ? h("p", {}, v.trending.map((t) => `${t.symbol}${t.rank ? ` (#${t.rank})` : ""}`).join(", ")) : empty("Nog geen trending-lijst.", true),
+    v.boosts.length ? h("p", { class: "muted" }, `Geboost op DexScreener: ${v.boosts.map((b) => `${b.chain} ${b.address.length > 12 ? `${b.address.slice(0, 4)}…${b.address.slice(-4)}` : b.address}${b.total ? ` (${b.total})` : ""}`).join(", ")}`) : null,
+    h("h4", {}, "Laatste nieuwskoppen"),
+    v.headlines.length
+      ? table(["Wanneer", "Kop", "Bron", "Coins", "Toon"], v.headlines.map((x) => h("tr", {},
+          h("td", {}, ago(x.at)), h("td", {}, link(x.link, x.title)), h("td", {}, x.feed), h("td", {}, x.coins.join(", ") || "–"), h("td", { class: TONE[x.tone] ?? "" }, x.tone))))
+      : empty("Nog geen nieuws opgehaald (elk uur).", true));
+}
+
+/** The retro study: per missed winner what we would have known then and what we know only now, and the conclusion (Jarne, 12 Dec). */
+function retroBlock(r) {
+  const title = "Retro-studie: wat hadden we kunnen weten?";
+  if (!r) return h("div", {}, h("h3", {}, title), empty("Nog niet gedaan: elke nacht om 02:51."));
+  const diffRow = (d) => h("tr", {}, h("td", {}, d.label), h("td", {}, `${d.winners} (${pct0(d.wShare)})`), h("td", {}, `${d.losers} (${pct0(d.lShare)})`), h("td", {}, d.sure ? "ja" : "kan toeval zijn"));
+  const DIFF = ["Kenmerk", "Bij gemiste winnaars", "Bij overgeslagen verliezers", "Zeker genoeg?"];
+  return h("div", {}, h("h3", {}, title),
+    h("p", { class: "muted" }, `Bekeken ${ago(r.at)}, laatste ${r.days} dagen. Overgeslagen of twijfel (vooraf beoordeeld, zonder de uitkomst te kennen): ${r.skipped}; ` +
+      `daarvan ${r.winners} boven +50% na kosten en ${r.losers} met verlies. "Toen" = wat bij instap bekend was (dagboek, momentopnames van vóór de instap, de vaste aanmaaktijd van het paar); ` +
+      `"nu" = wat DexScreener vandaag zegt (kan later veranderd zijn, dus nooit een les).${r.pairs?.asked ? ` DexScreener vond ${r.pairs.found} van ${r.pairs.asked} coins.` : ""}`),
+    h("p", {}, h("strong", {}, "Conclusie: "), r.conclusion),
+    r.top.length
+      ? table(["Coin", "Resultaat", "Oordeel vooraf", "Toen bekend", "Pas nu bekend"], r.top.map((t) => h("tr", {},
+          h("td", {}, t.label), h("td", { class: tone(t.ret) }, pc(t.ret)), h("td", {}, `${DECISION[t.decision] ?? t.decision}${t.score == null ? "" : ` (${Math.round(t.score)})`}: ${t.reason || "–"}`),
+          h("td", {}, t.then.join("; ")), h("td", { class: "muted" }, t.now.join("; ")))))
+      : null,
+    r.then.length ? h("div", {}, h("h4", {}, "Toen bekend: wat de winnaars van de verliezers scheidde"), table(DIFF, r.then.map(diffRow))) : null,
+    r.now.length ? h("details", {}, h("summary", {}, "Pas nu bekend (niet bruikbaar als les)"), table(DIFF, r.now.map(diffRow))) : null,
+    candList(r.candidates ?? []),
+    afterBlock(r.after));
+}
+
+/** Do promoted or mentioned coins keep rising after the first hour, or dump? Per source (Jarne, 12 Dec). */
+function afterBlock(a) {
+  if (!a) return null;
+  return h("div", {}, h("h4", {}, "Na het signaal: doorstijgen of dumpen? (per bron)"),
+    h("p", { class: "muted" }, `Koers 1 en 24 uur na het signaal (marktprijs, vóór kosten; GeckoTerminal en Hyperliquid). Gemeten: ${a.measured} van ${a.candidates} signalen met gegevens over promotie of vermeldingen. Dumpen = 30% of meer lager na 24 uur.`),
+    h("p", {}, h("strong", {}, "Antwoord: "), a.conclusion),
+    a.groups.length
+      ? table(["Bron bij instap", "Signalen", "Hoger na 1 uur", "Mediaan 1 uur", "Daarvan nog hoger na 24 uur", "Dumpt na 24 uur", "Mediaan 24 uur"], a.groups.map((g) => h("tr", {},
+          h("td", {}, g.group), h("td", {}, String(g.n)), h("td", {}, `${g.up1} (${g.n ? pct0(g.up1 / g.n) : "–"})`), h("td", { class: tone(g.median1) }, pc(g.median1)),
+          h("td", {}, `${g.keptRising} van ${g.up1}`), h("td", { class: g.dumped ? "inv-risk" : "" }, `${g.dumped} van ${g.n24}`), h("td", { class: tone(g.median24) }, pc(g.median24)))))
+      : empty("Nog niets gemeten.", true));
+}
+
 function signalsBlock(signals) {
   return h("div", {}, h("h3", {}, "Laatste signalen en het eigen oordeel"),
     signals.length
@@ -170,6 +234,8 @@ export function learnerSection({ invest = false } = {}) {
       postmortemBlock(r.postmortems),
       worstBlock(r.insights?.worst),
       missedBlock(r.insights?.missed),
+      retroBlock(r.retro),
+      sourcesBlock(r.sources),
       signalsBlock(r.signals),
       invest ? adviceBlock(r.advice) : null);
   }).catch((e) => fill(box, h("h2", {}, title), empty(`Laden mislukt: ${e.message}`)));

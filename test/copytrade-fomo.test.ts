@@ -31,8 +31,10 @@ describe("FOMO and DexScreener", () => {
       { baseToken: { address: "QUOTE" }, quoteToken: { address: "AAA" }, priceUsd: "9", liquidity: { usd: 1e9 } },
     ]);
     const prices = await fetchPrices("solana", ["AAA", "BBB", "CCC"], f);
-    expect(prices.get("aaa")).toEqual({ priceUsd: 0.12, liquidityUsd: 90_000 });
-    expect(prices.get("bbb")).toEqual({ priceUsd: 2, liquidityUsd: 300_000 });
+    expect(prices.get("aaa")).toMatchObject({ priceUsd: 0.12, liquidityUsd: 90_000 });
+    expect(prices.get("bbb")).toMatchObject({ priceUsd: 2, liquidityUsd: 300_000 });
+    // The same pair's facts come along for the learning trader (no extra call).
+    expect(prices.get("aaa")?.pair).toMatchObject({ liquidityUsd: 90_000, socials: 0, boosts: 0 });
     expect(prices.has("ccc")).toBe(false);
     expect(f).toHaveBeenCalledWith("https://api.dexscreener.com/tokens/v1/solana/AAA,BBB,CCC", expect.anything());
   });

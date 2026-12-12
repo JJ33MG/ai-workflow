@@ -1,6 +1,7 @@
 // FOMO leaderboards and trade feed (fomoapi.io, free key: FOMO_API_KEY in Railway) and token prices (DexScreener, no key).
 // Read-only: nothing here can trade.
 import type { BoardRow } from "../lib/copytrade.js";
+import { type PairInfo, parsePairInfo } from "../lib/outside.js";
 
 const API = "https://api.fomoapi.io";
 
@@ -35,7 +36,8 @@ export async function fetchBoard(window: "30d" | "7d", key: string, fetchImpl: t
     }));
 }
 
-export type Price = { priceUsd: number; liquidityUsd: number; ageHours?: number | null };
+/** `pair`: the facts of the same DexScreener pair (txns, volume, socials, boosts) for the learning trader (12 Dec). */
+export type Price = { priceUsd: number; liquidityUsd: number; ageHours?: number | null; pair?: PairInfo };
 
 /** Prices for up to 30 tokens on one DexScreener chain, keyed by lower-case address. Unknown tokens are absent. */
 export async function fetchPrices(dexChainId: string, addresses: string[], fetchImpl: typeof fetch = fetch): Promise<Map<string, Price>> {
@@ -53,7 +55,8 @@ export async function fetchPrices(dexChainId: string, addresses: string[], fetch
     if (!addr || !(price > 0)) continue;
     const seen = out.get(addr);
     const ageHours = typeof p.pairCreatedAt === "number" ? (Date.now() - p.pairCreatedAt) / 3600_000 : null;
-    if (!seen || liq > seen.liquidityUsd) out.set(addr, ageHours == null ? { priceUsd: price, liquidityUsd: liq } : { priceUsd: price, liquidityUsd: liq, ageHours });
+    const pair = parsePairInfo(p) ?? undefined;
+    if (!seen || liq > seen.liquidityUsd) out.set(addr, { priceUsd: price, liquidityUsd: liq, ...(ageHours == null ? {} : { ageHours }), ...(pair ? { pair } : {}) });
   }
   return out;
 }

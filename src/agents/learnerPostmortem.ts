@@ -12,6 +12,7 @@ import type { Candle } from "../lib/marketContext.js";
 import { agentLogger } from "../lib/logger.js";
 import { LEARNER_ID, busy, done } from "./learnerActivity.js";
 import { domainSamples, proposeLessons } from "./learnerLessons.js";
+import { loadRetro } from "./learnerRetro.js";
 import { type Insights, learnerInsights } from "./learnerSim.js";
 
 const KEY = "learner.postmortems";
@@ -80,10 +81,13 @@ export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (
   }
   const samples = await domainSamples("trade");
   const known = knownValues(samples);
+  const retro = await loadRetro().catch(() => null);
   const context = [
     worst ? worstSummary(worst) : null,
     insights?.worst7 && insights.worst30 && insights.worst7.from !== insights.worst30.from ? `Laatste 7 dagen: −${eur(insights.worst7.drop)} over ${insights.worst7.n} trades.` : null,
     missed?.winners ? missedSummary(missed) : null,
+    // The retro study's outside information (news, CoinGecko, DexScreener): what was known then, cross-referenced.
+    retro?.enough ? `Retro-studie met buiteninformatie (${retro.days} dagen, alleen wat bij instap bekend was telt): ${retro.conclusion.slice(0, 500)}` : null,
   ].filter(Boolean);
   const prompt = `Toegestane kenmerken en waarden:\n${featureMenu(known)}\n\n${context.length ? `${context.join("\n")}\n\n` : ""}` +
     `Trades (${chosen.map((c) => `${c.e.id}: ${c.group}`).join(", ")}):\n${sheets.join("\n")}`;

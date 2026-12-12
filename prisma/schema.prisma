@@ -512,3 +512,26 @@ model Lesson {
   @@unique([domain, key])
   @@index([status])
 }
+
+/// Outside information for the learning trader (Jarne, 12 Dec): free public sources (crypto news RSS, CoinGecko,
+/// DexScreener). One row per headline, one per snapshot of a list (trending, boosts, profiles, global market).
+model MarketSignal {
+  id        String   @id @default(cuid())
+  /// news:<link> | <kind>:<knownAt ISO>
+  uid       String   @unique
+  /// coindesk | cointelegraph | theblock | decrypt | coingecko | dexscreener
+  source    String
+  /// news | cg_trending | cg_global | dex_boosts_latest | dex_boosts_top | dex_profiles
+  kind      String
+  /// Lower-case token addresses and upper-case symbols the row names (searchable)
+  coins     String[]
+  value     Json
+  /// When it happened: a headline's publication time, a snapshot's fetch time
+  at        DateTime
+  /// When the Brain knew it (fetch time). Features at entry only use rows known before the entry (no look-ahead).
+  knownAt   DateTime
+  createdAt DateTime @default(now())
+
+  @@index([kind, knownAt])
+  @@index([coins], type: Gin)
+}

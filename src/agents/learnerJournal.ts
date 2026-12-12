@@ -8,7 +8,9 @@ import { dexChain } from "../lib/copytrade.js";
 import { chainFeatures, crowdOf, hlFeatures, traderFeatures } from "../lib/copytradePatterns.js";
 import { MAX_OPEN_DAYS, cleanFeatures, historyKey, marketOf, signalEntry, signalReturn } from "../lib/journal.js";
 import { contextFeatures } from "../lib/marketContext.js";
+import { pairFeatures } from "../lib/outside.js";
 import { loadContext } from "./copytradeContext.js";
+import { outsideAt } from "./learnerSources.js";
 import { buildSamples, storedPatterns, tradeFeatures } from "./copytradePatterns.js";
 
 const START_KEY = "learner.journalStart";
@@ -42,8 +44,12 @@ export interface SignalInput {
   info: Record<string, unknown>;
 }
 
-/** What an on-chain buy is known by when it comes in: the coin, the crowd, the market, the trader's record. */
-export async function chainSignalFeatures(o: { eventId: string; userId: string; traderKey: string; chain: string; tokenAddress: string; price: Price; at: Date; source: string }) {
+/**
+ * What an on-chain buy is known by when it comes in: the coin, the crowd, the market, the trader's record, and the
+ * outside information (12 Dec): trending/boosts/news known before the buy, and the pair's own facts from the same
+ * DexScreener response that gives the entry price (socials, buyers against sellers, volume against liquidity).
+ */
+export async function chainSignalFeatures(o: { eventId: string; userId: string; traderKey: string; chain: string; tokenAddress: string; label?: string; price: Price; at: Date; source: string }) {
   const since = new Date(o.at.getTime() - 6 * 3600_000);
   const earlier = await db.copyAlert.findMany({
     where: { tokenAddress: o.tokenAddress, side: "buy", receivedAt: { gte: since }, NOT: { eventId: o.eventId } },
@@ -53,8 +59,14 @@ export async function chainSignalFeatures(o: { eventId: string; userId: string; 
   const base = chainFeatures({ chain: o.chain, liquidityUsd: o.price.liquidityUsd, ageHours: o.price.ageHours ?? null, ...crowd });
   const stored = await storedPatterns().catch(() => null);
   const ctx = await loadContext().catch(() => null);
-  const features = { ...tradeFeatures(base, o.traderKey, o.at, stored?.traders ?? {}), ...(ctx ? contextFeatures(ctx, o.at) : {}), src: o.source };
-  const info = { chain: o.chain, priceUsd: o.price.priceUsd, liquidityUsd: o.price.liquidityUsd, ageHours: o.price.ageHours ?? null, buyers: crowd.buyers, runUp: crowd.runUp };
+  const outside = await outsideAt({ symbol: o.tokenAddress, label: o.label, chain: o.chain }, o.at);
+  const pair = o.price.pair;
+  // The pair's boost ("ja") wins over a snapshot's "nee": both were known at entry.
+  const features = { ...tradeFeatures(base, o.traderKey, o.at, stored?.traders ?? {}), ...(ctx ? contextFeatures(ctx, o.at) : {}), ...outside, ...(pair ? pairFeatures(pair) : {}), src: o.source };
+  const info = {
+    chain: o.chain, priceUsd: o.price.priceUsd, liquidityUsd: o.price.liquidityUsd, ageHours: o.price.ageHours ?? null, buyers: crowd.buyers, runUp: crowd.runUp,
+    ...(pair ? { buysH1: pair.buysH1, sellsH1: pair.sellsH1, buysH24: pair.buysH24, sellsH24: pair.sellsH24, volume24h: pair.volume24h, change1h: pair.change1h, socials: pair.socials, websites: pair.websites, boosts: pair.boosts, pairCreatedAt: pair.createdAt } : {}),
+  };
   return { features, info };
 }
 
@@ -66,6 +78,7 @@ export async function hlSignalFeatures(o: { coin: string; side: string; traderKe
     ...tradeFeatures(hlFeatures(o.coin, o.side), o.traderKey, o.at, stored?.traders ?? {}),
     ...(ctx ? contextFeatures(ctx, o.at, { coin: o.coin, side: o.side }) : {}),
     ...traderFeatures(o.prior, o.usd, o.at),
+    ...(await outsideAt({ symbol: o.coin, chain: "hyperliquid" }, o.at)),
     src: "hyperliquid",
   };
   return { features, info: { usd: Math.round(o.usd), traderWinRate: o.traderWinRate ?? null, priorTrades: o.prior.length } };

@@ -17,12 +17,21 @@ export interface Sample {
 
 /** Features that are only known afterwards: they explain wins and losses but never become a buy rule. */
 export const EXPLAIN_ONLY = new Set(["hold"]);
+/** Outside information known at entry (Jarne, 12 Dec): free news, CoinGecko and DexScreener (src/lib/outside.ts). */
+export const OUTSIDE_DIMS = new Set(["cg", "dexboost", "dexprofiel", "nieuws", "nieuwstoon", "marktnieuws", "markt24u", "socials", "kopers", "omloop", "promotijd", "reddit", "telegram", "x"]);
+/** A combination of three with outside information is searched only when it also names one of these. */
+export const TRIPLE_ANCHORS = new Set(["market", "trader"]);
 
 export const DIM_LABEL: Record<string, string> = {
   market: "markt", side: "richting", coin: "soort coin", liq: "liquiditeit", age: "leeftijd van de coin", crowd: "kopers tegelijk",
   runup: "al gestegen", hour: "tijdstip (Praag)", day: "dag", trader: "eerdere trades van de trader", hold: "hoe lang vastgehouden",
   btc: "BTC de 24 uur ervoor", vol: "onrust in de markt", stemming: "stemming (Fear & Greed)", funding: "funding voor deze kant",
   inzet: "inzet van de trader", vorm: "vorm van de trader",
+  // Outside information (Jarne, 12 Dec): free news, CoinGecko and DexScreener, only what was known before the entry.
+  cg: "CoinGecko trending", dexboost: "DexScreener-boost", dexprofiel: "DexScreener-profiel", nieuws: "nieuws over de coin (24 u)",
+  nieuwstoon: "toon van dat nieuws", marktnieuws: "toon van al het cryptonieuws (24 u)", markt24u: "hele cryptomarkt (24 u)",
+  socials: "website of socials", kopers: "kopers tegen verkopers", omloop: "volume tegen liquiditeit",
+  promotijd: "hoe lang al betaald gepromoot", reddit: "genoemd op Reddit", telegram: "genoemd op Telegram", x: "genoemd op X",
 };
 const VALUE_LABEL: Record<string, string> = {
   "market=hyperliquid": "Hyperliquid", "market=solana": "Solana-coins", "market=evm": "coins op Ethereum/Base/BSC",
@@ -41,6 +50,20 @@ const VALUE_LABEL: Record<string, string> = {
   "funding=betaalt": "deze kant betaalt funding", "funding=ontvangt": "deze kant krijgt funding", "funding=nul": "bijna geen funding",
   "inzet=groot": "trader zet meer in dan normaal", "inzet=normaal": "gewone inzet van de trader", "inzet=klein": "trader zet minder in dan normaal",
   "vorm=goed": "trader in goede vorm (laatste 10)", "vorm=gemiddeld": "trader in gewone vorm", "vorm=slecht": "trader in slechte vorm (laatste 10)",
+  "cg=trending": "trending op CoinGecko (24 u ervoor)", "cg=niet": "niet trending op CoinGecko",
+  "dexboost=ja": "geboost op DexScreener", "dexboost=nee": "niet geboost op DexScreener",
+  "dexprofiel=ja": "met DexScreener-profiel", "dexprofiel=nee": "zonder DexScreener-profiel",
+  "nieuws=geen": "geen nieuws over de coin (24 u)", "nieuws=1-2": "1–2 nieuwsberichten over de coin", "nieuws=3+": "3+ nieuwsberichten over de coin",
+  "nieuwstoon=positief": "positief nieuws over de coin", "nieuwstoon=negatief": "negatief nieuws over de coin", "nieuwstoon=neutraal": "neutraal nieuws over de coin",
+  "marktnieuws=positief": "cryptonieuws overwegend positief", "marktnieuws=negatief": "cryptonieuws overwegend negatief", "marktnieuws=neutraal": "cryptonieuws neutraal",
+  "markt24u=op": "cryptomarkt +2% of meer (24 u)", "markt24u=af": "cryptomarkt −2% of meer (24 u)", "markt24u=vlak": "cryptomarkt vlak (24 u)",
+  "socials=ja": "met website of socials", "socials=nee": "zonder website of socials",
+  "kopers=kopers": "meer kopers dan verkopers", "kopers=verkopers": "meer verkopers dan kopers", "kopers=gelijk": "kopers en verkopers in evenwicht",
+  "omloop=laag": "weinig volume voor de liquiditeit", "omloop=normaal": "gewoon volume voor de liquiditeit", "omloop=hoog": "veel volume voor de liquiditeit",
+  "promotijd=<1u": "pas gepromoot (minder dan 1 uur)", "promotijd=1-6u": "1–6 uur gepromoot", "promotijd=>6u": "al meer dan 6 uur gepromoot",
+  "reddit=1u": "genoemd op Reddit (laatste uur)", "reddit=24u": "genoemd op Reddit (24 u)", "reddit=geen": "niet genoemd op Reddit",
+  "telegram=genoemd": "genoemd in een Telegram-kanaal", "telegram=geen": "niet genoemd op Telegram",
+  "x=groot": "genoemd op X door een groot account (100k+)", "x=genoemd": "genoemd op X", "x=geen": "niet genoemd op X",
   "hold=<10m": "verkocht binnen 10 minuten", "hold=10m-1u": "verkocht na 10 min–1 uur", "hold=1-24u": "verkocht na 1–24 uur", "hold=>1d": "langer dan een dag vastgehouden",
 };
 export const valueLabel = (k: string) => VALUE_LABEL[k] ?? k.replace("=", ": ");
@@ -225,12 +248,19 @@ export function findPatterns(input: Sample[]) {
       perDimMap.set(d, m);
     }
     const rule = kv.filter(([d]) => !EXPLAIN_ONLY.has(d)).map(([d, v]) => `${d}=${v}`);
-    // Every feature, every pair and every three together: each run searches all combinations anew.
+    // Every feature, every pair and every three together: each run searches all combinations anew. A three with
+    // outside information (news, CoinGecko, DexScreener) is searched when it also names the market or the trader's
+    // record, so the search stays affordable (and the luck correction fair) as the outside features grow.
+    const outside = rule.map((kv) => OUTSIDE_DIMS.has(kv.slice(0, kv.indexOf("="))));
+    const anchor = rule.map((kv) => TRIPLE_ANCHORS.has(kv.slice(0, kv.indexOf("="))));
     for (let i = 0; i < rule.length; i++) {
       add(rule[i], s);
       for (let j = i + 1; j < rule.length; j++) {
         add(`${rule[i]}&${rule[j]}`, s);
-        for (let k = j + 1; k < rule.length; k++) add(`${rule[i]}&${rule[j]}&${rule[k]}`, s);
+        for (let k = j + 1; k < rule.length; k++) {
+          if ((outside[i] || outside[j] || outside[k]) && !(anchor[i] || anchor[j] || anchor[k])) continue;
+          add(`${rule[i]}&${rule[j]}&${rule[k]}`, s);
+        }
       }
     }
   }

@@ -79,6 +79,6 @@ export async function retrain(deps: { now?: Date; taskId?: string; backfill?: bo
 export async function journalChainBuy(t: { eventId: string; userId: string; handle: string; token: string; tokenAddress: string; chain: string }, price: Price, at: Date, source: string,
   rug?: (mint: string) => Promise<RugVerdict>) {
   const traderKey = source === "fomo" ? t.userId : t.handle;
-  const { features, info } = await chainSignalFeatures({ eventId: t.eventId, userId: t.userId, traderKey, chain: t.chain, tokenAddress: t.tokenAddress, price, at, source });
+  const { features, info } = await chainSignalFeatures({ eventId: t.eventId, userId: t.userId, traderKey, chain: t.chain, tokenAddress: t.tokenAddress, label: t.token, price, at, source });
   return learnSignal({ eventId: t.eventId, chain: t.chain, side: "long", symbol: t.tokenAddress, label: t.token, trader: t.userId, traderKey, source, priceUsd: price.priceUsd, at, features, info }, { rug });
 }
