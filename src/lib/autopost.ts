@@ -1,0 +1,301 @@
+// Posting on its own after a second agent checked the work (Jarne, 12 Dec). Every hour (never 01:00-06:30 Prague):
+// - open YouTube-upload and video-post requests whose business and platforms may go on their own (lib/autonomy.ts) are
+//   checked (lib/videoCheck.ts); a pass is approved exactly as Jarne's Approve tap would (the same executor: a planned
+//   slot, the same caption, the same platforms), a fail goes to Jarne on Telegram with the reasons;
+// - library videos of those YouTube channels that were never sent anywhere get such a request first;
+// - clipzss Instagram reels that wait for his Publish tap are posted after the check (in the afternoon, so he can
+//   submit them to Content Rewards within the 30 minutes).
+// Safe to re-run: one request per video, a request is decided once (decide() claims it), a clip is posted once.
+// Paused platforms (socialVideo.platformPauses) are never posted to. DRY_RUN: checks only, nothing decided or posted.
+import { config } from "../config.js";
+import { db, getSetting, setSetting } from "../db.js";
+import type { TaskContext } from "../agents/types.js";
+import { announce, decide } from "./approvals.js";
+import { autonomy, isAuto, normBusiness, type Autonomy } from "./autonomy.js";
+import { notify } from "./telegram.js";
+import { checkVideo, type CheckResult, type Target } from "./videoCheck.js";
+import { APPROVED_KEY, videoLibrary, type ApprovedVideo, type KeptVideo } from "./videoPosts.js";
+import { platformPauses } from "./socialVideo.js";
+
+export const AUTOPOST_LOG = "autopost.log";
+export interface AutopostEvent {
+  at: string;
+  kind: "youtube" | "social" | "clip";
+  business: string;
+  title: string;
+  videoUrl: string;
+  platforms: string[];
+  /** auto: went on its own after the check; jarne: the check sent it to Jarne. */
+  outcome: "auto" | "jarne";
+  reasons: string[];
+  passed: string[];
+  /** What the executor answered (e.g. the planned slot). */
+  result?: string;
+  approvalId?: string;
+}
+
+export async function autopostLog(): Promise<AutopostEvent[]> {
+  return (await getSetting<AutopostEvent[]>(AUTOPOST_LOG)) ?? [];
+}
+async function record(e: AutopostEvent) {
+  await setSetting(AUTOPOST_LOG, [...(await autopostLog()), e].slice(-400));
+}
+
+export interface AutopostDeps {
+  check: (videoUrl: string, o: { target: Target; caption?: string }) => Promise<CheckResult>;
+  /** The linked YouTube channel of a business, or null. */
+  youtubeChannel: (business: string) => Promise<string | null>;
+  /** Creates a youtube_upload request (agents/youtubeUpload.requestUpload). */
+  requestUpload: (videoUrl: string, o: { quiet?: boolean; checkNote?: string; payload?: Record<string, unknown> }) => Promise<{ id: string }>;
+  /** Posts a waiting clipzss reel now (agents/clipping.publishInstagramClip). */
+  publishClip: (videoUrl: string) => Promise<string>;
+  loadClips: () => Promise<{ videoUrl: string; title: string; platform?: string; liveAt?: string; caption?: string; at: string }[]>;
+}
+
+const realDeps: AutopostDeps = {
+  check: (videoUrl, o) => checkVideo(videoUrl, o),
+  youtubeChannel: async (business) => {
+    const { linkedChannels } = await import("../agents/youtubeUpload.js");
+    const { channelFor } = await import("./youtube.js");
+    return channelFor(business, Object.fromEntries((await linkedChannels()).map((c) => [c.id, c])));
+  },
+  requestUpload: async (videoUrl, o) => (await import("../agents/youtubeUpload.js")).requestUpload(videoUrl, o),
+  publishClip: async (videoUrl) => (await import("../agents/clipping.js")).publishInstagramClip(videoUrl),
+  loadClips: async () => (await import("./clipping.js")).loadPosted(),
+};
+
+const pragueMinutes = (d: Date) => {
+  const [h, m] = d.toLocaleTimeString("en-GB", { timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit", hour12: false }).split(":").map(Number);
+  return (h % 24) * 60 + m;
+};
+/** Jarne, 12 Dec: nothing is decided at night (01:00-06:30 Prague). */
+export const isNight = (d: Date) => { const m = pragueMinutes(d); return m >= 60 && m < 390; };
+/** A clipzss reel goes live the moment it is posted and must be submitted within 30 minutes: only 12:00-21:59 Prague. */
+export const isClipHour = (d: Date) => { const m = pragueMinutes(d); return m >= 12 * 60 && m < 22 * 60; };
+
+const reasonsText = (c: CheckResult) => `🔎 De controle hield hem tegen, daarom vraag ik het jou:\n${c.reasons.map((r) => `• ${r}`).join("\n")}`;
+const passedText = (c: CheckResult) => `✓ Automatisch goedgekeurd na controle: ${c.passed.join("; ") || "alles in orde"}`;
+
+type Approval = { id: string; kind: string; title: string; details: string; payload: unknown; status: string; amountCents: number | null; currency: string | null };
+
+/** The platforms a request goes to, the business, and what the check reads. */
+function requestTarget(a: Approval, lib: KeptVideo[]) {
+  const p = (a.payload ?? {}) as Record<string, unknown>;
+  const videoUrl = String(p.videoUrl ?? "");
+  const kept = lib.find((v) => v.videoUrl === videoUrl);
+  if (a.kind === "youtube_upload") return { videoUrl, business: kept?.business ?? "", platforms: ["youtube"], target: "youtube" as Target, caption: undefined, title: kept?.ytTitle ?? kept?.title ?? a.title };
+  const platforms = (Array.isArray(p.platforms) ? (p.platforms as unknown[]).map(String) : []).filter((x) => x !== "tiktok");
+  return { videoUrl, business: String(p.business ?? kept?.business ?? ""), platforms, target: "social" as Target, caption: String(p.caption ?? ""), title: String(p.title ?? a.title) };
+}
+
+/**
+ * Checks one open request and decides it: approved through the normal executor when the check passed, otherwise shown
+ * to Jarne (once per version of the video and its text) with the reasons. Returns null when it is not for the Brain.
+ */
+async function handleRequest(a: Approval, lib: KeptVideo[], auto: Autonomy, pauses: Record<string, string>, deps: AutopostDeps): Promise<AutopostEvent | "skip" | null> {
+  const t = requestTarget(a, lib);
+  if (!t.videoUrl) return null;
+  const active = t.platforms.filter((p) => !pauses[`${normBusiness(t.business)}:${p}`] && !pauses[`${t.business}:${p}`]);
+  const p = (a.payload ?? {}) as Record<string, unknown>;
+  if (!active.length || !(await Promise.all(active.map((x) => isAuto(t.business, x, auto)))).every(Boolean)) {
+    // Asked quietly while it could go on its own, but Jarne switched that off (or the platform is paused): show it to him now.
+    if (p.quiet && !p.shown && !p.checkSig) {
+      await db.approval.update({ where: { id: a.id }, data: { payload: { ...p, shown: true } as object } });
+      await announce(a);
+    }
+    return null;
+  }
+  const c = await deps.check(t.videoUrl, { target: t.target, caption: t.caption });
+  const base = { at: new Date().toISOString(), kind: t.target === "youtube" ? "youtube" as const : "social" as const, business: normBusiness(t.business), title: t.title, videoUrl: t.videoUrl, platforms: active, reasons: c.reasons, passed: c.passed, approvalId: a.id };
+  if (c.ok) {
+    await db.approval.update({ where: { id: a.id }, data: { details: `${passedText(c)}\n\n${a.details}`.slice(0, 8000), payload: { ...p, autoCheck: { at: c.at, passed: c.passed, sig: c.sig, by: "auto-approved after check" } } as object } });
+    const result = await decide(a.id, true);
+    return { ...base, outcome: "auto", result };
+  }
+  if (p.checkSig === c.sig) return "skip";  // already shown to Jarne for this version
+  const details = `${reasonsText(c)}\n\n${a.details.replace(/^🔎 De controle hield hem tegen[\s\S]*?\n\n/, "")}`.slice(0, 8000);
+  await db.approval.update({ where: { id: a.id }, data: { details, payload: { ...p, checkSig: c.sig, checkReasons: c.reasons } as object } });
+  // A quiet request was never shown: now it goes to him the normal way, video and buttons, with the reasons on top.
+  // One he has seen already gets the reasons as a short note, so he knows it will not go on its own.
+  if (p.quiet && !p.checkSig && !p.shown) await announce({ ...a, details });
+  else await notify(`🔎 "${t.title}" gaat niet vanzelf online; hij wacht op jouw akkoord:\n${c.reasons.map((r) => `• ${r}`).join("\n")}`).catch(() => undefined);
+  return { ...base, outcome: "jarne" };
+}
+
+export async function autopostTask(payload: Record<string, unknown>, { log, taskId }: TaskContext, deps: AutopostDeps = realDeps, now = new Date()) {
+  if (isNight(now)) return { skipped: "nacht (01:00-06:30): niets beslist" };
+  const only = typeof payload.videoUrl === "string" ? payload.videoUrl : null;
+  const maxChecks = Number(payload.maxChecks ?? 8);
+  const auto = await autonomy();
+  const pauses = await platformPauses();
+  const lib = await videoLibrary();
+  const events: AutopostEvent[] = [];
+  const wouldDo: string[] = [];
+  let checks = 0;
+
+  // 1. Open requests (from the dashboard, a session or an agent) that the Brain may decide itself.
+  const open = await db.approval.findMany({ where: { kind: { in: ["youtube_upload", "video_post"] }, status: "pending" }, orderBy: { createdAt: "asc" } }) as Approval[];
+  for (const a of open) {
+    if (only && (a.payload as Record<string, unknown>)?.videoUrl !== only) continue;
+    if (checks >= maxChecks) break;
+    if (config.dryRun) { const t = requestTarget(a, lib); if (t.platforms.length && (await Promise.all(t.platforms.map((p) => isAuto(t.business, p, auto)))).every(Boolean)) wouldDo.push(t.title); continue; }
+    try {
+      const e = await handleRequest(a, lib, auto, pauses, deps);
+      if (e === null || e === "skip") continue;
+      checks++;
+      events.push(e);
+      await record(e);
+    } catch (err) {
+      await log.warn(`Autopost: verzoek ${a.title} niet afgehandeld: ${(err as Error).message}`, undefined, taskId);
+    }
+  }
+
+  // 2. Library videos of channels that upload on their own, never sent anywhere yet: oldest first, so episodes keep their order.
+  const asked = new Set((await db.approval.findMany({ where: { kind: { in: ["youtube_upload", "video_post"] } }, select: { payload: true } }))
+    .map((a) => String((a.payload as Record<string, unknown>)?.videoUrl ?? "")));
+  const planned = new Set(((await getSetting<{ videoUrl: string }[]>("youtube.planned")) ?? []).map((p) => p.videoUrl));
+  const queued = new Set((await db.task.findMany({ where: { type: { in: ["youtube_upload", "video_publish"] }, status: { in: ["pending", "running"] } }, select: { payload: true } }))
+    .map((t) => String((t.payload as Record<string, unknown>)?.videoUrl ?? "")));
+  const approved = new Set(((await getSetting<ApprovedVideo[]>(APPROVED_KEY)) ?? []).map((v) => v.videoUrl));
+  const waiting = [...lib].reverse().filter((v) => (!only || v.videoUrl === only) && v.business !== "clipping" && !v.postedUrl && v.ytTitle
+    && !asked.has(v.videoUrl) && !planned.has(v.videoUrl) && !queued.has(v.videoUrl) && !approved.has(v.videoUrl)
+    && auto[normBusiness(v.business)]?.youtube && !pauses[`${normBusiness(v.business)}:youtube`] && !pauses[`${v.business}:youtube`]);
+  for (const v of waiting) {
+    if (checks >= maxChecks) break;
+    if (!(await deps.youtubeChannel(v.business))) continue;  // no linked channel: nothing to upload to
+    if (config.dryRun) { wouldDo.push(v.ytTitle!); continue; }
+    try {
+      const c = await deps.check(v.videoUrl, { target: "youtube" });
+      checks++;
+      const a = await deps.requestUpload(v.videoUrl, c.ok ? { quiet: true } : { quiet: false, checkNote: reasonsText(c), payload: { checkSig: c.sig, checkReasons: c.reasons } });
+      const base = { at: new Date().toISOString(), kind: "youtube" as const, business: normBusiness(v.business), title: v.ytTitle ?? v.title, videoUrl: v.videoUrl, platforms: ["youtube"], reasons: c.reasons, passed: c.passed, approvalId: a.id };
+      let e: AutopostEvent;
+      if (c.ok) {
+        const row = await db.approval.findUniqueOrThrow({ where: { id: a.id } });
+        await db.approval.update({ where: { id: a.id }, data: { details: `${passedText(c)}\n\n${row.details}`.slice(0, 8000), payload: { ...(row.payload as object), autoCheck: { at: c.at, passed: c.passed, sig: c.sig, by: "auto-approved after check" } } } });
+        e = { ...base, outcome: "auto", result: await decide(a.id, true) };
+      } else e = { ...base, outcome: "jarne" };
+      events.push(e);
+      await record(e);
+    } catch (err) {
+      await log.warn(`Autopost: ${v.ytTitle ?? v.title} niet afgehandeld: ${(err as Error).message}`, undefined, taskId);
+    }
+  }
+
+  // 3. clipzss reels waiting for the Publish tap: one per hour, in the afternoon, after the check.
+  if (auto.clipping?.instagram && !pauses["clipping:instagram"] && isClipHour(now) && !only) {
+    const done = new Set((await autopostLog()).filter((e) => e.kind === "clip").map((e) => `${e.videoUrl}|${e.outcome}|${e.reasons.join("|")}`));
+    const started = new Set((await autopostLog()).filter((e) => e.kind === "clip" && e.outcome === "auto").map((e) => e.videoUrl));
+    const clips = (await deps.loadClips()).filter((c) => c.platform === "instagram" && !c.liveAt && !started.has(c.videoUrl)).sort((x, y) => x.at.localeCompare(y.at));
+    for (const clip of clips.slice(0, 3)) {
+      if (config.dryRun) { wouldDo.push(clip.title); break; }
+      try {
+        const c = await deps.check(clip.videoUrl, { target: "clip", caption: clip.caption ?? clip.title });
+        const base = { at: new Date().toISOString(), kind: "clip" as const, business: "clipping", title: clip.title, videoUrl: clip.videoUrl, platforms: ["instagram"], reasons: c.reasons, passed: c.passed };
+        if (c.ok) {
+          const e: AutopostEvent = { ...base, outcome: "auto", result: await deps.publishClip(clip.videoUrl) };
+          events.push(e); await record(e);
+          break;
+        }
+        const e: AutopostEvent = { ...base, outcome: "jarne" };
+        if (!done.has(`${e.videoUrl}|jarne|${e.reasons.join("|")}`)) {
+          events.push(e); await record(e);
+          await notify(`🔎 Clip "${clip.title}" gaat niet vanzelf op Instagram; hij wacht op jouw Publiceren (Clips indienen):\n${c.reasons.map((r) => `• ${r}`).join("\n")}`).catch(() => undefined);
+        }
+      } catch (err) {
+        await log.warn(`Autopost: clip ${clip.title} niet afgehandeld: ${(err as Error).message}`, undefined, taskId);
+      }
+    }
+  }
+
+  if (config.dryRun) {
+    if (wouldDo.length) await log.info(`DRY_RUN: zou controleren en zelf plaatsen: ${wouldDo.join("; ")}`, undefined, taskId);
+    return { dryRun: true, wouldCheck: wouldDo.length };
+  }
+  const autoN = events.filter((e) => e.outcome === "auto").length;
+  const toJarne = events.filter((e) => e.outcome === "jarne");
+  if (events.length) {
+    await log.info(`Zelf plaatsen: ${autoN} automatisch goedgekeurd na controle${toJarne.length ? `, ${toJarne.length} naar Jarne (${toJarne.map((e) => `${e.title}: ${e.reasons[0]}`).join("; ")})` : ""}`,
+      { events: events.map((e) => ({ title: e.title, outcome: e.outcome, reasons: e.reasons, result: e.result })) }, taskId);
+  }
+  return { auto: autoN, toJarne: toJarne.length, checked: checks };
+}
+
+// ---------- the daily overview (20:15 Prague) ----------
+
+const LABEL: Record<string, string> = { "black-box-files": "The Black Box Files", whatif: "What If", "the-sticks": "The Sticks", routify: "RoamGem", "etsy-pod": "All You Can Wish", clipping: "clipzss" };
+const PLATFORM: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
+const day = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Europe/Prague" });
+const hhmm = (d: Date | string) => new Date(d).toLocaleTimeString("nl-BE", { timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit" });
+const when = (d: Date | string, now: Date) => (day(d) === day(now) ? `vandaag ${hhmm(d)}` : `${new Date(d).toLocaleDateString("nl-BE", { timeZone: "Europe/Prague", weekday: "short", day: "numeric", month: "short" })} ${hhmm(d)}`);
+
+/** Short Dutch text: per channel what went online today and what comes next, and what the check sent back to Jarne and why. */
+export async function dailyOverviewText(now = new Date(), clips?: { videoUrl: string; title: string; platform?: string; liveAt?: string }[]): Promise<string> {
+  const today = day(now);
+  const lib = await videoLibrary();
+  const byUrl = new Map(lib.map((v) => [v.videoUrl, v]));
+  const approved = (await getSetting<(ApprovedVideo & { posted?: Record<string, string>; postedAt?: Record<string, string> })[]>(APPROVED_KEY)) ?? [];
+  const planned = ((await getSetting<{ videoUrl: string; channelId: string; at: string }[]>("youtube.planned")) ?? []).filter((p) => Date.parse(p.at) > now.getTime());
+  const log = (await autopostLog()).filter((e) => day(e.at) === today);
+  const online = new Map<string, string[]>();
+  const next = new Map<string, string[]>();
+  const add = (m: Map<string, string[]>, b: string, s: string) => m.set(normBusiness(b), [...(m.get(normBusiness(b)) ?? []), s]);
+
+  for (const v of lib) if (v.postedAt && day(v.postedAt) === today && v.business !== "clipping") add(online, v.business, `YouTube: ${v.ytTitle ?? v.title}`);
+  for (const a of approved) for (const [p, at] of Object.entries(a.postedAt ?? {})) if (day(at) === today && p !== "youtube") add(online, a.business, `${PLATFORM[p] ?? p}: ${a.title}`);
+  for (const c of clips ?? []) if (c.platform === "instagram" && c.liveAt && day(c.liveAt) === today) add(online, "clipping", `Instagram: ${c.title}`);
+
+  const plannedBy = new Map<string, { at: string; title: string }[]>();
+  for (const p of planned) {
+    const v = byUrl.get(p.videoUrl);
+    const b = normBusiness(v?.business ?? "?");
+    plannedBy.set(b, [...(plannedBy.get(b) ?? []), { at: p.at, title: v?.ytTitle ?? v?.title ?? p.videoUrl }]);
+  }
+  for (const [b, list] of plannedBy) {
+    list.sort((x, y) => x.at.localeCompare(y.at));
+    add(next, b, `YouTube ${when(list[0].at, now)}: ${list[0].title}${list.length > 1 ? ` (+${list.length - 1} ingepland)` : ""}`);
+  }
+  for (const a of approved) {
+    if (!a.plannedAt || Date.parse(a.plannedAt) <= now.getTime()) continue;
+    const left = a.platforms.filter((p) => p !== "tiktok" && p !== "youtube" && !a.posted?.[p]);
+    if (left.length) add(next, a.business, `${left.map((p) => PLATFORM[p] ?? p).join(" + ")} ${when(a.plannedAt, now)}: ${a.title}`);
+  }
+
+  const channels = [...new Set([...online.keys(), ...next.keys()])].sort((x, y) => (LABEL[x] ?? x).localeCompare(LABEL[y] ?? y));
+  const lines: string[] = [`📋 Zelf geplaatst, ${new Date(now).toLocaleDateString("nl-BE", { timeZone: "Europe/Prague", weekday: "long", day: "numeric", month: "long" })}`];
+  if (!channels.length) lines.push("Vandaag niets online gegaan en niets ingepland.");
+  for (const b of channels) {
+    lines.push("", `${LABEL[b] ?? b}`);
+    const on = online.get(b) ?? [];
+    lines.push(on.length ? `• online: ${on.slice(0, 6).join("; ")}${on.length > 6 ? ` (+${on.length - 6})` : ""}` : "• vandaag niets online");
+    for (const n of next.get(b) ?? []) lines.push(`• volgende: ${n}`);
+  }
+  const autoN = log.filter((e) => e.outcome === "auto").length;
+  const back = log.filter((e) => e.outcome === "jarne");
+  lines.push("", `Controle vandaag: ${autoN} zelf goedgekeurd, ${back.length} naar jou teruggestuurd.`);
+  for (const e of back.slice(0, 8)) lines.push(`• ${LABEL[e.business] ?? e.business}: ${e.title} — ${e.reasons.slice(0, 2).join("; ")}`);
+  if (back.length > 8) lines.push(`• … en nog ${back.length - 8}`);
+  lines.push("", `Dashboard (Video's): ${config.publicUrl.replace(/\/$/, "")}/`);
+  return lines.join("\n");
+}
+
+export async function dailyOverviewTask(_payload: Record<string, unknown>, { log, taskId }: TaskContext, now = new Date(), clips?: AutopostDeps["loadClips"]) {
+  const text = await dailyOverviewText(now, await (clips ?? realDeps.loadClips)().catch(() => []));
+  await notify(text).catch(() => undefined);
+  await log.info("Dagoverzicht zelf plaatsen verstuurd", { text }, taskId);
+  return { sent: true };
+}
+
+/** For the dashboard (Video's): per library video its last check and whether it goes online on its own. */
+export async function videoStatuses(): Promise<Record<string, { check: { ok: boolean; reasons: string[]; passed: string[]; at: string; target: Target } | null; auto: boolean; platforms: string[] }>> {
+  const { checkCache } = await import("./videoCheck.js");
+  const [lib, cache, auto, pauses] = [await videoLibrary(), await checkCache(), await autonomy(), await platformPauses()];
+  const out: Awaited<ReturnType<typeof videoStatuses>> = {};
+  for (const v of lib) {
+    const b = normBusiness(v.business);
+    const platforms = Object.entries(auto[b] ?? {}).filter(([p, on]) => on && !pauses[`${b}:${p}`] && !(b === "clipping" && p === "youtube")).map(([p]) => p);
+    const c = cache[v.videoUrl] ?? cache[`${v.videoUrl}#social`] ?? cache[`${v.videoUrl}#clip`] ?? null;
+    out[v.videoUrl] = { check: c ? { ok: c.ok, reasons: c.reasons, passed: c.passed, at: c.at, target: c.target } : null, auto: platforms.length > 0, platforms };
+  }
+  return out;
+}

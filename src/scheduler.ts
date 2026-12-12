@@ -61,6 +61,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "41 */6 * * *", agentId: "marketing", type: "youtube_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "23 7,19 * * *", agentId: "marketing", type: "youtube_link_shorts", label: "Dagelijks om 07:23 en 19:23", staleAfterMin: 13 * 60 },
   { cron: "47 */6 * * *", agentId: "marketing", type: "social_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
+  // Zelf plaatsen (Jarne, 12 Dec): checked videos of the channels in lib/autonomy.ts go without his Approve; never at night.
+  { cron: "50 0,6-23 * * *", agentId: "marketing", type: "video_autopost", label: "Elk uur om :50 (niet 01:00-06:30): controleren en zelf plaatsen", staleAfterMin: 8 * 60 },
+  { cron: "15 20 * * *", agentId: "marketing", type: "video_overview", label: "Dagelijks om 20:15: wat zelf online ging", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },
   // meta_posts sends each post to Jarne on Telegram (photo, captions, platforms); it goes online only after his Approve.

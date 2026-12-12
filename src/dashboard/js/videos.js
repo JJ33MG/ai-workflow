@@ -1,11 +1,14 @@
 // The video library (1 Dec): every video the Brain made, per business, playable and downloadable. Nothing here posts
-// anything; posting still goes through Jarne's Approve on Telegram.
+// anything itself. 12 Dec: per video the second agent's check (✓ / ✗ with reasons / waiting) and whether it goes online
+// on its own; the "Zelf plaatsen" block switches that per business and platform (POST /api/autonomy).
 import { $, ago, api, empty, fill, h } from "./core.js";
 
-const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", clipping: "clipzss", whatif: "What If" };
+const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", roadgem: "RoamGem", clipping: "clipzss", whatif: "What If", "etsy-pod": "All You Can Wish" };
 let loaded = 0;
 // Which channel belongs to which business (same rule as the server's channelFor), and the channels linked so far.
-const CHANNEL = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i };
+const CHANNEL = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i, whatif: /what\s*if/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i };
+// The check per video and whether it goes on its own (GET /api/videos/checks), filled by renderVideos.
+let statuses = {};
 let linked = [];
 const isLinked = (biz) => linked.some((c) => CHANNEL[biz]?.test(c.title));
 
@@ -17,9 +20,10 @@ function card(v) {
       v.note ? h("p", { class: "muted" }, v.note) : null,
       h("p", { class: "muted" }, `Bewaard ${ago(v.savedAt)}`),
       v.postedUrl ? h("p", {}, h("a", { href: v.postedUrl, target: "_blank", rel: "noopener" }, "Online ↗")) : h("p", { class: "muted" }, "Nog niet geplaatst"),
+      v.postedUrl ? null : checkLine(v),
       ...uploadKit(v),
       h("div", { class: "vid-actions" },
-        !v.postedUrl && v.ytTitle && (v.business === "the-sticks" || v.business === "black-box-files")
+        !v.postedUrl && v.ytTitle && CHANNEL[v.business]
           ? (isLinked(v.business)
             ? h("button", { class: "btn btn-sm btn-primary", onclick: (e) => sendToYoutube(e.currentTarget, v) }, "Naar YouTube sturen")
             : h("button", { class: "btn btn-sm btn-primary", onclick: (e) => linkChannel(e.currentTarget, v.business) }, `Eerst ${BUSINESS[v.business]} koppelen`))
@@ -30,6 +34,61 @@ function card(v) {
         v.captionsUrl ? h("a", { class: "btn btn-sm", href: v.captionsUrl, download: "", target: "_blank", rel: "noopener" }, "Ondertitels (.srt)") : null,
         h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden"),
         h("button", { class: "btn btn-sm", onclick: (e) => remove(e.currentTarget, v) }, "Uit de lijst"))));
+}
+
+const PLATFORM_NAME = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook" };
+
+/** 12 Dec: the second agent's verdict and whether this video goes online without Jarne's Approve. */
+function checkLine(v) {
+  const s = statuses[v.videoUrl];
+  if (!s) return null;
+  const go = s.auto
+    ? h("p", { class: "muted" }, `Gaat vanzelf (na controle) naar ${s.platforms.map((p) => PLATFORM_NAME[p] ?? p).join(", ")}`)
+    : h("p", { class: "muted" }, "Wacht op jouw akkoord op Telegram");
+  const c = s.check;
+  const verdict = !c
+    ? h("p", { class: "muted" }, "Controle: wacht (nog niet gecontroleerd)")
+    : c.ok
+      ? h("p", { class: "ok-text", title: c.passed.join("; ") }, `✓ Gecontroleerd ${ago(c.at)}: ${c.passed.join("; ")}`)
+      : h("div", {}, h("p", { class: "error-text" }, `✗ Controle ${ago(c.at)}: niet vanzelf`), h("ul", { class: "muted" }, c.reasons.map((r) => h("li", {}, r))));
+  const again = h("button", { class: "btn btn-sm", onclick: async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try { b.textContent = (await api("/api/videos/check", { method: "POST", body: JSON.stringify({ videoUrl: v.videoUrl }) })).message; }
+    catch (err) { b.disabled = false; b.textContent = err.message.slice(0, 120); }
+  } }, c ? "Opnieuw controleren" : "Nu controleren");
+  return h("div", { class: "vid-check" }, verdict, go, h("div", { class: "vid-actions" }, again));
+}
+
+// "Zelf plaatsen" (Jarne, 12 Dec): which business may post a checked video on which platform without his Approve.
+async function autonomyPanel(log) {
+  try {
+    const a = await api("/api/autonomy");
+    const rows = a.rows.map((r) => h("div", { class: "vid-actions" },
+      h("strong", {}, `${r.label}: `),
+      ...r.platforms.map((p) => {
+        const paused = a.pauses[`${r.business}:${p}`];
+        const id = `auto-${r.business}-${p}`;
+        const box = h("input", { type: "checkbox", id, checked: a.settings[r.business]?.[p] === true, onchange: async (e) => {
+          const el = e.currentTarget;
+          el.disabled = true;
+          try { await api("/api/autonomy", { method: "POST", body: JSON.stringify({ business: r.business, platform: p, on: el.checked }) }); }
+          catch (err) { el.checked = !el.checked; note(el, err.message); }
+          el.disabled = false;
+        } });
+        return h("label", { for: id, class: "auto-toggle" }, box, ` ${PLATFORM_NAME[p] ?? p}`, paused ? h("span", { class: "muted" }, ` (gepauzeerd: ${paused})`) : null, " ");
+      })));
+    const recent = (log ?? []).slice(0, 6).map((e) => h("li", {},
+      `${e.outcome === "auto" ? "✓ zelf" : "✗ naar jou"} · ${BUSINESS[e.business] ?? e.business} · ${e.title}`,
+      h("span", { class: "muted" }, ` (${ago(e.at)})${e.outcome === "jarne" ? `: ${e.reasons.join("; ")}` : ""}`)));
+    return h("div", { class: "panel" },
+      h("h2", {}, "Zelf plaatsen"),
+      h("p", { class: "muted" }, "Aangevinkt: een video gaat zonder jouw akkoord online zodra de tweede agent hem gecontroleerd heeft (geluid, loudness, geen piep, formaat, tekst klopt met de notitie, 3 hashtags). Niet goed: hij komt naar jou op Telegram, met de redenen. Elk uur om :50 (niet 's nachts); om 20:15 een overzicht. Gepauzeerde platformen worden nooit gebruikt."),
+      ...rows,
+      recent.length ? h("details", {}, h("summary", {}, "Laatste beslissingen"), h("ul", {}, recent)) : null);
+  } catch {
+    return null;
+  }
 }
 
 /** Jarne, 1 Dec: everything for the YouTube upload in one place: the thumbnail, and the title, description and tags to copy. */
@@ -73,8 +132,9 @@ async function remove(btn, v) {
 async function sendToYoutube(btn, v) {
   btn.disabled = true;
   try {
-    await api("/api/videos/youtube", { method: "POST", body: JSON.stringify({ videoUrl: v.videoUrl }) });
-    btn.textContent = "Gevraagd op Telegram ✓";
+    const r = await api("/api/videos/youtube", { method: "POST", body: JSON.stringify({ videoUrl: v.videoUrl }) });
+    btn.textContent = r.quiet ? "Wordt gecontroleerd ✓" : "Gevraagd op Telegram ✓";
+    if (r.message) note(btn, r.message);
   } catch (e) {
     btn.disabled = false;
     note(btn, e.message);
@@ -233,9 +293,11 @@ export async function renderVideos(force = false) {
   try {
     const list = await api("/api/videos/library");
     if (!list.length) return fill("videos-body", empty("Nog geen video's bewaard."));
+    const checks = await api("/api/videos/checks").catch(() => ({ videos: {}, log: [] }));
+    statuses = checks.videos ?? {};
     const groups = new Map();
     for (const v of list) groups.set(v.business, [...(groups.get(v.business) ?? []), v]);
-    fill("videos-body", await metaPanel(), await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
+    fill("videos-body", await autonomyPanel(checks.log), await metaPanel(), await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
       h("div", { class: "panel" }, h("h2", {}, `${BUSINESS[biz] ?? biz} (${vids.length})`), h("div", { class: "vid-grid" }, vids.map(card)))));
   } catch (e) {
     fill("videos-body", empty(`Kon de video's niet laden: ${e.message}`));

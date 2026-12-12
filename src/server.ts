@@ -44,6 +44,8 @@ import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
 import { approvedVideos, dropVideo, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
 import { platformPauses, retryFailedAfterReconnect, retryPlatform, setPlatformPause } from "./lib/socialVideo.js";
+import { AUTONOMY_ROWS, autonomy, setAutonomy } from "./lib/autonomy.js";
+import { autopostLog, videoStatuses } from "./lib/autopost.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
@@ -587,6 +589,30 @@ app.delete("/api/calendar/:id", requireAdmin, async (req, res) => {
   await setSetting("calendar.entries", list.filter((e) => e.id !== req.params.id));
   res.json({ ok: true });
 });
+// Zelf plaatsen (Jarne, 12 Dec): per business and platform, may a checked video go online without his Approve.
+app.get("/api/autonomy", requireAdmin, async (_req, res) => {
+  res.json({ rows: AUTONOMY_ROWS, settings: await autonomy(), pauses: await platformPauses() });
+});
+app.post("/api/autonomy", requireAdmin, async (req, res) => {
+  const b = req.body as { business?: string; platform?: string; on?: boolean };
+  try {
+    const settings = await setAutonomy(String(b.business ?? ""), String(b.platform ?? ""), b.on === true);
+    await agentLogger("marketing").info(`Zelf plaatsen ${b.on === true ? "aan" : "uit"}: ${b.business} op ${b.platform}`);
+    res.json({ settings });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+// The second agent's verdict per library video, and whether it goes on its own (dashboard, Video's).
+app.get("/api/videos/checks", requireAdmin, async (_req, res) => {
+  res.json({ videos: await videoStatuses(), log: (await autopostLog()).slice(-50).reverse() });
+});
+app.post("/api/videos/check", requireAdmin, async (req, res) => {
+  const videoUrl = String((req.body as { videoUrl?: string }).videoUrl ?? "");
+  if (!(await videoLibrary()).some((v) => v.videoUrl === videoUrl)) { res.status(400).json({ error: "Deze video staat niet in de bibliotheek." }); return; }
+  await enqueue("marketing", "video_check", { videoUrl, force: true }, { maxAttempts: 1 });
+  res.json({ message: "Controle gestart (binnen een minuut klaar; vernieuw daarna)." });
+});
 app.get("/api/videos/library", requireAdmin, async (_req, res) => {
   res.json(await videoLibrary());
 });
@@ -664,8 +690,9 @@ app.get("/api/instagram/clips/status", requireAdmin, async (_req, res) => {
 });
 app.post("/api/videos/youtube", requireAdmin, async (req, res) => {
   try {
-    await requestUpload(String((req.body as { videoUrl?: string }).videoUrl ?? ""));
-    res.json({ ok: true });
+    const a = await requestUpload(String((req.body as { videoUrl?: string }).videoUrl ?? ""));
+    const quiet = Boolean((a.payload as Record<string, unknown> | null)?.quiet);
+    res.json({ ok: true, quiet, message: quiet ? "Wordt gecontroleerd (elk uur om :50); goed = vanzelf ingepland, anders vraagt de Brain het je op Telegram." : "Gevraagd op Telegram ✓" });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }

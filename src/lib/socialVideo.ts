@@ -13,7 +13,7 @@ export { nextFreeSlot, nextPostSlot } from "./postSlot.js";
 
 /** A platform that did not work yet (10 Dec): shown in /api/videos/approved and on the dashboard's Video's page. */
 export interface PlatformFailure { error: string; at: string; tries: number; gaveUp?: boolean }
-type Kept = ApprovedVideo & { posted?: Record<string, string>; failed?: Record<string, PlatformFailure> };
+type Kept = ApprovedVideo & { posted?: Record<string, string>; postedAt?: Record<string, string>; failed?: Record<string, PlatformFailure> };
 const NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube" };
 const RETRYABLE = ["instagram", "facebook", "youtube"];
 /** Tries per platform before the Brain stops on its own; the pauses between them grow. */
@@ -78,6 +78,7 @@ export async function publishVideoTask(payload: Record<string, unknown>, { log, 
         if (!c) throw new Error(`de Facebook-pagina ${pageNameFor(v.business)} is niet gekoppeld (koppel hem eerst)`);
         const r = await deps[platform](c, videoUrl, v.caption);
         v.posted[platform] = r.url;
+        (v.postedAt ??= {})[platform] = now.toISOString();
       } else if (platform === "youtube") {
         const channelId = await deps.youtubeChannel(v.business);
         if (!channelId) throw new Error("het YouTube-kanaal van dit bedrijf is niet gekoppeld");

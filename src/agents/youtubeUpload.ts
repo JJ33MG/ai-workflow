@@ -9,6 +9,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import * as ytApi from "../integrations/youtube.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
+import { isAuto } from "../lib/autonomy.js";
 import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { notify } from "../lib/telegram.js";
@@ -82,8 +83,12 @@ export async function finishLink(code: string, state: string, fetchImpl: typeof 
   return ch.title;
 }
 
-/** From the library: ask Jarne on Telegram, with the finished video itself, its title and the channel. */
-export async function requestUpload(videoUrl: string) {
+/**
+ * From the library: ask Jarne on Telegram, with the finished video itself, its title and the channel.
+ * 12 Dec: for a channel that may upload on its own (lib/autonomy.ts) the request waits unseen until the hourly check
+ * (lib/autopost.ts) passes it, or shows it to him with the reasons it failed. One open request per video.
+ */
+export async function requestUpload(videoUrl: string, o: { quiet?: boolean; checkNote?: string; payload?: Record<string, unknown> } = {}) {
   const v = (await videoLibrary()).find((x) => x.videoUrl === videoUrl);
   if (!v) throw new Error("Deze video staat niet in de bibliotheek.");
   if (v.postedUrl) throw new Error(`Al geplaatst: ${v.postedUrl}`);
@@ -91,15 +96,21 @@ export async function requestUpload(videoUrl: string) {
   const all = await links();
   const channelId = channelFor(v.business, all);
   if (!channelId) throw new Error("Koppel eerst het YouTube-kanaal van dit bedrijf (Video's → YouTube koppelen).");
-  await requestApproval({
+  if (await db.approval.count({ where: { kind: "youtube_upload", status: { in: ["pending", "approved"] }, payload: { path: ["videoUrl"], equals: videoUrl } } })) {
+    throw new Error("Voor deze video staat al een upload klaar (wacht op de controle of op jouw akkoord).");
+  }
+  const quiet = o.quiet ?? (!o.checkNote && await isAuto(v.business, "youtube"));
+  return requestApproval({
     agentId: "marketing",
     kind: "youtube_upload",
+    quiet,
     title: `YouTube · ${all[channelId].title}: ${v.ytTitle}`.slice(0, 200),
     details:
+      (o.checkNote ? `${o.checkNote}\n\n` : "") +
       `${(v.ytDescription ?? "").slice(0, 400)}\n\nTags: ${v.ytTags ?? "–"}\n` +
       `Na Approve zet de Brain deze video op ${all[channelId].title}, met titel, beschrijving, tags${v.thumbUrl ? ", thumbnail" : ""} en "niet voor kinderen", ` +
-      "op het volgende vrije moment van dat kanaal (The Sticks 1 per dag om 19:45, Black Box 4 per dag).",
-    payload: { videoUrl, channelId },
+      "op het volgende vrije moment van dat kanaal (The Sticks 1 per dag om 19:45, Black Box 1 per dag om 18:00, What If 2 per dag).",
+    payload: { videoUrl, channelId, ...(quiet ? { quiet: true } : {}), ...(o.payload ?? {}) },
   });
 }
 

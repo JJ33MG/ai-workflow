@@ -40,6 +40,8 @@ import { enqueue } from "../lib/tasks.js";
 import { captionsTask, linkShortsTask, statsTask, syncPostedTask, uploadTask } from "./youtubeUpload.js";
 import { publishVideoTask } from "../lib/socialVideo.js";
 import { socialStatsTask } from "../lib/socialStats.js";
+import { autopostTask, dailyOverviewTask } from "../lib/autopost.js";
+import { checkVideo, type Target } from "../lib/videoCheck.js";
 import { runCheck } from "./aiVisibility.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -748,7 +750,16 @@ export const marketingAgent: AgentDefinition = {
     youtube_stats: "Om de 6 uur: de cijfers van de gekoppelde YouTube-kanalen en elke video ophalen voor het dashboard (alleen lezen)",
     video_publish: "Een goedgekeurde video online zetten: Instagram Reel en Facebook Reel op de eigen pagina van het bedrijf, YouTube Short op het eigen kanaal (alleen na Jarnes Approve, op het ingeplande uur)",
     youtube_upload: "Een video uit de bibliotheek op YouTube zetten met titel, beschrijving, tags en thumbnail (alleen na Jarnes Approve op Telegram)",
+    video_check: "Eén video uit de bibliotheek controleren (tweede agent): geluid, loudness, geen piep, formaat, lengte, en of titel, beschrijving en hashtags kloppen met de notitie (een fractie van een cent)",
+    video_autopost: "Elk uur om :50 (niet 01:00-06:30): video's van kanalen die zelf mogen plaatsen controleren; goed = ingepland zoals na Jarnes Approve, niet goed = naar Jarne met de redenen",
+    video_overview: "Elke dag om 20:15: overzicht naar Jarne van wat vandaag zelf online ging, wat volgt, en wat de controle naar hem terugstuurde",
     seo_rewrite_all: "Alle Etsy-titels en tags herschrijven naar hoe kopers zoeken ('<beroep> gifts', 'for men', 'christmas sweatshirt'), in rondes van 40",
   },
-  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, pinterest_pins: pinterestPins, meta_posts: metaPosts, seo_rewrite_all: seoRewriteAll, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: (p, ctx) => statsTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx) },
+  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, pinterest_pins: pinterestPins, meta_posts: metaPosts, seo_rewrite_all: seoRewriteAll, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: (p, ctx) => statsTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
+    video_autopost: (p, ctx) => autopostTask(p, ctx), video_overview: (p, ctx) => dailyOverviewTask(p, ctx),
+    video_check: async (p, { log, taskId }) => {
+      const r = await checkVideo(String(p.videoUrl ?? ""), { target: (p.target as Target) ?? "youtube", caption: typeof p.caption === "string" ? p.caption : undefined, force: p.force === true });
+      await log.info(`Videocontrole ${r.ok ? "✓" : "✗"} ${String(p.videoUrl)}${r.reasons.length ? `: ${r.reasons.join("; ")}` : ""}`, r, taskId);
+      return r;
+    } },
 };

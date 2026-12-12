@@ -7,6 +7,7 @@ import path from "node:path";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
+import { autonomy, isAuto } from "./autonomy.js";
 import { nextFreeSlot } from "./postSlot.js";
 import { enqueue } from "./tasks.js";
 
@@ -33,12 +34,18 @@ export async function requestVideoPost(v: VideoPost) {
   if (!/^https:\/\//.test(v.videoUrl)) throw new Error("De video moet een https-adres hebben, zodat Telegram hem kan tonen.");
   const platforms = v.platforms.filter((p) => PLATFORM_NAME[p]);
   if (!platforms.length) throw new Error("Kies minstens één platform (tiktok, youtube, instagram of facebook).");
+  // 12 Dec: when every platform the Brain posts to itself may go without Jarne (lib/autonomy.ts), the request waits
+  // unseen until the hourly check (lib/autopost.ts) passes it, or shows it to him with the reasons it failed.
+  const own = platforms.filter((p) => p !== "tiktok");
+  const all = await autonomy();
+  const quiet = own.length > 0 && (await Promise.all(own.map((p) => isAuto(v.business, p, all)))).every(Boolean);
   return requestApproval({
+    quiet,
     agentId: v.agentId,
     kind: VIDEO_KIND,
     title: `Video voor ${platforms.map((p) => PLATFORM_NAME[p]).join(", ")}: ${v.title}`,
     details: `Geluid: ${v.sound.trim()}\nPlatforms: ${platforms.map((p) => PLATFORM_NAME[p]).join(", ")}\n\nCaption:\n${v.caption}`,
-    payload: { business: v.business, title: v.title, videoUrl: v.videoUrl, caption: v.caption, platforms, sound: v.sound.trim(), asap: Boolean(v.asap) },
+    payload: { business: v.business, title: v.title, videoUrl: v.videoUrl, caption: v.caption, platforms, sound: v.sound.trim(), asap: Boolean(v.asap), ...(quiet ? { quiet: true } : {}) },
   });
 }
 
@@ -107,6 +114,7 @@ export async function saveCaptions(srt: string, o: { dir?: string; publicUrl?: s
 // Keeping asks nothing; posting one still goes through requestVideoPost and his Approve.
 const LIBRARY_KEY = "video.library";
 export interface KeptVideo { business: string; title: string; videoUrl: string; note?: string; savedAt: string; /** Where it went online (YouTube, TikTok, Instagram). */ postedUrl?: string;
+  /** When it was marked as online (12 Dec, for the daily overview). */ postedAt?: string;
   /** Everything for the upload (Jarne, 1 Dec): the thumbnail and the YouTube title, description and tags to copy. */
   thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string;
   /** Captions (.srt) from the script, sent to YouTube with the upload (2 Dec). */
@@ -136,6 +144,7 @@ export async function markPosted(videoUrl: string, postedUrl: string): Promise<b
   const v = list.find((k) => k.videoUrl === videoUrl);
   if (!v) return false;
   v.postedUrl = postedUrl;
+  v.postedAt ??= new Date().toISOString();
   await setSetting(LIBRARY_KEY, list);
   return true;
 }

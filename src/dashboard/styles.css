@@ -2282,3 +2282,9 @@ h1 {
 .doc-text { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .doc-gap { height: 8px; }
 .doc-done { color: var(--muted); }
+
+/* Zelf plaatsen (12 Dec): the second agent's verdict on a library video, and the per-platform toggles. */
+.ok-text { color: var(--good); }
+.vid-check { border-left: 3px solid var(--border); padding-left: 8px; margin: 6px 0; }
+.vid-check ul { margin: 2px 0 4px 16px; padding: 0; }
+.auto-toggle { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; cursor: pointer; }

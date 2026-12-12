@@ -45,11 +45,14 @@ export async function requestApproval(input: {
   amountCents?: number;
   currency?: string;
   payload?: Record<string, unknown>;
+  /** 12 Dec: not shown on Telegram yet. The autopost check (lib/autopost.ts) decides it, or shows it to Jarne with its reasons. */
+  quiet?: boolean;
 }) {
+  const { quiet, ...data } = input;
   const approval = await db.approval.create({
-    data: { ...input, payload: (input.payload ?? {}) as object },
+    data: { ...data, payload: (data.payload ?? {}) as object },
   });
-  await announce({ ...input, id: approval.id });
+  if (!quiet) await announce({ ...data, id: approval.id });
   return approval;
 }
 
