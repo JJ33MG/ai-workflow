@@ -34,6 +34,19 @@ async function linkedChannel(business: string) {
 const realDeps: PublishDeps = { instagram: (c, v, t) => postReelToInstagram(c, v, t), facebook: (c, v, t) => postReelToFacebook(c, v, t), youtubeChannel: linkedChannel };
 
 /** YouTube text from the caption when the video has no kit yet: first sentence as title, caption as description, hashtags as tags. */
+// 12 Dec: a platform can be paused per business (RoamGem's Instagram was suspended; every post attempt during the
+// appeal could hurt it). Paused platforms are skipped silently until the pause is lifted.
+const PAUSE_KEY = "social.paused";
+export async function platformPauses(): Promise<Record<string, string>> {
+  return (await getSetting<Record<string, string>>(PAUSE_KEY)) ?? {};
+}
+export async function setPlatformPause(business: string, platform: string, reason: string | null) {
+  const all = await platformPauses();
+  if (reason) all[`${business}:${platform}`] = reason; else delete all[`${business}:${platform}`];
+  await setSetting(PAUSE_KEY, all);
+  return all;
+}
+
 export function shortKit(caption: string) {
   const first = caption.split("\n")[0].replace(/#\w+/g, "").trim();
   const title = (first.split(/(?<=[.!?])\s/)[0] || first).slice(0, 95);
@@ -54,8 +67,10 @@ export async function publishVideoTask(payload: Record<string, unknown>, { log, 
   const save = () => setSetting(APPROVED_KEY, list);
   const done: string[] = [];
   const failed: Record<string, string> = {};
+  const pauses = await platformPauses();
   for (const platform of v.platforms) {
     if (only && !only.includes(platform)) continue;
+    if (pauses[`${v.business}:${platform}`]) continue;  // paused (account suspended, appeal running): never tried
     if (v.posted[platform]) { done.push(platform); delete v.failed[platform]; continue; }
     try {
       if (platform === "instagram" || platform === "facebook") {

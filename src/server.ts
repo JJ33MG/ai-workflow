@@ -43,7 +43,7 @@ import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
 import { approvedVideos, dropVideo, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
-import { retryFailedAfterReconnect, retryPlatform } from "./lib/socialVideo.js";
+import { platformPauses, retryFailedAfterReconnect, retryPlatform, setPlatformPause } from "./lib/socialVideo.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
 import { businessById } from "./businesses.js";
@@ -679,6 +679,13 @@ app.get("/api/videos/approved", requireAdmin, async (_req, res) => {
 });
 // 10 Dec: post an approved video again to one platform it is not on yet (e.g. Instagram after a Meta error).
 // Only videos Jarne approved, only platforms approved for them; DRY_RUN queues nothing.
+// 12 Dec: pause one platform of one business (e.g. RoamGem's Instagram while a suspension appeal runs).
+app.get("/api/social/pause", requireAdmin, async (_req, res) => { res.json(await platformPauses()); });
+app.post("/api/social/pause", requireAdmin, async (req, res) => {
+  const b = req.body as { business?: string; platform?: string; reason?: string | null };
+  if (!b.business || !b.platform) { res.status(400).json({ error: "business en platform zijn verplicht" }); return; }
+  res.json(await setPlatformPause(b.business, b.platform, b.reason ? String(b.reason).slice(0, 200) : null));
+});
 app.post("/api/videos/retry", requireAdmin, async (req, res) => {
   const b = req.body as { videoUrl?: string; platform?: string };
   try {

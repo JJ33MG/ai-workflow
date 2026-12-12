@@ -177,6 +177,24 @@ describe("after Approve", () => {
     expect(msg).toMatch(/ingepland/);
   });
 
+  it("a paused platform (12 Dec: RoamGem's Instagram suspended, appeal running) is skipped, not tried and not failed", async () => {
+    await keepVideo({ business: "routify", title: approved.title, videoUrl: VIDEO });
+    settings.set("video.approved", [{ ...approved, approvedAt: "2026-12-05T17:00:00Z" }]);
+    settings.set("meta.connection.routify", { pageId: "2", pageName: "RoamGem", pageToken: "t2", instagramId: "ig2", instagramUsername: "roam_gem" });
+    await social.setPlatformPause("routify", "instagram", "geschorst; bezwaar loopt");
+    const posted: string[] = [];
+    const deps = {
+      instagram: async () => { posted.push("ig"); return { id: "m1", url: "u" }; },
+      facebook: async () => { posted.push("fb"); return { id: "v1", url: "https://www.facebook.com/reel/v1" }; },
+      youtubeChannel: async () => null,
+    };
+    const r = await social.publishVideoTask({ videoUrl: VIDEO }, { log }, deps) as { failed: Record<string, string> };
+    expect(posted).toEqual(["fb"]);
+    expect(r.failed.instagram).toBeUndefined();
+    await social.setPlatformPause("routify", "instagram", null);
+    expect(await social.platformPauses()).toEqual({});
+  });
+
   it("posts to Instagram and Facebook on the business's own Page, YouTube through the channel upload, and never twice", async () => {
     await keepVideo({ business: "routify", title: approved.title, videoUrl: VIDEO });
     settings.set("video.approved", [{ ...approved, approvedAt: "2026-12-05T17:00:00Z" }]);
