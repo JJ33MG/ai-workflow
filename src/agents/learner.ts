@@ -6,6 +6,7 @@ import { LEARNER_ID } from "./learnerActivity.js";
 import { retrain } from "./learnerBrain.js";
 import { runPostmortem } from "./learnerPostmortem.js";
 import { runScoreboard } from "./learnerScoreboard.js";
+import { reviewAdvice } from "./learnerInvest.js";
 import type { AgentDefinition } from "./types.js";
 
 export const learnerAgent: AgentDefinition = {
@@ -22,13 +23,15 @@ export const learnerAgent: AgentDefinition = {
     postmortem_light: async (_p, ctx) => runPostmortem({ light: true, taskId: ctx.taskId }),
     retrain: async (_p, ctx) => retrain({ taskId: ctx.taskId }),
     scoreboard: async (_p, ctx) => runScoreboard({ taskId: ctx.taskId }),
+    advice_review: async (_p, ctx) => reviewAdvice({ taskId: ctx.taskId }),
   },
   taskInfo: {
     postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, en kandidaat-lessen die daarna op nieuwe trades getest worden",
     postmortem_light: "Elke middag (15:31) een lichtere post-mortem van de laatste 12 uur",
     retrain: "Om de 4 uur: oudere trades bijhalen, de lessen opnieuw zoeken en testen op trades die ze niet zagen, en het model opnieuw trainen (walk-forward)",
     scoreboard: "Elke nacht (00:21) het weekscorebord: eigen oordeel tegen alles kopiëren en BTC per week; na 3 weken op rij beter dan BTC één bericht aan Jarne (hij beslist over de €100)",
+    advice_review: "Elke ochtend (09:41) de crypto- en aandelenadviezen van 1 en 4 weken geleden nakijken tegen BTC en de wereld-ETF, en de beleggingslessen opnieuw testen",
   },
-  chatTasks: ["postmortem", "retrain", "scoreboard"],
-  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2 },
+  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review"],
+  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2 },
 };

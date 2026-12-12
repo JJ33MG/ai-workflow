@@ -16,6 +16,7 @@ import {
 } from "../lib/radar.js";
 import { notify } from "../lib/telegram.js";
 import { cryptoBacktest, cryptoDaily } from "./investCrypto.js";
+import { logStockAdvice } from "./learnerInvest.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 const ID = "invest";
@@ -257,13 +258,20 @@ export async function scan(_p: Record<string, unknown>, { log, taskId }: TaskCon
     }
     await sleep(300);
   }
-  // 6. A plain explanation for the top companies (one cheap call).
-  const explained = await explainPicks([...usTop.slice(0, 10), ...euTop.slice(0, 5)]).catch((e: Error) => { errors.push(`uitleg: ${e.message.slice(0, 100)}`); return new Map<string, string>(); });
-  for (const p of [...usTop, ...euTop]) p.explain = explained.get(p.symbol);
+  // 6. A plain explanation for the top companies (one cheap call). Daily since 12 Dec: an explanation from the last
+  // week is reused, so only companies new on the radar are explained.
+  const prevRadar = await loadRadar();
+  const fresh = prevRadar && now.getTime() - Date.parse(prevRadar.at) < 7 * 86_400_000 ? prevRadar : null;
+  const known = new Map([...(fresh?.us ?? []), ...(fresh?.eu ?? [])].filter((p) => p.explain).map((p) => [p.symbol, p.explain!]));
+  const toExplain = [...usTop.slice(0, 10), ...euTop.slice(0, 5)].filter((p) => !known.has(p.symbol));
+  const explained = await explainPicks(toExplain).catch((e: Error) => { errors.push(`uitleg: ${e.message.slice(0, 100)}`); return new Map<string, string>(); });
+  for (const p of [...usTop, ...euTop]) p.explain = explained.get(p.symbol) ?? known.get(p.symbol);
   const radar: Radar = { at: now.toISOString(), us: usTop, eu: euTop, scanned: { us: us.length, usPriced: priced.length, eu: eu.length }, errors: errors.slice(0, 20) };
   await setSetting(RADAR_KEY, radar);
+  // The learning trader (12 Dec): each company's call of the day into the journal, reviewed after 1 and 4 weeks.
+  await logStockAdvice([...usTop, ...euTop], now).catch((e: Error) => errors.push(`dagboek: ${e.message.slice(0, 80)}`));
   const line = (p: Pick, i: number) => `${i + 1}. ${p.name.slice(0, 40)} (${p.symbol}) · score ${p.score}\n   ${p.reasons.slice(0, 2).join("; ")}${p.risks.length ? `\n   ⚠️ ${p.risks.join("\n   ⚠️ ")}` : "\n   ✓ geen kanttekeningen gevonden"}`;
-  const msg = `📡 Beleggingsradar van deze week\n${radar.scanned.us} groeiende Amerikaanse bedrijven bekeken (${radar.scanned.usPriced} met koers) en ${radar.scanned.eu} Europese.\n\n🇺🇸 Top 5\n${usTop.slice(0, 5).map(line).join("\n")}\n\n🇪🇺 Top 5\n${euTop.slice(0, 5).map(line).join("\n")}\n\nAlles en de uitleg: dashboard → Beleggen. Geen advies: jij beslist.`;
+  const msg = `📡 Beleggingsradar van vandaag\n${radar.scanned.us} groeiende Amerikaanse bedrijven bekeken (${radar.scanned.usPriced} met koers) en ${radar.scanned.eu} Europese.\n\n🇺🇸 Top 5\n${usTop.slice(0, 5).map(line).join("\n")}\n\n🇪🇺 Top 5\n${euTop.slice(0, 5).map(line).join("\n")}\n\nAlles en de uitleg: dashboard → Beleggen. Geen advies: jij beslist.`;
   await notify(msg).catch(() => undefined);
   await log.info(`Beleggingsradar: ${us.length} VS-groeiers, ${priced.length} met koers, ${eu.length} Europees; top VS ${usTop.slice(0, 3).map((p) => p.symbol).join(", ")}; top EU ${euTop.slice(0, 3).map((p) => p.symbol).join(", ")}${errors.length ? `; problemen: ${errors.slice(0, 3).join(" · ")}` : ""}`, undefined, taskId);
   return { us: us.length, priced: priced.length, eu: eu.length, errors: errors.length };
@@ -303,12 +311,12 @@ export const investAgent: AgentDefinition = {
   phase: 1,
   businessId: "beleggen",
   description:
-    "Zoekt elke week in alle grote beursbedrijven (VS en Europa) naar bedrijven waar meerdere signalen tegelijk goed staan: groei die versnelt, winst, een redelijke prijs, een trend die begint en bestuurders die zelf kopen. Legt uit waarom en wat het risico is, verdeelt je stortingen volgens je plan, en waarschuwt als er iets verandert bij wat je hebt. Elke ochtend ook een crypto-overzicht (Coinbase): jouw waarde, de markt, de top 5 op score en welke munten dagen op rij sterk blijven, en elke zondag een test van eenvoudige regels op 4 jaar geschiedenis. Koopt nooit zelf en geeft geen advies.",
+    "Zoekt elke werkdag in alle grote beursbedrijven (VS en Europa) naar bedrijven waar meerdere signalen tegelijk goed staan: groei die versnelt, winst, een redelijke prijs, een trend die begint en bestuurders die zelf kopen. Legt uit waarom en wat het risico is, verdeelt je stortingen volgens je plan, en waarschuwt als er iets verandert bij wat je hebt. Elke ochtend ook een crypto-overzicht (Coinbase): jouw waarde, de markt, de top 5 op score en welke munten dagen op rij sterk blijven, en elke zondag een test van eenvoudige regels op 4 jaar geschiedenis. Koopt nooit zelf en geeft geen advies.",
   dependsOn: ["database", "claude", "telegram"],
   handlers: { radar_probe: probe, radar_scan: scan, radar_alerts: alerts, crypto_daily: (p, ctx) => cryptoDaily(p, ctx), crypto_backtest: (p, ctx) => cryptoBacktest(p, ctx) },
   taskInfo: {
     radar_probe: "De gratis databronnen testen (SEC, Yahoo) en het resultaat in het logboek zetten",
-    radar_scan: "Elke zondag alle groeiende beursbedrijven scannen en de top met uitleg en risico's naar Telegram en het dashboard sturen",
+    radar_scan: "Elke werkdag (18:07) alle groeiende beursbedrijven scannen en de top met uitleg en risico's naar Telegram en het dashboard sturen",
     radar_alerts: "Elke werkdag kijken of er iets verandert bij wat je hebt (grote daling, trend gebroken, score gezakt)",
     crypto_daily: "Elke ochtend de crypto-koersen van Coinbase bijwerken (de eerste keer 4 jaar terug), elke munt een score geven en jouw Coinbase-waarde, de markt, de top 5 en de volglijst naar Telegram sturen. Koopt nooit iets.",
     crypto_backtest: "Elke zondag eenvoudige regels testen op de crypto-geschiedenis (tegen gewoon BTC houden), met kosten en zonder vooruitkijken",

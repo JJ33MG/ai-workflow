@@ -189,7 +189,7 @@ export async function renderInvest(force = false) {
     const picks = radar
       ? [
           h("div", { class: "panel" },
-            h("h2", {}, "Op de radar deze week"),
+            h("h2", {}, "Op de radar (elke werkdag bijgewerkt)"),
             h("p", { class: "muted" }, `Bijgewerkt ${ago(radar.at)}: ${radar.scanned.us} groeiende Amerikaanse bedrijven bekeken (${radar.scanned.usPriced} met koers) en ${radar.scanned.eu} grote Europese. ` +
               "De score telt groei (30), groei die versnelt (15), winst (15), een redelijke prijs voor die groei (15), een trend die begint (15) en bestuurders die zelf kopen (10). Een hoge score is geen zekerheid; lees altijd de risico's."),
             h("h3", {}, "Verenigde Staten"),
@@ -198,7 +198,7 @@ export async function renderInvest(force = false) {
             radar.eu.length ? h("div", { class: "inv-list" }, radar.eu.map(pickRow)) : empty("Geen."),
             radar.errors.length ? h("details", {}, h("summary", { class: "muted" }, `${radar.errors.length} probleem(en) bij het ophalen`), h("p", { class: "muted" }, radar.errors.join(" · "))) : null),
         ]
-      : [h("div", { class: "panel" }, empty("De eerste scan komt eraan (elke zondag om 18:07, of nu via Agents → Beleggingsradar → radar_scan)."))];
+      : [h("div", { class: "panel" }, empty("De eerste scan komt eraan (elke werkdag om 18:07, of nu via Agents → Beleggingsradar → radar_scan)."))];
     fill("invest-body", cryptoNotesBlock(), cryptoBlock(), cryptoMarketBlock(), ...picks, depositBlock(), bookBlock(book));
   } catch (e) {
     fill("invest-body", empty(`Kon de radar niet laden: ${e.message}`));

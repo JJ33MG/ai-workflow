@@ -36,7 +36,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "2-59/5 * * * *", agentId: "copytrade", type: "hl_poll", label: "Elke 5 minuten", staleAfterMin: 30 },
   // After the morning refresh and before the evening report: look for patterns in every closed trade (30 Nov).
   { cron: "50 * * * *", agentId: "copytrade", type: "context", label: "Elk uur om :50", staleAfterMin: 130 },
-  { cron: "7 18 * * 0", agentId: "invest", type: "radar_scan", label: "Elke zondag om 18:07", staleAfterMin: 8 * 24 * 60 },
+  // Jarne, 12 Dec: stocks every day like crypto (no more weekly radar), each call journaled for the learning trader.
+  { cron: "7 18 * * 1-5", agentId: "invest", type: "radar_scan", label: "Elke werkdag om 18:07", staleAfterMin: 4 * 24 * 60 },
   { cron: "13 8 * * 1-5", agentId: "invest", type: "radar_alerts", label: "Elke werkdag om 08:13", staleAfterMin: 4 * 24 * 60 },
   // Crypto (Jarne, 9 Dec): every morning the coins compared on Telegram; on Sunday the rules tested on the history.
   { cron: "13 8 * * *", agentId: "invest", type: "crypto_daily", label: "Dagelijks om 08:13", staleAfterMin: 26 * 60 },
@@ -50,6 +51,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "31 15 * * *", agentId: "learner", type: "postmortem_light", label: "Dagelijks om 15:31", staleAfterMin: 26 * 60 },
   { cron: "17 */4 * * *", agentId: "learner", type: "retrain", label: "Om de 4 uur (00:17, 04:17, …)", staleAfterMin: 5 * 60 },
   { cron: "21 0 * * *", agentId: "learner", type: "scoreboard", label: "Elke nacht om 00:21 (weekscorebord en klaar-regel)", staleAfterMin: 26 * 60 },
+  { cron: "41 9 * * *", agentId: "learner", type: "advice_review", label: "Dagelijks om 09:41 (adviezen van 1 en 4 weken geleden nakijken)", staleAfterMin: 26 * 60 },
   // AI visibility (2 Dec): before the Monday review, so the review can use it.
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "23 */6 * * *", agentId: "marketing", type: "youtube_sync", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
