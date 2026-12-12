@@ -1,0 +1,14 @@
+{
+  "name": "plank-to-paradise",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/logic.nodetest.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/fredoka": "5.3.1",
+    "esbuild": "0.25.10",
+    "phaser": "3.90.0"
+  }
+}

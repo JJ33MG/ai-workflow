@@ -68,5 +68,13 @@
         "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/65b53d298dd098c4.mp4"
       }
     ]
+  },
+  {
+    "slug": "plank-to-paradise",
+    "name": "Plank to Paradise",
+    "kind": "Overleven op zee: vlot bouwen, vissen, haai, storm (eerste 10-15 minuten)",
+    "status": "testing",
+    "added": "2026-12-12",
+    "note": "Proefversie: oceaan"
   }
 ]
