@@ -15,6 +15,9 @@ const SCOPES = [
   // 6 Dec: views and reach for the dashboard's statistics (read-only).
   "instagram_manage_insights",
   "read_insights",
+  // 12 Dec: a Page reached through a business portfolio only shows its Instagram account when the token also has
+  // ads_read (Meta's Page reference). Read-only; nothing is ever spent or changed in ads.
+  "ads_read",
 ];
 const CONNECTION_KEY = "meta.connection";
 const PENDING_KEY = "meta.oauth.pending";
