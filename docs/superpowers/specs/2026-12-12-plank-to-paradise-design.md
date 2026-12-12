@@ -1,5 +1,12 @@
 # Plank to Paradise — game design (Jarne, 12 Dec 2026)
 
+> **Change, 12 Dec evening (Jarne played the 2D slice):** "visually not at all what I imagined". New direction:
+> **first-person (POV) 3D in a blocky voxel style, like Minecraft** — not realistic, not super polished: you drift on
+> a raft, hook sticks and planks, build the raft block by block, sail to an uninhabited island, continue there and
+> later build a community. Everything below about story, death rule, progression, sandbox, milestones still applies;
+> "Look", "Technical/Controls" are replaced by the voxel section. Own textures, palette and characters (no Minecraft
+> textures, mobs, UI or names). The 2D slice stays as an archive; the next step is a short look spike in 3D voxel.
+
 ## Why
 Gravity Toss was rejected by CrazyGames: "the overall quality of the game does not yet meet the expectations of our
 platform" (their quality guidelines: high-quality consistent graphics and audio, in-gameplay onboarding, clear goals,
@@ -48,6 +55,15 @@ half (island life, castaways, partner, community), own characters. No names, art
 
 Later updates (not version 1): more castaways and the community (village, jobs, trading), more islands, boats,
 seasons, events.
+
+## Voxel direction (12 Dec evening)
+- First person, mouse look + WASD/ZQSD, pointer lock on click (with a clear "click to play"); touch: look-drag +
+  joystick on phones (secondary).
+- Blocky world: the raft is a grid of blocks you place/remove; the ocean is an animated block/low-poly water surface;
+  sky, sun, clouds, day–night; the island is a voxel island.
+- Our own 16x16 pixel textures generated in code from one palette (wood planks, rope, barrel, crate, sand, grass,
+  stone, palm leaves, water); a simple blocky character/hands with the hook visible in first person.
+- Engine: three.js from npm (pinned), bundled locally; performance target 60 fps desktop.
 
 ## After the version 1 ending (Claude's call)
 The save keeps going as an open sandbox: debris and fish keep coming, trees/rocks/berries regrow, the garden keeps
