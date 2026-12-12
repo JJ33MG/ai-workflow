@@ -42,6 +42,7 @@ import * as pinterest from "./integrations/pinterest.js";
 import { decide, decideAll } from "./lib/approvals.js";
 import { getCatalog, loadCatalog } from "./lib/catalogSetup.js";
 import { addCampaign } from "./lib/marketing.js";
+import { dailyCapCents, generateImages, spentTodayCents, startVideo, videoStatus, type ImageRequest, type VideoRequest } from "./lib/imagine.js";
 import { approvedVideos, dropVideo, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo, videosDir } from "./lib/videoPosts.js";
 import { platformPauses, retryFailedAfterReconnect, retryPlatform, setPlatformCap, setPlatformPause } from "./lib/socialVideo.js";
 import { AUTONOMY_ROWS, autonomy, setAutonomy } from "./lib/autonomy.js";
@@ -348,6 +349,32 @@ app.post("/api/videos/upload", requireAdmin, express.raw({ type: "video/mp4", li
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }
+});
+// AI pictures and short AI video shots (12 Dec): generated on the server with xAI's key, kept on our storage, capped per
+// day by the setting imagine.dailyCapCents (default 250 US cents). Video is a start plus a status call (it takes minutes).
+app.post("/api/imagine/image", requireAdmin, async (req, res) => {
+  try {
+    res.json(await generateImages(req.body as ImageRequest));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.post("/api/imagine/video", requireAdmin, async (req, res) => {
+  try {
+    res.json(await startVideo(req.body as VideoRequest));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.get("/api/imagine/video/:id", requireAdmin, async (req, res) => {
+  try {
+    res.json(await videoStatus(String(req.params.id)));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+app.get("/api/imagine/spend", requireAdmin, async (_req, res) => {
+  res.json({ spentTodayCents: await spentTodayCents(), capCents: await dailyCapCents(), currency: "USD" });
 });
 app.post("/api/videos/thumb", requireAdmin, express.raw({ type: ["image/jpeg", "image/png"], limit: "3mb" }), async (req, res) => {
   try {
