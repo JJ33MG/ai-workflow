@@ -1,13 +1,15 @@
-// Records a ~30 s chapter-1 clip frame by frame (?debug&manual: the page advances exactly 1/FPS per frame, so the
-// clip is smooth even on a software GPU), then muxes the ocean music under it.
-// Serve build/ first: python3 -m http.server 8766 --directory build. Usage: node tools/record.mjs [out.mp4]
+// Records a ~30 s clip frame by frame (?debug&manual: the page advances exactly 1/FPS per frame, so the clip is smooth
+// even on a software GPU), then muxes the ocean music under it.
+// Serve build/ first: python3 -m http.server 8766 --directory build.
+// Usage: node tools/record.mjs [out.mp4]   (chapter 1)   |   node tools/record.mjs ch2 [out.mp4]   (chapter 2)
 import { chromium } from "./pw.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
-const out = process.argv[2] ?? path.join(here, "../store/preview_ch1_1280x720.mp4");
+const CH2 = process.argv[2] === "ch2";
+const out = (CH2 ? process.argv[3] : process.argv[2]) ?? path.join(here, CH2 ? "../store/preview_ch2_1280x720.mp4" : "../store/preview_ch1_1280x720.mp4");
 const FPS = 24, DUR = 30;
 const dir = mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "p3d-rec-"));
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -19,7 +21,7 @@ await p.goto("http://localhost:8766/index.html?debug&manual");
 await p.waitForFunction(() => window.__p3d);
 
 // The director runs inside the page: scenes, each with a setup and a camera path; actions fire once at their time.
-await p.evaluate(() => {
+if (!CH2) await p.evaluate(() => {
   const a = window.__p3d;
   const ease = (x) => x * x * (3 - 2 * x);
   const lerp = (u, v, k) => u + (v - u) * Math.min(1, Math.max(0, k));
@@ -92,11 +94,80 @@ await p.evaluate(() => {
   };
 });
 
+// chapter 2: set sail, turn, rescue the dog from its door, the storm, sunset with the island's smoke, arrival
+if (CH2) await p.evaluate(() => {
+  const a = window.__p3d;
+  const ease = (x) => x * x * (3 - 2 * x);
+  const lerp = (u, v, k) => u + (v - u) * Math.min(1, Math.max(0, k));
+  const done = new Set();
+  const once = (id, fn) => { if (!done.has(id)) { done.add(id); fn(); } };
+  const far = () => { a.G.ch2.bank = { x: 1e4, z: 1e4, coco: [0, 0, 0, 0] }; a.G.ch2.wrecks = [{ kind: "A", x: 1e4, z: 1e4, looted: true }, { kind: "B", x: 1e4, z: 1e4, looted: true }]; };
+  const yawTo = (x, z) => Math.atan2(-(x - a.P.pos.x), -(z - a.P.pos.z));
+  window.__rec = (t) => {
+    // 0-6 s: at the tiller, the sail goes up and fills, the raft gathers speed
+    if (t < 6) {
+      once("s0", () => {
+        a.ch2Game(false); a.forceLock(true); a.clearDebris(); a.quiet(); a.hints(true);
+        a.addBlock(2, 0); a.addBlock(2, 1); a.addBlock(-2, 1); a.addObj("sail", 0, 0); a.addObj("rudder", 0, 2);
+        Object.assign(a.G.goals, { sail: true, rudder: true }); a.checkGoals();
+        Object.assign(a.G.flags, { steered: true }); far(); a.G.ch2.door = { x: 1e4, z: 1e4 }; a.G.ch2.pet.kind = "dog";
+        a.setFrame(0, 0, a.G.ch2.wind.yaw + 0.3); a.setPhase(2.12); a.rain(false); a.G.rain.next = 1e9;
+        a.shark.biteT = 999; a.sharkTo(-7, 6, "circle"); a.steer(true); a.quiet();
+      });
+      if (t > 0.6) once("up", () => { a.G.ch2.levelT = 1; a.audio(); });
+      a.look(lerp(0.05, -0.25, ease(t / 6)), lerp(0.25, 0.0, ease(t / 6)));
+      return;
+    }
+    // 6-11 s: a long turn to port: sun, horizon and wake swing round; looking back over the rudder at the wake
+    if (t < 11) {
+      once("s1", () => { a.quiet(); a.G.ch2.v = Math.max(a.G.ch2.v, 3.2); a.key("KeyA", true); });
+      const k = (t - 6) / 5;
+      a.look(lerp(-0.25, Math.PI * 0.82, ease(k)), lerp(0, -0.18, ease(k)));
+      if (t > 9.5) once("a-up", () => a.key("KeyA", false));
+      return;
+    }
+    // 11-16 s: a dog on a drifting door; sail close, F, it jumps aboard
+    if (t < 16) {
+      once("s2", () => {
+        a.key("KeyA", false); a.steer(false); a.quiet(); a.hints(true);
+        Object.assign(a.G.ch2.pet, { kind: "dog", state: "door" }); a.placeDoor(16, 0.8); const w = a.toWorldL(1.4, -10.5); a.ch2.door.x = w.x; a.ch2.door.z = w.z; a.G.ch2.v = 1.7; a.G.ch2.levelT = 0.5;
+        a.P.pos.set(0.6, 0.35, -1.2); a.select("hook");
+        const d = a.toLocalW(a.ch2.door.x, a.ch2.door.z); a.look(yawTo(d.x, d.z), -0.3);
+      });
+      const d = a.toLocalW(a.ch2.door.x, a.ch2.door.z);
+      if (a.pet().state === "door") a.look(yawTo(d.x, d.z), -0.3);
+      if (a.pet().state === "door" && Math.hypot(d.x - a.P.pos.x, d.z - a.P.pos.z) < 5.2) once("rescue", () => { a.G.ch2.v = 0.3; a.rescue(); });
+      if (a.pet().state === "raft") { const q = a.pet(); a.look(yawTo(q.x, q.z), -0.75); }
+      return;
+    }
+    // 16-21.5 s: the storm: dark sky, high waves, rain, lightning; the chest slides
+    if (t < 21.5) {
+      once("s3", () => { a.quiet(); a.hints(false); a.G.ch2.storm.phase = "on"; a.G.ch2.storm.k = 0.95; a.G.ch2.storm.t = 10; a.setPhase(2.5); a.P.pos.set(1.3, 0.35, 1.3); a.G.ch2.levelT = 1; a.G.ch2.v = 4; a.sharkTo(6, -4, "circle"); });
+      const k = (t - 16) / 5.5;
+      a.look(lerp(-Math.PI / 2 - 0.9, -Math.PI / 2 - 0.3, ease(k)), lerp(0.05, 0.12, k));
+      if (t > 17.2) once("bolt1", () => a.lightning(40, 34));
+      if (t > 19.6) once("slide", () => a.slide([1, 0]));
+      if (t > 20.4) once("bolt2", () => a.lightning(30, -12));
+      return;
+    }
+    // 21.5-25.5 s: evening calm; the dog by the fire, the island's smoke on the horizon
+    if (t < 25.5) {
+      once("s4", () => { a.quiet(); a.G.ch2.storm.phase = "done"; a.G.ch2.storm.k = 0; a.setPhase(2.64); a.rain(false); a.toIsland(430); a.setFrame(a.Fr.x, a.Fr.z, a.Fr.h + 0.25); a.steer(true); a.G.ch2.levelT = 1; a.G.ch2.v = 3.4; a.G.ch2.pet.x = -0.3; a.G.ch2.pet.z = -0.6; a.hints(false); });
+      const k = (t - 21.5) / 4;
+      a.look(lerp(0.3, -0.12, ease(k)), lerp(-0.42, 0.02, ease(k)));
+      return;
+    }
+    // 25.5-30 s: the beach: the raft runs onto the sand, chapter 2 complete
+    once("s5", () => { a.quiet(); a.steer(false); a.G.flags.night3 = true; a.setPhase(3.22); a.toIslandFront(30); a.G.ch2.levelT = 1; a.G.ch2.level = 1; a.G.ch2.v = 3.6; a.hints(false); a.P.pos.set(0, 0.35, -1.3); a.G.ch2.pet.x = 0.5; a.G.ch2.pet.z = -0.9; });
+    a.look(0.05, -0.08);
+  };
+});
+
 for (let f = 0; f < FPS * DUR; f++) {
   const t = f / FPS;
   await p.evaluate(([t, dt]) => { window.__rec(t); window.__p3d.advance(dt); }, [t, 1 / FPS]);
   await p.screenshot({ path: path.join(dir, `f${String(f).padStart(4, "0")}.png`) });
-  if (f % 48 === 0) console.log("frame", f, JSON.stringify(await p.evaluate(() => { const s = window.__p3d.state(); return { hook: s.hook, blocks: s.blocks, shark: s.shark, card: window.__p3d.card() }; })));
+  if (f % 48 === 0) console.log("frame", f, JSON.stringify(await p.evaluate(() => { const s = window.__p3d.state(); return { hook: s.hook, blocks: s.blocks, shark: s.shark, card: window.__p3d.card(), pet: window.__p3d.pet()?.state }; })));
 }
 await b.close();
 const music = path.join(here, "../assets/music_ocean.mp3");

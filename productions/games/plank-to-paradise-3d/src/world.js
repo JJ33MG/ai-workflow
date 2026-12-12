@@ -10,22 +10,41 @@ function rectDist(x, z) {
   const dz = Math.max(raftRect.minZ - z, 0, z - raftRect.maxZ);
   return Math.hypot(dx, dz);
 }
+// The raft is the frame of reference: (x, z) are raft-local. `frame` says where the raft is in the world (chapter 2
+// sails it). The wave pattern is a world pattern, so it streams past while the raft moves. amp: storm waves.
+export const frame = { x: 0, z: 0, c: 1, s: 0, h: 0, amp: 1 };
+export function setFrame(x, z, h) { frame.x = x; frame.z = z; frame.h = h; frame.c = Math.cos(h); frame.s = Math.sin(h); }
+export const toWorld = (lx, lz, out = {}) => { out.x = frame.x + frame.c * lx + frame.s * lz; out.z = frame.z - frame.s * lx + frame.c * lz; return out; };
+export const toLocal = (wx, wz, out = {}) => { const dx = wx - frame.x, dz = wz - frame.z; out.x = frame.c * dx - frame.s * dz; out.z = frame.s * dx + frame.c * dz; return out; };
 export function waveH(x, z, t) {
-  const h = 0.13 * Math.sin(0.33 * x + 0.85 * t) + 0.09 * Math.sin(0.47 * z - 1.05 * t + 1.3)
-    + 0.05 * Math.sin(0.83 * (x + z) + 1.6 * t) + 0.03 * Math.sin(1.6 * x - 1.25 * z + 2.2 * t);
+  const wx = frame.x + frame.c * x + frame.s * z, wz = frame.z - frame.s * x + frame.c * z;
+  const h = 0.13 * Math.sin(0.33 * wx + 0.85 * t) + 0.09 * Math.sin(0.47 * wz - 1.05 * t + 1.3)
+    + 0.05 * Math.sin(0.83 * (wx + wz) + 1.6 * t) + 0.03 * Math.sin(1.6 * wx - 1.25 * wz + 2.2 * t);
   const d = rectDist(x, z);
   const damp = 0.35 + 0.65 * Math.min(1, Math.max(0, d / 3));
-  return h * damp;
+  return h * damp * frame.amp;
 }
 const WAVE_GLSL = /* glsl */`
-uniform float uTime; uniform vec4 uRaft;
+uniform float uTime, uAmp; uniform vec4 uRaft, uFrame;
+vec2 toW(vec2 l){ return vec2(uFrame.x + uFrame.z*l.x + uFrame.w*l.y, uFrame.y - uFrame.w*l.x + uFrame.z*l.y); }
 float rectDist(vec2 p){ vec2 d = max(max(uRaft.xy - p, vec2(0.0)), p - uRaft.zw); return length(d); }
 float waveH(vec2 p){
-  float t = uTime;
-  float h = 0.13*sin(0.33*p.x + 0.85*t) + 0.09*sin(0.47*p.y - 1.05*t + 1.3)
-    + 0.05*sin(0.83*(p.x+p.y) + 1.6*t) + 0.03*sin(1.6*p.x - 1.25*p.y + 2.2*t);
+  float t = uTime; vec2 w = toW(p);
+  float h = 0.13*sin(0.33*w.x + 0.85*t) + 0.09*sin(0.47*w.y - 1.05*t + 1.3)
+    + 0.05*sin(0.83*(w.x+w.y) + 1.6*t) + 0.03*sin(1.6*w.x - 1.25*w.y + 2.2*t);
   float damp = 0.35 + 0.65*clamp(rectDist(p)/3.0, 0.0, 1.0);
-  return h*damp;
+  return h*damp*uAmp;
+}
+uniform sampler2D uBed; uniform vec2 uIsleC, uIsleRot; uniform float uIsleSize; uniform vec4 uBank;
+float seabed(vec2 l){ // height of the stepped sand floor around the island and the sandbank (-20 = open sea)
+  vec2 p = toW(l), d = p - uIsleC;
+  vec2 il = vec2(uIsleRot.x*d.x - uIsleRot.y*d.y, uIsleRot.y*d.x + uIsleRot.x*d.y);
+  vec2 uv = (il + 0.5*uIsleSize + 0.5) / uIsleSize;
+  float b = -20.0;
+  if (uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0) b = texture2D(uBed, uv).r * 25.5 - 10.0;
+  vec2 q = (p - uBank.xy) / uBank.zw; float e = length(q);
+  if (e < 3.0) b = max(b, floor((0.6 - (e - 1.0) * 2.2) * 2.0) / 2.0 - 0.5);
+  return b;
 }`;
 
 // ---- shared look (time of day) ----
@@ -44,6 +63,8 @@ const PRESETS = {
     glow: 1.0, light: 1.7, hemiSky: 0xf2b08a, hemiGround: 0x3a5a80, hemi: 0.75, night: 0 },
   night: { zenith: 0x0a1430, horizon: 0x24375f, sun: 0xa8bdf0, deep: 0x08203b, shallow: 0x1d4a6b,
     glow: 0.12, light: 0.75, hemiSky: 0x5a70b0, hemiGround: 0x13324a, hemi: 0.7, night: 1 },
+  storm: { zenith: 0x10151c, horizon: 0x2a333c, sun: 0xa8b4bc, deep: 0x0d2030, shallow: 0x22404e,
+    glow: 0, light: 0.6, hemiSky: 0x56626e, hemiGround: 0x16303c, hemi: 0.7, night: 0 },
   rain: { zenith: 0x5d6f80, horizon: 0x9aa8b2, sun: 0xdfe6ea, deep: 0x214a63, shallow: 0x3f7f8f,
     glow: 0, light: 1.1, hemiSky: 0xb8c4cc, hemiGround: 0x3a6a78, hemi: 1.0, night: 0 },
 };
@@ -59,7 +80,7 @@ function arc(k, peakDeg, out) { // k 0..1 across the sky from east (+x) over the
   const az = THREE.MathUtils.degToRad(100 + 160 * k);
   return out.set(Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az)).normalize();
 }
-export function setDayPhase(p, rain = 0) {
+export function setDayPhase(p, rain = 0, storm = 0) {
   p = ((p % 1) + 1) % 1;
   let i = 0;
   while (i < KEYS.length - 2 && p >= KEYS[i + 1][0]) i++;
@@ -80,6 +101,14 @@ export function setDayPhase(p, rain = 0) {
   look.sunDir.copy(p < SUN_UP ? look.sunPos : look.moonPos);
   if (look.sunDir.y < 0.12) look.sunDir.y = 0.12, look.sunDir.normalize();
   look.fogNear = 70 - 40 * rain; look.fogFar = 520 - 330 * rain - 120 * look.night;
+  if (storm > 0) { // the storm: dark slate sky, heavy fog, little light
+    const S = PRESETS.storm, k = storm * (1 - 0.5 * look.night);
+    for (const key of COLS) look[key].lerp(_c.setHex(S[key]), k * 0.92);
+    look.light *= 1 - 0.68 * storm; look.hemi *= 1 - 0.42 * storm; look.glow = 0;
+    look.fogNear = Math.max(6, look.fogNear - 30 * storm); look.fogFar = Math.max(110, look.fogFar - (look.fogFar - 120) * storm);
+    look.moonUp *= 1 - storm; look.sunUp *= 1 - storm;
+  }
+  look.storm = storm;
 }
 // old entry point (0 = day, 1 = sunset), kept for the debug tools
 export function setTimeOfDay(k) { setDayPhase(0.3 + k * 0.35); }
@@ -99,23 +128,18 @@ export function makeOcean() {
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
   const uniforms = {
-    uTime: { value: 0 }, uRaft: { value: new THREE.Vector4() }, uDeep: { value: look.deep }, uShallow: { value: look.shallow },
+    uTime: { value: 0 }, uRaft: { value: new THREE.Vector4() }, uFrame: { value: new THREE.Vector4(0, 0, 1, 0) }, uAmp: { value: 1 }, uDeep: { value: look.deep }, uShallow: { value: look.shallow },
     uHorizon: { value: look.horizon }, uZenith: { value: look.zenith }, uSun: { value: look.sun }, uSunDir: { value: look.sunDir },
     uFogNear: { value: 70 }, uFogFar: { value: 520 }, uFogColor: { value: new THREE.Color() }, uFoam: { value: tex("foam") },
     uUnder: { value: 0 }, uLight: { value: 1 }, uBed: { value: bedTexture }, uSand: { value: tex("sand") },
-    uIsleMin: { value: new THREE.Vector2(ISLAND.x - ISLE_HALF - 0.5, ISLAND.z - ISLE_HALF - 0.5) }, uIsleSize: { value: ISLE_HALF * 2 },
+    uIsleC: { value: new THREE.Vector2(ISLAND.x, ISLAND.z) }, uIsleRot: { value: new THREE.Vector2(1, 0) }, uIsleSize: { value: ISLE_HALF * 2 },
+    uBank: { value: new THREE.Vector4(1e5, 1e5, 4, 3) },
     uLagoon: { value: new THREE.Color(0x52e0d2) },
   };
   const m = new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide, extensions: {},
     vertexShader: /* glsl */`${WAVE_GLSL}
       varying vec3 vW;
-uniform sampler2D uBed; uniform vec2 uIsleMin; uniform float uIsleSize;
-float seabed(vec2 p){ // height of the stepped sand floor around the island (-20 = open sea)
-  vec2 uv = (p - uIsleMin) / uIsleSize;
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return -20.0;
-  return texture2D(uBed, uv).r * 25.5 - 10.0;
-}
       void main(){
         vec3 p = position; p.y = waveH(p.xz);
         float bedV = seabed(p.xz);
@@ -127,12 +151,6 @@ float seabed(vec2 p){ // height of the stepped sand floor around the island (-20
       uniform vec3 uDeep, uShallow, uHorizon, uZenith, uSun, uSunDir, uFogColor, uLagoon;
       uniform float uFogNear, uFogFar, uUnder, uLight; uniform sampler2D uFoam, uSand;
       varying vec3 vW;
-uniform sampler2D uBed; uniform vec2 uIsleMin; uniform float uIsleSize;
-float seabed(vec2 p){ // height of the stepped sand floor around the island (-20 = open sea)
-  vec2 uv = (p - uIsleMin) / uIsleSize;
-  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return -20.0;
-  return texture2D(uBed, uv).r * 25.5 - 10.0;
-}
       void main(){
         vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
         if (N.y < 0.0) N = -N;
@@ -145,7 +163,7 @@ float seabed(vec2 p){ // height of the stepped sand floor around the island (-20
         float bed = seabed(vW.xz), depth = h - bed;
         float shallowK = 1.0 - smoothstep(1.5, 6.0, depth);
         if (bed > -19.0) {
-          vec3 sandC = texture2D(uSand, vW.xz).rgb * vec3(0.86, 1.0, 0.98);
+          vec3 sandC = texture2D(uSand, toW(vW.xz)).rgb * vec3(0.86, 1.0, 0.98);
           vec3 lag = mix(sandC, uLagoon * (0.75 + 0.25 * uLight), smoothstep(0.1, 2.6, depth));
           col = mix(col, lag * (0.55 + 0.45 * uLight), shallowK);
         }
@@ -161,19 +179,20 @@ float seabed(vec2 p){ // height of the stepped sand floor around the island (-20
         float spec = pow(max(dot(N, Hh), 0.0), 220.0);
         col += uSun * spec * 2.2;
         // crisp pixel foam: crests + a ring around the raft, sampled from a 16x16 texture in world space
-        float f = texture2D(uFoam, vW.xz * 0.5).r;
+        vec2 wq = toW(vW.xz);
+        float f = texture2D(uFoam, wq * 0.5).r;
         float raftD = rectDist(vW.xz);
-        float foamAmt = smoothstep(0.17, 0.25, h) * 0.32 + (1.0 - smoothstep(0.0, 0.9, raftD)) * 0.95;
+        float foamAmt = smoothstep(0.17 * uAmp, 0.25 * uAmp, h) * (0.32 + 0.2 * (uAmp - 1.0)) + (1.0 - smoothstep(0.0, 0.9, raftD)) * 0.95;
         float foam = step(1.0 - foamAmt, f) * (1.0 - smoothstep(25.0, 60.0, dist));
         col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.8);
         // surf line where the water meets the beach (visible from far away)
         if (bed > -19.0) {
           float surf = 1.0 - smoothstep(0.15, 0.9 + 0.25 * sin(uTime * 1.3 + vW.x * 0.4), depth);
-          float sf = texture2D(uFoam, vW.xz * 0.5 + vec2(uTime * 0.05, 0.0)).r;
+          float sf = texture2D(uFoam, wq * 0.5 + vec2(uTime * 0.05, 0.0)).r;
           col = mix(col, vec3(0.96, 0.99, 1.0), clamp(surf * 0.55 + step(1.0 - surf, sf) * surf, 0.0, 0.9));
         }
         // tiny sparkle pixels
-        vec2 cell = floor(vW.xz * 4.0);
+        vec2 cell = floor(wq * 4.0);
         float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
         float sp = step(0.9975, r) * step(0.5, sin(uTime * 2.0 + r * 60.0)) * (1.0 - smoothstep(15.0, 40.0, dist));
         col += sp * 0.5 * uSun;
@@ -274,7 +293,7 @@ export function makeMoon() {
 }
 
 // Rain: thin falling streaks in a box that follows the camera.
-export function makeRain(n = 700) {
+export function makeRain(n = 1400) { // k 0..1 = a shower (half the drops), 1..2 = the storm (all, slanted)
   const geo = new THREE.BoxGeometry(0.025, 0.7, 0.025);
   const m = new THREE.MeshBasicMaterial({ color: 0xd8e8f4, transparent: true, opacity: 0.0, depthWrite: false });
   const mesh = new THREE.InstancedMesh(geo, m, n);
@@ -282,16 +301,19 @@ export function makeRain(n = 700) {
   const drops = [];
   for (let i = 0; i < n; i++) drops.push({ x: (Math.random() - 0.5) * 36, y: Math.random() * 16, z: (Math.random() - 0.5) * 36, v: 15 + Math.random() * 5 });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0.08)), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3();
+  const Qs = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, 0, 0.35));
   mesh.userData.update = (dt, cam, k) => {
     mesh.visible = k > 0.02;
-    m.opacity = 0.55 * k;
+    m.opacity = 0.55 * Math.min(1, k) + 0.1 * Math.max(0, k - 1);
     if (!mesh.visible) return;
-    const shown = Math.floor(n * k);
+    const shown = Math.floor(n * (0.5 * Math.min(1, k) + 0.5 * Math.max(0, Math.min(1, k - 1))));
+    const storm = k > 1.2, q = storm ? Qs : Q;
     for (let i = 0; i < n; i++) {
       const d = drops[i];
-      d.y -= d.v * dt; d.x += 1.2 * dt;
+      d.y -= d.v * dt * (storm ? 1.3 : 1); d.x += (storm ? 7 : 1.2) * dt; d.z += (storm ? 5 : 0) * dt;
+      if (d.x > 18) d.x -= 36; if (d.z > 18) d.z -= 36;
       if (d.y < -1) { d.y += 16; d.x = (Math.random() - 0.5) * 36; d.z = (Math.random() - 0.5) * 36; }
-      M.compose(V.set(cam.x + d.x, cam.y - 4 + d.y, cam.z + d.z), Q, S.setScalar(i < shown ? 1 : 0));
+      M.compose(V.set(cam.x + d.x, cam.y - 4 + d.y, cam.z + d.z), q, S.setScalar(i < shown ? 1 : 0));
       mesh.setMatrixAt(i, M);
     }
     mesh.instanceMatrix.needsUpdate = true;

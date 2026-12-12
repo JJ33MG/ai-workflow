@@ -222,6 +222,17 @@ export const CANVAS = {
       px(x, y, c);
     }
   }),
+  // sail canvas: warm cream panels with a seam down one edge and stitched bands across
+  sailcloth: draw(153, (px, r) => {
+    const C = PAL.cloth;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = r();
+      let c = n < 0.12 ? C[1] : C[0];
+      if (x === 0) c = C[2];
+      if (y === 5 || y === 11) c = (x % 2) ? C[1] : C[2];
+      px(x, y, c);
+    }
+  }),
   rock: draw(157, (px, r) => {
     const S = PAL.stone;
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
@@ -346,6 +357,35 @@ export const CANVAS = {
       if (r() < 0.04) c = "#c4cacc";
       px(x, y, c);
     }
+  }),
+  // a painted house door (teal paint, raised panels, worn edges): the pet drifts on it
+  door: draw(239, (px, r) => {
+    const P = ["#5fb8b0", "#4aa39b", "#3a8780", "#2b6a64"];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = r() < 0.25 ? P[1] : P[0];
+      const inPanel = x >= 3 && x <= 12 && ((y >= 2 && y <= 6) || (y >= 9 && y <= 13));
+      if (inPanel && (x === 3 || y === 2 || y === 9)) c = P[3];
+      else if (inPanel && (x === 12 || y === 6 || y === 13)) c = "#8fd6cf";
+      else if (inPanel) c = r() < 0.2 ? P[1] : P[2];
+      if (r() < 0.07) c = PAL.wood[2]; // paint worn off
+      if (x === 0 || x === 15 || y === 0 || y === 15) c = P[3];
+      px(x, y, c);
+    }
+  }),
+  furDog: draw(241, (px, r) => {
+    const F = ["#e9b56a", "#d89c4e", "#c4853c", "#a86d2e"];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const n = r(); px(x, y, n < 0.15 ? F[2] : n < 0.5 ? F[1] : n < 0.95 ? F[0] : F[3]); }
+  }),
+  furCat: draw(243, (px, r) => {
+    const F = ["#f0a050", "#e08a3a", "#c8702a", "#a4561c"];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let c = r() < 0.3 ? F[1] : F[0];
+      if ((y + Math.floor(x / 5)) % 5 === 0) c = r() < 0.5 ? F[2] : F[3]; // tabby stripes
+      px(x, y, c);
+    }
+  }),
+  furCream: draw(247, (px, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, r() < 0.2 ? "#efe2c8" : "#fbf2de");
   }),
   // cracks on a bitten raft block (transparent background); three stages share one canvas row each
   crack: draw(233, (px, r, g) => {

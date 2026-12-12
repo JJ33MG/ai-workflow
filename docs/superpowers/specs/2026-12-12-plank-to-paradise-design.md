@@ -98,7 +98,14 @@ comfortable (Q/E, AZERTY A/E, switch hotbar slots; nothing needs a mouse wheel).
     diary and radio lines tell the story.
   - At the end of day 2 a floating crate with sail cloth and a map fragment arrives, then "Chapter 1 complete" with a
     teaser for chapter 2 (sailing, and a dog or a cat on a floating door).
-- **Chapter 2 (next):** the sail lets the raft steer; follow the map toward the island (island.js is kept for it).
+- **Chapter 2 — Sailing (approved by Jarne on 12 Dec, built the same day; plan:
+  `docs/superpowers/plans/2026-12-12-plank-to-paradise-ch2.md`):** the current dies down; craft a sail (sail cloth,
+  rope, planks) and a rudder and place them; steer at the tiller (F, A/D, W/S sail) with a wind arrow, a compass and
+  the map fragment (M). On the 1–2 day trip: floating wreckage (nails, a fishing rod), a sandbank with a palm and
+  coconuts (safe from the shark), a dog or a cat (the player picks) on a drifting door that becomes a companion (follows,
+  sits by the fire, barks before the shark comes, can be petted and fed, never dies), and one storm (high waves, rain,
+  lightning, loose things slide off unless nailed down). The island shows first as the camp's smoke and a silhouette;
+  the chapter ends when the raft touches its beach. The first shark bite while swimming is now a half-damage warning.
 - Save in localStorage with "New game" / "Continue". Dutch and English, picked from the browser language, with a
   toggle in the settings panel (CrazyGames is mostly English).
 

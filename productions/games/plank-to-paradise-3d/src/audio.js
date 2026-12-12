@@ -1,5 +1,5 @@
 // Soft synthesized effects (filtered noise, no pure beeps) + the calm Mixkit ocean track + a gentle wave bed.
-let ctx = null, master = null, noiseBuf = null, music = null, rainGain = null, musicVol = 0.32;
+let ctx = null, master = null, noiseBuf = null, music = null, rainGain = null, windGain = null, windBp = null, musicVol = 0.32;
 
 export function startAudio() {
   if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
@@ -15,6 +15,7 @@ export function startAudio() {
   for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.6 + b * 2.5; }
   waveBed();
   rainBed();
+  windBed();
   music = new Audio("audio/music_ocean.mp3");
   music.loop = true;
   music.volume = musicVol;
@@ -53,6 +54,20 @@ function rainBed() {
   s.connect(hp).connect(lp).connect(rainGain).connect(master);
   s.start();
 }
+// Wind: a soft band of noise that rises with the wind strength (sailing, the storm).
+function windBed() {
+  const s = ctx.createBufferSource();
+  s.buffer = noiseBuf; s.loop = true;
+  windBp = ctx.createBiquadFilter(); windBp.type = "bandpass"; windBp.frequency.value = 500; windBp.Q.value = 0.7;
+  windGain = ctx.createGain(); windGain.gain.value = 0;
+  s.connect(windBp).connect(windGain).connect(master);
+  s.start();
+}
+export function setWind(k) {
+  if (!windGain) return;
+  windGain.gain.setTargetAtTime(0.045 * k, ctx.currentTime, 0.5);
+  windBp.frequency.setTargetAtTime(380 + 420 * Math.min(2, k), ctx.currentTime, 0.6);
+}
 export function setRain(k) { if (rainGain) rainGain.gain.setTargetAtTime(0.07 * k, ctx.currentTime, 0.4); }
 export function setMusic(k) { musicVol = 0.32 * k; if (music) music.volume = musicVol; }
 export const audioReady = () => !!ctx;
@@ -79,7 +94,63 @@ function env(g, t, a, peak, dec) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
 }
 
+function glide(t, f0, f1, f2, dur, peak, type = "triangle", cut = 1800) { // a pitch curve through a lowpass (animal voices)
+  const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = cut; lp.Q.value = 2;
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + dur * 0.35); o.frequency.linearRampToValueAtTime(f2, t + dur);
+  env(g, t, 0.03, peak, dur);
+  o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t + dur + 0.1);
+}
 export const sfx = {
+  bark(n = 2) { // a small dog: short "wuf" bursts (pitched saw through a lowpass + a puff of noise)
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < n; i++) {
+      const tt = t + i * 0.26 + Math.random() * 0.04;
+      glide(tt, 420, 560, 300, 0.13, 0.16, "sawtooth", 1300);
+      const b = burst(tt, 0.1, 0.08, "bandpass", 900, 1.5); b.frequency.setValueAtTime(700, tt);
+    }
+  },
+  meow() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    glide(t, 520, 820, 480, 0.55, 0.09, "triangle", 2400);
+    glide(t, 1040, 1640, 960, 0.55, 0.025, "sine", 3000);
+  },
+  hiss() { if (!ctx) return; burst(ctx.currentTime, 0.5, 0.08, "highpass", 3000, 0.7); },
+  whine() { if (!ctx) return; glide(ctx.currentTime, 700, 900, 560, 0.6, 0.05, "sine", 1600); },
+  purr() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 6; i++) burst(t + i * 0.09, 0.07, 0.05, "lowpass", 160, 1);
+  },
+  happy(cat) { if (!ctx) return; if (cat) this.purr(); else { const t = ctx.currentTime; glide(t, 600, 900, 820, 0.2, 0.08, "triangle", 2000); glide(t + 0.22, 650, 950, 880, 0.2, 0.07, "triangle", 2000); } },
+  thunder(dist = 1) { // a crack and a long rolling rumble
+    if (!ctx) return;
+    const t = ctx.currentTime + dist * 0.3;
+    if (dist < 0.6) burst(t, 0.25, 0.25, "bandpass", 1200, 0.8);
+    burst(t + 0.05, 2.6, 0.32, "lowpass", 160);
+    burst(t + 0.4, 1.8, 0.18, "lowpass", 90);
+  },
+  flap() { // the sail fills or is let down
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 3; i++) burst(t + i * 0.07, 0.08, 0.12, "bandpass", 500 + i * 120, 1.2);
+  },
+  creak() { // wood and rope under load (the rudder)
+    if (!ctx) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), bp = ctx.createBiquadFilter();
+    bp.type = "bandpass"; bp.frequency.value = 900; bp.Q.value = 6;
+    o.type = "sawtooth"; o.frequency.setValueAtTime(70, t); o.frequency.linearRampToValueAtTime(95, t + 0.35);
+    env(g, t, 0.05, 0.06, 0.35); o.connect(bp).connect(g).connect(master); o.start(t); o.stop(t + 0.5);
+  },
+  scrape() { if (!ctx) return; const f = burst(ctx.currentTime, 0.5, 0.12, "bandpass", 700, 2); f.frequency.linearRampToValueAtTime(300, ctx.currentTime + 0.5); },
+  bump() { // the raft runs onto sand
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    burst(t, 0.4, 0.25, "lowpass", 300);
+    this.knock();
+  },
   whoosh(power = 1) {
     if (!ctx) return;
     const t = ctx.currentTime, s = noise(0.45);

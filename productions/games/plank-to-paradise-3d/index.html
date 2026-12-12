@@ -158,6 +158,43 @@
   #btnNew.primary{background:#ffd37a;color:#3b2a12;box-shadow:0 4px 0 #b9834a}
   #overlay ul{list-style:none;padding:0;margin:22px 0 0;font:600 13px/2 system-ui;opacity:.9;text-shadow:0 1px 2px rgba(0,0,0,.5)}
   #loading{position:fixed;inset:0;z-index:11;display:grid;place-items:center;background:#2a8cab;font:700 20px system-ui}
+  /* chapter 2: compass, wind, map, pet */
+  #compass,#windbox{display:none}
+  body.ch2 #compass{display:block}
+  body.ch2 #windbox{display:flex}
+  body.ch2 #radio{top:66px}
+  #compass{left:50%;top:12px;width:min(380px,56vw);height:38px;margin-left:calc(min(380px,56vw) / -2);overflow:hidden;border-radius:9px;background:rgba(18,32,40,.42);backdrop-filter:blur(3px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  #compass:after{content:"";position:absolute;left:50%;top:0;width:2px;height:9px;margin-left:-1px;background:#ffd37a}
+  #compass .strip span{position:absolute;left:0;top:0;width:0;height:100%;display:flex;align-items:center;justify-content:center;transition:opacity .15s}
+  #compass .card{font:900 16px/1 system-ui;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+  #compass .tick:before{content:"";display:block;width:2px;height:8px;background:rgba(255,255,255,.5);margin-top:14px}
+  #compass .tick.big:before{height:12px;margin-top:12px}
+  #compass .isle img{width:22px;height:22px;image-rendering:pixelated;margin-top:2px;filter:drop-shadow(0 0 3px rgba(255,211,122,.9))}
+  #compass .card{white-space:nowrap}
+  #windbox{right:16px;top:92px;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:9px;background:rgba(18,32,40,.42);backdrop-filter:blur(3px);font:700 12px/1.2 system-ui}
+  #windbox .dial{position:relative;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+  #windbox .arrow{position:absolute;inset:0;display:block}
+  #windbox .arrow:before{content:"";position:absolute;left:50%;top:5px;margin-left:-6px;border:6px solid transparent;border-bottom:9px solid #bff3ea;border-top:0}
+  #windbox .arrow:after{content:"";position:absolute;left:50%;top:13px;width:3px;height:14px;margin-left:-1.5px;background:#bff3ea}
+  #windbox .meter{display:block;width:70px;height:5px;margin-top:4px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden}
+  #windbox .fill{display:block;height:100%;background:#bff3ea}
+  #windbox.sailing{box-shadow:0 0 0 2px rgba(191,243,234,.5)}
+  #mapbox{left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);opacity:0;transition:opacity .2s,transform .2s;z-index:6;filter:drop-shadow(0 12px 30px rgba(0,0,0,.45))}
+  #mapbox.open{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #mapbox canvas{display:block;width:min(620px,92vw);height:auto}
+  #mapbox .foot{text-align:center;font:700 13px/1.6 system-ui;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  #bar_pet img{width:20px;height:20px}
+  #bar_pet i{background:linear-gradient(#ffb0c0,#e0607a)}
+  #card.choice .inner{width:min(480px,92vw)}
+  #card .choices{display:flex;gap:12px;justify-content:center;margin:8px 0 6px}
+  #card .pick{display:flex;flex-direction:column;align-items:center;gap:6px;width:150px;padding:14px 10px 10px;border-radius:12px;border:3px solid rgba(122,79,41,.25);background:rgba(122,79,41,.1);cursor:pointer;font:inherit;color:#3b2a12}
+  #card .pick img{width:72px;height:72px;image-rendering:pixelated}
+  #card .pick b{font:900 18px/1 system-ui}
+  #card .pick kbd{background:#3b2a12;color:#ffd37a;box-shadow:none}
+  #card .pick.sel{border-color:#d9822b;background:#ffe3a0;box-shadow:0 4px 0 #b9834a}
+  #card .foot{margin:10px 0 0;font:600 12px/1.6 system-ui;opacity:.75}
+  #card .foot kbd{background:rgba(59,42,18,.15);color:#3b2a12;box-shadow:none}
+  #intro p.title{font:900 normal clamp(26px,4.5vw,44px)/1.1 system-ui;color:#ffd37a;letter-spacing:.02em}
   @media (max-width:760px){.slot{width:44px;height:44px}.slot img{width:28px;height:28px}#keys{display:none}#bag{display:none}#stats .track{width:80px}#radio{max-width:90vw;top:70px}}
 </style>
 </head>
@@ -173,11 +210,15 @@
 <div class="hud" id="goalbox"><b id="goalhead"></b><ul id="goal"></ul><div id="tip"></div></div>
 <div class="hud" id="radio"></div>
 <div class="hud" id="day"></div>
+<div class="hud" id="compass"><div class="strip"></div></div>
+<div class="hud" id="windbox"><div class="dial"><b class="arrow"></b></div><div><span class="lbl"></span><span class="meter"><i class="fill"></i></span></div></div>
+<div class="hud" id="mapbox"><canvas id="mapc" width="640" height="460"></canvas><div class="foot"></div></div>
 <div class="hud" id="keys" data-t="keysHud"></div>
 <div class="hud" id="stats">
   <div class="bar" id="bar_hp"><img id="ic_hp" alt=""><span class="track"><i></i></span></div>
   <div class="bar" id="bar_food"><img id="ic_food" alt=""><span class="track"><i></i></span></div>
   <div class="bar" id="bar_water"><img id="ic_water" alt=""><span class="track"><i></i></span></div>
+  <div class="bar" id="bar_pet" style="display:none"><img alt=""><span class="track"><i></i></span></div>
 </div>
 <button id="gear" title="Settings (P)" aria-label="Settings">⚙</button>
 <div id="settings">

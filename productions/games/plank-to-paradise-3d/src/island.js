@@ -269,3 +269,6 @@ export function makeIsland() {
   g.position.copy(ISLAND);
   return g;
 }
+
+// Is there island land (a sand, grass or rock column) at this island-local spot? Used for the raft touching the beach.
+export const islandLandAt = (lx, lz) => Math.abs(lx) < ISLE_HALF && Math.abs(lz) < ISLE_HALF && elev(Math.round(lx), Math.round(lz)) > 0;

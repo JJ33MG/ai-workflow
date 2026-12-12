@@ -1,4 +1,4 @@
-// Headless checks for chapter 1, with real mouse and keyboard events where it matters (?debug, pointer lock faked).
+// Headless checks for chapters 1 and 2, with real mouse and keyboard events where it matters (?debug, pointer lock faked).
 // Serve build/ first: python3 -m http.server 8766 --directory build. Usage: node tools/test.mjs
 import { chromium } from "./pw.mjs";
 
@@ -337,7 +337,7 @@ await fresh();
   // look where the island used to be and check the horizon for sand or grass colours
   await ev(() => { const a = window.__p3d; a.clearDebris(); a.P.pos.set(0, 0.35, 0); a.look(Math.atan2(31, 71), 0.02); });
   await adv(0.2);
-  const buf = await p.screenshot({ clip: { x: 0, y: 300, width: 1280, height: 120 } });
+  const buf = await p.screenshot({ clip: { x: 380, y: 300, width: 520, height: 120 } }); // where the island used to stand (the plane's tail floats off to the side)
   const land = await ev(async (b64) => {
     const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
     const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
@@ -373,6 +373,7 @@ await fresh();
 }
 
 // ---------- 13 language ----------
+await fresh(); await ev(() => { const a = window.__p3d; a.G.flags.radio = true; a.checkGoals(); }); // (Enter on the chapter-1 card starts chapter 2; these checks use a chapter-1 game)
 {
   await ev(() => window.__p3d.switchLang("nl"));
   const nl = await ev(() => ({ g: document.querySelector("#goal li")?.textContent, set: document.querySelector("[data-t=settings]").textContent }));
@@ -398,6 +399,307 @@ await fresh();
   check(Math.abs(yaw1 + 100 * 0.0014 * 0.5) < 1e-6, "mouse turns by sensitivity × pixels", yaw1);
   await ev(() => { const a = window.__p3d; a.settings.invertY = true; a.look(0, 0); a.mouseMove(0, 50); a.advance(0.05); a.settings.invertY = false; a.settings.smooth = true; });
   check((await ev(() => window.__p3d.P.pitch)) > 0, "invert Y: moving the mouse down looks up");
+}
+
+// ======================= chapter 2: sailing =======================
+const ch2 = async () => {
+  await ev(() => { const a = window.__p3d; a.ch2Game(false); a.forceLock(true); a.clearDebris(); a.quiet(); a.G.rain.next = 1e9; a.shark.biteT = 1e9; a.sharkTo(-30, 30, "circle"); });
+  await adv(0.1);
+};
+const rig = async () => { await ev(() => { const a = window.__p3d; a.addObj("sail", 0, 1); a.addObj("rudder", 0, 2); a.G.goals.sail = a.G.goals.rudder = true; a.G.flags.steered = true; }); };
+
+// ---------- 15 the chapter-1 card leads into chapter 2 ----------
+await fresh();
+{
+  await ev(() => { const a = window.__p3d; a.G.flags.radio = true; for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) if (x || z) a.addBlock(x, z); Object.assign(a.G.goals, { spear: true, scared: true, cooked: true, survive: true }); a.completeChapter(); });
+  check(/On to chapter 2/.test(await ev(() => document.getElementById("cardGo").textContent)), "the chapter-1 card offers chapter 2");
+  await p.keyboard.press("Enter"); await adv(0.1);
+  check(await ev(() => document.getElementById("intro").classList.contains("show") && /Chapter 2/.test(document.getElementById("intro").textContent)), "a short chapter-2 title card plays");
+  await ev(() => window.__p3d.endIntro()); await adv(0.1);
+  const s = await st();
+  check(s.chapter === 2 && s.inv.cloth === 1, "chapter 2 starts with the sail cloth", { chapter: s.chapter, cloth: s.inv.cloth });
+  const goals = await ev(() => [...document.querySelectorAll("#goal li")].map((l) => l.textContent));
+  check(goals.length === 5 && /sail/.test(goals[0]) && /rudder/.test(goals[1]) && /Rescue/.test(goals[2]) && /storm/.test(goals[3]) && /island/.test(goals[4]), "goal list: sail, rudder, rescue the animal, storm, island", goals);
+  check(s.day === 3 && s.phase < 0.2, "the night has passed: morning of day 3", { day: s.day, phase: +s.phase.toFixed(2) });
+  const msgs = await ev(() => [window.__p3d.msg(), ...window.__p3d.msgs()]);
+  check(msgs.includes("dCh2Start") || msgs.includes("rCh2") || msgs.includes("dMapLook"), "diary and radio tell the chapter-2 story", msgs);
+  check((await ev(() => window.__p3d.isleMap()))[0] < -1000, "the island exists out west (its lagoon is in the sea now)");
+  check(/sail/i.test(await ev(() => window.__p3d.hint().tip)), "the tip line points at the sail", await ev(() => window.__p3d.hint().tip));
+}
+
+// ---------- 16 crafting and placing the sail and the rudder ----------
+await ch2();
+{
+  await p.keyboard.press("KeyC"); await adv(0.05);
+  check((await ev(() => document.querySelectorAll("#panel .row").length)) === 9, "the craft menu has the sail and the rudder in chapter 2");
+  await p.keyboard.press("Digit8"); await adv(0.05);
+  await p.keyboard.press("Digit9"); await adv(0.05);
+  let s = await st();
+  check(s.inv.sail === 1 && s.goals.sail && s.inv.cloth === 0, "8 crafts the sail (sail cloth + rope + planks); goal done", s.inv);
+  check(s.inv.rudder === 1 && s.goals.rudder, "9 crafts the rudder (planks + rope); goal done");
+  await p.keyboard.press("Digit9"); await adv(0.05);
+  check((await st()).inv.rudder === 1, "only one rudder");
+  await p.keyboard.press("KeyC");
+  await ev(() => { const a = window.__p3d; a.select("sail"); a.P.pos.set(0, 0.35, 0.6); a.look(0, -0.9); });
+  await adv(0.1);
+  await p.keyboard.press("KeyF"); await adv(0.1);
+  check(await ev(() => !!window.__p3d.objOf("sail")), "F places the sail (mast) on a raft block", await ev(() => { const o = window.__p3d.objOf("sail"); return o && [o.x, o.z]; }));
+  await ev(() => { const a = window.__p3d; a.select("rudder"); a.P.pos.set(0, 0.35, 0.8); a.look(Math.PI, -1.1); });
+  await adv(0.1);
+  const spots = await ev(() => window.__p3d.markers().map((m) => ({ x: m.x, z: m.z, back: !window.__p3d.cells.has(`${m.x},${m.z + 1}`) })));
+  check(spots.length > 0 && spots.every((m) => m.back), "the rudder can only go on the back edge", spots.map((m) => [m.x, m.z]));
+  await p.keyboard.press("KeyF"); await adv(0.1);
+  const r = await ev(() => { const o = window.__p3d.objOf("rudder"); return o && [o.x, o.z]; });
+  check(!!r && r[1] === 2, "F places the rudder at the back", r);
+}
+
+// ---------- 17 steering: the tiller, the sail, momentum; the world moves past; map and compass ----------
+{
+  await ev(() => { const a = window.__p3d; const r = a.objOf("rudder"); a.select("hook"); a.P.pos.set(r.x, 0.35, r.z - 1.3); a.look(Math.PI, -0.5); a.spawn("plank", 3, -6).tag = "t17"; });
+  await adv(0.1);
+  check(/take the tiller/.test((await ev(() => window.__p3d.hint())).hint), "looking at the rudder: F takes the tiller", (await ev(() => window.__p3d.hint())).hint);
+  await p.keyboard.press("KeyF"); await adv(0.1);
+  check(await ev(() => window.__p3d.steering()), "F: you steer");
+  check(/steer/.test((await ev(() => window.__p3d.hint())).hint), "the hint shows the steering keys", (await ev(() => window.__p3d.hint())).hint);
+  const s0 = await ev(() => window.__p3d.sail());
+  await p.keyboard.down("KeyW"); await adv(0.3); await p.keyboard.up("KeyW");
+  await adv(1);
+  const s1 = await ev(() => window.__p3d.sail());
+  check(s1.level > 0.4 && s1.v < 2, "W raises the sail; the raft gathers speed slowly (momentum)", { level: +s1.level.toFixed(2), v: +s1.v.toFixed(2) });
+  for (let i = 0; i < 8; i++) await adv(1);
+  const s2 = await ev(() => window.__p3d.sail());
+  check(s2.v > 1.2 && Math.hypot(s2.x - s0.x, s2.z - s0.z) > 10, "with the sail up the raft sails through the world", { v: +s2.v.toFixed(2), moved: +Math.hypot(s2.x - s0.x, s2.z - s0.z).toFixed(1) });
+  const pl = await ev(() => { const d = window.__p3d.debris.find((x) => x.tag === "t17"); return d && d.z; });
+  check(pl === undefined || pl > -6 + 8, "floating debris falls behind the moving raft", pl);
+  await p.keyboard.down("KeyA"); for (let i = 0; i < 4; i++) await adv(1); await p.keyboard.up("KeyA");
+  const s3 = await ev(() => window.__p3d.sail());
+  check(s3.h - s2.h > 0.3, "A turns the raft left (heading changes)", { from: +s2.h.toFixed(2), to: +s3.h.toFixed(2) });
+  check(s3.h - s2.h < 1.2, "…slowly: a raft is not a speedboat", +(s3.h - s2.h).toFixed(2));
+  await adv(2);
+  const s3b = await ev(() => window.__p3d.sail());
+  await p.keyboard.down("ArrowRight"); for (let i = 0; i < 5; i++) await adv(1); await p.keyboard.up("ArrowRight");
+  const s4 = await ev(() => window.__p3d.sail());
+  check(s4.h < s3b.h - 0.3, "→ (or D) turns it right", { from: +s3b.h.toFixed(2), to: +s4.h.toFixed(2) });
+  const ang = (a) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  // run before the wind vs straight into it: the sail matters
+  await ev(() => { const a = window.__p3d; a.setFrame(a.Fr.x, a.Fr.z, a.G.ch2.wind.yaw); a.G.ch2.v = 0; }); for (let i = 0; i < 10; i++) await adv(1);
+  const down1 = (await ev(() => window.__p3d.sail())).v;
+  await ev(() => { const a = window.__p3d; a.setFrame(a.Fr.x, a.Fr.z, a.G.ch2.wind.yaw + Math.PI); a.G.ch2.v = 0; }); for (let i = 0; i < 10; i++) await adv(1);
+  const up1 = (await ev(() => window.__p3d.sail())).v;
+  check(down1 > up1 * 2.5, "the sail catches the wind: fast downwind, slow into the wind", { downwind: +down1.toFixed(2), upwind: +up1.toFixed(2) });
+  void ang;
+  await p.keyboard.down("KeyS"); await adv(0.2); await p.keyboard.up("KeyS"); for (let i = 0; i < 4; i++) await adv(1);
+  check((await ev(() => window.__p3d.sail())).level < 0.1, "S lowers the sail");
+  check(await ev(() => { const w = document.getElementById("windbox"); return getComputedStyle(w).display !== "none" && !!w.querySelector(".arrow").style.transform; }), "a wind arrow is on screen");
+  check(await ev(() => getComputedStyle(document.getElementById("compass")).display !== "none" && document.querySelectorAll("#compass .card").length === 4 && !!window.__p3d.compass().isle), "a compass (N/E/S/W and the island mark) is on screen");
+  await p.keyboard.press("KeyF"); await adv(0.1);
+  check(!(await ev(() => window.__p3d.steering())), "F again lets go of the tiller");
+  await p.keyboard.press("KeyM"); await adv(0.1);
+  const mp = await ev(() => { const c = document.getElementById("mapc"), g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height).data; let red = 0, green = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 200 && d[i + 1] < 100 && d[i + 2] < 100) red++; if (d[i + 1] > 150 && d[i] < 130) green++; } return { open: window.__p3d.mapOpen(), red, green }; });
+  check(mp.open && mp.red > 20 && mp.green > 20, "M opens the map: the island and your red arrow are on it", mp);
+  await p.keyboard.press("KeyM"); await adv(0.1);
+  check(!(await ev(() => window.__p3d.mapOpen())), "M closes the map");
+}
+
+// ---------- 18 the pet: choice, rescue, follow, bark at the shark, pet and feed ----------
+await ch2(); await rig();
+{
+  await ev(() => { const a = window.__p3d; a.G.flags.setSail = true; a.placeDoor(45, 0); a.steer(true); a.G.ch2.levelT = 1; a.setFrame(a.Fr.x, a.Fr.z, a.G.ch2.wind.yaw); });
+  const dd = await ev(() => { const a = window.__p3d, l = a.toLocalW(a.ch2.door.x, a.ch2.door.z); return Math.hypot(l.x, l.z); });
+  for (let i = 0; i < 60 && !(await ev(() => window.__p3d.choiceOpen())); i++) await adv(0.5);
+  check(await ev(() => window.__p3d.choiceOpen()), "sailing near the door opens the choice card", +dd.toFixed(0));
+  check(await ev(() => document.querySelectorAll("#card .pick").length === 2 && /dog/i.test(document.querySelector("#card").textContent) && /cat/i.test(document.querySelector("#card").textContent)), "the card offers a dog or a cat");
+  await p.keyboard.press("ArrowRight"); await p.keyboard.press("Enter"); await adv(0.1);
+  let pt = await ev(() => window.__p3d.pet());
+  check(pt.kind === "cat" && pt.state === "door" && pt.mesh, "→ + Enter picks the cat: it sits on the door", pt);
+  await ev(() => { const a = window.__p3d; a.steer(false); a.G.ch2.v = 0; a.G.ch2.level = a.G.ch2.levelT = 0; const w = a.toWorldL(0.3, -4.3); a.ch2.door.x = w.x; a.ch2.door.z = w.z; a.P.pos.set(0, 0.35, -1); a.look(0, -0.35); a.select("hook"); });
+  await adv(0.3);
+  check((await ev(() => window.__p3d.aim())).door && /rescue the cat/.test((await ev(() => window.__p3d.hint())).hint), "close to the door: the hint says F rescues the cat", (await ev(() => window.__p3d.hint())).hint);
+  await p.keyboard.press("KeyF"); await adv(1.2);
+  pt = await ev(() => window.__p3d.pet());
+  check(pt.state === "raft" && pt.onRaft && !pt.jump && (await st()).goals.pet, "F: the cat jumps onto the raft; goal 'rescue' done", pt);
+  // it follows you
+  await ev(() => { const a = window.__p3d; a.P.pos.set(-1, 0.35, 2); });
+  const d0 = await ev(() => { const a = window.__p3d, q = a.pet(); return Math.hypot(q.x + 1, q.z - 2); });
+  await adv(3);
+  const d1 = await ev(() => { const a = window.__p3d, q = a.pet(); return Math.hypot(q.x + 1, q.z - 2); });
+  check(d1 < d0 - 0.5 && d1 < 2, "it follows you around the raft", { from: +d0.toFixed(2), to: +d1.toFixed(2) });
+  // it warns before the shark comes for the raft
+  const b0 = await ev(() => window.__p3d.G.count.barks);
+  await ev(() => { const a = window.__p3d; a.sharkTo(8, 3, "circle"); a.shark.biteT = 6; });
+  let warnedFirst = false, approached = false;
+  for (let i = 0; i < 50 && !approached; i++) { await adv(0.2); const q = await ev(() => ({ b: window.__p3d.G.count.barks, st: window.__p3d.shark.state })); if (q.st === "approach" || q.st === "bite") approached = true; else if (q.b > b0) warnedFirst = true; }
+  check(warnedFirst && approached, "it barks/hisses BEFORE the shark comes for the raft (early warning)", { warnedFirst, approached });
+  await ev(() => { const a = window.__p3d; a.shark.hit(); a.shark.biteT = 1e9; });
+  // pet it and feed it
+  const putPet = () => ev(() => { const a = window.__p3d; a.PET.warnT = 0; a.G.ch2.pet.x = -1; a.G.ch2.pet.z = 1; a.P.pos.set(-1, 0.35, 2.05); a.look(0, -0.85); });
+  await ev(() => window.__p3d.select("hook")); await putPet(); await adv(0.05);
+  const hp = (await ev(() => window.__p3d.hint())).hint;
+  check(/pet the cat/.test(hp), "looking at it: F pets it", hp);
+  await p.keyboard.press("KeyF"); await adv(0.1);
+  check((await ev(() => window.__p3d.G.count.petted)) === 1, "F pets the cat (hearts, purr)");
+  await ev(() => { const a = window.__p3d; a.G.ch2.pet.food = 20; a.give({ fish: 1 }); a.select("fish"); }); await putPet(); await adv(0.05);
+  check(/give the cat the fish/.test((await ev(() => window.__p3d.hint())).hint), "with a fish: F feeds it", (await ev(() => window.__p3d.hint())).hint);
+  await p.keyboard.press("KeyF"); await adv(0.1);
+  check((await ev(() => window.__p3d.pet())).food > 99, "fed: its food bar is full");
+  await ev(() => { window.__p3d.G.ch2.pet.food = 0; }); await fast(30);
+  check((await ev(() => window.__p3d.pet())).state === "raft", "hungry, it gets sad but never dies");
+  check(await ev(() => getComputedStyle(document.getElementById("bar_pet")).display !== "none"), "its food bar is on the HUD");
+}
+
+// ---------- 19 the storm ----------
+await ch2(); await rig();
+{
+  await ev(() => { const a = window.__p3d; a.G.flags.setSail = true; a.toIsland(500); a.G.ch2.door = { x: 1e4, z: 1e4 }; a.G.ch2.bank = null; a.G.ch2.pet.kind = "dog"; a.P.pos.set(0, 0.35, 0.4); });
+  await adv(0.5);
+  check((await ev(() => window.__p3d.storm())).phase === "warn", "halfway: a storm warning comes first", (await ev(() => window.__p3d.storm())).phase);
+  check(/[Nn]ail/.test((await ev(() => window.__p3d.hint())).tip), "the tip says to nail things down", (await ev(() => window.__p3d.hint())).tip);
+  // nail the campfire down (nails from the wreck)
+  await ev(() => { const a = window.__p3d; a.give({ nails: 2 }); a.select("nails"); a.P.pos.set(0, 0.35, -1); a.look(Math.PI / 2 + 0.05, -0.75); });
+  await adv(0.1);
+  check(/nail down the campfire/.test((await ev(() => window.__p3d.hint())).hint), "nails + looking at the campfire: F nails it down", (await ev(() => window.__p3d.hint())).hint);
+  await p.keyboard.press("KeyF"); await adv(0.1);
+  check(await ev(() => window.__p3d.objOf("campfire").data.nailed), "the campfire is nailed down");
+  await fast(48);
+  const S = await ev(() => window.__p3d.storm());
+  check(S.phase === "on" && S.amp > 2 && S.rainK > 1 && S.stormK > 0.6, "the storm: high waves, heavy rain, dark sky", { phase: S.phase, amp: +S.amp.toFixed(2), rain: +S.rainK.toFixed(2), k: +S.stormK.toFixed(2) });
+  check(S.bolts > 0, "lightning strikes", S.bolts);
+  await ev(() => { const a = window.__p3d; if (!a.objOf("chest")) a.addObj("chest", -1, 2); }); // (random gusts may already have taken the loose things)
+  const sl = await ev(() => window.__p3d.slide([3, 0]));
+  check(sl === "off" && (await ev(() => window.__p3d.debris.some((d) => d.type === "obj"))), "loose things slide off the raft into the sea (and float, to hook back)", sl);
+  check(await ev(() => !!window.__p3d.objOf("campfire")), "the nailed-down campfire stays");
+  // the chest floats: hook it back
+  await ev(() => { const a = window.__p3d; const d = a.debris.find((x) => x.type === "obj"); d.x = 4; d.z = -6; a.select("hook"); a.P.pos.set(0, 0.35, 0); a.look(Math.atan2(-4, 6), -0.3); a.shark.biteT = 1e9; a.sharkTo(-30, 30, "circle"); });
+  await adv(0.1);
+  await p.keyboard.down("KeyF"); await adv(0.2); await p.keyboard.up("KeyF");
+  for (let i = 0; i < 60 && (await st()).hook !== "water"; i++) await adv(1 / 30);
+  await p.keyboard.down("KeyF"); for (let i = 0; i < 200 && (await st()).hook !== "held"; i++) await adv(1 / 30); await p.keyboard.up("KeyF");
+  const got = await st();
+  check(got.inv.chest + got.inv.catcher >= 1, "hooking the floating crate gives it back", { chest: got.inv.chest, catcher: got.inv.catcher });
+  await fast(80);
+  const S2 = await ev(() => window.__p3d.storm());
+  check(S2.phase === "after" || S2.phase === "done", "the storm passes", S2.phase);
+  check((await st()).goals.storm, "goal 'survive the storm' done");
+}
+
+// ---------- 20 wreckage (nails, fishing rod) and the sandbank (safe ground, coconuts) ----------
+await ch2(); await rig();
+{
+  await ev(() => { const a = window.__p3d; a.G.flags.setSail = true; a.placeWreck("A", 10); });
+  await adv(0.1);
+  await ev(() => { const a = window.__p3d; const d = a.debris.find((x) => x.type === "wreck"); a.select("hook"); a.P.pos.set(0, 0.35, 0); a.look(Math.atan2(-(d.x), -(d.z)), -0.3); });
+  await adv(0.1);
+  check((await ev(() => window.__p3d.target()))?.type === "wreck", "the wreck crate can be hooked");
+  await p.keyboard.down("KeyF"); await adv(0.2); await p.keyboard.up("KeyF");
+  for (let i = 0; i < 60 && (await st()).hook !== "water"; i++) await adv(1 / 30);
+  await p.keyboard.down("KeyF"); for (let i = 0; i < 260 && (await st()).hook !== "held"; i++) await adv(1 / 30); await p.keyboard.up("KeyF");
+  const s = await st();
+  check(s.inv.nails >= 6 && (await ev(() => window.__p3d.G.flags.rod)), "the wreck crate gives nails and the fishing rod", { nails: s.inv.nails });
+  await ev(() => { const a = window.__p3d; a.placeBank(14, 0); });
+  await adv(0.2);
+  await ev(() => { const a = window.__p3d; const l = a.bankLocal(); a.P.pos.set(l.x, 1.0, l.z); a.sharkTo(l.x + 6, l.z, "circle"); });
+  await adv(2);
+  let q = await ev(() => ({ onLand: window.__p3d.P.onLand, y: window.__p3d.P.pos.y, water: window.__p3d.P.inWater }));
+  check(q.onLand && !q.water && q.y > 0.6, "you can stand on the sandbank", q);
+  for (let i = 0; i < 20; i++) await adv(0.2);
+  check((await st()).shark !== "hunt", "the shark can't get you on the sand");
+  // pick up a coconut
+  await ev(() => { const a = window.__p3d; const l = a.bankLocal(); a.P.pos.set(l.x - 1.2 + 1.3, 1.0, l.z + 0.6); a.look(Math.PI / 2, -0.9); a.select("hook"); });
+  await adv(0.3);
+  const cAim = await ev(() => window.__p3d.aim());
+  check(cAim.coco && /coconut/.test((await ev(() => window.__p3d.hint())).hint), "looking at a coconut: F picks it up", (await ev(() => window.__p3d.hint())).hint);
+  await p.keyboard.press("KeyF"); await adv(0.1);
+  check((await st()).inv.coconut === 1, "+1 coconut");
+  await ev(() => { const a = window.__p3d; a.G.stats.water = 30; a.G.stats.food = 30; a.select("coconut"); a.look(0, 0.2); });
+  await adv(0.05); await p.keyboard.press("KeyF"); await adv(0.05);
+  const st2 = (await st()).stats;
+  check(st2.water > 50 && st2.food > 42, "a coconut gives water and food", { water: +st2.water.toFixed(0), food: +st2.food.toFixed(0) });
+  // sailing straight into the sandbank: the raft bumps, backs off and can turn away (never stuck)
+  await ev(() => { const a = window.__p3d; const l = a.bankLocal(); a.P.pos.set(0, 0.35, 0.3); a.setFrame(a.Fr.x, a.Fr.z, a.Fr.h + Math.atan2(-l.x, -l.z)); a.steer(true); a.G.ch2.levelT = 1; a.G.ch2.level = 1; a.G.ch2.v = 3; });
+  let bumped = false;
+  for (let i = 0; i < 40 && !bumped; i++) { await adv(0.25); if ((await ev(() => window.__p3d.sail().v)) < 0) bumped = true; }
+  check(bumped, "sailing into the sandbank: the raft bumps and backs off");
+  const h0 = await ev(() => window.__p3d.sail().h);
+  await p.keyboard.down("KeyD"); for (let i = 0; i < 8; i++) await adv(1); await p.keyboard.up("KeyD");
+  const sb = await ev(() => window.__p3d.sail());
+  check(Math.abs(sb.h - h0) > 0.5, "…and can still turn away", { turned: +(sb.h - h0).toFixed(2) });
+}
+
+// ---------- 21 the island: visible from afar, the raft touches the beach, chapter 2 complete ----------
+await ch2(); await rig();
+{
+  await ev(() => { const a = window.__p3d; a.G.flags.setSail = true; Object.assign(a.G.ch2.pet, { kind: "dog", state: "raft", x: 0, z: 0 }); a.G.ch2.door = { x: 1e4, z: 1e4 }; a.G.ch2.storm.phase = "done"; a.G.ch2.bank = { x: 1e4, z: 1e4, coco: [0, 0, 0, 0] }; a.G.ch2.wrecks = [{ kind: "A", x: 1e4, z: 1e4, looted: true }, { kind: "B", x: 1e4, z: 1e4, looted: true }]; a.toIsland(950); });
+  await adv(0.2);
+  const far = await ev(() => window.__p3d.islandHaze());
+  await ev(() => window.__p3d.toIsland(250)); await adv(0.2);
+  const near = await ev(() => window.__p3d.islandHaze());
+  check(far > 0.7 && near < 0.3 && (await ev(() => window.__p3d.islandVisible())), "the island is a pale silhouette far away and clear up close", { far: +far.toFixed(2), near: +near.toFixed(2) });
+  await ev(() => { const a = window.__p3d; a.toIsland(70); a.steer(true); a.G.ch2.levelT = 1; a.G.ch2.level = 1; a.G.ch2.v = 3; a.quiet(); });
+  for (let i = 0; i < 60 && !(await ev(() => window.__p3d.card())); i++) await adv(0.5);
+  const card = await ev(() => ({ open: window.__p3d.card(), h: document.querySelector("#card h1")?.textContent, teaser: document.querySelector("#card .teaser")?.textContent, stats: [...document.querySelectorAll("#card .stats li")].map((l) => l.textContent) }));
+  check(card.open && /Chapter 2 complete/.test(card.h), "the raft touches the beach: 'Chapter 2 complete'", card.h);
+  check(/Chapter 3/.test(card.teaser) && /camp/.test(card.teaser) && /radio/.test(card.teaser), "with a teaser for chapter 3 (land, a camp, the radio)", card.teaser);
+  check(card.stats.length === 5 && card.stats.some((x) => /Metres sailed/.test(x)) && card.stats.some((x) => /Crew\s*Dog/.test(x)), "and stats (days, metres sailed, fish, crew, deaths)", card.stats);
+  check(await ev(() => window.__p3d.G.goals.island && JSON.parse(localStorage.getItem("ptp3d.save.debug")).flags.chapter2Done), "goal 'reach the island' done and saved");
+  await p.keyboard.press("Enter"); await adv(0.1);
+  check(!(await ev(() => window.__p3d.card())), "Enter closes the card (stay a while)");
+}
+
+// ---------- 22 save and load in chapter 2 ----------
+await ch2(); await rig();
+{
+  await ev(() => { const a = window.__p3d; a.G.flags.setSail = true; a.setFrame(-321, -77, 1.1); Object.assign(a.G.ch2.pet, { kind: "cat", state: "raft", x: 1, z: 1, food: 66 }); a.G.ch2.storm.phase = "done"; a.G.goals.storm = true; a.G.goals.pet = true; a.G.ch2.dist = 345; a.give({ nails: 3 }); a.G.flags.rod = true; a.objOf("campfire").data.nailed = true; });
+  const saved = JSON.parse(await ev(() => window.__p3d.save()));
+  check(saved.v === 2 && saved.chapter === 2 && saved.ch2.frame.x === -321, "the chapter-2 game saves (format version 2)", { v: saved.v, chapter: saved.chapter });
+  await p.goto(BASE + "&continue");
+  await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
+  await ev(() => window.__p3d.forceLock(true)); await adv(0.2);
+  const s = await st();
+  const q = await ev(() => ({ fr: window.__p3d.Fr, pet: window.__p3d.pet(), sail: !!window.__p3d.objOf("sail"), rudder: !!window.__p3d.objOf("rudder"), nailed: window.__p3d.objOf("campfire").data.nailed, rod: window.__p3d.G.flags.rod, dist: window.__p3d.ch2.dist }));
+  check(s.chapter === 2 && Math.abs(q.fr.x + 321) < 0.01 && Math.abs(q.fr.h - 1.1) < 0.01, "after a reload: chapter 2, the raft is where it was at sea", q.fr);
+  check(q.sail && q.rudder && q.nailed && q.rod && s.inv.nails === 3 && q.dist === 345, "sail, rudder, nails, the rod and the trip come back", q);
+  check(q.pet.state === "raft" && q.pet.kind === "cat" && q.pet.onRaft && Math.round(q.pet.food) === 66, "the cat comes back on the raft", q.pet);
+  check(s.goals.sail && s.goals.rudder && s.goals.pet && s.goals.storm, "chapter-2 goals come back");
+}
+
+// ---------- 23 an old chapter-1 save (format version 1) still loads ----------
+{
+  const v1 = { v: 1, time: 300, stats: { hp: 80, food: 50, water: 60 }, inv: { hook: 1, plank: 4, leaf: 1, rope: 2, scrap: 0, spear: 1, knife: 0, campfire: 0, catcher: 0, chest: 0, fish: 1, cooked: 0, cup: 0, cupWater: 0, bottle: 0 },
+    flags: { radio: true, radioAt: 5, fin: true, sharkSeen: true }, goals: { raft: false, spear: true, scared: false, cooked: false, survive: false },
+    count: { fish: 1, scared: 0, deaths: 0, cooked: 0, caught: 6, crafted: 2 }, rain: { until: -1, next: 400 },
+    cells: [[0, 0], [1, 0], [0, 1]], objs: [{ type: "chest", x: 1, z: 0, data: { items: { scrap: 3 } } }], pos: [0.2, 0.1], yaw: 0.5, sel: "spear", tail: null, lost: null, shark: { biteT: 40 } };
+  await p.goto(BASE + "&menu"); await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 }); // no game running: nothing overwrites the save
+  await ev((v1) => localStorage.setItem("ptp3d.save.debug", JSON.stringify(v1)), v1);
+  await p.goto(BASE + "&continue");
+  await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
+  await ev(() => window.__p3d.forceLock(true)); await adv(0.1);
+  const s = await st();
+  check(s.chapter === 1 && s.blocks === 3 && s.inv.plank === 4 && s.inv.spear === 1 && s.goals.spear && s.sel === "spear", "a chapter-1 save (version 1) loads", { chapter: s.chapter, blocks: s.blocks, plank: s.inv.plank });
+  check(await ev(() => window.__p3d.objOf("chest").data.items.scrap === 3), "…with its chest contents");
+  check(JSON.parse(await ev(() => window.__p3d.save())).v === 2, "and is saved again as version 2");
+}
+
+// ---------- 24 balance: the first shark bite while swimming is a warning (half damage) ----------
+await fresh();
+{
+  await ev(() => { const a = window.__p3d; a.sharkTo(-4, 0, "circle"); a.P.pos.set(4, -1.2, 0); a.P.vel.set(0, 0, 0); });
+  let hp = 100, first = null;
+  for (let i = 0; i < 80 && first === null; i++) { await adv(0.1); const h = (await st()).stats.hp; if (h < hp - 5) first = hp - h; hp = h; }
+  check(first !== null && first < 20, "the first bite while swimming does half damage", first && +first.toFixed(1));
+  check(/next bite is worse/.test(await ev(() => document.getElementById("toast").textContent)), "…with a clear warning", await ev(() => document.getElementById("toast").textContent));
+  let second = null; hp = (await st()).stats.hp;
+  for (let i = 0; i < 60 && second === null; i++) { await adv(0.1); const h = (await st()).stats.hp; if (h < hp - 5) second = hp - h; hp = h; }
+  check(second !== null && second >= 25, "later bites are full damage", second && +second.toFixed(1));
+}
+
+// ---------- 25 the shark is bolder at night ----------
+await fresh();
+{
+  await ev(() => { const a = window.__p3d; a.setPhase(0.3); a.shark.biteT = 100; a.sharkTo(-6, 0, "circle"); }); await fast(10);
+  const day = 100 - (await ev(() => window.__p3d.shark.biteT));
+  await ev(() => { const a = window.__p3d; a.setPhase(0.85); a.shark.biteT = 100; a.sharkTo(-6, 0, "circle"); }); await fast(10);
+  const night = 100 - (await ev(() => window.__p3d.shark.biteT));
+  check(night > day * 1.4, "at night the shark comes for the raft sooner", { day: +day.toFixed(1), night: +night.toFixed(1) });
 }
 
 await ev(() => window.__p3d.clearSave());

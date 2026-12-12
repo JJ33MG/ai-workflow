@@ -141,7 +141,7 @@ export class Shark {
       }
       case "hunt": {
         if (!ctx.swimmer) { this.state = "circle"; this.biteT = Math.max(this.biteT, 20); break; }
-        const s = ctx.swimmer, d = this.steer(s.x, s.z, this.atkT > 0.6 ? 3.5 : 6.8, dt);
+        const s = ctx.swimmer, d = this.steer(s.x, s.z, this.atkT > 0.6 ? 3.5 : 6.8 * (ctx.aggro || 1), dt);
         wantY = d < 6 ? -0.3 : -0.5; wantJaw = d < 6 ? 0.35 : 0;
         if (d < 2.1 && this.atkT <= 0) { this.lunge = 0.55; this.atkT = 1.7; ctx.onLunge(); }
         if (this.lunge > 0) { wantY = 0.05; wantPitch = -0.45; wantJaw = this.lunge > 0.3 ? 0.9 : 0; if (this.lunge < 0.3 && !this.bitThis) { this.bitThis = true; if (d < 2.6) ctx.onBitePlayer(); } }

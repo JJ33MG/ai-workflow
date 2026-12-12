@@ -1,4 +1,4 @@
-// Store screenshots of chapter 1 from the player's view (1280x720 at 2x). Serve build/ first:
+// Store screenshots of chapters 1 and 2 from the player's view (1280x720 at 2x). Serve build/ first:
 //   python3 -m http.server 8766 --directory build
 // Usage: node tools/shots.mjs [outDir] [only]   (only = a shot number to render just that one)
 import { chromium } from "./pw.mjs";
@@ -104,6 +104,71 @@ if (want(6)) {
   await ev(() => { const a = window.__p3d; a.P.pos.set(0, 0.35, 0); a.look(-1.2, -0.1); a.G.time = 600; a.G.count.fish = 6; a.G.count.scared = 2; Object.assign(a.G.goals, { survive: true, cooked: true, scared: true }); a.checkGoals(); a.completeChapter(); });
   await adv(0.8);
   await shot("screenshot_6_chapter_complete.png");
+}
+
+// ---------- chapter 2 ----------
+// a rigged raft at sea: 3x4 blocks, sail in the middle, rudder at the back, campfire, chest, catcher
+async function setup2(phase, opts = {}) {
+  await ev(([phase, opts]) => {
+    const a = window.__p3d;
+    a.ch2Game(false); a.forceLock(true); a.clearDebris(); a.quiet();
+    a.addBlock(2, 0); a.addBlock(2, 1); a.addBlock(-2, 1);
+    a.addObj("sail", 0, 0); a.addObj("rudder", 0, 2);
+    Object.assign(a.G.goals, { sail: true, rudder: true }); Object.assign(a.G.flags, { setSail: true, steered: true });
+    a.G.ch2.door = { x: 1e4, z: 1e4 }; a.G.ch2.bank = { x: 1e4, z: 1e4, coco: [0, 0, 0, 0] }; a.G.ch2.wrecks = [{ kind: "A", x: 1e4, z: 1e4, looted: true }, { kind: "B", x: 1e4, z: 1e4, looted: true }];
+    a.G.ch2.storm.phase = opts.storm ? "on" : "done"; a.G.ch2.storm.k = opts.storm ? 1 : 0;
+    if (opts.pet) Object.assign(a.G.ch2.pet, { kind: opts.pet, state: "none", x: -1, z: 0, food: 90 });
+    a.toIsland(opts.isle ?? 700);
+    a.setFrame(a.Fr.x, a.Fr.z, a.G.ch2.wind.yaw + (opts.yawOff ?? 0.25));
+    a.G.ch2.level = a.G.ch2.levelT = opts.sail ?? 1; a.G.ch2.v = opts.v ?? 3.6;
+    a.shark.biteT = 999; a.sharkTo(-9, 7, "circle");
+    a.setPhase(2 + phase); a.rain(false); a.G.rain.next = 1e9; a.select("hook"); a.checkGoals(); a.quiet();
+  }, [phase, opts]);
+  if (opts.pet) await ev(() => { const a = window.__p3d; a.G.ch2.pet.state = "door"; a.placeDoor(3, 0); a.rescue(); });
+  await adv(1.2);
+  await ev(() => { window.__p3d.hideItemName(); window.__p3d.quiet(); window.__p3d.hints(false); });
+}
+
+// 7 sailing: from the front corner looking back at the full sail, the wake streaming away, the shark's fin following
+if (want(7)) {
+  await setup2(0.24, { isle: 760, yawOff: 0.15 });
+  await ev(() => { const a = window.__p3d; for (const x of [-1, 0, 1, 2]) a.addBlock(x, -2); a.P.pos.set(1.35, 0.35, -2.3); a.look(Math.atan2(1.35, -2.3) - 0.12, 0.3); a.sharkTo(-6, 10, "circle"); a.shark.circleA = 2.2; });
+  for (let i = 0; i < 6; i++) await adv(0.5);
+  await ev(() => { window.__p3d.quiet(); window.__p3d.hideItemName(); });
+  await shot("screenshot_7_sailing.png");
+}
+
+// 8 the storm: high waves, rain, lightning, the sail straining
+if (want(8)) {
+  await setup2(0.5, { storm: true, isle: 600, yawOff: 0.5 });
+  await ev(() => { const a = window.__p3d; a.addBlock(2, 2); a.P.pos.set(1.3, 0.35, 1.3); a.look(-Math.PI / 2 - 0.75, 0.1); a.sharkTo(6, -3, "circle"); });
+  for (let i = 0; i < 6; i++) await adv(0.5);
+  await ev(() => { const a = window.__p3d; a.lightning(45, 30); a.quiet(); });
+  await adv(0.16);
+  await shot("screenshot_8_storm.png");
+}
+
+// 9 the pet on the raft: the dog sits by the campfire at sunset while you steer
+if (want(9)) {
+  await setup2(0.66, { pet: "dog", isle: 520, v: 2.6, yawOff: -0.2 });
+  await ev(() => { const a = window.__p3d; a.G.ch2.pet.x = -0.3; a.G.ch2.pet.z = -0.6; a.steer(true); });
+  await adv(0.1);
+  await ev(() => { const a = window.__p3d; a.look(0.27, -0.42); });
+  for (let i = 0; i < 8; i++) await adv(0.5);
+  await ev(() => { const a = window.__p3d; a.PET.happyT = 2; a.hideItemName(); a.quiet(); });
+  await adv(0.4);
+  console.log("pet", JSON.stringify(await ev(() => window.__p3d.pet())));
+  await shot("screenshot_9_pet.png");
+}
+
+// 10 arrival on the morning of day 4: the island right ahead, lagoon, palms, the camp's smoke, the dog at the bow
+if (want(10)) {
+  await setup2(1.22, { pet: "dog", isle: 75, v: 2.2, yawOff: 0 });
+  await ev(() => { window.__p3d.G.flags.night3 = true; });
+  await ev(() => { const a = window.__p3d; a.toIslandFront(50); a.P.pos.set(0, 0.35, -1.3); a.look(0.12, -0.1); a.G.ch2.pet.x = 0.55; a.G.ch2.pet.z = -0.9; });
+  for (let i = 0; i < 6; i++) await adv(0.5);
+  await ev(() => { window.__p3d.quiet(); window.__p3d.hideItemName(); });
+  await shot("screenshot_10_island.png");
 }
 
 errors.splice(0, errors.length, ...errors.filter((e) => !/GPU stall due to ReadPixels/.test(e)));
