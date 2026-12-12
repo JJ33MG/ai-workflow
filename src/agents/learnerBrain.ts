@@ -5,7 +5,8 @@ import { db, getSetting, setSetting } from "../db.js";
 import { STAKE_EUR } from "../lib/copytrade.js";
 import type { RugVerdict } from "../lib/copytradeSources.js";
 import { DECISION_LABEL, type Judgment, type StoredModel, buildModel, judge } from "../lib/learnerModel.js";
-import { busy, done } from "./learnerActivity.js";
+import { agentLogger } from "../lib/logger.js";
+import { LEARNER_ID, busy, done } from "./learnerActivity.js";
 import type { Price } from "../integrations/fomo.js";
 import { backfillJournal, chainSignalFeatures, journalSignal, type SignalInput } from "./learnerJournal.js";
 import { domainSamples, keptLessons, learnLessons } from "./learnerLessons.js";
@@ -47,6 +48,8 @@ export async function learnSignal(s: SignalInput, opts: { rug?: (mint: string) =
       features: { ...s.features, score: j.score, reason: j.reason, journal: e.id, source: s.source },
     },
   });
+  // Each own decision to buy is in the activity feed (the many skips are counted, not logged one by one).
+  await agentLogger(LEARNER_ID).info(`Eigen oordeel: ${s.label} (${s.chain}${s.side === "short" ? ", short" : ""}) op papier gekocht na ${s.traderKey}. ${j.reason}`);
   return `brein: gekocht (${DECISION_LABEL[j.decision]}, score ${j.score})`;
 }
 
