@@ -65,6 +65,16 @@ seasons, events.
   stone, palm leaves, water); a simple blocky character/hands with the hook visible in first person.
 - Engine: three.js from npm (pinned), bundled locally; performance target 60 fps desktop.
 
+## Jarne's additions after the 3D spike (12 Dec evening)
+- Balanced, not "easy": simple controls (aim assist, + markers to build), but real danger.
+- Weapons and tools found or crafted over time: knife, spear, bow and arrows — because animals (sharks, later
+  others) attack the raft and the player.
+- Drift ends: debris keeps coming only for about the first 2 in-game days (with a few late stragglers), so the player
+  has to build a sail and leave for the island; the sail stays craftable from what was collected.
+- A rescued animal: at some point a dog or a cat drifts by on a plank or crate; the player can rescue it and it becomes
+  a companion that follows you (on the raft and later on the island), with small helpful behaviour (warns for sharks,
+  finds things on the island).
+
 ## After the version 1 ending (Claude's call)
 The save keeps going as an open sandbox: debris and fish keep coming, trees/rocks/berries regrow, the garden keeps
 producing, and a small daily goal list ("Today: catch 5 fish, upgrade the pier") gives a reason to return. Updates add
