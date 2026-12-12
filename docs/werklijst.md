@@ -23,7 +23,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] Wandelingen bij elke overnachting (link naar Google Maps; Komoot/AllTrails hebben geen openbare link op coördinaten) — live (10 dec, akkoord Jarne)
 - [x] RoamGem sneller op gsm: pagina's laden apart, hoofdbundel 470 → 205 kB, trip-pagina 200 → 23 kB (10 dec) — live (10 dec)
 - [ ] Lichtere foto's, /costs in fr/es/it
-- [ ] Games: 3 nieuwe per week; reactie CrazyGames op Gravity Toss verwerken in alle spellen; Poki/GameDistribution onderzoeken
+- [ ] Games: Plank to Paradise (één groot topspel) in plaats van 3 kleine per week; Gravity Toss afgewezen op kwaliteit (12 dec)
 - [x] Clips: Marvel-materiaal kwam 's nachts nooit binnen (Drive-quota); de Brain haalt ontbrekend materiaal nu overdag op (10 dec). Trollheim en Sandbox: alle momenten gebruikt, nieuwe campagnes nodig
 - [x] Clips: campagne-speurtocht verbreed (11 dec): ook campagnes voor alleen Instagram, en de overzichtspagina's van Content Rewards zelf
 - [ ] Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server

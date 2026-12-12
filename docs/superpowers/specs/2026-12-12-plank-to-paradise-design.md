@@ -49,6 +49,16 @@ half (island life, castaways, partner, community), own characters. No names, art
 Later updates (not version 1): more castaways and the community (village, jobs, trading), more islands, boats,
 seasons, events.
 
+## After the version 1 ending (Claude's call)
+The save keeps going as an open sandbox: debris and fish keep coming, trees/rocks/berries regrow, the garden keeps
+producing, and a small daily goal list ("Today: catch 5 fish, upgrade the pier") gives a reason to return. Updates add
+the community later on top of the same save.
+
+## Player and partner (Claude's call, Jarne can change)
+At the start the player picks a man or a woman (two character sets). The first castaway is the other one and can
+become the partner (friendship → partner, a small celebration; age-appropriate, no explicit content). So two
+character sets plus simple animations (walk, fish, chop, build, idle).
+
 ## Look and sound
 - Top-down 2D, one consistent cartoon style from free CC0 asset packs (e.g. Kenney: pirate/survival/top-down tiles,
   characters, UI, particles) — never mixed styles; plus our own small consistent touches (water shader, shadows).
@@ -80,6 +90,13 @@ seasons, events.
 - No copying another game's look, names, sounds or exact UI.
 - No pay-to-win or aggressive ads; no text walls.
 - Failure even if it "works": a muddy mixed art style, harsh audio, onboarding by text pages, or a boring first minute.
+
+## Milestones (Claude's call)
+1. Ocean slice (crash + first 10–15 minutes on the raft) → Jarne plays it and approves the feel and the art style
+   before the island phase is built.
+2. Island phase up to the first castaway.
+3. Polish, sandbox loop, CrazyGames SDK, covers and trailer → Jarne decides on submission.
+This game replaces "3 small games per week" in the werklijst.
 
 ## Delivery
 Playable link on the Brain (/games/plank-to-paradise/), zip for CrazyGames, covers, trailer, on the dashboard's Games
