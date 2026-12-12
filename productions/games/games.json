@@ -3,7 +3,7 @@
     "slug": "gravity-toss",
     "name": "Gravity Toss",
     "kind": "Mikspel met echte zwaartekracht, 24 levels",
-    "status": "submitted",
+    "status": "rejected",
     "crazygamesId": "206745",
     "added": "2026-12-09",
     "videos": [
@@ -15,7 +15,8 @@
         "name": "preview portrait 1080x1620",
         "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/2c174e57300d1f4d.mp4"
       }
-    ]
+    ],
+    "note": "CrazyGames 12 dec: afgewezen, \"overall quality does not yet meet the expectations of our platform\""
   },
   {
     "slug": "dewlines",
