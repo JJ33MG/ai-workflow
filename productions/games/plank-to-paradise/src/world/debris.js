@@ -31,8 +31,14 @@ export class Debris {
     for (const d of this.list) {
       if (d.caught) continue;
       d.x += d.vx * dt; d.y += d.vy * dt; d.bob += dt;
-      const tx = Math.round(d.x / T), ty = Math.round(d.y / T);
-      if (hasTile(raft, tx, ty) || hasTile(raft, Math.round((d.x + 30) / T), ty)) d.y += (d.y >= ty * T ? 1 : -1) * 70 * dt;
+      // flow around the raft: push away from any tile within reach
+      const cx = Math.round(d.x / T), cy = Math.round(d.y / T);
+      for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [0, -1], [-1, 0]]) {
+        const tx = cx + ox, ty = cy + oy;
+        if (!hasTile(raft, tx, ty)) continue;
+        const dx = d.x - tx * T, dy = d.y - ty * T;
+        if (Math.abs(dx) < 62 && Math.abs(dy) < 62) { const k = 110 * dt; d.y += (dy >= 0 ? 1 : -1) * k; if (dx < 0) d.x -= k * 0.3; }
+      }
       d.img.setPosition(d.x, d.y + Math.sin(d.bob * 2) * 1.5).setRotation(d.img.rotation + d.spin * dt);
     }
     this.list = this.list.filter((d) => {

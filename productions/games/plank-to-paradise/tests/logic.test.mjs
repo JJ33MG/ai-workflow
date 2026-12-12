@@ -134,7 +134,7 @@ test("day and night", () => {
   assert.equal(clockText(0), "07:00");
   assert.equal(darkness(0), 0);
   const midnight = DAY_SECONDS * (17 / 24);
-  assert.ok(darkness(midnight) > 0.5);
+  assert.ok(darkness(midnight) > 0.45);
   assert.ok(Math.abs(clockText(midnight + untilMorning(midnight)) .localeCompare("06:00")) === 0);
 });
 

@@ -30,8 +30,9 @@ export function createPanels(cb) {
         h("div", { class: "recipes" }, list.map((r) => {
           const ok = canCraft(s, r);
           return h("div", { class: `recipe${r.id === goalRecipe ? " goal" : ""}`, "data-recipe": r.id },
-            h("div", { class: "top" }, icon(r.out === "hook" ? "hook" : r.out), recipeName(r)),
-            h("div", { class: "needs" }, Object.entries(r.needs).map(([id, n]) => h("span", { class: (s.inv[id] ?? 0) < n ? "short" : "", title: ITEMS[id].name }, icon(id), `${s.inv[id] ?? 0}/${n}`))),
+            icon(r.out === "hook" ? "hook" : r.out),
+            h("div", {}, h("div", { class: "nm" }, recipeName(r)),
+              h("div", { class: "needs" }, Object.entries(r.needs).map(([id, n]) => h("span", { class: (s.inv[id] ?? 0) < n ? "short" : "", title: ITEMS[id].name }, icon(id), `${s.inv[id] ?? 0}/${n}`)))),
             h("button", { class: "btn", disabled: !ok, onclick: () => { cb.craft(r); render(); } }, "Craft"));
         }))));
     } else if (open === "bag") {

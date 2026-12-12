@@ -14,7 +14,7 @@ export class RaftView {
       const [x, y] = parse(k);
       const v = {
         foam: s.add.image(x * T, y * T, "foam").setScale(0.5).setDepth(3),
-        tile: s.add.image(x * T, y * T, "tile").setScale(0.5).setDepth(5).setAngle([0, 90, 180, 270][(x * 7 + y * 13 + 100) % 4]),
+        tile: s.add.image(x * T, y * T, "tile").setScale(0.5).setDepth(5),
         crack: s.add.image(x * T, y * T, "crack").setScale(0.5).setDepth(6).setVisible(false),
       };
       this.tiles.set(k, v);
@@ -27,7 +27,7 @@ export class RaftView {
       const v = { type: o.type, img: s.add.image(x * T, y * T, o.type).setScale(0.5).setDepth(o.type === "sail" ? 9.5 : 7) };
       if (o.type === "sail") v.img.setPosition(x * T + 10, y * T - 14);
       if (o.type === "catcher") v.extra = s.add.image(x * T, y * T, "catcherWater").setScale(0).setDepth(7.1);
-      if (o.type === "grill") { v.extra = s.add.image(x * T, y * T, "fish").setScale(0.32).setDepth(7.2).setVisible(false); v.glow = s.add.image(x * T, y * T, "glow").setDepth(19).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0); }
+      if (o.type === "grill") { v.extra = s.add.image(x * T, y * T, "fish").setScale(0.32).setDepth(7.2).setVisible(false); v.glow = s.add.image(x * T, y * T, "glow").setDepth(20.5).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0); }
       this.objs.set(k, v);
       v.img.setScale(0.1); s.tweens.add({ targets: v.img, scale: 0.5, duration: 300, ease: "Back.out" });
     }
@@ -49,7 +49,7 @@ export class RaftView {
         const on = !!o.cook;
         v.img.setTexture(on ? "grillOn" : "grill");
         v.extra.setVisible(on).setTexture(o.cook?.left <= 0 ? "cookedfish" : "fish");
-        v.glow.setAlpha(on ? 0.25 + dark * 0.9 + Math.sin(this.time * 9) * 0.04 : 0).setScale(on ? 1.1 : 0.6);
+        v.glow.setAlpha(on ? 0.12 + dark * 0.6 + Math.sin(this.time * 9) * 0.04 : 0).setScale(on ? 1.1 : 0.6);
       }
     }
   }

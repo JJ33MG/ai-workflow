@@ -17,12 +17,12 @@ export class Weather {
     this.rainAmt += (rainTarget - this.rainAmt) * Math.min(1, dt * 0.8);
     this.storm += (stormTarget - this.storm) * Math.min(1, dt * 0.5);
     const dark = darkness(t);
-    this.dark = Math.min(0.72, dark + this.storm * 0.32 + this.rainAmt * 0.08);
+    this.dark = Math.min(0.58, dark + this.storm * 0.22 + this.rainAmt * 0.06);
     this.night.setAlpha(this.dark);
     const h = ((t / 420 + 7 / 24) % 1) * 24;
     const golden = Math.max(0, 1 - Math.abs(h - 19) / 1.6) + Math.max(0, 1 - Math.abs(h - 6.3) / 1.2);
     this.dusk.setAlpha(Math.min(0.35, golden * 0.35) * (1 - this.storm));
-    this.rain.setAlpha(this.rainAmt * 0.9);
+    this.rain.setAlpha(this.rainAmt * 0.75);
     this.rainT.dy += dt * (420 + 300 * this.storm);
     this.rainT.dx -= dt * (60 + 160 * this.storm);
     this.rainT.update();

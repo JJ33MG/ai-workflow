@@ -9,9 +9,9 @@ const TOOL = { hook: "hook", spear: "spear", rod: "rod" };
 export class Player {
   constructor(scene, who, x, y) {
     this.s = scene; this.who = who; this.x = x; this.y = y; this.angle = 0; this.want = 0; this.walk = 0; this.moving = false;
-    this.img = scene.add.image(x, y, `${who}0`).setScale(0.5).setDepth(9);
+    this.img = scene.add.image(x, y, `${who}0`).setScale(0.62).setDepth(9);
     this.tool = scene.add.image(x, y, "hook").setScale(0.4).setDepth(9.1);
-    this.light = scene.add.image(x, y, "glow").setDepth(19).setBlendMode(Phaser.BlendModes.ADD).setScale(0.9).setAlpha(0);
+    this.light = scene.add.image(x, y, "glow").setDepth(20.5).setBlendMode(Phaser.BlendModes.ADD).setScale(0.9).setAlpha(0);
     this.jab = 0;
   }
 
@@ -44,7 +44,7 @@ export class Player {
     const reach = this.jab > 0 ? Math.sin(this.jab * Math.PI) * 26 : 0;
     this.tool.setPosition(hx + Math.cos(this.angle) * (14 + reach), hy + Math.sin(this.angle) * (14 + reach));
     this.tool.setRotation(this.toolKey === "spear" ? this.angle + Math.PI / 4 : this.toolKey === "rod" ? this.angle + Math.PI / 4 : this.angle + Math.PI / 2);
-    this.light.setPosition(this.x, this.y).setAlpha(dark * 0.35);
+    this.light.setPosition(this.x, this.y).setAlpha(dark * 0.4).setScale(1.4);
   }
 
   setTool(id, hookOut) {

@@ -18,15 +18,28 @@ function plankBoard(g, x, y, w, h, fill, r) {
   gloss(g, x + 8, y + 10, x + 8, y + 30, 4, 0.45);
 }
 function tile() {
+  // One deck tile: three boards joined by thin seams, lashed with two rope bands, one outline around the tile.
   const [c, g] = canvas(128, 128); const r = rng(7);
-  const fills = [C.wood, shade(C.wood, 0.08), shade(C.wood, -0.05)];
-  for (let i = 0; i < 3; i++) plankBoard(g, 5 + i * 40, 4, 38, 120, fills[i], r);
-  for (const y of [22, 96]) {
-    body(g, rrect(2, y, 124, 12, 5), C.rope, { rim: 3, line: 4 });
+  const deck = rrect(4, 4, 120, 120, 10);
+  body(g, deck, C.wood, { line: 0 });
+  const fills = [C.wood, shade(C.wood, 0.07), shade(C.wood, -0.04)];
+  for (let i = 0; i < 3; i++) {
+    const x = 4 + i * 40;
+    g.save(); deck(g); g.clip(); g.fillStyle = fills[i]; g.fillRect(x + 2, 4, 36, 116);
+    g.fillStyle = shade(fills[i], -0.16); g.fillRect(x + 34, 4, 4, 120);
+    g.strokeStyle = shade(fills[i], -0.24); g.lineWidth = 2;
+    for (let k = 0; k < 1; k++) { const gx = x + 17 + (r() - 0.5) * 6; g.beginPath(); g.moveTo(gx, 12); g.bezierCurveTo(gx + 3, 40, gx - 3, 80, gx + 1, 116); g.stroke(); }
+    g.restore();
+    gloss(g, x + 8, 12, x + 8, 30, 3, 0.45);
+  }
+  for (const x of [42, 82]) line(g, [[x, 6], [x, 122]], "rgba(31,42,55,0.75)", 3);
+  for (const y of [24, 92]) {
+    body(g, rrect(3, y, 122, 11, 5), C.rope, { rim: 3, line: 3 });
     g.save(); g.strokeStyle = shade(C.rope, -0.3); g.lineWidth = 2;
-    for (let x = 8; x < 124; x += 8) { g.beginPath(); g.moveTo(x, y + 2); g.lineTo(x - 5, y + 10); g.stroke(); }
+    for (let x = 9; x < 124; x += 8) { g.beginPath(); g.moveTo(x, y + 2); g.lineTo(x - 5, y + 9); g.stroke(); }
     g.restore();
   }
+  deck(g); g.lineWidth = 5; g.strokeStyle = OUTLINE; g.stroke();
   return c;
 }
 function crack() {
@@ -54,17 +67,17 @@ function ghost(ok) {
 // ---------- water ----------
 function wrap(g, size, fn) { for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } }
 function water() {
-  const S = 256; const [c, g] = canvas(S, S); const r = rng(42);
+  const S = 512; const [c, g] = canvas(S, S); const r = rng(42);
   g.fillStyle = C.sea; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 9; i++) {
-    const x = r() * S, y = r() * S, rx = 30 + r() * 40, ry = 14 + r() * 14;
-    wrap(g, S, () => { g.fillStyle = "rgba(29,111,143,0.35)"; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); });
+  for (let i = 0; i < 22; i++) {
+    const x = r() * S, y = r() * S, rx = 26 + r() * 60, ry = 10 + r() * 18, a = 0.12 + r() * 0.16;
+    wrap(g, S, () => { g.fillStyle = `rgba(29,111,143,${a})`; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); });
   }
-  for (let i = 0; i < 16; i++) {
-    const x = r() * S, y = r() * S, w = 16 + r() * 22;
+  for (let i = 0; i < 40; i++) {
+    const x = r() * S, y = r() * S, w = 12 + r() * 26, a = 0.45 + r() * 0.35;
     wrap(g, S, () => {
-      g.strokeStyle = "rgba(79,180,200,0.7)"; g.lineWidth = 4; g.lineCap = "round";
-      g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y - 9, x + w, y); g.stroke();
+      g.strokeStyle = `rgba(79,180,200,${a})`; g.lineWidth = 3 + r() * 2; g.lineCap = "round";
+      g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y - 6 - w * 0.12, x + w, y); g.stroke();
     });
   }
   return c;
@@ -322,7 +335,7 @@ function puff() { const [c, g] = canvas(72, 72); body(g, circle(36, 36, 26), "#b
 function dropTex() { const [c, g] = canvas(24, 24); g.fillStyle = C.foam; g.beginPath(); g.arc(12, 12, 8, 0, TAU); g.fill(); g.strokeStyle = shade(C.sea, -0.2); g.lineWidth = 3; g.stroke(); return c; }
 function ring() { const [c, g] = canvas(128, 128); g.strokeStyle = "rgba(240,252,250,0.95)"; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.stroke(); return c; }
 function rain() { const [c, g] = canvas(8, 40); g.strokeStyle = "rgba(220,236,250,0.7)"; g.lineWidth = 3; g.beginPath(); g.moveTo(6, 2); g.lineTo(2, 38); g.stroke(); return c; }
-function glow() { const [c, g] = canvas(256, 256); const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, "rgba(255,190,110,0.85)"); gr.addColorStop(1, "rgba(255,160,80,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); return c; }
+function glow() { const [c, g] = canvas(256, 256); const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, "rgba(255,214,160,0.8)"); gr.addColorStop(0.5, "rgba(255,190,120,0.3)"); gr.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); return c; }
 function cloud() { const [c, g] = canvas(320, 200); const gr = g.createRadialGradient(160, 100, 10, 160, 100, 150); gr.addColorStop(0, "rgba(10,40,60,0.22)"); gr.addColorStop(1, "rgba(10,40,60,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(160, 100, 160, 100, 0, 0, TAU); g.fill(); return c; }
 function palmTop(g, x, y, s) {
   for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.3; body(g, ellipse(x + Math.cos(a) * 18 * s, y + Math.sin(a) * 18 * s, 22 * s, 8 * s, a), i % 2 ? C.palm : C.leafDark, { rim: 2, line: 3 }); }

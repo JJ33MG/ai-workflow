@@ -37,7 +37,7 @@ img.ic { width: 1.5em; height: 1.5em; object-fit: contain; vertical-align: middl
 .bar.low .track { animation: blink 1s infinite; }
 @keyframes blink { 50% { background: #f6b7a8; } }
 #clock { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; color: #6b6253; }
-#mute { position: absolute; right: 14px; top: 124px; width: 40px; height: 40px; padding: 0; font-size: 18px; }
+#mute { position: absolute; right: 14px; top: 160px; width: 40px; height: 40px; padding: 0; font-size: 18px; }
 
 /* hotbar */
 #hotbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; }
@@ -72,20 +72,22 @@ img.ic { width: 1.5em; height: 1.5em; object-fit: contain; vertical-align: middl
 /* panels */
 .overlay { position: absolute; inset: 0; background: rgba(15,30,45,.45); display: none; place-items: center; pointer-events: auto; }
 .overlay.show { display: grid; }
-.panel { width: min(560px, 94vw); max-height: 86vh; overflow: auto; padding: 14px 16px 16px; }
+.panel { width: min(800px, 96vw); max-height: 86vh; overflow: auto; padding: 14px 16px 16px; }
 .panel h2 { margin: 0 0 10px; font-weight: 700; font-size: 24px; display: flex; justify-content: space-between; align-items: center; }
 .panel .x { width: 40px; height: 40px; padding: 0; font-size: 18px; }
-.recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
-.recipe { border: 3px solid var(--ink); border-radius: 12px; padding: 8px; background: #fff; display: grid; gap: 6px; }
+.recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 8px; }
+.recipe { border: 3px solid var(--ink); border-radius: 12px; padding: 6px 8px; background: #fff; display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; }
+.recipe > img { width: 44px; height: 44px; }
+.recipe .nm { font-weight: 600; font-size: 15px; line-height: 1.1; margin-bottom: 3px; }
 .recipe.goal { border-color: var(--accent); box-shadow: 0 0 0 3px #ffd29b; }
 .recipe.made { opacity: .55; }
 .recipe .top { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 15px; line-height: 1.1; }
 .recipe .top img { width: 40px; height: 40px; }
-.needs { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; font-weight: 600; }
+.needs { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; font-weight: 600; }
 .needs span { display: flex; align-items: center; gap: 2px; }
-.needs img { width: 22px; height: 22px; }
+.needs img { width: 20px; height: 20px; }
 .needs .short { color: var(--bad); }
-.recipe .btn { padding: 6px 8px; font-size: 15px; box-shadow: 0 3px 0 var(--ink); }
+.recipe .btn { padding: 6px 10px; font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, 62px); gap: 6px; min-height: 66px; padding: 6px; border-radius: 12px; background: var(--paper2); }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .cols h3 { margin: 0 0 6px; font-size: 16px; display: flex; gap: 6px; align-items: center; }
@@ -109,7 +111,7 @@ body.touch .act .key, body.touch .slot .k { display: none; }
   #stats { width: 140px; padding: 6px 8px; } .bar img { width: 20px; height: 20px; }
   .slot { width: 48px; height: 48px; } .slot img { width: 36px; height: 36px; }
   .act { width: 60px; height: 60px; }
-  #mute { top: 112px; }
+  #mute { top: 128px; }
 }
 
 /* gesture hand (onboarding) */
