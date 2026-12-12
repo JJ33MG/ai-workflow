@@ -30,3 +30,10 @@ export async function done(job: string, summary: string, data?: unknown, taskId?
   await setSetting(KEY, { now: "wacht op nieuwe signalen en het volgende werk", since: now.toISOString(), busy: false, last: { ...a.last, [job]: { at: now.toISOString(), summary } } } satisfies Activity);
   await agentLogger(LEARNER_ID).info(summary, data, taskId);
 }
+
+/** A job that failed: no longer "busy", and the failure in the feed (the Debug Agent retries the task). */
+export async function failed(job: string, message: string, taskId?: string, now = new Date()) {
+  const a = await loadActivity();
+  await setSetting(KEY, { ...a, now: `${job} mislukte: ${message.slice(0, 160)} (wordt opnieuw geprobeerd)`, since: now.toISOString(), busy: false } satisfies Activity);
+  await agentLogger(LEARNER_ID).warn(`Lerende trader: ${job} mislukte: ${message.slice(0, 300)}`, undefined, taskId);
+}

@@ -50,4 +50,15 @@ describe.skipIf(!url)("learning trader activity", async () => {
     expect(r.journal).toContainEqual({ domain: "trade", kind: "signal", n: 1 });
     expect(r.activity.today.signalsScored).toBe(1);
   });
+  it("a failed job is no longer 'busy' and shows in the feed as a warning", async () => {
+    const { agents } = await import("../src/agents/index.js");
+    const { learnerAgent } = await import("../src/agents/learner.js");
+    expect(agents.get("learner")).toBe(learnerAgent);
+    await busy("model opnieuw trainen");
+    const { failed } = await import("../src/agents/learnerActivity.js");
+    await failed("hertrainen", "database weg");
+    expect(await loadActivity()).toMatchObject({ busy: false, now: expect.stringMatching(/hertrainen mislukte: database weg/) });
+    const log = await db.log.findFirstOrThrow({ where: { agentId: "learner" }, orderBy: { createdAt: "desc" } });
+    expect(log).toMatchObject({ level: "warn" });
+  });
 });
