@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tts"))
+sys.path.insert(0, os.path.join(HERE, ".."))
+from master import master  # noqa: E402  (13 Dec: final loudness master for the video check)
 W, H, S, FPS = 1920, 1080, 2, 30
 BG, PAPER, LINE, AMBER, RED, DIM, GREEN = (14, 18, 28), (226, 222, 210), (205, 214, 228), (255, 176, 46), (232, 72, 60), (90, 100, 120), (90, 200, 140)
 WATER, LAND = (20, 30, 48), (60, 80, 110)
@@ -291,6 +293,9 @@ def drone_bed(total, vol=0.3):
 def encode(frames_dir, wav, out_mp4):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", f"{frames_dir}/%06d.jpg", "-i", wav, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "21",
                     "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-shortest", out_mp4], check=True)
+    # 13 Dec: the raw mix sat at -19 to -20 LUFS with peaks up to +0.5 dBTP and failed the video check; master it (video copied).
+    # A long film (10+ min) keeps 128k AAC so it stays under the 45 MB upload limit.
+    return master(out_mp4, bitrate="192k" if os.path.basename(out_mp4).count("_short") else "128k")
 
 def short_suffix(n):
     """First Short: _short; the second (3 Dec: two Shorts per video): _short2, and so on."""

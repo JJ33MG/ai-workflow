@@ -1,7 +1,9 @@
 """Clipping kit (6 Dec): a 9:16 clip from 16:9 gameplay or podcast footage, in the campaign's layout: the footage as a
 strip in the middle on a blurred, darker copy of itself, the on-screen text in white with a thin black outline just
 above it (like the campaign's example videos), the original sound kept. Run with /tmp/claude-0/tts/bin/python (PIL)."""
-import os, subprocess, tempfile
+import os, subprocess, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from master import master  # noqa: E402  (13 Dec: final loudness master for the video check)
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1080, 1920
@@ -44,4 +46,6 @@ def render(src, parts, lines, out, crf=21, speed=1.0):
     af = (f"atempo={1 / speed:.4f}," if speed != 1.0 else "") + "loudnorm=I=-14:TP=-1.5"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", joined, "-i", txt, "-filter_complex", fc, "-map", "[v]", "-map", "0:a",
                     "-c:v", "libx264", "-crf", str(crf), "-preset", "medium", "-c:a", "aac", "-b:a", "160k", "-af", af, out], check=True)
+    # 13 Dec: one-pass loudnorm left some clips at -1.0 to -1.1 dBTP, right at the video check's limit; master to be sure.
+    master(out)
     return out

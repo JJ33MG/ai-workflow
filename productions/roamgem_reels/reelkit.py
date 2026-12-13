@@ -5,6 +5,8 @@ Version without music, cut on a fixed beat, so Jarne picks a trending sound in T
 Run with /tmp/claude-0/tts/bin/python (PIL, numpy)."""
 import math, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from master import master  # noqa: E402  (13 Dec: final loudness master, so every render passes src/lib/videoCheck.ts)
 
 W, H, FPS = 1080, 1920, 30
 RED, CREAM, INK, GREEN, WHITE = (176, 32, 40), (243, 236, 222), (30, 30, 30), (0, 45, 44), (255, 255, 255)
@@ -180,6 +182,7 @@ def encode_with_music(frames, total, music, start, out_mp4, fade_in=0.3, fade_ou
                     "-filter_complex", f"[1:a]afade=t=in:d={fade_in},afade=t=out:st={max(0, total - fade_out):.2f}:d={fade_out},loudnorm=I={loudness}:TP=-2[a]",
                     "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "9M", "-bufsize", "18M", "-preset", "medium",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", out_mp4], check=True)
+    return master(out_mp4)  # loudnorm alone left the AAC file near -1 dBTP: -14 LUFS, <= -1.5 dBTP, video copied
 
 def render(shots, out_mp4, work):
     """shots: list of (seconds, kind, args). kind: 'title', 'clip', 'map', 'polaroid', 'end'."""
@@ -269,6 +272,9 @@ def encode_narrated(frames, total, voice, out_mp4, bed=BED_TRACK, bed_start=20.0
     subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "0:v", "-map", "[a]",
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "9M", "-bufsize", "18M", "-preset", "medium",
                     "-c:a", "aac", "-b:a", "192k", out_mp4], check=True)
+    # 13 Dec: the voice was set to -1.5 dBTP and the bed then added on top, so RoamGem 8-19 peaked at -0.6 to 0.0 dBTP and
+    # failed the video check (<= -1 dBTP). The master brings the finished file to -14 LUFS, <= -1.5 dBTP, video copied.
+    return master(out_mp4)
 
 def gem_card(photo, name, rating, credit, n, t, heading=None):
     """A gem RoamGem found: polaroid with the real photo, its name, the Google rating, and the photo credit."""

@@ -1,4 +1,6 @@
-import subprocess, os
+import subprocess, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from master import master  # 13 Dec: final loudness master for the video check
 F = "/usr/share/fonts/opentype/inter/Inter-{}.otf"
 eps = [l.rstrip("\n").split("\t") for l in open("eps.tsv")]
 def dur(p): return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]))
@@ -22,5 +24,6 @@ for n, title, _ in eps:
     chapters.append((t,f"Episode {n}: {title}")); t+=dur(out); parts.append(out)
 open("list.txt","w").write("".join(f"file '{p}'\n" for p in parts))
 subprocess.run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i","list.txt","-c","copy","the_sticks_season1.mp4"],check=True)
+master("the_sticks_season1.mp4", bitrate="128k")  # -14 LUFS, <= -1.5 dBTP, video copied; 128k keeps 14 min under 45 MB
 open("chapters.txt","w").write("\n".join(f"{int(a//60)}:{int(a%60):02d} {n}" for a,n in chapters))
 print(round(t/60,1),"min")

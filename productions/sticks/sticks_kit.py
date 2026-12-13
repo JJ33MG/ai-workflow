@@ -6,6 +6,8 @@ from multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "tts"))
 from style import *  # noqa: F401,F403
+sys.path.insert(0, os.path.join(HERE, ".."))
+from master import master  # noqa: E402  (13 Dec: final loudness master for the video check)
 from PIL import Image, ImageDraw
 
 FPS = 30
@@ -108,4 +110,6 @@ def build(dirpath, lines, shots, cues, out_mp4):
     subprocess.run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(filters), "-map", "[mix]", f"{dirpath}/audio.wav"], check=True)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", f"{dirpath}/f/%05d.jpg", "-i", f"{dirpath}/audio.wav",
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "-shortest", out_mp4], check=True)
-    print(f"{total:.1f} s -> {out_mp4}")
+    # 13 Dec: the raw mix sat near -19 LUFS (S1E12 also peaked at -0.3 dBTP) and failed the video check; master it (video copied).
+    m = master(out_mp4)
+    print(f"{total:.1f} s -> {out_mp4} ({m['lufs']} LUFS, {m['tp']} dBTP)")
