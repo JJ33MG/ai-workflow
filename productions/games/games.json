@@ -83,6 +83,16 @@
     "kind": "3D overleven in 4 hoofdstukken: vlot en haai, zeilen door de storm, het eiland, de overlevenden redden (EN/NL, opslaan)",
     "status": "ready",
     "added": "2026-12-12",
-    "note": "Klaar om in te dienen op CrazyGames (Basic Launch, alleen desktop: muis en toetsenbord, geen touch). Zip (met CrazyGames SDK), 3 covers en de antwoorden hieronder. De 2 previewvideo's staan nog niet online (mp4's gaan niet mee in git): eerst op de videoserver zetten."
+    "note": "Klaar om in te dienen op CrazyGames (Basic Launch, alleen desktop: muis en toetsenbord, geen touch). Zip (met CrazyGames SDK), 3 covers en de antwoorden hieronder. De 2 previewvideo's staan nog niet online (mp4's gaan niet mee in git): eerst op de videoserver zetten.",
+    "videos": [
+      {
+        "name": "preview landscape 1920x1080",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/ebc7d46bd6088027.mp4"
+      },
+      {
+        "name": "preview portrait 1080x1620",
+        "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/5ed964f05afd8f4e.mp4"
+      }
+    ]
   }
 ]
