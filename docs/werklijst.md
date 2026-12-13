@@ -25,7 +25,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] Lichtere foto's, /costs in fr/es/it — klaar (12 dec, 759 nieuwe pagina's, foto's tot 75% lichter); wacht op Jarnes akkoord om te pushen
 - [x] Games: Plank to Paradise 3D-proef live (12 dec): eiland, bouwen met +, mikhulp, Q/E-wisselen
 - [x] Plank to Paradise hoofdstuk 1-3 live (12 dec): crash/haai, zeilen/storm/huisdier, eiland (kamp, boerderij, boog, antenne)
-- [x] Plank to Paradise hoofdstuk 4 (overlevenden redden, dorp, slotkeuze) + balk met spullen in tabbladen — live (12 dec); spel volledig. Volgende: Jarne laat testen, daarna indienen
+- [x] Plank to Paradise hoofdstuk 4 + indienpakket CrazyGames klaar (13 dec: SDK, zip 1,4 MB, covers, previews; alleen desktop). Wacht op Jarne: spelen en indienen
 - [x] Trader: gratis bronnen (nieuws, CoinGecko, DexScreener), terugblik gemiste winnaars, €100-portefeuille op papier, Grok op X + web (3+1 vragen/dag, max €0,35/dag) — live (12 dec)
 - [x] Black Box nieuwe stijl: voorbeeld afgekeurd door Jarne (te statisch; bewegende AI-video te duur). Black Box Shorts gepauzeerd (12 dec) tot er een goedkopere verbetering is
 - [x] Telegram rustig: 2 overzichten per dag (08:45, 21:05), korte goedkeuringen, ideeën in vast kort formaat, nachtrust — live (12 dec, akkoord Jarne); clipzss-reels op 3 vaste momenten
