@@ -12,6 +12,7 @@ import path from "node:path";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { assertApiBudget, recordCost } from "./budget.js";
+import { costBusinessId } from "./costBusiness.js";
 import { startOfDay } from "./money.js";
 import { saveVideo, videosDir } from "./videoPosts.js";
 
@@ -88,10 +89,19 @@ async function download(deps: Deps, url: string): Promise<Buffer> {
   return Buffer.from(await res.arrayBuffer());
 }
 
-export interface ImageRequest { prompt: string; aspectRatio?: string; n?: number; imageUrl?: string; agentId?: string; note?: string }
+/** `businessId`: the business the picture or shot is for (e.g. black-box-files); its cost is counted there. */
+export interface ImageRequest { prompt: string; aspectRatio?: string; n?: number; imageUrl?: string; agentId?: string; note?: string; businessId?: string }
+
+/** The business a request names (older names mapped), null for none; an unknown one is refused, not guessed. */
+function requestBusiness(name: unknown): string | null {
+  if (name == null || name === "") return null;
+  const id = costBusinessId(String(name));
+  if (!id) throw new Error(`businessId onbekend: ${String(name).slice(0, 40)}`);
+  return id;
+}
 
 /** Checks and normalises an image request; throws a readable error. */
-export function imageBody(r: ImageRequest): { path: string; body: Record<string, unknown>; estimateCents: number; n: number } {
+export function imageBody(r: ImageRequest): { path: string; body: Record<string, unknown>; estimateCents: number; n: number; businessId: string | null } {
   const prompt = String(r.prompt ?? "").trim();
   if (!prompt) throw new Error("prompt ontbreekt");
   if (prompt.length > 4000) throw new Error("prompt is te lang (max 4000 tekens)");
@@ -103,7 +113,8 @@ export function imageBody(r: ImageRequest): { path: string; body: Record<string,
     if (!/^https:\/\//.test(r.imageUrl)) throw new Error("imageUrl moet een https-adres zijn");
     body.image = { url: r.imageUrl, type: "image_url" };
   }
-  return { path: r.imageUrl ? "/images/edits" : "/images/generations", body, n, estimateCents: n * PRICE.image + (r.imageUrl ? PRICE.imageInput : 0) };
+  const businessId = requestBusiness(r.businessId);
+  return { path: r.imageUrl ? "/images/edits" : "/images/generations", body, n, estimateCents: n * PRICE.image + (r.imageUrl ? PRICE.imageInput : 0), businessId };
 }
 
 /** Generates (or, with imageUrl, edits from a reference) 1-4 images, keeps them and records the cost. */
@@ -118,7 +129,7 @@ export async function generateImages(r: ImageRequest, d: Partial<Deps> = {}): Pr
   const usage = json.usage as { cost_in_usd_ticks?: number } | undefined;
   const costCents = usage?.cost_in_usd_ticks != null ? ticksToCents(usage.cost_in_usd_ticks) : req.estimateCents;
   // The cost is recorded before anything else can fail: xAI has already billed it.
-  await recordCost({ agentId: r.agentId ?? "marketing", category: CATEGORY, amountCents: costCents, currency: "USD", note: r.note ?? `image x${req.n}`, data: { model: IMAGE_MODEL, prompt: req.body.prompt, usage }, occurredAt: now });
+  await recordCost({ agentId: r.agentId ?? "marketing", category: CATEGORY, amountCents: costCents, currency: "USD", note: r.note ?? `image x${req.n}`, data: { model: IMAGE_MODEL, prompt: req.body.prompt, usage }, occurredAt: now, businessId: req.businessId });
   const urls: string[] = [];
   for (const item of data) {
     const buf = item.b64_json ? Buffer.from(item.b64_json, "base64") : item.url ? await download(deps, item.url) : null;
@@ -130,10 +141,10 @@ export async function generateImages(r: ImageRequest, d: Partial<Deps> = {}): Pr
   return { urls, costCents };
 }
 
-export interface VideoRequest { prompt?: string; imageUrl?: string; duration?: number; resolution?: string; aspectRatio?: string; agentId?: string; note?: string }
-interface Job { requestId: string; estimateCents: number; startedAt: string; agentId: string; note: string; url?: string; costCents?: number; failed?: string }
+export interface VideoRequest { prompt?: string; imageUrl?: string; duration?: number; resolution?: string; aspectRatio?: string; agentId?: string; note?: string; businessId?: string }
+interface Job { requestId: string; estimateCents: number; startedAt: string; agentId: string; note: string; businessId?: string | null; url?: string; costCents?: number; failed?: string }
 
-export function videoBody(r: VideoRequest): { body: Record<string, unknown>; estimateCents: number } {
+export function videoBody(r: VideoRequest): { body: Record<string, unknown>; estimateCents: number; businessId: string | null } {
   const prompt = String(r.prompt ?? "").trim();
   if (!prompt && !r.imageUrl) throw new Error("prompt of imageUrl ontbreekt");
   const duration = Math.floor(Number(r.duration ?? 5));
@@ -148,7 +159,7 @@ export function videoBody(r: VideoRequest): { body: Record<string, unknown>; est
     if (!/^https:\/\//.test(r.imageUrl)) throw new Error("imageUrl moet een https-adres zijn");
     body.image = { url: r.imageUrl };
   }
-  return { body, estimateCents: duration * PRICE.videoPerSecond[resolution] + (r.imageUrl ? PRICE.videoInput : 0) };
+  return { body, estimateCents: duration * PRICE.videoPerSecond[resolution] + (r.imageUrl ? PRICE.videoInput : 0), businessId: requestBusiness(r.businessId) };
 }
 
 const jobs = async () => (await getSetting<Record<string, Job>>(JOBS_KEY)) ?? {};
@@ -167,7 +178,7 @@ async function saveJob(job: Job): Promise<void> {
 export async function startVideo(r: VideoRequest, d: Partial<Deps> = {}): Promise<{ requestId: string; estimateCents: number }> {
   const deps = { ...realDeps(), ...d };
   if (!deps.apiKey) throw new Error("XAI_API_KEY ontbreekt");
-  const { body, estimateCents } = videoBody(r);
+  const { body, estimateCents, businessId } = videoBody(r);
   const now = deps.now();
   await assertRoom(estimateCents, now);
   const { json } = await xai(deps, "POST", "/videos/generations", body);
@@ -175,8 +186,8 @@ export async function startVideo(r: VideoRequest, d: Partial<Deps> = {}): Promis
   if (!requestId) throw new Error("xAI gaf geen request_id terug");
   const agentId = r.agentId ?? "marketing";
   const note = r.note ?? `video ${body.duration}s ${body.resolution}`;
-  await recordCost({ agentId, category: CATEGORY, amountCents: estimateCents, currency: "USD", note, data: { model: VIDEO_MODEL, requestId, estimate: true, prompt: body.prompt }, occurredAt: now });
-  await saveJob({ requestId, estimateCents, startedAt: now.toISOString(), agentId, note });
+  await recordCost({ agentId, category: CATEGORY, amountCents: estimateCents, currency: "USD", note, data: { model: VIDEO_MODEL, requestId, estimate: true, prompt: body.prompt }, occurredAt: now, businessId });
+  await saveJob({ requestId, estimateCents, startedAt: now.toISOString(), agentId, note, businessId });
   return { requestId, estimateCents };
 }
 
@@ -204,7 +215,7 @@ export async function videoStatus(requestId: string, d: Partial<Deps> = {}): Pro
   const ticks = (json.usage as { cost_in_usd_ticks?: number } | undefined)?.cost_in_usd_ticks;
   const costCents = ticks != null ? ticksToCents(ticks) : job.estimateCents;
   if (Math.abs(costCents - job.estimateCents) > 1e-9) {
-    await recordCost({ agentId: job.agentId, category: CATEGORY, amountCents: costCents - job.estimateCents, currency: "USD", note: `${job.note} (correctie naar xAI's prijs)`, data: { requestId, ticks } });
+    await recordCost({ agentId: job.agentId, category: CATEGORY, amountCents: costCents - job.estimateCents, currency: "USD", note: `${job.note} (correctie naar xAI's prijs)`, data: { requestId, ticks }, businessId: job.businessId });
   }
   await saveJob({ ...job, url: saved.url, costCents });
   return { status: "done", url: saved.url, costCents };

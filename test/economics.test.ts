@@ -89,6 +89,29 @@ describe("buildEconomics", () => {
     expect(e.businesses.find((b) => b.id === "etsy-pod")!.verdict).toBe("stil");
   });
 
+  it("a cost that names its business goes to that business, else to the agent's business, else to 'algemeen'", () => {
+    const e = buildEconomics({
+      now: NOW, weeks: 2, timezone: TZ, businesses: [biz("etsy-pod"), biz("black-box-files"), biz("roadgem")], agentBusiness, firstSeen: old,
+      costs: [
+        { ...cost("marketing", "grok_imagine", 30, "2026-12-09T10:00:00Z"), businessId: "black-box-files" },
+        { ...cost("marketing", "claude_api", 7, "2026-12-09T10:00:00Z"), businessId: "roadgem" },
+        // An explicit business wins over the agent's own business.
+        { ...cost("etsy-pod", "claude_api", 5, "2026-12-09T10:00:00Z"), businessId: "black-box-files" },
+        // Unknown business: falls back to the agent's (etsy-pod), and for a company-wide agent to 'algemeen'.
+        { ...cost("etsy-pod", "claude_api", 3, "2026-12-09T10:00:00Z"), businessId: "nope" },
+        { ...cost("marketing", "claude_api", 2, "2026-12-09T10:00:00Z"), businessId: null },
+        cost("marketing", "claude_api", 1, "2026-12-09T10:00:00Z"),
+      ],
+      sales: [],
+    });
+    const total = (id: string) => e.businesses.find((b) => b.id === id)!.totals.costs;
+    expect(total("black-box-files")).toBe(35);
+    expect(e.businesses.find((b) => b.id === "black-box-files")!.weeks[0].costs.imagine).toBe(30); // W50
+    expect(total("roadgem")).toBe(7);
+    expect(total("etsy-pod")).toBe(3);
+    expect(total("algemeen")).toBe(3);
+  });
+
   it("stopkandidaat: costs in each of the last 4 complete weeks, no revenue, not launching, older than 30 days", () => {
     const e = buildEconomics({
       now: NOW, weeks: 8, timezone: TZ, businesses: [biz("clipping")], agentBusiness, firstSeen: old,

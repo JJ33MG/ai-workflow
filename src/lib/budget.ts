@@ -1,5 +1,6 @@
 import { config } from "../config.js";
 import { db } from "../db.js";
+import { costBusinessId } from "./costBusiness.js";
 import { startOfDay, toEurCents } from "./money.js";
 
 export class BudgetExceededError extends Error {
@@ -34,8 +35,14 @@ export async function recordCost(input: {
   data?: unknown;
   /** When it was spent (default: now); a job that knows its own "now" passes it. */
   occurredAt?: Date;
+  /**
+   * The business it was spent for, when the caller knows it for sure (e.g. a video of one channel). Older names
+   * (the-sticks, routify …) are mapped; an unknown one is stored as none. Without it the agent's business counts.
+   */
+  businessId?: string | null;
 }): Promise<void> {
+  const { businessId, ...rest } = input;
   await db.cost.create({
-    data: { ...input, data: input.data === undefined ? undefined : (input.data as object) },
+    data: { ...rest, data: input.data === undefined ? undefined : (input.data as object), businessId: costBusinessId(businessId) },
   });
 }

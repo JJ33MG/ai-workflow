@@ -260,7 +260,10 @@ describe("youtube flow", () => {
     const base = { refreshAccess: async () => "access", setThumbnail: async () => undefined,
       uploadVideo: async (_t: string, r: unknown) => { sent.push(r as never); return { id: "vidL", privacyStatus: "public" }; } };
     const loc = { es: { title: "Cuatro motores", description: "d" }, pt: { title: "Quatro", description: "d" }, de: { title: "Vier", description: "d" }, fr: { title: "Quatre", description: "d" }, hi: { title: "चार", description: "d" } };
-    await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, { ...base, translate: async () => loc }, false);
+    const forBusiness: unknown[] = [];
+    await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, { ...base, translate: async (_t: string, _d: string, business?: string) => { forBusiness.push(business); return loc; } }, false);
+    // The translation's cost is counted for the video's own business (13 Dec), not for the company-wide marketing agent.
+    expect(forBusiness).toEqual(["black-box-files"]);
     expect(Object.keys(sent[0].localizations ?? {})).toEqual(["es", "pt", "de", "fr", "hi"]);
     expect(sent[0].localizations?.es.title).toBe("Cuatro motores");
     const V2 = "https://brain.example/files/videos/abcd5678.mp4";

@@ -271,7 +271,7 @@ export function planQuestion(i: { want: "market" | "research"; spentCents: numbe
   return i.watched > 0 && fits(i.expected.warnings) ? "warnings" : null;
 }
 
-async function ask(kind: GrokKind, body: object, agentId: string, now: Date, fetchImpl?: typeof fetch) {
+async function ask(kind: GrokKind, body: object, agentId: string, now: Date, fetchImpl?: typeof fetch, businessId?: string) {
   await assertApiBudget();
   const res = await (fetchImpl ?? fetch)(API, {
     method: "POST",
@@ -283,14 +283,14 @@ async function ask(kind: GrokKind, body: object, agentId: string, now: Date, fet
   const json = (await res.json()) as Parameters<typeof parseGrokResponse>[0] & { usage?: { cost_in_usd_ticks?: number } };
   const costCents = grokCostCents(json.usage);
   const note = kind === "research" ? "Grok-onderzoeksvraag (lerende trader)" : kind === "warnings" ? "Grok: waarschuwingen over gevolgde coins (lerende trader)" : "Grok: X en web over crypto (lerende trader)";
-  await recordCost({ agentId, category: GROK_X_CATEGORY, amountCents: costCents, currency: "USD", note, data: { usage: json.usage, kind }, occurredAt: now });
+  await recordCost({ agentId, category: GROK_X_CATEGORY, amountCents: costCents, currency: "USD", note, data: { usage: json.usage, kind }, occurredAt: now, ...(businessId ? { businessId } : {}) });
   return { text: parseGrokResponse(json).text, costCents };
 }
 
 export type MarketResult = { status: "no_key" } | { status: "not_due" } | { status: "cap"; spentCents: number; capCents: number } | ({ status: "ok"; kind: "market" | "warnings"; costCents: number } & MarketAnswer);
 
 /** One market question (or only the warnings when the full one does not fit), within the daily cap. Without a key it does nothing. */
-export async function fetchMarket(o: { agentId: string; accounts: string[]; watch: XWatch[]; now?: Date; fetchImpl?: typeof fetch; settings?: GrokSettings }): Promise<MarketResult> {
+export async function fetchMarket(o: { agentId: string; businessId?: string; accounts: string[]; watch: XWatch[]; now?: Date; fetchImpl?: typeof fetch; settings?: GrokSettings }): Promise<MarketResult> {
   if (!isGrokXConfigured()) return { status: "no_key" };
   const now = o.now ?? new Date();
   const s = o.settings ?? (await loadGrokSettings());
@@ -300,14 +300,14 @@ export async function fetchMarket(o: { agentId: string; accounts: string[]; watc
   const kind = planQuestion({ want: "market", spentCents: spent, expected, watched: o.watch.length, marketLeft: 0, capCents: s.capCents });
   if (!kind || kind === "research") return { status: "cap", spentCents: spent, capCents: s.capCents };
   const body = marketBody({ model: config.grok.sourcesModel, accounts: o.accounts, now, watch: o.watch, mentions: kind === "market", windowMin: windowMin(s.marketPerDay) });
-  const r = await ask(kind, body, o.agentId, now, o.fetchImpl);
+  const r = await ask(kind, body, o.agentId, now, o.fetchImpl, o.businessId);
   return { status: "ok", kind, costCents: r.costCents, ...parseMarketAnswer(r.text) };
 }
 
 export type ResearchResult = { status: "no_key" } | { status: "not_due" } | { status: "cap"; spentCents: number; capCents: number } | { status: "ok"; ideas: GrokIdea[]; costCents: number };
 
 /** The research question, only when it fits next to the market questions still to come today. */
-export async function fetchResearch(o: { agentId: string; features: string[]; now?: Date; fetchImpl?: typeof fetch; settings?: GrokSettings }): Promise<ResearchResult> {
+export async function fetchResearch(o: { agentId: string; businessId?: string; features: string[]; now?: Date; fetchImpl?: typeof fetch; settings?: GrokSettings }): Promise<ResearchResult> {
   if (!isGrokXConfigured()) return { status: "no_key" };
   const now = o.now ?? new Date();
   const s = o.settings ?? (await loadGrokSettings());
@@ -315,6 +315,6 @@ export async function fetchResearch(o: { agentId: string; features: string[]; no
   const spent = await grokXSpentToday(now);
   const expected = { market: await expectedCents("market"), warnings: 0, research: await expectedCents("research") };
   if (!planQuestion({ want: "research", spentCents: spent, expected, watched: 0, marketLeft: marketQuestionsLeft(now, s.marketPerDay), capCents: s.capCents })) return { status: "cap", spentCents: spent, capCents: s.capCents };
-  const r = await ask("research", researchBody({ model: config.grok.sourcesModel, now, features: o.features }), o.agentId, now, o.fetchImpl);
+  const r = await ask("research", researchBody({ model: config.grok.sourcesModel, now, features: o.features }), o.agentId, now, o.fetchImpl, o.businessId);
   return { status: "ok", ideas: parseIdeas(r.text), costCents: r.costCents };
 }

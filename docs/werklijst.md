@@ -35,6 +35,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
 - [x] Crypto: "welke signalen klopten" op de pagina Beleggen: de top 5 van elk rapport een week later tegen BTC (11 dec; eerste uitslag 17 dec)
 - [x] Brain: elke week kosten vs. opbrengst per bedrijf (dashboard Bedrijven → Kosten vs. opbrengst; maandag 08:40 stopkandidaten in het ochtendoverzicht; stopt zelf niets) — gebouwd 13 dec, push na 06:30
+- [x] Kosten vs. opbrengst: een kost kan zijn bedrijf zelf dragen (Cost.businessId, 13 dec): YouTube-vertalingen per kanaal, Etsy-marketing (SEO, Pinterest, Meta, Etsy Ads), marketingreview per bedrijf, Grok van de lerende trader, imagine met businessId. Nog open: Black Box-scripts in productions/ geven businessId nog niet mee aan /api/imagine; videotekstcontrole (videoCheck) en chat blijven onder het eigen bedrijf van de agent
 
 ## Wacht op Jarne
 - **Belangrijkst (12 dec): nieuwe clipcampagnes kiezen** — alle campagnes (ook Marvel) hebben geen nieuwe momenten meer; 144 nieuwe op Telegram, kies er 2-3 en stuur de links

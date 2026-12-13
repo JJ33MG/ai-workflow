@@ -186,13 +186,14 @@ registerApprovalExecutor("youtube_upload", async (p) => {
 });
 
 type Api = Pick<typeof ytApi, "refreshAccess" | "uploadVideo" | "setThumbnail"> & Partial<Pick<typeof ytApi, "uploadCaptions" | "updateSnippet">>
-  & { translate?: (title: string, description: string) => Promise<Localizations> };
+  & { translate?: (title: string, description: string, business?: string) => Promise<Localizations> };
 
 const Translation = z.object(Object.fromEntries(LANGUAGES.map((l) => [l, z.object({ title: z.string(), description: z.string() })])) as Record<(typeof LANGUAGES)[number], z.ZodObject<{ title: z.ZodString; description: z.ZodString }>>);
 /** 8 Dec: the title and description in Spanish, Portuguese, German, French and Hindi (the cheap model; a few cents). */
-export async function translateKit(title: string, description: string): Promise<Localizations> {
+export async function translateKit(title: string, description: string, business?: string): Promise<Localizations> {
   return askJson({
-    agentId: "marketing", purpose: "YouTube-titel en -beschrijving vertalen", model: config.models.cheap, effort: "low", maxTokens: 6000, schema: Translation,
+    // The cost counts for the video's own business (library names such as the-sticks are mapped when recorded).
+    agentId: "marketing", ...(business ? { businessId: business } : {}), purpose: "YouTube-titel en -beschrijving vertalen", model: config.models.cheap, effort: "low", maxTokens: 6000, schema: Translation,
     system: "Translate a YouTube title and description into Spanish (es), Brazilian Portuguese (pt), German (de), French (fr) and Hindi (hi). "
       + "Natural, like a native YouTuber would write it; keep the hook. Keep numbers, names, flight numbers, URLs, timestamps (chapters) and #hashtags exactly as they are. Titles under 100 characters.",
     prompt: `Title: ${title}\n\nDescription:\n${description}`,
@@ -238,7 +239,7 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   let resource: object = videoResource({ business: v.business, ytTitle: v.ytTitle ?? v.title, ytDescription: description, ytTags: v.ytTags ?? "" });
   let langs = "";
   if (api.translate && v.business !== "clipping") {  // clips stay private for Content Rewards; no need
-    try { resource = withLocalizations(resource, await api.translate(v.ytTitle ?? v.title, description)); langs = ", in 6 talen"; }
+    try { resource = withLocalizations(resource, await api.translate(v.ytTitle ?? v.title, description, v.business)); langs = ", in 6 talen"; }
     catch { langs = " (vertalen lukte niet; alleen Engels)"; }
   }
   const r = await api.uploadVideo(access, resource, mp4);

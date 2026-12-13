@@ -18,6 +18,8 @@ import {
 import { LEARNER_ID, recordRun } from "./learnerActivity.js";
 
 const STATUS_KEY = "learner.sources";
+/** The Grok questions are about the crypto coins the learning trader follows: copy-trade's costs (13 Dec). */
+const TRADER_BUSINESS = "copy-trade";
 const DAY = 86_400_000;
 /** Retention: headlines 60 days, snapshots 45 days (the retro study looks 30 days back plus a day before each entry). */
 export const KEEP_NEWS_DAYS = 60;
@@ -245,7 +247,7 @@ export async function collectX(deps: { fetchImpl?: typeof fetch; now?: Date; tas
   const watch = await watchList(now);
   let r: Awaited<ReturnType<typeof fetchMarket>>;
   try {
-    r = await fetchMarket({ agentId: LEARNER_ID, accounts, watch, now, fetchImpl: deps.fetchImpl, settings });
+    r = await fetchMarket({ agentId: LEARNER_ID, businessId: TRADER_BUSINESS, accounts, watch, now, fetchImpl: deps.fetchImpl, settings });
   } catch (e) {
     await saveStatus([{ id: "x-grok", ok: false, count: 0, error: (e as Error).message }], now, deps.taskId);
     return { status: "error" as const, added: 0, warnings: 0 };
@@ -300,7 +302,7 @@ export async function collectResearch(deps: { fetchImpl?: typeof fetch; now?: Da
   const settings = await loadGrokSettings();
   let r: Awaited<ReturnType<typeof fetchResearch>>;
   try {
-    r = await fetchResearch({ agentId: LEARNER_ID, features: knownFeatureValues(), now, fetchImpl: deps.fetchImpl, settings });
+    r = await fetchResearch({ agentId: LEARNER_ID, businessId: TRADER_BUSINESS, features: knownFeatureValues(), now, fetchImpl: deps.fetchImpl, settings });
   } catch (e) {
     await saveStatus([{ id: "grok-research", ok: false, count: 0, error: (e as Error).message }], now, deps.taskId);
     return { status: "error" as const, ideas: 0, proposed: 0 };

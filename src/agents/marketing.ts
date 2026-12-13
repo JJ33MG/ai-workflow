@@ -46,6 +46,8 @@ import { runCheck } from "./aiVisibility.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 const ID = "marketing";
+/** The Etsy shop (All You Can Wish): SEO, Pinterest pins and Meta posts of its listings are its costs (13 Dec). */
+const ETSY_BUSINESS = "etsy-pod";
 const DAY = 24 * 60 * 60 * 1000;
 const MAX_NEW_PLAYS = 3;
 const MIN_LISTING_AGE_DAYS = 7;
@@ -112,6 +114,7 @@ async function marketingReview(payload: Record<string, unknown>, ctx: TaskContex
 
     const review = await askJson({
       agentId: ID,
+      businessId: b.id,
       purpose: "marketing_review",
       effort: "medium",
       maxTokens: 12000,
@@ -240,6 +243,7 @@ async function runPlay(payload: Record<string, unknown>, { log, taskId }: TaskCo
 
     const { listings } = await askJson({
       agentId: ID,
+      businessId: play.businessId,
       purpose: "marketing_seo",
       effort: "medium",
       schema: SeoSchema,
@@ -327,6 +331,7 @@ async function seoRewriteAll(_payload: Record<string, unknown>, { log, taskId }:
     try {
       result = await askJson({
         agentId: ID,
+        businessId: ETSY_BUSINESS,
         purpose: "marketing_seo_rewrite",
         effort: "medium",
         schema: SeoSchema,
@@ -492,6 +497,7 @@ async function pinterestPins(payload: Record<string, unknown>, { log, taskId }: 
   const boards = await pinterest.listBoards();
   const { pins } = await askJson({
     agentId: ID,
+    businessId: ETSY_BUSINESS,
     purpose: "pinterest_pins",
     effort: "low",
     schema: PinSchema,
@@ -525,7 +531,7 @@ ${JSON.stringify(
     const link = `https://www.etsy.com/listing/${l.etsyListingId}`;
     const created = await pinterest.createPin({ boardId: board.id, title: pin.title, description: pin.description, altText: pin.altText, link, imageUrl });
     await db.socialPost.create({
-      data: { platform: "pinterest", businessId: "etsy-pod", refId: l.id, externalId: created.id, board: board.name, title: pin.title, link },
+      data: { platform: "pinterest", businessId: ETSY_BUSINESS, refId: l.id, externalId: created.id, board: board.name, title: pin.title, link },
     });
     done++;
   }
@@ -642,6 +648,7 @@ async function metaPosts(payload: Record<string, unknown>, { log, taskId }: Task
 
   const { posts } = await askJson({
     agentId: ID,
+    businessId: ETSY_BUSINESS,
     purpose: "meta_posts",
     effort: "low",
     schema: MetaSchema,
@@ -716,7 +723,7 @@ registerApprovalExecutor("social_post", async (p) => {
       const externalId = platform === "facebook"
         ? await meta.postToFacebook(c, String(p.photoUrl), String(p.facebook))
         : await meta.postToInstagram(c, String(p.photoUrl), String(p.instagram));
-      await db.socialPost.create({ data: { platform, businessId: "etsy-pod", refId: listingId, externalId, title: String(p.title), link: String(p.link) } });
+      await db.socialPost.create({ data: { platform, businessId: ETSY_BUSINESS, refId: listingId, externalId, title: String(p.title), link: String(p.link) } });
       made++;
     } catch (err) {
       // One platform failing (e.g. Instagram refusing the photo's shape) must not stop the other.

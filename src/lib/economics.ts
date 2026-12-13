@@ -1,7 +1,8 @@
 // Costs vs. revenue per business per ISO week (Europe/Prague), and a verdict per business over the last 4 complete
 // weeks (backlog, 12 Dec: "elke week kosten vs. opbrengst per bedrijf, stoppen wat niets oplevert").
 // Only recorded rows count: Cost and Sale, tied to a business through the agent's businessId (as on the dashboard).
-// Costs of company-wide agents (businessId null, e.g. marketing, ceo, scout) go to the row "algemeen".
+// A cost row that names its own business (Cost.businessId, 13 Dec: e.g. marketing's work for one YouTube channel)
+// counts for that business. Other costs of company-wide agents (marketing, ceo, scout …) go to the row "algemeen".
 // The Brain never stops anything on this: the weekly task only puts a line in the morning digest; Jarne decides.
 import { BUSINESSES, type BusinessDefinition } from "../businesses.js";
 import { config } from "../config.js";
@@ -75,7 +76,11 @@ export function weekWindows(now: Date, n: number, tz = config.timezone): WeekWin
 }
 
 export interface MoneyRow { agentId: string; amountCents: number; currency: string; occurredAt: Date }
-export interface CostRow extends MoneyRow { category: string }
+export interface CostRow extends MoneyRow {
+  category: string;
+  /** The business the cost was spent for, when recorded; wins over the agent's business. */
+  businessId?: string | null;
+}
 
 export interface EconomicsInput {
   now: Date;
@@ -137,10 +142,11 @@ export function buildEconomics(input: EconomicsInput): Economics {
     const b = input.agentBusiness[agentId];
     return b && known.has(b) ? b : GENERAL_ID;
   };
+  const costOwner = (c: CostRow) => (c.businessId && known.has(c.businessId) ? c.businessId : ownerOf(c.agentId));
   const weekOf = (d: Date) => all.find((w) => d >= w.start && d < w.end)?.key;
 
   for (const c of input.costs) {
-    const cell = cells.get(ownerOf(c.agentId))!.get(weekOf(c.occurredAt) ?? "");
+    const cell = cells.get(costOwner(c))!.get(weekOf(c.occurredAt) ?? "");
     if (!cell) continue;
     const eur = toEurCents(c.amountCents, c.currency);
     cell.costs[costGroup(c.category)] += eur;
@@ -210,14 +216,15 @@ export async function loadEconomics(now = new Date(), weeks = 8): Promise<Econom
   const agentBusiness: Record<string, string | null> = {};
   for (const [id, a] of agents) agentBusiness[id] = a.businessId;
   const [costs, sales, firstCost, firstSale] = await Promise.all([
-    db.cost.findMany({ where: { occurredAt: { gte: from, lte: now } }, select: { agentId: true, category: true, amountCents: true, currency: true, occurredAt: true } }),
+    db.cost.findMany({ where: { occurredAt: { gte: from, lte: now } }, select: { agentId: true, businessId: true, category: true, amountCents: true, currency: true, occurredAt: true } }),
     db.sale.findMany({ where: { occurredAt: { gte: from, lte: now } }, select: { agentId: true, amountCents: true, currency: true, occurredAt: true } }),
-    db.cost.groupBy({ by: ["agentId"], _min: { occurredAt: true } }),
+    db.cost.groupBy({ by: ["agentId", "businessId"], _min: { occurredAt: true } }),
     db.sale.groupBy({ by: ["agentId"], _min: { occurredAt: true } }),
   ]);
   const firstSeen: Record<string, Date | undefined> = {};
   for (const row of [...firstCost, ...firstSale]) {
-    const b = agentBusiness[row.agentId];
+    const own = "businessId" in row ? row.businessId : null;
+    const b = (typeof own === "string" && own) || agentBusiness[row.agentId];
     const t = row._min.occurredAt;
     if (!b || !t) continue;
     if (!firstSeen[b] || t < firstSeen[b]!) firstSeen[b] = t;

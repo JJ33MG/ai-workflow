@@ -198,7 +198,8 @@ describe.skipIf(!url)("learning trader outside sources", async () => {
       const sent = JSON.parse(String(((grok as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][1]).body));
       expect(sent.model).toBe(config.grok.sourcesModel);
       expect(sent.tools.map((t: { type: string }) => t.type)).toEqual(["x_search", "web_search"]);
-      expect(await db.cost.findFirst({ where: { category: "grok_x" } })).toMatchObject({ data: { kind: "market" } });
+      // The learning trader's Grok questions are copy-trade's costs (13 Dec), named on the row itself.
+      expect(await db.cost.findFirst({ where: { category: "grok_x" } })).toMatchObject({ data: { kind: "market" }, businessId: "copy-trade" });
       const post = await db.marketSignal.findFirstOrThrow({ where: { kind: "x_post" } });
       expect(post.value).toMatchObject({ likes: 900, paid: true, followers: 250000 });
       const w = await db.marketSignal.findFirstOrThrow({ where: { kind: "x_warning" } });
@@ -226,6 +227,7 @@ describe.skipIf(!url)("learning trader outside sources", async () => {
       const ideas = JSON.stringify({ ideas: [{ idea: "Long boosts dump", why: "study", evidence_url: "https://example.com/s", testable_as: "promotijd=>6u:lose" }, { idea: "Read LP locks", why: "", evidence_url: null, testable_as: "lplock=ja:win" }] });
       const rr = await src.collectResearch({ fetchImpl: fakeFetch({ "https://api.x.ai/v1/responses": answer(ideas) }), now: research });
       expect(rr).toMatchObject({ status: "ok", ideas: 2, proposed: 1 });
+      expect(await db.cost.findFirst({ where: { category: "grok_x", data: { path: ["kind"], equals: "research" } } })).toMatchObject({ businessId: "copy-trade" });
       expect(await db.lesson.findFirst({ where: { origin: "grok" } })).toMatchObject({ key: "promotijd=>6u", direction: "lose", status: "candidate" });
       expect(await db.marketSignal.count({ where: { kind: "grok_research" } })).toBe(2);
       expect((await src.sourcesView(research)).ideas[0]).toMatchObject({ testableAs: expect.any(String) });

@@ -31,6 +31,8 @@ type Effort = "low" | "medium" | "high";
 interface AskOptions {
   agentId: string;
   purpose: string; // stored on the cost row
+  /** The business this call works for, when known for sure; stored on the cost row (else the agent's business counts). */
+  businessId?: string;
   /** For a paying customer's order: still recorded, but never blocked by the daily budget. */
   essential?: boolean;
   system: string;
@@ -59,7 +61,7 @@ function userContent(opts: AskOptions): Anthropic.MessageParam["content"] {
   ];
 }
 
-async function track(agentId: string, purpose: string, response: Anthropic.Message) {
+async function track(agentId: string, purpose: string, response: Anthropic.Message, businessId?: string) {
   await recordCost({
     agentId,
     category: "claude_api",
@@ -67,6 +69,7 @@ async function track(agentId: string, purpose: string, response: Anthropic.Messa
     currency: "USD",
     note: purpose,
     data: { model: response.model, usage: response.usage },
+    ...(businessId ? { businessId } : {}),
   });
   if (response.stop_reason === "refusal") {
     throw new Error(`Claude declined the request (${purpose})`);
@@ -88,7 +91,7 @@ export async function askText(opts: AskOptions): Promise<string> {
   };
   // Long answers (big SVG pages) must be streamed: the SDK refuses large non-streaming requests.
   const response = params.max_tokens > 20000 ? await getClient().messages.stream(params).finalMessage() : await getClient().messages.create(params);
-  await track(opts.agentId, opts.purpose, response);
+  await track(opts.agentId, opts.purpose, response, opts.businessId);
   return response.content
     .map((b) => (b.type === "text" ? b.text : ""))
     .join("")
@@ -105,7 +108,7 @@ export async function askJson<S extends z.ZodType>(opts: AskOptions & { schema: 
     output_config: { effort: opts.effort ?? "medium", format: zodOutputFormat(opts.schema) },
     messages: [{ role: "user", content: userContent(opts) }],
   });
-  await track(opts.agentId, opts.purpose, response);
+  await track(opts.agentId, opts.purpose, response, opts.businessId);
   if (response.parsed_output == null) {
     throw new Error(`Claude returned output that did not match the schema (${opts.purpose})`);
   }
@@ -131,6 +134,8 @@ export interface ToolCall {
 export async function chatWithTools(opts: {
   agentId: string;
   purpose: string;
+  /** The business this conversation works for, when known for sure (stored on each cost row). */
+  businessId?: string;
   system: string;
   messages: Anthropic.MessageParam[];
   tools: ChatTool[];
@@ -155,7 +160,7 @@ export async function chatWithTools(opts: {
       tools: opts.tools.map((t) => t.definition),
       messages,
     });
-    await track(opts.agentId, opts.purpose, response);
+    await track(opts.agentId, opts.purpose, response, opts.businessId);
 
     if (response.stop_reason === "pause_turn") {
       messages.push({ role: "assistant", content: response.content });
@@ -229,6 +234,7 @@ export async function askResearch(opts: AskOptions & { maxSearches?: number }): 
       currency: "USD",
       note: opts.purpose,
       data: { model: response.model, usage: response.usage, searches },
+      ...(opts.businessId ? { businessId: opts.businessId } : {}),
     });
     for (const block of response.content) {
       if (block.type === "text") text += block.text;

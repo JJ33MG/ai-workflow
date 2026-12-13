@@ -21,6 +21,15 @@ describe("request shapes (docs.grok.com, 12 Dec)", () => {
     expect(r.estimateCents).toBeCloseTo(2.2);
   });
 
+  it("accepts a business for the cost (also the library's names) and refuses an unknown one", () => {
+    expect(imageBody({ prompt: "x", businessId: "black-box-files" }).businessId).toBe("black-box-files");
+    expect(imageBody({ prompt: "x", businessId: "the-sticks" }).businessId).toBe("cartoon-content");
+    expect(imageBody({ prompt: "x" }).businessId).toBeNull();
+    expect(() => imageBody({ prompt: "x", businessId: "nope" })).toThrow(/businessId/);
+    expect(videoBody({ prompt: "x", businessId: "whatif" }).businessId).toBe("whatif");
+    expect(() => videoBody({ prompt: "x", businessId: "nope" })).toThrow(/businessId/);
+  });
+
   it("refuses an empty prompt and an unknown aspect ratio", () => {
     expect(() => imageBody({ prompt: " " })).toThrow(/prompt/);
     expect(() => imageBody({ prompt: "x", aspectRatio: "7:5" })).toThrow(/aspectRatio/);
@@ -78,6 +87,17 @@ describe.skipIf(!url)("generation against the database", async () => {
     expect(JSON.parse(String(calls[0].init?.body)).model).toBe("grok-imagine-image");
     const costs = await db.cost.findMany({ where: { category: "grok_imagine" } });
     expect(costs.map((c) => [c.amountCents, c.currency])).toEqual([[2, "USD"]]);
+  });
+
+  it("records the business a picture or video shot was made for, also on the price correction", async () => {
+    await generateImages({ prompt: "a Boeing 747", businessId: "black-box-files" }, deps);
+    await generateImages({ prompt: "no business" }, deps);
+    await startVideo({ prompt: "geese", duration: 5, businessId: "black-box-files" }, deps);
+    videoState = { status: "done", video: { url: "https://vidgen.x.ai/b/v.mp4" }, usage: { cost_in_usd_ticks: 1_100_000_000 } };
+    await videoStatus("req-1", deps);
+    const costs = await db.cost.findMany({ where: { category: "grok_imagine" } });
+    const rows = costs.map((c) => `${c.amountCents} ${c.businessId}`).sort();
+    expect(rows).toEqual(["1 black-box-files", "10 black-box-files", "2 black-box-files", "2 null"]);
   });
 
   it("refuses above the daily cap without calling xAI", async () => {

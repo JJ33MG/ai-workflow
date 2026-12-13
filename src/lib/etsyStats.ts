@@ -8,6 +8,8 @@ import { askJson } from "./claude.js";
 import { enqueue } from "./tasks.js";
 
 export const STATS_KEY = "etsy.stats";
+/** Etsy Stats and Ads are the Etsy shop's (All You Can Wish): their costs count for etsy-pod, not for "algemeen". */
+const ETSY_BUSINESS = "etsy-pod";
 
 const StatsSchema = z.object({
   period: z.string(),
@@ -35,6 +37,7 @@ export async function importEtsyStats(files: Attachment[], note: string): Promis
   const blocks = await attachmentBlocks(files);
   const stats = await askJson({
     agentId: "marketing",
+    businessId: ETSY_BUSINESS,
     purpose: "etsy_stats_import",
     effort: "low",
     schema: StatsSchema,
@@ -61,8 +64,8 @@ export async function importEtsyStats(files: Attachment[], note: string): Promis
     for (const r of adsSpendRows(Buffer.from(f.data, "base64").toString("utf8"))) {
       const note = `Etsy Ads ${r.day}`;
       const existing = await db.cost.findFirst({ where: { category: "etsy_ads", note } });
-      if (existing) await db.cost.update({ where: { id: existing.id }, data: { amountCents: r.cents, currency: r.currency } });
-      else await db.cost.create({ data: { agentId: "marketing", category: "etsy_ads", amountCents: r.cents, currency: r.currency, note, occurredAt: new Date(`${r.day}T12:00:00Z`) } });
+      if (existing) await db.cost.update({ where: { id: existing.id }, data: { amountCents: r.cents, currency: r.currency, businessId: ETSY_BUSINESS } });
+      else await db.cost.create({ data: { agentId: "marketing", businessId: ETSY_BUSINESS, category: "etsy_ads", amountCents: r.cents, currency: r.currency, note, occurredAt: new Date(`${r.day}T12:00:00Z`) } });
     }
   }
   await enqueue("marketing", "marketing_review", { instructions: `Nieuwe Etsy-cijfers van Jarne (${stats.period}). Pas de strategie hierop aan: ${stats.facts.join(" ")}` });

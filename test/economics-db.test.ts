@@ -49,6 +49,39 @@ describe.skipIf(!url)("economics (lib/economics.ts) with database", async () => 
     expect(by["black-box-files"].totals).toEqual({ costs: 0, revenue: 0, net: 0 });
   });
 
+  it("a cost recorded with a business counts for that business, also when a company-wide agent spent it", async () => {
+    const { recordCost } = await import("../src/lib/budget.js");
+    const t = new Date("2026-12-09T12:00:00Z");
+    await recordCost({ agentId: "marketing", category: "grok_imagine", amountCents: 30, currency: "EUR", businessId: "black-box-files", occurredAt: t });
+    // The video library's name for The Sticks is stored as the business id.
+    await recordCost({ agentId: "marketing", category: "claude_api", amountCents: 4, currency: "EUR", businessId: "the-sticks", occurredAt: t });
+    // Unknown: stored without a business, so it stays with the agent ('algemeen' for marketing).
+    await recordCost({ agentId: "marketing", category: "claude_api", amountCents: 2, currency: "EUR", businessId: "nope", occurredAt: t });
+    await recordCost({ agentId: "marketing", category: "claude_api", amountCents: 1, currency: "EUR", occurredAt: t });
+
+    const rows = await db.cost.findMany({ orderBy: { amountCents: "desc" }, select: { businessId: true } });
+    expect(rows.map((r) => r.businessId)).toEqual(["black-box-files", "cartoon-content", null, null]);
+
+    const e = await loadEconomics(NOW, 8);
+    const by = Object.fromEntries(e.businesses.map((b) => [b.id, b]));
+    expect(by["black-box-files"].totals.costs).toBe(30);
+    expect(by["black-box-files"].weeks.find((w) => w.week === "2026-W50")!.costs.imagine).toBe(30);
+    expect(by["cartoon-content"].totals.costs).toBe(4);
+    expect(by.algemeen.totals.costs).toBe(3);
+  });
+
+  it("a business's first recorded cost also counts when it came from a company-wide agent (how long it has been running)", async () => {
+    // What If has no liveSince: first money 20 Nov is under 30 days before NOW, so it is an investment, not a stop candidate.
+    for (const d of ["2026-11-20", "2026-11-25", "2026-12-02", "2026-12-09"]) {
+      await db.cost.create({ data: { agentId: "marketing", businessId: "whatif", category: "claude_api", amountCents: 50, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
+    }
+    const e = await loadEconomics(NOW, 8);
+    const w = e.businesses.find((b) => b.id === "whatif")!;
+    expect(w.last4.costs).toBe(200);
+    expect(w.verdict).toBe("investering");
+    expect(w.reason).toContain("Pas 23 dagen bezig");
+  });
+
   it("the weekly task puts one line per stop candidate in the digest, once per week, and stops nothing", async () => {
     for (const d of WEDNESDAYS) await db.cost.create({ data: { agentId: "clipping", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
     const enabledBefore = (await db.agent.findUnique({ where: { id: "clipping" } }))!.enabled;

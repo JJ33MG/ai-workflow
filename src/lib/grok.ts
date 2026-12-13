@@ -28,6 +28,8 @@ export const grokCostCents = (usage: GrokResponse["usage"] | undefined) => ((usa
 export async function askGrok(opts: {
   agentId: string;
   purpose: string;
+  /** The business this question is for, when known for sure (stored on the cost row). */
+  businessId?: string;
   prompt: string;
   system?: string;
   /** Search X posts from this many days back (default 3); 0 turns X search off. */
@@ -46,7 +48,7 @@ export async function askGrok(opts: {
   });
   if (!res.ok) throw new Error(`Grok ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const body = (await res.json()) as GrokResponse;
-  await recordCost({ agentId: opts.agentId, category: "grok_api", amountCents: grokCostCents(body.usage), currency: "USD", note: opts.purpose, data: { usage: body.usage } });
+  await recordCost({ agentId: opts.agentId, category: "grok_api", amountCents: grokCostCents(body.usage), currency: "USD", note: opts.purpose, data: { usage: body.usage }, ...(opts.businessId ? { businessId: opts.businessId } : {}) });
   return parseGrokResponse(body);
 }
 

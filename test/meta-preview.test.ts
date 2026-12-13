@@ -8,9 +8,11 @@ vi.mock("../src/integrations/meta.js", () => ({
   postToInstagram: async () => { posted.push("instagram"); return "ig1"; },
 }));
 const prompts: string[] = [];
+const businesses: unknown[] = [];
 vi.mock("../src/lib/claude.js", () => ({
-  askJson: async (o: { system: string }) => {
+  askJson: async (o: { system: string; businessId?: string }) => {
     prompts.push(o.system);
+    businesses.push(o.businessId);
     return ({ posts: [{ listingId: "L1", facebook: "FB text https://www.etsy.com/listing/99", instagram: "IG text. Link in bio #gift" }] });
   },
   askText: async () => "",
@@ -36,6 +38,8 @@ describe("Meta post preview", () => {
       { title: "Retro Mountain Sunset Hoodie", imageUrl: "https://i.etsystatic.com/x.jpg", link: "https://www.etsy.com/listing/99", facebook: "FB text https://www.etsy.com/listing/99", instagram: "IG text. Link in bio #gift" },
     ]);
     expect(posted).toEqual([]);
+    // The posts are for the Etsy shop (All You Can Wish): their Claude cost counts for etsy-pod (13 Dec).
+    expect(businesses).toEqual(["etsy-pod"]);
   });
 
   it("tells the writer today's date, so it names the coming occasion and not one months away", async () => {

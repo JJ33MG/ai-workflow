@@ -88,6 +88,8 @@ model Cost {
   currency    String
   note        String?
   data        Json?
+  /// The business this was spent for (an id from src/businesses.ts), when the caller knows it; else the agent's business counts.
+  businessId  String?
   occurredAt  DateTime @default(now())
 
   @@index([occurredAt])
