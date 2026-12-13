@@ -40,4 +40,14 @@ describe("games overview", () => {
     expect(g.covers).toEqual(["/games/plank-to-paradise/store/cover_square_800x800.png"]);
     expect(g.screenshots).toEqual(["/games/plank-to-paradise/store/screenshot_1_crash.png", "/games/plank-to-paradise/store/screenshot_2_onboarding.png"]);
   });
+  // Plank to Paradise 3D (13 Dec): the CrazyGames zip lives in store/ with the covers.
+  it("finds the upload zip in the store folder", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "games-"));
+    writeFileSync(path.join(dir, "games.json"), JSON.stringify([{ slug: "plank-to-paradise-3d", name: "Plank to Paradise 3D", kind: "3D", status: "ready", added: "2026-12-12" }]));
+    mkdirSync(path.join(dir, "plank-to-paradise-3d/store"), { recursive: true });
+    for (const f of ["plank-to-paradise-3d.zip", "cover_landscape_1920x1080.png", "frame_landscape.png"]) writeFileSync(path.join(dir, "plank-to-paradise-3d/store", f), "x");
+    const [g] = await gamesOverview(dir);
+    expect(g.zip).toBe("/games/plank-to-paradise-3d/store/plank-to-paradise-3d.zip");
+    expect(g.covers).toEqual(["/games/plank-to-paradise-3d/store/cover_landscape_1920x1080.png"]);
+  });
 });

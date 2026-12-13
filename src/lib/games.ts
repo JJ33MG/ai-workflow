@@ -23,7 +23,8 @@ export async function gamesOverview(dir: string): Promise<GameInfo[]> {
       slug: g.slug, name: g.name ?? g.slug, kind: g.kind ?? "", status: g.status ?? "building", added: g.added ?? "",
       crazygamesId: g.crazygamesId ?? null, note: g.note ?? null,
       play: existsSync(path.join(root, "build/index.html")) ? url("build/index.html") : null,
-      zip: existsSync(path.join(root, `${g.slug}.zip`)) ? url(`${g.slug}.zip`) : null,
+      // the upload zip sits next to the game (older kits) or in its store/ folder (Plank to Paradise 3D)
+      zip: existsSync(path.join(root, `${g.slug}.zip`)) ? url(`${g.slug}.zip`) : store.includes(`${g.slug}.zip`) ? url(`store/${g.slug}.zip`) : null,
       covers: store.filter((f) => f.startsWith("cover_") && f.endsWith(".png")).map((f) => url(`store/${f}`)),
       // In-game screenshots (e.g. a test version Jarne should look at before it has covers).
       screenshots: store.filter((f) => f.startsWith("screenshot_") && f.endsWith(".png")).map((f) => url(`store/${f}`)),

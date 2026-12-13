@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* Store cover for Plank to Paradise: a real in-game frame (tools/cover_shots.mjs: the shark rearing at the raft at
+   sunset, spear in hand, no HUD) with the title in the sky. tools/render_covers.mjs fills in the font and frame paths. */
+@font-face{font-family:T;font-weight:800;src:url(__FONT__) format('woff2')}
+html,body{margin:0;height:100%;overflow:hidden;background:#e89a62}
+.shot{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+/* a soft warm glow behind the title so it reads on any frame */
+.glow{position:fixed;left:0;right:0;top:0;height:46%;background:radial-gradient(ellipse 60% 70% at 50% 40%,rgba(255,214,150,.55),rgba(255,214,150,0) 70%)}
+.vig{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 55%,rgba(40,16,30,.38))}
+h1{position:fixed;left:0;right:0;margin:0;text-align:center;font:800 var(--fs)/.86 T;letter-spacing:.01em;color:#fff6df;
+  -webkit-text-stroke:calc(var(--fs)*.07) #4a2412;paint-order:stroke fill;
+  text-shadow:0 calc(var(--fs)*.07) 0 #4a2412,0 calc(var(--fs)*.12) calc(var(--fs)*.12) rgba(40,14,10,.45)}
+h1 .to{display:block;font-size:.5em;line-height:1;color:#ffcf6e;margin:.06em 0 .02em}
+/* landscape: title top centre (clear of the top-left label area); portrait/square: higher, larger relative size */
+body.land h1{--fs:13.5vh;top:6.5vh}
+body.port h1{--fs:15.5vw;top:6vh}
+body.sq h1{--fs:12.5vw;top:5vh}
+</style></head><body><img class="shot" src="__SHOT__" alt=""><div class="glow"></div><div class="vig"></div>
+<h1>Plank<span class="to">to</span>Paradise</h1>
+<script>document.body.className = innerWidth > innerHeight * 1.2 ? "land" : innerHeight > innerWidth * 1.2 ? "port" : "sq";</script>
+</body></html>

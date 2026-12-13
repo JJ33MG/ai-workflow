@@ -80,9 +80,9 @@
   {
     "slug": "plank-to-paradise-3d",
     "name": "Plank to Paradise 3D",
-    "kind": "Hoofdstuk 1 — Op het vlot: neergestort, een haai rond je vlot, honger en dorst, vissen, koken en maken",
-    "status": "testing",
+    "kind": "3D overleven in 4 hoofdstukken: vlot en haai, zeilen door de storm, het eiland, de overlevenden redden (EN/NL, opslaan)",
+    "status": "ready",
     "added": "2026-12-12",
-    "note": "Hoofdstuk 1 speelbaar (±10 min, NL/EN, opslaan); hoofdstuk 2 (zeilen, het eiland) volgt"
+    "note": "Klaar om in te dienen op CrazyGames (Basic Launch, alleen desktop: muis en toetsenbord, geen touch). Zip (met CrazyGames SDK), 3 covers en de antwoorden hieronder. De 2 previewvideo's staan nog niet online (mp4's gaan niet mee in git): eerst op de videoserver zetten."
   }
 ]
