@@ -147,6 +147,11 @@ From a video on the new rules for faceless channels. How they apply here:
   trip?") on the red card, both 61 s; two new countries (Croatia, Czechia). To get opening-test numbers at all, the
   library backlog (RoamGem 8-19) has to be posted; the test week should count from the first posted test reel.
 
+- 13 Dec 2026 (stats read 12 Dec 23:41 UTC): posting resumed: "A week of Norway's fjords by campervan" (posted 12 Dec)
+  130 views on day 1, about half of Famous or hidden? (280) and the Switzerland question (205), so a long ready-made
+  trip as hook still trails the short question formats. Old ones still flat (Austria 192, Alps 240, Christmas 136).
+  Today: one Famous or hidden? (RoamGem 20, red card) and one short question (RoamGem 21, photo challenges, moving shot).
+
 ## What If
 
 - 9 Dec: no What If channel in `/api/youtube/stats` yet, so no numbers; episodes 1-3 wait in the library. Once it has
