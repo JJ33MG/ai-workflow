@@ -26,6 +26,8 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 17 | Is a campervan cheaper than a hotel? (yes/no question). Opening: moving shot (lavender field) with the question big over it | campervan: higher toll class, campsites at €35 against hotels at €110 (Frankfurt to Avignon, car + hotels €478 vs campervan + campsites €337 with 3 nights); the rental campervan choice (sizes, price on the rental site); 2 real gems from a Frankfurt to Avignon campervan trip | reel19_campervan_or_hotel.py |
 | 18 | Famous or hidden? Dubrovnik (famous vs hidden). Opening: moving shot (Dubrovnik's old port from the air) with the question big over it | navigation: "Start this day" opens the day's drive in Google Maps with the day's gems as stops, Waze to tonight's town, "Open in Google Maps" per gem (free plan); whole-trip price with 2 hotel nights and the Croatian tolls (€263.00); 1 real gem (Lookout Elaphites, 157 reviews, 18 km from Dubrovnik) from a Split to Dubrovnik trip | reel20_dubrovnik_hidden.py |
 | 19 | Is an electric car cheaper on a road trip? (yes/no question). Opening: red title card (ELECTRIC / CHEAPER?) | electric with charging stops: charging at public-charger prices (Cologne to Prague €85.40 electric vs €91.67 petrol, Czech vignette included; with 2 hotel nights €305.40 vs €311.67); charging stop on the 579 km day (Erfurt), hotel with charging, charge before the border; 1 real gem (Barbarine) from a Cologne to Prague EV trip | reel21_electric_cheaper.py |
+| 20 | Famous or hidden? Neuschwanstein (famous vs hidden). Opening: red title card (NEUSCHWANSTEIN / OR HIDDEN?) | the photo challenge at a gem ("Photo challenge, 50 points"; a normal photo is 10; counts only when you are at the gem); whole-trip price with 2 hotel nights and the Austrian vignette (€245.89); 1 real gem (Aussichtsplattform Höllkopf, 187 reviews, 10 km from Neuschwanstein) from an Innsbruck to Füssen trip | reel22_neuschwanstein_hidden.py |
+| 21 | Your photo: top or below? Ronda's bridge (a short question about the photo you'd take). Opening: moving shot (Ronda's Puente Nuevo from the air) with the question big over it (YOUR PHOTO: / TOP OR BELOW?) | photo challenges in full: "Post a photo here" under every gem, its own challenge per gem, 50 points against 10 for a normal photo, counts only at the gem (within 300 m, location checked), quick automatic check (not done = still a normal photo), best explorer of the month wins a year of Plus; no challenge sentence invented; 2 real gems (El Tajo de Ronda, El Torcal de Antequera) from a Seville to Granada trip (Ronda, Antequera); no amounts shown | reel23_photo_challenges.py |
 
 Norway (8 Dec): made as reels 10 and 11, now that the app shows Norway's tolls and ferries as "not included".
 Not made (8 Dec): weather per day. The planned trip's weather is today's forecast, not the trip's dates (a June trip
@@ -37,8 +39,8 @@ campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Nev
 ## Next, in this order
 (9 Dec: "A bed every night" made as reel 13, "Checked gems" explained in reel 12. 10 Dec: the trip passport explained
 in reel 14, the toll-free route in reel 15. 11 Dec: walks near each overnight stop in reel 16, campervan and the
-rental campervan in reel 17. 12 Dec: navigation in Google Maps in reel 18, electric with charging stops in reel 19.)
-1. Photo challenges (the passport itself is in reel 14; "Photo challenge, 50 points" at the gem)
+rental campervan in reel 17. 12 Dec: navigation in Google Maps in reel 18, electric with charging stops in reel 19. 13 Dec: photo challenges in reel 20.)
+1. [x] Photo challenges (done 13 Dec: RoamGem 20 and 21, the full flow in reel23)
 2. Give a road trip (gift voucher)
 3. Copy this trip
 4. A cost page per country (/api/road-costs/country/<slug>)
@@ -62,3 +64,4 @@ it (`hook` on a clip shot in reelkit). After a week, compare views and watch tim
 | 10 Dec | RoamGem 15, Tolls in Italy? (reel17) | RoamGem 14, Lake Bled or hidden? (reel16) |
 | 11 Dec | RoamGem 16, Hallstatt or hidden? (reel18) | RoamGem 17, Campervan or hotel? (reel19) |
 | 12 Dec | RoamGem 19, Electric cheaper? (reel21) | RoamGem 18, Dubrovnik or hidden? (reel20) |
+| 13 Dec | RoamGem 20, Neuschwanstein or hidden? (reel22) | RoamGem 21, Your photo: top or below? Ronda (reel23) |
