@@ -48,3 +48,4 @@ pushen tussen 01:00 en 06:30 (Brain).
 - Juridische gegevens (naam, adres, IČO); Resend-verificatie; testers; spellen testen en indienen; video's goedkeuren
 
 ## Ideeën
+- (13 dec) Gedaan: notities in de videobibliotheek werden op 500 tekens afgekapt, waardoor What If en RoamGem bijna altijd naar Jarne gingen. Opgelost + 32 notities hersteld. RoamGem 12-19: herstelde geluidsversies staan klaar, wachten op Jarne (goedkeuringen weigeren zodat ze gewisseld kunnen worden).
