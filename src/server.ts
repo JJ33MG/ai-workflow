@@ -450,7 +450,7 @@ app.post("/api/videos/youtube/captions", requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 app.post("/api/videos/library/kit", requireAdmin, async (req, res) => {
-  const b = req.body as { videoUrl?: string; thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string };
+  const b = req.body as { videoUrl?: string; thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string; note?: string };
   try {
     res.json({ updated: await setUploadKit(String(b.videoUrl ?? ""), b) });
   } catch (err) {

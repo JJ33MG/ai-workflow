@@ -126,11 +126,14 @@ export async function videoLibrary(): Promise<KeptVideo[]> {
   return (await getSetting<KeptVideo[]>(LIBRARY_KEY)) ?? [];
 }
 
+/** 13 Dec: the note is the video check's source of facts (calculations, sources), so it is kept whole up to this. */
+export const NOTE_MAX = 8000;
+
 export async function keepVideo(v: Omit<KeptVideo, "savedAt">): Promise<KeptVideo[]> {
   if (!/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.mp4$/.test(v.videoUrl)) throw new Error("Bewaar alleen video's die op onze eigen opslag staan (/files/videos/…).");
   const list = await videoLibrary();
   if (list.some((k) => k.videoUrl === v.videoUrl)) return list;
-  const next = [{ ...v, title: v.title.slice(0, 120), note: v.note?.slice(0, 500), savedAt: new Date().toISOString() }, ...list];
+  const next = [{ ...v, title: v.title.slice(0, 120), note: v.note?.slice(0, NOTE_MAX), savedAt: new Date().toISOString() }, ...list];
   await setSetting(LIBRARY_KEY, next);
   return next;
 }
@@ -150,7 +153,7 @@ export async function markPosted(videoUrl: string, postedUrl: string): Promise<b
 }
 
 /** Sets the thumbnail and the YouTube text of a kept video; only fields given change. */
-export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string }): Promise<boolean> {
+export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string; note?: string }): Promise<boolean> {
   if (kit.captionsUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.srt$/.test(kit.captionsUrl)) throw new Error("De ondertitels moeten op onze eigen opslag staan (/files/videos/…srt).");
   if (kit.thumbUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.(jpg|png)$/.test(kit.thumbUrl)) throw new Error("De thumbnail moet op onze eigen opslag staan (/files/videos/…jpg of png).");
   const list = await videoLibrary();
@@ -161,6 +164,7 @@ export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; y
   if (kit.ytTitle != null) v.ytTitle = kit.ytTitle.slice(0, 100);
   if (kit.ytDescription != null) v.ytDescription = kit.ytDescription.slice(0, 5000);
   if (kit.ytTags != null) v.ytTags = kit.ytTags.slice(0, 500);
+  if (kit.note != null) v.note = kit.note.slice(0, NOTE_MAX);
   await setSetting(LIBRARY_KEY, list);
   return true;
 }

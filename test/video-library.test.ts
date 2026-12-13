@@ -13,6 +13,7 @@ vi.mock("../src/db.js", () => ({
   setSetting: async (k: string, v: unknown) => { settings.set(k, v); },
 }));
 const { keepVideo, videoLibrary, dropVideo } = await import("../src/lib/videoPosts.js");
+const { setUploadKit } = await import("../src/lib/videoPosts.js");
 
 describe("video library", () => {
   it("keeps a video once, newest first, without asking approval", async () => {
@@ -24,6 +25,19 @@ describe("video library", () => {
     expect(lib[1].note).toBe("stockbeelden");
     expect(lib[0].savedAt).toMatch(/^\d{4}-/);
     expect(asked).toHaveLength(0);
+  });
+
+  // 13 Dec: notes were cut at 500 characters, so the video check never saw the calculations and sources and sent
+  // nearly every What If and RoamGem reel to Jarne ("not in the sources").
+  it("keeps the whole note (calculations and sources) and lets the kit replace it", async () => {
+    const long = "Way 1: ".padEnd(3000, "x") + " Paris 28 m, under 38 m of water.";
+    await keepVideo({ business: "whatif", title: "What If 17", videoUrl: "https://x/files/videos/w17.mp4", note: long });
+    expect((await videoLibrary()).find((v) => v.title === "What If 17")?.note).toBe(long);
+    const fuller = long + " Source: NOAA.";
+    expect(await setUploadKit("https://x/files/videos/w17.mp4", { note: fuller })).toBe(true);
+    expect((await videoLibrary()).find((v) => v.title === "What If 17")?.note).toBe(fuller);
+    await keepVideo({ business: "whatif", title: "Huge", videoUrl: "https://x/files/videos/huge.mp4", note: "y".repeat(20000) });
+    expect((await videoLibrary()).find((v) => v.title === "Huge")?.note?.length).toBe(8000);
   });
 
   it("refuses a video that is not on our own storage", async () => {
@@ -52,7 +66,7 @@ describe("video library: posted on YouTube (Jarne, 1 Dec)", () => {
   });
 });
 
-const { saveThumb, setUploadKit } = await import("../src/lib/videoPosts.js");
+const { saveThumb } = await import("../src/lib/videoPosts.js");
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
