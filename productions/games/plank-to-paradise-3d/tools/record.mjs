@@ -10,10 +10,13 @@ import path from "node:path";
 const here = path.dirname(new URL(import.meta.url).pathname);
 const CH2 = process.argv[2] === "ch2", CH3 = process.argv[2] === "ch3", CH4 = process.argv[2] === "ch4";
 const out = (CH2 || CH3 || CH4 ? process.argv[3] : process.argv[2]) ?? path.join(here, CH4 ? "../store/preview_ch4_1280x720.mp4" : CH3 ? "../store/preview_ch3_1280x720.mp4" : CH2 ? "../store/preview_ch2_1280x720.mp4" : "../store/preview_ch1_1280x720.mp4");
-const FPS = 24, DUR = 30;
+// Store-preview cuts (store/make_previews.mjs): W/H set the viewport, FPS the frame rate, FROM/TO (seconds) keep only that
+// window of the clip (the director still runs from 0 so every scene is set up) and give a silent clip.
+const FPS = Number(process.env.FPS ?? 24), DUR = 30, W = Number(process.env.W ?? 1280), H = Number(process.env.H ?? 720);
+const FROM = Number(process.env.FROM ?? 0), TO = Number(process.env.TO ?? DUR), CUT = process.env.FROM !== undefined || process.env.TO !== undefined;
 const dir = mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "p3d-rec-"));
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: process.env.LANG_UI ?? "en-US" });
+const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1, locale: process.env.LANG_UI ?? "en-US" });
 const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
 p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -302,15 +305,17 @@ if (CH4) await p.evaluate(() => {
   };
 });
 
-for (let f = 0; f < FPS * DUR; f++) {
+let kept = 0;
+for (let f = 0; f < Math.round(FPS * TO); f++) {
   const t = f / FPS;
   await p.evaluate(([t, dt]) => { window.__rec(t); window.__p3d.advance(dt); }, [t, 1 / FPS]);
-  await p.screenshot({ path: path.join(dir, `f${String(f).padStart(4, "0")}.png`) });
+  if (t >= FROM - 1e-6) await p.screenshot({ path: path.join(dir, `f${String(kept++).padStart(4, "0")}.png`) });
   if (f % 48 === 0) console.log("frame", f, JSON.stringify(await p.evaluate(() => { const s = window.__p3d.state(); return { hook: s.hook, blocks: s.blocks, shark: s.shark, card: window.__p3d.card(), pet: window.__p3d.pet()?.state }; })));
 }
 await b.close();
 const music = path.join(here, "../assets/music_ocean.mp3");
-execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", String(FPS), "-i", path.join(dir, "f%04d.png"), "-i", music,
+if (CUT) execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", String(FPS), "-i", path.join(dir, "f%04d.png"), "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-preset", "medium", out]);
+else execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", String(FPS), "-i", path.join(dir, "f%04d.png"), "-i", music,
   "-filter_complex", `[1:a]atrim=0:${DUR},afade=t=in:d=1.5,afade=t=out:st=${DUR - 2}:d=2,volume=0.9[a]`,
   "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "medium", "-c:a", "aac", "-b:a", "128k", "-shortest", out]);
 rmSync(dir, { recursive: true, force: true });

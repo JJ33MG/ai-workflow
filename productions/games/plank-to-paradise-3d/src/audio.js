@@ -1,5 +1,5 @@
 // Soft synthesized effects (filtered noise, no pure beeps) + the calm Mixkit ocean track + a gentle wave bed.
-let ctx = null, master = null, noiseBuf = null, music = null, rainGain = null, windGain = null, windBp = null, musicVol = 0.32;
+let ctx = null, master = null, noiseBuf = null, music = null, rainGain = null, windGain = null, windBp = null, musicVol = 0.32, muted = false;
 
 export function startAudio() {
   if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
@@ -7,7 +7,7 @@ export function startAudio() {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = 0.9;
+  master.gain.value = muted ? 0 : 0.9;
   master.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -19,6 +19,7 @@ export function startAudio() {
   music = new Audio("audio/music_ocean.mp3");
   music.loop = true;
   music.volume = musicVol;
+  music.muted = muted;
   music.play().catch(() => {});
 }
 
@@ -71,6 +72,13 @@ export function setWind(k) {
 export function setRain(k) { if (rainGain) rainGain.gain.setTargetAtTime(0.07 * k, ctx.currentTime, 0.4); }
 export function setMusic(k) { musicVol = 0.32 * k; if (music) music.volume = musicVol; }
 export const audioReady = () => !!ctx;
+// The portal's mute setting and video ads (platform.onMute): silences effects and music, wins over everything else.
+export const isMuted = () => muted;
+export function setMuted(on) {
+  muted = !!on;
+  if (master) master.gain.setValueAtTime(muted ? 0 : 0.9, ctx.currentTime);
+  if (music) music.muted = muted;
+}
 
 // soft pitched tone through a lowpass (used for the shark pulse, the radio and the jingle; never a bare beep)
 function tone(f, t, dur, peak, type = "triangle", cut = 900) {

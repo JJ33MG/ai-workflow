@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import { tex, mat } from "./textures.js";
 import { waveH, raftRect, look, setDayPhase, makeOcean, makeSky, makeSun, makeMoon, makeClouds, makeRain, frame, setFrame, toWorld, toLocal } from "./world.js";
-import { startAudio, sfx, setRain, setWind } from "./audio.js";
+import { startAudio, sfx, setRain, setWind, setMuted, isMuted } from "./audio.js";
 import { Shark } from "./shark.js";
 import { makeFish, makeSpear, makeKnife, makeCup, makeBottle, makeScrap, makeCampfire, animateCampfire, makeCatcher, setCatcherLevel, makeChest, makeTail,
   makeSail, setSailShape, makeRudder, makeDoor, makePet, animatePet, makeSandbank, sandbankTop, COCONUT_SPOTS, makeWing, makeWreckCrate, makeCoconut, makeNails, makeRod, makeClothRoll } from "./props.js";
@@ -25,6 +25,12 @@ import { FIRE as VFIRE, BENCHES, CHEST_SPOT, HUTS, DOCK, BUILDS, BUILD_COST, bui
 import { drawMap, drawIslandMap } from "./map.js";
 import { iconURL, ICONS } from "./icons.js";
 import { tr, raw, fillKeys, getLang, setLang, applyStatic } from "./i18n.js";
+import { platform } from "./platform.js";
+
+// CrazyGames SDK when the portal build loaded it (no-op on our own site): init before saves and settings are read.
+await platform.init();
+platform.loadingStart();
+platform.onMute(setMuted);
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has("debug");
@@ -1544,9 +1550,10 @@ function lockPointer() {
 const BASE_SENS = 0.0014;
 const settings = { sens: 1.0, smooth: true, invertY: false };
 const STORE = !DEBUG;
-try { if (STORE) Object.assign(settings, JSON.parse(localStorage.getItem("p3d.settings") || "{}")); } catch {}
-if (settings.lang) setLang(settings.lang);
-function saveSettings() { try { if (STORE) localStorage.setItem("p3d.settings", JSON.stringify(settings)); } catch {} }
+try { if (STORE) Object.assign(settings, JSON.parse(platform.load("p3d.settings") || "{}")); } catch {}
+// the player's own pick first, then the portal's language (CrazyGames: systemInfo.locale), else the browser's
+if (settings.lang) setLang(settings.lang); else if (platform.locale()) setLang(/^nl/i.test(platform.locale()) ? "nl" : "en");
+function saveSettings() { if (STORE) platform.save("p3d.settings", JSON.stringify(settings)); }
 const sensEl = $("sens"), sensVal = $("sensval"), smoothEl = $("smooth"), invEl = $("invy"), panel = $("settings");
 function syncSettingsUI() {
   sensEl.value = String(settings.sens); sensVal.textContent = settings.sens.toFixed(2) + "×"; smoothEl.checked = settings.smooth; invEl.checked = settings.invertY;
@@ -1998,6 +2005,14 @@ function updateStory(dt) {
 
 // ---------- cards: chapter complete, the pet choice ----------
 const card = { open: false, kind: null, keys: null };
+// A chapter card's "next chapter" button: a midgame ad at this natural break (portal only; Basic Launch has none),
+// the card stays up and blocks input until the ad finished or failed.
+let adBusy = false;
+function adBreak(then) {
+  if (adBusy) return;
+  adBusy = true;
+  platform.midgameAd(() => { adBusy = false; then(); });
+}
 function closeCard() {
   card.open = false; card.kind = null; card.keys = null; $("card").classList.remove("show", "choice");
   overlay.classList.toggle("hidden", locked); if (!locked && started) lockPointer();
@@ -2017,14 +2032,14 @@ function statList(stats) {
   return ul;
 }
 function completeChapter() {
-  G.flags.chapterDone = true;
+  G.flags.chapterDone = true; platform.progress(25);
   $("radio").classList.remove("show"); msgQ.length = 0; msg = null;
   sfx.jingle();
   const stats = [[tr("stDays"), String(Math.min(dayNum(), 9))], [tr("stRaft"), String(cells.size)], [tr("stFish"), String(G.count.fish)], [tr("stScared"), String(G.count.scared)], [tr("stDeaths"), String(G.count.deaths)]];
   const teaser = el("div", "teaser"); teaser.append(el("b", "", tr("teaserHead")), el("p", "", tr("teaserTxt")));
   const go = el("button", "btn", tr("cardGo")); go.id = "cardGo";
   const neu = el("button", "btn ghost", tr("newGame"));
-  go.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); startChapter2(true); });
+  go.addEventListener("click", (e) => { e.stopPropagation(); adBreak(() => { closeCard(); startChapter2(true); }); });
   neu.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); newGame(true); });
   const btns = el("div", "btns"); btns.append(go, neu);
   showCard("ch1", [el("small", "", tr("cardKicker")), el("h1", "", tr("cardTitle")), el("p", "lead", tr("cardLead")), statList(stats), teaser, btns]);
@@ -2032,7 +2047,7 @@ function completeChapter() {
 }
 function completeChapter2() {
   if (G.flags.chapter2Done) return;
-  G.flags.chapter2Done = true; G.goals.island = true;
+  G.flags.chapter2Done = true; G.goals.island = true; platform.progress(50);
   stopSteer(true);
   $("radio").classList.remove("show"); msgQ.length = 0; msg = null;
   sfx.jingle();
@@ -2042,7 +2057,7 @@ function completeChapter2() {
   const teaser = el("div", "teaser"); teaser.append(el("b", "", tr("teaserHead2")), el("p", "", tr("teaserTxt2")));
   const go = el("button", "btn", tr("cardGo2")); go.id = "cardGo";
   const neu = el("button", "btn ghost", tr("newGame"));
-  go.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); startChapter3(true); });
+  go.addEventListener("click", (e) => { e.stopPropagation(); adBreak(() => { closeCard(); startChapter3(true); }); });
   neu.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); newGame(true); });
   const btns = el("div", "btns"); btns.append(go, neu);
   showCard("ch2", [el("small", "", tr("cardKicker")), el("h1", "", tr("cardTitle2")), el("p", "lead", tr("cardLead2")), statList(stats), teaser, btns]);
@@ -3173,7 +3188,7 @@ function checkCh3End() {
 }
 function completeChapter3(again) {
   if (G.flags.chapter3Done && !again) return;
-  G.flags.chapter3Done = true;
+  G.flags.chapter3Done = true; platform.progress(75);
   $("radio").classList.remove("show"); msgQ.length = 0; msg = null;
   sfx.jingle();
   const kind = G.ch2?.pet.kind && G.ch2.pet.state === "land" ? G.ch2.pet.kind : null;
@@ -3182,7 +3197,7 @@ function completeChapter3(again) {
   const teaser = el("div", "teaser"); teaser.append(el("b", "", tr("teaserHead3")), el("p", "", tr("teaserTxt3")));
   const go = el("button", "btn", tr("cardGo3")); go.id = "cardGo";
   const neu = el("button", "btn ghost", tr("newGame"));
-  go.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); startChapter4(true); });
+  go.addEventListener("click", (e) => { e.stopPropagation(); adBreak(() => { closeCard(); startChapter4(true); }); });
   neu.addEventListener("click", (e) => { e.stopPropagation(); closeCard(); newGame(true); });
   const btns = el("div", "btns"); btns.append(go, neu);
   showCard("ch3", [el("small", "", tr("cardKicker")), el("h1", "", tr("cardTitle3")), el("p", "lead", tr("cardLead3")), statList(stats), teaser, btns]);
@@ -3911,7 +3926,8 @@ function updateEnding4(dt) {
   if (e.t > 8.6 && !e.carded) { e.carded = true; showEndCard(e.kind); }
 }
 function showEndCard(kind) {
-  G.flags.gameDone = true;
+  if (!G.flags.gameDone) platform.happytime(); // the story's end: the portal celebrates once
+  G.flags.gameDone = true; platform.progress(100);
   sfx.jingle();
   const stats = [[tr("stDays"), String(Math.min(dayNum(), 99))], [tr("stRescued"), `${homeCount()}/3`], [tr("stBuildings"), String(builtCount())],
     [tr("stFishOmar"), String(G.ch4.fish || 0)], [tr("stCrops"), String(G.count.harvested || 0)], [tr("stDeaths"), String(G.count.deaths)]];
@@ -4337,6 +4353,7 @@ function loop(now) {
   if (MANUAL) { requestAnimationFrame(loop); return; }
   if (intro.on) updateIntro();
   const running = started && (locked || DEBUG) && !card.open && !(intro.on && intro.t < 6.4);
+  platform.gameplay(running); // gameplayStart/Stop on the portal: menus, pause, chapter cards and the prologue are breaks
   if (running) while (rem > 1e-4) { const d = Math.min(rem, 1 / 30); step(d); rem -= d; }
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
@@ -4516,7 +4533,7 @@ function serialize() {
 function saveGame() {
   saveT = 0; saveSoonT = -1;
   if (!started) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch {}
+  try { platform.save(SAVE_KEY, JSON.stringify(serialize())); } catch {}
 }
 // v1 -> v4: chapter 1, no chapter-2/3/4 state; v2 -> v4: chapter 1 or 2; v3 -> v4: chapters 1-3, no chapter-4 state.
 // The rest keeps its shape.
@@ -4530,8 +4547,8 @@ function migrate(s) {
 }
 function readSave() {
   try {
-    let raw0 = localStorage.getItem(SAVE_KEY);
-    if (!raw0 && !DEBUG) raw0 = localStorage.getItem(LEGACY_KEY);
+    let raw0 = platform.load(SAVE_KEY);
+    if (!raw0 && !DEBUG) raw0 = platform.load(LEGACY_KEY);
     return migrate(JSON.parse(raw0 || "null"));
   } catch { return null; }
 }
@@ -4771,6 +4788,7 @@ for (const [x, z] of [[1, 0], [0, 1], [-1, 0], [1, 1]]) addBlock(x, z);
 applyFrame(); applyLook();
 setHeld(); renderHotbar(); renderGoals(); renderStats(); renderMenu();
 $("loading").remove();
+platform.loadingStop();
 requestAnimationFrame(loop);
 // the menu backdrop animates without the game clock running
 (function idle() { if (!started) { t += 1 / 60; sharkCtx.t = t; bob = waveH(0, 0, t) * 0.9; raft.position.y = bob; P.pos.y = bob + RAFT_TOP; camera.position.set(-3.2, bob + 2.4, 4.6); camera.rotation.set(-0.22, -0.55, 0); shark.update(1 / 60, { ...sharkCtx, swimmer: null, pickBlock: () => null }); ocean.material.uniforms.uTime.value = t; updateFish(1 / 60); if (!MANUAL) requestAnimationFrame(idle); } })();
@@ -4801,7 +4819,7 @@ if (DEBUG) {
     spawn: (type, x, z, extra) => spawnDebris(type, x, z, extra),
     clearDebris: () => { for (const d of [...debris]) removeDebris(d); },
     addBlock: (x, z) => { addBlock(x, z); checkGoals(); }, addObj: (type, x, z) => addObj(type, x, z),
-    audio: () => startAudio(),
+    audio: () => startAudio(), muted: () => isMuted(), gameplay: () => platform.playing, adBreak,
     advance: (dt) => { let r = dt; while (r > 1e-4) { const d = Math.min(r, 1 / 30); step(d); r -= d; } renderer.render(scene, camera); },
     fast: (dt) => { let r = dt; while (r > 1e-4) { const d = Math.min(r, 1 / 10); step(d); r -= d; } renderer.render(scene, camera); },
     render: () => renderer.render(scene, camera),
@@ -4809,7 +4827,7 @@ if (DEBUG) {
     setTime: (sec) => { G.time = sec; applyLook(); },
     setPhase: (p) => { G.time = (p - START_PHASE) * DAY; applyLook(); },
     rain: (on) => { G.rain.until = on ? G.time + 60 : -1; rainK = on ? 1 : 0; },
-    save: () => { saveGame(); return localStorage.getItem(SAVE_KEY); }, clearSave: () => localStorage.removeItem(SAVE_KEY),
+    save: () => { saveGame(); return platform.load(SAVE_KEY); }, clearSave: () => platform.clear(SAVE_KEY),
     newGame, loadGame: () => loadGame(), card: () => card.open, completeChapter,
     sharkTo: (x, z, state) => { shark.pos.set(x, 0, z); if (state) shark.state = state; },
     sharkBite: () => { shark.biteT = 0; shark.state = "circle"; },
