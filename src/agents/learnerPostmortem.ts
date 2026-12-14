@@ -33,8 +33,8 @@ const eur = (x: number) => `€${x.toFixed(2).replace(".", ",")}`;
 
 export const loadPostmortems = async () => (await getSetting<StoredPostmortem[]>(KEY)) ?? [];
 
-const defaultAsk = (prompt: string): Promise<PmAnswer> =>
-  askJson({ agentId: LEARNER_ID, purpose: "post-mortem lerende trader", model: config.models.cheap, effort: "low", maxTokens: 2000, system: POSTMORTEM_SYSTEM, prompt, schema: Answer });
+export const defaultPostmortemAsk = (prompt: string): Promise<PmAnswer> =>
+  askJson({ agentId: LEARNER_ID, purpose: "post-mortem lerende trader", model: config.models.cheap, effort: "low", maxTokens: 8000, system: POSTMORTEM_SYSTEM, prompt, schema: Answer });
 
 type CandleFn = (coin: string, from: Date, to: Date) => Promise<Candle[]>;
 
@@ -94,7 +94,7 @@ export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (
   let answer: PmAnswer | null = null;
   let error: string | undefined;
   try {
-    answer = await (opts.ask ?? defaultAsk)(prompt);
+    answer = await (opts.ask ?? defaultPostmortemAsk)(prompt);
   } catch (err) {
     error = (err as Error).message.slice(0, 200);
   }
