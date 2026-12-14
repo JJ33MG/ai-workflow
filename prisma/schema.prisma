@@ -267,8 +267,10 @@ model Idea {
   risks      String
   outsideBox Boolean   @default(false)
   sources    Json      @default("[]")
-  /// daily | weekly | topic
+  /// daily | weekly | topic | pitch
   origin     String    @default("daily")
+  /// A pitch's full Telegram text (origin "pitch"); null for the short card.
+  body       String?
   /// new | build | later | no | done
   status     String    @default("new")
   feedback   String?

@@ -68,3 +68,28 @@ export function tasteDigest(decided: { title: string; status: string; feedback: 
   if (!decided.length) return "Jarne has no votes yet: explore broadly.";
   return decided.map((d) => `${VOTE[d.status] ?? d.status.toUpperCase()}: ${d.title}${d.feedback ? ` (${d.feedback})` : ""}`).join("\n");
 }
+
+/** Telegram's limit for one text message. */
+export const PITCH_MAX = 4096;
+
+/**
+ * A pitch (Jarne, 14 Dec: "goed voorgesteld en goed uitgelegd"): the long text written for it, or, without one, every
+ * section built from the fields. The first source's domain is added when the text does not name it. Never above
+ * Telegram's 4096 characters.
+ */
+export function formatPitch(i: Pick<IdeaView, "title" | "summary" | "whyNow" | "money" | "cost" | "effort" | "firstStep" | "risks" | "outsideBox"> & { body?: string | null; sources?: { url: string }[] }): string {
+  const src = host(i.sources?.[0]?.url ?? "");
+  let text = i.body?.trim()
+    ? i.body.trim()
+    : [
+        `💡 ${i.title}${i.outsideBox ? " (buiten de lijntjes)" : ""}`,
+        `Het idee: ${i.summary}`,
+        i.whyNow && `Waarom nu: ${i.whyNow}`,
+        `Verdienen: ${i.money}`,
+        `Kost: ${i.cost}${i.effort ? ` · moeite ${i.effort}` : ""}`,
+        `Risico: ${i.risks}`,
+        i.firstStep && `Eerste stap: ${i.firstStep}`,
+      ].filter(Boolean).join("\n\n");
+  if (src && !text.includes(src)) text += `\n\nBron: ${src}`;
+  return text.length > PITCH_MAX ? `${text.slice(0, PITCH_MAX - 1).trimEnd()}…` : text;
+}

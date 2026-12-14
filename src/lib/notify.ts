@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { approvalCaption, approvalLines, approvalMedia, type ApprovalRow } from "./approvalView.js";
-import { formatIdea, ideaButtons } from "./ideas.js";
+import { formatIdea, formatPitch, ideaButtons } from "./ideas.js";
 import { formatEur, startOfDay, startOfMonth, toEurCents } from "./money.js";
 import { approvalButtons, sendAlbum, sendMedia, sendText, type Button, type Media, type UrlButton } from "./telegram.js";
 
@@ -400,7 +400,8 @@ async function flushOutbox(now: Date, p: Policy, t: Transport, res: TickResult) 
     const ideas = await db.idea.findMany({ where: { id: { in: ideaIds }, status: "new" }, orderBy: { createdAt: "asc" } });
     for (const i of ideas) {
       if (left > 0) {
-        const text = formatIdea({ ...i, sources: i.sources as { url: string }[] });
+        const sources = i.sources as { url: string }[];
+        const text = i.origin === "pitch" ? formatPitch({ ...i, sources }) : formatIdea({ ...i, sources });
         await t.text(text, ideaButtons(i.id));
         await record({ category: "idea", kind: "idea", text: i.title, status: "sent", chars: text.length }, now);
         res.ideas++;

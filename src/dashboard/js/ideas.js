@@ -22,10 +22,11 @@ function card(i) {
     h(
       "div",
       { class: "muted" },
-      `${KIND[i.kind] ?? i.kind}${i.outsideBox ? " · buiten de lijntjes" : ""} · ${ago(i.createdAt)}${i.origin === "weekly" ? " · Brain-review" : ""}`,
+      `${KIND[i.kind] ?? i.kind}${i.outsideBox ? " · buiten de lijntjes" : ""} · ${ago(i.createdAt)}${i.origin === "weekly" ? " · Brain-review" : ""}${i.origin === "pitch" ? " · Pitch" : ""}`,
     ),
     h("h3", { class: "flush" }, i.title),
     h("p", {}, i.summary),
+    i.body && h("details", {}, h("summary", {}, "Volledige pitch (zoals op Telegram)"), h("p", { class: "pitch-body", style: "white-space: pre-wrap" }, i.body)),
     h("p", {}, h("strong", {}, "Waarom nu: "), i.whyNow),
     h("p", { class: "muted" }, `Opbrengst: ${i.money} · Kosten: ${i.cost} · Moeite: ${i.effort}`),
     h("p", {}, h("strong", {}, "Eerste stap: "), i.firstStep),

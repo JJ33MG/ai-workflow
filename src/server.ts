@@ -59,6 +59,7 @@ import { designsDir } from "./lib/design.js";
 import { enqueue, enqueueOnce, requeueInterrupted } from "./lib/tasks.js";
 import { startCommandPolling } from "./lib/telegram.js";
 import { savePolicy, telegramOverview, toDigest, urgent } from "./lib/notify.js";
+import { createPitch, parsePitch } from "./lib/pitches.js";
 import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
@@ -231,6 +232,19 @@ app.post("/api/routify/launch/:id", requireAdmin, async (req, res) => {
   ticks[item.id] = status as LaunchStatus;
   await setSetting(LAUNCH_KEY, ticks);
   res.json({ message: status === "done" ? `Afgevinkt: ${item.title}` : `Bijgewerkt: ${item.title}` });
+});
+
+// A written pitch (Jarne, 14 Dec): stored as an idea (origin "pitch") and queued for Telegram like Scout's ideas.
+app.post("/api/ideas", requireAdmin, async (req, res) => {
+  let pitch;
+  try {
+    pitch = parsePitch(req.body);
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+    return;
+  }
+  const idea = await createPitch(pitch);
+  res.json({ id: idea.id, message: `In de wachtrij voor Telegram: ${idea.title}` });
 });
 
 app.post("/api/ideas/:id/:vote", requireAdmin, async (req, res) => {
