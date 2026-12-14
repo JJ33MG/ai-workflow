@@ -13,13 +13,15 @@ import { dexChain } from "../lib/copytrade.js";
 import { warningMatches } from "../lib/outside.js";
 import { agentLogger } from "../lib/logger.js";
 import { type PaperRuleId, paramsFor, planPaperExit, ruleLabel } from "../lib/paperExits.js";
-import { LIMITS_TEXT, PAPER, type PaperPos, dailyMessage, digestLine, paperGate, posReturn, sellPart, sideCost, stakeFor, valuation } from "../lib/paperPortfolio.js";
+import { PAPER, type PaperPos, dailyMessage, digestLine, limitsText, paperGate, posReturn, sellPart, sideCost, stakeFor, valuation } from "../lib/paperPortfolio.js";
+import { exitParamsOf, exitRuleOf, limitsOf } from "../lib/levers.js";
+import { currentLevers } from "./learnerLevers.js";
 import { pragueMidnight } from "../lib/scoreboard.js";
 import { toDigest } from "../lib/notify.js";
 import { type SafetyReport, safetyFeatures } from "../lib/tokenSafety.js";
 import { loadContext } from "./copytradeContext.js";
 import { LEARNER_ID, done } from "./learnerActivity.js";
-import { GROUP_LABEL, exitRuleFor, loadPaperExits } from "./paperExitStudy.js";
+import { GROUP_LABEL, loadPaperExits } from "./paperExitStudy.js";
 
 const START_KEY = "paper.start";
 export interface PaperStart { at: string; startEur: number; btcUsd: number | null }
@@ -109,17 +111,21 @@ export async function paperEnter(s: PaperSignal, deps: { quote?: QuoteFn; now?: 
   if (await db.paperTrade.findUnique({ where: { journalId: s.journalId } })) return "papier: al verwerkt";
   const v = await paperValue();
   const today = await dayStart(dayOf(now), start);
-  const stake = stakeFor(s.score, v.equityEur);
+  // The limits and the way of selling as the self-improvement loop has them now (14 Dec; paper only).
+  const levers = await currentLevers();
+  const limits = limitsOf(levers);
+  const stake = stakeFor(s.score, v.equityEur, limits);
+  const openedToday = await db.paperTrade.count({ where: { openedAt: { gte: pragueMidnight(dayOf(now)) } } });
   const already = Boolean(await db.paperTrade.findFirst({ where: { symbol: s.symbol, side: s.side, closedAt: null } }));
   const warn = await xWarningFor({ symbol: s.symbol, label: s.label, chain: s.chain }, now);
-  const no = paperGate({ open: v.openCount, dayResultEur: v.equityEur - today.equityEur, cashEur: v.cashEur, stakeEur: stake, already, xWarning: warn });
+  const no = paperGate({ open: v.openCount, dayResultEur: v.equityEur - today.equityEur, cashEur: v.cashEur, stakeEur: stake, already, xWarning: warn, openedToday }, limits);
   if (no) {
     if (no !== "zit er al in") await agentLogger(LEARNER_ID).info(`Papieren portefeuille: ${s.label} niet gekocht (${no}).`);
     return `papier: niet (${no})`;
   }
   const slip = s.chain === "solana" ? await (deps.quote ?? ((m, usd) => quoteRoundTrip(m, usd)))(s.symbol, stake / config.budget.usdToEur).catch(() => null) : null;
   const c = sideCost(s.chain, slip);
-  const exitRule = await exitRuleFor(s.source);
+  const exitRule = exitRuleOf(levers, s.source);
   await db.paperTrade.create({
     data: {
       journalId: s.journalId, label: s.label.slice(0, 40), symbol: s.symbol, chain: s.chain, source: s.source, side: s.side, stakeEur: stake,
@@ -128,7 +134,7 @@ export async function paperEnter(s: PaperSignal, deps: { quote?: QuoteFn; now?: 
     },
   });
   const costText = c.basis === "jupiter" ? `kosten ${(c.cost * 100).toFixed(1)}% per kant volgens Jupiter (${slip!.route.join(" → ") || "route onbekend"})` : `kosten ${(c.cost * 100).toFixed(1)}% per kant`;
-  await agentLogger(LEARNER_ID).info(`Papieren portefeuille: ${s.label} (${s.chain}${s.side === "short" ? ", short" : ""}) gekocht voor €${stake.toFixed(2).replace(".", ",")}, ${costText}; verkoopt: ${ruleLabel(exitRule as PaperRuleId, paramsFor(s.chain))}. ${s.reason}`);
+  await agentLogger(LEARNER_ID).info(`Papieren portefeuille: ${s.label} (${s.chain}${s.side === "short" ? ", short" : ""}) gekocht voor €${stake.toFixed(2).replace(".", ",")}, ${costText}; verkoopt: ${ruleLabel(exitRule as PaperRuleId, exitParamsOf(levers, s.chain))}. ${s.reason}`);
   return `papier: gekocht €${stake.toFixed(2)}`;
 }
 
@@ -153,19 +159,20 @@ export async function paperMark(deps: { prices?: PriceFn; hlMids?: () => Promise
     for (const [k, v] of await (deps.hlMids ?? (() => fetchHlMids()))().catch(() => new Map<string, number>())) known.set(`hl|${k}`, v);
   }
   const journal = new Map((await db.journalEntry.findMany({ where: { id: { in: open.map((p) => p.journalId) } }, select: { id: true, closedAt: true, exitPrice: true, exitReason: true } })).map((e) => [e.id, e]));
+  const levers = await currentLevers();
   let sold = 0, closed = 0;
   for (const p of open) {
     const market = known.get(p.chain === "hyperliquid" ? `hl|${p.symbol}` : `chain|${p.symbol.toLowerCase()}`);
     const j = journal.get(p.journalId);
     const traderClosed = Boolean(j?.closedAt && j.exitPrice != null);
-    const params = paramsFor(p.chain);
+    const params = exitParamsOf(levers, p.chain);
     const rule = p.exitRule as PaperRuleId;
     // The trader's sell counts at his price; without any price nothing can be decided (after 7 days: the last price).
     const usesTrader = rule === "follow" || rule === "ladder" || rule === "time24";
     const px = traderClosed && usesTrader ? j!.exitPrice! : market ?? (traderClosed ? j!.exitPrice! : null);
     const age = now.getTime() - p.openedAt.getTime();
     if (px == null) {
-      if (age >= 7 * 86_400_000 && p.lastPx != null) { await closeAt(p, p.lastPx, now, "max 7 dagen (geen nieuwe prijs)"); closed++; }
+      if (age >= (params.maxHoldH ?? 168) * 3600_000 && p.lastPx != null) { await closeAt(p, p.lastPx, now, `${(params.maxHoldH ?? 168) === 168 ? "max 7 dagen" : "houdtijd voorbij"} (geen nieuwe prijs)`); closed++; }
       continue;
     }
     const step = planPaperExit(rule, params, { side: p.side, entry: p.entryPx, openedAt: p.openedAt, best: p.best, soldShare: p.soldShare }, px, now, traderClosed);
@@ -283,7 +290,7 @@ export async function paperView(now = new Date()) {
     series: equity.map((e) => ({ at: e.at, equityEur: e.equityEur, pct: e.equityEur / start.startEur - 1, btc: e.btcUsd != null && b0 ? e.btcUsd / b0 - 1 : null })),
     open: rows.filter((r) => !r.closedAt).map(trade),
     trades: rows.slice(0, 100).map(trade),
-    limits: LIMITS_TEXT,
+    limits: limitsText(limitsOf(await currentLevers())),
     exits: study ? {
       at: study.at, trades: study.trades, coins: study.coins, errors: study.errors,
       plan: Object.fromEntries(Object.entries(study.plan).map(([k, x]) => [k, { rule: x.rule, label: ruleLabel(x.rule, paramsFor(k === "hyperliquid" ? "hyperliquid" : "solana")), basis: GROUP_LABEL[x.basis] }])),

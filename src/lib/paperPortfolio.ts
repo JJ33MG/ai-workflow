@@ -10,19 +10,27 @@ export const PAPER = { startEur: 100, minStake: 2, maxStake: 5, maxShare: 0.05, 
 
 const cents = (x: number) => Math.round(x * 100) / 100;
 
+/**
+ * The limits the self-improvement loop may tune on paper (src/lib/levers.ts, 14 Dec): the stake cap (and with it the
+ * share of the equity), open positions, the daily loss stop and new trades per day (0 = no limit). Defaults are PAPER's.
+ */
+export interface PaperLimits { maxStake: number; maxShare: number; maxOpen: number; dayLossEur: number; maxPerDay: number }
+export const DEFAULT_LIMITS: PaperLimits = { maxStake: PAPER.maxStake, maxShare: PAPER.maxShare, maxOpen: PAPER.maxOpen, dayLossEur: PAPER.dayLossEur, maxPerDay: 0 };
+
 /** Stake by confidence: score 60 → €2, every 10 points €1 more, at most €5, and never more than 5% of the equity. */
-export function stakeFor(score: number, equityEur: number): number {
-  const base = Math.min(PAPER.maxStake, Math.max(PAPER.minStake, PAPER.minStake + (score - 60) / 10));
-  const s = cents(Math.min(base, equityEur * PAPER.maxShare));
+export function stakeFor(score: number, equityEur: number, l: PaperLimits = DEFAULT_LIMITS): number {
+  const base = Math.min(l.maxStake, Math.max(PAPER.minStake, PAPER.minStake + (score - 60) / 10));
+  const s = cents(Math.min(base, equityEur * l.maxShare));
   return s >= PAPER.minTicket ? s : 0;
 }
 
 /** Why no new paper trade may open now, or null when it may. */
-export function paperGate(s: { open: number; dayResultEur: number; cashEur: number; stakeEur: number; already: boolean; xWarning?: string | null }): string | null {
+export function paperGate(s: { open: number; dayResultEur: number; cashEur: number; stakeEur: number; already: boolean; xWarning?: string | null; openedToday?: number }, l: PaperLimits = DEFAULT_LIMITS): string | null {
   if (s.already) return "zit er al in";
   if (s.xWarning) return `waarschuwing op X in de laatste 24 uur: ${s.xWarning}`;
-  if (s.open >= PAPER.maxOpen) return `al ${PAPER.maxOpen} posities open`;
-  if (s.dayResultEur <= -PAPER.dayLossEur) return `daglimiet: vandaag al €${Math.abs(s.dayResultEur).toFixed(2).replace(".", ",")} verlies (stop bij €${PAPER.dayLossEur})`;
+  if (s.open >= l.maxOpen) return `al ${l.maxOpen} posities open`;
+  if (s.dayResultEur <= -l.dayLossEur) return `daglimiet: vandaag al €${Math.abs(s.dayResultEur).toFixed(2).replace(".", ",")} verlies (stop bij €${l.dayLossEur})`;
+  if (l.maxPerDay > 0 && (s.openedToday ?? 0) >= l.maxPerDay) return `vandaag al ${l.maxPerDay} trades geopend (limiet per dag)`;
   if (!(s.stakeEur > 0)) return "portefeuille te klein voor een inzet van minstens €1";
   if (s.cashEur < s.stakeEur) return "niet genoeg cash op papier";
   return null;
@@ -120,12 +128,13 @@ export function digestLine(f: DailyFacts): string {
   return `Papier €${PAPER.startEur}: nu ${amount(f.equityEur)} (${pc(since)}, BTC ${pc(f.btcSinceStart)}) · vandaag ${eur(f.dayResultEur)}, ${f.opened} gekocht, ${f.closed.length} verkocht, ${f.open.length} open${f.stoppedToday ? " · daglimiet bereikt" : ""}`;
 }
 
-/** The limits as the dashboard and the message show them. */
-export const LIMITS_TEXT = [
+/** The limits as the dashboard and the message show them (with the levers' current values, 14 Dec). */
+export const limitsText = (l: PaperLimits = DEFAULT_LIMITS) => [
   `Start: €${PAPER.startEur} cash op papier; volgt alleen de eigen "instappen"-beslissingen van de lerende trader.`,
-  `Inzet per trade naar vertrouwen: score 60 → €${PAPER.minStake}, elke 10 punten €1 meer, hoogstens €${PAPER.maxStake} en nooit meer dan ${PAPER.maxShare * 100}% van de waarde.`,
-  `Hoogstens ${PAPER.maxOpen} posities tegelijk open; na €${PAPER.dayLossEur} verlies op een dag geen nieuwe trades meer die dag.`,
+  `Inzet per trade naar vertrouwen: score 60 → €${PAPER.minStake}, elke 10 punten €1 meer, hoogstens €${l.maxStake} en nooit meer dan ${Math.round(l.maxShare * 100)}% van de waarde.`,
+  `Hoogstens ${l.maxOpen} posities tegelijk open; na €${l.dayLossEur} verlies op een dag geen nieuwe trades meer die dag${l.maxPerDay > 0 ? `; hoogstens ${l.maxPerDay} nieuwe trades per dag` : ""}.`,
   `Kosten: Hyperliquid ${String(HL_COST * 100).replace(".", ",")}% per kant; Solana-coin: de helft van wat kopen en meteen verkopen volgens Jupiter kost, plus ${PAPER.feeBuffer * 100}% per kant; anders ${COST * 100}% per kant.`,
   "Nooit kopen bij een waarschuwing op X over de coin in de laatste 24 uur (rug, scam, hack, …); een waarschuwing over een open positie wordt alleen genoteerd, nooit gedwongen verkocht.",
   "Nooit echt geld: dit is een test op papier.",
 ];
+export const LIMITS_TEXT = limitsText();

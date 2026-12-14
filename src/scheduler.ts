@@ -69,6 +69,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "4,19,34,49 * * * *", agentId: "learner", type: "paper_mark", label: "Elk kwartier (papieren portefeuille)", staleAfterMin: 60 },
   { cron: "58 20 * * *", agentId: "learner", type: "paper_daily", label: "Dagelijks om 20:58 (papieren portefeuille, in het avondoverzicht)", staleAfterMin: 26 * 60 },
   { cron: "47 6 * * *", agentId: "learner", type: "paper_exits", label: "Dagelijks om 06:47 (verkoopmanieren testen)", staleAfterMin: 26 * 60 },
+  // 14 Dec: the self-improvement loop over every lever of the paper trading (no Claude or Grok calls).
+  { cron: "51 3 * * *", agentId: "learner", type: "levers", label: "Elke nacht om 03:51 (zelfverbetering: alle hefbomen testen, papier)", staleAfterMin: 26 * 60 },
   // AI visibility (2 Dec): before the Monday review, so the review can use it.
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "23 */6 * * *", agentId: "marketing", type: "youtube_sync", label: "Om de 6 uur", staleAfterMin: 13 * 60 },

@@ -8,7 +8,13 @@ import type { Candle } from "./marketContext.js";
 export type PaperRuleId = "follow" | "ladder" | "ladder_trail" | "trail" | "time24";
 export const PAPER_RULES: PaperRuleId[] = ["follow", "ladder", "ladder_trail", "trail", "time24"];
 
-export interface RuleParams { tp: number; trail: number; hours: number }
+export interface RuleParams {
+  tp: number; trail: number; hours: number;
+  /** Stop-loss below the entry (0.3 = sell everything at −30%); 0 or missing = none (levers, 14 Dec) */
+  sl?: number;
+  /** Longest hold in hours (default 7 days) */
+  maxHoldH?: number;
+}
 /** Memecoins move in tens of percent, Hyperliquid coins in single digits: each gets its own scale. */
 export const RULE_PARAMS: Record<"chain" | "hl", RuleParams> = {
   chain: { tp: 1.0, trail: 0.3, hours: 24 },
@@ -50,7 +56,9 @@ export function planPaperExit(rule: PaperRuleId, p: RuleParams, s: PaperExitStat
   const r = move(s.side, s.entry, px);
   const sold = (s.soldShare ?? 0) > 0;
   const out = (action: ExitStep["action"], reason: string): ExitStep => ({ action, reason, best });
-  if (age >= MAX_HOLD_H) return out("close", "max 7 dagen");
+  const maxHold = p.maxHoldH ?? MAX_HOLD_H;
+  if (age >= maxHold) return out("close", maxHold === MAX_HOLD_H ? "max 7 dagen" : `max ${maxHold % 24 ? `${maxHold} uur` : `${maxHold / 24} dag${maxHold === 24 ? "" : "en"}`}`);
+  if (p.sl && r <= -p.sl) return out("close", `stop-loss (−${pctLabel(p.sl)})`);
   const trailHit = () => (long ? px <= prev * (1 - p.trail) : px >= prev * (1 + p.trail));
   if ((rule === "trail" || rule === "ladder_trail") && trailHit()) return out("close", `meeschuivende stop (${pctLabel(p.trail)} onder de top)`);
   if ((rule === "ladder" || rule === "ladder_trail") && !sold && r >= p.tp) return out("half", `de helft verkocht op +${pctLabel(p.tp)}`);
@@ -75,8 +83,13 @@ export interface StudyTrade {
  * candles after the entry.
  */
 export function simulatePaperExit(rule: PaperRuleId, p: RuleParams, t: StudyTrade, candles: Candle[], cost: number): number | null {
+  return simulatePaperExitAt(rule, p, t, candles, cost)?.ret ?? null;
+}
+
+/** The same, with the moment the last part was sold (ms): the trader's sell time, or the end of the candle of the stop. */
+export function simulatePaperExitAt(rule: PaperRuleId, p: RuleParams, t: StudyTrade, candles: Candle[], cost: number): { ret: number; at: number } | null {
   const open = t.openedAt.getTime();
-  const end = open + MAX_HOLD_H * H;
+  const end = open + (p.maxHoldH ?? MAX_HOLD_H) * H;
   const after = candles.filter((c) => c.t >= open && c.t < end).sort((a, b) => a.t - b.t);
   if (!after.length) return null;
   const long = t.side !== "short";
@@ -84,13 +97,17 @@ export function simulatePaperExit(rule: PaperRuleId, p: RuleParams, t: StudyTrad
   const usesTrader = rule === "follow" || rule === "ladder" || rule === "time24";
   let best = t.entry;
   let half: number | null = null;
-  const done = (px: number) => (half == null ? net(px) : 0.5 * half + 0.5 * net(px));
+  const done = (px: number, at: number) => ({ ret: half == null ? net(px) : 0.5 * half + 0.5 * net(px), at });
   for (const c of after) {
-    if (usesTrader && t.traderAt.getTime() <= c.t) return done(t.traderPx);
-    if (rule === "time24" && c.t >= open + p.hours * H) return done(c.o);
+    if (usesTrader && t.traderAt.getTime() <= c.t) return done(t.traderPx, t.traderAt.getTime());
+    if (rule === "time24" && c.t >= open + p.hours * H) return done(c.o, c.t);
+    if (p.sl) {
+      const stop = long ? t.entry * (1 - p.sl) : t.entry * (1 + p.sl);
+      if (long ? c.l <= stop : c.h >= stop) return done(long ? Math.min(stop, c.o) : Math.max(stop, c.o), c.t + H);
+    }
     if (rule === "trail" || rule === "ladder_trail") {
       const stop = long ? best * (1 - p.trail) : best * (1 + p.trail);
-      if (long ? c.l <= stop : c.h >= stop) return done(long ? Math.min(stop, c.o) : Math.max(stop, c.o));
+      if (long ? c.l <= stop : c.h >= stop) return done(long ? Math.min(stop, c.o) : Math.max(stop, c.o), c.t + H);
     }
     if ((rule === "ladder" || rule === "ladder_trail") && half == null) {
       const target = long ? t.entry * (1 + p.tp) : t.entry * (1 - p.tp);
@@ -98,9 +115,10 @@ export function simulatePaperExit(rule: PaperRuleId, p: RuleParams, t: StudyTrad
     }
     best = long ? Math.max(best, c.h) : Math.min(best, c.l);
   }
-  // Past the last candle: the trader's sell if it came before the 7 days, else the last price.
-  if (usesTrader && t.traderAt.getTime() <= end) return done(t.traderPx);
-  return done(after.at(-1)!.c);
+  // Past the last candle: the trader's sell if it came before the time limit, else the last price.
+  if (usesTrader && t.traderAt.getTime() <= end) return done(t.traderPx, t.traderAt.getTime());
+  const last = after.at(-1)!;
+  return done(last.c, Math.min(end, last.t + H));
 }
 
 export type RuleRow = { at: Date } & Record<PaperRuleId, number | null>;

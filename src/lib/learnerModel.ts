@@ -110,8 +110,11 @@ export interface Judgment { score: number; decision: Decision; reason: string; p
 
 const sgn = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n)}`;
 
-/** The score of one new signal: the model's chance of a win after costs, plus a few points per lesson that holds. */
-export function judge(model: StoredModel | null, lessons: LessonRef[], f: Record<string, string>): Judgment {
+/**
+ * The score of one new signal: the model's chance of a win after costs, plus a few points per lesson that holds.
+ * `enterAt` is the entry score cut-off (a lever of the self-improvement loop, 14 Dec; 60 by default).
+ */
+export function judge(model: StoredModel | null, lessons: LessonRef[], f: Record<string, string>, enterAt = ENTER_AT): Judgment {
   if (!model?.ready) {
     return { score: 50, decision: "doubt", reason: `${NOT_READY_REASON} (${model?.n ?? 0} van de ${MIN_TRAIN})`, p: null, lessons: [] };
   }
@@ -135,7 +138,7 @@ export function judge(model: StoredModel | null, lessons: LessonRef[], f: Record
     parts.push({ label: `les: ${l.label ?? lessonLabel(l.key)}`, pts });
   }
   const score = Math.max(0, Math.min(100, Math.round(p * 100 + adj)));
-  const decision: Decision = score >= ENTER_AT ? "enter" : score < SKIP_BELOW ? "skip" : "doubt";
+  const decision: Decision = score >= enterAt ? "enter" : score < Math.min(SKIP_BELOW, enterAt) ? "skip" : "doubt";
   const top = parts.sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).slice(0, 3).map((x) => `${x.label} ${sgn(x.pts)}`);
   const reason = `${DECISION_LABEL[decision]} (${score}): ${top.length ? top.join(", ") : "geen kenmerk weegt zwaar"}`;
   return { score, decision, reason, p, lessons: used };

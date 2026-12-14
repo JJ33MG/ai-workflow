@@ -15,8 +15,9 @@ import { loadPostmortems } from "./learnerPostmortem.js";
 import { loadRetro } from "./learnerRetro.js";
 import { sourcesView } from "./learnerSources.js";
 import { computeScoreboard, loadScoreboard } from "./learnerScoreboard.js";
+import { leversView } from "./learnerLevers.js";
 
-const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review", "sources_fast", "sources_news", "sources_social", "sources_x", "sources_research", "retro"] as const;
+const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review", "sources_fast", "sources_news", "sources_social", "sources_x", "sources_research", "retro", "levers"] as const;
 
 /** "Nu bezig met …", the last run of each job, today's counts and the latest log lines. */
 export async function activityView(now = new Date()) {
@@ -81,5 +82,6 @@ export async function learnerReport(now = new Date()) {
     advice: await adviceOverview(),
     sources: await sourcesView(now),
     retro: await loadRetro(),
+    levers: await leversView().catch(() => null),
   };
 }

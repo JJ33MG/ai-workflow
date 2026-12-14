@@ -13,6 +13,9 @@ import { domainSamples, keptLessons, learnLessons } from "./learnerLessons.js";
 import { type SafetyFn, coinName, entryChecks } from "./learnerEntryChecks.js";
 import { SAFETY_SKIP, paperEnter, type PaperSignal } from "./paperPortfolio.js";
 import { type SafetyReport, neverEnter } from "../lib/tokenSafety.js";
+import { marketOf } from "../lib/journal.js";
+import { DEFAULT_VALUES, type LeverValues, entryBlock } from "../lib/levers.js";
+import { currentLevers } from "./learnerLevers.js";
 
 const MODEL_KEY = "learner.model";
 export const BRAIN = "brain";
@@ -20,10 +23,10 @@ export const BRAIN = "brain";
 export const loadModel = () => getSetting<StoredModel>(MODEL_KEY);
 
 /** The judgment of a signal's features with the stored model and the lessons that hold now. */
-export async function judgeFeatures(f: Record<string, string>): Promise<Judgment> {
+export async function judgeFeatures(f: Record<string, string>, levers: LeverValues = DEFAULT_VALUES): Promise<Judgment> {
   const model = await loadModel();
   const lessons = await keptLessons("trade");
-  return judge(model, lessons.map((l) => ({ key: l.key, label: l.label, direction: l.direction, winRate: l.winRate, baseWinRate: l.baseWinRate })), f);
+  return judge(model, lessons.map((l) => ({ key: l.key, label: l.label, direction: l.direction, winRate: l.winRate, baseWinRate: l.baseWinRate })), f, Number(levers.enterAt));
 }
 
 /**
@@ -33,7 +36,9 @@ export async function judgeFeatures(f: Record<string, string>): Promise<Judgment
 export async function learnSignal(s: SignalInput, opts: { rug?: (mint: string) => Promise<RugVerdict>; paper?: (p: PaperSignal) => Promise<string> } = {}): Promise<string | null> {
   const e = await journalSignal(s);
   if (e.scoredAt) return null; // already judged (the same event twice)
-  const j = await judgeFeatures(s.features);
+  // The levers the self-improvement loop tunes on paper (14 Dec): the entry score cut-off and the filters below.
+  const levers = await currentLevers();
+  const j = await judgeFeatures(s.features, levers);
   await db.journalEntry.update({ where: { id: e.id }, data: { score: j.score, decision: j.decision, reason: j.reason.slice(0, 300), scoredAt: s.at } });
   if (j.decision !== "enter") return null;
   // Hard "never enter" rules from the safety check at entry (Jarne, 12 Dec): logged with the reason.
@@ -42,6 +47,11 @@ export async function learnSignal(s: SignalInput, opts: { rug?: (mint: string) =
     await db.journalEntry.update({ where: { id: e.id }, data: { decision: "skip", reason: `${SAFETY_SKIP} (${red}); ${j.reason}`.slice(0, 300) } });
     await agentLogger(LEARNER_ID).info(`Eigen oordeel: ${s.label} (${s.chain}) zou instappen (score ${j.score}), maar nooit bij een rode vlag: ${red}.`);
     return `brein: niet, veiligheid (${red})`;
+  }
+  const lever = entryBlock(levers, { source: s.source, market: marketOf(s.chain), f: s.features });
+  if (lever) {
+    await db.journalEntry.update({ where: { id: e.id }, data: { decision: "skip", reason: `overslaan: hefboom (${lever}); ${j.reason}`.slice(0, 300) } });
+    return `brein: niet, ${lever}`;
   }
   if (s.chain === "solana" && opts.rug) {
     const r = await opts.rug(s.symbol).catch(() => ({ ok: false, reasons: ["RugCheck niet bereikbaar"], score: null }) as RugVerdict);

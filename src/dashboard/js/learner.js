@@ -8,7 +8,7 @@ const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
 const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen" };
 const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken",
-  sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (Grok: X + web)", sources_research: "Grok-onderzoeksvraag", retro: "Retro-studie gemiste winnaars" };
+  sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (Grok: X + web)", sources_research: "Grok-onderzoeksvraag", retro: "Retro-studie gemiste winnaars", levers: "Zelfverbetering (hefbomen)" };
 const TONE = { positief: "inv-ok", negatief: "inv-risk", neutraal: "" };
 /** Only plain web links from the server become clickable (never javascript: or data:). */
 const link = (url, text) => (/^https?:\/\//.test(url ?? "") ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text) : text);
@@ -246,6 +246,39 @@ function adviceBlock(advice) {
       })))));
 }
 
+const leverEur = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}€${Math.abs(x).toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const runText = (m) => (m ? `${leverEur(m.netEur)} · ${m.n} trades · ${pct0(m.winRate)} winst · daling €${m.maxDdEur.toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "–");
+
+/** The self-improvement loop (Jarne, 14 Dec): every lever with its value now, the last night's test, and every change with its effect since. */
+function leversBlock(v) {
+  if (!v) return null;
+  const l = v.last;
+  return h("div", {},
+    h("h3", {}, "Zelfverbetering: hefbomen (papier)"),
+    h("p", { class: "muted" }, v.rules),
+    table(["Hefboom", "Nu", "Waar het vandaan komt", "Kandidaten", "Laatst gewijzigd"], v.levers.map((x) => h("tr", {},
+      h("td", {}, x.label), h("td", {}, x.current), h("td", {}, x.origin), h("td", {}, x.candidates.join(" · ")), h("td", {}, x.lastChange ? ago(x.lastChange) : "–")))),
+    l
+      ? h("div", {},
+          h("h4", {}, `Laatste test ${ago(l.at)}: ${l.trades} trades van ${l.days} dagen (${l.withPaths} met koersverloop na de instap)`),
+          h("p", { class: "muted" }, `Huidige instellingen: oudere twee derde ${runText(l.base.sel)}; nieuwste derde ${runText(l.base.conf)}. ` +
+            (l.promote ? `Gewijzigd: ${l.promote.label} van ${l.promote.from} naar ${l.promote.to} (${l.promote.verdict}).` : "Die nacht niets gewijzigd.")),
+          table(["Hefboom", "Nu (nieuwste derde)", "Beste kandidaat", "Kandidaat (nieuwste derde)", "Oordeel"], l.levers.map((x) => h("tr", {},
+            h("td", {}, x.label), h("td", { class: tone(x.cur?.netEur) }, runText(x.cur)), h("td", {}, x.best ? x.best.value : "–"),
+            h("td", { class: x.best?.passes ? "inv-ok" : tone(x.best?.conf?.netEur) }, x.best ? runText(x.best.conf) : "–"), h("td", {}, x.verdict)))),
+          l.combos.length
+            ? h("details", {}, h("summary", {}, `Willekeurige combinaties (de beste ${l.combos.length}; alleen ter info, nooit zelf ingevoerd)`),
+                table(["Combinatie", "Nieuwste derde", "Oordeel"], l.combos.map((c) => h("tr", {}, h("td", {}, c.text), h("td", { class: tone(c.conf.netEur) }, runText(c.conf)), h("td", {}, c.verdict)))))
+            : null)
+      : h("p", { class: "muted" }, "Nog geen test: de eerste is vannacht om 03:51."),
+    v.changes.length
+      ? table(["Wanneer", "Wijziging", "Waarom", "Ervoor → erna (nieuwste derde)", "Effect sindsdien (nieuw tegen oud)"], v.changes.map((c) => h("tr", {},
+          h("td", {}, stamp(c.at)), h("td", {}, `${c.kind === "revert" ? "Teruggedraaid: " : ""}${c.text}`), h("td", {}, c.verdict),
+          h("td", {}, c.before && c.after ? `${runText(c.before)} → ${runText(c.after)}` : "–"),
+          h("td", { class: c.effect ? tone(c.effect.newV.netEur - c.effect.oldV.netEur) : "" }, c.effect ? `${leverEur(c.effect.newV.netEur)} tegen ${leverEur(c.effect.oldV.netEur)} (${c.effect.newV.n} tegen ${c.effect.oldV.n} trades)${c.reviewedAt ? (c.worse ? " · na een week slechter" : " · na een week bevestigd") : ""}` : "nog niet gemeten"))))
+      : h("p", { class: "muted" }, "Nog geen wijzigingen."));
+}
+
 /** The whole section, loading on its own; `invest` adds the review of the daily investment calls. */
 export function learnerSection({ invest = false } = {}) {
   const title = "Lerende trader (papier): eigen oordeel, lessen en scorebord";
@@ -264,6 +297,7 @@ export function learnerSection({ invest = false } = {}) {
       worstBlock(r.insights?.worst),
       missedBlock(r.insights?.missed),
       retroBlock(r.retro),
+      leversBlock(r.levers),
       sourcesBlock(r.sources),
       signalsBlock(r.signals),
       invest ? adviceBlock(r.advice) : null);
