@@ -31,10 +31,10 @@ describe.skipIf(!url)("remaster an approved video's file (14 Dec)", async () => 
     const { syncAgents } = await import("../src/agents/index.js"); await syncAgents();
     await mkdir(path.join(dir, "videos"), { recursive: true });
     // The approved file: a vertical reel whose sound peaks above -1 dBTP.
-    await ff(["-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=6", "-f", "lavfi", "-i", "anoisesrc=c=pink:a=0.9:d=6,volume=3dB",
+    await ff(["-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=6", "-f", "lavfi", "-i", "anoisesrc=c=pink:a=0.9:d=6:seed=42,volume=3dB",
       "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", F("old")]);
     // The remaster: the picture copied untouched, the sound through a limiter.
-    await ff(["-i", F("old"), "-c:v", "copy", "-af", "alimiter=limit=0.6:level=false,volume=1dB", "-c:a", "aac", F("fixed")]);
+    await ff(["-i", F("old"), "-c:v", "copy", "-af", "alimiter=limit=0.5:level=false", "-c:a", "aac", F("fixed")]);
     // Not allowed: other pictures with the good sound, a shorter cut, and the old (too loud) sound again.
     await ff(["-f", "lavfi", "-i", "testsrc=s=1080x1920:r=30:d=6", "-i", F("fixed"), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", F("otherpic")]);
     await ff(["-i", F("fixed"), "-t", "5", "-c", "copy", F("shorter")]);
