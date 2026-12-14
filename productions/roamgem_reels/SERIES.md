@@ -28,6 +28,8 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 19 | Is an electric car cheaper on a road trip? (yes/no question). Opening: red title card (ELECTRIC / CHEAPER?) | electric with charging stops: charging at public-charger prices (Cologne to Prague €85.40 electric vs €91.67 petrol, Czech vignette included; with 2 hotel nights €305.40 vs €311.67); charging stop on the 579 km day (Erfurt), hotel with charging, charge before the border; 1 real gem (Barbarine) from a Cologne to Prague EV trip | reel21_electric_cheaper.py |
 | 20 | Famous or hidden? Neuschwanstein (famous vs hidden). Opening: red title card (NEUSCHWANSTEIN / OR HIDDEN?) | the photo challenge at a gem ("Photo challenge, 50 points"; a normal photo is 10; counts only when you are at the gem); whole-trip price with 2 hotel nights and the Austrian vignette (€245.89); 1 real gem (Aussichtsplattform Höllkopf, 187 reviews, 10 km from Neuschwanstein) from an Innsbruck to Füssen trip | reel22_neuschwanstein_hidden.py |
 | 21 | Your photo: top or below? Ronda's bridge (a short question about the photo you'd take). Opening: moving shot (Ronda's Puente Nuevo from the air) with the question big over it (YOUR PHOTO: / TOP OR BELOW?) | photo challenges in full: "Post a photo here" under every gem, its own challenge per gem, 50 points against 10 for a normal photo, counts only at the gem (within 300 m, location checked), quick automatic check (not done = still a normal photo), best explorer of the month wins a year of Plus; no challenge sentence invented; 2 real gems (El Tajo de Ronda, El Torcal de Antequera) from a Seville to Granada trip (Ronda, Antequera); no amounts shown | reel23_photo_challenges.py |
+| 22 | Famous or hidden? Manarola, Cinque Terre (famous vs hidden). Opening: moving shot (Manarola on its cliff) with the question big over it (MANAROLA / OR HIDDEN?) | Copy this trip: open a friend's trip, "Copy this trip", it is yours to change (move a night, add a rest day), their trip stays as it was; whole-trip price with 2 hotel nights and the Italian tolls (€260.18); 1 real gem (Monesteroli, 331 reviews, 5 km from Manarola) from a Milan to Cinque Terre trip | reel24_manarola_hidden.py |
+| 23 | A road trip for Christmas? (yes/no question; YouTube title "Would you give someone a road trip for Christmas?"). Opening: red title card (A ROAD TRIP / FOR CHRISTMAS?) | Give a road trip: a Trip pass (€4.99, everything Plus gives for one trip of their choice) or a year of Plus (€35) as a gift, paid once, no subscription; a voucher with a code (RG-XXXX-XXXX) to print or send, redeemed at roamgem.com/gift; said plainly that the gift is the planning, the road is paid on the road; whole-trip price with 2 hotel nights and the Swiss vignette (about €289); 2 real gems (Verenaschlucht, Quais de Montreux) from a Lucerne to Montreux trip in December (Gruyères, Lake Geneva, Chillon) | reel25_gift_trip.py |
 
 Norway (8 Dec): made as reels 10 and 11, now that the app shows Norway's tolls and ferries as "not included".
 Not made (8 Dec): weather per day. The planned trip's weather is today's forecast, not the trip's dates (a June trip
@@ -41,8 +43,8 @@ campervan/caravan), as /api/road-trips now shows in `stays` and `wholeTrip`. Nev
 in reel 14, the toll-free route in reel 15. 11 Dec: walks near each overnight stop in reel 16, campervan and the
 rental campervan in reel 17. 12 Dec: navigation in Google Maps in reel 18, electric with charging stops in reel 19. 13 Dec: photo challenges in reel 20.)
 1. [x] Photo challenges (done 13 Dec: RoamGem 20 and 21, the full flow in reel23)
-2. Give a road trip (gift voucher)
-3. Copy this trip
+2. [x] Give a road trip (gift voucher) (done 14 Dec: RoamGem 23, reel25)
+3. [x] Copy this trip (done 14 Dec: RoamGem 22, reel24)
 4. A cost page per country (/api/road-costs/country/<slug>)
 5. Weather per day: only once the app shows the season's weather (see above)
 
@@ -65,3 +67,4 @@ it (`hook` on a clip shot in reelkit). After a week, compare views and watch tim
 | 11 Dec | RoamGem 16, Hallstatt or hidden? (reel18) | RoamGem 17, Campervan or hotel? (reel19) |
 | 12 Dec | RoamGem 19, Electric cheaper? (reel21) | RoamGem 18, Dubrovnik or hidden? (reel20) |
 | 13 Dec | RoamGem 20, Neuschwanstein or hidden? (reel22) | RoamGem 21, Your photo: top or below? Ronda (reel23) |
+| 14 Dec | RoamGem 23, A road trip for Christmas? (reel25) | RoamGem 22, Manarola or hidden? (reel24) |
