@@ -38,7 +38,7 @@ import { toDigest } from "../lib/notify.js";
 import { shopId as printifyShopId } from "./printifyFlow.js";
 import { enqueue } from "../lib/tasks.js";
 import { captionsTask, linkShortsTask, statsTask, syncPostedTask, uploadTask } from "./youtubeUpload.js";
-import { publishVideoTask } from "../lib/socialVideo.js";
+import { platformPauses, publishVideoTask } from "../lib/socialVideo.js";
 import { socialStatsTask } from "../lib/socialStats.js";
 import { autopostTask, dailyOverviewTask } from "../lib/autopost.js";
 import { checkVideo, type Target } from "../lib/videoCheck.js";
@@ -605,6 +605,10 @@ const KIND_BRIEF: Record<PostKind, string> = {
 async function metaPosts(payload: Record<string, unknown>, { log, taskId }: TaskContext) {
   const c = await meta.metaConnection();
   if (!meta.isMetaConfigured() || !c) return { skipped: "Instagram/Facebook niet gekoppeld" };
+  // Jarne, 14 Dec: Etsy fully off for now. With both of the shop's platforms paused, write nothing (no cost, no card).
+  const pauses = await platformPauses();
+  const fbPause = pauses[`${ETSY_BUSINESS}:facebook`];
+  if (fbPause && (!c.instagramId || pauses[`${ETSY_BUSINESS}:instagram`])) return { skipped: `Facebook/Instagram van de winkel gepauzeerd: ${fbPause}` };
   // Preview: the posts exactly as they would go out, without approval and without posting (so also in dry run).
   const preview = payload.preview === true;
   if (config.dryRun && !preview) return { skipped: "dry run" };
