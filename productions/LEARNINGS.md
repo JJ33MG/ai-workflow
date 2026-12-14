@@ -146,6 +146,17 @@ From a video on the new rules for faceless channels. How they apply here:
      it for him; Finn: a family remembers your lines for you.)
   5. "I swallowed my gum. I thought I had seven years left." (Mia told him gum stays seven years; Finn says goodbye
      to Biscuit and gives away his toys; Mum explains at bedtime; Finn: big sisters know everything, except that.)
+- 14 Dec 2026, made: those five as S2E1-S2E5 (`productions/sticks/s2e1_balloon.py` ... `s2e5_gum.py`; library "The Sticks
+  S2E<n>: ...", YouTube title = the hook title above). Opening A/B test (rule 5), the only planned difference:
+  **no title card, scene at 0 s: S2E1 balloon (69 s), S2E3 bike (57 s), S2E5 gum (57 s)**; **title card kept: S2E2
+  supermarket (60 s), S2E4 school play (59 s)**. Without a card, `sticks_kit.build` shows the first line's caption from
+  frame 0 and plays no sting (the sting would sit on the first words); with a card nothing changed. Judge after 2 days per
+  group: views, avgPercent, and whether a card-less one is a hit (3x the median, about 175+). Three against two Shorts is a
+  hint, not proof; also compare with the tooth Short (card, 1,249). Two other things differ from season 1, both for all
+  five, so they do not disturb the A/B: Finn's and the narrator's lines are now spoken in chunks with pauses and speed
+  changes (`say_natural`, via `build(natural=...)`; first real use since 7 Dec; captions = the spoken words), and the
+  title lengths. Jarne's approved titles are used as written, though only S2E1 (7 words) keeps the 8-word rule: S2E4 9,
+  S2E2 and S2E3 10, S2E5 11 words. If the short title wins regardless of opening, that is a second hint.
 
 ## RoamGem
 

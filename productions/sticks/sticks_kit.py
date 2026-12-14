@@ -80,17 +80,27 @@ def _frame(i):
         if a <= tt < b: caption(d, txt); break
     im.resize((W, H), Image.BILINEAR).save(f"{out}/{i:05d}.jpg", quality=88)
 
-def build(dirpath, lines, shots, cues, out_mp4):
+def build(dirpath, lines, shots, cues, out_mp4, natural=None):
+    """natural (14 Dec, season 2): {key: chunks} spoken with say_natural (Finn like a real child); the chunks must say
+    exactly the line's text, so the captions stay the spoken words. Opening A/B test (LEARNINGS, The Sticks, 14 Dec):
+    when the first shot has lines (no title card), its first caption is on screen from 0 s and there is no sting."""
     global _P
     os.makedirs(dirpath + "/f", exist_ok=True)
     for f in os.listdir(dirpath + "/f"): os.remove(f"{dirpath}/f/{f}")
+    who_of = {k: who for k, who, _ in lines}
+    for k, chunks in (natural or {}).items():
+        line = next(txt for kk, _, txt in lines if kk == k)
+        assert " ".join(c[0] for c in chunks) == line, f"{k}: chunks do not say the line"
+        say_natural(dirpath, k, who_of[k], chunks)
     durs = {k: say(dirpath, k, who, txt) for k, who, txt in lines}
     text = {k: txt for k, _, txt in lines}
+    card = not shots[0][0]
     t0 = 0.0; plan = []; audio = []; subs = []
     for keys, extra, draw, zm in shots:
         start = t0; cur = t0 + (0.2 if keys else 0)
         for k in keys:
-            audio.append((f"{dirpath}/{k}.mp3", cur, 1.0)); subs.append((cur, cur + durs[k] + 0.1, text[k])); cur += durs[k] + 0.15
+            shown = 0.0 if (not card and start == 0 and not subs) else cur
+            audio.append((f"{dirpath}/{k}.mp3", cur, 1.0)); subs.append((shown, cur + durs[k] + 0.1, text[k])); cur += durs[k] + 0.15
         end = (cur if keys else t0) + extra
         plan.append((start, end, draw, zm)); t0 = end
     total = t0
@@ -100,7 +110,7 @@ def build(dirpath, lines, shots, cues, out_mp4):
     write_srt(subs, out_mp4.replace(".mp4", ".srt"))
     if os.environ.get("CAPTIONS_ONLY"):
         print(f"captions -> {out_mp4.replace('.mp4', '.srt')}"); return
-    audio += [(sfx("sting"), 0.1, 0.7)] + cues([p[0] for p in plan])
+    audio += ([(sfx("sting"), 0.1, 0.7)] if card else []) + cues([p[0] for p in plan])
     _P = (plan, subs, dirpath + "/f")
     with Pool(4) as pool: list(pool.imap_unordered(_frame, range(int(total * FPS)), chunksize=30))
     inputs, filters = [], []
