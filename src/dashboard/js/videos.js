@@ -248,7 +248,8 @@ function platformRow(v, p) {
 
 // 12 Dec (Jarne: "I can't find the relink button"): always on top, one button per Facebook Page / Instagram account,
 // whether or not a video failed. The link opens Facebook's own login; nothing is posted from here.
-const META_PAGES = [["routify", "RoamGem"], ["etsy-pod", "All You Can Wish"]];
+// 14 Dec: clipzss's Facebook Page (its Instagram reels keep their own clips login, Clips indienen).
+const META_PAGES = [["routify", "RoamGem"], ["etsy-pod", "All You Can Wish"], ["clipping", "clipzss"]];
 async function metaPanel() {
   const rows = await Promise.all(META_PAGES.map(async ([biz, label]) => {
     let status = "";

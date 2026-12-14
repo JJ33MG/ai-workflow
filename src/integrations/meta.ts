@@ -36,7 +36,8 @@ export const metaConnection = () => getSetting<MetaConnection>(CONNECTION_KEY);
 // Each business posts on its own Page (5 Dec): the shop keeps its connection (CONNECTION_KEY); every other business has
 // its own, under CONNECTION_KEY.<business>. A business without its own connection never borrows another's.
 const SHOP = "etsy-pod";
-const PAGE_NAME: Record<string, string> = { routify: "RoamGem", roadgem: "RoamGem" };
+// 14 Dec: clipzss (clipping) by its own Page name, once Jarne has a Page for it.
+const PAGE_NAME: Record<string, string> = { routify: "RoamGem", roadgem: "RoamGem", clipping: "clipzss" };
 const connectionKey = (business: string) => {
   if (business === SHOP) return CONNECTION_KEY;
   return `${CONNECTION_KEY}.${business === "roadgem" ? "routify" : business}`;

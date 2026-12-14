@@ -90,4 +90,43 @@ describe("the stats task", () => {
     expect(shop.instagram).toBeNull();  // no Instagram on the shop's Page
     expect((settings.get("social.stats.history") as Record<string, Record<string, number>>)["2026-12-06"]).toEqual({ m1: 900 });
   });
+  // Jarne, 14 Dec: clipzss (business clipping) too. Its Instagram (clipssz83) has its own login (instagram.clips, 9 Dec);
+  // its Facebook Page only when one is linked through the normal Page connect. Never a borrowed or invented Page.
+  it("adds clipzss: Instagram from the clips login, Facebook only when its own Page is linked", async () => {
+    settings.set("instagram.clips", { token: "ctok", igId: "IG9", username: "clipssz83", businessId: null, at: "x" });
+    const seen: { kind: string; token: string; id: string | null }[] = [];
+    const deps = {
+      instagram: async (c: { pageToken: string; instagramId: string | null }) => { seen.push({ kind: "ig", token: c.pageToken, id: c.instagramId }); return { followers: 55, posts: [{ id: "r1", title: "clip", kind: "Reel", url: "u", at: "2026-12-13T12:50:00Z", thumb: "", likes: 3, comments: 0, views: 1500, reach: 1200 }], insights: true }; },
+      facebook: async (c: { pageId: string }) => { seen.push({ kind: "fb", token: "", id: c.pageId }); return { followers: 9, posts: [], insights: false }; },
+    };
+    await socialStatsTask({}, { log }, deps, new Date("2026-12-14T02:00:00Z"));
+    let s = settings.get("social.stats") as { pages: { business: string; page: string; facebook: unknown; facebookMissing?: string; instagram: { username: string; followers: number } | null }[] };
+    const clips = s.pages.find((p) => p.business === "clipping")!;
+    expect(clips.page).toBe("clipzss");
+    expect(clips.instagram).toMatchObject({ username: "clipssz83", followers: 55 });
+    expect(clips.facebook).toBeNull();
+    expect(clips.facebookMissing).toMatch(/clipzss/);
+    expect(seen).toEqual([{ kind: "ig", token: "ctok", id: "IG9" }]);
+
+    // once a clipzss Page is linked, its Facebook numbers come too; Instagram stays on the clips login that posts the reels
+    settings.set("meta.connection.clipping", { pageId: "CP", pageName: "clipzss", pageToken: "ptok", instagramId: "IGX", instagramUsername: "other" });
+    seen.length = 0;
+    await socialStatsTask({}, { log }, deps, new Date("2026-12-14T08:00:00Z"));
+    s = settings.get("social.stats") as typeof s;
+    const again = s.pages.find((p) => p.business === "clipping")!;
+    expect(again.facebook).toMatchObject({ followers: 9 });
+    expect(again.facebookMissing).toBeUndefined();
+    expect(again.instagram?.username).toBe("clipssz83");
+    expect(seen).toContainEqual({ kind: "ig", token: "ctok", id: "IG9" });
+  });
+
+  it("leaves clipzss out when neither its Instagram nor a Page is linked", async () => {
+    await socialStatsTask({}, { log }, { instagram: async () => { throw new Error("x"); }, facebook: async () => { throw new Error("x"); } }, new Date("2026-12-14T02:00:00Z"));
+    expect((settings.get("social.stats") as { pages: unknown[] }).pages).toEqual([]);
+  });
+
+  it("the clipzss Page is looked for by its own name when Jarne links it", async () => {
+    const meta = await import("../src/integrations/meta.js");
+    expect(meta.pageNameFor("clipping")).toBe("clipzss");
+  });
 });
