@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-14",
+  "howToPost": "Per item in 'pitches': POST /api/ideas met het object als JSON-body (admin token). Ze gaan naar Telegram via queueIdea (stille uren tot 08:00 en de daglimiet gelden). Het laatste item is het Opruimen-bericht als idee met Ja/Nee/Later.",
+  "opruimen": "🧹 Opruimen in de Brain\n(cijfers: Kosten vs. opbrengst, sinds start)\n\nStoppen:\n• Etsy-winkel: €65,67 kosten, €0 omzet. Al gepauzeerd: helemaal uitzetten, ook de shop-posts en Etsy-taken.\n• Dropshipping: nooit gestart; vraagt voorraad, retouren en klantendienst die wij niet kunnen doen.\n• eBay: al gestopt (12 dec), uit de lijst halen.\n\nParkeren:\n• Kleurboeken (KDP): €18,29 kosten, 0 verkopen, geen verkoop-API. De tekenpijplijn hergebruiken voor het Onderweg-boekje.\n• Copy-trade (papier): na de 21 dagen stoppen, tenzij hij SOL vasthouden verslaat.\n\nHouden: RoamGem, de YouTube-kanalen, clipzss, games.",
+  "pitches": [
+    {
+      "kind": "new_business",
+      "outsideBox": false,
+      "title": "Het Onderweg-boekje",
+      "summary": "Een printbaar spelletjesboek op maat van je eigen route (autobingo, kleurplaten per stad, quiz), voor gezinnen met kinderen van 4-10, gemaakt vanuit RoamGem.",
+      "whyNow": "Generieke roadtrip-boekjes verkopen al op Etsy voor $3,99-7; een boekje op maat van je eigen route bestaat bijna niet. Pinterest plaatst gratis tot 200 pins per dag uit een RSS-feed. Voorjaar is planningsseizoen voor de zomer.",
+      "money": "€3,99 per boekje via Stripe, of gratis bij RoamGem Plus. Schatting €0-120/maand de eerste 3 maanden (0-30 verkopen); RoamGem heeft nu 1 echte gebruiker, dus de kopers moeten via Pinterest komen.",
+      "cost": "€0, ongeveer 1 week bouwen; jij ±15 min",
+      "effort": "laag",
+      "firstStep": "10 voorbeeldboekjes voor populaire routes + betaalpagina in RoamGem + RSS-feed met pins.",
+      "risks": "Pinterest-verkeer komt pas na weken; drukke markt voor kinderprintables; de kleurplaten moeten echt goed zijn.",
+      "sources": [
+        {
+          "url": "https://www.etsy.com/market/road_trip_activity_book_kids_printable",
+          "title": "Etsy: road trip activity book printables ($3,99-7)"
+        },
+        {
+          "url": "https://help.pinterest.com/en/business/article/auto-publish-pins-from-your-rss-feed",
+          "title": "Pinterest: auto-publish pins uit RSS (200/dag)"
+        }
+      ],
+      "body": "🗺️ 1 · Het Onderweg-boekje\nMinder \"zijn we er al?\": een spelletjesboek op maat van jóúw route.\n\n💡 Het idee\nOuders typen hun route (bv. Brussel → Gardameer) en krijgen een PDF van ±20 blz.: autobingo met wat je écht ziet onderweg (tunnels, de Alpen, Oostenrijkse koeien), een kleurplaat per stad, een quiz over de stops en een kaart om af te vinken. Voor gezinnen met kinderen van 4-10.\n\n📈 Waarom nu\nGewone roadtrip-boekjes verkopen op Etsy al voor $3,99-7. Eén op maat van je eigen route bestaat bijna niet. Pinterest plaatst gratis tot 200 pins/dag uit een RSS-feed: wij hoeven niets met de hand te posten. Januari-maart = zomervakantie plannen.\n\n🛠️ Hoe wij het bouwen\nClaude bouwt de generator in RoamGem (route + gems = inhoud). De kleurboek-agent tekent de kleurplaten (die pijplijn bestaat al). Marketing maakt een pin per populaire route. Jij: Pinterest-bedrijfsaccount + feed koppelen (±15 min).\n\n💶 Verdienen\n€3,99 per boekje via Stripe (staat live), of gratis bij RoamGem Plus als lokker. Schatting: 0-30 verkopen/maand de eerste 3 maanden = €0-120. Eerlijk: RoamGem heeft nu 1 echte gebruiker; de kopers moeten van Pinterest komen.\n\n💸 Kost: €0 · ±1 week bouwen\n⚠️ Risico: Pinterest pikt pas na weken op; drukke markt; tekeningen moeten echt goed zijn.\n👣 Eerste stap: 10 voorbeeldboekjes (Gardameer, Toscane, Kroatië…) + betaalpagina.\nBron: etsy.com, help.pinterest.com"
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": true,
+      "title": "Finn wenst jouw kind een fijne verjaardag (Sticks-video op maat)",
+      "summary": "Een korte verjaardagsvideo met de familie uit The Sticks die de naam en leeftijd van jouw kind noemt, besteld op een webpagina en binnen een uur in je mailbox.",
+      "whyNow": "Portable North Pole bewijst al jaren dat ouders betalen voor video's op maat voor hun kind (340 miljoen video's en gesprekken geleverd). Wij hebben eigen personages, een eigen render-pijplijn en Kokoro-stem: elke video kost ons bijna niets.",
+      "money": "€4,99 per video (of €2,99 in een pakket), via Stripe. Schatting €0-150/maand de eerste 3 maanden; hangt af van hoeveel kijkers The Sticks haalt.",
+      "cost": "€0, ongeveer 1-2 weken bouwen; jij ±20 min (Stripe-product, testvideo bekijken)",
+      "effort": "middel",
+      "firstStep": "Eén vaste verjaardagsscène renderen met 20 voornamen en de bestelpagina bouwen.",
+      "risks": "Weinig verkeer zolang The Sticks klein is; namen kunnen fout uitgesproken worden (Kokoro is Engelstalig); gegevens van kinderen: alleen voornaam en leeftijd, na 30 dagen wissen.",
+      "sources": [
+        {
+          "url": "https://ca.finance.yahoo.com/news/portable-north-pole-unveils-revolutionary-141000814.html",
+          "title": "Portable North Pole: 340 mln video's en gesprekken"
+        }
+      ],
+      "body": "🎂 2 · \"Happy birthday, Emma!\" – van Finn\nEen verjaardagsvideo waarin onze eigen tekenfilmfamilie jouw kind bij naam feliciteert.\n\n💡 Het idee\nOp een simpele pagina typt een ouder: naam, leeftijd, favoriete kleur of dier. Binnen een uur krijgt die een video van ±45 sec waarin Finn, Mia en hond Biscuit uit The Sticks een feestje bouwen, de naam op een taart verschijnt en Finn \"Happy birthday, Emma, you're 6!\" zegt. Voor ouders, opa's en oma's, peters en meters.\n\n📈 Waarom nu\nPortable North Pole doet dit al jaren met de Kerstman: 340 miljoen video's en gesprekken geleverd. Verjaardagen zijn er elke dag, niet alleen in december. Wij hebben al wat het duur maakt: eigen personages, render-pijplijn en stem.\n\n🛠️ Hoe wij het bouwen\nClaude maakt één verjaardagsscène met vrije plekken (naam, leeftijd, kleur). De video-pijplijn rendert op bestelling, de check (geluid, beeld) loopt erover, een mail stuurt de link. The Sticks-Shorts eindigen met \"Wil je dat Finn jouw kind feliciteert?\". Jij: Stripe-product aanmaken + de eerste video goedkeuren (±20 min).\n\n💶 Verdienen\n€4,99 per video via Stripe. Schatting: €0-150/maand de eerste 3 maanden. Eerlijk: dat hangt helemaal af van hoeveel mensen The Sticks zien; zonder kijkers geen kopers.\n\n💸 Kost: €0 · 1-2 weken bouwen\n⚠️ Risico: kleine kijkersgroep; Kokoro is Engelstalig, namen kunnen raar klinken (naam staat daarom ook groot in beeld); kindergegevens: alleen voornaam + leeftijd, na 30 dagen gewist.\n👣 Eerste stap: de scène renderen met 20 voornamen en kijken of het écht leuk is."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": true,
+      "title": "GemHunt: dagelijkse raadpuzzel in Telegram",
+      "summary": "Een Telegram Mini App: elke dag 5 verborgen plekjes uit de RoamGem-bibliotheek, jij raadt het land op de kaart en strijdt met vrienden in je groepschat. Betalen met Telegram Stars voor hints en extra rondes.",
+      "whyNow": "Telegram Mini Apps verdienen echt geld via Stars (bv. Catizen ±$35 mln van 55 mln spelers). Spelers betalen in de app zelf: geen Stripe, geen advertenties nodig. Wij hebben 8.685 gems klaarliggen als inhoud.",
+      "money": "Stars: wij krijgen $0,013 per Star (hintpakket van 50 Stars = $0,65). Schatting €0-50/maand de eerste 2 maanden; meer alleen als groepschats het delen.",
+      "cost": "€0, ongeveer 1 week bouwen; jij ±10 min (bot aanmaken bij BotFather)",
+      "effort": "middel",
+      "firstStep": "Speelbare versie met 30 dagen puzzels uit de gem-bibliotheek, eerst in onze eigen testgroep.",
+      "risks": "Verspreiding hangt af van delen in groepen; Stars worden uitbetaald in TON via Fragment na 21 dagen (jij zet dat zelf om); foto's: alleen vrij bruikbare (Wikimedia), niet die van Google.",
+      "sources": [
+        {
+          "url": "https://stealwhatworks.com/blogs/news/telegram-mini-apps-making-real-money-now",
+          "title": "Welke Telegram Mini Apps echt verdienen"
+        },
+        {
+          "url": "https://core.telegram.org/bots/payments-stars",
+          "title": "Telegram: betalen met Stars"
+        }
+      ],
+      "body": "🧭 3 · GemHunt: het dagelijkse raadspel in Telegram\nElke dag 5 verborgen plekjes in Europa raden – samen met je groepschat.\n\n💡 Het idee\nElke ochtend 5 verborgen plekjes uit onze RoamGem-bibliotheek (8.685 gems!): een foto en drie hints. Jij prikt op de kaart waar het is. Hoe dichterbij, hoe meer punten. Je score verschijnt in je groepschat (\"Jarne: 4/5 gevonden, 312 km ernaast\"), en vrienden willen je verslaan. Elke gem linkt naar RoamGem.\n\n📈 Waarom nu\nTelegram-spelletjes verdienen echt geld via Stars, Telegrams eigen munt: Catizen haalde ±$35 mln bij 55 mln spelers (stealwhatworks.com). Spelers betalen in de app zelf, zonder Stripe-formulier. Onze inhoud ligt al klaar.\n\n🛠️ Hoe wij het bouwen\nClaude bouwt de Mini App (web-app die in Telegram opent) en de bot. Een agent kiest elke dag 5 gems en schrijft de hints. Foto's: alleen vrij bruikbare (Wikimedia), niet die van Google. Jij: bot aanmaken bij BotFather (±10 min).\n\n💶 Verdienen\nHints, een \"streak redden\" en extra rondes voor Stars. Wij krijgen $0,013 per Star: 50 Stars = $0,65. Schatting: €0-50/maand de eerste 2 maanden. Meer kan alleen als groepen het doorsturen; dat weten we pas na de test.\n\n💸 Kost: €0 · ±1 week\n⚠️ Risico: groeit alleen via delen; uitbetaling in TON via Fragment na 21 dagen (dat zet jij zelf om naar euro).\n👣 Eerste stap: 30 dagen puzzels klaarzetten en eerst spelen in onze eigen testgroep."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": false,
+      "title": "Vignetwijzer: welke tol en vignetten heb ik nodig op mijn route?",
+      "summary": "Een gratis site: route invullen en je ziet meteen welke vignetten en tolwegen je nodig hebt (Oostenrijk, Zwitserland, Tsjechië, Slovenië, Hongarije…), wat ze kosten en waar je ze officieel koopt. Plus een SEO-pagina per populaire route.",
+      "whyNow": "Elk land heeft zijn eigen vignet en boetes zijn hoog; Autopay doet 2 miljoen verkopen per jaar en betaalt commissie aan sites die doorverwijzen. Wij kunnen SEO-pagina's op schaal maken en RoamGem kent de routes al.",
+      "money": "Commissie per verkocht vignet (Autopay bepaalt het tarief per partner; wij rekenen voorzichtig met €1 per verkoop, een gok) + verkeer naar RoamGem. Schatting €0-50/maand tot de zomer, €100-400/maand in juli-augustus als de pagina's goed ranken.",
+      "cost": "€0, ±1 week bouwen; jij ±20 min (aanmelding affiliate, vraagt een bedrijf dat btw-facturen maakt)",
+      "effort": "laag",
+      "firstStep": "Vignetdata van 10 landen verzamelen + 50 routepagina's (bv. Brussel-Gardameer) + aanvraag bij Autopay.",
+      "risks": "SEO duurt 2-4 maanden; regels en prijzen veranderen elk jaar (moeten kloppen); Autopay vraagt een btw-plichtig bedrijf.",
+      "sources": [
+        {
+          "url": "https://mobility.autopay.eu/en/affiliate-program/",
+          "title": "Autopay affiliateprogramma vignetten"
+        },
+        {
+          "url": "https://www.vignetdirect.com/blog/toll-roads-in-europe",
+          "title": "Tolwegen en vignetten in Europa 2026/27"
+        }
+      ],
+      "body": "🚗 4 · Vignetwijzer\n\"Heb ik een vignet nodig in Oostenrijk?\" – het antwoord voor jóúw route, in 5 seconden.\n\n💡 Het idee\nEen gratis site: je typt je route (Gent → Kroatië) en ziet meteen welke vignetten en tolwegen je nodig hebt, wat ze kosten en waar je ze officieel koopt. Plus een pagina per populaire route die Google vindt (\"vignet Brussel Gardameer\"). Voor iedereen die met de auto op vakantie gaat.\n\n📈 Waarom nu\nElk land doet het anders: Zwitserland CHF 40 voor 14 maanden, Oostenrijk €108,90 per jaar (vignetdirect.com), en de boetes zijn hoog. Autopay doet 2 miljoen verkopen per jaar en betaalt commissie aan sites die doorverwijzen (mobility.autopay.eu). Wij kunnen honderden routepagina's maken, en RoamGem kent de routes al.\n\n🛠️ Hoe wij het bouwen\nClaude bouwt de wijzer + pagina's; een agent controleert elke maand de officiële prijzen. Elke pagina linkt naar RoamGem voor de stops. Jij: aanmelden bij Autopay (±20 min, vraagt een btw-nummer).\n\n💶 Verdienen\nCommissie per verkocht vignet (tarief per partner; wij rekenen voorzichtig met €1, een gok) + nieuwe RoamGem-gebruikers. Schatting: €0-50/maand tot de lente; €100-400/maand in juli-augustus áls de pagina's goed ranken.\n\n💸 Kost: €0 · ±1 week\n⚠️ Risico: Google heeft 2-4 maanden nodig; prijzen moeten elk jaar kloppen; affiliate vraagt een btw-plichtig bedrijf.\n👣 Eerste stap: data van 10 landen + 50 routepagina's + aanvraag bij Autopay."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": true,
+      "title": "De AI-CEO: een bedrijf dat zichzelf runt, live gevolgd",
+      "summary": "Een wekelijkse aflevering (YouTube + nieuwsbrief) waarin de Brain eerlijk laat zien wat zijn agents die week deden: wat werkte, wat mislukte, kosten en omzet tot op de cent, op weg naar €10.000.",
+      "whyNow": "'Kan een AI een bedrijf runnen?' trekt veel aandacht (Anthropic's Project Vend werd overal opgepikt). Wij hebben het echte verhaal en alle data al in de database: briefing, kalender, kosten per agent. Echte, unieke inhoud is ook wat YouTube wil monetiseren.",
+      "money": "Eerst €0: publiek opbouwen. Daarna sponsors en affiliate van tools die we echt gebruiken, YouTube-advertenties na 1.000 abonnees, later misschien een cursus of template. Schatting €0 de eerste 3 maanden; daarna €50-500/maand als het aanslaat, maar dat is een gok.",
+      "cost": "€0, ±3 dagen bouwen; jij ±10 min per week (aflevering goedkeuren)",
+      "effort": "laag",
+      "firstStep": "Aflevering 1 maken uit de echte cijfers van deze week en hem jou eerst laten zien.",
+      "risks": "Het laat je bedrijf en cijfers zien (kan anoniem: geen naam, geen gezicht); geen inkomsten voor maanden; verhaal moet eerlijk blijven, ook als het slecht gaat.",
+      "sources": [
+        {
+          "url": "https://www.anthropic.com/research/project-vend-1",
+          "title": "Anthropic: Project Vend (Claude runt een winkeltje)"
+        }
+      ],
+      "body": "🤖 5 · De AI-CEO\nEen bedrijf dat door AI-agents wordt gerund – en iedereen mag meekijken, tot op de cent.\n\n💡 Het idee\nElke week één aflevering (YouTube-video van ±8 min + Shorts + nieuwsbrief): bv. \"Week 6: €0 omzet, €9 kosten – dit lukte, dit mislukte, dit proberen we nu.\" De Brain maakt die zelf uit zijn eigen cijfers: dashboard-beelden, grafieken, Kokoro-stem. Doel in beeld: €10.000. Voor iedereen die nieuwsgierig is naar AI-agents en ondernemen.\n\n📈 Waarom nu\n\"Kan een AI een bedrijf runnen?\" is hét verhaal van dit moment: Anthropic's eigen proef met Claude als winkelbaas werd overal opgepikt (anthropic.com). Wij hebben het echte verhaal, met echte mislukkingen. En echte, unieke inhoud is precies wat YouTube wél wil betalen.\n\n🛠️ Hoe wij het bouwen\nEen agent schrijft elke zondag het script uit de database (kalender, kosten, resultaten). De video-pijplijn maakt de aflevering, de check loopt erover. Jij: aflevering goedkeuren (±10 min/week). Kan volledig anoniem.\n\n💶 Verdienen\nEerst €0: publiek opbouwen. Daarna sponsors en affiliate-links van tools die we écht gebruiken, YouTube-advertenties na 1.000 abonnees, later een template. Schatting: €0 de eerste 3 maanden, daarna €50-500/maand áls het aanslaat – een gok.\n\n💸 Kost: €0 · ±3 dagen\n⚠️ Risico: je cijfers liggen open (anoniem kan); maanden zonder inkomsten; we blijven eerlijk, ook als het slecht gaat.\n👣 Eerste stap: aflevering 1 maken uit de cijfers van deze week, eerst alleen voor jou."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": false,
+      "title": "Slow Science: lange wetenschapsvideo's om bij in slaap te vallen",
+      "summary": "Een nieuw YouTube-kanaal met video's van 1-3 uur: rustige stem, trage beelden, één groot onderwerp (de diepzee, de oerknal, hoe sterren sterven), bedoeld om bij in slaap te vallen.",
+      "whyNow": "Slaapvideo's worden urenlang afgespeeld: zo haal je de 4.000 kijkuren voor YouTube-geld veel sneller dan met Shorts. AI-kanalen worden nog gemonetiseerd (53,5% van 8.510 Engelstalige AI-kanalen, cookstudio.ai), zolang elke video echt anders is.",
+      "money": "€0 tot YouTube toelaat (1.000 abonnees + 4.000 kijkuren). Daarna schatting €2-8 per 1.000 views; 100.000 views/maand = €200-800. De '$50 RPM'-claims online komen van cursusverkopers: niet op rekenen.",
+      "cost": "€0, ±3 dagen voor de eerste video; jij ±15 min (kanaal aanmaken, eerste video goedkeuren)",
+      "effort": "laag",
+      "firstStep": "Eén video van 90 minuten over de diepzee, met bronnen, en kijken of hij rustig genoeg is.",
+      "risks": "YouTube's regel tegen 'massaproductie': elke video moet echt eigen inhoud hebben; trage start; we hebben al 4 kanalen zonder inkomsten (dit is de enige die snel kijkuren maakt).",
+      "sources": [
+        {
+          "url": "https://cookstudio.ai/blog/youtube-inauthentic-content-policy",
+          "title": "67.144 faceless kanalen: wie wordt gemonetiseerd"
+        },
+        {
+          "url": "https://support.google.com/youtube/answer/1311392",
+          "title": "YouTube: regels voor monetisatie"
+        }
+      ],
+      "body": "🌙 6 · Slow Science\nLange, rustige wetenschapsvideo's om bij in slaap te vallen.\n\n💡 Het idee\nEen nieuw YouTube-kanaal met video's van 1 tot 3 uur over één groot onderwerp: de diepzee, hoe sterren sterven, de ijstijd. Kalme stem, trage beelden, geen muziek die je wakker maakt. Mensen zetten het op als ze gaan slapen – en laten het uren lopen.\n\n📈 Waarom nu\nKijkuren zijn de sleutel tot YouTube-geld (4.000 uur nodig). Shorts tellen daar niet voor mee; één slaapvideo die 2 uur loopt is 2 uur per kijker. AI-kanalen worden nog betaald: 53,5% van 8.510 Engelstalige AI-kanalen is gemonetiseerd (cookstudio.ai), zolang elke video echt eigen inhoud heeft.\n\n🛠️ Hoe wij het bouwen\nDe What If-pijplijn doet het meeste al: Claude schrijft het script met bronnen, Kokoro spreekt het rustig in, gratis stockbeelden + eigen simulaties, de check controleert geluid. Jij: kanaal aanmaken (±15 min); daarna mag het zelf posten zoals What If.\n\n💶 Verdienen\n€0 tot YouTube ons toelaat (1.000 abonnees + 4.000 uur). Daarna schatting €2-8 per 1.000 views: 100.000 views/maand = €200-800. Die \"$50 RPM\"-verhalen online komen van cursusverkopers – niet op rekenen.\n\n💸 Kost: €0 · ±3 dagen\n⚠️ Risico: YouTube weigert \"massaproductie\", dus elk onderwerp écht anders; trage start; we hebben al 4 kanalen zonder inkomsten.\n👣 Eerste stap: één video van 90 min over de diepzee, en samen beoordelen of hij rustig genoeg is."
+    },
+    {
+      "kind": "brain",
+      "outsideBox": false,
+      "title": "Opruimen: Etsy, dropshipping en eBay eruit, kleurboeken parkeren",
+      "summary": "Etsy (€65,67 kosten, €0 omzet), dropshipping (nooit gestart) en eBay (gestopt) uit de Brain halen; kleurboeken en copy-trade parkeren. Zo gaan de agents naar de nieuwe ideeën.",
+      "whyNow": "Kosten vs. opbrengst: Etsy en kleurboeken staan op verlies, dropshipping is stil.",
+      "money": "Bespaart de API-kosten van die agents (Etsy alleen al €61,50 in 4 weken) en maakt ruimte voor nieuwe bedrijven.",
+      "cost": "€0, ±1 uur werk voor Claude",
+      "effort": "laag",
+      "firstStep": "Bij Ja: bedrijven en hun taken op 'gestopt' zetten, kleurboeken op 'geparkeerd'.",
+      "risks": "Weinig: geparkeerde dingen kunnen terug aan.",
+      "sources": [],
+      "body": "🧹 Opruimen in de Brain\n(cijfers: Kosten vs. opbrengst, sinds start)\n\nStoppen:\n• Etsy-winkel: €65,67 kosten, €0 omzet. Al gepauzeerd: helemaal uitzetten, ook de shop-posts en Etsy-taken.\n• Dropshipping: nooit gestart; vraagt voorraad, retouren en klantendienst die wij niet kunnen doen.\n• eBay: al gestopt (12 dec), uit de lijst halen.\n\nParkeren:\n• Kleurboeken (KDP): €18,29 kosten, 0 verkopen, geen verkoop-API. De tekenpijplijn hergebruiken voor het Onderweg-boekje.\n• Copy-trade (papier): na de 21 dagen stoppen, tenzij hij SOL vasthouden verslaat.\n\nHouden: RoamGem, de YouTube-kanalen, clipzss, games."
+    }
+  ]
+}
