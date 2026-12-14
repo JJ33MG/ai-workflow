@@ -51,6 +51,14 @@ export async function probeFile(file: string): Promise<Probe> {
   return { width: v?.width ?? 0, height: v?.height ?? 0, duration: Number(j.format?.duration ?? 0), hasAudio: (j.streams ?? []).some((s) => s.codec_type === "audio") };
 }
 
+/** 14 Dec: a fingerprint of the picture alone (the video packets, copied, not decoded): a sound-only remaster keeps it. */
+export async function videoStreamHash(file: string): Promise<string> {
+  const { stdout } = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-i", file, "-map", "0:v:0", "-c", "copy", "-f", "md5", "-"], { maxBuffer: 1024 * 1024 });
+  const m = /MD5=([0-9a-f]{32})/.exec(stdout);
+  if (!m) throw new Error("beeld niet te lezen");
+  return m[1];
+}
+
 /** Integrated loudness (LUFS) and true peak (dBTP), as ffmpeg's loudnorm measures them (the same as productions/whatif/mix.py). */
 export async function measureLoudness(file: string): Promise<{ lufs: number; truePeak: number }> {
   const r = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "loudnorm=print_format=json", "-f", "null", "-"], { maxBuffer: 16 * 1024 * 1024 })

@@ -13,7 +13,9 @@ import { isAuto } from "../lib/autonomy.js";
 import { type Sealed, openSealed, seal, sealSecret } from "../lib/seal.js";
 import { enqueue } from "../lib/tasks.js";
 import { toDigest } from "../lib/notify.js";
-import { markPosted, replaceVideoFile, videoLibrary, videosDir } from "../lib/videoPosts.js";
+import { APPROVED_KEY, type ApprovedVideo, type KeptVideo, markPosted, replaceVideoFile, videoLibrary, videosDir } from "../lib/videoPosts.js";
+import { probeFile, technicalCheck, type TechDeps, videoStreamHash } from "../lib/videoCheck.js";
+import { agentLogger } from "../lib/logger.js";
 import { platformPauses } from "../lib/socialVideo.js";
 import { z } from "zod";
 import { askJson } from "../lib/claude.js";
@@ -159,6 +161,89 @@ export async function replaceLibraryFile(videoUrl: string, newVideoUrl: string):
   if (await db.approval.count({ where: { ...where, status: { in: ["pending", "approved"] } } })) throw new Error("Er staat nog een goedkeuring open voor deze video; weiger die eerst.");
   if (await db.task.count({ where: { ...where, status: { in: ["pending", "running"] } } })) throw new Error("Er staat nog een taak klaar voor deze video (upload of post).");
   return replaceVideoFile(videoUrl, newVideoUrl);
+}
+
+const LIBRARY_KEY = "video.library";
+/** How far the remaster's length may differ from the approved file (AAC padding moves it a few hundredths). */
+export const REMASTER_MAX_DURATION_DIFF = 0.2;
+export interface RemasterDeps { tech?: TechDeps; videoHash?: (file: string) => Promise<string>; file?: (url: string) => string }
+
+/**
+ * 14 Dec (Jarne, after approving videos whose sound peaked too high: "alles wat fout was, wil ik dat je eerst aanpast"):
+ * a remastered file takes the approved one's place everywhere it waits to go online: the library entry, the approvals,
+ * the planned YouTube slot, the social plan (video.approved) and the queued jobs. The approval and every planned time
+ * stay: Jarne approved the content, only the sound level changes. So the new file must pass the technical check and
+ * keep the picture (same video packets) and the length (within 0.2 s). Refused for anything already online on any
+ * platform and while one of its jobs is running. All the swaps happen in one transaction.
+ */
+export async function remasterLibraryFile(videoUrl: string, newVideoUrl: string, deps: RemasterDeps = {}): Promise<{ replaced: boolean; title?: string; swapped?: string[] }> {
+  if (!/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.mp4$/.test(newVideoUrl)) throw new Error("De nieuwe video moet op onze eigen opslag staan (/files/videos/…mp4).");
+  if (newVideoUrl === videoUrl) throw new Error("Dat is hetzelfde bestand.");
+  const lib = await videoLibrary();
+  const v = lib.find((k) => k.videoUrl === videoUrl);
+  if (!v) return { replaced: false };
+  if (v.business === "clipping") throw new Error("Clips van clipzss worden niet geremasterd; maak een nieuwe clip.");
+  if (v.postedUrl) throw new Error(`Deze video staat al online (${v.postedUrl}); een nieuwe versie bewaar je als nieuwe video.`);
+  if (lib.some((k) => k.videoUrl === newVideoUrl)) throw new Error("De nieuwe video staat al in de bibliotheek.");
+  type Social = ApprovedVideo & { posted?: Record<string, string> };
+  const social = ((await getSetting<Social[]>(APPROVED_KEY)) ?? []).find((a) => a.videoUrl === videoUrl);
+  const live = Object.entries(social?.posted ?? {}).filter(([, u]) => u && u !== "queued").map(([p]) => p);
+  if (live.length) throw new Error(`Deze video staat al online op ${live.map((p) => p[0].toUpperCase() + p.slice(1)).join(", ")}; het andere bestand zou elders anders klinken.`);
+  const where = { payload: { path: ["videoUrl"], equals: videoUrl } };
+  if (await db.task.count({ where: { ...where, status: "running" } })) throw new Error("Er is nu een taak bezig met deze video (upload of post); probeer het over een paar minuten opnieuw.");
+
+  // The file itself: passes the check, same picture, same length.
+  const file = deps.file ?? localFile;
+  const short = /\(Short/i.test(v.title) || social ? true : null;
+  const tech = await technicalCheck(file(newVideoUrl), { short }, deps.tech);
+  if (tech.reasons.length) throw new Error(`De nieuwe versie haalt de controle niet: ${tech.reasons.join("; ")}`);
+  const probe = deps.tech?.probe ?? probeFile;
+  const before = await probe(file(videoUrl)).catch(() => null);
+  if (!before) throw new Error("Het goedgekeurde bestand is niet te lezen, dus niet te vergelijken; vraag de nieuwe versie opnieuw goed te keuren.");
+  const after = await probe(file(newVideoUrl));
+  const diff = Math.abs(before.duration - after.duration);
+  if (diff > REMASTER_MAX_DURATION_DIFF) throw new Error(`Andere lengte (duur ${before.duration.toFixed(2)} s → ${after.duration.toFixed(2)} s): alleen het geluid mag veranderen.`);
+  if (before.width !== after.width || before.height !== after.height) throw new Error(`Ander beeld (${before.width}x${before.height} → ${after.width}x${after.height}): alleen het geluid mag veranderen.`);
+  const hash = deps.videoHash ?? videoStreamHash;
+  if ((await hash(file(videoUrl))) !== (await hash(file(newVideoUrl)))) throw new Error("Ander beeld (de videostroom is niet dezelfde): alleen het geluid mag veranderen.");
+
+  const swapped: string[] = [];
+  await db.$transaction(async (tx) => {
+    const read = async <T>(key: string) => ((await tx.setting.findUnique({ where: { key } }))?.value as T | undefined) ?? null;
+    const write = (key: string, value: unknown) => tx.setting.update({ where: { key }, data: { value: value as object } });
+    // A job that started meanwhile: stop before anything changed.
+    if (await tx.task.count({ where: { ...where, status: "running" } })) throw new Error("Er is nu een taak bezig met deze video (upload of post); probeer het over een paar minuten opnieuw.");
+    for (const a of await tx.approval.findMany({ where: { ...where, kind: { in: ["youtube_upload", "video_post"] } } })) {
+      await tx.approval.update({ where: { id: a.id }, data: { payload: { ...(a.payload as object), videoUrl: newVideoUrl, remasteredFrom: videoUrl } } });
+      swapped.push(`goedkeuring ${a.kind} (${a.status})`);
+    }
+    // Queued jobs keep their time; failed ones too, so a retry uses the new file. Finished ones are history.
+    for (const t of await tx.task.findMany({ where: { ...where, status: { in: ["pending", "failed", "escalated"] } } })) {
+      await tx.task.update({ where: { id: t.id }, data: { payload: { ...(t.payload as object), videoUrl: newVideoUrl } } });
+      swapped.push(`taak ${t.type} (${t.status}, ${t.runAfter.toISOString()})`);
+    }
+    const plan = (await read<Planned[]>(PLAN_KEY)) ?? [];
+    if (plan.some((p) => p.videoUrl === videoUrl)) {
+      await write(PLAN_KEY, plan.map((p) => (p.videoUrl === videoUrl ? { ...p, videoUrl: newVideoUrl } : p)));
+      swapped.push("YouTube-moment");
+    }
+    const approved = (await read<Social[]>(APPROVED_KEY)) ?? [];
+    if (approved.some((a) => a.videoUrl === videoUrl)) {
+      await write(APPROVED_KEY, approved.map((a) => (a.videoUrl === videoUrl ? { ...a, videoUrl: newVideoUrl, remasteredFrom: videoUrl } : a)));
+      swapped.push("sociale planning");
+    }
+    const kept = (await read<KeptVideo[]>(LIBRARY_KEY)) ?? [];
+    const entry = kept.find((k) => k.videoUrl === videoUrl);
+    if (!entry) throw new Error("De video verdween net uit de bibliotheek; niets gewisseld.");
+    entry.videoUrl = newVideoUrl;
+    entry.replacedAt = new Date().toISOString();
+    entry.replacedFrom = videoUrl;
+    await write(LIBRARY_KEY, kept);
+    swapped.push("bibliotheek");
+  });
+  await agentLogger("marketing").info(`${v.title}: geluid geremasterd, het goedgekeurde bestand is vervangen (${swapped.join(", ")}); goedkeuring en geplande momenten blijven`,
+    { videoUrl, newVideoUrl, durationBefore: before.duration, durationAfter: after.duration, check: tech.passed, swapped });
+  return { replaced: true, title: v.title, swapped };
 }
 
 /** Jarne, 7 Dec: a clip waits private on clipzss; his Publish click makes it public, then he submits it within 30 minutes. */

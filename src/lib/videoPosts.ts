@@ -27,7 +27,7 @@ export interface VideoPost {
   /** Post within minutes of the Approve instead of at the next free slot. */
   asap?: boolean;
 }
-export type ApprovedVideo = Omit<VideoPost, "agentId" | "asap"> & { approvedAt: string; plannedAt?: string };
+export type ApprovedVideo = Omit<VideoPost, "agentId" | "asap"> & { approvedAt: string; plannedAt?: string; /** 14 Dec: the approved file before its sound was remastered. */ remasteredFrom?: string };
 
 export async function requestVideoPost(v: VideoPost) {
   if (!v.sound?.trim()) throw new Error("Een video zonder geluid gaat nooit naar buiten: geef het geluid op.");
@@ -120,7 +120,9 @@ export interface KeptVideo { business: string; title: string; videoUrl: string; 
   /** Captions (.srt) from the script, sent to YouTube with the upload (2 Dec). */
   captionsUrl?: string;
   /** When the file was last swapped for a remade one (replaceVideoFile, 12 Dec). */
-  replacedAt?: string }
+  replacedAt?: string;
+  /** The file it replaced, when that was a sound-only remaster of an approved video (remasterLibraryFile, 14 Dec). */
+  replacedFrom?: string }
 
 export async function videoLibrary(): Promise<KeptVideo[]> {
   return (await getSetting<KeptVideo[]>(LIBRARY_KEY)) ?? [];

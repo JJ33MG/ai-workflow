@@ -26,7 +26,7 @@ import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
 import { loadBacktest, loadSnapshots } from "./agents/investCrypto.js";
 import { signalCheck, watchlist } from "./lib/cryptoReport.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
-import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, replaceLibraryFile, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
+import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, remasterLibraryFile, replaceLibraryFile, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { coinbasePortfolio } from "./integrations/coinbase.js";
 import { gamesOverview } from "./lib/games.js";
@@ -711,9 +711,17 @@ app.post("/api/videos/library", requireAdmin, async (req, res) => {
   }
 });
 // 12 Dec: a remade file (e.g. a new sound mix) replaces a library video's file; title, note and upload kit stay.
+// 14 Dec: with "remaster": true also for an approved or planned video not online yet: a sound-only remaster (passes the
+// check, same picture, same length) takes its place everywhere and keeps the approval and the planned times.
 app.post("/api/videos/library/replace", requireAdmin, async (req, res) => {
-  const b = req.body as { videoUrl?: string; newVideoUrl?: string };
+  const b = req.body as { videoUrl?: string; newVideoUrl?: string; remaster?: boolean };
   try {
+    if (b.remaster === true) {
+      const r = await remasterLibraryFile(String(b.videoUrl ?? ""), String(b.newVideoUrl ?? ""));
+      if (!r.replaced) { res.status(404).json({ error: "Deze video staat niet in de bibliotheek." }); return; }
+      res.json({ ...r, videoUrl: b.newVideoUrl });
+      return;
+    }
     const replaced = await replaceLibraryFile(String(b.videoUrl ?? ""), String(b.newVideoUrl ?? ""));
     if (!replaced) { res.status(404).json({ error: "Deze video staat niet in de bibliotheek." }); return; }
     res.json({ replaced, videoUrl: b.newVideoUrl });
