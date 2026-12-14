@@ -102,6 +102,50 @@ From a video on the new rules for faceless channels. How they apply here:
 - Finn's delivery must sound like a real child talking: short sentences, a pause where a kid thinks, now and then
   "um", the stress on the word that matters, speed changes per line. Same voice (Jarne, 7 Dec: keep the voice for now).
 - Titles: hook first, e.g. "Dad lost his job. Only the 6-year-old said it."
+- 14 Dec 2026, why "My tooth fell out on school photo day" (ep 10, posted Thu 11 Dec 18:45 UTC) broke out (stats read
+  13 Dec 23:41 UTC). Views: tooth 1,249; the other 11 from 17 to 221, median 58 (Mum Can't Sleep 221, Grandma 194 in
+  29 h, Heartbreak 164, Sleepover 152, Power cut 76 in 5 h, Dad's Early 58, Dad lost his job 55, What's for Dinner 46,
+  Crush 32, Five Minutes Late 25, My Hero 17). Likes 6 (0.5%), channel has 1 subscriber, so every view is feed or search.
+  The tooth Short was still growing on day 3 (+358 in the last 24 h, about 890 before that); every other Short got
+  almost all its views on day 1 (the day after, 0-1), so it was pushed again by YouTube, not by us.
+  What did NOT cause it (identical on all 12): format (vertical 1080x1920 Shorts, 62-76 s; tooth 70 s), the first
+  3 seconds (frames at 0/1/2/3 s: the same cream "The Sticks / Episode N" title card for 2 s, then the scene with the
+  first line as a caption), posting time (ep 7-12 all daily at 18:45 UTC), description template and hashtags
+  (#familycartoon #animation #shorts), no custom thumbnail (Shorts). Not retention either: tooth 21 s average, 31%
+  watched, below the median 42%; the best kept were Mum Can't Sleep 77% and Sleepover 60%. (A pushed Short reaches
+  colder viewers, which pulls its average down.)
+  What IS different: the topic and the title. It is the only episode about a milestone of the child himself that every
+  viewer lived as a child (a loose tooth, the tooth fairy, a school photo with a gap), with a bad-timing twist ("on
+  school photo day"). The others are about adults (a job, sleepless mum, dad's pride) or a teenager (crush). The title
+  is plain first person, 8 words, concrete objects, no cliffhanger sentence pattern. It also carries words people
+  search for (lost tooth, tooth fairy, school photo, in title and tags), which may explain the late, slow-burning
+  growth better than the feed alone. Its first spoken line was still the abstract moral ("When a kid loses something
+  small..."), so it won despite a weak opening line.
+  Honest limits: 12 Shorts and 1 hit. The Shorts feed tests every Short on a small group and widens it when early
+  swipes beat a threshold; one outlier can be luck. Hook titles alone did not help (ep 7 55, ep 8 32). The data can
+  show what was the same (almost everything, which makes topic/title the likely cause) but cannot prove it; the API
+  has no traffic sources, so we cannot tell Shorts feed from search. To know: add `insightTrafficSourceType` per video
+  to the stats task, and judge the rules below on the next 6 episodes (a hit is 3x the median, about 175+ views).
+  Rules for the next episodes:
+  1. Topic: a childhood milestone or small disaster everybody had as a kid, seen through Finn (first tooth, haircut,
+     getting lost, bike, school play). Parents can be in it, but the moment belongs to the child.
+  2. Title: "My/I + concrete thing + bad timing or twist", at most 8 words, plain words, no episode number, no
+     "Except once."-style riddle. Example pattern: "My tooth fell out on school photo day".
+  3. Name the searched words (tooth fairy, first day of school, lost in the supermarket) in title, first line and tags.
+  4. First spoken line = the event itself, not the moral ("My tooth fell out. In my toast. On photo day.").
+  5. Test dropping the 2 s title card: start on the scene with the line on screen at 0 s (never tested; all 12 had it).
+  6. Keep the rest the same (70 s or shorter, 18:45 UTC daily, same template) so the next results are comparable.
+  Five next episodes in the same pattern (not in IDEAS_season2.md):
+  1. "My balloon flew away on my birthday" (Finn's red balloon goes up at his party; Dad drives around "looking" and
+     comes back with one that is "the same one, it came back down"; Finn: grown-ups lie a little so we can be happy).
+  2. "I got lost in the supermarket. They said my name." (Finn follows the wrong trolley; his name on the speaker;
+     Mum, running, still holding the bananas; Finn: being found is the best feeling in the world.)
+  3. "Dad let go of my bike. He didn't tell me." (Learning to ride without stabilisers; Finn rides alone for the whole
+     street before he notices; Dad crying behind his sunglasses; Finn: you can do things before you know you can.)
+  4. "I forgot my one line in the school play" (Finn is a tree with one line; silence; Grandma in the front row says
+     it for him; Finn: a family remembers your lines for you.)
+  5. "I swallowed my gum. I thought I had seven years left." (Mia told him gum stays seven years; Finn says goodbye
+     to Biscuit and gives away his toys; Mum explains at bedtime; Finn: big sisters know everything, except that.)
 
 ## RoamGem
 
