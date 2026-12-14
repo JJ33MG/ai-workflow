@@ -26,14 +26,25 @@ export function parseOhlcv(raw: unknown): Candle[] {
 }
 
 /** Hourly candles of a coin between start and end (up to about 41 days before end), or [] when unknown. */
-export async function tokenCandles(chain: string, address: string, start: Date, end: Date, fetchImpl?: typeof fetch): Promise<Candle[]> {
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** On a 429 it waits (Retry-After, else 20 s, at most 60 s) and tries again, twice (13 Dec). */
+const RETRIES = 2;
+
+export async function tokenCandles(chain: string, address: string, start: Date, end: Date, fetchImpl?: typeof fetch, wait: (ms: number) => Promise<void> = sleep): Promise<Candle[]> {
   const net = geckoNetwork(chain);
   if (!net || offline(fetchImpl)) return [];
   const f = fetchImpl ?? fetch;
   const get = async (url: string) => {
-    const res = await f(url, { signal: AbortSignal.timeout(15_000), headers: { accept: "application/json" } });
-    if (res.status === 429) throw new Error("GeckoTerminal: te veel vragen (429)");
-    return res.ok ? res.json().catch(() => null) : null;
+    for (let attempt = 0; ; attempt++) {
+      const res = await f(url, { signal: AbortSignal.timeout(15_000), headers: { accept: "application/json" } });
+      if (res.status === 429) {
+        if (attempt >= RETRIES) throw new Error("GeckoTerminal: te veel vragen (429)");
+        const after = Number(res.headers.get("retry-after"));
+        await wait(Math.min(60_000, Number.isFinite(after) && after > 0 ? after * 1000 : 20_000));
+        continue;
+      }
+      return res.ok ? res.json().catch(() => null) : null;
+    }
   };
   const pool = parsePools(await get(`${BASE}/networks/${net}/tokens/${address}/pools?page=1`));
   if (!pool) return [];
