@@ -166,3 +166,25 @@ export async function videoAnalytics(accessToken: string, fetchImpl: typeof fetc
   const j = (await res.json()) as { rows?: (string | number)[][] };
   return Object.fromEntries((j.rows ?? []).map((r) => [String(r[0]), { minutes: Math.round(Number(r[2])), avgSeconds: Math.round(Number(r[3])), avgPercent: Math.round(Number(r[4])) }]));
 }
+
+export interface TrafficSource { source: string; views: number; share: number }
+
+/** 14 Dec: one video's views per traffic source since the channel's start (SHORTS, YT_SEARCH, RELATED_VIDEO, BROWSE,
+ * EXTERNAL…), most first, with each one's share in %. The traffic-source report takes the video only as a filter, so this
+ * is one Analytics query per video. Same yt-analytics.readonly permission as videoAnalytics. */
+export async function trafficSources(accessToken: string, videoId: string, fetchImpl: typeof fetch = fetch, today = new Date()): Promise<TrafficSource[]> {
+  const u = new URL("https://youtubeanalytics.googleapis.com/v2/reports");
+  u.searchParams.set("ids", "channel==MINE");
+  u.searchParams.set("startDate", "2026-01-01");
+  u.searchParams.set("endDate", today.toISOString().slice(0, 10));
+  u.searchParams.set("metrics", "views");
+  u.searchParams.set("dimensions", "insightTrafficSourceType");
+  u.searchParams.set("filters", `video==${videoId}`);
+  u.searchParams.set("sort", "-views");
+  const res = await fetchImpl(u.toString(), { headers: { authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new Error(`YouTube Analytics ${res.status}: ${(await res.text()).slice(0, 160)}`);
+  const j = (await res.json()) as { rows?: (string | number)[][] };
+  const rows = (j.rows ?? []).map((r) => ({ source: String(r[0]), views: Math.round(Number(r[1])) })).filter((r) => r.views > 0).sort((a, b) => b.views - a.views);
+  const total = rows.reduce((s, r) => s + r.views, 0);
+  return rows.map((r) => ({ ...r, share: Math.round((r.views / total) * 100) }));
+}

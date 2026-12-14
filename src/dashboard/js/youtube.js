@@ -21,7 +21,14 @@ function sorted(list) {
   return l;
 }
 
-function row(v, withWatch) {
+// 14 Dec: where each video's views come from (YouTube Analytics' traffic sources), top three with their share.
+const SOURCE = { SHORTS: "Shorts-feed", YT_SEARCH: "Zoeken", RELATED_VIDEO: "Voorgesteld", BROWSE: "Start/abonnementen-feed", SUBSCRIBER: "Abonnees", EXTERNAL: "Extern",
+  YT_CHANNEL: "Kanaalpagina", PLAYLIST: "Playlist", YT_PLAYLIST_PAGE: "Playlistpagina", NO_LINK_OTHER: "Direct/onbekend", NOTIFICATION: "Meldingen", YT_OTHER_PAGE: "Andere YouTube-pagina",
+  END_SCREEN: "Eindscherm", HASHTAGS: "Hashtags", SOUND_PAGE: "Geluidspagina", SHORTS_CONTENT_LINKS: "Link in een Short", VIDEO_REMIXES: "Remixes", ADVERTISING: "Advertenties",
+  ANNOTATION: "Kaartjes", CAMPAIGN_CARD: "Campagnekaart", LIVE_REDIRECT: "Live-doorverwijzing", PRODUCT_PAGE: "Productpagina", IMMERSIVE_LIVE: "Live-feed" };
+const sources = (t) => (t?.length ? t.slice(0, 3).map((s) => `${SOURCE[s.source] ?? s.source} ${s.share}%`).join(" · ") : "–");
+
+function row(v, withWatch, withTraffic) {
   return h("tr", {},
     h("td", {}, v.thumb ? h("img", { class: "yt-thumb", src: v.thumb, alt: "", loading: "lazy" }) : null),
     h("td", {}, h("a", { href: v.url, target: "_blank", rel: "noopener" }, v.title || v.id),
@@ -32,7 +39,8 @@ function row(v, withWatch) {
     h("td", { class: "num" }, n(v.likes)),
     h("td", { class: "num" }, n(v.comments)),
     withWatch ? h("td", { class: "num" }, v.avgSeconds == null ? "–" : length(v.avgSeconds)) : null,
-    withWatch ? h("td", { class: "num" }, v.avgPercent == null ? "–" : `${v.avgPercent}%`) : null);
+    withWatch ? h("td", { class: "num" }, v.avgPercent == null ? "–" : `${v.avgPercent}%`) : null,
+    withTraffic ? h("td", { class: "muted", title: (v.traffic ?? []).map((s) => `${SOURCE[s.source] ?? s.source}: ${n(s.views)} (${s.share}%)`).join("\n") }, sources(v.traffic)) : null);
 }
 
 function channelPanel(c) {
@@ -51,13 +59,14 @@ function channelPanel(c) {
       kpi("Laatste 7 dagen", plus(week), "weergaven erbij"),
       kpi("Video's", n(list.length), priv ? `${priv} nog privé` : "allemaal zichtbaar")),
     c.analytics ? null : h("p", { class: "muted" }, "Kijkduur per video nog onbekend: koppel dit kanaal één keer opnieuw (Video's → Koppelen via zijn project) voor de toestemming 'YouTube Analytics'."),
+    c.trafficError ? h("p", { class: "muted" }, `Bronnen per video deze keer niet opgehaald (de vorige blijven staan): ${c.trafficError}`) : null,
     list.length
-      ? table(["", "Video", "Weergaven", "24 u", "7 dagen", "Likes", "Reacties", ...(c.analytics ? ["Gem. kijkduur", "% bekeken"] : [])], sorted(list).map((v) => row(v, c.analytics)))
+      ? table(["", "Video", "Weergaven", "24 u", "7 dagen", "Likes", "Reacties", ...(c.analytics ? ["Gem. kijkduur", "% bekeken"] : []), ...(c.traffic ? ["Bronnen (top 3)"] : [])], sorted(list).map((v) => row(v, c.analytics, c.traffic)))
       : empty("Nog geen video's op dit kanaal."));
 }
 
 // ---------- Instagram and Facebook (6 Dec) ----------
-const PAGE_BIZ = { routify: "RoamGem", "etsy-pod": "Etsy-winkel" };
+const PAGE_BIZ = { routify: "RoamGem", "etsy-pod": "Etsy-winkel", clipping: "clipzss" };
 function socialRow(p, withShares) {
   return h("tr", {},
     h("td", {}, p.thumb ? h("img", { class: "yt-thumb", src: p.thumb, alt: "", loading: "lazy" }) : null),
@@ -70,7 +79,7 @@ function socialRow(p, withShares) {
     h("td", { class: "num" }, n(p.comments)),
     withShares ? h("td", { class: "num" }, n(p.shares)) : null);
 }
-function socialBlock(label, a, withShares) {
+function socialBlock(label, a, withShares, noInsights) {
   if (!a) return null;
   if (a.error) return h("div", {}, h("h3", {}, label), h("p", { class: "muted" }, `Kon de cijfers niet ophalen: ${a.error}`));
   const posts = a.posts ?? [];
@@ -81,14 +90,16 @@ function socialBlock(label, a, withShares) {
   if (withShares) headers.push("Gedeeld");
   return h("div", {},
     h("h3", {}, `${label} · ${n(a.followers)} volgers`),
-    a.insights ? null : h("p", { class: "muted" }, "Weergaven en bereik nog onbekend: daarvoor moet de pagina één keer opnieuw gekoppeld worden (extra toestemming 'insights')."),
+    a.insights ? null : h("p", { class: "muted" }, noInsights ?? "Weergaven en bereik nog onbekend: daarvoor moet de pagina één keer opnieuw gekoppeld worden (extra toestemming 'insights')."),
     posts.length ? table(headers, sortedPosts.map((p) => socialRow(p, withShares))) : empty("Nog geen posts."));
 }
 function pagePanel(p) {
   return h("div", { class: "panel" },
     h("h2", { class: "flush" }, `${PAGE_BIZ[p.business] ?? p.page}: Instagram en Facebook`),
-    socialBlock(p.instagram ? `Instagram @${p.instagram.username}` : "Instagram", p.instagram, false),
-    socialBlock(`Facebook-pagina ${p.page}`, p.facebook, true));
+    socialBlock(p.instagram ? `Instagram @${p.instagram.username}` : "Instagram", p.instagram, false,
+      p.business === "clipping" ? "Weergaven en bereik nog onbekend: de Instagram-login van de clips (Meta-app van clipzss) moet de toestemming 'instagram_manage_insights' krijgen en daarna één keer opnieuw gekoppeld worden." : undefined),
+    socialBlock(`Facebook-pagina ${p.page}`, p.facebook, true),
+    p.facebook ? null : h("p", { class: "muted" }, `${p.facebookMissing ?? "Nog geen Facebook-pagina gekoppeld"}. Koppelen: Video's → "Instagram en Facebook koppelen" → "${p.page} opnieuw koppelen".`));
 }
 
 function draw() {

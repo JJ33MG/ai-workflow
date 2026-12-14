@@ -26,3 +26,22 @@ export function remember(history: History, today: string, now: Record<string, nu
   const keep = Object.keys(next).sort().slice(-KEEP_DAYS);
   return Object.fromEntries(keep.map((d) => [d, next[d]]));
 }
+
+// ---------- Traffic sources per video (Jarne, 14 Dec): feed or search? ----------
+export const TRAFFIC_KEY = "youtube.stats.traffic";
+export interface TrafficEntry { at: string; views: number; sources: { source: string; views: number; share: number }[] }
+export type TrafficCache = Record<string, TrafficEntry>; // video id → its sources when last asked
+/** One Analytics query per video, so per channel per run at most this many. */
+export const TRAFFIC_MAX_PER_RUN = 40;
+const TRAFFIC_MIN_AGE_MS = 20 * 3600_000; // Analytics updates once a day: asking more often gives the same answer
+
+/** The videos to ask again: with views, never asked, or asked over 20 hours ago and gained views since; most new views first. */
+export function trafficToAsk(vids: { id: string; views: number }[], cache: TrafficCache, now: Date, max = TRAFFIC_MAX_PER_RUN): string[] {
+  return vids
+    .filter((v) => v.views > 0)
+    .filter((v) => { const c = cache[v.id]; return !c || (now.getTime() - Date.parse(c.at) >= TRAFFIC_MIN_AGE_MS && c.views !== v.views); })
+    .map((v) => ({ id: v.id, gained: v.views - (cache[v.id]?.views ?? 0) }))
+    .sort((a, b) => b.gained - a.gained)
+    .slice(0, max)
+    .map((v) => v.id);
+}

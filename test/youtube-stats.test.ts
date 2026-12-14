@@ -47,6 +47,26 @@ describe("reading YouTube", () => {
     const fetchImpl = (async () => Response.json({ items: [{ statistics: { subscriberCount: "321", viewCount: "45000", videoCount: "12" } }] })) as typeof fetch;
     expect(await yt.channelStats("tok", fetchImpl)).toEqual({ subscribers: 321, views: 45000, videos: 12 });
   });
+  // Jarne, 14 Dec: per video where the views come from (Shorts feed, search, suggested...), to tell feed from search.
+  it("reads one video's views per traffic source from YouTube Analytics", async () => {
+    let asked: URL | null = null;
+    const fetchImpl = (async (url: string) => {
+      asked = new URL(url);
+      return Response.json({ rows: [["SHORTS", 1100], ["YT_SEARCH", 90], ["RELATED_VIDEO", 40], ["NO_LINK_OTHER", 19], ["EXTERNAL", 0]] });
+    }) as typeof fetch;
+    const out = await yt.trafficSources("tok", "v1", fetchImpl, new Date("2026-12-14T00:00:00Z"));
+    const u = asked as unknown as URL;
+    expect(u.searchParams.get("dimensions")).toBe("insightTrafficSourceType");
+    expect(u.searchParams.get("filters")).toBe("video==v1");
+    expect(u.searchParams.get("metrics")).toBe("views");
+    expect(u.searchParams.get("endDate")).toBe("2026-12-14");
+    expect(out).toEqual([
+      { source: "SHORTS", views: 1100, share: 88 },
+      { source: "YT_SEARCH", views: 90, share: 7 },
+      { source: "RELATED_VIDEO", views: 40, share: 3 },
+      { source: "NO_LINK_OTHER", views: 19, share: 2 },
+    ]);
+  });
 });
 
 describe("growth", () => {
@@ -86,6 +106,61 @@ describe("the stats task", () => {
     const t = settings.get("youtube.stats") as { channels: { analytics: boolean; list: Record<string, unknown>[] }[] };
     expect(t.channels[0].analytics).toBe(false);
     expect(t.channels[0].list[0].views).toBe(9);
+  });
+
+  it("adds each video's traffic sources, asks again at most once a day and only when the views changed, and fails soft", async () => {
+    settings.set("youtube.links", { UCbb: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    let views: Record<string, number> = { v1: 1249, v2: 0, v3: 30 };
+    const asked: string[] = [];
+    const api = {
+      refreshAccess: async () => "tok",
+      channelStats: async () => ({ subscribers: 1, views: 10, videos: 3 }),
+      channelUploads: async () => [{ id: "v1", title: "A" }, { id: "v2", title: "B" }, { id: "v3", title: "C" }],
+      videoStats: async () => Object.entries(views).map(([id, n]) => ({ id, title: id, publishedAt: "2026-12-01T00:00:00Z", privacy: "public", seconds: 40, views: n, likes: 0, comments: 0, thumb: "" })),
+      videoAnalytics: async () => ({}),
+      trafficSources: async (_t: string, id: string) => { asked.push(id); return [{ source: "SHORTS", views: 9, share: 90 }, { source: "YT_SEARCH", views: 1, share: 10 }]; },
+    };
+    await statsTask({}, { log }, api, new Date("2026-12-14T00:00:00Z"));
+    expect(asked.sort()).toEqual(["v1", "v3"]);  // a video without views has no sources to ask for
+    const s = settings.get("youtube.stats") as { channels: { traffic: boolean; list: { id: string; traffic?: unknown; trafficAt?: string }[] }[] };
+    expect(s.channels[0].traffic).toBe(true);
+    expect(s.channels[0].list.find((v) => v.id === "v1")).toMatchObject({ traffic: [{ source: "SHORTS", views: 9, share: 90 }, { source: "YT_SEARCH", views: 1, share: 10 }], trafficAt: "2026-12-14T00:00:00.000Z" });
+    expect(s.channels[0].list.find((v) => v.id === "v2")?.traffic).toBeUndefined();
+
+    // 6 hours later: Analytics only updates once a day, so the stored sources are shown without asking again
+    asked.length = 0;
+    views = { v1: 1300, v2: 0, v3: 30 };
+    await statsTask({}, { log }, api, new Date("2026-12-14T06:00:00Z"));
+    expect(asked).toEqual([]);
+    const t = settings.get("youtube.stats") as typeof s;
+    expect(t.channels[0].list.find((v) => v.id === "v1")?.traffic).toHaveLength(2);
+
+    // a day later: only the video whose views changed is asked again
+    await statsTask({}, { log }, api, new Date("2026-12-15T01:00:00Z"));
+    expect(asked).toEqual(["v1"]);
+
+    // no permission / quota spent: the rest of the stats still come, with the error kept for the dashboard
+    views = { v1: 1400, v2: 0, v3: 31 };
+    await statsTask({}, { log }, { ...api, trafficSources: async () => { throw new Error("YouTube Analytics 403: quotaExceeded"); } }, new Date("2026-12-16T02:00:00Z"));
+    const u = settings.get("youtube.stats") as { channels: { trafficError?: string; list: { id: string; views: number; traffic?: unknown }[] }[] };
+    expect(u.channels[0].trafficError).toMatch(/quotaExceeded/);
+    expect(u.channels[0].list.find((v) => v.id === "v1")).toMatchObject({ views: 1400, traffic: [{ source: "SHORTS", views: 9, share: 90 }, { source: "YT_SEARCH", views: 1, share: 10 }] });
+  });
+
+  it("asks for at most 40 videos per channel per run, the most-viewed new ones first", async () => {
+    settings.set("youtube.links", { UCbb: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const ids = Array.from({ length: 60 }, (_, i) => `v${i}`);
+    const asked: string[] = [];
+    await statsTask({}, { log }, {
+      refreshAccess: async () => "tok",
+      channelStats: async () => ({ subscribers: 1, views: 10, videos: 60 }),
+      channelUploads: async () => ids.map((id) => ({ id, title: id })),
+      videoStats: async () => ids.map((id, i) => ({ id, title: id, publishedAt: "2026-12-01T00:00:00Z", privacy: "public", seconds: 40, views: i + 1, likes: 0, comments: 0, thumb: "" })),
+      videoAnalytics: async () => ({}),
+      trafficSources: async (_t: string, id: string) => { asked.push(id); return []; },
+    }, new Date("2026-12-14T00:00:00Z"));
+    expect(asked).toHaveLength(40);
+    expect(asked[0]).toBe("v59");
   });
 
   it("fetches every linked channel, stores the stats with growth, and the day's snapshot", async () => {

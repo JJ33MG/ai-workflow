@@ -21,7 +21,7 @@ import { z } from "zod";
 import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
 import { nextFreeSlot, type Slots } from "../lib/postSlot.js";
-import { growth, HISTORY_KEY, remember, STATS_KEY, type History } from "../lib/youtubeStats.js";
+import { growth, HISTORY_KEY, remember, STATS_KEY, TRAFFIC_KEY, trafficToAsk, type History, type TrafficCache } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
 
 const LINKS_KEY = "youtube.links";
@@ -473,12 +473,13 @@ export async function syncPostedTask(_payload: Record<string, unknown>, { log, t
 
 /** Jarne, 6 Dec: the statistics of every linked channel and each of its videos, for the dashboard. Reads only. */
 export async function statsTask(_payload: Record<string, unknown>, { log, taskId }: TaskContext,
-  api: Pick<typeof ytApi, "refreshAccess" | "channelStats" | "channelUploads" | "videoStats"> & Partial<Pick<typeof ytApi, "videoAnalytics">> = ytApi, now = new Date()) {
+  api: Pick<typeof ytApi, "refreshAccess" | "channelStats" | "channelUploads" | "videoStats"> & Partial<Pick<typeof ytApi, "videoAnalytics" | "trafficSources">> = ytApi, now = new Date()) {
   const all = await links();
   const secret = sealSecret();
   if (!secret || !Object.keys(all).length) return { skipped: "geen gekoppeld kanaal" };
   const today = now.toISOString().slice(0, 10);
   let history = (await getSetting<History>(HISTORY_KEY)) ?? {};
+  const traffic = (await getSetting<TrafficCache>(TRAFFIC_KEY)) ?? {};
   const channels = [];
   for (const [id, link] of Object.entries(all)) {
     const base = { id, title: link.title, business: businessForChannel(link.title) };
@@ -494,14 +495,25 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
       let watch: Record<string, ytApi.VideoAnalytics> | null = null;
       let analyticsError: string | undefined;
       if (api.videoAnalytics) { try { watch = await api.videoAnalytics(access); } catch (err) { analyticsError = (err as Error).message.slice(0, 300); } }
-      const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week, ...(watch?.[v.id] ?? {}) }))
+      // Traffic sources per video (14 Dec): one query per video, only new or changed ones, at most 40 a run; the first
+      // refusal (permission, quota) stops this channel's queries and the stored sources stay on show.
+      let trafficError: string | undefined;
+      if (api.trafficSources && watch != null) {
+        for (const vid of trafficToAsk(vids, traffic, now)) {
+          try { traffic[vid] = { at: now.toISOString(), views: vids.find((v) => v.id === vid)!.views, sources: await api.trafficSources(access, vid) }; }
+          catch (err) { trafficError = (err as Error).message.slice(0, 300); break; }
+        }
+      }
+      const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week, ...(watch?.[v.id] ?? {}),
+        ...(traffic[v.id] ? { traffic: traffic[v.id].sources, trafficAt: traffic[v.id].at } : {}) }))
         .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-      channels.push({ ...base, ...ch, analytics: watch != null, ...(analyticsError ? { analyticsError } : {}), list });
+      channels.push({ ...base, ...ch, analytics: watch != null, traffic: list.some((v) => v.traffic), ...(analyticsError ? { analyticsError } : {}), ...(trafficError ? { trafficError } : {}), list });
     } catch (err) {
       channels.push({ ...base, error: (err as Error).message, list: [] });
     }
   }
   await setSetting(HISTORY_KEY, history);
+  await setSetting(TRAFFIC_KEY, traffic);
   await setSetting(STATS_KEY, { at: now.toISOString(), channels });
   await log.info(`YouTube-cijfers bijgewerkt: ${channels.map((c) => c.title).join(", ")}`, undefined, taskId);
   return { channels: channels.length };
