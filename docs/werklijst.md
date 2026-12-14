@@ -19,10 +19,10 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
-- [ ] Gems beoordelen na bezoek — klaar (13 dec): duim omhoog/omlaag + korte notitie, totaal vanaf 3 beoordelingen; wacht op Jarnes akkoord om te pushen
+- [x] Gems beoordelen na bezoek — live (14 dec, akkoord Jarne)
 - [x] Wandelingen bij elke overnachting (link naar Google Maps; Komoot/AllTrails hebben geen openbare link op coördinaten) — live (10 dec, akkoord Jarne)
 - [x] RoamGem sneller op gsm: pagina's laden apart, hoofdbundel 470 → 205 kB, trip-pagina 200 → 23 kB (10 dec) — live (10 dec)
-- [ ] Lichtere foto's, /costs in fr/es/it — klaar (12 dec, 759 nieuwe pagina's, foto's tot 75% lichter); wacht op Jarnes akkoord om te pushen
+- [x] Lichtere foto's, /costs in fr/es/it — live (14 dec, akkoord Jarne)
 - [x] Games: Plank to Paradise 3D-proef live (12 dec): eiland, bouwen met +, mikhulp, Q/E-wisselen
 - [x] Plank to Paradise hoofdstuk 1-3 live (12 dec): crash/haai, zeilen/storm/huisdier, eiland (kamp, boerderij, boog, antenne)
 - [x] Plank to Paradise hoofdstuk 4 + indienpakket CrazyGames klaar (13 dec: SDK, zip 1,4 MB, covers, previews; alleen desktop). Wacht op Jarne: spelen en indienen
