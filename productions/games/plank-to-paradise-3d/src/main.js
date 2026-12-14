@@ -1541,6 +1541,9 @@ const overlay = $("overlay");
 function lockPointer() {
   startAudio();
   showSettings(false);
+  // the clicked menu button keeps the keyboard focus and Enter/Space would press it again while playing (New game:
+  // "sure?" on the first Enter, a wiped game on the second); Enter/Space are game keys (craft, build, cards)
+  if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
   let r;
   try { r = renderer.domElement.requestPointerLock?.({ unadjustedMovement: true }); } catch { r = null; }
   if (r && r.catch) r.catch(() => { const r2 = renderer.domElement.requestPointerLock?.(); if (r2 && r2.catch) r2.catch(() => {}); });
@@ -1575,6 +1578,7 @@ syncSettingsUI();
 
 document.addEventListener("pointerlockchange", () => {
   locked = document.pointerLockElement === renderer.domElement;
+  if (locked && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
   overlay.classList.toggle("hidden", locked || card.open);
   document.body.classList.toggle("paused", !locked);
   if (!locked) { keys.clear(); btn.l = btn.r = false; endCharge(false); hook.reeling = false; if (ui.panel) closePanel(); renderMenu(); saveGame(); }
@@ -4411,7 +4415,10 @@ function step(dt) {
   sharkCtx.center = ch3 ? ISLE_C : raftCenter;
   if (isCh4()) sharkPlace4();
   sharkCtx.pickBlock = ch3 ? noBlock : pickBlock;
-  sharkCtx.swimmer = P.inWater && P.waterT > 0.6 && !dead && (!ch3 || deepAt(P.pos.x, P.pos.z)) ? P.pos : null;
+  // the opening (chapter 1, before the radio crate): on the single plank the first W is a splash, so the shark only
+  // circles then; swimming becomes deadly once the story has started
+  const opening = G.chapter === 1 && !G.flags.radio;
+  sharkCtx.swimmer = P.inWater && P.waterT > 0.6 && !dead && !opening && (!ch3 || deepAt(P.pos.x, P.pos.z)) ? P.pos : null;
   // the shark is bolder at night and in the storm: it comes for the raft sooner and hunts faster
   const night = look.night > 0.5 ? 1 : 0;
   if (shark.state === "circle") shark.biteT -= dt * (0.6 * night + 1.2 * stormK);

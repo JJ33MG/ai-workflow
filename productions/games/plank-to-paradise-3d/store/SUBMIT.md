@@ -94,6 +94,7 @@ PEGI 12 compatible: mild cartoon peril in a blocky style (a shark, a boar you ca
 | `user-select: none` on the page | OK |
 | Readable at 821x462 to 1920x1080 | OK, checked at 821x462 and 1280x720; the key-hint line wraps on small frames |
 | Works on Chrome/Edge | OK (tested in Chromium) |
+| Runs as the portal runs it | OK (14 Dec, `tools/test_iframe.mjs`): the zip unzipped, served from its own origin inside a sandboxed cross-origin iframe, at 1280x720 and 821x462, with a stand-in SDK v3 on the real SDK URL, with the SDK blocked (adblock) and with no SDK: init before any call, loadingStart/Stop, gameplayStart only once in control, gameplayStop on pause and chapter cards, ad mutes on adStarted and resumes on adFinished/adError, saves in the data module only and Continue after a reload, no console errors, no requests besides its own files and sdk.crazygames.com |
 | Works on Safari | Not tested (no Safari here). Pointer lock and WebGL work in Safari in principle |
 | Smooth on a 4 GB Chromebook | Not verified: it is a real 3D game with shadows; may be slow on weak devices |
 | Mouse, keyboard and touch if mobile is supported | Desktop only: we answer "no mobile", so touch is not required. Cannot be offered on phones/tablets |

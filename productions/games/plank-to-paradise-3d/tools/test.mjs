@@ -175,7 +175,7 @@ await fresh();
 // ---------- 5 swimming is deadly ----------
 await fresh();
 {
-  await ev(() => { const a = window.__p3d; a.sharkTo(-10, 0, "circle"); a.P.pos.set(4, -1.2, 0); a.P.vel.set(0, 0, 0); });
+  await ev(() => { const a = window.__p3d; a.G.flags.radio = true; a.sharkTo(-10, 0, "circle"); a.P.pos.set(4, -1.2, 0); a.P.vel.set(0, 0, 0); });
   let hunt = false;
   const hp0 = (await st()).stats.hp;
   for (let i = 0; i < 70; i++) { await adv(0.1); if ((await st()).shark === "hunt") hunt = true; }
@@ -260,7 +260,7 @@ await fresh();
 // ---------- 8 death: respawn on the raft, carried things float in a barrel, the chest keeps its things ----------
 await fresh();
 {
-  await ev(() => { const a = window.__p3d; a.addBlock(1, 0); a.addObj("chest", 1, 0); const c = [...a.objs.values()].find((o) => o.type === "chest"); c.data.items.scrap = 4; a.give({ plank: 3, spear: 1, fish: 2 }); a.P.pos.set(5, -1.2, 0); a.G.stats.hp = 5; a.sharkTo(3, 0, "hunt"); });
+  await ev(() => { const a = window.__p3d; a.addBlock(1, 0); a.addObj("chest", 1, 0); const c = [...a.objs.values()].find((o) => o.type === "chest"); c.data.items.scrap = 4; a.give({ plank: 3, spear: 1, fish: 2 }); a.P.pos.set(5, -1.2, 0); a.G.stats.hp = 5; a.G.flags.radio = true; a.sharkTo(3, 0, "hunt"); });
   for (let i = 0; i < 60 && !(await st()).dead; i++) await adv(0.1);
   check((await st()).dead, "you can die (the shark in the water)");
   for (let i = 0; i < 40 && (await st()).dead; i++) await adv(0.1);
@@ -683,10 +683,22 @@ await ch2(); await rig();
   check(JSON.parse(await ev(() => window.__p3d.save())).v === 4, "and is saved again as version 4");
 }
 
+// ---------- 24a the opening: a player who walks off the first plank before the radio crate is not eaten at once ----------
+// (the first thing a new player does is press W; on a 1x1 plank that is a splash, and the shark used to bite within ~1.5 s)
+await fresh();
+{
+  await ev(() => { const a = window.__p3d; a.sharkTo(-6, 4, "circle"); a.P.pos.set(2.5, -1.2, 0); a.P.vel.set(0, 0, 0); });
+  let hunt = false;
+  for (let i = 0; i < 60; i++) { await adv(0.1); if ((await st()).shark === "hunt") hunt = true; }
+  check(!hunt && (await st()).stats.hp > 99, "opening (before the radio crate): the shark circles but does not hunt a swimmer", { hunt, hp: (await st()).stats.hp });
+  await ev(() => { window.__p3d.G.flags.radio = true; });
+  for (let i = 0; i < 40 && !hunt; i++) { await adv(0.1); if ((await st()).shark === "hunt") hunt = true; }
+  check(hunt, "…once the radio crate is found, swimming is dangerous again");
+}
 // ---------- 24 balance: the first shark bite while swimming is a warning (half damage) ----------
 await fresh();
 {
-  await ev(() => { const a = window.__p3d; a.sharkTo(-4, 0, "circle"); a.P.pos.set(4, -1.2, 0); a.P.vel.set(0, 0, 0); });
+  await ev(() => { const a = window.__p3d; a.G.flags.radio = true; a.sharkTo(-4, 0, "circle"); a.P.pos.set(4, -1.2, 0); a.P.vel.set(0, 0, 0); });
   let hp = 100, first = null;
   for (let i = 0; i < 80 && first === null; i++) { await adv(0.1); const h = (await st()).stats.hp; if (h < hp - 5) first = hp - h; hp = h; }
   check(first !== null && first < 20, "the first bite while swimming does half damage", first && +first.toFixed(1));
