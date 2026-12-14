@@ -228,6 +228,8 @@ From a video on the new rules for faceless channels. How they apply here:
   about -29.5 LUFS; master -14.1 LUFS, true peak -1.5 to -1.9 dBTP. The native AAC encoder's PNS made +2 dBTP
   overshoots on whooshes: encode with `-aac_pns 0 -aac_tns 0`.
 
+- 14 Dec 2026 (stats 13 Dec 23:41 UTC): first real numbers. What If 2 ("a ball dropped 10x higher every time", posted 13 Dec 16:30) 166 views on day 1; What If 1 (posted earlier) 0. Until 13 Dec almost nothing went out because library notes were cut at 500 characters and the auto-check rejected the descriptions; fixed 13 Dec, so the next days give the first fair comparison between topics.
+
 ## clipzss
 
 - (To fill in: which campaigns and openings get views. 7 Dec: first clips 66-174 views in a day.)
