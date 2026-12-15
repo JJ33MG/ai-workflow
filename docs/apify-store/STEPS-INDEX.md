@@ -133,6 +133,10 @@ Daarna gaat het elke zondag vanzelf (03:17 Belgische wintertijd, 04:17 zomertijd
    `source: OpenStreetMap (weekly index)` en een `dataAsOf`-datum; in **Storage** > **Key-value store** > `SUMMARY`
    staat `"index": {"used": true, ...}`. De run duurt seconden in plaats van minuten.
 
+5. Zeg het ook tegen de Brain: Railway, project **jubilant-courtesy** > service **ai-workflow** > tab **Variables** >
+   **+ New Variable**, naam `OSM_INDEX_BASE_URL`, waarde dezelfde r2.dev-URL (zonder `/` op het einde), **Add** en
+   bovenaan **Deploy**. Dan verdwijnt "wacht op de eigen kaartindex" uit **Mijn to-do** op het dashboard.
+
 Zolang `INDEX_BASE_URL` niet ingevuld is, werkt de Actor zoals nu (rechtstreeks via Overpass). Er gaat dus niets
 stuk als je de stappen later doet.
 

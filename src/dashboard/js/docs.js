@@ -1,5 +1,5 @@
 // The Werklijst page (10 Dec): Claude's backlog and the RoamGem launch kit, as plain readable text.
-import { api, empty, fill, h } from "./core.js";
+import { api, empty, fill, h, openSection } from "./core.js";
 
 let current = "werklijst";
 
@@ -25,4 +25,11 @@ export async function renderDocs() {
   } catch (err) {
     fill(root, empty(`Laden mislukt: ${err.message}`));
   }
+}
+
+/** Opens the Werklijst page on one document (e.g. a business's steps for Jarne, from "Mijn to-do"). */
+export function openDoc(id) {
+  current = id;
+  openSection("docs");
+  renderDocs();
 }

@@ -1,5 +1,6 @@
 // Jarne's own to-do list, per business: everything only he can do, with the link and steps, in one place.
-import { $, empty, fill, h } from "./core.js";
+import { $, empty, fill, h, openSection } from "./core.js";
+import { openDoc } from "./docs.js";
 import { line } from "./routify.js";
 
 const GROUPS = [
@@ -11,6 +12,40 @@ const GROUPS = [
   ["general", "Algemeen", "Geldt voor alle bedrijven."],
 ];
 
+// Steps other businesses derive from their own state (lib/jarneTodo.ts): no "Klaar" button, they disappear on their own
+// once done. Links: the business's dashboard page, its steps document, and an outside page when there is one.
+function derivedLine(item) {
+  return h(
+    "div",
+    { class: "plan-line status-todo" },
+    h("span", { class: "plan-mark", "aria-hidden": "true" }, "○"),
+    h(
+      "div",
+      {},
+      h("div", { class: "plan-title" }, item.title),
+      item.detail && h("div", { class: "muted" }, item.detail),
+      item.link && h("div", {}, h("a", { href: item.link, target: "_blank", rel: "noopener noreferrer" }, item.link.replace(/^https?:\/\//, "").replace(/\/$/, ""))),
+      h(
+        "div",
+        { class: "actions" },
+        item.section && h("button", { class: "btn btn-sm", onclick: () => openSection(item.section) }, "Naar de pagina"),
+        item.doc && h("button", { class: "btn btn-sm", onclick: () => openDoc(item.doc) }, "Stappen lezen"),
+      ),
+      h("div", { class: "auto-note" }, "Verdwijnt vanzelf als het gedaan is"),
+    ),
+  );
+}
+
+function businessGroup(g) {
+  return h(
+    "div",
+    { class: "panel" },
+    h("h2", {}, `${g.name} · ${g.items.length ? `${g.items.length} te doen` : "alles klaar ✓"}`),
+    g.error ? h("p", { class: "muted flush" }, `Kon de stappen niet nakijken: ${g.error}`) : null,
+    g.items.length ? h("div", { class: "plan-lines" }, g.items.map(derivedLine)) : empty("Niets meer te doen.", true),
+  );
+}
+
 export function renderTodo(d) {
   if (!$("todo-body")) return;
   const all = (d?.routify?.items ?? []).filter((i) => i.owner === "jarne");
@@ -19,10 +54,15 @@ export function renderTodo(d) {
   const stopped = all.filter((i) => i.stopped && i.status !== "done");
   // Waiting on a partner or service is not something Jarne can do now: shown apart, not counted.
   const open = items.filter((i) => i.status !== "done" && i.status !== "waiting");
+  // Every other business with its own to-do (Crash Explainer, Datawinkel ...); stopped/parked ones fold away below.
+  const groups = d?.jarneTodo ?? [];
+  const activeGroups = groups.filter((g) => !g.stopped);
+  const stoppedGroups = groups.filter((g) => g.stopped && g.items.length);
+  const openCount = open.length + activeGroups.reduce((n, g) => n + g.items.length, 0);
   const badge = $("todo-count");
   if (badge) {
-    badge.textContent = String(open.length);
-    badge.hidden = open.length === 0;
+    badge.textContent = String(openCount);
+    badge.hidden = openCount === 0;
   }
   const showDone = $("todo-done")?.checked;
   fill(
@@ -44,6 +84,15 @@ export function renderTodo(d) {
         showDone && done.length ? h("div", { class: "plan-lines" }, done.map(line)) : null,
       );
     }),
+    activeGroups.map(businessGroup),
+    stoppedGroups.length > 0 &&
+      h(
+        "details",
+        { class: "panel" },
+        h("summary", {}, `Gestopt / geparkeerd · ${stoppedGroups.map((g) => g.name).join(", ")}`),
+        h("p", { class: "muted flush" }, stoppedGroups.map((g) => g.stopped).join(" · ")),
+        h("div", { class: "plan-lines" }, stoppedGroups.flatMap((g) => g.items).map(derivedLine)),
+      ),
     stopped.length > 0 &&
       h(
         "details",

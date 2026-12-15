@@ -4,7 +4,7 @@
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { saveCard } from "../lib/approvalCard.js";
 import { AGENT_ID, BUSINESS_ID, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, requestReview } from "../lib/crashExplainer.js";
-import { fetchOrderFiles, purgeDueOrders } from "../lib/crashFiles.js";
+import { fetchCaseFiles, purgeDueCases } from "../lib/crashFiles.js";
 import { processInboxes } from "../lib/crashIntake.js";
 import { sendTick } from "../lib/crashSending.js";
 import { toDigest, urgent } from "../lib/notify.js";
@@ -58,13 +58,15 @@ export const crashExplainerAgent: AgentDefinition = {
     },
     // Case files (Jarne, 15 Dec): copy the firm's file into encrypted storage, and purge 30 days after delivery.
     fetch_order_files: async (p, { log }) => {
-      const r = await fetchOrderFiles(String(p.orderId ?? ""), { who: "Brain (download task)" });
-      await log.info(r.ok ? `Dossierbestand ${r.name} versleuteld bewaard` : `Dossierbestand niet opgehaald: ${r.error}`, { orderId: p.orderId });
+      // Per case since packages; a task queued before then carries the order id, which is its migrated case's id.
+      const caseId = String(p.caseId ?? p.orderId ?? "");
+      const r = await fetchCaseFiles(caseId, { who: "Brain (download task)" });
+      await log.info(r.ok ? `Dossierbestand ${r.name} versleuteld bewaard` : `Dossierbestand niet opgehaald: ${r.error}`, { caseId });
       return r;
     },
     purge_files: async (_p, { log }) => {
-      const r = await purgeDueOrders();
-      if (r.purged) await log.info(`Dossierbestanden van ${r.purged} bestelling(en) gewist (30 dagen na levering)`, r);
+      const r = await purgeDueCases();
+      if (r.purged) await log.info(`Dossierbestanden van ${r.purged} zaak/zaken gewist (30 dagen na levering)`, r);
       return r;
     },
   },
@@ -74,8 +76,8 @@ export const crashExplainerAgent: AgentDefinition = {
     gather_sites: "Controleert een lijst kantoorsites (tweede leadbron) zoals bij OpenStreetMap: robots.txt, alleen info@/intake@ op de eigen site, bewijs per land.",
     send_tick: "Elke 5 minuten: verstuurt hoogstens 1 mail per mailbox volgens de opwarmcurve, alleen op werkdagen in de werkuren van de ontvanger; pauzeert bij slechte cijfers. Niets zolang DRY_RUN of de poort dicht is.",
     process_inbox: "Leest bounces, antwoorden en klachten via IMAP (alleen als de variabelen bestaan) en zet ze in de cijfers; AI-antwoorden blijven uit.",
-    fetch_order_files: "Haalt het bestand achter de deellink van een bestelling op en bewaart het versleuteld (AES-256-GCM); weigert zonder CRASH_FILES_KEY.",
-    purge_files: "Wist elke nacht de dossierbestanden en werkmap van bestellingen die 30 dagen geleden geleverd of geannuleerd zijn (gelogd).",
+    fetch_order_files: "Haalt het bestand achter de deellink van een zaak op en bewaart het versleuteld (AES-256-GCM); weigert zonder CRASH_FILES_KEY.",
+    purge_files: "Wist elke nacht de dossierbestanden en werkmap van zaken die 30 dagen geleden geleverd of geannuleerd zijn (gelogd).",
   },
   chatTasks: [],
   maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2, send_tick: 1, process_inbox: 1, gather_sites: 1 },

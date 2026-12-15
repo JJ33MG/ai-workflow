@@ -8,12 +8,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
-import { AGENT_ID, createOrder, crashView, leaveWaitlist, loadSettings, renderLegalPage, renderOfferPage, saveSettings, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, leaveWaitlist, loadSettings, orderByToken, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
 import { saveMailbox, saveSendingConfig, sendingView, setMailboxPaused, unsubscribeByToken } from "./lib/crashSending.js";
-import { filesKeyStatus, purgeOrderFiles, readOrderFile, storeOrderFile } from "./lib/crashFiles.js";
+import { filesKeyStatus, purgeCaseFiles, purgeOrderFiles, readCaseFile, storeCaseFile } from "./lib/crashFiles.js";
 import { urgent } from "./lib/notify.js";
 import { enqueueOnce } from "./lib/tasks.js";
 
@@ -33,9 +33,40 @@ main{max-width:560px;background:#171c26;border:1px solid #2a3140;border-radius:1
 <body><main><h1>${esc(title)}</h1><p>${esc(text)}</p>${extra}<p><a href="/crash-explainer">Back to Crash Explainer</a></p></main></body></html>`;
 const button = (action: string, label: string) => `<form method="post" action="${esc(action)}"><button type="submit" style="font:inherit;font-weight:700;padding:10px 18px;border-radius:10px;border:0;background:#f0c85a;color:#111;cursor:pointer">${esc(label)}</button></form>`;
 
+/** The pack's "add a case" page, in the offer page's own style (its stylesheet); no script needed. */
+function addCasePage(token: string, found: NonNullable<Awaited<ReturnType<typeof orderByToken>>>, assets: string): string {
+  const { order, credits } = found;
+  const until = order.creditsExpireAt ? order.creditsExpireAt.toISOString().slice(0, 10) : "";
+  const closed = order.status === "cancelled" ? "This order was cancelled; no cases can be added."
+    : credits.expired ? `The cases of this pack could be sent until ${until}. Please place a new order.`
+    : credits.left < 1 ? "All cases of this pack have been sent. Thank you." : "";
+  const form = closed ? `<p class="note">${esc(closed)}</p>` : `<form class="order" method="post" action="/crash-explainer/add/${esc(encodeURIComponent(token))}">
+      <label>What happened? <span class="hint">Vehicles, directions, signals, speeds, time of day, road conditions. No names and nothing about injuries; "Vehicle 1" and "Driver A" are enough.</span>
+        <textarea name="caseSummary" required minlength="30" maxlength="5000"></textarea></label>
+      <label>Secure link to the materials <span class="hint">A Dropbox, Google Drive, OneDrive or ShareFile link (https), view access only. Police report, diagram, photos; no medical records.</span>
+        <input type="url" name="filesLink" required maxlength="500" placeholder="https://"></label>
+      <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <fieldset>
+        <legend>Please confirm each of these for this case</legend>
+        <label class="check"><input type="checkbox" name="confirmAuthorised" required> <span>My firm is authorised to share these materials with Crash Explainer for the sole purpose of making this animation, including the client's informed consent where our rules or the law require it.</span></label>
+        <label class="check"><input type="checkbox" name="confirmMinimised" required> <span>We have removed medical records and personal data the animation does not need (client names, dates of birth, ID, license and policy numbers).</span></label>
+        <label class="check"><input type="checkbox" name="confirmTerms" required> <span>I accept the <a href="/crash-explainer/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/crash-explainer/confidentiality" target="_blank" rel="noopener">Confidentiality &amp; Data Processing Terms</a>, and I understand the result is an illustrative animation of the facts we supply, not an expert reconstruction.</span></label>
+      </fieldset>
+      <button class="btn" type="submit">Send this case</button>
+    </form>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Add a case · Crash Explainer</title><link rel="stylesheet" href="${esc(assets)}/css/site.css"></head>
+<body><main class="sec"><div class="wrap narrow">
+  <div class="sec-head"><h2>Add a case to your pack</h2>
+  <p class="sub">${esc(order.firmName)} · ${credits.used} of ${credits.total} cases sent${credits.left ? `, ${credits.left} left` : ""}${until ? ` · until ${esc(until)}` : ""}. Each case is delivered within 72 hours of your scope approval.</p></div>
+  ${form}
+</div></main></body></html>`;
+}
+
 export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
-  app.get("/crash-explainer", async (_req, res) => {
-    const html = renderOfferPage(await readFile(PAGE, "utf8"), await loadSettings(), { assets: await assetsBase() });
+  app.get("/crash-explainer", async (req, res) => {
+    // ?package=pack3 (a pricing card's "Order now" without a payment link) chooses that package in the form.
+    const html = renderOfferPage(await readFile(PAGE, "utf8"), await loadSettings(), { assets: await assetsBase(), package: req.query.package });
     res.set({ "content-security-policy": siteCsp(html), "cache-control": "no-cache" });
     res.type("html").send(html);
   });
@@ -59,7 +90,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
     res.type("application/javascript").set("cache-control", "public, max-age=300").send(await readFile(path.join(DIR, "order.js"), "utf8"));
   });
 
-  app.post("/crash-explainer/order", express.urlencoded({ extended: false, limit: "40kb" }), async (req, res) => {
+  app.post("/crash-explainer/order", express.urlencoded({ extended: false, limit: "120kb" }), async (req, res) => {
     const r = await createOrder((req.body ?? {}) as Record<string, unknown>, (text) => urgent(text, { kind: "crash_order" }));
     if (!r.ok && r.notServed) {
       const more = r.waitlisted
@@ -70,8 +101,31 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
       return;
     }
     if (!r.ok) { res.status(400).type("html").send(notice("Please check your order", r.error)); return; }
+    const left = r.credits - r.casesSent;
+    // A pack's other cases follow through the order's private link, shown once here (bookmark it) and in our reply.
+    const later = r.addUrl && left > 0
+      ? `<p>Your pack has ${left} more case${left === 1 ? "" : "s"} to send, within 6 months. Use this private link to add ${left === 1 ? "it" : "them"} at any time (bookmark it; we also put it in our reply):</p><p><a href="${esc(r.addUrl)}">${esc(r.addUrl)}</a></p>`
+      : "";
+    res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer" });
     res.type("html").send(notice("Thank you, we have your order",
-      "We will read the case facts and reply by e-mail within one business day to confirm the scope and the 72-hour delivery time. Nothing is charged before you approve."));
+      `We will read the case facts and reply by e-mail within one business day to confirm the scope of each case. Each case is delivered within 72 hours of your scope approval. Nothing is charged before you approve.`, later));
+  });
+
+  // A pack's "add a case" link (Jarne, 15 Dec): one case per visit, the same rules and confirmations as the order.
+  app.get("/crash-explainer/add/:token", async (req, res) => {
+    res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex", "content-security-policy": CSP });
+    const found = await orderByToken(String(req.params.token));
+    if (!found) { res.status(404).type("html").send(notice("Link not recognised", "This link to add a case is not valid. Please reply to our e-mail instead.")); return; }
+    res.type("html").send(addCasePage(String(req.params.token), found, await assetsBase()));
+  });
+  app.post("/crash-explainer/add/:token", express.urlencoded({ extended: false, limit: "40kb" }), async (req, res) => {
+    res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" });
+    const token = String(req.params.token);
+    const r = await addCases(token, (req.body ?? {}) as Record<string, unknown>, (text) => urgent(text, { kind: "crash_order" }));
+    if (!r.ok) { res.status(r.status ?? 400).type("html").send(notice("Please check this case", r.error, `<p><a href="/crash-explainer/add/${encodeURIComponent(token)}">Back to the form</a></p>`)); return; }
+    res.type("html").send(notice("Thank you, we have this case",
+      `We will reply by e-mail within one business day to confirm its scope; it is delivered within 72 hours of your approval. ${r.left ? `Your pack has ${r.left} more case${r.left === 1 ? "" : "s"} to send.` : "All cases of your pack are now sent."}`,
+      r.left ? `<p><a href="/crash-explainer/add/${encodeURIComponent(token)}">Add another case</a></p>` : ""));
   });
 
   // One-click opt-out (RFC 8058): mail clients POST here; a person opening the link sees a button (a GET never opts
@@ -175,38 +229,50 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
     res.json({ message: `Bestelling: ${status}${status === "delivered" || status === "cancelled" ? " (bestanden worden over 30 dagen gewist)" : ""}` });
   });
 
-  // Case files. Download from the firm's link (Dropbox / Google Drive file links) as a task, or upload by hand; both
-  // refuse without CRASH_FILES_KEY. Every read is logged; "delete now" purges at once.
-  app.post("/api/crash-explainer/orders/:id/fetch-files", requireAdmin, async (req, res) => {
+  app.post("/api/crash-explainer/cases/:id", requireAdmin, async (req, res) => {
+    const status = String((req.body as { status?: unknown } | undefined)?.status ?? "");
+    if (!(CASE_STATUSES as readonly string[]).includes(status)) { res.status(400).json({ error: `status moet ${CASE_STATUSES.join(", ")} zijn` }); return; }
+    if (!(await setCaseStatus(String(req.params.id), status))) { res.status(404).json({ error: "Zaak niet gevonden" }); return; }
+    res.json({ message: `Zaak: ${status}${status === "accepted" ? " (72 uur lopen vanaf nu)" : status === "delivered" || status === "cancelled" ? " (bestanden worden over 30 dagen gewist)" : ""}` });
+  });
+
+  // Case files, per case (packages, 15 Dec). Download from the firm's link (Dropbox / Google Drive file links) as a
+  // task, or upload by hand; both refuse without CRASH_FILES_KEY. Every read is logged; "delete now" purges at once.
+  app.post("/api/crash-explainer/cases/:id/fetch-files", requireAdmin, async (req, res) => {
     const key = filesKeyStatus();
     if (!key.ok) { res.status(409).json({ error: key.reason }); return; }
     const id = String(req.params.id);
-    if (!(await db.crashOrder.findUnique({ where: { id } }))) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
-    await enqueueOnce(AGENT_ID, "fetch_order_files", { orderId: id }, { maxAttempts: 2 });
+    if (!(await db.crashCase.findUnique({ where: { id } }))) { res.status(404).json({ error: "Zaak niet gevonden" }); return; }
+    await enqueueOnce(AGENT_ID, "fetch_order_files", { caseId: id }, { maxAttempts: 2 });
     res.json({ message: "Downloaden in versleutelde opslag gestart; vernieuw over een minuut." });
   });
 
-  app.post("/api/crash-explainer/orders/:id/files", requireAdmin, express.raw({ type: () => true, limit: "250mb" }), async (req, res) => {
+  app.post("/api/crash-explainer/cases/:id/files", requireAdmin, express.raw({ type: () => true, limit: "250mb" }), async (req, res) => {
     const name = String(req.get("x-file-name") ?? "case-file");
     const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     if (!data.length) { res.status(400).json({ error: "Leeg bestand" }); return; }
-    const r = await storeOrderFile({ orderId: String(req.params.id), name: decodeURIComponent(name), data, who: WHO });
+    const r = await storeCaseFile({ caseId: String(req.params.id), name: decodeURIComponent(name), data, who: WHO });
     if (!r.ok) { res.status(409).json({ error: r.error }); return; }
     res.json({ message: `${r.name} versleuteld bewaard` });
   });
 
-  app.get("/api/crash-explainer/orders/:id/files/:name", requireAdmin, async (req, res) => {
-    const r = await readOrderFile({ orderId: String(req.params.id), name: String(req.params.name), who: WHO });
+  app.get("/api/crash-explainer/cases/:id/files/:name", requireAdmin, async (req, res) => {
+    const r = await readCaseFile({ caseId: String(req.params.id), name: String(req.params.name), who: WHO });
     if (!r.ok) { res.status(404).json({ error: r.error }); return; }
     res.set("cache-control", "no-store");
     res.attachment(r.name).type("application/octet-stream").send(r.data);
   });
 
+  app.post("/api/crash-explainer/cases/:id/purge", requireAdmin, async (req, res) => {
+    if (!(await purgeCaseFiles(String(req.params.id), WHO, "delete now"))) { res.status(404).json({ error: "Zaak niet gevonden" }); return; }
+    res.json({ message: "Bestanden, werkmap en feiten van deze zaak gewist (gelogd)." });
+  });
+
   app.post("/api/crash-explainer/orders/:id/purge", requireAdmin, async (req, res) => {
     const id = String(req.params.id);
     if (!(await db.crashOrder.findUnique({ where: { id } }))) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
-    await purgeOrderFiles(id, WHO, "delete now");
-    res.json({ message: "Bestanden en werkmap van deze bestelling gewist (gelogd)." });
+    const n = await purgeOrderFiles(id, WHO, "delete now");
+    res.json({ message: `Bestanden, werkmappen en feiten van ${n} zaak/zaken van deze bestelling gewist (gelogd).` });
   });
 
   app.get("/api/crash-explainer/orders/:id/access", requireAdmin, async (req, res) => {

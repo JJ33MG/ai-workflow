@@ -761,8 +761,45 @@ model CrashOrder {
   filesStatus       String    @default("none")
   filesStoredAt     DateTime?
   filesPurgedAt     DateTime?
+  /// Multi-case packages (Jarne, 15 Dec): single | pack3 | pack5, and how many cases the order paid for (credits).
+  /// The cases themselves live in CrashCase; caseSummary/filesLink above stay only for orders from before packages.
+  package           String    @default("single")
+  credits           Int       @default(1)
+  /// The firm's country (the order form's gate); checked again when a case is added later.
+  country           String?
+  /// Secret for the "add a case" link of a pack (null for a single order).
+  addToken          String?   @unique
+  /// Cases of a pack can be sent until this moment (6 months after the order).
+  creditsExpireAt   DateTime?
+  cases             CrashCase[]
 
   @@index([createdAt])
+}
+
+/// One crash of an order (Jarne, 15 Dec: "3 politierapporten, 3 filmpjes"). Each case has its own facts, files link,
+/// 72 hours from its scope approval (acceptedAt), and its own files clock: purged 30 days after it closed
+/// (lib/crashFiles.ts). Cases migrated from before packages keep the order's id, so their stored files still match.
+model CrashCase {
+  id            String     @id @default(cuid())
+  orderId       String
+  order         CrashOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// 1, 2, 3 ... within the order.
+  n             Int
+  summary       String
+  filesLink     String
+  /// new | accepted | delivered | cancelled
+  status        String     @default("new")
+  createdAt     DateTime   @default(now())
+  acceptedAt    DateTime?
+  deliveredAt   DateTime?
+  closedAt      DateTime?
+  /// none | encrypted | purged
+  filesStatus   String     @default("none")
+  filesStoredAt DateTime?
+  filesPurgedAt DateTime?
+
+  @@unique([orderId, n])
+  @@index([closedAt])
 }
 
 /// Who touched an order's case files, when and what (stored, read, refused, purged).
@@ -773,6 +810,8 @@ model CrashFileAccess {
   who     String
   action  String
   detail  String   @default("")
+  /// The case the files belong to (null in entries from before packages).
+  caseId  String?
 
   @@index([orderId, at])
 }

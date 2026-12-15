@@ -63,7 +63,7 @@
     <h1>Show the adjuster how the crash happened, second by second.</h1>
     <p class="lead">Clear 2D and 3D animations of traffic collisions for personal-injury firms, built only from the facts in your file: police report, diagram, photos and your client's account.</p>
     <ul class="facts">
-      <li>{{PRICE}} per animation</li>
+      <li>{{PRICE}} per animation, from {{PACK_FROM}} in a pack</li>
       <li>Delivered in 72 hours</li>
       <li>Top view, timeline and speeds in mph or km/h</li>
       <li>Labelled "Illustrative animation"</li>
@@ -159,19 +159,22 @@
     <ol class="steps reveal">
       <li><span class="step-n">1</span><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to only what the animation needs (police report, crash diagram, photos), with medical records and client identifiers left out.</p></li>
       <li><span class="step-n">2</span><h3>Confirm the scope</h3><p>Within one business day we reply by e-mail with the facts we will show and anything that is unclear. You confirm before we start.</p></li>
-      <li><span class="step-n">3</span><h3>Review and receive</h3><p>Within 72 hours you get a draft to check. One round of fact corrections is included; then the final MP4.</p></li>
+      <li><span class="step-n">3</span><h3>Review and receive</h3><p>Within 72 hours of your scope approval you get a draft to check. One round of fact corrections is included; then the final MP4.</p></li>
     </ol>
   </div>
 </section>
 
 <section class="sec sec-sheet" id="price">
-  <div class="wrap price">
-    <div class="price-main reveal">
+  <div class="wrap">
+    <div class="sec-head reveal">
       <h2>Price</h2>
-      <p class="big">{{PRICE}}</p>
-      <p class="muted">Per animation of one crash with up to three vehicles. One round of fact corrections included. Payment by card through a secure payment link after you approve the scope.</p>
-      <p><a class="btn" href="{{PAY}}">Order now</a></p>
+      <p class="sub">Each animation covers one crash with up to three vehicles. Several cases? A pack costs less per case. Send all of its cases at once, or one now and the rest within {{CREDIT_MONTHS}} months of your order. Payment by card through a secure payment link.</p>
     </div>
+    <div class="packs reveal">
+      {{PACKAGES}}
+    </div>
+  </div>
+  <div class="wrap price-lists">
     <div class="lists reveal">
       <div class="list-block">
         <h3>What we need from you</h3>
@@ -216,6 +219,7 @@
       <details><summary>Where can I use the animation?</summary><p>Firms use illustrative animations in demand packages, settlement talks and mediation, and to explain a crash to their client. Whether it can be shown at trial is for the court to decide; see the note above.</p></details>
       <details><summary>Can you work out the speeds for me?</summary><p>No. We show the speeds and positions you give us, for example from the police report, the event data recorder or your expert. If a number is missing, we ask you; we do not invent one.</p></details>
       <details><summary>What if a fact changes later?</summary><p>One round of corrections is included. Later changes are quoted before we make them.</p></details>
+      <details><summary>Can I send the cases later?</summary><p>Yes, with a 3- or 5-case pack. Send one case with your order (or all of them), and add the others whenever a new file comes in, through the private link on your confirmation page and in our reply. The cases of a pack can be sent within {{CREDIT_MONTHS}} months of your order. Each case gets its own scope check and is delivered within 72 hours of your scope approval.</p></details>
       <details><summary>Do you offer a refund?</summary><p>You pay only after you approve the scope. If we cannot deliver the agreed animation, you get your money back.</p></details>
     </div>
   </div>
@@ -238,10 +242,24 @@
       <div data-order-only class="order-fields">
       <label>Firm name <input type="text" name="firmName" required maxlength="200" autocomplete="organization"></label>
       <label>E-mail for this case <input type="email" name="email" required maxlength="200" autocomplete="email"></label>
-      <label>What happened? <span class="hint">Vehicles, directions, signals, speeds, time of day, road conditions. Please do not include names or anything about injuries; "Vehicle 1" and "Driver A" are enough.</span>
-        <textarea name="caseSummary" required minlength="30" maxlength="5000"></textarea></label>
-      <label>Secure link to the materials <span class="hint">A Dropbox, Google Drive, OneDrive or ShareFile link (https), shared with view access only. Only what the animation needs: police report, diagram, photos. No medical records; please redact client names and ID numbers. Please do not e-mail attachments.</span>
-        <input type="url" name="filesLink" required maxlength="500" placeholder="https://"></label>
+      <fieldset class="pkg-pick">
+        <legend>Package</legend>
+        <div class="picks">{{PACKAGE_OPTIONS}}</div>
+      </fieldset>
+      <div class="cases" data-case-list>
+        <div class="case" data-case>
+          <p class="case-head"><span class="case-title">Case 1</span></p>
+          <label>What happened? <span class="hint">Vehicles, directions, signals, speeds, time of day, road conditions. Please do not include names or anything about injuries; "Vehicle 1" and "Driver A" are enough.</span>
+            <textarea name="caseSummary" required minlength="30" maxlength="5000"></textarea></label>
+          <label>Secure link to the materials <span class="hint">A Dropbox, Google Drive, OneDrive or ShareFile link (https), shared with view access only. Only what the animation needs: police report, diagram, photos. No medical records; please redact client names and ID numbers. Please do not e-mail attachments.</span>
+            <input type="url" name="filesLink" required maxlength="500" placeholder="https://"></label>
+        </div>
+      </div>
+      <div class="cases-more" data-cases-more hidden>
+        <button class="btn btn-line" type="button" data-add-case>Add another case</button>
+        <p class="hint" data-cases-left></p>
+      </div>
+      <p class="hint" data-later>With a pack you can send one case now and the rest later: your confirmation page gives you a private link to add cases within {{CREDIT_MONTHS}} months.</p>
       <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <fieldset>
         <legend>Please confirm each of these</legend>

@@ -156,7 +156,13 @@ function settingsForm(s) {
   const form = h("form", { class: "stack" },
     input("postalAddress", "Postadres in elke mail (CAN-SPAM)", (s.postalAddress), "Straat, postbus of een geregistreerde private mailbox (bv. iPostal1 / Anytime Mailbox)."),
     input("fromEmail", "Verzendadres (apart domein)", s.fromEmail, "Pas invullen als het domein klaar en opgewarmd is."),
-    input("paymentLink", "Stripe-betaallink ($390)", s.paymentLink, "https://buy.stripe.com/..."),
+    ...(s.packages ?? []).map((p) => h("fieldset", { class: "stack" },
+      h("legend", {}, `Pakket: ${p.name}`),
+      input(`pkg_${p.id}_name`, "Naam op de pagina", p.name),
+      p.id === "single" ? null : input(`pkg_${p.id}_cases`, "Aantal zaken", String(p.cases)),
+      input(`pkg_${p.id}_price`, "Prijs in dollar", String(p.priceUsdCents / 100), p.cases > 1 ? `= $${Math.round(p.priceUsdCents / p.cases) / 100} per zaak` : ""),
+      input(`paymentLink${p.id === "single" ? "Single" : p.id === "pack3" ? "Pack3" : "Pack5"}`, "Stripe-betaallink", p.id === "single" ? s.paymentLinkSingle : p.id === "pack3" ? s.paymentLinkPack3 : s.paymentLinkPack5,
+        "https://buy.stripe.com/... (leeg = de knop gaat naar het bestelformulier met dit pakket gekozen)"))),
     input("areas", "OpenStreetMap-gebieden buiten de VS", (s.areas ?? []).join(", "), "bv. GB, IE, CA-ON (alleen landen die de landentabel toelaat; IE en GB alleen LLP/Ltd-kantoren)"),
     h("label", { class: "check" }, h("input", { type: "checkbox", name: "sending", checked: s.sending }), " Verzenden aan (de poort hieronder beslist nog altijd)"),
     h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "submit" }, "Bewaren")));
@@ -165,6 +171,8 @@ function settingsForm(s) {
     const body = Object.fromEntries(new FormData(form).entries());
     body.sending = form.querySelector('input[name="sending"]').checked;
     body.areas = String(body.areas ?? "").split(/[\s,]+/).filter(Boolean);
+    body.packages = (s.packages ?? []).map((p) => ({ id: p.id, name: body[`pkg_${p.id}_name`], cases: body[`pkg_${p.id}_cases`] ?? p.cases, priceUsd: body[`pkg_${p.id}_price`] }));
+    for (const k of Object.keys(body)) if (k.startsWith("pkg_")) delete body[k];
     act(form.querySelector('button[type="submit"]'), "/api/crash-explainer/settings", body,
       body.sending && !s.sending ? "Verzenden aanzetten? Er vertrekken pas mails als ook de rest van de poort open is." : undefined);
   });
@@ -184,9 +192,10 @@ const FILES = { none: "niet gedownload (staat in de link van het kantoor)", encr
 const yes = (b) => (b ? "✅" : "❌");
 
 // Downloads go through fetch with the admin token (a plain link would not carry it); every read is logged on the server.
-async function downloadFile(orderId, name) {
+// Files are kept per case (packages, 15 Dec).
+async function downloadFile(caseId, name) {
   try {
-    const res = await fetch(`/api/crash-explainer/orders/${encodeURIComponent(orderId)}/files/${encodeURIComponent(name)}`, { headers: { authorization: `Bearer ${state.token}` } });
+    const res = await fetch(`/api/crash-explainer/cases/${encodeURIComponent(caseId)}/files/${encodeURIComponent(name)}`, { headers: { authorization: `Bearer ${state.token}` } });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`);
     const url = URL.createObjectURL(await res.blob());
     const a = h("a", { href: url, download: name });
@@ -195,11 +204,11 @@ async function downloadFile(orderId, name) {
   } catch (err) { toast(`Mislukt: ${err.message}`); }
 }
 
-async function uploadFile(orderId, input) {
+async function uploadFile(caseId, input) {
   const file = input.files?.[0];
   if (!file) return;
   try {
-    const res = await fetch(`/api/crash-explainer/orders/${encodeURIComponent(orderId)}/files`, {
+    const res = await fetch(`/api/crash-explainer/cases/${encodeURIComponent(caseId)}/files`, {
       method: "POST", body: file,
       headers: { authorization: `Bearer ${state.token}`, "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(file.name) },
     });
@@ -211,34 +220,50 @@ async function uploadFile(orderId, input) {
   input.value = "";
 }
 
-function filesBlock(o, keyOk) {
-  const f = o.files ?? { status: o.filesStatus, names: [] };
-  const id = encodeURIComponent(o.id);
+function filesBlock(c, keyOk) {
+  const f = c.files ?? { status: c.filesStatus, names: [] };
+  const id = encodeURIComponent(c.id);
   const when = f.status === "purged" ? ` op ${stamp(f.purgedAt)}` : f.status === "encrypted" ? ` sinds ${stamp(f.storedAt)}` : "";
-  const upload = h("input", { type: "file", hidden: true, onchange: (e) => uploadFile(o.id, e.currentTarget) });
+  const upload = h("input", { type: "file", hidden: true, onchange: (e) => uploadFile(c.id, e.currentTarget) });
   return h("div", {},
     h("p", { class: "flush" }, h("strong", {}, "Dossierbestanden: "), `${FILES[f.status] ?? f.status}${when}`,
       f.purgeDueAt ? ` · automatisch gewist op ${stamp(f.purgeDueAt)}` : ""),
-    f.names?.length ? h("div", { class: "actions" }, ...f.names.map((n) => h("button", { class: "btn btn-sm", onclick: () => downloadFile(o.id, n) }, `⬇ ${n}`))) : null,
+    f.names?.length ? h("div", { class: "actions" }, ...f.names.map((n) => h("button", { class: "btn btn-sm", onclick: () => downloadFile(c.id, n) }, `⬇ ${n}`))) : null,
     f.status === "purged" ? null : h("div", { class: "actions" },
-      keyOk ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${id}/fetch-files`, null) }, "🔒 Uit de link downloaden (versleuteld)") : null,
+      keyOk ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/cases/${id}/fetch-files`, null) }, "🔒 Uit de link downloaden (versleuteld)") : null,
       keyOk ? h("button", { class: "btn btn-sm", onclick: () => upload.click() }, "⬆ Bestand opladen (versleuteld)") : null,
       upload,
-      h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${id}/purge`, null, "Alle bestanden, de werkmap en de feiten van deze bestelling nu wissen? Dit kan niet ongedaan.") }, "🗑 Bestanden nu wissen")),
+      h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/cases/${id}/purge`, null, "Alle bestanden, de werkmap en de feiten van deze zaak nu wissen? Dit kan niet ongedaan.") }, "🗑 Bestanden nu wissen")),
     keyOk ? null : h("p", { class: "muted flush" }, "Downloaden en opladen staan uit: CRASH_FILES_KEY ontbreekt (zie boven)."));
 }
 
-function orderRow(o, keyOk) {
+function caseBlock(c, keyOk) {
   return h("div", { class: "panel" },
-    h("p", { class: "flush" }, h("strong", {}, o.firmName), ` · ${o.email} · ${ORDER[o.status] ?? o.status} · ${stamp(o.createdAt)}`),
-    h("pre", { class: "game-submit" }, o.caseSummary),
-    o.filesLink ? h("p", {}, "Link van het kantoor: ", h("a", { href: o.filesLink, target: "_blank", rel: "noopener noreferrer" }, o.filesLink)) : null,
+    h("p", { class: "flush" }, h("strong", {}, `Zaak ${c.n}`), ` · ${ORDER[c.status] ?? c.status} · binnengekomen ${stamp(c.createdAt)}`,
+      c.dueAt ? ` · leveren vóór ${stamp(c.dueAt)} (72 uur na akkoord)` : c.status === "new" ? " · 72 uur starten bij Aanvaard (scope goedgekeurd)" : "",
+      c.deliveredAt ? ` · geleverd ${stamp(c.deliveredAt)}` : ""),
+    h("pre", { class: "game-submit" }, c.summary),
+    c.filesLink ? h("p", {}, "Link van het kantoor: ", h("a", { href: c.filesLink, target: "_blank", rel: "noopener noreferrer" }, c.filesLink)) : null,
+    filesBlock(c, keyOk),
+    h("div", { class: "actions" }, ...["accepted", "delivered", "cancelled"].filter((s) => s !== c.status).map((s) =>
+      h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/cases/${encodeURIComponent(c.id)}`, { status: s }) }, ORDER[s]))));
+}
+
+function orderRow(o, keyOk) {
+  const cr = o.creditsInfo ?? { total: 1, used: (o.cases ?? []).length, left: 0 };
+  return h("div", { class: "panel" },
+    h("p", { class: "flush" }, h("strong", {}, o.firmName), ` · ${o.email} · ${o.country ?? ""} · ${ORDER[o.status] ?? o.status} · ${stamp(o.createdAt)}`),
+    h("p", { class: "flush" }, h("strong", {}, o.packageName ?? o.package), ` · zaken gebruikt ${cr.used} van ${cr.total} · nog ${cr.left}`,
+      cr.total > 1 && o.creditsExpireAt ? (cr.expired ? ` · verlopen op ${stamp(o.creditsExpireAt)}` : ` · in te sturen tot ${stamp(o.creditsExpireAt)}`) : ""),
+    o.addUrl && cr.left > 0 ? h("p", { class: "muted flush" }, "Link om zaken toe te voegen (zet hem in je antwoord): ", h("a", { href: o.addUrl, target: "_blank", rel: "noopener noreferrer" }, o.addUrl)) : null,
     h("p", { class: "muted flush" },
       `Bevestigd: ${yes(o.confirmAuthorised)} mag delen · ${yes(o.confirmMinimised)} medisch + onnodige gegevens verwijderd · ${yes(o.confirmTerms)} voorwaarden`,
       ` · versie ${o.termsVersion ?? "— (oud formulier)"}${o.termsAcceptedAt ? ` op ${stamp(o.termsAcceptedAt)}` : ""}`),
-    filesBlock(o, keyOk),
-    h("div", { class: "actions" }, ...["accepted", "delivered", "cancelled"].filter((s) => s !== o.status).map((s) =>
-      h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${encodeURIComponent(o.id)}`, { status: s }) }, ORDER[s]))));
+    h("div", { class: "stack" }, ...(o.cases ?? []).map((c) => caseBlock(c, keyOk))),
+    h("div", { class: "actions" },
+      ...["delivered", "cancelled"].filter((s) => s !== o.status).map((s) =>
+        h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${encodeURIComponent(o.id)}`, { status: s }, `Hele bestelling op ${ORDER[s]} zetten? Alle open zaken krijgen die status.`) }, `Hele bestelling: ${ORDER[s]}`)),
+      h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${encodeURIComponent(o.id)}/purge`, null, "Bestanden en feiten van ALLE zaken van deze bestelling nu wissen? Dit kan niet ongedaan.") }, "🗑 Alles van deze bestelling wissen")));
 }
 
 export async function renderCrash() {
@@ -257,7 +282,7 @@ export async function renderCrash() {
     h("div", { class: "kpis" },
       kpi("Leads", String(v.leads.total), Object.entries(v.leads.byStatus).map(([k, n]) => `${k}: ${n}`).join(" · ") || "nog geen"),
       kpi("Te controleren", String(review), "conceptmails"),
-      kpi("Bestellingen", String(v.orders.length), v.orders.filter((o) => o.status === "new").length ? "nieuwe wachten" : ""),
+      kpi("Bestellingen", String(v.orders.length), (() => { const n = v.orders.flatMap((o) => o.cases ?? []).filter((c) => c.status === "new").length; return n ? `${n} nieuwe zaak/zaken wachten` : ""; })()),
       kpi("Verzenden", v.sending?.gate.ok ? "aan" : "uit", v.sending?.gate.ok ? "" : (v.sending?.gate.reasons ?? s.canSend.reasons).join(" · "))),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Jouw to-do"),

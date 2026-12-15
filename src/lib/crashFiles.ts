@@ -4,7 +4,8 @@
 // (without that key nothing is fetched or written, and the dashboard says why). The folder is never served publicly,
 // never in git (storage/ is ignored), and nothing here sends file contents to any model or outside service: only the
 // facts Jarne types into the job leave this module. Every access is logged (CrashFileAccess: who, when, what), and the
-// purge job deletes an order's files and work folder 30 days after delivery or cancellation, or at once on "delete now".
+// purge job deletes a case's files and work folder 30 days after that case was delivered or cancelled, or at once on
+// "delete now". Since packages (15 Dec) all of this works per case (CrashCase), one folder per case.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -87,54 +88,61 @@ export function downloadUrl(link: string): string | null {
   return null;
 }
 
-/** The order's own folder; refuses anything that is not a plain id. */
-export function orderDir(orderId: string): string {
-  if (!/^[A-Za-z0-9_-]{8,64}$/.test(orderId)) throw new Error("bad order id");
-  return path.resolve(config.storageDir, "crash-explainer", "orders", orderId);
+/**
+ * A case's own folder (Jarne, 15 Dec: packages; the file rules apply per case): storage/crash-explainer/orders/<caseId>/.
+ * Cases migrated from before packages have their order's id, so their folder and files are the order's old ones.
+ * Refuses anything that is not a plain id.
+ */
+export function caseDir(caseId: string): string {
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(caseId)) throw new Error("bad case id");
+  return path.resolve(config.storageDir, "crash-explainer", "orders", caseId);
 }
-const filesDir = (orderId: string) => path.join(orderDir(orderId), "files");
+const filesDir = (caseId: string) => path.join(caseDir(caseId), "files");
 
 // ------------------------------------------------------------------ access log
-export async function logAccess(orderId: string, who: string, action: string, detail = ""): Promise<void> {
-  await db.crashFileAccess.create({ data: { orderId, who: who.slice(0, 100), action, detail: detail.slice(0, 300) } });
+export async function logAccess(orderId: string, who: string, action: string, detail = "", caseId: string | null = null): Promise<void> {
+  await db.crashFileAccess.create({ data: { orderId, caseId, who: who.slice(0, 100), action, detail: detail.slice(0, 300) } });
 }
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+const findCase = (caseId: string) => db.crashCase.findUnique({ where: { id: caseId } }).catch(() => null);
 
 // ------------------------------------------------------------------ store / read / list
-export async function storeOrderFile(o: { orderId: string; name: string; data: Buffer; who: string }): Promise<Result<{ name: string }>> {
-  const order = await db.crashOrder.findUnique({ where: { id: o.orderId } }).catch(() => null);
-  if (!order) return { ok: false, error: "Order not found." };
+export async function storeCaseFile(o: { caseId: string; name: string; data: Buffer; who: string }): Promise<Result<{ name: string }>> {
+  const c = await findCase(o.caseId);
+  if (!c) return { ok: false, error: "Case not found." };
   const key = currentKey();
   if (!key) {
-    await logAccess(o.orderId, o.who, "refused", "no valid CRASH_FILES_KEY");
+    await logAccess(c.orderId, o.who, "refused", "no valid CRASH_FILES_KEY", c.id);
     return { ok: false, error: keyProblem(process.env[FILES_KEY_ENV]) ?? "CRASH_FILES_KEY missing" };
   }
-  if (order.filesStatus === "purged") return { ok: false, error: "The files of this order were already purged." };
+  if (c.filesStatus === "purged") return { ok: false, error: "The files of this case were already purged." };
   if (o.data.length > MAX_BYTES) return { ok: false, error: "File too large (max 250 MB)." };
   const name = safeName(o.name);
-  await mkdir(filesDir(o.orderId), { recursive: true, mode: 0o700 });
-  await mkdir(path.join(orderDir(o.orderId), "work"), { recursive: true, mode: 0o700 });
-  await writeFile(path.join(filesDir(o.orderId), `${name}.enc`), encryptBuffer(o.data, key, `${o.orderId}/${name}`), { mode: 0o600 });
-  await db.crashOrder.update({ where: { id: o.orderId }, data: { filesStatus: "encrypted", filesStoredAt: new Date() } });
-  await logAccess(o.orderId, o.who, "stored", name);
+  await mkdir(filesDir(c.id), { recursive: true, mode: 0o700 });
+  await mkdir(path.join(caseDir(c.id), "work"), { recursive: true, mode: 0o700 });
+  await writeFile(path.join(filesDir(c.id), `${name}.enc`), encryptBuffer(o.data, key, `${c.id}/${name}`), { mode: 0o600 });
+  await db.crashCase.update({ where: { id: c.id }, data: { filesStatus: "encrypted", filesStoredAt: new Date() } });
+  await logAccess(c.orderId, o.who, "stored", name, c.id);
   return { ok: true, name };
 }
 
-export async function readOrderFile(o: { orderId: string; name: string; who: string }): Promise<Result<{ data: Buffer; name: string }>> {
+export async function readCaseFile(o: { caseId: string; name: string; who: string }): Promise<Result<{ data: Buffer; name: string }>> {
   const key = currentKey();
   if (!key) return { ok: false, error: keyProblem(process.env[FILES_KEY_ENV]) ?? "CRASH_FILES_KEY missing" };
+  const c = await findCase(o.caseId);
+  if (!c) return { ok: false, error: "Case not found." };
   const name = safeName(o.name);
   let blob: Buffer;
-  try { blob = await readFile(path.join(filesDir(o.orderId), `${name}.enc`)); } catch { return { ok: false, error: "File not found (or already purged)." }; }
-  const data = decryptBuffer(blob, key, `${o.orderId}/${name}`);
-  await logAccess(o.orderId, o.who, "read", name);
+  try { blob = await readFile(path.join(filesDir(c.id), `${name}.enc`)); } catch { return { ok: false, error: "File not found (or already purged)." }; }
+  const data = decryptBuffer(blob, key, `${c.id}/${name}`);
+  await logAccess(c.orderId, o.who, "read", name, c.id);
   return { ok: true, data, name };
 }
 
-export async function listOrderFiles(orderId: string): Promise<string[]> {
+export async function listCaseFiles(caseId: string): Promise<string[]> {
   try {
-    return (await readdir(filesDir(orderId))).filter((f) => f.endsWith(".enc")).map((f) => f.slice(0, -4)).sort();
+    return (await readdir(filesDir(caseId))).filter((f) => f.endsWith(".enc")).map((f) => f.slice(0, -4)).sort();
   } catch { return []; }
 }
 
@@ -150,36 +158,51 @@ export const realFetchBin: FetchBin = async (url) => {
   return { ok: r.ok, status: r.status, contentType: r.headers.get("content-type") ?? "", fileName, data: Buffer.from(await r.arrayBuffer()) };
 };
 
-/** Copies the file behind the firm's link into encrypted storage. Refuses without the key before fetching anything. */
-export async function fetchOrderFiles(orderId: string, o: { who: string; fetchBin?: FetchBin }): Promise<Result<{ name: string }>> {
-  const order = await db.crashOrder.findUnique({ where: { id: orderId } });
-  if (!order) return { ok: false, error: "Order not found." };
+/** Copies the file behind the case's link into encrypted storage. Refuses without the key before fetching anything. */
+export async function fetchCaseFiles(caseId: string, o: { who: string; fetchBin?: FetchBin }): Promise<Result<{ name: string }>> {
+  const c = await findCase(caseId);
+  if (!c) return { ok: false, error: "Case not found." };
   if (!currentKey()) {
-    await logAccess(orderId, o.who, "refused", "no valid CRASH_FILES_KEY");
+    await logAccess(c.orderId, o.who, "refused", "no valid CRASH_FILES_KEY", c.id);
     return { ok: false, error: keyProblem(process.env[FILES_KEY_ENV]) ?? "CRASH_FILES_KEY missing" };
   }
-  const url = downloadUrl(order.filesLink);
+  const url = downloadUrl(c.filesLink);
   if (!url) return { ok: false, error: "Deze link kan de Brain niet zelf downloaden (map, OneDrive of ShareFile). Open hem in je browser en laad het bestand op via 'Bestand opladen'." };
   const r = await (o.fetchBin ?? realFetchBin)(url);
   if (!r.ok) return { ok: false, error: `Downloaden mislukt (HTTP ${r.status}).` };
   if (/text\/html/i.test(r.contentType)) return { ok: false, error: "De link geeft een webpagina, geen bestand (login of map?). Open hem in je browser en laad het bestand op." };
   const fallback = path.basename(new URL(url).pathname) || "case-file";
-  return storeOrderFile({ orderId, name: r.fileName || fallback, data: r.data, who: o.who });
+  return storeCaseFile({ caseId, name: r.fileName || fallback, data: r.data, who: o.who });
 }
 
 // ------------------------------------------------------------------ purge
-/** Deletes the order's whole folder (files and work), marks it purged and wipes the case facts; the business record stays. */
-export async function purgeOrderFiles(orderId: string, who: string, reason: string): Promise<void> {
-  const files = await listOrderFiles(orderId);
-  await rm(orderDir(orderId), { recursive: true, force: true });
-  await db.crashOrder.update({ where: { id: orderId }, data: { filesStatus: "purged", filesPurgedAt: new Date(), filesLink: "", caseSummary: PURGED_SUMMARY } });
-  await logAccess(orderId, who, "purged", `${reason}; ${files.length} file(s)`);
+/**
+ * Deletes the case's whole folder (files and work), marks it purged and wipes its facts and link; the business record
+ * stays. For a case migrated from before packages (same id as its order) the order's old copy of the facts goes too.
+ */
+export async function purgeCaseFiles(caseId: string, who: string, reason: string): Promise<boolean> {
+  const c = await findCase(caseId);
+  if (!c) return false;
+  const files = await listCaseFiles(c.id);
+  await rm(caseDir(c.id), { recursive: true, force: true });
+  await db.crashCase.update({ where: { id: c.id }, data: { filesStatus: "purged", filesPurgedAt: new Date(), filesLink: "", summary: PURGED_SUMMARY } });
+  if (c.id === c.orderId) await db.crashOrder.updateMany({ where: { id: c.orderId }, data: { filesStatus: "purged", filesPurgedAt: new Date(), filesLink: "", caseSummary: PURGED_SUMMARY } });
+  await logAccess(c.orderId, who, "purged", `${reason}; ${files.length} file(s)`, c.id);
+  return true;
 }
 
-/** The daily job: every delivered or cancelled order 30 days on that is not purged yet. Safe to re-run. */
-export async function purgeDueOrders(now = new Date()): Promise<{ purged: number }> {
+/** "Delete now" for a whole order: every case of it. */
+export async function purgeOrderFiles(orderId: string, who: string, reason: string): Promise<number> {
+  const cases = await db.crashCase.findMany({ where: { orderId }, select: { id: true } });
+  for (const c of cases) await purgeCaseFiles(c.id, who, reason);
+  await db.crashOrder.updateMany({ where: { id: orderId, caseSummary: { not: "" } }, data: { caseSummary: PURGED_SUMMARY, filesLink: "" } });
+  return cases.length;
+}
+
+/** The daily job: every case delivered or cancelled 30 days ago that is not purged yet, case by case. Safe to re-run. */
+export async function purgeDueCases(now = new Date()): Promise<{ purged: number }> {
   const cutoff = new Date(now.getTime() - PURGE_AFTER_DAYS * 24 * 3600_000);
-  const due = await db.crashOrder.findMany({ where: { closedAt: { lte: cutoff }, filesStatus: { not: "purged" } }, select: { id: true } });
-  for (const o of due) await purgeOrderFiles(o.id, "purge job", `${PURGE_AFTER_DAYS} days after delivery`);
+  const due = await db.crashCase.findMany({ where: { closedAt: { lte: cutoff }, filesStatus: { not: "purged" } }, select: { id: true } });
+  for (const c of due) await purgeCaseFiles(c.id, "purge job", `${PURGE_AFTER_DAYS} days after delivery`);
   return { purged: due.length };
 }

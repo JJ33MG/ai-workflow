@@ -33,6 +33,9 @@ export function islandModel(d) {
   const steps = (d.routify?.items ?? []).filter((i) => i.owner === "jarne" && i.status !== "done" && !i.stopped);
   const todo = {};
   for (const s of steps) todo[s.business] = (todo[s.business] ?? 0) + 1;
+  // Other businesses' own to-do (lib/jarneTodo.ts), keyed by business id; stopped/parked ones are not counted.
+  let derived = 0;
+  for (const g of d.jarneTodo ?? []) if (!g.stopped && g.items.length) { todo[g.business] = (todo[g.business] ?? 0) + g.items.length; derived += g.items.length; }
   const approvals = d.approvals?.length ?? 0;
 
   const make = (state, label, detail = "", more = {}) => ({ state, label, detail, light: lightOf(state), ...more });
@@ -74,6 +77,6 @@ export function islandModel(d) {
     walkers,
     idlers,
     todo,
-    stats: { revenueMonth: d.money?.revenueMonth ?? 0, costsMonth: d.money?.costsMonth ?? 0, openSteps: steps.length, approvals },
+    stats: { revenueMonth: d.money?.revenueMonth ?? 0, costsMonth: d.money?.costsMonth ?? 0, openSteps: steps.length + derived, approvals },
   };
 }

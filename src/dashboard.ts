@@ -13,6 +13,7 @@ import { deriveLive, loadLiveInputs, retireChecks, type LiveStatus } from "./lib
 import { activeCampaigns, getStrategy } from "./lib/marketing.js";
 import { startOfDay, startOfMonth, toEurCents } from "./lib/money.js";
 import { allGuides, diagnose } from "./lib/troubleshoot.js";
+import { jarneTodoGroups } from "./lib/jarneTodo.js";
 import { buildBrain, planWithStatus } from "./brain.js";
 import { LAUNCH_KEY, launchView, type LaunchStatus } from "./routifyLaunch.js";
 import { SCHEDULE, nextRunOf, schedulerState } from "./scheduler.js";
@@ -326,6 +327,8 @@ export async function buildDashboard(now = new Date()) {
   const routify = { stats: routifyStats, ...launchView(routifyStats, launchTicks ?? {}) };
   const ideas = await db.idea.findMany({ orderBy: { createdAt: "desc" }, take: 60 });
   const etsyStats = await getSetting<EtsyStats>(STATS_KEY);
+  // "Mijn to-do" beyond RoamGem: every business that exposes jarneTodo() (lib/jarneTodo.ts), derived from its state.
+  const jarneTodo = await jarneTodoGroups();
 
   return {
     generatedAt: now,
@@ -333,6 +336,7 @@ export async function buildDashboard(now = new Date()) {
     brain,
     plan,
     routify,
+    jarneTodo,
     ideas,
     etsyStats,
     timezone: config.timezone,

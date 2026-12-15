@@ -9,6 +9,9 @@ export const DOCS = [
   { id: "where-to-share", title: "RoamGem: waar delen", file: "docs/roamgem-launch/where-to-share.md" },
   { id: "pixels", title: "RoamGem: TikTok- en Meta-pixel", file: "docs/roamgem-launch/pixels.md" },
   { id: "partners", title: "Partnerprogramma's RoamGem", file: "docs/roamgem-launch/partners.md" },
+  { id: "crash-steps", title: "Crash Explainer: jouw stappen", file: "docs/crash-explainer/STEPS-JARNE.md" },
+  { id: "apify-steps", title: "Datawinkel: jouw stappen", file: "docs/apify-store/STEPS-JARNE.md" },
+  { id: "apify-index", title: "Datawinkel: eigen kaartindex", file: "docs/apify-store/STEPS-INDEX.md" },
 ] as const;
 
 export function docPath(root: string, id: string): string | null {

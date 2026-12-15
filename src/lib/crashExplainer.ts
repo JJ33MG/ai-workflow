@@ -15,7 +15,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
 import { COUNTRIES, countryRule, detectLegalForm, hasNoSolicitNotice, isServed, leadGate, leadTimeZone, servedCountries, servedSentence } from "./crashCountries.js";
-import { filesKeyStatus, listOrderFiles, purgeDueAt } from "./crashFiles.js";
+import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
@@ -28,6 +28,21 @@ export const TERMS_VERSION = "2026-12-15";
 export const SITE_ADDRESS_PLACEHOLDER = "[BUSINESS ADDRESS - to be filled in]";
 
 export interface Demo { title: string; url: string }
+export type PackageId = "single" | "pack3" | "pack5";
+export interface CrashPackage { id: PackageId; name: string; cases: number; priceUsdCents: number }
+export const PACKAGE_IDS: PackageId[] = ["single", "pack3", "pack5"];
+/** Jarne, 15 Dec: one case $390; 3 cases $990 ($330 each); 5 cases $1,450 ($290 each). */
+export const DEFAULT_PACKAGES: CrashPackage[] = [
+  { id: "single", name: "Single case", cases: 1, priceUsdCents: PRICE_USD_CENTS },
+  { id: "pack3", name: "3-case pack", cases: 3, priceUsdCents: 99_000 },
+  { id: "pack5", name: "5-case pack", cases: 5, priceUsdCents: 145_000 },
+];
+/** Cases of a pack can be sent within this many months of the order. */
+export const CREDIT_MONTHS = 6;
+/** Each case is delivered this many hours after its scope approval. */
+export const DELIVERY_HOURS = 72;
+const PAY_KEY: Record<PackageId, "paymentLinkSingle" | "paymentLinkPack3" | "paymentLinkPack5"> = { single: "paymentLinkSingle", pack3: "paymentLinkPack3", pack5: "paymentLinkPack5" };
+export const paymentLinkOf = (s: CrashSettings, id: PackageId) => s[PAY_KEY[id]];
 export interface CrashSettings {
   /** Master switch for sending; even when true nothing goes out while DRY_RUN is on or no sending address is set. */
   sending: boolean;
@@ -38,8 +53,14 @@ export interface CrashSettings {
   fromEmail: string;
   /** CAN-SPAM: a valid physical postal address (street, registered PO box or private mailbox). */
   postalAddress: string;
-  /** Stripe payment link, once Jarne approves Stripe; until then the page's button goes to the order form. */
+  /** Stripe payment link of the single case (the first setting, kept): same value as paymentLinkSingle. */
   paymentLink: string;
+  /** One Stripe payment link per package (Jarne, 15 Dec); an empty one sends that card's "Order now" to the form. */
+  paymentLinkSingle: string;
+  paymentLinkPack3: string;
+  paymentLinkPack5: string;
+  /** The packages on the page and in the form (editable on the dashboard). */
+  packages: CrashPackage[];
   demos: Demo[];
   /** US states (two letters) to look for firms in. */
   states: string[];
@@ -51,6 +72,7 @@ export interface CrashSettings {
 
 const DEFAULTS: CrashSettings = {
   sending: false, dailyLimit: 20, senderName: "Jarne, Crash Explainer", fromEmail: "", postalAddress: "", paymentLink: "",
+  paymentLinkSingle: "", paymentLinkPack3: "", paymentLinkPack5: "", packages: DEFAULT_PACKAGES,
   demos: [], states: ["TX", "FL", "GA", "AZ", "CO"], areas: [], aiReplies: false,
 };
 
@@ -59,6 +81,26 @@ const httpsUrl = (v: unknown) => {
   const s = str(v, 500);
   try { return new URL(s).protocol === "https:" ? s : ""; } catch { return ""; }
 };
+
+/** The three packages, always in the same order and ids; names, case counts and prices within bounds. Prices may be
+ *  given in cents (priceUsdCents) or in dollars (priceUsd, from the dashboard). */
+export function crashPackages(raw: unknown): CrashPackage[] {
+  const list = Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [];
+  return DEFAULT_PACKAGES.map((d) => {
+    const r = list.find((x) => x && x.id === d.id) ?? {};
+    const cents = Number.isFinite(Number(r.priceUsdCents)) && r.priceUsdCents !== "" && r.priceUsdCents != null ? Math.round(Number(r.priceUsdCents))
+      : Number.isFinite(Number(r.priceUsd)) && r.priceUsd !== "" && r.priceUsd != null ? Math.round(Number(r.priceUsd) * 100) : d.priceUsdCents;
+    const cases = d.id === "single" ? 1 : Math.round(Number(r.cases));
+    return {
+      id: d.id,
+      name: str(r.name, 40) || d.name,
+      cases: d.id === "single" ? 1 : Number.isFinite(cases) && cases >= 2 && cases <= 20 ? cases : d.cases,
+      priceUsdCents: cents >= 100 && cents <= 10_000_000 ? cents : d.priceUsdCents,
+    };
+  });
+}
+export const packageById = (s: CrashSettings, id: unknown) => s.packages.find((p) => p.id === id) ?? null;
+export const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 /** Settings with defaults and bounds (sending can be switched on, but canSend still decides). */
 export function crashSettings(raw: Record<string, unknown> | null | undefined): CrashSettings {
@@ -73,7 +115,12 @@ export function crashSettings(raw: Record<string, unknown> | null | undefined): 
     senderName: str(r.senderName, 80) || DEFAULTS.senderName,
     fromEmail: EMAIL.test(str(r.fromEmail, 200)) ? str(r.fromEmail, 200).toLowerCase() : "",
     postalAddress: str(r.postalAddress, 200),
-    paymentLink: httpsUrl(r.paymentLink),
+    // The first single link setting (paymentLink) is kept and always equals paymentLinkSingle.
+    paymentLink: httpsUrl(r.paymentLinkSingle) || httpsUrl(r.paymentLink),
+    paymentLinkSingle: httpsUrl(r.paymentLinkSingle) || httpsUrl(r.paymentLink),
+    paymentLinkPack3: httpsUrl(r.paymentLinkPack3),
+    paymentLinkPack5: httpsUrl(r.paymentLinkPack5),
+    packages: crashPackages(r.packages),
     demos, states: states.length ? states : DEFAULTS.states, areas,
     aiReplies: r.aiReplies === true,
   };
@@ -81,7 +128,11 @@ export function crashSettings(raw: Record<string, unknown> | null | undefined): 
 
 export const loadSettings = async () => crashSettings(await getSetting<Record<string, unknown>>(SETTINGS_KEY));
 export async function saveSettings(patch: Record<string, unknown>): Promise<CrashSettings> {
-  const next = crashSettings({ ...(await loadSettings()), ...patch });
+  // The two names of the single link move together, so clearing one never brings the other back.
+  const p = { ...patch };
+  if ("paymentLinkSingle" in p) p.paymentLink = p.paymentLinkSingle;
+  else if ("paymentLink" in p) p.paymentLinkSingle = p.paymentLink;
+  const next = crashSettings({ ...(await loadSettings()), ...p });
   await setSetting(SETTINGS_KEY, next);
   return next;
 }
@@ -475,48 +526,158 @@ export async function handleReply(from: string, text: string, o: { ask?: (p: str
 }
 
 // ------------------------------------------------------------------ orders
+// Packages (Jarne, 15 Dec: "3 politierapporten, 3 filmpjes voor een goedkoper prijsje"): an order buys 1, 3 or 5 cases
+// (credits). At least one case comes with the order; a pack's other cases can follow within 6 months through the
+// order's private "add a case" link. Every rule is checked here on the server; the form's script only helps.
+export interface CaseInput { summary: string; filesLink: string }
 export interface OrderInput {
-  firmName: string; email: string; caseSummary: string; filesLink: string; country: string;
+  firmName: string; email: string; country: string; package: PackageId; credits: number; cases: CaseInput[];
+  /** The first case again, as the order had it before packages (kept for older readers). */
+  caseSummary: string; filesLink: string;
   confirmAuthorised: true; confirmMinimised: true; confirmTerms: true; termsVersion: string;
 }
 const ticked = (v: unknown) => v === true || v === "on" || v === "true";
-export type OrderCheck = { ok: true; order: OrderInput } | { ok: false; error: string; notServed?: { code: string; name: string } };
-export function validateOrder(b: Record<string, unknown>): OrderCheck {
-  if (str(b.website)) return { ok: false, error: "Please leave the last field empty." };          // honeypot
-  // Country first, on the server (never trust the form): only countries the table serves (lib/crashCountries.ts).
-  const country = str(b.country, 8).toUpperCase();
-  if (!country) return { ok: false, error: "Please choose the country of your firm." };
-  if (!isServed(country)) {
-    const name = countryRule(country)?.name ?? "your country";
-    return { ok: false, error: `We don't serve firms in ${name} yet. We currently work with firms in ${servedSentence()}.`, notServed: { code: country, name } };
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null ? [] : [v]);
+type Fail = { ok: false; error: string; notServed?: { code: string; name: string } };
+export type OrderCheck = { ok: true; order: OrderInput } | Fail;
+
+/** The cases in a form: the repeated caseSummary / filesLink fields, paired in order; an empty pair is skipped. */
+export function readCases(b: Record<string, unknown>, max: number): { ok: true; cases: CaseInput[] } | { ok: false; error: string } {
+  const sums = list(b.caseSummary), links = list(b.filesLink);
+  if (sums.length > 20 || links.length > 20) return { ok: false, error: "Too many cases in one form." };
+  const cases: CaseInput[] = [];
+  for (let i = 0; i < Math.max(sums.length, links.length); i++) {
+    const summary = str(sums[i], 5000), rawLink = str(links[i], 500), filesLink = httpsUrl(links[i]);
+    if (!summary && !rawLink) continue;
+    const which = Math.max(sums.length, links.length) > 1 ? ` for case ${cases.length + 1}` : "";
+    if (summary.length < 30) return { ok: false, error: `Please describe the crash in a few sentences${which} (at least 30 characters).` };
+    if (!filesLink) return { ok: false, error: `Please add a secure https link to the case files${which} (Dropbox, Google Drive, OneDrive, ShareFile...).` };
+    cases.push({ summary, filesLink });
   }
-  const firmName = str(b.firmName, 200), email = str(b.email, 200).toLowerCase(), caseSummary = str(b.caseSummary, 5000), filesLink = httpsUrl(b.filesLink);
-  if (firmName.length < 2) return { ok: false, error: "Please enter your firm's name." };
-  if (!EMAIL.test(email)) return { ok: false, error: "Please enter a valid e-mail address." };
-  if (caseSummary.length < 30) return { ok: false, error: "Please describe the crash in a few sentences (at least 30 characters)." };
-  if (!filesLink) return { ok: false, error: "Please add a secure https link to the case files (Dropbox, Google Drive, OneDrive, ShareFile...)." };
-  if (!ticked(b.confirmAuthorised)) return { ok: false, error: "Please confirm that your firm is authorised to share these materials with us for this purpose (with your client's consent where required)." };
-  if (!ticked(b.confirmMinimised)) return { ok: false, error: "Please confirm that you removed medical records and personal data we do not need (client names, ID numbers, dates of birth)." };
-  if (!ticked(b.confirmTerms)) return { ok: false, error: "Please accept our Terms of Service and our Confidentiality & Data Processing Terms." };
-  return { ok: true, order: { firmName, email, caseSummary, filesLink, country, confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: TERMS_VERSION } };
+  if (!cases.length) return { ok: false, error: "Please describe the crash in a few sentences (at least 30 characters) and add a secure https link to the case files." };
+  if (cases.length > max) return { ok: false, error: max === 1 ? "This package covers one case. Choose a pack to send more cases." : `This package covers ${max} cases; you sent ${cases.length}.` };
+  return { ok: true, cases };
 }
 
-/** Stores an order and tells Jarne once (an order is time-critical: 72 hours). At most 10 messages a day from the form. */
-export async function createOrder(b: Record<string, unknown>, notify: (text: string) => Promise<void>): Promise<{ ok: true; id: string } | { ok: false; error: string; notServed?: { code: string; name: string }; waitlisted?: boolean; removeToken?: string }> {
-  const v = validateOrder(b);
+/** The three separate confirmations, each with its own message (Jarne, 15 Dec: protected and allowed). */
+function confirmations(b: Record<string, unknown>): string | null {
+  if (!ticked(b.confirmAuthorised)) return "Please confirm that your firm is authorised to share these materials with us for this purpose (with your client's consent where required).";
+  if (!ticked(b.confirmMinimised)) return "Please confirm that you removed medical records and personal data we do not need (client names, ID numbers, dates of birth).";
+  if (!ticked(b.confirmTerms)) return "Please accept our Terms of Service and our Confidentiality & Data Processing Terms.";
+  return null;
+}
+
+/** The country gate: only countries the table serves (lib/crashCountries.ts). */
+function countryGate(code: string): Fail | null {
+  if (!code) return { ok: false, error: "Please choose the country of your firm." };
+  if (isServed(code)) return null;
+  const name = countryRule(code)?.name ?? "your country";
+  return { ok: false, error: `We don't serve firms in ${name} yet. We currently work with firms in ${servedSentence()}.`, notServed: { code, name } };
+}
+
+export function validateOrder(b: Record<string, unknown>, s: CrashSettings = crashSettings({})): OrderCheck {
+  if (str(b.website)) return { ok: false, error: "Please leave the last field empty." };          // honeypot
+  // Country first, on the server (never trust the form).
+  const country = str(b.country, 8).toUpperCase();
+  const gate = countryGate(country);
+  if (gate) return gate;
+  // No package field = the form from before packages: a single case.
+  const pkg = b.package == null || b.package === "" ? packageById(s, "single") : packageById(s, b.package);
+  if (!pkg) return { ok: false, error: "Please choose a package: a single case, a 3-case pack or a 5-case pack." };
+  const firmName = str(b.firmName, 200), email = str(b.email, 200).toLowerCase();
+  if (firmName.length < 2) return { ok: false, error: "Please enter your firm's name." };
+  if (!EMAIL.test(email)) return { ok: false, error: "Please enter a valid e-mail address." };
+  const c = readCases(b, pkg.cases);
+  if (!c.ok) return c;
+  const missing = confirmations(b);
+  if (missing) return { ok: false, error: missing };
+  return { ok: true, order: {
+    firmName, email, country, package: pkg.id, credits: pkg.cases, cases: c.cases, caseSummary: c.cases[0].summary, filesLink: c.cases[0].filesLink,
+    confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: TERMS_VERSION,
+  } };
+}
+
+/** Credits of an order: a case uses one unless it was cancelled; a pack's credits can be used until creditsExpireAt. */
+export function credits(o: { credits: number; creditsExpireAt: Date | null }, cases: { status: string }[], now = new Date()) {
+  const used = cases.filter((c) => c.status !== "cancelled").length;
+  const expired = !!o.creditsExpireAt && o.creditsExpireAt.getTime() <= now.getTime();
+  return { total: o.credits, used, left: expired ? 0 : Math.max(0, o.credits - used), expiresAt: o.creditsExpireAt, expired };
+}
+
+export const addCaseUrl = (token: string) => `${config.publicUrl.replace(/\/$/, "")}/crash-explainer/add/${encodeURIComponent(token)}`;
+const addMonths = (d: Date, n: number) => { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + n); return x; };
+async function formNotify(notify: (text: string) => Promise<void>, text: string) {
+  const since = new Date(Date.now() - 24 * 3600_000);
+  if ((await db.crashOrder.count({ where: { createdAt: { gte: since } } })) + (await db.crashCase.count({ where: { createdAt: { gte: since }, n: { gt: 1 } } })) <= 10) {
+    await notify(text).catch(() => undefined);
+  }
+}
+
+type OrderResult =
+  | { ok: true; id: string; package: PackageId; credits: number; casesSent: number; addUrl: string | null }
+  | { ok: false; error: string; notServed?: { code: string; name: string }; waitlisted?: boolean; removeToken?: string };
+
+/** Stores an order with its cases and tells Jarne once (an order is time-critical: 72 hours). At most 10 messages a day from the form. */
+export async function createOrder(b: Record<string, unknown>, notify: (text: string) => Promise<void>, now = new Date()): Promise<OrderResult> {
+  const s = await loadSettings();
+  const v = validateOrder(b, s);
   if (!v.ok) {
     if (!v.notServed) return v;
     const w = await joinWaitlist({ email: b.notifyEmail, consent: b.notifyConsent, country: v.notServed.code });
     return { ...v, waitlisted: w.ok, removeToken: w.ok ? w.token : undefined };
   }
-  const since = new Date(Date.now() - 24 * 3600_000);
+  const since = new Date(now.getTime() - 24 * 3600_000);
   if ((await db.crashOrder.count({ where: { createdAt: { gte: since } } })) >= 50) return { ok: false, error: "We cannot take more orders today. Please e-mail us instead." };
-  const { country, ...order } = v.order;
-  const o = await db.crashOrder.create({ data: { ...order, note: `Country: ${country}`, termsAcceptedAt: new Date() } });
-  if ((await db.crashOrder.count({ where: { createdAt: { gte: since } } })) <= 10) {
-    await notify(`🚗 Crash Explainer: nieuwe bestelling van ${v.order.firmName} (${v.order.email}). 72 uur loopt; zie het dashboard.`).catch(() => undefined);
-  }
-  return { ok: true, id: o.id };
+  const o = v.order;
+  const { randomBytes } = await import("node:crypto");
+  const addToken = o.credits > 1 ? randomBytes(24).toString("base64url") : null;
+  const created = await db.crashOrder.create({ data: {
+    firmName: o.firmName, email: o.email, caseSummary: o.caseSummary, filesLink: o.filesLink, note: `Country: ${o.country}`, country: o.country,
+    package: o.package, credits: o.credits, addToken, creditsExpireAt: addMonths(now, CREDIT_MONTHS),
+    confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: o.termsVersion, termsAcceptedAt: now,
+    cases: { create: o.cases.map((c, i) => ({ n: i + 1, summary: c.summary, filesLink: c.filesLink })) },
+  } });
+  const pkg = packageById(s, o.package)!;
+  await formNotify(notify, `🚗 Crash Explainer: nieuwe bestelling van ${o.firmName} (${o.email}), ${pkg.name}, ${o.cases.length} van ${o.credits} zaak/zaken nu. 72 uur per zaak na akkoord over de scope; zie het dashboard.`);
+  return { ok: true, id: created.id, package: o.package, credits: o.credits, casesSent: o.cases.length, addUrl: addToken ? addCaseUrl(addToken) : null };
+}
+
+/** The order behind an "add a case" link, with its credits; null for an unknown token. */
+export async function orderByToken(token: string, now = new Date()) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  const o = await db.crashOrder.findUnique({ where: { addToken: token }, include: { cases: { orderBy: { n: "asc" }, select: { n: true, status: true, createdAt: true } } } });
+  return o ? { order: o, credits: credits(o, o.cases, now) } : null;
+}
+
+/** Adds cases to a pack through its private link: same case rules, the three confirmations again, the country gate
+ *  again (a country can close), never more than the credits left, never after 6 months or on a cancelled order. */
+export async function addCases(token: string, b: Record<string, unknown>, notify: (text: string) => Promise<void>, now = new Date()): Promise<{ ok: true; added: number; left: number } | { ok: false; error: string; status?: number }> {
+  const found = await orderByToken(token, now);
+  if (!found) return { ok: false, error: "This link is not valid.", status: 404 };
+  const { order, credits: cr } = found;
+  if (str(b.website)) return { ok: false, error: "Please leave the last field empty." };
+  if (order.status === "cancelled") return { ok: false, error: "This order was cancelled; no cases can be added." };
+  if (cr.expired) return { ok: false, error: `The cases of this pack could be sent until ${order.creditsExpireAt?.toISOString().slice(0, 10)}. Please place a new order.` };
+  if (cr.left < 1) return { ok: false, error: "All cases of this pack have been sent." };
+  const gate = countryGate(String(order.country ?? "").toUpperCase());
+  if (gate) return { ok: false, error: gate.error };
+  const c = readCases(b, cr.left);
+  if (!c.ok) return c;
+  const missing = confirmations(b);
+  if (missing) return { ok: false, error: missing };
+  // Numbered after the highest case so far; a race on the same number fails on the unique index instead of overbooking.
+  const added = await db.$transaction(async (tx) => {
+    const fresh = await tx.crashCase.findMany({ where: { orderId: order.id }, select: { n: true, status: true } });
+    const left = credits(order, fresh, now).left;
+    if (c.cases.length > left) return -1;
+    let n = Math.max(0, ...fresh.map((x) => x.n));
+    for (const x of c.cases) await tx.crashCase.create({ data: { orderId: order.id, n: ++n, summary: x.summary, filesLink: x.filesLink } });
+    await tx.crashOrder.update({ where: { id: order.id }, data: { termsVersion: TERMS_VERSION, termsAcceptedAt: now } });
+    return c.cases.length;
+  });
+  if (added < 0) return { ok: false, error: "All cases of this pack have been sent." };
+  await formNotify(notify, `🚗 Crash Explainer: ${order.firmName} stuurde ${added} nieuwe zaak/zaken uit hun pakket. 72 uur na akkoord over de scope; zie het dashboard.`);
+  return { ok: true, added, left: cr.left - added };
 }
 
 // ------------------------------------------------------------------ waitlist ("notify me when you open in my country")
@@ -542,12 +703,34 @@ export async function leaveWaitlist(o: { token?: string; id?: string }): Promise
   return false;
 }
 
-/** Sets an order's status; delivered or cancelled starts the 30-day clock for its files (lib/crashFiles.ts). */
+/** Sets an order's status. Delivered or cancelled also closes its open cases, which starts their 30-day file clock
+ *  (lib/crashFiles.ts); accepted on a single order accepts its case. */
 export async function setOrderStatus(id: string, status: string, now = new Date()): Promise<boolean> {
   const closing = status === "delivered" || status === "cancelled";
   const r = await db.crashOrder.updateMany({ where: { id }, data: { status, closedAt: closing ? now : null } });
-  return r.count > 0;
+  if (!r.count) return false;
+  const order = await db.crashOrder.findUniqueOrThrow({ where: { id }, select: { credits: true } });
+  const open = await db.crashCase.findMany({ where: { orderId: id, closedAt: null }, select: { id: true } });
+  if (closing || (status === "accepted" && order.credits === 1)) for (const c of open) await setCaseStatus(c.id, status, now);
+  return true;
 }
+
+export const CASE_STATUSES = ["new", "accepted", "delivered", "cancelled"] as const;
+/** One case: accepted = scope approved (its 72 hours start), delivered/cancelled close it (files purged 30 days on). */
+export async function setCaseStatus(id: string, status: string, now = new Date()): Promise<boolean> {
+  if (!(CASE_STATUSES as readonly string[]).includes(status)) return false;
+  const c = await db.crashCase.findUnique({ where: { id } });
+  if (!c) return false;
+  const closing = status === "delivered" || status === "cancelled";
+  await db.crashCase.update({ where: { id }, data: {
+    status,
+    acceptedAt: status === "new" ? null : status === "accepted" ? now : c.acceptedAt,
+    deliveredAt: status === "delivered" ? now : null,
+    closedAt: closing ? (c.closedAt ?? now) : null,
+  } });
+  return true;
+}
+export const caseDueAt = (c: { acceptedAt: Date | null }) => (c.acceptedAt ? new Date(c.acceptedAt.getTime() + DELIVERY_HOURS * 3600_000) : null);
 
 // ------------------------------------------------------------------ the offer page
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -565,14 +748,47 @@ export function countryOptions(): string {
 }
 
 /** Fills the offer page. `assets` is the versioned base of the site v2 files (lib/crashSite.ts), for {{ASSETS}}. */
-export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string } = {}): string {
+/** The three pricing cards (Jarne, 15 Dec), from the settings. "Order now" goes to the package's payment link when
+ *  set, otherwise to the form with that package chosen (?package= works without the page's script). */
+export function packageCards(s: CrashSettings): string {
+  const single = s.packages[0];
+  return s.packages.map((p) => {
+    const per = Math.round(p.priceUsdCents / p.cases);
+    const save = single.priceUsdCents * p.cases - p.priceUsdCents;
+    const pay = paymentLinkOf(s, p.id);
+    const href = pay || `?package=${p.id}#order`;
+    const points = p.cases === 1
+      ? ["One animation of one crash", `Delivered within ${DELIVERY_HOURS} hours of your scope approval`, "One round of fact corrections"]
+      : [`${p.cases} animations, one per crash`, `Send the cases together or one by one within ${CREDIT_MONTHS} months`, `Each case delivered within ${DELIVERY_HOURS} hours of its scope approval`, "One round of fact corrections per case"];
+    return `<article class="pack" data-package="${p.id}">
+        <h3 class="pack-name">${esc(p.name)}</h3>
+        <p class="pack-price">${esc(usd(p.priceUsdCents))}</p>
+        <p class="pack-per">${p.cases === 1 ? "for one animation" : `${esc(usd(per))} per case`}</p>
+        ${save > 0 ? `<p class="pack-save">${esc(usd(save))} less than ${p.cases} single cases</p>` : ""}
+        <ul>${points.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+        <a class="btn${p.cases === 1 ? " btn-line" : ""}" href="${esc(href)}" data-pick="${p.id}"${pay ? "" : ` data-form="1"`}>Order now</a>
+      </article>`;
+  }).join("\n      ");
+}
+
+/** The form's package choice; `chosen` comes from ?package= (unknown = the single case). */
+export function packageOptions(s: CrashSettings, chosen?: unknown): string {
+  const pick = packageById(s, chosen)?.id ?? "single";
+  return s.packages.map((p) => `<label class="pick"><input type="radio" name="package" value="${p.id}" data-cases="${p.cases}"${p.id === pick ? " checked" : ""}> <span><strong>${esc(p.name)}</strong> ${esc(usd(p.priceUsdCents))}</span></label>`).join("");
+}
+
+export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string; package?: unknown } = {}): string {
   const demos = s.demos.length
     ? s.demos.map((d) => `<figure class="demo"><video controls preload="metadata" playsinline src="${esc(d.url)}"></video><figcaption>${esc(d.title)}</figcaption></figure>`).join("\n")
     : `<p class="muted">Demo videos are being uploaded.</p>`;
   return template
-    .replaceAll("{{PRICE}}", `$${PRICE_USD_CENTS / 100}`)
+    .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
+    .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
+    .replaceAll("{{PACKAGES}}", packageCards(s))
+    .replaceAll("{{PACKAGE_OPTIONS}}", packageOptions(s, o.package))
+    .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
     .replaceAll("{{DEMOS}}", demos)
-    .replaceAll("{{PAY}}", s.paymentLink ? esc(s.paymentLink) : "#order")
+    .replaceAll("{{PAY}}", s.paymentLinkSingle ? esc(s.paymentLinkSingle) : "#order")
     .replaceAll("{{SERVED}}", esc(servedSentence()))
     .replaceAll("{{COUNTRY_OPTIONS}}", countryOptions())
     .replaceAll("{{WAITLIST_CONSENT}}", esc(WAITLIST_CONSENT))
@@ -587,6 +803,25 @@ export function renderLegalPage(template: string, s: CrashSettings): string {
     .replaceAll("{{VERSION}}", esc(TERMS_VERSION));
 }
 
+// ------------------------------------------------------------------ Jarne's to-do (also on "Mijn to-do")
+export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string }
+
+/** What only Jarne can do for Crash Explainer, derived from the real state: an item disappears once it is done. */
+export async function jarneTodo(): Promise<TodoItem[]> {
+  const s = await loadSettings();
+  const [mailboxes, inReview] = await Promise.all([db.crashMailbox.count(), db.crashEmail.count({ where: { status: "in_review" } })]);
+  const at = { section: "crash", doc: "crash-steps" };
+  const items: (TodoItem | false)[] = [
+    !s.postalAddress && { id: "crash-address", title: "Postadres voor de voet van elke mail (CAN-SPAM) invullen", detail: "Dashboard, Crash Explainer, Instellingen.", ...at },
+    !mailboxes && { id: "crash-mailboxes", title: "2 verzenddomeinen + 3 mailboxen kopen en instellen (zie STEPS-JARNE.md), dan hier toevoegen", ...at },
+    ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: "Zonder link gaat de knop van die kaart naar het bestelformulier (STEPS-JARNE.md stap 4).", ...at }),
+    inReview > 0 && { id: "crash-review", title: `De eerste e-mails nakijken op Telegram of bij Beslissingen (${inReview} wachten)`, ...at },
+    !s.demos.length && { id: "crash-demos", title: "Demo's uploaden naar de videoserver (zie het rapport)", ...at },
+    !filesKeyStatus().ok && { id: "crash-files-key", title: "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)", ...at },
+  ];
+  return items.filter((x): x is TodoItem => !!x);
+}
+
 // ------------------------------------------------------------------ the dashboard
 export async function crashView() {
   await syncRejected();
@@ -594,24 +829,26 @@ export async function crashView() {
   const [byStatus, drafts, orders, suppressed] = await Promise.all([
     db.crashLead.groupBy({ by: ["status"], _count: { _all: true } }),
     db.crashEmail.findMany({ where: { status: { in: ["draft", "in_review", "approved", "rejected"] } }, include: { lead: { select: { firmName: true, email: true, sourceUrl: true, country: true } } }, orderBy: { createdAt: "asc" }, take: 30 }),
-    db.crashOrder.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
+    db.crashOrder.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { cases: { orderBy: { n: "asc" } } } }),
     db.crashSuppression.count(),
   ]);
   const leads = Object.fromEntries(byStatus.map((r) => [r.status, r._count._all]));
   const gate = canSend(s, config.dryRun);
   const filesKey = filesKeyStatus();
+  const now = new Date();
   const withFiles = await Promise.all(orders.map(async (o) => ({
     ...o,
-    files: { status: o.filesStatus, names: await listOrderFiles(o.id), storedAt: o.filesStoredAt, purgedAt: o.filesPurgedAt, purgeDueAt: o.filesStatus === "purged" ? null : purgeDueAt(o.closedAt) },
+    addToken: undefined,
+    addUrl: o.addToken ? addCaseUrl(o.addToken) : null,
+    packageName: packageById(s, o.package)?.name ?? o.package,
+    creditsInfo: credits(o, o.cases, now),
+    cases: await Promise.all(o.cases.map(async (c) => ({
+      ...c,
+      dueAt: c.closedAt ? null : caseDueAt(c),
+      files: { status: c.filesStatus, names: await listCaseFiles(c.id), storedAt: c.filesStoredAt, purgedAt: c.filesPurgedAt, purgeDueAt: c.filesStatus === "purged" ? null : purgeDueAt(c.closedAt) },
+    }))),
   })));
-  const todo = [
-    !s.postalAddress && "Postadres voor de voet van elke mail (CAN-SPAM) invullen",
-    !(await db.crashMailbox.count()) && "2 verzenddomeinen + 3 mailboxen kopen en instellen (zie STEPS-JARNE.md), dan hier toevoegen",
-    !s.paymentLink && "Stripe-betaallink van $390 maken en hier plakken",
-    drafts.some((d) => d.status === "in_review") && "De eerste e-mails nakijken op Telegram of bij Beslissingen",
-    !s.demos.length && "Demo's uploaden naar de videoserver (zie het rapport)",
-    !filesKey.ok && "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)",
-  ].filter(Boolean) as string[];
+  const todo = (await jarneTodo()).map((t) => t.title);
   return {
     settings: { ...s, canSend: gate },
     pageUrl: `${config.publicUrl.replace(/\/$/, "")}/crash-explainer`,

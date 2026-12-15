@@ -154,3 +154,39 @@ export function zipPath(root: string, file: string): string | null {
 export function resetApifyCache() {
   cache = null;
 }
+
+// ------------------------------------------------------------------ Jarne's to-do (also on "Mijn to-do")
+export const BUSINESS_ID = "apify-store";
+/** The Brain's copy of the weekly map index URL (the same r2.dev URL as INDEX_BASE_URL on the Actor, STEPS-INDEX.md stap 7). */
+export const INDEX_ENV = "OSM_INDEX_BASE_URL";
+const ROUTE_ACTOR = "route-corridor-places";
+export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string }
+
+/**
+ * What only Jarne can do for the Datawinkel, derived from the real state: each Actor not live on Apify yet (account,
+ * upload, payout, publish: STEPS-JARNE.md 1-5), no APIFY_TOKEN on the Brain (step 6) or one Apify refuses, and the route
+ * Actor waiting for the weekly OpenStreetMap index (STEPS-INDEX.md) while OSM_INDEX_BASE_URL is not set.
+ */
+export async function jarneTodo(
+  root = path.resolve("."),
+  o: { token?: string; indexUrl?: string; fetchFn?: typeof fetch; now?: number } = {},
+): Promise<TodoItem[]> {
+  const token = "token" in o ? o.token : process.env.APIFY_TOKEN;
+  const indexUrl = "indexUrl" in o ? o.indexUrl : process.env[INDEX_ENV];
+  const v = await apifyStoreOverview(root, { token, fetchFn: o.fetchFn, now: o.now });
+  const at = { section: "apify", doc: "apify-steps" };
+  const items: TodoItem[] = [];
+  const waiting = v.actors.filter((a) => a.status !== "live" && a.status !== "paused");
+  if (waiting.length && !v.actors.some((a) => a.live)) {
+    items.push({ id: "apify-account", title: "Apify-account maken, de Actors opladen en een testrun doen (stappen 1-3)", detail: "Gratis plan; samen ongeveer 20 minuten.", link: "https://console.apify.com/sign-up", ...at });
+  }
+  for (const a of waiting) {
+    items.push({ id: `apify-publish-${a.slug}`, title: `${a.title} publiceren in de Apify Store, met prijs (stappen 4-5)`, detail: a.priceUsdPer1000 != null ? `$${a.priceUsdPer1000} per 1.000 (${a.unit}).` : undefined, ...at });
+  }
+  if (!token) items.push({ id: "apify-token", title: "APIFY_TOKEN (alleen lezen) op Railway zetten (stap 6)", detail: "Dan ziet de Brain zelf welke Actor live staat en hoeveel gebruikers hij heeft.", ...at });
+  else if (v.api.error) items.push({ id: "apify-token", title: `De Apify-sleutel werkt niet: ${v.api.error} (stap 6 opnieuw)`, ...at });
+  if (v.actors.some((a) => a.slug === ROUTE_ACTOR) && !(indexUrl ?? "").trim()) {
+    items.push({ id: "apify-osm-index", title: "Places Along a Route wacht op de eigen kaartindex (STEPS-INDEX.md, stappen 0-7)", detail: `GitHub-repo, Cloudflare R2-bucket en de eerste bouw; zet daarna dezelfde r2.dev-URL ook als ${INDEX_ENV} op Railway, dan verdwijnt deze regel.`, section: "apify", doc: "apify-index" });
+  }
+  return items;
+}

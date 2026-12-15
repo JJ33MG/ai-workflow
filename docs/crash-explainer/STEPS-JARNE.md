@@ -126,16 +126,38 @@ Dashboard → Crash Explainer → blok **Verzenden en opwarmen** → **Mailbox t
 `CRASH_MB1_USER` / `CRASH_MB1_PASS` enz. Laat **Eerste opwarmdag** leeg tot stap 3b.9 PASS gaf; vul dan de eerstvolgende
 werkdag in (JJJJ-MM-DD). De kolom "Variabelen" moet ✅ tonen.
 
-## Stap 4. Stripe-betaallink van $390
+## Stap 4. Drie Stripe-betaallinks: 1 zaak $390, pakket van 3 $990, pakket van 5 $1.450
+
+Sinds 15 dec verkoopt de pagina drie pakketten (jouw idee: een advocaat met meerdere zaken krijgt een lagere prijs per
+zaak). Elk pakket heeft een eigen betaallink; een kaart zonder link stuurt de klant naar het bestelformulier met dat
+pakket gekozen, dus je kunt ze één voor één toevoegen.
+
+| Pakket | Prijs | Per zaak | Instelling op het dashboard |
+|---|---|---|---|
+| Single case | $390 | $390 | Pakket: Single case → Stripe-betaallink |
+| 3-case pack | $990 | $330 | Pakket: 3-case pack → Stripe-betaallink |
+| 5-case pack | $1,450 | $290 | Pakket: 5-case pack → Stripe-betaallink |
+
+Namen, aantallen en prijzen pas je aan in dezelfde blokken (dashboard → Crash Explainer → Instellingen); de pagina en
+het formulier volgen vanzelf. Verander je een prijs, maak dan ook een nieuwe betaallink met die prijs.
 
 1. Beslis of dit via je gewone Stripe-account gaat. Let op: RoamGem gebruikt Stripe **Managed Payments** (Stripe is daar
    de verkoper); dat is bedoeld voor software en digitale producten, niet voor een dienst op maat aan advocaten.
    Waarschijnlijk is een gewone betaallink op je eigen (geverifieerde) account nodig. Ik zoek de juiste weg uit als je
    dit kiest.
-2. Maak dan een betaallink: https://dashboard.stripe.com/payment-links/create, product "Illustrative crash animation",
-   prijs **$390 USD**, eenmalig.
-3. Plak de link (begint met `https://buy.stripe.com/`) in dashboard → Crash Explainer → Instellingen → Stripe-betaallink.
-   De knop "Order now" op de aanbodpagina gaat dan naar betalen; tot dan gaat hij naar het bestelformulier.
+2. Maak drie betaallinks op https://dashboard.stripe.com/payment-links/create, elk eenmalig (geen abonnement), in **USD**:
+   - product "Illustrative crash animation (1 case)", prijs **$390**;
+   - product "Illustrative crash animations, 3-case pack", prijs **$990**;
+   - product "Illustrative crash animations, 5-case pack", prijs **$1,450**.
+3. Plak elke link (begint met `https://buy.stripe.com/`) in dashboard → Crash Explainer → **Instellingen**, in het blok
+   van dat pakket bij **Stripe-betaallink** → **Bewaren**. De knop "Order now" van die kaart gaat dan naar betalen.
+   (De oude instelling "Stripe-betaallink ($390)" is nu die van Single case; een link die er al stond, blijft staan.)
+4. Een pakket gebruikt "credits": de klant stuurt 1 of meer zaken mee met de bestelling en de rest binnen 6 maanden via
+   een privélink. Die link staat op de bevestigingspagina van de klant en bij de bestelling op het dashboard (**Link om
+   zaken toe te voegen**): zet hem in je antwoordmail. Elke zaak heeft zijn eigen 72 uur, vanaf het moment dat jij bij
+   die zaak op **Aanvaard** klikt (de klant keurde de scope goed).
+5. Controle: dashboard → **Mijn to-do** → Crash Explainer: de regel "Stripe-betaallink voor …" van elk pakket verdwijnt
+   zodra de link bewaard is.
 Kost: alleen Stripe's normale kost per betaling (https://stripe.com/pricing).
 
 ## Stap 5. De eerste 10 e-mails nakijken (je zei: "eerst de eerste paar zelf bekijken")

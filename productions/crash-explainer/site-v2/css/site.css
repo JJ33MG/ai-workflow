@@ -189,6 +189,18 @@ html.immersive .panel.show-facts .facts-used { display: block; }
 @media (min-width: 960px) { .price { grid-template-columns: 0.8fr 1.2fr; align-items: start; } }
 .big { font: 600 clamp(64px, 9vw, 112px)/0.95 var(--serif); letter-spacing: -0.03em; margin: 18px 0 18px; font-variant-numeric: lining-nums; }
 .price-main .muted { max-width: 26em; margin-bottom: 26px; }
+/* pricing: three sheets on the survey paper, same ink rule as the other lists; the number is the loud thing */
+.packs { display: grid; gap: 20px; }
+@media (min-width: 860px) { .packs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
+.pack { background: #fff; border-top: 3px solid var(--ink); padding: 24px 24px 26px; display: flex; flex-direction: column; box-shadow: 0 0 0 1px var(--rule); border-radius: 0 0 6px 6px; }
+.pack[data-package="pack5"] { border-top-color: var(--navy); }
+.pack-name { font-size: 18px; margin: 0; }
+.pack-price { font: 600 clamp(48px, 5.4vw, 64px)/1 var(--serif); letter-spacing: -0.03em; margin: 14px 0 6px; font-variant-numeric: lining-nums; }
+.pack-per { color: var(--ink-2); font-weight: 600; }
+.pack-save { color: var(--amber-ink); font-size: 15px; margin-top: 2px; }
+.pack ul { margin: 18px 0 24px; padding-left: 20px; display: grid; align-content: start; gap: 6px; color: var(--ink-2); font-size: 16px; flex: 1; }
+.pack .btn { width: 100%; }
+.price-lists { margin-top: 64px; }
 .lists { display: grid; gap: 36px; }
 @media (min-width: 700px) { .lists { grid-template-columns: 1fr 1fr; } }
 .list-block ul { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; }
@@ -217,6 +229,19 @@ html.immersive .panel.show-facts .facts-used { display: block; }
 .check input { margin-top: 5px; width: 18px; height: 18px; flex: none; accent-color: var(--navy); }
 .order select { font: inherit; font-weight: 400; padding: 12px; border: 1px solid #aab4bd; border-radius: 5px; width: 100%; background: #fff; color: var(--ink); }
 .order-fields { display: grid; gap: 18px; }
+.pkg-pick .picks { display: grid; gap: 8px; }
+@media (min-width: 640px) { .pkg-pick .picks { grid-template-columns: repeat(3, 1fr); } }
+.pick { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px !important; padding: 12px 14px; background: #fff; border: 1px solid #aab4bd; border-radius: 5px; cursor: pointer; font-weight: 400 !important; }
+.pick input { width: 18px; height: 18px; flex: none; accent-color: var(--navy); margin: 0; }
+.pick span { display: grid; line-height: 1.3; }
+.pick:has(input:checked) { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.cases { display: grid; gap: 18px; counter-reset: c; }
+.case { display: grid; gap: 14px; padding-top: 16px; border-top: 2px solid var(--ink); }
+.case-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+.case-title { font: 600 20px/1.2 var(--serif); }
+.case-remove { font: inherit; font-size: 14px; background: none; border: 0; color: var(--navy); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; padding: 6px 0; }
+.cases-more { display: grid; gap: 8px; justify-items: start; }
+.cases-more[hidden], [data-later][hidden] { display: none; }
 .not-served { border-left: 4px solid var(--amber); background: #f7efdc; padding: 14px 16px; border-radius: 0 6px 6px 0; color: #4a3a17; display: grid; gap: 10px; }
 .not-served .check { color: #4a3a17; }
 .not-served[hidden], [data-order-only][hidden] { display: none; }

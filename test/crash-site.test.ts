@@ -18,8 +18,8 @@ describe("the v2 offer page template", () => {
   it("fills every placeholder: price, payment link, address, demos, served countries, the select and waitlist, assets", async () => {
     const html = renderOfferPage(await readFile("src/crashExplainer/offer.html", "utf8"), settings, { assets: "/crash-explainer/assets/abc123" });
     expect(html).not.toMatch(/\{\{/);
-    expect(html).toContain("<p class=\"big\">$390</p>");
-    expect(html).toContain('href="https://buy.stripe.com/test_abc"');
+    expect(html).toContain('<p class="pack-price">$390</p>');
+    expect(html).toContain('href="https://buy.stripe.com/test_abc" data-pick="single">Order now</a>');   // the old single link
     expect(html).toContain("1 Main St, Austin, TX 78701");
     expect(html).not.toContain("Business address to follow");
     expect(html).toContain('src="https://videos.example.test/left.mp4"');
@@ -41,7 +41,7 @@ describe("the v2 offer page template", () => {
   });
   it("without a payment link the Order now button goes to the form", async () => {
     const html = renderOfferPage(await readFile("src/crashExplainer/offer.html", "utf8"), crashSettings({}), { assets: "/a/1" });
-    expect(html).toContain('<a class="btn" href="#order">Order now</a>');
+    for (const id of ["single", "pack3", "pack5"]) expect(html).toContain(`href="?package=${id}#order" data-pick="${id}" data-form="1">Order now</a>`);
     expect(html).toContain("Demo videos are being uploaded.");
   });
   it("the CSP allows exactly the two inline scripts (experience picker, import map) by hash", async () => {
