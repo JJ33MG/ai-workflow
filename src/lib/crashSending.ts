@@ -306,6 +306,26 @@ export async function deliver(t: Transport, msg: OutgoingMessage, dryRun: boolea
 
 export interface TickResult { sent: number; reasons: string[]; skipped: Record<string, number> }
 
+// ------------------------------------------------------------------ inbox freshness
+/** When the inboxes (bounces, complaints, opt-out replies) were last really read; the auto-pause is blind without it. */
+export const INBOX_READ_KEY = "crash.inboxReadAt";
+export const INBOX_STALE_MS = 3 * 60 * 60_000;
+export async function markInboxRead(at = new Date()): Promise<void> {
+  await setSetting(INBOX_READ_KEY, at.toISOString());
+}
+export async function inboxReadAt(): Promise<Date | null> {
+  const v = await getSetting<string>(INBOX_READ_KEY);
+  return v ? new Date(v) : null;
+}
+/** A reason not to send: mail went out more than 3 hours ago and nobody read the bounces and complaints since. */
+export async function inboxStale(now: Date): Promise<string | null> {
+  const old = await db.crashSendEvent.findFirst({ where: { kind: "sent", at: { gte: new Date(now.getTime() - 7 * DAY), lte: new Date(now.getTime() - INBOX_STALE_MS) } }, select: { id: true } });
+  if (!old) return null;
+  const read = await inboxReadAt();
+  if (read && now.getTime() - read.getTime() <= INBOX_STALE_MS) return null;
+  return `inbox niet gelezen sinds ${read ? read.toISOString().slice(0, 16).replace("T", " ") + " UTC" : "de eerste verzending"}: eerst bounces en afmeldingen verwerken`;
+}
+
 /**
  * One pass of the sender (scheduled every 5 minutes): at most one e-mail per mailbox whose gap has passed and whose
  * warm-up cap for today is not reached, to an approved lead whose country allows it and whose local time is a weekday
@@ -321,6 +341,8 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
   await applyHealth({ now, notify: o.notify });
   gate = await sendGate(dryRun);
   if (!gate.ok) return { sent: 0, reasons: gate.reasons, skipped };
+  const stale = await inboxStale(now);
+  if (stale) return { sent: 0, reasons: [stale], skipped };
 
   const c = await loadSendingConfig();
   const dayStart = new Date(utcDay(now));
@@ -345,22 +367,30 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     });
     if (!pick) { skip("niemand in werkuren"); continue; }
     used.add(pick.id);
-    const claimed = await db.crashEmail.updateMany({ where: { id: pick.id, status: "approved" }, data: { status: "sending", mailbox: m.address } });
-    if (!claimed.count) continue;
+    // The opt-out token is saved with the claim, so the link in a mail that left always works.
     const token = pick.unsubToken ?? randomBytes(18).toString("base64url");
+    const claimed = await db.crashEmail.updateMany({ where: { id: pick.id, status: "approved" }, data: { status: "sending", mailbox: m.address, unsubToken: token } });
+    if (!claimed.count) continue;
     const msg = buildMessage({ mailbox: m, to: pick.lead.email, subject: pick.subject, body: pick.body, token, emailId: pick.id, base: o.base });
+    let r: { messageId?: string | null };
     try {
-      const r = await deliver(await makeTransport(m), msg, dryRun);
-      await db.crashEmail.update({ where: { id: pick.id }, data: { status: "sent", sentAt: now, messageId: r.messageId ?? null, unsubToken: token } });
-      await db.crashLead.update({ where: { id: pick.leadId }, data: { status: "sent" } });
-      await db.crashSendEvent.create({ data: { mailbox: m.address, domain: m.domain, emailId: pick.id, recipient: pick.lead.email, kind: "sent", at: now } });
-      await db.crashMailbox.update({ where: { address: m.address }, data: { nextSendAt: new Date(now.getTime() + nextGapMs(c, o.rand)) } });
-      sent++;
+      r = await deliver(await makeTransport(m), msg, dryRun);
     } catch (err) {
+      // Nothing left: back in the queue.
       await db.crashEmail.update({ where: { id: pick.id }, data: { status: "approved", mailbox: null } });
       await db.crashSendEvent.create({ data: { mailbox: m.address, domain: m.domain, emailId: pick.id, recipient: pick.lead.email, kind: "error", detail: String((err as Error).message).slice(0, 300), at: now } });
       skip("fout bij verzenden");
+      continue;
     }
+    // The mail left. From here nothing may put it back in the queue: each record is written on its own.
+    sent++;
+    const record = async (what: string, fn: () => Promise<unknown>) => {
+      try { await fn(); } catch (err) { skip(`verstuurd, ${what} niet opgeslagen: ${String((err as Error).message).slice(0, 80)}`); }
+    };
+    await record("status", () => db.crashEmail.update({ where: { id: pick.id }, data: { status: "sent", sentAt: now, messageId: r.messageId ?? null } }));
+    await record("telling", () => db.crashSendEvent.create({ data: { mailbox: m.address, domain: m.domain, emailId: pick.id, recipient: pick.lead.email, kind: "sent", at: now } }));
+    await record("lead", () => db.crashLead.update({ where: { id: pick.leadId }, data: { status: "sent" } }));
+    await record("pauze tot de volgende", async () => db.crashMailbox.update({ where: { address: m.address }, data: { nextSendAt: new Date(now.getTime() + nextGapMs(c, o.rand)) } }));
   }
   if (Object.keys(skipped).includes("fout bij verzenden")) await applyHealth({ now, notify: o.notify });
   return { sent, reasons: [], skipped };

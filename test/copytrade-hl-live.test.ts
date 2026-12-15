@@ -15,7 +15,7 @@ describe.skipIf(!url)("Hyperliquid live", async () => {
     open: async (coin: string, side: string, usd: number) => { calls.push(`open ${side} ${coin} ${usd.toFixed(2)}`); return { size: "0.001", avgPx: 100, oid: "1" }; },
     close: async (coin: string, side: string, size: string) => { if (fail) throw new Error("netwerk"); calls.push(`close ${side} ${coin} ${size}`); return { avgPx: 90, oid: "2" }; },
   };
-  const deps = { eur: async () => 0.9, on: async () => true };
+  const deps = { eur: async () => 0.9, on: async () => true, dryRun: false };
   const paper = (id: string) => ({ id, handle: "hl 0xab", token: "BTC", side: "short" });
 
   beforeEach(async () => {
@@ -23,6 +23,12 @@ describe.skipIf(!url)("Hyperliquid live", async () => {
     fail = false;
     await db.copyHlTrade.deleteMany();
     await db.setting.deleteMany({ where: { key: "copytrade.hlDay" } });
+  });
+
+  it("never opens while DRY_RUN is on, even with live switched on (15 Dec review)", async () => {
+    expect(await hlLiveOpen(paper("d1"), exec, { ...deps, dryRun: true })).toBe("DRY_RUN");
+    expect(await hlLiveOpen(paper("d2"), exec, { eur: deps.eur, on: deps.on })).toBe("DRY_RUN");
+    expect(calls).toEqual([]);
   });
 
   it("opens with the stake from the account in euro, 1x, and closes when the paper trade closes", async () => {

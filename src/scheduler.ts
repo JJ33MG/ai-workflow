@@ -52,6 +52,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "8 3 * * 2,5", agentId: "crash-explainer", type: "learn_propose", label: "Dinsdag en vrijdag om 03:08: hoogstens één Crash Explainer-test voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
   { cron: "13 3 * * 0", agentId: "crash-explainer", type: "learn_retro", label: "Elke zondag om 03:13: retro van Crash Explainer (lessen uit de papierstudie)", staleAfterMin: 8 * 24 * 60 },
   // Crash Explainer outreach (Jarne, 15 Dec): the warm-up pacer; sends nothing while DRY_RUN or the gate is closed.
+  // 15 Dec review: the auto-pause on bounces and complaints is blind unless the inboxes are read by themselves.
+  { cron: "7-59/20 * * * *", agentId: "crash-explainer", type: "process_inbox", label: "Elke 20 minuten: bounces, klachten en antwoorden van de Crash Explainer-mailboxen lezen", staleAfterMin: 90 },
   { cron: "1-59/5 * * * *", agentId: "crash-explainer", type: "send_tick", label: "Elke 5 minuten: Crash Explainer-mails volgens de opwarmcurve (werkdagen, werkuren van de ontvanger)", staleAfterMin: 30 },
   // Every agent learns (Jarne, 15 Dec): the RoamGem growth strategist on the shared learning loop; proposes, never spends or posts.
   { cron: "23 5 * * *", agentId: "roamgem-growth", type: "growth_daily", label: "Elke dag om 05:23: RoamGem-KPI's, tests bijwerken, onderzoek met bronnen, strategie bijwerken", staleAfterMin: 26 * 60 },

@@ -21,7 +21,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await db.crashSendEvent.deleteMany(); await db.crashMailbox.deleteMany(); await db.crashWaitlist.deleteMany();
     await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
     await db.approval.deleteMany({ where: { kind: ce.REVIEW_KIND } });
-    await db.setting.deleteMany({ where: { key: { in: [ce.SETTINGS_KEY, cs.SENDING_KEY] } } });
+    await db.setting.deleteMany({ where: { key: { in: [ce.SETTINGS_KEY, cs.SENDING_KEY, cs.INBOX_READ_KEY] } } });
   };
   beforeEach(wipe);
   afterAll(async () => { await wipe(); await db.$disconnect(); });
@@ -95,6 +95,53 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect(new Set(sent.map((m) => m.to)).size).toBe(20);
     expect(await db.crashSendEvent.count({ where: { kind: "sent" } })).toBe(20);
     expect(await db.crashEmail.count({ where: { status: "sent", unsubToken: { not: null } } })).toBe(20);
+  });
+
+  // 15 Dec review: a failure in the bookkeeping after SMTP accepted the mail must never send it a second time.
+  it("does not send the same e-mail again when the bookkeeping fails after delivery, and its opt-out link still works", async () => {
+    await ready({ boxes: 1 }); const mail = await approvedLead("intake@a-law.test");
+    const boom = () => { throw new Error("database blip"); };
+    await cs.sendTick({ now: WED, dryRun: false, transport, notify, rand: boom });
+    expect(sent).toHaveLength(1);
+    const row = await db.crashEmail.findUniqueOrThrow({ where: { id: mail.id } });
+    expect(row.status).toBe("sent");
+    expect(sent[0].text).toContain(row.unsubToken!);
+    await cs.sendTick({ now: new Date(WED.getTime() + 3600_000), dryRun: false, transport, notify });
+    expect(sent).toHaveLength(1);
+    expect(await db.crashSendEvent.count({ where: { kind: "sent" } })).toBe(1); // still counts toward the warm-up cap
+  });
+
+  it("an SMTP failure puts the e-mail back in the queue", async () => {
+    await ready({ boxes: 1 }); const mail = await approvedLead("intake@a-law.test");
+    const broken = async () => ({ sendMail: async () => { throw new Error("smtp down"); } });
+    const r = await cs.sendTick({ now: WED, dryRun: false, transport: broken, notify });
+    expect(r.sent).toBe(0);
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: mail.id } })).status).toBe("approved");
+  });
+
+  // 15 Dec review: the auto-pause only works if bounces and complaints are actually read.
+  it("stops sending when mail went out more than 3 hours ago and the inbox was not read since", async () => {
+    await ready({ boxes: 1 }); await approvedLead("intake@a-law.test"); await approvedLead("info@b-law.test");
+    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).sent).toBe(1);
+    const later = new Date(WED.getTime() + 4 * 3600_000);
+    const blocked = await cs.sendTick({ now: later, dryRun: false, transport, notify });
+    expect(blocked.sent).toBe(0);
+    expect(blocked.reasons.join(" ")).toMatch(/inbox/i);
+    await cs.markInboxRead(new Date(later.getTime() - 20 * 60_000));
+    expect((await cs.sendTick({ now: later, dryRun: false, transport, notify })).sent).toBe(1);
+  });
+
+  it("reading the inboxes records when it happened, only if a mailbox was really read", async () => {
+    await ready({ boxes: 1 });
+    await ci.processInboxes({ reader: { read: async () => [] }, now: WED });
+    expect(await cs.inboxReadAt()).toBeNull(); // no IMAP variables: nothing was read
+    const box = await db.crashMailbox.findFirstOrThrow();
+    await db.crashMailbox.update({ where: { address: box.address }, data: { imapHostEnv: "T_IMAP_HOST", imapUserEnv: "T_IMAP_USER", imapPassEnv: "T_IMAP_PASS" } });
+    Object.assign(process.env, { T_IMAP_HOST: "h", T_IMAP_USER: "u", T_IMAP_PASS: "p" });
+    await ci.processInboxes({ reader: { read: async () => { throw new Error("login failed"); } }, now: WED });
+    expect(await cs.inboxReadAt()).toBeNull();
+    await ci.processInboxes({ reader: { read: async () => [] }, now: WED });
+    expect((await cs.inboxReadAt())?.toISOString()).toBe(WED.toISOString());
   });
 
   it("never at weekends, never outside the recipient's hours, never to a blocked country or a suppressed address", async () => {

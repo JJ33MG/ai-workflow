@@ -19,7 +19,7 @@ describe.skipIf(!url)("crash explainer pay first (DB)", async () => {
   beforeAll(async () => {
     const app = express();
     app.use(express.json());
-    crashExplainerRoutes(app, (_q, _s, next) => next());
+    crashExplainerRoutes(app, (_q, _s, next) => next(), { ordersPerHour: 1000, addsPerHour: 1000 });
     const s = app.listen(0);
     server = s;
     base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;

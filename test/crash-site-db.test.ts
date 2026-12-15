@@ -26,7 +26,7 @@ describe.skipIf(!url)("crash explainer site v2 routes (DB)", async () => {
       demos: [{ title: "Left-turn failure to yield", url: "https://video.example.test/left.mp4" }],
     });
     const app = express();
-    crashExplainerRoutes(app, (_q, _s, next) => next());
+    crashExplainerRoutes(app, (_q, _s, next) => next(), { ordersPerHour: 1000, addsPerHour: 1000 });
     const s = app.listen(0);
     server = s;
     base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;

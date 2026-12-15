@@ -73,22 +73,26 @@ import { learnerReport } from "./agents/learnerView.js";
 import { learnerSim } from "./agents/learnerSim.js";
 import { swingReport } from "./agents/swingView.js";
 import { loadGrokSettings, saveGrokSettings, scheduleText } from "./integrations/grokX.js";
+import { jsonBodies } from "./lib/rateLimit.js";
 import { paperView } from "./agents/paperPortfolio.js";
 import { parseSimParams } from "./lib/learnerSim.js";
 
 const app = express();
-// Large enough for a screenshot or a PDF sent to an agent in chat.
-app.use(express.json({ limit: "30mb" }));
-
-function requireAdmin(req: Request, res: Response, next: NextFunction) {
+function isAdmin(req: Request): boolean {
   // ?token= only for the OAuth start pages opened in a browser; everywhere else it would end up in history and logs.
   const fromUrl = req.path.startsWith("/auth/") ? String(req.query.token ?? "") : "";
-  const given = req.header("authorization")?.replace(/^Bearer /, "") ?? fromUrl;
-  const expected = config.adminToken;
-  const ok =
-    expected.length > 0 &&
-    given.length === expected.length &&
-    timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  const given = Buffer.from(req.header("authorization")?.replace(/^Bearer /, "") ?? fromUrl);
+  const expected = Buffer.from(config.adminToken);
+  // Byte lengths: timingSafeEqual throws on buffers of different size.
+  return expected.length > 0 && given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+// 30 MB (a screenshot or a PDF sent to an agent in chat, an Etsy export) only for the logged-in admin on those two
+// routes; 1 MB for everything else, so nobody can make the server parse megabytes without logging in.
+app.use(jsonBodies({ big: [/^\/api\/agents\/[^/]+\/chat$/, /^\/api\/marketing\/etsy-stats$/], isAdmin }));
+
+function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  const ok = isAdmin(req);
   if (!ok) {
     res.status(401).json({ error: "unauthorized" });
     return;

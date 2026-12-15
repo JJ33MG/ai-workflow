@@ -27,8 +27,15 @@ describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", asyn
     await setSetting("copytrade.live", { on: true });
   });
 
+  it("never buys while DRY_RUN is on, even with live switched on (15 Dec review)", async () => {
+    expect(await live.liveOpen(pos("dry1"), exec, true)).toBe("DRY_RUN");
+    expect(await live.liveOpen(pos("dry2"), exec)).toBe("DRY_RUN"); // the default follows the config, which is DRY_RUN in tests
+    expect(calls).toEqual([]);
+    expect(await db.copyLiveTrade.count()).toBe(0);
+  });
+
   it("buys €2 when live is on and closes the same trade when the paper position closes", async () => {
-    expect(await live.liveOpen(pos("p1"), exec)).toMatch(/gekocht/);
+    expect(await live.liveOpen(pos("p1"), exec, false)).toMatch(/gekocht/);
     expect(calls).toEqual(["buy Mint1 2"]);
     await live.liveClose(["p1"], exec);
     expect(calls).toEqual(["buy Mint1 2", "sell Mint1"]);
@@ -38,25 +45,25 @@ describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", asyn
 
   it("never buys when live is off, on another chain, or the wallet would drop under the floor", async () => {
     await setSetting("copytrade.live", { on: false });
-    expect(await live.liveOpen(pos("p1"), exec)).toBe("live staat uit");
+    expect(await live.liveOpen(pos("p1"), exec, false)).toBe("live staat uit");
     await setSetting("copytrade.live", { on: true });
-    expect(await live.liveOpen({ ...pos("p2"), chain: "base" }, exec)).toBe("alleen Solana");
+    expect(await live.liveOpen({ ...pos("p2"), chain: "base" }, exec, false)).toBe("alleen Solana");
     solEur = 6;
-    expect(await live.liveOpen(pos("p3"), exec)).toMatch(/wallet onder/);
+    expect(await live.liveOpen(pos("p3"), exec, false)).toMatch(/wallet onder/);
     expect(calls).toEqual([]);
   });
 
   it("stops at 4 open trades and after €4 loss in a day", async () => {
-    for (const i of [1, 2, 3, 4]) await live.liveOpen(pos(`p${i}`, `M${i}`), { ...exec, walletEur: async () => 50 });
-    expect(await live.liveOpen(pos("p5", "M5"), { ...exec, walletEur: async () => 50 })).toBe("al 4 open trades");
+    for (const i of [1, 2, 3, 4]) await live.liveOpen(pos(`p${i}`, `M${i}`), { ...exec, walletEur: async () => 50 }, false);
+    expect(await live.liveOpen(pos("p5", "M5"), { ...exec, walletEur: async () => 50 }, false)).toBe("al 4 open trades");
     await db.copyLiveTrade.deleteMany();
     await db.copyLiveTrade.create({ data: { paperPositionId: "x", handle: "h", token: "T", mint: "M", stakeEur: 10, solIn: "100000000", tokens: "1", txIn: "a", solOut: "10000000", txOut: "b", status: "closed", closedAt: new Date() } });
     // spent 0.1 SOL (€20), got 0.01 back (€2): €18 lost today, over 18% of the €50 the wallet started the day with
-    expect(await live.liveOpen(pos("p6"), { ...exec, walletEur: async () => 50 })).toBe("daglimiet van €9 verlies bereikt");
+    expect(await live.liveOpen(pos("p6"), { ...exec, walletEur: async () => 50 }, false)).toBe("daglimiet van €9 verlies bereikt");
   });
 
   it("a sell that fails is tried again at once with more slippage: 3%, then 6%, then 12% (30 Nov)", async () => {
-    await live.liveOpen(pos("p1"), exec);
+    await live.liveOpen(pos("p1"), exec, false);
     const tried: number[] = [];
     const flaky = { ...exec, sell: async (mint: string, bps?: number) => { tried.push(bps ?? 0); if (tried.length < 3) throw new Error("slippage"); return exec.sell(mint); } };
     expect(await live.liveClose(["p1"], flaky)).toBe(1);
@@ -65,7 +72,7 @@ describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", asyn
   });
 
   it("keeps an unsold trade open with the reason when even 12% does not work", async () => {
-    await live.liveOpen(pos("p1"), exec);
+    await live.liveOpen(pos("p1"), exec, false);
     const stuck = { ...exec, sell: async () => { throw new Error("geen route"); } };
     expect(await live.liveClose(["p1"], stuck)).toBe(0);
     expect(await db.copyLiveTrade.findFirstOrThrow()).toMatchObject({ status: "open", note: expect.stringMatching(/12%.*geen route/) });
@@ -73,12 +80,12 @@ describe.skipIf(!url)("live copy-trade with real money (fake wallet here)", asyn
 
   it("the stop command turns live off at once", async () => {
     expect(await live.stopLive()).toMatch(/gestopt/);
-    expect(await live.liveOpen(pos("p1"), exec)).toBe("live staat uit");
+    expect(await live.liveOpen(pos("p1"), exec, false)).toBe("live staat uit");
   });
 
   it("records a failed buy without crashing and without a position", async () => {
     const bad = { ...exec, buy: async () => { throw new Error("Jupiter gaf geen route: No route"); } };
-    expect(await live.liveOpen(pos("p1"), bad)).toMatch(/mislukt: Jupiter gaf geen route/);
+    expect(await live.liveOpen(pos("p1"), bad, false)).toMatch(/mislukt: Jupiter gaf geen route/);
     expect(await db.copyLiveTrade.count({ where: { status: "open" } })).toBe(0);
   });
 });

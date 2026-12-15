@@ -5,7 +5,7 @@
 // step stays OFF (lib/crashExplainer.ts handleReply only catches unsubscribes while `aiReplies` is false).
 import { db } from "../db.js";
 import { handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
-import { envStatus, type MailboxRow } from "./crashSending.js";
+import { envStatus, markInboxRead, type MailboxRow } from "./crashSending.js";
 
 export type InboundKind = "hard_bounce" | "soft_bounce" | "complaint" | "reply" | "unsubscribe" | "other";
 export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string }
@@ -80,11 +80,13 @@ export const realImapReader: ImapReader = {
     const lock = await client.getMailboxLock("INBOX");
     try {
       const since = new Date(Date.now() - 14 * 86_400_000);
+      // Only the messages that were really fetched are marked seen: one that arrives meanwhile waits for the next round.
+      const uids: number[] = [];
       for await (const msg of client.fetch({ seen: false, since }, { source: true, uid: true })) {
-        if (msg.source) out.push(msg.source.toString("utf8").slice(0, 200_000));
+        if (msg.source) { out.push(msg.source.toString("utf8").slice(0, 200_000)); uids.push(msg.uid); }
         if (out.length >= 300) break;
       }
-      if (out.length) await client.messageFlagsAdd({ seen: false, since }, ["\\Seen"]);
+      if (uids.length) await client.messageFlagsAdd(uids.join(","), ["\\Seen"], { uid: true });
     } finally {
       lock.release();
       await client.logout().catch(() => undefined);
@@ -94,7 +96,7 @@ export const realImapReader: ImapReader = {
 };
 
 /** The dashboard button: every mailbox with IMAP credentials is read; the others are listed as skipped. */
-export async function processInboxes(o: { reader?: ImapReader } = {}): Promise<{ read: Record<string, Record<InboundKind, number>>; skipped: string[] }> {
+export async function processInboxes(o: { reader?: ImapReader; now?: Date } = {}): Promise<{ read: Record<string, Record<InboundKind, number>>; skipped: string[] }> {
   const reader = o.reader ?? realImapReader;
   const boxes = await db.crashMailbox.findMany();
   const read: Record<string, Record<InboundKind, number>> = {};
@@ -107,5 +109,7 @@ export async function processInboxes(o: { reader?: ImapReader } = {}): Promise<{
       skipped.push(`${m.address}: ${(err as Error).message.slice(0, 120)}`);
     }
   }
+  // Sending checks this (inboxStale): only a round in which every reachable mailbox was really read counts.
+  if (Object.keys(read).length && !skipped.some((x) => !/geen IMAP-variabelen/.test(x))) await markInboxRead(o.now ?? new Date());
   return { read, skipped };
 }

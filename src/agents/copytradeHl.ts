@@ -1,6 +1,7 @@
 // Copy-trade with real money on Hyperliquid (Jarne, 30 Nov: "ja" to Hyperliquid, 18% day limit, the agent trades on
 // its own and he looks at the end of the day). Follows only the pattern strategy's Hyperliquid paper trades, and only
 // once that strategy has proven itself on paper (checked by the caller). Same switch, limits and /stoptrading as Solana.
+import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { type HlExec, eurPerUsd } from "../integrations/hyperliquidTrade.js";
 import { dayLossLimit, liveStake } from "../lib/copytrade.js";
@@ -10,7 +11,7 @@ import { isLive } from "./copytradeLive.js";
 
 const DAY_KEY = "copytrade.hlDay";
 type Paper = { id: string; handle: string; token: string; side: string };
-type Deps = { eur?: () => Promise<number>; on?: () => Promise<boolean> };
+type Deps = { eur?: () => Promise<number>; on?: () => Promise<boolean>; dryRun?: boolean };
 
 /** Result in euro of a Hyperliquid trade: stake times the move, the right way round for a short. */
 export const hlPnlEur = (t: { side: string; stakeEur: number; entryPx: number }, exitPx: number) =>
@@ -26,6 +27,7 @@ async function lossToday(): Promise<number> {
 
 /** Opens the real trade for a pattern paper trade on Hyperliquid, if every limit allows it. Returns what happened. */
 export async function hlLiveOpen(p: Paper, exec: HlExec, deps: Deps = {}): Promise<string> {
+  if (deps.dryRun ?? config.dryRun) return "DRY_RUN"; // the freeze switch stops real orders too
   const on = await (deps.on ?? isLive)();
   if (!on) return "live staat uit";
   const side = p.side === "short" ? "short" : "long";

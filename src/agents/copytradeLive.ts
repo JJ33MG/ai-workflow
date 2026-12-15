@@ -41,7 +41,8 @@ async function lossToday(exec: LiveExec): Promise<number> {
 }
 
 /** Buys €2 of the coin the pattern strategy just bought on paper, if every limit allows it. Returns what happened. */
-export async function liveOpen(p: Paper, exec: LiveExec): Promise<string> {
+export async function liveOpen(p: Paper, exec: LiveExec, dryRun = config.dryRun): Promise<string> {
+  if (dryRun) return "DRY_RUN"; // the freeze switch stops real buys too, whatever the live setting says
   const open = await db.copyLiveTrade.count({ where: { status: "open" } });
   const on = await isLive();
   if (!on) return "live staat uit";

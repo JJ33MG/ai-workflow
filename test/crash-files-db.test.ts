@@ -132,7 +132,7 @@ describe.skipIf(!url)("crash files (DB)", async () => {
     const { crashExplainerRoutes } = await import("../src/crashExplainerRoutes.js");
     const app = express();
     app.use(express.json());
-    crashExplainerRoutes(app, (_q, _r, next) => next());
+    crashExplainerRoutes(app, (_q, _r, next) => next(), { ordersPerHour: 1000, addsPerHour: 1000 });
     const srv = app.listen(0);
     const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
     try {

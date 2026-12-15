@@ -10,4 +10,14 @@ describe("Crash Explainer schedule", () => {
     expect(drafts?.cron).toMatch(/ \* \* 1-5$/);
     expect(Number(drafts!.cron.split(" ")[1])).toBeGreaterThanOrEqual(Number(leads!.cron.split(" ")[1]));
   });
+
+  // 15 Dec review: the auto-pause on bounces and complaints is blind unless the inboxes are read by themselves.
+  it("reads bounces, complaints and replies by itself at least every 30 minutes", () => {
+    const inbox = SCHEDULE.find((e) => e.agentId === "crash-explainer" && e.type === "process_inbox");
+    expect(inbox).toBeDefined();
+    const step = Number(inbox!.cron.split(" ")[0].split("/")[1]);
+    expect(step).toBeGreaterThan(0);
+    expect(step).toBeLessThanOrEqual(30);
+    expect(inbox!.cron.split(" ").slice(1).join(" ")).toBe("* * * *");
+  });
 });

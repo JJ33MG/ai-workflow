@@ -3,6 +3,7 @@
 // lib/crashSite.ts), GET /crash-explainer/classic (the first page, kept a week as a fallback, not linked), POST /crash-explainer/order (the form), and the three documents
 // /crash-explainer/terms, /confidentiality and /privacy. Admin: the rest, including the case files (lib/crashFiles.ts:
 // encrypted at rest, every access logged, "delete now").
+import { perVisitor } from "./lib/rateLimit.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,7 +66,8 @@ function addCasePage(token: string, found: NonNullable<Awaited<ReturnType<typeof
 </div></main></body></html>`;
 }
 
-export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
+/** `limits`: public form posts per visitor per hour (15 Dec review); tests that post many orders raise them. */
+export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { ordersPerHour?: number; addsPerHour?: number } = {}) {
   app.get("/crash-explainer", async (req, res) => {
     // ?package=pack3 (a pricing card's "Order now" without a payment link) chooses that package in the form.
     const s = await loadSettings();
@@ -94,7 +96,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
     res.type("application/javascript").set("cache-control", "public, max-age=300").send(await readFile(path.join(DIR, "order.js"), "utf8"));
   });
 
-  app.post("/crash-explainer/order", express.urlencoded({ extended: false, limit: "120kb" }), async (req, res) => {
+  app.post("/crash-explainer/order", perVisitor("crash-order", limits.ordersPerHour ?? 6, 3_600_000), express.urlencoded({ extended: false, limit: "120kb" }), async (req, res) => {
     const r = await createOrder((req.body ?? {}) as Record<string, unknown>, (text) => urgent(text, { kind: "crash_order" }));
     if (!r.ok && r.notServed) {
       const more = r.waitlisted
@@ -136,7 +138,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
     if (!found) { res.status(404).type("html").send(notice("Link not recognised", "This link to add a case is not valid. Please reply to our e-mail instead.")); return; }
     res.type("html").send(addCasePage(String(req.params.token), found, await assetsBase()));
   });
-  app.post("/crash-explainer/add/:token", express.urlencoded({ extended: false, limit: "40kb" }), async (req, res) => {
+  app.post("/crash-explainer/add/:token", perVisitor("crash-add", limits.addsPerHour ?? 20, 3_600_000), express.urlencoded({ extended: false, limit: "40kb" }), async (req, res) => {
     res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" });
     const token = String(req.params.token);
     const r = await addCases(token, (req.body ?? {}) as Record<string, unknown>, (text) => urgent(text, { kind: "crash_order" }));
