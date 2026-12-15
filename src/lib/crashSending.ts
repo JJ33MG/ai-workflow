@@ -13,7 +13,7 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
-import { REVIEW_KIND, canSend, loadSettings, suppress } from "./crashExplainer.js";
+import { REVIEW_KIND, canSend, crashSiteUrl, loadSettings, suppress } from "./crashExplainer.js";
 
 export const SENDING_KEY = "crashExplainer.sending";
 export const UNSUB_PLACEHOLDER = "{{UNSUBSCRIBE_URL}}";
@@ -145,7 +145,8 @@ export function globalPauseReason(s: Stats): string | null {
 }
 
 // ------------------------------------------------------------------ the message (pure)
-export const unsubscribeUrl = (token: string, base = config.publicUrl) => `${base.replace(/\/$/, "")}/crash-explainer/u/${encodeURIComponent(token)}`;
+// 15 Dec: the opt-out link is on crashexplainer.com (the sending domain), not the Brain's own address
+export const unsubscribeUrl = (token: string, base = crashSiteUrl()) => `${base.replace(/\/$/, "")}/crash-explainer/u/${encodeURIComponent(token)}`;
 
 /** RFC 2369 + RFC 8058: a mailto and a one-click HTTPS address. */
 export function listUnsubscribeHeaders(mailbox: string, token: string, base = config.publicUrl): Record<string, string> {

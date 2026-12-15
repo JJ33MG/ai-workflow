@@ -410,11 +410,12 @@ export const realAskDraft: AskDraft = (o) =>
 
 const SYSTEM = `You write short, plain-text B2B cold e-mails for "Crash Explainer", a small studio that makes illustrative 2D/3D
 animations of traffic accidents for personal-injury law firms. Facts you may use, and nothing else:
-- $${PRICE_USD_CENTS / 100} per animation, delivered within 72 hours of receiving the case facts.
+- $${PRICE_USD_CENTS / 100} per animation (packs of 3 for $990 and 5 for $1,450), first draft within 72 hours of payment.
 - Built only from the facts the firm supplies (police report, diagram, photos, client statement); the firm checks the facts.
 - Every video is labelled "Illustrative animation - not to scale"; it is not an expert reconstruction.
 - Typical use: demand packages, mediation and settlement talks.
-- Two demo animations are on our website.
+- Four demo animations are on our website, https://crashexplainer.com (the ONLY link you may write; never any other URL,
+  never the firm's own website).
 Rules: under 110 words; no greeting with a person's name (we only have the firm's general address); mention the firm by name
 once; one clear question at the end (would a demo link help / do they have a case where this could help); no claims about
 results, settlements, verdicts, clients or reviews; no "guarantee"; no urgency tricks; no "Re:" or "Fwd:" in the subject;
@@ -432,7 +433,8 @@ export function finishEmail(d: { subject: string; body: string }, s: CrashSettin
     "",
     "--",
     s.senderName,
-    "Crash Explainer",
+    // the business name is in the sender name or the postal address line (15 Dec: no duplicate "Crash Explainer" line)
+    ...(/crash explainer/i.test(`${s.senderName} ${s.postalAddress}`) ? [] : ["Crash Explainer"]),
     s.postalAddress || ADDRESS_PLACEHOLDER,
     "",
     ...rule.footer.extra,
@@ -452,6 +454,9 @@ export function complianceIssues(e: { subject: string; body: string }, s: CrashS
   if (country.toUpperCase() === "US" && !/commercial message/i.test(e.body)) out.push("not marked as a commercial message");
   if (e.body.includes(ADDRESS_PLACEHOLDER) || !s.postalAddress) out.push("postal address is still the placeholder");
   if (e.body.split(/\s+/).length > 220) out.push("too long");
+  // 15 Dec: a draft pointed to the firm's own site as "our demos"; only our own site may be linked
+  const links = e.body.match(/\b(?:https?:\/\/|www\.)[^\s)>"]+|\b[a-z0-9-]+\.(?:com|net|org|law|legal)\b[^\s)>"]*/gi) ?? [];
+  if (links.some((u) => !/(^|\/\/|\.)crashexplainer\.com/i.test(u) && !u.includes("{{UNSUBSCRIBE_URL}}"))) out.push("links to a site that is not crashexplainer.com");
   return out;
 }
 

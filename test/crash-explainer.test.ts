@@ -187,3 +187,23 @@ describe("overpassFetch: falls back to other servers", () => {
     expect(!r.ok && r.reason).toMatch(/timed out|json/);
   });
 });
+
+describe("draft quality (15 Dec review of the first 10)", () => {
+  it("flags any link that is not our own site", async () => {
+    const { complianceIssues, crashSettings } = await import("../src/lib/crashExplainer.js");
+    const s = crashSettings({ postalAddress: "1 Main St" });
+    const base = "Hello.\n\nThis is a commercial message (advertisement). Unsubscribe: x";
+    expect(complianceIssues({ subject: "Animations", body: `Demos at https://bhwlawfirm.com.\n${base}` }, s)).toContain("links to a site that is not crashexplainer.com");
+    expect(complianceIssues({ subject: "Animations", body: `Demos at https://crashexplainer.com.\n${base}` }, s)).not.toContain("links to a site that is not crashexplainer.com");
+  });
+  it("signature has the business name once", async () => {
+    const { finishEmail, crashSettings } = await import("../src/lib/crashExplainer.js");
+    const s = crashSettings({ postalAddress: "Crash Explainer, Na Bitevni plani 40, Praha", senderName: "Jarne · Crash Explainer" });
+    const e = finishEmail({ subject: "x", body: "Hi" }, s);
+    expect(e.body.split("\n").filter((l) => l.trim() === "Crash Explainer")).toHaveLength(0);
+  });
+  it("a traffic-ticket-only firm is not a personal-injury firm", async () => {
+    const { looksLikePiFirm } = await import("../src/lib/crashExplainer.js");
+    expect(looksLikePiFirm("El Paso traffic ticket lawyer. Speeding tickets, DWI.")).toBe(false);
+  });
+});
