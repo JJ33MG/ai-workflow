@@ -21,7 +21,8 @@ export function startLite() {
   v.className = "loop";
   Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "none", poster: poster.currentSrc || poster.src });
   v.setAttribute("aria-hidden", "true");
-  v.src = phone ? "media/loop-phone.mp4" : "media/loop-desktop.mp4";
+  // relative to this module, so the same files work in the prototype folder and under the Brain's /crash-explainer/assets/
+  v.src = new URL(phone ? "../media/loop-phone.mp4" : "../media/loop-desktop.mp4", import.meta.url).href;
   media.insertBefore(v, media.querySelector(".mark"));
   new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.25 }).observe(media);
 }

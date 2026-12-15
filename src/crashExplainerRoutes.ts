@@ -1,5 +1,6 @@
 // Crash Explainer (Jarne, 15 Dec): the public offer page with its order form, and the dashboard's API.
-// Public: GET /crash-explainer (English, plain HTML), POST /crash-explainer/order (the form), and the three documents
+// Public: GET /crash-explainer (the 3D page Jarne approved on 15 Dec; its files under /crash-explainer/assets/, see
+// lib/crashSite.ts), GET /crash-explainer/classic (the first page, kept a week as a fallback, not linked), POST /crash-explainer/order (the form), and the three documents
 // /crash-explainer/terms, /confidentiality and /privacy. Admin: the rest, including the case files (lib/crashFiles.ts:
 // encrypted at rest, every access logged, "delete now").
 import { readFile } from "node:fs/promises";
@@ -9,6 +10,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { db } from "./db.js";
 import { AGENT_ID, createOrder, crashView, leaveWaitlist, loadSettings, renderLegalPage, renderOfferPage, saveSettings, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
+import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
 import { saveMailbox, saveSendingConfig, sendingView, setMailboxPaused, unsubscribeByToken } from "./lib/crashSending.js";
 import { filesKeyStatus, purgeOrderFiles, readOrderFile, storeOrderFile } from "./lib/crashFiles.js";
@@ -18,6 +20,7 @@ import { enqueueOnce } from "./lib/tasks.js";
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "crashExplainer");
 const PAGE = path.join(DIR, "offer.html");
+const CLASSIC = path.join(DIR, "classic.html");
 const LEGAL = ["terms", "confidentiality", "privacy"] as const;
 const CSP = "default-src 'self'; media-src https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'";
 const WHO = "Jarne (dashboard)";
@@ -32,8 +35,14 @@ const button = (action: string, label: string) => `<form method="post" action="$
 
 export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
   app.get("/crash-explainer", async (_req, res) => {
-    const html = renderOfferPage(await readFile(PAGE, "utf8"), await loadSettings());
-    res.set("content-security-policy", CSP);
+    const html = renderOfferPage(await readFile(PAGE, "utf8"), await loadSettings(), { assets: await assetsBase() });
+    res.set({ "content-security-policy": siteCsp(html), "cache-control": "no-cache" });
+    res.type("html").send(html);
+  });
+  app.use("/crash-explainer/assets", siteAssets());
+  app.get("/crash-explainer/classic", async (_req, res) => {
+    const html = renderOfferPage(await readFile(CLASSIC, "utf8"), await loadSettings());
+    res.set({ "content-security-policy": CSP, "x-robots-tag": "noindex" });
     res.type("html").send(html);
   });
 

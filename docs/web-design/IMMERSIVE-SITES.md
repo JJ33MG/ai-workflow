@@ -105,7 +105,7 @@ The common recipe: **one continuous scene + a camera on a path + native smooth s
 ### Fallbacks
 
 - `prefers-reduced-motion: reduce` → no Lenis smoothing, no scrub, no camera moves; show the finished layout and a still poster of the 3D scene (GSAP `matchMedia`).
-- Phones (< 768 px or `navigator.hardwareConcurrency <= 4` or no WebGL) → poster image/short muted loop + CSS scroll reveals only.
+- Phones (< 768 px), no WebGL, a software renderer (`WEBGL_debug_renderer_info`: SwiftShader, llvmpipe…, or a context refused with `failIfMajorPerformanceCaveat`) or a warm-up frame-time sample over ~36 ms → poster image/short muted loop + CSS scroll reveals only. Core count alone is not a reason (15 Dec: normal 4-core laptops get 3D). A switch after load keeps the reader's place (see `productions/crash-explainer/site-v2/js/immersive.js`, `downgrade`).
 - No JS → all content readable; animations are enhancement only.
 
 ### Risks

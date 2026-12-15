@@ -60,6 +60,7 @@ p { margin: 0; }
 .facts { list-style: none; padding: 0; margin: 26px 0 30px; display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 8px 28px; font-size: 15px; font-weight: 600; }
 .facts li { padding-left: 14px; border-left: 2px solid var(--amber); }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.served { margin: 0 0 24px; font-size: 15px; font-weight: 600; color: var(--ink-2); max-width: 40em; }
 .scroll-cue { display: none; }
 
 /* ---------------------------------------------------------------- the scene: shared parts */
@@ -214,6 +215,12 @@ html.immersive .panel.show-facts .facts-used { display: block; }
 .order legend { font-weight: 700; margin-bottom: 6px; }
 .check { display: flex !important; gap: 10px; align-items: flex-start; font-weight: 400 !important; color: var(--ink-2); }
 .check input { margin-top: 5px; width: 18px; height: 18px; flex: none; accent-color: var(--navy); }
+.order select { font: inherit; font-weight: 400; padding: 12px; border: 1px solid #aab4bd; border-radius: 5px; width: 100%; background: #fff; color: var(--ink); }
+.order-fields { display: grid; gap: 18px; }
+.not-served { border-left: 4px solid var(--amber); background: #f7efdc; padding: 14px 16px; border-radius: 0 6px 6px 0; color: #4a3a17; display: grid; gap: 10px; }
+.not-served .check { color: #4a3a17; }
+.not-served[hidden], [data-order-only][hidden] { display: none; }
+.served-form { margin: 0 0 18px; color: var(--ink-2); }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 .foot { background: var(--ink); color: #b9c3cf; padding: 40px 0; font-size: 14px; }

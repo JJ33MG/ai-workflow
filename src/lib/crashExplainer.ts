@@ -564,7 +564,8 @@ export function countryOptions(): string {
   ].join("");
 }
 
-export function renderOfferPage(template: string, s: CrashSettings): string {
+/** Fills the offer page. `assets` is the versioned base of the site v2 files (lib/crashSite.ts), for {{ASSETS}}. */
+export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string } = {}): string {
   const demos = s.demos.length
     ? s.demos.map((d) => `<figure class="demo"><video controls preload="metadata" playsinline src="${esc(d.url)}"></video><figcaption>${esc(d.title)}</figcaption></figure>`).join("\n")
     : `<p class="muted">Demo videos are being uploaded.</p>`;
@@ -575,7 +576,8 @@ export function renderOfferPage(template: string, s: CrashSettings): string {
     .replaceAll("{{SERVED}}", esc(servedSentence()))
     .replaceAll("{{COUNTRY_OPTIONS}}", countryOptions())
     .replaceAll("{{WAITLIST_CONSENT}}", esc(WAITLIST_CONSENT))
-    .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"));
+    .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
+    .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
 }
 
 /** The three documents (terms, confidentiality, privacy): business address and terms version filled in, escaped. */

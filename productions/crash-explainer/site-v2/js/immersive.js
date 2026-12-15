@@ -80,19 +80,29 @@ function startImmersive() {
   const boot = () => later(async () => {
     try {
       const [{ createScene }] = await Promise.all([import("./scene.js"), document.fonts?.ready]);
-      scene = createScene(canvas, data, { maxDpr: matchMedia("(max-width: 767px)").matches ? 1.5 : 2 });
+      const sc = createScene(canvas, data, { maxDpr: matchMedia("(max-width: 767px)").matches ? 1.5 : 2 });
       const size = () => {
         const r = canvas.getBoundingClientRect();
         const panelW = innerWidth >= 1024 && !capture ? panel.offsetWidth + 24 : 0;
-        scene.resize(Math.round(r.width), Math.round(r.height), panelW);
+        sc.resize(Math.round(r.width), Math.round(r.height), panelW);
         dirty = true;
       };
       size();
+      // Warm-up: a short frame-time sample of the real scene while the canvas is still invisible (the reader is
+      // normally still reading the hero), so a machine that cannot keep up switches to lite before the scene starts.
+      if (!params.has("mode") && !capture) {
+        const ms = await warmUp(sc);
+        root.dataset.warmup = ms.toFixed(1);
+        if (ms > SLOW_FRAME_MS) { sc.dispose(); downgrade(true); return; }
+      }
+      if (!immersive) { sc.dispose(); return; }
+      scene = sc;
       window.addEventListener("resize", size);
+      stops.push(() => window.removeEventListener("resize", size));
       apply();
       root.classList.add("scene-ready");
       if (capture) window.__story = { set(p) { progress = p; apply(); }, ready: true };
-      if (!params.has("mode")) watchFrameRate(downgrade);
+      if (!params.has("mode")) watchFrameRate(() => downgrade(true));
     } catch (err) {
       console.warn("3D scene unavailable, showing the still", err);
       downgrade();
@@ -101,9 +111,29 @@ function startImmersive() {
   if (document.readyState === "complete") boot(); else addEventListener("load", boot, { once: true });
 
   reveals();
+  if (params.has("perf")) window.__crash = { downgrade: () => downgrade(false) };
 }
 
-/** Weak GPU check: if the first frames while scrolling average under ~24 fps, fall back to the still. */
+const SLOW_FRAME_MS = 36;   // median frame time above this (under ~28 fps) means lite
+
+/** Median frame time (ms) of ~20 frames of the busiest shots; the first frames compile shaders and are not counted. */
+function warmUp(sc) {
+  return new Promise((resolve) => {
+    if (document.hidden) { resolve(0); return; }   // a background tab gets no frames; the scroll check stays on
+    const times = [];
+    let prev = 0, n = 0;
+    const frame = (now) => {
+      sc.update(storyAt(0.12 + (n % 20) * 0.03));
+      if (prev && n > 4) times.push(now - prev);
+      prev = now; n++;
+      if (times.length < 20 && !document.hidden) requestAnimationFrame(frame);
+      else { times.sort((a, b) => a - b); resolve(times.length ? times[times.length >> 1] : 0); }
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+/** Safety net while scrolling: if the first frames in the scene average under ~24 fps, fall back to lite. */
 function watchFrameRate(onSlow) {
   const times = [];
   let prev = 0, rendering = 0;
@@ -120,15 +150,33 @@ function watchFrameRate(onSlow) {
   requestAnimationFrame(tick);
 }
 
-function downgrade() {
+/**
+ * Switch to lite without moving what the reader is looking at: the scene's 760svh of scroll room collapses to one
+ * figure and the hero stops overlaying it, so the scroll position is re-anchored: in the hero or below the scene, the
+ * first block on screen stays exactly where it was; inside the scene, the reader lands on the figure and its timeline.
+ * `slow` remembers the result for this visit, so the next page load starts in lite at once.
+ */
+const ANCHORS = ".hero h1, .hero .lead, .hero .facts, .hero .served, .hero .cta, main > .sec, .foot";
+function downgrade(slow = false) {
   if (!immersive) return;
   immersive = false;
+  if (slow) { try { sessionStorage.setItem("ce-experience", "slow"); } catch { /* private mode */ } }
+  const story = document.querySelector(".story");
+  const y0 = window.scrollY, vh = window.innerHeight;
+  const b0 = story.getBoundingClientRect(), top0 = b0.top + y0, end0 = top0 + b0.height;
+  const inScene = y0 > top0 + vh * 0.5 && y0 < end0 - vh;
+  const anchor = inScene ? null : [...document.querySelectorAll(ANCHORS)].find((el) => el.getBoundingClientRect().bottom > 0);
+  const anchorTop = anchor ? anchor.getBoundingClientRect().top : 0;
   stops.forEach((fn) => fn());
   ScrollTrigger.getAll().forEach((t) => t.kill());
   gsap.killTweensOf(".panel, .reveal");
   gsap.set(".panel, .reveal", { clearProps: "all" });
   root.classList.remove("immersive", "scene-ready", "lenis", "lenis-smooth", "lenis-scrolling", "lenis-stopped");
   root.classList.add("lite", "downgraded");
+  let y = y0;
+  if (inScene) y = story.getBoundingClientRect().top + window.scrollY;
+  else if (anchor) y = window.scrollY + anchor.getBoundingClientRect().top - anchorTop;
+  window.scrollTo(0, Math.max(0, Math.round(y)));
   ScrollTrigger.refresh();
   onDowngrade();
 }

@@ -24,6 +24,8 @@ COPY src ./src
 COPY productions/games ./productions/games
 # Datawinkel (15 Dec): the Apify Actors, their READMEs, zips and logos for the dashboard page.
 COPY productions/apify ./productions/apify
+# Crash Explainer site v2 (15 Dec): scripts, styles, fonts, posters, loops and three/GSAP/Lenis for /crash-explainer.
+COPY productions/crash-explainer/site-v2 ./productions/crash-explainer/site-v2
 # Claude's backlog and the launch kit, shown on the dashboard's Werklijst page (10 Dec).
 COPY docs ./docs
 

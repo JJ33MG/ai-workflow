@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crash Explainer · Illustrative accident animations for injury firms</title>
+<meta name="description" content="Clear, illustrative 2D/3D animations of traffic crashes for personal-injury firms. Built only from your case facts. {{PRICE}} per animation, delivered in 72 hours.">
+<meta name="theme-color" content="#e3e8ec">
+<script>
+/* Pick the experience before first paint, so the layout never jumps.
+   immersive: scroll-scrubbed 3D scene. lite: poster or short muted loop, normal scrolling.
+   Lite for reduced motion, phones, no WebGL, a software renderer (no real GPU), a very small machine, or when this
+   visit's warm-up already measured the machine too slow. ?mode=3d or ?mode=lite overrides, for review. */
+(function () {
+  var d = document.documentElement, mm = function (q) { return window.matchMedia && matchMedia(q).matches; };
+  var reduce = mm("(prefers-reduced-motion: reduce)");
+  var forced = (location.search.match(/[?&]mode=(3d|lite)\b/) || [])[1];
+  var remembered = null;
+  try { remembered = sessionStorage.getItem("ce-experience"); } catch (e) {}
+  function gpu() {
+    if (!window.WebGLRenderingContext) return "no-webgl";
+    try {
+      var c = document.createElement("canvas"), o = { failIfMajorPerformanceCaveat: true };
+      var gl = c.getContext("webgl2", o) || c.getContext("webgl", o);
+      if (!gl) return "no-webgl";
+      var info = gl.getExtension("WEBGL_debug_renderer_info");
+      var r = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+      var lose = gl.getExtension("WEBGL_lose_context");
+      if (lose) lose.loseContext();
+      if (/swiftshader|llvmpipe|softpipe|software|basic render|offscreen/i.test(r)) return "software";
+      if ((navigator.hardwareConcurrency || 8) <= 2 && (navigator.deviceMemory || 8) <= 2) return "small";
+      return "";
+    } catch (e) { return "no-webgl"; }
+  }
+  var why = reduce ? "reduced-motion" : mm("(max-width: 767px)") ? "phone" : remembered === "slow" ? "slow" : gpu();
+  var lite = !!why;
+  if (forced) lite = forced === "lite";
+  d.className = "js " + (lite ? "lite" : "immersive") + (reduce ? " reduced" : "") + (forced ? " forced" : "");
+  d.setAttribute("data-why", forced ? "forced" : why || "capable");
+})();
+</script>
+<link rel="preload" href="{{ASSETS}}/fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ASSETS}}/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ASSETS}}/css/site.css">
+<script type="importmap">
+{ "imports": { "three": "{{ASSETS}}/vendor/three.min.js", "gsap": "{{ASSETS}}/vendor/gsap.min.js", "lenis": "{{ASSETS}}/vendor/lenis.min.js" } }
+</script>
+<link rel="modulepreload" href="{{ASSETS}}/js/main.js">
+<script type="module" src="{{ASSETS}}/js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="brand" href="#top" aria-label="Crash Explainer, back to top">Crash Explainer</a>
+    <a class="btn btn-quiet" href="#order">Order an animation</a>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero" id="top">
+  <div class="wrap hero-in">
+    <h1>Show the adjuster how the crash happened, second by second.</h1>
+    <p class="lead">Clear 2D and 3D animations of traffic collisions for personal-injury firms, built only from the facts in your file: police report, diagram, photos and your client's account.</p>
+    <ul class="facts">
+      <li>{{PRICE}} per animation</li>
+      <li>Delivered in 72 hours</li>
+      <li>Top view, timeline and speeds in mph or km/h</li>
+      <li>Labelled "Illustrative animation"</li>
+    </ul>
+    <p class="served">We currently work with law firms in {{SERVED}}. Firms in other countries can't order yet.</p>
+    <div class="cta">
+      <a class="btn" href="#order">Order an animation</a>
+      <a class="btn btn-line" href="#demos">Watch the demos</a>
+    </div>
+    <p class="scroll-cue" aria-hidden="true">Scroll to play the demo crash</p>
+  </div>
+</div>
+
+<section class="story" id="scene" aria-labelledby="scene-title">
+  <div class="stage">
+    <div class="stage-media">
+      <img class="poster" src="{{ASSETS}}/media/poster-desktop.webp" srcset="{{ASSETS}}/media/poster-phone.webp 780w, {{ASSETS}}/media/poster-desktop.webp 1600w" sizes="100vw" width="1600" height="1000" alt="Still from the demo: a blue sedan driving north meets an orange SUV turning left across its path at a signalised intersection, seen from above, with each vehicle labelled with its speed." decoding="async">
+      <canvas aria-hidden="true"></canvas>
+      <div class="tags" aria-hidden="true"><span class="tag" data-car="0"></span><span class="tag" data-car="1"></span></div>
+      <p class="mark">ILLUSTRATIVE ANIMATION — NOT TO SCALE</p>
+    </div>
+
+    <aside class="panel">
+      <p class="panel-note">Demo 1. A generic, invented scenario, not a real case.</p>
+      <h2 id="scene-title">Left-turn failure to yield</h2>
+      <p class="panel-sub">T-bone at a signalised intersection</p>
+
+      <div class="live" aria-hidden="true">
+        <div class="phases">
+          <span data-phase="0"><i></i>Real time</span><span data-phase="1"><i></i>Replay at 0.25×</span><span data-phase="2"><i></i>Overview</span>
+        </div>
+        <div class="readout">
+          <p class="mode">Real time</p>
+          <p class="clock">T −5.0 s</p>
+        </div>
+        <div class="cars">
+          <div class="car" data-car="0"><span class="swatch v1"></span><span class="car-name">V1 Sedan</span><span class="car-desc">Northbound, green, straight</span><span class="car-speed">35 mph</span></div>
+          <div class="car" data-car="1"><span class="swatch v2"></span><span class="car-name">V2 SUV</span><span class="car-desc">Southbound, green ball, left turn</span><span class="car-speed">24 mph</span></div>
+        </div>
+      </div>
+
+      <ol class="events">
+        <li data-t="-5.0"><span class="ev-t">T −5.0 s</span> V1 northbound at 35 mph; signal green for both directions</li>
+        <li data-t="-2.6"><span class="ev-t">T −2.6 s</span> V2 begins its left turn at about 12 mph</li>
+        <li data-t="-0.9"><span class="ev-t">T −0.9 s</span> V1 driver reacts and brakes</li>
+        <li data-t="0"><span class="ev-t">T 0.0 s</span> Contact: V1 front into V2 passenger side, V1 at 22 mph</li>
+        <li data-t="1.5"><span class="ev-t">T +1.5 s</span> Both vehicles at rest</li>
+      </ol>
+
+      <div class="facts-used">
+        <h3>Facts used</h3>
+        <ul>
+          <li>V1: sedan, northbound, 35 mph, green signal</li>
+          <li>V2: SUV, southbound, left turn, green ball (no arrow)</li>
+          <li>V1 brakes 0.9 s before contact</li>
+          <li>Dry road, daylight; positions from the (invented) police diagram</li>
+        </ul>
+        <p class="panel-foot">Built only from the facts supplied. Not an expert reconstruction.</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section class="sec" id="demos">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <h2>Two demo animations</h2>
+      <p class="sub">Generic, invented scenarios made to show the style. They are not real cases. Every animation we deliver carries the same "Illustrative animation - not to scale" label.</p>
+    </div>
+    <div class="demos reveal">
+      {{DEMOS}}
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-sheet">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <h2>What you get</h2>
+      <p class="sub">A 30 to 90 second MP4 in 1080p that you can attach to a demand package, play at mediation or show your client.</p>
+    </div>
+    <div class="trio reveal">
+      <div><h3>Clean top-down view</h3><p>The intersection or road with lanes, signals and stop bars, each vehicle labelled, with its path and speed in mph or km/h.</p></div>
+      <div><h3>A timeline of key moments</h3><p>Who did what, and when: the turn, the reaction, the braking and the contact, shown against a running clock.</p></div>
+      <div><h3>A replay and an oblique 3D view</h3><p>The critical seconds again in slow motion, and from a raised angle that is easy to follow for someone who was not there.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head reveal"><h2>How it works</h2></div>
+    <ol class="steps reveal">
+      <li><span class="step-n">1</span><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to only what the animation needs (police report, crash diagram, photos), with medical records and client identifiers left out.</p></li>
+      <li><span class="step-n">2</span><h3>Confirm the scope</h3><p>Within one business day we reply by e-mail with the facts we will show and anything that is unclear. You confirm before we start.</p></li>
+      <li><span class="step-n">3</span><h3>Review and receive</h3><p>Within 72 hours you get a draft to check. One round of fact corrections is included; then the final MP4.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec sec-sheet" id="price">
+  <div class="wrap price">
+    <div class="price-main reveal">
+      <h2>Price</h2>
+      <p class="big">{{PRICE}}</p>
+      <p class="muted">Per animation of one crash with up to three vehicles. One round of fact corrections included. Payment by card through a secure payment link after you approve the scope.</p>
+      <p><a class="btn" href="{{PAY}}">Order now</a></p>
+    </div>
+    <div class="lists reveal">
+      <div class="list-block">
+        <h3>What we need from you</h3>
+        <ul>
+          <li>The police crash report and its diagram, if there is one</li>
+          <li>Photos of the scene and the vehicles</li>
+          <li>Your client's account of the crash, and witness statements if you have them (names redacted)</li>
+          <li>The speeds, positions and signal states you want shown (we never guess them)</li>
+        </ul>
+      </div>
+      <div class="list-block list-no">
+        <h3>Please do not send</h3>
+        <ul>
+          <li>Medical records, bills or anything about injuries or treatment</li>
+          <li>Your client's name, date of birth, Social Security, driver's license or plate numbers, insurance policy numbers (redact them; "Vehicle 1" and "Driver A" are enough)</li>
+          <li>Anything else the animation does not need</li>
+        </ul>
+        <p>We are not set up to receive health information and will ask you to take it back if it arrives.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head reveal"><h2>Important to know</h2></div>
+    <div class="note reveal">
+      <p><strong>Illustrative, not an expert reconstruction.</strong> Every video is labelled "Illustrative animation - not to scale". It shows the facts you supply, as you supply them. We do not calculate speeds or decide who is at fault, and we do not testify. If you plan to use an animation in court, courts generally treat it as a demonstrative aid that must fairly and accurately reflect testimony or expert opinion already in evidence; your own expert or witness lays that foundation. Please check with your expert before relying on it at trial.</p>
+    </div>
+    <div class="trio reveal">
+      <div><h3>Confidential</h3><p>Your files stay in your own share link. If we must copy them to work on them, they are stored encrypted, seen only by the person making your animation, never sent to an AI model or used for training, and deleted 30 days after delivery, or sooner if you ask. The finished video shows no client names. We never use a client's video as a demo without written permission. See our <a href="/crash-explainer/confidentiality">Confidentiality &amp; Data Processing Terms</a>.</p></div>
+      <div><h3>Your facts, checked by you</h3><p>You approve the list of facts before we start and the draft before it is final. You remain responsible for the facts and for how you use the video.</p></div>
+      <div><h3>Plain English</h3><p>We work in English, by e-mail, for firms in the United States, Canada, the United Kingdom, Ireland and Australia.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-sheet">
+  <div class="wrap narrow">
+    <div class="sec-head reveal"><h2>Questions</h2></div>
+    <div class="faq reveal">
+      <details><summary>Where can I use the animation?</summary><p>Firms use illustrative animations in demand packages, settlement talks and mediation, and to explain a crash to their client. Whether it can be shown at trial is for the court to decide; see the note above.</p></details>
+      <details><summary>Can you work out the speeds for me?</summary><p>No. We show the speeds and positions you give us, for example from the police report, the event data recorder or your expert. If a number is missing, we ask you; we do not invent one.</p></details>
+      <details><summary>What if a fact changes later?</summary><p>One round of corrections is included. Later changes are quoted before we make them.</p></details>
+      <details><summary>Do you offer a refund?</summary><p>You pay only after you approve the scope. If we cannot deliver the agreed animation, you get your money back.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="order">
+  <div class="wrap narrow">
+    <div class="sec-head reveal">
+      <h2>Order an animation</h2>
+      <p class="sub">Nothing is charged now. We reply by e-mail within one business day.</p>
+    </div>
+    <p class="served-form"><strong>Who can order:</strong> law firms in {{SERVED}}. We can't take orders from firms in other countries yet.</p>
+    <form class="order" method="post" action="/crash-explainer/order">
+      <label>Country of your firm <select name="country" required>{{COUNTRY_OPTIONS}}</select></label>
+      <div id="not-served" class="not-served" hidden>
+        <p><strong>We don't serve firms in <span id="not-served-name">your country</span> yet.</strong> We are sorry: for now we only work with firms in {{SERVED}}.</p>
+        <label>Your e-mail (optional) <input type="email" name="notifyEmail" maxlength="200" autocomplete="email"></label>
+        <label class="check"><input type="checkbox" name="notifyConsent"> <span>{{WAITLIST_CONSENT}} See our <a href="/crash-explainer/privacy#waitlist" target="_blank" rel="noopener">Privacy Notice</a>.</span></label>
+      </div>
+      <div data-order-only class="order-fields">
+      <label>Firm name <input type="text" name="firmName" required maxlength="200" autocomplete="organization"></label>
+      <label>E-mail for this case <input type="email" name="email" required maxlength="200" autocomplete="email"></label>
+      <label>What happened? <span class="hint">Vehicles, directions, signals, speeds, time of day, road conditions. Please do not include names or anything about injuries; "Vehicle 1" and "Driver A" are enough.</span>
+        <textarea name="caseSummary" required minlength="30" maxlength="5000"></textarea></label>
+      <label>Secure link to the materials <span class="hint">A Dropbox, Google Drive, OneDrive or ShareFile link (https), shared with view access only. Only what the animation needs: police report, diagram, photos. No medical records; please redact client names and ID numbers. Please do not e-mail attachments.</span>
+        <input type="url" name="filesLink" required maxlength="500" placeholder="https://"></label>
+      <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <fieldset>
+        <legend>Please confirm each of these</legend>
+        <label class="check"><input type="checkbox" name="confirmAuthorised" required> <span>My firm is authorised to share these materials with Crash Explainer for the sole purpose of making this animation, including the client's informed consent where our rules or the law require it.</span></label>
+        <label class="check"><input type="checkbox" name="confirmMinimised" required> <span>We have removed medical records and personal data the animation does not need (client names, dates of birth, ID, license and policy numbers).</span></label>
+        <label class="check"><input type="checkbox" name="confirmTerms" required> <span>I accept the <a href="/crash-explainer/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/crash-explainer/confidentiality" target="_blank" rel="noopener">Confidentiality &amp; Data Processing Terms</a>, and I understand the result is an illustrative animation of the facts we supply, not an expert reconstruction.</span></label>
+      </fieldset>
+      </div>
+      <p class="hint">How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
+      <button class="btn" type="submit">Send order request</button>
+    </form>
+    <script src="/crash-explainer/order.js" defer></script>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><strong>Crash Explainer</strong> · {{ADDRESS}}</p>
+    <p><a href="/crash-explainer/terms">Terms of Service</a> · <a href="/crash-explainer/confidentiality">Confidentiality &amp; Data Processing</a> · <a href="/crash-explainer/privacy">Privacy Notice</a></p>
+    <p>Crash Explainer is a visual production service, not a law firm or an accident reconstruction firm. We do not give legal advice. Animations are illustrative depictions of facts supplied by the client and are provided "as is"; the client is responsible for the accuracy of the facts and for any use of the animation.</p>
+  </div>
+</footer>
+</body>
+</html>
