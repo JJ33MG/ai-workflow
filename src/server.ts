@@ -62,6 +62,7 @@ import { startCommandPolling } from "./lib/telegram.js";
 import { savePolicy, telegramOverview, toDigest, urgent } from "./lib/notify.js";
 import { createPitch, parsePitch } from "./lib/pitches.js";
 import { ideaLabRoutes } from "./ideaLabRoutes.js";
+import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
@@ -238,6 +239,8 @@ app.post("/api/routify/launch/:id", requireAdmin, async (req, res) => {
 
 // The idea lab (15 Dec): GET /api/idea-lab and its settings, guidance undo and built-idea business link.
 ideaLabRoutes(app, requireAdmin);
+// Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
+crashExplainerRoutes(app, requireAdmin);
 
 // A written pitch (Jarne, 14 Dec): stored as an idea (origin "pitch") and queued for Telegram like Scout's ideas.
 app.post("/api/ideas", requireAdmin, async (req, res) => {

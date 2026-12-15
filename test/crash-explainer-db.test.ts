@@ -1,0 +1,132 @@
+// Crash Explainer against a real PostgreSQL (skipped without TEST_DATABASE_URL), with the web and the model faked:
+// leads only from sites that allow it and publish a role address, one draft per lead, ten drafts as ONE visual approval
+// whose Approve sends nothing, opt-outs honoured, the AI reply step off, orders stored and Jarne told once.
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+const url = process.env.TEST_DATABASE_URL;
+if (url) process.env.DATABASE_URL = url;
+
+const overpass = JSON.stringify({ elements: [
+  { tags: { name: "Smith Injury Law", website: "https://www.smithinjury.com", "addr:city": "Austin" } },
+  { tags: { name: "Wills & Trusts PLLC", website: "https://willsandtrusts.com" } },
+  { tags: { name: "Blocked Firm", website: "blockedfirm.com" } },
+  { tags: { name: "Personal Lawyers", website: "https://jonesaccident.com" } },
+  { tags: { name: "No Site" } },
+] });
+const pages: Record<string, string> = {
+  "https://overpass-api.de/api/interpreter": overpass,
+  "https://www.smithinjury.com/robots.txt": "User-agent: *\nDisallow: /wp-admin",
+  "https://www.smithinjury.com/": "Car accident and personal injury lawyers. Email intake@smithinjury.com or john.smith@smithinjury.com",
+  "https://willsandtrusts.com/": "Estate planning. info@willsandtrusts.com",
+  "https://blockedfirm.com/robots.txt": "User-agent: *\nDisallow: /",
+  "https://jonesaccident.com/": "Truck accident attorneys. Call us.",
+  "https://jonesaccident.com/contact": "Write to info@jonesaccident.com",
+};
+const fetched: string[] = [];
+const deps = {
+  fetchText: async (u: string) => { fetched.push(u); return u in pages ? { ok: true, status: 200, text: pages[u] } : { ok: false, status: 404, text: "" }; },
+  sleep: async () => undefined,
+};
+
+describe.skipIf(!url)("crash explainer (DB)", async () => {
+  const { db, setSetting } = await import("../src/db.js");
+  const ce = await import("../src/lib/crashExplainer.js");
+
+  beforeEach(async () => {
+    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
+    await db.approval.deleteMany({ where: { kind: ce.REVIEW_KIND } });
+    await db.setting.deleteMany({ where: { key: ce.SETTINGS_KEY } });
+    fetched.length = 0;
+  });
+  afterAll(async () => {
+    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
+    await db.approval.deleteMany({ where: { kind: ce.REVIEW_KIND } });
+    await db.setting.deleteMany({ where: { key: ce.SETTINGS_KEY } });
+    await db.$disconnect();
+  });
+
+  it("keeps only injury firms with a published role address, respects robots.txt, and is safe to re-run", async () => {
+    const r = await ce.gatherLeads({ states: ["TX"], deps });
+    expect(r.added).toBe(2);
+    const leads = await db.crashLead.findMany({ orderBy: { email: "asc" } });
+    expect(leads.map((l) => [l.email, l.sourceUrl])).toEqual([
+      ["info@jonesaccident.com", "https://jonesaccident.com/contact"],
+      ["intake@smithinjury.com", "https://www.smithinjury.com/"],
+    ]);
+    expect(leads[1]).toMatchObject({ firmName: "Smith Injury Law", city: "Austin", state: "TX", source: "openstreetmap" });
+    expect(fetched).not.toContain("https://blockedfirm.com/");
+    expect((await ce.gatherLeads({ states: ["TX"], deps })).added).toBe(0);
+  });
+
+  it("never stores an address that opted out", async () => {
+    await ce.suppress("Intake@SmithInjury.com", "test");
+    await ce.gatherLeads({ states: ["TX"], deps });
+    expect(await db.crashLead.count({ where: { email: "intake@smithinjury.com" } })).toBe(0);
+  });
+
+  it("drafts once per lead, CAN-SPAM complete, and sends the drafts to Jarne as ONE approval with a card each", async () => {
+    await ce.gatherLeads({ states: ["TX"], deps });
+    const prompts: string[] = [];
+    const ask = async (o: { prompt: string }) => { prompts.push(o.prompt); return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note." }; };
+    expect(await ce.draftEmails({ ask })).toEqual({ drafted: 2, failed: 0 });
+    expect(await ce.draftEmails({ ask })).toEqual({ drafted: 0, failed: 0 });
+    expect(prompts[0]).toMatch(/Firm: /);
+    const d = await db.crashEmail.findFirstOrThrow();
+    expect(d.body).toMatch(/unsubscribe/); expect(d.body).toContain(ce.ADDRESS_PLACEHOLDER);
+
+    const asked: { kind: string; payload: Record<string, unknown> }[] = [];
+    const ask2 = async (a: { kind: string; payload: Record<string, unknown> }) => { asked.push(a); return db.approval.create({ data: { agentId: "ceo", kind: a.kind, title: "t", details: "d", payload: a.payload as object } }); };
+    const cards: string[] = [];
+    const r = await ce.requestReview({ ask: ask2, card: async (c) => { cards.push(c.details); return `https://x.test/card${cards.length}.png`; } });
+    expect(r?.count).toBe(2);
+    expect(asked).toHaveLength(1);
+    expect((asked[0].payload.photos as unknown[]).length).toBe(2);
+    expect(cards[0]).toMatch(/postal address is still the placeholder/);
+    expect(await ce.requestReview({ ask: ask2, card: async () => "x" })).toBeNull();   // nothing left to review
+
+    const msg = await ce.approveReviewed(asked[0].payload);
+    expect(msg).toMatch(/2 e-mails goedgekeurd; verzenden blijft uit/);
+    expect(await db.crashEmail.count({ where: { status: "approved" } })).toBe(2);
+    expect(await db.crashEmail.count({ where: { sentAt: { not: null } } })).toBe(0);
+  });
+
+  it("a rejected review card puts its drafts on rejected", async () => {
+    await ce.gatherLeads({ states: ["TX"], deps });
+    await ce.draftEmails({ ask: async () => ({ subject: "s", body: "b" }) });
+    const r = await ce.requestReview({ ask: async (a) => db.approval.create({ data: { agentId: "ceo", kind: a.kind, title: "t", details: "d", payload: a.payload as object } }), card: async () => "x" });
+    await db.approval.update({ where: { id: r!.approvalId }, data: { status: "rejected" } });
+    expect(await ce.syncRejected()).toBe(2);
+  });
+
+  it("sending refuses while off, and the send step is not built", async () => {
+    expect((await ce.sendApproved()).sent).toBe(0);
+    await setSetting(ce.SETTINGS_KEY, { sending: true, fromEmail: "a@b.com", postalAddress: "1 Main St" });
+    const r = await ce.sendApproved();
+    expect(r.sent).toBe(0);
+    expect(r.reasons.join(" ")).toMatch(/DRY_RUN|niet gebouwd/);
+  });
+
+  it("replies: an unsubscribe is always honoured; the AI step stays off", async () => {
+    await db.crashLead.create({ data: { firmName: "F", email: "info@f.com", website: "https://f.com", sourceUrl: "https://f.com/", source: "test" } });
+    expect(await ce.handleReply("info@f.com", "Please take me off your list.")).toEqual({ label: "unsubscribe" });
+    expect((await db.crashLead.findFirstOrThrow()).status).toBe("unsubscribed");
+    let called = false;
+    expect(await ce.handleReply("x@y.com", "How much for two cars?", { ask: async () => { called = true; return { label: "question", answer: "" }; } })).toEqual({ label: null, off: true });
+    expect(called).toBe(false);
+  });
+
+  it("stores a valid order, tells Jarne once, and refuses an incomplete one", async () => {
+    const told: string[] = [];
+    const notify = async (t: string) => { told.push(t); };
+    const bad = await ce.createOrder({ firmName: "X" }, notify);
+    expect(bad.ok).toBe(false);
+    const ok = await ce.createOrder({ firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Rear-end at a red light on Elm St; client stopped, pickup hit at about 25 mph.", filesLink: "https://www.dropbox.com/s/abc", consent: "on" }, notify);
+    expect(ok.ok).toBe(true);
+    expect(told).toHaveLength(1);
+    const v = await ce.crashView();
+    expect(v.orders).toHaveLength(1);
+    expect(v.leads.total).toBe(0);
+    expect(v.todo.join(" ")).toMatch(/Postadres/);
+    expect(v.settings.canSend.ok).toBe(false);
+  });
+});

@@ -8,3 +8,6 @@ productions/**/preview_*.mp4
 # Agent worktrees (local only)
 .claude/worktrees/
 productions/blackbox/samples/*.mp4
+
+# Crash Explainer: rendered demos and their frames (the files live on the Brain video server)
+productions/crash-explainer/demos/

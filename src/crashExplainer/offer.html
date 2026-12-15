@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crash Explainer · Illustrative accident animations for injury firms</title>
+<meta name="description" content="Clear, illustrative 2D/3D animations of traffic crashes for personal-injury firms. Built only from your case facts. {{PRICE}} per animation, delivered in 72 hours.">
+<style>
+  :root {
+    --ink: #142033; --ink-2: #44506a; --muted: #6b7489; --line: #dde2ea; --bg: #f6f7f9; --card: #ffffff;
+    --navy: #13233f; --accent: #c98a12; --accent-ink: #7a5205; --ok: #1d7a4e;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.55; font-size: 17px; }
+  a { color: var(--navy); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  header.top { background: var(--navy); color: #fff; }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+  .brand { font-weight: 800; letter-spacing: .02em; }
+  .brand span { color: #f0c85a; }
+  .btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 10px; border: 0; font-size: 16px; cursor: pointer; }
+  .btn:hover { filter: brightness(1.06); }
+  .btn.ghost { background: transparent; border: 2px solid rgba(255,255,255,.5); }
+  .hero { background: linear-gradient(180deg, var(--navy), #1b3156); color: #fff; padding: 56px 0 64px; }
+  .hero h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.12; margin: 0 0 16px; max-width: 760px; }
+  .hero p.lead { font-size: clamp(17px, 2.2vw, 20px); color: #d8e0ee; max-width: 680px; margin: 0 0 24px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 28px; padding: 0; list-style: none; }
+  .facts li { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 15px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  section { padding: 56px 0; }
+  section h2 { font-size: clamp(24px, 3.4vw, 32px); margin: 0 0 8px; }
+  section p.sub { color: var(--muted); margin: 0 0 28px; max-width: 720px; }
+  .demos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .demo { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .demo video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #0c0f14; }
+  .demo figcaption { padding: 12px 16px; font-weight: 600; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .card h3 { margin: 0 0 8px; font-size: 19px; }
+  .card p, .card li { color: var(--ink-2); margin: 0; }
+  .card ul { margin: 0; padding-left: 20px; }
+  .step-n { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; margin-bottom: 10px; }
+  .price { display: grid; grid-template-columns: 1fr; gap: 18px; max-width: 760px; }
+  .price .big { font-size: 44px; font-weight: 800; color: var(--navy); line-height: 1; }
+  .note { border-left: 4px solid var(--accent); background: #fff8ea; padding: 18px 20px; border-radius: 0 12px 12px 0; color: #4a3a17; }
+  .note strong { color: var(--accent-ink); }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+  summary { font-weight: 700; cursor: pointer; }
+  details p { color: var(--ink-2); margin: 10px 0 0; }
+  form.order { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; max-width: 760px; display: grid; gap: 16px; }
+  label { font-weight: 600; display: grid; gap: 6px; font-size: 15px; }
+  input[type=text], input[type=email], input[type=url], textarea { font: inherit; padding: 12px; border: 1px solid #c8cfda; border-radius: 10px; width: 100%; background: #fff; color: var(--ink); }
+  textarea { min-height: 150px; resize: vertical; }
+  .hint { font-weight: 400; color: var(--muted); font-size: 14px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; color: var(--ink-2); }
+  .check input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  footer { background: #0f1a2e; color: #b9c3d6; padding: 32px 0; font-size: 14px; }
+  footer p { margin: 0 0 8px; max-width: 860px; }
+  .muted { color: var(--muted); }
+  @media (max-width: 560px) { body { font-size: 16px; } section { padding: 40px 0; } .hero { padding: 40px 0 48px; } .btn { width: 100%; text-align: center; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">CRASH <span>EXPLAINER</span></div>
+    <a class="btn ghost" href="#order">Order an animation</a>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <h1>Show the adjuster how the crash happened, second by second.</h1>
+    <p class="lead">Clear 2D and 3D animations of traffic collisions for personal-injury firms, built only from the facts in your file: police report, diagram, photos and your client's account.</p>
+    <ul class="facts">
+      <li>{{PRICE}} per animation</li>
+      <li>Delivered in 72 hours</li>
+      <li>Top view, timeline and speeds in mph</li>
+      <li>Labelled "Illustrative animation"</li>
+    </ul>
+    <div class="cta">
+      <a class="btn" href="#order">Order an animation</a>
+      <a class="btn ghost" href="#demos">Watch the demos</a>
+    </div>
+  </div>
+</div>
+
+<main>
+<section id="demos">
+  <div class="wrap">
+    <h2>Two demo animations</h2>
+    <p class="sub">Generic, invented scenarios made to show the style. They are not real cases. Every animation we deliver carries the same "Illustrative animation - not to scale" label.</p>
+    <div class="demos">
+      {{DEMOS}}
+    </div>
+  </div>
+</section>
+
+<section style="background:#fff">
+  <div class="wrap">
+    <h2>What you get</h2>
+    <p class="sub">A 30 to 90 second MP4 in 1080p that you can attach to a demand package, play at mediation or show your client.</p>
+    <div class="grid3">
+      <div class="card"><h3>Clean top-down view</h3><p>The intersection or road with lanes, signals and stop bars, each vehicle labelled, with its path and speed in mph.</p></div>
+      <div class="card"><h3>A timeline of key moments</h3><p>Who did what, and when: the turn, the reaction, the braking and the contact, shown against a running clock.</p></div>
+      <div class="card"><h3>A replay and an oblique 3D view</h3><p>The critical seconds again in slow motion, and from a raised angle that is easy to follow for someone who was not there.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>How it works</h2>
+    <div class="grid3">
+      <div class="card"><div class="step-n">1</div><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to the file (police report, crash diagram, photos, statements).</p></div>
+      <div class="card"><div class="step-n">2</div><h3>Confirm the scope</h3><p>Within one business day we reply by e-mail with the facts we will show and anything that is unclear. You confirm before we start.</p></div>
+      <div class="card"><div class="step-n">3</div><h3>Review and receive</h3><p>Within 72 hours you get a draft to check. One round of fact corrections is included; then the final MP4.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="background:#fff">
+  <div class="wrap price">
+    <div>
+      <h2>Price</h2>
+      <p class="big">{{PRICE}}</p>
+      <p class="muted">Per animation of one crash with up to three vehicles. One round of fact corrections included. Payment by card through a secure payment link after you approve the scope.</p>
+    </div>
+    <div class="card">
+      <h3>What we need from you</h3>
+      <ul>
+        <li>The police crash report and its diagram, if there is one</li>
+        <li>Photos of the scene and the vehicles</li>
+        <li>Your client's account, and witness statements if you have them</li>
+        <li>The speeds, positions and signal states you want shown (we never guess them)</li>
+      </ul>
+    </div>
+    <p><a class="btn" href="{{PAY}}">Order now</a></p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Important to know</h2>
+    <div class="note">
+      <p><strong>Illustrative, not an expert reconstruction.</strong> Every video is labelled "Illustrative animation - not to scale". It shows the facts you supply, as you supply them. We do not calculate speeds or decide who is at fault, and we do not testify. If you plan to use an animation in court, courts generally treat it as a demonstrative aid that must fairly and accurately reflect testimony or expert opinion already in evidence; your own expert or witness lays that foundation. Please check with your expert before relying on it at trial.</p>
+    </div>
+    <div class="grid3" style="margin-top:18px">
+      <div class="card"><h3>Confidential</h3><p>Your files are used only to make your animation, are never shared or published, and are deleted 30 days after delivery, or sooner if you ask. We never use a client's video as a demo without written permission.</p></div>
+      <div class="card"><h3>Your facts, checked by you</h3><p>You approve the list of facts before we start and the draft before it is final. You remain responsible for the facts and for how you use the video.</p></div>
+      <div class="card"><h3>Plain English</h3><p>We work in English, by e-mail, for firms in the United States, Canada, the United Kingdom, Ireland and Australia.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="background:#fff">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Where can I use the animation?</summary><p>Firms use illustrative animations in demand packages, settlement talks and mediation, and to explain a crash to their client. Whether it can be shown at trial is for the court to decide; see the note above.</p></details>
+    <details><summary>Can you work out the speeds for me?</summary><p>No. We show the speeds and positions you give us, for example from the police report, the event data recorder or your expert. If a number is missing, we ask you; we do not invent one.</p></details>
+    <details><summary>What if a fact changes later?</summary><p>One round of corrections is included. Later changes are quoted before we make them.</p></details>
+    <details><summary>Do you offer a refund?</summary><p>You pay only after you approve the scope. If we cannot deliver the agreed animation, you get your money back.</p></details>
+  </div>
+</section>
+
+<section id="order">
+  <div class="wrap">
+    <h2>Order an animation</h2>
+    <p class="sub">Nothing is charged now. We reply by e-mail within one business day.</p>
+    <form class="order" method="post" action="/crash-explainer/order">
+      <label>Firm name <input type="text" name="firmName" required maxlength="200" autocomplete="organization"></label>
+      <label>E-mail for this case <input type="email" name="email" required maxlength="200" autocomplete="email"></label>
+      <label>What happened? <span class="hint">Vehicles, directions, signals, speeds, time of day, road conditions. No need to include your client's name.</span>
+        <textarea name="caseSummary" required minlength="30" maxlength="5000"></textarea></label>
+      <label>Secure link to the case files <span class="hint">A Dropbox, Google Drive, OneDrive or ShareFile link (https). Please do not e-mail attachments.</span>
+        <input type="url" name="filesLink" required maxlength="500" placeholder="https://"></label>
+      <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="check"><input type="checkbox" name="consent" required> I am authorised to share these files for this purpose, and I understand the result is an illustrative animation of the facts I supply, not an expert reconstruction.</label>
+      <button class="btn" type="submit">Send order request</button>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Crash Explainer</strong> · {{ADDRESS}}</p>
+    <p>Crash Explainer is a visual production service, not a law firm or an accident reconstruction firm. We do not give legal advice. Animations are illustrative depictions of facts supplied by the client and are provided "as is"; the client is responsible for the accuracy of the facts and for any use of the animation.</p>
+  </div>
+</footer>
+</body>
+</html>

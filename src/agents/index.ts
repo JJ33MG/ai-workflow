@@ -12,10 +12,11 @@ import { investAgent } from "./invest.js";
 import { scoutAgent } from "./scout.js";
 import { clippingAgent } from "./clipping.js";
 import { learnerAgent } from "./learner.js";
+import { crashExplainerAgent } from "./crashExplainer.js";
 import type { AgentDefinition } from "./types.js";
 
 export const agents = new Map<string, AgentDefinition>(
-  [ceoAgent, etsyPodAgent, etsyDigitalAgent, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, investAgent, clippingAgent, debugAgent].map((a) => [a.id, a]),
+  [ceoAgent, etsyPodAgent, etsyDigitalAgent, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, investAgent, clippingAgent, crashExplainerAgent, debugAgent].map((a) => [a.id, a]),
 );
 
 /**

@@ -1,0 +1,133 @@
+// Crash Explainer (Jarne, 15 Dec): the pure rules. Only a firm's published role address (info@/intake@ on its own site),
+// robots.txt respected, every e-mail CAN-SPAM complete (address, opt-out, honest subject, marked as an ad), sending off
+// until Jarne has a sending domain and DRY_RUN is off, and orders from the public page validated and escaped.
+import { describe, expect, it } from "vitest";
+import {
+  canSend, complianceIssues, crashSettings, finishEmail, looksLikePiFirm, overpassQuery, quickReplyLabel, renderOfferPage,
+  robotsAllows, roleEmail, validateOrder,
+} from "../src/lib/crashExplainer.js";
+
+describe("roleEmail", () => {
+  it("takes a role address on the firm's own domain, preferring intake/info", () => {
+    const html = `<a href="mailto:john.smith@smithlaw.com">John</a> <p>Write to info@smithlaw.com or intake@smithlaw.com</p>`;
+    expect(roleEmail(html, "https://www.smithlaw.com/")).toBe("intake@smithlaw.com");
+  });
+  it("never returns a personal address or one on another domain", () => {
+    expect(roleEmail(`mailto:jane.doe@smithlaw.com`, "https://smithlaw.com")).toBeNull();
+    expect(roleEmail(`info@gmail.com contact@leadgen-agency.com`, "https://smithlaw.com")).toBeNull();
+  });
+  it("ignores image file names that look like addresses and lowercases", () => {
+    expect(roleEmail(`logo@2x.png Contact@SmithLaw.com`, "https://smithlaw.com")).toBe("contact@smithlaw.com");
+  });
+});
+
+describe("robotsAllows", () => {
+  const robots = "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nAllow: /private/contact\n";
+  it("follows the * group", () => {
+    expect(robotsAllows(robots, "/")).toBe(true);
+    expect(robotsAllows(robots, "/private/x")).toBe(false);
+    expect(robotsAllows(robots, "/private/contact")).toBe(true);
+  });
+  it("Disallow: / for everyone blocks all; an empty file allows", () => {
+    expect(robotsAllows("User-agent: *\nDisallow: /", "/contact")).toBe(false);
+    expect(robotsAllows("", "/contact")).toBe(true);
+  });
+});
+
+describe("looksLikePiFirm", () => {
+  it("needs injury or accident work on the page", () => {
+    expect(looksLikePiFirm("Car accident and personal injury attorneys in Dallas")).toBe(true);
+    expect(looksLikePiFirm("Estate planning, wills and trusts")).toBe(false);
+  });
+});
+
+describe("overpassQuery", () => {
+  it("asks OpenStreetMap for law offices with a website in one US state", () => {
+    const q = overpassQuery("TX");
+    expect(q).toContain('"ISO3166-2"="US-TX"');
+    expect(q).toContain('"office"="lawyer"');
+    expect(q).toContain('"website"');
+  });
+  it("rejects anything but a two-letter state code", () => {
+    expect(() => overpassQuery('TX"];out;')).toThrow();
+  });
+});
+
+describe("finishEmail and complianceIssues", () => {
+  const s = crashSettings({});
+  it("adds sender, the address line (placeholder until Jarne fills it), the ad notice and the opt-out", () => {
+    const e = finishEmail({ subject: "Crash animation for your demand packages", body: "Hi team at Smith Law,\n\nShort note." }, s);
+    expect(e.body).toContain("[BUSINESS POSTAL ADDRESS - Jarne fills this in]");
+    expect(e.body).toMatch(/unsubscribe/i);
+    expect(e.body).toMatch(/commercial message/i);
+    expect(complianceIssues(e, s)).toEqual(["postal address is still the placeholder"]);
+    const filled = finishEmail({ subject: "Crash animation for your demand packages", body: "Hi" }, crashSettings({ postalAddress: "1 Main St, Suite 2, Austin, TX 78701" }));
+    expect(complianceIssues(filled, crashSettings({ postalAddress: "1 Main St, Suite 2, Austin, TX 78701" }))).toEqual([]);
+  });
+  it("flags deceptive subjects and invented claims", () => {
+    const issues = complianceIssues({ subject: "Re: your case", body: "We guarantee a bigger settlement. Our clients won $2M." }, crashSettings({ postalAddress: "x" }));
+    expect(issues.join(" ")).toMatch(/subject/);
+    expect(issues.join(" ")).toMatch(/claim/);
+    expect(issues.join(" ")).toMatch(/opt-out/);
+  });
+});
+
+describe("canSend", () => {
+  it("stays off by default, and while DRY_RUN, and without a sending domain or address", () => {
+    expect(canSend(crashSettings({}), false).ok).toBe(false);
+    const ready = crashSettings({ sending: true, fromEmail: "jarne@getcrashexplainer.com", postalAddress: "1 Main St, Austin, TX" });
+    expect(canSend(ready, true)).toEqual({ ok: false, reasons: ["DRY_RUN staat aan"] });
+    expect(canSend(ready, false)).toEqual({ ok: true, reasons: [] });
+    expect(canSend({ ...ready, fromEmail: "" }, false).ok).toBe(false);
+  });
+  it("keeps the daily limit low and the AI replies off unless set", () => {
+    expect(crashSettings({ dailyLimit: 500 }).dailyLimit).toBe(30);
+    expect(crashSettings({}).aiReplies).toBe(false);
+  });
+});
+
+describe("quickReplyLabel", () => {
+  it("catches an unsubscribe in any common wording", () => {
+    expect(quickReplyLabel("Please remove me from your list")).toBe("unsubscribe");
+    expect(quickReplyLabel("UNSUBSCRIBE")).toBe("unsubscribe");
+    expect(quickReplyLabel("What does it cost for two vehicles?")).toBeNull();
+  });
+});
+
+describe("validateOrder", () => {
+  const ok = { firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Left turn crash at Main and Oak, client northbound on green, police report attached.", filesLink: "https://drive.google.com/x", consent: "on" };
+  it("accepts a complete order", () => {
+    expect(validateOrder(ok)).toMatchObject({ ok: true });
+  });
+  it("needs consent, a real e-mail, an https link and a real summary; the honeypot must stay empty", () => {
+    expect(validateOrder({ ...ok, consent: "" }).ok).toBe(false);
+    expect(validateOrder({ ...ok, email: "nope" }).ok).toBe(false);
+    expect(validateOrder({ ...ok, filesLink: "javascript:alert(1)" }).ok).toBe(false);
+    expect(validateOrder({ ...ok, caseSummary: "crash" }).ok).toBe(false);
+    expect(validateOrder({ ...ok, website: "http://spam" }).ok).toBe(false);
+  });
+});
+
+describe("renderOfferPage", () => {
+  it("fills price, demos and payment link, escaped", () => {
+    const tpl = "<p>{{PRICE}}</p>{{DEMOS}}<a href=\"{{PAY}}\">pay</a>";
+    const html = renderOfferPage(tpl, crashSettings({ demos: [{ title: "Left <turn>", url: "https://x.test/a.mp4\"onerror=1" }] }));
+    expect(html).toContain("$390");
+    expect(html).toContain("Left &lt;turn&gt;");
+    expect(html).not.toContain("\"onerror=1");
+    expect(html).toContain("href=\"#order\"");   // no payment link yet: the button goes to the order form
+  });
+});
+
+describe("the real offer page", () => {
+  it("has every placeholder filled, the label, the price and the order form", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const html = renderOfferPage(await readFile("src/crashExplainer/offer.html", "utf8"), crashSettings({ demos: [{ title: "Demo 1", url: "https://x.test/1.mp4" }] }));
+    expect(html).not.toMatch(/\{\{/);
+    expect(html).toContain("$390");
+    expect(html).toMatch(/Illustrative animation - not to scale/);
+    expect(html).toContain('action="/crash-explainer/order"');
+    expect(html).toContain('name="website"');   // honeypot
+    expect(html).not.toMatch(/testimonial|★/i);
+  });
+});

@@ -687,3 +687,61 @@ model PaperDay {
   text      String
   createdAt DateTime @default(now())
 }
+
+/// Crash Explainer (Jarne, 15 Dec): a US personal-injury firm found on a public source, with its published business
+/// address only (info@/intake@ on the firm's own site). status: new | drafted | in_review | approved | sent | unsubscribed
+model CrashLead {
+  id        String   @id @default(cuid())
+  firmName  String
+  email     String   @unique
+  website   String
+  city      String?
+  state     String?
+  /// The page the e-mail address was published on.
+  sourceUrl String
+  /// Where the firm was found (e.g. "openstreetmap").
+  source    String
+  status    String   @default("new")
+  createdAt DateTime @default(now())
+
+  emails CrashEmail[]
+
+  @@index([status, createdAt])
+}
+
+/// A cold e-mail draft for a lead. Nothing is sent while sending is off (setting + DRY_RUN). status: draft | in_review |
+/// approved | rejected | sent
+model CrashEmail {
+  id         String    @id @default(cuid())
+  leadId     String
+  lead       CrashLead @relation(fields: [leadId], references: [id])
+  subject    String
+  body       String
+  status     String    @default("draft")
+  approvalId String?
+  sentAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([status, createdAt])
+}
+
+/// An order from the public offer page (/crash-explainer). status: new | accepted | delivered | cancelled
+model CrashOrder {
+  id          String   @id @default(cuid())
+  firmName    String
+  email       String
+  caseSummary String
+  filesLink   String
+  status      String   @default("new")
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Addresses that asked never to be e-mailed again (CAN-SPAM opt-out); checked before any lead is saved or e-mailed.
+model CrashSuppression {
+  email     String   @id
+  reason    String
+  createdAt DateTime @default(now())
+}

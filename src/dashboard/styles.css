@@ -2353,3 +2353,7 @@ h1 {
 .picker-stopped {
   flex-basis: 100%;
 }
+
+/* Crash Explainer settings form (15 Dec) */
+.field { display: grid; gap: 4px; }
+.field input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border, #333); background: var(--surface-2, transparent); color: inherit; }

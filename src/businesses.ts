@@ -268,6 +268,19 @@ export const BUSINESSES: BusinessDefinition[] = [
     plan: "9 dec: Gravity Toss ingediend (Game ID 206745, wacht op review). Basic Launch = 7 tot 21 dagen bij een klein publiek zonder inkomsten; goede cijfers geven Full Launch en een deel van de advertentie-inkomsten. Daarna om de week één goed spel, gekozen op de cijfers van het vorige.",
   },
   {
+    // Jarne, 15 Dec (pitch "Crash Explainer"): "we kunnen het gewoon met e-mails doen … maar eerst de eerste paar zelf bekijken".
+    id: "crash-explainer",
+    name: "Crash Explainer",
+    kind: "B2B-dienst (animaties)",
+    description: "Illustratieve 2D/3D-animaties van verkeersongevallen voor Engelstalige letselschadekantoren (VS eerst): $390 per video, binnen 72 uur, altijd gelabeld \"Illustrative animation\" en alleen gebouwd uit de feiten van het kantoor.",
+    phase: 4,
+    channels: ["Aanbodpagina /crash-explainer (Brain)", "Koude e-mail (nog uit: wacht op verzenddomein en Jarnes akkoord)"],
+    targetCents: [0, 180_000],
+    launching: "fase 1 (15 dec): demo's, aanbodpagina, leads en conceptmails; er wordt niets verstuurd tot Jarne een verzenddomein heeft",
+    plan: "Fase 1: 2 demo's, aanbodpagina met bestelformulier, leads uit openbare bronnen (alleen info@/intake@), eerste 10 conceptmails ter controle bij Jarne. Daarna: apart verzenddomein, 2-3 weken opwarmen, max. 20 mails per dag; antwoorden eerst door Jarne gelezen, later door een AI-stap met zijn akkoord.",
+    links: [{ label: "Aanbodpagina", url: "https://ai-workflow-production-4c95.up.railway.app/crash-explainer" }],
+  },
+  {
     id: "roadgem",
     name: "RoamGem",
     kind: "App",

@@ -17,6 +17,7 @@ import { renderYoutube } from "./js/youtube.js";
 import { renderClips } from "./js/clips.js";
 import { renderCalendar } from "./js/calendar.js";
 import { renderGames } from "./js/games.js";
+import { renderCrash } from "./js/crash.js";
 import { renderTelegram } from "./js/telegram.js";
 import { renderEconomics } from "./js/economics.js";
 import { renderDocs } from "./js/docs.js";
@@ -84,6 +85,8 @@ function render() {
   // These two keep local state (selection, typed text), so only refresh when visible.
   if (active === "businesses") renderBusinesses(d);
   if (active === "chat") renderChat(d);
+  // Crash Explainer: refresh after an action, but not while Jarne is typing in its settings form.
+  if (active === "crash" && !document.getElementById("crash-body")?.contains(document.activeElement)) renderCrash();
 }
 
 async function load() {
@@ -120,6 +123,7 @@ window.addEventListener("section", (e) => {
   if (active === "clips") renderClips(true);
   if (active === "calendar") renderCalendar();
   if (active === "games") renderGames();
+  if (active === "crash") renderCrash();
   if (active === "telegram") renderTelegram();
   if (active === "economics") renderEconomics();
   if (active === "docs") renderDocs();
