@@ -231,13 +231,14 @@ export function overpassAreaQuery(area: string): string {
 }
 
 export interface LeadDeps {
-  fetchText: (url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; text: string }>;
+  fetchText: (url: string, init?: { method?: string; body?: string; headers?: Record<string, string>; timeoutMs?: number }) => Promise<{ ok: boolean; status: number; text: string }>;
   sleep: (ms: number) => Promise<void>;
 }
 const UA = "CrashExplainerBot/0.1 (+business contact lookup; respects robots.txt)";
 export const realLeadDeps: LeadDeps = {
   fetchText: async (url, init) => {
-    const r = await fetch(url, { ...init, headers: { "user-agent": UA, ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(20_000), redirect: "follow" });
+    const { timeoutMs, ...rest } = init ?? {};
+    const r = await fetch(url, { ...rest, headers: { "user-agent": UA, ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(timeoutMs ?? 20_000), redirect: "follow" });
     return { ok: r.ok, status: r.status, text: r.ok ? (await r.text()).slice(0, 600_000) : "" };
   },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -297,6 +298,47 @@ async function siteContext(deps: LeadDeps, skip: (why: string) => void): Promise
   return { deps, known, suppressed, skip };
 }
 
+/** Public Overpass servers, tried in order (15 Dec: overpass-api.de answered 502 for every state query). */
+export const OVERPASS_SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+
+/**
+ * One Overpass query with fallback: tries each server (two passes), waits between tries, treats 429/5xx and an error
+ * page (XML/HTML "remark", even with 200) as "try the next one". Returns the elements or the last reason.
+ */
+export async function overpassFetch(
+  query: string,
+  fetchText: LeadDeps["fetchText"],
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<{ ok: true; elements: OsmElement[] } | { ok: false; reason: string }> {
+  let reason = "geen antwoord";
+  for (let pass = 0; pass < 2; pass++) {
+    for (const url of OVERPASS_SERVERS) {
+      let r: { ok: boolean; status: number; text: string };
+      try {
+        r = await fetchText(url, { method: "POST", body: `data=${encodeURIComponent(query)}`, headers: { "content-type": "application/x-www-form-urlencoded" }, timeoutMs: 120_000 });
+      } catch (err) {
+        reason = `netwerk: ${(err as Error).message.slice(0, 60)}`;
+        continue;
+      }
+      if (!r.ok) {
+        reason = `overpass ${r.status}`;
+        await wait(r.status === 429 ? 15_000 : 3_000);
+        continue;
+      }
+      try {
+        const data = JSON.parse(r.text) as { elements?: OsmElement[]; remark?: string };
+        if (data.remark && /error/i.test(data.remark)) { reason = data.remark.slice(0, 80); continue; }
+        return { ok: true, elements: data.elements ?? [] };
+      } catch {
+        const remark = /<remark>([^<]*)<\/remark>/i.exec(r.text)?.[1]?.trim();
+        reason = remark ? remark.slice(0, 80) : "overpass json";
+        await wait(3_000);
+      }
+    }
+  }
+  return { ok: false, reason };
+}
+
 /**
  * Finds up to `max` new leads: firms from OpenStreetMap with a website (US states, plus areas in other countries the
  * country table allows), checked on their own site (checkSite). Skips firms already stored and addresses that opted
@@ -318,10 +360,9 @@ export async function gatherLeads(o: { max?: number; states?: string[]; areas?: 
   ];
   for (const job of jobs) {
     if (added >= max) break;
-    const r = await deps.fetchText("https://overpass-api.de/api/interpreter", { method: "POST", body: `data=${encodeURIComponent(job.query)}`, headers: { "content-type": "application/x-www-form-urlencoded" } });
-    if (!r.ok) { skip(`overpass ${r.status}`); continue; }
-    let elements: OsmElement[] = [];
-    try { elements = (JSON.parse(r.text) as { elements?: OsmElement[] }).elements ?? []; } catch { skip("overpass json"); continue; }
+    const r = await overpassFetch(job.query, deps.fetchText, deps.sleep);
+    if (!r.ok) { skip(r.reason); continue; }
+    const elements: OsmElement[] = r.elements;
     for (const el of elements) {
       if (added >= max || checked >= max * 8) break;
       const t = el.tags ?? {};

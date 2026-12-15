@@ -164,3 +164,26 @@ describe("the real offer page", () => {
     expect(html).not.toMatch(/testimonial|★/i);
   });
 });
+
+describe("overpassFetch: falls back to other servers", () => {
+  it("tries the next server after a 502/429 and returns the first good answer", async () => {
+    const { overpassFetch } = await import("../src/lib/crashExplainer.js");
+    const calls: string[] = [];
+    const fetchText = async (url: string) => {
+      calls.push(url);
+      if (url.includes("overpass-api.de")) return { ok: false, status: 502, text: "<html>busy</html>" };
+      return { ok: true, status: 200, text: JSON.stringify({ elements: [{ type: "node", id: 1, tags: {} }] }) };
+    };
+    const r = await overpassFetch("q", fetchText as never, async () => {});
+    expect(r.ok && r.elements).toHaveLength(1);
+    expect(calls[0]).toContain("overpass-api.de");
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+  });
+  it("rejects an Overpass error page served with 200 and reports the last status", async () => {
+    const { overpassFetch } = await import("../src/lib/crashExplainer.js");
+    const fetchText = async () => ({ ok: true, status: 200, text: "<?xml version='1.0'?><osm><remark>runtime error: Query timed out</remark></osm>" });
+    const r = await overpassFetch("q", fetchText as never, async () => {});
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.reason).toMatch(/timed out|json/);
+  });
+});
