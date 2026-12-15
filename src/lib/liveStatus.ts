@@ -173,6 +173,7 @@ export function deriveLive(i: LiveInputs): Record<string, LiveStatus> {
     } else if (b.launching) s = make("building", b.launching, base);
     else if (lastPost) s = make("quiet", `Geen nieuwe video sinds ${shortDate(lastPost)}`, base);
     else if (b.liveSince && active && ranRecently(3)) s = make("live", `Online sinds ${shortDate(b.liveSince)}; agent liep ${shortDate(lastRun!)}`, base);
+    else if (b.liveSince && now - Date.parse(b.liveSince) <= 3 * DAY) s = make("live", `Online sinds ${shortDate(b.liveSince)}`, base);
     else if (b.liveSince) s = make("quiet", `Online sinds ${shortDate(b.liveSince)}; geen activiteit in 3 dagen`, base);
     else if ((products.active ?? 0) > 0) s = make("live", `${products.active} product(en) live`, base);
     else if (active && lastRun) s = make("running", `${team.filter((a) => a.enabled).map((a) => a.name ?? a.id).join(", ")} liep ${shortDate(lastRun)}`, base);

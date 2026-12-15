@@ -17,6 +17,8 @@ function inputs(over: Partial<LiveInputs> = {}): LiveInputs {
       { id: "etsy-pod", businessId: "etsy-pod", enabled: false, health: "paused", lastRunAt: day("2026-12-14") },
       { id: "routify", businessId: "roadgem", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "clipping", businessId: "clipping", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
+      { id: "crash-explainer", businessId: "crash-explainer", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
+      { id: "datawinkel", businessId: "apify-store", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
     ],
     pauses: { "black-box-files:youtube": "Jarne 12 dec: Black Box Shorts even stil", "etsy-pod:instagram": "Etsy uit", "routify:instagram": "Account in beroep" },
     autonomy: { "black-box-files": { youtube: false }, whatif: { youtube: true }, "the-sticks": { youtube: true }, routify: { youtube: true, instagram: true, facebook: true }, clipping: { instagram: true } },
@@ -83,9 +85,15 @@ describe("derived business status", () => {
   });
 
   it("shows new businesses that are still launching as in progress, with why", () => {
-    expect(live["apify-store"]).toMatchObject({ state: "building", label: "In opbouw", tone: "test" });
-    expect(live["apify-store"].detail).toMatch(/Apify-account/);
-    expect(live["crash-explainer"].state).toBe("building");
+    const launching = BUSINESSES.map((b) => (b.id === "apify-store" ? { ...b, liveSince: undefined, launching: "wacht op publicatie" } : b));
+    const l = deriveLive(inputs({ businesses: launching, agents: [] }));
+    expect(l["apify-store"]).toMatchObject({ state: "building", label: "In opbouw", tone: "test", detail: "wacht op publicatie" });
+  });
+
+  it("shows Crash Explainer and the Datawinkel as live once they are online and their agent runs (15 Dec)", () => {
+    expect(live["crash-explainer"]).toMatchObject({ state: "live", tone: "live" });
+    expect(live["apify-store"]).toMatchObject({ state: "live", tone: "live" });
+    expect(live["crash-explainer"].detail).toMatch(/Online sinds 15 dec/);
   });
 
   it("shows a business whose agent runs as running, and turns it red when the agent fails", () => {
@@ -93,6 +101,12 @@ describe("derived business status", () => {
     expect(live.beleggen).toMatchObject({ state: "live", tone: "live" });
     const failing = deriveLive(inputs({ agents: [{ id: "copytrade", businessId: "copy-trade", enabled: true, health: "failing", lastRunAt: null, reason: "kapot" }] }));
     expect(failing["copy-trade"]).toMatchObject({ state: "problem", tone: "error" });
+  });
+
+  it("calls a business that went online in the last 3 days live, even before its agent ran", () => {
+    const l = deriveLive(inputs({ agents: [] }));
+    expect(l["apify-store"]).toMatchObject({ state: "live", tone: "live" });
+    expect(l["apify-store"].detail).toBe("Online sinds 15 dec");
   });
 
   it("says a channel is quiet when nothing went online in 7 days", () => {

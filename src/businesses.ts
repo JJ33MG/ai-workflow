@@ -276,7 +276,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     phase: 4,
     channels: ["Apify Store (betalen per resultaat)"],
     targetCents: [5_000, 50_000],
-    launching: "15 dec: 2 Actors gebouwd en getest; wachten tot Jarne een Apify-account maakt en ze publiceert (stappen op de pagina Datawinkel)",
+    liveSince: "2026-12-15",
     plan: "Eerst Top Sights Ranked ($3 per 1.000) en Places Along a Route ($1,50 per 1.000). Na publicatie elke week de gebruikers en runs bekijken; wat aanslaat krijgt broertjes (zelfde bron, andere vraag). Onderhoud: de testen draaien bij elke wijziging; de bronnen zijn officiële API's die zelden veranderen.",
   },
   {
@@ -286,11 +286,11 @@ export const BUSINESSES: BusinessDefinition[] = [
     kind: "B2B-dienst (animaties)",
     description: "Illustratieve 2D/3D-animaties van verkeersongevallen voor Engelstalige letselschadekantoren (VS eerst): $390 per video, binnen 72 uur, altijd gelabeld \"Illustrative animation\" en alleen gebouwd uit de feiten van het kantoor.",
     phase: 4,
-    channels: ["Aanbodpagina /crash-explainer (Brain)", "Koude e-mail VS, VK, Ierland, Canada volgens de landentabel (uit tot Jarne 2 domeinen + 3 mailboxen heeft en verzenden aanzet)"],
+    channels: ["crashexplainer.com", "Koude e-mail VS, VK, Ierland, Canada volgens de landentabel (opwarmen vanaf 16 dec, 10 per dag)"],
     targetCents: [0, 180_000],
-    launching: "fase 1 (15 dec): demo's, aanbodpagina, leads en conceptmails; er wordt niets verstuurd tot Jarne een verzenddomein heeft",
+    liveSince: "2026-12-15",
     plan: "Fase 1: 2 demo's, aanbodpagina met bestelformulier, leads uit openbare bronnen (alleen info@/intake@), eerste 10 conceptmails ter controle bij Jarne. Daarna (Jarne, 15 dec): 3 mailboxen op 2 aparte domeinen, 3-4 weken opwarmen van 10 naar 150 mails per dag (max. 50 per mailbox), alleen landen die de landentabel toelaat, automatische pauze bij bounces of klachten; antwoorden eerst door Jarne gelezen, later door een AI-stap met zijn akkoord.",
-    links: [{ label: "Aanbodpagina", url: "https://ai-workflow-production-4c95.up.railway.app/crash-explainer" }],
+    links: [{ label: "Aanbodpagina", url: "https://crashexplainer.com" }],
     // The 30-day deletion of case files is a promise to the firms: it keeps running if the business is stopped or parked.
     keepRunning: ["crash-explainer:purge_files"],
   },
