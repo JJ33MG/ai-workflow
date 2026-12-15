@@ -11,66 +11,87 @@ Preview videos: `preview_landscape_1920x1080.mp4`, `preview_portrait_1080x1620.m
 opening on the cover; real play from all four chapters; `tools/make_previews.mjs`). Not in git (mp4s are ignored): they
 are on the build machine in this folder and must be put on the video server before Jarne can download them.
 
-## Form answers
+## Form answers (in the order of the portal's screens, 15 Dec)
 
-**Title**
-Plank to Paradise
+### Screen 0: "Before you submit" checklist
+- Loads and plays in desktop Chrome within 20 seconds, no errors: tick (2.2 MB, tested in Chromium in a sandboxed iframe).
+- Tested and works on mobile, or it's marked desktop only: tick (it is marked desktop only below).
+- Default language is English: tick (since 15 Dec always English; Dutch only if the player picks it in Settings).
+- The first minute makes it clear what to do: tick (checklist at the top always shows the next goal).
+- Someone other than you has tested and played the game start to finish: tick ONLY after Jarne (or a friend) has played all 4 chapters. Claude's automatic tests do not count.
+- Not an asset-based template or a 1:1 clone; I own or have the rights to all code, art and sound: tick (own code, models, textures; sound effects made in code; one Mixkit music track with a free licence, see CREDITS.txt).
 
-**Short description**
+### Screen 1: Upload
+- Game name: `Plank to Paradise`
+- Game engine: `HTML5`
+- Upload files: unzip `plank-to-paradise-3d.zip` first, then **Select folder** and pick the unzipped folder (it holds `index.html`, `game.js`, `CREDITS.txt` and the folder `audio`). Using Select folder keeps the `audio` folder.
+- Does your game save progress?: **Yes, using the Data Module from the CrazyGames SDK**
+- The game supports mobile devices: **leave empty** (desktop only: mouse and keyboard, no touch)
+- The game is an online multiplayer game: **leave empty**
+- The game supports CrazyGames muting audio through SDK: **tick**
+
+### Screen 2: QA
+- Initial download size <50MB: Yes (automatic)
+- Complies to Gameplay requirements: **Yes**
+- Runs on all CrazyGames domains: **Yes** (only relative paths; the only outside request is the CrazyGames SDK)
+- Browser checks: open **Preview**, start a new game and play a minute in Chrome. Works: **Yes**
+- Device checks: Mobile: this row should not count for a desktop-only game; if it is still shown, choose **No** (the game is not made for phones).
+- No external ads: **Yes**
+- Does not offer external login options: **Yes**
+- In-game mention of Terms & Conditions and/or Privacy Policy: **N/A** (no account, no data collected)
+
+### Screen 3: Details
+- Category: **Adventure** (if not offered: Survival, else Action)
+- Tags (max 5, pick from the list): **Survival, Crafting, 3D, Building, Island**. If one is missing, use Ocean, Shark, Sandbox or Blocky.
+- Description (copy):
+
+```
 Your plane goes down at sea and you wake up on a single plank. Grow a raft, fend off the shark, sail through a storm to an island and bring the other survivors home.
 
-**Description (long)**
 Plank to Paradise is a cozy 3D survival adventure in a blocky world, told in four chapters.
 
-Chapter 1, On the raft: your plane has crashed into the ocean and all you have is one plank and a hook. Fish planks, palm leaves and scrap out of the water, grow your raft block by block, craft a spear and scare off the shark that keeps circling and biting chunks out of your raft. Keep an eye on hunger and thirst: catch fish, cook them on a campfire and boil seawater into something drinkable. A crackling radio tells you that you are not the only survivor.
+Chapter 1, On the raft: all you have is one plank and a hook. Fish planks, palm leaves and scrap out of the water, grow your raft block by block, craft a spear and scare off the shark that keeps biting chunks out of your raft. Catch fish, cook them on a campfire and boil seawater to drink. A crackling radio tells you that you are not the only survivor.
 
 Chapter 2, Sailing: build a sail and a rudder and steer by the map and the wind. Rescue a dog or a cat drifting on a door, ride out a storm with lightning and towering waves, and follow the smoke on the horizon to an island.
 
 Chapter 3, The island: gather, chop, dig and build. Make a camp with a real hut, find fresh water at the waterfall, plant crops, hunt with a bow and raise an antenna on the hill so the radio can reach the others.
 
-Chapter 4, Paradise: sail out to the three survivors on their islets and bring them home, build a village together and spend an evening around the fire. When a ship finally appears, the last choice is yours: light the signal fire and go home, or stay in Paradise.
+Chapter 4, Paradise: sail out to the three survivors on their islets, bring them home, build a village together and spend an evening around the fire. When a ship finally appears, the last choice is yours: light the signal fire and go home, or stay in Paradise.
 
 Features:
-- Four chapters with a story, clear goals and a checklist that always tells you what to do next
-- Real stakes: hunger, thirst, the shark, the storm (you can die, and your things float nearby for a while)
-- Crafting, building with blocks, cooking, farming, fishing, a bow, a pet that follows you
-- Day and night, rain, storms and a calm ocean soundtrack; all models, textures and sounds made for this game
-- Saves automatically; continue any time
-- English and Dutch
+- Four chapters with a story and a checklist that always shows your next goal
+- Real stakes: hunger, thirst, the shark and the storm
+- Crafting, building, cooking, farming, fishing, a bow and a pet that follows you
+- Day and night, rain, storms and a calm ocean soundtrack
+- Saves automatically, continue any time
+```
 
-**Controls**
-- Move: W A S D or the arrow keys (AZERTY: Z Q S D works, the keys are read by position)
-- Look around: mouse (click the game to start; the pointer is locked while playing)
-- Use / throw the hook / hit / chop: left mouse button or F (hold to reel in)
-- Remove a block, dig, pick up: right mouse button or R (hold)
-- Jump / swim up: Space
-- Pick an item: Q / E, mouse wheel or 1-9; Tab switches the item group (island)
-- Craft menu: C. Map: M. Village menu: V (chapter 4)
-- Pause / settings (mouse sensitivity, invert Y, language): P, or Esc to release the mouse
+- Controls (copy):
 
-**Category**
-Adventure (alternative: Survival / Simulation, whichever the form offers)
+```
+Click the game to start (the mouse pointer is locked while you play).
+Move: W A S D or arrow keys
+Look around: mouse
+Use, throw the hook, hit, chop: left mouse button or F (hold to reel in)
+Remove a block, dig, pick up: right mouse button or R (hold)
+Jump, swim up: Space
+Pick an item: Q / E, mouse wheel or 1-9; Tab switches the item group
+Craft: C. Map: M. Village: V (chapter 4)
+Pause and settings: P. Esc releases the mouse.
+```
 
-**Tags** (pick the ones the form offers)
-Survival, Adventure, 3D, Crafting, Building, Ocean, Raft, Shark, Island, Sandbox, Blocky, First Person, Story, Mouse, Keyboard, 1 Player
+- Which tools did you use?: pick what the list offers: **an AI option / Claude** (the game was made with Claude; be honest), **JavaScript / HTML5**, and **three.js** if listed.
 
-**Orientation**
-Landscape.
+### Screen 4: Last step
+- Google Play Store, iOS App Store, Steam: **leave empty**
+- Marketing creatives URL: **leave empty**
+- Cover images (title is centred, clear of the label zone top-left):
+  Landscape 16:9 `cover_landscape_1920x1080.png`, Portrait 2:3 `cover_portrait_800x1200.png`, Square 1:1 `cover_square_800x800.png`
+- Preview videos (18 s, MP4, no sound): Landscape `preview_landscape_1920x1080.mp4`, Portrait `preview_portrait_1080x1620.mp4`
+- Mobile orientation: not shown for a desktop-only game; if it is, choose **Landscape**.
+- Submit.
 
-**Mobile support**
-No: desktop only (mouse and keyboard, first-person view with pointer lock). There are no touch controls.
-
-**Technology**
-HTML5, WebGL (three.js 0.170, bundled), JavaScript, Web Audio. One music file (Mixkit, free licence; see CREDITS.txt), all sound effects synthesised in code.
-
-**Progress save**
-Yes, using the Data Module from the CrazyGames SDK (the game saves through `SDK.data`; if the module is not enabled it falls back to localStorage). Save size about 1-4 KB.
-
-**Ads / in-game purchases**
-No in-game purchases. A midgame ad is requested only at the three chapter breaks (on the "next chapter" button of the chapter card), with the game paused and muted while it plays; in Basic Launch ads are disabled and the game simply continues.
-
-**Age**
-PEGI 12 compatible: mild cartoon peril in a blocky style (a shark, a boar you can hunt with a bow); no blood or gore (damage shows as a red screen edge), no bad language.
+Reference facts (if a field asks): landscape; desktop only; HTML5/WebGL (three.js 0.170 bundled); no in-game purchases; a midgame ad only at the 3 chapter breaks; PEGI 12 (mild cartoon peril, no blood).
 
 ## Requirements checklist (CrazyGames docs, read 13 Dec 2026)
 
@@ -86,7 +107,7 @@ PEGI 12 compatible: mild cartoon peril in a blocky style (a shark, a boar you ca
 | Mute and pause during a video ad, block input until `adFinished`/`adError` | OK: muted on `adStarted`, the chapter card stays up until the ad ends or fails; a second click is ignored |
 | Game continues when ads are disabled (Basic Launch, adblock, unfilled, cooldown) | OK (tested with a stand-in SDK) |
 | Save progress through the Data Module | OK, localStorage fallback when the module is off; well under the 1 MB limit |
-| Language from `systemInfo.locale`, English fallback | OK: Dutch for nl-*, English otherwise; the player's own pick in settings wins |
+| Default language English | OK: always English at start (15 Dec); Dutch only when the player picks it in Settings |
 | English localisation | OK |
 | No custom fullscreen button | OK: none |
 | No external links / cross-promotion / external ads / external login | OK: none in the game (CREDITS.txt only names licences) |
@@ -110,20 +131,17 @@ PEGI 12 compatible: mild cartoon peril in a blocky style (a shark, a boar you ca
 
 Nothing has been submitted. Do these yourself:
 
-1. Play it first: https://ai-workflow-production-4c95.up.railway.app/games/plank-to-paradise-3d/build/index.html
-2. Download the kit (dashboard, page Games, card "Plank to Paradise 3D"):
+1. Play it start to finish first (needed for the checklist): https://ai-workflow-production-4c95.up.railway.app/games/plank-to-paradise-3d/build/index.html
+2. Download the kit (also on the dashboard, page Games, card "Plank to Paradise 3D"):
    - Zip: https://ai-workflow-production-4c95.up.railway.app/games/plank-to-paradise-3d/store/plank-to-paradise-3d.zip
    - Covers: https://ai-workflow-production-4c95.up.railway.app/games/plank-to-paradise-3d/store/cover_landscape_1920x1080.png ,
      https://ai-workflow-production-4c95.up.railway.app/games/plank-to-paradise-3d/store/cover_portrait_800x1200.png ,
      https://ai-workflow-production-4c95.up.railway.app/games/plank-to-paradise-3d/store/cover_square_800x800.png
-   - The two preview videos (once they are on the video server; they are not in git).
-3. Open the CrazyGames Developer Portal: https://developer.crazygames.com/ and log in with the account you used for Gravity Toss.
-4. Add a new game and upload `plank-to-paradise-3d.zip` as an HTML5 game (same flow as Gravity Toss).
-5. In the portal's preview (their QA tool), play a minute: you should see the SDK events (loading, gameplay start/stop) without errors.
-6. Fill in the form with the answers above. Important choices: Orientation landscape; mobile/touch: no (desktop only);
-   Progress save: "Yes, using the Data Module from the CrazyGames SDK".
-7. Upload the 3 covers and the 2 preview videos, then submit.
-8. Tell Claude the Game ID, so the Games page shows "submitted".
+   - Videos: https://ai-workflow-production-4c95.up.railway.app/files/videos/ebc7d46bd6088027.mp4 (landscape) ,
+     https://ai-workflow-production-4c95.up.railway.app/files/videos/5ed964f05afd8f4e.mp4 (portrait)
+3. Open https://developer.crazygames.com/ (same account as Gravity Toss), My Games, add a new game.
+4. Fill in every screen with the answers above, then Submit.
+5. Tell Claude the Game ID, so the Games page shows "submitted".
 
 CrazyGames docs used: https://docs.crazygames.com/requirements/technical/ , https://docs.crazygames.com/requirements/gameplay/ ,
 https://docs.crazygames.com/requirements/game-covers/ , https://docs.crazygames.com/requirements/ads/ , https://docs.crazygames.com/sdk/game/ ,
