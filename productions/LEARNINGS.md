@@ -207,6 +207,8 @@ From a video on the new rules for faceless channels. How they apply here:
   trip as hook still trails the short question formats. Old ones still flat (Austria 192, Alps 240, Christmas 136).
   Today: one Famous or hidden? (RoamGem 20, red card) and one short question (RoamGem 21, photo challenges, moving shot).
 
+- 15 Dec 2026 (stats 14-15 Dec): the yes/no vignette question wins again: "Do you need a vignette to drive in Norway?" 237 views (Switzerland 204), Famous or hidden? Neuschwanstein 142. Traffic sources now show the Shorts feed brings 95% of the views (Switzerland: SHORTS 95%, search 4%), so the first second decides everything. Early numbers for 14 Dec are low (Ronda photo question 20, electric 28) but not a full day yet. Today: one Famous or hidden? and one country yes/no question.
+
 ## What If
 
 - 9 Dec: no What If channel in `/api/youtube/stats` yet, so no numbers; episodes 1-3 wait in the library. Once it has
