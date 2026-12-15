@@ -1,8 +1,8 @@
 {
   "actorSpecification": 1,
   "name": "top-sights-ranked",
-  "title": "Top Sights Near Any Place, Ranked by Wikipedia Interest",
-  "description": "Give a city, area or coordinates and get its sights ranked by how many people actually look them up (60-day Wikipedia pageviews), with type, heritage status, coordinates, distance, image and a short summary. For travel apps, AI trip planners and content.",
+  "title": "Top Sights API: Ranked Attractions from Wikipedia, No API Key",
+  "description": "Things to do in any city as clean JSON: sights, attractions and landmarks ranked by real interest (60-day Wikipedia pageviews), with type, heritage status, coordinates, image and summary. No API key. Works as a tool for AI agents (Apify MCP).",
   "version": "0.1",
   "buildTag": "latest",
   "minMemoryMbytes": 256,

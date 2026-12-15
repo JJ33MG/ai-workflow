@@ -79,7 +79,7 @@ Begin met **top-sights-ranked**, daarna **route-corridor-places**.
    1. **Pricing**: kies **flat fee for everyone** (één prijs voor iedereen; later kunnen we kortingen per niveau zetten).
    2. **Primary event**: kies **apify-default-dataset-item** (betalen per resultaat).
    3. **Default events**: zet de prijs van **apify-default-dataset-item** op
-      - top-sights-ranked: **$0.003** (= $3 per 1.000 bezienswaardigheden)
+      - top-sights-ranked: **$0.002** (= $2 per 1.000 bezienswaardigheden; marktonderzoek 15 dec)
       - route-corridor-places: **$0.0015** (= $1,50 per 1.000 plekken)
       Laat **apify-actor-start** staan op de standaardprijs ($0.00005): dan betaalt Apify de eerste 5 seconden rekentijd.
    4. **Additional events**: niets toevoegen.

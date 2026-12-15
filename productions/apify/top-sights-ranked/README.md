@@ -1,4 +1,4 @@
-# Top Sights Near Any Place, Ranked by Wikipedia Interest
+# Top Sights API: Ranked Attractions from Wikipedia, No API Key
 
 Give a city, an area or coordinates and get its **sights ranked by how many people actually look them up**: the sum of
 their Wikipedia pageviews over the last 60 days. Each sight comes with its **type** (museum, castle or palace,
@@ -8,6 +8,12 @@ distance from the centre, a 640 px image, a short description and a 3-sentence s
 Lists of "attractions" from map data treat a bench-sized monument and a cathedral the same. This Actor ranks them by
 real-world interest, leaves out stations, schools, companies and districts, and works for **any place on Earth in any
 Wikipedia language**.
+
+## Use it as a tool for AI agents
+
+This Actor works with Apify's MCP server, so AI assistants and agents (Claude, ChatGPT, Cursor and others) can call it
+directly: "find the top 20 things to do in Porto" returns ranked, typed JSON. No API key or account setup for the
+data sources is needed.
 
 ## What you can use it for
 
@@ -78,7 +84,7 @@ how many articles were considered.
 
 ## Pricing
 
-**Pay per result: $3.00 per 1,000 sights** ($0.003 per sight). You pay only for sights saved, plus Apify's small start
+**Pay per result: $2.00 per 1,000 sights** ($0.002 per sight). You pay only for sights saved, plus Apify's small start
 fee per run. Set a "maximum cost per run" and the Actor stops cleanly when it is reached.
 
 ## Limits and good to know
