@@ -275,9 +275,90 @@ model Idea {
   status     String    @default("new")
   feedback   String?
   decidedAt  DateTime?
+  /// Idea lab (15 Dec): the business a built idea became, so its sales count as the idea's outcome.
+  businessId String?
   createdAt  DateTime  @default(now())
 
   @@index([status, createdAt])
+}
+
+/// Idea lab (Jarne, 15 Dec): concrete evidence of unusual products or businesses that made money, found on the web or X.
+model IdeaEvidence {
+  id        String   @id @default(cuid())
+  /// Normalised source URL (dedupe key)
+  url       String   @unique
+  what      String
+  /// Who pays, and for what
+  payer     String
+  /// The money as stated ("$12k MRR", "$40k in 3 months")
+  amount    String
+  amountUsd Float?
+  /// When it happened or was reported (as stated)
+  dated     String?
+  sector    String?
+  /// claude-web | grok-x
+  source    String
+  usedCount Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Idea lab: one raw candidate of a daily run, with its scores, gates and the debate about it.
+model IdeaCandidate {
+  id        String   @id @default(cuid())
+  /// Prague day of the run (YYYY-MM-DD)
+  day       String
+  runId     String
+  /// daily | topic
+  origin    String   @default("daily")
+  title     String
+  /// What it sells, the buyer, the price, the first-10-buyers path, the advantage, evidence URLs, ...
+  concept   Json
+  /// novelty, evidence, timeToSale, cost, risk, fit, taste (0-10)
+  scores    Json     @default("{}")
+  total     Float    @default(0)
+  /// Hard gates it failed (empty = passed)
+  gates     Json     @default("[]")
+  critic    String?
+  taste     String?
+  rebuttal  String?
+  /// Short Dutch summary of the debate
+  debate    String?
+  /// rejected | shortlist | pitched
+  verdict   String   @default("rejected")
+  ideaId    String?
+  createdAt DateTime @default(now())
+
+  @@index([day])
+  @@index([createdAt])
+}
+
+/// Idea lab lessons: rules the generator and critic follow. Hard ones are seeded and never loosened; taste ones are
+/// learned from Jarne's votes, his reasons and outcomes (candidate -> kept -> dropped, like the trader's lessons).
+model IdeaLesson {
+  id        String    @id @default(cuid())
+  key       String    @unique
+  rule      String
+  /// hard | taste
+  kind      String
+  /// avoid | prefer
+  polarity  String    @default("avoid")
+  /// Optional regex (case-insensitive) on a candidate's title and pitch line: a hit fails the hard gate
+  pattern   String?
+  /// candidate | kept | dropped
+  status    String    @default("candidate")
+  /// seed | feedback | votes | retro | outcome
+  origin    String
+  support   Int       @default(0)
+  against   Int       @default(0)
+  why       String?
+  keptAt    DateTime?
+  droppedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([status])
 }
 
 /// Copy-trade paper test: one buy or sell from FOMO's app feed.

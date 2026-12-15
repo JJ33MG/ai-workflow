@@ -1,0 +1,489 @@
+// The idea lab (Jarne, 15 Dec: "dezelfde denkwijze als de handelsagent"): Scout's daily loop.
+//   04:17  idea_research  the web (Claude web search, cheap model) and X (Grok, cheap model, 1 question) for concrete proof
+//                         of unusual things that made money -> IdeaEvidence (dedupe by URL)
+//   06:37  idea_lab       learn from Jarne's votes, generate ~20 raw candidates (cheap model) from the evidence and our
+//                         unfair advantages, hard gates, critic + Jarne-taste judge (cheap), debate of the top few
+//                         (mid model: proposer rebuttal + verdict), at most 2 pitches a day through createPitch/queueIdea
+//   Sun    idea_retro     votes, reasons and outcomes -> lessons; scoreboard; new coach notes (versioned, reversible)
+// The whole lab stays under a daily cap (setting ideas.lab, default €0.40 of Claude) and skips what does not fit.
+import { z } from "zod";
+import { BUSINESSES } from "../businesses.js";
+import { config } from "../config.js";
+import { db, getSetting, setSetting } from "../db.js";
+import { askJson, askResearch } from "../lib/claude.js";
+import { askGrok, isGrokConfigured } from "../lib/grok.js";
+import {
+  type Concept, type Guidance, type LessonLike, type Scores, SCORE_DIMS, SEED_LESSONS, UNFAIR_ADVANTAGES, applySignals, buildGuidance, criticGates,
+  dedupeEvidence, feedbackSignals, guardRetroLesson, labSettings, normalizeUrl, pickWinners, preGates, ranked, scoreboard, totalScore, voteSignals,
+  type LabSettings, type Scoreboard, type Signal,
+} from "../lib/ideaLab.js";
+import { tasteDigest } from "../lib/ideas.js";
+import { startOfDay } from "../lib/money.js";
+import { pragueClock, toDigest } from "../lib/notify.js";
+import { createPitch } from "../lib/pitches.js";
+import type { TaskContext } from "./types.js";
+
+export const LAB_AGENT = "scout";
+export const LAB_KEY = "ideas.lab";
+export const GUIDANCE_KEY = "ideas.guidance";
+export const LEARNED_KEY = "ideas.learned";
+export const OUTCOMES_KEY = "ideas.outcomes";
+export const SCOREBOARD_KEY = "ideas.scoreboard";
+export const LAST_RUN_KEY = "ideas.lastRun";
+
+/** The model calls, swappable in tests (never the real API there). */
+export interface Ai {
+  json: typeof askJson;
+  research: typeof askResearch;
+  grok: typeof askGrok;
+  grokOn: () => boolean;
+}
+export const realAi: Ai = { json: askJson, research: askResearch, grok: askGrok, grokOn: isGrokConfigured };
+
+const today = (now: Date) => pragueClock(now).day;
+const eur = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
+
+export const loadLabSettings = async (): Promise<LabSettings> => labSettings(await getSetting(LAB_KEY));
+
+/** Scout's spend today in EUR cents (fractional, not rounded per row): Claude and Grok apart. */
+export async function labSpentToday(now = new Date()): Promise<{ claude: number; grok: number }> {
+  const rows = await db.cost.findMany({ where: { agentId: LAB_AGENT, occurredAt: { gte: startOfDay(now, config.timezone) }, category: { in: ["claude_api", "grok_api"] } }, select: { amountCents: true, currency: true, category: true } });
+  const out = { claude: 0, grok: 0 };
+  for (const r of rows) out[r.category === "grok_api" ? "grok" : "claude"] += r.amountCents * (r.currency.toUpperCase() === "USD" ? config.budget.usdToEur : 1);
+  return out;
+}
+
+class CapReached extends Error {}
+async function assertCap(s: LabSettings, now: Date, step: string) {
+  const spent = (await labSpentToday(now)).claude;
+  if (spent >= s.capCents) throw new CapReached(`daglimiet van het ideeënlab bereikt (${eur(spent)} van ${eur(s.capCents)}) vóór ${step}`);
+}
+
+// ---------- lessons ----------
+
+/** Seeds every hard lesson and the explicit taste ones as kept; hard rules follow the code (rule and pattern). */
+export async function seedLessons(): Promise<void> {
+  for (const l of SEED_LESSONS) {
+    await db.ideaLesson.upsert({
+      where: { key: l.key },
+      create: { key: l.key, rule: l.rule, kind: l.kind, polarity: l.polarity, pattern: l.pattern, why: l.why, status: "kept", origin: "seed", keptAt: new Date() },
+      update: l.kind === "hard" ? { rule: l.rule, pattern: l.pattern, kind: "hard", polarity: l.polarity, status: "kept", droppedAt: null } : {},
+    });
+  }
+}
+
+const allLessons = async (): Promise<LessonLike[]> => db.ideaLesson.findMany({ orderBy: { createdAt: "asc" } });
+
+/** Applies signals and stores every lesson they touched. Returns the status changes. */
+async function learn(signals: Signal[], origin: string, now: Date) {
+  if (!signals.length) return [];
+  const r = applySignals(await allLessons(), signals, origin, now);
+  const touched = new Set(signals.map((s) => s.key));
+  for (const l of r.lessons.filter((x) => touched.has(x.key))) {
+    const data = { rule: l.rule, kind: l.kind, polarity: l.polarity, pattern: l.pattern, status: l.status, support: l.support, against: l.against, why: l.why, keptAt: l.keptAt ?? null, droppedAt: l.droppedAt ?? null };
+    await db.ideaLesson.upsert({ where: { key: l.key }, create: { key: l.key, origin: l.origin, ...data }, update: data });
+  }
+  return r.changes;
+}
+
+/**
+ * Every vote and reason Jarne gave that was not learned yet (or changed since): his reasons map to lessons, and a vote
+ * on a lab pitch counts for or against its advantage and sector. Safe to re-run: each idea is learned once per state.
+ */
+export async function learnFromVotes(now = new Date()) {
+  const learned = (await getSetting<Record<string, string>>(LEARNED_KEY)) ?? {};
+  const ideas = await db.idea.findMany({ where: { status: { in: ["build", "done", "no", "later"] } }, select: { id: true, status: true, feedback: true } });
+  const fresh = ideas.filter((i) => learned[i.id] !== `${i.status}|${i.feedback ?? ""}`);
+  if (!fresh.length) return { ideas: 0, changes: [] as { key: string; from: string | null; to: string }[] };
+  const cands = await db.ideaCandidate.findMany({ where: { ideaId: { in: fresh.map((i) => i.id) } }, select: { ideaId: true, concept: true } });
+  const conceptOf = new Map(cands.map((c) => [c.ideaId, c.concept as unknown as Concept]));
+  const signals: Signal[] = [];
+  for (const i of fresh) {
+    if (i.status === "no" || i.status === "later") signals.push(...feedbackSignals(i.feedback));
+    signals.push(...voteSignals(i.status, conceptOf.get(i.id) ?? null));
+    learned[i.id] = `${i.status}|${i.feedback ?? ""}`;
+  }
+  const changes = await learn(signals, "votes", now);
+  await setSetting(LEARNED_KEY, learned);
+  return { ideas: fresh.length, changes };
+}
+
+// ---------- guidance (versioned, reversible) ----------
+
+export interface StoredGuidance { current: Guidance & { notes: { generator?: string; critic?: string } }; history: (Guidance & { notes: { generator?: string; critic?: string } })[] }
+
+export async function currentGuidance(): Promise<{ generator: string; critic: string; version: number }> {
+  const g = await getSetting<StoredGuidance>(GUIDANCE_KEY);
+  // Rebuilt from the lessons on every use: the hard rules always come from the database, never from stored text.
+  return { ...buildGuidance(await allLessons(), g?.current.notes ?? {}), version: g?.current.version ?? 0 };
+}
+
+export async function saveGuidance(notes: { generator?: string; critic?: string }, reason: string, now = new Date()) {
+  const g = await getSetting<StoredGuidance>(GUIDANCE_KEY);
+  const built = buildGuidance(await allLessons(), notes);
+  const next = { version: (g?.current.version ?? 0) + 1, at: now.toISOString(), reason: reason.slice(0, 300), ...built, notes };
+  await setSetting(GUIDANCE_KEY, { current: next, history: [...(g ? [g.current] : []), ...(g?.history ?? [])].slice(0, 20) });
+  return next.version;
+}
+
+/** Back to an earlier version's coach notes (as a new version, so this too can be undone). */
+export async function revertGuidance(version: number, now = new Date()) {
+  const g = await getSetting<StoredGuidance>(GUIDANCE_KEY);
+  const old = g?.history.find((h) => h.version === version) ?? (g?.current.version === version ? g.current : null);
+  if (!old) throw new Error(`Versie ${version} bestaat niet`);
+  return saveGuidance(old.notes, `teruggezet naar versie ${version}`, now);
+}
+
+// ---------- research: the evidence bank ----------
+
+/** Rotating lenses, so the bank fills from many corners of the internet, not one. */
+export const LENSES = [
+  "solo founders or tiny teams who publicly disclosed revenue for an unusual product (IndieHackers, Starter Story, X build-in-public)",
+  "small online businesses sold on Acquire.com, Flippa or Empire Flippers in the last 6 months with stated revenue, in odd niches",
+  "weird or unexpected digital products, data sets, APIs or reports that sell for $50+ to businesses",
+  "Telegram, Discord or WhatsApp bots and mini apps that charge users, with numbers",
+  "browser games, puzzle sites or interactive tools that earn through payments or licensing, with numbers",
+  "AI-generated media (video, images, audio) businesses that make money without the founder on camera, with revenue",
+  "programmatic SEO or directory sites with disclosed monthly revenue in unexpected niches",
+  "B2B micro-tools in app marketplaces (Shopify, Chrome Web Store, Figma, Slack, Zapier) with disclosed MRR in odd niches",
+  "personalised or 'made for you' digital products (not print) that sell at scale, with revenue",
+  "licensing or selling content to other businesses (stock video, game assets, data, training sets), with numbers",
+];
+
+const EvidenceSchema = z.object({
+  items: z.array(z.object({ url: z.string(), what: z.string(), payer: z.string(), amount: z.string(), dated: z.string(), sector: z.string() })),
+});
+
+/** One research run: Claude's web search and, when configured, one Grok question on X; new evidence into the bank. */
+export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?: TaskContext["log"]; taskId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const ai = o.ai ?? realAi;
+  const s = await loadLabSettings();
+  await assertCap(s, now, "het onderzoek");
+  const dayNo = Math.floor(now.getTime() / 86_400_000);
+  const lens = o.focus ?? LENSES[dayNo % LENSES.length];
+  const ask = `Find 6-10 concrete, recent (last 12 months) examples of: ${lens}. Prefer surprising ones; skip print-on-demand, Etsy, templates, ` +
+    "courses, newsletters and dropshipping. International, English-speaking markets. For each: what exactly is sold, who pays, the money " +
+    "figure as stated (e.g. $12k MRR), when, and the exact source URL.";
+  const notes: { text: string; urls: Set<string>; source: string }[] = [];
+  try {
+    const r = await ai.research({ agentId: LAB_AGENT, purpose: "idea_research_web", model: config.models.cheap, effort: "low", maxSearches: 4,
+      system: "You are a research assistant collecting hard evidence (money figures with sources) of unusual online businesses. Facts only.", prompt: ask });
+    notes.push({ text: r.text, urls: new Set(r.sources.map((x) => normalizeUrl(x.url)).filter((u): u is string => !!u)), source: "claude-web" });
+  } catch (err) {
+    await o.log?.warn(`Ideeënlab: webonderzoek niet gelukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId);
+  }
+  if (ai.grokOn()) {
+    try {
+      const g = await ai.grok({ agentId: LAB_AGENT, purpose: "idea_research_x", model: config.grok.sourcesModel, xDays: 14, web: true,
+        system: "You scan X for proof of money made. Report concrete posts with numbers, dates and the post URL. Be brief.", prompt: ask });
+      notes.push({ text: g.text, urls: new Set(g.sources.map((u) => normalizeUrl(u)).filter((u): u is string => !!u)), source: "grok-x" });
+    } catch (err) {
+      await o.log?.warn(`Ideeënlab: Grok niet gelukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId);
+    }
+  }
+  let added = 0;
+  for (const n of notes.filter((x) => x.text.trim())) {
+    await assertCap(s, now, "het uittrekken van bewijs");
+    const { items } = await ai.json({ agentId: LAB_AGENT, purpose: "idea_research_extract", model: config.models.cheap, effort: "low", schema: EvidenceSchema, maxTokens: 4000,
+      system: "Extract evidence items from research notes. Only items with a money figure and a source URL that appears in the list of found URLs. Never invent.",
+      prompt: `Notes:\n${n.text.slice(0, 12000)}\n\nFound URLs:\n${[...n.urls].slice(0, 40).join("\n")}` });
+    // Only URLs the search really returned (the model cannot add one).
+    const known = new Set((await db.ideaEvidence.findMany({ select: { url: true } })).map((e) => e.url));
+    const fresh = dedupeEvidence(items.filter((i) => { const u = normalizeUrl(i.url); return u != null && n.urls.has(u); }), known);
+    for (const e of fresh) {
+      await db.ideaEvidence.create({ data: { url: e.url, what: e.what.slice(0, 400), payer: e.payer.slice(0, 200), amount: e.amount.slice(0, 120), amountUsd: e.amountUsd, dated: e.dated?.slice(0, 40) || null, sector: e.sector?.slice(0, 60) || null, source: n.source } });
+      added++;
+    }
+  }
+  const total = await db.ideaEvidence.count();
+  await o.log?.info(`Ideeënlab onderzoek (${lens.slice(0, 60)}…): ${added} nieuw bewijs, ${total} in de bank`, { added, total }, o.taskId);
+  return { added, total, lens };
+}
+
+// ---------- the daily lab ----------
+
+const ConceptSchema = z.object({
+  title: z.string(), oneLiner: z.string(), sells: z.string(), buyer: z.string(), price: z.string(), firstBuyers: z.string(),
+  advantage: z.string(), whyNotObvious: z.string(), sector: z.string(), evidenceUrls: z.array(z.string()),
+});
+const GenSchema = z.object({ candidates: z.array(ConceptSchema) });
+const ScoreSchema = z.object({ novelty: z.number(), evidence: z.number(), timeToSale: z.number(), cost: z.number(), risk: z.number(), fit: z.number() });
+const CriticSchema = z.object({
+  reviews: z.array(z.object({ index: z.number(), scores: ScoreSchema, basic: z.boolean(), local: z.boolean(), unproven: z.boolean(), needsAudience: z.boolean(), banRisk: z.boolean(), attack: z.string() })),
+});
+const TasteSchema = z.object({ judgements: z.array(z.object({ index: z.number(), taste: z.number(), reason: z.string() })) });
+const DebateSchema = z.object({
+  rounds: z.array(z.object({ index: z.number(), rebuttal: z.string(), verdict: z.enum(["pass", "fail"]), scores: ScoreSchema, summary: z.string() })),
+});
+const PitchSchema = z.object({
+  summary: z.string(), whyNow: z.string(), money: z.string(), cost: z.string(), effort: z.string(), firstStep: z.string(), risks: z.string(), body: z.string(),
+});
+
+const ABOUT =
+  "Jarne is a solo founder in Prague running an 'AI Agency Brain': Claude agents that build and run online businesses. Small budget, little time, " +
+  "no sales work, no face on camera, no personal identity on the shops. Goal now: something that SELLS, to the whole English-speaking world.";
+const ADVANTAGES = UNFAIR_ADVANTAGES.map((a) => `- ${a}`).join("\n");
+
+interface Row { id: string; concept: Concept; scores: Scores; gates: string[]; total: number; critic?: string; taste?: string; rebuttal?: string; debate?: string; verdict: string; ideaId?: string }
+
+/**
+ * One lab run. `origin` "daily" runs once a day (a re-run the same day does nothing); "topic" is Jarne's own question
+ * (/idee or chat). Pitches: at most `pitchesPerDay` a day over both. Stops cleanly when the daily cap is reached.
+ */
+export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; now?: Date; ai?: Ai; log?: TaskContext["log"]; taskId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const ai = o.ai ?? realAi;
+  const origin = o.origin ?? "daily";
+  const day = today(now);
+  const s = await loadLabSettings();
+  await seedLessons();
+  if (origin === "daily" && (await db.ideaCandidate.count({ where: { day, origin: "daily" } }))) return { skipped: "vandaag al gedraaid" };
+  const learned = await learnFromVotes(now);
+
+  try {
+    await assertCap(s, now, "het bedenken");
+  } catch (err) {
+    if (err instanceof CapReached) { await o.log?.warn(`Ideeënlab overgeslagen: ${err.message}`, undefined, o.taskId); return { skipped: err.message }; }
+    throw err;
+  }
+  // A first day (or Jarne's own topic): fill the bank first.
+  if ((await db.ideaEvidence.count()) < 5 || (origin === "topic" && o.topic)) {
+    try { await runResearch({ now, ai, focus: origin === "topic" ? `${o.topic} (and adjacent, unusual angles of it)` : undefined, log: o.log, taskId: o.taskId }); }
+    catch (err) { if (!(err instanceof CapReached)) await o.log?.warn(`Ideeënlab: onderzoek vooraf mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
+  }
+
+  const evidence = await db.ideaEvidence.findMany({ orderBy: [{ usedCount: "asc" }, { createdAt: "desc" }], take: 40 });
+  const bankUrls = new Set((await db.ideaEvidence.findMany({ select: { url: true } })).map((e) => e.url));
+  const lessons = await allLessons();
+  const guide = await currentGuidance();
+  const past = [
+    ...(await db.idea.findMany({ orderBy: { createdAt: "desc" }, take: 80, select: { title: true } })).map((i) => i.title),
+    ...(await db.ideaCandidate.findMany({ where: { createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } }, select: { title: true } })).map((c) => c.title),
+  ];
+  const decided = await db.idea.findMany({ where: { status: { in: ["build", "later", "no", "done"] } }, orderBy: { decidedAt: "desc" }, take: 30, select: { title: true, status: true, feedback: true } });
+  const runId = `${day}-${origin}-${now.getTime().toString(36)}`;
+  const count = origin === "topic" ? Math.min(10, s.candidates) : s.candidates;
+  const store = async (rows: Row[]) => {
+    for (const r of rows) {
+      await db.ideaCandidate.create({ data: { day, runId, origin, title: r.concept.title.slice(0, 160), concept: r.concept as object, scores: r.scores as object, total: r.total, gates: r.gates, critic: r.critic ?? null, taste: r.taste ?? null, rebuttal: r.rebuttal ?? null, debate: r.debate ?? null, verdict: r.verdict, ideaId: r.ideaId ?? null } });
+    }
+  };
+
+  // 1. Divergent: many raw candidates, cheap model.
+  const evList = evidence.map((e) => `- ${e.what} | payer: ${e.payer} | ${e.amount}${e.dated ? ` (${e.dated})` : ""} | ${e.url}`).join("\n");
+  const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 12000,
+    system: `You are the proposer in an idea lab. ${ABOUT}\n\n${guide.generator}`,
+    prompt: `Evidence bank (things that really made money):\n${evList || "- (empty)"}\n\nOur unfair advantages:\n${ADVANTAGES}\n\n` +
+      (o.topic ? `Jarne's question: "${o.topic}"\n\n` : "") +
+      `Write ${count} raw business candidates. Each one transplants a proven money-maker from the evidence (cite its URL in evidenceUrls, exactly as listed) ` +
+      "into a new angle that one of our advantages makes cheap or unique. Go far out of the box: combine unrelated things, serve buyers nobody serves, " +
+      "sell to businesses as well as people. Different sectors; at most a quarter about travel, video or games. Everything English-first and international. " +
+      "Each must SELL something concrete (buyer, price with a number) and say how the first 10 buyers find it without Jarne doing sales. " +
+      "whyNotObvious: why Jarne would not have thought of it himself. Keep fields short (max 25 words each).\n\n" +
+      `Already proposed (never repeat or rephrase):\n${past.slice(0, 120).map((t) => `- ${t}`).join("\n") || "- none"}`,
+  });
+  const rows: Row[] = gen.candidates.slice(0, count).map((c, i) => {
+    const concept: Concept = { ...c, evidenceUrls: c.evidenceUrls.slice(0, 5) };
+    return { id: String(i), concept, scores: { novelty: 0, evidence: 0, timeToSale: 0, cost: 0, risk: 0, fit: 0 }, total: 0, verdict: "rejected",
+      gates: preGates(concept, { lessons, bankUrls, pastTitles: past }) };
+  });
+  const alive = () => rows.filter((r) => !r.gates.length);
+
+  // 2. Adversarial: the critic and Jarne's taste, both cheap, on the survivors of the hard gates.
+  try {
+    if (alive().length) {
+      await assertCap(s, now, "de criticus");
+      const list = alive().map((r) => `#${r.id} ${JSON.stringify(r.concept)}`).join("\n");
+      const crit = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_critic", model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: 8000,
+        system: `You are the devil's advocate of an idea lab. ${ABOUT} Attack every candidate: is it basic or obvious (something Jarne already thought of)? ` +
+          "local (one country/language)? unproven (no real payers)? does it need our own audience or followers? legal, platform or ban risk? " +
+          "is the first-10-buyers path real? Score 0-10 (novelty, evidence strength, timeToSale = speed to first euro, cost = cheapness, risk = SAFETY, " +
+          `fit with our advantages). Be harsh: most raw ideas deserve novelty below 6.\n\n${guide.critic}`,
+        prompt: `Candidates:\n${list}\n\nFor each, by index: scores, the five flags, and attack = the strongest objection in one Dutch sentence.` });
+      const tasteLessons = lessons.filter((l) => l.kind === "taste" && l.status === "kept").map((l) => `- ${l.polarity === "prefer" ? "LIKES" : "DISLIKES"}: ${l.rule}`).join("\n");
+      await assertCap(s, now, "de smaakrechter");
+      const taste = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_taste", model: config.models.cheap, effort: "low", schema: TasteSchema, maxTokens: 4000,
+        system: "You judge business ideas exactly as Jarne would, from his votes and his learned taste. 10 = he would say 'build it now', 0 = 'super basic, I thought of that'.",
+        prompt: `Jarne's votes (newest first):\n${tasteDigest(decided)}\n\nHis taste:\n${tasteLessons || "- not learned yet"}\n\nCandidates:\n${list}\n\nFor each index: taste 0-10 and reason in one Dutch sentence.` });
+      for (const r of alive()) {
+        const c = crit.reviews.find((x) => String(x.index) === r.id);
+        const t = taste.judgements.find((x) => String(x.index) === r.id);
+        if (!c) { r.gates.push("niet beoordeeld door de criticus"); continue; }
+        r.scores = { ...c.scores, ...(t ? { taste: t.taste } : {}) };
+        r.total = totalScore(r.scores);
+        r.critic = c.attack.slice(0, 400);
+        r.taste = t?.reason.slice(0, 300);
+        r.gates.push(...criticGates(r.scores, c));
+      }
+    }
+
+    // 3. Convergent: the best few debated with the stronger model (proposer rebuttal, then a verdict).
+    const finalists = ranked(rows).slice(0, s.finalists);
+    if (finalists.length) {
+      await assertCap(s, now, "het debat");
+      const list = finalists.map((r) => `#${r.id} ${JSON.stringify(r.concept)}\nCritic: ${r.critic}\nTaste judge: ${r.taste ?? "-"}\nScores: ${JSON.stringify(r.scores)}`).join("\n\n");
+      const deb = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_debate", model: config.models.mid, effort: "medium", schema: DebateSchema, maxTokens: 8000,
+        system: `You run the final debate of an idea lab. ${ABOUT}\n\n${guide.critic}`,
+        prompt: `${list}\n\nFor each finalist: rebuttal = the proposer's best answer to the critic (Dutch, max 2 sentences); then judge honestly whether the idea still stands ` +
+          "(verdict pass/fail: fail when it is basic, local, unproven, needs our own audience, risky, or the first buyers are wishful), final scores 0-10, and summary = " +
+          "the debate in 2 Dutch sentences. Pass at most 3." });
+      for (const r of finalists) {
+        const d = deb.rounds.find((x) => String(x.index) === r.id);
+        if (!d) continue;
+        r.rebuttal = d.rebuttal.slice(0, 400);
+        r.debate = d.summary.slice(0, 500);
+        r.scores = { ...d.scores, ...(r.scores.taste != null ? { taste: r.scores.taste } : {}) };
+        r.total = totalScore(r.scores);
+        r.gates.push(...criticGates(r.scores, { basic: false, local: false, unproven: false, needsAudience: false, banRisk: false }));
+        if (d.verdict === "fail") r.gates.push("verloor het debat");
+        r.verdict = r.gates.length ? "rejected" : "shortlist";
+      }
+    }
+  } catch (err) {
+    if (!(err instanceof CapReached)) throw err;
+    await o.log?.warn(`Ideeënlab gestopt: ${err.message}`, undefined, o.taskId);
+  }
+
+  // 4. Pitches: at most the daily number over every run today, only ones that survived the debate.
+  const todayStart = startOfDay(now, config.timezone);
+  const pitchedToday = await db.ideaCandidate.count({ where: { verdict: "pitched", createdAt: { gte: todayStart } } });
+  const winners = pickWinners(rows.filter((r) => r.verdict === "shortlist"), s.pitchesPerDay - pitchedToday);
+  const pitched: string[] = [];
+  for (const w of winners) {
+    try { await assertCap(s, now, "het schrijven van de pitch"); } catch (err) { if (err instanceof CapReached) break; throw err; }
+    const ev = evidence.filter((e) => w.concept.evidenceUrls.some((u) => normalizeUrl(u) === e.url));
+    const p = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_pitch", model: config.models.mid, effort: "medium", schema: PitchSchema, maxTokens: 6000,
+      system: `You write a pitch for Jarne in Dutch, on his phone (Telegram). ${ABOUT} Honest about money, never promise income.`,
+      prompt: `Idea: ${JSON.stringify(w.concept)}\nEvidence:\n${ev.map((e) => `- ${e.what} (${e.payer}, ${e.amount}) ${e.url}`).join("\n")}\nDebate: ${w.debate}\nCritic: ${w.critic}\n\n` +
+        "body: the full pitch, max 3000 characters, short sentences, with these headed sections: 💡 title line; Het idee; Wat we verkopen en aan wie (prijs); " +
+        "Waarom je hier zelf niet op kwam; Bewijs (with the $ figure and the source domain); De eerste 10 kopers; Waarom wij (our advantage); " +
+        "Kosten en tijd tot de eerste euro; Wat de criticus zei (and the answer); Eerste stap. The other fields: short versions (summary max 20 words, money with a monthly range)." });
+    const idea = await createPitch({ kind: "new_business", origin: "pitch", title: w.concept.title.slice(0, 120), summary: p.summary.slice(0, 2000), whyNow: p.whyNow.slice(0, 2000),
+      money: p.money.slice(0, 2000), cost: p.cost.slice(0, 1000), effort: p.effort.slice(0, 100), firstStep: p.firstStep.slice(0, 2000), risks: p.risks.slice(0, 2000), outsideBox: true,
+      sources: ev.map((e) => ({ url: e.url, title: e.what.slice(0, 200) })).slice(0, 5), body: p.body.slice(0, 3800) }, now);
+    w.verdict = "pitched";
+    w.ideaId = idea.id;
+    pitched.push(w.concept.title);
+    for (const e of ev) await db.ideaEvidence.update({ where: { id: e.id }, data: { usedCount: { increment: 1 } } });
+  }
+  await store(rows);
+  const spent = await labSpentToday(now);
+  const summary = { origin, candidates: rows.length, passedGates: ranked(rows).length, finalists: rows.filter((r) => r.debate).length, pitched, learnedFrom: learned.ideas, spentCents: Math.round(spent.claude * 100) / 100 };
+  await setSetting(LAST_RUN_KEY, { at: now.toISOString(), ...summary });
+  await o.log?.info(`Ideeënlab (${origin}): ${rows.length} kandidaten, ${summary.passedGates} door de poorten, ${summary.finalists} in het debat, ${pitched.length} gepitcht` +
+    `${pitched.length ? `: ${pitched.join(" · ")}` : ""}. Kost vandaag ${eur(spent.claude)} Claude${spent.grok ? ` + ${eur(spent.grok)} Grok` : ""}.`, summary, o.taskId);
+  if (!pitched.length && origin === "daily") await toDigest("ideeen", `Ideeënlab: ${rows.length} kandidaten, geen enkele overleefde het debat (zie Ideeën)`, { kind: "idea_lab", now });
+  return summary;
+}
+
+// ---------- the weekly retro ----------
+
+const RetroSchema = z.object({
+  lessons: z.array(z.object({ key: z.string(), rule: z.string(), polarity: z.enum(["avoid", "prefer"]), why: z.string() })),
+  generatorNotes: z.string(), criticNotes: z.string(), summary: z.string(),
+});
+
+export async function loadScoreboard(now = new Date()): Promise<Scoreboard> {
+  const ideas = await db.idea.findMany({ where: { createdAt: { gte: new Date(now.getTime() - 120 * 86_400_000) } }, select: { id: true, createdAt: true, decidedAt: true, status: true, feedback: true, businessId: true, title: true } });
+  const labIds = new Set((await db.ideaCandidate.findMany({ where: { ideaId: { not: null } }, select: { ideaId: true } })).map((c) => c.ideaId));
+  const bizIds = [...new Set(ideas.map((i) => i.businessId).filter((b): b is string => !!b))];
+  const sales = new Map<string, number>();
+  for (const b of bizIds) {
+    const rows = await db.sale.findMany({ where: { agentId: { in: await agentIdsOf(b) } }, select: { amountCents: true } });
+    sales.set(b, rows.reduce((a, r) => a + r.amountCents, 0));
+  }
+  return scoreboard(ideas.map((i) => ({ ...i, lab: labIds.has(i.id) })), sales, now);
+}
+
+/** The agents whose sales count for a business (from the agent definitions). */
+async function agentIdsOf(businessId: string): Promise<string[]> {
+  const { agents } = await import("./index.js");
+  return [...agents.values()].filter((a) => a.businessId === businessId).map((a) => a.id);
+}
+
+export async function runRetro(o: { now?: Date; ai?: Ai; log?: TaskContext["log"]; taskId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const ai = o.ai ?? realAi;
+  await seedLessons();
+  const votes = await learnFromVotes(now);
+
+  // Outcomes: a built idea whose business sold something counts once for its advantage.
+  const done = (await getSetting<string[]>(OUTCOMES_KEY)) ?? [];
+  const board = await loadScoreboard(now);
+  const built = await db.idea.findMany({ where: { status: "done", businessId: { not: null }, id: { notIn: done } }, select: { id: true, businessId: true } });
+  const outcomeSignals: Signal[] = [];
+  for (const b of built) {
+    const sold = (await db.sale.count({ where: { agentId: { in: await agentIdsOf(b.businessId!) } } })) > 0;
+    if (!sold) continue;
+    const c = await db.ideaCandidate.findFirst({ where: { ideaId: b.id }, select: { concept: true } });
+    if (c) outcomeSignals.push(...voteSignals("build", c.concept as unknown as Concept).map((x) => ({ ...x, why: "bracht geld op" })));
+    done.push(b.id);
+  }
+  const outcomeChanges = await learn(outcomeSignals, "outcome", now);
+  await setSetting(OUTCOMES_KEY, done);
+  await setSetting(SCOREBOARD_KEY, { at: now.toISOString(), ...board });
+
+  // The model compares what was pitched with what Jarne chose and proposes taste lessons and coach notes.
+  const s = await loadLabSettings();
+  let retro: z.infer<typeof RetroSchema> | null = null;
+  const since = new Date(now.getTime() - 14 * 86_400_000);
+  const cands = await db.ideaCandidate.findMany({ where: { createdAt: { gte: since } }, select: { title: true, verdict: true, gates: true, total: true, ideaId: true } });
+  const pitchedIdeas = await db.idea.findMany({ where: { id: { in: cands.map((c) => c.ideaId).filter((x): x is string => !!x) } }, select: { id: true, title: true, status: true, feedback: true } });
+  const gateCount = new Map<string, number>();
+  for (const c of cands) for (const g of c.gates as string[]) { const k = g.split(":")[0]; gateCount.set(k, (gateCount.get(k) ?? 0) + 1); }
+  const lessons = await allLessons();
+  try {
+    await assertCap(s, now, "de retro");
+    retro = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_retro", model: config.models.cheap, effort: "medium", schema: RetroSchema, maxTokens: 4000,
+      system: `You run the weekly retro of an idea lab, like a trader's post-mortem. ${ABOUT} Learn what Jarne wants from his choices. You may only add taste lessons (key starts with "taste-"); never touch or loosen the hard rules.`,
+      prompt: `Pitched in the last 2 weeks and Jarne's vote:\n${pitchedIdeas.map((i) => `- ${i.title}: ${i.status}${i.feedback ? ` ("${i.feedback}")` : ""}`).join("\n") || "- none"}\n\n` +
+        `Candidates: ${cands.length}; why they fell: ${[...gateCount].map(([k, v]) => `${k} ${v}x`).join(", ") || "-"}\n\nCurrent lessons:\n${lessons.map((l) => `- [${l.kind}/${l.status}] ${l.key}: ${l.rule}`).join("\n")}\n\n` +
+        "Give up to 3 new taste lessons (only what the votes really show), coach notes for the generator and for the critic (max 80 words each, English), and a summary in one Dutch sentence." });
+  } catch (err) {
+    if (!(err instanceof CapReached)) throw err;
+    await o.log?.warn(`Ideeënlab-retro zonder model: ${err.message}`, undefined, o.taskId);
+  }
+  const accepted: string[] = [];
+  const refused: string[] = [];
+  if (retro) {
+    const sig: Signal[] = [];
+    for (const l of retro.lessons.slice(0, 3)) {
+      const key = l.key.startsWith("taste-") ? l.key.slice(0, 60) : `taste-${l.key}`.slice(0, 60);
+      const why = guardRetroLesson({ key, rule: l.rule, polarity: l.polarity }, lessons);
+      if (why) { refused.push(`${key} (${why})`); continue; }
+      sig.push({ key, dir: "support", rule: l.rule.slice(0, 300), polarity: l.polarity, why: `retro: ${l.why.slice(0, 200)}` });
+      accepted.push(key);
+    }
+    await learn(sig, "retro", now);
+    await saveGuidance({ generator: retro.generatorNotes, critic: retro.criticNotes }, `retro ${today(now)}: ${retro.summary}`, now);
+  }
+  const w = board.weeks[0];
+  const line = `Ideeënlab-week: ${w ? `${w.pitched} gepitcht, ${w.build} gekozen, ${w.no} nee${w.basicComplaints ? `, ${w.basicComplaints}× "te basic"` : ""}` : "nog geen pitches"}` +
+    `; ${board.built} gebouwd${board.firstEuro ? `, eerste euro: ${board.firstEuro.title}` : ""}; ${accepted.length} nieuwe kandidaat-les(sen)${retro ? `. ${retro.summary.slice(0, 120)}` : ""}`;
+  await toDigest("ideeen", line, { kind: "idea_retro", now });
+  await o.log?.info(line, { votes: votes.ideas, outcomeChanges, accepted, refused }, o.taskId);
+  return { votes: votes.ideas, changes: [...votes.changes, ...outcomeChanges], accepted, refused, scoreboard: board };
+}
+
+// ---------- the dashboard ----------
+
+export async function labView(now = new Date()) {
+  await seedLessons();
+  const [settings, spent, evidenceCount, evidence, lastRun, guidance, lessons, board] = await Promise.all([
+    loadLabSettings(), labSpentToday(now), db.ideaEvidence.count(), db.ideaEvidence.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
+    getSetting<Record<string, unknown>>(LAST_RUN_KEY), getSetting<StoredGuidance>(GUIDANCE_KEY), db.ideaLesson.findMany({ orderBy: [{ kind: "asc" }, { support: "desc" }] }), loadScoreboard(now),
+  ]);
+  const latest = await db.ideaCandidate.findFirst({ orderBy: { createdAt: "desc" }, select: { runId: true } });
+  const candidates = latest ? await db.ideaCandidate.findMany({ where: { runId: latest.runId }, orderBy: { total: "desc" } }) : [];
+  const built = await db.idea.findMany({ where: { status: { in: ["build", "done"] } }, orderBy: { decidedAt: "desc" }, take: 20, select: { id: true, title: true, status: true, businessId: true } });
+  return {
+    settings, spentToday: { claudeCents: Math.round(spent.claude * 100) / 100, grokCents: Math.round(spent.grok * 100) / 100 },
+    evidence: { count: evidenceCount, latest: evidence },
+    lastRun, candidates, scoreDims: SCORE_DIMS,
+    lessons: { kept: lessons.filter((l) => l.status === "kept"), candidate: lessons.filter((l) => l.status === "candidate"), dropped: lessons.filter((l) => l.status === "dropped") },
+    scoreboard: board,
+    guidance: guidance ? { version: guidance.current.version, at: guidance.current.at, reason: guidance.current.reason, notes: guidance.current.notes, history: guidance.history.map((h) => ({ version: h.version, at: h.at, reason: h.reason })) } : null,
+    built, businesses: BUSINESSES.map((b) => ({ id: b.id, name: b.name })),
+  };
+}

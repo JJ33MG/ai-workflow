@@ -35,6 +35,8 @@ export async function askGrok(opts: {
   /** Search X posts from this many days back (default 3); 0 turns X search off. */
   xDays?: number;
   web?: boolean;
+  /** Defaults to XAI_MODEL; cheap background research passes the sources model. */
+  model?: string;
 }): Promise<{ text: string; sources: string[] }> {
   if (!isGrokConfigured()) throw new Error("Grok is niet gekoppeld: zet XAI_API_KEY in Railway");
   await assertApiBudget();
@@ -44,7 +46,7 @@ export async function askGrok(opts: {
   const res = await fetch(API, {
     method: "POST",
     headers: { authorization: `Bearer ${config.grok.apiKey}`, "content-type": "application/json" },
-    body: JSON.stringify(grokBody({ model: config.grok.model, ...opts })),
+    body: JSON.stringify(grokBody({ ...opts, model: opts.model ?? config.grok.model })),
   });
   if (!res.ok) throw new Error(`Grok ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const body = (await res.json()) as GrokResponse;

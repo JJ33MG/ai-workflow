@@ -11,6 +11,7 @@ import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import { IDEA_KINDS, tasteDigest } from "../lib/ideas.js";
 import { queueIdea } from "../lib/notify.js";
 import { collectBriefingData, formatBriefing } from "./ceo.js";
+import { runLab, runResearch, runRetro } from "./ideaLab.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 const ID = "scout";
@@ -215,23 +216,33 @@ export const scoutAgent: AgentDefinition = {
   phase: 1,
   businessId: null,
   description:
-    "Zoekt elke dag op het web naar 3 nieuwe websites of web-apps zoals RoamGem: kleine online producten die zichzelf draaien met betalende gebruikers, zonder dat Jarne klanten moet benaderen. Leert van jouw stemmen.",
+    "Het ideeënlab (15 dec): zoekt elke nacht op het web en op X naar bewijs van ongewone dingen die geld opbrachten, bedenkt elke ochtend ~20 ruwe ideeën, laat een criticus en een rechter met jouw smaak ze aanvallen, debatteert over de besten en pitcht er hoogstens 2. Leert elke dag van jouw stemmen en redenen (lessen: kandidaat, gehouden, vervallen), elke zondag een retro. Max €0,40 per dag.",
   dependsOn: ["database", "claude", "telegram"],
   handlers: {
-    daily_ideas: (_p, ctx) => scout({ origin: "daily", count: config.scout.ideasPerDay, focus: DAILY_FOCUS }, ctx),
+    idea_research: (_p, ctx) => runResearch({ log: ctx.log, taskId: ctx.taskId }),
+    idea_lab: (_p, ctx) => runLab({ origin: "daily", log: ctx.log, taskId: ctx.taskId }),
+    idea_retro: (_p, ctx) => runRetro({ log: ctx.log, taskId: ctx.taskId }),
+    // From chat: the lab's daily run, or a run on Jarne's own direction ("instructions").
+    daily_ideas: (p, ctx) => {
+      const topic = typeof p.instructions === "string" ? p.instructions.trim().slice(0, 500) : "";
+      return runLab({ origin: topic ? "topic" : "daily", topic: topic || undefined, log: ctx.log, taskId: ctx.taskId });
+    },
     weekly_review: (_p, ctx) => scout({ origin: "weekly", count: 3, focus: WEEKLY_FOCUS }, ctx),
     think_about: (p, ctx) => {
       const raw = typeof p.topic === "string" ? p.topic : typeof p.instructions === "string" ? p.instructions : "";
       const topic = raw.trim().slice(0, 500);
       if (!topic) return Promise.resolve({ skipped: "geen onderwerp" });
-      return scout({ origin: "topic", count: 3, focus: `Jarne asked: "${topic}". Research it and propose 3 concrete ideas. ${IDEA_AUDIENCE_RULE}` }, ctx);
+      return runLab({ origin: "topic", topic, log: ctx.log, taskId: ctx.taskId });
     },
   },
   taskInfo: {
-    daily_ideas: "Elke ochtend 3 nieuwe ideeën voor websites of web-apps zoals RoamGem, die zichzelf draaien met betalende gebruikers, met bewijs van vraag en bronnen (ongeveer €0,30)",
-    weekly_review: "Elke zondag: wat is traag, gaat mis of doe je nog met de hand, en de 3 beste verbeteringen aan de Brain",
-    think_about: "Op jouw vraag over één onderwerp nadenken en 3 ideeën geven (in chat: zeg waarover)",
+    idea_research: "Elke nacht om 04:17: bewijsbank aanvullen (web + X): ongewone producten en bedrijven die geld opbrachten, met bedrag en bron",
+    idea_lab: "Elke ochtend om 06:37: ~20 ruwe ideeën, criticus + jouw smaak, debat over de top 5, hoogstens 2 pitches (na 08:00 op Telegram)",
+    idea_retro: "Elke zondag om 05:23: wat gepitcht werd tegen wat jij koos; lessen en richtlijnen bijwerken, scorebord",
+    daily_ideas: "Het ideeënlab nu draaien (in chat: optioneel een richting); hoogstens 2 pitches per dag",
+    weekly_review: "Op vraag: wat is traag, gaat mis of doe je nog met de hand, en de 3 beste verbeteringen aan de Brain",
+    think_about: "Op jouw vraag over één onderwerp: eerst bewijs zoeken, dan het lab (kandidaten, criticus, debat), hoogstens 2 pitches",
   },
   chatTasks: ["daily_ideas", "think_about"],
-  maxAttempts: { daily_ideas: 2, weekly_review: 2, think_about: 2 },
+  maxAttempts: { daily_ideas: 2, weekly_review: 2, think_about: 2, idea_research: 2, idea_lab: 2, idea_retro: 2 },
 };

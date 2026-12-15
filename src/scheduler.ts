@@ -30,8 +30,11 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "15 * * * *", agentId: "etsy-pod", type: "sync_sales", label: "Elk uur om :15", staleAfterMin: 130 },
   { cron: "30 * * * *", agentId: "etsy-pod", type: "sync_shipments", label: "Elk uur om :30", staleAfterMin: 130 },
   { cron: "45 * * * *", agentId: "etsy-pod", type: "sync_listings", label: "Elk uur om :45", staleAfterMin: 130 },
-  // Jarne, 30 Nov: every day 3 new business ideas, and only those (the weekly Brain review is off).
-  { cron: "0 8 * * *", agentId: "scout", type: "daily_ideas", label: "Dagelijks om 08:00: 3 nieuwe bedrijfsideeën", staleAfterMin: 26 * 60 },
+  // The idea lab (Jarne, 15 Dec: "zichzelf constant verbeteren", replaces the 08:00 daily_ideas): evidence at night,
+  // candidates + critic + debate before breakfast (pitches go out after the quiet hours), a retro every Sunday.
+  { cron: "17 4 * * *", agentId: "scout", type: "idea_research", label: "Elke nacht om 04:17: bewijsbank (web + X) aanvullen", staleAfterMin: 26 * 60 },
+  { cron: "37 6 * * *", agentId: "scout", type: "idea_lab", label: "Dagelijks om 06:37: ideeënlab (kandidaten, criticus, debat, hoogstens 2 pitches)", staleAfterMin: 26 * 60 },
+  { cron: "23 5 * * 0", agentId: "scout", type: "idea_retro", label: "Elke zondag om 05:23: retro van het ideeënlab (lessen, scorebord)", staleAfterMin: 8 * 24 * 60 },
   { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
   { cron: "20 9 * * 1,3,5", agentId: "routify", type: "video_plans", label: "Ma, wo, vr om 09:20", staleAfterMin: 3 * 24 * 60 },

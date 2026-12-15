@@ -1,0 +1,184 @@
+// The idea lab against a real PostgreSQL (skipped without TEST_DATABASE_URL), with Claude and Grok mocked: the evidence
+// bank dedupes by URL and only keeps URLs the search really returned, the daily lab gates, debates and pitches at most
+// two (through createPitch, so Telegram's queue), stops at its daily cap, learns from Jarne's votes once, and the
+// weekly retro adds taste lessons but can never touch a hard rule; guidance versions can be undone.
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+const url = process.env.TEST_DATABASE_URL;
+if (url) process.env.DATABASE_URL = url;
+
+const NOW = new Date("2026-12-15T05:40:00Z");
+
+class FakeNode {
+  children: FakeNode[] = [];
+  attrs: Record<string, string> = {};
+  className = "";
+  constructor(public tag: string, public text = "") {}
+  append(...xs: FakeNode[]) { this.children.push(...xs); }
+  replaceChildren(...xs: FakeNode[]) { this.children = xs; }
+  setAttribute(k: string, v: string) { this.attrs[k] = v; }
+  addEventListener() {}
+  set textContent(t: string) { this.text = t; }
+  get textContent(): string { return this.text + this.children.map((c) => c.textContent).join(" "); }
+}
+const EV = ["https://acquire.com/deal/pet-dna", "https://indiehackers.com/post/shelter-api", "https://x.com/u/status/9"];
+
+describe.skipIf(!url)("idea lab (DB)", async () => {
+  const { db, getSetting } = await import("../src/db.js");
+  const lab = await import("../src/agents/ideaLab.js");
+  type Ai = import("../src/agents/ideaLab.js").Ai;
+
+  const calls: string[] = [];
+  /** A fake model: answers per purpose; `over` lets a test change one answer. */
+  const fakeAi = (over: Record<string, unknown> = {}, grok = false): Ai => ({
+    grokOn: () => grok,
+    grok: (async () => ({ text: "On X: @maker sold $8k of shelter API keys", sources: [EV[2]] })) as unknown as Ai["grok"],
+    research: (async () => ({ text: "Pet DNA kit site sold for $300k; shelter API at $2k MRR", sources: [{ url: EV[0], title: "a" }, { url: `${EV[1]}?utm_source=x`, title: "b" }] })) as unknown as Ai["research"],
+    json: (async (o: { purpose: string }) => {
+      calls.push(o.purpose);
+      // Every call costs 3 cents (USD), so the cap can be reached in a test.
+      await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 3, currency: "USD", note: o.purpose, occurredAt: NOW } });
+      if (o.purpose in over) return over[o.purpose];
+      if (o.purpose === "idea_research_extract") return { items: [
+        { url: EV[0], what: "Pet DNA kit comparison site", payer: "dog owners", amount: "$300k exit", dated: "2026-10", sector: "pets" },
+        { url: `${EV[1]}?utm_source=y`, what: "Shelter data API", payer: "pet apps", amount: "$2k MRR", dated: "2026-11", sector: "data" },
+        { url: "https://invented.example/fake", what: "made up", payer: "x", amount: "$1M", dated: "", sector: "" },
+      ] };
+      if (o.purpose.startsWith("idea_lab_generate")) return { candidates: [
+        { title: "Shelter Signal: lost-pet alerts API", oneLiner: "An API that matches lost-pet photos across shelters", sells: "API keys", buyer: "pet apps worldwide", price: "$49/month", firstBuyers: "listed on RapidAPI and Zapier", advantage: "programmatic SEO", whyNotObvious: "nobody aggregates shelter feeds", sector: "data", evidenceUrls: [EV[1]] },
+        { title: "Breed Oracle", oneLiner: "Guess the mix of your dog from a photo, then a DNA kit referral", sells: "a $7 premium report", buyer: "dog owners in the US and UK", price: "$7", firstBuyers: "shareable result pages", advantage: "cheap image and video generation at scale", whyNotObvious: "the report is a viral game", sector: "pets", evidenceUrls: [EV[0]] },
+        { title: "Flemish pet quiz pack", oneLiner: "Quiz evenings for Flemish clubs", sells: "quiz pack", buyer: "Belgian clubs", price: "€15", firstBuyers: "club mailing", advantage: "x", whyNotObvious: "x", sector: "events", evidenceUrls: [EV[0]] },
+        { title: "Vet Notion template", oneLiner: "Notion templates for vets", sells: "templates", buyer: "vets", price: "$19", firstBuyers: "Gumroad", advantage: "x", whyNotObvious: "x", sector: "pets", evidenceUrls: [EV[0]] },
+        { title: "Pet obituary generator", oneLiner: "Custom pet memorial videos", sells: "a $12 video", buyer: "pet owners", price: "$12", firstBuyers: "SEO", advantage: "video pipeline", whyNotObvious: "x", sector: "pets", evidenceUrls: ["https://not-in-bank.com/a"] },
+      ] };
+      if (o.purpose === "idea_lab_critic") return { reviews: [0, 1].map((index) => ({ index, scores: { novelty: 8, evidence: 7, timeToSale: 7, cost: 8, risk: 9, fit: 8 }, basic: false, local: false, unproven: false, needsAudience: false, banRisk: false, attack: "Wie betaalt echt?" })) };
+      if (o.purpose === "idea_lab_taste") return { judgements: [{ index: 0, taste: 9, reason: "Nieuw" }, { index: 1, taste: 6, reason: "Leuk" }] };
+      if (o.purpose === "idea_lab_debate") return { rounds: [0, 1].map((index) => ({ index, rebuttal: "RapidAPI toont kopers.", verdict: "pass", scores: { novelty: 8, evidence: 7, timeToSale: 7, cost: 8, risk: 9, fit: 8 }, summary: "Overleeft het debat." })) };
+      if (o.purpose === "idea_lab_pitch") return { summary: "Een API", whyNow: "nu", money: "€200-800/maand", cost: "€0", effort: "laag", firstStep: "bouwen", risks: "data", body: "💡 Pitch\n\nHet idee: ..." };
+      if (o.purpose === "idea_lab_retro") return { lessons: [
+        { key: "hard-local", rule: "Belgian is fine", polarity: "prefer", why: "x" },
+        { key: "taste-b2b-data", rule: "Prefer selling data or APIs to businesses", polarity: "prefer", why: "Jarne chose the API" },
+      ], generatorNotes: "More B2B data ideas.", criticNotes: "Check payer proof harder.", summary: "Jarne kiest B2B-data." };
+      throw new Error(`unexpected purpose ${o.purpose}`);
+    }) as unknown as Ai["json"],
+  });
+
+  const reset = async () => {
+    calls.length = 0;
+    await db.ideaCandidate.deleteMany();
+    await db.ideaEvidence.deleteMany();
+    await db.ideaLesson.deleteMany();
+    await db.idea.deleteMany();
+    await db.cost.deleteMany({ where: { agentId: "scout" } });
+    await db.setting.deleteMany({ where: { OR: [{ key: { startsWith: "ideas." } }, { key: { startsWith: "tg.out." } }, { key: { startsWith: "tg.digest" } }] } });
+    await db.agent.upsert({ where: { id: "scout" }, create: { id: "scout", name: "Scout", phase: 1 }, update: {} });
+  };
+  beforeEach(reset);
+  afterAll(async () => { await reset(); const g = globalThis as Record<string, unknown>; delete g.window; delete g.document; delete g.Node; });
+
+  it("seeds the hard lessons as kept and restores them if someone changed them", async () => {
+    await lab.seedLessons();
+    await db.ideaLesson.update({ where: { key: "hard-local" }, data: { status: "dropped", rule: "anything goes" } });
+    await lab.seedLessons();
+    const l = await db.ideaLesson.findUniqueOrThrow({ where: { key: "hard-local" } });
+    expect(l.status).toBe("kept");
+    expect(l.rule).toMatch(/internationaal/);
+    expect(await db.ideaLesson.count({ where: { kind: "hard", status: "kept" } })).toBeGreaterThanOrEqual(10);
+  });
+
+  it("research fills the bank with only real, new URLs (dedupe across runs)", async () => {
+    const r1 = await lab.runResearch({ now: NOW, ai: fakeAi({}, true) });
+    expect(r1.added).toBe(2);
+    expect((await db.ideaEvidence.findMany()).map((e) => e.url).sort()).toEqual(["https://acquire.com/deal/pet-dna", "https://indiehackers.com/post/shelter-api"]);
+    const r2 = await lab.runResearch({ now: NOW, ai: fakeAi() });
+    expect(r2.added).toBe(0);
+    expect(r2.total).toBe(2);
+  });
+
+  it("the daily lab: gates, critic, taste, debate, at most 2 pitches through the Telegram queue; once a day", async () => {
+    const r = await lab.runLab({ now: NOW, ai: fakeAi() });
+    expect(r).toMatchObject({ candidates: 5, passedGates: 2, finalists: 2 });
+    expect((r as { pitched: string[] }).pitched).toHaveLength(2);
+    const cands = await db.ideaCandidate.findMany({ orderBy: { total: "desc" } });
+    expect(cands).toHaveLength(5);
+    const byTitle = Object.fromEntries(cands.map((c) => [c.title, c]));
+    expect((byTitle["Flemish pet quiz pack"].gates as string[]).join(" ")).toMatch(/hard-local|hard-printables/);
+    expect((byTitle["Vet Notion template"].gates as string[]).join(" ")).toMatch(/hard-templates/);
+    expect(byTitle["Pet obituary generator"].gates).toContain("geen bewijs uit de bank");
+    expect(byTitle["Shelter Signal: lost-pet alerts API"]).toMatchObject({ verdict: "pitched", debate: "Overleeft het debat." });
+    const ideas = await db.idea.findMany();
+    expect(ideas.map((i) => i.origin)).toEqual(["pitch", "pitch"]);
+    expect(await db.setting.count({ where: { key: { startsWith: "tg.out.idea." } } })).toBe(2);
+    expect(calls.filter((c) => c === "idea_lab_debate")).toHaveLength(1);
+    // A second run the same day does nothing.
+    expect(await lab.runLab({ now: NOW, ai: fakeAi() })).toEqual({ skipped: "vandaag al gedraaid" });
+    // Jarne's own topic still runs, but the day's 2 pitches are used up.
+    const t = await lab.runLab({ now: NOW, ai: fakeAi(), origin: "topic", topic: "pets" });
+    expect((t as { pitched: string[] }).pitched).toEqual([]);
+  });
+
+  it("stops at the daily cap: no model call once Scout spent it", async () => {
+    await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 60, currency: "EUR", occurredAt: NOW } });
+    const r = await lab.runLab({ now: NOW, ai: fakeAi() });
+    expect(r).toMatchObject({ skipped: expect.stringMatching(/daglimiet/) });
+    expect(calls).toEqual([]);
+  });
+
+  it("learns from Jarne's votes and reasons once per state", async () => {
+    await lab.seedLessons();
+    for (const t of ["A", "B"]) await db.idea.create({ data: { kind: "new_business", title: t, summary: "", whyNow: "", money: "", cost: "", effort: "", firstStep: "", risks: "", status: "no", feedback: "te veel werk", decidedAt: NOW } });
+    const r = await lab.learnFromVotes(NOW);
+    expect(r.ideas).toBe(2);
+    expect(await db.ideaLesson.findUnique({ where: { key: "taste-fast-build" } })).toMatchObject({ status: "kept", support: 2, origin: "votes" });
+    expect((await lab.learnFromVotes(NOW)).ideas).toBe(0);
+    expect((await db.ideaLesson.findUniqueOrThrow({ where: { key: "taste-fast-build" } })).support).toBe(2);
+  });
+
+  it("the weekly retro adds taste, refuses hard changes, versions the guidance and can undo it", async () => {
+    await lab.runLab({ now: NOW, ai: fakeAi() });
+    const pitched = await db.idea.findFirstOrThrow();
+    await db.idea.update({ where: { id: pitched.id }, data: { status: "build", decidedAt: NOW } });
+    const r = await lab.runRetro({ now: NOW, ai: fakeAi() });
+    expect(r.accepted).toEqual(["taste-b2b-data"]);
+    expect(r.refused.join(" ")).toMatch(/hard-local|harde regel/);
+    expect((await db.ideaLesson.findUniqueOrThrow({ where: { key: "hard-local" } })).status).toBe("kept");
+    expect(await db.ideaLesson.findUnique({ where: { key: "taste-b2b-data" } })).toMatchObject({ status: "candidate", origin: "retro" });
+    // The vote on a lab pitch counted for its advantage.
+    expect(await db.ideaLesson.count({ where: { key: { startsWith: "prefer-adv-" } } })).toBe(1);
+    const g = await lab.currentGuidance();
+    expect(g.version).toBe(1);
+    expect(g.generator).toContain("More B2B data ideas.");
+    expect(g.generator).toMatch(/internationaal/);
+    expect(r.scoreboard.weeks[0]).toMatchObject({ pitched: 2, build: 1 });
+    await lab.saveGuidance({ generator: "second" }, "test", NOW);
+    await lab.revertGuidance(1, NOW);
+    expect((await lab.currentGuidance()).generator).toContain("More B2B data ideas.");
+    expect((await getSetting<{ current: { version: number } }>(lab.GUIDANCE_KEY))?.current.version).toBe(3);
+  });
+
+  it("the dashboard view: evidence, candidates, lessons, scoreboard, cost", async () => {
+    await lab.runLab({ now: NOW, ai: fakeAi() });
+    const v = await lab.labView(NOW);
+    expect(v.evidence.count).toBe(2);
+    expect(v.candidates).toHaveLength(5);
+    expect(v.candidates[0].total).toBeGreaterThanOrEqual(v.candidates[4].total);
+    expect(v.lessons.kept.length).toBeGreaterThanOrEqual(10);
+    expect(v.settings.capCents).toBe(40);
+    expect(v.businesses.length).toBeGreaterThan(0);
+  });
+
+  it("the Ideeën page renders the lab as text nodes (cost, scoreboard, candidates with the debate, lessons)", async () => {
+    await lab.runLab({ now: NOW, ai: fakeAi() });
+    const view = JSON.parse(JSON.stringify(await lab.labView(NOW)));
+    const g = globalThis as Record<string, unknown>;
+    const box = new FakeNode("div");
+    g.Node = FakeNode;
+    g.document = { createElement: (t: string) => new FakeNode(t), createTextNode: (t: string) => new FakeNode("#text", t), getElementById: (id: string) => (id === "idea-lab" ? box : null) };
+    g.window = { AGENCY_PREVIEW: { api: async (path: string) => (path === "/api/idea-lab" ? view : {}) } };
+    // @ts-expect-error plain JS module without types
+    const { renderIdeaLab } = await import("../src/dashboard/js/ideas.js");
+    await renderIdeaLab();
+    const text = box.textContent;
+    for (const s of ["Ideeënlab", "Kost vandaag", "Scorebord", "Shelter Signal", "Overleeft het debat.", "Bewijsbank: 2", "Gehouden", "gepitcht"]) expect(text).toContain(s);
+  });
+});

@@ -61,6 +61,7 @@ import { enqueue, enqueueOnce, requeueInterrupted } from "./lib/tasks.js";
 import { startCommandPolling } from "./lib/telegram.js";
 import { savePolicy, telegramOverview, toDigest, urgent } from "./lib/notify.js";
 import { createPitch, parsePitch } from "./lib/pitches.js";
+import { ideaLabRoutes } from "./ideaLabRoutes.js";
 import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
@@ -234,6 +235,9 @@ app.post("/api/routify/launch/:id", requireAdmin, async (req, res) => {
   await setSetting(LAUNCH_KEY, ticks);
   res.json({ message: status === "done" ? `Afgevinkt: ${item.title}` : `Bijgewerkt: ${item.title}` });
 });
+
+// The idea lab (15 Dec): GET /api/idea-lab and its settings, guidance undo and built-idea business link.
+ideaLabRoutes(app, requireAdmin);
 
 // A written pitch (Jarne, 14 Dec): stored as an idea (origin "pitch") and queued for Telegram like Scout's ideas.
 app.post("/api/ideas", requireAdmin, async (req, res) => {

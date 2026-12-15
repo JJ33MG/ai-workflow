@@ -3,9 +3,10 @@ import { SCHEDULE } from "../src/scheduler.js";
 import { ABOUT_JARNE, DAILY_FOCUS, IDEA_AUDIENCE_RULE, WEEKLY_FOCUS, asNewBusiness } from "../src/agents/scout.js";
 
 describe("Scout: from 30 Nov only new business ideas, every day (Jarne)", () => {
-  it("runs every morning at 08:00, and the weekly Brain review no longer sends ideas", () => {
+  // 15 Dec: the idea lab replaces the 08:00 run: research at night, the lab before breakfast, a retro on Sunday.
+  it("runs the idea lab daily (research, lab) and its retro weekly; the weekly Brain review no longer sends ideas", () => {
     const scout = SCHEDULE.filter((s) => s.agentId === "scout");
-    expect(scout.map((s) => [s.type, s.cron])).toEqual([["daily_ideas", "0 8 * * *"]]);
+    expect(scout.map((s) => [s.type, s.cron])).toEqual([["idea_research", "17 4 * * *"], ["idea_lab", "37 6 * * *"], ["idea_retro", "23 5 * * 0"]]);
   });
 
   it("files every daily idea as a new business, whatever kind the model picked", () => {

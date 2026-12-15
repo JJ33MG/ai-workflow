@@ -1,0 +1,370 @@
+// The idea lab (Jarne, 15 Dec): the idea agent thinks like the learning trader. It searches the web for proof of unusual
+// things that made money (evidence bank), generates many raw candidates from that proof and our unfair advantages,
+// lets a critic and a "Jarne taste" judge attack them, and pitches only the 1-2 that survive. It learns lessons from
+// Jarne's votes, his reasons and outcomes (candidate -> kept -> dropped), never loosening the hard rules.
+// Pure: no database, no network.
+import { isoWeek } from "./economics.js";
+
+/** What we can do that a random founder cannot: every candidate must lean on at least one of these. */
+export const UNFAIR_ADVANTAGES = [
+  "24/7 Claude agents that build, run and fix web apps without Jarne",
+  "a video pipeline (The Sticks cartoons, What If, The Black Box Files) that makes finished YouTube videos and Shorts daily",
+  "browser games built and shipped in days (Plank to Paradise)",
+  "a paper-trading learner that tests ideas out of sample before trusting them",
+  "8,685 checked travel gems with photos and coordinates (RoamGem data)",
+  "Stripe live: we can take payments, one-off or subscription, today",
+  "Telegram bots and mini apps (we already run one)",
+  "cheap image and video generation at scale",
+  "programmatic SEO: thousands of useful pages generated and kept correct by agents",
+] as const;
+
+export type Polarity = "avoid" | "prefer";
+export type LessonKind = "hard" | "taste";
+export type LessonStatus = "candidate" | "kept" | "dropped";
+
+export interface LessonLike {
+  key: string;
+  rule: string;
+  kind: LessonKind | string;
+  polarity: Polarity | string;
+  pattern: string | null;
+  status: LessonStatus | string;
+  origin: string;
+  support: number;
+  against: number;
+  why: string | null;
+  keptAt?: Date | null;
+  droppedAt?: Date | null;
+}
+
+/**
+ * Seeded as kept (Jarne's explicit rules and the 15 Dec rejections, docs/pitches-2026-12-1*.json). Hard lessons are
+ * never dropped or changed by learning; a `pattern` hit on a candidate's title or pitch line fails it before any debate.
+ */
+export const SEED_LESSONS: Omit<LessonLike, "status" | "support" | "against" | "origin">[] = [
+  { key: "hard-local", kind: "hard", polarity: "avoid", rule: "Altijd breed, internationaal en Engelstalig; nooit voor één land of taal (België, Vlaanderen, Nederland, Tsjechië, ...).",
+    pattern: "\\b(belgi\\w*|vlaander\\w*|vlaams\\w*|flemish|flanders|wallon\\w*|nederland\\w*|the netherlands|dutch[- ]speaking|czech\\w*|tsjech\\w*|praag|prague)\\b", why: "Jarne 15 dec: \"Waarom geef je mij ideeën over België?\"" },
+  { key: "hard-templates", kind: "hard", polarity: "avoid", rule: "Geen sjablonen of templates (Notion, Google Sheets, Excel, Canva, Framer).",
+    pattern: "\\b(templates?|sjablo\\w*|notion|canva|framer|spreadsheets?)\\b", why: "Afgewezen 15 dec als basic (SheetSmith, Framer-sjablonen)." },
+  { key: "hard-pod", kind: "hard", polarity: "avoid", rule: "Geen print-on-demand, posters, prints, shirts of mokken.",
+    pattern: "\\b(print[- ]on[- ]demand|pod|posters?|art prints?|gelato|printful|printify|t-?shirts?|hoodies?|mugs?|mokken)\\b", why: "Etsy POD gestopt (15 dec); Finish Line Prints afgewezen als basic." },
+  { key: "hard-printables", kind: "hard", polarity: "avoid", rule: "Geen quizpakketten, printables, printbare escape rooms, spelletjes- of kleurboeken.",
+    pattern: "\\b(quiz\\w*|printables?|printba\\w*|escape[- ]rooms?|kleurplat\\w*|colou?ring[- ]?(book|pages?)|kleurboek\\w*|activity book)\\b", why: "Quizpakket en printbare escape room afgewezen 15 dec." },
+  { key: "hard-stopped", kind: "hard", polarity: "avoid", rule: "Niets op Etsy, eBay, dropshipping of Amazon KDP (gestopt of geparkeerd sinds 15 dec).",
+    pattern: "\\b(etsy|ebay|dropship\\w*|kdp)\\b", why: "Jarne 15 dec: Etsy, eBay, dropshipping gestopt; kleurboeken geparkeerd." },
+  { key: "hard-no-sales-work", kind: "hard", polarity: "avoid", rule: "Geen dienst waarbij Jarne zelf klanten moet zoeken of bedienen (Fiverr/Upwork-diensten, vertalen, cold e-mail, bellen).",
+    pattern: "\\b(fiverr|upwork|cold[- ]?(e-?mail|outreach|call\\w*)|vertaaldienst|translation service)\\b", why: "Jarne 5 dec: geen saleswerk; Fiverr-vertaaldienst afgewezen 15 dec." },
+  { key: "hard-commodity", kind: "hard", polarity: "avoid", rule: "Geen commodity-tool die al honderd keer bestaat (PDF-converters, bankafschrift naar Excel, toegankelijkheidsscans, dunne AI-wrappers).",
+    pattern: "\\b(pdf[- ]?(to|naar)[- ]?(excel|csv)|bank ?statements?|bankafschrift\\w*|accessibility (scan\\w*|checker)|toegankelijkheid\\w*|ai[- ]wrapper)\\b", why: "StatementSheet en toegankelijkheidsscan afgewezen 15 dec." },
+  { key: "hard-rejected-15dec", kind: "hard", polarity: "avoid", rule: "Al afgewezen als basic op 15 dec: bladmuziek-arrangementen, 3D-printontwerpen, levensverhaal-boeken, GPX-posters.",
+    pattern: "\\b(sheet music|bladmuziek|arrangeme|3d[- ]print\\w*|makerworld|cults3d|levensboek|life ?story book|storyworth|gpx)\\b", why: "Jarne 15 dec: \"super basic ideeën waar ik al aan heb gedacht\"." },
+  { key: "hard-legal", kind: "hard", polarity: "avoid", rule: "Legaal en eerlijk: geen nep-reviews, nepgebruikers, spam, merkkopie of iets met kans op een account-ban.", pattern: null, why: "CLAUDE.md, vaste regel." },
+  { key: "hard-sells", kind: "hard", polarity: "prefer", rule: "Het verkoopt iets: wie betaalt, hoeveel, en hoe de eerste 10 kopers het vinden zonder Jarne.", pattern: null, why: "Jarne 15 dec: \"alsjeblieft iets te verkopen\"." },
+  { key: "hard-evidence", kind: "hard", polarity: "prefer", rule: "Elk idee steunt op bewijs: een bestaand voorbeeld dat geld verdiende, met bedrag en bron.", pattern: null, why: "Zoals de handelsagent: niets op een uitleg alleen." },
+  { key: "taste-not-basic", kind: "taste", polarity: "avoid", rule: "Nooit het eerste idee dat iedereen heeft: als Jarne het in 5 minuten zelf had kunnen bedenken, is het te basic.", pattern: null,
+    why: "Jarne 15 dec: twee batches afgewezen als \"super basic\", \"heel out of the box\" gevraagd." },
+];
+
+// ---------- evidence ----------
+
+/** One URL in one spelling: no scheme case, no www, no tracking parameters, no fragment, no trailing slash. */
+export function normalizeUrl(raw: string): string | null {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  u.hash = "";
+  for (const k of [...u.searchParams.keys()]) if (/^(utm_|ref$|ref_|fbclid$|gclid$|s$|t$|si$)/i.test(k)) u.searchParams.delete(k);
+  const host = u.hostname.toLowerCase().replace(/^www\./, "").replace(/^mobile\.|^m\./, "").replace(/^twitter\.com$/, "x.com");
+  const path = u.pathname.replace(/\/+$/, "");
+  const q = u.searchParams.toString();
+  return `https://${host}${path}${q ? `?${q}` : ""}`;
+}
+
+export interface EvidenceIn { url: string; what: string; payer: string; amount: string; dated?: string | null; sector?: string | null }
+
+/** Parses "$12k MRR", "$1.2M", "€40,000" to USD-ish dollars (EUR taken 1:1); null without a number. */
+export function parseAmountUsd(s: string): number | null {
+  const m = s.replace(/,/g, "").match(/[$€£]\s?(\d+(?:\.\d+)?)\s?(k|m|million|thousand)?\b/i) ?? s.replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s?(k|m)?\s?(usd|dollars?|eur|euros?)/i);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const mult = /^(m|million)$/i.test(m[2] ?? "") ? 1e6 : /^(k|thousand)$/i.test(m[2] ?? "") ? 1e3 : 1;
+  return Number.isFinite(n) ? n * mult : null;
+}
+
+/**
+ * New evidence only: a valid URL not already in the bank (normalised), with what was sold, who paid and a money figure.
+ * The first of two items with the same URL wins.
+ */
+export function dedupeEvidence(items: EvidenceIn[], known: Set<string>): (EvidenceIn & { url: string; amountUsd: number | null })[] {
+  const seen = new Set(known);
+  const out: (EvidenceIn & { url: string; amountUsd: number | null })[] = [];
+  for (const it of items) {
+    const url = normalizeUrl(it.url ?? "");
+    if (!url || seen.has(url)) continue;
+    if (!it.what?.trim() || !it.payer?.trim() || !/\d/.test(it.amount ?? "")) continue;
+    seen.add(url);
+    out.push({ ...it, url, amountUsd: parseAmountUsd(it.amount) });
+  }
+  return out;
+}
+
+// ---------- candidates, scores and gates ----------
+
+export interface Concept {
+  title: string;
+  /** One line: what it is */
+  oneLiner: string;
+  /** Exactly what the customer buys */
+  sells: string;
+  buyer: string;
+  price: string;
+  /** How the first 10 buyers find it without Jarne */
+  firstBuyers: string;
+  /** Which unfair advantage it leans on */
+  advantage: string;
+  /** Why Jarne would not have thought of it himself */
+  whyNotObvious: string;
+  sector: string;
+  evidenceUrls: string[];
+}
+
+export const SCORE_DIMS = ["novelty", "evidence", "timeToSale", "cost", "risk", "fit"] as const;
+export type ScoreDim = (typeof SCORE_DIMS)[number];
+/** 0-10 each; `risk` is safety (10 = no legal or ban risk), `cost` is cheapness, `timeToSale` is speed to the first euro. */
+export type Scores = Record<ScoreDim, number> & { taste?: number };
+export interface Flags { basic: boolean; local: boolean; unproven: boolean; needsAudience: boolean; banRisk: boolean }
+
+export const WEIGHTS: Record<ScoreDim, number> = { novelty: 0.25, evidence: 0.2, timeToSale: 0.2, cost: 0.1, risk: 0.1, fit: 0.15 };
+/** Below these a candidate fails whatever its total. */
+export const MIN = { novelty: 6, evidence: 5, risk: 4, total: 6.5 };
+
+const clamp = (x: number) => Math.max(0, Math.min(10, Number.isFinite(x) ? x : 0));
+
+/** Weighted total 0-10; Jarne's taste (when judged) counts for a fifth. */
+export function totalScore(s: Scores): number {
+  const base = SCORE_DIMS.reduce((a, d) => a + WEIGHTS[d] * clamp(s[d]), 0);
+  const t = s.taste == null ? base : 0.8 * base + 0.2 * clamp(s.taste);
+  return Math.round(t * 100) / 100;
+}
+
+const words = (s: string) => new Set(s.toLowerCase().replace(/[^a-z0-9à-ÿ ]+/g, " ").split(/\s+/).filter((w) => w.length >= 4));
+/** Word overlap of two titles (Jaccard on words of 4+ letters). */
+export function similarity(a: string, b: string): number {
+  const A = words(a), B = words(b);
+  if (!A.size || !B.size) return 0;
+  let both = 0;
+  for (const w of A) if (B.has(w)) both++;
+  return both / (A.size + B.size - both);
+}
+
+const safeRegex = (p: string) => { try { return new RegExp(p, "i"); } catch { return null; } };
+
+/** The text the hard patterns look at: what it is and what it sells (not the critic's words or the evidence). */
+const gateText = (c: Pick<Concept, "title" | "oneLiner" | "sells" | "buyer">) => `${c.title} · ${c.oneLiner} · ${c.sells} · ${c.buyer}`;
+
+/**
+ * The hard gates before any debate (no model needed): a kept hard lesson's pattern, no proof from the bank, nothing to
+ * buy, a repeat of an earlier idea. Returns the Dutch reasons; empty = passed.
+ */
+export function preGates(c: Concept, o: { lessons: LessonLike[]; bankUrls: Set<string>; pastTitles: string[] }): string[] {
+  const out: string[] = [];
+  const text = gateText(c);
+  for (const l of o.lessons) {
+    if (l.kind !== "hard" || l.status !== "kept" || !l.pattern) continue;
+    const re = safeRegex(l.pattern);
+    const hit = re && text.match(re);
+    if (hit) out.push(`${l.key}: "${hit[0]}"`);
+  }
+  if (!c.evidenceUrls.some((u) => { const n = normalizeUrl(u); return n != null && o.bankUrls.has(n); })) out.push("geen bewijs uit de bank");
+  if (!c.price.trim() || !/\d/.test(c.price) || !c.buyer.trim()) out.push("verkoopt niets concreets (geen koper of prijs)");
+  if (!c.firstBuyers.trim()) out.push("geen weg naar de eerste 10 kopers");
+  const twin = o.pastTitles.find((t) => similarity(t, c.title) >= 0.6);
+  if (twin) out.push(`herhaling van "${twin}"`);
+  return out;
+}
+
+/** The gates after the critic: its flags and the minimum scores. */
+export function criticGates(s: Scores, f: Flags): string[] {
+  const out: string[] = [];
+  if (f.basic || s.novelty < MIN.novelty) out.push("te basic");
+  if (f.local) out.push("te lokaal");
+  if (f.unproven || s.evidence < MIN.evidence) out.push("onbewezen vraag");
+  if (f.needsAudience) out.push("heeft een eigen publiek nodig");
+  if (f.banRisk || s.risk < MIN.risk) out.push("juridisch of ban-risico");
+  return out;
+}
+
+export interface Ranked { id: string; total: number; gates: string[] }
+/** Those that passed every gate, best first. */
+export const ranked = <T extends Ranked>(xs: T[]) => xs.filter((x) => !x.gates.length).sort((a, b) => b.total - a.total);
+/** The pitches of the day: passed the debate too, above the minimum total, at most `max`. */
+export const pickWinners = <T extends Ranked>(xs: T[], max: number) => ranked(xs).filter((x) => x.total >= MIN.total).slice(0, Math.max(0, max));
+
+// ---------- learning ----------
+
+export interface Signal { key: string; dir: "support" | "against"; rule?: string; polarity?: Polarity; why: string }
+
+/** Jarne's reasons in his own words (Dutch or English) mapped to lessons. */
+const FEEDBACK_RULES: { re: RegExp; key: string; rule: string; polarity: Polarity }[] = [
+  { re: /basic|al aan gedacht|voor de hand|generiek|obvious|saai|cliché|standaard/i, key: "taste-not-basic", rule: SEED_LESSONS.find((l) => l.key === "taste-not-basic")!.rule, polarity: "avoid" },
+  { re: /lokaal|local|belgi|vlaander|nederland|tsjech|czech|één land|1 land/i, key: "hard-local", rule: "", polarity: "avoid" },
+  { re: /template|sjabloon/i, key: "hard-templates", rule: "", polarity: "avoid" },
+  { re: /te duur|kost te veel|budget|investering te groot/i, key: "taste-cheap-start", rule: "Start goedkoop: eerste versie onder €50 en zonder vaste kosten.", polarity: "prefer" },
+  { re: /te veel werk|te lang|te traag|duurt te lang|te complex|ingewikkeld/i, key: "taste-fast-build", rule: "Bouwbaar door de agents in dagen, niet maanden; eerste euro binnen 30 dagen.", polarity: "prefer" },
+  { re: /verkoopt (niet|niks)|geen (geld|kopers|vraag)|verdient niet|wie betaalt|niemand betaalt/i, key: "taste-proven-payers", rule: "Alleen waar al aantoonbaar betaald wordt voor iets gelijkaardigs (bedrag en bron).", polarity: "prefer" },
+  { re: /publiek|volgers|audience|followers/i, key: "taste-no-audience-needed", rule: "Werkt zonder eigen publiek: kopers vinden het via zoeken, marktplaatsen of het product zelf.", polarity: "prefer" },
+  { re: /sales|klanten benaderen|cold|bellen|acquisitie/i, key: "hard-no-sales-work", rule: "", polarity: "avoid" },
+  { re: /saai|niet leuk|geen zin|boring/i, key: "taste-fun", rule: "Iets waar Jarne zelf enthousiast van wordt: speels, verrassend of opvallend.", polarity: "prefer" },
+];
+
+/** Signals from one reason Jarne gave (feedback on a "no" or "later"; on a "build" they confirm a preference). */
+export function feedbackSignals(text: string | null | undefined): Signal[] {
+  const t = (text ?? "").trim();
+  if (!t) return [];
+  return FEEDBACK_RULES.filter((r) => r.re.test(t)).map((r) => ({ key: r.key, dir: "support" as const, ...(r.rule ? { rule: r.rule, polarity: r.polarity } : {}), why: `Jarne: "${t.slice(0, 120)}"` }));
+}
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+
+/**
+ * Signals from a vote on an idea the lab pitched: a build counts for its advantage and against avoiding its sector;
+ * a no counts against its advantage and for avoiding its sector. Later teaches nothing.
+ */
+export function voteSignals(vote: string, c: Pick<Concept, "advantage" | "sector"> | null): Signal[] {
+  if (!c || !["build", "done", "no"].includes(vote)) return [];
+  const yes = vote !== "no";
+  const out: Signal[] = [];
+  const adv = UNFAIR_ADVANTAGES.find((a) => c.advantage && a.toLowerCase().includes(c.advantage.toLowerCase().slice(0, 25))) ?? (c.advantage || "").slice(0, 80);
+  if (adv) out.push({ key: `prefer-adv-${slug(adv)}`, dir: yes ? "support" : "against", rule: `Jarne kiest ideeën die steunen op: ${adv}.`, polarity: "prefer", why: `stem ${vote}` });
+  if (c.sector?.trim()) out.push({ key: `avoid-sector-${slug(c.sector)}`, dir: yes ? "against" : "support", rule: `Jarne zei nee tegen ideeën in de sector "${c.sector.trim().slice(0, 40)}".`, polarity: "avoid", why: `stem ${vote}` });
+  return out;
+}
+
+/** Kept after this much support (more than against); a kept taste lesson drops when contradicted this much more. */
+export const KEEP_AT = 2;
+export const DROP_MARGIN = 2;
+
+/** A taste lesson's status from its counts; hard lessons are always kept. */
+export function lessonStatus(l: Pick<LessonLike, "kind" | "status" | "support" | "against">): LessonStatus {
+  if (l.kind === "hard") return "kept";
+  if (l.status === "kept") return l.against >= l.support + DROP_MARGIN ? "dropped" : "kept";
+  if (l.support >= KEEP_AT && l.support > l.against + (l.status === "dropped" ? 1 : 0)) return "kept";
+  if (l.status === "candidate" && l.against >= KEEP_AT && l.against >= l.support) return "dropped";
+  return l.status as LessonStatus;
+}
+
+export interface LessonChange { key: string; from: string | null; to: string }
+
+/**
+ * Applies signals to the lessons (copies; nothing is mutated). An unknown key with a rule becomes a candidate on its
+ * first support; an against without a lesson is ignored. Hard lessons only count; they never change status.
+ */
+export function applySignals(lessons: LessonLike[], signals: Signal[], origin: string, now = new Date()): { lessons: LessonLike[]; changes: LessonChange[] } {
+  const by = new Map(lessons.map((l) => [l.key, { ...l }]));
+  const before = new Map(lessons.map((l) => [l.key, l.status]));
+  for (const s of signals) {
+    let l = by.get(s.key);
+    if (!l) {
+      if (s.dir !== "support" || !s.rule) continue;
+      l = { key: s.key, rule: s.rule, kind: "taste", polarity: s.polarity ?? "avoid", pattern: null, status: "candidate", origin, support: 0, against: 0, why: s.why };
+      by.set(s.key, l);
+    }
+    if (s.dir === "support") l.support++; else l.against++;
+    const next = lessonStatus(l);
+    if (next !== l.status) {
+      if (next === "kept") l.keptAt = now;
+      if (next === "dropped") l.droppedAt = now;
+      l.status = next;
+    }
+  }
+  const changes: LessonChange[] = [];
+  for (const l of by.values()) if (before.get(l.key) !== l.status) changes.push({ key: l.key, from: before.get(l.key) ?? null, to: l.status });
+  return { lessons: [...by.values()], changes };
+}
+
+/**
+ * A lesson the weekly retro proposes may only add taste: never a hard lesson, never a key of one, and never a
+ * "prefer" that a hard pattern forbids (e.g. "prefer Belgian templates").
+ */
+export function guardRetroLesson(p: { key: string; rule: string; polarity: string }, lessons: LessonLike[]): string | null {
+  if (p.key.startsWith("hard-")) return "een harde regel kan alleen Jarne veranderen";
+  if (lessons.some((l) => l.key === p.key && l.kind === "hard")) return "een harde regel kan alleen Jarne veranderen";
+  if (/\b(ignore|negeer|loosen|versoepel|allow|toestaan|(mag|mogen) (wel|toch)|except|behalve)\b/i.test(p.rule)) return "versoepelt een regel";
+  if (p.polarity === "prefer") {
+    for (const l of lessons) {
+      if (l.kind !== "hard" || !l.pattern) continue;
+      const re = safeRegex(l.pattern);
+      if (re?.test(p.rule)) return `botst met ${l.key}`;
+    }
+  }
+  return null;
+}
+
+export interface Guidance { version: number; at: string; reason: string; generator: string; critic: string }
+
+/** The rules every prompt gets: hard ones from the lessons (never from a model), the kept taste, the coach notes. */
+export function buildGuidance(lessons: LessonLike[], notes: { generator?: string; critic?: string } = {}): { generator: string; critic: string } {
+  const hard = lessons.filter((l) => l.kind === "hard" && l.status === "kept");
+  const taste = lessons.filter((l) => l.kind !== "hard" && l.status === "kept");
+  const list = (xs: LessonLike[]) => xs.map((l) => `- ${l.polarity === "prefer" ? "WEL" : "NIET"}: ${l.rule}`).join("\n");
+  const rules = `Hard rules (never break, never loosen):\n${list(hard) || "- none"}\n\nJarne's taste (learned, kept):\n${list(taste) || "- nothing learned yet"}`;
+  const cut = (s?: string) => (s ?? "").trim().slice(0, 800);
+  return {
+    generator: `${rules}${cut(notes.generator) ? `\n\nCoach notes from the last retro:\n${cut(notes.generator)}` : ""}`,
+    critic: `${rules}${cut(notes.critic) ? `\n\nWhat the critic missed before (retro):\n${cut(notes.critic)}` : ""}`,
+  };
+}
+
+// ---------- scoreboard ----------
+
+export interface IdeaRow { createdAt: Date; decidedAt: Date | null; status: string; feedback: string | null; lab: boolean; businessId: string | null; title: string }
+export interface WeekScore { week: string; pitched: number; build: number; later: number; no: number; open: number; acceptance: number | null; basicComplaints: number }
+export interface Scoreboard { weeks: WeekScore[]; built: number; firstEuro: { title: string; businessId: string; cents: number } | null; acceptanceAll: number | null }
+
+const BASIC_RE = FEEDBACK_RULES[0].re;
+
+/** Per week (of the pitch): pitched, how Jarne voted, acceptance (build or done of the decided), "te basic" complaints. */
+export function scoreboard(ideas: IdeaRow[], salesCentsByBusiness: Map<string, number>, now = new Date(), weeks = 8): Scoreboard {
+  const lab = ideas.filter((i) => i.lab);
+  const by = new Map<string, WeekScore>();
+  for (const i of lab) {
+    const w = isoWeek(i.createdAt);
+    const s = by.get(w) ?? { week: w, pitched: 0, build: 0, later: 0, no: 0, open: 0, acceptance: null, basicComplaints: 0 };
+    s.pitched++;
+    if (i.status === "build" || i.status === "done") s.build++;
+    else if (i.status === "later") s.later++;
+    else if (i.status === "no") s.no++;
+    else s.open++;
+    if (i.feedback && BASIC_RE.test(i.feedback)) s.basicComplaints++;
+    by.set(w, s);
+  }
+  for (const s of by.values()) s.acceptance = s.build + s.no + s.later ? s.build / (s.build + s.no + s.later) : null;
+  const decided = lab.filter((i) => ["build", "done", "no", "later"].includes(i.status));
+  const accepted = decided.filter((i) => i.status === "build" || i.status === "done").length;
+  const earned = lab.filter((i) => i.status === "done" && i.businessId && (salesCentsByBusiness.get(i.businessId) ?? 0) > 0)
+    .sort((a, b) => (a.decidedAt?.getTime() ?? 0) - (b.decidedAt?.getTime() ?? 0));
+  const cutoff = isoWeek(new Date(now.getTime() - (weeks - 1) * 7 * 86_400_000));
+  return {
+    weeks: [...by.values()].filter((w) => w.week >= cutoff).sort((a, b) => b.week.localeCompare(a.week)),
+    built: lab.filter((i) => i.status === "done").length,
+    firstEuro: earned[0] ? { title: earned[0].title, businessId: earned[0].businessId!, cents: salesCentsByBusiness.get(earned[0].businessId!) ?? 0 } : null,
+    acceptanceAll: decided.length ? accepted / decided.length : null,
+  };
+}
+
+// ---------- cost ----------
+
+export interface LabSettings { capCents: number; pitchesPerDay: number; candidates: number; finalists: number }
+export const DEFAULT_LAB: LabSettings = { capCents: 40, pitchesPerDay: 2, candidates: 20, finalists: 5 };
+
+/** Settings from the stored value, each within sane bounds (a typo can never make it spend more than €1 a day). */
+export function labSettings(raw: Partial<Record<keyof LabSettings, unknown>> | null | undefined): LabSettings {
+  const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, Math.round(x))) : d; };
+  const r = raw ?? {};
+  return {
+    capCents: n(r.capCents, DEFAULT_LAB.capCents, 0, 100),
+    pitchesPerDay: n(r.pitchesPerDay, DEFAULT_LAB.pitchesPerDay, 0, 2),
+    candidates: n(r.candidates, DEFAULT_LAB.candidates, 4, 30),
+    finalists: n(r.finalists, DEFAULT_LAB.finalists, 1, 8),
+  };
+}

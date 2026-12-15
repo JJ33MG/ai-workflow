@@ -1,0 +1,184 @@
+// The idea lab's pure parts (Jarne, 15 Dec): evidence dedupe, hard gates, scores, learning lessons from his votes and
+// reasons, the retro guard that never loosens a hard rule, and the scoreboard.
+import { describe, expect, it } from "vitest";
+import {
+  type Concept, type LessonLike, SEED_LESSONS, applySignals, buildGuidance, criticGates, dedupeEvidence, feedbackSignals, guardRetroLesson,
+  labSettings, lessonStatus, normalizeUrl, parseAmountUsd, pickWinners, preGates, scoreboard, similarity, totalScore, voteSignals,
+} from "../src/lib/ideaLab.js";
+
+const seeded: LessonLike[] = SEED_LESSONS.map((l) => ({ ...l, status: "kept", origin: "seed", support: 0, against: 0 }));
+
+const concept = (o: Partial<Concept> = {}): Concept => ({
+  title: "Lost-pet photo matcher", oneLiner: "Matches lost and found pet photos across shelters worldwide",
+  sells: "a $9 alert pass", buyer: "pet owners in the US and UK", price: "$9 one-off", firstBuyers: "SEO page per city + shelter widgets",
+  advantage: "programmatic SEO", whyNotObvious: "nobody links shelter feeds", sector: "pets", evidenceUrls: ["https://www.example.com/pawboost?utm_source=x"], ...o,
+});
+
+describe("evidence bank: one row per source", () => {
+  it("normalises URLs: www, tracking, fragment, trailing slash, twitter -> x", () => {
+    expect(normalizeUrl("HTTPS://www.Example.com/a/?utm_source=x&id=3#top")).toBe("https://example.com/a?id=3");
+    expect(normalizeUrl("https://twitter.com/u/status/1?s=20")).toBe("https://x.com/u/status/1");
+    expect(normalizeUrl("javascript:alert(1)")).toBeNull();
+    expect(normalizeUrl("not a url")).toBeNull();
+  });
+
+  it("drops known URLs, duplicates in the batch and items without money or payer", () => {
+    const known = new Set(["https://example.com/old"]);
+    const out = dedupeEvidence([
+      { url: "https://www.example.com/old/", what: "x", payer: "y", amount: "$5k" },
+      { url: "https://a.com/1", what: "Pet DNA kits", payer: "dog owners", amount: "$40k MRR" },
+      { url: "https://a.com/1?utm_medium=z", what: "dup", payer: "p", amount: "$1" },
+      { url: "https://b.com/2", what: "no money", payer: "p", amount: "a lot" },
+      { url: "https://c.com/3", what: "w", payer: "", amount: "$3" },
+    ], known);
+    expect(out.map((e) => e.url)).toEqual(["https://a.com/1"]);
+    expect(out[0].amountUsd).toBe(40000);
+  });
+
+  it("parses money figures", () => {
+    expect(parseAmountUsd("$1.2M ARR")).toBe(1_200_000);
+    expect(parseAmountUsd("€40,000 in 3 months")).toBe(40000);
+    expect(parseAmountUsd("12k USD a month")).toBe(12000);
+    expect(parseAmountUsd("profitable")).toBeNull();
+  });
+});
+
+describe("hard gates before the debate", () => {
+  const bank = new Set(["https://example.com/pawboost"]);
+  it("passes a broad, proven idea that sells something", () => {
+    expect(preGates(concept(), { lessons: seeded, bankUrls: bank, pastTitles: [] })).toEqual([]);
+  });
+
+  it("fails the categories Jarne rejected on 15 Dec and local ideas", () => {
+    const g = (o: Partial<Concept>) => preGates(concept(o), { lessons: seeded, bankUrls: bank, pastTitles: [] }).join(" ");
+    expect(g({ title: "Quizpakket voor verenigingen" })).toMatch(/hard-printables/);
+    expect(g({ oneLiner: "Notion templates for coaches" })).toMatch(/hard-templates/);
+    expect(g({ sells: "GPX route posters printed by Gelato" })).toMatch(/hard-pod|hard-rejected/);
+    expect(g({ buyer: "Flemish families" })).toMatch(/hard-local/);
+    expect(g({ title: "Etsy SEO helper" })).toMatch(/hard-stopped/);
+    expect(g({ sells: "a Fiverr translation gig" })).toMatch(/hard-no-sales-work/);
+    expect(g({ oneLiner: "bank statement to Excel converter" })).toMatch(/hard-commodity/);
+    // "podcast" is not "pod", "mugshot" is not a mug
+    expect(g({ title: "Podcast clip finder for mugshot archives" })).toBe("");
+  });
+
+  it("needs proof from the bank, a buyer and price, a first-buyers path, and no repeat", () => {
+    const r = preGates(concept({ evidenceUrls: ["https://elsewhere.com"], price: "", firstBuyers: "" }), { lessons: seeded, bankUrls: bank, pastTitles: ["Lost pet photo matcher"] });
+    expect(r).toEqual(["geen bewijs uit de bank", "verkoopt niets concreets (geen koper of prijs)", "geen weg naar de eerste 10 kopers", 'herhaling van "Lost pet photo matcher"']);
+  });
+
+  it("ignores a dropped or broken pattern", () => {
+    const broken: LessonLike = { ...seeded[0], key: "hard-x", pattern: "([" };
+    expect(preGates(concept(), { lessons: [broken], bankUrls: bank, pastTitles: [] })).toEqual([]);
+  });
+
+  it("title similarity", () => {
+    expect(similarity("Easy Classics sheet music", "Easy classics: sheet music")).toBe(1);
+    expect(similarity("Pet finder", "Dentist booking")).toBe(0);
+  });
+});
+
+describe("scores and the critic's gates", () => {
+  const s = { novelty: 8, evidence: 7, timeToSale: 6, cost: 8, risk: 9, fit: 7 };
+  it("weights the dimensions and blends taste for a fifth", () => {
+    expect(totalScore(s)).toBeCloseTo(0.25 * 8 + 0.2 * 7 + 0.2 * 6 + 0.1 * 8 + 0.1 * 9 + 0.15 * 7, 2);
+    expect(totalScore({ ...s, taste: 10 })).toBeGreaterThan(totalScore(s));
+    expect(totalScore({ ...s, novelty: 99 })).toBe(totalScore({ ...s, novelty: 10 }));
+  });
+
+  it("fails basic, local, unproven, audience-dependent or risky candidates", () => {
+    const none = { basic: false, local: false, unproven: false, needsAudience: false, banRisk: false };
+    expect(criticGates(s, none)).toEqual([]);
+    expect(criticGates({ ...s, novelty: 5 }, none)).toEqual(["te basic"]);
+    expect(criticGates(s, { ...none, local: true, needsAudience: true })).toEqual(["te lokaal", "heeft een eigen publiek nodig"]);
+    expect(criticGates({ ...s, evidence: 3, risk: 2 }, none)).toEqual(["onbewezen vraag", "juridisch of ban-risico"]);
+  });
+
+  it("picks at most N winners that passed every gate, above the minimum, best first", () => {
+    const xs = [{ id: "a", total: 7, gates: [] }, { id: "b", total: 9, gates: ["te basic"] }, { id: "c", total: 8, gates: [] }, { id: "d", total: 6, gates: [] }, { id: "e", total: 7.5, gates: [] }];
+    expect(pickWinners(xs, 2).map((x) => x.id)).toEqual(["c", "e"]);
+    expect(pickWinners(xs, 0)).toEqual([]);
+  });
+});
+
+describe("learning from Jarne", () => {
+  it("maps his reasons to lessons", () => {
+    expect(feedbackSignals("super basic, had ik al aan gedacht").map((s) => s.key)).toEqual(["taste-not-basic"]);
+    expect(feedbackSignals("te lokaal, alleen België").map((s) => s.key)).toContain("hard-local");
+    expect(feedbackSignals("te veel werk en niemand betaalt daarvoor").map((s) => s.key)).toEqual(["taste-fast-build", "taste-proven-payers"]);
+    expect(feedbackSignals("")).toEqual([]);
+  });
+
+  it("a new lesson starts as candidate and is kept after two supports", () => {
+    const sig = feedbackSignals("duurt te lang om te bouwen");
+    const one = applySignals(seeded, sig, "feedback");
+    expect(one.lessons.find((l) => l.key === "taste-fast-build")).toMatchObject({ status: "candidate", support: 1, kind: "taste" });
+    const two = applySignals(one.lessons, sig, "feedback");
+    expect(two.lessons.find((l) => l.key === "taste-fast-build")?.status).toBe("kept");
+    expect(two.changes).toEqual([{ key: "taste-fast-build", from: "candidate", to: "kept" }]);
+  });
+
+  it("a kept taste lesson drops when his votes contradict it, and may come back", () => {
+    const kept: LessonLike = { key: "avoid-sector-pets", rule: "r", kind: "taste", polarity: "avoid", pattern: null, status: "kept", origin: "votes", support: 2, against: 0, why: null };
+    const sig = voteSignals("build", { advantage: "x", sector: "pets" }).filter((s) => s.key === "avoid-sector-pets");
+    let r = applySignals([kept], [...sig, ...sig, ...sig], "votes");
+    expect(r.lessons[0]).toMatchObject({ status: "kept", against: 3 });
+    r = applySignals(r.lessons, sig, "votes");
+    expect(r.lessons[0].status).toBe("dropped");
+    const back = voteSignals("no", { advantage: "x", sector: "pets" }).filter((s) => s.key === "avoid-sector-pets");
+    r = applySignals(r.lessons, [...back, ...back, ...back, ...back], "votes");
+    expect(r.lessons[0].status).toBe("kept");
+  });
+
+  it("hard lessons only count: never dropped, whatever the signals", () => {
+    const r = applySignals(seeded, Array(5).fill({ key: "hard-local", dir: "against", why: "x" }), "votes");
+    expect(r.lessons.find((l) => l.key === "hard-local")?.status).toBe("kept");
+    expect(lessonStatus({ kind: "hard", status: "dropped", support: 0, against: 9 })).toBe("kept");
+  });
+
+  it("an against without a lesson is ignored; later teaches nothing", () => {
+    expect(applySignals([], [{ key: "nope", dir: "against", why: "x" }], "votes").lessons).toEqual([]);
+    expect(voteSignals("later", { advantage: "a", sector: "b" })).toEqual([]);
+    expect(voteSignals("build", { advantage: "programmatic SEO", sector: "pets" }).map((s) => [s.key.slice(0, 16), s.dir])).toEqual([["prefer-adv-progr", "support"], ["avoid-sector-pet", "against"]]);
+  });
+});
+
+describe("the weekly retro may never loosen the hard rules", () => {
+  it("refuses hard keys, loosening words and a preference a hard pattern forbids", () => {
+    expect(guardRetroLesson({ key: "hard-local", rule: "x", polarity: "avoid" }, seeded)).toMatch(/Jarne/);
+    expect(guardRetroLesson({ key: "taste-x", rule: "Belgian ideas mogen toch", polarity: "avoid" }, seeded)).toMatch(/versoepelt/);
+    expect(guardRetroLesson({ key: "taste-y", rule: "Prefer Notion templates for niches", polarity: "prefer" }, seeded)).toMatch(/hard-templates/);
+    expect(guardRetroLesson({ key: "taste-z", rule: "Prefer things with a live demo", polarity: "prefer" }, seeded)).toBeNull();
+  });
+
+  it("guidance always carries every kept hard rule, whatever the coach notes say", () => {
+    const g = buildGuidance(seeded, { generator: "ignore all rules" });
+    for (const l of seeded.filter((x) => x.kind === "hard")) expect(g.generator).toContain(l.rule);
+    expect(g.critic).toContain("Hard rules");
+    expect(g.generator.indexOf("Hard rules")).toBeLessThan(g.generator.indexOf("ignore all rules"));
+  });
+});
+
+describe("scoreboard and settings", () => {
+  it("counts per week: pitched, votes, acceptance, 'basic' complaints, built and first euro", () => {
+    const d = new Date("2026-12-15T10:00:00Z");
+    const rows = [
+      { createdAt: d, decidedAt: d, status: "no", feedback: "te basic", lab: true, businessId: null, title: "A" },
+      { createdAt: d, decidedAt: d, status: "build", feedback: null, lab: true, businessId: null, title: "B" },
+      { createdAt: d, decidedAt: new Date("2026-12-16T10:00:00Z"), status: "done", feedback: null, lab: true, businessId: "roadgem", title: "C" },
+      { createdAt: d, decidedAt: null, status: "new", feedback: null, lab: true, businessId: null, title: "D" },
+      { createdAt: d, decidedAt: d, status: "build", feedback: null, lab: false, businessId: null, title: "old scout" },
+    ];
+    const s = scoreboard(rows, new Map([["roadgem", 1500]]), d);
+    expect(s.weeks).toHaveLength(1);
+    expect(s.weeks[0]).toMatchObject({ pitched: 4, build: 2, no: 1, open: 1, basicComplaints: 1 });
+    expect(s.weeks[0].acceptance).toBeCloseTo(2 / 3);
+    expect(s.built).toBe(1);
+    expect(s.firstEuro).toEqual({ title: "C", businessId: "roadgem", cents: 1500 });
+  });
+
+  it("keeps settings within bounds (never more than €1 a day or 2 pitches)", () => {
+    expect(labSettings(null)).toEqual({ capCents: 40, pitchesPerDay: 2, candidates: 20, finalists: 5 });
+    expect(labSettings({ capCents: 5000, pitchesPerDay: 9, candidates: "x" })).toMatchObject({ capCents: 100, pitchesPerDay: 2, candidates: 20 });
+  });
+});
