@@ -24,9 +24,9 @@ try {
     },
   });
   await Actor.setValue("SUMMARY", summary);
-  const msg = summary.stoppedByBudget
+  const msg = (summary.stoppedByBudget
     ? `Saved ${summary.saved} of ${summary.found} places: your maximum cost per run was reached. Raise it to get the rest.`
-    : `Saved ${summary.saved} places along ${summary.routeKm} km${summary.stoppedByMaxResults ? ` (maxResults reached; ${summary.found} found)` : ""}.`;
+    : `Saved ${summary.saved} places along ${summary.routeKm} km${summary.stoppedByMaxResults ? ` (maxResults reached; ${summary.found} found)` : ""}.`) + (summary.warning ? ` ${summary.warning}` : "");
   await Actor.exit(msg);
 } catch (err) {
   if (err instanceof InputError) await Actor.fail(`Input problem: ${err.message}`);

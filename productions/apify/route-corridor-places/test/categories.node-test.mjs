@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { categorize, parseCustomTag, resolveCategories, selector } from "../src/categories.js";
-import { buildOverpassQuery } from "../src/net.js";
+import { buildOverpassQuery, overpassSelectors } from "../src/net.js";
 
 test("selectors for exact, regex, bare key and extra conditions", () => {
   assert.equal(selector(["amenity", "fuel"]), '["amenity"="fuel"]');
@@ -26,10 +26,13 @@ test("categorize picks the first wanted category that matches", () => {
   assert.throws(() => resolveCategories([], []), /at least one/);
 });
 
-test("Overpass query searches around the route line for every filter", () => {
-  const q = buildOverpassQuery([[50.1, 4.1], [50.2, 4.2]], 750, resolveCategories(["fuel", "campsite"]));
-  assert.match(q, /^\[out:json\]\[timeout:90\];/);
-  assert.match(q, /nwr\["amenity"="fuel"\]\(around:750,50\.100000,4\.100000,50\.200000,4\.200000\);/);
-  assert.match(q, /nwr\["tourism"="caravan_site"\]\(around:750,/);
-  assert.match(q, /out center tags;$/);
+test("Overpass query: small bbox statements, merged selectors, no around:", () => {
+  const q = buildOverpassQuery([[50.1, 4.1, 50.2, 4.2], [50.2, 4.2, 50.3, 4.3]], resolveCategories(["fuel", "campsite", "toilets", "truck_parking"]));
+  assert.match(q, /^\[out:json\]\[timeout:25\]\[maxsize:\d+\];/);
+  assert.doesNotMatch(q, /around/);
+  assert.match(q, /nwr\["amenity"~"\^\(fuel\|toilets\)\$"\]\(50\.10000,4\.10000,50\.20000,4\.20000\);/);
+  assert.match(q, /nwr\["tourism"~"\^\(camp_site\|caravan_site\)\$"\]\(50\.20000,4\.20000,50\.30000,4\.30000\);/);
+  assert.match(q, /nwr\["amenity"="parking"\]\["hgv"~"\^\(yes\|designated\)\$"\]\(50\.10000/);
+  assert.match(q, /out center tags qt;$/);
+  assert.deepEqual(overpassSelectors(resolveCategories(["hotel"], ["shop=bicycle", "tourism"])), ['["shop"="bicycle"]', '["tourism"~"^(hotel|motel|guest_house|hostel)$"]', '["tourism"]']);
 });

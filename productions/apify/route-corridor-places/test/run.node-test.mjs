@@ -41,7 +41,10 @@ test("waypoint names are geocoded, routed with OSRM and places come back in rout
   assert.deepEqual(calls, ["nominatim.openstreetmap.org", "nominatim.openstreetmap.org", "router.project-osrm.org", "overpass-api.de"]);
   assert.match(fetchFn.calls[0].init.headers["User-Agent"], /route-corridor-places/);
   const body = new URLSearchParams(fetchFn.calls[3].init.body).get("data");
-  assert.match(body, /\(around:1000,50\.8466/);
+  assert.doesNotMatch(body, /around:/);
+  assert.match(body, /nwr\["amenity"~"\^\(fuel\|charging_station\|toilets\)\$"\]\(50\.83/);
+  assert.equal(summary.complete, true);
+  assert.deepEqual(summary.failedParts, []);
 });
 
 test("a polyline needs no geocoding or routing; duplicates across chunks are saved once", async () => {

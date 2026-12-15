@@ -1,7 +1,7 @@
 // Core of the Actor, free of the Apify SDK so it can be tested with recorded responses:
 // input -> route -> Overpass per route chunk -> places in route order with their distance from the route.
 import { categorize, resolveCategories } from "./categories.js";
-import { chunkRoute, cumulative, decodePolyline, densify, fromGeoJson, fromGpx, haversine, parseLatLon, projectOnRoute, simplify } from "./geo.js";
+import { chunkRoute, corridorBoxes, cumulative, decodePolyline, densify, fromGeoJson, fromGpx, haversine, parseLatLon, projectOnRoute, simplify, splitLine } from "./geo.js";
 import { OVERPASS_ENDPOINTS, buildOverpassQuery, geocode, osrmRoute, overpass } from "./net.js";
 
 export const LIMITS = { maxWaypoints: 25, maxRouteKm: 3000, minBufferM: 25, maxBufferM: 5000, maxResults: 20_000 };
@@ -126,24 +126,84 @@ export function toItem(el, category, proj, includeAllTags) {
 }
 
 /**
- * Runs the whole search. `push(item)` stores one result and returns false when the user's budget is spent.
- * Returns a summary for the key-value store.
+ * How the route is cut up for Overpass, from the corridor width: simplification tolerance, the padding of each box,
+ * the length of route per box and per query ("part"). Each query stays small (a few boxes of a few km).
  */
-export async function runSearch(input, { fetchFn = fetch, push, log = console, wait = sleep, status = async () => {} }) {
+export function queryPlan(bufferM) {
+  const toleranceM = Math.min(500, Math.max(20, bufferM / 2));
+  return {
+    toleranceM,
+    padM: bufferM + toleranceM + 25,
+    boxM: Math.max(4000, bufferM * 3),
+    partM: bufferM <= 1000 ? 30_000 : bufferM <= 2500 ? 20_000 : 12_000,
+  };
+}
+
+export const MAX_SPLIT_DEPTH = 3;
+
+const km = (m) => Math.round(m / 100) / 10;
+
+/**
+ * Runs the whole search. `push(item)` stores one result and returns false when the user's budget is spent.
+ * Overpass parts that keep failing are skipped and reported in the summary (`failedParts`); the run only fails when
+ * every part failed. Returns a summary for the key-value store.
+ */
+export async function runSearch(input, { fetchFn = fetch, push, log = console, wait = sleep, status = async () => {}, concurrency = 2, pauseMs = 500, deadlineMs = 25 * 60_000, now = Date.now } = {}) {
+  const started = now();
   const route = await buildRoute(input, { fetchFn, log, wait });
   const routeKm = cumulative(route.points).at(-1) / 1000;
   if (routeKm > LIMITS.maxRouteKm) throw new InputError(`The route is ${Math.round(routeKm)} km; the limit is ${LIMITS.maxRouteKm} km per run. Split it into legs.`);
   log.info(`Route: ${route.points.length} points, ${routeKm.toFixed(1)} km (${route.how}).`);
 
-  // Full-resolution geometry for distances; a simplified copy (tolerance well inside the buffer) for the queries.
+  // Full-resolution geometry for distances; a simplified copy for the queries. Boxes are padded by the corridor width
+  // plus the simplification tolerance, so they cover everything within the corridor of the full route.
   const cum = cumulative(route.points);
-  const simple = simplify(route.points, Math.min(200, input.bufferM / 4));
-  const chunks = chunkRoute(densify(simple, 20_000), input.bufferM > 2000 ? 15_000 : 40_000, 100);
-  const endpoints = input.overpassUrl ? [input.overpassUrl] : OVERPASS_ENDPOINTS;
+  const plan = queryPlan(input.bufferM);
+  const simple = simplify(route.points, plan.toleranceM);
+  const parts = chunkRoute(densify(simple, plan.boxM), plan.partM, 1000);
+  log.info(`Searching OpenStreetMap in ${parts.length} parts (route simplified to ${simple.length} points).`);
+  const endpoints = [...new Set([...(input.overpassUrl ? [input.overpassUrl] : []), ...OVERPASS_ENDPOINTS])];
+
+  let queries = 0;
+  const countingFetch = (...args) => {
+    queries++;
+    return fetchFn(...args);
+  };
+  const state = { limit: Math.max(1, concurrency), next: 0, done: 0 };
+  const onBusy = () => {
+    if (state.limit > 1) {
+      state.limit = 1;
+      log.warning?.("Overpass is rate limiting us: continuing one query at a time.");
+    }
+  };
+  const range = (points) => [km(projectOnRoute(points[0], route.points, cum).along), km(projectOnRoute(points.at(-1), route.points, cum).along)];
+
+  // Returns { elements, ok: answered queries, failed: [{ fromKm, toKm, reason }] } for one part; splits it when too heavy.
+  async function searchPart(points, depth) {
+    const query = buildOverpassQuery(corridorBoxes(points, plan.boxM, plan.padM), input.categories);
+    try {
+      return { elements: await overpass(countingFetch, query, { endpoints, wait, onBusy }), ok: 1, failed: [] };
+    } catch (err) {
+      if (err.kind === "split" && depth < MAX_SPLIT_DEPTH) {
+        log.info(`Overpass part too heavy (${err.message}); splitting it in two.`);
+        const out = { elements: [], ok: 0, failed: [] };
+        for (const half of splitLine(points)) {
+          const r = await searchPart(half, depth + 1);
+          out.elements.push(...r.elements);
+          out.ok += r.ok;
+          out.failed.push(...r.failed);
+        }
+        return out;
+      }
+      const [fromKm, toKm] = range(points);
+      return { elements: [], ok: 0, failed: [{ fromKm, toKm, reason: err.message }] };
+    }
+  }
+
   const seen = new Map();
-  for (const [i, chunk] of chunks.entries()) {
-    await status(`Searching OpenStreetMap: part ${i + 1} of ${chunks.length}`);
-    const elements = await overpass(fetchFn, buildOverpassQuery(chunk, input.bufferM, input.categories), { endpoints, wait });
+  const failedParts = [];
+  let answered = 0;
+  const take = (elements) => {
     for (const el of elements) {
       const lat = el.lat ?? el.center?.lat;
       const lon = el.lon ?? el.center?.lon;
@@ -153,10 +213,46 @@ export async function runSearch(input, { fetchFn = fetch, push, log = console, w
       const category = categorize(el.tags, input.categories);
       if (!category) continue;
       const proj = projectOnRoute([lat, lon], route.points, cum);
-      if (proj.distance > input.bufferM + 1) continue; // way centres can sit outside the corridor
+      if (proj.distance > input.bufferM + 1) continue; // boxes and way centres reach outside the corridor
       seen.set(key, toItem(el, category, proj, input.includeAllTags));
     }
-    if (i < chunks.length - 1) await wait(1000); // be gentle with the public Overpass servers
+  };
+  async function worker(id) {
+    while (state.next < parts.length && id < state.limit) {
+      const i = state.next++;
+      if (now() - started > deadlineMs) {
+        const [fromKm, toKm] = range(parts[i]);
+        failedParts.push({ fromKm, toKm, reason: "not searched: the run's time limit for OpenStreetMap queries was reached" });
+      } else {
+        const r = await searchPart(parts[i], 0);
+        take(r.elements);
+        failedParts.push(...r.failed);
+        answered += r.ok;
+      }
+      state.done++;
+      await status(`Searching OpenStreetMap: ${state.done} of ${parts.length} parts done, ${seen.size} places so far`);
+      if (state.next < parts.length) await wait(pauseMs); // be gentle with the public Overpass servers
+    }
+  }
+  await status(`Searching OpenStreetMap: 0 of ${parts.length} parts done`);
+  await Promise.all(Array.from({ length: Math.max(1, concurrency) }, (_, id) => worker(id)));
+
+  failedParts.sort((a, b) => a.fromKm - b.fromKm);
+  if (failedParts.length && answered === 0) {
+    const reasons = [...new Set(failedParts.map((f) => f.reason))].slice(0, 3).join(" | ");
+    throw new Error(`OpenStreetMap (Overpass) did not answer for any part of the route, so nothing was saved or charged. Try again in a few minutes, or set your own Overpass endpoint (overpassUrl). Details: ${reasons}`);
+  }
+  let warning = null;
+  if (failedParts.length) {
+    const merged = [];
+    for (const f of failedParts) {
+      const last = merged.at(-1);
+      if (last && f.fromKm <= last.toKm + 0.1) last.toKm = Math.max(last.toKm, f.toKm);
+      else merged.push({ fromKm: f.fromKm, toKm: f.toKm });
+    }
+    const ranges = merged.map((f) => `km ${f.fromKm}-${f.toKm}`).join(", ");
+    warning = `Incomplete: OpenStreetMap (Overpass) did not answer for ${ranges}; places there are missing. Run again for those stretches.`;
+    log.warning?.(`${warning} Reasons: ${[...new Set(failedParts.map((f) => f.reason))].join(" | ")}`);
   }
 
   const items = [...seen.values()].sort((a, b) => a.kmFromStart - b.kmFromStart || a.distanceFromRouteM - b.distanceFromRouteM);
@@ -182,7 +278,12 @@ export async function runSearch(input, { fetchFn = fetch, push, log = console, w
     stoppedByBudget,
     stoppedByMaxResults: items.length > input.maxResults && !stoppedByBudget,
     byCategory,
-    queries: chunks.length,
+    complete: failedParts.length === 0,
+    failedParts,
+    warning,
+    parts: parts.length,
+    queries,
+    seconds: Math.round((now() - started) / 100) / 10,
     attribution: ATTRIBUTION,
   };
 }

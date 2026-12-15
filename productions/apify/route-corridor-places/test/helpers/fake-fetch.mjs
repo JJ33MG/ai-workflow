@@ -6,12 +6,18 @@ import path from "node:path";
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
 export const fixture = (name) => JSON.parse(readFileSync(path.join(dir, name), "utf8"));
 
-const reply = (body, status = 200, headers = {}) => ({
-  ok: status >= 200 && status < 300,
-  status,
-  headers: { get: (k) => headers[k.toLowerCase()] ?? null },
-  json: async () => body,
-});
+// A string body is sent as is (e.g. an Overpass XML error document); anything else as JSON. An Error body is thrown.
+const reply = (body, status = 200, headers = {}) => {
+  if (body instanceof Error) throw body;
+  const text = typeof body === "string" ? body : JSON.stringify(body);
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (k) => headers[k.toLowerCase()] ?? null },
+    text: async () => text,
+    json: async () => JSON.parse(text),
+  };
+};
 
 /** routes: [{ match: (url, init) => boolean, body?, status?, times? }] tried in order; `times` limits how often a route answers. */
 export function fakeFetch(routes) {
@@ -33,3 +39,6 @@ export function fakeFetch(routes) {
 export const host = (h) => (url) => new URL(url).host === h;
 export const noWait = async () => {};
 export const quietLog = { info() {}, warning() {}, error() {} };
+
+/** The Overpass QL query of a recorded POST. */
+export const queryOf = (call) => new URLSearchParams(call.init.body).get("data");

@@ -203,3 +203,51 @@ export function densify(points, maxStepM) {
   }
   return out;
 }
+
+/**
+ * Small boxes ([south, west, north, east] in degrees) that together cover every point within `padM` metres of the
+ * line: one box per stretch of about `stretchM` metres. Many small boxes are far cheaper for Overpass than one big box
+ * or an `around:` filter on the whole line.
+ */
+export function corridorBoxes(points, stretchM, padM) {
+  const line = densify(points, stretchM);
+  const boxes = [];
+  let cur = [line[0]];
+  let len = 0;
+  const flush = () => {
+    let [s, w, n, e] = [90, 180, -90, -180];
+    for (const [lat, lon] of cur) {
+      s = Math.min(s, lat);
+      n = Math.max(n, lat);
+      w = Math.min(w, lon);
+      e = Math.max(e, lon);
+    }
+    const dLat = padM / 111_320;
+    const maxAbsLat = Math.min(89, Math.max(Math.abs(s), Math.abs(n)) + dLat);
+    const dLon = padM / (111_320 * Math.cos(rad(maxAbsLat)));
+    boxes.push([Math.max(-90, s - dLat), Math.max(-180, w - dLon), Math.min(90, n + dLat), Math.min(180, e + dLon)]);
+  };
+  for (let i = 1; i < line.length; i++) {
+    const step = haversine(line[i - 1], line[i]);
+    if (cur.length > 1 && len + step > stretchM) {
+      flush();
+      cur = [line[i - 1]];
+      len = 0;
+    }
+    cur.push(line[i]);
+    len += step;
+  }
+  if (cur.length > 1 || boxes.length === 0) flush();
+  return boxes;
+}
+
+/** Splits a line into two halves of about equal length (they share the middle point). */
+export function splitLine(points) {
+  const total = cumulative(points).at(-1);
+  const pts = total > 0 ? densify(points, total / 8) : [points[0], points[0], points.at(-1)];
+  const cum = cumulative(pts);
+  const half = cum.at(-1) / 2;
+  let k = cum.findIndex((c) => c >= half);
+  k = Math.min(Math.max(k, 1), pts.length - 2);
+  return [pts.slice(0, k + 1), pts.slice(k)];
+}
