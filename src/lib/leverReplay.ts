@@ -20,7 +20,7 @@ import { zFor } from "./copytradePatterns.js";
 import type { Candle } from "./marketContext.js";
 import { simulatePaperExitAt } from "./paperExits.js";
 import { stakeFor } from "./paperPortfolio.js";
-import { EXIT_LEVERS, LEVERS, type LeverKey, type LeverValue, type LeverValues, candidatesOf, entryBlock, exitParamsOf, exitRuleOf, limitsOf, sellsWithTrader } from "./levers.js";
+import { EXIT_LEVERS, LEVERS, type LeverKey, type LeverValue, type LeverValues, entryBlock, exitParamsOf, exitRuleOf, limitsOf, sellsWithTrader } from "./levers.js";
 
 const DAY = 86_400_000;
 export const START_EUR = 100;
@@ -194,13 +194,16 @@ export interface Pair { sel: Metrics; conf: Metrics }
 
 const sgnEur = (x: number) => `${x >= 0 ? "+" : "−"}€${Math.abs(x).toFixed(2).replace(".", ",")}`;
 
+/** The parts of the promotion rule a strategy may set for itself (the swing test, 15 Dec: fewer, longer trades). */
+export interface JudgeRules { minTrades: number; ddShare: number; ddEur: number }
+
 /** The promotion rule (Jarne, 14 Dec): better on the unseen newest third, not deeper, enough trades, not luck. */
-export function judgeCandidate(cur: Pair, cand: Pair, luck: Luck | null): { passes: boolean; verdict: string } {
+export function judgeCandidate(cur: Pair, cand: Pair, luck: Luck | null, rules: JudgeRules = RULES): { passes: boolean; verdict: string } {
   const no = (verdict: string) => ({ passes: false, verdict });
   if (!(cand.sel.netEur > cur.sel.netEur)) return no(`niet beter op de oudere trades (${sgnEur(cand.sel.netEur)} tegen ${sgnEur(cur.sel.netEur)})`);
-  if (cand.conf.n < RULES.minTrades) return no(`te weinig trades in de nieuwste periode (${cand.conf.n} van de ${RULES.minTrades})`);
+  if (cand.conf.n < rules.minTrades) return no(`te weinig trades in de nieuwste periode (${cand.conf.n} van de ${rules.minTrades})`);
   if (!(cand.conf.netEur > cur.conf.netEur)) return no(`beter op de oudere trades, niet op de nieuwste (${sgnEur(cand.conf.netEur)} tegen ${sgnEur(cur.conf.netEur)})`);
-  const limit = cur.conf.maxDdEur * (1 + RULES.ddShare) + RULES.ddEur;
+  const limit = cur.conf.maxDdEur * (1 + rules.ddShare) + rules.ddEur;
   if (cand.conf.maxDdEur > limit) return no(`diepere daling op de nieuwste trades (€${cand.conf.maxDdEur.toFixed(2)} tegen hoogstens €${limit.toFixed(2)})`);
   if (!luck?.pass) return no(`beter, maar kan toeval zijn (z ${luck?.z ?? 0} van ${luck?.need ?? "?"} nodig, ${luck?.days ?? 0} dagen)`);
   return { passes: true, verdict: `beter op de nieuwste trades: ${sgnEur(cand.conf.netEur)} tegen ${sgnEur(cur.conf.netEur)} over ${cand.conf.n} trades, daling €${cand.conf.maxDdEur.toFixed(2)} tegen €${cur.conf.maxDdEur.toFixed(2)}` };
@@ -232,6 +235,113 @@ export function daysIn(from: number, to: number): string[] {
   return [...out].sort();
 }
 
+/** One lever as the generic search sees it: its key, every allowed value and how a value reads. */
+export interface SearchDef<K extends string> { key: K; values: LeverValue[]; text: (v: LeverValue) => string }
+
+export interface SearchOptions<K extends string> {
+  /** End of the window (ms): a lever changed less than `lockDays` before it is locked */
+  to: number;
+  /** The Prague days of the confirming period, for the luck check */
+  confDays: string[];
+  lastChange?: Partial<Record<K, string>>;
+  seed: number;
+  combos: number;
+  lockDays: number;
+  rules?: JudgeRules;
+  /** Why a lever cannot be judged at all yet (e.g. no price paths), or null */
+  noData?: (key: K, cur: Pair) => string | null;
+  /** An extra condition a winning candidate must meet (e.g. folds of the confirming period), or null when it does */
+  extra?: (cur: Pair, cand: Pair) => string | null;
+}
+
+export interface SearchResult<K extends string> {
+  levers: { key: K; current: LeverValue; cur: { sel: Slim; conf: Slim }; candidates: CandidateResult[]; locked: boolean; verdict: string }[];
+  combos: { changes: Partial<Record<K, LeverValue>>; sel: Slim; conf: Slim; passes: boolean; verdict: string }[];
+  promote: { key: K; from: LeverValue; to: LeverValue; before: Slim; after: Slim; verdict: string } | null;
+  base: { sel: Slim; conf: Slim };
+  alpha: number;
+}
+
+/**
+ * The search shared by the learning trader and the swing test (15 Dec): every candidate of every lever against the
+ * current values, the best on the older part confirmed on the newest part (Bonferroni over the levers tested, luck
+ * check, the promotion rule), a lock per lever, at most one promotion (the passing one that adds most), plus a fixed
+ * budget of random combinations of 2-3 levers (shown, never promoted). `pair` replays the older and newest parts.
+ */
+export function searchLevers<K extends string>(defs: SearchDef<K>[], values: Record<K, LeverValue>, pair: (v: Record<K, LeverValue>, key: K | null) => Pair, o: SearchOptions<K>): SearchResult<K> {
+  const cands = (key: K, current: LeverValue) => defs.find((d) => d.key === key)!.values.filter((v) => v !== current);
+  const judge = (cur: Pair, cand: Pair, luck: Luck | null) => {
+    const j = judgeCandidate(cur, cand, luck, o.rules ?? RULES);
+    if (!j.passes || !o.extra) return j;
+    const why = o.extra(cur, cand);
+    return why ? { passes: false, verdict: why } : j;
+  };
+  const raw = defs.map((d) => {
+    const cur = pair(values, d.key);
+    const list = cands(d.key, values[d.key]).map((value) => ({ value, ...pair({ ...values, [d.key]: value }, d.key) }));
+    const best = list.filter((c) => c.sel.netEur > cur.sel.netEur).sort((a, b) => b.sel.netEur - a.sel.netEur)[0] ?? null;
+    return { d, cur, cands: list, best };
+  });
+  const tested = raw.filter((r) => r.best).length;
+  const alpha = RULES.alpha / Math.max(1, tested);
+  const lockMs = o.lockDays * DAY;
+  let promote: (NonNullable<SearchResult<K>["promote"]> & { gain: number }) | null = null;
+
+  const levers = raw.map(({ d, cur, cands: list, best }) => {
+    const last = o.lastChange?.[d.key];
+    const locked = Boolean(last && o.to - Date.parse(last) < lockMs);
+    const candidates: CandidateResult[] = list.map((c) => {
+      const chosen = c === best;
+      const luck = chosen ? luckCheck(c.conf.byDay, cur.conf.byDay, o.confDays, alpha, o.seed) : null;
+      const j = chosen ? judge(cur, c, luck) : { passes: false, verdict: c.sel.netEur > cur.sel.netEur ? "niet de beste op de oudere trades" : judgeCandidate(cur, c, null, o.rules ?? RULES).verdict };
+      return { value: c.value, sel: slim(c.sel), conf: slim(c.conf), chosen, passes: j.passes, verdict: j.verdict, luck };
+    });
+    const win = candidates.find((c) => c.chosen);
+    const nothing = o.noData?.(d.key, cur) ?? null;
+    let verdict: string;
+    if (nothing) verdict = nothing;
+    else if (!win) verdict = "de huidige waarde blijft: geen kandidaat beter op de oudere trades";
+    else if (!win.passes) verdict = `${d.text(win.value)}: ${win.verdict}`;
+    else if (locked) verdict = `${d.text(win.value)} slaagt, maar deze hefboom veranderde de laatste ${o.lockDays} dagen al`;
+    else verdict = `${d.text(win.value)} slaagt: ${win.verdict}`;
+    if (win?.passes && !locked) {
+      const gain = win.conf.netEur - cur.conf.netEur;
+      if (!promote || gain > promote.gain) promote = { key: d.key, from: values[d.key], to: win.value, before: slim(cur.conf), after: win.conf, verdict: win.verdict, gain };
+    }
+    return { key: d.key, current: values[d.key], cur: { sel: slim(cur.sel), conf: slim(cur.conf) }, candidates, locked, verdict };
+  });
+
+  // Random search: a fixed budget of combinations of 2-3 levers, judged by the same rule at a level widened for the budget.
+  const base = pair(values, null);
+  const r = rng(o.seed ^ 0x9e3779b9);
+  const budget = o.combos;
+  const seen = new Set<string>();
+  const combos: SearchResult<K>["combos"] = [];
+  for (let i = 0; i < budget * 3 && combos.length < budget; i++) {
+    const all = defs.map((d) => d.key);
+    for (let k = all.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [all[k], all[j]] = [all[j], all[k]]; }
+    const keys = all.slice(0, 2 + Math.floor(r() * 2));
+    const changes: Partial<Record<K, LeverValue>> = {};
+    for (const k of keys) {
+      const c = cands(k, values[k]);
+      changes[k] = c[Math.floor(r() * c.length)];
+    }
+    const sig = Object.entries(changes).sort().map(([k, x]) => `${k}=${x}`).join("&");
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    const p = pair({ ...values, ...changes }, null);
+    const luck = p.sel.netEur > base.sel.netEur ? luckCheck(p.conf.byDay, base.conf.byDay, o.confDays, RULES.alpha / budget, o.seed + i) : null;
+    const j = judge(base, p, luck);
+    combos.push({ changes, sel: slim(p.sel), conf: slim(p.conf), passes: j.passes, verdict: j.verdict });
+  }
+  combos.sort((a, b) => b.conf.netEur - a.conf.netEur);
+  const p = promote as (NonNullable<SearchResult<K>["promote"]> & { gain: number }) | null;
+  return {
+    levers, combos: combos.slice(0, 5), base: { sel: slim(base.sel), conf: slim(base.conf) }, alpha,
+    promote: p ? { key: p.key, from: p.from, to: p.to, before: p.before, after: p.after, verdict: p.verdict } : null,
+  };
+}
+
 /**
  * One night's experiment on the journal: every candidate of every lever against the current values, the best on the
  * older two thirds confirmed on the newest third, plus a fixed budget of random combinations (shown, never promoted).
@@ -242,81 +352,21 @@ export function runExperiment(trades: ReplayTrade[], values: LeverValues, o: { n
   const from = to - o.days * DAY;
   const split = Math.round(from + ((to - from) * 2) / 3);
   const cache: ExitCache = new Map();
-  const pair = (v: LeverValues, onlyPaths: boolean) => ({
+  const pairOf = (v: LeverValues, onlyPaths: boolean) => ({
     sel: replay(trades, v, { from, to: split, purgeAt: split, onlyPaths }, cache),
     conf: replay(trades, v, { from: split, to, onlyPaths }, cache),
   });
-  const confDays = daysIn(split, to);
-  const seed = o.seed ?? 1;
   const inWindow = trades.filter((t) => t.at.getTime() >= from && t.at.getTime() < to && t.score != null);
-
-  const raw = LEVERS.map((d) => {
-    const onlyPaths = EXIT_LEVERS.has(d.key);
-    const cur = pair(values, onlyPaths);
-    const cands = candidatesOf(d.key, values[d.key]).map((value) => ({ value, ...pair({ ...values, [d.key]: value }, onlyPaths) }));
-    const best = cands.filter((c) => c.sel.netEur > cur.sel.netEur).sort((a, b) => b.sel.netEur - a.sel.netEur)[0] ?? null;
-    return { d, onlyPaths, cur, cands, best };
+  const x = searchLevers<LeverKey>(LEVERS, values, (v, key) => pairOf(v, key != null && EXIT_LEVERS.has(key)), {
+    to, confDays: daysIn(split, to), lastChange: o.lastChange, seed: o.seed ?? 1, combos: o.combos ?? RULES.combos, lockDays: RULES.lockDays,
+    noData: (key, cur) => (EXIT_LEVERS.has(key) && !cur.sel.n && !cur.conf.n ? "nog geen koersverloop na de instap bekend (de verkoopstudie verzamelt het elke ochtend)" : null),
   });
-  const tested = raw.filter((r) => r.best).length;
-  const alpha = RULES.alpha / Math.max(1, tested);
-  const lockMs = RULES.lockDays * DAY;
-  let promote: (Promotion & { gain: number }) | null = null;
-
-  const levers: LeverResult[] = raw.map(({ d, onlyPaths, cur, cands, best }) => {
-    const last = o.lastChange?.[d.key];
-    const locked = Boolean(last && to - Date.parse(last) < lockMs);
-    const candidates: CandidateResult[] = cands.map((c) => {
-      const chosen = c === best;
-      const luck = chosen ? luckCheck(c.conf.byDay, cur.conf.byDay, confDays, alpha, seed) : null;
-      const j = chosen ? judgeCandidate(cur, c, luck) : { passes: false, verdict: c.sel.netEur > cur.sel.netEur ? "niet de beste op de oudere trades" : judgeCandidate(cur, c, null).verdict };
-      return { value: c.value, sel: slim(c.sel), conf: slim(c.conf), chosen, passes: j.passes, verdict: j.verdict, luck };
-    });
-    const win = candidates.find((c) => c.chosen);
-    let verdict: string;
-    if (onlyPaths && !cur.sel.n && !cur.conf.n) verdict = "nog geen koersverloop na de instap bekend (de verkoopstudie verzamelt het elke ochtend)";
-    else if (!win) verdict = "de huidige waarde blijft: geen kandidaat beter op de oudere trades";
-    else if (!win.passes) verdict = `${d.text(win.value)}: ${win.verdict}`;
-    else if (locked) verdict = `${d.text(win.value)} slaagt, maar deze hefboom veranderde de laatste ${RULES.lockDays} dagen al`;
-    else verdict = `${d.text(win.value)} slaagt: ${win.verdict}`;
-    if (win?.passes && !locked) {
-      const gain = win.conf.netEur - cur.conf.netEur;
-      if (!promote || gain > promote.gain) promote = { key: d.key, from: values[d.key], to: win.value, before: slim(cur.conf), after: win.conf, verdict: win.verdict, gain };
-    }
-    return { key: d.key, current: values[d.key], onlyPaths, cur: { sel: slim(cur.sel), conf: slim(cur.conf) }, candidates, locked, verdict };
-  });
-
-  // Random search: a fixed budget of combinations of 2-3 levers, judged by the same rule at a level widened for the budget.
-  const base = pair(values, false);
-  const r = rng(seed ^ 0x9e3779b9);
-  const budget = o.combos ?? RULES.combos;
-  const seen = new Set<string>();
-  const combos: ComboResult[] = [];
-  for (let i = 0; i < budget * 3 && combos.length < budget; i++) {
-    const all = LEVERS.map((d) => d.key);
-    for (let k = all.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [all[k], all[j]] = [all[j], all[k]]; }
-    const keys = all.slice(0, 2 + Math.floor(r() * 2));
-    const changes: Partial<Record<LeverKey, LeverValue>> = {};
-    for (const k of keys) {
-      const c = candidatesOf(k, values[k]);
-      changes[k] = c[Math.floor(r() * c.length)];
-    }
-    const sig = Object.entries(changes).sort().map(([k, x]) => `${k}=${x}`).join("&");
-    if (seen.has(sig)) continue;
-    seen.add(sig);
-    const p = pair({ ...values, ...changes }, false);
-    const luck = p.sel.netEur > base.sel.netEur ? luckCheck(p.conf.byDay, base.conf.byDay, confDays, RULES.alpha / budget, seed + i) : null;
-    const j = judgeCandidate(base, p, luck);
-    combos.push({ changes, sel: slim(p.sel), conf: slim(p.conf), passes: j.passes, verdict: j.verdict });
-  }
-  combos.sort((a, b) => b.conf.netEur - a.conf.netEur);
-
-  const p = promote as (Promotion & { gain: number }) | null;
   return {
     at: o.now.toISOString(), days: o.days, from: new Date(from).toISOString(), split: new Date(split).toISOString(), to: o.now.toISOString(),
     trades: inWindow.length, withPaths: inWindow.filter((t) => t.path).length,
-    base: { sel: slim(base.sel), conf: slim(base.conf) }, levers, combos: combos.slice(0, 5),
-    promote: p ? { key: p.key, from: p.from, to: p.to, before: p.before, after: p.after, verdict: p.verdict } : null,
-    alpha,
+    base: x.base, levers: x.levers.map((l) => ({ ...l, onlyPaths: EXIT_LEVERS.has(l.key) })), combos: x.combos,
+    promote: x.promote,
+    alpha: x.alpha,
   };
 }
 

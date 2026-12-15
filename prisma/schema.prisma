@@ -1055,3 +1055,62 @@ model LearnDoc {
 
   @@unique([agentId, kind, version])
 }
+
+/// The swing test on paper (Jarne, 15 Dec): daily candles of the learner's Hyperliquid coins (free, cached here).
+model SwingCandle {
+  coin  String
+  /// UTC day of the candle, e.g. 2026-12-14 (only closed days are stored)
+  day   String
+  open  Float
+  high  Float
+  low   Float
+  close Float
+
+  @@id([coin, day])
+  @@index([day])
+}
+
+/// A swing position on paper with the exit plan it got at entry (the engine's state lives in the setting swing.paper).
+model SwingTrade {
+  /// coin-openDay, e.g. ETH-2026-12-16
+  id          String    @id
+  coin        String
+  setup       String
+  signalDay   String
+  openDay     String
+  entryPx     Float
+  stakeEur    Float
+  /// The exit plan fixed at entry: { stop0, risk, tp, timeDay, trail, text }
+  plan        Json
+  stop        Float
+  tpDone      Boolean   @default(false)
+  soldShare   Float     @default(0)
+  realizedEur Float     @default(0)
+  feesEur     Float     @default(0)
+  fundingEur  Float     @default(0)
+  rotatedEur  Float     @default(0)
+  lastPx      Float
+  features    Json
+  reason      String
+  sales       Json?
+  closeDay    String?
+  exitPx      Float?
+  exitReason  String?
+  pnlEur      Float?
+  updatedAt   DateTime  @updatedAt
+
+  @@index([closeDay])
+}
+
+/// The swing paper portfolio's value at each daily close.
+model SwingEquity {
+  day       String   @id
+  equityEur Float
+  cashEur   Float
+  openEur   Float
+  btcEur    Float
+  btcUnits  Float
+  open      Int
+  btcUsd    Float?
+  createdAt DateTime @default(now())
+}

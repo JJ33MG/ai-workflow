@@ -6,7 +6,7 @@ import { type Sample, zFor } from "../lib/copytradePatterns.js";
 import { type Candidate, lessonLabel, patternCandidates, testLesson } from "../lib/lessons.js";
 import { toSamples } from "../lib/journal.js";
 
-export type Domain = "trade" | "crypto" | "stock";
+export type Domain = "trade" | "crypto" | "stock" | "swing";
 
 /** The closed journal entries of a domain as samples (oldest first). */
 export async function domainSamples(domain: Domain): Promise<Sample[]> {

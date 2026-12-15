@@ -92,6 +92,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "47 6 * * *", agentId: "learner", type: "paper_exits", label: "Dagelijks om 06:47 (verkoopmanieren testen)", staleAfterMin: 26 * 60 },
   // 14 Dec: the self-improvement loop over every lever of the paper trading (no Claude or Grok calls).
   { cron: "51 3 * * *", agentId: "learner", type: "levers", label: "Elke nacht om 03:51 (zelfverbetering: alle hefbomen testen, papier)", staleAfterMin: 26 * 60 },
+  // 15 Dec: the swing test on paper, next to the learner: one decision pass a day after the UTC close, its own weekly levers and retro.
+  { cron: "21 3 * * *", agentId: "swing", type: "swing_daily", label: "Elke nacht om 03:21 (swing-test op papier: dagkaarsen, beslissen, ochtendregel)", staleAfterMin: 26 * 60 },
+  { cron: "21 4 * * 0", agentId: "swing", type: "swing_levers", label: "Elke zondag om 04:21 (swing-test: hefbomen testen, papier)", staleAfterMin: 8 * 24 * 60 },
+  { cron: "41 4 * * 0", agentId: "swing", type: "swing_retro", label: "Elke zondag om 04:41 (swing-test: post-mortem en lessen)", staleAfterMin: 8 * 24 * 60 },
   // AI visibility (2 Dec): before the Monday review, so the review can use it.
   { cron: "37 6 * * 1", agentId: "marketing", type: "ai_visibility", label: "Elke maandag om 06:37", staleAfterMin: 8 * 24 * 60 },
   { cron: "23 */6 * * *", agentId: "marketing", type: "youtube_sync", label: "Om de 6 uur", staleAfterMin: 13 * 60 },

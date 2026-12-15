@@ -71,6 +71,7 @@ import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
 import { learnerSim } from "./agents/learnerSim.js";
+import { swingReport } from "./agents/swingView.js";
 import { loadGrokSettings, saveGrokSettings, scheduleText } from "./integrations/grokX.js";
 import { paperView } from "./agents/paperPortfolio.js";
 import { parseSimParams } from "./lib/learnerSim.js";
@@ -150,6 +151,11 @@ app.get("/api/learner/sim", requireAdmin, async (req, res) => {
 // The paper portfolio of €100 (Jarne, 12 Dec): value, against BTC, the curve, open positions, every trade and the exits.
 app.get("/api/learner/paper", requireAdmin, async (_req, res) => {
   res.json(await paperView());
+});
+
+// The swing test on paper (Jarne, 15 Dec): next to the learner and BTC from the same start, positions with their exit plan.
+app.get("/api/swing", requireAdmin, async (_req, res) => {
+  res.json(await swingReport());
 });
 
 // Grok's cap and questions per day (Jarne, 12 Dec): one setting, read at run time. Only this admin request changes it;

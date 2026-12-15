@@ -6,7 +6,7 @@ import { ago, api, empty, fill, h, stamp, table, until } from "./core.js";
 const pc = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toLocaleString("nl-BE", { maximumFractionDigits: 1 })}%`);
 const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
-const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen" };
+const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen", swing: "swing" };
 const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken",
   sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (Grok: X + web)", sources_research: "Grok-onderzoeksvraag", retro: "Retro-studie gemiste winnaars", levers: "Zelfverbetering (hefbomen)" };
 const TONE = { positief: "inv-ok", negatief: "inv-risk", neutraal: "" };
