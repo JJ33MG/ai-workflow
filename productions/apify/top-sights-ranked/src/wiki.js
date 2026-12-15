@@ -1,7 +1,7 @@
 // Wikimedia APIs: Wikipedia (geosearch, page details with 60-day pageviews, intro extracts) and the Wikidata Query
 // Service for "instance of" / heritage status. Every function takes `fetchFn` so tests run on recorded fixtures.
 
-export const USER_AGENT = "top-sights-ranked/0.1 (Apify Actor; Wikimedia APIs; low request rate)";
+export const USER_AGENT = "top-sights-ranked/0.2 (https://apify.com/waypoint-data/top-sights-ranked; Apify Actor; low request rate)";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** fetch JSON with a timeout and retries on network errors, 429 and 5xx (honours Retry-After). */
