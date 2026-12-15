@@ -422,6 +422,8 @@ const PERSONAL = /\b(e-?mails?|phone numbers?|contacts?|leads?|people|persons?|p
 const BYPASS = /\b(login|log in|logged[- ]in|sign[- ]in|cookies?|session tokens?|paywall|captcha|bypass|anti[- ]bot|cloudflare|residential prox\w*|stealth)\b/i;
 /** Sites whose terms forbid scraping or that ban accounts for it. */
 const TOS_HOSTILE = /\b(linkedin|facebook|instagram|tiktok|twitter|x\.com|amazon|google (maps|search)|zillow|glassdoor|indeed|ticketmaster|airbnb|booking\.com|netflix|spotify)\b/i;
+/** Sources that need paid keys or prepaid credits to build or test (Jarne, 15 Dec: skip those). */
+const PAID_API = /\b(openai|chatgpt|gpt-?\d|perplexity|sonar api|gemini api|anthropic|claude api|serp ?api|dataforseo|scrapingbee|bright ?data|prepaid|api credits?|paid (api|plan|key))\b/i;
 export const MIN_DEMAND_USERS30D = 300;
 
 /**
@@ -438,6 +440,8 @@ export function dataGates(c: DataConcept, o: { map: Pick<MarketMap, "clusters">;
   if (b) out.push(`omzeilt een login, betaalmuur of captcha: "${b[0]}"`);
   const t = `${text} · ${c.terms}`.match(TOS_HOSTILE);
   if (t) out.push(`site met voorwaarden tegen scrapen: "${t[0]}"`);
+  const paid = `${text} · ${c.terms}`.match(PAID_API);
+  if (paid) out.push(`vraagt een betaalde API of tegoed om te bouwen of te testen: "${paid[0]}"`);
   const rule = CLUSTERS.find((x) => x.key === c.cluster);
   if (rule?.personal) out.push(`cluster met persoonsgegevens (${rule.label})`);
   if (rule?.tosHostile) out.push(`cluster met voorwaarden tegen scrapen (${rule.label})`);

@@ -182,6 +182,16 @@ describe("candidates", () => {
     expect(g({ terms: "" })).toMatch(/licentie/);
     expect(g({}, ["EV Charger Gaps Along Any Route"])).toMatch(/herhaling/);
   });
+
+  // Jarne, 15 Dec: "then it's better to skip it": no Actor that needs paid API keys or credits for us to build or test.
+  it("fails a candidate that needs a paid AI or search API, but not a free one or 'No API Key'", () => {
+    const g = (c: Partial<DataConcept>) => dataGates({ ...ok, ...c }, { map, lessons, pastTitles: [] }).join(" | ");
+    expect(g({ source: "OpenAI Responses API with web search" })).toMatch(/betaalde/);
+    expect(g({ terms: "Perplexity Sonar API terms" })).toMatch(/betaalde/);
+    expect(g({ source: "SerpApi Google results" })).toMatch(/betaalde/);
+    expect(g({ title: "Top Sights API: Ranked Attractions from Wikipedia, No API Key" })).not.toMatch(/betaalde/);
+    expect(g({})).not.toMatch(/betaalde/);
+  });
 });
 
 describe("lessons", () => {

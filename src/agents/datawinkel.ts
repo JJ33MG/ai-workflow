@@ -324,7 +324,7 @@ export async function runDwLab(o: { now?: Date; deps?: Deps; log?: TaskContext["
   const runId = `${week}-${now.getTime().toString(36)}`;
   const gen = await deps.json({ agentId: DW_AGENT, businessId: DW_BUSINESS, purpose: "datawinkel_generate", model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 8000,
     system: "You propose new Apify Store Actors for a solo maker. English-first, for an international audience. Only open data or official APIs whose terms allow automated use; " +
-      `never personal data, never logins, paywalls or captchas, never sites that forbid scraping.\n\n${guide.generator}`,
+      `never personal data, never logins, paywalls or captchas, never sites that forbid scraping, never a source that needs paid API keys or prepaid credits (free official APIs and open data only).\n\n${guide.generator}`,
     prompt: `The Store this week (numbers computed from the public Store API):\n${marketBrief(market)}\n\nOur advantages:\n${OUR_ADVANTAGES.map((a) => `- ${a}`).join("\n")}\n\n` +
       `Valid cluster keys: ${CLUSTERS.map((c) => c.key).join(", ")}\n\nWrite ${s.candidates} candidate Actors. Prefer clusters flagged open or growing with real demand; a crowded cluster only with a sharp, specific edge. ` +
       "Each: title (Store title, max 60 chars, source and question in it), oneLiner, cluster (one key above), source, terms (the licence or API terms that allow it), buyer, pricePer1000 (USD), " +
