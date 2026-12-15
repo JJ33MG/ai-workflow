@@ -19,12 +19,15 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Nu (15 dec: nieuwe bedrijven)
 - [x] Ideeënlab: Scout leert elke dag zelf (bewijsbank, criticus, debat, lessen) — live 15 dec
 - [x] Datawinkel (Apify): 2 robots op waypoint-data; Top Sights werkt op echte data (v0.3 zonder gesloopte plekken)
-- [ ] Datawinkel: Places Along a Route op eigen kaartdatabank (GitHub Actions + Cloudflare R2, €0/maand) — helper bezig
-- [ ] Datawinkel-agent: wekelijkse Store-studie, voorstellen met cijfers, leert van onze eigen robots — helper bezig
+- [ ] Datawinkel: Places Along a Route op eigen kaartdatabank (GitHub Actions + Cloudflare R2, €0/maand) — code klaar (15 dec); wacht op Jarne: lege publieke repo JJ33MG/osm-poi-index + R2 (docs/apify-store/STEPS-INDEX.md)
+- [x] Datawinkel-agent: wekelijkse Store-studie, voorstellen met cijfers, leert van onze eigen robots — live 15 dec. Top Sights gepubliceerd ($2 per 1000)
 - [x] Crash Explainer fase 1: demo's, verkooppagina, documenten (zonder jurist, Jarne 15 dec), bestandsbescherming
-- [ ] Crash Explainer: landenlijst, opwarmen tot 150 mails/dag over 3 mailboxen, auto-pauze, site toont/blokkeert landen — helper bezig
+- [x] Crash Explainer live (15 dec): crashexplainer.com, mailbox jarne@crashexplainer.com (SPF/DKIM/DMARC ok), Stripe-links $390/$990/$1.450, landenpoort, opwarmen vanaf 16 dec (10/dag), 8 mails door Jarne goedgekeurd; elke werknacht 02:17 nieuwe kantoren + 02:47 nieuwe concepten (30 staten)
 - [x] Dashboard altijd actueel (afgeleide status overal, bewakingstest, dagelijkse controle 08:31) — live 15 dec
-- [ ] Websites met 3D-scrollgevoel: onderzoek skills/bibliotheken, dan proefvideo Crash Explainer — helper bezig
+- [x] Websites met 3D-scrollgevoel: skills geïnstalleerd, Crash Explainer 3D-pagina live (akkoord Jarne 15 dec). RoamGem-versie later, met screenshots
+- [x] Swing-handel op papier naast de daghandel, zelfde leermachine (15 dec); eerste resultaten 16 dec 03:21
+- [x] Leerlus voor alle agents: gedeelde machine + RoamGem-groeistrateeg (15 dec)
+- [ ] Leerlus uitrollen: YouTube-kanalen, Crash Explainer (antwoordpercentages), clipping, Beleggingsradar, CEO/Debug — helper bezig
 
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
