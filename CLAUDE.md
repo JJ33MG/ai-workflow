@@ -33,6 +33,8 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 
 - Brain always current (Jarne, 15 Dec): every change (a business stopped, parked or paused, a channel paused, a new business, agent or game, a game submitted or rejected) must show up in the whole dashboard on its own: Het brein (island), Overzicht, Alle bedrijven, Systemen and Agents. Derive status from the data (businessGate status, paused agents, `social.paused`, games.json, real activity), never from hand-written text that goes stale; a new business in `src/businesses.ts` must appear everywhere without extra edits.
 
+- Datawinkel (Jarne, 15 Dec): before every new Apify Actor is built or published, research the Store first: which Actors earn most in that kind of data (users, monthly users, runs, price, ratings, reviews), why they sell, and why ours would or would not; build only what the evidence says will be used. The datawinkel agent learns from our own Actors' numbers and these studies, and keeps getting better at picking.
+
 - Always working (Jarne, 10 Dec): Claude is the top CEO above the CEO agent and keeps improving the Brain and its businesses day and night. The backlog is `docs/werklijst.md`; a scheduled work block every few hours takes the top item that does not wait on Jarne, finishes it and logs it in the calendar. Jarne steers; all existing rules (spending, approvals, bans, push windows) stay in force.
 
 ## Checks
