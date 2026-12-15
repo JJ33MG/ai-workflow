@@ -1,0 +1,9 @@
+{"type":"Feature","id":"n1","geometry":{"type":"Point","coordinates":[4.47,50.87]},"properties":{"amenity":"fuel","name":"Q8","brand":"Q8","fuel:diesel":"yes","opening_hours":"24/7"}}
+{"type":"Feature","id":"n12","geometry":{"type":"Point","coordinates":[4.52,50.89]},"properties":{"barrier":"gate"}}
+{"type":"Feature","id":"n3","geometry":{"type":"Point","coordinates":[11.25,47.75]},"properties":{"amenity":"charging_station","operator":"Ionity","socket:type2_combo":"6"}}
+{"type":"Feature","id":"n4","geometry":{"type":"Point","coordinates":[-0.1,-0.2]},"properties":{"amenity":"toilets"}}
+{"type":"Feature","id":"w100","geometry":{"type":"LineString","coordinates":[[4.51,50.88],[4.52,50.88],[4.52,50.89],[4.51,50.89],[4.51,50.88]]},"properties":{"amenity":"parking","hgv":"designated"}}
+{"type":"Feature","id":"w101","geometry":{"type":"LineString","coordinates":[[4.51,50.88],[4.52,50.88],[4.52,50.89]]},"properties":{"highway":"services","name":"Aire"}}
+{"type":"Feature","id":"w102","geometry":{"type":"LineString","coordinates":[[4.60,50.80],[4.61,50.80],[4.61,50.81],[4.60,50.81],[4.60,50.80]]},"properties":{"amenity":"cafe"}}
+{"type":"Feature","id":"a200","geometry":{"type":"MultiPolygon","coordinates":[[[[4.51,50.88],[4.52,50.88],[4.52,50.89],[4.51,50.89],[4.51,50.88]]]]},"properties":{"amenity":"parking","hgv":"designated"}}
+{"type":"Feature","id":"a1001","geometry":{"type":"MultiPolygon","coordinates":[[[[4.0,50.0],[4.2,50.0],[4.2,50.2],[4.0,50.2],[4.0,50.0]],[[4.0,50.0],[4.1,50.0],[4.1,50.1],[4.0,50.1],[4.0,50.0]]]]},"properties":{"tourism":"camp_site","name":"Holey camp"}}

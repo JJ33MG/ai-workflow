@@ -1,8 +1,10 @@
 // Core of the Actor, free of the Apify SDK so it can be tested with recorded responses:
-// input -> route -> Overpass per route chunk -> places in route order with their distance from the route.
+// input -> route -> weekly index tiles (when configured) and/or Overpass per route chunk -> places in route order with
+// their distance from the route.
 import { categorize, resolveCategories } from "./categories.js";
 import { chunkRoute, corridorBoxes, cumulative, decodePolyline, densify, fromGeoJson, fromGpx, haversine, parseLatLon, projectOnRoute, simplify, splitLine } from "./geo.js";
 import { OVERPASS_ENDPOINTS, buildOverpassQuery, geocode, osrmRoute, overpass } from "./net.js";
+import { INDEX_SOURCE, LIVE_SOURCE, cellId, cellsOfBox, coveredCells, loadManifest, readTiles, servedCategories } from "./tileIndex.js";
 
 export const LIMITS = { maxWaypoints: 25, maxRouteKm: 3000, minBufferM: 25, maxBufferM: 5000, maxResults: 20_000 };
 export const ATTRIBUTION = "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)";
@@ -11,8 +13,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class InputError extends Error {}
 
-/** Normalises and validates the Actor input. Throws InputError with a message meant for the user. */
-export function normaliseInput(raw = {}) {
+/**
+ * Normalises and validates the Actor input. Throws InputError with a message meant for the user. `env` supplies
+ * INDEX_BASE_URL (set on the Actor by its owner, not by users): the public base URL of the weekly index.
+ */
+export function normaliseInput(raw = {}, env = {}) {
   // A route you pass yourself wins over waypoints (the waypoints field is prefilled in the Console form).
   const sources = ["encodedPolyline", "geoJson", "gpx", "waypoints"].filter((k) => {
     const v = raw[k];
@@ -54,6 +59,8 @@ export function normaliseInput(raw = {}) {
     maxResults,
     categories,
     includeAllTags: Boolean(raw.includeAllTags),
+    liveData: Boolean(raw.liveData),
+    indexBaseUrl: /^https?:\/\/\S+$/.test(String(env.INDEX_BASE_URL ?? "").trim()) ? String(env.INDEX_BASE_URL).trim().replace(/\/+$/, "") : null,
   };
 }
 
@@ -85,8 +92,8 @@ const pick = (tags, keys) => {
   return null;
 };
 
-/** One dataset item from an Overpass element. */
-export function toItem(el, category, proj, includeAllTags) {
+/** One dataset item from an Overpass element or an index row. `meta`: { source, dataAsOf }. */
+export function toItem(el, category, proj, includeAllTags, meta = { source: LIVE_SOURCE, dataAsOf: null }) {
   const tags = el.tags ?? {};
   const lat = el.lat ?? el.center?.lat;
   const lon = el.lon ?? el.center?.lon;
@@ -120,7 +127,8 @@ export function toItem(el, category, proj, includeAllTags) {
     osmId: el.id,
     osmUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
     ...(includeAllTags ? { tags } : {}),
-    source: "OpenStreetMap",
+    source: meta.source,
+    dataAsOf: meta.dataAsOf ?? null,
     attribution: ATTRIBUTION,
   };
 }
@@ -145,10 +153,13 @@ const km = (m) => Math.round(m / 100) / 10;
 
 /**
  * Runs the whole search. `push(item)` stores one result and returns false when the user's budget is spent.
+ * With a weekly index (input.indexBaseUrl, not input.liveData) the built-in categories come from its tiles for every
+ * part of the route the index covers; Overpass is asked only for what the index cannot serve (custom tags, parts
+ * outside the index, tiles that failed). Without an index everything comes from Overpass, as before.
  * Overpass parts that keep failing are skipped and reported in the summary (`failedParts`); the run only fails when
- * every part failed. Returns a summary for the key-value store.
+ * nothing could be searched at all. Returns a summary for the key-value store.
  */
-export async function runSearch(input, { fetchFn = fetch, push, log = console, wait = sleep, status = async () => {}, concurrency = 2, pauseMs = 500, deadlineMs = 25 * 60_000, now = Date.now } = {}) {
+export async function runSearch(input, { fetchFn = fetch, push, log = console, wait = sleep, status = async () => {}, concurrency = 2, pauseMs = 500, deadlineMs = 25 * 60_000, now = Date.now, tileConcurrency = 4 } = {}) {
   const started = now();
   const route = await buildRoute(input, { fetchFn, log, wait });
   const routeKm = cumulative(route.points).at(-1) / 1000;
@@ -161,7 +172,82 @@ export async function runSearch(input, { fetchFn = fetch, push, log = console, w
   const plan = queryPlan(input.bufferM);
   const simple = simplify(route.points, plan.toleranceM);
   const parts = chunkRoute(densify(simple, plan.boxM), plan.partM, 1000);
-  log.info(`Searching OpenStreetMap in ${parts.length} parts (route simplified to ${simple.length} points).`);
+  const range = (points) => [km(projectOnRoute(points[0], route.points, cum).along), km(projectOnRoute(points.at(-1), route.points, cum).along)];
+
+  const seen = new Map();
+  const take = (elements, meta) => {
+    for (const el of elements) {
+      const lat = el.lat ?? el.center?.lat;
+      const lon = el.lon ?? el.center?.lon;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const key = `${el.type}/${el.id}`;
+      if (seen.has(key)) continue;
+      const category = categorize(el.tags, input.categories);
+      if (!category) continue;
+      const proj = projectOnRoute([lat, lon], route.points, cum);
+      if (proj.distance > input.bufferM + 1) continue; // boxes and way centres reach outside the corridor
+      seen.set(key, toItem(el, category, proj, input.includeAllTags, meta));
+    }
+  };
+
+  // Which categories each part still needs from Overpass: all of them, unless the index serves them there.
+  const need = parts.map(() => new Set(input.categories.map((c) => c.id)));
+  const index = { used: false, tiles: 0, dataAsOf: null };
+  if (input.indexBaseUrl && !input.liveData) {
+    try {
+      const manifest = await loadManifest(fetchFn, input.indexBaseUrl, { wait });
+      const served = servedCategories(manifest, input.categories);
+      if (!served.size) index.note = "none of the chosen categories is in the index";
+      else {
+        const covered = coveredCells(manifest);
+        const cellBoxes = new Map(); // cell -> corridor boxes touching it (a cheap test before the exact distance)
+        const partCells = parts.map((p) => {
+          const cells = new Set();
+          for (const box of corridorBoxes(p, plan.boxM, plan.padM)) {
+            for (const c of cellsOfBox(box)) {
+              cells.add(c);
+              if (!cellBoxes.has(c)) cellBoxes.set(c, []);
+              cellBoxes.get(c).push(box);
+            }
+          }
+          return cells;
+        });
+        const toRead = new Set();
+        parts.forEach((_, i) => {
+          if (![...partCells[i]].every((c) => covered.has(c))) return; // (partly) outside the index: Overpass
+          for (const id of served.keys()) need[i].delete(id);
+          partCells[i].forEach((c) => toRead.add(c));
+        });
+        const groups = [...new Set(served.values())].sort();
+        const wanted = [];
+        for (const cell of [...toRead].sort()) for (const group of groups) if (manifest.tiles[group]?.[cell]) wanted.push({ group, cell });
+        const meta = { source: INDEX_SOURCE, dataAsOf: manifest.dataAsOf };
+        const inBox = (lat, lon) => (cellBoxes.get(cellId(lat, lon)) ?? []).some(([s, w, n, e]) => lat >= s && lat <= n && lon >= w && lon <= e);
+        log.info(`Reading the weekly OpenStreetMap index (data as of ${manifest.dataAsOf}): ${wanted.length} tiles for ${toRead.size} map cells.`);
+        await status(`Reading the weekly OpenStreetMap index: 0 of ${wanted.length} tiles`);
+        const r = await readTiles(fetchFn, input.indexBaseUrl, manifest, wanted, {
+          wait,
+          concurrency: tileConcurrency,
+          onElements: (els) => take(els.filter((el) => inBox(el.lat, el.lon)), meta),
+          progress: (n) => status(`Reading the weekly OpenStreetMap index: ${n} of ${wanted.length} tiles, ${seen.size} places so far`),
+        });
+        if (r.failed.length) {
+          log.warning?.(`${r.failed.length} index tiles could not be read; asking Overpass for those stretches. ${r.failed.map((f) => f.reason).slice(0, 3).join(" | ")}`);
+          const bad = new Set(r.failed.map((f) => f.cell));
+          parts.forEach((_, i) => {
+            if ([...partCells[i]].some((c) => bad.has(c))) for (const id of served.keys()) need[i].add(id);
+          });
+        }
+        Object.assign(index, { used: true, tiles: r.read, dataAsOf: manifest.dataAsOf, bytes: r.bytes, failedTiles: r.failed.length, categories: [...served.keys()] });
+      }
+    } catch (err) {
+      index.note = `index not available, used live Overpass: ${err.message}`;
+      log.warning?.(`Weekly OpenStreetMap index not available (${err.message}); using live Overpass instead.`);
+    }
+  } else index.note = input.liveData ? "liveData: live Overpass on request" : "no index configured";
+
+  const jobs = parts.map((points, i) => ({ points, categories: input.categories.filter((c) => need[i].has(c.id)) })).filter((j) => j.categories.length);
+  if (jobs.length) log.info(`Searching OpenStreetMap (live Overpass) in ${jobs.length} parts (route simplified to ${simple.length} points).`);
   const endpoints = [...new Set([...(input.overpassUrl ? [input.overpassUrl] : []), ...OVERPASS_ENDPOINTS])];
 
   let queries = 0;
@@ -176,69 +262,58 @@ export async function runSearch(input, { fetchFn = fetch, push, log = console, w
       log.warning?.("Overpass is rate limiting us: continuing one query at a time.");
     }
   };
-  const range = (points) => [km(projectOnRoute(points[0], route.points, cum).along), km(projectOnRoute(points.at(-1), route.points, cum).along)];
 
-  // Returns { elements, ok: answered queries, failed: [{ fromKm, toKm, reason }] } for one part; splits it when too heavy.
-  async function searchPart(points, depth) {
-    const query = buildOverpassQuery(corridorBoxes(points, plan.boxM, plan.padM), input.categories);
+  // Returns { elements, osmBase, ok: answered queries, failed: [{ fromKm, toKm, reason }] } for one part; splits it when too heavy.
+  async function searchPart(points, categories, depth) {
+    const query = buildOverpassQuery(corridorBoxes(points, plan.boxM, plan.padM), categories);
+    const only = categories.length < input.categories.length ? { categories: categories.map((c) => c.id) } : {};
     try {
-      return { elements: await overpass(countingFetch, query, { endpoints, wait, onBusy }), ok: 1, failed: [] };
+      const elements = await overpass(countingFetch, query, { endpoints, wait, onBusy });
+      return { elements, osmBase: elements.osmBase ?? null, ok: 1, failed: [] };
     } catch (err) {
       if (err.kind === "split" && depth < MAX_SPLIT_DEPTH) {
         log.info(`Overpass part too heavy (${err.message}); splitting it in two.`);
-        const out = { elements: [], ok: 0, failed: [] };
+        const out = { elements: [], osmBase: null, ok: 0, failed: [] };
         for (const half of splitLine(points)) {
-          const r = await searchPart(half, depth + 1);
+          const r = await searchPart(half, categories, depth + 1);
           out.elements.push(...r.elements);
+          out.osmBase ??= r.osmBase;
           out.ok += r.ok;
           out.failed.push(...r.failed);
         }
         return out;
       }
       const [fromKm, toKm] = range(points);
-      return { elements: [], ok: 0, failed: [{ fromKm, toKm, reason: err.message }] };
+      return { elements: [], osmBase: null, ok: 0, failed: [{ fromKm, toKm, reason: err.message, ...only }] };
     }
   }
 
-  const seen = new Map();
   const failedParts = [];
   let answered = 0;
-  const take = (elements) => {
-    for (const el of elements) {
-      const lat = el.lat ?? el.center?.lat;
-      const lon = el.lon ?? el.center?.lon;
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      const key = `${el.type}/${el.id}`;
-      if (seen.has(key)) continue;
-      const category = categorize(el.tags, input.categories);
-      if (!category) continue;
-      const proj = projectOnRoute([lat, lon], route.points, cum);
-      if (proj.distance > input.bufferM + 1) continue; // boxes and way centres reach outside the corridor
-      seen.set(key, toItem(el, category, proj, input.includeAllTags));
-    }
-  };
   async function worker(id) {
-    while (state.next < parts.length && id < state.limit) {
+    while (state.next < jobs.length && id < state.limit) {
       const i = state.next++;
       if (now() - started > deadlineMs) {
-        const [fromKm, toKm] = range(parts[i]);
+        const [fromKm, toKm] = range(jobs[i].points);
         failedParts.push({ fromKm, toKm, reason: "not searched: the run's time limit for OpenStreetMap queries was reached" });
       } else {
-        const r = await searchPart(parts[i], 0);
-        take(r.elements);
+        const r = await searchPart(jobs[i].points, jobs[i].categories, 0);
+        take(r.elements, { source: LIVE_SOURCE, dataAsOf: r.osmBase });
         failedParts.push(...r.failed);
         answered += r.ok;
       }
       state.done++;
-      await status(`Searching OpenStreetMap: ${state.done} of ${parts.length} parts done, ${seen.size} places so far`);
-      if (state.next < parts.length) await wait(pauseMs); // be gentle with the public Overpass servers
+      await status(`Searching OpenStreetMap: ${state.done} of ${jobs.length} parts done, ${seen.size} places so far`);
+      if (state.next < jobs.length) await wait(pauseMs); // be gentle with the public Overpass servers
     }
   }
-  await status(`Searching OpenStreetMap: 0 of ${parts.length} parts done`);
-  await Promise.all(Array.from({ length: Math.max(1, concurrency) }, (_, id) => worker(id)));
+  if (jobs.length) {
+    await status(`Searching OpenStreetMap: 0 of ${jobs.length} parts done`);
+    await Promise.all(Array.from({ length: Math.max(1, concurrency) }, (_, id) => worker(id)));
+  }
 
   failedParts.sort((a, b) => a.fromKm - b.fromKm);
-  if (failedParts.length && answered === 0) {
+  if (failedParts.length && answered === 0 && !index.used) {
     const reasons = [...new Set(failedParts.map((f) => f.reason))].slice(0, 3).join(" | ");
     throw new Error(`OpenStreetMap (Overpass) did not answer for any part of the route, so nothing was saved or charged. Try again in a few minutes, or set your own Overpass endpoint (overpassUrl). Details: ${reasons}`);
   }
@@ -251,7 +326,9 @@ export async function runSearch(input, { fetchFn = fetch, push, log = console, w
       else merged.push({ fromKm: f.fromKm, toKm: f.toKm });
     }
     const ranges = merged.map((f) => `km ${f.fromKm}-${f.toKm}`).join(", ");
-    warning = `Incomplete: OpenStreetMap (Overpass) did not answer for ${ranges}; places there are missing. Run again for those stretches.`;
+    const partial = failedParts.every((f) => f.categories);
+    const which = partial ? ` (only for ${[...new Set(failedParts.flatMap((f) => f.categories))].join(", ")}; the other categories came from the weekly index)` : "";
+    warning = `Incomplete: OpenStreetMap (Overpass) did not answer for ${ranges}${which}; places there are missing. Run again for those stretches.`;
     log.warning?.(`${warning} Reasons: ${[...new Set(failedParts.map((f) => f.reason))].join(" | ")}`);
   }
 
@@ -281,7 +358,8 @@ export async function runSearch(input, { fetchFn = fetch, push, log = console, w
     complete: failedParts.length === 0,
     failedParts,
     warning,
-    parts: parts.length,
+    index,
+    parts: jobs.length,
     queries,
     seconds: Math.round((now() - started) / 100) / 10,
     attribution: ATTRIBUTION,

@@ -1,0 +1,132 @@
+# Weekly build of the OpenStreetMap POI index -> Cloudflare R2.
+# plan (current manifest, etiquette check) -> extract (4 parallel runners, a quarter of the extracts each)
+# -> publish (dedup, tiles, manifest, upload). Any failure stops the run before the upload: the live index stays the
+# previous, complete build.
+name: Build index
+
+on:
+  schedule:
+    - cron: "17 2 * * 0" # Sundays 02:17 UTC
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: "Region lists in regions/ (space separated), e.g. 'europe' or 'europe north-america'"
+        default: europe
+        type: string
+      force:
+        description: "Build even though the index is less than 6 days old (only after a failed or broken build)"
+        default: false
+        type: boolean
+      allow_shrink:
+        description: "Upload even if the new build has >10% fewer objects in a group than the live one"
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-index
+  cancel-in-progress: false
+
+env:
+  REGIONS: ${{ inputs.regions || 'europe' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: npm test
+      - name: Check region lists
+        run: for r in $REGIONS; do test -s "regions/$r.txt" || { echo "::error::regions/$r.txt not found"; exit 1; }; done
+      - name: Fetch the live manifest
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: scripts/fetch-previous.sh previous-manifest.json
+      - name: Once a week only (Geofabrik etiquette)
+        run: node src/cli.js check-age --previous previous-manifest.json --min-days 6 ${{ inputs.force && '--force' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previous-manifest
+          path: previous-manifest.json
+          retention-days: 3
+
+  extract:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install osmium-tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool && osmium --version | head -1
+      - name: Disk before
+        run: df -h /
+      - name: Download, filter and reduce this shard's extracts
+        run: |
+          files=(); for r in $REGIONS; do files+=("regions/$r.txt"); done
+          scripts/extract.sh ${{ matrix.shard }} 4 rows "${files[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rows-${{ matrix.shard }}
+          path: rows/
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: extract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write # only for the keep-alive commit (scripts/keepalive.sh)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rows-*
+          path: rows
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: previous-manifest
+          path: .
+      - name: Build tiles and manifest
+        run: >
+          node --max-old-space-size=8192 src/cli.js tiles --rows-dir rows --out out
+          --previous previous-manifest.json
+          --source "https://github.com/${{ github.repository }}"
+          ${{ inputs.allow_shrink && '--allow-shrink' || '' }}
+      - name: Upload to Cloudflare R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: scripts/upload.sh out previous-manifest.json
+      - name: Check the public URL
+        if: ${{ vars.INDEX_PUBLIC_URL != '' }}
+        env:
+          INDEX_PUBLIC_URL: ${{ vars.INDEX_PUBLIC_URL }}
+        run: node scripts/verify-public.mjs "$INDEX_PUBLIC_URL" out/manifest.json
+      - name: Summary
+        run: node scripts/summary.mjs out/manifest.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the weekly schedule active
+        run: scripts/keepalive.sh out/manifest.json

@@ -6,16 +6,19 @@ import path from "node:path";
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
 export const fixture = (name) => JSON.parse(readFileSync(path.join(dir, name), "utf8"));
 
-// A string body is sent as is (e.g. an Overpass XML error document); anything else as JSON. An Error body is thrown.
+// A string body is sent as is (e.g. an Overpass XML error document), a Buffer as bytes (index tiles); anything else as
+// JSON. An Error body is thrown.
 const reply = (body, status = 200, headers = {}) => {
   if (body instanceof Error) throw body;
-  const text = typeof body === "string" ? body : JSON.stringify(body);
+  const bytes = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === "string" ? body : JSON.stringify(body));
+  const text = bytes.toString("utf8");
   return {
     ok: status >= 200 && status < 300,
     status,
     headers: { get: (k) => headers[k.toLowerCase()] ?? null },
     text: async () => text,
     json: async () => JSON.parse(text),
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
   };
 };
 

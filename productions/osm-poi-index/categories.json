@@ -1,0 +1,31 @@
+{
+  "_comment": "Categories of the index, in the same filter format as the Places Along a Route Actor (src/categories.js): [key, value] exact, [key, \"^(a|b)$\"] one of several values, [key] any value, and an optional third element {otherKey: \"^(regex)$\"} that must also match. Each category lives in one group; a group is one set of tile files. An object that matches categories of several groups is written to each of those groups.",
+  "groups": {
+    "core": "Road-trip essentials: fuel, EV charging, rest areas, truck parking, toilets, drinking water, campsites",
+    "parking": "All car parks (amenity=parking): the biggest single category, kept apart so other requests stay small",
+    "services": "Hotels, food, shops, health, ATMs, car repair",
+    "sights": "Viewpoints, attractions, museums, castles, picnic sites"
+  },
+  "categories": {
+    "fuel": { "group": "core", "filters": [["amenity", "fuel"]] },
+    "ev_charging": { "group": "core", "filters": [["amenity", "charging_station"]] },
+    "rest_area": { "group": "core", "filters": [["highway", "rest_area"], ["highway", "services"]] },
+    "truck_parking": { "group": "core", "filters": [["amenity", "parking", { "hgv": "^(yes|designated)$" }]] },
+    "toilets": { "group": "core", "filters": [["amenity", "toilets"]] },
+    "drinking_water": { "group": "core", "filters": [["amenity", "drinking_water"]] },
+    "campsite": { "group": "core", "filters": [["tourism", "camp_site"], ["tourism", "caravan_site"]] },
+    "parking": { "group": "parking", "filters": [["amenity", "parking"]] },
+    "hotel": { "group": "services", "filters": [["tourism", "^(hotel|motel|guest_house|hostel)$"]] },
+    "restaurant": { "group": "services", "filters": [["amenity", "restaurant"]] },
+    "fast_food": { "group": "services", "filters": [["amenity", "fast_food"]] },
+    "cafe": { "group": "services", "filters": [["amenity", "cafe"]] },
+    "supermarket": { "group": "services", "filters": [["shop", "^(supermarket|convenience)$"]] },
+    "pharmacy": { "group": "services", "filters": [["amenity", "pharmacy"]] },
+    "hospital": { "group": "services", "filters": [["amenity", "hospital"]] },
+    "atm": { "group": "services", "filters": [["amenity", "atm"]] },
+    "car_repair": { "group": "services", "filters": [["shop", "car_repair"]] },
+    "viewpoint": { "group": "sights", "filters": [["tourism", "viewpoint"]] },
+    "attraction": { "group": "sights", "filters": [["tourism", "^(attraction|museum)$"], ["historic", "^(castle|monument|ruins)$"]] },
+    "picnic_site": { "group": "sights", "filters": [["tourism", "picnic_site"]] }
+  }
+}

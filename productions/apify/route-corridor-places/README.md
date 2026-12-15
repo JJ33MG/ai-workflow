@@ -40,6 +40,7 @@ Then choose:
 - `maxDistanceFromRouteM`: how far from the road (25 to 5,000 m, default 1,000).
 - `maxResults`: stop after this many places (default 1,000).
 - `includeAllTags`: add every raw OpenStreetMap tag.
+- `liveData`: skip the weekly index and ask the live Overpass API for everything (for same-day map edits; slower).
 
 Example input:
 
@@ -77,13 +78,16 @@ One dataset item per place, sorted by `kmFromStart`:
   "osmType": "node",
   "osmId": 123456789,
   "osmUrl": "https://www.openstreetmap.org/node/123456789",
-  "source": "OpenStreetMap",
+  "source": "OpenStreetMap (weekly index)",
+  "dataAsOf": "2026-12-13T21:21:02Z",
   "attribution": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)"
 }
 ```
 
-(Values above are an illustration of the format.) The run also saves a `SUMMARY` record in the key-value store:
-route length, places found per category, and whether `maxResults` or your budget stopped the run. If an OpenStreetMap
+(Values above are an illustration of the format.) `source` says where a place came from: `OpenStreetMap (weekly
+index)` or `OpenStreetMap (live Overpass)`; `dataAsOf` is the time of the OpenStreetMap data behind it. The run also
+saves a `SUMMARY` record in the key-value store: route length, places found per category, whether `maxResults` or
+your budget stopped the run, and `index` (`used`, `tiles` read, `dataAsOf`). If an OpenStreetMap
 server could not answer for a stretch of the route, the run still saves everything it found elsewhere and the
 summary says so: `complete: false`, `failedParts` (from/to km and the reason) and a `warning`. The run only fails when
 no part of the route could be searched, and then nothing is charged.
@@ -100,7 +104,12 @@ reached.
 - Distances from the route are straight-line distances to the nearest point of the route line, not driving detours.
 - Data comes from OpenStreetMap: excellent for fuel, chargers, toilets and campsites in Europe and North America, more
   variable elsewhere. Opening hours and contact details are only there when mappers added them.
-- The Actor cuts the route into parts of 12 to 30 km and asks the public Overpass API for small boxes along each part
+- **Where the data comes from.** For Europe the built-in categories come from our own OpenStreetMap index, rebuilt
+  every week from the official OpenStreetMap extracts and stored as small map tiles: the Actor downloads only the
+  tiles along your route, so a 400 km route takes seconds and never depends on a busy public server. The data is up
+  to about a week old (`dataAsOf`). Custom tags the index does not hold, routes outside the index area, and runs with
+  `liveData` use the live Overpass API instead, and their places say so in `source`.
+- For the live part, the Actor cuts the route into parts of 12 to 30 km and asks the public Overpass API for small boxes along each part
   (at most two queries at a time, one when a server says it is busy), then keeps only places within your distance
   from the full route. A part that is too heavy for the server is split in two and retried; a busy server is skipped
   for the next one (overpass-api.de, overpass.kumi.systems, overpass.private.coffee). A typical 400 km route with the
@@ -114,6 +123,10 @@ reached.
 Map data © OpenStreetMap contributors, available under the Open Database License (ODbL 1.0). If you publish the data
 or a map made from it, credit "© OpenStreetMap contributors" and see https://www.openstreetmap.org/copyright.
 Every item carries this attribution.
+
+The output of this Actor is OpenStreetMap data and is licensed under the **ODbL 1.0**: you may use, share and adapt
+it under the terms of that licence. How the weekly index is made (filter, tiling, schedule) is public and
+reproducible: https://github.com/JJ33MG/osm-poi-index.
 
 ## Questions or a missing category?
 

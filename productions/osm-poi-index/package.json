@@ -1,0 +1,12 @@
+{
+  "name": "osm-poi-index",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Weekly OpenStreetMap index of road-trip places (fuel, EV charging, rest areas, toilets, campsites, ...) as 0.5 degree tiles.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

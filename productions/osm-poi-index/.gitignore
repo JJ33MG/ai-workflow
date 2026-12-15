@@ -1,0 +1,7 @@
+node_modules/
+rows/
+out/
+spool/
+previous-manifest.json
+*.osm.pbf
+!test/fixtures/*.osm

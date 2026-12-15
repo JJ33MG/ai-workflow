@@ -24,7 +24,8 @@
       "osmId": { "type": "integer" },
       "osmUrl": { "type": "string" },
       "tags": { "type": "object", "description": "All raw OSM tags (only with includeAllTags)" },
-      "source": { "type": "string" },
+      "source": { "type": "string", "description": "OpenStreetMap (weekly index) or OpenStreetMap (live Overpass)" },
+      "dataAsOf": { "type": ["string", "null"], "description": "Timestamp of the OpenStreetMap data this place comes from" },
       "attribution": { "type": "string" }
     },
     "required": ["category", "kmFromStart", "distanceFromRouteM", "latitude", "longitude", "osmType", "osmId", "osmUrl"]

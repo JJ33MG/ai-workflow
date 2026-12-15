@@ -1,0 +1,8 @@
+# Geofabrik extracts for North America (not built by default; run the workflow with regions "europe north-america").
+north-america/us-south
+north-america/us-west
+north-america/us-midwest
+north-america/us-northeast
+north-america/canada
+north-america/us-pacific
+north-america/mexico

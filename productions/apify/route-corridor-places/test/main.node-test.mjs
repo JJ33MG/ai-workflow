@@ -45,6 +45,16 @@ test("the Actor runs with the SDK, saves places to the dataset and a SUMMARY rec
   assert.equal(summary.saved, 4);
 });
 
+test("with INDEX_BASE_URL the Actor reads the weekly index and says so in every item and the SUMMARY", () => {
+  const { code, items, summary } = runActor({ waypoints: ["Brussels", "Leuven"], categories: ["fuel", "ev_charging", "rest_area", "toilets"] }, { INDEX_BASE_URL: "https://index.test" });
+  assert.equal(code, 0);
+  assert.deepEqual(items.map((i) => i.osmId), [1001, 2002, 1003, 1006]);
+  assert.ok(items.every((i) => i.source === "OpenStreetMap (weekly index)" && i.dataAsOf === "2026-12-13T21:21:02Z"));
+  assert.equal(summary.index.used, true);
+  assert.ok(summary.index.tiles >= 1);
+  assert.equal(summary.queries, 0);
+});
+
 test("bad input fails the run with exit code 1 and saves nothing", () => {
   const { code, items } = runActor({ waypoints: ["only one"] });
   assert.equal(code, 1);

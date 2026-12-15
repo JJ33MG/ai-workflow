@@ -172,6 +172,12 @@
       "type": "string",
       "editor": "textfield",
       "description": "Optional: your own or a commercial Overpass endpoint (\u2026/api/interpreter). It is tried first; the public Overpass servers are the fallback. Empty = public servers only, used politely (at most two small queries at a time)."
+    },
+    "liveData": {
+      "title": "Live data (skip the weekly index)",
+      "type": "boolean",
+      "default": false,
+      "description": "Off (recommended): built-in categories come from our weekly OpenStreetMap index, which is fast and complete; data is at most about a week old (see dataAsOf). On: ask the live Overpass API for everything, for same-day map edits. Slower, and public Overpass servers can be busy."
     }
   }
 }

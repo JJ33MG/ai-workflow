@@ -133,7 +133,8 @@ export function classifyOverpass(message, status = 200) {
 }
 
 /**
- * One Overpass query on one server. Returns the `elements` array or throws an OverpassError.
+ * One Overpass query on one server. Returns the `elements` array (with `osmBase`, the server's data timestamp) or
+ * throws an OverpassError.
  * The body is read as text: on errors Overpass answers XML/HTML (also with HTTP 200), never JSON.
  */
 export async function overpassOnce(fetchFn, endpoint, query, { timeoutMs = 40_000 } = {}) {
@@ -174,7 +175,9 @@ export async function overpassOnce(fetchFn, endpoint, query, { timeoutMs = 40_00
   if (data.remark && /runtime error|timed out|out of memory|error/i.test(data.remark)) {
     throw new OverpassError(classifyOverpass(data.remark), `${host}: ${snippet(data.remark)}`);
   }
-  return data.elements ?? [];
+  const elements = data.elements ?? [];
+  elements.osmBase = data.osm3s?.timestamp_osm_base ?? null; // how fresh the server's copy of OpenStreetMap is
+  return elements;
 }
 
 /**

@@ -1,0 +1,53 @@
+# Geofabrik extracts for the Europe index, one path per line (https://download.geofabrik.de/<path>-latest.osm.pbf).
+# Ordered roughly by size, largest first: the build deals them round-robin over parallel jobs (each job is its own
+# runner, so each downloads only about a quarter of these files). Overlaps between extracts are removed by OSM id.
+# Not included: Russia outside Kaliningrad, Crimea (Geofabrik files them under russia/).
+europe/france
+europe/germany
+europe/britain-and-ireland
+europe/italy
+europe/poland
+europe/netherlands
+europe/spain
+europe/norway
+europe/czech-republic
+europe/ukraine
+europe/austria
+europe/sweden
+europe/belgium
+europe/finland
+europe/switzerland
+europe/turkey
+europe/greece
+europe/romania
+europe/hungary
+europe/denmark
+europe/portugal
+europe/belarus
+europe/slovakia
+europe/croatia
+europe/bulgaria
+europe/serbia
+europe/slovenia
+europe/lithuania
+europe/latvia
+europe/estonia
+europe/bosnia-herzegovina
+europe/georgia
+europe/iceland
+europe/albania
+europe/macedonia
+europe/moldova
+europe/montenegro
+europe/luxembourg
+europe/kosovo
+europe/cyprus
+europe/azores
+europe/isle-of-man
+europe/faroe-islands
+europe/malta
+europe/guernsey-jersey
+europe/andorra
+europe/liechtenstein
+europe/monaco
+russia/kaliningrad

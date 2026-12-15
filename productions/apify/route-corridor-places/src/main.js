@@ -7,7 +7,8 @@ const DATASET_ITEM_EVENT = "apify-default-dataset-item";
 
 await Actor.init();
 try {
-  const input = normaliseInput((await Actor.getInput()) ?? {});
+  // INDEX_BASE_URL (Actor environment variable): public URL of the weekly OpenStreetMap index; unset = live Overpass only.
+  const input = normaliseInput((await Actor.getInput()) ?? {}, process.env);
   const charging = Actor.getChargingManager();
   // How many results the user's "max cost per run" allows. Checked once up front (outside the platform the SDK cannot
   // see writes to the default dataset) and again before every result (on the platform it tracks each write).
