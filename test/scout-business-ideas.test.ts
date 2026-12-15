@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SCHEDULE } from "../src/scheduler.js";
-import { DAILY_FOCUS, asNewBusiness } from "../src/agents/scout.js";
+import { ABOUT_JARNE, DAILY_FOCUS, IDEA_AUDIENCE_RULE, WEEKLY_FOCUS, asNewBusiness } from "../src/agents/scout.js";
 
 describe("Scout: from 30 Nov only new business ideas, every day (Jarne)", () => {
   it("runs every morning at 08:00, and the weekly Brain review no longer sends ideas", () => {
@@ -25,5 +25,22 @@ describe("Scout: from 30 Nov only new business ideas, every day (Jarne)", () => 
     expect(DAILY_FOCUS).toMatch(/RoamGem/);
     expect(DAILY_FOCUS).toMatch(/no cold (email|outreach)/i);
     expect(DAILY_FOCUS).toMatch(/paying users/i);
+  });
+});
+
+// Jarne, 15 Dec: "Waarom geef je mij ideeën over België?" Ideas are always broad and international, English-first.
+describe("Scout: ideas are broad and international, English-first (Jarne, 15 Dec)", () => {
+  it("states the international, English-first rule in the daily and weekly focus and in what the model is told about Jarne", () => {
+    for (const text of [DAILY_FOCUS, WEEKLY_FOCUS, ABOUT_JARNE, IDEA_AUDIENCE_RULE]) {
+      expect(text).toMatch(/international/i);
+      expect(text).toMatch(/English/);
+    }
+    expect(IDEA_AUDIENCE_RULE).toMatch(/never .*Belgium/i);
+  });
+
+  it("no longer steers the model to Belgium, Flanders or one small country", () => {
+    for (const text of [DAILY_FOCUS, WEEKLY_FOCUS, ABOUT_JARNE]) {
+      expect(text).not.toMatch(/Belgian|startable from Prague|Flemish|Vlaams/i);
+    }
   });
 });

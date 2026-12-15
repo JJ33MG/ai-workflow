@@ -9,6 +9,7 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 ## Conventions
 
 - Every Claude call goes through `src/lib/claude.ts` (`askText` / `askJson`): it enforces the daily budget and records the cost. Never construct an Anthropic client elsewhere.
+- Business ideas (Jarne, 15 Dec): always broad and international, English-first for a large audience; never ideas for Belgium/Flanders or one small country only.
 - Every spend above `SPEND_APPROVAL_LIMIT_EUR`, every new platform, and anything that risks an account ban goes through `requestApproval`.
 - Work runs as tasks (`enqueue`) so failures are retried by the Debug Agent. Handlers must be safe to re-run (check before creating anything external).
 - Log with `agentLogger(agentId)`; the briefing is built from the database, so unlogged work is invisible.

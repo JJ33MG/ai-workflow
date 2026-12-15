@@ -33,11 +33,18 @@ const IdeasSchema = z.object({
   ),
 });
 
-const ABOUT_JARNE =
-  "Jarne is a Belgian solo founder living in Prague. He runs an 'AI Agency Brain': Claude agents that run online businesses for him. " +
+/** Jarne, 15 Dec ("Waarom geef je mij ideeën over België?"): every idea is broad and international, English-first. */
+export const IDEA_AUDIENCE_RULE =
+  "Audience rule (Jarne, 15 Dec): every idea is broad and international, English-first, for a large global audience " +
+  "(English-speaking buyers worldwide, findable through Google, AI search or a big marketplace or app store). Never an idea " +
+  "for Belgium/Flanders, the Netherlands, Czechia or any one small country or language only; no local laws, exams, " +
+  "associations or local-language services as the core of the product.";
+
+export const ABOUT_JARNE =
+  "Jarne is a solo founder based in Europe. He runs an 'AI Agency Brain': Claude agents that run online businesses for him. " +
   "He has little time and a small budget, wants passive income that agents can run, and does not want his personal identity linked " +
   "to the shops. He does no sales work himself: no cold emails, calls or approaching customers (5 Dec). Rules: no fake reviews, fake users, spam, trademark copying or anything that risks an account ban; spending money " +
-  "always needs his approval.";
+  "always needs his approval. " + IDEA_AUDIENCE_RULE;
 
 /** What the Brain does today, for the researcher: businesses, numbers, open steps and the last ideas. */
 async function brainSnapshot(): Promise<string> {
@@ -85,7 +92,7 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
         prompt: mode.origin === "daily"
           ? `Today: ${today}. Look at X posts from the last 7 days for new ways solo founders and small teams make money: new business models, ` +
             `niches that are rising, services people ask for, products that sell out, B2B gaps AI makes possible. Report concrete examples ` +
-            `with numbers and dates, from any sector. Leave out print-on-demand, Etsy, eBay, travel, crypto and YouTube.`
+            `with numbers and dates, from any sector, in international English-speaking markets (not one small country). Leave out print-on-demand, Etsy, eBay, travel, crypto and YouTube.`
           : `Today: ${today}. The company: print-on-demand gifts on Etsy (shirts, hoodies, mugs, ornaments, printables), a road-trip planner app ` +
           `(RoamGem, Europe), eBay, and maybe coloring books on Amazon KDP. Look at X posts from the last 7 days and report: ` +
           `(1) gift and design trends, sayings and memes people want on shirts and mugs right now; (2) what Etsy and print-on-demand sellers ` +
@@ -126,7 +133,7 @@ async function scout(mode: Mode, { log, taskId }: TaskContext) {
       "brain (make the Brain itself better: automate something manual, fix what keeps failing, a new agent or integration), " +
       "trend (a timely trend or season to ride). Be specific and realistic about money (a range), cost, effort (low/medium/high) " +
       "and risks; never promise income. The first step is something Jarne or the agents can do this week. " +
-      "Write in Dutch, short sentences. sourceUrls only from the research notes. Jarne reads each idea on his phone in six lines " +
+      "Write the idea text in Dutch for Jarne, short sentences; the product itself is English and international. sourceUrls only from the research notes. Jarne reads each idea on his phone in six lines " +
       "(12 Dec), so keep these fields short: summary one sentence (max 20 words); money a realistic amount per month and where " +
       "that number comes from (max 20 words); cost the euros and Jarne's own hours (max 12 words); risks one sentence (max 15 words). " +
       "Put longer detail in whyNow and firstStep.",
@@ -190,15 +197,17 @@ export const DAILY_FOCUS =
   "(ChatGPT, Perplexity), app/tool directories, shareable results, SEO pages per topic or city, communities where the product " +
   "itself is the post. No cold email, no cold outreach, no calls, no sales work by Jarne, no influencer deals he must negotiate. " +
   "Prefer: a clear painful problem people already search for, an existing competitor that proves people pay (and what it costs), " +
-  "something AI makes much cheaper or better, low running cost per user, legal and honest, no account-ban risk, startable from " +
-  "Prague. For each: what the site does in one sentence, who pays and how much, proof of demand (searches, competitors and their " +
+  "something AI makes much cheaper or better, low running cost per user, legal and honest, no account-ban risk, runnable by a solo founder anywhere " +
+  "in the EU. Every idea is broad and international, English-first, for a large global audience; never for Belgium/Flanders " +
+  "or one small country or language only. For each: what the site does in one sentence, who pays and how much, proof of demand (searches, competitors and their " +
   "prices, with sources), how users find it without Jarne, the build time and running cost, a realistic path to 50-100 paying " +
   "users, and the first step. Mark the most unusual one outsideBox=true.";
 
-const WEEKLY_FOCUS =
+export const WEEKLY_FOCUS =
   "Review the Brain itself. From the numbers, agents, failures and open steps above: what is slow, what keeps failing, what does " +
   "Jarne still do by hand, which agent or integration is missing? Look on the web for tools, APIs or practices that would fix it. " +
-  "Propose the 3 improvements with the biggest effect (kind 'brain' mostly).";
+  "Propose the 3 improvements with the biggest effect (kind 'brain' mostly). Any new business or growth idea in it is broad " +
+  "and international, English-first, never for one small country.";
 
 export const scoutAgent: AgentDefinition = {
   id: ID,
@@ -215,7 +224,7 @@ export const scoutAgent: AgentDefinition = {
       const raw = typeof p.topic === "string" ? p.topic : typeof p.instructions === "string" ? p.instructions : "";
       const topic = raw.trim().slice(0, 500);
       if (!topic) return Promise.resolve({ skipped: "geen onderwerp" });
-      return scout({ origin: "topic", count: 3, focus: `Jarne asked: "${topic}". Research it and propose 3 concrete ideas.` }, ctx);
+      return scout({ origin: "topic", count: 3, focus: `Jarne asked: "${topic}". Research it and propose 3 concrete ideas. ${IDEA_AUDIENCE_RULE}` }, ctx);
     },
   },
   taskInfo: {
