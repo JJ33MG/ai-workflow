@@ -38,6 +38,15 @@ describe("crashexplainer.com host", () => {
     expect((await call("/files/videos/demo.mp4", "crashexplainer.com")).body).toBe("video");
   });
 
+  // 15 Dec SEO check: crashexplainer.com had no sitemap; the legal pages are noindex, so only the sales page is listed.
+  it("serves a sitemap with the sales page and points robots.txt at it", async () => {
+    const map = await call("/sitemap.xml", "crashexplainer.com");
+    expect(map.status).toBe(200);
+    expect(map.body).toContain("<loc>https://crashexplainer.com/</loc>");
+    expect(map.body).not.toMatch(/terms|privacy|confidentiality/);
+    expect((await call("/robots.txt", "crashexplainer.com")).body).toContain("Sitemap: https://crashexplainer.com/sitemap.xml");
+  });
+
   it("never exposes the dashboard or the API on the public domain", async () => {
     expect((await call("/dashboard/", "crashexplainer.com")).status).toBe(404);
     expect((await call("/api/status", "crashexplainer.com")).status).toBe(404);

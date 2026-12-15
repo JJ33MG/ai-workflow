@@ -142,6 +142,21 @@ describe("renderLegalPage", () => {
 });
 
 describe("renderOfferPage", () => {
+  // 15 Dec SEO check: no canonical (the same page answers at / and /crash-explainer) and no structured data.
+  it("tells search engines the one address of the page and what the business sells", async () => {
+    const html = renderOfferPage(await (await import("node:fs/promises")).readFile("src/crashExplainer/offer.html", "utf8"), crashSettings({}));
+    expect(html).toContain('<link rel="canonical" href="https://crashexplainer.com/">');
+    expect(html).toContain('<meta property="og:url" content="https://crashexplainer.com/">');
+    const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]);
+    expect(ld["@type"]).toBe("ProfessionalService");
+    expect(ld.url).toBe("https://crashexplainer.com/");
+    expect(ld.makesOffer.map((o: { price: string }) => o.price)).toEqual(["390.00", "990.00", "1450.00"]);
+    expect(ld.makesOffer[0].priceCurrency).toBe("USD");
+    expect(html).not.toContain("{{SEO_HEAD}}");
+    const classic = renderOfferPage(await (await import("node:fs/promises")).readFile("src/crashExplainer/classic.html", "utf8"), crashSettings({}));
+    expect(classic).toContain('<link rel="canonical" href="https://crashexplainer.com/">');
+  });
+
   it("fills price, demos and payment link, escaped", () => {
     const tpl = "<p>{{PRICE}}</p>{{DEMOS}}<a href=\"{{PAY}}\">pay</a>";
     const html = renderOfferPage(tpl, crashSettings({ demos: [{ title: "Left <turn>", url: "https://x.test/a.mp4\"onerror=1" }] }));

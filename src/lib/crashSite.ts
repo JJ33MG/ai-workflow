@@ -37,7 +37,8 @@ export const assetsBase = async () => `${ASSETS_PATH}/${await assetVersion()}`;
 /** script-src hashes for the page's inline scripts (the experience picker and the import map). */
 export function inlineScriptHashes(html: string): string[] {
   const out: string[] = [];
-  for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+  // Data blocks (structured data for search engines) are never executed, so they need no hash.
+  for (const m of html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/g)) {
     out.push(`'sha256-${createHash("sha256").update(m[1], "utf8").digest("base64")}'`);
   }
   return out;

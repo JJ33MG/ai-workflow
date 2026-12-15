@@ -914,6 +914,31 @@ export function demoFigures(s: CrashSettings, assets = ""): string {
   return s.demos.map((d) => `<figure class="demo"><div class="demo-media"><video controls preload="metadata" playsinline poster="${esc(`${assets}/media/${posterOf(d)}`)}" src="${esc(d.url)}" aria-label="${esc(d.title)}"></video><button class="demo-play" type="button" tabindex="-1" aria-hidden="true" aria-label="${esc(`Play ${d.title}`)}"></button></div><figcaption>${esc(d.title)}</figcaption></figure>`).join("\n");
 }
 
+/** Canonical address, share tags and structured data for the sales page (15 Dec SEO check). */
+export function seoHead(s: CrashSettings): string {
+  const url = `${crashSiteUrl()}/`;
+  const ld = {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    name: "Crash Explainer",
+    url,
+    description: "Illustrative 2D/3D animations of traffic crashes for personal-injury law firms, built only from the firm's case facts.",
+    areaServed: ["US", "GB", "IE", "CA"],
+    ...(s.postalAddress ? { address: s.postalAddress } : {}),
+    makesOffer: s.packages.map((p) => ({ "@type": "Offer", name: p.name, price: (p.priceUsdCents / 100).toFixed(2), priceCurrency: "USD", url: `${url}#order` })),
+  };
+  // "<" is escaped so no text can close the script tag.
+  const json = JSON.stringify(ld).replace(/</g, "\\u003c");
+  return [
+    `<link rel="canonical" href="${esc(url)}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:url" content="${esc(url)}">`,
+    `<meta property="og:title" content="Crash Explainer · Illustrative accident animations for injury firms">`,
+    `<meta property="og:description" content="Clear 2D/3D crash animations for personal-injury firms, built only from your case facts.">`,
+    `<script type="application/ld+json">${json}</script>`,
+  ].join("\n");
+}
+
 export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string; package?: unknown } = {}): string {
   const demos = demoFigures(s, o.assets ?? "");
   return template
@@ -929,6 +954,7 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{COUNTRY_OPTIONS}}", countryOptions())
     .replaceAll("{{WAITLIST_CONSENT}}", esc(WAITLIST_CONSENT))
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
+    .replaceAll("{{SEO_HEAD}}", seoHead(s))
     .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
 }
 

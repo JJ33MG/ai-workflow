@@ -33,7 +33,12 @@ export function crashHost(hosts: string[] = CRASH_HOSTS): RequestHandler {
       return next();
     }
     if (path === "/robots.txt") {
-      res.type("text/plain").send("User-agent: *\nAllow: /\n");
+      res.type("text/plain").send(`User-agent: *\nAllow: /\nSitemap: https://${host}/sitemap.xml\n`);
+      return;
+    }
+    // Only the sales page: the legal pages are noindex (15 Dec SEO check).
+    if (path === "/sitemap.xml") {
+      res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://${host}/</loc></url></urlset>\n`);
       return;
     }
     if (path === "/crash-explainer" || path.startsWith("/crash-explainer/") || path.startsWith("/files/videos/")) return next();
