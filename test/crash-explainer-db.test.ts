@@ -98,6 +98,20 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect(await ce.syncRejected()).toBe(2);
   });
 
+  it("redraft: rejected (never sent) drafts are removed and their leads drafted again; skipped addresses are dropped", async () => {
+    await ce.gatherLeads({ states: ["TX"], deps });
+    await ce.draftEmails({ ask: async () => ({ subject: "s", body: "b" }) });
+    const r = await ce.requestReview({ ask: async (a) => db.approval.create({ data: { agentId: "ceo", kind: a.kind, title: "t", details: "d", payload: a.payload as object } }), card: async () => "x" });
+    await db.approval.update({ where: { id: r!.approvalId }, data: { status: "rejected" } });
+    const out = await ce.redraftRejected({ skipEmails: ["info@jonesaccident.com"] });
+    expect(out).toEqual({ requeued: 1, skipped: 1 });
+    expect(await db.crashEmail.count({ where: { status: "rejected" } })).toBe(0);
+    expect((await db.crashLead.findFirstOrThrow({ where: { email: "info@jonesaccident.com" } })).status).toBe("skipped");
+    expect((await db.crashLead.findFirstOrThrow({ where: { email: "intake@smithinjury.com" } })).status).toBe("new");
+    await ce.draftEmails({ ask: async () => ({ subject: "s2", body: "b2" }) });
+    expect(await db.crashEmail.count()).toBe(1);
+  });
+
   it("sending refuses while off; sendApproved itself never sends (the warm-up pacer does)", async () => {
     expect((await ce.sendApproved()).sent).toBe(0);
     await setSetting(ce.SETTINGS_KEY, { sending: true, fromEmail: "a@b.com", postalAddress: "1 Main St" });

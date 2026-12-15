@@ -545,6 +545,26 @@ export async function syncRejected(): Promise<number> {
 }
 
 /**
+ * Rewrite rejected drafts (15 Dec: the first ten had a wrong link and the old two-demo text): every rejected draft
+ * that was never sent is deleted and its lead goes back to "new" so the next draft round writes it again with the
+ * current prompt. Addresses in `skipEmails` are not redrafted (status "skipped", e.g. a traffic-ticket firm).
+ */
+export async function redraftRejected(o: { skipEmails?: string[] } = {}): Promise<{ requeued: number; skipped: number }> {
+  await syncRejected();
+  const skip = new Set((o.skipEmails ?? []).map((e) => e.trim().toLowerCase()));
+  const rejected = await db.crashEmail.findMany({ where: { status: "rejected", sentAt: null }, include: { lead: true } });
+  let requeued = 0, skipped = 0;
+  for (const e of rejected) {
+    await db.crashEmail.delete({ where: { id: e.id } });
+    const drop = skip.has(e.lead.email.toLowerCase());
+    if (["unsubscribed", "bounced", "suppressed"].includes(e.lead.status)) continue;
+    await db.crashLead.update({ where: { id: e.leadId }, data: { status: drop ? "skipped" : "new" } });
+    if (drop) skipped++; else requeued++;
+  }
+  return { requeued, skipped };
+}
+
+/**
  * Sending happens in small steps through the warm-up pacer (lib/crashSending.ts sendTick, every 5 minutes); this only
  * reports whether that pacer may send now, and why not.
  */

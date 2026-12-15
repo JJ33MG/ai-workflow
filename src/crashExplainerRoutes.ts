@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
-import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, leaveWaitlist, loadSettings, orderByToken, payOrigins, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -235,6 +235,12 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
     res.json({ message: "Leads zoeken gestart (een paar minuten; vernieuw daarna)." });
   });
 
+  // 15 Dec: rejected drafts are written again with the current prompt; listed addresses are skipped for good.
+  app.post("/api/crash-explainer/redraft", requireAdmin, async (req, res) => {
+    const skip = (req.body as { skipEmails?: unknown } | undefined)?.skipEmails;
+    const out = await redraftRejected({ skipEmails: Array.isArray(skip) ? skip.map(String) : [] });
+    res.json({ ...out, message: `${out.requeued} leads krijgen een nieuw concept, ${out.skipped} overgeslagen. Klik daarna op "10 concepten schrijven".` });
+  });
   app.post("/api/crash-explainer/drafts", requireAdmin, async (_req, res) => {
     await enqueueOnce(AGENT_ID, "draft_emails", { max: 10 }, { maxAttempts: 1 });
     res.json({ message: "Concepten schrijven gestart; de eerste 10 komen als één goedkeuring (er wordt niets verstuurd)." });
