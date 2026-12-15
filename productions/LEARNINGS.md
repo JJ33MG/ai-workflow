@@ -157,6 +157,16 @@ From a video on the new rules for faceless channels. How they apply here:
   changes (`say_natural`, via `build(natural=...)`; first real use since 7 Dec; captions = the spoken words), and the
   title lengths. Jarne's approved titles are used as written, though only S2E1 (7 words) keeps the 8-word rule: S2E4 9,
   S2E2 and S2E3 10, S2E5 11 words. If the short title wins regardless of opening, that is a second hint.
+- 16 Dec 2026, made: S2E6-S2E8 from IDEAS_season2.md (`s2e6_present.py`, `s2e7_biscuit.py`, `s2e8_photo.py`): "I spent all
+  my money on Mum's present." (Christmas, 56 s), "Biscuit was sick and nobody said it." (68 s), "We took 47 photos for one
+  family picture." (63 s). Only S2E1 had numbers by then, so the opening A/B test goes on, alternating to make it four
+  against four: **S2E7 starts on the scene; S2E6 and S2E8 keep the card** (no card: 1, 3, 5, 7; card: 2, 4, 6, 8).
+- 16 Dec 2026, the second agent's text check (`videoCheck.ts`) failed S2E2 and S2E3 (and first S2E6 and S2E8) on the
+  description template itself: "New episode every day" and the tag "stick figure animation" were "not in the sources"
+  (the library note), and a tag the story does not support ("pocket money") too. Those videos then wait for Jarne's
+  Approve instead of going out on their own. Fix: the library note of a Sticks episode ends with one line about the
+  channel ("drawn as simple stick figures (stick figure animation), and a new episode goes out every day"), and tags
+  only name what is in the episode. With that, all three passed.
 
 ## RoamGem
 
