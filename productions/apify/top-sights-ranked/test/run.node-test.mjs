@@ -16,7 +16,7 @@ test("ranks the sights of a place by 60-day pageviews and leaves out non-sights"
   assert.deepEqual(items.map((i) => [i.rank, i.title, i.category, i.pageviews60d]), [
     [1, "São Jorge Castle", "castle_palace", 2000],
     [2, "Lisbon Cathedral", "religious", 850],
-    [3, "Small Statue", "other", 25],
+    [3, "Small Statue", "monument", 25],
   ]);
   const castle = items[0];
   assert.equal(castle.place, "Lisbon");
@@ -67,10 +67,15 @@ test("stops when the budget is spent", async () => {
   assert.equal(summary.places.length, 1);
 });
 
-test("Wikidata down: sights still come back, typed as other", async () => {
-  const { items } = await collect({ places: ["Lisbon"], includeSummary: false }, [{ match: (u) => new URL(u).host === "query.wikidata.org", status: 503, body: {} }, wikiRoute]);
-  assert.equal(items[0].title, "Rossio railway station"); // without types, nothing is filtered out
-  assert.ok(items.every((i) => i.category === "other"));
+test("Wikidata down: untyped articles are not sights, unless includeUnclassified asks for them", async () => {
+  const down = [{ match: (u) => new URL(u).host === "query.wikidata.org", status: 503, body: {} }, wikiRoute];
+  const strict = await collect({ places: ["Lisbon"], includeSummary: false }, down);
+  assert.equal(strict.items.length, 0);
+  // hierarchy query, then the direct fallback, each with its retries; nothing more for the following batches
+  assert.ok(strict.fetchFn.calls.filter((c) => /wikidata/.test(c.url)).length <= 5);
+  const { items } = await collect({ places: ["Lisbon"], includeSummary: false, includeUnclassified: true }, down);
+  assert.equal(items[0].title, "Rossio railway station");
+  assert.ok(items.every((i) => i.category === "other" && i.isSight === false));
 });
 
 test("retries on 429 from Wikipedia", async () => {

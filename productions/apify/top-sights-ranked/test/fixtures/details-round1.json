@@ -4,5 +4,5 @@
   { "pageid": 103, "ns": 0, "title": "Rossio railway station", "pageprops": { "wikibase_item": "Q900103" }, "fullurl": "https://en.wikipedia.org/wiki/Rossio_railway_station" },
   { "pageid": 105, "ns": 0, "title": "Alfama", "pageprops": { "wikibase_item": "Q900105" }, "fullurl": "https://en.wikipedia.org/wiki/Alfama" },
   { "pageid": 106, "ns": 0, "title": "Café Example Company", "pageprops": { "wikibase_item": "Q900106" }, "fullurl": "https://en.wikipedia.org/wiki/Caf%C3%A9_Example_Company" },
-  { "pageid": 107, "ns": 0, "title": "Small Statue", "fullurl": "https://en.wikipedia.org/wiki/Small_Statue" }
+  { "pageid": 107, "ns": 0, "title": "Small Statue", "pageprops": { "wikibase_item": "Q900107" }, "fullurl": "https://en.wikipedia.org/wiki/Small_Statue" }
 ] } }

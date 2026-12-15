@@ -1,9 +1,12 @@
 // Core of the Actor, free of the Apify SDK so it can be tested with recorded responses:
 // place -> Wikipedia articles around it -> 60-day pageviews + Wikidata type -> sights ranked by real interest.
-import { classify, isSight } from "./classify.js";
+import { HIERARCHY_CLASSES, classify, isSight } from "./classify.js";
 import { geosearch, introExtracts, pageDetails, resolvePlace, wikidataTypes } from "./wiki.js";
 
-export const LIMITS = { maxPlaces: 50, maxRadiusKm: 30, maxPerPlace: 500, maxCandidates: 3000, maxGeoCalls: 60 };
+export const LIMITS = { maxPlaces: 50, maxRadiusKm: 30, maxPerPlace: 500, maxCandidates: 1500, maxGeoCalls: 60 };
+/** Requests in flight at once: a small number, as Wikimedia's API etiquette asks (the Query Service allows 5 per IP). */
+export const CONCURRENCY = { wikipedia: 4, wikidata: 2 };
+const WIKIDATA_BATCH = 50;
 export const LICENSE = "Text: Wikipedia, CC BY-SA 4.0 (attribute and share alike). Types: Wikidata, CC0. Pageviews: Wikimedia, CC0.";
 const LANG = /^[a-z]{2,3}(-[a-z]{2,4})?$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -26,6 +29,7 @@ export function normaliseInput(raw = {}) {
     maxPerPlace,
     language,
     onlySights: raw.onlySights ?? true,
+    includeUnclassified: raw.includeUnclassified ?? false,
     includeSummary: raw.includeSummary ?? true,
     minPageviews: Math.max(0, Number(raw.minPageviews60d ?? 0) || 0),
   };
@@ -58,19 +62,41 @@ const parseLatLon = (t) => {
   return Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 ? p : null;
 };
 
-/** Candidate articles within the radius; a full answer (500) is split into 4 smaller circles, up to 2 levels deep. */
-async function candidates(fetchFn, lang, center, radiusKm, wait, budget) {
-  const found = new Map();
-  const search = async (c, rKm, depth) => {
-    if (budget.calls >= LIMITS.maxGeoCalls) return;
-    budget.calls++;
-    const hits = await geosearch(fetchFn, lang, c, rKm * 1000, { wait });
-    for (const h of hits) if (!found.has(h.pageid)) found.set(h.pageid, h);
-    if (hits.length >= 500 && depth < 2 && rKm > 1) {
-      for (const [dx, dy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) await search(offset(c, (dx * rKm) / 2, (dy * rKm) / 2), rKm * 0.75, depth + 1);
+/** Runs `fn` over `items` with at most `limit` calls at once; results keep the input order. */
+export async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i], i);
     }
   };
-  for (const circle of coverCircles(center, radiusKm)) await search(circle.center, circle.radiusKm, 0);
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+/**
+ * Candidate articles within the radius; a full answer (500) is split into 4 smaller circles, up to 2 levels deep.
+ * The circles of one level are searched in parallel.
+ */
+async function candidates(fetchFn, lang, center, radiusKm, wait) {
+  const found = new Map();
+  let calls = 0;
+  let level = coverCircles(center, radiusKm).map((c) => ({ c: c.center, rKm: c.radiusKm, depth: 0 }));
+  while (level.length) {
+    const todo = level.slice(0, Math.max(0, LIMITS.maxGeoCalls - calls));
+    calls += todo.length;
+    const answers = await mapLimit(todo, CONCURRENCY.wikipedia, (s) => geosearch(fetchFn, lang, s.c, s.rKm * 1000, { wait }));
+    level = [];
+    todo.forEach((s, i) => {
+      const hits = answers[i];
+      for (const h of hits) if (!found.has(h.pageid)) found.set(h.pageid, h);
+      if (hits.length >= 500 && s.depth < 2 && s.rKm > 1) {
+        for (const [dx, dy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) level.push({ c: offset(s.c, (dx * s.rKm) / 2, (dy * s.rKm) / 2), rKm: s.rKm * 0.75, depth: s.depth + 1 });
+      }
+    });
+  }
   return [...found.values()]
     .map((h) => ({ ...h, distanceKm: distanceKm(center, { lat: h.lat, lon: h.lon }) }))
     .filter((h) => h.distanceKm <= radiusKm + 0.01)
@@ -81,36 +107,90 @@ async function candidates(fetchFn, lang, center, radiusKm, wait, budget) {
 const sumViews = (pv) => Object.values(pv ?? {}).reduce((s, v) => s + (Number(v) || 0), 0);
 const chunks = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
+const NO_TYPES = { instanceOf: [], heritage: [], classes: [] };
+
+/**
+ * Wikidata types for a batch: the class hierarchy first; if that fails (timeout, overload), the direct P31 values.
+ * After two failed hierarchy queries in a run the rest of the run asks direct values only, and after two failed direct
+ * queries it stops asking, so a slow or unreachable Query Service cannot stall the run. Returns null without types.
+ */
+async function typesFor(fetchFn, qids, { wait, log, ctx }) {
+  if (ctx.directFailures >= 2) return null;
+  if (ctx.hierarchyFailures < 2) {
+    try {
+      return await wikidataTypes(fetchFn, qids, { wait, classes: HIERARCHY_CLASSES });
+    } catch (err) {
+      ctx.hierarchyFailures++;
+      log.warning(`Wikidata class hierarchy unavailable for ${qids.length} items (${err.message}); using their direct types.`);
+    }
+  }
+  try {
+    return await wikidataTypes(fetchFn, qids, { wait, hierarchy: false, timeoutMs: 30_000, retries: 2 });
+  } catch (err) {
+    ctx.directFailures++;
+    log.warning(`Wikidata types unavailable for ${qids.length} items (${err.message}); they are left unclassified ("other").`);
+    return null;
+  }
+}
+
 /** All ranked sights for one place (already cut to maxPerPlace). */
-export async function sightsForPlace(input, place, { fetchFn, log, wait = sleep }) {
+export async function sightsForPlace(input, place, { fetchFn, log, wait = sleep, ctx = { hierarchyFailures: 0, directFailures: 0 } }) {
   const lang = input.language;
   const center = parseLatLon(place) ?? (await resolvePlace(fetchFn, lang, place, { wait }));
   log.info(`${place}: centre ${center.lat.toFixed(5)},${center.lon.toFixed(5)}${center.title ? ` (${center.title})` : ""}`);
-  const cands = await candidates(fetchFn, lang, center, input.radiusKm, wait, { calls: 0 });
+  const cands = await candidates(fetchFn, lang, center, input.radiusKm, wait);
   // the place's own article (the city itself) is never a sight of itself
   const pool = cands.filter((c) => c.title !== center.title);
 
   const details = new Map();
-  for (const batch of chunks(pool.map((c) => c.pageid), 50)) {
-    for (const p of await pageDetails(fetchFn, lang, batch, { wait })) details.set(p.pageid, p);
-  }
-  const qids = [...new Set([...details.values()].map((p) => p.pageprops?.wikibase_item).filter(Boolean))];
+  const answers = await mapLimit(chunks(pool.map((c) => c.pageid), 50), CONCURRENCY.wikipedia, (batch) => pageDetails(fetchFn, lang, batch, { wait }));
+  for (const pages of answers) for (const p of pages) details.set(p.pageid, p);
+
+  // rank by pageviews first, then type only as many articles (most viewed first) as the top N needs
+  const ranked = pool
+    .map((c) => {
+      const d = details.get(c.pageid) ?? {};
+      return { c, d, qid: d.pageprops?.wikibase_item ?? null, views: sumViews(d.pageviews) };
+    })
+    .filter((r) => r.views >= input.minPageviews)
+    .sort((a, b) => b.views - a.views || a.c.distanceKm - b.c.distanceKm);
   const types = new Map();
-  for (const batch of chunks(qids, 200)) {
-    try {
-      for (const [q, t] of await wikidataTypes(fetchFn, batch, { wait })) types.set(q, t);
-    } catch (err) {
-      log.warning(`Wikidata types unavailable for ${batch.length} items (${err.message}); they are marked "other".`);
+  const failed = new Set();
+  const typeOf = (r) => (r.qid && types.get(r.qid)) || NO_TYPES;
+  const decided = (r) => !r.qid || types.has(r.qid) || failed.has(r.qid);
+  const keep = (r) => {
+    const category = classify(typeOf(r).instanceOf, typeOf(r).classes);
+    return !input.onlySights || isSight(category) || (input.includeUnclassified && category === "other");
+  };
+  for (;;) {
+    let kept = 0;
+    let firstOpen = ranked.length;
+    for (const [i, r] of ranked.entries()) {
+      if (!decided(r)) {
+        firstOpen = i;
+        break;
+      }
+      if (keep(r)) kept++;
     }
+    if (kept >= input.maxPerPlace || firstOpen >= ranked.length) break;
+    const want = [...new Set(ranked.slice(firstOpen).filter((r) => !decided(r)).map((r) => r.qid))].slice(0, WIKIDATA_BATCH * CONCURRENCY.wikidata);
+    await mapLimit(chunks(want, WIKIDATA_BATCH), CONCURRENCY.wikidata, async (batch) => {
+      const got = await typesFor(fetchFn, batch, { wait, log, ctx });
+      for (const q of batch) {
+        if (got?.has(q)) types.set(q, got.get(q));
+        else failed.add(q);
+      }
+    });
   }
 
-  let rows = pool.map((c) => {
-    const d = details.get(c.pageid) ?? {};
-    const qid = d.pageprops?.wikibase_item ?? null;
-    const t = (qid && types.get(qid)) ?? { instanceOf: [], heritage: [] };
-    const category = classify(t.instanceOf);
-    const views = sumViews(d.pageviews);
-    return {
+  let rows = [];
+  for (const r of ranked) {
+    if (rows.length >= input.maxPerPlace) break;
+    if (!decided(r) || !keep(r)) continue;
+    const { c, d, qid, views } = r;
+    const t = typeOf(r);
+    const category = classify(t.instanceOf, t.classes);
+    rows.push({
       title: c.title,
       pageid: c.pageid,
       description: d.description ?? null,
@@ -129,22 +209,17 @@ export async function sightsForPlace(input, place, { fetchFn, log, wait = sleep 
       imageUrl: d.thumbnail?.source ?? null,
       imageFile: d.pageimage ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(d.pageimage)}` : null,
       instanceOf: t.instanceOf,
-    };
-  });
-  if (input.onlySights) rows = rows.filter((r) => r.isSight);
-  rows = rows.filter((r) => r.pageviews60d >= input.minPageviews);
-  rows.sort((a, b) => b.pageviews60d - a.pageviews60d || a.distanceKm - b.distanceKm);
-  rows = rows.slice(0, input.maxPerPlace);
+    });
+  }
 
-  if (input.includeSummary) {
-    for (const batch of chunks(rows.map((r) => r.pageid), 20)) {
-      const ex = await introExtracts(fetchFn, lang, batch, { wait });
-      for (const r of rows) if (ex.has(r.pageid)) r.summary = ex.get(r.pageid);
-    }
+  if (input.includeSummary && rows.length) {
+    const extracts = await mapLimit(chunks(rows.map((r) => r.pageid), 20), CONCURRENCY.wikipedia, (batch) => introExtracts(fetchFn, lang, batch, { wait }));
+    for (const ex of extracts) for (const r of rows) if (ex.has(r.pageid)) r.summary = ex.get(r.pageid);
   }
   return {
     center,
     considered: pool.length,
+    typed: types.size,
     items: rows.map((r, i) => ({ rank: i + 1, place, ...r, summary: r.summary ?? null, language: lang, license: LICENSE })),
   };
 }
@@ -154,11 +229,12 @@ export async function runSights(input, { fetchFn = fetch, push, log = console, w
   const perPlace = [];
   let saved = 0;
   let stoppedByBudget = false;
+  const ctx = { hierarchyFailures: 0, directFailures: 0 };
   for (const [i, place] of input.places.entries()) {
     await status(`Ranking sights for ${place} (${i + 1} of ${input.places.length})`);
     let res;
     try {
-      res = await sightsForPlace(input, place, { fetchFn, log, wait });
+      res = await sightsForPlace(input, place, { fetchFn, log, wait, ctx });
     } catch (err) {
       log.warning(`${place}: ${err.message}`);
       perPlace.push({ place, error: err.message });
@@ -173,7 +249,7 @@ export async function runSights(input, { fetchFn = fetch, push, log = console, w
       n++;
     }
     saved += n;
-    perPlace.push({ place, centre: [res.center.lat, res.center.lon], articlesConsidered: res.considered, saved: n });
+    perPlace.push({ place, centre: [res.center.lat, res.center.lon], articlesConsidered: res.considered, articlesTyped: res.typed, saved: n });
     if (stoppedByBudget) break;
   }
   return { saved, stoppedByBudget, places: perPlace, license: LICENSE };

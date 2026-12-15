@@ -8,7 +8,7 @@
       "title": { "type": "string" },
       "description": { "type": ["string", "null"], "description": "Short description (Wikipedia/Wikidata)" },
       "summary": { "type": ["string", "null"], "description": "First sentences of the article (CC BY-SA 4.0)" },
-      "category": { "type": "string", "enum": ["museum", "religious", "castle_palace", "monument", "landmark", "nature_park", "entertainment", "shopping_market", "other", "infrastructure", "business", "settlement", "person_event"] },
+      "category": { "type": "string", "description": "Sight types: museum, religious, castle_palace, monument, entertainment, nature_park, shopping_market, landmark. other = no known type. Not sights: infrastructure, business, settlement, state_organisation (states, regimes, periods, events, organisations), person_event", "enum": ["museum", "religious", "castle_palace", "monument", "entertainment", "nature_park", "shopping_market", "landmark", "other", "infrastructure", "business", "settlement", "state_organisation", "person_event"] },
       "isSight": { "type": "boolean" },
       "heritage": { "type": "boolean", "description": "Has a heritage designation (Wikidata P1435), e.g. UNESCO or national monument" },
       "heritageDesignations": { "type": "array", "items": { "type": "string" } },

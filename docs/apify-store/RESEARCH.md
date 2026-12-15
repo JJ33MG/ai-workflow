@@ -70,8 +70,9 @@ open data); no personal data, no logins, no paywalls or captchas; no LinkedIn/Fa
   Wikipedia language; it is exactly the "which gems are worth it" problem RoamGem solves. Cheap to run (official APIs,
   ~20 requests per place), so a low price still leaves a good margin.
 - **Price:** $3.00 per 1,000 sights. Compute per place is a fraction of a cent.
-- **Legal:** Wikimedia APIs allow automated access with an identifying User-Agent and a modest rate (we send one request
-  at a time); text is CC BY-SA 4.0 (every item carries the licence and article URL), Wikidata and pageviews are CC0,
+- **Legal:** Wikimedia APIs allow automated access with an identifying User-Agent and a modest rate (at most 4
+  requests at once, 2 to the Wikidata Query Service); text is CC BY-SA 4.0 (every item carries the licence and article
+  URL), Wikidata and pageviews are CC0,
   images keep their own Commons licence (we give the file page). Sources: mediawiki.org/wiki/Wikimedia_APIs/Access_policy,
   doc.wikimedia.org analytics API access policy.
 

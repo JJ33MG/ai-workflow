@@ -39,7 +39,13 @@
       "title": "Only sights",
       "type": "boolean",
       "default": true,
-      "description": "Leave out stations, schools, hospitals, companies, districts and other non-sights (by their Wikidata type)."
+      "description": "Leave out stations, schools, hospitals, companies, districts, historical states, events and other non-sights (by their Wikidata type and its class hierarchy)."
+    },
+    "includeUnclassified": {
+      "title": "Include unclassified articles",
+      "type": "boolean",
+      "default": false,
+      "description": "With Only sights on, also keep articles whose Wikidata type is not a known sight or non-sight type (category \"other\"). Off by default: these are often history topics, not places to visit."
     },
     "includeSummary": {
       "title": "Include a short summary",

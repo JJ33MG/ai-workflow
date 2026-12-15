@@ -1,0 +1,119 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 201,
+    "ns": 0,
+    "title": "Estado Novo (Portugal)",
+    "description": "Authoritarian regime in Portugal (1933–1974)",
+    "pageprops": {
+     "wikibase_item": "Q910001"
+    },
+    "fullurl": "https://en.wikipedia.org/wiki/Estado_Novo_(Portugal)",
+    "pageviews": {
+     "2026-10-16": 17107,
+     "2026-10-17": 17108
+    }
+   },
+   {
+    "pageid": 202,
+    "ns": 0,
+    "title": "Kingdom of Portugal",
+    "description": "Historical state in western Europe (1139–1910)",
+    "pageprops": {
+     "wikibase_item": "Q910002"
+    },
+    "fullurl": "https://en.wikipedia.org/wiki/Kingdom_of_Portugal",
+    "pageviews": {
+     "2026-10-16": 16221,
+     "2026-10-17": 16221
+    }
+   },
+   {
+    "pageid": 203,
+    "ns": 0,
+    "title": "Estádio da Luz",
+    "description": "Football stadium in Lisbon, Portugal",
+    "pageprops": {
+     "wikibase_item": "Q910003"
+    },
+    "fullurl": "https://en.wikipedia.org/wiki/Estádio_da_Luz",
+    "pageviews": {
+     "2026-10-16": 7677,
+     "2026-10-17": 7677
+    }
+   },
+   {
+    "pageid": 204,
+    "ns": 0,
+    "title": "25 de Abril Bridge",
+    "description": "Suspension bridge in Lisbon, Portugal",
+    "pageprops": {
+     "wikibase_item": "Q910004"
+    },
+    "fullurl": "https://en.wikipedia.org/wiki/25_de_Abril_Bridge",
+    "pageviews": {
+     "2026-10-16": 5339,
+     "2026-10-17": 5339
+    }
+   },
+   {
+    "pageid": 205,
+    "ns": 0,
+    "title": "First Portuguese Republic",
+    "description": "Portuguese state (1910–1926)",
+    "pageprops": {
+     "wikibase_item": "Q910005"
+    },
+    "fullurl": "https://en.wikipedia.org/wiki/First_Portuguese_Republic",
+    "pageviews": {
+     "2026-10-16": 4500,
+     "2026-10-17": 4501
+    }
+   },
+   {
+    "pageid": 206,
+    "ns": 0,
+    "title": "Rossio railway station",
+    "description": "Railway station in Lisbon",
+    "pageprops": {
+     "wikibase_item": "Q910006"
+    },
+    "fullurl": "https://en.wikipedia.org/wiki/Rossio_railway_station",
+    "pageviews": {
+     "2026-10-16": 4000,
+     "2026-10-17": 4000
+    }
+   },
+   {
+    "pageid": 207,
+    "ns": 0,
+    "title": "National Tile Museum",
+    "description": "Museum in Lisbon",
+    "pageprops": {
+     "wikibase_item": "Q910007"
+    },
+    "fullurl": "https://en.wikipedia.org/wiki/National_Tile_Museum",
+    "pageviews": {
+     "2026-10-16": 1550,
+     "2026-10-17": 1550
+    }
+   },
+   {
+    "pageid": 208,
+    "ns": 0,
+    "title": "Lisbon Oceanarium",
+    "description": "Public aquarium in Lisbon",
+    "pageprops": {
+     "wikibase_item": "Q910008"
+    },
+    "fullurl": "https://en.wikipedia.org/wiki/Lisbon_Oceanarium",
+    "pageviews": {
+     "2026-10-16": 1250,
+     "2026-10-17": 1250
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "geosearch": [
+   {
+    "pageid": 18091,
+    "ns": 0,
+    "title": "Lisbon",
+    "lat": 38.7253,
+    "lon": -9.15,
+    "dist": 0,
+    "primary": true
+   },
+   {
+    "pageid": 201,
+    "ns": 0,
+    "title": "Estado Novo (Portugal)",
+    "lat": 38.7139,
+    "lon": -9.1394,
+    "dist": 0,
+    "primary": true
+   },
+   {
+    "pageid": 202,
+    "ns": 0,
+    "title": "Kingdom of Portugal",
+    "lat": 38.7107,
+    "lon": -9.1365,
+    "dist": 0,
+    "primary": true
+   },
+   {
+    "pageid": 203,
+    "ns": 0,
+    "title": "Estádio da Luz",
+    "lat": 38.7527,
+    "lon": -9.1847,
+    "dist": 0,
+    "primary": true
+   },
+   {
+    "pageid": 204,
+    "ns": 0,
+    "title": "25 de Abril Bridge",
+    "lat": 38.6916,
+    "lon": -9.1774,
+    "dist": 0,
+    "primary": true
+   },
+   {
+    "pageid": 205,
+    "ns": 0,
+    "title": "First Portuguese Republic",
+    "lat": 38.7071,
+    "lon": -9.1366,
+    "dist": 0,
+    "primary": true
+   },
+   {
+    "pageid": 206,
+    "ns": 0,
+    "title": "Rossio railway station",
+    "lat": 38.7145,
+    "lon": -9.1413,
+    "dist": 0,
+    "primary": true
+   },
+   {
+    "pageid": 207,
+    "ns": 0,
+    "title": "National Tile Museum",
+    "lat": 38.7247,
+    "lon": -9.1137,
+    "dist": 0,
+    "primary": true
+   },
+   {
+    "pageid": 208,
+    "ns": 0,
+    "title": "Lisbon Oceanarium",
+    "lat": 38.7635,
+    "lon": -9.0937,
+    "dist": 0,
+    "primary": true
+   }
+  ]
+ }
+}

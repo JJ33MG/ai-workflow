@@ -4,5 +4,6 @@
   { "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q900102" }, "p": { "type": "uri", "value": "http://www.wikidata.org/prop/direct/P31" }, "v": { "type": "uri", "value": "http://www.wikidata.org/entity/Q2977" } },
   { "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q900103" }, "p": { "type": "uri", "value": "http://www.wikidata.org/prop/direct/P31" }, "v": { "type": "uri", "value": "http://www.wikidata.org/entity/Q55488" } },
   { "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q900105" }, "p": { "type": "uri", "value": "http://www.wikidata.org/prop/direct/P31" }, "v": { "type": "uri", "value": "http://www.wikidata.org/entity/Q123705" } },
-  { "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q900106" }, "p": { "type": "uri", "value": "http://www.wikidata.org/prop/direct/P31" }, "v": { "type": "uri", "value": "http://www.wikidata.org/entity/Q4830453" } }
+  { "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q900106" }, "p": { "type": "uri", "value": "http://www.wikidata.org/prop/direct/P31" }, "v": { "type": "uri", "value": "http://www.wikidata.org/entity/Q4830453" } },
+  { "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q900107" }, "p": { "type": "uri", "value": "http://www.wikidata.org/prop/direct/P31" }, "v": { "type": "uri", "value": "http://www.wikidata.org/entity/Q179700" } }
 ] } }

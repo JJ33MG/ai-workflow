@@ -5,16 +5,16 @@ export const USER_AGENT = "top-sights-ranked/0.1 (Apify Actor; Wikimedia APIs; l
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** fetch JSON with a timeout and retries on network errors, 429 and 5xx (honours Retry-After). */
-export async function fetchJson(fetchFn, url, { timeoutMs = 60_000, retries = 3, wait = sleep, headers = {} } = {}) {
+export async function fetchJson(fetchFn, url, { timeoutMs = 30_000, retries = 3, wait = sleep, headers = {}, method, body } = {}) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetchFn(url, { headers: { "User-Agent": USER_AGENT, "Api-User-Agent": USER_AGENT, Accept: "application/json", ...headers }, signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetchFn(url, { method, body, headers: { "User-Agent": USER_AGENT, "Api-User-Agent": USER_AGENT, Accept: "application/json", ...headers }, signal: AbortSignal.timeout(timeoutMs) });
       if (res.ok) return await res.json();
       lastErr = new Error(`${new URL(url).host} answered HTTP ${res.status}`);
       if (res.status !== 429 && res.status < 500) throw Object.assign(lastErr, { fatal: true });
       const ra = Number(res.headers?.get?.("retry-after"));
-      await wait(Number.isFinite(ra) && ra > 0 ? Math.min(ra, 60) * 1000 : 2000 * 2 ** attempt);
+      if (attempt < retries) await wait(Number.isFinite(ra) && ra > 0 ? Math.min(ra, 60) * 1000 : 2000 * 2 ** attempt);
     } catch (err) {
       if (err.fatal) throw err;
       lastErr = err;
@@ -77,15 +77,19 @@ export async function geosearch(fetchFn, lang, { lat, lon }, radiusM, { wait } =
   return data.query?.geosearch ?? [];
 }
 
-/** Details for up to 50 page ids: pageviews (last 60 days), short description, Wikidata id, image, URL, coordinates. */
+/**
+ * Details for up to 50 page ids: pageviews (last 60 days), short description, Wikidata id, image, URL.
+ * No prop=coordinates: geosearch already gives them, and its default limit of 10 per answer cost 5 round trips a batch.
+ */
 export async function pageDetails(fetchFn, lang, pageids, { wait } = {}) {
   return queryPages(fetchFn, lang, {
     pageids: pageids.join("|"),
-    prop: "pageviews|description|pageprops|pageimages|info|coordinates",
+    prop: "pageviews|description|pageprops|pageimages|info",
     pvipdays: "60",
     ppprop: "wikibase_item",
     piprop: "thumbnail|name",
     pithumbsize: "640",
+    pilimit: "50",
     inprop: "url",
   }, { wait });
 }
@@ -96,21 +100,40 @@ export async function introExtracts(fetchFn, lang, pageids, { wait } = {}) {
   return new Map(pages.filter((p) => p.extract).map((p) => [p.pageid, p.extract.trim()]));
 }
 
-/** Wikidata "instance of" (P31) and heritage designation (P1435) for up to 200 items. Map Qid -> { instanceOf, heritage }. */
-export async function wikidataTypes(fetchFn, qids, { wait } = {}) {
+const WDQS = "https://query.wikidata.org/sparql";
+const entity = (uri) => uri.split("/").pop();
+
+async function sparql(fetchFn, query, opts) {
+  return fetchJson(fetchFn, WDQS, {
+    ...opts,
+    method: "POST",
+    body: new URLSearchParams({ query, format: "json" }).toString(),
+    headers: { Accept: "application/sparql-results+json", "Content-Type": "application/x-www-form-urlencoded" },
+  });
+}
+
+/**
+ * Wikidata types for up to 50 items: Map Qid -> { instanceOf, heritage, classes }.
+ * instanceOf = direct P31, heritage = P1435, classes = the `classes` ids each item reaches through P31/P279*.
+ * With `classes` empty (or `hierarchy: false`) only the direct values are asked (the fallback when the hierarchy
+ * query times out).
+ */
+export async function wikidataTypes(fetchFn, qids, { wait, classes = [], hierarchy = classes.length > 0, timeoutMs = 25_000, retries = 1 } = {}) {
   const valid = qids.filter((q) => /^Q\d+$/.test(q));
-  const out = new Map(valid.map((q) => [q, { instanceOf: [], heritage: [] }]));
+  const out = new Map(valid.map((q) => [q, { instanceOf: [], heritage: [], classes: [] }]));
   if (!valid.length) return out;
-  const sparql = `SELECT ?item ?p ?v WHERE { VALUES ?item { ${valid.map((q) => `wd:${q}`).join(" ")} } VALUES ?p { wdt:P31 wdt:P1435 } ?item ?p ?v . }`;
-  const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(sparql)}`;
-  const data = await fetchJson(fetchFn, url, { wait, headers: { Accept: "application/sparql-results+json" } });
+  const items = valid.map((q) => `wd:${q}`).join(" ");
+  const direct = `{ VALUES ?item { ${items} } VALUES ?p { wdt:P31 wdt:P1435 } ?item ?p ?v . }`;
+  // gearing "forward": walk up from each item, never down from the (huge) classes
+  const tree = `{ VALUES ?item { ${items} } ?item wdt:P31/wdt:P279* ?v . hint:Prior hint:gearing "forward" . FILTER(?v IN (${classes.map((q) => `wd:${q}`).join(", ")})) BIND("class" AS ?p) }`;
+  const query = hierarchy ? `SELECT DISTINCT ?item ?p ?v WHERE { ${direct} UNION ${tree} }` : `SELECT ?item ?p ?v WHERE ${direct}`;
+  const data = await sparql(fetchFn, query, { wait, timeoutMs, retries });
   for (const b of data.results?.bindings ?? []) {
-    const q = b.item.value.split("/").pop();
-    const v = b.v.value.split("/").pop();
-    const slot = out.get(q);
+    const slot = out.get(entity(b.item.value));
     if (!slot) continue;
-    if (b.p.value.endsWith("P31")) slot.instanceOf.push(v);
-    else slot.heritage.push(v);
+    const v = entity(b.v.value);
+    const list = b.p.value === "class" ? slot.classes : b.p.value.endsWith("P31") ? slot.instanceOf : slot.heritage;
+    if (!list.includes(v)) list.push(v);
   }
   return out;
 }

@@ -25,6 +25,7 @@ Wikipedia language**.
   "maxResultsPerPlace": 25,
   "language": "en",
   "onlySights": true,
+  "includeUnclassified": false,
   "includeSummary": true,
   "minPageviews60d": 0
 }
@@ -34,7 +35,10 @@ Wikipedia language**.
 - `radiusKm`: 0.1 to 30 km around each place.
 - `maxResultsPerPlace`: the top N per place (1 to 500).
 - `language`: Wikipedia edition for titles, summaries and pageviews (`en`, `fr`, `de`, `es`, `it`, `ja`, `nl`, …).
-- `onlySights`: leave out stations, schools, hospitals, companies, districts and towns (on by default).
+- `onlySights`: leave out stations, schools, hospitals, companies, districts and towns, and history topics such as
+  former states, regimes and events (on by default).
+- `includeUnclassified`: with `onlySights`, also keep articles whose type is not recognised (`category: "other"`). Off
+  by default.
 - `includeSummary`: the first 3 sentences of each article.
 - `minPageviews60d`: skip sights below this many views.
 
@@ -81,10 +85,17 @@ fee per run. Set a "maximum cost per run" and the Actor stops cleanly when it is
 
 - Ranking uses Wikipedia pageviews of the chosen language edition (last 60 days, human traffic). A sight without an
   article in that language is not found; try `en` or the local language.
-- Types come from Wikidata ("instance of"). Unusual types are marked `other` and kept.
+- Types come from Wikidata: "instance of" plus its "subclass of" chain, so a suspension bridge counts as a bridge
+  (`landmark`) and a former kingdom as a state. A specific sight type wins over a non-sight type (a palace that houses a
+  ministry is a sight), and a non-sight type wins over a plain "building" (a station is never a sight). Articles with
+  no recognised type are `other` and are left out unless you set `includeUnclassified`.
+- `category` values: sights `museum`, `religious`, `castle_palace`, `monument`, `entertainment`, `nature_park`,
+  `shopping_market`, `landmark`; unclassified `other`; not sights (only with `onlySights` off) `infrastructure`,
+  `business`, `settlement`, `state_organisation` (states, regimes, periods, events, organisations), `person_event`.
 - In very dense city centres, Wikipedia returns at most 500 articles per search circle; the Actor then splits the
   circle into smaller ones automatically.
-- Requests go to the official Wikimedia APIs one at a time, with an identifying User-Agent, as their policy asks.
+- Requests go to the official Wikimedia APIs with an identifying User-Agent, at most 4 at a time (2 to the Wikidata
+  Query Service), and only the most viewed articles are typed. A typical place takes a few seconds.
 - No login, no personal data: people articles are left out with `onlySights`.
 
 ## Data license
