@@ -2,7 +2,7 @@
 // Every function takes `fetchFn` so tests run on recorded fixtures without network.
 import { selector } from "./categories.js";
 
-export const USER_AGENT = "route-corridor-places/0.1 (Apify Actor; OpenStreetMap data, ODbL)";
+export const USER_AGENT = "route-corridor-places/0.2 (https://apify.com/waypoint-data/route-corridor-places; Apify Actor; OpenStreetMap data, ODbL)";
 
 // Public Overpass instances, tried in this order (OSM wiki "Overpass API" public instances list). A user endpoint goes first.
 export const OVERPASS_ENDPOINTS = [
