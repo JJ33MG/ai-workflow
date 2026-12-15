@@ -18,13 +18,44 @@ Rules that hold for every agent: cap €0.15/day by default (max €0.50, settin
 spends or posts; a paid test is a proposal with an exact budget that Jarne approves and turns on himself; proposals go
 through `requestApproval` (at most 2 a week); hard rules come from code and the retro can never loosen them.
 
+## Onboarded
+
+| Agent | Since | Jobs (Prague) | Dashboard |
+|---|---|---|---|
+| `roamgem-growth` (RoamGem growth strategist) | 15 Dec | `growth_daily` 05:23, `growth_propose` Mon+Thu 06:13, `growth_retro` Sun 06:33 | RoamGem, block "Groeistrategie" |
+| `yt-whatif` (What If-coach, business `whatif`) | 15 Dec | `coach_daily` 04:03, `coach_propose` Tue+Fri 04:08, `coach_retro` Sun 04:13 | Cijfers per video, "Leren per kanaal" |
+| `yt-sticks` (The Sticks-coach, business `cartoon-content`) | 15 Dec | `coach_daily` 04:28, `coach_propose` Tue+Fri 04:33, `coach_retro` Sun 04:48 | Cijfers per video, "Leren per kanaal" |
+| `yt-roamgem` (RoamGem YouTube-coach, business `roadgem`) | 15 Dec | `coach_daily` 04:53, `coach_propose` Tue+Fri 04:58, `coach_retro` Sun 05:03 | Cijfers per video, "Leren per kanaal" |
+| `crash-explainer` (its own agent, handlers `learn_*`) | 15 Dec | `learn_daily` 03:03, `learn_propose` Tue+Fri 03:08, `learn_retro` Sun 03:13 | Crash Explainer, "Leert elke nacht" |
+
+What the later agents added to the shared machinery:
+
+- Paper studies (`src/lib/paperStudy.ts`): split our own rows (videos, e-mails) in two by one feature, a winner only with
+  enough rows per side and a clear gap; kept as a versioned doc `study` (shown in every block that has one, with segment
+  tables) and turned into lesson signals in the Sunday retro, only when there is new data that week (2+ new videos, 20+
+  new e-mails), so a lesson is kept only after it held in two separate weeks.
+- `ownCostsOnly` on a `LoopAgent`: the daily cap counts only the loop's own calls (`<id>_…`), for an agent that also
+  spends on its normal work under the same id (Crash Explainer's drafting).
+- `learningOnly` on an `AgentDefinition` (the YouTube coaches): the derived business status (`lib/liveStatus.ts`) ignores
+  it, so a channel does not show as running because its coach learned, nor as paused because its coach is off.
+  (`roamgem-growth` does not set it yet; RoamGem's status comes from its launch line first, so it makes no difference now.)
+- `renderLearningGroup(prefix, target)` in `src/dashboard/js/learning.js`: one block per learning agent whose id starts
+  with the prefix, from the API list, so a new channel coach (e.g. Black Box) shows up without dashboard edits.
+
+Notes per agent: the YouTube coaches read only `youtube.stats` (KPIs: views last day, views per new video, % watched,
+watch time, Shorts-feed share, subscribers, uploads per week) and the video library (ready videos as the next choices);
+they never upload or post. Crash Explainer reads `CrashEmail`, `CrashSendEvent` and `CrashOrder` (orders matched by the
+firm's e-mail domain); its hard rules block any test on volume, warm-up, new countries or deceptive subjects; it never
+sends, drafts or changes settings. Not yet: The Black Box Files (one more `COACH_CHANNELS` entry once wanted), Clipping
+(step 2), and a positive-reply KPI for Crash Explainer (replies are not labelled while `aiReplies` is off).
+
 Already learning on their own machinery (not moved, they work): the learning trader (`learner*`, copy-trade, paper
 only), the idea lab (`scout`), the Datawinkel agent (`datawinkel`). Skipped: stopped or parked businesses (Etsy POD and
 digital, eBay, dropshipping, Kleurboeken).
 
 ## Order and per agent
 
-### 1. YouTube channels: What If, The Sticks, RoamGem YouTube (agent `marketing`, businesses `whatif`, `cartoon-content`, `routify`/`roadgem`)
+### 1. YouTube channels: What If, The Sticks, RoamGem YouTube (onboarded 15 Dec as `yt-whatif`, `yt-sticks`, `yt-roamgem`)
 
 - KPIs: views on day 1 per Short, % watched (`avgPercent`), Shorts-feed share, subscribers gained per week, uploads per
   week; for long videos (Black Box) average view duration and minutes watched.
@@ -36,7 +67,7 @@ digital, eBay, dropshipping, Kleurboeken).
   time; all organic, posts still go through `videoCheck` and the autonomy toggle.
 - Why first: the most data per day (every video is a data point within 24 h) and the autonomy rules already cover posting.
 
-### 2. Clipping (agent `clipping`, business `clipping`)
+### 2. Clipping (agent `clipping`, business `clipping`; not yet onboarded)
 
 - KPIs: verified views per clip, clips that reach a campaign's payout threshold, € earned per clip, campaign approval rate.
 - Data: clip uploads and their YouTube/Instagram views (`youtube.stats`, `social.stats`), Content Rewards submissions.
@@ -45,7 +76,7 @@ digital, eBay, dropshipping, Kleurboeken).
 - Experiments: moment selection (reaction vs punchline), caption style, length, posting moment within the 3 daily slots;
   never the same clip twice and always within the campaign's rules.
 
-### 3. Crash Explainer (agent `crash-explainer`)
+### 3. Crash Explainer (agent `crash-explainer`; onboarded 15 Dec)
 
 - KPIs: reply rate, positive reply rate, bounce and complaint rate (must stay low), orders per 100 e-mails, € per order.
 - Data: `CrashEmail`, send events per mailbox, `CrashOrder`.

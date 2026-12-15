@@ -285,7 +285,7 @@ export async function buildDashboard(now = new Date()) {
   );
   const live = deriveLive(
     await loadLiveInputs(now, {
-      agents: agents.map((a) => ({ id: a.id, name: a.name, businessId: a.businessId, enabled: a.enabled, health: a.health, lastRunAt: a.lastRunAt, reason: a.reason })),
+      agents: agents.map((a) => ({ id: a.id, name: a.name, businessId: a.businessId, enabled: a.enabled, health: a.health, lastRunAt: a.lastRunAt, reason: a.reason, learningOnly: registry.get(a.id)?.learningOnly })),
       products: Object.fromEntries(businesses.map((b) => [b.id, b.products.byStatus])),
     }),
   );

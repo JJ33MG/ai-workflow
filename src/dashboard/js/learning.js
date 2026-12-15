@@ -108,6 +108,42 @@ function strategy(agentId, s) {
   );
 }
 
+const VERDICT_NL = { a: "wint", b: "wint", unclear: "onduidelijk" };
+
+/** The paper study on the agent's own numbers (lib/paperStudy.ts): each question with both sides, then segment tables. */
+function study(s) {
+  if (!s?.body) return null;
+  const b = s.body;
+  const side = (f, k) => `${f[k]} (${num(f[k === "a" ? "valueA" : "valueB"])}, n=${f[k === "a" ? "nA" : "nB"]})`;
+  return h("div", { class: "panel" },
+    h("h3", {}, `Papierstudie op eigen cijfers (versie ${s.version}, ${ago(s.at)})`),
+    h("p", { class: "muted flush" }, `${b.sample} · gemeten: ${b.metric}. Een winnaar telt pas met genoeg data aan beide kanten; een les wordt pas behouden als hij in twee weken standhoudt.`),
+    b.findings?.length ? table(["Vraag", "A", "B", "Uitslag"], b.findings.map((f) => h("tr", {},
+      h("td", {}, f.question),
+      h("td", { class: f.verdict === "a" ? "good" : "" }, side(f, "a")),
+      h("td", { class: f.verdict === "b" ? "good" : "" }, side(f, "b")),
+      h("td", { class: f.verdict === "unclear" ? "muted" : "" }, f.verdict === "unclear" ? `${VERDICT_NL.unclear}: ${f.why}` : `${f.verdict === "a" ? f.a : f.b} ${VERDICT_NL[f.verdict]}${f.liftPct != null ? ` (${f.liftPct > 0 ? "+" : ""}${f.liftPct}%)` : ""}`),
+    ))) : null,
+    ...(b.groups ?? []).filter((g) => g.rows?.length).map((g) => [h("h4", {}, g.title), table(g.columns, g.rows.map((r) => h("tr", {}, r.map((c) => h("td", {}, c)))))]).flat(),
+  );
+}
+
+/** Renders the learning blocks of every agent whose id starts with `prefix` (e.g. one per YouTube channel), from the API list. */
+export async function renderLearningGroup(prefix, target) {
+  const root = typeof target === "string" ? document.getElementById(target) : target;
+  if (!root) return;
+  try {
+    const { agents } = await api("/api/learning");
+    const mine = agents.filter((a) => a.id.startsWith(prefix));
+    if (!mine.length) { fill(root, empty("Nog geen lerende agents hier.")); return; }
+    const boxes = mine.map((a) => h("div", { class: "stack", "data-agent": a.id }, h("p", { class: "muted" }, `${a.name} laden…`)));
+    fill(root, ...boxes);
+    await Promise.all(mine.map((a, i) => renderLearning(a.id, boxes[i])));
+  } catch (err) {
+    if (err.message !== "unauthorized") fill(root, empty(`Leerblokken laden mislukt: ${err.message}`));
+  }
+}
+
 /** Renders the learning block of one agent into a container (element or id). */
 export async function renderLearning(agentId, target) {
   const root = typeof target === "string" ? document.getElementById(target) : target;
@@ -124,6 +160,7 @@ export async function renderLearning(agentId, target) {
           [1, 2].map((n) => h("button", { class: `btn btn-sm ${v.settings.proposalsPerWeek === n ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, `/api/learning/${encodeURIComponent(agentId)}/settings`, { proposalsPerWeek: n }) }, `${n} voorstel/week`)))),
       strategy(agentId, v.strategy),
       h("div", { class: "panel" }, h("h3", {}, "Scorebord"), scoreboard(v)),
+      study(v.study),
       h("div", { class: "stack" }, h("h3", {}, "Tests"), ...tests(agentId, v)),
       h("div", { class: "panel" }, h("h3", {}, "Lessen"), ...lessons(v).flat()),
       h("div", { class: "panel" }, h("h3", {}, `Bewijs (laatste ${v.evidence.latest.length} van ${v.evidence.count})`), evidence(v)),

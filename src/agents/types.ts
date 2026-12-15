@@ -23,4 +23,10 @@ export interface AgentDefinition {
   chatTasks: string[];
   /** Tries per task type when it differs from the default (e.g. 1 for work that costs money each try). */
   maxAttempts?: Record<string, number>;
+  /**
+   * Only learns and proposes (Every agent learns, 15 Dec: e.g. a YouTube coach): its runs are not the business's work, so
+   * the derived status (lib/liveStatus.ts) ignores it; the business is not "running" because it learned, nor "paused"
+   * because its coach is off.
+   */
+  learningOnly?: boolean;
 }

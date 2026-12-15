@@ -16,10 +16,11 @@ import { swingAgent } from "./swing.js";
 import { crashExplainerAgent } from "./crashExplainer.js";
 import { datawinkelAgent } from "./datawinkel.js";
 import { roamgemGrowthAgent } from "./roamgemGrowth.js";
+import { youtubeCoachAgents } from "./youtubeCoach.js";
 import type { AgentDefinition } from "./types.js";
 
 export const agents = new Map<string, AgentDefinition>(
-  [ceoAgent, etsyPodAgent, etsyDigitalAgent, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, swingAgent, investAgent, clippingAgent, crashExplainerAgent, datawinkelAgent, roamgemGrowthAgent, debugAgent].map((a) => [a.id, a]),
+  [ceoAgent, etsyPodAgent, etsyDigitalAgent, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, swingAgent, investAgent, clippingAgent, crashExplainerAgent, datawinkelAgent, roamgemGrowthAgent, ...youtubeCoachAgents, debugAgent].map((a) => [a.id, a]),
 );
 
 /**

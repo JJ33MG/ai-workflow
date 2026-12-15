@@ -8,6 +8,7 @@ import { fetchCaseFiles, purgeDueCases } from "../lib/crashFiles.js";
 import { processInboxes } from "../lib/crashIntake.js";
 import { sendTick } from "../lib/crashSending.js";
 import { toDigest, urgent } from "../lib/notify.js";
+import { runCrashLearnDaily, runCrashLearnPropose, runCrashLearnRetro } from "./crashLearning.js";
 import type { AgentDefinition } from "./types.js";
 
 registerApprovalExecutor(REVIEW_KIND, approveReviewed);
@@ -69,6 +70,10 @@ export const crashExplainerAgent: AgentDefinition = {
       if (r.purged) await log.info(`Dossierbestanden van ${r.purged} zaak/zaken gewist (30 dagen na levering)`, r);
       return r;
     },
+    // Every agent learns (Jarne, 15 Dec): the shared learning loop (agents/crashLearning.ts). Proposes only.
+    learn_daily: (_p, ctx) => runCrashLearnDaily({ log: ctx.log, taskId: ctx.taskId }),
+    learn_propose: (_p, ctx) => runCrashLearnPropose({ log: ctx.log, taskId: ctx.taskId }),
+    learn_retro: (_p, ctx) => runCrashLearnRetro({ log: ctx.log, taskId: ctx.taskId }),
   },
   taskInfo: {
     gather_leads: "Zoekt letselschadekantoren in de VS (OpenStreetMap + hun eigen site, alleen info@/intake@, robots.txt gerespecteerd).",
@@ -78,7 +83,10 @@ export const crashExplainerAgent: AgentDefinition = {
     process_inbox: "Leest bounces, antwoorden en klachten via IMAP (alleen als de variabelen bestaan) en zet ze in de cijfers; AI-antwoorden blijven uit.",
     fetch_order_files: "Haalt het bestand achter de deellink van een zaak op en bewaart het versleuteld (AES-256-GCM); weigert zonder CRASH_FILES_KEY.",
     purge_files: "Wist elke nacht de dossierbestanden en werkmap van zaken die 30 dagen geleden geleverd of geannuleerd zijn (gelogd).",
+    learn_daily: "Elke nacht om 03:03: KPI's uit de eigen mails (antwoorden, bounces, afmeldingen, klachten, bestellingen), tests bijwerken, één onderzoeksvraag met bronnen, papierstudie per onderwerp, staat en soort kantoor.",
+    learn_propose: "Dinsdag en vrijdag om 03:08: hoogstens één testvoorstel (criticus eerst), max 2 per week, naar jou ter goedkeuring. Verstuurt niets en verandert geen instellingen.",
+    learn_retro: "Elke zondag om 03:13: lessen uit de papierstudie en gemeten tests, richtlijnen bijwerken, één regel in het overzicht.",
   },
   chatTasks: [],
-  maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2, send_tick: 1, process_inbox: 1, gather_sites: 1 },
+  maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2, send_tick: 1, process_inbox: 1, gather_sites: 1, learn_daily: 1, learn_propose: 1, learn_retro: 2 },
 };

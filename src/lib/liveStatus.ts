@@ -46,7 +46,7 @@ export const STATE_META: Record<LiveState, { label: string; tone: Tone; closed?:
   planned: { label: "Gepland", tone: "planned" },
 };
 
-export interface LiveAgent { id: string; businessId: string | null; enabled: boolean; health: string; lastRunAt: Date | string | null; reason?: string; name?: string }
+export interface LiveAgent { id: string; businessId: string | null; enabled: boolean; health: string; lastRunAt: Date | string | null; reason?: string; name?: string; /** AgentDefinition.learningOnly: not part of the business's work. */ learningOnly?: boolean }
 export interface LiveGame { name: string; status: string; crazygamesId: string | null; added: string; note: string | null }
 export interface LiveInputs {
   now: Date;
@@ -127,7 +127,7 @@ export function deriveLive(i: LiveInputs): Record<string, LiveStatus> {
   const out: Record<string, LiveStatus> = {};
   for (const b of i.businesses) {
     const vk = videoKey(b.id);
-    const team = i.agents.filter((a) => a.businessId === b.id);
+    const team = i.agents.filter((a) => a.businessId === b.id && !a.learningOnly);
     const platforms = Object.keys(i.autonomy[vk] ?? {});
     const pausedPlatforms = Object.entries(i.pauses)
       .filter(([k]) => k.startsWith(`${vk}:`))
@@ -277,7 +277,7 @@ export async function loadLiveInputs(now = new Date(), o: { agents?: LiveAgent[]
   const agents =
     o.agents ??
     (await db.agent.findMany()).filter((r) => registry.has(r.id)).map((r) => ({
-      id: r.id, name: r.name, businessId: businessOf(r.id), enabled: r.enabled, health: r.enabled ? "ok" : "paused", lastRunAt: r.lastRunAt,
+      id: r.id, name: r.name, businessId: businessOf(r.id), enabled: r.enabled, health: r.enabled ? "ok" : "paused", lastRunAt: r.lastRunAt, learningOnly: registry.get(r.id)?.learningOnly,
     }));
   const sales = (await db.sale.findMany({ where: { occurredAt: { gte: new Date(now.getTime() - 30 * DAY), lte: now } }, select: { agentId: true, occurredAt: true } }))
     .map((s) => ({ businessId: businessOf(s.agentId) ?? "", at: s.occurredAt }))

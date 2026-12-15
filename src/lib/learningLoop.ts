@@ -35,6 +35,11 @@ export interface LoopAgent {
   lenses: string[];
   /** The agent's own hard rules (the loop adds its own, LOOP_HARD_LESSONS). */
   hardLessons: SeedLesson[];
+  /**
+   * For an agent that also spends on its normal work under the same id (e.g. crash-explainer drafting e-mails): the daily
+   * cap counts only the loop's own calls (purpose "<id>_…"), so drafting never blocks learning and learning never hides it.
+   */
+  ownCostsOnly?: boolean;
 }
 
 /** Every learning agent gets these: learning proposes, Jarne approves. */
@@ -74,7 +79,8 @@ export async function saveLoopSettings(agentId: string, patch: Record<string, un
 
 /** The agent's Claude spend today (EUR cents, fractional). */
 export async function spentToday(agentId: string, now = new Date()): Promise<number> {
-  const rows = await db.cost.findMany({ where: { agentId, occurredAt: { gte: startOfDay(now, config.timezone) }, category: "claude_api" }, select: { amountCents: true, currency: true } });
+  const own = registry.get(agentId)?.ownCostsOnly ? { note: { startsWith: `${agentId}_` } } : {};
+  const rows = await db.cost.findMany({ where: { agentId, occurredAt: { gte: startOfDay(now, config.timezone) }, category: "claude_api", ...own }, select: { amountCents: true, currency: true } });
   return rows.reduce((s, r) => s + r.amountCents * (r.currency.toUpperCase() === "USD" ? config.budget.usdToEur : 1), 0);
 }
 
@@ -519,13 +525,15 @@ export async function runLoopRetro(agent: LoopAgent, o: { now?: Date; deps?: Loo
 
 export async function loopView(agent: LoopAgent, now = new Date()) {
   await seedLoopLessons(agent);
-  const [settings, spent, board, exps, lessons, evidence, evidenceCount, guidance, guidanceHistory] = await Promise.all([
+  const [settings, spent, board, exps, lessons, evidence, evidenceCount, guidance, guidanceHistory, study] = await Promise.all([
     loadLoopSettings(agent.id), spentToday(agent.id, now), scoreboardOf(agent, now),
     db.learnExperiment.findMany({ where: { agentId: agent.id }, orderBy: { proposedAt: "desc" }, take: 30 }),
     db.learnLesson.findMany({ where: { agentId: agent.id }, orderBy: [{ kind: "asc" }, { support: "desc" }] }),
     db.learnEvidence.findMany({ where: { agentId: agent.id }, orderBy: { createdAt: "desc" }, take: 15 }),
     db.learnEvidence.count({ where: { agentId: agent.id } }),
     currentDoc<{ generator?: string; critic?: string }>(agent.id, "guidance"), docHistory(agent.id, "guidance"),
+    // A paper study on the agent's own numbers (lib/paperStudy.ts), when it keeps one.
+    currentDoc(agent.id, "study"),
   ]);
   return {
     agent: { id: agent.id, name: agent.name, businessId: agent.businessId },
@@ -540,5 +548,6 @@ export async function loopView(agent: LoopAgent, now = new Date()) {
     lessons: { kept: lessons.filter((l) => l.status === "kept"), candidate: lessons.filter((l) => l.status === "candidate"), dropped: lessons.filter((l) => l.status === "dropped") },
     evidence: { count: evidenceCount, latest: evidence },
     guidance: guidance ? { version: guidance.version, at: guidance.at, reason: guidance.reason, notes: guidance.body, history: guidanceHistory } : null,
+    study: study ? { version: study.version, at: study.at, body: study.body } : null,
   };
 }
