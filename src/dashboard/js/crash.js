@@ -1,6 +1,6 @@
 // The Crash Explainer page (Jarne, 15 Dec): demos, the offer page, leads, the e-mails to review, orders and Jarne's to-do.
 // Phase 1 sends nothing; the page says why sending is off.
-import { act, api, empty, fill, h, kpi, stamp } from "./core.js";
+import { act, api, empty, fill, h, kpi, stamp, state, toast } from "./core.js";
 
 const ORDER = { new: "🆕 Nieuw", accepted: "✅ Aanvaard", delivered: "📦 Geleverd", cancelled: "✖ Geannuleerd" };
 const DRAFT = { draft: "Concept", in_review: "⏳ Wacht op jou", approved: "✅ Goedgekeurd (niet verstuurd)", rejected: "❌ Afgewezen" };
@@ -30,11 +30,63 @@ function draftCard(d) {
     d.issues.length ? h("p", { class: "muted" }, `Let op: ${d.issues.join("; ")}`) : null);
 }
 
-function orderRow(o) {
+const FILES = { none: "niet gedownload (staat in de link van het kantoor)", encrypted: "🔒 versleuteld bewaard", purged: "🗑 gewist" };
+const yes = (b) => (b ? "✅" : "❌");
+
+// Downloads go through fetch with the admin token (a plain link would not carry it); every read is logged on the server.
+async function downloadFile(orderId, name) {
+  try {
+    const res = await fetch(`/api/crash-explainer/orders/${encodeURIComponent(orderId)}/files/${encodeURIComponent(name)}`, { headers: { authorization: `Bearer ${state.token}` } });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = h("a", { href: url, download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  } catch (err) { toast(`Mislukt: ${err.message}`); }
+}
+
+async function uploadFile(orderId, input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const res = await fetch(`/api/crash-explainer/orders/${encodeURIComponent(orderId)}/files`, {
+      method: "POST", body: file,
+      headers: { authorization: `Bearer ${state.token}`, "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(file.name) },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+    toast(body.message ?? "Bewaard");
+    await state.onReload();
+  } catch (err) { toast(`Mislukt: ${err.message}`); }
+  input.value = "";
+}
+
+function filesBlock(o, keyOk) {
+  const f = o.files ?? { status: o.filesStatus, names: [] };
+  const id = encodeURIComponent(o.id);
+  const when = f.status === "purged" ? ` op ${stamp(f.purgedAt)}` : f.status === "encrypted" ? ` sinds ${stamp(f.storedAt)}` : "";
+  const upload = h("input", { type: "file", hidden: true, onchange: (e) => uploadFile(o.id, e.currentTarget) });
+  return h("div", {},
+    h("p", { class: "flush" }, h("strong", {}, "Dossierbestanden: "), `${FILES[f.status] ?? f.status}${when}`,
+      f.purgeDueAt ? ` · automatisch gewist op ${stamp(f.purgeDueAt)}` : ""),
+    f.names?.length ? h("div", { class: "actions" }, ...f.names.map((n) => h("button", { class: "btn btn-sm", onclick: () => downloadFile(o.id, n) }, `⬇ ${n}`))) : null,
+    f.status === "purged" ? null : h("div", { class: "actions" },
+      keyOk ? h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${id}/fetch-files`, null) }, "🔒 Uit de link downloaden (versleuteld)") : null,
+      keyOk ? h("button", { class: "btn btn-sm", onclick: () => upload.click() }, "⬆ Bestand opladen (versleuteld)") : null,
+      upload,
+      h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${id}/purge`, null, "Alle bestanden, de werkmap en de feiten van deze bestelling nu wissen? Dit kan niet ongedaan.") }, "🗑 Bestanden nu wissen")),
+    keyOk ? null : h("p", { class: "muted flush" }, "Downloaden en opladen staan uit: CRASH_FILES_KEY ontbreekt (zie boven)."));
+}
+
+function orderRow(o, keyOk) {
   return h("div", { class: "panel" },
     h("p", { class: "flush" }, h("strong", {}, o.firmName), ` · ${o.email} · ${ORDER[o.status] ?? o.status} · ${stamp(o.createdAt)}`),
     h("pre", { class: "game-submit" }, o.caseSummary),
-    h("p", {}, "Bestanden: ", h("a", { href: o.filesLink, target: "_blank", rel: "noopener noreferrer" }, o.filesLink)),
+    o.filesLink ? h("p", {}, "Link van het kantoor: ", h("a", { href: o.filesLink, target: "_blank", rel: "noopener noreferrer" }, o.filesLink)) : null,
+    h("p", { class: "muted flush" },
+      `Bevestigd: ${yes(o.confirmAuthorised)} mag delen · ${yes(o.confirmMinimised)} medisch + onnodige gegevens verwijderd · ${yes(o.confirmTerms)} voorwaarden`,
+      ` · versie ${o.termsVersion ?? "— (oud formulier)"}${o.termsAcceptedAt ? ` op ${stamp(o.termsAcceptedAt)}` : ""}`),
+    filesBlock(o, keyOk),
     h("div", { class: "actions" }, ...["accepted", "delivered", "cancelled"].filter((s) => s !== o.status).map((s) =>
       h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${encodeURIComponent(o.id)}`, { status: s }) }, ORDER[s]))));
 }
@@ -74,7 +126,13 @@ export async function renderCrash() {
         h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/leads", { max: 25 }) }, "🔎 25 leads zoeken"),
         h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/drafts", null, "10 concepten laten schrijven (goedkoop model, een paar cent)?") }, "✍️ 10 concepten schrijven"))),
     ...(v.drafts.length ? v.drafts.map(draftCard) : [empty("Nog geen conceptmails.")]),
-    h("div", { class: "panel" }, h("h2", { class: "flush" }, "Bestellingen")),
-    ...(v.orders.length ? v.orders.map(orderRow) : [empty("Nog geen bestellingen.")]),
+    h("div", { class: "panel" },
+      h("h2", { class: "flush" }, "Bestellingen en dossierbestanden"),
+      h("p", { class: "muted" }, "Bestanden blijven in de link van het kantoor. Alleen als het moet, kopieert de Brain ze versleuteld (AES-256-GCM) naar een map per bestelling; elke toegang wordt gelogd, nooit naar een AI-model, en 30 dagen na levering automatisch gewist. De video bevat nooit namen van cliënten."),
+      v.filesKey?.ok ? h("p", { class: "flush" }, "🔑 Sleutel CRASH_FILES_KEY: in orde.") : h("p", { class: "flush" }, h("strong", {}, "⚠️ "), v.filesKey?.reason ?? "CRASH_FILES_KEY ontbreekt."),
+      h("div", { class: "actions" },
+        ...["terms", "confidentiality", "privacy"].map((d) => h("a", { class: "btn btn-sm", href: `/crash-explainer/${d}`, target: "_blank", rel: "noopener" }, `📄 ${d}`))),
+      h("p", { class: "muted flush" }, `Versie van de documenten: ${v.termsVersion} (concept, eerst laten nakijken door een jurist).`)),
+    ...(v.orders.length ? v.orders.map((o) => orderRow(o, v.filesKey?.ok)) : [empty("Nog geen bestellingen.")]),
     h("div", { class: "panel" }, h("h2", { class: "flush" }, "Instellingen"), settingsForm(s)));
 }

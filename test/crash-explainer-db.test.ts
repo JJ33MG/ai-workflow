@@ -120,9 +120,13 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     const notify = async (t: string) => { told.push(t); };
     const bad = await ce.createOrder({ firmName: "X" }, notify);
     expect(bad.ok).toBe(false);
-    const ok = await ce.createOrder({ firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Rear-end at a red light on Elm St; client stopped, pickup hit at about 25 mph.", filesLink: "https://www.dropbox.com/s/abc", consent: "on" }, notify);
+    const ok = await ce.createOrder({ firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Rear-end at a red light on Elm St; client stopped, pickup hit at about 25 mph.", filesLink: "https://www.dropbox.com/s/abc", confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" }, notify);
     expect(ok.ok).toBe(true);
     expect(told).toHaveLength(1);
+    const saved = await db.crashOrder.findFirstOrThrow();
+    expect(saved).toMatchObject({ confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: ce.TERMS_VERSION, filesStatus: "none" });
+    expect(saved.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(told[0]).not.toContain("Rear-end");                     // the case facts never go to Telegram
     const v = await ce.crashView();
     expect(v.orders).toHaveLength(1);
     expect(v.leads.total).toBe(0);

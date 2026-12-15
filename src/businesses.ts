@@ -291,6 +291,8 @@ export const BUSINESSES: BusinessDefinition[] = [
     launching: "fase 1 (15 dec): demo's, aanbodpagina, leads en conceptmails; er wordt niets verstuurd tot Jarne een verzenddomein heeft",
     plan: "Fase 1: 2 demo's, aanbodpagina met bestelformulier, leads uit openbare bronnen (alleen info@/intake@), eerste 10 conceptmails ter controle bij Jarne. Daarna: apart verzenddomein, 2-3 weken opwarmen, max. 20 mails per dag; antwoorden eerst door Jarne gelezen, later door een AI-stap met zijn akkoord.",
     links: [{ label: "Aanbodpagina", url: "https://ai-workflow-production-4c95.up.railway.app/crash-explainer" }],
+    // The 30-day deletion of case files is a promise to the firms: it keeps running if the business is stopped or parked.
+    keepRunning: ["crash-explainer:purge_files"],
   },
   {
     id: "roadgem",

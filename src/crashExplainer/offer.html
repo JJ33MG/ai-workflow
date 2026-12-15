@@ -114,7 +114,7 @@
   <div class="wrap">
     <h2>How it works</h2>
     <div class="grid3">
-      <div class="card"><div class="step-n">1</div><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to the file (police report, crash diagram, photos, statements).</p></div>
+      <div class="card"><div class="step-n">1</div><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to only what the animation needs (police report, crash diagram, photos), with medical records and client identifiers left out.</p></div>
       <div class="card"><div class="step-n">2</div><h3>Confirm the scope</h3><p>Within one business day we reply by e-mail with the facts we will show and anything that is unclear. You confirm before we start.</p></div>
       <div class="card"><div class="step-n">3</div><h3>Review and receive</h3><p>Within 72 hours you get a draft to check. One round of fact corrections is included; then the final MP4.</p></div>
     </div>
@@ -133,9 +133,18 @@
       <ul>
         <li>The police crash report and its diagram, if there is one</li>
         <li>Photos of the scene and the vehicles</li>
-        <li>Your client's account, and witness statements if you have them</li>
+        <li>Your client's account of the crash, and witness statements if you have them (names redacted)</li>
         <li>The speeds, positions and signal states you want shown (we never guess them)</li>
       </ul>
+    </div>
+    <div class="card">
+      <h3>Please do not send</h3>
+      <ul>
+        <li>Medical records, bills or anything about injuries or treatment</li>
+        <li>Your client's name, date of birth, Social Security, driver's license or plate numbers, insurance policy numbers (redact them; "Vehicle 1" and "Driver A" are enough)</li>
+        <li>Anything else the animation does not need</li>
+      </ul>
+      <p style="margin-top:10px">We are not set up to receive health information and will ask you to take it back if it arrives.</p>
     </div>
     <p><a class="btn" href="{{PAY}}">Order now</a></p>
   </div>
@@ -148,7 +157,7 @@
       <p><strong>Illustrative, not an expert reconstruction.</strong> Every video is labelled "Illustrative animation - not to scale". It shows the facts you supply, as you supply them. We do not calculate speeds or decide who is at fault, and we do not testify. If you plan to use an animation in court, courts generally treat it as a demonstrative aid that must fairly and accurately reflect testimony or expert opinion already in evidence; your own expert or witness lays that foundation. Please check with your expert before relying on it at trial.</p>
     </div>
     <div class="grid3" style="margin-top:18px">
-      <div class="card"><h3>Confidential</h3><p>Your files are used only to make your animation, are never shared or published, and are deleted 30 days after delivery, or sooner if you ask. We never use a client's video as a demo without written permission.</p></div>
+      <div class="card"><h3>Confidential</h3><p>Your files stay in your own share link. If we must copy them to work on them, they are stored encrypted, seen only by the person making your animation, never sent to an AI model or used for training, and deleted 30 days after delivery, or sooner if you ask. The finished video shows no client names. We never use a client's video as a demo without written permission. See our <a href="/crash-explainer/confidentiality">Confidentiality &amp; Data Processing Terms</a>.</p></div>
       <div class="card"><h3>Your facts, checked by you</h3><p>You approve the list of facts before we start and the draft before it is final. You remain responsible for the facts and for how you use the video.</p></div>
       <div class="card"><h3>Plain English</h3><p>We work in English, by e-mail, for firms in the United States, Canada, the United Kingdom, Ireland and Australia.</p></div>
     </div>
@@ -172,12 +181,18 @@
     <form class="order" method="post" action="/crash-explainer/order">
       <label>Firm name <input type="text" name="firmName" required maxlength="200" autocomplete="organization"></label>
       <label>E-mail for this case <input type="email" name="email" required maxlength="200" autocomplete="email"></label>
-      <label>What happened? <span class="hint">Vehicles, directions, signals, speeds, time of day, road conditions. No need to include your client's name.</span>
+      <label>What happened? <span class="hint">Vehicles, directions, signals, speeds, time of day, road conditions. Please do not include names or anything about injuries; "Vehicle 1" and "Driver A" are enough.</span>
         <textarea name="caseSummary" required minlength="30" maxlength="5000"></textarea></label>
-      <label>Secure link to the case files <span class="hint">A Dropbox, Google Drive, OneDrive or ShareFile link (https). Please do not e-mail attachments.</span>
+      <label>Secure link to the materials <span class="hint">A Dropbox, Google Drive, OneDrive or ShareFile link (https), shared with view access only. Only what the animation needs: police report, diagram, photos. No medical records; please redact client names and ID numbers. Please do not e-mail attachments.</span>
         <input type="url" name="filesLink" required maxlength="500" placeholder="https://"></label>
       <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-      <label class="check"><input type="checkbox" name="consent" required> I am authorised to share these files for this purpose, and I understand the result is an illustrative animation of the facts I supply, not an expert reconstruction.</label>
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:12px">
+        <legend style="font-weight:700;margin-bottom:6px">Please confirm each of these</legend>
+        <label class="check"><input type="checkbox" name="confirmAuthorised" required> My firm is authorised to share these materials with Crash Explainer for the sole purpose of making this animation, including the client's informed consent where our rules or the law require it.</label>
+        <label class="check"><input type="checkbox" name="confirmMinimised" required> We have removed medical records and personal data the animation does not need (client names, dates of birth, ID, license and policy numbers).</label>
+        <label class="check"><input type="checkbox" name="confirmTerms" required> I accept the <a href="/crash-explainer/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/crash-explainer/confidentiality" target="_blank" rel="noopener">Confidentiality &amp; Data Processing Terms</a>, and I understand the result is an illustrative animation of the facts we supply, not an expert reconstruction.</label>
+      </fieldset>
+      <p class="hint" style="margin:0">How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
       <button class="btn" type="submit">Send order request</button>
     </form>
   </div>
@@ -187,6 +202,7 @@
 <footer>
   <div class="wrap">
     <p><strong>Crash Explainer</strong> · {{ADDRESS}}</p>
+    <p><a href="/crash-explainer/terms" style="color:#dfe6f2">Terms of Service</a> · <a href="/crash-explainer/confidentiality" style="color:#dfe6f2">Confidentiality &amp; Data Processing</a> · <a href="/crash-explainer/privacy" style="color:#dfe6f2">Privacy Notice</a></p>
     <p>Crash Explainer is a visual production service, not a law firm or an accident reconstruction firm. We do not give legal advice. Animations are illustrative depictions of facts supplied by the client and are provided "as is"; the client is responsible for the accuracy of the facts and for any use of the animation.</p>
   </div>
 </footer>

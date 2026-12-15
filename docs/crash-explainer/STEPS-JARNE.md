@@ -84,6 +84,73 @@ Kost: alleen Stripe's normale kost per betaling (https://stripe.com/pricing).
 Pas als het domein opgewarmd is en jij de mails goed vindt, bouw ik de verzendstap en zet jij verzenden aan. Dat vraagt
 ook `DRY_RUN` uit. Tot dan blijft alles uit, ook als iemand per ongeluk op een knop drukt.
 
+## Stap 7. Bescherming van de dossierbestanden (vóór de eerste bestelling)
+
+Je vroeg: "dat dat beschermd is en dat we dat mogen krijgen". Het volledige antwoord met bronnen staat in
+`docs/crash-explainer/DATA-PROTECTION.md`. Kort: een Amerikaans kantoor **mag** ons de stukken geven, als wij een
+schriftelijke vertrouwelijkheidsbelofte en redelijke beveiliging bieden (dat staat nu in onze documenten) en het
+kantoor zelf toestemming van de cliënt vraagt waar zijn staat dat eist (dat bevestigt het kantoor in het formulier).
+Wij zijn in de EU, dus de GDPR geldt voor ons als "verwerker" van het kantoor. HIPAA geldt normaal niet; we vragen
+toch om **geen medische dossiers** te sturen.
+
+Wat al gebouwd is: drie aparte vinkjes in het formulier (mag delen / medisch en onnodige gegevens verwijderd /
+voorwaarden aanvaard, met versie en tijdstip), bestanden alleen versleuteld bewaard (AES-256-GCM), nooit naar een
+AI-model, elke toegang gelogd, automatisch gewist 30 dagen na levering, en een knop "🗑 Bestanden nu wissen".
+De drie documenten (Engels, concept):
+- Voorwaarden: https://ai-workflow-production-4c95.up.railway.app/crash-explainer/terms
+- Vertrouwelijkheid en gegevensverwerking: https://ai-workflow-production-4c95.up.railway.app/crash-explainer/confidentiality
+- Privacy: https://ai-workflow-production-4c95.up.railway.app/crash-explainer/privacy
+(online na de volgende deploy)
+
+### 7a. De sleutel `CRASH_FILES_KEY` maken en op Railway zetten (5 min)
+
+Zonder deze sleutel weigert de Brain elk dossierbestand te downloaden of te bewaren; de dashboardpagina zegt dat ook.
+**Plak de sleutel nooit in een chat, mail of Telegram.**
+
+1. Maak de sleutel op je eigen computer. Mac (Terminal):
+   ```
+   openssl rand -base64 32
+   ```
+   Windows (PowerShell):
+   ```
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+   ```
+   Je krijgt één regel van 44 tekens die eindigt op `=`. Bewaar hem ook in je wachtwoordbeheerder (kwijt = de
+   bewaarde bestanden zijn onleesbaar; dat is niet erg, ze zijn toch tijdelijk).
+2. Open Railway: https://railway.com/dashboard → je project → de dienst **ai-workflow** → tabblad **Variables**.
+3. Klik **New Variable**. Naam: `CRASH_FILES_KEY`, waarde: de regel uit stap 1. Klik **Add**.
+4. Bovenaan verschijnt een balk met *staged changes*: klik **Deploy** (via "Details" zie je eerst wat er verandert).
+5. Extra veilig (aangeraden): klik bij `CRASH_FILES_KEY` op het menu met de 3 puntjes → **Seal**. Daarna is de
+   waarde nergens meer zichtbaar, ook niet voor jou in Railway (wel gewoon bruikbaar voor de Brain).
+   Uitleg Railway: https://docs.railway.com/variables#sealed-variables
+6. Controle: dashboard → Bedrijven → Crash Explainer → blok "Bestellingen en dossierbestanden" zegt
+   "🔑 Sleutel CRASH_FILES_KEY: in orde".
+
+Eén ding om na te kijken in Railway: staan **volume backups** aan voor het volume van de Brain? Dan blijft een gewist
+bestand (versleuteld) in een backup tot die verloopt. Zie https://docs.railway.com/volumes/backups. Zeg me wat je
+ziet; ik pas de tekst of de instelling aan.
+
+### 7b. Bedrijfsnaam en adres invullen
+
+Dashboard → Crash Explainer → Instellingen → **Postadres**: zet er je **bedrijfsnaam, straat, postcode, stad, land**
+(en btw-nummer of IČO als je dat hebt). Dit komt onderaan de aanbodpagina, in de drie documenten (wie de
+contractpartij is en welke toezichthouder: Tsjechië of België) en onderaan elke mail. Zolang het leeg is, staat er
+`[BUSINESS ADDRESS - to be filled in]`.
+
+### 7c. Een jurist laten kijken naar de 3 documenten (jouw beslissing, er wordt niets betaald zonder jouw akkoord)
+
+De documenten zijn kort en eerlijk geschreven, maar ik ben geen advocaat. Goedkoopste verstandige route:
+- Vraag een **vaste prijs** (geen uurtarief) aan één advocaat voor "review van 3 korte documenten: service terms,
+  data processing terms (GDPR art. 28) en privacy notice, voor een EU-dienst aan Amerikaanse advocatenkantoren".
+  Een gegevensbeschermingsadvocaat in Tsjechië of België (waar je bedrijf staat) is de logische keuze, want de GDPR
+  en jouw aansprakelijkheid vallen onder dat land.
+- Vraag 2-3 offertes en kies; ik zoek gerust kantoren met vaste prijzen voor je op als je dat wil.
+- Tot die review klaar is, staat op elke pagina "Draft — to be checked by a lawyer before first use".
+
+Daarnaast nog voor de eerste bestelling (doe ik zodra je groen licht geeft): nakijken of Railway een
+verwerkersovereenkomst (DPA) heeft en in welke regio de data staat, en de e-mailaanbieder in de documenten invullen
+zodra je die kiest (stap 3).
+
 ## Later: antwoorden door een AI (staat klaar, uit)
 
 Afmeldingen worden altijd meteen herkend en verwerkt. Het AI-deel (antwoord indelen in geïnteresseerd / vraag / geen
@@ -102,3 +169,4 @@ hebt.
 | Postadres | per maand | $0 (eigen adres) of ongeveer $10-15 (iPostal1) |
 | Conceptmails (AI) | per 10 mails | een paar cent |
 | Stripe | per betaling | standaardtarief Stripe |
+| Juridische review van de 3 documenten | eenmalig | vaste prijs, na offerte en jouw akkoord |

@@ -735,8 +735,33 @@ model CrashOrder {
   status      String   @default("new")
   note        String?
   createdAt   DateTime @default(now())
+  /// The three separate confirmations from the form (Jarne, 15 Dec): authorised to share, medical records and needless
+  /// personal data removed, our Confidentiality & Data Processing Terms accepted (which version, and when).
+  confirmAuthorised Boolean   @default(false)
+  confirmMinimised  Boolean   @default(false)
+  confirmTerms      Boolean   @default(false)
+  termsVersion      String?
+  termsAcceptedAt   DateTime?
+  /// When the order was delivered or cancelled; its files are purged 30 days later (lib/crashFiles.ts).
+  closedAt          DateTime?
+  /// Case files in our storage: none | encrypted | purged.
+  filesStatus       String    @default("none")
+  filesStoredAt     DateTime?
+  filesPurgedAt     DateTime?
 
   @@index([createdAt])
+}
+
+/// Who touched an order's case files, when and what (stored, read, refused, purged).
+model CrashFileAccess {
+  id      String   @id @default(cuid())
+  orderId String
+  at      DateTime @default(now())
+  who     String
+  action  String
+  detail  String   @default("")
+
+  @@index([orderId, at])
 }
 
 /// Addresses that asked never to be e-mailed again (CAN-SPAM opt-out); checked before any lead is saved or e-mailed.

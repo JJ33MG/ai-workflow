@@ -1,16 +1,23 @@
 // Crash Explainer (Jarne, 15 Dec): the public offer page with its order form, and the dashboard's API.
-// Public: GET /crash-explainer (English, plain HTML), POST /crash-explainer/order (the form). Admin: the rest.
+// Public: GET /crash-explainer (English, plain HTML), POST /crash-explainer/order (the form), and the three documents
+// /crash-explainer/terms, /confidentiality and /privacy. Admin: the rest, including the case files (lib/crashFiles.ts:
+// encrypted at rest, every access logged, "delete now").
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
-import { AGENT_ID, createOrder, crashView, loadSettings, renderOfferPage, saveSettings, suppress } from "./lib/crashExplainer.js";
+import { AGENT_ID, createOrder, crashView, loadSettings, renderLegalPage, renderOfferPage, saveSettings, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { filesKeyStatus, purgeOrderFiles, readOrderFile, storeOrderFile } from "./lib/crashFiles.js";
 import { urgent } from "./lib/notify.js";
 import { enqueueOnce } from "./lib/tasks.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
-const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "crashExplainer", "offer.html");
+const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "crashExplainer");
+const PAGE = path.join(DIR, "offer.html");
+const LEGAL = ["terms", "confidentiality", "privacy"] as const;
+const CSP = "default-src 'self'; media-src https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'";
+const WHO = "Jarne (dashboard)";
 const ORDER_STATUSES = ["new", "accepted", "delivered", "cancelled"];
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -22,9 +29,17 @@ main{max-width:560px;background:#171c26;border:1px solid #2a3140;border-radius:1
 export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
   app.get("/crash-explainer", async (_req, res) => {
     const html = renderOfferPage(await readFile(PAGE, "utf8"), await loadSettings());
-    res.set("content-security-policy", "default-src 'self'; media-src https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+    res.set("content-security-policy", CSP);
     res.type("html").send(html);
   });
+
+  for (const doc of LEGAL) {
+    app.get(`/crash-explainer/${doc}`, async (_req, res) => {
+      const html = renderLegalPage(await readFile(path.join(DIR, `${doc}.html`), "utf8"), await loadSettings());
+      res.set("content-security-policy", CSP);
+      res.type("html").send(html);
+    });
+  }
 
   app.post("/crash-explainer/order", express.urlencoded({ extended: false, limit: "40kb" }), async (req, res) => {
     const r = await createOrder((req.body ?? {}) as Record<string, unknown>, (text) => urgent(text, { kind: "crash_order" }));
@@ -56,9 +71,46 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
   app.post("/api/crash-explainer/orders/:id", requireAdmin, async (req, res) => {
     const status = String((req.body as { status?: unknown } | undefined)?.status ?? "");
     if (!ORDER_STATUSES.includes(status)) { res.status(400).json({ error: `status moet ${ORDER_STATUSES.join(", ")} zijn` }); return; }
-    const r = await db.crashOrder.updateMany({ where: { id: String(req.params.id) }, data: { status } });
-    if (!r.count) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
-    res.json({ message: `Bestelling: ${status}` });
+    if (!(await setOrderStatus(String(req.params.id), status))) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
+    res.json({ message: `Bestelling: ${status}${status === "delivered" || status === "cancelled" ? " (bestanden worden over 30 dagen gewist)" : ""}` });
+  });
+
+  // Case files. Download from the firm's link (Dropbox / Google Drive file links) as a task, or upload by hand; both
+  // refuse without CRASH_FILES_KEY. Every read is logged; "delete now" purges at once.
+  app.post("/api/crash-explainer/orders/:id/fetch-files", requireAdmin, async (req, res) => {
+    const key = filesKeyStatus();
+    if (!key.ok) { res.status(409).json({ error: key.reason }); return; }
+    const id = String(req.params.id);
+    if (!(await db.crashOrder.findUnique({ where: { id } }))) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
+    await enqueueOnce(AGENT_ID, "fetch_order_files", { orderId: id }, { maxAttempts: 2 });
+    res.json({ message: "Downloaden in versleutelde opslag gestart; vernieuw over een minuut." });
+  });
+
+  app.post("/api/crash-explainer/orders/:id/files", requireAdmin, express.raw({ type: () => true, limit: "250mb" }), async (req, res) => {
+    const name = String(req.get("x-file-name") ?? "case-file");
+    const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!data.length) { res.status(400).json({ error: "Leeg bestand" }); return; }
+    const r = await storeOrderFile({ orderId: String(req.params.id), name: decodeURIComponent(name), data, who: WHO });
+    if (!r.ok) { res.status(409).json({ error: r.error }); return; }
+    res.json({ message: `${r.name} versleuteld bewaard` });
+  });
+
+  app.get("/api/crash-explainer/orders/:id/files/:name", requireAdmin, async (req, res) => {
+    const r = await readOrderFile({ orderId: String(req.params.id), name: String(req.params.name), who: WHO });
+    if (!r.ok) { res.status(404).json({ error: r.error }); return; }
+    res.set("cache-control", "no-store");
+    res.attachment(r.name).type("application/octet-stream").send(r.data);
+  });
+
+  app.post("/api/crash-explainer/orders/:id/purge", requireAdmin, async (req, res) => {
+    const id = String(req.params.id);
+    if (!(await db.crashOrder.findUnique({ where: { id } }))) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
+    await purgeOrderFiles(id, WHO, "delete now");
+    res.json({ message: "Bestanden en werkmap van deze bestelling gewist (gelogd)." });
+  });
+
+  app.get("/api/crash-explainer/orders/:id/access", requireAdmin, async (req, res) => {
+    res.json(await db.crashFileAccess.findMany({ where: { orderId: String(req.params.id) }, orderBy: { at: "desc" }, take: 100 }));
   });
 
   app.post("/api/crash-explainer/unsubscribe", requireAdmin, async (req, res) => {

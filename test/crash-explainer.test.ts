@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canSend, complianceIssues, crashSettings, finishEmail, looksLikePiFirm, overpassQuery, quickReplyLabel, renderOfferPage,
-  robotsAllows, roleEmail, validateOrder,
+  renderLegalPage, robotsAllows, roleEmail, TERMS_VERSION, validateOrder,
 } from "../src/lib/crashExplainer.js";
 
 describe("roleEmail", () => {
@@ -95,16 +95,49 @@ describe("quickReplyLabel", () => {
 });
 
 describe("validateOrder", () => {
-  const ok = { firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Left turn crash at Main and Oak, client northbound on green, police report attached.", filesLink: "https://drive.google.com/x", consent: "on" };
+  const ok = { firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Left turn crash at Main and Oak, client northbound on green, police report attached.", filesLink: "https://drive.google.com/x", confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" };
   it("accepts a complete order", () => {
     expect(validateOrder(ok)).toMatchObject({ ok: true });
   });
   it("needs consent, a real e-mail, an https link and a real summary; the honeypot must stay empty", () => {
-    expect(validateOrder({ ...ok, consent: "" }).ok).toBe(false);
+    expect(validateOrder({ ...ok, confirmAuthorised: "" }).ok).toBe(false);
     expect(validateOrder({ ...ok, email: "nope" }).ok).toBe(false);
     expect(validateOrder({ ...ok, filesLink: "javascript:alert(1)" }).ok).toBe(false);
     expect(validateOrder({ ...ok, caseSummary: "crash" }).ok).toBe(false);
     expect(validateOrder({ ...ok, website: "http://spam" }).ok).toBe(false);
+  });
+});
+
+describe("validateOrder: the three confirmations (Jarne, 15 Dec: protected and allowed)", () => {
+  const base = { firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Left turn crash at Main and Oak, client northbound on green, police report attached.", filesLink: "https://drive.google.com/x" };
+  const all = { confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" };
+  it("needs each confirmation on its own, with its own message", () => {
+    const a = validateOrder({ ...base, ...all, confirmAuthorised: undefined });
+    const b = validateOrder({ ...base, ...all, confirmMinimised: undefined });
+    const c = validateOrder({ ...base, ...all, confirmTerms: undefined });
+    expect([a.ok, b.ok, c.ok]).toEqual([false, false, false]);
+    const msgs = [a, b, c].map((r) => (r.ok ? "" : r.error));
+    expect(new Set(msgs).size).toBe(3);
+    expect(msgs[0]).toMatch(/authori[sz]ed/i);
+    expect(msgs[1]).toMatch(/medical records/i);
+    expect(msgs[2]).toMatch(/Confidentiality/);
+  });
+  it("the old single consent box is no longer enough", () => {
+    expect(validateOrder({ ...base, consent: "on" }).ok).toBe(false);
+  });
+  it("records which version of the terms was accepted", () => {
+    const r = validateOrder({ ...base, ...all });
+    expect(r).toMatchObject({ ok: true, order: { confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: TERMS_VERSION } });
+    expect(TERMS_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}/);
+  });
+});
+
+describe("renderLegalPage", () => {
+  it("fills the address placeholder and the terms version, escaped", () => {
+    const html = renderLegalPage("<p>{{ADDRESS}}</p><p>{{VERSION}}</p>", crashSettings({ postalAddress: "1 <Main> St" }));
+    expect(html).toContain("1 &lt;Main&gt; St");
+    expect(html).toContain(TERMS_VERSION);
+    expect(renderLegalPage("{{ADDRESS}}", crashSettings({}))).toContain("BUSINESS ADDRESS");
   });
 });
 

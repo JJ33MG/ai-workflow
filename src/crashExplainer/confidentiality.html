@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confidentiality __TITLE__amp; Data Processing Terms · Crash Explainer</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --ink: #142033; --ink-2: #44506a; --muted: #6b7489; --line: #dde2ea; --bg: #f6f7f9; --navy: #13233f; --accent: #c98a12; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; font-size: 17px; }
+  a { color: var(--navy); }
+  header { background: var(--navy); color: #fff; }
+  header .wrap { padding-top: 14px; padding-bottom: 14px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header a { color: #fff; text-decoration: none; font-weight: 800; letter-spacing: .02em; }
+  header a span { color: #f0c85a; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 0 16px; }
+  main { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 24px; margin: 24px auto 40px; }
+  h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 21px; margin: 28px 0 8px; }
+  p, li { color: var(--ink-2); }
+  .draft { border-left: 4px solid var(--accent); background: #fff8ea; padding: 12px 16px; border-radius: 0 10px 10px 0; color: #4a3a17; font-weight: 600; }
+  .meta { color: var(--muted); font-size: 15px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
+  footer { color: var(--muted); font-size: 14px; padding-bottom: 32px; }
+  @media (max-width: 560px) { main { padding: 18px; } body { font-size: 16px; } table { font-size: 14px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/crash-explainer">CRASH <span>EXPLAINER</span></a><nav><a href="/crash-explainer/terms" style="font-weight:600">Terms</a> · <a href="/crash-explainer/confidentiality" style="font-weight:600">Confidentiality</a> · <a href="/crash-explainer/privacy" style="font-weight:600">Privacy</a></nav></div></header>
+<div class="wrap">
+<main>
+<p class="draft">Draft — to be checked by a lawyer before first use.</p>
+<h1>Confidentiality &amp; Data Processing Terms</h1>
+<p class="meta">Version {{VERSION}}. These terms form part of every order your firm ("you", "the firm") places with Crash Explainer ("we", "us"), {{ADDRESS}}. They are our written confidentiality undertaking to your firm and, where the EU or UK GDPR applies, the contract required by Article 28 GDPR.</p>
+
+<h2>1. Roles</h2>
+<p>For the materials you send us, your firm decides why and how they are used; we act only on your behalf. Under the GDPR your firm is the controller and we are your processor. We are not a law firm, and we are not a HIPAA business associate: please do not send us medical records or other protected health information.</p>
+
+<h2>2. Subject matter and duration</h2>
+<table>
+  <tr><th>Purpose</th><td>Making one illustrative crash animation for your firm.</td></tr>
+  <tr><th>Data</th><td>What you choose to send: crash reports, diagrams, scene and vehicle photos, statements and the facts you want shown. These may contain personal data of the people involved (for example names, plate numbers or images). Please redact what the animation does not need.</td></tr>
+  <tr><th>Not wanted</th><td>Health information, government ID numbers, financial account numbers, data about children beyond what the crash requires.</td></tr>
+  <tr><th>Duration</th><td>From your order until we delete the materials (section 8).</td></tr>
+</table>
+
+<h2>3. Instructions only from you</h2>
+<p>We use your materials only to make your animation, following your documented instructions (the order, the approved list of facts and your e-mails). We never sell them, publish them, use them for marketing or demos, or combine them with other data. If we think an instruction breaks data protection law, we tell you.</p>
+
+<h2>4. Confidentiality</h2>
+<p>We keep your materials and everything about your matter confidential, including after the order ends. Only the person making your animation sees them (today that is the founder); anyone else we let work on an order must first be bound in writing to the same confidentiality.</p>
+
+<h2>5. Security measures</h2>
+<ul>
+  <li>Your materials stay in your own share link wherever possible; we view them there.</li>
+  <li>When we must copy a file to work on it, it is stored only in a folder for your order, encrypted at rest with AES-256-GCM, never in a public location, a code repository or e-mail.</li>
+  <li>Every access to the copied files is logged per order (who, when, what).</li>
+  <li>Admin access to our systems is protected by a password and is limited to us.</li>
+  <li>The finished video contains no client names or identification numbers.</li>
+</ul>
+
+<h2>6. No AI training, no AI upload of your files</h2>
+<p>Your files are never uploaded to an AI service and never used to train any model, ours or anyone else's. We may use software tools, including AI tools, to build the animation from the approved list of facts (for example "Vehicle 1, northbound, 35 mph"), which contains no names or identifiers.</p>
+
+<h2>7. Subprocessors</h2>
+<p>We use only these service providers for your materials. We will tell you before adding or replacing one, so you can object.</p>
+<table>
+  <tr><th>Provider</th><th>What it does</th><th>Location</th></tr>
+  <tr><td>Railway Corporation</td><td>Hosts our server and the encrypted storage of copied files</td><td>United States (company); data region to be confirmed</td></tr>
+  <tr><td>Our e-mail provider (to be named before first use)</td><td>Our e-mail with you; we ask you not to send files by e-mail</td><td>To be confirmed</td></tr>
+</table>
+<p>Card payments are handled by Stripe, which receives only your billing details, never your case materials.</p>
+
+<h2>8. Deletion and return</h2>
+<p>We delete the copied files and our working folder 30 days after delivery (or cancellation), automatically, and at any earlier time on your request. At deletion we also remove the case summary and file link from our order record; we keep only your firm's name, contact e-mail and the invoice, as tax law requires. On request we confirm the deletion in writing. You keep the originals in your own link; on request we return anything we created from them.</p>
+
+<h2>9. Breaches</h2>
+<p>If your materials are lost, accessed or disclosed without authorisation, we tell you without undue delay and at the latest within 48 hours of becoming aware of it, with what we know, and we help you meet any notification duty you have.</p>
+
+<h2>10. Your rights to check, and help we give</h2>
+<p>We answer your reasonable security or vendor questionnaire, free of charge once a year and after any breach. We help you answer requests from the people in your materials (for example access or deletion) and with any data protection assessment, as far as our role allows. We forward to you any request we receive directly.</p>
+
+<h2>11. International transfers</h2>
+<p>We are established in the European Union. When we send your materials or the animation back to a firm outside the EU/EEA, the EU Standard Contractual Clauses, Module Four (processor to controller, Commission Implementing Decision (EU) 2021/914), apply between us and are incorporated by reference, where the GDPR requires a transfer safeguard. For UK firms, the UK GDPR applies to your firm, and these terms are also our contract under Article 28 UK GDPR.</p>
+
+<h2>12. Your firm's own duties</h2>
+<p>You confirm that you may lawfully share the materials with us for this purpose, including any client informed consent your professional rules or the law require, and that you have removed medical records and personal data the animation does not need.</p>
+
+<h2>13. Order of terms</h2>
+<p>If these terms conflict with our <a href="/crash-explainer/terms">Terms of Service</a>, these terms win for anything about your materials and personal data.</p>
+</main>
+<footer><p>Crash Explainer · {{ADDRESS}} · Version {{VERSION}}</p></footer>
+</div>
+</body>
+</html>

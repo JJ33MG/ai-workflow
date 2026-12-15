@@ -7,11 +7,14 @@
 //  - review: the first 10 drafts go to Jarne as one visual approval (a picture card per e-mail);
 //  - sending: OFF behind the setting `sending`, a sending address and DRY_RUN; the send step is not built yet;
 //  - replies: the AI reply step is a stub and OFF (classify + draft an answer for Jarne's approval);
-//  - orders from the public offer page /crash-explainer, stored and shown on the dashboard.
+//  - orders from the public offer page /crash-explainer, stored and shown on the dashboard, each with the firm's three
+//    confirmations (authorised to share, medical records and needless personal data removed, our terms accepted with
+//    their version); the case files themselves are handled in lib/crashFiles.ts (encrypted, logged, purged).
 import { z } from "zod";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
+import { filesKeyStatus, listOrderFiles, purgeDueAt } from "./crashFiles.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
@@ -19,6 +22,9 @@ export const PRICE_USD_CENTS = 39_000;
 export const ADDRESS_PLACEHOLDER = "[BUSINESS POSTAL ADDRESS - Jarne fills this in]";
 export const AGENT_ID = "crash-explainer";
 export const BUSINESS_ID = "crash-explainer";
+/** The version of /crash-explainer/terms, /confidentiality and /privacy; stored on each order with the time accepted. */
+export const TERMS_VERSION = "2026-12-15-draft";
+export const SITE_ADDRESS_PLACEHOLDER = "[BUSINESS ADDRESS - to be filled in]";
 
 export interface Demo { title: string; url: string }
 export interface CrashSettings {
@@ -363,7 +369,11 @@ export async function handleReply(from: string, text: string, o: { ask?: (p: str
 }
 
 // ------------------------------------------------------------------ orders
-export interface OrderInput { firmName: string; email: string; caseSummary: string; filesLink: string }
+export interface OrderInput {
+  firmName: string; email: string; caseSummary: string; filesLink: string;
+  confirmAuthorised: true; confirmMinimised: true; confirmTerms: true; termsVersion: string;
+}
+const ticked = (v: unknown) => v === true || v === "on" || v === "true";
 export function validateOrder(b: Record<string, unknown>): { ok: true; order: OrderInput } | { ok: false; error: string } {
   if (str(b.website)) return { ok: false, error: "Please leave the last field empty." };          // honeypot
   const firmName = str(b.firmName, 200), email = str(b.email, 200).toLowerCase(), caseSummary = str(b.caseSummary, 5000), filesLink = httpsUrl(b.filesLink);
@@ -371,8 +381,10 @@ export function validateOrder(b: Record<string, unknown>): { ok: true; order: Or
   if (!EMAIL.test(email)) return { ok: false, error: "Please enter a valid e-mail address." };
   if (caseSummary.length < 30) return { ok: false, error: "Please describe the crash in a few sentences (at least 30 characters)." };
   if (!filesLink) return { ok: false, error: "Please add a secure https link to the case files (Dropbox, Google Drive, OneDrive, ShareFile...)." };
-  if (!(b.consent === true || b.consent === "on" || b.consent === "true")) return { ok: false, error: "Please confirm the statement above the button." };
-  return { ok: true, order: { firmName, email, caseSummary, filesLink } };
+  if (!ticked(b.confirmAuthorised)) return { ok: false, error: "Please confirm that your firm is authorised to share these materials with us for this purpose (with your client's consent where required)." };
+  if (!ticked(b.confirmMinimised)) return { ok: false, error: "Please confirm that you removed medical records and personal data we do not need (client names, ID numbers, dates of birth)." };
+  if (!ticked(b.confirmTerms)) return { ok: false, error: "Please accept our Terms of Service and our Confidentiality & Data Processing Terms." };
+  return { ok: true, order: { firmName, email, caseSummary, filesLink, confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: TERMS_VERSION } };
 }
 
 /** Stores an order and tells Jarne once (an order is time-critical: 72 hours). At most 10 messages a day from the form. */
@@ -381,11 +393,18 @@ export async function createOrder(b: Record<string, unknown>, notify: (text: str
   if (!v.ok) return v;
   const since = new Date(Date.now() - 24 * 3600_000);
   if ((await db.crashOrder.count({ where: { createdAt: { gte: since } } })) >= 50) return { ok: false, error: "We cannot take more orders today. Please e-mail us instead." };
-  const o = await db.crashOrder.create({ data: v.order });
+  const o = await db.crashOrder.create({ data: { ...v.order, termsAcceptedAt: new Date() } });
   if ((await db.crashOrder.count({ where: { createdAt: { gte: since } } })) <= 10) {
     await notify(`🚗 Crash Explainer: nieuwe bestelling van ${v.order.firmName} (${v.order.email}). 72 uur loopt; zie het dashboard.`).catch(() => undefined);
   }
   return { ok: true, id: o.id };
+}
+
+/** Sets an order's status; delivered or cancelled starts the 30-day clock for its files (lib/crashFiles.ts). */
+export async function setOrderStatus(id: string, status: string, now = new Date()): Promise<boolean> {
+  const closing = status === "delivered" || status === "cancelled";
+  const r = await db.crashOrder.updateMany({ where: { id }, data: { status, closedAt: closing ? now : null } });
+  return r.count > 0;
 }
 
 // ------------------------------------------------------------------ the offer page
@@ -402,6 +421,13 @@ export function renderOfferPage(template: string, s: CrashSettings): string {
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"));
 }
 
+/** The three documents (terms, confidentiality, privacy): business address and terms version filled in, escaped. */
+export function renderLegalPage(template: string, s: CrashSettings): string {
+  return template
+    .replaceAll("{{ADDRESS}}", esc(s.postalAddress || SITE_ADDRESS_PLACEHOLDER))
+    .replaceAll("{{VERSION}}", esc(TERMS_VERSION));
+}
+
 // ------------------------------------------------------------------ the dashboard
 export async function crashView() {
   await syncRejected();
@@ -414,19 +440,28 @@ export async function crashView() {
   ]);
   const leads = Object.fromEntries(byStatus.map((r) => [r.status, r._count._all]));
   const gate = canSend(s, config.dryRun);
+  const filesKey = filesKeyStatus();
+  const withFiles = await Promise.all(orders.map(async (o) => ({
+    ...o,
+    files: { status: o.filesStatus, names: await listOrderFiles(o.id), storedAt: o.filesStoredAt, purgedAt: o.filesPurgedAt, purgeDueAt: o.filesStatus === "purged" ? null : purgeDueAt(o.closedAt) },
+  })));
   const todo = [
     !s.postalAddress && "Postadres voor de voet van elke mail (CAN-SPAM) invullen",
     !s.fromEmail && "Apart verzenddomein + mailbox kiezen en kopen (zie STEPS-JARNE.md)",
     !s.paymentLink && "Stripe-betaallink van $390 maken en hier plakken",
     drafts.some((d) => d.status === "in_review") && "De eerste e-mails nakijken op Telegram of bij Beslissingen",
     !s.demos.length && "Demo's uploaden naar de videoserver (zie het rapport)",
+    !filesKey.ok && "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)",
+    "De drie documenten (voorwaarden, vertrouwelijkheid, privacy) laten nakijken door een jurist vóór de eerste bestelling",
   ].filter(Boolean) as string[];
   return {
     settings: { ...s, canSend: gate },
     pageUrl: `${config.publicUrl.replace(/\/$/, "")}/crash-explainer`,
     leads: { total: Object.values(leads).reduce((a, b) => a + b, 0), byStatus: leads, suppressed },
     drafts: drafts.map((d) => ({ id: d.id, status: d.status, firm: d.lead.firmName, to: d.lead.email, source: d.lead.sourceUrl, subject: d.subject, body: d.body, issues: complianceIssues(d, s) })),
-    orders,
+    orders: withFiles,
+    filesKey,
+    termsVersion: TERMS_VERSION,
     todo,
   };
 }
