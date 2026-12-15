@@ -1,0 +1,42 @@
+// crashexplainer.com (Jarne, 15 Dec): the public domain of Crash Explainer is served by the Brain itself. On that host
+// only the Crash Explainer pages, their assets, the order/unsubscribe routes and the demo videos are reachable; the
+// dashboard and the admin API never are. www. redirects to the bare domain. Other hosts are untouched.
+import type { RequestHandler } from "express";
+
+export const CRASH_HOSTS = (process.env.CRASH_SITE_HOSTS ?? "crashexplainer.com")
+  .split(",")
+  .map((h) => h.trim().toLowerCase())
+  .filter(Boolean);
+
+const SHORT: Record<string, string> = {
+  "/": "/crash-explainer",
+  "/terms": "/crash-explainer/terms",
+  "/confidentiality": "/crash-explainer/confidentiality",
+  "/privacy": "/crash-explainer/privacy",
+};
+
+const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+
+export function crashHost(hosts: string[] = CRASH_HOSTS): RequestHandler {
+  const set = new Set(hosts);
+  return (req, res, next) => {
+    const host = hostOf((req.headers["x-forwarded-host"] as string | undefined) ?? req.headers.host);
+    if (host.startsWith("www.") && set.has(host.slice(4))) {
+      res.redirect(301, `https://${host.slice(4)}${req.originalUrl}`);
+      return;
+    }
+    if (!set.has(host)) return next();
+    const [path, query = ""] = req.url.split("?");
+    const mapped = SHORT[path.replace(/\/+$/, "") || "/"];
+    if (mapped) {
+      req.url = mapped + (query ? `?${query}` : "");
+      return next();
+    }
+    if (path === "/robots.txt") {
+      res.type("text/plain").send("User-agent: *\nAllow: /\n");
+      return;
+    }
+    if (path === "/crash-explainer" || path.startsWith("/crash-explainer/") || path.startsWith("/files/videos/")) return next();
+    res.status(404).type("text/plain").send("Not found");
+  };
+}

@@ -66,6 +66,7 @@ import { apifyStoreRoutes } from "./apifyStoreRoutes.js";
 import { datawinkelRoutes } from "./datawinkelRoutes.js";
 import { learningRoutes } from "./learningRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
+import { crashHost } from "./crashHost.js";
 import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
 import { learnerReport } from "./agents/learnerView.js";
@@ -93,6 +94,9 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
   next();
 }
+
+// crashexplainer.com (15 Dec): only the Crash Explainer pages on that host, never the dashboard or the API.
+app.use(crashHost());
 
 app.get("/health", async (_req, res) => {
   await db.$queryRaw`SELECT 1`;
