@@ -27,18 +27,18 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] Websites met 3D-scrollgevoel: skills geïnstalleerd, Crash Explainer 3D-pagina live (akkoord Jarne 15 dec). RoamGem-versie later, met screenshots
 - [x] Swing-handel op papier naast de daghandel, zelfde leermachine (15 dec); eerste resultaten 16 dec 03:21
 - [x] Leerlus voor alle agents: gedeelde machine + RoamGem-groeistrateeg (15 dec)
-- [ ] Leerlus uitrollen: YouTube-kanalen, Crash Explainer (antwoordpercentages), clipping, Beleggingsradar, CEO/Debug — helper bezig
+- [x] Leerlus: YouTube-coaches + Crash Explainer (15 dec); Clipping, Beleggingsradar, CEO/Debug staan in de nachtlijst
 
 ## Nacht 15-16 dec (Jarne: alles uit de controle van 15 dec, start 01:02; Brain pas pushen na 06:30)
 Al gedaan op 15 dec 's avonds: inbox vanzelf lezen + verzendrem, geen dubbele mails, DRY_RUN in live handelen, limiet op bestelformulier, JSON-grens, leerlus YouTube-kanalen + Crash Explainer.
 Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren handel blijven lopen.
 - [ ] EERST: The Sticks heeft nog maar 4 video's klaar (15 dec 23:00): maak nieuwe afleveringen (volgens productions/the-sticks en de coachvoorstellen) zodat het kanaal elke dag blijft uploaden; What If heeft er 21, RoamGem 11
-- [ ] RoamGem (branch + preview, niets live zonder akkoord): na betaling van reispas/Plus direct openen met "betaling ontvangen" (TripResultsPage.tsx:117, DashboardPage.tsx:26; patroon uit KidsBook.tsx:44-53)
-- [ ] RoamGem: daggrens telt geen kopieën en blokkeert geen Plus-leden; uurgrens telt alleen geslaagde trips; waarschuwing bij 80% (backend/src/middleware/limits.ts)
-- [ ] RoamGem: Claude-timeout 45 s + 1 herhaling; geen trip opslaan met minder dan 2 stops (backend/src/utils/claude.ts, routes/trips.ts)
+- [x] (15 dec, live) RoamGem: na betaling van reispas/Plus direct openen met "betaling ontvangen" (TripResultsPage.tsx:117, DashboardPage.tsx:26; patroon uit KidsBook.tsx:44-53)
+- [x] (15 dec, live) RoamGem: daggrens telt geen kopieën en blokkeert geen Plus-leden; uurgrens telt alleen geslaagde trips; waarschuwing bij 80% (backend/src/middleware/limits.ts)
+- [x] (15 dec, live) RoamGem: Claude-timeout 45 s + 1 herhaling; geen trip opslaan met minder dan 2 stops (backend/src/utils/claude.ts, routes/trips.ts)
 - [ ] RoamGem: bestemmingspagina's openen de planner ingevuld (DestinationDetailPage.tsx:124,272; lib/tripPlan.ts); "PDF met Plus" en filterlink naar #trip-pass; reispasblok ook op trips zonder gems
 - [ ] RoamGem: "mail me deze trip" + aankoopbevestiging met triplink uit de Stripe-webhook; anonieme trip aan account koppelen na aanmelden
-- [ ] RoamGem: opstartcontrole JWT_SECRET in productie; checkout alleen openen bij payment_status paid; dubbele subscription.deleted wist geen bonusdagen
+- [x] (15 dec, live; Jarne: webhook-gebeurtenis checkout.session.async_payment_succeeded aanzetten in Stripe) RoamGem: opstartcontrole JWT_SECRET in productie; checkout alleen openen bij payment_status paid; dubbele subscription.deleted wist geen bonusdagen
 - [ ] RoamGem-website minder AI-achtig (Jarne 15 dec: zoals de 3D-scrollpagina van Crash Explainer): nieuw ontwerp homepage met skills frontend-design/gsap/threejs, op preview, schermafbeeldingen desktop + gsm naar Jarne; pas live na akkoord
 - [ ] Brain: Crash Explainer-antwoorden direct naar Jarne op Telegram met conceptantwoord (nu alleen in het overzicht); e-mails die in "sending" blijven hangen melden
 - [ ] Brain: taken met maxAttempts 1 niet opnieuw starten na een deploy (lib/tasks.ts); tijdslimiet per taak; tweede spoor voor korte taken (send_tick, telegram_tick, reels)
@@ -47,6 +47,10 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [ ] Dashboard (schermafbeeldingen eerst): pagina "Vandaag" (geld, wat op Jarne wacht max 5, wat misging), menu van 20 naar 6, samenvatting boven en details ingeklapt; to-do's en lessen van gestopte bedrijven verbergen; verouderde to-do's opruimen
 - [ ] Brain: code van gestopte bedrijven naar archiefmap buiten de importgraaf; server.ts opsplitsen in routebestanden
 - [ ] Leerlus: Clipping, Beleggingsradar, CEO/Debug (docs/learning-agents/ROLLOUT.md)
+
+- [x] (15 dec) Marketing- en SEO-strateeg per bedrijf live; crashexplainer.com sitemap, canonical en gestructureerde gegevens live
+- [x] (15 dec) Prototype The Sticks: Tiny Town op het dashboard (Games); wacht op Jarnes oordeel (10 min spelen)
+- [ ] (16 dec 00:20) The Sticks: 3 nieuwe afleveringen (S2E6-8) — helper bezig
 
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
