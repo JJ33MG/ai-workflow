@@ -1,0 +1,178 @@
+{
+ "pitches": [
+  {
+   "title": "Datawinkel voor AI-bouwers: onze scrapers verkopen op de Apify Store",
+   "summary": "We publiceren 10-20 kleine data-robots (Actors) op Apify Store; AI-bouwers en bedrijven betalen per resultaat, Apify brengt de kopers en betaalt ons maandelijks 80%.",
+   "whyNow": "De snelst groeiende kopers van 2026 zijn andere AI-bouwers die webdata nodig hebben. Apify Store is hun appwinkel: $1,4M per maand gaat naar ±3.000 makers. Wij kunnen 24/7 scrapers bouwen en onderhouden.",
+   "money": "Per resultaat (bv. $2-5 per 1.000) of $15-30/maand; wij 80%. Schatting €50-500/maand na 2-3 maanden met 10-20 Actors. Eerste betaalde run 1-3 weken na publicatie, uitbetaling de maand erna.",
+   "cost": "±€0 (makersplan met testtegoed); jij ±15 min eenmalig (account + uitbetaling)",
+   "effort": "laag",
+   "firstStep": "Apify-account; agent zoekt 30 gaten in de store (veel zoekvraag, slechte of geen Actor), bouwt de 3 beste, tweede agent test de output.",
+   "risks": "Sites veranderen (onderhoud); alleen publieke data met toelatende voorwaarden, geen logins of persoonsgegevens; populaire niches zijn druk.",
+   "sources": [
+    {
+     "url": "https://help.apify.com/en/articles/8684010-make-money-publishing-your-actors-on-apify-store",
+     "title": "Apify: top-makers >$10.000/maand, velen >$1.000"
+    },
+    {
+     "url": "https://www.reinventing.ai/blog/apify-actor-passive-income",
+     "title": "$1,4M/maand uitbetaald aan ±3.000 makers"
+    },
+    {
+     "url": "https://docs.apify.com/actors/monetize",
+     "title": "Apify houdt 20% commissie"
+    },
+    {
+     "url": "https://investors.club/listing/112570-apify-actors-portfolio/",
+     "title": "Portfolio Actors te koop voor ±$28-31k"
+    }
+   ],
+   "body": "1 · Datawinkel voor AI-bouwers\nAndere AI-bouwers kopen data per resultaat. Apify brengt de klanten, wij leveren de robots.\n\n🤯 Waarom je hier zelf niet op kwam\nBij verkopen denk je aan consumenten. Maar de snelst groeiende kopers zijn AI-makers die webdata nodig hebben, en die kopen in een appwinkel voor scrapers die bijna niemand kent.\n\n💡 Het idee\n10-20 Engelstalige \"Actors\" op Apify Store: bv. Steam-prijzen en wishlists, EU-aanbestedingen, Places-plekken met kwaliteitsfilter (RoadGem), Shorts-trends. Prijs per 1.000 resultaten of per maand. Koper betaalt Apify, wij krijgen 80%.\n\n📈 Bewijs\nApify: top-makers >$10.000/maand; platform betaalt $1,4M/maand uit (apify.com). Een portfolio Actors stond te koop voor ±$30k (investors.club).\n\n🛠️ Bouwen\nAgents bouwen, testen en onderhouden. Jij: 15 min eenmalig.\n\n🎯 Eerste verkoop\nZoekverkeer in de store + gratis proefruns, in niches waar nog geen goede Actor is. Eerste betaalde run: 1-3 weken.\n\n💶 Verdienen (schatting): €50-500/maand na 2-3 maanden.\n💸 Kost: ±€0\n⚠️ Risico: sites veranderen; alleen publieke data, geen logins.\n👣 Eerste stap: account + 3 Actors in de grootste gaten.",
+   "outsideBox": true,
+   "kind": "new_business"
+  },
+  {
+   "title": "Crash Explainer: ongevalsanimaties voor letselschade-advocaten",
+   "summary": "Engelstalige letselschadekantoren (VS, VK, Canada, Ierland) bestellen bij ons een illustratieve animatie van een verkeersongeval voor hun schikkingsdossier: $390 per video, in 72 uur, betaald via Stripe.",
+   "whyNow": "Een 3D-ongevalsanimatie kost advocaten nu $3.000-15.000+. Onze Black Box- en What If-pijplijn maakt al uitlegvideo's van ongelukken; met OpenStreetMap-kruispunten kunnen we dat voor een fractie leveren.",
+   "money": "$390 per video, $990 voor 3. Schatting: 5 video's/maand ≈ €1.800, 20 ≈ €7.000. Eerste betalende kantoor binnen 3-4 weken mogelijk, onzeker.",
+   "cost": "Domein + mailbox ±€15/maand; Stripe-kosten. Jij: ±10 min per bestelling (video goedkeuren).",
+   "effort": "middel",
+   "firstStep": "3 demo's van echte, openbare ongevalsscenario's + een landingspagina; jij keurt de mailtekst en het nieuwe kanaal (koude e-mail) goed.",
+   "risks": "Altijd 'illustratief, geen expertreconstructie'; de klant bevestigt de feiten. Fouten in feiten zijn schadelijk, dus een tweede agent checkt alles tegen het dossier. Koude e-mail is een nieuw kanaal en vraagt jouw akkoord.",
+   "sources": [
+    {
+     "url": "https://conduit.law/blog/accident-reconstruction-expert-cost",
+     "title": "3D-ongevalsanimatie: $3.000-15.000+ (2026)"
+    },
+    {
+     "url": "https://dkglobal.net/case-features/animation/animated-visuals-used-to-show-the-events-that-lead-to-lumbar-surgery-utilizing-the-day-in-the-life/",
+     "title": "Animatie hielp schikking van $530.000"
+    },
+    {
+     "url": "https://motionlit.com/3d-animations/",
+     "title": "Bedrijf dat leeft van juridische animaties"
+    },
+    {
+     "url": "https://advocacydm.com/focus-areas/personal-injury-trial-exhibits/animations/",
+     "title": "Letselschade-animaties als dienst"
+    }
+   ],
+   "body": "2 · Crash Explainer\nAdvocaten betalen $3.000-15.000 voor een animatie van een ongeval. Wij maken er een voor $390.\n\n🤯 Waarom je hier zelf niet op kwam\nJe zoekt bij consumenten. Maar onze Black Box-pijplijn doet precies wat een saaie, rijke B2B-markt nodig heeft: tonen wat er gebeurde, seconde per seconde.\n\n💡 Het idee\nLetselschadekantoren in de VS, het VK en Canada sturen politierapport, foto's en hun versie. Binnen 72 uur krijgen ze een animatie van 60-90 s (bovenaanzicht, tijdlijn, voertuigen) voor hun schikkingsbrief. $390, 3 voor $990, betalen via Stripe.\n\n📈 Bewijs\nZo'n animatie kost nu $3.000-15.000+ (conduit.law); een animatie hielp een schikking van $530.000 (dkglobal.net).\n\n🛠️ Bouwen\nAgents maken het kruispunt uit kaartdata, een tweede agent checkt de feiten. Jij keurt elke video in ±10 min.\n\n🎯 Eerste verkoop\n3 demovideo's; agents mailen elke week 300 kleine kantoren: \"eerste video gratis\". Eerste betaling: 3-4 weken.\n\n💶 Verdienen (schatting): 5 video's/maand ≈ €1.800.\n💸 Kost: ±€15/maand\n⚠️ Risico: altijd \"illustratief\"; koude e-mail vraagt jouw akkoord.\n👣 Eerste stap: 3 demo's + site.",
+   "outsideBox": true,
+   "kind": "new_business"
+  },
+  {
+   "title": "BumpCheck: turbulentievoorspelling voor jouw vlucht",
+   "summary": "Website waar bange of nieuwsgierige vliegers hun vlucht invullen en voor €4,99 een rapport krijgen: waar en wanneer het schudt, hoe sterk, en wanneer het voorbij is. Abonnement voor vaak-vliegers. Black Box-Shorts brengen het verkeer.",
+   "whyNow": "Sinds de zware turbulentie-incidenten van 2024-2025 zoeken miljoenen mensen 'turbulence forecast'. Er is al een betaalde markt ($8,99-16,99/maand), en wij hebben een luchtvaartkanaal en gratis wereldwijde weerdata (NOAA GFS).",
+   "money": "€4,99 per vlucht of €7,99/maand. Schatting €100-1.000/maand na 3 maanden; pieken rond zomer en feestdagen. Eerste rapporten 2-4 weken na lancering.",
+   "cost": "±€10 (domein); data gratis. Jij: 0-10 min/dag.",
+   "effort": "middel",
+   "firstStep": "Prototype voor de 20 drukste routes en 2 weken vergelijken met echte pilotenmeldingen (PIREPs) en Turbli, voordat we geld vragen.",
+   "risks": "Voorspelling kan ernaast zitten: duidelijk 'comfortvoorspelling, geen veiligheidsadvies'. Er zijn concurrenten (dat bewijst de vraag). SEO kost tijd.",
+   "sources": [
+    {
+     "url": "https://www.turbulenceforecast.com/subscribe",
+     "title": "TurbulenceForecast: $8,99 en $16,99/maand + rapporten per vlucht"
+    },
+    {
+     "url": "https://www.turbulenceforecast.com/blog/about-turbulence-forecast",
+     "title": "Betaalde handgemaakte rapporten per vlucht"
+    },
+    {
+     "url": "https://turbli.com/",
+     "title": "Turbli: turbulentie per vlucht voor bange vliegers"
+    },
+    {
+     "url": "https://cluballiance.aaa.com/the-extra-mile/advice/travel/a-nervous-flyers-guide-to-flight-turbulence",
+     "title": "AAA raadt betaalde rapporten per vlucht aan"
+    }
+   ],
+   "body": "3 · BumpCheck\nBange vliegers betalen om vooraf te weten of hun vlucht gaat schudden. Wij hebben al een luchtvaartkanaal.\n\n🤯 Waarom je hier zelf niet op kwam\nNiemand ziet turbulentie als product. Maar na de incidenten van 2024-25 zoeken miljoenen het op, en er wordt al voor betaald.\n\n💡 Het idee\nEngelse site: vluchtnummer en datum invullen, gratis grove kaart. Voor €4,99 een rapport: waar het schudt, hoe sterk (in \"koffie in je beker\"-taal), hoe lang, plus geruststellende uitleg. Vaak-vliegers: €7,99/maand via Stripe.\n\n📈 Bewijs\nTurbulenceForecast.com verkoopt abonnementen ($8,99-16,99/maand) en rapporten per vlucht; AAA raadt ze aan.\n\n🛠️ Bouwen\nAgents rekenen met gratis weerdata (NOAA GFS) langs de route en maken pagina's per route (\"LHR-JFK turbulence\"). Black Box-Shorts verwijzen ernaar.\n\n🎯 Eerste verkoop\nShorts over turbulentie + pagina's voor de 500 drukste routes. Eerste rapporten: 2-4 weken na lancering.\n\n💶 Verdienen (schatting): €100-1.000/maand na 3 maanden.\n💸 Kost: ±€10\n⚠️ Risico: \"comfort, geen veiligheidsadvies\"; concurrentie.\n👣 Eerste stap: 20 routes testen tegen echte meldingen.",
+   "outsideBox": true,
+   "kind": "new_business"
+  },
+  {
+   "title": "The Sticks: Tiny Town, een idle-game in een strookje onderaan je scherm",
+   "summary": "Een rustig spel van $4,99 dat in een balk onderaan het bureaublad meedraait terwijl je werkt: de Sticks bouwen een dorpje. Eerst itch.io, dan Steam; daarna kleine skins.",
+   "whyNow": "'Bottom of the screen'-games zijn een nieuw genre op Steam: Rusty's Retirement verkocht 550.000 keer tegen ±$7. Het is klein genoeg voor onze agents, en we hebben de personages en de videopijplijn voor de trailer al.",
+   "money": "$4,99 per stuk (±$3,50 netto na Steam en btw). Schatting €200-3.000 in de eerste 3 maanden, grote spreiding. Eerste itch-verkoop na 2-3 weken, Steam na ±5-6 weken.",
+   "cost": "$100 Steam-fee eenmalig (terug na $1.000 omzet): boven €50, dus jouw akkoord. Verder €0.",
+   "effort": "middel",
+   "firstStep": "Speelbaar prototype in 5 dagen op het dashboard; jij speelt 10 minuten en zegt ja of nee.",
+   "risks": "Het genre wordt drukker; het moet echt plezierig zijn. Gratis Bongo Cat verdiende maar $2-4k/maand, dus wij vragen een prijs. Steam keurt elke game na.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Rusty%27s_Retirement",
+     "title": "Rusty's Retirement: 550.000 verkocht (juli 2025)"
+    },
+    {
+     "url": "https://newsletter.gamediscover.co/p/how-rustys-retirement-idle-farmed",
+     "title": "GameDiscoverCo: ±$5 per stuk, $111k uit één supporter-skin"
+    },
+    {
+     "url": "https://www.pcgamer.com/gaming-industry/game-development/top-10-steam-game-bongo-cat-is-actually-losing-us-money-says-dev-which-is-fine-because-its-been-great-for-business-before-we-knocked-on-50-doors-now-they-are-coming-to-us",
+     "title": "Bongo Cat (gratis): weinig omzet, waarschuwing"
+    }
+   ],
+   "body": "4 · The Sticks: Tiny Town\nEen spel van $7 dat in een strookje onderaan je scherm leeft, verkocht 550.000 keer. Wij hebben de personages al.\n\n🤯 Waarom je hier zelf niet op kwam\n\"Een game maken\" klinkt groot. Dit genre is piepklein: één balk, rustig, bijna geen bediening. En Steam brengt de kopers.\n\n💡 Het idee\nDe Sticks bouwen een dorpje onderaan je bureaublad terwijl jij werkt. Je verdient blokjes en speelt gebouwen vrij. $4,99 op Steam (Windows/Mac), gratis demo. Later kleine skins.\n\n📈 Bewijs\nRusty's Retirement: 100.000 in week 1, 550.000 in totaal tegen ±$7 (Wikipedia). Eén supporter-skin bracht $111.000 op (GameDiscoverCo).\n\n🛠️ Bouwen\nAgents maken het spel en de Sticks-art, de videopijplijn de trailer. Jij: Steam-account, ±15 min.\n\n🎯 Eerste verkoop\nitch.io na 2 weken (vanaf $3); de Steam-pagina staat 2 weken open voor de release, Sticks-Shorts tonen het spel. Steam-verkoop: ±5-6 weken.\n\n💶 Verdienen (schatting): €200-3.000 in 3 maanden, hit or miss.\n💸 Kost: $100 Steam-fee (vraagt akkoord)\n⚠️ Risico: genre wordt drukker; het moet echt leuk zijn.\n👣 Eerste stap: prototype in 5 dagen.",
+   "outsideBox": true,
+   "kind": "new_business"
+  },
+  {
+   "title": "Billboard Road: gratis roadtrip-game waar makers reclameborden kopen",
+   "summary": "Gratis multiplayer browsergame waarin je over Europese wegen langs onze 8.685 hidden gems rijdt. Langs de weg staan billboards die indie-makers en merken per maand kopen via Stripe.",
+   "whyNow": "Pieter Levels verkocht in 2025 reclameblimps in zijn met AI gemaakte vlieggame: $38.000/maand na 10 dagen. Wij kunnen 3D-browsergames bouwen en hebben de route- en gems-data al.",
+   "money": "Billboard $49-199/maand. Schatting €0-1.500/maand, helemaal afhankelijk van het aantal spelers. Eerste betaling 3-5 weken, onzeker.",
+   "cost": "€0-20/maand (server).",
+   "effort": "middel",
+   "firstStep": "Prototype in 1 week + video van 30 s. Haalt het 1.000 spelers in week 1, dan zetten we de billboard-shop aan.",
+   "risks": "Levels had 600k volgers; wij moeten het publiek zelf maken met Shorts en Reddit. Elke advertentie moet netjes zijn: jij keurt elk logo met één tik.",
+   "sources": [
+    {
+     "url": "https://x.com/levelsio/status/1896690611257844116",
+     "title": "levelsio: 19 blimps = $38.000/maand na 10 dagen"
+    },
+    {
+     "url": "https://fly.pieter.com/",
+     "title": "fly.pieter.com: Stripe-link 'promote your startup'"
+    },
+    {
+     "url": "https://podcasts.apple.com/us/podcast/how-pieter-levels-hit-%2467k-mrr-in-3-weeks/id1509276485?i=1000698552948",
+     "title": "$67k MRR in 3 weken"
+    }
+   ],
+   "body": "5 · Billboard Road\nPieter Levels verkocht reclameblimps in zijn AI-vlieggame: $38.000/maand na 10 dagen.\n\n🤯 Waarom je hier zelf niet op kwam\nJe ziet games als iets wat je aan spelers verkoopt. Hier betaalt niet de speler, maar het bedrijf dat in de wereld wil staan.\n\n💡 Het idee\nGratis multiplayer browsergame: rijden over Europese wegen langs onze 8.685 hidden gems. Langs de weg staan billboards die makers en merken kopen ($49-199/maand, via Stripe), met een teller hoeveel spelers ze zagen. Elke gem linkt naar RoamGem.\n\n📈 Bewijs\nfly.pieter.com: 19 blimps = $38.000/maand na 10 dagen, $67.000 MRR na 3 weken (x.com/levelsio).\n\n🛠️ Bouwen\nAgents bouwen de game (three.js) en de shop. Jij keurt elke advertentie met één tik.\n\n🎯 Eerste verkoop\nDagelijkse clips van grappige ritten, Reddit (r/WebGames) en Product Hunt. De eerste adverteerders benaderen we zelf: eerste maand €9. Eerste betaling: 3-5 weken, onzeker.\n\n💶 Verdienen (schatting): €0-1.500/maand\n💸 Kost: ±€20/maand\n⚠️ Risico: zonder spelers geen kopers. Dat is het grote gat.\n👣 Eerste stap: prototype in 1 week, test op 1.000 spelers.",
+   "outsideBox": true,
+   "kind": "new_business"
+  },
+  {
+   "title": "Reddit betaalt: een dagelijks spel dat binnen Reddit leeft",
+   "summary": "Met Reddits Devvit bouwen we een dagelijks Engels puzzelspel in een Reddit-post (Black Box: raad de oorzaak). Reddit stuurt de spelers en betaalt de maker: $4.000 bij 5.000 dagelijkse spelers, daarna maandelijks.",
+   "whyNow": "Reddit Developer Funds (H2 2026): $4.000 eenmalig bij 5.000 dagelijkse 'qualified engagers', daarna $111 tot $25.000 per maand. In november 2025 betaalde Reddit al meer dan $163.000 uit.",
+   "money": "Binair: €0, of $4.000 + maandelijks bedrag. Realistisch: eerste uitbetaling na 1-3 maanden, en alleen als het spel aanslaat.",
+   "cost": "€0. Jij: Reddit-ontwikkelaarsaccount, ±10 min.",
+   "effort": "laag",
+   "firstStep": "Prototype in 1 week, testen in een eigen subreddit; daarna mods van passende subreddits om toestemming vragen.",
+   "risks": "5.000 dagelijkse spelers is moeilijk (makers op r/Devvit klagen erover, en over trage betalingen). De voorwaarden veranderen elk halfjaar. Geen verkoop, maar een uitbetaling.",
+   "sources": [
+    {
+     "url": "https://support.reddithelp.com/hc/en-us/articles/50860336905108-Reddit-Developer-Funds-H2-2026-Terms",
+     "title": "Reddit Developer Funds H2 2026: tiers en bedragen"
+    },
+    {
+     "url": "https://developers.reddit.com/docs/blog/2025/12/18/november-payouts",
+     "title": "Nov. 2025: meer dan $163.000 uitbetaald"
+    },
+    {
+     "url": "https://www.reddit.com/r/Devvit/comments/1rpkc19/the_problem_with_reddit_developer_funds/",
+     "title": "Kritiek van makers: drempel is zwaar"
+    }
+   ],
+   "body": "6 · Reddit betaalt\nReddit betaalt makers van spellen op zijn platform: $4.000 bij 5.000 dagelijkse spelers, daarna elke maand tot $25.000.\n\n🤯 Waarom je hier zelf niet op kwam\nJe kent Reddit als forum, niet als iemand die jou betaalt. Reddit stuurt zelf de spelers en betaalt per actieve speler. Geen klanten, geen klantenservice.\n\n💡 Het idee\nEen dagelijks Engels spel in een Reddit-post, elke dag nieuw gemaakt door de agent: \"Black Box: raad in 5 aanwijzingen wat er met deze vlucht gebeurde\" of \"What If: wat gebeurt er?\", met uitleg en een link naar de video.\n\n📈 Bewijs\nDeveloper Funds H2 2026: $4.000 bij 5.000 dagelijkse spelers, daarna $111-25.000/maand (reddithelp.com). Nov. 2025: >$163.000 uitbetaald (developers.reddit.com).\n\n🛠️ Bouwen\nAgents doen alles (TypeScript). Jij: ontwikkelaarsaccount, 10 min.\n\n🎯 Eerste verkoop\nGeen verkoop, maar een uitbetaling. Spelers via een eigen subreddit en passende subreddits (met toestemming van de mods). Eerste euro: 1-3 maanden, als het aanslaat.\n\n💶 Verdienen (schatting): €0 of $4.000 + maandelijks\n💸 Kost: €0\n⚠️ Risico: de drempel is hoog en makers melden trage betalingen.\n👣 Eerste stap: prototype in 1 week.",
+   "outsideBox": true,
+   "kind": "new_business"
+  }
+ ]
+}
