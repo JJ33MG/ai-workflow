@@ -39,7 +39,7 @@ describe.skipIf(!url)("crash explainer site v2 routes (DB)", async () => {
     const html = await r.text();
     expect(html).toContain('<section class="story" id="scene"');                 // the v2 page, not the classic one
     expect(html).not.toMatch(/\{\{/);
-    expect(html).toContain('href="https://buy.stripe.com/test_live"');
+    expect(html).not.toContain("buy.stripe.com"); // cards go to the form; the Stripe link follows the scope approval
     expect(html).toContain("500 Congress Ave, Austin, TX 78701");
     expect(html).toContain('src="https://video.example.test/left.mp4"');
     expect(html).toContain(`We currently work with law firms in ${servedSentence().replace(/'/g, "&#39;")}.`);

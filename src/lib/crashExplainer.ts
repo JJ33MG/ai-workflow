@@ -604,7 +604,9 @@ export function credits(o: { credits: number; creditsExpireAt: Date | null }, ca
   return { total: o.credits, used, left: expired ? 0 : Math.max(0, o.credits - used), expiresAt: o.creditsExpireAt, expired };
 }
 
-export const addCaseUrl = (token: string) => `${config.publicUrl.replace(/\/$/, "")}/crash-explainer/add/${encodeURIComponent(token)}`;
+/** The public site of Crash Explainer (crashexplainer.com since 15 Dec); CRASH_SITE_URL overrides it. */
+export const crashSiteUrl = () => (process.env.CRASH_SITE_URL ?? "https://crashexplainer.com").replace(/\/$/, "");
+export const addCaseUrl = (token: string) => `${crashSiteUrl()}/crash-explainer/add/${encodeURIComponent(token)}`;
 const addMonths = (d: Date, n: number) => { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + n); return x; };
 async function formNotify(notify: (text: string) => Promise<void>, text: string) {
   const since = new Date(Date.now() - 24 * 3600_000);
@@ -755,8 +757,9 @@ export function packageCards(s: CrashSettings): string {
   return s.packages.map((p) => {
     const per = Math.round(p.priceUsdCents / p.cases);
     const save = single.priceUsdCents * p.cases - p.priceUsdCents;
-    const pay = paymentLinkOf(s, p.id);
-    const href = pay || `?package=${p.id}#order`;
+    // Jarne/Claude, 15 Dec: the page promises "nothing is charged before you approve the scope", so every card goes to
+    // the form; the package's Stripe link is sent to the firm after the scope approval (dashboard order).
+    const href = `?package=${p.id}#order`;
     const points = p.cases === 1
       ? ["One animation of one crash", `Delivered within ${DELIVERY_HOURS} hours of your scope approval`, "One round of fact corrections"]
       : [`${p.cases} animations, one per crash`, `Send the cases together or one by one within ${CREDIT_MONTHS} months`, `Each case delivered within ${DELIVERY_HOURS} hours of its scope approval`, "One round of fact corrections per case"];
@@ -766,7 +769,7 @@ export function packageCards(s: CrashSettings): string {
         <p class="pack-per">${p.cases === 1 ? "for one animation" : `${esc(usd(per))} per case`}</p>
         ${save > 0 ? `<p class="pack-save">${esc(usd(save))} less than ${p.cases} single cases</p>` : ""}
         <ul>${points.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-        <a class="btn${p.cases === 1 ? " btn-line" : ""}" href="${esc(href)}" data-pick="${p.id}"${pay ? "" : ` data-form="1"`}>Order now</a>
+        <a class="btn${p.cases === 1 ? " btn-line" : ""}" href="${esc(href)}" data-pick="${p.id}" data-form="1">Order now</a>
       </article>`;
   }).join("\n      ");
 }
@@ -814,7 +817,7 @@ export async function jarneTodo(): Promise<TodoItem[]> {
   const items: (TodoItem | false)[] = [
     !s.postalAddress && { id: "crash-address", title: "Postadres voor de voet van elke mail (CAN-SPAM) invullen", detail: "Dashboard, Crash Explainer, Instellingen.", ...at },
     !mailboxes && { id: "crash-mailboxes", title: "2 verzenddomeinen + 3 mailboxen kopen en instellen (zie STEPS-JARNE.md), dan hier toevoegen", ...at },
-    ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: "Zonder link gaat de knop van die kaart naar het bestelformulier (STEPS-JARNE.md stap 4).", ...at }),
+    ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: "Deze link stuur je het kantoor na zijn akkoord over de opdracht; de kaarten op de site gaan altijd naar het formulier (STEPS-JARNE.md stap 4).", ...at }),
     inReview > 0 && { id: "crash-review", title: `De eerste e-mails nakijken op Telegram of bij Beslissingen (${inReview} wachten)`, ...at },
     !s.demos.length && { id: "crash-demos", title: "Demo's uploaden naar de videoserver (zie het rapport)", ...at },
     !filesKeyStatus().ok && { id: "crash-files-key", title: "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)", ...at },
@@ -851,7 +854,7 @@ export async function crashView() {
   const todo = (await jarneTodo()).map((t) => t.title);
   return {
     settings: { ...s, canSend: gate },
-    pageUrl: `${config.publicUrl.replace(/\/$/, "")}/crash-explainer`,
+    pageUrl: crashSiteUrl(),
     leads: { total: Object.values(leads).reduce((a, b) => a + b, 0), byStatus: leads, suppressed },
     drafts: drafts.map((d) => ({ id: d.id, status: d.status, firm: d.lead.firmName, to: d.lead.email, country: d.lead.country, source: d.lead.sourceUrl, subject: d.subject, body: d.body, issues: complianceIssues(d, s, d.lead.country) })),
     orders: withFiles,

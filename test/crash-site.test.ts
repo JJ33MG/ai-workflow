@@ -19,7 +19,7 @@ describe("the v2 offer page template", () => {
     const html = renderOfferPage(await readFile("src/crashExplainer/offer.html", "utf8"), settings, { assets: "/crash-explainer/assets/abc123" });
     expect(html).not.toMatch(/\{\{/);
     expect(html).toContain('<p class="pack-price">$390</p>');
-    expect(html).toContain('href="https://buy.stripe.com/test_abc" data-pick="single">Order now</a>');   // the old single link
+    expect(html).toContain('href="?package=single#order" data-pick="single" data-form="1">Order now</a>'); expect(html).not.toContain("buy.stripe.com");
     expect(html).toContain("1 Main St, Austin, TX 78701");
     expect(html).not.toContain("Business address to follow");
     expect(html).toContain('src="https://videos.example.test/left.mp4"');

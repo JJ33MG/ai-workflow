@@ -93,7 +93,8 @@ describe("the page shows the packages from the settings", () => {
     expect(html).toContain('<h3 class="pack-name">Five pack</h3>');
     expect(html).toContain('<p class="pack-price">$1,400</p>');
     expect(html).toContain("$280 per case");
-    expect(html).toContain('href="https://buy.stripe.com/pack3" data-pick="pack3">Order now');
+    expect(html).not.toContain("buy.stripe.com"); // nothing charged before the scope approval
+    expect(html).toContain('href="?package=pack3#order" data-pick="pack3" data-form="1">Order now');
     expect(html).toContain('href="?package=single#order" data-pick="single" data-form="1">Order now');
     expect(html).toContain('href="?package=pack5#order" data-pick="pack5" data-form="1">Order now');
     expect(html).toMatch(/within 72 hours of its scope approval/);
