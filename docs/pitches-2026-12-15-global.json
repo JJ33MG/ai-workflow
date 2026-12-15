@@ -1,0 +1,168 @@
+{
+  "date": "2026-12-15",
+  "howToPost": "Per item in 'pitches': POST /api/ideas met het object als JSON-body (admin token). Ze gaan naar Telegram via queueIdea (stille uren tot 08:00 en de daglimiet gelden). Gerangschikt op snelste eerlijke eerste euro. Jarne 15 dec: breed en internationaal, Engelstalig product; geen ideeën voor één klein land.",
+  "pitches": [
+    {
+      "kind": "new_business",
+      "outsideBox": true,
+      "title": "Easy Classics: makkelijke bladmuziek van klassiekers, verkocht via Hal Leonard",
+      "summary": "Eigen beginnersversies (piano, duet, ukelele) van rechtenvrije klassiekers, verkocht via ArrangeMe in de grote bladmuziekwinkels wereldwijd.",
+      "whyNow": "ArrangeMe (van Hal Leonard) zet je arrangementen in winkels als Sheet Music Direct en Noteflight: de kopers zitten er al en zoeken op titel + niveau. Voor rechtenvrije werken krijg je 50% van de verkoopprijs. Claude kan MusicXML schrijven; MuseScore (gratis) maakt er PDF en een luisterversie van om te controleren.",
+      "money": "Prijs ±$4-7 per stuk, wij krijgen 50%. Schatting €0-150/maand na 3 maanden met 60-100 titels; eerste euro na ±2-6 weken (keuring + eerste koper).",
+      "cost": "€0 · ±1 week bouwen; jij ±15 min eenmalig (account + belastingformulier)",
+      "effort": "laag",
+      "firstStep": "ArrangeMe-account op jouw naam; Claude maakt 10 titels (bv. Für Elise makkelijk, Canon in D duet), een tweede agent speelt ze af en controleert.",
+      "risks": "Drukke titels (veel Für Elise-versies); alleen werken die wereldwijd rechtenvrij zijn; muziekfouten moeten eruit vóór upload.",
+      "sources": [
+        {
+          "url": "https://www.arrangeme.com/",
+          "title": "ArrangeMe (Hal Leonard): verkoop via de grote bladmuziekwinkels"
+        },
+        {
+          "url": "https://sellingsheetmusic.com/ep-4-getting-the-most-out-of-arrangeme/",
+          "title": "Interview Hal Leonard: 50% op rechtenvrije arrangementen"
+        },
+        {
+          "url": "https://blog.arrangeme.com/blog/guide-to-public-domain-works",
+          "title": "ArrangeMe: gids rechtenvrije werken (wereldwijd)"
+        }
+      ],
+      "body": "🎹 1 · Easy Classics\nBladmuziek voor beginners van muziek die iedereen kent, verkocht in de winkels waar muzikanten al kopen.\n\n💡 Het idee\nWij maken eigen, makkelijke versies van rechtenvrije klassiekers (Für Elise, Canon in D, Ode an die Freude): piano voor beginners, duetten, ukelele. In het Engels, voor de hele wereld. ArrangeMe (Hal Leonard) zet ze in Sheet Music Direct, Noteflight en andere winkels.\n\n📈 Waarom dit werkt\nDe kopers zijn er al en zoeken op titel + niveau. Voor rechtenvrije werken krijg je 50% (arrangeme.com, interview Hal Leonard). Geen eigen publiek nodig.\n\n🛠️ Hoe wij het bouwen\nClaude schrijft de noten (MusicXML), MuseScore maakt PDF + geluid, een tweede agent luistert mee en zoekt fouten. Wij laden op; jij doet niets per titel.\n\n💶 Verdienen\n$4-7 per stuk, wij 50%. Schatting €0-150/maand na 3 maanden (60-100 titels). Eerste euro: ±2-6 weken.\n\n💸 Kost: €0 · ±1 week; jij ±15 min eenmalig\n⚠️ Risico: populaire titels zijn druk; alleen wereldwijd rechtenvrij werk; elke noot moet kloppen.\n👣 Eerste stap: ArrangeMe-account + 10 titels."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": false,
+      "title": "SheetSmith: slimme Google Sheets- en Excel-sjablonen, verkocht via Google-zoekverkeer",
+      "summary": "Een eigen winkel met kant-en-klare spreadsheets (verhuurbeheer, freelance-inkomsten, trouwbudget) plus gratis rekenpagina's die Google-verkeer trekken.",
+      "whyNow": "Mensen zoeken dagelijks op '... template google sheets'. Sjablonen en spreadsheets zijn bij Gumroad de grootste digitale categorieën; kleine verkopers halen er €400-600/maand mee (verhaal op Medium, schatting). Claude is sterk in formules en kan per sjabloon een gratis online rekenmodule bouwen als SEO-lokker.",
+      "money": "$12-29 per sjabloon, bundel $49. Marge ±90% (Lemon Squeezy ±5% + $0,50, regelt de btw). Schatting €0-300/maand na 3 maanden; eerste euro ±2-6 weken.",
+      "cost": "±€12 domein · ±1 week bouwen; jij ±10 min eenmalig (Lemon Squeezy-account)",
+      "effort": "laag",
+      "firstStep": "5 sjablonen in 1 thema (bv. verhuurders: huurlijst, onderhoud, rendement) met elk een gratis rekenpagina; ook op Gumroad zetten.",
+      "risks": "Veel gratis concurrentie (Vertex42) en Etsy-verkopers; Google-verkeer komt pas na 1-3 maanden.",
+      "sources": [
+        {
+          "url": "https://fungies.io/how-to-sell-spreadsheets-online/",
+          "title": "Spreadsheets verkopen: marges >90%"
+        },
+        {
+          "url": "https://dylan-ryder.medium.com/from-0-to-500-my-first-month-selling-digital-products-on-gumroad-116eb4f43581",
+          "title": "Gumroad-winkel: $400-600/maand"
+        }
+      ],
+      "body": "📊 2 · SheetSmith\nKant-en-klare spreadsheets die een echt probleem oplossen, gevonden via Google.\n\n💡 Het idee\nEen Engelstalige winkel met Google Sheets- en Excel-sjablonen voor één doelgroep tegelijk: eerst verhuurders (huurlijst, onderhoud, rendement), daarna freelancers en trouwbudgetten. Bij elk sjabloon een gratis rekenpagina die Google oppikt.\n\n📈 Waarom dit werkt\n'... template google sheets' wordt wereldwijd elke dag gezocht. Sjablonen zijn de grootste categorie op Gumroad (fungies.io); kleine winkels halen €400-600/maand (medium.com, schatting).\nAnders dan Etsy: digitaal (geen druk of verzending), geen advertenties, eigen site + Gumroad, verkeer uit Google.\n\n🛠️ Hoe wij het bouwen\nClaude bouwt de sheets en test elke formule, een tweede agent controleert. Verkoop via Lemon Squeezy (regelt btw wereldwijd).\n\n💶 Verdienen\n$12-29, bundel $49, marge ±90%. Schatting €0-300/maand na 3 maanden. Eerste euro: ±2-6 weken.\n\n💸 Kost: ±€12 domein · ±1 week\n⚠️ Risico: veel gratis sjablonen; Google-verkeer duurt.\n👣 Eerste stap: 5 verhuur-sjablonen + rekenpagina's."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": false,
+      "title": "Finish Line Prints: jouw loop- of fietsroute als poster, gedrukt en verstuurd door Gelato",
+      "summary": "Klant uploadt zijn GPX-bestand (marathon, fietstocht, hike) en krijgt een strak ontworpen poster thuis, gedrukt en verzonden door Gelato.",
+      "whyNow": "Route-posters verkopen al (Cadence Prints, My Adventure Maps, Etsy-winkels): de vraag is bewezen. Gelato drukt in 30+ landen dichtbij de klant; ingelijste posters vanaf $12,85 (Gelato+). Google Shopping toont producten gratis via Merchant Center, dus kopers zoeken zelf ('marathon route poster').",
+      "money": "€39 poster, €69 ingelijst. Marge na druk + verzending ±€15-30 (schatting). Schatting €0-400/maand na 3 maanden; eerste euro ±3-8 weken.",
+      "cost": "±€12 domein + ±€30 proefposter (jouw akkoord) · ±1,5 week; jij ±10 min eenmalig",
+      "effort": "middel",
+      "firstStep": "Ontwerper + bestelpagina bouwen, 1 proefposter laten drukken en fotograferen, Merchant Center-feed aanzetten.",
+      "risks": "Concurrenten bestaan al; een drukfout kost een herdruk; geen merknamen van wedstrijden gebruiken.",
+      "sources": [
+        {
+          "url": "https://cadenceprints.com/",
+          "title": "Cadence Prints: GPX-route-posters (concurrent)"
+        },
+        {
+          "url": "https://myadventuremaps.com/en/index.html",
+          "title": "My Adventure Maps (concurrent)"
+        },
+        {
+          "url": "https://www.gelato.com/products/posters-frames",
+          "title": "Gelato: ingelijste posters vanaf $12,85"
+        }
+      ],
+      "body": "🏃 3 · Finish Line Prints\nJe eerste marathon aan de muur: jouw eigen route als mooie poster.\n\n💡 Het idee\nIemand uploadt het GPX-bestand van zijn horloge (marathon, fietstocht, hike), kiest stijl en tekst, en bestelt. Gelato drukt en verstuurt, in 30+ landen vlak bij de klant. Engelstalig, voor de hele wereld.\n\n📈 Waarom dit werkt\nRoute-posters verkopen al (cadenceprints.com, myadventuremaps.com, Etsy): bewezen vraag. Gelato: ingelijst vanaf $12,85 (gelato.com). Google Shopping toont producten gratis.\nAnders dan Etsy: elk stuk is uniek uit de eigen data van de klant, eigen site zonder Etsy-kosten en -advertenties, verkeer uit Google-zoeken.\n\n🛠️ Hoe wij het bouwen\nClaude bouwt de ontwerper (kaart van OpenStreetMap-data, met bronvermelding) en de Gelato-koppeling. Een tweede agent kijkt elke poster na vóór druk. Wij hebben geen voorraad.\n\n💶 Verdienen\n€39 / €69 ingelijst, marge ±€15-30. Schatting €0-400/maand na 3 maanden. Eerste euro: ±3-8 weken.\n\n💸 Kost: ±€12 + ±€30 proefposter (jouw akkoord)\n⚠️ Risico: concurrenten; drukfout = herdruk.\n👣 Eerste stap: ontwerper + 1 proefposter."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": false,
+      "title": "StatementSheet: bankafschrift-PDF naar Excel/CSV in 10 seconden",
+      "summary": "Micro-SaaS voor boekhouders en freelancers wereldwijd: upload een PDF-bankafschrift, krijg een gecontroleerde Excel/CSV, betaald per pagina.",
+      "whyNow": "Een eenvoudige bank-statement-converter zou volgens Starter Story >$42K/maand halen; een andere indie-maker meldt $3K/maand. Er is veel zoekverkeer ('bank statement to excel', per bank). AI-vision maakt het lezen van elk formaat goedkoop; wij controleren met beginsaldo + transacties = eindsaldo.",
+      "money": "$15 voor 100 pagina's of $19/maand; kost ons ±€0,01 per pagina (schatting). Schatting €0-400/maand na 3 maanden; eerste euro ±4-10 weken.",
+      "cost": "±€12 domein, draait op Railway · ±1,5 week; jij ±10 min eenmalig (Lemon Squeezy)",
+      "effort": "middel",
+      "firstStep": "Converter + saldo-check bouwen, testen op 30 voorbeeldafschriften van grote internationale banken, 20 SEO-pagina's per bank.",
+      "risks": "Sterke concurrenten (DocuClipper e.a.); bankgegevens zijn gevoelig: na 24 u wissen, nooit bewaren.",
+      "sources": [
+        {
+          "url": "https://x.com/starter_story/status/1967993150506668340",
+          "title": "Starter Story: bank statement converter >$42K/maand"
+        },
+        {
+          "url": "https://medium.com/@rohidasgowda/the-simple-tool-one-developer-built-to-stop-copy-pasting-bank-statements-now-making-3k-month-34c09fdc20a0",
+          "title": "Indie-tool: $3K/maand"
+        },
+        {
+          "url": "https://www.docuclipper.com/",
+          "title": "DocuClipper (concurrent)"
+        }
+      ],
+      "body": "🏦 4 · StatementSheet\nBankafschrift als PDF erin, nette Excel eruit: zonder overtypen.\n\n💡 Het idee\nEen Engelstalige webtool: boekhouders, freelancers en kleine bedrijven uploaden een PDF-afschrift (elke bank, elk land) en krijgen Excel, CSV of een QuickBooks/Xero-bestand. Betalen per pagina of per maand.\n\n📈 Waarom dit werkt\nZo'n simpele converter haalt volgens Starter Story >$42K/maand (x.com); een kleinere $3K/maand (medium.com). Mensen zoeken het zelf op Google, ook per bank ('Revolut statement to Excel').\nConcurrent: DocuClipper (docuclipper.com).\n\n🛠️ Hoe wij het bouwen\nClaude leest de PDF, de code controleert: beginsaldo + transacties = eindsaldo, anders een waarschuwing. Bestanden weg na 24 u. Lemon Squeezy regelt betaling en btw.\n\n💶 Verdienen\n$15 per 100 pagina's of $19/maand; kost ±€0,01/pagina (schatting). Schatting €0-400/maand na 3 maanden. Eerste euro: ±4-10 weken (SEO).\n\n💸 Kost: ±€12 domein · ±1,5 week\n⚠️ Risico: sterke concurrenten; gevoelige data.\n👣 Eerste stap: converter + saldo-check + 20 bankpagina's."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": true,
+      "title": "PrintLab: slimme 3D-printontwerpen in code, betaald door MakerWorld en Cults3D",
+      "summary": "Claude ontwerpt nuttige 3D-printbare dingen in code (lade-indelers, houders, vervangstukjes); we verdienen aan MakerWorld-punten en verkoop op Cults3D.",
+      "whyNow": "MakerWorld (Bambu Lab) betaalt makers punten per download en print, in te wisselen voor cash of cadeaubonnen; sommige makers halen >$1.000/maand, een maker toonde €3.760 aan bonnen + $1.757 cash in een jaar. Cults3D geeft 80% bij betaalde modellen. Sinds nov 2026 eist MakerWorld 3 echte printfoto's per model.",
+      "money": "Punten per download/print + €2-5 per betaald model (Cults3D 80%). Schatting €0-100/maand na 3 maanden; eerste euro ±3-6 weken na de printer.",
+      "cost": "3D-printer ±€200-250 + ±€20/maand filament (jouw akkoord) · ±1 week; jij ±10 min/dag (print starten, 3 foto's)",
+      "effort": "middel",
+      "firstStep": "Bij Ja: printer kiezen (jouw akkoord), Claude maakt 10 aanpasbare ontwerpen (OpenSCAD), jij print en fotografeert er 1 per dag.",
+      "risks": "Geen printer = geen uploads; 'AI-rommel' wordt slecht ontvangen: alleen echt geprinte, nuttige ontwerpen.",
+      "sources": [
+        {
+          "url": "https://makerworld.com/en/community/post/1676111",
+          "title": "MakerWorld: punten, sommige makers ~$20K/maand"
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/makerworld/tutorials/creator-commission-incentives",
+          "title": "MakerWorld: makers >$1.000/maand"
+        },
+        {
+          "url": "https://makerworld.com/en/community/post/1934883",
+          "title": "MakerWorld: 3 echte printfoto's verplicht"
+        },
+        {
+          "url": "https://cults3d.com/en/blog/articles/how-to-make-money-3d-models-3d-printing",
+          "title": "Cults3D: 80% voor de maker"
+        }
+      ],
+      "body": "🧩 5 · PrintLab\nClaude ontwerpt, jouw printer bewijst het, miljoenen makers downloaden.\n\n💡 Het idee\nNuttige 3D-printbare dingen, in code ontworpen en aanpasbaar: lade-indelers op maat, kabelhouders, vervangknopjes. Gratis op MakerWorld (we verdienen punten per download en print), premium versies op Cults3D. Engelstalig, wereldwijd publiek.\n\n📈 Waarom dit werkt\nMakerWorld (Bambu Lab) betaalt punten om in te wisselen voor cash; makers halen >$1.000/maand (wiki.bambulab.com), één maker €3.760 bonnen + $1.757 cash in een jaar. Cults3D: 80% voor de maker (cults3d.com). Kopers zoeken zelf op de site.\n\n🛠️ Hoe wij het bouwen\nClaude schrijft het ontwerp (OpenSCAD), test of het printbaar is, maakt tekst en print-instellingen. MakerWorld eist 3 echte printfoto's: jij start een print en maakt de foto's.\n\n💶 Verdienen\nPunten + €2-5 per betaald model. Schatting €0-100/maand na 3 maanden. Eerste euro: ±3-6 weken na de printer.\n\n💸 Kost: printer ±€200-250 + ±€20/maand (jouw akkoord)\n⚠️ Risico: kost jou ±10 min/dag; alleen echt nuttige ontwerpen.\n👣 Eerste stap: printer kiezen + 10 ontwerpen."
+    },
+    {
+      "kind": "new_business",
+      "outsideBox": false,
+      "title": "Framer-sjablonen: kant-en-klare websites verkopen op de Framer Marketplace",
+      "summary": "Wij maken websitesjablonen voor één beroep (bv. tandarts, coach, SaaS) en verkopen ze op de Framer Marketplace, zonder platformkosten.",
+      "whyNow": "Framer rekent geen platformkosten: je houdt elke dollar. Sjablonen kosten $30-70 en via de remix-link krijg je 50% van het eerste jaar Framer-abonnement van de koper. Makers melden $300-5.000/maand; één had 8 maanden nodig voor zijn eerste $1.000. Kopers zoeken in de Marketplace zelf.",
+      "money": "$39-79 per sjabloon + 50% van het eerste jaar Framer-abonnement. Schatting €0-200/maand na 4 maanden; eerste euro ±1-3 maanden (keuring + eerste koper).",
+      "cost": "€0 (Framer-creatoraccount gratis) · ±2 weken per eerste sjabloon; jij ±15 min eenmalig",
+      "effort": "hoog",
+      "firstStep": "Eerst testen of Claude via Framers MCP-plugin een sjabloon kan bouwen; lukt dat, 1 sjabloon voor 1 beroep + insturen.",
+      "risks": "Hoge ontwerpnorm en keuring door Framer; trage start (maanden).",
+      "sources": [
+        {
+          "url": "https://www.framer.com/creators",
+          "title": "Framer: verkopen zonder platformkosten"
+        },
+        {
+          "url": "https://holygrid.studio/blog/submit-framer-template",
+          "title": "50% commissie via remix-link"
+        },
+        {
+          "url": "https://uxdesign.cc/10-ways-designers-can-make-1-10k-per-month-with-framer-in-2024-37a073409211",
+          "title": "Framer-sjablonen: $30-70, $300-3.000/maand"
+        }
+      ],
+      "body": "🖼️ 6 · Framer-sjablonen\nKant-en-klare websites verkopen in een winkel vol kopers, zonder commissie.\n\n💡 Het idee\nWij maken Engelstalige websitesjablonen in Framer voor één beroep tegelijk (tandarts, coach, kleine SaaS). Kopers vinden ze in de Framer Marketplace, passen tekst en foto's aan en zetten hun site online.\n\n📈 Waarom dit werkt\nFramer rekent geen platformkosten (framer.com/creators). Sjablonen kosten $30-70 en via de remix-link krijg je 50% van het eerste jaar abonnement (holygrid.studio). Makers melden $300-3.000/maand (uxdesign.cc), maar één had 8 maanden nodig voor $1.000.\n\n🛠️ Hoe wij het bouwen\nClaude ontwerpt in code en bouwt via Framers MCP-plugin (eerst testen of dat goed genoeg lukt). Een tweede agent controleert op mobiel, tekst en snelheid. Jij stuurt het in.\n\n💶 Verdienen\n$39-79 + 50% eerste jaar abonnement. Schatting €0-200/maand na 4 maanden. Eerste euro: ±1-3 maanden.\n\n💸 Kost: €0 · ±2 weken\n⚠️ Risico: hoge ontwerpnorm + keuring; trage start.\n👣 Eerste stap: test met Framers MCP + 1 sjabloon."
+    }
+  ]
+}
