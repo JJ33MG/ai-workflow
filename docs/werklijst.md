@@ -50,7 +50,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 
 - [x] (15 dec) Marketing- en SEO-strateeg per bedrijf live; crashexplainer.com sitemap, canonical en gestructureerde gegevens live
 - [x] (15 dec) Prototype The Sticks: Tiny Town op het dashboard (Games); wacht op Jarnes oordeel (10 min spelen)
-- [ ] (16 dec 00:20) The Sticks: 3 nieuwe afleveringen (S2E6-8) — helper bezig
+- [x] (16 dec 00:45) The Sticks S2E6-8 gemaakt en in de bibliotheek (cadeau voor mama, Biscuit ziek, 47 familiefoto's); passeren de controle. S2E2 en S2E3 halen de tekstcontrole niet en wachten op Jarnes Approve
 
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
