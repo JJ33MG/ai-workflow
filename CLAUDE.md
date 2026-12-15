@@ -37,6 +37,8 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 
 - Every agent learns (Jarne, 15 Dec): all agents work like the learning trader: every day they gather new evidence for their job, form hypotheses, test them (on paper or small, within the existing approval and spending rules), let a critic argue against them, keep or drop lessons from real results, and get measurably better. Shared machinery lives in `src/lib/learningLoop.ts`; each agent shows its scoreboard, lessons and cost on the dashboard. Learning never spends money or posts by itself: it proposes, Jarne approves.
 
+- Marketing and SEO per business (Jarne, 15 Dec: "really important for all my businesses"): every business with a site or storefront has its own marketing strategy, written for that business (RoamGem is not marketed like Crash Explainer or an Apify listing), and a marketing + SEO strategist on the learning loop that keeps improving that site and its search ranking: nightly technical SEO checks of its own pages, proposals with exact texts, lessons kept only from real results. It never edits a site, posts or spends by itself; small RoamGem text fixes and new RoamGem SEO pages follow the Autonomy rule, everything else visible needs Jarne's approval. A new business with a site gets its strategist without extra edits (derived from `src/businesses.ts`).
+
 - Always working (Jarne, 10 Dec): Claude is the top CEO above the CEO agent and keeps improving the Brain and its businesses day and night. The backlog is `docs/werklijst.md`; a scheduled work block every few hours takes the top item that does not wait on Jarne, finishes it and logs it in the calendar. Jarne steers; all existing rules (spending, approvals, bans, push windows) stay in force.
 
 ## Checks
