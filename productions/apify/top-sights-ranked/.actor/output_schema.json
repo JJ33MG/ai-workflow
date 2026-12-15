@@ -3,11 +3,13 @@
   "title": "Output of top-sights-ranked",
   "properties": {
     "results": {
+      "type": "string",
       "title": "Ranked sights",
       "description": "One item per sight, ranked per place by 60-day Wikipedia pageviews (default dataset).",
       "template": "{{links.apiDefaultDatasetUrl}}/items"
     },
     "summary": {
+      "type": "string",
       "title": "Run summary",
       "description": "SUMMARY record in the default key-value store: what was searched, how many results, and why the run stopped.",
       "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/SUMMARY"

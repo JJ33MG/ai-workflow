@@ -9,15 +9,24 @@
       "type": "array",
       "editor": "stringList",
       "description": "Start, optional stops and end, in order. Each is a place name (\"Lyon, France\") or \"lat,lon\" (\"45.764,4.8357\"). 2 to 25 waypoints. Names are looked up with OpenStreetMap Nominatim.",
-      "prefill": ["Munich, Germany", "Verona, Italy"],
+      "prefill": [
+        "Munich, Germany",
+        "Verona, Italy"
+      ],
       "sectionCaption": "Route"
     },
     "routing": {
       "title": "How to connect the waypoints",
       "type": "string",
       "editor": "select",
-      "enum": ["driving", "straight"],
-      "enumTitles": ["Driving route (OSRM)", "Straight lines between waypoints"],
+      "enum": [
+        "driving",
+        "straight"
+      ],
+      "enumTitles": [
+        "Driving route (OSRM)",
+        "Straight lines between waypoints"
+      ],
       "default": "driving",
       "description": "Only used with waypoints. Driving uses an OSRM routing server (see Advanced)."
     },
@@ -29,11 +38,17 @@
     },
     "polylinePrecision": {
       "title": "Polyline precision",
-      "type": "integer",
+      "type": "string",
       "editor": "select",
-      "enum": [5, 6],
-      "enumTitles": ["5 (Google, OSRM default)", "6 (polyline6: Valhalla, OSRM polyline6)"],
-      "default": 5,
+      "enum": [
+        "5",
+        "6"
+      ],
+      "enumTitles": [
+        "5 (Google, OSRM default)",
+        "6 (polyline6: Valhalla, OSRM polyline6)"
+      ],
+      "default": "5",
       "description": "Decimal precision of the encoded polyline."
     },
     "geoJson": {
@@ -55,11 +70,63 @@
       "description": "One or more categories. Each place gets the first category it matches, in the order you chose.",
       "items": {
         "type": "string",
-        "enum": ["fuel", "ev_charging", "rest_area", "truck_parking", "parking", "toilets", "drinking_water", "campsite", "hotel", "restaurant", "fast_food", "cafe", "supermarket", "viewpoint", "attraction", "picnic_site", "pharmacy", "hospital", "atm", "car_repair"],
-        "enumTitles": ["Fuel station", "EV charging station", "Rest area / motorway services", "Truck parking", "Parking", "Public toilets", "Drinking water", "Campsite / caravan site", "Hotel / motel / guest house / hostel", "Restaurant", "Fast food", "Café", "Supermarket / convenience store", "Viewpoint", "Attraction / museum / castle", "Picnic site", "Pharmacy", "Hospital", "ATM", "Car repair"]
+        "enum": [
+          "fuel",
+          "ev_charging",
+          "rest_area",
+          "truck_parking",
+          "parking",
+          "toilets",
+          "drinking_water",
+          "campsite",
+          "hotel",
+          "restaurant",
+          "fast_food",
+          "cafe",
+          "supermarket",
+          "viewpoint",
+          "attraction",
+          "picnic_site",
+          "pharmacy",
+          "hospital",
+          "atm",
+          "car_repair"
+        ],
+        "enumTitles": [
+          "Fuel station",
+          "EV charging station",
+          "Rest area / motorway services",
+          "Truck parking",
+          "Parking",
+          "Public toilets",
+          "Drinking water",
+          "Campsite / caravan site",
+          "Hotel / motel / guest house / hostel",
+          "Restaurant",
+          "Fast food",
+          "Caf\u00e9",
+          "Supermarket / convenience store",
+          "Viewpoint",
+          "Attraction / museum / castle",
+          "Picnic site",
+          "Pharmacy",
+          "Hospital",
+          "ATM",
+          "Car repair"
+        ]
       },
-      "default": ["fuel", "ev_charging", "rest_area", "toilets"],
-      "prefill": ["fuel", "ev_charging", "rest_area", "toilets"],
+      "default": [
+        "fuel",
+        "ev_charging",
+        "rest_area",
+        "toilets"
+      ],
+      "prefill": [
+        "fuel",
+        "ev_charging",
+        "rest_area",
+        "toilets"
+      ],
       "sectionCaption": "What to find"
     },
     "customTags": {
@@ -104,7 +171,7 @@
       "title": "Overpass API endpoint",
       "type": "string",
       "editor": "textfield",
-      "description": "Optional: your own or a commercial Overpass endpoint (…/api/interpreter). Empty = public Overpass servers, used politely (one query at a time)."
+      "description": "Optional: your own or a commercial Overpass endpoint (\u2026/api/interpreter). Empty = public Overpass servers, used politely (one query at a time)."
     }
   }
 }
