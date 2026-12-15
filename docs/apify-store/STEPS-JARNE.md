@@ -67,6 +67,10 @@ Zonder deze gegevens kun je geen prijs zetten. Uitbetaling gebeurt maandelijks (
 
 ## Stap 5. Publiceren met prijs (10 min per Actor)
 
+Eerst eenmalig (Jarne, 15 dec): staat op de tab **Publishing** "You need a public account to publish Actors", open dan
+je profiel (Settings > Account > "View your public profile", of je profielpagina zelf): daar staat een knop om je
+profiel **public** te maken. Zet je naam eerst op `Waypoint Data` (First/Last name), niet je eigen naam.
+
 Begin met **top-sights-ranked**, daarna **route-corridor-places**.
 
 1. **My Actors** > klik de Actor > tab **Publishing**.
