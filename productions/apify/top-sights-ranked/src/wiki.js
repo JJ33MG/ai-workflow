@@ -120,10 +120,10 @@ async function sparql(fetchFn, query, opts) {
  */
 export async function wikidataTypes(fetchFn, qids, { wait, classes = [], hierarchy = classes.length > 0, timeoutMs = 25_000, retries = 1 } = {}) {
   const valid = qids.filter((q) => /^Q\d+$/.test(q));
-  const out = new Map(valid.map((q) => [q, { instanceOf: [], heritage: [], classes: [] }]));
+  const out = new Map(valid.map((q) => [q, { instanceOf: [], heritage: [], classes: [], demolished: false }]));
   if (!valid.length) return out;
   const items = valid.map((q) => `wd:${q}`).join(" ");
-  const direct = `{ VALUES ?item { ${items} } VALUES ?p { wdt:P31 wdt:P1435 } ?item ?p ?v . }`;
+  const direct = `{ VALUES ?item { ${items} } VALUES ?p { wdt:P31 wdt:P1435 wdt:P576 } ?item ?p ?v . }`;
   // gearing "forward": walk up from each item, never down from the (huge) classes
   const tree = `{ VALUES ?item { ${items} } ?item wdt:P31/wdt:P279* ?v . hint:Prior hint:gearing "forward" . FILTER(?v IN (${classes.map((q) => `wd:${q}`).join(", ")})) BIND("class" AS ?p) }`;
   const query = hierarchy ? `SELECT DISTINCT ?item ?p ?v WHERE { ${direct} UNION ${tree} }` : `SELECT ?item ?p ?v WHERE ${direct}`;
@@ -131,6 +131,8 @@ export async function wikidataTypes(fetchFn, qids, { wait, classes = [], hierarc
   for (const b of data.results?.bindings ?? []) {
     const slot = out.get(entity(b.item.value));
     if (!slot) continue;
+    // P576: dissolved, abolished or demolished date (a palace lost in 1755, an old stadium, a former state)
+    if (b.p.value.endsWith("P576")) { slot.demolished = true; continue; }
     const v = entity(b.v.value);
     const list = b.p.value === "class" ? slot.classes : b.p.value.endsWith("P31") ? slot.instanceOf : slot.heritage;
     if (!list.includes(v)) list.push(v);

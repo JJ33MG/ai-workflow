@@ -107,7 +107,7 @@ async function candidates(fetchFn, lang, center, radiusKm, wait) {
 const sumViews = (pv) => Object.values(pv ?? {}).reduce((s, v) => s + (Number(v) || 0), 0);
 const chunks = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
-const NO_TYPES = { instanceOf: [], heritage: [], classes: [] };
+const NO_TYPES = { instanceOf: [], heritage: [], classes: [], demolished: false };
 
 /**
  * Wikidata types for a batch: the class hierarchy first; if that fails (timeout, overload), the direct P31 values.
@@ -160,6 +160,7 @@ export async function sightsForPlace(input, place, { fetchFn, log, wait = sleep,
   const decided = (r) => !r.qid || types.has(r.qid) || failed.has(r.qid);
   const keep = (r) => {
     const category = classify(typeOf(r).instanceOf, typeOf(r).classes);
+    if (input.onlySights && typeOf(r).demolished) return false; // gone: a demolished building, a dissolved state
     return !input.onlySights || isSight(category) || (input.includeUnclassified && category === "other");
   };
   for (;;) {
@@ -196,6 +197,7 @@ export async function sightsForPlace(input, place, { fetchFn, log, wait = sleep,
       description: d.description ?? null,
       category,
       isSight: isSight(category),
+      demolished: !!t.demolished,
       heritage: t.heritage.length > 0,
       heritageDesignations: t.heritage,
       pageviews60d: views,

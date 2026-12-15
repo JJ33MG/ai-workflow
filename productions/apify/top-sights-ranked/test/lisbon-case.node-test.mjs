@@ -141,3 +141,17 @@ test("speed: 2 dense places with default input need few sequential round trips, 
   // with ~0.5 s per request on the real APIs this is ~7 s of waiting; the old code needed 21+ details rounds per place
   assert.ok(Date.now() - started < 2000);
 });
+
+test("demolished or dissolved places (Wikidata P576) are not sights", async () => {
+  const withGone = () => {
+    const wd = fixture("lisbon-case-wikidata.json");
+    wd.results.bindings.push({ item: { type: "uri", value: "http://www.wikidata.org/entity/Q910003" }, p: { type: "uri", value: "http://www.wikidata.org/prop/direct/P576" }, v: { type: "literal", value: "2003-01-01T00:00:00Z" } });
+    return wd;
+  };
+  const routes = lisbonRoutes([{ match: (u) => new URL(u).host === "query.wikidata.org", body: withGone }]);
+  const { items } = await run({ places: ["Lisbon"], radiusKm: 8, includeSummary: false }, routes);
+  assert.ok(!items.some((i) => i.title === "Estádio da Luz"), "the demolished stadium is left out");
+  assert.ok(items.some((i) => i.title === "25 de Abril Bridge"));
+  const all = await run({ places: ["Lisbon"], radiusKm: 8, includeSummary: false, onlySights: false }, routes);
+  assert.equal(all.items.find((i) => i.title === "Estádio da Luz").demolished, true);
+});
