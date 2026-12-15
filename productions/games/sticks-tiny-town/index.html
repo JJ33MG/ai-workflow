@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Sticks: Tiny Town</title>
+<style>
+@font-face{font-family:'Fredoka';font-weight:500;font-style:normal;font-display:swap;src:url(fonts/fredoka-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Fredoka';font-weight:600;font-style:normal;font-display:swap;src:url(fonts/fredoka-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Fredoka';font-weight:700;font-style:normal;font-display:swap;src:url(fonts/fredoka-latin-700-normal.woff2) format('woff2')}
+:root{
+  --ink:#221E26; --paper:#FFFBF4; --gold:#FFC93C; --gold-deep:#E9A21C; --rose:#E2557A; --moss:#56966E;
+  --desk-a:#24364A; --desk-b:#3D4A7A; --app:#F3F4F6; --app-line:#DADDE3; --app-text:#5B6070;
+  --strip-h:clamp(150px,22vh,280px); --bar-h:44px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--desk-a);font-family:Fredoka,ui-rounded,"Segoe UI",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;touch-action:manipulation}
+button{font:inherit;color:inherit}
+
+/* ---------- the mock desktop: real work above, the town below */
+#desk{position:fixed;inset:0;background:
+  radial-gradient(120% 90% at 85% 10%,rgba(255,190,140,.22),transparent 55%),
+  radial-gradient(90% 80% at 10% 30%,rgba(120,200,190,.18),transparent 60%),
+  linear-gradient(160deg,var(--desk-a),var(--desk-b));}
+#win{position:absolute;left:max(16px,9vw);right:max(16px,30vw);top:max(14px,6vh);bottom:calc(var(--strip-h) + var(--bar-h) + 3vh);
+  background:var(--app);border-radius:10px;box-shadow:0 24px 60px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.2);overflow:hidden;display:flex;flex-direction:column}
+#win .title{height:32px;display:flex;align-items:center;gap:7px;padding:0 12px;background:#E6E8EC;border-bottom:1px solid var(--app-line);font:500 13px/1 system-ui,sans-serif;color:var(--app-text)}
+#win .title i{width:11px;height:11px;border-radius:50%;background:#D1D4DA}
+#win .title span{margin-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet{flex:1;display:grid;grid-template-columns:40px repeat(7,minmax(54px,1fr));grid-auto-rows:24px;font:400 12px/24px system-ui,sans-serif;color:var(--app-text);overflow:hidden}
+#sheet div{border-right:1px solid var(--app-line);border-bottom:1px solid var(--app-line);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet .h{background:#ECEEF1;text-align:center;font-weight:600}
+#sheet .n{text-align:right;font-variant-numeric:tabular-nums}
+#sheet .sel{outline:2px solid #4C8BF5;outline-offset:-2px;background:#fff}
+#note{position:absolute;right:max(16px,4vw);top:max(18px,9vh);width:min(190px,30vw);padding:14px 14px 18px;background:#FFF1A8;color:#5A4B1E;font:500 14px/1.35 system-ui,sans-serif;
+  box-shadow:0 10px 24px rgba(0,0,0,.25);transform:rotate(2.5deg)}
+#taskbar{position:absolute;left:0;right:0;bottom:0;height:var(--bar-h);background:rgba(18,20,30,.82);backdrop-filter:blur(8px);display:flex;align-items:center;gap:10px;padding:0 14px;color:#E8EAF0;font:500 13px system-ui,sans-serif}
+#taskbar .app{width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,.14)}
+#taskbar .app.on{background:rgba(255,255,255,.3);box-shadow:inset 0 -2px 0 #9FD3FF}
+#taskbar .app.town{background:linear-gradient(#8DC163 55%,#B98B5E 55%);position:relative}
+#taskbar .app.town::after{content:"";position:absolute;left:9px;top:6px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--ink)}
+#taskbar .sp{flex:1}
+
+/* ---------- the strip */
+#strip{position:absolute;left:0;right:0;bottom:var(--bar-h);height:var(--strip-h);user-select:none;-webkit-user-select:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18%);mask-image:linear-gradient(to bottom,transparent 0,#000 18%)}
+body[data-view=strip] #desk>*:not(#strip){display:none}
+body[data-view=strip] #strip{bottom:0;height:100%}
+body[data-view=strip] #cv{-webkit-mask-image:none;mask-image:none}
+
+#hud{position:absolute;left:10px;right:10px;top:clamp(8px,9%,16px);display:flex;justify-content:flex-start;align-items:flex-start;pointer-events:none;gap:8px}
+#hud>*{pointer-events:auto}
+#counter{display:flex;align-items:center;gap:8px;background:var(--paper);border:2px solid var(--ink);border-radius:14px;padding:4px 10px 4px 7px;box-shadow:0 2px 0 var(--ink);min-width:0;transform-origin:20% 50%}
+#counter.bump{animation:bump .22s ease-out}
+@keyframes bump{40%{transform:scale(1.07,0.94)}100%{transform:none}}
+.blk{display:inline-block;width:15px;height:15px;flex:none;background:linear-gradient(135deg,#FFDB8E 0 30%,#F2B65A 30% 100%);border:1.6px solid var(--ink);border-radius:3px;box-shadow:inset -3px -3px 0 #D4923C}
+#counter .blk{width:20px;height:20px;border-width:2px;border-radius:4px;box-shadow:inset -4px -4px 0 #D4923C}
+#counter .vals{display:flex;flex-direction:column;line-height:1;min-width:0}
+#num{font-weight:700;font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+#rate{font-weight:500;font-size:11px;color:#6B6273;margin-left:6px}
+#goal{display:flex;align-items:center;gap:6px;margin-top:3px;font-weight:500;font-size:11px;color:#4B4452;white-space:nowrap}
+#goal i{display:block;width:64px;height:6px;border-radius:3px;background:#EADFCF;border:1.4px solid var(--ink);overflow:hidden}
+#goalBar{display:block;height:100%;background:var(--gold);transform-origin:left;transform:scaleX(0);transition:transform .3s}
+#btns{display:flex;gap:6px}
+.hbtn{position:relative;width:36px;height:36px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);box-shadow:0 2px 0 var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.hbtn:hover{background:#fff}
+.hbtn:active{transform:translateY(2px);box-shadow:none}
+.hbtn:focus-visible,.buy:focus-visible,.seg button:focus-visible,.plain:focus-visible{outline:3px solid #6FA0FF;outline-offset:2px}
+.hbtn svg{width:20px;height:20px}
+#bBuild.ready{background:var(--gold);animation:nudge 2.4s ease-in-out infinite}
+@keyframes nudge{0%,80%,100%{transform:none}86%{transform:rotate(-10deg)}92%{transform:rotate(8deg)}}
+#buildBadge{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--rose);border:2px solid var(--ink)}
+#bSound .on-i{display:none}
+#bSound.on .on-i{display:block} #bSound.on .off-i{display:none}
+#toast{position:absolute;left:50%;top:clamp(8px,9%,16px);transform:translate(-50%,-140%);opacity:0;background:var(--ink);color:#FFF6E4;font-weight:600;font-size:13px;padding:7px 14px;border-radius:999px;white-space:nowrap;transition:transform .35s cubic-bezier(.3,1.5,.6,1),opacity .25s;pointer-events:none;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+#toast.on{transform:translate(-50%,0);opacity:1}
+
+/* ---------- panels rise above the strip so they never cover the town */
+.pop{position:absolute;left:10px;bottom:calc(100% + 10px);width:min(350px,calc(100vw - 20px));max-height:min(62vh,520px);overflow:auto;background:var(--paper);border:2px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 18px 40px rgba(0,0,0,.3);padding:12px;animation:rise .22s cubic-bezier(.3,1.4,.6,1)}
+.pop[hidden]{display:none}
+@keyframes rise{from{transform:translateY(10px) scale(.97);opacity:0}}
+body[data-view=strip] .pop{bottom:auto;top:6px;max-height:calc(100% - 12px);left:auto;right:10px;width:min(350px,calc(100vw - 20px))}
+.pop h2{margin:2px 4px 8px;font-size:16px;font-weight:700}
+#buildList{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.row{display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center;padding:6px 8px 6px 4px;border-radius:12px;background:#F6EEE2}
+.row .thumb{width:56px;height:42px}
+.row .txt{display:flex;flex-direction:column;min-width:0}
+.row b{font-weight:600;font-size:14px}
+.row span{font-size:12px;line-height:1.3;color:#5C5363}
+.row.done{opacity:.62;background:transparent}
+.row.locked{background:transparent}
+.row.locked b{color:#8E8594}
+.built{font-style:normal;font-size:12px;font-weight:600;color:#6F7F5A;padding:0 4px}
+.row.locked .built{color:#8E8594}
+.buy{display:flex;align-items:center;gap:5px;border:2px solid var(--ink);background:var(--gold);border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 2px 0 var(--ink)}
+.buy:active{transform:translateY(2px);box-shadow:none}
+.buy:disabled{background:#EFE6D8;color:#8E8594;cursor:default;box-shadow:none}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-top:1.5px dashed #E3D7C6;font-size:14px;font-weight:500}
+.opt:first-of-type{border-top:0}
+.seg{display:flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 10px;cursor:pointer;font-weight:600;font-size:13px}
+.seg button+button{border-left:2px solid var(--ink)}
+.seg button.on{background:var(--gold)}
+.plain{border:2px solid var(--ink);background:#fff;border-radius:10px;padding:6px 10px;cursor:pointer;font-weight:600;font-size:13px}
+.plain.danger{color:#B23A3A}
+.switch{appearance:none;width:42px;height:24px;border-radius:12px;border:2px solid var(--ink);background:#EFE6D8;position:relative;cursor:pointer;margin:0}
+.switch::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--ink);box-sizing:border-box;transition:left .15s}
+.switch:checked{background:var(--moss)} .switch:checked::after{left:20px}
+.hint{font-size:12px;color:#6B6273;margin:8px 4px 2px;line-height:1.35}
+
+@media (max-width:640px){
+  #win{right:16px;bottom:calc(var(--strip-h) + var(--bar-h) + 120px)}
+  #note{top:auto;bottom:calc(var(--strip-h) + var(--bar-h) + 16px);right:20px;width:62vw;transform:rotate(-1.5deg)}
+  #sheet{grid-template-columns:30px repeat(4,minmax(54px,1fr))}
+  #sheet .x{display:none}
+  #num{font-size:17px}
+  #goal i{width:44px}
+  .hbtn{width:32px;height:32px}
+  body[data-view=strip] .pop{right:10px;width:calc(100vw - 20px)}
+}
+@media (prefers-reduced-motion:reduce){#bBuild.ready{animation:none}.pop{animation:none}#counter.bump{animation:none}}
+</style>
+</head>
+<body data-view="desk">
+<div id="desk">
+  <div id="win" aria-hidden="true">
+    <div class="title"><i></i><i></i><i></i><span>budget_final_FINAL_v3.sheet</span></div>
+    <div id="sheet"></div>
+  </div>
+  <div id="note" aria-hidden="true">Meeting moved to 3:30.<br>Don't forget the thing.<br>(What thing??)</div>
+
+  <div id="strip">
+    <canvas id="cv" aria-label="Tiny Town: the Sticks family living at the bottom of your screen"></canvas>
+    <div id="hud">
+      <div id="counter" role="status" aria-live="off">
+        <i class="blk" aria-hidden="true"></i>
+        <div class="vals">
+          <div><span id="num">0</span><span id="rate">+0/s</span></div>
+          <div id="goal"><span id="goalName">Next: House</span><i aria-hidden="true"><em id="goalBar"></em></i></div>
+        </div>
+      </div>
+      <div id="btns">
+        <button class="hbtn" id="bBuild" aria-label="Build" aria-expanded="false" title="Build">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#221E26" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l4 4"/><path d="M12.5 4.5l7 7-2 2-7-7z" fill="#FFF"/><path d="M11 9L4 16l3 3 7-7"/></svg>
+          <span id="buildBadge" hidden></span>
+        </button>
+        <button class="hbtn" id="bSound" aria-label="Sound off" aria-pressed="false" title="Sound">
+          <svg class="off-i" viewBox="0 0 24 24" fill="none" stroke="#221E26" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#FFF"/><path d="M17 9l4 6M21 9l-4 6"/></svg>
+          <svg class="on-i" viewBox="0 0 24 24" fill="none" stroke="#221E26" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#FFC93C"/><path d="M16.5 9a4 4 0 010 6M19 6.5a7.5 7.5 0 010 11"/></svg>
+        </button>
+        <button class="hbtn" id="bMenu" aria-label="Settings" aria-expanded="false" title="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#221E26" stroke-width="2.2" stroke-linecap="round"><circle cx="5.5" cy="12" r="1.6" fill="#221E26"/><circle cx="12" cy="12" r="1.6" fill="#221E26"/><circle cx="18.5" cy="12" r="1.6" fill="#221E26"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="toast" role="status"></div>
+    <div class="pop" id="buildPanel" hidden>
+      <h2>Build something</h2>
+      <ul id="buildList"></ul>
+      <p class="hint">The Sticks collect blocks on their own. Tap a Stick, a tree or the pile for a little extra.</p>
+    </div>
+    <div class="pop" id="menuPanel" hidden>
+      <h2>Settings</h2>
+      <label class="opt">Sound <input type="checkbox" class="switch" id="optSound"></label>
+      <div class="opt">Speed <div class="seg"><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></div></div>
+      <div class="opt">View <div class="seg"><button data-view="desk">On a desktop</button><button data-view="strip">Strip only</button></div></div>
+      <div class="opt">Videos <button class="plain" id="optClip">Clip mode (for videos)</button></div>
+      <div class="opt">Progress <button class="plain danger" id="optReset">Start a new town</button></div>
+      <p class="hint">Your town is saved in this browser. While you're away the Sticks keep working (up to 8 hours).</p>
+    </div>
+  </div>
+
+  <div id="taskbar" aria-hidden="true"><span class="app"></span><span class="app on"></span><span class="app"></span><span class="app town"></span><span class="sp"></span><span id="clock"></span></div>
+</div>
+<script>
+// the pretend spreadsheet above the town
+(function () {
+  const s = document.getElementById('sheet');
+  const cols = ['', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  const rows = [['Item', 'Q1', 'Q2', 'Q3', 'Q4', 'Total', 'Notes'], ['Coffee', '412', '398', '455', '502', '1,767', 'too much?'], ['Snacks', '120', '135', '118', '160', '533', ''], ['Printer ink', '88', '91', '0', '240', '419', 'why'],
+    ['Team lunch', '300', '300', '300', '300', '1,200', ''], ['Plants', '45', '12', '30', '8', '95', 'RIP fern'], ['Software', '980', '980', '1,020', '1,020', '4,000', ''], ['Chairs', '0', '650', '0', '0', '650', ''],
+    ['Misc', '77', '64', '93', '51', '285', '??'], ['', '', '', '', '', '', ''], ['Total', '2,022', '2,630', '2,016', '2,281', '8,949', 'check']];
+  const add = (t, c) => { const d = document.createElement('div'); d.textContent = t; if (c) d.className = c; s.append(d); };
+  cols.forEach((c, i) => add(c, 'h' + (i > 4 ? ' x' : '')));
+  for (let r = 0; r < 18; r++) {
+    add(String(r + 1), 'h');
+    const row = rows[r] || ['', '', '', '', '', '', ''];
+    row.forEach((v, i) => add(v, (i > 0 && i < 6 ? 'n' : '') + (i > 3 ? ' x' : '') + (r === 4 && i === 5 ? ' sel' : '')));
+  }
+})();
+</script>
+<script src="src/art.js"></script>
+<script src="src/buildings.js"></script>
+<script src="src/lines.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

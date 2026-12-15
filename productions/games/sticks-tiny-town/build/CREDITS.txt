@@ -1,0 +1,2 @@
+The Sticks: Tiny Town. Code, drawings and sounds made for this game (drawn on canvas, sounds synthesised live with WebAudio).
+Font: Fredoka (SIL Open Font License 1.1), via Fontsource. No other third-party code or assets.
