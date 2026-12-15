@@ -68,8 +68,8 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     await ce.gatherLeads({ states: ["TX"], deps });
     const prompts: string[] = [];
     const ask = async (o: { prompt: string }) => { prompts.push(o.prompt); return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note." }; };
-    expect(await ce.draftEmails({ ask })).toEqual({ drafted: 2, failed: 0 });
-    expect(await ce.draftEmails({ ask })).toEqual({ drafted: 0, failed: 0 });
+    expect(await ce.draftEmails({ ask })).toMatchObject({ drafted: 2, failed: 0 });
+    expect(await ce.draftEmails({ ask })).toMatchObject({ drafted: 0, failed: 0 });
     expect(prompts[0]).toMatch(/Firm: /);
     const d = await db.crashEmail.findFirstOrThrow();
     expect(d.body).toMatch(/unsubscribe/); expect(d.body).toContain(ce.ADDRESS_PLACEHOLDER);
@@ -98,12 +98,12 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect(await ce.syncRejected()).toBe(2);
   });
 
-  it("sending refuses while off, and the send step is not built", async () => {
+  it("sending refuses while off; sendApproved itself never sends (the warm-up pacer does)", async () => {
     expect((await ce.sendApproved()).sent).toBe(0);
     await setSetting(ce.SETTINGS_KEY, { sending: true, fromEmail: "a@b.com", postalAddress: "1 Main St" });
     const r = await ce.sendApproved();
     expect(r.sent).toBe(0);
-    expect(r.reasons.join(" ")).toMatch(/DRY_RUN|niet gebouwd/);
+    expect(r.reasons.join(" ")).toMatch(/DRY_RUN|mailbox|opwarm/);
   });
 
   it("replies: an unsubscribe is always honoured; the AI step stays off", async () => {
@@ -120,7 +120,7 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     const notify = async (t: string) => { told.push(t); };
     const bad = await ce.createOrder({ firmName: "X" }, notify);
     expect(bad.ok).toBe(false);
-    const ok = await ce.createOrder({ firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Rear-end at a red light on Elm St; client stopped, pickup hit at about 25 mph.", filesLink: "https://www.dropbox.com/s/abc", confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" }, notify);
+    const ok = await ce.createOrder({ country: "US", firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Rear-end at a red light on Elm St; client stopped, pickup hit at about 25 mph.", filesLink: "https://www.dropbox.com/s/abc", confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" }, notify);
     expect(ok.ok).toBe(true);
     expect(told).toHaveLength(1);
     const saved = await db.crashOrder.findFirstOrThrow();

@@ -43,6 +43,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "53 5 * * 0", agentId: "datawinkel", type: "datawinkel_retro", label: "Elke zondag om 05:53: retro van de Datawinkel (lessen uit stemmen en cijfers)", staleAfterMin: 8 * 24 * 60 },
   // Crash Explainer (Jarne, 15 Dec): case files are deleted 30 days after delivery; runs even if the business is paused.
   { cron: "43 3 * * *", agentId: "crash-explainer", type: "purge_files", label: "Elke nacht om 03:43: dossierbestanden wissen 30 dagen na levering", staleAfterMin: 26 * 60 },
+  // Crash Explainer outreach (Jarne, 15 Dec): the warm-up pacer; sends nothing while DRY_RUN or the gate is closed.
+  { cron: "1-59/5 * * * *", agentId: "crash-explainer", type: "send_tick", label: "Elke 5 minuten: Crash Explainer-mails volgens de opwarmcurve (werkdagen, werkuren van de ontvanger)", staleAfterMin: 30 },
   { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
   { cron: "20 9 * * 1,3,5", agentId: "routify", type: "video_plans", label: "Ma, wo, vr om 09:20", staleAfterMin: 3 * 24 * 60 },

@@ -1,0 +1,111 @@
+// Crash Explainer: bounces, replies and complaints back into the numbers (Jarne, 15 Dec). No IMAP poller: the
+// dashboard button "Bounces/antwoorden verwerken" reads each mailbox's INBOX over IMAP when its credentials exist (env
+// var names on the mailbox, values in Railway), else does nothing. Raw messages can also be posted to the endpoint.
+// Hard bounces and unsubscribes are suppressed for good; a reply stops further e-mails to that firm. The AI reply
+// step stays OFF (lib/crashExplainer.ts handleReply only catches unsubscribes while `aiReplies` is false).
+import { db } from "../db.js";
+import { handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
+import { envStatus, type MailboxRow } from "./crashSending.js";
+
+export type InboundKind = "hard_bounce" | "soft_bounce" | "complaint" | "reply" | "unsubscribe" | "other";
+export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string }
+
+const header = (raw: string, name: string): string | null => {
+  const head = raw.split(/\r?\n\r?\n/)[0] ?? "";
+  const m = new RegExp(`^${name}:[ \\t]*(.*(?:\\r?\\n[ \\t].*)*)`, "im").exec(head);
+  return m ? m[1].replace(/\r?\n[ \t]+/g, " ").trim() : null;
+};
+const addr = (v: string | null) => (v ? (/<([^>]+)>/.exec(v)?.[1] ?? v).trim().toLowerCase().replace(/^rfc822;\s*/i, "") : null);
+
+/** What an incoming message is: a delivery report (hard/soft), a spam complaint (ARF), an unsubscribe or a reply. */
+export function classifyInbound(raw: string): Inbound {
+  const from = addr(header(raw, "From"));
+  const emailId = /X-Crash-Email-Id:\s*([A-Za-z0-9_-]+)/i.exec(raw)?.[1] ?? null;
+  const subject = header(raw, "Subject") ?? "";
+  const token = /unsubscribe\s+([A-Za-z0-9_-]{10,64})/i.exec(subject)?.[1] ?? null;
+  const ctype = header(raw, "Content-Type") ?? "";
+  if (/feedback-report/i.test(ctype) || /^Feedback-Type:\s*abuse/im.test(raw)) {
+    const rcpt = /^Original-Rcpt-To:\s*(\S+)/im.exec(raw)?.[1] ?? null;
+    return { kind: "complaint", recipient: addr(rcpt), emailId, token, from, text: "" };
+  }
+  const isDsn = /delivery-status/i.test(ctype) || /^(mailer-daemon|postmaster)@/i.test(from ?? "") || header(raw, "X-Failed-Recipients") !== null;
+  if (isDsn) {
+    const status = /^Status:\s*([245])\.\d{1,3}\.\d{1,3}/im.exec(raw)?.[1];
+    const rcpt = /^Final-Recipient:\s*(?:rfc822;)?\s*(\S+)/im.exec(raw)?.[1] ?? header(raw, "X-Failed-Recipients");
+    const kind: InboundKind = status === "4" ? "soft_bounce" : status === "2" ? "other" : "hard_bounce";
+    return { kind, recipient: addr(rcpt), emailId, token, from, text: "" };
+  }
+  const body = raw.split(/\r?\n\r?\n/).slice(1).join("\n\n").slice(0, 4000);
+  if (token || quickReplyLabel(`${subject}\n${body}`) === "unsubscribe") return { kind: "unsubscribe", recipient: null, emailId, token, from, text: body };
+  return { kind: "reply", recipient: null, emailId, token, from, text: body };
+}
+
+/** Records each message against the mailbox it came in on. Re-running the same messages adds nothing twice per e-mail. */
+export async function processInbound(raws: string[], mailbox: { address: string; domain: string }): Promise<Record<InboundKind, number>> {
+  const counts: Record<InboundKind, number> = { hard_bounce: 0, soft_bounce: 0, complaint: 0, reply: 0, unsubscribe: 0, other: 0 };
+  for (const raw of raws.slice(0, 500)) {
+    const m = classifyInbound(raw);
+    // Which of our e-mails this is about: header id, opt-out token, the bounced recipient, or the replying firm.
+    const email = m.emailId ? await db.crashEmail.findUnique({ where: { id: m.emailId }, include: { lead: true } })
+      : m.token ? await db.crashEmail.findUnique({ where: { unsubToken: m.token }, include: { lead: true } })
+      : await db.crashEmail.findFirst({ where: { lead: { email: (m.recipient ?? m.from ?? "").toLowerCase() } }, include: { lead: true }, orderBy: { createdAt: "desc" } });
+    const recipient = email?.lead.email ?? m.recipient ?? m.from;
+    if (!recipient || (!email && m.kind === "reply")) { counts.other++; continue; }   // not about our outreach
+    const kind = m.kind === "other" ? null : m.kind;
+    if (!kind) { counts.other++; continue; }
+    if (email && (await db.crashSendEvent.findFirst({ where: { emailId: email.id, kind } }))) continue;
+    await db.crashSendEvent.create({ data: { mailbox: email?.mailbox ?? mailbox.address, domain: mailbox.domain, emailId: email?.id ?? null, recipient, kind } });
+    counts[kind]++;
+    if (kind === "hard_bounce") { await suppress(recipient, "hard bounce"); await db.crashLead.updateMany({ where: { email: recipient }, data: { status: "bounced" } }); }
+    if (kind === "complaint") await suppress(recipient, "spam complaint");
+    if (kind === "unsubscribe") await suppress(recipient, "replied unsubscribe");
+    if (kind === "reply") {
+      await db.crashLead.updateMany({ where: { email: recipient }, data: { status: "replied" } });
+      await handleReply(recipient, m.text);          // catches unsubscribes; the AI step is off
+    }
+  }
+  return counts;
+}
+
+export interface ImapReader { read: (m: MailboxRow) => Promise<string[]> }
+
+/** Reads unseen INBOX messages over IMAP (imapflow), marks them seen. Only called when the credentials exist. */
+export const realImapReader: ImapReader = {
+  read: async (m) => {
+    const { ImapFlow } = await import("imapflow");
+    const env = process.env;
+    const client = new ImapFlow({ host: env[m.imapHostEnv!]!, port: 993, secure: true, auth: { user: env[m.imapUserEnv!]!, pass: env[m.imapPassEnv!]! }, logger: false });
+    await client.connect();
+    const out: string[] = [];
+    const lock = await client.getMailboxLock("INBOX");
+    try {
+      const since = new Date(Date.now() - 14 * 86_400_000);
+      for await (const msg of client.fetch({ seen: false, since }, { source: true, uid: true })) {
+        if (msg.source) out.push(msg.source.toString("utf8").slice(0, 200_000));
+        if (out.length >= 300) break;
+      }
+      if (out.length) await client.messageFlagsAdd({ seen: false, since }, ["\\Seen"]);
+    } finally {
+      lock.release();
+      await client.logout().catch(() => undefined);
+    }
+    return out;
+  },
+};
+
+/** The dashboard button: every mailbox with IMAP credentials is read; the others are listed as skipped. */
+export async function processInboxes(o: { reader?: ImapReader } = {}): Promise<{ read: Record<string, Record<InboundKind, number>>; skipped: string[] }> {
+  const reader = o.reader ?? realImapReader;
+  const boxes = await db.crashMailbox.findMany();
+  const read: Record<string, Record<InboundKind, number>> = {};
+  const skipped: string[] = [];
+  for (const m of boxes) {
+    if (!envStatus(m).imap) { skipped.push(`${m.address}: geen IMAP-variabelen`); continue; }
+    try {
+      read[m.address] = await processInbound(await reader.read(m), m);
+    } catch (err) {
+      skipped.push(`${m.address}: ${(err as Error).message.slice(0, 120)}`);
+    }
+  }
+  return { read, skipped };
+}

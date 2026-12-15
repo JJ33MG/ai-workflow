@@ -95,7 +95,7 @@ describe("quickReplyLabel", () => {
 });
 
 describe("validateOrder", () => {
-  const ok = { firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Left turn crash at Main and Oak, client northbound on green, police report attached.", filesLink: "https://drive.google.com/x", confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" };
+  const ok = { country: "US", firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Left turn crash at Main and Oak, client northbound on green, police report attached.", filesLink: "https://drive.google.com/x", confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" };
   it("accepts a complete order", () => {
     expect(validateOrder(ok)).toMatchObject({ ok: true });
   });
@@ -109,7 +109,7 @@ describe("validateOrder", () => {
 });
 
 describe("validateOrder: the three confirmations (Jarne, 15 Dec: protected and allowed)", () => {
-  const base = { firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Left turn crash at Main and Oak, client northbound on green, police report attached.", filesLink: "https://drive.google.com/x" };
+  const base = { country: "US", firmName: "Smith Law", email: "intake@smithlaw.com", caseSummary: "Left turn crash at Main and Oak, client northbound on green, police report attached.", filesLink: "https://drive.google.com/x" };
   const all = { confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" };
   it("needs each confirmation on its own, with its own message", () => {
     const a = validateOrder({ ...base, ...all, confirmAuthorised: undefined });

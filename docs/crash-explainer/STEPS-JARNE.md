@@ -34,28 +34,97 @@ erkende postdienst). Kies één:
 Daarna: dashboard → Crash Explainer → Instellingen → **Postadres** invullen → Bewaren.
 (Zolang dit leeg is, staat in elke conceptmail `[BUSINESS POSTAL ADDRESS - Jarne fills this in]` en kan er niets weg.)
 
-## Stap 3. Beslis: verzenddomein, mailbox en verzendtool (nieuw kanaal, jouw akkoord nodig)
+## Stap 3. 2 verzenddomeinen + 3 mailboxen kopen en instellen (jij keurde dit goed op 15 dec)
 
-Nooit vanaf roamgem.com of een ander hoofddomein: een apart domein, bv. `getcrashexplainer.com` of
-`crashexplainer.co` (ik check vrije namen zodra je kiest).
+Plan (15 dec): ongeveer **150 mails per dag** naar advocatenkantoren, eerst VS, daarna VK, Ierland en Canada
+(landentabel: `docs/crash-explainer/COUNTRIES.md`). Daarvoor **3 mailboxen op 2 aparte domeinen**, max. 50 koude mails
+per mailbox per dag, opgewarmd over 3 à 4 weken: dag 1 = 10 per mailbox (30 samen), werkdag 25 = 50 per mailbox
+(150 samen). Nooit vanaf roamgem.com of een ander hoofddomein.
 
-| Onderdeel | Goedkoopste keuze | Prijs |
-|---|---|---|
-| Domein (.com) | Cloudflare Registrar, zonder winstmarge (https://www.cloudflare.com/products/registrar/) | ongeveer $10,46-11,17 per jaar |
-| Mailbox | Google Workspace Business Starter (https://workspace.google.com/pricing) | $8,40 per maand (flexibel) of $7 per maand (jaarcontract) |
-| Mailbox, nog goedkoper | Zoho Mail Lite (https://www.zoho.com/mail/zohomail-pricing.html) | ongeveer $1 per gebruiker per maand |
-| Verzenden + opwarmen | **Geen tool**: de Brain verstuurt zelf max. 20 per dag via de mailbox, met 3 weken handmatig opbouwen | $0 (bouw ik na jouw keuze) |
-| Of: alles-in-één tool | Smartlead Base (https://www.smartlead.ai/pricing) / Instantly Growth (https://instantly.ai/pricing) | $39 / $47 per maand (opwarmnetwerk inbegrepen) |
+**Waarom Google Workspace en niet Zoho:** Zoho's gebruiksbeleid verbiedt uitdrukkelijk promotionele, marketing- en
+geautomatiseerde mails vanuit Zoho Mail; ze blokkeren zulke accounts zonder terugbetaling
+(https://www.zoho.com/mail/help/usage-policy.html). Google Workspace verbiedt "unsolicited bulk commercial email"
+(https://workspace.google.com/terms/use_policy/); onze mails zijn persoonlijk, laag volume (max. 50 per mailbox per dag,
+ver onder Google's limiet van 2.000), met afmeldlink en automatische pauze. Een klein risico op schorsing blijft: dat
+is waarom het op aparte domeinen gebeurt.
 
-**Mijn advies:** Cloudflare-domein + Google Workspace + de Brain verstuurt zelf = ongeveer **$9,30 per maand**.
-Pas een tool van $39-47 als we na de eerste 100 mails merken dat mails in spam belanden.
+Links die ik niet zelf kon openen (de hulppagina's van Google voor MX, SPF en DMARC) staan er niet in; de knoppen en
+waarden hieronder komen uit Google's en Cloudflare's eigen documentatie zoals die op 15 dec gevonden werd. Wijkt een
+scherm af, zeg het me en ik geef de hele verbeterde lijst in één keer.
 
-Na je keuze stuur ik **één volledige, gecontroleerde stappenlijst** voor precies die combinatie (domein kopen, mailbox
-maken, SPF/DKIM/DMARC zetten, opwarmen), met directe links. Ik schrijf die niet vooraf op gok, want de schermen
-verschillen per aanbieder.
+Doe alles in deze volgorde. Totaal ongeveer 1 uur, plus wachten op DNS (meestal minuten, soms tot 48 uur).
 
-Wat daarna vastligt (staat al in de code): max. 20 mails per dag (hard plafond 30), platte tekst, geen tracking,
-afmelden = antwoord "unsubscribe" en dat adres krijgt nooit meer iets; 2-4 weken opwarmen voor de eerste koude mail.
+### 3a. Twee domeinen kopen bij Cloudflare (je hebt al een account)
+
+1. Kies 2 namen die bij Crash Explainer passen, bv. `getcrashexplainer.com` en `crashexplainer.co` (.com is het
+   veiligst). Kies geen naam die op een ander bedrijf lijkt.
+2. Open https://dash.cloudflare.com → links **Domain Registration** → **Register Domains**
+   (uitleg: https://developers.cloudflare.com/registrar/get-started/register-domain/). Je e-mailadres bij Cloudflare
+   moet geverifieerd zijn.
+3. Zoek de eerste naam. Staat hij niet in de lijst, dan is hij niet vrij. Klik **Purchase**, vul de contactgegevens in
+   (worden afgeschermd waar het register dat toelaat), betaal. Herhaal voor de tweede naam.
+4. Cloudflare zet voor elk domein meteen de DNS klaar. Je vindt ze terug onder **Account Home** → het domein → **DNS** →
+   **Records**. Daar komen alle records van stap 3b.
+
+### 3b. Google Workspace: 1 abonnement, 3 gebruikers, 2 domeinen
+
+1. Start op https://workspace.google.com/pricing → **Business Starter** → **Get started**. Kies "ik heb al een domein"
+   en geef **domein 1** op. Maak de eerste gebruiker, bv. `jarne@domein1`.
+2. **Domein 1 bevestigen:** Google toont een TXT-record (`google-site-verification=...`). In Cloudflare: domein 1 →
+   DNS → Records → **Add record**: Type `TXT`, Name `@`, Content = die waarde → **Save**. Terug in Google: **Verify**.
+   (Biedt Google aan om "in te loggen bij Cloudflare" en het zelf te zetten, dan mag dat ook.)
+3. **Mail ontvangen (MX), domein 1:** Add record: Type `MX`, Name `@`, Mail server `smtp.google.com`, Priority `1`
+   (zo staat het nu in Google's instelhulp; toont Google je iets anders, neem dan exact wat Google toont). Verwijder
+   andere MX-records als die er staan.
+4. **Domein 2 toevoegen:** https://admin.google.com → **Account** → **Domains** → **Manage domains** → **Add a domain**
+   → domein 2 → kies **Secondary domain** → bevestig het met een TXT-record in Cloudflare (domein 2) zoals in stap 2 en
+   zet daar ook het MX-record van stap 3.
+5. **Twee gebruikers erbij:** https://admin.google.com → **Directory** → **Users** → **Add new user**: een tweede op
+   domein 1 (bv. `hello@domein1`) en één op domein 2 (bv. `jarne@domein2`). Dat zijn 3 licenties.
+6. **SPF, per domein:** Add record: Type `TXT`, Name `@`, Content `v=spf1 include:_spf.google.com ~all`
+   Maar één SPF-record per domein (bestaat er al een, pas dat aan in plaats van een tweede te maken).
+7. **DKIM, per domein:** https://admin.google.com → **Apps** → **Google Workspace** → **Gmail** → **Authenticate
+   email** → kies het domein → **Generate new record** (2048 bit, prefix `google`) → kopieer. In Cloudflare: Add record:
+   Type `TXT`, Name `google._domainkey`, Content = de lange waarde → Save. Terug in Google: **Start authentication**.
+   Kan tot 48 uur duren (uitleg: https://support.google.com/a/answer/174124).
+8. **DMARC, per domein:** Add record: Type `TXT`, Name `_dmarc`, Content
+   `v=DMARC1; p=none; rua=mailto:jarne@domein1`. Na 2 weken
+   zonder problemen zet ik je eraan om `p=none` te veranderen in `p=quarantine`.
+9. **Controle:** stuur vanuit elke mailbox een mail naar je eigen Gmail, open hem → ⋮ → **Show original**: SPF, DKIM
+   en DMARC moeten alle drie **PASS** zijn. Stuur me een screenshot als er iets anders staat.
+
+### 3c. App-wachtwoorden (zodat de Brain kan versturen en bounces lezen)
+
+Per gebruiker (log in als die gebruiker):
+1. Zet 2-stapsverificatie aan: https://myaccount.google.com/signinoptions/two-step-verification
+   (staat het grijs: https://admin.google.com → **Security** → **Authentication** → **2-step verification** →
+   "Allow users to turn on 2-Step Verification" aanvinken).
+2. Maak een app-wachtwoord: https://myaccount.google.com/apppasswords → naam `Brain` → **Create**. Je krijgt 16
+   tekens. **Nooit in een chat, mail of Telegram plakken.** Alleen in Railway (stap 3d).
+3. IMAP staat in Workspace standaard aan (Gmail → ⚙ → **See all settings** → **Forwarding and POP/IMAP**).
+
+### 3d. Variabelen op Railway (de wachtwoorden staan alleen daar)
+
+Railway: https://railway.com/dashboard → project → dienst **ai-workflow** → **Variables** → **New Variable**, deze 9:
+
+| Naam | Waarde |
+|---|---|
+| `CRASH_SMTP_HOST` | `smtp.gmail.com` |
+| `CRASH_SMTP_PORT` | `465` |
+| `CRASH_IMAP_HOST` | `imap.gmail.com` |
+| `CRASH_MB1_USER` / `CRASH_MB1_PASS` | adres en app-wachtwoord van mailbox 1 |
+| `CRASH_MB2_USER` / `CRASH_MB2_PASS` | mailbox 2 |
+| `CRASH_MB3_USER` / `CRASH_MB3_PASS` | mailbox 3 |
+
+Dan **Deploy** in de balk met *staged changes*, en zet de drie `..._PASS`-variabelen op **Seal** (⋮ → Seal; uitleg:
+https://docs.railway.com/variables#sealed-variables).
+
+### 3e. Mailboxen in de Brain zetten
+
+Dashboard → Crash Explainer → blok **Verzenden en opwarmen** → **Mailbox toevoegen**, drie keer. Je vult alleen
+**namen** van variabelen in (de velden staan al op `CRASH_SMTP_HOST`, `CRASH_SMTP_PORT`, `CRASH_IMAP_HOST`), plus
+`CRASH_MB1_USER` / `CRASH_MB1_PASS` enz. Laat **Eerste opwarmdag** leeg tot stap 3b.9 PASS gaf; vul dan de eerstvolgende
+werkdag in (JJJJ-MM-DD). De kolom "Variabelen" moet ✅ tonen.
 
 ## Stap 4. Stripe-betaallink van $390
 
@@ -81,8 +150,20 @@ Kost: alleen Stripe's normale kost per betaling (https://stripe.com/pricing).
 
 ## Stap 6. Zet verzenden aan (pas na stap 2, 3 en 5)
 
-Pas als het domein opgewarmd is en jij de mails goed vindt, bouw ik de verzendstap en zet jij verzenden aan. Dat vraagt
-ook `DRY_RUN` uit. Tot dan blijft alles uit, ook als iemand per ongeluk op een knop drukt.
+1. Keur de eerste 10 concepten goed (stap 5). Daarna worden nieuwe concepten die elke controle doorstaan vanzelf
+   goedgekeurd; een concept dat een controle mist, komt nog altijd bij jou.
+2. Dashboard → Crash Explainer → **Instellingen** → vink **Verzenden aan** aan → Bewaren.
+3. Het blok **Verzenden en opwarmen** toont "Waarom er niets vertrekt". Pas als die lijst leeg is, verstuurt de Brain:
+   elke 5 minuten hoogstens 1 mail per mailbox, alleen maandag tot vrijdag tussen 9 en 17 uur bij de ontvanger (Texas,
+   Londen, Toronto ...), met willekeurige tussenpozen, volgens de curve (grafiek "gepland tegen verstuurd").
+4. Automatische pauze: meer dan 3% harde bounces, één spamklacht of 3 fouten van Google pauzeren die mailbox (en het
+   domein); meer dan 5% bounces in totaal pauzeren alles. Dan krijg je **één** Telegram-bericht; al de rest staat in het
+   ochtend- of avondoverzicht.
+5. Eén keer per dag (of als je wil): **📥 Bounces/antwoorden verwerken**. Antwoorden van kantoren lees en beantwoord je
+   zelf in Gmail; de AI-antwoordstap blijft uit.
+
+Wat in elke mail staat: je naam, Crash Explainer, je postadres, een afmeldlink met één klik (ook als
+`List-Unsubscribe`-kop) en "reply unsubscribe"; platte tekst, geen tracking. Afgemeld = nooit meer een mail.
 
 ## Stap 7. Bescherming van de dossierbestanden (vóór de eerste bestelling)
 
@@ -154,14 +235,18 @@ hebt.
 
 ---
 
-### Kosten op een rij
+### Kosten op een rij (prijzen van 15 dec 2026; controleer bij het afrekenen)
 
-| Wat | Wanneer | Kosten |
-|---|---|---|
-| Domein | eenmalig per jaar | ongeveer $11 |
-| Mailbox (Google Workspace) | per maand | $8,40 (of $1 met Zoho) |
-| Verzendtool | alleen als nodig | $0, of $39-47 per maand |
-| Postadres | per maand | $0 (eigen adres) of ongeveer $10-15 (iPostal1) |
-| Conceptmails (AI) | per 10 mails | een paar cent |
-| Stripe | per betaling | standaardtarief Stripe |
-| Juridische review van de 3 documenten | eenmalig | vaste prijs, na offerte en jouw akkoord |
+| Wat | Per maand | Per jaar | Bron |
+|---|---|---|---|
+| 2 domeinen (.com) bij Cloudflare, zonder winstmarge | ongeveer €1,60 | ongeveer €18-20 (2 × ~$10,46) | https://www.cloudflare.com/products/registrar/ |
+| Google Workspace Business Starter, 3 gebruikers, jaarcontract | €20,40 (3 × €6,80) | €244,80 | https://support.google.com/a/answer/1247360 |
+| of: zelfde, maandelijks opzegbaar (Flexible) | €24,30 (3 × €8,10) | €291,60 | idem |
+| Postadres | €0 (eigen adres) of ongeveer $10-15 (iPostal1) | €0 of ongeveer €110-165 | https://ipostal1.com/ |
+| Verzendtool (Smartlead/Instantly) | niet nodig: de Brain verstuurt zelf | €0 | |
+| Conceptmails (AI) | een paar euro bij 150 per dag | | budget in de Brain |
+| Stripe | alleen per betaling | | https://stripe.com/pricing |
+| **Totaal (jaarcontract, eigen adres)** | **ongeveer €22** | **ongeveer €265** | |
+
+Google geeft soms een introductiekorting (bv. 50% de eerste maanden); reken op de gewone prijs. Een proefaccount mag
+500 mails per dag sturen, ruim genoeg voor ons.

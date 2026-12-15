@@ -50,6 +50,12 @@
   details p { color: var(--ink-2); margin: 10px 0 0; }
   form.order { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; max-width: 760px; display: grid; gap: 16px; }
   label { font-weight: 600; display: grid; gap: 6px; font-size: 15px; }
+  .served { margin: 18px 0 0; font-weight: 600; opacity: .92; }
+  .served-form { margin: 0 0 16px; }
+  .not-served { border-left: 4px solid var(--accent); background: #fff8ea; padding: 14px 16px; border-radius: 0 12px 12px 0; color: #4a3a17; display: grid; gap: 10px; }
+  .not-served[hidden], [data-order-only][hidden] { display: none; }
+  .order-fields { display: grid; gap: 16px; }
+  select { font: inherit; padding: 12px; border: 1px solid #c8cfda; border-radius: 10px; width: 100%; background: #fff; color: var(--ink); }
   input[type=text], input[type=email], input[type=url], textarea { font: inherit; padding: 12px; border: 1px solid #c8cfda; border-radius: 10px; width: 100%; background: #fff; color: var(--ink); }
   textarea { min-height: 150px; resize: vertical; }
   .hint { font-weight: 400; color: var(--muted); font-size: 14px; }
@@ -77,9 +83,10 @@
     <ul class="facts">
       <li>{{PRICE}} per animation</li>
       <li>Delivered in 72 hours</li>
-      <li>Top view, timeline and speeds in mph</li>
+      <li>Top view, timeline and speeds in mph or km/h</li>
       <li>Labelled "Illustrative animation"</li>
     </ul>
+    <p class="served">We currently work with law firms in {{SERVED}}. Firms in other countries can't order yet.</p>
     <div class="cta">
       <a class="btn" href="#order">Order an animation</a>
       <a class="btn ghost" href="#demos">Watch the demos</a>
@@ -103,7 +110,7 @@
     <h2>What you get</h2>
     <p class="sub">A 30 to 90 second MP4 in 1080p that you can attach to a demand package, play at mediation or show your client.</p>
     <div class="grid3">
-      <div class="card"><h3>Clean top-down view</h3><p>The intersection or road with lanes, signals and stop bars, each vehicle labelled, with its path and speed in mph.</p></div>
+      <div class="card"><h3>Clean top-down view</h3><p>The intersection or road with lanes, signals and stop bars, each vehicle labelled, with its path and speed in mph or km/h.</p></div>
       <div class="card"><h3>A timeline of key moments</h3><p>Who did what, and when: the turn, the reaction, the braking and the contact, shown against a running clock.</p></div>
       <div class="card"><h3>A replay and an oblique 3D view</h3><p>The critical seconds again in slow motion, and from a raised angle that is easy to follow for someone who was not there.</p></div>
     </div>
@@ -178,7 +185,15 @@
   <div class="wrap">
     <h2>Order an animation</h2>
     <p class="sub">Nothing is charged now. We reply by e-mail within one business day.</p>
+    <p class="served-form"><strong>Who can order:</strong> law firms in {{SERVED}}. We can't take orders from firms in other countries yet.</p>
     <form class="order" method="post" action="/crash-explainer/order">
+      <label>Country of your firm <select name="country" required>{{COUNTRY_OPTIONS}}</select></label>
+      <div id="not-served" class="not-served" hidden>
+        <p><strong>We don't serve firms in <span id="not-served-name">your country</span> yet.</strong> We are sorry: for now we only work with firms in {{SERVED}}.</p>
+        <label>Your e-mail (optional) <input type="email" name="notifyEmail" maxlength="200" autocomplete="email"></label>
+        <label class="check"><input type="checkbox" name="notifyConsent"> {{WAITLIST_CONSENT}} See our <a href="/crash-explainer/privacy#waitlist" target="_blank" rel="noopener">Privacy Notice</a>.</label>
+      </div>
+      <div data-order-only class="order-fields">
       <label>Firm name <input type="text" name="firmName" required maxlength="200" autocomplete="organization"></label>
       <label>E-mail for this case <input type="email" name="email" required maxlength="200" autocomplete="email"></label>
       <label>What happened? <span class="hint">Vehicles, directions, signals, speeds, time of day, road conditions. Please do not include names or anything about injuries; "Vehicle 1" and "Driver A" are enough.</span>
@@ -192,9 +207,11 @@
         <label class="check"><input type="checkbox" name="confirmMinimised" required> We have removed medical records and personal data the animation does not need (client names, dates of birth, ID, license and policy numbers).</label>
         <label class="check"><input type="checkbox" name="confirmTerms" required> I accept the <a href="/crash-explainer/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/crash-explainer/confidentiality" target="_blank" rel="noopener">Confidentiality &amp; Data Processing Terms</a>, and I understand the result is an illustrative animation of the facts we supply, not an expert reconstruction.</label>
       </fieldset>
+      </div>
       <p class="hint" style="margin:0">How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
       <button class="btn" type="submit">Send order request</button>
     </form>
+    <script src="/crash-explainer/order.js" defer></script>
   </div>
 </section>
 </main>

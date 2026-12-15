@@ -286,10 +286,10 @@ export const BUSINESSES: BusinessDefinition[] = [
     kind: "B2B-dienst (animaties)",
     description: "Illustratieve 2D/3D-animaties van verkeersongevallen voor Engelstalige letselschadekantoren (VS eerst): $390 per video, binnen 72 uur, altijd gelabeld \"Illustrative animation\" en alleen gebouwd uit de feiten van het kantoor.",
     phase: 4,
-    channels: ["Aanbodpagina /crash-explainer (Brain)", "Koude e-mail (nog uit: wacht op verzenddomein en Jarnes akkoord)"],
+    channels: ["Aanbodpagina /crash-explainer (Brain)", "Koude e-mail VS, VK, Ierland, Canada volgens de landentabel (uit tot Jarne 2 domeinen + 3 mailboxen heeft en verzenden aanzet)"],
     targetCents: [0, 180_000],
     launching: "fase 1 (15 dec): demo's, aanbodpagina, leads en conceptmails; er wordt niets verstuurd tot Jarne een verzenddomein heeft",
-    plan: "Fase 1: 2 demo's, aanbodpagina met bestelformulier, leads uit openbare bronnen (alleen info@/intake@), eerste 10 conceptmails ter controle bij Jarne. Daarna: apart verzenddomein, 2-3 weken opwarmen, max. 20 mails per dag; antwoorden eerst door Jarne gelezen, later door een AI-stap met zijn akkoord.",
+    plan: "Fase 1: 2 demo's, aanbodpagina met bestelformulier, leads uit openbare bronnen (alleen info@/intake@), eerste 10 conceptmails ter controle bij Jarne. Daarna (Jarne, 15 dec): 3 mailboxen op 2 aparte domeinen, 3-4 weken opwarmen van 10 naar 150 mails per dag (max. 50 per mailbox), alleen landen die de landentabel toelaat, automatische pauze bij bounces of klachten; antwoorden eerst door Jarne gelezen, later door een AI-stap met zijn akkoord.",
     links: [{ label: "Aanbodpagina", url: "https://ai-workflow-production-4c95.up.railway.app/crash-explainer" }],
     // The 30-day deletion of case files is a promise to the firms: it keeps running if the business is stopped or parked.
     keepRunning: ["crash-explainer:purge_files"],

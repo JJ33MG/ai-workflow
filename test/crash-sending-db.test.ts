@@ -1,0 +1,239 @@
+// Crash Explainer sending against a real PostgreSQL (skipped without TEST_DATABASE_URL), with a fake SMTP transport:
+// nothing leaves under DRY_RUN or a closed gate; with the gate open it paces one e-mail per mailbox per tick inside the
+// warm-up cap, only to allowed countries in the recipient's working hours; bad numbers pause (one urgent line);
+// one-click opt-out and bounces are recorded; the offer page blocks orders from countries we do not serve.
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+const url = process.env.TEST_DATABASE_URL;
+if (url) process.env.DATABASE_URL = url;
+
+const WED = new Date("2026-12-16T15:00:00Z");   // 10:00 New York, 09:00 Chicago, 15:00 London
+const SAT = new Date("2026-12-19T15:00:00Z");
+
+describe.skipIf(!url)("crash explainer sending (DB)", async () => {
+  const { db, setSetting } = await import("../src/db.js");
+  const ce = await import("../src/lib/crashExplainer.js");
+  const cs = await import("../src/lib/crashSending.js");
+  const ci = await import("../src/lib/crashIntake.js");
+
+  const wipe = async () => {
+    await db.crashSendEvent.deleteMany(); await db.crashMailbox.deleteMany(); await db.crashWaitlist.deleteMany();
+    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
+    await db.approval.deleteMany({ where: { kind: ce.REVIEW_KIND } });
+    await db.setting.deleteMany({ where: { key: { in: [ce.SETTINGS_KEY, cs.SENDING_KEY] } } });
+  };
+  beforeEach(wipe);
+  afterAll(async () => { await wipe(); await db.$disconnect(); });
+
+  const sent: { to: string; headers: Record<string, string>; text: string }[] = [];
+  let transportsMade = 0;
+  const transport = async () => { transportsMade++; return { sendMail: async (m: { to: string; headers: Record<string, string>; text: string }) => { sent.push(m); return { messageId: `<${sent.length}@test>` }; } }; };
+  const told: string[] = [];
+  const notify = async (t: string) => { told.push(t); };
+
+  async function ready(o: { boxes?: number; review?: boolean; sending?: boolean } = {}) {
+    sent.length = 0; transportsMade = 0; told.length = 0;
+    await setSetting(ce.SETTINGS_KEY, { sending: o.sending ?? true, postalAddress: "1 Main St, Austin, TX 78701" });
+    if (o.review ?? true) await db.approval.create({ data: { agentId: ce.AGENT_ID, kind: ce.REVIEW_KIND, title: "t", details: "d", payload: {}, status: "executed" } });
+    for (let i = 1; i <= (o.boxes ?? 2); i++) {
+      const r = await cs.saveMailbox({ address: `jarne${i}@send${i <= 2 ? 1 : 2}.test`, displayName: "Jarne", smtpHostEnv: "CRASH_SMTP_HOST", smtpPortEnv: "CRASH_SMTP_PORT", smtpUserEnv: `CRASH_MB${i}_USER`, smtpPassEnv: `CRASH_MB${i}_PASS`, warmupStart: "2026-12-16" });
+      expect(r.ok).toBe(true);
+    }
+  }
+  async function approvedLead(email: string, extra: Record<string, unknown> = {}) {
+    const lead = await db.crashLead.create({ data: { firmName: email.split("@")[1], email, website: `https://${email.split("@")[1]}`, sourceUrl: `https://${email.split("@")[1]}/contact`, source: "test", status: "approved", state: "TX", ...extra } });
+    return db.crashEmail.create({ data: { leadId: lead.id, subject: "Crash animations for your demand packages", body: `Hello\n--\nUnsubscribe with one click: ${cs.UNSUB_PLACEHOLDER}`, status: "approved" } });
+  }
+
+  it("mailboxes keep only env var NAMES, never a password", async () => {
+    const bad = await cs.saveMailbox({ address: "a@b.test", smtpHostEnv: "CRASH_SMTP_HOST", smtpPortEnv: "CRASH_SMTP_PORT", smtpUserEnv: "CRASH_U", smtpPassEnv: "hunter2 secret!" });
+    expect(bad.ok).toBe(false);
+    await ready({ boxes: 1 });
+    const row = await db.crashMailbox.findFirstOrThrow();
+    expect(JSON.stringify(row)).not.toMatch(/hunter2/);
+    expect(cs.envStatus(row, {}).smtp).toBe(false);
+    expect(cs.envStatus(row, { CRASH_SMTP_HOST: "h", CRASH_SMTP_PORT: "465", CRASH_MB1_USER: "u", CRASH_MB1_PASS: "p" }).smtp).toBe(true);
+  });
+
+  it("sends nothing while DRY_RUN is on, even with everything else ready", async () => {
+    await ready(); await approvedLead("intake@a-law.test");
+    const r = await cs.sendTick({ now: WED, dryRun: true, transport, notify });
+    expect(r.sent).toBe(0);
+    expect(r.reasons).toContain("DRY_RUN staat aan");
+    expect(transportsMade).toBe(0);
+    expect(await db.crashEmail.count({ where: { status: "approved" } })).toBe(1);
+  });
+
+  it("sends nothing while the gate is closed: setting off, no review yet, no started mailbox, global pause", async () => {
+    await ready({ sending: false }); await approvedLead("intake@a-law.test");
+    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/instelling/);
+    await wipe(); await ready({ review: false }); await approvedLead("intake@a-law.test");
+    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/eerste 10 concepten/);
+    await wipe(); await ready({ boxes: 0 }); await approvedLead("intake@a-law.test");
+    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/mailbox/);
+    await wipe(); await ready(); await approvedLead("intake@a-law.test"); await cs.saveSendingConfig({ globalPause: true, globalPauseReason: "test" });
+    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/gepauzeerd/);
+    expect(transportsMade).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("with the gate open: one per mailbox per tick, with List-Unsubscribe, inside the day-1 cap, never twice", async () => {
+    await ready();
+    for (let i = 0; i < 25; i++) await approvedLead(`intake@firm${i}.test`);
+    let r = await cs.sendTick({ now: WED, dryRun: false, transport, notify, rand: () => 0 });
+    expect(r.sent).toBe(2);
+    expect(sent[0].headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    expect(sent[0].headers["List-Unsubscribe"]).toMatch(/^<mailto:jarne1@send1\.test\?subject=unsubscribe%20/);
+    expect(sent[0].text).toMatch(/\/crash-explainer\/u\/[A-Za-z0-9_-]+/);
+    // The gap: a second tick at once sends nothing.
+    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).sent).toBe(0);
+    // Ticks through the day: day 1 cap is 10 per mailbox = 20, never more.
+    let t = WED.getTime();
+    for (let i = 0; i < 40; i++) { t += 5 * 60_000; r = await cs.sendTick({ now: new Date(t), dryRun: false, transport, notify, rand: () => 0 }); }
+    expect(sent).toHaveLength(20);
+    expect(new Set(sent.map((m) => m.to)).size).toBe(20);
+    expect(await db.crashSendEvent.count({ where: { kind: "sent" } })).toBe(20);
+    expect(await db.crashEmail.count({ where: { status: "sent", unsubToken: { not: null } } })).toBe(20);
+  });
+
+  it("never at weekends, never outside the recipient's hours, never to a blocked country or a suppressed address", async () => {
+    await ready({ boxes: 1 });
+    await approvedLead("intake@west.test", { state: "CA" });                       // 07:00 in Los Angeles
+    await approvedLead("info@kanzlei.test", { country: "DE", state: null });
+    await approvedLead("info@canada.test", { country: "CA", state: "ON" });       // no evidence
+    await approvedLead("info@gone.test");
+    await ce.suppress("info@gone.test", "test");
+    expect((await cs.sendTick({ now: SAT, dryRun: false, transport, notify })).sent).toBe(0);
+    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).sent).toBe(0);
+    expect(sent).toHaveLength(0);
+    await approvedLead("info@canada-ok.test", { country: "CA", state: "ON", evidenceUrl: "https://canada-ok.test/contact", evidenceCheckedAt: WED });
+    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).sent).toBe(1);
+    expect(sent[0].to).toBe("info@canada-ok.test");
+  });
+
+  it("auto-pause: a spam complaint pauses that mailbox with ONE urgent line; total bounces > 5% pause everything", async () => {
+    await ready();
+    const [a] = await db.crashMailbox.findMany({ orderBy: { address: "asc" } });
+    await db.crashSendEvent.create({ data: { mailbox: a.address, domain: a.domain, kind: "complaint", at: WED } });
+    await cs.applyHealth({ now: WED, notify });
+    const boxes = await db.crashMailbox.findMany({ orderBy: { address: "asc" } });
+    expect(boxes.map((b) => b.paused)).toEqual([true, true]);   // same domain: the domain's numbers pause its other mailbox too
+    expect(boxes[0].pausedReason).toMatch(/spamklacht/);
+    expect(told).toHaveLength(1);
+    await cs.applyHealth({ now: WED, notify });
+    expect(told).toHaveLength(1);                                 // no repeat while nothing changes
+
+    await wipe(); await ready({ boxes: 3 });
+    const all = await db.crashMailbox.findMany();
+    for (const b of all) for (let i = 0; i < 30; i++) await db.crashSendEvent.create({ data: { mailbox: b.address, domain: b.domain, kind: "sent", at: WED } });
+    for (const b of all) for (let i = 0; i < 2; i++) await db.crashSendEvent.create({ data: { mailbox: b.address, domain: b.domain, kind: "soft_bounce", at: WED } });
+    await db.crashSendEvent.create({ data: { mailbox: all[0].address, domain: all[0].domain, kind: "soft_bounce", at: WED } });
+    const r = await cs.applyHealth({ now: WED, notify });         // 7/90 = 7.8% bounces in total, no hard bounces
+    expect(r.paused).toEqual([]);
+    expect(r.global).toMatch(/5%/);
+    expect((await cs.loadSendingConfig()).globalPause).toBe(true);
+    expect(told).toHaveLength(1);
+  });
+
+  it("one-click opt-out records the address for good; an unknown token does nothing", async () => {
+    await ready({ boxes: 1 }); await approvedLead("intake@a-law.test");
+    await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+    const e = await db.crashEmail.findFirstOrThrow({ where: { status: "sent" } });
+    expect(await cs.unsubscribeByToken("not-a-real-token-x")).toEqual({ ok: false });
+    expect(await cs.unsubscribeByToken(e.unsubToken!)).toEqual({ ok: true });
+    expect(await cs.unsubscribeByToken(e.unsubToken!)).toEqual({ ok: true });
+    expect(await db.crashSuppression.findUnique({ where: { email: "intake@a-law.test" } })).not.toBeNull();
+    expect(await db.crashSendEvent.count({ where: { kind: "unsubscribe" } })).toBe(1);
+  });
+
+  it("bounces, complaints and replies are recorded; hard bounces suppressed; without IMAP nothing is read", async () => {
+    await ready({ boxes: 1 }); await approvedLead("intake@a-law.test"); await approvedLead("info@b-law.test");
+    await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+    await cs.sendTick({ now: new Date(WED.getTime() + 3600_000), dryRun: false, transport, notify });
+    const box = await db.crashMailbox.findFirstOrThrow();
+    const dsn = (to: string, status: string) => `From: Mail Delivery Subsystem <mailer-daemon@googlemail.com>\nContent-Type: multipart/report; report-type=delivery-status; boundary=x\nSubject: Delivery Status Notification\n\n--x\nContent-Type: message/delivery-status\n\nFinal-Recipient: rfc822; ${to}\nAction: failed\nStatus: ${status}\n`;
+    expect(ci.classifyInbound(dsn("intake@a-law.test", "5.1.1"))).toMatchObject({ kind: "hard_bounce", recipient: "intake@a-law.test" });
+    expect(ci.classifyInbound(dsn("intake@a-law.test", "4.2.2")).kind).toBe("soft_bounce");
+    expect(ci.classifyInbound("From: x@y.test\nContent-Type: multipart/report; report-type=feedback-report\n\nFeedback-Type: abuse\nOriginal-Rcpt-To: info@b-law.test\n").kind).toBe("complaint");
+    const counts = await ci.processInbound([dsn("intake@a-law.test", "5.1.1"), dsn("intake@a-law.test", "5.1.1"), "From: Info <info@b-law.test>\nSubject: Re: Crash animations\n\nHow much for two cars?"], box);
+    expect(counts.hard_bounce).toBe(1);                            // the same bounce twice counts once
+    expect(counts.reply).toBe(1);
+    expect(await db.crashSuppression.findUnique({ where: { email: "intake@a-law.test" } })).not.toBeNull();
+    expect((await db.crashLead.findFirstOrThrow({ where: { email: "info@b-law.test" } })).status).toBe("replied");
+    let reads = 0;
+    const r = await ci.processInboxes({ reader: { read: async () => { reads++; return []; } } });
+    expect(reads).toBe(0);
+    expect(r.skipped.join(" ")).toMatch(/geen IMAP/);
+  });
+
+  it("drafting follows the country table, and after Jarne's first review good drafts are approved by themselves", async () => {
+    await setSetting(ce.SETTINGS_KEY, { postalAddress: "1 Main St, Austin, TX 78701" });
+    await db.crashLead.create({ data: { firmName: "Kanzlei", email: "info@kanzlei.test", website: "https://kanzlei.test", sourceUrl: "https://kanzlei.test/", source: "test", country: "DE" } });
+    await db.crashLead.create({ data: { firmName: "Smith", email: "intake@smith.test", website: "https://smith.test", sourceUrl: "https://smith.test/", source: "test" } });
+    let asked = 0;
+    const ask = async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note." }; };
+    expect(await ce.draftEmails({ ask })).toMatchObject({ drafted: 1, blocked: 1, autoApproved: 0 });
+    expect(asked).toBe(1);
+    expect((await db.crashLead.findFirstOrThrow({ where: { country: "DE" } })).status).toBe("country_blocked");
+    await db.approval.create({ data: { agentId: ce.AGENT_ID, kind: ce.REVIEW_KIND, title: "t", details: "d", payload: {}, status: "executed" } });
+    await db.crashLead.create({ data: { firmName: "Jones", email: "intake@jones.test", website: "https://jones.test", sourceUrl: "https://jones.test/", source: "test" } });
+    expect(await ce.draftEmails({ ask })).toMatchObject({ drafted: 1, autoApproved: 1 });
+    expect((await db.crashEmail.findFirstOrThrow({ where: { lead: { email: "intake@jones.test" } } })).status).toBe("approved");
+  });
+
+  it("second lead source: a list of firm sites, checked on their own site with the country's evidence", async () => {
+    const pages: Record<string, string> = {
+      "https://smithllp.test/": "Road traffic accident solicitors. Smith LLP, registered number OC123456. info@smithllp.test",
+      "https://jonessolicitors.test/": "Personal injury solicitors, no win no fee. info@jonessolicitors.test",
+      "https://nospam.test/": "Personal injury solicitors. Brown LLP. We do not accept unsolicited emails. info@nospam.test",
+    };
+    const deps = { fetchText: async (u: string) => (u in pages ? { ok: true, status: 200, text: pages[u] } : { ok: false, status: 404, text: "" }), sleep: async () => undefined };
+    const r = await ce.gatherFromSites({ sites: ["smithllp.test", "https://jonessolicitors.test", "nospam.test"], country: "GB", deps });
+    expect(r.added).toBe(1);
+    const lead = await db.crashLead.findFirstOrThrow();
+    expect(lead).toMatchObject({ email: "info@smithllp.test", country: "GB", legalForm: "LLP", evidenceUrl: "https://smithllp.test/", timeZone: "Europe/London", source: "website-list" });
+    expect(lead.evidenceCheckedAt).toBeInstanceOf(Date);
+    expect(r.skipped["pagina weigert ongevraagde mail"]).toBe(1);
+    expect(Object.keys(r.skipped).join(" ")).toMatch(/vennootschap/);
+    expect((await ce.gatherFromSites({ sites: ["kanzlei.test"], country: "DE", deps })).added).toBe(0);
+  });
+
+  it("the routes: the order form blocks unserved countries on the server; waitlist only with consent; GET never unsubscribes", async () => {
+    const express = (await import("express")).default;
+    const { crashExplainerRoutes } = await import("../src/crashExplainerRoutes.js");
+    const app = express();
+    crashExplainerRoutes(app, (_q, _s, next) => next());
+    const server = app.listen(0);
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const form = (b: Record<string, string>) => fetch(`${base}/crash-explainer/order`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(b).toString() });
+      const order = { firmName: "Kanzlei Muster", email: "info@kanzlei.test", caseSummary: "Left turn crash at Main and Oak, client northbound on green.", filesLink: "https://drive.google.com/x", confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" };
+      let r = await form({ ...order, country: "DE", notifyEmail: "info@kanzlei.test" });           // no consent box
+      expect(r.status).toBe(400);
+      expect(await r.text()).toMatch(/We don&#39;t serve firms in Germany yet|We don't serve firms in Germany yet/);
+      expect(await db.crashOrder.count()).toBe(0);
+      expect(await db.crashWaitlist.count()).toBe(0);
+      r = await form({ country: "AU", notifyEmail: "info@aussie.test", notifyConsent: "on" });
+      expect(r.status).toBe(400);
+      const w = await db.crashWaitlist.findFirstOrThrow();
+      expect(w).toMatchObject({ email: "info@aussie.test", country: "AU" });
+      expect(await r.text()).toContain(`/crash-explainer/waitlist/remove/${w.token}`);
+      await fetch(`${base}/crash-explainer/waitlist/remove/${w.token}`, { method: "POST" });
+      expect(await db.crashWaitlist.count()).toBe(0);
+      expect(await db.crashOrder.count()).toBe(0);
+
+      await ready({ boxes: 1 }); await approvedLead("intake@a-law.test");
+      await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+      const e = await db.crashEmail.findFirstOrThrow({ where: { status: "sent" } });
+      const g = await fetch(`${base}/crash-explainer/u/${e.unsubToken}`);
+      expect(g.status).toBe(200);
+      expect(await db.crashSuppression.count()).toBe(0);
+      const p = await fetch(`${base}/crash-explainer/u/${e.unsubToken}`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" });
+      expect(p.status).toBe(200);
+      expect(await db.crashSuppression.findUnique({ where: { email: "intake@a-law.test" } })).not.toBeNull();
+    } finally {
+      server.close();
+    }
+  });
+});

@@ -1,0 +1,419 @@
+// Crash Explainer sending (Jarne, 15 Dec: about 150 e-mails a day, several countries, automatic after his review of the
+// first 10). Built so that nothing can go out until Jarne has bought the domains and mailboxes and switched it on:
+//  - gate: the setting `sending`, a postal address, DRY_RUN off, at least one started and healthy mailbox, no global
+//    pause, and Jarne's Approve on the first review card. `deliver()` refuses on its own under DRY_RUN as a second lock;
+//  - mailbox pool: up to 6 mailboxes on separate sending domains; the DB holds only env var NAMES, the SMTP/IMAP
+//    passwords are Railway variables;
+//  - warm-up: per mailbox per weekday 10 -> 50 over ~25 sending days (configurable), total target 150 a day;
+//  - pacing: one e-mail per mailbox per tick with a random gap, only Mon-Fri inside the RECIPIENT's working hours;
+//  - safety: hard-bounce rate > 3%, any spam complaint in 24 h or 3 provider errors pause a mailbox (and a whole domain
+//    on the same numbers); total bounce > 5% pauses everything. Only a pause sends one urgent() line (account risk);
+//  - every e-mail: plain text, no tracking, List-Unsubscribe (mailto + one-click HTTPS, RFC 8058) recorded on the Brain.
+import { randomBytes } from "node:crypto";
+import { config } from "../config.js";
+import { db, getSetting, setSetting } from "../db.js";
+import { leadGate, leadTimeZone } from "./crashCountries.js";
+import { REVIEW_KIND, canSend, loadSettings, suppress } from "./crashExplainer.js";
+
+export const SENDING_KEY = "crashExplainer.sending";
+export const UNSUB_PLACEHOLDER = "{{UNSUBSCRIBE_URL}}";
+export const MAX_MAILBOXES = 6;
+
+export interface SendingConfig {
+  /** Total cold e-mails a day over all mailboxes once warmed up (Jarne: about 150). */
+  dailyTarget: number;
+  /** Warm-up curve per mailbox: first sending day, cap reached on day `rampDays`. */
+  startPerMailbox: number;
+  capPerMailbox: number;
+  rampDays: number;
+  /** Recipient's local working hours, [start, end). */
+  workStartHour: number;
+  workEndHour: number;
+  /** Random gap between two e-mails from one mailbox. */
+  minGapMin: number;
+  maxGapMin: number;
+  globalPause: boolean;
+  globalPauseReason: string | null;
+}
+
+export const SENDING_DEFAULTS: SendingConfig = {
+  dailyTarget: 150, startPerMailbox: 10, capPerMailbox: 50, rampDays: 25,
+  workStartHour: 9, workEndHour: 17, minGapMin: 4, maxGapMin: 11,
+  globalPause: false, globalPauseReason: null,
+};
+
+const int = (v: unknown, def: number, lo: number, hi: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : def;
+};
+
+export function sendingConfig(raw: Record<string, unknown> | null | undefined): SendingConfig {
+  const r = raw ?? {}, d = SENDING_DEFAULTS;
+  const startPerMailbox = int(r.startPerMailbox, d.startPerMailbox, 1, 50);
+  const workStartHour = int(r.workStartHour, d.workStartHour, 6, 12);
+  const minGapMin = int(r.minGapMin, d.minGapMin, 2, 60);
+  return {
+    dailyTarget: int(r.dailyTarget, d.dailyTarget, 1, 300),
+    startPerMailbox,
+    capPerMailbox: Math.max(startPerMailbox, int(r.capPerMailbox, d.capPerMailbox, 1, 50)),   // never above 50 per mailbox
+    rampDays: int(r.rampDays, d.rampDays, 2, 60),
+    workStartHour,
+    workEndHour: Math.max(workStartHour + 2, int(r.workEndHour, d.workEndHour, 12, 20)),
+    minGapMin,
+    maxGapMin: Math.max(minGapMin, int(r.maxGapMin, d.maxGapMin, 2, 120)),
+    globalPause: r.globalPause === true,
+    globalPauseReason: typeof r.globalPauseReason === "string" ? r.globalPauseReason.slice(0, 300) : null,
+  };
+}
+export const loadSendingConfig = async () => sendingConfig(await getSetting<Record<string, unknown>>(SENDING_KEY));
+export async function saveSendingConfig(patch: Record<string, unknown>): Promise<SendingConfig> {
+  const next = sendingConfig({ ...(await loadSendingConfig()), ...patch });
+  await setSetting(SENDING_KEY, next);
+  return next;
+}
+
+// ------------------------------------------------------------------ warm-up and pacing (pure)
+const DAY = 86_400_000;
+const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+const isWeekdayUtc = (t: number) => { const w = new Date(t).getUTCDay(); return w !== 0 && w !== 6; };
+
+/** Sending day number of the warm-up: weekdays from the start date up to and including today; 0 before the start. */
+export function warmupDay(start: Date | null | undefined, now: Date): number {
+  if (!start) return 0;
+  const a = utcDay(start), b = utcDay(now);
+  if (b < a) return 0;
+  let n = 0;
+  for (let t = a; t <= b; t += DAY) if (isWeekdayUtc(t)) n++;
+  return n;
+}
+
+/** Cold e-mails one mailbox may send on warm-up day `day`: start on day 1, linear to the cap on day `rampDays`. */
+export function warmupCap(day: number, c: Pick<SendingConfig, "startPerMailbox" | "capPerMailbox" | "rampDays">): number {
+  if (day <= 0) return 0;
+  if (day >= c.rampDays) return c.capPerMailbox;
+  return Math.min(c.capPerMailbox, Math.round(c.startPerMailbox + ((c.capPerMailbox - c.startPerMailbox) * (day - 1)) / (c.rampDays - 1)));
+}
+
+/** Today's plan per mailbox, trimmed so the total never exceeds the daily target. */
+export function dailyPlan(mailboxes: { address: string; warmupStart: Date | null; active: boolean }[], now: Date, c: SendingConfig): Record<string, number> {
+  const out: Record<string, number> = {};
+  let left = isWeekdayUtc(utcDay(now)) ? c.dailyTarget : 0;
+  for (const m of mailboxes) {
+    const cap = m.active ? warmupCap(warmupDay(m.warmupStart, now), c) : 0;
+    out[m.address] = Math.max(0, Math.min(cap, left));
+    left -= out[m.address];
+  }
+  return out;
+}
+
+/** Weekday and hour at the recipient. */
+export function localClock(now: Date, timeZone: string): { weekday: number; hour: number; minute: number; label: string } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map((p) => [p.type, p.value]));
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
+  return { weekday, hour: Number(parts.hour), minute: Number(parts.minute), label: `${parts.weekday} ${parts.hour}:${parts.minute}` };
+}
+
+/** Monday to Friday, inside [workStartHour, workEndHour) at the recipient. Never weekends. */
+export function inWorkingHours(now: Date, timeZone: string, c: Pick<SendingConfig, "workStartHour" | "workEndHour">): boolean {
+  const l = localClock(now, timeZone);
+  return l.weekday >= 1 && l.weekday <= 5 && l.hour >= c.workStartHour && l.hour < c.workEndHour;
+}
+
+export const nextGapMs = (c: Pick<SendingConfig, "minGapMin" | "maxGapMin">, rand: () => number = Math.random) =>
+  Math.round((c.minGapMin + (c.maxGapMin - c.minGapMin) * rand()) * 60_000);
+
+// ------------------------------------------------------------------ health (pure)
+export interface Stats { sent7d: number; hard7d: number; soft7d: number; complaints24h: number; errors24h: number }
+export const HARD_BOUNCE_MAX = 0.03;
+export const TOTAL_BOUNCE_MAX = 0.05;
+export const MIN_SAMPLE = 20;
+
+/** Why a mailbox (or a domain) must pause, or null. Dutch, for the dashboard and the one Telegram line. */
+export function pauseReason(s: Stats): string | null {
+  if (s.complaints24h > 0) return `${s.complaints24h} spamklacht(en) in 24 uur`;
+  if (s.errors24h >= 3) return `${s.errors24h} fouten van de mailprovider in 24 uur`;
+  const tooMany = s.sent7d >= MIN_SAMPLE ? s.hard7d / s.sent7d > HARD_BOUNCE_MAX : s.hard7d >= 2;
+  if (tooMany) return `harde bounces ${s.hard7d}/${s.sent7d} in 7 dagen (max 3%)`;
+  return null;
+}
+
+/** Everything pauses when all bounces together pass 5% (with enough e-mails to judge). */
+export function globalPauseReason(s: Stats): string | null {
+  if (s.sent7d < MIN_SAMPLE) return null;
+  const rate = (s.hard7d + s.soft7d) / s.sent7d;
+  return rate > TOTAL_BOUNCE_MAX ? `alle bounces samen ${(rate * 100).toFixed(1)}% in 7 dagen (max 5%)` : null;
+}
+
+// ------------------------------------------------------------------ the message (pure)
+export const unsubscribeUrl = (token: string, base = config.publicUrl) => `${base.replace(/\/$/, "")}/crash-explainer/u/${encodeURIComponent(token)}`;
+
+/** RFC 2369 + RFC 8058: a mailto and a one-click HTTPS address. */
+export function listUnsubscribeHeaders(mailbox: string, token: string, base = config.publicUrl): Record<string, string> {
+  return {
+    "List-Unsubscribe": `<mailto:${mailbox}?subject=${encodeURIComponent(`unsubscribe ${token}`)}>, <${unsubscribeUrl(token, base)}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
+}
+
+/** The opt-out link filled in; an older draft without the placeholder gets the line appended. */
+export function renderForSend(body: string, url: string): string {
+  if (body.includes(UNSUB_PLACEHOLDER)) return body.replaceAll(UNSUB_PLACEHOLDER, url);
+  return `${body.trimEnd()}\nUnsubscribe with one click: ${url}`;
+}
+
+export interface OutgoingMessage {
+  from: string; to: string; subject: string; text: string;
+  headers: Record<string, string>;
+}
+
+export function buildMessage(o: { mailbox: { address: string; displayName: string }; to: string; subject: string; body: string; token: string; emailId: string; base?: string }): OutgoingMessage {
+  const name = o.mailbox.displayName.replace(/["\r\n]/g, "").trim();
+  return {
+    from: `"${name}" <${o.mailbox.address}>`,
+    to: o.to,
+    subject: o.subject.replace(/[\r\n]+/g, " "),
+    text: renderForSend(o.body, unsubscribeUrl(o.token, o.base)),
+    headers: { ...listUnsubscribeHeaders(o.mailbox.address, o.token, o.base), "X-Crash-Email-Id": o.emailId },
+  };
+}
+
+// ------------------------------------------------------------------ mailboxes
+export interface Transport { sendMail: (m: OutgoingMessage) => Promise<{ messageId?: string }> }
+export type MailboxRow = Awaited<ReturnType<typeof db.crashMailbox.findMany>>[number];
+const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
+const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+/** Which env vars a mailbox needs and whether each is set (never the value). */
+export function envStatus(m: Pick<MailboxRow, "smtpHostEnv" | "smtpPortEnv" | "smtpUserEnv" | "smtpPassEnv" | "imapHostEnv" | "imapUserEnv" | "imapPassEnv">, env: NodeJS.ProcessEnv = process.env) {
+  const has = (n: string | null) => !!(n && env[n]);
+  return {
+    smtp: has(m.smtpHostEnv) && has(m.smtpPortEnv) && has(m.smtpUserEnv) && has(m.smtpPassEnv),
+    imap: has(m.imapHostEnv) && has(m.imapUserEnv) && has(m.imapPassEnv),
+    missing: [m.smtpHostEnv, m.smtpPortEnv, m.smtpUserEnv, m.smtpPassEnv].filter((n) => !has(n)),
+  };
+}
+
+/** Adds or changes a mailbox from the dashboard. Only env var names are accepted, never a password. */
+export async function saveMailbox(b: Record<string, unknown>): Promise<{ ok: true; address: string } | { ok: false; error: string }> {
+  const address = String(b.address ?? "").trim().toLowerCase();
+  if (!EMAIL.test(address)) return { ok: false, error: "Geen geldig e-mailadres" };
+  const exists = await db.crashMailbox.findUnique({ where: { address } });
+  if (!exists && (await db.crashMailbox.count()) >= MAX_MAILBOXES) return { ok: false, error: `Maximaal ${MAX_MAILBOXES} mailboxen` };
+  const env: Record<string, string | null> = {};
+  for (const k of ["smtpHostEnv", "smtpPortEnv", "smtpUserEnv", "smtpPassEnv", "imapHostEnv", "imapUserEnv", "imapPassEnv"]) {
+    const v = String(b[k] ?? "").trim().toUpperCase();
+    if (!v) { env[k] = null; continue; }
+    if (!ENV_NAME.test(v)) return { ok: false, error: `${k}: alleen de NAAM van een Railway-variabele (HOOFDLETTERS_EN_CIJFERS), nooit het wachtwoord zelf` };
+    env[k] = v;
+  }
+  for (const k of ["smtpHostEnv", "smtpPortEnv", "smtpUserEnv", "smtpPassEnv"]) if (!env[k]) return { ok: false, error: `${k} ontbreekt` };
+  const start = String(b.warmupStart ?? "").trim();
+  const warmupStart = /^\d{4}-\d{2}-\d{2}$/.test(start) ? new Date(`${start}T00:00:00Z`) : null;
+  const data = {
+    domain: address.split("@")[1], displayName: String(b.displayName ?? "").trim().slice(0, 80) || "Crash Explainer",
+    smtpHostEnv: env.smtpHostEnv!, smtpPortEnv: env.smtpPortEnv!, smtpUserEnv: env.smtpUserEnv!, smtpPassEnv: env.smtpPassEnv!,
+    imapHostEnv: env.imapHostEnv, imapUserEnv: env.imapUserEnv, imapPassEnv: env.imapPassEnv,
+    warmupStart, enabled: b.enabled !== false && b.enabled !== "false",
+  };
+  await db.crashMailbox.upsert({ where: { address }, create: { address, ...data }, update: data });
+  return { ok: true, address };
+}
+
+export async function setMailboxPaused(address: string, paused: boolean, reason: string | null = null): Promise<boolean> {
+  const r = await db.crashMailbox.updateMany({ where: { address }, data: { paused, pausedReason: paused ? reason : null, pausedAt: paused ? new Date() : null } });
+  return r.count > 0;
+}
+
+/** The real SMTP transport (nodemailer), built only when a send is really allowed. Credentials from env vars. */
+export async function smtpTransport(m: MailboxRow, env: NodeJS.ProcessEnv = process.env): Promise<Transport> {
+  const st = envStatus(m, env);
+  if (!st.smtp) throw new Error(`SMTP-variabelen ontbreken: ${st.missing.join(", ")}`);
+  const nodemailer = (await import("nodemailer")).default;
+  const port = Number(env[m.smtpPortEnv]);
+  const t = nodemailer.createTransport({
+    host: env[m.smtpHostEnv], port, secure: port === 465, requireTLS: port !== 465,
+    auth: { user: env[m.smtpUserEnv], pass: env[m.smtpPassEnv] },
+  });
+  return { sendMail: async (msg) => { const r = await t.sendMail({ ...msg }); return { messageId: r.messageId }; } };
+}
+
+// ------------------------------------------------------------------ the gate
+export async function reviewDone(): Promise<boolean> {
+  return (await db.approval.count({ where: { kind: REVIEW_KIND, status: { in: ["approved", "executed"] } } })) > 0;
+}
+
+const isActive = (m: MailboxRow) => m.enabled && !m.paused && !!m.warmupStart;
+
+/** Every reason sending is off now (Dutch). Empty = it may send. */
+export async function sendGate(dryRun = config.dryRun): Promise<{ ok: boolean; reasons: string[]; active: MailboxRow[] }> {
+  const [s, c, boxes, reviewed] = await Promise.all([loadSettings(), loadSendingConfig(), db.crashMailbox.findMany({ orderBy: { createdAt: "asc" } }), reviewDone()]);
+  const active = boxes.filter(isActive);
+  const base = canSend(s, dryRun, { activeMailboxes: active.length });
+  const reasons = [...base.reasons];
+  if (c.globalPause) reasons.push(`alles gepauzeerd: ${c.globalPauseReason ?? "door de veiligheidscontrole"}`);
+  if (!reviewed) reasons.push("Jarne heeft de eerste 10 concepten nog niet goedgekeurd");
+  return { ok: reasons.length === 0, reasons, active };
+}
+
+// ------------------------------------------------------------------ health (DB)
+async function statsWhere(where: { mailbox?: string; domain?: string }, now: Date): Promise<Stats> {
+  const d7 = new Date(now.getTime() - 7 * DAY), d1 = new Date(now.getTime() - DAY);
+  const rows = await db.crashSendEvent.groupBy({ by: ["kind"], where: { ...where, at: { gte: d7 } }, _count: { _all: true } });
+  const last = await db.crashSendEvent.groupBy({ by: ["kind"], where: { ...where, at: { gte: d1 } }, _count: { _all: true } });
+  const n = (r: typeof rows, k: string) => r.find((x) => x.kind === k)?._count._all ?? 0;
+  return { sent7d: n(rows, "sent"), hard7d: n(rows, "hard_bounce"), soft7d: n(rows, "soft_bounce"), complaints24h: n(last, "complaint"), errors24h: n(last, "error") };
+}
+
+/**
+ * Pauses what the numbers say must stop. A pause is account risk, so it is the only thing that goes to Telegram at
+ * once (one line, through notify.ts); a check that changes nothing sends nothing.
+ */
+export async function applyHealth(o: { now?: Date; notify: (text: string) => Promise<void> }): Promise<{ paused: string[]; global: string | null }> {
+  const now = o.now ?? new Date();
+  const boxes = await db.crashMailbox.findMany();
+  const paused: string[] = [];
+  const domains = [...new Set(boxes.map((b) => b.domain))];
+  const domainReason: Record<string, string | null> = {};
+  for (const d of domains) domainReason[d] = pauseReason(await statsWhere({ domain: d }, now));
+  for (const b of boxes) {
+    if (b.paused) continue;
+    const own = pauseReason(await statsWhere({ mailbox: b.address }, now));
+    const reason = own ?? (domainReason[b.domain] ? `domein ${b.domain}: ${domainReason[b.domain]}` : null);
+    if (!reason) continue;
+    await setMailboxPaused(b.address, true, reason);
+    paused.push(`${b.address} (${reason})`);
+  }
+  const c = await loadSendingConfig();
+  let global: string | null = null;
+  if (!c.globalPause) {
+    global = globalPauseReason(await statsWhere({}, now));
+    if (global) await saveSendingConfig({ globalPause: true, globalPauseReason: global });
+  }
+  if (paused.length || global) {
+    const what = global ? `ALLES gepauzeerd: ${global}` : `gepauzeerd: ${paused.join("; ")}`;
+    await o.notify(`⛔ Crash Explainer-mails ${what}. Kijk op het dashboard (Crash Explainer) voor je hervat.`).catch(() => undefined);
+  }
+  return { paused, global };
+}
+
+// ------------------------------------------------------------------ sending
+/** The only place a message leaves. Refuses under DRY_RUN even if a caller forgot the gate. */
+export async function deliver(t: Transport, msg: OutgoingMessage, dryRun: boolean): Promise<{ messageId?: string }> {
+  if (dryRun) throw new Error("DRY_RUN staat aan: er wordt niets verstuurd");
+  return t.sendMail(msg);
+}
+
+export interface TickResult { sent: number; reasons: string[]; skipped: Record<string, number> }
+
+/**
+ * One pass of the sender (scheduled every 5 minutes): at most one e-mail per mailbox whose gap has passed and whose
+ * warm-up cap for today is not reached, to an approved lead whose country allows it and whose local time is a weekday
+ * inside working hours. Safe to re-run: an e-mail is claimed (approved -> sending) before it leaves.
+ */
+export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m: MailboxRow) => Promise<Transport>; notify: (text: string) => Promise<void>; rand?: () => number; base?: string }): Promise<TickResult> {
+  const now = o.now ?? new Date();
+  const dryRun = o.dryRun ?? config.dryRun;
+  const skipped: Record<string, number> = {};
+  const skip = (k: string) => { skipped[k] = (skipped[k] ?? 0) + 1; };
+  let gate = await sendGate(dryRun);
+  if (!gate.ok) return { sent: 0, reasons: gate.reasons, skipped };
+  await applyHealth({ now, notify: o.notify });
+  gate = await sendGate(dryRun);
+  if (!gate.ok) return { sent: 0, reasons: gate.reasons, skipped };
+
+  const c = await loadSendingConfig();
+  const dayStart = new Date(utcDay(now));
+  const sentToday = await db.crashSendEvent.groupBy({ by: ["mailbox"], where: { kind: "sent", at: { gte: dayStart } }, _count: { _all: true } });
+  const countFor = (a: string) => sentToday.find((r) => r.mailbox === a)?._count._all ?? 0;
+  const allBoxes = await db.crashMailbox.findMany({ orderBy: { createdAt: "asc" } });
+  const plan = dailyPlan(allBoxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: isActive(m) })), now, c);
+  const suppressed = new Set((await db.crashSuppression.findMany({ select: { email: true } })).map((s) => s.email));
+  const candidates = await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 400 });
+  const used = new Set<string>();
+  const makeTransport = o.transport ?? ((m: MailboxRow) => smtpTransport(m));
+  let sent = 0;
+
+  for (const m of gate.active) {
+    if (m.nextSendAt && m.nextSendAt > now) { skip("wacht op tussenpoos"); continue; }
+    if (countFor(m.address) >= (plan[m.address] ?? 0)) { skip("dagplafond bereikt"); continue; }
+    const pick = candidates.find((e) => {
+      if (used.has(e.id)) return false;
+      if (suppressed.has(e.lead.email)) return false;
+      if (!leadGate(e.lead).ok) return false;
+      return inWorkingHours(now, e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state), c);
+    });
+    if (!pick) { skip("niemand in werkuren"); continue; }
+    used.add(pick.id);
+    const claimed = await db.crashEmail.updateMany({ where: { id: pick.id, status: "approved" }, data: { status: "sending", mailbox: m.address } });
+    if (!claimed.count) continue;
+    const token = pick.unsubToken ?? randomBytes(18).toString("base64url");
+    const msg = buildMessage({ mailbox: m, to: pick.lead.email, subject: pick.subject, body: pick.body, token, emailId: pick.id, base: o.base });
+    try {
+      const r = await deliver(await makeTransport(m), msg, dryRun);
+      await db.crashEmail.update({ where: { id: pick.id }, data: { status: "sent", sentAt: now, messageId: r.messageId ?? null, unsubToken: token } });
+      await db.crashLead.update({ where: { id: pick.leadId }, data: { status: "sent" } });
+      await db.crashSendEvent.create({ data: { mailbox: m.address, domain: m.domain, emailId: pick.id, recipient: pick.lead.email, kind: "sent", at: now } });
+      await db.crashMailbox.update({ where: { address: m.address }, data: { nextSendAt: new Date(now.getTime() + nextGapMs(c, o.rand)) } });
+      sent++;
+    } catch (err) {
+      await db.crashEmail.update({ where: { id: pick.id }, data: { status: "approved", mailbox: null } });
+      await db.crashSendEvent.create({ data: { mailbox: m.address, domain: m.domain, emailId: pick.id, recipient: pick.lead.email, kind: "error", detail: String((err as Error).message).slice(0, 300), at: now } });
+      skip("fout bij verzenden");
+    }
+  }
+  if (Object.keys(skipped).includes("fout bij verzenden")) await applyHealth({ now, notify: o.notify });
+  return { sent, reasons: [], skipped };
+}
+
+// ------------------------------------------------------------------ opt-out
+/** One-click opt-out (RFC 8058 POST, or the button on the page): never e-mail this address again. */
+export async function unsubscribeByToken(token: string, now = new Date()): Promise<{ ok: boolean }> {
+  if (!/^[A-Za-z0-9_-]{10,64}$/.test(token)) return { ok: false };
+  const e = await db.crashEmail.findUnique({ where: { unsubToken: token }, include: { lead: true } });
+  if (!e) return { ok: false };
+  await suppress(e.lead.email, "one-click unsubscribe");
+  const box = e.mailbox ? await db.crashMailbox.findUnique({ where: { address: e.mailbox } }) : null;
+  const already = await db.crashSendEvent.findFirst({ where: { emailId: e.id, kind: "unsubscribe" } });
+  if (!already) await db.crashSendEvent.create({ data: { mailbox: e.mailbox ?? "", domain: box?.domain ?? "", emailId: e.id, recipient: e.lead.email, kind: "unsubscribe", at: now } });
+  return { ok: true };
+}
+
+// ------------------------------------------------------------------ dashboard
+const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+export async function sendingView(now = new Date()) {
+  const [c, gate, boxes] = await Promise.all([loadSendingConfig(), sendGate(), db.crashMailbox.findMany({ orderBy: { createdAt: "asc" } })]);
+  const mailboxes = await Promise.all(boxes.map(async (m) => {
+    const s = await statsWhere({ mailbox: m.address }, now);
+    const env = envStatus(m);
+    return {
+      address: m.address, domain: m.domain, displayName: m.displayName, enabled: m.enabled, paused: m.paused, pausedReason: m.pausedReason, pausedAt: m.pausedAt,
+      warmupStart: m.warmupStart, warmupDay: warmupDay(m.warmupStart, now), capToday: warmupCap(warmupDay(m.warmupStart, now), c),
+      stats: s, smtpReady: env.smtp, imapReady: env.imap, missingEnv: env.missing,
+      env: { smtpHostEnv: m.smtpHostEnv, smtpPortEnv: m.smtpPortEnv, smtpUserEnv: m.smtpUserEnv, smtpPassEnv: m.smtpPassEnv, imapHostEnv: m.imapHostEnv, imapUserEnv: m.imapUserEnv, imapPassEnv: m.imapPassEnv },
+    };
+  }));
+  const domains = await Promise.all([...new Set(boxes.map((b) => b.domain))].map(async (d) => ({ domain: d, stats: await statsWhere({ domain: d }, now) })));
+  // Warm-up chart: 10 weekdays back and 15 ahead, planned (curve, as if never paused) against sent.
+  const start = utcDay(now);
+  const days: number[] = [];
+  for (let t = start; days.filter((x) => x < start).length < 10 && t > start - 30 * DAY; t -= DAY) if (isWeekdayUtc(t) && t < start) days.unshift(t);
+  for (let t = start; days.filter((x) => x >= start).length < 15; t += DAY) if (isWeekdayUtc(t)) days.push(t);
+  const sentRows = await db.crashSendEvent.findMany({ where: { kind: "sent", at: { gte: new Date(days[0] ?? start) } }, select: { at: true } });
+  const sentBy: Record<string, number> = {};
+  for (const r of sentRows) sentBy[dayKey(r.at.getTime())] = (sentBy[dayKey(r.at.getTime())] ?? 0) + 1;
+  const chart = days.map((t) => {
+    const plan = dailyPlan(boxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: m.enabled && !!m.warmupStart })), new Date(t + 12 * 3600_000), c);
+    return { day: dayKey(t), planned: Object.values(plan).reduce((a, b) => a + b, 0), sent: sentBy[dayKey(t)] ?? 0, today: t === start };
+  });
+  // Today's queue: approved e-mails, whether their country allows them and whether it is working time there now.
+  const approved = await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 200 });
+  const queue = approved.map((e) => {
+    const tz = e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state);
+    const g = leadGate(e.lead);
+    return { id: e.id, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: g.ok ? null : g.reason };
+  });
+  const sentTodayTotal = chart.find((x) => x.today)?.sent ?? 0;
+  const plannedToday = chart.find((x) => x.today)?.planned ?? 0;
+  return { config: c, gate: { ok: gate.ok, reasons: gate.reasons }, mailboxes, domains, chart, queue: queue.slice(0, 40), queueTotal: approved.length, sentToday: sentTodayTotal, plannedToday };
+}

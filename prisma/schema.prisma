@@ -703,6 +703,15 @@ model CrashLead {
   source    String
   status    String   @default("new")
   createdAt DateTime @default(now())
+  /// Country rules (lib/crashCountries.ts, Jarne 15 Dec): ISO country, the recipient's time zone, and the evidence a
+  /// lead needs before it may be drafted or sent (page where the firm published the address, when we saw it, whether
+  /// that page refuses unsolicited e-mail, and the firm's legal form for the UK and Ireland).
+  country           String    @default("US")
+  timeZone          String?
+  evidenceUrl       String?
+  evidenceCheckedAt DateTime?
+  noSolicitNotice   Boolean   @default(false)
+  legalForm         String?
 
   emails CrashEmail[]
 
@@ -721,6 +730,10 @@ model CrashEmail {
   approvalId String?
   sentAt     DateTime?
   createdAt  DateTime  @default(now())
+  /// Sending (lib/crashSending.ts): which mailbox sent it, the SMTP message id, the one-click opt-out token.
+  mailbox    String?
+  messageId  String?
+  unsubToken String?   @unique
 
   @@index([status, createdAt])
 }
@@ -762,6 +775,58 @@ model CrashFileAccess {
   detail  String   @default("")
 
   @@index([orderId, at])
+}
+
+/// A sending mailbox (Jarne, 15 Dec: 3 mailboxes on 2 domains). Only env var NAMES live here; the passwords are Railway
+/// variables. Paused automatically on bad numbers (lib/crashSending.ts).
+model CrashMailbox {
+  address      String    @id
+  domain       String
+  displayName  String
+  smtpHostEnv  String
+  smtpPortEnv  String
+  smtpUserEnv  String
+  smtpPassEnv  String
+  imapHostEnv  String?
+  imapUserEnv  String?
+  imapPassEnv  String?
+  /// First warm-up day; null = not started (sends nothing).
+  warmupStart  DateTime?
+  enabled      Boolean   @default(true)
+  paused       Boolean   @default(false)
+  pausedReason String?
+  pausedAt     DateTime?
+  nextSendAt   DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+/// What happened to our e-mails per mailbox and domain: sent | hard_bounce | soft_bounce | reply | unsubscribe |
+/// complaint | error.
+model CrashSendEvent {
+  id        String   @id @default(cuid())
+  mailbox   String
+  domain    String
+  emailId   String?
+  recipient String?
+  kind      String
+  detail    String   @default("")
+  at        DateTime @default(now())
+
+  @@index([mailbox, at])
+  @@index([domain, at])
+  @@index([kind, at])
+}
+
+/// "Tell me when you open in my country" from the offer page: only with the box ticked, deletable by its token.
+model CrashWaitlist {
+  id          String   @id @default(cuid())
+  email       String
+  country     String
+  consentText String
+  token       String   @unique
+  createdAt   DateTime @default(now())
+
+  @@unique([email, country])
 }
 
 /// Addresses that asked never to be e-mailed again (CAN-SPAM opt-out); checked before any lead is saved or e-mailed.

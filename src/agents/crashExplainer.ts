@@ -1,11 +1,13 @@
-// Crash Explainer agent (Jarne, 15 Dec). Phase 1, started by hand from the dashboard: find US personal-injury firms
-// (public data, role addresses only), draft the first e-mails and put them before Jarne as one visual approval.
-// It never sends anything: sending stays off behind the setting, a sending domain and DRY_RUN (lib/crashExplainer.ts).
+// Crash Explainer agent (Jarne, 15 Dec). Finds personal-injury firms in the countries the country table allows (public
+// data, role addresses only), drafts e-mails, puts the first 10 before Jarne as one visual approval, and then sends in
+// small warm-up steps. Nothing leaves while DRY_RUN is on or the send gate is closed (lib/crashSending.ts).
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { saveCard } from "../lib/approvalCard.js";
-import { AGENT_ID, BUSINESS_ID, REVIEW_KIND, approveReviewed, draftEmails, gatherLeads, requestReview } from "../lib/crashExplainer.js";
+import { AGENT_ID, BUSINESS_ID, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, requestReview } from "../lib/crashExplainer.js";
 import { fetchOrderFiles, purgeDueOrders } from "../lib/crashFiles.js";
-import { toDigest } from "../lib/notify.js";
+import { processInboxes } from "../lib/crashIntake.js";
+import { sendTick } from "../lib/crashSending.js";
+import { toDigest, urgent } from "../lib/notify.js";
 import type { AgentDefinition } from "./types.js";
 
 registerApprovalExecutor(REVIEW_KIND, approveReviewed);
@@ -15,7 +17,7 @@ export const crashExplainerAgent: AgentDefinition = {
   name: "Crash Explainer",
   phase: 4,
   businessId: BUSINESS_ID,
-  description: "Illustratieve ongevalsanimaties voor Amerikaanse letselschadekantoren: leads uit openbare bronnen, conceptmails ter controle, bestellingen van de aanbodpagina. Verstuurt niets in fase 1.",
+  description: "Illustratieve ongevalsanimaties voor Amerikaanse letselschadekantoren: leads uit openbare bronnen, conceptmails ter controle, bestellingen van de aanbodpagina. Verzendt pas na Jarnes domeinen, mailboxen en akkoord (opwarmen, landentabel, automatische pauze).",
   dependsOn: [],
   handlers: {
     gather_leads: async (p, { log }) => {
@@ -29,6 +31,30 @@ export const crashExplainerAgent: AgentDefinition = {
       await log.info(`Concepten: ${r.drafted} geschreven${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, review });
       if (review) await toDigest("focus", `Crash Explainer: ${review.count} conceptmails wachten op je controle (er wordt niets verstuurd).`, { kind: "crash_review" });
       return { ...r, review };
+    },
+    // Second lead source: firm websites from a lawful list, checked like OpenStreetMap firms (own site only).
+    gather_sites: async (p, { log }) => {
+      const sites = Array.isArray(p.sites) ? p.sites.map(String) : [];
+      const r = await gatherFromSites({ sites, country: String(p.country ?? "US"), region: p.region ? String(p.region) : null, max: Number(p.max ?? 50) || 50 });
+      await log.info(`Leads uit websitelijst: ${r.added} nieuw, ${r.checked} sites bekeken`, r);
+      return r;
+    },
+    // The warm-up pacer (every 5 minutes): nothing leaves while DRY_RUN or the gate is closed. Only a pause goes to
+    // Telegram at once (account risk); what was sent goes to the digest.
+    send_tick: async (_p, { log }) => {
+      const r = await sendTick({ notify: (text) => urgent(text, { kind: "crash_send_pause" }) });
+      if (r.sent) {
+        await log.info(`Crash Explainer: ${r.sent} e-mail(s) verstuurd`, r);
+        await toDigest("focus", `Crash Explainer: ${r.sent} koude mail(s) verstuurd.`, { kind: "crash_sent", key: "crash_sent" });
+      }
+      return r;
+    },
+    process_inbox: async (_p, { log }) => {
+      const r = await processInboxes();
+      await log.info(`Bounces/antwoorden verwerkt`, r);
+      const replies = Object.values(r.read).reduce((a, c) => a + c.reply, 0);
+      if (replies) await toDigest("focus", `Crash Explainer: ${replies} antwoord(en) van kantoren; lees ze in de mailbox.`, { kind: "crash_replies" });
+      return r;
     },
     // Case files (Jarne, 15 Dec): copy the firm's file into encrypted storage, and purge 30 days after delivery.
     fetch_order_files: async (p, { log }) => {
@@ -44,10 +70,13 @@ export const crashExplainerAgent: AgentDefinition = {
   },
   taskInfo: {
     gather_leads: "Zoekt letselschadekantoren in de VS (OpenStreetMap + hun eigen site, alleen info@/intake@, robots.txt gerespecteerd).",
-    draft_emails: "Schrijft korte conceptmails (goedkoop model) en stuurt de eerste 10 als één goedkeuring naar Jarne. Verstuurt niets.",
+    draft_emails: "Schrijft korte conceptmails (goedkoop model) volgens de landentabel; de eerste 10 gaan als één goedkeuring naar Jarne, daarna worden goede concepten vanzelf goedgekeurd. Verstuurt niets.",
+    gather_sites: "Controleert een lijst kantoorsites (tweede leadbron) zoals bij OpenStreetMap: robots.txt, alleen info@/intake@ op de eigen site, bewijs per land.",
+    send_tick: "Elke 5 minuten: verstuurt hoogstens 1 mail per mailbox volgens de opwarmcurve, alleen op werkdagen in de werkuren van de ontvanger; pauzeert bij slechte cijfers. Niets zolang DRY_RUN of de poort dicht is.",
+    process_inbox: "Leest bounces, antwoorden en klachten via IMAP (alleen als de variabelen bestaan) en zet ze in de cijfers; AI-antwoorden blijven uit.",
     fetch_order_files: "Haalt het bestand achter de deellink van een bestelling op en bewaart het versleuteld (AES-256-GCM); weigert zonder CRASH_FILES_KEY.",
     purge_files: "Wist elke nacht de dossierbestanden en werkmap van bestellingen die 30 dagen geleden geleverd of geannuleerd zijn (gelogd).",
   },
   chatTasks: [],
-  maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2 },
+  maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2, send_tick: 1, process_inbox: 1, gather_sites: 1 },
 };

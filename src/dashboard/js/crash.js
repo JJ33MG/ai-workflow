@@ -3,7 +3,152 @@
 import { act, api, empty, fill, h, kpi, stamp, state, toast } from "./core.js";
 
 const ORDER = { new: "🆕 Nieuw", accepted: "✅ Aanvaard", delivered: "📦 Geleverd", cancelled: "✖ Geannuleerd" };
-const DRAFT = { draft: "Concept", in_review: "⏳ Wacht op jou", approved: "✅ Goedgekeurd (niet verstuurd)", rejected: "❌ Afgewezen" };
+const DRAFT = { draft: "Concept", in_review: "⏳ Wacht op jou", approved: "✅ Goedgekeurd (in de wachtrij)", rejected: "❌ Afgewezen" };
+const ALLOWED = { yes: "✅ ja", "with-conditions": "🟡 onder voorwaarden", no: "⛔ nee", unchecked: "❔ niet nagekeken" };
+
+// ------------------------------------------------------------------ countries (from lib/crashCountries.ts)
+function countriesPanel(list) {
+  const order = { yes: 0, "with-conditions": 1, unchecked: 2, no: 3 };
+  const rows = [...list].sort((a, b) => order[a.allowed] - order[b.allowed] || a.name.localeCompare(b.name));
+  return h("div", { class: "panel" },
+    h("h2", { class: "flush" }, "Landen"),
+    h("p", { class: "muted" }, "Uit de landentabel in de code: alleen ✅ en 🟡 krijgen mails, en alleen die landen kunnen bestellen op de aanbodpagina. Een lead uit een ⛔- of ❔-land wordt nooit geschreven of verstuurd."),
+    h("div", { class: "table-wrap" }, h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, ...["Land", "Status", "Regel", "Wet", "Voorwaarden", "Onzeker"].map((x) => h("th", {}, x)))),
+      h("tbody", {}, ...rows.map((c) => h("tr", {},
+        h("td", {}, `${c.name} (${c.code})`),
+        h("td", {}, ALLOWED[c.allowed] ?? c.allowed),
+        h("td", {}, c.rule),
+        h("td", {}, c.law),
+        h("td", {}, c.conditions.join(" ")),
+        h("td", { class: "muted" }, c.uncertain ?? "")))))));
+}
+
+// ------------------------------------------------------------------ sending
+function chart(days) {
+  const max = Math.max(1, ...days.map((d) => Math.max(d.planned, d.sent)));
+  const bar = (n, color) => h("div", { style: `height:${Math.round((n / max) * 120)}px;width:45%;background:${color};border-radius:3px 3px 0 0`, title: String(n) });
+  return h("div", {},
+    h("div", { style: "display:flex;align-items:flex-end;gap:4px;height:130px;overflow-x:auto;padding-bottom:4px" },
+      ...days.map((d) => h("div", { style: `flex:1 0 18px;display:flex;align-items:flex-end;gap:1px;justify-content:center;${d.today ? "outline:1px dashed currentColor;outline-offset:2px" : ""}`, title: `${d.day}: gepland ${d.planned}, verstuurd ${d.sent}` },
+        bar(d.planned, "var(--muted, #888)"), bar(d.sent, "var(--accent, #af50ff)")))),
+    h("p", { class: "muted flush" }, `Grijs = gepland volgens de opwarmcurve, paars = verstuurd. ${days[0]?.day ?? ""} tot ${days[days.length - 1]?.day ?? ""} (alleen werkdagen; vandaag gestippeld).`));
+}
+
+const pct = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : "-");
+
+function mailboxRow(m) {
+  const s = m.stats;
+  return h("tr", {},
+    h("td", {}, h("strong", {}, m.address), h("br"), h("small", { class: "muted" }, m.displayName)),
+    h("td", {}, m.warmupStart ? `dag ${m.warmupDay} · ${m.capToday}/dag` : "niet gestart"),
+    h("td", {}, String(s.sent7d)),
+    h("td", {}, `${s.hard7d} (${pct(s.hard7d, s.sent7d)})`),
+    h("td", {}, String(s.soft7d)),
+    h("td", {}, String(s.complaints24h)),
+    h("td", {}, String(s.errors24h)),
+    h("td", {}, m.smtpReady ? "✅" : h("span", { title: m.missingEnv.join(", ") }, `❌ ${m.missingEnv.join(", ")}`), " / IMAP ", m.imapReady ? "✅" : "—"),
+    h("td", {}, m.paused ? `⛔ ${m.pausedReason ?? "gepauzeerd"}` : m.enabled ? "✅ actief" : "uit"),
+    h("td", {}, h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/mailboxes/${encodeURIComponent(m.address)}/pause`, { paused: !m.paused }, m.paused ? "Deze mailbox hervatten? Kijk eerst naar de reden van de pauze." : null) }, m.paused ? "▶ Hervatten" : "⏸ Pauzeren")));
+}
+
+function mailboxForm() {
+  const input = (name, label, hint, value = "") => h("label", { class: "field" }, h("span", {}, label), h("input", { type: "text", name, value }), hint ? h("small", { class: "muted" }, hint) : null);
+  const form = h("form", { class: "stack" },
+    input("address", "Adres", "bv. jarne@getcrashexplainer.com"),
+    input("displayName", "Afzendernaam", "bv. Jarne at Crash Explainer"),
+    input("smtpHostEnv", "Naam variabele SMTP-host", "Alleen de NAAM, bv. CRASH_SMTP_HOST (waarde smtp.gmail.com op Railway)", "CRASH_SMTP_HOST"),
+    input("smtpPortEnv", "Naam variabele SMTP-poort", "bv. CRASH_SMTP_PORT (waarde 465)", "CRASH_SMTP_PORT"),
+    input("smtpUserEnv", "Naam variabele gebruiker", "bv. CRASH_MB1_USER"),
+    input("smtpPassEnv", "Naam variabele app-wachtwoord", "bv. CRASH_MB1_PASS. Nooit het wachtwoord zelf hier!"),
+    input("imapHostEnv", "Naam variabele IMAP-host (optioneel)", "bv. CRASH_IMAP_HOST (waarde imap.gmail.com)", "CRASH_IMAP_HOST"),
+    input("imapUserEnv", "Naam variabele IMAP-gebruiker (optioneel)", "meestal dezelfde als de SMTP-gebruiker"),
+    input("imapPassEnv", "Naam variabele IMAP-wachtwoord (optioneel)", "meestal dezelfde als het SMTP-app-wachtwoord"),
+    input("warmupStart", "Eerste opwarmdag (JJJJ-MM-DD)", "Leeg = verstuurt niets. Pas invullen na SPF, DKIM en DMARC."),
+    h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "submit" }, "Mailbox bewaren")));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    act(form.querySelector("button"), "/api/crash-explainer/mailboxes", Object.fromEntries(new FormData(form).entries()));
+  });
+  return form;
+}
+
+function sendingConfigForm(c) {
+  const num = (name, label, value) => h("label", { class: "field" }, h("span", {}, label), h("input", { type: "number", name, value: String(value) }));
+  const form = h("form", { class: "stack" },
+    num("dailyTarget", "Doel per dag (alle mailboxen)", c.dailyTarget),
+    num("startPerMailbox", "Dag 1 per mailbox", c.startPerMailbox),
+    num("capPerMailbox", "Plafond per mailbox (max 50)", c.capPerMailbox),
+    num("rampDays", "Plafond bereikt op werkdag", c.rampDays),
+    num("workStartHour", "Werkuren ontvanger: van (uur)", c.workStartHour),
+    num("workEndHour", "tot (uur)", c.workEndHour),
+    num("minGapMin", "Tussenpoos min (minuten)", c.minGapMin),
+    num("maxGapMin", "Tussenpoos max (minuten)", c.maxGapMin),
+    h("div", { class: "actions" }, h("button", { class: "btn", type: "submit" }, "Bewaren")));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, Number(v)]));
+    act(form.querySelector("button"), "/api/crash-explainer/sending", body);
+  });
+  return form;
+}
+
+function sendingPanel(v) {
+  const sd = v.sending;
+  const c = sd.config;
+  return h("div", { class: "panel" },
+    h("h2", { class: "flush" }, "Verzenden en opwarmen"),
+    h("div", { class: "kpis" },
+      kpi("Vandaag", `${sd.sentToday}/${sd.plannedToday}`, "verstuurd / gepland"),
+      kpi("Wachtrij", String(sd.queueTotal), "goedgekeurde mails"),
+      kpi("Mailboxen", String(sd.mailboxes.length), `${sd.mailboxes.filter((m) => m.paused).length} gepauzeerd`),
+      kpi("Poort", sd.gate.ok ? "open" : "dicht", sd.gate.ok ? "" : `${sd.gate.reasons.length} reden(en)`)),
+    sd.gate.ok ? h("p", {}, "✅ De poort is open: de planner verstuurt elke 5 minuten volgens de curve.")
+      : h("div", {}, h("p", { class: "flush" }, h("strong", {}, "Waarom er niets vertrekt:")), h("ul", {}, ...sd.gate.reasons.map((r) => h("li", {}, r)))),
+    c.globalPause ? h("div", { class: "actions" },
+      h("button", { class: "btn btn-primary", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/sending", { globalPause: false }, "Alles hervatten? Kijk eerst naar de bounces per mailbox.") }, "▶ Alles hervatten")) : null,
+    h("h3", {}, "Opwarmcurve: gepland tegen verstuurd"),
+    chart(sd.chart),
+    h("h3", {}, "Gezondheid per mailbox (7 dagen; klachten en fouten 24 uur)"),
+    sd.mailboxes.length ? h("div", { class: "table-wrap" }, h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, ...["Mailbox", "Opwarmen", "Verstuurd", "Hard", "Zacht", "Klachten", "Fouten", "Variabelen", "Status", ""].map((x) => h("th", {}, x)))),
+      h("tbody", {}, ...sd.mailboxes.map(mailboxRow)))) : empty("Nog geen mailbox. Volg STEPS-JARNE.md (2 domeinen, 3 mailboxen) en voeg ze hieronder toe.", true),
+    sd.domains.length ? h("p", { class: "muted" }, "Per domein: ", ...sd.domains.map((d) => `${d.domain}: ${d.stats.sent7d} verstuurd, ${d.stats.hard7d} hard, ${d.stats.complaints24h} klachten · `)) : null,
+    h("p", { class: "muted" }, "Automatische pauze: harde bounces boven 3%, een spamklacht in 24 uur of 3 fouten van de provider pauzeren die mailbox (en het hele domein bij dezelfde cijfers); alle bounces samen boven 5% pauzeren alles. Alleen een pauze komt meteen op Telegram."),
+    h("div", { class: "actions" },
+      h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/inbox", null) }, "📥 Bounces/antwoorden verwerken")),
+    h("p", { class: "muted flush" }, "Leest de inbox van elke mailbox met IMAP-variabelen; zonder variabelen gebeurt er niets. Antwoorden lees je zelf; de AI-antwoordstap staat uit."),
+    h("h3", {}, "Wachtrij vandaag"),
+    sd.queue.length ? h("div", { class: "table-wrap" }, h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, ...["Kantoor", "Adres", "Land", "Lokale tijd", "Nu in werkuren", "Geblokkeerd"].map((x) => h("th", {}, x)))),
+      h("tbody", {}, ...sd.queue.map((q) => h("tr", {},
+        h("td", {}, q.firm), h("td", {}, q.to), h("td", {}, q.country), h("td", {}, `${q.local} (${q.timeZone})`),
+        h("td", {}, q.workingNow ? "✅" : "—"), h("td", {}, q.blocked ?? "")))))) : empty("Geen goedgekeurde mails in de wachtrij.", true),
+    h("details", {}, h("summary", {}, "Mailbox toevoegen of wijzigen"), mailboxForm()),
+    h("details", {}, h("summary", {}, "Opwarm- en tempo-instellingen"), sendingConfigForm(c)));
+}
+
+function sitesForm(countries) {
+  const served = countries.filter((c) => c.served);
+  const form = h("form", { class: "stack" },
+    h("label", { class: "field" }, h("span", {}, "Websites van kantoren (één per regel)"), h("textarea", { name: "sites", rows: "4", placeholder: "smithinjurylaw.com\nhttps://www.example-llp.co.uk" })),
+    h("label", { class: "field" }, h("span", {}, "Land"), h("select", { name: "country" }, ...served.map((c) => h("option", { value: c.code }, c.name)))),
+    h("label", { class: "field" }, h("span", {}, "Staat/provincie (optioneel, voor de tijdzone)"), h("input", { type: "text", name: "region", placeholder: "TX, ON ..." })),
+    h("div", { class: "actions" }, h("button", { class: "btn", type: "submit" }, "🔎 Sites nakijken")));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    act(form.querySelector("button"), "/api/crash-explainer/sites", Object.fromEntries(new FormData(form).entries()));
+  });
+  return form;
+}
+
+function waitlistPanel(list) {
+  return h("div", { class: "panel" },
+    h("h2", { class: "flush" }, "Wachtlijst andere landen"),
+    h("p", { class: "muted" }, "Alleen met aangevinkte toestemming op de aanbodpagina. Eén mail wanneer we in dat land openen, daarna wissen."),
+    list.length ? h("ul", {}, ...list.map((w) => h("li", {}, `${w.email} · ${w.country} · ${stamp(w.createdAt)} `,
+      h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/waitlist/${encodeURIComponent(w.id)}/delete`, null, "Dit adres wissen?") }, "🗑 Wissen")))) : empty("Niemand op de wachtlijst.", true));
+}
 
 function settingsForm(s) {
   const input = (name, label, value, hint) =>
@@ -12,18 +157,23 @@ function settingsForm(s) {
     input("postalAddress", "Postadres in elke mail (CAN-SPAM)", (s.postalAddress), "Straat, postbus of een geregistreerde private mailbox (bv. iPostal1 / Anytime Mailbox)."),
     input("fromEmail", "Verzendadres (apart domein)", s.fromEmail, "Pas invullen als het domein klaar en opgewarmd is."),
     input("paymentLink", "Stripe-betaallink ($390)", s.paymentLink, "https://buy.stripe.com/..."),
+    input("areas", "OpenStreetMap-gebieden buiten de VS", (s.areas ?? []).join(", "), "bv. GB, IE, CA-ON (alleen landen die de landentabel toelaat; IE en GB alleen LLP/Ltd-kantoren)"),
+    h("label", { class: "check" }, h("input", { type: "checkbox", name: "sending", checked: s.sending }), " Verzenden aan (de poort hieronder beslist nog altijd)"),
     h("div", { class: "actions" }, h("button", { class: "btn btn-primary", type: "submit" }, "Bewaren")));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(form).entries());
-    act(form.querySelector("button"), "/api/crash-explainer/settings", body);
+    body.sending = form.querySelector('input[name="sending"]').checked;
+    body.areas = String(body.areas ?? "").split(/[\s,]+/).filter(Boolean);
+    act(form.querySelector('button[type="submit"]'), "/api/crash-explainer/settings", body,
+      body.sending && !s.sending ? "Verzenden aanzetten? Er vertrekken pas mails als ook de rest van de poort open is." : undefined);
   });
   return form;
 }
 
 function draftCard(d) {
   return h("div", { class: "panel" },
-    h("p", { class: "flush" }, h("strong", {}, d.firm), ` · ${d.to} · ${DRAFT[d.status] ?? d.status}`),
+    h("p", { class: "flush" }, h("strong", {}, d.firm), ` · ${d.to} · ${d.country ?? "US"} · ${DRAFT[d.status] ?? d.status}`),
     h("p", { class: "muted flush" }, "Gevonden op: ", h("a", { href: d.source, target: "_blank", rel: "noopener" }, d.source)),
     h("p", {}, h("strong", {}, "Onderwerp: "), d.subject),
     h("pre", { class: "game-submit" }, d.body),
@@ -108,7 +258,7 @@ export async function renderCrash() {
       kpi("Leads", String(v.leads.total), Object.entries(v.leads.byStatus).map(([k, n]) => `${k}: ${n}`).join(" · ") || "nog geen"),
       kpi("Te controleren", String(review), "conceptmails"),
       kpi("Bestellingen", String(v.orders.length), v.orders.filter((o) => o.status === "new").length ? "nieuwe wachten" : ""),
-      kpi("Verzenden", s.canSend.ok ? "aan" : "uit", s.canSend.ok ? "" : s.canSend.reasons.join(" · "))),
+      kpi("Verzenden", v.sending?.gate.ok ? "aan" : "uit", v.sending?.gate.ok ? "" : (v.sending?.gate.reasons ?? s.canSend.reasons).join(" · "))),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Jouw to-do"),
       v.todo.length ? h("ul", {}, ...v.todo.map((t) => h("li", {}, t))) : empty("Niets meer voor jou.", true),
@@ -121,11 +271,15 @@ export async function renderCrash() {
       s.demos.length ? null : h("p", { class: "muted" }, "De demo's staan nog niet op de videoserver; zodra ze er zijn, verschijnen ze hier en op de aanbodpagina.")),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Leads en e-mails"),
-      h("p", { class: "muted" }, "Leads komen uit OpenStreetMap plus de eigen site van het kantoor (alleen info@/intake@, robots.txt gerespecteerd). Concepten gaan als één goedkeuring naar Telegram. Er wordt niets verstuurd."),
+      h("p", { class: "muted" }, "Leads komen uit OpenStreetMap of een lijst kantoorsites, altijd gecontroleerd op de eigen site van het kantoor (alleen info@/intake@, robots.txt gerespecteerd, bewijs-URL en datum bewaard). De eerste 10 concepten gaan als één goedkeuring naar Telegram; daarna worden goede concepten vanzelf goedgekeurd en volgt de opwarm-planner."),
       h("div", { class: "actions" },
         h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/leads", { max: 25 }) }, "🔎 25 leads zoeken"),
-        h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/drafts", null, "10 concepten laten schrijven (goedkoop model, een paar cent)?") }, "✍️ 10 concepten schrijven"))),
+        h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/drafts", null, "10 concepten laten schrijven (goedkoop model, een paar cent)?") }, "✍️ 10 concepten schrijven")),
+      h("details", {}, h("summary", {}, "Tweede bron: lijst kantoorsites nakijken"), sitesForm(v.countries ?? []))),
     ...(v.drafts.length ? v.drafts.map(draftCard) : [empty("Nog geen conceptmails.")]),
+    v.sending ? sendingPanel(v) : null,
+    v.countries ? countriesPanel(v.countries) : null,
+    v.waitlist ? waitlistPanel(v.waitlist) : null,
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Bestellingen en dossierbestanden"),
       h("p", { class: "muted" }, "Bestanden blijven in de link van het kantoor. Alleen als het moet, kopieert de Brain ze versleuteld (AES-256-GCM) naar een map per bestelling; elke toegang wordt gelogd, nooit naar een AI-model, en 30 dagen na levering automatisch gewist. De video bevat nooit namen van cliënten."),
