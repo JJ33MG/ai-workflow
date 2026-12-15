@@ -64,6 +64,7 @@ import { createPitch, parsePitch } from "./lib/pitches.js";
 import { ideaLabRoutes } from "./ideaLabRoutes.js";
 import { apifyStoreRoutes } from "./apifyStoreRoutes.js";
 import { datawinkelRoutes } from "./datawinkelRoutes.js";
+import { learningRoutes } from "./learningRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { startScheduler } from "./scheduler.js";
 import { copyTradeReport, listReports, startCopyFeed } from "./agents/copytrade.js";
@@ -244,6 +245,7 @@ ideaLabRoutes(app, requireAdmin);
 // Datawinkel (Apify Store), Jarne 15 Dec: the Actors page API and the Actor zips for Apify Console.
 apifyStoreRoutes(app, requireAdmin);
 datawinkelRoutes(app, requireAdmin);
+learningRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
 crashExplainerRoutes(app, requireAdmin);
 

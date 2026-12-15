@@ -1,0 +1,544 @@
+// Every agent learns (Jarne, 15 Dec: "al mijn agents moeten op dezelfde manier als de handelsagent werken, om zichzelf
+// constant te proberen verbeteren"). The shared machinery the learning trader, the idea lab and the Datawinkel agent each
+// built for themselves, for any agent:
+//   evidence bank   daily web research (cheap model); only URLs the search really returned are kept, with the claim and numbers
+//   experiments     proposed -> approved (only by Jarne) -> running -> measured -> kept | dropped (or rejected), with the
+//                   metric, baseline, result and cost; a paid test is never started by an agent, Jarne starts it himself
+//   lessons         candidate -> kept after 2 supports -> dropped when contradicted; hard lessons restored from code at
+//                   every step; the retro can only add taste, never loosen a hard rule (same rules as the idea lab)
+//   docs            versioned documents (coach guidance, a living strategy) with undo as a new version
+//   scoreboard      agent-defined KPIs, one value per day
+//   cost cap        per agent per day (setting learn.<agent>.settings, default €0.15, max €0.50), checked before each step
+// Learning never spends money or posts by itself: it proposes, Jarne approves.
+import { z } from "zod";
+import { config } from "../config.js";
+import { db, getSetting, setSetting } from "../db.js";
+import type { TaskContext } from "../agents/types.js";
+import { registerApprovalExecutor, requestApproval } from "./approvals.js";
+import { askJson, askResearch, isClaudeConfigured } from "./claude.js";
+import { type LessonLike, type Signal, applySignals, buildGuidance, guardRetroLesson, normalizeUrl, similarity } from "./ideaLab.js";
+import { startOfDay } from "./money.js";
+
+// ---------- the agent's definition ----------
+
+export interface KpiDef { key: string; label: string; unit?: string; better: "up" | "down" }
+export type SeedLesson = Omit<LessonLike, "status" | "support" | "against" | "origin">;
+
+export interface LoopAgent {
+  id: string;
+  businessId: string | null;
+  name: string;
+  /** Context for every prompt: what the agent works on (English). */
+  about: string;
+  kpis: KpiDef[];
+  /** Rotating research questions, one per day. */
+  lenses: string[];
+  /** The agent's own hard rules (the loop adds its own, LOOP_HARD_LESSONS). */
+  hardLessons: SeedLesson[];
+}
+
+/** Every learning agent gets these: learning proposes, Jarne approves. */
+export const LOOP_HARD_LESSONS: SeedLesson[] = [
+  { key: "hard-loop-no-spend", kind: "hard", polarity: "avoid", pattern: null, why: "CLAUDE.md, Every agent learns (Jarne, 15 Dec).",
+    rule: "Nooit zelf geld uitgeven of een betaalde test starten: een betaalde test is een voorstel met exact budget, Jarne zet hem zelf aan." },
+  { key: "hard-loop-no-post", kind: "hard", polarity: "avoid", pattern: null, why: "CLAUDE.md, Social posts en Autonomy.",
+    rule: "Leren post nooit zelf: posts lopen via de bestaande goedkeuring en de autopost-controle." },
+  { key: "hard-loop-sources", kind: "hard", polarity: "prefer", pattern: null, why: "Zoals de handelsagent: niets op een uitleg alleen.",
+    rule: "Elke bewering met een bron die het zoeken echt teruggaf, en eigen cijfers boven benchmarks." },
+];
+
+const registry = new Map<string, LoopAgent>();
+export function registerLoopAgent(a: LoopAgent): LoopAgent { registry.set(a.id, a); return a; }
+export const loopAgent = (id: string) => registry.get(id) ?? null;
+export const loopAgents = () => [...registry.values()];
+
+// ---------- settings and the daily cap ----------
+
+export interface LoopSettings { capCents: number; proposalsPerWeek: number }
+export const DEFAULT_LOOP: LoopSettings = { capCents: 15, proposalsPerWeek: 2 };
+export const MAX_CAP_CENTS = 50;
+
+/** Within bounds: never more than €0.50 a day, never more than 2 proposals a week. */
+export function loopSettings(raw: Partial<Record<keyof LoopSettings, unknown>> | null | undefined): LoopSettings {
+  const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Number(v); return v != null && v !== "" && Number.isFinite(x) ? Math.max(lo, Math.min(hi, Math.round(x))) : d; };
+  const r = raw ?? {};
+  return { capCents: n(r.capCents, DEFAULT_LOOP.capCents, 0, MAX_CAP_CENTS), proposalsPerWeek: n(r.proposalsPerWeek, DEFAULT_LOOP.proposalsPerWeek, 0, 2) };
+}
+export const settingsKey = (agentId: string) => `learn.${agentId}.settings`;
+export const loadLoopSettings = async (agentId: string) => loopSettings(await getSetting(settingsKey(agentId)));
+export async function saveLoopSettings(agentId: string, patch: Record<string, unknown>) {
+  const next = loopSettings({ ...((await getSetting<Record<string, unknown>>(settingsKey(agentId))) ?? {}), ...patch });
+  await setSetting(settingsKey(agentId), next);
+  return next;
+}
+
+/** The agent's Claude spend today (EUR cents, fractional). */
+export async function spentToday(agentId: string, now = new Date()): Promise<number> {
+  const rows = await db.cost.findMany({ where: { agentId, occurredAt: { gte: startOfDay(now, config.timezone) }, category: "claude_api" }, select: { amountCents: true, currency: true } });
+  return rows.reduce((s, r) => s + r.amountCents * (r.currency.toUpperCase() === "USD" ? config.budget.usdToEur : 1), 0);
+}
+
+export class LoopCapReached extends Error {}
+const eur = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
+
+/** Throws LoopCapReached when today's spend has reached the agent's cap; call before every model step. */
+export async function assertLoopCap(agentId: string, step: string, now = new Date(), deps?: LoopDeps) {
+  // Without a Claude key the real model cannot run: skip the step like at the cap (the agent stays healthy, metrics still count).
+  if (deps === realLoopDeps && !isClaudeConfigured()) throw new LoopCapReached(`Claude is niet ingesteld, ${step} overgeslagen`);
+  const s = await loadLoopSettings(agentId);
+  const spent = await spentToday(agentId, now);
+  if (spent >= s.capCents) throw new LoopCapReached(`daglimiet bereikt (${eur(spent)} van ${eur(s.capCents)}) vóór ${step}`);
+}
+
+/** The local day (YYYY-MM-DD) in the Brain's time zone. */
+export const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: config.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+
+// ---------- the scoreboard ----------
+
+export async function recordMetrics(agentId: string, values: Record<string, number | null | undefined>, o: { now?: Date; source?: string } = {}) {
+  const day = dayKey(o.now ?? new Date());
+  let n = 0;
+  for (const [kpi, value] of Object.entries(values)) {
+    if (value == null || !Number.isFinite(value)) continue;
+    await db.learnMetric.upsert({ where: { agentId_kpi_day: { agentId, kpi, day } }, create: { agentId, kpi, day, value, source: o.source ?? null }, update: { value, source: o.source ?? null } });
+    n++;
+  }
+  return n;
+}
+
+export interface Point { day: string; value: number }
+export interface KpiTrend { latest: number | null; last7: number | null; prev7: number | null; changePct: number | null; good: boolean | null }
+
+const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const shiftDay = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Last 7 days against the 7 before, from daily points (missing days are skipped, not zero). */
+export function kpiTrend(points: Point[], better: KpiDef["better"], today: string): KpiTrend {
+  const sorted = [...points].sort((a, b) => a.day.localeCompare(b.day));
+  const inRange = (lo: number, hi: number) => sorted.filter((p) => p.day > shiftDay(today, -hi) && p.day <= shiftDay(today, -lo)).map((p) => p.value);
+  const last7 = avg(inRange(0, 7));
+  const prev7 = avg(inRange(7, 14));
+  const changePct = last7 != null && prev7 != null && prev7 !== 0 ? Math.round(((last7 - prev7) / Math.abs(prev7)) * 1000) / 10 : null;
+  const good = changePct == null || changePct === 0 ? null : better === "up" ? changePct > 0 : changePct < 0;
+  return { latest: sorted.at(-1)?.value ?? null, last7, prev7, changePct, good };
+}
+
+export async function scoreboardOf(agent: Pick<LoopAgent, "id" | "kpis">, now = new Date(), days = 28) {
+  const today = dayKey(now);
+  const rows = await db.learnMetric.findMany({ where: { agentId: agent.id, day: { gt: shiftDay(today, -days) } }, orderBy: { day: "asc" } });
+  return agent.kpis.map((k) => {
+    const points = rows.filter((r) => r.kpi === k.key).map((r) => ({ day: r.day, value: r.value }));
+    return { ...k, points, ...kpiTrend(points, k.better, today) };
+  });
+}
+
+/** Average of a KPI over [from, to) by day key; null without data. */
+export async function metricAverage(agentId: string, kpi: string, from: Date, to: Date): Promise<number | null> {
+  const rows = await db.learnMetric.findMany({ where: { agentId, kpi, day: { gte: dayKey(from), lt: dayKey(to) } }, select: { value: true } });
+  return avg(rows.map((r) => r.value));
+}
+
+// ---------- lessons ----------
+
+export async function seedLoopLessons(agent: Pick<LoopAgent, "id" | "hardLessons">) {
+  for (const l of [...LOOP_HARD_LESSONS, ...agent.hardLessons]) {
+    const hard = l.kind === "hard";
+    await db.learnLesson.upsert({
+      where: { agentId_key: { agentId: agent.id, key: l.key } },
+      create: { agentId: agent.id, key: l.key, rule: l.rule, kind: l.kind, polarity: l.polarity, pattern: l.pattern, why: l.why, status: hard ? "kept" : "candidate", support: hard ? 0 : 1, origin: "seed", keptAt: hard ? new Date() : null },
+      // Hard lessons always follow the code: a changed or dropped hard lesson is restored.
+      update: hard ? { rule: l.rule, pattern: l.pattern, kind: "hard", polarity: l.polarity, status: "kept", droppedAt: null } : {},
+    });
+  }
+}
+
+export const loopLessons = async (agentId: string): Promise<LessonLike[]> => db.learnLesson.findMany({ where: { agentId }, orderBy: { createdAt: "asc" } });
+
+/** Signals into the agent's lessons (the idea lab's rules: kept after 2 supports, dropped when contradicted). */
+export async function learnSignals(agentId: string, signals: Signal[], origin: string, now = new Date()) {
+  if (!signals.length) return [];
+  const r = applySignals(await loopLessons(agentId), signals, origin, now);
+  const touched = new Set(signals.map((s) => s.key));
+  for (const l of r.lessons.filter((x) => touched.has(x.key))) {
+    const data = { rule: l.rule, kind: l.kind, polarity: l.polarity, pattern: l.pattern, status: l.status, support: l.support, against: l.against, why: l.why, keptAt: l.keptAt ?? null, droppedAt: l.droppedAt ?? null };
+    await db.learnLesson.upsert({ where: { agentId_key: { agentId, key: l.key } }, create: { agentId, key: l.key, origin: l.origin, ...data }, update: data });
+  }
+  return r.changes;
+}
+
+// ---------- versioned documents (guidance, strategy) ----------
+
+export async function currentDoc<T = unknown>(agentId: string, kind: string): Promise<{ version: number; at: Date; reason: string; body: T } | null> {
+  const d = await db.learnDoc.findFirst({ where: { agentId, kind }, orderBy: { version: "desc" } });
+  return d ? { version: d.version, at: d.createdAt, reason: d.reason, body: d.body as T } : null;
+}
+
+export async function saveDoc(agentId: string, kind: string, body: unknown, reason: string): Promise<number> {
+  const last = await db.learnDoc.findFirst({ where: { agentId, kind }, orderBy: { version: "desc" }, select: { version: true } });
+  const version = (last?.version ?? 0) + 1;
+  await db.learnDoc.create({ data: { agentId, kind, version, body: body as object, reason: reason.slice(0, 300) } });
+  return version;
+}
+
+export async function docHistory(agentId: string, kind: string, take = 20) {
+  return db.learnDoc.findMany({ where: { agentId, kind }, orderBy: { version: "desc" }, take, select: { version: true, createdAt: true, reason: true } });
+}
+
+/** Back to an earlier version, as a new version (so this too can be undone). */
+export async function revertDoc(agentId: string, kind: string, version: number) {
+  const old = await db.learnDoc.findUnique({ where: { agentId_kind_version: { agentId, kind, version } } });
+  if (!old) throw new Error(`Versie ${version} bestaat niet`);
+  return saveDoc(agentId, kind, old.body, `teruggezet naar versie ${version}`);
+}
+
+/** The rules every prompt gets: hard lessons (from code), kept taste, the retro's coach notes. */
+export async function loopGuidance(agentId: string) {
+  const g = await currentDoc<{ generator?: string; critic?: string }>(agentId, "guidance");
+  return { ...buildGuidance(await loopLessons(agentId), g?.body ?? {}), version: g?.version ?? 0 };
+}
+
+// ---------- the evidence bank ----------
+
+export interface EvidenceItem { url: string; claim: string; numbers?: string | null; dated?: string | null; topic?: string | null }
+
+/**
+ * New evidence only: the URL must be one the search really returned (normalised), not yet in this agent's bank, with a
+ * claim. Returns how many were stored.
+ */
+export async function addEvidence(agentId: string, items: EvidenceItem[], found: Set<string>, source: string): Promise<number> {
+  const known = new Set((await db.learnEvidence.findMany({ where: { agentId }, select: { url: true } })).map((e) => e.url));
+  let n = 0;
+  for (const it of items) {
+    const url = normalizeUrl(it.url ?? "");
+    if (!url || !found.has(url) || known.has(url) || !it.claim?.trim()) continue;
+    known.add(url);
+    await db.learnEvidence.create({ data: { agentId, url, claim: it.claim.trim().slice(0, 500), numbers: it.numbers?.trim().slice(0, 200) || null, dated: it.dated?.trim().slice(0, 40) || null, topic: it.topic?.trim().slice(0, 60) || null, source } });
+    n++;
+  }
+  return n;
+}
+
+/** The model and the network, swappable in tests (never the real API there). */
+export interface LoopDeps { json: typeof askJson; research: typeof askResearch }
+export const realLoopDeps: LoopDeps = { json: askJson, research: askResearch };
+
+const EvidenceSchema = z.object({ items: z.array(z.object({ url: z.string(), claim: z.string(), numbers: z.string(), dated: z.string(), topic: z.string() })) });
+
+/** Today's lens: rotates by day so the bank fills from many corners. */
+export const lensFor = (lenses: string[], now: Date) => lenses[Math.floor(now.getTime() / 86_400_000) % Math.max(1, lenses.length)] ?? "";
+
+/** The daily research step: one web search turn (cheap model, max 4 searches) and one extraction; new evidence in the bank. */
+export async function runLoopResearch(agent: LoopAgent, o: { now?: Date; deps?: LoopDeps; focus?: string; log?: TaskContext["log"]; taskId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const deps = o.deps ?? realLoopDeps;
+  const lens = o.focus ?? lensFor(agent.lenses, now);
+  try {
+    await assertLoopCap(agent.id, "het onderzoek", now, deps);
+    const r = await deps.research({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_research`, model: config.models.cheap, effort: "low", maxSearches: 4,
+      system: `You are a research assistant for: ${agent.about}\nFacts only, recent sources (2025-2026) first, numbers as stated with their source URL.`,
+      prompt: `Research: ${lens}\n\nGive 5-10 concrete findings, each with the number(s) as stated, the market or country, the date, and the exact source URL.` });
+    const found = new Set(r.sources.map((x) => normalizeUrl(x.url)).filter((u): u is string => !!u));
+    if (!r.text.trim() || !found.size) { await o.log?.info(`${agent.name}: onderzoek gaf niets terug (${lens.slice(0, 60)}…)`, undefined, o.taskId); return { lens, added: 0 }; }
+    await assertLoopCap(agent.id, "het uittrekken van bewijs", now, deps);
+    const { items } = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_extract`, model: config.models.cheap, effort: "low", schema: EvidenceSchema, maxTokens: 3000,
+      system: "Extract findings from research notes. Only findings whose source URL is in the list of found URLs. Never invent a URL or a number.",
+      prompt: `Notes:\n${r.text.slice(0, 12000)}\n\nFound URLs:\n${[...found].slice(0, 40).join("\n")}\n\nEach item: url, claim (one English sentence), numbers (as stated, with unit and market), dated, topic (one or two words).` });
+    const added = await addEvidence(agent.id, items, found, "claude-web");
+    const total = await db.learnEvidence.count({ where: { agentId: agent.id } });
+    await o.log?.info(`${agent.name} onderzoek (${lens.slice(0, 60)}…): ${added} nieuw bewijs, ${total} in de bank`, { added, total }, o.taskId);
+    return { lens, added };
+  } catch (err) {
+    if (!(err instanceof LoopCapReached)) throw err;
+    await o.log?.warn(`${agent.name}: onderzoek overgeslagen, ${err.message}`, undefined, o.taskId);
+    return { lens, added: 0, skipped: err.message };
+  }
+}
+
+// ---------- experiments ----------
+
+export type ExperimentStatus = "proposed" | "approved" | "running" | "measured" | "kept" | "dropped" | "rejected";
+const FLOW: Record<string, ExperimentStatus[]> = {
+  proposed: ["approved", "rejected"],
+  approved: ["running", "rejected"],
+  running: ["measured"],
+  measured: ["kept", "dropped"],
+};
+export const canMove = (from: string, to: string) => (FLOW[from] ?? []).includes(to as ExperimentStatus);
+
+/** Largest paid test the loop will even propose (the rest of the spending rules still apply on top). */
+export const MAX_PAID_TEST_CENTS = 30_000;
+
+export interface ExperimentIn {
+  title: string; hypothesis: string; action: string; metric: string; minLiftPct?: number; durationDays?: number;
+  paid?: boolean; dailyBudgetCents?: number | null; evidenceUrls?: string[]; lessonKey?: string | null; lessonRule?: string | null; critic?: string | null;
+}
+
+/** Hard gates in code, before any experiment is stored: a known KPI, a sane length, an exact budget for a paid test. */
+export function experimentGates(e: ExperimentIn, o: { kpis: KpiDef[]; pastTitles: string[]; lessons: LessonLike[] }): string[] {
+  const g: string[] = [];
+  if (!o.kpis.some((k) => k.key === e.metric)) g.push(`onbekende KPI "${e.metric}"`);
+  const days = e.durationDays ?? 14;
+  if (!Number.isInteger(days) || days < 3 || days > 42) g.push("duur moet 3 tot 42 dagen zijn");
+  if (e.paid) {
+    const d = e.dailyBudgetCents ?? 0;
+    if (!Number.isInteger(d) || d <= 0) g.push("betaalde test zonder exact dagbudget");
+    else if (d * days > MAX_PAID_TEST_CENTS) g.push(`budget boven €${MAX_PAID_TEST_CENTS / 100}`);
+  } else if ((e.dailyBudgetCents ?? 0) > 0) g.push("budget op een organische test");
+  if (o.pastTitles.some((t) => similarity(t, e.title) >= 0.6)) g.push("lijkt op een eerdere test");
+  for (const l of o.lessons) {
+    if (l.kind !== "hard" || l.polarity !== "avoid" || !l.pattern || l.status !== "kept") continue;
+    let re: RegExp | null = null;
+    try { re = new RegExp(l.pattern, "i"); } catch { re = null; }
+    if (re?.test(`${e.title} ${e.action}`)) g.push(`botst met ${l.key}`);
+  }
+  return g;
+}
+
+const eurC = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
+
+/**
+ * Stores a proposal and asks Jarne: through requestApproval (a picture card on Telegram, batched). Approve -> approved;
+ * a paid one then still waits until Jarne marks it started. Nothing is spent or posted here.
+ */
+export async function proposeExperiment(agent: Pick<LoopAgent, "id" | "name" | "kpis">, e: ExperimentIn, now = new Date()) {
+  const days = e.durationDays ?? 14;
+  const budget = e.paid ? (e.dailyBudgetCents ?? 0) * days : null;
+  const exp = await db.learnExperiment.create({ data: {
+    agentId: agent.id, title: e.title.slice(0, 160), hypothesis: e.hypothesis.slice(0, 800), action: e.action.slice(0, 1200), metric: e.metric,
+    better: agent.kpis.find((k) => k.key === e.metric)?.better ?? "up", minLiftPct: e.minLiftPct ?? 10, durationDays: days, paid: Boolean(e.paid),
+    dailyBudgetCents: e.paid ? e.dailyBudgetCents ?? null : null, budgetCents: budget, evidenceUrls: (e.evidenceUrls ?? []).slice(0, 8),
+    lessonKey: e.lessonKey ?? null, lessonRule: e.lessonRule ?? null, critic: e.critic?.slice(0, 600) ?? null, proposedAt: now,
+  } });
+  const kpi = agent.kpis.find((k) => k.key === e.metric)?.label ?? e.metric;
+  const details = [
+    `Test: ${e.action}`.slice(0, 600),
+    `Meet: ${kpi}, ${days} dagen, behouden bij ≥${e.minLiftPct ?? 10}% beter dan de 7 dagen ervoor.`,
+    e.paid ? `Betaald: ${eurC(e.dailyBudgetCents ?? 0)}/dag × ${days} = ${eurC(budget ?? 0)}. Jij zet het zelf aan; de agent geeft niets uit.` : "Organisch: €0.",
+    e.critic ? `Criticus: ${e.critic}`.slice(0, 300) : "",
+    (e.evidenceUrls ?? []).length ? `Bronnen: ${(e.evidenceUrls ?? []).slice(0, 3).join(" ")}` : "",
+  ].filter(Boolean).join("\n");
+  const a = await requestApproval({ agentId: agent.id, kind: LOOP_APPROVAL_KIND, title: `${agent.name}: ${e.title}`.slice(0, 120), details,
+    ...(budget ? { amountCents: budget, currency: "EUR" } : {}), payload: { experimentId: exp.id } });
+  await db.learnExperiment.update({ where: { id: exp.id }, data: { approvalId: a.id } });
+  return { ...exp, approvalId: a.id };
+}
+
+async function move(id: string, to: ExperimentStatus, data: Record<string, unknown> = {}) {
+  const e = await db.learnExperiment.findUnique({ where: { id } });
+  if (!e) throw new Error("Test niet gevonden");
+  if (!canMove(e.status, to)) throw new Error(`Test staat op "${e.status}", kan niet naar "${to}"`);
+  return db.learnExperiment.update({ where: { id }, data: { status: to, ...data } });
+}
+
+/** Only Jarne approves (the dashboard or his Approve tap on Telegram). */
+export const approveExperiment = (id: string, by: string, now = new Date()) => move(id, "approved", { approvedAt: now, decidedBy: by.slice(0, 40) });
+
+/** Rejected by Jarne: also a signal against the lesson the test would have supported. */
+export async function rejectExperiment(id: string, by: string, now = new Date()) {
+  const e = await move(id, "rejected", { decidedBy: by.slice(0, 40), measuredAt: now });
+  if (e.lessonKey) await learnSignals(e.agentId, [{ key: e.lessonKey, dir: "against", why: `Jarne wees de test "${e.title.slice(0, 60)}" af` }], "votes", now);
+  return e;
+}
+
+/** Starts an approved test: baseline = the KPI's average of the 7 days before. A paid one only when Jarne says so (byJarne). */
+export async function startExperiment(id: string, o: { now?: Date; byJarne?: boolean; costCents?: number } = {}) {
+  const now = o.now ?? new Date();
+  const e = await db.learnExperiment.findUnique({ where: { id } });
+  if (!e) throw new Error("Test niet gevonden");
+  if (e.paid && !o.byJarne) throw new Error("Een betaalde test start alleen Jarne zelf");
+  const baseline = await metricAverage(e.agentId, e.metric, new Date(now.getTime() - 7 * 86_400_000), now);
+  return move(id, "running", { startedAt: now, baseline, measureAfter: new Date(now.getTime() + e.durationDays * 86_400_000), ...(o.costCents != null ? { costCents: o.costCents } : {}) });
+}
+
+/** Kept when the result beats the baseline by at least minLiftPct in the KPI's good direction. */
+export function verdictOf(e: { baseline: number | null; result: number | null; better: string; minLiftPct: number }): { verdict: "kept" | "dropped"; liftPct: number | null; why: string } {
+  if (e.result == null) return { verdict: "dropped", liftPct: null, why: "geen meetdata" };
+  if (e.baseline == null || e.baseline === 0) {
+    const ok = e.better === "up" ? e.result > 0 : false;
+    return { verdict: ok ? "kept" : "dropped", liftPct: null, why: ok ? "van niets naar iets" : "geen basislijn" };
+  }
+  const lift = Math.round(((e.result - e.baseline) / Math.abs(e.baseline)) * 1000) / 10;
+  const good = e.better === "up" ? lift >= e.minLiftPct : -lift >= e.minLiftPct;
+  return { verdict: good ? "kept" : "dropped", liftPct: lift, why: `${lift > 0 ? "+" : ""}${lift}% tegen de basislijn (drempel ${e.minLiftPct}%)` };
+}
+
+/** Measures a running test from the scoreboard (the KPI's average over the test window), then keeps or drops it and learns. */
+export async function measureExperiment(id: string, now = new Date()) {
+  const e = await db.learnExperiment.findUnique({ where: { id } });
+  if (!e || e.status !== "running" || !e.startedAt) throw new Error("Test loopt niet");
+  const result = await metricAverage(e.agentId, e.metric, e.startedAt, new Date(now.getTime() + 86_400_000));
+  const v = verdictOf({ baseline: e.baseline, result, better: e.better, minLiftPct: e.minLiftPct });
+  await move(id, "measured", { result, liftPct: v.liftPct, measuredAt: now });
+  const done = await move(id, v.verdict, { verdict: v.why });
+  if (e.lessonKey) {
+    await learnSignals(e.agentId, [{ key: e.lessonKey, dir: v.verdict === "kept" ? "support" : "against", ...(e.lessonRule ? { rule: e.lessonRule, polarity: "prefer" as const } : {}), why: `test "${e.title.slice(0, 60)}": ${v.why}` }], "outcome", now);
+  }
+  return done;
+}
+
+/**
+ * The daily bookkeeping, no model: Jarne's decisions on Telegram, approved organic tests started, due tests measured.
+ * A paid test is never started here.
+ */
+export async function advanceExperiments(agentId: string, now = new Date()) {
+  const out = { approved: 0, rejected: 0, started: 0, measured: 0 };
+  for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "proposed", approvalId: { not: null } } })) {
+    const a = await db.approval.findUnique({ where: { id: e.approvalId! }, select: { status: true } });
+    if (a?.status === "rejected") { await rejectExperiment(e.id, "telegram", now); out.rejected++; }
+    else if (a && ["approved", "executed"].includes(a.status)) { await approveExperiment(e.id, "telegram", now); out.approved++; }
+  }
+  for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "approved", paid: false } })) { await startExperiment(e.id, { now }); out.started++; }
+  for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "running", measureAfter: { lte: now } } })) { await measureExperiment(e.id, now); out.measured++; }
+  return out;
+}
+
+export const LOOP_APPROVAL_KIND = "learning_experiment";
+let executorOn = false;
+/** Jarne's Approve tap marks the test approved (nothing is spent or posted by it). */
+export function registerLoopExecutor() {
+  if (executorOn) return;
+  executorOn = true;
+  registerApprovalExecutor(LOOP_APPROVAL_KIND, async (payload) => {
+    const id = String(payload.experimentId ?? "");
+    const e = await db.learnExperiment.findUnique({ where: { id } });
+    if (!e) return "Test niet meer gevonden";
+    if (e.status === "proposed") await approveExperiment(id, "telegram");
+    return e.paid ? "Goedgekeurd. Zet de advertentie zelf aan en klik op het dashboard op Gestart; de agent meet." : "Goedgekeurd; de test start bij de volgende dagelijkse ronde en wordt gemeten.";
+  });
+}
+
+/** Proposals stored in the last 7 days (the weekly limit counts these). */
+export const proposalsThisWeek = (agentId: string, now = new Date()) =>
+  db.learnExperiment.count({ where: { agentId, proposedAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } } });
+
+// ---------- the critic and the proposal step ----------
+
+const GenSchema = z.object({ experiments: z.array(z.object({
+  title: z.string(), hypothesis: z.string(), action: z.string(), metric: z.string(), minLiftPct: z.number(), durationDays: z.number(),
+  paid: z.boolean(), dailyBudgetCents: z.number(), evidenceUrls: z.array(z.string()), lessonKey: z.string(), lessonRule: z.string(),
+})) });
+const CriticSchema = z.object({ reviews: z.array(z.object({ index: z.number(), attack: z.string(), score: z.number(), verdict: z.enum(["pass", "fail"]) })) });
+export const CRITIC_MIN = 6;
+
+/**
+ * Generator -> hard gates -> critic -> at most the weekly number of proposals (max 1 per run), each to Jarne.
+ * Organic tests come first: a paid test only when no organic one passes.
+ */
+export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?: LoopDeps; context: string; log?: TaskContext["log"]; taskId?: string }) {
+  const now = o.now ?? new Date();
+  const deps = o.deps ?? realLoopDeps;
+  await seedLoopLessons(agent);
+  const s = await loadLoopSettings(agent.id);
+  const left = s.proposalsPerWeek - (await proposalsThisWeek(agent.id, now));
+  if (left <= 0) return { proposed: [] as string[], skipped: "weeklimiet voorstellen bereikt" };
+  try {
+    await assertLoopCap(agent.id, "het bedenken van tests", now, deps);
+    const lessons = await loopLessons(agent.id);
+    const guide = await loopGuidance(agent.id);
+    const bank = await db.learnEvidence.findMany({ where: { agentId: agent.id }, orderBy: { createdAt: "desc" }, take: 30 });
+    const bankUrls = new Set(bank.map((b) => b.url));
+    const past = (await db.learnExperiment.findMany({ where: { agentId: agent.id }, select: { title: true } })).map((x) => x.title);
+    const board = await scoreboardOf(agent, now);
+    const gen = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_propose`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 4000,
+      system: `You design small, measurable experiments for: ${agent.about}\nOrganic first (€0). A paid test only with an exact daily budget in euro cents; it is a proposal, never started by an agent.\n\n${guide.generator}`,
+      prompt: `${o.context}\n\nScoreboard (last 7 days vs the 7 before):\n${board.map((k) => `- ${k.key} (${k.label}): ${k.last7 ?? "?"} vs ${k.prev7 ?? "?"}`).join("\n")}\n\n` +
+        `Evidence bank:\n${bank.map((b) => `- ${b.claim}${b.numbers ? ` [${b.numbers}]` : ""} ${b.url}`).join("\n") || "- empty"}\n\nPast tests (never repeat):\n${past.map((t) => `- ${t}`).join("\n") || "- none"}\n\n` +
+        `Propose 4 experiments. metric must be one of: ${agent.kpis.map((k) => k.key).join(", ")}. evidenceUrls only from the evidence bank. lessonKey "taste-<short-slug>" and lessonRule (Dutch) = what we learn if it works. minLiftPct 10-50, durationDays 7-21; dailyBudgetCents 0 unless paid.` });
+    const cands = gen.experiments.slice(0, 6).map((x, i) => ({ i, e: { ...x, evidenceUrls: x.evidenceUrls.map((u) => normalizeUrl(u)).filter((u): u is string => !!u && bankUrls.has(u)), lessonKey: x.lessonKey.startsWith("taste-") ? x.lessonKey.slice(0, 60) : `taste-${x.lessonKey}`.slice(0, 60) } as ExperimentIn, gates: [] as string[], score: 0, attack: "" }));
+    for (const c of cands) c.gates = experimentGates(c.e, { kpis: agent.kpis, pastTitles: [...past, ...cands.filter((x) => x.i < c.i).map((x) => x.e.title)], lessons });
+    const alive = cands.filter((c) => !c.gates.length);
+    if (alive.length) {
+      await assertLoopCap(agent.id, "de criticus", now, deps);
+      const crit = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_critic`, model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: 2500,
+        system: `You are the harsh critic of growth experiments. Most tests measure noise. Attack: is the metric moved by this action, is the sample big enough in the time, is there a cheaper test, does it break a rule?\n\n${guide.critic}`,
+        prompt: `${o.context.slice(0, 3000)}\n\nCandidates:\n${alive.map((c) => `#${c.i} ${JSON.stringify(c.e)}`).join("\n")}\n\nFor each index: attack (one Dutch sentence), score 0-10, verdict pass/fail.` });
+      for (const c of alive) {
+        const r = crit.reviews.find((x) => x.index === c.i);
+        if (!r) { c.gates.push("niet beoordeeld"); continue; }
+        c.score = r.score; c.attack = r.attack.slice(0, 400);
+        if (r.verdict === "fail" || r.score < CRITIC_MIN) c.gates.push("verloor van de criticus");
+      }
+    }
+    const pass = cands.filter((c) => !c.gates.length).sort((a, b) => Number(Boolean(a.e.paid)) - Number(Boolean(b.e.paid)) || b.score - a.score);
+    const chosen = pass.slice(0, Math.min(1, left));
+    for (const c of chosen) await proposeExperiment(agent, { ...c.e, critic: c.attack }, now);
+    await o.log?.info(`${agent.name}: ${cands.length} testideeën, ${pass.length} door poorten en criticus, ${chosen.length} voorgesteld`, { gates: cands.map((c) => ({ title: c.e.title, gates: c.gates })) }, o.taskId);
+    return { proposed: chosen.map((c) => c.e.title), candidates: cands.length };
+  } catch (err) {
+    if (!(err instanceof LoopCapReached)) throw err;
+    await o.log?.warn(`${agent.name}: voorstellen overgeslagen, ${err.message}`, undefined, o.taskId);
+    return { proposed: [] as string[], skipped: err.message };
+  }
+}
+
+// ---------- the weekly retro ----------
+
+const RetroSchema = z.object({
+  lessons: z.array(z.object({ key: z.string(), rule: z.string(), polarity: z.enum(["avoid", "prefer"]), why: z.string() })),
+  generatorNotes: z.string(), criticNotes: z.string(), summary: z.string(),
+});
+
+/** Weekly: measured tests and the scoreboard become at most 2 taste lessons (guarded) and new coach notes (a doc version). */
+export async function runLoopRetro(agent: LoopAgent, o: { now?: Date; deps?: LoopDeps; context?: string; log?: TaskContext["log"]; taskId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const deps = o.deps ?? realLoopDeps;
+  await seedLoopLessons(agent);
+  const lessons = await loopLessons(agent.id);
+  const since = new Date(now.getTime() - 28 * 86_400_000);
+  const tests = await db.learnExperiment.findMany({ where: { agentId: agent.id, updatedAt: { gte: since } }, orderBy: { updatedAt: "desc" } });
+  const board = await scoreboardOf(agent, now);
+  const accepted: string[] = [];
+  const refused: string[] = [];
+  let summary: string | null = null;
+  try {
+    await assertLoopCap(agent.id, "de retro", now, deps);
+    const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_retro`, model: config.models.cheap, effort: "low", schema: RetroSchema, maxTokens: 2500,
+      system: `You run the weekly retro of a learning agent for: ${agent.about}\nLearn only from the real numbers. You may only add taste lessons (key starts with "taste-"); never touch or loosen a hard rule.`,
+      prompt: `${o.context ? `${o.context.slice(0, 4000)}\n\n` : ""}Tests (4 weeks):\n${tests.map((t) => `- [${t.status}] ${t.title}: ${t.metric} baseline ${t.baseline ?? "?"} -> ${t.result ?? "?"}${t.verdict ? ` (${t.verdict})` : ""}`).join("\n") || "- none"}\n\n` +
+        `Scoreboard:\n${board.map((k) => `- ${k.label}: ${k.last7 ?? "?"} vs ${k.prev7 ?? "?"} (${k.changePct ?? "?"}%)`).join("\n")}\n\nLessons now:\n${lessons.map((l) => `- [${l.kind}/${l.status}] ${l.key}: ${l.rule}`).join("\n")}\n\n` +
+        "Up to 2 new taste lessons (Dutch rule, only what the data shows), coach notes for the generator and the critic (max 60 words each, English), summary in one Dutch sentence." });
+    const sig: Signal[] = [];
+    for (const l of r.lessons.slice(0, 2)) {
+      const key = (l.key.startsWith("taste-") ? l.key : `taste-${l.key}`).slice(0, 60);
+      const why = guardRetroLesson({ key, rule: l.rule, polarity: l.polarity }, lessons);
+      if (why) { refused.push(`${key} (${why})`); continue; }
+      sig.push({ key, dir: "support", rule: l.rule.slice(0, 300), polarity: l.polarity, why: `retro: ${l.why.slice(0, 200)}` });
+      accepted.push(key);
+    }
+    await learnSignals(agent.id, sig, "retro", now);
+    summary = r.summary.slice(0, 300);
+    await saveDoc(agent.id, "guidance", { generator: r.generatorNotes.slice(0, 800), critic: r.criticNotes.slice(0, 800) }, `retro: ${summary}`);
+  } catch (err) {
+    if (!(err instanceof LoopCapReached)) throw err;
+    await o.log?.warn(`${agent.name}: retro zonder model, ${err.message}`, undefined, o.taskId);
+  }
+  return { accepted, refused, summary, tests: tests.length };
+}
+
+// ---------- the dashboard ----------
+
+export async function loopView(agent: LoopAgent, now = new Date()) {
+  await seedLoopLessons(agent);
+  const [settings, spent, board, exps, lessons, evidence, evidenceCount, guidance, guidanceHistory] = await Promise.all([
+    loadLoopSettings(agent.id), spentToday(agent.id, now), scoreboardOf(agent, now),
+    db.learnExperiment.findMany({ where: { agentId: agent.id }, orderBy: { proposedAt: "desc" }, take: 30 }),
+    db.learnLesson.findMany({ where: { agentId: agent.id }, orderBy: [{ kind: "asc" }, { support: "desc" }] }),
+    db.learnEvidence.findMany({ where: { agentId: agent.id }, orderBy: { createdAt: "desc" }, take: 15 }),
+    db.learnEvidence.count({ where: { agentId: agent.id } }),
+    currentDoc<{ generator?: string; critic?: string }>(agent.id, "guidance"), docHistory(agent.id, "guidance"),
+  ]);
+  return {
+    agent: { id: agent.id, name: agent.name, businessId: agent.businessId },
+    settings, spentTodayCents: Math.round(spent * 100) / 100,
+    scoreboard: board,
+    experiments: {
+      proposed: exps.filter((e) => e.status === "proposed"),
+      approved: exps.filter((e) => e.status === "approved"),
+      running: exps.filter((e) => e.status === "running"),
+      done: exps.filter((e) => ["kept", "dropped", "rejected", "measured"].includes(e.status)).slice(0, 10),
+    },
+    lessons: { kept: lessons.filter((l) => l.status === "kept"), candidate: lessons.filter((l) => l.status === "candidate"), dropped: lessons.filter((l) => l.status === "dropped") },
+    evidence: { count: evidenceCount, latest: evidence },
+    guidance: guidance ? { version: guidance.version, at: guidance.at, reason: guidance.reason, notes: guidance.body, history: guidanceHistory } : null,
+  };
+}

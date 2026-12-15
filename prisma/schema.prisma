@@ -907,3 +907,106 @@ model DataLesson {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
+
+/// Every agent learns (Jarne, 15 Dec; lib/learningLoop.ts): one agent's evidence bank. Only URLs a web search really
+/// returned are kept; one row per agent and URL.
+model LearnEvidence {
+  id        String   @id @default(cuid())
+  agentId   String
+  url       String
+  claim     String
+  numbers   String?
+  dated     String?
+  topic     String?
+  source    String
+  createdAt DateTime @default(now())
+
+  @@unique([agentId, url])
+  @@index([agentId, createdAt])
+}
+
+/// A hypothesis tested by an agent: proposed -> approved (by Jarne) -> running -> measured -> kept | dropped, or
+/// rejected. Learning never spends or posts by itself: a paid test is only started by Jarne.
+model LearnExperiment {
+  id               String    @id @default(cuid())
+  agentId          String
+  title            String
+  hypothesis       String
+  action           String
+  metric           String
+  better           String    @default("up")
+  minLiftPct       Float     @default(10)
+  durationDays     Int       @default(14)
+  paid             Boolean   @default(false)
+  dailyBudgetCents Int?
+  budgetCents      Int?
+  costCents        Float     @default(0)
+  baseline         Float?
+  result           Float?
+  liftPct          Float?
+  status           String    @default("proposed")
+  verdict          String?
+  lessonKey        String?
+  lessonRule       String?
+  evidenceUrls     Json      @default("[]")
+  critic           String?
+  approvalId       String?
+  decidedBy        String?
+  proposedAt       DateTime  @default(now())
+  approvedAt       DateTime?
+  startedAt        DateTime?
+  measureAfter     DateTime?
+  measuredAt       DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  @@index([agentId, status])
+}
+
+/// One agent's lessons (candidate -> kept after 2 supports -> dropped when contradicted; hard ones from code).
+model LearnLesson {
+  id        String    @id @default(cuid())
+  agentId   String
+  key       String
+  rule      String
+  kind      String
+  polarity  String    @default("avoid")
+  pattern   String?
+  status    String    @default("candidate")
+  origin    String
+  support   Int       @default(0)
+  against   Int       @default(0)
+  why       String?
+  keptAt    DateTime?
+  droppedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([agentId, key])
+}
+
+/// One value of an agent-defined KPI per day (the scoreboard).
+model LearnMetric {
+  id        String   @id @default(cuid())
+  agentId   String
+  kpi       String
+  day       String
+  value     Float
+  source    String?
+  createdAt DateTime @default(now())
+
+  @@unique([agentId, kpi, day])
+  @@index([agentId, day])
+}
+
+/// Versioned documents of an agent (coach guidance, a living strategy); undo = a new version with old content.
+model LearnDoc {
+  id        String   @id @default(cuid())
+  agentId   String
+  kind      String
+  version   Int
+  body      Json
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@unique([agentId, kind, version])
+}

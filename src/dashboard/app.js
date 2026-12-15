@@ -18,6 +18,7 @@ import { renderClips } from "./js/clips.js";
 import { renderCalendar } from "./js/calendar.js";
 import { renderGames } from "./js/games.js";
 import { renderApify } from "./js/apify.js";
+import { renderLearning } from "./js/learning.js";
 import { renderCrash } from "./js/crash.js";
 import { renderTelegram } from "./js/telegram.js";
 import { renderEconomics } from "./js/economics.js";
@@ -88,6 +89,8 @@ function render() {
   if (active === "chat") renderChat(d);
   // Crash Explainer: refresh after an action, but not while Jarne is typing in its settings form.
   if (active === "crash" && !document.getElementById("crash-body")?.contains(document.activeElement)) renderCrash();
+  // Every agent learns (15 Dec): the RoamGem growth strategist's block, refreshed while its page is open.
+  if (active === "routify" && !document.getElementById("routify-growth")?.contains(document.activeElement)) renderLearning("roamgem-growth", "routify-growth");
 }
 
 async function load() {
@@ -125,6 +128,7 @@ window.addEventListener("section", (e) => {
   if (active === "calendar") renderCalendar();
   if (active === "games") renderGames();
   if (active === "apify") renderApify();
+  if (active === "routify") renderLearning("roamgem-growth", "routify-growth");
   if (active === "crash") renderCrash();
   if (active === "telegram") renderTelegram();
   if (active === "economics") renderEconomics();

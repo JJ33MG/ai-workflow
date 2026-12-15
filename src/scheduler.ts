@@ -45,6 +45,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "43 3 * * *", agentId: "crash-explainer", type: "purge_files", label: "Elke nacht om 03:43: dossierbestanden wissen 30 dagen na levering", staleAfterMin: 26 * 60 },
   // Crash Explainer outreach (Jarne, 15 Dec): the warm-up pacer; sends nothing while DRY_RUN or the gate is closed.
   { cron: "1-59/5 * * * *", agentId: "crash-explainer", type: "send_tick", label: "Elke 5 minuten: Crash Explainer-mails volgens de opwarmcurve (werkdagen, werkuren van de ontvanger)", staleAfterMin: 30 },
+  // Every agent learns (Jarne, 15 Dec): the RoamGem growth strategist on the shared learning loop; proposes, never spends or posts.
+  { cron: "23 5 * * *", agentId: "roamgem-growth", type: "growth_daily", label: "Elke dag om 05:23: RoamGem-KPI's, tests bijwerken, onderzoek met bronnen, strategie bijwerken", staleAfterMin: 26 * 60 },
+  { cron: "13 6 * * 1,4", agentId: "roamgem-growth", type: "growth_propose", label: "Maandag en donderdag om 06:13: hoogstens één groeitest voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
+  { cron: "33 6 * * 0", agentId: "roamgem-growth", type: "growth_retro", label: "Elke zondag om 06:33: retro van de groeistrateeg, STRATEGY.md exporteren", staleAfterMin: 8 * 24 * 60 },
   { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
   { cron: "20 9 * * 1,3,5", agentId: "routify", type: "video_plans", label: "Ma, wo, vr om 09:20", staleAfterMin: 3 * 24 * 60 },
