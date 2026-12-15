@@ -81,9 +81,9 @@
     "slug": "plank-to-paradise-3d",
     "name": "Plank to Paradise 3D",
     "kind": "3D overleven in 4 hoofdstukken: vlot en haai, zeilen door de storm, het eiland, de overlevenden redden (Engels, opslaan)",
-    "status": "ready",
+    "status": "submitted",
     "added": "2026-12-12",
-    "note": "Klaar om in te dienen op CrazyGames (alleen desktop: muis en toetsenbord). Zip, 3 covers, 2 previewvideo's en alle antwoorden per scherm staan in store/SUBMIT.md.",
+    "note": "Ingediend op CrazyGames op 15 Dec (Game ID 234545), wacht op hun review. Zip, covers, video's en antwoorden staan in store/SUBMIT.md.",
     "videos": [
       {
         "name": "preview landscape 1920x1080",
@@ -93,6 +93,7 @@
         "name": "preview portrait 1080x1620",
         "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/5ed964f05afd8f4e.mp4"
       }
-    ]
+    ],
+    "crazygamesId": "234545"
   }
 ]
