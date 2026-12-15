@@ -1,8 +1,8 @@
 import { moneyChart } from "./charts.js";
-import { AGENT_LABEL, STAGE, act, inactive, notStarted, splitBusinesses, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
+import { AGENT_LABEL, act, inactive, liveStatus, notStarted, splitBusinesses, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
 import { openChat } from "./chat.js";
 import { copyTradeBody } from "./copytrade.js";
-import { targetLabel } from "./overview.js";
+import { noteLine, targetLabel } from "./overview.js";
 
 /** Product states as shown on the dashboard. */
 const PRODUCT_STATUS = {
@@ -35,7 +35,7 @@ export function renderBusinesses(d) {
     h(
       "button",
       { class: "picker-btn", "aria-pressed": String(b.id === selected), onclick: () => openBusiness(b.id) },
-      h("span", { class: `picker-dot s-${STAGE[b.stage].status}`, "aria-hidden": "true" }),
+      h("span", { class: `picker-dot s-${liveStatus(b).status}`, "aria-hidden": "true" }),
       b.name,
     );
   // Jarne, 15 Dec: active businesses first; the stopped and parked ones folded away (open when one of them is chosen).
@@ -59,7 +59,7 @@ export function renderBusinesses(d) {
 }
 
 function renderDetail(d, b, detail) {
-  const stage = STAGE[b.stage];
+  const st = liveStatus(b);
   const team = d.agents.filter((a) => a.businessId === b.id);
   const problems = d.problems.filter((p) => team.some((a) => a.id === p.agentId));
 
@@ -70,25 +70,27 @@ function renderDetail(d, b, detail) {
       "div",
       { class: "biz-head-top" },
       h("div", {}, h("div", { class: "biz-kind" }, `${b.kind} · Fase ${b.phase} · ${b.channels.join(", ")}`), h("h1", {}, b.name)),
-      statusPill(stage.status, stage.label),
+      statusPill(st.status, st.label),
     ),
     h("p", {}, b.description),
+    // What it is now, from the data (lib/liveStatus.ts): the facts first, the hand-written plan only as dated context.
+    !inactive(b) && h("div", { class: "live-box" }, h("strong", {}, `${st.label}: `), st.detail, b.live?.facts?.length ? h("ul", { class: "live-facts" }, b.live.facts.map((f) => h("li", {}, f))) : null),
     b.links?.length ? h("p", {}, ...b.links.flatMap((l, i) => [i ? " · " : "", h("a", { href: l.url, target: "_blank", rel: "noopener" }, `${l.label} ↗`)])) : null,
     inactive(b) &&
-      h("div", { class: "plan-box" }, h("strong", {}, `${STAGE[b.stage].label}: `), b.statusLine || "door Jarne.", !notStarted(b) && h("div", { class: "muted" }, "De cijfers en producten hieronder blijven als geschiedenis.")),
+      h("div", { class: "plan-box" }, h("strong", {}, `${st.label}: `), b.statusLine || "door Jarne.", !notStarted(b) && h("div", { class: "muted" }, "De cijfers en producten hieronder blijven als geschiedenis.")),
     notStarted(b) &&
       !inactive(b) &&
       h(
         "div",
         { class: "plan-box" },
-        h("strong", {}, "Plan: "),
-        b.plan,
+        noteLine(b, "flush"),
         h(
           "div",
           { class: "muted" },
           `${targetLabel(b)}. Start in fase ${b.phase}, zodra de bedrijven ervoor verdienen.`,
         ),
       ),
+    !notStarted(b) && !inactive(b) && noteLine(b, "plan-box"),
   );
   if (notStarted(b)) {
     fill("business-detail", head);

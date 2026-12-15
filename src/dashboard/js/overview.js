@@ -1,5 +1,5 @@
 import { taskRunsChart } from "./charts.js";
-import { AGENT_LABEL, STAGE, STATUS, inactive, notStarted, splitBusinesses, act, ago, empty, eur, fill, h, kpi, money, openSection, statusPill } from "./core.js";
+import { AGENT_LABEL, STATUS, inactive, liveStatus, notStarted, planNote, shortDay, splitBusinesses, act, ago, empty, eur, fill, h, kpi, money, openSection, statusPill } from "./core.js";
 import { openChat } from "./chat.js";
 import { openBusiness } from "./businesses.js";
 
@@ -18,19 +18,27 @@ export function targetLabel(b) {
   return hi ? `Doel ${eur(lo, 0)}–${eur(hi, 0)} per maand` : "Nog geen omzetdoel";
 }
 
+/** The plan as context under the facts: dated, and left out once the facts are newer. */
+export function noteLine(b, cls = "biz-note") {
+  const n = planNote(b);
+  if (!n) return null;
+  return h("p", { class: cls }, h("span", { class: "muted" }, n.date ? `Plan (${shortDay(n.date)}): ` : "Plan: "), n.text);
+}
+
 export function businessCard(b) {
-  const stage = STAGE[b.stage];
+  const st = liveStatus(b);
   const [, hi] = b.targetCents;
-  const pct = hi ? (b.revenueMonth / b.targetCents[0]) * 100 : 0;
+  const pct = hi ? (b.revenueMonth / (b.targetCents[0] || hi)) * 100 : 0;
   return h(
     "button",
     { class: `biz-card stage-${b.stage}`, onclick: () => openBusiness(b.id) },
-    h("div", { class: "biz-card-head" }, h("span", { class: "biz-kind" }, `${b.kind} · Fase ${b.phase}`), statusPill(stage.status, stage.label)),
+    h("div", { class: "biz-card-head" }, h("span", { class: "biz-kind" }, `${b.kind} · Fase ${b.phase}`), statusPill(st.status, st.label)),
     h("strong", { class: "biz-name" }, b.name),
-    inactive(b)
-      ? h("p", { class: "biz-plan" }, b.statusLine || STAGE[b.stage].label)
+    h("p", { class: "biz-live" }, st.detail || st.label),
+    inactive(b) || st.closed
+      ? null
       : notStarted(b)
-      ? h("p", { class: "biz-plan" }, b.plan)
+      ? noteLine(b)
       : h(
           "div",
           { class: "biz-figures" },
@@ -87,13 +95,19 @@ export function renderOverview(d) {
 
   // Jarne, 15 Dec: what runs first; stopped and parked businesses folded away below, with why and since when.
   const { active, inactive: off } = splitBusinesses(d.businesses);
+  // Blocks that only serve one business (data-business="…" in index.html) show only while it is active.
+  for (const el of document.querySelectorAll("[data-business]")) {
+    const b = d.businesses.find((x) => x.id === el.dataset.business);
+    el.hidden = !b || inactive(b);
+  }
   fill(
     "overview-businesses",
     active.map(businessCard),
     off.length > 0 &&
       h("details", { class: "biz-stopped" }, h("summary", {}, `Gestopt / geparkeerd (${off.length})`), h("div", { class: "biz-grid" }, off.map(businessCard))),
   );
-  fill("checks", d.checks.map(renderCheck));
+  // Integrations that are no longer needed (their business stopped) go last.
+  fill("checks", [...d.checks.filter((c) => !c.retired), ...d.checks.filter((c) => c.retired)].map(renderCheck));
   fill(
     "agent-summary",
     d.agents.map((a) =>

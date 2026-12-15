@@ -1,7 +1,7 @@
 // "Kosten vs. opbrengst" (backlog, 12 Dec): per business, per week (Prague) what it cost and what it brought in, with
 // the verdict over the last 4 complete weeks. GET /api/economics/weekly?weeks=8; server text only through h().
 // The Brain never stops a business on this; a stop candidate is a line in the Monday morning digest and Jarne decides.
-import { api, eur, empty, fill, h, statusPill, table } from "./core.js";
+import { api, eur, empty, fill, h, liveStatus, state, statusPill, table } from "./core.js";
 
 export const VERDICT = {
   verdient: { status: "ok", label: "Verdient" },
@@ -30,6 +30,12 @@ function cell(c) {
     h("div", { class: "muted" }, `k ${eur(c.costs.total)}${c.revenue ? ` · o ${eur(c.revenue)}` : ""}`));
 }
 
+/** What the business is now (derived, lib/liveStatus.ts), under its name. */
+function nowLine(id) {
+  const b = state.data?.businesses?.find((x) => x.id === id);
+  return b ? h("div", { class: "muted" }, `Nu: ${liveStatus(b).label}`) : null;
+}
+
 /** The page's blocks for one report from the server (exported for the test). */
 export function economicsView(d) {
   const shown = d.businesses.filter(active);
@@ -55,7 +61,7 @@ export function economicsView(d) {
       shown.length
         ? table(["Bedrijf", ...d.weeks.map(weekLabel), "Totaal", "Oordeel"],
           shown.map((b) => h("tr", {},
-            h("td", {}, h("strong", {}, b.name)),
+            h("td", {}, h("strong", {}, b.name), nowLine(b.id)),
             ...b.weeks.map(cell),
             h("td", { class: "num nowrap" }, h("strong", {}, eur(b.totals.net)), h("div", { class: "muted" }, `k ${eur(b.totals.costs)} · o ${eur(b.totals.revenue)}`)),
             h("td", {}, statusPill(VERDICT[b.verdict]?.status ?? "off", VERDICT[b.verdict]?.label ?? b.verdict), h("div", { class: "muted" }, b.reason)))))

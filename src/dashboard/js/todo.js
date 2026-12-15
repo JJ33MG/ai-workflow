@@ -4,10 +4,10 @@ import { line } from "./routify.js";
 
 const GROUPS = [
   ["roamgem", "RoamGem", "Voor de soft launch: accounts, partners, testers."],
-  ["copytrade", "Copy-trade", "Om live te gaan met echt geld."],
+  ["copytrade", "Copy-trade", "Wat nodig is om met echt geld te handelen."],
   ["sticks", "The Sticks", "Het YouTube-kanaal met de stokfiguurfamilie."],
   ["etsy", "Etsy", "De winkel."],
-  ["ebay", "eBay", "Wacht op toestemming van eBay."],
+  ["ebay", "eBay", "Dezelfde producten als de winkel, op eBay."],
   ["general", "Algemeen", "Geldt voor alle bedrijven."],
 ];
 

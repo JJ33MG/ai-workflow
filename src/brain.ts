@@ -1,9 +1,10 @@
 // Live status for every node on the brain map, and the build plan with Jarne's ticks.
 import { config } from "./config.js";
-import { isActiveBusiness } from "./businesses.js";
+import { BUSINESSES, isActiveBusiness } from "./businesses.js";
 import { getSetting, setSetting } from "./db.js";
-import { EDGES, NODES, PLAN, type PlanItem, type PlanStatus } from "./explain.js";
+import { EDGES, NODES, PLAN, type BrainNode, type PlanItem, type PlanStatus } from "./explain.js";
 import type { HealthCheck } from "./lib/health.js";
+import { SERVICE_OF, retiredService, type LiveStatus } from "./lib/liveStatus.js";
 
 /**
  * live: werkt echt · test: werkt, maar in dry run · manual: in gebruik, met de hand ·
@@ -45,8 +46,8 @@ export async function setPlanStatus(id: string, status: PlanStatus): Promise<Pla
 
 interface Inputs {
   checks: HealthCheck[];
-  agents: { id: string; severity: string; health: string; reason: string; enabled: boolean }[];
-  businesses: { id: string; stage: string; statusLine?: string; liveSince?: string; revenueMonth: number; products: { total: number; byStatus?: Record<string, number> } }[];
+  agents: { id: string; name?: string; description?: string; severity: string; health: string; reason: string; enabled: boolean }[];
+  businesses: { id: string; name?: string; description?: string; live?: LiveStatus | null; stage: string; statusLine?: string; liveSince?: string; revenueMonth: number; products: { total: number; byStatus?: Record<string, number> } }[];
   approvals: unknown[];
   plan: (PlanItem & { status: PlanStatus })[];
 }
@@ -109,7 +110,9 @@ export function buildBrain({ checks, agents, businesses, approvals, plan }: Inpu
 
   for (const b of businesses) {
     const id = `biz:${b.id}`;
-    if (b.stage === "stopped") status[id] = { state: "off", label: "Gestopt", detail: b.statusLine || "Gestopt door Jarne." };
+    // The derived state (lib/liveStatus.ts) wins: its tone uses the same words as the node states.
+    if (b.live) status[id] = { state: b.live.tone, label: b.live.label, detail: b.live.detail };
+    else if (b.stage === "stopped") status[id] = { state: "off", label: "Gestopt", detail: b.statusLine || "Gestopt door Jarne." };
     else if (b.stage === "parked") status[id] = { state: "parked", label: "Geparkeerd", detail: b.statusLine || "Bewust stilgezet." };
     else if (b.stage === "planned") status[id] = { state: "planned", label: "Gepland", detail: "Komt in een latere fase." };
     else if (b.stage === "live") status[id] = { state: "live", label: "Live", detail: `Online sinds ${b.liveSince ?? "kort"}; nog geen inkomsten.` };
@@ -147,8 +150,28 @@ export function buildBrain({ checks, agents, businesses, approvals, plan }: Inpu
       : { state: "live", label: "Online", detail: config.publicUrl }
     : { state: "off", label: "Niet online", detail: "Draait alleen tijdens onze sessies. Zet het op Railway om 24/7 te werken." };
 
+  // Integrations that only serve a stopped or parked business are not needed any more (15 Dec).
+  for (const id of Object.keys(SERVICE_OF)) {
+    const why = retiredService(id, BUSINESSES);
+    if (why) status[id] = { state: "off", label: "Niet nodig", detail: `Niet nodig: ${why}.` };
+  }
+
+  // Every business and agent gets a node, also the ones added after explain.ts was written (Brain always current).
+  const known = new Set(NODES.map((n) => n.id));
+  const extra: BrainNode[] = [
+    ...agents.filter((a) => !known.has(`agent:${a.id}`)).map((a) => ({
+      id: `agent:${a.id}`, kind: "agent" as const, label: a.name ?? a.id,
+      explain: { what: a.description ?? "", how: [], where: `Agents → ${a.name ?? a.id}.` },
+    })),
+    ...businesses.filter((b) => !known.has(`biz:${b.id}`)).map((b) => ({
+      id: `biz:${b.id}`, kind: "business" as const, label: b.name ?? b.id,
+      explain: { what: b.description ?? "", how: b.live?.facts ?? [], where: `Bedrijven → ${b.name ?? b.id}.` },
+    })),
+  ];
+  const all = [...NODES, ...extra];
+  const order = (n: BrainNode) => (n.kind === "business" ? businesses.findIndex((b) => `biz:${b.id}` === n.id) : 0);
   return {
-    nodes: NODES.map((n) => ({ ...n, status: status[n.id] ?? { state: "off" as NodeState, label: "Onbekend", detail: "" } })),
+    nodes: [...all.filter((n) => n.kind !== "business"), ...all.filter((n) => n.kind === "business").sort((a, b) => order(a) - order(b))].map((n) => ({ ...n, status: status[n.id] ?? { state: "off" as NodeState, label: "Onbekend", detail: "" } })),
     edges: EDGES,
   };
 }

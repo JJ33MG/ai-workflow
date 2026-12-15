@@ -9,6 +9,7 @@ import { db, getSetting } from "./db.js";
 import type { RoutifyStats } from "./integrations/routify.js";
 import { apiSpendTodayCents } from "./lib/budget.js";
 import { runHealthChecks, type CheckStatus, type HealthCheck } from "./lib/health.js";
+import { deriveLive, loadLiveInputs, retireChecks, type LiveStatus } from "./lib/liveStatus.js";
 import { activeCampaigns, getStrategy } from "./lib/marketing.js";
 import { startOfDay, startOfMonth, toEurCents } from "./lib/money.js";
 import { allGuides, diagnose } from "./lib/troubleshoot.js";
@@ -37,7 +38,8 @@ export async function buildDashboard(now = new Date()) {
   const since24h = new Date(now.getTime() - DAY);
   const today = startOfDay(now, config.timezone);
   const month = startOfMonth(now, config.timezone);
-  const checks = await runHealthChecks(now);
+  // Integrations that only serve a stopped or parked business show as "niet nodig" (Brain always current, 15 Dec).
+  const checks: (HealthCheck & { retired?: string })[] = retireChecks(await runHealthChecks(now), BUSINESSES);
   const checkById = new Map(checks.map((c) => [c.id, c]));
 
   // ---- Money ----
@@ -259,7 +261,9 @@ export async function buildDashboard(now = new Date()) {
         phase: b.phase,
         channels: b.channels,
         // Jarne's status (15 Dec) wins: a stopped or parked business is shown apart, with its history.
-        stage: b.status === "stopped" ? "stopped" : b.status === "parked" ? "parked" : recentSales > 0 ? "earning" : b.liveSince ? "live" : ids.length > 0 ? "setting-up" : "planned",
+        // Filled in below from lib/liveStatus.ts: the derived state (stage) and its facts (live). Never hand-written.
+        stage: b.status === "stopped" ? "stopped" : b.status === "parked" ? "parked" : recentSales > 0 ? "earning" : "planned" as string,
+        live: null as LiveStatus | null,
         status: b.status ?? "active",
         statusSince: b.statusSince ?? null,
         statusLine: statusLine(b),
@@ -278,6 +282,16 @@ export async function buildDashboard(now = new Date()) {
       };
     }),
   );
+  const live = deriveLive(
+    await loadLiveInputs(now, {
+      agents: agents.map((a) => ({ id: a.id, name: a.name, businessId: a.businessId, enabled: a.enabled, health: a.health, lastRunAt: a.lastRunAt, reason: a.reason })),
+      products: Object.fromEntries(businesses.map((b) => [b.id, b.products.byStatus])),
+    }),
+  );
+  for (const b of businesses) {
+    b.live = live[b.id];
+    b.stage = live[b.id].state;
+  }
   const companyIds = agents.filter((a) => a.businessId === null).map((a) => a.id);
   const overheadMonth = sum(costsMonth.filter((c) => companyIds.includes(c.agentId)));
 

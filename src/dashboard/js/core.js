@@ -26,10 +26,41 @@ export const STAGE = {
   earning: { label: "Verdient", status: "ok" },
   "setting-up": { label: "In opbouw", status: "warn" },
   live: { label: "Live", status: "ok" },
+  running: { label: "Draait", status: "ok" },
+  review: { label: "In review", status: "warn" },
+  quiet: { label: "Stil", status: "warn" },
+  building: { label: "In opbouw", status: "warn" },
+  problem: { label: "Probleem", status: "error" },
+  paused: { label: "Gepauzeerd", status: "off" },
   planned: { label: "Gepland", status: "off" },
   parked: { label: "Geparkeerd", status: "off" },
   stopped: { label: "Gestopt", status: "off" },
 };
+
+// Brain always current (Jarne, 15 Dec): a business's status is derived on the server (lib/liveStatus.ts) and arrives as
+// `b.live` ({ state, label, tone, detail, facts, closed, note }). Pages show that, never their own status words.
+const TONE_STATUS = { live: "ok", test: "warn", warn: "warn", error: "error", off: "off", planned: "off", parked: "off" };
+
+/** The derived status of a business as a pill: [status class, label]. Falls back to the stage for old data. */
+export function liveStatus(b) {
+  if (b.live) return { status: TONE_STATUS[b.live.tone] ?? "off", label: b.live.label, detail: b.live.detail, closed: b.live.closed };
+  const st = STAGE[b.stage] ?? { label: b.stage, status: "off" };
+  return { status: st.status, label: st.label, detail: b.statusLine ?? "", closed: null };
+}
+
+/** The hand-written plan as context: with its date, and never when the facts are newer (then null). */
+export function planNote(b) {
+  const n = b.live?.note;
+  if (!n) return b.live ? null : b.plan ? { text: b.plan, date: null } : null;
+  if (n.stale) return null;
+  return n;
+}
+
+/** Day of a YYYY-MM-DD as "9 dec". */
+export function shortDay(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? "");
+  return m ? `${Number(m[3])} ${["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"][Number(m[2]) - 1]}` : "";
+}
 
 /** Jarne stopped or parked it (15 Dec): shown apart, with the reason; its history stays. */
 export const inactive = (b) => b.stage === "stopped" || b.stage === "parked";

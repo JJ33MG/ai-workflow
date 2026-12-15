@@ -204,6 +204,14 @@ async function economicsWeekly(_payload: Record<string, unknown>, { log, taskId 
   return r;
 }
 
+/** Brain always current (Jarne, 15 Dec): does what the dashboard shows still match reality? One digest line per mismatch. */
+async function liveCheck(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
+  const { liveCheckTask } = await import("../lib/liveStatus.js");
+  const r = await liveCheckTask();
+  await log.info(r.mismatches.length ? `Brein-controle: ${r.mismatches.length} verschil(len) met de werkelijkheid` : "Brein-controle: alles klopt", r, taskId);
+  return r;
+}
+
 export const ceoAgent: AgentDefinition = {
   id: ID,
   name: "CEO Agent",
@@ -212,10 +220,11 @@ export const ceoAgent: AgentDefinition = {
   chatTasks: ["briefing"],
   description: "Leest alle logboeken, verkopen en kosten; zet de focus voor vandaag in het ochtendoverzicht en houdt Jarnes Telegram rustig (twee overzichten per dag, goedkeuringen gebundeld).",
   dependsOn: ["database", "claude", "telegram"],
-  handlers: { briefing, telegram_tick: telegramTickTask, economics_weekly: economicsWeekly },
+  handlers: { briefing, telegram_tick: telegramTickTask, economics_weekly: economicsWeekly, live_check: liveCheck },
   taskInfo: {
     briefing: "Omzet, kosten, wat elke agent deed, problemen en beslissingen verzamelen; één focuszin in het ochtendoverzicht",
     economics_weekly: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf over de laatste 4 weken; elke stopkandidaat als één regel in het ochtendoverzicht (stopt zelf niets, Jarne beslist)",
+    live_check: "Elke ochtend om 08:31: klopt wat het dashboard toont nog met de werkelijkheid (kanaal live maar 7 dagen geen video, agent aan voor een gestopt bedrijf, 14 dagen geen activiteit)? Eén regel per verschil in het ochtendoverzicht",
     telegram_tick: "Elke 5 minuten: wachtende goedkeuringen en ideeën naar Telegram (niet tussen 23:00 en 08:00, hoogstens 8 losse berichten per dag) en het ochtend- of avondoverzicht wanneer het tijd is",
   },
 };

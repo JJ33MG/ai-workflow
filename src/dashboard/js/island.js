@@ -26,6 +26,77 @@ export const FOOTPRINT = {
   ebay: [14, 2, 2, 2],
   etsy: [10, 2, 2, 3],
 };
+// Free plots for buildings without a hand-drawn one (a business added later, the idea lab): first come, first served.
+// Each keeps a tile of grass around it so the paths can reach it.
+export const PLOTS = [[14, 8, 2, 2], [5, 13, 2, 2], [6, 4, 2, 2], [14, 12, 2, 2], [20, 5, 2, 2], [5, 8, 2, 2], [2, 3, 2, 2], [1, 1, 2, 2], [2, 19, 2, 2], [20, 9, 2, 2]];
+/** Footprints of what the model shows: hand-drawn buildings that exist, plus a free plot for each extra one. */
+export function footprints(model) {
+  return layoutIsland(model).fp;
+}
+
+// Name tags: an estimate of their size on the canvas (canvas pixels), so no two tags overlap. A tag is the name, plus
+// "GESLOTEN" / "GEPARKEERD" / "GEPAUZEERD" for a closed business.
+const TAG_TEXT = { hall: "Stadhuis", jij: "Jij", whatif: "What If", roamgem: "RoamGem", books: "Kleurboeken", sticks: "The Sticks", games: "Games", clips: "Clipping", blackbox: "Black Box", copy: "Copy-trade", bank: "Beleggen", depot: "Dropshipping", ebay: "eBay", etsy: "Etsy-winkel" };
+const CH = 5, TAG_PAD = 16, TAG_H = 13;
+export function tagBox([x, y], text, closed, up) {
+  const w = text.length * CH + TAG_PAD + (closed ? closed.length * 4.6 + 8 : 0);
+  return [x - w / 2, up ? y - TAG_H : y, x + w / 2, up ? y : y + TAG_H];
+}
+const overlaps = (a, b) => a[0] < b[2] + 2 && b[0] < a[2] + 2 && a[1] < b[3] + 1 && b[1] < a[3] + 1;
+const cornerOf = ([gx, gy, w, d], dy = 3) => { const p = iso(gx + w, gy + d); return [p[0], p[1] + dy]; };
+const topOf = ([gx, gy, w, d], z = 30) => iso(gx + w / 2, gy + d / 2, z);
+
+/**
+ * Where everything goes: footprints, and for each building where its name tag sits and whether it hangs above that
+ * point. Hand-drawn buildings keep their place; each extra one (a business added later, the idea lab) gets the first
+ * free plot where its tag overlaps no other tag. Pure, so the guard test checks it for every business.
+ */
+export function layoutIsland(model) {
+  const B = model.buildings, fp = {}, anchors = {}, above = new Set(), boxes = [];
+  for (const [k, v] of Object.entries(FOOTPRINT)) if (B[k] || k === "hall" || k === "jij") fp[k] = v;
+  const HAND = {
+    hall: [[iso(10.5, 10.5, 74), true]], jij: [[iso(5, 2, 33), true]], whatif: [[iso(2, 7, 44), true]],
+    etsy: [[iso(11, 3.5, 40), true], [cornerOf(FOOTPRINT.etsy), false]], ebay: [[iso(15, 3, 28), true], [cornerOf(FOOTPRINT.ebay), false]],
+    depot: [[iso(19.5, 2, 30), true], [iso(21, 1.5, 30), true], [cornerOf(FOOTPRINT.depot), false]],
+    roamgem: [[cornerOf(FOOTPRINT.roamgem), false]], books: [[cornerOf(FOOTPRINT.books), false]], sticks: [[cornerOf(FOOTPRINT.sticks), false]],
+    games: [[[cornerOf(FOOTPRINT.games)[0] - 4, cornerOf(FOOTPRINT.games)[1]], false]],
+    clips: [[cornerOf(FOOTPRINT.clips), false]], blackbox: [[cornerOf(FOOTPRINT.blackbox, 2), false]], // Games a little left, clear of Clipping
+    copy: [[[cornerOf(FOOTPRINT.copy)[0] + 7, cornerOf(FOOTPRINT.copy)[1]], false]], // Copy-trade a little right
+    bank: [[cornerOf(FOOTPRINT.bank), false]],
+  };
+  const place = (k, text, cands) => {
+    const closed = B[k]?.closed ?? null;
+    const fits = (c) => { const bx = tagBox(c[0], text, closed, c[1]); return bx[0] >= 0 && bx[2] <= W && bx[1] >= 0 && !boxes.some((o) => overlaps(o, bx)); };
+    const c = cands.find(fits);
+    if (!c) return false;
+    anchors[k] = c[0];
+    if (c[1]) above.add(k);
+    boxes.push(tagBox(c[0], text, closed, c[1]));
+    return true;
+  };
+  // Tags with one possible place go first; those with alternatives take what is left.
+  const order = Object.entries(HAND).sort(([, a], [, b]) => (a.length > 1) - (b.length > 1));
+  for (const [k, cands] of order) {
+    if (!fp[k] || place(k, TAG_TEXT[k], cands)) continue;
+    anchors[k] = cands[0][0]; // nothing free: its usual place
+    if (cands[0][1]) above.add(k);
+    boxes.push(tagBox(cands[0][0], TAG_TEXT[k], B[k]?.closed, cands[0][1]));
+  }
+  const used = new Set();
+  for (const e of model.extra ?? []) {
+    const text = e.tag ?? e.name ?? e.key;
+    let done = false;
+    for (const [i, p] of PLOTS.entries()) {
+      if (used.has(i)) continue;
+      if (place(e.key, text, [[cornerOf(p), false], [topOf(p), true]])) { fp[e.key] = p; used.add(i); done = true; break; }
+    }
+    if (!done) { // no plot with a free spot for the tag: take the first free plot anyway
+      const i = PLOTS.findIndex((_, j) => !used.has(j));
+      if (i >= 0) { fp[e.key] = PLOTS[i]; used.add(i); anchors[e.key] = cornerOf(PLOTS[i]); boxes.push(tagBox(anchors[e.key], text, B[e.key]?.closed, false)); }
+    }
+  }
+  return { fp, anchors, above, boxes };
+}
 const RUNWAY = [];
 for (let gx = 12; gx <= 20; gx++) for (const gy of [19, 20]) RUNWAY.push([gx, gy]);
 const POND = [];
@@ -45,10 +116,11 @@ const PEOPLE = {
   sticks: { hair: "#2a2028", style: "beret", hat: "#d8483a", shirt: "#f4ecd8", shade: "#cfc4ae", acc: "#2f5aa8", pattern: "stripes", pants: "#2b2433", shoes: "#111", prop: "pencil" },
   blackbox: { hair: "#3a2a22", style: "pilot", hat: "#f4f1ea", shirt: "#23305a", shade: "#172146", acc: "#f2c84a", pattern: "tie", pants: "#172146", shoes: "#111" },
   whatif: { hair: "#d8d8e0", style: "messy", shirt: "#f4f4f0", shade: "#c8c8d0", acc: "#5a8fd8", pattern: "coat", pants: "#3a3550", shoes: "#2b2433", prop: "clipboard" },
+  lab: { hair: "#e8e0d0", style: "messy", shirt: "#f4f4f0", shade: "#c8c8d0", acc: "#ffd75e", pattern: "coat", pants: "#2f5aa8", shoes: "#2b2433", prop: "clipboard" },
   games: { hair: "#3a2a22", style: "phones", hat: "#1b1526", shirt: "#7a4fd0", shade: "#5a36a8", acc: "#5af0ff", pattern: "hood", pants: "#2b2738", shoes: "#e0483a" },
 };
 const SKIN = ["#f0c8a0", "#d9a77c", "#b97f56", "#f2d2b6", "#8d5a3a"];
-const SKIN_OF = { jarne: 0, jij: 3, roamgem: 1, etsy: 0, ebay: 4, copy: 3, clips: 2, bank: 0, books: 3, sticks: 1, blackbox: 2, whatif: 0, games: 1 };
+const SKIN_OF = { lab: 4, jarne: 0, jij: 3, roamgem: 1, etsy: 0, ebay: 4, copy: 3, clips: 2, bank: 0, books: 3, sticks: 1, blackbox: 2, whatif: 0, games: 1 };
 
 const hash = (x, y) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 const iso = (gx, gy, z = 0) => [Math.round(OX + (gx - gy) * 8), Math.round(OY + (gx + gy) * 4 - z)];
@@ -134,6 +206,8 @@ function shade(hex) {
 /** Draws the island for one island model; returns the canvas, label anchors and a per-frame painter. */
 export function buildIsland(model) {
   const B = model.buildings;
+  const LAYOUT = layoutIsland(model), FP = LAYOUT.fp;
+  const EXTRA = (model.extra ?? []).filter((e) => FP[e.key]);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -203,16 +277,16 @@ export function buildIsland(model) {
 
   // ---- layout: buildings, pond, runway, paths (the web from the town hall to every building) ----
   const grid = Array.from({ length: N }, () => new Array(N).fill(0)); // 0 grass, 1 path, 2 building, 3 water, 4 runway
-  for (const k in FOOTPRINT) { const [gx, gy, w, d] = FOOTPRINT[k]; for (let x = gx; x < gx + w; x++) for (let y = gy; y < gy + d; y++) grid[x][y] = 2; }
+  for (const k in FP) { const [gx, gy, w, d] = FP[k]; for (let x = gx; x < gx + w; x++) for (let y = gy; y < gy + d; y++) grid[x][y] = 2; }
   for (const [x, y] of POND) grid[x][y] = 3;
   for (const [x, y] of RUNWAY) grid[x][y] = 4;
   for (let i = 8; i <= 12; i++) for (const [x, y] of [[i, 8], [i, 12], [8, i], [12, i]]) if (!grid[x][y]) grid[x][y] = 1;
   const ring = (x, y) => x >= 8 && x <= 12 && y >= 8 && y <= 12 && (x === 8 || x === 12 || y === 8 || y === 12);
   const PATHS = {}, DOOR = {};
-  const keys = Object.keys(FOOTPRINT).filter((k) => k !== "hall");
-  const dist = (k) => { const [gx, gy, w, d] = FOOTPRINT[k]; return Math.hypot(gx + w / 2 - 10.5, gy + d / 2 - 10.5); };
+  const keys = Object.keys(FP).filter((k) => k !== "hall");
+  const dist = (k) => { const [gx, gy, w, d] = FP[k]; return Math.hypot(gx + w / 2 - 10.5, gy + d / 2 - 10.5); };
   for (const k of keys.sort((a, b) => dist(a) - dist(b))) {
-    const [gx, gy, w, d] = FOOTPRINT[k];
+    const [gx, gy, w, d] = FP[k];
     // the door: the free tile next to the building closest to the town hall, preferring the front faces
     let door = null, best = 1e9;
     const cand = [];
@@ -372,7 +446,7 @@ export function buildIsland(model) {
   // ---- the buildings ----
   let flag = null, beacon = null;
   function hall() {
-    const [gx, gy, w, d] = FOOTPRINT.hall, L = LT("hall");
+    const [gx, gy, w, d] = FP.hall, L = LT("hall");
     box(gx, gy, w, d, 6, 0, "#8e877a", "#6b655b"); facelines("L", gx, gy, w, d, 0, 6, 3, "#7a7468"); facelines("R", gx, gy, w, d, 0, 6, 3, "#5a554c");
     box(gx, gy, w, d, 17, 6, "#ddd2b8", "#aa9f8a");
     for (const u of [0.3, 0.8, 2.0, 2.5]) opening("L", gx, gy, w, d, 6, u, 4, 3, 8, L, 0.2);
@@ -390,7 +464,7 @@ export function buildIsland(model) {
     alarmAt("hall", [T[0], T[1] - 16]);
   }
   function cottage() {
-    const [gx, gy, w, d] = FOOTPRINT.jij, L = LT("jij");
+    const [gx, gy, w, d] = FP.jij, L = LT("jij");
     box(gx, gy, w, d, 13, 0, "#eadfc3", "#b8ac90");
     vbeams("L", gx, gy, w, d, 0, 13, 2, "#cfc2a2");
     opening("L", gx, gy, w, d, 0, 0.25, 4, 4, 6, L); opening("L", gx, gy, w, d, 0, 1.15, 0, 5, 10, "#7a4a2a"); opening("R", gx, gy, w, d, 0, 0.6, 4, 4, 6, L);
@@ -404,7 +478,7 @@ export function buildIsland(model) {
     alarmAt("jij", [top[0], top[1] - 10]);
   }
   function inn() {
-    const [gx, gy, , d] = FOOTPRINT.roamgem, w = 3, L = LT("roamgem");
+    const [gx, gy, , d] = FP.roamgem, w = 3, L = LT("roamgem");
     box(gx, gy, w, d, 17, 0, "#e3d1a6", "#b29f78");
     vbeams("L", gx, gy, w, d, 0, 17, 4, "#6a4423"); vbeams("R", gx, gy, w, d, 0, 17, 2, "#4f321a"); facelines("L", gx, gy, w, d, 0, 17, 8, "#6a4423"); facelines("R", gx, gy, w, d, 0, 17, 8, "#4f321a");
     for (const u of [0.3, 0.95, 2.05, 2.5]) opening("L", gx, gy, w, d, 0, u, 6, 3, 6, L);
@@ -425,7 +499,7 @@ export function buildIsland(model) {
     alarmAt("roamgem", [top[0] + 14, top[1] - 8]);
   }
   function shop() {
-    const [gx, gy, w, d] = FOOTPRINT.etsy, L = LT("etsy");
+    const [gx, gy, w, d] = FP.etsy, L = LT("etsy");
     box(gx, gy, w, d, 19, 0, "#b8664a", "#8a4a36"); facelines("L", gx, gy, w, d, 0, 19, 3, "#9a523a"); facelines("R", gx, gy, w, d, 0, 19, 3, "#6f3a2a");
     opening("L", gx, gy, w, d, 0, 0.2, 3, 7, 8, L, 0.4); opening("L", gx, gy, w, d, 0, 1.25, 0, 5, 11, "#7a4a2a");
     { const p = iso(gx + 0.2, gy + d, 4); for (const [i, cc] of [[1, "#f4f1e6"], [3, "#e2683a"], [5, "#3b6fb0"]]) { R(p[0] + i, p[1] + Math.floor(i / 2) - 3, 2, 2, cc); } }
@@ -438,7 +512,7 @@ export function buildIsland(model) {
     alarmAt("etsy", [top[0] + 8, top[1] - 10]);
   }
   function stall() {
-    const [gx, gy] = FOOTPRINT.ebay, L = LT("ebay");
+    const [gx, gy] = FP.ebay, L = LT("ebay");
     const post = (x, y) => { const p = iso(x, y); R(p[0], p[1] - 9, 1, 9, "#7a5230"); P(p[0], p[1] - 10, "#a7774a"); };
     for (let t = 0; t <= 2; t += 0.5) { post(gx - 0.3, gy - 0.3 + t * 1.2); post(gx - 0.3 + t * 1.15, gy - 0.3); }
     for (const z of [7, 3]) { ln(iso(gx - 0.3, gy - 0.3, z), iso(gx - 0.3, gy + 2.1, z), "#9b6a3c"); ln(iso(gx - 0.3, gy - 0.3, z), iso(gx + 2, gy - 0.3, z), "#9b6a3c"); }
@@ -457,7 +531,7 @@ export function buildIsland(model) {
     alarmAt("ebay", [A[0], A[1] - 8]);
   }
   function tower() {
-    const [gx, gy, w, d] = FOOTPRINT.copy, L = LT("copy");
+    const [gx, gy, w, d] = FP.copy, L = LT("copy");
     box(gx + 0.2, gy + 0.2, w - 0.4, d - 0.4, 44, 0, "#a3abb8", "#747c8b");
     facelines("L", gx + 0.2, gy + 0.2, w - 0.4, d - 0.4, 0, 44, 6, "#8c94a2"); facelines("R", gx + 0.2, gy + 0.2, w - 0.4, d - 0.4, 0, 44, 6, "#626a78");
     for (const z of [9, 21, 33]) for (const u of [0.15, 0.85]) { opening("L", gx + 0.2, gy + 0.2, w - 0.4, d - 0.4, 0, u, z, 4, 7, L, 0.15); opening("R", gx + 0.2, gy + 0.2, w - 0.4, d - 0.4, 0, u, z, 4, 7, L, 0.15); }
@@ -473,8 +547,9 @@ export function buildIsland(model) {
     alarmAt("copy", [T[0] + 8, T[1] - 4]);
   }
   function site() {
-    const [gx, gy, w, d] = FOOTPRINT.sticks, L = LT("sticks");
-    if (L === "off") { // still being built: scaffolding
+    const [gx, gy, w, d] = FP.sticks, L = LT("sticks");
+    const building = ["planned", "building"].includes(B.sticks?.live); // still being built: scaffolding
+    if (building) {
       for (let x = gx; x < gx + w; x++) for (let y = gy; y < gy + d; y++) poly(tile(x, y), (x + y) % 2 ? "#7a6146" : "#846a4c");
       box(gx, gy, 0.35, d, 14, 0, "#a65d45", "#7d4434", "#c27058"); box(gx + 0.35, gy + d - 0.35, w - 0.35, 0.35, 8, 0, "#b8664a", "#8a4a36", "#c97a5e");
       const poles = [[gx, gy], [gx + w, gy], [gx + w, gy + d], [gx, gy + d]].map(([x, y]) => iso(x, y));
@@ -494,10 +569,10 @@ export function buildIsland(model) {
     P(e[0] - 1, e[1] - 15, "#111"); P(e[0] - 2, e[1] - 15, "#111"); R(e[0] - 1, e[1] - 13, 1, 5, "#111"); P(e[0] - 2, e[1] - 12, "#111"); P(e[0] - 3, e[1] - 11, "#111"); P(e[0], e[1] - 12, "#111"); P(e[0] + 1, e[1] - 13, "#111"); P(e[0] - 2, e[1] - 7, "#111"); P(e[0], e[1] - 7, "#111"); P(e[0] - 3, e[1] - 6, "#111"); P(e[0] + 1, e[1] - 6, "#111");
     R(e[0] + 2, e[1] - 16, 2, 2, "#ffd75e");
     R(e[0] - 5, e[1] - 3, 1, 4, "#5b3a22"); R(e[0] + 3, e[1] - 3, 1, 4, "#5b3a22");
-    if (L === "off") alarmAt("sticks", [e[0], e[1] - 26]);
+    if (building) alarmAt("sticks", [e[0], e[1] - 26]);
   }
   function observatory() {
-    const [gx, gy, w, d] = FOOTPRINT.whatif, L = LT("whatif");
+    const [gx, gy, w, d] = FP.whatif, L = LT("whatif");
     box(gx, gy, w, d, 14, 0, "#d8d2c4", "#a8a090", "#c8c0b0");
     facelines("L", gx, gy, w, d, 0, 14, 4, "#c4bcac"); facelines("R", gx, gy, w, d, 0, 14, 4, "#948c7c");
     opening("L", gx, gy, w, d, 0, 0.2, 5, 4, 6, L); opening("L", gx, gy, w, d, 0, 1.1, 0, 5, 10, "#4a3a5a"); opening("R", gx, gy, w, d, 0, 0.6, 5, 5, 6, L);
@@ -519,7 +594,7 @@ export function buildIsland(model) {
     alarmAt("whatif", [cc[0], cc[1] - r - 8]);
   }
   function studio() {
-    const [gx, gy, w, d] = FOOTPRINT.clips, L = LT("clips");
+    const [gx, gy, w, d] = FP.clips, L = LT("clips");
     box(gx, gy, w, d, 18, 0, "#4b4566", "#36314c", "#5a5478");
     facelines("L", gx, gy, w, d, 0, 18, 6, "#423d5a"); facelines("R", gx, gy, w, d, 0, 18, 6, "#2e2a42");
     // big studio door and windows
@@ -541,7 +616,7 @@ export function buildIsland(model) {
     alarmAt("clips", [s1top[0], s1top[1] - 12]);
   }
   function arcade() {
-    const [gx, gy, w, d] = FOOTPRINT.games, L = LT("games");
+    const [gx, gy, w, d] = FP.games, L = LT("games");
     box(gx, gy, w, d, 17, 0, "#3a2a5e", "#2a1f48", "#4a3a72");
     const neon = L === "off" ? "#5a4a7a" : "#ff5ad6", neon2 = L === "off" ? "#4a5a7a" : "#5af0ff";
     { const D = iso(gx, gy + d, 0), C = iso(gx + w, gy + d, 0), Bp = iso(gx + w, gy, 0); ln(up(D, 17), up(C, 17), neon); ln(up(C, 17), up(Bp, 17), neon2); ln(up(D, 1), up(C, 1), neon); ln(D, up(D, 17), neon); ln(up(C, 1), up(Bp, 1), neon2); }
@@ -562,7 +637,7 @@ export function buildIsland(model) {
     alarmAt("games", [s[0], s[1] - 24]);
   }
   function bookshop() {
-    const [gx, gy, w, d] = FOOTPRINT.books, L = LT("books");
+    const [gx, gy, w, d] = FP.books, L = LT("books");
     box(gx, gy, w, d, 16, 0, "#c47a5a", "#94583f");
     for (let z = 2; z < 16; z += 3) { facelines("L", gx, gy, w, d, 0, 16, 3, "#b06a4c"); facelines("R", gx, gy, w, d, 0, 16, 3, "#7f4a34"); }
     // the shop window with colourful spines
@@ -579,7 +654,7 @@ export function buildIsland(model) {
     alarmAt("books", [top[0] + 8, top[1] - 10]);
   }
   function bank() {
-    const [gx, gy, w, d] = FOOTPRINT.bank, L = LT("bank");
+    const [gx, gy, w, d] = FP.bank, L = LT("bank");
     box(gx - 0.1, gy - 0.1, w + 0.2, d + 0.2, 3, 0, "#b8b0a0", "#8e8678", "#cfc7b6");
     box(gx, gy, w, d, 16, 3, "#ebe4d4", "#c4bca8");
     // columns on the front (right face), in front of a shaded porch
@@ -597,7 +672,7 @@ export function buildIsland(model) {
     alarmAt("bank", [top[0] + 8, top[1] - 8]);
   }
   function warehouse() {
-    const [gx, gy, w, d] = FOOTPRINT.depot, L = LT("depot");
+    const [gx, gy, w, d] = FP.depot, L = LT("depot");
     box(gx, gy, w, d, 16, 0, "#7a8494", "#5a6272");
     vbeams("L", gx, gy, w, d, 0, 16, 14, "#6a7484"); vbeams("R", gx, gy, w, d, 0, 16, 9, "#4c5464");
     for (const u of [0.35, 1.75]) { const p = iso(gx + u, gy + d, 0); for (let i = 0; i < 10; i++) { R(p[0] + i, p[1] + Math.floor(i / 2) - 11, 1, 11, i === 0 || i === 9 ? OL : "#4a5262"); } for (let k = 2; k < 11; k += 2) ln([p[0] + 1, p[1] - 11 + k], [p[0] + 8, p[1] - 11 + k + 4], "#3a4252"); }
@@ -610,7 +685,7 @@ export function buildIsland(model) {
     alarmAt("depot", [iso(gx + 1.5, gy, 30)[0], iso(gx + 1.5, gy, 30)[1]]);
   }
   function airfield() {
-    const [gx, gy, w, d] = FOOTPRINT.blackbox, L = LT("blackbox");
+    const [gx, gy, w, d] = FP.blackbox, L = LT("blackbox");
     // the hangar with a round roof
     const hx = gx, hy = gy + 0.9, hw = 2, hd = 2.1;
     box(hx, hy, hw, hd, 9, 0, "#8a8e98", "#6a6e78");
@@ -646,11 +721,55 @@ export function buildIsland(model) {
     const b = iso(17.6, 19.4); sign(b[0] - 3, b[1] - 6, 6, 5, "#ff8a3a"); R(b[0] - 2, b[1] - 5, 4, 1, "#1b1526"); R(b[0] - 2, b[1] - 3, 4, 1, "#1b1526");
   }
 
+  // A building for any business without a hand-drawn one (and the idea lab): walls, windows lit by its state, a gable
+  // roof in its own colour, and a sign post. Colours come from its key, so it keeps its look between refreshes.
+  const PALETTE = [
+    { wall: "#d9c7a6", side: "#a8957a", roof: "#3f7ac0", roofL: "#5a94d8", line: "#2f5a90", sign: "#3f7ac0" },
+    { wall: "#e0d0c0", side: "#b09a88", roof: "#b04a5a", roofL: "#cc6676", line: "#863442", sign: "#e0483a" },
+    { wall: "#cfd8c4", side: "#9ea893", roof: "#3f8a5a", roofL: "#58a674", line: "#2c6642", sign: "#2f9c95" },
+    { wall: "#e4d9b8", side: "#b3a684", roof: "#8a5ac8", roofL: "#a276e0", line: "#64409a", sign: "#7a4fd0" },
+  ];
+  function generic(k) {
+    const [gx0, gy0, w0, d0] = FP[k], gx = gx0 + 0.15, gy = gy0 + 0.15, w = w0 - 0.3, d = d0 - 0.3, L = LT(k);
+    let hsh = 0; for (const ch of k) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+    const pal = PALETTE[hsh % PALETTE.length];
+    box(gx, gy, w, d, 15, 0, pal.wall, pal.side);
+    facelines("L", gx, gy, w, d, 0, 15, 5, pal.side); facelines("R", gx, gy, w, d, 0, 15, 5, "rgba(25,21,38,.25)");
+    opening("L", gx, gy, w, d, 0, 0.15, 5, 4, 6, L); opening("L", gx, gy, w, d, 0, 0.75, 0, 4, 9, "#5a3a26"); opening("L", gx, gy, w, d, 0, 1.25, 5, 3, 6, L);
+    opening("R", gx, gy, w, d, 0, 0.3, 5, 4, 6, L); opening("R", gx, gy, w, d, 0, 1.05, 5, 4, 6, L);
+    const top = gable(gx, gy, w, d, 15, 10, pal.roof, pal.roofL, pal.side, pal.line);
+    if (k === "lab") { // the idea lab: a light bulb on the roof
+      const t = iso(gx + w / 2, gy + d / 2, 26); R(t[0], t[1] - 4, 1, 4, OL);
+      const lit = GLOW[L]; ell(t[0], t[1] - 7, 3, 3, OL); ell(t[0], t[1] - 7, 2, 2, lit ? "#ffe98a" : "#6a6480"); R(t[0] - 1, t[1] - 4, 3, 1, "#8a8a9a");
+      if (lit) lights.push({ x: t[0], y: t[1] - 7, r: 14, c: "255,225,120", a: 0.45, f: 2 });
+    }
+    const m = iso(gx + w + 0.35, gy + d + 0.15);
+    R(m[0], m[1] - 8, 1, 8, "#5b3a22"); sign(m[0] - 3, m[1] - 13, 7, 5, "#f4ecd8"); R(m[0] - 1, m[1] - 12, 3, 3, pal.sign);
+    alarmAt(k, [top[0], top[1] - 10]);
+  }
+  // A closed business (stopped, parked or paused; Jarne 15 Dec): planks across the door, warning tape and a sign.
+  // The tag above it says which ("Gesloten", "Geparkeerd", "Gepauzeerd").
+  function closure(k) {
+    const st = B[k]?.closed;
+    if (!st || !FP[k]) return;
+    const [gx, gy, w, d] = FP[k];
+    const a = iso(gx + w * 0.25, gy + d + 0.05), b2 = iso(gx + w * 0.75, gy + d + 0.05);
+    ln(up(a, 1), up(b2, 9), "#8a5a30"); ln(up(a, 2), up(b2, 10), "#6b4527"); ln(up(a, 9), up(b2, 1), "#8a5a30"); ln(up(a, 10), up(b2, 2), "#6b4527");
+    const t0 = iso(gx - 0.1, gy + d + 0.45), t1 = iso(gx + w + 0.1, gy + d + 0.45);
+    for (let i = 0; i <= 1; i += 1 / 20) { const q = lerp(t0, t1, i); P(q[0], q[1] - 3, Math.floor(i * 20) % 2 ? "#ffd75e" : "#1b1526"); }
+    const s0 = iso(gx + w * 0.5, gy + d + 0.6);
+    R(s0[0], s0[1] - 7, 1, 7, "#4a3326");
+    sign(s0[0] - 5, s0[1] - 14, 11, 7, st === "Gesloten" ? "#3a2a2a" : "#3a3326");
+    if (st === "Gesloten") { ln([s0[0] - 3, s0[1] - 13], [s0[0] + 3, s0[1] - 9], "#ff5a4a"); ln([s0[0] + 3, s0[1] - 13], [s0[0] - 3, s0[1] - 9], "#ff5a4a"); }
+    else { R(s0[0] - 2, s0[1] - 13, 2, 5, "#ffb45a"); R(s0[0] + 1, s0[1] - 13, 2, 5, "#ffb45a"); }
+  }
+
   // ---- everything back to front, each object on its own layer so it can cover a person behind it ----
   const objs = [];
   const add = (fp, f, depth) => objs.push({ fp, f, depth: depth ?? fp[0] + fp[2] + fp[1] + fp[3] });
   const DRAW = { hall, jij: cottage, roamgem: inn, etsy: shop, ebay: stall, copy: tower, sticks: site, whatif: observatory, clips: studio, games: arcade, books: bookshop, bank, depot: warehouse, blackbox: airfield };
-  for (const k in DRAW) add(FOOTPRINT[k], DRAW[k]);
+  for (const k in DRAW) if (FP[k]) add(FP[k], () => { DRAW[k](); closure(k); });
+  for (const e of EXTRA) add(FP[e.key], () => { generic(e.key); closure(e.key); });
   add([13, 19, 5, 1], plane);
   const nearBuilt = (x, y) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < N && Y < N && grid[X][Y] !== 0 && grid[X][Y] !== 3) return true; } return false; };
   for (let gx = 0; gx < N; gx++) for (let gy = 0; gy < N; gy++) if (grid[gx][gy] === 0 && !nearBuilt(gx, gy) && hash(gx * 3 + 1, gy * 5 + 2) > 0.5) add([gx, gy, 1, 1], () => tree(gx, gy));
@@ -682,13 +801,13 @@ export function buildIsland(model) {
   const spriteOf = (who) => (sprites[who] ??= personSprites(PEOPLE[who], SKIN[SKIN_OF[who] ?? 0]));
   const walkers = model.walkers.filter((k) => PATHS[k]?.length > 1 && PEOPLE[k]).map((k, i) => ({ k, sp: 0.8 + (i % 3) * 0.12, ph: i * 0.37 + hash(i, 7) * 2 }));
   const spot = (k) => {
-    const [gx, gy, w, d] = FOOTPRINT[k], dr = DOOR[k];
+    const [gx, gy, w, d] = FP[k], dr = DOOR[k];
     if (dr && (dr[1] >= gy + d || dr[0] >= gx + w)) return [dr[0] + 0.5, dr[1] + 0.5];
     for (const [x, y] of [[gx + Math.floor(w / 2), gy + d], [gx + w, gy + Math.floor(d / 2)]]) if (x < N && y < N && grid[x][y] <= 1) return [x + 0.5, y + 0.4];
     return dr ? [dr[0] + 0.5, dr[1] + 0.5] : [gx + w / 2, gy + d + 0.3];
   };
-  const idlers = (model.idlers ?? []).filter((k) => FOOTPRINT[k] && PEOPLE[k]).map((k, i) => ({ k, at: spot(k), ph: i * 1.7 }));
-  idlers.push({ k: "jarne", at: [FOOTPRINT.jij[0] + 1.6, FOOTPRINT.jij[1] + FOOTPRINT.jij[3] + 0.45], ph: 0, wave: true });
+  const idlers = (model.idlers ?? []).filter((k) => FP[k] && PEOPLE[k]).map((k, i) => ({ k, at: spot(k), ph: i * 1.7 }));
+  idlers.push({ k: "jarne", at: [FP.jij[0] + 1.6, FP.jij[1] + FP.jij[3] + 0.45], ph: 0, wave: true });
   const shadow = document.createElement("canvas");
   shadow.width = 9; shadow.height = 3;
   { const s = shadow.getContext("2d"); s.fillStyle = "rgba(8,6,20,.4)"; s.fillRect(1, 0, 7, 3); s.fillRect(0, 1, 9, 1); }
@@ -768,12 +887,7 @@ export function buildIsland(model) {
   }
 
   // where the name tags go (canvas pixels), and which ones sit above their building
-  const corner = (k, dy = 3) => { const [gx, gy, w, d] = FOOTPRINT[k]; const p = iso(gx + w, gy + d); return [p[0], p[1] + dy]; };
-  const anchors = {
-    hall: iso(10.5, 10.5, 74), jij: iso(5, 2, 30), whatif: iso(2, 7, 44), roamgem: corner("roamgem"), books: corner("books"), sticks: corner("sticks"),
-    games: corner("games"), clips: corner("clips"), blackbox: corner("blackbox", 2), copy: corner("copy"), bank: corner("bank"), depot: iso(19.5, 2, 30), ebay: iso(15, 3, 28), etsy: iso(11, 3.5, 40),
-  };
-  return { canvas, frame, anchors, W, H, above: new Set(["hall", "jij", "whatif", "depot", "ebay", "etsy"]) };
+  return { canvas, frame, anchors: LAYOUT.anchors, W, H, above: LAYOUT.above };
 }
 
 // Soft round glow sprites, made once per colour and size.

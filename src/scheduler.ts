@@ -19,6 +19,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "0 7 * * *", agentId: "ceo", type: "briefing", label: "Dagelijks om 07:00 (focus voor het ochtendoverzicht)", staleAfterMin: 26 * 60 },
   // Jarne's Telegram (12 Dec, lib/notify.ts): approvals and ideas out in batches, the digests at 08:45 and 21:05 Prague.
   { cron: "*/5 * * * *", agentId: "ceo", type: "telegram_tick", label: "Elke 5 minuten (Telegram: bundelen, stille uren, overzichten 08:45 en 21:05)", staleAfterMin: 20 },
+  // Brain always current (Jarne, 15 Dec): the dashboard's derived status against reality, lines in the 08:45 digest.
+  { cron: "31 8 * * *", agentId: "ceo", type: "live_check", label: "Dagelijks om 08:31: controle of het dashboard nog klopt (regels in het ochtendoverzicht)", staleAfterMin: 26 * 60 },
   // Backlog (12 Dec): costs vs. revenue per business; stop candidates as lines in the 08:45 morning digest. Never stops anything.
   { cron: "40 8 * * 1", agentId: "ceo", type: "economics_weekly", label: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf (stopkandidaten in het ochtendoverzicht)", staleAfterMin: 8 * 24 * 60 },
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },

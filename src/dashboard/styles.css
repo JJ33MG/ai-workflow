@@ -2357,3 +2357,52 @@ h1 {
 /* Crash Explainer settings form (15 Dec) */
 .field { display: grid; gap: 4px; }
 .field input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border, #333); background: var(--surface-2, transparent); color: inherit; }
+
+/* Brain always current (15 Dec): closed businesses on the island, derived status lines, integrations not needed. */
+.isle-tag.closed {
+  border-style: dashed;
+  border-color: #a8a2bc;
+  color: #cfc9de;
+}
+.isle-tag em {
+  font-style: normal;
+  font-family: var(--body, inherit);
+  font-size: 0.78em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #1b1530;
+  background: #ffb45a;
+  padding: 0 4px;
+}
+.isle-tag.closed em {
+  background: #d8d2e4;
+}
+.biz-card.stage-paused,
+.biz-card.stage-stopped {
+  background: var(--surface-2);
+  border-style: dashed;
+}
+.biz-live {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.biz-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.live-box {
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  margin-top: 12px;
+}
+.live-facts {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+

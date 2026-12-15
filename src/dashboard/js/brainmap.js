@@ -1,7 +1,7 @@
 // The brain map: the company as a pixel island (island.js), fed by live data (islandModel.js).
 // Click a building for what it is, its numbers and what Jarne needs to do; the list below covers
 // every agent and connection with the same explanation panel.
-import { act, empty, eur, fill, h, openSection, state } from "./core.js";
+import { act, empty, eur, fill, h, openSection, planNote, shortDay, state } from "./core.js";
 import { buildIsland } from "./island.js";
 import { islandModel } from "./islandModel.js";
 import { openChat } from "./chat.js";
@@ -40,22 +40,28 @@ const BUILDING = {
   jij: { name: "Jij", kind: "Eigenaar", node: "you", go: [["Naar mijn to-do", () => openSection("todo")], ["Beslissingen", () => openSection("overview")]] },
   roamgem: { name: "RoamGem", kind: "Bedrijf", node: "biz:roadgem", biz: "roadgem", todo: "roamgem", go: [["Lanceerplan", () => openSection("routify")]] },
   etsy: { name: "Etsy-winkel", kind: "Bedrijf", node: "biz:etsy-pod", biz: "etsy-pod", todo: "etsy" },
-  ebay: { name: "eBay", kind: "Bedrijf (gestopt)", biz: "ebay", todo: "ebay",
-    explain: { what: "Gestopt op 12 dec (Jarne). Zette dezelfde producten als de Etsy-winkel op eBay.", how: ["Er draait niets meer voor eBay; de eBay-agent is uit."] } },
+  ebay: { name: "eBay", kind: "Bedrijf", biz: "ebay", todo: "ebay" },
   copy: { name: "Copy-trade", kind: "Bedrijf", biz: "copy-trade", todo: "copytrade", go: [["Trades en rapporten", () => openSection("copytrade")]],
     explain: { what: "Volgt de beste traders van FOMO en koopt en verkoopt mee: eerst op papier, daarna met een klein bedrag.", how: ["Elke aankoop en verkoop van de toptraders komt binnen en wordt geprijsd.", "Vijf strategieën lopen naast elkaar; om 20:00 komt het rapport op Telegram.", "Live alleen na jouw akkoord, met harde limieten en de noodknop /stoptrading."] } },
   sticks: { name: "The Sticks", kind: "Bedrijf", node: "biz:cartoon-content", biz: "cartoon-content", todo: "sticks", go: [["Video's", () => openSection("videos")]] },
   blackbox: { name: "The Black Box Files", tag: "Black Box", kind: "Bedrijf", node: "biz:black-box-files", biz: "black-box-files", todo: "black-box-files", go: [["Video's", () => openSection("videos")]] },
-  whatif: { name: "What If", kind: "Bedrijf", node: "biz:whatif", biz: "whatif", todo: "whatif", go: [["Video's", () => openSection("videos")]],
-    explain: { what: "Gezichtsloos YouTube-kanaal met 'What if…'-Shorts: één vraag, echt uitgerekend (natuurkunde, aarde, ruimte), als simulatie.", how: ["Claude maakt de Shorts en rekent elke berekening na; de aannames staan in beeld.", "Elke Short gaat eerst naar jou op Telegram en komt pas online na jouw Approve.", "Na 4 weken kijken we naar views en kijkduur."] } },
+  whatif: { name: "What If", kind: "Bedrijf", node: "biz:whatif", biz: "whatif", todo: "whatif", go: [["Video's", () => openSection("videos")]] },
   clips: { name: "Clipping", kind: "Bedrijf", node: "biz:clipping", biz: "clipping", todo: "clipping", go: [["Clips indienen", () => openSection("clips")]],
     explain: { what: "Korte clips uit betaalde campagnes op Content Rewards, op eigen kanalen (YouTube clipzss en Instagram). Betaald per 1.000 weergaven.", how: ["Elke nacht maakt de clipping-agent nieuwe clips, elk een ander moment met eigen tekst, binnen de regels van de campagne.", "De clips staan privé klaar; jij zet ze openbaar en dient ze binnen 30 minuten in op Clips indienen.", "Aparte accounts: nooit RoamGem of de andere YouTube-kanalen."] } },
-  games: { name: "Browsergames", tag: "Games", kind: "Bedrijf", node: "biz:games", biz: "games", todo: "games",
-    explain: { what: "Eigen kleine browsergames, met Claude gebouwd en gepubliceerd op CrazyGames. Eerste spel: Gravity Toss.", how: ["CrazyGames test een nieuw spel eerst bij een klein publiek (Basic Launch).", "Goede cijfers geven Full Launch en een deel van de advertentie-inkomsten.", "Daarna om de week één nieuw spel, gekozen op de cijfers van het vorige."] } },
+  games: { name: "Browsergames", tag: "Games", kind: "Bedrijf", node: "biz:games", biz: "games", todo: "games", go: [["Naar Games", () => openSection("games")]],
+    explain: { what: "Eigen kleine browsergames, met Claude gebouwd en gepubliceerd op CrazyGames.", how: ["CrazyGames test een nieuw spel eerst bij een klein publiek (Basic Launch).", "Goede cijfers geven Full Launch en een deel van de advertentie-inkomsten.", "Daarna om de week één nieuw spel, gekozen op de cijfers van het vorige."] } },
   books: { name: "Kleurboeken", kind: "Bedrijf", node: "biz:kdp-coloring", biz: "kdp-coloring", todo: "kdp-coloring" },
   bank: { name: "Beleggingsradar", tag: "Beleggen", kind: "Eigen beleggingen", node: "biz:beleggen", biz: "beleggen", todo: "beleggen", go: [["Naar Beleggen", () => openSection("invest")]] },
   depot: { name: "Dropshipping", kind: "Bedrijf", node: "biz:dropshipping", biz: "dropshipping", todo: "dropshipping" },
 };
+/** A building's description: the hand-written one above, or one made from the model for a building added later. */
+function buildingDef(model, k) {
+  if (BUILDING[k]) return BUILDING[k];
+  const e = model.extra?.find((x) => x.key === k);
+  if (!e) return { name: k, kind: "" };
+  if (e.agentId) return { name: e.name, tag: e.tag, kind: e.kind, agent: e.agentId, go: [["Naar Ideeën", () => openSection("ideas")], ["Chat", () => openChat(e.agentId)]] };
+  return { name: e.name, tag: e.tag, kind: e.kind, node: `biz:${e.bizId}`, biz: e.bizId, todo: e.bizId };
+}
 const LIGHT_LABEL = { warm: "Licht aan: live", blue: "Blauw: test", amber: "Oranje: wacht", red: "Rood: probleem", off: "Donker: nog niet gestart of gestopt" };
 
 function select(id) {
@@ -71,18 +77,21 @@ function islandView(d, model) {
   island.canvas.setAttribute("aria-label", "Het eiland: het stadhuis in het midden, elk bedrijf als gebouw met paden naar het stadhuis.");
   for (const [k, [x, y]] of Object.entries(island.anchors)) {
     const b = model.buildings[k];
+    if (!b) continue;
+    const def = buildingDef(model, k);
     world.append(
       h(
         "button",
         {
-          class: `isle-tag light-${b.light} ${island.above.has(k) ? "up" : ""}`,
+          class: `isle-tag light-${b.light} ${island.above.has(k) ? "up" : ""} ${b.closed ? "closed" : ""}`,
           style: `left:${(x / island.W) * 100}%;top:${(y / island.H) * 100}%`,
           "aria-pressed": String(selected === k),
-          title: `${BUILDING[k].name}: ${b.label}`,
+          title: `${def.name}: ${b.label}`,
           onclick: () => select(k),
         },
         h("i", { "aria-hidden": "true" }),
-        k === "hall" ? "Stadhuis" : (BUILDING[k].tag ?? BUILDING[k].name),
+        k === "hall" ? "Stadhuis" : (def.tag ?? def.name),
+        b.closed && h("em", {}, b.closed),
       ),
     );
   }
@@ -106,10 +115,12 @@ function startLoop() {
 }
 
 function buildingPanel(d, model, k) {
-  const def = BUILDING[k], b = model.buildings[k];
+  const def = buildingDef(model, k), b = model.buildings[k];
   const n = def.node ? d.brain.nodes.find((x) => x.id === def.node) : null;
-  const ex = def.explain ?? n?.explain;
   const biz = def.biz ? d.businesses.find((x) => x.id === def.biz) : null;
+  const agentRow = def.agent ? d.agents.find((x) => x.id === def.agent) : null;
+  const ex = def.explain ?? (n?.explain?.how?.length ? n.explain : null) ?? { what: biz?.description ?? agentRow?.description ?? n?.explain?.what ?? "", how: [] };
+  const note = biz ? planNote(biz) : null;
   const steps = def.todo ? model.todo[def.todo] ?? 0 : k === "jij" ? model.stats.openSteps : 0;
   const facts = [];
   if (biz) {
@@ -125,10 +136,12 @@ function buildingPanel(d, model, k) {
     h("div", { class: "kind" }, def.kind),
     h("h2", { class: "flush" }, def.name),
     h("div", { class: `isle-state light-${b.light}` }, h("i", { "aria-hidden": "true" }), h("strong", {}, b.label), b.detail && h("span", {}, ` · ${b.detail}`)),
-    ex && h("p", { class: "what" }, ex.what),
+    ex.what && h("p", { class: "what" }, ex.what),
     facts.length > 0 && h("dl", { class: "isle-facts" }, facts.flatMap(([a, v]) => [h("dt", {}, a), h("dd", {}, v)])),
-    ex && h("h3", {}, "Hoe het samenwerkt"),
-    ex && h("ol", { class: "how" }, ex.how.map((x) => h("li", {}, x))),
+    biz?.live?.facts?.length > 0 && h("ul", { class: "live-facts" }, biz.live.facts.map((f) => h("li", {}, f))),
+    ex.how.length > 0 && h("h3", {}, "Hoe het samenwerkt"),
+    ex.how.length > 0 && h("ol", { class: "how" }, ex.how.map((x) => h("li", {}, x))),
+    note && h("p", { class: "muted" }, note.date ? `Plan (${shortDay(note.date)}): ` : "Plan: ", note.text),
     h(
       "div",
       { class: "actions" },
@@ -253,7 +266,7 @@ export function renderBrainMap(d) {
     return;
   }
   const model = islandModel(d);
-  const isBuilding = Object.hasOwn(BUILDING, selected);
+  const isBuilding = Boolean(model.buildings[selected]) && selected !== "you";
   fill(
     "map",
     h(
@@ -268,6 +281,6 @@ export function renderBrainMap(d) {
     ),
     stats(model),
     h("div", { class: "map-wrap" }, h("div", {}, islandView(d, model), h("div", { class: "isle-legend" }, Object.entries(LIGHT_LABEL).map(([k, t]) => h("span", { class: `light-${k}` }, h("i", { "aria-hidden": "true" }), t)))), isBuilding ? buildingPanel(d, model, selected) : panel(d)),
-    h("div", { class: "panel map-list-panel" }, h("h2", {}, "Alle onderdelen: agents en koppelingen"), listView(d)),
+    h("div", { class: "panel map-list-panel" }, h("h2", {}, "Alle onderdelen: bedrijven, agents en koppelingen"), listView(d)),
   );
 }

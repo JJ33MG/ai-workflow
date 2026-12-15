@@ -212,7 +212,7 @@ export const WEEKLY_FOCUS =
 
 export const scoutAgent: AgentDefinition = {
   id: ID,
-  name: "Scout",
+  name: "Ideeënlab (Scout)",
   phase: 1,
   businessId: null,
   description:

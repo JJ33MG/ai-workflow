@@ -149,14 +149,15 @@ describe.skipIf(!url)("with database", async () => {
     const etsy = d.businesses.find((b) => b.id === "etsy-pod")!;
     expect(etsy.stage).toBe("stopped"); // Jarne, 15 Dec; its sales stay visible
     expect(etsy.revenueMonth).toBe(1799);
-    // The YouTube channels went online on 1 Dec without an agent of their own: live, with their links.
+    // The YouTube channels went online on 1 Dec without an agent of their own; with no video in this database they
+    // show as quiet (derived from the data, lib/liveStatus.ts, 15 Dec), with their links.
     const sticks = d.businesses.find((b) => b.id === "cartoon-content")!;
-    expect(sticks.stage).toBe("live");
+    expect(sticks.stage).toBe("quiet");
     expect(sticks.links?.[0].url).toMatch(/^https:\/\/www\.youtube\.com\//);
-    expect(d.businesses.find((b) => b.id === "black-box-files")!.stage).toBe("live");
+    expect(d.businesses.find((b) => b.id === "black-box-files")!.stage).toBe("quiet");
     expect(d.businesses.find((b) => b.id === "dropshipping")!.stage).toBe("stopped");
     expect(d.businesses.find((b) => b.id === "kdp-coloring")!.stage).toBe("parked");
-    expect(d.businesses.find((b) => b.id === "roadgem")!.stage).toBe("setting-up");
+    expect(d.businesses.find((b) => b.id === "roadgem")!.stage).toBe("building"); // launching, no video in this database
     const detail = await buildBusinessDetail("etsy-pod");
     expect(detail!.series).toHaveLength(30);
     expect(detail!.series.at(-1)!.revenue).toBe(1799);
@@ -188,7 +189,8 @@ describe.skipIf(!url)("with database", async () => {
     await setPlanStatus("kdp-account", "done");
     const d = await buildDashboard();
     expect(d.plan.find((p) => p.id === "kdp-account")!.status).toBe("done");
-    expect(d.brain.nodes.find((n) => n.id === "svc:kdp")!.status.state).toBe("manual");
+    // Kleurboeken is parked (15 Dec): its KDP account is not needed now, whatever was ticked.
+    expect(d.brain.nodes.find((n) => n.id === "svc:kdp")!.status).toMatchObject({ state: "off", label: "Niet nodig" });
     await expect(setPlanStatus("core", "todo")).rejects.toThrow(/systeem/);
     await expect(setPlanStatus("nope", "done")).rejects.toThrow(/Onbekende/);
     await _db.setting.deleteMany({ where: { key: "plan.status" } });
