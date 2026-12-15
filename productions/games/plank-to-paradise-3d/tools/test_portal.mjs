@@ -50,7 +50,7 @@ async function page(url, mock) {
   const log = await ev(() => window.__cg.log.slice());
   check(log[0] === "init" && log.includes("loadingStart") && log.includes("loadingStop"), "SDK init, then loadingStart and loadingStop", log);
   check(log.indexOf("loadingStop") < log.indexOf("gameplayStart"), "gameplayStart once the game runs, after loading", log);
-  check(await ev(() => window.__p3d.lang()) === "nl", "language from the portal's locale (nl-BE -> Dutch)");
+  check(await ev(() => window.__p3d.lang()) === "en", "English by default, also for a Dutch portal locale (Jarne 15 dec)");
   await ev(() => window.__p3d.save());
   check(await ev(() => !!window.__cg.store["ptp3d.save.debug"] && !localStorage.getItem("ptp3d.save.debug")), "the save goes to the SDK data module, not localStorage");
   check(await ev(() => window.__p3d.save()) === await ev(() => window.__cg.store["ptp3d.save.debug"]), "and loads back from it");
@@ -101,7 +101,7 @@ async function page(url, mock) {
   await p.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
   await ev(() => window.__p3d.save());
   check(await ev(() => !!localStorage.getItem("ptp3d.save.debug")), "no SDK: saves in localStorage");
-  check(await ev(() => window.__p3d.lang()) === "en", "no SDK: browser language (en-US -> English)");
+  check(await ev(() => window.__p3d.lang()) === "en", "no SDK: English");
   await ev(() => { window.__p3d.completeChapter(); document.getElementById("cardGo").click(); });
   await p.waitForTimeout(300);
   check(await ev(() => window.__p3d.G.chapter === 2), "no SDK: the next-chapter button goes straight on");

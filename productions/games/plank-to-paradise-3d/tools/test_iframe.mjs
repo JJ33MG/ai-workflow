@@ -146,7 +146,7 @@ const lockedIn = (o) => o.ev(() => !!document.pointerLockElement);
 {
   const o = await open({ sdk: { locale: "nl-NL" }, q: "?debug" });
   await o.f().waitForFunction(() => window.__p3d, null, { timeout: 30000 });
-  check(await o.ev(() => window.__p3d.lang()) === "nl", "language from systemInfo.locale (nl-NL -> Dutch)");
+  check(await o.ev(() => window.__p3d.lang()) === "en", "English by default, also with systemInfo.locale nl-NL (Jarne 15 dec)");
   await o.ev(() => { window.__p3d.audio(); window.__p3d.completeChapter(); });
   await o.p.waitForTimeout(300);
   await clickIn(o, "#cardGo");

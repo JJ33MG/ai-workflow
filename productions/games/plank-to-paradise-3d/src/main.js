@@ -1554,8 +1554,8 @@ const BASE_SENS = 0.0014;
 const settings = { sens: 1.0, smooth: true, invertY: false };
 const STORE = !DEBUG;
 try { if (STORE) Object.assign(settings, JSON.parse(platform.load("p3d.settings") || "{}")); } catch {}
-// the player's own pick first, then the portal's language (CrazyGames: systemInfo.locale), else the browser's
-if (settings.lang) setLang(settings.lang); else if (platform.locale()) setLang(/^nl/i.test(platform.locale()) ? "nl" : "en");
+// English unless the player picked Dutch in Settings (Jarne, 15 Dec: the game must be in English)
+if (settings.lang) setLang(settings.lang);
 function saveSettings() { if (STORE) platform.save("p3d.settings", JSON.stringify(settings)); }
 const sensEl = $("sens"), sensVal = $("sensval"), smoothEl = $("smooth"), invEl = $("invy"), panel = $("settings");
 function syncSettingsUI() {

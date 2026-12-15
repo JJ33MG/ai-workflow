@@ -389,7 +389,7 @@ await fresh(); await ev(() => { const a = window.__p3d; a.G.flags.radio = true; 
   const ctxNl = await b.newContext({ viewport: { width: 800, height: 450 }, locale: "nl-BE" });
   const pn = await ctxNl.newPage(); watch(pn);
   await pn.goto(BASE); await pn.waitForFunction(() => window.__p3d, null, { timeout: 30000 });
-  check((await pn.evaluate(() => window.__p3d.lang())) === "nl", "a Dutch browser starts in Dutch");
+  check((await pn.evaluate(() => window.__p3d.lang())) === "en", "a Dutch browser still starts in English (Jarne 15 dec)");
   await ctxNl.close();
 }
 

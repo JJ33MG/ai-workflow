@@ -547,7 +547,8 @@ Object.assign(NL, {
   tipFireNight: "Breng een avond door aan het dorpsvuur met iedereen", tipShip: "Hou de horizon in de gaten…",
 });
 const TABLES = { nl: NL, en: EN };
-let lang = (navigator.language || "en").toLowerCase().startsWith("nl") ? "nl" : "en";
+// Jarne, 15 Dec: the game is English; Dutch only when the player picks it in Settings.
+let lang = "en";
 
 export const getLang = () => lang;
 export function setLang(l) { if (TABLES[l]) { lang = l; document.documentElement.lang = l; } }
