@@ -1,0 +1,164 @@
+{
+ "date": "2026-12-15",
+ "howToPost": "Per item in 'pitches': POST /api/ideas met het object als JSON-body (admin token). Ze gaan naar Telegram via queueIdea (stille uren tot 08:00 en de daglimiet gelden). Gerangschikt op snelste eerlijke eerste euro.",
+ "pitches": [
+  {
+   "title": "Klaar voor België: webshops vertalen naar NL-BE + FR (Fiverr)",
+   "outsideBox": false,
+   "summary": "Een vaste dienst op Fiverr: buitenlandse webshops (Shopify/WooCommerce) die naar België willen, krijgen hun winkel in Vlaams-Nederlands én Frans, met Belgische details (Bancontact, btw-teksten, retourrecht). Claude doet het werk, Jarne leest de Nederlandse kant na.",
+   "whyNow": "Fiverr heeft eigen kopers: wie zoekt op 'translate Shopify store Dutch' vindt daar nu gigs van $10-50, bijna altijd alleen Nederlands (NL). Een pakket NL-BE + FR voor de Belgische markt zie je amper. Fiverr laat AI-hulp toe als het werk origineel en nagekeken is en de klant geen 'geen AI' vraagt.",
+   "money": "Pakketten €45 / €90 / €150 (Fiverr houdt 20%). Kost per opdracht: ±€1 Claude. Schatting: 0-6 opdrachten/maand de eerste 2 maanden = €0-400; nieuwe Fiverr-verkopers wachten vaak weken op de eerste klant.",
+   "cost": "€0 (Fiverr is gratis, 20% commissie) · 2-3 dagen bouwen; jij ±10 min/dag",
+   "effort": "laag",
+   "firstStep": "Fiverr-verkopersaccount op jouw naam + 1 gig met 3 pakketten en 2 voorbeeldwinkels (voor/na).",
+   "risks": "Drukke categorie; klanten sturen berichten (antwoord binnen 24 u, agent schrijft het, jij tikt verzenden); fouten in het Frans: tweede agent controleert, en we zeggen eerlijk 'AI-vertaald, door mensen nagelezen (NL)'.",
+   "sources": [
+    {
+     "url": "https://fiverr.com/joerin96/translate-your-shopify-website-to-dutch",
+     "title": "Fiverr: Shopify naar Nederlands, gigs vanaf $10"
+    },
+    {
+     "url": "https://help.fiverr.com/hc/en-us/articles/37333301560593-Using-AI-on-Fiverr-Guidelines-for-freelancers-and-clients",
+     "title": "Fiverr: regels voor AI-gebruik"
+    }
+   ],
+   "body": "🇧🇪 1 · Klaar voor België\nBuitenlandse webshops willen naar België. Wij maken hun winkel Vlaams én Frans, en Fiverr brengt de klanten.\n\n💡 Het idee\nEen vaste dienst op Fiverr: een Shopify- of WooCommerce-winkel krijgt in 48 u al zijn teksten in Vlaams-Nederlands en Frans, plus de Belgische details: Bancontact, btw-zin, herroepingsrecht. Kopers: kleine merken uit DE, NL, FR, UK.\n\n📈 Waarom dit werkt\nFiverr heeft zelf de kopers: wij hoeven geen publiek op te bouwen. Gigs voor 'Shopify naar Nederlands' kosten er $10-50 en doen bijna allemaal alleen NL. Een pakket voor België (NL-BE + FR) zie je amper.\n\n🛠️ Hoe wij het bouwen\nClaude vertaalt via de export van de winkel, een tweede agent controleert, en de agent schrijft de antwoorden op berichten. Jij leest het Nederlands na en tikt op verzenden (±10 min/dag).\n\n💶 Verdienen\n€45 / €90 / €150 per pakket (Fiverr houdt 20%), en het kost ons ±€1 aan Claude per opdracht. Schatting: 0-6 opdrachten per maand = €0-400. De eerste euro komt na 1-3 weken, als de eerste klant komt.\n\n💸 Kost: €0 · 2-3 dagen\n⚠️ Risico: drukke markt; berichten binnen 24 u beantwoorden; eerlijk zeggen dat het AI-vertaald en nagelezen is.\n👣 Eerste stap: jouw Fiverr-account + 1 gig met voorbeelden.\nBron: fiverr.com",
+   "kind": "new_business"
+  },
+  {
+   "title": "Quizpakket (werknaam): kant-en-klare quizavonden voor Vlaamse verenigingen",
+   "outsideBox": true,
+   "summary": "Een webshop met complete quizzen om te downloaden: 8 rondes van 10 vragen, PowerPoint met timer, antwoordbladen en een draaiboek, voor scouts, voetbalclubs, oudercomités en cafés die een quizavond als geldinzameling organiseren.",
+   "whyNow": "Quizzen zijn in Vlaanderen een volkssport (VRT: elk vrij- en zaterdagavond 20-25 quizzen, raming uit 2017; Gent Quizt bestaat 18 jaar). In een snelle zoektocht vonden we geen webshop die complete Vlaamse quizpakketten verkoopt: alleen gratis losse vragen (AhaSlides) en live quizshows vanaf €27 per persoon (Funkey). Januari-maart is quizseizoen.",
+   "money": "€24 per quiz, €59 voor 3. Marge ±97% (alleen Stripe-kosten). Schatting: 0-25 verkopen/maand na 2-3 maanden = €0-600; eerste euro na 2-4 weken als de eerste Google-pagina's scoren.",
+   "cost": "±€12 domein · ±1 week bouwen; jij ±5 min/dag",
+   "effort": "laag",
+   "firstStep": "Domein kiezen, 3 complete quizzen maken (algemeen, jaren '90, 'België'), elk met een gratis proefronde als lokker.",
+   "risks": "Een foute vraag is gênant voor een quizmaster: elke vraag krijgt een bron en een tweede agent controleert ze. Geen muziekfragmenten (rechten), wel fotorondes met vrije beelden. Google-verkeer komt pas na enkele weken.",
+   "sources": [
+    {
+     "url": "https://www.vrt.be/vrtnws/nl/2017/09/11/grootste-quiz-ter-wereld-in-gent-/",
+     "title": "VRT: quizcultuur in Vlaanderen"
+    },
+    {
+     "url": "https://funkey.be/en-BE/activity/live-tv-quiz-with-spotlights-buzzers-and-lots-of-action",
+     "title": "Funkey: live quiz vanaf €27 p.p."
+    },
+    {
+     "url": "https://ahaslides.com/nl/blog/170-general-knowledge-quiz-questions-and-answers-for-your-next-virtual-pub-quiz/",
+     "title": "AhaSlides: gratis losse quizvragen"
+    }
+   ],
+   "body": "🧠 2 · Quizpakket (werknaam)\nElke scoutsgroep in Vlaanderen organiseert een quiz. Wij verkopen hun de complete avond, klaar om te spelen.\n\n💡 Het idee\nEen webshop met quizzen om te downloaden: 8 rondes van 10 vragen, een PowerPoint met timer en fotorondes, antwoordbladen, een scoreblad en een draaiboek. Voor scouts, voetbalclubs, oudercomités en cafés die een quiz als geldinzameling doen.\n\n📈 Waarom dit werkt\nQuizzen zijn hier een volkssport: volgens de VRT zijn er elke vrij- en zaterdagavond 20-25 quizzen (raming uit 2017). Wij vonden geen winkel met complete Vlaamse pakketten: alleen gratis losse vragen of live quizshows vanaf €27 per persoon. Jan-maart = quizseizoen.\n\n🛠️ Hoe wij het bouwen\nClaude schrijft de vragen, elke vraag met een bron, en een tweede agent checkt ze. Een SEO-pagina per thema ('quiz jaren 90', 'quiz voor scouts'). Stripe en downloads gaan automatisch. Jij: domein goedkeuren, af en toe een quiz testen.\n\n💶 Verdienen\n€24 per quiz, €59 voor 3; we houden ±97% over. Schatting: 0-25 verkopen per maand na 2-3 maanden = €0-600. Eerste euro na 2-4 weken.\n\n💸 Kost: ±€12 domein · ±1 week\n⚠️ Risico: één foute vraag schaadt vertrouwen; geen muziekrondes (rechten); Google-verkeer komt traag.\n👣 Eerste stap: 3 quizzen + gratis proefronde.\nBron: vrt.be, funkey.be",
+   "kind": "new_business"
+  },
+  {
+   "title": "Escape room op maat voor het kinderfeestje (printen thuis)",
+   "outsideBox": false,
+   "summary": "Ouders vullen naam, leeftijd en thema in en krijgen meteen een printbare escape room (60 min, 6-12 jaar) waarin hun kind de hoofdrol speelt: raadsels, sloten-codes, uitnodigingen en een oorkonde. Verkocht op een eigen webshop in het Nederlands.",
+   "whyNow": "Printbare escape rooms voor kinderfeestjes verkopen al: op Etsy €9-17, listings 'in 10 carts'. Die zijn generiek en meestal Engels. Een kinderescaperoom bij een bedrijf kost ±€14 per kind. Een Nederlandstalige kit met de naam van het kind verweven in het verhaal is zeldzaam.",
+   "money": "€12,99 per kit (op maat), €4 extra voor een tweede thema. Marge ±95%. Schatting: 0-30 verkopen/maand na 2-3 maanden = €0-390; eerste euro na 3-5 weken (Google + Pinterest-feed).",
+   "cost": "±€12 domein · ±1 week bouwen; jij ±5 min/dag",
+   "effort": "laag",
+   "firstStep": "2 thema's bouwen (piraten, ruimte), 5 kinderen uit de familie laten testen, gratis proefraadsel als lokker.",
+   "risks": "Verschil met Etsy: eigen site, op maat, Nederlands, verkeer van Google in plaats van betaalde Etsy-advertenties; toch kan Google traag zijn. Raadsels moeten echt werken voor de leeftijd: elke kit wordt opgelost door een tweede agent. Alleen voornaam, na 30 dagen gewist.",
+   "sources": [
+    {
+     "url": "https://www.etsy.com/listing/1285941483",
+     "title": "Etsy: printbare kinderescaperoom, in 10 winkelmandjes"
+    },
+    {
+     "url": "https://www.kidsproof.nl/flevoland/uitje/escaperoom-harderwijk-kinder-escaperoom-feestje-kf-partijtje-actie/",
+     "title": "Kidsproof: escaperoom-feestje vanaf €13,75 per kind"
+    },
+    {
+     "url": "https://go-kids.nl/nederland/kinderfeestje/escape-room-kinderfeestje-thuis-vieren",
+     "title": "Go-kids: escape room-feestje thuis"
+    }
+   ],
+   "body": "🔐 3 · Emma en de verdwenen schat\nEen escape room voor het kinderfeestje, thuis geprint, waarin jouw kind de held is.\n\n💡 Het idee\nOuders typen naam, leeftijd (6-12) en thema. Meteen krijgen ze een PDF: een spel van 60 min met raadsels, codesloten, geheime brieven, uitnodigingen en een oorkonde, en de naam van het kind zit in het verhaal. Op een eigen Nederlandstalige webshop.\n\n📈 Waarom dit werkt\nPrintbare kinderescaperooms verkopen al op Etsy voor €9-17 (sommige 'in 10 winkelmandjes'), maar die zijn generiek en meestal Engels. Een echte kinderescaperoom kost ±€14 per kind. Een Nederlandse kit op maat is zeldzaam.\n\n🛠️ Hoe wij het bouwen\nClaude ontwerpt de raadsels per leeftijd, onze tekenpijplijn maakt de prenten, en een tweede agent speelt elke kit uit. De PDF wordt na betaling met Stripe gemaakt. SEO-pagina's ('escape room kinderfeestje 8 jaar') en pins volgen. Jij: 1 kit met familie testen.\n\n💶 Verdienen\n€12,99 per kit, ±95% marge. Schatting: 0-30 verkopen per maand na 2-3 maanden = €0-390. Eerste euro na 3-5 weken.\n\n💸 Kost: ±€12 domein · ±1 week\n⚠️ Risico: Google kan traag zijn. Anders dan Etsy: eigen site, op maat, verkeer uit zoekopdrachten.\n👣 Eerste stap: 2 thema's + proefraadsel.\nBron: etsy.com, kidsproof.nl",
+   "kind": "new_business"
+  },
+  {
+   "title": "A2-trainer: oefenen voor het nieuwe Tsjechische examen voor permanent verblijf",
+   "outsideBox": true,
+   "summary": "Een website waar buitenlanders in Tsjechië oefenen voor het A2-examen Tsjechisch (nodig voor permanent verblijf) in het nieuwe formaat sinds 11 april 2026: proefexamens, luisteroefeningen, schrijf- en spreektaken met feedback, uitleg in Engels, Oekraïens en Russisch.",
+   "whyNow": "Het A2-examen veranderde op 11 april 2026 (schrijven en spreken); de officiële site waarschuwt dat oud oefenmateriaal niet meer klopt. Er waren 3.925-8.406 examens per jaar (2015-2018, officiële cijfers). Het aanbod is nu: gratis voorbeeldtests en taalscholen met cursussen van 50 uur. Een betaalbare oefensite met feedback op schrijven en spreken in het nieuwe formaat zagen we niet.",
+   "money": "€24 voor 3 maanden toegang. Marge ±90% (Tsjechische TTS en Claude-feedback ±€1 per gebruiker). Schatting: 0-20 verkopen/maand na 2-3 maanden = €0-480; eerste euro na 3-6 weken.",
+   "cost": "±€12 domein + ±€5 Tsjechische stem (TTS) · 1-2 weken bouwen; jij ±5 min/dag",
+   "effort": "middel",
+   "firstStep": "2 volledige proefexamens in het nieuwe formaat + 1 gratis luistertest; een Tsjechische moedertaalspreker laat 1 examen nakijken (±€30, jouw akkoord).",
+   "risks": "Fouten in het Tsjechisch: een moedertaalspreker moet de eerste examens nakijken. Geen merk of logo van het officiële examen gebruiken, en duidelijk zeggen dat we geen officiële site zijn. SEO in het Engels kost weken.",
+   "sources": [
+    {
+     "url": "https://cestina-pro-cizince.cz/trvaly-pobyt/en/?p=2591",
+     "title": "Officieel: A2-examen in nieuw formaat sinds 11 april 2026"
+    },
+    {
+     "url": "https://dspace.cuni.cz/handle/20.500.11956/110307",
+     "title": "Karelsuniversiteit (scriptie): aantal examens (8.406 in 2015, 3.925 in 2018)"
+    },
+    {
+     "url": "https://icpraha.com/en/?p=15674",
+     "title": "ICPraha: voorbereidingscursus examen permanent verblijf"
+    }
+   ],
+   "body": "🇨🇿 4 · De A2-trainer\nWie in Tsjechië permanent wil blijven, moet slagen voor A2 Tsjechisch. Dat examen is net veranderd.\n\n💡 Het idee\nEen website om te oefenen voor het examen voor permanent verblijf in het nieuwe formaat: volledige proefexamens, luisteroefeningen met Tsjechische stem, en schrijf- en spreektaken waarop je meteen feedback krijgt. Uitleg in Engels, Oekraïens en Russisch.\n\n📈 Waarom dit werkt\nSinds 11 april 2026 is het examen anders (schrijven en spreken), en de officiële site waarschuwt dat oud oefenmateriaal niet meer klopt. Vroeger waren er 3.925-8.406 examens per jaar. Het aanbod nu: gratis voorbeeldtests of taalcursussen van 50 uur. Een betaalbare oefensite in het nieuwe formaat zagen we niet. Jij woont in Praag: je kent de doelgroep.\n\n🛠️ Hoe wij het bouwen\nClaude maakt de examens volgens het officiële formaat, Tsjechische TTS leest de luisterteksten, en Claude verbetert schrijf- en spreektaken. SEO-pagina's in 3 talen. Jij: 1 examen laten nakijken door een Tsjech.\n\n💶 Verdienen\n€24 voor 3 maanden, ±90% marge. Schatting: 0-20 verkopen per maand na 2-3 maanden = €0-480. Eerste euro na 3-6 weken.\n\n💸 Kost: ±€17 (+ ±€30 nakijken, met jouw akkoord) · 1-2 weken\n⚠️ Risico: taalfouten; nooit doen alsof we officieel zijn.\n👣 Eerste stap: 2 proefexamens + gratis luistertest.\nBron: cestina-pro-cizince.cz",
+   "kind": "new_business"
+  },
+  {
+   "title": "Toegankelijkheidsscan: is je webshop in orde met de nieuwe EU-wet?",
+   "outsideBox": false,
+   "summary": "B2B-tool: een Belgische of Nederlandse webshop typt zijn adres in en krijgt een rapport in gewone taal over de European Accessibility Act (WCAG AA): wat fout is, hoe je het oplost in Shopify/WooCommerce/Lightspeed, en een ontwerp van toegankelijkheidsverklaring. Met maandelijkse controle als abonnement.",
+   "whyNow": "Sinds 28 juni 2025 moeten webshops voor consumenten toegankelijk zijn (EAA, in België via het Wetboek Economisch Recht; de Economische Inspectie controleert). Volgens een Belgisch advocatenkantoor vallen bijna alle webshops eronder; alleen micro-ondernemingen (<10 man en ≤€2 mln omzet) zijn uitgezonderd. Gratis scanners geven Engelse foutlijsten; een audit door een bureau kost vaak honderden tot duizenden euro (schatting). Daartussen is plaats voor een Nederlandstalig rapport van €49.",
+   "money": "€49 per rapport, €19/maand voor maandelijkse controle. Schatting: 0-10 klanten/maand na 2-3 maanden = €0-500, groeit met abonnementen. Eerste euro na 4-8 weken (B2B zoekt trager).",
+   "cost": "±€12 domein · ±1,5 week bouwen (gratis open-source scanner axe-core); jij ±5 min/dag",
+   "effort": "middel",
+   "firstStep": "Scanner + rapport bouwen, 20 Belgische webshops gratis scannen voor voorbeeldpagina's (anoniem) en een gratis 'snelle check' als lokker.",
+   "risks": "Een scan vindt maar een deel van de problemen: we beloven nooit 'je bent in orde', alleen een rapport en geen juridisch advies. Geen 'overlay'-widget (die kregen boetes in de VS). Micro-ondernemingen zijn uitgezonderd, dus de doelgroep is kleiner.",
+   "sources": [
+    {
+     "url": "https://legalnews.be/it-ip/voldoet-je-website-al-aan-de-nieuwe-european-accessibility-act-mr-franklin/",
+     "title": "Legalnews: bijna alle webshops vallen onder de EAA"
+    },
+    {
+     "url": "https://www.vlaanderen.be/inter/overheden-en-professionelen/werken-aan-digitale-toegankelijkheid/eu-richtlijn-2019-882-voor-b2c-eaa",
+     "title": "Vlaanderen.be: EU-richtlijn 2019/882 (EAA)"
+    },
+    {
+     "url": "https://cms.law/en/chn/legal-updates/european-accessibility-act-what-does-this-mean-for-your-organisation",
+     "title": "CMS: uitzondering micro-ondernemingen"
+    }
+   ],
+   "body": "♿ 5 · De Toegankelijkheidsscan\nEen nieuwe EU-wet raakt bijna elke webshop. Wij vertellen in gewone taal wat er fout is.\n\n💡 Het idee\nEen webshop typt zijn adres en krijgt voor €49 een rapport in het Nederlands: wat niet toegankelijk is (contrast, knoppen zonder label, formulieren), hoe je het oplost in Shopify, WooCommerce of Lightspeed, en een ontwerp van toegankelijkheidsverklaring. Voor €19/maand scannen we elke maand opnieuw. Kopers: Belgische en Nederlandse webshops.\n\n📈 Waarom dit werkt\nSinds 28 juni 2025 geldt de European Accessibility Act, en in België controleert de Economische Inspectie. Bijna alle webshops vallen eronder; alleen heel kleine bedrijven niet. Gratis scanners geven Engelse foutlijsten; een audit door een bureau kost veel meer (schatting). Eigenaars googelen het zelf, dus geen koude telefoontjes.\n\n🛠️ Hoe wij het bouwen\nDe open-source scanner axe-core zoekt de fouten, Claude schrijft de uitleg, Stripe rekent af en Resend mailt het rapport. Jij: niets, buiten een blik op het eerste rapport.\n\n💶 Verdienen\n€49 per rapport + €19 per maand. Schatting: 0-10 klanten per maand na 2-3 maanden = €0-500. Eerste euro na 4-8 weken.\n\n💸 Kost: ±€12 · ±1,5 week\n⚠️ Risico: een scan ziet niet alles: we beloven nooit 'in orde' en geven geen juridisch advies.\n👣 Eerste stap: scanner + gratis snelle check.\nBron: legalnews.be, vlaanderen.be",
+   "kind": "new_business"
+  },
+  {
+   "title": "Het Levensboek: oma vertelt, wij maken er een gedrukt boek van",
+   "outsideBox": true,
+   "summary": "Een cadeau voor (groot)ouders: 12 weken lang krijgen ze elke week één vraag ('Hoe leerde je opa kennen?') en antwoorden ze gewoon door in te spreken op een link. Wij zetten de spraak om in mooie tekst en na 12 weken komt er een gedrukt hardcover boek in de bus, gedrukt en verstuurd door Gelato in de EU.",
+   "whyNow": "Storyworth (VS) drukte al meer dan 1 miljoen zulke boeken. In het Nederlands bestaan MyHeritage MyStories en Astoldby, maar daar moet oma typen. Inspreken is ons verschil: veel grootouders typen niet graag. Gelato drukt lokaal in België, Nederland en Tsjechië, dus geen voorraad en geen verzending door ons.",
+   "money": "€89 per boek (12 vragen + 1 hardcover), extra boek €29. Druk + verzending door Gelato: schatting €25-35, dus ±€50 marge. Schatting: 0-8 verkopen/maand = €0-400, met een piek voor Moederdag (mei); eerste euro na 4-8 weken.",
+   "cost": "±€12 domein · ±2 weken bouwen (spraak naar tekst, boekopmaak, Gelato-koppeling); jij ±5 min/dag",
+   "effort": "middel",
+   "firstStep": "Proef met jouw eigen (groot)ouders: 3 vragen inspreken, 1 proefboek laten drukken (±€30, jouw akkoord) en het boek fotograferen voor de site.",
+   "risks": "Concurrenten bestaan; verkeer komt van Google ('levensverhaal opa schrijven') en dat duurt. Gevoelige verhalen: niets wordt gedeeld, opnames gewist na het drukken. Een drukfout raakt een cadeau: elke PDF wordt eerst door de koper goedgekeurd.",
+   "sources": [
+    {
+     "url": "https://en.wikipedia.org/wiki/Storyworth",
+     "title": "Storyworth: meer dan 1 miljoen boeken gedrukt"
+    },
+    {
+     "url": "https://www.myheritage.com/help/nl/articles/12851976-hoe-geef-ik-mystories-cadeau",
+     "title": "MyHeritage MyStories (NL, typen)"
+    },
+    {
+     "url": "https://www.gelato.com/print-on-demand/europe",
+     "title": "Gelato: lokaal drukken in BE, NL, CZ"
+    }
+   ],
+   "body": "📖 6 · Het Levensboek\nOma vertelt haar verhaal gewoon hardop. Wij maken er een echt boek van.\n\n💡 Het idee\nEen cadeau voor (groot)ouders. 12 weken lang krijgt oma elke week één vraag ('Hoe leerde je opa kennen?') en ze antwoordt door op een link in te spreken. Typen hoeft niet. Wij zetten haar woorden om in mooie tekst met foto's, de koper keurt de PDF goed, en er komt een hardcover boek in de bus.\n\n📈 Waarom dit werkt\nStoryworth in de VS drukte al meer dan 1 miljoen zulke boeken. In het Nederlands bestaan er een paar, maar daar moet oma typen. Inspreken is ons verschil. Gelato drukt in België, Nederland en Tsjechië: geen voorraad, geen pakjes door ons. Daarom is dit anders dan Etsy: een eigen product dat je nergens kant-en-klaar vindt.\n\n🛠️ Hoe wij het bouwen\nEen agent stuurt de vragen (mail via Resend), spraak wordt tekst, Claude schrijft het netjes uit in oma's eigen woorden, en de boekopmaak gaat automatisch naar Gelato. Jij: 1 proefboek goedkeuren.\n\n💶 Verdienen\n€89 per boek; druk en verzending ±€25-35 (schatting), dus ±€50 winst. Schatting: 0-8 verkopen per maand = €0-400, met een piek voor Moederdag. Eerste euro na 4-8 weken.\n\n💸 Kost: ±€12 (+ ±€30 proefboek) · ±2 weken\n⚠️ Risico: concurrenten; Google-verkeer is traag; privacy (opnames gewist).\n👣 Eerste stap: proefboek met je eigen familie.\nBron: wikipedia.org, gelato.com",
+   "kind": "new_business"
+  }
+ ]
+}
