@@ -16,6 +16,16 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] TikTok-pixel in de code — live; wacht op pixelnummers van Jarne
 - [x] Instagram-reels: oorzaak gevonden (Meta trok het recht om op RoamGems Instagram te posten in, nacht 8-9 dec); fix + retry-knop gebouwd. Na deploy: Jarne koppelt RoamGem opnieuw (Video's → RoamGem opnieuw koppelen), daarna gaan de 2 reels vanzelf alsnog
 
+## Nu (15 dec: nieuwe bedrijven)
+- [x] Ideeënlab: Scout leert elke dag zelf (bewijsbank, criticus, debat, lessen) — live 15 dec
+- [x] Datawinkel (Apify): 2 robots op waypoint-data; Top Sights werkt op echte data (v0.3 zonder gesloopte plekken)
+- [ ] Datawinkel: Places Along a Route op eigen kaartdatabank (GitHub Actions + Cloudflare R2, €0/maand) — helper bezig
+- [ ] Datawinkel-agent: wekelijkse Store-studie, voorstellen met cijfers, leert van onze eigen robots — helper bezig
+- [x] Crash Explainer fase 1: demo's, verkooppagina, documenten (zonder jurist, Jarne 15 dec), bestandsbescherming
+- [ ] Crash Explainer: landenlijst, opwarmen tot 150 mails/dag over 3 mailboxen, auto-pauze, site toont/blokkeert landen — helper bezig
+- [x] Dashboard altijd actueel (afgeleide status overal, bewakingstest, dagelijkse controle 08:31) — live 15 dec
+- [ ] Websites met 3D-scrollgevoel: onderzoek skills/bibliotheken, dan proefvideo Crash Explainer — helper bezig
+
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
@@ -39,6 +49,8 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] Kosten vs. opbrengst: een kost kan zijn bedrijf zelf dragen (Cost.businessId, 13 dec): YouTube-vertalingen per kanaal, Etsy-marketing (SEO, Pinterest, Meta, Etsy Ads), marketingreview per bedrijf, Grok van de lerende trader, imagine met businessId. Nog open: Black Box-scripts in productions/ geven businessId nog niet mee aan /api/imagine; videotekstcontrole (videoCheck) en chat blijven onder het eigen bedrijf van de agent
 
 ## Wacht op Jarne
+- **15 dec:** Top Sights v0.3 pushen en publiceren (uitbetaling + prijs $0.003); Places Along a Route nog niet
+- **15 dec:** Crash Explainer: domeinnaam kiezen, postadres, CRASH_FILES_KEY in Railway, Stripe-link $390
 - **Belangrijkst (12 dec): nieuwe clipcampagnes kiezen** — alle campagnes (ook Marvel) hebben geen nieuwe momenten meer; 144 nieuwe op Telegram, kies er 2-3 en stuur de links
 - **RoamGem-video's 8-19 goedkeuren** (Video's → Naar YouTube sturen): sinds 9 dec niets meer online; de openingstest wacht daarop
 - Black Box: kies nieuwe onderwerpen (advies: Austin, dan Shetland; ook schepen/duikboten mogen nu); lijst is op. (1 per dag: gedaan 12 dec)
