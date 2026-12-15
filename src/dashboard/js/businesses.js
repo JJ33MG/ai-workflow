@@ -1,5 +1,5 @@
 import { moneyChart } from "./charts.js";
-import { AGENT_LABEL, STAGE, act, notStarted, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
+import { AGENT_LABEL, STAGE, act, inactive, notStarted, splitBusinesses, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
 import { openChat } from "./chat.js";
 import { copyTradeBody } from "./copytrade.js";
 import { targetLabel } from "./overview.js";
@@ -29,17 +29,21 @@ export function openBusiness(id) {
 
 export function renderBusinesses(d) {
   if (!d) return;
-  if (!selected || !d.businesses.some((b) => b.id === selected)) selected = d.businesses[0]?.id;
+  const { active, inactive: off } = splitBusinesses(d.businesses);
+  if (!selected || !d.businesses.some((b) => b.id === selected)) selected = (active[0] ?? d.businesses[0])?.id;
+  const button = (b) =>
+    h(
+      "button",
+      { class: "picker-btn", "aria-pressed": String(b.id === selected), onclick: () => openBusiness(b.id) },
+      h("span", { class: `picker-dot s-${STAGE[b.stage].status}`, "aria-hidden": "true" }),
+      b.name,
+    );
+  // Jarne, 15 Dec: active businesses first; the stopped and parked ones folded away (open when one of them is chosen).
   fill(
     "business-picker",
-    d.businesses.map((b) =>
-      h(
-        "button",
-        { class: "picker-btn", "aria-pressed": String(b.id === selected), onclick: () => openBusiness(b.id) },
-        h("span", { class: `picker-dot s-${STAGE[b.stage].status}`, "aria-hidden": "true" }),
-        b.name,
-      ),
-    ),
+    active.map(button),
+    off.length > 0 &&
+      h("details", { class: "picker-stopped", open: off.some((b) => b.id === selected) }, h("summary", {}, `Gestopt / geparkeerd (${off.length})`), h("div", { class: "picker" }, off.map(button))),
   );
   const b = d.businesses.find((x) => x.id === selected);
   if (!b) return;
@@ -70,7 +74,10 @@ function renderDetail(d, b, detail) {
     ),
     h("p", {}, b.description),
     b.links?.length ? h("p", {}, ...b.links.flatMap((l, i) => [i ? " · " : "", h("a", { href: l.url, target: "_blank", rel: "noopener" }, `${l.label} ↗`)])) : null,
+    inactive(b) &&
+      h("div", { class: "plan-box" }, h("strong", {}, `${STAGE[b.stage].label}: `), b.statusLine || "door Jarne.", !notStarted(b) && h("div", { class: "muted" }, "De cijfers en producten hieronder blijven als geschiedenis.")),
     notStarted(b) &&
+      !inactive(b) &&
       h(
         "div",
         { class: "plan-box" },
@@ -79,9 +86,7 @@ function renderDetail(d, b, detail) {
         h(
           "div",
           { class: "muted" },
-          b.stage === "parked"
-            ? "Voorlopig geparkeerd; komt terug zodra de simpelere bedrijven verdienen."
-            : `${targetLabel(b)}. Start in fase ${b.phase}, zodra de bedrijven ervoor verdienen.`,
+          `${targetLabel(b)}. Start in fase ${b.phase}, zodra de bedrijven ervoor verdienen.`,
         ),
       ),
   );
@@ -151,6 +156,7 @@ function renderDetail(d, b, detail) {
                   h("span", { class: "muted" }, `${p.salesCount} verkocht`),
                 ),
                 b.id === "etsy-pod" &&
+                  !inactive(b) &&
                   p.status === "uploaded" &&
                   h(
                     "div",

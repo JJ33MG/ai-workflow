@@ -2338,3 +2338,18 @@ h1 {
 .tg-field input { min-width: 7rem; }
 .tg-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
 .tg-digest { white-space: pre-wrap; margin: 0.25rem 0 0; font: inherit; }
+
+/* Stopped and parked businesses (Jarne, 15 Dec): folded away below the active ones. */
+.biz-stopped {
+  grid-column: 1 / -1;
+}
+.biz-stopped > summary,
+.picker-stopped > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0 8px;
+}
+.picker-stopped {
+  flex-basis: 100%;
+}

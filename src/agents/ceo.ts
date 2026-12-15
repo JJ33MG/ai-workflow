@@ -1,3 +1,4 @@
+import { isActiveBusiness } from "../businesses.js";
 import { config } from "../config.js";
 import { db, getSetting } from "../db.js";
 import { askText, isClaudeConfigured } from "../lib/claude.js";
@@ -44,7 +45,11 @@ export async function collectBriefingData(now = new Date()): Promise<BriefingDat
   ]);
 
   const since = new Date(now.getTime() - 24 * 3600 * 1000);
-  const agents = (await db.agent.findMany({ orderBy: [{ phase: "asc" }, { id: "asc" }] })).filter((a) => !RETIRED_AGENTS.has(a.id));
+  // Agents of a business Jarne stopped or parked (15 Dec) are left out: nothing to report, nothing to nag about.
+  const { agents: registry } = await import("./index.js");
+  const agents = (await db.agent.findMany({ orderBy: [{ phase: "asc" }, { id: "asc" }] })).filter(
+    (a) => !RETIRED_AGENTS.has(a.id) && isActiveBusiness(registry.get(a.id)?.businessId),
+  );
   const agentRows = await Promise.all(
     agents.map(async (a) => {
       const [done, failed, logs] = await Promise.all([

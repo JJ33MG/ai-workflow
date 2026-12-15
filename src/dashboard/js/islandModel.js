@@ -11,13 +11,13 @@ const AGENT_OF = { jij: "ceo", roamgem: "routify", etsy: "etsy-pod", ebay: "ebay
 const NO_AGENT = ["sticks", "blackbox", "whatif", "games", "depot"];
 const LIT = new Set(["live", "manual", "test", "warn"]);
 // A business without a brain node falls back to its stage from the businesses list.
-const STAGE = { earning: ["live", "Verdient"], live: ["live", "Live"], "setting-up": ["test", "In opbouw"], planned: ["planned", "Gepland"], parked: ["parked", "Geparkeerd"] };
+const STAGE = { earning: ["live", "Verdient"], live: ["live", "Live"], "setting-up": ["test", "In opbouw"], planned: ["planned", "Gepland"], parked: ["parked", "Geparkeerd"], stopped: ["off", "Gestopt"] };
 
 export function islandModel(d) {
   const node = (id) => d.brain?.nodes?.find((n) => n.id === id)?.status;
   const biz = (id) => d.businesses?.find((b) => b.id === id);
   const agent = (id) => d.agents?.find((a) => a.id === id);
-  const steps = (d.routify?.items ?? []).filter((i) => i.owner === "jarne" && i.status !== "done");
+  const steps = (d.routify?.items ?? []).filter((i) => i.owner === "jarne" && i.status !== "done" && !i.stopped);
   const todo = {};
   for (const s of steps) todo[s.business] = (todo[s.business] ?? 0) + 1;
   const approvals = d.approvals?.length ?? 0;
@@ -49,10 +49,15 @@ export function islandModel(d) {
   b.books = fromNode("biz:kdp-coloring", "test");
   b.bank = fromNode("biz:beleggen", "live");
   b.depot = fromNode("biz:dropshipping", "planned");
-  if (["planned", "off"].includes(b.depot.state)) b.depot = make("planned", "Nog niet gestart", "Webwinkel met trending producten; komt in een latere fase.");
+  if (biz("dropshipping")?.stage === "stopped") b.depot = make("off", "Gestopt", biz("dropshipping").statusLine ?? "");
+  else if (["planned", "off"].includes(b.depot.state)) b.depot = make("planned", "Nog niet gestart", "Webwinkel met trending producten; komt in een latere fase.");
 
   const ebaySteps = todo.ebay ?? 0;
-  b.ebay = ebaySteps
+  const ebayBiz = biz("ebay");
+  // Jarne, 12 Dec: eBay stopped; the building stays dark with its gate closed.
+  b.ebay = ebayBiz?.stage === "stopped"
+    ? { ...make("off", "Gestopt", ebayBiz.statusLine ?? ""), gateClosed: true }
+    : ebaySteps
     ? { ...make("warn", "Wacht op eBay", `${ebaySteps} ${ebaySteps === 1 ? "stap" : "stappen"} voor jou in Mijn to-do.`), gateClosed: true }
     : { ...make("live", "Live", "De eBay-agent zet producten online."), gateClosed: false };
 

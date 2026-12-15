@@ -10,13 +10,18 @@ export const VERDICT = {
   stopkandidaat: { status: "error", label: "Stopkandidaat" },
   stil: { status: "off", label: "Stil" },
   algemeen: { status: "off", label: "Algemeen" },
+  gestopt: { status: "off", label: "Gestopt" },
+  geparkeerd: { status: "off", label: "Geparkeerd" },
 };
+/** Jarne stopped or parked it (15 Dec): already decided, so not in the stop-candidate count. */
+const decided = (b) => b.verdict === "gestopt" || b.verdict === "geparkeerd";
 const GROUPS = [["claude", "Claude API"], ["grok", "xAI / Grok"], ["imagine", "Beelden en video (imagine)"], ["other", "Overig"]];
 const weekLabel = (w) => {
   const d = new Date(`${w.monday}T12:00:00Z`);
   return `wk ${Number(w.key.slice(6))} (${d.toLocaleDateString("nl-BE", { day: "numeric", month: "short", timeZone: "UTC" })})${w.complete ? "" : " · loopt"}`;
 };
-const active = (b) => b.totals.costs > 0 || b.totals.revenue > 0 || b.verdict !== "stil";
+// A stopped business stays in the table while it has numbers in the shown weeks (its history), else only in the line below.
+const active = (b) => b.totals.costs > 0 || b.totals.revenue > 0 || (b.verdict !== "stil" && !decided(b));
 
 function cell(c) {
   if (!c.costs.total && !c.revenue) return h("td", { class: "num muted" }, "–");
@@ -28,7 +33,8 @@ function cell(c) {
 /** The page's blocks for one report from the server (exported for the test). */
 export function economicsView(d) {
   const shown = d.businesses.filter(active);
-  const quiet = d.businesses.filter((b) => !active(b));
+  const quiet = d.businesses.filter((b) => !active(b) && !decided(b));
+  const off = d.businesses.filter((b) => !active(b) && decided(b));
   const stop = d.businesses.filter((b) => b.verdict === "stopkandidaat");
   const sum = (f) => d.businesses.reduce((n, b) => n + f(b), 0);
   return [
@@ -40,7 +46,7 @@ export function economicsView(d) {
         stop.length ? ` · ${stop.length} stopkandidaat${stop.length > 1 ? "en" : ""}: ${stop.map((b) => b.name).join(", ")}` : " · geen stopkandidaten"),
       h("p", { class: "muted flush" },
         `Oordeel over ${d.verdictWeeks.join(", ")}. Verdient: netto meer dan €0. Investering: kost geld maar is pas gestart (minder dan 30 dagen) of zit in de lancering. ` +
-        "Stopkandidaat: elke week kosten en €0 opbrengst. Verlies: kost meer dan het opbrengt, maar niet elke week of met wat opbrengst. " +
+        "Stopkandidaat: elke week kosten en €0 opbrengst. Gestopt of geparkeerd: door jou beslist, nooit een stopkandidaat; de cijfers blijven zichtbaar. Verlies: kost meer dan het opbrengt, maar niet elke week of met wat opbrengst. " +
         "Alleen bedragen die echt geboekt zijn; kosten van de agents voor het hele bedrijf (marketing, CEO, scout …) staan onder Algemeen. " +
         "De Brain stopt niets zelf: een stopkandidaat komt maandag als één regel in het ochtendoverzicht en jij beslist.")),
     h("div", { class: "panel" },
@@ -54,7 +60,8 @@ export function economicsView(d) {
             h("td", { class: "num nowrap" }, h("strong", {}, eur(b.totals.net)), h("div", { class: "muted" }, `k ${eur(b.totals.costs)} · o ${eur(b.totals.revenue)}`)),
             h("td", {}, statusPill(VERDICT[b.verdict]?.status ?? "off", VERDICT[b.verdict]?.label ?? b.verdict), h("div", { class: "muted" }, b.reason)))))
         : empty("Nog geen kosten of opbrengst geboekt in deze weken."),
-      quiet.length ? h("p", { class: "muted" }, `Zonder kosten of opbrengst: ${quiet.map((b) => b.name).join(", ")}.`) : null),
+      quiet.length ? h("p", { class: "muted" }, `Zonder kosten of opbrengst: ${quiet.map((b) => b.name).join(", ")}.`) : null,
+      off.length ? h("p", { class: "muted" }, `Gestopt of geparkeerd, zonder kosten in deze weken: ${off.map((b) => `${b.name} (${b.reason})`).join("; ")}.`) : null),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, `Kosten per soort (${d.weeks.length} weken)`),
       shown.length

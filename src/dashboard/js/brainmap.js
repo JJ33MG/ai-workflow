@@ -40,8 +40,8 @@ const BUILDING = {
   jij: { name: "Jij", kind: "Eigenaar", node: "you", go: [["Naar mijn to-do", () => openSection("todo")], ["Beslissingen", () => openSection("overview")]] },
   roamgem: { name: "RoamGem", kind: "Bedrijf", node: "biz:roadgem", biz: "roadgem", todo: "roamgem", go: [["Lanceerplan", () => openSection("routify")]] },
   etsy: { name: "Etsy-winkel", kind: "Bedrijf", node: "biz:etsy-pod", biz: "etsy-pod", todo: "etsy" },
-  ebay: { name: "eBay", kind: "Bedrijf", todo: "ebay", go: [["Naar mijn to-do", () => openSection("todo")]],
-    explain: { what: "Dezelfde producten als de Etsy-winkel, ook op eBay. Printful drukt en verstuurt.", how: ["De eBay-agent kiest de beste producten en zet ze online.", "eBay moet eerst het magazijn in de VS toestaan; daarvoor staat een mailtje klaar.", "Bestellingen gaan vanzelf naar Printful."] } },
+  ebay: { name: "eBay", kind: "Bedrijf (gestopt)", biz: "ebay", todo: "ebay",
+    explain: { what: "Gestopt op 12 dec (Jarne). Zette dezelfde producten als de Etsy-winkel op eBay.", how: ["Er draait niets meer voor eBay; de eBay-agent is uit."] } },
   copy: { name: "Copy-trade", kind: "Bedrijf", biz: "copy-trade", todo: "copytrade", go: [["Trades en rapporten", () => openSection("copytrade")]],
     explain: { what: "Volgt de beste traders van FOMO en koopt en verkoopt mee: eerst op papier, daarna met een klein bedrag.", how: ["Elke aankoop en verkoop van de toptraders komt binnen en wordt geprijsd.", "Vijf strategieën lopen naast elkaar; om 20:00 komt het rapport op Telegram.", "Live alleen na jouw akkoord, met harde limieten en de noodknop /stoptrading."] } },
   sticks: { name: "The Sticks", kind: "Bedrijf", node: "biz:cartoon-content", biz: "cartoon-content", todo: "sticks", go: [["Video's", () => openSection("videos")]] },
@@ -56,7 +56,7 @@ const BUILDING = {
   bank: { name: "Beleggingsradar", tag: "Beleggen", kind: "Eigen beleggingen", node: "biz:beleggen", biz: "beleggen", todo: "beleggen", go: [["Naar Beleggen", () => openSection("invest")]] },
   depot: { name: "Dropshipping", kind: "Bedrijf", node: "biz:dropshipping", biz: "dropshipping", todo: "dropshipping" },
 };
-const LIGHT_LABEL = { warm: "Licht aan: live", blue: "Blauw: test", amber: "Oranje: wacht", red: "Rood: probleem", off: "Donker: nog niet gestart" };
+const LIGHT_LABEL = { warm: "Licht aan: live", blue: "Blauw: test", amber: "Oranje: wacht", red: "Rood: probleem", off: "Donker: nog niet gestart of gestopt" };
 
 function select(id) {
   selected = id;

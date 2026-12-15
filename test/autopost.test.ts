@@ -146,15 +146,27 @@ describe.skipIf(!url)("autopost", async () => {
   });
 
   it("a quiet request that may no longer go on its own is shown to Jarne the normal way", async () => {
-    await keepVideo({ business: "etsy-pod", title: "Mug reel", videoUrl: V("e1"), note: "mug" });
-    await requestVideoPost({ agentId: "marketing", business: "etsy-pod", title: "Mug reel", videoUrl: V("e1"), caption: "Mug", platforms: ["instagram"], sound: "Mixkit" });
+    await keepVideo({ business: "routify", title: "Lake reel", videoUrl: V("r1"), note: "lake" });
+    await requestVideoPost({ agentId: "marketing", business: "routify", title: "Lake reel", videoUrl: V("r1"), caption: "Lake", platforms: ["facebook"], sound: "Mixkit" });
     expect(videos).toEqual([]);
-    await setAutonomy("etsy-pod", "instagram", false);
+    await setAutonomy("routify", "facebook", false);
     await autopostTask({}, { log }, await deps(), AFTERNOON);
-    expect(videos).toEqual([V("e1")]);
+    expect(videos).toEqual([V("r1")]);
     expect((await pending())).toHaveLength(1);
     await autopostTask({}, { log }, await deps(), AFTERNOON);
     expect(videos).toHaveLength(1);
+  });
+
+  it("leaves an open request of the stopped Etsy shop alone: not posted, not checked, not shown again (Jarne, 15 Dec)", async () => {
+    await keepVideo({ business: "etsy-pod", title: "Mug reel", videoUrl: V("e1"), note: "mug" });
+    await requestVideoPost({ agentId: "marketing", business: "etsy-pod", title: "Mug reel", videoUrl: V("e1"), caption: "Mug", platforms: ["instagram"], sound: "Mixkit" });
+    expect(videos).toEqual([V("e1")]); // may not go on its own any more, so asked the normal way
+    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    expect(checked).toEqual([]);
+    expect(videos).toHaveLength(1);
+    expect((await pending())).toHaveLength(1);
+    expect(await db.task.count({ where: { type: "video_publish" } })).toBe(0);
   });
 
   it("a request that also goes somewhere not on the list keeps Jarne's Approve", async () => {

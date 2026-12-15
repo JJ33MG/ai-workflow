@@ -1,6 +1,7 @@
 // AI visibility (Jarne, 2 Dec): more and more people ask ChatGPT, Perplexity or Claude instead of Google. Every week
 // the Brain asks them the questions real people ask and notes whether his businesses come up, and which sites the AIs
 // lean on, so marketing can aim there. Kept cheap: Perplexity every week, ChatGPT and Claude every other week.
+import { isActiveBusiness } from "../businesses.js";
 
 export type Provider = "perplexity" | "chatgpt" | "claude";
 export type Business = "roamgem" | "black-box-files" | "the-sticks" | "etsy";
@@ -44,6 +45,12 @@ export const QUESTIONS: { business: Business; question: string }[] = [
   { business: "etsy", question: "Retro mountain sunset t-shirt for a hiker, where to buy?" },
   { business: "etsy", question: "Gift ideas for a hiker under 40 dollars on Etsy?" },
 ];
+
+/** aiVisibility's business → the business in src/businesses.ts. */
+const BUSINESS_ID: Record<Business, string> = { roamgem: "roadgem", "black-box-files": "black-box-files", "the-sticks": "cartoon-content", etsy: "etsy-pod" };
+
+/** The questions still worth asking: none for a business Jarne stopped or parked (15 Dec: the Etsy shop). */
+export const activeQuestions = () => QUESTIONS.filter((q) => isActiveBusiness(BUSINESS_ID[q.business]));
 
 /** Perplexity (about half a cent a question) every week; ChatGPT and Claude take turns, one each week. */
 export function dueProviders(now = new Date()): Provider[] {

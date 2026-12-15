@@ -28,10 +28,19 @@ export const STAGE = {
   live: { label: "Live", status: "ok" },
   planned: { label: "Gepland", status: "off" },
   parked: { label: "Geparkeerd", status: "off" },
+  stopped: { label: "Gestopt", status: "off" },
 };
 
-/** Not running yet: planned for a later phase, or parked on purpose. */
-export const notStarted = (b) => b.stage === "planned" || b.stage === "parked";
+/** Jarne stopped or parked it (15 Dec): shown apart, with the reason; its history stays. */
+export const inactive = (b) => b.stage === "stopped" || b.stage === "parked";
+
+/** Nothing to show but the plan: planned for a later phase, or stopped/parked before it ever had an agent. */
+export const notStarted = (b) => b.stage === "planned" || (inactive(b) && !(b.agents?.length > 0));
+
+/** Active businesses first (in their own order), the stopped and parked ones apart. */
+export function splitBusinesses(list) {
+  return { active: list.filter((b) => !inactive(b)), inactive: list.filter(inactive) };
+}
 
 export const state = { data: null, token: "", onReload: async () => {} };
 

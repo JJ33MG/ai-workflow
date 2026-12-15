@@ -1,5 +1,5 @@
 import { taskRunsChart } from "./charts.js";
-import { AGENT_LABEL, STAGE, STATUS, notStarted, act, ago, empty, eur, fill, h, kpi, money, openSection, statusPill } from "./core.js";
+import { AGENT_LABEL, STAGE, STATUS, inactive, notStarted, splitBusinesses, act, ago, empty, eur, fill, h, kpi, money, openSection, statusPill } from "./core.js";
 import { openChat } from "./chat.js";
 import { openBusiness } from "./businesses.js";
 
@@ -27,7 +27,9 @@ export function businessCard(b) {
     { class: `biz-card stage-${b.stage}`, onclick: () => openBusiness(b.id) },
     h("div", { class: "biz-card-head" }, h("span", { class: "biz-kind" }, `${b.kind} · Fase ${b.phase}`), statusPill(stage.status, stage.label)),
     h("strong", { class: "biz-name" }, b.name),
-    notStarted(b)
+    inactive(b)
+      ? h("p", { class: "biz-plan" }, b.statusLine || STAGE[b.stage].label)
+      : notStarted(b)
       ? h("p", { class: "biz-plan" }, b.plan)
       : h(
           "div",
@@ -38,6 +40,7 @@ export function businessCard(b) {
         ),
     hi > 0 &&
       !notStarted(b) &&
+      !inactive(b) &&
       h("div", { class: "meter", "aria-label": "Voortgang naar doel" }, h("span", { style: `width:${Math.min(100, pct)}%` })),
     h(
       "div",
@@ -82,7 +85,14 @@ export function renderOverview(d) {
     kpi("Open problemen", String(d.problems.length), needsYou ? `${needsYou} wachten op jou` : d.problems.length ? "Worden automatisch opnieuw geprobeerd" : "Geen"),
   );
 
-  fill("overview-businesses", d.businesses.map(businessCard));
+  // Jarne, 15 Dec: what runs first; stopped and parked businesses folded away below, with why and since when.
+  const { active, inactive: off } = splitBusinesses(d.businesses);
+  fill(
+    "overview-businesses",
+    active.map(businessCard),
+    off.length > 0 &&
+      h("details", { class: "biz-stopped" }, h("summary", {}, `Gestopt / geparkeerd (${off.length})`), h("div", { class: "biz-grid" }, off.map(businessCard))),
+  );
   fill("checks", d.checks.map(renderCheck));
   fill(
     "agent-summary",

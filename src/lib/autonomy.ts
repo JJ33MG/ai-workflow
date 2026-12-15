@@ -1,6 +1,7 @@
 // What may go online without Jarne's Approve once the second agent (lib/videoCheck.ts) passed it (Jarne, 12 Dec, his
 // checklist). Per business and platform; editable on the dashboard (Video's, "Zelf plaatsen") and via /api/autonomy.
 // Everything not listed here keeps his Approve on Telegram. Spending and new platforms always do.
+import { isActiveBusiness } from "../businesses.js";
 import { getSetting, setSetting } from "../db.js";
 
 export const AUTONOMY_KEY = "autonomy";
@@ -29,8 +30,9 @@ export async function autonomy(): Promise<Autonomy> {
   return out;
 }
 
-/** True when a checked video of this business may go to this platform without Jarne's Approve. */
+/** True when a checked video of this business may go to this platform without Jarne's Approve. Never for a business he stopped or parked (15 Dec). */
 export async function isAuto(business: string, platform: string, all?: Autonomy): Promise<boolean> {
+  if (!isActiveBusiness(normBusiness(business))) return false;  // ids here are the video channels (routify, the-sticks …); only etsy-pod is in businesses.ts and stopped
   return Boolean((all ?? (await autonomy()))[normBusiness(business)]?.[platform]);
 }
 

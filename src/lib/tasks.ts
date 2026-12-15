@@ -1,5 +1,6 @@
 import type { AgentDefinition } from "../agents/types.js";
 import { db } from "../db.js";
+import { blockedReason } from "./businessGate.js";
 import { agentLogger } from "./logger.js";
 
 export async function enqueue(
@@ -79,6 +80,14 @@ async function runTask(
       data: { status: "escalated", error: `No handler for ${agentId}:${type}`, finishedAt: new Date() },
     });
     await log.error(`No handler for task type "${type}"`, undefined, taskId);
+    return;
+  }
+  // Jarne stopped or parked its business (15 Dec): a task that still got queued (chat, a button, an approval, another
+  // agent) is closed without running. Nothing outside is touched.
+  const blocked = blockedReason(agent, agentId, type);
+  if (blocked) {
+    await db.task.update({ where: { id: taskId }, data: { status: "done", result: { skipped: blocked }, error: null, finishedAt: new Date() } });
+    await log.info(`${type} overgeslagen: ${blocked}`, undefined, taskId);
     return;
   }
 

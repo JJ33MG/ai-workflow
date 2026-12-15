@@ -1,5 +1,6 @@
 // Live status for every node on the brain map, and the build plan with Jarne's ticks.
 import { config } from "./config.js";
+import { isActiveBusiness } from "./businesses.js";
 import { getSetting, setSetting } from "./db.js";
 import { EDGES, NODES, PLAN, type PlanItem, type PlanStatus } from "./explain.js";
 import type { HealthCheck } from "./lib/health.js";
@@ -19,9 +20,16 @@ export interface NodeStatus {
 
 const PLAN_KEY = "plan.status";
 
+/** Plan phases that belong to one business (eBay's steps sit under the Etsy shop). */
+const PHASE_BUSINESS: Record<string, string> = { "Etsy-winkel": "etsy-pod", Kleurboeken: "kdp-coloring", Dropshipping: "dropshipping" };
+
 export async function planWithStatus(): Promise<(PlanItem & { status: PlanStatus })[]> {
   const overrides = (await getSetting<Record<string, PlanStatus>>(PLAN_KEY)) ?? {};
-  return PLAN.map((p) => ({ ...p, status: overrides[p.id] ?? p.status }));
+  return PLAN.map((p) => {
+    const status = overrides[p.id] ?? p.status;
+    // Open steps of a business Jarne stopped or parked (15 Dec) are no longer to do: shown as parked, done ones stay done.
+    return { ...p, status: status !== "done" && !isActiveBusiness(PHASE_BUSINESS[p.phase]) ? "parked" : status };
+  });
 }
 
 /** Jarne ticks off (or reopens) one of his own steps. */
@@ -38,7 +46,7 @@ export async function setPlanStatus(id: string, status: PlanStatus): Promise<Pla
 interface Inputs {
   checks: HealthCheck[];
   agents: { id: string; severity: string; health: string; reason: string; enabled: boolean }[];
-  businesses: { id: string; stage: string; liveSince?: string; revenueMonth: number; products: { total: number; byStatus?: Record<string, number> } }[];
+  businesses: { id: string; stage: string; statusLine?: string; liveSince?: string; revenueMonth: number; products: { total: number; byStatus?: Record<string, number> } }[];
   approvals: unknown[];
   plan: (PlanItem & { status: PlanStatus })[];
 }
@@ -101,7 +109,8 @@ export function buildBrain({ checks, agents, businesses, approvals, plan }: Inpu
 
   for (const b of businesses) {
     const id = `biz:${b.id}`;
-    if (b.stage === "parked") status[id] = { state: "parked", label: "Geparkeerd", detail: "Bewust stilgezet." };
+    if (b.stage === "stopped") status[id] = { state: "off", label: "Gestopt", detail: b.statusLine || "Gestopt door Jarne." };
+    else if (b.stage === "parked") status[id] = { state: "parked", label: "Geparkeerd", detail: b.statusLine || "Bewust stilgezet." };
     else if (b.stage === "planned") status[id] = { state: "planned", label: "Gepland", detail: "Komt in een latere fase." };
     else if (b.stage === "live") status[id] = { state: "live", label: "Live", detail: `Online sinds ${b.liveSince ?? "kort"}; nog geen inkomsten.` };
     else if (b.stage === "earning") status[id] = { state: "live", label: "Verdient", detail: "Er zijn verkopen in de laatste 30 dagen." };

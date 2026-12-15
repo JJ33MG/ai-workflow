@@ -13,7 +13,10 @@ const GROUPS = [
 
 export function renderTodo(d) {
   if (!$("todo-body")) return;
-  const items = (d?.routify?.items ?? []).filter((i) => i.owner === "jarne");
+  const all = (d?.routify?.items ?? []).filter((i) => i.owner === "jarne");
+  // Steps of a business Jarne stopped or parked (15 Dec: Etsy, eBay) are not to do any more: folded away at the bottom.
+  const items = all.filter((i) => !i.stopped);
+  const stopped = all.filter((i) => i.stopped && i.status !== "done");
   // Waiting on a partner or service is not something Jarne can do now: shown apart, not counted.
   const open = items.filter((i) => i.status !== "done" && i.status !== "waiting");
   const badge = $("todo-count");
@@ -41,5 +44,13 @@ export function renderTodo(d) {
         showDone && done.length ? h("div", { class: "plan-lines" }, done.map(line)) : null,
       );
     }),
+    stopped.length > 0 &&
+      h(
+        "details",
+        { class: "panel" },
+        h("summary", {}, `Gestopt / geparkeerd · ${stopped.length} stap${stopped.length === 1 ? "" : "pen"} niet meer nodig`),
+        h("p", { class: "muted flush" }, [...new Set(stopped.map((i) => i.stopped))].join(" · ")),
+        h("div", { class: "plan-lines" }, stopped.map(line)),
+      ),
   );
 }

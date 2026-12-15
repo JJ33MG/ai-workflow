@@ -2,7 +2,7 @@ import { STATS_KEY, type EtsyStats } from "./lib/etsyStats.js";
 import { approvalMedia, listingIdsOf } from "./lib/approvalMedia.js";
 import { agents as registry } from "./agents/index.js";
 import { RETIRED_AGENTS } from "./agents/retired.js";
-import { BUSINESSES, businessById } from "./businesses.js";
+import { BUSINESSES, businessById, isActiveBusiness, statusLine } from "./businesses.js";
 import { MONTHLY_GOAL_CENTS } from "./agents/ceo.js";
 import { config } from "./config.js";
 import { db, getSetting } from "./db.js";
@@ -112,7 +112,9 @@ export async function buildDashboard(now = new Date()) {
       let health: AgentHealth;
       let reason: string;
       let error: string | null = null;
-      if (!row.enabled) [health, reason] = ["paused", "Gepauzeerd: geplande taken worden overgeslagen"];
+      const stoppedBiz = def?.businessId && !isActiveBusiness(def.businessId) ? businessById(def.businessId)! : null;
+      if (stoppedBiz) [health, reason] = ["paused", `${stoppedBiz.name}: ${statusLine(stoppedBiz)}`];
+      else if (!row.enabled) [health, reason] = ["paused", "Gepauzeerd: geplande taken worden overgeslagen"];
       else if (escalated) {
         [health, reason] = ["failing", `${escalated.type} is ${escalated.attempts}× mislukt en gestopt`];
         error = escalated.error;
@@ -256,7 +258,11 @@ export async function buildDashboard(now = new Date()) {
         plan: b.plan,
         phase: b.phase,
         channels: b.channels,
-        stage: b.parked ? "parked" : recentSales > 0 ? "earning" : b.liveSince ? "live" : ids.length > 0 ? "setting-up" : "planned",
+        // Jarne's status (15 Dec) wins: a stopped or parked business is shown apart, with its history.
+        stage: b.status === "stopped" ? "stopped" : b.status === "parked" ? "parked" : recentSales > 0 ? "earning" : b.liveSince ? "live" : ids.length > 0 ? "setting-up" : "planned",
+        status: b.status ?? "active",
+        statusSince: b.statusSince ?? null,
+        statusLine: statusLine(b),
         liveSince: b.liveSince,
         links: b.links,
         health: (ids.length === 0 ? "off" : worst) as CheckStatus,

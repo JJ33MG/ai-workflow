@@ -29,8 +29,8 @@ describe.skipIf(!url)("with database", async () => {
   it("retries a failed task, then escalates after maxAttempts", async () => {
     let calls = 0;
     const flaky = new Map(agents);
-    flaky.set("etsy-pod", {
-      ...agents.get("etsy-pod")!,
+    flaky.set("routify", {
+      ...agents.get("routify")!,
       handlers: {
         boom: async () => {
           calls++;
@@ -38,7 +38,7 @@ describe.skipIf(!url)("with database", async () => {
         },
       },
     });
-    const task = await enqueue("etsy-pod", "boom", {}, { maxAttempts: 2 });
+    const task = await enqueue("routify", "boom", {}, { maxAttempts: 2 });
 
     await runPendingTasks(flaky);
     expect((await db.task.findUniqueOrThrow({ where: { id: task.id } })).status).toBe("failed");
@@ -78,8 +78,10 @@ describe.skipIf(!url)("with database", async () => {
     expect(d.costs.monthToDate).toBe(50);
     // Other branches' agents can leave rows in the shared test database; check ours are all there and eBay is gone.
     const ids = d.agents.map((a) => a.id);
-    expect(ids).toEqual(expect.arrayContaining(["ceo", "clipping", "copytrade", "debug", "etsy-digital", "etsy-pod", "invest", "kdp-coloring", "learner", "marketing", "routify", "scout"]));
+    expect(ids).toEqual(expect.arrayContaining(["ceo", "clipping", "copytrade", "debug", "invest", "learner", "marketing", "routify", "scout"]));
     expect(ids).not.toContain("ebay");
+    // Jarne, 15 Dec: the stopped shop and the parked coloring books are left out of the briefing.
+    for (const id of ["etsy-pod", "etsy-digital", "kdp-coloring"]) expect(ids).not.toContain(id);
   });
 
   it("shows an escalated task on the dashboard with its fix", async () => {
@@ -87,7 +89,7 @@ describe.skipIf(!url)("with database", async () => {
     await db.agent.updateMany({ data: { enabled: true, status: "idle" } });
     await db.task.create({
       data: {
-        agentId: "etsy-pod",
+        agentId: "routify",
         type: "fulfil_receipt",
         status: "escalated",
         attempts: 3,
@@ -95,7 +97,7 @@ describe.skipIf(!url)("with database", async () => {
       },
     });
     const d = await buildDashboard();
-    const etsy = d.agents.find((a) => a.id === "etsy-pod")!;
+    const etsy = d.agents.find((a) => a.id === "routify")!;
     expect(etsy.health).toBe("failing");
     expect(etsy.error).toContain("Variant not available");
     expect(d.problems).toHaveLength(1);
@@ -109,16 +111,18 @@ describe.skipIf(!url)("with database", async () => {
     const { toolsFor } = await import("../src/chat.js");
     const start = (agentId: string) => toolsFor(agentId).find((t) => t.definition.name === "start_task")!;
 
-    await expect(start("etsy-pod").run({ agent: "etsy-pod", task: "create_listings", count: 50 })).resolves.toContain("Queued");
-    const queued = await db.task.findFirstOrThrow({ where: { agentId: "etsy-pod", type: "create_listings" } });
+    await expect(start("scout").run({ agent: "scout", task: "daily_ideas", count: 50 })).resolves.toContain("Queued");
+    const queued = await db.task.findFirstOrThrow({ where: { agentId: "scout", type: "daily_ideas" } });
     expect(queued.payload).toEqual({ count: 20 }); // capped
 
-    await start("etsy-pod").run({ agent: "etsy-pod", task: "create_listings", count: 1, instructions: "  dentists  " });
-    const directed = await db.task.findFirstOrThrow({ where: { type: "create_listings" }, orderBy: { createdAt: "desc" } });
+    await start("scout").run({ agent: "scout", task: "daily_ideas", count: 1, instructions: "  dentists  " });
+    const directed = await db.task.findFirstOrThrow({ where: { type: "daily_ideas" }, orderBy: { createdAt: "desc" } });
     expect(directed.payload).toEqual({ count: 1, instructions: "dentists" });
 
     await expect(start("etsy-pod").run({ agent: "etsy-pod", task: "publish_listings" })).rejects.toThrow(/Not allowed/);
     await expect(start("etsy-pod").run({ agent: "ceo", task: "briefing" })).rejects.toThrow(/Not allowed/);
+    // Jarne stopped the Etsy shop (15 Dec): its jobs cannot be started from chat any more.
+    await expect(start("etsy-pod").run({ agent: "etsy-pod", task: "create_listings" })).rejects.toThrow(/Not allowed/);
     // The CEO works company-wide and may start other agents' jobs.
     await expect(start("ceo").run({ agent: "etsy-pod", task: "sync_sales" })).resolves.toContain("Queued");
   });
@@ -143,15 +147,15 @@ describe.skipIf(!url)("with database", async () => {
     });
     const d = await buildDashboard();
     const etsy = d.businesses.find((b) => b.id === "etsy-pod")!;
-    expect(etsy.stage).toBe("earning");
+    expect(etsy.stage).toBe("stopped"); // Jarne, 15 Dec; its sales stay visible
     expect(etsy.revenueMonth).toBe(1799);
     // The YouTube channels went online on 1 Dec without an agent of their own: live, with their links.
     const sticks = d.businesses.find((b) => b.id === "cartoon-content")!;
     expect(sticks.stage).toBe("live");
     expect(sticks.links?.[0].url).toMatch(/^https:\/\/www\.youtube\.com\//);
     expect(d.businesses.find((b) => b.id === "black-box-files")!.stage).toBe("live");
-    expect(d.businesses.find((b) => b.id === "dropshipping")?.stage ?? "planned").toBe("planned");
-    expect(d.businesses.find((b) => b.id === "kdp-coloring")!.stage).toBe("setting-up"); // has an agent, no sales yet
+    expect(d.businesses.find((b) => b.id === "dropshipping")!.stage).toBe("stopped");
+    expect(d.businesses.find((b) => b.id === "kdp-coloring")!.stage).toBe("parked");
     expect(d.businesses.find((b) => b.id === "roadgem")!.stage).toBe("setting-up");
     const detail = await buildBusinessDetail("etsy-pod");
     expect(detail!.series).toHaveLength(30);
@@ -276,43 +280,51 @@ describe.skipIf(!url)("with database", async () => {
   it("marketing: niche focus feeds the shared brain, and an SEO play is measured and judged", async () => {
     const log = { info: async () => {}, warn: async () => {}, error: async () => {} };
     const marketing = agents.get("marketing")!;
+    // The shop is stopped since 15 Dec; this checks the plays still work the day Jarne turns it back on.
+    const { businessById } = await import("../src/businesses.js");
+    const shop = businessById("etsy-pod")!;
+    const was = shop.status;
+    shop.status = "active";
+    try {
+      const focus = await db.marketingPlay.create({
+        data: { businessId: "etsy-pod", tactic: "etsy_niche_focus", title: "Meer verpleegkunde", why: "Veel favorieten", input: { niches: ["nurses"] } },
+      });
+      await marketing.handlers.run_play({ playId: focus.id }, { log });
+      expect((await db.marketingPlay.findUniqueOrThrow({ where: { id: focus.id } })).status).toBe("running");
+      expect(await db.knowledge.count({ where: { kind: "niche", title: "nurses" } })).toBe(1);
+      // Safe to re-run: nothing is added twice.
+      await marketing.handlers.run_play({ playId: focus.id }, { log });
+      expect(await db.knowledge.count({ where: { kind: "niche", title: "nurses" } })).toBe(1);
 
-    const focus = await db.marketingPlay.create({
-      data: { businessId: "etsy-pod", tactic: "etsy_niche_focus", title: "Meer verpleegkunde", why: "Veel favorieten", input: { niches: ["nurses"] } },
-    });
-    await marketing.handlers.run_play({ playId: focus.id }, { log });
-    expect((await db.marketingPlay.findUniqueOrThrow({ where: { id: focus.id } })).status).toBe("running");
-    expect(await db.knowledge.count({ where: { kind: "niche", title: "nurses" } })).toBe(1);
-    // Safe to re-run: nothing is added twice.
-    await marketing.handlers.run_play({ playId: focus.id }, { log });
-    expect(await db.knowledge.count({ where: { kind: "niche", title: "nurses" } })).toBe(1);
-
-    await db.listing.deleteMany({ where: { etsyListingId: { in: ["m1", "m2"] } } });
-    const base = { niche: "x", description: "", tags: [], priceCents: 2199, currency: "EUR", designSvg: "", designFile: "", status: "active" };
-    await db.listing.create({ data: { ...base, title: "Changed", etsyListingId: "m1", favorites: 38 } });
-    await db.listing.create({ data: { ...base, title: "Control", etsyListingId: "m2", favorites: 48 } });
-    const seo = await db.marketingPlay.create({
-      data: {
-        businessId: "etsy-pod",
-        tactic: "etsy_seo_refresh",
-        title: "Titels vernieuwen",
-        why: "Weinig bezoeken",
-        status: "running",
-        startedAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000 - 1000),
-        baseline: {
-          target: [{ listingId: "m1", views: 10, ageDays: 10 }],
-          control: [{ listingId: "m2", views: 20, ageDays: 10 }],
-          previous: [{ listingId: "m1", oldTitle: "Old", oldTags: [] }],
+      await db.listing.deleteMany({ where: { etsyListingId: { in: ["m1", "m2"] } } });
+      const base = { niche: "x", description: "", tags: [], priceCents: 2199, currency: "EUR", designSvg: "", designFile: "", status: "active" };
+      await db.listing.create({ data: { ...base, title: "Changed", etsyListingId: "m1", favorites: 38 } });
+      await db.listing.create({ data: { ...base, title: "Control", etsyListingId: "m2", favorites: 48 } });
+      const seo = await db.marketingPlay.create({
+        data: {
+          businessId: "etsy-pod",
+          tactic: "etsy_seo_refresh",
+          title: "Titels vernieuwen",
+          why: "Weinig bezoeken",
+          status: "running",
+          startedAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000 - 1000),
+          baseline: {
+            target: [{ listingId: "m1", views: 10, ageDays: 10 }],
+            control: [{ listingId: "m2", views: 20, ageDays: 10 }],
+            previous: [{ listingId: "m1", oldTitle: "Old", oldTags: [] }],
+          },
         },
-      },
-    });
-    await marketing.handlers.measure_plays({}, { log });
-    const measured = await db.marketingPlay.findUniqueOrThrow({ where: { id: seo.id } });
-    expect(measured.status).toBe("measured");
-    expect(measured.verdict).toBe("worked");
-    expect(measured.liftPct).toBeCloseTo(100, 0);
-    expect(await db.knowledge.count({ where: { kind: "lesson", tags: { has: "marketing" } } })).toBe(1);
-    await db.listing.deleteMany({ where: { etsyListingId: { in: ["m1", "m2"] } } });
+      });
+      await marketing.handlers.measure_plays({}, { log });
+      const measured = await db.marketingPlay.findUniqueOrThrow({ where: { id: seo.id } });
+      expect(measured.status).toBe("measured");
+      expect(measured.verdict).toBe("worked");
+      expect(measured.liftPct).toBeCloseTo(100, 0);
+      expect(await db.knowledge.count({ where: { kind: "lesson", tags: { has: "marketing" } } })).toBe(1);
+      await db.listing.deleteMany({ where: { etsyListingId: { in: ["m1", "m2"] } } });
+    } finally {
+      shop.status = was;
+    }
   });
   it("publishes up to the daily allowance by itself and asks for the rest", async () => {
     const { splitForAutoPublish } = await import("../src/agents/etsyPod.js");

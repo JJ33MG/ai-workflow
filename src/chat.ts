@@ -3,13 +3,14 @@ import { chatModelFor } from "./lib/chatModel.js";
 import { type Attachment, attachmentBlocks } from "./lib/attachments.js";
 import type Anthropic from "@anthropic-ai/sdk";
 import { agents } from "./agents/index.js";
-import { BUSINESSES, businessById } from "./businesses.js";
+import { BUSINESSES, businessById, isActiveBusiness, statusLine } from "./businesses.js";
 import { buildDashboard } from "./dashboard.js";
 import { db } from "./db.js";
 import { chatWithTools, isClaudeConfigured, type ChatTool } from "./lib/claude.js";
 import { agentLogger } from "./lib/logger.js";
 import { askGrok, isGrokConfigured } from "./lib/grok.js";
 import { TACTICS, getStrategy, liveListingStats } from "./lib/marketing.js";
+import { blockedReason } from "./lib/businessGate.js";
 import { enqueue } from "./lib/tasks.js";
 
 const HISTORY_TURNS = 20;
@@ -35,7 +36,8 @@ export function toolsFor(agentId: string): ChatTool[] {
   const speaker = agents.get(agentId)!;
   const log = agentLogger(agentId);
   const reachable = [...agents.values()].filter((a) => canActFor(agentId, a.id));
-  const startable = reachable.flatMap((a) => a.chatTasks.map((t) => `${a.id}:${t}`));
+  // Jobs of a business Jarne stopped or parked (15 Dec) cannot be started from chat (lib/businessGate.ts).
+  const startable = reachable.flatMap((a) => a.chatTasks.filter((t) => !blockedReason(a, a.id, t)).map((t) => `${a.id}:${t}`));
 
   // Grok (xAI) as a helper: live X posts and a second opinion. Claude stays the one who answers Jarne.
   const grokTool: ChatTool[] = isGrokConfigured()
@@ -246,6 +248,9 @@ function systemPrompt(agentId: string, voice = false): string {
     business
       ? `You work for the business "${business.name}": ${business.description}`
       : "You work across all businesses.",
+    ...(business && !isActiveBusiness(business.id)
+      ? [`Jarne ${business.status === "stopped" ? "stopped" : "parked"} this business (${statusLine(business)}). Do not start or propose new work for it; you can still answer about its history.`]
+      : []),
     `Your role: ${a.description}`,
     "Jarne is the owner and talks to you from the company dashboard. Each message comes with a live snapshot of the data you can see; answer from it, and say plainly when something isn't in it instead of guessing.",
     "When something is broken, say what failed, the likely cause and the concrete next step. When asked for ideas or plans, be specific to the data.",

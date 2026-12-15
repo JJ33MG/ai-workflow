@@ -4,14 +4,15 @@
 // A cost row that names its own business (Cost.businessId, 13 Dec: e.g. marketing's work for one YouTube channel)
 // counts for that business. Other costs of company-wide agents (marketing, ceo, scout …) go to the row "algemeen".
 // The Brain never stops anything on this: the weekly task only puts a line in the morning digest; Jarne decides.
-import { BUSINESSES, type BusinessDefinition } from "../businesses.js";
+import { BUSINESSES, statusLine, type BusinessDefinition } from "../businesses.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { formatEur, startOfDay, toEurCents } from "./money.js";
 import { toDigest } from "./notify.js";
 
 export type CostGroup = "claude" | "grok" | "imagine" | "other";
-export type Verdict = "verdient" | "investering" | "stopkandidaat" | "verlies" | "stil" | "algemeen";
+/** gestopt / geparkeerd: Jarne stopped or parked it (businesses.ts status, 15 Dec); its numbers stay, it is never a stop candidate. */
+export type Verdict = "verdient" | "investering" | "stopkandidaat" | "verlies" | "stil" | "algemeen" | "gestopt" | "geparkeerd";
 
 /** The row for costs of company-wide agents. */
 export const GENERAL_ID = "algemeen";
@@ -87,7 +88,7 @@ export interface EconomicsInput {
   /** Weeks to show, ending with the current week. */
   weeks: number;
   timezone: string;
-  businesses: Pick<BusinessDefinition, "id" | "name" | "liveSince" | "launching" | "parked">[];
+  businesses: Pick<BusinessDefinition, "id" | "name" | "liveSince" | "launching" | "status" | "statusSince" | "statusReason">[];
   /** agentId → businessId (null = company-wide). Agents missing here count as company-wide. */
   agentBusiness: Record<string, string | null>;
   /** First recorded cost or sale per business, ever (how long it has been running when it has no liveSince). */
@@ -191,6 +192,8 @@ export function buildEconomics(input: EconomicsInput): Economics {
 }
 
 function judge(def: EconomicsInput["businesses"][number], last4: BusinessEconomics["last4"], firstSeen: Date | undefined, now: Date): { verdict: Verdict; reason: string } {
+  // Stopped or parked by Jarne: already decided, so no verdict that asks him to decide again (no stop-candidate line).
+  if (def.status === "stopped" || def.status === "parked") return { verdict: def.status === "stopped" ? "gestopt" : "geparkeerd", reason: statusLine(def) };
   const money = `${formatEur(last4.costs)} kosten, ${formatEur(last4.revenue)} opbrengst in ${VERDICT_WEEKS} weken`;
   if (last4.net > 0) return { verdict: "verdient", reason: `${formatEur(last4.net)} netto in ${VERDICT_WEEKS} weken (${money}).` };
   if (last4.costs === 0 && last4.revenue === 0) return { verdict: "stil", reason: `Geen kosten en geen opbrengst in ${VERDICT_WEEKS} weken.` };

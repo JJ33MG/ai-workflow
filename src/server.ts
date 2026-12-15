@@ -50,7 +50,7 @@ import { AUTONOMY_ROWS, autonomy, setAutonomy } from "./lib/autonomy.js";
 import { autopostLog, videoStatuses } from "./lib/autopost.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
-import { businessById } from "./businesses.js";
+import { businessById, isActiveBusiness } from "./businesses.js";
 import { loadEtsySetup } from "./lib/etsySetup.js";
 import { agentLogger } from "./lib/logger.js";
 import { loadPrintfulSetup } from "./lib/printfulSetup.js";
@@ -1132,12 +1132,14 @@ async function main() {
   await syncAgents();
   const requeued = await requeueInterrupted();
   if (requeued) console.log(`Requeued ${requeued} task(s) cut off by the last restart`);
-  // Printful product and print size: loaded if found before, otherwise looked up in the background.
-  if (!(await loadPrintfulSetup()) && hasPrintfulToken()) await enqueueOnce("etsy-pod", "printful_setup");
-  if (!(await loadEtsySetup()) && (await etsy.isEtsyConnected())) await enqueueOnce("etsy-pod", "etsy_setup");
+  // Printful product and print size: loaded if found before (also needed to handle an Etsy order), otherwise looked up
+  // in the background; not while Jarne has the Etsy shop stopped (15 Dec, businesses.ts).
+  const shopOn = isActiveBusiness("etsy-pod");
+  if (!(await loadPrintfulSetup()) && hasPrintfulToken() && shopOn) await enqueueOnce("etsy-pod", "printful_setup");
+  if (!(await loadEtsySetup()) && (await etsy.isEtsyConnected()) && shopOn) await enqueueOnce("etsy-pod", "etsy_setup");
   // Product range (mugs, shirts, totes …): loaded if found before, otherwise looked up once both shops are known.
-  if (!(await loadCatalog()) && hasPrintfulToken() && (await etsy.isEtsyConnected())) await enqueueOnce("etsy-pod", "catalog_setup");
-  if (!(await loadPrintifyCatalog()).length && isPrintifyConfigured()) await enqueueOnce("etsy-pod", "printify_setup");
+  if (!(await loadCatalog()) && hasPrintfulToken() && (await etsy.isEtsyConnected()) && shopOn) await enqueueOnce("etsy-pod", "catalog_setup");
+  if (!(await loadPrintifyCatalog()).length && isPrintifyConfigured() && shopOn) await enqueueOnce("etsy-pod", "printify_setup");
   const stopScheduler = startScheduler();
   const stopFeed = startCopyFeed();
   const stopPolling = startCommandPolling(handleCommand, async (caption, files) => (await sendChat("ceo", caption, { attachments: files })).reply.content);

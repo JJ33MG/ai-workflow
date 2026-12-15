@@ -1,6 +1,7 @@
 // RoamGem's road to launch: every step for the soft and the hard launch, who does it (Jarne or
 // Claude), and ideas for later. Steps that RoamGem can report on tick themselves off from its
 // daily numbers; the rest Jarne ticks on the dashboard (kept in the setting below).
+import { businessById, isActiveBusiness, statusLine } from "./businesses.js";
 import type { RoutifyStats } from "./integrations/routify.js";
 
 /** waiting: Jarne applied and waits for a partner or service to approve. */
@@ -183,13 +184,19 @@ export function businessOf(id: string): TodoBusiness {
   return "roamgem";
 }
 
+/** The to-do groups that are a business in src/businesses.ts (stopped or parked ones drop out of Jarne's list, 15 Dec). */
+const TODO_BUSINESS_ID: Partial<Record<TodoBusiness, string>> = { etsy: "etsy-pod", ebay: "ebay" };
+
 export function launchView(stats: (RoutifyStats & RoamGemSetup) | RoamGemSetup | null, ticks: Record<string, LaunchStatus>) {
   const items = LAUNCH.map(({ doneWhen, ...item }) => {
     const auto = Boolean(doneWhen && stats && doneWhen(stats));
-    return { ...item, business: businessOf(item.id), auto, status: auto ? ("done" as const) : (ticks[item.id] ?? item.status) };
+    const business = businessOf(item.id);
+    const biz = businessById(TODO_BUSINESS_ID[business]);
+    const stopped = biz && !isActiveBusiness(biz.id) ? statusLine(biz) : null;
+    return { ...item, business, stopped, auto, status: auto ? ("done" as const) : (ticks[item.id] ?? item.status) };
   });
   const progress = (stage: LaunchStage) => {
-    const list = items.filter((i) => i.stage === stage);
+    const list = items.filter((i) => i.stage === stage && !i.stopped);
     return {
       done: list.filter((i) => i.status === "done").length,
       total: list.length,

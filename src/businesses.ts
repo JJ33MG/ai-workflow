@@ -31,6 +31,8 @@ export interface Product {
   salesCount: number;
 }
 
+export type BusinessStatus = "active" | "parked" | "stopped";
+
 export interface BusinessDefinition {
   id: string;
   name: string;
@@ -43,8 +45,21 @@ export interface BusinessDefinition {
   targetCents: [number, number];
   /** What its agent will do; shown for planned businesses. */
   plan: string;
-  /** Deliberately on hold: shown, but not part of the current roadmap. */
-  parked?: boolean;
+  /**
+   * Jarne decides what runs (15 Dec, pitch "Opruimen"). "stopped": no more work at all; "parked": on hold, its code kept
+   * for later. Missing = active. Agents of a business that is not active are paused at startup (lib/businessGate.ts),
+   * the scheduler, the worker and chat skip their tasks, and the dashboard shows it apart with the reason. Its history
+   * (sales, costs, products) stays. Reversible: remove the status (or set "active") and restart.
+   */
+  status?: BusinessStatus;
+  /** With a status: the day it took effect (YYYY-MM-DD) and why, one Dutch line ("Jarne 15 dec: …"). */
+  statusSince?: string;
+  statusReason?: string;
+  /**
+   * Tasks ("agentId:type") that keep running while the business is stopped, e.g. handling an order that still comes in
+   * through listings that stay online. Everything else of its agents is skipped.
+   */
+  keepRunning?: string[];
   /** Still launching (why, in Dutch): costs without revenue count as an investment, not as a stop candidate. */
   launching?: string;
   /** Online without an agent of its own (e.g. a YouTube channel Jarne posts to): the day it went live. */
@@ -72,6 +87,12 @@ export const BUSINESSES: BusinessDefinition[] = [
     channels: ["Etsy", "Printful"],
     targetCents: [1_000_00, 2_000_00],
     plan: "Niches zoeken, ontwerpen en listings maken, publiceren via Etsy, laten drukken door Printful.",
+    status: "stopped",
+    statusSince: "2026-12-15",
+    statusReason: "Jarne 15 dec: Etsy gestopt; geen nieuwe listings, SEO, posts of pins meer. De listings blijven staan; een bestelling wordt nog afgehandeld.",
+    // Listings stay online on Etsy (nothing deleted), so a buyer can still order: the order is still picked up, sent to
+    // Printful and its tracking passed on. Nothing else of the shop runs.
+    keepRunning: ["etsy-pod:sync_sales", "etsy-pod:fulfil_receipt", "etsy-pod:sync_shipments"],
     productCounts: async () => countBy(await db.listing.findMany({ select: { status: true } })),
     products: async () => {
       const listings = await db.listing.findMany({ orderBy: { createdAt: "desc" }, take: 120 });
@@ -130,6 +151,9 @@ export const BUSINESSES: BusinessDefinition[] = [
     plan:
       "Thema's kiezen, kleurplaten tekenen, het printklare binnenwerk en de omslag maken, plus titel, beschrijving en zoekwoorden. " +
       "Jarne uploadt elk boek in KDP (geen koppeling mogelijk; KDP staat een paar nieuwe boeken per dag toe).",
+    status: "parked",
+    statusSince: "2026-12-15",
+    statusReason: "Jarne 15 dec: geparkeerd; de tekenstraat (kleurplaten, binnenwerk, omslag) blijft voor een nieuw product.",
     productCounts: async () => countBy(await db.coloringBook.findMany({ select: { status: true } })),
     products: async () => {
       const books = await db.coloringBook.findMany({ orderBy: { createdAt: "desc" }, take: 40 });
@@ -168,6 +192,23 @@ export const BUSINESSES: BusinessDefinition[] = [
     channels: ["Shopify (or alternative)", "Ads"],
     targetCents: [5_000_00, 6_000_00],
     plan: "Producten kiezen, de winkel bouwen en bijhouden, teksten en advertenties schrijven, marges bewaken.",
+    status: "stopped",
+    statusSince: "2026-12-15",
+    statusReason: "Jarne 15 dec: geschrapt; nooit gestart.",
+  },
+  {
+    // Jarne, 12 Dec: eBay dropped (its agent is retired, agents/retired.ts); kept here only so it shows as stopped.
+    id: "ebay",
+    name: "eBay",
+    kind: "Marktplaats",
+    description: "Dezelfde producten als de Etsy-winkel, ook op eBay; Printful drukte en verstuurde.",
+    phase: 1,
+    channels: ["eBay"],
+    targetCents: [0, 0],
+    plan: "Gestopt.",
+    status: "stopped",
+    statusSince: "2026-12-12",
+    statusReason: "Jarne 12 dec: eBay gestopt.",
   },
   {
     // Jarne, 1 Dec: two YouTube channels, made by Claude in the night sessions; Jarne approves and uploads.
@@ -240,3 +281,19 @@ export const BUSINESSES: BusinessDefinition[] = [
 ];
 
 export const businessById = (id: string | null | undefined) => BUSINESSES.find((b) => b.id === id);
+
+/** "active" unless the business says otherwise; unknown ids (and company-wide work, null) count as active. */
+export const statusOf = (id: string | null | undefined): BusinessStatus => businessById(id)?.status ?? "active";
+
+/** True unless Jarne stopped or parked the business. */
+export const isActiveBusiness = (id: string | null | undefined) => statusOf(id) === "active";
+
+/** Dutch, for the dashboard and logs: "Gestopt sinds 15 dec: Jarne 15 dec: …". Empty for an active business. */
+export function statusLine(b: Pick<BusinessDefinition, "status" | "statusSince" | "statusReason">): string {
+  if (!b.status || b.status === "active") return "";
+  const word = b.status === "stopped" ? "Gestopt" : "Geparkeerd";
+  const months = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(b.statusSince ?? "");
+  const since = m ? ` sinds ${Number(m[2])} ${months[Number(m[1]) - 1]}` : "";
+  return `${word}${since}${b.statusReason ? `: ${b.statusReason}` : ""}`;
+}

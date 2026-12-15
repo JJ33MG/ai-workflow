@@ -11,6 +11,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { announce, decide } from "./approvals.js";
+import { isActiveBusiness } from "../businesses.js";
 import { autonomy, isAuto, normBusiness, type Autonomy } from "./autonomy.js";
 import { toDigest } from "./notify.js";
 import { checkVideo, type CheckResult, type Target } from "./videoCheck.js";
@@ -100,6 +101,8 @@ function requestTarget(a: Approval, lib: KeptVideo[]) {
 async function handleRequest(a: Approval, lib: KeptVideo[], auto: Autonomy, pauses: Record<string, string>, deps: AutopostDeps): Promise<AutopostEvent | "skip" | null> {
   const t = requestTarget(a, lib);
   if (!t.videoUrl) return null;
+  // A business Jarne stopped or parked (15 Dec): its open requests are left as they are, not posted and not re-announced.
+  if (!isActiveBusiness(normBusiness(t.business))) return null;
   const active = t.platforms.filter((p) => !pauses[`${normBusiness(t.business)}:${p}`] && !pauses[`${t.business}:${p}`]);
   const p = (a.payload ?? {}) as Record<string, unknown>;
   if (!active.length || !(await Promise.all(active.map((x) => isAuto(t.business, x, auto)))).every(Boolean)) {

@@ -1,4 +1,5 @@
 import { db } from "../db.js";
+import { pauseInactiveAgents } from "../lib/businessGate.js";
 import { ceoAgent } from "./ceo.js";
 import { copyTradeAgent } from "./copytrade.js";
 import { debugAgent } from "./debug.js";
@@ -17,7 +18,10 @@ export const agents = new Map<string, AgentDefinition>(
   [ceoAgent, etsyPodAgent, etsyDigitalAgent, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, investAgent, clippingAgent, debugAgent].map((a) => [a.id, a]),
 );
 
-/** Make sure every registered agent has a row (logs and costs reference it). */
+/**
+ * Make sure every registered agent has a row (logs and costs reference it), and that the agents of a business Jarne
+ * stopped or parked stay paused (15 Dec; runs at every start, so a restart cannot bring them back).
+ */
 export async function syncAgents(): Promise<void> {
   for (const a of agents.values()) {
     await db.agent.upsert({
@@ -26,4 +30,6 @@ export async function syncAgents(): Promise<void> {
       update: { name: a.name, phase: a.phase },
     });
   }
+  const r = await pauseInactiveAgents(agents);
+  if (r.paused.length || r.dismissed) console.log(`Stopped/parked businesses: paused ${r.paused.join(", ") || "none"}, ${r.dismissed} open task(s) dismissed`);
 }

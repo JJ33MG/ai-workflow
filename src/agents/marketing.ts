@@ -2,7 +2,7 @@
 // and sales, measured against the untouched part of the business. What works in one business is
 // offered to the others. Anything that costs money becomes a to-do for Jarne, never an action.
 import { z } from "zod";
-import { businessById } from "../businesses.js";
+import { businessById, isActiveBusiness, statusLine } from "../businesses.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import * as etsy from "../integrations/etsy.js";
@@ -204,6 +204,9 @@ async function runPlay(payload: Record<string, unknown>, { log, taskId }: TaskCo
     return { skipped: note };
   };
 
+  // Jarne stopped or parked this business (15 Dec): its plays (Etsy SEO tests, niche focus, campaigns) no longer run.
+  if (!isActiveBusiness(play.businessId)) return skip(statusLine(businessById(play.businessId)!));
+
   if (play.tactic === "campaign") {
     if (!input.campaign) return skip("geen campagne opgegeven");
     const c = await addCampaign({ businessId: play.businessId, ...input.campaign });
@@ -391,9 +394,12 @@ async function seoRewriteAll(_payload: Record<string, unknown>, { log, taskId }:
 }
 
 async function measurePlays(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
-  const due = await db.marketingPlay.findMany({
-    where: { tactic: "etsy_seo_refresh", status: "running", startedAt: { lt: new Date(Date.now() - MEASURE_AFTER_DAYS * DAY) } },
-  });
+  // Plays of a business Jarne stopped (15 Dec: the Etsy shop) are left as they are: no measuring, no titles put back.
+  const due = (
+    await db.marketingPlay.findMany({
+      where: { tactic: "etsy_seo_refresh", status: "running", startedAt: { lt: new Date(Date.now() - MEASURE_AFTER_DAYS * DAY) } },
+    })
+  ).filter((p) => isActiveBusiness(p.businessId));
   for (const play of due) {
     const base = play.baseline as unknown as {
       target: ViewSnapshot[];

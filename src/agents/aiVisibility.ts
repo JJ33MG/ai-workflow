@@ -4,7 +4,7 @@
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { askChatGpt, askPerplexity, openAiCostCents } from "../integrations/aiAnswers.js";
-import { QUESTIONS, type Provider, type Run, domainOf, dueProviders, mentionOf, summarize } from "../lib/aiVisibility.js";
+import { activeQuestions, type Provider, type Run, domainOf, dueProviders, mentionOf, summarize } from "../lib/aiVisibility.js";
 import { recordCost } from "../lib/budget.js";
 import { askResearch } from "../lib/claude.js";
 import { toEurCents } from "../lib/money.js";
@@ -56,7 +56,7 @@ export async function runCheck({ log, taskId }: TaskContext, deps: Deps = {}) {
   const skipped = due.filter((p) => !keys[p]);
   const runs: Run[] = [];
   let stoppedAtCap = false;
-  outer: for (const { business, question } of QUESTIONS) {
+  outer: for (const { business, question } of activeQuestions()) {
     for (const provider of providers) {
       if ((await spent()) >= capCents) { stoppedAtCap = true; break outer; }
       const at = now.toISOString();

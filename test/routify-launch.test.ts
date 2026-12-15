@@ -27,7 +27,9 @@ describe("Routify launch list", () => {
     expect(v.items.find((i) => i.id === "j-domain")!.status).toBe("done");
     const soft = v.progress.soft;
     expect(soft.done).toBeGreaterThan(0);
-    expect(soft.total).toBe(LAUNCH.filter((i) => i.stage === "soft").length);
+    // Steps of a business Jarne stopped (15 Dec: Etsy, eBay) no longer count.
+    expect(soft.total).toBe(v.items.filter((i) => i.stage === "soft" && !i.stopped).length);
+    expect(v.items.filter((i) => i.stage === "soft" && i.stopped).map((i) => i.business).every((b) => b === "etsy" || b === "ebay")).toBe(true);
   });
 });
 

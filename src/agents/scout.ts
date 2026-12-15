@@ -46,8 +46,8 @@ async function brainSnapshot(): Promise<string> {
     planWithStatus(),
     db.idea.findMany({ orderBy: { createdAt: "desc" }, take: 30, select: { title: true } }),
   ]);
-  const businesses = BUSINESSES.map((b) => `- ${b.name} (${b.kind}${b.parked ? ", parked" : ""}): ${b.description}`).join("\n");
-  const open = plan.filter((p) => p.status !== "done").map((p) => `- [${p.owner}] ${p.phase}: ${p.title}`).join("\n");
+  const businesses = BUSINESSES.map((b) => `- ${b.name} (${b.kind}${b.status === "stopped" ? ", stopped" : b.status === "parked" ? ", parked" : ""}): ${b.description}`).join("\n");
+  const open = plan.filter((p) => p.status !== "done" && p.status !== "parked").map((p) => `- [${p.owner}] ${p.phase}: ${p.title}`).join("\n");
   return [
     `Businesses:\n${businesses}`,
     `Today's numbers and agents:\n${formatBriefing(briefing)}`,

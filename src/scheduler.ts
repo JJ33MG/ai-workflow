@@ -2,6 +2,8 @@ import cron, { type ScheduledTask } from "node-cron";
 import { agents } from "./agents/index.js";
 import { config } from "./config.js";
 import { db } from "./db.js";
+import { blockedReason } from "./lib/businessGate.js";
+import { businessById } from "./businesses.js";
 import { enqueueOnce, runPendingTasks } from "./lib/tasks.js";
 
 export interface ScheduleEntry {
@@ -22,6 +24,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },
   // create_listings (10:00) and create_digital (11:00) paused since 29 Nov (review): 130 listings, 0 visits from Etsy search,
   // 0 sales. More listings is not the problem; they come back once the shop sells. Start one by hand in chat if needed.
+  // Jarne, 15 Dec: Etsy stopped (businesses.ts); of these only sync_sales and sync_shipments still run, for an order
+  // that comes in through the listings that stay online (activeSchedule, keepRunning).
   { cron: "30 12 * * *", agentId: "etsy-pod", type: "maintenance", label: "Dagelijks om 12:30", staleAfterMin: 26 * 60 },
   { cron: "15 * * * *", agentId: "etsy-pod", type: "sync_sales", label: "Elk uur om :15", staleAfterMin: 130 },
   { cron: "30 * * * *", agentId: "etsy-pod", type: "sync_shipments", label: "Elk uur om :30", staleAfterMin: 130 },
@@ -97,6 +101,20 @@ export const SCHEDULE: ScheduleEntry[] = [
   // pinterest_pins stays off until it also asks per pin (and Pinterest is approved again).
 ];
 
+/** The jobs that may run: those of stopped or parked businesses are left out (Jarne, 15 Dec; lib/businessGate.ts). */
+export function activeSchedule(): ScheduleEntry[] {
+  return SCHEDULE.filter((s) => !blockedReason(agents.get(s.agentId), s.agentId, s.type));
+}
+
+/**
+ * A job that keeps running for a stopped business (its keepRunning list, e.g. an Etsy order still coming in) runs
+ * although its agent is paused; every other job only while its agent is enabled.
+ */
+function keptWhileStopped(s: ScheduleEntry): boolean {
+  const b = businessById(agents.get(s.agentId)?.businessId);
+  return Boolean(b?.status && b.status !== "active" && b.keepRunning?.includes(`${s.agentId}:${s.type}`));
+}
+
 /** Live state of this process, read by the dashboard. */
 export const schedulerState = {
   startedAt: null as Date | null,
@@ -110,13 +128,13 @@ export function nextRunOf(agentId: string, type: string): Date | null {
 
 export function startScheduler(): () => void {
   schedulerState.startedAt = new Date();
-  for (const s of SCHEDULE) {
+  for (const s of activeSchedule()) {
     const job = cron.schedule(
       s.cron,
       async () => {
         const agent = await db.agent.findUnique({ where: { id: s.agentId } });
         // The agent's own retry limit (e.g. 1 for work that costs money each try), as chat already does.
-        if (agent?.enabled) await enqueueOnce(s.agentId, s.type, {}, { maxAttempts: agents.get(s.agentId)?.maxAttempts?.[s.type] });
+        if (agent?.enabled || (agent && keptWhileStopped(s))) await enqueueOnce(s.agentId, s.type, {}, { maxAttempts: agents.get(s.agentId)?.maxAttempts?.[s.type] });
       },
       { timezone: config.timezone, name: `${s.agentId}:${s.type}` },
     );

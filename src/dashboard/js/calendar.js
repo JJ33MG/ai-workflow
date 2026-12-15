@@ -17,7 +17,6 @@ const NIGHTLY = [
   ["06:47", "📅", "Kalender bijwerken met wat er die nacht gemaakt is"],
   ["07:00", "🧠", "Ochtendbriefing op Telegram"],
   ["07:10–07:55", "📈", "Copy-trade: overzicht, uitstappen en patronen (op papier)"],
-  ["07:30 · 13:00", "📦", "eBay: controle en nieuwe advertenties"],
   ["08:00", "💡", "Scout: 3 nieuwe bedrijfsideeën"],
   ["08:13", "🪙", "Crypto-update op Telegram (+ aandelen-signalen op werkdagen)"],
   ["08:45", "🎬", "Nieuwe Content Rewards-campagnes zoeken"],
@@ -25,7 +24,7 @@ const NIGHTLY = [
   ["12:15 · 19:45", "📣", "RoamGem-reels online (na jouw goedkeuring op Telegram)"],
   ["18:31", "🎬", "Overzicht clips om in te dienen"],
   ["20:00", "📈", "Copy-trade dagrapport"],
-  ["Doorlopend", "🔁", "Elke 5 min wallets, elk half uur gezondheidscheck, elk uur Etsy/eBay-verkopen, om de 6 uur YouTube- en socialcijfers"],
+  ["Doorlopend", "🔁", "Elke 5 min wallets, elk half uur gezondheidscheck, elk uur nog Etsy-bestellingen (winkel gestopt 15 dec), om de 6 uur YouTube- en socialcijfers"],
   ["Wekelijks", "🗓️", "Ma: AI-zichtbaarheid, marketingreview, virale research · zo: aandelenradar en crypto-backtest · 3 nieuwe spellen per week"],
 ];
 const DOW = ["ma", "di", "wo", "do", "vr", "za", "zo"];

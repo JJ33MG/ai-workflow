@@ -40,7 +40,7 @@ describe.skipIf(!url)("economics (lib/economics.ts) with database", async () => 
     expect(by.clipping.verdict).toBe("stopkandidaat");
     expect(by.clipping.last4.costs).toBe(320);
     expect(by.clipping.totals.costs).toBe(400);
-    expect(by["etsy-pod"].verdict).toBe("verdient");
+    expect(by["etsy-pod"].verdict).toBe("gestopt"); // stopped by Jarne (15 Dec): no verdict to decide on, numbers stay
     const w50 = by["etsy-pod"].weeks.find((w) => w.week === "2026-W50")!;
     expect(w50).toMatchObject({ revenue: 2500, net: 2482, costs: { other: 18, total: 18 } });
     expect(by.algemeen.verdict).toBe("algemeen");

@@ -1,6 +1,6 @@
 // Marketing building blocks: the tactics the marketing agent can use per business, the numbers
 // it looks at, and how a play is measured. The agent itself is in src/agents/marketing.ts.
-import { BUSINESSES, businessById, type BusinessDefinition } from "../businesses.js";
+import { BUSINESSES, businessById, isActiveBusiness, type BusinessDefinition } from "../businesses.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { startOfDay, toEurCents } from "./money.js";
@@ -55,9 +55,9 @@ export const TACTICS: Tactic[] = [
 export const tacticsFor = (businessId: string) =>
   TACTICS.filter((t) => t.businesses === "any" || t.businesses.includes(businessId));
 
-/** Businesses the marketing agent works for: started (an agent works for it) and not parked. */
+/** Businesses the marketing agent works for: started (an agent works for it) and not stopped or parked (Jarne, 15 Dec). */
 export function marketedBusinesses(agentBusinessIds: (string | null)[]): BusinessDefinition[] {
-  return BUSINESSES.filter((b) => !b.parked && agentBusinessIds.includes(b.id));
+  return BUSINESSES.filter((b) => isActiveBusiness(b.id) && agentBusinessIds.includes(b.id));
 }
 
 // ---------- strategy ----------
