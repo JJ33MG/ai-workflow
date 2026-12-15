@@ -24,10 +24,20 @@ export const ADDRESS_PLACEHOLDER = "[BUSINESS POSTAL ADDRESS - Jarne fills this 
 export const AGENT_ID = "crash-explainer";
 export const BUSINESS_ID = "crash-explainer";
 /** The version of /crash-explainer/terms, /confidentiality and /privacy; stored on each order with the time accepted. */
-export const TERMS_VERSION = "2026-12-15";
+export const TERMS_VERSION = "2026-12-16";   // 16 Dec: pay when you order (Jarne), free preview for a first order
 export const SITE_ADDRESS_PLACEHOLDER = "[BUSINESS ADDRESS - to be filled in]";
 
-export interface Demo { title: string; url: string }
+/** A demo film: its title, the mp4 on the video server and its poster (a file in site-v2/media, e.g. demo-left-turn.webp). */
+export interface Demo { title: string; url: string; poster?: string }
+/** The poster used when a demo has none of its own (Jarne, 16 Dec: never a black box before play). */
+export const DEFAULT_POSTER = "demo-poster.webp";
+const POSTER_FILE = /^demo-[a-z0-9-]{1,60}\.webp$/;
+/** The posters of the four demo films, found by title when a demo's setting has none (settings saved before posters). */
+const KNOWN_POSTERS: [RegExp, string][] = [
+  [/left.turn/i, "demo-left-turn.webp"], [/rear.end/i, "demo-rear-end.webp"],
+  [/sideswipe|lane.change/i, "demo-sideswipe.webp"], [/stop.sign/i, "demo-stop-sign.webp"],
+];
+export const posterOf = (d: Demo) => d.poster ?? KNOWN_POSTERS.find(([re]) => re.test(d.title))?.[1] ?? DEFAULT_POSTER;
 export type PackageId = "single" | "pack3" | "pack5";
 export interface CrashPackage { id: PackageId; name: string; cases: number; priceUsdCents: number }
 export const PACKAGE_IDS: PackageId[] = ["single", "pack3", "pack5"];
@@ -39,7 +49,7 @@ export const DEFAULT_PACKAGES: CrashPackage[] = [
 ];
 /** Cases of a pack can be sent within this many months of the order. */
 export const CREDIT_MONTHS = 6;
-/** Each case is delivered this many hours after its scope approval. */
+/** Each case's draft is delivered this many hours after payment (or after a pack's later case comes in). */
 export const DELIVERY_HOURS = 72;
 const PAY_KEY: Record<PackageId, "paymentLinkSingle" | "paymentLinkPack3" | "paymentLinkPack5"> = { single: "paymentLinkSingle", pack3: "paymentLinkPack3", pack5: "paymentLinkPack5" };
 export const paymentLinkOf = (s: CrashSettings, id: PackageId) => s[PAY_KEY[id]];
@@ -106,7 +116,10 @@ export const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", 
 export function crashSettings(raw: Record<string, unknown> | null | undefined): CrashSettings {
   const r = raw ?? {};
   const limit = Number(r.dailyLimit);
-  const demos = Array.isArray(r.demos) ? (r.demos as Record<string, unknown>[]).map((d) => ({ title: str(d?.title, 120), url: httpsUrl(d?.url) })).filter((d) => d.title && d.url).slice(0, 6) : DEFAULTS.demos;
+  const demos = Array.isArray(r.demos) ? (r.demos as Record<string, unknown>[]).map((d) => {
+    const poster = str(d?.poster, 80);
+    return { title: str(d?.title, 120), url: httpsUrl(d?.url), ...(POSTER_FILE.test(poster) ? { poster } : {}) };
+  }).filter((d) => d.title && d.url).slice(0, 6) : DEFAULTS.demos;
   const states = Array.isArray(r.states) ? (r.states as unknown[]).map((s) => String(s).toUpperCase()).filter((s) => /^[A-Z]{2}$/.test(s)).slice(0, 50) : DEFAULTS.states;
   const areas = Array.isArray(r.areas) ? (r.areas as unknown[]).map((s) => String(s).toUpperCase()).filter((s) => /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(s) && !s.startsWith("US")).slice(0, 30) : DEFAULTS.areas;
   return {
@@ -535,6 +548,8 @@ export interface OrderInput {
   /** The first case again, as the order had it before packages (kept for older readers). */
   caseSummary: string; filesLink: string;
   confirmAuthorised: true; confirmMinimised: true; confirmTerms: true; termsVersion: string;
+  /** "Send me a free preview first (first order only)": checked against earlier orders in createOrder. */
+  wantPreview: boolean;
 }
 const ticked = (v: unknown) => v === true || v === "on" || v === "true";
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null ? [] : [v]);
@@ -593,7 +608,7 @@ export function validateOrder(b: Record<string, unknown>, s: CrashSettings = cra
   if (missing) return { ok: false, error: missing };
   return { ok: true, order: {
     firmName, email, country, package: pkg.id, credits: pkg.cases, cases: c.cases, caseSummary: c.cases[0].summary, filesLink: c.cases[0].filesLink,
-    confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: TERMS_VERSION,
+    confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: TERMS_VERSION, wantPreview: ticked(b.wantPreview),
   } };
 }
 
@@ -615,8 +630,43 @@ async function formNotify(notify: (text: string) => Promise<void>, text: string)
   }
 }
 
+/** Free mail providers: there the whole address is the firm, elsewhere the domain is (first-order check for a preview). */
+const FREE_MAIL = new Set(["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "aol.com", "icloud.com", "me.com", "mac.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "zoho.com"]);
+export function firmKey(email: string): { domain: string } | { email: string } {
+  const e = email.trim().toLowerCase(), domain = e.split("@")[1] ?? "";
+  return FREE_MAIL.has(domain) ? { email: e } : { domain };
+}
+/** Has this firm (same domain, or the same address at a free mail provider) ordered before? */
+export async function isRepeatFirm(email: string): Promise<boolean> {
+  const k = firmKey(email);
+  const where = "domain" in k ? { email: { endsWith: `@${k.domain}` } } : { email: k.email };
+  return (await db.crashOrder.count({ where })) > 0;
+}
+
+/** The package's Stripe payment link for this order: client_reference_id ties the payment to the order, and the
+ *  firm's address is filled in (Stripe payment links take both as URL parameters). Null without a link. */
+export function payUrl(link: string, orderId: string, email: string): string | null {
+  if (!link) return null;
+  try {
+    const u = new URL(link);
+    if (u.protocol !== "https:") return null;
+    u.searchParams.set("client_reference_id", orderId);
+    if (email) u.searchParams.set("prefilled_email", email);
+    return u.toString();
+  } catch { return null; }
+}
+
+/** The origins of the packages' payment links (for the page's form-action: the form redirects there). */
+export function payOrigins(s: CrashSettings): string[] {
+  const out = new Set<string>();
+  for (const id of PACKAGE_IDS) { const l = paymentLinkOf(s, id); if (l) try { out.add(new URL(l).origin); } catch { /* skip */ } }
+  return [...out];
+}
+
+export const PREVIEW_REPEAT_ERROR = "The free preview is for a firm's first order, and your firm has ordered before. Please untick \"Send me a free preview first\" to continue to payment.";
+
 type OrderResult =
-  | { ok: true; id: string; package: PackageId; credits: number; casesSent: number; addUrl: string | null }
+  | { ok: true; id: string; package: PackageId; credits: number; casesSent: number; addUrl: string | null; payUrl: string | null; preview: boolean }
   | { ok: false; error: string; notServed?: { code: string; name: string }; waitlisted?: boolean; removeToken?: string };
 
 /** Stores an order with its cases and tells Jarne once (an order is time-critical: 72 hours). At most 10 messages a day from the form. */
@@ -631,17 +681,24 @@ export async function createOrder(b: Record<string, unknown>, notify: (text: str
   const since = new Date(now.getTime() - 24 * 3600_000);
   if ((await db.crashOrder.count({ where: { createdAt: { gte: since } } })) >= 50) return { ok: false, error: "We cannot take more orders today. Please e-mail us instead." };
   const o = v.order;
+  // The free preview only for a firm's first order (Jarne, 16 Dec), on the server.
+  if (o.wantPreview && (await isRepeatFirm(o.email))) return { ok: false, error: PREVIEW_REPEAT_ERROR };
   const { randomBytes } = await import("node:crypto");
   const addToken = o.credits > 1 ? randomBytes(24).toString("base64url") : null;
   const created = await db.crashOrder.create({ data: {
     firmName: o.firmName, email: o.email, caseSummary: o.caseSummary, filesLink: o.filesLink, note: `Country: ${o.country}`, country: o.country,
     package: o.package, credits: o.credits, addToken, creditsExpireAt: addMonths(now, CREDIT_MONTHS),
     confirmAuthorised: true, confirmMinimised: true, confirmTerms: true, termsVersion: o.termsVersion, termsAcceptedAt: now,
+    previewRequested: o.wantPreview,
     cases: { create: o.cases.map((c, i) => ({ n: i + 1, summary: c.summary, filesLink: c.filesLink })) },
   } });
   const pkg = packageById(s, o.package)!;
-  await formNotify(notify, `🚗 Crash Explainer: nieuwe bestelling van ${o.firmName} (${o.email}), ${pkg.name}, ${o.cases.length} van ${o.credits} zaak/zaken nu. 72 uur per zaak na akkoord over de scope; zie het dashboard.`);
-  return { ok: true, id: created.id, package: o.package, credits: o.credits, casesSent: o.cases.length, addUrl: addToken ? addCaseUrl(addToken) : null };
+  const pay = o.wantPreview ? null : payUrl(paymentLinkOf(s, o.package), created.id, o.email);
+  const next = o.wantPreview ? "Vraagt een gratis preview (eerste bestelling): stuur binnen 24 uur een still met de betaallink."
+    : pay ? "Doorgestuurd naar de Stripe-betaallink; zet de bestelling op Betaald zodra de betaling in Stripe staat."
+    : `Nog geen betaallink voor ${pkg.name}: stuur er zelf een binnen 1 werkdag.`;
+  await formNotify(notify, `🚗 Crash Explainer: nieuwe bestelling van ${o.firmName} (${o.email}), ${pkg.name}, ${o.cases.length} van ${o.credits} zaak/zaken nu. ${next} 72 uur na betaling; zie het dashboard.`);
+  return { ok: true, id: created.id, package: o.package, credits: o.credits, casesSent: o.cases.length, addUrl: addToken ? addCaseUrl(addToken) : null, payUrl: pay, preview: o.wantPreview };
 }
 
 /** The order behind an "add a case" link, with its credits; null for an unknown token. */
@@ -678,7 +735,7 @@ export async function addCases(token: string, b: Record<string, unknown>, notify
     return c.cases.length;
   });
   if (added < 0) return { ok: false, error: "All cases of this pack have been sent." };
-  await formNotify(notify, `🚗 Crash Explainer: ${order.firmName} stuurde ${added} nieuwe zaak/zaken uit hun pakket. 72 uur na akkoord over de scope; zie het dashboard.`);
+  await formNotify(notify, `🚗 Crash Explainer: ${order.firmName} stuurde ${added} nieuwe zaak/zaken uit hun (betaalde) pakket. Klik Aanvaard: 72 uur vanaf dan; zie het dashboard.`);
   return { ok: true, added, left: cr.left - added };
 }
 
@@ -717,8 +774,13 @@ export async function setOrderStatus(id: string, status: string, now = new Date(
   return true;
 }
 
+/** Marks an order paid or not (the dashboard's "Betaald", by hand until a Stripe webhook exists). */
+export async function setOrderPaid(id: string, paid: boolean, now = new Date()): Promise<boolean> {
+  return (await db.crashOrder.updateMany({ where: { id }, data: { paidAt: paid ? now : null } })).count > 0;
+}
+
 export const CASE_STATUSES = ["new", "accepted", "delivered", "cancelled"] as const;
-/** One case: accepted = scope approved (its 72 hours start), delivered/cancelled close it (files purged 30 days on). */
+/** One case: accepted = paid and work started (its 72 hours start), delivered/cancelled close it (files purged 30 days on). */
 export async function setCaseStatus(id: string, status: string, now = new Date()): Promise<boolean> {
   if (!(CASE_STATUSES as readonly string[]).includes(status)) return false;
   const c = await db.crashCase.findUnique({ where: { id } });
@@ -750,19 +812,18 @@ export function countryOptions(): string {
 }
 
 /** Fills the offer page. `assets` is the versioned base of the site v2 files (lib/crashSite.ts), for {{ASSETS}}. */
-/** The three pricing cards (Jarne, 15 Dec), from the settings. "Order now" goes to the package's payment link when
- *  set, otherwise to the form with that package chosen (?package= works without the page's script). */
+/** The three pricing cards (Jarne, 15 Dec), from the settings. "Order now" always goes to the form with that package
+ *  chosen (?package= works without the page's script); the form then leads to payment (Jarne, 16 Dec: pay first). */
 export function packageCards(s: CrashSettings): string {
   const single = s.packages[0];
   return s.packages.map((p) => {
     const per = Math.round(p.priceUsdCents / p.cases);
     const save = single.priceUsdCents * p.cases - p.priceUsdCents;
-    // Jarne/Claude, 15 Dec: the page promises "nothing is charged before you approve the scope", so every card goes to
-    // the form; the package's Stripe link is sent to the firm after the scope approval (dashboard order).
+    // The firm needs the form (case facts, files link, the three confirmations) before it pays, so every card goes there.
     const href = `?package=${p.id}#order`;
     const points = p.cases === 1
-      ? ["One animation of one crash", `Delivered within ${DELIVERY_HOURS} hours of your scope approval`, "One round of fact corrections"]
-      : [`${p.cases} animations, one per crash`, `Send the cases together or one by one within ${CREDIT_MONTHS} months`, `Each case delivered within ${DELIVERY_HOURS} hours of its scope approval`, "One round of fact corrections per case"];
+      ? ["One animation of one crash", `First draft within ${DELIVERY_HOURS} hours of payment`, "One round of fact corrections"]
+      : [`${p.cases} animations, one per crash`, `Send the cases together or one by one within ${CREDIT_MONTHS} months`, `Each draft within ${DELIVERY_HOURS} hours of payment, or of a later case reaching us`, "One round of fact corrections per case"];
     return `<article class="pack" data-package="${p.id}">
         <h3 class="pack-name">${esc(p.name)}</h3>
         <p class="pack-price">${esc(usd(p.priceUsdCents))}</p>
@@ -780,10 +841,15 @@ export function packageOptions(s: CrashSettings, chosen?: unknown): string {
   return s.packages.map((p) => `<label class="pick"><input type="radio" name="package" value="${p.id}" data-cases="${p.cases}"${p.id === pick ? " checked" : ""}> <span><strong>${esc(p.name)}</strong> ${esc(usd(p.priceUsdCents))}</span></label>`).join("");
 }
 
+/** The demo films: each with its poster (a crisp frame with a title band, made by productions/crash-explainer/posters.py)
+ *  and a play button over it, so nothing shows a black box before play (Jarne, 16 Dec). */
+export function demoFigures(s: CrashSettings, assets = ""): string {
+  if (!s.demos.length) return `<p class="muted">Demo videos are being uploaded.</p>`;
+  return s.demos.map((d) => `<figure class="demo"><div class="demo-media"><video controls preload="metadata" playsinline poster="${esc(`${assets}/media/${posterOf(d)}`)}" src="${esc(d.url)}" aria-label="${esc(d.title)}"></video><button class="demo-play" type="button" tabindex="-1" aria-hidden="true" aria-label="${esc(`Play ${d.title}`)}"></button></div><figcaption>${esc(d.title)}</figcaption></figure>`).join("\n");
+}
+
 export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string; package?: unknown } = {}): string {
-  const demos = s.demos.length
-    ? s.demos.map((d) => `<figure class="demo"><video controls preload="metadata" playsinline src="${esc(d.url)}"></video><figcaption>${esc(d.title)}</figcaption></figure>`).join("\n")
-    : `<p class="muted">Demo videos are being uploaded.</p>`;
+  const demos = demoFigures(s, o.assets ?? "");
   return template
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
@@ -791,6 +857,7 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{PACKAGE_OPTIONS}}", packageOptions(s, o.package))
     .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
     .replaceAll("{{DEMOS}}", demos)
+    .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
     .replaceAll("{{PAY}}", s.paymentLinkSingle ? esc(s.paymentLinkSingle) : "#order")
     .replaceAll("{{SERVED}}", esc(servedSentence()))
     .replaceAll("{{COUNTRY_OPTIONS}}", countryOptions())
@@ -817,7 +884,7 @@ export async function jarneTodo(): Promise<TodoItem[]> {
   const items: (TodoItem | false)[] = [
     !s.postalAddress && { id: "crash-address", title: "Postadres voor de voet van elke mail (CAN-SPAM) invullen", detail: "Dashboard, Crash Explainer, Instellingen.", ...at },
     !mailboxes && { id: "crash-mailboxes", title: "2 verzenddomeinen + 3 mailboxen kopen en instellen (zie STEPS-JARNE.md), dan hier toevoegen", ...at },
-    ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: "Deze link stuur je het kantoor na zijn akkoord over de opdracht; de kaarten op de site gaan altijd naar het formulier (STEPS-JARNE.md stap 4).", ...at }),
+    ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: `Het formulier stuurt het kantoor na het bestellen meteen naar deze link (betalen eerst). Zet bij de link "Na betaling" de doorverwijzing naar ${crashSiteUrl()}/crash-explainer/thanks (STEPS-JARNE.md stap 4).`, ...at }),
     inReview > 0 && { id: "crash-review", title: `De eerste e-mails nakijken op Telegram of bij Beslissingen (${inReview} wachten)`, ...at },
     !s.demos.length && { id: "crash-demos", title: "Demo's uploaden naar de videoserver (zie het rapport)", ...at },
     !filesKeyStatus().ok && { id: "crash-files-key", title: "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)", ...at },

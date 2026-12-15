@@ -31,9 +31,15 @@
   section { padding: 56px 0; }
   section h2 { font-size: clamp(24px, 3.4vw, 32px); margin: 0 0 8px; }
   section p.sub { color: var(--muted); margin: 0 0 28px; max-width: 720px; }
-  .demos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .demos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  @media (min-width: 720px) { .demos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .demo { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-  .demo video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #0c0f14; }
+  .demo-media { position: relative; }
+  .demo video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #0c0f14; }
+  .demo-play { position: absolute; left: 50%; top: 44%; width: 68px; height: 68px; margin: -34px 0 0 -34px; border-radius: 50%; background: rgba(255,255,255,.94); box-shadow: 0 6px 20px rgba(0,0,0,.35); border: 0; padding: 0; cursor: pointer; pointer-events: none; transition: opacity .2s; }
+  .demo.enhanced .demo-play { pointer-events: auto; }
+  .demo-play::after { content: ""; position: absolute; left: 27px; top: 21px; border-style: solid; border-width: 13px 0 13px 20px; border-color: transparent transparent transparent var(--navy); }
+  .demo.playing .demo-play { opacity: 0; pointer-events: none; }
   .demo figcaption { padding: 12px 16px; font-weight: 600; }
   .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
@@ -55,6 +61,8 @@
   .not-served { border-left: 4px solid var(--accent); background: #fff8ea; padding: 14px 16px; border-radius: 0 12px 12px 0; color: #4a3a17; display: grid; gap: 10px; }
   .not-served[hidden], [data-order-only][hidden] { display: none; }
   .order-fields { display: grid; gap: 16px; }
+  form.order > *, .order-fields > *, label > *, fieldset, .check { min-width: 0; max-width: 100%; }
+  form.order fieldset { grid-template-columns: minmax(0, 1fr); }
   select { font: inherit; padding: 12px; border: 1px solid #c8cfda; border-radius: 10px; width: 100%; background: #fff; color: var(--ink); }
   input[type=text], input[type=email], input[type=url], textarea { font: inherit; padding: 12px; border: 1px solid #c8cfda; border-radius: 10px; width: 100%; background: #fff; color: var(--ink); }
   textarea { min-height: 150px; resize: vertical; }
@@ -97,7 +105,7 @@
 <main>
 <section id="demos">
   <div class="wrap">
-    <h2>Two demo animations</h2>
+    <h2>Demo animations</h2>
     <p class="sub">Generic, invented scenarios made to show the style. They are not real cases. Every animation we deliver carries the same "Illustrative animation - not to scale" label.</p>
     <div class="demos">
       {{DEMOS}}
@@ -122,8 +130,8 @@
     <h2>How it works</h2>
     <div class="grid3">
       <div class="card"><div class="step-n">1</div><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to only what the animation needs (police report, crash diagram, photos), with medical records and client identifiers left out.</p></div>
-      <div class="card"><div class="step-n">2</div><h3>Confirm the scope</h3><p>Within one business day we reply by e-mail with the facts we will show and anything that is unclear. You confirm before we start.</p></div>
-      <div class="card"><div class="step-n">3</div><h3>Review and receive</h3><p>Within 72 hours you get a draft to check. One round of fact corrections is included; then the final MP4.</p></div>
+      <div class="card"><div class="step-n">2</div><h3>Pay, and we start</h3><p>The form takes you to a secure Stripe page to pay by card. We start right after payment; if a fact is unclear, we e-mail you before we show it. New firms can ask for a free preview still from their own case first.</p></div>
+      <div class="card"><div class="step-n">3</div><h3>Review and receive</h3><p>Within {{DELIVERY_HOURS}} hours of payment you get a draft to check. One round of fact corrections is included; then the final MP4.</p></div>
     </div>
   </div>
 </section>
@@ -133,7 +141,7 @@
     <div>
       <h2>Price</h2>
       <p class="big">{{PRICE}}</p>
-      <p class="muted">Per animation of one crash with up to three vehicles. One round of fact corrections included. Payment by card through a secure payment link after you approve the scope.</p>
+      <p class="muted">Per animation of one crash with up to three vehicles. One round of fact corrections included. You pay by card when you order, through a secure Stripe page.</p>
     </div>
     <div class="card">
       <h3>What we need from you</h3>
@@ -153,7 +161,7 @@
       </ul>
       <p style="margin-top:10px">We are not set up to receive health information and will ask you to take it back if it arrives.</p>
     </div>
-    <p><a class="btn" href="{{PAY}}">Order now</a></p>
+    <p><a class="btn" href="#order">Order now</a></p>
   </div>
 </section>
 
@@ -165,7 +173,7 @@
     </div>
     <div class="grid3" style="margin-top:18px">
       <div class="card"><h3>Confidential</h3><p>Your files stay in your own share link. If we must copy them to work on them, they are stored encrypted, seen only by the person making your animation, never sent to an AI model or used for training, and deleted 30 days after delivery, or sooner if you ask. The finished video shows no client names. We never use a client's video as a demo without written permission. See our <a href="/crash-explainer/confidentiality">Confidentiality &amp; Data Processing Terms</a>.</p></div>
-      <div class="card"><h3>Your facts, checked by you</h3><p>You approve the list of facts before we start and the draft before it is final. You remain responsible for the facts and for how you use the video.</p></div>
+      <div class="card"><h3>Your facts, checked by you</h3><p>We ask you about anything unclear before we show it, and you check the draft before it is final. You remain responsible for the facts and for how you use the video.</p></div>
       <div class="card"><h3>Plain English</h3><p>We work in English, by e-mail, for firms in {{SERVED}}.</p></div>
     </div>
   </div>
@@ -177,14 +185,15 @@
     <details><summary>Where can I use the animation?</summary><p>Firms use illustrative animations in demand packages, settlement talks and mediation, and to explain a crash to their client. Whether it can be shown at trial is for the court to decide; see the note above.</p></details>
     <details><summary>Can you work out the speeds for me?</summary><p>No. We show the speeds and positions you give us, for example from the police report, the event data recorder or your expert. If a number is missing, we ask you; we do not invent one.</p></details>
     <details><summary>What if a fact changes later?</summary><p>One round of corrections is included. Later changes are quoted before we make them.</p></details>
-    <details><summary>Do you offer a refund?</summary><p>You pay only after you approve the scope. If we cannot deliver the agreed animation, you get your money back.</p></details>
+    <details><summary>Can I see a preview from my own case first?</summary><p>Yes, for your firm's first order. Tick "Send me a free preview first" in the form: within 24 hours we e-mail you a still from your own case with the payment link, and you pay only if you want us to go ahead.</p></details>
+    <details><summary>Do you offer a refund?</summary><p>You pay when you order. If we cannot deliver the agreed animation, or you cancel before we send the first draft, you get your money back in full.</p></details>
   </div>
 </section>
 
 <section id="order">
   <div class="wrap">
     <h2>Order an animation</h2>
-    <p class="sub">Nothing is charged now. We reply by e-mail within one business day.</p>
+    <p class="sub">After this form you pay by card on a secure Stripe page, and we start. New firm? Ask for a free preview still from your own case first.</p>
     <p class="served-form"><strong>Who can order:</strong> law firms in {{SERVED}}. We can't take orders from firms in other countries yet.</p>
     <form class="order" method="post" action="/crash-explainer/order">
       <label>Country of your firm <select name="country" required>{{COUNTRY_OPTIONS}}</select></label>
@@ -206,10 +215,11 @@
         <label class="check"><input type="checkbox" name="confirmAuthorised" required> My firm is authorised to share these materials with Crash Explainer for the sole purpose of making this animation, including the client's informed consent where our rules or the law require it.</label>
         <label class="check"><input type="checkbox" name="confirmMinimised" required> We have removed medical records and personal data the animation does not need (client names, dates of birth, ID, license and policy numbers).</label>
         <label class="check"><input type="checkbox" name="confirmTerms" required> I accept the <a href="/crash-explainer/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/crash-explainer/confidentiality" target="_blank" rel="noopener">Confidentiality &amp; Data Processing Terms</a>, and I understand the result is an illustrative animation of the facts we supply, not an expert reconstruction.</label>
+        <label class="check"><input type="checkbox" name="wantPreview" data-preview> Send me a free preview first (first order only): a still from my own case within 24 hours, with the payment link. I pay only if I want you to go ahead.</label>
       </fieldset>
       </div>
-      <p class="hint" style="margin:0">How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
-      <button class="btn" type="submit">Send order request</button>
+      <p class="hint" style="margin:0" data-pay-note>Next: a secure Stripe page to pay by card. We start right after payment; the first draft follows within {{DELIVERY_HOURS}} hours. How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
+      <button class="btn" type="submit">Continue to payment</button>
     </form>
     <script src="/crash-explainer/order.js" defer></script>
   </div>

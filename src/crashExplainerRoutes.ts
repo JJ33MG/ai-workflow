@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
-import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, leaveWaitlist, loadSettings, orderByToken, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, leaveWaitlist, loadSettings, orderByToken, payOrigins, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -23,6 +23,8 @@ const PAGE = path.join(DIR, "offer.html");
 const CLASSIC = path.join(DIR, "classic.html");
 const LEGAL = ["terms", "confidentiality", "privacy"] as const;
 const CSP = "default-src 'self'; media-src https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'";
+/** The classic page's CSP: its form may also be redirected to the payment links' origins. */
+const classicCsp = (targets: string[]) => CSP.replace("form-action 'self'", ["form-action 'self'", ...targets].join(" "));
 const WHO = "Jarne (dashboard)";
 const ORDER_STATUSES = ["new", "accepted", "delivered", "cancelled"];
 
@@ -58,7 +60,7 @@ function addCasePage(token: string, found: NonNullable<Awaited<ReturnType<typeof
 <title>Add a case · Crash Explainer</title><link rel="stylesheet" href="${esc(assets)}/css/site.css"></head>
 <body><main class="sec"><div class="wrap narrow">
   <div class="sec-head"><h2>Add a case to your pack</h2>
-  <p class="sub">${esc(order.firmName)} · ${credits.used} of ${credits.total} cases sent${credits.left ? `, ${credits.left} left` : ""}${until ? ` · until ${esc(until)}` : ""}. Each case is delivered within 72 hours of your scope approval.</p></div>
+  <p class="sub">${esc(order.firmName)} · ${credits.used} of ${credits.total} cases sent${credits.left ? `, ${credits.left} left` : ""}${until ? ` · until ${esc(until)}` : ""}. Your pack is paid, so we start on a case as soon as it reaches us; you get the first draft within ${DELIVERY_HOURS} hours.</p></div>
   ${form}
 </div></main></body></html>`;
 }
@@ -66,14 +68,16 @@ function addCasePage(token: string, found: NonNullable<Awaited<ReturnType<typeof
 export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
   app.get("/crash-explainer", async (req, res) => {
     // ?package=pack3 (a pricing card's "Order now" without a payment link) chooses that package in the form.
-    const html = renderOfferPage(await readFile(PAGE, "utf8"), await loadSettings(), { assets: await assetsBase(), package: req.query.package });
-    res.set({ "content-security-policy": siteCsp(html), "cache-control": "no-cache" });
+    const s = await loadSettings();
+    const html = renderOfferPage(await readFile(PAGE, "utf8"), s, { assets: await assetsBase(), package: req.query.package });
+    res.set({ "content-security-policy": siteCsp(html, payOrigins(s)), "cache-control": "no-cache" });
     res.type("html").send(html);
   });
   app.use("/crash-explainer/assets", siteAssets());
   app.get("/crash-explainer/classic", async (_req, res) => {
-    const html = renderOfferPage(await readFile(CLASSIC, "utf8"), await loadSettings());
-    res.set({ "content-security-policy": CSP, "x-robots-tag": "noindex" });
+    const s = await loadSettings();
+    const html = renderOfferPage(await readFile(CLASSIC, "utf8"), s, { assets: await assetsBase() });
+    res.set({ "content-security-policy": classicCsp(payOrigins(s)), "x-robots-tag": "noindex" });
     res.type("html").send(html);
   });
 
@@ -101,14 +105,28 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
       return;
     }
     if (!r.ok) { res.status(400).type("html").send(notice("Please check your order", r.error)); return; }
+    res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    // Pay first (Jarne, 16 Dec): straight on to the package's Stripe payment link, tied to this order.
+    if (r.payUrl) { res.redirect(303, r.payUrl); return; }
     const left = r.credits - r.casesSent;
     // A pack's other cases follow through the order's private link, shown once here (bookmark it) and in our reply.
     const later = r.addUrl && left > 0
       ? `<p>Your pack has ${left} more case${left === 1 ? "" : "s"} to send, within 6 months. Use this private link to add ${left === 1 ? "it" : "them"} at any time (bookmark it; we also put it in our reply):</p><p><a href="${esc(r.addUrl)}">${esc(r.addUrl)}</a></p>`
       : "";
-    res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    if (r.preview) {
+      res.type("html").send(notice("Thank you, we'll send you a free preview",
+        `Within 24 hours we e-mail you a preview still from your own case, together with a secure payment link. If you like it, pay through that link: we start at once and you get the first draft within ${DELIVERY_HOURS} hours of payment. The preview costs nothing and commits you to nothing.`, later));
+      return;
+    }
     res.type("html").send(notice("Thank you, we have your order",
-      `We will read the case facts and reply by e-mail within one business day to confirm the scope of each case. Each case is delivered within 72 hours of your scope approval. Nothing is charged before you approve.`, later));
+      `We will e-mail you a secure payment link within one business day. We start as soon as you have paid, and you get the first draft within ${DELIVERY_HOURS} hours of payment, with one round of fact corrections included.`, later));
+  });
+
+  // Where a Stripe payment link sends the firm after paying (set under "After payment" on each link).
+  app.get("/crash-explainer/thanks", (_req, res) => {
+    res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex", "content-security-policy": CSP });
+    res.type("html").send(notice("Thank you for your payment",
+      `We start on your case now. You get the first draft by e-mail within ${DELIVERY_HOURS} hours; if a fact is unclear, we ask you first. One round of fact corrections is included. With a pack, the private link to add your other cases is in our e-mail.`));
   });
 
   // A pack's "add a case" link (Jarne, 15 Dec): one case per visit, the same rules and confirmations as the order.
@@ -124,7 +142,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
     const r = await addCases(token, (req.body ?? {}) as Record<string, unknown>, (text) => urgent(text, { kind: "crash_order" }));
     if (!r.ok) { res.status(r.status ?? 400).type("html").send(notice("Please check this case", r.error, `<p><a href="/crash-explainer/add/${encodeURIComponent(token)}">Back to the form</a></p>`)); return; }
     res.type("html").send(notice("Thank you, we have this case",
-      `We will reply by e-mail within one business day to confirm its scope; it is delivered within 72 hours of your approval. ${r.left ? `Your pack has ${r.left} more case${r.left === 1 ? "" : "s"} to send.` : "All cases of your pack are now sent."}`,
+      `Your pack is paid, so we start on it now: you get the first draft within ${DELIVERY_HOURS} hours, and if a fact is unclear we ask you first. ${r.left ? `Your pack has ${r.left} more case${r.left === 1 ? "" : "s"} to send.` : "All cases of your pack are now sent."}`,
       r.left ? `<p><a href="/crash-explainer/add/${encodeURIComponent(token)}">Add another case</a></p>` : ""));
   });
 
@@ -227,6 +245,13 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw) {
     if (!ORDER_STATUSES.includes(status)) { res.status(400).json({ error: `status moet ${ORDER_STATUSES.join(", ")} zijn` }); return; }
     if (!(await setOrderStatus(String(req.params.id), status))) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
     res.json({ message: `Bestelling: ${status}${status === "delivered" || status === "cancelled" ? " (bestanden worden over 30 dagen gewist)" : ""}` });
+  });
+
+  // Paid (by hand for now: Jarne checks Stripe; the order id is the payment's client_reference_id).
+  app.post("/api/crash-explainer/orders/:id/paid", requireAdmin, async (req, res) => {
+    const paid = (req.body as { paid?: unknown } | undefined)?.paid !== false;
+    if (!(await setOrderPaid(String(req.params.id), paid))) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
+    res.json({ message: paid ? "Bestelling: betaald" : "Bestelling: niet betaald" });
   });
 
   app.post("/api/crash-explainer/cases/:id", requireAdmin, async (req, res) => {

@@ -1,13 +1,13 @@
-"""The two portfolio demos of Crash Explainer (15 Dec). Generic, invented intersections and facts: no real case, no real
+"""The portfolio demos of Crash Explainer (15 Dec; demos 3 and 4 added on 16 Dec at Jarne's request). Generic, invented intersections and facts: no real case, no real
 place, no real people. Speeds and times are the "supplied facts" of a made-up file, shown as the client would give them.
 
-  python3 productions/crash-explainer/demos.py [left_turn|rear_end ...]   # renders to productions/crash-explainer/demos/
+  python3 productions/crash-explainer/demos.py [left_turn|rear_end|sideswipe|stop_sign ...]   # renders to productions/crash-explainer/demos/
 """
 import math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from crashkit import HALF, LANE, Path, Vehicle, contact_on_side  # noqa: E402
+from crashkit import ASPHALT, HALF, LANE, WHITE, YELLOW, Path, Vehicle, contact_on_side  # noqa: E402
 
 BLUE, ORANGE, GREY = (64, 132, 230), (240, 140, 40), (130, 136, 146)
 MPH = 0.44704
@@ -77,7 +77,141 @@ def rear_end():
     }
 
 
-SCENARIOS = {"left_turn": left_turn, "rear_end": rear_end}
+SHOULDER, GRASS, GRAVEL = (66, 70, 76), (44, 62, 46), (84, 82, 76)
+
+
+def highway_prims(L=700):
+    """A divided highway running north-south: three northbound lanes (x 0 to 10.8 m) with shoulders, a grass median and
+    the southbound carriageway; dashed lane lines (3 m paint, 9 m gap), solid edge lines (yellow left, white right)."""
+    w = 3 * LANE
+    pr = [("poly", [(-1.2, -L), (w + 3.0, -L), (w + 3.0, L), (-1.2, L)], SHOULDER),
+          ("poly", [(0, -L), (w, -L), (w, L), (0, L)], ASPHALT),
+          ("poly", [(-9.0 - w - 3.0, -L), (-9.0, -L), (-9.0, L), (-9.0 - w - 3.0, L)], SHOULDER),
+          ("poly", [(-10.2 - w, -L), (-10.2, -L), (-10.2, L), (-10.2 - w, L)], ASPHALT),
+          ("seg", 0.15, -L, 0.15, L, 0.15, YELLOW), ("seg", w - 0.15, -L, w - 0.15, L, 0.15, WHITE),
+          ("seg", -10.35, -L, -10.35, L, 0.15, YELLOW), ("seg", -10.05 - w, -L, -10.05 - w, L, 0.15, WHITE)]
+    for y in range(-L, L, 12):
+        for x in (LANE, 2 * LANE, -10.2 - LANE, -10.2 - 2 * LANE):
+            pr.append(("seg", x, y, x, y + 3, 0.15, WHITE))
+    return pr
+
+
+def sideswipe():
+    """Highway lane-change sideswipe: V2 (left lane, 70 mph) passes V1 (centre lane, 65 mph) and moves right into the
+    centre lane before it is clear of V1, without signalling (per the invented witness statement)."""
+    x1, x2 = 1.5 * LANE, 0.5 * LANE              # centre and left lane of the northbound carriageway
+    y_lc0, y_lc1 = -95.0, 10.0                    # where V2's lane change starts and would end
+    p2 = Path((x2, -700)).line(x2, y_lc0).shift_to(x1, y_lc1).line(x1, 700).done()
+    p1 = Path((x1, -700)).line(x1, 700).done()
+    w2, l2 = 1.95, 5.0
+    # contact: V2's right rear corner reaches V1's left side (x1 - half V1's width)
+    def right_x(s):
+        x, y, h = p2.at(s); f, n = (math.cos(h), math.sin(h)), (math.sin(h), -math.cos(h))
+        return max(x + f[0] * a + n[0] * w2 / 2 for a in (l2 / 2, -l2 / 2))
+    edge = x1 - 1.85 / 2 + 0.05
+    lo, hi = p2.s_of(x2, y_lc0), p2.s_of(x1, y_lc1)
+    for _ in range(60):
+        m = (lo + hi) / 2
+        if right_x(m) < edge: lo = m
+        else: hi = m
+    s2 = lo
+    x, y, h = p2.at(s2)
+    rear_y = y - l2 / 2 * math.sin(h)
+    s1 = p1.s_of(x1, rear_y + 1.1 - 2.3)          # V1's front-left corner 1.1 m past V2's rear corner
+    v1 = Vehicle("V1", "Sedan", BLUE, p1, 65 * MPH, [(-0.5, -5.5)], s1, t0=-14.0,
+                 post={"v": (3.2, 25.5), "spin": -6, "T": 4.0})
+    v2 = Vehicle("V2", "Pickup", ORANGE, p2, 70 * MPH, [], s2, width=w2, length=l2, t0=-14.0,
+                 post={"v": (-1.2, 30.5), "spin": 4, "T": 4.4})
+    v2.cabin = (0.12, 0.42)
+    t_lc = next(t for t, s, _ in v2.tab if p2.at(s)[0] > x2 + 0.05)
+    v1.desc, v1.tag_offset, v1.tag3d = "Northbound · centre lane", (60, 10), (40, 10)
+    v2.desc, v2.tag_offset, v2.tag3d = "Northbound · left lane, moving right", (-190, -60), (-200, -60)
+    follow = lambda t: v1.state(min(t, 4.0))[1]
+    return {
+        "title_lines": ["Lane-change sideswipe"], "subtitle": "Demo 3 · Highway, three lanes northbound",
+        "cars": [v1, v2], "contact": (edge, rear_y + 0.6), "scale": 19.0, "center": lambda t: (3.0, follow(t) + 4.0),
+        "t_start": -5.0, "t_end": 4.5, "replay": (-2.5, 1.0), "obl": (-2.5, 2.5),
+        "camera": lambda t: ((15.0, follow(t) - 30.0, 11.0), (3.5, follow(t) + 6.0, 0.0), 1500),
+        "prims": highway_prims(), "big": 900,
+        "streets": [(f"HIGHWAY · NORTHBOUND", (16.5, y), 90) for y in range(-160, 200, 45)],
+        "signals": [],
+        "events": [(-5.0, "V1 in the centre lane at 65 mph; V2 in the left lane at 70 mph, passing"),
+                   (round(t_lc, 1), "V2 starts moving into the centre lane, no turn signal"),
+                   (-0.5, "V1 driver brakes"),
+                   (0.0, f"Contact: V2 right rear into V1 left front, V1 at {round(v1.v_impact / MPH)} mph"),
+                   (4.0, "Both vehicles stopped, V1 on the right shoulder")],
+        "facts": ["V1: sedan, centre lane, 65 mph (cruise control)", "V2: pickup, left lane, 70 mph, no turn signal (witness)",
+                  "V1 brakes 0.5 s before contact", "Dry road, daylight · positions from the (invented) police report"],
+    }
+
+
+def tee_prims(L=420):
+    """A rural T-junction: County road east-west (one lane each way), Mill Lane joining from the south with a stop sign
+    and stop line for northbound traffic; gravel shoulders, no sidewalks."""
+    h = LANE
+    pr = [("poly", [(-L, -h - 1.4), (L, -h - 1.4), (L, h + 1.4), (-L, h + 1.4)], GRAVEL),
+          ("poly", [(-h - 1.2, -L), (h + 1.2, -L), (h + 1.2, -h), (-h - 1.2, -h)], GRAVEL),
+          ("poly", [(-L, -h), (L, -h), (L, h), (-L, h)], ASPHALT),
+          ("poly", [(-h, -L), (h, -L), (h, -h + 0.1), (-h, -h + 0.1)], ASPHALT),
+          # main road: double yellow centre line, white edge lines (broken at the junction)
+          ("seg", -L, 0.12, L, 0.12, 0.12, YELLOW), ("seg", -L, -0.12, L, -0.12, 0.12, YELLOW),
+          ("seg", -L, h - 0.15, L, h - 0.15, 0.15, WHITE),
+          ("seg", -L, -h + 0.15, -h - 2.0, -h + 0.15, 0.15, WHITE), ("seg", h + 2.0, -h + 0.15, L, -h + 0.15, 0.15, WHITE),
+          # side road: centre line and the stop line across the northbound lane
+          ("seg", 0.12, -L, 0.12, -h - 2.0, 0.12, YELLOW), ("seg", -0.12, -L, -0.12, -h - 2.0, 0.12, YELLOW),
+          ("seg", -h + 0.15, -L, -h + 0.15, -h - 2.0, 0.15, WHITE), ("seg", h - 0.15, -L, h - 0.15, -h - 2.0, 0.15, WHITE),
+          ("seg", 0.25, -h - 2.0, h, -h - 2.0, 0.5, WHITE)]
+    return pr
+
+
+def stop_sign():
+    """Stop-sign violation at a T-junction: V2 rolls through the stop sign on Mill Lane, turning left, into the path of
+    V1 eastbound on the County road at 45 mph."""
+    h, R = LANE, 5.4
+    x2 = 0.5 * LANE; y1 = -0.5 * LANE              # V2 northbound on the side road; V1 eastbound lane
+    cy = 0.5 * LANE - R                             # V2's left turn ends in the westbound lane (y = +1.8)
+    p2 = Path((x2, -300)).line(x2, cy).arc(x2 - R, cy, R, 0.0, 0.5 * math.pi).line(-300, 0.5 * LANE).done()
+    w2, behind = 1.85, 0.4
+    def left_y(s):        # the point on V2's left side, a little behind its centre
+        x, y, hd = p2.at(s); f, n = (math.cos(hd), math.sin(hd)), (math.sin(hd), -math.cos(hd))
+        return x - behind * f[0] - w2 / 2 * n[0], y - behind * f[1] - w2 / 2 * n[1]
+    lo, hi = p2.s_of(x2, -h - 6), p2.s_of(x2 - R, 0.5 * LANE)
+    for _ in range(60):
+        m = (lo + hi) / 2
+        if left_y(m)[1] < y1: lo = m
+        else: hi = m
+    s2 = lo; cx_, cy_ = left_y(s2)
+    p1 = Path((-300, y1)).line(300, y1).done()
+    s1 = p1.s_of(cx_ - 2.3, y1)
+    v1 = Vehicle("V1", "Sedan", BLUE, p1, 45 * MPH, [(-0.8, -7.0)], s1,
+                 post={"v": (5.5, 0.8), "spin": 5, "T": 1.3})
+    v2 = Vehicle("V2", "Minivan", ORANGE, p2, 22 * MPH, [(-5.0, -1.75), (-1.6, 1.4)], s2, width=w2, length=5.0,
+                 post={"v": (8.5, 2.2), "spin": 40, "T": 1.6})
+    # when V2's front crosses the stop line, and how fast it is then (the film says it, from the same numbers)
+    stop_y = -h - 2.0
+    t_line, v_line = next((t, v) for t, s, v in v2.tab if p2.at(s)[1] + 2.5 >= stop_y)
+    v1.desc, v1.tag_offset, v1.tag3d = "Eastbound · County road", (-60, 30), (-180, 0)
+    v2.desc, v2.tag_offset, v2.tag3d = "Northbound · stop sign · left turn", (30, 10), (40, -50)
+    return {
+        "title_lines": ["Rolling through a stop sign"], "subtitle": "Demo 4 · Left turn out of a T-junction",
+        "cars": [v1, v2], "contact": (cx_, y1), "scale": 16.0, "center": (-12.0, -7.0),
+        "t_start": -5.0, "t_end": 2.5, "replay": (-2.5, 1.5), "obl": (-3.0, 2.5),
+        "camera": ((-13.0, -33.0, 12.0), (-1.0, -1.0, 0.0), 1700),
+        "prims": tee_prims(), "big": 500,
+        "signs": [{"at": (h + 2.2, -h - 3.2)}],
+        "streets": [("COUNTY RD 9", (-30.0, h + 4.0), 0), ("MILL LN", (-h - 4.0, -22.0), 90)],
+        "signals": [],
+        "events": [(-5.0, "V2 northbound on Mill Ln at 22 mph, stop sign ahead; V1 eastbound at 45 mph"),
+                   (round(t_line, 1), f"V2 passes the stop line at {round(v_line / MPH)} mph without stopping"),
+                   (-0.8, "V1 driver brakes"),
+                   (0.0, f"Contact: V1 front into V2 driver side, V1 at {round(v1.v_impact / MPH)} mph"),
+                   (1.5, "Both vehicles at rest")],
+        "facts": ["V1: sedan, eastbound on County Rd 9, 45 mph, no stop sign", "V2: minivan, northbound on Mill Ln, stop sign, turning left",
+                  "V2 slows but does not stop; V1 brakes 0.8 s before contact", "Dry road, daylight · positions from the (invented) police diagram"],
+    }
+
+
+SCENARIOS = {"left_turn": left_turn, "rear_end": rear_end, "sideswipe": sideswipe, "stop_sign": stop_sign}
 
 if __name__ == "__main__":
     from crashkit import render

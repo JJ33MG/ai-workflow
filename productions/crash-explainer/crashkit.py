@@ -60,6 +60,12 @@ class Path:
         self.pts += [(cx + r * math.cos(a0 + (a1 - a0) * i / n), cy + r * math.sin(a0 + (a1 - a0) * i / n)) for i in range(1, n + 1)]
         return self
 
+    def shift_to(self, x, y, step=0.25):
+        """A smooth lane change: straight ahead while the sideways offset follows a smoothstep."""
+        x0, y0 = self.pts[-1]; n = max(2, int(math.hypot(x - x0, y - y0) / step))
+        self.pts += [(x0 + (x - x0) * ease(i / n), y0 + (y - y0) * i / n) for i in range(1, n + 1)]
+        return self
+
     def done(self):
         self.cum = [0.0]
         for (x0, y0), (x1, y1) in zip(self.pts, self.pts[1:]): self.cum.append(self.cum[-1] + math.hypot(x1 - x0, y1 - y0))
@@ -150,7 +156,49 @@ class TopView:
     def rect(self, d, x0, y0, x1, y1, **kw): self.poly(d, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], **kw)
 
 
+def seg_quad(x0, y0, x1, y1, w):
+    """A painted line of width w (metres) as a ground polygon."""
+    dx, dy = x1 - x0, y1 - y0; n = math.hypot(dx, dy) or 1e-9; nx, ny = -dy / n * w / 2, dx / n * w / 2
+    return [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]
+
+
+def prim_polys(sc):
+    """A scenario's own road layout (sc["prims"]: highway, T-junction ...) as ground polygons, in drawing order. The
+    first two demos keep the built-in four-way intersection below."""
+    out = []
+    for pr in sc["prims"]:
+        if pr[0] == "poly": out.append((pr[1], pr[2]))
+        else: _, x0, y0, x1, y1, w, col = pr; out.append((seg_quad(x0, y0, x1, y1, w), col))
+    return out
+
+
+def draw_street_names(d, v, sc):
+    for txt, (x, y), ang in sc.get("streets", []):
+        tw = font("SemiBold", 18).getbbox(txt)
+        im = Image.new("RGBA", (tw[2] + 8, tw[3] + 8), (0, 0, 0, 0)); ImageDraw.Draw(im).text((4, 4), txt, font=font("SemiBold", 18), fill=(200, 205, 212, 200))
+        im = im.rotate(ang, expand=True); px, py = v.p(x, y)
+        d._image.paste(im, (int(px - im.width / 2), int(py - im.height / 2)), im)
+
+
+def octagon(cx, cy, r):
+    return [(cx + r * math.cos(math.pi / 8 + i * math.pi / 4), cy + r * math.sin(math.pi / 8 + i * math.pi / 4)) for i in range(8)]
+
+
+def draw_signs_top(d, v, sc):
+    """Stop signs seen from above: a red octagon with STOP, the same size on screen at every scale."""
+    for sg in sc.get("signs", []):
+        px, py = v.p(*sg["at"]); r = 17 * SS
+        d.polygon(octagon(px, py, r), fill=(200, 36, 36), outline=(245, 245, 245))
+        d.text((px, py), "STOP", font=font("Bold", 10), fill=(250, 250, 250), anchor="mm")
+        if sg.get("label"): d.text((px, py + r + 12 * SS), sg["label"], font=font("Bold", 13, mono=True), fill=DIM, anchor="mm")
+
+
 def draw_roads(d, v, sc):
+    if sc.get("prims"):
+        d.rectangle([Q(0, 0), Q(MAP_W, MAP_H)], fill=GROUND)
+        for pts, col in prim_polys(sc): v.poly(d, pts, fill=col)
+        draw_street_names(d, v, sc); draw_signs_top(d, v, sc)
+        return
     big = 400
     d.rectangle([Q(0, 0), Q(MAP_W, MAP_H)], fill=GROUND)
     v.rect(d, -HALF - 3.5, -big, HALF + 3.5, big, fill=WALK); v.rect(d, -big, -HALF - 3.5, big, HALF + 3.5, fill=WALK)
@@ -176,11 +224,7 @@ def draw_roads(d, v, sc):
         v.rect(d, a - 0.3, HALF + 0.6, a + 0.3, HALF + 3.0, fill=(205, 208, 212)); v.rect(d, a - 0.3, -HALF - 3.0, a + 0.3, -HALF - 0.6, fill=(205, 208, 212))
         v.rect(d, HALF + 0.6, a - 0.3, HALF + 3.0, a + 0.3, fill=(205, 208, 212)); v.rect(d, -HALF - 3.0, a - 0.3, -HALF - 0.6, a + 0.3, fill=(205, 208, 212))
     # street names
-    for txt, (x, y), ang in sc.get("streets", []):
-        tw = font("SemiBold", 18).getbbox(txt)
-        im = Image.new("RGBA", (tw[2] + 8, tw[3] + 8), (0, 0, 0, 0)); ImageDraw.Draw(im).text((4, 4), txt, font=font("SemiBold", 18), fill=(200, 205, 212, 200))
-        im = im.rotate(ang, expand=True); px, py = v.p(x, y)
-        d._image.paste(im, (int(px - im.width / 2), int(py - im.height / 2)), im)
+    draw_street_names(d, v, sc)
 
 
 def draw_signals(d, v, sc, t):
@@ -339,6 +383,11 @@ def frame_3d(sc, t, mode, cam):
     def gp(pts, col):
         pp = cam.poly([(x, y, 0.0) for x, y in pts])
         if pp: d.polygon(pp, fill=col)
+    if sc.get("prims"):
+        big = sc.get("big", 260)
+        gp([(-big, -big), (big, -big), (big, big), (-big, big)], GROUND)
+        for pts, col in prim_polys(sc): gp(pts, col)
+        return frame_3d_rest(sc, t, mode, cam, im, d)
     big = 260
     gp([(-big, -big), (big, -big), (big, big), (-big, big)], GROUND)
     gp([(-HALF - 3.5, -big), (HALF + 3.5, -big), (HALF + 3.5, big), (-HALF - 3.5, big)], WALK)
@@ -360,6 +409,10 @@ def frame_3d(sc, t, mode, cam):
         a = i * 1.1
         for (x0, y0, x1, y1) in ((a, HALF + 0.6, a, HALF + 3.0), (a, -HALF - 3.0, a, -HALF - 0.6), (HALF + 0.6, a, HALF + 3.0, a), (-HALF - 3.0, a, -HALF - 0.6, a)):
             stripe(x0, y0, x1, y1, 0.6, (205, 208, 212))
+    return frame_3d_rest(sc, t, mode, cam, im, d)
+
+
+def frame_3d_rest(sc, t, mode, cam, im, d):
     # vehicles: a body box and a cabin box, faces painted far to near with simple light
     faces = []
     for car in sc["cars"]:
@@ -392,6 +445,13 @@ def frame_3d(sc, t, mode, cam):
             for j, (col, name) in enumerate(((RED, "red"), (AMBER, "amber"), (GREEN, "green"))):
                 cy_ = pb[1] - r * 3.0 + j * r * 1.2
                 d.ellipse([pb[0] - r * 0.55, cy_ - r * 0.55, pb[0] + r * 0.55, cy_ + r * 0.55], fill=col if state == name else (52, 54, 58))
+    for sg in sc.get("signs", []):   # a stop sign on its post, facing the viewer
+        x, y = sg["at"]; a, b = cam.cam((x, y, 0.0)), cam.cam((x, y, 2.4))
+        if a[2] > 1 and b[2] > 1:
+            pa, pb = cam.scr(a), cam.scr(b); r = max(6 * SS, int(cam.focal * 0.45 / b[2] * SS))
+            d.line([pa, pb], fill=(150, 154, 160), width=max(SS, r // 5))
+            d.polygon(octagon(pb[0], pb[1] - r * 0.6, r), fill=(200, 36, 36), outline=(245, 245, 245))
+            if r >= 9 * SS: d.text((pb[0], pb[1] - r * 0.6), "STOP", font=font("Bold", max(6, r / SS * 0.55)), fill=(250, 250, 250), anchor="mm")
     if 0 <= t < 0.6:
         x, y = sc["contact"]; c = cam.cam((x, y, 1.0))
         if c[2] > 1:
@@ -451,8 +511,9 @@ def _render(args):
         im = card(["Facts used"], sc["facts"], local, "Built only from the facts supplied · not an expert reconstruction")
     else:
         t = seg[2] + local * seg[3]
-        if kind == "top": im = frame_top(sc, t, seg[4], TopView(sc["scale"], *sc["center"]))
-        else: im = frame_3d(sc, t, seg[4], Cam(*sc["camera"]))
+        # a scenario may move its views with the vehicles (a highway): center/camera are then functions of t
+        if kind == "top": im = frame_top(sc, t, seg[4], TopView(sc["scale"], *(sc["center"](t) if callable(sc["center"]) else sc["center"])))
+        else: im = frame_3d(sc, t, seg[4], Cam(*(sc["camera"](t) if callable(sc["camera"]) else sc["camera"])))
     im = im.resize((W, H), Image.LANCZOS)
     im.save(f"{out}/{i:06d}.jpg", quality=90)
     return i

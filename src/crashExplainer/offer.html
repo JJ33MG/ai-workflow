@@ -130,7 +130,7 @@
 <section class="sec" id="demos">
   <div class="wrap">
     <div class="sec-head reveal">
-      <h2>Two demo animations</h2>
+      <h2>Demo animations</h2>
       <p class="sub">Generic, invented scenarios made to show the style. They are not real cases. Every animation we deliver carries the same "Illustrative animation - not to scale" label.</p>
     </div>
     <div class="demos reveal">
@@ -158,8 +158,8 @@
     <div class="sec-head reveal"><h2>How it works</h2></div>
     <ol class="steps reveal">
       <li><span class="step-n">1</span><h3>Send the facts</h3><p>Fill in the form below with a short summary and a secure link to only what the animation needs (police report, crash diagram, photos), with medical records and client identifiers left out.</p></li>
-      <li><span class="step-n">2</span><h3>Confirm the scope</h3><p>Within one business day we reply by e-mail with the facts we will show and anything that is unclear. You confirm before we start.</p></li>
-      <li><span class="step-n">3</span><h3>Review and receive</h3><p>Within 72 hours of your scope approval you get a draft to check. One round of fact corrections is included; then the final MP4.</p></li>
+      <li><span class="step-n">2</span><h3>Pay, and we start</h3><p>The form takes you to a secure Stripe page to pay by card. We start right after payment; if a fact is unclear, we e-mail you before we show it. New firms can ask for a free preview still from their own case first.</p></li>
+      <li><span class="step-n">3</span><h3>Review and receive</h3><p>Within {{DELIVERY_HOURS}} hours of payment you get a draft to check. One round of fact corrections is included; then the final MP4.</p></li>
     </ol>
   </div>
 </section>
@@ -168,7 +168,7 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <h2>Price</h2>
-      <p class="sub">Each animation covers one crash with up to three vehicles. Several cases? A pack costs less per case. Send all of its cases at once, or one now and the rest within {{CREDIT_MONTHS}} months of your order. Payment by card through a secure payment link.</p>
+      <p class="sub">Each animation covers one crash with up to three vehicles. Several cases? A pack costs less per case. Send all of its cases at once, or one now and the rest within {{CREDIT_MONTHS}} months of your order. You pay by card when you order, through a secure Stripe page.</p>
     </div>
     <div class="packs reveal">
       {{PACKAGES}}
@@ -206,7 +206,7 @@
     </div>
     <div class="trio reveal">
       <div><h3>Confidential</h3><p>Your files stay in your own share link. If we must copy them to work on them, they are stored encrypted, seen only by the person making your animation, never sent to an AI model or used for training, and deleted 30 days after delivery, or sooner if you ask. The finished video shows no client names. We never use a client's video as a demo without written permission. See our <a href="/crash-explainer/confidentiality">Confidentiality &amp; Data Processing Terms</a>.</p></div>
-      <div><h3>Your facts, checked by you</h3><p>You approve the list of facts before we start and the draft before it is final. You remain responsible for the facts and for how you use the video.</p></div>
+      <div><h3>Your facts, checked by you</h3><p>We ask you about anything unclear before we show it, and you check the draft before it is final. You remain responsible for the facts and for how you use the video.</p></div>
       <div><h3>Plain English</h3><p>We work in English, by e-mail, for firms in {{SERVED}}.</p></div>
     </div>
   </div>
@@ -219,8 +219,9 @@
       <details><summary>Where can I use the animation?</summary><p>Firms use illustrative animations in demand packages, settlement talks and mediation, and to explain a crash to their client. Whether it can be shown at trial is for the court to decide; see the note above.</p></details>
       <details><summary>Can you work out the speeds for me?</summary><p>No. We show the speeds and positions you give us, for example from the police report, the event data recorder or your expert. If a number is missing, we ask you; we do not invent one.</p></details>
       <details><summary>What if a fact changes later?</summary><p>One round of corrections is included. Later changes are quoted before we make them.</p></details>
-      <details><summary>Can I send the cases later?</summary><p>Yes, with a 3- or 5-case pack. Send one case with your order (or all of them), and add the others whenever a new file comes in, through the private link on your confirmation page and in our reply. The cases of a pack can be sent within {{CREDIT_MONTHS}} months of your order. Each case gets its own scope check and is delivered within 72 hours of your scope approval.</p></details>
-      <details><summary>Do you offer a refund?</summary><p>You pay only after you approve the scope. If we cannot deliver the agreed animation, you get your money back.</p></details>
+      <details><summary>Can I send the cases later?</summary><p>Yes, with a 3- or 5-case pack. Send one case with your order (or all of them), and add the others whenever a new file comes in, through the private link on your confirmation page and in our reply. The pack is paid when you order and its cases can be sent within {{CREDIT_MONTHS}} months; cases not sent by then expire. We start on each later case as soon as it reaches us, with the first draft within {{DELIVERY_HOURS}} hours.</p></details>
+      <details><summary>Can I see a preview from my own case first?</summary><p>Yes, for your firm's first order. Tick "Send me a free preview first" in the form: within 24 hours we e-mail you a still from your own case with the payment link, and you pay only if you want us to go ahead.</p></details>
+      <details><summary>Do you offer a refund?</summary><p>You pay when you order. If we cannot deliver the agreed animation, or you cancel before we send the first draft, you get your money back in full.</p></details>
     </div>
   </div>
 </section>
@@ -229,7 +230,7 @@
   <div class="wrap narrow">
     <div class="sec-head reveal">
       <h2>Order an animation</h2>
-      <p class="sub">Nothing is charged now. We reply by e-mail within one business day.</p>
+      <p class="sub">After this form you pay by card on a secure Stripe page, and we start. New firm? Ask for a free preview still from your own case first.</p>
     </div>
     <p class="served-form"><strong>Who can order:</strong> law firms in {{SERVED}}. We can't take orders from firms in other countries yet.</p>
     <form class="order" method="post" action="/crash-explainer/order">
@@ -267,9 +268,13 @@
         <label class="check"><input type="checkbox" name="confirmMinimised" required> <span>We have removed medical records and personal data the animation does not need (client names, dates of birth, ID, license and policy numbers).</span></label>
         <label class="check"><input type="checkbox" name="confirmTerms" required> <span>I accept the <a href="/crash-explainer/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/crash-explainer/confidentiality" target="_blank" rel="noopener">Confidentiality &amp; Data Processing Terms</a>, and I understand the result is an illustrative animation of the facts we supply, not an expert reconstruction.</span></label>
       </fieldset>
+      <fieldset class="preview-pick">
+        <legend>New to Crash Explainer?</legend>
+        <label class="check"><input type="checkbox" name="wantPreview" data-preview> <span>Send me a free preview first (first order only): a still from my own case within 24 hours, with the payment link. I pay only if I want you to go ahead.</span></label>
+      </fieldset>
       </div>
-      <p class="hint">How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
-      <button class="btn" type="submit">Send order request</button>
+      <p class="hint" data-pay-note>Next: a secure Stripe page to pay by card. We start right after payment; the first draft follows within {{DELIVERY_HOURS}} hours. How we handle your details: <a href="/crash-explainer/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</p>
+      <button class="btn" type="submit">Continue to payment</button>
     </form>
     <script src="/crash-explainer/order.js" defer></script>
   </div>

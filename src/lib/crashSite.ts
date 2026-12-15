@@ -43,12 +43,14 @@ export function inlineScriptHashes(html: string): string[] {
   return out;
 }
 
-/** The page's Content-Security-Policy: own files only, plus exactly its inline scripts; demo videos from https. */
-export function siteCsp(html: string): string {
+/** The page's Content-Security-Policy: own files only, plus exactly its inline scripts; demo videos from https.
+ *  `formTargets`: origins the order form may be redirected to (the Stripe payment links; browsers apply form-action to
+ *  the redirect after a form post too). */
+export function siteCsp(html: string, formTargets: string[] = []): string {
   return [
     "default-src 'self'", `script-src 'self' ${inlineScriptHashes(html).join(" ")}`, "media-src 'self' https:",
     "img-src 'self' data:", "style-src 'self' 'unsafe-inline'", "font-src 'self'", "connect-src 'self'",
-    "form-action 'self'", "frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'",
+    `form-action ${["'self'", ...formTargets].join(" ")}`, "frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'",
   ].join("; ");
 }
 

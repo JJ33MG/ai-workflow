@@ -39,7 +39,7 @@ describe.skipIf(!url)("crash explainer site v2 routes (DB)", async () => {
     const html = await r.text();
     expect(html).toContain('<section class="story" id="scene"');                 // the v2 page, not the classic one
     expect(html).not.toMatch(/\{\{/);
-    expect(html).not.toContain("buy.stripe.com"); // cards go to the form; the Stripe link follows the scope approval
+    expect(html).not.toContain("buy.stripe.com"); // cards go to the form; the form leads to the Stripe link
     expect(html).toContain("500 Congress Ave, Austin, TX 78701");
     expect(html).toContain('src="https://video.example.test/left.mp4"');
     expect(html).toContain(`We currently work with law firms in ${servedSentence().replace(/'/g, "&#39;")}.`);
@@ -70,7 +70,7 @@ describe.skipIf(!url)("crash explainer site v2 routes (DB)", async () => {
   });
 
   it("POST /crash-explainer/order still blocks unserved countries and missing confirmations, and takes a complete order", async () => {
-    const form = (b: Record<string, string>) => fetch(`${base}/crash-explainer/order`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(b).toString() });
+    const form = (b: Record<string, string>) => fetch(`${base}/crash-explainer/order`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(b).toString() });
     const order = { firmName: "Smith Injury Law", email: "intake@smithinjury.test", caseSummary: "Left turn crash at Main and Oak, client northbound on a green light.", filesLink: "https://drive.google.com/x", confirmAuthorised: "on", confirmMinimised: "on", confirmTerms: "on" };
     let r = await form({ ...order, country: "DE" });
     expect(r.status).toBe(400);
@@ -83,8 +83,9 @@ describe.skipIf(!url)("crash explainer site v2 routes (DB)", async () => {
     }
     expect(await db.crashOrder.count()).toBe(0);
     r = await form({ ...order, country: "US" });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(303);                                   // pay first: on to the payment link (16 Dec)
     const saved = await db.crashOrder.findFirstOrThrow();
+    expect(r.headers.get("location")).toBe(`https://buy.stripe.com/test_live?client_reference_id=${saved.id}&prefilled_email=intake%40smithinjury.test`);
     expect(saved).toMatchObject({ firmName: "Smith Injury Law", termsVersion: ce.TERMS_VERSION, confirmAuthorised: true, confirmMinimised: true, confirmTerms: true });
   });
 });

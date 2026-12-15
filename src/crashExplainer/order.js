@@ -22,10 +22,37 @@
         else if (inputs[j].getAttribute("data-req") === "1") inputs[j].required = true;
       }
     }
-    submit.textContent = notServed ? "Send" : "Send order request";
+    var preview = form.querySelector("[data-preview]");
+    var payNote = form.querySelector("[data-pay-note]");
+    var wantPreview = !notServed && preview && preview.checked;
+    submit.textContent = notServed ? "Send" : wantPreview ? "Request my free preview" : "Continue to payment";
+    if (payNote) payNote.hidden = !!notServed || !!wantPreview;
   }
   select.addEventListener("change", update);
+  var previewBox = form.querySelector("[data-preview]");
+  if (previewBox) previewBox.addEventListener("change", update);
   update();
+})();
+
+// Demo films (Jarne, 16 Dec): the poster with its title band shows whole, with our play button, until the film is
+// started; then the native controls come back. Without this script the video keeps its controls from the HTML.
+(function () {
+  var demos = document.querySelectorAll(".demo");
+  for (var i = 0; i < demos.length; i++) {
+    (function (fig) {
+      var v = fig.querySelector("video"), btn = fig.querySelector(".demo-play");
+      if (!v) return;
+      if (btn) {
+        v.controls = false;
+        fig.classList.add("enhanced");
+        btn.removeAttribute("tabindex"); btn.removeAttribute("aria-hidden");
+        btn.addEventListener("click", function () { v.controls = true; var p = v.play(); if (p && p.catch) p.catch(function () {}); });
+      }
+      v.addEventListener("play", function () { v.controls = true; fig.classList.add("playing"); });
+      v.addEventListener("pause", function () { if (v.currentTime < 0.2 || v.ended) fig.classList.remove("playing"); });
+      v.addEventListener("ended", function () { fig.classList.remove("playing"); });
+    })(demos[i]);
+  }
 })();
 
 // Packages: a pricing card's "Order now" (without a payment link) picks its package here without reloading the page;

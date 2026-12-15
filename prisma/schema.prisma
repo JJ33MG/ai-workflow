@@ -771,6 +771,12 @@ model CrashOrder {
   addToken          String?   @unique
   /// Cases of a pack can be sent until this moment (6 months after the order).
   creditsExpireAt   DateTime?
+  /// Pay first (Jarne, 16 Dec): the form sends the firm to the package's Stripe link with client_reference_id = id.
+  /// paidAt is set by hand on the dashboard ("Betaald") until a webhook exists.
+  paidAt            DateTime?
+  /// "Send me a free preview first": only on a firm's first order (by e-mail domain), checked on the server; no
+  /// payment redirect, Jarne sends a preview still within 24 h with the payment link.
+  previewRequested  Boolean   @default(false)
   cases             CrashCase[]
 
   @@index([createdAt])

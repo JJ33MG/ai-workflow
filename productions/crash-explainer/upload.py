@@ -1,8 +1,9 @@
-"""Puts the two Crash Explainer demos on the Brain's video server and on the offer page (15 Dec).
+"""Puts the Crash Explainer demos on the Brain's video server and on the offer page (15 Dec; 4 demos since 16 Dec).
 
-Uploads each mp4 (POST /api/videos/upload), then stores the public URLs in the Crash Explainer settings
-(POST /api/crash-explainer/settings, field `demos`), so /crash-explainer and the dashboard page play them.
-Not put in the YouTube video library: these are portfolio pieces for lawyers, not channel videos.
+A demo already in the settings (same title) keeps its URL and is not uploaded again; a new one is uploaded
+(POST /api/videos/upload). Then the full list, each with its poster (site-v2/media/demo-*.webp, made by posters.py), is
+stored in the Crash Explainer settings (POST /api/crash-explainer/settings, field `demos`), so /crash-explainer and the
+dashboard page play them. Not put in the YouTube video library: these are portfolio pieces for lawyers, not channel videos.
 
   ADMIN_TOKEN=... python3 productions/crash-explainer/upload.py      # BRAIN_URL defaults to production
 """
@@ -10,12 +11,16 @@ import json, os, sys, urllib.request
 
 BASE = os.environ.get("BRAIN_URL", "https://ai-workflow-production-4c95.up.railway.app").rstrip("/")
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEMOS = [("Demo 1 · Left-turn failure to yield (T-bone)", "crash_explainer_demo_left_turn.mp4"),
-         ("Demo 2 · Rear-end at a red light", "crash_explainer_demo_rear_end.mp4")]
+# title on the page, file in demos/, poster in site-v2/media/
+DEMOS = [("Demo 1 · Left-turn failure to yield (T-bone)", "crash_explainer_demo_left_turn.mp4", "demo-left-turn.webp"),
+         ("Demo 2 · Rear-end at a red light", "crash_explainer_demo_rear_end.mp4", "demo-rear-end.webp"),
+         ("Demo 3 · Highway lane-change sideswipe", "crash_explainer_demo_sideswipe.mp4", "demo-sideswipe.webp"),
+         ("Demo 4 · Rolling through a stop sign", "crash_explainer_demo_stop_sign.mp4", "demo-stop-sign.webp")]
 
 
-def call(path, data, ctype, token):
-    req = urllib.request.Request(f"{BASE}{path}", data=data, method="POST", headers={"content-type": ctype, "authorization": f"Bearer {token}"})
+def call(path, data=None, ctype="application/json", token=""):
+    req = urllib.request.Request(f"{BASE}{path}", data=data, method="POST" if data is not None else "GET",
+                                 headers={"content-type": ctype, "authorization": f"Bearer {token}"})
     with urllib.request.urlopen(req, timeout=300) as r:
         return json.loads(r.read())
 
@@ -23,12 +28,15 @@ def call(path, data, ctype, token):
 def main():
     token = os.environ.get("ADMIN_TOKEN", "")
     if not token: sys.exit("ADMIN_TOKEN is needed")
+    have = {d["title"]: d["url"] for d in call("/api/crash-explainer", token=token)["settings"]["demos"]}
     demos = []
-    for title, name in DEMOS:
-        with open(os.path.join(HERE, "demos", name), "rb") as f:
-            url = call("/api/videos/upload", f.read(), "video/mp4", token)["url"]
+    for title, name, poster in DEMOS:
+        url = have.get(title)
+        if not url:
+            with open(os.path.join(HERE, "demos", name), "rb") as f:
+                url = call("/api/videos/upload", f.read(), "video/mp4", token)["url"]
         print(title, url)
-        demos.append({"title": title, "url": url})
+        demos.append({"title": title, "url": url, "poster": poster})
     print(call("/api/crash-explainer/settings", json.dumps({"demos": demos}).encode(), "application/json", token)["message"])
 
 

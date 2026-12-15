@@ -12,13 +12,19 @@ Onderzoek met alle bronnen: `docs/crash-explainer/RESEARCH.md`
 
 ## Stap 1. Kijk de 2 demo's en de aanbodpagina na (10 min)
 
-- Demo 1, afslaan naar links, voorrang niet verleend (43 s) en demo 2, kop-staart aan een rood licht (35 s). Zodra ze
-  op de videoserver staan, speel je ze af op de dashboardpagina en op de aanbodpagina.
+- Demo 1, afslaan naar links, voorrang niet verleend (43 s), demo 2, kop-staart aan een rood licht (35 s), en sinds
+  16 dec demo 3, zijdelingse aanrijding bij wisselen van rijstrook op de snelweg (41 s), en demo 4, door een stopbord
+  gereden op een T-kruispunt (42 s). Ze staan op de videoserver; je speelt ze af op de dashboardpagina en op de
+  aanbodpagina (elk met een eigen voorbeeldbeeld, geen zwart scherm meer).
 - Lees op de aanbodpagina vooral deze beloftes, want jij moet ze nakomen:
   - antwoord binnen **1 werkdag** op een bestelling;
   - levering binnen **72 uur**, 1 correctieronde inbegrepen;
   - bestanden **30 dagen na levering gewist**; nooit een klantvideo als demo zonder schriftelijke toestemming;
-  - **geld terug** als we de afgesproken animatie niet kunnen leveren; betalen pas nadat de klant de scope goedkeurt.
+  - **betalen bij het bestellen** (jouw keuze, 16 dec): na het formulier gaat het kantoor meteen naar de Stripe-betaallink
+    van zijn pakket; nieuwe kantoren kunnen eerst een **gratis preview** (een still uit hun eigen zaak, binnen 24 uur,
+    met de betaallink) vragen, alleen bij hun eerste bestelling;
+  - **geld terug** als we de animatie niet kunnen leveren of als het kantoor annuleert vóór de eerste draft;
+  - ongebruikte zaken van een pakket vervallen na 6 maanden (jouw keuze).
 - Klopt iets niet voor jou? Zeg welke zin en ik pas hem aan.
 
 ## Stap 2. Beslis: postadres onderaan elke mail (verplicht, CAN-SPAM)
@@ -149,13 +155,18 @@ het formulier volgen vanzelf. Verander je een prijs, maak dan ook een nieuwe bet
    - product "Illustrative crash animation (1 case)", prijs **$390**;
    - product "Illustrative crash animations, 3-case pack", prijs **$990**;
    - product "Illustrative crash animations, 5-case pack", prijs **$1,450**.
-3. Plak elke link (begint met `https://buy.stripe.com/`) in dashboard → Crash Explainer → **Instellingen**, in het blok
-   van dat pakket bij **Stripe-betaallink** → **Bewaren**. De knop "Order now" van die kaart gaat dan naar betalen.
+3. Zet bij elke link onder **After payment** (Na betaling) "Don't show confirmation page" en de doorverwijzing naar
+   `https://crashexplainer.com/crash-explainer/thanks` (een bedankpagina op onze site).
+   Plak daarna elke link (begint met `https://buy.stripe.com/`) in dashboard → Crash Explainer → **Instellingen**, in het
+   blok van dat pakket bij **Stripe-betaallink** → **Bewaren**. Het bestelformulier stuurt het kantoor dan na het
+   versturen meteen naar die link, met het nummer van de bestelling als `client_reference_id` (je ziet het in Stripe bij
+   de betaling) en hun e-mailadres al ingevuld. Zie je de betaling in Stripe, klik dan bij die bestelling op het
+   dashboard op **💳 Betaald** (met de hand; er is nog geen webhook voor Crash Explainer).
    (De oude instelling "Stripe-betaallink ($390)" is nu die van Single case; een link die er al stond, blijft staan.)
 4. Een pakket gebruikt "credits": de klant stuurt 1 of meer zaken mee met de bestelling en de rest binnen 6 maanden via
    een privélink. Die link staat op de bevestigingspagina van de klant en bij de bestelling op het dashboard (**Link om
    zaken toe te voegen**): zet hem in je antwoordmail. Elke zaak heeft zijn eigen 72 uur, vanaf het moment dat jij bij
-   die zaak op **Aanvaard** klikt (de klant keurde de scope goed).
+   die zaak op **Aanvaard** klikt (na de betaling, of als een latere zaak van een betaald pakket binnenkomt).
 5. Controle: dashboard → **Mijn to-do** → Crash Explainer: de regel "Stripe-betaallink voor …" van elk pakket verdwijnt
    zodra de link bewaard is.
 Kost: alleen Stripe's normale kost per betaling (https://stripe.com/pricing).
