@@ -1,6 +1,7 @@
 // Clipping automation (Jarne, 6 Dec): campaigns from Content Rewards, each with its brief, its video types, hashtags and
 // footage; the moments already used; and the clips posted on clipzss. Pure helpers here, the work in agents/clipping.ts.
 import { getSetting, setSetting } from "../db.js";
+import { allowedSource, videoSource } from "./clipSource.js";
 
 export interface VideoType { name: string; lines: string[]; show: string }
 /** One footage source. Drive by default; with `url` a Twitch VOD, of which only `from`-`to` (seconds) is used.
@@ -25,6 +26,20 @@ export interface Campaign {
   captionExtra?: string;
   /** Text that must open the caption, on its own first line (Foltyn: "tag him on the first line"). */
   captionPrefix?: string;
+  /** 15 Dec (Dune): the extra text per platform, when the client's tag differs (@duneawakening on Instagram, @Funcom on YouTube). */
+  platformExtra?: Partial<Record<"youtube" | "instagram", string>>;
+  /** Hashtags that only count between two Prague days, inclusive (Dune: #DunePartThree from 16 to 31 Dec). */
+  datedHashtags?: { from: string; to?: string; tags: string[] }[];
+  /** The last day (Prague, YYYY-MM-DD) clips are made for it. */
+  until?: string;
+  /** Words that may never be in the on-screen text, title or caption (Dune: "free to play"); matched case-insensitively. */
+  forbidden?: string[];
+  /** The whole post text, word for word, per platform (SEGA: "Copy this caption exactly"); nothing is added to it. */
+  captionExact?: Partial<Record<"youtube" | "instagram", string>>;
+  /** The on-screen text must be one of the types' lines (SEGA: a required line from their list). */
+  fixedLines?: boolean;
+  /** A logo every clip must carry (Plotsy, SEGA): a Drive file id or a Drive/Dropbox link to a PNG, placed top right. */
+  logo?: Footage;
 }
 /** platform (9 Dec): a clip is made for one place. YouTube clips upload private at once; Instagram clips wait on our storage
  *  until Jarne taps Publish, because a Reel is live the moment it is posted. `caption` is the Instagram text. */
@@ -47,7 +62,28 @@ export const footageName = (f: Footage) => `cr-${f.id.replace(/[^\w-]/g, "_")}${
 
 /** Drive footage of active campaigns not on disk yet: fetched by day, when Drive's download quota is free (10 Dec). */
 export function missingFootage(campaigns: Pick<Campaign, "active" | "footage">[], onDisk: (name: string) => boolean): Footage[] {
-  return campaigns.filter((c) => c.active).flatMap((c) => c.footage).filter((f) => !f.url && !onDisk(footageName(f)));
+  return campaigns.filter((c) => c.active).flatMap((c) => c.footage).filter((f) => footageDownload(f) && !onDisk(footageName(f)));
+}
+
+/** Where a footage file is downloaded from: a Dropbox (or Drive) link as given, a Drive file by its id; null for a stream. */
+export function footageDownload(f: Footage): string | null {
+  if (!f.url) return `https://drive.google.com/file/d/${f.id}/view`;
+  return !videoSource(f.url) && allowedSource(f.url) ? f.url : null;
+}
+
+const pragueDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(d);
+
+/** The hashtags of a clip: the source's own (or the campaign's), plus the campaign's dated ones that count today. */
+export function campaignHashtags(c: Pick<Campaign, "hashtags" | "datedHashtags">, f: Footage, now = new Date()): string[] {
+  const day = pragueDay(now);
+  const dated = (c.datedHashtags ?? []).filter((d) => d.from <= day && (!d.to || day <= d.to)).flatMap((d) => d.tags);
+  return [...new Set([...(f.hashtags ?? c.hashtags), ...dated])];
+}
+
+/** The first forbidden word found in the texts, or null. */
+export function forbiddenIn(texts: string[], c: Pick<Campaign, "forbidden">): string | null {
+  const all = texts.join("\n").toLowerCase();
+  return (c.forbidden ?? []).find((w) => all.includes(w.toLowerCase())) ?? null;
 }
 
 export function parseScenes(stderr: string): number[] {
@@ -59,8 +95,34 @@ export const overlaps = ([a, b]: [number, number], used: [number, number][]) => 
 /** Windows made of whole shots, from min to max seconds (a long shot is trimmed to max), never on a used moment. */
 /** Clip length per campaign: short (8-14 s) by default, but never under a campaign's minimum (Marvel MCOC: 30 s on Shorts) nor over its maximum. */
 /** The post's description: [required first line], the caption, then the campaign's extra text and the hashtags. */
-export function clipDescription(caption: string, c: Pick<Campaign, "captionExtra" | "captionPrefix">, hashtags: string[]): string {
-  return `${c.captionPrefix ? `${c.captionPrefix}\n` : ""}${caption}\n\n${c.captionExtra ? `${c.captionExtra}\n` : ""}${hashtags.join(" ")}`;
+export function clipDescription(caption: string, c: Pick<Campaign, "captionExtra" | "captionPrefix" | "platformExtra" | "captionExact">, hashtags: string[], platform?: "youtube" | "instagram"): string {
+  const exact = platform ? c.captionExact?.[platform] : undefined;
+  if (exact) return exact;
+  const extra = (platform && c.platformExtra?.[platform]) || c.captionExtra;
+  // The campaign's hashtags are the only ones: a hashtag in the written caption would come before a required #Ad.
+  const text = caption.replace(/(^|\s)#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+/g, " ").trim();
+  // FTC disclosure (Plotsy, Spyro): #Ad on its own line, the first hashtag after the caption text.
+  const tags = /^#(ad|advertisement|sponsored)$/i.test(hashtags[0] ?? "") && hashtags.length > 1 ? `${hashtags[0]}\n${hashtags.slice(1).join(" ")}` : hashtags.join(" ");
+  return `${c.captionPrefix ? `${c.captionPrefix}\n` : ""}${text}\n\n${extra ? `${extra}\n` : ""}${tags}`;
+}
+
+/** The on-screen text: as written, or (fixedLines) one of the campaign's own lines, else the chosen type's first line. */
+export function onScreenLines(lines: string[], type: string, c: Pick<Campaign, "types" | "fixedLines">): string[] {
+  if (!c.fixedLines || !c.types.length) return lines;
+  const all = c.types.flatMap((t) => t.lines);
+  const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const joined = norm(lines.join(" "));
+  const hit = all.find((l) => norm(l) === joined);
+  return [hit ?? (c.types.find((t) => t.name === type) ?? c.types[0]).lines[0]];
+}
+
+/** The ffmpeg picture: blurred zoomed footage behind, the footage in the middle, the text layer (input 1), optionally the
+ *  spoken words burned in and the campaign's logo (input 2) top right. */
+export function clipFilter({ srt, logo }: { srt?: string; logo?: boolean }): string {
+  const caps = srt ? `,subtitles=filename='${srt}':force_style='FontName=Noto Sans,Bold=1,FontSize=11,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=70'` : "";
+  const base = "[0:v]fps=30,split[a][b];[a]scale=-2:1920,crop=1080:1920,boxblur=28:2,eq=brightness=-0.12:saturation=0.9[bg];"
+    + `[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[v1];[v1][1:v]overlay=0:0${caps}`;
+  return logo ? `${base}[v2];[2:v]scale=300:-1[logo];[v2][logo]overlay=W-w-50:120,format=yuv420p[v]` : `${base},format=yuv420p[v]`;
 }
 
 export function clipLength(c: Pick<Campaign, "minSec" | "maxSec">): { min: number; max: number } {
@@ -89,7 +151,8 @@ export function candidateWindows(cuts: number[], duration: number, used: [number
 const DAY = 24 * 3600_000;
 /** The active campaign with footage that had the fewest clips in the last 24 hours. */
 export function pickCampaign(list: Campaign[], posted: PostedClip[], now: Date): Campaign | null {
-  const ok = list.filter((c) => c.active && c.footage.length > 0);
+  const day = pragueDay(now);
+  const ok = list.filter((c) => c.active && c.footage.length > 0 && (!c.until || day <= c.until));
   if (!ok.length) return null;
   const recent = posted.filter((p) => now.getTime() - Date.parse(p.at) < DAY);
   const count = (c: Campaign) => recent.filter((p) => p.campaignId === c.id).length;

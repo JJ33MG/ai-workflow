@@ -19,7 +19,7 @@ import { transcribe } from "../lib/transcribe.js";
 import {
   type Campaign, type Footage, candidateWindows, clipDescription, clipLength, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
   type Segment, srtFor, submitList, talkWindows,
-  footageName, missingFootage,
+  footageName, missingFootage, campaignHashtags, footageDownload, forbiddenIn, clipFilter, onScreenLines,
 } from "../lib/clipping.js";
 import { toDigest, urgent } from "../lib/notify.js";
 import { agentLogger } from "../lib/logger.js";
@@ -48,7 +48,8 @@ async function firstToday(campaignId: string): Promise<boolean> {
 
 async function footageFile(f: Footage): Promise<string> {
   const name = footageName(f);
-  const r = f.url ? await fetchStream(f.url, name, f.from ?? 0, f.to ?? 3600) : await fetchSource(`https://drive.google.com/file/d/${f.id}/view`, name);
+  const dl = footageDownload(f);
+  const r = dl ? await fetchSource(dl, name) : await fetchStream(f.url!, name, f.from ?? 0, f.to ?? 3600);
   for (let i = 0; i < 270 && !(await stat(r.file).then(() => true, () => false)); i++) {
     const err = downloadError(r.file);
     if (err) throw new Error(`Materiaal ${f.name} kwam niet binnen: ${err}`);
@@ -100,14 +101,11 @@ export function textSvg(lines: string[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${rows.join("")}</svg>`;
 }
 
-async function render(file: string, [a, b]: [number, number], lines: string[], out: string, srt?: string) {
+async function render(file: string, [a, b]: [number, number], lines: string[], out: string, srt?: string, logo?: string) {
   const png = `${out}.text.png`;
   await sharp(Buffer.from(textSvg(lines))).png().toFile(png);
-  // Talk clips (8 Dec): the spoken words burned in under the picture, white with a black outline.
-  const caps = srt ? `,subtitles=filename='${srt}':force_style='FontName=Noto Sans,Bold=1,FontSize=11,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=70'` : "";
-  const fc = "[0:v]fps=30,split[a][b];[a]scale=-2:1920,crop=1080:1920,boxblur=28:2,eq=brightness=-0.12:saturation=0.9[bg];"
-    + `[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[v1];[v1][1:v]overlay=0:0${caps},format=yuv420p[v]`;
-  await run("ffmpeg", ["-v", "error", "-y", "-ss", String(a), "-t", String(b - a), "-i", file, "-i", png, "-filter_complex", fc,
+  // Talk clips (8 Dec): the spoken words burned in under the picture; 15 Dec: a campaign's required logo top right.
+  await run("ffmpeg", ["-v", "error", "-y", "-ss", String(a), "-t", String(b - a), "-i", file, "-i", png, ...(logo ? ["-i", logo] : []), "-filter_complex", clipFilter({ srt, logo: !!logo }),
     "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "21", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "-af", "loudnorm=I=-14:TP=-1.5", out], { maxBuffer: 16 * 1024 * 1024 });
 }
 
@@ -120,7 +118,10 @@ export async function makeClip(p: Record<string, unknown>, { log, taskId }: Task
   const platform: Platform = p.platform === "instagram" ? "instagram" : "youtube";
   const limit = platform === "instagram" ? igPerDay() : perDay();
   if (postedToday(posted, now, platform) >= limit) return { skipped: `al ${limit} ${platform}-clips in 24 uur` };
-  const all = await loadCampaigns();
+  // 15 Dec: a test clip for one campaign (POST /api/clips/make { campaignId }, YouTube only: it uploads private); the night run picks itself.
+  const only = typeof p.campaignId === "string" ? p.campaignId : null;
+  // A test clip may be made while the campaign is still off (new campaigns stay off until Jarne saw the test clip).
+  const all = (await loadCampaigns()).filter((c) => !only || c.id === only).map((c) => (only ? { ...c, active: true } : c));
   const used = await loadUsed();
   // The campaign with the fewest clips first; when its footage will not come (Drive quota, all moments used), the next one.
   const tried = new Set<string>();
@@ -162,25 +163,29 @@ async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<t
         + "Each image shows one candidate window (start, middle, end). Reject windows that are too dark to see, show no real gameplay, or show menus or logos. "
         + "The on-screen text must match what happens in the clip. Use one of the campaign's video types and its text style; write your own line in the same style rather than repeating one word for word. "
         + "The first second decides whether people swipe away (Jarne, 7 Dec, from our numbers): prefer a window that opens on something striking, and make the text and title a hook that makes people want to see the rest, not a calm description.",
-      prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}\nVideo types:\n${campaign.types.map((t) => `- ${t.name}: show ${t.show}. Text examples: ${t.lines.join(" | ")}`).join("\n")}\n\nThere are ${wins.length} candidate windows, images 0 to ${wins.length - 1}. Pick one.`,
+      prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}${campaign.forbidden?.length ? `\nNever write any of these: ${campaign.forbidden.map((w) => `"${w}"`).join(", ")}.` : ""}${campaign.fixedLines ? "\nThe on-screen text must be exactly one of the text examples below, word for word, the one that matches the clip." : ""}\nVideo types:\n${campaign.types.map((t) => `- ${t.name}: show ${t.show}. Text examples: ${t.lines.join(" | ")}`).join("\n")}\n\nThere are ${wins.length} candidate windows, images 0 to ${wins.length - 1}. Pick one.`,
     });
     if (choice.pick < 0 || choice.pick >= wins.length) { used[f.id] = [...(used[f.id] ?? []), ...wins]; await saveUsed(used); continue; }
+    const bad = forbiddenIn([...choice.lines, choice.title, choice.caption], campaign);
+    if (bad) { await log.warn(`${campaign.name}: tekst bevatte "${bad}" (verboden door de campagne); geen clip`, undefined, taskId); continue; }
     const win = wins[choice.pick];
+    choice.lines = onScreenLines(choice.lines, choice.type, campaign);
     const name = `clip-${randomBytes(8).toString("hex")}.mp4`;
     const out = path.join(videosDir(), name);
-    await render(file, win, choice.lines, out);
+    await render(file, win, choice.lines, out, undefined, campaign.logo ? await footageFile(campaign.logo) : undefined);
     const videoUrl = `${config.publicUrl.replace(/\/$/, "")}/files/videos/${name}`;
     await keepVideo({ business: "clipping", title: `${campaign.name}: ${choice.title}`.slice(0, 120), videoUrl, note: `${campaign.name}, ${f.name} ${win[0]}-${win[1]} s, type ${choice.type}` });
-    const tags = (f.hashtags ?? campaign.hashtags).map((h) => h.replace(/^#/, ""));
+    const hashtags = campaignHashtags(campaign, f, now);
+    const tags = hashtags.map((h) => h.replace(/^#/, ""));
     await setUploadKit(videoUrl, {
       ytTitle: `${choice.title.replace(/#\w+/g, "").trim()} #shorts`.slice(0, 100),
-      ytDescription: clipDescription(choice.caption, campaign, f.hashtags ?? campaign.hashtags),
+      ytDescription: clipDescription(choice.caption, campaign, hashtags, "youtube"),
       ytTags: tags.join(","),
     });
     used[f.id] = [...(used[f.id] ?? []), win];
     await saveUsed(used);
     posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title, platform,
-      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, f.hashtags ?? campaign.hashtags) } : {}) });
+      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, hashtags, "instagram") } : {}) });
     await savePosted(posted);
     // Instagram clips wait on our storage: a Reel is live the moment it is posted, so Jarne's Publish tap posts it.
     if (!config.dryRun && platform === "youtube") await postClip(videoUrl);
@@ -216,33 +221,38 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
     // A source that will not download (Drive quota, a stream that is gone): try the next one instead of failing the clip.
     try { file = await footageFile(f); } catch (err) { await log.warn(`${campaign.name}: ${(err as Error).message}`, undefined, taskId); continue; }
     const segs = await transcriptOf(f, file);
-    const wins = shuffle(talkWindows(segs, used[f.id] ?? [], { min: Math.max(15, campaign.minSec), max: Math.min(55, campaign.maxSec) })).slice(0, 12);
+    // 15 Dec (Miki Agrawal: no other brands, no health claims): a moment whose words hold a forbidden word is never offered.
+    const wins = shuffle(talkWindows(segs, used[f.id] ?? [], { min: Math.max(15, campaign.minSec), max: Math.min(55, campaign.maxSec) })
+      .filter((w) => !forbiddenIn([w.text], campaign))).slice(0, 12);
     if (!wins.length) continue;
     const choice = await askJson({
       agentId: ID, purpose: `podcastclip kiezen: ${campaign.name}`, model: config.models.cheap, effort: "low", maxTokens: 2000, schema: TalkPick,
       system: "You pick the best moment for a short vertical clip from a podcast, interview or game stream, following the campaign brief exactly. "
         + "The moment must make sense on its own to someone who never heard the show: a clear point, story or strong line, no half sentences, no ad reads, no 'as I said earlier'. "
         + "The first second decides whether people swipe away: prefer a moment that opens strong, and make the on-screen hook and the title make people want to hear the rest. Never put words in the speaker's mouth.",
-      prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}\n\nCandidate moments (what is said):\n${wins.map((w, i) => `${i}. [${Math.round(w.end - w.start)} s] ${w.text.slice(0, 700)}`).join("\n")}\n\nPick one.`,
+      prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}${campaign.forbidden?.length ? `\nNever write any of these: ${campaign.forbidden.map((w) => `"${w}"`).join(", ")}.` : ""}\n\nCandidate moments (what is said):\n${wins.map((w, i) => `${i}. [${Math.round(w.end - w.start)} s] ${w.text.slice(0, 700)}`).join("\n")}\n\nPick one.`,
     });
     if (choice.pick < 0 || choice.pick >= wins.length) { used[f.id] = [...(used[f.id] ?? []), ...wins.map((w) => [w.start, w.end] as [number, number])]; await saveUsed(used); continue; }
+    const bad = forbiddenIn([...choice.lines, choice.title, choice.caption], campaign);
+    if (bad) { await log.warn(`${campaign.name}: tekst bevatte "${bad}" (verboden door de campagne); geen clip`, undefined, taskId); continue; }
     const w = wins[choice.pick];
     const name = `clip-${randomBytes(8).toString("hex")}.mp4`;
     const out = path.join(videosDir(), name);
     const srt = `${out}.srt`;
     await writeFile(srt, srtFor(segs, w));
-    await render(file, [w.start, w.end], choice.lines, out, srt);
+    await render(file, [w.start, w.end], choice.lines, out, srt, campaign.logo ? await footageFile(campaign.logo) : undefined);
     const videoUrl = `${config.publicUrl.replace(/\/$/, "")}/files/videos/${name}`;
     await keepVideo({ business: "clipping", title: `${campaign.name}: ${choice.title}`.slice(0, 120), videoUrl, note: `${campaign.name}, ${f.name} ${Math.round(w.start)}-${Math.round(w.end)} s (talk)` });
+    const hashtags = campaignHashtags(campaign, f, now);
     await setUploadKit(videoUrl, {
       ytTitle: `${choice.title.replace(/#\w+/g, "").trim()} #shorts`.slice(0, 100),
-      ytDescription: clipDescription(choice.caption, campaign, f.hashtags ?? campaign.hashtags),
-      ytTags: (f.hashtags ?? campaign.hashtags).map((h) => h.replace(/^#/, "")).join(","),
+      ytDescription: clipDescription(choice.caption, campaign, hashtags, "youtube"),
+      ytTags: hashtags.map((h) => h.replace(/^#/, "")).join(","),
     });
     used[f.id] = [...(used[f.id] ?? []), [w.start, w.end]];
     await saveUsed(used);
     posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title, platform,
-      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, f.hashtags ?? campaign.hashtags) } : {}) });
+      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, hashtags, "instagram") } : {}) });
     await savePosted(posted);
     // Instagram clips wait on our storage: a Reel is live the moment it is posted, so Jarne's Publish tap posts it.
     if (!config.dryRun && platform === "youtube") await postClip(videoUrl);
@@ -278,7 +288,7 @@ export const clippingAgent: AgentDefinition = {
     // 10 Dec: Drive refused the Marvel footage every night (download quota); fetch missing footage by day instead.
     clip_prefetch: async (_p, { log, taskId }) => {
       const missing = missingFootage(await loadCampaigns(), (n) => existsSync(path.join(clipsDir(), n)));
-      for (const f of missing) await fetchSource(`https://drive.google.com/file/d/${f.id}/view`, footageName(f)).catch(() => undefined);
+      for (const f of missing) await fetchSource(footageDownload(f)!, footageName(f)).catch(() => undefined);
       if (missing.length) await log.info(`Materiaal ophalen overdag: ${missing.length} bestand(en) gestart (${missing.map((f) => f.name).join(", ").slice(0, 300)})`, undefined, taskId);
       return { started: missing.length };
     },

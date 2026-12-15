@@ -501,8 +501,11 @@ app.post("/api/clips/campaigns", requireAdmin, async (req, res) => {
   res.json({ campaigns: list.length + 1 });
 });
 app.post("/api/clips/make", requireAdmin, async (req, res) => {
-  const ig = (req.body as { platform?: string } | undefined)?.platform === "instagram";
-  await enqueue("clipping", ig ? "clip_make_ig" : "clip_make", {}, { maxAttempts: 1 });
+  const b = req.body as { platform?: string; campaignId?: string } | undefined;
+  // 15 Dec: { campaignId } makes a test clip for that campaign only, always for YouTube (private upload): an Instagram clip
+  // would be posted by the autopost at the next reel moment before Jarne saw it.
+  const ig = b?.platform === "instagram" && !b?.campaignId;
+  await enqueue("clipping", ig ? "clip_make_ig" : "clip_make", b?.campaignId ? { campaignId: String(b.campaignId) } : {}, { maxAttempts: 1 });
   res.json({ message: "Er wordt nu een clip gemaakt." });
 });
 // A clip made by hand (6 Dec: the first two) joins the list for the daily message.
