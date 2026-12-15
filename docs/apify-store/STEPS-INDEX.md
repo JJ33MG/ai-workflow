@@ -25,6 +25,17 @@ Onderweg noteer je 4 dingen (bv. in Kladblok, en daarna weggooien):
 
 ---
 
+## Stap 0. De lege GitHub-repo maken (1 min)
+
+Claude mag vanuit zijn sessie geen nieuwe repo's aanmaken; dat doe jij, daarna zet Claude de code erin.
+
+1. Open https://github.com/new
+2. **Repository name**: `osm-poi-index`
+3. Kies **Public** (verplicht: de OpenStreetMap-licentie vraagt dat de bouwmethode openbaar is, en GitHub Actions is
+   dan gratis zonder limiet).
+4. Vink **niets** aan (geen README, geen .gitignore, geen licentie): de repo moet leeg zijn.
+5. **Create repository**. Zeg het tegen Claude; die zet de code erin.
+
 ## Stap 1. R2 aanzetten in Cloudflare (5 min)
 
 1. Open https://dash.cloudflare.com/?to=/:account/r2/overview
