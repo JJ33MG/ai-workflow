@@ -1,0 +1,352 @@
+// Marketing and SEO per business (Jarne, 15 Dec: "alle bedrijvenwebsites moeten gepusht worden op ieder zijn eigen manier
+// ... een marketing agent die voor elk bedrijf een marketingstrategie uitschrijft ... en altijd blijft de SEO upgraden").
+// Pure parts of the marketing & SEO strategist: one per business with a site or store listing (`site` in
+// src/businesses.ts, plus a game once games.json names a public page), its KPIs, research lenses and hard rules, the
+// living strategy (shape and cleaning), proposal gates and shaping, the autonomy rule, Jarne's to-do item and the night
+// schedule. No database, no network. The agents themselves live in src/agents/siteMarketing.ts.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { BUSINESSES, type BusinessDefinition, type SiteDef, isActiveBusiness } from "../businesses.js";
+import type { ScheduleEntry } from "../scheduler.js";
+import { CRASH_KPIS } from "./crashLearning.js";
+import { type LessonLike, normalizeUrl, similarity } from "./ideaLab.js";
+import type { KpiDef, SeedLesson } from "./learningLoop.js";
+import { GROWTH_KPIS } from "./roamgemGrowth.js";
+import { sameSite } from "./siteAudit.js";
+
+export const MKT_PREFIX = "mkt-";
+export const MKT_APPROVAL_KIND = "site_marketing_batch";
+
+export interface SiteBusiness {
+  businessId: string; agentId: string; name: string; kind: string; description: string; channels: string[]; site: SiteDef; active: boolean;
+}
+
+export interface GameEntry { slug?: string; status?: string; publicUrl?: string }
+
+/** games.json (productions/games), read once at start; a game's public page (e.g. on CrazyGames) is its `publicUrl`. */
+export function readGames(root = path.resolve(".")): GameEntry[] {
+  try { return JSON.parse(readFileSync(path.join(root, "productions/games/games.json"), "utf8")) as GameEntry[]; } catch { return []; }
+}
+
+/**
+ * Every business with a site or store listing, in the order of src/businesses.ts. Stopped or parked ones stay in the list
+ * (their history stays visible) but are marked inactive; lib/businessGate.ts pauses their agents and skips their jobs.
+ */
+export function siteBusinesses(list: BusinessDefinition[] = BUSINESSES, games: GameEntry[] = readGames()): SiteBusiness[] {
+  const out: SiteBusiness[] = [];
+  for (const b of list) {
+    let site = b.site;
+    if (!site && b.id === "games") {
+      const pages = games.map((g) => g.publicUrl ?? "").filter((u) => /^https:\/\//.test(u) && sameSite(u, new URL(u).hostname));
+      if (pages.length) site = { kind: "website", url: pages[0], pages };
+    }
+    if (!site) continue;
+    out.push({ businessId: b.id, agentId: `${MKT_PREFIX}${b.id}`, name: b.name, kind: b.kind, description: b.description, channels: b.channels, site, active: (b.status ?? "active") === "active" && isActiveBusiness(b.id) });
+  }
+  return out;
+}
+
+export const hostOf = (s: SiteDef) => { try { return new URL(s.pages?.[0] ?? s.url).hostname; } catch { return ""; } };
+
+// ---------- KPIs ----------
+
+const WEBSITE_KPIS: KpiDef[] = [
+  { key: "seo_score", label: "SEO-score (gemiddeld per pagina, 0-100)", better: "up" },
+  { key: "seo_basics_ok_pct", label: "Pagina's met alle basis in orde", unit: "%", better: "up" },
+  { key: "seo_broken_links", label: "Kapotte interne links", better: "down" },
+  { key: "seo_sitemap_pages", label: "Pagina's in de sitemap", better: "up" },
+  { key: "seo_money_link_pct", label: "Pagina's met een link naar de planner/bestelling", unit: "%", better: "up" },
+  { key: "seo_site_issues", label: "Problemen voor de hele site (robots, sitemap, links)", better: "down" },
+];
+const LISTING_KPIS: KpiDef[] = [
+  { key: "seo_score", label: "Listing-score (gemiddeld, 0-100)", better: "up" },
+  { key: "seo_basics_ok_pct", label: "Listings met alle basis in orde", unit: "%", better: "up" },
+  { key: "seo_keyword_pct", label: "Zoekwoorden van de strategie in titel/README", unit: "%", better: "up" },
+  { key: "listings_public", label: "Publieke listings", better: "up" },
+  { key: "users_30d", label: "Gebruikers (30 dagen, alle listings)", better: "up" },
+  { key: "runs_total", label: "Runs (totaal, alle listings)", better: "up" },
+];
+
+/** The business's own numbers, copied from the agent that already measures them (no second source of truth). */
+export const NUMBERS_FROM: Record<string, { agentId: string; kpis: KpiDef[] }> = {
+  roadgem: { agentId: "roamgem-growth", kpis: GROWTH_KPIS.filter((k) => ["users_new_7d", "trips_7d", "plus_members"].includes(k.key)) },
+  "crash-explainer": { agentId: "crash-explainer", kpis: CRASH_KPIS.filter((k) => ["reply_pct_14d", "orders_30d"].includes(k.key)) },
+};
+
+export function kpisFor(s: SiteBusiness): KpiDef[] {
+  return s.site.kind === "store-listing" ? LISTING_KPIS : [...WEBSITE_KPIS, ...(NUMBERS_FROM[s.businessId]?.kpis ?? [])];
+}
+
+/** RoamGem's marketing strategy is kept by its growth strategist (roamgem-growth); this agent adds the site and SEO work. */
+export const SHARED_STRATEGY: Record<string, string> = { roadgem: "roamgem-growth" };
+
+// ---------- what it works on, and what it researches ----------
+
+const ABOUT_EN: Record<string, string> = {
+  roadgem: "RoamGem (roamgem.com), a road-trip planner for Europe (car, EV, campervan): route, real costs per day (fuel, tolls, vignettes, low-emission zones), " +
+    "places to sleep and checked gems on the way; free plan, Plus and a trip pass, affiliate links. A React site with prerendered SEO pages (route cost pages, " +
+    "country pages) in 6 languages. Money pages: /plan (the planner) and /pricing.",
+  "crash-explainer": "Crash Explainer (crashexplainer.com): illustrative 2D/3D crash animations for English-speaking personal-injury law firms (US first; UK, " +
+    "Ireland, Canada), USD 390 per video in 72 hours, always labelled 'Illustrative animation'. One-page offer site with demos and an order form (#order); " +
+    "found through cold e-mail to firms and, this agent's job, through search (accident animation, demonstrative evidence) and legal directories.",
+  "apify-store": "The Datawinkel: our data robots (Actors) on the Apify Store under waypoint-data, paid per result, built on open data (Wikipedia/Wikidata, " +
+    "OpenStreetMap). Buyers (AI builders, travel apps) find them through Store search, Google and AI agents (Apify MCP). This agent's job: each public " +
+    "listing's title, description and README (keywords, use cases, example output, pricing) and pages that bring searchers to the listings.",
+};
+
+export function aboutFor(s: SiteBusiness): string {
+  return `${ABOUT_EN[s.businessId] ?? `${s.name} (${s.site.url}), ${s.kind}: ${s.description}`} International, English-first; never only one small country.`;
+}
+
+const WEBSITE_LENSES = [
+  "Technical SEO checklist 2026 for small sites: titles, meta descriptions, canonicals, hreflang, structured data, Core Web Vitals; what still moves rankings, with sources",
+  "Client-side rendered (React/SPA) sites and SEO in 2026: how Google, Bing and AI crawlers (GPTBot, PerplexityBot) handle JavaScript, prerendering and server rendering, with data",
+  "Getting cited by AI search in 2026 (ChatGPT search, Perplexity, Google AI Overviews): what pages get quoted, structured data, llms.txt, with studies and numbers",
+  "Internal linking for conversions and rankings 2026: links from content pages to money pages, anchor text, case studies with numbers",
+  "Title tag and meta description studies 2025-2026: length, query first, numbers and years in titles, click-through effects with data",
+];
+const LISTING_LENSES = [
+  "Apify Store search ranking 2026: what decides the order (title, description, README, users, ratings, categories), official Apify docs and top publishers' advice",
+  "Best-selling Apify Actors 2026: their titles, descriptions and README structure (use cases, example output, pricing table, FAQ), with user numbers",
+  "Apify Actors as tools for AI agents 2026 (Apify MCP server, LangChain, OpenAI agents): how buyers find them and what the listings say",
+  "Use-case pages and tutorials that bring searchers to data APIs 2026 (blog posts, GitHub examples, dev.to, Medium): traffic and conversion numbers",
+  "Pay-per-result pricing on API marketplaces 2026 (Apify, RapidAPI): how price shown on the listing affects trials and users, with data",
+];
+
+const BUSINESS_LENSES: Record<string, string[]> = {
+  roadgem: [
+    "Programmatic SEO for travel 2026: route pages ('X to Y by car'), cost-of-driving pages, country toll and vignette pages; traffic numbers and what Google rewards",
+    "Road-trip planner sites and their SEO 2026 (Roadtrippers, Wanderlog, ViaMichelin, Rome2Rio): which page types rank, keywords, traffic estimates with sources",
+    "Search demand for road-trip costs in Europe 2026: tolls, vignettes, low-emission zones, fuel cost per route; keyword volumes by country with sources",
+    "Pinterest and YouTube as search engines for road trips 2026: pins and videos that send traffic to planners, with numbers",
+    "Multilingual SEO 2026: hreflang, ?lang= parameters vs subfolders, translated route pages; what works for small sites, with sources",
+  ],
+  "crash-explainer": [
+    "SEO for 'accident reconstruction animation' and 'demonstrative evidence animation' 2026: who ranks (forensic studios, legal-tech), keyword volumes, with sources",
+    "How personal-injury lawyers in the US find vendors online 2026: Google, legal directories (Avvo, Justia, FindLaw, Expert Institute), bar association vendor lists, with sources",
+    "Legal vendor directories and expert marketplaces 2026 for demonstrative evidence: listing costs, free listings, what converts, with numbers",
+    "Landing pages that convert law firms 2026: demos, prices shown, turnaround, trust signals (confidentiality, labels); B2B conversion benchmarks with sources",
+    "Case-type pages for crash animations 2026 (rear-end, intersection, pedestrian, truck crashes): search demand and how competitors structure them",
+  ],
+  "apify-store": [
+    "Search demand 2026 for travel and places data APIs (tourist attractions API, points of interest API, things to do API): keyword volumes and who ranks",
+    "README SEO on marketplaces 2026: keyword placement, headings, example JSON, how Apify listings appear in Google, with examples and numbers",
+  ],
+};
+
+/** 8 to 12 lenses: the kind's own, then the business's (or two built from its definition for a new business). */
+export function lensesFor(s: SiteBusiness): string[] {
+  const own = BUSINESS_LENSES[s.businessId] ?? [
+    `How ${s.kind} businesses like ${s.name} get found through search in 2026: page types that rank, keywords, competitors, with sources`,
+    `Where buyers of ${s.kind} look online in 2026 (search, directories, marketplaces, communities) and what converts them, with numbers`,
+    `Structured data and rich results 2026 that fit a ${s.kind} site: which schema types show up in Google, with examples`,
+  ];
+  const base = s.site.kind === "store-listing" ? [...LISTING_LENSES, ...WEBSITE_LENSES.slice(2, 5)] : WEBSITE_LENSES;
+  return [...base, ...own].slice(0, 12);
+}
+
+// ---------- hard rules ----------
+
+export const MKT_HARD_LESSONS: SeedLesson[] = [
+  { key: "hard-mkt-no-link-schemes", kind: "hard", polarity: "avoid", why: "Google spam policies (link schemes); ban-risico.",
+    pattern: "\\b(buy(ing)? (back)?links?|(back)?links? kopen|paid links?|pbns?|private blog networks?|link (farms?|exchanges?|schemes?)|comment spam|forum spam|spam\\w*)\\b",
+    rule: "Geen gekochte links, linknetwerken (PBN), linkruil of spam in reacties en fora." },
+  { key: "hard-mkt-no-tricks", kind: "hard", polarity: "avoid", why: "Google spam policies: cloaking, keyword stuffing, hidden text, doorway pages.",
+    pattern: "\\b(cloak\\w*|keyword[- ]stuff\\w*|hidden text|verborgen tekst|doorway pages?|scraped content|auto-?generated spam)\\b",
+    rule: "Geen trucs: geen cloaking, keyword stuffing, verborgen tekst of doorway-pagina's; elke pagina helpt de bezoeker echt." },
+  { key: "hard-mkt-no-fake", kind: "hard", polarity: "avoid", why: "CLAUDE.md: eerlijk en legaal; ban-risico.",
+    pattern: "\\b(fake reviews?|nep-?reviews?|fake (ratings?|testimonials?)|astroturf\\w*|sockpuppets?)\\b",
+    rule: "Geen nep-reviews, verzonnen getuigenissen of nepaccounts." },
+  { key: "hard-mkt-proposes", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne 15 dec: de agent stelt voor, de werkblokken voeren uit.",
+    rule: "De agent verandert nooit zelf een website of listing en post nooit: elk voorstel gaat naar de wachtrij; kleine RoamGem-teksten en nieuwe RoamGem-SEO-pagina's mogen na controle zonder Jarne, de rest pas na zijn akkoord." },
+  { key: "hard-mkt-new-platform", kind: "hard", polarity: "prefer", pattern: null, why: "CLAUDE.md: nieuwe platformen of accounts eerst Jarne.",
+    rule: "Een nieuw platform of account (Search Console, een gids, een advertentieaccount) is altijd eerst een voorstel aan Jarne." },
+  { key: "hard-mkt-international", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne 15 dec: breed en internationaal.",
+    rule: "Breed en Engelstalig eerst; nooit een strategie voor één klein land." },
+];
+
+const BUSINESS_HARD: Record<string, SeedLesson[]> = {
+  "crash-explainer": [{ key: "hard-mkt-crash-illustrative", kind: "hard", polarity: "avoid", why: "Crash Explainer: altijd 'Illustrative animation', nooit forensisch bewijs.",
+    pattern: "\\b(forensic(ally)? accurate|exact reconstruction|expert (witness|testimony)|court[- ]certified|guaranteed? (to win|admissib\\w*|settlement))\\b",
+    rule: "Nooit beloven dat een animatie forensisch exact, bewijs of gegarandeerd toelaatbaar is: altijd illustratief, gebouwd uit de feiten van het kantoor." }],
+  roadgem: [{ key: "hard-mkt-rg-facts", kind: "hard", polarity: "prefer", pattern: null, why: "RoamGem: prijzen en regels veranderen per jaar.",
+    rule: "Prijzen, tolls, vignetten en milieuzones op een pagina altijd met een officiële bron van dit jaar; nooit een cijfer gokken voor een betere titel." }],
+  "apify-store": [{ key: "hard-mkt-dw-honest-data", kind: "hard", polarity: "avoid", why: "Datawinkel: alleen open data, geen persoonsgegevens.",
+    pattern: "\\b(personal data|e-?mail addresses|phone numbers|persoonsgegevens|scrape (google|linkedin|instagram))\\b",
+    rule: "Een listing belooft alleen wat de Actor echt levert uit open data; nooit persoonsgegevens of gesloten bronnen." }],
+};
+export const hardLessonsFor = (s: SiteBusiness): SeedLesson[] => [...MKT_HARD_LESSONS, ...(BUSINESS_HARD[s.businessId] ?? [])];
+
+// ---------- the living strategy ----------
+
+export const StrategySchema = z.object({
+  summary: z.string(),
+  buyers: z.array(z.object({ who: z.string(), need: z.string(), where: z.string() })),
+  positioning: z.string(),
+  channels: z.array(z.object({ name: z.string(), rank: z.number(), why: z.string(), kpi: z.string() })),
+  seo: z.object({ targetQueries: z.array(z.string()), pageIdeas: z.array(z.string()), technical: z.array(z.string()) }),
+  nextSteps: z.array(z.string()),
+  openQuestions: z.array(z.string()),
+  sources: z.array(z.string()),
+});
+export type MarketingStrategy = z.infer<typeof StrategySchema>;
+
+const cut = (s: string, n: number) => String(s ?? "").trim().slice(0, n);
+const list = (xs: string[], n: number, len: number) => xs.map((x) => cut(x, len)).filter(Boolean).slice(0, n);
+
+/** Sane lengths, channels in rank order, KPIs it knows, sources only from the evidence bank. */
+export function cleanStrategy(s: MarketingStrategy, o: { bankUrls: Set<string>; kpis: KpiDef[] }): MarketingStrategy {
+  const keys = new Set(o.kpis.map((k) => k.key));
+  return {
+    summary: cut(s.summary, 1200),
+    buyers: s.buyers.slice(0, 6).map((b) => ({ who: cut(b.who, 120), need: cut(b.need, 300), where: cut(b.where, 300) })),
+    positioning: cut(s.positioning, 600),
+    channels: [...s.channels].sort((a, b) => a.rank - b.rank).slice(0, 8).map((c, i) => ({ name: cut(c.name, 80), rank: i + 1, why: cut(c.why, 400), kpi: keys.has(c.kpi) ? c.kpi : "" })),
+    seo: { targetQueries: list(s.seo.targetQueries, 15, 100), pageIdeas: list(s.seo.pageIdeas, 12, 200), technical: list(s.seo.technical, 10, 200) },
+    nextSteps: list(s.nextSteps, 8, 300),
+    openQuestions: list(s.openQuestions, 6, 300),
+    sources: [...new Set(s.sources.map((u) => normalizeUrl(u)).filter((u): u is string => !!u && o.bankUrls.has(u)))].slice(0, 20),
+  };
+}
+
+export const StrategyCriticSchema = z.object({ attack: z.string(), score: z.number(), verdict: z.enum(["pass", "fail"]) });
+
+// ---------- proposals ----------
+
+export const WEBSITE_KINDS = ["title", "meta-description", "h1", "internal-link", "structured-data", "new-page", "content", "technical"] as const;
+export const LISTING_KINDS = ["listing-title", "listing-description", "readme", "new-page"] as const;
+export const KIND_NL: Record<string, string> = {
+  title: "titel", "meta-description": "meta description", h1: "h1", "internal-link": "interne link", "structured-data": "gestructureerde data",
+  "new-page": "nieuwe pagina", content: "tekst", technical: "techniek", "listing-title": "listingtitel", "listing-description": "listingbeschrijving", readme: "README",
+};
+
+export const CandidateSchema = z.object({ proposals: z.array(z.object({
+  kind: z.string(), page: z.string(), current: z.string(), proposed: z.string(), targetQuery: z.string(), why: z.string(), metric: z.string(),
+  size: z.enum(["small", "big"]), evidenceUrls: z.array(z.string()), lessonKey: z.string(), lessonRule: z.string(),
+})) });
+export type Candidate = z.infer<typeof CandidateSchema>["proposals"][number];
+export const ProposalCriticSchema = z.object({ reviews: z.array(z.object({ index: z.number(), attack: z.string(), score: z.number(), verdict: z.enum(["pass", "fail"]) })) });
+export const CRITIC_MIN = 6;
+/** At most this many new proposals per run (twice a week). */
+export const PER_RUN = 3;
+
+export type ProposalStatus = "proposed" | "approved" | "rejected" | "done" | "kept" | "dropped";
+export interface SiteProposal {
+  id: string; agentId: string; businessId: string; kind: string; page: string | null; current: string | null; proposed: string; targetQuery: string | null;
+  why: string; metric: string; size: "small" | "big"; evidenceUrls: string[]; lessonKey: string; lessonRule: string; critic: string; score: number;
+  autonomy: "after-check" | "jarne"; status: ProposalStatus; createdAt: string; approvalId: string | null; approvedAt: string | null; approvedBy: string | null;
+  doneAt: string | null; doneNote: string | null; measuredAt: string | null; baseline: number | null; result: number | null; liftPct: number | null; verdict: string | null;
+}
+
+const LENGTHS: Record<string, [number, number, string]> = {
+  title: [20, 65, "titel moet 20 tot 65 tekens zijn"],
+  "listing-title": [20, 70, "listingtitel moet 20 tot 70 tekens zijn"],
+  "meta-description": [70, 160, "meta description moet 70 tot 160 tekens zijn"],
+  "listing-description": [70, 300, "listingbeschrijving moet 70 tot 300 tekens zijn"],
+};
+
+/** Hard gates in code before the critic sees a proposal. */
+export function proposalGates(c: Candidate, o: { sb: SiteBusiness; kpis: KpiDef[]; open: { kind: string; page: string | null; proposed: string }[]; lessons: LessonLike[] }): string[] {
+  const g: string[] = [];
+  const listing = o.sb.site.kind === "store-listing";
+  const all = [...WEBSITE_KINDS, ...LISTING_KINDS] as string[];
+  if (!all.includes(c.kind)) g.push("onbekende soort voorstel");
+  else if (listing && !(LISTING_KINDS as readonly string[]).includes(c.kind)) g.push("past niet bij een store-listing");
+  else if (!listing && !(WEBSITE_KINDS as readonly string[]).includes(c.kind)) g.push("past niet bij een website");
+  const proposed = c.proposed.trim();
+  if (!proposed) g.push("leeg voorstel");
+  if (proposed.length > 4000) g.push("voorstel te lang");
+  const page = c.page.trim();
+  const host = listing ? "apify.com" : hostOf(o.sb.site);
+  if (page && !sameSite(page, host)) g.push("pagina niet op de eigen site");
+  if (!page && c.kind !== "new-page") g.push("geen pagina");
+  if (c.kind === "new-page" && !c.targetQuery.trim()) g.push("nieuwe pagina zonder zoekvraag");
+  const len = LENGTHS[c.kind];
+  if (len && (proposed.length < len[0] || proposed.length > len[1])) g.push(len[2]);
+  if (c.current.trim() && proposed === c.current.trim()) g.push("verandert niets");
+  if (!o.kpis.some((k) => k.key === c.metric)) g.push(`onbekende KPI "${c.metric}"`);
+  if (o.open.some((p) => p.kind === c.kind && (p.page ?? "") === page && (["title", "meta-description", "h1", "listing-title", "listing-description"].includes(c.kind) || similarity(p.proposed, proposed) >= 0.6))) g.push("lijkt op een open voorstel");
+  for (const l of o.lessons) {
+    if (l.kind !== "hard" || l.polarity !== "avoid" || !l.pattern || l.status !== "kept") continue;
+    let re: RegExp | null = null;
+    try { re = new RegExp(l.pattern, "i"); } catch { re = null; }
+    if (re?.test(`${c.kind} ${proposed} ${c.why}`)) g.push(`botst met ${l.key}`);
+  }
+  return g;
+}
+
+/**
+ * CLAUDE.md, Autonomy (Jarne, 12 Dec): small RoamGem text fixes and new RoamGem SEO pages may go without Jarne once a
+ * second agent has checked the work (the work block that implements it); everything else visible waits for his approval.
+ */
+const SMALL_TEXT = new Set(["title", "meta-description", "h1", "internal-link", "structured-data", "content"]);
+export const AUTONOMY_BUSINESSES = new Set(["roadgem"]);
+export function autonomyOf(businessId: string, c: Pick<Candidate, "kind" | "size">): "after-check" | "jarne" {
+  if (!AUTONOMY_BUSINESSES.has(businessId)) return "jarne";
+  return c.kind === "new-page" || (c.size === "small" && SMALL_TEXT.has(c.kind)) ? "after-check" : "jarne";
+}
+
+/** A candidate that passed the gates and the critic, as stored. */
+export function shapeProposal(c: Candidate, m: { id: string; agentId: string; businessId: string; critic: string; score: number; now: Date; bankUrls: Set<string> }): SiteProposal {
+  const autonomy = autonomyOf(m.businessId, c);
+  const key = (c.lessonKey.startsWith("taste-") ? c.lessonKey : `taste-${c.lessonKey}`).replace(/[^a-z0-9-]/gi, "-").toLowerCase().slice(0, 60);
+  return {
+    id: m.id, agentId: m.agentId, businessId: m.businessId, kind: c.kind, page: c.page.trim() || null, current: c.current.trim().slice(0, 2000) || null,
+    proposed: c.proposed.trim().slice(0, 4000), targetQuery: c.targetQuery.trim().slice(0, 120) || null, why: c.why.trim().slice(0, 600), metric: c.metric, size: c.size,
+    evidenceUrls: [...new Set(c.evidenceUrls.map((u) => normalizeUrl(u)).filter((u): u is string => !!u && m.bankUrls.has(u)))].slice(0, 6),
+    lessonKey: key, lessonRule: c.lessonRule.trim().slice(0, 300), critic: m.critic.slice(0, 400), score: m.score, autonomy,
+    status: autonomy === "after-check" ? "approved" : "proposed", createdAt: m.now.toISOString(), approvalId: null,
+    approvedAt: autonomy === "after-check" ? m.now.toISOString() : null, approvedBy: autonomy === "after-check" ? "autonomie (na controle)" : null,
+    doneAt: null, doneNote: null, measuredAt: null, baseline: null, result: null, liftPct: null, verdict: null,
+  };
+}
+
+// ---------- Jarne's to-do ----------
+
+/** Either key ends the item (Google Search Console or Bing Webmaster Tools, read only). */
+export const RANKING_ENV = ["GOOGLE_SEARCH_CONSOLE_KEY", "BING_WEBMASTER_API_KEY"] as const;
+export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string }
+
+/**
+ * Real ranking data (which searches show the site, clicks, position) needs Google Search Console or Bing Webmaster Tools:
+ * a new platform connection, so only a proposal to Jarne. Derived: gone once one of the keys exists.
+ */
+export async function jarneTodo(businessId: string, env: Record<string, string | undefined> = process.env, list = siteBusinesses()): Promise<TodoItem[]> {
+  const s = list.find((x) => x.businessId === businessId);
+  if (!s || s.site.kind !== "website" || RANKING_ENV.some((k) => (env[k] ?? "").trim())) return [];
+  const bing = s.channels.some((c) => /bing webmaster/i.test(c));
+  return [{
+    id: `seo-ranking-${businessId}`,
+    title: `Voorstel: echte zoekposities voor ${hostOf(s.site)} (Google Search Console of Bing Webmaster Tools, gratis)`,
+    detail: "De marketing- en SEO-strateeg ziet nu de techniek van de site (titels, links, sitemap), maar niet op welke zoekopdrachten hij verschijnt, " +
+      "hoeveel klikken en op welke plaats. Dat geeft alleen Search Console of Bing Webmaster Tools; beide gratis, maar een nieuwe koppeling is jouw beslissing. " +
+      `${bing ? "Bing Webmaster Tools staat al voor deze site (5 dec). " : ""}Zeg ja, dan zoekt Claude de stappen uit; zodra ${RANKING_ENV.join(" of ")} op Railway staat, verdwijnt deze regel.`,
+    section: "marketing",
+  }];
+}
+
+// ---------- the night schedule ----------
+
+/** One slot per strategist (02:03-05:30 Prague, free minutes); a new business takes the next free slot. */
+export const MKT_SLOTS = [
+  { daily: "3 2", propose: "33 2", retro: "18 3" },
+  { daily: "8 2", propose: "38 2", retro: "23 3" },
+  { daily: "13 2", propose: "43 2", retro: "28 3" },
+  { daily: "18 2", propose: "48 2", retro: "33 3" },
+  { daily: "23 2", propose: "53 2", retro: "38 3" },
+  { daily: "28 2", propose: "58 2", retro: "48 3" },
+];
+
+const hm = (s: string) => { const [m, h] = s.split(" "); return `${h.padStart(2, "0")}:${m.padStart(2, "0")}`; };
+
+export function marketingSchedule(sites: SiteBusiness[] = siteBusinesses()): ScheduleEntry[] {
+  return sites.slice(0, MKT_SLOTS.length).flatMap((s, i) => {
+    const t = MKT_SLOTS[i];
+    return [
+      { cron: `${t.daily} * * *`, agentId: s.agentId, type: "mkt_daily", label: `Elke nacht om ${hm(t.daily)}: SEO-check van ${hostOf(s.site)}, KPI's, voorstellen bijwerken, onderzoek met bronnen`, staleAfterMin: 26 * 60 },
+      { cron: `${t.propose} * * 3,6`, agentId: s.agentId, type: "mkt_propose", label: `Woensdag en zaterdag om ${hm(t.propose)}: hoogstens ${PER_RUN} verbeteringen voor ${s.name} (criticus eerst), één goedkeuring`, staleAfterMin: 5 * 24 * 60 },
+      { cron: `${t.retro} * * 0`, agentId: s.agentId, type: "mkt_retro", label: `Elke zondag om ${hm(t.retro)}: retro van marketing & SEO ${s.name} (meten, lessen, strategie)`, staleAfterMin: 8 * 24 * 60 },
+    ];
+  });
+}

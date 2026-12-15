@@ -65,6 +65,7 @@ import { ideaLabRoutes } from "./ideaLabRoutes.js";
 import { apifyStoreRoutes } from "./apifyStoreRoutes.js";
 import { datawinkelRoutes } from "./datawinkelRoutes.js";
 import { learningRoutes } from "./learningRoutes.js";
+import { marketingRoutes } from "./marketingRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { crashHost } from "./crashHost.js";
 import { startScheduler } from "./scheduler.js";
@@ -260,6 +261,7 @@ ideaLabRoutes(app, requireAdmin);
 apifyStoreRoutes(app, requireAdmin);
 datawinkelRoutes(app, requireAdmin);
 learningRoutes(app, requireAdmin);
+marketingRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
 crashExplainerRoutes(app, requireAdmin);
 

@@ -20,6 +20,7 @@ import { renderGames } from "./js/games.js";
 import { renderApify } from "./js/apify.js";
 import { renderLearning, renderLearningGroup } from "./js/learning.js";
 import { renderCrash } from "./js/crash.js";
+import { renderMarketing } from "./js/marketing.js";
 import { renderTelegram } from "./js/telegram.js";
 import { renderEconomics } from "./js/economics.js";
 import { renderDocs } from "./js/docs.js";
@@ -94,7 +95,14 @@ function render() {
   // Every agent learns (15 Dec): a coach per YouTube channel (ids yt-*, from the API list) and Crash Explainer's block.
   if (active === "youtube" && !document.getElementById("youtube-learning")?.contains(document.activeElement)) renderLearningGroup("yt-", "youtube-learning");
   if (active === "crash" && !document.getElementById("crash-learning")?.contains(document.activeElement)) renderLearning("crash-explainer", "crash-learning");
+  // Marketing & SEO per business (15 Dec): the overview of every strategist, and each business's own block on its page.
+  for (const [section, box, business] of MARKETING_BLOCKS) {
+    if (active === section && !document.getElementById(box)?.contains(document.activeElement)) renderMarketing(box, business);
+  }
 }
+
+/** Where the marketing & SEO blocks go: the overview (every business, from the API list) and the pages that exist. */
+const MARKETING_BLOCKS = [["marketing", "marketing-body", null], ["routify", "routify-marketing", "roadgem"], ["crash", "crash-marketing", "crash-explainer"], ["apify", "apify-marketing", "apify-store"]];
 
 async function load() {
   try {
@@ -134,6 +142,7 @@ window.addEventListener("section", (e) => {
   if (active === "routify") renderLearning("roamgem-growth", "routify-growth");
   if (active === "youtube") renderLearningGroup("yt-", "youtube-learning");
   if (active === "crash") { renderCrash(); renderLearning("crash-explainer", "crash-learning"); }
+  for (const [section, box, business] of MARKETING_BLOCKS) if (active === section) renderMarketing(box, business);
   if (active === "telegram") renderTelegram();
   if (active === "economics") renderEconomics();
   if (active === "docs") renderDocs();
