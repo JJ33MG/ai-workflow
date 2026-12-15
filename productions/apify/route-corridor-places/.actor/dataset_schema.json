@@ -1,0 +1,54 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "type": "object",
+    "properties": {
+      "name": { "type": ["string", "null"], "description": "Name (or brand/operator when unnamed)" },
+      "category": { "type": "string", "description": "Category it matched, e.g. fuel, ev_charging, custom:shop=bicycle" },
+      "kmFromStart": { "type": "number", "description": "Distance along the route from its start, in km" },
+      "distanceFromRouteM": { "type": "integer", "description": "Straight-line distance from the route, in metres" },
+      "latitude": { "type": "number" },
+      "longitude": { "type": "number" },
+      "brand": { "type": ["string", "null"] },
+      "operator": { "type": ["string", "null"] },
+      "openingHours": { "type": ["string", "null"], "description": "OpenStreetMap opening_hours syntax" },
+      "website": { "type": ["string", "null"] },
+      "phone": { "type": ["string", "null"], "description": "Business phone as mapped in OpenStreetMap" },
+      "address": { "type": ["object", "null"] },
+      "fuelTypes": { "type": "array", "items": { "type": "string" } },
+      "chargingSockets": { "type": "array", "items": { "type": "object" } },
+      "hgv": { "type": ["string", "null"], "description": "Truck access (OSM hgv tag)" },
+      "fee": { "type": ["string", "null"] },
+      "wheelchair": { "type": ["string", "null"] },
+      "osmType": { "type": "string", "enum": ["node", "way", "relation"] },
+      "osmId": { "type": "integer" },
+      "osmUrl": { "type": "string" },
+      "tags": { "type": "object", "description": "All raw OSM tags (only with includeAllTags)" },
+      "source": { "type": "string" },
+      "attribution": { "type": "string" }
+    },
+    "required": ["category", "kmFromStart", "distanceFromRouteM", "latitude", "longitude", "osmType", "osmId", "osmUrl"]
+  },
+  "views": {
+    "overview": {
+      "title": "Places in route order",
+      "transformation": {
+        "fields": ["kmFromStart", "category", "name", "distanceFromRouteM", "brand", "openingHours", "latitude", "longitude", "osmUrl"]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "kmFromStart": { "label": "Km from start", "format": "number" },
+          "category": { "label": "Category" },
+          "name": { "label": "Name" },
+          "distanceFromRouteM": { "label": "Metres off route", "format": "number" },
+          "brand": { "label": "Brand" },
+          "openingHours": { "label": "Opening hours" },
+          "latitude": { "label": "Lat", "format": "number" },
+          "longitude": { "label": "Lon", "format": "number" },
+          "osmUrl": { "label": "OpenStreetMap", "format": "link" }
+        }
+      }
+    }
+  }
+}

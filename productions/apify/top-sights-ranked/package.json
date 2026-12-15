@@ -1,0 +1,17 @@
+{
+  "name": "top-sights-ranked",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The top sights near any place, ranked by how many people actually look them up (Wikipedia pageviews), with type, coordinates, distance, image and summary.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/*.node-test.mjs"
+  },
+  "dependencies": {
+    "apify": "3.8.0"
+  },
+  "engines": { "node": ">=20" },
+  "license": "Apache-2.0"
+}

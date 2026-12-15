@@ -1,0 +1,8 @@
+{ "continue": { "pvipcontinue": "103", "continue": "||description|pageprops|pageimages|info|coordinates" }, "query": { "pages": [
+  { "pageid": 101, "ns": 0, "title": "São Jorge Castle", "description": "Moorish castle in Lisbon, Portugal", "pageprops": { "wikibase_item": "Q900101" }, "thumbnail": { "source": "https://upload.wikimedia.org/castle-640.jpg", "width": 640, "height": 427 }, "pageimage": "Castelo_de_São_Jorge.jpg", "fullurl": "https://en.wikipedia.org/wiki/S%C3%A3o_Jorge_Castle", "pageviews": { "2026-10-16": 900, "2026-10-17": 1100 } },
+  { "pageid": 102, "ns": 0, "title": "Lisbon Cathedral", "description": "Cathedral in Lisbon", "pageprops": { "wikibase_item": "Q900102" }, "fullurl": "https://en.wikipedia.org/wiki/Lisbon_Cathedral", "pageviews": { "2026-10-16": 400, "2026-10-17": null } },
+  { "pageid": 103, "ns": 0, "title": "Rossio railway station", "pageprops": { "wikibase_item": "Q900103" }, "fullurl": "https://en.wikipedia.org/wiki/Rossio_railway_station" },
+  { "pageid": 105, "ns": 0, "title": "Alfama", "pageprops": { "wikibase_item": "Q900105" }, "fullurl": "https://en.wikipedia.org/wiki/Alfama" },
+  { "pageid": 106, "ns": 0, "title": "Café Example Company", "pageprops": { "wikibase_item": "Q900106" }, "fullurl": "https://en.wikipedia.org/wiki/Caf%C3%A9_Example_Company" },
+  { "pageid": 107, "ns": 0, "title": "Small Statue", "fullurl": "https://en.wikipedia.org/wiki/Small_Statue" }
+] } }

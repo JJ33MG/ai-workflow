@@ -1,0 +1,110 @@
+{
+  "title": "Places along a route",
+  "description": "Describe the route in ONE way (waypoints, encoded polyline, GeoJSON or GPX), choose what to find and how far from the road it may be.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "waypoints": {
+      "title": "Waypoints",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Start, optional stops and end, in order. Each is a place name (\"Lyon, France\") or \"lat,lon\" (\"45.764,4.8357\"). 2 to 25 waypoints. Names are looked up with OpenStreetMap Nominatim.",
+      "prefill": ["Munich, Germany", "Verona, Italy"],
+      "sectionCaption": "Route"
+    },
+    "routing": {
+      "title": "How to connect the waypoints",
+      "type": "string",
+      "editor": "select",
+      "enum": ["driving", "straight"],
+      "enumTitles": ["Driving route (OSRM)", "Straight lines between waypoints"],
+      "default": "driving",
+      "description": "Only used with waypoints. Driving uses an OSRM routing server (see Advanced)."
+    },
+    "encodedPolyline": {
+      "title": "Encoded polyline",
+      "type": "string",
+      "editor": "textarea",
+      "description": "A route you already have, as an encoded polyline (Google Directions overview_polyline, OSRM, Mapbox, Valhalla, HERE flexible polyline is NOT supported)."
+    },
+    "polylinePrecision": {
+      "title": "Polyline precision",
+      "type": "integer",
+      "editor": "select",
+      "enum": [5, 6],
+      "enumTitles": ["5 (Google, OSRM default)", "6 (polyline6: Valhalla, OSRM polyline6)"],
+      "default": 5,
+      "description": "Decimal precision of the encoded polyline."
+    },
+    "geoJson": {
+      "title": "GeoJSON route",
+      "type": "object",
+      "editor": "json",
+      "description": "A GeoJSON LineString, MultiLineString, Feature or FeatureCollection ([lon, lat] order)."
+    },
+    "gpx": {
+      "title": "GPX",
+      "type": "string",
+      "editor": "textarea",
+      "description": "The text of a GPX file. Track points are used, else route points."
+    },
+    "categories": {
+      "title": "What to find",
+      "type": "array",
+      "editor": "select",
+      "description": "One or more categories. Each place gets the first category it matches, in the order you chose.",
+      "items": {
+        "type": "string",
+        "enum": ["fuel", "ev_charging", "rest_area", "truck_parking", "parking", "toilets", "drinking_water", "campsite", "hotel", "restaurant", "fast_food", "cafe", "supermarket", "viewpoint", "attraction", "picnic_site", "pharmacy", "hospital", "atm", "car_repair"],
+        "enumTitles": ["Fuel station", "EV charging station", "Rest area / motorway services", "Truck parking", "Parking", "Public toilets", "Drinking water", "Campsite / caravan site", "Hotel / motel / guest house / hostel", "Restaurant", "Fast food", "Café", "Supermarket / convenience store", "Viewpoint", "Attraction / museum / castle", "Picnic site", "Pharmacy", "Hospital", "ATM", "Car repair"]
+      },
+      "default": ["fuel", "ev_charging", "rest_area", "toilets"],
+      "prefill": ["fuel", "ev_charging", "rest_area", "toilets"],
+      "sectionCaption": "What to find"
+    },
+    "customTags": {
+      "title": "Extra OpenStreetMap tags",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Any other OpenStreetMap tag, as key=value (\"amenity=bicycle_repair_station\", \"shop=bicycle\") or a bare key (\"tourism\").",
+      "default": []
+    },
+    "maxDistanceFromRouteM": {
+      "title": "Max distance from the route (metres)",
+      "type": "integer",
+      "minimum": 25,
+      "maximum": 5000,
+      "default": 1000,
+      "unit": "m",
+      "description": "How far from the road a place may be. 25 to 5,000 m."
+    },
+    "maxResults": {
+      "title": "Max results",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20000,
+      "default": 1000,
+      "description": "Stop after this many places (in route order). You pay only for places saved."
+    },
+    "includeAllTags": {
+      "title": "Include all OpenStreetMap tags",
+      "type": "boolean",
+      "default": false,
+      "description": "Add every raw OpenStreetMap tag of each place (field \"tags\")."
+    },
+    "osrmUrl": {
+      "title": "OSRM routing server",
+      "type": "string",
+      "editor": "textfield",
+      "default": "https://router.project-osrm.org",
+      "description": "Base URL of an OSRM server for driving routes. The default is the public OSRM demo server (light use only); for heavy use, run your own or pass a polyline from your routing provider.",
+      "sectionCaption": "Advanced"
+    },
+    "overpassUrl": {
+      "title": "Overpass API endpoint",
+      "type": "string",
+      "editor": "textfield",
+      "description": "Optional: your own or a commercial Overpass endpoint (…/api/interpreter). Empty = public Overpass servers, used politely (one query at a time)."
+    }
+  }
+}

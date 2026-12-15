@@ -1,0 +1,54 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "type": "object",
+    "properties": {
+      "rank": { "type": "integer", "description": "1 = most looked-up sight of this place" },
+      "place": { "type": "string", "description": "The place from the input" },
+      "title": { "type": "string" },
+      "description": { "type": ["string", "null"], "description": "Short description (Wikipedia/Wikidata)" },
+      "summary": { "type": ["string", "null"], "description": "First sentences of the article (CC BY-SA 4.0)" },
+      "category": { "type": "string", "enum": ["museum", "religious", "castle_palace", "monument", "landmark", "nature_park", "entertainment", "shopping_market", "other", "infrastructure", "business", "settlement", "person_event"] },
+      "isSight": { "type": "boolean" },
+      "heritage": { "type": "boolean", "description": "Has a heritage designation (Wikidata P1435), e.g. UNESCO or national monument" },
+      "heritageDesignations": { "type": "array", "items": { "type": "string" } },
+      "pageviews60d": { "type": "integer", "description": "Wikipedia pageviews in the last 60 days" },
+      "avgDailyViews": { "type": "number" },
+      "latitude": { "type": "number" },
+      "longitude": { "type": "number" },
+      "distanceKm": { "type": "number", "description": "Distance from the place's centre" },
+      "wikipediaUrl": { "type": "string" },
+      "wikidataId": { "type": ["string", "null"] },
+      "wikidataUrl": { "type": ["string", "null"] },
+      "imageUrl": { "type": ["string", "null"], "description": "640 px thumbnail (license per file on Wikimedia Commons)" },
+      "imageFile": { "type": ["string", "null"], "description": "Commons file page with author and license" },
+      "instanceOf": { "type": "array", "items": { "type": "string" } },
+      "language": { "type": "string" },
+      "license": { "type": "string" }
+    },
+    "required": ["rank", "place", "title", "category", "pageviews60d", "latitude", "longitude", "wikipediaUrl"]
+  },
+  "views": {
+    "overview": {
+      "title": "Ranked sights",
+      "transformation": {
+        "fields": ["place", "rank", "title", "category", "pageviews60d", "distanceKm", "heritage", "description", "imageUrl", "wikipediaUrl"]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "place": { "label": "Place" },
+          "rank": { "label": "Rank", "format": "number" },
+          "title": { "label": "Sight" },
+          "category": { "label": "Type" },
+          "pageviews60d": { "label": "Views (60 days)", "format": "number" },
+          "distanceKm": { "label": "Km from centre", "format": "number" },
+          "heritage": { "label": "Heritage", "format": "boolean" },
+          "description": { "label": "Description" },
+          "imageUrl": { "label": "Image", "format": "image" },
+          "wikipediaUrl": { "label": "Wikipedia", "format": "link" }
+        }
+      }
+    }
+  }
+}

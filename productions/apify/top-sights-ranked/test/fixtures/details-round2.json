@@ -1,0 +1,7 @@
+{ "batchcomplete": true, "query": { "pages": [
+  { "pageid": 102, "ns": 0, "title": "Lisbon Cathedral", "pageviews": { "2026-10-18": 450 } },
+  { "pageid": 103, "ns": 0, "title": "Rossio railway station", "pageviews": { "2026-10-16": 5000, "2026-10-17": 5000 } },
+  { "pageid": 105, "ns": 0, "title": "Alfama", "pageviews": { "2026-10-16": 3000 } },
+  { "pageid": 106, "ns": 0, "title": "Café Example Company", "pageviews": { "2026-10-16": 50 } },
+  { "pageid": 107, "ns": 0, "title": "Small Statue", "pageviews": { "2026-10-16": 20, "2026-10-17": 5 } }
+] } }

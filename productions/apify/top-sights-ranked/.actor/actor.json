@@ -1,0 +1,18 @@
+{
+  "actorSpecification": 1,
+  "name": "top-sights-ranked",
+  "title": "Top Sights Near Any Place, Ranked by Real Interest (Wikipedia)",
+  "description": "Give a city, area or coordinates and get its sights ranked by how many people actually look them up (60-day Wikipedia pageviews), with type, heritage status, coordinates, distance, image and a short summary. For travel apps, AI trip planners and content.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "minMemoryMbytes": 256,
+  "maxMemoryMbytes": 1024,
+  "defaultMemoryMbytes": 256,
+  "dockerfile": "../Dockerfile",
+  "readme": "../README.md",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  }
+}

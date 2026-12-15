@@ -1,0 +1,58 @@
+{
+  "title": "Top sights near any place",
+  "description": "Places to search around, how far, and how many sights per place.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "places": {
+      "title": "Places",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Cities, areas or landmarks (\"Lisbon\", \"Kyoto\", \"Grand Canyon\") or coordinates as \"lat,lon\". Names are matched to their Wikipedia article. Up to 50 per run.",
+      "prefill": ["Lisbon", "Kyoto"]
+    },
+    "radiusKm": {
+      "title": "Radius (km)",
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 30,
+      "default": 5,
+      "unit": "km",
+      "description": "Search radius around each place, 0.1 to 30 km."
+    },
+    "maxResultsPerPlace": {
+      "title": "Max sights per place",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "default": 50,
+      "description": "The top N sights per place, by 60-day pageviews. You pay only for sights saved."
+    },
+    "language": {
+      "title": "Wikipedia language",
+      "type": "string",
+      "editor": "textfield",
+      "default": "en",
+      "description": "Language edition for titles, summaries and pageviews: en, fr, de, es, it, ja, nl, …"
+    },
+    "onlySights": {
+      "title": "Only sights",
+      "type": "boolean",
+      "default": true,
+      "description": "Leave out stations, schools, hospitals, companies, districts and other non-sights (by their Wikidata type)."
+    },
+    "includeSummary": {
+      "title": "Include a short summary",
+      "type": "boolean",
+      "default": true,
+      "description": "Add the first 3 sentences of each Wikipedia article (CC BY-SA 4.0: attribute Wikipedia when you show it)."
+    },
+    "minPageviews60d": {
+      "title": "Minimum pageviews (60 days)",
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Skip sights with fewer pageviews than this in the last 60 days."
+    }
+  }
+}

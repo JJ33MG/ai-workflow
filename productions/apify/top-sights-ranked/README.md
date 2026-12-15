@@ -1,0 +1,98 @@
+# Top Sights Near Any Place, Ranked by Real Interest (Wikipedia)
+
+Give a city, an area or coordinates and get its **sights ranked by how many people actually look them up**: the sum of
+their Wikipedia pageviews over the last 60 days. Each sight comes with its **type** (museum, castle or palace,
+religious building, monument, landmark, park or nature, entertainment, market), **heritage status**, coordinates,
+distance from the centre, a 640 px image, a short description and a 3-sentence summary.
+
+Lists of "attractions" from map data treat a bench-sized monument and a cathedral the same. This Actor ranks them by
+real-world interest, leaves out stations, schools, companies and districts, and works for **any place on Earth in any
+Wikipedia language**.
+
+## What you can use it for
+
+- **AI trip planners and travel apps**: "the 20 sights worth seeing in Porto" as clean JSON, with images and summaries.
+- **Travel content and SEO**: data-backed "top things to do in …" lists for thousands of cities.
+- **Tour operators and hotels**: what is near this address and how popular is it.
+- **Research**: compare cities by the attention their landmarks get.
+
+## Input
+
+```json
+{
+  "places": ["Lisbon", "Kyoto", "41.3874,2.1686"],
+  "radiusKm": 5,
+  "maxResultsPerPlace": 25,
+  "language": "en",
+  "onlySights": true,
+  "includeSummary": true,
+  "minPageviews60d": 0
+}
+```
+
+- `places`: names (matched to their Wikipedia article: "Lisbon", "Grand Canyon", "Montmartre") or `lat,lon`. Up to 50.
+- `radiusKm`: 0.1 to 30 km around each place.
+- `maxResultsPerPlace`: the top N per place (1 to 500).
+- `language`: Wikipedia edition for titles, summaries and pageviews (`en`, `fr`, `de`, `es`, `it`, `ja`, `nl`, …).
+- `onlySights`: leave out stations, schools, hospitals, companies, districts and towns (on by default).
+- `includeSummary`: the first 3 sentences of each article.
+- `minPageviews60d`: skip sights below this many views.
+
+## Output
+
+One item per sight, `rank` 1 = most looked-up:
+
+```json
+{
+  "rank": 1,
+  "place": "Lisbon",
+  "title": "Belém Tower",
+  "description": "Fortified tower in Lisbon, Portugal",
+  "summary": "Belém Tower is a 16th-century fortification located in Lisbon …",
+  "category": "castle_palace",
+  "isSight": true,
+  "heritage": true,
+  "heritageDesignations": ["Q9259"],
+  "pageviews60d": 61234,
+  "avgDailyViews": 1020.6,
+  "latitude": 38.6916,
+  "longitude": -9.216,
+  "distanceKm": 6.21,
+  "wikipediaUrl": "https://en.wikipedia.org/wiki/Bel%C3%A9m_Tower",
+  "wikidataId": "Q…",
+  "wikidataUrl": "https://www.wikidata.org/wiki/Q…",
+  "imageUrl": "https://upload.wikimedia.org/…/640px-….jpg",
+  "imageFile": "https://commons.wikimedia.org/wiki/File:….jpg",
+  "instanceOf": ["Q…"],
+  "language": "en",
+  "license": "Text: Wikipedia, CC BY-SA 4.0 (attribute and share alike). Types: Wikidata, CC0. Pageviews: Wikimedia, CC0."
+}
+```
+
+(Values above illustrate the format.) A `SUMMARY` record in the key-value store lists, per place, the centre used and
+how many articles were considered.
+
+## Pricing
+
+**Pay per result: $3.00 per 1,000 sights** ($0.003 per sight). You pay only for sights saved, plus Apify's small start
+fee per run. Set a "maximum cost per run" and the Actor stops cleanly when it is reached.
+
+## Limits and good to know
+
+- Ranking uses Wikipedia pageviews of the chosen language edition (last 60 days, human traffic). A sight without an
+  article in that language is not found; try `en` or the local language.
+- Types come from Wikidata ("instance of"). Unusual types are marked `other` and kept.
+- In very dense city centres, Wikipedia returns at most 500 articles per search circle; the Actor then splits the
+  circle into smaller ones automatically.
+- Requests go to the official Wikimedia APIs one at a time, with an identifying User-Agent, as their policy asks.
+- No login, no personal data: people articles are left out with `onlySights`.
+
+## Data license
+
+Summaries and descriptions are Wikipedia text under **CC BY-SA 4.0**: when you show them, credit Wikipedia and link
+the article (`wikipediaUrl`). Wikidata and pageview data are CC0. Images have their own license on their Commons page
+(`imageFile`). Every item carries a `license` field.
+
+## Questions or ideas?
+
+Open an issue on the Actor's **Issues** tab.

@@ -1,0 +1,16 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Output of route-corridor-places",
+  "properties": {
+    "results": {
+      "title": "Places along the route",
+      "description": "One item per place, in route order (default dataset).",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "summary": {
+      "title": "Run summary",
+      "description": "SUMMARY record in the default key-value store: what was searched, how many results, and why the run stopped.",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/SUMMARY"
+    }
+  }
+}

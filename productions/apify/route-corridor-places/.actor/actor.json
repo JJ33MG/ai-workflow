@@ -1,0 +1,18 @@
+{
+  "actorSpecification": 1,
+  "name": "route-corridor-places",
+  "title": "Places Along a Route (OpenStreetMap): Fuel, EV Chargers, Campsites",
+  "description": "Give a route (waypoints, polyline, GeoJSON or GPX) and get every fuel station, EV charger, rest area, campsite, toilet, viewpoint or any OpenStreetMap tag along it, in route order, with km from start and distance from the road.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "minMemoryMbytes": 256,
+  "maxMemoryMbytes": 1024,
+  "defaultMemoryMbytes": 256,
+  "dockerfile": "../Dockerfile",
+  "readme": "../README.md",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  }
+}

@@ -268,6 +268,18 @@ export const BUSINESSES: BusinessDefinition[] = [
     plan: "9 dec: Gravity Toss ingediend (Game ID 206745, wacht op review). Basic Launch = 7 tot 21 dagen bij een klein publiek zonder inkomsten; goede cijfers geven Full Launch en een deel van de advertentie-inkomsten. Daarna om de week één goed spel, gekozen op de cijfers van het vorige.",
   },
   {
+    // Jarne, 15 Dec (pitch "Datawinkel voor AI-bouwers"): "begin met de datawinkel … dat ik geen koper zelf moet benaderen".
+    id: "apify-store",
+    name: "Datawinkel (Apify Store)",
+    kind: "Data-robots (Actors) voor AI-bouwers",
+    description: "Kleine data-robots op de Apify Store: kopers (AI-bouwers, reisapps, logistiek) vinden ze zelf in de Store en betalen per resultaat; Apify houdt 20% en de rekenkosten, wij krijgen de rest. Alleen open data met toelatende voorwaarden (OpenStreetMap, Wikipedia/Wikidata), geen persoonsgegevens, geen logins.",
+    phase: 4,
+    channels: ["Apify Store (betalen per resultaat)"],
+    targetCents: [5_000, 50_000],
+    launching: "15 dec: 2 Actors gebouwd en getest; wachten tot Jarne een Apify-account maakt en ze publiceert (stappen op de pagina Datawinkel)",
+    plan: "Eerst Top Sights Ranked ($3 per 1.000) en Places Along a Route ($1,50 per 1.000). Na publicatie elke week de gebruikers en runs bekijken; wat aanslaat krijgt broertjes (zelfde bron, andere vraag). Onderhoud: de testen draaien bij elke wijziging; de bronnen zijn officiële API's die zelden veranderen.",
+  },
+  {
     // Jarne, 15 Dec (pitch "Crash Explainer"): "we kunnen het gewoon met e-mails doen … maar eerst de eerste paar zelf bekijken".
     id: "crash-explainer",
     name: "Crash Explainer",

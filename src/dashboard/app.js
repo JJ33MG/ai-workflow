@@ -17,6 +17,7 @@ import { renderYoutube } from "./js/youtube.js";
 import { renderClips } from "./js/clips.js";
 import { renderCalendar } from "./js/calendar.js";
 import { renderGames } from "./js/games.js";
+import { renderApify } from "./js/apify.js";
 import { renderCrash } from "./js/crash.js";
 import { renderTelegram } from "./js/telegram.js";
 import { renderEconomics } from "./js/economics.js";
@@ -123,6 +124,7 @@ window.addEventListener("section", (e) => {
   if (active === "clips") renderClips(true);
   if (active === "calendar") renderCalendar();
   if (active === "games") renderGames();
+  if (active === "apify") renderApify();
   if (active === "crash") renderCrash();
   if (active === "telegram") renderTelegram();
   if (active === "economics") renderEconomics();

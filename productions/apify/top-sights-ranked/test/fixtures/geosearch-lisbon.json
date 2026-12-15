@@ -1,0 +1,10 @@
+{ "batchcomplete": true, "query": { "geosearch": [
+  { "pageid": 18091, "ns": 0, "title": "Lisbon", "lat": 38.7253, "lon": -9.15, "dist": 0, "primary": true },
+  { "pageid": 101, "ns": 0, "title": "São Jorge Castle", "lat": 38.7139, "lon": -9.1335, "dist": 1910.2, "primary": true },
+  { "pageid": 102, "ns": 0, "title": "Lisbon Cathedral", "lat": 38.7099, "lon": -9.1335, "dist": 2200.4, "primary": true },
+  { "pageid": 103, "ns": 0, "title": "Rossio railway station", "lat": 38.7145, "lon": -9.1413, "dist": 1420.0, "primary": true },
+  { "pageid": 104, "ns": 0, "title": "Belém Tower", "lat": 38.6916, "lon": -9.2160, "dist": 6800.0, "primary": true },
+  { "pageid": 105, "ns": 0, "title": "Alfama", "lat": 38.7118, "lon": -9.1301, "dist": 2300.0, "primary": true },
+  { "pageid": 106, "ns": 0, "title": "Café Example Company", "lat": 38.7110, "lon": -9.1390, "dist": 1800.0, "primary": true },
+  { "pageid": 107, "ns": 0, "title": "Small Statue", "lat": 38.7200, "lon": -9.1450, "dist": 700.0, "primary": true }
+] } }

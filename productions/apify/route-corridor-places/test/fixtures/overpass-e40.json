@@ -1,0 +1,14 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.7",
+  "osm3s": { "timestamp_osm_base": "2026-12-15T10:00:00Z", "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL." },
+  "elements": [
+    { "type": "node", "id": 1001, "lat": 50.8705, "lon": 4.4710, "tags": { "amenity": "fuel", "name": "Q8 Zaventem", "brand": "Q8", "operator": "Kuwait Petroleum", "opening_hours": "24/7", "fuel:diesel": "yes", "fuel:octane_95": "yes", "fuel:lpg": "no", "hgv": "yes", "website": "https://www.q8.be", "addr:street": "Leuvensesteenweg", "addr:housenumber": "100", "addr:postcode": "1930", "addr:city": "Zaventem" } },
+    { "type": "way", "id": 2002, "center": { "lat": 50.8815, "lon": 4.5195 }, "tags": { "highway": "services", "name": "Aire de Bertem" } },
+    { "type": "node", "id": 1003, "lat": 50.8869, "lon": 4.5710, "tags": { "amenity": "charging_station", "operator": "Ionity", "socket:type2_combo": "4", "socket:type2_combo:output": "350 kW", "fee": "yes" } },
+    { "type": "node", "id": 1004, "lat": 50.9300, "lon": 4.5000, "tags": { "amenity": "fuel", "name": "Far Away Fuel" } },
+    { "type": "node", "id": 1005, "lat": 50.8706, "lon": 4.4720, "tags": { "amenity": "bench" } },
+    { "type": "node", "id": 1006, "lat": 50.8845, "lon": 4.6200, "tags": { "amenity": "toilets", "fee": "no", "wheelchair": "yes" } },
+    { "type": "way", "id": 2007, "tags": { "amenity": "fuel", "name": "No geometry" } }
+  ]
+}
