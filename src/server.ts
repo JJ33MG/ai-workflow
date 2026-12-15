@@ -1156,7 +1156,12 @@ app.get("/auth/meta/callback", async (req, res) => {
   }
 });
 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+  // A request the parser refused (too large, broken JSON) is the sender's mistake: 4xx, and no error in the log.
+  if (err.status && err.status >= 400 && err.status < 500) {
+    res.status(err.status).json({ error: err.message });
+    return;
+  }
   console.error("[http]", err);
   res.status(500).json({ error: err.message });
 });
