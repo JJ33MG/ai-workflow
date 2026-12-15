@@ -23,7 +23,7 @@ export const ADDRESS_PLACEHOLDER = "[BUSINESS POSTAL ADDRESS - Jarne fills this 
 export const AGENT_ID = "crash-explainer";
 export const BUSINESS_ID = "crash-explainer";
 /** The version of /crash-explainer/terms, /confidentiality and /privacy; stored on each order with the time accepted. */
-export const TERMS_VERSION = "2026-12-15-draft";
+export const TERMS_VERSION = "2026-12-15";
 export const SITE_ADDRESS_PLACEHOLDER = "[BUSINESS ADDRESS - to be filled in]";
 
 export interface Demo { title: string; url: string }
@@ -452,7 +452,6 @@ export async function crashView() {
     drafts.some((d) => d.status === "in_review") && "De eerste e-mails nakijken op Telegram of bij Beslissingen",
     !s.demos.length && "Demo's uploaden naar de videoserver (zie het rapport)",
     !filesKey.ok && "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)",
-    "De drie documenten (voorwaarden, vertrouwelijkheid, privacy) laten nakijken door een jurist vóór de eerste bestelling",
   ].filter(Boolean) as string[];
   return {
     settings: { ...s, canSend: gate },

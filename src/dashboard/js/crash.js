@@ -132,7 +132,7 @@ export async function renderCrash() {
       v.filesKey?.ok ? h("p", { class: "flush" }, "🔑 Sleutel CRASH_FILES_KEY: in orde.") : h("p", { class: "flush" }, h("strong", {}, "⚠️ "), v.filesKey?.reason ?? "CRASH_FILES_KEY ontbreekt."),
       h("div", { class: "actions" },
         ...["terms", "confidentiality", "privacy"].map((d) => h("a", { class: "btn btn-sm", href: `/crash-explainer/${d}`, target: "_blank", rel: "noopener" }, `📄 ${d}`))),
-      h("p", { class: "muted flush" }, `Versie van de documenten: ${v.termsVersion} (concept, eerst laten nakijken door een jurist).`)),
+      h("p", { class: "muted flush" }, `Versie van de documenten: ${v.termsVersion}.`)),
     ...(v.orders.length ? v.orders.map((o) => orderRow(o, v.filesKey?.ok)) : [empty("Nog geen bestellingen.")]),
     h("div", { class: "panel" }, h("h2", { class: "flush" }, "Instellingen"), settingsForm(s)));
 }

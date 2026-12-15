@@ -86,7 +86,7 @@ definition to check.
   (a) authorised to share for this purpose, with client consent where required;
   (b) medical records and unneeded personal data removed;
   (c) Terms of Service and Confidentiality & Data Processing Terms accepted.
-  The order stores each confirmation, `termsVersion` (now `2026-12-15-draft`) and `termsAcceptedAt`.
+  The order stores each confirmation, `termsVersion` (now `2026-12-15`; Jarne chose no lawyer review) and `termsAcceptedAt`.
 * The Telegram message about a new order carries only the firm name and e-mail, never the case facts (tested).
 
 ## 5. How files are protected (built)

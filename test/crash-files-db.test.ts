@@ -133,7 +133,7 @@ describe.skipIf(!url)("crash files (DB)", async () => {
     try {
       for (const doc of ["terms", "confidentiality", "privacy"]) {
         const html = await (await fetch(`${base}/crash-explainer/${doc}`)).text();
-        expect(html).toContain("Draft — to be checked by a lawyer before first use.");
+        expect(html).not.toContain("Draft — to be checked by a lawyer"); // Jarne, 15 Dec: no lawyer review, final documents
         expect(html).toContain(ce.TERMS_VERSION);
         expect(html).not.toContain("{{");
       }

@@ -137,15 +137,10 @@ Dashboard → Crash Explainer → Instellingen → **Postadres**: zet er je **be
 contractpartij is en welke toezichthouder: Tsjechië of België) en onderaan elke mail. Zolang het leeg is, staat er
 `[BUSINESS ADDRESS - to be filled in]`.
 
-### 7c. Een jurist laten kijken naar de 3 documenten (jouw beslissing, er wordt niets betaald zonder jouw akkoord)
+### 7c. Geen jurist (Jarne, 15 dec)
 
-De documenten zijn kort en eerlijk geschreven, maar ik ben geen advocaat. Goedkoopste verstandige route:
-- Vraag een **vaste prijs** (geen uurtarief) aan één advocaat voor "review van 3 korte documenten: service terms,
-  data processing terms (GDPR art. 28) en privacy notice, voor een EU-dienst aan Amerikaanse advocatenkantoren".
-  Een gegevensbeschermingsadvocaat in Tsjechië of België (waar je bedrijf staat) is de logische keuze, want de GDPR
-  en jouw aansprakelijkheid vallen onder dat land.
-- Vraag 2-3 offertes en kies; ik zoek gerust kantoren met vaste prijzen voor je op als je dat wil.
-- Tot die review klaar is, staat op elke pagina "Draft — to be checked by a lawyer before first use".
+Jarne kiest ervoor de documenten zelf te gebruiken, zonder review door een jurist. Ze staan daarom zonder
+"Draft"-vermelding online. Wordt de dienst groter of komt er een geschil, dan kan dat later alsnog.
 
 Daarnaast nog voor de eerste bestelling (doe ik zodra je groen licht geeft): nakijken of Railway een
 verwerkersovereenkomst (DPA) heeft en in welke regio de data staat, en de e-mailaanbieder in de documenten invullen
