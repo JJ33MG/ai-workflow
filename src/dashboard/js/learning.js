@@ -144,8 +144,11 @@ export async function renderLearningGroup(prefix, target) {
   }
 }
 
-/** Renders the learning block of one agent into a container (element or id). */
-export async function renderLearning(agentId, target) {
+/**
+ * Renders the learning block of one agent into a container (element or id). `tests: false` leaves out the loop's tests
+ * and their weekly limit, for an agent that proposes through its own queue (the marketing & SEO strategists).
+ */
+export async function renderLearning(agentId, target, o = {}) {
   const root = typeof target === "string" ? document.getElementById(target) : target;
   if (!root) return;
   try {
@@ -154,14 +157,14 @@ export async function renderLearning(agentId, target) {
     fill(root,
       h("div", { class: "panel" },
         h("h3", {}, `${v.agent.name}: leert elke dag`),
-        h("p", { class: "muted flush" }, `Kost vandaag ${eur(v.spentTodayCents)} van ${eur(v.settings.capCents)} (${pct}%) · ${v.evidence.count} stukken bewijs · max ${v.settings.proposalsPerWeek} voorstel(len) per week · geeft niets uit en post niets zelf`),
+        h("p", { class: "muted flush" }, `Kost vandaag ${eur(v.spentTodayCents)} van ${eur(v.settings.capCents)} (${pct}%) · ${v.evidence.count} stukken bewijs · ${o.tests === false ? "" : `max ${v.settings.proposalsPerWeek} voorstel(len) per week · `}geeft niets uit en post niets zelf`),
         h("div", { class: "actions" },
           [10, 15, 30, 50].map((c) => h("button", { class: `btn btn-sm ${v.settings.capCents === c ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, `/api/learning/${encodeURIComponent(agentId)}/settings`, { capCents: c }) }, `max ${eur(c)}/dag`)),
-          [1, 2].map((n) => h("button", { class: `btn btn-sm ${v.settings.proposalsPerWeek === n ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, `/api/learning/${encodeURIComponent(agentId)}/settings`, { proposalsPerWeek: n }) }, `${n} voorstel/week`)))),
+          o.tests === false ? null : [1, 2].map((n) => h("button", { class: `btn btn-sm ${v.settings.proposalsPerWeek === n ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, `/api/learning/${encodeURIComponent(agentId)}/settings`, { proposalsPerWeek: n }) }, `${n} voorstel/week`)))),
       strategy(agentId, v.strategy),
       h("div", { class: "panel" }, h("h3", {}, "Scorebord"), scoreboard(v)),
       study(v.study),
-      h("div", { class: "stack" }, h("h3", {}, "Tests"), ...tests(agentId, v)),
+      o.tests === false ? null : h("div", { class: "stack" }, h("h3", {}, "Tests"), ...tests(agentId, v)),
       h("div", { class: "panel" }, h("h3", {}, "Lessen"), ...lessons(v).flat()),
       h("div", { class: "panel" }, h("h3", {}, `Bewijs (laatste ${v.evidence.latest.length} van ${v.evidence.count})`), evidence(v)),
       v.guidance ? h("div", { class: "panel" }, h("h3", {}, `Richtlijnen uit de retro (versie ${v.guidance.version})`),

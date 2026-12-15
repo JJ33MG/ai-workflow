@@ -23,7 +23,7 @@ describe("Jarne's to-do across businesses (guard)", () => {
   it("every module that exports jarneTodo() is registered, with a business that exists", async () => {
     const files = await filesExportingJarneTodo();
     expect(files.length).toBeGreaterThanOrEqual(2);
-    const registered = TODO_PROVIDERS.map((p) => p.module).sort();
+    const registered = [...new Set(TODO_PROVIDERS.map((p) => p.module))].sort();
     expect(files.map((f) => path.basename(f, ".ts")).sort()).toEqual(registered);
     for (const p of TODO_PROVIDERS) expect(BUSINESSES.some((b) => b.id === p.business), p.business).toBe(true);
   });
@@ -38,9 +38,12 @@ describe("Jarne's to-do across businesses (guard)", () => {
     for (const p of TODO_PROVIDERS.filter((x) => isActiveBusiness(x.business))) {
       const g = groups.find((x) => x.business === p.business);
       expect(g, p.business).toBeDefined();
-      expect(g).toMatchObject({ stopped: null, items: [{ title: "step" }] });
+      expect(g).toMatchObject({ stopped: null });
+      // one group per business, with the items of every module that serves it
+      expect(g!.items.map((i) => i.title)).toEqual(TODO_PROVIDERS.filter((x) => x.business === p.business).map(() => "step"));
       expect(g!.name).toBe(BUSINESSES.find((b) => b.id === p.business)!.name);
     }
+    expect(new Set(groups.map((g) => g.business)).size).toBe(groups.length);
     expect(groups.find((g) => g.business === "ebay")?.stopped).toMatch(/stopped/);
     expect(groups.find((g) => g.business === "games")).toMatchObject({ items: [], error: "boom" });
     // in the order of src/businesses.ts

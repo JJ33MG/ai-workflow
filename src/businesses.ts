@@ -33,6 +33,24 @@ export interface Product {
 
 export type BusinessStatus = "active" | "parked" | "stopped";
 
+/**
+ * A business's own website or store listing (Jarne, 15 Dec: "alle bedrijvenwebsites moeten gepusht worden op ieder zijn
+ * eigen manier"). Every business with one gets its own marketing & SEO strategist (lib/siteMarketing.ts), without edits
+ * elsewhere. "website": the strategist reads the site's robots.txt, sitemap and a capped sample of pages on this host only.
+ * "store-listing": `url` is the publisher's page; the listings are derived (the Datawinkel: our public Actors, from
+ * productions/apify/actors.json and Apify's public API under `owner`).
+ */
+export interface SiteDef {
+  kind: "website" | "store-listing";
+  url: string;
+  /** Paths (or "#fragment") of the pages that earn: the planner, the order form. Other pages should link to one. */
+  moneyPaths?: string[];
+  /** Store listings: the publisher's user name on the store. */
+  owner?: string;
+  /** Only these pages (no sitemap crawl), e.g. a game's page on a portal. */
+  pages?: string[];
+}
+
 export interface BusinessDefinition {
   id: string;
   name: string;
@@ -66,6 +84,8 @@ export interface BusinessDefinition {
   liveSince?: string;
   /** Where to see it online. */
   links?: { label: string; url: string }[];
+  /** Its own website or store listing, for its marketing & SEO strategist. */
+  site?: SiteDef;
   products?: () => Promise<Product[]>;
   /** Exact count per status over all products (products() shows only the newest). */
   productCounts?: () => Promise<Record<string, number>>;
@@ -277,6 +297,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     channels: ["Apify Store (betalen per resultaat)"],
     targetCents: [5_000, 50_000],
     liveSince: "2026-12-15",
+    site: { kind: "store-listing", url: "https://apify.com/waypoint-data", owner: "waypoint-data" },
     plan: "Eerst Top Sights Ranked ($3 per 1.000) en Places Along a Route ($1,50 per 1.000). Na publicatie elke week de gebruikers en runs bekijken; wat aanslaat krijgt broertjes (zelfde bron, andere vraag). Onderhoud: de testen draaien bij elke wijziging; de bronnen zijn officiële API's die zelden veranderen.",
   },
   {
@@ -291,6 +312,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     liveSince: "2026-12-15",
     plan: "Fase 1: 2 demo's, aanbodpagina met bestelformulier, leads uit openbare bronnen (alleen info@/intake@), eerste 10 conceptmails ter controle bij Jarne. Daarna (Jarne, 15 dec): 3 mailboxen op 2 aparte domeinen, 3-4 weken opwarmen van 10 naar 150 mails per dag (max. 50 per mailbox), alleen landen die de landentabel toelaat, automatische pauze bij bounces of klachten; antwoorden eerst door Jarne gelezen, later door een AI-stap met zijn akkoord.",
     links: [{ label: "Aanbodpagina", url: "https://crashexplainer.com" }],
+    site: { kind: "website", url: "https://crashexplainer.com", moneyPaths: ["#order"] },
     // The 30-day deletion of case files is a promise to the firms: it keeps running if the business is stopped or parked.
     keepRunning: ["crash-explainer:purge_files"],
   },
@@ -303,6 +325,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     channels: ["RoamGem website/app", "Plus-abonnementen en Trip pass", "Affiliates (Travelpayouts: Tiqets, Klook, Localrent, GetRentacar, Airalo; DiscoverCars; SafetyWing-reisverzekering, 10% per aankoop, live sinds 5 dec; Booking.com via CJ in aanvraag)", "Betalingen via Stripe Managed Payments", "Sociale media (5 dec): YouTube RoamGem, Facebook-pagina RoamGem, Instagram @roam_gem, Pinterest (roamgem.com geclaimd); TikTok en X volgen", "Zoekmachines: Bing Webmaster Tools (5 dec, ChatGPT zoekt via Bing)"],
     targetCents: [0, 0],
     launching: "soft launch half december, harde lancering eind januari of februari",
+    site: { kind: "website", url: "https://roamgem.com", moneyPaths: ["/plan", "/pricing"] },
     plan: "Soft launch half december met testers, harde lancering eind januari of februari; de stappen staan op de RoamGem-pagina. De RoamGem-agent volgt elke ochtend gebruikers, trips, Plus, kliks en de gem-bibliotheek.",
   },
 ];

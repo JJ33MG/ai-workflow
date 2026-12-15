@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { db } from "./db.js";
 import { blockedReason } from "./lib/businessGate.js";
 import { businessById } from "./businesses.js";
+import { marketingSchedule } from "./lib/siteMarketing.js";
 import { enqueueOnce, runPendingTasks } from "./lib/tasks.js";
 
 export interface ScheduleEntry {
@@ -70,6 +71,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "53 4 * * *", agentId: "yt-roamgem", type: "coach_daily", label: "Elke nacht om 04:53: KPI's van RoamGem op YouTube, tests bijwerken, onderzoek met bronnen, papierstudie", staleAfterMin: 26 * 60 },
   { cron: "58 4 * * 2,5", agentId: "yt-roamgem", type: "coach_propose", label: "Dinsdag en vrijdag om 04:58: hoogstens één test voor de volgende RoamGem-Shorts (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
   { cron: "3 5 * * 0", agentId: "yt-roamgem", type: "coach_retro", label: "Elke zondag om 05:03: retro van de RoamGem YouTube-coach (lessen uit de papierstudie)", staleAfterMin: 8 * 24 * 60 },
+  // Marketing & SEO per business (Jarne, 15 Dec): one strategist per business with a site (lib/siteMarketing.ts), derived,
+  // so a new business with a site gets its night slot without edits here. Reads its own site; proposes, never edits.
+  ...marketingSchedule(),
   { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
   { cron: "20 9 * * 1,3,5", agentId: "routify", type: "video_plans", label: "Ma, wo, vr om 09:20", staleAfterMin: 3 * 24 * 60 },

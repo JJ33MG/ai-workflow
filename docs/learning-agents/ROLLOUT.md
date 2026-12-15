@@ -27,6 +27,9 @@ through `requestApproval` (at most 2 a week); hard rules come from code and the 
 | `yt-sticks` (The Sticks-coach, business `cartoon-content`) | 15 Dec | `coach_daily` 04:28, `coach_propose` Tue+Fri 04:33, `coach_retro` Sun 04:48 | Cijfers per video, "Leren per kanaal" |
 | `yt-roamgem` (RoamGem YouTube-coach, business `roadgem`) | 15 Dec | `coach_daily` 04:53, `coach_propose` Tue+Fri 04:58, `coach_retro` Sun 05:03 | Cijfers per video, "Leren per kanaal" |
 | `crash-explainer` (its own agent, handlers `learn_*`) | 15 Dec | `learn_daily` 03:03, `learn_propose` Tue+Fri 03:08, `learn_retro` Sun 03:13 | Crash Explainer, "Leert elke nacht" |
+| `mkt-apify-store` (Marketing & SEO Datawinkel, Store listings) | 15 Dec | `mkt_daily` 02:03, `mkt_propose` Wed+Sat 02:33, `mkt_retro` Sun 03:18 | Marketing & SEO; Datawinkel page |
+| `mkt-crash-explainer` (Marketing & SEO Crash Explainer, crashexplainer.com) | 15 Dec | `mkt_daily` 02:08, `mkt_propose` Wed+Sat 02:38, `mkt_retro` Sun 03:23 | Marketing & SEO; Crash Explainer page |
+| `mkt-roadgem` (Marketing & SEO RoamGem, roamgem.com) | 15 Dec | `mkt_daily` 02:13, `mkt_propose` Wed+Sat 02:43, `mkt_retro` Sun 03:28 | Marketing & SEO; RoamGem page, "Website & SEO" |
 
 What the later agents added to the shared machinery:
 
@@ -48,6 +51,43 @@ they never upload or post. Crash Explainer reads `CrashEmail`, `CrashSendEvent` 
 firm's e-mail domain); its hard rules block any test on volume, warm-up, new countries or deceptive subjects; it never
 sends, drafts or changes settings. Not yet: The Black Box Files (one more `COACH_CHANNELS` entry once wanted), Clipping
 (step 2), and a positive-reply KPI for Crash Explainer (replies are not labelled while `aiReplies` is off).
+
+Marketing & SEO per business (Jarne, 15 Dec: "really important for all my businesses"; `src/lib/siteMarketing.ts`,
+`src/lib/siteAudit.ts`, `src/lib/siteFetch.ts`, `src/agents/siteMarketing.ts`, API `src/marketingRoutes.ts`, dashboard
+`src/dashboard/js/marketing.js`):
+
+- One strategist per business with a `site` in `src/businesses.ts` (`{ kind: "website" | "store-listing", url, moneyPaths?,
+  owner?, pages? }`), plus the games business once `productions/games/games.json` names a `publicUrl`. Agent id
+  `mkt-<business>`, its night slot taken from `MKT_SLOTS` in order, so a new business with a site needs no other edit (6
+  slots; add one when a 7th site comes). Stopped or parked businesses keep their agent and history; the business gate
+  pauses them. YouTube channels keep their coaches.
+- Evidence for free, no accounts: robots.txt, the sitemap (max 5 files, 5 MB), a stable sample of 25 pages (home, money
+  pages, an even spread; `?lang=` copies skipped) and up to 40 internal links checked, every request on the business's
+  own host only (`redirect: "manual"`, same-host redirects, 15 s timeout, byte caps). Per page: title, meta description,
+  one h1, canonical, lang, hreflang (multilingual sites), viewport, JSON-LD valid, text in the HTML, a link to a money
+  page, alt texts, weight, og:title, duplicate titles/descriptions. The Datawinkel: our public Actors from Apify's public
+  API (no key; private ones skipped) with our own README (keywords from the strategy, example output, use cases, AI
+  agents, price). KPIs: SEO score, % pages with all basics, broken links, sitemap pages, % with a money link, site
+  issues; plus the business's own numbers copied from the agent that measures them (RoamGem users/trips/Plus from
+  `roamgem-growth`, Crash Explainer replies/orders from `crash-explainer`; Apify users/runs from the API). The audit is a
+  versioned doc `seo` (new version only when it changed).
+- Strategy: a versioned doc `strategy` per agent (buyers, where they look, positioning, channels ranked, target queries,
+  page ideas, technical, next steps, sources only from the evidence bank). First version by the cheap model; then only the
+  Sunday retro revises it, and only when the strategy critic passes it. RoamGem's strategy stays with `roamgem-growth`
+  (`SHARED_STRATEGY`): `mkt-roadgem` shows and uses it and only adds the site and SEO work, so no two agents write a
+  RoamGem strategy.
+- Proposals (Wed+Sat, max 3 a run, 6 a week; setting `mkt.<agent>.proposals`): exact texts, gates in code (own host,
+  title 20-65, description 70-160, known KPI, no duplicate, hard rules: no link schemes, tricks, fake reviews; Crash
+  Explainer never "forensic"), then the critic. Small RoamGem texts and new RoamGem SEO pages are approved "after check"
+  (Autonomy rule) and go into the evening digest; the rest is ONE `requestApproval` per run (kind `site_marketing_batch`;
+  his tap approves the batch, a rejection becomes a signal against the lesson). Approved proposals wait in
+  `GET /api/marketing/queue` for the work blocks, which implement them (with the second-agent check for the autonomous
+  ones) and call `POST /api/marketing/proposals/:id/done`. The agent never edits a site, posts or spends.
+- Retro (Sun): a done proposal is measured after 7 days (KPI average since vs the 7 days before, kept at +5%); at most
+  one signal per lesson per retro, so a lesson is kept only after real results in two separate weeks.
+- Jarne's to-do (derived): per website a proposal to connect Google Search Console or Bing Webmaster Tools (free) for
+  real ranking data; it disappears once `GOOGLE_SEARCH_CONSOLE_KEY` or `BING_WEBMASTER_API_KEY` exists. Reading them is
+  not built yet (a new platform is Jarne's call).
 
 Already learning on their own machinery (not moved, they work): the learning trader (`learner*`, copy-trade, paper
 only), the idea lab (`scout`), the Datawinkel agent (`datawinkel`). Skipped: stopped or parked businesses (Etsy POD and
