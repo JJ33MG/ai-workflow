@@ -14,7 +14,12 @@ export interface ApifyLive {
   users30d: number | null;
   totalRuns: number | null;
   storeUrl: string | null;
+  /** The title the Store shows (Jarne sets it in Apify Console; it can differ from actor.json). */
+  title?: string | null;
 }
+
+/** Our Apify account. Public Actors can be read without a key, so the Brain knows what is live even without APIFY_TOKEN. */
+export const APIFY_PUBLIC_USER = "waypoint-data";
 
 export interface ApifyActorView {
   slug: string;
@@ -50,19 +55,23 @@ const readText = async (file: string) => (existsSync(file) ? readFile(file, "utf
 
 /** Live state per Actor name from the Apify API: who we are, then each Actor (404 = not created yet). */
 export async function fetchApifyLive(
-  token: string,
+  token: string | null,
   names: string[],
   fetchFn: typeof fetch = fetch,
+  publicUser: string | null = null,
 ): Promise<{ username: string | null; byName: Map<string, ApifyLive>; error: string | null }> {
   const byName = new Map<string, ApifyLive>();
   const get = async (url: string) => {
-    const res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetchFn(url, { headers, signal: AbortSignal.timeout(15_000) });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Apify API antwoordde ${res.status}`);
     return ((await res.json()) as { data?: unknown }).data as Record<string, unknown>;
   };
   try {
-    const me = await get("https://api.apify.com/v2/users/me");
+    // Without a key only public Actors answer (a private one reads as not found).
+    const me = token ? await get("https://api.apify.com/v2/users/me") : { username: publicUser };
     const username = typeof me?.username === "string" ? me.username : null;
     if (!username) return { username: null, byName, error: "Apify gaf geen gebruikersnaam terug" };
     for (const name of names) {
@@ -75,6 +84,7 @@ export async function fetchApifyLive(
         users30d: num(stats.totalUsers30Days),
         totalRuns: num(stats.totalRuns),
         storeUrl: a.isPublic === true ? `https://apify.com/${username}/${name}` : null,
+        title: typeof a.title === "string" ? a.title : null,
       });
     }
     return { username, byName, error: null };
@@ -89,15 +99,21 @@ const CACHE_MS = 10 * 60_000;
 /** The dashboard view. `root` is the repository root; `token` is APIFY_TOKEN (optional). */
 export async function apifyStoreOverview(
   root: string,
-  { token = process.env.APIFY_TOKEN, fetchFn = fetch, now = Date.now() }: { token?: string; fetchFn?: typeof fetch; now?: number } = {},
+  {
+    token = process.env.APIFY_TOKEN,
+    fetchFn = fetch,
+    now = Date.now(),
+    // Tests pass their own; under vitest no real network call is made by default.
+    publicUser = process.env.VITEST ? null : APIFY_PUBLIC_USER,
+  }: { token?: string; fetchFn?: typeof fetch; now?: number; publicUser?: string | null } = {},
 ): Promise<ApifyStoreView> {
   const dir = path.join(root, "productions/apify");
   const entries = JSON.parse(await readFile(path.join(dir, "actors.json"), "utf8")) as ActorEntry[];
   const valid = entries.filter((e): e is ActorEntry & { slug: string } => typeof e.slug === "string" && SLUG.test(e.slug) && existsSync(path.join(dir, e.slug, ".actor/actor.json")));
 
   let live: Awaited<ReturnType<typeof fetchApifyLive>> | null = null;
-  if (token) {
-    if (!cache || now - cache.at > CACHE_MS) cache = { at: now, value: await fetchApifyLive(token, valid.map((e) => e.slug), fetchFn) };
+  if (token || publicUser) {
+    if (!cache || now - cache.at > CACHE_MS) cache = { at: now, value: await fetchApifyLive(token ?? null, valid.map((e) => e.slug), fetchFn, publicUser) };
     live = cache.value;
   }
 
@@ -138,7 +154,7 @@ export async function apifyStoreOverview(
     actors,
     steps: await readText(path.join(root, "docs/apify-store/STEPS-JARNE.md")),
     research: await readText(path.join(root, "docs/apify-store/RESEARCH.md")),
-    api: { configured: Boolean(token), username: live?.username ?? null, error: live?.error ?? null },
+    api: { configured: Boolean(token), username: token ? live?.username ?? null : null, error: token ? live?.error ?? null : null },
   };
 }
 
@@ -169,11 +185,11 @@ export interface TodoItem { id: string; title: string; detail?: string; section?
  */
 export async function jarneTodo(
   root = path.resolve("."),
-  o: { token?: string; indexUrl?: string; fetchFn?: typeof fetch; now?: number } = {},
+  o: { token?: string; indexUrl?: string; fetchFn?: typeof fetch; now?: number; publicUser?: string | null } = {},
 ): Promise<TodoItem[]> {
   const token = "token" in o ? o.token : process.env.APIFY_TOKEN;
   const indexUrl = "indexUrl" in o ? o.indexUrl : process.env[INDEX_ENV];
-  const v = await apifyStoreOverview(root, { token, fetchFn: o.fetchFn, now: o.now });
+  const v = await apifyStoreOverview(root, { token, fetchFn: o.fetchFn, now: o.now, ...("publicUser" in o ? { publicUser: o.publicUser } : {}) });
   const at = { section: "apify", doc: "apify-steps" };
   const items: TodoItem[] = [];
   const waiting = v.actors.filter((a) => a.status !== "live" && a.status !== "paused");
@@ -183,10 +199,16 @@ export async function jarneTodo(
   for (const a of waiting) {
     items.push({ id: `apify-publish-${a.slug}`, title: `${a.title} publiceren in de Apify Store, met prijs (stappen 4-5)`, detail: a.priceUsdPer1000 != null ? `$${a.priceUsdPer1000} per 1.000 (${a.unit}).` : undefined, ...at });
   }
+  // The Store shows the title set in Apify Console; when it is not the one we chose (actor.json), Jarne changes it there.
+  for (const a of v.actors) {
+    if (a.live?.isPublic && a.live.title && a.live.title !== a.title) {
+      items.push({ id: `apify-title-${a.slug}`, title: `Titel in de Store aanpassen naar "${a.title}"`, detail: `Nu staat er "${a.live.title}". Apify Console > Actors > ${a.slug} > Publication > Title, dan Save. Een titel met de zoekwoorden wordt beter gevonden in de Store.`, link: "https://console.apify.com/actors", ...at });
+    }
+  }
   if (!token) items.push({ id: "apify-token", title: "APIFY_TOKEN (alleen lezen) op Railway zetten (stap 6)", detail: "Dan ziet de Brain zelf welke Actor live staat en hoeveel gebruikers hij heeft.", ...at });
   else if (v.api.error) items.push({ id: "apify-token", title: `De Apify-sleutel werkt niet: ${v.api.error} (stap 6 opnieuw)`, ...at });
   if (v.actors.some((a) => a.slug === ROUTE_ACTOR) && !(indexUrl ?? "").trim()) {
-    items.push({ id: "apify-osm-index", title: "Places Along a Route wacht op de eigen kaartindex (STEPS-INDEX.md, stappen 0-7)", detail: `GitHub-repo, Cloudflare R2-bucket en de eerste bouw; zet daarna dezelfde r2.dev-URL ook als ${INDEX_ENV} op Railway, dan verdwijnt deze regel.`, section: "apify", doc: "apify-index" });
+    items.push({ id: "apify-osm-index", title: "Places Along a Route wacht op de eigen kaartindex (STEPS-INDEX.md, stappen 0-7)", link: "https://github.com/new", detail: `Eerst (1 min): open https://github.com/new, naam osm-poi-index, Public, niets aanvinken, Create repository, en zeg het tegen Claude. Daarna de Cloudflare R2-bucket en de eerste bouw; zet daarna dezelfde r2.dev-URL ook als ${INDEX_ENV} op Railway, dan verdwijnt deze regel.`, section: "apify", doc: "apify-index" });
   }
   return items;
 }

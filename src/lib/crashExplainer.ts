@@ -945,7 +945,7 @@ export interface TodoItem { id: string; title: string; detail?: string; section?
 /** What only Jarne can do for Crash Explainer, derived from the real state: an item disappears once it is done. */
 export async function jarneTodo(): Promise<TodoItem[]> {
   const s = await loadSettings();
-  const [mailboxes, inReview] = await Promise.all([db.crashMailbox.count(), db.crashEmail.count({ where: { status: "in_review" } })]);
+  const [mailboxes, inReview, paid] = await Promise.all([db.crashMailbox.count(), db.crashEmail.count({ where: { status: "in_review" } }), db.crashOrder.count({ where: { paidAt: { not: null } } })]);
   const at = { section: "crash", doc: "crash-steps" };
   const items: (TodoItem | false)[] = [
     !s.postalAddress && { id: "crash-address", title: "Postadres voor de voet van elke mail (CAN-SPAM) invullen", detail: "Dashboard, Crash Explainer, Instellingen.", ...at },
@@ -953,6 +953,8 @@ export async function jarneTodo(): Promise<TodoItem[]> {
     ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: `Het formulier stuurt het kantoor na het bestellen meteen naar deze link (betalen eerst). Zet bij de link "Na betaling" de doorverwijzing naar ${crashSiteUrl()}/crash-explainer/thanks (STEPS-JARNE.md stap 4).`, ...at }),
     inReview > 0 && { id: "crash-review", title: `De eerste e-mails nakijken op Telegram of bij Beslissingen (${inReview} wachten)`, ...at },
     !s.demos.length && { id: "crash-demos", title: "Demo's uploaden naar de videoserver (zie het rapport)", ...at },
+    // Until a first order is paid, nothing proves the Stripe account can take and pay out money.
+    !paid && { id: "crash-stripe-active", title: "Stripe-account Crash Explainer activeren (bedrijfsgegevens, bankrekening, ID)", detail: "Zonder activatie kan een kantoor niet betalen of komt het geld niet bij jou. Kijk in Stripe of er bovenaan nog 'Activeer je account' staat; zo ja, vul het in. Deze regel verdwijnt na de eerste betaalde bestelling.", link: "https://dashboard.stripe.com/account/onboarding", ...at },
     !filesKeyStatus().ok && { id: "crash-files-key", title: "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)", ...at },
   ];
   return items.filter((x): x is TodoItem => !!x);

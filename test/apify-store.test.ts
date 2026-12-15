@@ -44,7 +44,7 @@ describe("apify store overview", () => {
     const [sights, route] = v.actors;
     expect(sights.status).toBe("live");
     expect(sights.statusSource).toBe("apify");
-    expect(sights.live).toEqual({ isPublic: true, users30d: 7, totalRuns: 42, storeUrl: "https://apify.com/roamdata/top-sights-ranked" });
+    expect(sights.live).toEqual({ isPublic: true, users30d: 7, totalRuns: 42, storeUrl: "https://apify.com/roamdata/top-sights-ranked", title: null });
     expect(route.status).toBe("waiting");
     expect(route.live).toBeNull();
     expect(v.api).toEqual({ configured: true, username: "roamdata", error: null });
@@ -52,6 +52,42 @@ describe("apify store overview", () => {
     // cached: a second view within 10 minutes makes no new calls
     await apifyStoreOverview(root, { token: "test-token", fetchFn });
     expect(calls).toHaveLength(3);
+  });
+
+  // 15 Dec: without a token the to-do kept asking Jarne to make an account he already has. Public Actors are readable
+  // without a key, so the Brain sees them anyway.
+  it("without a token it reads the public Actors of our Apify account, without a key", async () => {
+    const calls: string[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      calls.push(url);
+      expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+      if (url.includes("top-sights-ranked")) return reply(200, { data: { name: "top-sights-ranked", title: "Old title", isPublic: true, stats: { totalUsers30Days: 1, totalRuns: 3 } } });
+      return reply(404, { error: { type: "record-or-token-not-found" } });
+    }) as unknown as typeof fetch;
+    const v = await apifyStoreOverview(root, { token: undefined, publicUser: "waypoint-data", fetchFn });
+    const [sights, route] = v.actors;
+    expect(sights.status).toBe("live");
+    expect(sights.live).toMatchObject({ isPublic: true, storeUrl: "https://apify.com/waypoint-data/top-sights-ranked", title: "Old title" });
+    expect(route.live).toBeNull();
+    expect(calls[0]).toBe("https://api.apify.com/v2/acts/waypoint-data~top-sights-ranked");
+    expect(v.api.configured).toBe(false);
+  });
+
+  it("Jarne's to-do: no account step once an Actor is public, a title step when the Store title differs, the index repo first", async () => {
+    const { jarneTodo } = await import("../src/lib/apifyStore.js");
+    const fetchFn = (async (url: string) => (url.includes("top-sights-ranked")
+      ? reply(200, { data: { name: "top-sights-ranked", title: "Old title", isPublic: true, stats: {} } })
+      : reply(404, {}))) as unknown as typeof fetch;
+    const items = await jarneTodo(root, { token: undefined, publicUser: "waypoint-data", indexUrl: "", fetchFn });
+    const ids = items.map((t) => t.id);
+    expect(ids).not.toContain("apify-account");
+    expect(ids).not.toContain("apify-publish-top-sights-ranked");
+    const title = items.find((t) => t.id === "apify-title-top-sights-ranked");
+    expect(title?.title).toContain("Top Sights API: Ranked Attractions from Wikipedia, No API Key");
+    expect(title?.link).toMatch(/console\.apify\.com/);
+    const index = items.find((t) => t.id === "apify-osm-index");
+    expect(index?.detail).toMatch(/github\.com\/new/);
+    expect(index?.detail).toMatch(/osm-poi-index/);
   });
 
   it("a wrong token gives a readable error and keeps the own status", async () => {

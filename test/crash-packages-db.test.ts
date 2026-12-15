@@ -201,4 +201,12 @@ describe.skipIf(!url)("crash packages (DB)", async () => {
     expect((await ce.loadSettings()).paymentLink).toBe("");
     expect((await ce.jarneTodo()).every((t) => t.section === "crash" && t.doc === "crash-steps")).toBe(true);
   });
+
+  // 15 Dec: without an activated Stripe account a firm cannot pay, or the money never reaches Jarne.
+  it("asks Jarne to check the Stripe activation until the first order is marked paid", async () => {
+    expect((await ce.jarneTodo()).map((t) => t.id)).toContain("crash-stripe-active");
+    const o = await db.crashOrder.create({ data: { firmName: "A Law", email: "info@a-law.test", caseSummary: "x", filesLink: "", paidAt: new Date() } as never });
+    expect((await ce.jarneTodo()).map((t) => t.id)).not.toContain("crash-stripe-active");
+    await db.crashOrder.delete({ where: { id: o.id } });
+  });
 });
