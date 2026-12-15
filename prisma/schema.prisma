@@ -770,3 +770,75 @@ model CrashSuppression {
   reason    String
   createdAt DateTime @default(now())
 }
+
+/// Datawinkel (Jarne, 15 Dec): one row per Apify Store Actor per ISO week (public Store API, read only), so growth shows over time.
+model StoreSnapshot {
+  id           String   @id @default(cuid())
+  /// ISO week, e.g. 2026-W51
+  week         String
+  actorId      String
+  username     String
+  name         String
+  title        String
+  description  String
+  categories   Json     @default("[]")
+  /// Data source cluster (src/lib/datawinkel.ts CLUSTERS)
+  cluster      String
+  pricingModel String
+  priceUsd     Float?
+  /// result | event | month
+  priceUnit    String?
+  users7d      Int
+  users30d     Int
+  users90d     Int
+  totalUsers   Int
+  totalRuns    Float
+  rating       Float?
+  reviews      Int
+  takenAt      DateTime @default(now())
+
+  @@unique([week, actorId])
+  @@index([week, cluster])
+  @@index([takenAt])
+}
+
+/// Datawinkel lab: candidate Actors with their gates, the critic's attack and "why it would not sell".
+model DataCandidate {
+  id        String   @id @default(cuid())
+  week      String
+  runId     String
+  title     String
+  concept   Json
+  cluster   String
+  scores    Json     @default("{}")
+  total     Float    @default(0)
+  gates     Json     @default("[]")
+  critic    String?
+  whyNot    String?
+  /// rejected | proposed
+  verdict   String   @default("rejected")
+  ideaId    String?
+  createdAt DateTime @default(now())
+
+  @@index([week])
+  @@index([runId])
+}
+
+/// Datawinkel lessons (same life cycle as IdeaLesson: candidate -> kept -> dropped; hard ones come from code).
+model DataLesson {
+  id        String    @id @default(cuid())
+  key       String    @unique
+  rule      String
+  kind      String
+  polarity  String    @default("avoid")
+  pattern   String?
+  status    String    @default("candidate")
+  origin    String
+  support   Int       @default(0)
+  against   Int       @default(0)
+  why       String?
+  keptAt    DateTime?
+  droppedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}

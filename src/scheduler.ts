@@ -37,6 +37,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "17 4 * * *", agentId: "scout", type: "idea_research", label: "Elke nacht om 04:17: bewijsbank (web + X) aanvullen", staleAfterMin: 26 * 60 },
   { cron: "37 6 * * *", agentId: "scout", type: "idea_lab", label: "Dagelijks om 06:37: ideeënlab (kandidaten, criticus, debat, hoogstens 2 pitches)", staleAfterMin: 26 * 60 },
   { cron: "23 5 * * 0", agentId: "scout", type: "idea_retro", label: "Elke zondag om 05:23: retro van het ideeënlab (lessen, scorebord)", staleAfterMin: 8 * 24 * 60 },
+  // Datawinkel (Jarne, 15 Dec): the whole Apify Store read every Monday night (read only), proposals after it, a Sunday retro.
+  { cron: "37 4 * * 1", agentId: "datawinkel", type: "store_snapshot", label: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders", staleAfterMin: 8 * 24 * 60 },
+  { cron: "47 6 * * 1", agentId: "datawinkel", type: "datawinkel_lab", label: "Elke maandag om 06:47: kandidaat-Actors, poorten en criticus, hoogstens 2 voorstellen", staleAfterMin: 8 * 24 * 60 },
+  { cron: "53 5 * * 0", agentId: "datawinkel", type: "datawinkel_retro", label: "Elke zondag om 05:53: retro van de Datawinkel (lessen uit stemmen en cijfers)", staleAfterMin: 8 * 24 * 60 },
   // Crash Explainer (Jarne, 15 Dec): case files are deleted 30 days after delivery; runs even if the business is paused.
   { cron: "43 3 * * *", agentId: "crash-explainer", type: "purge_files", label: "Elke nacht om 03:43: dossierbestanden wissen 30 dagen na levering", staleAfterMin: 26 * 60 },
   { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
