@@ -67,3 +67,14 @@ describe("wider scout (11 Dec: Trollheim and Sandbox ran out of moments; clipzss
     expect(fetched).toContain("https://contentrewards.com/discover");
   });
 });
+
+describe("the current campaign list (15 Dec)", () => {
+  it("lists every open campaign that fits, best first, without marking anything as seen or sending a message", async () => {
+    const settings = new Map<string, unknown>([["clipping.scoutSeen", ["a6a8334d-0430-4f01-bf53-cc6abef7068d"]]]);
+    const fetchImpl = (async () => new Response(HTML)) as unknown as typeof fetch;
+    const { listCampaigns } = await import("../src/lib/crScout.js");
+    const list = await listCampaigns({ get: async (k: string) => settings.get(k) ?? null, fetchImpl });
+    expect(list.map((c) => c.title)).toEqual(["Marvel Contest of Champions [GAMING]", "Makeup Store Simulator by e.l.f"]);
+    expect(settings.get("clipping.scoutSeen")).toEqual(["a6a8334d-0430-4f01-bf53-cc6abef7068d"]);
+  });
+});

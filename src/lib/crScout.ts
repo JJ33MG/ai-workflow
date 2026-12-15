@@ -57,10 +57,9 @@ type Deps = {
   notify: (text: string, buttons?: { text: string; url: string }[][]) => Promise<unknown>; fetchImpl?: typeof fetch;
 };
 
-/** Daily: read the known organizer pages (and the ones discovered on them), send the new campaigns once. */
-export async function scoutTask({ get, set, notify, fetchImpl = fetch }: Deps) {
+/** Reads Content Rewards' listing pages and the known organizer pages (plus those discovered on them). */
+async function collect(get: Deps["get"], fetchImpl: typeof fetch) {
   const orgs = new Set(((await get(ORGS)) as string[] | null) ?? ["bloxclips", "clipup"]);
-  const seen = new Set(((await get(SEEN)) as string[] | null) ?? []);
   const all = new Map<string, ScoutCampaign>();
   const done = new Set<string>();
   // Content Rewards' own listing pages first (11 Dec): they show campaigns of organizers we do not know yet.
@@ -80,6 +79,19 @@ export async function scoutTask({ get, set, notify, fetchImpl = fetch }: Deps) {
       } catch { /* one page failing is fine */ }
     }
   }
+  return { orgs, all, done };
+}
+
+/** 15 Dec: every open campaign that fits right now, best first (also ones already reported), to choose from. Read-only. */
+export async function listCampaigns({ get, fetchImpl = fetch }: Pick<Deps, "get" | "fetchImpl">): Promise<ScoutCampaign[]> {
+  const { all } = await collect(get, fetchImpl);
+  return pickNew([...all.values()], new Set());
+}
+
+/** Daily: read the known organizer pages (and the ones discovered on them), send the new campaigns once. */
+export async function scoutTask({ get, set, notify, fetchImpl = fetch }: Deps) {
+  const seen = new Set(((await get(SEEN)) as string[] | null) ?? []);
+  const { orgs, all, done } = await collect(get, fetchImpl);
   await set(ORGS, [...orgs].slice(0, 40));
   const fresh = pickNew([...all.values()], seen);
   await set(SEEN, [...new Set([...seen, ...all.keys()])].slice(-3000));

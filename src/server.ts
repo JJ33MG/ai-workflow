@@ -4,6 +4,7 @@ import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { clipsDir, fetchSource, fetchStream, videoSource, listDriveFolder } from "./lib/clipSource.js";
 import { transcribe } from "./lib/transcribe.js";
 import { type Campaign, loadCampaigns, loadPosted, markLive, markSubmitted, saveCampaigns, savePosted, submitList } from "./lib/clipping.js";
+import { listCampaigns } from "./lib/crScout.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -490,6 +491,8 @@ app.post("/api/clips/post", requireAdmin, async (req, res) => {
 });
 // The campaigns the clipping agent works for (6 Dec): list, add or update one (by id), and make one clip now.
 app.get("/api/clips/campaigns", requireAdmin, async (_req, res) => { res.json(await loadCampaigns()); });
+// 15 Dec: the open Content Rewards campaigns that fit clipzss right now, best first (read-only; never joins).
+app.get("/api/clips/scout/list", requireAdmin, async (_req, res) => { res.json(await listCampaigns({ get: (k) => getSetting(k) })); });
 app.post("/api/clips/campaigns", requireAdmin, async (req, res) => {
   const c = req.body as Campaign;
   if (!c?.id || !c.name || !c.url || !Array.isArray(c.footage)) { res.status(400).json({ error: "id, name, url en footage zijn verplicht" }); return; }
