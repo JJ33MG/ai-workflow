@@ -1,4 +1,4 @@
-# Top Sights Near Any Place, Ranked by Real Interest (Wikipedia)
+# Top Sights Near Any Place, Ranked by Wikipedia Interest
 
 Give a city, an area or coordinates and get its **sights ranked by how many people actually look them up**: the sum of
 their Wikipedia pageviews over the last 60 days. Each sight comes with its **type** (museum, castle or palace,
