@@ -35,6 +35,8 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 
 - Datawinkel (Jarne, 15 Dec): before every new Apify Actor is built or published, research the Store first: which Actors earn most in that kind of data (users, monthly users, runs, price, ratings, reviews), why they sell, and why ours would or would not; build only what the evidence says will be used. The datawinkel agent learns from our own Actors' numbers and these studies, and keeps getting better at picking.
 
+- Every agent learns (Jarne, 15 Dec): all agents work like the learning trader: every day they gather new evidence for their job, form hypotheses, test them (on paper or small, within the existing approval and spending rules), let a critic argue against them, keep or drop lessons from real results, and get measurably better. Shared machinery lives in `src/lib/learningLoop.ts`; each agent shows its scoreboard, lessons and cost on the dashboard. Learning never spends money or posts by itself: it proposes, Jarne approves.
+
 - Always working (Jarne, 10 Dec): Claude is the top CEO above the CEO agent and keeps improving the Brain and its businesses day and night. The backlog is `docs/werklijst.md`; a scheduled work block every few hours takes the top item that does not wait on Jarne, finishes it and logs it in the calendar. Jarne steers; all existing rules (spending, approvals, bans, push windows) stay in force.
 
 ## Checks
