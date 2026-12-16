@@ -28,51 +28,19 @@
           <span id="mode-badge" class="badge"></span>
         </div>
         <div id="side-status" class="side-status"></div>
-        <nav class="nav" aria-label="Onderdelen">
-          <div class="nav-group">Vandaag</div>
-          <button data-section="decisions">Beslissingen <span id="decision-count" class="count count-warn" hidden></span></button>
-          <button data-section="map" aria-current="true">Het brein</button>
-          <button data-section="overview">Overzicht</button>
-          <button data-section="calendar">Kalender</button>
-          <button data-section="telegram">Telegram</button>
-          <button data-section="docs">Werklijst</button>
-          <button data-section="todo">Mijn to-do <span id="todo-count" class="count" hidden></span></button>
-          <div class="nav-group">Bedrijven</div>
-          <button data-section="businesses">Alle bedrijven</button>
-          <button data-section="economics">Kosten vs. opbrengst</button>
-          <button data-section="routify">RoamGem</button>
-          <button data-section="games">Games</button>
-          <button data-section="apify">Datawinkel (Apify)</button>
-          <button data-section="crash">Crash Explainer</button>
-          <button data-section="copytrade">Copy-trade</button>
-          <button data-section="videos">Video's</button>
-          <button data-section="youtube">Cijfers per video</button>
-          <button data-section="clips">Clips indienen</button>
-          <button data-section="invest">Beleggen</button>
-          <button data-section="marketing">Marketing &amp; SEO</button>
-          <button data-section="aivis">AI-zichtbaarheid</button>
-          <button data-section="ideas">Ideeën</button>
-          <div class="nav-group">Beheer</div>
-          <button data-section="agents">Agents</button>
-          <button data-section="chat">Chat</button>
-          <button data-section="problems">Problemen <span id="problem-count" class="count" hidden></span></button>
-          <button data-section="activity">Activiteit</button>
-          <button data-section="brain">Geheugen</button>
-          <div class="nav-group">Uitleg</div>
-          <button data-section="handbook">Handleiding</button>
-          <button data-section="guide">Oplossingen</button>
-          <button data-section="plan">Bouwplan</button>
-        </nav>
+        <!-- Built by js/nav.js from js/menu.js: 6 top items; every section keeps its #hash link. -->
+        <nav id="nav" class="nav" aria-label="Onderdelen"></nav>
         <div class="side-foot">
           <span id="updated" class="muted"></span>
           <div class="side-actions">
-            <button id="refresh" class="btn btn-sm">↻ Vernieuwen</button>
+            <button id="refresh" class="btn btn-sm" aria-label="Vernieuwen"><span aria-hidden="true">↻</span><span class="wide-only"> Vernieuwen</span></button>
             <button id="logout" class="btn btn-sm btn-ghost">Uitloggen</button>
           </div>
         </div>
       </aside>
 
       <main>
+        <div id="subnav" class="subnav" hidden></div>
         <section id="section-decisions" class="section" hidden>
           <div class="panel">
             <h1 class="flush">Beslissingen</h1>
@@ -81,7 +49,11 @@
           <div id="decisions" class="stack"></div>
         </section>
 
-        <section id="section-map" class="section">
+        <section id="section-today" class="section">
+          <div id="today" class="today"></div>
+        </section>
+
+        <section id="section-map" class="section" hidden>
           <div id="decisions-banner-map"></div>
           <div id="map" class="stack"></div>
         </section>
@@ -273,10 +245,10 @@
             <p class="muted flush">De test op papier: de Brain volgt de beste traders van FOMO en koopt en verkoopt met nepgeld mee. Elke avond om 20:00 komt het rapport op Telegram, en hieronder om te downloaden. Op dag 21 beslis jij: stoppen, langer testen of live met een klein bedrag.</p>
           </div>
           <div id="copytrade-body"></div>
-          <div class="panel">
-            <h2>Dagrapporten</h2>
-            <div id="copytrade-reports"></div>
-          </div>
+          <details class="fold" id="fold-reports">
+            <summary><span class="fold-title">Dagrapporten</span><span class="fold-sub" id="copytrade-reports-count"></span></summary>
+            <div class="fold-body" id="copytrade-reports"></div>
+          </details>
         </section>
 
         <section id="section-games" class="section" hidden>

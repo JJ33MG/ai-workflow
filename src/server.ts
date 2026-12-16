@@ -1,3 +1,4 @@
+import { todayFigures } from "./lib/today.js";
 import { toEurCents } from "./lib/money.js";
 import { loadEconomics } from "./lib/economics.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
@@ -131,6 +132,10 @@ app.use("/dashboard", express.static(dashboardDir));
 
 app.get("/api/dashboard", requireAdmin, async (_req, res) => {
   res.json(await buildDashboard());
+});
+// Vandaag (Jarne, 16 Dec): the few money signals the start page needs beyond /api/dashboard (read-only counts).
+app.get("/api/today", requireAdmin, async (_req, res) => {
+  res.json(await todayFigures());
 });
 
 app.get("/api/copytrade", requireAdmin, async (_req, res) => {

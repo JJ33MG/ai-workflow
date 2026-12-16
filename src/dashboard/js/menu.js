@@ -1,0 +1,93 @@
+// The menu (Jarne, 16 Dec: from ~20 items to 6). Pure: which page sits under which top item. Every section of
+// index.html stays reachable (and keeps its #hash link, e.g. #decisions from Telegram); a section added later that is
+// not listed here lands in "Meer" on its own, with the label the page gives itself.
+
+/** Names of the pages as Jarne knows them. */
+export const LABEL = {
+  today: "Vandaag",
+  crash: "Crash Explainer",
+  routify: "RoamGem",
+  videos: "Video's",
+  youtube: "Cijfers per video",
+  clips: "Clips indienen",
+  copytrade: "Copy-trade",
+  invest: "Beleggen",
+  games: "Games",
+  apify: "Datawinkel",
+  ideas: "Ideeënlab",
+  decisions: "Beslissingen",
+  todo: "Mijn to-do",
+  problems: "Problemen",
+  map: "Het brein",
+  overview: "Overzicht",
+  businesses: "Alle bedrijven",
+  economics: "Kosten vs. opbrengst",
+  marketing: "Marketing & SEO",
+  aivis: "AI-zichtbaarheid",
+  calendar: "Kalender",
+  docs: "Werklijst",
+  telegram: "Telegram",
+  agents: "Agents",
+  chat: "Chat",
+  activity: "Activiteit",
+  brain: "Geheugen",
+  handbook: "Handboek",
+  guide: "Oplossingen",
+  plan: "Bouwplan",
+};
+
+// Top items in order. A string is a page; { label, section, target } is a link into a page (opens that folded block).
+// "Meer" lists its pages under small headings, then every section no group names.
+const GROUPS = [
+  { id: "today", label: "Vandaag", short: "Vandaag", pages: ["today"] },
+  { id: "crash", label: "Crash Explainer", short: "Crash", pages: ["crash"] },
+  { id: "routify", label: "RoamGem", short: "RoamGem", pages: ["routify"] },
+  { id: "video", label: "Video's", short: "Video's", pages: ["videos", "youtube", "clips"] },
+  { id: "proeven", label: "Proeven", short: "Proeven", pages: ["copytrade", { label: "Swing", section: "copytrade", target: "fold-swing" }, "invest", "games", "apify", "ideas"] },
+  {
+    id: "more",
+    label: "Meer",
+    short: "Meer",
+    pages: [
+      { heading: "Op jou" }, "decisions", "todo", "problems",
+      { heading: "Overzicht" }, "map", "overview", "businesses", "economics", "marketing", "aivis",
+      { heading: "Plannen" }, "calendar", "docs", "telegram",
+      { heading: "Beheer" }, "agents", "chat", "activity", "brain",
+      { heading: "Uitleg" }, "handbook", "guide", "plan",
+    ],
+    rest: true,
+  },
+];
+export const TOP = GROUPS.length;
+
+/**
+ * The menu for the sections that exist: [{ id, label, short, items: [{ section, label, target?, heading? }] }].
+ * labelOf(id) may give a label for a section LABEL does not know (the page's own heading).
+ */
+export function menuModel(sectionIds, labelOf = () => undefined) {
+  const exists = new Set(sectionIds);
+  const named = new Set();
+  const label = (id) => LABEL[id] ?? labelOf(id) ?? id;
+  const model = GROUPS.map((g) => {
+    const items = [];
+    for (const p of g.pages) {
+      if (typeof p === "string") {
+        if (!exists.has(p)) continue;
+        named.add(p);
+        items.push({ section: p, label: label(p) });
+      } else if (p.heading) items.push({ heading: p.heading });
+      else if (exists.has(p.section)) items.push({ ...p });
+    }
+    return { id: g.id, label: g.label, short: g.short, items, rest: Boolean(g.rest) };
+  });
+  const more = model.find((g) => g.rest);
+  for (const id of sectionIds) if (!named.has(id)) more.items.push({ section: id, label: label(id) });
+  // drop headings with nothing under them
+  for (const g of model) g.items = g.items.filter((it, i, all) => !it.heading || (all[i + 1] && !all[i + 1].heading));
+  return model.map(({ rest, ...g }) => g);
+}
+
+/** The top item a page belongs to. */
+export function groupOf(model, section) {
+  return model.find((g) => g.items.some((i) => i.section === section && !i.target))?.id ?? null;
+}
