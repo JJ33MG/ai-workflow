@@ -92,7 +92,7 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     expect(seen[0]).toMatch(/van collega Marketing A/);
     // A proposal and strong evidence are shared too.
     await L.addEvidence(A, [{ url: "https://example.com/study", claim: "Short titles get 20% more clicks.", numbers: "+20% CTR, 2026" }], new Set(["https://example.com/study"]), "test");
-    await L.proposeExperiment(a, { title: "Kortere titels", hypothesis: "Meer klikken", action: "Titels inkorten", metric: "views" }, NOW);
+    await L.proposeExperiment(a, { title: "Kortere titels", hypothesis: "Meer klikken", action: "Titels inkorten", metric: "views" }, NOW, { team: false });
     const kinds = (await db.councilThread.findMany({ where: { kind: "share" }, orderBy: { createdAt: "asc" } })).map((t) => t.topic.split(":")[0]);
     expect(kinds.sort()).toEqual(["Les behouden", "Nieuw bewijs", "Voorstel"]);
     expect((await L.loopView(b, new Date(Math.max(Date.now(), NOW.getTime()) + 1000))).colleagues.length).toBe(3);

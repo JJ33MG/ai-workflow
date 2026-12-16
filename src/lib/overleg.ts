@@ -679,13 +679,48 @@ export async function runOverlegTick(o: { now?: Date; deps?: OverlegDeps; log?: 
 }
 
 // A generic finisher for any agent's big proposal: the revised plan becomes one approval for Jarne, with the thread link.
+// The payload: { agentId, kind, title, details (the original text, sent as is when the team did not answer in 24 hours),
+// facts (lines that must reach Jarne exactly, e.g. the budget), amountCents, currency, payload (the approval's payload) }.
+// A hook per approval kind (onPitchApproval) ties the approval to the agent's own record (an experiment, a batch) and can
+// say the proposal was already decided on the dashboard meanwhile: then nothing is sent.
+export interface PitchApprovalHook {
+  /** False when the proposal no longer waits (Jarne decided it on the dashboard while the team talked). */
+  stillOpen?: (payload: Record<string, unknown>) => Promise<boolean>;
+  /** Stores the approval id on the agent's own record (its daily step reads Jarne's tap from there). */
+  attach?: (approvalId: string, payload: Record<string, unknown>) => Promise<void>;
+}
+const approvalHooks = new Map<string, PitchApprovalHook>();
+export function onPitchApproval(kind: string, hook: PitchApprovalHook) { approvalHooks.set(kind, hook); }
+
+export interface ApprovalPitchPayload {
+  agentId?: string; kind?: string; title?: string; details?: string; facts?: string[]; amountCents?: number; currency?: string; payload?: Record<string, unknown>;
+}
+
+/** The approval's text: the revised plan with what the team changed, or the original when the team did not answer. */
+export function approvalPitchDetails(p: ApprovalPitchPayload, revised: { plan: string; changes: string; summary: string; fromTeam: boolean }, link: string): string {
+  const facts = (p.facts ?? []).map((f) => clip(f, 1000));
+  const body = revised.fromTeam
+    ? [clip(revised.summary, 200), revised.changes ? clip(`Na het team: ${revised.changes}`, 260) : "", revised.plan.trim() ? clip(`Plan: ${revised.plan.trim()}`, 520) : "", ...facts]
+    : [clip(p.details?.trim() || revised.plan.trim() || revised.summary, 700), "Het team antwoordde niet binnen 24 uur: dit is het oorspronkelijke voorstel.", ...(p.details ? [] : facts)];
+  return [...body.filter(Boolean), `Gesprek: ${link}`].join("\n");
+}
+
 registerPitchFinisher("approval", async (t, revised) => {
-  const p = (t.payload ?? {}) as { agentId?: string; kind?: string; title?: string; amountCents?: number; currency?: string; payload?: Record<string, unknown> };
-  await requestApproval({ agentId: p.agentId ?? OVERLEG_AGENT, kind: p.kind ?? OVERLEG_APPROVAL_KIND, title: clip(p.title ?? t.topic, 120),
-    details: [clip(revised.summary, 200), revised.changes ? clip(`Na het team: ${revised.changes}`, 220) : "", `Gesprek: ${t.link}`].filter(Boolean).join("\n"),
-    ...(p.amountCents ? { amountCents: p.amountCents, currency: p.currency ?? "EUR" } : {}), payload: { ...(p.payload ?? {}), threadId: t.id } });
-  return "Herzien plan als goedkeuring naar Jarne";
+  const p = (t.payload ?? {}) as ApprovalPitchPayload;
+  const kind = p.kind ?? OVERLEG_APPROVAL_KIND;
+  const inner = { ...(p.payload ?? {}), threadId: t.id };
+  const hook = approvalHooks.get(kind);
+  if (hook?.stillOpen && !(await hook.stillOpen(inner))) return "Jarne besliste al op het dashboard; geen goedkeuring meer nodig";
+  const a = await requestApproval({ agentId: p.agentId ?? OVERLEG_AGENT, kind, title: clip(p.title ?? t.topic, 120),
+    details: approvalPitchDetails(p, revised, t.link),
+    ...(p.amountCents ? { amountCents: p.amountCents, currency: p.currency ?? "EUR" } : {}), payload: inner });
+  await db.councilThread.update({ where: { id: t.id }, data: { approvalId: a.id } });
+  await hook?.attach?.(a.id, inner);
+  return revised.fromTeam ? "Herzien plan als goedkeuring naar Jarne" : "Oorspronkelijk plan als goedkeuring naar Jarne (team niet op tijd)";
 });
+
+/** Whether big proposals go through the team first (Overleg setting pitchToTeam; Jarne, 16 Dec). */
+export const pitchesToTeam = async () => (await loadOverlegSettings()).pitchToTeam;
 
 /**
  * For the village (the dashboard's island): conversations with a message in the last `minutes`. Shape:

@@ -6,6 +6,8 @@
 // three.js comes from ../vendor/three.min.js (a tree-shaken build: no Raycaster, so picking is done by projecting the
 // buildings to the screen).
 
+import { placeBubbles } from "./villageModel.js";
+
 const WALLS = ["#f6ecd9", "#efe1ca", "#f8f2e8", "#eadcc6", "#f3e4d3"];
 const ROOFS = ["#d1495b", "#e07a3f", "#2e86ab", "#4f9d7c", "#8e5ba8", "#3d6b99", "#c2577a", "#d98f2b"];
 const SHIRTS = ["#3a86ff", "#ff7f51", "#2ec4b6", "#9b5de5", "#f15bb5", "#00a878", "#fca311", "#577590"];
@@ -157,7 +159,7 @@ export function createVillage(T, host, { onPick = () => {}, onSale = () => {} } 
   let kx = 1, kz = 1, RX = 3, RZ = 3;
   let places = {}; // key → { x, z, top, ry, s }
   let actors = [], smokers = [], cartRuns = [], bursts = [], flagAt = [], pulseAt = [];
-  let tags = {}, bubbles = {}; // key → element, threadId → element
+  let tags = {}, bubbles = {}, moreEl = null; // key → element, threadId → element, the "+N" chip at HQ
   let talkAt = {}, talkOf = new Map(), needRebuild = false; // threadId → { x, z }, agent id → its place in a talk
   let selected = null;
   let az = 0, azTarget = 0, dragging = false, dragX = 0, dragAz = 0, moved = 0, lastTouch = 0;
@@ -482,7 +484,7 @@ export function createVillage(T, host, { onPick = () => {}, onSale = () => {} } 
         const r = t.kind === "decision" ? 0.86 : 0.95;
         cx = Math.cos(a) * r; cz = Math.sin(a) * r; face = Math.atan2(-cx, -cz);
       }
-      talkAt[t.threadId] = { x: cx, z: cz, n: t.members.length };
+      talkAt[t.threadId] = { x: cx, z: cz, n: t.members.length, hq: !pl };
       const others = t.members.filter((id) => id !== t.speaker), n = others.length;
       if (t.kind === "pitch") {
         // the presenter by the board, the team in an arc in front of it
@@ -755,30 +757,52 @@ export function createVillage(T, host, { onPick = () => {}, onSale = () => {} } 
       el2.style.zIndex = String(1000 + Math.round(v3.z * -1000) + (k === selected ? 500 : 0));
       return { k, el: el2, x, y, w: el2._w ?? (el2._w = el2.offsetWidth), pr: Number(el2.dataset.pr ?? 0) + (k === selected ? 100 : 0) };
     }).filter((t) => t && !t.el.hidden);
-    let nb2 = 0;
+    // Bubbles (16 Dec polish): HQ's fan out beside the tower instead of covering it, never on top of each other; on a
+    // phone at most 2 at HQ and a chip "+N" for the rest (villageModel.placeBubbles).
     const bl = [];
     for (const id in bubbles) {
       const at = talkAt[id], el2 = bubbles[id];
       if (!at) { el2.hidden = true; continue; }
       v3.set(at.x, 0.52, at.z).project(camera);
       const x = (v3.x * 0.5 + 0.5) * W, y = (-v3.y * 0.5 + 0.5) * H;
-      el2.hidden = y < headRoom + 24 && x < Math.min(W * 0.8, 340); // not across the title
-      if (el2.hidden) continue;
-      bl.push({ el: el2, x, y, w: el2._w ?? (el2._w = el2.offsetWidth), h: el2._h ?? (el2._h = el2.offsetHeight) });
-      nb2++;
+      el2.hidden = false;
+      bl.push({ id, el: el2, x, y, hq: Boolean(at.hq), w: el2._w ?? (el2._w = el2.offsetWidth), h: el2._h ?? (el2._h = el2.offsetHeight) });
     }
-    // two bubbles never on top of each other: the one further back moves up
-    bl.sort((p, q) => q.y - p.y);
-    for (let i = 0; i < bl.length; i++) {
+    let tower = null;
+    if (places.hq && bl.some((b) => b.hq)) {
+      v3.set(0, 0, 0).project(camera);
+      const bx = (v3.x * 0.5 + 0.5) * W, by = (-v3.y * 0.5 + 0.5) * H;
+      v3.set(0, places.hq.top + 0.12, 0).project(camera);
+      const ty = (-v3.y * 0.5 + 0.5) * H;
+      const half = Math.max(30, (by - ty) * 0.3), tagH = tags.hq?.offsetHeight ?? 22, tagW = tags.hq?.offsetWidth ?? 80;
+      tower = { x0: bx - Math.max(half, tagW / 2), y0: ty - tagH - 4, x1: bx + Math.max(half, tagW / 2), y1: by };
+    }
+    const phone = W < 640;
+    // what needs Jarne (a flag or a problem) keeps its name tag visible
+    const avoid = list.filter((t) => t.k !== "hq" && Number(t.el.dataset.pr ?? 0) >= 25).map((t) => [t.x - t.w / 2, t.y - 24, t.x + t.w / 2, t.y]);
+    const lay = placeBubbles(bl, { W, H, top: headRoom + 24, tower, phone, avoid });
+    lay.placed.forEach((p, i) => {
       const b = bl[i];
-      b.x = Math.min(W - b.w / 2 - 4, Math.max(b.w / 2 + 4, b.x));
-      for (let j = 0; j < i; j++) { const o = bl[j]; if (Math.abs(b.x - o.x) < (b.w + o.w) / 2 + 4 && b.y > o.y - o.h - 12 && b.y - b.h < o.y + 4) b.y = o.y - o.h - 12; }
-      b.el.style.transform = `translate3d(${b.x.toFixed(1)}px,${Math.max(b.h + 4, b.y).toFixed(1)}px,0) translate(-50%,-100%)`;
+      b.el.hidden = p.hidden;
+      if (p.hidden) return;
+      b.el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) translate(-50%,-100%)`;
       b.el.style.zIndex = "3000";
+      // the tail points at the talk when the bubble was moved aside
+      b.el.classList.toggle("is-aside", Math.abs(p.x - b.x) > b.w / 2);
+    });
+    if (moreEl) {
+      moreEl.hidden = !lay.more;
+      if (lay.more) {
+        moreEl.querySelector("b").textContent = `+${lay.more.count}`;
+        moreEl.querySelector("span").textContent = lay.more.count === 1 ? "gesprek" : "gesprekken";
+        moreEl.setAttribute("aria-label", `Nog ${lay.more.count} gesprek${lay.more.count === 1 ? "" : "ken"} bij het hoofdkwartier`);
+        moreEl.style.transform = `translate3d(${lay.more.x.toFixed(1)}px,${lay.more.y.toFixed(1)}px,0) translate(-50%,-50%)`;
+      }
     }
     // on a narrow screen one bubble at a time is written out, the others show their kind only; they take turns
+    const nb2 = lay.placed.filter((p) => !p.hidden).length;
     let bi = 0;
-    for (const id in bubbles) { const el2 = bubbles[id], small = W < 640 && nb2 > 1 && bi++ !== Math.floor(time / 4.5) % nb2; if (el2.classList.contains("is-small") !== small) { el2.classList.toggle("is-small", small); el2._w = el2._h = null; } }
+    for (const b of bl) { if (b.el.hidden) continue; const el2 = b.el, small = phone && nb2 > 1 && bi++ !== Math.floor(time / 4.5) % nb2; if (el2.classList.contains("is-small") !== small) { el2.classList.toggle("is-small", small); el2._w = el2._h = null; } }
     if (!declutter) return;
     list.sort((p, q) => q.pr - p.pr);
     for (const t of list) {
@@ -839,8 +863,9 @@ export function createVillage(T, host, { onPick = () => {}, onSale = () => {} } 
   return {
     canvas,
     /** New data: rebuild the static world only when what it shows changed. */
-    update(next, tagEls, bubbleEls) {
+    update(next, tagEls, bubbleEls, more) {
       model = next;
+      moreEl = more ?? moreEl;
       sky = next.sky;
       tags = tagEls ?? tags;
       bubbles = bubbleEls ?? bubbles;

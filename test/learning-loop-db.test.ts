@@ -150,15 +150,15 @@ describe.skipIf(!url)("learning loop (DB)", async () => {
   });
 
   it("a paid test is never started by the agent; a rejection counts against its lesson", async () => {
-    const paid = await L.proposeExperiment(agent, { title: "Ads", hypothesis: "h", action: "Meta ads", metric: "cpi", paid: true, dailyBudgetCents: 500, durationDays: 7, lessonKey: "taste-meta", lessonRule: "Meta werkt" }, NOW);
+    const paid = await L.proposeExperiment(agent, { title: "Ads", hypothesis: "h", action: "Meta ads", metric: "cpi", paid: true, dailyBudgetCents: 500, durationDays: 7, lessonKey: "taste-meta", lessonRule: "Meta werkt" }, NOW, { team: false });
     await L.approveExperiment(paid.id, "dashboard", NOW);
     expect((await L.advanceExperiments(A, NOW)).started).toBe(0);
     await expect(L.startExperiment(paid.id, { now: NOW })).rejects.toThrow(/alleen Jarne/);
     expect((await L.startExperiment(paid.id, { now: NOW, byJarne: true, costCents: 3500 })).status).toBe("running");
 
     await L.learnSignals(A, [{ key: "taste-org", dir: "support", rule: "Organisch werkt", polarity: "prefer", why: "x" }], "test", NOW);
-    const org = await L.proposeExperiment(agent, { title: "Org", hypothesis: "h", action: "a", metric: "views", lessonKey: "taste-org" }, NOW);
-    await db.approval.update({ where: { id: org.approvalId }, data: { status: "rejected" } });
+    const org = await L.proposeExperiment(agent, { title: "Org", hypothesis: "h", action: "a", metric: "views", lessonKey: "taste-org" }, NOW, { team: false });
+    await db.approval.update({ where: { id: org.approvalId! }, data: { status: "rejected" } });
     expect((await L.advanceExperiments(A, NOW)).rejected).toBe(1);
     expect((await db.learnLesson.findUnique({ where: { agentId_key: { agentId: A, key: "taste-org" } } }))?.against).toBe(1);
     await expect(L.approveExperiment(org.id, "x", NOW)).rejects.toThrow(/kan niet/);

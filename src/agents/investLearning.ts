@@ -168,7 +168,7 @@ export async function runInvestLearnPropose(o: Opts = {}) {
       await o.log?.info(`Beleggingsradar: "${e.title}" verloor van de criticus (${crit.score}/10: ${crit.attack.slice(0, 200)})`, undefined, o.taskId);
       return { proposed: [] as string[], skipped: "verloor van de criticus" };
     }
-    const exp = await proposeExperiment(INVEST_LOOP, { ...e, critic: crit.attack }, now);
+    const exp = await proposeExperiment(INVEST_LOOP, { ...e, critic: crit.attack }, now, { deps });
     await setSetting(PENDING_KEY, { ...((await getSetting<Pending>(PENDING_KEY)) ?? {}), [exp.id]: { weights: cand.weights, label: cand.label } });
     await o.log?.info(`Beleggingsradar: test op papier voorgesteld: ${e.title}`, { weights: cand.weights, critic: crit.attack }, o.taskId);
     return { proposed: [e.title], candidates: test.rows.length };

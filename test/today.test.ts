@@ -181,8 +181,11 @@ describe("menu: about 6 top items, every section reachable", () => {
 
   it("has the agreed top items", () => {
     const m = menuModel(ids);
-    expect(m.map((g: { label: string }) => g.label)).toEqual(["Vandaag", "Crash Explainer", "RoamGem", "Video's", "Proeven", "Meer"]);
+    expect(m.map((g: { label: string }) => g.label)).toEqual(["Mijn dashboard", "Crash Explainer", "RoamGem", "Video's", "Proeven", "Meer"]);
     expect(TOP).toBe(6);
+    // Jarne, 16 Dec: the front page is "Mijn dashboard"; it stays #today, so every link keeps working
+    expect(m[0]).toMatchObject({ id: "today", items: [{ section: "today", label: "Mijn dashboard" }] });
+    expect(m[0].short.length).toBeLessThanOrEqual(9); // fits the phone's tab bar
   });
   it("reaches every section of index.html exactly once as a page", () => {
     const m = menuModel(ids);

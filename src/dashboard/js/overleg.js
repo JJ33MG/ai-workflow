@@ -10,10 +10,45 @@ const ROLE_NL = { share: "deelt", question: "vraagt", reply: "antwoordt", pitch:
 const CAT_NL = { guidance: "Besluit binnen de regels", jarne: "Naar Jarne", none: "Nog geen besluit" };
 const NEED_NL = { money: "geld", platform: "nieuw platform", visible: "zichtbare verandering", risk: "risico", disagreement: "onenigheid" };
 
-// "#overleg?thread=…" from a Telegram approval: read before the page replaces the address.
-const fromHash = () => { try { return new URLSearchParams(String(globalThis.location?.hash ?? "").split("?")[1] ?? "").get("thread"); } catch { return null; } };
+// Which thread to open: "#overleg?thread=…" (a Telegram approval, a reload) or a tap on a bubble in the village, which
+// stores the id under THREAD_KEY and fires "overleg-thread". The open thread is kept in the address, so a reload or a
+// shared link lands on the same conversation.
+export const THREAD_KEY = "agency-brain-overleg-thread";
+export function threadFromHash(hash) {
+  try {
+    const [page, query] = String(hash ?? "").replace(/^#/, "").split("?");
+    return page === "overleg" ? new URLSearchParams(query ?? "").get("thread") || null : null;
+  } catch {
+    return null;
+  }
+}
+const store = () => { try { return globalThis.sessionStorage ?? null; } catch { return null; } };
+/** The village's request (read once, then removed), else (on load) the address. */
+function takeRequested(withHash = true) {
+  let id = null;
+  try { id = store()?.getItem(THREAD_KEY) || null; if (id) store()?.removeItem(THREAD_KEY); } catch { id = null; }
+  return id || (withHash ? threadFromHash(globalThis.location?.hash) : null);
+}
+/** Keeps "#overleg?thread=…" in the address while a thread is open (no history entry, no hashchange). */
+function showInAddress(id) {
+  try {
+    if (!globalThis.history?.replaceState || threadFromHash(globalThis.location?.hash) === id) return;
+    if (!String(globalThis.location?.hash ?? "").startsWith("#overleg")) return;
+    globalThis.history.replaceState(null, "", id ? `#overleg?thread=${encodeURIComponent(id)}` : "#overleg");
+  } catch { /* address unavailable */ }
+}
 const filters = { agent: "", business: "", status: "" };
-let selected = fromHash();
+let selected = takeRequested();
+let jumpTo = selected; // a thread asked for from outside (a link, a bubble) is scrolled into view once
+let lastTarget = "overleg-body";
+if (typeof globalThis.addEventListener === "function") {
+  // A bubble tap while the page is already open, or a link pasted into the address bar.
+  globalThis.addEventListener("overleg-thread", (e) => {
+    const id = takeRequested(false) || e?.detail;
+    if (id && String(id) !== selected) { selected = jumpTo = String(id); renderOverleg(lastTarget); }
+  });
+  globalThis.addEventListener("hashchange", () => { const id = threadFromHash(globalThis.location?.hash); if (id && id !== selected) { selected = jumpTo = id; renderOverleg(lastTarget); } });
+}
 let question = { topic: "", business: "" };
 
 const eurc = (c) => `€${(Number(c ?? 0) / 100).toFixed(2).replace(".", ",")}`;
@@ -56,7 +91,7 @@ function threadPanel(t, target) {
         h("p", { class: "muted flush" }, `${KIND_NL[t.kind] ?? t.kind} · ${STATUS_NL[t.status] ?? t.status} · belang ${t.importance}/5 · gestart ${stamp(t.createdAt)}`),
         h("p", { class: "muted flush" }, `Aan het woord: ${names(t.participants) || "–"}${t.audience?.length ? ` · leest mee: ${names(t.audience)}` : ""}`),
         t.pendingFor?.length ? h("p", { class: "muted flush" }, `Moet nog antwoorden: ${names(t.pendingFor)}`) : null),
-      h("button", { class: "btn btn-sm", onclick: () => { selected = null; renderOverleg(target); } }, "Sluiten")),
+      h("button", { class: "btn btn-sm", onclick: () => { selected = null; showInAddress(null); renderOverleg(target); } }, "Sluiten")),
     decisionBox(t.decision),
     t.approvalId && t.status === "escalated" ? h("p", {}, "Je beslist bij Beslissingen (of met de knop op Telegram).") : null,
     h("ol", { class: "stack" }, (t.messages ?? []).map((m) => h("li", { class: `msg role-${m.role}` },
@@ -107,6 +142,10 @@ function membersBlock(v) {
 export async function renderOverleg(target = "overleg-body") {
   const box = typeof target === "string" ? document.getElementById(target) : target;
   if (!box) return;
+  lastTarget = target;
+  // The address is read on load and on hashchange; here only the village's request, so a thread picked in the list wins.
+  const requested = takeRequested(false);
+  if (requested) selected = jumpTo = requested;
   const qs = new URLSearchParams(Object.entries(filters).filter(([, x]) => x)).toString();
   let v;
   try {
@@ -119,6 +158,7 @@ export async function renderOverleg(target = "overleg-body") {
   if (selected) {
     try { open = await api(`/api/overleg/threads/${encodeURIComponent(selected)}`); } catch { selected = null; }
   }
+  showInAddress(open ? open.id ?? selected : null);
   const members = v.members ?? [];
   const businesses = [...new Set(members.map((m) => m.businessId).filter(Boolean))].sort();
   const s = v.settings ?? {};
@@ -144,5 +184,11 @@ export async function renderOverleg(target = "overleg-body") {
       h("td", {}, String(t.messages)),
       h("td", {}, ago(t.updatedAt)))))
     : empty("Nog geen gesprekken met deze filters. Zodra een agent een les behoudt, bewijs vindt, iets voorstelt of een collega iets vraagt, staat het hier.");
-  fill(box, head, open ? threadPanel(open, target) : null, h("div", { class: "panel" }, h("h3", {}, "Gesprekken"), list), askForm(v, target), membersBlock(v));
+  const panel = open ? threadPanel(open, target) : null;
+  fill(box, head, panel, h("div", { class: "panel" }, h("h3", {}, "Gesprekken"), list), askForm(v, target), membersBlock(v));
+  if (panel && jumpTo) {
+    jumpTo = null;
+    // after openSection's jump to the top
+    setTimeout(() => panel.scrollIntoView?.({ block: "start", behavior: "auto" }), 0);
+  }
 }

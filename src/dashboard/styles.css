@@ -3220,6 +3220,40 @@ h1 {
 .vil-bubble.is-small span {
   display: none;
 }
+/* moved aside (beside HQ's tower): the tail leans towards the talk */
+.vil-bubble.is-aside::after {
+  display: none;
+}
+/* "+N gesprekken" at HQ when a phone cannot show them all */
+.vil-more {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 2px 7px 3px;
+  background: #1b1530;
+  color: #fffdf6;
+  border: 2px solid #fffdf6;
+  border-radius: 999px;
+  font: 500 10.5px/1.2 var(--font);
+  cursor: pointer;
+  z-index: 3001;
+  box-shadow: 0 2px 0 rgb(27 21 48 / 0.4);
+}
+.vil-more b {
+  font-family: var(--display);
+  font-size: 12px;
+}
+.vil-more[hidden] {
+  display: none;
+}
+.vil-more:hover,
+.vil-more:focus-visible {
+  outline: 3px solid #6250d6;
+}
 .vil-bubble:hover,
 .vil-bubble:focus-visible {
   background: #fff;
@@ -3634,4 +3668,8 @@ h1 {
   .vil-orb {
     transition: none;
   }
+}
+/* Overleg: a thread opened from the village or a link scrolls in below the sticky top bar */
+[id^="thread-"] {
+  scroll-margin-top: 112px;
 }

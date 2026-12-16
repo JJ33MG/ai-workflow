@@ -4,7 +4,7 @@
 
 /** Names of the pages as Jarne knows them. */
 export const LABEL = {
-  today: "Vandaag",
+  today: "Mijn dashboard",
   crash: "Crash Explainer",
   routify: "RoamGem",
   videos: "Video's",
@@ -40,7 +40,8 @@ export const LABEL = {
 // Top items in order. A string is a page; { label, section, target } is a link into a page (opens that folded block).
 // "Meer" lists its pages under small headings, then every section no group names.
 const GROUPS = [
-  { id: "today", label: "Vandaag", short: "Vandaag", pages: ["today"] },
+  // The front page (Jarne, 16 Dec: "mijn dashboard"): the village, with Vandaag's blocks under it; still #today.
+  { id: "today", label: "Mijn dashboard", short: "Dashboard", pages: ["today"] },
   { id: "crash", label: "Crash Explainer", short: "Crash", pages: ["crash"] },
   { id: "routify", label: "RoamGem", short: "RoamGem", pages: ["routify"] },
   { id: "video", label: "Video's", short: "Video's", pages: ["videos", "youtube", "clips"] },

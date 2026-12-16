@@ -292,3 +292,106 @@ export function villageModel(d, { now = Date.now(), overleg = null } = {}) {
   const talks = talksOf(overleg, agents, t).map((k) => (k.spot !== "hq" && !open.has(k.spot) ? { ...k, spot: "hq" } : k));
   return { sky: skyAt(new Date(t)), hq, buildings, talks, stats, radius: layout.radius, signature };
 }
+
+// ---- Screen layout (pure, in pixels): speech bubbles and the flat map's name tags ----
+const GAP = 8;
+const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/**
+ * Where the speech bubbles go (Jarne, 16 Dec: with several conversations at HQ they covered the tower). In: bubbles
+ * [{ id, x, y, w, h, hq }] with (x, y) the bottom centre over the talk; the screen W x H, the title strip `top`, HQ's
+ * tower { x0, y0, x1, y1 } on screen (or null) and whether it is a phone. HQ's bubbles fan out beside the tower, left and
+ * right in turns (no room: above it, or with `below` also under it), never over it (nor over `avoid`, [x0, y0, x1, y1] boxes such as name tags that must stay); on a phone at most 2 at HQ, the rest becomes a count chip (more: { count, ids, x, y },
+ * its centre). Then every bubble moves up (or down) until it overlaps no other bubble, the tower or the chip.
+ * Out: { placed: [{ id, x, y, hidden }] (same order), more }.
+ */
+export function placeBubbles(list, { W, H, top = 0, tower = null, phone = false, avoid = [], below = false }) {
+  const out = list.map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h, hq: Boolean(b.hq), hidden: false }));
+  const hq = out.filter((b) => b.hq);
+  let more = null;
+  if (phone && hq.length > 2) {
+    for (const b of hq.slice(2)) b.hidden = true;
+    more = { count: hq.length - 2, ids: hq.slice(2).map((b) => b.id), x: 0, y: 0 };
+  }
+  const clampX = (b) => { b.x = Math.min(W - b.w / 2 - 4, Math.max(b.w / 2 + 4, b.x)); };
+  const box = (b) => [b.x - b.w / 2, b.y - b.h, b.x + b.w / 2, b.y];
+  const fixed = avoid.map((r) => [...r]);
+  if (tower) fixed.push([tower.x0 - 2, tower.y0 - 2, tower.x1 + 2, tower.y1]);
+  const placed = [];
+  const free = (b) => !placed.some((o) => overlaps(box(b), box(o))) && !fixed.some((r) => overlaps(box(b), r));
+  /** Moves b in steps (up: dir -1, down: +1) until it is free; false when it leaves the screen. */
+  const slide = (b, dir) => {
+    for (let n = 0; n < 14; n++) {
+      if (b.y - b.h < top || b.y > H) return false;
+      const o = [...placed.map(box), ...fixed].find((r) => overlaps(box(b), r));
+      if (!o) return true;
+      b.y = dir < 0 ? o[1] - GAP : o[3] + GAP + b.h;
+    }
+    return free(b) && b.y - b.h >= top && b.y <= H;
+  };
+  if (tower) {
+    const rows = { left: 0, right: 0, above: 0, below: 0 };
+    hq.filter((b) => !b.hidden).forEach((b, i) => {
+      const roomL = tower.x0 - GAP - b.w - 4 >= 0, roomR = tower.x1 + GAP + b.w + 4 <= W;
+      let side = i % 2 ? "right" : "left";
+      if (side === "left" && !roomL) side = roomR ? "right" : "above";
+      else if (side === "right" && !roomR) side = roomL ? "left" : below ? "below" : "above";
+      if (side === "above" || side === "below") {
+        b.x = (tower.x0 + tower.x1) / 2;
+        b.y = side === "above" ? tower.y0 - GAP - rows.above * (b.h + GAP) : tower.y1 + GAP + b.h + rows.below * (b.h + GAP);
+      } else {
+        b.x = side === "left" ? tower.x0 - GAP - b.w / 2 : tower.x1 + GAP + b.w / 2;
+        b.y = Math.max(top + b.h, tower.y0 + b.h * 0.6) + rows[side] * (b.h + GAP);
+      }
+      rows[side]++;
+      clampX(b);
+      const y0 = b.y;
+      if (!slide(b, side === "below" ? 1 : -1)) { b.y = y0; if (!slide(b, side === "below" ? -1 : 1)) b.y = y0; }
+      placed.push(b);
+    });
+    if (more) {
+      // the chip under the right-hand bubble (or the left one), beside the tower
+      const right = placed.find((b) => b.x > tower.x1) ?? placed[0];
+      const onRight = right ? right.x > tower.x1 : true;
+      more.x = onRight ? tower.x1 + GAP + 30 : tower.x0 - GAP - 30;
+      more.y = (right ? right.y : tower.y0) + GAP + 13;
+      more.x = Math.min(W - 32, Math.max(32, more.x));
+      fixed.push([more.x - 30, more.y - 13, more.x + 30, more.y + 13]);
+    }
+  }
+  // the rest, front (lowest on screen) first: up until free, else down
+  const rest = out.filter((b) => !b.hidden && !placed.includes(b)).sort((p, q) => q.y - p.y);
+  for (const b of rest) {
+    clampX(b);
+    const start = b.y;
+    if (!slide(b, -1)) {
+      b.y = Math.max(start, top + b.h);
+      if (!slide(b, 1)) b.hidden = true;
+    }
+    if (!b.hidden) placed.push(b);
+  }
+  return { placed: out.map((b) => ({ id: b.id, x: b.x, y: b.y, hidden: b.hidden })), more };
+}
+
+/**
+ * The flat map's name tags on a phone crowd the centre. In: [{ id, x, y, w, h, pr, keep }] with (x, y) the centre and
+ * keep for HQ and what needs Jarne (a flag or a problem). Highest first; a tag that overlaps one already shown moves up
+ * or down by a tag's height (a few steps), else it is hidden; a kept tag is never hidden. Out: [{ id, dy, hidden }].
+ */
+export function declutterTags(tags, { H = Infinity } = {}) {
+  const order = [...tags].sort((p, q) => Number(Boolean(q.keep)) - Number(Boolean(p.keep)) || (q.pr ?? 0) - (p.pr ?? 0));
+  const shown = [], res = new Map();
+  for (const t of order) {
+    const step = t.h + 2, tries = t.keep ? 8 : 3;
+    const offsets = [0];
+    for (let k = 1; k <= tries; k++) offsets.push(-k * step, k * step);
+    const boxAt = (dy) => [t.x - t.w / 2, t.y + dy - t.h / 2, t.x + t.w / 2, t.y + dy + t.h / 2];
+    const fits = (dy) => { const b = boxAt(dy); return b[1] >= 0 && b[3] <= H && !shown.some((o) => overlaps(b, o)); };
+    const dy = offsets.find(fits);
+    if (dy === undefined && !t.keep) { res.set(t.id, { id: t.id, dy: 0, hidden: true }); continue; }
+    const use = dy ?? 0;
+    shown.push(boxAt(use));
+    res.set(t.id, { id: t.id, dy: use, hidden: false });
+  }
+  return tags.map((t) => res.get(t.id));
+}

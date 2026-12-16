@@ -29,7 +29,7 @@ import {
   realLoopDeps, recordMetrics, registerLoopAgent, registerLoopExecutor, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons, spentToday, verdictOf,
 } from "../lib/learningLoop.js";
 import { toDigest } from "../lib/notify.js";
-import { colleagueNotes, shareProposal } from "../lib/overleg.js";
+import { colleagueNotes, onPitchApproval, openPitch, pitchesToTeam, shareProposal } from "../lib/overleg.js";
 import { type ListingAudit, type PageAudit, type SiteSummary, ISSUE_NL, auditFingerprint, auditMetrics, siteSummary } from "../lib/siteAudit.js";
 import { auditListings, crawlSite, fetchListings } from "../lib/siteFetch.js";
 import {
@@ -49,7 +49,7 @@ const ROOT = path.resolve(".");
 const DAY = 86_400_000;
 /** At most this many new proposals per agent in 7 days (two runs of PER_RUN). */
 export const PER_WEEK = 6;
-export type Opts = { now?: Date; deps?: LoopDeps; fetchFn?: typeof fetch; log?: TaskContext["log"]; taskId?: string; root?: string };
+export type Opts = { now?: Date; deps?: LoopDeps; fetchFn?: typeof fetch; log?: TaskContext["log"]; taskId?: string; root?: string; team?: boolean };
 
 export const siteOf = (agentId: string) => SITES.find((s) => s.agentId === agentId) ?? null;
 
@@ -114,6 +114,25 @@ export function registerMarketingExecutor() {
   });
 }
 registerMarketingExecutor();
+
+// A batch that went through the team: the approval made from the revised plan is tied to the proposals that still wait,
+// so Jarne's reject on Telegram reaches them at the next nightly step; nothing is sent when he decided them all already.
+onPitchApproval(MKT_APPROVAL_KIND, {
+  stillOpen: async (p) => {
+    const ids = Array.isArray(p.ids) ? p.ids.map(String) : [];
+    const list = ids.length ? await loadProposals(ids[0].split("~")[0]) : [];
+    return list.some((x) => ids.includes(x.id) && x.status === "proposed");
+  },
+  attach: async (approvalId, p) => {
+    const ids = Array.isArray(p.ids) ? p.ids.map(String) : [];
+    if (!ids.length) return;
+    const agentId = ids[0].split("~")[0];
+    const list = await loadProposals(agentId);
+    let n = 0;
+    for (const x of list) if (ids.includes(x.id) && x.status === "proposed" && !x.approvalId) { x.approvalId = approvalId; n++; }
+    if (n) await saveProposals(agentId, list);
+  },
+});
 
 // ---------- evidence: the site's technical SEO ----------
 
@@ -303,20 +322,36 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
     const chosen = cands.filter((x) => !x.gates.length).sort((a, b) => b.score - a.score).slice(0, left);
     const made = chosen.map((x) => shapeProposal(x.c, { id: `${s.agentId}~${randomUUID().slice(0, 8)}`, agentId: s.agentId, businessId: s.businessId, critic: x.attack, score: x.score, now, bankUrls }));
     const forJarne = made.filter((p) => p.status === "proposed");
+    // Big proposals go through the team first (Overleg pitch: colleagues and the CEO agent give their opinion, the
+    // strategist revises, then ONE approval with the revised plan and the thread link; 24 hours without the team: the
+    // original). Small RoamGem texts stay auto-approved after the check and are only shared.
+    const team = o.team ?? (deps === realLoopDeps && (await pitchesToTeam()));
+    let threadId: string | null = null;
     if (forJarne.length) {
-      const a = await requestApproval({ agentId: s.agentId, kind: MKT_APPROVAL_KIND, title: `${loop.name}: ${forJarne.length} verbetering(en) voor ${s.site.kind === "website" ? hostOf(s.site) : "de Store-listings"}`.slice(0, 120),
-        details: forJarne.map((p, n) => `${n + 1}. ${KIND_NL[p.kind] ?? p.kind}${p.page ? ` op ${p.page}` : ""}: ${p.proposed.slice(0, 160)}${p.targetQuery ? ` (zoekvraag: ${p.targetQuery})` : ""}`).join("\n").slice(0, 900) +
-          "\nNiets wordt zelf veranderd: na je akkoord voert een werkblok het uit, de agent meet het effect.",
-        payload: { agentId: s.agentId, ids: forJarne.map((p) => p.id) } });
-      for (const p of forJarne) p.approvalId = a.id;
+      const title = `${loop.name}: ${forJarne.length} verbetering(en) voor ${s.site.kind === "website" ? hostOf(s.site) : "de Store-listings"}`.slice(0, 120);
+      const details = forJarne.map((p, n) => `${n + 1}. ${KIND_NL[p.kind] ?? p.kind}${p.page ? ` op ${p.page}` : ""}: ${p.proposed.slice(0, 160)}${p.targetQuery ? ` (zoekvraag: ${p.targetQuery})` : ""}`).join("\n").slice(0, 900) +
+        "\nNiets wordt zelf veranderd: na je akkoord voert een werkblok het uit, de agent meet het effect.";
+      const payload = { agentId: s.agentId, ids: forJarne.map((p) => p.id) };
+      if (team) {
+        const plan = forJarne.map((p, n) => `${n + 1}. ${KIND_NL[p.kind] ?? p.kind}${p.page ? ` op ${p.page}` : ""}\nNu: ${(p.current ?? "").slice(0, 200) || "-"}\nNieuw: ${p.proposed.slice(0, 400)}` +
+          `${p.targetQuery ? `\nZoekvraag: ${p.targetQuery}` : ""}${p.why ? `\nWaarom: ${p.why.slice(0, 200)}` : ""}${p.critic ? `\nCriticus: ${p.critic.slice(0, 160)}` : ""}`).join("\n\n").slice(0, 3600);
+        const t = await openPitch({ from: s.agentId, topic: `${forJarne.length} verbetering(en) voor ${s.site.kind === "website" ? hostOf(s.site) : "de Store-listings"}`, plan, finisher: "approval",
+          dedupeKey: `pitch:mkt:${forJarne[0].id}`, now,
+          payload: { agentId: s.agentId, kind: MKT_APPROVAL_KIND, title, details, facts: [`Wat het werkblok uitvoert:\n${details}`], payload } });
+        threadId = t.id;
+      } else {
+        const a = await requestApproval({ agentId: s.agentId, kind: MKT_APPROVAL_KIND, title, details, payload });
+        for (const p of forJarne) p.approvalId = a.id;
+      }
     }
     await saveProposals(s.agentId, [...all, ...made]);
-    // Overleg: the colleagues (same business, other marketing strategists) hear what this strategist proposes.
-    for (const p of made) await shareProposal(s.agentId, { ref: p.id, title: `${KIND_NL[p.kind] ?? p.kind}${p.page ? ` op ${p.page}` : ""}: ${p.proposed.slice(0, 100)}`, why: p.why?.slice(0, 200), urls: p.evidenceUrls }, now);
+    // Overleg: the colleagues (same business, other marketing strategists) hear what this strategist proposes; what went
+    // to the team as a pitch they already see there.
+    for (const p of made.filter((x) => !threadId || x.status !== "proposed")) await shareProposal(s.agentId, { ref: p.id, title: `${KIND_NL[p.kind] ?? p.kind}${p.page ? ` op ${p.page}` : ""}: ${p.proposed.slice(0, 100)}`, why: p.why?.slice(0, 200), urls: p.evidenceUrls }, now);
     const auto = made.filter((p) => p.autonomy === "after-check");
     if (auto.length) await toDigest(s.businessId === "roadgem" ? "roamgem" : "focus", `${loop.name}: ${auto.length} kleine verbetering(en) mogen zonder jou na controle: ${auto.map((p) => `${KIND_NL[p.kind] ?? p.kind} ${p.page ?? ""}`.trim()).join("; ")}`, { kind: "mkt_auto", now });
     await o.log?.info(`${loop.name}: ${cands.length} ideeën, ${chosen.length} door poorten en criticus (${forJarne.length} naar jou, ${auto.length} na controle zonder jou)`, { gates: cands.map((x) => ({ kind: x.c.kind, page: x.c.page, gates: x.gates })) }, o.taskId);
-    return { proposed: made.map((p) => p.id), forJarne: forJarne.length, auto: auto.length, candidates: cands.length };
+    return { proposed: made.map((p) => p.id), forJarne: forJarne.length, auto: auto.length, candidates: cands.length, threadId };
   } catch (err) {
     if (!(err instanceof LoopCapReached)) throw err;
     await o.log?.warn(`${loop.name}: voorstellen overgeslagen, ${err.message}`, undefined, o.taskId);

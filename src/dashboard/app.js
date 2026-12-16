@@ -202,7 +202,10 @@ try {
 // "#overleg?thread=…" (a link in an Overleg approval) opens the page; js/overleg.js reads the thread itself.
 const fromLink = location.hash.slice(1).split("?")[0];
 openSection(exists(fromLink) ? fromLink : exists(saved) ? saved : "today");
-window.addEventListener("hashchange", () => exists(location.hash.slice(1)) && openSection(location.hash.slice(1)));
+window.addEventListener("hashchange", () => {
+  const page = location.hash.slice(1).split("?")[0];
+  if (exists(page)) openSection(page);
+});
 // "#today" or "#decisions" also names an element on the page: the browser would jump past the top bar to it.
 window.addEventListener("load", () => window.scrollTo({ top: 0 }), { once: true });
 

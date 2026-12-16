@@ -8,7 +8,7 @@ import { $, ago, api, eur, h, openSection, state } from "./core.js";
 import { openBusiness } from "./businesses.js";
 import { openChat } from "./chat.js";
 import { LABEL } from "./menu.js";
-import { villageModel } from "./villageModel.js";
+import { declutterTags, placeBubbles, villageModel } from "./villageModel.js";
 
 const MOOD = { busy: "Bezig", idle: "Rustig", asleep: "Slaapt (gepauzeerd)", alert: "Probleem" };
 const PHASE = { night: "nacht", dawn: "zonsopgang", day: "dag", dusk: "zonsondergang" };
@@ -22,6 +22,7 @@ let selected = null; // a building key, "hq" or "talk:<threadId>"
 let tagKeys = "";
 const tags = {};
 const bubbles = {};
+let moreChip = null; // "+N" at HQ when a phone cannot show every conversation there
 
 // Overleg (agents talking to each other): GET /api/overleg/live. While that endpoint is missing or empty the agents
 // simply work at their buildings; a failed fetch is tried again later, not every refresh.
@@ -119,6 +120,8 @@ function paintTags() {
     root.tagBox.replaceChildren(
       ...all.map((b) => (tags[b.key] = h("button", { type: "button", class: "vil-tag", onclick: (e) => { e.stopPropagation(); select(b.key); } }, h("span", { class: "vil-glyph", "aria-hidden": "true" }), h("i", { "aria-hidden": "true" }), h("span", { class: "vil-tag-name" }), h("b", { class: "vil-tag-n" }), h("em", {})))),
       ...model.talks.map((t) => (bubbles[t.threadId] = h("button", { type: "button", class: "vil-bubble", onclick: (e) => { e.stopPropagation(); openTalk(model.talks.find((x) => x.threadId === t.threadId) ?? t); } }, h("b", {}), h("span", {})))),
+      // the conversations at HQ that do not fit on a phone: a tap opens HQ's card, which lists them all
+      (moreChip = h("button", { type: "button", class: "vil-more", hidden: true, onclick: (e) => { e.stopPropagation(); select("hq"); } }, h("b", {}), h("span", {}, "gesprekken"))),
     );
   }
   for (const b of all) {
@@ -160,6 +163,69 @@ function paintTags() {
       el.hidden = false;
     }
   });
+  if (mode === "flat") requestAnimationFrame(layoutFlat);
+}
+
+/**
+ * The flat map (reduced motion, no WebGL), laid out once its tags have a size: name tags that would overlap move a
+ * little or hide (HQ and what needs Jarne always stay), and the bubbles fan out around HQ like in 3D.
+ */
+function layoutFlat() {
+  if (mode !== "flat" || !root) return;
+  const W = root.tagBox.clientWidth, H = root.tagBox.clientHeight;
+  if (!W || !H) return;
+  const all = [model.hq, ...model.buildings];
+  const pos = (el) => [(parseFloat(el.style.left) / 100) * W, (parseFloat(el.style.top) / 100) * H];
+  const list = all.map((b) => {
+    const el = tags[b.key];
+    if (!el) return null;
+    el.hidden = false;
+    const [x, y] = pos(el);
+    return { id: b.key, el, x, y, w: el.offsetWidth, h: el.offsetHeight, pr: Number(el.dataset.pr ?? 0) + (selected === b.key ? 100 : 0), keep: b.key === "hq" || Boolean(b.flag) || Boolean(b.alert) || selected === b.key };
+  }).filter(Boolean);
+  const kept = [];
+  declutterTags(list, { H }).forEach((r, i) => {
+    const t = list[i];
+    t.el.hidden = r.hidden;
+    t.el.style.top = `${t.y + r.dy}px`;
+    if (!r.hidden && t.keep) kept.push([t.x - t.w / 2, t.y + r.dy - t.h / 2, t.x + t.w / 2, t.y + r.dy + t.h / 2]);
+  });
+  const hq = list.find((t) => t.id === "hq");
+  const tower = hq ? { x0: hq.x - hq.w / 2, y0: hq.y - hq.h / 2, x1: hq.x + hq.w / 2, y1: hq.y + hq.h / 2 } : null;
+  const bl = model.talks.map((t) => {
+    const el = bubbles[t.threadId];
+    el.hidden = false;
+    el.classList.remove("is-small");
+    const [x, y] = pos(el);
+    return { id: t.threadId, el, x, y: y + el.offsetHeight / 2, w: el.offsetWidth, h: el.offsetHeight, hq: t.spot === "hq" };
+  });
+  const lay = placeBubbles(bl, { W, H, top: 0, tower, phone: W < 560, below: true, avoid: kept.filter((k) => !tower || k[0] !== tower.x0) });
+  lay.placed.forEach((p, i) => {
+    const b = bl[i];
+    b.el.hidden = p.hidden;
+    b.el.style.left = `${p.x}px`;
+    b.el.style.top = `${p.y - b.h / 2}px`;
+  });
+  const covers = lay.placed.filter((p) => !p.hidden).map((p, i) => [p.x - bl[i].w / 2, p.y - bl[i].h, p.x + bl[i].w / 2, p.y]);
+  if (moreChip) {
+    moreChip.hidden = !lay.more;
+    if (lay.more) {
+      moreChip.querySelector("b").textContent = `+${lay.more.count}`;
+      moreChip.querySelector("span").textContent = lay.more.count === 1 ? "gesprek" : "gesprekken";
+      moreChip.setAttribute("aria-label", `Nog ${lay.more.count} gesprek${lay.more.count === 1 ? "" : "ken"} bij het hoofdkwartier`);
+      moreChip.style.left = `${lay.more.x}px`;
+      moreChip.style.top = `${lay.more.y}px`;
+      moreChip.style.transform = "translate(-50%, -50%)";
+      covers.push([lay.more.x - 32, lay.more.y - 13, lay.more.x + 32, lay.more.y + 13]);
+    }
+  }
+  // a lower tag half under a bubble reads as clutter: hide it (HQ and what needs Jarne stay)
+  for (const t of list) {
+    if (t.keep || t.el.hidden) continue;
+    const y = parseFloat(t.el.style.top);
+    const b = [t.x - t.w / 2, y - t.h / 2, t.x + t.w / 2, y + t.h / 2];
+    if (covers.some((c) => b[0] < c[2] && c[0] < b[2] && b[1] < c[3] && c[1] < b[3])) t.el.hidden = true;
+  }
 }
 
 const fact = (k, v) => [h("dt", {}, k), h("dd", {}, v)];
@@ -251,7 +317,7 @@ async function start3d() {
     scene.canvas.setAttribute("aria-label", "Het dorp: jouw hoofdkwartier in het midden, elk bedrijf een gebouw.");
     window.__village = scene; // for measuring (draw calls) from the console
     paintTags();
-    scene.update(model, tags, bubbles);
+    scene.update(model, tags, bubbles, moreChip);
     scene.select(selected?.startsWith("talk:") ? null : selected);
   } catch (err) {
     console.warn("Het dorp in 3D start niet, de platte kaart neemt over:", err);
@@ -276,7 +342,7 @@ function refresh(d) {
   paintHud();
   paintTags();
   paintCard();
-  scene?.update(model, tags, bubbles);
+  scene?.update(model, tags, bubbles, moreChip);
 }
 
 export function renderVillage(d) {
@@ -287,6 +353,7 @@ export function renderVillage(d) {
     root = build();
     host.replaceChildren(root.el);
     root.el.addEventListener("keydown", (e) => e.key === "Escape" && selected && select(null));
+    window.addEventListener("resize", () => mode === "flat" && requestAnimationFrame(layoutFlat));
     model = villageModel(d, { overleg });
     if (reducedMotion() || window.AGENCY_VILLAGE === "flat") flat();
     else start3d();

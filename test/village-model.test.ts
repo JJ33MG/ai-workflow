@@ -330,3 +330,69 @@ describe("the village is the front page, and stays cheap", () => {
     expect(shell).toContain('openSection("overleg")');
   });
 });
+
+// Village polish (16 Dec): bubbles never over HQ's tower or each other; on a phone at most 2 at HQ plus a count chip;
+// the flat map's name tags do not overlap (lower ones nudged or hidden, what needs Jarne always stays).
+describe("village screen layout: bubbles and name tags do not overlap", async () => {
+  type Placed = { id: string; x: number; y: number; hidden: boolean };
+  type Tagged = { id: string; dy: number; hidden: boolean };
+  // @ts-expect-error plain JS module without types
+  const M = await import("../src/dashboard/js/villageModel.js");
+  const placeBubbles = M.placeBubbles as (l: unknown[], o: Record<string, unknown>) => { placed: Placed[]; more: { count: number; ids: string[]; x: number; y: number } | null };
+  const declutterTags = M.declutterTags as (l: unknown[], o: Record<string, unknown>) => Tagged[];
+  type R = { x: number; y: number; w: number; h: number };
+  // a bubble's (x, y) is its bottom centre; a tag's is its centre
+  const bubbleBox = (b: R) => [b.x - b.w / 2, b.y - b.h, b.x + b.w / 2, b.y];
+  const hit = (a: number[], b: number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const tower = { x0: 170, y0: 300, x1: 220, y1: 420 };
+  const T = (id: string, hq = true, x = 195, y = 330) => ({ id, x, y, w: 130, h: 40, hq });
+
+  it("fans HQ's bubbles out beside the tower, never over it or each other (desktop: all shown)", () => {
+    const r = placeBubbles([T("a"), T("b"), T("c"), T("d", false, 200, 360)], { W: 1440, H: 900, top: 80, tower, phone: false });
+    expect(r.more).toBeNull();
+    const shown = r.placed.filter((p) => !p.hidden);
+    expect(shown).toHaveLength(4);
+    const boxes = shown.map((p) => bubbleBox({ ...p, w: 130, h: 40 }));
+    for (const b of boxes) expect(hit(b, [tower.x0, tower.y0, tower.x1, tower.y1])).toBe(false);
+    for (let i = 0; i < boxes.length; i++) for (let j = 0; j < i; j++) expect(hit(boxes[i], boxes[j])).toBe(false);
+    for (const p of shown) expect(p.y - 40).toBeGreaterThanOrEqual(80); // below the title strip
+  });
+
+  it("on a phone shows at most 2 at HQ and a count chip for the rest; stays on screen", () => {
+    const r = placeBubbles([T("a"), T("b"), T("c"), T("e")], { W: 390, H: 700, top: 80, tower, phone: true });
+    expect(r.placed.filter((p) => !p.hidden).map((p) => p.id)).toEqual(["a", "b"]);
+    expect(r.more).toMatchObject({ count: 2, ids: ["c", "e"] });
+    for (const p of r.placed.filter((x) => !x.hidden)) { expect(p.x - 65).toBeGreaterThanOrEqual(0); expect(p.x + 65).toBeLessThanOrEqual(390); }
+    const chip = r.more!;
+    expect(hit([chip.x - 20, chip.y - 12, chip.x + 20, chip.y + 12], [tower.x0, tower.y0, tower.x1, tower.y1])).toBe(false);
+    expect(placeBubbles([T("a"), T("b")], { W: 390, H: 700, top: 80, tower, phone: true }).more).toBeNull();
+  });
+
+  it("without a tower (flat map off-screen) it only keeps bubbles apart", () => {
+    const r = placeBubbles([T("a", false), T("b", false)], { W: 800, H: 600, top: 0, tower: null, phone: false });
+    const [a, b] = r.placed.map((p) => bubbleBox({ ...p, w: 130, h: 40 }));
+    expect(hit(a, b)).toBe(false);
+  });
+
+  it("flat tags: overlapping ones are nudged, else the lower priority one is hidden; flagged ones always stay", () => {
+    const tags = [
+      { id: "hq", x: 200, y: 300, w: 80, h: 20, pr: 50, keep: true },
+      { id: "flag", x: 210, y: 305, w: 90, h: 20, pr: 33, keep: true },
+      { id: "low", x: 205, y: 302, w: 90, h: 20, pr: 5, keep: false },
+      { id: "far", x: 20, y: 20, w: 40, h: 20, pr: 1, keep: false },
+    ];
+    const r = Object.fromEntries(declutterTags(tags, { H: 600 }).map((t) => [t.id, t]));
+    expect(r.far).toMatchObject({ hidden: false, dy: 0 });
+    expect(r.hq.hidden).toBe(false);
+    expect(r.flag.hidden).toBe(false);
+    const box = (id: string) => { const t = tags.find((x) => x.id === id)!; const y = t.y + r[id].dy; return [t.x - t.w / 2, y - t.h / 2, t.x + t.w / 2, y + t.h / 2]; };
+    expect(hit(box("hq"), box("flag"))).toBe(false);
+    if (!r.low.hidden) { expect(hit(box("low"), box("hq"))).toBe(false); expect(hit(box("low"), box("flag"))).toBe(false); }
+    // a crowded centre: every shown tag is free, the kept ones are all shown
+    const crowd = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, x: 195 + (i % 3) * 10, y: 300 + (i % 4) * 4, w: 90, h: 20, pr: i, keep: i === 0 }));
+    const out = declutterTags(crowd, { H: 600 });
+    const shown = out.filter((t) => !t.hidden).map((t) => { const c = crowd.find((x) => x.id === t.id)!; return [c.x - 45, c.y + t.dy - 10, c.x + 45, c.y + t.dy + 10]; });
+    for (let i = 0; i < shown.length; i++) for (let j = 0; j < i; j++) expect(hit(shown[i], shown[j])).toBe(false);
+    expect(out.find((t) => t.id === "t0")?.hidden).toBe(false);
+  });
+});

@@ -18,7 +18,7 @@ import { registerApprovalExecutor, requestApproval } from "./approvals.js";
 import { askJson, askResearch, isClaudeConfigured } from "./claude.js";
 import { type LessonLike, type Signal, applySignals, buildGuidance, guardRetroLesson, normalizeUrl, similarity } from "./ideaLab.js";
 import { startOfDay } from "./money.js";
-import { colleagueFeed, colleagueNotes, registerCouncilMember, shareEvidence, shareLessonChange, shareProposal } from "./overleg.js";
+import { colleagueFeed, colleagueNotes, onPitchApproval, openPitch, pitchesToTeam, registerCouncilMember, shareEvidence, shareLessonChange, shareProposal } from "./overleg.js";
 
 // ---------- the agent's definition ----------
 
@@ -322,8 +322,12 @@ const eurC = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
 /**
  * Stores a proposal and asks Jarne: through requestApproval (a picture card on Telegram, batched). Approve -> approved;
  * a paid one then still waits until Jarne marks it started. Nothing is spent or posted here.
+ * With the team (Overleg setting pitchToTeam, Jarne 16 Dec: "naar het team komt om het te pitchen ... en dan pas komt hij
+ * met een plan naar mij"): first a pitch to the related agents and the CEO agent; their opinions revise it and only then
+ * ONE approval goes to Jarne with the revised plan and the link to the conversation (24 hours without the team: the
+ * original). The stored test (KPI, length, budget) stays as proposed; the budget line reaches Jarne exactly.
  */
-export async function proposeExperiment(agent: Pick<LoopAgent, "id" | "name" | "kpis">, e: ExperimentIn, now = new Date()) {
+export async function proposeExperiment(agent: Pick<LoopAgent, "id" | "name" | "kpis">, e: ExperimentIn, now = new Date(), o: { team?: boolean; deps?: LoopDeps } = {}) {
   const days = e.durationDays ?? 14;
   const budget = e.paid ? (e.dailyBudgetCents ?? 0) * days : null;
   const exp = await db.learnExperiment.create({ data: {
@@ -333,19 +337,33 @@ export async function proposeExperiment(agent: Pick<LoopAgent, "id" | "name" | "
     lessonKey: e.lessonKey ?? null, lessonRule: e.lessonRule ?? null, critic: e.critic?.slice(0, 600) ?? null, proposedAt: now,
   } });
   const kpi = agent.kpis.find((k) => k.key === e.metric)?.label ?? e.metric;
+  const measure = `Meet: ${kpi}, ${days} dagen, behouden bij ≥${e.minLiftPct ?? 10}% beter dan de 7 dagen ervoor.`;
+  const money = e.paid ? `Betaald: ${eurC(e.dailyBudgetCents ?? 0)}/dag × ${days} = ${eurC(budget ?? 0)}. Jij zet het zelf aan; de agent geeft niets uit.` : "Organisch: €0.";
   const details = [
-    `Test: ${e.action}`.slice(0, 600),
-    `Meet: ${kpi}, ${days} dagen, behouden bij ≥${e.minLiftPct ?? 10}% beter dan de 7 dagen ervoor.`,
-    e.paid ? `Betaald: ${eurC(e.dailyBudgetCents ?? 0)}/dag × ${days} = ${eurC(budget ?? 0)}. Jij zet het zelf aan; de agent geeft niets uit.` : "Organisch: €0.",
+    `Test: ${e.action}`.slice(0, 600), measure, money,
     e.critic ? `Criticus: ${e.critic}`.slice(0, 300) : "",
     (e.evidenceUrls ?? []).length ? `Bronnen: ${(e.evidenceUrls ?? []).slice(0, 3).join(" ")}` : "",
   ].filter(Boolean).join("\n");
-  const a = await requestApproval({ agentId: agent.id, kind: LOOP_APPROVAL_KIND, title: `${agent.name}: ${e.title}`.slice(0, 120), details,
+  const title = `${agent.name}: ${e.title}`.slice(0, 120);
+  const team = o.team ?? ((!o.deps || o.deps === realLoopDeps) && (await pitchesToTeam()));
+  if (team) {
+    const plan = [`Voorstel: ${e.title}`, `Waarom: ${e.hypothesis}`, details].join("\n").slice(0, 3800);
+    const t = await openPitch({ from: agent.id, topic: e.title, plan, finisher: "approval", dedupeKey: `pitch:exp:${exp.id}`, now,
+      payload: { agentId: agent.id, kind: LOOP_APPROVAL_KIND, title, details, facts: [measure, money], ...(budget ? { amountCents: budget, currency: "EUR" } : {}), payload: { experimentId: exp.id } } });
+    return { ...exp, approvalId: null as string | null, threadId: t.id as string | null };
+  }
+  const a = await requestApproval({ agentId: agent.id, kind: LOOP_APPROVAL_KIND, title, details,
     ...(budget ? { amountCents: budget, currency: "EUR" } : {}), payload: { experimentId: exp.id } });
   await db.learnExperiment.update({ where: { id: exp.id }, data: { approvalId: a.id } });
   await shareProposal(agent.id, { ref: exp.id, title: e.title, why: e.hypothesis, urls: e.evidenceUrls ?? [] }, now);
-  return { ...exp, approvalId: a.id };
+  return { ...exp, approvalId: a.id as string | null, threadId: null as string | null };
 }
+
+// The team's revised plan becomes the approval: tie it to the test, unless Jarne already decided it on the dashboard.
+onPitchApproval("learning_experiment", {
+  stillOpen: async (p) => (await db.learnExperiment.findUnique({ where: { id: String(p.experimentId ?? "") }, select: { status: true } }))?.status === "proposed",
+  attach: async (approvalId, p) => { await db.learnExperiment.updateMany({ where: { id: String(p.experimentId ?? ""), approvalId: null }, data: { approvalId } }); },
+});
 
 async function move(id: string, to: ExperimentStatus, data: Record<string, unknown> = {}) {
   const e = await db.learnExperiment.findUnique({ where: { id } });
@@ -448,7 +466,7 @@ export const CRITIC_MIN = 6;
  * Generator -> hard gates -> critic -> at most the weekly number of proposals (max 1 per run), each to Jarne.
  * Organic tests come first: a paid test only when no organic one passes.
  */
-export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?: LoopDeps; context: string; log?: TaskContext["log"]; taskId?: string }) {
+export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?: LoopDeps; context: string; log?: TaskContext["log"]; taskId?: string; team?: boolean }) {
   const now = o.now ?? new Date();
   const deps = o.deps ?? realLoopDeps;
   await seedLoopLessons(agent);
@@ -486,7 +504,7 @@ export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?:
     }
     const pass = cands.filter((c) => !c.gates.length).sort((a, b) => Number(Boolean(a.e.paid)) - Number(Boolean(b.e.paid)) || b.score - a.score);
     const chosen = pass.slice(0, Math.min(1, left));
-    for (const c of chosen) await proposeExperiment(agent, { ...c.e, critic: c.attack }, now);
+    for (const c of chosen) await proposeExperiment(agent, { ...c.e, critic: c.attack }, now, { deps, ...(o.team != null ? { team: o.team } : {}) });
     await o.log?.info(`${agent.name}: ${cands.length} testideeën, ${pass.length} door poorten en criticus, ${chosen.length} voorgesteld`, { gates: cands.map((c) => ({ title: c.e.title, gates: c.gates })) }, o.taskId);
     return { proposed: chosen.map((c) => c.e.title), candidates: cands.length };
   } catch (err) {

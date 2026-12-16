@@ -196,7 +196,8 @@ export function openSection(name, scrollTo) {
   document.querySelectorAll(".section").forEach((t) => (t.hidden = t.id !== `section-${name}`));
   try {
     // The address shows the page (#crash), so a link or a reload lands on the same page.
-    if (location.hash.slice(1) !== name) history.replaceState(null, "", `#${name}`);
+    // A link into the page ("#overleg?thread=…") keeps its part after "?": the page reads it.
+    if (location.hash.slice(1).split("?")[0] !== name) history.replaceState(null, "", `#${name}`);
     sessionStorage.setItem("agency-brain-section", name);
   } catch {
     /* storage unavailable */
