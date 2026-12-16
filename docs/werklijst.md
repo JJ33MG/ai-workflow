@@ -54,6 +54,10 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (15 dec) Prototype The Sticks: Tiny Town op het dashboard (Games); wacht op Jarnes oordeel (10 min spelen)
 - [x] (16 dec 00:45) The Sticks S2E6-8 gemaakt en in de bibliotheek (cadeau voor mama, Biscuit ziek, 47 familiefoto's); passeren de controle. S2E2 en S2E3 halen de tekstcontrole niet en wachten op Jarnes Approve
 
+- [ ] (16 dec, uit Jarnes video's) Uitschieters bij concurrenten: elke nacht 5-10 referentiekanalen per niche via de officiële YouTube Data API, elke video gedeeld door de mediaan van het kanaal; boven ~10x = bewezen onderwerp/verpakking -> hypotheses voor de YouTube-coaches + 5 hooks en 10 titels met score vóór een script; top 20 per niche op de pagina Video's
+- [ ] (16 dec, uit Jarnes video's) "Tijdmachine" voor de papieren handel: vóór elke papieren instap de rest van het venster ~2.000 keer naspelen uit vroegere koersen (kans op winstdoel / stop / geen van beide), positiegrootte zo dat het verlies bij de stop een vast papieren bedrag is; na 2 weken nagaan of hoge kansen echt beter doen
+- [ ] (16 dec, na de uitschieters) Test voor The Sticks: korte motiverende verhaaltjes in het "Day 1 / 5 AM"-formaat, eigen verhalen, eerst 3 scripts met gescoorde hooks
+
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
