@@ -64,6 +64,7 @@ export function copyTradeBody(r) {
     h("p", { class: "muted" }, `Ter vergelijking: wie gewoon SOL had gekocht op de startdag, staat nu op ${pct(r.solPct)}.`),
 
     liveLine(r),
+    timeMachineBlock(r.timeMachine),
 
     // Jarne, 16 Dec: the summary above; the long details folded (the page was ~45,000 px on a phone).
     fold("ct-strategies", "2. De strategieën", `${r.strategies.length} strategieën · ${r.strategies.filter((st) => st.decision.pass).length} klaar voor live`,
@@ -114,6 +115,27 @@ export function copyTradeBody(r) {
             h("td", {}, res(t.eur)), h("td", {}, t.txIn ? h("a", { href: `https://solscan.io/tx/${t.txOut || t.txIn}`, target: "_blank", rel: "noopener noreferrer" }, "bekijk") : "–"))))
       : null),
   ];
+}
+
+const pc0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
+
+/**
+ * The time machine (16 Dec, observe only): one short line per strategy in the summary, and folded the odds of each
+ * trade (replayed from the coin's own past before the entry) with the stake that would lose the paper budget at the stop.
+ */
+export function timeMachineBlock(tm) {
+  if (!tm || !tm.strategies?.length) return null;
+  return h("div", { class: "ct-timemachine" },
+    ...tm.strategies.map((st) => h("p", { class: "ct-sentence" }, h("strong", {}, `${st.label}: `), st.line)),
+    tm.study ? h("p", { class: "muted" }, tm.study.line) : null,
+    h("details", { class: "ct-details" }, h("summary", {}, `Tijdmachine per trade (${tm.trades.length}) · alleen kijken, verandert geen trade`),
+      h("p", { class: "muted" }, `Per trade: de eigen koersgeschiedenis van vóór de instap ${tm.settings?.n ?? 2000} keer opnieuw afgespeeld. "Inzet bij vast risico" is wat de trade zou zijn als de stop precies €${String(tm.settings?.budgetEur ?? 5).replace(".", ",")} van de papieren pot kost, binnen de bestaande grenzen; de echte papieren inzet blijft zoals ze was.`),
+      table(["Coin", "Strategie", "Gekocht", "Doel en stop", "Kans winstdoel", "Kans stop", "Geen van beide", "Inzet bij vast risico", "Uitkomst"],
+        tm.trades.map((t) => h("tr", {},
+          h("td", {}, h("strong", {}, t.coin)), h("td", {}, t.label), h("td", {}, when(t.openedAt)), h("td", { title: t.basis }, t.bracket),
+          h("td", {}, t.odds ? pc0(t.odds.tp) : t.skipped ?? "–"), h("td", {}, t.odds ? pc0(t.odds.stop) : "–"), h("td", {}, t.odds ? pc0(t.odds.neither) : "–"),
+          h("td", {}, `${euro(t.riskStakeEur)} (nu ${euro(t.stakeEur)})${t.capped ? " · grens" : ""}`),
+          h("td", {}, t.status === "open" ? "nog open" : pctOrDash(t.ret)))))));
 }
 
 /** One line in the summary: is real money in play? */

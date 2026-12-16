@@ -13,6 +13,7 @@ import { BTC, type ClosedTrade, addDays, daysBetween, runSwing, toSwingSamples, 
 import { SWING_LEVER, SWING_LEVERS, SWING_RULES, type SwingExperiment, type SwingKey, type SwingValues, paramsOf, runSwingExperiment, swingLeverText, swingWithDefaults } from "../lib/swingLevers.js";
 import { learnLessons } from "./learnerLessons.js";
 import { swingBusy, swingDone } from "./swingActivity.js";
+import { timeMachineEvidence } from "./timeMachineEvidence.js";
 import { loadSwingMarket, loadSwingPaper, swingUniverse } from "./swingPaper.js";
 
 const KEY = "swing.levers";
@@ -149,6 +150,9 @@ export async function runSwingRetro(deps: { now?: Date; taskId?: string } = {}) 
     const broken = year.filter((x) => !x.r.honoured).length;
     notes.push(broken ? `${broken} trades week af van hun verkoopplan: nakijken.` : "Elk verkoopplan is gevolgd (stop nooit verlaagd, tijdstop gerespecteerd).");
   }
+  // 16 Dec: the time machine's weekly study for the swing trades (evidence for a hypothesis; changes nothing by itself).
+  const tm = await timeMachineEvidence("swing").catch(() => null);
+  if (tm) notes.push(tm);
   let lessons: SwingPostmortem["lessons"] = null;
   try {
     const r = await learnLessons("swing", { samples: toSwingSamples(all), now });
