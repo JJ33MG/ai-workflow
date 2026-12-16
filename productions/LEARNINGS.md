@@ -242,6 +242,8 @@ From a video on the new rules for faceless channels. How they apply here:
 
 - 14 Dec 2026 (stats 13 Dec 23:41 UTC): first real numbers. What If 2 ("a ball dropped 10x higher every time", posted 13 Dec 16:30) 166 views on day 1; What If 1 (posted earlier) 0. Until 13 Dec almost nothing went out because library notes were cut at 500 characters and the auto-check rejected the descriptions; fixed 13 Dec, so the next days give the first fair comparison between topics.
 
+- 16 Dec (ep28-30): Kokoro am_michael at speed 1.15 fits about 12-15 words per step; 7 steps of ~20 words ran 77-83 s, so keep secondary numbers on the cards only and do not say them. The twist "it wouldn't even notice" (ocean) ended stronger than the biggest number. Near a tipping point (ground at 99.5% of escape speed) results swing with small inputs: say the robust version aloud ("almost twice as far as the Moon") and keep the sensitivity in the note. Equator scenes need the view from above the North Pole. Check the contact sheet at full scale: the small one missed a label hidden under a figure.
+
 ## clipzss
 
 - (To fill in: which campaigns and openings get views. 7 Dec: first clips 66-174 views in a day.)
