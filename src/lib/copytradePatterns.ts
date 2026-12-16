@@ -19,7 +19,7 @@ export interface Sample {
 /** Features that are only known afterwards: they explain wins and losses but never become a buy rule. */
 export const EXPLAIN_ONLY = new Set(["hold"]);
 /** Outside information known at entry (Jarne, 12 Dec): free news, CoinGecko and DexScreener (src/lib/outside.ts). */
-export const OUTSIDE_DIMS = new Set(["cg", "dexboost", "dexprofiel", "nieuws", "nieuwstoon", "marktnieuws", "markt24u", "socials", "kopers", "omloop", "promotijd", "reddit", "telegram", "x", "xwaarschuwing"]);
+export const OUTSIDE_DIMS = new Set(["cg", "dexboost", "dexprofiel", "nieuws", "nieuwstoon", "marktnieuws", "markt24u", "socials", "kopers", "omloop", "promotijd", "reddit", "telegram", "x", "xwaarschuwing", "onderzoek"]);
 /** A combination of three with outside information is searched only when it also names one of these. */
 export const TRIPLE_ANCHORS = new Set(["market", "trader"]);
 
@@ -34,6 +34,8 @@ export const DIM_LABEL: Record<string, string> = {
   socials: "website of socials", kopers: "kopers tegen verkopers", omloop: "volume tegen liquiditeit",
   promotijd: "hoe lang al betaald gepromoot", reddit: "genoemd op Reddit", telegram: "genoemd op Telegram", x: "genoemd op X",
   xwaarschuwing: "waarschuwing op X",
+  // 16 Dec: the trader's own web research, only findings two independent sites confirmed.
+  onderzoek: "eigen webonderzoek (bevestigd)",
   // 12 Dec: the safety check, the run-up before our entry and the good wallets buying with it.
   ...SAFETY_DIMS,
 };
@@ -69,6 +71,7 @@ const VALUE_LABEL: Record<string, string> = {
   "telegram=genoemd": "genoemd in een Telegram-kanaal", "telegram=geen": "niet genoemd op Telegram",
   "x=groot": "genoemd op X door een groot account (100k+)", "x=genoemd": "genoemd op X", "x=geen": "niet genoemd op X",
   "xwaarschuwing=ja": "waarschuwing op X (24 u ervoor)", "xwaarschuwing=nee": "geen waarschuwing op X",
+  "onderzoek=waarschuwing": "bevestigde waarschuwing uit eigen webonderzoek (24 u)", "onderzoek=positief": "bevestigd positief nieuws uit eigen webonderzoek (24 u)",
   "hold=<10m": "verkocht binnen 10 minuten", "hold=10m-1u": "verkocht na 10 min–1 uur", "hold=1-24u": "verkocht na 1–24 uur", "hold=>1d": "langer dan een dag vastgehouden",
 };
 /** Every feature value a lesson can name ("dim=value"), for Grok's ideas: only these can become a candidate lesson. */

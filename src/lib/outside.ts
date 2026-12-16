@@ -276,6 +276,8 @@ export interface OutsideRows {
   global: SignalRow | null;
   /** Reddit posts, Telegram channel posts, X mentions, X warnings and Grok's watch markers of the 24 hours before the entry */
   social?: (SignalRow & { coins?: string[] })[];
+  /** The trader's own confirmed web findings (two independent sites) of the 24 hours before the entry (16 Dec) */
+  research?: (SignalRow & { coins?: string[] })[];
 }
 export interface CoinRef { symbol: string; label?: string | null; chain?: string | null; name?: string | null }
 
@@ -335,6 +337,11 @@ export function outsideFeatures(rows: OutsideRows, coin: CoinRef, at: Date): Rec
   const ref = { symbol: coin.symbol, label: coin.label, chain: coin.chain };
   if (social.some((r) => r.kind === "x_warning" && warningMatches(obj(r.value), ref))) out.xwaarschuwing = "ja";
   else if (social.some((r) => r.kind === "x_watch" && ((obj(r.value).watch as unknown[] | undefined) ?? []).some((w) => warningMatches(obj(w), ref)))) out.xwaarschuwing = "nee";
+  // The trader's own web research (16 Dec): only findings two independent sites confirmed; a warning outweighs good news.
+  // Research covers only the coins it asked about, so no finding says nothing (no "nee").
+  const mine = (rows.research ?? []).filter((r) => known(r, t, WINDOW_MS) && ((r.coins ?? []).includes(sym) || (onChain && (r.coins ?? []).includes(addr))));
+  if (mine.some((r) => obj(r.value).type === "warning")) out.onderzoek = "waarschuwing";
+  else if (mine.some((r) => obj(r.value).type === "positive")) out.onderzoek = "positief";
   return out;
 }
 
@@ -446,7 +453,7 @@ export function promoGroups(f: Record<string, string>): string[] {
 /** The outside features: the scoring model and the lessons use them like any other feature known at entry. */
 export { OUTSIDE_DIMS } from "./copytradePatterns.js";
 /** Features that a snapshot recomputes honestly afterwards (rows known before the entry); pair features cannot be. */
-export const SNAPSHOT_DIMS = new Set(["cg", "dexboost", "dexprofiel", "nieuws", "nieuwstoon", "marktnieuws", "markt24u", "promotijd", "reddit", "telegram", "x", "xwaarschuwing"]);
+export const SNAPSHOT_DIMS = new Set(["cg", "dexboost", "dexprofiel", "nieuws", "nieuwstoon", "marktnieuws", "markt24u", "promotijd", "reddit", "telegram", "x", "xwaarschuwing", "onderzoek"]);
 
 // ---------- retro study ----------
 

@@ -112,8 +112,12 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "21 0 * * *", agentId: "learner", type: "scoreboard", label: "Elke nacht om 00:21 (weekscorebord en klaar-regel)", staleAfterMin: 26 * 60 },
   { cron: "41 9 * * *", agentId: "learner", type: "advice_review", label: "Dagelijks om 09:41 (adviezen van 1 en 4 weken geleden nakijken)", staleAfterMin: 26 * 60 },
   // Outside information (Jarne, 12 Dec): free public sources, well within their rate limits.
-  { cron: "4,24,44 * * * *", agentId: "learner", type: "sources_fast", label: "Elke 20 minuten (CoinGecko trending, DexScreener boosts)", staleAfterMin: 70 },
-  { cron: "9 * * * *", agentId: "learner", type: "sources_news", label: "Elk uur om :09 (cryptonieuws)", staleAfterMin: 130 },
+  // 16 Dec (Jarne: free sources as often as useful): every 5 and every 15 minutes, within each source's published limits.
+  { cron: "2-59/5 * * * *", agentId: "learner", type: "sources_fast", label: "Elke 5 minuten (CoinGecko trending, DexScreener boosts; onveranderd niet opnieuw bewaard)", staleAfterMin: 20 },
+  { cron: "9-59/15 * * * *", agentId: "learner", type: "sources_news", label: "Elk kwartier (cryptonieuws)", staleAfterMin: 45 },
+  // 16 Dec (Jarne approved €1 a day): the trader's own web research, cross-checked by two sources, and its mini-brain.
+  { cron: "27 7-23 * * *", agentId: "learner", type: "research_web", label: "Elk uur van 07:27 tot 23:27 (eigen webonderzoek, 2 bronnen, max €1/dag)", staleAfterMin: 10 * 60 },
+  { cron: "37 8 * * *", agentId: "learner", type: "methods", label: "Dagelijks om 08:37 (mini-brein: één nieuwe methode 7 dagen op papier testen)", staleAfterMin: 26 * 60 },
   { cron: "39 * * * *", agentId: "learner", type: "sources_social", label: "Elk uur om :39 (Reddit, Telegram-kanalen)", staleAfterMin: 130 },
   // Grok (X + the whole web): the jobs run every hour and skip unless due under the setting learner.grok (by default 3
   // market questions at 02:14, 10:14, 18:14 and 1 research question at 12:31 Prague, max €0.35 a day together).

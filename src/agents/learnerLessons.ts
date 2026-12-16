@@ -29,7 +29,7 @@ export async function domainSamples(domain: Domain): Promise<Sample[]> {
 }
 
 /** New candidates in; a key already known keeps its own test start (its unseen period never shrinks). */
-export async function proposeLessons(domain: Domain, cands: (Candidate & { label?: string })[], origin: "patroon" | "post-mortem" | "retro" | "grok"): Promise<number> {
+export async function proposeLessons(domain: Domain, cands: (Candidate & { label?: string })[], origin: "patroon" | "post-mortem" | "retro" | "grok" | "onderzoek" | "methode"): Promise<number> {
   let added = 0;
   for (const c of cands) {
     const found = await db.lesson.findUnique({ where: { domain_key: { domain, key: c.key } } });
