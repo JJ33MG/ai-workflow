@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
-import { db, getSetting, setSetting } from "../db.js";
+import { db, getSetting, lockSetting, setSetting, updateSetting } from "../db.js";
 import * as ytApi from "../integrations/youtube.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { isAuto } from "../lib/autonomy.js";
@@ -58,20 +58,24 @@ export async function startLink(client = 1): Promise<string> {
   if (!c) throw new Error(client === 1 ? "YOUTUBE_CLIENT_ID en YOUTUBE_CLIENT_SECRET staan nog niet in Railway." : `YOUTUBE_CLIENT_ID_${client} en YOUTUBE_CLIENT_SECRET_${client} (project ${client}) staan nog niet in Railway.`);
   const state = randomBytes(16).toString("hex");
   // Several links may be open at once (7 Dec: re-linking four channels in a row): keep the recent ones.
-  const prev = await getSetting<unknown>(STATE_KEY);
-  const open = (Array.isArray(prev) ? prev as { state: string; at: string; client?: number }[] : [])
-    .filter((x) => Date.now() - Date.parse(x.at) < 30 * 60_000).slice(-9);
-  await setSetting(STATE_KEY, [...open, { state, at: new Date().toISOString(), client }]);
+  await updateSetting<unknown>(STATE_KEY, (prev) => {
+    const open = (Array.isArray(prev) ? prev as { state: string; at: string; client?: number }[] : [])
+      .filter((x) => Date.now() - Date.parse(x.at) < 30 * 60_000).slice(-9);
+    return [...open, { state, at: new Date().toISOString(), client }];
+  });
   return authUrl(c.id, redirectUri(), state);
 }
 
 /** Google sent Jarne back: check the state, swap the code for a refresh token, find which channel he picked, store it sealed. */
 export async function finishLink(code: string, state: string, fetchImpl: typeof fetch = fetch): Promise<string> {
-  const saved = await getSetting<unknown>(STATE_KEY);
-  const list = (Array.isArray(saved) ? saved : saved ? [saved] : []) as { state: string; at: string; client?: number }[];
-  const s = list.find((x) => x.state === state);
-  if (!s || Date.now() - Date.parse(s.at) > 30 * 60_000) throw new Error("Deze koppellink is verlopen of ongeldig: vraag een nieuwe aan in het dashboard.");
-  await setSetting(STATE_KEY, list.filter((x) => x.state !== state));
+  let s: { state: string; at: string; client?: number } | undefined;
+  await updateSetting<unknown>(STATE_KEY, (saved) => {
+    const list = (Array.isArray(saved) ? saved : saved ? [saved] : []) as { state: string; at: string; client?: number }[];
+    s = list.find((x) => x.state === state);
+    if (!s || Date.now() - Date.parse(s.at) > 30 * 60_000) throw new Error("Deze koppellink is verlopen of ongeldig: vraag een nieuwe aan in het dashboard.");
+    return list.filter((x) => x.state !== state);
+  });
+  if (!s) throw new Error("Deze koppellink is verlopen of ongeldig: vraag een nieuwe aan in het dashboard.");
   const secret = sealSecret();
   if (!secret) throw new Error("Er is geen sleutel om de koppeling veilig te bewaren (COPYTRADE_SECRET_KEY of TOKEN_SECRET_KEY in Railway).");
   const client = s.client ?? 1;
@@ -80,9 +84,7 @@ export async function finishLink(code: string, state: string, fetchImpl: typeof 
   const t = await ytApi.exchangeCode(code, c.id, c.secret, redirectUri(), fetchImpl);
   if (!t.refreshToken) throw new Error("Google gaf geen blijvende sleutel. Haal de toegang weg op myaccount.google.com/permissions en koppel opnieuw.");
   const ch = await ytApi.myChannel(t.accessToken, fetchImpl);
-  const all = await links();
-  all[ch.id] = { title: ch.title, refresh: seal(t.refreshToken, secret), linkedAt: new Date().toISOString(), client };
-  await setSetting(LINKS_KEY, all);
+  await updateSetting<Record<string, Link>>(LINKS_KEY, (all) => ({ ...(all ?? {}), [ch.id]: { title: ch.title, refresh: seal(t.refreshToken!, secret), linkedAt: new Date().toISOString(), client } }));
   return ch.title;
 }
 
@@ -142,12 +144,16 @@ type Planned = { videoUrl: string; channelId: string; at: string };
 
 /** The next free upload slot of this channel; the same video keeps the slot it already has. */
 export async function planUpload(videoUrl: string, channelId: string, business: string, now = new Date()): Promise<Date> {
-  const all = ((await getSetting<Planned[]>(PLAN_KEY)) ?? []).filter((p) => Date.parse(p.at) > now.getTime() - 86_400_000);
-  const mine = all.find((p) => p.videoUrl === videoUrl);
-  if (mine) return new Date(mine.at);
-  const taken = all.filter((p) => p.channelId === channelId).map((p) => new Date(p.at));
-  const at = nextFreeSlot(now, taken, UPLOAD_SLOTS[business] ?? [[12, 15], [19, 45]]);
-  await setSetting(PLAN_KEY, [...all, { videoUrl, channelId, at: at.toISOString() }]);
+  // 16 Dec: with the plan locked, so two uploads planned at once never get the same slot.
+  let at = now;
+  await updateSetting<Planned[]>(PLAN_KEY, (cur) => {
+    const all = (cur ?? []).filter((p) => Date.parse(p.at) > now.getTime() - 86_400_000);
+    const mine = all.find((p) => p.videoUrl === videoUrl);
+    if (mine) { at = new Date(mine.at); return all; }
+    const taken = all.filter((p) => p.channelId === channelId).map((p) => new Date(p.at));
+    at = nextFreeSlot(now, taken, UPLOAD_SLOTS[business] ?? [[12, 15], [19, 45]]);
+    return [...all, { videoUrl, channelId, at: at.toISOString() }];
+  });
   return at;
 }
 
@@ -209,7 +215,9 @@ export async function remasterLibraryFile(videoUrl: string, newVideoUrl: string,
 
   const swapped: string[] = [];
   await db.$transaction(async (tx) => {
-    const read = async <T>(key: string) => ((await tx.setting.findUnique({ where: { key } }))?.value as T | undefined) ?? null;
+    // 16 Dec: each row locked as it is read (same order every time: plan, social plan, library), so no other writer
+    // changes it between this read and the write below.
+    const read = <T>(key: string) => lockSetting<T>(tx, key);
     const write = (key: string, value: unknown) => tx.setting.update({ where: { key }, data: { value: value as object } });
     // A job that started meanwhile: stop before anything changed.
     if (await tx.task.count({ where: { ...where, status: "running" } })) throw new Error("Er is nu een taak bezig met deze video (upload of post); probeer het over een paar minuten opnieuw.");
@@ -286,10 +294,12 @@ export async function translateKit(title: string, description: string, business?
 }
 const UPLOAD_STARTED_KEY = "youtube.uploadStarted";
 async function setUploadStarted(videoUrl: string, mark: { at: string; taskId?: string } | null) {
-  const all = (await getSetting<Record<string, { at: string; taskId?: string }>>(UPLOAD_STARTED_KEY)) ?? {};
-  if (mark) all[videoUrl] = mark;
-  else delete all[videoUrl];
-  await setSetting(UPLOAD_STARTED_KEY, all);
+  await updateSetting<Record<string, { at: string; taskId?: string }>>(UPLOAD_STARTED_KEY, (cur) => {
+    const all = cur ?? {};
+    if (mark) all[videoUrl] = mark;
+    else delete all[videoUrl];
+    return all;
+  });
 }
 const localFile = (url: string) => path.join(videosDir(), path.basename(new URL(url).pathname));
 
@@ -310,7 +320,7 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
     const now = Date.now();
     const last = Math.max(0, ...planned.filter((p) => p.channelId === channelId && p.videoUrl !== videoUrl && Date.parse(p.at) <= now).map((p) => Date.parse(p.at)));
     if (now - last < 20 * 3600_000) {
-      await setSetting(PLAN_KEY, planned.filter((p) => p.videoUrl !== videoUrl));
+      await updateSetting<Planned[]>(PLAN_KEY, (cur) => (cur ?? []).filter((p) => p.videoUrl !== videoUrl));
       const at = await planUpload(videoUrl, channelId, v.business, new Date(last + 20 * 3600_000));
       await enqueue("marketing", "youtube_upload", { videoUrl, channelId }, { maxAttempts: 2, runAfter: at });
       await log.info(`${v.title}: één per dag op dit kanaal, verschoven naar ${at.toISOString()}`, undefined, taskId);
@@ -392,9 +402,7 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
 // 7 Dec: Shorts point to the long video of their episode. Each Short is updated once (50 quota units), remembered here.
 const SHORTS_LINKED = "youtube.shortsLinked";
 async function rememberLinked(urls: string[]) {
-  const set = new Set((await getSetting<string[]>(SHORTS_LINKED)) ?? []);
-  urls.forEach((u) => set.add(u));
-  await setSetting(SHORTS_LINKED, [...set]);
+  await updateSetting<string[]>(SHORTS_LINKED, (cur) => [...new Set([...(cur ?? []), ...urls])]);
 }
 
 /** Put the long video's link in every posted Short of that episode not linked yet. */

@@ -3,7 +3,7 @@ import { loadEconomics } from "./lib/economics.js";
 import { fetchMusic, fetchStock, musicDir, stockDir } from "./lib/stock.js";
 import { clipsDir, fetchSource, fetchStream, videoSource, listDriveFolder } from "./lib/clipSource.js";
 import { transcribe } from "./lib/transcribe.js";
-import { type Campaign, loadCampaigns, loadPosted, markLive, markSubmitted, saveCampaigns, savePosted, submitList } from "./lib/clipping.js";
+import { type Campaign, appendPosted, loadCampaigns, loadPosted, markLive, markSubmitted, submitList, updateCampaigns, updatePosted } from "./lib/clipping.js";
 import { listCampaigns } from "./lib/crScout.js";
 import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
@@ -28,7 +28,7 @@ import { loadBacktest, loadSnapshots } from "./agents/investCrypto.js";
 import { signalCheck, watchlist } from "./lib/cryptoReport.js";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { finishLink, linkedChannels, postClip, publishClip, refreshOnline, remasterLibraryFile, replaceLibraryFile, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
-import { db, getSetting, setSetting } from "./db.js";
+import { db, getSetting, setSetting, updateSetting } from "./db.js";
 import { coinbasePortfolio } from "./integrations/coinbase.js";
 import { gamesOverview } from "./lib/games.js";
 import { DOCS, docPath } from "./lib/docsPage.js";
@@ -526,9 +526,8 @@ app.get("/api/clips/scout/list", requireAdmin, async (_req, res) => { res.json(a
 app.post("/api/clips/campaigns", requireAdmin, async (req, res) => {
   const c = req.body as Campaign;
   if (!c?.id || !c.name || !c.url || !Array.isArray(c.footage)) { res.status(400).json({ error: "id, name, url en footage zijn verplicht" }); return; }
-  const list = (await loadCampaigns()).filter((x) => x.id !== c.id);
-  await saveCampaigns([...list, c]);
-  res.json({ campaigns: list.length + 1 });
+  const list = await updateCampaigns((all) => [...all.filter((x) => x.id !== c.id), c]);
+  res.json({ campaigns: list.length });
 });
 app.post("/api/clips/make", requireAdmin, async (req, res) => {
   const b = req.body as { platform?: string; campaignId?: string } | undefined;
@@ -542,9 +541,7 @@ app.post("/api/clips/make", requireAdmin, async (req, res) => {
 app.post("/api/clips/posted", requireAdmin, async (req, res) => {
   const b = req.body as { campaignId?: string; videoUrl?: string; title?: string };
   if (!b.campaignId || !b.videoUrl) { res.status(400).json({ error: "campaignId en videoUrl zijn verplicht" }); return; }
-  const posted = await loadPosted();
-  if (!posted.some((p) => p.videoUrl === b.videoUrl)) posted.push({ campaignId: b.campaignId, videoUrl: b.videoUrl, postedUrl: null, at: new Date().toISOString(), title: String(b.title ?? "") });
-  await savePosted(posted);
+  const posted = await appendPosted({ campaignId: b.campaignId, videoUrl: b.videoUrl, postedUrl: null, at: new Date().toISOString(), title: String(b.title ?? "") });
   res.json({ clips: posted.length });
 });
 // Jarne, 7 Dec: submit the clips from the PC: the list with link and campaign, and tick one off as submitted.
@@ -563,9 +560,7 @@ app.post("/api/clips/publish-all", requireAdmin, async (_req, res) => {
   for (const r of ready) {
     try { await publishClip(r.videoUrl); done.push(r.videoUrl); } catch (err) { failed.push(`${r.title}: ${(err as Error).message}`); }
   }
-  let posted = await loadPosted();
-  for (const v of done) posted = markLive(posted, v);
-  await savePosted(posted);
+  if (done.length) await updatePosted((posted) => done.reduce((p, v) => markLive(p, v), posted));
   res.json({ message: `${done.length} clip${done.length === 1 ? "" : "s"} openbaar: dien ze nu in, binnen 30 minuten.${failed.length ? ` Niet gelukt: ${failed.join("; ")}` : ""}` });
 });
 // Publish: the clip goes public now and Jarne has 30 minutes to submit it.
@@ -577,7 +572,7 @@ app.post("/api/clips/publish", requireAdmin, async (req, res) => {
       return;
     }
     await publishClip(videoUrl);
-    await savePosted(markLive(await loadPosted(), videoUrl));
+    await updatePosted((p) => markLive(p, videoUrl));
     res.json({ message: "Openbaar: dien hem nu in, binnen 30 minuten." });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
@@ -586,7 +581,7 @@ app.post("/api/clips/publish", requireAdmin, async (req, res) => {
 app.post("/api/clips/submit", requireAdmin, async (req, res) => {
   const b = req.body as { videoUrl?: string; done?: boolean };
   if (!b.videoUrl) { res.status(400).json({ error: "videoUrl is verplicht" }); return; }
-  await savePosted(markSubmitted(await loadPosted(), String(b.videoUrl), b.done !== false));
+  await updatePosted((p) => markSubmitted(p, String(b.videoUrl), b.done !== false));
   res.json({ ok: true });
 });
 // 8 Dec: try the speech to text on one of our own videos (first minute); the podcast clips use the same.
@@ -707,16 +702,14 @@ app.get("/api/calendar", requireAdmin, async (req, res) => {
 });
 app.post("/api/calendar", requireAdmin, async (req, res) => {
   try {
-    const list = addEntry((await getSetting<CalendarEntry[]>("calendar.entries")) ?? [], req.body as Omit<CalendarEntry, "id">);
-    await setSetting("calendar.entries", list);
+    const list = await updateSetting<CalendarEntry[]>("calendar.entries", (cur) => addEntry(cur ?? [], req.body as Omit<CalendarEntry, "id">));
     res.json(list[list.length - 1]);
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
   }
 });
 app.delete("/api/calendar/:id", requireAdmin, async (req, res) => {
-  const list = (await getSetting<CalendarEntry[]>("calendar.entries")) ?? [];
-  await setSetting("calendar.entries", list.filter((e) => e.id !== req.params.id));
+  await updateSetting<CalendarEntry[]>("calendar.entries", (cur) => (cur ?? []).filter((e) => e.id !== req.params.id));
   res.json({ ok: true });
 });
 // Zelf plaatsen (Jarne, 12 Dec): per business and platform, may a checked video go online without his Approve.

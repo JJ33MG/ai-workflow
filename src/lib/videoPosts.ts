@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
-import { getSetting, setSetting } from "../db.js";
+import { getSetting, updateSetting } from "../db.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
 import { autonomy, isAuto } from "./autonomy.js";
 import { nextFreeSlot } from "./postSlot.js";
@@ -55,17 +55,23 @@ export async function approvedVideos(): Promise<ApprovedVideo[]> {
 
 registerApprovalExecutor(VIDEO_KIND, async (p) => {
   if (config.dryRun) return "DRY_RUN: niets bewaard of geplaatst.";
-  const list = await approvedVideos();
-  if (list.some((v) => v.videoUrl === p.videoUrl)) return "Deze video was al goedgekeurd en ingepland.";
-  // 5 Dec: after the Approve the Brain posts it itself, at the next free slot (12:15 or 19:45 Prague, one post per slot),
-  // or within minutes when the request asked for that.
-  const taken = list.filter((v) => v.business === String(p.business) && v.plannedAt).map((v) => new Date(v.plannedAt!));
-  const at = p.asap ? new Date(Date.now() + 60_000) : nextFreeSlot(new Date(), taken);
-  list.push({
-    business: String(p.business), title: String(p.title), videoUrl: String(p.videoUrl), caption: String(p.caption),
-    platforms: (p.platforms as string[]) ?? [], sound: String(p.sound), approvedAt: new Date().toISOString(), plannedAt: at.toISOString(),
+  // 16 Dec: the slot is chosen with the list locked, so two approvals at once never take the same slot or lose each other.
+  const planned: { at?: Date } = {};
+  await updateSetting<ApprovedVideo[]>(APPROVED_KEY, (cur) => {
+    const list = cur ?? [];
+    if (list.some((v) => v.videoUrl === p.videoUrl)) return list;
+    // 5 Dec: after the Approve the Brain posts it itself, at the next free slot (12:15 or 19:45 Prague, one post per slot),
+    // or within minutes when the request asked for that.
+    const taken = list.filter((v) => v.business === String(p.business) && v.plannedAt).map((v) => new Date(v.plannedAt!));
+    const slot = p.asap ? new Date(Date.now() + 60_000) : nextFreeSlot(new Date(), taken);
+    planned.at = slot;
+    return [...list, {
+      business: String(p.business), title: String(p.title), videoUrl: String(p.videoUrl), caption: String(p.caption),
+      platforms: (p.platforms as string[]) ?? [], sound: String(p.sound), approvedAt: new Date().toISOString(), plannedAt: slot.toISOString(),
+    }];
   });
-  await setSetting(APPROVED_KEY, list);
+  const at = planned.at;
+  if (!at) return "Deze video was al goedgekeurd en ingepland.";
   await enqueue("marketing", "video_publish", { videoUrl: String(p.videoUrl) }, { runAfter: at, maxAttempts: 3 });
   const when = at.toLocaleString("nl-BE", { timeZone: "Europe/Prague", weekday: "short", hour: "2-digit", minute: "2-digit" });
   return `Goedgekeurd en ingepland: ${when} gaat hij online op de gekozen platformen (TikTok post je zelf).`;
@@ -133,11 +139,23 @@ export const NOTE_MAX = 8000;
 
 export async function keepVideo(v: Omit<KeptVideo, "savedAt">): Promise<KeptVideo[]> {
   if (!/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.mp4$/.test(v.videoUrl)) throw new Error("Bewaar alleen video's die op onze eigen opslag staan (/files/videos/…).");
-  const list = await videoLibrary();
-  if (list.some((k) => k.videoUrl === v.videoUrl)) return list;
-  const next = [{ ...v, title: v.title.slice(0, 120), note: v.note?.slice(0, NOTE_MAX), savedAt: new Date().toISOString() }, ...list];
-  await setSetting(LIBRARY_KEY, next);
-  return next;
+  return updateSetting<KeptVideo[]>(LIBRARY_KEY, (cur) => {
+    const list = cur ?? [];
+    if (list.some((k) => k.videoUrl === v.videoUrl)) return list;
+    return [{ ...v, title: v.title.slice(0, 120), note: v.note?.slice(0, NOTE_MAX), savedAt: new Date().toISOString() }, ...list];
+  });
+}
+
+/** 16 Dec: one library entry changed with the list locked; `fn` returns false when it changed nothing. */
+async function updateKept(videoUrl: string, fn: (v: KeptVideo, list: KeptVideo[]) => boolean): Promise<boolean> {
+  let changed = false;
+  await updateSetting<KeptVideo[]>(LIBRARY_KEY, (cur) => {
+    const list = cur ?? [];
+    const v = list.find((k) => k.videoUrl === videoUrl);
+    changed = Boolean(v && fn(v, list));
+    return list;
+  });
+  return changed;
 }
 
 const POSTED = /^https:\/\/(www\.)?(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)\/[\w\-./?=&]+$/;
@@ -145,30 +163,26 @@ const POSTED = /^https:\/\/(www\.)?(youtube\.com|youtu\.be|tiktok\.com|instagram
 /** Records where a kept video went online, so the library shows what is posted and what is still waiting. */
 export async function markPosted(videoUrl: string, postedUrl: string): Promise<boolean> {
   if (!POSTED.test(postedUrl)) throw new Error("Alleen een link naar YouTube, TikTok of Instagram.");
-  const list = await videoLibrary();
-  const v = list.find((k) => k.videoUrl === videoUrl);
-  if (!v) return false;
-  v.postedUrl = postedUrl;
-  v.postedAt ??= new Date().toISOString();
-  await setSetting(LIBRARY_KEY, list);
-  return true;
+  return updateKept(videoUrl, (v) => {
+    v.postedUrl = postedUrl;
+    v.postedAt ??= new Date().toISOString();
+    return true;
+  });
 }
 
 /** Sets the thumbnail and the YouTube text of a kept video; only fields given change. */
 export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string; note?: string }): Promise<boolean> {
   if (kit.captionsUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.srt$/.test(kit.captionsUrl)) throw new Error("De ondertitels moeten op onze eigen opslag staan (/files/videos/…srt).");
   if (kit.thumbUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.(jpg|png)$/.test(kit.thumbUrl)) throw new Error("De thumbnail moet op onze eigen opslag staan (/files/videos/…jpg of png).");
-  const list = await videoLibrary();
-  const v = list.find((k) => k.videoUrl === videoUrl);
-  if (!v) return false;
-  if (kit.thumbUrl) v.thumbUrl = kit.thumbUrl;
-  if (kit.captionsUrl) v.captionsUrl = kit.captionsUrl;
-  if (kit.ytTitle != null) v.ytTitle = kit.ytTitle.slice(0, 100);
-  if (kit.ytDescription != null) v.ytDescription = kit.ytDescription.slice(0, 5000);
-  if (kit.ytTags != null) v.ytTags = kit.ytTags.slice(0, 500);
-  if (kit.note != null) v.note = kit.note.slice(0, NOTE_MAX);
-  await setSetting(LIBRARY_KEY, list);
-  return true;
+  return updateKept(videoUrl, (v) => {
+    if (kit.thumbUrl) v.thumbUrl = kit.thumbUrl;
+    if (kit.captionsUrl) v.captionsUrl = kit.captionsUrl;
+    if (kit.ytTitle != null) v.ytTitle = kit.ytTitle.slice(0, 100);
+    if (kit.ytDescription != null) v.ytDescription = kit.ytDescription.slice(0, 5000);
+    if (kit.ytTags != null) v.ytTags = kit.ytTags.slice(0, 500);
+    if (kit.note != null) v.note = kit.note.slice(0, NOTE_MAX);
+    return true;
+  });
 }
 
 /**
@@ -178,24 +192,26 @@ export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; y
  */
 export async function replaceVideoFile(videoUrl: string, newVideoUrl: string): Promise<boolean> {
   if (!/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.mp4$/.test(newVideoUrl)) throw new Error("De nieuwe video moet op onze eigen opslag staan (/files/videos/…mp4).");
-  const list = await videoLibrary();
-  const v = list.find((k) => k.videoUrl === videoUrl);
-  if (!v) return false;
-  if (newVideoUrl === videoUrl) return true;
-  if (v.postedUrl) throw new Error(`Deze video staat al online (${v.postedUrl}); een nieuwe versie bewaar je als nieuwe video.`);
-  if (list.some((k) => k.videoUrl === newVideoUrl)) throw new Error("De nieuwe video staat al in de bibliotheek.");
-  if ((await approvedVideos()).some((a) => a.videoUrl === videoUrl)) throw new Error("Deze video is al goedgekeurd om te posten; vraag de nieuwe versie opnieuw goed te keuren.");
-  v.videoUrl = newVideoUrl;
-  v.replacedAt = new Date().toISOString();
-  await setSetting(LIBRARY_KEY, list);
-  return true;
+  if (newVideoUrl === videoUrl) return (await videoLibrary()).some((k) => k.videoUrl === videoUrl);
+  const approved = (await approvedVideos()).some((a) => a.videoUrl === videoUrl);
+  return updateKept(videoUrl, (v, list) => {
+    if (v.postedUrl) throw new Error(`Deze video staat al online (${v.postedUrl}); een nieuwe versie bewaar je als nieuwe video.`);
+    if (list.some((k) => k.videoUrl === newVideoUrl)) throw new Error("De nieuwe video staat al in de bibliotheek.");
+    if (approved) throw new Error("Deze video is al goedgekeurd om te posten; vraag de nieuwe versie opnieuw goed te keuren.");
+    v.videoUrl = newVideoUrl;
+    v.replacedAt = new Date().toISOString();
+    return true;
+  });
 }
 
 /** Takes a video off the list (Jarne, 1 Dec: old versions). The file itself stays on the server. */
 export async function dropVideo(videoUrl: string): Promise<boolean> {
-  const list = await videoLibrary();
-  const next = list.filter((v) => v.videoUrl !== videoUrl);
-  if (next.length === list.length) return false;
-  await setSetting(LIBRARY_KEY, next);
-  return true;
+  let dropped = false;
+  await updateSetting<KeptVideo[]>(LIBRARY_KEY, (cur) => {
+    const list = cur ?? [];
+    const next = list.filter((v) => v.videoUrl !== videoUrl);
+    dropped = next.length !== list.length;
+    return next;
+  });
+  return dropped;
 }

@@ -11,7 +11,7 @@ vi.mock("../src/config.js", async (orig) => {
   const real = (await orig()) as { config: Record<string, unknown> };
   return { config: new Proxy(real.config, { get: (t, k) => (k === "dryRun" ? dryRun : (t as Record<string | symbol, unknown>)[k]) }) };
 });
-vi.mock("../src/db.js", () => ({ db: {}, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); } }));
+vi.mock("../src/db.js", () => ({ db: {}, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); }, updateSetting: async (k: string, fn: (c: unknown) => unknown) => { const v = await fn(structuredClone(settings.get(k) ?? null)); settings.set(k, v); return v; } }));
 vi.mock("../src/lib/approvals.js", () => ({
   requestApproval: async () => ({ id: "ap1" }),
   registerApprovalExecutor: (k: string, fn: (p: Record<string, unknown>) => Promise<string>) => executors.set(k, fn),

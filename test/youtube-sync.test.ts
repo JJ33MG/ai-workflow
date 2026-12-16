@@ -28,7 +28,7 @@ describe("matching uploads to the library", () => {
 const settings = new Map<string, unknown>();
 const queued: unknown[][] = [];
 const told: string[] = [];
-vi.mock("../src/db.js", () => ({ db: {}, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); } }));
+vi.mock("../src/db.js", () => ({ db: {}, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); }, updateSetting: async (k: string, fn: (c: unknown) => unknown) => { const v = await fn(structuredClone(settings.get(k) ?? null)); settings.set(k, v); return v; } }));
 vi.mock("../src/lib/approvals.js", () => ({ requestApproval: async () => ({ id: "ap" }), registerApprovalExecutor: () => undefined }));
 vi.mock("../src/lib/tasks.js", () => ({ enqueue: async (...a: unknown[]) => { queued.push(a); return {}; } }));
 vi.mock("../src/lib/notify.js", () => ({ toDigest: async (_g: string, t: string) => { told.push(t); }, urgent: async () => undefined, queueApproval: async () => undefined, showPending: async () => "" }));

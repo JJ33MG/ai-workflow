@@ -13,6 +13,7 @@ vi.mock("../src/db.js", () => ({
   db: {},
   getSetting: async (k: string) => structuredClone(settings.get(k)) ?? null,
   setSetting: async (k: string, v: unknown) => { settings.set(k, structuredClone(v)); },
+  updateSetting: async (k: string, fn: (c: unknown) => unknown) => { const v = await fn(structuredClone(settings.get(k) ?? null)); settings.set(k, structuredClone(v)); return v; },
 }));
 vi.mock("../src/lib/claude.js", () => ({ askJson: async () => { throw new Error("no real Claude in tests"); } }));
 const run = promisify(execFile);

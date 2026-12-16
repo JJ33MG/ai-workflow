@@ -3,7 +3,7 @@
 // state since 16 Dec; the configuration's bare link is refused), logs in as the clips account, and Meta sends a code here. The Brain swaps it for a token that does not expire and keeps it with the account's id.
 import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
-import { getSetting, setSetting } from "../db.js";
+import { getSetting, setSetting, updateSetting } from "../db.js";
 
 const KEY = "instagram.clips";
 export interface ClipsInstagram { token: string; igId: string | null; username: string | null; businessId: string | null; at: string }
@@ -20,8 +20,7 @@ export async function buildClipsAuthUrl(): Promise<string> {
   const appId = process.env.CLIPS_META_APP_ID ?? "";
   if (!appId) throw new Error("CLIPS_META_APP_ID staat nog niet in Railway.");
   const state = randomBytes(16).toString("hex");
-  const open = ((await getSetting<Pending[]>(STATE_KEY)) ?? []).filter((p) => Date.now() - Date.parse(p.at) < 3_600_000).slice(-4);
-  await setSetting(STATE_KEY, [...open, { state, at: new Date().toISOString() }]);
+  await updateSetting<Pending[]>(STATE_KEY, (cur) => [...(cur ?? []).filter((p) => Date.now() - Date.parse(p.at) < 3_600_000).slice(-4), { state, at: new Date().toISOString() }]);
   const configId = process.env.CLIPS_META_CONFIG_ID ?? "";
   const params = new URLSearchParams({
     client_id: appId, redirect_uri: clipsRedirectUri(), state, response_type: "code",
@@ -31,9 +30,14 @@ export async function buildClipsAuthUrl(): Promise<string> {
 }
 /** True once for a state this Brain handed out in the last hour; it is used up. */
 async function takeState(state: string): Promise<boolean> {
-  const open = (await getSetting<Pending[]>(STATE_KEY)) ?? [];
-  const hit = open.find((p) => p.state === state && Date.now() - Date.parse(p.at) < 3_600_000);
-  if (hit) await setSetting(STATE_KEY, open.filter((p) => p !== hit));
+  // 16 Dec: taken with the row locked, so one state is used up exactly once.
+  let hit = false;
+  await updateSetting<Pending[]>(STATE_KEY, (cur) => {
+    const open = cur ?? [];
+    const found = open.find((p) => p.state === state && Date.now() - Date.parse(p.at) < 3_600_000);
+    hit = Boolean(found);
+    return found ? open.filter((p) => p !== found) : open;
+  });
   return Boolean(state && hit);
 }
 

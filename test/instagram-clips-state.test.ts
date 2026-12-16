@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const settings = new Map<string, unknown>();
-vi.mock("../src/db.js", () => ({ getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); } }));
+vi.mock("../src/db.js", () => ({ getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); }, updateSetting: async (k: string, fn: (c: unknown) => unknown) => { const v = await fn(structuredClone(settings.get(k) ?? null)); settings.set(k, v); return v; } }));
 process.env.CLIPS_META_APP_ID = "app1";
 process.env.CLIPS_META_APP_SECRET = "s1";
 const ig = await import("../src/integrations/instagramClips.js");

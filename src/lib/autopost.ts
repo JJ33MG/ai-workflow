@@ -8,7 +8,7 @@
 // Safe to re-run: one request per video, a request is decided once (decide() claims it), a clip is posted once.
 // Paused platforms (socialVideo.platformPauses) are never posted to. DRY_RUN: checks only, nothing decided or posted.
 import { config } from "../config.js";
-import { db, getSetting, setSetting } from "../db.js";
+import { db, getSetting, updateSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { announce, decide } from "./approvals.js";
 import { isActiveBusiness } from "../businesses.js";
@@ -39,7 +39,7 @@ export async function autopostLog(): Promise<AutopostEvent[]> {
   return (await getSetting<AutopostEvent[]>(AUTOPOST_LOG)) ?? [];
 }
 async function record(e: AutopostEvent) {
-  await setSetting(AUTOPOST_LOG, [...(await autopostLog()), e].slice(-400));
+  await updateSetting<AutopostEvent[]>(AUTOPOST_LOG, (cur) => [...(cur ?? []), e].slice(-400));
 }
 
 export interface AutopostDeps {

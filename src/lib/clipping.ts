@@ -1,6 +1,6 @@
 // Clipping automation (Jarne, 6 Dec): campaigns from Content Rewards, each with its brief, its video types, hashtags and
 // footage; the moments already used; and the clips posted on clipzss. Pure helpers here, the work in agents/clipping.ts.
-import { getSetting, setSetting } from "../db.js";
+import { getSetting, setSetting, updateSetting } from "../db.js";
 import { allowedSource, videoSource } from "./clipSource.js";
 
 export interface VideoType { name: string; lines: string[]; show: string }
@@ -51,10 +51,19 @@ const USED = "clipping.used";
 const POSTED = "clipping.posted";
 export const loadCampaigns = async () => (await getSetting<Campaign[]>(CAMPAIGNS)) ?? [];
 export const saveCampaigns = (c: Campaign[]) => setSetting(CAMPAIGNS, c);
+export const updateCampaigns = (fn: (c: Campaign[]) => Campaign[]) => updateSetting<Campaign[]>(CAMPAIGNS, (cur) => fn(cur ?? []));
 export const loadUsed = async () => (await getSetting<Record<string, [number, number][]>>(USED)) ?? {};
 export const saveUsed = (u: Record<string, [number, number][]>) => setSetting(USED, u);
 export const loadPosted = async () => (await getSetting<PostedClip[]>(POSTED)) ?? [];
 export const savePosted = (p: PostedClip[]) => setSetting(POSTED, p.slice(-2000));
+// 16 Dec: the night's clip maker and the Clips indienen routes write this list at the same time; change it with the row
+// locked (updatePosted) instead of loading it, working for minutes and saving the old copy back.
+export const updatePosted = (fn: (p: PostedClip[]) => PostedClip[]) => updateSetting<PostedClip[]>(POSTED, (cur) => fn(cur ?? []).slice(-2000));
+/** One new clip at the end, unless that video is already on the list. */
+export const appendPosted = (clip: PostedClip) => updatePosted((p) => (p.some((x) => x.videoUrl === clip.videoUrl) ? p : [...p, clip]));
+/** Moments now used in one footage file, added to what is stored. */
+export const addUsed = (footageId: string, wins: [number, number][]) =>
+  updateSetting<Record<string, [number, number][]>>(USED, (cur) => ({ ...(cur ?? {}), [footageId]: [...(cur?.[footageId] ?? []), ...wins] }));
 
 /** Scene cut times from ffmpeg `select='gt(scene,x)',showinfo` output. */
 /** The file a campaign's footage is kept under on the server. */

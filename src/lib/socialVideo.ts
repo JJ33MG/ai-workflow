@@ -3,7 +3,7 @@
 // this task puts it online: an Instagram Reel and a Facebook Reel on the business's OWN Page, and a YouTube Short on its
 // own channel (through the existing upload). Safe to re-run: what is posted is recorded and never posted twice.
 import { config } from "../config.js";
-import { getSetting, setSetting } from "../db.js";
+import { getSetting, updateSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { isMetaPermissionError, metaConnectionFor, pageNameFor, postReelToFacebook, postReelToInstagram, type MetaConnection, type Posted } from "../integrations/meta.js";
 import { enqueue } from "./tasks.js";
@@ -41,10 +41,11 @@ export async function platformPauses(): Promise<Record<string, string>> {
   return (await getSetting<Record<string, string>>(PAUSE_KEY)) ?? {};
 }
 export async function setPlatformPause(business: string, platform: string, reason: string | null) {
-  const all = await platformPauses();
-  if (reason) all[`${business}:${platform}`] = reason; else delete all[`${business}:${platform}`];
-  await setSetting(PAUSE_KEY, all);
-  return all;
+  return updateSetting<Record<string, string>>(PAUSE_KEY, (cur) => {
+    const all = cur ?? {};
+    if (reason) all[`${business}:${platform}`] = reason; else delete all[`${business}:${platform}`];
+    return all;
+  });
 }
 
 // 12 Dec: a daily cap per business+platform until a date (RoamGem's Instagram: 1 a day the first week back).
@@ -55,10 +56,11 @@ export async function capFor(business: string, platform: string, now = new Date(
   return c && now.toISOString().slice(0, 10) <= c.until ? c : null;
 }
 export async function setPlatformCap(business: string, platform: string, perDay: number | null, until = "") {
-  const all = (await getSetting<Record<string, Cap>>(CAP_KEY)) ?? {};
-  if (perDay) all[`${business}:${platform}`] = { perDay, until }; else delete all[`${business}:${platform}`];
-  await setSetting(CAP_KEY, all);
-  return all;
+  return updateSetting<Record<string, Cap>>(CAP_KEY, (cur) => {
+    const all = cur ?? {};
+    if (perDay) all[`${business}:${platform}`] = { perDay, until }; else delete all[`${business}:${platform}`];
+    return all;
+  });
 }
 
 export function shortKit(caption: string) {
@@ -78,7 +80,21 @@ export async function publishVideoTask(payload: Record<string, unknown>, { log, 
   if (!v) return { skipped: "niet goedgekeurd" };
   v.posted ??= {};
   v.failed ??= {};
-  const save = () => setSetting(APPROVED_KEY, list);
+  // 16 Dec: posting takes minutes and other writers change video.approved meanwhile (a new approval, a retry button),
+  // so only what this run did to its own platforms is written back, onto the stored list with the row locked.
+  const touched = new Set<string>();
+  const save = () => updateSetting<Kept[]>(APPROVED_KEY, (cur) => {
+    const fresh = cur ?? [];
+    const f = fresh.find((x) => x.videoUrl === videoUrl);
+    if (!f) return fresh;
+    for (const p of touched) {
+      if (v.posted?.[p]) (f.posted ??= {})[p] = v.posted[p];
+      if (v.postedAt?.[p]) (f.postedAt ??= {})[p] = v.postedAt[p];
+      if (v.failed?.[p]) (f.failed ??= {})[p] = v.failed[p]; else if (f.failed) delete f.failed[p];
+    }
+    if (f.failed && !Object.keys(f.failed).length) delete f.failed;
+    return fresh;
+  });
   const done: string[] = [];
   const failed: Record<string, string> = {};
   const pauses = await platformPauses();
@@ -96,6 +112,10 @@ export async function publishVideoTask(payload: Record<string, unknown>, { log, 
         continue;
       }
     }
+    touched.add(platform);
+    // A parallel run may have posted it meanwhile: never post the same video twice.
+    const already = ((await getSetting<Kept[]>(APPROVED_KEY)) ?? []).find((x) => x.videoUrl === videoUrl)?.posted?.[platform];
+    if (already) v.posted[platform] = already;
     if (v.posted[platform]) { done.push(platform); delete v.failed[platform]; continue; }
     try {
       if (platform === "instagram" || platform === "facebook") {
@@ -159,31 +179,39 @@ export function failureText(v: Kept, platforms: string[]): string {
 
 /** The dashboard button and admin endpoint (10 Dec): try one platform again for a video Jarne already approved. */
 export async function retryPlatform(videoUrl: string, platform: string): Promise<string> {
-  const list = (await getSetting<Kept[]>(APPROVED_KEY)) ?? [];
-  const v = list.find((x) => x.videoUrl === videoUrl);
-  if (!v) throw new Error("Deze video is niet goedgekeurd; alleen goedgekeurde video's gaan online.");
-  if (!RETRYABLE.includes(platform) || !v.platforms.includes(platform)) throw new Error(`Dit platform is niet goedgekeurd voor deze video (wel: ${v.platforms.join(", ")}).`);
-  if (v.posted?.[platform]) throw new Error(`Staat al online op ${NAME[platform]}: ${v.posted[platform]}`);
-  if (config.dryRun) return "DRY_RUN: niets ingepland of geplaatst.";
-  if (v.failed?.[platform]) v.failed[platform] = { ...v.failed[platform], tries: 0, gaveUp: false };
-  await setSetting(APPROVED_KEY, list);
+  let title = "";
+  let dry = false;
+  await updateSetting<Kept[]>(APPROVED_KEY, (cur) => {
+    const list = cur ?? [];
+    const v = list.find((x) => x.videoUrl === videoUrl);
+    if (!v) throw new Error("Deze video is niet goedgekeurd; alleen goedgekeurde video's gaan online.");
+    if (!RETRYABLE.includes(platform) || !v.platforms.includes(platform)) throw new Error(`Dit platform is niet goedgekeurd voor deze video (wel: ${v.platforms.join(", ")}).`);
+    if (v.posted?.[platform]) throw new Error(`Staat al online op ${NAME[platform]}: ${v.posted[platform]}`);
+    title = v.title;
+    if (config.dryRun) { dry = true; return list; }
+    if (v.failed?.[platform]) v.failed[platform] = { ...v.failed[platform], tries: 0, gaveUp: false };
+    return list;
+  });
+  if (dry) return "DRY_RUN: niets ingepland of geplaatst.";
   await enqueue("marketing", "video_publish", { videoUrl, only: [platform] }, { maxAttempts: 1 });
-  return `"${v.title}" gaat binnen een minuut opnieuw naar ${NAME[platform]}.`;
+  return `"${title}" gaat binnen een minuut opnieuw naar ${NAME[platform]}.`;
 }
 
 /** After a business links its Page again, what failed on Instagram or Facebook for it is tried again right away. */
 export async function retryFailedAfterReconnect(business: string): Promise<number> {
   const norm = (b: string) => (b === "roadgem" ? "routify" : b);
-  const list = (await getSetting<Kept[]>(APPROVED_KEY)) ?? [];
-  let n = 0;
-  for (const v of list) {
-    if (norm(v.business) !== norm(business)) continue;
-    const again = ["instagram", "facebook"].filter((p) => v.failed?.[p] && !v.posted?.[p]);
-    if (!again.length) continue;
-    for (const p of again) v.failed![p] = { ...v.failed![p], tries: 0, gaveUp: false };
-    await enqueue("marketing", "video_publish", { videoUrl: v.videoUrl, only: again }, { maxAttempts: 1 });
-    n++;
-  }
-  if (n) await setSetting(APPROVED_KEY, list);
-  return n;
+  const jobs: { videoUrl: string; only: string[] }[] = [];
+  await updateSetting<Kept[]>(APPROVED_KEY, (cur) => {
+    const list = cur ?? [];
+    for (const v of list) {
+      if (norm(v.business) !== norm(business)) continue;
+      const again = ["instagram", "facebook"].filter((p) => v.failed?.[p] && !v.posted?.[p]);
+      if (!again.length) continue;
+      for (const p of again) v.failed![p] = { ...v.failed![p], tries: 0, gaveUp: false };
+      jobs.push({ videoUrl: v.videoUrl, only: again });
+    }
+    return list;
+  });
+  for (const j of jobs) await enqueue("marketing", "video_publish", j, { maxAttempts: 1 });
+  return jobs.length;
 }

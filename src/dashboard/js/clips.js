@@ -87,6 +87,33 @@ function row(v) {
       ig && v.state === "ready" && v.caption ? h("button", { class: "btn btn-sm", onclick: (e) => copy(v.caption, e.currentTarget) }, "📝 Bijschrift (alleen bij zelf posten)") : null)));
 }
 
+// 16 Dec: since the OAuth state check the only working login link comes from /api/instagram/clips/connect (admin), so
+// this button fetches it with the token and opens Meta's login in a new tab. Needed only when the Instagram link broke.
+export async function relinkInstagram(btn) {
+  btn.disabled = true;
+  // The tab opens on the click itself (a tab opened after the fetch would be blocked as a pop-up) and gets the link after.
+  const tab = window.open("", "_blank");
+  if (tab) tab.opener = null;
+  try {
+    const r = await api("/api/instagram/clips/connect");
+    if (!r?.url) throw new Error("geen loginlink ontvangen");
+    if (tab) tab.location.href = r.url;
+    else toast("Je browser hield het nieuwe tabblad tegen; sta pop-ups toe voor het dashboard en probeer opnieuw.");
+  } catch (e) {
+    tab?.close();
+    toast(`Lukte niet: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function instagramLink() {
+  return h("div", { class: "panel" },
+    h("h3", {}, "📸 Instagram-koppeling"),
+    h("p", { class: "muted" }, "Alleen nodig als het posten van reels op Instagram niet meer lukt omdat de koppeling brak: log in met het clips-account en geef toegang."),
+    h("div", { class: "vid-actions" }, h("button", { class: "btn btn-sm", onclick: (e) => relinkInstagram(e.currentTarget) }, "🔗 Instagram opnieuw koppelen")));
+}
+
 // Jarne, 9 Dec: the campaign pages always one click away, not only once a clip is live.
 function campaignLinks() {
   const seen = new Map();
@@ -116,6 +143,7 @@ function draw() {
         h("button", { class: "btn btn-sm", onclick: () => { showDone = !showDone; draw(); } }, showDone ? "Alleen wat nog moet" : "Ook ingediende en te late tonen"),
         h("button", { class: "btn btn-sm", onclick: () => renderClips(true) }, "↻ Vernieuwen"))),
     campaignLinks(),
+    instagramLink(),
     h("div", { class: "panel" },
       shown.length ? table(["", "Clip", "Doen"], shown.map(row)) : empty(list.length ? "Niets meer te doen. 🎉" : "Nog geen clips.")));
 }

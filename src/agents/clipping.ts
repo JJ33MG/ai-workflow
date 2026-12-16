@@ -17,7 +17,7 @@ import { clipsDir, downloadError, fetchSource, fetchStream } from "../lib/clipSo
 import { scoutTask } from "../lib/crScout.js";
 import { transcribe } from "../lib/transcribe.js";
 import {
-  type Campaign, type Footage, candidateWindows, clipDescription, clipLength, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, savePosted, saveUsed,
+  type Campaign, type Footage, candidateWindows, clipDescription, clipLength, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, addUsed, appendPosted, updatePosted,
   type Segment, srtFor, submitList, talkWindows,
   footageName, missingFootage, campaignHashtags, footageDownload, forbiddenIn, clipFilter, onScreenLines,
 } from "../lib/clipping.js";
@@ -153,7 +153,7 @@ async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<t
     const all = await Promise.all(wins.map(async (w) => ({ w, img: await strip(file, w) })));
     const lit = [];
     for (const x of all) { const st = await sharp(x.img).stats(); const mean = st.channels.slice(0, 3).reduce((s, c) => s + c.mean, 0) / 3; if (mean >= 24) lit.push(x); }
-    if (!lit.length) { used[f.id] = [...(used[f.id] ?? []), ...wins]; await saveUsed(used); continue; }
+    if (!lit.length) { used[f.id] = [...(used[f.id] ?? []), ...wins]; await addUsed(f.id, wins); continue; }
     const chosen = lit.slice(0, 5);
     wins.splice(0, wins.length, ...chosen.map((x) => x.w));
     const images = chosen.map((x) => x.img);
@@ -165,7 +165,7 @@ async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<t
         + "The first second decides whether people swipe away (Jarne, 7 Dec, from our numbers): prefer a window that opens on something striking, and make the text and title a hook that makes people want to see the rest, not a calm description.",
       prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}${campaign.forbidden?.length ? `\nNever write any of these: ${campaign.forbidden.map((w) => `"${w}"`).join(", ")}.` : ""}${campaign.fixedLines ? "\nThe on-screen text must be exactly one of the text examples below, word for word, the one that matches the clip." : ""}\nVideo types:\n${campaign.types.map((t) => `- ${t.name}: show ${t.show}. Text examples: ${t.lines.join(" | ")}`).join("\n")}\n\nThere are ${wins.length} candidate windows, images 0 to ${wins.length - 1}. Pick one.`,
     });
-    if (choice.pick < 0 || choice.pick >= wins.length) { used[f.id] = [...(used[f.id] ?? []), ...wins]; await saveUsed(used); continue; }
+    if (choice.pick < 0 || choice.pick >= wins.length) { used[f.id] = [...(used[f.id] ?? []), ...wins]; await addUsed(f.id, wins); continue; }
     const bad = forbiddenIn([...choice.lines, choice.title, choice.caption], campaign);
     if (bad) { await log.warn(`${campaign.name}: tekst bevatte "${bad}" (verboden door de campagne); geen clip`, undefined, taskId); continue; }
     const win = wins[choice.pick];
@@ -183,10 +183,11 @@ async function makeGameplayClip(campaign: Campaign, posted: Awaited<ReturnType<t
       ytTags: tags.join(","),
     });
     used[f.id] = [...(used[f.id] ?? []), win];
-    await saveUsed(used);
-    posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title, platform,
-      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, hashtags, "instagram") } : {}) });
-    await savePosted(posted);
+    await addUsed(f.id, [win]);
+    const clip = { campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title, platform,
+      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, hashtags, "instagram") } : {}) };
+    posted.push(clip);
+    await appendPosted(clip);
     // Instagram clips wait on our storage: a Reel is live the moment it is posted, so Jarne's Publish tap posts it.
     if (!config.dryRun && platform === "youtube") await postClip(videoUrl);
     await log.info(`Clip gemaakt voor ${campaign.name}: "${choice.lines.join(" ")}" (${f.name} ${win[0]}-${win[1]} s)${config.dryRun ? " · DRY_RUN: niet gepost" : " · naar clipzss"}`, undefined, taskId);
@@ -232,7 +233,7 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
         + "The first second decides whether people swipe away: prefer a moment that opens strong, and make the on-screen hook and the title make people want to hear the rest. Never put words in the speaker's mouth.",
       prompt: `Campaign: ${campaign.name}\nBrief: ${campaign.brief}${campaign.forbidden?.length ? `\nNever write any of these: ${campaign.forbidden.map((w) => `"${w}"`).join(", ")}.` : ""}\n\nCandidate moments (what is said):\n${wins.map((w, i) => `${i}. [${Math.round(w.end - w.start)} s] ${w.text.slice(0, 700)}`).join("\n")}\n\nPick one.`,
     });
-    if (choice.pick < 0 || choice.pick >= wins.length) { used[f.id] = [...(used[f.id] ?? []), ...wins.map((w) => [w.start, w.end] as [number, number])]; await saveUsed(used); continue; }
+    if (choice.pick < 0 || choice.pick >= wins.length) { const add = wins.map((w) => [w.start, w.end] as [number, number]); used[f.id] = [...(used[f.id] ?? []), ...add]; await addUsed(f.id, add); continue; }
     const bad = forbiddenIn([...choice.lines, choice.title, choice.caption], campaign);
     if (bad) { await log.warn(`${campaign.name}: tekst bevatte "${bad}" (verboden door de campagne); geen clip`, undefined, taskId); continue; }
     const w = wins[choice.pick];
@@ -250,10 +251,11 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
       ytTags: hashtags.map((h) => h.replace(/^#/, "")).join(","),
     });
     used[f.id] = [...(used[f.id] ?? []), [w.start, w.end]];
-    await saveUsed(used);
-    posted.push({ campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title, platform,
-      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, hashtags, "instagram") } : {}) });
-    await savePosted(posted);
+    await addUsed(f.id, [[w.start, w.end]]);
+    const clip = { campaignId: campaign.id, videoUrl, postedUrl: null, at: now.toISOString(), title: choice.title, platform,
+      ...(platform === "instagram" ? { caption: clipDescription(choice.caption, campaign, hashtags, "instagram") } : {}) };
+    posted.push(clip);
+    await appendPosted(clip);
     // Instagram clips wait on our storage: a Reel is live the moment it is posted, so Jarne's Publish tap posts it.
     if (!config.dryRun && platform === "youtube") await postClip(videoUrl);
     await log.info(`Podcastclip gemaakt voor ${campaign.name}: "${choice.lines.join(" ")}" (${f.name} ${Math.round(w.start)}-${Math.round(w.end)} s)`, undefined, taskId);
@@ -265,10 +267,8 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
 
 /** 20:52: how many clips wait to be published and submitted, as one line in the evening digest (21:05, US afternoon). */
 export async function digest(_p: Record<string, unknown>, { log, taskId }: TaskContext) {
-  const posted = await loadPosted();
   const lib = await videoLibrary();
-  for (const p of posted) if (!p.postedUrl) p.postedUrl = lib.find((v) => v.videoUrl === p.videoUrl)?.postedUrl ?? null;
-  await savePosted(posted);
+  const posted = await updatePosted((list) => list.map((p) => (p.postedUrl ? p : { ...p, postedUrl: lib.find((v) => v.videoUrl === p.videoUrl)?.postedUrl ?? null })));
   const ready = submitList(posted, await loadCampaigns(), new Date()).filter((r) => r.state === "ready").length;
   if (ready) await toDigest("clipzss", `${ready} clip${ready > 1 ? "s" : ""} klaar om te publiceren en in te dienen → Clips indienen`, { kind: "clip_digest", key: "clip-digest" });
   await log.info(`Dagregel clipzss in het avondoverzicht (${ready} clips klaar)`, undefined, taskId);
@@ -331,8 +331,7 @@ export async function publishInstagramClip(videoUrl: string): Promise<string> {
     try {
       const conn = { pageId: "", pageName: "", pageToken: link.token, instagramId: link.igId, instagramUsername: link.username };
       const r = await postReelToInstagram(conn, videoUrl, clip.caption ?? clip.title);
-      const all = (await loadPosted()).map((p) => (p.videoUrl === videoUrl ? { ...p, postedUrl: r.url, liveAt: new Date().toISOString() } : p));
-      await savePosted(all);
+      await updatePosted((all) => all.map((p) => (p.videoUrl === videoUrl ? { ...p, postedUrl: r.url, liveAt: new Date().toISOString() } : p)));
       await log.info(`Instagram-reel online: ${clip.title} → ${r.url}`);
       const c = (await loadCampaigns()).find((x) => x.id === clip.campaignId);
       // Urgent (12 Dec): his 30 minutes to submit start now. Reels that go live together become one message.

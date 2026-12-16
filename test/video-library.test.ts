@@ -10,7 +10,7 @@ vi.mock("../src/lib/approvals.js", () => ({
 }));
 vi.mock("../src/db.js", () => ({
   getSetting: async (k: string) => settings.get(k) ?? null,
-  setSetting: async (k: string, v: unknown) => { settings.set(k, v); },
+  setSetting: async (k: string, v: unknown) => { settings.set(k, v); }, updateSetting: async (k: string, fn: (c: unknown) => unknown) => { const v = await fn(structuredClone(settings.get(k) ?? null)); settings.set(k, v); return v; },
 }));
 const { keepVideo, videoLibrary, dropVideo } = await import("../src/lib/videoPosts.js");
 const { setUploadKit } = await import("../src/lib/videoPosts.js");

@@ -14,7 +14,7 @@
 // The policy is the setting "telegram.policy" (dashboard: Telegram; GET/POST /api/telegram).
 import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
-import { db, getSetting, setSetting } from "../db.js";
+import { db, getSetting, setSetting, updateSetting } from "../db.js";
 import { approvalCaption, approvalLines, approvalMedia, type ApprovalRow } from "./approvalView.js";
 import { formatIdea, formatPitch, ideaButtons } from "./ideas.js";
 import { formatEur, startOfDay, startOfMonth, toEurCents } from "./money.js";
@@ -427,10 +427,15 @@ export function dueSlot(now: Date, p: Policy, sent: Record<string, string>): "mo
 }
 
 async function maybeDigest(now: Date, p: Policy, t: Transport): Promise<"morning" | "evening" | null> {
-  const state = (await getSetting<Record<string, string>>(DIGEST_STATE)) ?? {};
-  const slot = dueSlot(now, p, state);
+  // 16 Dec: the slot is claimed with the row locked, so two runs at once never send the same digest twice.
+  const claim: { state: Record<string, string>; slot: "morning" | "evening" | null } = { state: {}, slot: null };
+  await updateSetting<Record<string, string>>(DIGEST_STATE, (cur) => {
+    claim.state = cur ?? {};
+    claim.slot = dueSlot(now, p, claim.state);
+    return claim.slot ? { ...claim.state, [claim.slot]: pragueClock(now).day, [`${claim.slot}At`]: now.toISOString() } : claim.state;
+  });
+  const { state, slot } = claim;
   if (!slot) return null;
-  await setSetting(DIGEST_STATE, { ...state, [slot]: pragueClock(now).day, [`${slot}At`]: now.toISOString() });
   await sendDigest(slot, now, t, state.lastAt);
   return slot;
 }
@@ -447,8 +452,7 @@ export async function sendDigest(slot: "morning" | "evening", now = new Date(), 
   await t.text(text, buttons);
   await db.setting.deleteMany({ where: { key: { in: queued.map((r) => r.key) } } });
   await record({ category: "digest", kind: `digest_${slot}`, text, status: "sent", chars: text.length }, now);
-  const state = (await getSetting<Record<string, string>>(DIGEST_STATE)) ?? {};
-  await setSetting(DIGEST_STATE, { ...state, lastAt: now.toISOString() });
+  await updateSetting<Record<string, string>>(DIGEST_STATE, (state) => ({ ...(state ?? {}), lastAt: now.toISOString() }));
   return text;
 }
 

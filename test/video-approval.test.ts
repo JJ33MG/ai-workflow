@@ -17,7 +17,7 @@ const queued: unknown[][] = [];
 vi.mock("../src/lib/tasks.js", () => ({ enqueue: async (...a: unknown[]) => { queued.push(a); return {}; } }));
 vi.mock("../src/db.js", () => ({
   getSetting: async (k: string) => settings.get(k) ?? null,
-  setSetting: async (k: string, v: unknown) => { settings.set(k, v); },
+  setSetting: async (k: string, v: unknown) => { settings.set(k, v); }, updateSetting: async (k: string, fn: (c: unknown) => unknown) => { const v = await fn(structuredClone(settings.get(k) ?? null)); settings.set(k, v); return v; },
 }));
 
 const video = { agentId: "routify", business: "roadgem", title: "Christmas markets in 15 seconds", videoUrl: "https://cdn.example/v1.mp4", caption: "Six markets, one road trip. #roadtrip", platforms: ["tiktok", "youtube"], sound: "Mixkit: Christmas Magic (upbeat)" };

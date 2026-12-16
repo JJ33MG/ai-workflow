@@ -9,7 +9,7 @@ const asked: Record<string, unknown>[] = [];
 const queued: unknown[] = [];
 const executors: Record<string, (p: Record<string, unknown>) => Promise<string>> = {};
 const open = { approval: 0, task: 0 };
-vi.mock("../src/db.js", () => ({ db: { approval: { count: async () => open.approval }, task: { count: async () => open.task } }, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); } }));
+vi.mock("../src/db.js", () => ({ db: { approval: { count: async () => open.approval }, task: { count: async () => open.task } }, getSetting: async (k: string) => settings.get(k) ?? null, setSetting: async (k: string, v: unknown) => { settings.set(k, v); }, updateSetting: async (k: string, fn: (c: unknown) => unknown) => { const v = await fn(structuredClone(settings.get(k) ?? null)); settings.set(k, v); return v; } }));
 vi.mock("../src/lib/approvals.js", () => ({
   requestApproval: async (a: Record<string, unknown>) => { asked.push(a); return { id: "ap1" }; },
   registerApprovalExecutor: (k: string, fn: (p: Record<string, unknown>) => Promise<string>) => { executors[k] = fn; },
