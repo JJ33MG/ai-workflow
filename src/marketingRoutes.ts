@@ -1,7 +1,13 @@
 // Marketing & SEO per business (Jarne, 15 Dec): the dashboard API of the strategists (agents/siteMarketing.ts) and the
 // queue Claude's work blocks read. Jarne (admin) approves or rejects proposals here; the work block marks one done after
-// implementing it (with a note). Nothing here edits a site, posts or spends.
+// implementing it (with a note). Nothing here edits a site, posts or spends. Since 16 Dec (out of server.ts) also the
+// marketing agent's campaigns, Jarne's marketing to-dos and the AI visibility check.
 import type { Express, NextFunction, Request, Response } from "express";
+import { loadAiVisibility } from "./agents/aiVisibility.js";
+import { businessById } from "./businesses.js";
+import { db } from "./db.js";
+import { agentLogger } from "./lib/logger.js";
+import { addCampaign } from "./lib/marketing.js";
 import { approveProposal, markDone, marketingQueue, rejectProposal, siteOf, siteView, sitesList } from "./agents/siteMarketing.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
@@ -34,4 +40,40 @@ export function marketingRoutes(app: Express, requireAdmin: Mw) {
     await markDone(String(req.params.id), note);
     return { message: "Klaar; de agent meet het effect na een week" };
   }));
+
+  // AI visibility (2 Dec): does ChatGPT, Perplexity or Claude name the businesses, and which sites do they lean on.
+  app.get("/api/aivis", requireAdmin, async (_req, res) => {
+    res.json(await loadAiVisibility());
+  });
+
+  // A seasonal campaign started by hand (the marketing agent starts its own through plays).
+  app.post("/api/marketing/campaigns", requireAdmin, async (req, res) => {
+    const b = req.body as { businessId?: string; name?: string; direction?: string; from?: string; until?: string };
+    if (!b.businessId || !businessById(b.businessId) || !b.name || !b.direction || !b.from || !b.until) {
+      res.status(400).json({ error: "businessId, name, direction, from en until zijn verplicht" });
+      return;
+    }
+    try {
+      const c = await addCampaign({ businessId: b.businessId, name: b.name.slice(0, 80), direction: b.direction.slice(0, 1500), from: b.from, until: b.until });
+      await agentLogger("marketing").info(`Campagne gestart: ${c.name} (${c.from} t/m ${c.until})`, c);
+      res.json({ message: `Campagne gestart: ${c.name}`, campaign: c });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  // Jarne's marketing to-dos: "done" starts the clock (judged at a later review), "skip" drops it.
+  app.post("/api/marketing/plays/:id", requireAdmin, async (req, res) => {
+    const action = String((req.body as { action?: string }).action ?? "");
+    const play = await db.marketingPlay.findUnique({ where: { id: String(req.params.id) } });
+    if (!play || play.status !== "todo" || !["done", "skip"].includes(action)) {
+      res.status(400).json({ error: "Deze actie kan niet (meer) worden aangepast" });
+      return;
+    }
+    await db.marketingPlay.update({
+      where: { id: play.id },
+      data: action === "done" ? { status: "running", startedAt: new Date() } : { status: "skipped", note: "Overgeslagen door Jarne" },
+    });
+    res.json({ message: action === "done" ? `Gedaan: ${play.title}. Wordt bij een volgende review beoordeeld.` : `Overgeslagen: ${play.title}` });
+  });
 }

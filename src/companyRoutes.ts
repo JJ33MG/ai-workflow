@@ -1,0 +1,328 @@
+// The company's own dashboard API (split out of server.ts, 16 Dec): the overview, a business, the agents (chat, tasks,
+// pause), approvals, logs, Jarne's plan and ideas, money, the calendar, Telegram, docs, games, and RoamGem's launch list
+// and events.
+import type { Express, NextFunction, Request, Response } from "express";
+import { toEurCents } from "./lib/money.js";
+import { loadEconomics } from "./lib/economics.js";
+import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { collectBriefingData, formatBriefing } from "./agents/ceo.js";
+import { agents } from "./agents/index.js";
+import { type Attachment, AttachmentError } from "./lib/attachments.js";
+import { config } from "./config.js";
+import { setPlanStatus } from "./brain.js";
+import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
+import { buildBusinessDetail, buildDashboard } from "./dashboard.js";
+import { db, getSetting, setSetting, updateSetting } from "./db.js";
+import { gamesOverview } from "./lib/games.js";
+import { DOCS, docPath } from "./lib/docsPage.js";
+import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
+import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
+import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
+import { decide, resendPending } from "./lib/approvals.js";
+import { videoLibrary } from "./lib/videoPosts.js";
+import { agentLogger } from "./lib/logger.js";
+import { enqueue } from "./lib/tasks.js";
+import { savePolicy, telegramOverview, toDigest } from "./lib/notify.js";
+import { createPitch, parsePitch } from "./lib/pitches.js";
+
+type Mw = (req: Request, res: Response, next: NextFunction) => void;
+
+const gamesDir = path.resolve("productions/games");
+
+export function companyRoutes(app: Express, requireAdmin: Mw) {
+  app.get("/api/dashboard", requireAdmin, async (_req, res) => {
+    res.json(await buildDashboard());
+  });
+
+  app.get("/api/businesses/:id", requireAdmin, async (req, res) => {
+    const detail = await buildBusinessDetail(String(req.params.id));
+    if (!detail) {
+      res.status(404).json({ error: "No such business" });
+      return;
+    }
+    res.json(detail);
+  });
+
+  // Chat with an agent. A reply can take up to a minute when the agent uses tools.
+  app.get("/api/agents/:id/chat", requireAdmin, async (req, res) => {
+    const { id } = req.params as { id: string };
+    if (!agents.has(id)) {
+      res.status(404).json({ error: "No such agent" });
+      return;
+    }
+    res.json(await chatHistory(id));
+  });
+
+  app.post("/api/agents/:id/chat", requireAdmin, async (req, res) => {
+    const { id } = req.params as { id: string };
+    const text = String((req.body as { message?: string }).message ?? "").trim();
+    const voice = (req.body as { voice?: boolean }).voice === true;
+    const attachments = Array.isArray((req.body as { attachments?: unknown }).attachments) ? ((req.body as { attachments: Attachment[] }).attachments) : [];
+    if (!agents.has(id)) {
+      res.status(404).json({ error: "No such agent" });
+      return;
+    }
+    if (!text && !attachments.length) {
+      res.status(400).json({ error: "Type a message first" });
+      return;
+    }
+    try {
+      res.json(await sendChat(id, text, { voice, attachments }));
+    } catch (err) {
+      if (err instanceof AttachmentError) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      if (err instanceof ChatUnavailableError) {
+        res.status(503).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
+  });
+
+  // Routify's launch list: Jarne ticks a step (steps Routify reports on tick themselves).
+  app.post("/api/routify/launch/:id", requireAdmin, async (req, res) => {
+    const status = String((req.body as { status?: string }).status ?? "");
+    const item = LAUNCH.find((i) => i.id === req.params.id);
+    if (!item || !["done", "doing", "waiting", "todo"].includes(status)) {
+      res.status(400).json({ error: "Onbekende stap of status" });
+      return;
+    }
+    const ticks = (await getSetting<Record<string, LaunchStatus>>(LAUNCH_KEY)) ?? {};
+    ticks[item.id] = status as LaunchStatus;
+    await setSetting(LAUNCH_KEY, ticks);
+    res.json({ message: status === "done" ? `Afgevinkt: ${item.title}` : `Bijgewerkt: ${item.title}` });
+  });
+
+  // A written pitch (Jarne, 14 Dec): stored as an idea (origin "pitch") and queued for Telegram like Scout's ideas.
+  app.post("/api/ideas", requireAdmin, async (req, res) => {
+    let pitch;
+    try {
+      pitch = parsePitch(req.body);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+      return;
+    }
+    const idea = await createPitch(pitch);
+    res.json({ id: idea.id, message: `In de wachtrij voor Telegram: ${idea.title}` });
+  });
+
+  app.post("/api/ideas/:id/:vote", requireAdmin, async (req, res) => {
+    const { id, vote } = req.params as { id: string; vote: string };
+    if (!["build", "later", "no", "done", "new"].includes(vote)) {
+      res.status(400).json({ error: "stem moet build, later, no, done of new zijn" });
+      return;
+    }
+    const feedback = String((req.body as { feedback?: string }).feedback ?? "").trim().slice(0, 300);
+    const idea = await db.idea.findUnique({ where: { id } });
+    if (!idea) {
+      res.status(404).json({ error: "Idee niet gevonden" });
+      return;
+    }
+    await db.idea.update({
+      where: { id },
+      data: { status: vote, decidedAt: vote === "new" ? null : new Date(), ...(feedback ? { feedback } : {}) },
+    });
+    res.json({ message: `Bijgewerkt: ${idea.title}` });
+  });
+
+  // Routify reports tester feedback and server errors here (signed with the stats token); Jarne gets them on Telegram.
+  app.post("/api/routify/event", async (req, res) => {
+    if (!routifyTokenOk(req.headers["x-stats-token"], config.routify.statsToken)) {
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const text = routifyEventMessage((req.body ?? {}) as Record<string, unknown>);
+    if (!text) {
+      res.status(400).json({ error: "kind must be feedback or error, with a message" });
+      return;
+    }
+    // 12 Dec: feedback and errors are a line in the next digest (not urgent unless the site is down: Railway's hook says so).
+    await toDigest("roamgem", `${text.split("\n")[0]}: ${text.split("\n")[1]?.slice(0, 60) ?? ""}`, { kind: "routify_event" });
+    await agentLogger("routify").info(text.slice(0, 500));
+    res.json({ ok: true });
+  });
+
+  // Costs vs. revenue per business per ISO week (Prague) with the verdict over the last 4 complete weeks (dashboard "Kosten vs. opbrengst").
+  app.get("/api/economics/weekly", requireAdmin, async (req, res) => {
+    const weeks = Math.min(52, Math.max(1, Number(req.query.weeks) || 8));
+    res.json(await loadEconomics(new Date(), weeks));
+  });
+
+  // What the API money goes to: per purpose (task), per agent and per model, over the last N days.
+  app.get("/api/costs/breakdown", requireAdmin, async (req, res) => {
+    const days = Math.min(30, Math.max(1, Number(req.query.days) || 3));
+    const rows = await db.cost.findMany({
+      where: { category: { in: ["claude_api", "grok_api"] }, occurredAt: { gte: new Date(Date.now() - days * 86_400_000) } },
+      select: { agentId: true, note: true, amountCents: true, currency: true, data: true, occurredAt: true },
+    });
+    const sum = new Map<string, { cents: number; calls: number; input: number; output: number }>();
+    for (const r of rows) {
+      const d = (r.data ?? {}) as { model?: string; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number } };
+      const key = `${r.agentId} | ${r.note ?? "?"} | ${d.model ?? "grok"}`;
+      const e = sum.get(key) ?? { cents: 0, calls: 0, input: 0, output: 0 };
+      e.cents += toEurCents(r.amountCents, r.currency);
+      e.calls++;
+      e.input += d.usage?.input_tokens ?? 0;
+      e.output += d.usage?.output_tokens ?? 0;
+      sum.set(key, e);
+    }
+    const total = [...sum.values()].reduce((n, e) => n + e.cents, 0);
+    res.json({
+      days,
+      totalEur: +(total / 100).toFixed(2),
+      rows: [...sum.entries()].map(([k, e]) => ({ key: k, eur: +(e.cents / 100).toFixed(2), calls: e.calls, avgIn: Math.round(e.input / e.calls), avgOut: Math.round(e.output / e.calls) })).sort((a, b) => b.eur - a.eur),
+    });
+  });
+
+  // Jarne ticks off his own steps in the build plan.
+  app.post("/api/plan/:id", requireAdmin, async (req, res) => {
+    const status = String((req.body as { status?: string }).status ?? "");
+    if (!["done", "doing", "todo"].includes(status)) {
+      res.status(400).json({ error: "status moet done, doing of todo zijn" });
+      return;
+    }
+    try {
+      const item = await setPlanStatus(String(req.params.id), status as "done" | "doing" | "todo");
+      res.json({ message: status === "done" ? `Afgevinkt: ${item.title}` : `Bijgewerkt: ${item.title}`, item });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  // Sends the open approvals that only had text again, each with its picture card (30 Nov).
+  app.post("/api/approvals/resend", requireAdmin, async (req, res) => {
+    const ids = (req.body as { ids?: unknown } | undefined)?.ids;
+    res.json({ resent: await resendPending(Array.isArray(ids) ? ids.map(String) : undefined) });
+  });
+
+  app.get("/api/docs", requireAdmin, (_req, res) => { res.json(DOCS.map(({ id, title }) => ({ id, title }))); });
+
+  app.get("/api/docs/:id", requireAdmin, async (req, res) => {
+    const file = docPath(path.resolve("."), String(req.params.id));
+    if (!file) { res.status(404).json({ error: "onbekend document" }); return; }
+    try { res.json({ text: await readFile(file, "utf8") }); } catch { res.status(404).json({ error: "niet gevonden" }); }
+  });
+
+  app.get("/api/games", requireAdmin, async (_req, res) => {
+    try {
+      res.json(await gamesOverview(gamesDir));
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
+  // The calendar (Jarne, 9 Dec): ?from=YYYY-MM-DD&to=YYYY-MM-DD (default: this month). Claude and the nightly jobs add entries.
+  app.get("/api/calendar", requireAdmin, async (req, res) => {
+    const today = dayOf(new Date());
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from)) ? String(req.query.from) : `${today.slice(0, 8)}01`;
+    const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to)) ? String(req.query.to) : today;
+    if (to < from || Date.parse(to) - Date.parse(from) > 62 * 86_400_000) { res.status(400).json({ error: "hoogstens 62 dagen" }); return; }
+    const entries = (await getSetting<CalendarEntry[]>("calendar.entries")) ?? [];
+    const sales = await db.sale.findMany({ where: { occurredAt: { gte: new Date(Date.parse(from) - 86_400_000), lte: new Date(Date.parse(to) + 2 * 86_400_000) } }, select: { agentId: true, amountCents: true, occurredAt: true } });
+    const businessOf = (agentId: string) => agents.get(agentId)?.businessId ?? "company";
+    res.json({ from, to, days: buildCalendar({ entries, videos: await videoLibrary(), sales: sales.map((s) => ({ business: businessOf(s.agentId), amountCents: s.amountCents, occurredAt: s.occurredAt })), from, to }) });
+  });
+
+  app.post("/api/calendar", requireAdmin, async (req, res) => {
+    try {
+      const list = await updateSetting<CalendarEntry[]>("calendar.entries", (cur) => addEntry(cur ?? [], req.body as Omit<CalendarEntry, "id">));
+      res.json(list[list.length - 1]);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.delete("/api/calendar/:id", requireAdmin, async (req, res) => {
+    await updateSetting<CalendarEntry[]>("calendar.entries", (cur) => (cur ?? []).filter((e) => e.id !== req.params.id));
+    res.json({ ok: true });
+  });
+
+  // Jarne's Telegram (12 Dec): what went out today, what waits for a digest, and the settings (quiet hours, cap, digest times).
+  app.get("/api/telegram", requireAdmin, async (_req, res) => { res.json(await telegramOverview()); });
+
+  app.post("/api/telegram", requireAdmin, async (req, res) => {
+    try { res.json({ policy: await savePolicy((req.body ?? {}) as Record<string, unknown>) }); } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+  });
+
+  // Failed task actions. Retry starts it fresh; dismiss hides it from problems.
+  app.post("/api/tasks/:id/:action", requireAdmin, async (req, res) => {
+    const { id, action } = req.params as { id: string; action: string };
+    const task = await db.task.findUnique({ where: { id } });
+    if (!task) {
+      res.status(404).json({ error: "No such task" });
+      return;
+    }
+    if (!["failed", "escalated", "pending"].includes(task.status)) {
+      res.status(409).json({ error: `Task is ${task.status}` });
+      return;
+    }
+    if (action === "retry") {
+      await db.task.update({
+        where: { id },
+        data: { status: "pending", attempts: 0, runAfter: new Date(), finishedAt: null },
+      });
+      res.json({ message: `Queued ${task.agentId}:${task.type} to run again` });
+    } else if (action === "dismiss") {
+      await db.task.update({ where: { id }, data: { status: "dismissed", finishedAt: new Date() } });
+      res.json({ message: "Dismissed" });
+    } else {
+      res.status(400).json({ error: "action must be retry or dismiss" });
+    }
+  });
+
+  app.post(["/api/agents/:id/pause", "/api/agents/:id/resume"], requireAdmin, async (req, res) => {
+    const { id } = req.params as { id: string };
+    const action = req.path.endsWith("/resume") ? "resume" : "pause";
+    if (!agents.has(id)) {
+      res.status(404).json({ error: "No such agent" });
+      return;
+    }
+    await db.agent.update({ where: { id }, data: { enabled: action === "resume" } });
+    res.json({ message: `${id} ${action === "resume" ? "resumed" : "paused"}` });
+  });
+
+  app.get("/api/status", requireAdmin, async (_req, res) => {
+    res.json(await collectBriefingData());
+  });
+
+  app.get("/api/briefing/preview", requireAdmin, async (_req, res) => {
+    res.type("text/plain").send(formatBriefing(await collectBriefingData()));
+  });
+
+  app.get("/api/approvals", requireAdmin, async (_req, res) => {
+    res.json(await db.approval.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" } }));
+  });
+
+  app.post("/api/approvals/:id/:decision", requireAdmin, async (req, res) => {
+    const { id, decision } = req.params as { id: string; decision: string };
+    if (decision !== "approve" && decision !== "reject") {
+      res.status(400).json({ error: "decision must be approve or reject" });
+      return;
+    }
+    res.json({ message: await decide(id, decision === "approve") });
+  });
+
+  app.post("/api/agents/:id/tasks", requireAdmin, async (req, res) => {
+    const { id } = req.params as { id: string };
+    const { type, payload } = req.body as { type?: string; payload?: Record<string, unknown> };
+    if (!type || !agents.get(id)?.handlers[type]) {
+      res.status(400).json({ error: `Unknown task ${id}:${type}` });
+      return;
+    }
+    const task = await enqueue(id, type, payload ?? {});
+    res.status(201).json({ message: `Queued ${id}:${type}; it starts within 15 seconds`, task });
+  });
+
+  app.get("/api/logs", requireAdmin, async (req, res) => {
+    res.json(
+      await db.log.findMany({
+        where: req.query.agent ? { agentId: String(req.query.agent) } : undefined,
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+    );
+  });
+}
