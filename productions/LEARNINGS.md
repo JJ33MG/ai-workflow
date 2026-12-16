@@ -219,6 +219,21 @@ From a video on the new rules for faceless channels. How they apply here:
 
 - 15 Dec 2026 (stats 14-15 Dec): the yes/no vignette question wins again: "Do you need a vignette to drive in Norway?" 237 views (Switzerland 204), Famous or hidden? Neuschwanstein 142. Traffic sources now show the Shorts feed brings 95% of the views (Switzerland: SHORTS 95%, search 4%), so the first second decides everything. Early numbers for 14 Dec are low (Ronda photo question 20, electric 28) but not a full day yet. Today: one Famous or hidden? and one country yes/no question.
 
+- 16 Dec 2026 (stats read 15 Dec 23:41 UTC; 14 RoamGem videos on YouTube, 1,874 views, 0 subscribers; Instagram and
+  Facebook: nothing posted since 9 Dec, Facebook reach still 0). OPENING TEST RESULT (10-16 Dec, see SERIES.md): only 5
+  of the 14 test reels are on YouTube yet. Red card: Neuschwanstein or hidden? (RoamGem 20) 156 views in ~53 h, 17 s
+  average (31% of 57 s); Is an electric car cheaper? (RoamGem 19) 60 in ~29 h. Moving shot + question: Dubrovnik or
+  hidden? (RoamGem 18) 91 in its first ~12.5 h; Ronda, your photo: top or below? (RoamGem 21) 22 in ~36 h; Is a
+  campervan cheaper than a hotel? (RoamGem 17) 2 in its first ~5 h. Same format side by side: famous-vs-hidden red 156
+  vs moving 91 (half a day, so about level); questions red 60 vs moving 22. Average of the ones older than 12 h: red
+  card 108, moving shot 57. No watch time yet for the 4 newest. Verdict: the moving shot did NOT beat the red card;
+  the red card is at least as good, and the topic still decides far more than the opening (the plain country vignette
+  questions, all red card, 194-237). Rule from now: the red card stays the default (famous name or the question huge
+  on it, first spoken words the same); a moving shot + question only when that shot IS the famous place and striking
+  from frame 0. Re-check when RoamGem 22-27 are posted (the sample is 5 reels). Today: RoamGem 26 Eilean Donan or
+  hidden? (red card, gem with 30 reviews) and RoamGem 27 Vignette in Germany? (moving shot, the last test day), both
+  59-61 s; from 17 Dec RoamGem is live, so the end card says "Plan yours free" instead of "Coming soon".
+
 ## What If
 
 - 9 Dec: no What If channel in `/api/youtube/stats` yet, so no numbers; episodes 1-3 wait in the library. Once it has

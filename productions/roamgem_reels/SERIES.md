@@ -3,6 +3,9 @@
 Approved style (Jarne, 5 Dec): reel04_costs_garda.py. Voice Kokoro `am_santa` + music 5 (Mixkit 135) quietly under it,
 or music 5 alone. Real footage (Pixabay via the Brain), one colour look, the red route on the paper map, one app feature
 explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 new reels a day (scheduled task, 04:47 Prague).
+End card from 16 Dec (RoamGem launches 17 Dec, reels are posted after that): "PLAN YOURS FREE · roamgem.com" (reelkit
+`END_LIVE`, passed as `{"tagline": END_LIVE}` on the end shot; the voice says "RoamGem. Plan yours free."). The free
+plan is real (en.json pricing.title "Free for your first trip"). Never "Coming soon" again; reels 1-27 keep their output.
 
 ## Made
 | # | Reel | Feature | File |
@@ -32,6 +35,8 @@ explained, real gems from a real RoamGem trip, "COMING SOON · roamgem.com". 2 n
 | 23 | A road trip for Christmas? (yes/no question; YouTube title "Would you give someone a road trip for Christmas?"). Opening: red title card (A ROAD TRIP / FOR CHRISTMAS?) | Give a road trip: a Trip pass (€4.99, everything Plus gives for one trip of their choice) or a year of Plus (€35) as a gift, paid once, no subscription; a voucher with a code (RG-XXXX-XXXX) to print or send, redeemed at roamgem.com/gift; said plainly that the gift is the planning, the road is paid on the road; whole-trip price with 2 hotel nights and the Swiss vignette (about €289); 2 real gems (Verenaschlucht, Quais de Montreux) from a Lucerne to Montreux trip in December (Gruyères, Lake Geneva, Chillon) | reel25_gift_trip.py |
 | 24 | Famous or hidden? Pena Palace, Sintra (famous vs hidden; first Portugal reel). Opening: red title card (PENA PALACE / OR HIDDEN?) | Been there? Rate it: after the gem's day on your trip (or a check-in), Recommend or Not worth it with an optional short note ("Parking, best time, anything that helps"); others see the totals ("N travellers: X% recommend", from 3 ratings), never your name; whole-trip price with 2 hotel nights and the Portuguese tolls (€225.51); 1 real gem (Azenhas do Mar Viewpoint, 4.8 / 2,096 reviews, 7.8 km from Sintra; Cape Roca on the same trip has 72,089) from a Lisbon to Sintra trip | reel26_pena_hidden.py |
 | 25 | Vignette in Hungary? (one question, one answer; YouTube title "Do you need a vignette to drive in Hungary?"; new country). Opening: moving shot (the Hungarian Parliament on the Danube, a boat passing) with the question big over it (VIGNETTE IN / HUNGARY?) | Each vignette on the day you cross: the Hungarian 10-day vignette €16 and no per-km tolls (tables.ts, /api/road-costs/country/hungary); day 1's costs show two vignettes, Austria's €12.80 and Hungary's €16 (day total €41.22); whole-trip price with 2 hotel nights and both vignettes (€273.41); 1 real gem (Tata, Öreg-tó, 4.9 / 303 reviews) from a Vienna to Budapest trip via Győr | reel27_vignette_hungary.py |
+| 26 | Famous or hidden? Eilean Donan Castle (famous vs hidden; first Scotland reel). Opening: red title card (EILEAN DONAN / OR HIDDEN?) | the Community: moments from travellers near real gems, "Add to this day" or "Save for my next trip" (joins the next trip that passes within 15 km); whole-trip price with 2 hotel nights (€240.70, fuel €20.70, no country rules for the UK in the tables); 1 real gem (Coire Lagan, Isle of Skye, 5.0 / 30 reviews) from an Inverness to Portree trip; end card PLAN YOURS FREE | reel28_eilean_donan_hidden.py |
+| 27 | Vignette in Germany? (one question, one answer; YouTube title "Do you need a vignette to drive in Germany?"; new country). Opening: moving shot (a full Autobahn) with the question big over it (VIGNETTE IN / GERMANY?) | the cost page per country (roamgem.com/costs/country/germany: no vignette, no tolls per km, the Umweltplakette warning; 100 km: car €11.57, electric €10.80, campervan €18.26); whole-trip price with 2 hotel nights (€240.24, Cologne to Rüdesheim); 1 real gem (Alpaka & Lama Eventhof, 4.8 / 561) on day 2; end card PLAN YOURS FREE | reel29_vignette_germany.py |
 
 Norway (8 Dec): made as reels 10 and 11, now that the app shows Norway's tolls and ferries as "not included".
 Not made (8 Dec): weather per day. The planned trip's weather is today's forecast, not the trip's dates (a June trip
@@ -47,7 +52,7 @@ rental campervan in reel 17. 12 Dec: navigation in Google Maps in reel 18, elect
 1. [x] Photo challenges (done 13 Dec: RoamGem 20 and 21, the full flow in reel23)
 2. [x] Give a road trip (gift voucher) (done 14 Dec: RoamGem 23, reel25)
 3. [x] Copy this trip (done 14 Dec: RoamGem 22, reel24)
-4. A cost page per country (/api/road-costs/country/<slug>)
+4. [x] A cost page per country (done 16 Dec: RoamGem 27, reel29, Germany)
 5. Weather per day: only once the app shows the season's weather (see above)
 
 Famous or hidden? leads the numbers (9 Dec), so make one in most daily pairs, each on a new route with a famous place
@@ -71,3 +76,9 @@ it (`hook` on a clip shot in reelkit). After a week, compare views and watch tim
 | 13 Dec | RoamGem 20, Neuschwanstein or hidden? (reel22) | RoamGem 21, Your photo: top or below? Ronda (reel23) |
 | 14 Dec | RoamGem 23, A road trip for Christmas? (reel25) | RoamGem 22, Manarola or hidden? (reel24) |
 | 15 Dec | RoamGem 24, Pena Palace or hidden? (reel26) | RoamGem 25, Vignette in Hungary? (reel27) |
+| 16 Dec | RoamGem 26, Eilean Donan or hidden? (reel28) | RoamGem 27, Vignette in Germany? (reel29) |
+
+Result (16 Dec, stats of 15 Dec 23:41 UTC, 5 of the 14 test reels posted; numbers in LEARNINGS.md): red card 156
+(Neuschwanstein) and 60 (electric), moving shot 91 (Dubrovnik, half a day), 22 (Ronda), 2 (campervan, 5 h). The moving
+shot did not win. From 17 Dec: the red card is the default opening; a moving shot + question only when the shot is the
+famous place itself and striking from frame 0. Re-check once RoamGem 22-27 are online.

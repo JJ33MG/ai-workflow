@@ -1,6 +1,6 @@
 """RoamGem reels (5 Dec), in the style Jarne picked (the "Alps Roadtrip" example): a red title card with a cut-out photo,
 real footage with "Day n | Place" labels, a paper map on which the red route draws itself, polaroids, and an end card
-with "Coming soon · roamgem.com". Footage: free Pixabay clips fetched by the Brain (/api/stock/videos). Vertical 1080x1920.
+with "Coming soon · roamgem.com" (from 16 Dec: "Plan yours free · roamgem.com", END_LIVE). Footage: free Pixabay clips fetched by the Brain (/api/stock/videos). Vertical 1080x1920.
 Version without music, cut on a fixed beat, so Jarne picks a trending sound in TikTok/Instagram when posting.
 Run with /tmp/claude-0/tts/bin/python (PIL, numpy)."""
 import math, os, subprocess, sys
@@ -129,14 +129,18 @@ def polaroid_card(photo, caption, t):
     im.paste(fr, ((W - fr.width) // 2, y), fr)
     return im
 
-def end_card(t):
+# 16 Dec: RoamGem is live from 17 Dec, so reels posted after that end on END_LIVE instead of "COMING SOON".
+# Older reels call end_card without a tagline and keep their exact output.
+END_LIVE = "PLAN YOURS FREE"
+
+def end_card(t, tagline=None):
     im = Image.new("RGB", (W, H), GREEN); d = ImageDraw.Draw(im)
     a = ease(t / 0.5)
     col = lambda c: tuple(int(c[i] * a + GREEN[i] * (1 - a)) for i in range(3))
     d.text((W // 2, 760), "Plan your own", font=font(INTER.format("Medium"), 64), fill=col(CREAM), anchor="mm")
     d.text((W // 2, 880), "road trip", font=font(INTER.format("Medium"), 64), fill=col(CREAM), anchor="mm")
     d.text((W // 2, 1060), "RoamGem", font=font(INTER.format("Bold"), 150), fill=col(WHITE), anchor="mm")
-    d.text((W // 2, 1230), "COMING SOON", font=font(BEBAS, 110), fill=col((140, 210, 190)), anchor="mm")
+    d.text((W // 2, 1230), tagline or "COMING SOON", font=font(BEBAS, 110), fill=col((140, 210, 190)), anchor="mm")
     d.text((W // 2, 1350), "roamgem.com", font=font(INTER.format("SemiBold"), 56), fill=col(CREAM), anchor="mm")
     return im
 
@@ -166,12 +170,12 @@ def render_frames(shots, work):
             elif kind == "map": im = paper_map(a["places"], a["upto"], t, final=a.get("final", False), title=a.get("title", "DOLOMITES"), by=a.get("by", "car"))
             elif kind == "polaroid": im = polaroid_card(a["photo"], a["caption"], t)
             elif kind == "receipt": im = receipt_card(a["title"], a["rows"], a["total"], a["note"], t)
-            elif kind == "vehicles": im = vehicle_card(a["title"], a["rows"], a["note"], t)
+            elif kind == "vehicles": im = vehicle_card(a["title"], a["rows"], a["note"], t, a.get("money", "€{:,.0f}"))
             elif kind == "gem": im = gem_card(a["photo"], a["name"], a["rating"], a["credit"], a["n"], t, a.get("heading"))
             elif kind == "passport": im = passport_card(a["photo"], a["name"], a["line"], t)
             elif kind == "list": im = list_card(a["title"], a["rows"], a["note"], t)
             elif kind == "stay": im = stay_card(a["photo"], a["heading"], a["name"], a["line"], a["credit"], a["n"], t)
-            else: im = end_card(t)
+            else: im = end_card(t, a.get("tagline"))
             im.save(f"{frames}/{n:05d}.jpg", quality=90); n += 1
     return frames, n / FPS
 
@@ -228,8 +232,8 @@ def receipt_card(title, rows, total, note, t, per=0.6):
     d.text((W // 2, 1500), note, font=font(INTER.format("Medium"), 34), fill=(110, 105, 95), anchor="mm")
     return im
 
-def vehicle_card(title, rows, note, t):
-    """Bars per vehicle (label, euros); the longest fills the width."""
+def vehicle_card(title, rows, note, t, money="€{:,.0f}"):
+    """Bars per vehicle (label, euros); the longest fills the width. money: how the amount is written (16 Dec: "€{:.2f}")."""
     im = Image.new("RGB", (W, H), CREAM); d = ImageDraw.Draw(im)
     d.text((W // 2, 360), title, font=font(BEBAS, 120), fill=RED, anchor="mm")
     top = max(v for _, v in rows)
@@ -240,7 +244,7 @@ def vehicle_card(title, rows, note, t):
         d.rounded_rectangle([120, y, W - 120, y + 80], radius=16, outline=(210, 200, 182), width=4)
         if k > 0:
             d.rounded_rectangle([120, y, 120 + (W - 240) * v / top * k, y + 80], radius=16, fill=RED if i == 0 else GREEN)
-            d.text((W - 120, y - 60), f"€{v:,.0f}", font=font(INTER.format("Bold"), 56), fill=INK, anchor="rm")
+            d.text((W - 120, y - 60), money.format(v), font=font(INTER.format("Bold"), 56), fill=INK, anchor="rm")
     d.text((W // 2, 1460), note, font=font(INTER.format("Medium"), 34), fill=(110, 105, 95), anchor="mm")
     return im
 
@@ -380,3 +384,29 @@ def list_card(title, rows, note, t, per=0.5):
     for j, line in enumerate(note.split("\n")):
         d.text((W // 2, 1560 + j * 56), line, font=font(INTER.format("Medium"), 38), fill=INK, anchor="mm")
     return im
+
+def speak_fixed(lines, fixes, work):
+    """16 Dec (from reel26): lines with a name Kokoro says wrong are spoken from phonemes with the name fixed
+    (same voice and speed). fixes: {wrong phonemes: right phonemes}. Run before narrate_lines (which keeps the mp3)."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tts"))
+    import soundfile as sf
+    from kokoro_onnx.tokenizer import Tokenizer
+    from say import kokoro
+    os.makedirs(work, exist_ok=True)
+    tok = Tokenizer()
+    for k, text in lines:
+        ph = tok.phonemize(text, "en-us")
+        if not any(a in ph for a in fixes): continue
+        mp3 = f"{work}/{k}.mp3"
+        if os.path.exists(mp3): continue
+        for a, b in fixes.items(): ph = ph.replace(a, b)
+        samples, sr = kokoro().create(ph, voice=VOICE[0], speed=VOICE[1], is_phonemes=True)
+        sf.write(mp3[:-4] + ".wav", samples, sr)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", mp3[:-4] + ".wav", "-b:a", "160k", mp3], check=True)
+
+def write_srt(lines, starts, dur, path):
+    """Captions: each spoken line from its start to its end."""
+    def ts(s):
+        ms = int(round(s * 1000)); return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+    out = [f"{i}\n{ts(at)} --> {ts(at + dur[k])}\n{text}\n" for i, ((k, text), at) in enumerate(zip(lines, starts), 1)]
+    open(path, "w").write("\n".join(out))

@@ -14,6 +14,8 @@ for kit in json.load(open(os.path.join(HERE, "youtube_kits.json"))):
     if not v: print("niet gevonden:", kit["match"]); continue
     if v.get("postedUrl") and kit["match"] not in os.environ.get("FORCE", ""): continue  # already on YouTube (FORCE="match" to update it anyway)
     body = {k: kit[k] for k in ("ytTitle", "ytDescription", "ytTags")}
+    for k in ("thumbUrl", "captionsUrl"):  # 16 Dec: kits may carry an already uploaded thumbnail or captions file
+        if kit.get(k): body[k] = kit[k]
     if kit.get("thumb"):
         body["thumbUrl"] = call("/api/videos/thumb", open(os.path.join(HERE, kit["thumb"]), "rb").read(), "image/jpeg")["url"]
     # Captions once per video (2 Dec): the script as .srt, sent to YouTube with the upload.
