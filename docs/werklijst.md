@@ -36,14 +36,16 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (15 dec, live) RoamGem: na betaling van reispas/Plus direct openen met "betaling ontvangen" (TripResultsPage.tsx:117, DashboardPage.tsx:26; patroon uit KidsBook.tsx:44-53)
 - [x] (15 dec, live) RoamGem: daggrens telt geen kopieën en blokkeert geen Plus-leden; uurgrens telt alleen geslaagde trips; waarschuwing bij 80% (backend/src/middleware/limits.ts)
 - [x] (15 dec, live) RoamGem: Claude-timeout 45 s + 1 herhaling; geen trip opslaan met minder dan 2 stops (backend/src/utils/claude.ts, routes/trips.ts)
-- [ ] RoamGem: bestemmingspagina's openen de planner ingevuld (DestinationDetailPage.tsx:124,272; lib/tripPlan.ts); "PDF met Plus" en filterlink naar #trip-pass; reispasblok ook op trips zonder gems
-- [ ] RoamGem: "mail me deze trip" + aankoopbevestiging met triplink uit de Stripe-webhook; anonieme trip aan account koppelen na aanmelden
+- [x] (16 dec nacht, branch rg-conversion, wacht op Jarnes akkoord) RoamGem: bestemmingspagina's openen de planner ingevuld (DestinationDetailPage.tsx:124,272; lib/tripPlan.ts); "PDF met Plus" en filterlink naar #trip-pass; reispasblok ook op trips zonder gems
+- [x] (16 dec nacht, branch rg-conversion, wacht op akkoord + RESEND_API_KEY) RoamGem: "mail me deze trip" + aankoopbevestiging met triplink uit de Stripe-webhook; anonieme trip aan account koppelen na aanmelden
 - [x] (15 dec, live; Jarne: webhook-gebeurtenis checkout.session.async_payment_succeeded aanzetten in Stripe) RoamGem: opstartcontrole JWT_SECRET in productie; checkout alleen openen bij payment_status paid; dubbele subscription.deleted wist geen bonusdagen
-- [ ] RoamGem-website minder AI-achtig (Jarne 15 dec: zoals de 3D-scrollpagina van Crash Explainer): nieuw ontwerp homepage met skills frontend-design/gsap/threejs, op preview, schermafbeeldingen desktop + gsm naar Jarne; pas live na akkoord
-- [ ] Brain: Crash Explainer-antwoorden direct naar Jarne op Telegram met conceptantwoord (nu alleen in het overzicht); e-mails die in "sending" blijven hangen melden
-- [ ] Brain: taken met maxAttempts 1 niet opnieuw starten na een deploy (lib/tasks.ts); tijdslimiet per taak; tweede spoor voor korte taken (send_tick, telegram_tick, reels)
-- [ ] Brain: test die elke /api-route zonder inlog aanroept en 401 verwacht; state-controle op Instagram-OAuth; SSRF-rem en bytelimiet bij het ophalen van kantoorsites
-- [ ] Brain: oude taken en logs na 30/60 dagen wissen; settings met lees-wijzig-schrijf achter een slot (video.library)
+- [x] (16 dec nacht, branch rg-home-redesign, wacht op Jarnes akkoord) RoamGem-website minder AI-achtig (Jarne 15 dec: zoals de 3D-scrollpagina van Crash Explainer): nieuw ontwerp homepage met skills frontend-design/gsap/threejs, op preview, schermafbeeldingen desktop + gsm naar Jarne; pas live na akkoord
+- [x] (16 dec nacht) Brain: Crash Explainer-antwoorden direct naar Jarne op Telegram met conceptantwoord (nu alleen in het overzicht); e-mails die in "sending" blijven hangen melden
+- [x] (16 dec nacht) Brain: taken met maxAttempts 1 niet opnieuw starten na een deploy (lib/tasks.ts); tijdslimiet per taak; tweede spoor voor korte taken (send_tick, telegram_tick, reels)
+- [x] (16 dec nacht) Brain: test die elke /api-route zonder inlog aanroept en 401 verwacht; state-controle op Instagram-OAuth; SSRF-rem en bytelimiet bij het ophalen van kantoorsites
+- [x] (16 dec nacht) Brain: oude taken en logs wissen (nachtelijk)
+- [ ] Brain: settings met lees-wijzig-schrijf achter een slot (video.library)
+- [ ] Dashboard: knop om clipzss-Instagram opnieuw te koppelen via /api/instagram/clips/connect (de oude koppellink werkt niet meer sinds de state-controle)
 - [ ] Dashboard (schermafbeeldingen eerst): pagina "Vandaag" (geld, wat op Jarne wacht max 5, wat misging), menu van 20 naar 6, samenvatting boven en details ingeklapt; to-do's en lessen van gestopte bedrijven verbergen; verouderde to-do's opruimen
 - [ ] Brain: code van gestopte bedrijven naar archiefmap buiten de importgraaf; server.ts opsplitsen in routebestanden
 - [ ] Leerlus: Clipping, Beleggingsradar, CEO/Debug (docs/learning-agents/ROLLOUT.md)
