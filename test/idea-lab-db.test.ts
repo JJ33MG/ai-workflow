@@ -117,6 +117,31 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect((t as { pitched: string[] }).pitched).toEqual([]);
   });
 
+  it("Overleg (16 Dec): with the team on, a pitch goes to the team first; only the revised plan becomes the idea, with the link", async () => {
+    const O = await import("../src/lib/overleg.js");
+    await db.councilThread.deleteMany({});
+    try {
+      const r = await lab.runLab({ now: NOW, ai: fakeAi(), team: true });
+      expect((r as { pitched: string[] }).pitched).toHaveLength(2);
+      expect(await db.idea.count()).toBe(0);
+      const pitches = await db.councilThread.findMany({ where: { kind: "pitch" } });
+      expect(pitches).toHaveLength(2);
+      expect(pitches.every((p) => p.participants[0] === "scout" && p.pendingFor.includes("ceo"))).toBe(true);
+      // The team does not answer within 24 hours (cap 0): the original pitch still reaches Jarne, with the thread link.
+      const { setSetting } = await import("../src/db.js");
+      await setSetting(O.OVERLEG_KEY, { capCents: 0, questionsPerDay: 0 });
+      const t = await O.runOverlegTick({ now: new Date(NOW.getTime() + 25 * 3600_000), deps: { json: (async () => { throw new Error("no model"); }) as never } });
+      expect(t.stale).toBe(2);
+      const ideas = await db.idea.findMany();
+      expect(ideas).toHaveLength(2);
+      expect(ideas.every((i) => (i.body ?? "").includes("#overleg?thread="))).toBe(true);
+      expect(await db.ideaCandidate.count({ where: { verdict: "pitched", ideaId: { not: null } } })).toBe(2);
+    } finally {
+      await db.councilThread.deleteMany({});
+      await db.setting.deleteMany({ where: { key: O.OVERLEG_KEY } });
+    }
+  });
+
   it("stops at the daily cap: no model call once Scout spent it", async () => {
     await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 60, currency: "EUR", occurredAt: NOW } });
     const r = await lab.runLab({ now: NOW, ai: fakeAi() });

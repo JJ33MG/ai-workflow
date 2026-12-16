@@ -1,7 +1,7 @@
 // Every agent learns (Jarne, 15 Dec): the reusable block for any agent on the shared learning loop (lib/learningLoop.ts):
 // cost vs cap, scoreboard, tests (approve/reject/start), lessons, evidence with links, coach notes and, when the agent
 // has one, its living strategy, each with versions to undo. All server text goes in through h() as text nodes.
-import { act, ago, api, empty, fill, h, table } from "./core.js";
+import { openSection, act, ago, api, empty, fill, h, table } from "./core.js";
 
 const eur = (c) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
 const num = (v, unit = "") => (v == null ? "–" : `${Math.round(v * 10) / 10}${unit}`);
@@ -167,6 +167,10 @@ export async function renderLearning(agentId, target, o = {}) {
       o.tests === false ? null : h("div", { class: "stack" }, h("h3", {}, "Tests"), ...tests(agentId, v)),
       h("div", { class: "panel" }, h("h3", {}, "Lessen"), ...lessons(v).flat()),
       h("div", { class: "panel" }, h("h3", {}, `Bewijs (laatste ${v.evidence.latest.length} van ${v.evidence.count})`), evidence(v)),
+      // Overleg (16 Dec): what colleagues shared with this agent and what the CEO agent decided for it (hypotheses, not its lessons).
+      v.colleagues?.length ? h("div", { class: "panel" }, h("h3", {}, "Van collega's (Overleg)"),
+        h("ul", {}, v.colleagues.map((c) => h("li", {}, c.kind === "decision" ? "Besluit: " : `Van ${c.fromName}: `, c.text, h("span", { class: "muted" }, ` · ${ago(c.at)}`)))),
+        h("button", { class: "link-btn", onclick: () => openSection("overleg") }, "Alle gesprekken")) : null,
       v.guidance ? h("div", { class: "panel" }, h("h3", {}, `Richtlijnen uit de retro (versie ${v.guidance.version})`),
         v.guidance.notes?.generator ? h("p", {}, `Bedenker: ${v.guidance.notes.generator}`) : null,
         v.guidance.notes?.critic ? h("p", {}, `Criticus: ${v.guidance.notes.critic}`) : null,

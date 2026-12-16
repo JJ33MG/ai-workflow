@@ -5,6 +5,7 @@ import { askText, isClaudeConfigured } from "../lib/claude.js";
 import { weeklyEconomicsTask } from "../lib/economics.js";
 import { formatEur, startOfDay, startOfMonth, toEurCents } from "../lib/money.js";
 import { telegramTick, toDigest } from "../lib/notify.js";
+import { overlegOverview, registerOverlegExecutor, runOverleg, runOverlegTick } from "../lib/overleg.js";
 import { routifyLine, type RoutifyStats } from "../integrations/routify.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 import { RETIRED_AGENTS } from "./retired.js";
@@ -25,6 +26,8 @@ export interface BriefingData {
   /** Revenue watchdog (29 Nov review): days since the last sale (or since the first cost), and what they cost. */
   daysWithoutRevenue?: number;
   costSinceRevenueCents?: number;
+  /** Overleg (16 Dec): the CEO agent's decisions of the last day and the escalations still waiting on Jarne. */
+  overleg?: { decisions: { id: string; topic: string; summary: string; link: string }[]; escalations: { id: string; topic: string; summary: string; link: string }[] };
 }
 
 const sumEur = (rows: { amountCents: number; currency: string }[]) =>
@@ -96,6 +99,7 @@ export async function collectBriefingData(now = new Date()): Promise<BriefingDat
     opportunities,
     approvals,
     routify: await getSetting<RoutifyStats>("routify.stats"),
+    overleg: await overlegOverview(now),
     ...(await revenueWatch(now)),
   };
 }
@@ -147,6 +151,11 @@ export function formatBriefing(d: BriefingData, focus?: string): string {
       ? d.approvals.map((a) => `• ${a.title}${a.amount ? ` (${a.amount})` : ""} → /approve ${a.id} of /reject ${a.id}`)
       : ["Geen."]),
   ];
+  if (d.overleg && (d.overleg.decisions.length || d.overleg.escalations.length)) {
+    lines.push("", "🤝 Overleg tussen de agents",
+      ...d.overleg.decisions.map((x) => `• Besloten: ${x.topic}${x.summary ? ` — ${x.summary}` : ""}`),
+      ...d.overleg.escalations.map((x) => `• Wacht op jou: ${x.topic}${x.summary ? ` — ${x.summary}` : ""} (${x.link})`));
+  }
   if (focus) lines.push("", "🎯 Focus voor vandaag", focus);
   return lines.join("\n");
 }
@@ -204,6 +213,22 @@ async function economicsWeekly(_payload: Record<string, unknown>, { log, taskId 
   return r;
 }
 
+/**
+ * Nightly at 05:29 (Overleg, Jarne 16 Dec): the agents discuss the topics with the most cross-agent relevance, the CEO
+ * agent decides within the rules or sends it to Jarne (one approval per topic). Capped per day (overleg.settings).
+ */
+async function overleg(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
+  return runOverleg({ log, taskId });
+}
+
+/**
+ * Every 20 minutes from 07:04 to 22:44 (Overleg, Jarne 16 Dec: "iedereen moet constant met elkaar aan het praten zijn"):
+ * open questions and pitches one step each, and one new question between the agents when there is room. Capped.
+ */
+async function overlegTick(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
+  return runOverlegTick({ log, taskId });
+}
+
 /** Brain always current (Jarne, 15 Dec): does what the dashboard shows still match reality? One digest line per mismatch. */
 async function liveCheck(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
   const { liveCheckTask } = await import("../lib/liveStatus.js");
@@ -212,19 +237,23 @@ async function liveCheck(_payload: Record<string, unknown>, { log, taskId }: Tas
   return r;
 }
 
+registerOverlegExecutor();
+
 export const ceoAgent: AgentDefinition = {
   id: ID,
   name: "CEO Agent",
   phase: 1,
   businessId: null,
   chatTasks: ["briefing"],
-  description: "Leest alle logboeken, verkopen en kosten; zet de focus voor vandaag in het ochtendoverzicht en houdt Jarnes Telegram rustig (twee overzichten per dag, goedkeuringen gebundeld).",
+  description: "Leest alle logboeken, verkopen en kosten; zet de focus voor vandaag in het ochtendoverzicht, leidt elke nacht het overleg tussen de agents en houdt Jarnes Telegram rustig (twee overzichten per dag, goedkeuringen gebundeld).",
   dependsOn: ["database", "claude", "telegram"],
-  handlers: { briefing, telegram_tick: telegramTickTask, economics_weekly: economicsWeekly, live_check: liveCheck },
+  handlers: { briefing, telegram_tick: telegramTickTask, economics_weekly: economicsWeekly, live_check: liveCheck, overleg, overleg_tick: overlegTick },
   taskInfo: {
     briefing: "Omzet, kosten, wat elke agent deed, problemen en beslissingen verzamelen; één focuszin in het ochtendoverzicht",
     economics_weekly: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf over de laatste 4 weken; elke stopkandidaat als één regel in het ochtendoverzicht (stopt zelf niets, Jarne beslist)",
     live_check: "Elke ochtend om 08:31: klopt wat het dashboard toont nog met de werkelijkheid (kanaal live maar 7 dagen geen video, agent aan voor een gestopt bedrijf, 14 dagen geen activiteit)? Eén regel per verschil in het ochtendoverzicht",
+    overleg: "Elke nacht om 05:29: de agents bespreken de belangrijkste gedeelde onderwerpen (hoogstens 3, 2 rondes, een criticus), de CEO-agent beslist binnen de regels of legt het aan Jarne voor; max €0,50 per dag (samen met overdag), post, betaalt en verandert zelf niets",
+    overleg_tick: "Elke 20 minuten van 07:04 tot 22:44: de agents beantwoorden elkaars vragen en pitches (een stap per gesprek, hoogstens 4 per keer, hoogstens 4 berichten per agent per uur) en één agent stelt een nieuwe vraag aan collega's; binnen dezelfde daglimiet",
     telegram_tick: "Elke 5 minuten: wachtende goedkeuringen en ideeën naar Telegram (niet tussen 23:00 en 08:00, hoogstens 8 losse berichten per dag) en het ochtend- of avondoverzicht wanneer het tijd is",
   },
 };

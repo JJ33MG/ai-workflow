@@ -20,8 +20,31 @@ import {
 import { tasteDigest } from "../lib/ideas.js";
 import { startOfDay } from "../lib/money.js";
 import { pragueClock, toDigest } from "../lib/notify.js";
-import { createPitch } from "../lib/pitches.js";
+import { type PitchInput, createPitch } from "../lib/pitches.js";
 import type { TaskContext } from "./types.js";
+import { loadOverlegSettings, openPitch, registerCouncilMember, registerPitchFinisher } from "../lib/overleg.js";
+
+// Overleg (16 Dec): the idea lab hears the growth and marketing agents (role "growth") and speaks from its own lessons.
+registerCouncilMember({
+  id: "scout", name: "Ideeënlab", businessId: null, roles: ["ideas", "growth"],
+  about: "the idea lab: finds and tests new broad, international online business ideas and pitches at most 2 to Jarne",
+  brief: async () => {
+    const kept = await db.ideaLesson.findMany({ where: { status: "kept" }, orderBy: { support: "desc" }, take: 8 });
+    return `Own kept lessons:\n${kept.map((l) => `- ${l.key}: ${l.rule}`).join("\n") || "- none yet"}`;
+  },
+});
+
+// Pitch to the team first (Jarne, 16 Dec: "naar het team komt om het te pitchen ... en dan pas komt hij met een plan naar
+// mij"): the revised plan becomes the pitch for Jarne, with the team's changes and the link to the conversation.
+registerPitchFinisher("idea_lab", async (t, revised) => {
+  const p = (t.payload ?? {}) as { pitch?: PitchInput; runId?: string; title?: string };
+  if (!p.pitch) return "Geen pitch meer gevonden";
+  const team = revised.fromTeam ? `\n\nHet team: ${revised.changes}` : "\n\nHet team antwoordde niet binnen 24 uur.";
+  const body = `${(revised.fromTeam && revised.plan.trim() ? revised.plan : p.pitch.body ?? "").slice(0, 3400)}${team}\nGesprek: ${t.link}`.slice(0, 3800);
+  const idea = await createPitch({ ...p.pitch, body });
+  if (p.runId && p.title) await db.ideaCandidate.updateMany({ where: { runId: p.runId, title: p.title, ideaId: null }, data: { ideaId: idea.id } });
+  return "Herziene pitch naar Jarne (Ideeën)";
+});
 
 export const LAB_AGENT = "scout";
 export const LAB_KEY = "ideas.lab";
@@ -231,7 +254,7 @@ interface Row { id: string; concept: Concept; scores: Scores; gates: string[]; t
  * One lab run. `origin` "daily" runs once a day (a re-run the same day does nothing); "topic" is Jarne's own question
  * (/idee or chat). Pitches: at most `pitchesPerDay` a day over both. Stops cleanly when the daily cap is reached.
  */
-export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; now?: Date; ai?: Ai; log?: TaskContext["log"]; taskId?: string } = {}) {
+export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; now?: Date; ai?: Ai; team?: boolean; log?: TaskContext["log"]; taskId?: string } = {}) {
   const now = o.now ?? new Date();
   const ai = o.ai ?? realAi;
   const origin = o.origin ?? "daily";
@@ -350,6 +373,8 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
   const pitchedToday = await db.ideaCandidate.count({ where: { verdict: "pitched", createdAt: { gte: todayStart } } });
   const winners = pickWinners(rows.filter((r) => r.verdict === "shortlist"), s.pitchesPerDay - pitchedToday);
   const pitched: string[] = [];
+  // With the real model the team hears a pitch first (Overleg setting pitchToTeam); a test's fake model pitches straight away.
+  const team = o.team ?? (ai === realAi && (await loadOverlegSettings()).pitchToTeam);
   for (const w of winners) {
     try { await assertCap(s, now, "het schrijven van de pitch"); } catch (err) { if (err instanceof CapReached) break; throw err; }
     const ev = evidence.filter((e) => w.concept.evidenceUrls.some((u) => normalizeUrl(u) === e.url));
@@ -359,11 +384,17 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
         "body: the full pitch, max 3000 characters, short sentences, with these headed sections: 💡 title line; Het idee; Wat we verkopen en aan wie (prijs); " +
         "Waarom je hier zelf niet op kwam; Bewijs (with the $ figure and the source domain); De eerste 10 kopers; Waarom wij (our advantage); " +
         "Kosten en tijd tot de eerste euro; Wat de criticus zei (and the answer); Eerste stap. The other fields: short versions (summary max 20 words, money with a monthly range)." });
-    const idea = await createPitch({ kind: "new_business", origin: "pitch", title: w.concept.title.slice(0, 120), summary: p.summary.slice(0, 2000), whyNow: p.whyNow.slice(0, 2000),
+    const input: PitchInput = { kind: "new_business", origin: "pitch", title: w.concept.title.slice(0, 120), summary: p.summary.slice(0, 2000), whyNow: p.whyNow.slice(0, 2000),
       money: p.money.slice(0, 2000), cost: p.cost.slice(0, 1000), effort: p.effort.slice(0, 100), firstStep: p.firstStep.slice(0, 2000), risks: p.risks.slice(0, 2000), outsideBox: true,
-      sources: ev.map((e) => ({ url: e.url, title: e.what.slice(0, 200) })).slice(0, 5), body: p.body.slice(0, 3800) }, now);
+      sources: ev.map((e) => ({ url: e.url, title: e.what.slice(0, 200) })).slice(0, 5), body: p.body.slice(0, 3800) };
     w.verdict = "pitched";
-    w.ideaId = idea.id;
+    if (team) {
+      // The team hears it first; the day tick collects their opinions, the lab revises, then it reaches Jarne.
+      await openPitch({ from: LAB_AGENT, topic: input.title, plan: input.body ?? input.summary, finisher: "idea_lab", payload: { pitch: input, runId, title: w.concept.title.slice(0, 160) }, dedupeKey: `pitch:idea:${runId}:${w.concept.title.slice(0, 80)}`, now });
+    } else {
+      const idea = await createPitch(input, now);
+      w.ideaId = idea.id;
+    }
     pitched.push(w.concept.title);
     for (const e of ev) await db.ideaEvidence.update({ where: { id: e.id }, data: { usedCount: { increment: 1 } } });
   }

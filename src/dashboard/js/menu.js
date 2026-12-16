@@ -20,6 +20,7 @@ export const LABEL = {
   problems: "Problemen",
   map: "Het brein",
   overview: "Overzicht",
+  overleg: "Overleg",
   businesses: "Alle bedrijven",
   economics: "Kosten vs. opbrengst",
   marketing: "Marketing & SEO",
@@ -50,7 +51,7 @@ const GROUPS = [
     short: "Meer",
     pages: [
       { heading: "Op jou" }, "decisions", "todo", "problems",
-      { heading: "Overzicht" }, "map", "overview", "businesses", "economics", "marketing", "aivis",
+      { heading: "Overzicht" }, "map", "overview", "overleg", "businesses", "economics", "marketing", "aivis",
       { heading: "Plannen" }, "calendar", "docs", "telegram",
       { heading: "Beheer" }, "agents", "chat", "activity", "brain",
       { heading: "Uitleg" }, "handbook", "guide", "plan",

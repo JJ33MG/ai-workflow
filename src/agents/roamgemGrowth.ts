@@ -28,7 +28,7 @@ import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const GROWTH_LOOP: LoopAgent = registerLoopAgent({
   id: GROWTH_AGENT, businessId: GROWTH_BUSINESS, name: "RoamGem-groeistrateeg", about: ABOUT,
-  kpis: GROWTH_KPIS, lenses: GROWTH_LENSES, hardLessons: GROWTH_HARD_LESSONS,
+  kpis: GROWTH_KPIS, lenses: GROWTH_LENSES, hardLessons: GROWTH_HARD_LESSONS, roles: ["marketing", "growth"],
 });
 registerLoopExecutor();
 

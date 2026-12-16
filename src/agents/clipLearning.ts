@@ -28,7 +28,7 @@ import { STATS_KEY } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
 
 export const CLIP_LOOP: LoopAgent = registerLoopAgent({
-  id: CLIP_AGENT, businessId: "clipping", name: "Clipping (clipzss)", about: CLIP_ABOUT, kpis: CLIP_KPIS, lenses: CLIP_LENSES, hardLessons: CLIP_HARD_LESSONS, ownCostsOnly: true,
+  id: CLIP_AGENT, businessId: "clipping", name: "Clipping (clipzss)", about: CLIP_ABOUT, kpis: CLIP_KPIS, lenses: CLIP_LENSES, hardLessons: CLIP_HARD_LESSONS, ownCostsOnly: true, roles: ["video", "clips"],
 });
 registerLoopExecutor();
 
