@@ -44,11 +44,11 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (16 dec nacht) Brain: taken met maxAttempts 1 niet opnieuw starten na een deploy (lib/tasks.ts); tijdslimiet per taak; tweede spoor voor korte taken (send_tick, telegram_tick, reels)
 - [x] (16 dec nacht) Brain: test die elke /api-route zonder inlog aanroept en 401 verwacht; state-controle op Instagram-OAuth; SSRF-rem en bytelimiet bij het ophalen van kantoorsites
 - [x] (16 dec nacht) Brain: oude taken en logs wissen (nachtelijk)
-- [ ] Brain: settings met lees-wijzig-schrijf achter een slot (video.library)
-- [ ] Dashboard: knop om clipzss-Instagram opnieuw te koppelen via /api/instagram/clips/connect (de oude koppellink werkt niet meer sinds de state-controle)
+- [x] (16 dec) Brain: settings met lees-wijzig-schrijf achter een slot (video.library en andere)
+- [x] (16 dec) Dashboard: knop om clipzss-Instagram opnieuw te koppelen via /api/instagram/clips/connect (de oude koppellink werkt niet meer sinds de state-controle)
 - [ ] Dashboard (schermafbeeldingen eerst): pagina "Vandaag" (geld, wat op Jarne wacht max 5, wat misging), menu van 20 naar 6, samenvatting boven en details ingeklapt; to-do's en lessen van gestopte bedrijven verbergen; verouderde to-do's opruimen
 - [ ] Brain: code van gestopte bedrijven naar archiefmap buiten de importgraaf; server.ts opsplitsen in routebestanden
-- [ ] Leerlus: Clipping, Beleggingsradar, CEO/Debug (docs/learning-agents/ROLLOUT.md)
+- [x] (16 dec) Leerlus: Clipping en Beleggingsradar (CEO/Debug nog open) (docs/learning-agents/ROLLOUT.md)
 
 - [x] (15 dec) Marketing- en SEO-strateeg per bedrijf live; crashexplainer.com sitemap, canonical en gestructureerde gegevens live
 - [x] (15 dec) Prototype The Sticks: Tiny Town op het dashboard (Games); wacht op Jarnes oordeel (10 min spelen)
