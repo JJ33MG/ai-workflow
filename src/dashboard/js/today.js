@@ -128,7 +128,7 @@ function wrongBlock(d) {
               h(
                 "div",
                 { class: "today-item-text" },
-                h("span", { class: "today-tag" }, p.needsYou ? "Gestopt na 3 pogingen" : "Probeert opnieuw", ` · ${ago(p.updatedAt)}`),
+                h("span", { class: "today-tag" }, p.needsYou ? "Gestopt" : "Probeert opnieuw", ` · ${ago(p.updatedAt)}`),
                 h("span", { class: "today-item-title" }, p.title),
                 p.detail ? h("code", { class: "today-err" }, p.detail.length > 140 ? `${p.detail.slice(0, 140)}…` : p.detail) : null,
               ),

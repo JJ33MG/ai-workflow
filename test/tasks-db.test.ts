@@ -31,6 +31,16 @@ describe.skipIf(!url)("task queue (database)", async () => {
     expect(await db.task.findUniqueOrThrow({ where: { id: twice.id } })).toMatchObject({ status: "pending", attempts: 0 });
   });
 
+  it("a short scheduled tick cut off by a deploy is dropped quietly: the next tick takes over, nothing to show Jarne", async () => {
+    const tick = await db.task.create({ data: { agentId: "copytrade", type: "hl_poll", status: "running", attempts: 1, maxAttempts: 1 } });
+    try {
+      expect(await requeueInterrupted()).toEqual({ requeued: 0, failed: 0 });
+      expect(await db.task.findUniqueOrThrow({ where: { id: tick.id } })).toMatchObject({ status: "dismissed" });
+    } finally {
+      await db.task.delete({ where: { id: tick.id } });
+    }
+  });
+
   it("a hanging handler fails at its timeout, and its late finish does not overwrite that", async () => {
     let finishLate!: () => void;
     const map = withHandlers({ hang: () => new Promise<void>((r) => { finishLate = r; }) });

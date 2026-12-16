@@ -27,7 +27,27 @@ export async function enqueueOnce(agentId: string, type: string, payload: Record
  * It goes back in the queue without counting the interrupted try, except a task that may be tried only once (it costs
  * money or acts outside each try, review 16 Dec): that one is marked failed, so it never runs a second time by itself.
  */
+/**
+ * Short read-only ticks the scheduler starts again within minutes. One cut off by a deploy is dropped quietly (Jarne,
+ * 16 Dec: they filled "Wat misging" after every deploy); the next tick does the same work. Nothing here spends, posts
+ * or sends.
+ */
+export const SCHEDULED_TICKS = new Set([
+  "copytrade:hl_poll",
+  "copytrade:wallet_poll",
+  "learner:sources_fast",
+  "learner:sources_news",
+  "learner:sources_social",
+  "learner:sources_x",
+  "learner:paper_mark",
+]);
+const tickPairs = () => [...SCHEDULED_TICKS].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
+
 export async function requeueInterrupted(): Promise<{ requeued: number; failed: number }> {
+  await db.task.updateMany({
+    where: { status: "running", OR: tickPairs() },
+    data: { status: "dismissed", error: "onderbroken door een deploy; de volgende ronde neemt het over" },
+  });
   const failed = await db.task.updateMany({
     where: { status: "running", maxAttempts: { lte: 1 } },
     data: { status: "failed", error: "onderbroken door een deploy" },
