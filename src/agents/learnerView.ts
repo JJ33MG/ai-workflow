@@ -11,11 +11,12 @@ import { MIN_WEEK_TRADES } from "../lib/scoreboard.js";
 import { LEARNER_ID, loadActivity } from "./learnerActivity.js";
 import { loadModel } from "./learnerBrain.js";
 import { adviceOverview } from "./learnerInvest.js";
-import { loadPostmortems } from "./learnerPostmortem.js";
+import { loadPortfolioReview, loadPostmortems } from "./learnerPostmortem.js";
+import { LEVER, leverText } from "../lib/levers.js";
 import { loadRetro } from "./learnerRetro.js";
 import { sourcesView } from "./learnerSources.js";
 import { computeScoreboard, loadScoreboard } from "./learnerScoreboard.js";
-import { leversView } from "./learnerLevers.js";
+import { currentLevers, leversView, loadLeverState } from "./learnerLevers.js";
 
 const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review", "sources_fast", "sources_news", "sources_social", "sources_x", "sources_research", "retro", "levers"] as const;
 
@@ -57,6 +58,30 @@ function insightsOf(pms: StoredPostmortem[]) {
   };
 }
 
+/**
+ * "Fouten van de portefeuille" (16 Dec): the latest review of the paper portfolio's own decisions, each finding with
+ * why it was wrong, what prevents it, the lesson it became (and how its test stands) and the paper levers it touches.
+ */
+export async function portfolioReviewView() {
+  const r = await loadPortfolioReview();
+  if (!r) return null;
+  const keys = r.findings.filter((f) => f.lesson && f.lessonStored).map((f) => ({ domain: f.lesson!.domain, key: f.lesson!.key }));
+  const lessons = keys.length ? await db.lesson.findMany({ where: { OR: keys } }) : [];
+  const values = await currentLevers();
+  const last = (await loadLeverState()).last;
+  return {
+    at: r.at, days: r.days, explanation: r.explanation ?? null, tested: r.tested ?? null,
+    findings: r.findings.map((f) => {
+      const l = f.lesson && f.lessonStored ? lessons.find((x) => x.domain === f.lesson!.domain && x.key === f.lesson!.key) : null;
+      return {
+        id: f.id, kind: f.kind, at: f.at, title: f.title, facts: f.facts, why: f.why, prevent: f.prevent, cause: f.cause, system: f.system,
+        lesson: f.lesson ? { label: f.lesson.label, why: f.lesson.why, stored: f.lessonStored, status: l?.status ?? null, verdict: l?.verdict ?? null } : null,
+        levers: f.levers.filter((k) => LEVER[k]).map((k) => ({ label: LEVER[k].label, current: leverText(k, values[k]), verdict: last?.levers.find((x) => x.key === k)?.verdict ?? null })),
+      };
+    }),
+  };
+}
+
 /** Everything the dashboard shows of the learning trader, in one call. */
 export async function learnerReport(now = new Date()) {
   const today = pragueMidnight(dayOf(now));
@@ -83,5 +108,6 @@ export async function learnerReport(now = new Date()) {
     sources: await sourcesView(now),
     retro: await loadRetro(),
     levers: await leversView().catch(() => null),
+    portfolio: await portfolioReviewView().catch(() => null),
   };
 }

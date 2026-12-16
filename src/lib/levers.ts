@@ -7,7 +7,7 @@ import { ENTER_AT } from "./learnerModel.js";
 import { PAPER_RULES, type PaperRuleId, RULE_PARAMS, type RuleParams, MAX_HOLD_H, ruleLabel } from "./paperExits.js";
 import { DEFAULT_LIMITS, PAPER, type PaperLimits } from "./paperPortfolio.js";
 
-export const LEVER_KEYS = ["enterAt", "stakeMax", "maxPerDay", "dayLoss", "maxOpen", "exitFomo", "exitWallet", "exitHl", "tp", "trail", "sl", "maxHold", "sources", "regime", "safety"] as const;
+export const LEVER_KEYS = ["enterAt", "stakeMax", "maxPerDay", "dayLoss", "maxOpen", "bigStake", "exitFomo", "exitWallet", "exitHl", "tp", "trail", "sl", "maxHold", "sources", "regime", "safety"] as const;
 export type LeverKey = (typeof LEVER_KEYS)[number];
 export type LeverValue = number | string;
 export type LeverValues = Record<LeverKey, LeverValue>;
@@ -37,6 +37,9 @@ export const LEVERS: LeverDef[] = [
   { key: "maxPerDay", label: "Nieuwe trades per dag", kind: "entry", def: 0, values: [0, 5, 10, 20], text: (v) => (Number(v) ? `hoogstens ${v}` : "geen limiet") },
   { key: "dayLoss", label: "Dagverlies-stop", kind: "entry", def: PAPER.dayLossEur, values: [5, 10, 20], text: (v) => `stop na ${eur(v)} verlies op een dag` },
   { key: "maxOpen", label: "Posities tegelijk open", kind: "entry", def: PAPER.maxOpen, values: [3, 5, 8, 12], text: (v) => `hoogstens ${v}` },
+  // Jarne, 16 Dec: not less risk, but calculated risk: a strong signal may get a big bet. Off by default (today's
+  // behaviour); the lever search may switch it on when bigger bets on score 85+ win on paper, up to half the portfolio.
+  { key: "bigStake", label: "Inzet bij grote overtuiging (score 85+)", kind: "entry", def: 0, values: [0, 10, 25, 50], text: (v) => (Number(v) ? `${v}% van de waarde` : "gewone inzet (geen extra)") },
   { key: "exitFomo", label: "Verkopen: FOMO-traders", kind: "exit", def: "follow", values: [...PAPER_RULES], text: rule },
   { key: "exitWallet", label: "Verkopen: goede wallets", kind: "exit", def: "follow", values: [...PAPER_RULES], text: rule },
   { key: "exitHl", label: "Verkopen: Hyperliquid", kind: "exit", def: "follow", values: [...PAPER_RULES], text: rule },
@@ -69,7 +72,7 @@ export function withDefaults(stored: Partial<Record<string, unknown>> | null | u
 /** The paper portfolio's limits under these values. */
 export function limitsOf(v: LeverValues): PaperLimits {
   const stake = Number(v.stakeMax);
-  return { ...DEFAULT_LIMITS, maxStake: stake, maxShare: stake / 100, maxOpen: Number(v.maxOpen), dayLossEur: Number(v.dayLoss), maxPerDay: Number(v.maxPerDay) };
+  return { ...DEFAULT_LIMITS, maxStake: stake, maxShare: stake / 100, maxOpen: Number(v.maxOpen), dayLossEur: Number(v.dayLoss), maxPerDay: Number(v.maxPerDay), bigShare: Number(v.bigStake) / 100 };
 }
 
 /** The way of selling for a source: Hyperliquid, good wallets, or else the FOMO rule (FOMO and older on-chain trades). */

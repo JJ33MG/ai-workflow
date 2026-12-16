@@ -5,8 +5,10 @@ import { db } from "../db.js";
 import { type Sample, zFor } from "../lib/copytradePatterns.js";
 import { type Candidate, lessonLabel, patternCandidates, testLesson } from "../lib/lessons.js";
 import { toSamples } from "../lib/journal.js";
+import { type RvTrade, testRiskLesson } from "../lib/portfolioReview.js";
 
-export type Domain = "trade" | "crypto" | "stock" | "swing";
+/** "portfolio": the paper portfolio's risk lessons from its own review (16 Dec), tested on paper trades, not on features. */
+export type Domain = "trade" | "crypto" | "stock" | "swing" | "portfolio";
 
 /** The closed journal entries of a domain as samples (oldest first). */
 export async function domainSamples(domain: Domain): Promise<Sample[]> {
@@ -15,7 +17,7 @@ export async function domainSamples(domain: Domain): Promise<Sample[]> {
 }
 
 /** New candidates in; a key already known keeps its own test start (its unseen period never shrinks). */
-export async function proposeLessons(domain: Domain, cands: Candidate[], origin: "patroon" | "post-mortem" | "retro" | "grok"): Promise<number> {
+export async function proposeLessons(domain: Domain, cands: (Candidate & { label?: string })[], origin: "patroon" | "post-mortem" | "retro" | "grok"): Promise<number> {
   let added = 0;
   for (const c of cands) {
     const found = await db.lesson.findUnique({ where: { domain_key: { domain, key: c.key } } });
@@ -23,7 +25,7 @@ export async function proposeLessons(domain: Domain, cands: Candidate[], origin:
       if (c.why && !found.why) await db.lesson.update({ where: { id: found.id }, data: { why: c.why.slice(0, 400) } });
       continue;
     }
-    await db.lesson.create({ data: { domain, key: c.key, label: lessonLabel(c.key), origin, direction: c.direction, why: c.why?.slice(0, 400) ?? null, testFrom: c.testFrom } });
+    await db.lesson.create({ data: { domain, key: c.key, label: c.label ?? lessonLabel(c.key), origin, direction: c.direction, why: c.why?.slice(0, 400) ?? null, testFrom: c.testFrom } });
     added++;
   }
   return added;
@@ -68,3 +70,29 @@ export async function learnLessons(domain: Domain, deps: { samples?: Sample[]; n
 
 /** The lessons that hold now, for the model and the dashboard. */
 export const keptLessons = (domain?: Domain) => db.lesson.findMany({ where: { status: "kept", ...(domain ? { domain } : {}) }, orderBy: [{ domain: "asc" }, { n: "desc" }] });
+
+/**
+ * The portfolio's risk lessons (16 Dec) tested again on the paper trades opened since each was learned: kept while it
+ * holds, dropped when it stops holding, like the other lessons. Paper only.
+ */
+export async function testRiskLessons(trades: RvTrade[], now = new Date()) {
+  const all = await db.lesson.findMany({ where: { domain: "portfolio" } });
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  for (const l of all) {
+    const t = testRiskLesson(l.key, trades, l.testFrom);
+    const status = !t.enough ? l.status : t.holds ? "kept" : l.status === "candidate" || l.status === "kept" ? "dropped" : l.status;
+    if (status === "kept" && l.status !== "kept") kept.push(l.key);
+    if (status === "dropped" && l.status === "kept") dropped.push(l.key);
+    await db.lesson.update({
+      where: { id: l.id },
+      data: {
+        status, n: t.n, winRate: t.winRate, mean: t.mean, baseMean: t.baseMean, verdict: t.verdict, periodTo: trades.length ? trades.reduce((a, x) => (x.openedAt > a ? x.openedAt : a), trades[0].openedAt) : null,
+        runs: l.runs + 1, heldRuns: l.heldRuns + (t.holds ? 1 : 0), testedAt: now,
+        ...(status === "kept" && l.status !== "kept" ? { keptAt: now } : {}),
+        ...(status === "dropped" && l.status !== "dropped" ? { droppedAt: now } : {}),
+      },
+    });
+  }
+  return { tested: all.length, kept, dropped };
+}

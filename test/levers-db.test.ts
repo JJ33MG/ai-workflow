@@ -141,7 +141,7 @@ describe.skipIf(!url)("self-improvement loop (levers)", async () => {
     await runLevers({ now: NOW, trades: journal(steady), send: async () => undefined });
     const { learnerReport } = await import("../src/agents/learnerView.js");
     const report = JSON.parse(JSON.stringify(await learnerReport(new Date())));
-    expect(report.levers.levers).toHaveLength(15);
+    expect(report.levers.levers).toHaveLength(16);
     expect(report.activity.next).toHaveProperty("levers");
     const { SCHEDULE } = await import("../src/scheduler.js");
     expect(SCHEDULE.find((x) => x.agentId === "learner" && x.type === "levers")!.cron).toBe("51 3 * * *");

@@ -6,7 +6,7 @@ import { ago, api, empty, fill, h, stamp, table, until } from "./core.js";
 const pc = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toLocaleString("nl-BE", { maximumFractionDigits: 1 })}%`);
 const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
-const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen", swing: "swing" };
+const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen", swing: "swing", portfolio: "portefeuille" };
 const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken",
   sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (Grok: X + web)", sources_research: "Grok-onderzoeksvraag", retro: "Retro-studie gemiste winnaars", levers: "Zelfverbetering (hefbomen)" };
 const TONE = { positief: "inv-ok", negatief: "inv-risk", neutraal: "" };
@@ -279,6 +279,38 @@ function leversBlock(v) {
       : h("p", { class: "muted" }, "Nog geen wijzigingen."));
 }
 
+const CAUSE_TONE = { "systeemfout (opgelost)": "muted", systeemfout: "inv-risk", "berekend risico": "inv-ok", "eigen oordeel": "inv-risk" };
+const LESSON_STATUS = { candidate: "in de test", kept: "houdt stand", dropped: "vervallen" };
+
+/**
+ * "Fouten van de portefeuille" (Jarne, 16 Dec): the paper portfolio's own mistakes of the last days, each with its
+ * numbers, why it was wrong, what prevents it, the lesson it became and the levers the self-improvement tests for it.
+ * A system fault is labelled as such: it teaches the guard, not a market lesson. Not less risk: calculated risk.
+ */
+function portfolioBlock(p) {
+  const title = "Fouten van de portefeuille";
+  if (!p) return h("details", {}, h("summary", {}, title), empty("Nog niet nagekeken: dat gebeurt bij elke post-mortem (03:31 en 15:31)."));
+  const card = (f) => h("details", { open: f === p.findings[0] },
+    h("summary", {}, h("span", { class: CAUSE_TONE[f.cause] ?? "" }, `[${f.cause}] `), f.title),
+    h("ul", {}, f.facts.map((x) => h("li", {}, x))),
+    h("p", {}, h("strong", {}, "Waarom fout: "), f.why),
+    h("p", {}, h("strong", {}, "Wat het voorkomt: "), f.prevent),
+    f.lesson
+      ? h("p", {}, h("strong", {}, "Les: "), f.lesson.label, f.lesson.stored
+          ? ` (${LESSON_STATUS[f.lesson.status] ?? "in de test"}${f.lesson.verdict ? `: ${f.lesson.verdict}` : ""})`
+          : " (niet bewaard: geen bekend kenmerk)")
+      : h("p", { class: "muted" }, "Geen nieuwe les: de bestaande regels en hefbomen dekken dit."),
+    f.levers.length
+      ? h("p", { class: "muted" }, `Hefbomen (op papier getest): ${f.levers.map((l) => `${l.label}: nu ${l.current}${l.verdict ? ` (laatste test: ${l.verdict})` : ""}`).join(" · ")}`)
+      : null);
+  return h("details", {},
+    h("summary", {}, `${title} (${p.findings.length}, laatste ${p.days} dagen)`),
+    h("p", { class: "muted" }, `Nagekeken ${ago(p.at)}. Een grote, bewuste inzet op sterk bewijs is geen fout (berekend risico); fout is een toevallige of te grote inzet op zwak bewijs, of te klein inzetten op een sterk signaal dat gelijk kreeg. ` +
+      "Een systeemfout leert de bewaking, geen marktles. Alleen papier."),
+    p.explanation ? h("p", {}, h("strong", {}, "Uitleg van de post-mortem: "), p.explanation) : null,
+    p.findings.length ? h("div", {}, p.findings.map(card)) : empty("Geen fouten gevonden in deze periode.", true));
+}
+
 /** The whole section, loading on its own; `invest` adds the review of the daily investment calls. */
 export function learnerSection({ invest = false } = {}) {
   const title = "Lerende trader (papier): eigen oordeel, lessen en scorebord";
@@ -296,6 +328,7 @@ export function learnerSection({ invest = false } = {}) {
       postmortemBlock(r.postmortems),
       worstBlock(r.insights?.worst),
       missedBlock(r.insights?.missed),
+      portfolioBlock(r.portfolio),
       retroBlock(r.retro),
       leversBlock(r.levers),
       sourcesBlock(r.sources),

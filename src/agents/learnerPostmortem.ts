@@ -6,12 +6,16 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { fetchHlCandles } from "../integrations/hyperliquid.js";
 import { askJson } from "../lib/claude.js";
-import { condKey, knownValues, validConditions } from "../lib/lessons.js";
+import { condKey, knownValues, parseKey, validConditions } from "../lib/lessons.js";
+import { limitsOf } from "../lib/levers.js";
+import { type Finding, type RvTrade, findingsSummary, reviewPortfolio } from "../lib/portfolioReview.js";
 import { LIGHT, NIGHT, POSTMORTEM_SYSTEM, type PmAnswer, type PmEntry, type PmGroup, type StoredPostmortem, factSheet, featureMenu, labelOf, lessonGroup, missedSummary, pickForPostmortem, pricePath, worstSummary } from "../lib/postmortem.js";
 import type { Candle } from "../lib/marketContext.js";
 import { agentLogger } from "../lib/logger.js";
 import { LEARNER_ID, busy, done } from "./learnerActivity.js";
-import { domainSamples, proposeLessons } from "./learnerLessons.js";
+import { domainSamples, proposeLessons, testRiskLessons } from "./learnerLessons.js";
+import { currentLevers } from "./learnerLevers.js";
+import { paperValue } from "./paperPortfolio.js";
 import { loadRetro } from "./learnerRetro.js";
 import { type Insights, learnerInsights } from "./learnerSim.js";
 import { timeMachineEvidence } from "./timeMachineEvidence.js";
@@ -24,6 +28,7 @@ const Answer = z.object({
   lessons: z.array(z.object({ conditions: z.array(z.object({ dim: z.string(), value: z.string() })), direction: z.enum(["win", "lose"]), why: z.string(), group: z.string().optional() })),
   worst: z.string().optional(),
   missed: z.string().optional(),
+  portfolio: z.string().optional(),
 });
 
 /** At most this many trades of the worst moment and of the missed winners go into the prompt (kept small). */
@@ -31,6 +36,60 @@ const WORST_IN_PROMPT = 4;
 const MISSED_IN_PROMPT = 3;
 const MAX_LESSONS = 5;
 const eur = (x: number) => `€${x.toFixed(2).replace(".", ",")}`;
+
+const REVIEW_KEY = "learner.portfolioReview";
+/** The portfolio review as stored: every finding with the lesson it became (null when none, or not on known features). */
+export interface StoredReview {
+  at: string;
+  days: number;
+  findings: (Finding & { lessonStored: boolean })[];
+  /** The post-mortem's own explanation of the portfolio's mistakes, when it ran */
+  explanation?: string;
+  tested?: { tested: number; kept: string[]; dropped: string[] };
+}
+export const loadPortfolioReview = async () => (await getSetting<StoredReview>(REVIEW_KEY)) ?? null;
+
+/**
+ * The paper portfolio's own decisions of the last days reviewed (Jarne, 16 Dec): concentration, limit breaches, the
+ * day-loss stop and its causes, clusters, chased run-ups and too-small bets on strong signals. Each finding's lesson goes
+ * into the lesson store (origin "post-mortem") and is tested like the others; a system fault only teaches the guard,
+ * never a market lesson. Then the portfolio's risk lessons are tested on the paper trades since. No Claude call, no money.
+ */
+export async function runPortfolioReview(opts: { now?: Date; days?: number; taskId?: string } = {}): Promise<StoredReview> {
+  const now = opts.now ?? new Date();
+  const days = opts.days ?? 7;
+  const v = await paperValue();
+  const equity = await db.paperEquity.findMany({ where: { at: { gte: new Date(now.getTime() - (days + 2) * 86_400_000), lte: now } }, select: { at: true, equityEur: true } });
+  const trades: RvTrade[] = v.rows.filter((r) => r.openedAt.getTime() <= now.getTime()).map((r) => ({
+    id: r.id, journalId: r.journalId, label: r.label, symbol: r.symbol, side: r.side, source: r.source, stakeEur: r.stakeEur, entryPx: r.entryPx, cost: r.cost,
+    soldShare: r.soldShare, realizedEur: r.realizedEur, lastPx: r.lastPx, closedAt: r.closedAt, pnlEur: r.pnlEur, openedAt: r.openedAt, score: r.score, features: r.features,
+  }));
+  const findings = reviewPortfolio({ trades, equity, limits: limitsOf(await currentLevers()), startEur: v.start?.startEur ?? 100, now, equityNow: v.equityEur, days });
+  const known = findings.some((f) => f.lesson?.domain === "trade") ? knownValues(await domainSamples("trade")) : new Map<string, Set<string>>();
+  const stored: StoredReview["findings"] = [];
+  for (const f of findings) {
+    let ok = false;
+    if (f.lesson?.domain === "portfolio") {
+      await proposeLessons("portfolio", [{ key: f.lesson.key, label: f.lesson.label, direction: f.lesson.direction, testFrom: now, why: f.lesson.why }], "post-mortem");
+      ok = true;
+    } else if (f.lesson?.domain === "trade" && !f.system) {
+      // A market lesson only from the trader's own judgment, and only on features the journal knows.
+      const conds = validConditions(parseKey(f.lesson.key), known);
+      if (conds) { await proposeLessons("trade", [{ key: condKey(conds), direction: f.lesson.direction, testFrom: now, why: f.lesson.why }], "post-mortem"); ok = true; }
+    }
+    stored.push({ ...f, lessonStored: ok });
+  }
+  const tested = await testRiskLessons(trades, now);
+  const prev = await loadPortfolioReview();
+  const before = new Set(prev?.findings.map((f) => f.id) ?? []);
+  const log = agentLogger(LEARNER_ID);
+  for (const f of stored.filter((x) => !before.has(x.id))) {
+    await log.info(`Fout van de papieren portefeuille [${f.cause}]: ${f.title}. Waarom fout: ${f.why} Wat het voorkomt: ${f.prevent}${f.lesson && f.lessonStored ? ` Les in de test: ${f.lesson.label}.` : ""}`, { finding: f.id, numbers: f.numbers }, opts.taskId);
+  }
+  const review: StoredReview = { at: now.toISOString(), days, findings: stored, tested };
+  await setSetting(REVIEW_KEY, review);
+  return review;
+}
 
 export const loadPostmortems = async () => (await getSetting<StoredPostmortem[]>(KEY)) ?? [];
 
@@ -44,6 +103,13 @@ export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (
   const kind: StoredPostmortem["kind"] = opts.light ? "middag" : "nacht";
   const hours = opts.light ? 12 : 24;
   await busy(`post-mortem (${kind}): de winnaars en verliezers van de laatste ${hours} uur bekijken`, now);
+  // The portfolio's own decisions first (16 Dec): runs even when too few journal trades closed. Never stops the rest.
+  let review: StoredReview | null = null;
+  try {
+    review = await runPortfolioReview({ now, taskId: opts.taskId });
+  } catch (err) {
+    await agentLogger(LEARNER_ID).warn(`Post-mortem (${kind}): portefeuille niet nagekeken: ${(err as Error).message.slice(0, 200)}`, undefined, opts.taskId);
+  }
   const recent = await db.journalEntry.findMany({ where: { domain: "trade", closedAt: { gte: new Date(now.getTime() - hours * 3600_000), lte: now }, ret: { not: null } } });
   const pick = pickForPostmortem(recent, opts.light ? LIGHT : NIGHT, opts.rand);
   const chosen: { e: (typeof recent)[number]; group: PmGroup }[] = [...pick.winners.map((e) => ({ e, group: "winnaar" as const })), ...pick.losers.map((e) => ({ e, group: "verliezer" as const })), ...pick.random.map((e) => ({ e, group: "steekproef" as const }))];
@@ -89,6 +155,7 @@ export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (
     insights?.worst7 && insights.worst30 && insights.worst7.from !== insights.worst30.from ? `Laatste 7 dagen: −${eur(insights.worst7.drop)} over ${insights.worst7.n} trades.` : null,
     missed?.winners ? missedSummary(missed) : null,
     // The retro study's outside information (news, CoinGecko, DexScreener): what was known then, cross-referenced.
+    review?.findings.length ? `Fouten van de papieren portefeuille (eigen beslissingen, laatste ${review.days} dagen; [systeemfout] = fout in het systeem, geen marktles):\n${findingsSummary(review.findings)}` : null,
     retro?.enough ? `Retro-studie met buiteninformatie (${retro.days} dagen, alleen wat bij instap bekend was telt): ${retro.conclusion.slice(0, 500)}` : null,
     // 16 Dec: did high simulated take-profit odds (the time machine) really do better? Evidence for a hypothesis only.
     timeMachine,
@@ -121,6 +188,7 @@ export async function runPostmortem(opts: { light?: boolean; now?: Date; ask?: (
     ...(missed ? { missed: { ...missed, top: missed.top.map((t) => ({ ...t, why: why.get(t.id)?.why.slice(0, 300) ?? "" })), why: answer?.missed?.slice(0, 400) ?? "" } } : {}),
   };
   await setSetting(KEY, [stored, ...(await loadPostmortems())].slice(0, KEEP));
+  if (review?.findings.length && answer?.portfolio) await setSetting(REVIEW_KEY, { ...review, explanation: answer.portfolio.slice(0, 600) } satisfies StoredReview);
   const log = agentLogger(LEARNER_ID);
   const fromGroup = (g: string) => lessons.filter((l) => l.group === g && l.accepted).length;
   if (worst) {
