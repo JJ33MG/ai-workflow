@@ -22,7 +22,7 @@ import { type PaperStudy, findingSignals, sameStudy } from "../lib/paperStudy.js
 import type { TaskContext } from "./types.js";
 
 export const CRASH_LOOP: LoopAgent = registerLoopAgent({
-  id: AGENT_ID, businessId: BUSINESS_ID, name: "Crash Explainer", about: CRASH_ABOUT, kpis: CRASH_KPIS, lenses: CRASH_LENSES, hardLessons: CRASH_HARD_LESSONS, ownCostsOnly: true,
+  id: AGENT_ID, businessId: BUSINESS_ID, name: "Crash Explainer", about: CRASH_ABOUT, kpis: CRASH_KPIS, lenses: CRASH_LENSES, hardLessons: CRASH_HARD_LESSONS, ownCostsOnly: true, roles: ["outreach", "sales"],
 });
 registerLoopExecutor();
 

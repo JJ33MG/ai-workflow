@@ -18,6 +18,7 @@ import { registerApprovalExecutor, requestApproval } from "./approvals.js";
 import { askJson, askResearch, isClaudeConfigured } from "./claude.js";
 import { type LessonLike, type Signal, applySignals, buildGuidance, guardRetroLesson, normalizeUrl, similarity } from "./ideaLab.js";
 import { startOfDay } from "./money.js";
+import { colleagueFeed, colleagueNotes, registerCouncilMember, shareEvidence, shareLessonChange, shareProposal } from "./overleg.js";
 
 // ---------- the agent's definition ----------
 
@@ -40,6 +41,11 @@ export interface LoopAgent {
    * cap counts only the loop's own calls (purpose "<id>_…"), so drafting never blocks learning and learning never hides it.
    */
   ownCostsOnly?: boolean;
+  /**
+   * Role tags for the Overleg (lib/overleg.ts): agents of the same business or with a shared tag (e.g. "marketing",
+   * "youtube", "markets") receive each other's lessons, evidence and proposals as colleague notes.
+   */
+  roles?: string[];
 }
 
 /** Every learning agent gets these: learning proposes, Jarne approves. */
@@ -53,7 +59,11 @@ export const LOOP_HARD_LESSONS: SeedLesson[] = [
 ];
 
 const registry = new Map<string, LoopAgent>();
-export function registerLoopAgent(a: LoopAgent): LoopAgent { registry.set(a.id, a); return a; }
+export function registerLoopAgent(a: LoopAgent): LoopAgent {
+  registry.set(a.id, a);
+  registerCouncilMember({ id: a.id, name: a.name, businessId: a.businessId, roles: a.roles ?? [], about: a.about });
+  return a;
+}
 export const loopAgent = (id: string) => registry.get(id) ?? null;
 export const loopAgents = () => [...registry.values()];
 
@@ -169,6 +179,11 @@ export async function learnSignals(agentId: string, signals: Signal[], origin: s
     const data = { rule: l.rule, kind: l.kind, polarity: l.polarity, pattern: l.pattern, status: l.status, support: l.support, against: l.against, why: l.why, keptAt: l.keptAt ?? null, droppedAt: l.droppedAt ?? null };
     await db.learnLesson.upsert({ where: { agentId_key: { agentId, key: l.key } }, create: { agentId, key: l.key, origin: l.origin, ...data }, update: data });
   }
+  // Overleg: a lesson kept or dropped is news for the colleagues (never theirs until it holds in their own data).
+  for (const c of r.changes) {
+    const l = r.lessons.find((x) => x.key === c.key);
+    if (l) await shareLessonChange(agentId, { key: c.key, to: c.to, rule: l.rule, why: l.why }, now);
+  }
   return r.changes;
 }
 
@@ -213,15 +228,17 @@ export interface EvidenceItem { url: string; claim: string; numbers?: string | n
  */
 export async function addEvidence(agentId: string, items: EvidenceItem[], found: Set<string>, source: string): Promise<number> {
   const known = new Set((await db.learnEvidence.findMany({ where: { agentId }, select: { url: true } })).map((e) => e.url));
-  let n = 0;
+  const stored: { url: string; claim: string; numbers: string | null }[] = [];
   for (const it of items) {
     const url = normalizeUrl(it.url ?? "");
     if (!url || !found.has(url) || known.has(url) || !it.claim?.trim()) continue;
     known.add(url);
-    await db.learnEvidence.create({ data: { agentId, url, claim: it.claim.trim().slice(0, 500), numbers: it.numbers?.trim().slice(0, 200) || null, dated: it.dated?.trim().slice(0, 40) || null, topic: it.topic?.trim().slice(0, 60) || null, source } });
-    n++;
+    const row = await db.learnEvidence.create({ data: { agentId, url, claim: it.claim.trim().slice(0, 500), numbers: it.numbers?.trim().slice(0, 200) || null, dated: it.dated?.trim().slice(0, 40) || null, topic: it.topic?.trim().slice(0, 60) || null, source } });
+    stored.push(row);
   }
-  return n;
+  // Overleg: findings with numbers and a real source are shared with the colleagues (at most 3, one share).
+  if (stored.length) await shareEvidence(agentId, stored);
+  return stored.length;
 }
 
 /** The model and the network, swappable in tests (never the real API there). */
@@ -326,6 +343,7 @@ export async function proposeExperiment(agent: Pick<LoopAgent, "id" | "name" | "
   const a = await requestApproval({ agentId: agent.id, kind: LOOP_APPROVAL_KIND, title: `${agent.name}: ${e.title}`.slice(0, 120), details,
     ...(budget ? { amountCents: budget, currency: "EUR" } : {}), payload: { experimentId: exp.id } });
   await db.learnExperiment.update({ where: { id: exp.id }, data: { approvalId: a.id } });
+  await shareProposal(agent.id, { ref: exp.id, title: e.title, why: e.hypothesis, urls: e.evidenceUrls ?? [] }, now);
   return { ...exp, approvalId: a.id };
 }
 
@@ -445,10 +463,11 @@ export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?:
     const bankUrls = new Set(bank.map((b) => b.url));
     const past = (await db.learnExperiment.findMany({ where: { agentId: agent.id }, select: { title: true } })).map((x) => x.title);
     const board = await scoreboardOf(agent, now);
+    const colleagues = await colleagueNotes(agent.id, now);
     const gen = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_propose`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 4000,
       system: `You design small, measurable experiments for: ${agent.about}\nOrganic first (€0). A paid test only with an exact daily budget in euro cents; it is a proposal, never started by an agent.\n\n${guide.generator}`,
       prompt: `${o.context}\n\nScoreboard (last 7 days vs the 7 before):\n${board.map((k) => `- ${k.key} (${k.label}): ${k.last7 ?? "?"} vs ${k.prev7 ?? "?"}`).join("\n")}\n\n` +
-        `Evidence bank:\n${bank.map((b) => `- ${b.claim}${b.numbers ? ` [${b.numbers}]` : ""} ${b.url}`).join("\n") || "- empty"}\n\nPast tests (never repeat):\n${past.map((t) => `- ${t}`).join("\n") || "- none"}\n\n` +
+        `Evidence bank:\n${bank.map((b) => `- ${b.claim}${b.numbers ? ` [${b.numbers}]` : ""} ${b.url}`).join("\n") || "- empty"}\n\n${colleagues ? `${colleagues}\n\n` : ""}Past tests (never repeat):\n${past.map((t) => `- ${t}`).join("\n") || "- none"}\n\n` +
         `Propose 4 experiments. metric must be one of: ${agent.kpis.map((k) => k.key).join(", ")}. evidenceUrls only from the evidence bank. lessonKey "taste-<short-slug>" and lessonRule (Dutch) = what we learn if it works. minLiftPct 10-50, durationDays 7-21; dailyBudgetCents 0 unless paid.` });
     const cands = gen.experiments.slice(0, 6).map((x, i) => ({ i, e: { ...x, evidenceUrls: x.evidenceUrls.map((u) => normalizeUrl(u)).filter((u): u is string => !!u && bankUrls.has(u)), lessonKey: x.lessonKey.startsWith("taste-") ? x.lessonKey.slice(0, 60) : `taste-${x.lessonKey}`.slice(0, 60) } as ExperimentIn, gates: [] as string[], score: 0, attack: "" }));
     for (const c of cands) c.gates = experimentGates(c.e, { kpis: agent.kpis, pastTitles: [...past, ...cands.filter((x) => x.i < c.i).map((x) => x.e.title)], lessons });
@@ -498,10 +517,12 @@ export async function runLoopRetro(agent: LoopAgent, o: { now?: Date; deps?: Loo
   let summary: string | null = null;
   try {
     await assertLoopCap(agent.id, "de retro", now, deps);
+    const colleagues = await colleagueNotes(agent.id, now);
     const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_retro`, model: config.models.cheap, effort: "low", schema: RetroSchema, maxTokens: 2500,
       system: `You run the weekly retro of a learning agent for: ${agent.about}\nLearn only from the real numbers. You may only add taste lessons (key starts with "taste-"); never touch or loosen a hard rule.`,
       prompt: `${o.context ? `${o.context.slice(0, 4000)}\n\n` : ""}Tests (4 weeks):\n${tests.map((t) => `- [${t.status}] ${t.title}: ${t.metric} baseline ${t.baseline ?? "?"} -> ${t.result ?? "?"}${t.verdict ? ` (${t.verdict})` : ""}`).join("\n") || "- none"}\n\n` +
-        `Scoreboard:\n${board.map((k) => `- ${k.label}: ${k.last7 ?? "?"} vs ${k.prev7 ?? "?"} (${k.changePct ?? "?"}%)`).join("\n")}\n\nLessons now:\n${lessons.map((l) => `- [${l.kind}/${l.status}] ${l.key}: ${l.rule}`).join("\n")}\n\n` +
+        `Scoreboard:\n${board.map((k) => `- ${k.label}: ${k.last7 ?? "?"} vs ${k.prev7 ?? "?"} (${k.changePct ?? "?"}%)`).join("\n")}\n\n` +
+        `${colleagues ? `${colleagues}\nA colleague's note is never a lesson by itself: only what our own tests or numbers show.\n\n` : ""}Lessons now:\n${lessons.map((l) => `- [${l.kind}/${l.status}] ${l.key}: ${l.rule}`).join("\n")}\n\n` +
         "Up to 2 new taste lessons (Dutch rule, only what the data shows), coach notes for the generator and the critic (max 60 words each, English), summary in one Dutch sentence." });
     const sig: Signal[] = [];
     for (const l of r.lessons.slice(0, 2)) {
@@ -525,7 +546,7 @@ export async function runLoopRetro(agent: LoopAgent, o: { now?: Date; deps?: Loo
 
 export async function loopView(agent: LoopAgent, now = new Date()) {
   await seedLoopLessons(agent);
-  const [settings, spent, board, exps, lessons, evidence, evidenceCount, guidance, guidanceHistory, study] = await Promise.all([
+  const [settings, spent, board, exps, lessons, evidence, evidenceCount, guidance, guidanceHistory, study, colleagues] = await Promise.all([
     loadLoopSettings(agent.id), spentToday(agent.id, now), scoreboardOf(agent, now),
     db.learnExperiment.findMany({ where: { agentId: agent.id }, orderBy: { proposedAt: "desc" }, take: 30 }),
     db.learnLesson.findMany({ where: { agentId: agent.id }, orderBy: [{ kind: "asc" }, { support: "desc" }] }),
@@ -534,6 +555,8 @@ export async function loopView(agent: LoopAgent, now = new Date()) {
     currentDoc<{ generator?: string; critic?: string }>(agent.id, "guidance"), docHistory(agent.id, "guidance"),
     // A paper study on the agent's own numbers (lib/paperStudy.ts), when it keeps one.
     currentDoc(agent.id, "study"),
+    // Overleg: what colleagues shared with it and what the CEO agent decided for it.
+    colleagueFeed(agent.id, now),
   ]);
   return {
     agent: { id: agent.id, name: agent.name, businessId: agent.businessId },
@@ -549,5 +572,6 @@ export async function loopView(agent: LoopAgent, now = new Date()) {
     evidence: { count: evidenceCount, latest: evidence },
     guidance: guidance ? { version: guidance.version, at: guidance.at, reason: guidance.reason, notes: guidance.body, history: guidanceHistory } : null,
     study: study ? { version: study.version, at: study.at, body: study.body } : null,
+    colleagues,
   };
 }

@@ -33,7 +33,7 @@ import type { TaskContext } from "./types.js";
 
 export const INVEST_LOOP: LoopAgent = registerLoopAgent({
   id: INVEST_AGENT, businessId: "beleggen", name: "Beleggingsradar (crypto, op papier)", about: INVEST_ABOUT, kpis: INVEST_KPIS, lenses: INVEST_LENSES,
-  hardLessons: INVEST_HARD_LESSONS, ownCostsOnly: true,
+  hardLessons: INVEST_HARD_LESSONS, ownCostsOnly: true, roles: ["markets"],
 });
 registerLoopExecutor();
 

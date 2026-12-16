@@ -6,6 +6,18 @@ import { type Sample, zFor } from "../lib/copytradePatterns.js";
 import { type Candidate, lessonLabel, patternCandidates, testLesson } from "../lib/lessons.js";
 import { toSamples } from "../lib/journal.js";
 import { type RvTrade, testRiskLesson } from "../lib/portfolioReview.js";
+import { registerCouncilMember, shareLessonChange } from "../lib/overleg.js";
+import { LEARNER_ID } from "./learnerActivity.js";
+
+// Overleg (16 Dec): the trader is a colleague of the crypto radar (role "markets"); its lessons live in its own table.
+registerCouncilMember({
+  id: LEARNER_ID, name: "Lerende trader (papier)", businessId: "copy-trade", roles: ["markets", "trading"],
+  about: "a paper-only trader that studies other traders and market signals and keeps lessons only when they hold on unseen trades (€100 paper portfolio, never real money)",
+  brief: async () => {
+    const kept = await db.lesson.findMany({ where: { status: "kept" }, orderBy: { n: "desc" }, take: 8 });
+    return `Own kept lessons (tested on unseen paper trades):\n${kept.map((l) => `- [${l.domain}] ${l.label}: ${l.direction}, n ${l.n ?? "?"}, win ${l.winRate ?? "?"}`).join("\n") || "- none yet"}`;
+  },
+});
 
 /** "portfolio": the paper portfolio's risk lessons from its own review (16 Dec), tested on paper trades, not on features. */
 export type Domain = "trade" | "crypto" | "stock" | "swing" | "portfolio";
@@ -57,6 +69,9 @@ export async function testLessons(domain: Domain, samples: Sample[], now = new D
   }
   // Candidates that failed and were never kept are forgotten after 30 days (the pattern search may find them again).
   await db.lesson.deleteMany({ where: { domain, status: "dropped", keptAt: null, createdAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } } });
+  // Overleg: what now holds (or stopped holding) is news for the colleagues.
+  for (const key of kept) await shareLessonChange(LEARNER_ID, { key: `${domain}:${key}`, to: "kept", rule: `${domain}: ${lessonLabel(key)}` }, now);
+  for (const key of dropped) await shareLessonChange(LEARNER_ID, { key: `${domain}:${key}`, to: "dropped", rule: `${domain}: ${lessonLabel(key)}` }, now);
   return { tested: all.length, kept, dropped, holding: await db.lesson.count({ where: { domain, status: "kept" } }) };
 }
 

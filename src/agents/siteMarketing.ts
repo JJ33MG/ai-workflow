@@ -29,6 +29,7 @@ import {
   realLoopDeps, recordMetrics, registerLoopAgent, registerLoopExecutor, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons, spentToday, verdictOf,
 } from "../lib/learningLoop.js";
 import { toDigest } from "../lib/notify.js";
+import { colleagueNotes, shareProposal } from "../lib/overleg.js";
 import { type ListingAudit, type PageAudit, type SiteSummary, ISSUE_NL, auditFingerprint, auditMetrics, siteSummary } from "../lib/siteAudit.js";
 import { auditListings, crawlSite, fetchListings } from "../lib/siteFetch.js";
 import {
@@ -40,7 +41,7 @@ import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const SITES: SiteBusiness[] = siteBusinesses();
 export const MKT_LOOPS: Record<string, LoopAgent> = Object.fromEntries(SITES.map((s) => [s.agentId, registerLoopAgent({
-  id: s.agentId, businessId: s.businessId, name: `Marketing & SEO ${s.name}`, about: aboutFor(s), kpis: kpisFor(s), lenses: lensesFor(s), hardLessons: hardLessonsFor(s),
+  id: s.agentId, businessId: s.businessId, name: `Marketing & SEO ${s.name}`, about: aboutFor(s), kpis: kpisFor(s), lenses: lensesFor(s), hardLessons: hardLessonsFor(s), roles: ["marketing", "seo"],
 })]));
 registerLoopExecutor();
 
@@ -270,7 +271,8 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
     const guide = await loopGuidance(s.agentId);
     const bank = await db.learnEvidence.findMany({ where: { agentId: s.agentId }, orderBy: { createdAt: "desc" }, take: 30 });
     const bankUrls = new Set(bank.map((b) => b.url));
-    const ctx = await context(s, now);
+    const colleagues = await colleagueNotes(s.agentId, now);
+    const ctx = `${await context(s, now)}${colleagues ? `\n\n${colleagues}` : ""}`;
     const listing = s.site.kind === "store-listing";
     const kinds = listing ? "listing-title, listing-description, readme, new-page (a use-case page or tutorial elsewhere that links to the listing)" :
       "title, meta-description, h1, internal-link, structured-data, new-page, content, technical";
@@ -309,6 +311,8 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
       for (const p of forJarne) p.approvalId = a.id;
     }
     await saveProposals(s.agentId, [...all, ...made]);
+    // Overleg: the colleagues (same business, other marketing strategists) hear what this strategist proposes.
+    for (const p of made) await shareProposal(s.agentId, { ref: p.id, title: `${KIND_NL[p.kind] ?? p.kind}${p.page ? ` op ${p.page}` : ""}: ${p.proposed.slice(0, 100)}`, why: p.why?.slice(0, 200), urls: p.evidenceUrls }, now);
     const auto = made.filter((p) => p.autonomy === "after-check");
     if (auto.length) await toDigest(s.businessId === "roadgem" ? "roamgem" : "focus", `${loop.name}: ${auto.length} kleine verbetering(en) mogen zonder jou na controle: ${auto.map((p) => `${KIND_NL[p.kind] ?? p.kind} ${p.page ?? ""}`.trim()).join("; ")}`, { kind: "mkt_auto", now });
     await o.log?.info(`${loop.name}: ${cands.length} ideeën, ${chosen.length} door poorten en criticus (${forJarne.length} naar jou, ${auto.length} na controle zonder jou)`, { gates: cands.map((x) => ({ kind: x.c.kind, page: x.c.page, gates: x.gates })) }, o.taskId);

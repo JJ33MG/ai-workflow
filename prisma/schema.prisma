@@ -1125,3 +1125,61 @@ model SwingEquity {
   btcUsd    Float?
   createdAt DateTime @default(now())
 }
+
+/// Overleg (Jarne, 16 Dec: "alsof dat ze echt een bedrijf hebben"): agents share and discuss like a company (lib/overleg.ts).
+/// One thread is one topic: a share (a lesson kept or dropped, strong evidence, a proposal), or a debate the nightly
+/// overleg picked, with the CEO agent's decision. It never posts, spends or changes a setting by itself.
+model CouncilThread {
+  id            String           @id @default(cuid())
+  topic         String
+  kind          String // share | question | pitch | debate | decision
+  /// Who speaks in it (agent ids).
+  participants  String[]
+  /// Who still owes an answer (a question or a pitch under review), in order.
+  pendingFor    String[]
+  /// Who receives it as colleague evidence (agent ids, derived from business and role tags).
+  audience      String[]
+  businessIds   String[]
+  status        String           @default("open") // open | decided | escalated
+  importance    Int              @default(1) // 1-5
+  /// [{ type: lesson | evidence | proposal | experiment | thread, agentId, ref, url?, label? }]
+  links         Json             @default("[]")
+  /// Makes a share safe to re-run (one per lesson change per day, one per proposal).
+  dedupeKey     String?          @unique
+  /// The share became part of this debate (so it is not picked twice).
+  debatedIn     String?
+  /// { category: guidance | jarne | none, summary, guidance, reason, needs[], by, at, jarne? }
+  decision      Json?
+  approvalId    String?
+  /// A pitch: review -> revise -> done; finisher = who sends the revised plan on (e.g. "idea_lab"), payload = its input.
+  stage         String?
+  finisher      String?
+  payload       Json?
+  rounds        Int              @default(0)
+  attempts      Int              @default(0)
+  lastDebatedAt DateTime?
+  decidedAt     DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  messages      CouncilMessage[]
+
+  @@index([status, importance])
+  @@index([kind, createdAt])
+}
+
+/// One message in an Overleg thread.
+model CouncilMessage {
+  id        String        @id @default(cuid())
+  threadId  String
+  thread    CouncilThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  /// An agent id, "critic", "ceo", "jarne" or "system".
+  author    String
+  role      String // share | view | critic | ceo | jarne | system
+  text      String
+  /// [{ type, ref, url?, label? }]: the author's own evidence or lessons.
+  cites     Json          @default("[]")
+  round     Int           @default(0)
+  createdAt DateTime      @default(now())
+
+  @@index([threadId, createdAt])
+}

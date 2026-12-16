@@ -31,6 +31,7 @@ import { renderDecisions } from "./js/decisions.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
 import { initNav } from "./js/nav.js";
 import { loadToday, renderToday } from "./js/today.js";
+import { renderOverleg } from "./js/overleg.js";
 
 const TOKEN_KEY = "agency-brain-token";
 const REFRESH_MS = 30_000;
@@ -102,6 +103,8 @@ function render() {
   // Clipping (clipzss) and the crypto radar on the loop (15 Dec): their blocks on Clips indienen and Beleggen.
   if (active === "clips" && !document.getElementById("clips-learning")?.contains(document.activeElement)) renderLearning("clipping", "clips-learning");
   if (active === "invest" && !document.getElementById("invest-learning")?.contains(document.activeElement)) renderLearning("invest", "invest-learning");
+  // Overleg (16 Dec): refreshed while open, but not while Jarne types a question.
+  if (active === "overleg" && !document.getElementById("overleg-body")?.contains(document.activeElement)) renderOverleg();
   // Marketing & SEO per business (15 Dec): the overview of every strategist, and each business's own block on its page.
   for (const [section, box, business] of MARKETING_BLOCKS) {
     if (active === section && !document.getElementById(box)?.contains(document.activeElement)) renderMarketing(box, business);
@@ -156,6 +159,7 @@ window.addEventListener("section", (e) => {
   if (active === "telegram") renderTelegram();
   if (active === "economics") renderEconomics();
   if (active === "docs") renderDocs();
+  if (active === "overleg") renderOverleg();
 });
 
 $("login-form").addEventListener("submit", (e) => {
@@ -193,7 +197,8 @@ try {
 } catch {
   /* storage unavailable */
 }
-const fromLink = location.hash.slice(1);
+// "#overleg?thread=…" (a link in an Overleg approval) opens the page; js/overleg.js reads the thread itself.
+const fromLink = location.hash.slice(1).split("?")[0];
 openSection(exists(fromLink) ? fromLink : exists(saved) ? saved : "today");
 window.addEventListener("hashchange", () => exists(location.hash.slice(1)) && openSection(location.hash.slice(1)));
 // "#today" or "#decisions" also names an element on the page: the browser would jump past the top bar to it.

@@ -30,7 +30,7 @@ import type { AgentDefinition, TaskContext } from "./types.js";
 import { outlierStudy, scoreProposals } from "./ytOutliers.js";
 
 export const COACH_LOOPS: Record<string, LoopAgent> = Object.fromEntries(COACH_CHANNELS.map((c) => [c.slug, registerLoopAgent({
-  id: c.agentId, businessId: c.businessId, name: c.name, about: c.about, kpis: YT_KPIS, lenses: c.lenses, hardLessons: [...YT_HARD_LESSONS, ...c.hardLessons],
+  id: c.agentId, businessId: c.businessId, name: c.name, about: c.about, kpis: YT_KPIS, lenses: c.lenses, hardLessons: [...YT_HARD_LESSONS, ...c.hardLessons], roles: ["youtube", "video"],
 })]));
 registerLoopExecutor();
 

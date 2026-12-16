@@ -105,6 +105,8 @@ function waitBlock(d) {
       { class: "today-foot" },
       h("button", { type: "button", class: "link-btn", onclick: () => openSection("decisions") }, "Alle beslissingen"),
       h("button", { type: "button", class: "link-btn", onclick: () => openSection("todo") }, "Hele to-do"),
+      // Overleg (16 Dec): the agents' meetings that wait on Jarne.
+      d.overleg?.waitingOnJarne ? h("button", { type: "button", class: "link-btn", onclick: () => openSection("overleg") }, `Overleg: ${d.overleg.waitingOnJarne} wacht op jou`) : null,
     ),
   );
 }

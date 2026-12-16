@@ -352,6 +352,11 @@ export async function buildDashboard(now = new Date()) {
     problems,
     recentIssues,
     approvals,
+    // Overleg (16 Dec): what waits on Jarne from the agents' meetings, for the link on Vandaag.
+    overleg: {
+      waitingOnJarne: await db.councilThread.count({ where: { status: "escalated" } }),
+      escalated: (await db.councilThread.findMany({ where: { status: "escalated" }, orderBy: [{ importance: "desc" }, { updatedAt: "desc" }], take: 5, select: { id: true, topic: true } })),
+    },
     activity,
     chart: [...days.values()],
     guides: allGuides(),

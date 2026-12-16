@@ -23,6 +23,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Brain always current (Jarne, 15 Dec): the dashboard's derived status against reality, lines in the 08:45 digest.
   { cron: "31 8 * * *", agentId: "ceo", type: "live_check", label: "Dagelijks om 08:31: controle of het dashboard nog klopt (regels in het ochtendoverzicht)", staleAfterMin: 26 * 60 },
   // Backlog (12 Dec): costs vs. revenue per business; stop candidates as lines in the 08:45 morning digest. Never stops anything.
+  // Overleg (16 Dec): after the learning agents' night steps, the agents discuss and the CEO agent decides (capped per day).
+  { cron: "4-59/20 7-22 * * *", agentId: "ceo", type: "overleg_tick", label: "Elke 20 minuten van 07:04 tot 22:44: de agents beantwoorden elkaars vragen en pitches, één nieuwe vraag als er ruimte is", staleAfterMin: 12 * 60 },
+  { cron: "29 5 * * *", agentId: "ceo", type: "overleg", label: "Elke nacht om 05:29: overleg tussen de agents, de CEO-agent beslist of legt het aan Jarne voor", staleAfterMin: 26 * 60 },
   { cron: "40 8 * * 1", agentId: "ceo", type: "economics_weekly", label: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf (stopkandidaten in het ochtendoverzicht)", staleAfterMin: 8 * 24 * 60 },
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },
   // Review (16 Dec): retention, so the task and log tables do not grow forever (lib/tasks.ts pruneOld).
