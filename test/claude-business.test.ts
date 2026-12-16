@@ -16,8 +16,8 @@ const message = (content: unknown[], extra: Record<string, unknown> = {}) => ({
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
     messages = {
-      create: async () => message([{ type: "text", text: "ok" }]),
-      parse: async () => ({ ...message([{ type: "text", text: "{\"a\":1}" }]), parsed_output: { a: 1 } }),
+      create: async () => message([{ type: "text", text: "{\"a\":1}" }]),
+      parse: async () => { throw new Error("parse is not used any more"); },
       stream: () => ({ finalMessage: async () => message([{ type: "text", text: "ok" }]) }),
     };
   },

@@ -61,7 +61,7 @@ function userContent(opts: AskOptions): Anthropic.MessageParam["content"] {
   ];
 }
 
-async function track(agentId: string, purpose: string, response: Anthropic.Message, businessId?: string) {
+async function track(agentId: string, purpose: string, response: Anthropic.Message, businessId?: string, o: { allowCutOff?: boolean } = {}) {
   await recordCost({
     agentId,
     category: "claude_api",
@@ -74,7 +74,7 @@ async function track(agentId: string, purpose: string, response: Anthropic.Messa
   if (response.stop_reason === "refusal") {
     throw new Error(`Claude declined the request (${purpose})`);
   }
-  if (response.stop_reason === "max_tokens") {
+  if (response.stop_reason === "max_tokens" && !o.allowCutOff) {
     throw new Error(`Claude response was cut off at max_tokens (${purpose})`);
   }
 }
@@ -98,21 +98,37 @@ export async function askText(opts: AskOptions): Promise<string> {
     .trim();
 }
 
-/** Structured answer validated against a zod schema. */
+/**
+ * Structured answer validated against a zod schema. Every paid call is recorded, also one whose answer was cut off;
+ * a cut-off answer is tried once more with twice the room (16 Dec: four nightly agents failed on "Unterminated string").
+ */
 export async function askJson<S extends z.ZodType>(opts: AskOptions & { schema: S }): Promise<z.infer<S>> {
   if (!opts.essential) await assertApiBudget();
-  const response = await getClient().messages.parse({
-    model: opts.model ?? config.claude.model,
-    max_tokens: opts.maxTokens ?? 16000,
-    system: opts.system,
-    output_config: { effort: opts.effort ?? "medium", format: zodOutputFormat(opts.schema) },
-    messages: [{ role: "user", content: userContent(opts) }],
-  });
-  await track(opts.agentId, opts.purpose, response, opts.businessId);
-  if (response.parsed_output == null) {
-    throw new Error(`Claude returned output that did not match the schema (${opts.purpose})`);
+  const format = zodOutputFormat(opts.schema);
+  const first = opts.maxTokens ?? 16000;
+  for (const maxTokens of [first, Math.min(first * 2, 32000)]) {
+    const params = {
+      model: opts.model ?? config.claude.model,
+      max_tokens: maxTokens,
+      system: opts.system,
+      output_config: { effort: opts.effort ?? "medium", format },
+      messages: [{ role: "user" as const, content: userContent(opts) }],
+    } as Anthropic.MessageCreateParamsNonStreaming;
+    const response = maxTokens > 20000 ? await getClient().messages.stream(params).finalMessage() : await getClient().messages.create(params);
+    await track(opts.agentId, opts.purpose, response, opts.businessId, { allowCutOff: true });
+    if (response.stop_reason === "max_tokens") continue;
+    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(`Claude returned output that did not match the schema (${opts.purpose}): not valid JSON`);
+    }
+    const parsed = opts.schema.safeParse(data);
+    if (!parsed.success) throw new Error(`Claude returned output that did not match the schema (${opts.purpose})`);
+    return parsed.data as z.infer<S>;
   }
-  return response.parsed_output as z.infer<S>;
+  throw new Error(`Claude response was cut off at max_tokens twice (${opts.purpose})`);
 }
 
 export interface ChatTool {
