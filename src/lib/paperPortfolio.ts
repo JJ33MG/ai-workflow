@@ -14,11 +14,22 @@ const cents = (x: number) => Math.round(x * 100) / 100;
  * The limits the self-improvement loop may tune on paper (src/lib/levers.ts, 14 Dec): the stake cap (and with it the
  * share of the equity), open positions, the daily loss stop and new trades per day (0 = no limit). Defaults are PAPER's.
  */
-export interface PaperLimits { maxStake: number; maxShare: number; maxOpen: number; dayLossEur: number; maxPerDay: number }
-export const DEFAULT_LIMITS: PaperLimits = { maxStake: PAPER.maxStake, maxShare: PAPER.maxShare, maxOpen: PAPER.maxOpen, dayLossEur: PAPER.dayLossEur, maxPerDay: 0 };
+export interface PaperLimits { maxStake: number; maxShare: number; maxOpen: number; dayLossEur: number; maxPerDay: number; bigShare: number }
+export const DEFAULT_LIMITS: PaperLimits = { maxStake: PAPER.maxStake, maxShare: PAPER.maxShare, maxOpen: PAPER.maxOpen, dayLossEur: PAPER.dayLossEur, maxPerDay: 0, bigShare: 0 };
+
+/**
+ * From this score on a signal counts as strong conviction (Jarne, 16 Dec: "if it is very sure, a big bet is fine;
+ * calculated risks"). Under the lever "Inzet bij grote overtuiging" (bigShare > 0) such a signal gets that share of the
+ * portfolio's value as its stake; 0 keeps the ordinary stake. The lever search tests it on paper.
+ */
+export const CONVICTION_SCORE = 85;
 
 /** Stake by confidence: score 60 → €2, every 10 points €1 more, at most €5, and never more than 5% of the equity. */
 export function stakeFor(score: number, equityEur: number, l: PaperLimits = DEFAULT_LIMITS): number {
+  if (l.bigShare > 0 && score >= CONVICTION_SCORE) {
+    const big = cents(Math.max(0, equityEur) * l.bigShare);
+    if (big >= PAPER.minTicket) return big;
+  }
   const base = Math.min(l.maxStake, Math.max(PAPER.minStake, PAPER.minStake + (score - 60) / 10));
   const s = cents(Math.min(base, equityEur * l.maxShare));
   return s >= PAPER.minTicket ? s : 0;
@@ -132,6 +143,7 @@ export function digestLine(f: DailyFacts): string {
 export const limitsText = (l: PaperLimits = DEFAULT_LIMITS) => [
   `Start: €${PAPER.startEur} cash op papier; volgt alleen de eigen "instappen"-beslissingen van de lerende trader.`,
   `Inzet per trade naar vertrouwen: score 60 → €${PAPER.minStake}, elke 10 punten €1 meer, hoogstens €${l.maxStake} en nooit meer dan ${Math.round(l.maxShare * 100)}% van de waarde.`,
+  ...(l.bigShare > 0 ? [`Grote overtuiging (score ${CONVICTION_SCORE}+): inzet ${Math.round(l.bigShare * 100)}% van de waarde (berekend risico, op papier getest).`] : []),
   `Hoogstens ${l.maxOpen} posities tegelijk open; na €${l.dayLossEur} verlies op een dag geen nieuwe trades meer die dag${l.maxPerDay > 0 ? `; hoogstens ${l.maxPerDay} nieuwe trades per dag` : ""}.`,
   `Kosten: Hyperliquid ${String(HL_COST * 100).replace(".", ",")}% per kant; Solana-coin: de helft van wat kopen en meteen verkopen volgens Jupiter kost, plus ${PAPER.feeBuffer * 100}% per kant; anders ${COST * 100}% per kant.`,
   "Nooit kopen bij een waarschuwing op X over de coin in de laatste 24 uur (rug, scam, hack, …); een waarschuwing over een open positie wordt alleen genoteerd, nooit gedwongen verkocht.",

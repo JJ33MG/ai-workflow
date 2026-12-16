@@ -96,6 +96,9 @@ export const POSTMORTEM_SYSTEM =
   "overgeslagen werden en of er bij instap iets zichtbaar was dat ze van de vele overgeslagen verliezers onderscheidde (of dat het geluk lijkt). " +
   "Geef dan hoogstens 5 kandidaat-lessen in totaal, met 'group' = de groep waar ze vandaan komen (slechtste moment, gemiste winnaars of algemeen). " +
   "Een les die meer laat instappen moet ook veilig zijn: ze wordt alleen bewaard als ze op latere trades na kosten wint zonder diepere daling. " +
+  "Er kan een lijst 'Fouten van de papieren portefeuille' zijn: beslissingen over grootte, spreiding en limieten. Leg in 'portfolio' in 1-3 zinnen uit waarom ze fout waren " +
+  "en wat ze voorkomt. Een [systeemfout] is een fout in het systeem: maak er nooit een marktles van. Leer geen minder risico: een grote, bewuste inzet op sterk bewijs is goed (berekend risico); " +
+  "fout is een grote inzet op zwak bewijs, een toevallige (dubbele) inzet, of te klein inzetten op een sterk signaal dat gelijk kreeg. " +
   "Een paar trades bewijzen niets: lessen worden pas bewaard als ze op latere trades standhouden. Verzin niets; geen beleggingsadvies.";
 
 export const LESSON_GROUPS = ["slechtste moment", "gemiste winnaars", "algemeen"] as const;
@@ -108,6 +111,8 @@ export interface PmAnswer {
   /** The cause of the worst moment, and why the big winners were skipped */
   worst?: string;
   missed?: string;
+  /** Why the paper portfolio's own mistakes were wrong and what prevents them */
+  portfolio?: string;
 }
 
 export type PmGroup = "winnaar" | "verliezer" | "steekproef" | "slechtste moment" | "gemiste winnaar";
