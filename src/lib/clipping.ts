@@ -163,7 +163,7 @@ export const postedToday = (posted: PostedClip[], now: Date, platform: "youtube"
   posted.filter((p) => platformOf(p) === platform && now.getTime() - Date.parse(p.at) < DAY).length;
 
 // Clips posted before this moment went up public at once; their 30 minutes are long over.
-const PRIVATE_SINCE = Date.parse("2026-12-07T21:00:00Z");
+export const PRIVATE_SINCE = Date.parse("2026-12-07T21:00:00Z");
 const WINDOW = 30 * 60_000;
 
 /** Jarne, 7 Dec: the dashboard list for submitting on the PC: every uploaded clip with its state. ready: still private,

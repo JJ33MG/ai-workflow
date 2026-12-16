@@ -28,6 +28,7 @@ import { postReelToInstagram } from "../integrations/meta.js";
 import { keepVideo, setUploadKit, videoLibrary, videosDir } from "../lib/videoPosts.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 import { postClip } from "./youtubeUpload.js";
+import { runClipLearnDaily, runClipLearnPropose, runClipLearnRetro } from "./clipLearning.js";
 
 const ID = "clipping";
 const run = promisify(execFile);
@@ -284,6 +285,10 @@ export const clippingAgent: AgentDefinition = {
   dependsOn: ["database", "claude", "telegram"],
   handlers: {
     clip_make: makeClip, clip_digest: digest,
+    // Every agent learns (Jarne, 15 Dec): the shared learning loop (agents/clipLearning.ts). Proposes what to cut next only.
+    learn_daily: (_p, ctx) => runClipLearnDaily({ log: ctx.log, taskId: ctx.taskId }),
+    learn_propose: (_p, ctx) => runClipLearnPropose({ log: ctx.log, taskId: ctx.taskId }),
+    learn_retro: (_p, ctx) => runClipLearnRetro({ log: ctx.log, taskId: ctx.taskId }),
     clip_make_ig: (p, ctx) => makeClip({ ...p, platform: "instagram" }, ctx),
     // 10 Dec: Drive refused the Marvel footage every night (download quota); fetch missing footage by day instead.
     clip_prefetch: async (_p, { log, taskId }) => {
@@ -308,9 +313,12 @@ export const clippingAgent: AgentDefinition = {
     clip_prefetch: "Overdag om de twee uur (08:05-22:05): materiaal van Google Drive ophalen dat 's nachts niet binnenkwam (Drive-quota), zodat de nachtclips het klaar hebben",
     clip_scout: "Elke ochtend om 08:45: nieuwe campagnes op Content Rewards voor YouTube of Instagram (alleen openbare pagina's); één regel in het overzicht, de lijst in Activiteit",
     clip_digest: "Elke dag om 20:52: hoeveel clips klaarstaan, als regel in het avondoverzicht (21:05, middag in de VS)",
+    learn_daily: "Elke nacht om 02:18: KPI's uit de eigen clips (gemaakt, live, ingediend, views per clip), tests bijwerken, één onderzoeksvraag met bronnen, papierstudie per campagne en openingstype.",
+    learn_propose: "Dinsdag en vrijdag om 02:23: hoogstens één test voor wat we als volgende knippen (criticus eerst), max 2 per week, naar jou ter goedkeuring. Post en dient niets in.",
+    learn_retro: "Elke zondag om 02:28: lessen uit de papierstudie (alleen met nieuwe live clips), richtlijnen bijwerken, één regel in het overzicht.",
   },
   chatTasks: ["clip_digest", "clip_scout"],
-  maxAttempts: { clip_make: 1, clip_make_ig: 1, clip_digest: 2, clip_scout: 1 },
+  maxAttempts: { clip_make: 1, clip_make_ig: 1, clip_digest: 2, clip_scout: 1, learn_daily: 1, learn_propose: 1, learn_retro: 2 },
 };
 
 // ---------- Instagram (Jarne, 9 Dec) ----------

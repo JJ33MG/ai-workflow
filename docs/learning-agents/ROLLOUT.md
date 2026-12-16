@@ -30,6 +30,8 @@ through `requestApproval` (at most 2 a week); hard rules come from code and the 
 | `mkt-apify-store` (Marketing & SEO Datawinkel, Store listings) | 15 Dec | `mkt_daily` 02:03, `mkt_propose` Wed+Sat 02:33, `mkt_retro` Sun 03:18 | Marketing & SEO; Datawinkel page |
 | `mkt-crash-explainer` (Marketing & SEO Crash Explainer, crashexplainer.com) | 15 Dec | `mkt_daily` 02:08, `mkt_propose` Wed+Sat 02:38, `mkt_retro` Sun 03:23 | Marketing & SEO; Crash Explainer page |
 | `mkt-roadgem` (Marketing & SEO RoamGem, roamgem.com) | 15 Dec | `mkt_daily` 02:13, `mkt_propose` Wed+Sat 02:43, `mkt_retro` Sun 03:28 | Marketing & SEO; RoamGem page, "Website & SEO" |
+| `clipping` (clipzss, its own agent, handlers `learn_*`) | 16 Dec | `learn_daily` 02:18, `learn_propose` Tue+Fri 02:23, `learn_retro` Sun 02:28 | Clips indienen, "Leert elke nacht" |
+| `invest` (Beleggingsradar crypto, its own agent, handlers `learn_*`; paper only) | 16 Dec | `learn_daily` 05:08, `learn_propose` Wed+Sat 05:13, `learn_retro` Sun 05:18 | Beleggen, "Leert elke nacht (op papier)" |
 
 What the later agents added to the shared machinery:
 
@@ -49,8 +51,24 @@ Notes per agent: the YouTube coaches read only `youtube.stats` (KPIs: views last
 watch time, Shorts-feed share, subscribers, uploads per week) and the video library (ready videos as the next choices);
 they never upload or post. Crash Explainer reads `CrashEmail`, `CrashSendEvent` and `CrashOrder` (orders matched by the
 firm's e-mail domain); its hard rules block any test on volume, warm-up, new countries or deceptive subjects; it never
-sends, drafts or changes settings. Not yet: The Black Box Files (one more `COACH_CHANNELS` entry once wanted), Clipping
-(step 2), and a positive-reply KPI for Crash Explainer (replies are not labelled while `aiReplies` is off).
+sends, drafts or changes settings. Clipping (`src/lib/clipLearning.ts`, `src/agents/clipLearning.ts`) reads only what the clipping agent
+stores: `clipping.posted` (campaign, platform, live, submitted), the video library note (footage window = length, video
+type = opening), `youtube.stats` (clipzss channel, matched by video id) and `social.stats` (its reels, matched by
+permalink). KPIs: clips made, % live, % submitted, median views per live clip, clips past 1,000 views, views per day;
+the paper study splits by hook (question, length), clip length, podcast vs gameplay, live during the US day and platform,
+with tables and lessons per campaign, opening type and platform. Hard rules: no reposts or breaking a brief, never more
+clips per day or posting moments, no bought views; it never makes, posts, publishes or submits. Not measured yet: € per
+clip and the campaign approval rate (Content Rewards payouts are not stored).
+Beleggingsradar (`src/lib/investLearning.ts`, `src/agents/investLearning.ts`) reads its own daily `CryptoSnapshot`s and
+the stored `CryptoCandle`s. KPIs: top 5 vs BTC after 7 and 30 days (signalCheck), the score's top vs bottom fifth, and
+paper weights vs live. The score is split in its 7 parts (`scoreWith`; live weights give exactly the live score); the
+paper study asks which signals predicted a coin beating BTC; every night 15 weight variants (each part left out or
+doubled) are tested on 2 years of prices, weekly, first half to choose and second half to check. A proposal is chosen by
+code (better in both halves, +0.5 %-point a week in the second), then the critic, then the hard gates; approved, only the
+versioned `weights` doc (the paper score) changes for 28 days, measured as `paper_vs_live_7d` on the next reports; a
+dropped test puts the earlier weights back. Never the live score, the report, the backtest or a holding; hard rules block
+any buy/sell/order/leverage wording and any claim of certainty. The radar's stock part (SEC/Yahoo) is not on the loop yet.
+Not yet: The Black Box Files (one more `COACH_CHANNELS` entry once wanted), and a positive-reply KPI for Crash Explainer (replies are not labelled while `aiReplies` is off).
 
 Marketing & SEO per business (Jarne, 15 Dec: "really important for all my businesses"; `src/lib/siteMarketing.ts`,
 `src/lib/siteAudit.ts`, `src/lib/siteFetch.ts`, `src/agents/siteMarketing.ts`, API `src/marketingRoutes.ts`, dashboard
@@ -107,7 +125,7 @@ digital, eBay, dropshipping, Kleurboeken).
   time; all organic, posts still go through `videoCheck` and the autonomy toggle.
 - Why first: the most data per day (every video is a data point within 24 h) and the autonomy rules already cover posting.
 
-### 2. Clipping (agent `clipping`, business `clipping`; not yet onboarded)
+### 2. Clipping (agent `clipping`, business `clipping`; onboarded 16 Dec)
 
 - KPIs: verified views per clip, clips that reach a campaign's payout threshold, € earned per clip, campaign approval rate.
 - Data: clip uploads and their YouTube/Instagram views (`youtube.stats`, `social.stats`), Content Rewards submissions.
@@ -125,7 +143,7 @@ digital, eBay, dropshipping, Kleurboeken).
 - Experiments: subject line and first line variants, demo choice, send window; only inside the warm-up curve, the
   country table and the bounce/complaint pauses. No change to volume without Jarne.
 
-### 4. Beleggingsradar (agent `invest`, business `beleggen`)
+### 4. Beleggingsradar (agent `invest`, business `beleggen`; crypto onboarded 16 Dec, paper only)
 
 - KPIs: report accuracy (did the top picks beat the broad ETF over 4/12 weeks, on paper), hit rate of alerts, false alarms.
 - Data: the weekly radar scans and alerts it already stores, SEC/Yahoo prices.
