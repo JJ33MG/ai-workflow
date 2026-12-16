@@ -32,7 +32,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Nacht 15-16 dec (Jarne: alles uit de controle van 15 dec, start 01:02; Brain pas pushen na 06:30)
 Al gedaan op 15 dec 's avonds: inbox vanzelf lezen + verzendrem, geen dubbele mails, DRY_RUN in live handelen, limiet op bestelformulier, JSON-grens, leerlus YouTube-kanalen + Crash Explainer.
 Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren handel blijven lopen.
-- [ ] (16 dec: S2E6-8 klaar, S2E9-10 in de maak) EERST: The Sticks heeft nog maar 4 video's klaar (15 dec 23:00): maak nieuwe afleveringen (volgens productions/the-sticks en de coachvoorstellen) zodat het kanaal elke dag blijft uploaden; What If heeft er 21, RoamGem 11
+- [ ] (16 dec: S2E6-10 klaar, 9 in voorraad) EERST: The Sticks heeft nog maar 4 video's klaar (15 dec 23:00): maak nieuwe afleveringen (volgens productions/the-sticks en de coachvoorstellen) zodat het kanaal elke dag blijft uploaden; What If heeft er 21, RoamGem 11
 - [x] (15 dec, live) RoamGem: na betaling van reispas/Plus direct openen met "betaling ontvangen" (TripResultsPage.tsx:117, DashboardPage.tsx:26; patroon uit KidsBook.tsx:44-53)
 - [x] (15 dec, live) RoamGem: daggrens telt geen kopieën en blokkeert geen Plus-leden; uurgrens telt alleen geslaagde trips; waarschuwing bij 80% (backend/src/middleware/limits.ts)
 - [x] (15 dec, live) RoamGem: Claude-timeout 45 s + 1 herhaling; geen trip opslaan met minder dan 2 stops (backend/src/utils/claude.ts, routes/trips.ts)
