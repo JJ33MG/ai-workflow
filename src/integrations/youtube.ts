@@ -188,3 +188,59 @@ export async function trafficSources(accessToken: string, videoId: string, fetch
   const total = rows.reduce((s, r) => s + r.views, 0);
   return rows.map((r) => ({ ...r, share: Math.round((r.views / total) * 100) }));
 }
+
+// ---------- Public data of other channels (16 Dec): the outlier finder (lib/ytOutliers.ts) ----------
+// Official YouTube Data API v3 only, read-only, never youtube.com pages. An API key (YOUTUBE_API_KEY) when there is one,
+// else the access token of one of our own linked channels. Quota: 1 unit per call (channels, playlistItems, videos).
+
+export type YtAuth = { key: string } | { token: string };
+export interface PublicChannel { id: string; title: string; uploads: string; subscribers: number | null; videos: number | null }
+export interface PublicVideo { id: string; title: string; publishedAt: string; seconds: number; views: number }
+
+async function ytGet<T>(auth: YtAuth, resource: string, params: Record<string, string>, fetchImpl: typeof fetch): Promise<T> {
+  const u = new URL(`https://www.googleapis.com/youtube/v3/${resource}`);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  if ("key" in auth) u.searchParams.set("key", auth.key);
+  const res = await fetchImpl(u.toString(), "token" in auth ? { headers: { authorization: `Bearer ${auth.token}` } } : {});
+  const j = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } };
+  if (!res.ok) throw new Error(`YouTube ${resource} weigerde (HTTP ${res.status}): ${(j.error?.message ?? "").slice(0, 160)}`);
+  return j;
+}
+
+type ChannelItem = { id: string; snippet?: { title?: string }; contentDetails?: { relatedPlaylists?: { uploads?: string } }; statistics?: Record<string, string> };
+const toChannel = (it: ChannelItem): PublicChannel | null => {
+  const uploads = it.contentDetails?.relatedPlaylists?.uploads;
+  if (!it.id || !uploads) return null;
+  const s = it.statistics ?? {};
+  return { id: it.id, title: it.snippet?.title ?? "", uploads, subscribers: s.subscriberCount != null ? +s.subscriberCount : null, videos: s.videoCount != null ? +s.videoCount : null };
+};
+
+/** One channel by its id (UC…) or handle (@name); null when YouTube does not know it. 1 unit. */
+export async function lookupChannel(auth: YtAuth, ref: string, fetchImpl: typeof fetch = fetch): Promise<PublicChannel | null> {
+  const by: Record<string, string> = ref.startsWith("@") ? { forHandle: ref } : { id: ref };
+  const j = await ytGet<{ items?: ChannelItem[] }>(auth, "channels", { part: "snippet,contentDetails,statistics", maxResults: "1", ...by }, fetchImpl);
+  const it = j.items?.[0];
+  return it ? toChannel(it) : null;
+}
+
+/** The newest video ids of an uploads playlist (one page, at most 50). 1 unit. */
+export async function recentUploadIds(auth: YtAuth, playlistId: string, max = 50, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+  const j = await ytGet<{ items?: { contentDetails?: { videoId?: string } }[] }>(auth, "playlistItems",
+    { part: "contentDetails", maxResults: String(Math.max(1, Math.min(50, max))), playlistId }, fetchImpl);
+  return (j.items ?? []).map((it) => it.contentDetails?.videoId).filter((x): x is string => !!x).slice(0, max);
+}
+
+/** Title, date, length and views of public videos, 50 per call (1 unit each). */
+export async function publicVideos(auth: YtAuth, ids: string[], fetchImpl: typeof fetch = fetch): Promise<PublicVideo[]> {
+  const out: PublicVideo[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const j = await ytGet<{ items?: { id: string; snippet?: { title?: string; publishedAt?: string }; statistics?: Record<string, string>; contentDetails?: { duration?: string } }[] }>(
+      auth, "videos", { part: "snippet,statistics,contentDetails", maxResults: "50", id: ids.slice(i, i + 50).join(",") }, fetchImpl);
+    for (const it of j.items ?? []) {
+      // Hidden view counts are left out: a ratio needs a number.
+      if (it.statistics?.viewCount == null) continue;
+      out.push({ id: it.id, title: it.snippet?.title ?? "", publishedAt: it.snippet?.publishedAt ?? "", seconds: isoSeconds(it.contentDetails?.duration ?? ""), views: +it.statistics.viewCount });
+    }
+  }
+  return out;
+}

@@ -550,3 +550,19 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
   await log.info(`YouTube-cijfers bijgewerkt: ${channels.map((c) => c.title).join(", ")}`, undefined, taskId);
   return { channels: channels.length };
 }
+
+/**
+ * Read access for public data of other channels (16 Dec, the outlier finder): YOUTUBE_API_KEY when set, else the access
+ * token of one of our own linked channels (its OAuth scopes include read access to public data). Null without either.
+ */
+export async function readAccess(api: Pick<typeof ytApi, "refreshAccess"> = ytApi): Promise<{ auth: ytApi.YtAuth; via: string } | null> {
+  if (config.youtube.apiKey) return { auth: { key: config.youtube.apiKey }, via: "API-sleutel" };
+  const secret = sealSecret();
+  if (!secret) return null;
+  for (const link of Object.values(await links())) {
+    try {
+      return { auth: { token: await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret) }, via: `koppeling ${link.title}` };
+    } catch { /* try the next linked channel */ }
+  }
+  return null;
+}

@@ -150,6 +150,9 @@ export const config = {
   // Coinbase, read-only (Jarne, 9 Dec): balances for the investment radar; never trades.
   coinbase: { keyName: str("COINBASE_API_KEY_NAME").trim(), privateKey: str("COINBASE_API_PRIVATE_KEY") },
   youtube: {
+    // Optional (16 Dec, outlier finder): a plain YouTube Data API key for reading public channels; without it the scan
+    // uses the access of one of our own linked channels.
+    apiKey: str("YOUTUBE_API_KEY").trim().replace(/^["']|["']$/g, ""),
     // Pasted keys often carry a space, a line break or quotes: strip those so Google sees the key itself.
     clientId: str("YOUTUBE_CLIENT_ID").trim().replace(/^["']|["']$/g, ""),
     clientSecret: str("YOUTUBE_CLIENT_SECRET").trim().replace(/^["']|["']$/g, ""),

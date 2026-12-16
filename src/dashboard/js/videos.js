@@ -2,6 +2,7 @@
 // anything itself. 12 Dec: per video the second agent's check (✓ / ✗ with reasons / waiting) and whether it goes online
 // on its own; the "Zelf plaatsen" block switches that per business and platform (POST /api/autonomy).
 import { $, ago, api, empty, fill, h } from "./core.js";
+import { renderOutliers } from "./outliers.js";
 
 const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", roadgem: "RoamGem", clipping: "clipzss", whatif: "What If", "etsy-pod": "All You Can Wish" };
 let loaded = 0;
@@ -289,6 +290,8 @@ async function approvedPanel() {
 
 export async function renderVideos(force = false) {
   if (!$("videos-body")) return;
+  // 16 Dec: outliers at other channels, in their own block (shown even when the library is empty).
+  renderOutliers(force);
   if (!force && Date.now() - loaded < 60_000) return;
   loaded = Date.now();
   try {

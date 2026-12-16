@@ -25,7 +25,9 @@ import { STATS_KEY } from "../lib/youtubeStats.js";
 import {
   COACH_CHANNELS, type CoachChannel, YT_HARD_LESSONS, YT_KPIS, type YtStatsLike, channelOf, learningsSection, videoLines, waitingVideos, ytMetrics, ytStudy,
 } from "../lib/youtubeCoach.js";
+import { COACH_NICHE, coachOutlierLines } from "../lib/ytOutliers.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
+import { outlierStudy, scoreProposals } from "./ytOutliers.js";
 
 export const COACH_LOOPS: Record<string, LoopAgent> = Object.fromEntries(COACH_CHANNELS.map((c) => [c.slug, registerLoopAgent({
   id: c.agentId, businessId: c.businessId, name: c.name, about: c.about, kpis: YT_KPIS, lenses: c.lenses, hardLessons: [...YT_HARD_LESSONS, ...c.hardLessons],
@@ -46,12 +48,15 @@ async function context(c: CoachChannel, now: Date, root?: string) {
   const lines = videoLines(ch, now);
   const study = ytStudy(ch, now, config.timezone);
   const ready = waitingVideos(await videoLibrary(), c);
+  // 16 Dec: the niche's outliers at other channels (agents/ytOutliers.ts), as hypotheses next to our own numbers.
+  const outliers = coachOutlierLines((await outlierStudy())?.body.niches?.[COACH_NICHE[c.slug]]);
   return [
     `Our numbers (last 7 days vs 7 before):\n${board.map((k) => `- ${k.label}: ${k.last7 ?? "no data"} vs ${k.prev7 ?? "no data"}${k.changePct != null ? ` (${k.changePct}%)` : ""}`).join("\n")}`,
     `Best videos:\n${lines.top.map((l) => `- ${l}`).join("\n") || "- none"}`,
     `Weakest videos (3+ days old):\n${lines.bottom.map((l) => `- ${l}`).join("\n") || "- none"}`,
     `Paper study on our own videos (${study.sample}):\n${study.findings.map((f) => `- ${f.question} ${f.a} ${f.valueA ?? "?"} vs ${f.b} ${f.valueB ?? "?"} (n ${f.nA}/${f.nB}): ${f.why}`).join("\n")}`,
     `Ready in the library, not online yet (candidates for the next uploads):\n${ready.map((t) => `- ${t}`).join("\n") || "- none"}`,
+    ...(outliers ? [outliers] : []),
     `Our own learnings (LEARNINGS.md):\n${(await ownLearnings(c, root)) || "-"}`,
     "Every experiment is a concrete choice for the next 3-7 videos of this channel (title style, first second/thumbnail, length, topic, upload time). " +
       "It never uploads or posts by itself: videos still go through the video check and the autonomy toggle or Jarne's Approve.",
@@ -78,7 +83,13 @@ export async function runCoachDaily(c: CoachChannel, o: Opts = {}) {
 /** Tuesday and Friday: at most one test proposal per run, two a week, to Jarne with its evidence. */
 export async function runCoachPropose(c: CoachChannel, o: Opts = {}) {
   const now = o.now ?? new Date();
-  return runLoopProposals(COACH_LOOPS[c.slug], { now, deps: o.deps, context: await context(c, now, o.root), log: o.log, taskId: o.taskId });
+  const r = await runLoopProposals(COACH_LOOPS[c.slug], { now, deps: o.deps, context: await context(c, now, o.root), log: o.log, taskId: o.taskId });
+  // 16 Dec: each new proposal gets 5 hooks and 10 titles scored against the niche's outliers and our learnings.
+  const made = r.proposed.length
+    ? await db.learnExperiment.findMany({ where: { agentId: COACH_LOOPS[c.slug].id, proposedAt: now, title: { in: r.proposed.map((t) => t.slice(0, 160)) } }, select: { id: true, title: true, action: true } })
+    : [];
+  const hooks = await scoreProposals(c.slug, made, { now, deps: o.deps, root: o.root, log: o.log, taskId: o.taskId });
+  return { ...r, hooks };
 }
 
 /** Sunday: paper-study lessons (only with new videos this week), the loop's retro and one digest line. */

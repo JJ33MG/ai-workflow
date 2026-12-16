@@ -61,6 +61,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "33 6 * * 0", agentId: "roamgem-growth", type: "growth_retro", label: "Elke zondag om 06:33: retro van de groeistrateeg, STRATEGY.md exporteren", staleAfterMin: 8 * 24 * 60 },
   // Every agent learns (15 Dec, ROLLOUT step 1): a coach per YouTube channel on the shared loop, at night after the 00:41
   // youtube_stats; proposals Tue+Fri, retro Sunday. Never uploads or posts; tests go through the video check like any video.
+  // 16 Dec: outliers at other channels (views ÷ their channel's median) per niche, read through the official YouTube API
+  // before the coaches wake, so their prompts and evidence have last night's outliers. Read only, a few quota units.
+  { cron: "33 3 * * *", agentId: "marketing", type: "youtube_outliers", label: "Elke nacht om 03:33: uitschieters bij andere kanalen per niche (views ÷ kanaalmediaan) voor de YouTube-coaches", staleAfterMin: 26 * 60 },
   { cron: "3 4 * * *", agentId: "yt-whatif", type: "coach_daily", label: "Elke nacht om 04:03: What If-KPI's, tests bijwerken, onderzoek met bronnen, papierstudie", staleAfterMin: 26 * 60 },
   { cron: "8 4 * * 2,5", agentId: "yt-whatif", type: "coach_propose", label: "Dinsdag en vrijdag om 04:08: hoogstens één test voor de volgende What If-video's (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
   { cron: "13 4 * * 0", agentId: "yt-whatif", type: "coach_retro", label: "Elke zondag om 04:13: retro van de What If-coach (lessen uit de papierstudie)", staleAfterMin: 8 * 24 * 60 },
