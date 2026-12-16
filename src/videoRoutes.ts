@@ -16,6 +16,8 @@ import { AUTONOMY_ROWS, autonomy, setAutonomy } from "./lib/autonomy.js";
 import { autopostLog, videoStatuses } from "./lib/autopost.js";
 import { agentLogger } from "./lib/logger.js";
 import { enqueue } from "./lib/tasks.js";
+import { outliersView, saveRefs, scoreHooks } from "./agents/ytOutliers.js";
+import { isNiche } from "./lib/ytOutliers.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
 
@@ -121,6 +123,32 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
     await enqueue("marketing", "youtube_stats", {}, { maxAttempts: 1 });
     await enqueue("marketing", "social_stats", {}, { maxAttempts: 1 });
     res.json({ message: "Ik haal de cijfers nu op; over een minuutje staan ze er." });
+  });
+
+  // Outliers at other channels (16 Dec, agents/ytOutliers.ts): the reference channels per niche, the latest study and hook sets.
+  app.get("/api/youtube/outliers", requireAdmin, async (_req, res) => { res.json(await outliersView()); });
+
+  // Jarne's list for one niche (handles, channel ids or channel links); confirmed through the API when we can read it.
+  app.post("/api/youtube/outliers/channels", requireAdmin, async (req, res) => {
+    const b = req.body as { niche?: string; channels?: string };
+    if (!isNiche(b.niche)) { res.status(400).json({ error: "Onbekende niche" }); return; }
+    try { res.json(await saveRefs(b.niche, String(b.channels ?? "").slice(0, 4000))); }
+    catch (err) { res.status(400).json({ error: (err as Error).message }); }
+  });
+
+  // Read the reference channels now (normally every night at 03:33); a channel read in the last 20 hours costs nothing.
+  app.post("/api/youtube/outliers/scan", requireAdmin, async (_req, res) => {
+    await enqueue("marketing", "youtube_outliers", {}, { maxAttempts: 1 });
+    res.json({ message: "Ik lees de referentiekanalen nu; over een minuutje staan de uitschieters er." });
+  });
+
+  // 5 hooks and 10 titles for a topic, scored against the niche's outliers and LEARNINGS.md (cheap model, the coach's daily cap).
+  app.post("/api/youtube/outliers/score", requireAdmin, async (req, res) => {
+    const b = req.body as { niche?: string; topic?: string };
+    const topic = String(b.topic ?? "").trim();
+    if (!isNiche(b.niche) || topic.length < 3) { res.status(400).json({ error: "Kies een niche en schrijf een onderwerp" }); return; }
+    try { res.json(await scoreHooks(b.niche, topic.slice(0, 600))); }
+    catch (err) { res.status(400).json({ error: (err as Error).message }); }
   });
 
   // Look on the linked channels now for videos that are already online (5 Dec); also runs every 6 hours.
