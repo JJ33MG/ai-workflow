@@ -32,7 +32,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Nacht 15-16 dec (Jarne: alles uit de controle van 15 dec, start 01:02; Brain pas pushen na 06:30)
 Al gedaan op 15 dec 's avonds: inbox vanzelf lezen + verzendrem, geen dubbele mails, DRY_RUN in live handelen, limiet op bestelformulier, JSON-grens, leerlus YouTube-kanalen + Crash Explainer.
 Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren handel blijven lopen.
-- [ ] EERST: The Sticks heeft nog maar 4 video's klaar (15 dec 23:00): maak nieuwe afleveringen (volgens productions/the-sticks en de coachvoorstellen) zodat het kanaal elke dag blijft uploaden; What If heeft er 21, RoamGem 11
+- [ ] (16 dec: S2E6-8 klaar, S2E9-10 in de maak) EERST: The Sticks heeft nog maar 4 video's klaar (15 dec 23:00): maak nieuwe afleveringen (volgens productions/the-sticks en de coachvoorstellen) zodat het kanaal elke dag blijft uploaden; What If heeft er 21, RoamGem 11
 - [x] (15 dec, live) RoamGem: na betaling van reispas/Plus direct openen met "betaling ontvangen" (TripResultsPage.tsx:117, DashboardPage.tsx:26; patroon uit KidsBook.tsx:44-53)
 - [x] (15 dec, live) RoamGem: daggrens telt geen kopieën en blokkeert geen Plus-leden; uurgrens telt alleen geslaagde trips; waarschuwing bij 80% (backend/src/middleware/limits.ts)
 - [x] (15 dec, live) RoamGem: Claude-timeout 45 s + 1 herhaling; geen trip opslaan met minder dan 2 stops (backend/src/utils/claude.ts, routes/trips.ts)
@@ -46,8 +46,8 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (16 dec nacht) Brain: oude taken en logs wissen (nachtelijk)
 - [x] (16 dec) Brain: settings met lees-wijzig-schrijf achter een slot (video.library en andere)
 - [x] (16 dec) Dashboard: knop om clipzss-Instagram opnieuw te koppelen via /api/instagram/clips/connect (de oude koppellink werkt niet meer sinds de state-controle)
-- [ ] Dashboard (schermafbeeldingen eerst): pagina "Vandaag" (geld, wat op Jarne wacht max 5, wat misging), menu van 20 naar 6, samenvatting boven en details ingeklapt; to-do's en lessen van gestopte bedrijven verbergen; verouderde to-do's opruimen
-- [ ] Brain: code van gestopte bedrijven naar archiefmap buiten de importgraaf; server.ts opsplitsen in routebestanden
+- [x] (16 dec, live) Dashboard (schermafbeeldingen eerst): pagina "Vandaag" (geld, wat op Jarne wacht max 5, wat misging), menu van 20 naar 6, samenvatting boven en details ingeklapt; to-do's en lessen van gestopte bedrijven verbergen; verouderde to-do's opruimen
+- [x] (16 dec, live) Brain: code van gestopte bedrijven naar archiefmap buiten de importgraaf; server.ts opsplitsen in routebestanden
 - [x] (16 dec) Leerlus: Clipping en Beleggingsradar (CEO/Debug nog open) (docs/learning-agents/ROLLOUT.md)
 
 - [x] (15 dec) Marketing- en SEO-strateeg per bedrijf live; crashexplainer.com sitemap, canonical en gestructureerde gegevens live
@@ -55,13 +55,16 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (16 dec 00:45) The Sticks S2E6-8 gemaakt en in de bibliotheek (cadeau voor mama, Biscuit ziek, 47 familiefoto's); passeren de controle. S2E2 en S2E3 halen de tekstcontrole niet en wachten op Jarnes Approve
 
 - [x] (16 dec, uit Jarnes video's; gebouwd 16 dec: marketing-taak youtube_outliers 03:33, blok op Video's; referentiekanalen nog leeg tot Jarne ze invult) Uitschieters bij concurrenten: elke nacht 5-10 referentiekanalen per niche via de officiële YouTube Data API, elke video gedeeld door de mediaan van het kanaal; boven ~10x = bewezen onderwerp/verpakking -> hypotheses voor de YouTube-coaches + 5 hooks en 10 titels met score vóór een script; top 20 per niche op de pagina Video's
-- [ ] (16 dec, uit Jarnes video's) "Tijdmachine" voor de papieren handel: vóór elke papieren instap de rest van het venster ~2.000 keer naspelen uit vroegere koersen (kans op winstdoel / stop / geen van beide), positiegrootte zo dat het verlies bij de stop een vast papieren bedrag is; na 2 weken nagaan of hoge kansen echt beter doen
+- [x] (16 dec, live: timemachine elke 30 min, studie zondag 04:23) (16 dec, uit Jarnes video's) "Tijdmachine" voor de papieren handel: vóór elke papieren instap de rest van het venster ~2.000 keer naspelen uit vroegere koersen (kans op winstdoel / stop / geen van beide), positiegrootte zo dat het verlies bij de stop een vast papieren bedrag is; na 2 weken nagaan of hoge kansen echt beter doen
 - [ ] (16 dec, na de uitschieters) Test voor The Sticks: korte motiverende verhaaltjes in het "Day 1 / 5 AM"-formaat, eigen verhalen, eerst 3 scripts met gescoorde hooks
 
-- [ ] (16 dec, Jarne akkoord €1/dag) Handelaar: eigen onderzoeksbudget €1/dag (elk uur gericht zoeken + kruiscontrole met tweede bron), gratis bronnen vaker (trending/nieuws om de 5 min, extra gratis bronnen), mini-brein dat elke dag een nieuwe bron/methode zoekt en een week op papier test
+- [x] (16 dec, live: research_web elk uur 07:27-23:27, methods 08:37; extra gratis bronnen geblokkeerd door het netwerk) (16 dec, Jarne akkoord €1/dag) Handelaar: eigen onderzoeksbudget €1/dag (elk uur gericht zoeken + kruiscontrole met tweede bron), gratis bronnen vaker (trending/nieuws om de 5 min, extra gratis bronnen), mini-brein dat elke dag een nieuwe bron/methode zoekt en een week op papier test
 
 - [x] (16 dec) Overleg live: agents delen lessen/bewijs/voorstellen, stellen elkaar vragen (elke 20 min, 07-23 u), pitches eerst aan het team, nachtelijke discussie, CEO beslist, grote dingen naar Jarne; pagina Overleg; max €0,50/dag
-- [ ] Overleg: grote voorstellen van de leerlus en de marketingstrategen ook eerst via het team (de "approval"-afronder bestaat al)
+- [x] (16 dec, live; ook: ballon opent het gesprek, menu "Mijn dashboard") Overleg: grote voorstellen van de leerlus en de marketingstrategen ook eerst via het team (de "approval"-afronder bestaat al)
+
+- [x] (16 dec, live) Ideeënlab: elke onderzoeksrun neemt een nieuwe invalshoek (extra runs zochten steeds hetzelfde thema)
+- [x] (16 dec, live) Korte controletaken die een deploy onderbreekt, verdwijnen stil (niet meer in "Wat misging")
 
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
