@@ -95,6 +95,21 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect(r2.total).toBe(2);
   });
 
+  it("each research run without a focus takes the next lens, so extra runs on one day search new corners", async () => {
+    const asks: string[] = [];
+    const ai = { ...fakeAi(), research: (async (o: { prompt: string }) => { asks.push(o.prompt); return { text: "", sources: [] }; }) as unknown as Ai["research"] };
+    await lab.runResearch({ now: NOW, ai });
+    await lab.runResearch({ now: NOW, ai });
+    await lab.runResearch({ now: NOW, ai, focus: "my own topic" });
+    await lab.runResearch({ now: NOW, ai });
+    const lensOf = (a: string) => lab.LENSES.findIndex((l) => a.includes(l));
+    const [a, b, c, d] = asks.map(lensOf);
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(b).toBe((a + 1) % lab.LENSES.length);
+    expect(c).toBe(-1);
+    expect(d).toBe((a + 2) % lab.LENSES.length);
+  });
+
   it("the daily lab: gates, critic, taste, debate, at most 2 pitches through the Telegram queue; once a day", async () => {
     const r = await lab.runLab({ now: NOW, ai: fakeAi() });
     expect(r).toMatchObject({ candidates: 5, passedGates: 2, finalists: 2 });

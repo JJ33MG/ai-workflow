@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { BUSINESSES } from "../businesses.js";
 import { config } from "../config.js";
-import { db, getSetting, setSetting } from "../db.js";
+import { db, getSetting, setSetting, updateSetting } from "../db.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import {
@@ -173,6 +173,8 @@ export const LENSES = [
   "licensing or selling content to other businesses (stock video, game assets, data, training sets), with numbers",
 ];
 
+const LENS_CURSOR = "ideas.lensCursor";
+
 const EvidenceSchema = z.object({
   items: z.array(z.object({ url: z.string(), what: z.string(), payer: z.string(), amount: z.string(), dated: z.string(), sector: z.string() })),
 });
@@ -183,8 +185,10 @@ export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?
   const ai = o.ai ?? realAi;
   const s = await loadLabSettings();
   await assertCap(s, now, "het onderzoek");
+  // Each run without a focus takes the next lens (the first ever starts at the day's lens), so extra runs on one day
+  // search new corners instead of repeating the same one.
   const dayNo = Math.floor(now.getTime() / 86_400_000);
-  const lens = o.focus ?? LENSES[dayNo % LENSES.length];
+  const lens = o.focus ?? LENSES[(await updateSetting<number>(LENS_CURSOR, (c) => (typeof c === "number" ? c + 1 : dayNo))) % LENSES.length];
   const ask = `Find 6-10 concrete, recent (last 12 months) examples of: ${lens}. Prefer surprising ones; skip print-on-demand, Etsy, templates, ` +
     "courses, newsletters and dropshipping. International, English-speaking markets. For each: what exactly is sold, who pays, the money " +
     "figure as stated (e.g. $12k MRR), when, and the exact source URL.";
