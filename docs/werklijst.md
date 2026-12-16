@@ -60,6 +60,9 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 
 - [ ] (16 dec, Jarne akkoord €1/dag) Handelaar: eigen onderzoeksbudget €1/dag (elk uur gericht zoeken + kruiscontrole met tweede bron), gratis bronnen vaker (trending/nieuws om de 5 min, extra gratis bronnen), mini-brein dat elke dag een nieuwe bron/methode zoekt en een week op papier test
 
+- [x] (16 dec) Overleg live: agents delen lessen/bewijs/voorstellen, stellen elkaar vragen (elke 20 min, 07-23 u), pitches eerst aan het team, nachtelijke discussie, CEO beslist, grote dingen naar Jarne; pagina Overleg; max €0,50/dag
+- [ ] Overleg: grote voorstellen van de leerlus en de marketingstrategen ook eerst via het team (de "approval"-afronder bestaat al)
+
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
