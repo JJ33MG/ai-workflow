@@ -167,6 +167,11 @@ From a video on the new rules for faceless channels. How they apply here:
   Approve instead of going out on their own. Fix: the library note of a Sticks episode ends with one line about the
   channel ("drawn as simple stick figures (stick figure animation), and a new episode goes out every day"), and tags
   only name what is in the episode. With that, all three passed.
+- 16 Dec 2026, made: S2E9 and S2E10 from IDEAS_season2.md (`s2e9_cake.py`, `s2e10_mug.py`): "We made Dad a birthday cake.
+  Secretly." (65 s) and "I broke Mum's favourite mug and blamed the dog." (66 s). The opening A/B test keeps alternating:
+  **S2E9 starts on the scene, S2E10 keeps the card** (no card: 1, 3, 5, 7, 9; card: 2, 4, 6, 8, 10). Sound effects the kit
+  lacks (a pan falling, a mug breaking) are made as short bursts of filtered noise with a fast fade, never a tone; the
+  video check's tone meter stays at 0.3-0.45 s on both (limit 0.6). Both passed the second agent's check first time.
 
 ## RoamGem
 
