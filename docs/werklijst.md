@@ -58,6 +58,8 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [ ] (16 dec, uit Jarnes video's) "Tijdmachine" voor de papieren handel: vóór elke papieren instap de rest van het venster ~2.000 keer naspelen uit vroegere koersen (kans op winstdoel / stop / geen van beide), positiegrootte zo dat het verlies bij de stop een vast papieren bedrag is; na 2 weken nagaan of hoge kansen echt beter doen
 - [ ] (16 dec, na de uitschieters) Test voor The Sticks: korte motiverende verhaaltjes in het "Day 1 / 5 AM"-formaat, eigen verhalen, eerst 3 scripts met gescoorde hooks
 
+- [ ] (16 dec, Jarne akkoord €1/dag) Handelaar: eigen onderzoeksbudget €1/dag (elk uur gericht zoeken + kruiscontrole met tweede bron), gratis bronnen vaker (trending/nieuws om de 5 min, extra gratis bronnen), mini-brein dat elke dag een nieuwe bron/methode zoekt en een week op papier test
+
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
