@@ -48,7 +48,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (16 dec) Dashboard: knop om clipzss-Instagram opnieuw te koppelen via /api/instagram/clips/connect (de oude koppellink werkt niet meer sinds de state-controle)
 - [x] (16 dec, live) Dashboard (schermafbeeldingen eerst): pagina "Vandaag" (geld, wat op Jarne wacht max 5, wat misging), menu van 20 naar 6, samenvatting boven en details ingeklapt; to-do's en lessen van gestopte bedrijven verbergen; verouderde to-do's opruimen
 - [x] (16 dec, live) Brain: code van gestopte bedrijven naar archiefmap buiten de importgraaf; server.ts opsplitsen in routebestanden
-- [x] (16 dec) Leerlus: Clipping en Beleggingsradar (CEO/Debug nog open) (docs/learning-agents/ROLLOUT.md)
+- [x] (16 dec) Leerlus: Clipping en Beleggingsradar; (17 dec 00:40) CEO en Debug ook (nachtelijke post-mortem van eigen fouten, Telegram- en goedkeurings-KPI's, alleen interne voorstellen) (docs/learning-agents/ROLLOUT.md)
 
 - [x] (15 dec) Marketing- en SEO-strateeg per bedrijf live; crashexplainer.com sitemap, canonical en gestructureerde gegevens live
 - [x] (15 dec) Prototype The Sticks: Tiny Town op het dashboard (Games); wacht op Jarnes oordeel (10 min spelen)
