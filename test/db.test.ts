@@ -265,8 +265,8 @@ describe.skipIf(!url)("with database", async () => {
 
   it("puts a task cut off by a restart back in the queue without counting the try", async () => {
     const { requeueInterrupted } = await import("../src/lib/tasks.js");
-    const t = await db.task.create({ data: { agentId: "etsy-digital", type: "create_digital", status: "running", attempts: 1, maxAttempts: 1 } });
-    expect(await requeueInterrupted()).toBe(1);
+    const t = await db.task.create({ data: { agentId: "etsy-digital", type: "create_digital", status: "running", attempts: 1, maxAttempts: 2 } });
+    expect(await requeueInterrupted()).toEqual({ requeued: 1, failed: 0 });
     expect(await db.task.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ status: "pending", attempts: 0 });
   });
 

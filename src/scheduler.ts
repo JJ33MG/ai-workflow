@@ -5,7 +5,7 @@ import { db } from "./db.js";
 import { blockedReason } from "./lib/businessGate.js";
 import { businessById } from "./businesses.js";
 import { marketingSchedule } from "./lib/siteMarketing.js";
-import { enqueueOnce, runPendingTasks } from "./lib/tasks.js";
+import { enqueueOnce, type Lane, runPendingTasks } from "./lib/tasks.js";
 
 export interface ScheduleEntry {
   cron: string;
@@ -25,6 +25,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Backlog (12 Dec): costs vs. revenue per business; stop candidates as lines in the 08:45 morning digest. Never stops anything.
   { cron: "40 8 * * 1", agentId: "ceo", type: "economics_weekly", label: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf (stopkandidaten in het ochtendoverzicht)", staleAfterMin: 8 * 24 * 60 },
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },
+  // Review (16 Dec): retention, so the task and log tables do not grow forever (lib/tasks.ts pruneOld).
+  { cron: "29 3 * * *", agentId: "debug", type: "retention", label: "Elke nacht om 03:29: oude afgewerkte taken (30 d) en info-logs (60 d) wissen", staleAfterMin: 26 * 60 },
   // create_listings (10:00) and create_digital (11:00) paused since 29 Nov (review): 130 listings, 0 visits from Etsy search,
   // 0 sales. More listings is not the problem; they come back once the shop sells. Start one by hand in chat if needed.
   // Jarne, 15 Dec: Etsy stopped (businesses.ts); of these only sync_sales and sync_shipments still run, for an order
@@ -187,24 +189,28 @@ export function startScheduler(): () => void {
     schedulerState.jobs.set(`${s.agentId}:${s.type}`, job);
   }
 
-  // Worker: drain the task queue every 15 seconds, one batch at a time.
-  let busy = false;
-  const worker = setInterval(async () => {
-    if (busy) return;
-    busy = true;
-    try {
-      await runPendingTasks(agents);
-      schedulerState.lastWorkerTickAt = new Date();
-    } catch (err) {
-      console.error("[worker] error:", err);
-    } finally {
-      busy = false;
-    }
-  }, 15_000);
+  // Worker: drain the task queue every 15 seconds, one batch at a time, in two lanes (review, 16 Dec): short ticks
+  // (lib/tasks.ts FAST_LANE) never wait behind a long job; every task has its own timeout.
+  const lane = (which: Lane) => {
+    let busy = false;
+    return setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        await runPendingTasks(agents, 10, which);
+        if (which === "slow") schedulerState.lastWorkerTickAt = new Date();
+      } catch (err) {
+        console.error(`[worker:${which}] error:`, err);
+      } finally {
+        busy = false;
+      }
+    }, 15_000);
+  };
+  const workers = [lane("slow"), lane("fast")];
 
   return () => {
     schedulerState.jobs.forEach((j) => j.stop());
     schedulerState.jobs.clear();
-    clearInterval(worker);
+    workers.forEach(clearInterval);
   };
 }

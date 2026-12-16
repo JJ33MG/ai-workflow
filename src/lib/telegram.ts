@@ -4,11 +4,15 @@ const MAX_LEN = 4000; // Telegram's limit is 4096; leave room
 
 export const isTelegramConfigured = () => Boolean(config.telegram.botToken && config.telegram.chatId);
 
+/** How long one Telegram call may take (review, 16 Dec): a hanging call must not hold the worker; long polling waits its own seconds on top. */
+export const callTimeoutMs = (body: Record<string, unknown>) => 60_000 + (typeof body.timeout === "number" ? body.timeout * 1000 : 0);
+
 async function call<T>(method: string, body: Record<string, unknown>): Promise<T> {
   const res = await fetch(`https://api.telegram.org/bot${config.telegram.botToken}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(callTimeoutMs(body)),
   });
   const json = (await res.json()) as { ok: boolean; result: T; description?: string };
   if (!json.ok) throw new Error(`Telegram ${method} failed: ${json.description ?? res.status}`);
@@ -136,7 +140,7 @@ export type FileHandler = (caption: string, files: { name: string; type: string;
 /** Downloads a file Jarne sent to the bot, as base64. */
 async function downloadFile(fileId: string): Promise<string> {
   const file = await call<{ file_path: string }>("getFile", { file_id: fileId });
-  const res = await fetch(`https://api.telegram.org/file/bot${config.telegram.botToken}/${file.file_path}`);
+  const res = await fetch(`https://api.telegram.org/file/bot${config.telegram.botToken}/${file.file_path}`, { signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`Telegram download failed: ${res.status}`);
   return Buffer.from(await res.arrayBuffer()).toString("base64");
 }

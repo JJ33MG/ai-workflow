@@ -1,6 +1,7 @@
 // Instagram for the clips account (Jarne, 9 Dec). Its own Meta app (CLIPS_META_APP_ID / CLIPS_META_APP_SECRET, apart from
-// the shop's META_APP_ID) with Unified login: Jarne opens the configuration's login link, logs in as the clips account,
-// and Meta sends a code here. The Brain swaps it for a token that does not expire and keeps it with the account's id.
+// the shop's META_APP_ID) with Unified login: Jarne opens the login link from /api/instagram/clips/connect (with an OAuth
+// state since 16 Dec; the configuration's bare link is refused), logs in as the clips account, and Meta sends a code here. The Brain swaps it for a token that does not expire and keeps it with the account's id.
+import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 
@@ -10,6 +11,31 @@ export interface ClipsInstagram { token: string; igId: string | null; username: 
 const graph = () => `https://graph.facebook.com/${config.meta.graphVersion}`;
 export const clipsRedirectUri = () => `${config.publicUrl.replace(/\/$/, "")}/api/instagram/callback`;
 export const clipsInstagram = () => getSetting<ClipsInstagram>(KEY);
+
+// Review (16 Dec): the callback only accepts a login the Brain started itself, like the Meta callback (meta.ts).
+const STATE_KEY = "instagram.clips.oauthState";
+type Pending = { state: string; at: string };
+/** The login link for the clips account, with a fresh state (the configuration's id from CLIPS_META_CONFIG_ID, if set). */
+export async function buildClipsAuthUrl(): Promise<string> {
+  const appId = process.env.CLIPS_META_APP_ID ?? "";
+  if (!appId) throw new Error("CLIPS_META_APP_ID staat nog niet in Railway.");
+  const state = randomBytes(16).toString("hex");
+  const open = ((await getSetting<Pending[]>(STATE_KEY)) ?? []).filter((p) => Date.now() - Date.parse(p.at) < 3_600_000).slice(-4);
+  await setSetting(STATE_KEY, [...open, { state, at: new Date().toISOString() }]);
+  const configId = process.env.CLIPS_META_CONFIG_ID ?? "";
+  const params = new URLSearchParams({
+    client_id: appId, redirect_uri: clipsRedirectUri(), state, response_type: "code",
+    ...(configId ? { config_id: configId, override_default_response_type: "true" } : { scope: "instagram_basic,instagram_content_publish,pages_show_list,business_management" }),
+  });
+  return `https://www.facebook.com/${config.meta.graphVersion}/dialog/oauth?${params}`;
+}
+/** True once for a state this Brain handed out in the last hour; it is used up. */
+async function takeState(state: string): Promise<boolean> {
+  const open = (await getSetting<Pending[]>(STATE_KEY)) ?? [];
+  const hit = open.find((p) => p.state === state && Date.now() - Date.parse(p.at) < 3_600_000);
+  if (hit) await setSetting(STATE_KEY, open.filter((p) => p !== hit));
+  return Boolean(state && hit);
+}
 
 async function get(path: string, params: Record<string, string>): Promise<Record<string, unknown>> {
   const res = await fetch(`${graph()}${path}?${new URLSearchParams(params)}`);
@@ -38,7 +64,8 @@ export async function probe(token: string) {
   };
 }
 
-export async function finishClipsLink(code: string, wanted = process.env.CLIPS_INSTAGRAM_USERNAME ?? "clipssz83"): Promise<ClipsInstagram> {
+export async function finishClipsLink(code: string, state: string, wanted = process.env.CLIPS_INSTAGRAM_USERNAME ?? "clipssz83"): Promise<ClipsInstagram> {
+  if (!(await takeState(state))) throw new Error("OAuth state klopt niet of is verlopen; start opnieuw vanuit het dashboard.");
   const appId = process.env.CLIPS_META_APP_ID ?? "";
   const secret = process.env.CLIPS_META_APP_SECRET ?? "";
   if (!appId || !secret) throw new Error("CLIPS_META_APP_ID en CLIPS_META_APP_SECRET staan nog niet in Railway.");

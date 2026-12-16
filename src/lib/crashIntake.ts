@@ -8,7 +8,10 @@ import { handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
 import { envStatus, markInboxRead, type MailboxRow } from "./crashSending.js";
 
 export type InboundKind = "hard_bounce" | "soft_bounce" | "complaint" | "reply" | "unsubscribe" | "other";
-export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string }
+export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string; subject?: string }
+/** A firm's reply, handed on at once (review, 16 Dec). */
+export interface ReplyInfo { firm: string; email: string; subject: string; text: string; mailbox: string }
+export type OnReply = (r: ReplyInfo) => Promise<void>;
 
 const header = (raw: string, name: string): string | null => {
   const head = raw.split(/\r?\n\r?\n/)[0] ?? "";
@@ -37,11 +40,11 @@ export function classifyInbound(raw: string): Inbound {
   }
   const body = raw.split(/\r?\n\r?\n/).slice(1).join("\n\n").slice(0, 4000);
   if (token || quickReplyLabel(`${subject}\n${body}`) === "unsubscribe") return { kind: "unsubscribe", recipient: null, emailId, token, from, text: body };
-  return { kind: "reply", recipient: null, emailId, token, from, text: body };
+  return { kind: "reply", recipient: null, emailId, token, from, text: body, subject };
 }
 
 /** Records each message against the mailbox it came in on. Re-running the same messages adds nothing twice per e-mail. */
-export async function processInbound(raws: string[], mailbox: { address: string; domain: string }): Promise<Record<InboundKind, number>> {
+export async function processInbound(raws: string[], mailbox: { address: string; domain: string }, onReply?: OnReply): Promise<Record<InboundKind, number>> {
   const counts: Record<InboundKind, number> = { hard_bounce: 0, soft_bounce: 0, complaint: 0, reply: 0, unsubscribe: 0, other: 0 };
   for (const raw of raws.slice(0, 500)) {
     const m = classifyInbound(raw);
@@ -62,6 +65,10 @@ export async function processInbound(raws: string[], mailbox: { address: string;
     if (kind === "reply") {
       await db.crashLead.updateMany({ where: { email: recipient }, data: { status: "replied" } });
       await handleReply(recipient, m.text);          // catches unsubscribes; the AI step is off
+      if (onReply) {
+        await onReply({ firm: email?.lead.firmName ?? recipient, email: recipient, subject: m.subject ?? "", text: m.text, mailbox: email?.mailbox ?? mailbox.address })
+          .catch((err: Error) => console.warn(`[crash] reply alert failed: ${err.message}`));
+      }
     }
   }
   return counts;
@@ -96,7 +103,7 @@ export const realImapReader: ImapReader = {
 };
 
 /** The dashboard button: every mailbox with IMAP credentials is read; the others are listed as skipped. */
-export async function processInboxes(o: { reader?: ImapReader; now?: Date } = {}): Promise<{ read: Record<string, Record<InboundKind, number>>; skipped: string[] }> {
+export async function processInboxes(o: { reader?: ImapReader; now?: Date; onReply?: OnReply } = {}): Promise<{ read: Record<string, Record<InboundKind, number>>; skipped: string[] }> {
   const reader = o.reader ?? realImapReader;
   const boxes = await db.crashMailbox.findMany();
   const read: Record<string, Record<InboundKind, number>> = {};
@@ -104,7 +111,7 @@ export async function processInboxes(o: { reader?: ImapReader; now?: Date } = {}
   for (const m of boxes) {
     if (!envStatus(m).imap) { skipped.push(`${m.address}: geen IMAP-variabelen`); continue; }
     try {
-      read[m.address] = await processInbound(await reader.read(m), m);
+      read[m.address] = await processInbound(await reader.read(m), m, o.onReply);
     } catch (err) {
       skipped.push(`${m.address}: ${(err as Error).message.slice(0, 120)}`);
     }
@@ -112,4 +119,29 @@ export async function processInboxes(o: { reader?: ImapReader; now?: Date } = {}
   // Sending checks this (inboxStale): only a round in which every reachable mailbox was really read counts.
   if (Object.keys(read).length && !skipped.some((x) => !/geen IMAP-variabelen/.test(x))) await markInboxRead(o.now ?? new Date());
   return { read, skipped };
+}
+
+/** The first lines of a reply, without the quoted mail below it. */
+export function firstLines(text: string, maxLines = 6, maxChars = 500): string {
+  const lines: string[] = [];
+  for (const l of text.replace(/\r/g, "").split("\n")) {
+    if (/^>/.test(l) || /^On .+wrote:\s*$/.test(l) || /^-{2,}\s*Original Message/i.test(l)) break;
+    if (l.trim()) lines.push(l.trim());
+    if (lines.length >= maxLines) break;
+  }
+  return lines.join("\n").slice(0, maxChars);
+}
+
+/**
+ * A reply from a firm goes to Jarne at once (review, 16 Dec: time-critical money; notify.ts urgent), with the firm, the
+ * subject and the first lines, plus a short draft answer. The draft is only shown: nothing is ever sent by itself.
+ */
+export async function replyAlert(r: ReplyInfo, o: { draft: (r: ReplyInfo) => Promise<string>; send: (text: string) => Promise<void> }): Promise<void> {
+  let draft: string;
+  try {
+    draft = `✍️ Concept (niet verstuurd, pas aan en antwoord zelf vanuit ${r.mailbox}):\n${(await o.draft(r)).slice(0, 1200)}`;
+  } catch (err) {
+    draft = `(geen concept: ${(err as Error).message.slice(0, 120)})`;
+  }
+  await o.send(`📩 Crash Explainer: antwoord van ${r.firm} (${r.email})\nOnderwerp: ${r.subject || "(geen)"}\n\n${firstLines(r.text)}\n\n${draft}`);
 }

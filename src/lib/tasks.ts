@@ -23,23 +23,62 @@ export async function enqueueOnce(agentId: string, type: string, payload: Record
 }
 
 /**
- * On startup nothing can be running yet: a task still marked running was cut off by the restart
- * (usually a deploy). It goes back in the queue without counting the interrupted try.
+ * On startup nothing can be running yet: a task still marked running was cut off by the restart (usually a deploy).
+ * It goes back in the queue without counting the interrupted try, except a task that may be tried only once (it costs
+ * money or acts outside each try, review 16 Dec): that one is marked failed, so it never runs a second time by itself.
  */
-export async function requeueInterrupted(): Promise<number> {
+export async function requeueInterrupted(): Promise<{ requeued: number; failed: number }> {
+  const failed = await db.task.updateMany({
+    where: { status: "running", maxAttempts: { lte: 1 } },
+    data: { status: "failed", error: "onderbroken door een deploy" },
+  });
   const res = await db.task.updateMany({
     where: { status: "running", attempts: { gt: 0 } },
     data: { status: "pending", attempts: { decrement: 1 }, runAfter: new Date() },
   });
-  return res.count;
+  return { requeued: res.count, failed: failed.count };
 }
 
-/** The task the worker is on right now (read by the health check: a long task is not a stopped worker). */
+// Review (16 Dec): one serial worker with no timeout let a hanging job stop everything. Every handler now races a
+// timeout, and short ticks (under a minute by design) run in a lane of their own.
+export const DEFAULT_TIMEOUT_MIN = 15;
+const FAST_TIMEOUT_MIN = 5;
+/** Known long jobs (minutes); everything else gets DEFAULT_TIMEOUT_MIN. */
+export const TASK_TIMEOUT_MIN: Record<string, number> = {
+  "clipping:clip_make": 90,
+  "clipping:clip_make_ig": 90,
+  "clipping:clip_prefetch": 60,
+  "crash-explainer:gather_leads": 150,
+  "crash-explainer:gather_sites": 180,
+  "datawinkel:store_snapshot": 60,
+  "marketing:youtube_upload": 30,
+  "marketing:video_publish": 30,
+};
+/** Short ticks: never behind a long job. */
+export const FAST_LANE = new Set([
+  "ceo:telegram_tick",
+  "crash-explainer:send_tick",
+  "crash-explainer:process_inbox",
+  "marketing:video_autopost",
+  "copytrade:wallet_poll",
+  "copytrade:hl_poll",
+  "learner:paper_mark",
+]);
+export const isFastLane = (agentId: string, type: string) => FAST_LANE.has(`${agentId}:${type}`);
+export function taskTimeoutMs(agentId: string, type: string): number {
+  const key = `${agentId}:${type}`;
+  return (TASK_TIMEOUT_MIN[key] ?? (FAST_LANE.has(key) ? FAST_TIMEOUT_MIN : DEFAULT_TIMEOUT_MIN)) * 60_000;
+}
+export type Lane = "all" | "fast" | "slow";
+const fastPairs = () => [...FAST_LANE].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
+
+/** The task the slow lane is on right now (read by the health check: a long task is not a stopped worker). */
 export const currentTask: { since: Date | null; label: string | null } = { since: null, label: null };
 
-export async function runPendingTasks(agents: Map<string, AgentDefinition>, limit = 10): Promise<number> {
+export async function runPendingTasks(agents: Map<string, AgentDefinition>, limit = 10, lane: Lane = "all", o: { timeoutMs?: number } = {}): Promise<number> {
+  const laneWhere = lane === "fast" ? { OR: fastPairs() } : lane === "slow" ? { NOT: fastPairs() } : {};
   const due = await db.task.findMany({
-    where: { status: "pending", runAfter: { lte: new Date() } },
+    where: { status: "pending", runAfter: { lte: new Date() }, ...laneWhere },
     orderBy: { runAfter: "asc" },
     take: limit,
   });
@@ -51,13 +90,18 @@ export async function runPendingTasks(agents: Map<string, AgentDefinition>, limi
       data: { status: "running", attempts: { increment: 1 } },
     });
     if (claimed.count !== 1) continue;
-    currentTask.since = new Date();
-    currentTask.label = `${task.agentId}:${task.type}`;
+    const track = lane !== "fast";
+    if (track) {
+      currentTask.since = new Date();
+      currentTask.label = `${task.agentId}:${task.type}`;
+    }
     try {
-      await runTask(agents, task.id, task.agentId, task.type, task.payload as Record<string, unknown>);
+      await runTask(agents, task.id, task.agentId, task.type, task.payload as Record<string, unknown>, o.timeoutMs ?? taskTimeoutMs(task.agentId, task.type));
     } finally {
-      currentTask.since = null;
-      currentTask.label = null;
+      if (track) {
+        currentTask.since = null;
+        currentTask.label = null;
+      }
     }
     ran++;
   }
@@ -70,6 +114,7 @@ async function runTask(
   agentId: string,
   type: string,
   payload: Record<string, unknown>,
+  timeoutMs: number,
 ) {
   const log = agentLogger(agentId);
   const agent = agents.get(agentId);
@@ -92,10 +137,21 @@ async function runTask(
   }
 
   await db.agent.update({ where: { id: agentId }, data: { status: "running" } });
+  const ctrl = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
   try {
-    const result = await handler(payload, { taskId, log });
-    await db.task.update({
-      where: { id: taskId },
+    const run = handler(payload, { taskId, log, signal: ctrl.signal });
+    run.catch(() => undefined); // after a timeout its late failure has nowhere to go
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        ctrl.abort();
+        reject(new Error(`Time-out na ${Math.round(timeoutMs / 6000) / 10} min (de taak kan op de achtergrond nog doorlopen)`));
+      }, timeoutMs);
+    });
+    const result = await Promise.race([run, timeout]);
+    // Only while still running: a task already failed (timeout, debug agent) is not turned back into done.
+    await db.task.updateMany({
+      where: { id: taskId, status: "running" },
       data: { status: "done", result: toJson(result), error: null, finishedAt: new Date() },
     });
     await db.agent.update({
@@ -104,13 +160,36 @@ async function runTask(
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    await db.task.update({ where: { id: taskId }, data: { status: "failed", error: message } });
+    await db.task.updateMany({ where: { id: taskId, status: "running" }, data: { status: "failed", error: message } });
     await db.agent.update({
       where: { id: agentId },
       data: { status: "error", lastRunAt: new Date(), lastError: message },
     });
     await log.error(`Task ${type} failed: ${message}`, err, taskId);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+/**
+ * Retention (review, 16 Dec; nightly debug:retention): done tasks older than 30 days and info logs older than 60 days.
+ * Kept: every failed/escalated task, warnings and errors, and the last done run of each job (the dashboard reads it
+ * for "last success" and staleness, also of monthly jobs). Every other reader of tasks and logs looks back at most
+ * 30 days (dashboard 14 days, briefing 24 hours, learner feed 7 days).
+ */
+export async function pruneOld(now = new Date()): Promise<{ tasks: number; logs: number }> {
+  const taskCutoff = new Date(now.getTime() - 30 * 86_400_000);
+  const logCutoff = new Date(now.getTime() - 60 * 86_400_000);
+  const tasks = await db.$executeRaw`
+    DELETE FROM "Task" t
+    WHERE t."status" = 'done' AND COALESCE(t."finishedAt", t."updatedAt") < ${taskCutoff}
+      AND EXISTS (
+        SELECT 1 FROM "Task" n
+        WHERE n."agentId" = t."agentId" AND n."type" = t."type" AND n."status" = 'done'
+          AND (COALESCE(n."finishedAt", n."updatedAt"), n."id") > (COALESCE(t."finishedAt", t."updatedAt"), t."id")
+      )`;
+  const logs = await db.log.deleteMany({ where: { level: "info", createdAt: { lt: logCutoff } } });
+  return { tasks, logs: logs.count };
 }
 
 function toJson(value: unknown) {

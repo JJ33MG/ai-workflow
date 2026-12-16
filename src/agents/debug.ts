@@ -3,6 +3,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { apiSpendTodayCents } from "../lib/budget.js";
 import { askText, isClaudeConfigured } from "../lib/claude.js";
 import { toDigest } from "../lib/notify.js";
+import { pruneOld, taskTimeoutMs } from "../lib/tasks.js";
 import { diagnose } from "../lib/troubleshoot.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -14,12 +15,21 @@ export function retryDelayMs(attempts: number): number {
   return Math.min(2 ** attempts, 60) * 60 * 1000;
 }
 
+/** Running too long to be alive: past its own timeout plus a margin (a long known job is not stuck at 30 minutes). */
+export function isStuck(t: { agentId: string; type: string; updatedAt: Date }, now: number): boolean {
+  return t.updatedAt.getTime() < now - Math.max(STUCK_AFTER_MS, taskTimeoutMs(t.agentId, t.type) + 5 * 60_000);
+}
+
 async function check(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
   const now = Date.now();
 
   // 1. Tasks stuck in "running" (crash or restart mid-task) count as failed.
-  const stuck = await db.task.updateMany({
+  const running = await db.task.findMany({
     where: { status: "running", updatedAt: { lt: new Date(now - STUCK_AFTER_MS) }, id: { not: taskId } },
+    select: { id: true, agentId: true, type: true, updatedAt: true },
+  });
+  const stuck = await db.task.updateMany({
+    where: { id: { in: running.filter((t) => isStuck(t, now)).map((t) => t.id) }, status: "running" },
     data: { status: "failed", error: "Stuck in running state (process restart or hang)" },
   });
 
@@ -99,8 +109,16 @@ export const debugAgent: AgentDefinition = {
   chatTasks: ["check"],
   description: "Bewaakt alle agents: probeert mislukte taken opnieuw, meldt wat blijft mislukken en let op het Claude-budget.",
   dependsOn: ["database", "telegram"],
-  handlers: { check },
+  handlers: {
+    check,
+    retention: async (_p, { log, taskId }) => {
+      const r = await pruneOld();
+      if (r.tasks || r.logs) await log.info(`Opgeruimd: ${r.tasks} oude afgewerkte taken, ${r.logs} oude info-logregels`, r, taskId);
+      return r;
+    },
+  },
   taskInfo: {
     check: "Mislukte taken opnieuw proberen, vastgelopen taken vrijmaken, herhaalde fouten melden met de waarschijnlijke oplossing",
+    retention: "Elke nacht: afgewerkte taken ouder dan 30 dagen en info-logregels ouder dan 60 dagen wissen (fouten, waarschuwingen en de laatste run van elke taak blijven)",
   },
 };

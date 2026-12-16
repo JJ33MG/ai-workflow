@@ -10,6 +10,7 @@
 //  - orders from the public offer page /crash-explainer, stored and shown on the dashboard, each with the firm's three
 //    confirmations (authorised to share, medical records and needless personal data removed, our terms accepted with
 //    their version); the case files themselves are handled in lib/crashFiles.ts (encrypted, logged, purged).
+import { safeFetch } from "./safeFetch.js";
 import { z } from "zod";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
@@ -237,9 +238,10 @@ export interface LeadDeps {
 const UA = "CrashExplainerBot/0.1 (+business contact lookup; respects robots.txt)";
 export const realLeadDeps: LeadDeps = {
   fetchText: async (url, init) => {
-    const { timeoutMs, ...rest } = init ?? {};
-    const r = await fetch(url, { ...rest, headers: { "user-agent": UA, ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(timeoutMs ?? 20_000), redirect: "follow" });
-    return { ok: r.ok, status: r.status, text: r.ok ? (await r.text()).slice(0, 600_000) : "" };
+    // Review (16 Dec): the firm's URL comes from outside, so https only, max 3 checked redirects, no internal address,
+    // and at most 600 kB read (lib/safeFetch.ts).
+    const r = await safeFetch(url, { ...init, headers: { "user-agent": UA, ...(init?.headers ?? {}) }, maxBytes: 600_000, truncate: true });
+    return { ok: r.ok, status: r.status, text: r.ok ? r.body.toString("utf8") : "" };
   },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 };

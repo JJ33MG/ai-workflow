@@ -11,6 +11,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
 import { db } from "../db.js";
+import { safeFetch, SafeFetchError, type SafeResponse } from "./safeFetch.js";
 
 export const FILES_KEY_ENV = "CRASH_FILES_KEY";
 export const PURGE_AFTER_DAYS = 30;
@@ -150,12 +151,17 @@ export async function listCaseFiles(caseId: string): Promise<string[]> {
 export interface BinResponse { ok: boolean; status: number; contentType: string; fileName: string; data: Buffer }
 export type FetchBin = (url: string) => Promise<BinResponse>;
 export const realFetchBin: FetchBin = async (url) => {
-  const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(120_000) });
-  const len = Number(r.headers.get("content-length") ?? 0);
-  if (len > MAX_BYTES) return { ok: false, status: 413, contentType: "", fileName: "", data: Buffer.alloc(0) };
+  // Review (16 Dec): https only, max 3 checked redirects, no internal address, streamed with the size cap (lib/safeFetch.ts).
+  let r: SafeResponse;
+  try {
+    r = await safeFetch(url, { timeoutMs: 120_000, maxBytes: MAX_BYTES });
+  } catch (err) {
+    if (err instanceof SafeFetchError && err.code === "too_large") return { ok: false, status: 413, contentType: "", fileName: "", data: Buffer.alloc(0) };
+    throw err;
+  }
   const cd = r.headers.get("content-disposition") ?? "";
   const fileName = decodeURIComponent(cd.match(/filename\*=UTF-8''([^;]+)/i)?.[1] ?? cd.match(/filename="?([^";]+)"?/i)?.[1] ?? "");
-  return { ok: r.ok, status: r.status, contentType: r.headers.get("content-type") ?? "", fileName, data: Buffer.from(await r.arrayBuffer()) };
+  return { ok: r.ok, status: r.status, contentType: r.headers.get("content-type") ?? "", fileName, data: r.body };
 };
 
 /** Copies the file behind the case's link into encrypted storage. Refuses without the key before fetching anything. */

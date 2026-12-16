@@ -734,6 +734,8 @@ model CrashEmail {
   mailbox    String?
   messageId  String?
   unsubToken String?   @unique
+  /// When it was claimed for sending (approved -> sending); one still "sending" 15 minutes later is flagged, never resent.
+  claimedAt  DateTime?
 
   @@index([status, createdAt])
 }

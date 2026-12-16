@@ -369,7 +369,7 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     used.add(pick.id);
     // The opt-out token is saved with the claim, so the link in a mail that left always works.
     const token = pick.unsubToken ?? randomBytes(18).toString("base64url");
-    const claimed = await db.crashEmail.updateMany({ where: { id: pick.id, status: "approved" }, data: { status: "sending", mailbox: m.address, unsubToken: token } });
+    const claimed = await db.crashEmail.updateMany({ where: { id: pick.id, status: "approved" }, data: { status: "sending", mailbox: m.address, unsubToken: token, claimedAt: now } });
     if (!claimed.count) continue;
     const msg = buildMessage({ mailbox: m, to: pick.lead.email, subject: pick.subject, body: pick.body, token, emailId: pick.id, base: o.base });
     let r: { messageId?: string | null };
@@ -394,6 +394,18 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
   }
   if (Object.keys(skipped).includes("fout bij verzenden")) await applyHealth({ now, notify: o.notify });
   return { sent, reasons: [], skipped };
+}
+
+/**
+ * E-mails claimed for sending more than 15 minutes ago and still "sending" (review, 16 Dec): the process stopped between
+ * the claim and the result, so whether the mail left is unknown. They are flagged for Jarne, never resent.
+ */
+export async function stuckSending(now = new Date()) {
+  return db.crashEmail.findMany({
+    where: { status: "sending", OR: [{ claimedAt: { lt: new Date(now.getTime() - 15 * 60_000) } }, { claimedAt: null }] },
+    include: { lead: { select: { firmName: true, email: true } } },
+    orderBy: { createdAt: "asc" },
+  });
 }
 
 // ------------------------------------------------------------------ opt-out

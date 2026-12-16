@@ -18,7 +18,7 @@ import { importEtsyStats } from "./lib/etsyStats.js";
 import { loadPrintifyCatalog } from "./agents/printifyFlow.js";
 import { isPrintifyConfigured } from "./integrations/printify.js";
 import { config } from "./config.js";
-import { clipsInstagram, clipsRedirectUri, finishClipsLink, probe } from "./integrations/instagramClips.js";
+import { buildClipsAuthUrl, clipsInstagram, clipsRedirectUri, finishClipsLink, probe } from "./integrations/instagramClips.js";
 import { isPublishing, publishInstagramClip } from "./agents/clipping.js";
 import { setPlanStatus } from "./brain.js";
 import { ChatUnavailableError, chatHistory, sendChat } from "./chat.js";
@@ -78,7 +78,7 @@ import { jsonBodies } from "./lib/rateLimit.js";
 import { paperView } from "./agents/paperPortfolio.js";
 import { parseSimParams } from "./lib/learnerSim.js";
 
-const app = express();
+export const app = express();
 function isAdmin(req: Request): boolean {
   // ?token= only for the OAuth start pages opened in a browser; everywhere else it would end up in history and logs.
   const fromUrl = req.path.startsWith("/auth/") ? String(req.query.token ?? "") : "";
@@ -818,7 +818,7 @@ app.get("/api/instagram/callback", async (req, res) => {
   const page = (msg: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px/1.5 system-ui;max-width:560px;margin:48px auto;padding:0 16px">${esc(msg)}</body>`;
   if (req.query.error) { res.status(400).send(page(`Koppelen afgebroken: ${String(req.query.error_description ?? req.query.error)}`)); return; }
   try {
-    const link = await finishClipsLink(String(req.query.code ?? ""));
+    const link = await finishClipsLink(String(req.query.code ?? ""), String(req.query.state ?? ""));
     const who = link.username ? `@${link.username}` : "het account (Instagram-id nog niet gevonden, Claude kijkt het na)";
     await agentLogger("clipping").info(`Instagram gekoppeld voor clips: ${who}`);
     res.send(page(`Instagram gekoppeld: ${who}. Je kunt dit tabblad sluiten.`));
@@ -826,9 +826,17 @@ app.get("/api/instagram/callback", async (req, res) => {
     res.status(400).send(page(`Koppelen mislukt: ${(err as Error).message}`));
   }
 });
+// Review (16 Dec): the login link for the clips account, with an OAuth state the callback checks.
+app.get("/api/instagram/clips/connect", requireAdmin, async (_req, res) => {
+  try {
+    res.json({ url: await buildClipsAuthUrl() });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
 app.get("/api/instagram/clips/status", requireAdmin, async (_req, res) => {
   const link = await clipsInstagram();
-  if (!link) { res.json({ linked: false, redirectUri: clipsRedirectUri() }); return; }
+  if (!link) { res.json({ linked: false, redirectUri: clipsRedirectUri(), connect: "/api/instagram/clips/connect" }); return; }
   res.json({ linked: true, igId: link.igId, username: link.username, at: link.at, seen: await probe(link.token) });
 });
 app.post("/api/videos/youtube", requireAdmin, async (req, res) => {
@@ -1171,8 +1179,9 @@ app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: 
 async function main() {
   if (!config.adminToken) console.warn("ADMIN_TOKEN is not set: the /api routes will refuse every request.");
   await syncAgents();
-  const requeued = await requeueInterrupted();
-  if (requeued) console.log(`Requeued ${requeued} task(s) cut off by the last restart`);
+  const cut = await requeueInterrupted();
+  if (cut.requeued) console.log(`Requeued ${cut.requeued} task(s) cut off by the last restart`);
+  if (cut.failed) console.log(`${cut.failed} task(s) that may run only once were cut off by the restart: marked failed, not run again`);
   // Printful product and print size: loaded if found before (also needed to handle an Etsy order), otherwise looked up
   // in the background; not while Jarne has the Etsy shop stopped (15 Dec, businesses.ts).
   const shopOn = isActiveBusiness("etsy-pod");
@@ -1204,4 +1213,5 @@ async function main() {
   process.on("SIGTERM", shutdown);
 }
 
-void main();
+// Tests import the app without starting cron, the worker or Telegram polling (review, 16 Dec: test/api-auth.test.ts).
+if (!process.env.VITEST) void main();

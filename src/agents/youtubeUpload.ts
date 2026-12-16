@@ -284,6 +284,13 @@ export async function translateKit(title: string, description: string, business?
     prompt: `Title: ${title}\n\nDescription:\n${description}`,
   });
 }
+const UPLOAD_STARTED_KEY = "youtube.uploadStarted";
+async function setUploadStarted(videoUrl: string, mark: { at: string; taskId?: string } | null) {
+  const all = (await getSetting<Record<string, { at: string; taskId?: string }>>(UPLOAD_STARTED_KEY)) ?? {};
+  if (mark) all[videoUrl] = mark;
+  else delete all[videoUrl];
+  await setSetting(UPLOAD_STARTED_KEY, all);
+}
 const localFile = (url: string) => path.join(videosDir(), path.basename(new URL(url).pathname));
 
 /** After the Approve: the upload itself. Safe to repeat: a video with a YouTube link is never uploaded again. */
@@ -327,9 +334,26 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
     try { resource = withLocalizations(resource, await api.translate(v.ytTitle ?? v.title, description, v.business)); langs = ", in 6 talen"; }
     catch { langs = " (vertalen lukte niet; alleen Engels)"; }
   }
-  const r = await api.uploadVideo(access, resource, mp4);
+  // Review (16 Dec): a deploy between the upload and markPosted would upload the same video again after the restart. The
+  // marker is stored before the call; while it stands without a recorded link, the video is never sent again.
+  const started = (await getSetting<Record<string, { at: string; taskId?: string }>>(UPLOAD_STARTED_KEY)) ?? {};
+  if (started[videoUrl]) {
+    const msg = `${v.title}: een upload naar YouTube is al gestart op ${started[videoUrl].at} zonder opgeslagen link; niet opnieuw geüpload. Kijk in Studio of hij er staat en zet de link met de hand (of wis youtube.uploadStarted voor deze video).`;
+    await toDigest("video", `⚠️ ${v.title}: upload al gestart zonder link, niet opnieuw geprobeerd → Problemen`, { kind: "youtube_upload_unknown" }).catch(() => undefined);
+    throw new Error(msg);
+  }
+  await setUploadStarted(videoUrl, { at: new Date().toISOString(), taskId });
+  let r: Awaited<ReturnType<Api["uploadVideo"]>>;
+  try {
+    r = await api.uploadVideo(access, resource, mp4);
+  } catch (err) {
+    // Only when YouTube refused to open the upload session is it certain that nothing went up.
+    if (/^YouTube weigerde de upload te starten/.test((err as Error).message)) await setUploadStarted(videoUrl, null);
+    throw err;
+  }
   const url = `https://www.youtube.com/watch?v=${r.id}`;
   await markPosted(videoUrl, url);
+  await setUploadStarted(videoUrl, null);
   let linked = "";
   if (key && !isShort && api.updateSnippet) {
     const r2 = await linkShorts(access, await videoLibrary(), key, url, api.updateSnippet);

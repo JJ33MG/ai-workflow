@@ -3,6 +3,8 @@ import type { AgentLogger } from "../lib/logger.js";
 export interface TaskContext {
   taskId?: string;
   log: AgentLogger;
+  /** Aborted when the task's timeout passes (lib/tasks.ts); a handler may pass it on to fetch or stop its loop. */
+  signal?: AbortSignal;
 }
 
 export type TaskHandler = (payload: Record<string, unknown>, ctx: TaskContext) => Promise<unknown>;

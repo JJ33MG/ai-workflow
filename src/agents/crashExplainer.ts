@@ -5,13 +5,27 @@ import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { saveCard } from "../lib/approvalCard.js";
 import { AGENT_ID, BUSINESS_ID, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, requestReview } from "../lib/crashExplainer.js";
 import { fetchCaseFiles, purgeDueCases } from "../lib/crashFiles.js";
-import { processInboxes } from "../lib/crashIntake.js";
-import { sendTick } from "../lib/crashSending.js";
+import { config } from "../config.js";
+import { getSetting, setSetting } from "../db.js";
+import { askText } from "../lib/claude.js";
+import { processInboxes, type ReplyInfo, replyAlert } from "../lib/crashIntake.js";
+import { sendTick, stuckSending } from "../lib/crashSending.js";
 import { toDigest, urgent } from "../lib/notify.js";
 import { runCrashLearnDaily, runCrashLearnPropose, runCrashLearnRetro } from "./crashLearning.js";
 import type { AgentDefinition } from "./types.js";
 
 registerApprovalExecutor(REVIEW_KIND, approveReviewed);
+
+/** A short draft answer to a firm's reply (cheap model): only shown to Jarne, never sent by itself. */
+export async function draftReply(r: ReplyInfo): Promise<string> {
+  return askText({
+    agentId: AGENT_ID, purpose: "Crash Explainer: conceptantwoord op een kantoor", model: config.models.cheap, effort: "low", maxTokens: 600,
+    system: "You draft a short, plain reply (max 90 words) from Jarne of Crash Explainer, who makes illustrative crash animations for personal-injury law firms, to a firm that answered his cold e-mail. Answer what they asked; never invent prices, dates or facts you were not given (write [price] or [date] where Jarne must fill one in). No sign-off beyond 'Jarne'.",
+    prompt: `Firm: ${r.firm}\nSubject: ${r.subject}\n\nTheir reply:\n${r.text.slice(0, 3000)}`,
+  });
+}
+
+const STUCK_FLAGGED_KEY = "crashExplainer.stuckFlagged";
 
 export const crashExplainerAgent: AgentDefinition = {
   id: AGENT_ID,
@@ -44,6 +58,16 @@ export const crashExplainerAgent: AgentDefinition = {
     // Telegram at once (account risk); what was sent goes to the digest.
     send_tick: async (_p, { log }) => {
       const r = await sendTick({ notify: (text) => urgent(text, { kind: "crash_send_pause" }) });
+      // Review (16 Dec): an e-mail still "sending" 15 minutes after its claim may or may not have left: flagged once as a
+      // problem for Jarne (an error in the log), never resent.
+      const stuck = await stuckSending();
+      const flagged = new Set((await getSetting<string[]>(STUCK_FLAGGED_KEY)) ?? []);
+      const fresh = stuck.filter((e) => !flagged.has(e.id));
+      if (fresh.length) {
+        await log.error(`Crash Explainer: ${fresh.length} e-mail(s) blijven op "sending" staan (meer dan 15 min): onbekend of ze vertrokken zijn, niet opnieuw verstuurd. Kijk in de verzonden map van de mailbox.`,
+          { emails: fresh.map((e) => ({ id: e.id, to: e.lead.email, firm: e.lead.firmName, mailbox: e.mailbox, claimedAt: e.claimedAt })) });
+        await setSetting(STUCK_FLAGGED_KEY, [...stuck.map((e) => e.id)]);
+      }
       if (r.sent) {
         await log.info(`Crash Explainer: ${r.sent} e-mail(s) verstuurd`, r);
         await toDigest("focus", `Crash Explainer: ${r.sent} koude mail(s) verstuurd.`, { kind: "crash_sent", key: "crash_sent" });
@@ -51,10 +75,9 @@ export const crashExplainerAgent: AgentDefinition = {
       return r;
     },
     process_inbox: async (_p, { log }) => {
-      const r = await processInboxes();
+      // Review (16 Dec): a firm's reply is time-critical money: to Jarne at once with a draft that is never sent by itself.
+      const r = await processInboxes({ onReply: (reply) => replyAlert(reply, { draft: draftReply, send: (text) => urgent(text, { kind: "crash_reply" }) }) });
       await log.info(`Bounces/antwoorden verwerkt`, r);
-      const replies = Object.values(r.read).reduce((a, c) => a + c.reply, 0);
-      if (replies) await toDigest("focus", `Crash Explainer: ${replies} antwoord(en) van kantoren; lees ze in de mailbox.`, { kind: "crash_replies" });
       return r;
     },
     // Case files (Jarne, 15 Dec): copy the firm's file into encrypted storage, and purge 30 days after delivery.
@@ -80,7 +103,7 @@ export const crashExplainerAgent: AgentDefinition = {
     draft_emails: "Schrijft korte conceptmails (goedkoop model) volgens de landentabel; de eerste 10 gaan als één goedkeuring naar Jarne, daarna worden goede concepten vanzelf goedgekeurd. Verstuurt niets.",
     gather_sites: "Controleert een lijst kantoorsites (tweede leadbron) zoals bij OpenStreetMap: robots.txt, alleen info@/intake@ op de eigen site, bewijs per land.",
     send_tick: "Elke 5 minuten: verstuurt hoogstens 1 mail per mailbox volgens de opwarmcurve, alleen op werkdagen in de werkuren van de ontvanger; pauzeert bij slechte cijfers. Niets zolang DRY_RUN of de poort dicht is.",
-    process_inbox: "Leest bounces, antwoorden en klachten via IMAP (alleen als de variabelen bestaan) en zet ze in de cijfers; AI-antwoorden blijven uit.",
+    process_inbox: "Leest bounces, antwoorden en klachten via IMAP (alleen als de variabelen bestaan) en zet ze in de cijfers; een antwoord van een kantoor gaat meteen naar Jarne met een concept dat nooit vanzelf verstuurd wordt.",
     fetch_order_files: "Haalt het bestand achter de deellink van een zaak op en bewaart het versleuteld (AES-256-GCM); weigert zonder CRASH_FILES_KEY.",
     purge_files: "Wist elke nacht de dossierbestanden en werkmap van zaken die 30 dagen geleden geleverd of geannuleerd zijn (gelogd).",
     learn_daily: "Elke nacht om 03:03: KPI's uit de eigen mails (antwoorden, bounces, afmeldingen, klachten, bestellingen), tests bijwerken, één onderzoeksvraag met bronnen, papierstudie per onderwerp, staat en soort kantoor.",

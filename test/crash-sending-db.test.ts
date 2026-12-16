@@ -214,6 +214,33 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect(r.skipped.join(" ")).toMatch(/geen IMAP/);
   });
 
+  it("a reply from a firm is handed on at once with the firm, the subject and the first lines (review, 16 Dec)", async () => {
+    await ready({ boxes: 1 }); await approvedLead("info@b-law.test");
+    await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+    const box = await db.crashMailbox.findFirstOrThrow();
+    const got: { firm: string; email: string; subject: string; text: string }[] = [];
+    const raw = "From: Info <info@b-law.test>\nSubject: Re: Crash animations\n\nHow much for two cars?\nWe have a trial in March.";
+    await ci.processInbound([raw], box, async (r) => { got.push(r); });
+    await ci.processInbound([raw], box, async (r) => { got.push(r); });     // the same reply again: not twice
+    expect(got).toEqual([expect.objectContaining({ firm: "b-law.test", email: "info@b-law.test", subject: "Re: Crash animations", text: expect.stringContaining("How much for two cars?") })]);
+  });
+
+  it("an e-mail stuck in sending for more than 15 minutes is found (and never put back in the queue)", async () => {
+    await ready({ boxes: 1 });
+    const e = await approvedLead("intake@a-law.test");
+    await db.crashEmail.update({ where: { id: e.id }, data: { status: "sending", claimedAt: new Date(WED.getTime() - 16 * 60_000) } });
+    const fresh = await approvedLead("info@b-law.test");
+    await db.crashEmail.update({ where: { id: fresh.id }, data: { status: "sending", claimedAt: new Date(WED.getTime() - 5 * 60_000) } });
+    expect((await cs.stuckSending(WED)).map((x) => x.id)).toEqual([e.id]);
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: e.id } })).status).toBe("sending");
+  });
+
+  it("the claim records when sending started", async () => {
+    await ready({ boxes: 1 }); const e = await approvedLead("intake@a-law.test");
+    await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: e.id } }))).toMatchObject({ status: "sent", claimedAt: WED });
+  });
+
   it("drafting follows the country table, and after Jarne's first review good drafts are approved by themselves", async () => {
     await setSetting(ce.SETTINGS_KEY, { postalAddress: "1 Main St, Austin, TX 78701" });
     await db.crashLead.create({ data: { firmName: "Kanzlei", email: "info@kanzlei.test", website: "https://kanzlei.test", sourceUrl: "https://kanzlei.test/", source: "test", country: "DE" } });

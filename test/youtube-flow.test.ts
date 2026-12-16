@@ -72,6 +72,32 @@ describe("youtube flow", () => {
     await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log } as never, api, false);
     expect(uploads).toBe(1);
   });
+  it("refuses a second upload while an earlier one started without a recorded result (deploy between upload and link)", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    await writeFile(path.join(dir, "videos", "abcd1234.mp4"), Buffer.from("fake mp4"));
+    let uploads = 0;
+    // The process dies right after YouTube took the video: the link is never saved.
+    const dying = { refreshAccess: async () => "access", uploadVideo: async () => { uploads++; throw new Error("SIGTERM"); }, setThumbnail: async () => undefined };
+    await expect(yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, dying, false)).rejects.toThrow("SIGTERM");
+    expect((settings.get("youtube.uploadStarted") as Record<string, unknown>)[VIDEO]).toBeTruthy();
+    const ok = { refreshAccess: async () => "access", uploadVideo: async () => { uploads++; return { id: "v2", privacyStatus: "public" }; }, setThumbnail: async () => undefined };
+    await expect(yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, ok, false)).rejects.toThrow(/al gestart/);
+    expect(uploads).toBe(1);
+  });
+  it("clears the marker when YouTube refused to start the upload (nothing went up), and after a recorded result", async () => {
+    settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    await writeFile(path.join(dir, "videos", "abcd1234.mp4"), Buffer.from("fake mp4"));
+    const refused = { refreshAccess: async () => "access", uploadVideo: async () => { throw new Error("YouTube weigerde de upload te starten (HTTP 403): quota"); }, setThumbnail: async () => undefined };
+    await expect(yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, refused, false)).rejects.toThrow(/weigerde/);
+    expect((settings.get("youtube.uploadStarted") as Record<string, unknown>)[VIDEO]).toBeUndefined();
+    const ok = { refreshAccess: async () => "access", uploadVideo: async () => ({ id: "v3", privacyStatus: "public" }), setThumbnail: async () => undefined };
+    await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log: { info: async () => undefined } } as never, ok, false);
+    expect((settings.get("youtube.uploadStarted") as Record<string, unknown>)[VIDEO]).toBeUndefined();
+  });
   it("does not upload while the channel's YouTube is paused (12 Dec: Black Box Shorts on hold)", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     settings.set("social.paused", { "black-box-files:youtube": "even stil" });
