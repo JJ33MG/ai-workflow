@@ -104,7 +104,16 @@ export async function noteXWarnings(warnings: XWarningNote[], now: Date): Promis
 }
 
 /** One "instappen" of the learning trader into the paper portfolio, within the limits. Returns a short note. */
-export async function paperEnter(s: PaperSignal, deps: { quote?: QuoteFn; now?: Date } = {}): Promise<string> {
+// Entries are handled one at a time (16 Dec): three traders bought the same coin in the same second, and parallel
+// entries all passed the checks (one per coin, 5 open at most) before any of them was stored.
+let entryQueue: Promise<unknown> = Promise.resolve();
+export function paperEnter(s: PaperSignal, deps: { quote?: QuoteFn; now?: Date } = {}): Promise<string> {
+  const run = entryQueue.then(() => paperEnterNow(s, deps));
+  entryQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function paperEnterNow(s: PaperSignal, deps: { quote?: QuoteFn; now?: Date } = {}): Promise<string> {
   const now = deps.now ?? s.at;
   const start = await paperStart(now);
   if (s.at.getTime() < Date.parse(start.at)) return "papier: van vóór de start";

@@ -81,6 +81,17 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
     expect(await paperEnter({ journalId: "other", label: "COIN1", symbol: `${PFX}TOK1`, chain: "solana", source: "fomo", side: "long", priceUsd: 1, at: at(30), score: 80, reason: "x", features: {} })).toBe("papier: niet (zit er al in)");
   });
 
+  // 16 Dec: three traders bought BROK in the same second; five parallel entries all passed the checks before any was
+  // stored, so the portfolio held 9 positions (limit 5) with €25 in one coin.
+  it("entries that arrive at the same moment are handled one by one: one position per coin, never more than 5 open", async () => {
+    const same = (j: string) => paperEnter({ journalId: j, label: "BROK", symbol: `${PFX}BROK`, chain: "hyperliquid", source: "hyperliquid", side: "long", priceUsd: 1, at: at(5), score: 99, reason: "x", features: {} });
+    const many = (i: number) => paperEnter({ journalId: `m${i}`, label: `M${i}`, symbol: `${PFX}M${i}`, chain: "hyperliquid", source: "hyperliquid", side: "long", priceUsd: 1, at: at(5), score: 99, reason: "x", features: {} });
+    await Promise.all([same("b1"), same("b2"), same("b3"), same("b4"), same("b5")]);
+    expect(await db.paperTrade.count({ where: { symbol: `${PFX}BROK` } })).toBe(1);
+    await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(many));
+    expect(await db.paperTrade.count({ where: { closedAt: null } })).toBe(5);
+  });
+
   it("never buys a coin with a warning on X known in the last 24 hours, and only notes a warning on an open position", async () => {
     const warn = (uid: string, ticker: string, knownAt: Date) => db.marketSignal.create({ data: { uid: `${PFX}${uid}`, source: "x", kind: "x_warning", coins: [ticker], value: { ticker, contract: null, reason: "dev sold everything", url: "https://x.com/s/status/1" }, at: knownAt, knownAt } });
     await warn("w7", "COIN7", at(-60));
