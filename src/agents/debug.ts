@@ -6,6 +6,7 @@ import { toDigest } from "../lib/notify.js";
 import { pruneOld, taskTimeoutMs } from "../lib/tasks.js";
 import { diagnose } from "../lib/troubleshoot.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
+import { runDebugLearnDaily, runDebugLearnPropose, runDebugLearnRetro } from "./opsLearning.js";
 
 const ID = "debug";
 const STUCK_AFTER_MS = 30 * 60 * 1000;
@@ -63,7 +64,7 @@ async function check(_payload: Record<string, unknown>, { log, taskId }: TaskCon
       try {
         diagnosis = await askText({
           agentId: ID,
-          purpose: "debug_diagnosis",
+          purpose: "escalation_diagnosis", // not "debug_…": that prefix is the learning loop's own cost (ownCostsOnly)
           effort: "low",
           maxTokens: 2000,
           system:
@@ -116,9 +117,17 @@ export const debugAgent: AgentDefinition = {
       if (r.tasks || r.logs) await log.info(`Opgeruimd: ${r.tasks} oude afgewerkte taken, ${r.logs} oude info-logregels`, r, taskId);
       return r;
     },
+    // Every agent learns (Jarne, 15 Dec): the shared learning loop (agents/opsLearning.ts). Proposes internal tests only.
+    learn_daily: (_p, ctx) => runDebugLearnDaily({ log: ctx.log, taskId: ctx.taskId }),
+    learn_propose: (_p, ctx) => runDebugLearnPropose({ log: ctx.log, taskId: ctx.taskId }),
+    learn_retro: (_p, ctx) => runDebugLearnRetro({ log: ctx.log, taskId: ctx.taskId }),
   },
+  maxAttempts: { learn_daily: 1, learn_propose: 1, learn_retro: 2 },
   taskInfo: {
     check: "Mislukte taken opnieuw proberen, vastgelopen taken vrijmaken, herhaalde fouten melden met de waarschijnlijke oplossing",
+    learn_daily: "Elke nacht om 03:53: KPI's uit de takentabel (incidenten, hersteltijd, open, door retry gered, geëscaleerd; deploy-onderbrekingen niet meegeteld), tests bijwerken, post-mortem met één lesvoorstel per herhaalde fout (zelfde agent:taak 2+ keer in 7 dagen); woensdag één onderzoeksvraag met bronnen.",
+    learn_propose: "Maandag en donderdag om 03:58: hoogstens één interne test (retry-beleid, drempels, groeperen van meldingen; criticus eerst), max 2 per week, naar jou ter goedkeuring. Verandert zelf niets en verbergt geen fouten.",
+    learn_retro: "Elke zondag om 04:18: retro, richtlijnen bijwerken, één regel in het overzicht.",
     retention: "Elke nacht: afgewerkte taken ouder dan 30 dagen en info-logregels ouder dan 60 dagen wissen (fouten, waarschuwingen en de laatste run van elke taak blijven)",
   },
 };

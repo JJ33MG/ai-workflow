@@ -104,6 +104,11 @@ export async function telegramLog(day = pragueClock(new Date()).day): Promise<Lo
   return (await rows<LogEvent>(LOG)).map((r) => r.value).filter((e) => pragueClock(new Date(e.at)).day === day);
 }
 
+/** Every logged event still kept (the log keeps 7 days), oldest first: for the CEO agent's learning loop. */
+export async function telegramEvents(): Promise<LogEvent[]> {
+  return (await rows<LogEvent>(LOG)).map((r) => r.value);
+}
+
 const COUNTED: Category[] = ["approval", "idea", "urgent"];
 /** Separate messages sent today that count towards the cap. */
 export async function sentToday(now = new Date()): Promise<number> {

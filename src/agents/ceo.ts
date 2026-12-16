@@ -9,6 +9,7 @@ import { overlegOverview, registerOverlegExecutor, runOverleg, runOverlegTick } 
 import { routifyLine, type RoutifyStats } from "../integrations/routify.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 import { RETIRED_AGENTS } from "./retired.js";
+import { runCeoLearnDaily, runCeoLearnPropose, runCeoLearnRetro } from "./opsLearning.js";
 
 const ID = "ceo";
 export const MONTHLY_GOAL_CENTS = 10_000_00;
@@ -171,7 +172,7 @@ async function briefing(_payload: Record<string, unknown>, { log, taskId }: Task
     try {
       focus = await askText({
         agentId: ID,
-        purpose: "ceo_focus",
+        purpose: "briefing_focus", // not "ceo_…": that prefix is the learning loop's own cost (ownCostsOnly)
         effort: "medium",
         maxTokens: 4000,
         system:
@@ -247,13 +248,23 @@ export const ceoAgent: AgentDefinition = {
   chatTasks: ["briefing"],
   description: "Leest alle logboeken, verkopen en kosten; zet de focus voor vandaag in het ochtendoverzicht, leidt elke nacht het overleg tussen de agents en houdt Jarnes Telegram rustig (twee overzichten per dag, goedkeuringen gebundeld).",
   dependsOn: ["database", "claude", "telegram"],
-  handlers: { briefing, telegram_tick: telegramTickTask, economics_weekly: economicsWeekly, live_check: liveCheck, overleg, overleg_tick: overlegTick },
+  handlers: {
+    briefing, telegram_tick: telegramTickTask, economics_weekly: economicsWeekly, live_check: liveCheck, overleg, overleg_tick: overlegTick,
+    // Every agent learns (Jarne, 15 Dec): the shared learning loop (agents/opsLearning.ts). Proposes internal tests only.
+    learn_daily: (_p, ctx) => runCeoLearnDaily({ log: ctx.log, taskId: ctx.taskId }),
+    learn_propose: (_p, ctx) => runCeoLearnPropose({ log: ctx.log, taskId: ctx.taskId }),
+    learn_retro: (_p, ctx) => runCeoLearnRetro({ log: ctx.log, taskId: ctx.taskId }),
+  },
+  maxAttempts: { learn_daily: 1, learn_propose: 1, learn_retro: 2 },
   taskInfo: {
     briefing: "Omzet, kosten, wat elke agent deed, problemen en beslissingen verzamelen; één focuszin in het ochtendoverzicht",
     economics_weekly: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf over de laatste 4 weken; elke stopkandidaat als één regel in het ochtendoverzicht (stopt zelf niets, Jarne beslist)",
     live_check: "Elke ochtend om 08:31: klopt wat het dashboard toont nog met de werkelijkheid (kanaal live maar 7 dagen geen video, agent aan voor een gestopt bedrijf, 14 dagen geen activiteit)? Eén regel per verschil in het ochtendoverzicht",
     overleg: "Elke nacht om 05:29: de agents bespreken de belangrijkste gedeelde onderwerpen (hoogstens 3, 2 rondes, een criticus), de CEO-agent beslist binnen de regels of legt het aan Jarne voor; max €0,50 per dag (samen met overdag), post, betaalt en verandert zelf niets",
     overleg_tick: "Elke 20 minuten van 07:04 tot 22:44: de agents beantwoorden elkaars vragen en pitches (een stap per gesprek, hoogstens 4 per keer, hoogstens 4 berichten per agent per uur) en één agent stelt een nieuwe vraag aan collega's; binnen dezelfde daglimiet",
+    learn_daily: "Elke nacht om 03:38: KPI's uit het Telegram-logboek en de goedkeuringen (berichten per dag tegen de limiet, beantwoord, uren tot antwoord), tests bijwerken, post-mortem met één lesvoorstel per herhaald patroon; woensdag één onderzoeksvraag met bronnen.",
+    learn_propose: "Maandag en donderdag om 03:44: hoogstens één interne test (volgorde van het overzicht, bundelen, drempels; criticus eerst), max 2 per week, naar jou ter goedkeuring. Verandert zelf niets en stuurt niets extra.",
+    learn_retro: "Elke zondag om 03:48: retro, richtlijnen bijwerken, één regel in het overzicht.",
     telegram_tick: "Elke 5 minuten: wachtende goedkeuringen en ideeën naar Telegram (niet tussen 23:00 en 08:00, hoogstens 8 losse berichten per dag) en het ochtend- of avondoverzicht wanneer het tijd is",
   },
 };

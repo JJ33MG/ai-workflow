@@ -105,6 +105,8 @@ function render() {
   // Clipping (clipzss) and the crypto radar on the loop (15 Dec): their blocks on Clips indienen and Beleggen.
   if (active === "clips" && !document.getElementById("clips-learning")?.contains(document.activeElement)) renderLearning("clipping", "clips-learning");
   if (active === "invest" && !document.getElementById("invest-learning")?.contains(document.activeElement)) renderLearning("invest", "invest-learning");
+  // CEO and Debug on the loop (16 Dec): their blocks under the agent cards on Agents.
+  for (const id of ["ceo", "debug"]) if (active === "agents" && !document.getElementById(`agents-learning-${id}`)?.contains(document.activeElement)) renderLearning(id, `agents-learning-${id}`);
   // Overleg (16 Dec): refreshed while open, but not while Jarne types a question.
   if (active === "overleg" && !document.getElementById("overleg-body")?.contains(document.activeElement)) renderOverleg();
   // Marketing & SEO per business (15 Dec): the overview of every strategist, and each business's own block on its page.
@@ -151,6 +153,7 @@ window.addEventListener("section", (e) => {
   if (active === "copytrade") renderCopyTrade();
   if (active === "clips") { renderClips(true); renderLearning("clipping", "clips-learning"); }
   if (active === "invest") renderLearning("invest", "invest-learning");
+  if (active === "agents") for (const id of ["ceo", "debug"]) renderLearning(id, `agents-learning-${id}`);
   if (active === "calendar") renderCalendar();
   if (active === "games") renderGames();
   if (active === "apify") renderApify();

@@ -32,6 +32,8 @@ through `requestApproval` (at most 2 a week); hard rules come from code and the 
 | `mkt-roadgem` (Marketing & SEO RoamGem, roamgem.com) | 15 Dec | `mkt_daily` 02:13, `mkt_propose` Wed+Sat 02:43, `mkt_retro` Sun 03:28 | Marketing & SEO; RoamGem page, "Website & SEO" |
 | `clipping` (clipzss, its own agent, handlers `learn_*`) | 16 Dec | `learn_daily` 02:18, `learn_propose` Tue+Fri 02:23, `learn_retro` Sun 02:28 | Clips indienen, "Leert elke nacht" |
 | `invest` (Beleggingsradar crypto, its own agent, handlers `learn_*`; paper only) | 16 Dec | `learn_daily` 05:08, `learn_propose` Wed+Sat 05:13, `learn_retro` Sun 05:18 | Beleggen, "Leert elke nacht (op papier)" |
+| `ceo` (CEO-agent, its own agent, handlers `learn_*`; internal tests only) | 16 Dec | `learn_daily` 03:38, `learn_propose` Mon+Thu 03:44, `learn_retro` Sun 03:48 | Agents, "CEO en Debug leren elke nacht" |
+| `debug` (Debug-agent, its own agent, handlers `learn_*`; internal tests only) | 16 Dec | `learn_daily` 03:53, `learn_propose` Mon+Thu 03:58, `learn_retro` Sun 04:18 | Agents, "CEO en Debug leren elke nacht" |
 
 What the later agents added to the shared machinery:
 
@@ -68,6 +70,23 @@ code (better in both halves, +0.5 %-point a week in the second), then the critic
 versioned `weights` doc (the paper score) changes for 28 days, measured as `paper_vs_live_7d` on the next reports; a
 dropped test puts the earlier weights back. Never the live score, the report, the backtest or a holding; hard rules block
 any buy/sell/order/leverage wording and any claim of certainty. The radar's stock part (SEC/Yahoo) is not on the loop yet.
+CEO and Debug (`src/lib/opsLearning.ts`, `src/agents/opsLearning.ts`) read only what the Brain stores. Debug: the task table;
+an incident is a task that failed at least once (failed or escalated now, done after a retry, dismissed with an error),
+never a task cut off by a deploy (error starting "onderbroken door een deploy", see `SCHEDULED_TICKS` in `lib/tasks.ts`);
+time to fix = the retry that succeeded, the first later done run of the same agent:type, or the dismissal. KPIs: incidents
+(7 d), median hours to fix (14 d), open incidents, % saved by a retry, escalated, repeated patterns. CEO: the Telegram log
+(`telegramEvents()` in `lib/notify.ts`, kept 7 days, so the 6 full days before today) against the policy's daily cap,
+messages folded by the cap, approvals answered (% of those asked 1-8 days ago), median hours to answer, approvals waiting
+48 h+. The daily step is a post-mortem: the same agent:type failing 2+ times in 7 days (Debug; the CEO only its own tasks),
+the cap reached on 2+ days, or an approval kind left waiting 48 h+ twice (CEO) is one lesson candidate, voted only when the
+pattern has a new incident (setting `learn.<id>.postmortem`), so a re-run never votes twice; the tables are its `study` doc.
+Research only on Wednesday (one lens). Tests are internal proposals (retry policy, digest ordering, alert thresholds); an
+approved one is implemented by a work block. Hard rules block hiding or auto-dismissing errors, more retries of tasks that
+order, pay, post or mail, a higher budget, skipping approvals, more Telegram messages or the quiet hours, and more
+"urgent". Their own cost only (`ownCostsOnly`): the briefing focus and the escalation diagnosis were renamed
+(`briefing_focus`, `escalation_diagnosis`) so they no longer share the loop's `ceo_`/`debug_` prefix. The CEO keeps no role
+tags in the Overleg; Debug has the role `ops`. Not measured yet: "digest lines Jarne acted on" (the digest has no per-line
+feedback).
 Not yet: The Black Box Files (one more `COACH_CHANNELS` entry once wanted), and a positive-reply KPI for Crash Explainer (replies are not labelled while `aiReplies` is off).
 
 Marketing & SEO per business (Jarne, 15 Dec: "really important for all my businesses"; `src/lib/siteMarketing.ts`,
@@ -150,7 +169,7 @@ digital, eBay, dropshipping, Kleurboeken).
 - Research daily: factor evidence (growth, quality, insider buying) from studies with sources.
 - Experiments: scoring weights tested out of sample on paper only. It never buys; no advice.
 
-### 5. CEO and Debug (agents `ceo`, `debug`)
+### 5. CEO and Debug (agents `ceo`, `debug`; onboarded 16 Dec)
 
 - KPIs: incidents per week, time to fix, tasks retried vs failed, Telegram messages per day vs the cap, digest lines
   Jarne acted on.

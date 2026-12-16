@@ -29,6 +29,13 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "40 8 * * 1", agentId: "ceo", type: "economics_weekly", label: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf (stopkandidaten in het ochtendoverzicht)", staleAfterMin: 8 * 24 * 60 },
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },
   // Review (16 Dec): retention, so the task and log tables do not grow forever (lib/tasks.ts pruneOld).
+  // Every agent learns (Jarne, 15 Dec; ROLLOUT.md step 5): CEO and Debug, mostly a post-mortem on their own incidents.
+  { cron: "38 3 * * *", agentId: "ceo", type: "learn_daily", label: "Elke nacht om 03:38: CEO-KPI's (Telegram tegen de limiet, goedkeuringen), tests bijwerken, post-mortem", staleAfterMin: 26 * 60 },
+  { cron: "44 3 * * 1,4", agentId: "ceo", type: "learn_propose", label: "Maandag en donderdag om 03:44: hoogstens één interne CEO-test voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
+  { cron: "48 3 * * 0", agentId: "ceo", type: "learn_retro", label: "Elke zondag om 03:48: retro van de CEO-agent", staleAfterMin: 8 * 24 * 60 },
+  { cron: "53 3 * * *", agentId: "debug", type: "learn_daily", label: "Elke nacht om 03:53: Debug-KPI's uit de takentabel, tests bijwerken, post-mortem per herhaalde fout", staleAfterMin: 26 * 60 },
+  { cron: "58 3 * * 1,4", agentId: "debug", type: "learn_propose", label: "Maandag en donderdag om 03:58: hoogstens één interne Debug-test voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
+  { cron: "18 4 * * 0", agentId: "debug", type: "learn_retro", label: "Elke zondag om 04:18: retro van de Debug-agent", staleAfterMin: 8 * 24 * 60 },
   { cron: "29 3 * * *", agentId: "debug", type: "retention", label: "Elke nacht om 03:29: oude afgewerkte taken (30 d) en info-logs (60 d) wissen", staleAfterMin: 26 * 60 },
   // Jarne, 15 Dec: Etsy stopped (businesses.ts); only the order handling still runs, for an order that comes in through
   // the listings that stay online (keepRunning). The shop's other jobs (maintenance 12:30, sync_listings :45) are archived
