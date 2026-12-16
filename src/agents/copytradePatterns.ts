@@ -11,6 +11,7 @@ import {
 import type { BacktestTrade } from "./copytradeSources.js";
 import { contextFeatures } from "../lib/marketContext.js";
 import { loadContext } from "./copytradeContext.js"; // type only: no import cycle at runtime
+import { timeMachineEvidence } from "./timeMachineEvidence.js";
 
 const KEY = "copytrade.patterns";
 const BACKTEST_KEY = "copytrade.backtest";
@@ -125,7 +126,9 @@ export async function runPatterns(deps: { explain?: (facts: string) => Promise<s
   // Every run: search all combinations anew (findPatterns) AND re-check every rule ever found on all data.
   const at = new Date().toISOString();
   const tracked = trackRules((await getSetting<RuleHistory>(HISTORY_KEY)) ?? {}, r.enough ? r.patterns : [], at, await paperByRule());
-  const facts = [...factsOf(r), ...historyFacts(tracked)];
+  // 16 Dec: the time machine's weekly study on the patterns strategy's own paper trades, as evidence for the explanation.
+  const tm = await timeMachineEvidence("patterns").catch(() => null);
+  const facts = [...factsOf(r), ...historyFacts(tracked), ...(tm ? [tm] : [])];
   let aiError: string | undefined;
   const ai = await (deps.explain ?? defaultExplain)(facts.join("\n")).catch((err: Error) => { aiError = err.message.slice(0, 160); return ""; });
   // Without the AI the plain facts are the explanation: nothing invented either way.

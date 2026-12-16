@@ -41,6 +41,7 @@ import { journalChainBuy } from "./learnerBrain.js";
 import type { SafetyFn } from "./learnerEntryChecks.js";
 import { EXITS } from "../lib/exitSim.js";
 import { hlLiveSummary } from "./copytradeHl.js";
+import { timeMachineView } from "./timeMachine.js";
 import { hlExecFromEnv } from "../integrations/hyperliquidTrade.js";
 import type { RugVerdict } from "../lib/copytradeSources.js";
 import type { AgentDefinition } from "./types.js";
@@ -553,6 +554,8 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
     live: { ...(await liveSummary()), keyStatus: await walletKeyStatus() },
     ...(await sourcesView(positions, now)),
     patterns: await patternsView(),
+    // 16 Dec: the time machine (observe only): average take-profit odds per strategy and the odds of each trade.
+    timeMachine: await timeMachineView(now).catch(() => null),
   };
   if (!deps.now) reportCache = { at: Date.now(), data };
   return data;

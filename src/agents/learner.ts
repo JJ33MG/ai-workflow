@@ -12,6 +12,7 @@ import { collectFast, collectNews, collectResearch, collectSocial, collectX } fr
 import { paperDaily, paperMark } from "./paperPortfolio.js";
 import { runPaperExitStudy } from "./paperExitStudy.js";
 import { runLevers } from "./learnerLevers.js";
+import { markTimeMachine, runTimeMachineStudy } from "./timeMachine.js";
 import type { AgentDefinition, TaskHandler } from "./types.js";
 
 /** Every job: a failure leaves the activity feed with what went wrong instead of "busy" forever. */
@@ -53,6 +54,10 @@ export const learnerAgent: AgentDefinition = {
     paper_exits: tracked("verkoopmanieren testen", async (_p, ctx) => runPaperExitStudy({ taskId: ctx.taskId, pauseMs: 2_200 })),
     // 14 Dec: the self-improvement loop over every lever (paper only, no Claude or Grok calls).
     levers: tracked("hefbomen testen", async (_p, ctx) => runLevers({ taskId: ctx.taskId })),
+    // 16 Dec: the time machine (observe only, paper): odds and a risk-based size next to every new paper entry, and the
+    // weekly study of whether high odds really did better. Reads public candles; never decides, sizes or places a trade.
+    timemachine: tracked("tijdmachine", async () => markTimeMachine({ pauseMs: 1_500 })),
+    timemachine_study: tracked("tijdmachine-studie", async (_p, ctx) => runTimeMachineStudy({ taskId: ctx.taskId })),
   },
   taskInfo: {
     postmortem: "Elke nacht (03:31) de grootste winnaars, verliezers en een steekproef van de laatste 24 uur bekijken: waarom won of verloor elke trade, plus het slechtste moment van de eigen keuzes (7 en 30 dagen: waarom) en de overgeslagen trades die boven +50% sloten (waarom gemist), en kandidaat-lessen die daarna op nieuwe trades getest worden",
@@ -70,7 +75,9 @@ export const learnerAgent: AgentDefinition = {
     paper_daily: "Elke avond om 20:58: de dag van de papieren portefeuille bewaren (dashboard) en één regel in het avondoverzicht (21:05): waarde, resultaat van vandaag, open posities, tegen BTC",
     paper_exits: "Elke ochtend (06:47) manieren van verkopen testen op de gesloten trades van het dagboek (na kosten, op de nieuwste trades nagekeken) en per bron de beste kiezen voor de papieren portefeuille",
     levers: "Elke nacht (03:51) zichzelf verbeteren: de laatste 45 dagen van het dagboek opnieuw afspelen door de regels van de papieren portefeuille voor elke kandidaat-waarde van elke hefboom (instapscore, inzet, posities, dagverlies, trades per dag, verkoopmanier per bron, winst nemen, stop-loss, houdtijd, bronnen, marktfilter, coin-veiligheid) en een kleine willekeurige zoektocht naar combinaties. Een waarde wordt alleen vervangen als ze op het nieuwste derde, dat de keuze niet zag, meer oplevert na kosten, niet dieper daalt, minstens 30 trades heeft en geen toeval is; hoogstens 1 wijziging per nacht en 1 per hefboom per week, na een slechtere week automatisch terug. Alleen papier; een regel in het ochtendoverzicht als er iets veranderde",
+    timemachine: "Elk half uur de tijdmachine (alleen kijken, papier): voor elke nieuwe papieren trade (patronen, Hyperliquid, lerende trader, papieren portefeuille, swing) de eigen koersgeschiedenis van vóór de instap 2.000 keer opnieuw afspelen: kans op winstdoel eerst, op de stop eerst of geen van beide, en de inzet die bij de stop precies het vaste papieren budget (standaard €5) zou verliezen, binnen de bestaande grenzen. Verandert niets aan welke trades genomen worden",
+    timemachine_study: "Elke zondag (04:23): deden trades met een hoge gesimuleerde kans op het winstdoel het echt beter (winstkans, gemiddeld resultaat na kosten) dan die met een lage kans? Gaat als bewijs naar de post-mortem, de swing-retro en de patronen-uitleg; verandert niets vanzelf",
   },
-  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review", "retro", "paper_mark", "paper_exits", "levers"],
-  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2, sources_fast: 1, sources_news: 1, sources_social: 1, sources_x: 1, sources_research: 1, retro: 2, paper_mark: 1, paper_daily: 2, paper_exits: 1, levers: 1 },
+  chatTasks: ["postmortem", "retrain", "scoreboard", "advice_review", "retro", "paper_mark", "paper_exits", "levers", "timemachine", "timemachine_study"],
+  maxAttempts: { postmortem: 1, postmortem_light: 1, retrain: 2, scoreboard: 2, advice_review: 2, sources_fast: 1, sources_news: 1, sources_social: 1, sources_x: 1, sources_research: 1, retro: 2, paper_mark: 1, paper_daily: 2, paper_exits: 1, levers: 1, timemachine: 1, timemachine_study: 1 },
 };

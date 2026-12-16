@@ -119,6 +119,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "58 20 * * *", agentId: "learner", type: "paper_daily", label: "Dagelijks om 20:58 (papieren portefeuille, in het avondoverzicht)", staleAfterMin: 26 * 60 },
   { cron: "47 6 * * *", agentId: "learner", type: "paper_exits", label: "Dagelijks om 06:47 (verkoopmanieren testen)", staleAfterMin: 26 * 60 },
   // 14 Dec: the self-improvement loop over every lever of the paper trading (no Claude or Grok calls).
+  // 16 Dec: the time machine (observe only, paper): odds next to each new paper entry, and the weekly study.
+  { cron: "12,42 * * * *", agentId: "learner", type: "timemachine", label: "Elk half uur (tijdmachine: kansen bij nieuwe papieren trades)", staleAfterMin: 90 },
+  { cron: "23 4 * * 0", agentId: "learner", type: "timemachine_study", label: "Elke zondag om 04:23 (tijdmachine-studie: deden hoge kansen het beter?)", staleAfterMin: 8 * 24 * 60 },
   { cron: "51 3 * * *", agentId: "learner", type: "levers", label: "Elke nacht om 03:51 (zelfverbetering: alle hefbomen testen, papier)", staleAfterMin: 26 * 60 },
   // 15 Dec: the swing test on paper, next to the learner: one decision pass a day after the UTC close, its own weekly levers and retro.
   { cron: "21 3 * * *", agentId: "swing", type: "swing_daily", label: "Elke nacht om 03:21 (swing-test op papier: dagkaarsen, beslissen, ochtendregel)", staleAfterMin: 26 * 60 },

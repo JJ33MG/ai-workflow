@@ -426,6 +426,9 @@ model CopyPosition {
   source       String    @default("fomo")
   /// What the buy decision rested on, for the certainty filter: buyers, liquidityUsd, ageHours, runUp, rugcheck, traderWinRate.
   features     Json?
+  /// The time machine (16 Dec, observe only): odds replayed from the coin's own past before the entry, and the stake that
+  /// would lose the fixed paper budget at the stop. Never used to decide or size a trade.
+  timeMachine  Json?
 
   @@index([strategy, closedAt])
   @@index([userId, tokenAddress])
@@ -660,6 +663,9 @@ model PaperTrade {
   sales       Json?
   /// Warnings on X about this coin that came in while it was open: [{ at, knownAt, reason, url }] (paper only; never forces a sell)
   xWarnings   Json?
+  /// The time machine (16 Dec, observe only): odds replayed from the coin's own past before the entry, and the stake that
+  /// would lose the fixed paper budget at the stop. Never used to decide or size a trade.
+  timeMachine Json?
 
   @@index([closedAt])
   @@index([openedAt])
@@ -1100,6 +1106,9 @@ model SwingTrade {
   exitReason  String?
   pnlEur      Float?
   updatedAt   DateTime  @updatedAt
+  /// The time machine (16 Dec, observe only): odds replayed from the coin's own past before the entry, and the stake that
+  /// would lose the fixed paper budget at the stop. Never used to decide or size a trade.
+  timeMachine Json?
 
   @@index([closeDay])
 }
