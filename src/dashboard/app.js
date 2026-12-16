@@ -95,6 +95,9 @@ function render() {
   // Every agent learns (15 Dec): a coach per YouTube channel (ids yt-*, from the API list) and Crash Explainer's block.
   if (active === "youtube" && !document.getElementById("youtube-learning")?.contains(document.activeElement)) renderLearningGroup("yt-", "youtube-learning");
   if (active === "crash" && !document.getElementById("crash-learning")?.contains(document.activeElement)) renderLearning("crash-explainer", "crash-learning");
+  // Clipping (clipzss) and the crypto radar on the loop (15 Dec): their blocks on Clips indienen and Beleggen.
+  if (active === "clips" && !document.getElementById("clips-learning")?.contains(document.activeElement)) renderLearning("clipping", "clips-learning");
+  if (active === "invest" && !document.getElementById("invest-learning")?.contains(document.activeElement)) renderLearning("invest", "invest-learning");
   // Marketing & SEO per business (15 Dec): the overview of every strategist, and each business's own block on its page.
   for (const [section, box, business] of MARKETING_BLOCKS) {
     if (active === section && !document.getElementById(box)?.contains(document.activeElement)) renderMarketing(box, business);
@@ -135,7 +138,8 @@ window.addEventListener("section", (e) => {
   active = e.detail;
   if (active === "businesses") renderBusinesses(state.data);
   if (active === "chat") renderChat(state.data);
-  if (active === "clips") renderClips(true);
+  if (active === "clips") { renderClips(true); renderLearning("clipping", "clips-learning"); }
+  if (active === "invest") renderLearning("invest", "invest-learning");
   if (active === "calendar") renderCalendar();
   if (active === "games") renderGames();
   if (active === "apify") renderApify();

@@ -94,6 +94,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Crypto (Jarne, 9 Dec): every morning the coins compared on Telegram; on Sunday the rules tested on the history.
   { cron: "13 8 * * *", agentId: "invest", type: "crypto_daily", label: "Dagelijks om 08:13 (in het ochtendoverzicht)", staleAfterMin: 26 * 60 },
   { cron: "37 8 * * 0", agentId: "invest", type: "crypto_backtest", label: "Elke zondag om 08:37", staleAfterMin: 8 * 24 * 60 },
+  // Every agent learns (15 Dec): the crypto radar on the shared learning loop, on paper only (never trades).
+  { cron: "8 5 * * *", agentId: "invest", type: "learn_daily", label: "Elke nacht om 05:08: crypto-top 5 tegen BTC na 7/30 dagen, papierstudie, gewichten op papier, onderzoek", staleAfterMin: 26 * 60 },
+  { cron: "13 5 * * 3,6", agentId: "invest", type: "learn_propose", label: "Woensdag en zaterdag om 05:13: hoogstens één test met score-gewichten op papier voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
+  { cron: "18 5 * * 0", agentId: "invest", type: "learn_retro", label: "Elke zondag om 05:18: retro van de beleggingsradar (lessen uit de papierstudie)", staleAfterMin: 8 * 24 * 60 },
   { cron: "45 7 * * *", agentId: "copytrade", type: "exits", label: "Dagelijks om 07:45", staleAfterMin: 26 * 60 },
   { cron: "55 7 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 07:55", staleAfterMin: 26 * 60 },
   { cron: "45 19 * * *", agentId: "copytrade", type: "patterns", label: "Dagelijks om 19:45", staleAfterMin: 26 * 60 },
@@ -136,6 +140,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "45 8 * * *", agentId: "clipping", type: "clip_scout", label: "Dagelijks om 08:45", staleAfterMin: 26 * 60 },
   // 8 Dec: campaigns pay only for viewers in the US, Canada, UK and north-west Europe; publish in the US afternoon.
   { cron: "52 20 * * *", agentId: "clipping", type: "clip_digest", label: "Dagelijks om 20:52 (in het avondoverzicht, middag in de VS)", staleAfterMin: 26 * 60 },
+  // Every agent learns (15 Dec): clipping on the shared learning loop, after the 00:41/00:47 YouTube and Instagram numbers.
+  { cron: "18 2 * * *", agentId: "clipping", type: "learn_daily", label: "Elke nacht om 02:18: clipzss-KPI's uit de eigen clips, tests bijwerken, onderzoek, papierstudie", staleAfterMin: 26 * 60 },
+  { cron: "23 2 * * 2,5", agentId: "clipping", type: "learn_propose", label: "Dinsdag en vrijdag om 02:23: hoogstens één test voor de volgende clips voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
+  { cron: "28 2 * * 0", agentId: "clipping", type: "learn_retro", label: "Elke zondag om 02:28: retro van clipzss (lessen uit de papierstudie)", staleAfterMin: 8 * 24 * 60 },
   { cron: "41 */6 * * *", agentId: "marketing", type: "youtube_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
   { cron: "23 7,19 * * *", agentId: "marketing", type: "youtube_link_shorts", label: "Dagelijks om 07:23 en 19:23", staleAfterMin: 13 * 60 },
   { cron: "47 */6 * * *", agentId: "marketing", type: "social_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
