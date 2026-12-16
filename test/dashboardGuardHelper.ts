@@ -6,6 +6,8 @@ import type { deriveLive } from "../src/lib/liveStatus.js";
 import { islandModel, buildingOf } from "../src/dashboard/js/islandModel.js";
 // @ts-expect-error plain JS module without types
 import { footprints, layoutIsland } from "../src/dashboard/js/island.js";
+// @ts-expect-error plain JS module without types
+import { villageModel, LOOK } from "../src/dashboard/js/villageModel.js";
 
 const LIGHT: Record<string, string> = { live: "warm", test: "blue", warn: "amber", error: "red", off: "off", planned: "off", parked: "off" };
 
@@ -28,6 +30,19 @@ export function expectEverywhere(d: D) {
     const node = d.brain.nodes.find((n) => n.id === `biz:${b.id}`);
     expect(node, `${b.id} in the brain map's list`).toBeDefined();
     expect(node!.status, `${b.id} brain node`).toMatchObject({ state: live.tone, label: live.label });
+  }
+  // the village on the front page (Mijn dashboard): every business a building with the derived status and a place
+  const village = villageModel(d);
+  expect(village.buildings.map((v: { key: string }) => v.key).sort()).toEqual(d.businesses.map((b) => b.id).sort());
+  for (const b of d.businesses) {
+    if (!b.live) continue;
+    const v = village.buildings.find((x: { key: string }) => x.key === b.id);
+    expect(v, `${b.id} has a building in the village`).toMatchObject({ label: b.live.label, closed: b.live.closed, look: LOOK[b.live.state], district: b.live.closed ? "edge" : "town" });
+    expect(Number.isFinite(v.x) && Number.isFinite(v.z) && v.road.length >= 2, `${b.id} has a place and a road in the village`).toBe(true);
+  }
+  for (const a of d.agents) {
+    const home = [...village.buildings.flatMap((v: { agents: { id: string }[] }) => v.agents), ...village.hq.crew];
+    expect(home.filter((x: { id: string }) => x.id === a.id).length, `agent ${a.id} lives in exactly one place in the village`).toBe(1);
   }
   // no two name tags on the island overlap
   const boxes: number[][] = layoutIsland(model).boxes;

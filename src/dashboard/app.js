@@ -31,6 +31,7 @@ import { renderDecisions } from "./js/decisions.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
 import { initNav } from "./js/nav.js";
 import { loadToday, renderToday } from "./js/today.js";
+import { renderVillage } from "./js/village.js";
 
 const TOKEN_KEY = "agency-brain-token";
 const REFRESH_MS = 30_000;
@@ -69,6 +70,7 @@ function render() {
 
   renderDecisions(d);
   renderToday(d);
+  renderVillage(d);
   renderBrainMap(d);
   renderOverview(d);
   renderPlan(d);
