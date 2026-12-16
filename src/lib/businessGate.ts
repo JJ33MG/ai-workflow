@@ -11,7 +11,9 @@ import { db } from "../db.js";
  * - seo_rewrite_all: rewrites Etsy titles and tags.
  * - meta_posts: the shop's posts on Facebook and Instagram (All You Can Wish).
  * - pinterest_pins: pins the shop's Etsy listings.
- * The marketing review, its plays (Etsy SEO tests, niche focus) and their measuring skip stopped businesses themselves
+ * Since 16 Dec these three are archived (archive/src/agents/marketing.ts); the entries stay so a task still queued for
+ * one is closed as skipped instead of failing for want of a handler.
+ * The marketing review, its plays and their measuring skip stopped businesses themselves
  * (lib/marketing.ts marketedBusinesses, agents/marketing.ts), and AI visibility drops the shop's questions.
  */
 export const SINGLE_BUSINESS_TASKS: Record<string, string> = {

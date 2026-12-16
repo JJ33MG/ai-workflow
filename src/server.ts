@@ -15,8 +15,6 @@ import { agents, syncAgents } from "./agents/index.js";
 import { handleCommand } from "./commands.js";
 import { type Attachment, AttachmentError } from "./lib/attachments.js";
 import { importEtsyStats } from "./lib/etsyStats.js";
-import { loadPrintifyCatalog } from "./agents/printifyFlow.js";
-import { isPrintifyConfigured } from "./integrations/printify.js";
 import { config } from "./config.js";
 import { buildClipsAuthUrl, clipsInstagram, clipsRedirectUri, finishClipsLink, probe } from "./integrations/instagramClips.js";
 import { isPublishing, publishInstagramClip } from "./agents/clipping.js";
@@ -51,13 +49,12 @@ import { AUTONOMY_ROWS, autonomy, setAutonomy } from "./lib/autonomy.js";
 import { autopostLog, videoStatuses } from "./lib/autopost.js";
 import { cardsDir } from "./lib/approvalCard.js";
 import { resendPending } from "./lib/approvals.js";
-import { businessById, isActiveBusiness } from "./businesses.js";
+import { businessById } from "./businesses.js";
 import { loadEtsySetup } from "./lib/etsySetup.js";
 import { agentLogger } from "./lib/logger.js";
 import { loadPrintfulSetup } from "./lib/printfulSetup.js";
-import { hasPrintfulToken } from "./integrations/printful.js";
 import { designsDir } from "./lib/design.js";
-import { enqueue, enqueueOnce, requeueInterrupted } from "./lib/tasks.js";
+import { enqueue, requeueInterrupted } from "./lib/tasks.js";
 import { startCommandPolling } from "./lib/telegram.js";
 import { savePolicy, telegramOverview, toDigest, urgent } from "./lib/notify.js";
 import { createPitch, parsePitch } from "./lib/pitches.js";
@@ -1175,14 +1172,12 @@ async function main() {
   const cut = await requeueInterrupted();
   if (cut.requeued) console.log(`Requeued ${cut.requeued} task(s) cut off by the last restart`);
   if (cut.failed) console.log(`${cut.failed} task(s) that may run only once were cut off by the restart: marked failed, not run again`);
-  // Printful product and print size: loaded if found before (also needed to handle an Etsy order), otherwise looked up
-  // in the background; not while Jarne has the Etsy shop stopped (15 Dec, businesses.ts).
-  const shopOn = isActiveBusiness("etsy-pod");
-  if (!(await loadPrintfulSetup()) && hasPrintfulToken() && shopOn) await enqueueOnce("etsy-pod", "printful_setup");
-  if (!(await loadEtsySetup()) && (await etsy.isEtsyConnected()) && shopOn) await enqueueOnce("etsy-pod", "etsy_setup");
-  // Product range (mugs, shirts, totes …): loaded if found before, otherwise looked up once both shops are known.
-  if (!(await loadCatalog()) && hasPrintfulToken() && (await etsy.isEtsyConnected()) && shopOn) await enqueueOnce("etsy-pod", "catalog_setup");
-  if (!(await loadPrintifyCatalog()).length && isPrintifyConfigured() && shopOn) await enqueueOnce("etsy-pod", "printify_setup");
+  // Printful store and print sizes, the Etsy shop settings and the product range, as found before: still needed to
+  // handle an Etsy order while Jarne has the shop stopped (15 Dec, businesses.ts keepRunning). Looking them up anew was
+  // a job of the shop agent, archived on 16 Dec with the rest of the shop (archive/README.md).
+  await loadPrintfulSetup();
+  await loadEtsySetup();
+  await loadCatalog();
   const stopScheduler = startScheduler();
   const stopFeed = startCopyFeed();
   const stopPolling = startCommandPolling(handleCommand, async (caption, files) => (await sendChat("ceo", caption, { attachments: files })).reply.content);

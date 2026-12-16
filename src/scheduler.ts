@@ -27,14 +27,11 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "*/30 * * * *", agentId: "debug", type: "check", label: "Elke 30 minuten", staleAfterMin: 70 },
   // Review (16 Dec): retention, so the task and log tables do not grow forever (lib/tasks.ts pruneOld).
   { cron: "29 3 * * *", agentId: "debug", type: "retention", label: "Elke nacht om 03:29: oude afgewerkte taken (30 d) en info-logs (60 d) wissen", staleAfterMin: 26 * 60 },
-  // create_listings (10:00) and create_digital (11:00) paused since 29 Nov (review): 130 listings, 0 visits from Etsy search,
-  // 0 sales. More listings is not the problem; they come back once the shop sells. Start one by hand in chat if needed.
-  // Jarne, 15 Dec: Etsy stopped (businesses.ts); of these only sync_sales and sync_shipments still run, for an order
-  // that comes in through the listings that stay online (activeSchedule, keepRunning).
-  { cron: "30 12 * * *", agentId: "etsy-pod", type: "maintenance", label: "Dagelijks om 12:30", staleAfterMin: 26 * 60 },
+  // Jarne, 15 Dec: Etsy stopped (businesses.ts); only the order handling still runs, for an order that comes in through
+  // the listings that stay online (keepRunning). The shop's other jobs (maintenance 12:30, sync_listings :45) are archived
+  // with their code (16 Dec, archive/README.md).
   { cron: "15 * * * *", agentId: "etsy-pod", type: "sync_sales", label: "Elk uur om :15", staleAfterMin: 130 },
   { cron: "30 * * * *", agentId: "etsy-pod", type: "sync_shipments", label: "Elk uur om :30", staleAfterMin: 130 },
-  { cron: "45 * * * *", agentId: "etsy-pod", type: "sync_listings", label: "Elk uur om :45", staleAfterMin: 130 },
   // The idea lab (Jarne, 15 Dec: "zichzelf constant verbeteren", replaces the 08:00 daily_ideas): evidence at night,
   // candidates + critic + debate before breakfast (pitches go out after the quiet hours), a retro every Sunday.
   { cron: "17 4 * * *", agentId: "scout", type: "idea_research", label: "Elke nacht om 04:17: bewijsbank (web + X) aanvullen", staleAfterMin: 26 * 60 },
@@ -151,10 +148,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "50 0,6-23 * * *", agentId: "marketing", type: "video_autopost", label: "Elk uur om :50 (niet 01:00-06:30): controleren en zelf plaatsen", staleAfterMin: 8 * 60 },
   { cron: "55 20 * * *", agentId: "marketing", type: "video_overview", label: "Dagelijks om 20:55: wat zelf online ging (in het avondoverzicht)", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
-  { cron: "0 15 * * *", agentId: "marketing", type: "seo_rewrite_all", label: "Dagelijks om 15:00 (alleen nieuwe listings)", staleAfterMin: 26 * 60 },
-  // meta_posts sends each post to Jarne on Telegram (photo, captions, platforms); it goes online only after his Approve.
-  { cron: "0 19 * * *", agentId: "marketing", type: "meta_posts", label: "Dagelijks om 19:00 (eerst jouw akkoord per post)", staleAfterMin: 26 * 60 },
-  // pinterest_pins stays off until it also asks per pin (and Pinterest is approved again).
+  // The Etsy shop's seo_rewrite_all (15:00) and meta_posts (19:00) are archived with the shop (16 Dec, archive/README.md).
 ];
 
 /** The jobs that may run: those of stopped or parked businesses are left out (Jarne, 15 Dec; lib/businessGate.ts). */

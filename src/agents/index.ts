@@ -3,7 +3,6 @@ import { pauseInactiveAgents } from "../lib/businessGate.js";
 import { ceoAgent } from "./ceo.js";
 import { copyTradeAgent } from "./copytrade.js";
 import { debugAgent } from "./debug.js";
-import { etsyDigitalAgent } from "./etsyDigital.js";
 import { etsyPodAgent } from "./etsyPod.js";
 import { kdpColoringAgent } from "./kdpColoring.js";
 import { marketingAgent } from "./marketing.js";
@@ -18,10 +17,12 @@ import { datawinkelAgent } from "./datawinkel.js";
 import { roamgemGrowthAgent } from "./roamgemGrowth.js";
 import { youtubeCoachAgents } from "./youtubeCoach.js";
 import { siteMarketingAgents } from "./siteMarketing.js";
+import { ARCHIVED_AGENTS } from "./retired.js";
 import type { AgentDefinition } from "./types.js";
 
+// ARCHIVED_AGENTS: history only (no tasks), their code is in archive/ (16 Dec); see agents/retired.ts.
 export const agents = new Map<string, AgentDefinition>(
-  [ceoAgent, etsyPodAgent, etsyDigitalAgent, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, swingAgent, investAgent, clippingAgent, crashExplainerAgent, datawinkelAgent, roamgemGrowthAgent, ...youtubeCoachAgents, ...siteMarketingAgents, debugAgent].map((a) => [a.id, a]),
+  [ceoAgent, etsyPodAgent, ...ARCHIVED_AGENTS, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, swingAgent, investAgent, clippingAgent, crashExplainerAgent, datawinkelAgent, roamgemGrowthAgent, ...youtubeCoachAgents, ...siteMarketingAgents, debugAgent].map((a) => [a.id, a]),
 );
 
 /**

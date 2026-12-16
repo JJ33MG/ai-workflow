@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatBriefing, type BriefingData } from "../src/agents/ceo.js";
 import { retryDelayMs } from "../src/agents/debug.js";
-import { normaliseListing } from "../src/agents/etsyPod.js";
 import { moneyToCents } from "../src/integrations/etsy.js";
 import { usageCostUsdCents } from "../src/lib/claude.js";
 import { DesignLayoutError, prepareDesign, sanitizeSvg } from "../src/lib/design.js";
@@ -31,21 +30,6 @@ describe("diagnose", () => {
 
   it("gives every guide at least one fix step", () => {
     for (const g of allGuides()) expect(g.fix.length).toBeGreaterThan(0);
-  });
-});
-
-describe("normaliseListing", () => {
-  it("enforces Etsy title and tag limits", () => {
-    const idea = normaliseListing({
-      product: "mug",
-      title: "t".repeat(200),
-      description: "d",
-      tags: ["Nurse Gift!", "nurse gift", "a".repeat(21), "", ...Array.from({ length: 20 }, (_, i) => `tag ${i}`)],
-    });
-    expect(idea.title).toHaveLength(140);
-    expect(idea.tags).toHaveLength(13);
-    expect(idea.tags[0]).toBe("nurse gift");
-    expect(idea.tags.every((t) => t.length <= 20)).toBe(true);
   });
 });
 

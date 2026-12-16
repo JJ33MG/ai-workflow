@@ -4,14 +4,20 @@ import sharp from "sharp";
 import { config } from "./config.js";
 import { PRINTABLE, productType } from "./lib/catalog.js";
 import { designUrl } from "./lib/design.js";
-import { DIGITAL_KINDS, type DigitalKind } from "./lib/digital.js";
 import { db } from "./db.js";
+
+/** The Etsy downloads' names (their code, lib/digital.ts, is archived since 16 Dec; old listings still show them). */
+const DIGITAL_LABELS: Record<string, string> = {
+  coloring: "Kleurplaten (download)",
+  activity: "Activiteitenpakket kids (download)",
+  planner: "Planner (download)",
+};
 
 /** Dutch name of a product type for the dashboard, including printables and downloads. */
 function productLabel(type: string): string {
   if (type === PRINTABLE.id) return PRINTABLE.label;
-  const kind = type.startsWith("digital-") ? DIGITAL_KINDS[type.slice(8) as DigitalKind] : undefined;
-  return kind?.label ?? productType(type)?.label ?? type;
+  const kind = type.startsWith("digital-") ? DIGITAL_LABELS[type.slice(8)] : undefined;
+  return kind ?? productType(type)?.label ?? type;
 }
 
 // Every business the company runs or plans to run (from the build brief).

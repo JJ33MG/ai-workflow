@@ -10,5 +10,7 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // Code of stopped businesses (archive/README.md): outside the build and the import graph.
+  "exclude": ["archive"]
 }
