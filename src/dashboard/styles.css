@@ -2973,3 +2973,665 @@ h1 {
     box-shadow: inset 0 -3px 0 var(--accent);
   }
 }
+
+/* ===== Mijn dashboard (16 Dec): the village on the front page (js/village.js, village3d.js) ===== */
+.today-title {
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 600;
+  margin: 0;
+}
+.village {
+  min-width: 0;
+}
+.vil {
+  --ink: #10233f;
+  --ink-2: rgb(16 35 63 / 0.78);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(460px, calc(100svh - 210px), 700px);
+  border-radius: 6px;
+  border: 2px solid #1b1530;
+  box-shadow: 0 4px 0 #1b1530;
+  background: linear-gradient(var(--sky-top, #4aaaec), var(--sky-mid, #9fd4f5) 58%, var(--sky-bot, #c4e8fa));
+  color: var(--ink);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vil.is-dark {
+  --ink: #f6eedc;
+  --ink-2: rgb(246 238 220 / 0.8);
+}
+.vil-sky,
+.vil-stage,
+.vil-tags {
+  position: absolute;
+  inset: 0;
+}
+.vil-sky {
+  z-index: -1;
+}
+.vil-stars {
+  position: absolute;
+  inset: 0;
+  opacity: var(--night, 0);
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 27% 9%, #dfe6ff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 44% 22%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 61% 7%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 78% 16%, #ffeec2 50%, transparent 51%), radial-gradient(1px 1px at 91% 28%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 46%, #fff 50%, transparent 51%), radial-gradient(1.3px 1.3px at 35% 38%, #dfe6ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 68% 41%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 95% 55%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 18% 72%, #dfe6ff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 84% 78%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 52% 90%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 3% 88%, #ffeec2 50%, transparent 51%);
+  background-size: 310px 290px;
+}
+.vil-orb {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+  border-radius: 50%;
+  transition: left 2s linear, top 2s linear;
+}
+.vil-orb.sun {
+  background: #ffe9a3;
+  box-shadow: 0 0 0 10px rgb(255 233 163 / 0.25), 0 0 60px 24px rgb(255 214 120 / 0.45);
+}
+.vil-orb.moon {
+  width: 34px;
+  height: 34px;
+  background: #eef1ff;
+  box-shadow: inset -9px -3px 0 #c7cdea, 0 0 40px 10px rgb(190 200 255 / 0.28);
+}
+.vil-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.vil-canvas:active {
+  cursor: grabbing;
+}
+.vil-tags {
+  pointer-events: none;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 1;
+}
+.vil-head {
+  z-index: 2;
+}
+.vil-chips {
+  z-index: 3;
+}
+/* name tags: pixel signs that follow their building */
+.vil-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 3px;
+  background: rgb(20 16 34 / 0.86);
+  color: #f6eedc;
+  border: 2px solid #f6eedc;
+  border-radius: 3px;
+  font-family: var(--display);
+  font-size: 13px;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  will-change: transform;
+}
+.vil-tag::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 7px;
+  margin-left: -1px;
+  background: #f6eedc;
+}
+.vil-tag i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--light);
+  box-shadow: 0 0 6px var(--light);
+}
+.vil-tag.light-off i {
+  box-shadow: none;
+}
+.vil-tag em {
+  font-style: normal;
+  font-family: var(--font);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.vil-tag-n {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ffb020;
+  color: #1b1530;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.vil-tag.closed {
+  border-style: dashed;
+  background: rgb(52 48 66 / 0.78);
+  color: #d5cfdf;
+}
+.vil-tag.has-alert {
+  border-color: #ff6b5e;
+}
+.vil-tag.is-hq {
+  background: #6250d6;
+  border-color: #fff;
+  color: #fff;
+  font-size: 15px;
+  padding: 3px 9px 4px;
+}
+.vil-tag:hover,
+.vil-tag:focus-visible,
+.vil-tag[aria-pressed="true"] {
+  background: #f6eedc;
+  color: #1b1530;
+  outline: none;
+}
+.vil-tag:focus-visible {
+  box-shadow: 0 0 0 3px #6250d6;
+}
+/* where tags would overlap, the less urgent one shrinks to its light (still a button) */
+.vil-tag.is-small:not([aria-pressed="true"]) {
+  padding: 3px;
+  gap: 3px;
+}
+.vil-tag.is-small:not([aria-pressed="true"]) .vil-tag-name,
+.vil-tag.is-small:not([aria-pressed="true"]) em {
+  display: none;
+}
+.vil-glyph {
+  display: none;
+}
+/* speech bubbles over agents that talk (Overleg) */
+.vil-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 172px;
+  margin-top: -8px;
+  padding: 4px 8px 5px;
+  background: #fffdf6;
+  color: #1b1530;
+  border: 2px solid #1b1530;
+  border-radius: 10px;
+  font: 500 11.5px/1.25 var(--font);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #1b1530;
+  will-change: transform;
+}
+.vil-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #1b1530;
+}
+.vil-bubble b {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 600;
+  color: #6250d6;
+}
+.vil-bubble.kind-decision b {
+  color: #b8540a;
+}
+.vil-bubble.kind-pitch b {
+  color: #0b7a55;
+}
+.vil-bubble span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vil-bubble.is-small span {
+  display: none;
+}
+.vil-bubble:hover,
+.vil-bubble:focus-visible {
+  background: #fff;
+  outline: 3px solid #6250d6;
+}
+/* the title, top left */
+.vil-head {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  right: 16px;
+  pointer-events: none;
+  display: grid;
+  gap: 1px;
+  justify-items: start;
+}
+.vil-title {
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--ink);
+}
+.vil-when {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.vil-when::first-letter {
+  text-transform: uppercase;
+}
+.vil-status {
+  margin: 5px 0 0;
+  padding: 2px 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 3px;
+  border-left: 3px solid #8a85a0;
+  background: rgb(255 253 246 / 0.9);
+  color: #1b1530;
+  max-width: 100%;
+}
+.vil-status.s-ok {
+  border-left-color: #0ca30c;
+}
+.vil-status.s-warn {
+  border-left-color: #fab219;
+}
+.vil-status.s-error {
+  border-left-color: #d03b3b;
+}
+/* the three Vandaag numbers, one tap from their blocks below */
+.vil-chips {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 600px;
+}
+.vil-chip {
+  display: grid;
+  gap: 0;
+  justify-items: start;
+  padding: 7px 10px 8px;
+  background: rgb(255 253 246 / 0.95);
+  color: #1b1530;
+  border: 2px solid #1b1530;
+  border-radius: 4px;
+  box-shadow: 0 3px 0 #1b1530;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.vil-chip:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1b1530;
+}
+.vil-chip:focus-visible {
+  outline: 3px solid #6250d6;
+  outline-offset: 2px;
+}
+.vil-chip-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #55506a;
+}
+.vil-chip-value {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.vil-chip-sub {
+  font-size: 11px;
+  color: #55506a;
+  line-height: 1.25;
+}
+.vil-chip.good .vil-chip-value {
+  color: #0a7d2c;
+}
+.vil-chip.warn {
+  background: #fff3d1;
+}
+.vil-chip.warn .vil-chip-value {
+  color: #9a5b00;
+}
+.vil-chip.bad {
+  background: #fde5e2;
+}
+.vil-chip.bad .vil-chip-value {
+  color: #b3261e;
+}
+/* a sale: the amount floats up by HQ */
+.vil-toasts {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  pointer-events: none;
+}
+.vil-toast {
+  position: absolute;
+  transform: translate(-50%, 0);
+  padding: 2px 9px;
+  white-space: nowrap;
+  background: #f6c445;
+  color: #1b1530;
+  border: 2px solid #1b1530;
+  border-radius: 12px;
+  font-family: var(--display);
+  font-size: 16px;
+  animation: vil-rise 4.2s ease-out forwards;
+}
+.vil-toast span {
+  font: 500 11px var(--font);
+}
+@keyframes vil-rise {
+  0% { opacity: 0; transform: translate(-50%, 16px); }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -70px); }
+}
+/* the card of a tapped building */
+.vil-card-slot {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: min(340px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  /* the slot scrolls, not the card: a scrolling card on top of the WebGL canvas made Chrome drop the canvas */
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-bottom: 5px;
+  pointer-events: none;
+  z-index: 5;
+}
+.vil-card {
+  position: relative;
+  pointer-events: auto;
+  padding: 14px 16px 16px;
+  background: #fffdf6;
+  color: #1b1530;
+  border: 2px solid #1b1530;
+  border-radius: 6px;
+  box-shadow: 0 4px 0 #1b1530;
+  user-select: text;
+  -webkit-user-select: text;
+  animation: vil-card-in 0.22s ease-out;
+}
+@keyframes vil-card-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.vil-card-close {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: none;
+  color: #55506a;
+  font-size: 16px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.vil-card-close:hover,
+.vil-card-close:focus-visible {
+  background: #ece6d6;
+  outline: none;
+}
+.vil-card-kind {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6250d6;
+}
+.vil-card-name {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 30px 6px 0;
+}
+.vil-card-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 7px;
+  font-size: 13.5px;
+}
+.vil-card-state i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--light, #8a85a0);
+  align-self: center;
+  flex: none;
+}
+.vil-card-state span {
+  flex-basis: 100%;
+  color: #55506a;
+  font-size: 12.5px;
+}
+.vil-card-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 12px;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border-top: 2px solid #ece6d6;
+  font-size: 13px;
+}
+.vil-card-facts dt {
+  color: #55506a;
+}
+.vil-card-facts dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.vil-card-flag {
+  margin: 10px 0 0;
+  padding: 5px 9px;
+  background: #fff3d1;
+  border-left: 3px solid #ffb020;
+  font-size: 13px;
+  font-weight: 600;
+}
+.vil-card-talk {
+  display: block;
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 5px 9px;
+  background: #f0edff;
+  border: 0;
+  border-left: 3px solid #6250d6;
+  color: #1b1530;
+  font: 500 12.5px/1.35 var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.vil-card-talk b {
+  margin-right: 6px;
+  color: #6250d6;
+}
+.vil-card-quote {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.vil-card .muted {
+  color: #74706a;
+}
+.vil-card .link-btn {
+  color: #4a3bc0;
+}
+.vil-card-list,
+.vil-card-team {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+}
+.vil-card-list li {
+  color: #55506a;
+}
+.vil-card-team li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.vil-mood {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #55506a;
+}
+.mood-busy .vil-mood {
+  color: #0a7d2c;
+}
+.mood-alert .vil-mood {
+  color: #b3261e;
+}
+.vil-why {
+  flex-basis: 100%;
+  color: #b3261e;
+  font-size: 11.5px;
+}
+.vil-card-none {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+}
+.vil-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.vil-card .btn:not(.btn-primary) {
+  background: #fffdf6;
+  color: #1b1530;
+  border-color: #cfc8b6;
+}
+/* the flat map: no WebGL, or reduced motion. The same places seen from above, nothing moves. */
+.vil[data-mode="flat"] .vil-stage {
+  inset: 13% 3% 22%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 45%, #9bd070, #6aa84c 78%, #7a5d40 79%, #6a6372 100%);
+  border: 2px solid #1b1530;
+  box-shadow: 0 10px 0 rgb(27 21 48 / 0.35);
+}
+.vil[data-mode="flat"] .vil-tags {
+  inset: 13% 3% 22%;
+  overflow: visible;
+}
+.vil[data-mode="flat"] .vil-tag,
+.vil[data-mode="flat"] .vil-bubble {
+  transform: translate(-50%, -50%);
+}
+.vil[data-mode="flat"] .vil-tag::after {
+  display: none;
+}
+.vil[data-mode="flat"] .vil-tag {
+  font-size: 11.5px;
+  padding: 1px 5px 2px;
+}
+@media (max-width: 900px) {
+  .vil {
+    height: clamp(430px, calc(100svh - 190px), 640px);
+    margin-inline: -8px;
+  }
+  .vil-title {
+    font-size: 25px;
+  }
+  .vil-head {
+    left: 12px;
+    top: 9px;
+  }
+  .vil-tag {
+    font-size: 11.5px;
+    padding: 1px 5px 2px;
+    gap: 4px;
+  }
+  .vil-tag.is-hq {
+    font-size: 13px;
+  }
+  .vil-chips {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    gap: 6px;
+  }
+  .vil-chip {
+    padding: 6px 8px 7px;
+  }
+  .vil-chip-value {
+    font-size: 21px;
+  }
+  .vil-chip-sub {
+    font-size: 10.5px;
+  }
+  /* the card slides up as a sheet over the lower half */
+  .vil-card-slot {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    width: auto;
+    max-height: 56%;
+  }
+  .vil.has-card .vil-chips {
+    visibility: hidden;
+  }
+  .vil-bubble {
+    max-width: 138px;
+    font-size: 10.5px;
+    padding: 3px 6px 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vil-card,
+  .vil-toast {
+    animation: none;
+  }
+  .vil-orb {
+    transition: none;
+  }
+}

@@ -155,7 +155,7 @@ export function renderToday(d) {
     h(
       "header",
       { class: "today-head" },
-      h("h1", { class: "flush" }, "Vandaag"),
+      h("h2", { class: "flush today-title" }, "Vandaag"),
       h("p", { class: "today-date" }, dayTitle()),
       h("p", { class: `today-status s-${d.overall?.status ?? "off"}` }, d.overall?.headline ?? ""),
     ),
