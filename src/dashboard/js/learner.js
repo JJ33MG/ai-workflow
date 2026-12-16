@@ -8,7 +8,7 @@ const pct0 = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const tone = (x) => (x == null ? "" : x > 0 ? "inv-ok" : x < 0 ? "inv-risk" : "");
 const DOMAIN = { trade: "trades", crypto: "crypto", stock: "aandelen", swing: "swing", portfolio: "portefeuille" };
 const JOB = { retrain: "Model en lessen", postmortem: "Post-mortem 's nachts", postmortem_light: "Post-mortem 's middags", scoreboard: "Weekscorebord", advice_review: "Adviezen nakijken",
-  sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (Grok: X + web)", sources_research: "Grok-onderzoeksvraag", retro: "Retro-studie gemiste winnaars", levers: "Zelfverbetering (hefbomen)" };
+  sources_fast: "Bronnen (trending, boosts)", sources_news: "Bronnen (nieuws)", sources_social: "Bronnen (Reddit, Telegram)", sources_x: "Bronnen (Grok: X + web)", sources_research: "Grok-onderzoeksvraag", research_web: "Eigen webonderzoek (2 bronnen)", methods: "Nieuwe methodes (mini-brein)", retro: "Retro-studie gemiste winnaars", levers: "Zelfverbetering (hefbomen)" };
 const TONE = { positief: "inv-ok", negatief: "inv-risk", neutraal: "" };
 /** Only plain web links from the server become clickable (never javascript: or data:). */
 const link = (url, text) => (/^https?:\/\//.test(url ?? "") ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text) : text);
@@ -188,6 +188,43 @@ function grokBlock(v) {
       : empty("Nog geen ideeën.", true));
 }
 
+const FOCUS = { positie: "open positie", signaal: "nieuw signaal", les: "les bijna beslist", bronnen: "nieuwe bronnen en methodes" };
+const FTYPE = { warning: "waarschuwing", positive: "positief", context: "context", method: "methode", source: "bron" };
+const MSTATUS = { running: "in de test", kept: "behouden", dropped: "losgelaten" };
+const MORIGIN = { onderzoek: "eigen onderzoek", collega: "collega in Overleg", "eigen gat": "eigen gat" };
+
+/**
+ * The trader's own web research and its mini-brain (Jarne, 16 Dec): research budget used today, the last findings with
+ * their two sources (or "onbevestigd"), and the methods on trial with their status. Folded; all text through h().
+ */
+function researchBlock(r, m) {
+  const title = "Eigen webonderzoek en nieuwe methodes";
+  if (!r && !m) return null;
+  const s = r?.settings;
+  return h("details", {},
+    h("summary", {}, r ? `${title}: vandaag ${eur(r.spentTodayCents)} van ${eur(s.capCents)} onderzoeksbudget, ${r.last24h.confirmed} bevestigd en ${r.last24h.unconfirmed} onbevestigd (24 u)` : title),
+    r ? h("p", { class: "muted" }, `${r.configured ? "" : "Wacht op de Claude-sleutel. "}${s.enabled ? `Elk uur van ${String(s.fromHour).padStart(2, "0")}:27 tot ${String(s.toHour).padStart(2, "0")}:27 (Praag)` : "Staat uit"} één gerichte vraag met hoogstens ${s.maxSearches} zoekopdrachten; vandaag ${r.questionsToday} vraag/vragen. ` +
+      `Eigen daglimiet ${eur(s.capCents)} binnen het dagbudget van de Brain: een vraag gaat alleen door als ze er nog zeker in past. Een bevinding telt pas als twee onafhankelijke websites hetzelfde zeggen; ` +
+      "met één bron blijft ze onbevestigd en wordt nooit een les, kenmerk of papieren trade. Instelling learner.research.") : null,
+    r?.findings?.length
+      ? table(["Bekend", "Waarover", "Bevinding", "Bronnen"], r.findings.map((f) => h("tr", {},
+          h("td", {}, ago(f.at)), h("td", {}, `${FOCUS[f.focus] ?? f.focus ?? "–"}${f.coin ? ` · ${f.coin}` : ""}`),
+          h("td", { class: f.type === "warning" ? "inv-risk" : f.type === "positive" ? "inv-ok" : "" }, `${FTYPE[f.type] ?? f.type}: ${f.claim}${f.testableAs ? ` (test: ${f.testableAs})` : ""}`),
+          h("td", {}, f.confirmed
+            ? h("span", {}, ...f.sources.flatMap((u, i) => [i ? " · " : "", link(u, `bron ${i + 1}`)]))
+            : h("span", { class: "muted" }, "onbevestigd", ...(f.sources[0] ? [" (", link(f.sources[0], "1 bron"), ")"] : []))))))
+      : empty("Nog geen bevindingen (elk uur van 07:27 tot 23:27).", true),
+    h("h4", {}, m ? `Nieuwe methodes: ${m.counts.running} in de test, ${m.counts.kept} behouden, ${m.counts.dropped} losgelaten` : "Nieuwe methodes"),
+    h("p", { class: "muted" }, "Elke ochtend (08:37) één nieuwe methode, 7 dagen op papier naast de huidige aanpak op signalen die ze nog niet zag; behouden als ze na kosten beter doet. " +
+      "Methodes kiezen alleen welke signalen, nooit de inzet: een grote, goed onderbouwde papieren inzet blijft mogelijk."),
+    m?.trials?.length
+      ? table(["Methode", "Waar vandaan", "Stand", "Uitkomst"], m.trials.map((t) => h("tr", {},
+          h("td", {}, t.label), h("td", {}, MORIGIN[t.origin] ?? t.origin),
+          h("td", { class: t.status === "kept" ? "inv-ok" : t.status === "dropped" ? "inv-risk" : "" }, t.status === "running" ? `${MSTATUS.running}, oordeel ${until(t.endsAt)}` : MSTATUS[t.status] ?? t.status),
+          h("td", {}, t.verdict ?? "–"))))
+      : empty("Nog geen methodes geprobeerd.", true));
+}
+
 /** The retro study: per missed winner what we would have known then and what we know only now, and the conclusion (Jarne, 12 Dec). */
 function retroBlock(r) {
   const title = "Retro-studie: wat hadden we kunnen weten?";
@@ -332,6 +369,7 @@ export function learnerSection({ invest = false } = {}) {
       retroBlock(r.retro),
       leversBlock(r.levers),
       sourcesBlock(r.sources),
+      researchBlock(r.research, r.methods),
       signalsBlock(r.signals),
       invest ? adviceBlock(r.advice) : null);
   }).catch((e) => fill(box, h("h2", {}, title), empty(`Laden mislukt: ${e.message}`)));

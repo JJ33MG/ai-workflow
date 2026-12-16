@@ -15,10 +15,12 @@ import { loadPortfolioReview, loadPostmortems } from "./learnerPostmortem.js";
 import { LEVER, leverText } from "../lib/levers.js";
 import { loadRetro } from "./learnerRetro.js";
 import { sourcesView } from "./learnerSources.js";
+import { researchView } from "./learnerResearch.js";
+import { methodsView } from "./learnerMethods.js";
 import { computeScoreboard, loadScoreboard } from "./learnerScoreboard.js";
 import { currentLevers, leversView, loadLeverState } from "./learnerLevers.js";
 
-const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review", "sources_fast", "sources_news", "sources_social", "sources_x", "sources_research", "retro", "levers"] as const;
+const JOBS = ["retrain", "postmortem", "postmortem_light", "scoreboard", "advice_review", "sources_fast", "sources_news", "sources_social", "sources_x", "sources_research", "research_web", "methods", "retro", "levers"] as const;
 
 /** "Nu bezig met …", the last run of each job, today's counts and the latest log lines. */
 export async function activityView(now = new Date()) {
@@ -106,6 +108,8 @@ export async function learnerReport(now = new Date()) {
     journal: journal.map((j) => ({ domain: j.domain, kind: j.kind, n: j._count })),
     advice: await adviceOverview(),
     sources: await sourcesView(now),
+    research: await researchView(now).catch(() => null),
+    methods: await methodsView().catch(() => null),
     retro: await loadRetro(),
     levers: await leversView().catch(() => null),
     portfolio: await portfolioReviewView().catch(() => null),

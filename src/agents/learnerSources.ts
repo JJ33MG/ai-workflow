@@ -1,5 +1,7 @@
-// The learning trader's outside sources (Jarne, 12 Dec): free, public, no key. Every 20 minutes a snapshot of CoinGecko
-// trending, the global market and DexScreener's boosts and profiles; every hour the crypto news headlines. Stored in
+// The learning trader's outside sources (Jarne, 12 Dec): free, public, no key. Every 5 minutes (16 Dec, was 20) a snapshot
+// of CoinGecko trending, the global market and DexScreener's boosts and profiles; every 15 minutes (was hourly) the crypto
+// news headlines. Within each source's published limits (CoinGecko's public API about 5-30 calls a minute, DexScreener 60
+// a minute for these lists): a source that answers 429 rests 15 minutes, and a list that did not change is not stored again. Stored in
 // MarketSignal with the moment the Brain knew them (knownAt), so a signal's features only use what was known before it.
 // Paper only: nothing here trades or spends money.
 import { db, getSetting, setSetting } from "../db.js";
@@ -16,6 +18,7 @@ import {
   headlineSentiment, outsideFeatures, sentimentBucket,
 } from "../lib/outside.js";
 import { LEARNER_ID, recordRun } from "./learnerActivity.js";
+import { RESEARCH_CONFIRMED } from "../lib/traderResearch.js";
 
 const STATUS_KEY = "learner.sources";
 /** The Grok questions are about the crypto coins the learning trader follows: copy-trade's costs (13 Dec). */
@@ -24,25 +27,32 @@ const DAY = 86_400_000;
 /** Retention: headlines 60 days, snapshots 45 days (the retro study looks 30 days back plus a day before each entry). */
 export const KEEP_NEWS_DAYS = 60;
 export const KEEP_SNAP_DAYS = 45;
-/** A "Bronnen" line in the activity log at most this often (the jobs run every 20 minutes and every hour). */
+/** A "Bronnen" line in the activity log at most this often (the jobs run every 5 and every 15 minutes). */
 const LOG_EVERY_MS = 6 * 3600_000;
 
-/** ok null = not tried (or waiting, e.g. for a key); note says why. */
-export interface SourceStatus { at: string; ok: boolean | null; count: number; error?: string; okAt?: string; note?: string }
+/** ok null = not tried (or waiting, e.g. for a key); note says why. restUntil: after a 429 the source rests until then. */
+export interface SourceStatus { at: string; ok: boolean | null; count: number; error?: string; okAt?: string; note?: string; restUntil?: string }
+/** After "too many requests" (HTTP 429) a source is left alone this long. */
+export const REST_AFTER_429_MS = 15 * 60_000;
+/** An unchanged list is stored again after this long anyway, so a feature still sees the source as watched (COVER_MS 2 h). */
+export const RESTORE_UNCHANGED_MS = 60 * 60_000;
 type StatusMap = Record<string, SourceStatus> & { _loggedAt?: SourceStatus };
 
 export const loadSourceStatus = async () => (await getSetting<StatusMap>(STATUS_KEY)) ?? ({} as StatusMap);
+
+/** JSON with sorted keys: a list read back from the database (jsonb reorders keys) compares equal to the same list fetched now. */
+export const stableJson = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]])) : x));
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The sources as the dashboard names them. */
 export const SOURCES: { id: string; name: string; url: string; every: string }[] = [
-  ...NEWS_FEEDS.map((f) => ({ id: f.id, name: `${f.name} (nieuws)`, url: f.url, every: "elk uur" })),
-  { id: "coingecko-trending", name: "CoinGecko trending", url: SOURCE_URLS.cgTrending, every: "elke 20 min" },
-  { id: "coingecko-global", name: "CoinGecko hele markt", url: SOURCE_URLS.cgGlobal, every: "elke 20 min" },
-  { id: "dex-boosts-latest", name: "DexScreener boosts (nieuw)", url: SOURCE_URLS.dexBoostsLatest, every: "elke 20 min" },
-  { id: "dex-boosts-top", name: "DexScreener boosts (top)", url: SOURCE_URLS.dexBoostsTop, every: "elke 20 min" },
-  { id: "dex-profiles", name: "DexScreener profielen", url: SOURCE_URLS.dexProfiles, every: "elke 20 min" },
+  ...NEWS_FEEDS.map((f) => ({ id: f.id, name: `${f.name} (nieuws)`, url: f.url, every: "elk kwartier" })),
+  { id: "coingecko-trending", name: "CoinGecko trending", url: SOURCE_URLS.cgTrending, every: "elke 5 min" },
+  { id: "coingecko-global", name: "CoinGecko hele markt", url: SOURCE_URLS.cgGlobal, every: "elke 5 min" },
+  { id: "dex-boosts-latest", name: "DexScreener boosts (nieuw)", url: SOURCE_URLS.dexBoostsLatest, every: "elke 5 min" },
+  { id: "dex-boosts-top", name: "DexScreener boosts (top)", url: SOURCE_URLS.dexBoostsTop, every: "elke 5 min" },
+  { id: "dex-profiles", name: "DexScreener profielen", url: SOURCE_URLS.dexProfiles, every: "elke 5 min" },
   ...REDDIT_SUBS.map((sub) => ({ id: `reddit-${sub}`, name: `Reddit r/${sub}`, url: `https://www.reddit.com/r/${sub}/new/`, every: "elk uur" })),
   { id: "telegram", name: "Telegram-kanalen (openbare preview)", url: "https://t.me/s/", every: "elk uur" },
   { id: "x-grok", name: "Grok: X + hele web (xAI)", url: "https://x.ai/api", every: "marktvragen per dag (instelling learner.grok)" },
@@ -54,13 +64,15 @@ export const X_ACCOUNTS_KEY = "learner.xAccounts";
 const nameOf = (id: string) => SOURCES.find((s) => s.id === id)?.name ?? id;
 
 /** Remembers each source's result; a source that starts failing (or comes back) is logged once, not every run. */
-async function saveStatus(results: { id: string; ok: boolean | null; count: number; error?: string; note?: string }[], now: Date, taskId?: string) {
+type Result = { id: string; ok: boolean | null; count: number; error?: string; note?: string };
+async function saveStatus(results: Result[], now: Date, taskId?: string) {
   const prev = await loadSourceStatus();
   const next: StatusMap = { ...prev };
   const log = agentLogger(LEARNER_ID);
   for (const r of results) {
     const was = prev[r.id];
-    next[r.id] = { at: now.toISOString(), ok: r.ok, count: r.count, ...(r.error ? { error: r.error.slice(0, 200) } : {}), ...(r.note ? { note: r.note } : {}), okAt: r.ok ? now.toISOString() : was?.okAt };
+    const rest = r.ok === false && /\b429\b/.test(r.error ?? "") ? new Date(now.getTime() + REST_AFTER_429_MS).toISOString() : undefined;
+    next[r.id] = { at: now.toISOString(), ok: r.ok, count: r.count, ...(r.error ? { error: r.error.slice(0, 200) } : {}), ...(r.note ? { note: r.note } : {}), okAt: r.ok ? now.toISOString() : was?.okAt, ...(rest ? { restUntil: rest } : {}) };
     if (r.ok === null) continue;
     if (r.ok === false && (!was || was.ok !== false)) await log.warn(`Bron ${nameOf(r.id)} niet bereikbaar: ${(r.error ?? "").slice(0, 200)} (de andere bronnen gaan door)`, undefined, taskId);
     if (r.ok && was && was.ok === false) await log.info(`Bron ${nameOf(r.id)} werkt weer (${r.count} items)`, undefined, taskId);
@@ -69,7 +81,7 @@ async function saveStatus(results: { id: string; ok: boolean | null; count: numb
   return next;
 }
 
-async function attempt<T>(id: string, call: () => Promise<T>, size: (x: T) => number, results: { id: string; ok: boolean | null; count: number; error?: string; note?: string }[]): Promise<T | null> {
+async function attempt<T>(id: string, call: () => Promise<T>, size: (x: T) => number, results: Result[]): Promise<T | null> {
   try {
     const x = await call();
     results.push({ id, ok: true, count: size(x) });
@@ -80,49 +92,68 @@ async function attempt<T>(id: string, call: () => Promise<T>, size: (x: T) => nu
   }
 }
 
-/** Every 20 minutes: CoinGecko trending and global market, DexScreener boosts (latest, top) and profiles. One row each. */
+/** A source still resting after a 429 (not called this run; its status stays as it was). */
+const resting = (prev: StatusMap, id: string, now: Date) => Boolean(prev[id]?.restUntil && Date.parse(prev[id].restUntil!) > now.getTime());
+
+/**
+ * Every 5 minutes: CoinGecko trending and global market, DexScreener boosts (latest, top) and profiles. One row each, but
+ * a list identical to the last stored one is stored again only after an hour (skip unchanged); a source resting after a
+ * 429 is skipped.
+ */
 export async function collectFast(deps: { fetchImpl?: typeof fetch; now?: Date; pauseMs?: number; taskId?: string } = {}) {
   const now = deps.now ?? new Date();
   const f = deps.fetchImpl ?? fetch;
   const pause = deps.pauseMs ?? 1500;
-  const results: { id: string; ok: boolean; count: number; error?: string }[] = [];
+  const prev = await loadSourceStatus();
+  const results: Result[] = [];
   const rows: { uid: string; source: string; kind: string; coins: string[]; value: object; at: Date; knownAt: Date }[] = [];
-  const snap = (kind: string, source: string, coins: string[], value: object) => rows.push({ uid: `${kind}:${now.toISOString()}`, source, kind, coins: [...new Set(coins)], value, at: now, knownAt: now });
+  let unchanged = 0;
+  const snap = async (kind: string, source: string, coins: string[], value: object) => {
+    const last = await db.marketSignal.findFirst({ where: { kind, knownAt: { lte: now } }, orderBy: { knownAt: "desc" }, select: { value: true, knownAt: true } });
+    if (last && now.getTime() - last.knownAt.getTime() < RESTORE_UNCHANGED_MS && stableJson(last.value) === stableJson(value)) { unchanged++; return; }
+    rows.push({ uid: `${kind}:${now.toISOString()}`, source, kind, coins: [...new Set(coins)], value, at: now, knownAt: now });
+  };
+  const run = async <T>(id: string, call: () => Promise<T>, size: (x: T) => number) => (resting(prev, id, now) ? null : attempt(id, call, size, results));
 
-  const trending = await attempt("coingecko-trending", () => fetchCgTrending(f), (x) => x.length, results);
-  if (trending) snap("cg_trending", "coingecko", trending.map((t) => t.symbol), { items: trending });
+  const trending = await run("coingecko-trending", () => fetchCgTrending(f), (x) => x.length);
+  if (trending) await snap("cg_trending", "coingecko", trending.map((t) => t.symbol), { items: trending });
   await sleep(pause);
-  const global = await attempt("coingecko-global", () => fetchCgGlobal(f), () => 1, results);
-  if (global) snap("cg_global", "coingecko", [], global);
+  const global = await run("coingecko-global", () => fetchCgGlobal(f), () => 1);
+  if (global) await snap("cg_global", "coingecko", [], global);
   for (const which of ["latest", "top"] as const) {
     await sleep(pause);
-    const b = await attempt(`dex-boosts-${which}`, () => fetchDexBoosts(which, f), (x) => x.length, results);
-    if (b) snap(`dex_boosts_${which}`, "dexscreener", b.map((x) => x.address), { items: b });
+    const b = await run(`dex-boosts-${which}`, () => fetchDexBoosts(which, f), (x) => x.length);
+    if (b) await snap(`dex_boosts_${which}`, "dexscreener", b.map((x) => x.address), { items: b });
   }
   await sleep(pause);
-  const p = await attempt("dex-profiles", () => fetchDexProfiles(f), (x) => x.length, results);
-  if (p) snap("dex_profiles", "dexscreener", p.map((x) => x.address), { items: p });
+  const p = await run("dex-profiles", () => fetchDexProfiles(f), (x) => x.length);
+  if (p) await snap("dex_profiles", "dexscreener", p.map((x) => x.address), { items: p });
 
   const stored = rows.length ? (await db.marketSignal.createMany({ data: rows, skipDuplicates: true })).count : 0;
   await saveStatus(results, now, deps.taskId);
   const errors = results.filter((r) => !r.ok).map((r) => `${nameOf(r.id)}: ${r.error}`);
-  const summary = `Bronnen (snel): ${trending ? `${trending.length} trending op CoinGecko (${trending.slice(0, 5).map((t) => t.symbol).join(", ")})` : "CoinGecko trending niet bereikbaar"}, ` +
+  const rested = SOURCES.filter((s) => resting(prev, s.id, now)).length;
+  const summary = `Bronnen (snel): ${trending ? `${trending.length} trending op CoinGecko (${trending.slice(0, 5).map((t) => t.symbol).join(", ")})` : "CoinGecko trending niet opgehaald"}, ` +
     `${results.filter((r) => r.id.startsWith("dex-") && r.ok).reduce((a, r) => a + r.count, 0)} DexScreener-boosts/profielen` +
-    `${global ? `, hele markt ${global.mcapChange24h >= 0 ? "+" : "−"}${Math.abs(global.mcapChange24h).toFixed(1)}% (24 u)` : ""}${errors.length ? `; ${errors.length} bron(nen) niet bereikbaar` : ""}`;
+    `${global ? `, hele markt ${global.mcapChange24h >= 0 ? "+" : "−"}${Math.abs(global.mcapChange24h).toFixed(1)}% (24 u)` : ""}${unchanged ? `; ${unchanged} lijst(en) onveranderd (niet opnieuw bewaard)` : ""}` +
+    `${rested ? `; ${rested} bron(nen) rusten na te veel aanvragen` : ""}${errors.length ? `; ${errors.length} bron(nen) niet bereikbaar` : ""}`;
   await recordRun("sources_fast", summary, now);
-  return { stored, errors, summary };
+  return { stored, unchanged, errors, summary };
 }
 
-/** Every hour: the headlines of the news feeds, each stored once with its tone and the coins it names. */
+/** Every 15 minutes: the headlines of the news feeds, each stored once with its tone and the coins it names (a headline
+ * already stored is skipped by its link; a feed resting after a 429 is not asked). */
 export async function collectNews(deps: { fetchImpl?: typeof fetch; now?: Date; pauseMs?: number; taskId?: string } = {}) {
   const now = deps.now ?? new Date();
   const f = deps.fetchImpl ?? fetch;
-  const results: { id: string; ok: boolean; count: number; error?: string }[] = [];
+  const results: Result[] = [];
+  const prev = await loadSourceStatus();
   // Symbols trending now help recognise small coins in headlines.
   const lastTrend = await db.marketSignal.findFirst({ where: { kind: "cg_trending", knownAt: { lte: now } }, orderBy: { knownAt: "desc" }, select: { coins: true } });
   const known = lastTrend?.coins ?? [];
   let added = 0;
   for (const [i, feed] of NEWS_FEEDS.entries()) {
+    if (resting(prev, feed.id, now)) continue;
     if (i) await sleep(deps.pauseMs ?? 1000);
     const items = await attempt(feed.id, () => fetchNewsFeed(feed, f), (x) => x.length, results);
     if (!items) continue;
@@ -359,7 +390,8 @@ export async function outsideRowsAt(coin: CoinRef, at: Date): Promise<OutsideRow
   const social = cover.some((c) => (MARKER_KINDS as readonly string[]).includes(c.kind))
     ? await db.marketSignal.findMany({ where: { kind: { in: [...SOCIAL_KINDS, ...WARN_KINDS] }, knownAt: { gte: from, lte: at } }, select: { kind: true, knownAt: true, value: true, coins: true }, take: 5000 })
     : [];
-  return { covered, hits, news, global, social };
+  const research = await db.marketSignal.findMany({ where: { kind: RESEARCH_CONFIRMED, ...(keys.length ? { coins: { hasSome: keys } } : { id: "-" }), knownAt: { gte: from, lte: at } }, select: { kind: true, knownAt: true, value: true, coins: true }, take: 200 });
+  return { covered, hits, news, global, social, research };
 }
 
 /** A coin's outside features at `at`. Never throws: without data (or on a database hiccup) it says nothing. */
