@@ -14,6 +14,7 @@ import { activeCampaigns, getStrategy } from "./lib/marketing.js";
 import { startOfDay, startOfMonth, toEurCents } from "./lib/money.js";
 import { allGuides, diagnose } from "./lib/troubleshoot.js";
 import { jarneTodoGroups } from "./lib/jarneTodo.js";
+import { approvalBusiness, knowledgeBusiness } from "./lib/today.js";
 import { buildBrain, planWithStatus } from "./brain.js";
 import { LAUNCH_KEY, launchView, type LaunchStatus } from "./routifyLaunch.js";
 import { SCHEDULE, nextRunOf, schedulerState } from "./scheduler.js";
@@ -215,7 +216,9 @@ export async function buildDashboard(now = new Date()) {
   const listingRows = listingIds.length
     ? await db.listing.findMany({ where: { id: { in: listingIds } }, select: { id: true, title: true, priceCents: true, imageUrl: true } })
     : [];
-  const approvals = pending.map((a) => ({ ...a, media: approvalMedia(a.payload, listingRows) }));
+  // Vandaag (16 Dec): each decision and lesson knows its business, so those of a stopped or parked one fold away.
+  const agentBusiness = new Map([...registry.values()].map((a) => [a.id, a.businessId ?? null]));
+  const approvals = pending.map((a) => ({ ...a, businessId: approvalBusiness(a, agentBusiness), media: approvalMedia(a.payload, listingRows) }));
 
   // ---- Task runs per day, last 14 days ----
   const from = startOfDay(new Date(now.getTime() - 13 * DAY), config.timezone);
@@ -356,6 +359,7 @@ export async function buildDashboard(now = new Date()) {
       id: k.id,
       agentId: k.agentId,
       agentName: nameOf(k.agentId),
+      businessId: knowledgeBusiness(k, agentBusiness),
       kind: k.kind,
       title: k.title,
       body: k.body,

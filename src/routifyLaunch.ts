@@ -185,7 +185,7 @@ export function businessOf(id: string): TodoBusiness {
 }
 
 /** The to-do groups that are a business in src/businesses.ts (stopped or parked ones drop out of Jarne's list, 15 Dec). */
-const TODO_BUSINESS_ID: Partial<Record<TodoBusiness, string>> = { etsy: "etsy-pod", ebay: "ebay" };
+const TODO_BUSINESS_ID: Partial<Record<TodoBusiness, string>> = { roamgem: "roadgem", etsy: "etsy-pod", ebay: "ebay", copytrade: "copy-trade", sticks: "cartoon-content" };
 
 export function launchView(stats: (RoutifyStats & RoamGemSetup) | RoamGemSetup | null, ticks: Record<string, LaunchStatus>) {
   const items = LAUNCH.map(({ doneWhen, ...item }) => {

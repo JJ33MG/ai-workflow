@@ -1,6 +1,7 @@
 // The company's own dashboard API (split out of server.ts, 16 Dec): the overview, a business, the agents (chat, tasks,
 // pause), approvals, logs, Jarne's plan and ideas, money, the calendar, Telegram, docs, games, and RoamGem's launch list
 // and events.
+import { todayFigures } from "./lib/today.js";
 import type { Express, NextFunction, Request, Response } from "express";
 import { toEurCents } from "./lib/money.js";
 import { loadEconomics } from "./lib/economics.js";
@@ -33,6 +34,10 @@ const gamesDir = path.resolve("productions/games");
 export function companyRoutes(app: Express, requireAdmin: Mw) {
   app.get("/api/dashboard", requireAdmin, async (_req, res) => {
     res.json(await buildDashboard());
+  });
+  // Vandaag (Jarne, 16 Dec): the few money signals the start page needs beyond /api/dashboard (read-only counts).
+  app.get("/api/today", requireAdmin, async (_req, res) => {
+    res.json(await todayFigures());
   });
 
   app.get("/api/businesses/:id", requireAdmin, async (req, res) => {

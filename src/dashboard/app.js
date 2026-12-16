@@ -29,11 +29,13 @@ import { renderAivis } from "./js/aivis.js";
 import { renderTodo } from "./js/todo.js";
 import { renderDecisions } from "./js/decisions.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
+import { initNav } from "./js/nav.js";
+import { loadToday, renderToday } from "./js/today.js";
 
 const TOKEN_KEY = "agency-brain-token";
 const REFRESH_MS = 30_000;
 let timer = null;
-let active = "map";
+let active = "today";
 
 function readToken() {
   try {
@@ -66,11 +68,13 @@ function render() {
   sideStatus.textContent = d.overall.headline;
 
   renderDecisions(d);
+  renderToday(d);
   renderBrainMap(d);
   renderOverview(d);
   renderPlan(d);
   renderRoutify(d);
-  renderCopyTrade();
+  // Copy-trade loads a lot (its blocks fetch their own data): only while its page is open, not while Jarne types in it.
+  if (active === "copytrade" && !document.getElementById("copytrade-body")?.contains(document.activeElement)) renderCopyTrade();
   renderVideos();
   renderYoutube();
   renderClips();
@@ -138,6 +142,8 @@ window.addEventListener("section", (e) => {
   active = e.detail;
   if (active === "businesses") renderBusinesses(state.data);
   if (active === "chat") renderChat(state.data);
+  if (active === "today") loadToday();
+  if (active === "copytrade") renderCopyTrade();
   if (active === "clips") { renderClips(true); renderLearning("clipping", "clips-learning"); }
   if (active === "invest") renderLearning("invest", "invest-learning");
   if (active === "calendar") renderCalendar();
@@ -162,7 +168,6 @@ $("logout").addEventListener("click", () => {
   showLogin();
 });
 $("refresh").addEventListener("click", load);
-document.querySelectorAll("[data-section]").forEach((b) => b.addEventListener("click", () => openSection(b.dataset.section)));
 $("guide-search").addEventListener("input", () => state.data && renderGuide(state.data));
 $("filter-agent").addEventListener("change", () => state.data && renderActivity(state.data));
 $("filter-level").addEventListener("change", () => state.data && renderActivity(state.data));
@@ -175,20 +180,29 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 initChat();
 initStatsUpload();
 
+// The menu (16 Dec): 6 top items, built from the sections that exist.
+initNav();
+// The token first: opening a page can fetch its data.
+if (!window.AGENCY_PREVIEW) state.token = readToken();
+
+// A link from Telegram (".../dashboard/#decisions") opens that page; otherwise the last one opened in this tab, else Vandaag.
+const exists = (id) => Boolean(id) && Boolean(document.getElementById(`section-${id}`));
+let saved = null;
 try {
-  // A link from Telegram (".../dashboard/#decisions") opens that page; otherwise the last one opened.
-  const fromLink = location.hash.slice(1);
-  const saved = fromLink && document.getElementById(`section-${fromLink}`) ? fromLink : sessionStorage.getItem("agency-brain-section");
-  if (saved && document.getElementById(`section-${saved}`)) openSection(saved);
+  saved = sessionStorage.getItem("agency-brain-section");
 } catch {
   /* storage unavailable */
 }
+const fromLink = location.hash.slice(1);
+openSection(exists(fromLink) ? fromLink : exists(saved) ? saved : "today");
+window.addEventListener("hashchange", () => exists(location.hash.slice(1)) && openSection(location.hash.slice(1)));
+// "#today" or "#decisions" also names an element on the page: the browser would jump past the top bar to it.
+window.addEventListener("load", () => window.scrollTo({ top: 0 }), { once: true });
 
 if (window.AGENCY_PREVIEW) {
   $("logout").hidden = true;
   start();
 } else {
-  state.token = readToken();
   if (state.token) start();
   else showLogin();
 }

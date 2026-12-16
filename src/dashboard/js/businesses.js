@@ -1,5 +1,5 @@
 import { moneyChart } from "./charts.js";
-import { AGENT_LABEL, act, inactive, liveStatus, notStarted, splitBusinesses, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
+import { AGENT_LABEL, act, fold, inactive, liveStatus, notStarted, splitBusinesses, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
 import { openChat } from "./chat.js";
 import { copyTradeBody } from "./copytrade.js";
 import { noteLine, targetLabel } from "./overview.js";
@@ -187,7 +187,24 @@ function renderDetail(d, b, detail) {
           ),
   );
 
-  fill("business-detail", head, kpis, routifyPanel(b, detail), copyTradePanel(b), marketingPanel(detail), h("div", { class: "grid-2" }, chartPanel, teamPanel), productsPanel, salesPanel);
+  // Jarne, 16 Dec: the summary (status, figures) first; the long parts folded (the page was ~25,000 px on a phone).
+  const productCount = detail?.products.length ?? b.products.total;
+  const unhealthy = team.filter((a) => a.health !== "ok").length;
+  fill(
+    "business-detail",
+    head,
+    kpis,
+    routifyPanel(b, detail),
+    copyTradePanel(b),
+    h(
+      "div",
+      { class: "fold-list" },
+      fold(`biz-${b.id}-team`, "Team en omzet per dag", `${team.length} agent${team.length === 1 ? "" : "s"}${unhealthy ? ` · ${unhealthy} niet in orde` : " · alles in orde"}${problems.length ? ` · ${problems.length} probleem` : ""}`, h("div", { class: "grid-2" }, chartPanel, teamPanel)),
+      detail?.marketing ? fold(`biz-${b.id}-marketing`, "Marketing", `${(detail.marketing.plays ?? []).filter((p) => p.status === "todo").length} voorstel(len) open`, marketingPanel(detail)) : null,
+      productCount ? fold(`biz-${b.id}-products`, "Producten", `${productCount} product${productCount === 1 ? "" : "en"}`, productsPanel) : null,
+      fold(`biz-${b.id}-sales`, "Laatste verkopen", detail ? `${detail.sales.length} getoond · ${b.salesMonth} deze maand` : "laden…", salesPanel),
+    ),
+  );
 }
 
 /** Marketing play states and verdicts as shown on the dashboard. */

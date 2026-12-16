@@ -195,6 +195,8 @@ export function openSection(name, scrollTo) {
   });
   document.querySelectorAll(".section").forEach((t) => (t.hidden = t.id !== `section-${name}`));
   try {
+    // The address shows the page (#crash), so a link or a reload lands on the same page.
+    if (location.hash.slice(1) !== name) history.replaceState(null, "", `#${name}`);
     sessionStorage.setItem("agency-brain-section", name);
   } catch {
     /* storage unavailable */
@@ -247,3 +249,30 @@ export function table(headers, rows) {
 }
 
 export const empty = (text, good = false) => h("div", { class: `empty ${good ? "good" : ""}` }, text);
+
+// Long pages (Jarne, 16 Dec): the summary first, the long details (tables, history) folded. A fold remembers whether
+// Jarne opened it, so the 30-second refresh does not close it again. `id` lets the menu open one directly (#fold-swing).
+const openFolds = new Set();
+export function fold(key, title, sub, ...children) {
+  return h(
+    "details",
+    {
+      class: "fold",
+      id: `fold-${key}`,
+      open: openFolds.has(key),
+      ontoggle: (e) => (e.currentTarget.open ? openFolds.add(key) : openFolds.delete(key)),
+    },
+    h("summary", {}, h("span", { class: "fold-title" }, title), sub ? h("span", { class: "fold-sub" }, sub) : null),
+    h("div", { class: "fold-body" }, ...children),
+  );
+}
+
+/** Opens a folded block (and remembers it), then scrolls to it. */
+export function openFold(key) {
+  openFolds.add(key);
+  const el = document.getElementById(`fold-${key}`);
+  if (!el) return false;
+  el.open = true;
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  return true;
+}

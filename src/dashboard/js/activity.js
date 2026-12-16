@@ -1,4 +1,5 @@
 import { $, LEVEL, ago, empty, fill, h, stamp, table } from "./core.js";
+import { splitKnowledge } from "./todayModel.js";
 
 const KIND_LABEL = {
   niche: "Niche",
@@ -45,27 +46,30 @@ export function renderBrain(d) {
   }
   const kind = kindSel.value;
   const q = $("brain-search").value.trim().toLowerCase();
-  const items = d.knowledge.filter(
-    (k) => (!kind || k.kind === kind) && (!q || `${k.title} ${k.body} ${k.tags.join(" ")}`.toLowerCase().includes(q)),
-  );
+  const match = (k) => (!kind || k.kind === kind) && (!q || `${k.title} ${k.body} ${k.tags.join(" ")}`.toLowerCase().includes(q));
+  // Jarne, 16 Dec: notes of a stopped or parked business (the Etsy shop) are folded away, like Overzicht does.
+  const split = splitKnowledge(d);
+  const items = split.active.filter(match);
+  const off = split.inactive.filter(match);
+  const note = (k) =>
+    h(
+      "article",
+      { class: "note" },
+      h("div", { class: "note-head" }, h("span", { class: "chip" }, KIND_LABEL[k.kind] ?? k.kind), h("span", { class: "muted" }, `${k.agentName} · ${ago(k.updatedAt)}`)),
+      h("h3", {}, k.title),
+      h("p", {}, k.body),
+    );
+  const names = [...new Set(off.map((k) => d.businesses.find((b) => b.id === k.businessId)?.name ?? k.businessId))];
   fill(
     "brain",
     d.knowledge.length === 0
       ? empty("Het gedeelde brein is nog leeg. Agents bewaren hier wat verkoopt, wat werkt en wat ze oplosten; je kunt een agent in Chat ook vragen iets te onthouden.")
-      : items.length === 0
+      : items.length === 0 && off.length === 0
         ? empty("Niets gevonden.")
-        : h(
-            "div",
-            { class: "brain-grid" },
-            items.map((k) =>
-              h(
-                "article",
-                { class: "note" },
-                h("div", { class: "note-head" }, h("span", { class: "chip" }, KIND_LABEL[k.kind] ?? k.kind), h("span", { class: "muted" }, `${k.agentName} · ${ago(k.updatedAt)}`)),
-                h("h3", {}, k.title),
-                h("p", {}, k.body),
-              ),
-            ),
-          ),
+        : [
+            items.length ? h("div", { class: "brain-grid" }, items.map(note)) : empty("Niets gevonden bij de lopende bedrijven."),
+            off.length > 0 &&
+              h("details", { class: "panel" }, h("summary", {}, `Gestopt / geparkeerd · ${off.length} notitie${off.length === 1 ? "" : "s"} van ${names.join(", ")}`), h("div", { class: "brain-grid" }, off.map(note))),
+          ],
   );
 }

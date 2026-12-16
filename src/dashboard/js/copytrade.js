@@ -1,6 +1,6 @@
 // Copy-trade paper test in four plain steps: the copy-everything test, the strategies, every trade, and live.
 // Every result says "winst" or "verlies" next to its sign. Plus every evening report to download.
-import { $, ago, api, empty, fill, h, table } from "./core.js";
+import { $, ago, api, empty, fill, fold, h, table } from "./core.js";
 import { euro, pct, result, whatIfSummary } from "./copytradeText.js";
 import { learnerSection } from "./learner.js";
 import { learnerSimSection } from "./learnerSim.js";
@@ -63,7 +63,10 @@ export function copyTradeBody(r) {
     h("p", { class: "ct-sentence" }, s.sentence),
     h("p", { class: "muted" }, `Ter vergelijking: wie gewoon SOL had gekocht op de startdag, staat nu op ${pct(r.solPct)}.`),
 
-    h("h3", { class: "ct-step" }, "2. De strategieën: welke traders volgen we, en werkt het?"),
+    liveLine(r),
+
+    // Jarne, 16 Dec: the summary above; the long details folded (the page was ~45,000 px on a phone).
+    fold("ct-strategies", "2. De strategieën", `${r.strategies.length} strategieën · ${r.strategies.filter((st) => st.decision.pass).length} klaar voor live`,
     h("p", { class: "muted" }, "Elke strategie kiest een deel van die trades. Pas als een strategie 100 trades heeft verkocht, ook met 5% kosten winst maakt en beter doet dan SOL, mag ze live met echt geld."),
     table(
       ["Strategie", "Hoe kiest ze?", "Gekocht", "Nog open", "Resultaat", "Winst-trades", "Klaar voor live?"],
@@ -74,9 +77,9 @@ export function copyTradeBody(r) {
           h("td", {}, st.winRate == null ? "–" : `${Math.round(st.winRate * 100)}%`),
           h("td", { title: st.decision.reasons.join("; ") }, st.decision.pass ? "ja ✓" : `nog niet: ${st.decision.reasons[0] ?? ""}`)),
       ),
-    ),
+    )),
 
-    h("h3", { class: "ct-step" }, "3. Elke trade"),
+    fold("ct-trades", "3. Elke trade", `${list.length} trades van de toptraders`,
     h("p", { class: "muted" }, "Alle trades van de toptraders die we volgen, nieuwste eerst. Resultaat is wat €10 had opgeleverd, na kosten. Open trades zijn gewaardeerd aan de koers van nu."),
     h("div", { class: "ct-filter", role: "group", "aria-label": "Toon" }, filterBtn("all", "Alles"), filterBtn("win", "Winst"), filterBtn("loss", "Verlies"), filterBtn("open", "Nog open")),
     h("div", { id: "ct-trades" }, tradeRows(list)),
@@ -85,13 +88,13 @@ export function copyTradeBody(r) {
           table(["Coin", "Trader", "Strategie", "Gekocht", "Waarom verkocht", "Resultaat op €10"],
             r.recent.map((p) => h("tr", {}, h("td", {}, h("strong", {}, p.token)), h("td", {}, p.handle), h("td", {}, r.strategies.find((x) => x.id === p.strategy)?.label ?? p.strategy),
               h("td", {}, when(p.openedAt)), h("td", {}, p.closedAt ? p.exitReason ?? "verkocht" : "nog open"), h("td", {}, res(p.eur))))))
-      : null,
+      : null),
 
-    ...patternsBlock(r.patterns),
+    fold("ct-patterns", "4. Patronen", r.patterns ? `${r.patterns.total} gesloten trades bekeken · ${r.patterns.take.length} winstpatronen` : "nog niet doorzocht", ...patternsBlock(r.patterns).slice(1)),
 
-    ...sourcesBlock(r),
+    r.sources ? fold("ct-sources", "5–7. Bronnen, backtest en traders", `${r.traders.length} traders bekeken`, ...sourcesBlock(r)) : null,
 
-    h("h3", { class: "ct-step" }, "8. Live met echt geld"),
+    fold("ct-live", "8. Live met echt geld", r.live.address ? (r.live.on ? "live staat aan" : "live staat uit") : "nog geen wallet",
     h("p", {}, r.live.address
       ? `${r.live.on ? "🟢 Live staat AAN" : "⚪ Live staat uit"}. Wallet: ${r.live.address}${r.live.walletEur != null ? ` (ongeveer ${euro(r.live.walletEur)})` : ""}. Volgt alleen de trades in een bevestigd winstpatroon (Solana). Noodknop: /stoptrading. Walletsleutel: ${r.live.keyStatus ?? "onbekend"}.`
       : "Nog geen wallet gekoppeld."),
@@ -109,8 +112,13 @@ export function copyTradeBody(r) {
       ? table(["Wanneer", "Coin", "Trader", "Status", "Resultaat", "Transactie"], r.live.trades.map((t) =>
           h("tr", {}, h("td", {}, ago(t.openedAt)), h("td", {}, t.token), h("td", {}, t.handle), h("td", {}, t.status === "failed" ? `mislukt: ${t.note ?? ""}` : t.status),
             h("td", {}, res(t.eur)), h("td", {}, t.txIn ? h("a", { href: `https://solscan.io/tx/${t.txOut || t.txIn}`, target: "_blank", rel: "noopener noreferrer" }, "bekijk") : "–"))))
-      : null,
+      : null),
   ];
+}
+
+/** One line in the summary: is real money in play? */
+function liveLine(r) {
+  return h("p", { class: "ct-live-line" }, r.live.address ? (r.live.on ? "🟢 Live met echt geld staat AAN (alleen bevestigde winstpatronen). Noodknop: /stoptrading." : "⚪ Live met echt geld staat uit: alles op papier.") : "⚪ Geen wallet gekoppeld: alles op papier.");
 }
 
 // ---------- 4. Patterns (30 Nov) ----------
@@ -275,9 +283,19 @@ async function downloadAll(btn, list) {
 
 export async function renderCopyTrade() {
   if (!$("copytrade-body")) return;
+  const reportCount = $("copytrade-reports-count");
   try {
     const [r, reports] = await Promise.all([api("/api/copytrade"), api("/api/copytrade/reports")]);
-    fill("copytrade-body", paperSection(), swingSection(), learnerSimSection(), learnerSection(), h("div", { class: "panel" }, ...copyTradeBody(r)));
+    fill(
+      "copytrade-body",
+      h("div", { class: "panel" }, ...copyTradeBody(r)),
+      h("div", { class: "fold-list" },
+        fold("paper", "Papieren portefeuille €100", "koersverloop en open posities", paperSection()),
+        fold("swing", "Swing-test (papier)", "naast de lerende trader", swingSection()),
+        fold("learner-sim", "Wat als je had ingezet?", "per inzet en periode", learnerSimSection()),
+        fold("learner", "Lerende trader", "eigen oordeel, lessen en scorebord", learnerSection())),
+    );
+    if (reportCount) reportCount.textContent = reports.length ? `${reports.length} rapporten, nieuwste ${reports[0].day}` : "nog geen";
     fill(
       "copytrade-reports",
       reports.length === 0
