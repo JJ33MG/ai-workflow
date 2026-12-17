@@ -64,7 +64,7 @@ export const SEED_LESSONS: Omit<LessonLike, "status" | "support" | "against" | "
   { key: "taste-not-basic", kind: "taste", polarity: "avoid", rule: "Nooit het eerste idee dat iedereen heeft: als Jarne het in 5 minuten zelf had kunnen bedenken, is het te basic.", pattern: null,
     why: "Jarne 15 dec: twee batches afgewezen als \"super basic\", \"heel out of the box\" gevraagd." },
   { key: "taste-like-crash-explainer", kind: "taste", polarity: "prefer", pattern: null,
-    rule: "De lat is Crash Explainer: een professionele zakelijke koper met geld en een terugkerend, duur probleem (advocaten, verzekeraars, aannemers, artsenpraktijken...) betaalt $300-1.500 per opdracht voor iets dat alleen onze eigen productie (animatie, video, data, AI) snel en goedkoop maakt; vindbaar via openbare registers en gerichte e-mail, niet via een eigen publiek. Geen goedkope abonnementjes van $9 voor hobbyisten.",
+    rule: "De lat is Crash Explainer: een professionele zakelijke koper met geld en een terugkerend, duur probleem (advocaten, verzekeraars, aannemers, artsenpraktijken...) betaalt $300-1.500 per opdracht voor iets dat alleen onze eigen productie (animatie, video, data, AI) snel en goedkoop maakt; liefst vindbaar via openbare registers en gerichte e-mail (een eigen publiek mag helpen, maar is geen must). Geen goedkope abonnementjes van $9 voor hobbyisten.",
     why: "Jarne 17 dec over de 10 beste ideeën: \"oké, maar het kan beter; niet zo goed als de Crash Explainer\"." },
 ];
 
@@ -192,7 +192,7 @@ export function criticGates(s: Scores, f: Flags): string[] {
   if (f.basic || s.novelty < MIN.novelty) out.push("te basic");
   if (f.local) out.push("te lokaal");
   if (f.unproven || s.evidence < MIN.evidence) out.push("onbewezen vraag");
-  if (f.needsAudience) out.push("heeft een eigen publiek nodig");
+  // Jarne 17 Dec: "rustiger over het eigen publiek": needing an audience weighs in the critic's scores, it no longer blocks.
   if (f.banRisk || s.risk < MIN.risk) out.push("juridisch of ban-risico");
   return out;
 }
