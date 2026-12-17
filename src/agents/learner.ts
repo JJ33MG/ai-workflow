@@ -10,7 +10,7 @@ import { reviewAdvice } from "./learnerInvest.js";
 import { runRetroStudy } from "./learnerRetro.js";
 import { collectFast, collectNews, collectResearch, collectSocial, collectX } from "./learnerSources.js";
 import { paperDaily, paperMark } from "./paperPortfolio.js";
-import { runPaperExitStudy } from "./paperExitStudy.js";
+import { GECKO_PAUSE_MS, HL_PAUSE_MS, runPaperExitStudy } from "./paperExitStudy.js";
 import { runLevers } from "./learnerLevers.js";
 import { runMethods } from "./learnerMethods.js";
 import { runResearch } from "./learnerResearch.js";
@@ -57,7 +57,7 @@ export const learnerAgent: AgentDefinition = {
     // 12 Dec: the paper portfolio of €100 (paper only, never live).
     paper_mark: tracked("papieren portefeuille bijwerken", async () => paperMark()),
     paper_daily: tracked("dagbericht papieren portefeuille", async (_p, ctx) => paperDaily({ taskId: ctx.taskId })),
-    paper_exits: tracked("verkoopmanieren testen", async (_p, ctx) => runPaperExitStudy({ taskId: ctx.taskId, pauseMs: 2_200 })),
+    paper_exits: tracked("verkoopmanieren testen", async (_p, ctx) => runPaperExitStudy({ taskId: ctx.taskId, pauseMs: GECKO_PAUSE_MS, hlPauseMs: HL_PAUSE_MS })),
     // 14 Dec: the self-improvement loop over every lever (paper only, no Claude or Grok calls).
     levers: tracked("hefbomen testen", async (_p, ctx) => runLevers({ taskId: ctx.taskId })),
     // 16 Dec: the time machine (observe only, paper): odds and a risk-based size next to every new paper entry, and the

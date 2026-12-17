@@ -24,4 +24,12 @@ describe("GeckoTerminal", () => {
     const f = (async () => new Response("", { status: 429 })) as typeof fetch;
     await expect(tokenCandles("solana", "ADDR", new Date(0), new Date(1), f, () => Promise.resolve())).rejects.toThrow(/429/);
   });
+
+  // 17 Dec: the exit study timed out after 15 min; a wait that would run past the caller's deadline is not taken.
+  it("does not wait on a 429 past the deadline it was given", async () => {
+    const waits: number[] = [];
+    const f = (async () => new Response("", { status: 429, headers: { "retry-after": "20" } })) as typeof fetch;
+    await expect(tokenCandles("solana", "ADDR", new Date(0), new Date(1), f, (ms) => { waits.push(ms); return Promise.resolve(); }, Date.now() + 5_000)).rejects.toThrow(/429/);
+    expect(waits).toEqual([]);
+  });
 });
