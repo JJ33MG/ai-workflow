@@ -287,3 +287,20 @@ html.immersive .panel.show-facts .facts-used { display: block; }
 /* tools/capture.cjs only */
 html.capture .hero, html.capture .panel, html.capture .mark, html.capture .bar, html.capture .poster { display: none !important; }
 html.capture .stage-media canvas { transition: none !important; }
+
+/* the demonstrative evidence guide (src/crashExplainer/demonstrative.html): breadcrumbs, reading text, the rules list */
+.guide-page .hero-in { padding-bottom: 56px; }
+.guide-page .hero h1 { font-size: clamp(36px, 5.4vw, 64px); max-width: 15em; }
+.crumbs ol { list-style: none; margin: 0 0 22px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; color: var(--muted); }
+.crumbs li + li::before { content: "/"; margin-right: 6px; color: var(--rule); }
+.prose h2 { margin-bottom: 18px; }
+.prose > p, .prose > ul { color: var(--ink-2); max-width: 42em; }
+.prose > p + p, .prose > ul + p, .prose > p + ul { margin-top: 16px; }
+.prose > ul { padding-left: 20px; display: grid; gap: 10px; }
+.prose .note { margin-top: 32px; }
+.rules { margin: 24px 0 0; display: grid; gap: 0; }
+.rules > div { padding: 16px 0; border-top: 1px solid var(--rule); }
+.rules > div:last-child { border-bottom: 1px solid var(--rule); }
+.rules dt { font-weight: 650; font-size: 17px; }
+.rules dd { margin: 6px 0 0; color: var(--ink-2); }
+.guide-end { margin-top: 36px; }

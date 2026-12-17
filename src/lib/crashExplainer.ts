@@ -924,13 +924,13 @@ export function countryOptions(): string {
 /** Fills the offer page. `assets` is the versioned base of the site v2 files (lib/crashSite.ts), for {{ASSETS}}. */
 /** The three pricing cards (Jarne, 15 Dec), from the settings. "Order now" always goes to the form with that package
  *  chosen (?package= works without the page's script); the form then leads to payment (Jarne, 16 Dec: pay first). */
-export function packageCards(s: CrashSettings): string {
+export function packageCards(s: CrashSettings, base = ""): string {
   const single = s.packages[0];
   return s.packages.map((p) => {
     const per = Math.round(p.priceUsdCents / p.cases);
     const save = single.priceUsdCents * p.cases - p.priceUsdCents;
     // The firm needs the form (case facts, files link, the three confirmations) before it pays, so every card goes there.
-    const href = `?package=${p.id}#order`;
+    const href = `${base}?package=${p.id}#order`;
     const points = p.cases === 1
       ? ["One animation of one crash", `First draft within ${DELIVERY_HOURS} hours of payment`, "One round of fact corrections"]
       : [`${p.cases} animations, one per crash`, `Send the cases together or one by one within ${CREDIT_MONTHS} months`, `Each draft within ${DELIVERY_HOURS} hours of payment, or of a later case reaching us`, "One round of fact corrections per case"];
@@ -958,6 +958,10 @@ export function demoFigures(s: CrashSettings, assets = ""): string {
   return s.demos.map((d) => `<figure class="demo"><div class="demo-media"><video controls preload="metadata" playsinline poster="${esc(`${assets}/media/${posterOf(d)}`)}" src="${esc(d.url)}" aria-label="${esc(d.title)}"></video><button class="demo-play" type="button" tabindex="-1" aria-hidden="true" aria-label="${esc(`Play ${d.title}`)}"></button></div><figcaption>${esc(d.title)}</figcaption></figure>`).join("\n");
 }
 
+/** The home page's title (proposal mkt-crash-explainer~71a3d9cb, Jarne approved 16 Dec): 48 characters, so Google
+ *  does not cut it off (the old one was 67). offer.html carries the same text in its <title>. */
+export const HOME_TITLE = "Illustrative Crash Animations for Injury Lawyers";
+
 /** Canonical address, share tags and structured data for the sales page (15 Dec SEO check). */
 export function seoHead(s: CrashSettings): string {
   const url = `${crashSiteUrl()}/`;
@@ -977,15 +981,18 @@ export function seoHead(s: CrashSettings): string {
     `<link rel="canonical" href="${esc(url)}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:url" content="${esc(url)}">`,
-    `<meta property="og:title" content="Crash Explainer · Illustrative accident animations for injury firms">`,
+    `<meta property="og:title" content="${esc(HOME_TITLE)}">`,
     `<meta property="og:description" content="Clear 2D/3D crash animations for personal-injury firms, built only from your case facts.">`,
     `<script type="application/ld+json">${json}</script>`,
   ].join("\n");
 }
 
-export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string; package?: unknown } = {}): string {
+/** `root`: "" on crashexplainer.com (the page is at /), "/crash-explainer" when served under that path on another host,
+ *  so the page's own links (to the guide page) stay on the host it was opened on. */
+export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string; package?: unknown; root?: string } = {}): string {
   const demos = demoFigures(s, o.assets ?? "");
   return template
+    .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
     .replaceAll("{{PACKAGES}}", packageCards(s))
@@ -999,6 +1006,86 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{WAITLIST_CONSENT}}", esc(WAITLIST_CONSENT))
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
     .replaceAll("{{SEO_HEAD}}", seoHead(s))
+    .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
+}
+
+// ------------------------------------------------------------------ the demonstrative evidence page
+// Proposal mkt-crash-explainer~74704c8f (Jarne approved 16 Dec): a real guide for US injury firms on using an
+// illustrative crash animation at trial, then our offer. General information only (no legal advice), the rules as they
+// read (FRE 107, effective 1 Dec 2024, checked against the rule text), the prices and demos of the offer page, no
+// invented results. Template: src/crashExplainer/demonstrative.html.
+export const GUIDE_PATH = "/demonstrative-evidence-accident-animation";
+export const GUIDE_TITLE = "Accident Animation as Demonstrative Evidence · Crash Explainer";
+const GUIDE_NAME = "Demonstrative evidence: accident animations for trial";
+
+/** The page's questions: the visible FAQ and its FAQPage data come from this one list. */
+export function guideFaq(s: CrashSettings): { q: string; a: string }[] {
+  const single = usd(s.packages[0].priceUsdCents);
+  const packs = s.packages.slice(1).map((p) => `${usd(p.priceUsdCents)} for ${p.cases}`).join(" and ");
+  return [
+    { q: "Is an accident animation demonstrative evidence or an illustrative aid?",
+      a: "It depends on how it is offered. Under Federal Rule of Evidence 107 (in force since December 1, 2024), an animation used only to help the jury understand a witness's testimony or a party's argument is an illustrative aid and is not itself evidence. An animation offered to prove how the crash happened is substantive evidence and must meet the ordinary rules of evidence. State courts have their own rules, so check the rules where your case is pending." },
+    { q: "Will the court allow my animation?",
+      a: "That is for the judge, and nobody can promise it. What helps is an animation that fairly shows the facts a witness or your expert will testify to, clearly labelled as an illustration, with nothing added. That is how we make ours; the foundation in court is laid by your witness or expert, not by us." },
+    { q: "Can you calculate the speeds or decide who was at fault?",
+      a: "No. We show the speeds, positions and signal states you give us, for example from the police report, the vehicle's event data recorder or your reconstruction expert. If a number is missing, we ask you; we never invent one." },
+    { q: "Do you testify about the animation?",
+      a: "No. We are a visual production service, not an accident reconstruction firm. The person whose account the animation shows, or your own expert, explains it in court." },
+    { q: "Can I use it before trial?",
+      a: "Yes. Firms use illustrative animations in demand packages, settlement talks and mediation, and to explain a crash to their own client. The same video can later be offered at trial if the court allows it." },
+    { q: "What does it cost and how fast is it?",
+      a: `${single} for one animation of one crash${packs ? `, or a pack (${packs} cases)` : ""}. You get the first draft within ${DELIVERY_HOURS} hours of payment, with one round of fact corrections included.` },
+  ];
+}
+
+/** Canonical address, share tags and structured data of the guide page: breadcrumbs, the service with the offer
+ *  page's own prices, and the FAQ that is visible on the page. */
+export function guideSeoHead(s: CrashSettings): string {
+  const home = `${crashSiteUrl()}/`;
+  const url = `${crashSiteUrl()}${GUIDE_PATH}`;
+  const ld = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "BreadcrumbList", itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Crash Explainer", item: home },
+        { "@type": "ListItem", position: 2, name: "Demonstrative evidence", item: url },
+      ] },
+      { "@type": "Service", name: "Illustrative accident animation for personal-injury firms", serviceType: "Illustrative crash animation", url,
+        description: "Illustrative 2D/3D animations of traffic crashes for personal-injury law firms, built only from the firm's case facts and labelled as illustrations.",
+        provider: { "@type": "Organization", name: "Crash Explainer", url: home }, areaServed: ["US", "GB", "IE", "CA"],
+        offers: s.packages.map((p) => ({ "@type": "Offer", name: p.name, price: (p.priceUsdCents / 100).toFixed(2), priceCurrency: "USD", url: `${home}?package=${p.id}#order` })) },
+      { "@type": "FAQPage", mainEntity: guideFaq(s).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
+    ],
+  };
+  const json = JSON.stringify(ld).replace(/</g, "\\u003c");
+  return [
+    `<link rel="canonical" href="${esc(url)}">`,
+    `<meta property="og:type" content="article">`,
+    `<meta property="og:url" content="${esc(url)}">`,
+    `<meta property="og:title" content="${esc(GUIDE_NAME)}">`,
+    `<meta property="og:description" content="How injury firms use an illustrative crash animation at trial, and how Crash Explainer makes one from your file.">`,
+    `<script type="application/ld+json">${json}</script>`,
+  ].join("\n");
+}
+
+/** Fills the guide page. `root` as for renderOfferPage: the order links go to that host's home page form. */
+export function renderGuidePage(template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}): string {
+  const home = o.root || "/";
+  const faq = guideFaq(s).map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("\n      ");
+  return template
+    .replaceAll("{{TITLE}}", esc(GUIDE_TITLE))
+    .replaceAll("{{H1}}", esc(GUIDE_NAME))
+    .replaceAll("{{HOME}}", esc(home))
+    .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
+    .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
+    .replaceAll("{{PACKAGES}}", packageCards(s, home))
+    .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
+    .replaceAll("{{DEMOS}}", demoFigures(s, o.assets ?? ""))
+    .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
+    .replaceAll("{{SERVED}}", esc(servedSentence()))
+    .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
+    .replaceAll("{{FAQ}}", faq)
+    .replaceAll("{{SEO_HEAD}}", guideSeoHead(s))
     .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
 }
 

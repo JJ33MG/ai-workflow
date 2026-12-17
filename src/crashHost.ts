@@ -13,7 +13,11 @@ const SHORT: Record<string, string> = {
   "/terms": "/crash-explainer/terms",
   "/confidentiality": "/crash-explainer/confidentiality",
   "/privacy": "/crash-explainer/privacy",
+  // The demonstrative evidence guide (SEO proposal mkt-crash-explainer~74704c8f, Jarne approved 16 Dec).
+  "/demonstrative-evidence-accident-animation": "/crash-explainer/demonstrative-evidence-accident-animation",
 };
+/** The indexable pages, in the sitemap; the legal pages are noindex (15 Dec SEO check). */
+export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation"];
 
 const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
 
@@ -36,9 +40,9 @@ export function crashHost(hosts: string[] = CRASH_HOSTS): RequestHandler {
       res.type("text/plain").send(`User-agent: *\nAllow: /\nSitemap: https://${host}/sitemap.xml\n`);
       return;
     }
-    // Only the sales page: the legal pages are noindex (15 Dec SEO check).
     if (path === "/sitemap.xml") {
-      res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://${host}/</loc></url></urlset>\n`);
+      const urls = SITEMAP_PATHS.map((p) => `<url><loc>https://${host}${p}</loc></url>`).join("");
+      res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`);
       return;
     }
     if (path === "/crash-explainer" || path.startsWith("/crash-explainer/") || path.startsWith("/files/videos/")) return next();

@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
-import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -24,6 +24,10 @@ type Mw = (req: Request, res: Response, next: NextFunction) => void;
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "crashExplainer");
 const PAGE = path.join(DIR, "offer.html");
 const CLASSIC = path.join(DIR, "classic.html");
+const GUIDE = path.join(DIR, "demonstrative.html");
+/** "" on crashexplainer.com (crashHost maps "/" to /crash-explainer), "/crash-explainer" when the page was opened under
+ *  that path (any other host): the pages' own links then stay on the host they were opened on. */
+const rootOf = (req: Request) => (req.originalUrl.startsWith("/crash-explainer") ? "/crash-explainer" : "");
 const LEGAL = ["terms", "confidentiality", "privacy"] as const;
 const CSP = "default-src 'self'; media-src https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'";
 /** The classic page's CSP: its form may also be redirected to the payment links' origins. */
@@ -73,8 +77,15 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
   app.get("/crash-explainer", async (req, res) => {
     // ?package=pack3 (a pricing card's "Order now" without a payment link) chooses that package in the form.
     const s = await loadSettings();
-    const html = renderOfferPage(await readFile(PAGE, "utf8"), s, { assets: await assetsBase(), package: req.query.package });
+    const html = renderOfferPage(await readFile(PAGE, "utf8"), s, { assets: await assetsBase(), package: req.query.package, root: rootOf(req) });
     res.set({ "content-security-policy": siteCsp(html, payOrigins(s)), "cache-control": "no-cache" });
+    res.type("html").send(html);
+  });
+  // The demonstrative evidence guide (SEO proposal mkt-crash-explainer~74704c8f, Jarne approved 16 Dec); on
+  // crashexplainer.com at /demonstrative-evidence-accident-animation.
+  app.get(`/crash-explainer${GUIDE_PATH}`, async (req, res) => {
+    const html = renderGuidePage(await readFile(GUIDE, "utf8"), await loadSettings(), { assets: await assetsBase(), root: rootOf(req) });
+    res.set({ "content-security-policy": siteCsp(html), "cache-control": "no-cache" });
     res.type("html").send(html);
   });
   app.use("/crash-explainer/assets", siteAssets());
