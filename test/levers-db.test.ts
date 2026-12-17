@@ -39,7 +39,7 @@ describe.skipIf(!url)("self-improvement loop (levers)", async () => {
   const g = globalThis as Record<string, unknown>;
   const { db, setSetting, getSetting } = await import("../src/db.js");
   const { currentLevers, leversView, loadLeverState, loadReplayTrades, runLevers } = await import("../src/agents/learnerLevers.js");
-  const { storePaths, loadPaths } = await import("../src/agents/exitPaths.js");
+  const { saveSeries } = await import("../src/agents/priceStore.js");
   const { learnSignal } = await import("../src/agents/learnerBrain.js");
   const { resetJournalCache } = await import("../src/agents/learnerJournal.js");
   const { paperEnter } = await import("../src/agents/paperPortfolio.js");
@@ -49,6 +49,7 @@ describe.skipIf(!url)("self-improvement loop (levers)", async () => {
     await db.paperTrade.deleteMany();
     await db.journalEntry.deleteMany({ where: { OR: [{ symbol: { startsWith: PFX } }, { key: { startsWith: `sig:${PFX}` } }, { key: { startsWith: PFX } }] } });
     await db.copyPosition.deleteMany({ where: { tokenAddress: { startsWith: PFX } } });
+    await db.priceSeries.deleteMany({ where: { symbol: { startsWith: PFX } } });
     await db.setting.deleteMany({ where: { key: { in: ["learner.levers", "learner.exitPaths", "learner.paperExits", "learner.model", "paper.start", "learner.journalStart", "learner.activity"] } } });
     resetJournalCache();
   };
@@ -99,22 +100,23 @@ describe.skipIf(!url)("self-improvement loop (levers)", async () => {
     expect(view.levers.find((l) => l.key === "exitWallet")!.origin).toMatch(/verkoopstudie/);
   });
 
-  it("replays journal rows with the score they had before the outcome and their stored price path", async () => {
+  it("replays journal rows with the score they had before the outcome and their price path from the coin's candles", async () => {
     const now = new Date();
     const at = new Date(now.getTime() - 3 * DAY);
     const e = await db.journalEntry.create({ data: { key: `${PFX}1`, domain: "trade", kind: "signal", source: "fomo", market: "solana", symbol: `${PFX}A`, label: "ACOIN", at, features: { liq: "25k-100k" },
-      score: 62, decision: "enter", reason: "instappen (62)", scoredAt: at, closedAt: new Date(at.getTime() + H), ret: 0.4 } });
+      score: 62, decision: "enter", reason: "instappen (62)", scoredAt: at, closedAt: new Date(at.getTime() + H), ret: 0.4, entryPrice: 1.03, exitPrice: 1.4 } });
     // Scored only after it closed: that is no judgment without knowing the outcome.
     await db.journalEntry.create({ data: { key: `${PFX}2`, domain: "trade", kind: "signal", source: "fomo", market: "solana", symbol: `${PFX}B`, at, features: {},
       score: 90, decision: "enter", reason: "instappen (90)", scoredAt: new Date(at.getTime() + 2 * H), closedAt: new Date(at.getTime() + H), ret: 0.4 } });
-    await storePaths({ [e.id]: { at: at.getTime(), side: "long", entry: 1, traderAt: at.getTime() + H, traderPx: 1.4, cost: 0.03, candles: [{ t: at.getTime(), o: 1, h: 1.5, l: 0.9, c: 1.4 }] } }, now);
+    await saveSeries(`solana|${PFX}A`, { from: at.getTime() - H, to: at.getTime() + 2 * H, candles: [{ t: at.getTime(), o: 1, h: 1.5, l: 0.9, c: 1.4 }] });
     const trades = (await loadReplayTrades(now, 10)).filter((t) => t.symbol.includes("COIN") || t.id === e.id || t.f.liq);
     const a = trades.find((t) => t.id === e.id)!;
     expect(a.score).toBe(62);
-    expect(a.path!.traderPx).toBe(1.4);
+    expect(a.path!).toMatchObject({ entry: 1, traderPx: 1.4, cost: 0.03, candles: [{ t: at.getTime(), o: 1, h: 1.5, l: 0.9, c: 1.4 }] });
     const all = await loadReplayTrades(now, 10);
     expect(all.find((t) => t.ret === 0.4 && t.id !== e.id)!.score).toBeNull();
-    expect(Object.keys(await loadPaths())).toEqual([e.id]);
+    // The other coin has no candles: no path.
+    expect(all.find((t) => t.ret === 0.4 && t.id !== e.id)!.path).toBeNull();
   });
 
   it("the paper trading follows the levers: cut-off, sources and trades per day", async () => {

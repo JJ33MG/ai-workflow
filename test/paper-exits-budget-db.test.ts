@@ -20,6 +20,7 @@ describe.skipIf(!url)("paper exit study stays within its time", async () => {
   const reset = async () => {
     await db.journalEntry.deleteMany({ where: { domain: "trade" } });
     await db.setting.deleteMany({ where: { key: { in: KEYS } } });
+    await db.priceSeries.deleteMany();
   };
   beforeEach(reset);
   afterAll(reset);

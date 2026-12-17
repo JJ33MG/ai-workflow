@@ -4,16 +4,16 @@
 // change a night, one per lever a week, every change kept with its numbers, undone after a week that went worse.
 // Paper only: this changes the paper portfolio's and the learning trader's own settings, never live trading. No
 // Claude or Grok calls: it costs nothing.
-import { getSetting, setSetting } from "../db.js";
+import { db, getSetting, setSetting } from "../db.js";
 import { dayOf } from "../lib/calendar.js";
 import { judgeOutOfSample } from "../lib/learnerSim.js";
 import { type Change, type Experiment, type ReplayTrade, RULES, compareSince, reviewDue, runExperiment } from "../lib/leverReplay.js";
 import { DEFAULT_VALUES, LEVER, LEVERS, type LeverKey, type LeverValue, type LeverValues, candidatesOf, leverText, withDefaults } from "../lib/levers.js";
 import { toDigest } from "../lib/notify.js";
-import { loadPaths } from "./exitPaths.js";
 import { busy, done } from "./learnerActivity.js";
 import { loadSimTrades } from "./learnerSim.js";
 import { loadPaperExits } from "./paperExitStudy.js";
+import { chainOf, coinKey, journalPath, loadSeries, realCoin } from "./priceStore.js";
 
 const KEY = "learner.levers";
 const DAY = 86_400_000;
@@ -63,18 +63,29 @@ async function originOf(key: LeverKey, st: LeverState): Promise<string> {
 
 /**
  * The closed journal trades of the last `days` with the score each got before its outcome was known (the live score,
- * or a walk-forward model trained only on trades closed before the trade's week) and their price paths when known.
+ * or a walk-forward model trained only on trades closed before the trade's week) and their price paths when known
+ * (17 Dec: cut from the coins' stored candles, src/agents/priceStore.ts, the same path the exit study uses).
  */
 export async function loadReplayTrades(now: Date, days = LEVER_DAYS): Promise<ReplayTrade[]> {
   const all = await loadSimTrades(now);
   const from = new Date(now.getTime() - days * DAY);
   const targets = all.filter((t) => t.at.getTime() >= from.getTime());
   const judged = judgeOutOfSample(all, targets, from);
-  const paths = await loadPaths();
-  return targets.map((t) => ({
-    id: t.id, at: t.at, closedAt: t.closedAt, ret: t.ret, symbol: `${t.market ?? ""}|${t.label}`, source: t.source, market: t.market, side: t.side, f: t.f,
-    score: judged.get(t.id)?.score ?? null, path: paths[t.id] ?? null,
-  }));
+  const rows = new Map<string, Parameters<typeof journalPath>[0]>();
+  for (let i = 0; i < targets.length; i += 1000) {
+    const part = await db.journalEntry.findMany({ where: { id: { in: targets.slice(i, i + 1000).map((t) => t.id) } },
+      select: { id: true, at: true, closedAt: true, ret: true, symbol: true, market: true, info: true, side: true, entryPrice: true, exitPrice: true } });
+    for (const r of part) rows.set(r.id, r);
+  }
+  const keys = [...new Set([...rows.values()].filter(realCoin).map((r) => coinKey(chainOf(r)!, r.symbol)))];
+  const series = keys.length ? await loadSeries(keys) : new Map();
+  return targets.map((t) => {
+    const row = rows.get(t.id);
+    return {
+      id: t.id, at: t.at, closedAt: t.closedAt, ret: t.ret, symbol: `${t.market ?? ""}|${t.label}`, source: t.source, market: t.market, side: t.side, f: t.f,
+      score: judged.get(t.id)?.score ?? null, path: row ? journalPath(row, series, now) : null,
+    };
+  });
 }
 
 const sgnEur = (x: number) => `${x >= 0 ? "+" : "−"}€${Math.abs(x).toFixed(2).replace(".", ",")}`;

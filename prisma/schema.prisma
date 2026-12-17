@@ -493,6 +493,25 @@ model CopyLiveTrade {
   @@index([paperPositionId])
 }
 
+/// Hourly candles per coin for the paper exit study and the nightly lever experiment (17 Dec; replaces the setting
+/// learner.exitPaths, which kept a path per trade for only the newest 400 trades). One row per coin: `candles` is
+/// [[t ms, o, h, l, c], ...] oldest first (6 digits), `fromAt`-`toAt` the range asked and answered (no candle there =
+/// no trading). Only the missing start or end is asked; candles older than the study window plus a margin are pruned.
+/// Read-only market data: nothing is ever traded.
+model PriceSeries {
+  source    String // "geckoterminal" | "hyperliquid"
+  chain     String // "solana", "base", ... or "hyperliquid"
+  symbol    String // token address (on-chain) or coin name (Hyperliquid)
+  interval  String   @default("1h")
+  fromAt    DateTime
+  toAt      DateTime
+  count     Int
+  candles   Json
+  updatedAt DateTime @updatedAt
+
+  @@id([source, chain, symbol, interval])
+}
+
 /// Crypto market data (Jarne, 9 Dec): one daily candle per Coinbase EUR product (public data, UTC days), kept for years
 /// so coins can be compared over days and weeks and rules can be tested on history. Read-only: nothing is ever traded.
 model CryptoCandle {

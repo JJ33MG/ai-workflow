@@ -97,7 +97,7 @@ function exitsBlock(x) {
   if (!x) return h("div", {}, h("h3", {}, "Verkoopmanieren getest"), empty("Nog niet getest: dat gebeurt elke ochtend om 06:47 op de gesloten trades van het dagboek."));
   return h("div", {},
     h("h3", {}, "Verkoopmanieren getest"),
-    h("p", { class: "muted" }, `Op ${x.trades} gesloten trades van de laatste 45 dagen (${x.coins} coins met koersdata per uur), na kosten. Gekozen op de oudere twee derde, alleen gebruikt als het ook beter deed dan met de trader verkopen op het nieuwste derde.`),
+    h("p", { class: "muted" }, `Op ${x.trades}${x.available != null ? ` van ${x.available}` : ""} gesloten trades van de laatste 45 dagen (${x.coins} coins met koersdata per uur${x.fetched != null ? `, ${x.fetched} vanochtend gevraagd` : ""}), na kosten. Gekozen op de oudere twee derde, alleen gebruikt als het ook beter deed dan met de trader verkopen op het nieuwste derde.`),
     h("ul", {}, Object.entries(x.plan).map(([k, p]) => h("li", {}, `${SOURCE[k] ?? k}: ${p.label}`, h("span", { class: "muted" }, ` (op basis van ${p.basis})`)))),
     x.groups.map((g) => h("div", {},
       h("h4", {}, `${g.label} (${g.n} trades)`),

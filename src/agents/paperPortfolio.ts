@@ -301,7 +301,7 @@ export async function paperView(now = new Date()) {
     trades: rows.slice(0, 100).map(trade),
     limits: limitsText(limitsOf(await currentLevers())),
     exits: study ? {
-      at: study.at, trades: study.trades, coins: study.coins, errors: study.errors,
+      at: study.at, trades: study.trades, available: study.available ?? null, fetched: study.fetched ?? null, coins: study.coins, errors: study.errors,
       plan: Object.fromEntries(Object.entries(study.plan).map(([k, x]) => [k, { rule: x.rule, label: ruleLabel(x.rule, paramsFor(k === "hyperliquid" ? "hyperliquid" : "solana")), basis: GROUP_LABEL[x.basis] }])),
       groups: Object.entries(study.groups).map(([g, c]) => ({ group: g, label: GROUP_LABEL[g as keyof typeof GROUP_LABEL], plan: c!.plan, picked: c!.picked, confirmed: c!.confirmed, note: c!.note, n: c!.n,
         rules: Object.entries(c!.stats).map(([id, s]) => ({ id, label: c!.labels[id as PaperRuleId], ...s })) })),
