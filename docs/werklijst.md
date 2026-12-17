@@ -66,6 +66,8 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (16 dec, live) Ideeënlab: elke onderzoeksrun neemt een nieuwe invalshoek (extra runs zochten steeds hetzelfde thema)
 - [x] (16 dec, live) Korte controletaken die een deploy onderbreekt, verdwijnen stil (niet meer in "Wat misging")
 
+- [ ] (17 dec, gevonden bij RoamGem 29) RoamGem: een trip binnen één land met plaatsnamen zonder land ("Ljubljana" -> "Piran") mist het vignet en de landbrandstofprijs (backend/src/utils/routeGems.ts, countryOfAddress); land afleiden uit de geocode van de stop. Kosten die bezoekers zien: eerst Jarnes akkoord
+
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
