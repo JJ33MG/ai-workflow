@@ -7,8 +7,8 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (17 dec avond, Jarne)
 - [x] (17 dec 22:15 live; SEO-score Brain 61 -> 100, basis 0% -> 100%, plannerlink 8% -> 100%) RoamGem stap 1 (pagina's leesbaar voor Google en AI, SEO-score van het Brain naar 99) en stap 2 (bron van aanmeldingen/trips/aankopen meten): helpers bezig op rg-seo en rg-attrib
-- [ ] Verbeterlijst in het Brain (alle bevindingen van alle agents, automatisch zelf oplossen): helper bezig op brain-selfimprove
-- [ ] Daarna meteen: ALLE bevindingen van alle agents van de laatste dagen ophalen (SEO-audits, mislukte taken, goedgekeurde maar niet uitgevoerde voorstellen, Overleg-bewijs, slechter wordende KPI's, open vragen in de strategieën) en zelf oplossen zonder Jarne te vragen, behalve wat een regel voor hem bewaart. Vanaf dan gebeurt dat elke dag vanzelf (CLAUDE.md "Improve yourself, don't ask")
+- [x] (17 dec 22:47 live; elke nacht 05:43, avondregel 20:43, dashboard Meer → Verbeterlijst) Verbeterlijst in het Brain (alle bevindingen van alle agents, automatisch zelf oplossen): helper bezig op brain-selfimprove
+- [x] (17 dec 22:55: RoamGem SEO 6 punten + 2 voorstellen, Crash Explainer titel + nieuwe pagina demonstrative-evidence (audit 100), allemaal opgelost; open: Crash-mailbox hervatten (Jarne), ideeënlab (morgen 07:37 met de nieuwe lat), datawinkel-README (Jarnes apify push)) Daarna meteen: ALLE bevindingen van alle agents van de laatste dagen ophalen (SEO-audits, mislukte taken, goedgekeurde maar niet uitgevoerde voorstellen, Overleg-bewijs, slechter wordende KPI's, open vragen in de strategieën) en zelf oplossen zonder Jarne te vragen, behalve wat een regel voor hem bewaart. Vanaf dan gebeurt dat elke dag vanzelf (CLAUDE.md "Improve yourself, don't ask")
 
 ## Nu (lancering RoamGem 17 dec)
 - [x] Verbeterlijst (Jarne 17 dec: "zichzelf verbeteren, niet aan mij vragen"): agent self-improve 05:43 + 20:43, Meer → Verbeterlijst, GET /api/self-improve. Elk werkblok leest die lijst EERST en lost de "zelf"-punten op
