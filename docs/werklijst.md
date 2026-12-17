@@ -6,7 +6,7 @@ geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, Roa
 pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (17 dec avond, Jarne)
-- [ ] RoamGem stap 1 (pagina's leesbaar voor Google en AI, SEO-score van het Brain naar 99) en stap 2 (bron van aanmeldingen/trips/aankopen meten): helpers bezig op rg-seo en rg-attrib
+- [x] (17 dec 22:15 live; SEO-score Brain 61 -> 100, basis 0% -> 100%, plannerlink 8% -> 100%) RoamGem stap 1 (pagina's leesbaar voor Google en AI, SEO-score van het Brain naar 99) en stap 2 (bron van aanmeldingen/trips/aankopen meten): helpers bezig op rg-seo en rg-attrib
 - [ ] Verbeterlijst in het Brain (alle bevindingen van alle agents, automatisch zelf oplossen): helper bezig op brain-selfimprove
 - [ ] Daarna meteen: ALLE bevindingen van alle agents van de laatste dagen ophalen (SEO-audits, mislukte taken, goedgekeurde maar niet uitgevoerde voorstellen, Overleg-bewijs, slechter wordende KPI's, open vragen in de strategieën) en zelf oplossen zonder Jarne te vragen, behalve wat een regel voor hem bewaart. Vanaf dan gebeurt dat elke dag vanzelf (CLAUDE.md "Improve yourself, don't ask")
 
