@@ -45,6 +45,8 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 
 - Always working (Jarne, 10 Dec): Claude is the top CEO above the CEO agent and keeps improving the Brain and its businesses day and night. The backlog is `docs/werklijst.md`; a scheduled work block every few hours takes the top item that does not wait on Jarne, finishes it and logs it in the calendar. Jarne steers; all existing rules (spending, approvals, bans, push windows) stay in force.
 
+- Improve yourself, don't ask (Jarne, 17 Dec: "het agency brain moet constant zichzelf verbeteren; als we zien waar fouten zitten, moet dat niet aan mij gevraagd worden"): every finding the Brain makes about itself or its businesses (SEO audit issues, repeated task failures, approved-but-unexecuted proposals, broken numbers, slow jobs, weak conversion) becomes a work item that gets fixed without asking Jarne, within the existing rules. Only what those rules reserve for Jarne goes to him (spending above the limit, new platforms/accounts, ban risk, big visible RoamGem changes with screenshots). Before asking Jarne anything, look up what he already said: CLAUDE.md, `docs/werklijst.md`, past approvals and their reasons, idea votes and feedback, lessons, the calendar and the Overleg; if his earlier words answer it, act on them and cite them. The goal of all improvement is revenue: the Brain only keeps existing if it starts earning.
+
 ## Checks
 
 ```
