@@ -25,6 +25,7 @@ import {
 import { isoWeek } from "../lib/economics.js";
 import { type LessonLike, applySignals, buildGuidance, guardRetroLesson, similarity } from "../lib/ideaLab.js";
 import { startOfDay } from "../lib/money.js";
+import { type ActorVisibility, type VisState, checkStoreVisibility, searchTermsFor, visibilityChanged } from "../lib/storeVisibility.js";
 import { toDigest } from "../lib/notify.js";
 import { createPitch } from "../lib/pitches.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
@@ -38,6 +39,7 @@ export const POSTMORTEM_KEY = "datawinkel.postmortem";
 export const GUIDANCE_KEY = "datawinkel.guidance";
 export const LEARNED_KEY = "datawinkel.learned";
 export const LAST_KEY = "datawinkel.last";
+export const VISIBILITY_KEY = "datawinkel.visibility";
 /** Actors with at least this many monthly users get a weekly snapshot row (the rest is the dead tail). */
 export const SNAPSHOT_MIN_USERS = 3;
 export const KEEP_WEEKS = 26;
@@ -188,6 +190,51 @@ export async function runSnapshot(o: { now?: Date; deps?: Deps; log?: TaskContex
   await setSetting(LAST_KEY, { ...((await getSetting<Record<string, unknown>>(LAST_KEY)) ?? {}), snapshot: { at: now.toISOString(), ...result } });
   await o.log?.info(`Datawinkel-studie ${week}: ${crawl.actors.length} Actors gelezen, ${keep.length} bewaard, ${map.clusters.length} clusters, open: ${open.join(", ") || "geen"}`, result, o.taskId);
   return result;
+}
+
+// ---------- daily Store visibility (GET-USERS.md action 8, 17 Dec) ----------
+
+export interface VisHistory { date: string; slug: string; state: VisState; rank: number | null; rankAll: number | null }
+export type StoredActorVisibility = ActorVisibility & { previous?: ActorVisibility | null };
+export interface StoredVisibility { at: string; actors: StoredActorVisibility[]; history: VisHistory[] }
+
+/**
+ * Daily: each of our Actors in the public Store search (default and with includeUnrunnableActors), stored for the
+ * dashboard; one digest line per Actor when its visibility changes (hidden -> visible, in or out of the top 10).
+ * Read only, no key, no model.
+ */
+export async function runStoreVisibility(o: { now?: Date; deps?: Pick<Deps, "fetchFn">; log?: TaskContext["log"]; taskId?: string; root?: string } = {}) {
+  const now = o.now ?? new Date();
+  const fetchFn = (o.deps ?? realDeps).fetchFn;
+  const entries = JSON.parse(await readFile(path.join(o.root ?? ROOT, "productions/apify/actors.json"), "utf8")) as { slug?: string; searchTerms?: unknown }[];
+  const actors = entries.filter((e): e is { slug: string; searchTerms?: unknown } => typeof e.slug === "string").map((e) => ({ slug: e.slug, terms: searchTermsFor(e) }));
+  const res = await checkStoreVisibility({ fetchFn, username: OUR_USERNAME, actors });
+  const prev = await getSetting<StoredVisibility>(VISIBILITY_KEY);
+  const date = now.toISOString().slice(0, 10);
+  const history = (prev?.history ?? []).filter((h) => h.date !== date);
+  const changed: string[] = [];
+  for (const a of res) {
+    // compare with the last successful check of this Actor, so a failed day never reads as a change
+    const p = prev?.actors.find((x) => x.slug === a.slug);
+    const last = p && p.state !== "error" ? p : p?.previous ?? undefined;
+    if (visibilityChanged(last, a)) {
+      changed.push(a.slug);
+      await toDigest("ideeen", `Datawinkel ${a.slug}: ${a.line}`, { kind: "datawinkel_visibility", key: `dw-vis-${a.slug}-${date}`, now });
+    }
+    const best = a.terms.map((t) => t.rank).filter((r): r is number => r != null);
+    const bestAll = a.terms.map((t) => t.rankAll).filter((r): r is number => r != null);
+    history.push({ date, slug: a.slug, state: a.state, rank: best.length ? Math.min(...best) : null, rankAll: bestAll.length ? Math.min(...bestAll) : null });
+  }
+  // an error today keeps yesterday's successful result on the dashboard next to the error line
+  const actorsOut: StoredActorVisibility[] = res.map((a) => {
+    if (a.state !== "error") return a;
+    const p = prev?.actors.find((x) => x.slug === a.slug);
+    return { ...a, previous: p && p.state !== "error" ? { ...p, previous: undefined } : p?.previous ?? null };
+  });
+  const stored: StoredVisibility = { at: now.toISOString(), actors: actorsOut, history: history.slice(-400) };
+  await setSetting(VISIBILITY_KEY, stored);
+  await o.log?.info(`Datawinkel Store-zichtbaarheid: ${res.map((a) => `${a.slug} ${a.state}`).join(", ")}${changed.length ? ` (veranderd: ${changed.join(", ")})` : ""}`, { actors: res }, o.taskId);
+  return { at: stored.at, actors: res, changed };
 }
 
 // ---------- lessons and guidance ----------
@@ -482,6 +529,7 @@ export async function datawinkelView(now = new Date()) {
     getSetting<OwnWeek[]>(OWN_KEY), getSetting<StoredGuidance>(GUIDANCE_KEY), db.dataLesson.findMany({ orderBy: [{ kind: "asc" }, { support: "desc" }] }),
     getSetting<Record<string, unknown>>(LAST_KEY), dwScoreboard(now),
   ]);
+  const visibility = await getSetting<StoredVisibility>(VISIBILITY_KEY);
   const proposals = await db.dataCandidate.findMany({ where: { verdict: "proposed" }, orderBy: { createdAt: "desc" }, take: 6 });
   const ideaStatus = new Map((await db.idea.findMany({ where: { id: { in: proposals.map((p) => p.ideaId).filter((x): x is string => !!x) } }, select: { id: true, status: true, feedback: true } })).map((i) => [i.id, i]));
   const latest = await db.dataCandidate.findFirst({ orderBy: { createdAt: "desc" }, select: { runId: true } });
@@ -497,6 +545,7 @@ export async function datawinkelView(now = new Date()) {
     lessons: { kept: lessons.filter((l) => l.status === "kept"), candidate: lessons.filter((l) => l.status === "candidate"), dropped: lessons.filter((l) => l.status === "dropped") },
     guidance: guidance ? { version: guidance.current.version, at: guidance.current.at, reason: guidance.current.reason, notes: guidance.current.notes, history: guidance.history.map((h) => ({ version: h.version, at: h.at, reason: h.reason })) } : null,
     last, scoreboard: board,
+    visibility,
   };
 }
 
@@ -509,18 +558,20 @@ export const datawinkelAgent: AgentDefinition = {
   businessId: DW_BUSINESS,
   description:
     "Leest elke maandag de hele openbare Apify Store (alleen lezen), bewaart per Actor de cijfers van de week, maakt een marktkaart (druk, open niche, krimpend) en vergelijkt onze Actors met de leiders van hun cluster. " +
-    "Stelt hoogstens 2 nieuwe Actors per week voor, met de cijfers van de topverdieners en waarom het van ons niet zou verkopen; niets wordt gebouwd of gepubliceerd zonder jouw Ja. Leert van jouw stemmen en de cijfers van onze Actors. Max €0,20 per dag.",
+    "Stelt hoogstens 2 nieuwe Actors per week voor, met de cijfers van de topverdieners en waarom het van ons niet zou verkopen; niets wordt gebouwd of gepubliceerd zonder jouw Ja. Leert van jouw stemmen en de cijfers van onze Actors. Kijkt elke ochtend of onze Actors in de zoekfunctie van de Store staan. Max €0,20 per dag.",
   dependsOn: ["database", "claude"],
   handlers: {
     store_snapshot: (_p, ctx) => runSnapshot({ log: ctx.log, taskId: ctx.taskId }),
     datawinkel_lab: (_p, ctx) => runDwLab({ log: ctx.log, taskId: ctx.taskId }),
     datawinkel_retro: (_p, ctx) => runDwRetro({ log: ctx.log, taskId: ctx.taskId }),
+    store_visibility: (_p, ctx) => runStoreVisibility({ log: ctx.log, taskId: ctx.taskId }),
   },
   taskInfo: {
     store_snapshot: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders (verbeterpunten)",
     datawinkel_lab: "Elke maandag om 06:47: kandidaat-Actors, harde poorten, criticus en \"waarom niet\", hoogstens 2 voorstellen per week",
     datawinkel_retro: "Elke zondag om 05:53: jouw stemmen en de cijfers van onze Actors worden lessen; richtlijnen bijwerken (terug te draaien)",
+    store_visibility: "Dagelijks om 07:43: staan onze Actors in de zoekfunctie van de Store (en op welke plaats)? Eén regel in het overzicht als dat verandert",
   },
   chatTasks: [],
-  maxAttempts: { store_snapshot: 2, datawinkel_lab: 1, datawinkel_retro: 2 },
+  maxAttempts: { store_snapshot: 2, datawinkel_lab: 1, datawinkel_retro: 2, store_visibility: 2 },
 };

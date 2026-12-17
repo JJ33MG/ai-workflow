@@ -304,7 +304,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     targetCents: [5_000, 50_000],
     liveSince: "2026-12-15",
     site: { kind: "store-listing", url: "https://apify.com/waypoint-data", owner: "waypoint-data" },
-    plan: "Eerst Top Sights Ranked ($3 per 1.000) en Places Along a Route ($1,50 per 1.000). Na publicatie elke week de gebruikers en runs bekijken; wat aanslaat krijgt broertjes (zelfde bron, andere vraag). Onderhoud: de testen draaien bij elke wijziging; de bronnen zijn officiële API's die zelden veranderen.",
+    plan: "Eerst Top Sights Ranked ($2 per 1.000) en Places Along a Route ($1,50 per 1.000). Na publicatie elke week de gebruikers en runs bekijken; wat aanslaat krijgt broertjes (zelfde bron, andere vraag). Onderhoud: de testen draaien bij elke wijziging; de bronnen zijn officiële API's die zelden veranderen.",
   },
   {
     // Jarne, 15 Dec (pitch "Crash Explainer"): "we kunnen het gewoon met e-mails doen … maar eerst de eerste paar zelf bekijken".

@@ -159,4 +159,45 @@ describe.skipIf(!url)("datawinkel agent (DB)", async () => {
     expect(view.lessons.kept.some((l) => l.key === "hard-dw-personal")).toBe(true);
     expect(view.settings.capCents).toBe(20);
   });
+  it("store visibility: stored daily, one digest line only when it changes, shown in the view", async () => {
+    // The fake Store: Top Sights public; for 'sights' only in the flagged list (hidden), until `visible` is set.
+    let visible = false;
+    const urls: string[] = [];
+    const fetchFn = (async (input: string) => {
+      const u = new URL(String(input));
+      urls.push(u.toString());
+      const ok = (data: unknown, status = 200) => ({ ok: status < 400, status, headers: new Headers(), json: async () => ({ data }) });
+      if (u.pathname.startsWith("/v2/acts/")) return decodeURIComponent(u.pathname).includes("top-sights-ranked") ? ok({ isPublic: true }) : ok(null, 404);
+      const ours = { username: "waypoint-data", name: "top-sights-ranked" };
+      const flagged = u.searchParams.get("includeUnrunnableActors") === "true";
+      return ok({ total: 2, items: [{ username: "a", name: "b" }, ...(flagged || visible ? [ours] : [])] });
+    }) as unknown as typeof fetch;
+    const deps = { ...fakeDeps(), fetchFn };
+    const D1 = new Date("2026-12-17T06:43:00Z");
+    const D2 = new Date("2026-12-18T06:43:00Z");
+    const D3 = new Date("2026-12-19T06:43:00Z");
+
+    const r1 = await dw.runStoreVisibility({ now: D1, deps });
+    expect(r1.actors.find((a) => a.slug === "top-sights-ranked")!.state).toBe("hidden");
+    expect(r1.actors.find((a) => a.slug === "route-corridor-places")!.state).toBe("not_public");
+    expect(urls.every((x) => x.startsWith("https://api.apify.com/v2/"))).toBe(true);
+    const digest = async () => (await db.setting.findMany({ where: { key: { startsWith: "tg.dig." } } })).map((r) => (r.value as { line: string }).line);
+    expect((await digest()).filter((l) => /top-sights-ranked/.test(l))).toHaveLength(1);
+    expect((await digest()).join(" ")).toMatch(/Onzichtbaar in de Store-zoekfunctie \(waarschijnlijk KYC\)/);
+    expect((await digest()).join(" ")).not.toMatch(/route-corridor-places/);
+
+    await dw.runStoreVisibility({ now: D2, deps });
+    expect((await digest()).filter((l) => /top-sights-ranked/.test(l))).toHaveLength(1); // unchanged: no new line
+
+    visible = true;
+    await dw.runStoreVisibility({ now: D3, deps });
+    const lines = (await digest()).filter((l) => /top-sights-ranked/.test(l));
+    expect(lines).toHaveLength(2);
+    expect(lines.join(" ")).toMatch(/Zichtbaar, plaats 2 voor 'sights'/);
+
+    const view = await dw.datawinkelView(D3);
+    expect(view.visibility!.at).toBe(D3.toISOString());
+    expect(view.visibility!.actors.find((a) => a.slug === "top-sights-ranked")!.line).toMatch(/^Zichtbaar, plaats 2/);
+    expect(view.visibility!.history.filter((h) => h.slug === "top-sights-ranked").map((h) => h.state)).toEqual(["hidden", "hidden", "visible"]);
+  });
 });

@@ -22,7 +22,7 @@ describe("apify store overview", () => {
       expect(a.statusSource).toBe("actors.json");
       expect(a.zip).toBe(`/apify/${a.slug}.zip`);
       expect(a.logo).toBe(`/apify/${a.slug}-logo.png`);
-      expect(a.readme).toMatch(/## Pricing/);
+      expect(a.readme).toMatch(/## (Pricing|How much does it cost\?)/);
       expect(a.tests).toBeGreaterThan(5);
       expect(a.title.length).toBeGreaterThan(10);
     }
@@ -83,7 +83,7 @@ describe("apify store overview", () => {
     expect(ids).not.toContain("apify-account");
     expect(ids).not.toContain("apify-publish-top-sights-ranked");
     const title = items.find((t) => t.id === "apify-title-top-sights-ranked");
-    expect(title?.title).toContain("Top Sights API: Ranked Attractions from Wikipedia, No API Key");
+    expect(title?.title).toContain("Tourist Attractions API: Top Sights Ranked");
     expect(title?.link).toMatch(/console\.apify\.com/);
     const index = items.find((t) => t.id === "apify-osm-index");
     expect(index?.detail).toMatch(/github\.com\/new/);

@@ -50,6 +50,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Datawinkel (Jarne, 15 Dec): the whole Apify Store read every Monday night (read only), proposals after it, a Sunday retro.
   { cron: "37 4 * * 1", agentId: "datawinkel", type: "store_snapshot", label: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders", staleAfterMin: 8 * 24 * 60 },
   { cron: "47 6 * * 1", agentId: "datawinkel", type: "datawinkel_lab", label: "Elke maandag om 06:47: kandidaat-Actors, poorten en criticus, hoogstens 2 voorstellen", staleAfterMin: 8 * 24 * 60 },
+  // GET-USERS.md action 8 (17 Dec): are our Actors in the Store's default search (the one AI agents use too)? Read only.
+  { cron: "43 7 * * *", agentId: "datawinkel", type: "store_visibility", label: "Dagelijks om 07:43: staan onze Actors in de zoekfunctie van de Apify Store (en op welke plaats)", staleAfterMin: 26 * 60 },
   { cron: "53 5 * * 0", agentId: "datawinkel", type: "datawinkel_retro", label: "Elke zondag om 05:53: retro van de Datawinkel (lessen uit stemmen en cijfers)", staleAfterMin: 8 * 24 * 60 },
   // Crash Explainer (Jarne, 15 Dec): case files are deleted 30 days after delivery; runs even if the business is paused.
   { cron: "43 3 * * *", agentId: "crash-explainer", type: "purge_files", label: "Elke nacht om 03:43: dossierbestanden wissen 30 dagen na levering", staleAfterMin: 26 * 60 },

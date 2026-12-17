@@ -46,7 +46,7 @@ Actor met de juiste naam aan, laadt de code op en bouwt hem.
 Apify publiceert een Actor pas als hij minstens één keer gelopen heeft.
 
 1. In **My Actors**, klik **top-sights-ranked**.
-2. Tab **Input**: laat het voorbeeld staan (Lisbon, Kyoto) en klik **Start**.
+2. Tab **Input**: laat het voorbeeld staan (Lisbon, 10 bezienswaardigheden) en klik **Start**.
 3. Wacht tot de run **Succeeded** is en kijk bij **Output**: een lijst bezienswaardigheden met plaats 1, 2, 3 …
 4. Doe hetzelfde voor **route-corridor-places** (voorbeeld: Munich naar Verona).
 5. Gaat iets mis: stuur mij de foutmelding uit de **Log** (geen schermafdruk van sleutels nodig, er staan er geen in).

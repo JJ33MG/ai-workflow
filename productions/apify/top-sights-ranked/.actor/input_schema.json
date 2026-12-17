@@ -9,7 +9,9 @@
       "type": "array",
       "editor": "stringList",
       "description": "Cities, areas or landmarks (\"Lisbon\", \"Kyoto\", \"Grand Canyon\") or coordinates as \"lat,lon\". Names are matched to their Wikipedia article. Up to 50 per run.",
-      "prefill": ["Lisbon", "Kyoto"]
+      "prefill": [
+        "Lisbon"
+      ]
     },
     "radiusKm": {
       "title": "Radius (km)",
@@ -26,7 +28,8 @@
       "minimum": 1,
       "maximum": 500,
       "default": 50,
-      "description": "The top N sights per place, by 60-day pageviews. You pay only for sights saved."
+      "description": "The top N sights per place, by 60-day pageviews. You pay only for sights saved.",
+      "prefill": 10
     },
     "language": {
       "title": "Wikipedia language",

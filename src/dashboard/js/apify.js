@@ -18,13 +18,43 @@ function text(md) {
   });
 }
 
-function card(a) {
+// Store visibility (17 Dec, GET-USERS.md): daily check whether the Actor shows up in the Store's default search (the
+// one AI agents use too). The line is the server's; here only an icon and the date.
+const VIS_ICON = { visible: "🟢", hidden: "🔴", not_found: "🟠", not_public: "⚪", error: "⚠️" };
+
+function visibilityLine(x, at) {
+  if (!x) return null;
+  return h("p", { class: "flush" }, h("strong", {}, "Vindbaarheid in de Store: "), `${VIS_ICON[x.state] ?? ""} ${x.line}`,
+    x.previous ? ` (laatste gelukte controle: ${x.previous.line})` : "", h("span", { class: "muted" }, ` · gecontroleerd ${ago(at)}`));
+}
+
+function visibilityBlock(vis) {
+  const head = h("h2", { class: "flush" }, "Vindbaarheid in de Store-zoekfunctie");
+  if (!vis) return h("div", { class: "panel" }, head, empty("Nog niet gecontroleerd: dat gebeurt elke ochtend om 07:43."));
+  const days = [...new Set(vis.history.map((r) => r.date))].slice(-7);
+  const slugs = [...new Set(vis.actors.map((a) => a.slug))];
+  const cell = (slug, d) => {
+    const r = vis.history.find((x) => x.slug === slug && x.date === d);
+    if (!r) return "-";
+    if (r.state === "visible") return `${VIS_ICON.visible} ${r.rank}`;
+    if (r.state === "hidden") return `${VIS_ICON.hidden} verborgen${r.rankAll ? ` (${r.rankAll})` : ""}`;
+    return `${VIS_ICON[r.state] ?? ""} ${{ not_found: "niet in top 100", not_public: "niet publiek", error: "fout" }[r.state] ?? r.state}`;
+  };
+  return h("div", { class: "panel" }, head,
+    h("p", { class: "muted flush" }, "Elke ochtend zoekt de Brain onze Actors op in de openbare Store-zoekfunctie (dezelfde die AI-agents gebruiken) en nog eens met verborgen Actors erbij. Alleen in die tweede lijst = verborgen, meestal omdat de identiteitscontrole (KYC) nog niet gedaan is."),
+    ...vis.actors.map((a) => h("p", { class: "flush" }, h("strong", {}, `${a.slug}: `), `${VIS_ICON[a.state] ?? ""} ${a.line}`)),
+    days.length ? table(["Actor", ...days], slugs.map((s) => h("tr", {}, h("td", {}, s), ...days.map((d) => h("td", {}, cell(s, d)))))) : null,
+    h("p", { class: "muted flush" }, `Beste plaats over de zoektermen; tussen haakjes de plaats met verborgen Actors erbij. Laatste controle ${ago(vis.at)}.`));
+}
+
+function card(a, vis) {
   const [st, note] = STATUS[a.status] ?? [a.status, ""];
   const price = a.priceUsdPer1000 != null ? `$${a.priceUsdPer1000.toFixed(2)} per 1.000 ${a.unit === "sight" ? "bezienswaardigheden" : a.unit === "place" ? "plekken" : "resultaten"}` : "prijs nog te kiezen";
   return h("div", { class: "panel" },
     h("h2", { class: "flush" }, a.title),
     h("p", { class: "muted flush" }, `${a.slug} · ${price}${a.added ? ` · gebouwd ${a.added}` : ""} · ${a.tests} testen`),
     h("p", {}, h("strong", {}, st), note ? ` ${note}` : "", a.statusSource === "apify" ? " (live gegevens van Apify)" : ""),
+    vis ? visibilityLine(vis.actors.find((x) => x.slug === a.slug), vis.at) : null,
     a.live ? h("p", { class: "flush" }, `Gebruikers (30 dagen): ${a.live.users30d ?? "?"} · runs totaal: ${a.live.totalRuns ?? "?"}`) : null,
     h("p", { class: "flush" }, a.description),
     a.note ? h("p", { class: "muted flush" }, a.note) : null,
@@ -124,20 +154,25 @@ function costBlock(v) {
       [1, 2].map((n) => h("button", { class: `btn btn-sm ${v.settings.proposalsPerWeek === n ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, "/api/datawinkel/settings", { proposalsPerWeek: n }) }, `${n} voorstel/week`))));
 }
 
-async function agentBlocks() {
+async function agentView() {
   try {
-    const v = await api("/api/datawinkel");
-    return [costBlock(v), marketBlock(v.market), proposalsBlock(v), oursBlock(v), lessonsBlock(v)];
+    return { v: await api("/api/datawinkel"), error: null };
   } catch (err) {
-    return [empty(`Datawinkel-studie laden mislukt: ${err.message}`)];
+    return { v: null, error: err.message };
   }
+}
+
+function agentBlocks({ v, error }) {
+  if (!v) return [empty(`Datawinkel-studie laden mislukt: ${error}`)];
+  return [costBlock(v), visibilityBlock(v.visibility), marketBlock(v.market), proposalsBlock(v), oursBlock(v), lessonsBlock(v)];
 }
 
 export async function renderApify() {
   const root = document.getElementById("apify-body");
   if (!root) return;
   try {
-    const v = await api("/api/apify-store");
+    const [v, agent] = await Promise.all([api("/api/apify-store"), agentView()]);
+    const vis = agent.v?.visibility ?? null;
     const apiLine = !v.api.configured
       ? "De Brain heeft nog geen Apify-sleutel (Railway-variabele APIFY_TOKEN, stap 6 hieronder): de status komt uit actors.json."
       : v.api.error
@@ -145,8 +180,8 @@ export async function renderApify() {
         : `Verbonden met Apify als ${v.api.username}.`;
     fill(root,
       h("div", { class: "panel" }, h("p", { class: "flush" }, apiLine)),
-      ...(v.actors.length ? v.actors.map(card) : [empty("Nog geen Actors.")]),
-      ...(await agentBlocks()),
+      ...(v.actors.length ? v.actors.map((a) => card(a, vis)) : [empty("Nog geen Actors.")]),
+      ...agentBlocks(agent),
       v.steps ? h("div", { class: "panel" }, h("details", { open: v.actors.some((a) => a.status === "waiting") }, h("summary", {}, "Jouw stappen (account, uitbetaling, sleutel, publiceren)"), h("div", { class: "doc-text" }, text(v.steps)))) : null,
       v.research ? h("div", { class: "panel" }, h("details", {}, h("summary", {}, "Onderzoek: waarom deze niches"), h("div", { class: "doc-text" }, text(v.research)))) : null);
   } catch (err) {

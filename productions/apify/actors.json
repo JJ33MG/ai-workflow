@@ -5,7 +5,12 @@
     "added": "2026-12-15",
     "priceUsdPer1000": 2,
     "unit": "sight",
-    "note": "Eerste om te publiceren: uniek in de Store (niemand rangschikt bezienswaardigheden op echte interesse), past bij RoamGem."
+    "note": "Eerste om te publiceren: uniek in de Store (niemand rangschikt bezienswaardigheden op echte interesse), past bij RoamGem.",
+    "searchTerms": [
+      "sights",
+      "tourist attractions",
+      "things to do"
+    ]
   },
   {
     "slug": "route-corridor-places",
@@ -13,6 +18,10 @@
     "added": "2026-12-15",
     "priceUsdPer1000": 1.5,
     "unit": "place",
-    "note": "Plekken langs een route (tankstations, laadpalen, campings …) in rijvolgorde; geen andere Actor zoekt langs een lijn."
+    "note": "Plekken langs een route (tankstations, laadpalen, campings …) in rijvolgorde; geen andere Actor zoekt langs een lijn.",
+    "searchTerms": [
+      "along route",
+      "points of interest"
+    ]
   }
 ]

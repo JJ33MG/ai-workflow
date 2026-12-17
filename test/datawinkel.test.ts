@@ -250,9 +250,9 @@ describe("wiring", () => {
     expect(dwSettings({ capCents: 500, proposalsPerWeek: 9 })).toMatchObject({ capCents: 50, proposalsPerWeek: 2 });
   });
 
-  it("the weekly jobs are scheduled and handled by the datawinkel agent (no chat tasks)", () => {
+  it("the weekly jobs and the daily visibility check are scheduled and handled by the datawinkel agent (no chat tasks)", () => {
     const jobs = SCHEDULE.filter((s) => s.agentId === "datawinkel");
-    expect(jobs.map((j) => `${j.type} ${j.cron}`)).toEqual(["store_snapshot 37 4 * * 1", "datawinkel_lab 47 6 * * 1", "datawinkel_retro 53 5 * * 0"]);
+    expect(jobs.map((j) => `${j.type} ${j.cron}`)).toEqual(["store_snapshot 37 4 * * 1", "datawinkel_lab 47 6 * * 1", "store_visibility 43 7 * * *", "datawinkel_retro 53 5 * * 0"]);
     const a = agents.get("datawinkel")!;
     expect(a.businessId).toBe("apify-store");
     for (const j of jobs) expect(typeof a.handlers[j.type]).toBe("function");
@@ -260,7 +260,7 @@ describe("wiring", () => {
   });
 
   it("sends nothing outside notify.ts and writes nothing to Apify", () => {
-    for (const f of ["src/lib/datawinkel.ts", "src/agents/datawinkel.ts", "src/datawinkelRoutes.ts"]) {
+    for (const f of ["src/lib/datawinkel.ts", "src/lib/storeVisibility.ts", "src/agents/datawinkel.ts", "src/datawinkelRoutes.ts"]) {
       const src = readFileSync(f, "utf8");
       expect(src).not.toMatch(/lib\/telegram\.js|api\.telegram\.org|sendText|sendMedia/);
       expect(src).not.toMatch(/method:\s*"(POST|PUT|DELETE|PATCH)"/);
