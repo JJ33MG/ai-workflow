@@ -88,6 +88,10 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Marketing & SEO per business (Jarne, 15 Dec): one strategist per business with a site (lib/siteMarketing.ts), derived,
   // so a new business with a site gets its night slot without edits here. Reads its own site; proposes, never edits.
   ...marketingSchedule(),
+  // Improve yourself, don't ask (Jarne, 17 Dec): the Verbeterlijst after the night's audits and the Overleg, and again before
+  // the evening digest (its line goes into the 21:05 overview). Fixes what it can start itself; asks Jarne only what is his.
+  { cron: "43 5 * * *", agentId: "self-improve", type: "improve_scan", label: "Elke dag om 05:43: Verbeterlijst bijwerken (bevindingen, vanzelf opgelost, vanzelf gestart)", staleAfterMin: 26 * 60 },
+  { cron: "43 20 * * *", agentId: "self-improve", type: "improve_evening", label: "Elke dag om 20:43: Verbeterlijst opnieuw, één regel in het avondoverzicht", staleAfterMin: 26 * 60 },
   { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
   { cron: "20 9 * * 1,3,5", agentId: "routify", type: "video_plans", label: "Ma, wo, vr om 09:20", staleAfterMin: 3 * 24 * 60 },

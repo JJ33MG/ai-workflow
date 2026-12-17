@@ -26,6 +26,7 @@ import { renderEconomics } from "./js/economics.js";
 import { renderDocs } from "./js/docs.js";
 import { renderInvest } from "./js/invest.js";
 import { renderAivis } from "./js/aivis.js";
+import { renderImprove } from "./js/improve.js";
 import { renderTodo } from "./js/todo.js";
 import { renderDecisions } from "./js/decisions.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
@@ -109,6 +110,8 @@ function render() {
   for (const id of ["ceo", "debug"]) if (active === "agents" && !document.getElementById(`agents-learning-${id}`)?.contains(document.activeElement)) renderLearning(id, `agents-learning-${id}`);
   // Overleg (16 Dec): refreshed while open, but not while Jarne types a question.
   if (active === "overleg" && !document.getElementById("overleg-body")?.contains(document.activeElement)) renderOverleg();
+  // The Verbeterlijst (17 Dec): refreshed while open, with the improver's scoreboard under it.
+  if (active === "improve") { renderImprove(); renderLearning("self-improve", "improve-learning"); }
   // Marketing & SEO per business (15 Dec): the overview of every strategist, and each business's own block on its page.
   for (const [section, box, business] of MARKETING_BLOCKS) {
     if (active === section && !document.getElementById(box)?.contains(document.activeElement)) renderMarketing(box, business);
@@ -165,6 +168,7 @@ window.addEventListener("section", (e) => {
   if (active === "economics") renderEconomics();
   if (active === "docs") renderDocs();
   if (active === "overleg") renderOverleg();
+  if (active === "improve") { renderImprove(true); renderLearning("self-improve", "improve-learning"); }
 });
 
 $("login-form").addEventListener("submit", (e) => {

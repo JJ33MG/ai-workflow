@@ -1,0 +1,559 @@
+// The Verbeterlijst (Jarne, 17 Dec: "het agency brain moet constant zichzelf verbeteren; fouten die we zien niet aan mij
+// vragen maar zelf oplossen; alles optimaliseren om geld binnen te halen"). Pure parts, no database, no network:
+//   findings   every finding the Brain already makes about itself, from the stores that hold them (SEO audits per site,
+//              approved-but-unexecuted proposals, paid tests waiting for Jarne, repeated task failures, warn/error checks,
+//              the live check's mismatches, KPIs that got worse week over week, idea-lab days with 0 passing ideas,
+//              Crash Explainer sending paused or mails without any answer), each one item with the numbers, a suggested
+//              fix, its autonomy class ("zelf" = allowed without Jarne by CLAUDE.md, or "jarne" with the exact rule that
+//              reserves it), an expected revenue impact with a reason, an effort and a stable dedupe key
+//   reconcile  items close by themselves when their finding is gone in a later run, and reopen when it comes back
+//   ranking    expected revenue impact first, then effort, then age
+//   auto-start what the Brain can fix itself with machinery it already has starts right away (a failed job re-run once
+//              its error was passing, the live check re-run); code changes wait for Claude's work blocks; Jarne's items
+//              go to him once, with what he said before
+//   precedent  "Wat zei Jarne al?": keyword scoring (BM25) over his dated CLAUDE.md rules, the werklijst, his decisions on
+//              approvals, ideas, Overleg threads, lessons and the calendar; the top matches with date and quote
+// The DB side (agents/selfImprove.ts) gathers the inputs, stores the items and serves them.
+import type { Incident } from "./opsLearning.js";
+import { failurePatterns } from "./opsLearning.js";
+import { ISSUE_NL, WEIGHT } from "./siteAudit.js";
+
+export type Autonomy = "zelf" | "jarne";
+export type Impact = "high" | "medium" | "low";
+export type ItemStatus = "open" | "doing" | "done" | "dropped";
+export const ITEM_STATUSES: ItemStatus[] = ["open", "doing", "done", "dropped"];
+export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash";
+
+export interface Finding {
+  /** Stable dedupe key, e.g. "seo:mkt-roadgem:h1-missing". */
+  key: string;
+  source: Source;
+  businessId: string | null;
+  title: string;
+  /** What is wrong, with the numbers. */
+  problem: string;
+  fix: string;
+  autonomy: Autonomy;
+  /** The CLAUDE.md rule that allows it ("zelf") or reserves it for Jarne. */
+  rule: string;
+  impact: Impact;
+  impactWhy: string;
+  /** 1 small, 2 medium, 3 big. */
+  effort: 1 | 2 | 3;
+  link?: string | null;
+  data?: Record<string, unknown>;
+}
+
+export interface Item extends Finding {
+  id: string;
+  status: ItemStatus;
+  statusNote: string | null;
+  closedBy: string | null;
+  firstSeen: Date;
+  lastSeen: Date;
+  doneAt: Date | null;
+  precedent?: Precedent[];
+}
+
+// ---------- the rules (quoted from CLAUDE.md) ----------
+
+export const RULES = {
+  selfFix: "Improve yourself, don't ask (Jarne, 17 Dec): elke bevinding wordt een werkpunt dat zonder Jarne wordt opgelost, binnen de bestaande regels",
+  roamgemSeo: "Autonomy (Jarne, 12 Dec): kleine RoamGem-fixes en tekstverbeteringen en nieuwe RoamGem-SEO-pagina's mogen zonder zijn akkoord, na controle door een tweede agent",
+  approved: "Al goedgekeurd: uitvoeren is geen nieuwe vraag aan Jarne (Improve yourself, 17 Dec)",
+  visible: "Marketing and SEO per business (Jarne, 15 Dec): alles wat zichtbaar is buiten kleine RoamGem-teksten en nieuwe RoamGem-SEO-pagina's vraagt Jarnes akkoord",
+  spend: "Every agent learns (Jarne, 15 Dec): een betaalde test start alleen Jarne zelf; uitgaven boven SPEND_APPROVAL_LIMIT_EUR via requestApproval",
+  account: "Conventions: elk nieuw platform of account en alles wat een ban riskeert gaat via requestApproval (Jarne)",
+} as const;
+
+// ---------- helpers ----------
+
+const DAY = 86_400_000;
+const IMPACT_ORDER: Record<Impact, number> = { high: 0, medium: 1, low: 2 };
+const up = (i: Impact): Impact => (i === "low" ? "medium" : "high");
+export const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+export const cut = (s: string, n: number) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+const days = (from: Date | string, now: Date) => Math.max(0, Math.floor((now.getTime() - new Date(from).getTime()) / DAY));
+const nlDate = (d: Date | string) => new Date(d).toISOString().slice(0, 10);
+
+// ---------- SEO audits ----------
+
+export interface SiteInput {
+  agentId: string; businessId: string; name: string; kind: "website" | "store-listing"; url: string;
+  summary: { checked: number; score: number | null; topIssues: { code: string; count: number }[]; siteIssues?: { code: string; detail?: string }[] } | null;
+  auditAt: string | null;
+  /** Approved proposals of this strategist that wait for a work block. */
+  queued: number;
+  /** Proposal kinds Jarne himself approved for this site (not the autonomy ones): his yes covers that kind of fix. */
+  jarneApproved?: { kind: string; at: string | null }[];
+}
+
+/** Which proposal kind fixes which audit issue (a Jarne-approved proposal of that kind answers the question). */
+export const FIX_KIND: Record<string, string[]> = {
+  "title-long": ["title", "listing-title"], "title-short": ["title", "listing-title"], "title-missing": ["title"], "title-duplicate": ["title"],
+  "description-long": ["meta-description", "listing-description"], "description-short": ["meta-description", "listing-description"], "description-missing": ["meta-description"], "description-duplicate": ["meta-description"],
+  "description-listing-long": ["listing-description"], "h1-missing": ["h1"], "h1-multiple": ["h1"], "jsonld-missing": ["structured-data"], "jsonld-invalid": ["structured-data"],
+  "no-money-link": ["internal-link"], "thin-html": ["content", "new-page"], "readme-missing": ["readme"], "readme-keywords": ["readme", "listing-description"], "readme-example": ["readme"],
+  "readme-usecases": ["readme"], "readme-ai-agents": ["readme"],
+};
+
+/** Fixes that change nothing a visitor sees: our own bugs, allowed without Jarne on any of our websites. */
+export const TECH_CODES = new Set(["http-error", "noindex", "canonical-missing", "canonical-other-host", "lang-missing", "hreflang-missing", "viewport-missing", "jsonld-missing", "jsonld-invalid",
+  "og-missing", "img-alt-missing", "heavy", "robots-missing", "robots-blocks-all", "sitemap-missing", "broken-links"]);
+/** Businesses whose small text fixes and new SEO pages go without Jarne (CLAUDE.md, Autonomy). */
+export const AUTONOMY_SEO = new Set(["roadgem"]);
+
+export const SEO_FIX: Record<string, string> = {
+  "h1-missing": "Eén h1 per pagina in de server-HTML (de route of het onderwerp van de pagina, zelfde zoekwoord als de titel)",
+  "thin-html": "Inhoud in de HTML zelf zetten (server-side of prerender): minstens 150 woorden echte tekst per pagina, zodat Google en AI-crawlers meer zien dan een lege schil",
+  "jsonld-missing": "JSON-LD toevoegen in de HTML (Organization/WebSite op de home; Trip/FAQPage/Product waar het past), gevalideerd",
+  "jsonld-invalid": "De JSON-LD repareren tot geldige JSON (testen met de Rich Results-test)",
+  "no-money-link": "Een interne link naar de planner/het bestelformulier op elke pagina (boven de vouw en onderaan)",
+  "title-long": "Titels inkorten tot hoogstens 65 tekens, zoekwoord vooraan, merk achteraan",
+  "title-short": "Titels aanvullen tot 20-65 tekens met het zoekwoord",
+  "title-missing": "Een <title> per pagina",
+  "title-duplicate": "Elke pagina een eigen titel",
+  "description-long": "Meta descriptions inkorten tot hoogstens 160 tekens",
+  "description-short": "Meta descriptions aanvullen tot 70-160 tekens",
+  "description-missing": "Een meta description per pagina (70-160 tekens, met de belofte en het zoekwoord)",
+  "description-duplicate": "Elke pagina een eigen meta description",
+  "canonical-missing": "Een canonical-link per pagina naar de eigen URL",
+  "canonical-other-host": "De canonical naar de eigen host laten wijzen",
+  "hreflang-missing": "hreflang-links tussen de taalversies",
+  "lang-missing": "lang-attribuut op <html>",
+  "viewport-missing": "viewport-meta toevoegen",
+  "og-missing": "og:title, og:description en og:image toevoegen",
+  "img-alt-missing": "alt-tekst op elke afbeelding",
+  heavy: "De HTML lichter maken (< 500 KB): inline data en scripts eruit",
+  "broken-links": "De kapotte interne links repareren of laten doorverwijzen",
+  "sitemap-missing": "Een sitemap.xml maken en in robots.txt zetten",
+  "robots-missing": "Een robots.txt met de sitemap",
+  "robots-blocks-all": "robots.txt mag de site niet blokkeren",
+  noindex: "noindex weghalen op pagina's die moeten scoren",
+  "http-error": "De pagina's met een foutcode herstellen",
+  "readme-missing": "Een README schrijven: wat het doet, voorbeeld-uitvoer, use cases",
+  "readme-keywords": "De zoekwoorden van de strategie in de README en de titel",
+  "readme-example": "Een JSON-voorbeeld van de uitvoer in de README",
+  "readme-usecases": "Een kop met use cases in de README",
+  "readme-ai-agents": "In de README zeggen dat het werkt voor AI-agents (MCP)",
+  "pricing-missing": "De prijs tonen op de listing",
+  "listing-missing": "De listing publiek zetten",
+  "description-listing-long": "De Store-beschrijving inkorten tot 300 tekens",
+};
+const EFFORT_SEO: Record<string, 1 | 2 | 3> = {
+  "thin-html": 3, heavy: 3, "readme-missing": 3, "jsonld-missing": 2, "jsonld-invalid": 2, "no-money-link": 2, "hreflang-missing": 2, "broken-links": 2, "sitemap-missing": 2,
+  "readme-keywords": 2, "readme-example": 2, "readme-usecases": 2, "listing-missing": 2,
+};
+
+export function seoFindings(sites: SiteInput[]): Finding[] {
+  const out: Finding[] = [];
+  for (const s of sites) {
+    const sum = s.summary;
+    if (!sum || !sum.checked) continue;
+    const issues = [...sum.topIssues.map((i) => ({ code: i.code, count: i.count })), ...(sum.siteIssues ?? []).map((i) => ({ code: i.code, count: sum.checked }))];
+    for (const { code, count } of issues) {
+      const share = Math.min(1, count / sum.checked);
+      const w = ((WEIGHT[code] ?? 5) / 12) * share;
+      let impact: Impact = w >= 0.7 ? "high" : w >= 0.35 ? "medium" : "low";
+      if (code === "no-money-link" || code === "http-error") impact = up(impact);
+      const roamgem = AUTONOMY_SEO.has(s.businessId);
+      const tech = TECH_CODES.has(code) && s.kind === "website";
+      const yes = (s.jarneApproved ?? []).find((a) => (FIX_KIND[code] ?? []).includes(a.kind));
+      const autonomy: Autonomy = roamgem || tech || yes ? "zelf" : "jarne";
+      out.push({
+        key: `seo:${s.agentId}:${code}`, source: "seo", businessId: s.businessId,
+        title: `${s.name}: ${ISSUE_NL[code] ?? code}`,
+        problem: `${count} van ${sum.checked} gecontroleerde pagina's${sum.score != null ? `; SEO-score ${sum.score}/100` : ""}${s.auditAt ? ` (controle ${nlDate(s.auditAt)})` : ""}`,
+        fix: `${SEO_FIX[code] ?? "Oplossen volgens de SEO-controle"}${s.queued ? `; ${s.queued} goedgekeurd(e) voorstel(len) hiervoor wachten al in de marketingwachtrij` : ""}`,
+        autonomy, rule: roamgem ? RULES.roamgemSeo : tech ? RULES.selfFix : yes ? `${RULES.approved}: Jarne keurde${yes.at ? ` op ${nlDate(yes.at)}` : ""} een voorstel van deze soort (${yes.kind}) goed voor deze site` : RULES.visible,
+        impact,
+        impactWhy: code === "no-money-link" ? "elke pagina zonder link naar de betaalpagina is een bezoeker die niet kan kopen"
+          : impact === "high" ? `raakt ${Math.round(share * 100)}% van de pagina's en weegt zwaar in Google: minder bezoekers = minder verkopen`
+          : impact === "medium" ? `raakt ${Math.round(share * 100)}% van de pagina's; middelzwaar voor vindbaarheid` : "klein effect op vindbaarheid",
+        effort: EFFORT_SEO[code] ?? 1,
+        link: s.url,
+        data: { agentId: s.agentId, code, count, checked: sum.checked, score: sum.score },
+      });
+    }
+  }
+  return out;
+}
+
+// ---------- proposals approved but not executed ----------
+
+export interface ProposalInput {
+  id: string; agentId: string; businessId: string; business: string; kind: string; page: string | null; proposed: string; status: string;
+  autonomy: "after-check" | "jarne"; approvedAt: string | null; approvedBy: string | null; createdAt: string; doneAt: string | null;
+}
+const KIND_NL: Record<string, string> = { title: "titel", "meta-description": "meta description", h1: "h1", "internal-link": "interne link", "structured-data": "gestructureerde data",
+  "new-page": "nieuwe pagina", content: "inhoud", technical: "techniek", "listing-title": "listingtitel", "listing-description": "listingbeschrijving", readme: "README" };
+
+export function proposalFindings(list: ProposalInput[], now: Date): Finding[] {
+  return list.filter((p) => p.status === "approved" && !p.doneAt).map((p) => {
+    const since = p.approvedAt ?? p.createdAt;
+    const age = days(since, now);
+    const big = ["new-page", "content", "internal-link"].includes(p.kind);
+    const f: Finding = {
+      key: `proposal:${p.id}`, source: "proposal", businessId: p.businessId,
+      title: `${p.business}: ${KIND_NL[p.kind] ?? p.kind} uitvoeren${p.page ? ` op ${p.page.replace(/^https?:\/\//, "")}` : ""}`,
+      problem: `Goedgekeurd op ${nlDate(since)} (${p.approvedBy ?? "?"}), al ${age} dag(en) niet uitgevoerd`,
+      fix: `Uitvoeren: "${cut(p.proposed, 240)}". Daarna POST /api/marketing/proposals/${encodeURIComponent(p.id)}/done met { note }`,
+      autonomy: "zelf",
+      rule: p.autonomy === "after-check" ? `${RULES.roamgemSeo} (tweede agent controleert tekst, feiten en links)` : `${RULES.approved}: Jarne keurde dit voorstel goed`,
+      impact: big || age >= 2 ? "high" : "medium",
+      impactWhy: big ? "nieuwe inhoud of links brengen rechtstreeks bezoekers naar de betaalpagina" : age >= 2 ? `al ${age} dagen goedgekeurd: elke dag wachten is gemiste vindbaarheid` : "goedgekeurde verbetering, klaar om uit te voeren",
+      effort: p.kind === "new-page" || p.kind === "content" ? 3 : p.kind === "structured-data" || p.kind === "internal-link" ? 2 : 1,
+      link: p.page,
+      data: { proposalId: p.id, agentId: p.agentId, kind: p.kind, ageDays: age },
+    };
+    return f;
+  });
+}
+
+// ---------- paid tests waiting for Jarne ----------
+
+export interface ExperimentInput { id: string; agentId: string; businessId: string | null; title: string; status: string; paid: boolean; budgetCents: number | null; approvedAt: Date | null }
+
+export function experimentFindings(list: ExperimentInput[], now: Date): Finding[] {
+  return list.filter((e) => e.status === "approved" && e.paid).map((e) => ({
+    key: `experiment:${e.id}`, source: "experiment" as const, businessId: e.businessId,
+    title: `Betaalde test wacht op Jarne: ${cut(e.title, 80)}`,
+    problem: `Goedgekeurd${e.approvedAt ? ` op ${nlDate(e.approvedAt)} (${days(e.approvedAt, now)} dagen)` : ""}, nog niet gestart${e.budgetCents != null ? `; budget €${(e.budgetCents / 100).toFixed(2)}` : ""}`,
+    fix: "Jarne zet hem zelf aan op het dashboard (Leren → test → Start) of wijst hem af; daarna meet de agent hem",
+    autonomy: "jarne" as const, rule: RULES.spend,
+    impact: "medium" as const, impactWhy: "een goedgekeurde test die niet loopt levert geen les en geen groei op",
+    effort: 1 as const, link: null, data: { experimentId: e.id, agentId: e.agentId },
+  }));
+}
+
+// ---------- repeated task failures ----------
+
+export interface FailureInput {
+  incidents: Incident[];
+  /** Clean runs (done on the first try) per agent:type. */
+  clean: { key: string; at: Date }[];
+  /** agentId -> business, name, whether it only learns, and whether its business is active. */
+  agents: Record<string, { businessId: string | null; name: string; learningOnly?: boolean; active: boolean }>;
+}
+
+/** Errors that pass by themselves (a re-run is the fix); everything else needs a code change. */
+export const TRANSIENT = /(time-?out|timed out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|fetch failed|\b429\b|rate.?limit|te veel aanvragen|\b50[234]\b|overloaded|temporar)/i;
+
+/** Same agent:type failed 2+ times in 7 days (deploy noise left out); fixed once two clean runs followed the last failure. */
+export function failureFindings(i: FailureInput, now: Date): Finding[] {
+  const out: Finding[] = [];
+  for (const p of failurePatterns(i.incidents, now, 7)) {
+    const [agentId, type] = p.key.split(":");
+    const a = i.agents[agentId];
+    if (a && !a.active) continue;
+    const latest = Date.parse(p.latest);
+    if (i.clean.filter((c) => c.key === p.key && c.at.getTime() > latest).length >= 2) continue;
+    const xs = i.incidents.filter((x) => x.key === p.key && x.at.getTime() >= now.getTime() - 7 * DAY).sort((x, y) => y.at.getTime() - x.at.getTime());
+    const open = xs.filter((x) => !x.fixedAt).length;
+    const err = xs.map((x) => x.error).find(Boolean) ?? null;
+    const paper = /^(learner|swing|copytrade|invest)$/.test(agentId) || Boolean(a?.learningOnly);
+    const impact: Impact = paper ? "low" : a?.businessId ? "high" : "medium";
+    out.push({
+      key: `failure:${p.key}`, source: "failure", businessId: a?.businessId ?? null,
+      title: `${a?.name ?? agentId}: ${type} faalt herhaaldelijk`,
+      problem: `${p.count}× mislukt in 7 dagen, ${open} nog open${err ? `; fout: ${cut(err, 140)}` : ""}`,
+      fix: `Oorzaak vinden en in de code oplossen (niet blind opnieuw proberen): ${cut(p.rule, 200)}`,
+      autonomy: "zelf", rule: RULES.selfFix,
+      impact,
+      impactWhy: paper ? "papierhandel of leren: kost geen omzet, wel kosten en ruis" : a?.businessId ? `werk van een bedrijf dat geld moet opbrengen (${a.businessId}) ligt stil` : "Brain-brede taak: raakt alle bedrijven",
+      effort: 2, link: null,
+      data: { agentId, type, count: p.count, open, transient: err ? TRANSIENT.test(err) : false, lastError: err ? cut(err, 200) : null },
+    });
+  }
+  return out;
+}
+
+// ---------- checks and the live check ----------
+
+export interface CheckInput { id: string; name: string; status: string; detail: string }
+const NEEDS_JARNE = /\b(sleutel|token|api[- ]?key|koppel\w*|opnieuw verbinden|inlog\w*|login|wachtwoord|account|verlopen|expired|oauth|toestemming)\b/i;
+
+export function checkFindings(checks: CheckInput[]): Finding[] {
+  return checks.filter((c) => c.status === "warn" || c.status === "error").map((c) => {
+    const jarne = NEEDS_JARNE.test(c.detail);
+    const f: Finding = {
+      key: `check:${c.id}`, source: "check", businessId: null,
+      title: `Controle ${c.name}: ${c.status === "error" ? "fout" : "waarschuwing"}`,
+      problem: cut(c.detail, 220),
+      fix: jarne ? "Jarne moet inloggen of een sleutel/koppeling vernieuwen; stuur hem één lijst met directe links" : "Oorzaak in de code of de configuratie oplossen tot de controle weer groen is",
+      autonomy: jarne ? "jarne" : "zelf", rule: jarne ? RULES.account : RULES.selfFix,
+      impact: c.status === "error" ? "high" : "medium",
+      impactWhy: c.status === "error" ? "een kapotte koppeling stopt het werk dat erop rust" : "een waarschuwing wordt anders een storing",
+      effort: 1, link: null, data: { checkId: c.id, status: c.status },
+    };
+    return f;
+  });
+}
+
+export function liveFindings(live: { at: string; mismatches: string[] } | null, now: Date): Finding[] {
+  if (!live) return [];
+  const out: Finding[] = live.mismatches.map((m) => ({
+    key: `live:${slug(m)}`, source: "live" as const, businessId: null,
+    title: `Dashboard klopt niet: ${cut(m, 80)}`,
+    problem: `Dagelijkse brein-controle van ${nlDate(live.at)}: ${cut(m, 200)}`,
+    fix: "De afgeleide status of de onderliggende taak herstellen, zodat het dashboard de werkelijkheid toont (Brain always current)",
+    autonomy: "zelf" as const, rule: RULES.selfFix, impact: "low" as const, impactWhy: "verkeerde cijfers leiden tot verkeerde keuzes, maar kosten niet rechtstreeks omzet",
+    effort: 1 as const, link: null, data: { line: m },
+  }));
+  if (days(live.at, now) >= 2) out.push({
+    key: "live:stale", source: "live", businessId: null, title: "De dagelijkse brein-controle liep niet",
+    problem: `Laatste controle ${nlDate(live.at)} (${days(live.at, now)} dagen geleden)`, fix: "ceo:live_check opnieuw laten lopen; nagaan waarom hij niet draaide",
+    autonomy: "zelf", rule: RULES.selfFix, impact: "low", impactWhy: "zonder controle merkt niemand verouderde cijfers", effort: 1, link: null,
+    data: { rerun: { agentId: "ceo", type: "live_check" } },
+  });
+  return out;
+}
+
+// ---------- KPIs worse week over week ----------
+
+export interface KpiInput { agentId: string; agentName: string; businessId: string | null; key: string; label: string; better: "up" | "down"; last7: number | null; prev7: number | null; changePct: number | null; good: boolean | null }
+/** KPIs where a drop means less money or fewer buyers. */
+const MONEY_KPI = /(user|visit|click|order|sale|revenue|omzet|signup|subscri|repl|lead|conver|plus|paid|view|watch|follow|install|bezoek|kijk|antwoord|bestel)/i;
+export const KPI_DROP_PCT = 15;
+
+export function kpiFindings(list: KpiInput[]): Finding[] {
+  return list.filter((k) => k.good === false && k.changePct != null && Math.abs(k.changePct) >= KPI_DROP_PCT && k.prev7 != null && k.last7 != null).map((k) => {
+    const money = MONEY_KPI.test(k.key) || MONEY_KPI.test(k.label);
+    const r = (x: number) => Math.round(x * 10) / 10;
+    const f: Finding = {
+      key: `kpi:${k.agentId}:${k.key}`, source: "kpi", businessId: k.businessId,
+      title: `${k.agentName}: ${k.label} ${k.better === "up" ? "daalt" : "stijgt"}`,
+      problem: `Gemiddeld ${r(k.last7!)} de laatste 7 dagen tegen ${r(k.prev7!)} de 7 dagen ervoor (${k.changePct! > 0 ? "+" : ""}${k.changePct}%)`,
+      fix: "Oorzaak zoeken in de eigen cijfers (wat veranderde die week?) en de grootste hefboom aanpakken; de agent stelt een test voor",
+      autonomy: "zelf", rule: RULES.selfFix,
+      impact: money ? (Math.abs(k.changePct!) >= 30 ? "high" : "medium") : "low",
+      impactWhy: money ? "minder bezoekers, kijkers of antwoorden betekent minder kans op verkoop" : "interne maat; effect op omzet onrechtstreeks",
+      effort: 2, link: null, data: { agentId: k.agentId, kpi: k.key, changePct: k.changePct },
+    };
+    return f;
+  });
+}
+
+// ---------- idea lab and Crash Explainer ----------
+
+export function ideaLabFindings(daysIn: { day: string; candidates: number; passed: number }[]): Finding[] {
+  const zero = daysIn.filter((d) => d.candidates > 0 && d.passed === 0).sort((a, b) => a.day.localeCompare(b.day));
+  if (!zero.length) return [];
+  const total = zero.reduce((s, d) => s + d.candidates, 0);
+  return [{
+    key: "idealab:zero-pass", source: "idealab", businessId: null,
+    title: "Ideeënlab: dagen zonder één idee dat de poorten haalt",
+    problem: `${zero.length} van de laatste ${daysIn.length} labdag(en) 0 ideeën door de poorten (${total} kandidaten weggegooid; ${zero.map((d) => d.day.slice(5)).join(", ")})`,
+    fix: "Kijken welke poort alles tegenhoudt (gates per kandidaat) en de generator bijsturen met die les, niet de poort losser maken",
+    autonomy: "zelf", rule: RULES.selfFix, impact: "medium", impactWhy: "zonder nieuwe ideeën geen nieuwe bedrijven en dus geen nieuwe omzet",
+    effort: 2, link: null, data: { days: zero.map((d) => d.day), candidates: total },
+  }];
+}
+
+export interface CrashInput {
+  gateOk: boolean; reasons: string[]; paused: { address: string; reason: string | null }[]; globalPause: string | null;
+  sent14: number; replies: number; orders14: number;
+}
+const BAN_RISK = /\b(bounce\w*|complaint\w*|klacht\w*|spam|blacklist|blocklist)\b/i;
+
+export function crashFindings(c: CrashInput | null): Finding[] {
+  if (!c) return [];
+  const out: Finding[] = [];
+  const stopped = [c.globalPause && `alles gepauzeerd: ${c.globalPause}`, ...c.paused.map((m) => `${m.address} gepauzeerd${m.reason ? `: ${m.reason}` : ""}`), ...(!c.gateOk ? c.reasons : [])].filter(Boolean) as string[];
+  if (stopped.length) {
+    const risk = stopped.some((s) => BAN_RISK.test(s) || NEEDS_JARNE.test(s) || /\bjarne\b/i.test(s));
+    out.push({
+      key: "crash:sending-paused", source: "crash", businessId: "crash-explainer",
+      title: "Crash Explainer: mails gaan niet de deur uit",
+      problem: cut(stopped.join("; "), 260),
+      fix: risk ? "Oorzaak oplossen (lijst opschonen, adressen controleren); Jarne beslist of de mailbox weer aan mag" : "De poort weer openzetten door de oorzaak op te lossen (concepten, leads, instellingen)",
+      autonomy: risk ? "jarne" : "zelf", rule: risk ? RULES.account : RULES.selfFix,
+      impact: "high", impactWhy: "de mails zijn de enige weg naar de eerste klanten van Crash Explainer", effort: 2, link: null,
+    });
+  }
+  if (c.sent14 >= 15 && c.replies === 0 && c.orders14 === 0) out.push({
+    key: "crash:no-replies", source: "crash", businessId: "crash-explainer",
+    title: "Crash Explainer: mails zonder één antwoord",
+    problem: `${c.sent14} mails verstuurd in 14 dagen, 0 antwoorden, 0 bestellingen`,
+    fix: "Onderwerp, eerste zin en doelgroep scherper maken (A/B binnen de bestaande controle), en het aanbod met een gratis voorbeeld vooraan zetten",
+    autonomy: "zelf", rule: `${RULES.selfFix} (zwakke conversie); concepten blijven door de bestaande automatische controle gaan`,
+    impact: "high", impactWhy: "zonder antwoorden geen bestellingen: dit is de omzet van Crash Explainer", effort: 2, link: null,
+    data: { sent14: c.sent14 },
+  });
+  return out;
+}
+
+// ---------- reconcile, rank, metrics ----------
+
+export interface Reconciled { upserts: { key: string; finding: Finding; status: ItemStatus; reopened: boolean; isNew: boolean }[]; closed: string[] }
+
+/**
+ * New findings become open items; findings that are still there refresh their item (a done item that comes back is
+ * reopened; a dropped one stays dropped); open or doing items whose finding is gone are closed as done ("auto").
+ */
+export function reconcile(existing: Pick<Item, "key" | "status">[], findings: Finding[]): Reconciled {
+  const byKey = new Map(existing.map((e) => [e.key, e]));
+  const seen = new Set<string>();
+  const upserts: Reconciled["upserts"] = [];
+  for (const f of findings) {
+    if (seen.has(f.key)) continue;
+    seen.add(f.key);
+    const e = byKey.get(f.key);
+    if (!e) upserts.push({ key: f.key, finding: f, status: "open", reopened: false, isNew: true });
+    else if (e.status === "done") upserts.push({ key: f.key, finding: f, status: "open", reopened: true, isNew: false });
+    else upserts.push({ key: f.key, finding: f, status: e.status, reopened: false, isNew: false });
+  }
+  const closed = existing.filter((e) => (e.status === "open" || e.status === "doing") && !seen.has(e.key)).map((e) => e.key);
+  return { upserts, closed };
+}
+
+/** Expected revenue impact first, then the smaller effort, then the oldest. */
+export function rankItems<T extends Pick<Item, "impact" | "effort" | "firstSeen" | "key">>(items: T[]): T[] {
+  return [...items].sort((a, b) => IMPACT_ORDER[a.impact] - IMPACT_ORDER[b.impact] || a.effort - b.effort || a.firstSeen.getTime() - b.firstSeen.getTime() || a.key.localeCompare(b.key));
+}
+
+export const IMPROVER_KPIS = [
+  { key: "items_found_7d", label: "Nieuwe werkpunten gevonden (7 dagen)", better: "up" as const },
+  { key: "fixed_48h_7d", label: "Binnen 48 uur opgelost (7 dagen)", better: "up" as const },
+  { key: "open_over_7d", label: "Langer dan 7 dagen open", better: "down" as const },
+  { key: "open_items", label: "Open werkpunten", better: "down" as const },
+  { key: "open_zelf", label: "Open en zelf op te lossen", better: "down" as const },
+  { key: "auto_started_7d", label: "Vanzelf gestart (7 dagen)", better: "up" as const },
+];
+
+export function improverMetrics(items: (Pick<Item, "status" | "firstSeen" | "doneAt" | "autonomy"> & { autoStartedAt?: Date | null })[], now: Date): Record<string, number> {
+  const week = now.getTime() - 7 * DAY;
+  const open = items.filter((i) => i.status === "open" || i.status === "doing");
+  return {
+    items_found_7d: items.filter((i) => i.firstSeen.getTime() >= week).length,
+    fixed_48h_7d: items.filter((i) => i.status === "done" && i.doneAt && i.doneAt.getTime() >= week && i.doneAt.getTime() - i.firstSeen.getTime() <= 2 * DAY).length,
+    open_over_7d: open.filter((i) => i.firstSeen.getTime() < week).length,
+    open_items: open.length,
+    open_zelf: open.filter((i) => i.autonomy === "zelf").length,
+    auto_started_7d: items.filter((i) => i.autoStartedAt && i.autoStartedAt.getTime() >= week).length,
+  };
+}
+
+/** One line for the evening digest. */
+export function digestLine(o: { solved: number; created: number; started: number; open: number; openZelf: number; top?: string | null }): string {
+  return `Brain verbeterde zichzelf: ${o.solved} opgelost, ${o.created} nieuw${o.started ? `, ${o.started} vanzelf gestart` : ""}; ${o.open} open (${o.openZelf} zelf te doen)${o.top ? `. Bovenaan: ${cut(o.top, 70)}` : ""}`;
+}
+
+// ---------- auto-start ----------
+
+/**
+ * What happens with an open item right away (Jarne, 17 Dec: "fouten zelf beginnen oplossen, automatisch"):
+ *   rerun     a failed job whose error passes by itself (timeout, rate limit, 5xx), or the live check: the owning agent's
+ *             existing job is enqueued once; never a job that posts, uploads, sends, orders or spends per try
+ *   jarne     an item a rule reserves for Jarne: one approval, with what he said before
+ *   workblock a code or text change: Claude's work blocks take it from GET /api/self-improve, no question to Jarne
+ *   none      already started, already asked, or nothing to do
+ */
+export type AutoPlan = { kind: "rerun"; agentId: string; type: string } | { kind: "jarne" } | { kind: "workblock"; why: string } | { kind: "none"; why: string };
+
+/** Jobs that are never started by the improver: they post, upload, send, order or cost money on every try. */
+export const NEVER_RERUN = /(post|upload|publish|send|autopost|order|checkout|buy|trade|clip_make|imagine|render)/i;
+
+export function planAutoStart(
+  item: Pick<Item, "autonomy" | "source" | "status" | "data">,
+  o: { askedJarne: boolean; autoStarted: boolean; blocked: (agentId: string, type: string) => string | null; maxAttempts: (agentId: string, type: string) => number | undefined; running: (agentId: string, type: string) => boolean },
+): AutoPlan {
+  if (item.status !== "open") return { kind: "none", why: `status ${item.status}` };
+  if (item.autonomy === "jarne") return o.askedJarne ? { kind: "none", why: "Jarne heeft het al gekregen" } : { kind: "jarne" };
+  const d = (item.data ?? {}) as Record<string, unknown>;
+  const rerun = d.rerun as { agentId?: string; type?: string } | undefined;
+  const target = item.source === "failure" && d.transient ? { agentId: String(d.agentId), type: String(d.type) } : rerun?.agentId && rerun.type ? { agentId: rerun.agentId, type: rerun.type } : null;
+  if (!target) return { kind: "workblock", why: item.source === "failure" ? "de fout gaat niet vanzelf over: code aanpassen" : "vraagt een aanpassing in code of tekst" };
+  if (o.autoStarted) return { kind: "none", why: "al eens vanzelf gestart; volgt nu het werkblok" };
+  const blocked = o.blocked(target.agentId, target.type);
+  if (blocked) return { kind: "none", why: blocked };
+  if (NEVER_RERUN.test(target.type)) return { kind: "workblock", why: "post, verstuurt of kost geld per poging: nooit vanzelf" };
+  if (o.maxAttempts(target.agentId, target.type) === 1) return { kind: "workblock", why: "kost geld per poging (maxAttempts 1): nooit vanzelf" };
+  if (o.running(target.agentId, target.type)) return { kind: "none", why: "draait al of staat al klaar" };
+  return { kind: "rerun", ...target };
+}
+
+// ---------- "Wat zei Jarne al?" ----------
+
+export interface JarneDoc { source: "claude.md" | "werklijst" | "approval" | "idea" | "lesson" | "calendar" | "overleg"; date: string | null; quote: string; ref?: string | null }
+export interface Precedent extends JarneDoc { score: number }
+
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, maa: 3, mrt: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12 };
+
+/** "15 Dec" / "9 dec" -> YYYY-MM-DD in the year of `now` (the year before when that month is still ahead). */
+export function parseDay(text: string, now: Date): string | null {
+  const m = /\b(\d{1,2})\s+(jan|feb|mar|maa|mrt|apr|may|mei|jun|jul|aug|sep|oct|okt|nov|dec)[a-z]*\b/i.exec(text);
+  if (!m) return null;
+  const month = MONTHS[m[2].toLowerCase()];
+  if (!month || Number(m[1]) < 1 || Number(m[1]) > 31) return null;
+  const year = month > now.getUTCMonth() + 1 ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
+  return `${year}-${String(month).padStart(2, "0")}-${String(Number(m[1])).padStart(2, "0")}`;
+}
+
+/** CLAUDE.md: every bullet that carries "(Jarne, <day>" or "Jarne, <day>:", one doc per sentence, the rule's name kept. */
+export function parseClaudeRules(md: string, now: Date): JarneDoc[] {
+  const out: JarneDoc[] = [];
+  for (const raw of md.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("- ") || !/Jarne,?\s+\d{1,2}\s+[A-Za-z]{3}/.test(line)) continue;
+    const body = line.slice(2);
+    const name = /^([^(:]{2,60})\(/.exec(body)?.[1].trim() ?? null;
+    const date = parseDay(/Jarne,?\s+(\d{1,2}\s+[A-Za-z]{3,})/.exec(body)?.[1] ?? "", now);
+    const sentences = body.split(/(?<=[.!?])\s+(?=[A-Z`"])/).map((s) => s.trim()).filter((s) => s.length > 20);
+    for (const s of sentences.length ? sentences : [body]) out.push({ source: "claude.md", date, quote: cut(name && !s.startsWith(name) ? `${name}: ${s}` : s, 400), ref: name });
+  }
+  return out;
+}
+
+/** docs/werklijst.md: every bullet, dated by the first day in it. */
+export function parseWerklijst(md: string, now: Date): JarneDoc[] {
+  return md.split("\n").map((l) => l.trim()).filter((l) => /^- \[[ x]\]/.test(l) || (l.startsWith("- ") && l.length > 25))
+    .map((l) => ({ source: "werklijst" as const, date: parseDay(l, now), quote: cut(l.replace(/^- (\[[ x]\]\s*)?/, ""), 400), ref: l.startsWith("- [x]") ? "afgewerkt" : l.startsWith("- [ ]") ? "open" : null }));
+}
+
+const STOP = new Set(("the and for with that this from are was not but have has had you your all any can will one our out his her its into than then them they what when where which who why how " +
+  "de het een van en in op te dat die is er voor met als zijn aan om niet ook maar bij nog naar dan wat wordt worden door over uit tot meer kan zo al of hij zij wij ik je we ze mag moet geen elke elk alles " +
+  "jarne dec nov zonder").split(" "));
+
+export function tokens(text: string): string[] {
+  return String(text ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 3 && !STOP.has(t) && !/^\d+$/.test(t))
+    .map((t) => (t.length > 6 && t.endsWith("en") ? t.slice(0, -2) : t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t));
+}
+
+/** BM25 over the docs; a match needs at least `minTerms` different query words. Newest first on equal score. */
+export function searchPrecedents(query: string, docs: JarneDoc[], o: { k?: number; minTerms?: number; minScore?: number } = {}): Precedent[] {
+  const q = [...new Set(tokens(query))];
+  if (!q.length || !docs.length) return [];
+  const toks = docs.map((d) => tokens(d.quote));
+  const avgLen = toks.reduce((s, t) => s + t.length, 0) / toks.length || 1;
+  const df = new Map<string, number>();
+  for (const t of toks) for (const w of new Set(t)) df.set(w, (df.get(w) ?? 0) + 1);
+  const N = docs.length;
+  const k1 = 1.2;
+  const b = 0.75;
+  const scored = docs.map((d, i) => {
+    const tf = new Map<string, number>();
+    for (const w of toks[i]) tf.set(w, (tf.get(w) ?? 0) + 1);
+    let score = 0;
+    let hits = 0;
+    for (const w of q) {
+      const f = tf.get(w) ?? 0;
+      if (!f) continue;
+      hits++;
+      const n = df.get(w) ?? 0;
+      const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
+      score += (idf * f * (k1 + 1)) / (f + k1 * (1 - b + (b * toks[i].length) / avgLen));
+    }
+    return { doc: d, score: Math.round(score * 100) / 100, hits };
+  });
+  return scored.filter((s) => s.hits >= (o.minTerms ?? 2) && s.score >= (o.minScore ?? 0))
+    .sort((a, b2) => b2.score - a.score || (b2.doc.date ?? "").localeCompare(a.doc.date ?? ""))
+    .slice(0, o.k ?? 5)
+    .map((s) => ({ ...s.doc, score: s.score }));
+}
+
+/** "Jarne zei eerder (2026-12-15, claude.md): …" */
+export function precedentLine(p: Pick<Precedent, "date" | "source" | "quote">, n = 160): string {
+  return `Jarne zei eerder (${p.date ?? "?"}, ${p.source}): ${cut(p.quote, n)}`;
+}

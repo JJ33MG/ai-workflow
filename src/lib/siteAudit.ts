@@ -46,7 +46,7 @@ export const ISSUE_NL: Record<string, string> = {
   "listing-missing": "geen publieke listing gevonden",
 };
 
-const WEIGHT: Record<string, number> = {
+export const WEIGHT: Record<string, number> = {
   "http-error": 100, noindex: 30, "title-missing": 25, "title-short": 8, "title-long": 8, "title-duplicate": 8,
   "description-missing": 15, "description-short": 5, "description-long": 5, "description-duplicate": 5,
   "h1-missing": 10, "h1-multiple": 5, "canonical-missing": 8, "canonical-other-host": 10, "lang-missing": 3, "hreflang-missing": 5,

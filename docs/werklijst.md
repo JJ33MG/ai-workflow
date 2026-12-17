@@ -6,6 +6,7 @@ geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, Roa
 pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (lancering RoamGem 17 dec)
+- [x] Verbeterlijst (Jarne 17 dec: "zichzelf verbeteren, niet aan mij vragen"): agent self-improve 05:43 + 20:43, Meer → Verbeterlijst, GET /api/self-improve. Elk werkblok leest die lijst EERST en lost de "zelf"-punten op
 - [x] Nieuwe homepage live (10 dec)
 - [x] Jaarprijs Plus €35 live (10 dec); Jarne controleert het bedrag in Stripe-checkout
 - [x] Huurauto- en camperblok gebouwd (geen prijzen: geen openbare prijs-API) — live (10 dec, akkoord Jarne)

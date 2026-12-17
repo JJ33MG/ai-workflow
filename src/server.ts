@@ -24,6 +24,7 @@ import { datawinkelRoutes } from "./datawinkelRoutes.js";
 import { learningRoutes } from "./learningRoutes.js";
 import { marketingRoutes } from "./marketingRoutes.js";
 import { overlegRoutes } from "./overlegRoutes.js";
+import { selfImproveRoutes } from "./selfImproveRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { crashHost } from "./crashHost.js";
 import { startScheduler } from "./scheduler.js";
@@ -99,6 +100,8 @@ datawinkelRoutes(app, requireAdmin);
 learningRoutes(app, requireAdmin);
 marketingRoutes(app, requireAdmin);
 overlegRoutes(app, requireAdmin);
+// The Verbeterlijst (Jarne, 17 Dec): what the Brain found about itself, ranked by revenue; the work blocks read it first.
+selfImproveRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
 crashExplainerRoutes(app, requireAdmin);
 investRoutes(app, requireAdmin);

@@ -30,6 +30,13 @@ export async function requestApproval(input: {
   quiet?: boolean;
 }) {
   const { quiet, ...data } = input;
+  // Improve yourself (Jarne, 17 Dec): before Jarne is asked, what he already said about it travels with the question as
+  // one line in the details (shown on the drawn card and on Beslissingen; the Telegram caption stays at 3 lines). Only a
+  // strong match (lib/jarneSaid.ts); never for a quiet request; never blocks or fails the request.
+  if (!quiet && !/Jarne zei eerder/.test(data.details)) {
+    const precedent = await withTimeout(import("./jarneSaid.js").then((m) => m.precedentFor(data.title, data.details)), 3000, []);
+    if (precedent.length) data.details = `${data.details}\n\n${precedent.map((p) => p.line).join("\n")}`.slice(0, 8000);
+  }
   const approval = await db.approval.create({
     data: { ...data, payload: (data.payload ?? {}) as object },
   });
@@ -37,6 +44,8 @@ export async function requestApproval(input: {
   return approval;
 }
 
+const withTimeout = <T>(p: Promise<T>, ms: number, fallback: T): Promise<T> =>
+  Promise.race([p.catch(() => fallback), new Promise<T>((r) => setTimeout(() => r(fallback), ms).unref?.())]);
 
 /**
  * Shows an approval to Jarne on Telegram (12 Dec): queued, and the Telegram tick (lib/notify.ts, every 5 minutes) sends

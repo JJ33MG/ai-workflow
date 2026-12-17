@@ -1,0 +1,305 @@
+// The Verbeteraar (Jarne, 17 Dec: "het agency brain moet constant zichzelf verbeteren; fouten die we zien niet aan mij
+// vragen maar zelf oplossen; als ze niet weten wat mijn mening is, alles van vroeger teruglezen"). The DB side of the
+// Verbeterlijst (pure parts in lib/selfImprove.ts):
+//   improve_scan  05:43 and 20:43 Prague: every finding from the stores that already hold them becomes an item (or refreshes
+//                 it); items whose finding is gone close by themselves; "zelf" items the Brain can fix with machinery it
+//                 has start right away (a failed job whose error passes by itself is re-run once, the live check re-run);
+//                 code and text changes wait for Claude's work blocks (GET /api/self-improve, read first); items a rule
+//                 reserves for Jarne go to him ONCE as an approval with "Jarne zei eerder: …". The evening run puts one
+//                 line in the 21:05 digest. Scoreboard on the shared loop: found, fixed within 48 h, open > 7 days.
+//   whatJarneSaid "Wat zei Jarne al?": his dated CLAUDE.md rules, the werklijst, his decisions on approvals, ideas and
+//                 Overleg threads, lessons that cite him and the calendar, scored with BM25 (no paid API).
+// It never spends, never posts, never touches a stopped business, a paused agent or a paused platform.
+import { isActiveBusiness } from "../businesses.js";
+import { db, getSetting } from "../db.js";
+import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
+import { blockedReason } from "../lib/businessGate.js";
+import type { HealthCheck } from "../lib/health.js";
+import { type LoopAgent, dayKey, loopAgents, recordMetrics, registerLoopAgent, scoreboardOf, seedLoopLessons } from "../lib/learningLoop.js";
+import { whatJarneSaid } from "../lib/jarneSaid.js";
+import { toDigest } from "../lib/notify.js";
+import { type DoneRun, type TaskLike, incidentsOf } from "../lib/opsLearning.js";
+import {
+  type CheckInput, type CrashInput, type Finding, IMPROVER_KPIS, type Item, type ItemStatus, ITEM_STATUSES, type JarneDoc, type Precedent, checkFindings, crashFindings, cut,
+  digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
+  precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings,
+} from "../lib/selfImprove.js";
+import { enqueueOnce } from "../lib/tasks.js";
+import { SITES, type Audit, loadProposals } from "./siteMarketing.js";
+import type { AgentDefinition, TaskContext } from "./types.js";
+
+export const IMPROVER = "self-improve";
+export const IMPROVE_APPROVAL_KIND = "self_improve_jarne";
+const DAY = 86_400_000;
+const ASKED = "aan Jarne gevraagd (één keer)";
+
+export const IMPROVER_LOOP: LoopAgent = registerLoopAgent({
+  id: IMPROVER, businessId: null, name: "Verbeteraar (Verbeterlijst)",
+  about: "the self-improver of a small AI-run company (the Brain). Every night and evening it turns every finding the Brain makes about itself " +
+    "(SEO issues, failed jobs, approved-but-unexecuted proposals, broken numbers, falling KPIs, weak conversion) into a ranked work item by expected revenue, " +
+    "starts what it can fix with existing jobs, leaves code changes to the work blocks and asks the owner only what the rules reserve for him, with his earlier words.",
+  kpis: IMPROVER_KPIS, roles: ["ops"],
+  lenses: [
+    "Continuous improvement loops in small software companies 2026: which metrics (time to fix, backlog age) predict revenue growth, with sources",
+    "Prioritising technical SEO fixes by revenue impact: studies with numbers (h1, structured data, server-rendered content, internal links)",
+    "Self-healing job queues: which failures are safe to retry automatically and which need a code change, with sources",
+  ],
+  hardLessons: [
+    { key: "hard-improve-rules", kind: "hard", polarity: "avoid", pattern: null, why: "CLAUDE.md, Improve yourself (Jarne, 17 Dec) en Autonomy (12 Dec).",
+      rule: "Nooit zelf geld uitgeven, posten, een nieuw platform of account aanmaken of een gestopt bedrijf, gepauzeerde agent of gepauzeerd platform aanraken; dat blijft bij Jarne." },
+    { key: "hard-improve-ask-once", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne, 12 Dec: veel minder berichten; 17 Dec: eerst opzoeken wat hij al zei.",
+      rule: "Een punt voor Jarne gaat één keer naar hem, met wat hij eerder zei; zelf op te lossen punten nooit naar Telegram, alleen één regel in het avondoverzicht." },
+  ],
+});
+
+// ---------- gathering ----------
+
+export interface GatherDeps {
+  checks?: (now: Date) => Promise<HealthCheck[]>;
+  crash?: () => Promise<Pick<CrashInput, "gateOk" | "reasons"> | null>;
+}
+
+async function agentDefs() {
+  return (await import("./index.js")).agents;
+}
+
+/** Every finding the Brain already holds, without a single paid call. Findings of a stopped or parked business are left out. */
+export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): Promise<{ findings: Finding[]; errors: string[] }> {
+  const errors: string[] = [];
+  const safe = async <T>(label: string, fn: () => Promise<T>, fallback: T): Promise<T> => {
+    try { return await fn(); } catch (err) { errors.push(`${label}: ${(err as Error).message}`.slice(0, 200)); return fallback; }
+  };
+  const defs = await agentDefs();
+  const sites = SITES.filter((s) => s.active && isActiveBusiness(s.businessId));
+
+  const seo = await safe("seo", async () => seoFindings(await Promise.all(sites.map(async (s) => {
+    const audit = await db.learnDoc.findFirst({ where: { agentId: s.agentId, kind: "seo" }, orderBy: { version: "desc" } });
+    const body = (audit?.body ?? null) as Audit | null;
+    const props = await loadProposals(s.agentId);
+    const queued = props.filter((p) => p.status === "approved" && !p.doneAt).length;
+    const jarneApproved = props.filter((p) => ["approved", "done", "kept"].includes(p.status) && p.approvedBy && !p.approvedBy.startsWith("autonomie")).map((p) => ({ kind: p.kind, at: p.approvedAt }));
+    return { agentId: s.agentId, businessId: s.businessId, name: s.name, kind: s.site.kind as "website" | "store-listing", url: s.site.url, summary: body?.summary ?? null, auditAt: body?.at ?? null, queued, jarneApproved };
+  }))), []);
+
+  const proposals = await safe("voorstellen", async () => proposalFindings((await Promise.all(sites.map(async (s) => (await loadProposals(s.agentId)).map((p) => ({
+    id: p.id, agentId: p.agentId, businessId: p.businessId, business: s.name, kind: p.kind, page: p.page, proposed: p.proposed, status: p.status, autonomy: p.autonomy,
+    approvedAt: p.approvedAt, approvedBy: p.approvedBy, createdAt: p.createdAt, doneAt: p.doneAt,
+  }))))).flat(), now), []);
+
+  const experiments = await safe("tests", async () => {
+    const rows = await db.learnExperiment.findMany({ where: { status: "approved", paid: true } });
+    const loops = new Map(loopAgents().map((a) => [a.id, a]));
+    return experimentFindings(rows.map((e) => ({ id: e.id, agentId: e.agentId, businessId: loops.get(e.agentId)?.businessId ?? null, title: e.title, status: e.status, paid: e.paid, budgetCents: e.budgetCents, approvedAt: e.approvedAt })), now);
+  }, []);
+
+  const failures = await safe("taken", async () => {
+    const since = new Date(now.getTime() - 14 * DAY);
+    const tasks = await db.task.findMany({ where: { createdAt: { gte: since } }, select: { agentId: true, type: true, status: true, attempts: true, error: true, createdAt: true, updatedAt: true, finishedAt: true } });
+    const done: DoneRun[] = tasks.filter((t) => t.status === "done").map((t) => ({ agentId: t.agentId, type: t.type, createdAt: t.createdAt, finishedAt: t.finishedAt }));
+    const clean = tasks.filter((t) => t.status === "done" && t.attempts <= 1).map((t) => ({ key: `${t.agentId}:${t.type}`, at: t.createdAt }));
+    const agentRows = await db.agent.findMany({ select: { id: true, enabled: true } });
+    const enabled = new Map(agentRows.map((a) => [a.id, a.enabled]));
+    const agents = Object.fromEntries([...defs.values()].map((a) => [a.id, { businessId: a.businessId, name: a.name, learningOnly: a.learningOnly, active: isActiveBusiness(a.businessId) && enabled.get(a.id) !== false }]));
+    return failureFindings({ incidents: incidentsOf(tasks as TaskLike[], done), clean, agents }, now);
+  }, []);
+
+  const checks = await safe("controles", async () => checkFindings((await (deps.checks ?? (async (n: Date) => (await import("../lib/health.js")).runHealthChecks(n)))(now)).map((c): CheckInput => ({ id: c.id, name: c.label, status: c.status, detail: c.detail }))), []);
+  const live = await safe("brein-controle", async () => liveFindings(await getSetting<{ at: string; mismatches: string[] }>("live.check"), now), []);
+
+  const kpis = await safe("kpi", async () => {
+    const out = [];
+    for (const a of loopAgents().filter((x) => x.id !== IMPROVER && (!x.businessId || isActiveBusiness(x.businessId)))) {
+      for (const k of await scoreboardOf(a, now)) out.push({ agentId: a.id, agentName: a.name, businessId: a.businessId, key: k.key, label: k.label, better: k.better, last7: k.last7, prev7: k.prev7, changePct: k.changePct, good: k.good });
+    }
+    return kpiFindings(out);
+  }, []);
+
+  const ideas = await safe("ideeënlab", async () => {
+    const rows = await db.ideaCandidate.findMany({ where: { day: { gt: dayKey(new Date(now.getTime() - 7 * DAY)) } }, select: { day: true, gates: true } });
+    const by = new Map<string, { day: string; candidates: number; passed: number }>();
+    for (const r of rows) {
+      const d = by.get(r.day) ?? { day: r.day, candidates: 0, passed: 0 };
+      d.candidates++;
+      if (!Array.isArray(r.gates) || r.gates.length === 0) d.passed++;
+      by.set(r.day, d);
+    }
+    return ideaLabFindings([...by.values()]);
+  }, []);
+
+  const crash = await safe("crash", async () => {
+    if (!isActiveBusiness("crash-explainer")) return [];
+    const gate = deps.crash ? await deps.crash() : await (async () => { const { sendGate } = await import("../lib/crashSending.js"); const g = await sendGate(); return { gateOk: g.ok, reasons: g.reasons }; })();
+    if (!gate) return [];
+    const since = new Date(now.getTime() - 14 * DAY);
+    const [sent14, replies, orders14] = await Promise.all([
+      db.crashEmail.count({ where: { sentAt: { gte: since } } }), db.crashLead.count({ where: { status: "replied" } }), db.crashOrder.count({ where: { createdAt: { gte: since } } }),
+    ]);
+    return crashFindings({ ...gate, paused: [], globalPause: null, sent14, replies, orders14 });
+  }, []);
+
+  const findings = [...seo, ...proposals, ...experiments, ...failures, ...checks, ...live, ...kpis, ...ideas, ...crash].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
+  return { findings, errors };
+}
+
+// ---------- the store ----------
+
+type Row = Awaited<ReturnType<typeof db.improveItem.findMany>>[number];
+const toItem = (r: Row): Item & { approvalId: string | null; autoStartedAt: Date | null; updatedAt: Date } => ({
+  ...r, source: r.source as Item["source"], autonomy: r.autonomy as Item["autonomy"], impact: r.impact as Item["impact"], effort: (Math.min(3, Math.max(1, r.effort)) as 1 | 2 | 3),
+  status: r.status as ItemStatus, data: (r.data ?? {}) as Record<string, unknown>, precedent: (r.precedent ?? []) as unknown as Precedent[],
+});
+
+export interface ScanResult { found: number; created: number; reopened: number; closed: number; started: string[]; askedJarne: number; workblock: number; errors: string[] }
+
+/** One scan: gather, reconcile, auto-start, ask Jarne once, scoreboard. Safe to re-run. */
+export async function runSelfImprove(o: { now?: Date; deps?: GatherDeps; log?: TaskContext["log"]; taskId?: string; digest?: boolean } = {}): Promise<ScanResult> {
+  const now = o.now ?? new Date();
+  await seedLoopLessons(IMPROVER_LOOP);
+  const { findings, errors } = await gatherFindings(now, o.deps);
+  const existing = await db.improveItem.findMany();
+  const r = reconcile(existing.map((e) => ({ key: e.key, status: e.status as ItemStatus })), findings);
+  for (const u of r.upserts) {
+    const f = u.finding;
+    const data = { key: f.key, source: f.source, businessId: f.businessId, title: f.title.slice(0, 300), problem: f.problem.slice(0, 600), fix: f.fix.slice(0, 800), autonomy: f.autonomy, rule: f.rule.slice(0, 400),
+      impact: f.impact, impactWhy: f.impactWhy.slice(0, 300), effort: f.effort, link: f.link ?? null, data: (f.data ?? {}) as object, lastSeen: now };
+    if (u.isNew) await db.improveItem.create({ data: { ...data, status: "open", firstSeen: now } });
+    else await db.improveItem.update({ where: { key: f.key }, data: { ...data, ...(u.reopened ? { status: "open", statusNote: "kwam terug bij de controle", doneAt: null, closedBy: null, autoStartedAt: null } : {}) } });
+  }
+  if (r.closed.length) await db.improveItem.updateMany({ where: { key: { in: r.closed } }, data: { status: "done", closedBy: "auto", doneAt: now, statusNote: "opgelost: niet meer gevonden bij de controle" } });
+
+  // Jarne's answers on the items he got: approved -> doing (a work block or he himself does it), rejected -> dropped.
+  // Only while the question is still out: a reopened item keeps his earlier answer as history, it is not re-applied.
+  for (const it of await db.improveItem.findMany({ where: { approvalId: { not: null }, status: "open", statusNote: ASKED } })) {
+    const a = await db.approval.findUnique({ where: { id: it.approvalId! }, select: { status: true } });
+    if (a?.status === "rejected") await db.improveItem.update({ where: { id: it.id }, data: { status: "dropped", closedBy: "jarne", statusNote: "Jarne wees af" } });
+    else if (a && ["approved", "executed"].includes(a.status)) await db.improveItem.update({ where: { id: it.id }, data: { status: "doing", statusNote: "Jarne keurde goed; volgend werkblok voert uit" } });
+  }
+
+  // Auto-start (Jarne, 17 Dec): what can start now, starts now.
+  const defs = await agentDefs();
+  const agentRows = new Map((await db.agent.findMany({ select: { id: true, enabled: true } })).map((a) => [a.id, a.enabled]));
+  const waiting = new Set((await db.task.findMany({ where: { status: { in: ["pending", "running"] } }, select: { agentId: true, type: true } })).map((t) => `${t.agentId}:${t.type}`));
+  const out: ScanResult = { found: findings.length, created: r.upserts.filter((u) => u.isNew).length, reopened: r.upserts.filter((u) => u.reopened).length, closed: r.closed.length, started: [], askedJarne: 0, workblock: 0, errors };
+  const open = rankItems((await db.improveItem.findMany({ where: { status: "open" } })).map(toItem));
+  for (const it of open) {
+    const plan = planAutoStart(it, {
+      askedJarne: Boolean(it.approvalId), autoStarted: Boolean(it.autoStartedAt),
+      blocked: (agentId, type) => {
+        const def = defs.get(agentId);
+        if (!def || !def.handlers[type]) return "onbekende taak";
+        return blockedReason(def, agentId, type) ?? (agentRows.get(agentId) === false ? "agent staat uit (gepauzeerd)" : null);
+      },
+      maxAttempts: (agentId, type) => defs.get(agentId)?.maxAttempts?.[type],
+      running: (agentId, type) => waiting.has(`${agentId}:${type}`),
+    });
+    if (plan.kind === "rerun") {
+      await enqueueOnce(plan.agentId, plan.type, {}, { maxAttempts: defs.get(plan.agentId)?.maxAttempts?.[plan.type] });
+      waiting.add(`${plan.agentId}:${plan.type}`);
+      await db.improveItem.update({ where: { id: it.id }, data: { status: "doing", autoStartedAt: now, statusNote: `vanzelf opnieuw gestart: ${plan.agentId}:${plan.type} (fout ging vanzelf over); sluit na twee goede runs` } });
+      out.started.push(`${plan.agentId}:${plan.type}`);
+      await o.log?.info(`Verbeterlijst: ${plan.agentId}:${plan.type} vanzelf opnieuw gestart voor "${it.title}"`, { itemId: it.id }, o.taskId);
+    } else if (plan.kind === "jarne") {
+      const precedent = (await whatJarneSaid(`${it.title} ${it.problem} ${it.fix}`, { now, k: 3 })).filter((p) => p.score >= 4);
+      const details = [`Wat: ${it.problem}`, `Voorstel: ${it.fix}`, `Waarom bij jou: ${it.rule}`, `Omzet: ${it.impact} (${it.impactWhy})`,
+        ...(precedent.length ? precedent.map((p) => precedentLine(p)) : ["Niets gevonden dat je hier al over zei."])].join("\n");
+      const a = await requestApproval({ agentId: IMPROVER, kind: IMPROVE_APPROVAL_KIND, title: `Verbeterlijst: ${cut(it.title, 90)}`, details, payload: { itemId: it.id, key: it.key, precedent } });
+      await db.improveItem.update({ where: { id: it.id }, data: { approvalId: a.id, precedent: precedent as unknown as object, statusNote: ASKED } });
+      out.askedJarne++;
+    } else if (plan.kind === "workblock") {
+      out.workblock++;
+      if (it.statusNote !== `werkblok: ${plan.why}`) await db.improveItem.update({ where: { id: it.id }, data: { statusNote: `werkblok: ${plan.why}` } });
+    }
+  }
+
+  const all = (await db.improveItem.findMany()).map(toItem);
+  await recordMetrics(IMPROVER, improverMetrics(all, now), { now, source: "verbeterlijst" });
+  const line = await eveningLine(now);
+  if (o.digest) await toDigest("systeem", line, { kind: "self_improve", key: `self-improve-${dayKey(now)}`, now });
+  await o.log?.info(`Verbeterlijst: ${out.found} bevindingen, ${out.created} nieuw, ${out.closed} vanzelf opgelost, ${out.started.length} vanzelf gestart, ${out.askedJarne} aan Jarne, ${out.workblock} voor de werkblokken${errors.length ? `; problemen: ${errors.join("; ")}` : ""}`, out, o.taskId);
+  return out;
+}
+
+/** "Brain verbeterde zichzelf: N opgelost, M nieuw" over the last 24 hours. */
+export async function eveningLine(now = new Date()): Promise<string> {
+  const since = new Date(now.getTime() - DAY);
+  const [solved, created, started, open] = await Promise.all([
+    db.improveItem.count({ where: { status: "done", doneAt: { gte: since } } }), db.improveItem.count({ where: { firstSeen: { gte: since } } }),
+    db.improveItem.count({ where: { autoStartedAt: { gte: since } } }), db.improveItem.findMany({ where: { status: { in: ["open", "doing"] } } }),
+  ]);
+  const ranked = rankItems(open.map(toItem));
+  return digestLine({ solved, created, started, open: open.length, openZelf: open.filter((i) => i.autonomy === "zelf").length, top: ranked[0]?.title ?? null });
+}
+
+/** Claude's work blocks (or Jarne) move an item; done/dropped need a note. */
+export async function setItemStatus(id: string, status: string, note: string, by = "claude", now = new Date()) {
+  if (!ITEM_STATUSES.includes(status as ItemStatus)) throw new Error(`status moet een van ${ITEM_STATUSES.join(", ")} zijn`);
+  const text = String(note ?? "").trim().slice(0, 400);
+  if ((status === "done" || status === "dropped") && !text) throw new Error("Een notitie is verplicht (wat er gedaan is, of waarom niet)");
+  const it = await db.improveItem.findUnique({ where: { id } });
+  if (!it) throw new Error("Werkpunt niet gevonden");
+  return db.improveItem.update({ where: { id }, data: { status, statusNote: text || it.statusNote, closedBy: status === "done" || status === "dropped" ? by.slice(0, 20) : null, doneAt: status === "done" ? now : null } });
+}
+
+/** The page and the work blocks: open items ranked, recently closed, counts, scoreboard, precedent per item. */
+export async function selfImproveView(now = new Date()) {
+  const week = new Date(now.getTime() - 7 * DAY);
+  const rows = (await db.improveItem.findMany()).map(toItem);
+  const open = rankItems(rows.filter((i) => i.status === "open" || i.status === "doing"));
+  const closed = rows.filter((i) => (i.status === "done" || i.status === "dropped") && i.updatedAt >= week).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, 30);
+  // Precedent for Jarne's items is stored when he is asked; for the rest it is looked up here (the work block decides).
+  const withPrecedent = await Promise.all(open.map(async (i, n) => ({
+    ...i, rank: n + 1,
+    precedent: i.precedent?.length ? i.precedent : n < 25 ? await whatJarneSaid(`${i.title} ${i.fix}`, { now, k: 2 }).catch(() => []) : [],
+  })));
+  return {
+    howTo: "Werkblokken: lees deze lijst eerst. 'zelf'-punten oplossen zonder Jarne te vragen (binnen CLAUDE.md), daarna POST /api/self-improve/:id/status { status: 'done', note }. 'jarne'-punten kreeg hij al één keer; zegt zijn eerdere mening (precedent) genoeg, voer die uit en citeer ze.",
+    counts: {
+      open: open.length, openZelf: open.filter((i) => i.autonomy === "zelf").length, openJarne: open.filter((i) => i.autonomy === "jarne").length, doing: open.filter((i) => i.status === "doing").length,
+      doneThisWeek: rows.filter((i) => i.status === "done" && i.doneAt && i.doneAt >= week).length, newThisWeek: rows.filter((i) => i.firstSeen >= week).length,
+    },
+    open: withPrecedent,
+    closed,
+    scoreboard: await scoreboardOf(IMPROVER_LOOP, now),
+    lastScan: (await db.task.findFirst({ where: { agentId: IMPROVER, type: { in: ["improve_scan", "improve_evening"] }, status: "done" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }))?.finishedAt ?? null,
+  };
+}
+
+// ---------- Jarne's tap ----------
+
+let executorOn = false;
+export function registerImproveExecutor() {
+  if (executorOn) return;
+  executorOn = true;
+  registerApprovalExecutor(IMPROVE_APPROVAL_KIND, async (payload) => {
+    const id = String(payload.itemId ?? "");
+    const n = await db.improveItem.updateMany({ where: { id, status: "open", statusNote: ASKED }, data: { status: "doing", statusNote: "Jarne keurde goed; volgend werkblok voert uit" } });
+    return n.count ? "Op de Verbeterlijst gezet; een werkblok voert het uit." : "Stond al niet meer open.";
+  });
+}
+registerImproveExecutor();
+
+// ---------- the agent ----------
+
+export const selfImproveAgent: AgentDefinition = {
+  id: IMPROVER,
+  name: "Verbeteraar",
+  phase: 5,
+  businessId: null,
+  description:
+    "Maakt van elke fout of zwakke plek die de Brain vindt (SEO-problemen, mislukte taken, goedgekeurde maar niet uitgevoerde voorstellen, kapotte cijfers, dalende KPI's, mails zonder antwoord) " +
+    "een werkpunt op de Verbeterlijst, gerangschikt op verwachte omzet. Wat met bestaande taken kan, start hij meteen zelf; codewerk gaat naar de werkblokken; alleen wat de regels voor Jarne bewaren gaat één keer naar hem, " +
+    "met wat hij er eerder over zei. Geeft niets uit, post niets.",
+  dependsOn: ["database"],
+  handlers: {
+    improve_scan: (_p, ctx) => runSelfImprove({ log: ctx.log, taskId: ctx.taskId }),
+    improve_evening: (_p, ctx) => runSelfImprove({ log: ctx.log, taskId: ctx.taskId, digest: true }),
+  },
+  taskInfo: {
+    improve_scan: "Elke ochtend om 05:43: alle bevindingen verzamelen, opgeloste punten sluiten, wat kan meteen vanzelf starten, punten voor Jarne één keer vragen (met wat hij eerder zei)",
+    improve_evening: "Elke avond om 20:43: hetzelfde opnieuw, plus één regel in het avondoverzicht (opgelost, nieuw, vanzelf gestart)",
+  },
+  chatTasks: ["improve_scan"],
+  maxAttempts: { improve_scan: 2, improve_evening: 2 },
+  learningOnly: true,
+};
+

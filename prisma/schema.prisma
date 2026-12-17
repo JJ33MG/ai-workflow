@@ -1223,3 +1223,40 @@ model CouncilMessage {
 
   @@index([threadId, createdAt])
 }
+
+/// The Verbeterlijst (Jarne, 17 Dec: "improve yourself, don't ask"): one work item per finding the Brain makes about itself
+/// (lib/selfImprove.ts). Closes by itself when the finding is gone; "zelf" items are fixed without Jarne.
+model ImproveItem {
+  id            String    @id @default(cuid())
+  /// Stable dedupe key, e.g. seo:mkt-roadgem:h1-missing
+  key           String    @unique
+  source        String
+  businessId    String?
+  title         String
+  problem       String
+  fix           String
+  /// zelf | jarne
+  autonomy      String
+  rule          String
+  /// high | medium | low
+  impact        String
+  impactWhy     String
+  effort        Int       @default(2)
+  link          String?
+  data          Json      @default("{}")
+  /// open | doing | done | dropped
+  status        String    @default("open")
+  statusNote    String?
+  /// auto | claude | jarne | dashboard
+  closedBy      String?
+  /// [{ source, date, quote, score }] from "Wat zei Jarne al?"
+  precedent     Json      @default("[]")
+  approvalId    String?
+  autoStartedAt DateTime?
+  firstSeen     DateTime  @default(now())
+  lastSeen      DateTime  @default(now())
+  doneAt        DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+}
