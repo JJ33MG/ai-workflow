@@ -63,7 +63,7 @@ describe("mxIssue (DNS, faked)", () => {
 describe("verifyAddress", () => {
   const mx = mxOf({ "smithinjury.com": google, "dead.com": "ENODATA" });
   it("passes only when every check passes", async () => {
-    expect(await verifyAddress(lead("intake@smithinjury.com"), { mx })).toEqual({ ok: true });
+    expect(await verifyAddress(lead("intake@smithinjury.com"), { mx })).toEqual({ ok: true, mailHost: "google" });
     expect(await verifyAddress(lead("intake@dead.com"), { mx })).toMatchObject({ ok: false, permanent: true });
   });
   it("a domain that hard-bounced before is refused for every address on it", async () => {

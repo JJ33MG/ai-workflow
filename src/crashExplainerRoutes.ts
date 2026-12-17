@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
-import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -205,7 +205,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
   app.post("/api/crash-explainer/mailboxes/:address/resume", requireAdmin, resume);
   // The free address check on every approved e-mail now (no SMTP probing, no paid API); failures leave the queue.
   app.post("/api/crash-explainer/verify", requireAdmin, async (_req, res) => {
-    const r = await recheckQueue();
+    const r = await recheckQueue({ pages: leadPages() });
     await agentLogger(AGENT_ID).info(`Crash Explainer: wachtrij nagekeken: ${r.ok}/${r.checked} ok, ${r.invalid.length} afgekeurd, ${r.unknown} DNS onbekend`, r);
     res.json({ ...r, message: `${r.ok} van ${r.checked} adressen in orde, ${r.invalid.length} afgekeurd (uit de wachtrij), ${r.unknown} nu niet te controleren.` });
   });

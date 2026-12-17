@@ -13,8 +13,8 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
-import { REVIEW_KIND, canSend, crashSiteUrl, loadSettings, suppress } from "./crashExplainer.js";
-import { type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
+import { REVIEW_KIND, canSend, crashSiteUrl, leadPages, loadSettings, suppress } from "./crashExplainer.js";
+import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
 
 export const SENDING_KEY = "crashExplainer.sending";
 export const UNSUB_PLACEHOLDER = "{{UNSUBSCRIBE_URL}}";
@@ -235,14 +235,14 @@ export async function setMailboxPaused(address: string, paused: boolean, reason:
  * bounces that caused the pause do not pause it again at the next tick. The thresholds stay as they are: two new hard
  * bounces before 20 e-mails, or more than 3% after, pause it again. Recorded as a "resume" event with the old reason.
  */
-export async function resumeMailbox(address: string, o: { note?: string; by?: string; mx?: MxLookup; now?: Date } = {}): Promise<
+export async function resumeMailbox(address: string, o: { note?: string; by?: string; mx?: MxLookup; now?: Date; pages?: LeadPages } = {}): Promise<
   { ok: true; message: string; recheck: Awaited<ReturnType<typeof recheckQueue>>; previousReason: string | null } | { ok: false; error: string; status: number }
 > {
   const now = o.now ?? new Date();
   const m = await db.crashMailbox.findUnique({ where: { address } });
   if (!m) return { ok: false, error: "Mailbox niet gevonden", status: 404 };
   if (!m.paused) return { ok: false, error: "Deze mailbox staat niet op pauze", status: 409 };
-  const recheck = await recheckQueue({ mx: o.mx, now });
+  const recheck = await recheckQueue({ mx: o.mx, now, pages: o.pages ?? leadPages() });
   await db.crashMailbox.update({ where: { address }, data: { paused: false, pausedReason: null, pausedAt: null, healthFrom: now } });
   const note = (o.note ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   const detail = `hervat door ${o.by ?? "Jarne"} na: ${m.pausedReason ?? "pauze"}${note ? `; ${note}` : ""}; wachtrij nagekeken: ${recheck.ok}/${recheck.checked} ok, ${recheck.invalid.length} afgekeurd, ${recheck.unknown} DNS onbekend`;
@@ -384,7 +384,7 @@ export async function inboxStale(now: Date): Promise<string | null> {
  * warm-up cap for today is not reached, to an approved lead whose country allows it and whose local time is a weekday
  * inside working hours. Safe to re-run: an e-mail is claimed (approved -> sending) before it leaves.
  */
-export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m: MailboxRow) => Promise<Transport>; notify: (text: string) => Promise<void>; rand?: () => number; base?: string; mx?: MxLookup }): Promise<TickResult> {
+export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m: MailboxRow) => Promise<Transport>; notify: (text: string) => Promise<void>; rand?: () => number; base?: string; mx?: MxLookup; pages?: LeadPages }): Promise<TickResult> {
   const now = o.now ?? new Date();
   const dryRun = o.dryRun ?? config.dryRun;
   const skipped: Record<string, number> = {};
@@ -414,12 +414,13 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     if (m.nextSendAt && m.nextSendAt > now) { skip("wacht op tussenpoos"); continue; }
     if (countFor(m.address) >= (plan[m.address] ?? 0)) { skip("dagplafond bereikt"); continue; }
     // 17 Dec: every address passes the free check (lib/crashVerify.ts: syntax, own site, DNS MX, no earlier bounce on
-    // its domain) right before it leaves; one that fails for good is taken out of the queue ("invalid").
+    // its domain) right before it leaves; one that fails for good is taken out of the queue ("invalid"). A lead stored
+    // before the address score (lib/crashAddress.ts) is judged on its own site first.
     let pick: (typeof candidates)[number] | null = null;
     for (const e of candidates) {
       if (used.has(e.id) || suppressed.has(e.lead.email) || !leadGate(e.lead).ok) continue;
       if (!inWorkingHours(now, e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state), c)) continue;
-      const v = await checkLead(e.lead, { mx: o.mx, bounced, now });
+      const v = await checkLead(e.lead, { mx: o.mx, bounced, now, pages: o.pages ?? leadPages() });
       if (!v.ok) { used.add(e.id); skip(v.permanent ? "adres afgekeurd (controle)" : "adres nu niet te controleren (DNS)"); continue; }
       pick = e;
       break;
@@ -513,7 +514,7 @@ export async function sendingView(now = new Date()) {
   const queue = approved.map((e) => {
     const tz = e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state);
     const g = leadGate(e.lead);
-    return { id: e.id, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: g.ok ? null : g.reason, check: e.lead.verifyNote ?? null };
+    return { id: e.id, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: g.ok ? null : g.reason, check: e.lead.verifyNote ?? null, address: e.lead.addressSource ?? null };
   });
   const sentTodayTotal = chart.find((x) => x.today)?.sent ?? 0;
   const plannedToday = chart.find((x) => x.today)?.planned ?? 0;

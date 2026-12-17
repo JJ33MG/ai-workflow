@@ -44,7 +44,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     }
   }
   async function approvedLead(email: string, extra: Record<string, unknown> = {}) {
-    const lead = await db.crashLead.create({ data: { firmName: email.split("@")[1], email, website: `https://${email.split("@")[1]}`, sourceUrl: `https://${email.split("@")[1]}/contact`, source: "test", status: "approved", state: "TX", ...extra } });
+    const lead = await db.crashLead.create({ data: { firmName: email.split("@")[1], email, website: `https://${email.split("@")[1]}`, sourceUrl: `https://${email.split("@")[1]}/contact`, source: "test", status: "approved", state: "TX", addressScore: 3, ...extra } });
     return db.crashEmail.create({ data: { leadId: lead.id, subject: "Crash animations for your demand packages", body: `Hello\n--\nUnsubscribe with one click: ${cs.UNSUB_PLACEHOLDER}`, status: "approved" } });
   }
 
@@ -340,6 +340,40 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: guessed.id } })).status).toBe("invalid");
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: slow.id } })).status).toBe("approved");   // tried again later
     expect(r.skipped["adres nu niet te controleren (DNS)"]).toBe(1);
+  });
+
+  // 17 Dec: 4 of 15 bounced, all info@ addresses that only sat somewhere in the page source. A lead stored before the
+  // address score is judged on its own site before it leaves.
+  it("pre-send check: an older lead is scored on its own site first; footer-only or gone = invalid, site down = waits", async () => {
+    await ready({ boxes: 1 });
+    const footer = await approvedLead("info@footer-law.test", { addressScore: null });
+    const gone = await approvedLead("info@gone-law.test", { addressScore: null });
+    const down = await approvedLead("info@down-law.test", { addressScore: null });
+    const good = await approvedLead("info@good-law.test", { addressScore: null });
+    const sites: Record<string, { url: string; text: string }[]> = {
+      "footer-law.test": [{ url: "https://footer-law.test/", text: `<main>Car accidents</main><footer>info@footer-law.test</footer><a href="/contact">x</a>` }, { url: "https://footer-law.test/contact", text: `<a href="mailto:intake@footer-law.test">Email</a>` }],
+      "gone-law.test": [{ url: "https://gone-law.test/", text: `<main>Call us</main>` }],
+      "down-law.test": [],
+      "good-law.test": [{ url: "https://good-law.test/contact", text: `<main><a href="mailto:info@good-law.test">Email us</a></main>` }],
+    };
+    const asked: string[] = [];
+    const pages = async (l: { website: string }) => { const d = new URL(l.website).hostname; asked.push(d); return sites[d] ?? []; };
+    const r = await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify, pages });
+    expect(sent.map((m) => m.to)).toEqual(["info@good-law.test"]);
+    expect(r.skipped["adres afgekeurd (controle)"]).toBe(2);
+    expect(r.skipped["adres nu niet te controleren (DNS)"]).toBe(1);
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: footer.id } })).status).toBe("invalid");
+    expect(await db.crashLead.findFirstOrThrow({ where: { email: "info@footer-law.test" } })).toMatchObject({ status: "invalid_address", verifyNote: expect.stringMatching(/voettekst.*beter: intake@footer-law\.test/) });
+    expect(await db.crashLead.findFirstOrThrow({ where: { email: "info@gone-law.test" } })).toMatchObject({ status: "invalid_address", verifyNote: expect.stringMatching(/niet meer op de site/) });
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: gone.id } })).status).toBe("invalid");
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: down.id } })).status).toBe("approved");
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: good.id } })).status).toBe("sent");
+    expect(await db.crashLead.findFirstOrThrow({ where: { email: "info@good-law.test" } })).toMatchObject({ addressScore: 4, addressSource: "mailto-link op /contact", mailHost: "mx.test" });
+    // A scored lead is not fetched again.
+    asked.length = 0;
+    await approvedLead("intake@scored-law.test");
+    await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 3600_000), dryRun: false, transport, notify, pages });
+    expect(asked).not.toContain("scored-law.test");
   });
 
   it("after a hard bounce on a domain, no other address on that domain is tried", async () => {

@@ -159,7 +159,7 @@ function sendingPanel(v) {
       h("thead", {}, h("tr", {}, ...["Kantoor", "Adres", "Land", "Lokale tijd", "Nu in werkuren", "Adrescontrole", "Geblokkeerd"].map((x) => h("th", {}, x)))),
       h("tbody", {}, ...sd.queue.map((q) => h("tr", {},
         h("td", {}, q.firm), h("td", {}, q.to), h("td", {}, q.country), h("td", {}, `${q.local} (${q.timeZone})`),
-        h("td", {}, q.workingNow ? "✅" : "—"), h("td", {}, q.check === "ok" ? "✅" : q.check ?? "nog niet"), h("td", {}, q.blocked ?? "")))))) : empty("Geen goedgekeurde mails in de wachtrij.", true),
+        h("td", {}, q.workingNow ? "✅" : "—"), h("td", {}, q.check === "ok" ? (q.address ? `✅ ${q.address}` : "✅ (plek op site nog na te kijken)") : q.check ?? "nog niet"), h("td", {}, q.blocked ?? "")))))) : empty("Geen goedgekeurde mails in de wachtrij.", true),
     h("details", {}, h("summary", {}, "Mailbox toevoegen of wijzigen"), mailboxForm()),
     h("details", {}, h("summary", {}, "Opwarm- en tempo-instellingen"), sendingConfigForm(c)));
 }

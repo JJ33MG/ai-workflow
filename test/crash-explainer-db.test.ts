@@ -85,6 +85,26 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect(await db.crashLead.findFirstOrThrow()).toMatchObject({ email: "intake@smithinjury.com", verifyNote: "ok" });
   });
 
+  // 17 Dec: 4 of 15 bounced; the address is now chosen by WHERE the firm publishes it (lib/crashAddress.ts).
+  it("takes the best-published address (mailto on the contact page over footer text), refuses footer-only firms, stores why", async () => {
+    const op = JSON.stringify({ elements: [
+      { tags: { name: "Lee Injury", website: "https://leeinjury.test" } },
+      { tags: { name: "Footer Injury", website: "https://footerinjury.test" } },
+    ] });
+    const site: Record<string, string> = {
+      "https://overpass-api.de/api/interpreter": op,
+      "https://leeinjury.test/": `<main>Car accident lawyers.</main><footer>info@leeinjury.test</footer>`,
+      "https://leeinjury.test/contact": `<main><a href="mailto:intake@leeinjury.test">Email our intake team</a></main>`,
+      "https://footerinjury.test/": `<main>Truck accident attorneys.</main><footer>Email: info@footerinjury.test</footer><script>var a="contact@footerinjury.test"</script>`,
+    };
+    const d = { fetchText: async (u: string) => (u in site ? { ok: true, status: 200, text: site[u] } : { ok: false, status: 404, text: "" }), sleep: async () => undefined, mx: async () => [{ exchange: "x.mail.protection.outlook.com", priority: 10 }] };
+    const r = await ce.gatherLeads({ states: ["TX"], deps: d });
+    expect(r.added).toBe(1);
+    expect(r.skipped["adres alleen in voettekst/sjabloon"]).toBe(1);
+    expect(await db.crashLead.findFirstOrThrow()).toMatchObject({ email: "intake@leeinjury.test", sourceUrl: "https://leeinjury.test/contact", addressScore: 4, addressSource: "mailto-link op /contact", mailHost: "microsoft" });
+    expect((await db.crashCheckedSite.findUniqueOrThrow({ where: { host: "footerinjury.test" } })).outcome).toBe("adres alleen in voettekst/sjabloon");
+  });
+
   it("never stores an address that opted out", async () => {
     await ce.suppress("Intake@SmithInjury.com", "test");
     await ce.gatherLeads({ states: ["TX"], deps });

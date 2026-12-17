@@ -10,11 +10,12 @@
 // verification API. A DNS time-out is "temporary": the address is tried again later, not held against it.
 import { promises as dns } from "node:dns";
 import { db } from "../db.js";
+import { bestAddress, mailHostOf } from "./crashAddress.js";
 
 export type MxLookup = (domain: string) => Promise<{ exchange: string; priority: number }[]>;
 export const realMxLookup: MxLookup = (domain) => dns.resolveMx(domain);
 
-export type VerifyResult = { ok: true } | { ok: false; permanent: boolean; reason: string };
+export type VerifyResult = { ok: true; mailHost?: string | null } | { ok: false; permanent: boolean; reason: string };
 export interface AddressLead { email: string; sourceUrl: string; evidenceUrl?: string | null }
 
 /** How long a passed check counts before it is done again (DNS changes; firms move mail). */
@@ -52,6 +53,12 @@ export function addressIssue(l: AddressLead): string | null {
 
 /** DNS MX check. Null = the domain takes mail; else whether the failure is permanent and why. */
 export async function mxIssue(domain: string, lookup: MxLookup = realMxLookup): Promise<{ permanent: boolean; reason: string } | null> {
+  const r = await mxCheck(domain, lookup);
+  return "hosts" in r ? null : r;
+}
+
+/** mxIssue with the mail hosts when the domain takes mail. */
+async function mxCheck(domain: string, lookup: MxLookup): Promise<{ permanent: boolean; reason: string } | { hosts: string[] }> {
   let rows: { exchange: string; priority: number }[];
   try {
     rows = await lookup(domain);
@@ -67,7 +74,7 @@ export async function mxIssue(domain: string, lookup: MxLookup = realMxLookup): 
   const usable = hosts.filter((h) => h && h !== "localhost" && !/^\d{1,3}(\.\d{1,3}){3}$/.test(h) && !h.startsWith("127."));
   if (!usable.length) return { permanent: true, reason: "MX wijst naar localhost of een IP-adres" };
   if (usable.every((h) => PARKED_MX.test(h))) return { permanent: true, reason: "geparkeerd domein (MX van een parkeerdienst)" };
-  return null;
+  return { hosts: usable };
 }
 
 /** All checks, cheapest first: no DNS lookup for an address that already fails a pure rule. */
@@ -76,9 +83,9 @@ export async function verifyAddress(l: AddressLead, o: { mx?: MxLookup; bouncedD
   if (pure) return { ok: false, permanent: true, reason: pure };
   const domain = l.email.trim().toLowerCase().split("@")[1];
   if (o.bouncedDomains?.has(domain)) return { ok: false, permanent: true, reason: "eerder een harde bounce op dit domein" };
-  const mx = await mxIssue(domain, o.mx ?? realMxLookup);
-  if (mx) return { ok: false, ...mx };
-  return { ok: true };
+  const mx = await mxCheck(domain, o.mx ?? realMxLookup);
+  if (!("hosts" in mx)) return { ok: false, ...mx };
+  return { ok: true, mailHost: mailHostOf(mx.hosts) };
 }
 
 export const domainOfEmail = (email: string) => email.trim().toLowerCase().split("@")[1] ?? "";
@@ -90,19 +97,33 @@ export async function bouncedDomains(): Promise<Set<string>> {
   return new Set(rows.map((r) => domainOfEmail(r.recipient ?? "")).filter(Boolean));
 }
 
-type LeadRow = { id: string; email: string; sourceUrl: string; evidenceUrl: string | null; verifiedAt: Date | null; verifyNote: string | null };
+type LeadRow = { id: string; email: string; website: string; sourceUrl: string; evidenceUrl: string | null; verifiedAt: Date | null; verifyNote: string | null; addressScore: number | null };
+/** Fetches a lead's own pages again (lead page first, then home and contact pages, robots.txt respected). */
+export type LeadPages = (lead: { website: string; sourceUrl: string; evidenceUrl: string | null }) => Promise<{ url: string; text: string }[]>;
 
 /**
  * Checks one stored lead and writes the outcome: "ok" (with the time), or for a permanent failure the lead becomes
  * "invalid_address" and its open e-mails (draft, in review, approved) "invalid", so they are never sent. A temporary
  * DNS failure writes nothing: it is tried again on the next pass. A pass younger than VERIFY_TTL_MS is reused.
+ * 17 Dec (4 of 15 bounced): with `pages`, a lead stored before the address score existed (addressScore null) is judged
+ * on its own site again (lib/crashAddress.ts): an address only in footer boilerplate, hidden source or a builder
+ * template, or no longer on the site, fails for good; a site that does not answer only waits.
  */
-export async function checkLead(lead: LeadRow, o: { mx?: MxLookup; bounced?: Set<string>; now?: Date; force?: boolean } = {}): Promise<VerifyResult> {
+export async function checkLead(lead: LeadRow, o: { mx?: MxLookup; bounced?: Set<string>; now?: Date; force?: boolean; pages?: LeadPages } = {}): Promise<VerifyResult> {
   const now = o.now ?? new Date();
-  if (!o.force && lead.verifyNote === "ok" && lead.verifiedAt && now.getTime() - lead.verifiedAt.getTime() < VERIFY_TTL_MS && !o.bounced?.has(domainOfEmail(lead.email))) return { ok: true };
-  const r = await verifyAddress(lead, { mx: o.mx, bouncedDomains: o.bounced });
+  const scored = lead.addressScore != null || !o.pages;
+  if (!o.force && scored && lead.verifyNote === "ok" && lead.verifiedAt && now.getTime() - lead.verifiedAt.getTime() < VERIFY_TTL_MS && !o.bounced?.has(domainOfEmail(lead.email))) return { ok: true };
+  let r: VerifyResult = await verifyAddress(lead, { mx: o.mx, bouncedDomains: o.bounced });
+  let address: { addressScore: number; addressSource: string } | null = null;
+  if (r.ok && !scored && o.pages) {
+    const pages = await o.pages(lead).catch(() => []);
+    if (!pages.length) return { ok: false, permanent: false, reason: "site nu niet bereikbaar (adres niet na te kijken)" };
+    const pick = bestAddress(pages, lead.website, { only: lead.email });
+    if (pick.ok) address = { addressScore: pick.score, addressSource: pick.source };
+    else r = { ok: false, permanent: true, reason: `adres: ${pick.reason}` };
+  }
   if (r.ok) {
-    await db.crashLead.update({ where: { id: lead.id }, data: { verifiedAt: now, verifyNote: "ok" } });
+    await db.crashLead.update({ where: { id: lead.id }, data: { verifiedAt: now, verifyNote: "ok", ...(r.mailHost ? { mailHost: r.mailHost } : {}), ...address } });
   } else if (r.permanent) {
     await db.crashLead.update({ where: { id: lead.id }, data: { verifiedAt: now, verifyNote: r.reason.slice(0, 200), status: "invalid_address" } });
     await db.crashEmail.updateMany({ where: { leadId: lead.id, status: { in: ["draft", "in_review", "approved"] } }, data: { status: "invalid" } });
@@ -111,13 +132,13 @@ export async function checkLead(lead: LeadRow, o: { mx?: MxLookup; bounced?: Set
 }
 
 /** Every approved e-mail's address checked again now (before a resume, or from the dashboard). Domains only in the result. */
-export async function recheckQueue(o: { mx?: MxLookup; now?: Date } = {}): Promise<{ checked: number; ok: number; invalid: { domain: string; reason: string }[]; unknown: number }> {
+export async function recheckQueue(o: { mx?: MxLookup; now?: Date; pages?: LeadPages } = {}): Promise<{ checked: number; ok: number; invalid: { domain: string; reason: string }[]; unknown: number }> {
   const bounced = await bouncedDomains();
   const emails = await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 500 });
   const out = { checked: 0, ok: 0, invalid: [] as { domain: string; reason: string }[], unknown: 0 };
   for (const e of emails) {
     out.checked++;
-    const r = await checkLead(e.lead, { mx: o.mx, bounced, now: o.now, force: true });
+    const r = await checkLead(e.lead, { mx: o.mx, bounced, now: o.now, force: true, pages: o.pages });
     if (r.ok) out.ok++;
     else if (r.permanent) out.invalid.push({ domain: domainOfEmail(e.lead.email), reason: r.reason });
     else out.unknown++;

@@ -17,7 +17,8 @@ import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
 import { COUNTRIES, countryRule, detectLegalForm, hasNoSolicitNotice, isServed, leadGate, leadTimeZone, servedCountries, servedSentence } from "./crashCountries.js";
 import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
-import { type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
+import { type LeadPages, type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
+import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
@@ -168,8 +169,6 @@ export function canSend(s: CrashSettings, dryRun: boolean, pool?: { activeMailbo
 
 // ------------------------------------------------------------------ finding firms
 const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
-/** Role addresses a firm publishes for new business; never a person's name. Earlier = preferred. */
-const ROLES = ["intake", "newclients", "newclient", "cases", "info", "contact", "office", "hello", "inquiries", "inquiry", "help", "frontdesk", "reception", "admin", "mail", "law", "lawfirm", "attorneys"];
 
 const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 
@@ -271,20 +270,16 @@ async function checkSite(site: string, o: { name?: string; city?: string | null;
   const done = (outcome: string) => db.crashCheckedSite.upsert({ where: { host }, create: { host, outcome }, update: { outcome, checkedAt: new Date() } }).catch(() => undefined);
   const out = async (why: string) => { ctx.skip(why); await done(why); return false; };
   const origin = `https://${new URL(site).hostname}`;
-  const robots = await ctx.deps.fetchText(`${origin}/robots.txt`).catch(() => ({ ok: false, status: 0, text: "" }));
-  const allowed = (p: string) => robotsAllows(robots.ok ? robots.text : "", p);
-  const pages: { url: string; text: string }[] = [];
-  for (const p of ["/", "/contact", "/contact-us"]) {
-    if (!allowed(p)) { ctx.skip("robots.txt"); continue; }
-    const page = await ctx.deps.fetchText(`${origin}${p}`).catch(() => ({ ok: false, status: 0, text: "" }));
-    if (page.ok) pages.push({ url: `${origin}${p}`, text: page.text });
-    await ctx.deps.sleep(1500);
-    if (pages.some((x) => roleEmail(x.text, origin))) break;
-  }
+  const allowed = await robotsFor(origin, ctx.deps);
+  if (["/", "/contact", "/contact-us"].some((p) => !allowed(p))) ctx.skip("robots.txt");
+  // 17 Dec (4 of 15 bounced): home AND contact pages, and the address scored by where the firm publishes it
+  // (lib/crashAddress.ts): a mailto link beats footer boilerplate; hidden source or a builder template never counts.
+  const pages = await fetchFirmPages(origin, ctx.deps, allowed);
   if (!pages.length) return out("site niet bereikbaar");
   if (!pages.some((x) => looksLikePiFirm(x.text)) && !looksLikePiFirm(o.name ?? "")) return out("geen letselschade");
-  const hit = pages.map((x) => ({ url: x.url, text: x.text, email: roleEmail(x.text, origin) })).find((x) => x.email);
-  if (!hit?.email) return out("geen algemeen adres");
+  const pick = bestAddress(pages, origin);
+  if (!pick.ok) return out(pick.reason === "geen algemeen adres" ? pick.reason : "adres alleen in voettekst/sjabloon");
+  const hit = { url: pick.page, text: pages.find((x) => x.url === pick.page)?.text ?? "", email: pick.email };
   if (hasNoSolicitNotice(hit.text)) return out("pagina weigert ongevraagde mail");
   if (ctx.suppressed.has(hit.email)) return out("afgemeld");
   if (await db.crashLead.findUnique({ where: { email: hit.email } })) return out("bekend");
@@ -295,18 +290,39 @@ async function checkSite(site: string, o: { name?: string; city?: string | null;
   const gate = leadGate(lead);
   if (!gate.ok) return out(`land: ${gate.reason}`);
   // 17 Dec: the free address check (syntax, own site, DNS MX, no earlier bounce on the domain) before it is stored.
-  let verified: { verifiedAt: Date; verifyNote: string } | null = null;
+  let verified: { verifiedAt: Date; verifyNote: string; mailHost: string | null } | null = null;
   if (ctx.deps.mx) {
     const v = await verifyAddress({ email: hit.email, sourceUrl: hit.url }, { mx: ctx.deps.mx, bouncedDomains: ctx.bounced });
     if (!v.ok && v.permanent) return out(`adres: ${v.reason}`);
-    if (v.ok) verified = { verifiedAt: new Date(), verifyNote: "ok" };
+    if (v.ok) verified = { verifiedAt: new Date(), verifyNote: "ok", mailHost: v.mailHost ?? null };
   }
   await db.crashLead.create({ data: {
     firmName: (o.name ?? host).slice(0, 200), website: origin, city: o.city ?? null, state: o.region ?? null,
     sourceUrl: hit.url, source: o.source, ...lead, ...verified, timeZone: leadTimeZone(o.country, o.region),
+    addressScore: pick.score, addressSource: pick.source.slice(0, 200),
   } });
   await done("lead");
   return true;
+}
+
+/** robots.txt of a firm's site: which paths we may fetch (no robots.txt = everything). */
+async function robotsFor(origin: string, deps: LeadDeps): Promise<(path: string) => boolean> {
+  const robots = await deps.fetchText(`${origin}/robots.txt`).catch(() => ({ ok: false, status: 0, text: "" }));
+  return (p: string) => robotsAllows(robots.ok ? robots.text : "", p);
+}
+
+/**
+ * A stored lead's own pages again (the page we found the address on, then home and contact pages; robots.txt
+ * respected), for the address score of leads stored before it existed (crashVerify.checkLead).
+ */
+export function leadPages(deps: LeadDeps = realLeadDeps): LeadPages {
+  return async (lead) => {
+    const host = hostOf(lead.website) || hostOf(lead.sourceUrl);
+    if (!host) return [];
+    const origin = `https://${new URL(lead.website || lead.sourceUrl).hostname}`;
+    const allowed = await robotsFor(origin, deps);
+    return fetchFirmPages(origin, deps, allowed, { first: [lead.evidenceUrl ?? lead.sourceUrl].filter(Boolean) });
+  };
 }
 
 /** A site checked before is looked at again only after this long (an unreachable one sooner). */

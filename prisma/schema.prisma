@@ -740,6 +740,11 @@ model CrashLead {
   /// Pre-send address check (lib/crashVerify.ts, 17 Dec): when it last ran and its outcome ("ok" or the reason).
   verifiedAt        DateTime?
   verifyNote        String?
+  /// Where the firm publishes the address (lib/crashAddress.ts, 17 Dec, after 4 of 15 bounced): score (mailto link on
+  /// a contact page 4 ... footer text only 1, hidden 0; 2 needed) and in words, plus who runs the domain's mail.
+  addressScore      Int?
+  addressSource     String?
+  mailHost          String?
 
   emails CrashEmail[]
 
