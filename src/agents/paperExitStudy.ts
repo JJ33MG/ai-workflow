@@ -16,6 +16,16 @@ const DAY = 86_400_000;
 export const STUDY_DAYS = 45;
 const MAX_CHAIN_COINS = 40;
 const MAX_HL_COINS = 20;
+/** 17 Dec: the study timed out after 15 min (4282 closed trades, 60 coins asked every morning, GeckoTerminal's 429
+ * waits of 20-60 s). Asking for candles now stops starting new coins after this budget; the study runs on what it has
+ * (the paths kept from earlier mornings included) and the rest is asked the next morning. */
+export const FETCH_BUDGET_MS = 8 * 60_000;
+/** GeckoTerminal allows about 30 calls a minute and a coin is two calls: one coin per 4.5 s stays near 22. */
+export const GECKO_PAUSE_MS = 4_500;
+export const HL_PAUSE_MS = 500;
+/** A coin that gave no candles (no pool, unknown) is not asked again for this long. */
+const NO_DATA_DAYS = 7;
+const NO_DATA_KEY = "learner.paperExits.noData";
 export const GROUPS = ["fomo", "wallet", "hyperliquid", "onchain"] as const;
 export type Group = (typeof GROUPS)[number];
 export const GROUP_LABEL: Record<Group, string> = { fomo: "FOMO-traders", wallet: "goede wallets", hyperliquid: "Hyperliquid", onchain: "alle on-chain trades samen" };
@@ -43,10 +53,20 @@ const PLACEHOLDER = new Set(["solana", "evm", "hyperliquid", "groot", "ander", "
 const chainOf = (e: { market: string | null; info: unknown }) =>
   e.market === "hyperliquid" ? "hyperliquid" : e.market === "solana" ? "solana" : ((e.info ?? {}) as { chain?: string }).chain ?? null;
 
-type CandleFn = (chain: string, symbol: string, start: Date, end: Date) => Promise<Candle[]>;
+type CandleFn = (chain: string, symbol: string, start: Date, end: Date, deadline?: number) => Promise<Candle[]>;
+interface StudyDeps {
+  now?: Date; candles?: CandleFn; fetchImpl?: typeof fetch; taskId?: string;
+  /** Pause after each GeckoTerminal coin / each Hyperliquid coin (none when left out, as in tests). */
+  pauseMs?: number; hlPauseMs?: number;
+  /** Time for asking candles (default FETCH_BUDGET_MS), measured on `clock` (default Date.now). */
+  budgetMs?: number; clock?: () => number; sleep?: (ms: number) => Promise<void>;
+}
 
-export async function runPaperExitStudy(deps: { now?: Date; candles?: CandleFn; fetchImpl?: typeof fetch; pauseMs?: number; taskId?: string } = {}) {
+export async function runPaperExitStudy(deps: StudyDeps = {}) {
   const now = deps.now ?? new Date();
+  const clock = deps.clock ?? Date.now;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const stopAt = clock() + (deps.budgetMs ?? FETCH_BUDGET_MS);
   await busy("manieren van verkopen testen op de gesloten trades van het dagboek (na kosten)", now);
   const rows = await db.journalEntry.findMany({
     where: { domain: "trade", closedAt: { gte: new Date(now.getTime() - STUDY_DAYS * DAY) }, ret: { not: null } },
@@ -59,25 +79,41 @@ export async function runPaperExitStudy(deps: { now?: Date; candles?: CandleFn; 
   const cached = (e: (typeof usable)[number]) => pathComplete(known[e.id], now.getTime());
   const count = new Map<string, number>();
   for (const e of usable.filter((x) => !cached(x))) count.set(`${chainOf(e)}|${e.symbol}`, (count.get(`${chainOf(e)}|${e.symbol}`) ?? 0) + 1);
-  const ranked = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
-  const coins = [...ranked.filter((k) => !k.startsWith("hyperliquid|")).slice(0, MAX_CHAIN_COINS), ...ranked.filter((k) => k.startsWith("hyperliquid|")).slice(0, MAX_HL_COINS)];
-  const fetchCandles: CandleFn = deps.candles ?? ((chain, sym, s, e) => (chain === "hyperliquid" ? fetchHlCandles(sym, s, e, "1h", deps.fetchImpl) : tokenCandles(chain, sym, s, e, deps.fetchImpl)));
+  const noData = Object.fromEntries(Object.entries((await getSetting<Record<string, number>>(NO_DATA_KEY).catch(() => null)) ?? {})
+    .filter(([, t]) => t > now.getTime() - NO_DATA_DAYS * DAY));
+  const ranked = [...count.entries()].filter(([k]) => !(k in noData)).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  // Hyperliquid first: one quick call a coin, and a GeckoTerminal 429 no longer costs these.
+  const coins = [...ranked.filter((k) => k.startsWith("hyperliquid|")).slice(0, MAX_HL_COINS), ...ranked.filter((k) => !k.startsWith("hyperliquid|")).slice(0, MAX_CHAIN_COINS)];
+  const fetchCandles: CandleFn = deps.candles ?? ((chain, sym, s, e, deadline) => (chain === "hyperliquid" ? fetchHlCandles(sym, s, e, "1h", deps.fetchImpl) : tokenCandles(chain, sym, s, e, deps.fetchImpl, undefined, deadline)));
   const candles = new Map<string, Candle[]>();
   const errors: string[] = [];
+  let asked = 0;
+  let geckoBlocked = false;
   for (const k of coins) {
+    if (clock() >= stopAt) {
+      errors.push(`tijd op: ${asked} van ${coins.length} coins gevraagd, de rest volgende ochtend`);
+      break;
+    }
+    const hl = k.startsWith("hyperliquid|");
+    if (!hl && geckoBlocked) continue;
     const [chain, sym] = [k.slice(0, k.indexOf("|")), k.slice(k.indexOf("|") + 1)];
     const mine = usable.filter((e) => chainOf(e) === chain && e.symbol === sym);
     const start = new Date(Math.min(...mine.map((e) => e.at.getTime())) - 3600_000);
     const end = new Date(Math.min(now.getTime(), Math.max(...mine.map((e) => e.at.getTime())) + 7 * DAY));
+    asked++;
     try {
-      const c = await fetchCandles(chain, sym, start, end);
+      const c = await fetchCandles(chain, sym, start, end, Date.now() + (stopAt - clock()));
       if (c.length) candles.set(k, c);
+      else noData[k] = now.getTime();
     } catch (err) {
       errors.push(`${sym.slice(0, 10)}: ${(err as Error).message.slice(0, 80)}`);
-      if (/429/.test((err as Error).message)) break;
+      // GeckoTerminal says stop: no more on-chain coins this morning (Hyperliquid was asked first).
+      if (/429/.test((err as Error).message) && !hl) geckoBlocked = true;
     }
-    if (deps.pauseMs) await new Promise((r) => setTimeout(r, deps.pauseMs));
+    const pause = hl ? deps.hlPauseMs : deps.pauseMs;
+    if (pause) await sleep(pause);
   }
+  await setSetting(NO_DATA_KEY, noData).catch(() => undefined);
   const byGroup = new Map<Group, RuleRow[]>(GROUPS.map((g) => [g, []]));
   const paths: Record<string, StoredPath> = {};
   for (const e of usable) {
