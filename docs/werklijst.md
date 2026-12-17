@@ -83,7 +83,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] Telegram rustig: 2 overzichten per dag (08:45, 21:05), korte goedkeuringen, ideeën in vast kort formaat, nachtrust — live (12 dec, akkoord Jarne); clipzss-reels op 3 vaste momenten
 - [x] Clips: Marvel-materiaal kwam 's nachts nooit binnen (Drive-quota); de Brain haalt ontbrekend materiaal nu overdag op (10 dec). Trollheim en Sandbox: alle momenten gebruikt, nieuwe campagnes nodig
 - [x] Clips: campagne-speurtocht verbreed (11 dec): ook campagnes voor alleen Instagram, en de overzichtspagina's van Content Rewards zelf
-- [ ] Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
+- [ ] (17 dec: nieuwe layout klaar op branch brain-clip-layout 703377b, wacht op Jarnes akkoord) Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
 - [ ] YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
 - [x] Crypto: "welke signalen klopten" op de pagina Beleggen: de top 5 van elk rapport een week later tegen BTC (11 dec; eerste uitslag 17 dec)
 - [x] Brain: elke week kosten vs. opbrengst per bedrijf (dashboard Bedrijven → Kosten vs. opbrengst; maandag 08:40 stopkandidaten in het ochtendoverzicht; stopt zelf niets) — gebouwd 13 dec, push na 06:30
