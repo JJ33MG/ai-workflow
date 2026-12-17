@@ -47,6 +47,8 @@ Node 22 + TypeScript (ESM, run with `tsx`), Express 5, Prisma 5 + PostgreSQL, no
 
 - Improve yourself, don't ask (Jarne, 17 Dec: "het agency brain moet constant zichzelf verbeteren; als we zien waar fouten zitten, moet dat niet aan mij gevraagd worden"): every finding the Brain makes about itself or its businesses (SEO audit issues, repeated task failures, approved-but-unexecuted proposals, broken numbers, slow jobs, weak conversion) becomes a work item that gets fixed without asking Jarne, within the existing rules. Only what those rules reserve for Jarne goes to him (spending above the limit, new platforms/accounts, ban risk, big visible RoamGem changes with screenshots). Before asking Jarne anything, look up what he already said: CLAUDE.md, `docs/werklijst.md`, past approvals and their reasons, idea votes and feedback, lessons, the calendar and the Overleg; if his earlier words answer it, act on them and cite them. The goal of all improvement is revenue: the Brain only keeps existing if it starts earning.
 
+- Corrections become rules (Jarne, 17 Dec: "when I correct you, you need to add the fix to this file"): whenever Jarne corrects Claude ("nee, het moet zo"), Claude (1) acts on the correction right away, (2) adds the fix to this file in the same turn as a dated rule in Jarne's words, in the section it belongs to (or updates the existing rule instead of adding a second one), and (3) commits it. If the correction is about RoamGem, also add it to /home/user/roadgem/CLAUDE.md. Never repeat a corrected mistake.
+
 ## Checks
 
 ```
