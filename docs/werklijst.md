@@ -66,7 +66,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (16 dec, live) Ideeënlab: elke onderzoeksrun neemt een nieuwe invalshoek (extra runs zochten steeds hetzelfde thema)
 - [x] (16 dec, live) Korte controletaken die een deploy onderbreekt, verdwijnen stil (niet meer in "Wat misging")
 
-- [ ] (17 dec: oplossing klaar op branch rg-domestic-vignette b4fc952, wacht op Jarnes akkoord) (17 dec, gevonden bij RoamGem 29) RoamGem: een trip binnen één land met plaatsnamen zonder land ("Ljubljana" -> "Piran") mist het vignet en de landbrandstofprijs (backend/src/utils/routeGems.ts, countryOfAddress); land afleiden uit de geocode van de stop. Kosten die bezoekers zien: eerst Jarnes akkoord
+- [x] (17 dec 13:35 live, akkoord Jarne) (17 dec, gevonden bij RoamGem 29) RoamGem: een trip binnen één land met plaatsnamen zonder land ("Ljubljana" -> "Piran") mist het vignet en de landbrandstofprijs (backend/src/utils/routeGems.ts, countryOfAddress); land afleiden uit de geocode van de stop. Kosten die bezoekers zien: eerst Jarnes akkoord
 
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
@@ -83,7 +83,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] Telegram rustig: 2 overzichten per dag (08:45, 21:05), korte goedkeuringen, ideeën in vast kort formaat, nachtrust — live (12 dec, akkoord Jarne); clipzss-reels op 3 vaste momenten
 - [x] Clips: Marvel-materiaal kwam 's nachts nooit binnen (Drive-quota); de Brain haalt ontbrekend materiaal nu overdag op (10 dec). Trollheim en Sandbox: alle momenten gebruikt, nieuwe campagnes nodig
 - [x] Clips: campagne-speurtocht verbreed (11 dec): ook campagnes voor alleen Instagram, en de overzichtspagina's van Content Rewards zelf
-- [ ] (17 dec: nieuwe layout klaar op branch brain-clip-layout 703377b, wacht op Jarnes akkoord) Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
+- [x] (17 dec 13:36 live, akkoord Jarne; nieuwe campagnes en meer uploads nog open) Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
 - [ ] YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
 - [x] Crypto: "welke signalen klopten" op de pagina Beleggen: de top 5 van elk rapport een week later tegen BTC (11 dec; eerste uitslag 17 dec)
 - [x] Brain: elke week kosten vs. opbrengst per bedrijf (dashboard Bedrijven → Kosten vs. opbrengst; maandag 08:40 stopkandidaten in het ochtendoverzicht; stopt zelf niets) — gebouwd 13 dec, push na 06:30
