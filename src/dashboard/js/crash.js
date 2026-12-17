@@ -49,7 +49,38 @@ function mailboxRow(m) {
     h("td", {}, String(s.errors24h)),
     h("td", {}, m.smtpReady ? "✅" : h("span", { title: m.missingEnv.join(", ") }, `❌ ${m.missingEnv.join(", ")}`), " / IMAP ", m.imapReady ? "✅" : "—"),
     h("td", {}, m.paused ? `⛔ ${m.pausedReason ?? "gepauzeerd"}` : m.enabled ? "✅ actief" : "uit"),
-    h("td", {}, h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/mailboxes/${encodeURIComponent(m.address)}/pause`, { paused: !m.paused }, m.paused ? "Deze mailbox hervatten? Kijk eerst naar de reden van de pauze." : null) }, m.paused ? "▶ Hervatten" : "⏸ Pauzeren")));
+    h("td", {}, m.paused ? resumeButton(m, "btn btn-sm")
+      : h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/mailboxes/${encodeURIComponent(m.address)}/pause`, { paused: true }) }, "⏸ Pauzeren")));
+}
+
+// 17 Dec: resuming checks every queued address first (free check: syntax, own site, DNS MX, earlier bounces), is logged
+// with what was fixed, and restarts the numbers from that moment; the pause thresholds stay the same.
+function resumeButton(m, cls = "btn btn-primary") {
+  // No prompt(): browser dialogs are blocked in some viewers (core.js confirmInline); the note is a field next to it.
+  const note = h("input", { type: "text", value: "adrescontrole voor verzenden staat aan", "aria-label": "Wat is er opgelost (logboek)", style: "min-width:14em" });
+  return h("span", { class: "actions" }, note,
+    h("button", { class: cls, onclick: (e) => act(e.currentTarget, `/api/crash-explainer/mailboxes/${encodeURIComponent(m.address)}/resume`, { note: note.value },
+      `${m.address} hervatten? Eerst worden alle goedgekeurde adressen opnieuw nagekeken (wie faalt gaat uit de wachtrij); daarna telt de veiligheidsrem opnieuw vanaf nu, met dezelfde grenzen.`) }, "▶ Nakijken en hervatten"));
+}
+
+const EVENT = { hard_bounce: "⛔ harde bounce", soft_bounce: "🟡 zachte bounce", complaint: "🚩 spamklacht", resume: "▶ hervat" };
+
+/** Why sending stopped, in plain sight (17 Dec: until now only in the API). */
+function stoppedBlock(sd) {
+  const paused = sd.mailboxes.filter((m) => m.paused);
+  const events = sd.events ?? [];
+  if (!paused.length && !sd.config.globalPause && !events.length) return null;
+  return h("div", { class: "stack" },
+    ...paused.map((m) => h("div", { class: "banner s-error", style: "display:block" },
+      h("p", { class: "flush" }, h("strong", {}, `⛔ ${m.address} verstuurt niet`), m.pausedAt ? ` sinds ${stamp(m.pausedAt)}` : "", `: ${m.pausedReason ?? "gepauzeerd"}.`),
+      h("p", { class: "muted flush" }, "De veiligheidsrem pauzeert bij een spamklacht, 3 fouten van de provider, of te veel harde bounces (2 vóór 20 mails, daarna meer dan 3%). Kijk hieronder waarom de adressen terugkwamen."),
+      h("div", { class: "actions" }, resumeButton(m)))),
+    events.length ? h("div", {},
+      h("h3", {}, "Laatste bounces, klachten en hervattingen"),
+      h("div", { class: "table-wrap" }, h("table", { class: "table" },
+        h("thead", {}, h("tr", {}, ...["Wanneer", "Wat", "Domein", "Reden van de provider / notitie"].map((x) => h("th", {}, x)))),
+        h("tbody", {}, ...events.map((ev) => h("tr", {},
+          h("td", {}, stamp(ev.at)), h("td", {}, EVENT[ev.kind] ?? ev.kind), h("td", {}, ev.domain || ev.mailbox), h("td", { class: "muted" }, ev.detail || "—"))))))) : null);
 }
 
 function mailboxForm() {
@@ -105,6 +136,7 @@ function sendingPanel(v) {
       kpi("Poort", sd.gate.ok ? "open" : "dicht", sd.gate.ok ? "" : `${sd.gate.reasons.length} reden(en)`)),
     sd.gate.ok ? h("p", {}, "✅ De poort is open: de planner verstuurt elke 5 minuten volgens de curve.")
       : h("div", {}, h("p", { class: "flush" }, h("strong", {}, "Waarom er niets vertrekt:")), h("ul", {}, ...sd.gate.reasons.map((r) => h("li", {}, r)))),
+    stoppedBlock(sd),
     c.globalPause ? h("div", { class: "actions" },
       h("button", { class: "btn btn-primary", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/sending", { globalPause: false }, "Alles hervatten? Kijk eerst naar de bounces per mailbox.") }, "▶ Alles hervatten")) : null,
     h("h3", {}, "Opwarmcurve: gepland tegen verstuurd"),
@@ -118,12 +150,16 @@ function sendingPanel(v) {
     h("div", { class: "actions" },
       h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/inbox", null) }, "📥 Bounces/antwoorden verwerken")),
     h("p", { class: "muted flush" }, "Leest de inbox van elke mailbox met IMAP-variabelen; zonder variabelen gebeurt er niets. Antwoorden lees je zelf; de AI-antwoordstap staat uit."),
+    h("div", { class: "actions" },
+      h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/verify", null) }, "🔎 Adressen in de wachtrij nakijken")),
+    h("p", { class: "muted flush" }, `Elk adres wordt vóór het concept en vlak vóór verzenden gratis nagekeken: geldig, op de eigen site van het kantoor gezien, het domein heeft een mailserver (MX), geen eerdere bounce op dat domein. Nooit een SMTP-test of betaalde dienst. Afgekeurd tot nu: ${sd.invalidAddresses ?? 0}.`),
+    sd.targets ? h("p", { class: "muted flush" }, `Vannacht: ${sd.targets.need} mails gepland voor de volgende werkdag, dus tot ${sd.targets.gather} nieuwe kantoren zoeken en ${sd.targets.draft} concepten schrijven.`) : null,
     h("h3", {}, "Wachtrij vandaag"),
     sd.queue.length ? h("div", { class: "table-wrap" }, h("table", { class: "table" },
-      h("thead", {}, h("tr", {}, ...["Kantoor", "Adres", "Land", "Lokale tijd", "Nu in werkuren", "Geblokkeerd"].map((x) => h("th", {}, x)))),
+      h("thead", {}, h("tr", {}, ...["Kantoor", "Adres", "Land", "Lokale tijd", "Nu in werkuren", "Adrescontrole", "Geblokkeerd"].map((x) => h("th", {}, x)))),
       h("tbody", {}, ...sd.queue.map((q) => h("tr", {},
         h("td", {}, q.firm), h("td", {}, q.to), h("td", {}, q.country), h("td", {}, `${q.local} (${q.timeZone})`),
-        h("td", {}, q.workingNow ? "✅" : "—"), h("td", {}, q.blocked ?? "")))))) : empty("Geen goedgekeurde mails in de wachtrij.", true),
+        h("td", {}, q.workingNow ? "✅" : "—"), h("td", {}, q.check === "ok" ? "✅" : q.check ?? "nog niet"), h("td", {}, q.blocked ?? "")))))) : empty("Geen goedgekeurde mails in de wachtrij.", true),
     h("details", {}, h("summary", {}, "Mailbox toevoegen of wijzigen"), mailboxForm()),
     h("details", {}, h("summary", {}, "Opwarm- en tempo-instellingen"), sendingConfigForm(c)));
 }

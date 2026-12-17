@@ -14,6 +14,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
 import { REVIEW_KIND, canSend, crashSiteUrl, loadSettings, suppress } from "./crashExplainer.js";
+import { type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
 
 export const SENDING_KEY = "crashExplainer.sending";
 export const UNSUB_PLACEHOLDER = "{{UNSUBSCRIBE_URL}}";
@@ -34,12 +35,14 @@ export interface SendingConfig {
   maxGapMin: number;
   globalPause: boolean;
   globalPauseReason: string | null;
+  /** Set when Jarne lifts the global pause (17 Dec): the all-mailbox numbers are judged from then on. */
+  globalHealthFrom: string | null;
 }
 
 export const SENDING_DEFAULTS: SendingConfig = {
   dailyTarget: 150, startPerMailbox: 10, capPerMailbox: 50, rampDays: 25,
   workStartHour: 9, workEndHour: 17, minGapMin: 4, maxGapMin: 11,
-  globalPause: false, globalPauseReason: null,
+  globalPause: false, globalPauseReason: null, globalHealthFrom: null,
 };
 
 const int = (v: unknown, def: number, lo: number, hi: number) => {
@@ -63,6 +66,7 @@ export function sendingConfig(raw: Record<string, unknown> | null | undefined): 
     maxGapMin: Math.max(minGapMin, int(r.maxGapMin, d.maxGapMin, 2, 120)),
     globalPause: r.globalPause === true,
     globalPauseReason: typeof r.globalPauseReason === "string" ? r.globalPauseReason.slice(0, 300) : null,
+    globalHealthFrom: typeof r.globalHealthFrom === "string" && !Number.isNaN(Date.parse(r.globalHealthFrom)) ? r.globalHealthFrom : null,
   };
 }
 export const loadSendingConfig = async () => sendingConfig(await getSetting<Record<string, unknown>>(SENDING_KEY));
@@ -225,6 +229,44 @@ export async function setMailboxPaused(address: string, paused: boolean, reason:
   return r.count > 0;
 }
 
+/**
+ * The one way back after a safety pause (17 Dec): first every approved address is checked again (crashVerify.ts; those
+ * that fail leave the queue), then the mailbox is resumed and its numbers are judged from now on (healthFrom), so the
+ * bounces that caused the pause do not pause it again at the next tick. The thresholds stay as they are: two new hard
+ * bounces before 20 e-mails, or more than 3% after, pause it again. Recorded as a "resume" event with the old reason.
+ */
+export async function resumeMailbox(address: string, o: { note?: string; by?: string; mx?: MxLookup; now?: Date } = {}): Promise<
+  { ok: true; message: string; recheck: Awaited<ReturnType<typeof recheckQueue>>; previousReason: string | null } | { ok: false; error: string; status: number }
+> {
+  const now = o.now ?? new Date();
+  const m = await db.crashMailbox.findUnique({ where: { address } });
+  if (!m) return { ok: false, error: "Mailbox niet gevonden", status: 404 };
+  if (!m.paused) return { ok: false, error: "Deze mailbox staat niet op pauze", status: 409 };
+  const recheck = await recheckQueue({ mx: o.mx, now });
+  await db.crashMailbox.update({ where: { address }, data: { paused: false, pausedReason: null, pausedAt: null, healthFrom: now } });
+  const note = (o.note ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const detail = `hervat door ${o.by ?? "Jarne"} na: ${m.pausedReason ?? "pauze"}${note ? `; ${note}` : ""}; wachtrij nagekeken: ${recheck.ok}/${recheck.checked} ok, ${recheck.invalid.length} afgekeurd, ${recheck.unknown} DNS onbekend`;
+  await db.crashSendEvent.create({ data: { mailbox: m.address, domain: m.domain, kind: "resume", detail: detail.slice(0, 500), at: now } });
+  return { ok: true, message: `Mailbox ${m.address} hervat. ${detail.replace(/^hervat door [^ ]+ /, "")}`, recheck, previousReason: m.pausedReason };
+}
+
+/**
+ * How much the night jobs should do so the warm-up never waits for addresses (17 Dec: only 10 drafts a night while the
+ * curve already asked 12): tomorrow's planned e-mails over all started mailboxes (paused ones included, they are meant
+ * to come back), minus what already waits, with a margin for addresses the check refuses.
+ */
+export async function nightlyTargets(now = new Date()): Promise<{ need: number; draft: number; gather: number }> {
+  const c = await loadSendingConfig();
+  const boxes = await db.crashMailbox.findMany({ orderBy: { createdAt: "asc" } });
+  let t = utcDay(now) + DAY;
+  while (!isWeekdayUtc(t)) t += DAY;
+  const plan = dailyPlan(boxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: m.enabled && !!m.warmupStart })), new Date(t + 12 * 3600_000), c);
+  const need = Object.values(plan).reduce((a, b) => a + b, 0);
+  const [approved, fresh] = await Promise.all([db.crashEmail.count({ where: { status: "approved" } }), db.crashLead.count({ where: { status: "new" } })]);
+  const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(n)));
+  return { need, draft: clamp(need * 1.3 - approved, 10, 50), gather: clamp(need * 1.5 - fresh, 25, 100) };
+}
+
 /** The real SMTP transport (nodemailer), built only when a send is really allowed. Credentials from env vars. */
 export async function smtpTransport(m: MailboxRow, env: NodeJS.ProcessEnv = process.env): Promise<Transport> {
   const st = envStatus(m, env);
@@ -252,17 +294,28 @@ export async function sendGate(dryRun = config.dryRun): Promise<{ ok: boolean; r
   const base = canSend(s, dryRun, { activeMailboxes: active.length });
   const reasons = [...base.reasons];
   if (c.globalPause) reasons.push(`alles gepauzeerd: ${c.globalPauseReason ?? "door de veiligheidscontrole"}`);
+  // 17 Dec: say WHY a mailbox is not sending, not only that none is healthy.
+  for (const m of boxes.filter((b) => b.enabled && b.paused)) reasons.push(`${m.address} gepauzeerd${m.pausedAt ? ` sinds ${m.pausedAt.toISOString().slice(0, 16).replace("T", " ")} UTC` : ""}: ${m.pausedReason ?? "zonder reden"}`);
   if (!reviewed) reasons.push("Jarne heeft de eerste 10 concepten nog niet goedgekeurd");
   return { ok: reasons.length === 0, reasons, active };
 }
 
 // ------------------------------------------------------------------ health (DB)
-async function statsWhere(where: { mailbox?: string; domain?: string }, now: Date): Promise<Stats> {
-  const d7 = new Date(now.getTime() - 7 * DAY), d1 = new Date(now.getTime() - DAY);
+/** The numbers of the last 7 days (complaints and errors: 24 hours), counted from `from` when that is later (a logged resume). */
+async function statsWhere(where: { mailbox?: string; domain?: string }, now: Date, from: Date | null = null): Promise<Stats> {
+  const later = (d: Date) => (from && from > d ? from : d);
+  const d7 = later(new Date(now.getTime() - 7 * DAY)), d1 = later(new Date(now.getTime() - DAY));
   const rows = await db.crashSendEvent.groupBy({ by: ["kind"], where: { ...where, at: { gte: d7 } }, _count: { _all: true } });
   const last = await db.crashSendEvent.groupBy({ by: ["kind"], where: { ...where, at: { gte: d1 } }, _count: { _all: true } });
   const n = (r: typeof rows, k: string) => r.find((x) => x.kind === k)?._count._all ?? 0;
   return { sent7d: n(rows, "sent"), hard7d: n(rows, "hard_bounce"), soft7d: n(rows, "soft_bounce"), complaints24h: n(last, "complaint"), errors24h: n(last, "error") };
+}
+
+/** A domain's numbers restart only when EVERY mailbox on it was resumed after a fix (the earliest resume counts). */
+function domainHealthFrom(boxes: MailboxRow[], domain: string): Date | null {
+  const on = boxes.filter((b) => b.domain === domain);
+  if (!on.length || on.some((b) => !b.healthFrom)) return null;
+  return new Date(Math.min(...on.map((b) => b.healthFrom!.getTime())));
 }
 
 /**
@@ -275,10 +328,10 @@ export async function applyHealth(o: { now?: Date; notify: (text: string) => Pro
   const paused: string[] = [];
   const domains = [...new Set(boxes.map((b) => b.domain))];
   const domainReason: Record<string, string | null> = {};
-  for (const d of domains) domainReason[d] = pauseReason(await statsWhere({ domain: d }, now));
+  for (const d of domains) domainReason[d] = pauseReason(await statsWhere({ domain: d }, now, domainHealthFrom(boxes, d)));
   for (const b of boxes) {
     if (b.paused) continue;
-    const own = pauseReason(await statsWhere({ mailbox: b.address }, now));
+    const own = pauseReason(await statsWhere({ mailbox: b.address }, now, b.healthFrom));
     const reason = own ?? (domainReason[b.domain] ? `domein ${b.domain}: ${domainReason[b.domain]}` : null);
     if (!reason) continue;
     await setMailboxPaused(b.address, true, reason);
@@ -287,7 +340,7 @@ export async function applyHealth(o: { now?: Date; notify: (text: string) => Pro
   const c = await loadSendingConfig();
   let global: string | null = null;
   if (!c.globalPause) {
-    global = globalPauseReason(await statsWhere({}, now));
+    global = globalPauseReason(await statsWhere({}, now, c.globalHealthFrom ? new Date(c.globalHealthFrom) : null));
     if (global) await saveSendingConfig({ globalPause: true, globalPauseReason: global });
   }
   if (paused.length || global) {
@@ -331,7 +384,7 @@ export async function inboxStale(now: Date): Promise<string | null> {
  * warm-up cap for today is not reached, to an approved lead whose country allows it and whose local time is a weekday
  * inside working hours. Safe to re-run: an e-mail is claimed (approved -> sending) before it leaves.
  */
-export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m: MailboxRow) => Promise<Transport>; notify: (text: string) => Promise<void>; rand?: () => number; base?: string }): Promise<TickResult> {
+export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m: MailboxRow) => Promise<Transport>; notify: (text: string) => Promise<void>; rand?: () => number; base?: string; mx?: MxLookup }): Promise<TickResult> {
   const now = o.now ?? new Date();
   const dryRun = o.dryRun ?? config.dryRun;
   const skipped: Record<string, number> = {};
@@ -353,18 +406,24 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
   const suppressed = new Set((await db.crashSuppression.findMany({ select: { email: true } })).map((s) => s.email));
   const candidates = await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 400 });
   const used = new Set<string>();
+  const bounced = await bouncedDomains();
   const makeTransport = o.transport ?? ((m: MailboxRow) => smtpTransport(m));
   let sent = 0;
 
   for (const m of gate.active) {
     if (m.nextSendAt && m.nextSendAt > now) { skip("wacht op tussenpoos"); continue; }
     if (countFor(m.address) >= (plan[m.address] ?? 0)) { skip("dagplafond bereikt"); continue; }
-    const pick = candidates.find((e) => {
-      if (used.has(e.id)) return false;
-      if (suppressed.has(e.lead.email)) return false;
-      if (!leadGate(e.lead).ok) return false;
-      return inWorkingHours(now, e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state), c);
-    });
+    // 17 Dec: every address passes the free check (lib/crashVerify.ts: syntax, own site, DNS MX, no earlier bounce on
+    // its domain) right before it leaves; one that fails for good is taken out of the queue ("invalid").
+    let pick: (typeof candidates)[number] | null = null;
+    for (const e of candidates) {
+      if (used.has(e.id) || suppressed.has(e.lead.email) || !leadGate(e.lead).ok) continue;
+      if (!inWorkingHours(now, e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state), c)) continue;
+      const v = await checkLead(e.lead, { mx: o.mx, bounced, now });
+      if (!v.ok) { used.add(e.id); skip(v.permanent ? "adres afgekeurd (controle)" : "adres nu niet te controleren (DNS)"); continue; }
+      pick = e;
+      break;
+    }
     if (!pick) { skip("niemand in werkuren"); continue; }
     used.add(pick.id);
     // The opt-out token is saved with the claim, so the link in a mail that left always works.
@@ -427,16 +486,16 @@ const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10);
 export async function sendingView(now = new Date()) {
   const [c, gate, boxes] = await Promise.all([loadSendingConfig(), sendGate(), db.crashMailbox.findMany({ orderBy: { createdAt: "asc" } })]);
   const mailboxes = await Promise.all(boxes.map(async (m) => {
-    const s = await statsWhere({ mailbox: m.address }, now);
+    const s = await statsWhere({ mailbox: m.address }, now, m.healthFrom);
     const env = envStatus(m);
     return {
-      address: m.address, domain: m.domain, displayName: m.displayName, enabled: m.enabled, paused: m.paused, pausedReason: m.pausedReason, pausedAt: m.pausedAt,
+      address: m.address, domain: m.domain, displayName: m.displayName, enabled: m.enabled, paused: m.paused, pausedReason: m.pausedReason, pausedAt: m.pausedAt, healthFrom: m.healthFrom,
       warmupStart: m.warmupStart, warmupDay: warmupDay(m.warmupStart, now), capToday: warmupCap(warmupDay(m.warmupStart, now), c),
       stats: s, smtpReady: env.smtp, imapReady: env.imap, missingEnv: env.missing,
       env: { smtpHostEnv: m.smtpHostEnv, smtpPortEnv: m.smtpPortEnv, smtpUserEnv: m.smtpUserEnv, smtpPassEnv: m.smtpPassEnv, imapHostEnv: m.imapHostEnv, imapUserEnv: m.imapUserEnv, imapPassEnv: m.imapPassEnv },
     };
   }));
-  const domains = await Promise.all([...new Set(boxes.map((b) => b.domain))].map(async (d) => ({ domain: d, stats: await statsWhere({ domain: d }, now) })));
+  const domains = await Promise.all([...new Set(boxes.map((b) => b.domain))].map(async (d) => ({ domain: d, stats: await statsWhere({ domain: d }, now, domainHealthFrom(boxes, d)) })));
   // Warm-up chart: 10 weekdays back and 15 ahead, planned (curve, as if never paused) against sent.
   const start = utcDay(now);
   const days: number[] = [];
@@ -454,9 +513,13 @@ export async function sendingView(now = new Date()) {
   const queue = approved.map((e) => {
     const tz = e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state);
     const g = leadGate(e.lead);
-    return { id: e.id, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: g.ok ? null : g.reason };
+    return { id: e.id, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: g.ok ? null : g.reason, check: e.lead.verifyNote ?? null };
   });
   const sentTodayTotal = chart.find((x) => x.today)?.sent ?? 0;
   const plannedToday = chart.find((x) => x.today)?.planned ?? 0;
-  return { config: c, gate: { ok: gate.ok, reasons: gate.reasons }, mailboxes, domains, chart, queue: queue.slice(0, 40), queueTotal: approved.length, sentToday: sentTodayTotal, plannedToday };
+  // 17 Dec: why sending stopped, on the dashboard: the latest bounces (domain + the provider's reason) and resumes.
+  const recent = await db.crashSendEvent.findMany({ where: { kind: { in: ["hard_bounce", "soft_bounce", "complaint", "resume"] } }, orderBy: { at: "desc" }, take: 12 });
+  const events = recent.map((e) => ({ at: e.at, kind: e.kind, mailbox: e.mailbox, domain: e.recipient ? e.recipient.split("@")[1] ?? "" : "", detail: e.detail }));
+  const invalid = await db.crashLead.count({ where: { status: "invalid_address" } });
+  return { config: c, gate: { ok: gate.ok, reasons: gate.reasons }, mailboxes, domains, chart, queue: queue.slice(0, 40), queueTotal: approved.length, sentToday: sentTodayTotal, plannedToday, events, invalidAddresses: invalid, targets: await nightlyTargets(now) };
 }

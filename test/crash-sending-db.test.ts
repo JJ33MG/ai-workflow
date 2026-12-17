@@ -6,6 +6,8 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 const url = process.env.TEST_DATABASE_URL;
+/** Every test domain "has" a mail server; the real DNS check is tested in crash-verify.test.ts and below. */
+const okMx = async () => [{ exchange: "mx.test", priority: 10 }];
 if (url) process.env.DATABASE_URL = url;
 
 const WED = new Date("2026-12-16T15:00:00Z");   // 10:00 New York, 09:00 Chicago, 15:00 London
@@ -19,7 +21,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
 
   const wipe = async () => {
     await db.crashSendEvent.deleteMany(); await db.crashMailbox.deleteMany(); await db.crashWaitlist.deleteMany();
-    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
+    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashCheckedSite.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
     await db.approval.deleteMany({ where: { kind: ce.REVIEW_KIND } });
     await db.setting.deleteMany({ where: { key: { in: [ce.SETTINGS_KEY, cs.SENDING_KEY, cs.INBOX_READ_KEY] } } });
   };
@@ -58,7 +60,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
 
   it("sends nothing while DRY_RUN is on, even with everything else ready", async () => {
     await ready(); await approvedLead("intake@a-law.test");
-    const r = await cs.sendTick({ now: WED, dryRun: true, transport, notify });
+    const r = await cs.sendTick({ mx: okMx, now: WED, dryRun: true, transport, notify });
     expect(r.sent).toBe(0);
     expect(r.reasons).toContain("DRY_RUN staat aan");
     expect(transportsMade).toBe(0);
@@ -67,13 +69,13 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
 
   it("sends nothing while the gate is closed: setting off, no review yet, no started mailbox, global pause", async () => {
     await ready({ sending: false }); await approvedLead("intake@a-law.test");
-    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/instelling/);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/instelling/);
     await wipe(); await ready({ review: false }); await approvedLead("intake@a-law.test");
-    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/eerste 10 concepten/);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/eerste 10 concepten/);
     await wipe(); await ready({ boxes: 0 }); await approvedLead("intake@a-law.test");
-    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/mailbox/);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/mailbox/);
     await wipe(); await ready(); await approvedLead("intake@a-law.test"); await cs.saveSendingConfig({ globalPause: true, globalPauseReason: "test" });
-    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/gepauzeerd/);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/gepauzeerd/);
     expect(transportsMade).toBe(0);
     expect(sent).toHaveLength(0);
   });
@@ -81,16 +83,16 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
   it("with the gate open: one per mailbox per tick, with List-Unsubscribe, inside the day-1 cap, never twice", async () => {
     await ready();
     for (let i = 0; i < 25; i++) await approvedLead(`intake@firm${i}.test`);
-    let r = await cs.sendTick({ now: WED, dryRun: false, transport, notify, rand: () => 0 });
+    let r = await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify, rand: () => 0 });
     expect(r.sent).toBe(2);
     expect(sent[0].headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
     expect(sent[0].headers["List-Unsubscribe"]).toMatch(/^<mailto:jarne1@send1\.test\?subject=unsubscribe%20/);
     expect(sent[0].text).toMatch(/\/crash-explainer\/u\/[A-Za-z0-9_-]+/);
     // The gap: a second tick at once sends nothing.
-    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).sent).toBe(0);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).sent).toBe(0);
     // Ticks through the day: day 1 cap is 10 per mailbox = 20, never more.
     let t = WED.getTime();
-    for (let i = 0; i < 40; i++) { t += 5 * 60_000; r = await cs.sendTick({ now: new Date(t), dryRun: false, transport, notify, rand: () => 0 }); }
+    for (let i = 0; i < 40; i++) { t += 5 * 60_000; r = await cs.sendTick({ mx: okMx, now: new Date(t), dryRun: false, transport, notify, rand: () => 0 }); }
     expect(sent).toHaveLength(20);
     expect(new Set(sent.map((m) => m.to)).size).toBe(20);
     expect(await db.crashSendEvent.count({ where: { kind: "sent" } })).toBe(20);
@@ -101,12 +103,12 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
   it("does not send the same e-mail again when the bookkeeping fails after delivery, and its opt-out link still works", async () => {
     await ready({ boxes: 1 }); const mail = await approvedLead("intake@a-law.test");
     const boom = () => { throw new Error("database blip"); };
-    await cs.sendTick({ now: WED, dryRun: false, transport, notify, rand: boom });
+    await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify, rand: boom });
     expect(sent).toHaveLength(1);
     const row = await db.crashEmail.findUniqueOrThrow({ where: { id: mail.id } });
     expect(row.status).toBe("sent");
     expect(sent[0].text).toContain(row.unsubToken!);
-    await cs.sendTick({ now: new Date(WED.getTime() + 3600_000), dryRun: false, transport, notify });
+    await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 3600_000), dryRun: false, transport, notify });
     expect(sent).toHaveLength(1);
     expect(await db.crashSendEvent.count({ where: { kind: "sent" } })).toBe(1); // still counts toward the warm-up cap
   });
@@ -114,7 +116,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
   it("an SMTP failure puts the e-mail back in the queue", async () => {
     await ready({ boxes: 1 }); const mail = await approvedLead("intake@a-law.test");
     const broken = async () => ({ sendMail: async () => { throw new Error("smtp down"); } });
-    const r = await cs.sendTick({ now: WED, dryRun: false, transport: broken, notify });
+    const r = await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport: broken, notify });
     expect(r.sent).toBe(0);
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: mail.id } })).status).toBe("approved");
   });
@@ -122,13 +124,13 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
   // 15 Dec review: the auto-pause only works if bounces and complaints are actually read.
   it("stops sending when mail went out more than 3 hours ago and the inbox was not read since", async () => {
     await ready({ boxes: 1 }); await approvedLead("intake@a-law.test"); await approvedLead("info@b-law.test");
-    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).sent).toBe(1);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).sent).toBe(1);
     const later = new Date(WED.getTime() + 4 * 3600_000);
-    const blocked = await cs.sendTick({ now: later, dryRun: false, transport, notify });
+    const blocked = await cs.sendTick({ mx: okMx, now: later, dryRun: false, transport, notify });
     expect(blocked.sent).toBe(0);
     expect(blocked.reasons.join(" ")).toMatch(/inbox/i);
     await cs.markInboxRead(new Date(later.getTime() - 20 * 60_000));
-    expect((await cs.sendTick({ now: later, dryRun: false, transport, notify })).sent).toBe(1);
+    expect((await cs.sendTick({ mx: okMx, now: later, dryRun: false, transport, notify })).sent).toBe(1);
   });
 
   it("reading the inboxes records when it happened, only if a mailbox was really read", async () => {
@@ -151,11 +153,11 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await approvedLead("info@canada.test", { country: "CA", state: "ON" });       // no evidence
     await approvedLead("info@gone.test");
     await ce.suppress("info@gone.test", "test");
-    expect((await cs.sendTick({ now: SAT, dryRun: false, transport, notify })).sent).toBe(0);
-    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).sent).toBe(0);
+    expect((await cs.sendTick({ mx: okMx, now: SAT, dryRun: false, transport, notify })).sent).toBe(0);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).sent).toBe(0);
     expect(sent).toHaveLength(0);
     await approvedLead("info@canada-ok.test", { country: "CA", state: "ON", evidenceUrl: "https://canada-ok.test/contact", evidenceCheckedAt: WED });
-    expect((await cs.sendTick({ now: WED, dryRun: false, transport, notify })).sent).toBe(1);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).sent).toBe(1);
     expect(sent[0].to).toBe("info@canada-ok.test");
   });
 
@@ -185,7 +187,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
 
   it("one-click opt-out records the address for good; an unknown token does nothing", async () => {
     await ready({ boxes: 1 }); await approvedLead("intake@a-law.test");
-    await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+    await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
     const e = await db.crashEmail.findFirstOrThrow({ where: { status: "sent" } });
     expect(await cs.unsubscribeByToken("not-a-real-token-x")).toEqual({ ok: false });
     expect(await cs.unsubscribeByToken(e.unsubToken!)).toEqual({ ok: true });
@@ -196,8 +198,8 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
 
   it("bounces, complaints and replies are recorded; hard bounces suppressed; without IMAP nothing is read", async () => {
     await ready({ boxes: 1 }); await approvedLead("intake@a-law.test"); await approvedLead("info@b-law.test");
-    await cs.sendTick({ now: WED, dryRun: false, transport, notify });
-    await cs.sendTick({ now: new Date(WED.getTime() + 3600_000), dryRun: false, transport, notify });
+    await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
+    await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 3600_000), dryRun: false, transport, notify });
     const box = await db.crashMailbox.findFirstOrThrow();
     const dsn = (to: string, status: string) => `From: Mail Delivery Subsystem <mailer-daemon@googlemail.com>\nContent-Type: multipart/report; report-type=delivery-status; boundary=x\nSubject: Delivery Status Notification\n\n--x\nContent-Type: message/delivery-status\n\nFinal-Recipient: rfc822; ${to}\nAction: failed\nStatus: ${status}\n`;
     expect(ci.classifyInbound(dsn("intake@a-law.test", "5.1.1"))).toMatchObject({ kind: "hard_bounce", recipient: "intake@a-law.test" });
@@ -216,7 +218,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
 
   it("a reply from a firm is handed on at once with the firm, the subject and the first lines (review, 16 Dec)", async () => {
     await ready({ boxes: 1 }); await approvedLead("info@b-law.test");
-    await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+    await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
     const box = await db.crashMailbox.findFirstOrThrow();
     const got: { firm: string; email: string; subject: string; text: string }[] = [];
     const raw = "From: Info <info@b-law.test>\nSubject: Re: Crash animations\n\nHow much for two cars?\nWe have a trial in March.";
@@ -237,7 +239,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
 
   it("the claim records when sending started", async () => {
     await ready({ boxes: 1 }); const e = await approvedLead("intake@a-law.test");
-    await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+    await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: e.id } }))).toMatchObject({ status: "sent", claimedAt: WED });
   });
 
@@ -247,12 +249,12 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await db.crashLead.create({ data: { firmName: "Smith", email: "intake@smith.test", website: "https://smith.test", sourceUrl: "https://smith.test/", source: "test" } });
     let asked = 0;
     const ask = async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note." }; };
-    expect(await ce.draftEmails({ ask })).toMatchObject({ drafted: 1, blocked: 1, autoApproved: 0 });
+    expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 1, blocked: 1, autoApproved: 0 });
     expect(asked).toBe(1);
     expect((await db.crashLead.findFirstOrThrow({ where: { country: "DE" } })).status).toBe("country_blocked");
     await db.approval.create({ data: { agentId: ce.AGENT_ID, kind: ce.REVIEW_KIND, title: "t", details: "d", payload: {}, status: "executed" } });
     await db.crashLead.create({ data: { firmName: "Jones", email: "intake@jones.test", website: "https://jones.test", sourceUrl: "https://jones.test/", source: "test" } });
-    expect(await ce.draftEmails({ ask })).toMatchObject({ drafted: 1, autoApproved: 1 });
+    expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 1, autoApproved: 1 });
     expect((await db.crashEmail.findFirstOrThrow({ where: { lead: { email: "intake@jones.test" } } })).status).toBe("approved");
   });
 
@@ -298,7 +300,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
       expect(await db.crashOrder.count()).toBe(0);
 
       await ready({ boxes: 1 }); await approvedLead("intake@a-law.test");
-      await cs.sendTick({ now: WED, dryRun: false, transport, notify });
+      await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
       const e = await db.crashEmail.findFirstOrThrow({ where: { status: "sent" } });
       const g = await fetch(`${base}/crash-explainer/u/${e.unsubToken}`);
       expect(g.status).toBe(200);
@@ -309,5 +311,111 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     } finally {
       server.close();
     }
+  });
+
+  // ---------------------------------------------------------------- 17 Dec: pre-send check, logged resume, why it stopped
+  const dnsErr = (code: string) => Object.assign(new Error(code), { code });
+  const mxWithout = (...dead: string[]) => async (d: string) => { if (dead.includes(d)) throw dnsErr("ENODATA"); return [{ exchange: "mx.test", priority: 10 }]; };
+
+  it("pre-send check: an address whose domain takes no mail leaves the queue (invalid) and is never sent; the next one goes", async () => {
+    await ready({ boxes: 1 });
+    const dead = await approvedLead("info@nomx-law.test");
+    const good = await approvedLead("intake@a-law.test");
+    const r = await cs.sendTick({ mx: mxWithout("nomx-law.test"), now: WED, dryRun: false, transport, notify });
+    expect(r.sent).toBe(1);
+    expect(sent.map((m) => m.to)).toEqual(["intake@a-law.test"]);
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: dead.id } })).status).toBe("invalid");
+    expect(await db.crashLead.findFirstOrThrow({ where: { email: "info@nomx-law.test" } })).toMatchObject({ status: "invalid_address", verifyNote: expect.stringMatching(/MX/) });
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: good.id } })).status).toBe("sent");
+    expect((await db.crashLead.findFirstOrThrow({ where: { email: "intake@a-law.test" } })).verifyNote).toBe("ok");
+  });
+
+  it("pre-send check: an address not published on the firm's own site is refused; a DNS time-out only waits", async () => {
+    await ready({ boxes: 1 });
+    const guessed = await approvedLead("info@guess-law.test", { sourceUrl: "https://directory.test/firm/guess" });
+    const slow = await approvedLead("intake@slow-law.test");
+    const mx = async (d: string) => { if (d === "slow-law.test") throw dnsErr("ETIMEOUT"); return [{ exchange: "mx.test", priority: 10 }]; };
+    const r = await cs.sendTick({ mx, now: WED, dryRun: false, transport, notify });
+    expect(r.sent).toBe(0);
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: guessed.id } })).status).toBe("invalid");
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: slow.id } })).status).toBe("approved");   // tried again later
+    expect(r.skipped["adres nu niet te controleren (DNS)"]).toBe(1);
+  });
+
+  it("after a hard bounce on a domain, no other address on that domain is tried", async () => {
+    await ready({ boxes: 1 });
+    const box = await db.crashMailbox.findFirstOrThrow();
+    await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: "intake@bounced-law.test", kind: "hard_bounce", at: new Date(WED.getTime() - 30 * 86_400_000) } });
+    const other = await approvedLead("info@bounced-law.test");
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).sent).toBe(0);
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: other.id } })).status).toBe("invalid");
+  });
+
+  it("the gate says WHY a mailbox stopped, and the dashboard view shows the bounces with the provider's reason (domain only)", async () => {
+    await ready({ boxes: 1 });
+    const box = await db.crashMailbox.findFirstOrThrow();
+    await cs.setMailboxPaused(box.address, true, "harde bounces 2/5 in 7 dagen (max 3%)");
+    const gate = await cs.sendGate(false);
+    expect(gate.reasons.join(" | ")).toMatch(new RegExp(`${box.address} gepauzeerd sinds .*harde bounces 2/5`));
+    const dsn = `From: Mail Delivery Subsystem <mailer-daemon@googlemail.com>\nContent-Type: multipart/report; report-type=delivery-status; boundary=x\nSubject: Delivery Status Notification\n\n--x\nContent-Type: message/delivery-status\n\nFinal-Recipient: rfc822; info@gone-law.test\nAction: failed\nStatus: 5.1.1\nDiagnostic-Code: smtp; 550 5.1.1 The email account that you tried to reach\n does not exist.\n`;
+    expect(ci.bounceDetail(dsn)).toBe("5.1.1 smtp; 550 5.1.1 The email account that you tried to reach does not exist.");
+    await ci.processInbound([dsn], box);
+    const view = await cs.sendingView(WED);
+    expect(view.events[0]).toMatchObject({ kind: "hard_bounce", domain: "gone-law.test", detail: expect.stringMatching(/does not exist/) });
+    expect(JSON.stringify(view.events)).not.toMatch(/info@gone-law/);
+  });
+
+  it("resume: the queue is checked first, the resume is recorded, and the numbers restart; new bounces still pause it again", async () => {
+    await ready({ boxes: 1 });
+    await cs.markInboxRead(WED);
+    const box = await db.crashMailbox.findFirstOrThrow();
+    const before = new Date(WED.getTime() - 2 * 3600_000);
+    for (let i = 0; i < 5; i++) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, kind: "sent", at: before } });
+    for (const r of ["x@old1.test", "x@old2.test"]) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: r, kind: "hard_bounce", at: before } });
+    await cs.applyHealth({ now: before, notify });
+    expect((await db.crashMailbox.findFirstOrThrow()).paused).toBe(true);
+    const dead = await approvedLead("info@nomx-law.test");
+    await approvedLead("intake@a-law.test");
+
+    expect(await cs.resumeMailbox("nobody@x.test")).toMatchObject({ ok: false, status: 404 });
+    const r = await cs.resumeMailbox(box.address, { note: "adrescontrole aan", mx: mxWithout("nomx-law.test"), now: WED });
+    expect(r).toMatchObject({ ok: true, previousReason: expect.stringMatching(/harde bounces 2\/5/), recheck: { checked: 2, ok: 1, invalid: [{ domain: "nomx-law.test" }], unknown: 0 } });
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: dead.id } })).status).toBe("invalid");
+    expect(await cs.resumeMailbox(box.address)).toMatchObject({ ok: false, status: 409 });   // not paused any more
+    const ev = await db.crashSendEvent.findFirstOrThrow({ where: { kind: "resume" } });
+    expect(ev.detail).toMatch(/hervat door .* na: harde bounces 2\/5.*adrescontrole aan.*1\/2 ok, 1 afgekeurd/);
+
+    // The old bounces do not pause it again: it sends.
+    const t = await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 60_000), dryRun: false, transport, notify });
+    expect(t.sent).toBe(1);
+    expect((await db.crashMailbox.findFirstOrThrow()).paused).toBe(false);
+    // Same brake as before: two new hard bounces pause it again.
+    for (const r2 of ["y@new1.test", "y@new2.test"]) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: r2, kind: "hard_bounce", at: new Date(WED.getTime() + 120_000) } });
+    await cs.applyHealth({ now: new Date(WED.getTime() + 180_000), notify });
+    expect(await db.crashMailbox.findFirstOrThrow()).toMatchObject({ paused: true, pausedReason: expect.stringMatching(/harde bounces 2\/1/) });
+  });
+
+  it("the night does what tomorrow's warm-up needs: more leads and drafts as the curve rises", async () => {
+    await ready({ boxes: 1 });
+    const t1 = await cs.nightlyTargets(WED);                // Thu = warm-up day 2
+    expect(t1.need).toBe(cs.warmupCap(2, cs.SENDING_DEFAULTS));
+    expect(t1.draft).toBeGreaterThanOrEqual(t1.need);
+    expect(t1.gather).toBeGreaterThan(t1.need);
+    const later = await cs.nightlyTargets(new Date("2027-01-12T15:00:00Z"));
+    expect(later.need).toBeGreaterThan(t1.need);
+    expect(later.gather).toBeGreaterThan(t1.gather);
+    for (let i = 0; i < 30; i++) await approvedLead(`intake@q${i}-law.test`);
+    expect((await cs.nightlyTargets(WED)).draft).toBe(10);   // a full queue: the minimum
+  });
+
+  it("drafting checks the address first: no model call for one that takes no mail", async () => {
+    await setSetting(ce.SETTINGS_KEY, { postalAddress: "1 Main St, Austin, TX 78701" });
+    await db.crashLead.create({ data: { firmName: "Dead", email: "info@nomx-law.test", website: "https://nomx-law.test", sourceUrl: "https://nomx-law.test/", source: "test" } });
+    await db.crashLead.create({ data: { firmName: "Smith", email: "intake@smith.test", website: "https://smith.test", sourceUrl: "https://smith.test/", source: "test" } });
+    let asked = 0;
+    const r = await ce.draftEmails({ mx: mxWithout("nomx-law.test"), ask: async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note." }; } });
+    expect(r).toMatchObject({ drafted: 1, invalid: 1 });
+    expect(asked).toBe(1);
+    expect((await db.crashLead.findFirstOrThrow({ where: { email: "info@nomx-law.test" } })).status).toBe("invalid_address");
   });
 });

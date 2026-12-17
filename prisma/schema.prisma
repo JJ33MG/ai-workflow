@@ -718,6 +718,9 @@ model CrashLead {
   evidenceCheckedAt DateTime?
   noSolicitNotice   Boolean   @default(false)
   legalForm         String?
+  /// Pre-send address check (lib/crashVerify.ts, 17 Dec): when it last ran and its outcome ("ok" or the reason).
+  verifiedAt        DateTime?
+  verifyNote        String?
 
   emails CrashEmail[]
 
@@ -851,6 +854,9 @@ model CrashMailbox {
   pausedAt     DateTime?
   nextSendAt   DateTime?
   createdAt    DateTime  @default(now())
+  /// Health is judged from this moment on (17 Dec): set by a logged resume after the cause of a pause was fixed, so
+  /// the bounces that caused it do not pause the mailbox again; the thresholds themselves never change.
+  healthFrom   DateTime?
 }
 
 /// What happened to our e-mails per mailbox and domain: sent | hard_bounce | soft_bounce | reply | unsubscribe |
@@ -868,6 +874,16 @@ model CrashSendEvent {
   @@index([mailbox, at])
   @@index([domain, at])
   @@index([kind, at])
+}
+
+/// A firm website the lead search already looked at (17 Dec): without it every night re-checked the same first ~200
+/// sites of the first state and found only a handful of new firms. outcome: lead | skip reason. Re-checked after a while.
+model CrashCheckedSite {
+  host      String   @id
+  outcome   String
+  checkedAt DateTime @default(now())
+
+  @@index([checkedAt])
 }
 
 /// "Tell me when you open in my country" from the offer page: only with the box ticked, deletable by its token.

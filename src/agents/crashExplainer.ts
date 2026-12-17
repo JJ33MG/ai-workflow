@@ -9,7 +9,7 @@ import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { askText } from "../lib/claude.js";
 import { processInboxes, type ReplyInfo, replyAlert } from "../lib/crashIntake.js";
-import { sendTick, stuckSending } from "../lib/crashSending.js";
+import { nightlyTargets, sendTick, stuckSending } from "../lib/crashSending.js";
 import { toDigest, urgent } from "../lib/notify.js";
 import { runCrashLearnDaily, runCrashLearnPropose, runCrashLearnRetro } from "./crashLearning.js";
 import type { AgentDefinition } from "./types.js";
@@ -35,15 +35,18 @@ export const crashExplainerAgent: AgentDefinition = {
   description: "Illustratieve ongevalsanimaties voor Amerikaanse letselschadekantoren: leads uit openbare bronnen, conceptmails ter controle, bestellingen van de aanbodpagina. Verzendt pas na Jarnes domeinen, mailboxen en akkoord (opwarmen, landentabel, automatische pauze).",
   dependsOn: [],
   handlers: {
+    // 17 Dec: without an explicit max, the night does what tomorrow's warm-up needs (lib/crashSending.ts nightlyTargets).
     gather_leads: async (p, { log }) => {
-      const r = await gatherLeads({ max: Number(p.max ?? 25) || 25 });
-      await log.info(`Leads: ${r.added} nieuw, ${r.checked} sites bekeken`, r);
+      const max = Number(p.max) || (await nightlyTargets()).gather;
+      const r = await gatherLeads({ max });
+      await log.info(`Leads: ${r.added} nieuw, ${r.checked} sites bekeken (doel ${max})`, r);
       return r;
     },
     draft_emails: async (p, { log }) => {
-      const r = await draftEmails({ max: Number(p.max ?? 10) || 10 });
+      const max = Number(p.max) || (await nightlyTargets()).draft;
+      const r = await draftEmails({ max });
       const review = await requestReview({ ask: requestApproval, card: saveCard });
-      await log.info(`Concepten: ${r.drafted} geschreven${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, review });
+      await log.info(`Concepten: ${r.drafted} geschreven (doel ${max}${r.invalid ? `, ${r.invalid} adres(sen) afgekeurd door de controle` : ""})${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, review });
       if (review) await toDigest("focus", `Crash Explainer: ${review.count} conceptmails wachten op je controle (er wordt niets verstuurd).`, { kind: "crash_review" });
       return { ...r, review };
     },

@@ -4,6 +4,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 const url = process.env.TEST_DATABASE_URL;
+/** Every test domain "has" a mail server; the real DNS check is tested in crash-verify.test.ts and below. */
+const okMx = async () => [{ exchange: "mx.test", priority: 10 }];
 if (url) process.env.DATABASE_URL = url;
 
 const overpass = JSON.stringify({ elements: [
@@ -33,13 +35,13 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
   const ce = await import("../src/lib/crashExplainer.js");
 
   beforeEach(async () => {
-    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
+    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashCheckedSite.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
     await db.approval.deleteMany({ where: { kind: ce.REVIEW_KIND } });
     await db.setting.deleteMany({ where: { key: ce.SETTINGS_KEY } });
     fetched.length = 0;
   });
   afterAll(async () => {
-    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
+    await db.crashEmail.deleteMany(); await db.crashLead.deleteMany(); await db.crashCheckedSite.deleteMany(); await db.crashOrder.deleteMany(); await db.crashSuppression.deleteMany();
     await db.approval.deleteMany({ where: { kind: ce.REVIEW_KIND } });
     await db.setting.deleteMany({ where: { key: ce.SETTINGS_KEY } });
     await db.$disconnect();
@@ -58,6 +60,31 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect((await ce.gatherLeads({ states: ["TX"], deps })).added).toBe(0);
   });
 
+  // 17 Dec: each night re-checked the same first ~200 sites of the first state and found only a handful of new firms.
+  it("remembers every site it checked, so the next night goes on with new firms (and checks an address's mail server)", async () => {
+    let r = await ce.gatherLeads({ states: ["TX"], deps });
+    expect(r.checked).toBe(4);
+    const rows = await db.crashCheckedSite.findMany({ orderBy: { host: "asc" } });
+    expect(rows.map((x) => [x.host, x.outcome])).toEqual([
+      ["blockedfirm.com", "site niet bereikbaar"], ["jonesaccident.com", "lead"], ["smithinjury.com", "lead"], ["willsandtrusts.com", "geen letselschade"],
+    ]);
+    fetched.length = 0;
+    r = await ce.gatherLeads({ states: ["TX"], deps });
+    expect(r.checked).toBe(0);                                         // nothing fetched again
+    expect(fetched.filter((u) => !u.includes("overpass"))).toEqual([]);
+    // An unreachable site is tried again after 14 days, a rejected one only after 120.
+    await db.crashCheckedSite.updateMany({ data: { checkedAt: new Date(Date.now() - 20 * 86_400_000) } });
+    r = await ce.gatherLeads({ states: ["TX"], deps });
+    expect(r.checked).toBe(1);
+    // With a DNS lookup in the deps, a firm whose domain takes no mail is never stored.
+    await db.crashLead.deleteMany(); await db.crashCheckedSite.deleteMany();
+    const dnsErr = (code: string) => Object.assign(new Error(code), { code });
+    r = await ce.gatherLeads({ states: ["TX"], deps: { ...deps, mx: async (d: string) => { if (d === "jonesaccident.com") throw dnsErr("ENODATA"); return [{ exchange: "mx.test", priority: 10 }]; } } });
+    expect(r.added).toBe(1);
+    expect(Object.keys(r.skipped).join(" ")).toMatch(/adres: geen MX/);
+    expect(await db.crashLead.findFirstOrThrow()).toMatchObject({ email: "intake@smithinjury.com", verifyNote: "ok" });
+  });
+
   it("never stores an address that opted out", async () => {
     await ce.suppress("Intake@SmithInjury.com", "test");
     await ce.gatherLeads({ states: ["TX"], deps });
@@ -68,8 +95,8 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     await ce.gatherLeads({ states: ["TX"], deps });
     const prompts: string[] = [];
     const ask = async (o: { prompt: string }) => { prompts.push(o.prompt); return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note." }; };
-    expect(await ce.draftEmails({ ask })).toMatchObject({ drafted: 2, failed: 0 });
-    expect(await ce.draftEmails({ ask })).toMatchObject({ drafted: 0, failed: 0 });
+    expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 2, failed: 0 });
+    expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 0, failed: 0 });
     expect(prompts[0]).toMatch(/Firm: /);
     const d = await db.crashEmail.findFirstOrThrow();
     expect(d.body).toMatch(/unsubscribe/); expect(d.body).toContain(ce.ADDRESS_PLACEHOLDER);
@@ -92,7 +119,7 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
 
   it("a rejected review card puts its drafts on rejected", async () => {
     await ce.gatherLeads({ states: ["TX"], deps });
-    await ce.draftEmails({ ask: async () => ({ subject: "s", body: "b" }) });
+    await ce.draftEmails({ mx: okMx, ask: async () => ({ subject: "s", body: "b" }) });
     const r = await ce.requestReview({ ask: async (a) => db.approval.create({ data: { agentId: "ceo", kind: a.kind, title: "t", details: "d", payload: a.payload as object } }), card: async () => "x" });
     await db.approval.update({ where: { id: r!.approvalId }, data: { status: "rejected" } });
     expect(await ce.syncRejected()).toBe(2);
@@ -100,7 +127,7 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
 
   it("redraft: rejected (never sent) drafts are removed and their leads drafted again; skipped addresses are dropped", async () => {
     await ce.gatherLeads({ states: ["TX"], deps });
-    await ce.draftEmails({ ask: async () => ({ subject: "s", body: "b" }) });
+    await ce.draftEmails({ mx: okMx, ask: async () => ({ subject: "s", body: "b" }) });
     const r = await ce.requestReview({ ask: async (a) => db.approval.create({ data: { agentId: "ceo", kind: a.kind, title: "t", details: "d", payload: a.payload as object } }), card: async () => "x" });
     await db.approval.update({ where: { id: r!.approvalId }, data: { status: "rejected" } });
     const out = await ce.redraftRejected({ skipEmails: ["info@jonesaccident.com"] });
@@ -108,7 +135,7 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect(await db.crashEmail.count({ where: { status: "rejected" } })).toBe(0);
     expect((await db.crashLead.findFirstOrThrow({ where: { email: "info@jonesaccident.com" } })).status).toBe("skipped");
     expect((await db.crashLead.findFirstOrThrow({ where: { email: "intake@smithinjury.com" } })).status).toBe("new");
-    await ce.draftEmails({ ask: async () => ({ subject: "s2", body: "b2" }) });
+    await ce.draftEmails({ mx: okMx, ask: async () => ({ subject: "s2", body: "b2" }) });
     expect(await db.crashEmail.count()).toBe(1);
   });
 

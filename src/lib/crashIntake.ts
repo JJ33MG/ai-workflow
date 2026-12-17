@@ -8,7 +8,7 @@ import { handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
 import { envStatus, markInboxRead, type MailboxRow } from "./crashSending.js";
 
 export type InboundKind = "hard_bounce" | "soft_bounce" | "complaint" | "reply" | "unsubscribe" | "other";
-export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string; subject?: string }
+export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string; subject?: string; detail?: string }
 /** A firm's reply, handed on at once (review, 16 Dec). */
 export interface ReplyInfo { firm: string; email: string; subject: string; text: string; mailbox: string }
 export type OnReply = (r: ReplyInfo) => Promise<void>;
@@ -19,6 +19,13 @@ const header = (raw: string, name: string): string | null => {
   return m ? m[1].replace(/\r?\n[ \t]+/g, " ").trim() : null;
 };
 const addr = (v: string | null) => (v ? (/<([^>]+)>/.exec(v)?.[1] ?? v).trim().toLowerCase().replace(/^rfc822;\s*/i, "") : null);
+
+/** The provider's own reason in a delivery report (17 Dec: so a pause shows WHY), e.g. "5.1.1 smtp; 550 5.1.1 user unknown". */
+export function bounceDetail(raw: string): string {
+  const status = /^Status:\s*([245]\.\d{1,3}\.\d{1,3})/im.exec(raw)?.[1] ?? "";
+  const diag = /^Diagnostic-Code:[ \t]*(.*(?:\r?\n[ \t].*)*)/im.exec(raw)?.[1]?.replace(/\s+/g, " ").trim() ?? "";
+  return [status, diag].filter(Boolean).join(" ").slice(0, 300);
+}
 
 /** What an incoming message is: a delivery report (hard/soft), a spam complaint (ARF), an unsubscribe or a reply. */
 export function classifyInbound(raw: string): Inbound {
@@ -36,7 +43,7 @@ export function classifyInbound(raw: string): Inbound {
     const status = /^Status:\s*([245])\.\d{1,3}\.\d{1,3}/im.exec(raw)?.[1];
     const rcpt = /^Final-Recipient:\s*(?:rfc822;)?\s*(\S+)/im.exec(raw)?.[1] ?? header(raw, "X-Failed-Recipients");
     const kind: InboundKind = status === "4" ? "soft_bounce" : status === "2" ? "other" : "hard_bounce";
-    return { kind, recipient: addr(rcpt), emailId, token, from, text: "" };
+    return { kind, recipient: addr(rcpt), emailId, token, from, text: "", detail: bounceDetail(raw) };
   }
   const body = raw.split(/\r?\n\r?\n/).slice(1).join("\n\n").slice(0, 4000);
   if (token || quickReplyLabel(`${subject}\n${body}`) === "unsubscribe") return { kind: "unsubscribe", recipient: null, emailId, token, from, text: body };
@@ -57,7 +64,7 @@ export async function processInbound(raws: string[], mailbox: { address: string;
     const kind = m.kind === "other" ? null : m.kind;
     if (!kind) { counts.other++; continue; }
     if (email && (await db.crashSendEvent.findFirst({ where: { emailId: email.id, kind } }))) continue;
-    await db.crashSendEvent.create({ data: { mailbox: email?.mailbox ?? mailbox.address, domain: mailbox.domain, emailId: email?.id ?? null, recipient, kind } });
+    await db.crashSendEvent.create({ data: { mailbox: email?.mailbox ?? mailbox.address, domain: mailbox.domain, emailId: email?.id ?? null, recipient, kind, detail: m.detail ?? "" } });
     counts[kind]++;
     if (kind === "hard_bounce") { await suppress(recipient, "hard bounce"); await db.crashLead.updateMany({ where: { email: recipient }, data: { status: "bounced" } }); }
     if (kind === "complaint") await suppress(recipient, "spam complaint");

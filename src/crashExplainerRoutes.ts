@@ -13,7 +13,9 @@ import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOU
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
-import { saveMailbox, saveSendingConfig, sendingView, setMailboxPaused, unsubscribeByToken } from "./lib/crashSending.js";
+import { loadSendingConfig, resumeMailbox, saveMailbox, saveSendingConfig, sendingView, setMailboxPaused, unsubscribeByToken } from "./lib/crashSending.js";
+import { recheckQueue } from "./lib/crashVerify.js";
+import { agentLogger } from "./lib/logger.js";
 import { filesKeyStatus, purgeCaseFiles, purgeOrderFiles, readCaseFile, storeCaseFile } from "./lib/crashFiles.js";
 import { urgent } from "./lib/notify.js";
 import { enqueueOnce } from "./lib/tasks.js";
@@ -184,15 +186,38 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     if (!r.ok) { res.status(400).json({ error: r.error }); return; }
     res.json({ message: `Mailbox ${r.address} bewaard (alleen de namen van de variabelen; wachtwoorden staan op Railway).` });
   });
+  // Pausing is direct; resuming always goes through resumeMailbox (17 Dec): the approved queue is checked again first
+  // (free address check), the resume is logged with the old reason, and the numbers restart from that moment.
+  const resume = async (req: Request, res: Response) => {
+    const note = (req.body as { note?: unknown } | undefined)?.note;
+    const r = await resumeMailbox(String(req.params.address), { note: typeof note === "string" ? note : undefined, by: WHO });
+    if (!r.ok) { res.status(r.status).json({ error: r.error }); return; }
+    await agentLogger(AGENT_ID).info(`Crash Explainer: ${r.message}`, { previousReason: r.previousReason, recheck: r.recheck });
+    res.json({ message: r.message, recheck: r.recheck });
+  };
   app.post("/api/crash-explainer/mailboxes/:address/pause", requireAdmin, async (req, res) => {
     const paused = (req.body as { paused?: unknown } | undefined)?.paused === true;
-    if (!(await setMailboxPaused(String(req.params.address), paused, paused ? "door Jarne" : null))) { res.status(404).json({ error: "Mailbox niet gevonden" }); return; }
-    res.json({ message: paused ? "Mailbox gepauzeerd" : "Mailbox hervat" });
+    if (!paused) { await resume(req, res); return; }
+    if (!(await setMailboxPaused(String(req.params.address), true, "door Jarne"))) { res.status(404).json({ error: "Mailbox niet gevonden" }); return; }
+    await agentLogger(AGENT_ID).info(`Crash Explainer: mailbox ${String(req.params.address)} gepauzeerd door Jarne`);
+    res.json({ message: "Mailbox gepauzeerd" });
+  });
+  app.post("/api/crash-explainer/mailboxes/:address/resume", requireAdmin, resume);
+  // The free address check on every approved e-mail now (no SMTP probing, no paid API); failures leave the queue.
+  app.post("/api/crash-explainer/verify", requireAdmin, async (_req, res) => {
+    const r = await recheckQueue();
+    await agentLogger(AGENT_ID).info(`Crash Explainer: wachtrij nagekeken: ${r.ok}/${r.checked} ok, ${r.invalid.length} afgekeurd, ${r.unknown} DNS onbekend`, r);
+    res.json({ ...r, message: `${r.ok} van ${r.checked} adressen in orde, ${r.invalid.length} afgekeurd (uit de wachtrij), ${r.unknown} nu niet te controleren.` });
   });
   app.post("/api/crash-explainer/sending", requireAdmin, async (req, res) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
     const patch: Record<string, unknown> = { ...b };
-    if (b.globalPause === false) patch.globalPauseReason = null;
+    delete patch.globalHealthFrom;
+    // Lifting the global pause restarts the all-mailbox numbers from now (17 Dec), like a mailbox resume; logged.
+    if (b.globalPause === false && (await loadSendingConfig()).globalPause) {
+      patch.globalPauseReason = null; patch.globalHealthFrom = new Date().toISOString();
+      await agentLogger(AGENT_ID).info("Crash Explainer: globale pauze opgeheven door Jarne");
+    } else if (b.globalPause === false) patch.globalPauseReason = null;
     const c = await saveSendingConfig(patch);
     res.json({ message: c.globalPause ? "Verzendinstellingen bewaard (alles staat op pauze)" : "Verzendinstellingen bewaard", config: c });
   });

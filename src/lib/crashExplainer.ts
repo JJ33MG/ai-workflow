@@ -17,6 +17,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
 import { COUNTRIES, countryRule, detectLegalForm, hasNoSolicitNotice, isServed, leadGate, leadTimeZone, servedCountries, servedSentence } from "./crashCountries.js";
 import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
+import { type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
@@ -234,6 +235,8 @@ export function overpassAreaQuery(area: string): string {
 export interface LeadDeps {
   fetchText: (url: string, init?: { method?: string; body?: string; headers?: Record<string, string>; timeoutMs?: number }) => Promise<{ ok: boolean; status: number; text: string }>;
   sleep: (ms: number) => Promise<void>;
+  /** DNS MX lookup for the address found (17 Dec). Left out (tests with a faked web), the check runs at drafting. */
+  mx?: MxLookup;
 }
 const UA = "CrashExplainerBot/0.1 (+business contact lookup; respects robots.txt)";
 export const realLeadDeps: LeadDeps = {
@@ -244,12 +247,13 @@ export const realLeadDeps: LeadDeps = {
     return { ok: r.ok, status: r.status, text: r.ok ? r.body.toString("utf8") : "" };
   },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  mx: realMxLookup,
 };
 
 interface OsmElement { tags?: Record<string, string> }
 
 interface SiteCtx {
-  deps: LeadDeps; known: Set<string>; suppressed: Set<string>;
+  deps: LeadDeps; known: Set<string>; suppressed: Set<string>; bounced: Set<string>;
   skip: (why: string) => void;
 }
 
@@ -263,6 +267,9 @@ async function checkSite(site: string, o: { name?: string; city?: string | null;
   const host = hostOf(site);
   if (!host || ctx.known.has(host)) { ctx.skip("bekend of geen site"); return false; }
   ctx.known.add(host);
+  // 17 Dec: remember every site we looked at, so the next night goes on with new firms instead of the same ones.
+  const done = (outcome: string) => db.crashCheckedSite.upsert({ where: { host }, create: { host, outcome }, update: { outcome, checkedAt: new Date() } }).catch(() => undefined);
+  const out = async (why: string) => { ctx.skip(why); await done(why); return false; };
   const origin = `https://${new URL(site).hostname}`;
   const robots = await ctx.deps.fetchText(`${origin}/robots.txt`).catch(() => ({ ok: false, status: 0, text: "" }));
   const allowed = (p: string) => robotsAllows(robots.ok ? robots.text : "", p);
@@ -274,30 +281,45 @@ async function checkSite(site: string, o: { name?: string; city?: string | null;
     await ctx.deps.sleep(1500);
     if (pages.some((x) => roleEmail(x.text, origin))) break;
   }
-  if (!pages.length) { ctx.skip("site niet bereikbaar"); return false; }
-  if (!pages.some((x) => looksLikePiFirm(x.text)) && !looksLikePiFirm(o.name ?? "")) { ctx.skip("geen letselschade"); return false; }
+  if (!pages.length) return out("site niet bereikbaar");
+  if (!pages.some((x) => looksLikePiFirm(x.text)) && !looksLikePiFirm(o.name ?? "")) return out("geen letselschade");
   const hit = pages.map((x) => ({ url: x.url, text: x.text, email: roleEmail(x.text, origin) })).find((x) => x.email);
-  if (!hit?.email) { ctx.skip("geen algemeen adres"); return false; }
-  if (hasNoSolicitNotice(hit.text)) { ctx.skip("pagina weigert ongevraagde mail"); return false; }
-  if (ctx.suppressed.has(hit.email)) { ctx.skip("afgemeld"); return false; }
-  if (await db.crashLead.findUnique({ where: { email: hit.email } })) { ctx.skip("bekend"); return false; }
+  if (!hit?.email) return out("geen algemeen adres");
+  if (hasNoSolicitNotice(hit.text)) return out("pagina weigert ongevraagde mail");
+  if (ctx.suppressed.has(hit.email)) return out("afgemeld");
+  if (await db.crashLead.findUnique({ where: { email: hit.email } })) return out("bekend");
   const lead = {
     country: o.country, email: hit.email, evidenceUrl: hit.url, evidenceCheckedAt: new Date(), noSolicitNotice: false,
     legalForm: detectLegalForm(pages.map((x) => x.text).join(" ")) ?? detectLegalForm(o.name ?? ""),
   };
   const gate = leadGate(lead);
-  if (!gate.ok) { ctx.skip(`land: ${gate.reason}`); return false; }
+  if (!gate.ok) return out(`land: ${gate.reason}`);
+  // 17 Dec: the free address check (syntax, own site, DNS MX, no earlier bounce on the domain) before it is stored.
+  let verified: { verifiedAt: Date; verifyNote: string } | null = null;
+  if (ctx.deps.mx) {
+    const v = await verifyAddress({ email: hit.email, sourceUrl: hit.url }, { mx: ctx.deps.mx, bouncedDomains: ctx.bounced });
+    if (!v.ok && v.permanent) return out(`adres: ${v.reason}`);
+    if (v.ok) verified = { verifiedAt: new Date(), verifyNote: "ok" };
+  }
   await db.crashLead.create({ data: {
     firmName: (o.name ?? host).slice(0, 200), website: origin, city: o.city ?? null, state: o.region ?? null,
-    sourceUrl: hit.url, source: o.source, ...lead, timeZone: leadTimeZone(o.country, o.region),
+    sourceUrl: hit.url, source: o.source, ...lead, ...verified, timeZone: leadTimeZone(o.country, o.region),
   } });
+  await done("lead");
   return true;
 }
 
-async function siteContext(deps: LeadDeps, skip: (why: string) => void): Promise<SiteCtx> {
+/** A site checked before is looked at again only after this long (an unreachable one sooner). */
+export const RECHECK_SITE_DAYS = 120;
+export const RECHECK_UNREACHABLE_DAYS = 14;
+
+async function siteContext(deps: LeadDeps, skip: (why: string) => void, now = new Date()): Promise<SiteCtx> {
   const known = new Set((await db.crashLead.findMany({ select: { website: true } })).map((l) => hostOf(l.website)));
+  const since = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  const checked = await db.crashCheckedSite.findMany({ where: { checkedAt: { gte: since(RECHECK_SITE_DAYS) } }, select: { host: true, outcome: true, checkedAt: true } });
+  for (const c of checked) if (c.outcome !== "site niet bereikbaar" || c.checkedAt >= since(RECHECK_UNREACHABLE_DAYS)) known.add(c.host);
   const suppressed = new Set((await db.crashSuppression.findMany({ select: { email: true } })).map((s) => s.email));
-  return { deps, known, suppressed, skip };
+  return { deps, known, suppressed, skip, bounced: await bouncedDomains() };
 }
 
 /** Public Overpass servers, tried in order (15 Dec: overpass-api.de answered 502 for every state query). */
@@ -471,18 +493,22 @@ export const firstReviewApproved = async () => (await db.approval.count({ where:
  * approved the first review, a draft that passes every check is approved at once (status approved, "auto"); one that
  * fails a check still goes to him.
  */
-export async function draftEmails(o: { max?: number; ask?: AskDraft } = {}): Promise<{ drafted: number; failed: number; blocked: number; autoApproved: number }> {
+export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLookup } = {}): Promise<{ drafted: number; failed: number; blocked: number; autoApproved: number; invalid: number; unchecked: number }> {
   const ask = o.ask ?? realAskDraft;
   const s = await loadSettings();
   const auto = await firstReviewApproved();
   const leads = await db.crashLead.findMany({ where: { status: "new", emails: { none: {} } }, orderBy: { createdAt: "asc" }, take: Math.max(1, Math.min(50, o.max ?? 10)) });
-  let drafted = 0, failed = 0, blocked = 0, autoApproved = 0;
+  let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, invalid = 0, unchecked = 0;
+  const bounced = await bouncedDomains();
   for (const lead of leads) {
     if (!leadGate(lead).ok) {
       await db.crashLead.update({ where: { id: lead.id }, data: { status: "country_blocked" } });
       blocked++;
       continue;
     }
+    // 17 Dec: only an address that passes the free check is drafted (and so can be approved); no model cost for the rest.
+    const v = await checkLead(lead, { mx: o.mx ?? realMxLookup, bounced });
+    if (!v.ok) { if (v.permanent) invalid++; else unchecked++; continue; }
     try {
       const rule = countryRule(lead.country) ?? COUNTRIES.US;
       const raw = await ask({ system: SYSTEM, prompt: `Firm: ${lead.firmName}${lead.city ? `, ${lead.city}` : ""}${lead.state ? `, ${lead.state}` : ""}, ${rule.name}. Website: ${lead.website}. Write the e-mail${lead.country === "US" ? "" : " (British spelling; speeds in the units used there)"}.` });
@@ -496,7 +522,7 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft } = {}): Pro
       failed++;
     }
   }
-  return { drafted, failed, blocked, autoApproved };
+  return { drafted, failed, blocked, autoApproved, invalid, unchecked };
 }
 
 type Ask = (a: { agentId: string; kind: string; title: string; details: string; payload: Record<string, unknown> }) => Promise<{ id: string }>;
