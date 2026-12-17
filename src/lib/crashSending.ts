@@ -13,7 +13,8 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
-import { REVIEW_KIND, canSend, crashSiteUrl, leadPages, loadSettings, suppress } from "./crashExplainer.js";
+import { REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
+import { FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail } from "./crashMail.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
 
 export const SENDING_KEY = "crashExplainer.sending";
@@ -171,14 +172,16 @@ export interface OutgoingMessage {
   headers: Record<string, string>;
 }
 
-export function buildMessage(o: { mailbox: { address: string; displayName: string }; to: string; subject: string; body: string; token: string; emailId: string; base?: string }): OutgoingMessage {
+export function buildMessage(o: { mailbox: { address: string; displayName: string }; to: string; subject: string; body: string; token: string; emailId: string; base?: string; inReplyTo?: string | null }): OutgoingMessage {
   const name = o.mailbox.displayName.replace(/["\r\n]/g, "").trim();
+  // 17 Dec: a follow-up is threaded under the first e-mail (In-Reply-To/References), never given a fake "Re:".
+  const thread = o.inReplyTo ? o.inReplyTo.replace(/[\r\n]+/g, "").trim() : "";
   return {
     from: `"${name}" <${o.mailbox.address}>`,
     to: o.to,
     subject: o.subject.replace(/[\r\n]+/g, " "),
     text: renderForSend(o.body, unsubscribeUrl(o.token, o.base)),
-    headers: { ...listUnsubscribeHeaders(o.mailbox.address, o.token, o.base), "X-Crash-Email-Id": o.emailId },
+    headers: { ...listUnsubscribeHeaders(o.mailbox.address, o.token, o.base), "X-Crash-Email-Id": o.emailId, ...(thread ? { "In-Reply-To": thread, References: thread } : {}) },
   };
 }
 
@@ -404,7 +407,9 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
   const allBoxes = await db.crashMailbox.findMany({ orderBy: { createdAt: "asc" } });
   const plan = dailyPlan(allBoxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: isActive(m) })), now, c);
   const suppressed = new Set((await db.crashSuppression.findMany({ select: { email: true } })).map((s) => s.email));
-  const candidates = await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 400 });
+  // 17 Dec: follow-ups first (they are due on a date); both kinds count in the same warm-up cap (the "sent" events).
+  const candidates = (await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 400 }))
+    .sort((a, b) => Number(b.kind === "followup") - Number(a.kind === "followup"));
   const used = new Set<string>();
   const bounced = await bouncedDomains();
   const makeTransport = o.transport ?? ((m: MailboxRow) => smtpTransport(m));
@@ -420,6 +425,11 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     for (const e of candidates) {
       if (used.has(e.id) || suppressed.has(e.lead.email) || !leadGate(e.lead).ok) continue;
       if (!inWorkingHours(now, e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state), c)) continue;
+      // A follow-up is cancelled when the firm answered, bounced, opted out or complained since it was drafted.
+      if (e.kind === "followup") {
+        const why = await followUpStop(e.lead, suppressed);
+        if (why) { used.add(e.id); await db.crashEmail.update({ where: { id: e.id }, data: { status: "cancelled" } }); skip(`opvolging geannuleerd: ${why}`); continue; }
+      }
       const v = await checkLead(e.lead, { mx: o.mx, bounced, now, pages: o.pages ?? leadPages() });
       if (!v.ok) { used.add(e.id); skip(v.permanent ? "adres afgekeurd (controle)" : "adres nu niet te controleren (DNS)"); continue; }
       pick = e;
@@ -431,7 +441,8 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     const token = pick.unsubToken ?? randomBytes(18).toString("base64url");
     const claimed = await db.crashEmail.updateMany({ where: { id: pick.id, status: "approved" }, data: { status: "sending", mailbox: m.address, unsubToken: token, claimedAt: now } });
     if (!claimed.count) continue;
-    const msg = buildMessage({ mailbox: m, to: pick.lead.email, subject: pick.subject, body: pick.body, token, emailId: pick.id, base: o.base });
+    const first = pick.followsId ? await db.crashEmail.findUnique({ where: { id: pick.followsId }, select: { messageId: true } }) : null;
+    const msg = buildMessage({ mailbox: m, to: pick.lead.email, subject: pick.subject, body: pick.body, token, emailId: pick.id, base: o.base, inReplyTo: first?.messageId ?? null });
     let r: { messageId?: string | null };
     try {
       r = await deliver(await makeTransport(m), msg, dryRun);
@@ -454,6 +465,57 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
   }
   if (Object.keys(skipped).includes("fout bij verzenden")) await applyHealth({ now, notify: o.notify });
   return { sent, reasons: [], skipped };
+}
+
+// ------------------------------------------------------------------ the one follow-up (17 Dec, Verbeterlijst #1)
+/** What stops any further e-mail to a firm: an answer, a bounce (hard or soft), an opt-out or a complaint. */
+export const STOP_KINDS = ["reply", "hard_bounce", "soft_bounce", "unsubscribe", "complaint"];
+
+/** Why a follow-up to this lead must not go (Dutch, for the dashboard), or null. */
+async function followUpStop(lead: { id: string; email: string; status: string }, suppressed: Set<string>, bounced?: Set<string>): Promise<string | null> {
+  if (lead.status !== "sent") return `kantoor staat op ${lead.status}`;
+  if (suppressed.has(lead.email)) return "afgemeld of geblokkeerd";
+  if (bounced?.has(lead.email.split("@")[1] ?? "")) return "domein bouncete eerder";
+  const ids = (await db.crashEmail.findMany({ where: { leadId: lead.id }, select: { id: true } })).map((x) => x.id);
+  const ev = await db.crashSendEvent.findFirst({ where: { OR: [{ emailId: { in: ids } }, { recipient: lead.email }], kind: { in: STOP_KINDS } }, select: { kind: true } });
+  return ev ? `${ev.kind} op een eerdere mail` : null;
+}
+
+/**
+ * Drafts the one polite follow-up for every first e-mail sent at least 4 business days ago (recipient's calendar) to a
+ * firm that did not answer, bounce, opt out or complain. Never a second follow-up. After Jarne's first review a
+ * follow-up that passes the compliance check is approved at once (like first e-mails); it waits in the same queue and
+ * counts in the same warm-up caps. Safe to re-run. Sends nothing.
+ */
+export async function draftFollowUps(o: { now?: Date; max?: number } = {}): Promise<{ drafted: number; approved: number; skipped: Record<string, number> }> {
+  const now = o.now ?? new Date();
+  const skipped: Record<string, number> = {};
+  const skip = (k: string) => { skipped[k] = (skipped[k] ?? 0) + 1; };
+  const s = await loadSettings();
+  const auto = await firstReviewApproved();
+  const suppressed = new Set((await db.crashSuppression.findMany({ select: { email: true } })).map((x) => x.email));
+  const bounced = await bouncedDomains();
+  // Four business days are at least four calendar days.
+  const firsts = await db.crashEmail.findMany({
+    where: { kind: "first", status: "sent", sentAt: { lte: new Date(now.getTime() - FOLLOW_UP_BUSINESS_DAYS * DAY) } },
+    include: { lead: { include: { emails: { select: { kind: true } } } } }, orderBy: { sentAt: "asc" }, take: 300,
+  });
+  let drafted = 0, approved = 0;
+  for (const e of firsts) {
+    if (drafted >= (o.max ?? 100)) break;
+    if (e.lead.emails.some((x) => x.kind === "followup")) { skip("al opgevolgd"); continue; }
+    const tz = e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state);
+    if (!e.sentAt || !followUpDue(e.sentAt, now, tz)) { skip("nog geen 4 werkdagen"); continue; }
+    if (!leadGate(e.lead).ok) { skip("landregel"); continue; }
+    const why = await followUpStop(e.lead, suppressed, bounced);
+    if (why) { skip(why.split(" op ")[0]); continue; }
+    const mail = finishEmail(followUpEmail({ subject: e.subject, sentAt: e.sentAt }, e.lead, tz), s, e.lead.country);
+    const ok = auto && complianceIssues(mail, s, e.lead.country).length === 0;
+    await db.crashEmail.create({ data: { leadId: e.leadId, kind: "followup", followsId: e.id, subject: mail.subject, body: mail.body, status: ok ? "approved" : "draft" } });
+    drafted++;
+    if (ok) approved++;
+  }
+  return { drafted, approved, skipped };
 }
 
 /**
@@ -514,7 +576,7 @@ export async function sendingView(now = new Date()) {
   const queue = approved.map((e) => {
     const tz = e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state);
     const g = leadGate(e.lead);
-    return { id: e.id, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: g.ok ? null : g.reason, check: e.lead.verifyNote ?? null, address: e.lead.addressSource ?? null };
+    return { id: e.id, kind: e.kind, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: g.ok ? null : g.reason, check: e.lead.verifyNote ?? null, address: e.lead.addressSource ?? null };
   });
   const sentTodayTotal = chart.find((x) => x.today)?.sent ?? 0;
   const plannedToday = chart.find((x) => x.today)?.planned ?? 0;

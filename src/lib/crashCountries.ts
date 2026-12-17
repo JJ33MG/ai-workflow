@@ -6,6 +6,8 @@
 // A lead from a country that is "no" or "unchecked" is never drafted or sent. "with-conditions" countries need the
 // evidence the conditions name (leadGate), or the lead is skipped.
 
+import { isRoleLocal } from "./crashAddress.js";
+
 export type Allowed = "yes" | "with-conditions" | "no" | "unchecked";
 
 export interface CountryRule {
@@ -192,6 +194,7 @@ export interface LeadEvidence {
 }
 
 const PERSONAL = /^[a-z]+[._-][a-z]+@/i; // jane.doe@, j-smith@: never used anyway; refused here as a second line
+// ...unless the name is a role written with a separator (new.clients@, case-evaluation@: crashAddress.ROLES, 17 Dec)
 
 /** May this lead be drafted and sent to? The reason is Dutch (dashboard). */
 export function leadGate(l: LeadEvidence): { ok: true } | { ok: false; reason: string } {
@@ -199,7 +202,7 @@ export function leadGate(l: LeadEvidence): { ok: true } | { ok: false; reason: s
   if (!rule) return { ok: false, reason: `land ${l.country} staat niet in de landentabel` };
   if (rule.allowed === "no") return { ok: false, reason: `${rule.name}: niet toegestaan (${rule.law})` };
   if (rule.allowed === "unchecked") return { ok: false, reason: `${rule.name}: nog niet juridisch nagekeken` };
-  if (l.email && PERSONAL.test(l.email)) return { ok: false, reason: "persoonlijk adres, alleen algemene adressen" };
+  if (l.email && PERSONAL.test(l.email) && !isRoleLocal(l.email.split("@")[0])) return { ok: false, reason: "persoonlijk adres, alleen algemene adressen" };
   if (rule.needs.noSolicitCheck && l.noSolicitNotice) return { ok: false, reason: "de pagina zegt: geen ongevraagde mails" };
   if (rule.needs.evidenceUrl && (!l.evidenceUrl || !/^https?:\/\//.test(l.evidenceUrl) || !l.evidenceCheckedAt)) return { ok: false, reason: `${rule.name}: bewijs-URL (eigen site, datum) ontbreekt` };
   if (rule.needs.corporateForm && !l.legalForm) return { ok: false, reason: `${rule.name}: geen bewijs dat het kantoor een vennootschap/LLP is` };

@@ -46,6 +46,14 @@ describe("served countries are derived from the table", () => {
   });
 });
 
+describe("leadGate: role addresses written with a separator (17 Dec)", () => {
+  it("lets new.clients@ and case-evaluation@ through, still refuses a person's name", () => {
+    expect(leadGate({ country: "US", email: "new.clients@smithlaw.com" }).ok).toBe(true);
+    expect(leadGate({ country: "US", email: "case-evaluation@smithlaw.com" }).ok).toBe(true);
+    expect(leadGate({ country: "US", email: "jane.doe@smithlaw.com" })).toMatchObject({ ok: false, reason: expect.stringMatching(/persoonlijk/) });
+  });
+});
+
 describe("leadGate", () => {
   const ev = { evidenceUrl: "https://firm.ca/contact", evidenceCheckedAt: now };
   it("never lets a no or unchecked country through", () => {

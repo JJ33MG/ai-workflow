@@ -14,8 +14,24 @@
 // outside the footer counts, because their templates ship placeholder addresses on the firm's own domain. When a firm
 // publishes several role addresses the best-scored one is taken; the role order (intake first) only breaks ties.
 
+// Address policy (17 Dec, Verbeterlijst #1): ROLE addresses only, never a person's, not even a named attorney's or case
+// manager's address the firm publishes on a bio page. Source: Jarne's approved plan for this business ("leads uit
+// openbare bronnen (alleen info@/intake@)", src/businesses.ts), enforced twice (here and crashCountries.leadGate) and
+// required for Canada (PIPEDA s. 7.1) and our narrow UK/IE reading. Changing it is Jarne's call, not the Brain's.
+// Within that rule: intake-type names first (the inbox that handles new cases), then contact@, then info@ (all 4 of
+// our first hard bounces were info@ aliases), and the same names written with a dot, dash or underscore.
 /** Role addresses a firm publishes for new business; never a person's name. Earlier = preferred at an equal score. */
-export const ROLES = ["intake", "newclients", "newclient", "cases", "info", "contact", "office", "hello", "inquiries", "inquiry", "help", "frontdesk", "reception", "admin", "mail", "law", "lawfirm", "attorneys"];
+export const ROLES = [
+  "intake", "newclients", "newclient", "newcases", "newcase", "cases", "clientintake", "caseintake", "intakes",
+  "caseevaluation", "caseeval", "freeconsultation", "freeconsult", "consultation", "consultations", "consult",
+  "referrals", "referral", "contact", "contactus", "info", "office", "hello", "inquiries", "inquiry", "help", "frontdesk",
+  "reception", "admin", "mail", "law", "lawfirm", "attorneys", "lawyers",
+];
+const ROLE_RANK = new Map(ROLES.map((r, i) => [r, i]));
+const roleKey = (local: string) => local.toLowerCase().replace(/[._-]/g, "");
+/** A role name (also written "new.clients", "case-evaluation"); a person's name never is. */
+export const isRoleLocal = (local: string) => ROLE_RANK.has(roleKey(local));
+const roleRank = (email: string) => ROLE_RANK.get(roleKey(email.split("@")[0])) ?? ROLES.length;
 
 export const ADDRESS_MIN_SCORE = 2;
 /** On a generic web-builder site: only a mailto: link outside the footer. */
@@ -140,14 +156,13 @@ export function bestAddress(pages: { url: string; text: string }[], origin: stri
   for (const p of pages) {
     const url = hostOf(p.url) ? p.url : `${origin.replace(/\/$/, "")}${p.url}`;
     for (const a of addressesOnPage(p.text, url)) {
-      if (!ROLES.includes(a.email.split("@")[0])) continue;
+      if (!isRoleLocal(a.email.split("@")[0])) continue;
       const score = scoreAddress([{ where: a.where, contactPage: isContactPage(url) }]);
       const cur = byEmail.get(a.email);
       if (!cur || score > cur.score) byEmail.set(a.email, { email: a.email, score, where: a.where, page: url });
     }
   }
-  const rank = (e: string) => ROLES.indexOf(e.split("@")[0]);
-  const list = [...byEmail.values()].sort((a, b) => b.score - a.score || rank(a.email) - rank(b.email));
+  const list = [...byEmail.values()].sort((a, b) => b.score - a.score || roleRank(a.email) - roleRank(b.email));
   const passes = (c: Candidate) => c.score >= min;
   const weak = (c: Candidate) =>
     builder && c.score >= ADDRESS_MIN_SCORE ? `${c.email}: site van een websitebouwer (${builder}), daar telt alleen een mailto-link buiten de voettekst`
@@ -177,9 +192,40 @@ export function mailHostOf(hosts: string[]): string | null {
   return hs[0].split(".").slice(-2).join(".");
 }
 
+const CONTACT_LINK = /contact|get-?in-?touch|reach-?us|get in touch|reach us/i;
+const CONSULT_LINK = /free-?(case-?)?(consultation|evaluation|review)|case-?(evaluation|review)|schedule-?a-?consultation|free (case )?(consultation|evaluation|review)|case (evaluation|review)/i;
+
 /**
- * A firm's pages for the address choice: the given ones first, then home, /contact and /contact-us, only where
- * robots.txt allows. Stops early once a mailto link outside the footer is found on a contact page.
+ * The firm's own contact pages linked from a page (17 Dec: many firms use /contact-us/, /get-in-touch/ or a "free case
+ * evaluation" page, not /contact): same site only, no files, query and fragment dropped; contact links first, then
+ * consultation/evaluation pages, in page order, at most 3.
+ */
+export function contactLinks(html: string, pageUrl: string): string[] {
+  const host = hostOf(pageUrl);
+  if (!host) return [];
+  const contact: string[] = [], consult: string[] = [];
+  for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = m[1].trim();
+    if (/^(mailto|tel|javascript):|^#/i.test(href)) continue;
+    let u: URL;
+    try { u = new URL(href, pageUrl); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol) || u.hostname.toLowerCase().replace(/^www\./, "") !== host) continue;
+    if (/\.(pdf|jpe?g|png|gif|webp|svg|docx?|zip|mp4)$/i.test(u.pathname)) continue;
+    const url = `${u.origin}${u.pathname}`;
+    const text = m[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (CONTACT_LINK.test(u.pathname) || CONTACT_LINK.test(text)) { if (!contact.includes(url)) contact.push(url); }
+    else if (CONSULT_LINK.test(u.pathname) || CONSULT_LINK.test(text)) { if (!consult.includes(url)) consult.push(url); }
+  }
+  return [...contact, ...consult.filter((x) => !contact.includes(x))].slice(0, 3);
+}
+
+/** At most this many pages of one firm per look (home, its contact links, /contact, /contact-us). */
+export const MAX_FIRM_PAGES = 6;
+
+/**
+ * A firm's pages for the address choice: the given ones first, then home, the contact links the home page itself
+ * shows (contactLinks), /contact and /contact-us, only where robots.txt allows. Stops early once a mailto link outside
+ * the footer is found on a contact page.
  */
 export async function fetchFirmPages(
   origin: string,
@@ -190,10 +236,19 @@ export async function fetchFirmPages(
   const base = origin.replace(/\/$/, "");
   const urls = [...new Set([...(o.first ?? []), ...(o.paths ?? ["/", "/contact", "/contact-us"]).map((p) => `${base}${p}`)])];
   const pages: { url: string; text: string }[] = [];
-  for (const u of urls) {
+  let tried = 0;
+  for (let i = 0; i < urls.length && tried < MAX_FIRM_PAGES; i++) {
+    const u = urls[i];
     if (hostOf(u) !== hostOf(base) || !allowed(pathOf(u))) continue;
+    tried++;
     const page = await deps.fetchText(u).catch(() => ({ ok: false, status: 0, text: "" }));
-    if (page.ok) pages.push({ url: u, text: page.text });
+    if (page.ok) {
+      pages.push({ url: u, text: page.text });
+      // The firm's own contact links go right after this page, before the guessed paths.
+      const norm = (x: string) => x.replace(/\/$/, "");
+      const fresh = contactLinks(page.text, u).filter((l) => !urls.some((x) => norm(x) === norm(l)));
+      urls.splice(i + 1, 0, ...fresh);
+    }
     await deps.sleep(1500);
     const pick = bestAddress(pages, base);
     if (pick.ok && pick.score >= 4) break;

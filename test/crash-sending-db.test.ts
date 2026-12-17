@@ -248,7 +248,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await db.crashLead.create({ data: { firmName: "Kanzlei", email: "info@kanzlei.test", website: "https://kanzlei.test", sourceUrl: "https://kanzlei.test/", source: "test", country: "DE" } });
     await db.crashLead.create({ data: { firmName: "Smith", email: "intake@smith.test", website: "https://smith.test", sourceUrl: "https://smith.test/", source: "test" } });
     let asked = 0;
-    const ask = async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note." }; };
+    const ask = async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note. Would a short demo help?" }; };
     expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 1, blocked: 1, autoApproved: 0 });
     expect(asked).toBe(1);
     expect((await db.crashLead.findFirstOrThrow({ where: { country: "DE" } })).status).toBe("country_blocked");
@@ -447,9 +447,88 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await db.crashLead.create({ data: { firmName: "Dead", email: "info@nomx-law.test", website: "https://nomx-law.test", sourceUrl: "https://nomx-law.test/", source: "test" } });
     await db.crashLead.create({ data: { firmName: "Smith", email: "intake@smith.test", website: "https://smith.test", sourceUrl: "https://smith.test/", source: "test" } });
     let asked = 0;
-    const r = await ce.draftEmails({ mx: mxWithout("nomx-law.test"), ask: async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note." }; } });
+    const r = await ce.draftEmails({ mx: mxWithout("nomx-law.test"), ask: async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note. Would a short demo help?" }; } });
     expect(r).toMatchObject({ drafted: 1, invalid: 1 });
     expect(asked).toBe(1);
     expect((await db.crashLead.findFirstOrThrow({ where: { email: "info@nomx-law.test" } })).status).toBe("invalid_address");
+  });
+
+  // 17 Dec (Verbeterlijst #1): drafts are shorter and link-free; a draft off that shape is asked again once, then waits
+  // for Jarne instead of going out by itself.
+  it("drafting: the model gets the firm's focus and place; a draft with a link or too long is asked again, then held for Jarne", async () => {
+    await setSetting(ce.SETTINGS_KEY, { postalAddress: "1 Main St, Austin, TX 78701" });
+    await db.approval.create({ data: { agentId: ce.AGENT_ID, kind: ce.REVIEW_KIND, title: "t", details: "d", payload: {}, status: "executed" } });
+    await db.crashLead.create({ data: { firmName: "Hill", email: "intake@hill.test", website: "https://hill.test", sourceUrl: "https://hill.test/", source: "test", city: "Tampa", state: "FL", focus: "motorcycle" } });
+    const prompts: string[] = [];
+    const bad = { subject: "Crash animations", body: "Hi team,\n\nSee https://crashexplainer.com. Would a demo help?" };
+    const good = { subject: "Tampa motorcycle crash cases", body: "Hi Hill team,\n\nA short illustrative animation built from your case facts, $390.\n\nWould a short demo help?" };
+    let n = 0;
+    const r = await ce.draftEmails({ mx: okMx, ask: async (o) => { prompts.push(o.prompt); return n++ === 0 ? bad : good; } });
+    expect(r).toMatchObject({ drafted: 1, autoApproved: 1 });
+    expect(prompts[0]).toMatch(/Tampa, FL/);
+    expect(prompts[0]).toMatch(/motorcycle crash cases/);
+    expect(prompts[1]).toMatch(/has a link/);
+    expect((await db.crashEmail.findFirstOrThrow()).subject).toBe("Tampa motorcycle crash cases");
+    await db.crashLead.create({ data: { firmName: "Ray", email: "intake@ray.test", website: "https://ray.test", sourceUrl: "https://ray.test/", source: "test" } });
+    expect(await ce.draftEmails({ mx: okMx, ask: async () => bad })).toMatchObject({ drafted: 1, autoApproved: 0 });
+    expect((await db.crashEmail.findFirstOrThrow({ where: { lead: { email: "intake@ray.test" } } })).status).toBe("draft");
+  });
+
+  // One polite follow-up after 4 business days, only to firms that did not answer, never to a bounced, unsubscribed or
+  // complaining address; counted in the same warm-up caps; threaded under the first e-mail.
+  async function sentFirst(email: string, sentAt: Date, extra: Record<string, unknown> = {}) {
+    const lead = await db.crashLead.create({ data: { firmName: email.split("@")[1], email, website: `https://${email.split("@")[1]}`, sourceUrl: `https://${email.split("@")[1]}/contact`, source: "test", status: "sent", state: "NY", timeZone: "America/New_York", addressScore: 3, ...extra } });
+    return db.crashEmail.create({ data: { leadId: lead.id, subject: "Buffalo crash cases", body: "Hi\n--\nUnsubscribe with one click: {{UNSUBSCRIBE_URL}}", status: "sent", sentAt, mailbox: "jarne1@send1.test", messageId: `<first-${lead.id}@send1.test>`, unsubToken: `tok_${lead.id}` } });
+  }
+  const MON = new Date("2026-12-14T15:00:00Z");
+  const FRI = new Date("2026-12-18T15:00:00Z");
+
+  it("follow-up: drafted once after 4 business days, only for firms that did not answer, bounce, unsubscribe or complain", async () => {
+    await ready({ boxes: 1 });
+    const quiet = await sentFirst("intake@quiet-law.test", MON);
+    const replied = await sentFirst("intake@replied-law.test", MON); await db.crashLead.update({ where: { id: replied.leadId }, data: { status: "replied" } });
+    const bounced = await sentFirst("info@bounce-law.test", MON);
+    await db.crashSendEvent.create({ data: { mailbox: "jarne1@send1.test", domain: "send1.test", emailId: bounced.id, recipient: "info@bounce-law.test", kind: "soft_bounce", at: MON } });
+    await sentFirst("contact@unsub-law.test", MON); await ce.suppress("contact@unsub-law.test", "one-click");
+    await sentFirst("intake@recent-law.test", new Date("2026-12-16T15:00:00Z"));
+    expect(await cs.draftFollowUps({ now: new Date("2026-12-17T20:00:00Z") })).toMatchObject({ drafted: 0 });
+    const r = await cs.draftFollowUps({ now: FRI });
+    expect(r).toMatchObject({ drafted: 1, approved: 1 });
+    const f = await db.crashEmail.findFirstOrThrow({ where: { kind: "followup" }, include: { lead: true } });
+    expect(f).toMatchObject({ followsId: quiet.id, status: "approved", subject: "Buffalo crash cases" });
+    expect(f.lead.email).toBe("intake@quiet-law.test");
+    expect(f.body).toMatch(/Monday/);
+    expect(f.body).toMatch(/Unsubscribe/);
+    expect(f.body).not.toMatch(/https?:\/\/(?!.*UNSUBSCRIBE)/);
+    expect(await cs.draftFollowUps({ now: FRI })).toMatchObject({ drafted: 0 });   // never a second one
+  });
+
+  it("follow-up: sent threaded under the first, inside the same daily cap; a reply that came meanwhile cancels it", async () => {
+    await ready({ boxes: 1 });
+    await sentFirst("intake@quiet-law.test", MON);
+    await sentFirst("intake@late-law.test", MON);
+    await cs.draftFollowUps({ now: FRI });
+    expect(await db.crashEmail.count({ where: { kind: "followup", status: "approved" } })).toBe(2);
+    // a reply arrives from a person at the firm (not the role address), quoting our first e-mail
+    const late = await db.crashEmail.findFirstOrThrow({ where: { kind: "first", lead: { email: "intake@late-law.test" } } });
+    const box = await db.crashMailbox.findFirstOrThrow();
+    const counts = await ci.processInbound([`From: Dana Cole <dcole@late-law.test>\nSubject: Re: Buffalo crash cases\nIn-Reply-To: ${late.messageId}\n\nWe might, call me.`], box);
+    expect(counts.reply).toBe(1);
+    expect((await db.crashLead.findFirstOrThrow({ where: { email: "intake@late-law.test" } })).status).toBe("replied");
+    for (let i = 0; i < 4; i++) await cs.sendTick({ mx: okMx, now: new Date(FRI.getTime() + i * 30 * 60_000), dryRun: false, transport, notify, rand: () => 0 });
+    expect(sent.map((m) => m.to)).toEqual(["intake@quiet-law.test"]);
+    expect(sent[0].headers["In-Reply-To"]).toMatch(/^<first-.+@send1\.test>$/);
+    expect(await db.crashSendEvent.count({ where: { kind: "sent" } })).toBe(1);    // counted like every e-mail (warm-up cap)
+    expect((await db.crashEmail.findFirstOrThrow({ where: { kind: "followup", lead: { email: "intake@late-law.test" } } })).status).toBe("cancelled");
+  });
+
+  it("a reply from a colleague's own address at the firm's domain counts as the firm's reply", async () => {
+    await ready({ boxes: 1 });
+    await sentFirst("intake@colleague-law.test", MON);
+    const box = await db.crashMailbox.findFirstOrThrow();
+    expect((await ci.processInbound(["From: Sam <sam@colleague-law.test>\nSubject: Re: Buffalo crash cases\n\nHow much for two?"], box)).reply).toBe(1);
+    expect((await db.crashLead.findFirstOrThrow({ where: { email: "intake@colleague-law.test" } })).status).toBe("replied");
+    // a stranger on a free-mail domain is not matched to a firm
+    expect((await ci.processInbound(["From: X <someone@gmail.com>\nSubject: hi\n\nhello"], box)).other).toBe(1);
   });
 });

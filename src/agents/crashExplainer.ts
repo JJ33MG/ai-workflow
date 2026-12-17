@@ -9,7 +9,7 @@ import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { askText } from "../lib/claude.js";
 import { processInboxes, type ReplyInfo, replyAlert } from "../lib/crashIntake.js";
-import { nightlyTargets, sendTick, stuckSending } from "../lib/crashSending.js";
+import { draftFollowUps, nightlyTargets, sendTick, stuckSending } from "../lib/crashSending.js";
 import { toDigest, urgent } from "../lib/notify.js";
 import { runCrashLearnDaily, runCrashLearnPropose, runCrashLearnRetro } from "./crashLearning.js";
 import type { AgentDefinition } from "./types.js";
@@ -45,10 +45,13 @@ export const crashExplainerAgent: AgentDefinition = {
     draft_emails: async (p, { log }) => {
       const max = Number(p.max) || (await nightlyTargets()).draft;
       const r = await draftEmails({ max });
+      // 17 Dec (Verbeterlijst #1): one polite follow-up 4 business days after a first e-mail nobody answered (no model
+      // cost: a fixed, honest text); same queue, same warm-up caps, same checks.
+      const f = await draftFollowUps();
       const review = await requestReview({ ask: requestApproval, card: saveCard });
-      await log.info(`Concepten: ${r.drafted} geschreven (doel ${max}${r.invalid ? `, ${r.invalid} adres(sen) afgekeurd door de controle` : ""})${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, review });
+      await log.info(`Concepten: ${r.drafted} geschreven (doel ${max}${r.invalid ? `, ${r.invalid} adres(sen) afgekeurd door de controle` : ""}), ${f.drafted} opvolgmail(s)${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, followUps: f, review });
       if (review) await toDigest("focus", `Crash Explainer: ${review.count} conceptmails wachten op je controle (er wordt niets verstuurd).`, { kind: "crash_review" });
-      return { ...r, review };
+      return { ...r, followUps: f, review };
     },
     // Second lead source: firm websites from a lawful list, checked like OpenStreetMap firms (own site only).
     gather_sites: async (p, { log }) => {
@@ -102,8 +105,8 @@ export const crashExplainerAgent: AgentDefinition = {
     learn_retro: (_p, ctx) => runCrashLearnRetro({ log: ctx.log, taskId: ctx.taskId }),
   },
   taskInfo: {
-    gather_leads: "Zoekt letselschadekantoren in de VS (OpenStreetMap + hun eigen site, alleen info@/intake@, robots.txt gerespecteerd).",
-    draft_emails: "Schrijft korte conceptmails (goedkoop model) volgens de landentabel; de eerste 10 gaan als één goedkeuring naar Jarne, daarna worden goede concepten vanzelf goedgekeurd. Verstuurt niets.",
+    gather_leads: "Zoekt letselschadekantoren in de VS (OpenStreetMap + hun eigen site, alleen algemene adressen zoals intake@/contact@/info@, nooit een persoon; robots.txt gerespecteerd).",
+    draft_emails: "Schrijft korte conceptmails (goedkoop model, 50-80 woorden, geen link, één vraag) volgens de landentabel, plus één opvolgmail 4 werkdagen na een mail zonder antwoord; de eerste 10 gingen als één goedkeuring naar Jarne, daarna worden goede concepten vanzelf goedgekeurd. Verstuurt niets.",
     gather_sites: "Controleert een lijst kantoorsites (tweede leadbron) zoals bij OpenStreetMap: robots.txt, alleen info@/intake@ op de eigen site, bewijs per land.",
     send_tick: "Elke 5 minuten: verstuurt hoogstens 1 mail per mailbox volgens de opwarmcurve, alleen op werkdagen in de werkuren van de ontvanger; pauzeert bij slechte cijfers. Niets zolang DRY_RUN of de poort dicht is.",
     process_inbox: "Leest bounces, antwoorden en klachten via IMAP (alleen als de variabelen bestaan) en zet ze in de cijfers; een antwoord van een kantoor gaat meteen naar Jarne met een concept dat nooit vanzelf verstuurd wordt.",

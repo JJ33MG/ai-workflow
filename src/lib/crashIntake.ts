@@ -4,11 +4,11 @@
 // Hard bounces and unsubscribes are suppressed for good; a reply stops further e-mails to that firm. The AI reply
 // step stays OFF (lib/crashExplainer.ts handleReply only catches unsubscribes while `aiReplies` is false).
 import { db } from "../db.js";
-import { handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
+import { firmKey, handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
 import { envStatus, markInboxRead, type MailboxRow } from "./crashSending.js";
 
 export type InboundKind = "hard_bounce" | "soft_bounce" | "complaint" | "reply" | "unsubscribe" | "other";
-export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string; subject?: string; detail?: string }
+export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string; subject?: string; detail?: string; refs?: string[] }
 /** A firm's reply, handed on at once (review, 16 Dec). */
 export interface ReplyInfo { firm: string; email: string; subject: string; text: string; mailbox: string }
 export type OnReply = (r: ReplyInfo) => Promise<void>;
@@ -47,7 +47,26 @@ export function classifyInbound(raw: string): Inbound {
   }
   const body = raw.split(/\r?\n\r?\n/).slice(1).join("\n\n").slice(0, 4000);
   if (token || quickReplyLabel(`${subject}\n${body}`) === "unsubscribe") return { kind: "unsubscribe", recipient: null, emailId, token, from, text: body };
-  return { kind: "reply", recipient: null, emailId, token, from, text: body, subject };
+  // 17 Dec: the Message-IDs it answers (In-Reply-To, References), so a reply from a colleague's own address still finds
+  // our e-mail (and stops the follow-up).
+  const refs = `${header(raw, "In-Reply-To") ?? ""} ${header(raw, "References") ?? ""}`.match(/<[^<>\s]+>/g) ?? [];
+  return { kind: "reply", recipient: null, emailId, token, from, text: body, subject, refs: [...new Set(refs)].slice(0, 20) };
+}
+
+/**
+ * Our e-mail a reply is about when the headers do not name it: the Message-ID it answers, else the latest e-mail to the
+ * same firm domain (a colleague answering from a personal address at the firm; never for free-mail domains).
+ */
+async function replyTarget(m: Inbound) {
+  if (m.refs?.length) {
+    const byRef = await db.crashEmail.findFirst({ where: { messageId: { in: m.refs } }, include: { lead: true } });
+    if (byRef) return byRef;
+  }
+  const exact = await db.crashEmail.findFirst({ where: { lead: { email: (m.from ?? "").toLowerCase() } }, include: { lead: true }, orderBy: { createdAt: "desc" } });
+  if (exact || !m.from) return exact;
+  const key = firmKey(m.from);
+  if (!("domain" in key)) return null;
+  return db.crashEmail.findFirst({ where: { status: "sent", lead: { email: { endsWith: `@${key.domain}` } } }, include: { lead: true }, orderBy: { sentAt: "desc" } });
 }
 
 /** Records each message against the mailbox it came in on. Re-running the same messages adds nothing twice per e-mail. */
@@ -58,6 +77,7 @@ export async function processInbound(raws: string[], mailbox: { address: string;
     // Which of our e-mails this is about: header id, opt-out token, the bounced recipient, or the replying firm.
     const email = m.emailId ? await db.crashEmail.findUnique({ where: { id: m.emailId }, include: { lead: true } })
       : m.token ? await db.crashEmail.findUnique({ where: { unsubToken: m.token }, include: { lead: true } })
+      : m.kind === "reply" ? await replyTarget(m)
       : await db.crashEmail.findFirst({ where: { lead: { email: (m.recipient ?? m.from ?? "").toLowerCase() } }, include: { lead: true }, orderBy: { createdAt: "desc" } });
     const recipient = email?.lead.email ?? m.recipient ?? m.from;
     if (!recipient || (!email && m.kind === "reply")) { counts.other++; continue; }   // not about our outreach

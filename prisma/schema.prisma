@@ -745,6 +745,8 @@ model CrashLead {
   addressScore      Int?
   addressSource     String?
   mailHost          String?
+  /// The crash type the firm's own site names most (lib/crashMail.ts practiceFocus, 17 Dec): truck, motorcycle, car ...
+  focus             String?
 
   emails CrashEmail[]
 
@@ -769,8 +771,12 @@ model CrashEmail {
   unsubToken String?   @unique
   /// When it was claimed for sending (approved -> sending); one still "sending" 15 minutes later is flagged, never resent.
   claimedAt  DateTime?
+  /// 17 Dec: "first" or "followup" (one polite follow-up after 4 business days, threaded under the first e-mail).
+  kind       String    @default("first")
+  followsId  String?
 
   @@index([status, createdAt])
+  @@index([kind, status])
 }
 
 /// An order from the public offer page (/crash-explainer). status: new | accepted | delivered | cancelled

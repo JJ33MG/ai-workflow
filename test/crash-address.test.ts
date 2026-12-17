@@ -108,3 +108,50 @@ describe("mailHostOf", () => {
     expect(mailHostOf([])).toBeNull();
   });
 });
+
+// 17 Dec (Verbeterlijst #1, 17 mails, 0 answers, 4 info@ bounces): better role addresses, still never a person's.
+// Jarne's approved plan for this business says "alleen info@/intake@" (role addresses only; src/businesses.ts plan,
+// crashCountries.leadGate, Canada's PIPEDA condition): a named attorney's address is never taken, even when the firm
+// publishes it on a bio page. What changes: more intake-type role names (also written new.clients@ / new-cases@),
+// intake/contact before info@ at an equal score, and the firm's own contact link followed when it is not /contact.
+describe("role addresses: more intake names, never a person", async () => {
+  const { isRoleLocal, contactLinks, fetchFirmPages } = await import("../src/lib/crashAddress.js");
+  const origin = "https://smithlaw.com";
+  it("knows intake-type role names with or without separators, and never a person's name", () => {
+    for (const r of ["intake", "new.clients", "new-clients", "newcases", "new_case", "case.evaluation", "freeconsultation", "consult", "referrals", "contact.us", "info"]) expect(isRoleLocal(r)).toBe(true);
+    for (const p of ["john.smith", "jsmith", "j.smith", "maria", "marketing", "careers", "noreply", "webmaster", "billing"]) expect(isRoleLocal(p)).toBe(false);
+  });
+  it("takes new.clients@ (a role written with a dot) and prefers intake/contact over info@ at an equal score", () => {
+    expect(bestAddress([page(`${origin}/contact`, `<main><a href="mailto:new.clients@smithlaw.com">New clients</a></main>`)], origin)).toMatchObject({ ok: true, email: "new.clients@smithlaw.com" });
+    const tie = [page(`${origin}/`, `<main>info@smithlaw.com or contact@smithlaw.com</main>`)];
+    expect(bestAddress(tie, origin)).toMatchObject({ ok: true, email: "contact@smithlaw.com" });
+    const tie2 = [page(`${origin}/`, `<main>contact@smithlaw.com, newcases@smithlaw.com, info@smithlaw.com</main>`)];
+    expect(bestAddress(tie2, origin)).toMatchObject({ ok: true, email: "newcases@smithlaw.com" });
+    // a better-published info@ still wins over a weakly published intake address (score first)
+    const pages = [page(`${origin}/contact`, `<main><a href="mailto:info@smithlaw.com">Email us</a></main><footer>intake@smithlaw.com</footer>`)];
+    expect(bestAddress(pages, origin)).toMatchObject({ ok: true, email: "info@smithlaw.com", score: 4 });
+  });
+  it("a named attorney's address on a bio page is never picked, even as a mailto link", () => {
+    const bio = page(`${origin}/attorneys/jane-doe`, `<main><h1>Jane Doe</h1><a href="mailto:jdoe@smithlaw.com">Email Jane</a> <a href="mailto:jane.doe@smithlaw.com">x</a></main>`);
+    expect(bestAddress([bio], origin)).toMatchObject({ ok: false, reason: "geen algemeen adres" });
+  });
+  it("contactLinks: the firm's own contact or free-consultation links, same site only, contact first, at most 3", () => {
+    const html = `<nav><a href="/about">About</a><a href="https://smithlaw.com/free-case-evaluation/">Free Case Evaluation</a>
+      <a href="/contact-us/?ref=nav#form">Contact Us</a><a href="/reach-us">Get in touch</a><a href="https://other.com/contact">x</a>
+      <a href="mailto:info@smithlaw.com">mail</a><a href="tel:+15125551234">call</a><a href="/brochure-contact.pdf">pdf</a><a href="/schedule-a-consultation">Schedule</a></nav>`;
+    expect(contactLinks(html, `${origin}/`)).toEqual([`${origin}/contact-us/`, `${origin}/reach-us`, `${origin}/free-case-evaluation/`]);
+    expect(contactLinks(`<a href="/contact">Contact</a>`, `${origin}/`)).toEqual([`${origin}/contact`]);
+  });
+  it("fetchFirmPages follows the firm's own contact link (e.g. /contact-us/) when /contact is not its page, robots.txt respected", async () => {
+    const site: Record<string, string> = {
+      [`${origin}/`]: `<main>Truck accident lawyers. <a href="/get-in-touch/">Contact</a> <a href="/private-contact">Contact form</a></main>`,
+      [`${origin}/get-in-touch/`]: `<main><a href="mailto:intake@smithlaw.com">Email our intake team</a></main>`,
+    };
+    const fetched: string[] = [];
+    const deps = { fetchText: async (u: string) => { fetched.push(u); return site[u] ? { ok: true, status: 200, text: site[u] } : { ok: false, status: 404, text: "" }; }, sleep: async () => undefined };
+    const pages = await fetchFirmPages(origin, deps, (p) => !p.startsWith("/private"));
+    expect(fetched).not.toContain(`${origin}/private-contact`);
+    expect(bestAddress(pages, origin)).toMatchObject({ ok: true, email: "intake@smithlaw.com", page: `${origin}/get-in-touch/` });
+    expect(fetched.length).toBeLessThanOrEqual(6);
+  });
+});

@@ -131,3 +131,15 @@ describe("Telegram only through notify.ts", () => {
     }
   });
 });
+
+describe("buildMessage: a follow-up is threaded under the first e-mail (17 Dec)", () => {
+  it("sets In-Reply-To and References to the first e-mail's Message-ID; a first e-mail has neither", () => {
+    const base = { mailbox: { address: "jarne@getcrash.com", displayName: "Jarne" }, to: "intake@smithlaw.com", subject: "Tampa crash cases", body: "Hi", token: "tok_abcdefghij", emailId: "e2", base: "https://brain.test" };
+    const f = buildMessage({ ...base, inReplyTo: "<abc@getcrash.com>" });
+    expect(f.headers["In-Reply-To"]).toBe("<abc@getcrash.com>");
+    expect(f.headers.References).toBe("<abc@getcrash.com>");
+    expect(f.subject).toBe("Tampa crash cases");
+    expect(buildMessage(base).headers["In-Reply-To"]).toBeUndefined();
+  });
+});
+

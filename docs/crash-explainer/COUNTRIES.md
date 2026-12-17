@@ -163,3 +163,15 @@ the drafts, the sender and the offer page follow on their own).
   forbids uses that may cause the SRA reputational damage, and a third-party tool claims its terms forbid unsolicited
   marketing; we could not read the current terms here, so it is not used. Directory addresses also never give implied
   consent in Canada.
+
+## Address policy (17 Dec, Verbeterlijst #1)
+
+- **Role addresses only, never a person's**, not even a named attorney's or case manager's address that the firm
+  publishes on its own bio page. Source: Jarne's approved plan for this business ("leads uit openbare bronnen (alleen
+  info@/intake@)", `src/businesses.ts`); enforced in `crashAddress.bestAddress` and `crashCountries.leadGate`; also what
+  Canada (PIPEDA s. 7.1) and our narrow UK/IE reading need. US CAN-SPAM itself would allow a published professional
+  address (opt-out regime), so widening this for the US only is possible, but it is Jarne's decision, not the Brain's.
+- Within that rule (17 Dec): at most one address per firm, best-published first (score in `crashAddress.ts`); at an equal
+  score intake-type names (intake@, newclients@, newcases@, caseevaluation@, consult@, referrals@ ...) before contact@,
+  before info@ (all 4 of the first hard bounces were info@ aliases); the same names written with a dot, dash or
+  underscore count (new.clients@); the firm's own contact/free-consultation links are followed (max 6 pages, robots.txt).

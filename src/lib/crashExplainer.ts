@@ -19,6 +19,7 @@ import { COUNTRIES, countryRule, detectLegalForm, hasNoSolicitNotice, isServed, 
 import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
 import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
+import { FIRST_MAX_WORDS, SUBJECT_MAX, draftPrompt, draftStyleIssues, practiceFocus } from "./crashMail.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
@@ -300,6 +301,7 @@ async function checkSite(site: string, o: { name?: string; city?: string | null;
     firmName: (o.name ?? host).slice(0, 200), website: origin, city: o.city ?? null, state: o.region ?? null,
     sourceUrl: hit.url, source: o.source, ...lead, ...verified, timeZone: leadTimeZone(o.country, o.region),
     addressScore: pick.score, addressSource: pick.source.slice(0, 200),
+    focus: practiceFocus(pages.map((x) => x.text).join(" "), o.name ?? ""),
   } });
   await done("lead");
   return true;
@@ -448,18 +450,28 @@ export type AskDraft = (o: { prompt: string; system: string }) => Promise<{ subj
 export const realAskDraft: AskDraft = (o) =>
   askJson({ agentId: AGENT_ID, businessId: BUSINESS_ID, purpose: "crash_email_draft", model: config.models.cheap, effort: "low", maxTokens: 700, schema: Draft, ...o });
 
+// 17 Dec (Verbeterlijst #1: 17 sent, 0 replies; evidence and sources in lib/crashMail.ts): shorter, about the firm
+// first, no link in the first e-mail (the demo is offered instead), one easy question, a short specific subject.
 const SYSTEM = `You write short, plain-text B2B cold e-mails for "Crash Explainer", a small studio that makes illustrative 2D/3D
 animations of traffic accidents for personal-injury law firms. Facts you may use, and nothing else:
-- $${PRICE_USD_CENTS / 100} per animation (packs of 3 for $990 and 5 for $1,450), first draft within 72 hours of payment.
+- $${PRICE_USD_CENTS / 100} per animation, first draft within 72 hours of payment.
 - Built only from the facts the firm supplies (police report, diagram, photos, client statement); the firm checks the facts.
 - Every video is labelled "Illustrative animation - not to scale"; it is not an expert reconstruction.
 - Typical use: demand packages, mediation and settlement talks.
-- Four demo animations are on our website, https://crashexplainer.com (the ONLY link you may write; never any other URL,
-  never the firm's own website).
-Rules: under 110 words; no greeting with a person's name (we only have the firm's general address); mention the firm by name
-once; one clear question at the end (would a demo link help / do they have a case where this could help); no claims about
-results, settlements, verdicts, clients or reviews; no "guarantee"; no urgency tricks; no "Re:" or "Fwd:" in the subject;
-subject under 60 characters and honest about the offer. Do NOT add a signature, address or unsubscribe line (added later).
+- Short demo animations exist; we send one when they ask.
+How to write it:
+- 50-80 words in the body (never more than ${FIRST_MAX_WORDS}), 2-3 short paragraphs, no bullet points.
+- Greet "Hi <firm name> team," (we only have the firm's general address, never a person's name).
+- First sentence is about THEM: the kind of case their own website says they handle and, if given, their city or state
+  (e.g. "When a truck case in Houston turns on who changed lanes first, ..."). Do not claim you read their cases or know
+  their clients; only what the facts given say.
+- One or two sentences on what we make and the price, honestly.
+- NO links, NO web addresses, no attachments: end with ONE easy yes/no question offering the demo, e.g. "Worth sending
+  you a short demo?". Exactly one question mark in the whole e-mail.
+- Subject: 2-6 words, under ${SUBJECT_MAX} characters, specific to their place or case type (e.g. "Houston truck crash
+  cases"), honest about the topic; no "Re:" or "Fwd:", no "free", no urgency, no exclamation mark.
+- No claims about results, settlements, verdicts, clients or reviews; no "guarantee"; no urgency tricks.
+- Do NOT add a signature, address or unsubscribe line (added later).
 Return JSON {subject, body}.`;
 
 /**
@@ -527,9 +539,17 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
     if (!v.ok) { if (v.permanent) invalid++; else unchecked++; continue; }
     try {
       const rule = countryRule(lead.country) ?? COUNTRIES.US;
-      const raw = await ask({ system: SYSTEM, prompt: `Firm: ${lead.firmName}${lead.city ? `, ${lead.city}` : ""}${lead.state ? `, ${lead.state}` : ""}, ${rule.name}. Website: ${lead.website}. Write the e-mail${lead.country === "US" ? "" : " (British spelling; speeds in the units used there)"}.` });
+      const prompt = draftPrompt(lead, rule.name);
+      let raw = await ask({ system: SYSTEM, prompt });
+      // 17 Dec: a draft off the shape (link, too long, not one closing question, long subject) is asked again once;
+      // if it is still off it waits for Jarne instead of going out by itself.
+      let style = draftStyleIssues(raw);
+      if (style.length) {
+        raw = await ask({ system: SYSTEM, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${style.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
+        style = draftStyleIssues(raw);
+      }
       const e = finishEmail(raw, s, lead.country);
-      const ok = auto && complianceIssues(e, s, lead.country).length === 0;
+      const ok = auto && complianceIssues(e, s, lead.country).length === 0 && style.length === 0;
       await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft" } });
       await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "drafted" } });
       drafted++;
@@ -1148,7 +1168,7 @@ export async function crashView() {
     settings: { ...s, canSend: gate },
     pageUrl: crashSiteUrl(),
     leads: { total: Object.values(leads).reduce((a, b) => a + b, 0), byStatus: leads, suppressed },
-    drafts: drafts.map((d) => ({ id: d.id, status: d.status, firm: d.lead.firmName, to: d.lead.email, country: d.lead.country, source: d.lead.sourceUrl, subject: d.subject, body: d.body, issues: complianceIssues(d, s, d.lead.country) })),
+    drafts: drafts.map((d) => ({ id: d.id, status: d.status, kind: d.kind, firm: d.lead.firmName, to: d.lead.email, country: d.lead.country, source: d.lead.sourceUrl, subject: d.subject, body: d.body, issues: complianceIssues(d, s, d.lead.country) })),
     orders: withFiles,
     filesKey,
     termsVersion: TERMS_VERSION,

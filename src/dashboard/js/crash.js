@@ -158,7 +158,7 @@ function sendingPanel(v) {
     sd.queue.length ? h("div", { class: "table-wrap" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, ...["Kantoor", "Adres", "Land", "Lokale tijd", "Nu in werkuren", "Adrescontrole", "Geblokkeerd"].map((x) => h("th", {}, x)))),
       h("tbody", {}, ...sd.queue.map((q) => h("tr", {},
-        h("td", {}, q.firm), h("td", {}, q.to), h("td", {}, q.country), h("td", {}, `${q.local} (${q.timeZone})`),
+        h("td", {}, q.kind === "followup" ? `${q.firm} (opvolgmail)` : q.firm), h("td", {}, q.to), h("td", {}, q.country), h("td", {}, `${q.local} (${q.timeZone})`),
         h("td", {}, q.workingNow ? "✅" : "—"), h("td", {}, q.check === "ok" ? (q.address ? `✅ ${q.address}` : "✅ (plek op site nog na te kijken)") : q.check ?? "nog niet"), h("td", {}, q.blocked ?? "")))))) : empty("Geen goedgekeurde mails in de wachtrij.", true),
     h("details", {}, h("summary", {}, "Mailbox toevoegen of wijzigen"), mailboxForm()),
     h("details", {}, h("summary", {}, "Opwarm- en tempo-instellingen"), sendingConfigForm(c)));
@@ -217,7 +217,7 @@ function settingsForm(s) {
 
 function draftCard(d) {
   return h("div", { class: "panel" },
-    h("p", { class: "flush" }, h("strong", {}, d.firm), ` · ${d.to} · ${d.country ?? "US"} · ${DRAFT[d.status] ?? d.status}`),
+    h("p", { class: "flush" }, h("strong", {}, d.firm), ` · ${d.to} · ${d.country ?? "US"} · ${DRAFT[d.status] ?? d.status}${d.kind === "followup" ? " · opvolgmail" : ""}`),
     h("p", { class: "muted flush" }, "Gevonden op: ", h("a", { href: d.source, target: "_blank", rel: "noopener" }, d.source)),
     h("p", {}, h("strong", {}, "Onderwerp: "), d.subject),
     h("pre", { class: "game-submit" }, d.body),
