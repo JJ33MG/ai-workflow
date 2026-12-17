@@ -68,6 +68,8 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 
 - [x] (17 dec 13:35 live, akkoord Jarne) (17 dec, gevonden bij RoamGem 29) RoamGem: een trip binnen één land met plaatsnamen zonder land ("Ljubljana" -> "Piran") mist het vignet en de landbrandstofprijs (backend/src/utils/routeGems.ts, countryOfAddress); land afleiden uit de geocode van de stop. Kosten die bezoekers zien: eerst Jarnes akkoord
 
+- [ ] (17 dec, docs/apify-store/GET-USERS.md) Datawinkel: Top Sights is onzichtbaar in de Store-zoekfunctie (waarschijnlijk geen KYC). Jarne: identiteit bevestigen (Console > Development > Insights > Payouts > Verify identity), titel + SEO-velden, logo + profiel. Claude: README herschrijven (Apify-opbouw), kleinere prefill, kortingen per abonnement, dagelijkse zichtbaarheidscheck
+
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
