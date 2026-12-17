@@ -86,11 +86,12 @@ describe("scores and the critic's gates", () => {
     expect(totalScore({ ...s, novelty: 99 })).toBe(totalScore({ ...s, novelty: 10 }));
   });
 
-  it("fails basic, local, unproven, audience-dependent or risky candidates", () => {
+  it("fails basic, local, unproven or risky candidates; needing an own audience no longer blocks (Jarne 17 Dec)", () => {
     const none = { basic: false, local: false, unproven: false, needsAudience: false, banRisk: false };
     expect(criticGates(s, none)).toEqual([]);
     expect(criticGates({ ...s, novelty: 5 }, none)).toEqual(["te basic"]);
-    expect(criticGates(s, { ...none, local: true, needsAudience: true })).toEqual(["te lokaal", "heeft een eigen publiek nodig"]);
+    expect(criticGates(s, { ...none, local: true, needsAudience: true })).toEqual(["te lokaal"]);
+    expect(criticGates(s, { ...none, needsAudience: true })).toEqual([]);
     expect(criticGates({ ...s, evidence: 3, risk: 2 }, none)).toEqual(["onbewezen vraag", "juridisch of ban-risico"]);
   });
 
