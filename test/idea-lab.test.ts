@@ -182,3 +182,12 @@ describe("scoreboard and settings", () => {
     expect(labSettings({ capCents: 5000, pitchesPerDay: 9, candidates: "x" })).toMatchObject({ capCents: 100, pitchesPerDay: 2, candidates: 20 });
   });
 });
+
+describe("Jarne's benchmark (17 Dec): ideas like Crash Explainer", () => {
+  it("is a kept taste lesson that the generator's guidance carries", () => {
+    const l = SEED_LESSONS.find((x) => x.key === "taste-like-crash-explainer");
+    expect(l).toMatchObject({ kind: "taste", polarity: "prefer" });
+    expect(l!.rule).toMatch(/Crash Explainer/);
+    expect(JSON.stringify(buildGuidance(seeded))).toMatch(/Crash Explainer/);
+  });
+});

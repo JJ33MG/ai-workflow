@@ -63,6 +63,9 @@ export const SEED_LESSONS: Omit<LessonLike, "status" | "support" | "against" | "
   { key: "hard-evidence", kind: "hard", polarity: "prefer", rule: "Elk idee steunt op bewijs: een bestaand voorbeeld dat geld verdiende, met bedrag en bron.", pattern: null, why: "Zoals de handelsagent: niets op een uitleg alleen." },
   { key: "taste-not-basic", kind: "taste", polarity: "avoid", rule: "Nooit het eerste idee dat iedereen heeft: als Jarne het in 5 minuten zelf had kunnen bedenken, is het te basic.", pattern: null,
     why: "Jarne 15 dec: twee batches afgewezen als \"super basic\", \"heel out of the box\" gevraagd." },
+  { key: "taste-like-crash-explainer", kind: "taste", polarity: "prefer", pattern: null,
+    rule: "De lat is Crash Explainer: een professionele zakelijke koper met geld en een terugkerend, duur probleem (advocaten, verzekeraars, aannemers, artsenpraktijken...) betaalt $300-1.500 per opdracht voor iets dat alleen onze eigen productie (animatie, video, data, AI) snel en goedkoop maakt; vindbaar via openbare registers en gerichte e-mail, niet via een eigen publiek. Geen goedkope abonnementjes van $9 voor hobbyisten.",
+    why: "Jarne 17 dec over de 10 beste ideeën: \"oké, maar het kan beter; niet zo goed als de Crash Explainer\"." },
 ];
 
 // ---------- evidence ----------
