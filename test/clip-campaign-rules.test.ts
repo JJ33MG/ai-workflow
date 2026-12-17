@@ -1,7 +1,7 @@
 // 15 Dec: new campaigns (Dune Awakening Wave 2, Plotsy) with rules the pipeline must follow exactly: a different client
 // tag per platform, hashtags that only count from a date, a last day, words that may never appear, and Dropbox footage.
 import { describe, expect, it } from "vitest";
-import { campaignHashtags, clipDescription, clipFilter, footageDownload, forbiddenIn, missingFootage, onScreenLines, pickCampaign, type Campaign } from "../src/lib/clipping.js";
+import { CLIP_LAYOUT, CLIP_LAYOUTS, campaignHashtags, captionStyle, clipDescription, clipFilter, footageDownload, forbiddenIn, missingFootage, onScreenLines, pickCampaign, type Campaign } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -108,5 +108,42 @@ describe("the picture (render filter)", () => {
   });
   it("burns in the spoken words for talk clips", () => {
     expect(clipFilter({ srt: "/tmp/a.srt" })).toContain("subtitles=filename='/tmp/a.srt'");
+  });
+});
+
+describe("the bigger layout (17 Dec: bigger footage, sharper captions)", () => {
+  it("is the default; the old layout stays available as 'classic'", () => {
+    expect(CLIP_LAYOUT).toBe("big");
+    expect(clipFilter({})).toBe(clipFilter({ layout: "big" }));
+    // classic is exactly the picture of before 17 Dec
+    expect(clipFilter({ layout: "classic" })).toContain("[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[v1]");
+    expect(captionStyle("classic")).toBe("FontName=Noto Sans,Bold=1,FontSize=11,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=70");
+  });
+  it("footage is a zoomed centre crop 960 px tall (half the frame, was 608), starting under the hook text", () => {
+    const fc = clipFilter({ layout: "big" });
+    expect(fc).toContain("[b]scale=-2:960,crop=1080:960[fg];[bg][fg]overlay=0:560[v1]");
+    const L = CLIP_LAYOUTS.big;
+    expect(L.textBottom).toBeLessThanOrEqual(560);
+    // a 16:9 source keeps the middle ~63% of its width, so the action in the middle stays in
+    expect(1080 / (960 * 16 / 9)).toBeGreaterThan(0.6);
+    // footage ends above the bottom UI band (Shorts/Reels: bottom ~20% at least)
+    expect(560 + 960).toBeLessThanOrEqual(1920 * 0.8);
+  });
+  it("captions: pixel units, big bold white with a thick black outline, above the bottom UI and clear of the right buttons", () => {
+    const st = captionStyle("big");
+    expect(st).toContain("PlayResX=1080,PlayResY=1920");
+    expect(st).toContain("Bold=1");
+    expect(st).toContain("FontSize=84");
+    expect(st).toContain("PrimaryColour=&H00FFFFFF");
+    expect(st).toContain("OutlineColour=&H00000000");
+    expect(st).toContain("Outline=7");
+    expect(st).toContain("Alignment=2");
+    const n = (k: string) => Number(new RegExp(`${k}=(\\d+)`).exec(st)?.[1]);
+    // bottom of the caption block at 1920 - MarginV: between 60% and 66% of the height, above Google's 1248 px line
+    expect(1920 - n("MarginV")).toBeGreaterThanOrEqual(1920 * 0.6);
+    expect(1920 - n("MarginV")).toBeLessThanOrEqual(1248);
+    expect(n("MarginR")).toBeGreaterThanOrEqual(192);
+    expect(n("MarginL")).toBe(n("MarginR"));
+    expect(clipFilter({ srt: "/tmp/a.srt" })).toContain(`force_style='${st}'`);
   });
 });

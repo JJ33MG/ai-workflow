@@ -125,12 +125,33 @@ export function onScreenLines(lines: string[], type: string, c: Pick<Campaign, "
   return [hit ?? (c.types.find((t) => t.name === type) ?? c.types[0]).lines[0]];
 }
 
+/** The picture layouts. `classic` is the picture until 17 Dec (footage fitted to the width, 1080x608 in the middle,
+ *  small captions in libass's 384x288 units). `big` (17 Dec, werklijst "betere layout"): the footage as a zoomed centre
+ *  crop 960 px tall (half the frame; a 16:9 source keeps its middle ~63%), right under the hook text and ending at 1520,
+ *  above the bottom UI band; captions in pixel units, 84 px bold white with a 7 px black outline (was ~73 px with ~13 px), their bottom at 1220
+ *  (Google's Shorts safe zone: nothing below 1248, nothing in the right 192 px; Reels are looser), cut into pieces of at
+ *  most 5 words. Set CLIP_LAYOUT back to "classic" to restore the old picture. */
+export const CLIP_LAYOUTS = {
+  classic: { fgHeight: 0, fgTop: -1, textBottom: 640, captionWords: 0,
+    caption: "FontName=Noto Sans,Bold=1,FontSize=11,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=70" },
+  big: { fgHeight: 960, fgTop: 560, textBottom: 540, captionWords: 5,
+    caption: "PlayResX=1080,PlayResY=1920,FontName=Noto Sans,Bold=1,FontSize=84,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H80000000,BorderStyle=1,Outline=7,Shadow=2,Alignment=2,MarginL=200,MarginR=200,MarginV=700" },
+} as const;
+export type ClipLayout = keyof typeof CLIP_LAYOUTS;
+export const CLIP_LAYOUT: ClipLayout = "big";
+
+/** The libass style of the burned-in captions. */
+export const captionStyle = (layout: ClipLayout = CLIP_LAYOUT) => CLIP_LAYOUTS[layout].caption;
+
 /** The ffmpeg picture: blurred zoomed footage behind, the footage in the middle, the text layer (input 1), optionally the
  *  spoken words burned in and the campaign's logo (input 2) top right. */
-export function clipFilter({ srt, logo }: { srt?: string; logo?: boolean }): string {
-  const caps = srt ? `,subtitles=filename='${srt}':force_style='FontName=Noto Sans,Bold=1,FontSize=11,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=70'` : "";
+export function clipFilter({ srt, logo, layout = CLIP_LAYOUT }: { srt?: string; logo?: boolean; layout?: ClipLayout }): string {
+  const L = CLIP_LAYOUTS[layout];
+  const caps = srt ? `,subtitles=filename='${srt}':force_style='${L.caption}'` : "";
+  const fg = L.fgHeight ? `[b]scale=-2:${L.fgHeight},crop=1080:${L.fgHeight}[fg]` : "[b]scale=1080:-2[fg]";
+  const at = L.fgTop >= 0 ? `0:${L.fgTop}` : "0:(H-h)/2";
   const base = "[0:v]fps=30,split[a][b];[a]scale=-2:1920,crop=1080:1920,boxblur=28:2,eq=brightness=-0.12:saturation=0.9[bg];"
-    + `[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[v1];[v1][1:v]overlay=0:0${caps}`;
+    + `${fg};[bg][fg]overlay=${at}[v1];[v1][1:v]overlay=0:0${caps}`;
   return logo ? `${base}[v2];[2:v]scale=300:-1[logo];[v2][logo]overlay=W-w-50:120,format=yuv420p[v]` : `${base},format=yuv420p[v]`;
 }
 
@@ -229,9 +250,19 @@ const ts = (s: number) => {
   return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)},${p(ms % 1000, 3)}`;
 };
 
-/** The captions of a window as .srt, timed from the window's start. */
-export function srtFor(segs: Segment[], win: { start: number; end: number }): string {
-  return segs.filter((s) => s.end > win.start && s.start < win.end)
-    .map((s, i) => `${i + 1}\n${ts(s.start - win.start)} --> ${ts(Math.min(s.end, win.end) - win.start)}\n${s.text.trim()}\n`)
+/** The captions of a window as .srt, timed from the window's start. With maxWords, a long segment is cut into pieces
+ *  of at most that many words, each shown for its share of the segment's time (17 Dec: short captions read on a phone). */
+export function srtFor(segs: Segment[], win: { start: number; end: number }, maxWords = 0): string {
+  const pieces = segs.filter((s) => s.end > win.start && s.start < win.end).flatMap((s) => {
+    const words = s.text.trim().split(/\s+/).filter(Boolean);
+    if (!maxWords || words.length <= maxWords) return [{ start: s.start, end: s.end, text: s.text.trim() }];
+    const n = Math.ceil(words.length / maxWords), per = Math.ceil(words.length / n), step = (s.end - s.start) / words.length;
+    return Array.from({ length: n }, (_, i) => {
+      const a = i * per, b = Math.min(words.length, a + per);
+      return { start: s.start + a * step, end: s.start + b * step, text: words.slice(a, b).join(" ") };
+    });
+  }).filter((p) => p.end > win.start && p.start < win.end);
+  return pieces
+    .map((p, i) => `${i + 1}\n${ts(Math.max(p.start, win.start) - win.start)} --> ${ts(Math.min(p.end, win.end) - win.start)}\n${p.text}\n`)
     .join("\n");
 }

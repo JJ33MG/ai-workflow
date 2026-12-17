@@ -107,6 +107,14 @@ describe("on-screen text", () => {
     expect((svg.match(/<text /g) ?? []).length).toBeGreaterThanOrEqual(3);
     expect(svg).toContain('stroke="#000"');
   });
+  it("ends above the footage of the chosen layout", async () => {
+    const { textSvg } = await import("../src/agents/clipping.js");
+    const { CLIP_LAYOUTS } = await import("../src/lib/clipping.js");
+    const ys = (svg: string) => [...svg.matchAll(/ y="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(Math.max(...ys(textSvg(["one", "two"], "big")))).toBeLessThanOrEqual(CLIP_LAYOUTS.big.textBottom);
+    expect(Math.max(...ys(textSvg(["one", "two"], "classic")))).toBeLessThanOrEqual(640);
+    expect(Math.max(...ys(textSvg(["one", "two"], "classic")))).toBeGreaterThan(560);
+  });
 });
 
 describe("clipLength", () => {

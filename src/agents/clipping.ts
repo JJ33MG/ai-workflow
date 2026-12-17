@@ -18,7 +18,7 @@ import { scoutTask } from "../lib/crScout.js";
 import { transcribe } from "../lib/transcribe.js";
 import {
   type Campaign, type Footage, candidateWindows, clipDescription, clipLength, loadCampaigns, loadPosted, loadUsed, pickCampaign, parseScenes, postedToday, addUsed, appendPosted, updatePosted,
-  type Segment, srtFor, submitList, talkWindows,
+  type Segment, srtFor, submitList, talkWindows, CLIP_LAYOUT, CLIP_LAYOUTS, type ClipLayout,
   footageName, missingFootage, campaignHashtags, footageDownload, forbiddenIn, clipFilter, onScreenLines,
 } from "../lib/clipping.js";
 import { toDigest, urgent } from "../lib/notify.js";
@@ -94,10 +94,10 @@ const Pick = z.object({
 });
 
 /** The on-screen text as a transparent layer: white with a black outline, ending just above the footage strip. */
-export function textSvg(lines: string[]): string {
+export function textSvg(lines: string[], layout: ClipLayout = CLIP_LAYOUT): string {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const wrapped = lines.flatMap((l) => wrap(l, 28));
-  const lh = 74, bottom = 640, top = bottom - lh * wrapped.length;
+  const lh = 74, bottom = CLIP_LAYOUTS[layout].textBottom, top = bottom - lh * wrapped.length;
   const rows = wrapped.map((l, i) => `<text x="540" y="${top + i * lh + 58}" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-weight="600" font-size="62" fill="#fff" stroke="#000" stroke-width="8" paint-order="stroke" stroke-linejoin="round">${esc(l)}</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${rows.join("")}</svg>`;
 }
@@ -241,7 +241,7 @@ async function makeTalkClip(campaign: Campaign, posted: Awaited<ReturnType<typeo
     const name = `clip-${randomBytes(8).toString("hex")}.mp4`;
     const out = path.join(videosDir(), name);
     const srt = `${out}.srt`;
-    await writeFile(srt, srtFor(segs, w));
+    await writeFile(srt, srtFor(segs, w, CLIP_LAYOUTS[CLIP_LAYOUT].captionWords));
     await render(file, [w.start, w.end], choice.lines, out, srt, campaign.logo ? await footageFile(campaign.logo) : undefined);
     const videoUrl = `${config.publicUrl.replace(/\/$/, "")}/files/videos/${name}`;
     await keepVideo({ business: "clipping", title: `${campaign.name}: ${choice.title}`.slice(0, 120), videoUrl, note: `${campaign.name}, ${f.name} ${Math.round(w.start)}-${Math.round(w.end)} s (talk)` });

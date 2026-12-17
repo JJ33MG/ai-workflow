@@ -31,4 +31,13 @@ describe("talk clips", () => {
     expect(srt).toContain("3\n00:00:19,000 --> 00:00:32,000\n");
     expect(srt).not.toContain("Welcome");
   });
+  it("splits long sentences into short caption pieces (at most N words), timed by length, when asked", () => {
+    const srt = srtFor(segs, { start: 6, end: 14 }, 5);
+    const blocks = srt.trim().split(/\n\n/);
+    expect(blocks.length).toBe(2);
+    expect(blocks[0]).toBe("1\n00:00:00,000 --> 00:00:04,000\nSo the first company I");
+    expect(blocks[1]).toBe("2\n00:00:04,000 --> 00:00:08,000\nsold, I sold for nothing.");
+    // without a limit: whole segments, as before
+    expect(srtFor(segs, { start: 6, end: 14 }).trim().split(/\n\n/).length).toBe(1);
+  });
 });
