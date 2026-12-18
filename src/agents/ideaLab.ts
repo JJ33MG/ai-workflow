@@ -171,6 +171,8 @@ export const LENSES = [
   "B2B micro-tools in app marketplaces (Shopify, Chrome Web Store, Figma, Slack, Zapier) with disclosed MRR in odd niches",
   "personalised or 'made for you' digital products (not print) that sell at scale, with revenue",
   "licensing or selling content to other businesses (stock video, game assets, data, training sets), with numbers",
+  "small studios or solo operators selling done-for-you media or data work to professionals (law firms, insurers, contractors, clinics, real estate) at $300-2,000 per job, found through public registers or directories, with disclosed revenue or order counts",
+  "agencies that make animations, visual explainers or evidence-style visuals for professional clients (legal, insurance, engineering, medical) and state their prices and volume",
 ];
 
 const LENS_CURSOR = "ideas.lensCursor";
