@@ -249,7 +249,7 @@ const PitchSchema = z.object({
 
 const ABOUT =
   "Jarne is a solo founder in Prague running an 'AI Agency Brain': Claude agents that build and run online businesses. Small budget, little time, " +
-  "no sales work, no face on camera, no personal identity on the shops. Goal now: something that SELLS, to the whole English-speaking world.";
+  "no sales work by Jarne himself (outreach the Brain runs on its own, like Crash Explainer's cold e-mail to firms from public registers, is fine), no face on camera, no personal identity on the shops. Goal now: something that SELLS, to the whole English-speaking world.";
 const ADVANTAGES = UNFAIR_ADVANTAGES.map((a) => `- ${a}`).join("\n");
 
 interface Row { id: string; concept: Concept; scores: Scores; gates: string[]; total: number; critic?: string; taste?: string; rebuttal?: string; debate?: string; verdict: string; ideaId?: string }
@@ -306,7 +306,7 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
       `Write ${count} raw business candidates. Each one transplants a proven money-maker from the evidence (cite its URL in evidenceUrls, exactly as listed) ` +
       "into a new angle that one of our advantages makes cheap or unique. Go far out of the box: combine unrelated things, serve buyers nobody serves, " +
       "sell to businesses as well as people. Different sectors; at most a quarter about travel, video or games. Everything English-first and international. " +
-      "Each must SELL something concrete (buyer, price with a number) and say how the first 10 buyers find it without Jarne doing sales. " +
+      "Each must SELL something concrete (buyer, price with a number) and say how the first 10 buyers find it without Jarne doing sales himself (search, marketplaces, or outreach the Brain sends on its own). " +
       "whyNotObvious: why Jarne would not have thought of it himself. Keep fields short (max 25 words each).\n\n" +
       `Already proposed (never repeat or rephrase):\n${past.slice(0, 120).map((t) => `- ${t}`).join("\n") || "- none"}`,
   });

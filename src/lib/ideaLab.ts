@@ -52,8 +52,8 @@ export const SEED_LESSONS: Omit<LessonLike, "status" | "support" | "against" | "
     pattern: "\\b(quiz\\w*|printables?|printba\\w*|escape[- ]rooms?|kleurplat\\w*|colou?ring[- ]?(book|pages?)|kleurboek\\w*|activity book)\\b", why: "Quizpakket en printbare escape room afgewezen 15 dec." },
   { key: "hard-stopped", kind: "hard", polarity: "avoid", rule: "Niets op Etsy, eBay, dropshipping of Amazon KDP (gestopt of geparkeerd sinds 15 dec).",
     pattern: "\\b(etsy|ebay|dropship\\w*|kdp)\\b", why: "Jarne 15 dec: Etsy, eBay, dropshipping gestopt; kleurboeken geparkeerd." },
-  { key: "hard-no-sales-work", kind: "hard", polarity: "avoid", rule: "Geen dienst waarbij Jarne zelf klanten moet zoeken of bedienen (Fiverr/Upwork-diensten, vertalen, cold e-mail, bellen).",
-    pattern: "\\b(fiverr|upwork|cold[- ]?(e-?mail|outreach|call\\w*)|vertaaldienst|translation service)\\b", why: "Jarne 5 dec: geen saleswerk; Fiverr-vertaaldienst afgewezen 15 dec." },
+  { key: "hard-no-sales-work", kind: "hard", polarity: "avoid", rule: "Geen dienst waarbij Jarne zelf klanten moet zoeken of bedienen (Fiverr/Upwork-diensten, vertalen, zelf bellen of zelf mailen). Verkoop die het Brain zelf doet (gerichte e-mail uit openbare registers, zoals Crash Explainer) mag wel.",
+    pattern: "\\b(fiverr|upwork|cold[- ]?call\\w*|vertaaldienst|translation service)\\b", why: "Jarne 5 dec: geen saleswerk; Fiverr-vertaaldienst afgewezen 15 dec. Jarne 17 dec: de lat is Crash Explainer, dat het Brain zelf per e-mail verkoopt." },
   { key: "hard-commodity", kind: "hard", polarity: "avoid", rule: "Geen commodity-tool die al honderd keer bestaat (PDF-converters, bankafschrift naar Excel, toegankelijkheidsscans, dunne AI-wrappers).",
     pattern: "\\b(pdf[- ]?(to|naar)[- ]?(excel|csv)|bank ?statements?|bankafschrift\\w*|accessibility (scan\\w*|checker)|toegankelijkheid\\w*|ai[- ]wrapper)\\b", why: "StatementSheet en toegankelijkheidsscan afgewezen 15 dec." },
   { key: "hard-rejected-15dec", kind: "hard", polarity: "avoid", rule: "Al afgewezen als basic op 15 dec: bladmuziek-arrangementen, 3D-printontwerpen, levensverhaal-boeken, GPX-posters.",
@@ -216,7 +216,7 @@ const FEEDBACK_RULES: { re: RegExp; key: string; rule: string; polarity: Polarit
   { re: /te veel werk|te lang|te traag|duurt te lang|te complex|ingewikkeld/i, key: "taste-fast-build", rule: "Bouwbaar door de agents in dagen, niet maanden; eerste euro binnen 30 dagen.", polarity: "prefer" },
   { re: /verkoopt (niet|niks)|geen (geld|kopers|vraag)|verdient niet|wie betaalt|niemand betaalt/i, key: "taste-proven-payers", rule: "Alleen waar al aantoonbaar betaald wordt voor iets gelijkaardigs (bedrag en bron).", polarity: "prefer" },
   { re: /publiek|volgers|audience|followers/i, key: "taste-no-audience-needed", rule: "Werkt zonder eigen publiek: kopers vinden het via zoeken, marktplaatsen of het product zelf.", polarity: "prefer" },
-  { re: /sales|klanten benaderen|cold|bellen|acquisitie/i, key: "hard-no-sales-work", rule: "", polarity: "avoid" },
+  { re: /zelf (verkopen|bellen|mailen)|klanten benaderen|acquisitie/i, key: "hard-no-sales-work", rule: "", polarity: "avoid" },
   { re: /saai|niet leuk|geen zin|boring/i, key: "taste-fun", rule: "Iets waar Jarne zelf enthousiast van wordt: speels, verrassend of opvallend.", polarity: "prefer" },
 ];
 

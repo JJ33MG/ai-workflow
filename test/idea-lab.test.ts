@@ -192,3 +192,13 @@ describe("Jarne's benchmark (17 Dec): ideas like Crash Explainer", () => {
     expect(JSON.stringify(buildGuidance(seeded))).toMatch(/Crash Explainer/);
   });
 });
+
+describe("Crash Explainer-style selling (Jarne 17-18 Dec)", () => {
+  it("the no-sales-work rule blocks Jarne doing sales himself, not outreach the Brain does on its own", () => {
+    const l = SEED_LESSONS.find((x) => x.key === "hard-no-sales-work")!;
+    const re = new RegExp(l.pattern!, "i");
+    expect(re.test("Sold to injury firms by cold email the Brain sends itself")).toBe(false);
+    expect(re.test("Fiverr translation gig")).toBe(true);
+    expect(l.rule).toMatch(/Brain/);
+  });
+});
