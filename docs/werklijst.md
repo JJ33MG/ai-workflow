@@ -78,7 +78,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 
 - [ ] (17 dec, docs/apify-store/GET-USERS.md) Datawinkel: Top Sights is onzichtbaar in de Store-zoekfunctie (waarschijnlijk geen KYC). Jarne: identiteit bevestigen (Console > Development > Insights > Payouts > Verify identity), titel + SEO-velden, logo + profiel. Claude (17 dec, klaar): README herschreven (2.400 woorden), kleinere prefill, teksten en kortingen in docs/apify-store/LISTING-UPDATE.md, dagelijkse zichtbaarheidscheck 07:43 op het dashboard; Jarne: apify push + Console-stappen
 
-- [ ] (18 dec) RoamGem: 4 tests in backend/src/community/seed.test.ts falen al sinds begin december ("team moments"); oorzaak zoeken en oplossen
+- [x] (18 dec 16:30, roadgem 58bf45a: testdata had generieke namen sinds de filter van 9 dec; alle 609 tests groen) (18 dec) RoamGem: 4 tests in backend/src/community/seed.test.ts falen al sinds begin december ("team moments"); oorzaak zoeken en oplossen
 
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
