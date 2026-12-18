@@ -47,6 +47,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "17 4 * * *", agentId: "scout", type: "idea_research", label: "Elke nacht om 04:17: bewijsbank (web + X) aanvullen", staleAfterMin: 26 * 60 },
   { cron: "37 6 * * *", agentId: "scout", type: "idea_lab", label: "Dagelijks om 06:37: ideeënlab (kandidaten, criticus, debat, hoogstens 2 pitches)", staleAfterMin: 26 * 60 },
   { cron: "23 5 * * 0", agentId: "scout", type: "idea_retro", label: "Elke zondag om 05:23: retro van het ideeënlab (lessen, scorebord)", staleAfterMin: 8 * 24 * 60 },
+  { cron: "53 5 * * 0", agentId: "scout", type: "idea_calibrate", label: "Elke zondag om 05:53: ijking van de criticus (goedgekeurde ideeën moeten slagen, afgewezen falen)", staleAfterMin: 8 * 24 * 60 },
   // Datawinkel (Jarne, 15 Dec): the whole Apify Store read every Monday night (read only), proposals after it, a Sunday retro.
   { cron: "37 4 * * 1", agentId: "datawinkel", type: "store_snapshot", label: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders", staleAfterMin: 8 * 24 * 60 },
   { cron: "47 6 * * 1", agentId: "datawinkel", type: "datawinkel_lab", label: "Elke maandag om 06:47: kandidaat-Actors, poorten en criticus, hoogstens 2 voorstellen", staleAfterMin: 8 * 24 * 60 },

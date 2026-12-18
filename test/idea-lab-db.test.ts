@@ -70,8 +70,9 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     await db.ideaLesson.deleteMany();
     await db.idea.deleteMany();
     await db.cost.deleteMany({ where: { agentId: "scout" } });
-    await db.setting.deleteMany({ where: { OR: [{ key: { startsWith: "ideas." } }, { key: { startsWith: "tg.out." } }, { key: { startsWith: "tg.digest" } }] } });
+    await db.setting.deleteMany({ where: { OR: [{ key: { startsWith: "ideas." } }, { key: { startsWith: "tg.out." } }, { key: { startsWith: "tg.digest" } }, { key: { startsWith: "tg.dig." } }] } });
     await db.agent.upsert({ where: { id: "scout" }, create: { id: "scout", name: "Scout", phase: 1 }, update: {} });
+    await db.task.deleteMany({ where: { agentId: "scout", type: "idea_calibrate" } });
   };
   beforeEach(reset);
   afterAll(async () => { await reset(); const g = globalThis as Record<string, unknown>; delete g.window; delete g.document; delete g.Node; });
@@ -196,6 +197,84 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect((await getSetting<{ current: { version: number } }>(lab.GUIDANCE_KEY))?.current.version).toBe(3);
   });
 
+
+  // ---- the critic's calibration (18 Dec) ----
+  const { CALIBRATION_SET } = await import("../src/lib/ideaCalibration.js");
+  /** A critic that does what Jarne would (or, with `wrong`, fails these keys as "local" and passes every negative). */
+  const calCritic = (wrong: string[] = []) => ({
+    reviews: CALIBRATION_SET.map((it, index) => {
+      const good = it.expect === "pass";
+      const miss = wrong.includes(it.key);
+      return { index, scores: { novelty: good || miss ? 7 : 2, evidence: 7, timeToSale: 6, cost: 8, risk: 7, fit: 8 },
+        basic: !good && !miss, local: good && miss, unproven: false, needsAudience: false, banRisk: false, attack: "x" };
+    }),
+  });
+  const seen: { purpose: string; system: string; prompt: string }[] = [];
+  const recordingAi = (over: Record<string, unknown> = {}): Ai => {
+    const base = fakeAi(over);
+    return { ...base, json: (async (o: { purpose: string; system: string; prompt: string }) => { seen.push(o); return (base.json as (x: unknown) => Promise<unknown>)(o); }) as unknown as Ai["json"] };
+  };
+
+  it("the lab's critic gets the rubric, the calibration anchors and what each candidate's evidence says", async () => {
+    seen.length = 0;
+    await lab.runLab({ now: NOW, ai: recordingAi() });
+    const c = seen.find((x) => x.purpose === "idea_lab_critic")!;
+    expect(c.system).toMatch(/new to the buyer's market/i);
+    expect(c.system).toContain("Crash Explainer");
+    expect(c.system).not.toMatch(/most raw ideas deserve novelty below 6/);
+    expect(c.prompt).toContain("Shelter data API | payer: pet apps | $2k MRR");
+    const d = seen.find((x) => x.purpose === "idea_lab_debate")!;
+    expect(d.system).toMatch(/adjacent proof counts/i);
+    expect(d.prompt).not.toMatch(/fail when it is basic, local, unproven, needs our own audience/);
+    // Never calibrated: the lab queues the first calibration itself, with the old critic for comparison.
+    const t = await db.task.findFirstOrThrow({ where: { agentId: "scout", type: "idea_calibrate" } });
+    expect(t.payload).toMatchObject({ legacy: true, reason: "eerste ijking" });
+  });
+
+  it("calibration: a critic that judges like Jarne passes and is stored; nothing goes to the digest", async () => {
+    seen.length = 0;
+    const r = await lab.runCalibration({ now: NOW, ai: recordingAi({ idea_lab_calibrate_current: calCritic() }) });
+    expect(r).toMatchObject({ ok: true, misses: [] });
+    const st = await getSetting<import("../src/agents/ideaLab.js").StoredCalibration>(lab.CALIBRATION_KEY);
+    expect(st?.current.rows.find((x) => x.key === "crash-explainer")).toMatchObject({ passed: true, ok: true });
+    expect(st?.history).toHaveLength(1);
+    expect(seen.map((x) => x.purpose)).toEqual(["idea_lab_calibrate_current"]);
+    expect(seen[0].prompt).toContain("$3,000-15,000+ per animation");
+    expect(await db.setting.count({ where: { key: { startsWith: "tg.dig." } } })).toBe(0);
+  });
+
+  it("calibration: a miscalibrated critic is a digest warning naming the miss; legacy scores the old critic too", async () => {
+    seen.length = 0;
+    const bad = calCritic(["crash-explainer", "sheetsmith"]);
+    const r = await lab.runCalibration({ now: NOW, legacy: true, ai: recordingAi({ idea_lab_calibrate_current: bad, idea_lab_calibrate_legacy: bad }) });
+    expect(r.ok).toBe(false);
+    expect(r.misses?.join(" ")).toMatch(/Crash Explainer zou moeten slagen maar faalt \(te lokaal\)/);
+    expect(r.misses?.join(" ")).toMatch(/SheetSmith zou falen maar haalt/);
+    expect(r.legacy?.ok).toBe(false);
+    expect(seen.find((x) => x.purpose === "idea_lab_calibrate_legacy")?.system).toMatch(/most raw ideas deserve novelty below 6/);
+    const digests = await db.setting.findMany({ where: { key: { startsWith: "tg.dig." } } });
+    expect(JSON.stringify(digests.map((d) => d.value))).toMatch(/criticus zit ernaast/);
+  });
+
+  it("calibration: coach notes that break a passing calibration are reverted to the last version that passed", async () => {
+    await lab.saveGuidance({ critic: "fair notes" }, "v1", NOW);
+    await lab.runCalibration({ now: NOW, ai: fakeAi({ idea_lab_calibrate_current: calCritic() }) });
+    await lab.saveGuidance({ critic: "be brutal: nothing is novel" }, "v2", NOW);
+    const r = await lab.runCalibration({ now: NOW, ai: fakeAi({ idea_lab_calibrate_current: calCritic(["crash-explainer"]) }) });
+    expect(r.reverted).toEqual({ from: 2, to: 1 });
+    const g = await lab.currentGuidance();
+    expect(g.version).toBe(3);
+    expect(g.critic).toContain("fair notes");
+  });
+
+  it("calibration stops at the lab's daily cap; a retro with new notes queues a calibration", async () => {
+    await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 60, currency: "EUR", occurredAt: NOW } });
+    expect(await lab.runCalibration({ now: NOW, ai: fakeAi() })).toMatchObject({ skipped: expect.stringMatching(/daglimiet/) });
+    await db.cost.deleteMany({ where: { agentId: "scout" } });
+    await lab.runRetro({ now: NOW, ai: fakeAi() });
+    expect(await db.task.count({ where: { agentId: "scout", type: "idea_calibrate", status: "pending" } })).toBe(1);
+  });
+
   it("the dashboard view: evidence, candidates, lessons, scoreboard, cost", async () => {
     await lab.runLab({ now: NOW, ai: fakeAi() });
     const v = await lab.labView(NOW);
@@ -207,8 +286,9 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect(v.businesses.length).toBeGreaterThan(0);
   });
 
-  it("the Ideeën page renders the lab as text nodes (cost, scoreboard, candidates with the debate, lessons)", async () => {
+  it("the Ideeën page renders the lab as text nodes (cost, scoreboard, candidates with the debate, lessons, calibration)", async () => {
     await lab.runLab({ now: NOW, ai: fakeAi() });
+    await lab.runCalibration({ now: NOW, ai: fakeAi({ idea_lab_calibrate_current: calCritic(["crash-explainer"]) }) });
     const view = JSON.parse(JSON.stringify(await lab.labView(NOW)));
     const g = globalThis as Record<string, unknown>;
     const box = new FakeNode("div");
@@ -219,6 +299,7 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     const { renderIdeaLab } = await import("../src/dashboard/js/ideas.js");
     await renderIdeaLab();
     const text = box.textContent;
-    for (const s of ["Ideeënlab", "Kost vandaag", "Scorebord", "Shelter Signal", "Overleeft het debat.", "Bewijsbank: 2", "Gehouden", "gepitcht"]) expect(text).toContain(s);
+    for (const s of ["Ideeënlab", "Kost vandaag", "Scorebord", "Shelter Signal", "Overleeft het debat.", "Bewijsbank: 2", "Gehouden", "gepitcht",
+      "IJking van de criticus ❌", "Crash Explainer zou moeten slagen", "Claim Walkthrough Videos (blind)"]) expect(text).toContain(s);
   });
 });

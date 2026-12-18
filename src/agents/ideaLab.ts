@@ -13,12 +13,15 @@ import { db, getSetting, setSetting, updateSetting } from "../db.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import {
-  type Concept, type Guidance, type LessonLike, type Scores, SCORE_DIMS, SEED_LESSONS, UNFAIR_ADVANTAGES, applySignals, buildGuidance, criticGates,
+  type Concept, type EvidenceLine, type Guidance, type LessonLike, type Scores, CRITIC_RUBRIC, CRITIC_TASK, LAB_ABOUT, SCORE_DIMS, SEED_LESSONS, UNFAIR_ADVANTAGES,
+  applySignals, buildGuidance, criticCandidateList, criticGates, criticSystem,
   dedupeEvidence, feedbackSignals, guardRetroLesson, labSettings, normalizeUrl, pickWinners, preGates, ranked, scoreboard, totalScore, voteSignals,
   type LabSettings, type Scoreboard, type Signal,
 } from "../lib/ideaLab.js";
+import { CALIBRATION_SET, type CalRow, type CalSummary, calibrationAnchors, calibrationSummary, judgeCalibration, legacyCriticSystem } from "../lib/ideaCalibration.js";
 import { tasteDigest } from "../lib/ideas.js";
 import { startOfDay } from "../lib/money.js";
+import { enqueueOnce } from "../lib/tasks.js";
 import { pragueClock, toDigest } from "../lib/notify.js";
 import { type PitchInput, createPitch } from "../lib/pitches.js";
 import type { TaskContext } from "./types.js";
@@ -249,9 +252,7 @@ const PitchSchema = z.object({
   summary: z.string(), whyNow: z.string(), money: z.string(), cost: z.string(), effort: z.string(), firstStep: z.string(), risks: z.string(), body: z.string(),
 });
 
-const ABOUT =
-  "Jarne is a solo founder in Prague running an 'AI Agency Brain': Claude agents that build and run online businesses. Small budget, little time, " +
-  "no sales work by Jarne himself (outreach the Brain runs on its own, like Crash Explainer's cold e-mail to firms from public registers, is fine), no face on camera, no personal identity on the shops. Goal now: something that SELLS, to the whole English-speaking world.";
+const ABOUT = LAB_ABOUT;
 const ADVANTAGES = UNFAIR_ADVANTAGES.map((a) => `- ${a}`).join("\n");
 
 interface Row { id: string; concept: Concept; scores: Scores; gates: string[]; total: number; critic?: string; taste?: string; rebuttal?: string; debate?: string; verdict: string; ideaId?: string }
@@ -276,6 +277,8 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
     if (err instanceof CapReached) { await o.log?.warn(`Ideeënlab overgeslagen: ${err.message}`, undefined, o.taskId); return { skipped: err.message }; }
     throw err;
   }
+  // Never calibrated yet (first run after the 18 Dec fix): check the critic right away, old against new.
+  if (!(await getSetting(CALIBRATION_KEY))) await enqueueOnce(LAB_AGENT, "idea_calibrate", { legacy: true, reason: "eerste ijking" });
   // A first day (or Jarne's own topic): fill the bank first.
   if ((await db.ideaEvidence.count()) < 5 || (origin === "topic" && o.topic)) {
     try { await runResearch({ now, ai, focus: origin === "topic" ? `${o.topic} (and adjacent, unusual angles of it)` : undefined, log: o.log, taskId: o.taskId }); }
@@ -283,7 +286,10 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
   }
 
   const evidence = await db.ideaEvidence.findMany({ orderBy: [{ usedCount: "asc" }, { createdAt: "desc" }], take: 40 });
-  const bankUrls = new Set((await db.ideaEvidence.findMany({ select: { url: true } })).map((e) => e.url));
+  const bank = new Map((await db.ideaEvidence.findMany({ select: { url: true, what: true, payer: true, amount: true } })).map((e) => [e.url, e as EvidenceLine]));
+  const bankUrls = new Set(bank.keys());
+  /** What a candidate's cited URLs say in the bank, so the critic judges the proof itself (18 Dec). */
+  const citedEvidence = (c: Concept) => c.evidenceUrls.map((u) => bank.get(normalizeUrl(u) ?? "")).filter((e): e is EvidenceLine => !!e);
   const lessons = await allLessons();
   const guide = await currentGuidance();
   const past = [
@@ -324,12 +330,10 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
     if (alive().length) {
       await assertCap(s, now, "de criticus");
       const list = alive().map((r) => `#${r.id} ${JSON.stringify(r.concept)}`).join("\n");
+      // The same critic the weekly calibration checks (rubric + anchors + the cited evidence), see src/lib/ideaCalibration.ts.
       const crit = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_critic", model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: 8000,
-        system: `You are the devil's advocate of an idea lab. ${ABOUT} Attack every candidate: is it basic or obvious (something Jarne already thought of)? ` +
-          "local (one country/language)? unproven (no real payers)? does it need our own audience or followers? legal, platform or ban risk? " +
-          "is the first-10-buyers path real? Score 0-10 (novelty, evidence strength, timeToSale = speed to first euro, cost = cheapness, risk = SAFETY, " +
-          `fit with our advantages). Be harsh: most raw ideas deserve novelty below 6.\n\n${guide.critic}`,
-        prompt: `Candidates:\n${list}\n\nFor each, by index: scores, the five flags, and attack = the strongest objection in one Dutch sentence.` });
+        system: criticSystem(guide.critic, calibrationAnchors()),
+        prompt: `Candidates:\n${criticCandidateList(alive().map((r) => ({ id: r.id, concept: r.concept, evidence: citedEvidence(r.concept) })))}\n\n${CRITIC_TASK}` });
       const tasteLessons = lessons.filter((l) => l.kind === "taste" && l.status === "kept").map((l) => `- ${l.polarity === "prefer" ? "LIKES" : "DISLIKES"}: ${l.rule}`).join("\n");
       await assertCap(s, now, "de smaakrechter");
       const taste = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_taste", model: config.models.cheap, effort: "low", schema: TasteSchema, maxTokens: 4000,
@@ -353,9 +357,9 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
       await assertCap(s, now, "het debat");
       const list = finalists.map((r) => `#${r.id} ${JSON.stringify(r.concept)}\nCritic: ${r.critic}\nTaste judge: ${r.taste ?? "-"}\nScores: ${JSON.stringify(r.scores)}`).join("\n\n");
       const deb = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_debate", model: config.models.mid, effort: "medium", schema: DebateSchema, maxTokens: 8000,
-        system: `You run the final debate of an idea lab. ${ABOUT}\n\n${guide.critic}`,
+        system: `You run the final debate of an idea lab. ${ABOUT}\n\n${CRITIC_RUBRIC}\n\n${guide.critic}`,
         prompt: `${list}\n\nFor each finalist: rebuttal = the proposer's best answer to the critic (Dutch, max 2 sentences); then judge honestly whether the idea still stands ` +
-          "(verdict pass/fail: fail when it is basic, local, unproven, needs our own audience, risky, or the first buyers are wishful), final scores 0-10, and summary = " +
+          "(verdict pass/fail: fail when it is basic, local, unproven, risky, or the first buyers are wishful, as the rubric defines them; needing our own audience alone is no reason to fail), final scores 0-10, and summary = " +
           "the debate in 2 Dutch sentences. Pass at most 3." });
       for (const r of finalists) {
         const d = deb.rounds.find((x) => String(x.index) === r.id);
@@ -494,6 +498,8 @@ export async function runRetro(o: { now?: Date; ai?: Ai; log?: TaskContext["log"
     }
     await learn(sig, "retro", now);
     await saveGuidance({ generator: retro.generatorNotes, critic: retro.criticNotes }, `retro ${today(now)}: ${retro.summary}`, now);
+    // New coach notes change the critic: check it against the calibration set right away (it reverts notes that break it).
+    await enqueueOnce(LAB_AGENT, "idea_calibrate", { reason: "retro" });
   }
   const w = board.weeks[0];
   const line = `Ideeënlab-week: ${w ? `${w.pitched} gepitcht, ${w.build} gekozen, ${w.no} nee${w.basicComplaints ? `, ${w.basicComplaints}× "te basic"` : ""}` : "nog geen pitches"}` +
@@ -503,10 +509,80 @@ export async function runRetro(o: { now?: Date; ai?: Ai; log?: TaskContext["log"
   return { votes: votes.ideas, changes: [...votes.changes, ...outcomeChanges], accepted, refused, scoreboard: board };
 }
 
+// ---------- calibration of the critic (18 Dec) ----------
+
+export const CALIBRATION_KEY = "ideas.calibration";
+
+export interface CalRun extends CalSummary { variant: "current" | "legacy"; rows: CalRow[] }
+export interface StoredCalibration {
+  at: string; model: string; guidanceVersion: number; reason: string;
+  current: CalRun; legacy?: CalRun; reverted?: { from: number; to: number } | null;
+  history: { at: string; ok: boolean; guidanceVersion: number; positives: CalSummary["positives"]; negatives: CalSummary["negatives"]; misses: string[] }[];
+}
+
+/**
+ * Runs the real critic (same prompt, same cheap model, same gates as the daily lab) on the calibration set: Jarne's
+ * approved ideas must pass, his rejected ones must fail. Weekly and after every retro. On a miss: a digest line, and
+ * when the retro's new coach notes broke a calibration that passed before, those notes are reverted (the lab's own,
+ * reversible guidance; the rubric in code is Claude's to fix through the Verbeterlijst). `legacy` also scores the
+ * 15-17 Dec critic for a before/after comparison. Costs 1-2 cheap calls within the lab's daily cap.
+ */
+export async function runCalibration(o: { now?: Date; ai?: Ai; legacy?: boolean; reason?: string; log?: TaskContext["log"]; taskId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const ai = o.ai ?? realAi;
+  const s = await loadLabSettings();
+  await seedLessons();
+  try { await assertCap(s, now, "de ijking"); } catch (err) {
+    if (err instanceof CapReached) { await o.log?.warn(`Ideeënlab-ijking overgeslagen: ${err.message}`, undefined, o.taskId); return { skipped: err.message }; }
+    throw err;
+  }
+  const guide = await currentGuidance();
+  const run = async (variant: "current" | "legacy"): Promise<CalRun> => {
+    const list = variant === "current"
+      ? criticCandidateList(CALIBRATION_SET.map((it, i) => ({ id: String(i), concept: it.concept, evidence: it.evidence })))
+      : CALIBRATION_SET.map((it, i) => `#${i} ${JSON.stringify(it.concept)}`).join("\n");
+    const crit = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_calibrate_${variant}`, model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: 8000,
+      system: variant === "current" ? criticSystem(guide.critic, calibrationAnchors()) : legacyCriticSystem(guide.critic),
+      prompt: `Candidates:\n${list}\n\n${CRITIC_TASK}` });
+    const rows = judgeCalibration(CALIBRATION_SET, crit.reviews);
+    return { variant, rows, ...calibrationSummary(rows) };
+  };
+  const current = await run("current");
+  let legacy: CalRun | undefined;
+  if (o.legacy) {
+    try { await assertCap(s, now, "de oude criticus"); legacy = await run("legacy"); }
+    catch (err) { if (!(err instanceof CapReached)) throw err; }
+  }
+
+  const prev = await getSetting<StoredCalibration>(CALIBRATION_KEY);
+  const history = prev?.history ?? [];
+  let reverted: StoredCalibration["reverted"] = null;
+  if (!current.ok && guide.version > 0) {
+    // The last version of the coach notes that passed, older than the current one: go back to it.
+    const good = history.find((h) => h.ok && h.guidanceVersion < guide.version && h.guidanceVersion > 0);
+    if (good) { await revertGuidance(good.guidanceVersion, now); reverted = { from: guide.version, to: good.guidanceVersion }; }
+  }
+  const stored: StoredCalibration = {
+    at: now.toISOString(), model: config.models.cheap, guidanceVersion: guide.version, reason: o.reason ?? "wekelijks",
+    current, ...(legacy ? { legacy } : {}), reverted,
+    history: [{ at: now.toISOString(), ok: current.ok, guidanceVersion: guide.version, positives: current.positives, negatives: current.negatives, misses: current.misses }, ...history].slice(0, 12),
+  };
+  await setSetting(CALIBRATION_KEY, stored);
+  const extra = reverted ? ` Richtlijnen van versie ${reverted.from} teruggezet naar ${reverted.to}.` : "";
+  if (!current.ok) {
+    await toDigest("ideeen", `${current.line}${extra}`, { kind: "idea_calibration", now });
+    await o.log?.warn(`${current.line}${extra}`, { misses: current.misses, legacy: legacy ? { ok: legacy.ok, misses: legacy.misses } : undefined }, o.taskId);
+  } else {
+    await o.log?.info(`${current.line}${legacy ? ` (oude criticus: ${legacy.positives.passed}/${legacy.positives.of} door, ${legacy.negatives.failed}/${legacy.negatives.of} tegengehouden)` : ""}`, { legacy: legacy?.misses }, o.taskId);
+  }
+  return { ok: current.ok, misses: current.misses, positives: current.positives, negatives: current.negatives, reverted, legacy: legacy ? { ok: legacy.ok, misses: legacy.misses } : undefined };
+}
+
 // ---------- the dashboard ----------
 
 export async function labView(now = new Date()) {
   await seedLessons();
+  const calibration = await getSetting<StoredCalibration>(CALIBRATION_KEY);
   const [settings, spent, evidenceCount, evidence, lastRun, guidance, lessons, board] = await Promise.all([
     loadLabSettings(), labSpentToday(now), db.ideaEvidence.count(), db.ideaEvidence.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
     getSetting<Record<string, unknown>>(LAST_RUN_KEY), getSetting<StoredGuidance>(GUIDANCE_KEY), db.ideaLesson.findMany({ orderBy: [{ kind: "asc" }, { support: "desc" }] }), loadScoreboard(now),
@@ -522,5 +598,8 @@ export async function labView(now = new Date()) {
     scoreboard: board,
     guidance: guidance ? { version: guidance.current.version, at: guidance.current.at, reason: guidance.current.reason, notes: guidance.current.notes, history: guidance.history.map((h) => ({ version: h.version, at: h.at, reason: h.reason })) } : null,
     built, businesses: BUSINESSES.map((b) => ({ id: b.id, name: b.name })),
+    calibration: calibration ? { at: calibration.at, reason: calibration.reason, model: calibration.model, guidanceVersion: calibration.guidanceVersion, reverted: calibration.reverted ?? null,
+      current: calibration.current, legacy: calibration.legacy ?? null, history: calibration.history } : null,
+    calibrationSet: CALIBRATION_SET.map((i) => ({ key: i.key, title: i.concept.title, expect: i.expect, anchor: i.anchor, source: i.source })),
   };
 }

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { SCHEDULE } from "../src/scheduler.js";
 import type { Incident } from "../src/lib/opsLearning.js";
 import {
-  type Finding, RULES, checkFindings, crashFindings, digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings,
+  type Finding, RULES, checkFindings, crashFindings, digestLine, calibrationFindings, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings,
   parseClaudeRules, parseDay, parseWerklijst, planAutoStart, precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings, tokens,
 } from "../src/lib/selfImprove.js";
 import { clashes } from "./scheduleHelper.js";
@@ -110,6 +110,12 @@ describe("Verbeterlijst: findings", () => {
   it("idea lab days with 0 passing ideas; Crash Explainer paused (ban risk = Jarne) and mails without answers ('zelf')", () => {
     expect(ideaLabFindings([{ day: "2026-12-17", candidates: 20, passed: 0 }, { day: "2026-12-16", candidates: 18, passed: 2 }])[0]).toMatchObject({ key: "idealab:zero-pass", autonomy: "zelf" });
     expect(ideaLabFindings([{ day: "2026-12-16", candidates: 18, passed: 2 }])).toEqual([]);
+    // The critic's weekly calibration (18 Dec): a miss is a work item for Claude (the rubric is code), not for Jarne.
+    const cal = calibrationFindings({ at: "2026-12-20T04:53:00Z", ok: false, misses: ["Crash Explainer zou moeten slagen maar faalt (te lokaal)"], positives: { passed: 3, of: 4 }, negatives: { failed: 8, of: 8 } });
+    expect(cal[0]).toMatchObject({ key: "idealab:calibration", source: "idealab", autonomy: "zelf", impact: "high" });
+    expect(cal[0].problem).toContain("Crash Explainer zou moeten slagen");
+    expect(calibrationFindings({ at: "2026-12-20T04:53:00Z", ok: true, misses: [], positives: { passed: 4, of: 4 }, negatives: { failed: 8, of: 8 } })).toEqual([]);
+    expect(calibrationFindings(null)).toEqual([]);
     const base = { gateOk: true, reasons: [], paused: [], globalPause: null, sent14: 17, replies: 0, orders14: 0 };
     expect(crashFindings({ ...base })).toEqual([expect.objectContaining({ key: "crash:no-replies", autonomy: "zelf", impact: "high" })]);
     expect(crashFindings({ ...base, sent14: 5 })).toEqual([]);

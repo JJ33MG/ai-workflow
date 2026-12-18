@@ -42,7 +42,7 @@ export interface LessonLike {
  * never dropped or changed by learning; a `pattern` hit on a candidate's title or pitch line fails it before any debate.
  */
 export const SEED_LESSONS: Omit<LessonLike, "status" | "support" | "against" | "origin">[] = [
-  { key: "hard-local", kind: "hard", polarity: "avoid", rule: "Altijd breed, internationaal en Engelstalig; nooit voor één land of taal (België, Vlaanderen, Nederland, Tsjechië, ...).",
+  { key: "hard-local", kind: "hard", polarity: "avoid", rule: "Altijd breed, internationaal en Engelstalig voor een groot publiek; nooit voor België/Vlaanderen, één klein land of één niet-Engelse taal (België, Vlaanderen, Nederland, Tsjechië, ...). Beginnen in één grote Engelstalige markt (VS, VK) mag: Crash Explainer begint bij Amerikaanse kantoren.",
     pattern: "\\b(belgi\\w*|vlaander\\w*|vlaams\\w*|flemish|flanders|wallon\\w*|nederland\\w*|the netherlands|dutch[- ]speaking|czech\\w*|tsjech\\w*|praag|prague)\\b", why: "Jarne 15 dec: \"Waarom geef je mij ideeën over België?\"" },
   { key: "hard-templates", kind: "hard", polarity: "avoid", rule: "Geen sjablonen of templates (Notion, Google Sheets, Excel, Canva, Framer).",
     pattern: "\\b(templates?|sjablo\\w*|notion|canva|framer|spreadsheets?)\\b", why: "Afgewezen 15 dec als basic (SheetSmith, Framer-sjablonen)." },
@@ -202,6 +202,57 @@ export interface Ranked { id: string; total: number; gates: string[] }
 export const ranked = <T extends Ranked>(xs: T[]) => xs.filter((x) => !x.gates.length).sort((a, b) => b.total - a.total);
 /** The pitches of the day: passed the debate too, above the minimum total, at most `max`. */
 export const pickWinners = <T extends Ranked>(xs: T[], max: number) => ranked(xs).filter((x) => x.total >= MIN.total).slice(0, Math.max(0, max));
+
+// ---------- the critic's prompt (shared by the daily lab and its calibration) ----------
+
+export const LAB_ABOUT =
+  "Jarne is a solo founder in Prague running an 'AI Agency Brain': Claude agents that build and run online businesses. Small budget, little time, " +
+  "no sales work by Jarne himself (outreach the Brain runs on its own, like Crash Explainer's cold e-mail to firms from public registers, is fine), no face on camera, no personal identity on the shops. Goal now: something that SELLS, to the whole English-speaking world.";
+
+/**
+ * How the critic scores (18 Dec): the 15-17 Dec critic was told "be harsh: most raw ideas deserve novelty below 6" with
+ * the bar at 6, read "competitors exist" as basic, "US only" as local and "our exact product has no revenue" as
+ * unproven, so every candidate failed for 3 days and Crash Explainer itself would have. These definitions follow how
+ * Jarne decided (CLAUDE.md "Idea bar", 17 Dec); src/lib/ideaCalibration.ts checks them every week.
+ */
+export const CRITIC_RUBRIC = [
+  "How to score (0-10 each). Be strict but calibrated: score like the anchors below, not harsher by default.",
+  "- novelty: is it NEW TO THE BUYER'S MARKET or a new way to deliver it (much cheaper or faster through our own production: animation, video, data, AI agents)? " +
+    "Incumbents who charge far more do NOT make it basic: they are the proof. Basic (novelty 0-4) is the generic first idea anyone has in 5 minutes: " +
+    "templates, print-on-demand, quiz packs or printables, a thin AI wrapper or chatbot, a directory with paid listings, a cheap consumer or hobby app or subscription, " +
+    "a freelance service on Fiverr or Upwork, or a near-copy of something Jarne already rejected.",
+  "- evidence: does someone ALREADY PAY for a similar result? Adjacent proof counts (competitor or agency prices, case studies, marketplace payouts), with amount and source. " +
+    "7-9 = professional buyers demonstrably pay at least our price for a similar result; 5-6 = payers exist but the link is indirect; " +
+    "0-4 = nobody is shown paying for anything similar, or the cited evidence is about something else. Our exact product having no revenue yet is normal, not 'unproven'.",
+  "- timeToSale = speed to the first euro; cost = cheapness to start and run; risk = SAFETY (10 = no legal, platform or ban risk); fit = how much our advantages make it cheap or unique.",
+  "Flags: basic = true only for the generic first-idea kinds above, never just because competitors exist. " +
+    "local = true for one city or region, one small country, or a non-English language; one large English-speaking market (the US, the UK, Canada or Australia) is NOT local: Crash Explainer sells to US firms first. " +
+    "unproven = true only when evidence is below 5. needsAudience weighs in the scores but never blocks (Jarne, 17 Dec). banRisk = real legal or account-ban risk.",
+  "The bar is Crash Explainer: a professional business buyer with money and a recurring, costly problem pays $300-1,500 per job for something our production makes fast; " +
+    "first buyers reached by e-mail the Brain sends itself to firms from public registers are a real path. Cheap subscriptions for hobbyists are not.",
+  `A candidate passes with novelty >= ${MIN.novelty}, evidence >= ${MIN.evidence}, risk >= ${MIN.risk} and none of basic, local, unproven or banRisk.`,
+].join("\n");
+
+/** The critic's system prompt: the rubric, the calibration anchors and the lessons (hard rules and taste). */
+export function criticSystem(guideCritic: string, anchors: string): string {
+  return `You are the devil's advocate of an idea lab. ${LAB_ABOUT} Attack every candidate: is it basic (a generic first idea)? local? unproven (nobody pays for anything similar)? ` +
+    "does it need our own audience? legal, platform or ban risk? is the first-10-buyers path real?\n\n" +
+    `${CRITIC_RUBRIC}\n\nAnchors (how Jarne decided; score like this):\n${anchors}\n\n${guideCritic}`;
+}
+
+export const CRITIC_TASK = "For each, by index: scores, the five flags, and attack = the strongest objection in one Dutch sentence.";
+
+export interface EvidenceLine { url: string; what: string; payer: string; amount: string }
+
+/** The candidates as the critic sees them: the concept plus what its cited evidence says (not only a bare URL). */
+export function criticCandidateList(rows: { id: string; concept: Concept; evidence: EvidenceLine[] }[]): string {
+  return rows.map((r) => {
+    const ev = r.evidence.length
+      ? r.evidence.map((e) => `  - ${e.what} | payer: ${e.payer} | ${e.amount} | ${e.url}`).join("\n")
+      : "  - (none of the cited URLs is in the evidence bank)";
+    return `#${r.id} ${JSON.stringify(r.concept)}\n Evidence it cites:\n${ev}`;
+  }).join("\n");
+}
 
 // ---------- learning ----------
 

@@ -21,7 +21,7 @@ import { toDigest } from "../lib/notify.js";
 import { type DoneRun, type TaskLike, incidentsOf } from "../lib/opsLearning.js";
 import {
   type CheckInput, type CrashInput, type Finding, IMPROVER_KPIS, type Item, type ItemStatus, ITEM_STATUSES, type JarneDoc, type Precedent, checkFindings, crashFindings, cut,
-  digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
+  calibrationFindings, digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
   precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings,
 } from "../lib/selfImprove.js";
 import { enqueueOnce } from "../lib/tasks.js";
@@ -125,6 +125,10 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
     }
     return ideaLabFindings([...by.values()]);
   }, []);
+  const calibration = await safe("ijking", async () => {
+    const c = await getSetting<{ at: string; current: { ok: boolean; misses: string[]; positives: { passed: number; of: number }; negatives: { failed: number; of: number } } }>("ideas.calibration");
+    return calibrationFindings(c ? { at: c.at, ...c.current } : null);
+  }, []);
 
   const crash = await safe("crash", async () => {
     if (!isActiveBusiness("crash-explainer")) return [];
@@ -137,7 +141,7 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
     return crashFindings({ ...gate, paused: [], globalPause: null, sent14, replies, orders14 });
   }, []);
 
-  const findings = [...seo, ...proposals, ...experiments, ...failures, ...checks, ...live, ...kpis, ...ideas, ...crash].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
+  const findings = [...seo, ...proposals, ...experiments, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
   return { findings, errors };
 }
 

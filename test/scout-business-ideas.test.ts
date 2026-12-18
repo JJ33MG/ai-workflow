@@ -6,7 +6,7 @@ describe("Scout: from 30 Nov only new business ideas, every day (Jarne)", () => 
   // 15 Dec: the idea lab replaces the 08:00 run: research at night, the lab before breakfast, a retro on Sunday.
   it("runs the idea lab daily (research, lab) and its retro weekly; the weekly Brain review no longer sends ideas", () => {
     const scout = SCHEDULE.filter((s) => s.agentId === "scout");
-    expect(scout.map((s) => [s.type, s.cron])).toEqual([["idea_research", "17 4 * * *"], ["idea_lab", "37 6 * * *"], ["idea_retro", "23 5 * * 0"]]);
+    expect(scout.map((s) => [s.type, s.cron])).toEqual([["idea_research", "17 4 * * *"], ["idea_lab", "37 6 * * *"], ["idea_retro", "23 5 * * 0"], ["idea_calibrate", "53 5 * * 0"]]);
   });
 
   it("files every daily idea as a new business, whatever kind the model picked", () => {

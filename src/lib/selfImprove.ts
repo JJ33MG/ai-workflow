@@ -350,6 +350,21 @@ export function ideaLabFindings(daysIn: { day: string; candidates: number; passe
   }];
 }
 
+/** The idea critic's weekly calibration (18 Dec): Jarne's approved ideas must pass it, his rejected ones fail. */
+export interface CalibrationInput { at: string; ok: boolean; misses: string[]; positives: { passed: number; of: number }; negatives: { failed: number; of: number } }
+
+export function calibrationFindings(c: CalibrationInput | null): Finding[] {
+  if (!c || c.ok) return [];
+  return [{
+    key: "idealab:calibration", source: "idealab", businessId: null,
+    title: "Ideeënlab: de criticus oordeelt niet zoals Jarne",
+    problem: `IJking van ${nlDate(c.at)}: ${c.positives.passed}/${c.positives.of} goedgekeurde ideeën door, ${c.negatives.failed}/${c.negatives.of} afgewezen tegengehouden. ${cut(c.misses.join("; "), 400)}`,
+    fix: "De rubriek of de ankers van de criticus bijsturen (src/lib/ideaLab.ts CRITIC_RUBRIC, src/lib/ideaCalibration.ts) tot de ijkset klopt; nooit een harde regel losser maken; daarna scout:idea_calibrate opnieuw",
+    autonomy: "zelf", rule: RULES.selfFix, impact: "high", impactWhy: "een verkeerd afgestelde criticus gooit elk goed idee weg: geen nieuwe bedrijven, geen nieuwe omzet",
+    effort: 2, link: null, data: { misses: c.misses },
+  }];
+}
+
 export interface CrashInput {
   gateOk: boolean; reasons: string[]; paused: { address: string; reason: string | null }[]; globalPause: string | null;
   sent14: number; replies: number; orders14: number;

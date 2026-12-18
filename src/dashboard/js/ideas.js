@@ -99,6 +99,28 @@ function lessonList(title, list) {
       h("span", { class: "muted" }, ` · ${l.origin}, ${l.support} voor / ${l.against} tegen${l.why ? ` · ${l.why}` : ""}`)))));
 }
 
+function calibrationPanel(v) {
+  const c = v.calibration;
+  const set = v.calibrationSet ?? [];
+  const intro = h("p", { class: "muted" }, "Elke zondag (en na elke retro) beoordeelt de criticus een vaste ijkset: wat jij goedkeurde (Crash Explainer, de Datawinkel) " +
+    "moet slagen, wat jij afwees (sjablonen, quizpakketten, Fiverr-vertalingen, abonnementjes van $9) moet falen. Zit hij ernaast, dan wordt hij bijgestuurd.");
+  if (!c) return h("div", { class: "panel" }, h("h3", { class: "flush" }, "IJking van de criticus"), intro,
+    empty(`Nog niet gedraaid. IJkset: ${set.filter((i) => i.expect === "pass").length} goede en ${set.filter((i) => i.expect === "fail").length} afgewezen ideeën.`));
+  const row = (r) => h("tr", {},
+    h("td", {}, `${r.title}${r.anchor ? "" : " (blind)"}`),
+    h("td", {}, r.expect === "pass" ? "moet slagen" : "moet falen"),
+    h("td", {}, r.scores ? `nieuw ${r.scores.novelty} · bewijs ${r.scores.evidence} · totaal ${r.total}` : "–"),
+    h("td", {}, r.gates.length ? r.gates.join(", ") : "door"),
+    h("td", {}, r.ok ? "✅" : "❌"));
+  const run = (title, x) => x && h("details", { open: !x.ok || x.variant === "current" }, h("summary", {}, `${title}: ${x.line}`),
+    table(["Idee", "Verwacht", "Scores", "Poorten", "Klopt"], x.rows.map(row)));
+  return h("div", { class: "panel" },
+    h("h3", { class: "flush" }, `IJking van de criticus ${c.current.ok ? "✅" : "❌"}`), intro,
+    h("p", {}, `Laatst: ${ago(c.at)} (${c.reason}, richtlijnen versie ${c.guidanceVersion})${c.reverted ? ` · richtlijnen ${c.reverted.from} teruggezet naar ${c.reverted.to}` : ""}`),
+    run("Nu", c.current), run("Oude criticus (tot 17 dec)", c.legacy),
+    c.history?.length > 1 ? h("p", { class: "muted" }, `Vorige: ${c.history.slice(1, 6).map((x) => `${x.at.slice(5, 10)} ${x.ok ? "✅" : "❌"}`).join(" · ")}`) : null);
+}
+
 export async function renderIdeaLab() {
   const box = globalThis.document?.getElementById("idea-lab");
   if (!box) return;
@@ -128,6 +150,7 @@ export async function renderIdeaLab() {
       h("h3", { class: "flush" }, `Kandidaten van de laatste run (${v.candidates.length})`),
       v.candidates.length ? v.candidates.map(candidateRow) : empty("Nog geen run. Het lab draait elke ochtend om 06:37."),
     ),
+    calibrationPanel(v),
     h("div", { class: "panel" },
       h("h3", { class: "flush" }, `Bewijsbank: ${v.evidence.count} voorbeelden`),
       v.evidence.latest.length ? h("ul", {}, v.evidence.latest.map((e) => h("li", {}, link(e.url, e.what), h("span", { class: "muted" }, ` · ${e.payer} · ${e.amount}${e.dated ? ` · ${e.dated}` : ""} · ${e.source}`)))) : empty("Nog leeg; elke nacht om 04:17 aangevuld."),
