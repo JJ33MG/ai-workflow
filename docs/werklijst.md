@@ -80,7 +80,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 
 - [x] (18 dec 16:30, roadgem 58bf45a: testdata had generieke namen sinds de filter van 9 dec; alle 609 tests groen) (18 dec) RoamGem: 4 tests in backend/src/community/seed.test.ts falen al sinds begin december ("team moments"); oorzaak zoeken en oplossen
 
-- [ ] (19 dec, gevonden bij RoamGem 33, zelf) RoamGem gem-filter: een verblijf (Řehenický Dvorek: tuin met sauna en yurts, 5.0/47) kwam door als "nature"-gem; lodging/glamping/wellness-types ook weren tenzij eerst een bezienswaardigheid
+- [x] (19 dec 10:30 live, roadgem 931a23a) (19 dec, gevonden bij RoamGem 33, zelf) RoamGem gem-filter: een verblijf (Řehenický Dvorek: tuin met sauna en yurts, 5.0/47) kwam door als "nature"-gem; lodging/glamping/wellness-types ook weren tenzij eerst een bezienswaardigheid
 
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
