@@ -82,6 +82,9 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 
 - [x] (19 dec 10:30 live, roadgem 931a23a) (19 dec, gevonden bij RoamGem 33, zelf) RoamGem gem-filter: een verblijf (Řehenický Dvorek: tuin met sauna en yurts, 5.0/47) kwam door als "nature"-gem; lodging/glamping/wellness-types ook weren tenzij eerst een bezienswaardigheid
 
+- [x] (19 dec 13:25 live, roadgem d856d5c) RoamGem kostenpagina's: tekstlink "Plan this route in the RoamGem planner" direct onder de kosten (goedgekeurd SEO-voorstel mkt-roadgem~7f563c9b; 6 talen, ook in de servertekst)
+- [x] (19 dec, 80e6747) Verbeterlijst: geen werkpunt meer voor Jarnes eigen wachtende beslissingen; Ideeënlab-punt alleen als de laatste labdag leeg is (19 dec: 2 ideeën door de poorten)
+
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
@@ -98,7 +101,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] Clips: Marvel-materiaal kwam 's nachts nooit binnen (Drive-quota); de Brain haalt ontbrekend materiaal nu overdag op (10 dec). Trollheim en Sandbox: alle momenten gebruikt, nieuwe campagnes nodig
 - [x] Clips: campagne-speurtocht verbreed (11 dec): ook campagnes voor alleen Instagram, en de overzichtspagina's van Content Rewards zelf
 - [x] (17 dec 13:36 live, akkoord Jarne; nieuwe campagnes en meer uploads nog open) Clips: betere layout (grotere facecam, scherpere ondertitels), nieuwe campagnes, meer YouTube-uploads via opslag op de server
-- [ ] YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
+- [x] (19 dec: al gedekt door de YouTube-coaches per kanaal, src/agents/youtubeCoach.ts, lerende lus met lessen in LEARNINGS.md) YouTube: cijfers per kanaal wekelijks omzetten in betere titels/openingen (LEARNINGS.md)
 - [x] Crypto: "welke signalen klopten" op de pagina Beleggen: de top 5 van elk rapport een week later tegen BTC (11 dec; eerste uitslag 17 dec)
 - [x] Brain: elke week kosten vs. opbrengst per bedrijf (dashboard Bedrijven → Kosten vs. opbrengst; maandag 08:40 stopkandidaten in het ochtendoverzicht; stopt zelf niets) — gebouwd 13 dec, push na 06:30
 - [x] Opruimen (pitch, akkoord Jarne 15 dec): elk bedrijf heeft nu een status in src/businesses.ts (actief / geparkeerd / gestopt, met datum en reden). Gestopt: Etsy-winkel (ook de download-agent, winkelposts op Facebook/Instagram, Etsy-SEO en -tests, Pinterest-pins), Dropshipping (nooit gestart) en eBay (al sinds 12 dec). Geparkeerd: Kleurboeken (de tekenstraat blijft voor een nieuw product). Hun agents staan bij elke start op pauze; planner, werker en chat slaan hun taken over. Uitzondering: een Etsy-bestelling wordt nog opgehaald, naar Printful gestuurd en de tracking doorgegeven, want de listings blijven op Etsy staan. Dashboard: eerst de actieve bedrijven, de rest ingeklapt onder "Gestopt / geparkeerd" met reden en datum; geen stopkandidaat-regels meer voor gestopte bedrijven; hun cijfers blijven zichtbaar. Niets gewist, niets op Etsy of Meta aangeraakt. Terugdraaien: de status weghalen en herstarten
