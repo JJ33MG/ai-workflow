@@ -94,6 +94,8 @@ describe("Verbeterlijst: findings", () => {
       { id: "db", name: "Database", status: "ok", detail: "ok" },
     ]);
     expect(f.map((x) => [x.key, x.autonomy, x.impact])).toEqual([["check:youtube", "jarne", "high"], ["check:worker", "zelf", "medium"]]);
+    // 19 Dec: waiting decisions are Jarne's own approvals, already on Telegram and in the digest; no work item for them.
+    expect(checkFindings([{ id: "approvals", name: "Beslissingen", status: "warn", detail: "3 beslissing(en) wachten al langer dan een dag" }])).toEqual([]);
     const l = liveFindings({ at: "2026-12-14T07:31:00Z", mismatches: ["The Sticks: live maar 7 dagen geen video"] }, NOW);
     expect(l.map((x) => x.key)).toEqual(["live:the-sticks-live-maar-7-dagen-geen-video", "live:stale"]);
     expect(l[1].data).toEqual({ rerun: { agentId: "ceo", type: "live_check" } });
@@ -110,6 +112,8 @@ describe("Verbeterlijst: findings", () => {
   it("idea lab days with 0 passing ideas; Crash Explainer paused (ban risk = Jarne) and mails without answers ('zelf')", () => {
     expect(ideaLabFindings([{ day: "2026-12-17", candidates: 20, passed: 0 }, { day: "2026-12-16", candidates: 18, passed: 2 }])[0]).toMatchObject({ key: "idealab:zero-pass", autonomy: "zelf" });
     expect(ideaLabFindings([{ day: "2026-12-16", candidates: 18, passed: 2 }])).toEqual([]);
+    // 19 Dec: old empty days after a fixed critic are no current problem; only when the latest lab day is empty too.
+    expect(ideaLabFindings([{ day: "2026-12-16", candidates: 26, passed: 0 }, { day: "2026-12-17", candidates: 20, passed: 0 }, { day: "2026-12-19", candidates: 20, passed: 2 }])).toEqual([]);
     // The critic's weekly calibration (18 Dec): a miss is a work item for Claude (the rubric is code), not for Jarne.
     const cal = calibrationFindings({ at: "2026-12-20T04:53:00Z", ok: false, misses: ["Crash Explainer zou moeten slagen maar faalt (te lokaal)"], positives: { passed: 3, of: 4 }, negatives: { failed: 8, of: 8 } });
     expect(cal[0]).toMatchObject({ key: "idealab:calibration", source: "idealab", autonomy: "zelf", impact: "high" });

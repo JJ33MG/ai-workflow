@@ -274,7 +274,9 @@ export interface CheckInput { id: string; name: string; status: string; detail: 
 const NEEDS_JARNE = /\b(sleutel|token|api[- ]?key|koppel\w*|opnieuw verbinden|inlog\w*|login|wachtwoord|account|verlopen|expired|oauth|toestemming)\b/i;
 
 export function checkFindings(checks: CheckInput[]): Finding[] {
-  return checks.filter((c) => c.status === "warn" || c.status === "error").map((c) => {
+  // Waiting decisions are Jarne's own approvals, already on Telegram and in the digest (19 Dec): no work item.
+  const OWN_LIST = new Set(["approvals"]);
+  return checks.filter((c) => (c.status === "warn" || c.status === "error") && !OWN_LIST.has(c.id)).map((c) => {
     const jarne = NEEDS_JARNE.test(c.detail);
     const f: Finding = {
       key: `check:${c.id}`, source: "check", businessId: null,
@@ -338,7 +340,9 @@ export function kpiFindings(list: KpiInput[]): Finding[] {
 
 export function ideaLabFindings(daysIn: { day: string; candidates: number; passed: number }[]): Finding[] {
   const zero = daysIn.filter((d) => d.candidates > 0 && d.passed === 0).sort((a, b) => a.day.localeCompare(b.day));
-  if (!zero.length) return [];
+  // Only a current problem while the latest lab day is empty too (19 Dec): older empty days after a fix are history.
+  const latest = daysIn.filter((d) => d.candidates > 0).sort((a, b) => b.day.localeCompare(a.day))[0];
+  if (!zero.length || !latest || latest.passed > 0) return [];
   const total = zero.reduce((s, d) => s + d.candidates, 0);
   return [{
     key: "idealab:zero-pass", source: "idealab", businessId: null,
