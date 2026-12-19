@@ -85,6 +85,8 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (19 dec 13:25 live, roadgem d856d5c) RoamGem kostenpagina's: tekstlink "Plan this route in the RoamGem planner" direct onder de kosten (goedgekeurd SEO-voorstel mkt-roadgem~7f563c9b; 6 talen, ook in de servertekst)
 - [x] (19 dec, 80e6747) Verbeterlijst: geen werkpunt meer voor Jarnes eigen wachtende beslissingen; Ideeënlab-punt alleen als de laatste labdag leeg is (19 dec: 2 ideeën door de poorten)
 
+- [x] (19 dec, roadgem 53a5945 + fff0c43) RoamGem: 56 nieuwe kostenroutes (Dolomieten, Comomeer, Zwarte Woud, Split, fjorden, vanuit Groot-Brittannië en meer vertrekplaatsen) = 280 nieuwe pagina's in 6 talen, SEO-score 100; Britse brandstof volgens RAC 14 dec. Nog: /costs-intro noemt Groot-Brittannië niet; vraag naar routes meten zodra Google-suggesties of Wikimedia bereikbaar zijn
+
 ## Daarna
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
