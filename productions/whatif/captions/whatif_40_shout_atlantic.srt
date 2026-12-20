@@ -1,0 +1,87 @@
+1
+00:00:00,150 --> 00:00:02,493
+What if you shouted across the Atlantic?
+
+2
+00:00:02,493 --> 00:00:03,606
+New York to Lisbon.
+
+3
+00:00:04,356 --> 00:00:06,937
+That's five thousand four hundred kilometres.
+
+4
+00:00:06,937 --> 00:00:09,060
+A hundred and twenty-eight marathons.
+
+5
+00:00:09,810 --> 00:00:13,106
+Sound does three hundred and forty-three metres a second.
+
+6
+00:00:13,106 --> 00:00:14,898
+Four hours twenty to get there.
+
+7
+00:00:15,648 --> 00:00:16,795
+Faster than a jet!
+
+8
+00:00:16,795 --> 00:00:19,536
+A Boeing seven eight seven needs six hours.
+
+9
+00:00:20,836 --> 00:00:23,407
+But a shout is only eighty-two decibels.
+
+10
+00:00:23,407 --> 00:00:26,236
+Thirteen kilometres out, nobody can hear it.
+
+11
+00:00:26,986 --> 00:00:30,284
+And the air swallows five decibels every kilometre.
+
+12
+00:00:30,284 --> 00:00:30,995
+Real reach:
+
+13
+00:00:30,995 --> 00:00:32,482
+under three kilometres.
+
+14
+00:00:33,482 --> 00:00:36,976
+To reach Lisbon you'd need twenty-seven thousand decibels.
+
+15
+00:00:36,976 --> 00:00:39,506
+Air can't carry more than one ninety-four.
+
+16
+00:00:40,806 --> 00:00:42,829
+Only one sound ever came close.
+
+17
+00:00:42,829 --> 00:00:44,918
+Krakatoa, eighteen eighty-three:
+
+18
+00:00:44,918 --> 00:00:48,181
+heard four thousand eight hundred kilometres away.
+
+19
+00:00:48,181 --> 00:00:49,878
+Almost the whole Atlantic.
+
+20
+00:00:51,278 --> 00:00:51,987
+Assumptions:
+
+21
+00:00:51,987 --> 00:00:55,771
+still air at twenty degrees, and a shout of eighty-two decibels.
+
+22
+00:00:55,771 --> 00:00:56,894
+Which what if next?
