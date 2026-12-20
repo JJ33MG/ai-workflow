@@ -239,6 +239,15 @@ From a video on the new rules for faceless channels. How they apply here:
   hidden? (red card, gem with 30 reviews) and RoamGem 27 Vignette in Germany? (moving shot, the last test day), both
   59-61 s; from 17 Dec RoamGem is live, so the end card says "Plan yours free" instead of "Coming soon".
 
+- 20 Dec 2026 (stats read 20 Dec 03:50 UTC; 22 RoamGem videos, 2,398 views, 0 subscribers): since 17 Dec views
+  collapsed for every format. Posted 17-19 Dec, all 59-61 s: Würzburg to Füssen 27 views (16% watched), Mont-Saint-Michel
+  or hidden? 10 (16%), Manarola or hidden? 15, a road trip for Christmas? 15, Pena Palace or hidden? 12, Vignette in
+  Hungary? 2 (9 h). Before 17 Dec the same formats did 98-280. The best ever were short: Vignette in Austria? (25 s) 199,
+  Switzerland? (27 s) 207 with 51% watched, Norway? (34 s) 239; at 59-61 s only 16-29% is watched. The topic did not
+  change, the length did (plus the "Plan yours free" end card from 17 Dec). Hypothesis: the long version loses the Shorts
+  feed after the first test viewers. Test from 20 Dec: both daily reels 30-38 s again (one feature line, one gem, short
+  price card), red title card, short question title. Compare after 3 days (23 Dec) against the 59-61 s reels.
+
 ## What If
 
 - 9 Dec: no What If channel in `/api/youtube/stats` yet, so no numbers; episodes 1-3 wait in the library. Once it has
