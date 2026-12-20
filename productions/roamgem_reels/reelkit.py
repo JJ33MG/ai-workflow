@@ -272,7 +272,9 @@ def encode_narrated(frames, total, voice, out_mp4, bed=BED_TRACK, bed_start=20.0
         inputs += ["-i", src]; ms = int(at * 1000)
         filt.append(f"[{j + 2}:a]adelay={ms}|{ms},volume=1.0[v{j}]")
     filt.append("".join(f"[v{j}]" for j in range(len(voice))) + f"amix=inputs={len(voice)}:normalize=0,loudnorm=I=-15:TP=-1.5[vo]")
-    filt.append("[vo][bed]amix=inputs=2:normalize=0:duration=first,apad,atrim=0:" + f"{total:.2f}" + "[a]")
+    # 20 Dec: duration=longest. With duration=first the mix ended with the last spoken line (ffmpeg 6.1.1), so the music
+    # stopped and the end card was silent; the bed is cut to the video length by its own -t, the atrim keeps the length.
+    filt.append("[vo][bed]amix=inputs=2:normalize=0:duration=longest,apad,atrim=0:" + f"{total:.2f}" + "[a]")
     subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", "0:v", "-map", "[a]",
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "9M", "-bufsize", "18M", "-preset", "medium",
                     "-c:a", "aac", "-b:a", "192k", out_mp4], check=True)
