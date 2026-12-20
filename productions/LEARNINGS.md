@@ -264,6 +264,8 @@ From a video on the new rules for faceless channels. How they apply here:
 
 - 16 Dec (ep28-30): Kokoro am_michael at speed 1.15 fits about 12-15 words per step; 7 steps of ~20 words ran 77-83 s, so keep secondary numbers on the cards only and do not say them. The twist "it wouldn't even notice" (ocean) ended stronger than the biggest number. Near a tipping point (ground at 99.5% of escape speed) results swing with small inputs: say the robust version aloud ("almost twice as far as the Moon") and keep the sensitivity in the note. Equator scenes need the view from above the North Pole. Check the contact sheet at full scale: the small one missed a label hidden under a figure.
 
+- 20 Dec (stats 19 Dec 23:41 UTC, 14 Shorts live, 3 subscribers, 5,669 views): the channel took off on 18-19 Dec. The four Shorts of 18-19 Dec got 850-1,190 views within 1-2 days (neutron-star teaspoon 1,190, walk to the Moon 1,139, everyone jumps 1,080, coin from the Space Station 847), against 130-370 for 13-17 Dec, except "Earth twice as wide" (1,252, 51% watched). They share a hook with one everyday thing against something enormous (a teaspoon, a walk, a jump, a coin), so new questions start from a small familiar action or object at a giant scale (ep40 a shout, ep41 sunlight, ep42 a coin from the Burj Khalifa). Watched share (avgPercent) is not yet in for 18-19 Dec; the best so far are the Moon disappearing (113%, replays) and the Sun disappearing (95%): the "it vanishes" twist keeps people to the end.
+
 ## clipzss
 
 - (To fill in: which campaigns and openings get views. 7 Dec: first clips 66-174 views in a day.)
