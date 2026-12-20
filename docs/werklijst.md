@@ -122,6 +122,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - Juridische gegevens (naam, adres, IČO); Resend-verificatie; testers; spellen testen en indienen; video's goedkeuren
 
 ## Ideeën
+- [x] (20 dec, roadgem 3f53269, zelf) RoamGem-landpagina's (/costs/country/*) beantwoorden "Do you need a vignette in X?" en "Do you pay tolls in X?" als FAQ-gegevens voor Google en AI-antwoorden (6 talen, alleen waar de tabellen een vignet/tol hebben); aanleiding: de vignetvraag is RoamGems beste vraag op YouTube
 - (18 dec, cijfers) RoamGem heeft sinds de lancering en de bronmeting (17 dec 22:15) 0 nieuwe bezoekers gemeten en 0 aanmeldingen in 7 dagen; alle 35 trips van deze week komen van onze eigen videohelpers of van vóór de meting. Verkeer is nu het grootste probleem: de lanceringskit (docs/roamgem-launch/where-to-share.md, 32 plekken) wacht op Jarne (nieuwe platformen/accounts); UTM-links staan klaar. Voorstel: elke dag 1-2 plekken uit de kit, Jarne post, het Brain schrijft de tekst en meet via de bron
 - (18 dec) RoamGem: nieuwe SEO-kostenpagina's voor de routes met het meeste zoekvolume (mag zelf volgens Autonomy); daarna wekelijks meten welke pagina's bezoekers brengen
 
