@@ -154,7 +154,9 @@ export function globalPauseReason(s: Stats): string | null {
 export const unsubscribeUrl = (token: string, base = crashSiteUrl()) => `${base.replace(/\/$/, "")}/crash-explainer/u/${encodeURIComponent(token)}`;
 
 /** RFC 2369 + RFC 8058: a mailto and a one-click HTTPS address. */
-export function listUnsubscribeHeaders(mailbox: string, token: string, base = config.publicUrl): Record<string, string> {
+// 21 Dec audit: the header defaulted to the Brain's Railway address while the body link was on crashexplainer.com; both
+// are now the same link on the sending domain (Gmail/Yahoo show the header as their unsubscribe button).
+export function listUnsubscribeHeaders(mailbox: string, token: string, base = crashSiteUrl()): Record<string, string> {
   return {
     "List-Unsubscribe": `<mailto:${mailbox}?subject=${encodeURIComponent(`unsubscribe ${token}`)}>, <${unsubscribeUrl(token, base)}>`,
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

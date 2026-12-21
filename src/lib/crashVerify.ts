@@ -112,10 +112,16 @@ export type LeadPages = (lead: { website: string; sourceUrl: string; evidenceUrl
 export async function checkLead(lead: LeadRow, o: { mx?: MxLookup; bounced?: Set<string>; now?: Date; force?: boolean; pages?: LeadPages } = {}): Promise<VerifyResult> {
   const now = o.now ?? new Date();
   const scored = lead.addressScore != null || !o.pages;
-  if (!o.force && scored && lead.verifyNote === "ok" && lead.verifiedAt && now.getTime() - lead.verifiedAt.getTime() < VERIFY_TTL_MS && !o.bounced?.has(domainOfEmail(lead.email))) return { ok: true };
+  const fresh = lead.verifyNote === "ok" && !!lead.verifiedAt && now.getTime() - lead.verifiedAt.getTime() < VERIFY_TTL_MS;
+  if (!o.force && scored && fresh && !o.bounced?.has(domainOfEmail(lead.email))) return { ok: true };
   let r: VerifyResult = await verifyAddress(lead, { mx: o.mx, bouncedDomains: o.bounced });
   let address: { addressScore: number; addressSource: string } | null = null;
-  if (r.ok && !scored && o.pages) {
+  // 21 Dec (Jarne: "altijd alles controleren, zodat ze niet meer terugkomen"): not only a lead stored before the score,
+  // but also a scored lead whose last check is older than VERIFY_TTL_MS is looked at on its own site again before it
+  // leaves: a firm that rebranded or moved (its old domain redirecting to the new site) no longer publishes the old
+  // address. (Lead search checks every new lead on the spot, so a scored lead always has a verifiedAt.)
+  const stale = !!lead.verifiedAt && !fresh;
+  if (r.ok && o.pages && (!scored || stale)) {
     const pages = await o.pages(lead).catch(() => []);
     if (!pages.length) return { ok: false, permanent: false, reason: "site nu niet bereikbaar (adres niet na te kijken)" };
     const pick = bestAddress(pages, lead.website, { only: lead.email });

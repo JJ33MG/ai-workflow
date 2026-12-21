@@ -369,11 +369,36 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: down.id } })).status).toBe("approved");
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: good.id } })).status).toBe("sent");
     expect(await db.crashLead.findFirstOrThrow({ where: { email: "info@good-law.test" } })).toMatchObject({ addressScore: 4, addressSource: "mailto-link op /contact", mailHost: "mx.test" });
-    // A scored lead is not fetched again.
+    // A scored lead whose site check passed within VERIFY_TTL_MS is not fetched again.
     asked.length = 0;
-    await approvedLead("intake@scored-law.test");
+    await approvedLead("intake@scored-law.test", { verifiedAt: new Date(WED.getTime() - 86_400_000), verifyNote: "ok" });
     await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 3600_000), dryRun: false, transport, notify, pages });
     expect(asked).not.toContain("scored-law.test");
+  });
+
+  // 21 Dec (Jarne: "altijd alles controleren, zodat ze niet meer terugkomen"): a scored lead is looked at on its own
+  // site again once its last check is older than VERIFY_TTL_MS: firms change sites, rebrand
+  // and move to a new domain (the old one then redirects, and the old address is no longer published).
+  it("pre-send check: a scored lead checked long ago is judged on its own site again; an address no longer there = invalid", async () => {
+    await ready({ boxes: 1 });
+    const old = new Date(WED.getTime() - 10 * 86_400_000);
+    const moved = await approvedLead("info@moved-law.test", { verifiedAt: old, verifyNote: "ok" });
+    const still = await approvedLead("intake@still-law.test", { verifiedAt: old, verifyNote: "ok" });
+    const sites: Record<string, { url: string; text: string }[]> = {
+      // the old domain now redirects to the firm's new site, which publishes another address on another domain
+      "moved-law.test": [{ url: "https://moved-law.test/", text: `<main><a href="mailto:intake@newname-law.test">Email us</a></main>` }],
+      "still-law.test": [{ url: "https://still-law.test/contact", text: `<main><a href="mailto:intake@still-law.test">Email us</a></main>` }],
+    };
+    const asked: string[] = [];
+    const pages = async (l: { website: string }) => { const d = new URL(l.website).hostname; asked.push(d); return sites[d] ?? []; };
+    const r = await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify, pages });
+    expect(asked).toEqual(expect.arrayContaining(["moved-law.test", "still-law.test"]));
+    expect(sent.map((m) => m.to)).toEqual(["intake@still-law.test"]);
+    expect(r.skipped["adres afgekeurd (controle)"]).toBe(1);
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: moved.id } })).status).toBe("invalid");
+    expect(await db.crashLead.findFirstOrThrow({ where: { email: "info@moved-law.test" } })).toMatchObject({ status: "invalid_address", verifyNote: expect.stringMatching(/niet meer op de site/) });
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: still.id } })).status).toBe("sent");
+    expect(await db.crashLead.findFirstOrThrow({ where: { email: "intake@still-law.test" } })).toMatchObject({ verifiedAt: WED, addressScore: 4 });
   });
 
   it("after a hard bounce on a domain, no other address on that domain is tried", async () => {

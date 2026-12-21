@@ -7,6 +7,7 @@ import {
   SENDING_DEFAULTS, buildMessage, dailyPlan, deliver, globalPauseReason, inWorkingHours, listUnsubscribeHeaders, nextGapMs,
   pauseReason, renderForSend, sendingConfig, warmupCap, warmupDay,
 } from "../src/lib/crashSending.js";
+import { crashSiteUrl } from "../src/lib/crashExplainer.js";
 
 const c = SENDING_DEFAULTS;
 
@@ -129,6 +130,21 @@ describe("Telegram only through notify.ts", () => {
       expect(src, f).not.toMatch(/api\.telegram\.org|TELEGRAM_BOT_TOKEN|from "\.\.?\/(lib\/)?telegram/);
       for (const m of src.matchAll(/import [^;]+ from "([^"]+)"/g)) expect(m[1], f).not.toMatch(/telegram/i);
     }
+  });
+});
+
+// 21 Dec audit: without a base the body link pointed to crashexplainer.com but the List-Unsubscribe header to the
+// Brain's Railway address: the opt-out in the header (Gmail's and Yahoo's unsubscribe button) must be on the sending
+// domain too, the same link as in the body.
+describe("buildMessage: the opt-out header and the body use the same link on the sending domain", () => {
+  it("defaults both to the Crash Explainer site", () => {
+    const m = buildMessage({ mailbox: { address: "jarne@crashexplainer.com", displayName: "Jarne" }, to: "intake@smithlaw.com", subject: "Tampa crash cases", body: "Hi\nUnsubscribe with one click: {{UNSUBSCRIBE_URL}}", token: "tok_abcdefghij", emailId: "e3" });
+    const link = /https:\/\/[^\s>]+\/crash-explainer\/u\/tok_abcdefghij/;
+    const inBody = m.text.match(link)?.[0];
+    const inHeader = m.headers["List-Unsubscribe"].match(link)?.[0];
+    expect(inBody).toBeTruthy();
+    expect(inHeader).toBe(inBody);
+    expect(new URL(inHeader!).hostname).toBe(new URL(crashSiteUrl()).hostname);
   });
 });
 
