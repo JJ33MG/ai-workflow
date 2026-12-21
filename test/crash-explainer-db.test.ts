@@ -132,7 +132,7 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect(await ce.requestReview({ ask: ask2, card: async () => "x" })).toBeNull();   // nothing left to review
 
     const msg = await ce.approveReviewed(asked[0].payload);
-    expect(msg).toMatch(/2 e-mails goedgekeurd; verzenden blijft uit/);
+    expect(msg).toMatch(/2 e-mails goedgekeurd; ze staan in de verzendrij/);
     expect(await db.crashEmail.count({ where: { status: "approved" } })).toBe(2);
     expect(await db.crashEmail.count({ where: { sentAt: { not: null } } })).toBe(0);
   });

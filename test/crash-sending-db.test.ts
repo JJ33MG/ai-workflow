@@ -248,7 +248,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await db.crashLead.create({ data: { firmName: "Kanzlei", email: "info@kanzlei.test", website: "https://kanzlei.test", sourceUrl: "https://kanzlei.test/", source: "test", country: "DE" } });
     await db.crashLead.create({ data: { firmName: "Smith", email: "intake@smith.test", website: "https://smith.test", sourceUrl: "https://smith.test/", source: "test" } });
     let asked = 0;
-    const ask = async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note. Would a short demo help?" }; };
+    const ask = async () => { asked++; return { subject: "Austin crash cases", body: "Hello team,\n\nA short note: each animation is an illustration, not an expert reconstruction. Would a short demo help?" }; };
     expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 1, blocked: 1, autoApproved: 0 });
     expect(asked).toBe(1);
     expect((await db.crashLead.findFirstOrThrow({ where: { country: "DE" } })).status).toBe("country_blocked");
@@ -472,7 +472,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await db.crashLead.create({ data: { firmName: "Dead", email: "info@nomx-law.test", website: "https://nomx-law.test", sourceUrl: "https://nomx-law.test/", source: "test" } });
     await db.crashLead.create({ data: { firmName: "Smith", email: "intake@smith.test", website: "https://smith.test", sourceUrl: "https://smith.test/", source: "test" } });
     let asked = 0;
-    const r = await ce.draftEmails({ mx: mxWithout("nomx-law.test"), ask: async () => { asked++; return { subject: "Crash animations for your demand packages", body: "Hello team,\n\nA short note. Would a short demo help?" }; } });
+    const r = await ce.draftEmails({ mx: mxWithout("nomx-law.test"), ask: async () => { asked++; return { subject: "Austin crash cases", body: "Hello team,\n\nA short note: each animation is an illustration, not an expert reconstruction. Would a short demo help?" }; } });
     expect(r).toMatchObject({ drafted: 1, invalid: 1 });
     expect(asked).toBe(1);
     expect((await db.crashLead.findFirstOrThrow({ where: { email: "info@nomx-law.test" } })).status).toBe("invalid_address");
