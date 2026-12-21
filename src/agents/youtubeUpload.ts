@@ -140,7 +140,7 @@ export const UPLOAD_STARTED_KEY = "youtube.uploadStarted";
 export const UPLOAD_SLOTS: Record<string, Slots> = {
   "the-sticks": [[19, 45]],
   "black-box-files": [[18, 0]],
-  whatif: [[12, 45], [17, 30]],  // Jarne, 12 Dec: What If 2 a day
+  whatif: [[12, 45], [17, 30], [20, 30]],  // Jarne, 12 Dec: 2 a day; 21 Dec: 3 a day
 };
 type Planned = { videoUrl: string; channelId: string; at: string };
 const DEFAULT_SLOTS: Slots = [[12, 15], [19, 45]];
