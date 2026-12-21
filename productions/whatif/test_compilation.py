@@ -2,20 +2,22 @@
 import os, sys, unittest
 from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from compilation import (answer_of, build_note, chapters, clock, episode_no, format_srt, lead_question, parse_srt,
+from compilation import (answer_of, is_posted, live_episodes, build_note, chapters, clock, episode_no, format_srt, lead_question, parse_srt,
                          pick_episodes, question_of, segment_starts, shift_cues, source_names, sources_of, week_label, week_of)
 
 
 class Week(unittest.TestCase):
-    LIB = [
-        {"business": "whatif", "title": "What If 22: lightning (1:06)", "savedAt": "2026-12-14T02:34:12Z"},
-        {"business": "whatif", "title": "What If 21: loud Sun (1:00)", "savedAt": "2026-12-13T22:59:00Z"},   # 23:59 Sunday Prague
-        {"business": "whatif", "title": "What If 23: light (1:10)", "savedAt": "2026-12-13T23:01:00Z"},     # 00:01 Monday Prague
-        {"business": "whatif", "title": "What If 42: coin (0:58)", "savedAt": "2026-12-20T22:30:00Z"},      # 23:30 Sunday Prague
-        {"business": "whatif", "title": "What If 43: falls (1:09)", "savedAt": "2026-12-20T23:30:00Z"},     # Monday 00:30 Prague
-        {"business": "whatif", "title": "What If compilation 14-20 Dec 2026: 21 questions (22:00)", "savedAt": "2026-12-21T10:00:00Z"},
-        {"business": "routify", "title": "What If 30: not ours", "savedAt": "2026-12-15T10:00:00Z"},
-        {"business": "whatif", "title": "What If 25: car (1:09)", "savedAt": "2026-12-15T02:00:00Z", "postedAt": "2026-12-22T11:00:00Z"},
+    LIB = [  # postedAt in UTC; Prague is UTC+1 in December
+        {"business": "whatif", "title": "What If 3: moon (1:01)", "savedAt": "2026-12-09T02:00:00Z", "postedAt": "2026-12-14T11:45:00Z"},
+        {"business": "whatif", "title": "What If 2: drop (0:58)", "savedAt": "2026-12-08T02:00:00Z", "postedAt": "2026-12-13T22:59:00Z"},   # 23:59 Sunday Prague
+        {"business": "whatif", "title": "What If 5: spin (1:05)", "savedAt": "2026-12-09T23:00:00Z", "postedAt": "2026-12-13T23:01:00Z"},  # 00:01 Monday Prague
+        {"business": "whatif", "title": "What If 18: star (1:05)", "savedAt": "2026-12-12T02:00:00Z", "postedAt": "2026-12-20T22:30:00Z"}, # 23:30 Sunday Prague
+        {"business": "whatif", "title": "What If 21: sun (1:00)", "savedAt": "2026-12-13T02:00:00Z", "postedAt": "2026-12-20T23:30:00Z"},  # Monday 00:30 Prague
+        {"business": "whatif", "title": "What If 22: lightning (1:06)", "savedAt": "2026-12-14T02:34:12Z"},                               # made, NOT on YouTube
+        {"business": "whatif", "title": "What If 23: light (1:10)", "savedAt": "2026-12-14T02:37:00Z"},                                   # made, NOT on YouTube
+        {"business": "whatif", "title": "What If compilation 14-20 Dec 2026: 14 questions (15:00)", "savedAt": "2026-12-21T10:00:00Z", "postedAt": "2026-12-21T12:00:00Z"},
+        {"business": "routify", "title": "What If 30: not ours", "savedAt": "2026-12-15T10:00:00Z", "postedAt": "2026-12-15T10:00:00Z"},
+        {"business": "whatif", "title": "What If 11: trench (0:59)", "savedAt": "2026-12-10T02:00:00Z", "postedUrl": "https://youtu.be/x"},  # posted, date unknown
     ]
 
     def test_week_bounds(self):
@@ -23,17 +25,31 @@ class Week(unittest.TestCase):
         self.assertEqual(week_of(date(2026, 12, 14)), (date(2026, 12, 14), date(2026, 12, 20)))
         self.assertEqual(week_of(date(2026, 12, 20)), (date(2026, 12, 14), date(2026, 12, 20)))
 
-    def test_pick_saved_in_prague_week(self):
+    def test_default_is_posted_in_prague_week(self):
         got = [episode_no(e["title"]) for e in pick_episodes(self.LIB, date(2026, 12, 14), date(2026, 12, 20))]
-        self.assertEqual(got, [22, 23, 25, 42])
+        self.assertEqual(got, [3, 5, 18])
 
-    def test_pick_posted(self):
-        got = [episode_no(e["title"]) for e in pick_episodes(self.LIB, date(2026, 12, 21), date(2026, 12, 27), by="posted")]
-        self.assertEqual(got, [25])
+    def test_unposted_never_picked(self):
+        for by in ("posted", "saved"):
+            got = [episode_no(e["title"]) for e in pick_episodes(self.LIB, None, date(2026, 12, 31), by=by)]
+            self.assertNotIn(22, got); self.assertNotIn(23, got)
+        self.assertEqual([episode_no(e["title"]) for e in pick_episodes(self.LIB, date(2026, 12, 14), date(2026, 12, 20), by="saved")], [])
+        self.assertFalse(is_posted(self.LIB[5])); self.assertTrue(is_posted(self.LIB[-1]))
+
+    def test_live_on_channel_counts_as_posted(self):
+        got = [episode_no(e["title"]) for e in pick_episodes(self.LIB, date(2026, 12, 14), date(2026, 12, 20), by="saved", live={22})]
+        self.assertEqual(got, [22])
+        kits = [{"match": "What If 22:", "ytTitle": "What if you caught lightning? #shorts"}, {"match": "What If 23:", "ytTitle": "What if light? #shorts"}]
+        stats = {"channels": [{"business": "whatif", "list": [{"title": "What if you caught lightning? #shorts"}]}]}
+        self.assertEqual(live_episodes(kits, stats), {22})
+
+    def test_all_posted_so_far(self):
+        got = [episode_no(e["title"]) for e in pick_episodes(self.LIB, None, date(2026, 12, 20))]
+        self.assertEqual(got, [2, 3, 5, 18])     # 11 has no postedAt date, 21 went online on the 21st
 
     def test_one_entry_per_episode_latest_wins(self):
-        lib = [{"business": "whatif", "title": "What If 5: a (1:00)", "savedAt": "2026-12-15T01:00:00Z", "videoUrl": "old"},
-               {"business": "whatif", "title": "What If 5: a (1:00)", "savedAt": "2026-12-16T01:00:00Z", "videoUrl": "new"}]
+        lib = [{"business": "whatif", "title": "What If 5: a (1:00)", "savedAt": "2026-12-15T01:00:00Z", "postedAt": "2026-12-15T11:00:00Z", "videoUrl": "old"},
+               {"business": "whatif", "title": "What If 5: a (1:00)", "savedAt": "2026-12-16T01:00:00Z", "postedAt": "2026-12-15T11:00:00Z", "videoUrl": "new"}]
         got = pick_episodes(lib, date(2026, 12, 14), date(2026, 12, 20))
         self.assertEqual([e["videoUrl"] for e in got], ["new"])
 
@@ -104,7 +120,13 @@ class Text(unittest.TestCase):
         d = "Intro.\n\nA thought experiment. Sources: NASA Earth fact sheet; CODATA 2018 (G, NIST); NASA Earth fact sheet.\n\n#whatif"
         self.assertEqual(sources_of(d), "NASA Earth fact sheet; CODATA 2018 (G, NIST); NASA Earth fact sheet.")
         self.assertEqual(source_names(sources_of(d)), ["NASA Earth fact sheet", "CODATA 2018"])
+        self.assertEqual(source_names("NASA Imagine the Universe, Neutron Stars (a Sun's mass; a cube 1 kg); Walpole et al. 2012, BMC Public Health"),
+                         ["NASA Imagine the Universe", "Neutron Stars", "Walpole et al. 2012", "BMC Public Health"])
+        self.assertEqual(source_names("g 9.80665 (NIST standard gravity), water 1000 kg/m^3, TNT 4.184 MJ/kg (NIST), UN world population ~8.2 billion, and NOAA"),
+                         ["NOAA"])
         self.assertEqual(sources_of("", "x\nSOURCES\n- NOAA\n- NASA\n\nmore"), "NOAA; NASA")
+        old = "Assumptions: inland. Values: NASA Earth and Sun fact sheets, NIST (speed of light), WMO (record cold).\n\nWhich what if next?"
+        self.assertEqual(sources_of(old, "SOURCES AND VALUES (physics.py docstring): long"), "NASA Earth and Sun fact sheets, NIST (speed of light), WMO (record cold).")
 
     def test_note_fits(self):
         items = [{"at": f"{i}:00", "ep": i, "question": "What if " + "x" * 60 + "?", "answer": "y" * 250,

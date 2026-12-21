@@ -1,1963 +1,1335 @@
 1
-00:00:00,500 --> 00:00:11,000
-What if the Earth were squeezed into a black hole? This week: twenty-one what ifs, and every number is worked out twice. Stay to the end, and tell us which what if comes next.
+00:00:00,500 --> 00:00:10,167
+What if you flew to the nearest star? This week: fourteen what ifs, and every number is worked out twice. Stay to the end, and tell us which what if comes next.
 
 2
-00:00:11,150 --> 00:00:13,308
-What if you could catch one lightning bolt?
+00:00:10,317 --> 00:00:13,389
+What if the Moon came twice as close, again and again?
 
 3
-00:00:13,308 --> 00:00:15,014
-How long would it power your home?
+00:00:14,239 --> 00:00:18,396
+Today it is three hundred and eighty-four thousand kilometres away.
 
 4
-00:00:15,864 --> 00:00:19,528
-A typical lightning flash carries about one billion joules.
+00:00:18,396 --> 00:00:22,615
+A month lasts twenty-seven days, and the tide is about half a metre.
 
 5
-00:00:19,528 --> 00:00:21,080
-The weather service says:
+00:00:23,465 --> 00:00:24,422
+Twice as close.
 
 6
-00:00:21,080 --> 00:00:24,744
-enough for a hundred-watt bulb, for more than three months.
+00:00:24,422 --> 00:00:26,082
+A month of under ten days.
 
 7
-00:00:25,844 --> 00:00:30,476
-On your electricity bill, that is two hundred and seventy-eight kilowatt hours.
+00:00:26,082 --> 00:00:29,465
+Tides of four metres, as high as a double-decker bus.
 
 8
-00:00:31,326 --> 00:00:34,563
-Enough to charge a phone eighteen thousand times.
+00:00:30,315 --> 00:00:31,449
+Four times closer.
 
 9
-00:00:34,563 --> 00:00:35,686
-One charge a day:
+00:00:31,449 --> 00:00:33,841
+As wide as your thumb at arm's length.
 
 10
-00:00:35,686 --> 00:00:37,206
-about forty-nine years.
+00:00:33,841 --> 00:00:37,179
+Tides of thirty-six metres, a twelve-storey building.
 
 11
-00:00:38,306 --> 00:00:40,706
-Or boil three thousand kettles of water.
+00:00:38,029 --> 00:00:39,329
+Eight times closer.
 
 12
-00:00:42,606 --> 00:00:45,929
-Or drive an electric car fifteen hundred kilometres.
+00:00:39,329 --> 00:00:42,820
+Three-hundred-metre tides, almost the Eiffel Tower.
 
 13
-00:00:45,929 --> 00:00:47,718
-Farther than London to Rome.
+00:00:42,820 --> 00:00:45,421
+And it rises only once every six days.
 
 14
-00:00:48,818 --> 00:00:49,823
-And your home?
+00:00:46,271 --> 00:00:49,997
+Sixteen times closer, nearer than the GPS satellites.
 
 15
-00:00:49,823 --> 00:00:53,769
-An average home uses about thirty kilowatt hours a day.
+00:00:49,997 --> 00:00:53,864
+It circles Earth in ten hours, faster than Earth turns.
 
 16
-00:00:53,769 --> 00:00:54,630
-So one bolt:
+00:00:53,864 --> 00:00:56,255
+So the Moon now rises in the west.
 
 17
-00:00:54,630 --> 00:00:55,778
-about nine days.
+00:00:57,105 --> 00:01:00,217
+One more step, and Earth's pull tears the Moon apart.
 
 18
-00:00:56,878 --> 00:00:57,716
-The surprise:
+00:01:00,217 --> 00:01:03,153
+It becomes a ring around the Earth, like Saturn's.
 
 19
-00:00:57,716 --> 00:01:00,876
-Earth gets about forty-four flashes every second.
+00:01:05,253 --> 00:01:09,122
+Assumptions: no Sun, a circular orbit, simple ocean tides.
 
 20
-00:01:00,876 --> 00:01:06,358
-Catch every single one, and it would still power only about thirty-six million homes.
+00:01:09,122 --> 00:01:10,389
+Which what if next?
 
 21
-00:01:07,658 --> 00:01:08,868
-A thought experiment:
+00:01:10,883 --> 00:01:13,259
+What if the Earth stopped spinning for one second?
 
 22
-00:01:08,868 --> 00:01:10,770
-you can't really catch lightning.
+00:01:14,109 --> 00:01:20,655
+Right now, the ground at the equator is moving at one thousand six hundred and seventy-four kilometres an hour.
 
 23
-00:01:10,770 --> 00:01:15,323
-It's over in a split second, and most of it turns into heat, light and thunder.
+00:01:20,655 --> 00:01:21,717
+Faster than sound.
 
 24
-00:01:15,323 --> 00:01:16,418
-Which what if next?
+00:01:22,567 --> 00:01:23,861
+Then the Earth stops.
 
 25
-00:01:16,917 --> 00:01:20,397
-What if you could follow one ray of light out of the Sun's core?
+00:01:23,861 --> 00:01:24,477
+You don't.
 
 26
-00:01:21,047 --> 00:01:26,087
-It flies about a millimetre, hits a particle, and bounces off in a random direction.
+00:01:24,477 --> 00:01:26,633
+Everything loose keeps flying east:
 
 27
-00:01:26,087 --> 00:01:27,047
-Again and again.
+00:01:26,633 --> 00:01:29,959
+four hundred and sixty-five metres in that one second.
 
 28
-00:01:27,697 --> 00:01:29,210
-Like a drunk in a room:
+00:01:30,809 --> 00:01:32,593
+Further north, it's gentler.
 
 29
-00:01:29,210 --> 00:01:32,959
-to get ten steps away takes about a hundred random steps.
+00:01:32,593 --> 00:01:34,951
+New York, twelve hundred and seventy.
 
 30
-00:01:32,959 --> 00:01:33,946
-A hundred away?
+00:01:34,951 --> 00:01:36,863
+Oslo, eight hundred and forty.
 
 31
-00:01:33,946 --> 00:01:34,801
-Ten thousand.
+00:01:36,863 --> 00:01:38,201
+The North Pole, zero.
 
 32
-00:01:35,701 --> 00:01:40,120
-Our ray must get four hundred and eighty-seven thousand kilometres out:
+00:01:39,051 --> 00:01:41,543
+The air and the oceans keep going too.
 
 33
-00:01:40,120 --> 00:01:43,045
-two hundred and forty billion trillion bounces.
+00:01:41,543 --> 00:01:47,706
+For one second, a wind three and a half times faster than the strongest tornado ever measured.
 
 34
-00:01:44,045 --> 00:01:47,312
-That zigzag is twenty-five thousand light years long.
+00:01:47,706 --> 00:01:50,067
+Supersonic, below forty-two degrees.
 
 35
-00:01:47,312 --> 00:01:49,469
-Almost to the centre of our galaxy.
+00:01:50,917 --> 00:01:54,314
+Stopping the planet means taking away its spin energy:
 
 36
-00:01:50,469 --> 00:01:53,493
-So the trip takes about twenty-five thousand years.
+00:01:54,314 --> 00:01:57,207
+as much as the Sun shines out in nine minutes.
 
 37
-00:01:53,493 --> 00:01:55,509
-Five times all of written history.
+00:01:57,207 --> 00:01:58,717
+Then giving it all back.
 
 38
-00:01:56,709 --> 00:01:58,440
-Honestly, the step changes:
+00:01:59,567 --> 00:02:01,315
+And the strangest part?
 
 39
-00:01:58,440 --> 00:02:02,030
-a tenth of a millimetre deep inside, three near the top.
+00:02:01,315 --> 00:02:05,191
+Afterwards, the Earth runs exactly one second late.
 
 40
-00:02:02,030 --> 00:02:06,261
-So estimates run from ten to a hundred and seventy thousand years.
+00:02:05,191 --> 00:02:06,407
+One leap second.
 
 41
-00:02:06,911 --> 00:02:09,858
-Then boiling gas carries it up, and it flies free.
+00:02:06,407 --> 00:02:09,143
+We've added twenty-seven since 1972.
 
 42
-00:02:09,858 --> 00:02:12,274
-Eight minutes and nineteen seconds later:
+00:02:09,993 --> 00:02:10,762
+Assumptions:
 
 43
-00:02:12,274 --> 00:02:12,863
-your face.
+00:02:10,762 --> 00:02:14,031
+only the solid Earth stops, for exactly one second.
 
 44
-00:02:13,763 --> 00:02:18,561
-So the sunlight on your face today started its walk before the pyramids, before writing.
+00:02:14,031 --> 00:02:15,249
+Which what if next?
 
 45
-00:02:18,561 --> 00:02:20,579
-When mammoths still walked the Earth.
+00:02:15,717 --> 00:02:18,093
+What if a raindrop were as big as a car?
 
 46
-00:02:21,229 --> 00:02:22,737
-Really, the energy walks:
+00:02:18,943 --> 00:02:21,669
+A normal raindrop is two millimetres wide.
 
 47
-00:02:22,737 --> 00:02:24,427
-absorbed and sent out again.
+00:02:21,669 --> 00:02:25,759
+It falls at twenty-three kilometres an hour, as fast as a bike.
 
 48
-00:02:24,427 --> 00:02:25,573
-Which what if next?
+00:02:26,609 --> 00:02:30,671
+The biggest real ones are six millimetres, shaped like a burger bun.
 
 49
-00:02:25,917 --> 00:02:30,309
-What if you took the stairs from the sea, all the way to the top of Mount Everest?
+00:02:30,671 --> 00:02:32,582
+Thirty-three kilometres an hour.
 
 50
-00:02:31,159 --> 00:02:36,017
-Everest is eight thousand, eight hundred and forty-nine metres high.
+00:02:32,582 --> 00:02:34,553
+Any bigger, and they break apart.
 
 51
-00:02:36,017 --> 00:02:37,231
-Measured in 2020.
+00:02:35,403 --> 00:02:37,272
+Now pretend it holds together.
 
 52
-00:02:38,631 --> 00:02:42,160
-One stair step is about seventeen and a half centimetres.
+00:02:37,272 --> 00:02:40,575
+Twenty centimetres, the size of the record hailstone.
 
 53
-00:02:42,160 --> 00:02:45,999
-So you need fifty thousand, five hundred and sixty-five steps.
+00:02:40,575 --> 00:02:45,435
+Over four kilos of water, hitting at two hundred and fifty kilometres an hour.
 
 54
-00:02:47,099 --> 00:02:50,242
-That's two thousand, nine hundred and fifty floors.
+00:02:46,285 --> 00:02:46,952
+One metre:
 
 55
-00:02:50,242 --> 00:02:52,523
-Almost eleven Burj Khalifas, stacked.
+00:02:46,952 --> 00:02:47,820
+half a tonne.
 
 56
-00:02:53,623 --> 00:02:58,447
-At one step every second, without a single break, the climb takes fourteen hours.
+00:02:47,820 --> 00:02:49,956
+Five hundred kilometres an hour.
 
 57
-00:02:59,297 --> 00:03:00,759
-And the air thins out.
+00:02:49,956 --> 00:02:52,693
+Five times wider, but only twice as fast.
 
 58
-00:03:00,759 --> 00:03:03,418
-At base camp height, half of it is gone.
+00:02:53,543 --> 00:02:55,455
+Four metres, as big as a car:
 
 59
-00:03:03,418 --> 00:03:05,611
-At the top, only a third is left.
+00:02:55,455 --> 00:02:57,367
+thirty-three tonnes of water.
 
 60
-00:03:05,611 --> 00:03:06,475
-Every breath:
+00:02:57,367 --> 00:03:02,906
+From a cloud two kilometres up, it hits at six hundred and fifty kilometres an hour.
 
 61
-00:03:06,475 --> 00:03:07,937
-a third of the oxygen.
+00:03:02,906 --> 00:03:06,071
+The energy of a hundred and thirty kilos of TNT.
 
 62
-00:03:08,787 --> 00:03:09,645
-The surprise:
+00:03:06,921 --> 00:03:08,631
+But it can't hold together:
 
 63
-00:03:09,645 --> 00:03:14,793
-lifting seventy-five kilos that high takes just over fifteen hundred calories.
+00:03:08,631 --> 00:03:12,876
+it is hundreds of thousands of times past the six-millimetre limit.
 
 64
-00:03:14,793 --> 00:03:15,849
-Fifteen bananas.
+00:03:12,876 --> 00:03:15,917
+It bursts into eight billion ordinary raindrops.
 
 65
-00:03:15,849 --> 00:03:19,347
-But your muscles turn three quarters of it into heat.
+00:03:15,917 --> 00:03:17,817
+One for every person on Earth.
 
 66
-00:03:19,347 --> 00:03:21,261
-You burn about sixty bananas:
+00:03:18,667 --> 00:03:19,454
+Assumptions:
 
 67
-00:03:21,261 --> 00:03:22,515
-three days of food.
+00:03:19,454 --> 00:03:23,325
+a round ball of water, calm air, a cloud two kilometres up.
 
 68
-00:03:23,815 --> 00:03:24,552
-Assumptions:
+00:03:23,325 --> 00:03:24,571
+Which what if next?
 
 69
-00:03:24,552 --> 00:03:29,033
-seventy-five kilos, no breaks, and muscles twenty-five percent efficient.
+00:03:25,050 --> 00:03:27,162
+What if the Sun disappeared, right now?
 
 70
-00:03:29,033 --> 00:03:30,199
-Which what if next?
+00:03:28,012 --> 00:03:29,530
+At first, nothing happens.
 
 71
-00:03:30,683 --> 00:03:32,883
-What if your car could drive straight up?
+00:03:29,530 --> 00:03:34,084
+The last sunlight is still on its way, for eight minutes and nineteen seconds.
 
 72
-00:03:32,883 --> 00:03:34,547
-How long until you reach space?
+00:03:34,934 --> 00:03:37,321
+Gravity travels at the speed of light too.
 
 73
-00:03:35,347 --> 00:03:36,833
-Where does space begin?
+00:03:37,321 --> 00:03:40,106
+So for those eight minutes, Earth keeps circling.
 
 74
-00:03:36,833 --> 00:03:39,288
-Officially, at one hundred kilometres.
+00:03:40,106 --> 00:03:40,958
+Around nothing.
 
 75
-00:03:39,288 --> 00:03:42,776
-NASA and the U.S. Air Force already count fifty miles:
+00:03:42,458 --> 00:03:48,827
+Then it goes dark, and Earth flies off in a straight line, at twenty-nine point eight kilometres a second.
 
 76
-00:03:42,776 --> 00:03:43,939
-eighty kilometres.
+00:03:48,827 --> 00:03:51,290
+Paris to New York in about three minutes.
 
 77
-00:03:44,889 --> 00:03:51,480
-At motorway speed, a hundred and twenty kilometres an hour, you pass Mount Everest in four and a half minutes.
+00:03:52,140 --> 00:03:55,344
+After one day, two point six million kilometres.
 
 78
-00:03:51,480 --> 00:03:53,457
-The airliners in five and a half.
+00:03:55,344 --> 00:03:56,879
+The Moon comes with us.
 
 79
-00:03:54,257 --> 00:03:57,000
-After forty minutes, you cross fifty miles.
+00:03:56,879 --> 00:03:58,949
+Inland, still thirteen degrees:
 
 80
-00:03:57,000 --> 00:03:58,276
-After fifty minutes:
+00:03:58,949 --> 00:04:00,684
+the ground holds its heat.
 
 81
-00:03:58,276 --> 00:03:59,744
-one hundred kilometres.
+00:04:01,534 --> 00:04:03,202
+After a week, three degrees.
 
 82
-00:03:59,744 --> 00:04:00,127
-Space.
+00:04:03,202 --> 00:04:05,109
+After a month, minus twenty-one.
 
 83
-00:04:00,127 --> 00:04:01,913
-That's two average commutes.
+00:04:05,109 --> 00:04:06,598
+Colder than your freezer.
 
 84
-00:04:02,863 --> 00:04:03,402
-Walking:
+00:04:07,448 --> 00:04:09,350
+After a year, minus ninety-two.
 
 85
-00:04:03,402 --> 00:04:04,277
-twenty hours.
+00:04:09,350 --> 00:04:12,479
+Colder than the coldest air ever measured on Earth.
 
 86
-00:04:04,277 --> 00:04:04,950
-On a bike:
+00:04:12,479 --> 00:04:14,504
+And we've passed Jupiter's orbit.
 
 87
-00:04:04,950 --> 00:04:05,287
-five.
+00:04:15,354 --> 00:04:19,542
+In forty-three thousand years, we'd be as far as the nearest star.
 
 88
-00:04:05,287 --> 00:04:08,653
-And the Space Station, four hundred kilometres up?
+00:04:19,542 --> 00:04:23,350
+And the ground ends near minus two hundred and thirty-seven.
 
 89
-00:04:08,653 --> 00:04:10,471
-Three hours twenty, by car.
+00:04:23,350 --> 00:04:26,586
+So cold, the air itself freezes, and falls as snow.
 
 90
-00:04:11,371 --> 00:04:12,451
-Here's the twist.
+00:04:27,436 --> 00:04:28,168
+Assumptions:
 
 91
-00:04:12,451 --> 00:04:15,119
-Space is closer to Prague than Dresden is.
+00:04:28,168 --> 00:04:31,582
+inland, today's greenhouse effect, heat from the ground.
 
 92
-00:04:15,119 --> 00:04:17,215
-Closer to London than Birmingham.
+00:04:31,582 --> 00:04:32,740
+Which what if next?
 
 93
-00:04:17,215 --> 00:04:19,819
-And closer to New York than Philadelphia.
+00:04:33,217 --> 00:04:36,817
+What if you jumped as high as you can, on every planet and moon?
 
 94
-00:04:20,669 --> 00:04:22,195
-So why is space so hard?
+00:04:37,667 --> 00:04:40,272
+Jupiter, if you could stand on its clouds.
 
 95
-00:04:22,195 --> 00:04:25,247
-Up there, gravity is still ninety-seven percent.
+00:04:40,272 --> 00:04:42,568
+Two and a half times Earth's gravity.
 
 96
-00:04:25,247 --> 00:04:27,155
-Stop, and you fall right back.
+00:04:42,568 --> 00:04:43,746
+Twenty centimetres.
 
 97
-00:04:27,155 --> 00:04:31,861
-Staying up takes about twenty-eight thousand kilometres an hour, sideways.
+00:04:43,746 --> 00:04:44,987
+Barely a stair step.
 
 98
-00:04:31,861 --> 00:04:34,277
-Two hundred and thirty times your car.
+00:04:45,837 --> 00:04:46,202
+Earth.
 
 99
-00:04:35,077 --> 00:04:35,807
-Assumptions:
+00:04:46,202 --> 00:04:47,113
+Your best jump:
 
 100
-00:04:35,807 --> 00:04:37,570
-a constant speed, and no air.
+00:04:47,113 --> 00:04:49,422
+fifty centimetres, about a chair seat.
 
 101
-00:04:37,570 --> 00:04:38,725
-Which what if next?
+00:04:49,422 --> 00:04:52,461
+You leave the ground at eleven kilometres an hour.
 
 102
-00:04:39,100 --> 00:04:41,791
-What if the Earth were squeezed into a black hole?
+00:04:53,311 --> 00:04:53,654
+Mars.
 
 103
-00:04:41,791 --> 00:04:42,868
-How big would it be?
+00:04:53,654 --> 00:04:57,559
+One point three metres, almost as tall as a ten-year-old.
 
 104
-00:04:43,668 --> 00:04:47,081
-Squeeze the whole Earth until not even light gets out.
+00:04:58,409 --> 00:04:58,990
+The Moon.
 
 105
-00:04:47,081 --> 00:04:50,621
-It becomes a black hole just nine millimetres in radius.
+00:04:58,990 --> 00:04:59,828
+Three metres:
 
 106
-00:04:50,621 --> 00:04:51,948
-The size of a marble.
+00:04:59,828 --> 00:05:01,377
+up to a basketball hoop.
 
 107
-00:04:52,948 --> 00:04:53,556
-For scale:
+00:05:01,377 --> 00:05:03,377
+Almost four seconds in the air.
 
 108
-00:04:53,556 --> 00:04:57,510
-the Sun is three hundred and thirty-three thousand times heavier.
+00:05:04,227 --> 00:05:04,617
+Pluto.
 
 109
-00:04:57,510 --> 00:05:00,916
-As a black hole, it would be three kilometres in radius.
+00:05:04,617 --> 00:05:07,084
+Eight metres, over a two-storey house.
 
 110
-00:05:01,616 --> 00:05:06,496
-Packed that tight, it is two billion billion billion times denser than water.
+00:05:07,084 --> 00:05:08,643
+Ten seconds up and down.
 
 111
-00:05:06,496 --> 00:05:09,728
-And five trillion times denser than a neutron star.
+00:05:09,493 --> 00:05:12,973
+Deimos, a tiny moon of Mars, twelve kilometres wide.
 
 112
-00:05:10,428 --> 00:05:14,317
-To leave Earth today, a rocket needs eleven kilometres a second.
+00:05:12,973 --> 00:05:14,847
+About three kilometres high.
 
 113
-00:05:14,317 --> 00:05:16,140
-At the edge of the black hole:
+00:05:14,847 --> 00:05:16,453
+Over an hour in the air.
 
 114
-00:05:16,140 --> 00:05:17,538
-three hundred thousand.
+00:05:17,303 --> 00:05:19,940
+Bennu, an asteroid half a kilometre wide.
 
 115
-00:05:17,538 --> 00:05:18,693
-The speed of light.
+00:05:19,940 --> 00:05:23,285
+To escape it, twenty centimetres a second is enough.
 
 116
-00:05:18,693 --> 00:05:19,908
-So nothing gets out.
+00:05:23,285 --> 00:05:25,472
+Your jump is fifteen times faster.
 
 117
-00:05:20,608 --> 00:05:21,743
-And the day after?
+00:05:25,472 --> 00:05:26,759
+You never come back.
 
 118
-00:05:21,743 --> 00:05:23,635
-The Sun shines just as bright.
+00:05:28,459 --> 00:05:31,294
+Same take-off speed everywhere, and no air.
 
 119
-00:05:23,635 --> 00:05:30,760
-The black hole still circles the Sun at thirty kilometres a second, once every three hundred and sixty-five days.
+00:05:31,294 --> 00:05:33,206
+Jupiter has no ground at all.
 
 120
-00:05:31,460 --> 00:05:33,123
-And the biggest surprise:
+00:05:33,206 --> 00:05:34,459
+Which what if next?
 
 121
-00:05:33,123 --> 00:05:33,722
-the Moon.
+00:05:34,950 --> 00:05:36,846
+What if the Earth were twice as wide?
 
 122
-00:05:33,722 --> 00:05:34,987
-It doesn't fall in.
+00:05:37,696 --> 00:05:39,255
+Same rock, twice as wide.
 
 123
-00:05:34,987 --> 00:05:36,384
-Same mass, same pull.
+00:05:39,255 --> 00:05:42,808
+That's eight times the mass, and gravity twice as strong.
 
 124
-00:05:36,384 --> 00:05:41,108
-It keeps circling a marble, every twenty-seven days, exactly as before.
+00:05:43,658 --> 00:05:44,802
+You'd weigh double.
 
 125
-00:05:42,508 --> 00:05:45,352
-We ignored how it could happen, and the Earth's spin.
+00:05:44,802 --> 00:05:48,114
+Seventy kilos on the scale becomes a hundred and forty.
 
 126
-00:05:45,352 --> 00:05:46,372
-Which what if next?
+00:05:48,114 --> 00:05:50,402
+Like carrying another person, all day.
 
 127
-00:05:47,117 --> 00:05:51,341
-What if you pulled all the DNA out of your body, and laid it in one line?
+00:05:51,252 --> 00:05:52,173
+Your best jump:
 
 128
-00:05:52,191 --> 00:05:55,824
-Every cell holds six point four billion DNA letters.
+00:05:52,173 --> 00:05:53,645
+twenty-five centimetres.
 
 129
-00:05:55,824 --> 00:05:56,802
-Stretched out:
+00:05:53,645 --> 00:05:55,548
+A third of a second in the air.
 
 130
-00:05:56,802 --> 00:05:58,270
-two point two metres.
+00:05:56,398 --> 00:06:01,150
+A ball thrown at fifty kilometres an hour lands after ten metres, not twenty.
 
 131
-00:05:58,270 --> 00:06:00,855
-Packed in a nucleus too small to see.
+00:06:02,000 --> 00:06:02,790
+The horizon?
 
 132
-00:06:01,955 --> 00:06:04,494
-You have about thirty trillion cells.
+00:06:02,790 --> 00:06:06,671
+Six point six kilometres away, instead of four point seven.
 
 133
-00:06:04,494 --> 00:06:06,484
-But most are red blood cells:
+00:06:06,671 --> 00:06:09,632
+Twice the planet, only forty percent farther.
 
 134
-00:06:06,484 --> 00:06:07,788
-no nucleus, no DNA.
+00:06:10,482 --> 00:06:11,125
+And space?
 
 135
-00:06:07,788 --> 00:06:10,259
-About three trillion cells carry it.
+00:06:11,125 --> 00:06:13,699
+Orbit needs sixteen kilometres a second.
 
 136
-00:06:11,359 --> 00:06:13,952
-Three trillion times two point two metres:
+00:06:13,699 --> 00:06:17,430
+Even a perfect rocket would need seven times as much fuel.
 
 137
-00:06:13,952 --> 00:06:16,051
-six and a half billion kilometres.
+00:06:17,430 --> 00:06:19,746
+We might never have left the ground.
 
 138
-00:06:16,051 --> 00:06:20,311
-That wraps around the Earth a hundred and sixty-three thousand times.
+00:06:20,596 --> 00:06:23,223
+Same rock, same density, same air and day.
 
 139
-00:06:21,411 --> 00:06:22,374
-Or to the Moon.
+00:06:23,223 --> 00:06:24,412
+Which what if next?
 
 140
-00:06:22,374 --> 00:06:23,979
-Seventeen thousand times.
+00:06:24,883 --> 00:06:26,467
+What if the Moon disappeared?
 
 141
-00:06:25,379 --> 00:06:28,817
-To the Sun, a hundred and fifty million kilometres away?
+00:06:27,867 --> 00:06:29,414
+The tides shrink first.
 
 142
-00:06:28,817 --> 00:06:30,659
-Almost twenty-two round trips.
+00:06:29,414 --> 00:06:33,987
+The Sun pulls on the oceans too, but only forty-six percent as hard.
 
 143
-00:06:31,759 --> 00:06:35,119
-Laid out straight from the Sun, it runs right past Pluto.
+00:06:34,787 --> 00:06:37,145
+So the biggest tides drop to a third:
 
 144
-00:06:36,619 --> 00:06:40,705
-And light, the fastest thing there is, needs six hours to run along it.
+00:06:37,145 --> 00:06:41,224
+from seventy-nine centimetres to twenty-five, in the open ocean.
 
 145
-00:06:40,705 --> 00:06:42,259
-All of it, from inside you.
+00:06:41,224 --> 00:06:42,371
+Less than a ruler.
 
 146
-00:06:43,659 --> 00:06:44,435
-Assumptions:
+00:06:43,171 --> 00:06:44,162
+Nights go dark.
 
 147
-00:06:44,435 --> 00:06:50,710
-three trillion cells with a nucleus, two point two metres of DNA each, pulled perfectly straight.
+00:06:44,162 --> 00:06:47,333
+Full moonlight is like a candle two metres away.
 
 148
-00:06:50,710 --> 00:06:51,939
-Which what if next?
+00:06:47,333 --> 00:06:47,993
+Starlight:
 
 149
-00:06:52,417 --> 00:06:54,673
-What if you tried to drink the whole ocean?
+00:06:47,993 --> 00:06:50,107
+that candle, thirty metres away.
 
 150
-00:06:55,523 --> 00:06:57,477
-You drink about two litres a day.
+00:06:50,907 --> 00:06:53,492
+Earth's axis wobbles like a spinning top.
 
 151
-00:06:57,477 --> 00:06:58,425
-In eighty years:
+00:06:53,492 --> 00:06:58,347
+Without the Moon, one wobble takes eighty-one thousand years, not twenty-six.
 
 152
-00:06:58,425 --> 00:07:00,083
-fifty-eight thousand litres.
+00:06:59,147 --> 00:07:06,897
+Over millions of years, the tilt and the seasons could swing far beyond today's twenty-two to twenty-four and a half degrees.
 
 153
-00:07:01,183 --> 00:07:02,201
-One Olympic pool:
+00:07:06,897 --> 00:07:08,075
+How far is debated.
 
 154
-00:07:02,201 --> 00:07:03,998
-two and a half million litres.
+00:07:08,875 --> 00:07:10,689
+The Moon brakes Earth's spin:
 
 155
-00:07:03,998 --> 00:07:07,351
-Alone, that takes you three thousand four hundred years.
+00:07:10,689 --> 00:07:13,753
+days grow two point three milliseconds a century.
 
 156
-00:07:08,551 --> 00:07:09,215
-The ocean:
+00:07:13,753 --> 00:07:16,755
+Dinosaurs had twenty-three and a half hour days.
 
 157
-00:07:09,215 --> 00:07:11,937
-one point three billion cubic kilometres.
+00:07:16,755 --> 00:07:19,507
+Without the Moon, that braking nearly stops.
 
 158
-00:07:11,937 --> 00:07:17,911
-Five hundred and thirty-four trillion pools, or one ball thirteen hundred kilometres wide.
+00:07:20,307 --> 00:07:22,473
+And no more total solar eclipses.
 
 159
-00:07:19,211 --> 00:07:19,586
-Alone?
+00:07:22,473 --> 00:07:22,801
+Ever.
 
 160
-00:07:19,586 --> 00:07:21,713
-One point eight quintillion years.
+00:07:22,801 --> 00:07:28,642
+The Sun is four hundred times wider than the Moon, and nearly four hundred times farther.
 
 161
-00:07:21,713 --> 00:07:25,403
-A hundred and thirty million times the age of the universe.
+00:07:28,642 --> 00:07:29,955
+A perfect fit, gone.
 
 162
-00:07:26,703 --> 00:07:27,795
-So everyone helps:
+00:07:31,355 --> 00:07:32,699
+Which what if next?
 
 163
-00:07:27,795 --> 00:07:29,675
-eight point two billion people.
+00:07:33,117 --> 00:07:34,725
+What if you could walk to the Moon?
 
 164
-00:07:29,675 --> 00:07:32,647
-Still two hundred and twenty-three million years.
+00:07:35,575 --> 00:07:38,955
+It's three hundred and eighty-four thousand kilometres away.
 
 165
-00:07:32,647 --> 00:07:35,559
-We'd have had to start with the first dinosaurs.
+00:07:38,955 --> 00:07:40,927
+Thirty Earths would fit in the gap.
 
 166
-00:07:36,759 --> 00:07:37,340
-The twist:
+00:07:41,777 --> 00:07:44,567
+At walking pace, with no sleep and no breaks:
 
 167
-00:07:37,340 --> 00:07:39,143
-the ocean wouldn't even notice.
+00:07:44,567 --> 00:07:46,055
+eight point eight years.
 
 168
-00:07:39,143 --> 00:07:43,911
-It drops less than a hair a year, and rivers pour it back in seventy-nine minutes.
+00:07:46,055 --> 00:07:49,217
+A baby born the day you leave would be almost nine.
 
 169
-00:07:45,211 --> 00:07:46,066
-And don't try:
+00:07:50,067 --> 00:07:51,996
+Eight hours a day, like a job?
 
 170
-00:07:46,066 --> 00:07:48,996
-your kidneys can't make pee as salty as the sea.
+00:07:51,996 --> 00:07:53,088
+Twenty-six years.
 
 171
-00:07:48,996 --> 00:07:50,827
-Every sip makes you thirstier.
+00:07:53,088 --> 00:07:55,467
+Leave at twenty, arrive at forty-six.
 
 172
-00:07:52,027 --> 00:07:52,736
-Assumptions:
+00:07:56,317 --> 00:07:59,023
+That's five hundred and twelve million steps.
 
 173
-00:07:52,736 --> 00:07:56,400
-two litres a day each, NOAA's ocean, and nothing flowing back.
+00:07:59,023 --> 00:08:00,346
+At ten thousand a day:
 
 174
-00:07:56,400 --> 00:07:57,523
-Which what if next?
+00:08:00,346 --> 00:08:01,909
+a hundred and forty years.
 
 175
-00:07:57,983 --> 00:08:00,347
-What if you flew a passenger jet to the Sun?
-
-176
-00:08:00,347 --> 00:08:01,583
-How long would it take?
-
-177
-00:08:02,383 --> 00:08:05,615
-The Sun is a hundred and fifty million kilometres away:
-
-178
-00:08:05,615 --> 00:08:08,671
-three thousand seven hundred times around the Earth.
-
-179
-00:08:09,621 --> 00:08:12,807
-A jet cruises at nine hundred kilometres an hour.
-
-180
-00:08:12,807 --> 00:08:15,537
-Non-stop, the flight takes nineteen years.
-
-181
-00:08:15,537 --> 00:08:18,333
-Sunlight does it in eight minutes nineteen.
-
-182
-00:08:19,233 --> 00:08:23,010
-A baby born at take-off would land as a nineteen-year-old.
-
-183
-00:08:23,010 --> 00:08:23,986
-There and back:
-
-184
-00:08:23,986 --> 00:08:25,223
-thirty-eight years.
-
-185
-00:08:25,223 --> 00:08:26,721
-More than a generation.
-
-186
-00:08:27,521 --> 00:08:28,683
-Three meals a day:
-
-187
-00:08:28,683 --> 00:08:31,396
-about twenty-one thousand in-flight meals.
-
-188
-00:08:31,396 --> 00:08:33,527
-That's twenty-one thousand times:
-
-189
-00:08:33,527 --> 00:08:34,625
-chicken or pasta?
-
-190
-00:08:35,525 --> 00:08:39,150
-A jumbo jet burns four litres of fuel every second.
-
-191
-00:08:39,150 --> 00:08:39,931
-To the Sun:
-
-192
-00:08:39,931 --> 00:08:42,063
-two point four billion litres.
-
-193
-00:08:42,063 --> 00:08:44,693
-Nine hundred and sixty Olympic pools.
-
-194
-00:08:45,543 --> 00:08:46,174
-The twist:
-
-195
-00:08:46,174 --> 00:08:46,869
-you'd miss.
-
-196
-00:08:46,869 --> 00:08:51,982
-The Earth flings you sideways at a hundred and seven thousand kilometres an hour.
-
-197
-00:08:51,982 --> 00:08:54,759
-Aim at the Sun, and you just swing round it.
-
-198
-00:08:54,759 --> 00:08:55,075
-NASA:
-
-199
-00:08:55,075 --> 00:08:59,367
-reaching the Sun takes fifty-five times the energy of reaching Mars.
-
-200
-00:09:00,167 --> 00:09:00,988
-Assumptions:
-
-201
-00:09:00,988 --> 00:09:03,451
-a jet that flies in space, non-stop.
-
-202
-00:09:03,451 --> 00:09:04,751
-Which what if next?
-
-203
-00:09:05,183 --> 00:09:07,967
-What if a day on Earth lasted only one hour?
-
-204
-00:09:08,817 --> 00:09:14,634
-Today, the ground at the equator moves at sixteen hundred and seventy-four kilometres an hour.
-
-205
-00:09:14,634 --> 00:09:17,048
-That spin makes you a tiny bit lighter:
-
-206
-00:09:17,048 --> 00:09:18,781
-two hundred and forty grams.
-
-207
-00:09:18,781 --> 00:09:19,833
-A glass of water.
-
-208
-00:09:20,933 --> 00:09:22,411
-Make the day six hours.
-
-209
-00:09:22,411 --> 00:09:26,654
-The spin is four times faster, but you feel it sixteen times more:
-
-210
-00:09:26,654 --> 00:09:28,325
-almost four kilos lighter.
-
-211
-00:09:29,425 --> 00:09:30,369
-A two-hour day:
-
-212
-00:09:30,369 --> 00:09:32,572
-twenty thousand kilometres an hour.
-
-213
-00:09:32,572 --> 00:09:33,768
-Now you weigh half.
-
-214
-00:09:33,768 --> 00:09:35,593
-Your jump goes twice as high.
-
-215
-00:09:37,093 --> 00:09:41,232
-At eighty-four minutes, the ground moves as fast as the Space Station.
-
-216
-00:09:41,232 --> 00:09:42,296
-You weigh nothing.
-
-217
-00:09:42,296 --> 00:09:44,365
-You float, standing at the equator.
-
-218
-00:09:45,865 --> 00:09:46,934
-And at one hour?
-
-219
-00:09:46,934 --> 00:09:49,205
-Forty thousand kilometres an hour.
-
-220
-00:09:49,205 --> 00:09:51,878
-The spin pulls twice as hard as gravity.
-
-221
-00:09:51,878 --> 00:09:54,817
-You fall up, as hard as you fall down today.
-
-222
-00:09:56,317 --> 00:10:01,489
-Let go, and the spin flings you out into space, almost twice as far as the Moon.
-
-223
-00:10:01,489 --> 00:10:03,105
-And the ground under you?
-
-224
-00:10:03,105 --> 00:10:04,333
-It flies apart too.
-
-225
-00:10:06,033 --> 00:10:06,762
-Assumptions:
-
-226
-00:10:06,762 --> 00:10:12,655
-a round Earth that stays in one piece, which it really would not, no air, and you on the equator.
-
-227
-00:10:12,655 --> 00:10:13,809
-Which what if next?
-
-228
-00:10:14,283 --> 00:10:17,811
-What if every human on Earth stood packed into one giant cube?
-
-229
-00:10:18,661 --> 00:10:19,640
-Start with you.
-
-230
-00:10:19,640 --> 00:10:22,967
-Squeeze out every gap, and you're sixty-two litres:
-
-231
-00:10:22,967 --> 00:10:24,924
-a cube forty centimetres wide.
-
-232
-00:10:24,924 --> 00:10:25,837
-Carry-on size.
-
-233
-00:10:27,137 --> 00:10:28,282
-A million people:
-
-234
-00:10:28,282 --> 00:10:29,967
-a cube forty metres wide.
-
-235
-00:10:29,967 --> 00:10:32,729
-Enough to fill twenty-five Olympic pools.
-
-236
-00:10:34,029 --> 00:10:35,157
-A billion people.
-
-237
-00:10:35,157 --> 00:10:38,342
-A thousand times more, but only ten times wider:
-
-238
-00:10:38,342 --> 00:10:40,797
-as tall as the Empire State Building.
-
-239
-00:10:42,097 --> 00:10:44,535
-And all eight point two billion of us?
-
-240
-00:10:44,535 --> 00:10:46,653
-A cube eight hundred metres tall.
-
-241
-00:10:46,653 --> 00:10:48,193
-Almost the Burj Khalifa.
-
-242
-00:10:49,693 --> 00:10:50,882
-Where would it fit?
-
-243
-00:10:50,882 --> 00:10:54,261
-Central Park in New York is eight hundred metres wide.
-
-244
-00:10:54,261 --> 00:10:56,389
-All of humanity, in one city park.
-
-245
-00:10:58,089 --> 00:11:00,149
-Now drop it into the Grand Canyon.
-
-246
-00:11:00,149 --> 00:11:03,299
-The canyon could hold eight thousand of these cubes.
-
-247
-00:11:03,299 --> 00:11:04,329
-We'd be a pebble.
-
-248
-00:11:06,029 --> 00:11:06,854
-Assumptions:
-
-249
-00:11:06,854 --> 00:11:13,458
-everyone counted as an average adult of sixty-two kilos, as dense as water, with no gaps at all.
-
-250
-00:11:13,458 --> 00:11:14,765
-Which what if next?
-
-251
-00:11:15,250 --> 00:11:17,434
-What if you went skydiving on Mars?
-
-252
-00:11:18,534 --> 00:11:22,295
-Mars pulls with only thirty-eight percent of Earth's gravity.
-
-253
-00:11:22,295 --> 00:11:25,686
-You and your gear, ninety kilos, feel like thirty-four.
-
-254
-00:11:26,786 --> 00:11:29,339
-But its air is seventy-seven times thinner.
-
-255
-00:11:29,339 --> 00:11:31,833
-Like Earth's air thirty-one kilometres up:
-
-256
-00:11:31,833 --> 00:11:33,674
-three and a half Everests high.
-
-257
-00:11:35,374 --> 00:11:37,410
-Almost nothing slows you down.
-
-258
-00:11:37,410 --> 00:11:38,700
-Top speed on Earth:
-
-259
-00:11:38,700 --> 00:11:39,447
-one-ninety.
-
-260
-00:11:39,447 --> 00:11:39,990
-On Mars:
-
-261
-00:11:39,990 --> 00:11:44,062
-over a thousand kilometres an hour, faster than sound there.
-
-262
-00:11:45,362 --> 00:11:46,962
-Jump from four kilometres.
-
-263
-00:11:46,962 --> 00:11:49,732
-At one kilometre, Earth-you does two hundred.
-
-264
-00:11:49,732 --> 00:11:50,286
-Mars-you:
-
-265
-00:11:50,286 --> 00:11:52,994
-five hundred and ten, and still speeding up.
-
-266
-00:11:54,494 --> 00:11:58,892
-To land as softly, your parachute needs twenty-nine times the area.
-
-267
-00:11:58,892 --> 00:12:00,467
-Fifty-three metres wide:
-
-268
-00:12:00,467 --> 00:12:03,158
-wider than the Statue of Liberty is tall.
-
-269
-00:12:04,658 --> 00:12:06,151
-And if it doesn't open?
-
-270
-00:12:06,151 --> 00:12:08,489
-On Earth you hit at one-ninety-five.
-
-271
-00:12:08,489 --> 00:12:09,008
-On Mars:
-
-272
-00:12:09,008 --> 00:12:10,891
-five hundred and seventy-six.
-
-273
-00:12:10,891 --> 00:12:14,138
-Less than half the gravity, three times the crash.
-
-274
-00:12:15,838 --> 00:12:16,596
-Assumptions:
-
-275
-00:12:16,596 --> 00:12:21,525
-ninety kilos with gear, belly-down, a round parachute, out at four kilometres.
-
-276
-00:12:21,525 --> 00:12:22,726
-Which what if next?
-
-277
-00:12:23,217 --> 00:12:25,424
-What if you took an elevator to the Moon?
-
-278
-00:12:25,424 --> 00:12:26,769
-The fastest one on Earth.
-
-279
-00:12:27,569 --> 00:12:31,512
-The Moon is three hundred eighty-four thousand kilometres away.
-
-280
-00:12:31,512 --> 00:12:35,705
-The fastest elevator on Earth does seventy-five kilometres an hour.
-
-281
-00:12:36,655 --> 00:12:39,291
-Seven minutes in, you pass the top of Everest.
-
-282
-00:12:39,291 --> 00:12:42,271
-After an hour and nineteen minutes, you're in space.
-
-283
-00:12:43,071 --> 00:12:45,776
-After five hours, you pass the Space Station.
-
-284
-00:12:45,776 --> 00:12:49,743
-Astronauts float there, but you still weigh almost ninety percent.
-
-285
-00:12:50,543 --> 00:12:53,664
-Eleven days in, you reach the GPS satellites.
-
-286
-00:12:53,664 --> 00:12:57,479
-On a bathroom scale, your seventy kilos now weigh four.
-
-287
-00:12:58,279 --> 00:12:59,170
-The whole ride:
-
-288
-00:12:59,170 --> 00:13:00,775
-two hundred and seven days.
-
-289
-00:13:00,775 --> 00:13:05,647
-Seven months in a lift, with the same three-minute song, a hundred thousand times.
-
-290
-00:13:06,547 --> 00:13:07,152
-The twist:
-
-291
-00:13:07,152 --> 00:13:08,665
-you'd arrive upside down.
-
-292
-00:13:08,665 --> 00:13:13,566
-Ninety percent of the way, the Earth's pull and the Moon's cancel, and you float.
-
-293
-00:13:13,566 --> 00:13:14,716
-Then the Moon wins:
-
-294
-00:13:14,716 --> 00:13:16,531
-the ceiling becomes the floor.
-
-295
-00:13:17,631 --> 00:13:18,364
-Assumptions:
-
-296
-00:13:18,364 --> 00:13:21,295
-a cable that holds, and a lift that never stops.
-
-297
-00:13:21,295 --> 00:13:22,455
-Which what if next?
-
-298
-00:13:22,883 --> 00:13:25,163
-What if the Sun were the size of a marble?
-
-299
-00:13:26,563 --> 00:13:29,830
-Shrink the Sun to a marble, one and a half centimetres.
-
-300
-00:13:29,830 --> 00:13:32,563
-Everything shrinks ninety-three billion times.
-
-301
-00:13:33,563 --> 00:13:37,498
-The Earth becomes a grain of sand, one metre sixty from the marble.
-
-302
-00:13:37,498 --> 00:13:38,555
-About your height.
-
-303
-00:13:39,405 --> 00:13:42,164
-Jupiter, the biggest planet, is a pinhead.
-
-304
-00:13:42,164 --> 00:13:43,346
-Eight metres away:
-
-305
-00:13:43,346 --> 00:13:44,397
-two parked cars.
-
-306
-00:13:45,247 --> 00:13:46,709
-Neptune, the last planet:
-
-307
-00:13:46,709 --> 00:13:49,927
-a speck, half a millimetre, half a football pitch away.
-
-308
-00:13:50,777 --> 00:13:55,222
-Our farthest spacecraft, Voyager 1, after forty-nine years of flying:
-
-309
-00:13:55,222 --> 00:13:56,897
-two hundred eighty metres.
-
-310
-00:13:57,797 --> 00:13:59,075
-And the nearest star?
-
-311
-00:13:59,075 --> 00:14:03,091
-A two-millimetre crumb, four hundred thirty-three kilometres away.
-
-312
-00:14:03,091 --> 00:14:05,281
-Higher than the Space Station flies.
-
-313
-00:14:05,281 --> 00:14:05,950
-In between:
-
-314
-00:14:05,950 --> 00:14:06,437
-nothing.
-
-315
-00:14:07,837 --> 00:14:08,592
-Assumptions:
-
-316
-00:14:08,592 --> 00:14:13,122
-a one-and-a-half-centimetre marble, average distances, planets in a row.
-
-317
-00:14:13,122 --> 00:14:14,317
-Which what if next?
-
-318
-00:14:14,783 --> 00:14:17,423
-What if you climbed Olympus Mons on Mars?
-
-319
-00:14:18,523 --> 00:14:20,340
-It's twenty-two kilometres high.
-
-320
-00:14:20,340 --> 00:14:22,555
-Two and a half Mount Everests, stacked.
-
-321
-00:14:24,455 --> 00:14:26,446
-And six hundred kilometres wide.
-
-322
-00:14:26,446 --> 00:14:29,495
-Its base would cover a country the size of Italy.
-
-323
-00:14:30,995 --> 00:14:32,382
-So the slope is gentle:
-
-324
-00:14:32,382 --> 00:14:33,528
-about four degrees.
-
-325
-00:14:33,528 --> 00:14:35,579
-Less steep than a wheelchair ramp.
-
-326
-00:14:36,879 --> 00:14:41,730
-Mars pulls with thirty-eight percent, so it feels like eight kilometres on Earth.
-
-327
-00:14:41,730 --> 00:14:43,527
-Almost Everest from the beach.
-
-328
-00:14:44,827 --> 00:14:47,915
-From the edge, three hundred kilometres uphill.
-
-329
-00:14:47,915 --> 00:14:50,215
-At hiking pace, seventy-five hours:
-
-330
-00:14:50,215 --> 00:14:51,595
-nine days of walking.
-
-331
-00:14:53,095 --> 00:14:54,737
-But you'd never see the top.
-
-332
-00:14:54,737 --> 00:14:57,845
-The horizon is just three and a half kilometres away.
-
-333
-00:14:57,845 --> 00:14:59,839
-The summit hides behind the curve.
-
-334
-00:15:01,939 --> 00:15:02,671
-Assumptions:
-
-335
-00:15:02,671 --> 00:15:07,308
-an even slope, the cliffs at the edge left out, eight hours of hiking a day.
-
-336
-00:15:07,308 --> 00:15:08,467
-Which what if next?
-
-337
-00:15:08,950 --> 00:15:11,398
-What if you counted to one billion out loud?
-
-338
-00:15:12,148 --> 00:15:14,900
-Counting to one hundred takes forty-six seconds.
-
-339
-00:15:14,900 --> 00:15:16,276
-Shorter than this video.
-
-340
-00:15:17,026 --> 00:15:17,893
-To a thousand:
-
-341
-00:15:17,893 --> 00:15:18,883
-fifteen minutes.
-
-342
-00:15:18,883 --> 00:15:20,554
-A third of a football half.
-
-343
-00:15:21,304 --> 00:15:22,196
-To a million:
-
-344
-00:15:22,196 --> 00:15:23,363
-twenty-five days.
-
-345
-00:15:23,363 --> 00:15:24,736
-No sleep, no breaks.
-
-346
-00:15:25,486 --> 00:15:27,141
-But big numbers are long.
-
-347
-00:15:27,141 --> 00:15:33,961
-Seven hundred seventy-seven million, seven hundred seventy-seven thousand, seven hundred seventy-seven.
-
-348
-00:15:33,961 --> 00:15:34,822
-Five seconds!
-
-349
-00:15:35,722 --> 00:15:39,946
-So counting to a billion, never stopping, takes a hundred and six years.
-
-350
-00:15:40,946 --> 00:15:44,524
-Sleep eight hours a night, and it's a hundred and sixty years.
-
-351
-00:15:44,524 --> 00:15:46,370
-Nobody has ever lived that long.
-
-352
-00:15:47,120 --> 00:15:48,842
-Make it your full-time job:
-
-353
-00:15:48,842 --> 00:15:50,818
-four hundred forty-seven years.
-
-354
-00:15:50,818 --> 00:15:53,624
-You'd have to start in fifteen seventy-nine.
-
-355
-00:15:54,374 --> 00:15:59,634
-Count your whole life, never sleeping, and you only reach six hundred ninety-six million.
-
-356
-00:15:59,634 --> 00:16:03,121
-And the number you never get to say is the shortest of all:
-
-357
-00:16:03,121 --> 00:16:03,830
-one billion.
-
-358
-00:16:05,030 --> 00:16:05,770
-Assumptions:
-
-359
-00:16:05,770 --> 00:16:11,131
-American English, six point one nine syllables a second, and no breaks between numbers.
-
-360
-00:16:11,131 --> 00:16:12,302
-Which what if next?
-
-361
-00:16:12,750 --> 00:16:15,270
-What if all the water in the sky fell at once?
-
-362
-00:16:16,020 --> 00:16:20,756
-Right now the sky holds about thirteen thousand cubic kilometres of water.
-
-363
-00:16:20,756 --> 00:16:23,316
-A whole Lake Superior, floating over us.
-
-364
-00:16:24,316 --> 00:16:27,110
-Let it all fall, spread over the whole planet.
-
-365
-00:16:27,110 --> 00:16:27,657
-How deep?
-
-366
-00:16:27,657 --> 00:16:29,601
-Just two and a half centimetres.
-
-367
-00:16:29,601 --> 00:16:31,180
-About the width of a coin.
-
-368
-00:16:32,180 --> 00:16:37,604
-Dropped in one minute, every place on Earth gets almost the heaviest minute of rain ever measured.
-
-369
-00:16:38,804 --> 00:16:40,447
-Then it runs into the sea.
-
-370
-00:16:40,447 --> 00:16:43,607
-The oceans rise just three and a half centimetres.
-
-371
-00:16:43,607 --> 00:16:46,388
-About eight years of today's sea-level rise.
-
-372
-00:16:47,388 --> 00:16:47,987
-The twist:
-
-373
-00:16:47,987 --> 00:16:49,305
-it wouldn't stay gone.
-
-374
-00:16:49,305 --> 00:16:52,420
-The sea breathes it back up in nine and a half days.
-
-375
-00:16:52,420 --> 00:16:54,756
-That happens nearly forty times a year.
-
-376
-00:16:56,056 --> 00:16:56,783
-Assumptions:
-
-377
-00:16:56,783 --> 00:17:00,904
-NASA's sky water, spread evenly, and all of it running into the sea.
-
-378
-00:17:00,904 --> 00:17:02,056
-Which what if next?
-
-379
-00:17:02,550 --> 00:17:04,782
-What if you walked all the way around the Earth?
-
-380
-00:17:05,682 --> 00:17:09,347
-The equator is forty thousand and seventy-five kilometres.
-
-381
-00:17:09,347 --> 00:17:11,874
-That's nine hundred and fifty marathons.
-
-382
-00:17:12,624 --> 00:17:18,048
-At five kilometres an hour, never stopping, you'd need three hundred and thirty-four days.
-
-383
-00:17:18,798 --> 00:17:21,054
-Walk eight hours a day, like a job:
-
-384
-00:17:21,054 --> 00:17:22,085
-a thousand days.
-
-385
-00:17:22,085 --> 00:17:23,310
-Almost three years.
-
-386
-00:17:24,060 --> 00:17:25,972
-That's fifty-three million steps.
-
-387
-00:17:25,972 --> 00:17:28,116
-At ten thousand a day, fifteen years.
-
-388
-00:17:28,866 --> 00:17:32,110
+00:08:02,759 --> 00:08:05,900
 A pair of shoes lasts about eight hundred kilometres.
 
-389
-00:17:32,110 --> 00:17:33,762
-You'd wear out fifty pairs.
+176
+00:08:05,900 --> 00:08:08,567
+You'd wear out four hundred and eighty pairs.
 
-390
-00:17:34,512 --> 00:17:36,832
-And only a fifth of the way is land.
+177
+00:08:09,417 --> 00:08:12,699
+Your legs burn about fourteen million extra calories.
 
-391
-00:17:36,832 --> 00:17:37,992
-The rest is ocean.
+178
+00:08:12,699 --> 00:08:14,433
+Almost twenty years of food.
 
-392
-00:17:38,992 --> 00:17:44,855
-The first verified walk around the world, by David Kunst, was twenty-three thousand kilometres.
+179
+00:08:15,283 --> 00:08:19,243
+The same walk would take you around the equator nine point six times.
 
-393
-00:17:44,855 --> 00:17:46,336
-It took over four years.
+180
+00:08:20,093 --> 00:08:22,674
+By car, at a hundred kilometres an hour?
 
-394
-00:17:47,086 --> 00:17:48,731
-But here's the weird part:
+181
+00:08:22,674 --> 00:08:24,288
+A hundred and sixty days.
 
-395
-00:17:48,731 --> 00:17:52,526
-your head walks almost eleven metres farther than your feet.
+182
+00:08:24,288 --> 00:08:25,901
+Apollo eleven took three.
 
-396
-00:17:52,526 --> 00:17:53,411
-On any planet.
+183
+00:08:26,751 --> 00:08:27,384
+And light?
 
-397
-00:17:53,411 --> 00:17:54,550
-Even a basketball.
+184
+00:08:27,384 --> 00:08:29,158
+One point two eight seconds.
 
-398
-00:17:55,850 --> 00:17:56,593
-Assumptions:
+185
+00:08:29,158 --> 00:08:32,199
+You always see the Moon as it was, a second ago.
 
-399
-00:17:56,593 --> 00:18:00,866
-a road all the way round, five kilometres an hour, eight hours a day.
+186
+00:08:33,599 --> 00:08:37,972
+A straight road, the average distance, and no trouble with gravity or air.
 
-400
-00:18:00,866 --> 00:18:02,042
+187
+00:08:37,972 --> 00:08:39,095
 Which what if next?
 
-401
-00:18:02,517 --> 00:18:04,252
-What if you never cut your hair?
+188
+00:08:39,583 --> 00:08:42,703
+What if every person on Earth jumped at the same time?
 
-402
-00:18:04,252 --> 00:18:05,661
-Not once, your whole life.
+189
+00:08:43,553 --> 00:08:46,000
+There are eight point three billion of us.
 
-403
-00:18:06,411 --> 00:18:09,248
-Scalp hair grows about one centimetre a month.
+190
+00:08:46,000 --> 00:08:50,777
+At sixty-two kilos each, that's five hundred and fifteen million tonnes of people.
 
-404
-00:18:09,248 --> 00:18:10,851
-Twelve centimetres a year.
+191
+00:08:51,627 --> 00:08:56,102
+Spread over the globe, the jumps push every which way and mostly cancel.
 
-405
-00:18:11,601 --> 00:18:15,900
-So in seventy-three years, never cut, it should be almost nine metres.
+192
+00:08:56,102 --> 00:08:58,402
+So everyone squeezes into Luxembourg:
 
-406
-00:18:15,900 --> 00:18:17,313
-Five times your height.
+193
+00:08:58,402 --> 00:09:00,267
+three people per square metre.
 
-407
-00:18:18,213 --> 00:18:19,583
-But it never gets there.
+194
+00:09:01,117 --> 00:09:02,475
+Three, two, one, jump!
 
-408
-00:18:19,583 --> 00:18:23,637
-Each hair grows for two to eight years, then falls out and starts over.
+195
+00:09:02,475 --> 00:09:03,894
+Forty centimetres high.
 
-409
-00:18:24,637 --> 00:18:27,232
-So the longest it can get is about one metre.
+196
+00:09:03,894 --> 00:09:06,733
+You're in the air for just over half a second.
 
-410
-00:18:27,232 --> 00:18:28,789
-For most people, half that.
+197
+00:09:07,583 --> 00:09:09,547
+The Earth gets pushed the other way.
 
-411
-00:18:29,539 --> 00:18:32,210
-But you have about a hundred thousand hairs.
+198
+00:09:09,547 --> 00:09:13,583
+It moves five and a half thousand times slower than your fingernails grow.
 
-412
-00:18:32,210 --> 00:18:34,578
-Together they grow thirty metres a day.
+199
+00:09:14,433 --> 00:09:15,264
+And how far?
 
-413
-00:18:34,578 --> 00:18:35,731
-A basketball court.
+200
+00:09:15,264 --> 00:09:18,034
+One three-thousandth of a hydrogen atom.
 
-414
-00:18:36,481 --> 00:18:38,034
-Eleven kilometres a year.
+201
+00:09:18,034 --> 00:09:20,457
+About twenty protons, side by side.
 
-415
-00:18:38,034 --> 00:18:39,649
-Higher than Mount Everest.
+202
+00:09:21,307 --> 00:09:22,683
+Then everyone lands.
 
-416
-00:18:40,399 --> 00:18:41,298
+203
+00:09:22,683 --> 00:09:24,059
+Two trillion joules:
+
+204
+00:09:24,059 --> 00:09:26,743
+as much as a magnitude five earthquake.
+
+205
+00:09:26,743 --> 00:09:29,771
+But knees and soil soak up almost all of it:
+
+206
+00:09:29,771 --> 00:09:31,147
+a thud, not a quake.
+
+207
+00:09:31,997 --> 00:09:33,899
+Now everyone wants to go home.
+
+208
+00:09:33,899 --> 00:09:37,641
+Through an airport as busy as Atlanta, the world's busiest:
+
+209
+00:09:37,641 --> 00:09:38,909
+seventy-eight years.
+
+210
+00:09:38,909 --> 00:09:40,685
+For a jump of half a second.
+
+211
+00:09:41,535 --> 00:09:44,998
+Sixty-two kilos each, forty centimetres, all at once.
+
+212
+00:09:44,998 --> 00:09:46,239
+Which what if next?
+
+213
+00:09:46,717 --> 00:09:49,213
+What if you dropped a coin from the Space Station?
+
+214
+00:09:49,963 --> 00:09:52,847
+It flies four hundred and twenty kilometres up.
+
+215
+00:09:52,847 --> 00:09:54,811
+Amsterdam to Paris, straight up.
+
+216
+00:09:55,561 --> 00:09:58,527
+And gravity up there is still eighty-eight percent.
+
+217
+00:09:58,527 --> 00:10:00,097
+So why does the coin float?
+
+218
+00:10:00,847 --> 00:10:05,294
+Because you're flying sideways at twenty-seven thousand kilometres an hour.
+
+219
+00:10:05,294 --> 00:10:06,895
+Eight times a rifle bullet.
+
+220
+00:10:07,645 --> 00:10:10,231
+In one second, the coin falls four metres.
+
+221
+00:10:10,231 --> 00:10:15,157
+But it flies almost eight kilometres, and the Earth curves away four metres too.
+
+222
+00:10:16,607 --> 00:10:19,208
+It keeps falling, and keeps missing the Earth.
+
+223
+00:10:19,208 --> 00:10:19,774
+So do you.
+
+224
+00:10:19,774 --> 00:10:21,527
+So it floats right next to you.
+
+225
+00:10:22,277 --> 00:10:24,319
+One lap takes ninety-three minutes.
+
+226
+00:10:24,319 --> 00:10:26,069
+Fifteen and a half laps a day.
+
+227
+00:10:26,819 --> 00:10:28,079
+Throw it back gently:
+
+228
+00:10:28,079 --> 00:10:33,179
+it dips lower, cuts inside, and one lap later it's seventeen kilometres ahead of you.
+
+229
+00:10:34,629 --> 00:10:39,477
+To really make it fall, throw it back at three hundred and thirty-five kilometres an hour.
+
+230
+00:10:40,927 --> 00:10:47,034
+It hits the air at twenty-eight thousand kilometres an hour, with fifty times the energy that melts it.
+
+231
+00:10:47,034 --> 00:10:47,983
+A shooting star.
+
+232
+00:10:48,733 --> 00:10:50,842
+No air above a hundred kilometres.
+
+233
+00:10:50,842 --> 00:10:52,021
+Which what if next?
+
+234
+00:10:52,450 --> 00:10:55,306
+What if you kept every breath you take in a lifetime?
+
+235
+00:10:56,156 --> 00:10:58,320
+One breath is about half a litre.
+
+236
+00:10:58,320 --> 00:10:59,696
+Blown into a balloon:
+
+237
+00:10:59,696 --> 00:11:01,532
+a ball ten centimetres wide.
+
+238
+00:11:02,382 --> 00:11:06,081
+Fifteen breaths a minute is twenty-one thousand breaths a day.
+
+239
+00:11:06,081 --> 00:11:08,169
+About eight hundred party balloons.
+
+240
+00:11:08,169 --> 00:11:08,766
+Every day.
+
+241
+00:11:09,616 --> 00:11:12,101
+In seventy-three years, a typical life:
+
+242
+00:11:12,101 --> 00:11:14,968
+five hundred and seventy-six million breaths.
+
+243
+00:11:15,818 --> 00:11:16,630
+All that air:
+
+244
+00:11:16,630 --> 00:11:19,378
+two hundred and eighty-eight million litres.
+
+245
+00:11:19,378 --> 00:11:21,626
+A hundred and fifteen Olympic pools.
+
+246
+00:11:22,476 --> 00:11:25,232
+As one balloon, it's eighty-two metres wide.
+
+247
+00:11:25,232 --> 00:11:27,738
+Almost as tall as the Statue of Liberty.
+
+248
+00:11:27,738 --> 00:11:31,308
+It would fill the Hindenburg almost one and a half times.
+
+249
+00:11:32,808 --> 00:11:34,466
+But you keep very little.
+
+250
+00:11:34,466 --> 00:11:39,175
+Air goes in with twenty-one percent oxygen, and comes out with sixteen.
+
+251
+00:11:39,175 --> 00:11:42,624
+That five percent is about six pools of pure oxygen.
+
+252
+00:11:43,474 --> 00:11:44,710
+And air has weight.
+
+253
+00:11:44,710 --> 00:11:48,353
+You breathe your own body weight in air every five days.
+
+254
+00:11:48,353 --> 00:11:49,264
 In a lifetime:
 
-417
-00:18:41,298 --> 00:18:43,288
-about eight hundred kilometres.
+255
+00:11:49,264 --> 00:11:51,280
+three hundred and fifty tonnes.
 
-418
-00:18:43,288 --> 00:18:45,535
-Twice as high as the Space Station.
+256
+00:11:51,280 --> 00:11:53,362
+Almost a fully loaded jumbo jet.
 
-419
-00:18:46,535 --> 00:18:50,582
-And almost all of it falls out, fifty to a hundred hairs a day.
+257
+00:11:54,212 --> 00:11:57,657
+A resting adult, half a litre a breath, seventy-three years.
 
-420
-00:18:50,582 --> 00:18:53,152
-Only three percent is ever on your head.
-
-421
-00:18:53,152 --> 00:18:55,079
-Your hair already cuts itself.
-
-422
-00:18:56,379 --> 00:18:57,098
-Assumptions:
-
-423
-00:18:57,098 --> 00:19:01,889
-one centimetre a month, a hundred thousand hairs, and a seventy-three-year life.
-
-424
-00:19:01,889 --> 00:19:03,027
+258
+00:11:57,657 --> 00:11:58,748
 Which what if next?
 
-425
-00:19:03,517 --> 00:19:05,860
-What if you shouted across the Atlantic?
+259
+00:11:59,217 --> 00:12:01,305
+What if you shrank to the size of an ant?
 
-426
-00:19:05,860 --> 00:19:06,973
-New York to Lisbon.
+260
+00:12:02,605 --> 00:12:04,951
+Shrink three hundred and fifty times:
 
-427
-00:19:07,723 --> 00:19:10,304
-That's five thousand four hundred kilometres.
+261
+00:12:04,951 --> 00:12:06,346
+five millimetres tall.
 
-428
-00:19:10,304 --> 00:19:12,427
-A hundred and twenty-eight marathons.
+262
+00:12:06,346 --> 00:12:09,517
+Fifteen of you weigh as much as one grain of rice.
 
-429
-00:19:13,177 --> 00:19:16,473
-Sound does three hundred and forty-three metres a second.
+263
+00:12:10,367 --> 00:12:13,125
+Muscle shrinks with area, weight with volume.
 
-430
-00:19:16,473 --> 00:19:18,265
-Four hours twenty to get there.
+264
+00:12:13,125 --> 00:12:15,945
+So you could lift twenty-three grains of rice.
 
-431
-00:19:19,015 --> 00:19:20,162
-Faster than a jet!
+265
+00:12:15,945 --> 00:12:18,335
+Like normal you lifting four elephants.
 
-432
-00:19:20,162 --> 00:19:22,903
-A Boeing seven eight seven needs six hours.
+266
+00:12:19,185 --> 00:12:21,993
+One raindrop weighs two and a half times you.
 
-433
-00:19:24,203 --> 00:19:26,774
-But a shout is only eighty-two decibels.
+267
+00:12:21,993 --> 00:12:22,929
+For normal you:
 
-434
-00:19:26,774 --> 00:19:29,603
-Thirteen kilometres out, nobody can hear it.
+268
+00:12:22,929 --> 00:12:25,425
+a hundred and eighty kilo ball of water.
 
-435
-00:19:30,353 --> 00:19:33,651
-And the air swallows five decibels every kilometre.
+269
+00:12:26,275 --> 00:12:27,475
+You'd lose heat fast.
 
-436
-00:19:33,651 --> 00:19:34,362
-Real reach:
+270
+00:12:27,475 --> 00:12:31,247
+To stay warm, you'd eat two and a half times your weight in sugar.
 
-437
-00:19:34,362 --> 00:19:35,849
-under three kilometres.
+271
+00:12:31,247 --> 00:12:31,819
+Every day.
 
-438
-00:19:36,849 --> 00:19:40,343
-To reach Lisbon you'd need twenty-seven thousand decibels.
+272
+00:12:32,669 --> 00:12:33,760
+A five metre room?
 
-439
-00:19:40,343 --> 00:19:42,873
-Air can't carry more than one ninety-four.
+273
+00:12:33,760 --> 00:12:37,517
+Two thousand four hundred steps, at thirty-six steps a second.
 
-440
-00:19:44,173 --> 00:19:46,196
-Only one sound ever came close.
+274
+00:12:38,367 --> 00:12:39,842
+But falls can't hurt you.
 
-441
-00:19:46,196 --> 00:19:48,285
-Krakatoa, eighteen eighty-three:
+275
+00:12:39,842 --> 00:12:42,260
+Air brakes you at ten kilometres an hour.
 
-442
-00:19:48,285 --> 00:19:51,548
-heard four thousand eight hundred kilometres away.
+276
+00:12:42,260 --> 00:12:46,095
+Jump off the Burj Khalifa, and you land like hopping off a chair.
 
-443
-00:19:51,548 --> 00:19:53,245
-Almost the whole Atlantic.
+277
+00:12:47,395 --> 00:12:48,018
+The catch?
 
-444
-00:19:54,645 --> 00:19:55,354
-Assumptions:
+278
+00:12:48,018 --> 00:12:51,322
+Your voice goes three hundred and fifty times higher:
 
-445
-00:19:55,354 --> 00:19:59,138
-still air at twenty degrees, and a shout of eighty-two decibels.
+279
+00:12:51,322 --> 00:12:52,880
+forty-two thousand hertz.
 
-446
-00:19:59,138 --> 00:20:00,261
+280
+00:12:52,880 --> 00:12:54,812
+No human could hear you scream.
+
+281
+00:12:54,812 --> 00:12:55,747
+Your cat could.
+
+282
+00:12:56,597 --> 00:12:57,951
+Same body, same air.
+
+283
+00:12:57,951 --> 00:12:59,237
 Which what if next?
 
-447
-00:20:00,717 --> 00:20:03,366
-What if we caught all the sunlight that hits Earth?
+284
+00:12:59,717 --> 00:13:01,661
+What if you flew to the nearest star?
 
-448
-00:20:03,366 --> 00:20:03,885
-Every ray.
+285
+00:13:02,511 --> 00:13:04,778
+Proxima Centauri, the nearest star:
 
-449
-00:20:04,635 --> 00:20:10,239
-Above the air, each square metre facing the Sun gets thirteen hundred and sixty-one watts.
+286
+00:13:04,778 --> 00:13:06,851
+four point two four light-years.
 
-450
-00:20:10,239 --> 00:20:11,547
-Fourteen light bulbs.
+287
+00:13:06,851 --> 00:13:08,535
+Forty trillion kilometres.
 
-451
-00:20:12,297 --> 00:20:17,661
-Earth catches a disc of sunlight of a hundred and twenty-seven million square kilometres:
+288
+00:13:09,635 --> 00:13:11,607
+By car, at a hundred, nonstop:
 
-452
-00:20:17,661 --> 00:20:20,433
-a hundred and seventy-four thousand terawatts.
+289
+00:13:11,607 --> 00:13:13,184
+forty-six million years.
 
-453
-00:20:21,433 --> 00:20:21,956
-Now you.
+290
+00:13:13,184 --> 00:13:16,667
+More than two thirds of the time since the dinosaurs.
 
-454
-00:20:21,956 --> 00:20:25,614
-Two thousand calories a day is about ninety-seven watts.
+291
+00:13:17,517 --> 00:13:18,343
+By airliner:
 
-455
-00:20:25,614 --> 00:20:27,313
-You run on one light bulb.
+292
+00:13:18,343 --> 00:13:19,651
+five million years.
 
-456
-00:20:28,063 --> 00:20:33,612
-All of humanity, cars, planes, factories, homes, uses about nineteen terawatts.
+293
+00:13:19,651 --> 00:13:22,197
+Seventeen times all of human history.
 
-457
-00:20:33,612 --> 00:20:35,719
-Twenty-four times what we eat.
+294
+00:13:23,047 --> 00:13:26,008
+Voyager one, seventeen kilometres a second:
 
-458
-00:20:36,469 --> 00:20:40,438
-So the Sun gives Earth over nine thousand times what we use.
+295
+00:13:26,008 --> 00:13:27,936
+seventy-five thousand years.
 
-459
-00:20:40,438 --> 00:20:41,099
-All of us:
+296
+00:13:27,936 --> 00:13:30,415
+Three thousand generations on board.
 
-460
-00:20:41,099 --> 00:20:41,893
-one red dot.
+297
+00:13:31,265 --> 00:13:34,133
+Parker Solar Probe, the fastest thing ever built:
 
-461
-00:20:42,893 --> 00:20:47,288
-Less than one hour of sunlight brings a whole year of humanity's energy.
+298
+00:13:34,133 --> 00:13:35,889
+six and a half thousand years.
 
-462
-00:20:47,288 --> 00:20:48,509
-Fifty-seven minutes.
+299
+00:13:35,889 --> 00:13:37,937
+Longer than all of written history.
 
-463
-00:20:49,509 --> 00:20:50,161
-The twist:
+300
+00:13:38,787 --> 00:13:42,008
+Shrink the Sun to a grain of sand in Amsterdam.
 
-464
-00:20:50,161 --> 00:20:51,725
-we don't need all of it.
+301
+00:13:42,008 --> 00:13:44,270
+Earth is eleven centimetres away.
 
-465
-00:20:51,725 --> 00:20:57,720
-Solar panels on a Sahara square seven hundred kilometres wide would match everything we use.
+302
+00:13:44,270 --> 00:13:44,819
+Proxima:
 
-466
-00:20:57,720 --> 00:20:58,893
-The size of Spain.
+303
+00:13:44,819 --> 00:13:46,395
+twenty-nine kilometres.
 
-467
-00:21:00,293 --> 00:21:01,042
-Assumptions:
+304
+00:13:47,495 --> 00:13:50,878
+Even light takes four and a quarter years.
 
-468
-00:21:01,042 --> 00:21:06,283
-sunlight above the air, today's energy use, twenty percent panels in a sunny desert.
+305
+00:13:50,878 --> 00:13:54,986
+The light reaching us tonight left Proxima in 2022.
 
-469
-00:21:06,283 --> 00:21:07,469
+306
+00:13:54,986 --> 00:13:56,113
+Say hello now:
+
+307
+00:13:56,113 --> 00:13:58,127
+the answer comes in 2035.
+
+308
+00:13:59,527 --> 00:14:02,012
+Nonstop, straight line, today's speeds.
+
+309
+00:14:02,012 --> 00:14:03,223
 Which what if next?
 
-470
-00:21:07,917 --> 00:21:11,231
-What if you dropped a coin from the top of the Burj Khalifa?
+310
+00:14:03,717 --> 00:14:06,693
+What if a teaspoon of neutron star landed on Earth?
 
-471
-00:21:11,231 --> 00:21:13,053
-Could it kill someone down below?
+311
+00:14:07,693 --> 00:14:12,220
+A neutron star packs more than our Sun into a ball the size of a city.
 
-472
-00:21:13,853 --> 00:21:17,356
-The Burj Khalifa is eight hundred and twenty-eight metres tall.
+312
+00:14:12,220 --> 00:14:13,448
+One teaspoon of it:
 
-473
-00:21:17,356 --> 00:21:19,469
-Two and a half Eiffel Towers, stacked.
+313
+00:14:13,448 --> 00:14:14,677
+two billion tonnes.
 
-474
-00:21:20,269 --> 00:21:27,101
-With no air, the coin falls for thirteen seconds and hits at four hundred and fifty-nine kilometres an hour.
+314
+00:14:15,377 --> 00:14:18,113
+That is as heavy as one point three billion cars.
 
-475
-00:21:27,101 --> 00:21:29,125
-Faster than any Formula One car.
+315
+00:14:18,813 --> 00:14:21,333
+Or six thousand Empire State Buildings.
 
-476
-00:21:30,125 --> 00:21:31,616
-That is forty-six joules.
+316
+00:14:22,033 --> 00:14:24,937
+Put every person on Earth on the other side.
 
-477
-00:21:31,616 --> 00:21:36,029
-Like a one-kilo bag of sugar dropped on your head from almost five metres.
+317
+00:14:24,937 --> 00:14:26,323
+The spoon still wins.
 
-478
-00:21:36,829 --> 00:21:37,909
-But there is air.
+318
+00:14:26,323 --> 00:14:27,841
+Almost four times over.
 
-479
-00:21:37,909 --> 00:21:42,041
-A coin is flat and light, so it tumbles, and the air pushes back.
+319
+00:14:28,541 --> 00:14:31,984
+Made of rock, it would be a block nine hundred metres tall.
 
-480
-00:21:42,041 --> 00:21:44,965
-After just twenty metres it stops speeding up.
+320
+00:14:31,984 --> 00:14:33,677
+Taller than the Burj Khalifa.
 
-481
-00:21:44,965 --> 00:21:46,045
-Usain Bolt speed.
+321
+00:14:34,677 --> 00:14:40,221
+Stand one metre from it, and it pulls you sideways thirteen times harder than the Earth pulls you down.
 
-482
-00:21:47,045 --> 00:21:50,549
-So instead of thirteen seconds, the fall takes more than a minute.
+322
+00:14:40,921 --> 00:14:43,816
+All that weight rests on a spot the size of a coin.
 
-483
-00:21:51,749 --> 00:21:53,704
-And it lands with half a joule.
+323
+00:14:43,816 --> 00:14:48,073
+A hundred and fifty thousand times the pressure at the centre of the Earth.
 
-484
-00:21:53,704 --> 00:21:56,543
-Like that bag of sugar from five centimetres.
+324
+00:14:48,773 --> 00:14:49,473
+So it sinks.
 
-485
-00:21:56,543 --> 00:21:57,489
-It would sting.
+325
+00:14:49,473 --> 00:14:51,750
+Through rock, like a stone through air.
 
-486
-00:21:57,489 --> 00:21:58,624
-It would not kill.
+326
+00:14:51,750 --> 00:14:56,069
+Nineteen minutes to the centre, at thirty-six thousand kilometres an hour.
 
-487
-00:21:58,624 --> 00:21:59,381
-Myth busted.
+327
+00:14:56,769 --> 00:15:01,289
+Thirty-eight minutes after landing, it reaches the other side of the planet.
 
-488
-00:22:00,781 --> 00:22:01,569
-Assumptions:
+328
+00:15:01,289 --> 00:15:01,645
+Stops.
 
-489
-00:22:01,569 --> 00:22:03,998
-a US quarter, still air, and no wind.
+329
+00:15:01,645 --> 00:15:02,537
+And falls back.
 
-490
-00:22:03,998 --> 00:22:05,245
+330
+00:15:02,537 --> 00:15:03,489
+Again and again.
+
+331
+00:15:04,689 --> 00:15:06,171
+We kept it packed tight.
+
+332
+00:15:06,171 --> 00:15:09,444
+In reality, it would blow apart in a giant explosion.
+
+333
+00:15:09,444 --> 00:15:10,617
 Which what if next?
 
-491
-00:22:06,133 --> 00:22:13,633
+334
+00:15:11,367 --> 00:15:18,867
 Subscribe for a new what if every day. Which what if next? Tell us in the comments.

@@ -2,11 +2,12 @@
 because long videos count for YouTube watch hours (YPP: 4,000 h) and pay far more per view than Shorts.
 
 Usage (run with the Kokoro venv, it speaks the intro and the end card):
-  /tmp/claude-0/tts/bin/python compilation.py --week 2026-12-14 [--best 26] [--by saved|posted] [--upload]
+  /tmp/claude-0/tts/bin/python compilation.py --week 2026-12-14 [--best 18] [--by posted|saved] [--upload]
   /tmp/claude-0/tts/bin/python compilation.py --episodes 22,23,24,25 [--best 23] [--upload]
   /tmp/claude-0/tts/bin/python compilation.py --last-days 7 [--upload]
---week takes any day of the ISO week (Mon-Sun, Prague time) and picks the library's "whatif" Shorts saved in it
-(--by posted: put on YouTube in it). --best is the episode whose question leads the title card, the thumbnail and the
+--week takes any day of the ISO week (Mon-Sun, Prague time) and picks the library's "whatif" Shorts that went on YouTube
+in it (--by saved: saved in it). Only Shorts already on YouTube are ever used (21 Dec: never spoil a Short before its own
+upload); a week with fewer than --min (8) takes every Short on YouTube so far. --best is the episode whose question leads the title card, the thumbnail and the
 YouTube title; without it the Short with the most YouTube views wins (Brain /api/youtube/stats), else the first one.
 --upload puts the result in the Brain: the mp4 (POST /api/videos/upload), the library entry, the thumbnail, the kit in
 productions/youtube_kits.json, then youtube_kits.py. It never posts anywhere: the Brain's autopost does that after its check.
@@ -52,16 +53,24 @@ def week_of(day):
     return mon, mon + timedelta(days=6)
 
 
-def pick_episodes(entries, start, end, by="saved"):
+def is_posted(entry, live=()):
+    """A Short is on YouTube when the library says so (postedUrl / postedAt) or the channel stats list it (`live`:
+    episode numbers matched by title)."""
+    return bool(entry.get("postedUrl") or entry.get("postedAt")) or episode_no(entry.get("title")) in set(live)
+
+
+def pick_episodes(entries, start, end, by="posted", live=()):
     """The What If Shorts (business "whatif", title "What If N: ...") whose date falls in start..end (Prague days, both
-    included), sorted by episode number; one entry per episode. by="saved": createdAt, else savedAt (when it came into
-    the library); by="posted": postedAt (when it went on YouTube)."""
+    included; start None = from the beginning), sorted by episode number; one entry per episode. Only Shorts already on
+    YouTube, ever (21 Dec: a compilation must never show a Short before its own upload). by="posted": the day it went
+    online (postedAt; the default, so a week's compilation holds that week's uploads); by="saved": the day it came into
+    the library (createdAt, else savedAt)."""
     out = {}
     for e in entries:
         n = episode_no(e.get("title"))
-        if e.get("business") != "whatif" or n is None: continue
+        if e.get("business") != "whatif" or n is None or not is_posted(e, live): continue
         stamp = e.get("postedAt") if by == "posted" else (e.get("createdAt") or e.get("savedAt"))
-        if not stamp or not (start <= _local_day(stamp) <= end): continue
+        if not stamp or (start is not None and _local_day(stamp) < start) or _local_day(stamp) > end: continue
         if n not in out or (e.get("savedAt") or "") > (out[n].get("savedAt") or ""): out[n] = e
     return [out[n] for n in sorted(out)]
 
@@ -159,9 +168,13 @@ def answer_of(cues, max_chars=260):
 
 
 def sources_of(kit_description, note=""):
-    """The "Sources: ..." sentence of a Short's YouTube description, else the SOURCES block of its library note."""
-    m = re.search(r"Sources?:\s*(.+?)(?:\n|$)", kit_description or "")
-    if m: return m.group(1).strip()
+    """The "Sources: ..." sentence of a Short's YouTube description (the early episodes say "Values: ..."), else the
+    SOURCES block of its library note."""
+    for word in ("Sources?", "Values"):
+        found = re.findall(word + r":\s*(.+?)(?:\n|$)", kit_description or "")
+        if found: return found[-1].strip()
+    found = re.findall(r"Values:\s*(.+?)(?:\n|$)", note or "")
+    if found: return found[-1].strip()
     m = re.search(r"SOURCES[:\s]*\n?(.+?)(?:\n\n|$)", note or "", flags=re.S)
     return re.sub(r"\s*\n-?\s*", "; ", m.group(1)).strip("; -") if m else ""
 
@@ -169,9 +182,12 @@ def sources_of(kit_description, note=""):
 def source_names(sources):
     """Short source names ("NASA Earth fact sheet", "NIST") from a sources sentence, without the numbers in brackets."""
     names = []
-    for part in re.split(r";\s*", sources):
-        n = re.sub(r"\s*\([^)]*\)", "", part).strip(" .")
-        if n and n not in names: names.append(n)
+    for part in re.split(r"[;,]\s*", re.sub(r"\s*\([^()]*\)", "", sources)):
+        n = part.strip(" .")
+        if n.startswith("and "): n = n[4:]
+        # a name, not a value ("g 9.80665", "~8.2 billion", "water 1000 kg/m^3")
+        if len(n) < 3 or not n[0].isupper() or re.search(r"\d\.\d|[\^~=/]| \d{1,2}$", n): continue
+        if n not in names: names.append(n)
     return names
 
 
@@ -210,6 +226,17 @@ def call(path, data=None, ctype="application/json"):
     req = urllib.request.Request(B + path, data=data, headers={"Content-Type": ctype} if data is not None else {},
                                  method="POST" if data is not None else "GET")
     with urllib.request.urlopen(req, timeout=600) as r: return json.load(r)
+
+
+def live_episodes(kits, stats):
+    """Episode numbers whose Short is on the What If channel, by matching each kit's question to the channel's titles."""
+    titles = {question_of(v.get("title", "")).lower() for ch in stats.get("channels", []) if ch.get("business") == "whatif"
+              for v in ch.get("list", [])}
+    out = set()
+    for k in kits:
+        n = episode_no(k.get("match", "") + " x")
+        if n is not None and question_of(k.get("ytTitle", "")).lower() in titles: out.add(n)
+    return out
 
 
 def best_by_views(eps):
@@ -485,28 +512,36 @@ def main(argv):
     g.add_argument("--week", help="any day of the ISO week, YYYY-MM-DD (Prague time)")
     g.add_argument("--episodes", help="comma-separated episode numbers")
     g.add_argument("--last-days", type=int)
-    ap.add_argument("--by", choices=["saved", "posted"], default="saved")
+    ap.add_argument("--by", choices=["posted", "saved"], default="posted",
+                    help="which date counts: the day it went on YouTube (default) or the day it was saved; unposted Shorts are always left out")
     ap.add_argument("--best", type=int)
-    ap.add_argument("--min", type=int, default=8, help="with --week: fewer Shorts than this -> the last 7 days instead")
+    ap.add_argument("--min", type=int, default=8, help="fewer Shorts than this in the week -> every Short on YouTube so far")
     ap.add_argument("--work", default=None)
     ap.add_argument("--upload", action="store_true")
     a = ap.parse_args(argv)
 
     lib = call("/api/videos/library")
+    kit_list = json.load(open(os.path.join(PROD, "youtube_kits.json")))
+    kits = {k["match"]: k for k in kit_list}
+    try: live = live_episodes(kit_list, call("/api/youtube/stats"))
+    except Exception: live = set()
     today = datetime.now(TZ).date()
     if a.episodes:
         want = {int(x) for x in a.episodes.split(",")}
-        chosen = sorted((e for e in lib if e.get("business") == "whatif" and episode_no(e["title"]) in want), key=lambda e: episode_no(e["title"]))
-        days = [_local_day(e["savedAt"]) for e in chosen]
+        chosen = pick_episodes(lib, None, today, a.by, live)
+        skipped = sorted(want - {episode_no(e["title"]) for e in chosen})
+        chosen = [e for e in chosen if episode_no(e["title"]) in want]
+        if skipped: print(f"left out (not on YouTube yet): {skipped}", flush=True)
+        days = [_local_day(e.get("postedAt") or e["savedAt"]) for e in chosen] or [today]
         start, end = min(days), max(days)
     else:
         start, end = week_of(date.fromisoformat(a.week)) if a.week else (today - timedelta(days=a.last_days - 1), today)
-        chosen = pick_episodes(lib, start, end, a.by)
-        if a.week and len(chosen) < a.min:
-            start, end = today - timedelta(days=6), today
-            chosen = pick_episodes(lib, start, end, a.by)
-    if len(chosen) < 2: raise SystemExit(f"only {len(chosen)} What If Shorts found for {start}..{end}")
-    kits = {k["match"]: k for k in json.load(open(os.path.join(PROD, "youtube_kits.json")))}
+        chosen = pick_episodes(lib, start, end, a.by, live)
+        if len(chosen) < a.min:                 # a thin week: every Short on YouTube so far, up to that week's end
+            chosen = pick_episodes(lib, None, end, a.by, live)
+            days = [_local_day(e.get("postedAt") or e["savedAt"]) for e in chosen] or [end]
+            start = min(days)
+    if len(chosen) < 2: raise SystemExit(f"only {len(chosen)} What If Shorts on YouTube for {start}..{end}")
     label = week_label(start, end)
     work = a.work or f"/tmp/claude-0/whatif_comp_{start.isoformat()}"
     os.makedirs(f"{work}/src", exist_ok=True)
@@ -541,7 +576,7 @@ def main(argv):
     thumbnail(f"{work}/thumb.jpg", f"{work}/frame.png", r["best_q"], len(eps))
     mmss = clock(total)
     title = f"What If compilation {label}: {len(eps)} questions ({mmss})"
-    header = (f"{title}. One long 16:9 video (1920x1080) with every What If Short saved {label}: What If "
+    header = (f"{title}. One long 16:9 video (1920x1080) with every What If Short put on YouTube {label}: What If "
               f"{', '.join(str(e['ep']) for e in eps)}, unchanged, one after another, each at full height on the sky-and-grass "
               f"background with its question on the side; a title card and a subscribe end card. Made by "
               f"productions/whatif/compilation.py. Every number below is spoken in its Short (captions); the full "
