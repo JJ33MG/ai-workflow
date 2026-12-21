@@ -27,6 +27,8 @@ import { overlegRoutes } from "./overlegRoutes.js";
 import { selfImproveRoutes } from "./selfImproveRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { crashHost } from "./crashHost.js";
+import { productFailureHost } from "./lib/productFailure.js";
+import { productFailureRoutes } from "./productFailureRoutes.js";
 import { startScheduler } from "./scheduler.js";
 import { startCopyFeed } from "./agents/copytrade.js";
 import { jsonBodies } from "./lib/rateLimit.js";
@@ -61,6 +63,8 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 }
 
 // crashexplainer.com (15 Dec): only the Crash Explainer pages on that host, never the dashboard or the API.
+// Product failure exhibits (Jarne, 21 Dec): its short path, and the sitemap entry only while the page is switched on.
+app.use(productFailureHost());
 app.use(crashHost());
 
 app.get("/health", async (_req, res) => {
@@ -104,6 +108,8 @@ overlegRoutes(app, requireAdmin);
 selfImproveRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
 crashExplainerRoutes(app, requireAdmin);
+// Product failure exhibits for product-liability defense counsel (Jarne, 21 Dec): 404 until its `page` setting is on.
+productFailureRoutes(app, requireAdmin);
 investRoutes(app, requireAdmin);
 videoRoutes(app, requireAdmin);
 clipsRoutes(app, requireAdmin);

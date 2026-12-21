@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Product failure exhibit sample (generator)</title>
+<!-- The sample exhibit board and fly-through for crashexplainer.com/product-failure-exhibits (21 Dec), rendered by
+     tools/pf-sample.cjs. Everything here is a FICTIONAL product; every figure on the board is invented and says so. -->
+<style>
+@font-face { font-family: "Public Sans"; src: url("/fonts/public-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Source Serif 4"; src: url("/fonts/source-serif-4-latin-wght-normal.woff2") format("woff2"); font-weight: 200 900; }
+:root { --paper: #e3e8ec; --sheet: #f5f7f8; --ink: #14202c; --ink-2: #364352; --muted: #55606c; --rule: #c2cad1; --navy: #16304d;
+  --amber: #c08410; --amber-ink: #7a5205; --red: #b3261e; --serif: "Source Serif 4", Georgia, serif; --sans: "Public Sans", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--sheet); color: var(--ink); font-family: var(--sans); overflow: hidden; }
+#app { position: relative; width: 100vw; height: 100vh; }
+canvas#gl { position: absolute; display: block; }
+svg#lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sample { position: absolute; z-index: 5; background: var(--red); color: #fff; font: 750 13px/1 var(--sans); letter-spacing: .12em; padding: 8px 12px; border-radius: 3px; }
+
+/* ---------- board */
+.board #head { position: absolute; left: 44px; right: 44px; top: 30px; display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.board .ex { font: 700 12px/1 var(--sans); letter-spacing: .16em; color: var(--muted); }
+.board h1 { font: 600 34px/1.12 var(--serif); letter-spacing: -.01em; margin: 10px 0 6px; max-width: 24em; }
+.board .sub { font-size: 15px; color: var(--ink-2); }
+.board .sample { position: static; white-space: nowrap; }
+.board canvas#gl { left: 0; top: 150px; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+.call { position: absolute; width: 250px; background: rgba(255,255,255,.94); border-left: 3px solid var(--navy); padding: 9px 12px 10px; border-radius: 2px;
+  box-shadow: 0 1px 0 rgba(20,32,44,.06), 0 6px 18px rgba(20,32,44,.08); }
+.call b { display: flex; gap: 8px; align-items: center; font: 650 14.5px/1.25 var(--sans); }
+.call b i { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--navy); color: #fff; font: 700 12px/1 var(--sans); font-style: normal; }
+.call p { margin: 5px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.call small { display: block; margin-top: 5px; font-size: 11.5px; color: var(--muted); }
+.call.hot { border-left-color: var(--red); } .call.hot b i { background: var(--red); }
+.inset { position: absolute; width: 268px; padding: 12px; background: #fff; border-radius: 4px; box-shadow: 0 0 0 1px var(--rule), 0 8px 22px rgba(20,32,44,.1); }
+.inset h3 { margin: 0 0 8px; font: 650 14px/1.2 var(--sans); }
+.inset canvas { display: block; width: 244px; height: 164px; border-radius: 2px; }
+.inset p { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.timeline { position: absolute; left: 44px; right: 44px; bottom: 74px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; }
+.timeline div { position: relative; padding: 18px 16px 0 0; }
+.timeline div::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 3px; background: var(--rule); }
+.timeline div::after { content: ""; position: absolute; left: 0; top: 0; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 3px var(--navy); }
+.timeline div.hot::after { box-shadow: inset 0 0 0 3px var(--red); background: var(--red); }
+.timeline div.hot::before { background: linear-gradient(90deg, var(--red), var(--rule)); }
+.timeline em { display: block; font: 600 12px/1.2 var(--sans); font-style: normal; color: var(--muted); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.timeline strong { display: block; margin-top: 4px; font: 650 15px/1.25 var(--sans); }
+.timeline span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+.foot { position: absolute; left: 44px; right: 44px; bottom: 22px; display: flex; justify-content: space-between; gap: 24px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted); }
+.foot b { color: var(--ink); }
+
+/* ---------- fly-through */
+.fly canvas#gl { left: 0; top: 0; }
+.fly .sample { left: 28px; top: 24px; }
+.fly .note { position: absolute; right: 28px; top: 26px; z-index: 5; font: 650 13px/1 var(--sans); letter-spacing: .06em; color: var(--ink-2); background: rgba(245,247,248,.86); padding: 7px 10px; border-radius: 3px; }
+.fly .cap { position: absolute; left: 28px; bottom: 30px; max-width: 760px; background: rgba(245,247,248,.95); border-left: 4px solid var(--navy); padding: 12px 16px 13px; border-radius: 2px; transition: none; }
+.fly .cap.hot { border-left-color: var(--red); }
+.fly .cap em { display: block; font: 650 12px/1 var(--sans); font-style: normal; letter-spacing: .1em; color: var(--muted); }
+.fly .cap strong { display: block; margin-top: 6px; font: 600 26px/1.15 var(--serif); }
+.fly .cap span { display: block; margin-top: 4px; font-size: 15px; color: var(--ink-2); }
+.fly .bar { position: absolute; right: 28px; bottom: 34px; width: 260px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.fly .bar i { height: 4px; border-radius: 2px; background: rgba(20,32,44,.18); }
+.fly .bar i.on { background: var(--navy); } .fly .bar i.hot { background: var(--red); }
+.fly .brand { position: absolute; right: 28px; bottom: 50px; font: 650 15px/1 var(--serif); color: var(--ink-2); }
+</style>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const mode = new URLSearchParams(location.search).get("mode") || "board";
+const app = document.getElementById("app");
+document.body.className = mode;
+const W = innerWidth, H = innerHeight;
+
+// ------------------------------------------------------------------ the fictional part (millimetres, scaled 1:100)
+// "Model SB-40" support bracket: an 8 mm thick L-bracket, 40 mm wide, wall leg 120 mm, arm 140 mm, inner
+// bend radius 4 mm. All invented for the sample.
+const T = 8, R = 4, LEG = 120, ARM = 140, WID = 40, S = 0.01;
+const C = { x: T + R, y: T + R };                       // fillet centre
+const A45 = (225 * Math.PI) / 180;
+const P45 = { x: C.x + R * Math.cos(A45), y: C.y + R * Math.sin(A45) };   // crack origin on the inner bend
+
+function shapeWhole() {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.lineTo(ARM, 0); s.lineTo(ARM, T); s.lineTo(C.x, T);
+  s.absarc(C.x, C.y, R, -Math.PI / 2, -Math.PI, true);
+  s.lineTo(T, LEG); s.lineTo(0, LEG); s.lineTo(0, 0);
+  return s;
+}
+function shapeLegPart() {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.lineTo(P45.x, P45.y);
+  s.absarc(C.x, C.y, R, A45, Math.PI, true);
+  s.lineTo(T, LEG); s.lineTo(0, LEG); s.lineTo(0, 0);
+  return s;
+}
+function shapeArmPart() {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.lineTo(ARM, 0); s.lineTo(ARM, T); s.lineTo(C.x, T);
+  s.absarc(C.x, C.y, R, -Math.PI / 2, A45 - 2 * Math.PI, true);
+  s.lineTo(0, 0);
+  return s;
+}
+const extrude = (shape) => {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: WID, bevelEnabled: false, curveSegments: 24 });
+  g.scale(S, S, S); g.computeVertexNormals();
+  return g;
+};
+
+// ------------------------------------------------------------------ scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.domElement.id = "gl";
+app.appendChild(renderer.domElement);
+const glH = mode === "board" ? H - 150 - 190 : H;
+const glW = mode === "board" ? W : W;
+renderer.setSize(glW, glH);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(mode === "board" ? 0xf5f7f8 : 0xe9edf0);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(30, glW / glH, 0.01, 50);
+
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(2.5, 4, 3.5); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 12 });
+key.shadow.bias = -0.0004;
+scene.add(key);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c2cc, 0.55));
+
+// wall plate the bracket is bolted to, and a floor-shadow catcher
+const wall = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.2, 1.6), new THREE.MeshStandardMaterial({ color: 0xdfe4e8, roughness: 0.92 }));
+wall.position.set(-0.03, 0.6, WID * S / 2); wall.receiveShadow = true; scene.add(wall);
+const grid = new THREE.GridHelper(1.6, 16, 0xc2cad1, 0xd3d9de);
+grid.rotation.z = Math.PI / 2; grid.position.set(0.001, 0.6, WID * S / 2); scene.add(grid);
+
+const steel = new THREE.MeshStandardMaterial({ color: 0xaab4be, metalness: 0.85, roughness: 0.32 });
+const whole = new THREE.Mesh(extrude(shapeWhole()), steel);
+const legPart = new THREE.Mesh(extrude(shapeLegPart()), steel);
+const armPart = new THREE.Mesh(extrude(shapeArmPart()), steel);
+for (const m of [whole, legPart, armPart]) { m.castShadow = true; m.receiveShadow = true; }
+const armPivot = new THREE.Group();   // the arm swings about the outer corner once it separates
+armPivot.add(armPart);
+scene.add(whole, legPart, armPivot);
+legPart.visible = armPivot.visible = false;
+
+// bolts through the wall leg
+const boltMat = new THREE.MeshStandardMaterial({ color: 0x6b747d, metalness: 0.9, roughness: 0.35 });
+for (const y of [70, 104]) {
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 6), boltMat);
+  head.rotation.z = Math.PI / 2; head.position.set(T * S + 0.025, y * S, WID * S / 2); head.castShadow = true; scene.add(head);
+  const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 32), boltMat);
+  washer.rotation.z = Math.PI / 2; washer.position.set(T * S + 0.006, y * S, WID * S / 2); scene.add(washer);
+}
+
+// load arrow at the arm tip
+const loadMat = new THREE.MeshStandardMaterial({ color: 0x16304d, roughness: 0.5 });
+const arrow = new THREE.Group();
+const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 16), loadMat); shaft.position.y = 0.17 + 0.07;
+const tip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 24), loadMat); tip.rotation.x = Math.PI; tip.position.y = 0.045;
+arrow.add(shaft, tip);
+arrow.position.set((ARM - 14) * S, T * S + 0.005, WID * S / 2);
+scene.add(arrow);
+
+// the crack: a jagged dark seam on the inner bend, growing across the width from the front edge
+const n = new THREE.Vector2(1, 1).normalize();            // out of the bend into the air
+const tdir = new THREE.Vector2(-1, 1).normalize();         // along the bend surface (profile plane)
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const crackPts = [];
+for (let i = 0; i <= 36; i++) crackPts.push({ z: (WID * i) / 36, off: (rnd() - 0.5) * 0.45 });
+const crackMat = new THREE.MeshBasicMaterial({ color: 0x1a1013 });
+let crackMesh = null;
+function setCrack(f) {
+  if (crackMesh) { scene.remove(crackMesh); crackMesh.geometry.dispose(); crackMesh = null; }
+  if (f <= 0.001) return;
+  const pts = crackPts.filter((p) => p.z <= WID * f + 0.01).map((p) => new THREE.Vector3(
+    (P45.x + tdir.x * p.off + n.x * 0.08) * S, (P45.y + tdir.y * p.off + n.y * 0.08) * S, (WID - p.z) * S));
+  if (pts.length < 2) return;
+  crackMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 3, 0.0048, 6, false), crackMat);
+  scene.add(crackMesh);
+}
+
+// stress glow around the bend (a soft red patch, not a computed stress field: the board says so)
+const glowTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d"); const r = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+  r.addColorStop(0, "rgba(220,40,30,0.75)"); r.addColorStop(0.45, "rgba(235,120,30,0.35)"); r.addColorStop(1, "rgba(235,160,40,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.6), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, opacity: 0 }));
+glow.position.set((P45.x + n.x * 0.25) * S, (P45.y + n.y * 0.25) * S, WID * S / 2);
+glow.lookAt(glow.position.x + n.x, glow.position.y + n.y, glow.position.z);
+glow.renderOrder = 2;
+scene.add(glow);
+
+function setState(crack, sep) {
+  setCrack(sep > 0 ? 1 : crack);
+  const split = sep > 0;
+  whole.visible = !split; legPart.visible = armPivot.visible = split;
+  armPivot.rotation.z = -sep * 0.42;
+  armPivot.position.y = -sep * 0.05;
+  arrow.position.set((ARM - 14) * S, T * S + 0.005 - sep * 0.6, WID * S / 2);
+  arrow.position.applyAxisAngle(new THREE.Vector3(0, 0, 1), 0);
+  if (split) { // the arrow rides on the falling arm tip
+    const tipP = new THREE.Vector3((ARM - 14) * S, T * S + 0.005, WID * S / 2);
+    tipP.applyAxisAngle(new THREE.Vector3(0, 0, 1), -sep * 0.42); tipP.y -= sep * 0.05;
+    arrow.position.copy(tipP); arrow.rotation.z = -sep * 0.42;
+  } else arrow.rotation.z = 0;
+}
+
+// ------------------------------------------------------------------ fracture surface inset (2D, illustrative)
+function drawFracture(cv, f = 1) {
+  const g = cv.getContext("2d"), w = cv.width, h = cv.height;
+  g.fillStyle = "#8d969e"; g.fillRect(0, 0, w, h);
+  // grain
+  let s2 = 11; const r2 = () => ((s2 = (s2 * 48271) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r2() > .5 ? 255 : 0},${r2() > .5 ? 255 : 0},${r2() > .5 ? 255 : 0},0.05)`; g.fillRect(r2() * w, r2() * h, 2, 2); }
+  const ox = w * 0.06, oy = h * 0.5;
+  const zone = Math.max(0.0001, f) * w * 0.68;
+  // fatigue zone: smooth, lighter, with beach marks
+  g.save(); g.beginPath(); g.ellipse(ox, oy, zone, h * 0.62 * Math.min(1, f * 1.3 + 0.1), 0, -Math.PI / 2, Math.PI / 2); g.closePath(); g.clip();
+  g.fillStyle = "#b9c1c8"; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "rgba(60,70,80,0.55)";
+  for (let k = 1; k <= 9; k++) { g.lineWidth = k % 3 ? 1 : 2; g.beginPath(); g.ellipse(ox, oy, zone * k / 9.4, h * 0.62 * Math.min(1, f * 1.3 + 0.1) * k / 9.4, 0, -Math.PI / 2, Math.PI / 2); g.stroke(); }
+  g.restore();
+  // final fracture zone: rough
+  if (f >= 0.99) {
+    for (let i = 0; i < 900; i++) { const x = w * 0.7 + r2() * w * 0.3, y = r2() * h; g.fillStyle = `rgba(40,45,52,${0.15 + r2() * 0.25})`; g.fillRect(x, y, 2 + r2() * 3, 2 + r2() * 3); }
+  }
+  // origin marker
+  g.fillStyle = "#b3261e"; g.beginPath(); g.arc(ox, oy, 10, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#fff"; g.font = "600 24px 'Public Sans'"; g.fillText("origin", ox + 16, oy - 14);
+  if (f >= 0.99) { g.fillStyle = "#14202c"; g.fillText("final fracture", w * 0.66, h - 16); }
+  g.fillStyle = "#14202c"; g.fillText("beach marks", w * 0.28, 32);
+}
+
+// ------------------------------------------------------------------ helpers
+const v3 = (x, y, z) => new THREE.Vector3(x * S, y * S, z * S);
+function screen(p, offY = 0) {
+  const q = p.clone().project(camera);
+  return { x: (q.x * 0.5 + 0.5) * glW, y: (-q.y * 0.5 + 0.5) * glH + offY };
+}
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; app.appendChild(e); return e; };
+const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+// ------------------------------------------------------------------ the board
+async function board() {
+  const head = el("div", null, `
+    <div><div class="ex">EXHIBIT P-7 &nbsp;·&nbsp; ILLUSTRATIVE DEMONSTRATIVE</div>
+    <h1>How the support bracket failed: a fatigue crack at the inner bend</h1>
+    <div class="sub">Example: bracket fatigue failure &nbsp;·&nbsp; "Model SB-40" support bracket, a fictional product &nbsp;·&nbsp; Illustrative, not to scale</div></div>
+    <div class="sample">SAMPLE — FICTIONAL PRODUCT</div>`);
+  head.id = "head";
+  camera.fov = 30; camera.position.set(2.05, 1.3, 2.8);
+  camera.lookAt(0.6, 0.42, 0.16);
+  camera.setViewOffset(glW, glH, -glW * 0.02, glH * 0.02, glW, glH);
+  camera.updateProjectionMatrix();
+  setState(0.62, 0);
+  glow.material.opacity = 0.85;
+  renderer.render(scene, camera);
+
+  const off = 150;
+  const anchors = [
+    { p: v3(ARM - 14, T + 22, WID / 2), n: "1", t: "Load at the arm tip", d: "Rated load 40 kg per the product specification, applied as in normal use.", s: "From: spec sheet SB-40, p. 2 (example)", at: [1270, 200] },
+    { p: v3(P45.x + 1, P45.y + 1, WID * 0.18), n: "2", t: "Inner bend radius 4 mm", d: "Tightest point of the part; drawn from the supplied CAD file.", s: "From: drawing SB-40-001 rev C (example)", at: [960, 175], hot: false },
+    { p: v3(P45.x, P45.y, WID - 2), n: "3", t: "Crack origin", d: "Where the firm's expert places the start of the crack.", s: "From: expert report, fig. 4 (example)", at: [70, 610], hot: true },
+    { p: v3(T + 5, 70, WID / 2 + 4), n: "4", t: "Bolted to the wall plate", d: "Two M8 bolts, as installed in the supplied photos.", s: "From: site photos 3-6 (example)", at: [70, 250] },
+  ];
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.id = "lines"; app.appendChild(svg);
+  for (const a of anchors) {
+    const c = el("div", `call${a.hot ? " hot" : ""}`, `<b><i>${a.n}</i>${a.t}</b><p>${a.d}</p><small>${a.s}</small>`);
+    c.style.left = `${a.at[0]}px`; c.style.top = `${a.at[1]}px`;
+    const sp = screen(a.p, off);
+    const box = c.getBoundingClientRect();
+    const bx = sp.x < box.left ? box.left : box.right, by = box.top + 20;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.setAttribute("d", `M${bx},${by} L${sp.x},${sp.y}`);
+    line.setAttribute("stroke", a.hot ? "#b3261e" : "#16304d"); line.setAttribute("stroke-width", "1.5"); line.setAttribute("fill", "none");
+    svg.appendChild(line);
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    dot.setAttribute("cx", sp.x); dot.setAttribute("cy", sp.y); dot.setAttribute("r", "5");
+    dot.setAttribute("fill", "#fff"); dot.setAttribute("stroke", a.hot ? "#b3261e" : "#16304d"); dot.setAttribute("stroke-width", "2.5");
+    svg.appendChild(dot);
+  }
+  const inset = el("div", "inset", `<h3>Fracture surface at the origin</h3><canvas width="488" height="328"></canvas>
+    <p>Drawn from the lab photo the firm supplies (here: invented). Beach marks show the crack grew in stages.</p>`);
+  inset.style.left = "1290px"; inset.style.top = "470px";
+  await document.fonts.load("600 24px 'Public Sans'");
+  drawFracture(inset.querySelector("canvas"), 1);
+  const steps = [
+    ["2019 · INSTALLED", "Bracket installed", "Bolted to the wall plate per the install guide."],
+    ["2019-2023 · IN USE", "Repeated loading", "Load on, load off, thousands of times."],
+    ["STAGE 3", "Crack starts at the bend", "At the 4 mm inner radius, where stress is highest."],
+    ["STAGE 4", "Crack grows across", "Beach marks on the surface record each step."],
+    ["STAGE 5 · FAILURE", "Arm separates", "The remaining section can no longer carry the load."],
+  ];
+  const tl = el("div", "timeline", steps.map((s, i) => `<div class="${i >= 2 ? "hot" : ""}"><em>${s[0]}</em><strong>${s[1]}</strong><span>${s[2]}</span></div>`).join(""));
+  el("div", "foot", `<span><b>Illustrative exhibit</b> built only from the files the firm supplies. Not an engineering opinion or a failure analysis: the firm's expert gives the opinion; we visualise it.</span><span><b>Sample — fictional product.</b> Every part, date, figure and source here is invented. &nbsp;Crash Explainer · crashexplainer.com</span>`);
+  await document.fonts.ready;
+  await frame();
+  window.__pf = { ready: true };
+}
+
+// ------------------------------------------------------------------ the fly-through
+const KEYS = [
+  { t: 0.00, pos: [3.6, 2.0, 4.6], look: [0.6, 0.38, 0.2] },
+  { t: 0.22, pos: [2.4, 1.4, 3.2], look: [0.6, 0.4, 0.2] },
+  { t: 0.45, pos: [0.9, 0.75, 1.25], look: [0.12, 0.12, 0.25] },
+  { t: 0.66, pos: [0.55, 0.5, -0.55], look: [0.1, 0.1, 0.2] },
+  { t: 0.82, pos: [1.9, 1.1, 2.6], look: [0.55, 0.2, 0.2] },
+  { t: 1.00, pos: [2.3, 1.25, 3.1], look: [0.6, 0.15, 0.2] },
+];
+const ease = (x) => x * x * (3 - 2 * x);
+function camAt(t) {
+  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
+  const a = KEYS[i], b = KEYS[i + 1], k = ease(Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))));
+  const lerp = (u, v) => u.map((x, j) => x + (v[j] - x) * k);
+  camera.position.set(...lerp(a.pos, b.pos));
+  camera.lookAt(...lerp(a.look, b.look));
+}
+const STAGES = [
+  { from: 0.00, n: "1 / 5", t: "The part, as installed", d: "Support bracket \"Model SB-40\", bolted to a wall plate. Built from the supplied CAD file." },
+  { from: 0.20, n: "2 / 5", t: "Repeated loading at the arm tip", d: "Rated load 40 kg per the product specification." },
+  { from: 0.40, n: "3 / 5", t: "A crack starts at the 4 mm inner bend", d: "Origin as placed in the expert's report, figure 4.", hot: true },
+  { from: 0.60, n: "4 / 5", t: "The crack grows across the width", d: "Beach marks on the fracture surface record each step.", hot: true },
+  { from: 0.80, n: "5 / 5", t: "The arm separates", d: "The remaining section can no longer carry the load.", hot: true },
+];
+let cap, bar;
+function fly() {
+  el("div", "sample", "SAMPLE — FICTIONAL PRODUCT");
+  el("div", "note", "ILLUSTRATIVE · NOT TO SCALE · NOT AN ENGINEERING OPINION");
+  cap = el("div", "cap", "");
+  bar = el("div", "bar", STAGES.map(() => "<i></i>").join(""));
+  el("div", "brand", "Crash Explainer");
+  window.__pf = {
+    ready: false,
+    async set(t) {
+      camAt(t);
+      const crack = Math.min(1, Math.max(0, (t - 0.42) / 0.36));
+      const sep = Math.min(1, Math.max(0, (t - 0.82) / 0.12));
+      setState(crack, ease(sep));
+      glow.material.opacity = Math.min(0.85, Math.max(0, (t - 0.25) / 0.15) * 0.85);
+      let si = 0; STAGES.forEach((s, i) => { if (t >= s.from) si = i; });
+      const s = STAGES[si];
+      cap.className = `cap${s.hot ? " hot" : ""}`;
+      cap.innerHTML = `<em>STAGE ${s.n}</em><strong>${s.t}</strong><span>${s.d}</span>`;
+      [...bar.children].forEach((b, i) => { b.className = i < si ? "on" : i === si ? (s.hot ? "hot" : "on") : ""; });
+      renderer.render(scene, camera);
+      await frame();
+    },
+  };
+  document.fonts.ready.then(async () => { await window.__pf.set(0); window.__pf.ready = true; });
+}
+
+if (mode === "board") board(); else fly();
+</script>
+</body>
+</html>
