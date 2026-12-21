@@ -3,6 +3,7 @@
 // agent), the night's SEO check (score, basics, broken links, issues per page), the proposals with their exact texts and
 // buttons, then the shared learning block (scoreboard, lessons, evidence, cost). All server text goes in through h().
 import { act, ago, api, empty, fill, h, table } from "./core.js";
+import { updatedAt } from "./freshness.js";
 import { renderLearning } from "./learning.js";
 
 const STATUS_NL = { proposed: "wacht op jou", approved: "in de wachtrij", rejected: "afgewezen", done: "uitgevoerd, wordt gemeten", kept: "werkte (behouden)", dropped: "werkte niet" };
@@ -48,13 +49,13 @@ function strategy(v) {
 
 function audit(v) {
   const a = v.audit;
-  if (!a) return h("div", { class: "panel" }, h("h3", {}, "SEO-check"), empty("Nog geen check; die draait elke nacht."));
+  if (!a) return h("div", { class: "panel" }, h("h3", {}, "SEO-check"), empty("Nog geen check; die draait elke nacht en om 11 en 17 uur."));
   const s = a.body.summary;
   const label = (code) => v.issueLabels?.[code] ?? code;
   const score = v.scoreboard.find((k) => k.key === "seo_score");
   const pages = [...(a.body.pages ?? [])].sort((x, y) => x.score - y.score);
   return h("div", { class: "panel" },
-    h("h3", {}, `SEO-check (${ago(a.at)}, versie ${a.version})`),
+    h("h3", {}, `SEO-check (${updatedAt(v.checkedAt ?? a.at, new Date(), 13 * 60).text}, versie ${a.version} van ${ago(a.at)})`),
     h("p", { class: "flush" },
       h("strong", {}, `Score ${num(s.score)}`),
       score?.changePct != null ? h("span", { class: score.good ? "good" : "bad" }, ` (${score.changePct > 0 ? "+" : ""}${score.changePct}% tegen vorige week)`) : null,

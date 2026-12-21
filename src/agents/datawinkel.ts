@@ -570,7 +570,7 @@ export const datawinkelAgent: AgentDefinition = {
     store_snapshot: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders (verbeterpunten)",
     datawinkel_lab: "Elke maandag om 06:47: kandidaat-Actors, harde poorten, criticus en \"waarom niet\", hoogstens 2 voorstellen per week",
     datawinkel_retro: "Elke zondag om 05:53: jouw stemmen en de cijfers van onze Actors worden lessen; richtlijnen bijwerken (terug te draaien)",
-    store_visibility: "Dagelijks om 07:43: staan onze Actors in de zoekfunctie van de Store (en op welke plaats)? Eén regel in het overzicht als dat verandert",
+    store_visibility: "Om 07:43, 13:43 en 19:43: staan onze Actors in de zoekfunctie van de Store (en op welke plaats)? Eén regel in het overzicht als dat verandert (nooit een apart bericht)",
   },
   chatTasks: [],
   maxAttempts: { store_snapshot: 2, datawinkel_lab: 1, datawinkel_retro: 2, store_visibility: 2 },

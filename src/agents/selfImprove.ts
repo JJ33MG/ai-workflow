@@ -1,7 +1,7 @@
 // The Verbeteraar (Jarne, 17 Dec: "het agency brain moet constant zichzelf verbeteren; fouten die we zien niet aan mij
 // vragen maar zelf oplossen; als ze niet weten wat mijn mening is, alles van vroeger teruglezen"). The DB side of the
 // Verbeterlijst (pure parts in lib/selfImprove.ts):
-//   improve_scan  05:43 and 20:43 Prague: every finding from the stores that already hold them becomes an item (or refreshes
+//   improve_scan  05:43, 12:43 (improve_midday: no questions to Jarne) and 20:43 Prague: every finding from the stores that already hold them becomes an item (or refreshes
 //                 it); items whose finding is gone close by themselves; "zelf" items the Brain can fix with machinery it
 //                 has start right away (a failed job whose error passes by itself is re-run once, the live check re-run);
 //                 code and text changes wait for Claude's work blocks (GET /api/self-improve, read first); items a rule
@@ -156,7 +156,7 @@ const toItem = (r: Row): Item & { approvalId: string | null; autoStartedAt: Date
 export interface ScanResult { found: number; created: number; reopened: number; closed: number; started: string[]; askedJarne: number; workblock: number; errors: string[] }
 
 /** One scan: gather, reconcile, auto-start, ask Jarne once, scoreboard. Safe to re-run. */
-export async function runSelfImprove(o: { now?: Date; deps?: GatherDeps; log?: TaskContext["log"]; taskId?: string; digest?: boolean } = {}): Promise<ScanResult> {
+export async function runSelfImprove(o: { now?: Date; deps?: GatherDeps; log?: TaskContext["log"]; taskId?: string; digest?: boolean; askJarne?: boolean } = {}): Promise<ScanResult> {
   const now = o.now ?? new Date();
   await seedLoopLessons(IMPROVER_LOOP);
   const { findings, errors } = await gatherFindings(now, o.deps);
@@ -202,7 +202,7 @@ export async function runSelfImprove(o: { now?: Date; deps?: GatherDeps; log?: T
       await db.improveItem.update({ where: { id: it.id }, data: { status: "doing", autoStartedAt: now, statusNote: `vanzelf opnieuw gestart: ${plan.agentId}:${plan.type} (fout ging vanzelf over); sluit na twee goede runs` } });
       out.started.push(`${plan.agentId}:${plan.type}`);
       await o.log?.info(`Verbeterlijst: ${plan.agentId}:${plan.type} vanzelf opnieuw gestart voor "${it.title}"`, { itemId: it.id }, o.taskId);
-    } else if (plan.kind === "jarne") {
+    } else if (plan.kind === "jarne" && o.askJarne !== false) {
       const precedent = (await whatJarneSaid(`${it.title} ${it.problem} ${it.fix}`, { now, k: 3 })).filter((p) => p.score >= 4);
       const details = [`Wat: ${it.problem}`, `Voorstel: ${it.fix}`, `Waarom bij jou: ${it.rule}`, `Omzet: ${it.impact} (${it.impactWhy})`,
         ...(precedent.length ? precedent.map((p) => precedentLine(p)) : ["Niets gevonden dat je hier al over zei."])].join("\n");
@@ -264,7 +264,7 @@ export async function selfImproveView(now = new Date()) {
     open: withPrecedent,
     closed,
     scoreboard: await scoreboardOf(IMPROVER_LOOP, now),
-    lastScan: (await db.task.findFirst({ where: { agentId: IMPROVER, type: { in: ["improve_scan", "improve_evening"] }, status: "done" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }))?.finishedAt ?? null,
+    lastScan: (await db.task.findFirst({ where: { agentId: IMPROVER, type: { in: ["improve_scan", "improve_midday", "improve_evening"] }, status: "done" }, orderBy: { finishedAt: "desc" }, select: { finishedAt: true } }))?.finishedAt ?? null,
   };
 }
 
@@ -296,14 +296,17 @@ export const selfImproveAgent: AgentDefinition = {
   dependsOn: ["database"],
   handlers: {
     improve_scan: (_p, ctx) => runSelfImprove({ log: ctx.log, taskId: ctx.taskId }),
+    // Fresh numbers (Jarne, 21 Dec): the midday pass refreshes the list only; Jarne's questions wait for 20:43.
+    improve_midday: (_p, ctx) => runSelfImprove({ log: ctx.log, taskId: ctx.taskId, askJarne: false }),
     improve_evening: (_p, ctx) => runSelfImprove({ log: ctx.log, taskId: ctx.taskId, digest: true }),
   },
   taskInfo: {
     improve_scan: "Elke ochtend om 05:43: alle bevindingen verzamelen, opgeloste punten sluiten, wat kan meteen vanzelf starten, punten voor Jarne één keer vragen (met wat hij eerder zei)",
+    improve_midday: "Elke dag om 12:43: de lijst bijwerken (bevindingen, vanzelf opgelost, vanzelf gestart), zonder vragen aan Jarne en zonder regel in het overzicht",
     improve_evening: "Elke avond om 20:43: hetzelfde opnieuw, plus één regel in het avondoverzicht (opgelost, nieuw, vanzelf gestart)",
   },
   chatTasks: ["improve_scan"],
-  maxAttempts: { improve_scan: 2, improve_evening: 2 },
+  maxAttempts: { improve_scan: 2, improve_midday: 2, improve_evening: 2 },
   learningOnly: true,
 };
 

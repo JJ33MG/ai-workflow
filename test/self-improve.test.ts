@@ -208,9 +208,9 @@ describe("Wat zei Jarne al?", () => {
 });
 
 describe("Verbeterlijst: schedule", () => {
-  it("05:43 and 20:43 Prague, never at the same minute as another job", () => {
+  it("05:43, 12:43 (refresh only) and 20:43 Prague, never at the same minute as another job", () => {
     const own = SCHEDULE.filter((s) => s.agentId === "self-improve");
-    expect(own.map((s) => [s.type, s.cron])).toEqual([["improve_scan", "43 5 * * *"], ["improve_evening", "43 20 * * *"]]);
+    expect(own.map((s) => [s.type, s.cron])).toEqual([["improve_scan", "43 5 * * *"], ["improve_midday", "43 12 * * *"], ["improve_evening", "43 20 * * *"]]);
     for (const e of own) expect(clashes(e, SCHEDULE)).toEqual([]);
   });
 });

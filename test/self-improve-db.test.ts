@@ -120,6 +120,19 @@ describe.skipIf(!url)("Verbeterlijst (DB)", async () => {
     expect(await S.setItemStatus(p.id, "done", "h1 toegevoegd in roadgem", "claude", NOW)).toMatchObject({ status: "done", closedBy: "claude" });
   });
 
+  // Jarne, 21 Dec ("minstens 2-3 keer per dag"): the 12:43 pass refreshes the list but asks Jarne nothing (no approval,
+  // so no Telegram); his questions go out at 05:43 or 20:43 as before.
+  it("the midday pass refreshes the items without asking Jarne", async () => {
+    await seed();
+    const r = await S.runSelfImprove({ now: NOW, deps: deps(), askJarne: false });
+    expect(r.found).toBeGreaterThan(0);
+    expect(r.askedJarne).toBe(0);
+    expect(await db.approval.count({ where: { agentId: S.IMPROVER } })).toBe(0);
+    expect(await db.improveItem.count({ where: { key: "check:youtube", status: "open", approvalId: null } })).toBe(1);
+    const later = await S.runSelfImprove({ now: new Date(NOW.getTime() + H), deps: deps() });
+    expect(later.askedJarne).toBeGreaterThan(0);
+  });
+
   it("the API, the scoreboard and the evening digest line", async () => {
     await seed();
     await S.runSelfImprove({ now: NOW, deps: deps(), digest: true });

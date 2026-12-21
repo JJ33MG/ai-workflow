@@ -52,7 +52,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "37 4 * * 1", agentId: "datawinkel", type: "store_snapshot", label: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders", staleAfterMin: 8 * 24 * 60 },
   { cron: "47 6 * * 1", agentId: "datawinkel", type: "datawinkel_lab", label: "Elke maandag om 06:47: kandidaat-Actors, poorten en criticus, hoogstens 2 voorstellen", staleAfterMin: 8 * 24 * 60 },
   // GET-USERS.md action 8 (17 Dec): are our Actors in the Store's default search (the one AI agents use too)? Read only.
-  { cron: "43 7 * * *", agentId: "datawinkel", type: "store_visibility", label: "Dagelijks om 07:43: staan onze Actors in de zoekfunctie van de Apify Store (en op welke plaats)", staleAfterMin: 26 * 60 },
+  // Fresh numbers (Jarne, 21 Dec: "minstens 2-3 keer per dag"): three times a day; a change is a line in the next digest, never a message of its own.
+  { cron: "43 7,13,19 * * *", agentId: "datawinkel", type: "store_visibility", label: "Dagelijks om 07:43, 13:43 en 19:43: staan onze Actors in de zoekfunctie van de Apify Store (en op welke plaats)", staleAfterMin: 13 * 60 },
   { cron: "53 5 * * 0", agentId: "datawinkel", type: "datawinkel_retro", label: "Elke zondag om 05:53: retro van de Datawinkel (lessen uit stemmen en cijfers)", staleAfterMin: 8 * 24 * 60 },
   // Crash Explainer (Jarne, 15 Dec): case files are deleted 30 days after delivery; runs even if the business is paused.
   { cron: "43 3 * * *", agentId: "crash-explainer", type: "purge_files", label: "Elke nacht om 03:43: dossierbestanden wissen 30 dagen na levering", staleAfterMin: 26 * 60 },
@@ -92,6 +93,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Improve yourself, don't ask (Jarne, 17 Dec): the Verbeterlijst after the night's audits and the Overleg, and again before
   // the evening digest (its line goes into the 21:05 overview). Fixes what it can start itself; asks Jarne only what is his.
   { cron: "43 5 * * *", agentId: "self-improve", type: "improve_scan", label: "Elke dag om 05:43: Verbeterlijst bijwerken (bevindingen, vanzelf opgelost, vanzelf gestart)", staleAfterMin: 26 * 60 },
+  // Fresh numbers (Jarne, 21 Dec): a third pass at midday that only refreshes the list (asks Jarne nothing, no digest line).
+  { cron: "43 12 * * *", agentId: "self-improve", type: "improve_midday", label: "Elke dag om 12:43: Verbeterlijst bijwerken (zonder vragen aan Jarne, zonder regel in het overzicht)", staleAfterMin: 26 * 60 },
   { cron: "43 20 * * *", agentId: "self-improve", type: "improve_evening", label: "Elke dag om 20:43: Verbeterlijst opnieuw, één regel in het avondoverzicht", staleAfterMin: 26 * 60 },
   { cron: "10 * * * *", agentId: "routify", type: "sync_stats", label: "Elk uur om :10", staleAfterMin: 150 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
@@ -110,6 +113,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "13 8 * * 1-5", agentId: "invest", type: "radar_alerts", label: "Elke werkdag om 08:13", staleAfterMin: 4 * 24 * 60 },
   // Crypto (Jarne, 9 Dec): every morning the coins compared on Telegram; on Sunday the rules tested on the history.
   { cron: "13 8 * * *", agentId: "invest", type: "crypto_daily", label: "Dagelijks om 08:13 (in het ochtendoverzicht)", staleAfterMin: 26 * 60 },
+  // Fresh numbers (Jarne, 21 Dec): the same data twice more a day (Coinbase value, coins, scores), without a digest line.
+  { cron: "18 13,19 * * *", agentId: "invest", type: "crypto_refresh", label: "Dagelijks om 13:18 en 19:18: cryptocijfers en je Coinbase-waarde opnieuw ophalen (geen bericht; het overzicht blijft om 08:13)", staleAfterMin: 20 * 60 },
   { cron: "37 8 * * 0", agentId: "invest", type: "crypto_backtest", label: "Elke zondag om 08:37", staleAfterMin: 8 * 24 * 60 },
   // Every agent learns (15 Dec): the crypto radar on the shared learning loop, on paper only (never trades).
   { cron: "8 5 * * *", agentId: "invest", type: "learn_daily", label: "Elke nacht om 05:08: crypto-top 5 tegen BTC na 7/30 dagen, papierstudie, gewichten op papier, onderzoek", staleAfterMin: 26 * 60 },

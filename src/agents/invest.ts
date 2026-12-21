@@ -313,7 +313,7 @@ export const investAgent: AgentDefinition = {
   description:
     "Zoekt elke werkdag in alle grote beursbedrijven (VS en Europa) naar bedrijven waar meerdere signalen tegelijk goed staan: groei die versnelt, winst, een redelijke prijs, een trend die begint en bestuurders die zelf kopen. Legt uit waarom en wat het risico is, verdeelt je stortingen volgens je plan, en waarschuwt als er iets verandert bij wat je hebt. Elke ochtend ook een crypto-overzicht (Coinbase): jouw waarde, de markt, de top 5 op score en welke munten dagen op rij sterk blijven, en elke zondag een test van eenvoudige regels op 4 jaar geschiedenis. Koopt nooit zelf en geeft geen advies.",
   dependsOn: ["database", "claude", "telegram"],
-  handlers: { radar_probe: probe, radar_scan: scan, radar_alerts: alerts, crypto_daily: (p, ctx) => cryptoDaily(p, ctx), crypto_backtest: (p, ctx) => cryptoBacktest(p, ctx),
+  handlers: { radar_probe: probe, radar_scan: scan, radar_alerts: alerts, crypto_daily: (p, ctx) => cryptoDaily(p, ctx), crypto_refresh: (p, ctx) => cryptoDaily({ ...p, quiet: true }, ctx), crypto_backtest: (p, ctx) => cryptoBacktest(p, ctx),
     // Every agent learns (Jarne, 15 Dec): the shared learning loop (agents/investLearning.ts). Paper only; never trades.
     learn_daily: (_p, ctx) => runInvestLearnDaily({ log: ctx.log, taskId: ctx.taskId }),
     learn_propose: (_p, ctx) => runInvestLearnPropose({ log: ctx.log, taskId: ctx.taskId }),
@@ -324,11 +324,12 @@ export const investAgent: AgentDefinition = {
     radar_scan: "Elke werkdag (18:07) alle groeiende beursbedrijven scannen en de top met uitleg en risico's naar Telegram en het dashboard sturen",
     radar_alerts: "Elke werkdag kijken of er iets verandert bij wat je hebt (grote daling, trend gebroken, score gezakt)",
     crypto_daily: "Elke ochtend de crypto-koersen van Coinbase bijwerken (de eerste keer 4 jaar terug), elke munt een score geven en jouw Coinbase-waarde, de markt, de top 5 en de volglijst naar Telegram sturen. Koopt nooit iets.",
+    crypto_refresh: "Om 13:18 en 19:18 dezelfde cryptocijfers opnieuw ophalen (Coinbase-waarde, munten, scores) voor het dashboard, zonder bericht. Koopt nooit iets.",
     crypto_backtest: "Elke zondag eenvoudige regels testen op de crypto-geschiedenis (tegen gewoon BTC houden), met kosten en zonder vooruitkijken",
     learn_daily: "Elke nacht om 05:08 (op papier): de top 5 van de dagrapporten tegen BTC na 7 en 30 dagen, welke signalen goed voorspelden, andere score-gewichten getest op de koersgeschiedenis, één onderzoeksvraag met bronnen.",
     learn_propose: "Woensdag en zaterdag om 05:13: hoogstens één test met andere score-gewichten op papier (alleen als ze in beide helften van de geschiedenis winnen, criticus eerst), naar jou. Koopt en verkoopt nooit; de live score blijft.",
     learn_retro: "Elke zondag om 05:18: lessen uit de papierstudie (alleen met nieuwe uitkomsten), richtlijnen bijwerken, één regel in het overzicht. Geen advies.",
   },
   chatTasks: ["radar_probe", "radar_scan", "radar_alerts", "crypto_daily", "crypto_backtest"],
-  maxAttempts: { radar_probe: 1, radar_scan: 2, radar_alerts: 2, crypto_daily: 2, crypto_backtest: 1, learn_daily: 1, learn_propose: 1, learn_retro: 2 },
+  maxAttempts: { radar_probe: 1, radar_scan: 2, radar_alerts: 2, crypto_daily: 2, crypto_refresh: 1, crypto_backtest: 1, learn_daily: 1, learn_propose: 1, learn_retro: 2 },
 };

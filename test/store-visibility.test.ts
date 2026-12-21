@@ -128,9 +128,9 @@ describe("the check against a fake Store", () => {
 });
 
 describe("wiring", () => {
-  it("runs daily at a free minute before the morning digest, handled by the datawinkel agent", () => {
+  it("runs three times a day (Jarne, 21 Dec), the first before the morning digest, at a free minute, handled by the datawinkel agent", () => {
     const job = SCHEDULE.find((s) => s.agentId === "datawinkel" && s.type === "store_visibility");
-    expect(job?.cron).toBe("43 7 * * *");
+    expect(job?.cron).toBe("43 7,13,19 * * *");
     expect(clashes(job!, SCHEDULE)).toEqual([]);
     expect(typeof agents.get("datawinkel")!.handlers.store_visibility).toBe("function");
   });

@@ -149,7 +149,7 @@ describe("Jarne's to-do: real ranking data is his call (a new platform)", () => 
 });
 
 describe("agents and night schedule", () => {
-  it("one agent per site, learning only, no chat tasks, three night jobs each between 02:00 and 05:30 without clashes", () => {
+  it("one agent per site, learning only, no chat tasks, three night jobs each between 02:00 and 05:30 and a free day check at 11 and 17 (Jarne, 21 Dec), without clashes", () => {
     const list = siteBusinesses();
     expect(MKT_SLOTS.length).toBeGreaterThanOrEqual(list.length);
     for (const s of list) {
@@ -158,14 +158,15 @@ describe("agents and night schedule", () => {
       expect(a?.chatTasks).toEqual([]);
       expect(a?.learningOnly).toBe(true);
       const mine = SCHEDULE.filter((x) => x.agentId === s.agentId);
-      expect(mine.map((x) => x.type)).toEqual(["mkt_daily", "mkt_propose", "mkt_retro"]);
+      expect(mine.map((x) => x.type)).toEqual(["mkt_daily", "mkt_propose", "mkt_retro", "mkt_check"]);
       for (const x of mine) {
         expect(a?.handlers[x.type]).toBeTypeOf("function");
-        expect(nightTimes(x.cron), x.cron).toBe(true);
+        if (x.type === "mkt_check") expect(x.cron).toMatch(/^\d+ 11,17 \* \* \*$/);
+        else expect(nightTimes(x.cron), x.cron).toBe(true);
         expect(clashes(x, SCHEDULE), x.cron).toEqual([]);
       }
     }
-    expect(marketingSchedule(siteBusinesses(BUSINESSES, [])).length).toBe(9);
-    expect(activeSchedule().filter((x) => x.agentId.startsWith("mkt-")).length).toBe(9);
+    expect(marketingSchedule(siteBusinesses(BUSINESSES, [])).length).toBe(12);
+    expect(activeSchedule().filter((x) => x.agentId.startsWith("mkt-")).length).toBe(12);
   });
 });

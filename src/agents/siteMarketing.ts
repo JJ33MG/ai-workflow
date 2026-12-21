@@ -247,17 +247,32 @@ async function context(s: SiteBusiness, now: Date) {
 
 // ---------- the three jobs ----------
 
-/** The nightly step. Safe to re-run: metrics one per KPI per day, the audit a new version only when it changed. */
-export async function runSiteDaily(s: SiteBusiness, o: Opts = {}) {
+/** When the free check last ran for this agent (the audit doc only gets a new version when something changed). */
+export const checkedKey = (agentId: string) => `mkt.${agentId}.checkedAt`;
+
+/**
+ * The free part of the nightly step (Jarne, 21 Dec: "alle cijfers minstens 2-3 keer per dag"): the SEO check of our own
+ * pages or listings and the KPIs, no model, no research. Runs at night inside mkt_daily and by itself as mkt_check at
+ * 11:xx and 17:xx. Safe to re-run: metrics one per KPI per day, the audit a new version only when it changed.
+ */
+export async function runSiteCheck(s: SiteBusiness, o: Opts = {}) {
   const now = o.now ?? new Date();
-  const deps = o.deps ?? realLoopDeps;
-  const loop = MKT_LOOPS[s.agentId];
-  await seedLoopLessons(loop);
   const { audit, extra } = await runAudit(s, { now, fetchFn: o.fetchFn, root: o.root });
   const recorded = await recordMetrics(s.agentId, { ...auditMetrics(audit.summary), ...extra, ...(await ownNumbers(s, now)) }, { now, source: s.site.kind === "website" ? hostOf(s.site) : "Apify public API" });
   const prev = await currentDoc<Audit>(s.agentId, "seo");
   const changed = !prev || auditFingerprint(prev.body.summary, prev.body.pages) !== auditFingerprint(audit.summary, audit.pages);
   const auditVersion = changed ? await saveDoc(s.agentId, "seo", audit, `SEO-check: score ${audit.summary.score ?? "?"}, ${audit.summary.checked} pagina's`) : null;
+  await setSetting(checkedKey(s.agentId), now.toISOString());
+  return { audit, recorded, auditVersion };
+}
+
+/** The nightly step: the free check, then decisions, research and (once) the first strategy. Safe to re-run. */
+export async function runSiteDaily(s: SiteBusiness, o: Opts = {}) {
+  const now = o.now ?? new Date();
+  const deps = o.deps ?? realLoopDeps;
+  const loop = MKT_LOOPS[s.agentId];
+  await seedLoopLessons(loop);
+  const { audit, recorded, auditVersion } = await runSiteCheck(s, { ...o, now });
   const decisions = await syncDecisions(s.agentId, now);
   const research = await runLoopResearch(loop, { now, deps, log: o.log, taskId: o.taskId });
   let strategyVersion: number | null = null;
@@ -434,6 +449,8 @@ export async function siteView(s: SiteBusiness, now = new Date()) {
     site: s.site,
     marketingStrategy: st ? { version: st.version, at: st.at, reason: st.reason, body: st.body, from: st.from, shared: st.shared, history } : null,
     audit: audit ? { version: audit.version, at: audit.at, body: audit.body, history: auditHistory } : null,
+    /** When the SEO check last ran (also when nothing changed and the audit kept its version). */
+    checkedAt: (await getSetting<string>(checkedKey(s.agentId))) ?? audit?.body.at ?? null,
     issueLabels: ISSUE_NL,
     proposals: [...proposals].sort((a, b2) => (OPEN_ORDER[a.status] ?? 9) - (OPEN_ORDER[b2.status] ?? 9) || b2.createdAt.localeCompare(a.createdAt)).slice(0, 40),
   };
@@ -485,14 +502,20 @@ function siteAgent(s: SiteBusiness): AgentDefinition {
       mkt_daily: (_p, ctx) => runSiteDaily(s, { log: ctx.log, taskId: ctx.taskId }),
       mkt_propose: (_p, ctx) => runSitePropose(s, { log: ctx.log, taskId: ctx.taskId }),
       mkt_retro: (_p, ctx) => runSiteRetro(s, { log: ctx.log, taskId: ctx.taskId }),
+      mkt_check: async (_p, ctx) => {
+        const r = await runSiteCheck(s);
+        await ctx.log.info(`${MKT_LOOPS[s.agentId].name}: SEO-check overdag, score ${r.audit.summary.score ?? "?"} over ${r.audit.summary.checked} pagina's, ${r.audit.summary.brokenLinks} kapotte links${r.auditVersion ? `, check v${r.auditVersion}` : ""}`, { recorded: r.recorded }, ctx.taskId);
+        return { score: r.audit.summary.score, checked: r.audit.summary.checked, auditVersion: r.auditVersion };
+      },
     },
     taskInfo: {
       mkt_daily: `Elke nacht: SEO-check van ${where}, KPI's, jouw beslissingen verwerken, één onderzoeksvraag met bronnen`,
       mkt_propose: "Woensdag en zaterdag 's nachts: hoogstens 3 verbeteringen met exacte tekst (criticus eerst); kleine RoamGem-teksten na controle, de rest in één goedkeuring naar jou",
+      mkt_check: `Om 11 en 17 uur: dezelfde gratis SEO-check van ${where} en de KPI's opnieuw (geen model, geen onderzoek), zodat de cijfers vers zijn`,
       mkt_retro: "Elke zondagnacht: uitgevoerde verbeteringen meten, lessen, strategie herzien (alleen als de criticus akkoord is), één regel in het overzicht",
     },
     chatTasks: [],
-    maxAttempts: { mkt_daily: 1, mkt_propose: 1, mkt_retro: 2 },
+    maxAttempts: { mkt_daily: 1, mkt_propose: 1, mkt_retro: 2, mkt_check: 2 },
     learningOnly: true,
   };
 }

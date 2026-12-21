@@ -46,6 +46,8 @@ export interface ApifyStoreView {
   research: string | null;
   /** Whether the Brain has an Apify token (never the token itself) and what the API said. */
   api: { configured: boolean; username: string | null; error: string | null };
+  /** When the live numbers (users, runs, public) were fetched from Apify; null without live data. */
+  liveAt: string | null;
 }
 
 interface ActorEntry { slug?: string; status?: string; added?: string; priceUsdPer1000?: number; unit?: string; note?: string }
@@ -112,9 +114,11 @@ export async function apifyStoreOverview(
   const valid = entries.filter((e): e is ActorEntry & { slug: string } => typeof e.slug === "string" && SLUG.test(e.slug) && existsSync(path.join(dir, e.slug, ".actor/actor.json")));
 
   let live: Awaited<ReturnType<typeof fetchApifyLive>> | null = null;
+  let liveAt: string | null = null;
   if (token || publicUser) {
     if (!cache || now - cache.at > CACHE_MS) cache = { at: now, value: await fetchApifyLive(token ?? null, valid.map((e) => e.slug), fetchFn, publicUser) };
     live = cache.value;
+    liveAt = new Date(cache.at).toISOString();
   }
 
   const actors: ApifyActorView[] = [];
@@ -155,6 +159,7 @@ export async function apifyStoreOverview(
     steps: await readText(path.join(root, "docs/apify-store/STEPS-JARNE.md")),
     research: await readText(path.join(root, "docs/apify-store/RESEARCH.md")),
     api: { configured: Boolean(token), username: token ? live?.username ?? null : null, error: token ? live?.error ?? null : null },
+    liveAt,
   };
 }
 

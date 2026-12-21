@@ -87,7 +87,10 @@ const defaultPortfolio = async () => {
   return keyName && privateKey ? coinbasePortfolio(keyName, privateKey) : null;
 };
 
-/** The daily job: candles, signals, snapshot, one Telegram message. */
+/**
+ * The daily job: candles, signals, snapshot, one digest line. With `quiet` (crypto_refresh at 13:18 and 19:18, Jarne
+ * 21 Dec: "minstens 2-3 keer per dag"): the same refresh of today's snapshot, without the digest line.
+ */
 export async function cryptoDaily(_p: Record<string, unknown>, { log, taskId }: TaskContext, deps: DailyDeps = {}) {
   const now = deps.now ?? new Date();
   const errors: string[] = [];
@@ -134,7 +137,7 @@ export async function cryptoDaily(_p: Record<string, unknown>, { log, taskId }: 
   const watch = watchlist(history.filter((s) => s.day <= day));
   // 12 Dec: one line in the morning digest; the full report (formatDaily) is on the dashboard (Beleggen).
   const line = digestLine(snap, prev);
-  await (deps.send ?? ((t: string) => toDigest("beleggen", t, { kind: "crypto_daily", key: "crypto-daily" })))(line).catch((e: Error) => errors.push(`telegram: ${e.message.slice(0, 80)}`));
+  if (!_p.quiet) await (deps.send ?? ((t: string) => toDigest("beleggen", t, { kind: "crypto_daily", key: "crypto-daily" })))(line).catch((e: Error) => errors.push(`telegram: ${e.message.slice(0, 80)}`));
   await log.info(`Crypto: ${coins.length} munten, ${up.added} dagkoersen bijgewerkt; top 5 ${snap.top5.map((p) => p.split("-")[0]).join(", ") || "–"}; volglijst ${watch.length}${errors.length ? `; problemen: ${errors.slice(0, 3).join(" · ")}` : ""}`, { report: formatDaily(snap, prev, watch) }, taskId);
   return { coins: coins.length, candles: up.added, top5: snap.top5, watch: watch.length, errors: errors.length };
 }

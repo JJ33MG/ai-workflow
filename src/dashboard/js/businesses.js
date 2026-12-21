@@ -1,6 +1,7 @@
 import { moneyChart } from "./charts.js";
 import { AGENT_LABEL, act, fold, inactive, liveStatus, notStarted, splitBusinesses, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
 import { openChat } from "./chat.js";
+import { updatedAt } from "./freshness.js";
 import { copyTradeBody } from "./copytrade.js";
 import { noteLine, targetLabel } from "./overview.js";
 
@@ -326,6 +327,6 @@ function routifyPanel(b, detail) {
       kpi("Plus-leden", String(r.plus), "€9 per maand"),
       kpi("Affiliate-kliks", String(r.affiliateClicks.last7d), partners),
     ),
-    h("div", { class: "muted" }, `Bijgewerkt ${ago(r.generatedAt)} · gems: ${r.community.approved} officieel, ${r.community.pending} wachten`),
+    h("div", { class: "muted" }, `${updatedAt(r.generatedAt, new Date(), 150).text.replace(/^b/, "B")} (elk uur om :10) · gems: ${r.community.approved} officieel, ${r.community.pending} wachten`),
   );
 }

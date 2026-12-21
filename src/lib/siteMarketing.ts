@@ -347,6 +347,8 @@ export function marketingSchedule(sites: SiteBusiness[] = siteBusinesses()): Sch
       { cron: `${t.daily} * * *`, agentId: s.agentId, type: "mkt_daily", label: `Elke nacht om ${hm(t.daily)}: SEO-check van ${hostOf(s.site)}, KPI's, voorstellen bijwerken, onderzoek met bronnen`, staleAfterMin: 26 * 60 },
       { cron: `${t.propose} * * 3,6`, agentId: s.agentId, type: "mkt_propose", label: `Woensdag en zaterdag om ${hm(t.propose)}: hoogstens ${PER_RUN} verbeteringen voor ${s.name} (criticus eerst), één goedkeuring`, staleAfterMin: 5 * 24 * 60 },
       { cron: `${t.retro} * * 0`, agentId: s.agentId, type: "mkt_retro", label: `Elke zondag om ${hm(t.retro)}: retro van marketing & SEO ${s.name} (meten, lessen, strategie)`, staleAfterMin: 8 * 24 * 60 },
+      // Fresh numbers (Jarne, 21 Dec: "minstens 2-3 keer per dag"): the free SEO check and KPIs again by day, no model.
+      { cron: `${t.daily.split(" ")[0]} 11,17 * * *`, agentId: s.agentId, type: "mkt_check", label: `Dagelijks om ${hm(`${t.daily.split(" ")[0]} 11`)} en ${hm(`${t.daily.split(" ")[0]} 17`)}: gratis SEO-check van ${hostOf(s.site)} en de KPI's opnieuw`, staleAfterMin: 13 * 60 },
     ];
   });
 }

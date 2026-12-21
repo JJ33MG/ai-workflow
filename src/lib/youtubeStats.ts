@@ -33,9 +33,12 @@ export interface TrafficEntry { at: string; views: number; sources: { source: st
 export type TrafficCache = Record<string, TrafficEntry>; // video id → its sources when last asked
 /** One Analytics query per video, so per channel per run at most this many. */
 export const TRAFFIC_MAX_PER_RUN = 40;
-const TRAFFIC_MIN_AGE_MS = 20 * 3600_000; // Analytics updates once a day: asking more often gives the same answer
+// Analytics updates about once a day, but its day can land at any hour; Jarne, 21 Dec ("alle cijfers minstens 2-3 keer per
+// dag"): a video that gained views is asked again after 8 hours, so traffic sources are never more than ~8 h behind.
+// Quota: one Analytics query per video, at most TRAFFIC_MAX_PER_RUN per channel per run.
+export const TRAFFIC_MIN_AGE_MS = 8 * 3600_000;
 
-/** The videos to ask again: with views, never asked, or asked over 20 hours ago and gained views since; most new views first. */
+/** The videos to ask again: with views, never asked, or asked over 8 hours ago and gained views since; most new views first. */
 export function trafficToAsk(vids: { id: string; views: number }[], cache: TrafficCache, now: Date, max = TRAFFIC_MAX_PER_RUN): string[] {
   return vids
     .filter((v) => v.views > 0)

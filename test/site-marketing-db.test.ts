@@ -111,6 +111,22 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     expect(capped.recorded).toBeGreaterThan(0); // the free SEO check still counts
   });
 
+  // Jarne, 21 Dec ("minstens 2-3 keer per dag"): mkt_check at 11 and 17 runs the free part only: no model, no research.
+  it("the day check: the SEO KPIs and the audit again, no model call, and the time it ran on the view", async () => {
+    calls.length = 0;
+    const r = await M.runSiteCheck(CE, { now: NOW, fetchFn: crashFetch });
+    expect(calls).toEqual([]);
+    expect(r.auditVersion).toBe(1);
+    expect(r.recorded).toBeGreaterThan(0);
+    const later = new Date(NOW.getTime() + 6 * 3_600_000);
+    const again = await M.runSiteCheck(CE, { now: later, fetchFn: crashFetch });
+    expect(again.auditVersion).toBeNull(); // unchanged: no new version
+    const v = await M.siteView(CE, later);
+    expect(v.checkedAt).toBe(later.toISOString());
+    expect(v.audit?.version).toBe(1);
+    expect(calls).toEqual([]);
+  });
+
   it("RoamGem: no own strategy (roamgem-growth keeps it); proposals: small texts after check, the rest as one approval; Jarne's tap; queue; done", async () => {
     await saveDoc("roamgem-growth", "strategy", { summary: "Groei via Shorts en SEO-routepagina's.", positioning: "De planner met echte kosten.", channels: [{ name: "SEO", role: "r", sharePct: 50, kpi: "users_new_7d", why: "w" }] }, "test");
     await M.runSiteDaily(RG, { now: NOW, deps: deps(), fetchFn: roamFetch });

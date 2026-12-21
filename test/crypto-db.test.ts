@@ -71,6 +71,26 @@ describe.skipIf(!url)("crypto daily job", async () => {
     expect(sent[2]).toContain("Crypto-backtest");
   });
 
+  // Jarne, 21 Dec ("minstens 2-3 keer per dag"): crypto_refresh at 13:18 and 19:18 renews today's snapshot (his Coinbase
+  // value too) without a digest line; the morning line keeps its one moment.
+  it("the quiet refresh renews today's snapshot without a digest line", async () => {
+    const sent: string[] = [];
+    const morning = new Date("2026-12-08T07:13:00Z");
+    let value = 500;
+    const portfolio = async () => ({ totalEur: value, holdings: [{ asset: "SOL", amount: 2, valueEur: value, costEur: 400 }] });
+    await cryptoDaily({}, { log }, { market: market(morning, []), now: morning, portfolio, send: async (t) => { sent.push(t); } });
+    expect(sent).toHaveLength(1);
+    value = 620;
+    const noon = new Date("2026-12-08T12:18:00Z");
+    const r = await cryptoDaily({ quiet: true }, { log }, { market: market(noon, []), now: noon, portfolio, send: async (t) => { sent.push(t); } });
+    expect(r.coins).toBe(3);
+    expect(sent).toHaveLength(1); // no second line
+    const snaps = await loadSnapshots();
+    expect(snaps).toHaveLength(1);
+    expect(snaps[0].at).toBe(noon.toISOString());
+    expect(snaps[0].portfolio?.totalEur).toBe(620);
+  });
+
   it("without history the backtest says so instead of guessing", async () => {
     expect(await cryptoBacktest({}, { log }, { send: async () => undefined })).toEqual({ skipped: "te weinig geschiedenis" });
   });

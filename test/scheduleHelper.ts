@@ -21,12 +21,22 @@ export function nightTimes(cron: string): boolean {
   return t >= 120 && t <= 330;
 }
 
-/** Other jobs that would start at the same minute on an overlapping day. */
+/** Other jobs that would start at the same minute on an overlapping day (the job's own minute and hour may be lists). */
 export function clashes(e: ScheduleEntry, all: ScheduleEntry[]): string[] {
   const [m, h, , , dw] = e.cron.split(" ");
   const days = expand(dw, 0, 6);
+  const mins = [...expand(m, 0, 59)];
+  const hours = [...expand(h, 0, 23)];
   return all.filter((o) => o !== e).filter((o) => {
     const [om, oh, , , odw] = o.cron.split(" ");
-    return expand(om, 0, 59).has(Number(m)) && expand(oh, 0, 23).has(Number(h)) && [...expand(odw, 0, 6)].some((d) => days.has(d));
+    const oms = expand(om, 0, 59);
+    const ohs = expand(oh, 0, 23);
+    return mins.some((x) => oms.has(x)) && hours.some((x) => ohs.has(x)) && [...expand(odw, 0, 6)].some((d) => days.has(d));
   }).map((o) => `${o.agentId}:${o.type} ${o.cron}`);
+}
+
+/** How many times a day a job runs (on the days it runs at all). */
+export function runsPerDay(cron: string): number {
+  const [m, h] = cron.split(" ");
+  return expand(m, 0, 59).size * expand(h, 0, 23).size;
 }

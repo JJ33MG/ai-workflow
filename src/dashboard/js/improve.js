@@ -2,6 +2,7 @@
 // revenue, with who may fix it ("zelf" without Jarne, or "Jarne" with the rule that keeps it for him) and what Jarne said
 // before. Counts for this week; the improver's own scoreboard sits under it (renderLearning("self-improve")).
 import { $, ago, api, empty, fill, h } from "./core.js";
+import { updatedAt } from "./freshness.js";
 
 const IMPACT = { high: "hoog", medium: "middel", low: "laag" };
 const STATUS = { open: "open", doing: "bezig", done: "opgelost", dropped: "geschrapt" };
@@ -33,7 +34,7 @@ export async function renderImprove(force = false) {
     const c = d.counts;
     const head = h("div", { class: "panel" },
       h("p", { class: "flush" }, h("strong", {}, `${c.open} open`), ` (${c.openZelf} zelf, ${c.openJarne} voor Jarne, ${c.doing} bezig) · ${c.doneThisWeek} opgelost deze week · ${c.newThisWeek} nieuw deze week`),
-      h("p", { class: "flush muted" }, `Laatste controle ${ago(d.lastScan)}. ${d.howTo}`));
+      h("p", { class: "flush muted" }, `Laatste controle: ${updatedAt(d.lastScan, new Date(), 9 * 60).text} (05:43, 12:43 en 20:43). ${d.howTo}`));
     const top = d.open.slice(0, 10);
     const closed = d.closed.length
       ? h("details", { class: "panel" }, h("summary", {}, `Onlangs gesloten (${d.closed.length})`),
