@@ -304,3 +304,8 @@ html.capture .stage-media canvas { transition: none !important; }
 .rules dt { font-weight: 650; font-size: 17px; }
 .rules dd { margin: 6px 0 0; color: var(--ink-2); }
 .guide-end { margin-top: 36px; }
+/* the process page (src/crashExplainer/how-it-works.html) and the links to it */
+.trio + .lists, .trio + .trio { margin-top: 44px; }
+.lists + .note { margin-top: 36px; }
+.after-steps { margin: 40px 0 28px; max-width: 46em; }
+.more-link { margin-top: 28px; }

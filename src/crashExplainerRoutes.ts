@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
-import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -25,6 +25,7 @@ const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "crashExplai
 const PAGE = path.join(DIR, "offer.html");
 const CLASSIC = path.join(DIR, "classic.html");
 const GUIDE = path.join(DIR, "demonstrative.html");
+const PROCESS = path.join(DIR, "how-it-works.html");
 /** "" on crashexplainer.com (crashHost maps "/" to /crash-explainer), "/crash-explainer" when the page was opened under
  *  that path (any other host): the pages' own links then stay on the host they were opened on. */
 const rootOf = (req: Request) => (req.originalUrl.startsWith("/crash-explainer") ? "/crash-explainer" : "");
@@ -85,6 +86,13 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
   // crashexplainer.com at /demonstrative-evidence-accident-animation.
   app.get(`/crash-explainer${GUIDE_PATH}`, async (req, res) => {
     const html = renderGuidePage(await readFile(GUIDE, "utf8"), await loadSettings(), { assets: await assetsBase(), root: rootOf(req) });
+    res.set({ "content-security-policy": siteCsp(html), "cache-control": "no-cache" });
+    res.type("html").send(html);
+  });
+  // The process page (proposal mkt-crash-explainer~cf17b8cf, Jarne approved 21 Dec); on crashexplainer.com at
+  // /how-it-works.
+  app.get(`/crash-explainer${PROCESS_PATH}`, async (req, res) => {
+    const html = renderProcessPage(await readFile(PROCESS, "utf8"), await loadSettings(), { assets: await assetsBase(), root: rootOf(req) });
     res.set({ "content-security-policy": siteCsp(html), "cache-control": "no-cache" });
     res.type("html").send(html);
   });

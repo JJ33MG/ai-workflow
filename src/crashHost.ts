@@ -15,9 +15,11 @@ const SHORT: Record<string, string> = {
   "/privacy": "/crash-explainer/privacy",
   // The demonstrative evidence guide (SEO proposal mkt-crash-explainer~74704c8f, Jarne approved 16 Dec).
   "/demonstrative-evidence-accident-animation": "/crash-explainer/demonstrative-evidence-accident-animation",
+  // The process page (proposal mkt-crash-explainer~cf17b8cf, Jarne approved 21 Dec).
+  "/how-it-works": "/crash-explainer/how-it-works",
 };
 /** The indexable pages, in the sitemap; the legal pages are noindex (15 Dec SEO check). */
-export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation"];
+export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation", "/how-it-works"];
 
 const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
 

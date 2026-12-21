@@ -1,6 +1,6 @@
 // The Crash Explainer SEO proposals of 16 Dec, judged by the Brain's own scorer (lib/siteAudit.ts) on the pages as the
 // real routes serve them on crashexplainer.com (real PostgreSQL for the settings; skipped without TEST_DATABASE_URL):
-// the home page and the demonstrative evidence page both score at least 98, every internal link they carry works.
+// the home page, the demonstrative evidence page and (21 Dec) the how-it-works page all score at least 98, every internal link they carry works.
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -35,7 +35,7 @@ describe.skipIf(!url)("crashexplainer.com SEO score (DB)", async () => {
 
   it("every page in the sitemap scores at least 98 on the strategist's own audit", async () => {
     const { urls } = parseSitemap(await (await get("/sitemap.xml")).text());
-    expect(urls).toEqual([`${SITE}/`, `${SITE}${ce.GUIDE_PATH}`]);
+    expect(urls).toEqual([`${SITE}/`, `${SITE}${ce.GUIDE_PATH}`, `${SITE}${ce.PROCESS_PATH}`]);
     const pages = [];
     for (const u of urls) {
       const r = await get(new URL(u).pathname);
@@ -53,7 +53,8 @@ describe.skipIf(!url)("crashexplainer.com SEO score (DB)", async () => {
   it("the home page links to the guide, and every internal link on both pages works", async () => {
     const home = await (await get("/")).text();
     expect(home).toContain(`href="${ce.GUIDE_PATH}"`);
-    for (const path of ["/", ce.GUIDE_PATH]) {
+    expect(home).toContain(`href="${ce.PROCESS_PATH}"`);
+    for (const path of ["/", ce.GUIDE_PATH, ce.PROCESS_PATH]) {
       const html = await (await get(path)).text();
       const f = extractPage(html, `${SITE}${path}`);
       for (const link of f.internalLinks) {
@@ -71,5 +72,18 @@ describe.skipIf(!url)("crashexplainer.com SEO score (DB)", async () => {
     expect(other).toContain('href="/crash-explainer?package=single#order"');
     const otherHome = await (await get("/crash-explainer", "brain.example.test")).text();
     expect(otherHome).toContain(`href="/crash-explainer${ce.GUIDE_PATH}"`);
+  });
+
+  // Proposal mkt-crash-explainer~cf17b8cf (Jarne approved 21 Dec).
+  it("the how-it-works page is served the same way: no inline script, and under /crash-explainer on other hosts", async () => {
+    const r = await get(ce.PROCESS_PATH);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-security-policy")).toMatch(/script-src 'self' ;|script-src 'self';/);
+    const html = await r.text();
+    expect(html).toContain("<h1>How an illustrative crash animation is made</h1>");
+    expect(html).not.toMatch(/\{\{/);
+    const other = await (await get(`/crash-explainer${ce.PROCESS_PATH}`, "brain.example.test")).text();
+    expect(other).toContain('href="/crash-explainer?package=single#order"');
+    expect(other).toContain(`href="/crash-explainer${ce.GUIDE_PATH}"`);
   });
 });

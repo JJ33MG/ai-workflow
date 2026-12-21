@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import express from "express";
 import { describe, expect, it } from "vitest";
 import { crashHost } from "../src/crashHost.js";
-import { crashSettings, GUIDE_PATH, guideFaq, renderGuidePage, renderOfferPage, usd } from "../src/lib/crashExplainer.js";
+import { crashSettings, DELIVERY_HOURS, GUIDE_PATH, guideFaq, PROCESS_PATH, processFaq, renderGuidePage, renderOfferPage, renderProcessPage, usd } from "../src/lib/crashExplainer.js";
 import { inlineScriptHashes } from "../src/lib/crashSite.js";
 import { extractPage } from "../src/lib/siteAudit.js";
 
@@ -15,6 +15,7 @@ const settings = crashSettings({
 });
 const offer = () => readFile("src/crashExplainer/offer.html", "utf8");
 const guide = () => readFile("src/crashExplainer/demonstrative.html", "utf8");
+const process_ = () => readFile("src/crashExplainer/how-it-works.html", "utf8");
 const ldOf = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]) as Record<string, unknown>);
 const typesOf = (html: string) => ldOf(html).flatMap((x) => ((x["@graph"] as Record<string, unknown>[] | undefined) ?? [x]).map((g) => g["@type"]));
 
@@ -120,5 +121,121 @@ describe("crashexplainer.com host: the new page", () => {
     expect(map).toContain("<loc>https://crashexplainer.com/</loc>");
     expect(map).toContain(`<loc>https://crashexplainer.com${GUIDE_PATH}</loc>`);
     expect(map).not.toMatch(/terms|privacy|confidentiality/);
+  });
+});
+
+// Proposal mkt-crash-explainer~cf17b8cf (Jarne approved 21 Dec): the process page /how-it-works, for the search
+// "accident recreation video for attorneys". Only what the offer page and the terms already say; no statistics.
+describe("the how-it-works page (proposal mkt-crash-explainer~cf17b8cf)", () => {
+  const page = async (root?: string) => renderProcessPage(await process_(), settings, { assets: "/a/1", root });
+
+  it("is filled in, with the approved h1, a title for the search query, canonical, og and lengths in range", async () => {
+    const html = await page();
+    expect(html).not.toMatch(/\{\{/);
+    const f = extractPage(html, `https://crashexplainer.com${PROCESS_PATH}`);
+    expect(PROCESS_PATH).toBe("/how-it-works");
+    expect(f.h1Count).toBe(1);
+    expect(f.h1).toBe("How an illustrative crash animation is made");
+    expect(f.title).toMatch(/accident recreation video for attorneys/i);
+    expect(f.title!.length).toBeGreaterThanOrEqual(20);
+    expect(f.title!.length).toBeLessThanOrEqual(65);
+    expect(f.description!.length).toBeGreaterThanOrEqual(70);
+    expect(f.description!.length).toBeLessThanOrEqual(160);
+    expect(f.canonical).toBe(`https://crashexplainer.com${PROCESS_PATH}`);
+    expect(f.lang).toBe("en");
+    expect(f.viewport).toBe(true);
+    expect(f.og).toBe(true);
+    expect(f.words).toBeGreaterThan(600);
+    const hero = html.slice(html.indexOf("<body"), html.indexOf("<section"));
+    expect(hero).toContain("Illustrative animation");
+  });
+
+  it("follows the approved outline: what the firm sends, what we build, what it shows and does not, delivery, order", async () => {
+    const html = await page();
+    const h2 = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
+    const at = (re: RegExp) => h2.findIndex((h) => re.test(h));
+    const order = [at(/your firm sends/i), at(/what we build/i), at(/shows.*does not/i), at(/delivery/i), at(/order/i)];
+    expect(order.every((i) => i >= 0), h2.join(" | ")).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).toContain("Illustrative animation - not to scale");
+    expect(html).toMatch(/not an expert reconstruction/i);
+    expect(html).toMatch(/police report/i);
+    expect(html).toContain('href="/#order"');
+    expect(html).toContain('href="#demos"');
+    expect(html).toContain('src="https://videos.example.test/left.mp4"');
+  });
+
+  it("states delivery, price, preview and deletion exactly as the offer page and the terms do", async () => {
+    const html = await page();
+    for (const p of settings.packages) expect(html).toContain(`<p class="pack-price">${usd(p.priceUsdCents)}</p>`);
+    expect(html).toContain('href="/?package=single#order"');
+    expect(html).toContain(`within ${DELIVERY_HOURS} hours of payment`);
+    expect(html).toMatch(/free preview/i);
+    expect(html).toMatch(/within 24 hours/);
+    expect(html).toMatch(/first order/i);
+    expect(html).toMatch(/deleted 30 days after delivery/);
+    expect(html).toMatch(/One round of fact corrections/i);
+    const offerHtml = renderOfferPage(await offer(), settings, { assets: "/a/1" });
+    for (const same of ["deleted 30 days after delivery", "never sent to an AI model", "within 24 hours", "up to three vehicles"]) {
+      expect(offerHtml, same).toContain(same);
+      expect(html, same).toContain(same);
+    }
+    // under /crash-explainer (the Brain's own host) the links stay on that path
+    const long = await page("/crash-explainer");
+    expect(long).toContain('href="/crash-explainer?package=single#order"');
+    expect(long).toContain(`href="/crash-explainer${GUIDE_PATH}"`);
+    expect(long).not.toContain('href="/?package');
+  });
+
+  it("makes no unproven claim: no statistics, results, testimonials or promises about court", async () => {
+    const html = await page();
+    const text = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
+    expect(text).not.toMatch(/\d+\s?(%|percent)/i);          // the dropped "66 percent" and anything like it
+    expect(html).not.toMatch(/forensic(ally)? accurate|exact reconstruction|expert (witness|testimony)|court[- ]certified|guaranteed? (to win|admissib\w*|settlement)/i);
+    expect(html).not.toMatch(/testimonial|★|what our clients say|case results?|win(s|ning)? (more|your)|higher settlements?/i);
+    expect(html).toMatch(/not a law firm/i);
+  });
+
+  it("has BreadcrumbList, Service with the offers, and FAQPage matching the visible questions; no inline script", async () => {
+    const html = await page();
+    expect(typesOf(html).sort()).toEqual(["BreadcrumbList", "FAQPage", "Service"]);
+    const graph = ldOf(html).flatMap((x) => (x["@graph"] as Record<string, unknown>[] | undefined) ?? [x]);
+    const crumbs = graph.find((g) => g["@type"] === "BreadcrumbList") as { itemListElement: { item: string }[] };
+    expect(crumbs.itemListElement.map((i) => i.item)).toEqual(["https://crashexplainer.com/", `https://crashexplainer.com${PROCESS_PATH}`]);
+    const service = graph.find((g) => g["@type"] === "Service") as { offers: { price: string }[] };
+    expect(service.offers.map((o) => o.price)).toEqual(settings.packages.map((p) => (p.priceUsdCents / 100).toFixed(2)));
+    const faq = graph.find((g) => g["@type"] === "FAQPage") as { mainEntity: { name: string }[] };
+    const questions = processFaq(settings).map((q) => q.q);
+    expect(faq.mainEntity.map((q) => q.name)).toEqual(questions);
+    for (const q of questions) expect(html).toContain(`<summary>${q.replace(/'/g, "&#39;").replace(/"/g, "&quot;")}</summary>`);
+    // its own questions, not a copy of the guide's
+    expect(questions.filter((q) => guideFaq(settings).some((g) => g.q === q))).toEqual([]);
+    expect(inlineScriptHashes(html)).toHaveLength(0);
+  });
+
+  it("is linked from the home page and the guide, and links back to both", async () => {
+    const html = await page();
+    expect(html).toContain(`href="${GUIDE_PATH}"`);
+    expect(html).toContain('href="/"');
+    expect(renderOfferPage(await offer(), settings, { assets: "/a/1" })).toContain(`href="${PROCESS_PATH}"`);
+    expect(renderGuidePage(await guide(), settings, { assets: "/a/1" })).toContain(`href="${PROCESS_PATH}"`);
+    const longHome = renderOfferPage(await offer(), settings, { assets: "/a/1", root: "/crash-explainer" });
+    expect(longHome).toContain(`href="/crash-explainer${PROCESS_PATH}"`);
+    expect(renderGuidePage(await guide(), settings, { assets: "/a/1", root: "/crash-explainer" })).toContain(`href="/crash-explainer${PROCESS_PATH}"`);
+  });
+
+  it("is served at /how-it-works on crashexplainer.com and listed in the sitemap", async () => {
+    const a = express();
+    a.use(crashHost(["crashexplainer.com"]));
+    a.get(`/crash-explainer${PROCESS_PATH}`, (_q, r) => { r.send("process"); });
+    const server = a.listen(0);
+    try {
+      const get = async (p: string) => (await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}${p}`, { headers: { "x-forwarded-host": "crashexplainer.com" } })).text();
+      expect(await get(PROCESS_PATH)).toBe("process");
+      expect(await get(`${PROCESS_PATH}/`)).toBe("process");
+      const map = await get("/sitemap.xml");
+      expect(map).toContain(`<loc>https://crashexplainer.com${PROCESS_PATH}</loc>`);
+      expect(map).toContain(`<loc>https://crashexplainer.com${GUIDE_PATH}</loc>`);
+    } finally { server.close(); }
   });
 });

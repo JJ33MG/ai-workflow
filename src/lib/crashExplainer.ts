@@ -1055,6 +1055,7 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
   const demos = demoFigures(s, o.assets ?? "");
   return template
     .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
+    .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
     .replaceAll("{{PACKAGES}}", packageCards(s))
@@ -1138,6 +1139,7 @@ export function renderGuidePage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{TITLE}}", esc(GUIDE_TITLE))
     .replaceAll("{{H1}}", esc(GUIDE_NAME))
     .replaceAll("{{HOME}}", esc(home))
+    .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
     .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
     .replaceAll("{{PACKAGES}}", packageCards(s, home))
@@ -1148,6 +1150,89 @@ export function renderGuidePage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
     .replaceAll("{{FAQ}}", faq)
     .replaceAll("{{SEO_HEAD}}", guideSeoHead(s))
+    .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
+}
+
+// ------------------------------------------------------------------ the how-it-works page
+// Proposal mkt-crash-explainer~cf17b8cf (Jarne approved 21 Dec): the process on its own page, for the search "accident
+// recreation video for attorneys". It says only what the offer page and the terms already say (what the firm sends,
+// what we build, what the video shows and does not, 72 hours, the prices from the settings); no statistics, results or
+// promises about court. Template: src/crashExplainer/how-it-works.html.
+export const PROCESS_PATH = "/how-it-works";
+export const PROCESS_TITLE = "Accident Recreation Video for Attorneys: How It Works";
+const PROCESS_NAME = "How an illustrative crash animation is made";
+
+/** The page's questions: the visible FAQ and its FAQPage data come from this one list (none repeats the guide's). */
+export function processFaq(s: CrashSettings): { q: string; a: string }[] {
+  const single = usd(s.packages[0].priceUsdCents);
+  const packs = s.packages.slice(1).map((p) => `${usd(p.priceUsdCents)} for ${p.cases}`).join(" and ");
+  return [
+    { q: "Is an accident recreation video the same as an accident reconstruction?",
+      a: "No. A reconstruction is an expert's analysis of the physical evidence, with calculated speeds and an opinion the expert can give in court. Our video is an illustration of the facts your firm supplies, labelled \"Illustrative animation - not to scale\". We do not calculate speeds, decide who was at fault or testify." },
+    { q: "What do you need from my firm to start?",
+      a: "A short summary of what happened and a secure share link with only what the animation needs: the police report, the crash diagram if there is one, photos, and the speeds, positions and signal states you want shown. Please leave out medical records and client names." },
+    { q: "How long does it take?",
+      a: `We aim to send the first draft within ${DELIVERY_HOURS} hours of payment. If we have to ask you about a fact, the time runs from your answer. If we are going to be late we tell you, and you may cancel for a full refund.` },
+    { q: "What if something in the draft is wrong?",
+      a: "Tell us what to correct. One round of fact corrections is included; later changes are quoted before we make them." },
+    { q: "Can I see something from my own case before I pay?",
+      a: "Yes, for your firm's first order. Tick \"Send me a free preview first\" in the order form: within 24 hours we e-mail you a still from your own case with the payment link, and you pay only if you want us to go ahead." },
+    { q: "What happens to the files we share?",
+      a: "They stay in your own share link. If we must copy them to work on them, they are stored encrypted, seen only by the person making your animation, never sent to an AI model or used for training, and deleted 30 days after delivery, or sooner if you ask." },
+    { q: "How much does one animation cost?",
+      a: `${single} for one animation of one crash with up to three vehicles${packs ? `, or a pack (${packs} cases)` : ""}. You pay by card when you order.` },
+  ];
+}
+
+/** Canonical address, share tags and structured data of the process page, in the guide page's shape: breadcrumbs, the
+ *  service with the offer page's own prices, and the FAQ that is visible on the page. */
+export function processSeoHead(s: CrashSettings): string {
+  const home = `${crashSiteUrl()}/`;
+  const url = `${crashSiteUrl()}${PROCESS_PATH}`;
+  const ld = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "BreadcrumbList", itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Crash Explainer", item: home },
+        { "@type": "ListItem", position: 2, name: "How it works", item: url },
+      ] },
+      { "@type": "Service", name: "Illustrative accident animation for personal-injury firms", serviceType: "Illustrative crash animation", url,
+        description: "How Crash Explainer makes an illustrative 2D/3D animation of a traffic crash for a personal-injury law firm, built only from the firm's case facts and labelled as an illustration.",
+        provider: { "@type": "Organization", name: "Crash Explainer", url: home }, areaServed: ["US", "GB", "IE", "CA"],
+        offers: s.packages.map((p) => ({ "@type": "Offer", name: p.name, price: (p.priceUsdCents / 100).toFixed(2), priceCurrency: "USD", url: `${home}?package=${p.id}#order` })) },
+      { "@type": "FAQPage", mainEntity: processFaq(s).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
+    ],
+  };
+  const json = JSON.stringify(ld).replace(/</g, "\\u003c");
+  return [
+    `<link rel="canonical" href="${esc(url)}">`,
+    `<meta property="og:type" content="article">`,
+    `<meta property="og:url" content="${esc(url)}">`,
+    `<meta property="og:title" content="${esc(PROCESS_NAME)}">`,
+    `<meta property="og:description" content="What your firm sends, what we build, what the video shows and what it does not, and when you get it.">`,
+    `<script type="application/ld+json">${json}</script>`,
+  ].join("\n");
+}
+
+/** Fills the process page. `root` as for renderOfferPage: the order links go to that host's home page form. */
+export function renderProcessPage(template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}): string {
+  const home = o.root || "/";
+  const faq = processFaq(s).map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("\n      ");
+  return template
+    .replaceAll("{{TITLE}}", esc(PROCESS_TITLE))
+    .replaceAll("{{H1}}", esc(PROCESS_NAME))
+    .replaceAll("{{HOME}}", esc(home))
+    .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
+    .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
+    .replaceAll("{{PACK_FROM}}", esc(usd(Math.min(...s.packages.map((p) => Math.round(p.priceUsdCents / p.cases))))))
+    .replaceAll("{{PACKAGES}}", packageCards(s, home))
+    .replaceAll("{{CREDIT_MONTHS}}", String(CREDIT_MONTHS))
+    .replaceAll("{{DEMOS}}", demoFigures(s, o.assets ?? ""))
+    .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
+    .replaceAll("{{SERVED}}", esc(servedSentence()))
+    .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
+    .replaceAll("{{FAQ}}", faq)
+    .replaceAll("{{SEO_HEAD}}", processSeoHead(s))
     .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
 }
 
