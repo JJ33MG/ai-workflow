@@ -1,0 +1,141 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Pilot 2 map stage: RoamGem's two saved roads (fastest via the A1 vs toll-free) on OpenFreeMap, driven frame by frame
+     by window.setT(t) from pilot2_capture.js. 540x960 CSS px at deviceScaleFactor 2 = 1080x1920. -->
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+@font-face { font-family: Bebas; src: url(BebasNeue-Bold.otf); }
+@font-face { font-family: Inter; src: url(Inter-Bold.otf); font-weight: 700; }
+@font-face { font-family: Inter; src: url(Inter-Black.otf); font-weight: 900; }
+html, body { margin: 0; width: 540px; height: 960px; overflow: hidden; background: #0c0c10; }
+#map { position: absolute; inset: 0; }
+.maplibregl-ctrl-attrib, .maplibregl-ctrl-logo { display: none !important; }
+#credit { position: absolute; left: 14px; bottom: 8px; font: 700 9px Inter; color: #fff; opacity: .75; text-shadow: 0 1px 2px #000; }
+#topfade { position: absolute; left: 0; right: 0; top: 0; height: 330px;
+  background: linear-gradient(#0c0c10f2 0%, #0c0c10cc 55%, #0c0c1000 100%); }
+#top { position: absolute; left: 30px; right: 30px; top: 70px; text-align: center; }
+#kicker { display: inline-block; font: 700 15px Inter; letter-spacing: 1.5px; color: #0c0c10; background: #ffd23f;
+  padding: 5px 12px; border-radius: 6px; margin-bottom: 10px; }
+#head { font: 400 56px/0.98 Bebas; color: #fff; letter-spacing: .5px; text-shadow: 0 3px 12px #000a; }
+#sub { font: 900 23px/1.2 Inter; color: #ffd23f; margin-top: 10px; text-shadow: 0 2px 8px #000c; }
+#panel { position: absolute; left: 24px; right: 74px; bottom: 190px; background: #0c0c10e8; border-radius: 18px;
+  padding: 14px 18px; color: #fff; font: 700 19px Inter; box-shadow: 0 8px 30px #0006; }
+.row { display: flex; align-items: center; gap: 10px; height: 34px; font-size: 18px; }
+.sw { width: 26px; height: 8px; border-radius: 4px; }
+.row .v { margin-left: auto; font: 400 34px Bebas; letter-spacing: .5px; }
+#extra { display: flex; gap: 10px; margin-top: 8px; }
+#extra div { flex: 1; text-align: center; border-radius: 12px; padding: 6px 0 4px; font: 400 36px Bebas; }
+#save { background: #16a34a; } #time { background: #3a3a44; }
+#extra small { display: block; font: 700 11px Inter; letter-spacing: 1px; opacity: .85; margin-top: -2px; }
+.pill { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font: 900 17px Inter; color: #fff;
+  padding: 6px 11px; border-radius: 999px; box-shadow: 0 3px 10px #0007; border: 2px solid #fff; }
+.town { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font: 900 18px Inter; color: #0c0c10;
+  background: #fff; padding: 4px 10px; border-radius: 8px; box-shadow: 0 3px 10px #0006; }
+.dot { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 4px solid #0c0c10;
+  transform: translate(-50%, -50%); }
+</style></head>
+<body>
+<div id="map"></div>
+<div id="topfade"></div>
+<div id="top"><div id="kicker"></div><div id="head"></div><div id="sub"></div></div>
+<div id="labels"></div>
+<div id="panel">
+  <div class="row"><div class="sw" style="background:#e5383b"></div>Via the A1 motorway<span class="v" id="kmFast"></span></div>
+  <div class="row"><div class="sw" style="background:#16a34a"></div>Toll-free road<span class="v" id="kmFree"></span></div>
+  <div id="extra"><div id="save">SAVE ABOUT €27<small>ROAMGEM ESTIMATE</small></div><div id="time">+ ABOUT 50 MIN<small>SLOWER ROADS</small></div></div>
+</div>
+<div id="credit">Map © OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors</div>
+<script src="maplibre-gl.js"></script>
+<script>
+const RED = '#e5383b', GREEN = '#16a34a', SHARED = '#2b2d42';
+const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const lerp = (a, b, k) => a + (b - a) * k;
+let R, TL, map, views = {};
+
+// Contiguous runs of one kind (shared / only this road) up to fraction p of the road.
+function runs(line, p, keepShared) {
+  const total = line[line.length - 1][2], upto = p * total, feats = [];
+  let cur = null;
+  for (let i = 0; i < line.length; i++) {
+    const [x, y, c, s] = line[i];
+    if (c > upto) break;
+    if (!cur || cur.s !== s) { if (cur) cur.pts.push([x, y]); cur = { s, pts: [[x, y]] }; feats.push(cur); }
+    else cur.pts.push([x, y]);
+  }
+  return feats.filter((f) => f.pts.length > 1 && (keepShared || !f.s))
+    .map((f) => ({ type: 'Feature', properties: { s: f.s }, geometry: { type: 'LineString', coordinates: f.pts } }));
+}
+function setRoutes(pf, pr) {
+  map.getSource('fast').setData({ type: 'FeatureCollection', features: runs(R.fast, pf, true) });
+  map.getSource('free').setData({ type: 'FeatureCollection', features: runs(R.free, pr, false) });
+}
+let lastP = null;
+
+function camAt(t) {
+  const k = TL.cams; let i = 0;
+  while (i < k.length - 1 && t >= k[i + 1].t) i++;
+  const a = views[k[i].v], b = k[i + 1] ? views[k[i + 1].v] : a;
+  if (!k[i + 1] || t <= k[i].t) return a;
+  // hold until the move starts, then ease over its length
+  const start = k[i + 1].t - (k[i + 1].move || 0.9);
+  const e = t < start ? 0 : ease((t - start) / (k[i + 1].t - start));
+  return { center: [lerp(a.center.lng ?? a.center[0], b.center.lng ?? b.center[0], e), lerp(a.center.lat ?? a.center[1], b.center.lat ?? b.center[1], e)],
+           zoom: lerp(a.zoom, b.zoom, e), bearing: 0, pitch: 0 };
+}
+
+function el(cls, html, color) { const d = document.createElement('div'); d.className = cls; d.textContent = html; if (color) d.style.background = color; return d; }
+
+window.setT = async function (t) {
+  // camera, with a slow push so the picture never stands still
+  const c = camAt(t);
+  map.jumpTo({ center: c.center, zoom: c.zoom + (TL.drift ? 0.012 * Math.sin(t * 0.7) + 0.006 * t : 0) });
+  // roads draw in during the hook
+  const p = ease((t - TL.draw[0]) / (TL.draw[1] - TL.draw[0]));
+  if (p !== lastP) { setRoutes(p, p); lastP = p; }
+  // captions
+  const cap = TL.caps.filter((x) => t >= x.t).pop() || { kicker: '', head: '', sub: '' };
+  const k = document.getElementById('kicker'); k.textContent = cap.kicker || ''; k.style.display = cap.kicker ? 'inline-block' : 'none';
+  const h = document.getElementById('head'); h.textContent = cap.head || '';
+  const s = document.getElementById('sub'); s.textContent = (cap.subs || []).filter((x) => t >= x[0]).map((x) => x[1]).join(cap.join || ' ');
+  const pop = cap.t <= 0 ? 1 : ease((t - cap.t) / 0.18); h.style.transform = `scale(${0.9 + 0.1 * pop})`; h.style.opacity = pop;
+  // bottom panel: km count up with the roads, saving and time from the catch on
+  const panel = document.getElementById('panel');
+  const pin = ease((t - TL.panel) / 0.3); panel.style.opacity = pin; panel.style.transform = `translateY(${(1 - pin) * 40}px)`;
+  document.getElementById('kmFast').textContent = Math.round(394 * p) + ' km';
+  document.getElementById('kmFree').textContent = Math.round(359 * p) + ' km';
+  const ex = document.getElementById('extra');
+  const exIn = ease((t - TL.extra) / 0.25); ex.style.display = t >= TL.extra ? 'flex' : 'none'; ex.style.opacity = exIn;
+  document.getElementById('save').style.transform = `scale(${t >= TL.extra ? 1 + 0.08 * Math.max(0, 1 - (t - TL.extra) / 0.4) : 1})`;
+  // pills and towns on the map
+  const L = document.getElementById('labels'); L.innerHTML = '';
+  for (const m of TL.marks) {
+    if (t < m.t || (m.until && t >= m.until)) continue;
+    const q = map.project(m.at); const a = ease((t - m.t) / 0.2);
+    const d = m.kind === 'town' ? el('town', m.text) : m.kind === 'dot' ? el('dot', '') : el('pill', m.text, m.color);
+    d.style.left = (q.x + (m.dx || 0)) + 'px'; d.style.top = (q.y + (m.dy || 0)) + 'px';
+    d.style.opacity = a; d.style.transform = `translate(-50%,-50%) scale(${0.6 + 0.4 * a})`;
+    L.appendChild(d);
+  }
+  await new Promise((res) => { const chk = () => (map.loaded() && map.areTilesLoaded() ? requestAnimationFrame(() => requestAnimationFrame(res)) : setTimeout(chk, 30)); chk(); });
+};
+
+(async () => {
+  [R, TL] = await Promise.all([fetch('routes.json').then((r) => r.json()), fetch('timeline.json').then((r) => r.json())]);
+  map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', center: [16, 44.6], zoom: 7,
+    interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true });
+  map.on('load', () => {
+    for (const id of ['fast', 'free']) map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const w = (a, b) => ['interpolate', ['linear'], ['zoom'], 6, a, 11, b];
+    map.addLayer({ id: 'fast-case', type: 'line', source: 'fast', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': w(8, 13) } });
+    map.addLayer({ id: 'free-case', type: 'line', source: 'free', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': w(8, 13) } });
+    map.addLayer({ id: 'fast-line', type: 'line', source: 'fast', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 's'], 1], SHARED, RED], 'line-width': w(4.5, 8) } });
+    map.addLayer({ id: 'free-line', type: 'line', source: 'free', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': GREEN, 'line-width': w(4.5, 8) } });
+    for (const [k, v] of Object.entries(TL.views)) {
+      views[k] = v.bounds ? map.cameraForBounds(v.bounds, { padding: v.padding }) : v;
+      if (v.bounds) views[k].center = [views[k].center.lng, views[k].center.lat];
+    }
+    window.ready = true;
+  });
+})();
+</script>
+</body></html>
