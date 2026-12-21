@@ -250,6 +250,7 @@ From a video on the new rules for faceless channels. How they apply here:
 
 ## What If
 
+- 21 Dec (stats 02:30 UTC): 16 Shorts, 7,896 views, 5 subscribers. Since 18 Dec every Short lands at 934-1,340 views whatever the topic (neutron teaspoon 1,197, walk to the Moon 1,340, nearest star 1,297, ant size 1,193), so the channel now gets a steady test in the Shorts feed; the older ones stayed at 250-330. Keep 2-3 a day and the same style; the topic matters less than keeping the pace.
 - 20 Dec: the video check held back What If 40 and 41 because their descriptions had numbers the sources line did not back (a 30% reflection with no source; 22 dB where only spreading gave 22 and absorption gave 17). Rule: every number in a description is either computed in the script or named in the Sources line, and where two numbers exist (with and without air) say which is which.
 - 9 Dec: no What If channel in `/api/youtube/stats` yet, so no numbers; episodes 1-3 wait in the library. Once it has
   views, compare the first spoken line (ep 1 "twice as fast every second", ep 2 "ten times higher every time", ep 3
