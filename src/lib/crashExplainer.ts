@@ -75,6 +75,8 @@ export interface CrashSettings {
   paymentLinkPack5: string;
   /** The packages on the page and in the form (editable on the dashboard). */
   packages: CrashPackage[];
+  /** When Jarne confirmed the live payment link opens a working checkout (21 Dec); hides the Stripe to-do. */
+  stripeCheckedAt: string;
   demos: Demo[];
   /** US states (two letters) to look for firms in. */
   states: string[];
@@ -86,7 +88,7 @@ export interface CrashSettings {
 
 const DEFAULTS: CrashSettings = {
   sending: false, dailyLimit: 20, senderName: "Jarne, Crash Explainer", fromEmail: "", postalAddress: "", paymentLink: "",
-  paymentLinkSingle: "", paymentLinkPack3: "", paymentLinkPack5: "", packages: DEFAULT_PACKAGES,
+  paymentLinkSingle: "", paymentLinkPack3: "", paymentLinkPack5: "", packages: DEFAULT_PACKAGES, stripeCheckedAt: "",
   demos: [], states: ["TX", "FL", "GA", "AZ", "CO"], areas: [], aiReplies: false,
 };
 
@@ -138,6 +140,7 @@ export function crashSettings(raw: Record<string, unknown> | null | undefined): 
     paymentLinkPack3: httpsUrl(r.paymentLinkPack3),
     paymentLinkPack5: httpsUrl(r.paymentLinkPack5),
     packages: crashPackages(r.packages),
+    stripeCheckedAt: typeof r.stripeCheckedAt === "string" && !Number.isNaN(Date.parse(r.stripeCheckedAt)) ? new Date(r.stripeCheckedAt).toISOString() : "",
     demos, states: states.length ? states : DEFAULTS.states, areas,
     aiReplies: r.aiReplies === true,
   };
@@ -1167,7 +1170,7 @@ export async function jarneTodo(): Promise<TodoItem[]> {
     // Until a first order is paid, nothing proves the Stripe account can take and pay out money (the Brain holds no Stripe
     // key, so it cannot read charges_enabled). First in the list (Jarne, 21 Dec): the mails go out now, a firm that wants
     // to order must be able to pay. Steps with sources: docs/jarne-todo-21dec.md.
-    !paid && { id: "crash-stripe-active", title: "Stripe activeren voor Crash Explainer, zodat een kantoor kan betalen (bedrijfsgegevens, bankrekening, ID; 20 min)", detail: "De 3 betaallinks staan al op de site (live-links, $390 / $990 / $1.450), maar ze nemen pas geld aan als het Stripe-account waarin ze staan geactiveerd is. Eerst nakijken in welk account ze staan: Stripe wil voor elk zelfstandig bedrijf een eigen account, en RoamGem's account verkoopt via Managed Payments (alleen digitale producten). Alle stappen staan in 'Stappen lezen'. Deze regel verdwijnt na de eerste betaalde bestelling.", link: "https://dashboard.stripe.com/account/onboarding", section: "crash", doc: "jarne-week" },
+    !paid && !s.stripeCheckedAt && { id: "crash-stripe-active", title: "Stripe activeren voor Crash Explainer, zodat een kantoor kan betalen (bedrijfsgegevens, bankrekening, ID; 20 min)", detail: "De 3 betaallinks staan al op de site (live-links, $390 / $990 / $1.450), maar ze nemen pas geld aan als het Stripe-account waarin ze staan geactiveerd is. Eerst nakijken in welk account ze staan: Stripe wil voor elk zelfstandig bedrijf een eigen account, en RoamGem's account verkoopt via Managed Payments (alleen digitale producten). Alle stappen staan in 'Stappen lezen'. Deze regel verdwijnt na de eerste betaalde bestelling.", link: "https://dashboard.stripe.com/account/onboarding", section: "crash", doc: "jarne-week" },
     !s.postalAddress && { id: "crash-address", title: "Postadres voor de voet van elke mail (CAN-SPAM) invullen", detail: "Dashboard, Crash Explainer, Instellingen.", ...at },
     !mailboxes && { id: "crash-mailboxes", title: "2 verzenddomeinen + 3 mailboxen kopen en instellen (zie STEPS-JARNE.md), dan hier toevoegen", ...at },
     ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: `Het formulier stuurt het kantoor na het bestellen meteen naar deze link (betalen eerst). Zet bij de link "Na betaling" de doorverwijzing naar ${crashSiteUrl()}/crash-explainer/thanks (STEPS-JARNE.md stap 4).`, ...at }),

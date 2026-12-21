@@ -197,6 +197,10 @@ describe.skipIf(!url)("crash packages (DB)", async () => {
     expect(ids).not.toContain("crash-pay-single");
     expect(ids).not.toContain("crash-pay-pack5");
     expect(ids).toContain("crash-pay-pack3");
+    // 21 Dec: Jarne checked the live $390 link (a normal "crash explainer" checkout); the Stripe line goes once confirmed
+    expect(ids).toContain("crash-stripe-active");
+    await ce.saveSettings({ stripeCheckedAt: "2026-12-21T19:30:00.000Z" });
+    expect((await ce.jarneTodo()).map((t) => t.id)).not.toContain("crash-stripe-active");
     await ce.saveSettings({ paymentLinkSingle: "" });
     expect((await ce.loadSettings()).paymentLink).toBe("");
     expect((await ce.jarneTodo()).every((t) => t.section === "crash" && t.doc === (t.id === "crash-stripe-active" ? "jarne-week" : "crash-steps"))).toBe(true);
