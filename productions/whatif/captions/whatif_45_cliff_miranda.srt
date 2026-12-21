@@ -1,0 +1,83 @@
+1
+00:00:00,150 --> 00:00:03,390
+What if you jumped off the tallest cliff in the Solar System?
+
+2
+00:00:04,590 --> 00:00:07,394
+It's Verona Rupes, on Uranus's moon Miranda.
+
+3
+00:00:07,394 --> 00:00:09,560
+NASA puts it at twenty kilometres.
+
+4
+00:00:09,560 --> 00:00:11,982
+More than two Mount Everests, stacked.
+
+5
+00:00:12,782 --> 00:00:14,014
+But Miranda is tiny.
+
+6
+00:00:14,014 --> 00:00:16,970
+Its gravity is less than one percent of Earth's.
+
+7
+00:00:16,970 --> 00:00:19,742
+You would weigh as much as a bottle of water.
+
+8
+00:00:20,542 --> 00:00:21,695
+So you fall slowly.
+
+9
+00:00:21,695 --> 00:00:24,366
+Almost thirteen minutes to reach the bottom.
+
+10
+00:00:24,366 --> 00:00:27,886
+The same drop on Earth, without air, takes about a minute.
+
+11
+00:00:29,086 --> 00:00:31,364
+But you speed up the whole way down.
+
+12
+00:00:31,364 --> 00:00:35,605
+You hit the bottom at a hundred and ninety-five kilometres an hour.
+
+13
+00:00:35,605 --> 00:00:37,630
+Nearly four times a car in town.
+
+14
+00:00:38,630 --> 00:00:42,142
+That's exactly how fast a skydiver falls on Earth.
+
+15
+00:00:42,142 --> 00:00:44,460
+But a skydiver opens a parachute.
+
+16
+00:00:44,460 --> 00:00:47,831
+Miranda has no air, so a parachute does nothing.
+
+17
+00:00:47,831 --> 00:00:48,604
+NASA's tip:
+
+18
+00:00:48,604 --> 00:00:49,166
+airbags.
+
+19
+00:00:50,566 --> 00:00:51,281
+Assumptions:
+
+20
+00:00:51,281 --> 00:00:54,498
+a twenty kilometre cliff, a straight drop, and no air.
+
+21
+00:00:54,498 --> 00:00:55,630
+Which what if next?
