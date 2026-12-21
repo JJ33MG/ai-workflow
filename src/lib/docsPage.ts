@@ -12,6 +12,7 @@ export const DOCS = [
   { id: "crash-steps", title: "Crash Explainer: jouw stappen", file: "docs/crash-explainer/STEPS-JARNE.md" },
   { id: "apify-steps", title: "Datawinkel: jouw stappen", file: "docs/apify-store/STEPS-JARNE.md" },
   { id: "apify-index", title: "Datawinkel: eigen kaartindex", file: "docs/apify-store/STEPS-INDEX.md" },
+  { id: "jarne-week", title: "Jouw to-do deze week (21 dec): Stripe Crash Explainer + RoamGem live", file: "docs/jarne-todo-21dec.md" },
 ] as const;
 
 export function docPath(root: string, id: string): string | null {

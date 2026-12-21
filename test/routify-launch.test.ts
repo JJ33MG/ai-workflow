@@ -56,3 +56,27 @@ describe("Jarne's to-do per business", () => {
     expect(v.items.every((i) => typeof i.business === "string")).toBe(true);
   });
 });
+
+// 21 Dec (Jarne: "zet het in mijn to-do-lijst, met de correcte links"): RoamGem goes live with marketing this week; the
+// steps only he can do come first on "Mijn to-do", in the order that brings money soonest, each with its link and steps.
+describe("RoamGem: this week's steps for Jarne (21 Dec)", () => {
+  const WEEK = ["j-trippass", "j-w-share", "j-w-gsc", "j-w-indexnow", "j-w-resend"];
+  it("come first among Jarne's open RoamGem steps, in money order, each with a link, steps and the week document", () => {
+    const open = launchView(null, {}).items.filter((i) => i.owner === "jarne" && i.business === "roamgem" && i.status === "todo");
+    expect(open.slice(0, WEEK.length).map((i) => i.id)).toEqual(WEEK);
+    for (const i of open.slice(0, WEEK.length)) {
+      expect(i.link, i.id).toMatch(/^https:\/\//);
+      expect(i.steps?.length, i.id).toBeGreaterThanOrEqual(3);
+      expect(i.doc, i.id).toBe("jarne-week");
+      expect(i.title, i.id).toMatch(/^Deze week \d\/5: /);
+    }
+  });
+  it("the IndexNow step names the variable and the service the RoamGem code reads it from", () => {
+    const i = LAUNCH.find((x) => x.id === "j-w-indexnow")!;
+    expect(i.steps!.join(" ")).toMatch(/INDEXNOW_KEY/);
+    expect(i.link).toContain("180b3298-1101-43ef-82a7-75e605097d50");
+  });
+  it("the old 'post the videos' step is done: RoamGem videos go online on their own after the check", () => {
+    expect(launchView(null, {}).items.find((i) => i.id === "j-videos")!.status).toBe("done");
+  });
+});

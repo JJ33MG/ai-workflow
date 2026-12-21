@@ -205,6 +205,8 @@ describe.skipIf(!url)("crash packages (DB)", async () => {
   // 15 Dec: without an activated Stripe account a firm cannot pay, or the money never reaches Jarne.
   it("asks Jarne to check the Stripe activation until the first order is marked paid", async () => {
     expect((await ce.jarneTodo()).map((t) => t.id)).toContain("crash-stripe-active");
+    // 21 Dec: first in the list, with the week's steps document (which Stripe account, what Stripe asks).
+    expect((await ce.jarneTodo())[0]).toMatchObject({ id: "crash-stripe-active", doc: "jarne-week", link: "https://dashboard.stripe.com/account/onboarding" });
     const o = await db.crashOrder.create({ data: { firmName: "A Law", email: "info@a-law.test", caseSummary: "x", filesLink: "", paidAt: new Date() } as never });
     expect((await ce.jarneTodo()).map((t) => t.id)).not.toContain("crash-stripe-active");
     await db.crashOrder.delete({ where: { id: o.id } });

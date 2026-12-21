@@ -1,6 +1,7 @@
 // Routify: its numbers from the app, the steps to the soft and the hard launch (Jarne's and
 // Claude's), and ideas for later. Steps Routify reports on tick themselves off.
 import { $, act, fill, h, kpi, table } from "./core.js";
+import { openDoc } from "./docs.js";
 
 const STAGES = [
   ["soft", "Soft launch", "Echte mensen kunnen plannen en betalen; een kleine groep testers. Doel: half december."],
@@ -26,6 +27,7 @@ export function line(item) {
       item.link && h("div", {}, h("a", { href: item.link, target: "_blank", rel: "noopener noreferrer" }, item.link.replace(/^https?:\/\//, "").replace(/\/$/, ""))),
       item.steps && h("ol", { class: "launch-steps" }, item.steps.map((st) => h("li", {}, st))),
       item.auto && h("div", { class: "auto-note" }, "Automatisch afgevinkt: Routify meldt dat het klaar is"),
+      item.doc && h("div", { class: "actions" }, h("button", { class: "btn btn-sm", onclick: () => openDoc(item.doc) }, "Stappen lezen")),
     ),
     !item.auto &&
       h(

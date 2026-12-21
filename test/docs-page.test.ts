@@ -5,10 +5,11 @@ import { DOCS, docPath } from "../src/lib/docsPage.js";
 
 describe("docs page", () => {
   it("serves only the listed documents", () => {
-    expect(DOCS.map((d) => d.id)).toEqual(["werklijst", "testers", "launch-posts", "where-to-share", "pixels", "partners", "crash-steps", "apify-steps", "apify-index"]);
+    expect(DOCS.map((d) => d.id)).toEqual(["werklijst", "testers", "launch-posts", "where-to-share", "pixels", "partners", "crash-steps", "apify-steps", "apify-index", "jarne-week"]);
     for (const d of DOCS) expect(existsSync(d.file), d.file).toBe(true);   // the steps docs linked from "Mijn to-do" exist
     expect(docPath("/app", "werklijst")).toBe("/app/docs/werklijst.md");
     expect(docPath("/app", "testers")).toBe("/app/docs/roamgem-launch/testers.md");
+    expect(docPath("/app", "jarne-week")).toBe("/app/docs/jarne-todo-21dec.md");
     expect(docPath("/app", "../.env")).toBeNull();
   });
 });
