@@ -199,7 +199,7 @@ describe.skipIf(!url)("crash packages (DB)", async () => {
     expect(ids).toContain("crash-pay-pack3");
     await ce.saveSettings({ paymentLinkSingle: "" });
     expect((await ce.loadSettings()).paymentLink).toBe("");
-    expect((await ce.jarneTodo()).every((t) => t.section === "crash" && t.doc === "crash-steps")).toBe(true);
+    expect((await ce.jarneTodo()).every((t) => t.section === "crash" && t.doc === (t.id === "crash-stripe-active" ? "jarne-week" : "crash-steps"))).toBe(true);
   });
 
   // 15 Dec: without an activated Stripe account a firm cannot pay, or the money never reaches Jarne.
