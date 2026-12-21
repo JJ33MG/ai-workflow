@@ -51,12 +51,14 @@ function channelPanel(c) {
   const list = c.list ?? [];
   const day = list.reduce((s, v) => s + (v.day ?? 0), 0);
   const week = list.reduce((s, v) => s + (v.week ?? 0), 0);
+  // 21 Dec: YouTube's channel total lags hours behind its videos' counts; show the higher (fresher) of the two.
+  const total = Math.max(c.views ?? 0, list.reduce((s, v) => s + (v.views ?? 0), 0));
   const priv = list.filter((v) => v.privacy === "private").length;
   return h("div", { class: "panel" },
     h("h2", { class: "flush" }, name),
     h("div", { class: "kpis" },
       kpi("Abonnees", n(c.subscribers)),
-      kpi("Weergaven", n(c.views), "alles samen"),
+      kpi("Weergaven", n(total), "alles samen"),
       kpi("Laatste 24 u", plus(day), "weergaven erbij"),
       kpi("Laatste 7 dagen", plus(week), "weergaven erbij"),
       kpi("Video's", n(list.length), priv ? `${priv} nog privé` : "allemaal zichtbaar")),

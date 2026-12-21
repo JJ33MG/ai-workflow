@@ -308,7 +308,7 @@ export async function loadLiveInputs(now = new Date(), o: { agents?: LiveAgent[]
     agents,
     pauses: (await getSetting<Record<string, string>>("social.paused")) ?? {},
     autonomy: await autonomy(),
-    channels: (stats?.channels ?? []).map((c) => ({ business: c.business, title: c.title, views: c.views, list: (c.list ?? []).map((v) => ({ publishedAt: v.publishedAt, views: v.views })) })),
+    channels: (stats?.channels ?? []).map((c) => ({ business: c.business, title: c.title, views: Math.max(c.views ?? 0, (c.list ?? []).reduce((n, v) => n + (v.views ?? 0), 0)), list: (c.list ?? []).map((v) => ({ publishedAt: v.publishedAt, views: v.views })) })),
     library: (await videoLibrary()).map((v) => ({ business: v.business, postedAt: v.postedAt })),
     sales,
     games: games.map((g) => ({ name: g.name, status: g.status, crazygamesId: g.crazygamesId, added: g.added, note: g.note })),
