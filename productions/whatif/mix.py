@@ -96,6 +96,28 @@ def mix(voice, fx, music, total, out_wav, work):
             "fx_lufs": st["fx"], "fx": len(fx)}
 
 
+# Subscribe nudge (Jarne, 21 Dec): every NEW Short ends with it, spoken and on screen, right after "Which what if next?".
+# Use OUTRO = with_subscribe("Assumptions: ... Which what if next?") so it is the last spoken sentence (and the last
+# caption), and draw_subscribe(d, W, y, font) on the outro card. Old episodes are not re-rendered.
+SUBSCRIBE_LINE = "Subscribe for tomorrow's what if."
+SUBSCRIBE_CARD = "SUBSCRIBE for tomorrow's what if"
+MAX_SHORT_SECONDS = 70.0
+
+
+def with_subscribe(outro):
+    """The episode's closing voice line with the subscribe nudge as its last sentence (once)."""
+    outro = outro.rstrip()
+    return outro if outro.endswith(SUBSCRIBE_LINE) else f"{outro} {SUBSCRIBE_LINE}"
+
+
+def draw_subscribe(d, w, y, font, size=46):
+    """The on-screen nudge: a red pill centred at height y. `font(weight, size)` is the episode's Inter loader."""
+    f = font("ExtraBold", size); tw = d.textlength(SUBSCRIBE_CARD, font=f)
+    while tw > w - 160 and size > 28: size -= 2; f = font("ExtraBold", size); tw = d.textlength(SUBSCRIBE_CARD, font=f)
+    d.rounded_rectangle([w / 2 - tw / 2 - 36, y - size, w / 2 + tw / 2 + 36, y + size], radius=size, fill=(230, 33, 23))
+    d.text((w / 2, y), SUBSCRIBE_CARD, font=f, fill=(255, 255, 255), anchor="mm")
+
+
 def video_arg(default):
     return sys.argv[sys.argv.index("--video") + 1] if "--video" in sys.argv else default
 
@@ -104,6 +126,8 @@ def render(D, voice, fx, music, total, out_mp4, fps=30):
     """Mixes the sound and writes the episode: from the frames in D/f, or with --audio-only under the existing video
     stream of --video (default: out_mp4 itself), copied untouched."""
     work = f"{D}/mixwork"; wav = f"{D}/audio.wav"
+    if total > MAX_SHORT_SECONDS + 0.5:
+        print(f"WARNING: {total:.1f} s is longer than {MAX_SHORT_SECONDS:.0f} s; a What If Short stays at 45-70 s (shorten a line)", flush=True)
     m = mix(voice, fx, music, total, wav, work)
     if AUDIO_ONLY:
         src = video_arg(out_mp4); tmp = out_mp4 + ".new.mp4"
