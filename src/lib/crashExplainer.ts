@@ -19,7 +19,7 @@ import { COUNTRIES, countryRule, detectLegalForm, hasNoSolicitNotice, isServed, 
 import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
 import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
-import { FIRST_MAX_WORDS, SUBJECT_MAX, draftPrompt, draftStyleIssues, practiceFocus } from "./crashMail.js";
+import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, demoFor, draftPrompt, draftStyleIssues, draftVariant, practiceFocus } from "./crashMail.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
@@ -474,6 +474,42 @@ How to write it:
 - Do NOT add a signature, address or unsubscribe line (added later).
 Return JSON {subject, body}.`;
 
+// 21 Dec (Jarne: "zo aantrekkelijk mogelijk voor de advocaten"): version 2, run against the one above on half the new
+// leads (draftVariant). Every fact is on crashexplainer.com; the evidence and sources are in lib/crashMail.ts.
+const SYSTEM_V2 = `You write the first cold e-mail from Jarne at "Crash Explainer", a small studio that makes illustrative 2D/3D
+animations of traffic crashes for personal-injury law firms. It goes to the firm's general inbox, where intake staff, a
+paralegal or a case manager decides in a few seconds whether to pass it on. Write for that person.
+Facts you may use, and nothing else:
+- $${PRICE_USD_CENTS / 100} per animation, first draft within 72 hours of payment, one round of fact corrections included.
+- Built only from what the firm supplies: police report, crash diagram, photos, client statement. The firm checks the facts.
+- What they get: a clean top-down view of the crash, a timeline of the key moments with speeds, and a 3D replay.
+- Every video is labelled "Illustrative animation - not to scale". It is an illustration, not an expert reconstruction.
+- Firms use it in demand packages and mediation, so the adjuster or mediator sees the sequence instead of reading it.
+- Studio animations for law firms usually start in the thousands and take weeks. Say it only in those words, if at all.
+- On a first order we can send a still from the firm's own crash within 24 hours, before they pay anything.
+- Demo animations exist; the prompt names the one closest to their cases, and we send it when they reply.
+How to write it:
+- 45-75 words in the body (never more than ${V2_MAX_WORDS}), three or four very short paragraphs, plain words, short sentences.
+- Start with exactly the greeting the prompt gives ("Greet them as").
+- First sentence: THEIR moment, not us: when fault is disputed on the kind of case their website names (and their city
+  if given), the adjuster gets the crash as text and a police sketch. Say it as a general situation; never claim you
+  know their cases, clients or any specific accident.
+- Second: what we make from their file, the price and the 72 hours, in one sentence.
+- Third: honest limits in a few words: labelled as an illustration, not an expert reconstruction. You may add the
+  studio comparison or the 24-hour still from their own crash, not both.
+- End with ONE yes/no question that offers the named demo, e.g. "Should I send the lane-change demo?". Exactly one
+  question mark in the whole e-mail.
+- NO links, NO web addresses, no attachments, no phone number.
+- Subject: 2-4 words, under ${V2_SUBJECT_MAX} characters, plain like a colleague would write, about their case type and
+  place (e.g. "Houston truck cases"); not a question, no "Re:" or "Fwd:", no "free", no urgency, no exclamation mark.
+- Never: results, settlement amounts, verdicts, percentages, "case value", "admissible", "court-ready", "AI", guarantees,
+  reviews, urgency; nothing about injuries or their clients.
+- Do NOT add a signature, address or unsubscribe line (added later).
+Return JSON {subject, body}.`;
+
+/** The drafting instructions for each version of the first e-mail (v1 is the 17 Dec text, unchanged). */
+export const draftSystem = (v: DraftVariant) => (v === "v2" ? SYSTEM_V2 : SYSTEM);
+
 /**
  * The draft made complete for the recipient's country (lib/crashCountries.ts): sender, business name, postal address,
  * the country's extra lines (US: marked as an ad) and the opt-out with the one-click link filled in at send time.
@@ -539,18 +575,21 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
     if (!v.ok) { if (v.permanent) invalid++; else unchecked++; continue; }
     try {
       const rule = countryRule(lead.country) ?? COUNTRIES.US;
-      const prompt = draftPrompt(lead, rule.name);
-      let raw = await ask({ system: SYSTEM, prompt });
+      // 21 Dec: half the leads get version 2 of the first e-mail (A/B, lib/crashMail.ts); the variant is stored per mail.
+      const variant = draftVariant(lead.id);
+      const system = draftSystem(variant);
+      const prompt = draftPrompt(lead, rule.name, variant, demoFor(lead.focus, s.demos));
+      let raw = await ask({ system, prompt });
       // 17 Dec: a draft off the shape (link, too long, not one closing question, long subject) is asked again once;
       // if it is still off it waits for Jarne instead of going out by itself.
-      let style = draftStyleIssues(raw);
+      let style = draftStyleIssues(raw, variant);
       if (style.length) {
-        raw = await ask({ system: SYSTEM, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${style.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
-        style = draftStyleIssues(raw);
+        raw = await ask({ system, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${style.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
+        style = draftStyleIssues(raw, variant);
       }
       const e = finishEmail(raw, s, lead.country);
       const ok = auto && complianceIssues(e, s, lead.country).length === 0 && style.length === 0;
-      await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft" } });
+      await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft", variant } });
       await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "drafted" } });
       drafted++;
       if (ok) autoApproved++;
@@ -1168,7 +1207,7 @@ export async function crashView() {
     settings: { ...s, canSend: gate },
     pageUrl: crashSiteUrl(),
     leads: { total: Object.values(leads).reduce((a, b) => a + b, 0), byStatus: leads, suppressed },
-    drafts: drafts.map((d) => ({ id: d.id, status: d.status, kind: d.kind, firm: d.lead.firmName, to: d.lead.email, country: d.lead.country, source: d.lead.sourceUrl, subject: d.subject, body: d.body, issues: complianceIssues(d, s, d.lead.country) })),
+    drafts: drafts.map((d) => ({ id: d.id, status: d.status, kind: d.kind, variant: d.variant, firm: d.lead.firmName, to: d.lead.email, country: d.lead.country, source: d.lead.sourceUrl, subject: d.subject, body: d.body, issues: complianceIssues(d, s, d.lead.country) })),
     orders: withFiles,
     filesKey,
     termsVersion: TERMS_VERSION,

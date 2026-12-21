@@ -88,6 +88,19 @@ describe("Crash Explainer learning (pure)", () => {
     ]));
   });
 
+  it("A/B of the first e-mail (21 Dec): v2 against v1; a follow-up counts for its first e-mail's version; older mails stay out", () => {
+    const { emails, events, orders } = sample();
+    // the 30 Texas mails are v2 (6 replies), the 30 Ohio mails v1 (1 reply); the 2-day-old one has no version
+    const tagged = emails.map((e, i) => (e.id === "new" ? e : { ...e, variant: i < 30 ? "v2" : "v1" }));
+    tagged.push({ id: "fu1", subject: "x", sentAt: at(4), mailbox: "hello@crashvid.com", followsId: "e31", variant: null, lead: tagged[31].lead });
+    const rows = crashRows(tagged, events, orders);
+    expect(rows.find((r) => r.id === "fu1")?.variant).toBe("v1");
+    expect(rows.find((r) => r.id === "new")?.variant).toBeNull();
+    const f = crashStudy(rows, NOW).findings.find((x) => x.key === "draft-variant");
+    expect(f).toMatchObject({ nA: 30, nB: 31, verdict: "a" });
+    expect(crashStudy(crashRows(emails, events, orders), NOW).findings.find((x) => x.key === "draft-variant")).toMatchObject({ nA: 0, nB: 0 });
+  });
+
   it("hard rules block volume changes, new countries and deceptive subjects", () => {
     const lessons = CRASH_HARD_LESSONS.map((l) => ({ ...l, status: "kept", support: 0, against: 0, origin: "seed" }));
     const o = { kpis: CRASH_KPIS, pastTitles: [], lessons };

@@ -6,9 +6,10 @@
 import { describe, expect, it } from "vitest";
 import { complianceIssues, crashSettings, finishEmail } from "../src/lib/crashExplainer.js";
 import {
-  FIRST_MAX_WORDS, FOLLOW_UP_BUSINESS_DAYS, SUBJECT_MAX, draftPrompt, draftStyleIssues, focusPhrase, followUpDue,
-  followUpDueDate, followUpEmail, practiceFocus, wordCount,
+  DRAFT_VARIANTS, FIRST_MAX_WORDS, FOLLOW_UP_BUSINESS_DAYS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, demoFor, draftPrompt,
+  draftStyleIssues, draftVariant, focusPhrase, followUpDue, followUpDueDate, followUpEmail, practiceFocus, shortFirmName, wordCount,
 } from "../src/lib/crashMail.js";
+import { draftSystem } from "../src/lib/crashExplainer.js";
 
 const s = crashSettings({ postalAddress: "Crash Explainer, 1 Main St, Austin, TX 78701", senderName: "Jarne · Crash Explainer" });
 
@@ -84,5 +85,95 @@ describe("follow-up after 4 business days (in the recipient's time zone)", () =>
     expect(complianceIssues(done, s, "US")).toEqual([]);
     expect(done.body).toMatch(/commercial message/);
     expect(done.body).toMatch(/Unsubscribe/);
+  });
+});
+
+// 21 Dec (Jarne: "de e-mail zo aantrekkelijk mogelijk maken voor de advocaten"): a second version of the first e-mail,
+// tested against the current one (v1) on our own replies instead of replacing it. Sources in src/lib/crashMail.ts.
+describe("A/B: which version of the first e-mail a lead gets", () => {
+  it("is stable per lead and splits leads about half and half", () => {
+    expect(DRAFT_VARIANTS).toEqual(["v1", "v2"]);
+    expect(draftVariant("clx123")).toBe(draftVariant("clx123"));
+    const ids = Array.from({ length: 1000 }, (_, i) => `cm${i.toString(36)}lead${i * 7919}`);
+    const v2 = ids.filter((id) => draftVariant(id) === "v2").length;
+    expect(v2).toBeGreaterThan(420);
+    expect(v2).toBeLessThan(580);
+  });
+});
+
+describe("shortFirmName: the name a person would use in a greeting", () => {
+  it("drops legal forms, 'The', 'Law Offices of' and tails after a dash", () => {
+    expect(shortFirmName("Law Offices of James G. Graver, P.A.")).toBe("James G. Graver");
+    expect(shortFirmName("The Law Offices of Scott Sobol")).toBe("Scott Sobol");
+    expect(shortFirmName("Sawko & Burroughs PC")).toBe("Sawko & Burroughs");
+    expect(shortFirmName("Mullen & Mullen Law Firm")).toBe("Mullen & Mullen");
+    expect(shortFirmName("The Doan Law Firm")).toBe("Doan");
+    expect(shortFirmName("Best Law Center")).toBe("Best Law Center");
+    expect(shortFirmName("Rod Ponton Attorney At Law - Big Bend Law")).toBe("Rod Ponton");
+    expect(shortFirmName("Wooten, Kimbrough, Damaso & Dennis")).toBe("Wooten, Kimbrough, Damaso & Dennis");
+    expect(shortFirmName("Hill & Ray, LLP")).toBe("Hill & Ray");
+    expect(shortFirmName("The Law Firm")).toBe("The Law Firm");   // never left empty
+  });
+});
+
+describe("demoFor: the demo closest to the cases the firm's site names", () => {
+  const demos = [
+    { title: "Demo 1 · Left-turn failure to yield (T-bone)", url: "a" },
+    { title: "Demo 2 · Rear-end at a red light", url: "b" },
+    { title: "Demo 3 · Highway lane-change sideswipe", url: "c" },
+    { title: "Demo 4 · Rolling through a stop sign", url: "d" },
+  ];
+  it("picks by crash type and gives a plain title", () => {
+    expect(demoFor("truck", demos)).toBe("highway lane-change sideswipe");
+    expect(demoFor("motorcycle", demos)).toBe("left-turn failure to yield");
+    expect(demoFor("car", demos)).toBe("left-turn failure to yield");
+    expect(demoFor("rideshare", demos)).toBe("rear-end at a red light");
+    expect(demoFor(null, demos)).toBe("left-turn failure to yield");
+    expect(demoFor("truck", [])).toBeNull();
+  });
+});
+
+describe("draftPrompt v2: adds the greeting name and the demo; v1 stays as it was", () => {
+  const lead = { firmName: "The Doan Law Firm", city: "Houston", state: "TX", country: "US", focus: "truck" };
+  it("v1 is unchanged", () => {
+    expect(draftPrompt(lead, "United States")).toBe(draftPrompt(lead, "United States", "v1"));
+    expect(draftPrompt(lead, "United States")).not.toMatch(/Greet them as|Demo to offer/);
+  });
+  it("v2 names the greeting and the demo", () => {
+    const p = draftPrompt(lead, "United States", "v2", "highway lane-change sideswipe");
+    expect(p).toMatch(/Greet them as: Hi Doan team,/);
+    expect(p).toMatch(/Demo to offer: highway lane-change sideswipe/);
+    expect(p).toMatch(/truck crash cases/);
+  });
+});
+
+describe("draftStyleIssues v2: tighter shape, says it is an illustration, no court claims", () => {
+  const v2 = {
+    subject: "Houston truck cases",
+    body: "Hi Doan Law Firm team,\n\nWhen fault is disputed on a truck case in Houston, the adjuster usually gets the crash as text and a police sketch.\n\nWe turn the report, diagram and photos into a short top-down animation for the demand package: $390, first draft in 72 hours. It is labelled as an illustration, not an expert reconstruction.\n\nShould I send our lane-change demo?",
+  };
+  it("a good v2 passes", () => {
+    expect(wordCount(v2.body)).toBeLessThanOrEqual(V2_MAX_WORDS);
+    expect(draftStyleIssues(v2, "v2")).toEqual([]);
+  });
+  it("flags a long subject, a long body, no illustration label and court claims", () => {
+    expect(draftStyleIssues({ ...v2, subject: "Houston disputed-fault truck crash case files" }, "v2")).toContain(`subject over ${V2_SUBJECT_MAX} characters`);
+    expect(draftStyleIssues({ ...v2, body: v2.body.replace("Should", `${"word ".repeat(30)}Should`) }, "v2")).toContain(`longer than ${V2_MAX_WORDS} words`);
+    expect(draftStyleIssues({ ...v2, body: v2.body.replace("as an illustration", "clearly") }, "v2")).toContain("does not say it is an illustration");
+    expect(draftStyleIssues({ ...v2, body: v2.body.replace("It is labelled", "Court-ready and labelled") }, "v2")).toContain("claims court use (admissible, court-ready)");
+    expect(draftStyleIssues({ ...v2, body: v2.body.replace("It is labelled", "Admissible and labelled") })).toContain("claims court use (admissible, court-ready)");
+  });
+});
+
+describe("draftSystem: the instructions per version", () => {
+  it("v2 keeps the honest limits and the no-link rule and uses only facts from the site", () => {
+    const t = draftSystem("v2");
+    expect(t).toMatch(/\$390/);
+    expect(t).toMatch(/72 hours/);
+    expect(t).toMatch(/not an expert reconstruction/);
+    expect(t).toMatch(/NO links/);
+    expect(t).toMatch(/still from .* own crash within 24 hours/);
+    expect(draftSystem("v1")).toMatch(/50-80 words/);
+    expect(draftSystem("v1")).not.toBe(t);
   });
 });

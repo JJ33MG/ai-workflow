@@ -57,6 +57,8 @@ export const CRASH_HARD_LESSONS: SeedLesson[] = [
 
 export interface CrashEmailIn {
   id: string; subject: string; sentAt: Date | string | null; mailbox: string | null;
+  /** 21 Dec: which version of the first e-mail (A/B, lib/crashMail.ts); a follow-up takes its first e-mail's. */
+  variant?: string | null; followsId?: string | null;
   lead: { firmName: string; email: string; city: string | null; state: string | null; country: string; timeZone: string | null };
 }
 export interface CrashEventIn { emailId: string | null; kind: string }
@@ -65,6 +67,7 @@ export interface CrashRow {
   id: string; subject: string; sentAt: Date; mailboxDomain: string; firmName: string; firmType: "solo" | "group" | "other";
   city: string | null; state: string | null; country: string; sendHour: number;
   replied: boolean; bounced: boolean; hardBounced: boolean; unsub: boolean; complaint: boolean; ordered: boolean;
+  variant: string | null;
 }
 
 export function firmType(name: string): "solo" | "group" | "other" {
@@ -104,6 +107,7 @@ const hourIn = (d: Date, tz: string) => {
 export function crashRows(emails: CrashEmailIn[], events: CrashEventIn[], orders: CrashOrderIn[]): CrashRow[] {
   const ev = new Map<string, Set<string>>();
   for (const e of events) if (e.emailId) (ev.get(e.emailId) ?? ev.set(e.emailId, new Set()).get(e.emailId)!).add(e.kind);
+  const variantOf = new Map(emails.map((e) => [e.id, e.variant ?? null]));
   const live = orders.filter((o) => o.status !== "cancelled").map((o) => ({ domain: domainOf(o.email), at: new Date(o.createdAt).getTime() }));
   return emails.filter((e) => e.sentAt).map((e) => {
     const k = ev.get(e.id) ?? new Set<string>();
@@ -114,6 +118,7 @@ export function crashRows(emails: CrashEmailIn[], events: CrashEventIn[], orders
       city: e.lead.city, state: e.lead.state, country: e.lead.country, sendHour: hourIn(sentAt, e.lead.timeZone ?? "America/New_York"),
       replied: k.has("reply"), bounced: k.has("hard_bounce") || k.has("soft_bounce"), hardBounced: k.has("hard_bounce"), unsub: k.has("unsubscribe"), complaint: k.has("complaint"),
       ordered: Boolean(dom && !FREE_MAIL.test(dom) && live.some((o) => o.domain === dom && o.at >= sentAt.getTime())),
+      variant: e.variant ?? (e.followsId ? variantOf.get(e.followsId) ?? null : null),
     };
   });
 }
@@ -156,6 +161,11 @@ export const CRASH_SPLITS: SplitDef<CrashRow>[] = [
     ruleA: `Korte onderwerpen (≤${SUBJECT_SHORT} tekens) geven meer antwoorden.`, ruleB: `Langere onderwerpen (>${SUBJECT_SHORT} tekens) geven meer antwoorden.` },
   { key: "subject-video", question: "Video/animatie in het onderwerp?", a: "noemt video", b: "noemt geen video", side: (r) => (f(r).video ? "a" : "b"),
     ruleA: "Video of animatie noemen in het onderwerp geeft meer antwoorden.", ruleB: "Onderwerpen die geen video noemen geven meer antwoorden." },
+  // 21 Dec (Jarne: "zo aantrekkelijk mogelijk voor de advocaten"): version 2 of the first e-mail against version 1, on
+  // the same weeks and the same lead search; mails from before the A/B (no version) stay out.
+  { key: "draft-variant", question: "Nieuwe e-mail (v2) of de vorige (v1)?", a: "v2", b: "v1", side: (r) => (r.variant === "v2" ? "a" : r.variant === "v1" ? "b" : null),
+    ruleA: "De nieuwe e-mail (v2: hun moment bij de adjuster, de demo die bij hun zaken past, korter) krijgt meer antwoorden: alleen nog v2 schrijven.",
+    ruleB: "De vorige e-mail (v1) krijgt meer antwoorden dan v2: v2 stoppen." },
   { key: "firm-solo", question: "Eenmanskantoor of groter kantoor?", a: "eenmanskantoor", b: "groter kantoor", side: (r) => (r.firmType === "solo" ? "a" : r.firmType === "group" ? "b" : null),
     ruleA: "Eenmanskantoren antwoorden vaker dan grotere kantoren.", ruleB: "Grotere kantoren (groep, partners) antwoorden vaker dan eenmanskantoren." },
   { key: "morning", question: "Verstuurd vóór 12:00 bij de ontvanger?", a: "ochtend", b: "middag", side: (r) => (r.sendHour < 12 ? "a" : "b"),

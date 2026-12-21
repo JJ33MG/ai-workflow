@@ -12,12 +12,75 @@
 //    https://whali.com/blog/cold-email-response-rates-benchmarks).
 //  - follow-up: 42% of replies come after step one; space touches 3-4 days; the best step 2 reads like a short reply
 //    with a new angle, never "just checking in" (Instantly 2026). One follow-up only here (Jarne decides more).
+// 21 Dec (Jarne: "de e-mail zo aantrekkelijk mogelijk maken voor de advocaten"; 20 sent, 0 replies): version 2 of the
+// first e-mail runs AGAINST version 1 (half the new leads each, `draftVariant`), so our own replies decide. What v2
+// changes, on evidence searched 21 Dec:
+//  - the reader is the general inbox (intake staff, a paralegal or case manager) who decides in seconds; relevance has
+//    to show in the first two lines and name the workflow they own (https://primaryinbox.ai/answers/how-to-write-cold-email-for-personal-injury-law).
+//    The pain we name is theirs: on a disputed-fault crash the adjuster or mediator gets the crash as text and a
+//    sketch; visual aids are used in demand letters and mediation (Trial Guides, "10 Ways to Improve Your Car Crash
+//    Demand Letters", https://www.trialguides.com/blogs/news/10-ways-to-improve-your-car-crash-demand-letters).
+//  - one interest question, not a meeting: Gong Labs (300,000+ e-mails) 30% success for an interest ask vs 15% for a
+//    specific time (via https://www.smartlead.ai/blog/cold-email-call-to-action); the question offers the ONE demo that
+//    matches their cases (`demoFor`) instead of "a short demo".
+//  - no ROI or case-value promises: ROI language lowered cold-e-mail success by 15% (Gong Labs, 132,552 e-mails,
+//    https://www.gong.io/blog/avoid-this-tempting-cold-email-mistake-at-all-costs); also our honesty rule.
+//  - price framing only with sources: studios that serve law firms publish from $2,000 to $20,000 (Framework Media,
+//    https://www.frameworkmedia.com/forensic-animation), basic from $3,500-$5,000 (https://austinvisuals.com/accident-reconstruction-3d-animation-pricing-what-you-need-to-know/),
+//    from $3,500 for 60 s (https://gisteo.com/blogs/animation/legal-animation/), $5,500+ and 3-6 weeks
+//    (https://verdictvideos.com/services/trial-graphics-animation/). v2 may say "studio animations usually start in the
+//    thousands and take weeks" and nothing more, and always that ours is an illustration, not a reconstruction.
+//  - risk reversal that exists on the site: a first order can get a still from the firm's own crash within 24 hours
+//    before paying (crashexplainer.com order form).
+//  - shorter: 45-75 words (hard line 80), subject 2-4 words under 40 characters (best subjects are 1-3 words, Lavender
+//    data via https://www.linkedin.com/posts/williamallred_heres-a-cold-email-data-point-that-drives-activity-7139967345166290944-f3Tw),
+//    a greeting with the name a person would use (`shortFirmName`: "Hi Doan team", not "Hi The Doan Law Firm team").
+//  - never "admissible" or "court-ready" (an illustration is not evidence we can promise), nothing about their
+//    clients or a specific accident (must never read like chasing their cases).
+// Volume check: the median cold sender gets 0.74% replies (Smartlead State of Cold Email 2026, same page), so 20 mails
+// without a reply is normal; the A/B needs 20+ sent per side and 2+ replies on the winner (CRASH_STUDY) before a lesson.
 // Honesty stays as before: illustrative, not an expert reconstruction; only facts the studio really offers; the opt-out,
 // the postal address and the ad notice are added by finishEmail. Pure: no database, no model.
 
 export const FIRST_MAX_WORDS = 90;      // the prompt asks 50-80; 90 is the hard line for auto-approval
 export const SUBJECT_MAX = 50;
 export const FOLLOW_UP_BUSINESS_DAYS = 4;
+export const V2_MAX_WORDS = 80;         // v2 asks 45-75
+export const V2_SUBJECT_MAX = 40;
+
+// ------------------------------------------------------------------ the A/B of the first e-mail (21 Dec)
+export type DraftVariant = "v1" | "v2";
+export const DRAFT_VARIANTS: DraftVariant[] = ["v1", "v2"];
+/** Stable per lead (FNV-1a of its id): the same lead always gets the same version; about half get each. */
+export function draftVariant(leadId: string): DraftVariant {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < leadId.length; i++) { h ^= leadId.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0) % 2 ? "v2" : "v1";
+}
+
+/** The firm's name as a person would say it in a greeting ("Hi Doan team"); never empty. */
+export function shortFirmName(name: string): string {
+  const full = name.trim().replace(/\s+/g, " ");
+  const n = full
+    .replace(/\s+[-–—|]\s+.*$/, "")
+    .replace(/,?\s+attorneys? at law\b.*$/i, "")
+    .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|pllc|llp|llc|l\.?l\.?p\.?|ltd\.?|inc\.?|esq\.?)\s*$/i, "")
+    .replace(/^the\s+/i, "")
+    .replace(/^law offices? of\s+/i, "")
+    .replace(/\s+law (firm|group|office|offices)$/i, "")
+    .replace(/[,\s]+$/, "")
+    .trim();
+  return n.length >= 2 && !/^(law|firm|group|offices?|attorneys?|lawyers?|\s)+$/i.test(n) ? n : full;
+}
+
+const DEMO_FOR: [string, RegExp][] = [["truck", /lane-change/i], ["rideshare", /rear-end/i], ["motorcycle", /left-turn/i], ["car", /left-turn/i], ["bicycle", /left-turn/i], ["pedestrian", /stop sign|left-turn/i]];
+const plainDemo = (t: string) => t.replace(/^demo\s*\d+\s*[·:\-]\s*/i, "").replace(/\s*\(.*\)\s*$/, "").trim().replace(/^./, (c) => c.toLowerCase());
+/** The demo closest to the firm's crash type, as a plain lower-case title; null without demos. */
+export function demoFor(focus: string | null | undefined, demos: { title: string }[]): string | null {
+  if (!demos.length) return null;
+  const re = DEMO_FOR.find(([f]) => f === focus)?.[1] ?? /left-turn/i;
+  return plainDemo((demos.find((d) => re.test(d.title)) ?? demos[0]).title);
+}
 
 export type Focus = "truck" | "motorcycle" | "rideshare" | "pedestrian" | "bicycle" | "car";
 const FOCUS: [Focus, RegExp, string][] = [
@@ -48,12 +111,14 @@ export const focusPhrase = (f: string | null | undefined) => FOCUS.find(([k]) =>
 export const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 /** The facts the model may use to make the first e-mail about this firm (never its website: no link to it). */
-export function draftPrompt(lead: { firmName: string; city: string | null; state: string | null; country: string; focus?: string | null; website?: string }, countryName: string): string {
+export function draftPrompt(lead: { firmName: string; city: string | null; state: string | null; country: string; focus?: string | null; website?: string }, countryName: string, variant: DraftVariant = "v1", demo: string | null = null): string {
   const place = [lead.city, lead.state].filter(Boolean).join(", ");
   return [
     `Firm: ${lead.firmName}`,
+    ...(variant === "v2" ? [`Greet them as: Hi ${shortFirmName(lead.firmName)} team,`] : []),
     `Where: ${place ? `${place}, ` : ""}${countryName}`,
     `What its own website says it handles: ${lead.focus ? focusPhrase(lead.focus) : "personal-injury / accident cases (no specific crash type found)"}`,
+    ...(variant === "v2" && demo ? [`Demo to offer: ${demo}`] : []),
     `Write the e-mail${lead.country === "US" ? "" : " (British spelling; speeds in the units used there)"}.`,
   ].join("\n");
 }
@@ -61,14 +126,19 @@ export function draftPrompt(lead: { firmName: string; city: string | null; state
 const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|law|legal|io|co)\b/i;
 
 /** What is off in a first e-mail's shape (before the footer). Empty = it may be approved by itself. */
-export function draftStyleIssues(e: { subject: string; body: string }): string[] {
+export function draftStyleIssues(e: { subject: string; body: string }, variant: DraftVariant = "v1"): string[] {
   const out: string[] = [];
   const body = e.body.trim();
-  if (wordCount(body) > FIRST_MAX_WORDS) out.push(`longer than ${FIRST_MAX_WORDS} words`);
+  const maxWords = variant === "v2" ? V2_MAX_WORDS : FIRST_MAX_WORDS;
+  const subjectMax = variant === "v2" ? V2_SUBJECT_MAX : SUBJECT_MAX;
+  if (wordCount(body) > maxWords) out.push(`longer than ${maxWords} words`);
   if (LINK.test(body)) out.push("has a link (none in the first e-mail)");
   const last = body.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
   if ((body.match(/\?/g)?.length ?? 0) !== 1 || !last.endsWith("?")) out.push("must end with exactly one question");
-  if (e.subject.trim().length > SUBJECT_MAX || e.subject.trim().length < 3) out.push(`subject over ${SUBJECT_MAX} characters`);
+  if (e.subject.trim().length > subjectMax || e.subject.trim().length < 3) out.push(`subject over ${subjectMax} characters`);
+  // 21 Dec: an illustration is never promised as evidence a court will take
+  if (/\b(admissible|court[- ]ready|court[- ]approved)\b/i.test(body)) out.push("claims court use (admissible, court-ready)");
+  if (variant === "v2" && !/illustrat/i.test(body)) out.push("does not say it is an illustration");
   return out;
 }
 

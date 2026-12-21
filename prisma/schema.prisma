@@ -774,6 +774,8 @@ model CrashEmail {
   /// 17 Dec: "first" or "followup" (one polite follow-up after 4 business days, threaded under the first e-mail).
   kind       String    @default("first")
   followsId  String?
+  /// 21 Dec: which version of the first e-mail ("v1" | "v2", A/B in lib/crashMail.ts); null before the A/B and on follow-ups.
+  variant    String?
 
   @@index([status, createdAt])
   @@index([kind, status])
