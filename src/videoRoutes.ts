@@ -114,7 +114,7 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
     }
   });
 
-  // YouTube statistics per channel and per video (6 Dec): fetched every 6 hours; "refresh" fetches them now.
+  // YouTube statistics per channel and per video (6 Dec): fetched every hour since 21 Dec; "refresh" fetches them now.
   app.get("/api/youtube/stats", requireAdmin, async (_req, res) => {
     res.json({ ...((await getSetting<object>(STATS_KEY)) ?? { at: null, channels: [] }), social: (await getSetting(SOCIAL_KEY)) ?? { at: null, pages: [] } });
   });

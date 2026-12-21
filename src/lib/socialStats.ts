@@ -1,14 +1,15 @@
 // Instagram and Facebook numbers for the dashboard (Jarne, 6 Dec), next to YouTube's: every business with its own Page.
-// Every 6 hours, read-only. Growth per day and week from one snapshot a day, as for YouTube.
+// Every 2 hours, read-only. Growth per day and week from timed snapshots, as for YouTube.
 import { getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { metaConnectionFor, pageNameFor, type MetaConnection } from "../integrations/meta.js";
 import { clipsInstagram } from "../integrations/instagramClips.js";
 import { facebookStats, instagramStats, type SocialAccount } from "../integrations/metaStats.js";
-import { growth, remember, type History } from "./youtubeStats.js";
+import { gainOver, remember, rememberSnapshot, type History, type Snapshot } from "./youtubeStats.js";
 
 export const SOCIAL_KEY = "social.stats";
 const HISTORY = "social.stats.history";
+const SNAPS = "social.stats.snapshots";
 const BUSINESSES = ["routify", "etsy-pod", "clipping"];
 const CLIPS = "clipping";
 
@@ -18,6 +19,12 @@ const real: SocialDeps = { instagram: (c) => instagramStats(c), facebook: (c) =>
 export async function socialStatsTask(_p: Record<string, unknown>, { log, taskId }: TaskContext, deps: SocialDeps = real, now = new Date()) {
   const today = now.toISOString().slice(0, 10);
   let history = (await getSetting<History>(HISTORY)) ?? {};
+  // 21 Dec: growth against the timed snapshot of exactly 24 h / 7 days ago, and a post from inside the window counts
+  // all its views (lib/youtubeStats.ts gainOver), as for YouTube.
+  const snaps = (await getSetting<Snapshot[]>(SNAPS)) ?? [];
+  const daily = history;
+  const at = now.toISOString();
+  const seen: Record<string, number> = {};
   const pages = [];
   for (const business of BUSINESSES) {
     const c = await metaConnectionFor(business);
@@ -32,9 +39,10 @@ export async function socialStatsTask(_p: Record<string, unknown>, { log, taskId
       try {
         const a = await deps[kind](conn);
         const counts = Object.fromEntries(a.posts.map((p) => [p.id, p.views ?? p.reach ?? 0]));
-        const g = growth(history, today, counts);
+        Object.assign(seen, counts);
         history = remember(history, today, counts);
-        return { ...a, posts: a.posts.map((p) => ({ ...p, day: g[p.id].day, week: g[p.id].week })) };
+        const gain = (p: { id: string; at?: string | null }, hours: number) => gainOver({ snaps, daily, at, hours, id: p.id, views: counts[p.id], publishedAt: p.at });
+        return { ...a, posts: a.posts.map((p) => ({ ...p, day: gain(p, 24), week: gain(p, 24 * 7) })) };
       } catch (err) {
         return { error: (err as Error).message, followers: null, posts: [], insights: false };
       }
@@ -47,6 +55,7 @@ export async function socialStatsTask(_p: Record<string, unknown>, { log, taskId
     });
   }
   await setSetting(HISTORY, history);
+  await setSetting(SNAPS, rememberSnapshot(snaps, at, seen));
   await setSetting(SOCIAL_KEY, { at: now.toISOString(), pages });
   await log.info(`Instagram- en Facebook-cijfers bijgewerkt: ${pages.map((p) => p.page).join(", ") || "geen pagina gekoppeld"}`, undefined, taskId);
   return { pages: pages.length };

@@ -220,7 +220,7 @@ export const NODES: BrainNode[] = [
     label: "RoamGem",
     explain: {
       what: "Je roadtrip-app (voorheen RoadGem): routes per dag, gems onderweg, slaapplekken, Plus-abonnement en affiliate-links.",
-      how: ["De RoamGem-agent leest elke ochtend om 08:10 de cijfers van de app: nieuwe gebruikers, trips, Plus-leden en affiliate-kliks.", "Die cijfers staan in de ochtendbriefing en bij Bedrijven → RoamGem."],
+      how: ["De RoamGem-agent leest elk uur (om :10) de cijfers van de app: nieuwe gebruikers, trips, Plus-leden en affiliate-kliks.", "Die cijfers staan in de ochtendbriefing en bij Bedrijven → RoamGem."],
       where: "Bedrijven → RoamGem.",
     },
   },

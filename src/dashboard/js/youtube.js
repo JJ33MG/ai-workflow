@@ -1,6 +1,8 @@
 // Statistics per video (Jarne, 6 Dec): YouTube, Instagram and Facebook. Per linked channel its subscribers and totals, and per video its views, likes and
-// comments, with the views gained in the last day and week. Read-only; the Brain fetches them every 6 hours.
-import { ago, api, empty, fill, h, kpi, table, toast } from "./core.js";
+// comments, with the views gained in the last 24 hours and 7 days (21 Dec: measured against the snapshot of exactly then;
+// a video published inside the window counts all its views). Read-only; YouTube every hour, Instagram/Facebook every 2.
+import { api, empty, fill, h, kpi, table, toast } from "./core.js";
+import { updatedAt } from "./freshness.js";
 
 const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", clipping: "Clipping (clipzss)", whatif: "What If" };
 const PRIVACY = { public: "Openbaar", private: "Privé", unlisted: "Niet vermeld" };
@@ -105,8 +107,9 @@ function pagePanel(p) {
 function draw() {
   const head = h("div", { class: "panel" },
     h("p", { class: "flush" },
-      data?.at ? `Bijgewerkt ${ago(data.at)}. ` : "Nog geen cijfers opgehaald. ",
-      "De groei per dag en week verschijnt zodra er een meting van een dag (en een week) eerder is."),
+      `YouTube ${updatedAt(data?.at, new Date(), 90).text} (elk uur)`,
+      data?.social?.pages?.length ? ` · Instagram en Facebook ${updatedAt(data.social.at, new Date(), 150).text} (om de 2 uur)` : "",
+      ". \"24 u\" en \"7 dagen\" zijn de weergaven erbij sinds precies 24 uur en 7 dagen geleden; een video die nieuwer is telt al zijn weergaven."),
     h("div", { class: "vid-actions" },
       ...Object.entries(SORTS).map(([k, label]) => h("button", { class: `btn btn-sm ${k === sort ? "btn-primary" : ""}`, onclick: () => { sort = k; draw(); } }, label)),
       h("button", { class: "btn btn-sm", onclick: (e) => refresh(e.currentTarget) }, "↻ Nu ophalen")));

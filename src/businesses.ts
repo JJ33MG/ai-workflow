@@ -247,7 +247,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     links: [{ label: "Kanaal @TheSticksuk", url: "https://www.youtube.com/@TheSticksuk" }],
     channels: ["YouTube Shorts", "TikTok", "Instagram Reels"],
     targetCents: [0, 0],
-    plan: "Live sinds 1 dec (aflevering 1 staat online). Seizoen 1: 12 afleveringen (seriebijbel in docs/the-sticks). 5 Shorts per week; om de 2 weken een langere aflevering voor kijkuren. Gratis stemmen, geen muziek. Elke video eerst naar Jarne; posten pas na zijn akkoord.",
+    plan: "21 dec: elke dag één Short om 18:45 (Praag), gecontroleerd door de tweede agent en dan vanzelf geplaatst (autonomie, 12 dec); seriebijbel in docs/the-sticks. Beslismoment 17 feb 2027 (Jarne, 17 dec): stoppen alleen als het kanaal dan nog zwak is. Hoeveel er online kwam en hoeveel weergaven staat hierboven uit de echte cijfers.",
   },
   {
     id: "black-box-files",
@@ -259,7 +259,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     links: [{ label: "Gimli Glider (lange video)", url: "https://www.youtube.com/watch?v=pnbnZywpe-I" }],
     channels: ["YouTube (lange video's)", "YouTube Shorts"],
     targetCents: [0, 0],
-    plan: "Live sinds 1 dec. 13 afleveringen klaar (9 dec: British Airways 2276), elk een lange video met thumbnail, ondertitels en hoofdstukken plus een Short. Sinds 8 dec (Jarne): 1 aflevering en 1 Short per dag, kwaliteit boven aantal (volgende: Air France 66, JAL 516, Air Canada 759, Qantas 1, Emirates 521). Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden; gratis verteller-stem. Online pas na Jarnes Approve. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
+    plan: "21 dec (Jarne): geen nieuwe voorraad meer maken; eerst alle afleveringen die klaar staan uploaden, oudste eerst, de lange video vóór zijn Shorts (de wachtrij staat op Video's). Elke video gaat na de controle van de tweede agent vanzelf online (autonomie, 12 dec). Feiten alleen uit officiële rapporten; getekende kaarten en schema's, geen nep-beelden. Beslismoment 17 feb 2027. Inkomsten uit advertenties zodra het kanaal in het YouTube Partner Program zit.",
   },
   {
     id: "whatif",
@@ -267,9 +267,10 @@ export const BUSINESSES: BusinessDefinition[] = [
     kind: "YouTube-kanaal",
     description: "Gezichtsloos YouTube-kanaal met 'What if…'-video's: één vraag, echt uitgerekend (natuurkunde, aarde, ruimte), als simulatie in een eigen stijl. Show-format, werkt in elke taal.",
     phase: 4,
-    channels: ["YouTube (What If, nog aan te maken)"],
+    links: [{ label: "Kanaal What If", url: "https://www.youtube.com/channel/UCXzgf3aW18FJpQ-9ZVr-m3w" }],
+    channels: ["YouTube Shorts", "YouTube (lange compilatie per week, sinds 21 dec)"],
     targetCents: [0, 5000],
-    plan: "3 Shorts klaar (gooien, vallen, de maan steeds dichterbij); wachten op het kanaal en Jarnes Approve. Vanaf 8 dec (Jarne: 'een account openen voor what ifs'): 1 Short per dag, elke berekening nagerekend en met de aannames in beeld; eerst naar Jarne op Telegram, online pas na zijn Approve. Na 4 weken kijken naar views en kijkduur.",
+    plan: "Het sterkste kanaal (sinds 18-19 dec rond 1.000 weergaven per Short). 21 dec (Jarne): 3 Shorts per dag, elke berekening nagerekend en met de aannames en bronnen; elke Short eindigt met een abonneer-zin; elke week één lange 16:9-compilatie van die week (hoofdstukken, thumbnail, bronnen) voor kijkuren. Na de controle van de tweede agent vanzelf online (autonomie, 12 dec).",
   },
   {
     id: "clipping",
@@ -279,7 +280,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     phase: 4,
     channels: ["YouTube Shorts (clipzss)", "Instagram Reels (clipssz83, sinds 9 dec)"],
     targetCents: [0, 5000],
-    plan: "Elke nacht 5 YouTube-clips (privé geüpload) en 3 Instagram-clips (wachten op de server), elke clip een ander moment met eigen tekst, binnen de regels van de campagne. Jarne publiceert en dient in op Clips indienen (binnen 30 minuten). Campagnes (9 dec): Trollheim, Marvel MCOC, The Sandbox, CORE Gaming (x2), Ohnepixel x Caedrel (Twitch-streams). Aparte accounts, nooit RoamGem of de YouTube-kanalen.",
+    plan: "21 dec: elke nacht YouTube-clips (privé geüpload) en Instagram-reels, elke clip een ander moment met eigen tekst, binnen de regels van de campagne; welke campagnes nu lopen staat op Clips indienen. Jarne zet een YouTube-clip openbaar en dient hem in binnen 30 minuten; de reels gaan na de controle vanzelf online om 12:50, 17:50 en 20:50 (Praag). Aparte accounts, nooit RoamGem of de YouTube-kanalen.",
   },
   {
     // Jarne, 9 Dec: browser games built with Claude, published on CrazyGames (ad revenue share after Full Launch).
@@ -291,7 +292,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     links: [{ label: "Gravity Toss (speelbaar)", url: "https://claude.ai/artifact/GhhcDK9DyQf7U4QiPwZ6wW" }],
     channels: ["CrazyGames (Basic Launch, dan Full Launch)", "Later eventueel Poki"],
     targetCents: [0, 5000],
-    plan: "9 dec: Gravity Toss ingediend (Game ID 206745, wacht op review). Basic Launch = 7 tot 21 dagen bij een klein publiek zonder inkomsten; goede cijfers geven Full Launch en een deel van de advertentie-inkomsten. Daarna om de week één goed spel, gekozen op de cijfers van het vorige.",
+    plan: "Welk spel ingediend, afgewezen of klaar is, staat hierboven uit games.json. Basic Launch = 7 tot 21 dagen bij een klein publiek zonder inkomsten; goede cijfers geven Full Launch en een deel van de advertentie-inkomsten. Daarna één goed spel tegelijk, gekozen op de cijfers van het vorige.",
   },
   {
     // Jarne, 15 Dec (pitch "Datawinkel voor AI-bouwers"): "begin met de datawinkel … dat ik geen koper zelf moet benaderen".
@@ -313,10 +314,10 @@ export const BUSINESSES: BusinessDefinition[] = [
     kind: "B2B-dienst (animaties)",
     description: "Illustratieve 2D/3D-animaties van verkeersongevallen voor Engelstalige letselschadekantoren (VS eerst): $390 per video, binnen 72 uur, altijd gelabeld \"Illustrative animation\" en alleen gebouwd uit de feiten van het kantoor.",
     phase: 4,
-    channels: ["crashexplainer.com", "Koude e-mail VS, VK, Ierland, Canada volgens de landentabel (opwarmen vanaf 16 dec, 10 per dag)"],
+    channels: ["crashexplainer.com", "Koude e-mail VS, VK, Ierland, Canada volgens de landentabel (sinds 21 dec weer aan: 20 per dag per mailbox, naar 50 in 14 dagen)"],
     targetCents: [0, 180_000],
     liveSince: "2026-12-15",
-    plan: "Fase 1: 2 demo's, aanbodpagina met bestelformulier, leads uit openbare bronnen (alleen info@/intake@), eerste 10 conceptmails ter controle bij Jarne. Daarna (Jarne, 15 dec): 3 mailboxen op 2 aparte domeinen, 3-4 weken opwarmen van 10 naar 150 mails per dag (max. 50 per mailbox), alleen landen die de landentabel toelaat, automatische pauze bij bounces of klachten; antwoorden eerst door Jarne gelezen, later door een AI-stap met zijn akkoord.",
+    plan: "21 dec (Jarne): versturen weer aan na de pauze (de cijfers beginnen opnieuw op 21 dec). Elk adres eerst gecontroleerd (adres op de eigen site van het kantoor, MX, geen gebouncet domein) en elke conceptmail gelezen voor hij vertrekt; eerste mail v2 voor letselschadeadvocaten in A/B tegen v1. 20 mails per dag per mailbox, naar 50 in 14 dagen; automatische pauze bij 3% harde bounces per mailbox of 5% samen. Stripe-betalingen staan bovenaan Jarnes to-do.",
     links: [{ label: "Aanbodpagina", url: "https://crashexplainer.com" }],
     site: { kind: "website", url: "https://crashexplainer.com", moneyPaths: ["#order"] },
     // The 30-day deletion of case files is a promise to the firms: it keeps running if the business is stopped or parked.
@@ -332,7 +333,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     targetCents: [0, 0],
     launching: "soft launch half december, harde lancering eind januari of februari",
     site: { kind: "website", url: "https://roamgem.com", moneyPaths: ["/plan", "/pricing"] },
-    plan: "Soft launch half december met testers, harde lancering eind januari of februari; de stappen staan op de RoamGem-pagina. De RoamGem-agent volgt elke ochtend gebruikers, trips, Plus, kliks en de gem-bibliotheek.",
+    plan: "Soft launch half december met testers, harde lancering eind januari of februari; de stappen (en Jarnes 5 stappen van deze week, 21 dec) staan op de RoamGem-pagina. De RoamGem-agent haalt elk uur gebruikers, trips, Plus, kliks en de gem-bibliotheek op; elke dag 2 Shorts van 30-38 s op YouTube (beslismoment 17 feb 2027).",
   },
 ];
 

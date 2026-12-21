@@ -45,3 +45,68 @@ export function trafficToAsk(vids: { id: string; views: number }[], cache: Traff
     .slice(0, max)
     .map((v) => v.id);
 }
+
+// ---------- Growth from timed snapshots (Jarne, 21 Dec: "the last-7-days views are wrong") ----------
+// The daily snapshots above only say "the last value of that UTC day", so "24 u" compared now with yesterday's last run
+// (6 to 30 hours ago) and a video published within the week had no old value at all and added 0 to "7 dagen" (What If
+// showed +243 while its new Shorts had ~10,000 views). Now every run keeps a timed snapshot (hourly for a day, one per
+// 3 hours for 8 days), the gain is measured against the snapshot closest to exactly 24 hours / 7 days ago, and a video
+// published inside the window counts all its views (it had none before).
+export const SNAPS_KEY = "youtube.stats.snapshots";
+export interface Snapshot { at: string; views: Record<string, number> }
+const HOUR = 3600_000;
+const KEEP_ALL_MS = 26 * HOUR;
+const KEEP_MS = 8 * 24 * HOUR + 12 * HOUR;
+const THIN_MS = 3 * HOUR;
+/** The time a daily snapshot stands for: the day's last scheduled run (00:41 Prague = 23:41 UTC). */
+const dailyTime = (date: string) => Date.parse(`${date}T23:41:00Z`);
+
+/** Adds the snapshot of `at` (a later one of the same minute replaces it) and thins the old ones. */
+export function rememberSnapshot(snaps: Snapshot[], at: string, views: Record<string, number>): Snapshot[] {
+  const now = Date.parse(at);
+  const all = [...snaps.filter((s) => s.at !== at && Date.parse(s.at) < now), { at, views }].sort((a, b) => a.at.localeCompare(b.at));
+  const out: Snapshot[] = [];
+  let lastBucket = -1;
+  for (const s of all) {
+    const age = now - Date.parse(s.at);
+    if (age > KEEP_MS) continue;
+    if (age <= KEEP_ALL_MS) { out.push(s); continue; }
+    const bucket = Math.floor(Date.parse(s.at) / THIN_MS);
+    if (bucket !== lastBucket) { out.push(s); lastBucket = bucket; }
+  }
+  return out;
+}
+
+/** How far a base snapshot may lie from exactly `hours` ago (the daily ones are only roughly timed). */
+const toleranceMs = (hours: number) => (hours <= 24 ? 12 * HOUR : 24 * HOUR);
+
+/**
+ * Views a video gained in the `hours` before `at`: against the snapshot (timed, else daily) closest to `at - hours`;
+ * a video published after that moment gained all its views. Null when nothing close enough is known.
+ */
+export function gainOver(input: { snaps: Snapshot[]; daily: History; at: string; hours: number; id: string; views: number; publishedAt?: string | null }): number | null {
+  const at = Date.parse(input.at);
+  const target = at - input.hours * HOUR;
+  if (input.publishedAt && Date.parse(input.publishedAt) >= target) return input.views;
+  const today = input.at.slice(0, 10);
+  const candidates: { t: number; v: number }[] = [];
+  for (const s of input.snaps) { const t = Date.parse(s.at); const v = s.views[input.id]; if (v != null && t < at) candidates.push({ t, v }); }
+  for (const [d, m] of Object.entries(input.daily)) { const v = m[input.id]; if (v != null && d < today) candidates.push({ t: Math.min(dailyTime(d), at - 1), v }); }
+  let best: { t: number; v: number } | null = null;
+  for (const c of candidates) if (Math.abs(c.t - target) <= toleranceMs(input.hours) && (!best || Math.abs(c.t - target) < Math.abs(best.t - target) || (Math.abs(c.t - target) === Math.abs(best.t - target) && c.t > best.t))) best = c;
+  return best ? Math.max(0, input.views - best.v) : null;
+}
+
+type StatVideo = { id: string; views: number; publishedAt?: string | null; day?: number | null; week?: number | null };
+type StatChannel = { list?: StatVideo[] };
+/** The stats with every video's "24 u" and "7 dagen" measured again from the snapshots, as of the stats' own time. */
+export function withGrowth<T extends { at?: string | null; channels?: StatChannel[] }>(stats: T, snaps: Snapshot[], daily: History): T {
+  if (!stats.at) return stats;
+  const at = stats.at;
+  const one = (v: StatVideo, hours: number) => gainOver({ snaps, daily, at, hours, id: v.id, views: v.views, publishedAt: v.publishedAt });
+  return { ...stats, channels: (stats.channels ?? []).map((c) => (c.list ? { ...c, list: c.list.map((v) => ({ ...v, day: one(v, 24), week: one(v, 24 * 7) })) } : c)) };
+}
+
+/** Every video's views in one map, for a snapshot. */
+export const viewsOf = (stats: { channels?: StatChannel[] }): Record<string, number> =>
+  Object.fromEntries((stats.channels ?? []).flatMap((c) => (c.list ?? []).map((v) => [v.id, v.views])));

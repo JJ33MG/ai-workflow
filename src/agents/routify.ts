@@ -1,4 +1,4 @@
-// RoamGem reports in: once a day the Brain reads the app's numbers so the dashboard and the
+// RoamGem reports in: every hour (21 Dec; once a day before) the Brain reads the app's numbers so the dashboard and the
 // morning briefing show users, trips, Plus members and affiliate clicks next to the shops.
 import { z } from "zod";
 import { config } from "../config.js";
@@ -9,7 +9,7 @@ import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { toDigest } from "../lib/notify.js";
 import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchPhase, type Playbook } from "../lib/routifyVideos.js";
-import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig } from "../integrations/routify.js";
+import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig, type RoutifyStats } from "../integrations/routify.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const ROUTIFY_STATS_KEY = "routify.stats";
@@ -18,8 +18,10 @@ export async function syncRoutifyStats({ log }: Pick<TaskContext, "log">, c: Rou
   // Not set up yet: nothing to read, and not a failure for the Debug Agent to chase.
   if (!isRoutifyConfigured(c)) return { skipped: "RoamGem is niet ingesteld" };
   const stats = await fetchRoutifyStats(c, fetchImpl);
+  const before = await getSetting<RoutifyStats>(ROUTIFY_STATS_KEY);
   await setSetting(ROUTIFY_STATS_KEY, stats);
-  await log.info(routifyLine(stats));
+  // hourly since 21 Dec: log only when the line changed (the briefing reads the log)
+  if (!before || routifyLine(before) !== routifyLine(stats)) await log.info(routifyLine(stats));
   return stats;
 }
 

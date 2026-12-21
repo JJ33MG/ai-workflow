@@ -56,7 +56,7 @@ export function moneySignals(d, figures) {
   for (const c of figures?.youtube?.channels ?? []) {
     const b = businessOfChannel(d, c.business);
     if (!b || off.has(b.id)) continue;
-    out.push({ key: `yt:${c.business}`, label: c.title, section: "youtube", line: c.error ? `Cijfers niet opgehaald: ${c.error}` : `${c.week > 0 ? "+" : ""}${nl(c.week)} weergaven in 7 dagen` });
+    out.push({ key: `yt:${c.business}`, label: shortName(b.name), section: "youtube", line: c.error ? `Cijfers niet opgehaald: ${c.error}` : `${c.week > 0 ? "+" : ""}${nl(c.week)} weergaven in 7 dagen` });
   }
   return out;
 }

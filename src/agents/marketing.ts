@@ -29,6 +29,7 @@ import { enqueue } from "../lib/tasks.js";
 import { captionsTask, linkShortsTask, statsTask, syncPostedTask, uploadTask } from "./youtubeUpload.js";
 import { publishVideoTask } from "../lib/socialVideo.js";
 import { socialStatsTask } from "../lib/socialStats.js";
+import { refreshYoutubeGrowth } from "../lib/youtubeGrowth.js";
 import { autopostTask, dailyOverviewTask } from "../lib/autopost.js";
 import { checkVideo, type Target } from "../lib/videoCheck.js";
 import { runCheck } from "./aiVisibility.js";
@@ -272,17 +273,17 @@ export const marketingAgent: AgentDefinition = {
     ai_visibility: "Elke maandag: aan ChatGPT, Perplexity en Claude de vragen stellen die mensen stellen, en kijken of RoamGem, de YouTube-kanalen en de Etsy-winkel genoemd worden (hoogstens €3 per maand)",
     youtube_captions: "Ondertitels (uit het script) zetten bij een video die al op YouTube staat (Jarne klikt in Video's)",
     youtube_sync: "Om de 6 uur: op de gekoppelde YouTube-kanalen kijken welke video's uit de bibliotheek al online staan, ze als geplaatst markeren en hun ondertitels erbij zetten",
-    social_stats: "Om de 6 uur: volgers en per post de likes, reacties en weergaven op Instagram en Facebook ophalen voor het dashboard (alleen lezen)",
+    social_stats: "Om de 2 uur: volgers en per post de likes, reacties en weergaven op Instagram en Facebook ophalen voor het dashboard (alleen lezen)",
     youtube_link_shorts: "Na elke sync: elke Black Box-Short die online staat, krijgt de link van zijn lange video in de beschrijving (één keer per Short)",
     youtube_outliers: "Elke nacht om 03:33: de referentiekanalen per niche lezen (officiële YouTube-API, alleen lezen), per video views ÷ kanaalmediaan, de top-uitschieters per niche bewaren en de bewezen aan de YouTube-coaches geven",
-    youtube_stats: "Om de 6 uur: de cijfers van de gekoppelde YouTube-kanalen en elke video ophalen voor het dashboard (alleen lezen)",
+    youtube_stats: "Elk uur: de cijfers van de gekoppelde YouTube-kanalen en elke video ophalen voor het dashboard (alleen lezen); groei per 24 u en 7 dagen gemeten tegen de meting van precies toen",
     video_publish: "Een goedgekeurde video online zetten: Instagram Reel en Facebook Reel op de eigen pagina van het bedrijf, YouTube Short op het eigen kanaal (alleen na Jarnes Approve, op het ingeplande uur)",
     youtube_upload: "Een video uit de bibliotheek op YouTube zetten met titel, beschrijving, tags en thumbnail (alleen na Jarnes Approve op Telegram)",
     video_check: "Eén video uit de bibliotheek controleren (tweede agent): geluid, loudness, geen piep, formaat, lengte, en of titel, beschrijving en hashtags kloppen met de notitie (een fractie van een cent)",
     video_autopost: "Elk uur om :50 (niet 01:00-06:30): video's van kanalen die zelf mogen plaatsen controleren; goed = ingepland zoals na Jarnes Approve, niet goed = naar Jarne met de redenen",
     video_overview: "Elke dag om 20:55: wat vandaag zelf online ging en wat de controle naar Jarne terugstuurde, als regels in het avondoverzicht (21:05)",
   },
-  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: (p, ctx) => statsTask(p, ctx), youtube_outliers: (p, ctx) => outlierScanTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
+  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: async (p, ctx) => { const r = await statsTask(p, ctx); return { ...r, growth: await refreshYoutubeGrowth() }; }, youtube_outliers: (p, ctx) => outlierScanTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
     video_autopost: (p, ctx) => autopostTask(p, ctx), video_overview: (p, ctx) => dailyOverviewTask(p, ctx),
     video_check: async (p, { log, taskId }) => {
       const r = await checkVideo(String(p.videoUrl ?? ""), { target: (p.target as Target) ?? "youtube", caption: typeof p.caption === "string" ? p.caption : undefined, force: p.force === true });

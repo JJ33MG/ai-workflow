@@ -75,7 +75,7 @@ describe("the stats task", () => {
     settings.set("meta.connection", { ...conn, pageId: "SHOP", pageName: "All You Can Wish", instagramId: null, instagramUsername: null });
     settings.set("meta.connection.routify", conn);
     const deps = {
-      instagram: async () => ({ followers: 120, posts: [{ id: "m1", title: "t", kind: "Reel", url: "u", at: "2026-12-06T11:15:00Z", thumb: "", likes: 1, comments: 0, views: 900, reach: 600 }], insights: true }),
+      instagram: async () => ({ followers: 120, posts: [{ id: "m1", title: "t", kind: "Reel", url: "u", at: "2026-12-01T11:15:00Z", thumb: "", likes: 1, comments: 0, views: 900, reach: 600 }], insights: true }),
       facebook: async (c: { pageId: string }) => { if (c.pageId === "SHOP") throw new Error("token expired"); return { followers: 40, posts: [], insights: false }; },
     };
     settings.set("social.stats.history", { "2026-12-05": { m1: 500 } });
@@ -85,10 +85,14 @@ describe("the stats task", () => {
     expect(roam.page).toBe("RoamGem");
     expect(roam.instagram?.username).toBe("roam_gem");
     expect(roam.instagram?.posts[0].day).toBe(400);
+    // 21 Dec: a post from inside the window counts all its views (it had none before)
+    await socialStatsTask({}, { log }, { ...deps, instagram: async () => ({ followers: 120, posts: [{ id: "m2", title: "t", kind: "Reel", url: "u", at: "2026-12-06T21:00:00Z", thumb: "", likes: 1, comments: 0, views: 300, reach: 200 }], insights: true }) }, new Date("2026-12-06T22:00:00Z"));
+    const s2 = settings.get("social.stats") as typeof s;
+    expect(s2.pages.find((p) => p.business === "routify")!.instagram?.posts[0]).toMatchObject({ day: 300, week: 300 });
     const shop = s.pages.find((p) => p.business === "etsy-pod")!;
     expect(shop.facebook?.error).toMatch(/token expired/);
     expect(shop.instagram).toBeNull();  // no Instagram on the shop's Page
-    expect((settings.get("social.stats.history") as Record<string, Record<string, number>>)["2026-12-06"]).toEqual({ m1: 900 });
+    expect((settings.get("social.stats.history") as Record<string, Record<string, number>>)["2026-12-06"]).toMatchObject({ m1: 900 });
   });
   // Jarne, 14 Dec: clipzss (business clipping) too. Its Instagram (clipssz83) has its own login (instagram.clips, 9 Dec);
   // its Facebook Page only when one is linked through the normal Page connect. Never a borrowed or invented Page.

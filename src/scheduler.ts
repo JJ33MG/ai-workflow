@@ -93,7 +93,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   // the evening digest (its line goes into the 21:05 overview). Fixes what it can start itself; asks Jarne only what is his.
   { cron: "43 5 * * *", agentId: "self-improve", type: "improve_scan", label: "Elke dag om 05:43: Verbeterlijst bijwerken (bevindingen, vanzelf opgelost, vanzelf gestart)", staleAfterMin: 26 * 60 },
   { cron: "43 20 * * *", agentId: "self-improve", type: "improve_evening", label: "Elke dag om 20:43: Verbeterlijst opnieuw, één regel in het avondoverzicht", staleAfterMin: 26 * 60 },
-  { cron: "10 8 * * *", agentId: "routify", type: "sync_stats", label: "Dagelijks om 08:10", staleAfterMin: 26 * 60 },
+  { cron: "10 * * * *", agentId: "routify", type: "sync_stats", label: "Elk uur om :10", staleAfterMin: 150 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
   { cron: "20 9 * * 1,3,5", agentId: "routify", type: "video_plans", label: "Ma, wo, vr om 09:20", staleAfterMin: 3 * 24 * 60 },
   { cron: "5 9 1 * *", agentId: "routify", type: "community_prize", label: "De 1e van de maand om 09:05", staleAfterMin: 32 * 24 * 60 },
@@ -168,9 +168,11 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "18 2 * * *", agentId: "clipping", type: "learn_daily", label: "Elke nacht om 02:18: clipzss-KPI's uit de eigen clips, tests bijwerken, onderzoek, papierstudie", staleAfterMin: 26 * 60 },
   { cron: "23 2 * * 2,5", agentId: "clipping", type: "learn_propose", label: "Dinsdag en vrijdag om 02:23: hoogstens één test voor de volgende clips voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
   { cron: "28 2 * * 0", agentId: "clipping", type: "learn_retro", label: "Elke zondag om 02:28: retro van clipzss (lessen uit de papierstudie)", staleAfterMin: 8 * 24 * 60 },
-  { cron: "41 */6 * * *", agentId: "marketing", type: "youtube_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
+  // Jarne, 21 Dec ("everything with the newest numbers of this hour"): YouTube statistics every hour (about 5 units per
+  // channel per run of the 10,000 a day), Instagram/Facebook every 2 hours (Meta rate limits), RoamGem every hour.
+  { cron: "41 * * * *", agentId: "marketing", type: "youtube_stats", label: "Elk uur om :41", staleAfterMin: 150 },
   { cron: "23 7,19 * * *", agentId: "marketing", type: "youtube_link_shorts", label: "Dagelijks om 07:23 en 19:23", staleAfterMin: 13 * 60 },
-  { cron: "47 */6 * * *", agentId: "marketing", type: "social_stats", label: "Om de 6 uur", staleAfterMin: 13 * 60 },
+  { cron: "47 */2 * * *", agentId: "marketing", type: "social_stats", label: "Om de 2 uur om :47", staleAfterMin: 5 * 60 },
   // Zelf plaatsen (Jarne, 12 Dec): checked videos of the channels in lib/autonomy.ts go without his Approve; never at night.
   { cron: "50 0,6-23 * * *", agentId: "marketing", type: "video_autopost", label: "Elk uur om :50 (niet 01:00-06:30): controleren en zelf plaatsen", staleAfterMin: 8 * 60 },
   { cron: "55 20 * * *", agentId: "marketing", type: "video_overview", label: "Dagelijks om 20:55: wat zelf online ging (in het avondoverzicht)", staleAfterMin: 26 * 60 },

@@ -324,7 +324,7 @@ type RoutifyHealthStats = { generatedAt: string; health?: { errors24h: number; l
 
 /** Routify on the health list: down is an error, server errors in the last day a warning. */
 export function routifyCheck(last: RoutifyHealthStats | null, up: boolean): HealthCheck {
-  const when = last ? `Cijfers van ${new Date(last.generatedAt).toLocaleString("nl-BE", { timeZone: config.timezone })}` : "Gekoppeld; de eerste cijfers komen om 08:10";
+  const when = last ? `Cijfers van ${new Date(last.generatedAt).toLocaleString("nl-BE", { timeZone: config.timezone })}` : "Gekoppeld; de eerste cijfers komen binnen het uur (elk uur om :10)";
   if (!up) {
     return { id: "routify", label: "RoamGem", status: "error", detail: "De RoamGem-site antwoordt niet (of de database is onbereikbaar)", fix: "Kijk in Railway bij de RoamGem-service naar de logs en de laatste deploy." };
   }

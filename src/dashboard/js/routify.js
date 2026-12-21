@@ -2,6 +2,7 @@
 // Claude's), and ideas for later. Steps Routify reports on tick themselves off.
 import { $, act, fill, h, kpi, table } from "./core.js";
 import { openDoc } from "./docs.js";
+import { updatedAt } from "./freshness.js";
 
 const STAGES = [
   ["soft", "Soft launch", "Echte mensen kunnen plannen en betalen; een kleine groep testers. Doel: half december."],
@@ -53,9 +54,10 @@ export function renderRoutify(d) {
           kpi("Trips", String(s.trips.total), `${s.trips.last7d} deze week`),
           kpi("Plus-leden", String(s.plus)),
           kpi("Boekingskliks", String(s.affiliateClicks.last7d), "deze week"),
+          kpi("Cijfers van de app", updatedAt(s.generatedAt, new Date(), 150).text.replace(/^bijgewerkt /, ""), "elk uur om :10 opgehaald"),
           s.gems && kpi("Gems in de bibliotheek", s.gems.library.toLocaleString("nl-NL"), s.gems.seedBudget ? `seed: ${s.gems.seedSearches} van ${s.gems.seedBudget} zoekopdrachten` : "seed nog niet gestart"),
         ]
-      : [kpi("Routify", "Nog geen cijfers", "De Routify-agent haalt ze elke ochtend om 08:10 op")],
+      : [kpi("Routify", "Nog geen cijfers", "De RoamGem-agent haalt ze elk uur om :10 op")],
   );
 
   // 12 Dec (Jarne: "why 7 users before launch?"): who the accounts are; addresses masked by RoamGem itself.

@@ -11,8 +11,8 @@ const BIZ = {
 // What runs every night by itself (Prague time).
 const NIGHTLY = [
   ["01:11–06:11", "🎬", "Clips maken: elk uur 1 voor YouTube clipzss (max 5 per dag), 01:41–03:41 3 voor Instagram"],
-  ["02:00", "✈️", "Black Box: 1 nieuwe aflevering + 1 Short"],
-  ["03:23", "🔴", "What If: 3 nieuwe Shorts (online 2 per dag na jouw goedkeuring)"],
+  ["—", "✈️", "Black Box: geen nieuwe afleveringen (Jarne, 21 dec): eerst de voorraad uploaden, oudste eerst (wachtrij op Video's)"],
+  ["03:23", "🔴", "What If: 3 nieuwe Shorts; online na de controle van de tweede agent · elke week één lange compilatie (21 dec)"],
   ["04:47", "🧭", "RoamGem: 2 nieuwe reels"],
   ["06:47", "📅", "Kalender bijwerken met wat er die nacht gemaakt is"],
   ["07:00", "🧠", "Ochtendbriefing op Telegram"],
@@ -20,11 +20,11 @@ const NIGHTLY = [
   ["08:00", "💡", "Scout: 3 nieuwe bedrijfsideeën"],
   ["08:13", "🪙", "Crypto-update op Telegram (+ aandelen-signalen op werkdagen)"],
   ["08:45", "🎬", "Nieuwe Content Rewards-campagnes zoeken"],
-  ["12:45 · 17:30 · 18:00 · 19:45", "✈️", "YouTube (goedgekeurd): What If 12:45 en 17:30, Black Box 18:00, The Sticks 19:45"],
-  ["12:15 · 19:45", "📣", "RoamGem-reels online (na jouw goedkeuring op Telegram)"],
+  ["12:45 · 17:30 · 18:00 · 19:45", "✈️", "YouTube, vanzelf na de controle (autonomie 12 dec): What If 12:45 en 17:30, Black Box 18:00, The Sticks 19:45"],
+  ["12:15 · 19:45", "📣", "RoamGem-Shorts en -reels online, vanzelf na de controle"],
   ["18:31", "🎬", "Overzicht clips om in te dienen"],
   ["20:00", "📈", "Copy-trade dagrapport"],
-  ["Doorlopend", "🔁", "Elke 5 min wallets, elk half uur gezondheidscheck, elk uur nog Etsy-bestellingen (winkel gestopt 15 dec), om de 6 uur YouTube- en socialcijfers"],
+  ["Doorlopend", "🔁", "Elke 5 min wallets, elk half uur gezondheidscheck, elk uur nog Etsy-bestellingen (winkel gestopt 15 dec), elk uur YouTube- en RoamGem-cijfers, om de 2 uur Instagram en Facebook"],
   ["Wekelijks", "🗓️", "Ma: AI-zichtbaarheid, marketingreview, virale research · zo: aandelenradar en crypto-backtest · 3 nieuwe spellen per week"],
 ];
 const DOW = ["ma", "di", "wo", "do", "vr", "za", "zo"];

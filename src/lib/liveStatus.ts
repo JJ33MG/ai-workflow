@@ -121,6 +121,24 @@ function gamesSummary(games: LiveGame[]): string {
   return [...named, ...(ready ? [`${ready} klaar om in te dienen`] : [])].join(" · ");
 }
 
+/**
+ * The posts of a channel, each video once (21 Dec: The Sticks showed 14 videos in 7 days for 7): a library entry marked
+ * posted within 3 hours of a YouTube upload not yet matched is that same video.
+ */
+export function samePosts(youtube: (string | null)[], library: (string | null)[]): string[] {
+  const yt = youtube.filter((x): x is string => !!x);
+  const free = new Set(yt.map((_, n) => n));
+  const out = [...yt];
+  for (const p of library.filter((x): x is string => !!x).sort()) {
+    const t = Date.parse(p);
+    let best = -1;
+    for (const n of free) if (Math.abs(Date.parse(yt[n]) - t) <= 3 * 3600_000 && (best < 0 || Math.abs(Date.parse(yt[n]) - t) < Math.abs(Date.parse(yt[best]) - t))) best = n;
+    if (best >= 0) free.delete(best);
+    else out.push(p);
+  }
+  return out;
+}
+
 /** Per business in `businesses`, what it is now. */
 export function deriveLive(i: LiveInputs): Record<string, LiveStatus> {
   const now = i.now.getTime();
@@ -133,9 +151,9 @@ export function deriveLive(i: LiveInputs): Record<string, LiveStatus> {
       .filter(([k]) => k.startsWith(`${vk}:`))
       .map(([k, reason]) => ({ platform: k.slice(vk.length + 1), reason }));
     const ch = i.channels.find((c) => c.business === vk);
-    const posts = [...(ch?.list ?? []).map((v) => iso(v.publishedAt)), ...i.library.filter((v) => v.business === vk).map((v) => iso(v.postedAt))].filter((x): x is string => !!x);
+    const posts = samePosts((ch?.list ?? []).map((v) => iso(v.publishedAt)), i.library.filter((v) => v.business === vk).map((v) => iso(v.postedAt)));
     const lastPost = newest(posts);
-    const posts7 = new Set(posts.filter((p) => now - Date.parse(p) <= 7 * DAY)).size;
+    const posts7 = posts.filter((p) => now - Date.parse(p) <= 7 * DAY).length;
     const sales = i.sales.filter((s) => s.businessId === b.id);
     const lastSale = newest(sales.map((s) => iso(s.at)));
     const games = b.id === GAMES_BUSINESS ? i.games : [];

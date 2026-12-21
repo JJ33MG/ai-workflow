@@ -7,10 +7,17 @@ import { deriveLive, liveMismatches, noteOf, retireChecks, retiredService, type 
 const NOW = new Date("2026-12-15T12:00:00Z");
 const day = (d: string) => `${d}T10:00:00.000Z`;
 
+// Plan texts as they stood on 15 Dec, so the staleness checks below keep testing old text against newer facts.
+const OLD_PLANS: Record<string, string> = {
+  whatif: "Vanaf 8 dec (Jarne): 1 Short per dag; eerst naar Jarne op Telegram, online pas na zijn Approve.",
+  games: "9 dec: Gravity Toss ingediend (Game ID 206745, wacht op review).",
+};
+const BUSINESSES_15DEC = BUSINESSES.map((b) => (OLD_PLANS[b.id] ? { ...b, plan: OLD_PLANS[b.id] } : b));
+
 function inputs(over: Partial<LiveInputs> = {}): LiveInputs {
   return {
     now: NOW,
-    businesses: BUSINESSES,
+    businesses: BUSINESSES_15DEC,
     agents: [
       { id: "copytrade", businessId: "copy-trade", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "invest", businessId: "beleggen", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
@@ -69,6 +76,15 @@ describe("derived business status", () => {
     expect(live.whatif.note).toMatchObject({ date: "2026-12-08", stale: true });
     expect(live["cartoon-content"]).toMatchObject({ state: "live" });
     expect(live.clipping).toMatchObject({ state: "live" });
+  });
+
+  // 21 Dec: a video that is on YouTube and in the library ("posted") is one video, not two (The Sticks showed 14 for 7).
+  it("counts a video once when YouTube and the library both know it", () => {
+    const l = deriveLive(inputs({
+      channels: [{ business: "the-sticks", title: "The Sticks", views: 10, list: [{ publishedAt: "2026-12-14T18:45:03Z" }, { publishedAt: "2026-12-13T18:45:00Z" }] }],
+      library: [{ business: "the-sticks", postedAt: "2026-12-14T18:44:10Z" }, { business: "the-sticks", postedAt: "2026-12-13T18:46:00Z" }, { business: "the-sticks", postedAt: "2026-12-15T09:00:00Z" }],
+    }));
+    expect(l["cartoon-content"].detail).toMatch(/^3 video\('s\) online in 7 dagen/);
   });
 
   it("keeps a partly paused business live and says which platform is paused", () => {

@@ -99,7 +99,7 @@ const FIG = {
   datawinkel: { live: 2, actors: 3, users30d: 14, runs: 1234 },
   youtube: { at: hoursAgo(3), channels: [
     { business: "the-sticks", title: "The Sticks", week: 1520 },
-    { business: "black-box-files", title: "The Black Box Files", week: 80 },
+    { business: "black-box-files", title: "tbbf", week: 80 },
     { business: null, title: "Iets anders", week: 5 },
   ] },
 };
@@ -124,6 +124,8 @@ describe("Vandaag: money signals", () => {
     expect(by["yt:the-sticks"].line).toMatch(/1\.520 weergaven/);
     expect(by["yt:black-box-files"].line).toMatch(/80 weergaven/);
     expect(Object.keys(by).filter((k) => k.startsWith("yt:"))).toHaveLength(2);
+    // 21 Dec: the business's name, not the channel's raw title ("whatif", "roamgem")
+    expect(by["yt:black-box-files"].label).toBe("The Black Box Files");
     // a business added later that earns shows with its revenue, without hand edits
     expect(by["brand-new"]).toMatchObject({ section: "businesses" });
     expect(by["brand-new"].line).toMatch(/€45,00/);
