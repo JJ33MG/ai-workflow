@@ -583,7 +583,7 @@ export async function requestReview(o: { ask: Ask; card: Card; max?: number }): 
   const a = await o.ask({
     agentId: AGENT_ID, kind: REVIEW_KIND,
     title: `Crash Explainer: ${open.length} e-mails nakijken`,
-    details: `${open.length} conceptmails aan letselschadekantoren (VS). Goedkeuren verstuurt NIETS: verzenden blijft uit tot er een apart verzenddomein, een postadres en jouw akkoord zijn. Afwijzen = ik herschrijf ze.`,
+    details: `${open.length} conceptmails aan letselschadekantoren (VS). Goedkeuren = ze gaan in de verzendrij (alleen na de adrescontrole; bij te veel bounces pauzeert alles vanzelf). Afwijzen = ik herschrijf ze.`,
     payload: { emailIds: open.map((e) => e.id), photos },
   });
   await db.crashEmail.updateMany({ where: { id: { in: open.map((e) => e.id) } }, data: { status: "in_review", approvalId: a.id } });
@@ -591,13 +591,13 @@ export async function requestReview(o: { ask: Ask; card: Card; max?: number }): 
   return { approvalId: a.id, count: open.length };
 }
 
-/** Jarne's Approve on the review card: the drafts are approved, still not sent. */
+/** Jarne's Approve on the review card: the drafts are approved and join the send queue (sendTick re-checks each address). */
 export async function approveReviewed(payload: Record<string, unknown>): Promise<string> {
   const ids = Array.isArray(payload.emailIds) ? payload.emailIds.map(String) : [];
   const r = await db.crashEmail.updateMany({ where: { id: { in: ids }, status: "in_review" }, data: { status: "approved" } });
   const emails = await db.crashEmail.findMany({ where: { id: { in: ids } }, select: { leadId: true } });
   await db.crashLead.updateMany({ where: { id: { in: emails.map((e) => e.leadId) } }, data: { status: "approved" } });
-  return `${r.count} e-mails goedgekeurd; verzenden blijft uit tot er een verzenddomein is.`;
+  return `${r.count} e-mails goedgekeurd; ze staan in de verzendrij.`;
 }
 
 /** A rejected review card puts its drafts back as rejected (the next draft round rewrites nothing by itself). */
