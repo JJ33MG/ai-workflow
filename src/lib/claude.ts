@@ -79,56 +79,75 @@ async function track(agentId: string, purpose: string, response: Anthropic.Messa
   }
 }
 
-/** Plain text answer. Enforces the daily budget and records the cost. */
-export async function askText(opts: AskOptions): Promise<string> {
+/** The most room one answer ever gets; a retry after a cut-off never asks for more. */
+const MAX_ROOM = 32000;
+const textOf = (response: Anthropic.Message) => response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+const cutOffError = (purpose: string, twice: boolean) => new Error(`Claude response was cut off at max_tokens${twice ? " twice" : ""} (${purpose})`);
+
+/**
+ * One paid call, its cost recorded whatever the answer (also when it was cut off). Long answers (big SVG pages) are
+ * streamed: the SDK refuses large non-streaming requests.
+ */
+async function callOnce(opts: AskOptions, maxTokens: number, format?: Anthropic.JSONOutputFormat): Promise<Anthropic.Message> {
   if (!opts.essential) await assertApiBudget();
-  const params = {
+  const params: Anthropic.MessageCreateParamsNonStreaming = {
     model: opts.model ?? config.claude.model,
-    max_tokens: opts.maxTokens ?? 16000,
+    max_tokens: maxTokens,
     system: opts.system,
-    output_config: { effort: opts.effort ?? "medium" },
-    messages: [{ role: "user" as const, content: userContent(opts) }],
+    output_config: { effort: opts.effort ?? "medium", ...(format ? { format } : {}) },
+    messages: [{ role: "user", content: userContent(opts) }],
   };
-  // Long answers (big SVG pages) must be streamed: the SDK refuses large non-streaming requests.
-  const response = params.max_tokens > 20000 ? await getClient().messages.stream(params).finalMessage() : await getClient().messages.create(params);
-  await track(opts.agentId, opts.purpose, response, opts.businessId);
-  return response.content
-    .map((b) => (b.type === "text" ? b.text : ""))
-    .join("")
-    .trim();
+  const response = maxTokens > 20000 ? await getClient().messages.stream(params).finalMessage() : await getClient().messages.create(params);
+  await track(opts.agentId, opts.purpose, response, opts.businessId, { allowCutOff: true });
+  return response;
 }
 
 /**
- * Structured answer validated against a zod schema. Every paid call is recorded, also one whose answer was cut off;
- * a cut-off answer is tried once more with twice the room (16 Dec: four nightly agents failed on "Unterminated string").
+ * Plain text answer. Enforces the daily budget and records the cost of every call. An answer cut off at max_tokens
+ * (the model's thinking counts too) is asked once more with twice the room, never a third time.
+ */
+export async function askText(opts: AskOptions): Promise<string> {
+  const first = opts.maxTokens ?? 16000;
+  const response = await callOnce(opts, first);
+  if (response.stop_reason !== "max_tokens") return textOf(response);
+  if (first >= MAX_ROOM) throw cutOffError(opts.purpose, false);
+  const second = await callOnce(opts, Math.min(first * 2, MAX_ROOM));
+  if (second.stop_reason === "max_tokens") throw cutOffError(opts.purpose, true);
+  return textOf(second);
+}
+
+/**
+ * Structured answer validated against a zod schema. Every paid call is recorded, also one whose answer was cut off.
+ * At most two calls: a cut-off answer is asked once more with twice the room (16 Dec: four nightly agents failed on
+ * "Unterminated string"), a complete answer that is not valid JSON once more with the same room. The SDK only gets the
+ * bare schema: with zodOutputFormat's own `parse` its stream helper parses the answer itself and throws on a cut-off
+ * one before the cost is recorded (21 Dec: the idea lab's streamed retry failed that way).
  */
 export async function askJson<S extends z.ZodType>(opts: AskOptions & { schema: S }): Promise<z.infer<S>> {
-  if (!opts.essential) await assertApiBudget();
-  const format = zodOutputFormat(opts.schema);
-  const first = opts.maxTokens ?? 16000;
-  for (const maxTokens of [first, Math.min(first * 2, 32000)]) {
-    const params = {
-      model: opts.model ?? config.claude.model,
-      max_tokens: maxTokens,
-      system: opts.system,
-      output_config: { effort: opts.effort ?? "medium", format },
-      messages: [{ role: "user" as const, content: userContent(opts) }],
-    } as Anthropic.MessageCreateParamsNonStreaming;
-    const response = maxTokens > 20000 ? await getClient().messages.stream(params).finalMessage() : await getClient().messages.create(params);
-    await track(opts.agentId, opts.purpose, response, opts.businessId, { allowCutOff: true });
-    if (response.stop_reason === "max_tokens") continue;
-    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+  const { type, schema } = zodOutputFormat(opts.schema);
+  const format: Anthropic.JSONOutputFormat = { type, schema };
+  let maxTokens = opts.maxTokens ?? 16000;
+  let problem: Error | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await callOnce(opts, maxTokens, format);
+    if (response.stop_reason === "max_tokens") {
+      problem = cutOffError(opts.purpose, attempt > 0 && /cut off/.test(problem?.message ?? ""));
+      if (maxTokens >= MAX_ROOM) break;
+      maxTokens = Math.min(maxTokens * 2, MAX_ROOM);
+      continue;
+    }
     let data: unknown;
     try {
-      data = JSON.parse(text);
+      data = JSON.parse(textOf(response));
     } catch {
-      throw new Error(`Claude returned output that did not match the schema (${opts.purpose}): not valid JSON`);
+      problem = new Error(`Claude returned output that did not match the schema (${opts.purpose}): not valid JSON`);
+      continue;
     }
     const parsed = opts.schema.safeParse(data);
     if (!parsed.success) throw new Error(`Claude returned output that did not match the schema (${opts.purpose})`);
     return parsed.data as z.infer<S>;
   }
-  throw new Error(`Claude response was cut off at max_tokens twice (${opts.purpose})`);
+  throw problem ?? new Error(`Claude gave no usable answer (${opts.purpose})`);
 }
 
 export interface ChatTool {

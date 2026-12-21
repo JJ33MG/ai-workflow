@@ -307,7 +307,7 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
 
   // 1. Divergent: many raw candidates, cheap model.
   const evList = evidence.map((e) => `- ${e.what} | payer: ${e.payer} | ${e.amount}${e.dated ? ` (${e.dated})` : ""} | ${e.url}`).join("\n");
-  const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 12000,
+  const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 20000, // answer + thinking averaged 13,257 tokens: 12,000 was cut off almost every run (21 Dec)
     system: `You are the proposer in an idea lab. ${ABOUT}\n\n${guide.generator}`,
     prompt: `Evidence bank (things that really made money):\n${evList || "- (empty)"}\n\nOur unfair advantages:\n${ADVANTAGES}\n\n` +
       (o.topic ? `Jarne's question: "${o.topic}"\n\n` : "") +
@@ -331,7 +331,7 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
       await assertCap(s, now, "de criticus");
       const list = alive().map((r) => `#${r.id} ${JSON.stringify(r.concept)}`).join("\n");
       // The same critic the weekly calibration checks (rubric + anchors + the cited evidence), see src/lib/ideaCalibration.ts.
-      const crit = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_critic", model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: 8000,
+      const crit = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_critic", model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: 12000, // averaged 7,312 of 8,000
         system: criticSystem(guide.critic, calibrationAnchors()),
         prompt: `Candidates:\n${criticCandidateList(alive().map((r) => ({ id: r.id, concept: r.concept, evidence: citedEvidence(r.concept) })))}\n\n${CRITIC_TASK}` });
       const tasteLessons = lessons.filter((l) => l.kind === "taste" && l.status === "kept").map((l) => `- ${l.polarity === "prefer" ? "LIKES" : "DISLIKES"}: ${l.rule}`).join("\n");

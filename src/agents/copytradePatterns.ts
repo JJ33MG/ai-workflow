@@ -111,7 +111,8 @@ const defaultExplain = (facts: string) =>
     purpose: "copy-trade patronen uitleggen",
     model: config.models.cheap,
     effort: "low",
-    maxTokens: 2000,
+    // The model's thinking counts too: 2,000 was cut off on 21 Dec (the answer itself is about 120 words).
+    maxTokens: 4000,
     system:
       "Je legt Jarne in het Nederlands uit welke patronen de copy-trade-agent vond in zijn gesloten papieren trades. Hoogstens 5 korte, nuchtere zinnen (samen onder 120 woorden): " +
       "wat nieuw is, wat niet meer standhoudt, " +

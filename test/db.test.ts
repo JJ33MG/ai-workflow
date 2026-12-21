@@ -309,7 +309,9 @@ describe.skipIf(!url)("with database", async () => {
   });
   it("stores the Routify stats and puts them in the briefing data", async () => {
     const { syncRoutifyStats } = await import("../src/agents/routify.js");
-    const { getSetting } = await import("../src/db.js");
+    const { getSetting, db: _db } = await import("../src/db.js");
+    // The line is logged only when it changed (hourly since 21 Dec): start without an earlier run's numbers.
+    await _db.setting.deleteMany({ where: { key: "routify.stats" } });
     const stats = {
       generatedAt: "2026-11-19T08:10:00.000Z",
       users: { total: 5, last7d: 3 },
