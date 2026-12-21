@@ -80,13 +80,37 @@ async function autonomyPanel(log) {
         return h("label", { for: id, class: "auto-toggle" }, box, ` ${PLATFORM_NAME[p] ?? p}`, paused ? h("span", { class: "muted" }, ` (gepauzeerd: ${paused})`) : null, " ");
       })));
     const recent = (log ?? []).slice(0, 6).map((e) => h("li", {},
-      `${e.outcome === "auto" ? "✓ zelf" : "✗ naar jou"} · ${BUSINESS[e.business] ?? e.business} · ${e.title}`,
+      `${e.outcome === "auto" ? "✓ zelf" : e.outcome === "replanned" ? "↻ opnieuw ingepland" : "✗ naar jou"} · ${BUSINESS[e.business] ?? e.business} · ${e.title}`,
       h("span", { class: "muted" }, ` (${ago(e.at)})${e.outcome === "jarne" ? `: ${e.reasons.join("; ")}` : ""}`)));
     return h("div", { class: "panel" },
       h("h2", {}, "Zelf plaatsen"),
       h("p", { class: "muted" }, "Aangevinkt: een video gaat zonder jouw akkoord online zodra de tweede agent hem gecontroleerd heeft (geluid, loudness, geen piep, formaat, tekst klopt met de notitie, 3 hashtags). Niet goed: hij komt naar jou op Telegram, met de redenen. Elk uur om :50 (niet 's nachts); wat zelf online ging staat in het avondoverzicht (21:05). Gepauzeerde platformen worden nooit gebruikt."),
       ...rows,
       recent.length ? h("details", {}, h("summary", {}, "Laatste beslissingen"), h("ul", {}, recent)) : null);
+  } catch {
+    return null;
+  }
+}
+
+// 21 Dec (Jarne: "upload eerst wat we hebben"): per YouTube channel how many videos wait, the next upload and when
+// the last planned one goes; per video why it waits. Black Box goes one a day at 18:00, the long video before its Short.
+const STATE = { planned: "ingepland", check: "wacht op de controle", jarne: "wacht op jou", replan: "wordt opnieuw ingepland", blocked: "geblokkeerd" };
+const when = (iso) => new Date(iso).toLocaleString("nl-BE", { timeZone: "Europe/Prague", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+async function queuePanel() {
+  try {
+    const q = (await api("/api/videos/upload-queue")).filter((c) => c.waiting > 0 || c.business === "black-box-files");
+    if (!q.length) return null;
+    return h("div", { class: "panel" },
+      h("h2", {}, "Wachtrij YouTube"),
+      h("p", { class: "muted" }, "Wat nog niet online staat, per kanaal. Goedgekeurd gaat vanzelf op het vaste moment; elk uur om :50 plant de Brain wat geen moment meer heeft opnieuw in."),
+      ...q.map((c) => h("details", { open: c.business === "black-box-files" },
+        h("summary", {},
+          h("strong", {}, `${c.label}: `),
+          c.waiting ? `${c.waiting} wachtend, ${c.planned} ingepland` : "niets meer in voorraad",
+          h("span", { class: "muted" }, ` · moment${c.slots.length > 1 ? "en" : ""} ${c.slots.join(" en ")}${c.next ? ` · volgende ${when(c.next.at)}` : ` · eerstvolgend vrij ${when(c.freeSlot)}`}${c.lastAt ? ` · laatste ${when(c.lastAt)}` : ""}${c.linked ? "" : " · kanaal niet gekoppeld"}`)),
+        c.items.length ? h("ol", {}, c.items.map((i) => h("li", {},
+          `${i.title}${i.short ? " (Short)" : ""} — `,
+          h("span", { class: i.state === "blocked" || i.state === "jarne" ? "error-text" : "muted" }, i.at ? `${STATE[i.state]} ${when(i.at)}` : `${STATE[i.state]}${i.note ? `: ${i.note}` : ""}`)))) : null)));
   } catch {
     return null;
   }
@@ -301,7 +325,7 @@ export async function renderVideos(force = false) {
     statuses = checks.videos ?? {};
     const groups = new Map();
     for (const v of list) groups.set(v.business, [...(groups.get(v.business) ?? []), v]);
-    fill("videos-body", await autonomyPanel(checks.log), await metaPanel(), await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
+    fill("videos-body", await autonomyPanel(checks.log), await queuePanel(), await metaPanel(), await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
       h("div", { class: "panel" }, h("h2", {}, `${BUSINESS[biz] ?? biz} (${vids.length})`), h("div", { class: "vid-grid" }, vids.map(card)))));
   } catch (e) {
     fill("videos-body", empty(`Kon de video's niet laden: ${e.message}`));

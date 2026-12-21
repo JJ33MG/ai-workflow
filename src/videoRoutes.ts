@@ -4,7 +4,7 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { fetchMusic, fetchStock } from "./lib/stock.js";
 import { config } from "./config.js";
-import { finishLink, linkedChannels, refreshOnline, remasterLibraryFile, replaceLibraryFile, requestUpload, startLink, youtubeProjects } from "./agents/youtubeUpload.js";
+import { finishLink, linkedChannels, refreshOnline, remasterLibraryFile, replaceLibraryFile, requestUpload, startLink, uploadQueue, youtubeProjects } from "./agents/youtubeUpload.js";
 import { getSetting } from "./db.js";
 import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
@@ -210,6 +210,11 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
     if (!(await videoLibrary()).some((v) => v.videoUrl === videoUrl)) { res.status(400).json({ error: "Deze video staat niet in de bibliotheek." }); return; }
     await enqueue("marketing", "video_check", { videoUrl, force: true }, { maxAttempts: 1 });
     res.json({ message: "Controle gestart (binnen een minuut klaar; vernieuw daarna)." });
+  });
+
+  // 21 Dec (Jarne: "upload eerst wat we hebben"): per YouTube channel what still waits, what is planned and when.
+  app.get("/api/videos/upload-queue", requireAdmin, async (_req, res) => {
+    res.json(await uploadQueue());
   });
 
   // The video library (30 Nov): every video made, kept without approval, ready for when posting starts.

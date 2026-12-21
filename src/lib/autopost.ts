@@ -17,6 +17,7 @@ import { toDigest } from "./notify.js";
 import { checkVideo, type CheckResult, type Target } from "./videoCheck.js";
 import { APPROVED_KEY, videoLibrary, type ApprovedVideo, type KeptVideo } from "./videoPosts.js";
 import { platformPauses } from "./socialVideo.js";
+import { normTitle, uploadOrder } from "./youtube.js";
 
 export const AUTOPOST_LOG = "autopost.log";
 export interface AutopostEvent {
@@ -26,8 +27,9 @@ export interface AutopostEvent {
   title: string;
   videoUrl: string;
   platforms: string[];
-  /** auto: went on its own after the check; jarne: the check sent it to Jarne. */
-  outcome: "auto" | "jarne";
+  /** auto: went on its own after the check; jarne: the check sent it to Jarne; replanned (21 Dec): an upload approved
+   *  earlier whose job ended without a YouTube link got a new slot. */
+  outcome: "auto" | "jarne" | "replanned";
   reasons: string[];
   passed: string[];
   /** What the executor answered (e.g. the planned slot). */
@@ -51,6 +53,10 @@ export interface AutopostDeps {
   /** Posts a waiting clipzss reel now (agents/clipping.publishInstagramClip). */
   publishClip: (videoUrl: string) => Promise<string>;
   loadClips: () => Promise<{ videoUrl: string; title: string; platform?: string; liveAt?: string; caption?: string; at: string }[]>;
+  /** Plans an approved upload at its channel's next free slot (agents/youtubeUpload.scheduleUpload). */
+  scheduleUpload: (videoUrl: string, channelId: string, now: Date) => Promise<Date>;
+  /** The titles already on a channel (the stats cache, refreshed every few hours), so nothing goes up twice. */
+  onChannel: (channelId: string) => Promise<string[]>;
 }
 
 const realDeps: AutopostDeps = {
@@ -63,6 +69,12 @@ const realDeps: AutopostDeps = {
   requestUpload: async (videoUrl, o) => (await import("../agents/youtubeUpload.js")).requestUpload(videoUrl, o),
   publishClip: async (videoUrl) => (await import("../agents/clipping.js")).publishInstagramClip(videoUrl),
   loadClips: async () => (await import("./clipping.js")).loadPosted(),
+  scheduleUpload: async (videoUrl, channelId, now) => (await import("../agents/youtubeUpload.js")).scheduleUpload(videoUrl, channelId, now),
+  onChannel: async (channelId) => {
+    const { STATS_KEY } = await import("./youtubeStats.js");
+    const stats = await getSetting<{ channels?: { id: string; list?: { title: string }[] }[] }>(STATS_KEY);
+    return (stats?.channels ?? []).find((c) => c.id === channelId)?.list?.map((v) => v.title) ?? [];
+  },
 };
 
 const pragueMinutes = (d: Date) => {
@@ -159,14 +171,57 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
     }
   }
 
-  // 2. Library videos of channels that upload on their own, never sent anywhere yet: oldest first, so episodes keep their order.
+  // 1b. (21 Dec, three Black Box videos Jarne approved on 12 and 14 Dec never went up) An upload approved earlier (by Jarne
+  // or after the check) whose job ended without a YouTube link: skipped while its channel was paused, its slot dropped
+  // after 24 hours, or the job failed. Step 2 never looks at it again (it was asked), so it gets a new slot here, in
+  // upload order, without a new check or request: the approval stands. Not when Jarne's latest word was no, when an
+  // upload started without a link (Studio first), when a video with that title is on the channel already, or while a job
+  // or a future slot still holds it. A failed job of that video is set aside, so it never runs twice.
+  let replanned = 0;
+  {
+    const latest = new Map<string, { status: string; channelId: string }>();
+    for (const a of await db.approval.findMany({ where: { kind: "youtube_upload" }, orderBy: { createdAt: "asc" }, select: { status: true, payload: true } })) {
+      const p = (a.payload ?? {}) as Record<string, unknown>;
+      latest.set(String(p.videoUrl ?? ""), { status: a.status, channelId: String(p.channelId ?? "") });
+    }
+    const busy = new Set((await db.task.findMany({ where: { type: "youtube_upload", status: { in: ["pending", "running"] } }, select: { payload: true } }))
+      .map((t) => String((t.payload as Record<string, unknown>)?.videoUrl ?? "")));
+    const slotHeld = new Set(((await getSetting<{ videoUrl: string; at: string }[]>("youtube.planned")) ?? []).filter((p) => Date.parse(p.at) > now.getTime()).map((p) => p.videoUrl));
+    const started = (await getSetting<Record<string, unknown>>("youtube.uploadStarted")) ?? {};
+    const stranded = uploadOrder(lib.filter((v) => (!only || v.videoUrl === only) && v.business !== "clipping" && !v.postedUrl && v.ytTitle
+      && ["approved", "executed", "failed"].includes(latest.get(v.videoUrl)?.status ?? "") && !busy.has(v.videoUrl) && !slotHeld.has(v.videoUrl) && !started[v.videoUrl]
+      && isActiveBusiness(normBusiness(v.business)) && !pauses[`${normBusiness(v.business)}:youtube`] && !pauses[`${v.business}:youtube`]));
+    const titles = new Map<string, Set<string>>();
+    for (const v of stranded) {
+      try {
+        const channelId = (await deps.youtubeChannel(v.business)) ?? latest.get(v.videoUrl)!.channelId;
+        if (!channelId) continue;
+        if (!titles.has(channelId)) titles.set(channelId, new Set((await deps.onChannel(channelId)).map(normTitle)));
+        if (titles.get(channelId)!.has(normTitle(v.ytTitle!))) continue;  // on YouTube already: the sync sets its link
+        if (config.dryRun) { wouldDo.push(`${v.ytTitle} (opnieuw inplannen)`); continue; }
+        await db.task.updateMany({ where: { type: "youtube_upload", status: { in: ["failed", "escalated"] }, payload: { path: ["videoUrl"], equals: v.videoUrl } },
+          data: { status: "dismissed", finishedAt: new Date(), error: "opnieuw ingepland door autopost (21 dec): de goedkeuring blijft, een nieuw moment" } });
+        const at = await deps.scheduleUpload(v.videoUrl, channelId, now);
+        replanned++;
+        const e: AutopostEvent = { at: new Date().toISOString(), kind: "youtube", business: normBusiness(v.business), title: v.ytTitle ?? v.title, videoUrl: v.videoUrl,
+          platforms: ["youtube"], outcome: "replanned", reasons: [], passed: [], result: `Opnieuw ingepland: ${at.toISOString()}` };
+        events.push(e);
+        await record(e);
+      } catch (err) {
+        await log.warn(`Autopost: ${v.ytTitle ?? v.title} niet opnieuw ingepland: ${(err as Error).message}`, undefined, taskId);
+      }
+    }
+  }
+
+  // 2. Library videos of channels that upload on their own, never sent anywhere yet: oldest first, so episodes keep their
+  // order, and the long video before its Shorts (21 Dec).
   const asked = new Set((await db.approval.findMany({ where: { kind: { in: ["youtube_upload", "video_post"] } }, select: { payload: true } }))
     .map((a) => String((a.payload as Record<string, unknown>)?.videoUrl ?? "")));
   const planned = new Set(((await getSetting<{ videoUrl: string }[]>("youtube.planned")) ?? []).map((p) => p.videoUrl));
   const queued = new Set((await db.task.findMany({ where: { type: { in: ["youtube_upload", "video_publish"] }, status: { in: ["pending", "running"] } }, select: { payload: true } }))
     .map((t) => String((t.payload as Record<string, unknown>)?.videoUrl ?? "")));
   const approved = new Set(((await getSetting<ApprovedVideo[]>(APPROVED_KEY)) ?? []).map((v) => v.videoUrl));
-  const waiting = [...lib].reverse().filter((v) => (!only || v.videoUrl === only) && v.business !== "clipping" && !v.postedUrl && v.ytTitle
+  const waiting = uploadOrder(lib).filter((v) => (!only || v.videoUrl === only) && v.business !== "clipping" && !v.postedUrl && v.ytTitle
     && !asked.has(v.videoUrl) && !planned.has(v.videoUrl) && !queued.has(v.videoUrl) && !approved.has(v.videoUrl)
     && auto[normBusiness(v.business)]?.youtube && !pauses[`${normBusiness(v.business)}:youtube`] && !pauses[`${v.business}:youtube`]);
   for (const v of waiting) {
@@ -224,10 +279,10 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
   const autoN = events.filter((e) => e.outcome === "auto").length;
   const toJarne = events.filter((e) => e.outcome === "jarne");
   if (events.length) {
-    await log.info(`Zelf plaatsen: ${autoN} automatisch goedgekeurd na controle${toJarne.length ? `, ${toJarne.length} naar Jarne (${toJarne.map((e) => `${e.title}: ${e.reasons[0]}`).join("; ")})` : ""}`,
+    await log.info(`Zelf plaatsen: ${autoN} automatisch goedgekeurd na controle${toJarne.length ? `, ${toJarne.length} naar Jarne (${toJarne.map((e) => `${e.title}: ${e.reasons[0]}`).join("; ")})` : ""}${replanned ? `, ${replanned} goedgekeurde upload(s) opnieuw ingepland` : ""}`,
       { events: events.map((e) => ({ title: e.title, outcome: e.outcome, reasons: e.reasons, result: e.result })) }, taskId);
   }
-  return { auto: autoN, toJarne: toJarne.length, checked: checks };
+  return { auto: autoN, toJarne: toJarne.length, checked: checks, replanned };
 }
 
 // ---------- the daily overview (20:55 Prague, into the evening digest) ----------

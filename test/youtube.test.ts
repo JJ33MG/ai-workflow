@@ -108,3 +108,26 @@ describe("youtube: captions", () => {
     expect(urls[0]).toContain("part=snippet,status,localizations");
   });
 });
+
+describe("uploadOrder (21 Dec: upload what we have, oldest episode first, the long video before its Shorts)", async () => {
+  const { uploadOrder } = await import("../src/lib/youtube.js");
+  it("puts episodes oldest first and each long video before its Shorts; other videos by age", () => {
+    const v = (title: string, savedAt: string) => ({ title, savedAt });
+    const list = [
+      v("Black Box Files 15: Air Canada 759 (Short, 1:44)", "2026-12-10T02:01:00Z"),
+      v("Black Box Files 15: Air Canada 759 (lange video, 10:01)", "2026-12-10T02:01:00Z"),
+      v("Black Box Files 13: British Airways 2276 (Short, 1:19)", "2026-12-14T05:45:00Z"),  // remastered later
+      v("Black Box Files 13: British Airways 2276 (lange video, 9:47)", "2026-12-09T01:30:00Z"),
+      v("What If 2", "2026-12-12T00:00:00Z"),
+      v("What If 1", "2026-12-11T00:00:00Z"),
+    ];
+    expect(uploadOrder(list).map((x) => x.title)).toEqual([
+      "Black Box Files 13: British Airways 2276 (lange video, 9:47)",
+      "Black Box Files 13: British Airways 2276 (Short, 1:19)",
+      "Black Box Files 15: Air Canada 759 (lange video, 10:01)",
+      "Black Box Files 15: Air Canada 759 (Short, 1:44)",
+      "What If 1",
+      "What If 2",
+    ]);
+  });
+});

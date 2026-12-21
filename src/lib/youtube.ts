@@ -103,3 +103,18 @@ export function withLocalizations<T extends object>(resource: T, loc: Localizati
   const clean = Object.fromEntries(Object.entries(loc).map(([k, v]) => [k, { title: v.title.slice(0, 100), description: v.description.slice(0, 5000) }]));
   return { ...resource, localizations: clean };
 }
+
+const episodeNumber = (title: string) => Number(/^Black Box Files (\d+):/.exec(title)?.[1] ?? NaN);
+const isShortTitle = (title: string) => /\(Short/i.test(title);
+/**
+ * 21 Dec (Jarne: "upload eerst wat we hebben"): the order library videos go up in. Oldest episode first (by its first
+ * saved video, then its number), and within an episode the long video before its Shorts, so each Short can point to it.
+ */
+export function uploadOrder<T extends { title: string; savedAt: string }>(list: T[]): T[] {
+  const group = (v: T) => episodeKey(v.title) ?? `#${v.title}|${v.savedAt}`;
+  const first = new Map<string, string>();
+  for (const v of list) { const g = group(v); if (!first.has(g) || v.savedAt < first.get(g)!) first.set(g, v.savedAt); }
+  const n = (v: T) => { const x = episodeNumber(v.title); return Number.isNaN(x) ? Infinity : x; };
+  return [...list].sort((a, b) => first.get(group(a))!.localeCompare(first.get(group(b))!) || n(a) - n(b)
+    || Number(isShortTitle(a.title)) - Number(isShortTitle(b.title)) || a.savedAt.localeCompare(b.savedAt));
+}

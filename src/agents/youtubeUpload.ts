@@ -135,12 +135,16 @@ export async function postClip(videoUrl: string) {
 // The Sticks one a day at 19:45, The Black Box Files one a day at 18:00 (Jarne, 12 Dec: four a day stayed at 0-1
 // views), any other channel at 12:15 and 19:45 (Prague).
 const PLAN_KEY = "youtube.planned";
-const UPLOAD_SLOTS: Record<string, Slots> = {
+/** An upload that started without a recorded link (16 Dec): that video is never sent again by itself. */
+export const UPLOAD_STARTED_KEY = "youtube.uploadStarted";
+export const UPLOAD_SLOTS: Record<string, Slots> = {
   "the-sticks": [[19, 45]],
   "black-box-files": [[18, 0]],
   whatif: [[12, 45], [17, 30]],  // Jarne, 12 Dec: What If 2 a day
 };
 type Planned = { videoUrl: string; channelId: string; at: string };
+const DEFAULT_SLOTS: Slots = [[12, 15], [19, 45]];
+export const slotsOf = (business: string): Slots => UPLOAD_SLOTS[business] ?? DEFAULT_SLOTS;
 
 /** The next free upload slot of this channel; the same video keeps the slot it already has. */
 export async function planUpload(videoUrl: string, channelId: string, business: string, now = new Date()): Promise<Date> {
@@ -151,10 +155,72 @@ export async function planUpload(videoUrl: string, channelId: string, business: 
     const mine = all.find((p) => p.videoUrl === videoUrl);
     if (mine) { at = new Date(mine.at); return all; }
     const taken = all.filter((p) => p.channelId === channelId).map((p) => new Date(p.at));
-    at = nextFreeSlot(now, taken, UPLOAD_SLOTS[business] ?? [[12, 15], [19, 45]]);
+    at = nextFreeSlot(now, taken, slotsOf(business));
     return [...all, { videoUrl, channelId, at: at.toISOString() }];
   });
   return at;
+}
+
+export type QueueState = "planned" | "check" | "jarne" | "replan" | "blocked";
+export interface QueueItem { videoUrl: string; title: string; short: boolean; state: QueueState; at?: string; note?: string }
+export interface ChannelQueue {
+  business: string; label: string; linked: boolean; slots: string[];
+  /** Library videos not online yet (Jarne's "no" left out). */
+  waiting: number; planned: number;
+  next: { at: string; title: string } | null;
+  /** When the last planned one goes up, and the first free slot after everything planned. */
+  lastAt: string | null; freeSlot: string;
+  items: QueueItem[];
+}
+
+/**
+ * 21 Dec (Jarne: "upload eerst wat we hebben"): per YouTube channel that uploads on its own, what is still waiting in the
+ * library, which are planned and when, and why the others wait (check, Jarne, planned again at :50, upload started
+ * without a link). Derived from the library, the approvals, the jobs and the plan; for the dashboard's Video's page.
+ */
+export async function uploadQueue(now = new Date()): Promise<ChannelQueue[]> {
+  const { AUTONOMY_ROWS, normBusiness } = await import("../lib/autonomy.js");
+  const { uploadOrder } = await import("../lib/youtube.js");
+  const lib = (await videoLibrary()).filter((v) => !v.postedUrl && v.ytTitle && v.business !== "clipping");
+  const all = await links();
+  const approvals = await db.approval.findMany({ where: { kind: "youtube_upload" }, orderBy: { createdAt: "asc" }, select: { status: true, payload: true } });
+  const latest = new Map<string, { status: string; payload: Record<string, unknown> }>();
+  for (const a of approvals) { const p = (a.payload ?? {}) as Record<string, unknown>; latest.set(String(p.videoUrl ?? ""), { status: a.status, payload: p }); }
+  const tasks = await db.task.findMany({ where: { type: "youtube_upload", status: { in: ["pending", "running"] } }, select: { payload: true, runAfter: true } });
+  const taskAt = new Map<string, Date>();
+  for (const t of tasks) { const u = String((t.payload as Record<string, unknown>)?.videoUrl ?? ""); if (!taskAt.has(u) || t.runAfter < taskAt.get(u)!) taskAt.set(u, t.runAfter); }
+  const plan = ((await getSetting<Planned[]>(PLAN_KEY)) ?? []);
+  const started = (await getSetting<Record<string, unknown>>(UPLOAD_STARTED_KEY)) ?? {};
+  const hm = ([h, m]: readonly [number, number]) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+
+  return AUTONOMY_ROWS.filter((r) => r.platforms.includes("youtube")).map((r) => {
+    const mine = lib.filter((v) => normBusiness(v.business) === r.business && latest.get(v.videoUrl)?.status !== "rejected");
+    const items: QueueItem[] = uploadOrder(mine).map((v) => {
+      const base = { videoUrl: v.videoUrl, title: v.ytTitle ?? v.title, short: /\(Short/i.test(v.title) || /#shorts/i.test(v.ytTitle ?? "") };
+      const a = latest.get(v.videoUrl);
+      const at = taskAt.get(v.videoUrl) ?? (() => { const p = plan.find((x) => x.videoUrl === v.videoUrl && Date.parse(x.at) > now.getTime()); return p ? new Date(p.at) : undefined; })();
+      if (started[v.videoUrl]) return { ...base, state: "blocked" as const, note: "upload gestart zonder link: kijk eerst in Studio" };
+      if (at) return { ...base, state: "planned" as const, at: at.toISOString() };
+      if (!a) return { ...base, state: "check" as const, note: "wordt om :50 gecontroleerd" };
+      if (a.status === "pending") return a.payload.quiet && !a.payload.checkSig && !a.payload.shown
+        ? { ...base, state: "check" as const, note: "wordt om :50 gecontroleerd" }
+        : { ...base, state: "jarne" as const, note: "wacht op jouw akkoord op Telegram" };
+      return { ...base, state: "replan" as const, note: "goedgekeurd, wordt om :50 opnieuw ingepland" };
+    });
+    items.sort((x, y) => (x.at && y.at ? x.at.localeCompare(y.at) : x.at ? -1 : y.at ? 1 : 0));
+    const planned = items.filter((i) => i.at);
+    const channelId = channelFor(r.business, all) ?? channelFor(mine[0]?.business ?? r.business, all);
+    const slots = slotsOf(mine[0]?.business ?? r.business);
+    const taken = plan.filter((p) => p.channelId === channelId).map((p) => new Date(p.at));
+    return {
+      business: r.business, label: r.label, linked: Boolean(channelId), slots: slots.map(hm),
+      waiting: items.length, planned: planned.length,
+      next: planned[0] ? { at: planned[0].at!, title: planned[0].title } : null,
+      lastAt: planned.at(-1)?.at ?? null,
+      freeSlot: nextFreeSlot(now, taken, slots).toISOString(),
+      items,
+    };
+  });
 }
 
 /**
@@ -268,12 +334,23 @@ export async function publishClip(videoUrl: string, api: Pick<typeof ytApi, "ref
   await api.setPublic(await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret), id);
 }
 
+/**
+ * After an Approve (Jarne's or the check's): the channel's next free slot and the upload job at that time.
+ * 21 Dec: also for an approved upload whose job ended without a YouTube link (lib/autopost.ts): its own slot that already
+ * passed is dropped first, so it gets a new one instead of running at once.
+ */
+export async function scheduleUpload(videoUrl: string, channelId: string, now = new Date()): Promise<Date> {
+  const business = (await videoLibrary()).find((v) => v.videoUrl === videoUrl)?.business ?? "";
+  await updateSetting<Planned[]>(PLAN_KEY, (cur) => (cur ?? []).filter((p) => p.videoUrl !== videoUrl || Date.parse(p.at) > now.getTime()));
+  const at = await planUpload(videoUrl, channelId, business, now);
+  await enqueue("marketing", "youtube_upload", { videoUrl, channelId }, { maxAttempts: 2, runAfter: at });
+  return at;
+}
+
 registerApprovalExecutor("youtube_upload", async (p) => {
   const videoUrl = String(p.videoUrl);
   const channelId = String(p.channelId);
-  const business = (await videoLibrary()).find((v) => v.videoUrl === videoUrl)?.business ?? "";
-  const at = await planUpload(videoUrl, channelId, business);
-  await enqueue("marketing", "youtube_upload", { videoUrl, channelId }, { maxAttempts: 2, runAfter: at });
+  const at = await scheduleUpload(videoUrl, channelId);
   const when = at.toLocaleString("nl-BE", { timeZone: "Europe/Prague", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   return `Ingepland: deze video gaat ${when} op YouTube.`;
 });
@@ -292,7 +369,6 @@ export async function translateKit(title: string, description: string, business?
     prompt: `Title: ${title}\n\nDescription:\n${description}`,
   });
 }
-const UPLOAD_STARTED_KEY = "youtube.uploadStarted";
 async function setUploadStarted(videoUrl: string, mark: { at: string; taskId?: string } | null) {
   await updateSetting<Record<string, { at: string; taskId?: string }>>(UPLOAD_STARTED_KEY, (cur) => {
     const all = cur ?? {};

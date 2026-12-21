@@ -49,9 +49,12 @@ describe.skipIf(!url)("autopost", async () => {
   const published: string[] = [];
   let clips: { videoUrl: string; title: string; platform?: string; liveAt?: string; caption?: string; at: string }[] = [];
   const checked: string[] = [];
+  let onChannel: string[] = [];
   const deps = async () => {
-    const { requestUpload } = await import("../src/agents/youtubeUpload.js");
+    const { requestUpload, scheduleUpload } = await import("../src/agents/youtubeUpload.js");
     return {
+      scheduleUpload,
+      onChannel: async () => onChannel,
       check: async (videoUrl: string) => { checked.push(videoUrl); return verdict[videoUrl] ?? ok(); },
       youtubeChannel: async (b: string) => (["black-box-files", "whatif", "the-sticks", "routify"].includes(b) ? "UC1" : null),
       requestUpload,
@@ -66,7 +69,8 @@ describe.skipIf(!url)("autopost", async () => {
     await db.approval.deleteMany(); await db.task.deleteMany(); await db.log.deleteMany();
     await db.setting.deleteMany({ where: { key: { in: ["video.library", "youtube.planned", "video.approved", "autopost.log", "autonomy", "social.paused", "youtube.links", "video.checks"] } } });
     await setSetting("youtube.links", { UC1: { title: "The Black Box Files", refresh: { iv: "", tag: "", data: "" }, linkedAt: "x" } });
-    sent.length = 0; videos.length = 0; captions.length = 0; published.length = 0; checked.length = 0; clips = []; verdict = {}; cfg.dryRun = false;
+    sent.length = 0; videos.length = 0; captions.length = 0; published.length = 0; checked.length = 0; clips = []; verdict = {}; cfg.dryRun = false; onChannel = [];
+    await db.setting.deleteMany({ where: { key: "youtube.uploadStarted" } });
   });
   const bb = async (n: string, title = `Black Box Files 9: KLM (Short ${n})`) => {
     await keepVideo({ business: "black-box-files", title, videoUrl: V(n), note: "KLM 867, 1989, ash over Alaska" });
@@ -236,4 +240,90 @@ describe.skipIf(!url)("autopost", async () => {
       { group: "clipzss", line: "1 reel(s) online vandaag" },
     ]);
   });
+  // 21 Dec (Jarne: "upload eerst wat we hebben"): three Black Box videos Jarne had approved on 12 and 14 Dec never went up.
+  // Their upload jobs ended without a YouTube link (the Shorts pause of 12 Dec, a slot moved past its 24 hours), and the
+  // library loop skips every video that was ever asked, so nothing planned them again.
+  const ep = async (n: number, short: boolean, savedAt: string) => {
+    const url = V(`ep${n}${short ? "s" : "l"}`);
+    await keepVideo({ business: "black-box-files", title: `Black Box Files ${n}: Flight ${n} (${short ? "Short, 1:19" : "lange video, 9:47"})`, videoUrl: url, note: `Flight ${n}` });
+    await setUploadKit(url, { ytTitle: `Flight ${n}${short ? " #shorts" : " | long"}`, ytDescription: "x #aviation #aviationsafety #a", ytTags: "a" });
+    await db.setting.update({ where: { key: "video.library" }, data: { value: ((await getSetting<{ videoUrl: string }[]>("video.library")) ?? []).map((v) => (v.videoUrl === url ? { ...v, savedAt } : v)) as object } });
+    return url;
+  };
+  /** Approved by Jarne, then the job ended without a link and the slot expired. */
+  const stranded = async (url: string) => {
+    const { requestUpload } = await import("../src/agents/youtubeUpload.js");
+    const a = await requestUpload(url, { quiet: false, checkNote: "🔎 De controle hield hem tegen" });
+    await decide(a.id, true);
+    await db.task.updateMany({ where: { type: "youtube_upload" }, data: { status: "done" } });
+    await db.setting.deleteMany({ where: { key: "youtube.planned" } });
+    return a.id;
+  };
+  const pragueDay = (d: Date) => d.toLocaleString("en-CA", { timeZone: "Europe/Prague", hour12: false }).slice(0, 17);
+
+  it("plans an upload Jarne approved again when its job ended without a link: one a day at 18:00, episode order, long before Short", async () => {
+    const s15 = await ep(15, true, "2026-12-10T02:01:00Z");
+    const s13 = await ep(13, true, "2026-12-09T01:30:00Z");
+    const l13 = await ep(13, false, "2026-12-09T01:30:00Z");
+    for (const u of [s15, s13, l13]) await stranded(u);
+    videos.length = 0;
+    const before = await db.approval.count();
+    const r = await autopostTask({}, { log }, await deps(), AFTERNOON);
+    expect(r).toMatchObject({ replanned: 3 });
+    expect(checked).toEqual([]);  // Jarne approved them himself: no new check, no new request
+    expect(await db.approval.count()).toBe(before);
+    expect(videos).toEqual([]);
+    const tasks = await db.task.findMany({ where: { type: "youtube_upload", status: "pending" }, orderBy: { runAfter: "asc" } });
+    expect(tasks.map((t) => (t.payload as { videoUrl: string }).videoUrl)).toEqual([l13, s13, s15]);
+    expect(tasks.map((t) => pragueDay(t.runAfter))).toEqual(["2026-12-12, 18:00", "2026-12-13, 18:00", "2026-12-14, 18:00"]);
+    expect((await autopostLog()).filter((e) => e.outcome === "replanned").map((e) => e.videoUrl)).toEqual([l13, s13, s15]);
+    // Never twice: the next run finds them planned.
+    expect(await autopostTask({}, { log }, await deps(), AFTERNOON)).toMatchObject({ replanned: 0 });
+    expect(await db.task.count({ where: { type: "youtube_upload", status: "pending" } })).toBe(3);
+  });
+
+  it("does not plan again what Jarne turned down, what is already on the channel, or an upload that started without a link", async () => {
+    const a = await ep(1, false, "2026-12-01T00:00:00Z");
+    const b = await ep(2, false, "2026-12-02T00:00:00Z");
+    const c = await ep(3, false, "2026-12-03T00:00:00Z");
+    const d = await ep(4, false, "2026-12-04T00:00:00Z");
+    for (const u of [a, b, c]) await stranded(u);
+    const { requestUpload } = await import("../src/agents/youtubeUpload.js");
+    await decide((await requestUpload(d, { quiet: false, checkNote: "x" })).id, false);  // Jarne said no
+    onChannel = ["Flight 2 | long"];                                                     // b is on YouTube already
+    await setSetting("youtube.uploadStarted", { [c]: { at: "2026-12-14T17:00:00Z" } });  // c: maybe on YouTube, Studio first
+    const r = await autopostTask({}, { log }, await deps(), AFTERNOON);
+    expect(r).toMatchObject({ replanned: 1 });
+    const tasks = await db.task.findMany({ where: { type: "youtube_upload", status: "pending" } });
+    expect(tasks.map((t) => (t.payload as { videoUrl: string }).videoUrl)).toEqual([a]);
+  });
+
+  it("a failed upload job is set aside when its video is planned again, so it never runs twice", async () => {
+    const a = await ep(5, false, "2026-12-05T00:00:00Z");
+    await stranded(a);
+    await db.task.updateMany({ where: { type: "youtube_upload" }, data: { status: "escalated", error: "quota" } });
+    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    expect(await db.task.count({ where: { type: "youtube_upload", status: "pending" } })).toBe(1);
+    expect(await db.task.count({ where: { type: "youtube_upload", status: "escalated" } })).toBe(0);
+    expect((await db.task.findFirstOrThrow({ where: { type: "youtube_upload", status: "dismissed" } })).error).toMatch(/opnieuw ingepland/);
+  });
+
+  it("the YouTube queue per channel: how many wait, the next upload and when the last one goes", async () => {
+    const { uploadQueue } = await import("../src/agents/youtubeUpload.js");
+    const s13 = await ep(13, true, "2026-12-09T01:30:00Z");
+    const l13 = await ep(13, false, "2026-12-09T01:30:00Z");
+    const l16 = await ep(16, false, "2026-12-11T00:00:00Z");  // never asked: the check comes first, and it fails
+    verdict[l16] = bad("te stil: -19.45 LUFS (moet tussen -18 en -11)");
+    for (const u of [s13, l13]) await stranded(u);
+    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    const q = (await uploadQueue(AFTERNOON)).find((c) => c.business === "black-box-files")!;
+    expect(q).toMatchObject({ label: "The Black Box Files", linked: true, slots: ["18:00"], waiting: 3, planned: 2 });
+    expect(q.next).toMatchObject({ title: "Flight 13 | long" });
+    expect(pragueDay(new Date(q.next!.at))).toBe("2026-12-12, 18:00");
+    expect(q.items.map((i) => i.title)).toEqual(["Flight 13 | long", "Flight 13 #shorts", "Flight 16 | long"]);
+    expect(q.items.map((i) => i.state)).toEqual(["planned", "planned", "jarne"]);
+    expect(pragueDay(new Date(q.lastAt!))).toBe("2026-12-13, 18:00");
+    expect(pragueDay(new Date(q.freeSlot))).toBe("2026-12-14, 18:00");
+  });
+
 });
