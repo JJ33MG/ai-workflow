@@ -40,9 +40,9 @@ html, body { margin: 0; width: 540px; height: 960px; overflow: hidden; backgroun
 <div id="top"><div id="kicker"></div><div id="head"></div><div id="sub"></div></div>
 <div id="labels"></div>
 <div id="panel">
-  <div class="row"><div class="sw" style="background:#e5383b"></div>Via the A1 motorway<span class="v" id="kmFast"></span></div>
-  <div class="row"><div class="sw" style="background:#16a34a"></div>Toll-free road<span class="v" id="kmFree"></span></div>
-  <div id="extra"><div id="save">SAVE ABOUT €27<small>ROAMGEM ESTIMATE</small></div><div id="time">+ ABOUT 50 MIN<small>SLOWER ROADS</small></div></div>
+  <div class="row"><div class="sw" style="background:#e5383b"></div><span id="lFast">Via the A1 motorway</span><span class="v" id="kmFast"></span></div>
+  <div class="row"><div class="sw" style="background:#16a34a"></div><span id="lFree">Toll-free road</span><span class="v" id="kmFree"></span></div>
+  <div id="extra"><div id="save"><span id="tSave">SAVE ABOUT €27</span><small id="sSave">ROAMGEM ESTIMATE</small></div><div id="time"><span id="tTime">+ ABOUT 50 MIN</span><small id="sTime">SLOWER ROADS</small></div></div>
 </div>
 <div id="credit">Map © OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors</div>
 <script src="maplibre-gl.js"></script>
@@ -51,6 +51,8 @@ const RED = '#e5383b', GREEN = '#16a34a', SHARED = '#2b2d42';
 const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const lerp = (a, b, k) => a + (b - a) * k;
 let R, TL, map, views = {};
+// 21 Dec (mix v4): the panel's words and numbers come from the spec (timeline.json panel_text); these are the pilot's.
+let PT = { fast_label: 'Via the A1 motorway', free_label: 'Toll-free road', km_fast: 394, km_free: 359, save: 'SAVE ABOUT €27', save_small: 'ROAMGEM ESTIMATE', time: '+ ABOUT 50 MIN', time_small: 'SLOWER ROADS' };
 
 // Contiguous runs of one kind (shared / only this road) up to fraction p of the road.
 function runs(line, p, keepShared) {
@@ -101,8 +103,8 @@ window.setT = async function (t) {
   // bottom panel: km count up with the roads, saving and time from the catch on
   const panel = document.getElementById('panel');
   const pin = ease((t - TL.panel) / 0.3); panel.style.opacity = pin; panel.style.transform = `translateY(${(1 - pin) * 40}px)`;
-  document.getElementById('kmFast').textContent = Math.round(394 * p) + ' km';
-  document.getElementById('kmFree').textContent = Math.round(359 * p) + ' km';
+  document.getElementById('kmFast').textContent = Math.round(PT.km_fast * p) + ' km';
+  document.getElementById('kmFree').textContent = Math.round(PT.km_free * p) + ' km';
   const ex = document.getElementById('extra');
   const exIn = ease((t - TL.extra) / 0.25); ex.style.display = t >= TL.extra ? 'flex' : 'none'; ex.style.opacity = exIn;
   document.getElementById('save').style.transform = `scale(${t >= TL.extra ? 1 + 0.08 * Math.max(0, 1 - (t - TL.extra) / 0.4) : 1})`;
@@ -121,6 +123,8 @@ window.setT = async function (t) {
 
 (async () => {
   [R, TL] = await Promise.all([fetch('routes.json').then((r) => r.json()), fetch('timeline.json').then((r) => r.json())]);
+  PT = { ...PT, ...(TL.panel_text || {}) };
+  for (const [id, k] of [['lFast', 'fast_label'], ['lFree', 'free_label'], ['tSave', 'save'], ['sSave', 'save_small'], ['tTime', 'time'], ['sTime', 'time_small']]) document.getElementById(id).textContent = PT[k];
   map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', center: [16, 44.6], zoom: 7,
     interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true });
   map.on('load', () => {

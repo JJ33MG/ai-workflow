@@ -1,0 +1,564 @@
+{
+ "_what": "Concept 2, how to skip the tolls (RoamGem 41). Every topic-specific value of pilot2_skip_tolls.py; copy for a new toll trip. Times are seconds or expressions over the spoken lines: <key> = when line <key> starts, <key>.dur = its length, <key>.end = start + length, plus the names in vars.",
+ "slug": "skip_the_tolls",
+ "out_prefix": "pilot2",
+ "work": "/tmp/claude-0/pilot2",
+ "trip_id": "cmxxgbyzl0004jjh8e0vmgscx",
+ "music": "music/839.mp3",
+ "end_note": "Costs are estimates · prices of 22 Nov 2026",
+ "hooks": [
+  "How to drive Zagreb to Split without paying a single toll.",
+  "Zagreb to Split: the toll-free road is 35 km shorter.",
+  "One turn after Udbina saves you €19.",
+  "Everyone takes the A1 to Split. You don't have to.",
+  "€27 back on Zagreb to Split: here's the exact route."
+ ],
+ "hook_pick": 1,
+ "lines": [
+  [
+   "h",
+   "Zagreb to Split: the toll-free road is thirty-five kilometres shorter."
+  ],
+  [
+   "q",
+   "And twenty-seven euros cheaper. Here's how."
+  ],
+  [
+   "d1",
+   "Day one: skip the A1 at Lučko. Go south through Pisarovina."
+  ],
+  [
+   "d1b",
+   "Past Karlovac, you rejoin the D1 to Plitvice."
+  ],
+  [
+   "d2",
+   "Day two: past Udbina, the fast route turns off for the A1. Don't."
+  ],
+  [
+   "d2b",
+   "Stay on the D1: Gračac, Knin, Muć, Klis, Split."
+  ],
+  [
+   "r",
+   "The catch? About fifty minutes more."
+  ],
+  [
+   "app",
+   "RoamGem checks the toll-free road on every trip you plan."
+  ],
+  [
+   "e",
+   "Would you take it?"
+  ]
+ ],
+ "gaps": {
+  "h": 0.15,
+  "q": 0.45,
+  "d1": 0.2,
+  "d1b": 0.5,
+  "d2": 0.15,
+  "d2b": 0.3,
+  "r": 0.25,
+  "app": 0.25,
+  "e": 0.0
+ },
+ "phonemes": {
+  "plˈɪtvɪs": "plˈɪtviːtsɛ",
+  "lˈʌtʃkoʊ": "lˈuːtʃkɔ",
+  "pˈɪsɐɹˌɑːvɪnə": "pˌiːsɑːɹˈɔːviːnɑː",
+  "ʌdbˈiːnə": "ˈuːdbiːnɑː",
+  "ɡɹˈætʃæk": "ɡɹˈɑːtʃɑːts",
+  "mˈʌk": "mˈuːtʃ",
+  "klˈaɪz": "klˈiːs",
+  "nˈɪn": "knˈiːn",
+  "kˈɑːɹləvˌæk": "kˈɑːɹlɔvɑːts"
+ },
+ "vars": {
+  "draw_end": "h+3.6"
+ },
+ "panel": {
+  "fast_label": "Via the A1 motorway",
+  "free_label": "Toll-free road",
+  "km_fast": 394,
+  "km_free": 359,
+  "save": "SAVE ABOUT €27",
+  "save_small": "ROAMGEM ESTIMATE",
+  "time": "+ ABOUT 50 MIN",
+  "time_small": "SLOWER ROADS"
+ },
+ "app_caps": [
+  [
+   "THE REAL TRIP PAGE · ROAMGEM.COM",
+   "CHECKED ON EVERY TRIP"
+  ],
+  [
+   "YOUR CALL",
+   "WOULD YOU TAKE IT?"
+  ]
+ ],
+ "thumb": {
+  "at": "r+1.3",
+  "kicker": "ZAGREB → PLITVICE → SPLIT",
+  "head": "THE TOLL-FREE ROAD IS 35 KM SHORTER"
+ },
+ "stage": {
+  "drift": true,
+  "draw": [
+   -0.5,
+   "draw_end"
+  ],
+  "panel": "q",
+  "extra": "r+0.35",
+  "views": {
+   "z0": {
+    "center": [
+     15.92,
+     45.68
+    ],
+    "zoom": 8.4
+   },
+   "all": {
+    "bounds": [
+     [
+      15.5,
+      43.45
+     ],
+     [
+      16.6,
+      45.85
+     ]
+    ],
+    "padding": {
+     "top": 300,
+     "bottom": 400,
+     "left": 70,
+     "right": 90
+    }
+   },
+   "d1": {
+    "bounds": [
+     [
+      15.5,
+      45.38
+     ],
+     [
+      16.02,
+      45.84
+     ]
+    ],
+    "padding": {
+     "top": 290,
+     "bottom": 380,
+     "left": 40,
+     "right": 80
+    }
+   },
+   "udb": {
+    "bounds": [
+     [
+      15.56,
+      44.37
+     ],
+     [
+      15.9,
+      44.62
+     ]
+    ],
+    "padding": {
+     "top": 290,
+     "bottom": 380,
+     "left": 40,
+     "right": 80
+    }
+   },
+   "d2": {
+    "bounds": [
+     [
+      15.62,
+      43.45
+     ],
+     [
+      16.62,
+      44.6
+     ]
+    ],
+    "padding": {
+     "top": 270,
+     "bottom": 390,
+     "left": 50,
+     "right": 90
+    }
+   }
+  },
+  "cams": [
+   {
+    "t": 0,
+    "v": "z0"
+   },
+   {
+    "t": "draw_end",
+    "v": "all",
+    "move": "draw_end-0.2"
+   },
+   {
+    "t": "d1+0.35",
+    "v": "d1",
+    "move": 1.0
+   },
+   {
+    "t": "d2+0.3",
+    "v": "udb",
+    "move": 1.1
+   },
+   {
+    "t": "d2b.end+0.1",
+    "v": "d2",
+    "move": "d2b.dur"
+   },
+   {
+    "t": "r+0.7",
+    "v": "all",
+    "move": 1.0
+   }
+  ],
+  "caps": [
+   {
+    "t": 0,
+    "kicker": "ZAGREB → PLITVICE → SPLIT",
+    "head": "THE TOLL-FREE ROAD IS 35 KM SHORTER"
+   },
+   {
+    "t": "q",
+    "kicker": "ZAGREB → PLITVICE → SPLIT",
+    "head": "AND ABOUT €27 CHEAPER",
+    "subs": [
+     [
+      "q+1.3",
+      "HERE'S EXACTLY HOW ↓"
+     ]
+    ]
+   },
+   {
+    "t": "d1",
+    "kicker": "DAY 1 · ZAGREB → PLITVICE",
+    "head": "SKIP THE A1 AT LUČKO",
+    "subs": [
+     [
+      "d1+2.2",
+      "GO SOUTH THROUGH PISAROVINA"
+     ]
+    ]
+   },
+   {
+    "t": "d1b",
+    "kicker": "DAY 1 · ZAGREB → PLITVICE",
+    "head": "REJOIN THE D1 PAST KARLOVAC",
+    "subs": [
+     [
+      "d1b+1.6",
+      "SAME ROAD TO PLITVICE"
+     ]
+    ]
+   },
+   {
+    "t": "d2",
+    "kicker": "DAY 2 · PLITVICE → SPLIT",
+    "head": "PAST UDBINA, DON'T TURN OFF FOR THE A1"
+   },
+   {
+    "t": "d2b",
+    "kicker": "DAY 2 · PLITVICE → SPLIT",
+    "head": "STAY ON THE D1",
+    "join": " · ",
+    "subs": [
+     [
+      "d2b+1.22",
+      "GRAČAC"
+     ],
+     [
+      "d2b+1.70",
+      "KNIN"
+     ],
+     [
+      "d2b+2.17",
+      "MUĆ"
+     ],
+     [
+      "d2b+2.63",
+      "KLIS"
+     ],
+     [
+      "d2b+3.12",
+      "SPLIT"
+     ]
+    ]
+   },
+   {
+    "t": "r",
+    "kicker": "THE CATCH",
+    "head": "ABOUT 50 MIN MORE",
+    "subs": [
+     [
+      "r+0.9",
+      "SLOWER ROADS, NO MOTORWAY"
+     ]
+    ]
+   }
+  ],
+  "marks": [
+   {
+    "t": 0,
+    "until": "d2",
+    "kind": "town",
+    "text": "Zagreb",
+    "at": [
+     15.9773,
+     45.8131
+    ],
+    "dy": -26
+   },
+   {
+    "t": "draw_end-0.4",
+    "until": "d1",
+    "kind": "town",
+    "text": "Split",
+    "at": [
+     16.44,
+     43.5116
+    ],
+    "dy": 26
+   },
+   {
+    "t": "h+1.2",
+    "until": "d1",
+    "kind": "pill",
+    "text": "A1 · TOLLS",
+    "color": "#e5383b",
+    "at": {
+     "route": "fast",
+     "km": 30
+    },
+    "dx": -78
+   },
+   {
+    "t": "h+1.6",
+    "until": "d1",
+    "kind": "pill",
+    "text": "TOLL-FREE",
+    "color": "#16a34a",
+    "at": {
+     "route": "free",
+     "km": 38
+    },
+    "dx": 70
+   },
+   {
+    "t": "d1+1.3",
+    "until": "d2",
+    "kind": "town",
+    "text": "Lučko",
+    "at": [
+     15.884,
+     45.7611
+    ],
+    "dx": -48,
+    "dy": -6
+   },
+   {
+    "t": "d1+1.0",
+    "until": "d2",
+    "kind": "pill",
+    "text": "A1 · TOLLS",
+    "color": "#e5383b",
+    "at": {
+     "route": "fast",
+     "km": 32
+    },
+    "dx": -80
+   },
+   {
+    "t": "d1+2.4",
+    "until": "d2",
+    "kind": "pill",
+    "text": "TOLL-FREE",
+    "color": "#16a34a",
+    "at": {
+     "route": "free",
+     "km": 26
+    },
+    "dx": 72
+   },
+   {
+    "t": "d1+2.9",
+    "until": "d2",
+    "kind": "town",
+    "text": "Pisarovina",
+    "at": [
+     15.86,
+     45.5855
+    ],
+    "dx": 64
+   },
+   {
+    "t": "d1b+0.3",
+    "until": "d2",
+    "kind": "town",
+    "text": "Karlovac",
+    "at": [
+     15.5486,
+     45.4893
+    ],
+    "dx": -10,
+    "dy": -28
+   },
+   {
+    "t": "d1b+1.0",
+    "until": "d2",
+    "kind": "dot",
+    "at": [
+     15.609,
+     45.426
+    ]
+   },
+   {
+    "t": "d1b+1.0",
+    "until": "d2",
+    "kind": "pill",
+    "text": "BACK ON THE D1",
+    "color": "#2b2d42",
+    "at": [
+     15.609,
+     45.426
+    ],
+    "dx": 30,
+    "dy": 34
+   },
+   {
+    "t": "d2+0.9",
+    "until": "r",
+    "kind": "town",
+    "text": "Udbina",
+    "at": [
+     15.7665,
+     44.5318
+    ],
+    "dx": 50,
+    "dy": -6
+   },
+   {
+    "t": "d2+1.2",
+    "until": "r",
+    "kind": "dot",
+    "at": [
+     15.7508,
+     44.5067
+    ]
+   },
+   {
+    "t": "d2+1.9",
+    "until": "d2b+0.9",
+    "kind": "pill",
+    "text": "TO THE A1 · TOLLS",
+    "color": "#e5383b",
+    "at": {
+     "route": "fast",
+     "km": 197
+    },
+    "dy": -30
+   },
+   {
+    "t": "d2+3.4",
+    "until": "r",
+    "kind": "pill",
+    "text": "STAY ON THE D1",
+    "color": "#16a34a",
+    "at": {
+     "route": "free",
+     "km": 214
+    },
+    "dx": -78
+   },
+   {
+    "t": "d2b+1.22",
+    "until": "r+0.4",
+    "kind": "town",
+    "text": "Gračac",
+    "at": [
+     15.8469,
+     44.2989
+    ],
+    "dx": 46,
+    "dy": 0
+   },
+   {
+    "t": "d2b+1.70",
+    "until": "r+0.4",
+    "kind": "town",
+    "text": "Knin",
+    "at": [
+     16.1994,
+     44.0408
+    ],
+    "dx": 46,
+    "dy": 0
+   },
+   {
+    "t": "d2b+2.17",
+    "until": "r+0.4",
+    "kind": "town",
+    "text": "Muć",
+    "at": [
+     16.4771,
+     43.691
+    ],
+    "dx": 46,
+    "dy": 0
+   },
+   {
+    "t": "d2b+2.63",
+    "until": "r+0.4",
+    "kind": "town",
+    "text": "Klis",
+    "at": [
+     16.5226,
+     43.5597
+    ],
+    "dx": 46,
+    "dy": 0
+   },
+   {
+    "t": "d2b+3.12",
+    "until": "r+0.4",
+    "kind": "town",
+    "text": "Split",
+    "at": [
+     16.44,
+     43.5116
+    ],
+    "dx": -40,
+    "dy": 22
+   },
+   {
+    "t": "r+0.5",
+    "kind": "town",
+    "text": "Zagreb",
+    "at": [
+     15.9773,
+     45.8131
+    ],
+    "dy": -26
+   },
+   {
+    "t": "r+0.5",
+    "kind": "town",
+    "text": "Split",
+    "at": [
+     16.44,
+     43.5116
+    ],
+    "dy": 26
+   }
+  ]
+ }
+}

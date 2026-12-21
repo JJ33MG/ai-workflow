@@ -28,33 +28,36 @@ Facts, only from RoamGem (read 21 Dec 2026):
   Udbina (44.507 N, 15.751 E).
 Not said: per-day savings (not shown by the app), road quality beyond "slower roads".
 """
-import json, os, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = "/tmp/claude-0/pilot2"
+
+
+def arg(name, default=None):
+    a = sys.argv
+    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else default
+
+
+# Daily use (mix v4, 21 Dec): every topic-specific value lives in a JSON spec (specs/pilot2_skip_tolls.json = this pilot).
+SPEC_PATH = arg("--spec", os.path.join(HERE, "specs", "pilot2_skip_tolls.json"))
+SPEC = json.load(open(SPEC_PATH))
+WORK = SPEC["work"]
 WEB, VOICE = f"{WORK}/web", f"{WORK}/voice"
-OUT = "/home/user/roamgem-social"
-TRIP = "cmxxgbyzl0004jjh8e0vmgscx"
+OUT = arg("--out", "/home/user/roamgem-social")
+NAME = f"{SPEC.get('out_prefix', 'pilot2')}_{{v}}_{SPEC['slug']}"
+TRIP = SPEC["trip_id"]
 FPS = 30
-MUSIC = "/tmp/claude-0/reel/music/135.mp3"
+MUSIC = SPEC["music"] if os.path.isabs(SPEC["music"]) else os.path.join(WORK, SPEC["music"])
 BEBAS = "/usr/share/fonts/opentype/bebas-neue/BebasNeue-Bold.otf"
 INTER = "/usr/share/fonts/opentype/inter/Inter-{}.otf"
 NODE = {**os.environ, "NODE_PATH": "/opt/node-tools/node_modules"}
 
-LINES = [
-    ('h', 'Zagreb to Split: the toll-free road is thirty-five kilometres shorter.'),
-    ('q', "And twenty-seven euros cheaper. Here's how."),
-    ('d1', 'Day one: skip the A1 at Lučko. Go south through Pisarovina.'),
-    ('d1b', 'Past Karlovac, you rejoin the D1 to Plitvice.'),
-    ('d2', "Day two: past Udbina, the fast route turns off for the A1. Don't."),
-    ('d2b', 'Stay on the D1: Gračac, Knin, Muć, Klis, Split.'),
-    ('r', 'The catch? About fifty minutes more.'),
-    ('app', 'RoamGem checks the toll-free road on every trip you plan.'),
-    ('e', 'Would you take it?'),
-]
+assert len(SPEC["hooks"]) == 5, "write 5 hook candidates and pick the strongest"
+LINES = [tuple(x) for x in SPEC["lines"]]
+assert {"r", "app", "e"} <= {k for k, _ in LINES}, "lines need r (the catch), app (the trip page) and e (the question)"
 os.makedirs(WORK, exist_ok=True); json.dump(LINES, open(f"{WORK}/lines.json", "w"))  # read by pilot2_voice.py (TTS venv)
-GAPS = {"h": 0.15, "q": 0.45, "d1": 0.2, "d1b": 0.5, "d2": 0.15, "d2b": 0.3, "r": 0.25, "app": 0.25, "e": 0.0}
+GAPS = SPEC["gaps"]
 END = 1.6  # end card
 
 
@@ -72,64 +75,53 @@ def point_at(line, km):
     return line[-1][:2]
 
 
+def resolver(d, st):
+    """Times in the spec: a number, or an expression over the lines (<key>, <key>.dur, <key>.end) and the spec's vars."""
+    env = {}
+    for k in st: env[k], env[f"{k}.dur"], env[f"{k}.end"] = st[k], d[k], st[k] + d[k]
+    def ev(x):
+        if isinstance(x, (int, float)): return float(x)
+        expr = re.sub(r"[A-Za-z_][A-Za-z0-9_]*(?:\.(?:dur|end))?", lambda m: repr(env[m.group(0)]), x)
+        if not re.fullmatch(r"[0-9.+\-*/() e]+", expr): raise ValueError(f"bad time expression: {x}")
+        return float(eval(expr, {"__builtins__": {}}))
+    for k, v in SPEC.get("vars", {}).items(): env[k] = ev(v)
+    return ev
+
+
 def stage_timeline(d, st):
     R = json.load(open(f"{WEB}/routes.json"))
-    fast, free = R["fast"], R["free"]
-    Z, SPLIT = [15.9773, 45.8131], [16.44, 43.5116]
-    k1 = "DAY 1 · ZAGREB → PLITVICE"
-    k2 = "DAY 2 · PLITVICE → SPLIT"
-    d2b = st["d2b"]
-    towns = [(1.22, "Gračac", [15.8469, 44.2989]), (1.70, "Knin", [16.1994, 44.0408]), (2.17, "Muć", [16.4771, 43.6910]),
-             (2.63, "Klis", [16.5226, 43.5597]), (3.12, "Split", SPLIT)]
-    draw_end = st["h"] + 3.6
+    ev = resolver(d, st)
+    S = SPEC["stage"]
+    at = lambda a: point_at(R[a["route"]], a["km"]) if isinstance(a, dict) else a
     tl = {
-        "drift": True,
-        "draw": [-0.5, draw_end],
-        "panel": st["q"],
-        "extra": st["r"] + 0.35,
-        "views": {
-            "z0": {"center": [15.92, 45.68], "zoom": 8.4},
-            "all": {"bounds": [[15.5, 43.45], [16.6, 45.85]], "padding": {"top": 300, "bottom": 400, "left": 70, "right": 90}},
-            "d1": {"bounds": [[15.5, 45.38], [16.02, 45.84]], "padding": {"top": 290, "bottom": 380, "left": 40, "right": 80}},
-            "udb": {"bounds": [[15.56, 44.37], [15.9, 44.62]], "padding": {"top": 290, "bottom": 380, "left": 40, "right": 80}},
-            "d2": {"bounds": [[15.62, 43.45], [16.62, 44.6]], "padding": {"top": 270, "bottom": 390, "left": 50, "right": 90}},
-        },
-        "cams": [{"t": 0, "v": "z0"}, {"t": draw_end, "v": "all", "move": draw_end - 0.2},
-                 {"t": st["d1"] + 0.35, "v": "d1", "move": 1.0}, {"t": st["d2"] + 0.3, "v": "udb", "move": 1.1},
-                 {"t": d2b + d["d2b"] + 0.1, "v": "d2", "move": d["d2b"]}, {"t": st["r"] + 0.7, "v": "all", "move": 1.0}],
-        "caps": [
-            {"t": 0, "kicker": "ZAGREB → PLITVICE → SPLIT", "head": "THE TOLL-FREE ROAD IS 35\u00a0KM SHORTER"},
-            {"t": st["q"], "kicker": "ZAGREB → PLITVICE → SPLIT", "head": "AND ABOUT €27 CHEAPER", "subs": [[st["q"] + 1.3, "HERE'S EXACTLY HOW ↓"]]},
-            {"t": st["d1"], "kicker": k1, "head": "SKIP THE A1 AT LUČKO", "subs": [[st["d1"] + 2.2, "GO SOUTH THROUGH PISAROVINA"]]},
-            {"t": st["d1b"], "kicker": k1, "head": "REJOIN THE D1 PAST KARLOVAC", "subs": [[st["d1b"] + 1.6, "SAME ROAD TO PLITVICE"]]},
-            {"t": st["d2"], "kicker": k2, "head": "PAST UDBINA, DON'T TURN OFF FOR THE A1"},
-            {"t": d2b, "kicker": k2, "head": "STAY ON THE D1", "join": " · ", "subs": [[d2b + a, n.upper()] for a, n, _ in towns]},
-            {"t": st["r"], "kicker": "THE CATCH", "head": "ABOUT 50\u00a0MIN MORE", "subs": [[st["r"] + 0.9, "SLOWER ROADS, NO MOTORWAY"]]},
-        ],
-        "marks": [
-            {"t": 0, "until": st["d2"], "kind": "town", "text": "Zagreb", "at": Z, "dy": -26},
-            {"t": draw_end - 0.4, "until": st["d1"], "kind": "town", "text": "Split", "at": SPLIT, "dy": 26},
-            {"t": st["h"] + 1.2, "until": st["d1"], "kind": "pill", "text": "A1 · TOLLS", "color": "#e5383b", "at": point_at(fast, 30), "dx": -78},
-            {"t": st["h"] + 1.6, "until": st["d1"], "kind": "pill", "text": "TOLL-FREE", "color": "#16a34a", "at": point_at(free, 38), "dx": 70},
-            {"t": st["d1"] + 1.3, "until": st["d2"], "kind": "town", "text": "Lučko", "at": [15.884, 45.7611], "dx": -48, "dy": -6},
-            {"t": st["d1"] + 1.0, "until": st["d2"], "kind": "pill", "text": "A1 · TOLLS", "color": "#e5383b", "at": point_at(fast, 32), "dx": -80},
-            {"t": st["d1"] + 2.4, "until": st["d2"], "kind": "pill", "text": "TOLL-FREE", "color": "#16a34a", "at": point_at(free, 26), "dx": 72},
-            {"t": st["d1"] + 2.9, "until": st["d2"], "kind": "town", "text": "Pisarovina", "at": [15.86, 45.5855], "dx": 64},
-            {"t": st["d1b"] + 0.3, "until": st["d2"], "kind": "town", "text": "Karlovac", "at": [15.5486, 45.4893], "dx": -10, "dy": -28},
-            {"t": st["d1b"] + 1.0, "until": st["d2"], "kind": "dot", "at": [15.609, 45.426]},
-            {"t": st["d1b"] + 1.0, "until": st["d2"], "kind": "pill", "text": "BACK ON THE D1", "color": "#2b2d42", "at": [15.609, 45.426], "dx": 30, "dy": 34},
-            {"t": st["d2"] + 0.9, "until": st["r"], "kind": "town", "text": "Udbina", "at": [15.7665, 44.5318], "dx": 50, "dy": -6},
-            {"t": st["d2"] + 1.2, "until": st["r"], "kind": "dot", "at": [15.7508, 44.5067]},
-            {"t": st["d2"] + 1.9, "until": d2b + 0.9, "kind": "pill", "text": "TO THE A1 · TOLLS", "color": "#e5383b", "at": point_at(fast, 197), "dy": -30},
-            {"t": st["d2"] + 3.4, "until": st["r"], "kind": "pill", "text": "STAY ON THE D1", "color": "#16a34a", "at": point_at(free, 214), "dx": -78},
-        ] + [{"t": d2b + a, "until": st["r"] + 0.4, "kind": "town", "text": n, "at": at, "dx": 46 if n != "Split" else -40, "dy": 0 if n != "Split" else 22}
-             for a, n, at in towns] + [
-            {"t": st["r"] + 0.5, "kind": "town", "text": "Zagreb", "at": Z, "dy": -26},
-            {"t": st["r"] + 0.5, "kind": "town", "text": "Split", "at": SPLIT, "dy": 26},
-        ],
+        "drift": S.get("drift", True),
+        "draw": [ev(x) for x in S["draw"]],
+        "panel": ev(S["panel"]),
+        "extra": ev(S["extra"]),
+        "views": S["views"],
+        "cams": [{**c, "t": ev(c["t"]), **({"move": ev(c["move"])} if "move" in c else {})} for c in S["cams"]],
+        "caps": [{**c, "t": ev(c["t"]), **({"subs": [[ev(a), b] for a, b in c["subs"]]} if "subs" in c else {})} for c in S["caps"]],
+        "marks": [{**m, "t": ev(m["t"]), **({"until": ev(m["until"])} if "until" in m else {}), "at": at(m["at"])} for m in S["marks"]],
+        "panel_text": SPEC["panel"],
     }
     json.dump(tl, open(f"{WEB}/timeline.json", "w"), indent=1)
     return tl
+
+
+def prep():
+    """A new topic: the trip from roamgem.com, RoamGem's two roads, the voice, and the real trip page (chip + still)."""
+    import urllib.request
+    os.makedirs(WEB, exist_ok=True)
+    trip = f"{WORK}/trip.json"
+    if not os.path.exists(trip):
+        with urllib.request.urlopen(f"https://roamgem.com/api/trips/{TRIP}", timeout=60) as r: open(trip, "wb").write(r.read())
+    subprocess.run([sys.executable, f"{HERE}/pilot2_routes.py", trip, f"{WEB}/routes.json"], check=True)
+    for f in ("maplibre-gl.js", "maplibre-gl.css"):
+        if not os.path.exists(f"{WEB}/{f}"):
+            urllib.request.urlretrieve(f"https://unpkg.com/maplibre-gl@4.7.1/dist/{f}", f"{WEB}/{f}")
+    json.dump(SPEC.get("phonemes", {}), open(f"{WORK}/phonemes.json", "w"), ensure_ascii=False)
+    subprocess.run(["/tmp/claude-0/tts/bin/python", f"{HERE}/pilot2_voice.py", f"{WORK}/lines.json", VOICE, f"{WORK}/phonemes.json"], check=True)
+    subprocess.run(["node", f"{HERE}/pilot2_app.cjs", TRIP, f"{WORK}/app"], check=True, env=NODE)
 
 
 def serve():
@@ -216,7 +208,7 @@ def end_frame(u):
     pw = f2.getlength("PLAN YOURS FREE") + 90
     d.rounded_rectangle(((W - pw) / 2, 940, (W + pw) / 2, 1050), 55, fill=YELLOW)
     d.text((W / 2, 995), "PLAN YOURS FREE", font=f2, fill=DARK, anchor="mm")
-    d.text((W / 2, 1130), "Costs are estimates · prices of 22 Nov 2026", font=f3, fill=(170, 170, 176), anchor="mm")
+    d.text((W / 2, 1130), SPEC["end_note"], font=f3, fill=(170, 170, 176), anchor="mm")
     return im
 
 
@@ -234,7 +226,7 @@ def compose(d, st):
     n = n_map
     while n / FPS < app_end:
         t = n / FPS
-        cap = ("THE REAL TRIP PAGE · ROAMGEM.COM", "CHECKED ON EVERY TRIP") if t < st["e"] else ("YOUR CALL", "WOULD YOU TAKE IT?")
+        cap = tuple(SPEC["app_caps"][0] if t < st["e"] else SPEC["app_caps"][1])
         app_frame(hi, chip, t - st["app"], last, cap).save(f"{fr}/{n:05d}.jpg", quality=93); n += 1
     e0 = n
     while (n - e0) / FPS < END:
@@ -254,7 +246,7 @@ def loudnorm(src, out, extra=None):
 
 
 def audio(d, st, total, voice):
-    music = f"{WORK}/music/839.mp3"
+    music = MUSIC
     mix = f"{WORK}/mix_{'a' if voice else 'b'}.wav"
     fade = f"afade=t=out:st={total - 1.2:.2f}:d=1.2"
     if voice:
@@ -287,14 +279,17 @@ def thumbnail(src_frame, out):
         d.line((0, y, W, y), fill=DARK) if y < 410 else None
     band = Image.new("RGB", (W, 60), DARK); m = Image.linear_gradient("L").resize((W, 60)).transpose(Image.FLIP_TOP_BOTTOM)
     im.paste(band, (0, 410), m)
-    caption(im, "ZAGREB → PLITVICE → SPLIT", "THE TOLL-FREE ROAD IS 35\u00a0KM SHORTER", y=60)
+    caption(im, SPEC["thumb"]["kicker"], SPEC["thumb"]["head"], y=60)
     im.save(out, quality=92)
 
 
 if __name__ == "__main__":
+    pos = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] not in ("--spec", "--out")]
+    what = pos[0] if pos else "all"
+    if what == "prep":
+        prep()
     d, st = timeline()
     stage_timeline(d, st)
-    what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what == "test":
         capture_map(float(sys.argv[2]), float(sys.argv[3]), f"{WORK}/test")
     if what in ("all", "map"):
@@ -303,8 +298,8 @@ if __name__ == "__main__":
         total = compose(d, st)
         os.makedirs(OUT, exist_ok=True)
         for v, slug in (("a", True), ("b", False)):
-            out = f"{OUT}/pilot2_{v}_skip_the_tolls.mp4"
+            out = f"{OUT}/{NAME.format(v=v)}.mp4"
             encode(total, audio(d, st, total, slug), out)
-            thumbnail(f"{WORK}/frames/{round((st['r'] + 1.3) * FPS):05d}.jpg", out[:-4] + ".jpg")
+            thumbnail(f"{WORK}/frames/{round(resolver(d, st)(SPEC['thumb']['at']) * FPS):05d}.jpg", out[:-4] + ".jpg")
             print(out, round(total, 2))
     print(json.dumps({k: round(v, 2) for k, v in st.items()}))

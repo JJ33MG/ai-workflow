@@ -128,7 +128,11 @@ export interface KeptVideo { business: string; title: string; videoUrl: string; 
   /** When the file was last swapped for a remade one (replaceVideoFile, 12 Dec). */
   replacedAt?: string;
   /** The file it replaced, when that was a sound-only remaster of an approved video (remasterLibraryFile, 14 Dec). */
-  replacedFrom?: string }
+  replacedFrom?: string;
+  /** 21 Dec (RoamGem mix v4): a separate file for Instagram and Facebook (version B: no voice, big captions + music) with
+   *  its caption and sound. videoUrl (version A) goes to YouTube; the autopost sends this one to Instagram + Facebook. */
+  social?: SocialVersion }
+export interface SocialVersion { videoUrl: string; caption: string; sound: string }
 
 export async function videoLibrary(): Promise<KeptVideo[]> {
   return (await getSetting<KeptVideo[]>(LIBRARY_KEY)) ?? [];
@@ -171,7 +175,13 @@ export async function markPosted(videoUrl: string, postedUrl: string): Promise<b
 }
 
 /** Sets the thumbnail and the YouTube text of a kept video; only fields given change. */
-export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string; note?: string }): Promise<boolean> {
+export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string; note?: string; social?: SocialVersion }): Promise<boolean> {
+  if (kit.social) {
+    if (!/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.mp4$/.test(kit.social.videoUrl ?? "")) throw new Error("De Instagram/Facebook-versie moet op onze eigen opslag staan (/files/videos/…mp4).");
+    if (kit.social.videoUrl === videoUrl) throw new Error("De Instagram/Facebook-versie is een ander bestand dan de YouTube-versie.");
+    if (!kit.social.caption?.trim()) throw new Error("De Instagram/Facebook-versie heeft een caption nodig.");
+    if (!kit.social.sound?.trim()) throw new Error("Een video zonder geluid gaat nooit naar buiten: geef het geluid van de Instagram/Facebook-versie op.");
+  }
   if (kit.captionsUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.srt$/.test(kit.captionsUrl)) throw new Error("De ondertitels moeten op onze eigen opslag staan (/files/videos/…srt).");
   if (kit.thumbUrl && !/^https:\/\/[^/]+\/files\/videos\/[\w-]+\.(jpg|png)$/.test(kit.thumbUrl)) throw new Error("De thumbnail moet op onze eigen opslag staan (/files/videos/…jpg of png).");
   return updateKept(videoUrl, (v) => {
@@ -181,6 +191,7 @@ export async function setUploadKit(videoUrl: string, kit: { thumbUrl?: string; y
     if (kit.ytDescription != null) v.ytDescription = kit.ytDescription.slice(0, 5000);
     if (kit.ytTags != null) v.ytTags = kit.ytTags.slice(0, 500);
     if (kit.note != null) v.note = kit.note.slice(0, NOTE_MAX);
+    if (kit.social) v.social = { videoUrl: kit.social.videoUrl, caption: kit.social.caption.slice(0, 2200), sound: kit.social.sound.trim() };
     return true;
   });
 }

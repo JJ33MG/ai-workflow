@@ -1,0 +1,55 @@
+{
+  "_what": "Concept 3, famous place -> nearby gem (RoamGem 39). Every topic-specific value of pilot3_hallstatt_gem.py; copy this file for a new topic.",
+  "slug": "hallstatt_gem",
+  "out_prefix": "pilot3",
+  "work": "/tmp/claude-0/pilot3",
+  "trip_id": "cmxig7imo002sa4agvsmeqnlz",
+  "trip_title": "Munich to Hallstatt",
+  "plan_typing": { "from": "Munich", "to": "Hallstatt", "days": "3" },
+  "gem_day": 2,
+  "gem_name": "Vorderer Gosausee",
+  "gem_rated_text": "Real place, rated 4.9",
+  "gem_photo": "gem/gosau1600.jpg",
+  "gem_photo_center_x": 0.47,
+  "music": "music/614.mp3",
+  "music_rise": 69.8,
+  "clips": {
+    "hook": { "file": "clips/294129.mp4", "start": 4.0, "x": 0.12 },
+    "tease": { "file": "clips/181518.mp4", "start": 3.0, "x": 0.22 }
+  },
+  "hooks": [
+    "Everyone goes to Hallstatt. Eleven kilometres away is this.",
+    "You've seen Hallstatt. You haven't seen this.",
+    "Skip the Hallstatt crowds: this lake is 11 km away.",
+    "Hallstatt is the postcard. This is the secret.",
+    "Don't stop in Hallstatt. Drive 11 km further."
+  ],
+  "hook_pick": 0,
+  "lines": [
+    ["h1", "Everyone goes to Hallstatt."],
+    ["h2", "But eleven kilometres away, there's this."],
+    ["g", "The Vorderer Gosausee. Rated four point nine, by over two thousand Google reviewers."],
+    ["p", "And you don't need to know it exists. You type Munich to Hallstatt into RoamGem,"],
+    ["d", "and on day two, between Salzburg and Hallstatt, there it is, right on your drive."],
+    ["c", "A real place, checked on Google. One tap opens it in Maps."],
+    ["x", "Save this for your Austria trip."]
+  ],
+  "secs_b": { "h1": 2.0, "h2": 1.9, "g": 4.4, "p": 3.6, "d": 4.6, "c": 4.0, "x": 2.2 },
+  "text": {
+    "hook": [["EVERYONE GOES TO", "white"], ["HALLSTATT", "gold"]],
+    "tease": [["11 KM AWAY", "gold"], ["IS THIS", "white"]],
+    "gem": [["VORDERER", "white"], ["GOSAUSEE", "white"]],
+    "rating": "★ 4.9 · 2,220 Google reviews",
+    "distance": "11 km from Hallstatt, as the crow flies",
+    "photo_credit": "Photo: Google Maps",
+    "plan_top": "HOW? TYPE YOUR ROUTE",
+    "plan_sub": "roamgem.com/plan",
+    "day_top": "DAY 2: ON YOUR DRIVE",
+    "day_sub": "Munich to Hallstatt, a real RoamGem trip",
+    "card_top": "REAL · CHECKED ON GOOGLE",
+    "card_sub": "One tap: Open in Google Maps",
+    "save": [["SAVE THIS", "gold"], ["FOR YOUR AUSTRIA TRIP", "white"]],
+    "thumb_top": [["EVERYONE GOES TO", "white"], ["HALLSTATT.", "gold"]],
+    "thumb_bottom": [["11 KM AWAY", "gold"], ["IS THIS", "white"]]
+  }
+}

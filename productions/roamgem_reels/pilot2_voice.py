@@ -1,5 +1,7 @@
 """Pilot 2 helper: the What If voice (Kokoro am_michael) with place names fixed in phonemes. Run with the TTS venv:
-/tmp/claude-0/tts/bin/python pilot2_voice.py <lines.json> <out_dir>   ->  writes <key>.mp3 + durations.json"""
+/tmp/claude-0/tts/bin/python pilot2_voice.py <lines.json> <out_dir> [phonemes.json]  ->  writes <key>.mp3 + durations.json
+phonemes.json (21 Dec, mix v4): {"kokoro's reading": "the right sounds"} for a new trip's place names (the spec's
+"phonemes"); without it the Croatian fixes below are used."""
 import json, os, subprocess, sys
 
 sys.path.insert(0, "/tmp/claude-0/tts")
@@ -11,7 +13,7 @@ FIXES = {
 }
 
 
-def main(lines_path, out):
+def main(lines_path, out, fixes=None):
     import soundfile as sf
     from kokoro_onnx.tokenizer import Tokenizer
     from say import kokoro
@@ -20,7 +22,7 @@ def main(lines_path, out):
     for k, text in json.load(open(lines_path)):
         mp3 = f"{out}/{k}.mp3"
         ph = tok.phonemize(text, "en-us")
-        for a, b in FIXES.items(): ph = ph.replace(a, b)
+        for a, b in (FIXES if fixes is None else fixes).items(): ph = ph.replace(a, b)
         samples, sr = kokoro().create(ph, voice=VOICE, speed=SPEED, is_phonemes=True)
         sf.write(mp3[:-4] + ".wav", samples, sr)
         # Trim the model's leading/trailing silence so lines follow each other tightly.
@@ -33,4 +35,4 @@ def main(lines_path, out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], json.load(open(sys.argv[3])) if len(sys.argv) > 3 else None)

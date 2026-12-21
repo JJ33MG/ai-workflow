@@ -152,4 +152,16 @@ describe("checkVideo: one library video, cached", () => {
     expect(r).toMatchObject({ ok: true, target: "social" });
     expect(await vc.cachedCheck(url("good.mp4"), "social")).toMatchObject({ ok: true });
   });
+
+  // 21 Dec: a RoamGem video's version B (Instagram/Facebook) is its own file; it is checked itself, against A's note.
+  it("checks a video's own Instagram/Facebook file against the note of its library entry", async () => {
+    await keepVideo({ business: "routify", title: "RoamGem 60", videoUrl: url("wide.mp4"), note: "Hallstatt; Gosausee 11 km away" });
+    await setUploadKit(url("wide.mp4"), { social: { videoUrl: url("good.mp4"), caption: "Gosausee, 11 km from Hallstatt. #roadtrip", sound: "Mixkit 135" } });
+    const ask = vi.fn(async () => [] as string[]);
+    const r = await vc.checkVideo(url("good.mp4"), { target: "social", caption: "Gosausee, 11 km from Hallstatt. #roadtrip" }, { ask });
+    expect(r).toMatchObject({ ok: true, target: "social" });
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ note: "Hallstatt; Gosausee 11 km away", business: "routify" }));
+    const other = await vc.checkVideo(url("quiet.mp4"), { target: "social", caption: "x" }, { ask });
+    expect(other.reasons).toContain("staat niet in de videobibliotheek");
+  });
 });

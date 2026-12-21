@@ -1,8 +1,13 @@
-// Capture the live roamgem.com planner step by step (screenshots at 3x) for pilot 1.
+// Capture the live roamgem.com planner step by step (screenshots at 3x) for pilot 1. It plans the trip the way any visitor
+// does (no account, nothing bought). Daily use (mix v4): node pilot1_capture.js <spec.json>  (spec.plan: from, to, pick =
+// a word of the suggestion to choose for "to", days, date; spec.work/cap is where the screenshots go).
 const { chromium } = require('playwright');
 const fs = require('fs');
-const OUT = '/tmp/claude-0/pilot1/cap';
-const [from, to, pick, days, date] = ['Amsterdam', 'Lake Garda', 'Limone', '4', '2027-06-12'];
+const path = require('path');
+const SPEC = JSON.parse(fs.readFileSync(process.argv[2] || path.join(__dirname, 'specs', 'pilot1_app_plans_garda.json'), 'utf8'));
+const OUT = `${SPEC.work}/cap`;
+fs.mkdirSync(OUT, { recursive: true });
+const { from, to, pick, days, date } = SPEC.plan;
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
@@ -29,7 +34,7 @@ const [from, to, pick, days, date] = ['Amsterdam', 'Lake Garda', 'Limone', '4', 
   fs.writeFileSync(`${OUT}/url.txt`, p.url());
   await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(1500);
   await p.screenshot({ path: `${OUT}/result_full.png`, fullPage: true });
-  for (let d = 1; d <= 4; d++) {
+  for (let d = 1; d <= Number(days); d++) {
     await p.getByRole('button', { name: `Day ${d}`, exact: true }).first().click(); await p.waitForTimeout(2500);
     await p.screenshot({ path: `${OUT}/day${d}_full.png`, fullPage: true });
   }

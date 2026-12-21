@@ -3,6 +3,8 @@
 //   checked (lib/videoCheck.ts); a pass is approved exactly as Jarne's Approve tap would (the same executor: a planned
 //   slot, the same caption, the same platforms), a fail goes to Jarne on Telegram with the reasons;
 // - library videos of those YouTube channels that were never sent anywhere get such a request first;
+// - (21 Dec) a library video with its own Instagram/Facebook file (`social`, RoamGem version B) gets a video_post request
+//   for that file, so version A goes to YouTube and version B to Instagram + Facebook, each checked itself;
 // - clipzss Instagram reels that wait for his Publish tap are posted after the check (in the afternoon, so he can
 //   submit them to Content Rewards within the 30 minutes).
 // Safe to re-run: one request per video, a request is decided once (decide() claims it), a clip is posted once.
@@ -15,7 +17,7 @@ import { isActiveBusiness } from "../businesses.js";
 import { autonomy, isAuto, normBusiness, type Autonomy } from "./autonomy.js";
 import { toDigest } from "./notify.js";
 import { checkVideo, type CheckResult, type Target } from "./videoCheck.js";
-import { APPROVED_KEY, videoLibrary, type ApprovedVideo, type KeptVideo } from "./videoPosts.js";
+import { APPROVED_KEY, requestVideoPost, videoLibrary, type ApprovedVideo, type KeptVideo } from "./videoPosts.js";
 import { platformPauses } from "./socialVideo.js";
 import { normTitle, uploadOrder } from "./youtube.js";
 
@@ -153,6 +155,27 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
   const events: AutopostEvent[] = [];
   const wouldDo: string[] = [];
   let checks = 0;
+
+  // 0. (21 Dec, RoamGem mix v4) A library video with its own Instagram/Facebook file (version B, `social`): a quiet
+  // video_post request for that file, to the platforms that may go on their own and are not paused, so step 1 checks
+  // and decides it right away. While none may (paused, or Jarne's toggle off), it simply waits: nothing asked or shown.
+  if (!config.dryRun) {
+    const askedSocial = new Set((await db.approval.findMany({ where: { kind: "video_post" }, select: { payload: true } }))
+      .map((a) => String((a.payload as Record<string, unknown>)?.videoUrl ?? "")));
+    for (const v of (await getSetting<ApprovedVideo[]>(APPROVED_KEY)) ?? []) askedSocial.add(v.videoUrl);
+    for (const v of lib) {
+      if (!v.social || askedSocial.has(v.social.videoUrl) || (only && only !== v.videoUrl && only !== v.social.videoUrl)) continue;
+      const b = normBusiness(v.business);
+      const platforms: string[] = [];
+      for (const p of ["instagram", "facebook"]) if (!pauses[`${b}:${p}`] && !pauses[`${v.business}:${p}`] && (await isAuto(b, p, auto))) platforms.push(p);
+      if (!platforms.length) continue;
+      try {
+        await requestVideoPost({ agentId: "marketing", business: b, title: v.title, videoUrl: v.social.videoUrl, caption: v.social.caption, platforms, sound: v.social.sound });
+      } catch (err) {
+        await log.warn(`Autopost: Instagram/Facebook-versie van ${v.title} niet aangevraagd: ${(err as Error).message}`, undefined, taskId);
+      }
+    }
+  }
 
   // 1. Open requests (from the dashboard, a session or an agent) that the Brain may decide itself.
   const open = await db.approval.findMany({ where: { kind: { in: ["youtube_upload", "video_post"] }, status: "pending" }, orderBy: { createdAt: "asc" } }) as Approval[];

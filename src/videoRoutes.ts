@@ -176,7 +176,8 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
   });
 
   app.post("/api/videos/library/kit", requireAdmin, async (req, res) => {
-    const b = req.body as { videoUrl?: string; thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string; note?: string };
+    // 21 Dec: `social` { videoUrl, caption, sound } = the separate Instagram/Facebook file (RoamGem version B).
+    const b = req.body as { videoUrl?: string; thumbUrl?: string; ytTitle?: string; ytDescription?: string; ytTags?: string; captionsUrl?: string; note?: string; social?: { videoUrl: string; caption: string; sound: string } };
     try {
       res.json({ updated: await setUploadKit(String(b.videoUrl ?? ""), b) });
     } catch (err) {

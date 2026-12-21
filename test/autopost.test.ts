@@ -149,6 +149,61 @@ describe.skipIf(!url)("autopost", async () => {
     // the publisher itself skips the paused platform (socialVideo.publishVideoTask), so Instagram is never tried.
   });
 
+  // 21 Dec (Jarne: the three RoamGem pilots as the daily mix): version A (voice) to YouTube, version B (no voice, big
+  // captions + music) to Instagram and Facebook. Each file is checked itself and goes out once.
+  const rg = async (n: string) => {
+    await setSetting("youtube.links", { UC1: { title: "The Black Box Files", refresh: { iv: "", tag: "", data: "" }, linkedAt: "x" },
+      UC2: { title: "RoamGem", refresh: { iv: "", tag: "", data: "" }, linkedAt: "x" } });
+    await keepVideo({ business: "routify", title: `RoamGem ${n}: Skip the tolls (0:30)`, videoUrl: V(`${n}a`), note: "Zagreb-Split, toll-free saves 27 EUR" });
+    await setUploadKit(V(`${n}a`), { ytTitle: "Skip the tolls", ytDescription: "x #roadtrip #croatia #roamgem", ytTags: "tolls",
+      social: { videoUrl: V(`${n}b`), caption: "Skip Croatia's tolls. #roadtrip", sound: "Mixkit 135" } });
+  };
+
+  it("a RoamGem video goes to YouTube as version A and to Instagram + Facebook as version B, each checked, each once", async () => {
+    await rg("61");
+    const r = await autopostTask({}, { log }, await deps(), AFTERNOON);
+    expect(r).toMatchObject({ auto: 2, toJarne: 0 });
+    expect(checked.sort()).toEqual([V("61a"), V("61b")]);
+    const asks = await db.approval.findMany({ orderBy: { createdAt: "asc" } });
+    expect(asks.map((a) => [a.kind, (a.payload as Record<string, unknown>).videoUrl, a.status]).sort()).toEqual([
+      ["video_post", V("61b"), "executed"], ["youtube_upload", V("61a"), "executed"]]);
+    expect(videos).toEqual([]);  // nothing shown to Jarne
+    const list = await approvedVideos();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ videoUrl: V("61b"), business: "routify", caption: "Skip Croatia's tolls. #roadtrip", platforms: ["instagram", "facebook"], sound: "Mixkit 135" });
+    expect(((await getSetting<{ videoUrl: string }[]>("youtube.planned")) ?? []).map((p) => p.videoUrl)).toEqual([V("61a")]);
+    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    expect(await db.approval.count()).toBe(2);
+    expect(await db.task.count({ where: { type: "video_publish" } })).toBe(1);
+  });
+
+  it("version B waits while Instagram and Facebook are paused or need Jarne, and then goes only where it may", async () => {
+    await setPlatformPause("routify", "instagram", "pauze");
+    await setPlatformPause("routify", "facebook", "pauze");
+    await rg("62");
+    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    expect(checked).toEqual([V("62a")]);
+    expect(await db.approval.count({ where: { kind: "video_post" } })).toBe(0);
+    expect(videos).toEqual([]);  // not shown to Jarne either: it just waits
+    await setPlatformPause("routify", "facebook", null);
+    await setAutonomy("routify", "instagram", false);
+    await setPlatformPause("routify", "instagram", null);
+    await autopostTask({}, { log }, await deps(), AFTERNOON);
+    const post = await db.approval.findFirstOrThrow({ where: { kind: "video_post" } });
+    expect((post.payload as Record<string, unknown>).platforms).toEqual(["facebook"]);
+    expect(post.status).toBe("executed");
+  });
+
+  it("a version B that fails the check goes to Jarne with the reasons; version A still goes on its own", async () => {
+    await rg("63");
+    verdict[V("63b")] = bad("te stil: -21 LUFS");
+    expect(await autopostTask({}, { log }, await deps(), AFTERNOON)).toMatchObject({ auto: 1, toJarne: 1 });
+    expect(videos).toEqual([V("63b")]);
+    const post = await db.approval.findFirstOrThrow({ where: { kind: "video_post" } });
+    expect(post).toMatchObject({ status: "pending" });
+    expect(post.details).toMatch(/te stil/);
+  });
+
   it("a quiet request that may no longer go on its own is shown to Jarne the normal way", async () => {
     await keepVideo({ business: "routify", title: "Lake reel", videoUrl: V("r1"), note: "lake" });
     await requestVideoPost({ agentId: "marketing", business: "routify", title: "Lake reel", videoUrl: V("r1"), caption: "Lake", platforms: ["facebook"], sound: "Mixkit" });

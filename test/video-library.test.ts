@@ -91,6 +91,19 @@ describe("video library: thumbnail and upload text per video (Jarne, 1 Dec)", ()
 
 describe("video library: captions per video (2 Dec: AI search reads them)", () => {
   const srt = "1\n00:00:00,250 --> 00:00:05,836\nThe twenty-fourth of August.\n\n";
+  // 21 Dec (Jarne: the three RoamGem pilots as a mix): version A (voice) goes to YouTube, version B (no voice, big captions
+  // + music) to Instagram and Facebook. B is kept with A's entry, so it shares A's note, title and number.
+  it("keeps a separate Instagram/Facebook version with the video, its caption and sound", async () => {
+    await keepVideo({ business: "routify", title: "RoamGem 60: Pilot (0:30)", videoUrl: "https://x/files/videos/rga.mp4", note: "facts" });
+    const social = { videoUrl: "https://x/files/videos/rgb.mp4", caption: "Skip the tolls. #roadtrip", sound: "Mixkit 135" };
+    expect(await setUploadKit("https://x/files/videos/rga.mp4", { social })).toBe(true);
+    expect((await videoLibrary()).find((v) => v.videoUrl === "https://x/files/videos/rga.mp4")?.social).toEqual(social);
+    await expect(setUploadKit("https://x/files/videos/rga.mp4", { social: { ...social, videoUrl: "https://evil/x.mp4" } })).rejects.toThrow(/eigen opslag/);
+    await expect(setUploadKit("https://x/files/videos/rga.mp4", { social: { ...social, sound: " " } })).rejects.toThrow(/geluid/);
+    await expect(setUploadKit("https://x/files/videos/rga.mp4", { social: { ...social, caption: "" } })).rejects.toThrow(/caption/);
+    await expect(setUploadKit("https://x/files/videos/rga.mp4", { social: { ...social, videoUrl: "https://x/files/videos/rga.mp4" } })).rejects.toThrow(/ander bestand/);
+  });
+
   it("stores an .srt file and refuses anything that is not one", async () => {
     const { saveCaptions } = await import("../src/lib/videoPosts.js");
     const dir = await mkdtemp(path.join(tmpdir(), "srt-"));

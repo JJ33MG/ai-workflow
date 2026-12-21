@@ -1,0 +1,264 @@
+{
+ "_what": "Concept 1, 'I let an app plan my trip' (RoamGem 40). Every topic-specific value of pilot1_app_plans_garda.py; copy for a new route. Times are seconds in the video; 'seg' gives when each part ENDS. Page positions come from the capture's boxes.json; 'override' pins the pilot's exact hand-placed values (leave it out for a new topic).",
+ "slug": "app_plans_garda",
+ "out_prefix": "pilot1",
+ "work": "/tmp/claude-0/pilot1",
+ "plan": {
+  "from": "Amsterdam",
+  "to": "Lake Garda",
+  "pick": "Limone",
+  "days": "4",
+  "date": "2027-06-12"
+ },
+ "music": "/tmp/claude-0/reel/music/135.mp3",
+ "music_start": 6.0,
+ "clips": {
+  "hook": {
+   "file": "clips/px264800.mp4",
+   "start": 2.0
+  },
+  "end": {
+   "file": "clips/px142203.mp4",
+   "start": 3.0
+  }
+ },
+ "footage_credit": "Limone sul Garda · Pixabay",
+ "hooks": [
+  "I typed two places into an app. It planned four days to Lake Garda.",
+  "Amsterdam to Lake Garda, three nights included: €322.",
+  "I let an app plan my trip to Lake Garda. Look what it found.",
+  "Stop planning road trips in twelve browser tabs.",
+  "An app found a forest of stone towers on my way to Lake Garda."
+ ],
+ "hook_pick": 2,
+ "hook_text": [
+  [
+   "I LET AN APP PLAN",
+   130
+  ],
+  [
+   "MY TRIP TO LAKE GARDA",
+   118
+  ]
+ ],
+ "hook_text_2": "LOOK WHAT IT FOUND",
+ "total": 27.9,
+ "seg": {
+  "hook": 3.5,
+  "type": 6.0,
+  "button": 6.4,
+  "planning": 7.6,
+  "bill": 12.0,
+  "toll": 14.9,
+  "gem1": 19.0,
+  "gem2": 22.1,
+  "costs": 25.9
+ },
+ "planning_secs": 30,
+ "gems": [
+  {
+   "day": 1,
+   "photo": "photos/gem1.jpg",
+   "name": "STEINMÄNNCHEN",
+   "line": "Kleve, Germany\n4.8 on Google · 355 reviews",
+   "credit": "Photo via Google Maps, as shown in the RoamGem trip"
+  },
+  {
+   "day": 3,
+   "photo": "photos/gem3.jpg",
+   "name": "FOTO SPOT FURKA",
+   "line": "Obergoms, Switzerland\n4.9 on Google · 541 reviews",
+   "credit": "Photo via Google Maps, as shown in the RoamGem trip"
+  }
+ ],
+ "cost_day": 3,
+ "lines": [
+  [
+   "hook",
+   "I let an app plan my trip to Lake Garda. Look what it found."
+  ],
+  [
+   "type",
+   "I typed Amsterdam, Lake Garda, four days. Half a minute later:"
+  ],
+  [
+   "bill",
+   "the whole trip, three nights included. About three hundred and twenty two euros."
+  ],
+  [
+   "toll",
+   "It even says skipping the tolls saves about fifty eight."
+  ],
+  [
+   "gem1",
+   "Day one: a forest full of stone towers. I'd never have found this."
+  ],
+  [
+   "gem3",
+   "Day three: a photo frame on a Swiss mountain pass."
+  ],
+  [
+   "day",
+   "And every day shows the fuel, the tolls, the vignette and the campsite."
+  ],
+  [
+   "end",
+   "Try your own route. It's free."
+  ]
+ ],
+ "at": {
+  "hook": 0.05,
+  "type": 3.55,
+  "bill": 7.45,
+  "toll": 12.1,
+  "gem1": 15.0,
+  "gem3": 19.1,
+  "day": 22.2,
+  "end": 26.0
+ },
+ "cap_a": [
+  [
+   3.5,
+   6.3,
+   "Amsterdam → Lake Garda, 4 days"
+  ],
+  [
+   6.3,
+   7.6,
+   "planning… (30 s, sped up)"
+  ],
+  [
+   7.6,
+   12.0,
+   "3 nights included: €322"
+  ],
+  [
+   12.0,
+   14.9,
+   "Skip the tolls: about €58 less"
+  ],
+  [
+   14.9,
+   19.0,
+   "Day 1: a forest of stone towers"
+  ],
+  [
+   19.0,
+   22.1,
+   "Day 3: a frame on a Swiss pass"
+  ],
+  [
+   22.1,
+   25.9,
+   "Day 3, line by line"
+  ]
+ ],
+ "cap_b": [
+  [
+   3.5,
+   6.3,
+   "I typed: Amsterdam → Lake Garda, 4 days"
+  ],
+  [
+   6.3,
+   7.6,
+   "Planning… (30 s, sped up)"
+  ],
+  [
+   7.6,
+   12.0,
+   "3 nights included: €322"
+  ],
+  [
+   12.0,
+   14.9,
+   "Skip the toll roads: save about €58"
+  ],
+  [
+   14.9,
+   19.0,
+   "Day 1: a forest full of stone towers"
+  ],
+  [
+   19.0,
+   22.1,
+   "Day 3: a photo frame on a Swiss pass"
+  ],
+  [
+   22.1,
+   25.9,
+   "Every day: fuel, tolls, vignette, campsite"
+  ]
+ ],
+ "thumb": {
+  "photo": "photos/gem3.jpg",
+  "top": [
+   [
+    "I LET AN APP PLAN",
+    140
+   ],
+   [
+    "MY TRIP TO LAKE GARDA",
+    122
+   ]
+  ],
+  "bottom": "LOOK WHAT IT FOUND"
+ },
+ "override": {
+  "whole": [
+   16,
+   802,
+   358,
+   109
+  ],
+  "chip": [
+   16,
+   490,
+   358,
+   165
+  ],
+  "bill_cy": 800,
+  "toll_cy": 600,
+  "gem1": {
+   "cam_y": 3330,
+   "ring": [
+    40,
+    3176,
+    312,
+    300
+   ],
+   "img": [
+    52,
+    3188,
+    340,
+    3368
+   ]
+  },
+  "gem2": {
+   "cam_y": 3560,
+   "ring": [
+    40,
+    3370,
+    312,
+    360
+   ],
+   "img": [
+    52,
+    3382,
+    340,
+    3562
+   ]
+  },
+  "cost_cy": [
+   2560,
+   2690
+  ],
+  "cost_rows": [
+   2602,
+   2646,
+   2690,
+   2734,
+   2781
+  ]
+ }
+}

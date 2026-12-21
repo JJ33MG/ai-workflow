@@ -289,7 +289,8 @@ export interface CheckDeps { tech?: TechDeps; ask?: AskText; file?: (videoUrl: s
  */
 export async function checkVideo(videoUrl: string, o: { target?: Target; caption?: string; force?: boolean } = {}, deps: CheckDeps = {}): Promise<CheckResult> {
   const target = o.target ?? "youtube";
-  const v: KeptVideo | undefined = (await videoLibrary()).find((x) => x.videoUrl === videoUrl);
+  // 21 Dec: a video's own Instagram/Facebook file (version B) is checked against the note of its library entry.
+  const v: KeptVideo | undefined = (await videoLibrary()).find((x) => x.videoUrl === videoUrl || x.social?.videoUrl === videoUrl);
   const file = (deps.file ?? localFile)(videoUrl);
   let fileSig = "missing";
   try { const s = await stat(file); fileSig = `${s.size}:${Math.round(s.mtimeMs)}`; } catch { /* missing: the probe says so */ }

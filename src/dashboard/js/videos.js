@@ -34,6 +34,8 @@ function card(v) {
           : null,
         v.captionsUrl ? h("a", { class: "btn btn-sm", href: v.captionsUrl, download: "", target: "_blank", rel: "noopener" }, "Ondertitels (.srt)") : null,
         h("a", { class: "btn btn-sm", href: v.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Downloaden"),
+        // 21 Dec: RoamGem version B (no voice) goes to Instagram + Facebook; version A (this card's video) to YouTube.
+        v.social ? h("a", { class: "btn btn-sm", href: v.social.videoUrl, download: "", target: "_blank", rel: "noopener" }, "Instagram/Facebook-versie") : null,
         h("button", { class: "btn btn-sm", onclick: (e) => remove(e.currentTarget, v) }, "Uit de lijst"))));
 }
 
