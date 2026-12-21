@@ -28,7 +28,7 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
   const { db, setSetting } = await import("../src/db.js");
   const { learnSignal } = await import("../src/agents/learnerBrain.js");
   const { resetJournalCache } = await import("../src/agents/learnerJournal.js");
-  const { noteXWarnings, paperDaily, paperEnter, paperMark, paperView } = await import("../src/agents/paperPortfolio.js");
+  const { noteXWarnings, paperDaily, paperEnter, paperEnterUnqueued, paperMark, paperRestart, paperView, RESTART_KEY } = await import("../src/agents/paperPortfolio.js");
   const { exitRuleFor, runPaperExitStudy } = await import("../src/agents/paperExitStudy.js");
   const { onTrade } = await import("../src/agents/copytrade.js");
 
@@ -37,11 +37,12 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
     await db.paperTrade.deleteMany();
     await db.paperEquity.deleteMany();
     await db.paperDay.deleteMany();
-    await db.marketSignal.deleteMany({ where: { kind: "x_warning", uid: { startsWith: PFX } } });
+    await db.marketSignal.deleteMany({ where: { uid: { startsWith: PFX } } });
+    await db.lesson.deleteMany({ where: { OR: [{ key: "systeem=scam_exit" }, { key: "systeem=een_positie_per_munt" }, { key: "voorloop6u=200%+", origin: "post-mortem" }] } });
     await db.journalEntry.deleteMany({ where: { OR: [{ symbol: { startsWith: PFX } }, { key: { startsWith: `sig:${PFX}` } }] } });
     await db.copyPosition.deleteMany({ where: { tokenAddress: { startsWith: PFX } } });
     await db.copyAlert.deleteMany({ where: { tokenAddress: { startsWith: PFX } } });
-    await db.setting.deleteMany({ where: { key: { in: ["paper.start", "learner.model", "learner.paperExits", "learner.journalStart", "copytrade.wallets", "copytrade.context", "copytrade.patterns"] } } });
+    await db.setting.deleteMany({ where: { key: { in: ["paper.start", "learner.model", "learner.paperExits", "learner.journalStart", "copytrade.wallets", "copytrade.context", "copytrade.patterns", "paper.restart"] } } });
     resetJournalCache();
   };
   beforeEach(async () => {
@@ -93,12 +94,12 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
   });
 
   it("never buys a coin with a warning on X known in the last 24 hours, and only notes a warning on an open position", async () => {
-    const warn = (uid: string, ticker: string, knownAt: Date) => db.marketSignal.create({ data: { uid: `${PFX}${uid}`, source: "x", kind: "x_warning", coins: [ticker], value: { ticker, contract: null, reason: "dev sold everything", url: "https://x.com/s/status/1" }, at: knownAt, knownAt } });
+    const warn = (uid: string, ticker: string, knownAt: Date, reason = "dev sold everything") => db.marketSignal.create({ data: { uid: `${PFX}${uid}`, source: "x", kind: "x_warning", coins: [ticker], value: { ticker, contract: null, reason, url: "https://x.com/s/status/1" }, at: knownAt, knownAt } });
     await warn("w7", "COIN7", at(-60));
     // Known only after the signal: not used for this entry.
     await warn("w8", "COIN8", at(30));
-    // Known more than 24 hours earlier: no longer counts.
-    await warn("w9", "COIN9", at(-25 * 60));
+    // Known more than 24 hours earlier and no scam or rug call: no longer counts (a scam call counts for 7 days, 21 Dec).
+    await warn("w9", "COIN9", at(-25 * 60), "chart looks weak");
     expect(await learnSignal(signal(7))).toMatch(/papier: niet \(waarschuwing op X in de laatste 24 uur: dev sold everything\)/);
     expect(await db.paperTrade.count({ where: { label: "COIN7" } })).toBe(0);
     expect(await db.log.count({ where: { agentId: "learner", message: { contains: "COIN7 niet gekocht (waarschuwing op X" } } })).toBeGreaterThan(0);
@@ -118,7 +119,7 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
 
   it("uses Jupiter's quote for a Solana coin's costs, and stops for the day after losing €10", async () => {
     const quote = vi.fn(async () => ({ roundTrip: 0.03, buyImpact: 0.01, sellImpact: 0.012, route: ["Raydium"], usd: 4 }));
-    const note = await paperEnter({ journalId: "j-q", label: "JUP", symbol: `${PFX}Q`, chain: "solana", source: "wallet", side: "long", priceUsd: 2, at: at(0), score: 70, reason: "instappen (70): x", features: {} }, { quote });
+    const note = await paperEnter({ journalId: "j-q", label: "JUP", symbol: `${PFX}Q`, chain: "solana", source: "wallet", side: "long", priceUsd: 2, at: at(0), score: 70, reason: "instappen (70): x", features: {}, safety: clean }, { quote });
     expect(note).toBe("papier: gekocht €3.00");
     const t = await db.paperTrade.findUniqueOrThrow({ where: { journalId: "j-q" } });
     expect(t.cost).toBeCloseTo(0.025, 9);
@@ -182,6 +183,117 @@ describe.skipIf(!url)("paper portfolio of €100", async () => {
     for (const s of ["Papieren portefeuille €100", "Waarde nu", "Sinds de start", "BTC in dezelfde tijd", "Open posities", "2 van 5", "COIN1", "Solana", "Base", "score 99",
       "Waarom gekocht", "De grenzen", "Hoogstens 5 posities", "Verkoopmanieren getest", "Nooit gekocht: rode vlag", "check: schoon"]) expect(shown).toContain(s);
     expect(shown).not.toMatch(/undefined|NaN|Laden mislukt/);
+  });
+
+  // 21 Dec (Jarne): the in-process queue of 16 Dec does not hold across two processes (a deploy overlaps the old and the
+  // new server for a moment). The final check and the insert run under one database lock.
+  it("parallel entries without the in-process queue (two servers) still open one position per coin and never more than allowed", async () => {
+    const one = (j: string, sym: string) => paperEnterUnqueued({ journalId: j, label: sym, symbol: `${PFX}${sym}`, chain: "hyperliquid", source: "hyperliquid", side: "long", priceUsd: 1, at: at(5), score: 99, reason: "x", features: {} });
+    const notes = await Promise.all(["a", "b", "c", "d", "e"].map((j) => one(`u-${j}`, "BROK2")));
+    expect(await db.paperTrade.count({ where: { symbol: `${PFX}BROK2` } })).toBe(1);
+    expect(notes.filter((n) => n.startsWith("papier: gekocht"))).toHaveLength(1);
+    await Promise.all([1, 2, 3, 4, 5, 6, 7].map((i) => one(`v-${i}`, `P${i}`)));
+    expect(await db.paperTrade.count({ where: { closedAt: null } })).toBe(5);
+  });
+
+  it("double-checks every entry: a scam call on X in the last 7 days, a confirmed research warning or our own scam exit blocks it; without a safety check half the stake", async () => {
+    const mk = (uid: string, kind: string, coins: string[], value: object, knownAt: Date) => db.marketSignal.create({ data: { uid: `${PFX}${uid}`, source: kind === "x_warning" ? "x" : "claude-web", kind, coins, value, at: knownAt, knownAt } });
+    const sig = (n: string, o: Partial<{ safety: SafetyReport | null; chain: string }> = {}) => ({ journalId: `dc-${n}`, label: n, symbol: `${PFX}${n}MINT0000000000000000000`, chain: o.chain ?? "solana", source: "fomo", side: "long", priceUsd: 1, at: at(10), score: 99, reason: "x", features: {}, safety: o.safety === undefined ? clean : o.safety ?? undefined });
+    // A scam call three days old: older than the 24-hour rule, still a scam call.
+    await mk("s1", "x_warning", ["SCAMA"], { ticker: "SCAMA", contract: null, reason: "Another scam by the dev, rugged", url: "https://x.com/a/status/1" }, at(-3 * 24 * 60));
+    expect(await paperEnter(sig("SCAMA"))).toMatch(/^papier: niet \(scam-\/rugmelding op X/);
+    // A plain warning (no scam words) older than 24 hours no longer blocks.
+    await mk("s2", "x_warning", ["MEH"], { ticker: "MEH", contract: null, reason: "looks overextended", url: null }, at(-3 * 24 * 60));
+    expect(await paperEnter(sig("MEH"))).toMatch(/^papier: gekocht/);
+    // A warning our own research confirmed with two sites.
+    await mk("s3", "research_confirmed", [`${PFX}RESMINT0000000000000000000`.toLowerCase(), "RES"], { claim: "team drained the LP", type: "warning", confirmed: true }, at(-60));
+    expect(await paperEnter(sig("RES"))).toMatch(/^papier: niet \(bevestigde waarschuwing uit eigen onderzoek/);
+    // We sold this coin before on scam evidence: never again.
+    await db.paperTrade.create({ data: { journalId: "dc-old", label: "AGAIN", symbol: `${PFX}AGAINMINT0000000000000000000`, chain: "solana", source: "fomo", side: "long", stakeEur: 2, entryPx: 1, cost: 0.03, costBasis: "vast", score: 80, reason: "x", features: {}, exitRule: "follow", openedAt: at(-600), closedAt: at(-300), exitPx: 0.1, exitReason: "scambewijs: rug (koers bevestigt (-90%))", pnlEur: -1.8, soldShare: 1, realizedEur: -1.8 } });
+    expect(await paperEnter(sig("AGAIN"))).toMatch(/^papier: niet \(eerder verkocht op scambewijs/);
+    // The safety check could not run: half the stake, and the log says why.
+    const since = new Date();
+    const full = (await db.paperTrade.findFirstOrThrow({ where: { label: "MEH" } })).stakeEur;
+    const half = await paperEnter(sig("NOCHK", { safety: null }));
+    expect(half).toMatch(/^papier: gekocht €2\.\d\d$/);
+    expect(Number(half.slice(-4))).toBeLessThanOrEqual(full / 2 + 0.01);
+    expect(await db.log.count({ where: { agentId: "learner", message: { contains: "NOCHK: veiligheidscheck kon niet lopen, halve inzet" }, createdAt: { gte: since } } })).toBe(1);
+    // Hyperliquid has no token safety check: full stake.
+    expect(Number((await paperEnter(sig("HLX", { safety: null, chain: "hyperliquid" }))).slice(-4))).toBeGreaterThan(4.5);
+  });
+
+  it("sells on credible scam evidence at the next mark (a scam call the price confirms), not on a lone call while the price holds; sells when the pool is empty", async () => {
+    for (const n of [1, 2, 3]) await learnSignal(signal(n));
+    const rows = await db.paperTrade.findMany({ orderBy: { openedAt: "asc" } });
+    const warn = (label: string, url: string) => ({ ticker: label, contract: null, reason: "Another scam by the dev. rug incoming", url, postedAt: at(20) });
+    await noteXWarnings([warn("COIN1", "https://x.com/a/status/9"), warn("COIN2", "https://x.com/a/status/8")], at(25));
+    const px: Record<string, { priceUsd: number; liquidityUsd: number }> = {
+      [rows[0].symbol.toLowerCase()]: { priceUsd: 0.09, liquidityUsd: 50_000 }, // −91% with a scam call: sell
+      [rows[1].symbol.toLowerCase()]: { priceUsd: 1.05, liquidityUsd: 50_000 }, // a lone call, price holds: keep
+      [rows[2].symbol.toLowerCase()]: { priceUsd: 0.98, liquidityUsd: 300 }, // pool drained: sell
+    };
+    const r = await paperMark({ prices: async (_c, a) => new Map(a.map((x) => [x.toLowerCase(), px[x.toLowerCase()]])), btc: async () => 100_000, now: at(40) });
+    expect(r).toMatchObject({ closed: 2 });
+    const after = await db.paperTrade.findMany({ orderBy: { openedAt: "asc" } });
+    expect(after[0].closedAt).not.toBeNull();
+    expect(after[0].exitReason).toMatch(/^scambewijs: Another scam by the dev\. rug incoming \(koers bevestigt \(-9\d%\)\)$/);
+    expect(after[0].exitPx).toBe(0.09);
+    // The same cost model as every sale: 3% on each side.
+    expect(after[0].pnlEur).toBeCloseTo(5 * ((0.09 * 0.97) / 1.03 - 1), 6);
+    expect(after[1].closedAt).toBeNull();
+    expect(after[2].exitReason).toMatch(/^liquiditeit ingestort/);
+  });
+
+  it("dead positions (−80% or worse) do not block new trades", async () => {
+    for (let i = 1; i <= 5; i++) await learnSignal(signal(i));
+    expect(await learnSignal(signal(6))).toMatch(/papier: niet \(al 5 posities open\)/);
+    await db.paperTrade.updateMany({ where: { label: { in: ["COIN1", "COIN2"] } }, data: { lastPx: 0.1 } });
+    expect(await learnSignal(signal(7))).toMatch(/papier: gekocht/);
+    expect(await db.paperTrade.count({ where: { closedAt: null } })).toBe(6);
+  });
+
+  it("the one-time restart of 21 Dec closes the dead scam-warned positions at their value, keeps the series, records the post-mortem and lessons, and runs once", async () => {
+    const R = new Date("2026-12-21T16:00:00Z");
+    const brok = (j: string, ms: number) => db.paperTrade.create({ data: {
+      journalId: j, label: "BROK", symbol: `${PFX}BROKMINT0000000000000000000`, chain: "solana", source: "fomo", side: "long", stakeEur: 5, entryPx: 1, cost: 0.03, costBasis: "vast", score: 100, reason: "instappen (100)",
+      features: { voorloop6u: "200%+" }, exitRule: "ladder", openedAt: new Date(Date.parse("2026-12-16T13:15:20Z") + ms), lastPx: 0.092, lastPxAt: R, best: 1,
+      xWarnings: [{ at: "2026-12-18T00:33:00.000Z", knownAt: "2026-12-18T01:14:26.907Z", reason: "Another scam by @tetsuoai . $Brok up ya asssss", url: "https://x.com/t/status/1" }],
+    } });
+    for (let i = 0; i < 5; i++) await brok(`rs-${i}`, i * 20);
+    await db.paperTrade.create({ data: { journalId: "rs-ok", label: "FINE", symbol: `${PFX}FINE`, chain: "hyperliquid", source: "hyperliquid", side: "long", stakeEur: 3, entryPx: 1, cost: 0.001, costBasis: "hyperliquid", score: 80, reason: "x", features: {}, exitRule: "follow", openedAt: new Date("2026-12-20T10:00:00Z"), lastPx: 1.1 } });
+    await setSetting("paper.start", { at: "2026-12-12T00:00:00.000Z", startEur: 100, btcUsd: 100_000 });
+    const before = await paperView(R);
+    // The value series goes on: yesterday evening's value was what it is now (the BROK loss is days old).
+    await db.paperEquity.create({ data: { hour: "2026-12-20T21", at: new Date("2026-12-20T21:00:00Z"), equityEur: before.equityEur, cashEur: before.cashEur, openEur: before.openEur, open: before.open.length, btcUsd: 95_000 } });
+    const r = await paperRestart(R);
+    expect(r.positions).toHaveLength(5);
+    const after = await paperView(R);
+    // Closed at their own value: the equity does not jump, the cash gets the ~€2 back, nothing is reset to €100.
+    expect(after.equityEur).toBeCloseTo(before.equityEur, 2);
+    expect(after.cashEur).toBeCloseTo(before.cashEur + before.open.filter((o) => o.label === "BROK").reduce((a, o) => a + o.stakeEur + (o.pnlEur ?? 0), 0), 1);
+    expect(after.startEur).toBe(100);
+    expect(after.open.map((o) => o.label)).toEqual(["FINE"]);
+    const closed = await db.paperTrade.findMany({ where: { label: "BROK" } });
+    for (const c of closed) expect(c.exitReason).toBe("scamwaarschuwing op X (18 dec), gesloten op 21 dec na review");
+    // The post-mortem is on the dashboard and the lessons are in the store.
+    expect(after.restart).toMatchObject({ day: "2026-12-21", closed: 5 });
+    expect(after.restart!.equityEur).toBeCloseTo(after.equityEur, 2);
+    expect(after.restart!.mistakes.map((m: { title: string }) => m.title).join(" ")).toMatch(/5× gekocht.*niet verkocht/s);
+    expect(await db.lesson.findUnique({ where: { domain_key: { domain: "portfolio", key: "systeem=scam_exit" } } })).toMatchObject({ origin: "post-mortem", status: "candidate" });
+    expect(await db.lesson.findUnique({ where: { domain_key: { domain: "trade", key: "voorloop6u=200%+" } } })).toMatchObject({ direction: "lose" });
+    // Once: a second run changes nothing; the next entry may open again.
+    expect((await paperRestart(new Date(R.getTime() + 60_000))).positions).toHaveLength(5);
+    expect(await db.paperTrade.count({ where: { closedAt: null } })).toBe(1);
+    expect(await paperEnter({ journalId: "rs-new", label: "NEWC", symbol: `${PFX}NEWC`, chain: "hyperliquid", source: "hyperliquid", side: "long", priceUsd: 1, at: new Date(R.getTime() + 120_000), score: 90, reason: "x", features: {} })).toMatch(/^papier: gekocht/);
+    expect(await db.setting.findUnique({ where: { key: RESTART_KEY } })).not.toBeNull();
+    // The dashboard (Beleggen) shows the restart and the post-mortem.
+    g.Node = FakeNode;
+    g.document = { createElement: (t: string) => new FakeNode(t), createElementNS: (_n: string, t: string) => new FakeNode(t), createTextNode: (t: string) => new FakeNode("#text", t), getElementById: () => null };
+    // @ts-expect-error plain JS module without types
+    const { restartBlock } = await import("../src/dashboard/js/paperPortfolio.js");
+    const shown = (restartBlock(JSON.parse(JSON.stringify(after.restart))) as unknown as FakeNode).textContent;
+    for (const t of ["Herstart op", "5 dode posities gesloten", "Post-mortem", "BROK 5× gekocht", "niet verkocht na een scammelding op X (18 dec)", "Waarom fout", "Opgelost", "Les in de test"]) expect(shown).toContain(t);
+    expect(shown).not.toMatch(/undefined|NaN/);
   });
 
   it("tests the ways of selling on the journal and picks per source what held on the newest trades", async () => {

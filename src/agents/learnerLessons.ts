@@ -95,7 +95,7 @@ export async function testRiskLessons(trades: RvTrade[], now = new Date()) {
   const kept: string[] = [];
   const dropped: string[] = [];
   for (const l of all) {
-    const t = testRiskLesson(l.key, trades, l.testFrom);
+    const t = testRiskLesson(l.key, trades, l.testFrom, now);
     const status = !t.enough ? l.status : t.holds ? "kept" : l.status === "candidate" || l.status === "kept" ? "dropped" : l.status;
     if (status === "kept" && l.status !== "kept") kept.push(l.key);
     if (status === "dropped" && l.status === "kept") dropped.push(l.key);

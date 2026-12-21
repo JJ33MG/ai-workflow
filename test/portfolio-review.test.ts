@@ -146,3 +146,16 @@ describe("lever: bigger bets on strong conviction (paper)", () => {
     expect(replay([t], { ...DEFAULT_VALUES, bigStake: 25 }, w).netEur).toBeCloseTo(12.5, 2);
   });
 });
+
+describe("risk lesson: sell on credible scam evidence (21 Dec, BROK)", () => {
+  const from = new Date("2026-12-21T16:00:00Z");
+  const warned = (o: Partial<RvTrade>) => tr({ symbol: "SCAMmint", openedAt: new Date("2026-12-21T17:00:00Z"), xWarnings: [{ at: "2026-12-21T18:00:00Z", knownAt: "2026-12-21T18:05:00Z", reason: "rug pull, dev sold", url: null }], ...o });
+  it("waits for a case, fails when a dead scam-warned position stays open past the grace, holds when it was sold", () => {
+    const now = new Date("2026-12-22T12:00:00Z");
+    expect(testRiskLesson(RISK_LESSON.scamExit, [tr({ symbol: "X", openedAt: now })], from, now)).toMatchObject({ enough: false });
+    expect(testRiskLesson(RISK_LESSON.scamExit, [warned({ lastPx: 0.1 })], from, now)).toMatchObject({ enough: true, holds: false });
+    expect(testRiskLesson(RISK_LESSON.scamExit, [warned({ lastPx: 0.1, closedAt: new Date("2026-12-21T18:15:00Z"), pnlEur: -4.5, exitReason: "scambewijs: rug" })], from, now)).toMatchObject({ enough: true, holds: true });
+    // A warning from before the lesson does not count for it.
+    expect(testRiskLesson(RISK_LESSON.scamExit, [warned({ lastPx: 0.1, xWarnings: [{ at: "2026-12-18T00:33:00Z", knownAt: "2026-12-18T01:14:00Z", reason: "scam", url: null }] })], from, now)).toMatchObject({ enough: false });
+  });
+});

@@ -63,6 +63,7 @@ export async function runPortfolioReview(opts: { now?: Date; days?: number; task
   const trades: RvTrade[] = v.rows.filter((r) => r.openedAt.getTime() <= now.getTime()).map((r) => ({
     id: r.id, journalId: r.journalId, label: r.label, symbol: r.symbol, side: r.side, source: r.source, stakeEur: r.stakeEur, entryPx: r.entryPx, cost: r.cost,
     soldShare: r.soldShare, realizedEur: r.realizedEur, lastPx: r.lastPx, closedAt: r.closedAt, pnlEur: r.pnlEur, openedAt: r.openedAt, score: r.score, features: r.features,
+    exitReason: r.exitReason, xWarnings: r.xWarnings,
   }));
   const findings = reviewPortfolio({ trades, equity, limits: limitsOf(await currentLevers()), startEur: v.start?.startEur ?? 100, now, equityNow: v.equityEur, days });
   const known = findings.some((f) => f.lesson?.domain === "trade") ? knownValues(await domainSamples("trade")) : new Map<string, Set<string>>();

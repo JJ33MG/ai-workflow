@@ -2,7 +2,7 @@
 // ways of selling (live and on past candles, chosen out-of-sample), the safety check per coin, the run-up and the good
 // wallets as features, Jupiter's quote and GeckoTerminal's candles. Pure: every network call is a mock.
 import { describe, expect, it, vi } from "vitest";
-import { LIMITS_TEXT, PAPER, dailyMessage, paperGate, sellPart, sideCost, stakeFor, valuation, type PaperPos } from "../src/lib/paperPortfolio.js";
+import { DEAD_RET, LIMITS_TEXT, LIQ_FLOOR_USD, PAPER, SCAM_RE, dailyMessage, paperGate, scamExit, sellPart, sideCost, stakeFor, takesSlot, valuation, type PaperPos } from "../src/lib/paperPortfolio.js";
 import { MIN_RULE_TRADES, RULE_PARAMS, chooseRule, netReturn, planPaperExit, simulatePaperExit, type RuleRow } from "../src/lib/paperExits.js";
 import { confirmFeature, goodBuyers, neverEnter, parseGoPlus, parseRugFull, runUpFeatures, safetyFeatures, type SafetyReport } from "../src/lib/tokenSafety.js";
 import { parseQuote, quoteRoundTrip } from "../src/integrations/jupiter.js";
@@ -214,5 +214,36 @@ describe("Jupiter quote and GeckoTerminal candles", () => {
     expect(c).toHaveLength(2);
     expect(String(f.mock.calls[1][0])).toContain("/networks/solana/pools/P1/ohlcv/hour?");
     expect(await tokenCandles("monad", "TOK", new Date(0), new Date(1), f as unknown as typeof fetch)).toEqual([]);
+  });
+});
+
+// 21 Dec (Jarne, after BROK): a credible scam call sells, a lone one on a position that holds does not; dead positions
+// free their slot; the limits text says so.
+describe("scam exit and dead positions (21 Dec)", () => {
+  const x = (reason: string, url: string | null = "https://x.com/a/status/1") => ({ reason, url, source: "x" as const });
+  it("sells on a scam call the price confirms, two sources, or our own confirmed research; not on a lone call while the price holds", () => {
+    expect(scamExit({ warnings: [x("Another scam by @dev. $BROK")], ret: -0.91, chain: "solana" })).toBe("scambewijs: Another scam by @dev. $BROK (koers bevestigt (-91%))");
+    expect(scamExit({ warnings: [x("Another scam by @dev. $BROK")], ret: 0.05, chain: "solana" })).toBeNull();
+    expect(scamExit({ warnings: [x("rug pull incoming", "u1"), x("dev drained the LP", "u2")], ret: 0.1, chain: "solana" })).toMatch(/\(2 bronnen\)$/);
+    expect(scamExit({ warnings: [{ reason: "team drained the treasury", url: null, source: "onderzoek" }], ret: 0, chain: "solana" })).toMatch(/bevestigd door eigen onderzoek/);
+    // "dump" talk is no scam call.
+    expect(scamExit({ warnings: [x("big holders dumping")], ret: -0.5, chain: "solana" })).toBeNull();
+    expect(SCAM_RE.test("Another scam by @tetsuoai . $Brok up ya asssss")).toBe(true);
+  });
+  it("sells when an on-chain pool is nearly empty, but not on unknown liquidity or on Hyperliquid", () => {
+    expect(scamExit({ warnings: [], ret: 0, liquidityUsd: 300, chain: "solana" })).toBe("liquiditeit ingestort: nog $300 in de pool");
+    expect(scamExit({ warnings: [], ret: 0, liquidityUsd: 0, chain: "solana" })).toBeNull();
+    expect(scamExit({ warnings: [], ret: 0, liquidityUsd: null, chain: "solana" })).toBeNull();
+    expect(scamExit({ warnings: [], ret: 0, liquidityUsd: 300, chain: "hyperliquid" })).toBeNull();
+    expect(scamExit({ warnings: [], ret: 0, liquidityUsd: LIQ_FLOOR_USD * 50, chain: "solana" })).toBeNull();
+  });
+  it("a dead position (−80% or worse) takes no slot; the gate says why an entry is refused on scam evidence", () => {
+    expect(takesSlot(-0.79)).toBe(true);
+    expect(takesSlot(DEAD_RET)).toBe(false);
+    expect(takesSlot(null)).toBe(true);
+    expect(paperGate({ open: 0, dayResultEur: 0, cashEur: 50, stakeEur: 5, already: false, scam: "scam-/rugmelding op X in de laatste 7 dagen: rug" })).toBe("scam-/rugmelding op X in de laatste 7 dagen: rug");
+    expect(LIMITS_TEXT.join(" ")).toMatch(/Verkopen bij geloofwaardig scambewijs/);
+    expect(LIMITS_TEXT.join(" ")).toMatch(/dode posities blokkeren geen nieuwe trades/);
+    expect(LIMITS_TEXT.join(" ")).not.toMatch(/nooit gedwongen verkocht/);
   });
 });

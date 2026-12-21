@@ -1,7 +1,8 @@
 // "Papieren portefeuille €100" (Jarne, 12 Dec) at the top of Beleggen and Copy-trade: the learning trader's own
 // decisions with €100 on paper under real limits and costs. Value now, % since the start against BTC, the curve per
 // hour, open positions, every trade with its reason, the limits, the ways of selling tested, and the coins refused for a
-// red flag. Paper only. All server text goes in through h() as text nodes.
+// red flag. Since 21 Dec also the restart with what was left and the post-mortem of the BROK mistakes. Paper only. All
+// server text goes in through h() as text nodes.
 import { api, empty, fill, h, kpi, table } from "./core.js";
 import { hideTip, showTip } from "./charts.js";
 
@@ -72,7 +73,8 @@ function openTable(list) {
   return table(["Coin", "Gekocht", "Inzet", "Nu", "Verkoopt", "Waarom gekocht"],
     list.map((t) => h("tr", {},
       h("td", {}, t.label, h("div", { class: "muted lt-small" }, `${CHAIN[t.chain] ?? t.chain}${t.side === "short" ? ", short" : ""} · ${SOURCE[t.source] ?? t.source}${t.safety ? ` · check: ${SAFE[t.safety] ?? t.safety}` : ""}`),
-        ...(t.xWarnings ?? []).map((w) => h("div", { class: "inv-risk lt-small" }, `Waarschuwing op X (${when(w.knownAt)}): ${w.reason}`))),
+        ...(t.xWarnings ?? []).map((w) => h("div", { class: "inv-risk lt-small" }, `Waarschuwing op X (${when(w.knownAt)}): ${w.reason}`)),
+        t.pct != null && t.pct <= -0.8 ? h("div", { class: "muted lt-small" }, "dood (−80% of slechter): telt niet mee voor de open plaatsen") : null),
       h("td", {}, when(t.openedAt)),
       h("td", {}, money(t.stakeEur), t.soldShare > 0 ? h("div", { class: "muted lt-small" }, `${pct0(t.soldShare)} al verkocht`) : null),
       h("td", { class: tone(t.pnlEur) }, `${money(t.pnlEur, true)} (${pc(t.pct)})`),
@@ -115,6 +117,21 @@ function exitsBlock(x) {
     x.errors?.length ? h("p", { class: "muted lt-small" }, `Problemen bij het ophalen: ${x.errors.slice(0, 3).join(" · ")}`) : null);
 }
 
+/** The restart of 21 Dec (Jarne: "begin terug met wat we nog hebben") and the post-mortem of what went wrong. */
+export function restartBlock(x) {
+  if (!x || !x.closed) return null;
+  return h("div", { class: "lt-restart" },
+    h("h3", {}, `Herstart op ${when(x.at)} met ${money(x.equityEur)}`),
+    h("p", { class: "lt-note" }, `${x.closed} dode posities gesloten na de review (${money(x.freedEur)} terug naar cash); de geschiedenis en de lijn lopen door, niets teruggezet naar €100. De plaatsen zijn weer vrij: de trader koopt opnieuw.`),
+    h("h4", {}, "Post-mortem: wat fout ging, waarom, en wat het nu voorkomt"),
+    x.mistakes.map((m) => h("div", { class: "lt-finding" },
+      h("p", {}, h("strong", {}, m.title)),
+      h("ul", { class: "lt-small" }, m.facts.map((f) => h("li", {}, f))),
+      h("p", { class: "lt-small" }, h("strong", {}, "Waarom fout: "), m.why),
+      h("p", { class: "lt-small" }, h("strong", {}, "Opgelost: "), m.fix),
+      h("p", { class: "lt-small muted" }, `Les in de test: ${m.lesson}`))));
+}
+
 /** The block's body from /api/learner/paper. */
 export function paperBody(r) {
   return [
@@ -123,7 +140,8 @@ export function paperBody(r) {
       kpi("Waarde nu", money(r.equityEur), `cash ${money(r.cashEur)}, open ${money(r.openEur)}`),
       kpi("Sinds de start", pc(r.sinceStart), `BTC in dezelfde tijd: ${pc(r.btcSinceStart)}`),
       kpi("Vandaag", money(r.today.resultEur, true), `BTC vandaag: ${pc(r.today.btc)}${r.today.stopped ? " · daglimiet bereikt" : ""}`),
-      kpi("Open posities", `${r.open.length} van 5`, null)),
+      kpi("Open posities", `${r.open.length} van 5`, r.open.some((t) => t.pct != null && t.pct <= -0.8) ? "dode posities tellen niet mee" : null)),
+    restartBlock(r.restart),
     paperChart(r.series),
     h("h3", {}, "Open posities"),
     openTable(r.open),

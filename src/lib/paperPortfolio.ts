@@ -2,7 +2,9 @@
 // "instappen" decisions with €100 on paper, under the rules a real €100 would get: a stake by confidence (€2–€5, never
 // more than 5% of what the portfolio is worth), at most 5 open positions, no new trades after losing €10 in a day, and
 // the real costs (Hyperliquid 0.1% each way; on-chain 3% each way, or for a Solana coin what Jupiter quotes for the buy
-// and the sell plus 1% for fees and delay), and never a coin with a warning on X in the last 24 hours. Pure: no database, no network. It never trades: nothing here moves money.
+// and the sell plus 1% for fees and delay), and never a coin with a warning on X in the last 24 hours. Since 21 Dec: one
+// position per coin even under parallel entries, a scam double-check at entry, a sale on credible scam evidence, and dead
+// positions (−80%) free their slot. Pure: no database, no network. It never trades: nothing here moves money.
 import { COST, HL_COST } from "./copytrade.js";
 import { netReturn } from "./paperExits.js";
 
@@ -35,15 +37,59 @@ export function stakeFor(score: number, equityEur: number, l: PaperLimits = DEFA
   return s >= PAPER.minTicket ? s : 0;
 }
 
-/** Why no new paper trade may open now, or null when it may. */
-export function paperGate(s: { open: number; dayResultEur: number; cashEur: number; stakeEur: number; already: boolean; xWarning?: string | null; openedToday?: number }, l: PaperLimits = DEFAULT_LIMITS): string | null {
+/** Why no new paper trade may open now, or null when it may. `open` counts the positions that take a slot (not dead ones). */
+export function paperGate(s: { open: number; dayResultEur: number; cashEur: number; stakeEur: number; already: boolean; xWarning?: string | null; scam?: string | null; openedToday?: number }, l: PaperLimits = DEFAULT_LIMITS): string | null {
   if (s.already) return "zit er al in";
   if (s.xWarning) return `waarschuwing op X in de laatste 24 uur: ${s.xWarning}`;
+  // The double-check at entry (21 Dec): why not, as entryScamCheck says it.
+  if (s.scam) return s.scam;
   if (s.open >= l.maxOpen) return `al ${l.maxOpen} posities open`;
   if (s.dayResultEur <= -l.dayLossEur) return `daglimiet: vandaag al €${Math.abs(s.dayResultEur).toFixed(2).replace(".", ",")} verlies (stop bij €${l.dayLossEur})`;
   if (l.maxPerDay > 0 && (s.openedToday ?? 0) >= l.maxPerDay) return `vandaag al ${l.maxPerDay} trades geopend (limiet per dag)`;
   if (!(s.stakeEur > 0)) return "portefeuille te klein voor een inzet van minstens €1";
   if (s.cashEur < s.stakeEur) return "niet genoeg cash op papier";
+  return null;
+}
+
+// ---------- The double-check and the scam exit (Jarne, 21 Dec, after BROK) ----------
+// 16 Dec: BROK was bought five times in one second and stayed open at −91% after a scam call on X (18 Dec) that was only
+// noted. Jarne: "always double-check; a loss can happen, but then it must learn from it". So a credible scam call sells
+// at the next mark, an entry checks again for scam evidence, and dead positions no longer fill the slots.
+
+/** Words that make a warning a scam or rug call (not just "dump" talk). */
+export const SCAM_RE = /\b(rug\w*|scam\w*|honey ?pot|hack\w*|exploit\w*|drain\w*|fraud\w*|stolen|steal\w*|dev (?:sold|dumped|rugged)\w*)\b/i;
+/** A position at this return or worse is dead: it no longer counts as an open slot. */
+export const DEAD_RET = -0.8;
+/** A lone scam call counts once the price confirms it: the position at this return or worse. */
+export const SCAM_CONFIRM_RET = -0.25;
+/** An on-chain pool with less than this (but some) liquidity cannot be sold in any size: exit. */
+export const LIQ_FLOOR_USD = 1000;
+/** The start of every exit reason for scam evidence (the entry check reads it back). */
+export const SCAM_EXIT = "scambewijs";
+
+export interface ScamEvidence { reason: string; url: string | null; source: "x" | "onderzoek" }
+
+/** Does a position at this return still take one of the open slots? A dead one (−80% or worse) does not. */
+export const takesSlot = (ret: number | null) => !(ret != null && ret <= DEAD_RET);
+
+/**
+ * Why to sell now on scam evidence, or null. Credible: a scam/rug call (on X or from our own confirmed research) that a
+ * second independent source or the price itself confirms; or an on-chain pool that is (nearly) empty. One loud post on
+ * a position that holds its price is not enough: that is cross-checking, not timidity.
+ */
+export function scamExit(i: { warnings: ScamEvidence[]; ret: number | null; liquidityUsd?: number | null; chain: string }): string | null {
+  const scam = i.warnings.filter((w) => w.source === "onderzoek" || SCAM_RE.test(w.reason));
+  if (scam.length) {
+    const sources = new Set(scam.map((w) => w.url ?? w.reason));
+    const research = scam.some((w) => w.source === "onderzoek");
+    const byPrice = i.ret != null && i.ret <= SCAM_CONFIRM_RET;
+    if (sources.size >= 2 || research || byPrice) {
+      const how = research ? "bevestigd door eigen onderzoek" : sources.size >= 2 ? `${sources.size} bronnen` : `koers bevestigt (${Math.round(i.ret! * 100)}%)`;
+      return `${SCAM_EXIT}: ${scam[0].reason.slice(0, 120)} (${how})`;
+    }
+  }
+  const liq = i.liquidityUsd;
+  if (i.chain !== "hyperliquid" && liq != null && Number.isFinite(liq) && liq > 0 && liq < LIQ_FLOOR_USD) return `liquiditeit ingestort: nog $${Math.round(liq)} in de pool`;
   return null;
 }
 
@@ -146,7 +192,9 @@ export const limitsText = (l: PaperLimits = DEFAULT_LIMITS) => [
   ...(l.bigShare > 0 ? [`Grote overtuiging (score ${CONVICTION_SCORE}+): inzet ${Math.round(l.bigShare * 100)}% van de waarde (berekend risico, op papier getest).`] : []),
   `Hoogstens ${l.maxOpen} posities tegelijk open; na €${l.dayLossEur} verlies op een dag geen nieuwe trades meer die dag${l.maxPerDay > 0 ? `; hoogstens ${l.maxPerDay} nieuwe trades per dag` : ""}.`,
   `Kosten: Hyperliquid ${String(HL_COST * 100).replace(".", ",")}% per kant; Solana-coin: de helft van wat kopen en meteen verkopen volgens Jupiter kost, plus ${PAPER.feeBuffer * 100}% per kant; anders ${COST * 100}% per kant.`,
-  "Nooit kopen bij een waarschuwing op X over de coin in de laatste 24 uur (rug, scam, hack, …); een waarschuwing over een open positie wordt alleen genoteerd, nooit gedwongen verkocht.",
+  "Elke instap dubbel gecheckt (21 dec): nooit een munt die al open staat (ook niet bij gelijktijdige signalen), nooit bij een waarschuwing op X in de laatste 24 uur, een scam-/rugmelding op X of bevestigde waarschuwing uit eigen onderzoek in de laatste 7 dagen, of een munt die we eerder om scambewijs verkochten; zonder veiligheidscheck de halve inzet.",
+  `Verkopen bij geloofwaardig scambewijs (21 dec): een scam-/rugmelding die een tweede bron of de koers (${Math.round(SCAM_CONFIRM_RET * 100)}% of lager) bevestigt, of liquiditeit onder $${LIQ_FLOOR_USD.toLocaleString("nl-BE")}: verkocht bij de volgende ronde, met dezelfde kosten.`,
+  `Een positie die ${Math.round(-DEAD_RET * 100)}% of meer verloor, telt niet mee voor het aantal open posities: dode posities blokkeren geen nieuwe trades.`,
   "Nooit echt geld: dit is een test op papier.",
 ];
 export const LIMITS_TEXT = limitsText();

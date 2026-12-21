@@ -14,7 +14,7 @@
 import { pragueMidnight } from "./scoreboard.js";
 import { dayOf } from "./calendar.js";
 import type { LeverKey } from "./levers.js";
-import { CONVICTION_SCORE, type PaperLimits, posReturn, stakeFor } from "./paperPortfolio.js";
+import { CONVICTION_SCORE, DEAD_RET, type PaperLimits, SCAM_RE, posReturn, stakeFor } from "./paperPortfolio.js";
 
 /** Entries of the same coin within this time from different signals: the 16 Dec race (handled one at a time since). */
 export const RACE_MS = 1000;
@@ -52,6 +52,9 @@ export interface RvTrade {
   openedAt: Date;
   score: number;
   features: unknown;
+  /** Since 21 Dec, for the scam-exit lesson: why it closed, and the warnings on X noted while it was open */
+  exitReason?: string | null;
+  xWarnings?: unknown;
 }
 export interface RvEquity { at: Date; equityEur: number }
 
@@ -79,11 +82,15 @@ export interface Finding {
 }
 
 /** The two risk lessons of the portfolio domain: size by evidence, and the guard against the fault of 16 Dec. */
-export const RISK_LESSON = { sizing: "inzet=naar_overtuiging", guard: "systeem=een_positie_per_munt" } as const;
+export const RISK_LESSON = { sizing: "inzet=naar_overtuiging", guard: "systeem=een_positie_per_munt", scamExit: "systeem=scam_exit" } as const;
 export const RISK_LABEL: Record<string, string> = {
   [RISK_LESSON.sizing]: `Inzet naar bewijs: groot bij sterke overtuiging (score ${CONVICTION_SCORE}+), klein bij zwak bewijs`,
   [RISK_LESSON.guard]: "Elke instap één voor één getoetst: nooit per ongeluk twee keer dezelfde munt",
+  // 21 Dec (BROK): a scam call on X was only noted, and dead positions held every slot for 5 days.
+  [RISK_LESSON.scamExit]: "Verkopen bij geloofwaardig scambewijs; dode posities blokkeren nooit nieuwe trades",
 };
+/** A scam call still open this long after it was known means the exit did not work. */
+export const SCAM_EXIT_GRACE_MS = 2 * 3600_000;
 
 const cents = (x: number) => Math.round(x * 100) / 100;
 const eur = (x: number) => `${x < 0 ? "−" : ""}€${Math.abs(x).toFixed(2).replace(".", ",")}`;
@@ -364,7 +371,7 @@ export interface RiskTest { enough: boolean; holds: boolean; n: number; winRate:
  * "Inzet naar bewijs" holds when the strong signals (score 85+) did better per euro than the weak ones and made money;
  * the guard holds while no coin was held twice at once.
  */
-export function testRiskLesson(key: string, trades: RvTrade[], testFrom: Date): RiskTest {
+export function testRiskLesson(key: string, trades: RvTrade[], testFrom: Date, now = new Date()): RiskTest {
   const after = trades.filter((t) => t.openedAt.getTime() >= testFrom.getTime()).sort((a, b) => a.openedAt.getTime() - b.openedAt.getTime());
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   if (key === RISK_LESSON.guard) {
@@ -381,6 +388,20 @@ export function testRiskLesson(key: string, trades: RvTrade[], testFrom: Date): 
     if (hi.length < MIN_RISK || lo.length < MIN_RISK) return { ...base, enough: false, holds: false, verdict: `wacht op trades: ${hi.length} sterke en ${lo.length} zwakke van de ${MIN_RISK} elk` };
     const holds = mh! > ml! && mh! > 0;
     return { ...base, enough: true, holds, verdict: `sterke signalen ${sgnPct(mh!)} gemiddeld (${hi.length}) tegen zwakke ${sgnPct(ml!)} (${lo.length}): ${holds ? "groter inzetten op sterk bewijs is verdiend" : "de score onderscheidt nog niet genoeg om groter in te zetten"}` };
+  }
+  if (key === RISK_LESSON.scamExit) {
+    // Every scam call known since the lesson on a position: was the position sold (or still alive) within the grace?
+    const cases = trades.flatMap((t) => {
+      const ws = (Array.isArray(t.xWarnings) ? (t.xWarnings as { knownAt?: string; at?: string; reason?: string }[]) : []).filter((w) => SCAM_RE.test(String(w.reason ?? "")));
+      const known = ws.map((w) => Date.parse(w.knownAt ?? w.at ?? "")).filter((x) => Number.isFinite(x) && x >= testFrom.getTime());
+      return known.length ? [{ t, known: Math.min(...known) }] : [];
+    });
+    const stuck = cases.filter(({ t, known }) => !t.closedAt && retOf(t) <= DEAD_RET && now.getTime() - known > SCAM_EXIT_GRACE_MS);
+    const rets = cases.map(({ t }) => retOf(t));
+    const base = { n: cases.length, winRate: null, mean: mean(rets), baseMean: null };
+    if (stuck.length) return { ...base, enough: true, holds: false, verdict: `${stuck.length} dode positie(s) met een scammelding nog open: de scamverkoop werkt niet` };
+    if (!cases.length) return { ...base, enough: false, holds: false, verdict: "wacht op een scammelding over een open positie" };
+    return { ...base, enough: true, holds: true, verdict: `${cases.length} scammelding(en) sinds de les; geen dode positie bleef open` };
   }
   return { enough: false, holds: false, n: 0, winRate: null, mean: null, baseMean: null, verdict: "onbekende risicoles" };
 }
