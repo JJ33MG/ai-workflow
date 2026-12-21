@@ -175,6 +175,7 @@ def render_frames(shots, work):
             elif kind == "passport": im = passport_card(a["photo"], a["name"], a["line"], t)
             elif kind == "list": im = list_card(a["title"], a["rows"], a["note"], t)
             elif kind == "stay": im = stay_card(a["photo"], a["heading"], a["name"], a["line"], a["credit"], a["n"], t)
+            elif kind == "layer": im = layer_frame(a, i, t, si, work)
             else: im = end_card(t, a.get("tagline"))
             im.save(f"{frames}/{n:05d}.jpg", quality=90); n += 1
     return frames, n / FPS
@@ -252,15 +253,15 @@ def vehicle_card(title, rows, note, t, money="€{:,.0f}"):
 VOICE = ("am_santa", 0.9, 1.0)
 BED_TRACK = "/tmp/claude-0/reel/music/135.mp3"
 
-def narrate_lines(lines, work):
-    """Each (key, text) as its own mp3; returns {key: seconds}."""
+def narrate_lines(lines, work, speed=None):
+    """Each (key, text) as its own mp3; returns {key: seconds}. speed: None = VOICE's (0.9); v3 reels pass SPEED_V3."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tts"))
     from say import say
     os.makedirs(work, exist_ok=True)
     out = {}
     for k, text in lines:
         mp3 = f"{work}/{k}.mp3"
-        if not os.path.exists(mp3): say(text, VOICE[0], mp3, speed=VOICE[1], pitch=VOICE[2])
+        if not os.path.exists(mp3): say(text, VOICE[0], mp3, speed=speed or VOICE[1], pitch=VOICE[2])
         out[k] = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3]))
     return out
 
@@ -387,7 +388,7 @@ def list_card(title, rows, note, t, per=0.5):
         d.text((W // 2, 1560 + j * 56), line, font=font(INTER.format("Medium"), 38), fill=INK, anchor="mm")
     return im
 
-def speak_fixed(lines, fixes, work):
+def speak_fixed(lines, fixes, work, speed=None):
     """16 Dec (from reel26): lines with a name Kokoro says wrong are spoken from phonemes with the name fixed
     (same voice and speed). fixes: {wrong phonemes: right phonemes}. Run before narrate_lines (which keeps the mp3)."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tts"))
@@ -402,7 +403,7 @@ def speak_fixed(lines, fixes, work):
         mp3 = f"{work}/{k}.mp3"
         if os.path.exists(mp3): continue
         for a, b in fixes.items(): ph = ph.replace(a, b)
-        samples, sr = kokoro().create(ph, voice=VOICE[0], speed=VOICE[1], is_phonemes=True)
+        samples, sr = kokoro().create(ph, voice=VOICE[0], speed=speed or VOICE[1], is_phonemes=True)
         sf.write(mp3[:-4] + ".wav", samples, sr)
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", mp3[:-4] + ".wav", "-b:a", "160k", mp3], check=True)
 
@@ -412,3 +413,133 @@ def write_srt(lines, starts, dur, path):
         ms = int(round(s * 1000)); return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
     out = [f"{i}\n{ts(at)} --> {ts(at + dur[k])}\n{text}\n" for i, ((k, text), at) in enumerate(zip(lines, starts), 1)]
     open(path, "w").write("\n".join(out))
+
+# ---------- v3 (21 Dec): motion from frame 0, the bill builds, the ending asks ----------
+# Why (LEARNINGS.md, "## RoamGem", 21 Dec): every reel opened on the same still red card, answered its own question
+# by second 4 and then showed an unrelated trip, feature card, polaroid and a 2-3 s green end card: people watched 8-25 s
+# whatever the length (median 30% of the reel; What If 57%, recently 74-113% because it loops). v3 keeps the footage
+# moving from frame 0, puts the question huge over it, and turns the rest into ONE growing number (the trip's bill on a
+# route that draws itself), so there is always something still to come. Old reels and their shot kinds are unchanged.
+
+# The same voice Jarne chose (am_santa), read quicker: at 0.9 the v3 pilot's hook took 4.6 s and the reel 37 s; the hook
+# must land in 1-3 s (CLAUDE.md "Hook first") and a v3 reel lasts 25-32 s.
+SPEED_V3 = 1.15
+
+def _layer_src(a, si, work):
+    """The footage under a layer shot: a["clips"] = [(src, start, secs), ...] played one after the other (cached)."""
+    key = (work, si)
+    if key not in _layer_cache:
+        frames = []
+        for ci, (src, start, secs) in enumerate(a["clips"]):
+            got = clip_frames(src, start, secs + 0.2, f"{work}/l{si}_{ci}", a.get("fix", ""), a.get("x", 0.5))
+            frames += got[:int(round(secs * FPS))]
+        _layer_cache[key] = frames
+    return _layer_cache[key]
+_layer_cache = {}
+
+def layer_frame(a, i, t, si, work):
+    """A v3 shot: moving footage (a["clips"]) or a slowly zooming photo (a["photo"]), darkened by a["dim"] (0-1),
+    with a["draw"](im, t) painting the overlays (question, route, bill, tags) for time t in the shot."""
+    if a.get("photo") is not None:
+        im = ken_burns(a["photo"], t, a.get("secs", 4.0), a.get("zoom", 0.12))
+    else:
+        src = _layer_src(a, si, work)
+        im = Image.open(src[min(i, len(src) - 1)]).convert("RGB")
+    if a.get("dim"):
+        im = Image.blend(im, Image.new("RGB", im.size, (0, 0, 0)), a["dim"])
+    return a["draw"](im, t) if a.get("draw") else im
+
+def ken_burns(photo, t, secs, zoom=0.12):
+    """A still photo that never stands still: a slow push-in over the shot (fills 1080x1920)."""
+    base = ImageOps.fit(photo, (W, H), centering=(0.5, 0.5))
+    k = 1 + zoom * ease(t / max(secs, 0.1))
+    w, h = int(W / k), int(H / k)
+    x, y = (W - w) // 2, (H - h) // 2
+    return base.crop((x, y, x + w, y + h)).resize((W, H), Image.BICUBIC)
+
+def shadow_text(im, xy, text, f, fill=WHITE, anchor="mm", blur=8, alpha=200, off=(4, 6)):
+    """Text that stays readable on any footage: a soft dark shadow under it."""
+    im = im.convert("RGBA")
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).text((xy[0] + off[0], xy[1] + off[1]), text, font=f, fill=(0, 0, 0, alpha), anchor=anchor)
+    im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(blur)))
+    ImageDraw.Draw(im).text(xy, text, font=f, fill=fill if len(fill) == 4 else fill + (255,), anchor=anchor)
+    return im.convert("RGB")
+
+def fit_size(text, path, size, max_w, min_size=60):
+    d = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    while size > min_size and d.textlength(text, font=font(path, size)) > max_w: size -= 6
+    return size
+
+def project_box(places, box):
+    """lat/lon -> points inside box (x0, y0, x1, y1), the route's real shape kept."""
+    x0, y0, x1, y1 = box
+    lats = [p[1] for p in places]; lons = [p[2] for p in places]
+    kx = math.cos(math.radians(sum(lats) / len(lats)))
+    xs = [(lon - min(lons)) * kx for lon in lons]; ys = [(max(lats) - lat) for lat in lats]
+    s = min((x1 - x0) / (max(xs) or 1), (y1 - y0) / (max(ys) or 1))
+    ox = x0 + ((x1 - x0) - max(xs) * s) / 2; oy = y0 + ((y1 - y0) - max(ys) * s) / 2
+    return [(ox + x * s, oy + y * s) for x, y in zip(xs, ys)]
+
+def route_on(im, places, box, frac, names=True):
+    """The red route drawing itself over footage: frac 0-1 of its whole length, white casing so it reads on any shot;
+    each stop gets its dot and name once the line reaches it. places: (name, lat, lon[, side])."""
+    pts = project_box(places, box)
+    seg = [math.dist(pts[j], pts[j + 1]) for j in range(len(pts) - 1)]
+    goal = max(0.0, min(1.0, frac)) * sum(seg)
+    path, run = [pts[0]], 0.0
+    for j, L in enumerate(seg):
+        if run + L <= goal: path.append(pts[j + 1]); run += L; continue
+        k = (goal - run) / L if L else 0
+        path.append((pts[j][0] + (pts[j + 1][0] - pts[j][0]) * k, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * k)); break
+    im = im.convert("RGBA")
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); sd = ImageDraw.Draw(sh)
+    if len(path) >= 2: sd.line(path, fill=(0, 0, 0, 150), width=34, joint="curve")
+    im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(10)))
+    d = ImageDraw.Draw(im)
+    if len(path) >= 2:
+        d.line(path, fill=WHITE, width=26, joint="curve"); d.line(path, fill=RED, width=16, joint="curve")
+    head = path[-1]
+    reached = [j for j in range(len(pts)) if j == 0 or sum(seg[:j]) <= goal + 0.5]
+    f = font(INTER.format("Bold"), 50)
+    for j in reached:
+        x, y = pts[j]
+        d.ellipse([x - 22, y - 22, x + 22, y + 22], fill=WHITE, outline=RED, width=9)
+        if names:
+            side = places[j][3] if len(places[j]) > 3 else "right"
+            off = {"up": (0, -50, "mb"), "down": (0, 52, "mt"), "left": (-38, 0, "rm"), "right": (38, 0, "lm")}[side]
+            bb = d.textbbox((x + off[0], y + off[1]), places[j][0], font=f, anchor=off[2])
+            d.rounded_rectangle([bb[0] - 14, bb[1] - 10, bb[2] + 14, bb[3] + 10], radius=12, fill=(255, 255, 255, 235))
+            d.text((x + off[0], y + off[1]), places[j][0], font=f, fill=INK, anchor=off[2])
+    if frac < 1:  # the moving head of the line
+        d.ellipse([head[0] - 16, head[1] - 16, head[0] + 16, head[1] + 16], fill=RED, outline=WHITE, width=6)
+    return im.convert("RGB")
+
+def bill_panel(im, label_text, value, y=250, pulse=0.0, note=None):
+    """The running total at the top: small label, then the amount huge. pulse 0-1 makes it jump when a cost is added."""
+    im = im.convert("RGBA"); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([90, y - 110, W - 90, y + 170], radius=34, fill=(255, 255, 255, 238))
+    d.text((W // 2, y - 50), label_text, font=font(INTER.format("Bold"), 44), fill=INK, anchor="mm")
+    size = int(190 * (1 + 0.12 * pulse))
+    d.text((W // 2, y + 70), value, font=font(BEBAS, size), fill=RED, anchor="mm")
+    if note: d.text((W // 2, y + 205), note, font=font(INTER.format("SemiBold"), 34), fill=WHITE, anchor="mm")
+    return im.convert("RGB")
+
+def pop_tag(im, text, t, t0, y, fill=RED, size=64, hold=None):
+    """A short line that pops in at t0 (and out after hold seconds): '+ €110 hotel night'."""
+    if t < t0 or (hold is not None and t > t0 + hold): return im
+    k = ease((t - t0) / 0.18)
+    im = im.convert("RGBA"); d = ImageDraw.Draw(im)
+    f = font(INTER.format("ExtraBold"), int(size * (0.7 + 0.3 * k)))
+    bb = d.textbbox((W // 2, y), text, font=f, anchor="mm")
+    d.rounded_rectangle([bb[0] - 30, bb[1] - 18, bb[2] + 30, bb[3] + 18], radius=22, fill=fill + (int(235 * k),))
+    d.text((W // 2, y), text, font=f, fill=(255, 255, 255, int(255 * k)), anchor="mm")
+    return im.convert("RGB")
+
+def money(v):
+    """€1,234.56 the way the reels write amounts."""
+    return f"€{v:,.2f}"
+
+def count_to(t, t0, a, b, secs=0.6):
+    """A number counting from a to b between t0 and t0 + secs (eased); a before, b after."""
+    return a + (b - a) * ease((t - t0) / secs) if t > t0 else a

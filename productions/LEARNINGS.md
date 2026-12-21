@@ -248,6 +248,64 @@ From a video on the new rules for faceless channels. How they apply here:
   feed after the first test viewers. Test from 20 Dec: both daily reels 30-38 s again (one feature line, one gem, short
   price card), red title card, short question title. Compare after 3 days (23 Dec) against the 59-61 s reels.
 
+- 21 Dec 2026, FULL ANALYSIS + FORMAT v3 (Jarne: "far too few views for such an interesting topic; the videos are not
+  put together well enough, maybe the hook isn't good enough"). Stats read 21 Dec 11:41 UTC (25 RoamGem videos, 2,514
+  views, 0 subscribers; What If 16 Shorts, 10,479 views). Per video (length, views, avg seconds watched, avg % watched):
+  | Video | s | views | avg s | avg % | opening |
+  |---|---|---|---|---|---|
+  | Famous or hidden? (Cologne) | 51 | 280 | 15 | 30 | red card |
+  | Alps intro | 33 | 240 | 13 | 41 | red card |
+  | Vignette in Norway? | 34 | 239 | 14 | 43 | red card |
+  | Vignette in Switzerland? | 27 | 208 | 13 | 49 | red card |
+  | Vignette in Austria? | 26 | 199 | 8 | 32 | red card |
+  | Tolls in Italy? | 67 | 176 | 19 | 29 | red card |
+  | Neuschwanstein or a lookout? | 57 | 156 | 15 | 28 | red card |
+  | Lake Bled or a waterfall? | 54 | 141 | 21 | 40 | moving shot |
+  | Dubrovnik or a lookout? | 62 | 102 | 19 | 32 | moving shot |
+  | Electric cheaper? | 62 | 61 | 51 | 82 | red card |
+  | Würzburg to Füssen (17 Dec) | 62 | 28 | 13 | 22 | red card |
+  | Mont-Saint-Michel, or a spot 5 km away with only 217 reviews? | 59 | 9 | 9 | 16 | red card |
+  | Manarola / Christmas gift / Pena (18-19 Dec) | 56-57 | 16-18 | 12-22 | 23-40 | red/moving |
+  | Vignette in Hungary? / Germany? (19-20 Dec) | 50-61 | 9-34 | - | - | moving shot |
+  | Eilean Donan (20 Dec) / Slovenia (21 Dec, hours) | 60-65 | 35 / 1 | - | - | red card |
+  Numbers: before 17 Dec the 4 reels of 35 s or less averaged 222 views (all 199+), the longer ones a median of 126;
+  correlation length-views -0.61. After 17 Dec (all 50-65 s) the median fell from 148 to 17. People watch 8-22 s
+  WHATEVER the length (only "Electric cheaper?" held 51 s), so every extra second lowers the % watched; RoamGem's
+  median is 30% watched, What If's 57%, and What If's Shorts of 62-68 s that reach 1,000-1,350 views hold 74-113%
+  (they loop). Shorts feed brings 84-100% of RoamGem's views, so the first second decides.
+  Watched side by side (frames every 0.25 s of the first 3 s and contact sheets of the 4 best, 4 worst and 3 What If):
+  every RoamGem reel opens on the SAME still red card (a photo lands in 0.5 s, then nothing moves until ~2.5 s; pixel
+  change in the first 3 s 1.3-1.6 against 3-11 for footage); it answers its own question by second 2-4 ("Yes, about
+  13 euros"), and then shows 20-55 s of things the viewer did not ask for: a different trip on a cream map, an app
+  feature card, a polaroid, a receipt, and a 2-3 s green end card that looks like an ad and kills the loop. What If
+  shows the full question with an event about to happen in frame 0 (a spoon falling, a walker on a road to the Moon),
+  then a NEW BIGGER NUMBER every ~4 s, never answers early, and ends on "which what if next?" over the opening image.
+  DIAGNOSIS (most likely first): (1) the question is answered by second 4, so nothing is left to wait for and people
+  leave at 8-22 s; (2) the rest is padding with an ad (feature + "Plan yours free" end card), so the longer the reel the
+  lower the % watched, and since 17 Dec every reel is 50-65 s; (3) a static, identical first frame on all 35 reels (no
+  motion, no event, no number) loses the swipe in the first second; (4) the hook line is a generic question without
+  stakes; (5) after 8 weak Shorts in a row the channel's test audiences shrink (YouTube tests each Short on a small seed
+  audience first and widens only on good "viewed vs swiped away"; benchmark 70%+ viewed = expands, under 30% stalls:
+  everpop.app/blog/youtube-shorts-viewed-vs-swiped-away-fix, vidiq.com/blog/post/youtube-shorts-algorithm, 2026).
+  Our API has no "viewed vs swiped away" yet; it is the number to add next.
+  FORMAT v3 (from 22 Dec, pilot RoamGem 38 = reel40, "Pay Croatia's tolls, or save €27?"):
+  - Hook first (Jarne, 21 Dec): write 5 candidate hooks, pick the one with a CONCRETE NUMBER and an OPEN CHOICE whose
+    answer comes only at the end; it is the first spoken line (from 0.05 s), the text on screen (3 short lines) and the
+    YouTube title. Log the 5 candidates and the pick in the script docstring and SERIES.md.
+  - Frame 0 moves: real footage of the country (a car on a road, the famous place itself), never the red card, a logo
+    or a still. The red title card is retired as an opening (it stays for the thumbnail look).
+  - One growing number: after a one-line answer, the real trip's bill counts up on screen (fuel + tolls per day, + €110
+    per hotel night) while the red route draws itself over the footage (reelkit `route_on`, `bill_panel`, `pop_tag`,
+    `count_to`, shot kind "layer"). Every 3-4 s something new lands (a stop, an amount, the gem).
+  - One real place, full screen with a slow push-in (`ken_burns`), name + Google score + credit, the bill still on top.
+    No polaroid frame, no separate feature card (the bill IS the feature: real costs per day with the nights).
+  - The ending answers the hook and asks the viewer ("Which would you take?"), then the end card PLAN YOURS FREE ·
+    roamgem.com for 1.5-2 s only. 25-32 s in total, lines 0.12 s apart (no half-second pads); the same voice
+    (am_santa) read at reelkit SPEED_V3 = 1.15 instead of 0.9 (at 0.9 the pilot's hook took 4.6 s and the reel 37 s).
+  - Text big enough to read on a phone: numbers 190 px+, tags 54-72 px, small print only for "Estimates".
+  Measure: compare RoamGem 38 and the next v3 reels after 48 h and 7 days with the 34-37 s v2 reels (RoamGem 34-37):
+  views, avg % watched (goal 60%+), and viewed vs swiped away once readable.
+
 ## What If
 
 - 21 Dec (stats 02:30 UTC): 16 Shorts, 7,896 views, 5 subscribers. Since 18 Dec every Short lands at 934-1,340 views whatever the topic (neutron teaspoon 1,197, walk to the Moon 1,340, nearest star 1,297, ant size 1,193), so the channel now gets a steady test in the Shorts feed; the older ones stayed at 250-330. Keep 2-3 a day and the same style; the topic matters less than keeping the pace.
