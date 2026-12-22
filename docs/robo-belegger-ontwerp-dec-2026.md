@@ -13,6 +13,12 @@ per profiel mag verwachten staan in `docs/robo-belegger-backtest-dec-2026.md`. W
 het volatiliteitsdoel en de dalingsstop (−15%) staan uit (geen verbetering buiten de steekproef); de profielen heten
 Rustig (40/50/5/5), Gebalanceerd (60/30/5/5) en Groei (80/15/5/0); de copytrader is geparkeerd als geldbeheerder.
 
+**Herzien (22 dec, avond; Jarne: "85% zo goed als vast, 15% om mee te spelen", en fysiek goud/zilver):** de robo is nu
+een Basis (85%: aandelen/obligaties/5% goud per profiel, kopen en houden, jaarlijks kijken met een band van 10 pp, géén
+trendfilter) plus een Speelpot (15%: elke maand de sterkste twee van aandelen/obligaties/goud als ze de geldmarkt
+verslaan, stop op −20% van zijn eigen top, winst alleen richting de Basis). Jarnes fysieke goud en zilver telt mee in het
+goudblok en wordt nooit verhandeld. Cijfers en keuzes: deel 2 en 3 van `docs/robo-belegger-backtest-dec-2026.md`.
+
 **Geen beleggings- of belastingadvies.** De belastingpunten hieronder zijn wat je moet laten nakijken, geen antwoord.
 
 ---
