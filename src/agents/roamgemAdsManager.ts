@@ -94,10 +94,21 @@ async function managerSettings(): Promise<ManagerSettings> {
 }
 
 /** "Start de test": build (or find) everything, then switch it on. Safe to re-run: every object is looked up by name first. */
-export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<AdsSetup> {
+export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps(), opts: { requestedAt?: string } = {}): Promise<AdsSetup> {
+  // When Jarne pressed Start (a retry of the same task keeps this time): a pause pressed after it wins.
+  const since = Date.parse(opts.requestedAt ?? "") || deps.now.getTime();
   const prev = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(deps.now);
   const setup: AdsSetup = { ...prev, videos: { ...prev.videos }, creatives: { ...prev.creatives }, ads: { ...prev.ads }, dryRun: undefined, updatedAt: deps.now.toISOString() };
   const save = async (patch: Partial<AdsSetup>) => {
+    // A pause Jarne pressed after this run began is never overwritten by the build's own progress saves.
+    const stored = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+    if (stored?.status === "paused" && stored.pausedAt && Date.parse(stored.pausedAt) >= since && patch.status !== "paused") {
+      Object.assign(setup, { status: "paused", pausedAt: stored.pausedAt, note: stored.note, paused: stored.paused ?? setup.paused });
+      const { status: _s, note: _n, ...rest } = patch;
+      Object.assign(setup, rest, { updatedAt: deps.now.toISOString() });
+      await setSetting(ADS_SETUP_KEY, setup);
+      return setup;
+    }
     Object.assign(setup, patch, { updatedAt: deps.now.toISOString() });
     await setSetting(ADS_SETUP_KEY, setup);
     return setup;
@@ -187,6 +198,13 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
 
     // 4. Switch on: ads, ad set, then the campaign last (nothing spends before the whole tree is there).
     //    What a stop rule paused stays paused (a restart never brings a losing ad back).
+    //    Jarne's pause wins (22 Dec: he pressed Start, then wanted to see the videos first): a pause pressed after this
+    //    run began leaves everything built but switched off, until he presses Start again.
+    const latest = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+    if (latest?.status === "paused" && latest.pausedAt && Date.parse(latest.pausedAt) >= since) {
+      await ctx.log.info(`RoamGem-reclame opgebouwd maar niet aangezet: gepauzeerd tijdens het opbouwen (${Object.keys(setup.ads).length} advertenties klaar)`, undefined, ctx.taskId);
+      return save({ status: "paused", pausedAt: latest.pausedAt, paused: latest.paused ?? setup.paused, note: `klaar, gepauzeerd tijdens het opbouwen; Start de test zet het aan` });
+    }
     const ruled = new Set((setup.paused ?? []).filter((p) => p.level !== "campaign").map((p) => p.id));
     for (const id of Object.values(setup.ads)) if (!ruled.has(id)) await g("POST", id, { status: "ACTIVE" });
     if (!ruled.has(adsetId)) await g("POST", adsetId, { status: "ACTIVE" });
@@ -199,6 +217,7 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
     return save({ status: "active", startedAt: setup.startedAt ?? deps.now.toISOString(), note: `loopt sinds ${today}`, pausedAt: undefined });
   } catch (err) {
     const e = err as GraphError;
+    await ctx.log.warn(`RoamGem-reclame: Meta weigerde: ${e.message}`, undefined, ctx.taskId);
     await save({ status: "blocked", note: `Meta weigerde: ${e.message}` });
     // A permission or validation error will not pass by retrying; a network hiccup does (the task is retried).
     if (e.code !== undefined) return setup;

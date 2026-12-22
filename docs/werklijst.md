@@ -8,6 +8,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Nu (22 dec avond, Jarne: "zoveel mogelijk tractie")
 - [ ] RoamGem-marketingagent heeft 0 experimenten lopen (strijdig met "Experiment without asking"): start er minstens 3 met hypothese, einddatum en meetgetal (hooks van de reels, de tekst boven de planner, de kostenpagina's naar /plan), en kijk waarom de lus geen experimenten voorstelt
 - [ ] Les "hard-loop-no-spend" van mkt-roadgem in lijn brengen met de reclametest van €8/dag (de reclame-agent mag binnen Jarnes budget; de marketingagent zelf start niets betaalds)
+- [ ] RoamGem-reclame: de advertentievideo's instelbaar maken (nu vast RoamGem 39-43 in src/lib/roamgemAdsPlan.ts AD_VIDEOS) zodat de verhaalvideo's na Jarnes ja de oude vervangen; campagne roamgem-test-jan staat opgebouwd en gepauzeerd (1 oude video geüpload, nog geen advertenties)
 - [ ] RoamGem-video's "zonder ziel" (Jarne 22 dec): proefvideo in een nieuwe stijl voor Jarne (pilot eerst, pas dagelijks na zijn ja)
 
 ## Nu (17 dec avond, Jarne)

@@ -117,7 +117,7 @@ export const routifyAgent: AgentDefinition = {
     // 22 Dec: the paid traction test (€8/day, 21 days): Meta's numbers + RoamGem's, stop rules, read-only.
     ads_watch: (_p, ctx) => runAdsWatch(ctx),
     // 22 Dec (Jarne: set Meta up once, then the Brain runs it): build + start the test, or pause it (dashboard buttons).
-    ads_start: (_p, ctx) => startAdsTest(ctx),
+    ads_start: (p, ctx) => startAdsTest(ctx, undefined, { requestedAt: typeof p.requestedAt === "string" ? p.requestedAt : undefined }),
     ads_pause: (_p, ctx) => pauseAdsTest(ctx),
     viral_research: (_p, ctx) => viralResearch(ctx),
     video_plans: (_p, ctx) => videoPlans(ctx),

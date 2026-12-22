@@ -133,7 +133,7 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
   // 22 Dec (Jarne: "1 keer instellen, daarna doet de Brain het"): the one action. The €168 was approved by Jarne, so no
   // approval card; the manager refuses a total above that (lib/roamgemAdsPlan.ts budgetGuard).
   app.post("/api/roamgem/ads/start", requireAdmin, async (_req, res) => {
-    await enqueueOnce("routify", "ads_start", {}, { maxAttempts: 4 });
+    await enqueueOnce("routify", "ads_start", { requestedAt: new Date().toISOString() }, { maxAttempts: 4 });
     res.json({ message: "De reclametest wordt opgebouwd en gestart (een paar minuten: Meta verwerkt eerst de video's)" });
   });
   app.post("/api/roamgem/ads/pause", requireAdmin, async (_req, res) => {

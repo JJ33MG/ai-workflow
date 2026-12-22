@@ -213,6 +213,42 @@ describe.skipIf(!url)("the ads manager", async () => {
     expect(g.calls.filter((c) => c.method === "POST").every((c) => !c.raw.split(" ")[0].includes(TOKEN))).toBe(true);
   });
 
+  it("a pause pressed while it builds wins: nothing is switched on; a later Start switches it on (Jarne, 22 Dec)", async () => {
+    const g = fakeGraph();
+    let paused = false;
+    const fetchFn = (async (input: unknown, init?: unknown) => {
+      const r = await g.fetchFn(input as never, init as never);
+      if (!paused && String(input).includes("/adcreatives")) {
+        paused = true; // Jarne presses Pauzeer on the dashboard while the videos upload
+        const cur = (await getSetting<Record<string, unknown>>(ADS_SETUP_KEY)) ?? {};
+        await setSetting(ADS_SETUP_KEY, { ...cur, status: "paused", pausedAt: "2026-12-23T09:00:01Z", note: "gepauzeerd met de knop op het dashboard" });
+      }
+      return r;
+    }) as typeof fetch;
+    const s = await startAdsTest({ log }, deps(fetchFn));
+    expect(s.status).toBe("paused");
+    expect(g.calls.some((c) => c.method === "POST" && c.body.status === "ACTIVE")).toBe(false);
+    expect(Object.keys(s.ads)).toHaveLength(5); // built, ready for his yes
+    expect((await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY))?.start ?? null).toBeNull();
+    // A retry of that same task (same Start press, later clock) still respects the pause.
+    const retry = await startAdsTest({ log }, deps(g.fetchFn, { now: new Date("2026-12-23T09:30:00Z") }), { requestedAt: "2026-12-23T09:00:00Z" });
+    expect(retry.status).toBe("paused");
+    expect(g.calls.some((c) => c.method === "POST" && c.body.status === "ACTIVE")).toBe(false);
+    const later = await startAdsTest({ log }, deps(g.fetchFn, { now: new Date("2026-12-23T10:00:00Z") }), { requestedAt: "2026-12-23T10:00:00Z" });
+    expect(later.status).toBe("active");
+  });
+
+  it("logs why Meta refused a step, so the reason survives a later pause", async () => {
+    const g = fakeGraph();
+    const fetchFn = (async (input: unknown, init?: unknown) => {
+      if (String(input).includes("/adcreatives")) return new Response(JSON.stringify({ error: { message: "Invalid parameter", code: 100 } }), { status: 400 });
+      return g.fetchFn(input as never, init as never);
+    }) as typeof fetch;
+    const s = await startAdsTest({ log }, deps(fetchFn));
+    expect(s.status).toBe("blocked");
+    expect(logs.some((l) => /Meta weigerde/.test(l) && /Invalid parameter/.test(l))).toBe(true);
+  });
+
   it("lowers an existing campaign's higher cap instead of creating a second one", async () => {
     const g = fakeGraph();
     await g.fetchFn("https://graph.facebook.com/v25.0/act_5550001112/campaigns", { method: "POST", body: new URLSearchParams({ name: "roamgem-test-jan", spend_cap: "50000", daily_budget: "2000" }) });
