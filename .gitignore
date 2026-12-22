@@ -11,3 +11,6 @@ productions/blackbox/samples/*.mp4
 
 # Crash Explainer: rendered demos and their frames (the files live on the Brain video server)
 productions/crash-explainer/demos/
+
+# RoamGem story pilots (22 Dec): rendered reels, sheets and captions stay local
+productions/roamgem_reels/out/

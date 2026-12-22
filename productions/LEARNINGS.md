@@ -324,6 +324,24 @@ From a video on the new rules for faceless channels. How they apply here:
   Measure: compare RoamGem 38 and the next v3 reels after 48 h and 7 days with the 34-37 s v2 reels (RoamGem 34-37):
   views, avg % watched (goal 60%+), and viewed vs swiped away once readable.
 
+- 22 Dec 2026, STORY PILOTS (not posted; for Jarne to judge). Jarne on the mix-v4 reels: correct, but "zonder ziel";
+  agreed diagnosis: no human and no story, a TTS voice over screen recordings and numbers. New style
+  (`storykit.py`, `story1_hallstatt_gosausee.py`, `story2_split_old_road.py`): one traveller's first-person story
+  ("we"), 37-39 s, with an arc (problem, turn, payoff, soft close), real Pexels footage of the real places (checked per
+  clip; an anonymous car interior for driving, never a road passed off as a named one), dissolves and slow push-ins, a
+  warm grade, ambient sound under the music, the live roamgem.com trip page in a phone for 2-3 short beats (the exact
+  line ringed), the warmest Kokoro voice (af_heart, 0.92, short phrases with real breaths between them) for A, big
+  serif story captions word by word for B. Hook log: story 1 "We came for Hallstatt. We stayed for a lake 11 km away."
+  (candidates: Everyone takes this photo in Hallstatt. We almost did too. · Hallstatt was the plan. Eleven kilometres
+  away was the moment. · The quietest morning of our trip was eleven kilometres from Hallstatt. · We drove to Hallstatt
+  for the postcard. RoamGem had other plans.); story 2 "Skipping the tolls to Split saved us about €27. That wasn't the
+  best part." (candidates: Zagreb to Split: the road without tolls was 35 km shorter. · The motorway to Split is
+  faster. We're glad we didn't take it. · We let an app choose our road to Split. It picked the old one. · Halfway to
+  Split, our app said: sleep at Plitvice.). Lessons from making them: a ring on the gold toll chip hid a line of its
+  text (rings never sit on page text); Pexels pages often name no place, so a clip is used for a place only when its
+  frames match that place unmistakably (the Gosausee clips by the Dachstein and the Gosaukamm, against the gem's own
+  Google photo); a clip with an identifiable person is cropped so the person never appears as "our" traveller.
+
 ## What If
 
 - 21 Dec (stats 02:30 UTC): 16 Shorts, 7,896 views, 5 subscribers. Since 18 Dec every Short lands at 934-1,340 views whatever the topic (neutron teaspoon 1,197, walk to the Moon 1,340, nearest star 1,297, ant size 1,193), so the channel now gets a steady test in the Shorts feed; the older ones stayed at 250-330. Keep 2-3 a day and the same style; the topic matters less than keeping the pace.
