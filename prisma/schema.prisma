@@ -795,6 +795,8 @@ model CrashEmail {
   followsId  String?
   /// 21 Dec: which version of the first e-mail ("v1" | "v2", A/B in lib/crashMail.ts); null before the A/B and on follow-ups.
   variant    String?
+  /// "<experimentId>:test|control" when a running mail experiment (lib/experiments.ts armOf) split this lead.
+  experimentArm String?
 
   @@index([status, createdAt])
   @@index([kind, status])
@@ -1078,6 +1080,16 @@ model LearnExperiment {
   measureAfter     DateTime?
   measuredAt       DateTime?
   updatedAt        DateTime  @updatedAt
+  /// Experiment without asking (Jarne, 22 Dec): what the test changes (lib/experiments.ts LEVERS), its variant(s),
+  /// whether the agent started it itself, how it is carried out ("auto" by code, "manual" by a work block), the
+  /// conditions it must meet, and when a work block really applied a manual one.
+  lever            String?
+  variants         Json      @default("[]")
+  autonomous       Boolean   @default(false)
+  execution        String?
+  conditions       Json      @default("[]")
+  appliedAt        DateTime?
+  appliedNote      String?
 
   @@index([agentId, status])
 }

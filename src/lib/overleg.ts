@@ -16,6 +16,7 @@
 // It never posts, spends or changes a live setting by itself: guidance is advice in the agents' prompts, the rest is Jarne's.
 import { z } from "zod";
 import { BUSINESSES, isActiveBusiness } from "../businesses.js";
+import { withNextStep } from "./experiments.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
@@ -371,9 +372,15 @@ async function debate(threadId: string, s: OverlegSettings, now: Date, deps: Ove
       system: "You are the CEO agent of a small set of AI-run online businesses. Summarise the meeting and decide.\n" +
         "category guidance: a small step within the existing rules (organic tests, wording, priorities, what each agent should test next in its own data); it is only advice in the agents' prompts.\n" +
         "category jarne: anything with money, a new platform or account, a visible site change, an account risk, or a disagreement you cannot settle; list those in needs.\n" +
-        "category none: not enough evidence yet.\nNever decide to spend, post or change a live setting yourself.",
+        "category none: not enough evidence yet.\nNever decide to spend, post or change a live setting yourself.\n" +
+        "Experiment without asking (Jarne, 22 Dec): guidance ENDS in an experiment or an action with a date (YYYY-MM-DD): who tests what, on which number, until when. " +
+        "Never 'first measure' alone: without data, the action is the experiment that produces the data.",
       prompt: `Topic: ${t.topic}\nParticipants: ${names}\n\nConversation:\n${transcript(msgs)}\n\nGive category, summary (one Dutch sentence), guidance (Dutch, what the agents do now; empty for none), reason (one Dutch sentence), needs, forAgents (participant ids the guidance is for).` });
-    const g = gateDecision(d);
+    const g0 = gateDecision(d);
+    // A conclusion ends in an experiment or a dated action, never in "first measure" (lib/experiments.ts withNextStep).
+    const step = withNextStep({ category: g0.category, summary: d.summary, guidance: d.guidance }, { now, topic: t.topic, timeZone: config.timezone });
+    const g = { ...g0, category: step.category };
+    d.guidance = step.guidance;
     const forAgents = d.forAgents.filter((a) => t.participants.includes(a) || t.audience.includes(a));
     const changed = g.category === "guidance" ? `Richtlijn in de volgende voorstellen en retro van ${(forAgents.length ? forAgents : t.participants).map(memberName).join(", ")}` :
       g.category === "jarne" ? `Wacht op Jarne (${g.needs.join(", ")}); er verandert niets tot hij beslist` : "Niets: blijft open voor een volgende nacht";
@@ -664,7 +671,8 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
     const m = members.get(closer);
     const r = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_conclude", model: config.models.cheap, effort: "low", schema: ConcludeSchema, maxTokens: 600,
       system: `You are ${m?.name ?? closer}. ${m?.about ?? ""}\nTake from your colleagues' answers only what is useful to test in your own data; a colleague's claim is not your proven lesson.`,
-      prompt: `Question: ${t.messages[0]?.text ?? t.topic}\n\nAnswers:\n${transcript(msgs.slice(1))}\n\ntakeaway: what you will do or test now (Dutch, max 50 words); summary: one Dutch sentence for the dashboard.` });
+      prompt: `Question: ${t.messages[0]?.text ?? t.topic}\n\nAnswers:\n${transcript(msgs.slice(1))}\n\ntakeaway: the experiment or action you start now, with its end date (YYYY-MM-DD) and the number it must move; never "first measure" (without data, the test that makes the data) (Dutch, max 50 words); summary: one Dutch sentence for the dashboard.` });
+    r.takeaway = withNextStep({ category: "guidance", summary: r.summary, guidance: r.takeaway }, { now, topic: t.topic, timeZone: config.timezone }).guidance;
     const forAgents = asker === "jarne" ? t.participants : [asker];
     const decision: Decision = { category: "guidance", summary: clip(r.summary, 300), guidance: clip(r.takeaway, 500), reason: asker === "jarne" ? "Antwoord op Jarnes vraag" : "Antwoord van de collega's", needs: [], forAgents,
       changed: `Meegenomen als hypothese in de volgende voorstellen en retro van ${forAgents.map(memberName).join(", ")}`, by: closer, at: now.toISOString() };

@@ -25,6 +25,7 @@ export const LABEL = {
   economics: "Kosten vs. opbrengst",
   marketing: "Marketing & SEO",
   improve: "Verbeterlijst",
+  experiments: "Experimenten",
   aivis: "AI-zichtbaarheid",
   calendar: "Kalender",
   docs: "Werklijst",
@@ -53,7 +54,7 @@ const GROUPS = [
     short: "Meer",
     pages: [
       { heading: "Op jou" }, "decisions", "todo", "problems", "improve",
-      { heading: "Overzicht" }, "map", "overview", "overleg", "businesses", "economics", "marketing", "aivis",
+      { heading: "Overzicht" }, "map", "overview", "overleg", "experiments", "businesses", "economics", "marketing", "aivis",
       { heading: "Plannen" }, "calendar", "docs", "telegram",
       { heading: "Beheer" }, "agents", "chat", "activity", "brain",
       { heading: "Uitleg" }, "handbook", "guide", "plan",

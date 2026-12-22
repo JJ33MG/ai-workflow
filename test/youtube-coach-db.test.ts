@@ -35,6 +35,7 @@ describe.skipIf(!url)("YouTube coach (DB)", async () => {
       if (o.purpose.endsWith("_propose")) return { experiments: [{ title: "Next 5 Shorts as a question", hypothesis: "h", action: "Title the next 5 What If Shorts as a question", metric: "recent_views", minLiftPct: 20, durationDays: 14, paid: false, dailyBudgetCents: 0, evidenceUrls: ["https://example.org/shorts-hooks"], lessonKey: "taste-question", lessonRule: "Vraagtitels winnen." }] };
       if (o.purpose.endsWith("_critic")) return { reviews: [{ index: 0, attack: "Kleine steekproef.", score: 7, verdict: "pass" }] };
       if (o.purpose.endsWith("_retro")) return { lessons: [], generatorNotes: "g", criticNotes: "c", summary: "Vragen winnen." };
+      if (o.purpose.endsWith("_design")) return { experiments: [] }; // Experiment without asking (22 Dec): nothing designed here
       throw new Error(`unexpected ${o.purpose}`);
     }) as unknown as Deps["json"],
   });
@@ -76,13 +77,14 @@ describe.skipIf(!url)("YouTube coach (DB)", async () => {
     expect(calls).toEqual([]);
   });
 
-  it("propose: one organic test to Jarne, with the ready library videos as next choices; retro learns from the paper study", async () => {
+  it("propose: one organic test starts by itself, with the ready library videos as next choices; retro learns from the paper study", async () => {
     await setSetting("youtube.stats", stats);
     await setSetting("video.library", [{ business: "whatif", title: "Sun", ytTitle: "What if the Sun vanished?", videoUrl: "https://x/files/videos/a.mp4", savedAt: "2026-12-15" }]);
     await yc.runCoachDaily(C, { now: NOW, deps: deps() });
     const p = await yc.runCoachPropose(C, { now: NOW, deps: deps() });
     expect(p.proposed).toEqual(["Next 5 Shorts as a question"]);
-    expect(await db.approval.count({ where: { agentId: A, kind: "learning_experiment" } })).toBe(1);
+    expect(await db.approval.count({ where: { agentId: A, kind: "learning_experiment" } })).toBe(0);
+    expect((await db.learnExperiment.findFirstOrThrow({ where: { agentId: A, title: "Next 5 Shorts as a question" } })).status).toBe("running");
     expect(calls.find((c) => c.purpose === `${A}_propose`)?.prompt).toMatch(/What if the Sun vanished\?/);
 
     const r = await yc.runCoachRetro(C, { now: NOW, deps: deps() });

@@ -16,7 +16,7 @@ import { isoWeek } from "../lib/economics.js";
 import { CLIP_ABOUT, CLIP_AGENT, CLIP_HARD_LESSONS, CLIP_KPIS, CLIP_LENSES, type IgPostLike, clipGroupSignals, clipLines, clipMetrics, clipRows, clipStudy, freshClips } from "../lib/clipLearning.js";
 import { loadCampaigns, loadPosted } from "../lib/clipping.js";
 import {
-  type LoopAgent, type LoopDeps, advanceExperiments, currentDoc, learnSignals, recordMetrics, registerLoopAgent, registerLoopExecutor,
+  type LoopAgent, type LoopDeps, advanceExperiments, currentDoc, keepExperimenting, learnSignals, recordMetrics, registerLoopAgent, registerLoopExecutor,
   runLoopProposals, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons,
 } from "../lib/learningLoop.js";
 import { toDigest } from "../lib/notify.js";
@@ -69,11 +69,13 @@ export async function runClipLearnDaily(o: Opts = {}) {
   const { rows } = await load();
   const recorded = await recordMetrics(CLIP_LOOP.id, clipMetrics(rows, now), { now, source: "clipping.posted, youtube.stats, social.stats" });
   const tests = await advanceExperiments(CLIP_LOOP.id, now);
+  // Experiment without asking (Jarne, 22 Dec): always one test running, designed from its own numbers.
+  const experiment = await keepExperimenting(CLIP_LOOP, { now, deps: o.deps, context: await context(now), log: o.log, taskId: o.taskId });
   const research = await runLoopResearch(CLIP_LOOP, { now, deps: o.deps, log: o.log, taskId: o.taskId });
   const study = clipStudy(rows, now);
   const prev = await currentDoc<PaperStudy>(CLIP_LOOP.id, "study");
   const studyVersion = sameStudy(prev?.body, study) ? null : await saveDoc(CLIP_LOOP.id, "study", study, `papierstudie: ${study.sample}`);
-  const result = { recorded, tests, research: { lens: research.lens.slice(0, 80), added: research.added }, studyVersion, clips: rows.length };
+  const result = { recorded, tests, experiment, research: { lens: research.lens.slice(0, 80), added: research.added }, studyVersion, clips: rows.length };
   await o.log?.info(`Clipping leert: ${recorded} KPI's, ${research.added} nieuw bewijs, tests ${JSON.stringify(tests)}${studyVersion ? `, papierstudie v${studyVersion}` : ""}`, result, o.taskId);
   return result;
 }

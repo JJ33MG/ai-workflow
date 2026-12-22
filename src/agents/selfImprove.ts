@@ -15,14 +15,14 @@ import { db, getSetting } from "../db.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { blockedReason } from "../lib/businessGate.js";
 import type { HealthCheck } from "../lib/health.js";
-import { type LoopAgent, dayKey, loopAgents, recordMetrics, registerLoopAgent, scoreboardOf, seedLoopLessons } from "../lib/learningLoop.js";
+import { type LoopAgent, type LoopDeps, advanceExperiments, dayKey, keepExperimenting, loopAgents, recordMetrics, registerLoopAgent, scoreboardOf, seedLoopLessons } from "../lib/learningLoop.js";
 import { whatJarneSaid } from "../lib/jarneSaid.js";
 import { toDigest } from "../lib/notify.js";
 import { type DoneRun, type TaskLike, incidentsOf } from "../lib/opsLearning.js";
 import {
   type CheckInput, type CrashInput, type Finding, IMPROVER_KPIS, type Item, type ItemStatus, ITEM_STATUSES, type JarneDoc, type Precedent, checkFindings, crashFindings, cut,
   calibrationFindings, digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
-  precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings,
+  manualLeverFindings, precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings,
 } from "../lib/selfImprove.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { SITES, type Audit, loadProposals } from "./siteMarketing.js";
@@ -92,6 +92,15 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
     return experimentFindings(rows.map((e) => ({ id: e.id, agentId: e.agentId, businessId: loops.get(e.agentId)?.businessId ?? null, title: e.title, status: e.status, paid: e.paid, budgetCents: e.budgetCents, approvedAt: e.approvedAt })), now);
   }, []);
 
+  const levers = await safe("hefbomen", async () => {
+    const { LEVERS, isLever } = await import("../lib/experiments.js");
+    const rows = await db.learnExperiment.findMany({ where: { status: "running", execution: "manual", appliedAt: null, autonomous: true } });
+    const loops = new Map(loopAgents().map((a) => [a.id, a]));
+    return manualLeverFindings(rows.map((e) => ({ id: e.id, agentId: e.agentId, agentName: loops.get(e.agentId)?.name ?? e.agentId, businessId: loops.get(e.agentId)?.businessId ?? null,
+      title: e.title, lever: e.lever, leverLabel: e.lever && isLever(e.lever) ? LEVERS[e.lever].label : null, how: e.lever && isLever(e.lever) ? LEVERS[e.lever].how : null,
+      variants: (e.variants as string[] | null) ?? [], metric: e.metric, conditions: (e.conditions as string[] | null) ?? [], startedAt: e.startedAt })), now);
+  }, []);
+
   const failures = await safe("taken", async () => {
     const since = new Date(now.getTime() - 14 * DAY);
     const tasks = await db.task.findMany({ where: { createdAt: { gte: since } }, select: { agentId: true, type: true, status: true, attempts: true, error: true, createdAt: true, updatedAt: true, finishedAt: true } });
@@ -141,7 +150,7 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
     return crashFindings({ ...gate, paused: [], globalPause: null, sent14, replies, orders14 });
   }, []);
 
-  const findings = [...seo, ...proposals, ...experiments, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
+  const findings = [...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
   return { findings, errors };
 }
 
@@ -156,7 +165,7 @@ const toItem = (r: Row): Item & { approvalId: string | null; autoStartedAt: Date
 export interface ScanResult { found: number; created: number; reopened: number; closed: number; started: string[]; askedJarne: number; workblock: number; errors: string[] }
 
 /** One scan: gather, reconcile, auto-start, ask Jarne once, scoreboard. Safe to re-run. */
-export async function runSelfImprove(o: { now?: Date; deps?: GatherDeps; log?: TaskContext["log"]; taskId?: string; digest?: boolean; askJarne?: boolean } = {}): Promise<ScanResult> {
+export async function runSelfImprove(o: { now?: Date; deps?: GatherDeps; loopDeps?: LoopDeps; log?: TaskContext["log"]; taskId?: string; digest?: boolean; askJarne?: boolean } = {}): Promise<ScanResult> {
   const now = o.now ?? new Date();
   await seedLoopLessons(IMPROVER_LOOP);
   const { findings, errors } = await gatherFindings(now, o.deps);
@@ -217,6 +226,10 @@ export async function runSelfImprove(o: { now?: Date; deps?: GatherDeps; log?: T
 
   const all = (await db.improveItem.findMany()).map(toItem);
   await recordMetrics(IMPROVER, improverMetrics(all, now), { now, source: "verbeterlijst" });
+  // Experiment without asking (Jarne, 22 Dec): the improver too keeps one test running on its own scoreboard.
+  await advanceExperiments(IMPROVER, now);
+  await keepExperimenting(IMPROVER_LOOP, { now, deps: o.loopDeps, log: o.log, taskId: o.taskId,
+    context: `Open items: ${all.filter((i) => i.status === "open").length} (${all.filter((i) => i.status === "open" && i.autonomy === "zelf").length} zelf). Top: ${rankItems(all.filter((i) => i.status === "open")).slice(0, 5).map((i) => i.title).join("; ")}` });
   const line = await eveningLine(now);
   if (o.digest) await toDigest("systeem", line, { kind: "self_improve", key: `self-improve-${dayKey(now)}`, now });
   await o.log?.info(`Verbeterlijst: ${out.found} bevindingen, ${out.created} nieuw, ${out.closed} vanzelf opgelost, ${out.started.length} vanzelf gestart, ${out.askedJarne} aan Jarne, ${out.workblock} voor de werkblokken${errors.length ? `; problemen: ${errors.join("; ")}` : ""}`, out, o.taskId);

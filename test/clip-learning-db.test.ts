@@ -37,6 +37,9 @@ describe.skipIf(!url)("Clipping learning (DB)", async () => {
       ] };
       if (o.purpose.endsWith("_critic")) return { reviews: [{ index: 1, attack: "Weinig clips per week.", score: 7, verdict: "pass" }] };
       if (o.purpose.endsWith("_retro")) return { lessons: [], generatorNotes: "g", criticNotes: "c", summary: "Dune wint." };
+      if (o.purpose.endsWith("_design")) return { experiments: [
+        { lever: "hook", title: "Vraaghooks voor Dune", hypothesis: "Vragen houden kijkers", action: "Open de volgende 6 Dune-clips met een vraag", variants: ["Would you survive this?"], metric: "views_median_30d", minLiftPct: 30, durationDays: 14, lessonKey: "dune-q", lessonRule: "Vraaghooks winnen." },
+      ] };
       throw new Error(`unexpected ${o.purpose}`);
     }) as unknown as Deps["json"],
   });
@@ -84,7 +87,9 @@ describe.skipIf(!url)("Clipping learning (DB)", async () => {
     expect(r.recorded).toBe(6);
     expect(r.research.added).toBe(1);
     expect(r.studyVersion).toBe(1);
-    expect(await spentToday(A, NOW)).toBe(2);
+    // Experiment without asking (22 Dec): the daily step designed and started its own test (a hook: a work block applies it).
+    expect(r.experiment).toMatchObject({ started: "Vraaghooks voor Dune", execution: "manual", lever: "hook" });
+    expect(await spentToday(A, NOW)).toBe(3);
     const m = Object.fromEntries((await db.learnMetric.findMany({ where: { agentId: A } })).map((x) => [x.kpi, x.value]));
     expect(m).toMatchObject({ clips_7d: 12, live_pct_14d: 100, submitted_pct_14d: 50, clips_1k_30d: 6, views_day: 6 * 40 + 6 * 4 });
     const study = (await db.learnDoc.findFirstOrThrow({ where: { agentId: A, kind: "study" } })).body as { findings: { key: string; verdict: string }[]; groups: { title: string; rows: string[][] }[] };
@@ -103,7 +108,9 @@ describe.skipIf(!url)("Clipping learning (DB)", async () => {
     const before = await Promise.all(KEYS.map((k) => getSetting(k)));
     const p = await cl.runClipLearnPropose({ now: NOW, deps: deps() });
     expect(p.proposed).toEqual(["Question hooks for Dune"]);
-    expect(await db.approval.count({ where: { agentId: A, kind: "learning_experiment" } })).toBe(1);
+    // Organic and inside Jarne's boundary: it starts by itself (22 Dec), no approval.
+    expect(await db.approval.count({ where: { agentId: A, kind: "learning_experiment" } })).toBe(0);
+    expect(await db.learnExperiment.findFirstOrThrow({ where: { agentId: A, title: "Question hooks for Dune" } })).toMatchObject({ status: "running", autonomous: true });
     const prompt = calls.find((c) => c.purpose === `${A}_propose`)!.prompt;
     expect(prompt).toMatch(/Per campagne/);
     expect(prompt).toMatch(/Fixed by Jarne/);

@@ -37,6 +37,7 @@ describe.skipIf(!url)("RoamGem growth strategist (DB)", async () => {
       if (o.purpose.endsWith("_propose")) return { experiments: [{ title: "Yes/no hook every day", hypothesis: "h", action: "One yes/no Short a day", metric: "yt_views_day", minLiftPct: 20, durationDays: 14, paid: false, dailyBudgetCents: 0, evidenceUrls: [], lessonKey: "taste-yes-no", lessonRule: "Ja/nee-vragen winnen." }] };
       if (o.purpose.endsWith("_critic")) return { reviews: [{ index: 0, attack: "Kan ruis zijn.", score: 7, verdict: "pass" }] };
       if (o.purpose.endsWith("_retro")) return { lessons: [], generatorNotes: "g", criticNotes: "c", summary: "Rustige week." };
+      if (o.purpose.endsWith("_design")) return { experiments: [] }; // Experiment without asking (22 Dec): nothing designed here
       throw new Error(`unexpected ${o.purpose}`);
     }) as unknown as Deps["json"],
   });
@@ -79,10 +80,11 @@ describe.skipIf(!url)("RoamGem growth strategist (DB)", async () => {
     expect(calls).toEqual([]);
   });
 
-  it("propose sends one organic test to Jarne; retro exports STRATEGY.md and puts one line in the digest", async () => {
+  it("propose starts one organic test by itself; retro exports STRATEGY.md and puts one line in the digest", async () => {
     const p = await rg.runGrowthPropose({ now: NOW, deps: deps() });
     expect(p.proposed).toEqual(["Yes/no hook every day"]);
-    expect(await db.approval.count({ where: { agentId: G, kind: "learning_experiment" } })).toBe(1);
+    expect(await db.approval.count({ where: { agentId: G, kind: "learning_experiment" } })).toBe(0);
+    expect((await db.learnExperiment.findFirstOrThrow({ where: { agentId: G, title: "Yes/no hook every day" } })).status).toBe("running");
     const root = await mkdtemp(path.join(tmpdir(), "rg-"));
     const r = await rg.runGrowthRetro({ now: NOW, deps: deps(), root });
     expect(r.exported).toBe(1);
@@ -115,7 +117,8 @@ describe.skipIf(!url)("RoamGem growth strategist (DB)", async () => {
 
       const { proposeExperiment } = await import("../src/lib/learningLoop.js");
       const paid = await proposeExperiment(rg.GROWTH_LOOP, { title: "Meta €5", hypothesis: "h", action: "Boost best Short", metric: "users_new_7d", paid: true, dailyBudgetCents: 500, durationDays: 14 }, NOW);
-      const org = await proposeExperiment(rg.GROWTH_LOOP, { title: "Pins", hypothesis: "h", action: "3 pins a day", metric: "affiliate_clicks_7d" }, NOW);
+      // Stopping a channel still waits for Jarne (22 Dec); an organic test like "3 pins a day" would start by itself.
+      const org = await proposeExperiment(rg.GROWTH_LOOP, { title: "Pins", hypothesis: "h", action: "Stop the Pinterest channel for two weeks", metric: "affiliate_clicks_7d" }, NOW);
       expect((await post(`/api/learning/datawinkel/experiments/${paid.id}/approve`)).status).toBe(400);
       expect((await post(`/api/learning/${G}/experiments/${paid.id}/approve`)).status).toBe(200);
       expect((await post(`/api/learning/${G}/experiments/${paid.id}/start`, { costCents: 7000 })).status).toBe(200);

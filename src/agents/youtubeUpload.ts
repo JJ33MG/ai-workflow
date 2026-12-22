@@ -21,6 +21,8 @@ import { z } from "zod";
 import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
 import { nextFreeSlot, type Slots } from "../lib/postSlot.js";
+import { shiftedSlots } from "../lib/experiments.js";
+import { COACH_CHANNELS } from "../lib/youtubeCoach.js";
 import { growth, HISTORY_KEY, remember, STATS_KEY, TRAFFIC_KEY, trafficToAsk, type History, type TrafficCache } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
 
@@ -146,8 +148,25 @@ type Planned = { videoUrl: string; channelId: string; at: string };
 const DEFAULT_SLOTS: Slots = [[12, 15], [19, 45]];
 export const slotsOf = (business: string): Slots => UPLOAD_SLOTS[business] ?? DEFAULT_SLOTS;
 
+/**
+ * Experiment without asking (Jarne, 22 Dec): a running upload-hour test of the channel's coach (yt-*) moves the slot
+ * nearest to its variant hour (lib/experiments.ts shiftedSlots: same number of uploads a day, at most 3 hours, 07:00-23:00).
+ */
+export async function slotsNow(business: string): Promise<{ slots: Slots; experimentId: string | null }> {
+  const base = slotsOf(business);
+  const coach = COACH_CHANNELS.find((c) => (c.channelKeys as string[]).includes(business));
+  if (!coach) return { slots: base, experimentId: null };
+  let t: { id: string; variants: unknown } | null = null;
+  try {
+    t = await db.learnExperiment.findFirst({ where: { agentId: coach.agentId, status: "running", lever: "upload_hour" }, orderBy: { startedAt: "desc" }, select: { id: true, variants: true } });
+  } catch { t = null; }  // never block an upload on the experiment lookup: the channel's own slots then
+  const moved = t ? shiftedSlots(base as [number, number][], String((t.variants as string[] | null)?.[0] ?? "")) : null;
+  return moved ? { slots: moved, experimentId: t!.id } : { slots: base, experimentId: null };
+}
+
 /** The next free upload slot of this channel; the same video keeps the slot it already has. */
 export async function planUpload(videoUrl: string, channelId: string, business: string, now = new Date()): Promise<Date> {
+  const { slots } = await slotsNow(business);
   // 16 Dec: with the plan locked, so two uploads planned at once never get the same slot.
   let at = now;
   await updateSetting<Planned[]>(PLAN_KEY, (cur) => {
@@ -155,7 +174,7 @@ export async function planUpload(videoUrl: string, channelId: string, business: 
     const mine = all.find((p) => p.videoUrl === videoUrl);
     if (mine) { at = new Date(mine.at); return all; }
     const taken = all.filter((p) => p.channelId === channelId).map((p) => new Date(p.at));
-    at = nextFreeSlot(now, taken, slotsOf(business));
+    at = nextFreeSlot(now, taken, slots);
     return [...all, { videoUrl, channelId, at: at.toISOString() }];
   });
   return at;

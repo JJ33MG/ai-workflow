@@ -42,6 +42,7 @@ describe.skipIf(!url)("CEO and Debug learning (DB)", async () => {
       ] };
       if (o.purpose.endsWith("_critic")) return { reviews: [{ index: 1, attack: "Weinig incidenten per week.", score: 7, verdict: "pass" }] };
       if (o.purpose.endsWith("_retro")) return { lessons: [], generatorNotes: "g", criticNotes: "c", summary: "Minder herhaalde fouten." };
+      if (o.purpose.endsWith("_design")) return { experiments: [] }; // Experiment without asking (22 Dec): nothing designed here
       throw new Error(`unexpected ${o.purpose}`);
     }) as unknown as Deps["json"],
   });
@@ -85,7 +86,7 @@ describe.skipIf(!url)("CEO and Debug learning (DB)", async () => {
     expect(r.votes).toEqual(["taste-incident-zz-ops-a-upload"]);
     expect(r.research?.added).toBe(1);
     expect(r.studyVersion).toBe(1);
-    expect(await spentToday("debug", NOW)).toBe(2);
+    expect(await spentToday("debug", NOW)).toBe(3);
     const m = Object.fromEntries((await db.learnMetric.findMany({ where: { agentId: "debug" } })).map((x) => [x.kpi, x.value]));
     expect(m).toMatchObject({ incidents_7d: 3, open_incidents: 1, escalated_7d: 2, repeat_patterns_7d: 1, fix_hours_median_14d: 6.5 });
     const lesson = await db.learnLesson.findUniqueOrThrow({ where: { agentId_key: { agentId: "debug", key: "taste-incident-zz-ops-a-upload" } } });
@@ -101,7 +102,8 @@ describe.skipIf(!url)("CEO and Debug learning (DB)", async () => {
     expect((await db.learnLesson.findUniqueOrThrow({ where: { agentId_key: { agentId: "debug", key: "taste-incident-zz-ops-a-upload" } } })).support).toBe(1);
     calls.length = 0;
     expect((await ol.runDebugLearnDaily({ now: THURSDAY, deps: deps() })).research).toBeNull();
-    expect(calls).toEqual([]);
+    // Only the experiment design (22 Dec: no test runs yet, so it tries to start one every day).
+    expect(calls.map((c) => (c as { purpose: string }).purpose)).toEqual(["debug_design"]);
   });
 
   it("ceo daily: Telegram against the cap and approvals answered; the cap and the waiting kind become lesson candidates", async () => {
@@ -111,7 +113,7 @@ describe.skipIf(!url)("CEO and Debug learning (DB)", async () => {
     const r = await ol.runCeoLearnDaily({ now: NOW, deps: deps() });
     expect(r.recorded).toBe(6);
     expect(r.votes.sort()).toEqual(["taste-approval-wait-zz-wait", "taste-telegram-cap"]);
-    expect(await spentToday("ceo", NOW)).toBe(2);
+    expect(await spentToday("ceo", NOW)).toBe(3);
     const m = Object.fromEntries((await db.learnMetric.findMany({ where: { agentId: "ceo" } })).map((x) => [x.kpi, x.value]));
     expect(m).toMatchObject({ tg_cap_days: 2, approvals_waiting_48h: 2, approval_hours_median: 4 });
     expect(m.tg_per_day).toBeCloseTo(16 / 6, 1);
@@ -124,7 +126,9 @@ describe.skipIf(!url)("CEO and Debug learning (DB)", async () => {
     const before = { tasks: await db.task.count(), policy: await getSetting("telegram.policy"), statuses: (await db.task.findMany({ where: { agentId: { in: FAKE } }, orderBy: { createdAt: "asc" } })).map((t) => t.status) };
     const p = await ol.runDebugLearnPropose({ now: NOW, deps: deps() });
     expect(p.proposed).toEqual(["No retry on quota errors"]);
-    expect(await db.approval.count({ where: { agentId: "debug", kind: "learning_experiment" } })).toBe(1);
+    // Organic and inside Jarne's boundary: it starts by itself (22 Dec), as a manual lever (a work block applies it).
+    expect(await db.approval.count({ where: { agentId: "debug", kind: "learning_experiment" } })).toBe(0);
+    expect(await db.learnExperiment.findFirstOrThrow({ where: { agentId: "debug", title: "No retry on quota errors" } })).toMatchObject({ status: "running", execution: "manual" });
     const prompt = calls.find((c) => c.purpose === "debug_propose")!.prompt;
     expect(prompt).toMatch(/Herhaalde fouten/);
     expect(prompt).toMatch(/zz-ops-a:upload/);

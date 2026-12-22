@@ -99,8 +99,9 @@ describe.skipIf(!url)("overleg: big proposals through the team (DB)", async () =
     expect((await db.learnExperiment.findUniqueOrThrow({ where: { id: e.id } })).status).toBe("approved");
   });
 
+  // Since 22 Dec only what Jarne keeps (here: stopping a channel) is proposed at all; the rest starts by itself.
   it("24 hours without the team: the original proposal goes to Jarne; a rejection still reaches the test", async () => {
-    const e = await L.proposeExperiment(a, { title: "Organisch", hypothesis: "h", action: "Elke dag een Short", metric: "views", lessonKey: "taste-ovp" }, new Date(NOW.getTime() - 25 * 3600_000));
+    const e = await L.proposeExperiment(a, { title: "Organisch", hypothesis: "h", action: "Elke dag een Short; stop het oude kanaal", metric: "views", lessonKey: "taste-ovp" }, new Date(NOW.getTime() - 25 * 3600_000));
     await setSetting(O.OVERLEG_KEY, { capCents: 0, questionsPerDay: 0 });
     const r = await O.runOverlegTick({ now: NOW, deps: fake() });
     expect(r.stale).toBe(1);
@@ -114,7 +115,7 @@ describe.skipIf(!url)("overleg: big proposals through the team (DB)", async () =
   });
 
   it("decided on the dashboard while the team talked: no approval is sent", async () => {
-    const e = await L.proposeExperiment(a, { title: "Al beslist", hypothesis: "h", action: "x", metric: "views" }, NOW);
+    const e = await L.proposeExperiment(a, { title: "Al beslist", hypothesis: "h", action: "stop het kanaal", metric: "views" }, NOW);
     await L.approveExperiment(e.id, "dashboard", NOW);
     await ticks(e.threadId!);
     expect(await db.approval.count({ where: { agentId: A } })).toBe(0);
@@ -123,7 +124,7 @@ describe.skipIf(!url)("overleg: big proposals through the team (DB)", async () =
 
   it("with pitchToTeam off (or team: false) it goes straight to Jarne as before, and is shared", async () => {
     await setSetting(O.OVERLEG_KEY, { pitchToTeam: false });
-    const e = await L.proposeExperiment(a, { title: "Direct", hypothesis: "h", action: "x", metric: "views" }, NOW);
+    const e = await L.proposeExperiment(a, { title: "Direct", hypothesis: "h", action: "stop het kanaal", metric: "views" }, NOW);
     expect(e.approvalId).toBeTruthy();
     expect(e.threadId).toBeNull();
     expect(await db.councilThread.count({ where: { kind: "pitch" } })).toBe(0);

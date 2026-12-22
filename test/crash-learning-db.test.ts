@@ -37,6 +37,7 @@ describe.skipIf(!url)("Crash Explainer learning (DB)", async () => {
       ] };
       if (o.purpose.endsWith("_critic")) return { reviews: [{ index: 1, attack: "Kleine steekproef.", score: 7, verdict: "pass" }] };
       if (o.purpose.endsWith("_retro")) return { lessons: [], generatorNotes: "g", criticNotes: "c", summary: "Vragen winnen." };
+      if (o.purpose.endsWith("_design")) return { experiments: [] }; // Experiment without asking (22 Dec): nothing designed here
       throw new Error(`unexpected ${o.purpose}`);
     }) as unknown as Deps["json"],
   });
@@ -79,7 +80,7 @@ describe.skipIf(!url)("Crash Explainer learning (DB)", async () => {
     expect(r.recorded).toBe(7);
     expect(r.research.added).toBe(1);
     expect(r.studyVersion).toBe(1);
-    expect(await spentToday(A, NOW)).toBe(2);
+    expect(await spentToday(A, NOW)).toBe(3);
     const m = Object.fromEntries((await db.learnMetric.findMany({ where: { agentId: A } })).map((x) => [x.kpi, x.value]));
     expect(m).toMatchObject({ sent_7d: 50, reply_pct_14d: 12, bounce_pct_14d: 6, orders_30d: 1, orders_per_100_30d: 2 });
     const study = (await db.learnDoc.findFirstOrThrow({ where: { agentId: A, kind: "study" } })).body as { findings: { key: string; verdict: string }[]; groups: { title: string }[] };
@@ -98,7 +99,9 @@ describe.skipIf(!url)("Crash Explainer learning (DB)", async () => {
     const before = { emails: await db.crashEmail.count(), events: await db.crashSendEvent.count(), sending: await getSetting("crashExplainer.sending"), settings: await getSetting("crashExplainer.settings") };
     const p = await cl.runCrashLearnPropose({ now: NOW, deps: deps() });
     expect(p.proposed).toEqual(["Question subjects for Texas"]);
-    expect(await db.approval.count({ where: { agentId: A, kind: "learning_experiment" } })).toBe(1);
+    // Organic and inside Jarne's boundary: it starts by itself (22 Dec), no approval.
+    expect(await db.approval.count({ where: { agentId: A, kind: "learning_experiment" } })).toBe(0);
+    expect((await db.learnExperiment.findFirstOrThrow({ where: { agentId: A, title: "Question subjects for Texas" } })).status).toBe("running");
     const prompt = calls.find((c) => c.purpose === `${A}_propose`)!.prompt;
     expect(prompt).toMatch(/Per staat/);
     expect(prompt).toMatch(/Fixed by Jarne/);

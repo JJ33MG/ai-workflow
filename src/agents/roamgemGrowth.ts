@@ -16,7 +16,7 @@ import { db, getSetting } from "../db.js";
 import { isoWeek } from "../lib/economics.js";
 import { normalizeUrl } from "../lib/ideaLab.js";
 import {
-  LoopCapReached, type LoopAgent, type LoopDeps, advanceExperiments, assertLoopCap, currentDoc, docHistory, loopGuidance, loopView, realLoopDeps,
+  LoopCapReached, type LoopAgent, type LoopDeps, advanceExperiments, assertLoopCap, currentDoc, docHistory, keepExperimenting, loopGuidance, loopView, realLoopDeps,
   recordMetrics, registerLoopAgent, registerLoopExecutor, runLoopProposals, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons,
 } from "../lib/learningLoop.js";
 import { toDigest } from "../lib/notify.js";
@@ -84,6 +84,8 @@ export async function runGrowthDaily(o: { now?: Date; deps?: LoopDeps; log?: Tas
   const metrics = growthMetrics(app, yt, social);
   const recorded = await recordMetrics(GROWTH_AGENT, metrics, { now, source: "routify.stats, youtube.stats, social.stats" });
   const tests = await advanceExperiments(GROWTH_AGENT, now);
+  // Experiment without asking (Jarne, 22 Dec): always one test running, designed from its own numbers.
+  const experiment = await keepExperimenting(GROWTH_LOOP, { now, deps, context: await context(now, yt), log: o.log, taskId: o.taskId });
   const research = await runLoopResearch(GROWTH_LOOP, { now, deps, log: o.log, taskId: o.taskId });
   let strategyVersion: number | null = null;
   try {
@@ -105,7 +107,7 @@ export async function runGrowthDaily(o: { now?: Date; deps?: LoopDeps; log?: Tas
     if (!(err instanceof LoopCapReached)) throw err;
     await o.log?.warn(`RoamGem-groei: strategie niet bijgewerkt, ${err.message}`, undefined, o.taskId);
   }
-  const result = { recorded, tests, research: { lens: research.lens.slice(0, 80), added: research.added }, strategyVersion };
+  const result = { recorded, tests, experiment, research: { lens: research.lens.slice(0, 80), added: research.added }, strategyVersion };
   await o.log?.info(`RoamGem-groei: ${recorded} KPI's, ${research.added} nieuw bewijs, tests ${JSON.stringify(tests)}${strategyVersion ? `, strategie v${strategyVersion}` : ""}`, result, o.taskId);
   return result;
 }

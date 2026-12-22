@@ -13,7 +13,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { isoWeek } from "../lib/economics.js";
 import {
-  type LoopAgent, type LoopDeps, advanceExperiments, currentDoc, learnSignals, recordMetrics, registerLoopAgent, registerLoopExecutor,
+  type LoopAgent, type LoopDeps, advanceExperiments, currentDoc, keepExperimenting, learnSignals, recordMetrics, registerLoopAgent, registerLoopExecutor,
   runLoopProposals, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons,
 } from "../lib/learningLoop.js";
 import { loadPolicy, telegramEvents, toDigest } from "../lib/notify.js";
@@ -119,6 +119,8 @@ async function daily(side: Side, o: Opts) {
   const { metrics, patterns, study } = await side.read(now);
   const recorded = await recordMetrics(L.id, metrics, { now, source: side.source });
   const tests = await advanceExperiments(L.id, now);
+  // Experiment without asking (Jarne, 22 Dec): always one test running, designed from its own numbers.
+  const experiment = await keepExperimenting(L, { now, deps: o.deps, context: await context(side, now), log: o.log, taskId: o.taskId });
   // Post-mortem: one lesson candidate per repeated pattern, voted only when it has a new incident since the last vote.
   const pm = newSignals(patterns, (await getSetting<Record<string, string>>(seenKey(L.id))) ?? {});
   const lessons = await learnSignals(L.id, pm.signals, "postmortem", now);
@@ -126,7 +128,7 @@ async function daily(side: Side, o: Opts) {
   const research = weekday(now) === RESEARCH_WEEKDAY ? await runLoopResearch(L, { now, deps: o.deps, log: o.log, taskId: o.taskId }) : null;
   const prev = await currentDoc<PaperStudy>(L.id, "study");
   const studyVersion = sameStudy(prev?.body, study) ? null : await saveDoc(L.id, "study", study, `post-mortem: ${study.sample}`);
-  const result = { recorded, tests, patterns: patterns.length, votes: pm.signals.map((s) => s.key), lessons, research: research ? { lens: research.lens.slice(0, 80), added: research.added } : null, studyVersion };
+  const result = { recorded, tests, experiment, patterns: patterns.length, votes: pm.signals.map((s) => s.key), lessons, research: research ? { lens: research.lens.slice(0, 80), added: research.added } : null, studyVersion };
   await o.log?.info(`${side.digest}: ${recorded} KPI's, ${patterns.length} herhaalde patronen (${pm.signals.length} nieuw)${research ? `, ${research.added} nieuw bewijs` : ""}${studyVersion ? `, post-mortem v${studyVersion}` : ""}`, result, o.taskId);
   return result;
 }

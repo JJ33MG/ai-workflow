@@ -25,7 +25,7 @@ describe.skipIf(!url)("Beleggingsradar learning (DB)", async () => {
   const il = await import("../src/agents/investLearning.js");
   const { LIVE_WEIGHTS } = await import("../src/lib/investLearning.js");
   const { computeSignals } = await import("../src/lib/cryptoSignals.js");
-  const { spentToday, approveExperiment, rejectExperiment } = await import("../src/lib/learningLoop.js");
+  const { spentToday } = await import("../src/lib/learningLoop.js");
   const { learningRoutes } = await import("../src/learningRoutes.js");
   type Deps = import("../src/lib/learningLoop.js").LoopDeps;
 
@@ -43,6 +43,7 @@ describe.skipIf(!url)("Beleggingsradar learning (DB)", async () => {
       if (o.purpose.endsWith("_extract")) return { items: [{ url: "https://example.org/crypto-momentum", claim: "Crypto momentum works over 1-4 weeks.", numbers: "1-4 weeks", dated: "2024", topic: "momentum" }] };
       if (o.purpose.endsWith("_critic")) return { attack: "Vier golvende munten zijn geen markt.", score: verdict === "pass" ? 7 : 3, verdict };
       if (o.purpose.endsWith("_retro")) return { lessons: [], generatorNotes: "g", criticNotes: "c", summary: "Trend werkt." };
+      if (o.purpose.endsWith("_design")) return { experiments: [] }; // Experiment without asking (22 Dec): nothing designed here
       throw new Error(`unexpected ${o.purpose}`);
     }) as unknown as Deps["json"],
   });
@@ -86,7 +87,9 @@ describe.skipIf(!url)("Beleggingsradar learning (DB)", async () => {
     expect(r.recorded).toBe(7);
     expect(r.research.added).toBe(1);
     expect(r.studyVersion).toBe(1);
-    expect(await spentToday(A, NOW)).toBe(2);
+    // Experiment without asking (22 Dec): with no test running, the daily step starts a paper weight test (critic: 1 call).
+    expect(r.experiment).toMatchObject({ lever: "paper_trade" });
+    expect(await spentToday(A, NOW)).toBe(3);
     const m = Object.fromEntries((await db.learnMetric.findMany({ where: { agentId: A } })).map((x) => [x.kpi, x.value]));
     expect(m.checks_7d).toBeGreaterThan(20);
     expect(m.paper_vs_live_7d).toBe(0);
@@ -101,7 +104,7 @@ describe.skipIf(!url)("Beleggingsradar learning (DB)", async () => {
     expect(calls).toEqual([]);
   });
 
-  it("propose -> approve -> only the paper weights change; dropped puts them back; nothing else moves", async () => {
+  it("propose -> starts on paper by itself -> only the paper weights change; dropped puts them back; nothing else moves", async () => {
     await seedMarket();
     const before = await snapshots();
     const p = await il.runInvestLearnPropose({ now: NOW, deps: deps() });
@@ -109,12 +112,13 @@ describe.skipIf(!url)("Beleggingsradar learning (DB)", async () => {
     const exp = await db.learnExperiment.findFirstOrThrow({ where: { agentId: A } });
     expect(exp.action).toMatch(/er gaat geen geld om/);
     expect(exp.metric).toBe("paper_vs_live_7d");
-    expect(await db.approval.count({ where: { agentId: A, kind: "learning_experiment" } })).toBe(1);
+    // A paper test is inside Jarne's boundary (22 Dec): running at once, no approval.
+    expect(exp).toMatchObject({ status: "running", autonomous: true, lever: "paper_trade", execution: "auto" });
+    expect(await db.approval.count({ where: { agentId: A, kind: "learning_experiment" } })).toBe(0);
     // A second run while that test is open proposes nothing.
     expect((await il.runInvestLearnPropose({ now: NOW, deps: deps() })).skipped).toBe("er loopt al een gewichtentest");
     expect((await il.paperWeights()).weights).toEqual(LIVE_WEIGHTS);
-    // Jarne approves: the daily step starts it and puts the weights on paper.
-    await approveExperiment(exp.id, "dashboard", NOW);
+    // The daily step puts the weights on paper.
     await il.runInvestLearnDaily({ now: NOW, deps: deps() });
     const paper = await il.paperWeights();
     expect(paper.weights.golden).toBe(0);
@@ -132,19 +136,15 @@ describe.skipIf(!url)("Beleggingsradar learning (DB)", async () => {
     expect(again.proposed).not.toContain("Score op papier: zonder 50-daags boven 200-daags");
   });
 
-  it("propose: the critic can stop it; a rejected test leaves the paper weights alone", async () => {
+  it("propose: the critic can stop it; nothing goes on paper then", async () => {
     await seedMarket();
     verdict = "fail";
     expect((await il.runInvestLearnPropose({ now: NOW, deps: deps() })).skipped).toBe("verloor van de criticus");
     expect(await db.learnExperiment.count({ where: { agentId: A } })).toBe(0);
     await db.setting.deleteMany({ where: { key: il.TRIED_KEY } });
     verdict = "pass";
-    await il.runInvestLearnPropose({ now: NOW, deps: deps() });
-    const exp = await db.learnExperiment.findFirstOrThrow({ where: { agentId: A } });
-    await rejectExperiment(exp.id, "dashboard", NOW);
-    await il.runInvestLearnDaily({ now: NOW, deps: deps() });
     expect((await il.paperWeights()).weights).toEqual(LIVE_WEIGHTS);
-    expect(await getSetting(il.PENDING_KEY)).toEqual({});
+    expect(await getSetting(il.PENDING_KEY)).toBeNull();
   });
 
   it("retro: study lessons with new outcomes, one digest line that says it is no advice", async () => {

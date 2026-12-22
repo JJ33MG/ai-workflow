@@ -15,7 +15,7 @@ import { config } from "../config.js";
 import { db, getSetting } from "../db.js";
 import { isoWeek } from "../lib/economics.js";
 import {
-  type LoopAgent, type LoopDeps, advanceExperiments, currentDoc, learnSignals, loopView, recordMetrics, registerLoopAgent, registerLoopExecutor,
+  type LoopAgent, type LoopDeps, advanceExperiments, currentDoc, keepExperimenting, learnSignals, loopView, recordMetrics, registerLoopAgent, registerLoopExecutor,
   runLoopProposals, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons,
 } from "../lib/learningLoop.js";
 import { toDigest } from "../lib/notify.js";
@@ -71,11 +71,13 @@ export async function runCoachDaily(c: CoachChannel, o: Opts = {}) {
   const ch = channelOf(await getSetting<YtStatsLike>(STATS_KEY), c);
   const recorded = await recordMetrics(loop.id, ytMetrics(ch, now), { now, source: STATS_KEY });
   const tests = await advanceExperiments(loop.id, now);
+  // Experiment without asking (Jarne, 22 Dec): always one test running, designed from its own numbers.
+  const experiment = await keepExperimenting(loop, { now, deps: o.deps, context: await context(c, now, o.root), log: o.log, taskId: o.taskId });
   const research = await runLoopResearch(loop, { now, deps: o.deps, log: o.log, taskId: o.taskId });
   const study = ytStudy(ch, now, config.timezone);
   const prev = await currentDoc<PaperStudy>(loop.id, "study");
   const studyVersion = sameStudy(prev?.body, study) ? null : await saveDoc(loop.id, "study", study, `papierstudie: ${study.sample}`);
-  const result = { recorded, tests, research: { lens: research.lens.slice(0, 80), added: research.added }, studyVersion, channel: ch?.title ?? null };
+  const result = { recorded, tests, experiment, research: { lens: research.lens.slice(0, 80), added: research.added }, studyVersion, channel: ch?.title ?? null };
   await o.log?.info(`${c.name}: ${recorded} KPI's${ch ? "" : " (kanaal niet in de YouTube-cijfers)"}, ${research.added} nieuw bewijs, tests ${JSON.stringify(tests)}${studyVersion ? `, papierstudie v${studyVersion}` : ""}`, result, o.taskId);
   return result;
 }

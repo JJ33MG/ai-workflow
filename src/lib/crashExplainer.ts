@@ -20,6 +20,7 @@ import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
 import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
 import { PF_FOUND_LIST, PF_FOUND_OSM, PF_NOT_DEFENSE, PF_SOURCE, loadPfSettings, looksLikePlaintiff, pfLeadFromPages, pfProof, pfSearchOn, type PfSettings } from "./pfLeads.js";
+import { armOf, mailVariantLine } from "./experiments.js";
 import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, demoFor, draftPrompt, draftStyleIssues, draftVariant, practiceFocus } from "./crashMail.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
@@ -643,6 +644,10 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
   const leads = await db.crashLead.findMany({ where: { status: "new", emails: { none: {} } }, orderBy: { createdAt: "asc" }, take: Math.max(1, Math.min(50, o.max ?? 10)) });
   let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, invalid = 0, unchecked = 0;
   const bounced = await bouncedDomains();
+  // Experiment without asking (Jarne, 22 Dec): a running subject/copy test of the learning agent splits the new leads
+  // (armOf: stable per lead, about half); the test arm gets one extra line in the prompt, every check below stays.
+  const mailTest = await db.learnExperiment.findFirst({ where: { agentId: "crash-explainer", status: "running", lever: { in: ["mail_subject", "mail_copy"] } }, orderBy: { startedAt: "desc" } });
+  const mailVariant = mailTest ? String((mailTest.variants as string[] | null)?.[0] ?? "").trim() : "";
   for (const lead of leads) {
     if (!leadGate(lead).ok) {
       await db.crashLead.update({ where: { id: lead.id }, data: { status: "country_blocked" } });
@@ -657,7 +662,9 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
       // 21 Dec: half the leads get version 2 of the first e-mail (A/B, lib/crashMail.ts); the variant is stored per mail.
       const variant = draftVariant(lead.id);
       const system = draftSystem(variant);
-      const prompt = draftPrompt(lead, rule.name, variant, demoFor(lead.focus, s.demos));
+      const arm = mailTest && mailVariant ? armOf(mailTest.id, lead.id) : null;
+      const base = draftPrompt(lead, rule.name, variant, demoFor(lead.focus, s.demos));
+      const prompt = arm === "test" ? `${base}\n${mailVariantLine(mailTest!.lever as "mail_subject" | "mail_copy", mailVariant)}` : base;
       let raw = await ask({ system, prompt });
       // 17 Dec: a draft off the shape (link, too long, not one closing question, long subject) is asked again once;
       // if it is still off it waits for Jarne instead of going out by itself.
@@ -668,7 +675,7 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
       }
       const e = finishEmail(raw, s, lead.country);
       const ok = auto && complianceIssues(e, s, lead.country).length === 0 && style.length === 0;
-      await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft", variant } });
+      await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft", variant, experimentArm: arm ? `${mailTest!.id}:${arm}` : null } });
       await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "drafted" } });
       drafted++;
       if (ok) autoApproved++;

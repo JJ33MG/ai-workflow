@@ -113,55 +113,98 @@ describe.skipIf(!url)("learning loop (DB)", async () => {
     await expect(L.revertDoc(A, "strategy", 9)).rejects.toThrow(/bestaat niet/);
   });
 
-  it("proposals: hard gates, the critic, organic first, one per run, at most 2 a week, each to Jarne", async () => {
+  it("proposals: hard gates and the critic; an organic test inside the boundary starts by itself, a test over the spend limit goes to Jarne", async () => {
     await L.runLoopResearch(agent, { now: NOW, deps: deps() });
     const r = await L.runLoopProposals(agent, { now: NOW, deps: deps(), context: "ctx" });
     expect(r.proposed).toEqual(["Question hook first second"]);
     const e = await db.learnExperiment.findFirstOrThrow({ where: { agentId: A } });
-    expect(e).toMatchObject({ status: "proposed", paid: false, lessonKey: "taste-question-hooks", critic: "Kan ruis zijn." });
+    // Experiment without asking (Jarne, 22 Dec): running at once, no approval, a free-form test needs a work block.
+    expect(e).toMatchObject({ status: "running", autonomous: true, approvalId: null, execution: "manual", paid: false, lessonKey: "taste-question-hooks", critic: "Kan ruis zijn." });
     expect(e.evidenceUrls).toEqual(["https://appsflyer.com/benchmarks/travel"]);
-    const ap = await db.approval.findUniqueOrThrow({ where: { id: e.approvalId! } });
-    expect(ap.kind).toBe(L.LOOP_APPROVAL_KIND);
-    // Second run: the paid one (now the only passing one left; the organic title is a twin of a past test).
+    expect(await db.approval.count({ where: { agentId: A } })).toBe(0);
+    // Second run: the paid one (€35 over the €20 limit) goes to Jarne with the reason.
     await L.runLoopProposals(agent, { now: NOW, deps: deps(), context: "ctx" });
     const paid = await db.learnExperiment.findFirstOrThrow({ where: { agentId: A, paid: true } });
-    expect(paid).toMatchObject({ dailyBudgetCents: 500, budgetCents: 3500 });
-    expect((await db.approval.findUniqueOrThrow({ where: { id: paid.approvalId! } })).amountCents).toBe(3500);
-    // Third run: the weekly limit.
-    expect((await L.runLoopProposals(agent, { now: NOW, deps: deps(), context: "ctx" })).skipped).toMatch(/weeklimiet/);
+    expect(paid).toMatchObject({ status: "proposed", dailyBudgetCents: 500, budgetCents: 3500, autonomous: false });
+    const ap = await db.approval.findUniqueOrThrow({ where: { id: paid.approvalId! } });
+    expect(ap.kind).toBe(L.LOOP_APPROVAL_KIND);
+    expect(ap.amountCents).toBe(3500);
+    expect(ap.details).toMatch(/Waarom jij: .*uitgavelimiet/);
+    // The weekly limit counts only proposals to Jarne: one so far, so a third run is not stopped by it (it finds only twins).
+    expect(await L.proposalsThisWeek(A, NOW)).toBe(1);
+    expect((await L.runLoopProposals(agent, { now: NOW, deps: deps(), context: "ctx" })).proposed).toEqual([]);
   });
 
-  it("runs a test: Jarne approves on Telegram, it starts with a baseline, is measured from the scoreboard and teaches a lesson", async () => {
+  it("an own test starts with a baseline, is measured from the scoreboard and teaches a lesson; a manual one only once applied", async () => {
     for (let i = 7; i >= 1; i--) await L.recordMetrics(A, { views: 100 }, { now: new Date(NOW.getTime() - i * DAY) });
-    await L.runLoopResearch(agent, { now: NOW, deps: deps() });
-    await L.runLoopProposals(agent, { now: NOW, deps: deps(), context: "ctx" });
-    const e = await db.learnExperiment.findFirstOrThrow({ where: { agentId: A } });
-    await db.approval.update({ where: { id: e.approvalId! }, data: { status: "executed" } });
-    const a1 = await L.advanceExperiments(A, NOW);
-    expect(a1).toMatchObject({ approved: 1, started: 1 });
-    const run = await db.learnExperiment.findUniqueOrThrow({ where: { id: e.id } });
-    expect(run).toMatchObject({ status: "running", baseline: 100, decidedBy: "telegram" });
+    const e = await L.proposeExperiment(agent, { title: "Korte titels", hypothesis: "h", action: "Titels onder 40 tekens", metric: "views", minLiftPct: 20, durationDays: 14,
+      lever: "prompt", variants: ["Write titles under 40 characters"], lessonKey: "taste-question-hooks", lessonRule: "Korte titels winnen." }, NOW, { team: false });
+    expect(e).toMatchObject({ status: "running", baseline: 100, execution: "auto", decidedBy: "zelf (binnen de regels)" });
+    // The prompt lever is live: the variant is in the agent's guidance while it runs.
+    expect((await L.loopGuidance(A)).generator).toMatch(/Write titles under 40 characters/);
     for (let i = 0; i < 14; i++) await L.recordMetrics(A, { views: 140 }, { now: new Date(NOW.getTime() + i * DAY) });
     expect((await L.advanceExperiments(A, new Date(NOW.getTime() + 5 * DAY))).measured).toBe(0);
     expect((await L.advanceExperiments(A, new Date(NOW.getTime() + 14 * DAY))).measured).toBe(1);
     const done = await db.learnExperiment.findUniqueOrThrow({ where: { id: e.id } });
     expect(done).toMatchObject({ status: "kept", result: 140, liftPct: 40 });
     expect((await db.learnLesson.findUnique({ where: { agentId_key: { agentId: A, key: "taste-question-hooks" } } }))?.support).toBe(1);
+
+    // A manual lever (a work block must apply it): not measured before it is applied; never applied -> closed, no lesson.
+    const m = await L.proposeExperiment(agent, { title: "Nieuwe hook", hypothesis: "h", action: "a", metric: "views", durationDays: 7, lessonKey: "taste-hook" }, NOW, { team: false });
+    expect(m).toMatchObject({ status: "running", execution: "manual" });
+    expect((await L.advanceExperiments(A, new Date(NOW.getTime() + 8 * DAY))).notApplied).toBe(1);
+    expect(await db.learnExperiment.findUniqueOrThrow({ where: { id: m.id } })).toMatchObject({ status: "dropped", verdict: expect.stringMatching(/niet uitgevoerd/) });
+    expect(await db.learnLesson.findUnique({ where: { agentId_key: { agentId: A, key: "taste-hook" } } })).toBeNull();
+    // Applied by a work block: its clock starts then.
+    const m2 = await L.proposeExperiment(agent, { title: "Tweede hook", hypothesis: "h", action: "a", metric: "views", durationDays: 7 }, NOW, { team: false });
+    const at = new Date(NOW.getTime() + 2 * DAY);
+    const ap = await L.markApplied(m2.id, "werkblok zette de hook in 3 video's", at);
+    expect(ap.appliedAt?.toISOString()).toBe(at.toISOString());
+    expect(ap.measureAfter?.toISOString()).toBe(new Date(at.getTime() + 7 * DAY).toISOString());
+    expect((await L.advanceExperiments(A, new Date(NOW.getTime() + 8 * DAY))).notApplied).toBe(0);
   });
 
-  it("a paid test is never started by the agent; a rejection counts against its lesson", async () => {
+  it("a paid test is never started by the agent; a rejection counts against its lesson; what the rules forbid is refused", async () => {
     const paid = await L.proposeExperiment(agent, { title: "Ads", hypothesis: "h", action: "Meta ads", metric: "cpi", paid: true, dailyBudgetCents: 500, durationDays: 7, lessonKey: "taste-meta", lessonRule: "Meta werkt" }, NOW, { team: false });
+    expect(paid.status).toBe("proposed");
     await L.approveExperiment(paid.id, "dashboard", NOW);
     expect((await L.advanceExperiments(A, NOW)).started).toBe(0);
     await expect(L.startExperiment(paid.id, { now: NOW })).rejects.toThrow(/alleen Jarne/);
     expect((await L.startExperiment(paid.id, { now: NOW, byJarne: true, costCents: 3500 })).status).toBe("running");
 
     await L.learnSignals(A, [{ key: "taste-org", dir: "support", rule: "Organisch werkt", polarity: "prefer", why: "x" }], "test", NOW);
-    const org = await L.proposeExperiment(agent, { title: "Org", hypothesis: "h", action: "a", metric: "views", lessonKey: "taste-org" }, NOW, { team: false });
-    await db.approval.update({ where: { id: org.approvalId! }, data: { status: "rejected" } });
+    const stop = await L.proposeExperiment(agent, { title: "Stop the channel for a week", hypothesis: "h", action: "a", metric: "views", lessonKey: "taste-org" }, NOW, { team: false });
+    expect(stop.status).toBe("proposed");
+    await db.approval.update({ where: { id: stop.approvalId! }, data: { status: "rejected" } });
     expect((await L.advanceExperiments(A, NOW)).rejected).toBe(1);
     expect((await db.learnLesson.findUnique({ where: { agentId_key: { agentId: A, key: "taste-org" } } }))?.against).toBe(1);
-    await expect(L.approveExperiment(org.id, "x", NOW)).rejects.toThrow(/kan niet/);
+    await expect(L.approveExperiment(stop.id, "x", NOW)).rejects.toThrow(/kan niet/);
+    await expect(L.proposeExperiment(agent, { title: "Buy followers", hypothesis: "h", action: "a", metric: "views" }, NOW, { team: false })).rejects.toThrow(/Verboden/);
+  });
+
+  it("keeps one test running: designs one from its own numbers when none runs, prefers a lever the code carries out, never one for Jarne", async () => {
+    const design = { experiments: [
+      { lever: "prompt", title: "Advertenties testen", hypothesis: "h", action: "Run paid ads for a week", variants: ["ads"], metric: "views", minLiftPct: 20, durationDays: 7, lessonKey: "ads", lessonRule: "x" },
+      { lever: "title", title: "Vraagtitels", hypothesis: "Vragen trekken", action: "Titels als vraag", variants: ["What if…?"], metric: "views", minLiftPct: 20, durationDays: 7, lessonKey: "q", lessonRule: "Vragen winnen." },
+      { lever: "sources", title: "Reddit als bron", hypothesis: "Meer echte cijfers", action: "Onderzoek via Reddit-draden", variants: ["travel app growth numbers on reddit 2026"], metric: "views", minLiftPct: 10, durationDays: 7, lessonKey: "reddit", lessonRule: "Reddit helpt." },
+    ] };
+    L.registerLoopAgent(agent);
+    const r = await L.keepExperimenting(agent, { now: NOW, deps: deps({ "loop-test_design": design }), context: "ctx", levers: ["prompt", "sources", "title"] });
+    expect(r).toMatchObject({ started: "Reddit als bron", execution: "auto", lever: "sources" });
+    expect(r.refused?.[0].why.join()).toMatch(/advertenties/);
+    const e = await db.learnExperiment.findFirstOrThrow({ where: { agentId: A, status: "running" } });
+    expect(e).toMatchObject({ autonomous: true, lever: "sources", lessonKey: "taste-reddit", durationDays: 7 });
+    expect(e.variants).toEqual(["travel app growth numbers on reddit 2026"]);
+    // With a test running it does nothing (no model call).
+    calls.length = 0;
+    expect(await L.keepExperimenting(agent, { now: NOW, deps: deps() })).toEqual({ running: 1, started: null });
+    expect(calls).toHaveLength(0);
+    // The sources lever is live: on a variant day the research question is the variant.
+    const even = new Date(Math.floor(NOW.getTime() / (2 * DAY)) * 2 * DAY + 3600_000);
+    expect((await L.runLoopResearch(agent, { now: even, deps: deps() })).lens).toBe("travel app growth numbers on reddit 2026");
+    // The weekly overview shows it.
+    const ov = await L.experimentsOverview(NOW);
+    expect(ov.agents.find((a) => a.agent.id === A)?.running[0]).toMatchObject({ title: "Reddit als bron", execution: "auto", metricLabel: "Views" });
   });
 
   it("the retro adds guarded taste lessons only and saves coach notes as a version", async () => {

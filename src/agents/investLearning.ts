@@ -22,7 +22,7 @@ import {
   pickCandidate, sameWeights, weightCandidates, weightTest, weightsText,
 } from "../lib/investLearning.js";
 import {
-  CRITIC_MIN, type LoopAgent, type LoopDeps, LoopCapReached, advanceExperiments, assertLoopCap, currentDoc, experimentGates, learnSignals, loadLoopSettings,
+  CRITIC_MIN, type LoopAgent, type LoopDeps, LoopCapReached, advanceExperiments, assertLoopCap, currentDoc, experimentGates, keepExperimenting, learnSignals, loadLoopSettings,
   loopGuidance, loopLessons, proposalsThisWeek, proposeExperiment, realLoopDeps, recordMetrics, registerLoopAgent, registerLoopExecutor, runLoopResearch, runLoopRetro,
   saveDoc, scoreboardOf, seedLoopLessons,
 } from "../lib/learningLoop.js";
@@ -61,7 +61,7 @@ export async function syncPaperWeights(now: Date) {
     const e = await db.learnExperiment.findUnique({ where: { id }, select: { status: true, title: true } });
     const cur = await paperWeights();
     if (e?.status === "running" && cur.fromExperiment !== id) {
-      await saveDoc(INVEST_LOOP.id, "weights", { weights: p.weights, since: dayOf(now), label: p.label, fromExperiment: id } satisfies PaperWeights, `op papier: ${p.label} (test goedgekeurd door Jarne)`);
+      await saveDoc(INVEST_LOOP.id, "weights", { weights: p.weights, since: dayOf(now), label: p.label, fromExperiment: id } satisfies PaperWeights, `op papier: ${p.label} (papiertest gestart)`);
       out.set++;
     } else if (!e || ["dropped", "rejected", "kept"].includes(e.status)) {
       if (e?.status === "dropped" && cur.fromExperiment === id) {
@@ -109,13 +109,21 @@ export async function runInvestLearnDaily(o: Opts = {}) {
   const history = await loadSnapshots(120);
   const recorded = await recordMetrics(INVEST_LOOP.id, investMetrics(history, await paperWeights(), today), { now, source: "CryptoSnapshot (signalCheck 7 en 30 dagen)" });
   const tests = await advanceExperiments(INVEST_LOOP.id, now);
+  // Experiment without asking (Jarne, 22 Dec): always one test running. First a paper weight test (code-chosen, critic,
+  // on paper only); when none is better on the price history, a prompt or sources test from its own numbers.
+  let experiment: unknown = null;
+  if (!(await db.learnExperiment.count({ where: { agentId: INVEST_LOOP.id, status: "running" } }))) {
+    const p = await runInvestLearnPropose({ ...o, now });
+    experiment = p.proposed.length ? { started: p.proposed[0], lever: "paper_trade" }
+      : await keepExperimenting(INVEST_LOOP, { now, deps: o.deps, context: await context(now), log: o.log, taskId: o.taskId, levers: ["prompt", "sources"] });
+  }
   const weights = await syncPaperWeights(now);
   const research = await runLoopResearch(INVEST_LOOP, { now, deps: o.deps, log: o.log, taskId: o.taskId });
   const paper = await paperWeights();
   const study = investStudy(history, today, await historyTest(paper.weights, now), paper.weights);
   const prev = await currentDoc<PaperStudy>(INVEST_LOOP.id, "study");
   const studyVersion = sameStudy(prev?.body, study) ? null : await saveDoc(INVEST_LOOP.id, "study", study, `papierstudie: ${study.sample}`);
-  const result = { recorded, tests, weights, research: { lens: research.lens.slice(0, 80), added: research.added }, studyVersion, reports: history.length };
+  const result = { recorded, tests, experiment, weights, research: { lens: research.lens.slice(0, 80), added: research.added }, studyVersion, reports: history.length };
   await o.log?.info(`Beleggingsradar leert (op papier): ${recorded} KPI's, ${research.added} nieuw bewijs, tests ${JSON.stringify(tests)}${studyVersion ? `, papierstudie v${studyVersion}` : ""}`, result, o.taskId);
   return result;
 }
@@ -149,7 +157,7 @@ export async function runInvestLearnPropose(o: Opts = {}) {
       `en ${cand.is7} tegen ${paperRow.is7} in de eerste helft. Op papier; geen zekerheid, geen advies.`,
     action: `Alleen de papierscore op het dashboard rekent 28 dagen met: ${weightsText(cand.weights)} (nu: ${weightsText(paper.weights)}). ` +
       "De live score, het dagrapport en de backtest blijven zoals ze zijn; er gaat geen geld om. Gemeten op de volgende dagrapporten tegen de live score.",
-    metric: "paper_vs_live_7d", minLiftPct: 10, durationDays: 28, evidenceUrls: [] as string[], lessonKey: `taste-weights-${cand.key}`.slice(0, 60),
+    metric: "paper_vs_live_7d", minLiftPct: 10, durationDays: 28, evidenceUrls: [] as string[], lever: "paper_trade" as const, variants: [weightsText(cand.weights)], lessonKey: `taste-weights-${cand.key}`.slice(0, 60),
     lessonRule: `Op papier voorspelden de gewichten "${cand.label}" beter dan de live score (geen zekerheid, geen advies).`,
   };
   const gates = experimentGates(e, { kpis: INVEST_LOOP.kpis, pastTitles: [], lessons: await loopLessons(INVEST_LOOP.id) });

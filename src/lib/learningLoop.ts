@@ -2,8 +2,13 @@
 // constant te proberen verbeteren"). The shared machinery the learning trader, the idea lab and the Datawinkel agent each
 // built for themselves, for any agent:
 //   evidence bank   daily web research (cheap model); only URLs the search really returned are kept, with the claim and numbers
-//   experiments     proposed -> approved (only by Jarne) -> running -> measured -> kept | dropped (or rejected), with the
-//                   metric, baseline, result and cost; a paid test is never started by an agent, Jarne starts it himself
+//   experiments     Experiment without asking (Jarne, 22 Dec): a test inside the boundary (lib/experiments.ts needsJarne)
+//                   starts at once (running, with hypothesis, variant(s), end date, metric and baseline); only what Jarne
+//                   keeps (spend above the limit, paid ads, stopping a business or channel, real trading) goes
+//                   proposed -> approved (only by Jarne) -> running; what a platform's terms forbid is never stored.
+//                   Then measured -> kept | dropped, with the numbers. keepExperimenting() keeps one test running per
+//                   agent at all times; a lever the code cannot carry out is "manual" (a work block applies it; the
+//                   Verbeterlijst shows it) and is never measured as if it ran
 //   lessons         candidate -> kept after 2 supports -> dropped when contradicted; hard lessons restored from code at
 //                   every step; the retro can only add taste, never loosen a hard rule (same rules as the idea lab)
 //   docs            versioned documents (coach guidance, a living strategy) with undo as a new version
@@ -16,6 +21,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
 import { askJson, askResearch, isClaudeConfigured } from "./claude.js";
+import { LEVERS, type LeverKey, isLever, leverIssues, leversFor, needsJarne, variantIssues } from "./experiments.js";
 import { type LessonLike, type Signal, applySignals, buildGuidance, guardRetroLesson, normalizeUrl, similarity } from "./ideaLab.js";
 import { startOfDay } from "./money.js";
 import { colleagueFeed, colleagueNotes, onPitchApproval, openPitch, pitchesToTeam, registerCouncilMember, shareEvidence, shareLessonChange, shareProposal } from "./overleg.js";
@@ -215,7 +221,11 @@ export async function revertDoc(agentId: string, kind: string, version: number) 
 /** The rules every prompt gets: hard lessons (from code), kept taste, the retro's coach notes. */
 export async function loopGuidance(agentId: string) {
   const g = await currentDoc<{ generator?: string; critic?: string }>(agentId, "guidance");
-  return { ...buildGuidance(await loopLessons(agentId), g?.body ?? {}), version: g?.version ?? 0 };
+  const base = { ...buildGuidance(await loopLessons(agentId), g?.body ?? {}), version: g?.version ?? 0 };
+  // A running "prompt" experiment: its variant is an extra coach note while it runs (lib/experiments.ts).
+  const t = await activeExperiment(agentId, ["prompt"]);
+  const v = t ? String((t.variants as string[])[0] ?? "").trim() : "";
+  return v ? { ...base, generator: `${base.generator}\n\nExperiment "${t!.title}" (until ${t!.measureAfter?.toISOString().slice(0, 10) ?? "?"}): ${v}`, critic: `${base.critic}\n\nExperiment running: ${v}` } : base;
 }
 
 // ---------- the evidence bank ----------
@@ -254,7 +264,10 @@ export const lensFor = (lenses: string[], now: Date) => lenses[Math.floor(now.ge
 export async function runLoopResearch(agent: LoopAgent, o: { now?: Date; deps?: LoopDeps; focus?: string; log?: TaskContext["log"]; taskId?: string } = {}) {
   const now = o.now ?? new Date();
   const deps = o.deps ?? realLoopDeps;
-  const lens = o.focus ?? lensFor(agent.lenses, now);
+  // A running "sources" experiment: every other day its variant is the research question (lib/experiments.ts).
+  const srcTest = o.focus ? null : await activeExperiment(agent.id, ["sources"]);
+  const variantDay = Math.floor(now.getTime() / 86_400_000) % 2 === 0;
+  const lens = o.focus ?? (srcTest && variantDay ? String((srcTest.variants as string[])[0] ?? "") || lensFor(agent.lenses, now) : lensFor(agent.lenses, now));
   try {
     await assertLoopCap(agent.id, "het onderzoek", now, deps);
     const r = await deps.research({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_research`, model: config.models.cheap, effort: "low", maxSearches: 4,
@@ -294,7 +307,19 @@ export const MAX_PAID_TEST_CENTS = 30_000;
 export interface ExperimentIn {
   title: string; hypothesis: string; action: string; metric: string; minLiftPct?: number; durationDays?: number;
   paid?: boolean; dailyBudgetCents?: number | null; evidenceUrls?: string[]; lessonKey?: string | null; lessonRule?: string | null; critic?: string | null;
+  /** What the test changes (lib/experiments.ts LEVERS) and the variant(s) against the current way (the control). */
+  lever?: LeverKey | null; variants?: string[];
 }
+
+/** Jarne's boundary for one test (lib/experiments.ts needsJarne, with SPEND_APPROVAL_LIMIT_EUR from the config). */
+export function boundaryOf(agent: Pick<LoopAgent, "id"> & { businessId?: string | null }, e: ExperimentIn) {
+  return needsJarne({ agentId: agent.id, businessId: agent.businessId ?? null, lever: e.lever ?? null, title: e.title, hypothesis: e.hypothesis, action: e.action,
+    variants: e.variants ?? [], paid: e.paid, dailyBudgetCents: e.dailyBudgetCents ?? null, durationDays: e.durationDays ?? 14 }, { approvalLimitCents: config.budget.approvalLimitCents });
+}
+
+/** How a test is carried out: by code ("auto") or by a work block ("manual"); a free-form test or a spend is manual. */
+export const executionOf = (e: Pick<ExperimentIn, "lever" | "paid" | "dailyBudgetCents">): "auto" | "manual" =>
+  e.paid || (e.dailyBudgetCents ?? 0) > 0 || !e.lever || !isLever(e.lever) ? "manual" : LEVERS[e.lever].execution;
 
 /** Hard gates in code, before any experiment is stored: a known KPI, a sane length, an exact budget for a paid test. */
 export function experimentGates(e: ExperimentIn, o: { kpis: KpiDef[]; pastTitles: string[]; lessons: LessonLike[] }): string[] {
@@ -307,6 +332,9 @@ export function experimentGates(e: ExperimentIn, o: { kpis: KpiDef[]; pastTitles
     if (!Number.isInteger(d) || d <= 0) g.push("betaalde test zonder exact dagbudget");
     else if (d * days > MAX_PAID_TEST_CENTS) g.push(`budget boven €${MAX_PAID_TEST_CENTS / 100}`);
   } else if ((e.dailyBudgetCents ?? 0) > 0) g.push("budget op een organische test");
+  // Never, whoever asks (Jarne, 22 Dec): what a platform's own terms forbid.
+  const f = needsJarne({ agentId: "", businessId: null, title: e.title, hypothesis: e.hypothesis, action: e.action, variants: e.variants ?? [] }, { approvalLimitCents: Infinity }).forbidden;
+  if (f.length) g.push(f[0]);
   if (o.pastTitles.some((t) => similarity(t, e.title) >= 0.6)) g.push("lijkt op een eerdere test");
   for (const l of o.lessons) {
     if (l.kind !== "hard" || l.polarity !== "avoid" || !l.pattern || l.status !== "kept") continue;
@@ -327,20 +355,25 @@ const eurC = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
  * ONE approval goes to Jarne with the revised plan and the link to the conversation (24 hours without the team: the
  * original). The stored test (KPI, length, budget) stays as proposed; the budget line reaches Jarne exactly.
  */
-export async function proposeExperiment(agent: Pick<LoopAgent, "id" | "name" | "kpis">, e: ExperimentIn, now = new Date(), o: { team?: boolean; deps?: LoopDeps } = {}) {
+export async function proposeExperiment(agent: Pick<LoopAgent, "id" | "name" | "kpis"> & { businessId?: string | null }, e: ExperimentIn, now = new Date(), o: { team?: boolean; deps?: LoopDeps } = {}) {
   const days = e.durationDays ?? 14;
   const budget = e.paid ? (e.dailyBudgetCents ?? 0) * days : null;
+  const boundary = boundaryOf(agent, e);
+  if (boundary.forbidden.length) throw new Error(`Verboden: ${boundary.forbidden[0]}`);
+  // Experiment without asking (Jarne, 22 Dec): inside the boundary it starts now, no approval, no pitch.
+  if (!boundary.needs) return { ...(await startOwnExperiment(agent, e, boundary.conditions, now)), approvalId: null as string | null, threadId: null as string | null };
   const exp = await db.learnExperiment.create({ data: {
     agentId: agent.id, title: e.title.slice(0, 160), hypothesis: e.hypothesis.slice(0, 800), action: e.action.slice(0, 1200), metric: e.metric,
     better: agent.kpis.find((k) => k.key === e.metric)?.better ?? "up", minLiftPct: e.minLiftPct ?? 10, durationDays: days, paid: Boolean(e.paid),
     dailyBudgetCents: e.paid ? e.dailyBudgetCents ?? null : null, budgetCents: budget, evidenceUrls: (e.evidenceUrls ?? []).slice(0, 8),
     lessonKey: e.lessonKey ?? null, lessonRule: e.lessonRule ?? null, critic: e.critic?.slice(0, 600) ?? null, proposedAt: now,
+    lever: e.lever ?? null, variants: (e.variants ?? []).slice(0, 4), execution: executionOf(e), conditions: boundary.reasons,
   } });
   const kpi = agent.kpis.find((k) => k.key === e.metric)?.label ?? e.metric;
   const measure = `Meet: ${kpi}, ${days} dagen, behouden bij ≥${e.minLiftPct ?? 10}% beter dan de 7 dagen ervoor.`;
   const money = e.paid ? `Betaald: ${eurC(e.dailyBudgetCents ?? 0)}/dag × ${days} = ${eurC(budget ?? 0)}. Jij zet het zelf aan; de agent geeft niets uit.` : "Organisch: €0.";
   const details = [
-    `Test: ${e.action}`.slice(0, 600), measure, money,
+    `Test: ${e.action}`.slice(0, 600), measure, money, `Waarom jij: ${boundary.reasons.join("; ")}`.slice(0, 300),
     e.critic ? `Criticus: ${e.critic}`.slice(0, 300) : "",
     (e.evidenceUrls ?? []).length ? `Bronnen: ${(e.evidenceUrls ?? []).slice(0, 3).join(" ")}` : "",
   ].filter(Boolean).join("\n");
@@ -358,6 +391,43 @@ export async function proposeExperiment(agent: Pick<LoopAgent, "id" | "name" | "
   await shareProposal(agent.id, { ref: exp.id, title: e.title, why: e.hypothesis, urls: e.evidenceUrls ?? [] }, now);
   return { ...exp, approvalId: a.id as string | null, threadId: null as string | null };
 }
+
+/**
+ * A test inside the boundary, started by the agent itself: running at once, baseline = the KPI's average of the 7 days
+ * before, measured after its days. A manual lever (a work block must apply it) starts its clock only when applied.
+ */
+export async function startOwnExperiment(agent: Pick<LoopAgent, "id" | "name" | "kpis">, e: ExperimentIn, conditions: string[], now = new Date()) {
+  const days = e.durationDays ?? 14;
+  const baseline = await metricAverage(agent.id, e.metric, new Date(now.getTime() - 7 * 86_400_000), now);
+  const exp = await db.learnExperiment.create({ data: {
+    agentId: agent.id, title: e.title.slice(0, 160), hypothesis: e.hypothesis.slice(0, 800), action: e.action.slice(0, 1200), metric: e.metric,
+    better: agent.kpis.find((k) => k.key === e.metric)?.better ?? "up", minLiftPct: e.minLiftPct ?? 10, durationDays: days, paid: Boolean(e.paid),
+    dailyBudgetCents: e.paid ? e.dailyBudgetCents ?? null : null, budgetCents: e.paid ? (e.dailyBudgetCents ?? 0) * days : null, evidenceUrls: (e.evidenceUrls ?? []).slice(0, 8),
+    lessonKey: e.lessonKey ?? null, lessonRule: e.lessonRule ?? null, critic: e.critic?.slice(0, 600) ?? null, proposedAt: now,
+    status: "running", autonomous: true, decidedBy: "zelf (binnen de regels)", approvedAt: now, startedAt: now, baseline, measureAfter: new Date(now.getTime() + days * 86_400_000),
+    lever: e.lever ?? null, variants: (e.variants ?? []).slice(0, 4), execution: executionOf(e), conditions: conditions.slice(0, 6),
+  } });
+  await shareProposal(agent.id, { ref: exp.id, title: `Test gestart: ${e.title}`, why: e.hypothesis, urls: e.evidenceUrls ?? [] }, now);
+  return exp;
+}
+
+/** A work block applied a manual lever: the test's clock (baseline, end date) starts now. */
+export async function markApplied(id: string, note: string, now = new Date()) {
+  const e = await db.learnExperiment.findUnique({ where: { id } });
+  if (!e) throw new Error("Test niet gevonden");
+  if (e.status !== "running") throw new Error(`Test staat op "${e.status}"`);
+  if (e.appliedAt) return e;
+  const baseline = await metricAverage(e.agentId, e.metric, new Date(now.getTime() - 7 * 86_400_000), now);
+  return db.learnExperiment.update({ where: { id }, data: { appliedAt: now, appliedNote: note.slice(0, 400) || "uitgevoerd", startedAt: now, baseline, measureAfter: new Date(now.getTime() + e.durationDays * 86_400_000) } });
+}
+
+/** The running test of an agent on one of these levers (the newest), for the code that carries it out. */
+export async function activeExperiment(agentId: string, levers: LeverKey[]) {
+  return db.learnExperiment.findFirst({ where: { agentId, status: "running", lever: { in: levers } }, orderBy: { startedAt: "desc" } });
+}
+
+/** A manual lever nobody applied within this many days is closed as "not carried out" (no lesson either way). */
+export const MANUAL_GRACE_DAYS = 7;
 
 // The team's revised plan becomes the approval: tie it to the test, unless Jarne already decided it on the dashboard.
 onPitchApproval("learning_experiment", {
@@ -410,8 +480,15 @@ export async function measureExperiment(id: string, now = new Date()) {
   if (!e || e.status !== "running" || !e.startedAt) throw new Error("Test loopt niet");
   const result = await metricAverage(e.agentId, e.metric, e.startedAt, new Date(now.getTime() + 86_400_000));
   const v = verdictOf({ baseline: e.baseline, result, better: e.better, minLiftPct: e.minLiftPct });
+  // A mail A/B: the replies per arm next to the KPI (the arms are the cleaner comparison; the KPI decides the verdict).
+  let ab = "";
+  if (e.lever === "mail_subject" || e.lever === "mail_copy") {
+    const mails = await db.crashEmail.findMany({ where: { experimentArm: { startsWith: `${e.id}:` }, sentAt: { not: null } }, select: { experimentArm: true, lead: { select: { status: true } } } });
+    const arm = (a: string) => { const xs = mails.filter((m) => m.experimentArm === `${e.id}:${a}`); return `${xs.filter((m) => m.lead.status === "replied").length}/${xs.length}`; };
+    ab = `; antwoorden variant ${arm("test")}, controle ${arm("control")}`;
+  }
   await move(id, "measured", { result, liftPct: v.liftPct, measuredAt: now });
-  const done = await move(id, v.verdict, { verdict: v.why });
+  const done = await move(id, v.verdict, { verdict: `${v.why}${ab}`.slice(0, 300) });
   if (e.lessonKey) {
     await learnSignals(e.agentId, [{ key: e.lessonKey, dir: v.verdict === "kept" ? "support" : "against", ...(e.lessonRule ? { rule: e.lessonRule, polarity: "prefer" as const } : {}), why: `test "${e.title.slice(0, 60)}": ${v.why}` }], "outcome", now);
   }
@@ -423,14 +500,21 @@ export async function measureExperiment(id: string, now = new Date()) {
  * A paid test is never started here.
  */
 export async function advanceExperiments(agentId: string, now = new Date()) {
-  const out = { approved: 0, rejected: 0, started: 0, measured: 0 };
+  const out = { approved: 0, rejected: 0, started: 0, measured: 0, notApplied: 0 };
   for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "proposed", approvalId: { not: null } } })) {
     const a = await db.approval.findUnique({ where: { id: e.approvalId! }, select: { status: true } });
     if (a?.status === "rejected") { await rejectExperiment(e.id, "telegram", now); out.rejected++; }
     else if (a && ["approved", "executed"].includes(a.status)) { await approveExperiment(e.id, "telegram", now); out.approved++; }
   }
   for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "approved", paid: false } })) { await startExperiment(e.id, { now }); out.started++; }
-  for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "running", measureAfter: { lte: now } } })) { await measureExperiment(e.id, now); out.measured++; }
+  // A manual lever is measured only once a work block applied it; nobody did within MANUAL_GRACE_DAYS: closed, no lesson.
+  for (const e of await db.learnExperiment.findMany({ where: { agentId, status: "running", execution: "manual", appliedAt: null, autonomous: true, startedAt: { lte: new Date(now.getTime() - MANUAL_GRACE_DAYS * 86_400_000) } } })) {
+    await move(e.id, "measured", { measuredAt: now });
+    await move(e.id, "dropped", { verdict: `niet uitgevoerd: handmatige hefboom (${e.lever ?? "vrije test"}) binnen ${MANUAL_GRACE_DAYS} dagen niet toegepast; geen les` });
+    out.notApplied++;
+  }
+  const due = await db.learnExperiment.findMany({ where: { agentId, status: "running", measureAfter: { lte: now } } });
+  for (const e of due.filter((x) => !(x.autonomous && x.execution === "manual" && !x.appliedAt))) { await measureExperiment(e.id, now); out.measured++; }
   return out;
 }
 
@@ -451,7 +535,7 @@ export function registerLoopExecutor() {
 
 /** Proposals stored in the last 7 days (the weekly limit counts these). */
 export const proposalsThisWeek = (agentId: string, now = new Date()) =>
-  db.learnExperiment.count({ where: { agentId, proposedAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } } });
+  db.learnExperiment.count({ where: { agentId, autonomous: false, proposedAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } } });
 
 // ---------- the critic and the proposal step ----------
 
@@ -512,6 +596,115 @@ export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?:
     await o.log?.warn(`${agent.name}: voorstellen overgeslagen, ${err.message}`, undefined, o.taskId);
     return { proposed: [] as string[], skipped: err.message };
   }
+}
+
+// ---------- always one experiment running (Jarne, 22 Dec) ----------
+
+const DesignSchema = z.object({ experiments: z.array(z.object({
+  lever: z.string(), title: z.string(), hypothesis: z.string(), action: z.string(), variants: z.array(z.string()), metric: z.string(),
+  minLiftPct: z.number(), durationDays: z.number(), lessonKey: z.string(), lessonRule: z.string(),
+})) });
+
+export interface KeepResult { running: number; started: string | null; execution?: "auto" | "manual"; lever?: string | null; skipped?: string; refused?: { title: string; why: string[] }[] }
+
+/**
+ * Experiment without asking (Jarne, 22 Dec: "eigenlijk wil ik dat die agents constant zelf aan het experimenteren
+ * zijn"): when no test runs for this agent, it designs one from its own scoreboard, lessons, evidence and colleagues'
+ * notes (cheap model, within its daily cap) and starts it: lever, variant(s), hypothesis, end date, metric, baseline.
+ * Without data the test is the one that makes the data. Levers the code carries out come first; a manual one (a work
+ * block applies it) is marked so and shows on the Verbeterlijst. A test that needs Jarne or that the rules forbid is
+ * never started here. Safe to re-run: with a test running it does nothing.
+ */
+export async function keepExperimenting(agent: LoopAgent, o: { now?: Date; deps?: LoopDeps; context?: string; log?: TaskContext["log"]; taskId?: string; levers?: LeverKey[] } = {}): Promise<KeepResult> {
+  const now = o.now ?? new Date();
+  const deps = o.deps ?? realLoopDeps;
+  const running = await db.learnExperiment.count({ where: { agentId: agent.id, status: "running" } });
+  if (running) return { running, started: null };
+  const levers = o.levers ?? leversFor(agent.id);
+  try {
+    await assertLoopCap(agent.id, "het ontwerpen van een test", now, deps);
+    const lessons = await loopLessons(agent.id);
+    const board = await scoreboardOf(agent, now);
+    const bank = await db.learnEvidence.findMany({ where: { agentId: agent.id }, orderBy: { createdAt: "desc" }, take: 15 });
+    const pastRows = await db.learnExperiment.findMany({ where: { agentId: agent.id }, orderBy: { proposedAt: "desc" }, take: 30, select: { title: true, status: true, verdict: true, lever: true } });
+    const colleagues = await colleagueNotes(agent.id, now);
+    const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_design`, model: config.models.cheap, effort: "low", schema: DesignSchema, maxTokens: 2500,
+      system: `You design the next small, measured experiment for: ${agent.about}\nOne variable at a time, organic (€0), started today by the agent itself. ` +
+        "If there is no data yet, the experiment IS the step that produces the data (never 'measure first'). Only these levers, carried out " +
+        "by code (auto) or by a work block (manual); prefer auto:\n" + levers.map((l) => `- ${l} (${LEVERS[l].execution}): ${LEVERS[l].how}`).join("\n") +
+        "\nNever: spending, paid ads, stopping a business or channel, real-money trading, or anything a platform's terms forbid (bought followers/reviews/lists, spam, repeat posting).",
+      prompt: `${o.context ? `${o.context.slice(0, 5000)}\n\n` : ""}Scoreboard (last 7 days vs the 7 before):\n${board.map((k) => `- ${k.key} (${k.label}): ${k.last7 ?? "no data"} vs ${k.prev7 ?? "no data"}`).join("\n")}\n\n` +
+        `Lessons:\n${lessons.filter((l) => l.status !== "dropped").map((l) => `- [${l.kind}] ${l.rule}`).join("\n") || "- none"}\n\n` +
+        `Evidence:\n${bank.map((b) => `- ${b.claim}${b.numbers ? ` [${b.numbers}]` : ""}`).join("\n") || "- empty"}\n\n${colleagues ? `${colleagues}\n\n` : ""}` +
+        `Past tests (never repeat):\n${pastRows.map((t) => `- [${t.status}${t.lever ? `/${t.lever}` : ""}] ${t.title}${t.verdict ? `: ${t.verdict}` : ""}`).join("\n") || "- none"}\n\n` +
+        `Give 3 experiments, best first. lever: one of ${levers.join(", ")}. variants: 1-2 concrete variants (exact text; for upload_hour one time HH:MM Prague). ` +
+        `metric: one of ${agent.kpis.map((k) => k.key).join(", ")}. minLiftPct 10-50, durationDays 7-14. lessonKey "taste-<slug>", lessonRule (Dutch) = what we learn if it wins. title and action in Dutch.` });
+    const past = pastRows.map((x) => x.title);
+    const refused: { title: string; why: string[] }[] = [];
+    const ok: ExperimentIn[] = [];
+    for (const x of r.experiments.slice(0, 5)) {
+      const lever = (isLever(x.lever) ? x.lever : null) as LeverKey | null;
+      const e: ExperimentIn = { title: x.title, hypothesis: x.hypothesis, action: x.action, metric: x.metric, minLiftPct: Math.max(10, Math.min(50, Math.round(x.minLiftPct))),
+        durationDays: Math.max(7, Math.min(14, Math.round(x.durationDays))), lever, variants: x.variants.map((v) => v.trim()).filter(Boolean).slice(0, 2),
+        lessonKey: (x.lessonKey.startsWith("taste-") ? x.lessonKey : `taste-${x.lessonKey}`).replace(/[^a-z0-9-]/gi, "-").toLowerCase().slice(0, 60), lessonRule: x.lessonRule.slice(0, 300) };
+      const why = [
+        ...leverIssues(agent.id, x.lever),
+        ...(lever && !levers.includes(lever) ? ["hefboom niet toegestaan"] : []),
+        ...(lever ? variantIssues(lever, e.variants ?? []) : []),
+        ...experimentGates(e, { kpis: agent.kpis, pastTitles: [...past, ...ok.map((y) => y.title)], lessons }),
+      ];
+      const b = boundaryOf(agent, e);
+      if (b.needs) why.push(`voor Jarne: ${b.reasons.join("; ")}`);
+      if (why.length) { refused.push({ title: e.title, why }); continue; }
+      ok.push(e);
+    }
+    const pick = ok.find((e) => executionOf(e) === "auto") ?? ok[0];
+    if (!pick) {
+      await o.log?.warn(`${agent.name}: geen test gestart (${refused.map((x) => `${x.title}: ${x.why.join(", ")}`).join(" | ").slice(0, 400)})`, { refused }, o.taskId);
+      return { running: 0, started: null, skipped: "geen ontwerp door de poorten", refused };
+    }
+    const exp = await startOwnExperiment(agent, pick, boundaryOf(agent, pick).conditions, now);
+    const execution = executionOf(pick);
+    await o.log?.info(`${agent.name}: test zelf gestart: ${pick.title} (${pick.lever}, ${execution === "auto" ? "voert de code zelf uit" : "handmatige hefboom nodig: werkblok"}), meet ${pick.metric} tot ${exp.measureAfter?.toISOString().slice(0, 10)}`, { id: exp.id, refused }, o.taskId);
+    return { running: 1, started: pick.title, execution, lever: pick.lever ?? null, refused };
+  } catch (err) {
+    // Never lets the daily step fail: KPIs, research and the study go on; the next run tries again.
+    const msg = (err as Error).message ?? String(err);
+    await o.log?.warn(`${agent.name}: geen nieuwe test, ${msg}`, undefined, o.taskId);
+    return { running: 0, started: null, skipped: msg };
+  }
+}
+
+/** The weekly "Experimenten" overview: per learning agent what runs, what finished this week and what it taught. */
+export async function experimentsOverview(now = new Date()) {
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+  const agents = loopAgents();
+  const rows = await db.learnExperiment.findMany({ where: { agentId: { in: agents.map((a) => a.id) }, OR: [{ status: { in: ["running", "proposed", "approved"] } }, { measuredAt: { gte: weekAgo } }] }, orderBy: { startedAt: "desc" } });
+  const pick = (e: (typeof rows)[number]) => ({
+    id: e.id, title: e.title, hypothesis: e.hypothesis, lever: e.lever, leverLabel: e.lever && isLever(e.lever) ? LEVERS[e.lever].label : null, variants: e.variants as string[],
+    metric: e.metric, baseline: e.baseline, result: e.result, liftPct: e.liftPct, minLiftPct: e.minLiftPct, status: e.status, verdict: e.verdict,
+    autonomous: e.autonomous, execution: e.execution, applied: e.appliedAt != null, conditions: e.conditions as string[],
+    startedAt: e.startedAt, endsAt: e.measureAfter, measuredAt: e.measuredAt, lessonKey: e.lessonKey,
+  });
+  const list = await Promise.all(agents.map(async (a) => {
+    const mine = rows.filter((e) => e.agentId === a.id);
+    const kpi = (key: string) => a.kpis.find((k) => k.key === key)?.label ?? key;
+    const finished = mine.filter((e) => e.measuredAt && e.measuredAt >= weekAgo && ["kept", "dropped"].includes(e.status));
+    const lessons = finished.length ? await db.learnLesson.findMany({ where: { agentId: a.id, key: { in: finished.map((e) => e.lessonKey ?? "").filter(Boolean) } }, select: { key: true, status: true, rule: true } }) : [];
+    return {
+      agent: { id: a.id, name: a.name, businessId: a.businessId },
+      running: mine.filter((e) => e.status === "running").map((e) => ({ ...pick(e), metricLabel: kpi(e.metric) })),
+      waitingForJarne: mine.filter((e) => ["proposed", "approved"].includes(e.status)).map((e) => ({ ...pick(e), metricLabel: kpi(e.metric) })),
+      finished: finished.map((e) => ({ ...pick(e), metricLabel: kpi(e.metric), lesson: lessons.find((l) => l.key === e.lessonKey) ?? null })),
+    };
+  }));
+  const all = list.flatMap((x) => x.running);
+  return {
+    at: now.toISOString(),
+    counts: { agents: list.length, withRunning: list.filter((x) => x.running.length).length, running: all.length, manual: all.filter((e) => e.execution === "manual" && !e.applied).length,
+      finished: list.reduce((n, x) => n + x.finished.length, 0), kept: list.reduce((n, x) => n + x.finished.filter((e) => e.status === "kept").length, 0) },
+    agents: list,
+  };
 }
 
 // ---------- the weekly retro ----------

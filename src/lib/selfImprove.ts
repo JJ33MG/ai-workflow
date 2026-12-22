@@ -226,6 +226,31 @@ export function experimentFindings(list: ExperimentInput[], now: Date): Finding[
   }));
 }
 
+// ---------- experiments whose lever needs a work block (Jarne, 22 Dec: experiment without asking) ----------
+
+export interface ManualLeverInput {
+  id: string; agentId: string; agentName: string; businessId: string | null; title: string; lever: string | null; leverLabel: string | null; how: string | null;
+  variants: string[]; metric: string; conditions: string[]; startedAt: Date | null;
+}
+
+/**
+ * A running test the agent started itself whose lever the code cannot carry out (titles, hooks, page texts, schedules,
+ * a free-form test): "handmatige hefboom nodig". A work block applies it and marks it applied; it closes by itself then
+ * (or when the test ends). Never pretended to have run: until applied it is not measured.
+ */
+export function manualLeverFindings(list: ManualLeverInput[], now: Date): Finding[] {
+  return list.map((e) => ({
+    key: `lever:${e.id}`, source: "experiment" as const, businessId: e.businessId,
+    title: `Handmatige hefboom nodig: ${cut(e.agentName, 40)}: ${cut(e.title, 70)}`,
+    problem: `De agent startte deze test zelf${e.startedAt ? ` op ${nlDate(e.startedAt)} (${days(e.startedAt, now)} dagen)` : ""}, maar de ${e.leverLabel ?? "vrije test"} kan de code niet zelf uitvoeren; ` +
+      `zonder uitvoering wordt hij niet gemeten en na 7 dagen gesloten. Variant: ${cut(e.variants.join(" | ") || "-", 200)}. Meet: ${e.metric}.`,
+    fix: `${e.how ?? "Voer de test uit zoals beschreven."}${e.conditions.length ? ` Voorwaarden: ${e.conditions.join("; ")}.` : ""} Daarna POST /api/experiments/${e.id}/applied met { note }.`,
+    autonomy: "zelf" as const, rule: "Experiment without asking (Jarne, 22 Dec): agents testen zelf; een werkblok voert uit wat de code niet kan",
+    impact: e.businessId ? ("medium" as const) : ("low" as const), impactWhy: "een test die niet loopt levert geen les en geen groei op",
+    effort: (e.lever === "page_text" || e.lever === "schedule" ? 2 : 1) as 1 | 2, link: null, data: { experimentId: e.id, agentId: e.agentId, lever: e.lever },
+  }));
+}
+
 // ---------- repeated task failures ----------
 
 export interface FailureInput {

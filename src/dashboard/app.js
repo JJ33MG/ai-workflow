@@ -27,6 +27,7 @@ import { renderDocs } from "./js/docs.js";
 import { renderInvest } from "./js/invest.js";
 import { renderAivis } from "./js/aivis.js";
 import { renderImprove } from "./js/improve.js";
+import { renderExperiments, renderExperimentsLink } from "./js/experiments.js";
 import { renderTodo } from "./js/todo.js";
 import { renderDecisions } from "./js/decisions.js";
 import { renderGuide, renderProblems } from "./js/problems.js";
@@ -112,6 +113,10 @@ function render() {
   if (active === "overleg" && !document.getElementById("overleg-body")?.contains(document.activeElement)) renderOverleg();
   // The Verbeterlijst (17 Dec): refreshed while open, with the improver's scoreboard under it.
   if (active === "improve") { renderImprove(); renderLearning("self-improve", "improve-learning"); }
+  // Experimenten (22 Dec): the weekly overview, and its one-line link on Agents and Mijn dashboard.
+  if (active === "experiments") renderExperiments();
+  if (active === "agents") renderExperimentsLink("agents-experiments");
+  if (active === "today") renderExperimentsLink("today-experiments");
   // Marketing & SEO per business (15 Dec): the overview of every strategist, and each business's own block on its page.
   for (const [section, box, business] of MARKETING_BLOCKS) {
     if (active === section && !document.getElementById(box)?.contains(document.activeElement)) renderMarketing(box, business);
@@ -169,6 +174,9 @@ window.addEventListener("section", (e) => {
   if (active === "docs") renderDocs();
   if (active === "overleg") renderOverleg();
   if (active === "improve") { renderImprove(true); renderLearning("self-improve", "improve-learning"); }
+  if (active === "experiments") renderExperiments(true);
+  if (active === "agents") renderExperimentsLink("agents-experiments");
+  if (active === "today") renderExperimentsLink("today-experiments");
 });
 
 $("login-form").addEventListener("submit", (e) => {

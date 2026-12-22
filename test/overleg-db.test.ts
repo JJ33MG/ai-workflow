@@ -30,11 +30,11 @@ describe.skipIf(!url)("overleg (DB)", async () => {
   const b = loop(B, "ov-biz-b", ["marketing", "seo"], "Marketing B");
   loop(C, "ov-biz-c", ["youtube"], "YouTube C");
 
-  const calls: { purpose: string; prompt: string; model?: string }[] = [];
+  const calls: { purpose: string; prompt: string; model?: string; system?: string }[] = [];
   const answers: Record<string, unknown[]> = {};
   const fake = (cents = 1): Deps => ({
-    json: (async (o: { purpose: string; prompt: string; model?: string }) => {
-      calls.push({ purpose: o.purpose, prompt: o.prompt, model: o.model });
+    json: (async (o: { purpose: string; prompt: string; model?: string; system?: string }) => {
+      calls.push({ purpose: o.purpose, prompt: o.prompt, model: o.model, system: o.system });
       await db.cost.create({ data: { agentId: "ceo", category: "claude_api", amountCents: cents, currency: "EUR", note: o.purpose, occurredAt: NOW } });
       const q = answers[o.purpose];
       if (q?.length) return q.length > 1 ? q.shift() : q[0];
@@ -171,17 +171,22 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     expect((await db.councilThread.findUniqueOrThrow({ where: { id: t.id } })).status).toBe("decided");
   });
 
-  it("no decision keeps the debate open for another night (at most twice)", async () => {
+  it("no decision is not allowed: 'first measure' becomes the experiment that makes the data, with dates (Jarne, 22 Dec)", async () => {
     await keepLesson(A);
-    answers.overleg_ceo = [{ category: "none", summary: "Te vroeg.", guidance: "", reason: "Geen data.", needs: [], forAgents: [] }];
+    answers.overleg_ceo = [{ category: "none", summary: "Te vroeg.", guidance: "Eerst meten, geen eigen data.", reason: "Geen data.", needs: [], forAgents: [] }];
     await O.runOverleg({ now: NOW, deps: fake() });
-    const t = await db.councilThread.findFirstOrThrow({ where: { kind: "debate" } });
-    expect(t.status).toBe("open");
-    expect(t.attempts).toBe(1);
-    expect((await O.runOverleg({ now: new Date(NOW.getTime() + 3600_000), deps: fake() })).topics).toBe(0); // not again within 20 hours
-    expect((await O.runOverleg({ now: new Date(NOW.getTime() + 86_400_000), deps: fake() })).topics).toBe(1);
-    expect((await O.runOverleg({ now: new Date(NOW.getTime() + 2 * 86_400_000), deps: fake() })).topics).toBe(0); // two attempts used
+    const t = await db.councilThread.findFirstOrThrow({ where: { kind: "decision" }, include: { messages: true } });
+    expect(t.status).toBe("decided");
+    const d = t.decision as { category: string; guidance: string };
+    expect(d.category).toBe("guidance");
+    expect(d.guidance).toMatch(/start uiterlijk \d{4}-\d\d-\d\d zelf een test van 7 dagen/);
+    expect(d.guidance).toMatch(/uitslag en volgende stap op \d{4}-\d\d-\d\d/);
+    expect(d.guidance).not.toMatch(/Eerst meten/);
+    expect(t.messages.find((m) => m.role === "ceo")?.text).toMatch(/Experiment:/);
+    // The CEO is told the rule in its prompt.
+    expect(calls.find((c) => c.purpose === "overleg_ceo")?.system).toMatch(/Never 'first measure' alone/);
   });
+
 
   it("stops at the daily cap without a decision", async () => {
     await keepLesson(A);
