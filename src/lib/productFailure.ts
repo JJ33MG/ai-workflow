@@ -297,16 +297,19 @@ export async function gatherPfLeads(o: { sites: string[]; deps: PfDeps; max?: nu
   let added = 0, checked = 0;
   for (const raw of o.sites.slice(0, 200)) {
     if (added >= max) break;
-    const host = siteHost(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`);
+    const given = /^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`;
+    const host = siteHost(given);
     if (!host || known.has(host)) { skip("known or no site"); continue; }
     known.add(host);
     checked++;
     const origin = `https://${host}`;
     const robots = await o.deps.fetchText(`${origin}/robots.txt`).catch(() => ({ ok: false, status: 0, text: "" }));
     const allowed = (p: string) => robotsAllows(robots.ok ? robots.text : "", p);
-    const pages = await fetchFirmPages(origin, o.deps, allowed);
+    // 22 Dec: big defense firms say it on their practice page, not on the homepage; that page (the one given) is read first.
+    const pages = await fetchFirmPages(origin, o.deps, allowed, { first: [given.replace(/^http:/i, "https:")] });
     if (!pages.length) { skip("site unreachable"); continue; }
-    if (!pages.some((p) => looksLikePfDefense(p.text.replace(/<[^>]+>/g, " ")))) { skip("no product-liability defense"); continue; }
+    const proof = pages.find((p) => looksLikePfDefense(p.text.replace(/<[^>]+>/g, " ")));
+    if (!proof) { skip("no product-liability defense"); continue; }
     const pick = bestAddress(pages, origin);
     if (!pick.ok) { skip("no general address"); continue; }
     const page = pages.find((x) => x.url === pick.page);
@@ -321,7 +324,7 @@ export async function gatherPfLeads(o: { sites: string[]; deps: PfDeps; max?: nu
     }
     await db.crashLead.create({ data: {
       firmName: host, website: origin, email: pick.email, sourceUrl: pick.page, source: PF_SOURCE, status: "pf_new",
-      country: o.country ?? "US", evidenceUrl: pick.page, evidenceCheckedAt: new Date(), addressScore: pick.score,
+      country: o.country ?? "US", evidenceUrl: proof.url, evidenceCheckedAt: new Date(), addressScore: pick.score,
       addressSource: pick.source.slice(0, 200), focus: "product-liability-defense", ...verified,
     } });
     added++;

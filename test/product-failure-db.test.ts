@@ -79,6 +79,23 @@ describe.skipIf(!url)("product failure exhibits (DB)", async () => {
     expect(quotes[0]).toMatchObject({ firmName: "Example Defense LLP", email: "intake@defense-example.test" });
   });
 
+  it("reads the practice page it was given, not only the homepage, to see that a firm defends manufacturers", async () => {
+    const host = "practice-page-defense.test";
+    const site = `https://${host}`;
+    const pages: Record<string, string> = {
+      [`${site}/robots.txt`]: "User-agent: *\nAllow: /\n",
+      [`${site}/`]: `<html><body><h1>Practice Defense LLP</h1><p>Litigation and trial counsel.</p><a href="/contact">Contact</a></body></html>`,
+      [`${site}/practices/product-liability`]: `<html><body><h1>Products liability</h1><p>Our product liability defense lawyers represent manufacturers nationwide.</p></body></html>`,
+      [`${site}/contact`]: `<html><body><main><h1>Contact us</h1><p>Write to <a href="mailto:info@${host}">info@${host}</a>.</p></main></body></html>`,
+    };
+    const deps = { fetchText: async (u: string) => (pages[u] ? { ok: true, status: 200, text: pages[u] } : { ok: false, status: 404, text: "" }), sleep: async () => undefined };
+    await pf.savePfSettings({ outreach: true });
+    expect(await pf.gatherPfLeads({ sites: [`${site}/practices/product-liability`], deps })).toMatchObject({ added: 1 });
+    expect(await db.crashLead.findFirstOrThrow({ where: { website: site } })).toMatchObject({ email: `info@${host}`, evidenceUrl: `${site}/practices/product-liability` });
+    await db.crashLead.deleteMany({ where: { website: site } });
+    await pf.savePfSettings({ outreach: false });
+  });
+
   it("outreach: leads and drafts only when switched on, kept apart from the injury pipeline", async () => {
     const site = `https://${FIRM}`;
     const pages: Record<string, string> = {
