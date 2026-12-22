@@ -67,11 +67,12 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect(await db.crashEmail.count({ where: { status: "approved" } })).toBe(1);
   });
 
-  it("sends nothing while the gate is closed: setting off, no review yet, no started mailbox, global pause", async () => {
+  it("sends nothing while the gate is closed: setting off, no started mailbox, global pause (no first review needed since 22 Dec)", async () => {
     await ready({ sending: false }); await approvedLead("intake@a-law.test");
     expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/instelling/);
+    // Autonomy widened (22 Dec): no first review by Jarne is needed any more.
     await wipe(); await ready({ review: false }); await approvedLead("intake@a-law.test");
-    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/eerste 10 concepten/);
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: true, transport, notify })).reasons.join(" ")).not.toMatch(/eerste 10 concepten/);
     await wipe(); await ready({ boxes: 0 }); await approvedLead("intake@a-law.test");
     expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).reasons.join(" ")).toMatch(/mailbox/);
     await wipe(); await ready(); await approvedLead("intake@a-law.test"); await cs.saveSendingConfig({ globalPause: true, globalPauseReason: "test" });
@@ -243,16 +244,18 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: e.id } }))).toMatchObject({ status: "sent", claimedAt: WED });
   });
 
-  it("drafting follows the country table, and after Jarne's first review good drafts are approved by themselves", async () => {
+  // Autonomy widened (Jarne, 22 Dec: mailing a new target group needs no approval): a draft that passes every check is
+  // approved by itself from the first one; no review card to Jarne first.
+  it("drafting follows the country table, and good drafts are approved by themselves, without a first review", async () => {
     await setSetting(ce.SETTINGS_KEY, { postalAddress: "1 Main St, Austin, TX 78701" });
     await db.crashLead.create({ data: { firmName: "Kanzlei", email: "info@kanzlei.test", website: "https://kanzlei.test", sourceUrl: "https://kanzlei.test/", source: "test", country: "DE" } });
     await db.crashLead.create({ data: { firmName: "Smith", email: "intake@smith.test", website: "https://smith.test", sourceUrl: "https://smith.test/", source: "test" } });
     let asked = 0;
     const ask = async () => { asked++; return { subject: "Austin crash cases", body: "Hello team,\n\nA short note: each animation is an illustration, not an expert reconstruction. Would a short demo help?" }; };
-    expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 1, blocked: 1, autoApproved: 0 });
+    expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 1, blocked: 1, autoApproved: 1 });
     expect(asked).toBe(1);
     expect((await db.crashLead.findFirstOrThrow({ where: { country: "DE" } })).status).toBe("country_blocked");
-    await db.approval.create({ data: { agentId: ce.AGENT_ID, kind: ce.REVIEW_KIND, title: "t", details: "d", payload: {}, status: "executed" } });
+    expect(await db.approval.count({ where: { kind: ce.REVIEW_KIND } })).toBe(0);
     await db.crashLead.create({ data: { firmName: "Jones", email: "intake@jones.test", website: "https://jones.test", sourceUrl: "https://jones.test/", source: "test" } });
     expect(await ce.draftEmails({ mx: okMx, ask })).toMatchObject({ drafted: 1, autoApproved: 1 });
     expect((await db.crashEmail.findFirstOrThrow({ where: { lead: { email: "intake@jones.test" } } })).status).toBe("approved");
@@ -497,6 +500,25 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await db.crashLead.create({ data: { firmName: "Ray", email: "intake@ray.test", website: "https://ray.test", sourceUrl: "https://ray.test/", source: "test" } });
     expect(await ce.draftEmails({ mx: okMx, ask: async () => bad })).toMatchObject({ drafted: 1, autoApproved: 0 });
     expect((await db.crashEmail.findFirstOrThrow({ where: { lead: { email: "intake@ray.test" } } })).status).toBe("draft");
+  });
+
+  // 22 Dec (audit): a draft that fails a check is rewritten once with the problems named; still failing, it stays in the
+  // queue for Claude's work block (held, a Verbeterlijst item), never sent and never a card to Jarne.
+  it("a draft that breaks a rule is rewritten once with the problems; still failing it is held, never sent to Jarne", async () => {
+    await setSetting(ce.SETTINGS_KEY, { postalAddress: "1 Main St, Austin, TX 78701" });
+    await db.crashLead.create({ data: { firmName: "Oak", email: "intake@oak.test", website: "https://oak.test", sourceUrl: "https://oak.test/", source: "test" } });
+    const claim = { subject: "Tampa crash cases", body: "Hi Oak team,\n\nWe guarantee a better settlement with an animation.\n\nWould a short demo help?" };
+    const good = { subject: "Tampa crash cases", body: "Hi Oak team,\n\nA short illustrative animation built from your case facts, $390.\n\nWould a short demo help?" };
+    const prompts: string[] = [];
+    let n = 0;
+    expect(await ce.draftEmails({ mx: okMx, ask: async (o) => { prompts.push(o.prompt); return n++ === 0 ? claim : good; } })).toMatchObject({ drafted: 1, autoApproved: 1 });
+    expect(prompts[1]).toMatch(/unsupported claim/);
+    await db.crashLead.create({ data: { firmName: "Elm", email: "intake@elm.test", website: "https://elm.test", sourceUrl: "https://elm.test/", source: "test" } });
+    prompts.length = 0;
+    expect(await ce.draftEmails({ mx: okMx, ask: async (o) => { prompts.push(o.prompt); return claim; } })).toMatchObject({ drafted: 1, autoApproved: 0, held: 1 });
+    expect(prompts).toHaveLength(2);  // rewritten once, not more
+    expect((await db.crashEmail.findFirstOrThrow({ where: { lead: { email: "intake@elm.test" } } })).status).toBe("draft");
+    expect(await db.approval.count({ where: { kind: ce.REVIEW_KIND } })).toBe(0);
   });
 
   // One polite follow-up after 4 business days, only to firms that did not answer, never to a bounced, unsubscribed or

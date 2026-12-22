@@ -1,10 +1,8 @@
 // Crash Explainer agent (Jarne, 15 Dec). Finds personal-injury firms in the countries the country table allows (public
-// data, role addresses only), drafts e-mails, puts the first 10 before Jarne as one visual approval, and then sends in
-// small warm-up steps. Nothing leaves while DRY_RUN is on or the send gate is closed (lib/crashSending.ts).
-import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
-import { saveCard } from "../lib/approvalCard.js";
-import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, pfGatherOsmTick, realLeadDeps, requestReview } from "../lib/crashExplainer.js";
-import { requestPfReview } from "../lib/pfOutreach.js";
+// data, role addresses only), drafts e-mails (each passes every check, or is rewritten once and else held for Claude's
+// work block; since 22 Dec no review card to Jarne, rule "Autonomy widened"), and sends in small warm-up steps. Nothing leaves while DRY_RUN is on or the send gate is closed (lib/crashSending.ts).
+import { registerApprovalExecutor } from "../lib/approvals.js";
+import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, pfGatherOsmTick, realLeadDeps } from "../lib/crashExplainer.js";
 import { draftPfEmails, gatherPfLeads, loadPfSettings } from "../lib/productFailure.js";
 import { db } from "../db.js";
 import { fetchCaseFiles, purgeDueCases } from "../lib/crashFiles.js";
@@ -53,10 +51,10 @@ export const crashExplainerAgent: AgentDefinition = {
       // 17 Dec (Verbeterlijst #1): one polite follow-up 4 business days after a first e-mail nobody answered (no model
       // cost: a fixed, honest text); same queue, same warm-up caps, same checks.
       const f = await draftFollowUps();
-      const review = await requestReview({ ask: requestApproval, card: saveCard });
-      await log.info(`Concepten: ${r.drafted} geschreven (doel ${max}${r.invalid ? `, ${r.invalid} adres(sen) afgekeurd door de controle` : ""}), ${f.drafted} opvolgmail(s)${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, followUps: f, review });
-      if (review) await toDigest("focus", `Crash Explainer: ${review.count} conceptmails wachten op je controle (er wordt niets verstuurd).`, { kind: "crash_review" });
-      return { ...r, followUps: f, review };
+      // Autonomy widened (Jarne, 22 Dec): no review card to Jarne. A draft that passed every check is approved; one that
+      // still failed after its one rewrite is held for Claude's work block (Verbeterlijst "crash:held-drafts").
+      await log.info(`Concepten: ${r.drafted} geschreven (doel ${max}${r.invalid ? `, ${r.invalid} adres(sen) afgekeurd door de controle` : ""}), ${r.autoApproved} goedgekeurd na alle controles${r.held ? `, ${r.held} vastgehouden (controle niet gehaald na herschrijven)` : ""}, ${f.drafted} opvolgmail(s)`, { ...r, followUps: f });
+      return { ...r, followUps: f };
     },
     // Second lead source: firm websites from a lawful list, checked like OpenStreetMap firms (own site only).
     gather_sites: async (p, { log }) => {
@@ -109,10 +107,9 @@ export const crashExplainerAgent: AgentDefinition = {
       if (!s.outreach || !s.page) return { skipped: "product failure: outreach of pagina staat uit" };
       const waiting = await db.crashLead.count({ where: { status: "pf_new" } });
       const r = waiting ? await draftPfEmails({ max: Math.max(1, s.dailyLimit * 2), fetchText: realLeadDeps.fetchText }) : null;
-      const review = await requestPfReview({ ask: requestApproval, card: saveCard });
-      await log.info(`Product failure: ${r?.drafted ?? 0} concept(en) (${r?.autoApproved ?? 0} vanzelf goedgekeurd), ${waiting} lead(s) wachtten${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, review });
-      if (review) await toDigest("focus", `Product failure exhibits: ${review.count} conceptmails wachten op je controle (er wordt niets verstuurd).`, { kind: "crash_pf_review" });
-      return { ...r, waiting, review };
+      // Autonomy widened (22 Dec): no "first 10 to Jarne"; held drafts wait for Claude's work block (Verbeterlijst).
+      await log.info(`Product failure: ${r?.drafted ?? 0} concept(en) (${r?.autoApproved ?? 0} vanzelf goedgekeurd${r?.held ? `, ${r.held} vastgehouden` : ""}), ${waiting} lead(s) wachtten`, { ...r });
+      return { ...r, waiting };
     },
     process_inbox: async (_p, { log }) => {
       // Review (16 Dec): a firm's reply is time-critical money: to Jarne at once with a draft that is never sent by itself.

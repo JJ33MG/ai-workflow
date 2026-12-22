@@ -13,7 +13,7 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
-import { PF_SOURCE, REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
+import { PF_SOURCE, REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, DRAFTS_APPROVE_THEMSELVES, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
 import { FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail } from "./crashMail.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
 import { loadPfSettings, pfOutreachGate, splitDailyBudget } from "./productFailure.js";
@@ -288,6 +288,8 @@ export async function smtpTransport(m: MailboxRow, env: NodeJS.ProcessEnv = proc
 
 // ------------------------------------------------------------------ the gate
 export async function reviewDone(): Promise<boolean> {
+  // Autonomy widened (Jarne, 22 Dec: mailing a new target group needs no approval): every check stays, no first review.
+  if (DRAFTS_APPROVE_THEMSELVES) return true;
   return (await db.approval.count({ where: { kind: REVIEW_KIND, status: { in: ["approved", "executed"] } } })) > 0;
 }
 
@@ -528,7 +530,7 @@ export async function draftFollowUps(o: { now?: Date; max?: number } = {}): Prom
   const skipped: Record<string, number> = {};
   const skip = (k: string) => { skipped[k] = (skipped[k] ?? 0) + 1; };
   const s = await loadSettings();
-  const auto = await firstReviewApproved();
+  const auto = DRAFTS_APPROVE_THEMSELVES || (await firstReviewApproved());
   const suppressed = new Set((await db.crashSuppression.findMany({ select: { email: true } })).map((x) => x.email));
   const bounced = await bouncedDomains();
   // Four business days are at least four calendar days.

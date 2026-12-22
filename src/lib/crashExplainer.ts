@@ -628,6 +628,18 @@ export function complianceIssues(e: { subject: string; body: string }, s: CrashS
   return out;
 }
 
+/**
+ * Problems in a finished e-mail that a rewrite can fix (everything but the postal address, which is a setting). Used for
+ * the one rewrite a draft gets before it is held (22 Dec, audit).
+ */
+export const fixableIssues = (issues: string[]) => issues.filter((i) => !/postal address/.test(i));
+
+/**
+ * Autonomy widened (Jarne, 22 Dec: mailing a new target group needs no approval; "Claude reads every draft" and every
+ * check stay): a draft that passes every check is approved by itself, from the first one; no review card first.
+ */
+export const DRAFTS_APPROVE_THEMSELVES = true;
+
 /** Jarne approved the first review card (Jarne, 15 Dec: "after his approval sending is automatic"). */
 export const firstReviewApproved = async () => (await db.approval.count({ where: { kind: REVIEW_KIND, status: { in: ["approved", "executed"] } } })) > 0;
 
@@ -637,12 +649,12 @@ export const firstReviewApproved = async () => (await db.approval.count({ where:
  * approved the first review, a draft that passes every check is approved at once (status approved, "auto"); one that
  * fails a check still goes to him.
  */
-export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLookup } = {}): Promise<{ drafted: number; failed: number; blocked: number; autoApproved: number; invalid: number; unchecked: number }> {
+export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLookup } = {}): Promise<{ drafted: number; failed: number; blocked: number; autoApproved: number; held: number; invalid: number; unchecked: number }> {
   const ask = o.ask ?? realAskDraft;
   const s = await loadSettings();
-  const auto = await firstReviewApproved();
+  const auto = DRAFTS_APPROVE_THEMSELVES || (await firstReviewApproved());
   const leads = await db.crashLead.findMany({ where: { status: "new", emails: { none: {} } }, orderBy: { createdAt: "asc" }, take: Math.max(1, Math.min(50, o.max ?? 10)) });
-  let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, invalid = 0, unchecked = 0;
+  let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, held = 0, invalid = 0, unchecked = 0;
   const bounced = await bouncedDomains();
   // Experiment without asking (Jarne, 22 Dec): a running subject/copy test of the learning agent splits the new leads
   // (armOf: stable per lead, about half); the test arm gets one extra line in the prompt, every check below stays.
@@ -667,23 +679,26 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
       const prompt = arm === "test" ? `${base}\n${mailVariantLine(mailTest!.lever as "mail_subject" | "mail_copy", mailVariant)}` : base;
       let raw = await ask({ system, prompt });
       // 17 Dec: a draft off the shape (link, too long, not one closing question, long subject) is asked again once;
-      // if it is still off it waits for Jarne instead of going out by itself.
+      // 22 Dec (audit): also one that breaks a compliance rule (a claim, pressure words). Still off after that one
+      // rewrite, it is held in the queue for Claude's work block (a Verbeterlijst item), never sent, not shown to Jarne.
       let style = draftStyleIssues(raw, variant);
-      if (style.length) {
-        raw = await ask({ system, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${style.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
+      let e = finishEmail(raw, s, lead.country);
+      const fix = [...style, ...fixableIssues(complianceIssues(e, s, lead.country))];
+      if (fix.length) {
+        raw = await ask({ system, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${fix.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
         style = draftStyleIssues(raw, variant);
+        e = finishEmail(raw, s, lead.country);
       }
-      const e = finishEmail(raw, s, lead.country);
       const ok = auto && complianceIssues(e, s, lead.country).length === 0 && style.length === 0;
       await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft", variant, experimentArm: arm ? `${mailTest!.id}:${arm}` : null } });
       await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "drafted" } });
       drafted++;
-      if (ok) autoApproved++;
+      if (ok) autoApproved++; else held++;
     } catch {
       failed++;
     }
   }
-  return { drafted, failed, blocked, autoApproved, invalid, unchecked };
+  return { drafted, failed, blocked, autoApproved, held, invalid, unchecked };
 }
 
 type Ask = (a: { agentId: string; kind: string; title: string; details: string; payload: Record<string, unknown> }) => Promise<{ id: string }>;

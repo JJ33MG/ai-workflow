@@ -57,40 +57,28 @@ describe.skipIf(!url)("product failure outreach (DB)", async () => {
     await pf.savePfSettings({ page: true, outreach: true, ...extra });
   }
 
-  it("PF drafts get the footer, wait for Jarne's first PF card, and only then approve themselves when they pass every check", async () => {
+  // Autonomy widened (Jarne, 22 Dec: mailing a new target group needs no approval): no "first 10 to Jarne" any more; a
+  // PF draft that passes every check approves itself from the first one, one that still fails after one rewrite is held.
+  it("PF drafts get the footer and approve themselves when they pass every check; a failing one is rewritten once, then held", async () => {
     await settingsOn();
     cards.length = 0; asks.length = 0;
     for (let i = 0; i < 3; i++) await pfLead();
     const r = await pf.draftPfEmails({ ask: async () => GOOD, mx: okMx });
-    expect(r).toMatchObject({ drafted: 3, autoApproved: 0 });
-    const drafts = await db.crashEmail.findMany({ where: { status: "pf_draft" } });
+    expect(r).toMatchObject({ drafted: 3, autoApproved: 3 });
+    const drafts = await db.crashEmail.findMany({ where: { status: "approved", lead: { source: pf.PF_SOURCE } } });
     expect(drafts).toHaveLength(3);
     expect(drafts[0].body).toMatch(/Unsubscribe/i);
     expect(drafts[0].body).toContain("1 Main St");
+    expect(asks).toHaveLength(0);
 
-    // The injury review never takes them; the PF review sends them as ONE approval with its own title.
-    await injuryLead("drafted").then((l) => mail(l.id, "draft"));
-    expect((await ce.requestReview({ ask, card }))?.count).toBe(1);
-    expect(asks[0].kind).toBe(ce.REVIEW_KIND);
-    const review = await po.requestPfReview({ ask, card });
-    expect(review?.count).toBe(3);
-    expect(asks[1].kind).toBe(pf.PF_REVIEW_KIND);
-    expect(asks[1].title).toBe("Product failure exhibits: 3 e-mails nakijken");
-    expect(asks[1].details).toMatch(/productaansprakelijkheid|product-liability/i);
-    expect(await db.crashEmail.count({ where: { status: "in_review", approvalId: review!.approvalId } })).toBe(3);
-    expect(await po.requestPfReview({ ask, card })).toBeNull();
-
-    // Jarne approves: the same executor as the injury card puts them in the queue.
-    await ce.approveReviewed(asks[1].payload);
-    await db.approval.update({ where: { id: review!.approvalId }, data: { status: "executed" } });
-    expect(await db.crashEmail.count({ where: { status: "approved", lead: { source: pf.PF_SOURCE } } })).toBe(3);
-
-    // From now on a good PF draft approves itself; a draft that breaks the brief still goes to Jarne.
     await pfLead(); await pfLead();
     let k = 0;
-    const r2 = await pf.draftPfEmails({ mx: okMx, ask: async () => (k++ === 0 ? GOOD : { subject: "Exhibits", body: "Hi team, see www.example.com? and? court-ready" }) });
-    expect(r2).toMatchObject({ drafted: 2, autoApproved: 1 });
+    const BAD = { subject: "Exhibits", body: "Hi team, see www.example.com? and? court-ready" };
+    const r2 = await pf.draftPfEmails({ mx: okMx, ask: async () => (k++ === 0 ? GOOD : BAD) });
+    expect(r2).toMatchObject({ drafted: 2, autoApproved: 1, held: 1 });
+    expect(k).toBe(3);  // the bad one was asked again once
     expect(await db.crashEmail.count({ where: { status: "pf_draft" } })).toBe(1);
+    expect(asks).toHaveLength(0);
   });
 
   it("a rejected PF card sends its leads back to the PF pipeline, never to the injury drafts", async () => {

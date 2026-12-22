@@ -14,7 +14,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
 import { fetchFirmPages } from "./crashAddress.js";
-import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, PF_SOURCE, complianceIssues, crashSiteUrl, finishEmail, loadSettings, robotsAllows, usd } from "./crashExplainer.js";
+import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, PF_SOURCE, complianceIssues, crashSiteUrl, DRAFTS_APPROVE_THEMSELVES, finishEmail, fixableIssues, loadSettings, robotsAllows, usd } from "./crashExplainer.js";
 import { bouncedDomains, checkLead, realMxLookup, type MxLookup } from "./crashVerify.js";
 import { leadGate } from "./crashCountries.js";
 import { PF_DEFAULTS, PF_FOUND_LIST, type PfSettings, firmNameFromHtml, loadPfSettings, pfLeadFromPages } from "./pfLeads.js";
@@ -298,15 +298,16 @@ const realAsk: PfAsk = (o) =>
  * (goes to his card); after that a draft that passes the compliance and style checks is "approved" at once, one that
  * does not still goes to him. Off (`outreach`): nothing. Sends nothing.
  */
-export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLookup; load?: () => Promise<PfSettings>; fetchText?: PfDeps["fetchText"] } = {}): Promise<{ drafted: number; failed: number; autoApproved: number; invalid: number; off?: true }> {
+export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLookup; load?: () => Promise<PfSettings>; fetchText?: PfDeps["fetchText"] } = {}): Promise<{ drafted: number; failed: number; autoApproved: number; held: number; invalid: number; off?: true }> {
   const s = await (o.load ?? loadPfSettings)();
-  if (!s.outreach) return { drafted: 0, failed: 0, autoApproved: 0, invalid: 0, off: true };
+  if (!s.outreach) return { drafted: 0, failed: 0, autoApproved: 0, held: 0, invalid: 0, off: true };
   const ask = o.ask ?? realAsk;
   const cs = await loadSettings();
-  const auto = await pfFirstReviewApproved();
+  // Autonomy widened (22 Dec): no "first 10 to Jarne"; a draft that passes every check approves itself.
+  const auto = DRAFTS_APPROVE_THEMSELVES || (await pfFirstReviewApproved());
   const bounced = await bouncedDomains();
   const leads = await db.crashLead.findMany({ where: { status: "pf_new", emails: { none: {} } }, orderBy: { createdAt: "asc" }, take: Math.max(1, Math.min(20, o.max ?? s.dailyLimit * 2)) });
-  let drafted = 0, failed = 0, autoApproved = 0, invalid = 0;
+  let drafted = 0, failed = 0, autoApproved = 0, held = 0, invalid = 0;
   for (const lead of leads) {
     if (!leadGate(lead).ok) { await db.crashLead.update({ where: { id: lead.id }, data: { status: "country_blocked" } }); continue; }
     const v = await checkLead(lead, { mx: o.mx ?? realMxLookup, bounced });
@@ -323,19 +324,23 @@ export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLooku
       const prompt = `Firm name: ${firm ?? "(unknown)"}\nWebsite: ${lead.website}\nGreet them as: ${firm ? `Hi ${firm} team,` : "Hi team,"}\nPut a blank line between the paragraphs.`;
       let raw = await ask({ system, prompt });
       let style = pfStyleIssues(raw);
-      if (style.length) {
-        raw = await ask({ system, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${style.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
+      const finish = () => finishEmail({ subject: raw.subject.slice(0, 200), body: raw.body.slice(0, 4000) }, cs, lead.country);
+      let e = finish();
+      // 22 Dec (audit): one rewrite for style and compliance problems; still failing, it is held for Claude's work block.
+      const fix = [...style, ...fixableIssues(complianceIssues(e, cs, lead.country))];
+      if (fix.length) {
+        raw = await ask({ system, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${fix.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
         style = pfStyleIssues(raw);
+        e = finish();
       }
-      const e = finishEmail({ subject: raw.subject.slice(0, 200), body: raw.body.slice(0, 4000) }, cs, lead.country);
       const ok = auto && style.length === 0 && complianceIssues(e, cs, lead.country).length === 0;
       await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "pf_draft" } });
       await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "pf_drafted" } });
       drafted++;
-      if (ok) autoApproved++;
+      if (ok) autoApproved++; else held++;
     } catch {
       failed++;
     }
   }
-  return { drafted, failed, autoApproved, invalid };
+  return { drafted, failed, autoApproved, held, invalid };
 }
