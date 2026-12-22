@@ -51,7 +51,8 @@ describe("one strategist per business with a site", () => {
 
   it("KPIs: technical SEO plus the business's own numbers; a listing has its own", () => {
     const [apify, crash, rg] = siteBusinesses(BUSINESSES, []);
-    expect(kpisFor(rg).map((k) => k.key)).toEqual(["seo_score", "seo_basics_ok_pct", "seo_broken_links", "seo_sitemap_pages", "seo_money_link_pct", "seo_site_issues", "users_new_7d", "trips_7d", "plus_members"]);
+    expect(kpisFor(rg).map((k) => k.key)).toEqual(["seo_score", "seo_basics_ok_pct", "seo_broken_links", "seo_sitemap_pages", "seo_money_link_pct", "seo_site_issues",
+      "bing_clicks_7d", "bing_impressions_7d", "bing_ctr_28d_pct", "bing_avg_position", "users_new_7d", "trips_7d", "plus_members"]);
     expect(kpisFor(crash).map((k) => k.key)).toContain("orders_30d");
     expect(kpisFor(apify).map((k) => k.key)).toEqual(["seo_score", "seo_basics_ok_pct", "seo_keyword_pct", "listings_public", "users_30d", "runs_total"]);
     for (const s of [apify, crash, rg]) {
@@ -135,14 +136,14 @@ describe("strategy", () => {
 });
 
 describe("Jarne's to-do: real ranking data is his call (a new platform)", () => {
-  it("one proposal per website until a key exists; no item for a store listing", async () => {
+  it("one item per website: Bing's key asked for, then Google Search Console (not built) stays; no item for a store listing", async () => {
     const items = await jarneTodo("roadgem", {});
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe("seo-ranking-roadgem");
     expect(items[0].title).toMatch(/Search Console|Bing/);
     expect(items[0].detail).toMatch(/gratis/);
     expect(await jarneTodo("roadgem", { [RANKING_ENV[0]]: "x" })).toEqual([]);
-    expect(await jarneTodo("roadgem", { [RANKING_ENV[1]]: "x" })).toEqual([]);
+    expect((await jarneTodo("roadgem", { [RANKING_ENV[1]]: "x" }))[0].detail).toMatch(/sleutel gevonden als BING_WEBMASTER_API_KEY/);
     expect(await jarneTodo("apify-store", {})).toEqual([]);
     expect(TODO_PROVIDERS.filter((p) => p.module === "siteMarketing").map((p) => p.business)).toEqual(["crash-explainer", "roadgem"]);
   });

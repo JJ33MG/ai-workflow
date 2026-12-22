@@ -243,7 +243,7 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
       const v = (await (await fetch(`${base}/api/marketing/sites/${RG.agentId}`)).json()) as { marketingStrategy: { shared: boolean; from: string }; audit: { body: { summary: { score: number } } }; proposals: { id: string }[]; scoreboard: unknown[] };
       expect(v.marketingStrategy).toMatchObject({ shared: true, from: "roamgem-growth" });
       expect(v.audit.body.summary.score).toBeLessThan(60);
-      expect(v.scoreboard.length).toBe(9);
+      expect(v.scoreboard.length).toBe(13); // 6 SEO + 4 Bing (22 Dec) + 3 RoamGem numbers
       const id = v.proposals[0].id;
       expect((await post(`/api/marketing/proposals/${id}/done`)).status).toBe(400);
       expect((await post(`/api/marketing/proposals/${id}/approve`)).status).toBe(200);

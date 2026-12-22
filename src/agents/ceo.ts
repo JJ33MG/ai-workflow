@@ -3,6 +3,8 @@ import { config } from "../config.js";
 import { db, getSetting } from "../db.js";
 import { askText, isClaudeConfigured } from "../lib/claude.js";
 import { weeklyEconomicsTask } from "../lib/economics.js";
+import { type BingSnapshot, type BingSummary, bingKeyOf } from "../lib/bingWebmaster.js";
+import { hostOf, siteBusinesses } from "../lib/siteMarketing.js";
 import { formatEur, startOfDay, startOfMonth, toEurCents } from "../lib/money.js";
 import { telegramTick, toDigest } from "../lib/notify.js";
 import { overlegOverview, registerOverlegExecutor, runOverleg, runOverlegTick } from "../lib/overleg.js";
@@ -27,6 +29,8 @@ export interface BriefingData {
   /** Revenue watchdog (29 Nov review): days since the last sale (or since the first cost), and what they cost. */
   daysWithoutRevenue?: number;
   costSinceRevenueCents?: number;
+  /** Real search data (22 Dec): Bing Webmaster Tools per website, when its key is set (lib/bingWebmaster.ts). */
+  search?: { host: string; at: string; ok: boolean; error: string | null; summary: BingSummary | null; topQueries: string[] }[];
   /** Overleg (16 Dec): the CEO agent's decisions of the last day and the escalations still waiting on Jarne. */
   overleg?: { decisions: { id: string; topic: string; summary: string; link: string }[]; escalations: { id: string; topic: string; summary: string; link: string }[] };
 }
@@ -101,8 +105,19 @@ export async function collectBriefingData(now = new Date()): Promise<BriefingDat
     approvals,
     routify: await getSetting<RoutifyStats>("routify.stats"),
     overleg: await overlegOverview(now),
+    search: await searchNumbers(),
     ...(await revenueWatch(now)),
   };
+}
+
+/** Every website's last Bing numbers (stored by the SEO strategists' check, 3 times a day); empty without a key. */
+async function searchNumbers(): Promise<NonNullable<BriefingData["search"]>> {
+  const out: NonNullable<BriefingData["search"]> = [];
+  for (const s of siteBusinesses().filter((x) => x.site.kind === "website" && x.active)) {
+    const snap = await getSetting<BingSnapshot>(bingKeyOf(hostOf(s.site)));
+    if (snap) out.push({ host: snap.host, at: snap.at, ok: snap.ok, error: snap.error, summary: snap.summary, topQueries: snap.topQueries.slice(0, 5).map((q) => q.query) });
+  }
+  return out;
 }
 
 /** What Claude reads for the focus bullets: money as written euros, because raw cents were read as euros (28 Nov: "€8.136"). */
@@ -131,6 +146,9 @@ export function formatBriefing(d: BriefingData, focus?: string): string {
     `Netto deze maand: ${formatEur(net)} — ${pct}% van €10.000`,
     ...(d.daysWithoutRevenue ? [`⏱️ ${d.daysWithoutRevenue} dagen zonder omzet; die kostten ${formatEur(d.costSinceRevenueCents ?? d.costs.monthToDate)}.`] : []),
     ...(d.routify ? ["", "🚗 RoamGem", routifyLine(d.routify)] : []),
+    ...(d.search?.length ? ["", "🔎 Zoeken (Bing)", ...d.search.map((x) => (x.ok && x.summary
+      ? `• ${x.host}: ${x.summary.clicks7d} klikken, ${x.summary.impressions7d} vertoningen (7 d), positie ${x.summary.avgPosition ?? "?"}${x.topQueries.length ? `; top: ${x.topQueries.slice(0, 3).join(", ")}` : ""}`
+      : `• ${x.host}: geen cijfers (${x.error ?? "?"})`))] : []),
     "",
     "🤖 Agents (laatste 24 uur)",
     ...d.agents.map(

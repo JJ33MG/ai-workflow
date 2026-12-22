@@ -25,9 +25,10 @@ import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { isoWeek } from "../lib/economics.js";
 import type { Signal } from "../lib/ideaLab.js";
 import {
-  LoopCapReached, type LoopAgent, type LoopDeps, assertLoopCap, currentDoc, dayKey, docHistory, learnSignals, loopGuidance, loopLessons, loopView, metricAverage,
+  LoopCapReached, type LoopAgent, type LoopDeps, advanceExperiments, assertLoopCap, keepExperimenting, currentDoc, dayKey, docHistory, learnSignals, loopGuidance, loopLessons, loopView, metricAverage,
   realLoopDeps, recordMetrics, registerLoopAgent, registerLoopExecutor, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons, spentToday, verdictOf,
 } from "../lib/learningLoop.js";
+import { type BingSnapshot, bingKey, bingKeyOf, bingLines, bingMetrics, fetchBingSite, snapshotOf } from "../lib/bingWebmaster.js";
 import { toDigest } from "../lib/notify.js";
 import { colleagueNotes, onPitchApproval, openPitch, pitchesToTeam, shareProposal } from "../lib/overleg.js";
 import { type ListingAudit, type PageAudit, type SiteSummary, ISSUE_NL, auditFingerprint, auditMetrics, siteSummary } from "../lib/siteAudit.js";
@@ -240,6 +241,7 @@ async function context(s: SiteBusiness, now: Date) {
       worst.map((p) => `- ${p.url} (score ${p.score}) title: "${p.title ?? ""}" | description: "${(p.description ?? "").slice(0, 170)}" | h1: "${p.h1 ?? ""}" | issues: ${p.issues.map((i) => `${i.code}${i.detail ? ` (${i.detail})` : ""}`).join(", ") || "none"}`).join("\n") +
       (audit.broken.length ? `\nBroken links: ${audit.broken.slice(0, 8).map((b) => `${b.url} (${b.status}, from ${b.from})`).join("; ")}` : "")
       : "No SEO check yet.",
+    bingLines(await bingOf(s)),
     dwFixes ? `The Datawinkel agent's weekly post-mortem against the Store leaders:\n${dwFixes}` : "",
     done.length ? `Implemented proposals and what they did:\n${done.map((p) => `- [${p.status}] ${KIND_NL[p.kind] ?? p.kind} ${p.page ?? ""}: ${p.proposed.slice(0, 100)}${p.verdict ? ` (${p.verdict})` : ""}`).join("\n")}` : "",
   ].filter(Boolean).join("\n\n");
@@ -255,15 +257,39 @@ export const checkedKey = (agentId: string) => `mkt.${agentId}.checkedAt`;
  * pages or listings and the KPIs, no model, no research. Runs at night inside mkt_daily and by itself as mkt_check at
  * 11:xx and 17:xx. Safe to re-run: metrics one per KPI per day, the audit a new version only when it changed.
  */
-export async function runSiteCheck(s: SiteBusiness, o: Opts = {}) {
+export async function runSiteCheck(s: SiteBusiness, o: Opts & { env?: Record<string, string | undefined>; bingFetch?: typeof fetch } = {}) {
   const now = o.now ?? new Date();
   const { audit, extra } = await runAudit(s, { now, fetchFn: o.fetchFn, root: o.root });
-  const recorded = await recordMetrics(s.agentId, { ...auditMetrics(audit.summary), ...extra, ...(await ownNumbers(s, now)) }, { now, source: s.site.kind === "website" ? hostOf(s.site) : "Apify public API" });
+  const bing = await refreshBing(s, { now, env: o.env, fetchFn: o.bingFetch });
+  const recorded = await recordMetrics(s.agentId, { ...auditMetrics(audit.summary), ...extra, ...(await ownNumbers(s, now)), ...(bing?.summary ? bingMetrics(bing.summary) : {}) },
+    { now, source: s.site.kind === "website" ? hostOf(s.site) : "Apify public API" });
   const prev = await currentDoc<Audit>(s.agentId, "seo");
   const changed = !prev || auditFingerprint(prev.body.summary, prev.body.pages) !== auditFingerprint(audit.summary, audit.pages);
   const auditVersion = changed ? await saveDoc(s.agentId, "seo", audit, `SEO-check: score ${audit.summary.score ?? "?"}, ${audit.summary.checked} pagina's`) : null;
   await setSetting(checkedKey(s.agentId), now.toISOString());
   return { audit, recorded, auditVersion };
+}
+
+/** The site's last Bing numbers (setting seo.bing.<host>), or null without a key or a website. */
+export const bingOf = async (s: SiteBusiness) => (s.site.kind === "website" ? getSetting<BingSnapshot>(bingKeyOf(hostOf(s.site))) : null);
+
+/**
+ * Real search data (22 Dec): Bing Webmaster Tools for a website, with the check (3 times a day: the night step, 11:xx and
+ * 17:xx). Without a key nothing runs. A failure (site not in the account, network) is stored as such, never the key, and
+ * never fails the check; the last good numbers stay in the scoreboard.
+ */
+export async function refreshBing(s: SiteBusiness, o: { now: Date; env?: Record<string, string | undefined>; fetchFn?: typeof fetch }): Promise<BingSnapshot | null> {
+  const k = bingKey(o.env ?? process.env);
+  if (!k || s.site.kind !== "website") return null;
+  const host = hostOf(s.site);
+  let snap: BingSnapshot;
+  try {
+    snap = snapshotOf(host, k.name, o.now, { data: await fetchBingSite(host, k.key, o.fetchFn ?? fetch) });
+  } catch (err) {
+    snap = snapshotOf(host, k.name, o.now, { error: String((err as Error).message ?? err).split(k.key).join("***") });
+  }
+  await setSetting(bingKeyOf(host), snap);
+  return snap;
 }
 
 /** The nightly step: the free check, then decisions, research and (once) the first strategy. Safe to re-run. */
@@ -274,6 +300,9 @@ export async function runSiteDaily(s: SiteBusiness, o: Opts = {}) {
   await seedLoopLessons(loop);
   const { audit, recorded, auditVersion } = await runSiteCheck(s, { ...o, now });
   const decisions = await syncDecisions(s.agentId, now);
+  // Experiment without asking (Jarne, 22 Dec): always one test running (page texts via a work block, prompts, sources).
+  const tests = await advanceExperiments(s.agentId, now);
+  const experiment = await keepExperimenting(loop, { now, deps, context: await context(s, now), log: o.log, taskId: o.taskId });
   const research = await runLoopResearch(loop, { now, deps, log: o.log, taskId: o.taskId });
   let strategyVersion: number | null = null;
   if (!SHARED_STRATEGY[s.businessId] && !(await currentDoc(s.agentId, "strategy"))) {
@@ -285,7 +314,7 @@ export async function runSiteDaily(s: SiteBusiness, o: Opts = {}) {
       await o.log?.warn(`${loop.name}: geen strategie, ${err.message}`, undefined, o.taskId);
     }
   }
-  const result = { recorded, score: audit.summary.score, checked: audit.summary.checked, auditVersion, decisions, research: { lens: research.lens.slice(0, 80), added: research.added }, strategyVersion };
+  const result = { recorded, score: audit.summary.score, checked: audit.summary.checked, auditVersion, decisions, tests, experiment, research: { lens: research.lens.slice(0, 80), added: research.added }, strategyVersion };
   await o.log?.info(`${loop.name}: SEO-score ${audit.summary.score ?? "?"} over ${audit.summary.checked} pagina's, ${audit.summary.brokenLinks} kapotte links, ${research.added} nieuw bewijs${auditVersion ? `, check v${auditVersion}` : ""}${strategyVersion ? `, strategie v${strategyVersion}` : ""}`, result, o.taskId);
   return result;
 }
@@ -451,6 +480,8 @@ export async function siteView(s: SiteBusiness, now = new Date()) {
     audit: audit ? { version: audit.version, at: audit.at, body: audit.body, history: auditHistory } : null,
     /** When the SEO check last ran (also when nothing changed and the audit kept its version). */
     checkedAt: (await getSetting<string>(checkedKey(s.agentId))) ?? audit?.body.at ?? null,
+    /** Bing Webmaster Tools (22 Dec): queries, clicks, impressions, position; null without a key. Never the key. */
+    search: await bingOf(s),
     issueLabels: ISSUE_NL,
     proposals: [...proposals].sort((a, b2) => (OPEN_ORDER[a.status] ?? 9) - (OPEN_ORDER[b2.status] ?? 9) || b2.createdAt.localeCompare(a.createdAt)).slice(0, 40),
   };
@@ -459,7 +490,7 @@ export async function siteView(s: SiteBusiness, now = new Date()) {
 export async function sitesList(now = new Date()) {
   return Promise.all(SITES.map(async (s) => {
     const loop = MKT_LOOPS[s.agentId];
-    const [board, proposals, spent] = await Promise.all([scoreboardOf(loop, now), loadProposals(s.agentId), spentToday(s.agentId, now)]);
+    const [board, proposals, spent, search] = await Promise.all([scoreboardOf(loop, now), loadProposals(s.agentId), spentToday(s.agentId, now), bingOf(s)]);
     const score = board.find((k) => k.key === "seo_score");
     const b = businessById(s.businessId);
     return {
@@ -467,6 +498,7 @@ export async function sitesList(now = new Date()) {
       score: score?.latest ?? null, scoreChangePct: score?.changePct ?? null,
       open: proposals.filter((p) => p.status === "proposed").length, queued: proposals.filter((p) => p.status === "approved").length,
       spentTodayCents: Math.round(spent * 100) / 100,
+      search: search ? { at: search.at, ok: search.ok, error: search.error, keyName: search.keyName, summary: search.summary } : null,
     };
   }));
 }

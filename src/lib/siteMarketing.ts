@@ -13,6 +13,7 @@ import { CRASH_KPIS } from "./crashLearning.js";
 import { type LessonLike, normalizeUrl, similarity } from "./ideaLab.js";
 import type { KpiDef, SeedLesson } from "./learningLoop.js";
 import { GROWTH_KPIS } from "./roamgemGrowth.js";
+import { BING_ENV, bingKey } from "./bingWebmaster.js";
 import { sameSite } from "./siteAudit.js";
 
 export const MKT_PREFIX = "mkt-";
@@ -58,6 +59,11 @@ const WEBSITE_KPIS: KpiDef[] = [
   { key: "seo_sitemap_pages", label: "Pagina's in de sitemap", better: "up" },
   { key: "seo_money_link_pct", label: "Pagina's met een link naar de planner/bestelling", unit: "%", better: "up" },
   { key: "seo_site_issues", label: "Problemen voor de hele site (robots, sitemap, links)", better: "down" },
+  // Real search data (22 Dec): Bing Webmaster Tools, when its key is set (lib/bingWebmaster.ts); no key, no points.
+  { key: "bing_clicks_7d", label: "Bing: klikken (7 dagen)", better: "up" },
+  { key: "bing_impressions_7d", label: "Bing: vertoningen (7 dagen)", better: "up" },
+  { key: "bing_ctr_28d_pct", label: "Bing: klikratio (28 dagen)", unit: "%", better: "up" },
+  { key: "bing_avg_position", label: "Bing: gemiddelde positie (lager is beter)", better: "down" },
 ];
 const LISTING_KPIS: KpiDef[] = [
   { key: "seo_score", label: "Listing-score (gemiddeld, 0-100)", better: "up" },
@@ -304,24 +310,31 @@ export function shapeProposal(c: Candidate, m: { id: string; agentId: string; bu
 
 // ---------- Jarne's to-do ----------
 
-/** Either key ends the item (Google Search Console or Bing Webmaster Tools, read only). */
-export const RANKING_ENV = ["GOOGLE_SEARCH_CONSOLE_KEY", "BING_WEBMASTER_API_KEY"] as const;
+/** Google Search Console's key (OAuth or a service account: not built) and Bing Webmaster Tools' key (lib/bingWebmaster.ts). */
+export const RANKING_ENV = ["GOOGLE_SEARCH_CONSOLE_KEY", ...BING_ENV] as const;
 export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string }
 
 /**
- * Real ranking data (which searches show the site, clicks, position) needs Google Search Console or Bing Webmaster Tools:
- * a new platform connection, so only a proposal to Jarne. Derived: gone once one of the keys exists.
+ * Real ranking data (which searches show the site, clicks, position). Bing Webmaster Tools is read by the Brain as soon
+ * as its key is on Railway (any of BING_ENV; the item says which name it found). Google Search Console needs OAuth or a
+ * service account, not built: its item stays until GOOGLE_SEARCH_CONSOLE_KEY exists. Derived, so it changes by itself.
  */
 export async function jarneTodo(businessId: string, env: Record<string, string | undefined> = process.env, list = siteBusinesses()): Promise<TodoItem[]> {
   const s = list.find((x) => x.businessId === businessId);
-  if (!s || s.site.kind !== "website" || RANKING_ENV.some((k) => (env[k] ?? "").trim())) return [];
-  const bing = s.channels.some((c) => /bing webmaster/i.test(c));
+  if (!s || s.site.kind !== "website" || (env.GOOGLE_SEARCH_CONSOLE_KEY ?? "").trim()) return [];
+  const bing = bingKey(env);
+  const host = hostOf(s.site);
   return [{
     id: `seo-ranking-${businessId}`,
-    title: `Voorstel: echte zoekposities voor ${hostOf(s.site)} (Google Search Console of Bing Webmaster Tools, gratis)`,
-    detail: "De marketing- en SEO-strateeg ziet nu de techniek van de site (titels, links, sitemap), maar niet op welke zoekopdrachten hij verschijnt, " +
-      "hoeveel klikken en op welke plaats. Dat geeft alleen Search Console of Bing Webmaster Tools; beide gratis, maar een nieuwe koppeling is jouw beslissing. " +
-      `${bing ? "Bing Webmaster Tools staat al voor deze site (5 dec). " : ""}Zeg ja, dan zoekt Claude de stappen uit; zodra ${RANKING_ENV.join(" of ")} op Railway staat, verdwijnt deze regel.`,
+    title: bing
+      ? `Google Search Console voor ${host} (Bing loopt al)`
+      : `Voorstel: echte zoekposities voor ${host} (Google Search Console of Bing Webmaster Tools, gratis)`,
+    detail: bing
+      ? `Bing Webmaster Tools: sleutel gevonden als ${bing.name}; de Brain haalt de zoekopdrachten, klikken, vertoningen en posities 3 keer per dag op (Marketing & SEO). ` +
+        "Google Search Console vraagt een OAuth-koppeling of een serviceaccount; dat is nog niet gebouwd. Zeg ja, dan zoekt Claude de stappen uit."
+      : "De marketing- en SEO-strateeg ziet nu de techniek van de site (titels, links, sitemap), maar niet op welke zoekopdrachten hij verschijnt, " +
+        "hoeveel klikken en op welke plaats. Dat geeft Search Console of Bing Webmaster Tools; beide gratis. " +
+        `Zet de API-sleutel van Bing Webmaster Tools op Railway als ${BING_ENV[0]} (ook ${BING_ENV.slice(1).join(" of ")} wordt gelezen); dan haalt de Brain de cijfers zelf op en verandert deze regel.`,
     section: "marketing",
   }];
 }

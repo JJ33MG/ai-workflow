@@ -104,6 +104,25 @@ function proposals(v) {
   );
 }
 
+/**
+ * Real search data (22 Dec): Bing Webmaster Tools, refreshed with the SEO check 3 times a day. Nothing without a key
+ * (the to-do says how); an error says what went wrong (never the key).
+ */
+function search(v) {
+  const b = v.search;
+  if (!b || v.site.kind !== "website") return null;
+  if (!b.ok || !b.summary) return h("div", { class: "panel" }, h("h3", {}, `Zoeken in Bing (${updatedAt(b.at, new Date(), 13 * 60).text})`), h("p", { class: "flush bad" }, `Geen cijfers: ${b.error ?? "onbekend"}`));
+  const m = b.summary;
+  return h("div", { class: "panel" },
+    h("h3", {}, `Zoeken in Bing (${updatedAt(b.at, new Date(), 13 * 60).text})`),
+    h("p", { class: "flush" }, h("strong", {}, `${m.clicks7d} klikken`), ` · ${m.impressions7d} vertoningen (7 dagen) · 28 dagen ${m.clicks28d} / ${m.impressions28d}${m.ctr28dPct != null ? ` (klikratio ${num(m.ctr28dPct, "%")})` : ""} · gemiddelde positie ${num(m.avgPosition)}`),
+    b.topQueries?.length ? table(["Zoekopdracht", "Vertoningen", "Klikken", "Positie"], b.topQueries.slice(0, 15).map((q) => h("tr", {},
+      h("td", {}, q.query), h("td", {}, String(q.impressions)), h("td", {}, String(q.clicks)), h("td", {}, num(q.avgImpressionPosition))))) : h("p", { class: "flush muted" }, "Nog geen zoekopdrachten (Bing werkt ze wekelijks bij)."),
+    b.topPages?.length ? h("details", {}, h("summary", {}, `Pagina's (${b.topPages.length})`), table(["Pagina", "Vertoningen", "Klikken", "Positie"], b.topPages.slice(0, 15).map((q) => h("tr", {},
+      h("td", {}, link(q.query)), h("td", {}, String(q.impressions)), h("td", {}, String(q.clicks)), h("td", {}, num(q.avgImpressionPosition)))))) : null,
+    h("p", { class: "flush muted" }, `Sleutel gevonden als ${b.keyName}.`));
+}
+
 /** One strategist's block (header, strategy, SEO check, proposals, then the learning block). */
 async function siteBlock(s, box) {
   const v = await api(`/api/marketing/sites/${encodeURIComponent(s.agentId)}`);
@@ -112,7 +131,7 @@ async function siteBlock(s, box) {
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, `Marketing & SEO: ${v.business.name}`),
       h("p", { class: "muted flush" }, link(v.site.url), ` · ${v.site.kind === "website" ? "website" : "store-listing"}${v.business.status ? ` · ${v.business.status}` : ""}`)),
-    strategy(v), audit(v), proposals(v), learn);
+    strategy(v), search(v), audit(v), proposals(v), learn);
   await renderLearning(s.agentId, learn, { tests: false });
 }
 
@@ -127,8 +146,9 @@ export async function renderMarketing(target, businessId) {
     const active = mine.filter((s) => s.active);
     const inactive = mine.filter((s) => !s.active);
     const boxes = active.map((s) => h("div", { class: "stack", "data-agent": s.agentId }, h("p", { class: "muted" }, `${s.name} laden…`)));
-    const summary = businessId ? null : h("div", { class: "panel" }, table(["Bedrijf", "Site", "SEO-score", "Open", "In de wachtrij", "Kost vandaag"], sites.map((s) => h("tr", {},
+    const summary = businessId ? null : h("div", { class: "panel" }, table(["Bedrijf", "Site", "SEO-score", "Bing (7 d)", "Open", "In de wachtrij", "Kost vandaag"], sites.map((s) => h("tr", {},
       h("td", {}, s.name), h("td", {}, link(s.site.url)), h("td", {}, `${num(s.score)}${s.scoreChangePct != null ? ` (${s.scoreChangePct > 0 ? "+" : ""}${s.scoreChangePct}%)` : ""}`),
+      h("td", {}, s.search?.summary ? `${s.search.summary.clicks7d} klikken, ${s.search.summary.impressions7d} vert. · ${updatedAt(s.search.at).text}` : s.search ? "fout" : "–"),
       h("td", {}, String(s.open)), h("td", {}, String(s.queued)), h("td", {}, `€${(s.spentTodayCents / 100).toFixed(2).replace(".", ",")}`)))));
     fill(root, summary, ...boxes,
       inactive.length ? h("details", {}, h("summary", {}, `Niet actief (${inactive.length})`), h("ul", {}, inactive.map((s) => h("li", {}, `${s.name}: ${s.status}`)))) : null);
