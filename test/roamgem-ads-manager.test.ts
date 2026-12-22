@@ -6,11 +6,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AD_VIDEOS, APPROVED_TOTAL_EUR, URL_TAGS, adFields, adNamesAreSlugs, adsetFields, budgetGuard, campaignFields, capFix,
-  creativeFields, pauseActions, pickAdVideos,
+  compareLive, creativeFields, expectedLive, pauseActions, pickAdVideos, reviewOf, type LiveTree,
 } from "../src/lib/roamgemAdsPlan.js";
 import { adsSettings, type AdLine, type AdsetLine, type Finding } from "../src/lib/roamgemAds.js";
 import { scopesFor } from "../src/integrations/meta.js";
-import { setupModel } from "../src/dashboard/js/roamgemAds.js";
+import { setupModel, verifyModel } from "../src/dashboard/js/roamgemAds.js";
 
 const url = vi.hoisted(() => {
   const u = process.env.TEST_DATABASE_URL;
@@ -102,6 +102,124 @@ describe("the plan", () => {
   });
 });
 
+/** A live campaign exactly as Jarne approved it (Graph returns nested fields as objects). */
+function goodLive(over: { ads?: LiveTree["ads"] } = {}): LiveTree {
+  const ad = (id: string, name: string, message: string) => ({
+    id, name, status: "ACTIVE", effective_status: "PENDING_REVIEW",
+    creative: { url_tags: URL_TAGS, object_story_spec: { page_id: "P1", video_data: { video_id: "V", message, title: "Plan your road trip free", call_to_action: { type: "LEARN_MORE", value: { link: "https://roamgem.com/plan" } } } } },
+    tracking_specs: [{ "action.type": ["offsite_conversion"], fb_pixel: ["919801391193736"] }],
+  });
+  return {
+    campaign: { id: "C1", status: "ACTIVE", effective_status: "ACTIVE", objective: "OUTCOME_TRAFFIC", daily_budget: "800", spend_cap: "16800" },
+    adset: {
+      id: "S1", status: "ACTIVE", effective_status: "ACTIVE", optimization_goal: "LANDING_PAGE_VIEWS", dsa_beneficiary: "RoamGem", dsa_payor: "Mignon",
+      targeting: { geo_locations: { countries: ["GB", "NL", "BE", "DE", "AT"], location_types: ["home", "recent"] }, age_min: 25, age_max: 65, publisher_platforms: ["facebook", "instagram"], instagram_positions: ["story", "reels"], facebook_positions: ["facebook_reels", "story"] },
+    },
+    ads: over.ads ?? [ad("A1", "story-hallstatt", "We came for Hallstatt."), ad("A2", "story-split", "Split at dawn.")],
+  };
+}
+const approved = (over: Partial<Parameters<typeof expectedLive>[0]> = {}) => expectedLive({
+  settings: adsSettings(null), setup: { status: "active", paused: [] },
+  videos: [{ name: "story-hallstatt", primaryText: "We came for Hallstatt." }, { name: "story-split", primaryText: "Split at dawn." }], ...over,
+});
+
+describe("reading the live campaign back (Ad videos first, 22 Dec: \"dan moet jij voor zorgen\")", () => {
+  it("finds nothing wrong in a campaign exactly as approved (order of countries/placements does not matter)", () => {
+    expect(compareLive(approved(), goodLive())).toEqual([]);
+  });
+
+  it("accepts a cap or daily budget Jarne lowered, never a higher one", () => {
+    const live = goodLive();
+    live.campaign!.spend_cap = "10000";
+    live.campaign!.daily_budget = "500";
+    expect(compareLive(approved(), live)).toEqual([]);
+    live.campaign!.spend_cap = "20000";
+    live.campaign!.daily_budget = "1200";
+    expect(compareLive(approved(), live).map((m) => [m.level, m.field, m.pause])).toEqual([["campaign", "daily_budget", true], ["campaign", "spend_cap", true]]);
+    live.campaign!.spend_cap = "0";
+    expect(compareLive(approved(), live).some((m) => m.field === "spend_cap")).toBe(true);
+  });
+
+  it("flags every wrong campaign and ad set field", () => {
+    const live = goodLive();
+    live.campaign!.objective = "OUTCOME_SALES";
+    live.adset!.optimization_goal = "LINK_CLICKS";
+    live.adset!.dsa_payor = "Someone";
+    live.adset!.targeting = { geo_locations: { countries: ["NL", "BE", "DE", "AT", "GB", "US"] }, age_min: 18, age_max: 65, publisher_platforms: ["instagram", "facebook", "audience_network"], instagram_positions: ["reels", "story", "stream"], facebook_positions: ["feed"] };
+    const fields = compareLive(approved(), live).map((m) => `${m.level}:${m.field}`);
+    expect(fields).toEqual(["campaign:objective", "adset:optimization_goal", "adset:countries", "adset:age_min", "adset:publisher_platforms", "adset:instagram_positions", "adset:facebook_positions", "adset:dsa_payor"]);
+    // An ad set mismatch pauses the campaign (it carries the ad set).
+    expect(compareLive(approved(), live).every((m) => m.pause)).toBe(true);
+  });
+
+  it("checks each ad: text, headline, button, link, UTM and pixel; an unknown active ad is paused; a missing ad is reported", () => {
+    const [a1, a2] = goodLive().ads;
+    const wrong = JSON.parse(JSON.stringify(a1));
+    wrong.creative.object_story_spec.video_data.message = "Old mix text";
+    wrong.creative.object_story_spec.video_data.title = "Other";
+    wrong.creative.object_story_spec.video_data.call_to_action = { type: "SHOP_NOW", value: { link: "https://roamgem.com/" } };
+    wrong.creative.url_tags = "utm_source=x";
+    wrong.tracking_specs = [];
+    const stray = { ...JSON.parse(JSON.stringify(a2)), id: "A9", name: "rg39-hallstatt" };
+    const ms = compareLive(approved(), goodLive({ ads: [wrong, stray] }));
+    expect(ms.map((m) => `${m.name}:${m.field}:${m.pause}`)).toEqual([
+      "story-hallstatt:message:true", "story-hallstatt:title:true", "story-hallstatt:call_to_action:true", "story-hallstatt:link:true", "story-hallstatt:url_tags:true", "story-hallstatt:pixel:true",
+      "story-split:ontbreekt:false",
+      "rg39-hallstatt:niet goedgekeurd:true",
+    ]);
+    expect(ms[0]).toMatchObject({ level: "ad", id: "A1", expected: "We came for Hallstatt.", actual: "Old mix text" });
+  });
+
+  it("a string-encoded object_story_spec (as stored) reads the same", () => {
+    const live = goodLive();
+    live.ads = live.ads.map((a) => ({ ...a, creative: { ...a.creative, object_story_spec: JSON.stringify(a.creative!.object_story_spec) } }));
+    expect(compareLive(approved(), live)).toEqual([]);
+  });
+
+  it("status: what a stop rule paused must stay paused; Jarne's pause expects the campaign off and ignores ad statuses", () => {
+    const live = goodLive();
+    expect(compareLive(approved({ setup: { status: "active", paused: [{ level: "ad", id: "A2" }] } }), live).map((m) => `${m.id}:${m.field}:${m.pause}`)).toEqual(["A2:status:true"]);
+    const pausedLive = goodLive();
+    pausedLive.campaign!.status = "PAUSED";
+    expect(compareLive(approved({ setup: { status: "paused", paused: [] } }), pausedLive)).toEqual([]);
+    // The campaign should run but is off in Meta: reported, nothing to pause.
+    expect(compareLive(approved(), pausedLive).map((m) => `${m.field}:${m.pause}`)).toEqual(["status:false"]);
+    // While the campaign is off nothing spends: mismatches are reported but nothing needs pausing.
+    pausedLive.campaign!.objective = "OUTCOME_SALES";
+    expect(compareLive(approved({ setup: { status: "paused", paused: [] } }), pausedLive).map((m) => `${m.field}:${m.pause}`)).toEqual(["objective:false"]);
+  });
+
+  it("Meta's review: PENDING_REVIEW is no mismatch; a rejection is reported (nothing to pause), with the feedback", () => {
+    const live = goodLive();
+    expect(compareLive(approved(), live)).toEqual([]);
+    live.ads[1] = { ...live.ads[1], effective_status: "DISAPPROVED", ad_review_feedback: { global: { "Unacceptable business practices": "Text not allowed" } }, issues_info: [{ error_summary: "Ad rejected", error_message: "Policy" }] };
+    const ms = compareLive(approved(), live);
+    expect(ms.map((m) => `${m.name}:${m.field}:${m.pause}`)).toEqual(["story-split:review:false"]);
+    expect(reviewOf(live)).toEqual([
+      { id: "A1", name: "story-hallstatt", effectiveStatus: "PENDING_REVIEW", notes: [] },
+      { id: "A2", name: "story-split", effectiveStatus: "DISAPPROVED", notes: ["Unacceptable business practices: Text not allowed", "Ad rejected: Policy"] },
+    ]);
+  });
+
+  it("no campaign or ad set in Meta is a mismatch, never a pause", () => {
+    expect(compareLive(approved(), { campaign: null, adset: null, ads: [] }).map((m) => `${m.level}:${m.field}:${m.pause}`))
+      .toEqual(["campaign:ontbreekt:false", "adset:ontbreekt:false", "ad:ontbreekt:false", "ad:ontbreekt:false"]);
+  });
+
+  it("the dashboard says when it was checked and what is wrong, and the review per ad", () => {
+    const now = new Date("2026-12-23T09:30:00Z");
+    expect(verifyModel(null, now)).toBeNull();
+    expect(verifyModel({ at: "2026-12-23T09:12:00Z", ok: true, mismatches: [], review: [{ name: "story-split", effectiveStatus: "PENDING_REVIEW", notes: [] }] }, now))
+      .toEqual({ ok: true, text: "Nagekeken in Meta om 10:12: alles klopt", mismatches: [], review: ["story-split: in controle bij Meta"] });
+    const bad = verifyModel({ at: "2026-12-23T09:12:00Z", ok: false, mismatches: [{ level: "ad", name: "story-split", field: "message", expected: "A", actual: "B", pause: true }], review: [{ name: "story-split", effectiveStatus: "DISAPPROVED", notes: ["X: y"] }], paused: ["ad story-split"] }, now)!;
+    expect(bad.ok).toBe(false);
+    expect(bad.text).toBe("Nagekeken in Meta om 10:12: 1 afwijking, zelf gepauzeerd: ad story-split");
+    expect(bad.mismatches).toEqual(["story-split · message: verwacht «A», in Meta «B»"]);
+    expect(bad.review).toEqual(["story-split: afgekeurd door Meta (X: y)"]);
+    expect(verifyModel({ at: "2026-12-23T09:12:00Z", ok: false, mismatches: [], review: [], note: "geen Meta-token" }, now)!.text).toBe("Nagekeken in Meta om 10:12: niet gelukt (geen Meta-token)");
+  });
+});
+
 /** A small fake of the Marketing API: objects by id, names, and every call recorded (with its body). */
 function fakeGraph(opts: { permissions?: string[]; currency?: string } = {}) {
   const calls: { method: string; path: string; body: Record<string, string>; raw: string }[] = [];
@@ -129,8 +247,14 @@ function fakeGraph(opts: { permissions?: string[]; currency?: string } = {}) {
     if (m && m[1] === "advideos") return ok({ data: list("advideos").map((v) => ({ id: v.id, title: v.title })) });
     const child = path.match(/^(\w+)\/(adsets|ads|thumbnails)$/);
     if (child?.[2] === "adsets") return ok({ data: list("adsets", "campaign_id", child[1]) });
-    if (child?.[2] === "ads") return ok({ data: list("ads", "adset_id", child[1]) });
+    if (child?.[2] === "ads" && !/creative\{/.test(body.fields ?? "")) return ok({ data: list("ads", "adset_id", child[1]) });
     if (child?.[2] === "thumbnails") return ok({ data: [{ uri: `https://thumb/${child[1]}.jpg`, is_preferred: true }] });
+    // Verify (read-back): an object or an ad list with its fields as Graph returns them (nested values as objects).
+    const parse = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== "access_token").map(([k, v]) => [k, /^[[{]/.test(v) ? JSON.parse(v) : v]));
+    if (child?.[2] === "ads" && /creative\{/.test(body.fields ?? "")) {
+      return ok({ data: list("ads", "adset_id", child[1]).map((a) => ({ ...parse(a), effective_status: a.status === "ACTIVE" ? "PENDING_REVIEW" : a.status, creative: parse(objects.get(JSON.parse(a.creative).creative_id)!) })) });
+    }
+    if (objects.has(path) && method === "GET" && body.fields !== "status") return ok({ ...parse(objects.get(path)!), effective_status: objects.get(path)!.status });
     if (objects.has(path) && method === "GET") return ok({ status: { video_status: "ready" } });
     if (objects.has(path) && method === "POST") {
       Object.assign(objects.get(path)!, body);
@@ -143,7 +267,7 @@ function fakeGraph(opts: { permissions?: string[]; currency?: string } = {}) {
 
 describe.skipIf(!url)("the ads manager", async () => {
   const { setSetting, getSetting } = await import("../src/db.js");
-  const { startAdsTest, pauseAdsTest } = await import("../src/agents/roamgemAdsManager.js");
+  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday } = await import("../src/agents/roamgemAdsManager.js");
   const { runAdsWatch } = await import("../src/agents/roamgemAds.js");
   const { ADS_SETTINGS_KEY, ADS_STATE_KEY } = await import("../src/lib/roamgemAds.js");
   const { ADS_SETUP_KEY } = await import("../src/lib/roamgemAdsPlan.js");
@@ -303,4 +427,90 @@ describe.skipIf(!url)("the ads manager", async () => {
     expect(p.status).toBe("paused");
     expect(g.objects.get(setup.campaignId)?.status).toBe("PAUSED");
   });
+
+  it("after a start it queues the read-back; a campaign exactly as approved: alles klopt, nothing paused, no digest", async () => {
+    const g = fakeGraph();
+    const afterStart = vi.fn(async () => undefined);
+    await startAdsTest({ log }, deps(g.fetchFn, { afterStart }));
+    expect(afterStart).toHaveBeenCalledTimes(1);
+    const d = deps(g.fetchFn, { now: new Date("2026-12-23T09:05:00Z") });
+    const before = g.calls.length;
+    const v = await verifyAdsLive({ log }, d);
+    expect(v).toMatchObject({ ok: true, mismatches: [], at: "2026-12-23T09:05:00.000Z" });
+    expect(v.review).toHaveLength(5);
+    expect(v.review.every((r) => r.effectiveStatus === "PENDING_REVIEW")).toBe(true);
+    const reads = g.calls.slice(before);
+    expect(reads.every((c) => c.method === "GET")).toBe(true);
+    expect(reads.map((c) => c.body.fields)).toEqual(expect.arrayContaining([
+      "status,effective_status,objective,daily_budget,spend_cap",
+      "status,effective_status,optimization_goal,targeting,dsa_beneficiary,dsa_payor",
+      "name,status,effective_status,issues_info,ad_review_feedback,creative{object_story_spec,url_tags},tracking_specs",
+    ]));
+    expect((await getSetting<{ verify: unknown }>(ADS_SETUP_KEY))?.verify).toMatchObject({ ok: true });
+    expect(d.digest).not.toHaveBeenCalled();
+    expect(logs.some((l) => /nagekeken in Meta: alles klopt/.test(l))).toBe(true);
+  });
+
+  it("a wrong ad text in Meta: that ad is paused, the digest hears it, the token is nowhere", async () => {
+    const g = fakeGraph();
+    await startAdsTest({ log }, deps(g.fetchFn));
+    const setup = (await getSetting<{ ads: Record<string, string>; creatives: Record<string, string>; campaignId: string }>(ADS_SETUP_KEY))!;
+    const cr = g.objects.get(setup.creatives["rg41-croatia"])!;
+    const spec = JSON.parse(cr.object_story_spec);
+    spec.video_data.message = "An old text";
+    cr.object_story_spec = JSON.stringify(spec);
+    const d = deps(g.fetchFn);
+    const v = await verifyAdsLive({ log }, d);
+    expect(v.ok).toBe(false);
+    expect(v.mismatches.map((m) => `${m.name}:${m.field}`)).toEqual(["rg41-croatia:message"]);
+    expect(g.objects.get(setup.ads["rg41-croatia"])?.status).toBe("PAUSED");
+    expect(g.objects.get(setup.campaignId)?.status).toBe("ACTIVE");
+    expect(v.paused).toEqual(["ad rg41-croatia"]);
+    expect((d.digest as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]))).toEqual([expect.stringMatching(/nagekeken in Meta: 1 afwijking.*rg41-croatia.*zelf gepauzeerd/)]);
+    const stored = JSON.stringify([await getSetting(ADS_SETUP_KEY), logs, (d.digest as ReturnType<typeof vi.fn>).mock.calls]);
+    expect(stored).not.toContain(TOKEN);
+    // A second check the same day: the ad stays off (a stop-rule-style pause), no new pause, no second digest line.
+    const posts = g.calls.filter((c) => c.method === "POST").length;
+    const again = await verifyAdsLive({ log }, d);
+    expect(again.mismatches.map((m) => `${m.field}:${m.pause}`)).toEqual(["message:false"]);
+    expect(g.calls.filter((c) => c.method === "POST").length).toBe(posts);
+    expect(d.digest).toHaveBeenCalledTimes(1);
+  });
+
+  it("a cap raised in Meta pauses the whole campaign; it never raises or switches on anything", async () => {
+    const g = fakeGraph();
+    await startAdsTest({ log }, deps(g.fetchFn));
+    const setup = (await getSetting<{ campaignId: string }>(ADS_SETUP_KEY))!;
+    g.objects.get(setup.campaignId)!.spend_cap = "50000";
+    const before = g.calls.length;
+    const v = await verifyAdsLive({ log }, deps(g.fetchFn));
+    expect(v.mismatches.map((m) => `${m.level}:${m.field}`)).toEqual(["campaign:spend_cap"]);
+    const posts = g.calls.slice(before).filter((c) => c.method === "POST");
+    expect(posts.map((c) => [c.path, c.body.status])).toEqual([[setup.campaignId, "PAUSED"]]);
+    expect((await getSetting<{ status: string }>(ADS_SETUP_KEY))?.status).toBe("paused");
+  });
+
+  it("Meta refusing the read is stored as a note, never thrown; without a campaign it does nothing", async () => {
+    expect(await verifyAdsLive({ log }, deps(vi.fn() as never))).toMatchObject({ ok: false, note: expect.stringMatching(/geen campagne/) });
+    const g = fakeGraph();
+    await startAdsTest({ log }, deps(g.fetchFn));
+    const refuse = (async () => new Response(JSON.stringify({ error: { message: `bad token ${TOKEN}`, code: 190 } }), { status: 400 })) as typeof fetch;
+    const v = await verifyAdsLive({ log }, deps(refuse));
+    expect(v).toMatchObject({ ok: false, mismatches: [] });
+    expect(v.note).toMatch(/Meta weigerde/);
+    expect(JSON.stringify([v, logs])).not.toContain(TOKEN);
+  });
+
+
+  it("the watcher queues the read-back once a day, only for a campaign the Brain runs", async () => {
+    const enqueue = vi.fn(async () => undefined);
+    const now = new Date("2026-12-24T07:17:00Z");
+    expect(await verifyDueToday(now, enqueue)).toBe(false);
+    await setSetting(ADS_SETUP_KEY, { status: "active", campaignId: "C1", videos: {}, creatives: {}, ads: {}, updatedAt: "x", verify: { at: "2026-12-23T19:00:00Z", ok: true, mismatches: [], review: [] } });
+    expect(await verifyDueToday(now, enqueue)).toBe(true);
+    await setSetting(ADS_SETUP_KEY, { status: "active", campaignId: "C1", videos: {}, creatives: {}, ads: {}, updatedAt: "x", verify: { at: "2026-12-24T06:00:00Z", ok: true, mismatches: [], review: [] } });
+    expect(await verifyDueToday(now, enqueue)).toBe(false);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
 });

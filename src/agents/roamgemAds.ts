@@ -16,7 +16,7 @@ import {
 } from "../lib/roamgemAds.js";
 import { ADS_SETUP_KEY, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
 import { agentLogger } from "../lib/logger.js";
-import { type AdsSetup, pauseObject, realManagerDeps } from "./roamgemAdsManager.js";
+import { type AdsSetup, pauseObject, realManagerDeps, verifyDueToday } from "./roamgemAdsManager.js";
 import type { TaskContext } from "./types.js";
 
 /** Marketing API version for insights (Graph v25.0 is available until July 2028); META_ADS_GRAPH_VERSION overrides. */
@@ -35,6 +35,8 @@ export interface AdsDeps {
   managed?: () => Promise<string | null>;
   /** Pause one object (only ever PAUSED); true when done. */
   pause?: (a: PauseAction) => Promise<boolean>;
+  /** Once a day: queue the read-back of the live campaign from Meta (roamgemAdsManager.verifyAdsLive). */
+  verifyDue?: (now: Date) => Promise<unknown>;
 }
 
 export const realAdsDeps = (): AdsDeps => ({
@@ -55,6 +57,7 @@ export const realAdsDeps = (): AdsDeps => ({
     return s?.campaignId && (s.status === "active" || s.status === "paused") ? s.campaignId : null;
   },
   pause: (a) => pauseObject(a.id, a.reason, { log: agentLogger("routify") }, realManagerDeps(), a.level),
+  verifyDue: (now) => verifyDueToday(now),
 });
 
 /** A Graph error never carries the token into a log or the dashboard. */
@@ -111,6 +114,8 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     return s;
   };
 
+  // Rule "Ad videos first" (22 Dec): once a day the live campaign is read back from Meta and checked (task ads_verify).
+  if (deps.verifyDue) await deps.verifyDue(deps.now).catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
   const [token, pixel] = await Promise.all([deps.token(), deps.pixelLive()]);
   if (!token || (!settings.adAccountId && pixel !== true)) {
     // No way to read an ad account yet (no token), or nothing set up at all: no Graph call.

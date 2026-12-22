@@ -14,10 +14,12 @@ import { getSetting, setSetting } from "../db.js";
 import { metaConnectionFor } from "../integrations/meta.js";
 import { toDigest, pragueClock } from "../lib/notify.js";
 import { videoLibrary } from "../lib/videoPosts.js";
+import { enqueueOnce } from "../lib/tasks.js";
 import { ADS_SETTINGS_KEY, adsSettings } from "../lib/roamgemAds.js";
 import {
-  ADS_SETUP_KEY, ADSET_NAME, DEFAULT_PIXEL_ID, type AdVideo, type Fields, type ManagerSettings,
-  adFields, adsetFields, budgetGuard, campaignFields, capFix, creativeFields, pickAdVideos,
+  ADS_SETUP_KEY, ADSET_NAME, DEFAULT_PIXEL_ID, type AdVideo, type Fields, type LiveAd, type LiveAdset, type LiveCampaign,
+  type ManagerSettings, type Mismatch, type ReviewLine,
+  adFields, adsetFields, budgetGuard, campaignFields, capFix, compareLive, creativeFields, expectedLive, pickAdVideos, reviewOf,
 } from "../lib/roamgemAdsPlan.js";
 import type { TaskContext } from "./types.js";
 
@@ -39,6 +41,18 @@ export interface AdsSetup {
   paused?: { at: string; level: string; id: string; reason: string }[];
   /** DRY_RUN: the exact calls it would have made (no token). */
   dryRun?: { method: string; path: string; fields: Fields }[];
+  /** The last read-back from Meta (verifyAdsLive): what differs from what Jarne approved, and Meta's review per ad. */
+  verify?: VerifyResult;
+}
+
+export interface VerifyResult {
+  at: string;
+  ok: boolean;
+  mismatches: Mismatch[];
+  review: ReviewLine[];
+  /** What this check paused itself ("ad rg41-croatia", "campagne roamgem-test-jan"). */
+  paused?: string[];
+  note?: string;
 }
 
 export interface ManagerDeps {
@@ -52,7 +66,12 @@ export interface ManagerDeps {
   sleep: (ms: number) => Promise<void>;
   /** How often to look whether Meta finished processing an uploaded video (default 18 × 10 s). */
   pollTries?: number;
+  /** Right after a successful start: queue the read-back from Meta (task routify:ads_verify). */
+  afterStart?: () => Promise<void>;
 }
+
+/** Queue the read-back (routify:ads_verify): after a start, from the dashboard, and once a day from the watcher. */
+export const enqueueAdsVerify = async () => void (await enqueueOnce("routify", "ads_verify", {}, { maxAttempts: 2 }));
 
 export const realManagerDeps = (): ManagerDeps => ({
   fetchFn: fetch,
@@ -66,6 +85,7 @@ export const realManagerDeps = (): ManagerDeps => ({
   library: () => videoLibrary(),
   digest: (line) => toDigest("roamgem", line, { kind: "roamgem_ads", key: "roamgem-ads-manager" }),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  afterStart: enqueueAdsVerify,
 });
 
 const scrub = (msg: string, token: string) => (token ? msg.split(token).join("***") : msg).slice(0, 300);
@@ -214,7 +234,10 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
     if (!adsSettings(raw).start) await setSetting(ADS_SETTINGS_KEY, { ...raw, start: today, adAccountId: account });
     await ctx.log.info(`RoamGem-reclame gestart: campagne ${name}, ${Object.keys(setup.ads).length} advertenties, €${settings.dailyEur}/dag, limiet €${budget.capCents / 100}`, undefined, ctx.taskId);
     await deps.digest(`RoamGem-reclame gestart: ${Object.keys(setup.ads).length} advertenties, €${settings.dailyEur} per dag, harde limiet €${budget.capCents / 100}${missing.length ? ` (ontbreekt: ${missing.join(", ")})` : ""}`);
-    return save({ status: "active", startedAt: setup.startedAt ?? deps.now.toISOString(), note: `loopt sinds ${today}`, pausedAt: undefined });
+    const done = await save({ status: "active", startedAt: setup.startedAt ?? deps.now.toISOString(), note: `loopt sinds ${today}`, pausedAt: undefined });
+    // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta right after every start.
+    if (deps.afterStart) await deps.afterStart().catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
+    return done;
   } catch (err) {
     const e = err as GraphError;
     await ctx.log.warn(`RoamGem-reclame: Meta weigerde: ${e.message}`, undefined, ctx.taskId);
@@ -274,4 +297,85 @@ export async function pauseAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
   if (!setup.campaignId) return setup;
   await pauseObject(setup.campaignId, "gepauzeerd met de knop op het dashboard", ctx, deps, "campaign");
   return (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+}
+
+/**
+ * Read the live campaign back from Meta and check it against what Jarne approved (rule "Ad videos first", 22 Dec:
+ * placements, countries, ages, budget, cap, texts, button, link, UTM, pixel). Only GETs, then on a real mismatch that can
+ * spend wrongly it pauses the affected ad (or the campaign for a campaign/ad set mismatch) with pauseObject. It never
+ * switches anything on and never raises a budget or cap. Stored as setup.verify; one log line; a digest line when it
+ * paused something or the mismatches changed. A refusal from Meta is stored as a note, not thrown.
+ */
+export async function verifyAdsLive(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<VerifyResult> {
+  const at = deps.now.toISOString();
+  const setup = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+  if (!setup?.campaignId) return { at, ok: false, mismatches: [], review: [], note: "geen campagne om na te kijken" };
+  const store = async (v: VerifyResult) => {
+    const cur = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+    await setSetting(ADS_SETUP_KEY, { ...cur, verify: v });
+    return v;
+  };
+  const token = await deps.token();
+  if (!token) {
+    await ctx.log.warn("RoamGem-reclame niet nagekeken in Meta: geen Meta-token", undefined, ctx.taskId);
+    return store({ at, ok: false, mismatches: [], review: [], note: "geen Meta-token" });
+  }
+  const g = <T>(path: string, fields: Fields) => call<T>(deps, token, "GET", path, fields);
+  let campaign: LiveCampaign | null;
+  let adset: LiveAdset | null = null;
+  let ads: LiveAd[] = [];
+  try {
+    campaign = await g<LiveCampaign>(setup.campaignId, { fields: "status,effective_status,objective,daily_budget,spend_cap" });
+    campaign = { ...campaign, id: setup.campaignId };
+    if (setup.adsetId) {
+      adset = { ...(await g<LiveAdset>(setup.adsetId, { fields: "status,effective_status,optimization_goal,targeting,dsa_beneficiary,dsa_payor" })), id: setup.adsetId };
+      ads = (await g<{ data?: LiveAd[] }>(`${setup.adsetId}/ads`, { fields: "name,status,effective_status,issues_info,ad_review_feedback,creative{object_story_spec,url_tags},tracking_specs", limit: "100" })).data ?? [];
+    }
+  } catch (err) {
+    const e = err as GraphError;
+    await ctx.log.warn(`RoamGem-reclame niet nagekeken in Meta: ${e.message}`, undefined, ctx.taskId);
+    if (e.code === undefined) throw err; // a network hiccup: the task is retried once
+    return store({ at, ok: false, mismatches: [], review: [], note: `Meta weigerde: ${e.message}` });
+  }
+
+  const settings = await managerSettings();
+  const { videos } = pickAdVideos(await deps.library(), settings.videos ?? []);
+  const expected = expectedLive({ settings, videos, setup });
+  const live = { campaign, adset, ads };
+  const mismatches = compareLive(expected, live);
+  const review = reviewOf(live);
+
+  // Pause what can spend wrongly: the ad itself, or the whole campaign for a campaign/ad set mismatch.
+  const paused: string[] = [];
+  const toPause = mismatches.filter((m) => m.pause);
+  const why = (ms: Mismatch[]) => `nagekeken in Meta: ${ms.map((m) => `${m.name} ${m.field}`).join(", ")} wijkt af van wat Jarne goedkeurde`;
+  const top = toPause.filter((m) => m.level !== "ad");
+  if (top.length) {
+    if (await pauseObject(setup.campaignId, why(top), ctx, deps, "campaign").catch(() => false)) paused.push(`campagne ${settings.campaign ?? "roamgem-test-jan"}`);
+  } else {
+    const byAd = new Map<string, Mismatch[]>();
+    for (const m of toPause) if (m.id) byAd.set(m.id, [...(byAd.get(m.id) ?? []), m]);
+    for (const [id, ms] of byAd) if (await pauseObject(id, why(ms), ctx, deps, "ad").catch(() => false)) paused.push(`ad ${ms[0].name}`);
+  }
+
+  const n = mismatches.length;
+  const result: VerifyResult = { at, ok: n === 0, mismatches, review, ...(paused.length ? { paused } : {}) };
+  const pending = review.filter((r) => r.effectiveStatus === "PENDING_REVIEW").length;
+  const list = mismatches.slice(0, 6).map((m) => `${m.name}: ${m.field}`).join(", ");
+  const line = n === 0
+    ? `RoamGem-reclame nagekeken in Meta: alles klopt (${ads.length} advertenties${pending ? `; ${pending} in controle bij Meta` : ""})`
+    : `RoamGem-reclame nagekeken in Meta: ${n} afwijking${n === 1 ? "" : "en"} (${list})${paused.length ? `; zelf gepauzeerd: ${paused.join(", ")}` : ""}`;
+  await (n ? ctx.log.warn(line, undefined, ctx.taskId) : ctx.log.info(line, undefined, ctx.taskId));
+  const key = (ms: Mismatch[]) => ms.map((m) => `${m.id ?? m.name}:${m.field}`).sort().join("|");
+  if (n && (paused.length || key(mismatches) !== key(setup.verify?.mismatches ?? []))) await deps.digest(line);
+  return store(result);
+}
+
+/** Once a day from the watcher run: queue the read-back when the Brain runs a campaign and it was not checked today. */
+export async function verifyDueToday(now: Date, enqueue: () => Promise<void> = enqueueAdsVerify): Promise<boolean> {
+  const s = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+  if (!s?.campaignId || (s.status !== "active" && s.status !== "paused")) return false;
+  if (s.verify?.at && pragueClock(new Date(s.verify.at)).day === pragueClock(now).day) return false;
+  await enqueue();
+  return true;
 }

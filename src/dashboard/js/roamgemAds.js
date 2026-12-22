@@ -115,12 +115,49 @@ export function previewModel(p) {
   };
 }
 
+const STATUS_WORDS = { ACTIVE: "actief", PAUSED: "uit", ADSET_PAUSED: "set uit", CAMPAIGN_PAUSED: "campagne uit", PENDING_REVIEW: "in controle bij Meta", IN_PROCESS: "in verwerking", DISAPPROVED: "afgekeurd door Meta", WITH_ISSUES: "probleem bij Meta" };
+
 /** Meta's ad status in plain words; what the Brain switched off itself comes with its reason. */
 function adStatus(a, paused) {
   const hit = (paused ?? []).find((p) => p.id === a.id || (p.level === "adset" && p.id === a.adsetId) || p.level === "campaign");
   if (hit && a.status !== "ACTIVE") return { text: `zelf uitgezet: ${hit.reason}`, off: true };
-  const words = { ACTIVE: "actief", PAUSED: "uit", ADSET_PAUSED: "set uit", CAMPAIGN_PAUSED: "campagne uit", PENDING_REVIEW: "in controle bij Meta", IN_PROCESS: "in verwerking", DISAPPROVED: "afgekeurd door Meta", WITH_ISSUES: "probleem bij Meta" };
-  return { text: a.status ? words[a.status] ?? a.status.toLowerCase() : "–", off: a.status !== "ACTIVE" };
+  return { text: a.status ? STATUS_WORDS[a.status] ?? a.status.toLowerCase() : "–", off: a.status !== "ACTIVE" };
+}
+
+/**
+ * The read-back from Meta (rule "Ad videos first", 22 Dec; setup.verify from agents/roamgemAdsManager.ts verifyAdsLive):
+ * "Nagekeken in Meta om HH:MM: alles klopt", or the mismatches, and Meta's review per ad. Null when never checked.
+ */
+export function verifyModel(v, now = new Date()) {
+  if (!v || !v.at) return null;
+  const when = updatedAt(v.at, now).text.replace(/^bijgewerkt /, "");
+  const n = (v.mismatches ?? []).length;
+  const paused = v.paused ?? [];
+  const text = v.note && !n
+    ? `Nagekeken in Meta ${when}: niet gelukt (${v.note})`
+    : n === 0
+      ? `Nagekeken in Meta ${when}: alles klopt`
+      : `Nagekeken in Meta ${when}: ${n} afwijking${n === 1 ? "" : "en"}${paused.length ? `, zelf gepauzeerd: ${paused.join(", ")}` : ""}`;
+  return {
+    ok: n === 0 && !v.note,
+    text,
+    mismatches: (v.mismatches ?? []).map((m) => `${m.name} · ${m.field}: verwacht «${m.expected}», in Meta «${m.actual}»`),
+    review: (v.review ?? []).map((r) => {
+      const word = r.effectiveStatus ? STATUS_WORDS[r.effectiveStatus] ?? r.effectiveStatus.toLowerCase() : "–";
+      return `${r.name}: ${word}${r.notes?.length ? ` (${r.notes.join("; ")})` : ""}`;
+    }),
+  };
+}
+
+function verifyBlock(vm) {
+  return h(
+    "section",
+    { class: "ads-verify", "aria-labelledby": "ads-verify-h" },
+    h("h3", { id: "ads-verify-h" }, "Nagekeken in Meta"),
+    h("p", { class: vm.ok ? "flush" : "live-note" }, vm.text),
+    vm.mismatches.length ? h("ul", {}, vm.mismatches.map((t) => h("li", {}, t))) : null,
+    vm.review.length ? [h("h4", {}, "Controle door Meta per advertentie"), h("ul", {}, vm.review.map((t) => h("li", {}, t)))] : null,
+  );
 }
 
 /** "Hoe het loopt" (22 Dec): the running test in numbers, from the watcher's state. */
@@ -262,6 +299,8 @@ export function adsBlock(s, now = new Date()) {
   const buttons = [];
   if (sm.canStart) buttons.push(h("button", { class: "btn btn-sm btn-primary", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/start", null, "De reclametest starten: €8 per dag, maximaal €168 in totaal?") }, "Start de test"));
   if (sm.canPause) buttons.push(h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/pause", null, "De hele reclametest pauzeren?") }, "Pauzeer"));
+  const vm = verifyModel(s?.setup?.verify, now);
+  if (s?.setup?.campaignId) buttons.push(h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/verify") }, "Nakijken in Meta"));
   return h(
     "div",
     { class: "panel" },
@@ -271,6 +310,7 @@ export function adsBlock(s, now = new Date()) {
     h("p", { class: sm.status === "blocked" ? "live-note" : "" }, sm.text),
     buttons.length ? h("div", { class: "actions" }, buttons) : null,
     m.findings.length ? h("div", { class: "live-note" }, h("strong", {}, "Nu doen: "), h("ul", {}, m.findings.map((f) => h("li", {}, f)))) : null,
+    vm ? verifyBlock(vm) : null,
     pm ? previewBlock(pm) : null,
     rm.running ? runBlock(rm) : null,
     sm.paused.length ? h("div", {}, h("strong", {}, "Zelf uitgezet: "), h("ul", {}, sm.paused.map((t) => h("li", {}, t)))) : null,

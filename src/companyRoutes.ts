@@ -141,6 +141,11 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     await enqueueOnce("routify", "ads_pause", {}, { maxAttempts: 3 });
     res.json({ message: "De reclametest wordt gepauzeerd" });
   });
+  // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta now (result in GET /api/roamgem/ads setup.verify).
+  app.post("/api/roamgem/ads/verify", requireAdmin, async (_req, res) => {
+    await enqueueOnce("routify", "ads_verify", {}, { maxAttempts: 2 });
+    res.json({ message: "De campagne wordt nagekeken in Meta (resultaat binnen een minuut op deze pagina)" });
+  });
   app.post("/api/roamgem/ads", requireAdmin, async (req, res) => {
     const b = (req.body ?? {}) as { start?: unknown; adAccountId?: unknown; campaign?: unknown };
     const cur = adsSettings(await getSetting<Partial<AdsSettings>>(ADS_SETTINGS_KEY));

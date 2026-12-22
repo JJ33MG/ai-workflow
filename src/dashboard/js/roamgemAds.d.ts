@@ -37,3 +37,9 @@ export declare function dayChartModel(days: { date: string; spendEur: number; li
   maxClicks: number;
 };
 export declare function adsJumpLine(s: Record<string, unknown> | null): string;
+export declare function verifyModel(v: Record<string, any> | null | undefined, now?: Date): {
+  ok: boolean;
+  text: string;
+  mismatches: string[];
+  review: string[];
+} | null;

@@ -182,3 +182,175 @@ export function pauseActions(findings: Finding[], ads: AdLine[], adsets: AdsetLi
 
 /** utm_content as RoamGem stores it equals the ad name: the ad names must already be slugs. */
 export const adNamesAreSlugs = () => AD_VIDEOS.every((v) => adSlug(v.name) === v.name);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Reading the live campaign back (rule "Ad videos first", Jarne 22 Dec: "dat het nu geplaatst wordt op Instagram,
+// Facebook, in Reels en Stories, dan moet jij voor zorgen"): after every start and once a day the manager GETs the live
+// campaign, ad set and ads from Meta and compares them with what Jarne approved. compareLive is pure: an empty list
+// means all good. `pause` says whether something could spend wrongly right now (the object, and its campaign, is ACTIVE
+// in Meta); a mismatch on something already off is only reported. Meta's own review (PENDING_REVIEW) is no mismatch;
+// a rejection (DISAPPROVED, WITH_ISSUES) is reported with Meta's feedback (nothing runs, so nothing to pause).
+
+/** What Jarne approved, as the read-back expects it. */
+export interface ExpectedLive {
+  status: "ACTIVE" | "PAUSED";
+  dailyCents: number;
+  capCents: number;
+  pixelId: string;
+  dsaBeneficiary: string;
+  dsaPayor: string;
+  ads: { name: string; primaryText: string }[];
+  /** Ads/ad sets a stop rule (or an earlier check) paused: they must stay off. */
+  pausedIds: string[];
+}
+
+export function expectedLive(input: {
+  settings: ManagerSettings;
+  videos: { name: string; primaryText: string }[];
+  setup: { status?: string; paused?: { level: string; id: string }[] } | null;
+}): ExpectedLive {
+  const s = input.settings;
+  const b = budgetGuard(s);
+  return {
+    status: input.setup?.status === "active" ? "ACTIVE" : "PAUSED",
+    dailyCents: b.ok ? b.dailyCents : Math.round(s.dailyEur * 100),
+    capCents: b.ok ? b.capCents : APPROVED_TOTAL_EUR * 100,
+    pixelId: s.pixelId?.trim() || DEFAULT_PIXEL_ID,
+    dsaBeneficiary: s.dsaBeneficiary?.trim() || "RoamGem",
+    dsaPayor: s.dsaPayor?.trim() || "Mignon",
+    ads: input.videos.map((v) => ({ name: v.name, primaryText: v.primaryText.trim().slice(0, 500) })),
+    pausedIds: (input.setup?.paused ?? []).filter((p) => p.level !== "campaign").map((p) => p.id),
+  };
+}
+
+export interface LiveCampaign { id: string; status?: string; effective_status?: string; objective?: string; daily_budget?: string | number | null; spend_cap?: string | number | null }
+export interface LiveAdset { id: string; status?: string; effective_status?: string; optimization_goal?: string; targeting?: unknown; dsa_beneficiary?: string; dsa_payor?: string }
+export interface LiveAd {
+  id: string;
+  name: string;
+  status?: string;
+  effective_status?: string;
+  issues_info?: unknown;
+  ad_review_feedback?: unknown;
+  creative?: { object_story_spec?: unknown; url_tags?: string };
+  tracking_specs?: unknown;
+}
+export interface LiveTree { campaign: LiveCampaign | null; adset: LiveAdset | null; ads: LiveAd[] }
+
+export interface Mismatch {
+  level: "campaign" | "adset" | "ad";
+  id: string | null;
+  name: string;
+  field: string;
+  expected: string;
+  actual: string;
+  /** True when it can spend wrongly now: pause the ad (ad level) or the campaign (campaign/ad set level). */
+  pause: boolean;
+}
+
+export interface ReviewLine { id: string; name: string; effectiveStatus: string; notes: string[] }
+
+/** Graph returns nested fields as objects; the form we POST stores them as JSON strings. Read both. */
+const obj = (v: unknown): Record<string, unknown> => {
+  if (typeof v === "string") {
+    try { return obj(JSON.parse(v)); } catch { return {}; }
+  }
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+};
+const arr = (v: unknown): unknown[] => {
+  if (typeof v === "string") {
+    try { return arr(JSON.parse(v)); } catch { return []; }
+  }
+  return Array.isArray(v) ? v : [];
+};
+const str = (v: unknown) => (v === undefined || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v)).slice(0, 300);
+const sameSet = (a: unknown, b: readonly string[]) => {
+  const x = arr(a).map(String).sort();
+  const y = [...b].sort();
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+};
+const num = (v: unknown) => (v === undefined || v === null || v === "" ? null : Number(v));
+const REJECTED = new Set(["DISAPPROVED", "WITH_ISSUES"]);
+
+export function compareLive(expected: ExpectedLive, live: LiveTree): Mismatch[] {
+  const out: Mismatch[] = [];
+  const c = live.campaign;
+  const campaignOn = c?.status === "ACTIVE";
+  const add = (level: Mismatch["level"], id: string | null, name: string, field: string, exp: unknown, act: unknown, pause: boolean) =>
+    out.push({ level, id, name, field, expected: str(exp), actual: str(act), pause });
+
+  if (!c) add("campaign", null, "campagne", "ontbreekt", "de campagne", "niet gevonden in Meta", false);
+  else {
+    if (c.status !== expected.status) add("campaign", c.id, "campagne", "status", expected.status, c.status, false);
+    if (c.objective !== "OUTCOME_TRAFFIC") add("campaign", c.id, "campagne", "objective", "OUTCOME_TRAFFIC", c.objective, campaignOn);
+    // Lower than approved is fine (Jarne may lower it); higher, missing or zero is not.
+    const daily = num(c.daily_budget);
+    if (daily === null || !(daily > 0) || daily > expected.dailyCents) add("campaign", c.id, "campagne", "daily_budget", `≤ ${expected.dailyCents}`, c.daily_budget, campaignOn);
+    const cap = num(c.spend_cap);
+    if (cap === null || !(cap > 0) || cap > expected.capCents) add("campaign", c.id, "campagne", "spend_cap", `≤ ${expected.capCents}`, c.spend_cap, campaignOn);
+  }
+
+  const s = live.adset;
+  if (!s) add("adset", null, ADSET_NAME, "ontbreekt", "de advertentieset", "niet gevonden in Meta", false);
+  else {
+    const n = ADSET_NAME;
+    const ruledOff = expected.pausedIds.includes(s.id);
+    if (ruledOff && s.status === "ACTIVE") add("adset", s.id, n, "status", "PAUSED", s.status, campaignOn);
+    else if (!ruledOff && expected.status === "ACTIVE" && s.status !== "ACTIVE") add("adset", s.id, n, "status", "ACTIVE", s.status, false);
+    if (s.optimization_goal !== "LANDING_PAGE_VIEWS") add("adset", s.id, n, "optimization_goal", "LANDING_PAGE_VIEWS", s.optimization_goal, campaignOn);
+    const t = obj(s.targeting);
+    const countries = obj(t.geo_locations).countries;
+    if (!sameSet(countries, COUNTRIES)) add("adset", s.id, n, "countries", COUNTRIES.join(","), arr(countries).join(","), campaignOn);
+    if (num(t.age_min) !== 25) add("adset", s.id, n, "age_min", 25, t.age_min, campaignOn);
+    if (num(t.age_max) !== 65) add("adset", s.id, n, "age_max", 65, t.age_max, campaignOn);
+    const want: [string, readonly string[]][] = [["publisher_platforms", ["instagram", "facebook"]], ["instagram_positions", ["reels", "story"]], ["facebook_positions", ["facebook_reels", "story"]]];
+    for (const [k, v] of want) if (!sameSet(t[k], v)) add("adset", s.id, n, k, v.join(","), arr(t[k]).join(","), campaignOn);
+    if (s.dsa_beneficiary !== expected.dsaBeneficiary) add("adset", s.id, n, "dsa_beneficiary", expected.dsaBeneficiary, s.dsa_beneficiary, campaignOn);
+    if (s.dsa_payor !== expected.dsaPayor) add("adset", s.id, n, "dsa_payor", expected.dsaPayor, s.dsa_payor, campaignOn);
+  }
+
+  const known = new Set(expected.ads.map((a) => a.name));
+  for (const e of expected.ads) {
+    const a = live.ads.find((x) => x.name === e.name);
+    if (!a) {
+      add("ad", null, e.name, "ontbreekt", "de advertentie", "niet gevonden in Meta", false);
+      continue;
+    }
+    const on = campaignOn && a.status === "ACTIVE";
+    const ruledOff = expected.pausedIds.includes(a.id);
+    if (ruledOff && a.status === "ACTIVE") add("ad", a.id, a.name, "status", "PAUSED", a.status, campaignOn);
+    else if (!ruledOff && expected.status === "ACTIVE" && a.status !== "ACTIVE") add("ad", a.id, a.name, "status", "ACTIVE", a.status, false);
+    if (a.effective_status && REJECTED.has(a.effective_status)) add("ad", a.id, a.name, "review", "goedgekeurd door Meta", a.effective_status, false);
+    const spec = obj(a.creative?.object_story_spec);
+    const vd = obj(spec.video_data);
+    const cta = obj(vd.call_to_action);
+    if (String(vd.message ?? "").trim() !== e.primaryText) add("ad", a.id, a.name, "message", e.primaryText, vd.message, on);
+    if (vd.title !== HEADLINE) add("ad", a.id, a.name, "title", HEADLINE, vd.title, on);
+    if (cta.type !== "LEARN_MORE") add("ad", a.id, a.name, "call_to_action", "LEARN_MORE", cta.type, on);
+    if (obj(cta.value).link !== LANDING_URL) add("ad", a.id, a.name, "link", LANDING_URL, obj(cta.value).link, on);
+    if (a.creative?.url_tags !== URL_TAGS) add("ad", a.id, a.name, "url_tags", URL_TAGS, a.creative?.url_tags, on);
+    const pixel = arr(a.tracking_specs).some((t) => arr(obj(t).fb_pixel).map(String).includes(expected.pixelId));
+    if (!pixel) add("ad", a.id, a.name, "pixel", expected.pixelId, arr(a.tracking_specs).length ? "andere pixel" : "geen", on);
+  }
+  // An ad Jarne did not approve (an old mix ad, a copy) must not run.
+  for (const a of live.ads) {
+    if (!known.has(a.name) && a.status === "ACTIVE") add("ad", a.id, a.name, "niet goedgekeurd", "uit", a.status, campaignOn);
+  }
+  return out;
+}
+
+/** Meta's review per ad: effective_status plus its feedback and issues, as short lines. */
+export function reviewOf(live: LiveTree): ReviewLine[] {
+  return live.ads.map((a) => {
+    const notes: string[] = [];
+    const fb = obj(a.ad_review_feedback);
+    for (const [k, v] of Object.entries(obj(fb.global))) notes.push(`${k}: ${str(v)}`);
+    for (const [place, rules] of Object.entries(obj(fb.placement_specific))) for (const [k, v] of Object.entries(obj(rules))) notes.push(`${place}: ${k}: ${str(v)}`);
+    for (const i of arr(a.issues_info)) {
+      const o = obj(i);
+      const t = [o.error_summary, o.error_message].filter((x) => typeof x === "string" && x).join(": ");
+      if (t) notes.push(t);
+    }
+    return { id: a.id, name: a.name, effectiveStatus: a.effective_status ?? "", notes: notes.map((n) => n.slice(0, 300)).slice(0, 6) };
+  });
+}
