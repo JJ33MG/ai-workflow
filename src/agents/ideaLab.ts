@@ -41,13 +41,39 @@ registerCouncilMember({
   },
 });
 
+/** A whole pitch has the lab's Dutch headings (22 Dec: the reviser sometimes returned only its English note). */
+export const looksLikePitch = (t: string) => /(^|\n)\s*Het idee\b/.test(t) && /Wat we verkopen/.test(t);
+/** The revised plan when it is a whole pitch, else the original pitch text. */
+export const pitchBody = (revised: string, original: string) => (revised.trim() && looksLikePitch(revised) ? revised : original);
+
+/**
+ * Repairs pitches stored before 22 Dec whose text was the reviser's note: the original pitch from the team thread, plus the
+ * team's conclusion. Safe to re-run (only touches bodies that are not a pitch).
+ */
+export async function repairPitchBodies(): Promise<number> {
+  const ideas = await db.idea.findMany({ where: { origin: "pitch" }, select: { id: true, title: true, body: true } });
+  const bad = ideas.filter((i) => !looksLikePitch(i.body ?? ""));
+  if (!bad.length) return 0;
+  const threads = await db.councilThread.findMany({ where: { finisher: "idea_lab" }, select: { id: true, payload: true, decision: true } });
+  let fixed = 0;
+  for (const i of bad) {
+    const t = threads.find((x) => ((x.payload ?? {}) as { pitch?: PitchInput }).pitch?.title === i.title);
+    const original = ((t?.payload ?? {}) as { pitch?: PitchInput }).pitch?.body ?? "";
+    if (!looksLikePitch(original)) continue;
+    const summary = ((t?.decision ?? {}) as { summary?: string }).summary;
+    await db.idea.update({ where: { id: i.id }, data: { body: `${original}${summary ? `\n\nHet team: ${summary}` : ""}`.slice(0, 3800) } });
+    fixed++;
+  }
+  return fixed;
+}
+
 // Pitch to the team first (Jarne, 16 Dec: "naar het team komt om het te pitchen ... en dan pas komt hij met een plan naar
 // mij"): the revised plan becomes the pitch for Jarne, with the team's changes and the link to the conversation.
 registerPitchFinisher("idea_lab", async (t, revised) => {
   const p = (t.payload ?? {}) as { pitch?: PitchInput; runId?: string; title?: string };
   if (!p.pitch) return "Geen pitch meer gevonden";
   const team = revised.fromTeam ? `\n\nHet team: ${revised.changes}` : revised.summary && revised.summary !== t.topic ? `\n\n${revised.summary}` : "\n\nHet team antwoordde niet binnen 24 uur.";
-  const body = `${(revised.fromTeam && revised.plan.trim() ? revised.plan : p.pitch.body ?? "").slice(0, 3400)}${team}\nGesprek: ${t.link}`.slice(0, 3800);
+  const body = `${(revised.fromTeam ? pitchBody(revised.plan, p.pitch.body ?? "") : p.pitch.body ?? "").slice(0, 3400)}${team}\nGesprek: ${t.link}`.slice(0, 3800);
   const idea = await createPitch({ ...p.pitch, body });
   if (p.runId && p.title) await db.ideaCandidate.updateMany({ where: { runId: p.runId, title: p.title, ideaId: null }, data: { ideaId: idea.id } });
   return "Herziene pitch naar Jarne (Ideeën)";
@@ -228,7 +254,8 @@ export async function feedbackCalibration(max = 6) {
  */
 export async function resendOpenPitches(now = new Date()) {
   const open = await db.idea.findMany({ where: { status: "new", origin: "pitch" }, orderBy: { createdAt: "asc" }, select: { id: true, title: true } });
-  for (const i of open) await queueIdea(i.id, now);
+  // 22 Dec (Jarne): pitches live on the dashboard only; nothing is sent again, this just lists what waits there.
+  void now;
   return { count: open.length, titles: open.map((i) => i.title), link: feedbackLink(config.publicUrl) };
 }
 
@@ -683,6 +710,7 @@ export async function labView(now = new Date()) {
   const candidates = latest ? await db.ideaCandidate.findMany({ where: { runId: latest.runId }, orderBy: { total: "desc" } }) : [];
   const built = await db.idea.findMany({ where: { status: { in: ["build", "done"] } }, orderBy: { decidedAt: "desc" }, take: 20, select: { id: true, title: true, status: true, businessId: true } });
   await seedFeedback();
+  await repairPitchBodies().catch(() => 0);
   const [feedbackRows, steer, fromJarne] = await Promise.all([loadFeedback(200), getSetting<JarneSteer>(STEER_KEY), feedbackCalibration()]);
   const byIdea: Record<string, { id: string; text: string; vote: string | null; source: string; at: Date }[]> = {};
   for (const f of feedbackRows) if (f.ideaId) (byIdea[f.ideaId] ??= []).push({ id: f.id, text: f.text, vote: f.vote, source: f.source, at: f.createdAt });

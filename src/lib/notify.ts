@@ -400,25 +400,20 @@ async function flushOutbox(now: Date, p: Policy, t: Transport, res: TickResult) 
     }
     await db.setting.deleteMany({ where: { key: { in: approvalIds.map((id) => `${OUT}approval.${id}`) } } });
   }
-  // Ideas: still new, one message each while the cap allows; the rest goes into the digest as a line.
+  // Ideas (22 Dec, Jarne: "er is geen logica dat je het mij op Telegram stuurt als ik op het agency brain moet reageren"):
+  // a pitch is never a Telegram message; it waits on the dashboard's Ideeën page, with one digest line and its link.
   const ideaIds = out.filter((o) => o.value.category === "idea").map((o) => o.value.refId);
   if (ideaIds.length) {
     const ideas = await db.idea.findMany({ where: { id: { in: ideaIds }, status: "new" }, orderBy: { createdAt: "asc" } });
     for (const i of ideas) {
-      if (left > 0) {
-        const sources = i.sources as { url: string }[];
-        // 22 Dec: every pitch carries the link to give (or dictate) feedback on the dashboard.
-        const feedbackUrl = ideaFeedbackLink(config.publicUrl, i.id);
-        const text = i.origin === "pitch" ? formatPitch({ ...i, sources }, { feedbackUrl }) : formatIdea({ ...i, sources }, { feedbackUrl });
-        await t.text(text, ideaButtons(i.id));
-        await record({ category: "idea", kind: "idea", text: i.title, status: "sent", chars: text.length }, now);
-        res.ideas++;
-        left--;
-      } else {
-        await toDigest("ideeen", `${cut(i.title, 50)} (wacht in Ideeën)`, { kind: "idea", now });
-        await record({ category: "idea", kind: "idea", text: i.title, status: "folded" }, now);
-        res.folded++;
-      }
+      await record({ category: "idea", kind: "idea", text: i.title, status: "folded" }, now);
+      res.folded++;
+    }
+    if (ideas.length) {
+      // One line (replaced, not repeated) with the link; the pitches themselves are on the Ideeën page.
+      const waiting = await db.idea.count({ where: { status: "new", origin: "pitch" } });
+      const n = Math.max(waiting, ideas.length);
+      await toDigest("ideeen", `${n} pitch${n === 1 ? "" : "es"} op het dashboard: ${ideaFeedbackLink(config.publicUrl)}`, { kind: "idea", key: "ideas-waiting", now });
     }
     await db.setting.deleteMany({ where: { key: { in: ideaIds.map((id) => `${OUT}idea.${id}`) } } });
   }

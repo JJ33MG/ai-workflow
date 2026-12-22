@@ -59,8 +59,8 @@ describe.skipIf(!url)("Telegram policy (lib/notify.ts)", async () => {
     expect(await n.telegramTick(prague("03:00"), t)).toMatchObject({ quiet: true, approvals: 0, ideas: 0 });
     expect(await n.telegramTick(prague("07:55"), t)).toMatchObject({ quiet: true });
     expect(out).toEqual([]);
-    expect(await n.telegramTick(prague("08:00"), t)).toMatchObject({ quiet: false, approvals: 1, ideas: 1 });
-    expect(out.map((o) => o.kind)).toEqual(["media", "text"]);
+    expect(await n.telegramTick(prague("08:00"), t)).toMatchObject({ quiet: false, approvals: 1, ideas: 0 });
+    expect(out.map((o) => o.kind)).toEqual(["media"]);
   });
 
   it("an approval still carries its media and buttons; several together are one album with buttons per item", async () => {
@@ -90,29 +90,25 @@ describe.skipIf(!url)("Telegram policy (lib/notify.ts)", async () => {
     expect(out).toEqual([]);
   });
 
-  it("ideas go out in the fixed short format with Ja / Nee / Later", async () => {
+  // 22 Dec (Jarne: "er is geen logica dat je het mij op Telegram stuurt als ik op het agency brain moet reageren"):
+  // a pitch is never a Telegram message; it waits on the dashboard's Ideeën page, with one digest line and the link.
+  it("ideas never go out as a Telegram message: one digest line each, pointing to the dashboard", async () => {
     const i = await idea(1);
     await n.queueIdea(i.id);
-    await n.telegramTick(prague("13:00"), t);
-    expect(out).toHaveLength(1);
-    const [m] = out;
-    expect(m.text.split("\n")).toEqual([
-      "💡 Idee 1",
-      "Wat: Een site die iets doet.",
-      "Verdienen: €300-800/maand na 3 maanden, zoals concurrent X (bron: example.com)",
-      "Kost: €0, 4 uur van jou · moeite laag",
-      "Risico: Weinig vraag in de winter.",
-      // 22 Dec: the place to give (or dictate) feedback on the dashboard.
-      expect.stringMatching(new RegExp(`^🎙️ Jouw mening stuurt het lab; zonder reactie beslist Claude op het bewijs\\. Zeg waarom \\(typen of inspreken\\): .*/dashboard/#ideas\\?idea=${i.id}$`)),
-    ]);
-    expect(m.buttons!.flat().map((b) => b.text)).toEqual(["👍 Ja", "👎 Nee", "🕐 Later"]);
+    expect(await n.telegramTick(prague("13:00"), t)).toMatchObject({ ideas: 0, folded: 1 });
+    expect(out).toEqual([]);
+    expect((await n.telegramTick(prague("21:05"), t)).digest).toBe("evening");
+    expect(out.at(-1)!.text).toMatch(/💡 Ideeën: 1 pitch op het dashboard: \S*\/dashboard\/#ideas/);
   });
 
   it("the daily cap folds the rest into the next digest, noted as (+N in het overzicht)", async () => {
     await setSetting("telegram.policy", { dailyCap: 2 });
-    for (let k = 1; k <= 3; k++) await n.queueIdea((await idea(k)).id);
-    const r = await n.telegramTick(prague("13:00"), t);
-    expect(r).toMatchObject({ ideas: 2, folded: 1 });
+    // Two approvals today already fill the cap of 2 (ideas no longer count: they are never sent).
+    await n.queueIdea((await idea(3)).id);
+    for (let k = 1; k <= 2; k++) {
+      await n.queueApproval((await video(10 + k)).id);
+      await n.telegramTick(prague(`12:0${k}`), t);
+    }
     expect(out).toHaveLength(2);
     const a = await video(1);
     await n.queueApproval(a.id);
@@ -125,8 +121,8 @@ describe.skipIf(!url)("Telegram policy (lib/notify.ts)", async () => {
     expect((await n.telegramTick(prague("21:05"), t)).digest).toBe("evening");
     const digest = out.at(-1)!;
     expect(digest.text.split("\n")[0]).toMatch(/^🌙 Avond · .* \(\+2 in het overzicht\)$/);
-    expect(digest.text).toMatch(/💡 Ideeën: Idee 3 \(wacht in Ideeën\)/);
-    expect(digest.text).toMatch(/🟡 1 wacht op jouw akkoord/);
+    expect(digest.text).toMatch(/💡 Ideeën: \d+ pitch(es)? op het dashboard: /);
+    expect(digest.text).toMatch(/🟡 3 wachten? op jouw akkoord/);
     expect(digest.buttons!.flat().map((b) => b.callback_data)).toContain("pending:all");
   });
 

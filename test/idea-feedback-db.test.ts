@@ -162,20 +162,27 @@ describe.skipIf(!url)("idea feedback (DB)", async () => {
     expect(quotes).toContain("Jarne over het Ideeënlab: Geen Amazon-verkoop of Amazon-merkcontent");
   });
 
-  it("re-sends every open pitch into Telegram's idea queue (with the feedback link in the message)", async () => {
+  it("repairs a pitch whose stored text was the reviser's note, from the team thread's original pitch", async () => {
+    const pitch = "💡 Repair Me\n\nHet idee\nKorte clips.\n\nWat we verkopen en aan wie (prijs)\n$2.400.";
+    const i = await newIdea("Repair Me", { body: "Revised pitch in Dutch keeping the strong parts." });
+    const ok = await newIdea("Fine One", { body: `💡 Fine One\n\nHet idee\nX.\n\nWat we verkopen en aan wie (prijs)\nY.` });
+    const th = await db.councilThread.create({ data: { topic: "Pitch: Repair Me", kind: "pitch", participants: [], pendingFor: [], audience: [], businessIds: [], finisher: "idea_lab",
+      payload: { pitch: { title: "Repair Me", body: pitch } }, decision: { summary: "Eerst 1 sample en 10 gesprekken." } } });
+    expect(await lab.repairPitchBodies()).toBe(1);
+    expect((await db.idea.findUniqueOrThrow({ where: { id: i.id } })).body).toBe(`${pitch}\n\nHet team: Eerst 1 sample en 10 gesprekken.`);
+    expect((await db.idea.findUniqueOrThrow({ where: { id: ok.id } })).body).toContain("Fine One");
+    expect(await lab.repairPitchBodies()).toBe(0);
+    await db.councilThread.delete({ where: { id: th.id } });
+  });
+
+  it("lists the open pitches with the dashboard link and sends nothing to Telegram (22 Dec)", async () => {
     const a = await newIdea("Open A");
     await newIdea("Decided B", { status: "no" });
     await newIdea("Short card C", { origin: "daily" });
     const r = await lab.resendOpenPitches(NOW);
     expect(r).toMatchObject({ count: 1, titles: ["Open A"] });
     expect(r.link).toMatch(/\/dashboard\/#ideas$/);
-    expect(await getSetting(`tg.out.idea.${a.id}`)).toMatchObject({ category: "idea", refId: a.id });
-    const sent: string[] = [];
-    const { telegramTick } = await import("../src/lib/notify.js");
-    // 14:00 Prague: outside the quiet hours and both digest windows.
-    await telegramTick(new Date("2026-12-22T13:00:00Z"), { text: async (t: string) => { sent.push(t); }, media: async () => {}, album: async () => {} });
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatch(/Jouw mening stuurt het lab; zonder reactie beslist Claude op het bewijs\. Zeg waarom \(typen of inspreken\): .*\/dashboard\/#ideas\?idea=/);
+    expect(await getSetting(`tg.out.idea.${a.id}`)).toBeNull();
   });
 
   it("Overleg: a reviewer with nothing relevant stays silent; with no reviews the pitch goes on without a revision call", async () => {

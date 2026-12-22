@@ -80,26 +80,15 @@ describe.skipIf(!url)("pitches through the Telegram policy", async () => {
     await db.idea.deleteMany();
   });
 
-  it("waits for the quiet hours to end, then sends the long text with Ja / Nee / Later; the dashboard row has it", async () => {
+  // 22 Dec (Jarne): a pitch is never a Telegram message; the full text waits on the dashboard, the digest gets one line.
+  it("never sends the pitch on Telegram: the dashboard row has the full text, the digest one line with its link", async () => {
     const body = `🎄 Kerstmarkt-radar\n${"Uitleg. ".repeat(100)}\nBron: example.com`;
     const idea = await createPitch(parsePitch({ ...base, body }), prague("03:00"));
     expect(idea).toMatchObject({ origin: "pitch", status: "new", body });
     expect(await n.telegramTick(prague("03:05"), t)).toMatchObject({ quiet: true, ideas: 0 });
-    expect(out).toHaveLength(0);
-    expect(await n.telegramTick(prague("08:00"), t)).toMatchObject({ ideas: 1 });
-    // 22 Dec: the pitch, then the link to give (or dictate) feedback on the dashboard.
-    expect(out[0].text.startsWith(`${body}\n\n🎙️ Jouw mening stuurt het lab`)).toBe(true);
-    expect(out[0].text).toMatch(new RegExp(`/dashboard/#ideas\\?idea=${idea.id}$`));
-    expect(out[0].buttons?.[0].map((b) => b.callback_data)).toEqual([`idea_build:${idea.id}`, `idea_no:${idea.id}`, `idea_later:${idea.id}`]);
-  });
-
-  it("respects the daily cap: what does not fit becomes a digest line", async () => {
-    await db.setting.create({ data: { key: "telegram.policy", value: { dailyCap: 1 } } });
-    await createPitch(parsePitch({ ...base, title: "A", body: "Pitch A" }), prague("07:00"));
-    await createPitch(parsePitch({ ...base, title: "B", body: "Pitch B" }), prague("07:01"));
-    expect(await n.telegramTick(prague("09:00"), t)).toMatchObject({ ideas: 1, folded: 1 });
-    expect(out[0].text.split("\n")[0]).toBe("Pitch A");
-    expect(out.some((o) => o.text.startsWith("Pitch B"))).toBe(false); // B waits in Ideeën, as a line in the morning digest
-    expect(out.at(-1)?.text).toContain("+1 in het overzicht");
+    expect(await n.telegramTick(prague("09:00"), t)).toMatchObject({ ideas: 0, folded: 1 });
+    expect(out.some((o) => o.text.includes("Uitleg."))).toBe(false);
+    // The line rides on the next digest (here the morning one, sent in the same 09:00 tick).
+    expect(out.map((o) => o.text).join("\n")).toMatch(/pitch(es)? op het dashboard: \S*\/dashboard\/#ideas/);
   });
 });

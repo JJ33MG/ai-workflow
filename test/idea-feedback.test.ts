@@ -170,3 +170,17 @@ describe("Overleg: a pitch goes only to agents it is relevant to (22 Dec)", () =
     expect(isEmptyContribution("In mijn cijfers openen advocaten 31% van de mails met een demo; start met 2 demo's.")).toBe(false);
   });
 });
+
+describe("the pitch text on the dashboard (22 Dec: the stored body was the reviser's English note, not the pitch)", async () => {
+  const { pitchBody, looksLikePitch } = await import("../src/agents/ideaLab.js");
+  const original = "💡 MoA Clip Factory\n\nHet idee\nKorte clips.\n\nWat we verkopen en aan wie (prijs)\n$2.400.";
+  it("keeps a revised plan only when it is a whole pitch, else the original pitch", () => {
+    expect(looksLikePitch(original)).toBe(true);
+    expect(looksLikePitch("Revised pitch in Dutch keeping the strong parts (narrow niche) and fixing the critic's concern.")).toBe(false);
+    expect(looksLikePitch("Herzien pitch in het Nederlands met dezelfde secties: idee, wat en aan wie, waarom niet zelf.")).toBe(false);
+    expect(pitchBody("Revised pitch in Dutch keeping the strong parts.", original)).toBe(original);
+    const revised = `${original}\n\nEerste stap: 1 sample en 10 gesprekken.`;
+    expect(pitchBody(revised, original)).toBe(revised);
+    expect(pitchBody("", original)).toBe(original);
+  });
+});
