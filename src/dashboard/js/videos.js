@@ -3,6 +3,7 @@
 // on its own; the "Zelf plaatsen" block switches that per business and platform (POST /api/autonomy).
 import { $, ago, api, empty, fill, h } from "./core.js";
 import { renderOutliers } from "./outliers.js";
+import { resetSummary } from "./roamgemReset.js";
 
 const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", roadgem: "RoamGem", clipping: "clipzss", whatif: "What If", "etsy-pod": "All You Can Wish" };
 let loaded = 0;
@@ -115,6 +116,37 @@ async function queuePanel() {
           h("span", { class: i.state === "blocked" || i.state === "jarne" ? "error-text" : "muted" }, i.at ? `${STATE[i.state]} ${when(i.at)}` : `${STATE[i.state]}${i.note ? `: ${i.note}` : ""}`)))) : null)));
   } catch {
     return null;
+  }
+}
+
+// 22 Dec (Jarne: "alles van de YouTube-pagina afhalen", the new mix format only): how many old RoamGem videos are private,
+// how many new ones wait, a warning when fewer than 10 wait, and the undo (POST /api/youtube/unprivatize).
+async function roamgemResetPanel() {
+  try {
+    const [status, queue] = await Promise.all([api("/api/youtube/privatize?channel=roamgem"), api("/api/videos/upload-queue")]);
+    const s = resetSummary(status, queue.find((c) => c.business === "routify") ?? null);
+    const undo = s.canUndo ? h("button", { class: "btn btn-sm", onclick: (e) => undoReset(e.currentTarget) }, "Ongedaan maken: oude video's weer publiek") : null;
+    return h("div", { class: "panel" },
+      h("h2", {}, "RoamGem YouTube"),
+      h("p", {}, h("strong", {}, s.headline)),
+      h("p", { class: "muted" }, `Voorraad nieuw formaat: ${s.stock}${s.restored ? ` · ${s.restored} eerder teruggezet` : ""}`),
+      s.warning ? h("p", { class: "error-text" }, s.warning) : null,
+      status.entries?.length ? h("details", {}, h("summary", {}, `Privé gezet (${status.entries.length})`), h("ul", {}, status.entries.map((e) => h("li", {}, e.title)))) : null,
+      undo ? h("div", { class: "vid-actions" }, undo) : null);
+  } catch {
+    return null;
+  }
+}
+
+async function undoReset(btn) {
+  if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "Zeker? Klik nog eens"; return; }
+  btn.disabled = true;
+  try {
+    const r = await api("/api/youtube/unprivatize", { method: "POST", body: JSON.stringify({ channel: "roamgem" }) });
+    btn.textContent = `${r.restored.length} weer publiek${r.failed.length ? `, ${r.failed.length} mislukt` : ""} ✓`;
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = e.message;
   }
 }
 
@@ -327,7 +359,7 @@ export async function renderVideos(force = false) {
     statuses = checks.videos ?? {};
     const groups = new Map();
     for (const v of list) groups.set(v.business, [...(groups.get(v.business) ?? []), v]);
-    fill("videos-body", await autonomyPanel(checks.log), await queuePanel(), await metaPanel(), await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
+    fill("videos-body", await autonomyPanel(checks.log), await roamgemResetPanel(), await queuePanel(), await metaPanel(), await approvedPanel(), await youtubePanel(), ...[...groups.entries()].map(([biz, vids]) =>
       h("div", { class: "panel" }, h("h2", {}, `${BUSINESS[biz] ?? biz} (${vids.length})`), h("div", { class: "vid-grid" }, vids.map(card)))));
   } catch (e) {
     fill("videos-body", empty(`Kon de video's niet laden: ${e.message}`));

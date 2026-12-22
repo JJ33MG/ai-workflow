@@ -33,7 +33,7 @@ export const redirectUri = () => `${config.publicUrl.replace(/\/$/, "")}/api/you
 
 /** client: the Google project the channel was linked through (1 = YOUTUBE_CLIENT_ID; missing on older links = 1). */
 export interface Link { title: string; refresh: Sealed; linkedAt: string; client?: number }
-const links = async () => (await getSetting<Record<string, Link>>(LINKS_KEY)) ?? {};
+export const links = async () => (await getSetting<Record<string, Link>>(LINKS_KEY)) ?? {};
 
 export async function linkedChannels() {
   return Object.entries(await links()).map(([id, l]) => ({ id, title: l.title, linkedAt: l.linkedAt, project: l.client ?? 1 }));
@@ -137,7 +137,7 @@ export async function postClip(videoUrl: string) {
 // Jarne, 7 Dec: each channel has its own Google project now, so approve several at once and the Brain spreads them:
 // The Sticks one a day at 19:45, The Black Box Files one a day at 18:00 (Jarne, 12 Dec: four a day stayed at 0-1
 // views), any other channel at 12:15 and 19:45 (Prague).
-const PLAN_KEY = "youtube.planned";
+export const PLAN_KEY = "youtube.planned";
 /** An upload that started without a recorded link (16 Dec): that video is never sent again by itself. */
 export const UPLOAD_STARTED_KEY = "youtube.uploadStarted";
 export const UPLOAD_SLOTS: Record<string, Slots> = {
@@ -145,7 +145,7 @@ export const UPLOAD_SLOTS: Record<string, Slots> = {
   "black-box-files": [[18, 0]],
   whatif: [[12, 45], [17, 30], [20, 30]],  // Jarne, 12 Dec: 2 a day; 21 Dec: 3 a day
 };
-type Planned = { videoUrl: string; channelId: string; at: string };
+export type Planned = { videoUrl: string; channelId: string; at: string };
 const DEFAULT_SLOTS: Slots = [[12, 15], [19, 45]];
 export const slotsOf = (business: string): Slots => UPLOAD_SLOTS[business] ?? DEFAULT_SLOTS;
 

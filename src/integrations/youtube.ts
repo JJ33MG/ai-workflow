@@ -138,6 +138,16 @@ export async function setPublic(accessToken: string, videoId: string, fetchImpl:
   if (!res.ok) throw new Error(`YouTube weigerde het publiceren (${res.status}): ${(await res.text()).slice(0, 200)}`);
 }
 
+/** 22 Dec (RoamGem reset): make a public video private again (views and stats stay; setPublic undoes it). 50 quota units. */
+export async function setPrivate(accessToken: string, videoId: string, fetchImpl: typeof fetch = fetch) {
+  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/videos?part=status", {
+    method: "PUT",
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ id: videoId, status: { privacyStatus: "private", selfDeclaredMadeForKids: false, embeddable: true } }),
+  });
+  if (!res.ok) throw new Error(`YouTube weigerde het privé zetten (${res.status}): ${(await res.text()).slice(0, 200)}`);
+}
+
 /** 7 Dec: change a video's title, description, tags and category (a Short gets the link of its long video). */
 export async function updateSnippet(accessToken: string, videoId: string, snippet: unknown, fetchImpl: typeof fetch = fetch) {
   const res = await fetchImpl("https://www.googleapis.com/youtube/v3/videos?part=snippet", {

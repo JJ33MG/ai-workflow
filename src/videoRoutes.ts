@@ -10,13 +10,14 @@ import { STATS_KEY } from "./lib/youtubeStats.js";
 import { SOCIAL_KEY } from "./lib/socialStats.js";
 import * as meta from "./integrations/meta.js";
 import { dailyCapCents, generateImages, spentTodayCents, startVideo, videoStatus, type ImageRequest, type VideoRequest } from "./lib/imagine.js";
-import { approvedVideos, dropVideo, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo } from "./lib/videoPosts.js";
+import { approvedVideos, keepVideo, markPosted, saveCaptions, saveThumb, setUploadKit, videoLibrary, requestVideoPost, saveVideo } from "./lib/videoPosts.js";
 import { platformPauses, retryFailedAfterReconnect, retryPlatform, setPlatformCap, setPlatformPause } from "./lib/socialVideo.js";
 import { AUTONOMY_ROWS, autonomy, setAutonomy } from "./lib/autonomy.js";
 import { autopostLog, videoStatuses } from "./lib/autopost.js";
 import { agentLogger } from "./lib/logger.js";
 import { enqueue } from "./lib/tasks.js";
 import { outliersView, saveRefs, scoreHooks } from "./agents/ytOutliers.js";
+import { dropLibraryVideo, privatizeChannel, privatizeStatus, unprivatizeChannel } from "./agents/youtubeReset.js";
 import { isNiche } from "./lib/ytOutliers.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
@@ -302,7 +303,33 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
 
   app.delete("/api/videos/library", requireAdmin, async (req, res) => {
     const url = String((req.body as { videoUrl?: string } | undefined)?.videoUrl ?? req.query.videoUrl ?? "");
-    res.json({ removed: await dropVideo(url) });
+    // 22 Dec: also its planned slot, waiting jobs and open approvals; later videos move forward.
+    res.json(await dropLibraryVideo(url));
+  });
+
+  // 22 Dec (RoamGem reset): every public video of the channel private except the new format; recorded so it can be undone.
+  app.post("/api/youtube/privatize", requireAdmin, async (req, res) => {
+    const b = (req.body ?? {}) as { channel?: string; keepVideoIds?: unknown; dryRun?: boolean };
+    try {
+      const keep = Array.isArray(b.keepVideoIds) ? b.keepVideoIds.map(String).filter((x) => /^[\w-]{6,20}$/.test(x)) : [];
+      res.json(await privatizeChannel({ channel: String(b.channel ?? ""), keepVideoIds: keep, dryRun: b.dryRun === true }));
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post("/api/youtube/unprivatize", requireAdmin, async (req, res) => {
+    const b = (req.body ?? {}) as { channel?: string; videoIds?: unknown };
+    try {
+      res.json(await unprivatizeChannel({ channel: String(b.channel ?? ""), videoIds: Array.isArray(b.videoIds) ? b.videoIds.map(String) : undefined }));
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.get("/api/youtube/privatize", requireAdmin, async (req, res) => {
+    try { res.json(await privatizeStatus(String(req.query.channel ?? "roamgem"))); }
+    catch (err) { res.status(400).json({ error: (err as Error).message }); }
   });
 
   app.get("/api/videos/approved", requireAdmin, async (_req, res) => {
