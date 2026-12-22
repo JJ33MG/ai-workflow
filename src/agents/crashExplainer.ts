@@ -9,7 +9,7 @@ import { fetchCaseFiles, purgeDueCases } from "../lib/crashFiles.js";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import { askText } from "../lib/claude.js";
-import { processInboxes, type ReplyInfo, replyAlert } from "../lib/crashIntake.js";
+import { inboxSummary, processInboxes, type ReplyInfo, replyAlert } from "../lib/crashIntake.js";
 import { draftFollowUps, nightlyTargets, sendTick, stuckSending } from "../lib/crashSending.js";
 import { toDigest, urgent } from "../lib/notify.js";
 import { runCrashLearnDaily, runCrashLearnPropose, runCrashLearnRetro } from "./crashLearning.js";
@@ -114,7 +114,9 @@ export const crashExplainerAgent: AgentDefinition = {
     process_inbox: async (_p, { log }) => {
       // Review (16 Dec): a firm's reply is time-critical money: to Jarne at once with a draft that is never sent by itself.
       const r = await processInboxes({ onReply: (reply) => replyAlert(reply, { draft: draftReply, send: (text) => urgent(text, { kind: "crash_reply" }) }) });
-      await log.info(`Bounces/antwoorden verwerkt`, r);
+      // 22 Dec (audit): only a run that processed something is logged (it runs every 20 minutes).
+      const line = inboxSummary(r);
+      if (line) await log.info(line, r);
       return r;
     },
     // Case files (Jarne, 15 Dec): copy the firm's file into encrypted storage, and purge 30 days after delivery.

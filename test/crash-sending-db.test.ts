@@ -316,6 +316,20 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     }
   });
 
+  // 22 Dec (audit): bot sign-ups from a look-alike domain reached the waitlist. A filled honeypot, a look-alike of our own
+  // domain, or too many sign-ups in an hour are refused (nothing stored); a real firm still gets on.
+  it("waitlist: a filled honeypot, a look-alike of our domain and a burst of sign-ups are refused", async () => {
+    await db.crashWaitlist.deleteMany();
+    const now = new Date("2026-12-22T12:00:00Z");
+    expect(await ce.joinWaitlist({ email: "info@aussie.test", consent: "on", country: "AU", trap: "http://x", now })).toEqual({ ok: false });
+    expect(await ce.joinWaitlist({ email: "info@crashexpIainer.com", consent: "on", country: "AU", now })).toEqual({ ok: false });
+    expect(await ce.joinWaitlist({ email: "x@crash-explainer.co", consent: "on", country: "AU", now })).toEqual({ ok: false });
+    expect(await ce.joinWaitlist({ email: "info@aussie.test", consent: "on", country: "AU", now })).toMatchObject({ ok: true });
+    for (let i = 0; i < 4; i++) await ce.joinWaitlist({ email: `a${i}@firm${i}.test`, consent: "on", country: "NZ", now });
+    expect(await db.crashWaitlist.count()).toBe(ce.WAITLIST_PER_HOUR);
+    await db.crashWaitlist.deleteMany();
+  });
+
   // ---------------------------------------------------------------- 17 Dec: pre-send check, logged resume, why it stopped
   const dnsErr = (code: string) => Object.assign(new Error(code), { code });
   const mxWithout = (...dead: string[]) => async (d: string) => { if (dead.includes(d)) throw dnsErr("ENODATA"); return [{ exchange: "mx.test", priority: 10 }]; };

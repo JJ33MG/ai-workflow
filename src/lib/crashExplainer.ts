@@ -946,7 +946,7 @@ export async function createOrder(b: Record<string, unknown>, notify: (text: str
   const v = validateOrder(b, s);
   if (!v.ok) {
     if (!v.notServed) return v;
-    const w = await joinWaitlist({ email: b.notifyEmail, consent: b.notifyConsent, country: v.notServed.code });
+    const w = await joinWaitlist({ email: b.notifyEmail, consent: b.notifyConsent, country: v.notServed.code, trap: b.fax, now });
     return { ...v, waitlisted: w.ok, removeToken: w.ok ? w.token : undefined };
   }
   const since = new Date(now.getTime() - 24 * 3600_000);
@@ -1013,10 +1013,31 @@ export async function addCases(token: string, b: Record<string, unknown>, notify
 // ------------------------------------------------------------------ waitlist ("notify me when you open in my country")
 export const WAITLIST_CONSENT = "Yes, e-mail me once when Crash Explainer starts serving firms in my country. I can remove my address at any time.";
 
-/** Stores an address only with the box ticked (explicit consent), one row per address and country; deletable by token. */
-export async function joinWaitlist(b: { email: unknown; consent: unknown; country: string }): Promise<{ ok: true; token: string } | { ok: false }> {
+/** (22 Dec, audit: bot sign-ups) At most this many new waitlist addresses an hour, from everyone together. */
+export const WAITLIST_PER_HOUR = 3;
+const levenshtein = (a: string, b: string) => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+};
+/** An address at our own domain or one that looks like it (crashexpiainer.com, crash-explainer.co): bots, never a firm. */
+export function lookAlikeOfOurs(email: string): boolean {
+  const host = email.split("@")[1] ?? "";
+  return host.split(".").some((label) => levenshtein(label.replace(/[-_]/g, ""), "crashexplainer") <= 2);
+}
+
+/**
+ * Stores an address only with the box ticked (explicit consent), one row per address and country; deletable by token.
+ * 22 Dec (audit): never with the waitlist honeypot filled (`trap`), never an address at a look-alike of our own domain,
+ * and at most WAITLIST_PER_HOUR new addresses an hour.
+ */
+export async function joinWaitlist(b: { email: unknown; consent: unknown; country: string; trap?: unknown; now?: Date }): Promise<{ ok: true; token: string } | { ok: false }> {
   const email = str(b.email, 200).toLowerCase();
   if (!email || !EMAIL.test(email) || !ticked(b.consent)) return { ok: false };
+  if (str(b.trap) || lookAlikeOfOurs(email)) return { ok: false };
+  const now = b.now ?? new Date();
+  if ((await db.crashWaitlist.count({ where: { createdAt: { gte: new Date(now.getTime() - 3600_000) } } })) >= WAITLIST_PER_HOUR) return { ok: false };
   const country = b.country.toUpperCase().slice(0, 8);
   const { randomBytes } = await import("node:crypto");
   const row = await db.crashWaitlist.upsert({

@@ -149,6 +149,15 @@ export async function processInboxes(o: { reader?: ImapReader; now?: Date; onRep
 }
 
 /** The first lines of a reply, without the quoted mail below it. */
+const KIND_NL: Record<InboundKind, string> = { hard_bounce: "harde bounce(s)", soft_bounce: "zachte bounce(s)", complaint: "klacht(en)", reply: "antwoord(en)", unsubscribe: "afmelding(en)", other: "ander(e)" };
+/** (22 Dec, audit: the log was flooded every 20 minutes) One line of what an inbox run processed, or null when nothing came in. */
+export function inboxSummary(r: { read: Record<string, Record<InboundKind, number>>; skipped?: string[] }): string | null {
+  const total: Partial<Record<InboundKind, number>> = {};
+  for (const box of Object.values(r.read)) for (const [k, n] of Object.entries(box) as [InboundKind, number][]) total[k] = (total[k] ?? 0) + n;
+  const parts = (Object.keys(KIND_NL) as InboundKind[]).filter((k) => (total[k] ?? 0) > 0).map((k) => `${total[k]} ${KIND_NL[k]}`);
+  return parts.length ? `Bounces/antwoorden verwerkt: ${parts.join(", ")}` : null;
+}
+
 export function firstLines(text: string, maxLines = 6, maxChars = 500): string {
   const lines: string[] = [];
   for (const l of text.replace(/\r/g, "").split("\n")) {

@@ -1,4 +1,5 @@
 import { isActiveBusiness } from "../businesses.js";
+import { daysWithoutRevenue } from "../lib/revenueDays.js";
 import { config } from "../config.js";
 import { db, getSetting } from "../db.js";
 import { askText, isClaudeConfigured } from "../lib/claude.js";
@@ -131,7 +132,8 @@ async function revenueWatch(now: Date) {
   const since = lastSale?.occurredAt ?? (await db.cost.findFirst({ orderBy: { occurredAt: "asc" }, select: { occurredAt: true } }))?.occurredAt;
   if (!since) return {};
   const costs = await db.cost.findMany({ where: { occurredAt: { gte: since } }, select: { amountCents: true, currency: true } });
-  return { daysWithoutRevenue: Math.floor((now.getTime() - since.getTime()) / 86_400_000), costSinceRevenueCents: sumEur(costs) };
+  // 22 Dec (audit): one shared count (Prague calendar days), so the digest and the status always say the same number.
+  return { daysWithoutRevenue: daysWithoutRevenue(since, now), costSinceRevenueCents: sumEur(costs) };
 }
 
 export function formatBriefing(d: BriefingData, focus?: string): string {

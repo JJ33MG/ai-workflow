@@ -26,3 +26,14 @@ describe("replyAlert", () => {
     expect(sent[0]).toMatch(/geen concept/i);
   });
 });
+
+// 22 Dec (audit): "Bounces/antwoorden verwerkt" filled the log every 20 minutes; only a run that processed something logs.
+describe("inboxSummary", async () => {
+  const { inboxSummary } = await import("../src/lib/crashIntake.js");
+  it("is null when nothing was read, else names what came in", () => {
+    const none = { hard_bounce: 0, soft_bounce: 0, complaint: 0, reply: 0, unsubscribe: 0, other: 0 };
+    expect(inboxSummary({ read: { "a@x": none }, skipped: [] })).toBeNull();
+    expect(inboxSummary({ read: {}, skipped: [] })).toBeNull();
+    expect(inboxSummary({ read: { "a@x": { ...none, reply: 1, hard_bounce: 2 } }, skipped: [] })).toBe("Bounces/antwoorden verwerkt: 2 harde bounce(s), 1 antwoord(en)");
+  });
+});
