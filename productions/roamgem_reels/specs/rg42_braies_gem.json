@@ -1,0 +1,150 @@
+{
+  "_what": "Concept 3, famous place -> nearby gem (RoamGem 42): Lago di Braies -> Cascate di Fanes, 11 km away. Copy of specs/pilot3_hallstatt_gem.json; trip planned 22 Dec on roamgem.com.",
+  "slug": "braies_gem",
+  "out_prefix": "rg42",
+  "work": "/tmp/claude-0/reel42",
+  "trip_id": "cmxy609aw002fn1k3sf1q1l5i",
+  "trip_title": "Munich to Lago di Braies",
+  "plan_typing": {
+    "from": "Munich",
+    "to": "Lago di Braies",
+    "days": "3"
+  },
+  "gem_day": 2,
+  "gem_name": "Cascate di Fanes",
+  "gem_rated_text": "Real place, rated 4.8",
+  "gem_photo": "gem/fanes1600.jpg",
+  "gem_photo_center_x": 0.56,
+  "music": "music/871.mp3",
+  "music_rise": 41.3,
+  "clips": {
+    "hook": {
+      "file": "clips/390035.mp4",
+      "start": 0.3,
+      "x": 0.5
+    },
+    "tease": {
+      "file": "clips/224004.mp4",
+      "start": 3.0,
+      "x": 0.5
+    }
+  },
+  "hooks": [
+    "Everyone goes to Lago di Braies. 11 km away is this.",
+    "You've seen Lago di Braies. Have you seen this?",
+    "Lago di Braies has the crowds. This waterfall is 11 km away.",
+    "The Dolomites' most famous lake, and the 4.8-star waterfall 11 km away.",
+    "Done with Lago di Braies? Drive 11 km to this."
+  ],
+  "hook_pick": 0,
+  "lines": [
+    [
+      "h1",
+      "Everyone goes to Lahgo dee Brah-yes."
+    ],
+    [
+      "h2",
+      "But eleven kilometres away, there's this."
+    ],
+    [
+      "g",
+      "The Fahness waterfalls, near Cortina. Rated four point eight, by over fifteen hundred Google reviewers."
+    ],
+    [
+      "p",
+      "And you don't need to know it exists. You type Munich to Lahgo dee Brah-yes into RoamGem,"
+    ],
+    [
+      "d",
+      "and on day two, from Innsbruck to the lake, there it is, right on your drive."
+    ],
+    [
+      "c",
+      "A real place, checked on Google. One tap opens it in Maps."
+    ],
+    [
+      "x",
+      "Save this for your Dolomites trip."
+    ]
+  ],
+  "secs_b": {
+    "h1": 2.0,
+    "h2": 1.9,
+    "g": 4.4,
+    "p": 3.6,
+    "d": 4.6,
+    "c": 4.0,
+    "x": 2.2
+  },
+  "text": {
+    "hook": [
+      [
+        "EVERYONE GOES TO",
+        "white"
+      ],
+      [
+        "LAGO DI BRAIES",
+        "gold"
+      ]
+    ],
+    "tease": [
+      [
+        "11 KM AWAY",
+        "gold"
+      ],
+      [
+        "IS THIS",
+        "white"
+      ]
+    ],
+    "gem": [
+      [
+        "CASCATE",
+        "white"
+      ],
+      [
+        "DI FANES",
+        "white"
+      ]
+    ],
+    "rating": "★ 4.8 · 1,568 Google reviews",
+    "distance": "11 km from Lago di Braies, as the crow flies",
+    "photo_credit": "Photo: Google Maps",
+    "plan_top": "HOW? TYPE YOUR ROUTE",
+    "plan_sub": "roamgem.com/plan",
+    "day_top": "DAY 2: ON YOUR DRIVE",
+    "day_sub": "Munich to Lago di Braies, a real RoamGem trip",
+    "card_top": "REAL · CHECKED ON GOOGLE",
+    "card_sub": "One tap: Open in Google Maps",
+    "save": [
+      [
+        "SAVE THIS",
+        "gold"
+      ],
+      [
+        "FOR YOUR DOLOMITES TRIP",
+        "white"
+      ]
+    ],
+    "thumb_top": [
+      [
+        "EVERYONE GOES TO",
+        "white"
+      ],
+      [
+        "LAGO DI BRAIES.",
+        "gold"
+      ]
+    ],
+    "thumb_bottom": [
+      [
+        "11 KM AWAY",
+        "gold"
+      ],
+      [
+        "IS THIS",
+        "white"
+      ]
+    ]
+  }
+}
