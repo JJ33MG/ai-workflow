@@ -94,6 +94,24 @@ From a video on the new rules for faceless channels. How they apply here:
   Qantas 1 (ATSB and its ASN copy) and Emirates 521 (gcaa.gov.ae) are refused by the session's network. Reports that
   can be read from here: NTSB (ntsb.gov) and AAIB reports stored on assets.publishing.service.gov.uk (newer ones; older
   AAIB PDFs on assets.digital.cabinet-office.gov.uk are refused).
+- 22 Dec (stats read 22 Dec 00:41 UTC; channel 34 videos, 1,245 views, 2 subscribers): the long videos since 11 Dec stay
+  at 2-12 views, and the two newest that have analytics hold almost nobody: Air Canada 759 (10:02) 2 views, 23 s average
+  (4%); Japan Airlines 516 (10:17) 2 views, 0 s. Both open on a calm scene-setting sentence ("San Francisco, just before
+  midnight…", "Tokyo, Haneda Airport…"), while the long videos that held best open on the event itself (US Airways 1549
+  53%, BA 9 37%). The only Short posted since 10 Dec, "An A350 hit a plane on the runway in Tokyo. 379 on board." (17
+  Dec), has 53 views at 21%: the best Black Box Short since 9 Dec, again an event plus a number of people. So (with
+  Jarne's "Hook first" rule of 21 Dec): from episode 16 the long video's first spoken line is the hook itself, with the
+  date and place only in the second line; the Short's intro starts with the same hook line.
+- **Hook log** (Jarne, 21 Dec: log which hook each video got, so the numbers show what works). Per video: hook (= title),
+  first spoken line, opening picture.
+  - Ep 16 FedEx 1432 / Southwest 708 (22 Dec), long and Short: "Cleared to land. A 737 with 128 people on the runway."
+    Spoken: "Cleared to land. And on the runway: a 737, with a hundred and twenty-eight people." Picture: the FedEx
+    pilots' view into the freezing fog, runway lights, the hidden 737 marked. Candidates were: (1) this one;
+    (2) "31 feet above the runway, and a 737 still rolling ahead."; (3) "The tower couldn't see the runway. Two jets
+    were using it."; (4) "One white light in the fog, 150 feet above the runway."; (5) "A 767 and a 737, cleared for
+    the same runway, in fog." Picked (1): the conflict is clear in one line without any aviation knowledge (landing,
+    something on the runway), it has a number of people (the 9 Dec rule) and it gives no ending; (2) needs the
+    situation first, (3) and (5) have no number, (4) is vague without context. "31 ft" went on the thumbnail instead.
 
 ## The Sticks
 

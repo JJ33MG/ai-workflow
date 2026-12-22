@@ -128,6 +128,22 @@ def _taxiway_night(d):
     L, fin, dia, belly = SIDE["a320"]
     jet_side(d, 1540, 590, L, fin, dia, 0.001, 2.2, 2.2, engines=2, col=AMBER, gear=False, lw=3)
 
+def _fog_runway(d):
+    """Freezing fog: the 767 low over the runway, gear down, nose coming up; the 737 rolling ahead with its white
+    wingtip light; grey fog banks over both."""
+    from scenes_ac759 import jet_side
+    from scenes_aus import FOG_LOW, FDX_C, SWA_C, DIM767, DIM737, glow
+    gy = 780
+    d.rectangle([Q(1100, gy), Q(1920, gy + 50)], fill=(48, 50, 56))
+    for x in range(1120, 1920, 50): d.ellipse([Q(x - 4, gy + 22), Q(x + 4, gy + 30)], fill=(255, 250, 230))
+    L, fin, dia, belly = DIM737
+    jet_side(d, 1730, gy, L, fin, dia, belly, 2.6, 2.6, engines=2, col=SWA_C, lw=3)
+    glow(d, 1745, gy - 28, 6, (255, 255, 255), 1.0, BG)
+    L, fin, dia, belly = DIM767
+    jet_side(d, 1380, gy - 75, L, fin, dia, belly, 2.6, 2.6, engines=2, col=FDX_C, pitch=6.0, lw=3)
+    for i, (x, y) in enumerate(((1250, 560), (1650, 520), (1450, 880), (1800, 640))):
+        d.ellipse([Q(x - 260, y - 22), Q(x + 260, y + 22)], fill=(44, 48, 58))
+
 # Facts from the official reports (see research/*.md); the number is never the same as in the title.
 EPISODES = {
     "06_qantas_32": ("469", "ON BOARD", "and an engine that burst apart", "Qantas 32 · A380 · 2010", _jet(burst=True)),
@@ -140,6 +156,7 @@ EPISODES = {
     "13_ba_2276": ("2", "DOORS", "of the eight could be used", "British Airways 2276 · Las Vegas · 2015", _b777_fire),
     "14_japan_airlines_516": ("40", "SECONDS", "a plane stood on the runway in the dark", "Japan Airlines 516 · Tokyo · 2024", _runway_night),
     "15_air_canada_759": ("4", "AIRLINERS", "waiting on it, full of passengers", "Air Canada 759 · San Francisco · 2017", _taxiway_night),
+    "16_fedex_1432_southwest_708": ("31 FT", "ABOVE THE RUNWAY", "and the 737 still rolling on it, in fog", "FedEx 1432 · Southwest 708 · Austin · 2023", _fog_runway),
 }
 
 if __name__ == "__main__":

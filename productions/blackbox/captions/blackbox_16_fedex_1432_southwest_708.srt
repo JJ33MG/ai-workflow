@@ -1,0 +1,614 @@
+1
+00:00:00,250 --> 00:00:07,214
+Cleared to land. And on the runway: a 737,
+with a hundred and twenty-eight people.
+
+2
+00:00:07,864 --> 00:00:15,318
+Austin, Texas, before dawn, in freezing
+fog. A FedEx Boeing 767 is coming down to
+
+3
+00:00:15,318 --> 00:00:21,116
+runway one eight left, flown by the
+autopilot, cleared to land.
+
+4
+00:00:21,766 --> 00:00:27,345
+On that same runway, a Southwest jet has
+stopped. Nobody can see it. Not the
+
+5
+00:00:27,345 --> 00:00:30,722
+controller in the tower. Not the FedEx
+pilots.
+
+6
+00:00:31,472 --> 00:00:37,457
+This is the story of FedEx flight fourteen
+thirty-two, and Southwest flight seven oh
+
+7
+00:00:37,457 --> 00:00:37,884
+eight.
+
+8
+00:00:42,434 --> 00:00:47,996
+Fourth of February, twenty twenty-three.
+FedEx fourteen thirty-two is a cargo
+
+9
+00:00:47,996 --> 00:00:54,064
+flight from Memphis, with three pilots on
+board: two flying, and one riding along in
+
+10
+00:00:54,064 --> 00:00:58,326
+the jumpseat. It is the first arrival of
+the day at Austin.
+
+11
+00:00:59,076 --> 00:01:05,259
+Southwest seven oh eight is about to leave
+Austin for Cancún, Mexico. Five crew, and
+
+12
+00:01:05,259 --> 00:01:08,056
+a hundred and twenty-three passengers.
+
+13
+00:01:08,806 --> 00:01:14,375
+At eighteen minutes past six, the
+airport's weather report reads: wind calm,
+
+14
+00:01:14,375 --> 00:01:20,163
+visibility a quarter of a mile, freezing
+fog. Minus one degree. Sunrise is more
+
+15
+00:01:20,163 --> 00:01:21,482
+than an hour away.
+
+16
+00:01:22,332 --> 00:01:27,852
+In fog like this, everyone works with
+runway visual range: how far down the
+
+17
+00:01:27,852 --> 00:01:33,739
+runway you can see, measured by sensors
+along it. For FedEx: six hundred feet at
+
+18
+00:01:33,739 --> 00:01:34,696
+the midpoint.
+
+19
+00:01:35,646 --> 00:01:41,105
+The control tower stands three thousand
+seven hundred feet from the end of runway
+
+20
+00:01:41,105 --> 00:01:45,890
+one eight left. This morning, the
+controller cannot see that end of the
+
+21
+00:01:45,890 --> 00:01:46,834
+runway at all.
+
+22
+00:01:47,684 --> 00:01:53,673
+And Austin's tower has no ground radar: no
+screen that shows where aircraft are on
+
+23
+00:01:53,673 --> 00:01:59,516
+the taxiways and runways. In fog, the
+controller knows only what the pilots tell
+
+24
+00:01:59,516 --> 00:01:59,808
+him.
+
+25
+00:02:02,858 --> 00:02:08,596
+Six thirty-four. The FedEx crew call in:
+established on a category three approach
+
+26
+00:02:08,596 --> 00:02:14,191
+to one eight left. An approach for the
+worst visibility, flown by the autopilot
+
+27
+00:02:14,191 --> 00:02:18,654
+all the way to the landing. The controller
+clears them to land.
+
+28
+00:02:19,404 --> 00:02:25,403
+Six thirty-eight and forty-seven seconds.
+Southwest calls: we're short of one eight
+
+29
+00:02:25,403 --> 00:02:26,704
+left. We're ready.
+
+30
+00:02:27,454 --> 00:02:33,904
+The controller takes it to mean: waiting
+at the edge of the runway, ready to go. In
+
+31
+00:02:33,904 --> 00:02:40,510
+fact, the 737 is still on taxiway B, about
+five hundred and fifty feet from the hold-
+
+32
+00:02:40,510 --> 00:02:44,162
+short line. FedEx is four point four miles
+out.
+
+33
+00:02:45,012 --> 00:02:50,508
+Why did he assume it? Southwest, he told
+investigators, was the most ready carrier
+
+34
+00:02:50,508 --> 00:02:56,005
+at Austin. When they call ready, they're
+actually holding short and they're ready.
+
+35
+00:02:56,005 --> 00:02:58,552
+You give them the traffic and they go.
+
+36
+00:02:59,702 --> 00:03:05,235
+But that morning's data tell a different
+story. Of the nine departures before, only
+
+37
+00:03:05,235 --> 00:03:10,634
+two had been at the hold-short line when
+they called. The others were two hundred
+
+38
+00:03:10,634 --> 00:03:12,234
+to a thousand feet away.
+
+39
+00:03:13,184 --> 00:03:19,340
+Eleven seconds later, the controller
+clears Southwest for takeoff, and adds:
+
+40
+00:03:19,340 --> 00:03:25,416
+traffic, a FedEx 767 on a three-mile
+final. It is actually three point nine
+
+41
+00:03:25,416 --> 00:03:28,332
+miles out. The FedEx pilots hear it.
+
+42
+00:03:29,182 --> 00:03:34,221
+The rule is simple. When a departing
+aircraft starts its takeoff roll, the
+
+43
+00:03:34,221 --> 00:03:39,668
+arriving one must still be at least two
+miles from the runway. Otherwise, one of
+
+44
+00:03:39,668 --> 00:03:40,826
+them has to wait.
+
+45
+00:03:41,776 --> 00:03:47,914
+Six thirty-nine and twenty-nine. The FedEx
+pilots are worried about the Southwest
+
+46
+00:03:47,914 --> 00:03:53,824
+jet. They ask: confirm, we're cleared to
+land? Cleared to land, the controller
+
+47
+00:03:53,824 --> 00:03:57,764
+says. A 737 will be departing prior to
+your arrival.
+
+48
+00:03:58,514 --> 00:04:05,692
+At that moment, the 737 is just reaching
+the runway. FedEx is two point six miles
+
+49
+00:04:05,692 --> 00:04:08,262
+out. Less than a minute away.
+
+50
+00:04:11,312 --> 00:04:17,796
+Six thirty-nine and fifty-five. Southwest
+lines up on the centre line. And stops.
+
+51
+00:04:18,546 --> 00:04:24,344
+In freezing fog, Southwest's manual calls
+for an engine run-up before takeoff: hold
+
+52
+00:04:24,344 --> 00:04:29,933
+the brakes, bring the engines up to at
+least seventy percent, and make sure they
+
+53
+00:04:29,933 --> 00:04:34,054
+run smoothly. A thirty-second run-up is
+highly recommended.
+
+54
+00:04:34,904 --> 00:04:39,516
+Nobody tells the controller. And in the
+fog, he cannot see it.
+
+55
+00:04:40,166 --> 00:04:45,562
+For nineteen seconds, the 737 stands
+still, while its engines come up from
+
+56
+00:04:45,562 --> 00:04:51,249
+thirty-seven to fifty-six percent. And
+FedEx keeps coming: eight thousand feet
+
+57
+00:04:51,249 --> 00:04:56,645
+away when Southwest stopped. Three
+thousand four hundred feet away when it
+
+58
+00:04:56,645 --> 00:04:57,666
+began to roll.
+
+59
+00:04:58,616 --> 00:05:04,049
+When it stopped, the gap was already one
+and a half miles. Less than the two the
+
+60
+00:05:04,049 --> 00:05:04,932
+rule demands.
+
+61
+00:05:05,882 --> 00:05:12,710
+Six forty and ten seconds. The controller
+asks: Southwest, confirm on the roll? The
+
+62
+00:05:12,710 --> 00:05:18,222
+captain answers: rollin' now. The 737 is
+still at the runway's end.
+
+63
+00:05:19,172 --> 00:05:25,078
+The FedEx jet is three hundred feet up,
+less than a mile out. When the pilots hear
+
+64
+00:05:25,078 --> 00:05:30,336
+the word now, they get worried. The
+captain later said: visibility, zero.
+
+65
+00:05:31,186 --> 00:05:36,348
+In the tower, the controller listens for
+engines starting a takeoff. In low
+
+66
+00:05:36,348 --> 00:05:40,478
+visibility, he said, that is what he does.
+He hears nothing.
+
+67
+00:05:43,528 --> 00:05:48,737
+The FedEx first officer is the pilot
+monitoring. His job is to watch the
+
+68
+00:05:48,737 --> 00:05:54,236
+instruments. But he is worried about the
+Southwest jet. So he looks outside.
+
+69
+00:05:54,886 --> 00:06:00,472
+About a hundred and fifty feet above the
+ground, he sees it. Ahead, on the runway:
+
+70
+00:06:00,472 --> 00:06:03,674
+a left white position light. Then a
+silhouette.
+
+71
+00:06:04,824 --> 00:06:10,711
+The captain, beside him, sees nothing but
+fog. But when the first officer calls go
+
+72
+00:06:10,711 --> 00:06:11,860
+around, he goes.
+
+73
+00:06:12,610 --> 00:06:19,791
+Six forty and twenty-eight seconds. FedEx
+crosses the end of the runway. The 737 is
+
+74
+00:06:19,791 --> 00:06:23,078
+nine hundred feet ahead, accelerating.
+
+75
+00:06:23,178 --> 00:06:29,979
+One second later, the throttles go
+forward. The 767 is seventy feet up. Its
+
+76
+00:06:29,979 --> 00:06:36,598
+lowest point is just thirteen feet higher
+than the top of the 737's tail.
+
+77
+00:06:36,698 --> 00:06:44,301
+And a big jet does not climb at once. For
+two and a half more seconds, the 767 keeps
+
+78
+00:06:44,301 --> 00:06:48,102
+sinking. Toward a runway with a 737 on it.
+
+79
+00:06:48,202 --> 00:06:53,786
+Its lowest point: thirty-one feet above
+the runway. Now lower than the top of the
+
+80
+00:06:53,786 --> 00:06:57,302
+Southwest tail, four hundred and eighty
+feet ahead.
+
+81
+00:06:58,452 --> 00:07:03,984
+The first officer keys the radio:
+Southwest abort. Three seconds later:
+
+82
+00:07:03,984 --> 00:07:05,464
+FedEx is on the go.
+
+83
+00:07:08,814 --> 00:07:14,619
+In the 737, the pilots hear the calls
+between eighty knots and their decision
+
+84
+00:07:14,619 --> 00:07:20,575
+speed. The captain does not hear abort,
+and the tower says nothing. The takeoff
+
+85
+00:07:20,575 --> 00:07:21,178
+goes on.
+
+86
+00:07:22,028 --> 00:07:28,295
+Six forty and thirty-seven seconds. The
+jets are at their closest: the 767
+
+87
+00:07:28,295 --> 00:07:35,069
+climbing through a hundred and ninety
+feet, just behind and above the 737, which
+
+88
+00:07:35,069 --> 00:07:38,880
+is racing down the runway at a hundred
+knots.
+
+89
+00:07:38,980 --> 00:07:46,299
+Between the 737's tail and the 767's
+fuselage: a hundred and fifty to a hundred
+
+90
+00:07:46,299 --> 00:07:52,136
+and seventy feet. Less than the length of
+the FedEx jet itself.
+
+91
+00:07:53,386 --> 00:07:59,410
+The tower, hearing abort, tells Southwest:
+turn right when able. Southwest: negative.
+
+92
+00:07:59,410 --> 00:08:02,174
+They are still rolling down the runway.
+
+93
+00:08:03,124 --> 00:08:09,068
+Six forty and fifty seconds. Southwest
+lifts off, five thousand feet down the
+
+94
+00:08:09,068 --> 00:08:12,464
+runway. FedEx is five hundred feet above
+it.
+
+95
+00:08:13,214 --> 00:08:18,648
+Both crews now see a traffic alert. The
+Southwest first officer flattens his
+
+96
+00:08:18,648 --> 00:08:22,866
+climb, from fourteen hundred to five
+hundred feet a minute.
+
+97
+00:08:23,716 --> 00:08:29,572
+FedEx passes the far end of the runway at
+fourteen hundred and twenty feet, and
+
+98
+00:08:29,572 --> 00:08:33,872
+turns left. Southwest turns right, and
+flies on to Cancún.
+
+99
+00:08:34,722 --> 00:08:40,540
+About twenty-five minutes later, FedEx
+flies another category three approach, and
+
+100
+00:08:40,540 --> 00:08:42,766
+lands on runway one eight left.
+
+101
+00:08:45,816 --> 00:08:51,884
+Both cockpit voice recorders kept only the
+last two hours. Southwest flew two and a
+
+102
+00:08:51,884 --> 00:08:57,586
+half hours to Cancún. FedEx kept its
+engines running in Austin, then flew back
+
+103
+00:08:57,586 --> 00:09:00,364
+to Memphis. Both recordings were gone.
+
+104
+00:09:01,314 --> 00:09:07,092
+So how the first officer called the go-
+around, nobody will ever hear. The board
+
+105
+00:09:07,092 --> 00:09:10,342
+asked, again, for twenty-five-hour
+recorders.
+
+106
+00:09:13,492 --> 00:09:19,643
+In June twenty twenty-four, the National
+Transportation Safety Board published its
+
+107
+00:09:19,643 --> 00:09:20,168
+report.
+
+108
+00:09:20,918 --> 00:09:26,923
+The probable cause: the controller's
+incorrect assumption that Southwest would
+
+109
+00:09:26,923 --> 00:09:32,466
+be gone before FedEx arrived.
+Contributing: his expectation, not knowing
+
+110
+00:09:32,466 --> 00:09:38,394
+where the 737 was, and no training at the
+tower in low-visibility operations.
+
+111
+00:09:39,344 --> 00:09:45,323
+Also contributing: the Southwest crew, who
+did not tell the controller they needed
+
+112
+00:09:45,323 --> 00:09:51,229
+time on the runway. And the FAA, for not
+requiring ground surveillance at Austin,
+
+113
+00:09:51,229 --> 00:09:53,052
+or alerts in the cockpit.
+
+114
+00:09:54,002 --> 00:09:59,354
+The controller said he definitely could
+have held Southwest: there was no pressure
+
+115
+00:09:59,354 --> 00:10:04,771
+to expedite. And ground radar was the one
+thing that could have helped. You can see
+
+116
+00:10:04,771 --> 00:10:08,622
+where the plane is, as opposed to making
+an educated guess.
+
+117
+00:10:09,772 --> 00:10:15,470
+The board found that the quick reaction of
+the FedEx first officer, and the quick
+
+118
+00:10:15,470 --> 00:10:19,832
+response of the captain, avoided a
+potential runway collision.
+
+119
+00:10:20,982 --> 00:10:27,050
+Four days later, the tower's manager wrote
+to his staff: remember that everything
+
+120
+00:10:27,050 --> 00:10:30,346
+slows down during low visibility
+operations.
+
+121
+00:10:31,296 --> 00:10:37,226
+Austin was picked as one of the first four
+airports for a new FAA display that shows
+
+122
+00:10:37,226 --> 00:10:43,015
+controllers the aircraft on the ground.
+The board asked for such a system at every
+
+123
+00:10:43,015 --> 00:10:46,756
+airport without one, and for warnings in
+the cockpit.
+
+124
+00:10:47,706 --> 00:10:53,347
+A morning of fog. A call of ready, five
+hundred and fifty feet early. Nineteen
+
+125
+00:10:53,347 --> 00:10:58,915
+seconds standing still. And one white
+light, seen by the one pilot who looked
+
+126
+00:10:58,915 --> 00:10:59,494
+outside.
+
+127
+00:11:00,644 --> 00:11:06,732
+A hundred and fifty feet apart, a hundred
+and thirty-one people on two jets. Nobody
+
+128
+00:11:06,732 --> 00:11:07,392
+was hurt.
+

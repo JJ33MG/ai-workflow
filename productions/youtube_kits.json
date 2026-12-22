@@ -869,5 +869,20 @@
   "ytTags": "what if, what if compilation, science, physics, space, thought experiment, moon, earth rotation, raindrop, sun, jump, earth, everyone jumps, space station, breathing, shrink, nearest star, neutron star",
   "captions": "whatif/captions/whatif_compilation_2026-12-14.srt",
   "thumbUrl": "https://ai-workflow-production-4c95.up.railway.app/files/videos/4a1576b82234f460.jpg"
+ },
+ {
+  "match": "Black Box Files 16: FedEx 1432 / Southwest 708 (lange video",
+  "thumb": "blackbox/thumbs_out/blackbox_16_fedex_1432_southwest_708_thumb.jpg",
+  "ytTitle": "Cleared to Land, a 737 With 128 People on the Runway | FedEx 1432 and Southwest 708",
+  "ytDescription": "A FedEx cargo jet is cleared to land in freezing fog at Austin, Texas. On the same runway, a Southwest Boeing 737 with 128 people on board has stopped, and nobody in the control tower can see it.\n\nA call of \"ready\" made 550 feet too early, a 19-second engine run-up nobody knew about, a tower without ground radar, and one white light seen through the fog: this is the story of FedEx Flight 1432 and Southwest Airlines Flight 708 on 4 February 2023, from the US National Transportation Safety Board's report.\n\nThe Black Box Files tells the stories of air incidents where everyone on board survived: what went wrong, what saved them, and what changed after.\n\nThe Black Box Files, episode 16.\n\nChapters\n0:00 Intro\n0:39 Freezing fog\n2:00 We're ready\n4:08 Nineteen seconds\n5:41 One white light\n7:06 A hundred and fifty feet\n8:43 Recorded over\n9:11 What changed\n\nSources:\n- National Transportation Safety Board (NTSB), Aviation Investigation Report AIR-24-02: Runway Incursion and Overflight, Southwest Airlines Flight 708, Boeing 737-700, N7827A, and Federal Express Flight 1432, Boeing 767-300, N297FE, Austin, Texas, February 4, 2023 (6 June 2024), https://www.ntsb.gov/investigations/AccidentReports/Reports/AIR2402.pdf\n- NTSB news release, 6 June 2024: https://www.ntsb.gov/news/press-releases/Pages/NR20240606.aspx\n- NTSB public docket for this incident: DCA23FA149\n\nTimes are central standard time, as in the report. Quotes are as printed in the report; radio calls marked \"paraphrase\" follow the report's wording. Positions come from the NTSB's ADS-B study (GPS accuracy about 65 ft). Narration voice is synthetic (text-to-speech). Drawings are illustrations; the taxiway layout and the fog are not to scale.\n\n#aviation #aviationsafety #southwestairlines",
+  "ytTags": "fedex 1432, southwest 708, austin, runway incursion, near miss, freezing fog, boeing 767, boeing 737, go-around, ntsb, air traffic control, aviation",
+  "captions": "blackbox/captions/blackbox_16_fedex_1432_southwest_708.srt"
+ },
+ {
+  "match": "Black Box Files 16: FedEx 1432 / Southwest 708 (Short,",
+  "ytTitle": "Cleared to land. A 737 with 128 people on the runway. #shorts",
+  "ytDescription": "Austin, February 2023, freezing fog: a FedEx 767 is landing on autopilot, and a Southwest 737 with 128 people on board has stopped on the same runway. Nobody in the tower can see it. Full story on the channel.\n\nSource: NTSB Aviation Investigation Report AIR-24-02 (2024). Narration voice is synthetic. Drawings are illustrations.\n\n#aviation #aviationsafety #southwestairlines",
+  "ytTags": "fedex 1432, southwest 708, austin, runway incursion, fog, near miss, aviation, shorts",
+  "captions": "blackbox/captions/blackbox_16_fedex_1432_southwest_708_short.srt"
  }
 ]
