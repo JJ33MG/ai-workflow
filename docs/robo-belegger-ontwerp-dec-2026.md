@@ -8,6 +8,11 @@ Dit document heeft drie delen: (1) wat er nu draait en wat eraan mankeert, met d
 voor wat Jarne eigenlijk vraagt: een rustige, uitlegbare robo-belegger, en (3) wat we houden, herstellen en vervangen.
 Echt geld blijft Jarnes beslissing (CLAUDE.md "Autonomy widened"): dit is een plan voor papier eerst.
 
+**Gebouwd (22 dec, na Jarnes "Ja, bouw deze belegger"):** de test op 1999-2026, welke regels bleven en waarom, en wat je
+per profiel mag verwachten staan in `docs/robo-belegger-backtest-dec-2026.md`. Wat afwijkt van dit ontwerp, door de test:
+het volatiliteitsdoel en de dalingsstop (−15%) staan uit (geen verbetering buiten de steekproef); de profielen heten
+Rustig (40/50/5/5), Gebalanceerd (60/30/5/5) en Groei (80/15/5/0); de copytrader is geparkeerd als geldbeheerder.
+
 **Geen beleggings- of belastingadvies.** De belastingpunten hieronder zijn wat je moet laten nakijken, geen antwoord.
 
 ---

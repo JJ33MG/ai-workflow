@@ -169,7 +169,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     id: "beleggen",
     name: "Beleggingsradar (eigen beleggingen)",
     kind: "Beleggen",
-    description: "Elke zondag scant de Brain alle grote beursbedrijven in de VS en Europa op groei, winst, prijs, trend en aankopen door bestuurders, en legt de top uit met de risico's. Hij verdeelt je stortingen volgens je plan (85% brede ETF, hoogstens 15% losse bedrijven, 4% per bedrijf) en waarschuwt bij wat je hebt. Hij koopt nooit zelf; geen advies.",
+    description: "De rustige belegger (sinds 22 dec, eerst op papier, dan de Trading 212-demo): een bedrag in brede euro-ETF's volgens een vast profiel, in balans gehouden, met een trendfilter, en elke beslissing met een reden; echt geld pas na jouw akkoord. Daarnaast scant de Brain alle grote beursbedrijven in de VS en Europa op groei, winst, prijs, trend en aankopen door bestuurders, en legt de top uit met de risico's. Hij verdeelt je stortingen volgens je plan (85% brede ETF, hoogstens 15% losse bedrijven, 4% per bedrijf) en waarschuwt bij wat je hebt. Hij koopt nooit zelf; geen advies.",
     phase: 1,
     liveSince: "2026-12-01",
     channels: ["SEC (officiële cijfers VS)", "Yahoo (koersen en Europese cijfers)"],

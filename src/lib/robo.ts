@@ -121,7 +121,7 @@ export function trendState(closes: number[], prevOn: boolean | null, rules: Rule
   const floor = sma * (1 - rules.marginPct / 100);
   const on = prevOn === false ? price > sma : price >= floor;
   const where = price >= sma ? "boven" : "onder";
-  return { on, price, sma, line: `wereldaandelen ${price.toFixed(2)} ${where} hun ${rules.months}-maandsgemiddelde ${sma.toFixed(2)} (${pp(price / sma - 1)})` };
+  return { on, price, sma, line: `wereldaandelen ${price.toFixed(2)} ${where} hun ${rules.months}-maandsgemiddelde ${sma.toFixed(2)} (${price >= sma ? "+" : ""}${pct(price / sma - 1)})` };
 }
 
 /** Sample covariance matrix of per-period returns (rows = periods, columns = assets), annualised. */

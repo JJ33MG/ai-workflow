@@ -3884,3 +3884,18 @@ tr.row-off td {
 .ads-run td.ads-status {
   min-width: 320px;
 }
+
+/* Rustige belegger (robo-investor, 22 Dec): lines labelled at their end, the papier / demo / echt steps. */
+.robo-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.robo-line.s1 { stroke: var(--series-1); }
+.robo-line.s2 { stroke: var(--series-2); }
+.robo-line.s3 { stroke: var(--muted); stroke-dasharray: 4 3; }
+.robo-end { font-size: 11px; }
+.robo-end.s1 { fill: var(--series-1); }
+.robo-end.s2 { fill: var(--series-2); }
+.robo-end.s3 { fill: var(--muted); }
+.robo-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.robo-step { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+.robo-step.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.robo-profile { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin-top: 8px; }
+.robo-profile.on { border-color: var(--accent); }
