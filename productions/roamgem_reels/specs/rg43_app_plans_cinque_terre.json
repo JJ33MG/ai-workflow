@@ -1,0 +1,202 @@
+{
+ "_what": "RoamGem 43, concept 1 'I let an app plan my trip' (mix v4), Frankfurt -> Manarola (Cinque Terre), 4 days. Run with pilot1_app_plans_garda.py. Voice lines were pre-made with Kokoro phoneme fixes for Cinque Terre / Manarola / Porto Venere (pilot2_voice.py + <work>/fixes.json) into <work>/vo/<key>.mp3 + .txt, which the script reuses. Pilot lesson applied: the first gem photo is full screen at 10.5 s, the result part (bill + toll) is 2.7 s.",
+ "slug": "app_plans_cinque_terre",
+ "out_prefix": "rg43",
+ "work": "/tmp/claude-0/reel43_manarola",
+ "plan": {
+  "from": "Frankfurt",
+  "to": "Manarola",
+  "pick": "Manarola",
+  "days": "4",
+  "date": "2027-06-12"
+ },
+ "music": "music/443.mp3",
+ "music_start": 4.0,
+ "clips": {
+  "hook": {
+   "file": "clips/px225415.mp4",
+   "start": 0.3
+  },
+  "end": {
+   "file": "clips/px114900.mp4",
+   "start": 2.0
+  }
+ },
+ "footage_credit": "Manarola, Cinque Terre · Pixabay",
+ "hooks": [
+  "I let an app plan my trip to Cinque Terre. Look what it found.",
+  "Frankfurt to Cinque Terre, three nights included: €301.",
+  "An app found a waterfall with only 76 reviews on my way to Cinque Terre.",
+  "I typed two places. An app planned four days to Cinque Terre.",
+  "Lord Byron's grotto, a Swiss waterfall and €301: an app planned it all."
+ ],
+ "hook_pick": 0,
+ "hook_text": [
+  [
+   "I LET AN APP PLAN",
+   130
+  ],
+  [
+   "MY TRIP TO CINQUE TERRE",
+   118
+  ]
+ ],
+ "hook_text_2": "LOOK WHAT IT FOUND",
+ "total": 22.6,
+ "seg": {
+  "hook": 3.6,
+  "type": 5.0,
+  "button": 5.3,
+  "planning": 6.0,
+  "bill": 7.5,
+  "toll": 8.7,
+  "gem1": 13.0,
+  "gem2": 16.6,
+  "costs": 20.8
+ },
+ "planning_secs": 21,
+ "gems": [
+  {
+   "day": 1,
+   "photo": "photos/gem1.jpg",
+   "name": "LA FRODA WATERFALL",
+   "line": "Verzasca, Switzerland\n4.9 on Google · 76 reviews",
+   "credit": "Photo via Google Maps, as shown in the RoamGem trip"
+  },
+  {
+   "day": 3,
+   "photo": "photos/gem3.jpg",
+   "name": "GROTTA DI LORD BYRON",
+   "line": "Porto Venere, Italy\n4.8 on Google · 1,565 reviews",
+   "credit": "Photo via Google Maps, as shown in the RoamGem trip"
+  }
+ ],
+ "cost_day": 1,
+ "lines": [
+  [
+   "hook",
+   "I let an app plan my trip to Cinque Terre. Look what it found."
+  ],
+  [
+   "type",
+   "Frankfurt, Manarola, four days."
+  ],
+  [
+   "bill",
+   "Three nights included: three hundred and one euros."
+  ],
+  [
+   "gem1",
+   "Day one: a Swiss waterfall with only seventy six reviews."
+  ],
+  [
+   "gem3",
+   "Day three: Lord Byron's grotto at Porto Venere."
+  ],
+  [
+   "day",
+   "Day one, line by line: petrol, tolls, Swiss vignette, campsite."
+  ],
+  [
+   "end",
+   "Plan yours free."
+  ]
+ ],
+ "at": {
+  "hook": 0.05,
+  "type": 3.65,
+  "bill": 5.75,
+  "gem1": 8.85,
+  "gem3": 13.1,
+  "day": 16.7,
+  "end": 20.9
+ },
+ "cap_a": [
+  [
+   3.6,
+   5.3,
+   "Frankfurt → Manarola, 4 days"
+  ],
+  [
+   5.3,
+   6.0,
+   "planning… (20 s, sped up)"
+  ],
+  [
+   6.0,
+   7.5,
+   "3 nights included: €301"
+  ],
+  [
+   7.5,
+   8.7,
+   "No tolls: €25 less, 4 h 30 longer"
+  ],
+  [
+   8.7,
+   13.0,
+   "Day 1: a waterfall, 76 reviews"
+  ],
+  [
+   13.0,
+   16.6,
+   "Day 3: Lord Byron's grotto"
+  ],
+  [
+   16.6,
+   20.8,
+   "Day 1, line by line: €181"
+  ]
+ ],
+ "cap_b": [
+  [
+   3.6,
+   5.3,
+   "I typed: Frankfurt → Manarola, 4 days"
+  ],
+  [
+   5.3,
+   6.0,
+   "Planning… (20 s, sped up)"
+  ],
+  [
+   6.0,
+   7.5,
+   "Whole trip, 3 nights included: €301"
+  ],
+  [
+   7.5,
+   8.7,
+   "Skip the tolls: €25 less, 4 h 30 longer"
+  ],
+  [
+   8.7,
+   13.0,
+   "Day 1: a Swiss waterfall with only 76 reviews"
+  ],
+  [
+   13.0,
+   16.6,
+   "Day 3: Lord Byron's grotto, Porto Venere"
+  ],
+  [
+   16.6,
+   20.8,
+   "Day 1: petrol, tolls, Swiss vignette, campsite = €181"
+  ]
+ ],
+ "thumb": {
+  "photo": "photos/gem3.jpg",
+  "top": [
+   [
+    "I LET AN APP PLAN",
+    140
+   ],
+   [
+    "MY TRIP TO CINQUE TERRE",
+    118
+   ]
+  ],
+  "bottom": "LOOK WHAT IT FOUND"
+ }
+}
