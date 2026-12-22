@@ -72,9 +72,10 @@ describe("auto-pause thresholds", () => {
     expect(pauseReason({ ...ok, hard7d: 3 })).toBeNull();                 // 3.0%
     expect(pauseReason({ ...ok, hard7d: 4 })).toMatch(/harde bounces 4\/100/);
   });
-  it("with few e-mails, two hard bounces are enough", () => {
-    expect(pauseReason({ ...ok, sent7d: 10, hard7d: 1 })).toBeNull();
-    expect(pauseReason({ ...ok, sent7d: 10, hard7d: 2 })).not.toBeNull();
+  it("22 Dec: two hard bounces on a small sample no longer pause (2/5, 2/10, 2/17 were noise); 4 do", () => {
+    expect(pauseReason({ ...ok, sent7d: 10, hard7d: 2 })).toBeNull();
+    expect(pauseReason({ ...ok, sent7d: 17, hard7d: 2 })).toBeNull();
+    expect(pauseReason({ ...ok, sent7d: 30, hard7d: 4 })).not.toBeNull();
   });
   it("any spam complaint in 24 hours, or 3 provider errors, pauses", () => {
     expect(pauseReason({ ...ok, complaints24h: 1 })).toMatch(/spamklacht/);
@@ -85,6 +86,7 @@ describe("auto-pause thresholds", () => {
     expect(globalPauseReason({ ...ok, hard7d: 2, soft7d: 3 })).toBeNull();  // 5.0%
     expect(globalPauseReason({ ...ok, hard7d: 2, soft7d: 4 })).toMatch(/5%/);
     expect(globalPauseReason({ ...ok, sent7d: 10, soft7d: 5 })).toBeNull(); // too few to judge globally
+    expect(globalPauseReason({ ...ok, sent7d: 20, hard7d: 2 })).toBeNull();  // 10%, but only 2 bounces (22 Dec)
   });
 });
 

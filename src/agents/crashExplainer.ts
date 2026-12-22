@@ -66,7 +66,8 @@ export const crashExplainerAgent: AgentDefinition = {
     // The warm-up pacer (every 5 minutes): nothing leaves while DRY_RUN or the gate is closed. Only a pause goes to
     // Telegram at once (account risk); what was sent goes to the digest.
     send_tick: async (_p, { log }) => {
-      const r = await sendTick({ notify: (text) => urgent(text, { kind: "crash_send_pause" }) });
+      // 22 Dec: an address-bounce pause that lifts itself is one digest line, never an urgent message.
+      const r = await sendTick({ notify: (text) => urgent(text, { kind: "crash_send_pause" }), digest: (text) => toDigest("focus", text, { kind: "crash_resume" }) });
       // Review (16 Dec): an e-mail still "sending" 15 minutes after its claim may or may not have left: flagged once as a
       // problem for Jarne (an error in the log), never resent.
       const stuck = await stuckSending();

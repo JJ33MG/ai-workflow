@@ -189,6 +189,8 @@ export function mailHostOf(hosts: string[]): string | null {
   if (!hs.length) return null;
   if (hs.some((h) => h.endsWith(".outlook.com") || h.endsWith(".office365.us"))) return "microsoft";
   if (hs.some((h) => h.endsWith("google.com") || h.endsWith("googlemail.com"))) return "google";
+  // 22 Dec: iCloud custom domains (mx01.mail.icloud.com) refuse by policy ([HM07]); kept apart to learn from it.
+  if (hs.some((h) => h.endsWith(".icloud.com") || h.endsWith(".me.com"))) return "apple";
   return hs[0].split(".").slice(-2).join(".");
 }
 

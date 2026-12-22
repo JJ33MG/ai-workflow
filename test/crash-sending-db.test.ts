@@ -447,7 +447,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     const box = await db.crashMailbox.findFirstOrThrow();
     const before = new Date(WED.getTime() - 2 * 3600_000);
     for (let i = 0; i < 5; i++) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, kind: "sent", at: before } });
-    for (const r of ["x@old1.test", "x@old2.test"]) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: r, kind: "hard_bounce", at: before } });
+    for (const r of ["x@old1.test", "x@old2.test", "x@old3.test"]) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: r, kind: "hard_bounce", at: before } });
     await cs.applyHealth({ now: before, notify });
     expect((await db.crashMailbox.findFirstOrThrow()).paused).toBe(true);
     const dead = await approvedLead("info@nomx-law.test");
@@ -455,20 +455,101 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
 
     expect(await cs.resumeMailbox("nobody@x.test")).toMatchObject({ ok: false, status: 404 });
     const r = await cs.resumeMailbox(box.address, { note: "adrescontrole aan", mx: mxWithout("nomx-law.test"), now: WED });
-    expect(r).toMatchObject({ ok: true, previousReason: expect.stringMatching(/harde bounces 2\/5/), recheck: { checked: 2, ok: 1, invalid: [{ domain: "nomx-law.test" }], unknown: 0 } });
+    expect(r).toMatchObject({ ok: true, previousReason: expect.stringMatching(/harde bounces 3 in 24 uur/), recheck: { checked: 2, ok: 1, invalid: [{ domain: "nomx-law.test" }], unknown: 0 } });
     expect((await db.crashEmail.findUniqueOrThrow({ where: { id: dead.id } })).status).toBe("invalid");
     expect(await cs.resumeMailbox(box.address)).toMatchObject({ ok: false, status: 409 });   // not paused any more
     const ev = await db.crashSendEvent.findFirstOrThrow({ where: { kind: "resume" } });
-    expect(ev.detail).toMatch(/hervat door .* na: harde bounces 2\/5.*adrescontrole aan.*1\/2 ok, 1 afgekeurd/);
+    expect(ev.detail).toMatch(/hervat door .* na: harde bounces 3 in 24 uur.*adrescontrole aan.*1\/2 ok, 1 afgekeurd/);
 
     // The old bounces do not pause it again: it sends.
     const t = await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 60_000), dryRun: false, transport, notify });
     expect(t.sent).toBe(1);
     expect((await db.crashMailbox.findFirstOrThrow()).paused).toBe(false);
-    // Same brake as before: two new hard bounces pause it again.
-    for (const r2 of ["y@new1.test", "y@new2.test"]) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: r2, kind: "hard_bounce", at: new Date(WED.getTime() + 120_000) } });
+    // 22 Dec rule: two new bounces are noise now; a third within 24 hours is a burst and pauses it again.
+    const at = new Date(WED.getTime() + 120_000);
+    for (const r2 of ["y@new1.test", "y@new2.test"]) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: r2, kind: "hard_bounce", detail: "5.1.1 user unknown", at } });
     await cs.applyHealth({ now: new Date(WED.getTime() + 180_000), notify });
-    expect(await db.crashMailbox.findFirstOrThrow()).toMatchObject({ paused: true, pausedReason: expect.stringMatching(/harde bounces 2\/1/) });
+    expect((await db.crashMailbox.findFirstOrThrow()).paused).toBe(false);
+    await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: "y@new3.test", kind: "hard_bounce", detail: "5.1.1 user unknown", at } });
+    await cs.applyHealth({ now: new Date(WED.getTime() + 180_000), notify });
+    expect(await db.crashMailbox.findFirstOrThrow()).toMatchObject({ paused: true, pausedReason: expect.stringMatching(/harde bounces 3 in 24 uur/) });
+  });
+
+  it("22 Dec: an old-rule pause (2/17) lifts itself once the inbox was read and the bounced addresses are blocked; one digest line, no urgent", async () => {
+    await ready({ boxes: 1 });
+    const box = await db.crashMailbox.findFirstOrThrow();
+    const before = new Date(WED.getTime() - 20 * 3600_000);   // Tuesday: not in today's warm-up cap
+    for (let i = 0; i < 17; i++) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, kind: "sent", at: before } });
+    await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: "info@parisi.test", kind: "hard_bounce", detail: "5.4.1 smtp; 550 5.4.1 Recipient address rejected: Access denied", at: before } });
+    await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: "info@cheves.test", kind: "hard_bounce", detail: "5.7.1 [HM07] Message rejected due to local policy", at: before } });
+    await db.crashMailbox.update({ where: { address: box.address }, data: { paused: true, pausedReason: "harde bounces 2/17 in 7 dagen (max 3%)", pausedAt: new Date(WED.getTime() - 3600_000) } });
+    await approvedLead("intake@a-law.test");
+    await approvedLead("info@parisi-other.test");
+    const digest: string[] = [];
+
+    // Inbox not read since the pause: it waits (the rest of the batch's bounces may still come in).
+    await cs.markInboxRead(new Date(WED.getTime() - 2 * 3600_000));
+    expect(await cs.autoResume({ now: WED, mx: okMx, digest: async (t) => { digest.push(t); } })).toEqual([]);
+
+    await cs.markInboxRead(WED);
+    const t = await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 60_000), dryRun: false, transport, notify, digest: async (x) => { digest.push(x); } });
+    expect(t, JSON.stringify(t)).toMatchObject({ sent: 1 });
+    const m = await db.crashMailbox.findFirstOrThrow();
+    expect(m).toMatchObject({ paused: false, healthFrom: null });                    // numbers keep counting
+    expect(digest).toHaveLength(1);
+    expect(digest[0]).toMatch(/vanzelf hervat \(was: harde bounces 2\/17/);
+    expect(told).toHaveLength(0);                                                    // no Telegram for this
+    expect(await db.crashSuppression.count({ where: { email: { in: ["info@parisi.test", "info@cheves.test"] } } })).toBe(2);
+    const ev = await db.crashSendEvent.findFirstOrThrow({ where: { kind: "resume" } });
+    expect(ev.detail).toMatch(/hervat door de Brain \(automatisch\)/);
+    const view = await cs.sendingView(WED);
+    expect(view.events.find((e) => e.kind === "resume")).toMatchObject({ auto: true });
+    expect(view.events.filter((e) => e.kind === "hard_bounce").map((e) => e.bounceClass).sort()).toEqual(["address", "policy"]);
+  });
+
+  it("22 Dec: three policy rejections in 48 hours pause with ONE short urgent line, and that pause never lifts itself", async () => {
+    await ready({ boxes: 1 });
+    await cs.markInboxRead(WED);
+    const box = await db.crashMailbox.findFirstOrThrow();
+    for (let i = 0; i < 30; i++) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, kind: "sent", at: WED } });
+    for (let i = 0; i < 3; i++) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: `a@icloud${i}.test`, kind: "hard_bounce", detail: "5.7.1 [HM07] Message rejected due to local policy", at: WED } });
+    await cs.applyHealth({ now: WED, notify });
+    expect(await db.crashMailbox.findFirstOrThrow()).toMatchObject({ paused: true, pausedReason: expect.stringMatching(/reputatie/) });
+    expect(told).toHaveLength(1);
+    expect(told[0].split("\n")).toHaveLength(1);
+    expect(told[0]).not.toMatch(/Hervat vanzelf/);
+    expect(await db.crashSendEvent.count({ where: { kind: "pause" } })).toBe(1);
+    expect(await cs.autoResume({ now: new Date(WED.getTime() + 60_000), mx: okMx })).toEqual([]);
+  });
+
+  it("22 Dec: a single hard bounce never reaches Telegram", async () => {
+    await ready({ boxes: 1 });
+    const box = await db.crashMailbox.findFirstOrThrow();
+    for (let i = 0; i < 3; i++) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, kind: "sent", at: WED } });
+    await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: "x@gone.test", kind: "hard_bounce", detail: "5.1.1", at: WED } });
+    await cs.applyHealth({ now: WED, notify });
+    expect(told).toHaveLength(0);
+    expect((await db.crashMailbox.findFirstOrThrow()).paused).toBe(false);
+  });
+
+  it("22 Dec prevention: a linked address goes before a Microsoft 365 info@ seen only in JSON-LD, which waits until warmed", async () => {
+    await ready({ boxes: 1 });
+    await cs.markInboxRead(WED);
+    await approvedLead("info@risky-law.test", { mailHost: "microsoft", addressSource: "JSON-LD (schema.org) op /" });
+    await approvedLead("info@safe-law.test", { mailHost: "microsoft", addressSource: "mailto-link op /contact" });
+    const r = await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
+    expect(r.sent).toBe(1);
+    expect(sent[0].to).toBe("info@safe-law.test");
+    const box = await db.crashMailbox.findFirstOrThrow();
+    await db.crashMailbox.update({ where: { address: box.address }, data: { nextSendAt: null } });
+    const r2 = await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 60_000), dryRun: false, transport, notify });
+    expect(r2.sent).toBe(0);
+    expect(Object.keys(r2.skipped).join(" ")).toMatch(/hoog bounce-risico/);
+    // Fully warmed: it may go.
+    await db.crashMailbox.update({ where: { address: box.address }, data: { warmupStart: new Date("2026-10-01T00:00:00Z"), nextSendAt: null } });
+    const r3 = await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 120_000), dryRun: false, transport, notify });
+    expect(r3.sent).toBe(1);
+    expect(sent[1].to).toBe("info@risky-law.test");
   });
 
   it("the night does what tomorrow's warm-up needs: more leads and drafts as the curve rises", async () => {

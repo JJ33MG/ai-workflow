@@ -65,7 +65,11 @@ function resumeButton(m, cls = "btn btn-primary") {
       `${m.address} hervatten? Eerst worden alle goedgekeurde adressen opnieuw nagekeken (wie faalt gaat uit de wachtrij); daarna telt de veiligheidsrem opnieuw vanaf nu, met dezelfde grenzen.`) }, "▶ Nakijken en hervatten"));
 }
 
-const EVENT = { hard_bounce: "⛔ harde bounce", soft_bounce: "🟡 zachte bounce", complaint: "🚩 spamklacht", resume: "▶ hervat" };
+const EVENT = { hard_bounce: "⛔ harde bounce", soft_bounce: "🟡 zachte bounce", complaint: "🚩 spamklacht", resume: "▶ hervat", pause: "⏸ gepauzeerd" };
+// 22 Dec: a hard bounce shows its class (address does not exist / refused by policy), a resume whether it was automatic.
+const eventLabel = (ev) => ev.kind === "hard_bounce" && ev.classNl ? `${EVENT.hard_bounce} (${ev.classNl})`
+  : ev.kind === "resume" && ev.auto ? "▶ vanzelf hervat" : EVENT[ev.kind] ?? ev.kind;
+const selfResumes = (reason) => /harde bounces/.test(reason ?? "") && !/spamklacht|reputatie|fouten|door Jarne/i.test(reason ?? "");
 
 /** Why sending stopped, in plain sight (17 Dec: until now only in the API). */
 function stoppedBlock(sd) {
@@ -75,14 +79,31 @@ function stoppedBlock(sd) {
   return h("div", { class: "stack" },
     ...paused.map((m) => h("div", { class: "banner s-error", style: "display:block" },
       h("p", { class: "flush" }, h("strong", {}, `⛔ ${m.address} verstuurt niet`), m.pausedAt ? ` sinds ${stamp(m.pausedAt)}` : "", `: ${m.pausedReason ?? "gepauzeerd"}.`),
-      h("p", { class: "muted flush" }, "De veiligheidsrem pauzeert bij een spamklacht, 3 fouten van de provider, of te veel harde bounces (2 vóór 20 mails, daarna meer dan 3%). Kijk hieronder waarom de adressen terugkwamen."),
+      h("p", { class: "muted flush" }, "De veiligheidsrem (sinds 22 dec) pauzeert bij een spamklacht, 3 fouten van de provider, 3 weigeringen om beleid/reputatie in 48 uur, of adressen die niet bestaan: minstens 4 én meer dan 3% in 7 dagen, meer dan 10% na 20 mails, of 3 in 24 uur."),
+      selfResumes(m.pausedReason) ? h("p", { class: "flush" }, "▶ Deze pauze heft zichzelf op zodra de inbox gelezen is, de gebouncete adressen geblokkeerd zijn en de regel niet meer aanslaat (wachtrij wordt eerst nagekeken).") : null,
       h("div", { class: "actions" }, resumeButton(m)))),
     events.length ? h("div", {},
       h("h3", {}, "Laatste bounces, klachten en hervattingen"),
       h("div", { class: "table-wrap" }, h("table", { class: "table" },
         h("thead", {}, h("tr", {}, ...["Wanneer", "Wat", "Domein", "Reden van de provider / notitie"].map((x) => h("th", {}, x)))),
         h("tbody", {}, ...events.map((ev) => h("tr", {},
-          h("td", {}, stamp(ev.at)), h("td", {}, EVENT[ev.kind] ?? ev.kind), h("td", {}, ev.domain || ev.mailbox), h("td", { class: "muted" }, ev.detail || "—"))))))) : null);
+          h("td", {}, stamp(ev.at)), h("td", {}, eventLabel(ev)), h("td", {}, ev.domain || ev.mailbox || "alles"), h("td", { class: "muted" }, ev.detail || "—"))))))) : null,
+    bounceSourcesBlock(sd.bounceSources));
+}
+
+// 22 Dec (prevention): which address sources bounce, per mail provider, from our own mails of the last 90 days.
+const SOURCE_NL = { mailto: "mailto-link", "footer-mailto": "mailto in voettekst", text: "zichtbare tekst", jsonld: "JSON-LD", "footer-text": "voettekst-tekst", hidden: "verborgen", unknown: "onbekend" };
+function bounceSourcesBlock(rows) {
+  if (!rows?.length) return null;
+  return h("div", {},
+    h("h3", {}, "Welke adressen bouncen (90 dagen)"),
+    h("p", { class: "muted flush" }, "Adressen uit een slechte groep (5+ verstuurd, 20%+ bestond niet) gaan achteraan; een Microsoft 365-info@ die alleen in JSON-LD of tekst staat, wacht tot de mailbox opgewarmd is."),
+    h("div", { class: "table-wrap" }, h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, ...["Mailprovider", "Waar gevonden", "Verstuurd", "Bestond niet"].map((x) => h("th", {}, x)))),
+      h("tbody", {}, ...rows.map((b) => {
+        const [host, kind] = b.key.split("|");
+        return h("tr", {}, h("td", {}, host === "?" ? "onbekend" : host), h("td", {}, SOURCE_NL[kind] ?? kind), h("td", {}, String(b.sent)), h("td", {}, `${b.bounced} (${pct(b.bounced, b.sent)})`));
+      })))));
 }
 
 function mailboxForm() {

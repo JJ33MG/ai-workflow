@@ -19,6 +19,7 @@ export const DOCS = [
   { id: "youtube-groeiers", title: "Onderzoek: snelgroeiende YouTube-kanalen en een nieuw format voor Black Box (dec 2026)", file: "docs/youtube-groeiers-dec-2026.md" },
   { id: "youtube-niches", title: "Onderzoek deel 2: welke soorten YouTube-kanalen nu ontploffen + nieuw thema voor Black Box (dec 2026)", file: "docs/youtube-niches-dec-2026.md" },
   { id: "roamgem-reset-ads", title: "RoamGem: oude video's weg, nieuwe mix + betaalde reclame (dec 2026)", file: "docs/roamgem-reset-en-ads-dec-2026.md" },
+  { id: "crash-bounces", title: "Onderzoek: waarom de Crash Explainer-mails stilvielen (bounces, dec 2026)", file: "docs/crash-bounces-onderzoek-dec-2026.md" },
 ] as const;
 
 export function docPath(root: string, id: string): string | null {
