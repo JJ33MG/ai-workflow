@@ -56,7 +56,7 @@ export const DEBUG_LENSES = [
 export const OPS_SHARED_HARD: SeedLesson[] = [
   { key: "hard-ops-no-change", kind: "hard", polarity: "prefer", pattern: null, why: "Every agent learns (Jarne, 15 Dec): leren stelt voor, Jarne keurt goed.",
     rule: "Leren verandert zelf niets: geen retry-beleid, drempel, volgorde of instelling. Een test is een voorstel; na Jarnes akkoord voert een werkblok hem uit." },
-  { key: "hard-ops-approvals", kind: "hard", polarity: "avoid", why: "CLAUDE.md: geld, nieuwe platforms en risico gaan via requestApproval; goedkeuringen zijn visueel (30 nov).",
+  { key: "hard-ops-approvals", kind: "hard", polarity: "avoid", why: "CLAUDE.md: geld boven de limiet, stoppen en echt traden gaan via requestApproval (22 dec); goedkeuringen zijn visueel (30 nov).",
     pattern: "\\b(skip\\w*|bypass\\w*|omzeil\\w*|auto-?approv\\w*|zelf goedkeur\\w*|zonder (zijn |jarnes? )?goedkeuring|without (his |jarne'?s )?approval)\\b",
     rule: "Nooit een goedkeuring overslaan of zelf goedkeuren; wat Jarne moet goedkeuren blijft bij hem, visueel op Telegram." },
 ];

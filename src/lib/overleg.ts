@@ -248,7 +248,8 @@ const CeoSchema = z.object({
 });
 
 /** Money, a new platform, ads, a visible site change or an account risk is never the CEO agent's call alone. */
-const FOR_JARNE = /€|\beur\b|budget|betaal|spend|paid|\bads?\b|advert|nieuw(e)? platform|new platform|account|redesign|screenshot|prijs|price/i;
+// 22 Dec (Autonomy widened): only money, ads and prices still reach Jarne; platforms, accounts and visible changes do not.
+const FOR_JARNE = /€|\beur\b|budget|betaal|spend|paid|\bads?\b|advert|prijs|price/i;
 
 /** The CEO's answer through the hard rules in code: anything that needs Jarne goes to Jarne. */
 export function gateDecision(d: z.infer<typeof CeoSchema>): { category: Decision["category"]; needs: string[] } {
