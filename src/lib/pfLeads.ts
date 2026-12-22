@@ -57,16 +57,39 @@ export const pfSearchOn = (s: PfSettings) => s.outreach && s.page;
 // ------------------------------------------------------------------ what a firm's own pages say
 const stripTags = (html: string) => html.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ");
 
-const PLAINTIFF = /no fee unless|injured by a defective|fight(s|ing)? for (victims|the injured)|free case (evaluation|review)|we represent (victims|the injured|injured)/i;
+// 22 Dec (werklijst "Failure Exhibit-leads": 14 of 51 fed defense firms were refused although they defend manufacturers in
+// other words): plaintiff wording in more of its usual forms, and the defense wording big firms really use ("represent
+// leading manufacturers", "on behalf of automotive manufacturers", "counsel to manufacturers, distributors and retailers",
+// "defense of products liability claims", "products-liability", "mass tort defense"). Text is compared with hyphens as
+// spaces and "&" as "and".
+const PLAINTIFF = new RegExp([
+  "no fee unless", "(don'?t|do not|never) pay (anything )?unless", "injured by an? (defective|dangerous)", "hurt by an? (defective|dangerous)",
+  "fight(s|ing)? for (the )?(victims|the injured|injured)", "free (case )?(evaluation|review|consultation)", "we represent (victims|the injured|injured)",
+  "if you or (a|your) loved one", "hold(s|ing)? (\\w+ ){0,3}(manufacturers|companies|corporations) (accountable|responsible)", "compensation you deserve",
+  "(were|have) you (been )?(injured|hurt)",
+].join("|"), "i");
+const norm = (text: string) => text.replace(/[-‐‑–]/g, " ").replace(/&amp;|&/g, " and ").replace(/\s+/g, " ");
 /** Plaintiff wording: a firm that says this is never a PF (defense) lead. */
-export const looksLikePlaintiff = (text: string) => PLAINTIFF.test(text.replace(/\s+/g, " "));
+export const looksLikePlaintiff = (text: string) => PLAINTIFF.test(norm(text));
 
-/** The firm's own site says it DEFENDS product-liability cases (for manufacturers), and is not a plaintiff firm. */
+// Up to a few words between a verb and "manufacturers", never words that turn it around ("against", "injured by").
+const GAP = "(?:(?!against\\b|from\\b|by\\b|injured\\b|hurt\\b|victims?\\b|famil(?:y|ies)\\b|consumers?\\b|people\\b|individuals?\\b|your\\b)[a-z,]+ ){0,5}";
+const MAKERS = "(manufacturers|distributors|retailers|sellers|suppliers|product makers|companies|corporations|businesses)";
+const PL = /\bproducts? liability\b|\bmass torts?\b|\bdesign defects?\b|\bfailure to warn\b|\bproduct defects?\b/i;
+const DEFENSE = new RegExp([
+  "products? liability (and [a-z]+ (torts? )?)?defen[cs]e",
+  "defen[cs]e of (\\w+ ){0,3}products? liability", "mass torts? defen[cs]e", "defen[cs]e of mass torts?",
+  `defend(s|ed|ing)? ${GAP}${MAKERS}`,
+  "defend(s|ed|ing)? (\\w+ ){0,3}products? liability (claims|cases|lawsuits|suits|actions|litigation|matters)",
+  `represent(s|ed|ing)? ${GAP}manufacturers`,
+  `on behalf of ${GAP}manufacturers`,
+  `counsel (to|for) ${GAP}${MAKERS}`,
+].join("|"), "i");
+
+/** The firm's own site says it DEFENDS product-liability (or mass tort) cases for manufacturers, and is not a plaintiff firm. */
 export function looksLikePfDefense(text: string): boolean {
-  const t = text.replace(/\s+/g, " ");
-  const pl = /products? liability/i.test(t);
-  const defense = /products? liability defen[cs]e|defen[cs]e of products? liability|defend(s|ing)? (product )?(manufacturers|distributors|retailers|companies)|represent(s|ing)? (product )?manufacturers|on behalf of (product )?manufacturers/i.test(t);
-  return pl && defense && !looksLikePlaintiff(t);
+  const t = norm(text);
+  return PL.test(t) && DEFENSE.test(t) && !looksLikePlaintiff(t);
 }
 
 /** The page among a firm's fetched pages that proves it defends product-liability cases (tags stripped), or null. */
@@ -90,6 +113,32 @@ export function pfPracticeLink(html: string, pageUrl: string): string | null {
     if (/product/i.test(words) && /liabilit/i.test(words)) return `${u.origin}${u.pathname}`;
   }
   return null;
+}
+
+/**
+ * The firm's own pages where large defense firms keep their general address when home and contact show none (offices,
+ * locations, about): same site, no files, fragment and query dropped, at most three, in page order. Used once per firm
+ * by pfLeadFromPages before it gives up with "no general address" (crash:leads-low, 22 Dec: 25 of 51 had none).
+ */
+export function pfAddressLinks(html: string, pageUrl: string): string[] {
+  let host: string;
+  try { host = new URL(pageUrl).hostname.toLowerCase().replace(/^www\./, ""); } catch { return []; }
+  const out: string[] = [];
+  for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = m[1].trim();
+    if (/^(mailto|tel|javascript):|^#/i.test(href)) continue;
+    let u: URL;
+    try { u = new URL(href, pageUrl); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol) || u.hostname.toLowerCase().replace(/^www\./, "") !== host) continue;
+    if (/\.(pdf|jpe?g|png|gif|webp|svg|docx?|zip|mp4)$/i.test(u.pathname)) continue;
+    const path = decodeURIComponent(u.pathname).toLowerCase();
+    const text = m[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    const hit = /(^|\/)(our-)?(offices?|locations?|about(-us)?|about-the-firm)(\/|$)/.test(path) || /^(our )?(offices|locations|about( us| the firm)?)$/.test(text);
+    const url = `${u.origin}${u.pathname}`;
+    if (hit && !out.includes(url)) out.push(url);
+    if (out.length >= 3) break;
+  }
+  return out;
 }
 
 const decodeHtml = (t: string) => t.replace(/&amp;/g, "&").replace(/&#0?39;|&#8217;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&#8211;|&ndash;/g, "–").replace(/\s+/g, " ").trim();
@@ -172,7 +221,21 @@ export async function pfLeadFromPages(c: PfSite): Promise<{ ok: true; email: str
     }
   }
   if (!proof) return { ok: false, reason: PF_NOT_DEFENSE };
-  const pick = bestAddress(pages, c.origin);
+  let pick = bestAddress(pages, c.origin);
+  if (!pick.ok) {
+    // crash:leads-low (22 Dec): before giving up, the firm's own offices/locations/about pages (at most 2, robots.txt).
+    const fetched = new Set(pages.map((p) => p.url.replace(/\/$/, "")));
+    const extra = [...new Set(pages.flatMap((p) => pfAddressLinks(p.text, p.url)))].filter((l) => !fetched.has(l.replace(/\/$/, "")) && c.allowed(new URL(l).pathname)).slice(0, 2);
+    for (const link of extra) {
+      const page = await c.deps.fetchText(link).catch(() => ({ ok: false, status: 0, text: "" }));
+      await c.deps.sleep(1500);
+      if (!page.ok) continue;
+      if (looksLikePlaintiff(stripTags(page.text))) return { ok: false, reason: PF_NOT_DEFENSE };
+      pages.push({ url: link, text: page.text });
+      pick = bestAddress(pages, c.origin);
+      if (pick.ok) break;
+    }
+  }
   if (!pick.ok) return { ok: false, reason: "no general address" };
   const page = pages.find((x) => x.url === pick.page);
   if (hasNoSolicitNotice(page?.text ?? "")) return { ok: false, reason: "page refuses unsolicited e-mail" };

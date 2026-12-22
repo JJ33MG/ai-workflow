@@ -132,4 +132,17 @@ describe.skipIf(!url)("product failure leads from OpenStreetMap (DB)", async () 
     const r = await ce.pfGatherOsmTick({ deps, states: ["TX"] });
     expect(r).toMatchObject({ pfAdded: 3, waiting: 0 });
   });
+
+  // crash:leads-low (22 Dec): 25 of 51 hand-fed defense firms showed no general address on home or contact; their own
+  // offices/about pages are read (at most 2) before the firm is given up.
+  it("a defense firm without an address on home or contact gets its offices page read before it is given up", async () => {
+    await pf.savePfSettings({ outreach: true, page: true });
+    const site = "https://bigdefense.test";
+    PAGES[`${site}/`] = `<main><p>We represent leading national manufacturers in products liability litigation.</p><a href="/contact">Contact</a> <a href="/our-offices">Offices</a> <a href="/about">About</a> <a href="/people">People</a></main>`;
+    PAGES[`${site}/contact`] = `<main><h1>Contact</h1><form>Send us a message</form></main>`;
+    PAGES[`${site}/our-offices`] = `<main><h1>Offices</h1><p>Chicago office: <a href="mailto:info@bigdefense.test">info@bigdefense.test</a></p></main>`;
+    expect(await pf.gatherPfLeads({ sites: [site], deps })).toMatchObject({ added: 1 });
+    expect(await db.crashLead.findFirstOrThrow({ where: { website: site } })).toMatchObject({ email: "info@bigdefense.test", sourceUrl: `${site}/our-offices`, status: "pf_new" });
+    expect(fetched.filter((u) => u === `${site}/about`)).toEqual([]);   // stops once an address is found
+  });
 });
