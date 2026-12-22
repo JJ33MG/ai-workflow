@@ -22,7 +22,8 @@ const PAGE = (title: string, extra = "") => `<!doctype html><html lang="en"><hea
 describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
   const { db, setSetting, getSetting } = await import("../src/db.js");
   const M = await import("../src/agents/siteMarketing.js");
-  const { decide } = await import("../src/lib/approvals.js");
+  const { decide, requestApproval } = await import("../src/lib/approvals.js");
+  const { MKT_APPROVAL_KIND } = await import("../src/lib/siteMarketing.js");
   const { marketingRoutes } = await import("../src/marketingRoutes.js");
   const { learnSignals, saveDoc } = await import("../src/lib/learningLoop.js");
   type Deps = import("../src/lib/learningLoop.js").LoopDeps;
@@ -127,7 +128,7 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     expect(calls).toEqual([]);
   });
 
-  it("RoamGem: no own strategy (roamgem-growth keeps it); proposals: small texts after check, the rest as one approval; Jarne's tap; queue; done", async () => {
+  it("RoamGem: no own strategy (roamgem-growth keeps it); proposals: all after the check to the queue (22 Dec), none to Jarne; done", async () => {
     await saveDoc("roamgem-growth", "strategy", { summary: "Groei via Shorts en SEO-routepagina's.", positioning: "De planner met echte kosten.", channels: [{ name: "SEO", role: "r", sharePct: 50, kpi: "users_new_7d", why: "w" }] }, "test");
     await M.runSiteDaily(RG, { now: NOW, deps: deps(), fetchFn: roamFetch });
     expect(calls.some((c) => c.endsWith("_strategy"))).toBe(false);
@@ -139,19 +140,16 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
       { kind: "title", page: "https://evil.io/x", current: "", proposed: "A title that is long enough to pass", targetQuery: "", why: "x", metric: "seo_score", size: "small", evidenceUrls: [], lessonKey: "taste-x", lessonRule: "x" },
     ] };
     const p = await M.runSitePropose(RG, { now: NOW, deps: deps() });
-    expect(p).toMatchObject({ forJarne: 1, auto: 1, candidates: 3 });
+    // Autonomy widened (Jarne, 22 Dec): the big visible change goes to the queue after the check too, no approval.
+    expect(p).toMatchObject({ forJarne: 0, auto: 2, candidates: 3 });
     const list = await M.loadProposals(RG.agentId);
-    expect(list.map((x) => [x.kind, x.status, x.autonomy])).toEqual([["title", "approved", "after-check"], ["technical", "proposed", "jarne"]]);
-    const approvals = await db.approval.findMany({ where: { agentId: RG.agentId } });
-    expect(approvals).toHaveLength(1);
-    expect(approvals[0].kind).toBe("site_marketing_batch");
-    expect(approvals[0].details).toMatch(/Prerender/);
-    expect((approvals[0].payload as { ids: string[] }).ids).toEqual([list[1].id]);
-    expect(JSON.stringify(await db.setting.findMany({ where: { key: { startsWith: "tg." } } }))).toMatch(/zonder jou na controle/);
+    expect(list.map((x) => [x.kind, x.status, x.autonomy])).toEqual([["title", "approved", "after-check"], ["technical", "approved", "after-check"]]);
+    expect(await db.approval.count({ where: { agentId: RG.agentId } })).toBe(0);
+    expect(JSON.stringify(await db.setting.findMany({ where: { key: { startsWith: "tg." } } }))).toMatch(/zonder jou naar de werkblokken/);
 
-    expect((await M.marketingQueue()).map((q) => q.id)).toEqual([list[0].id]);
-    expect(await decide(approvals[0].id, true)).toMatch(/1 voorstel/);
-    expect((await M.marketingQueue()).map((q) => q.id).sort()).toEqual([list[0].id, list[1].id].sort());
+    const queue = await M.marketingQueue();
+    expect(queue.map((q) => q.id).sort()).toEqual([list[0].id, list[1].id].sort());
+    expect(queue.every((q) => /screenshots vóór\/na/.test(q.howToFinish) && /terugdraaien/.test(q.howToFinish))).toBe(true);
     await expect(M.markDone(`${RG.agentId}~nope`, "x")).rejects.toThrow(/niet gevonden/);
     const done = await M.markDone(list[0].id, "titel aangepast in SeoHead", NOW);
     expect(done.status).toBe("done");
@@ -164,15 +162,28 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     expect(await M.runSitePropose(RG, { now: NOW, deps: deps() })).toMatchObject({ skipped: "weeklimiet voorstellen bereikt" });
   });
 
-  it("a rejection on Telegram reaches the proposal at the next nightly step, as a signal against its lesson", async () => {
+  it("crashexplainer.com: a visible text goes to the queue after the check; proposals stored before 22 Dec still follow Jarne's taps", async () => {
     await learnSignals(CE.agentId, [{ key: "taste-price-in-description", dir: "support", rule: "Prijs in de beschrijving.", polarity: "prefer", why: "earlier week" }], "outcome", NOW);
-    over._propose = { proposals: [{ kind: "meta-description", page: "https://crashexplainer.com/", current: "", proposed: "Illustrative crash animations for personal-injury firms: $390, delivered in 72 hours, built only from your case facts.", targetQuery: "accident animation for lawyers", why: "w", metric: "seo_basics_ok_pct", size: "small", evidenceUrls: [], lessonKey: "taste-price-in-description", lessonRule: "Prijs in de beschrijving." }] };
-    await M.runSitePropose(CE, { now: NOW, deps: deps() });
-    const [p] = await M.loadProposals(CE.agentId);
-    expect(p.status).toBe("proposed");
-    await decide(p.approvalId!, false);
+    over._propose = { proposals: [{ kind: "meta-description", page: "https://crashexplainer.com/", current: "", proposed: "Illustrative crash animations for personal-injury firms: $390, delivered in 72 hours, built only from your case facts.", targetQuery: "accident animation for lawyers", why: "w", metric: "seo_basics_ok_pct", size: "small", evidenceUrls: [], lessonKey: "taste-new-description", lessonRule: "Nieuwe beschrijving." }] };
+    expect(await M.runSitePropose(CE, { now: NOW, deps: deps() })).toMatchObject({ forJarne: 0, auto: 1 });
+    const [fresh] = await M.loadProposals(CE.agentId);
+    expect(fresh).toMatchObject({ status: "approved", autonomy: "after-check", approvalId: null });
+    expect(await db.approval.count({ where: { agentId: CE.agentId } })).toBe(0);
+
+    // Two legacy proposals that waited for Jarne: his reject reaches one at the next nightly step (a signal against its
+    // lesson), his Approve tap on the other puts it in the queue.
+    const legacy = (n: string, lessonKey: string) => ({ ...fresh, id: `${CE.agentId}~old${n}`, page: `https://crashexplainer.com/${n}`, lessonKey, autonomy: "jarne" as const, status: "proposed" as const, approvedAt: null, approvedBy: null });
+    const [rej, ok] = [legacy("r", "taste-price-in-description"), legacy("a", "taste-other")];
+    const ra = await requestApproval({ agentId: CE.agentId, kind: MKT_APPROVAL_KIND, title: "oud voorstel r", details: "r", payload: { agentId: CE.agentId, ids: [rej.id] } });
+    const aa = await requestApproval({ agentId: CE.agentId, kind: MKT_APPROVAL_KIND, title: "oud voorstel a", details: "a", payload: { agentId: CE.agentId, ids: [ok.id] } });
+    await setSetting(M.proposalsKey(CE.agentId), [fresh, { ...rej, approvalId: ra.id }, { ...ok, approvalId: aa.id }]);
+    await decide(ra.id, false);
+    expect(await decide(aa.id, true)).toMatch(/1 voorstel/);
     await M.runSiteDaily(CE, { now: NOW, deps: deps(), fetchFn: crashFetch });
-    expect((await M.loadProposals(CE.agentId))[0].status).toBe("rejected");
+    const after = await M.loadProposals(CE.agentId);
+    expect(after.find((x) => x.id === rej.id)!.status).toBe("rejected");
+    expect(after.find((x) => x.id === ok.id)!.status).toBe("approved");
+    expect((await M.marketingQueue()).map((q) => q.id)).toEqual(expect.arrayContaining([fresh.id, ok.id]));
     expect(await db.learnLesson.findUnique({ where: { agentId_key: { agentId: CE.agentId, key: "taste-price-in-description" } } })).toMatchObject({ support: 1, against: 1 });
   });
 
@@ -225,7 +236,7 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     expect(audit.pages[0].words).toBeGreaterThan(100); // our own README from productions/apify
   });
 
-  it("API: every strategist listed, one view with strategy (RoamGem's shared), audit and proposals, the queue, approve/reject/done", async () => {
+  it("API: every strategist listed, one view with strategy (RoamGem's shared), audit and proposals, the queue, done", async () => {
     await saveDoc("roamgem-growth", "strategy", { summary: "Groei.", positioning: "p", channels: [] }, "test");
     await M.runSiteDaily(RG, { now: new Date(), deps: deps(new Date()), fetchFn: roamFetch });
     over._propose = { proposals: [{ kind: "technical", page: "https://roamgem.com/", current: "", proposed: "Prerender the page body (h1 and text) on the server.", targetQuery: "", why: "w", metric: "seo_score", size: "big", evidenceUrls: [], lessonKey: "taste-pre", lessonRule: "r" }] };
@@ -239,14 +250,13 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     try {
       const list = (await (await fetch(`${base}/api/marketing/sites`)).json()) as { sites: { agentId: string; businessId: string; open: number }[] };
       expect(list.sites.map((s) => s.businessId)).toEqual(M.SITES.map((s) => s.businessId));
-      expect(list.sites.find((s) => s.businessId === "roadgem")?.open).toBe(1);
+      expect(list.sites.find((s) => s.businessId === "roadgem")).toMatchObject({ open: 0, queued: 1 }); // after the check, not waiting for Jarne
       const v = (await (await fetch(`${base}/api/marketing/sites/${RG.agentId}`)).json()) as { marketingStrategy: { shared: boolean; from: string }; audit: { body: { summary: { score: number } } }; proposals: { id: string }[]; scoreboard: unknown[] };
       expect(v.marketingStrategy).toMatchObject({ shared: true, from: "roamgem-growth" });
       expect(v.audit.body.summary.score).toBeLessThan(60);
       expect(v.scoreboard.length).toBe(13); // 6 SEO + 4 Bing (22 Dec) + 3 RoamGem numbers
       const id = v.proposals[0].id;
-      expect((await post(`/api/marketing/proposals/${id}/done`)).status).toBe(400);
-      expect((await post(`/api/marketing/proposals/${id}/approve`)).status).toBe(200);
+      expect((await post(`/api/marketing/proposals/${id}/approve`)).status).toBe(400); // already approved after the check
       const q = (await (await fetch(`${base}/api/marketing/queue`)).json()) as { queue: { id: string; howToFinish: string }[] };
       expect(q.queue.map((x) => x.id)).toContain(id);
       expect(q.queue.find((x) => x.id === id)?.howToFinish).toMatch(/\/done/);

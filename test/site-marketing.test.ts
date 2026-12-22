@@ -102,20 +102,20 @@ describe("proposal gates", () => {
   });
 });
 
-describe("autonomy (CLAUDE.md, 12 Dec): small RoamGem text fixes and new RoamGem SEO pages after a check; everything else Jarne", () => {
-  it("decides per business and kind", () => {
+describe("autonomy (CLAUDE.md, Autonomy widened 22 Dec): every visible change on every site and listing after the check, none to Jarne", () => {
+  it("is after-check for every business and kind", () => {
     expect(autonomyOf("roadgem", cand())).toBe("after-check");
     expect(autonomyOf("roadgem", cand({ kind: "new-page", size: "big" }))).toBe("after-check");
-    expect(autonomyOf("roadgem", cand({ kind: "technical", size: "small" }))).toBe("jarne");
-    expect(autonomyOf("roadgem", cand({ size: "big" }))).toBe("jarne");
-    expect(autonomyOf("crash-explainer", cand())).toBe("jarne");
-    expect(autonomyOf("apify-store", cand({ kind: "readme" }))).toBe("jarne");
+    expect(autonomyOf("roadgem", cand({ kind: "technical", size: "small" }))).toBe("after-check");
+    expect(autonomyOf("roadgem", cand({ size: "big" }))).toBe("after-check");
+    expect(autonomyOf("crash-explainer", cand())).toBe("after-check");
+    expect(autonomyOf("apify-store", cand({ kind: "readme" }))).toBe("after-check");
   });
-  it("shapes a stored proposal: approved by itself only when allowed", () => {
+  it("shapes a stored proposal: approved by itself after the check, on every site", () => {
     const a = shapeProposal(cand(), { id: "mkt-roadgem~a1", agentId: "mkt-roadgem", businessId: "roadgem", critic: "ok", score: 7, now: NOW, bankUrls: new Set() });
     expect(a).toMatchObject({ status: "approved", autonomy: "after-check", approvedBy: "autonomie (na controle)", metric: "seo_basics_ok_pct", lessonKey: "taste-query-first-title" });
     const b = shapeProposal(cand({ lessonKey: "no-prefix", evidenceUrls: ["https://a.example/x?utm_source=1", "https://made.up/y"] }), { id: "mkt-crash-explainer~b1", agentId: "mkt-crash-explainer", businessId: "crash-explainer", critic: "", score: 6, now: NOW, bankUrls: new Set(["https://a.example/x"]) });
-    expect(b).toMatchObject({ status: "proposed", autonomy: "jarne", approvedBy: null, lessonKey: "taste-no-prefix", evidenceUrls: ["https://a.example/x"] });
+    expect(b).toMatchObject({ status: "approved", autonomy: "after-check", approvedBy: "autonomie (na controle)", approvedAt: NOW.toISOString(), lessonKey: "taste-no-prefix", evidenceUrls: ["https://a.example/x"] });
   });
 });
 

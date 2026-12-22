@@ -52,8 +52,8 @@ export const GROWTH_HARD_LESSONS: SeedLesson[] = [
   { key: "hard-rg-no-cold-dm", kind: "hard", polarity: "avoid", why: "Jarne 5 dec: geen saleswerk voor Jarne; ban-risico.",
     pattern: "\\b(mass[- ]?dm|cold[- ]?dm|dm blast|unsolicited (dm|messages?)|cold e-?mail\\w*)\\b",
     rule: "Geen massa-DM's of koude berichten naar mensen; partners alleen via hun officiële zakelijke kanaal, na Jarnes akkoord." },
-  { key: "hard-rg-new-platform", kind: "hard", polarity: "prefer", pattern: null, why: "CLAUDE.md: nieuwe platformen of accounts eerst Jarne.",
-    rule: "Een nieuw platform of account (bv. TikTok, Reddit-account, advertentieaccount) is altijd eerst een voorstel aan Jarne." },
+  { key: "hard-rg-new-platform", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne 22 dec (Autonomy widened): nieuwe accounts mogen als het de beste weg naar geld is.",
+    rule: "Een nieuw platform of account (bv. TikTok, Reddit) mag als het de beste weg naar geld is, nooit tegen de regels van dat platform; een stap die Jarnes telefoon, identiteit of betaalkaart vraagt gaat als één lijst naar hem. Advertentieaccounts pas als Jarne een budget geeft." },
   { key: "hard-rg-international", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne 15 dec: breed en internationaal.",
     rule: "Breed en Engelstalig eerst; lokale kanalen (NL/BE-groepen) alleen als extra, nooit als hoofdstrategie." },
 ];

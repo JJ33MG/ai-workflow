@@ -165,9 +165,9 @@ export const MKT_HARD_LESSONS: SeedLesson[] = [
     pattern: "\\b(fake reviews?|nep-?reviews?|fake (ratings?|testimonials?)|astroturf\\w*|sockpuppets?)\\b",
     rule: "Geen nep-reviews, verzonnen getuigenissen of nepaccounts." },
   { key: "hard-mkt-proposes", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne 15 dec: de agent stelt voor, de werkblokken voeren uit.",
-    rule: "De agent verandert nooit zelf een website of listing en post nooit: elk voorstel gaat naar de wachtrij; kleine RoamGem-teksten en nieuwe RoamGem-SEO-pagina's mogen na controle zonder Jarne, de rest pas na zijn akkoord." },
-  { key: "hard-mkt-new-platform", kind: "hard", polarity: "prefer", pattern: null, why: "CLAUDE.md: nieuwe platformen of accounts eerst Jarne.",
-    rule: "Een nieuw platform of account (Search Console, een gids, een advertentieaccount) is altijd eerst een voorstel aan Jarne." },
+    rule: "De agent stelt voor en een werkblok voert uit; sinds 22 dec mag elke zichtbare wijziging zonder Jarne, als alles perfect werkt (tests, screenshots vóór/na, live-check, meteen terugdraaien bij een fout)." },
+  { key: "hard-mkt-new-platform", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne 22 dec: nieuwe accounts mogen als het de beste weg naar geld is.",
+    rule: "Een nieuw platform of account mag als het de beste weg naar geld is; een stap die Jarnes telefoon, identiteit of betaalkaart vraagt gaat als één lijst naar hem. Advertentieaccounts pas als Jarne een budget geeft." },
   { key: "hard-mkt-international", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne 15 dec: breed en internationaal.",
     rule: "Breed en Engelstalig eerst; nooit een strategie voor één klein land." },
 ];
@@ -283,14 +283,13 @@ export function proposalGates(c: Candidate, o: { sb: SiteBusiness; kpis: KpiDef[
 }
 
 /**
- * CLAUDE.md, Autonomy (Jarne, 12 Dec): small RoamGem text fixes and new RoamGem SEO pages may go without Jarne once a
- * second agent has checked the work (the work block that implements it); everything else visible waits for his approval.
+ * CLAUDE.md, Autonomy widened (Jarne, 22 Dec: visible changes to RoamGem and the other sites may go without him, "perfect,
+ * tot in de puntjes"): every proposal on every site and Store listing goes to the work-block queue, where it is executed
+ * with full tests, before/after screenshots checked by Claude, a live check and an immediate rollback on any break.
+ * "jarne" stays in the type only for proposals stored before 22 Dec that still wait for his tap.
  */
-const SMALL_TEXT = new Set(["title", "meta-description", "h1", "internal-link", "structured-data", "content"]);
-export const AUTONOMY_BUSINESSES = new Set(["roadgem"]);
-export function autonomyOf(businessId: string, c: Pick<Candidate, "kind" | "size">): "after-check" | "jarne" {
-  if (!AUTONOMY_BUSINESSES.has(businessId)) return "jarne";
-  return c.kind === "new-page" || (c.size === "small" && SMALL_TEXT.has(c.kind)) ? "after-check" : "jarne";
+export function autonomyOf(_businessId: string, _c: Pick<Candidate, "kind" | "size">): "after-check" | "jarne" {
+  return "after-check";
 }
 
 /** A candidate that passed the gates and the critic, as stored. */

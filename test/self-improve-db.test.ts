@@ -66,7 +66,7 @@ describe.skipIf(!url)("Verbeterlijst (DB)", async () => {
     const by = (k: string) => items.find((i) => i.key === k)!;
     expect(by(`seo:${RG.agentId}:h1-missing`)).toMatchObject({ autonomy: "zelf", impact: "high", status: "open" });
     expect(by(`proposal:${RG.agentId}~p1`)).toMatchObject({ autonomy: "zelf", status: "open" });
-    expect(by(`seo:${CE.agentId}:title-long`)).toMatchObject({ autonomy: "jarne" });
+    expect(by(`seo:${CE.agentId}:title-long`)).toMatchObject({ autonomy: "zelf" }); // visible, but no longer Jarne's (22 Dec)
     expect(by("check:youtube")).toMatchObject({ autonomy: "jarne", impact: "high" });
     expect(items.some((i) => i.key.startsWith("failure:etsy-pod"))).toBe(false);
     // Auto-start: the transient RoamGem job and the stale live check, once; the posting job stays for the work block.
@@ -78,17 +78,17 @@ describe.skipIf(!url)("Verbeterlijst (DB)", async () => {
     expect(await db.task.count({ where: { agentId: "routify", type: "sync_stats", status: "pending" } })).toBe(1);
     expect(await db.task.count({ where: { agentId: "marketing", type: "video_autopost", status: "pending" } })).toBe(0);
     expect(await db.task.count({ where: { agentId: "etsy-pod", status: "pending" } })).toBe(0);
-    // Telegram: only Jarne's two items, as approvals; none for any "zelf" item.
+    // Telegram: only Jarne's item (his own login), as an approval; none for any "zelf" item.
     const approvals = await db.approval.findMany({ where: { agentId: S.IMPROVER } });
-    expect(approvals.map((a) => (a.payload as { key: string }).key).sort()).toEqual(["check:youtube", `seo:${CE.agentId}:title-long`]);
+    expect(approvals.map((a) => (a.payload as { key: string }).key).sort()).toEqual(["check:youtube"]);
     expect(approvals.every((a) => a.details.includes("Waarom bij jou:"))).toBe(true);
-    expect(r1.askedJarne).toBe(2);
+    expect(r1.askedJarne).toBe(1);
 
     // Second scan: nothing new for Jarne, nothing started twice.
     const r2 = await S.runSelfImprove({ now: new Date(NOW.getTime() + H), deps: deps() });
     expect(r2.askedJarne).toBe(0);
     expect(r2.started).toEqual([]);
-    expect(await db.approval.count({ where: { agentId: S.IMPROVER } })).toBe(2);
+    expect(await db.approval.count({ where: { agentId: S.IMPROVER } })).toBe(1);
     expect(await db.task.count({ where: { agentId: "routify", type: "sync_stats", status: "pending" } })).toBe(1);
   });
 
@@ -102,13 +102,16 @@ describe.skipIf(!url)("Verbeterlijst (DB)", async () => {
     const yt = await db.improveItem.findUniqueOrThrow({ where: { key: "check:youtube" } });
     await decide(yt.approvalId!, true);
     expect((await db.improveItem.findUniqueOrThrow({ where: { key: "check:youtube" } })).status).toBe("doing");
-    const ce = await db.improveItem.findUniqueOrThrow({ where: { key: `seo:${CE.agentId}:title-long` } });
-    await decide(ce.approvalId!, false);
+    // Jarne rejects an item: it is dropped and stays dropped.
+    checks = [...checks, { id: "instagram", label: "Instagram", status: "error", detail: "Inlog verlopen: opnieuw verbinden" }];
+    await S.runSelfImprove({ now: new Date(NOW.getTime() + H / 2), deps: deps() });
+    const ig = await db.improveItem.findUniqueOrThrow({ where: { key: "check:instagram" } });
+    await decide(ig.approvalId!, false);
 
-    checks = []; // the key was renewed
+    checks = checks.filter((c) => c.id !== "youtube"); // the key was renewed; Instagram still fails
     await S.runSelfImprove({ now: new Date(NOW.getTime() + H), deps: deps() });
     expect(await db.improveItem.findUniqueOrThrow({ where: { key: "check:youtube" } })).toMatchObject({ status: "done", closedBy: "auto" });
-    expect(await db.improveItem.findUniqueOrThrow({ where: { key: `seo:${CE.agentId}:title-long` } })).toMatchObject({ status: "dropped", closedBy: "jarne" });
+    expect(await db.improveItem.findUniqueOrThrow({ where: { key: "check:instagram" } })).toMatchObject({ status: "dropped", closedBy: "jarne" });
 
     checks = [{ id: "youtube", label: "YouTube", status: "error", detail: "Token verlopen: opnieuw koppelen" }]; // back again
     await S.runSelfImprove({ now: new Date(NOW.getTime() + 2 * H), deps: deps() });

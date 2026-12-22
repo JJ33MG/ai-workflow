@@ -407,7 +407,7 @@ export async function startOwnExperiment(agent: Pick<LoopAgent, "id" | "name" | 
     status: "running", autonomous: true, decidedBy: "zelf (binnen de regels)", approvedAt: now, startedAt: now, baseline, measureAfter: new Date(now.getTime() + days * 86_400_000),
     lever: e.lever ?? null, variants: (e.variants ?? []).slice(0, 4), execution: executionOf(e), conditions: conditions.slice(0, 6),
   } });
-  await shareProposal(agent.id, { ref: exp.id, title: `Test gestart: ${e.title}`, why: e.hypothesis, urls: e.evidenceUrls ?? [] }, now);
+  await shareProposal(agent.id, { ref: exp.id, title: `Test gestart: ${e.title}`, why: e.hypothesis, urls: e.evidenceUrls ?? [], auto: true }, now);
   return exp;
 }
 

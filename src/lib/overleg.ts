@@ -157,10 +157,13 @@ export async function shareLessonChange(agentId: string, c: { key: string; to: s
     links: [{ type: "lesson", event: c.to, agentId, ref: c.key, label: c.rule.slice(0, 120) }] });
 }
 
-/** A proposal to Jarne: colleagues hear what is being tried. */
-export async function shareProposal(agentId: string, p: { ref: string; title: string; why?: string | null; urls?: string[] }, now = new Date()) {
+/**
+ * A proposal or a step the agent takes itself: colleagues hear what is being tried. `auto` (22 Dec, Autonomy widened and
+ * Experiment without asking): it goes ahead without Jarne, so the text does not say it waits for him.
+ */
+export async function shareProposal(agentId: string, p: { ref: string; title: string; why?: string | null; urls?: string[]; auto?: boolean }, now = new Date()) {
   return shareToCouncil({ agentId, now, importance: 2, dedupeKey: `proposal:${agentId}:${p.ref}`, topic: `Voorstel: ${p.title}`,
-    text: `Ik stel Jarne voor: ${p.title}${p.why ? `. Waarom: ${p.why}` : ""}`,
+    text: `${p.auto ? "Ik voer dit uit, zonder Jarne, na controle" : "Ik stel Jarne voor"}: ${p.title}${p.why ? `. Waarom: ${p.why}` : ""}`,
     links: [{ type: "proposal", event: "proposed", agentId, ref: p.ref, label: p.title.slice(0, 120) }, ...(p.urls ?? []).slice(0, 2).map((u) => ({ type: "evidence" as const, agentId, ref: u, url: u }))] });
 }
 

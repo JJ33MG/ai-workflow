@@ -24,7 +24,7 @@ const STORE = { agentId: "mkt-apify-store", businessId: "apify-store", name: "Da
   summary: { checked: 2, score: 80, topIssues: [{ code: "readme-example", count: 2 }, { code: "jsonld-missing", count: 1 }] } };
 
 describe("Verbeterlijst: findings", () => {
-  it("SEO: RoamGem texts and fixes are 'zelf' (Autonomy), invisible fixes elsewhere too, visible texts elsewhere and Store listings stay Jarne's", () => {
+  it("SEO: every issue on every site and Store listing is 'zelf' (Autonomy widened, 22 Dec), with the most specific rule", () => {
     const f = seoFindings([ROAMGEM, CRASH, STORE]);
     const by = (k: string) => f.find((x) => x.key === k)!;
     expect(by("seo:mkt-roadgem:h1-missing")).toMatchObject({ autonomy: "zelf", rule: RULES.roamgemSeo, impact: "high", businessId: "roadgem" });
@@ -34,10 +34,11 @@ describe("Verbeterlijst: findings", () => {
     expect(by("seo:mkt-roadgem:description-long").impact).toBe("low");
     expect(by("seo:mkt-roadgem:h1-missing").problem).toContain("25 van 25");
     expect(by("seo:mkt-roadgem:h1-missing").fix).toContain("2 goedgekeurd");
-    expect(by("seo:mkt-crash-explainer:title-long")).toMatchObject({ autonomy: "jarne", rule: RULES.visible });
+    expect(by("seo:mkt-crash-explainer:title-long")).toMatchObject({ autonomy: "zelf", rule: RULES.visible });
     expect(by("seo:mkt-crash-explainer:broken-links")).toMatchObject({ autonomy: "zelf", rule: RULES.selfFix });
-    expect(by("seo:mkt-apify-store:readme-example").autonomy).toBe("jarne");
-    expect(by("seo:mkt-apify-store:jsonld-missing").autonomy).toBe("jarne"); // a listing is not our website
+    expect(by("seo:mkt-apify-store:readme-example")).toMatchObject({ autonomy: "zelf", rule: RULES.visible });
+    expect(by("seo:mkt-apify-store:jsonld-missing")).toMatchObject({ autonomy: "zelf", rule: RULES.visible }); // a listing is not our website, but visible
+    expect(f.every((x) => x.autonomy === "zelf")).toBe(true);
     expect(seoFindings([{ ...ROAMGEM, summary: null }])).toEqual([]);
   });
 
@@ -109,7 +110,7 @@ describe("Verbeterlijst: findings", () => {
     expect(f[0].problem).toContain("-50%");
   });
 
-  it("idea lab days with 0 passing ideas; Crash Explainer paused (ban risk = Jarne) and mails without answers ('zelf')", () => {
+  it("idea lab days with 0 passing ideas; Crash Explainer paused (ban risk is the agents' own call since 22 Dec) and mails without answers, all 'zelf'", () => {
     expect(ideaLabFindings([{ day: "2026-12-17", candidates: 20, passed: 0 }, { day: "2026-12-16", candidates: 18, passed: 2 }])[0]).toMatchObject({ key: "idealab:zero-pass", autonomy: "zelf" });
     expect(ideaLabFindings([{ day: "2026-12-16", candidates: 18, passed: 2 }])).toEqual([]);
     // 19 Dec: old empty days after a fixed critic are no current problem; only when the latest lab day is empty too.
@@ -124,7 +125,7 @@ describe("Verbeterlijst: findings", () => {
     expect(crashFindings({ ...base })).toEqual([expect.objectContaining({ key: "crash:no-replies", autonomy: "zelf", impact: "high" })]);
     expect(crashFindings({ ...base, sent14: 5 })).toEqual([]);
     const bounce = crashFindings({ ...base, sent14: 0, gateOk: false, reasons: ["jarne@crashexplainer.com gepauzeerd: 3 bounces in 7 dagen"] });
-    expect(bounce[0]).toMatchObject({ key: "crash:sending-paused", autonomy: "jarne", rule: RULES.account });
+    expect(bounce[0]).toMatchObject({ key: "crash:sending-paused", autonomy: "zelf", rule: RULES.account });
     expect(crashFindings({ ...base, sent14: 0, gateOk: false, reasons: ["geen concepten klaar"] })[0].autonomy).toBe("zelf");
     expect(crashFindings(null)).toEqual([]);
   });
@@ -197,6 +198,30 @@ describe("Wat zei Jarne al?", () => {
     expect(w).toEqual([{ source: "werklijst", date: "2026-12-10", quote: "Kostenpagina's live (10 dec, akkoord Jarne)", ref: "afgewerkt" }, { source: "werklijst", date: null, quote: "Wacht op Jarne: repo maken", ref: "open" }]);
   });
 
+  it("splits long rules into sentence-sized passages, each with the rule's name and date, never cut", () => {
+    const long = `- Rule X (Jarne, 9 Dec: "zo"): ${Array.from({ length: 12 }, (_, i) => `clause number ${i} about topic${i} with some words`).join("; ")}. Second sentence about zebras.`;
+    const p = parseClaudeRules(long, NOW);
+    expect(p.length).toBeGreaterThan(2);
+    for (const d of p) {
+      expect(d.quote.length).toBeLessThanOrEqual(400);
+      expect(d.quote.endsWith("…")).toBe(false);
+      expect(d.quote.startsWith("Rule X (Jarne, 9 Dec")).toBe(true);
+      expect(d).toMatchObject({ ref: "Rule X", date: "2026-12-09" });
+    }
+    expect(p.some((d) => /topic11/.test(d.quote))).toBe(true);
+    expect(p.find((d) => /zebras/.test(d.quote))!.quote).toBe("Rule X (Jarne, 9 Dec): Second sentence about zebras.");
+    // The real file: no passage of a dated rule is cut any more.
+    for (const d of docs) expect(d.quote.endsWith("…")).toBe(false);
+  });
+
+  it("the best-matching passage wins and its quote holds the matched words", () => {
+    const [top] = searchPrecedents("small RoamGem text fixes and new RoamGem SEO pages", docs, { k: 1 });
+    expect(top.ref).toBe("Autonomy");
+    expect(precedentLine(top, 200)).toMatch(/small RoamGem fixes and text improvements; new RoamGem SEO pages/);
+    const [seo] = searchPrecedents("RoamGem SEO pages without approval", docs, { k: 1 });
+    expect(seo.quote).toMatch(/RoamGem SEO pages/);
+  });
+
   it("finds his rule for a question, with date and quote; nothing for noise", () => {
     expect(tokens("De RoamGem-pagina's")).toEqual(["roamgem", "pagina"]);
     const hits = searchPrecedents("new RoamGem SEO pages small text fixes without approval", docs, { k: 3 });
@@ -216,11 +241,12 @@ describe("Verbeterlijst: schedule", () => {
 });
 
 describe("Verbeterlijst: Jarne's earlier yes answers it", () => {
-  it("a Jarne-approved proposal of the same kind makes the matching audit issue 'zelf', with the date", () => {
+  it("a Jarne-approved proposal of the same kind is still named as the reason, with the date", () => {
     const f = seoFindings([{ ...CRASH, jarneApproved: [{ kind: "title", at: "2026-12-16T09:00:00Z" }] }]);
     const t = f.find((x) => x.key === "seo:mkt-crash-explainer:title-long")!;
     expect(t.autonomy).toBe("zelf");
     expect(t.rule).toContain("Jarne keurde op 2026-12-16 een voorstel van deze soort (title) goed");
-    expect(seoFindings([{ ...CRASH, jarneApproved: [{ kind: "h1", at: null }] }]).find((x) => x.key === "seo:mkt-crash-explainer:title-long")!.autonomy).toBe("jarne");
+    const other = seoFindings([{ ...CRASH, jarneApproved: [{ kind: "h1", at: null }] }]).find((x) => x.key === "seo:mkt-crash-explainer:title-long")!;
+    expect(other).toMatchObject({ autonomy: "zelf", rule: RULES.visible }); // no matching yes: the 22 Dec widening is the reason
   });
 });

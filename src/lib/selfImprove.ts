@@ -61,9 +61,9 @@ export const RULES = {
   selfFix: "Improve yourself, don't ask (Jarne, 17 Dec): elke bevinding wordt een werkpunt dat zonder Jarne wordt opgelost, binnen de bestaande regels",
   roamgemSeo: "Autonomy (Jarne, 12 Dec): kleine RoamGem-fixes en tekstverbeteringen en nieuwe RoamGem-SEO-pagina's mogen zonder zijn akkoord, na controle door een tweede agent",
   approved: "Al goedgekeurd: uitvoeren is geen nieuwe vraag aan Jarne (Improve yourself, 17 Dec)",
-  visible: "Marketing and SEO per business (Jarne, 15 Dec): alles wat zichtbaar is buiten kleine RoamGem-teksten en nieuwe RoamGem-SEO-pagina's vraagt Jarnes akkoord",
+  visible: "Autonomy widened (Jarne, 22 Dec): zichtbare wijzigingen aan RoamGem en de andere sites mogen zonder Jarne, als alles perfect werkt (tests groen, screenshots vóór/na nagekeken, live-check, meteen terugdraaien bij een fout)",
   spend: "Every agent learns (Jarne, 15 Dec): een betaalde test start alleen Jarne zelf; uitgaven boven SPEND_APPROVAL_LIMIT_EUR via requestApproval",
-  account: "Conventions: elk nieuw platform of account en alles wat een ban riskeert gaat via requestApproval (Jarne)",
+  account: "Autonomy widened (Jarne, 22 Dec): nieuwe accounts en banrisico beslissen de agents zelf; alleen een stap die Jarnes eigen login, telefoon, identiteit of betaalkaart vraagt gaat naar hem als één lijst",
 } as const;
 
 // ---------- helpers ----------
@@ -159,7 +159,9 @@ export function seoFindings(sites: SiteInput[]): Finding[] {
       const roamgem = AUTONOMY_SEO.has(s.businessId);
       const tech = TECH_CODES.has(code) && s.kind === "website";
       const yes = (s.jarneApproved ?? []).find((a) => (FIX_KIND[code] ?? []).includes(a.kind));
-      const autonomy: Autonomy = roamgem || tech || yes ? "zelf" : "jarne";
+      // 22 Dec (Autonomy widened): visible fixes on every site and Store listing no longer wait for Jarne; the rule
+      // line still names the most specific reason (RoamGem's own rule, an invisible fix, his earlier yes, or the widening).
+      const autonomy: Autonomy = "zelf";
       out.push({
         key: `seo:${s.agentId}:${code}`, source: "seo", businessId: s.businessId,
         title: `${s.name}: ${ISSUE_NL[code] ?? code}`,
@@ -199,7 +201,7 @@ export function proposalFindings(list: ProposalInput[], now: Date): Finding[] {
       problem: `Goedgekeurd op ${nlDate(since)} (${p.approvedBy ?? "?"}), al ${age} dag(en) niet uitgevoerd`,
       fix: `Uitvoeren: "${cut(p.proposed, 240)}". Daarna POST /api/marketing/proposals/${encodeURIComponent(p.id)}/done met { note }`,
       autonomy: "zelf",
-      rule: p.autonomy === "after-check" ? `${RULES.roamgemSeo} (tweede agent controleert tekst, feiten en links)` : `${RULES.approved}: Jarne keurde dit voorstel goed`,
+      rule: p.autonomy === "after-check" ? `${AUTONOMY_SEO.has(p.businessId) ? RULES.roamgemSeo : RULES.visible} (tweede agent controleert tekst, feiten en links)` : `${RULES.approved}: Jarne keurde dit voorstel goed`,
       impact: big || age >= 2 ? "high" : "medium",
       impactWhy: big ? "nieuwe inhoud of links brengen rechtstreeks bezoekers naar de betaalpagina" : age >= 2 ? `al ${age} dagen goedgekeurd: elke dag wachten is gemiste vindbaarheid` : "goedgekeurde verbetering, klaar om uit te voeren",
       effort: p.kind === "new-page" || p.kind === "content" ? 3 : p.kind === "structured-data" || p.kind === "internal-link" ? 2 : 1,
@@ -410,8 +412,9 @@ export function crashFindings(c: CrashInput | null): Finding[] {
       key: "crash:sending-paused", source: "crash", businessId: "crash-explainer",
       title: "Crash Explainer: mails gaan niet de deur uit",
       problem: cut(stopped.join("; "), 260),
-      fix: risk ? "Oorzaak oplossen (lijst opschonen, adressen controleren); Jarne beslist of de mailbox weer aan mag" : "De poort weer openzetten door de oorzaak op te lossen (concepten, leads, instellingen)",
-      autonomy: risk ? "jarne" : "zelf", rule: risk ? RULES.account : RULES.selfFix,
+      // 22 Dec: ban risk is the agents' own call now; the bounce pauses stay as the safety net.
+      fix: risk ? "Oorzaak oplossen (lijst opschonen, adressen controleren), dan de mailbox zelf weer aanzetten" : "De poort weer openzetten door de oorzaak op te lossen (concepten, leads, instellingen)",
+      autonomy: "zelf", rule: risk ? RULES.account : RULES.selfFix,
       impact: "high", impactWhy: "de mails zijn de enige weg naar de eerste klanten van Crash Explainer", effort: 2, link: null,
     });
   }
@@ -534,7 +537,36 @@ export function parseDay(text: string, now: Date): string | null {
   return `${year}-${String(month).padStart(2, "0")}-${String(Number(m[1])).padStart(2, "0")}`;
 }
 
-/** CLAUDE.md: every bullet that carries "(Jarne, <day>" or "Jarne, <day>:", one doc per sentence, the rule's name kept. */
+/** Longest passage of a CLAUDE.md rule (without its prefix): short enough that BM25 favours the matching part and the quote is never cut. */
+const PASSAGE_MAX = 260;
+
+/** Greedy: join pieces (split after `sep`) up to `max` characters; a piece still too long goes one level finer. */
+function pack(text: string, max: number, seps: RegExp[]): string[] {
+  if (text.length <= max) return [text];
+  const [sep, ...rest] = seps;
+  const parts = sep ? text.split(sep).map((x) => x.trim()).filter(Boolean) : text.split(/\s+/);
+  if (parts.length < 2 && sep) return pack(text, max, rest);
+  const out: string[] = [];
+  let cur = "";
+  for (const part of parts) {
+    if (part.length > max && sep) { if (cur) out.push(cur); cur = ""; out.push(...pack(part, max, rest)); continue; }
+    if (cur && cur.length + 1 + part.length > max) { out.push(cur); cur = part; } else cur = cur ? `${cur} ${part}` : part;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/** A rule's text as sentence-sized passages: sentences, then clauses after ";", then after "," or ":", then words. */
+export function rulePassages(body: string, max = PASSAGE_MAX): string[] {
+  const sentences = body.split(/(?<=[.!?])\s+(?=[A-Z`"])/).map((x) => x.trim()).filter((x) => x.length > 20);
+  return (sentences.length ? sentences : [body.trim()]).flatMap((x) => pack(x, max, [/(?<=;)\s+/, /(?<=[,:])\s+/]));
+}
+
+/**
+ * CLAUDE.md: every bullet that carries "(Jarne, <day>" or "Jarne, <day>:", one doc per passage (rulePassages), each
+ * starting with the rule's name and date ("Autonomy (Jarne, 12 Dec): ...") so the best-matching passage of a long rule
+ * wins on its own words and its quote holds them.
+ */
 export function parseClaudeRules(md: string, now: Date): JarneDoc[] {
   const out: JarneDoc[] = [];
   for (const raw of md.split("\n")) {
@@ -542,9 +574,10 @@ export function parseClaudeRules(md: string, now: Date): JarneDoc[] {
     if (!line.startsWith("- ") || !/Jarne,?\s+\d{1,2}\s+[A-Za-z]{3}/.test(line)) continue;
     const body = line.slice(2);
     const name = /^([^(:]{2,60})\(/.exec(body)?.[1].trim() ?? null;
-    const date = parseDay(/Jarne,?\s+(\d{1,2}\s+[A-Za-z]{3,})/.exec(body)?.[1] ?? "", now);
-    const sentences = body.split(/(?<=[.!?])\s+(?=[A-Z`"])/).map((s) => s.trim()).filter((s) => s.length > 20);
-    for (const s of sentences.length ? sentences : [body]) out.push({ source: "claude.md", date, quote: cut(name && !s.startsWith(name) ? `${name}: ${s}` : s, 400), ref: name });
+    const dayText = /Jarne,?\s+(\d{1,2}\s+[A-Za-z]{3,})/.exec(body)?.[1] ?? "";
+    const date = parseDay(dayText, now);
+    const prefix = name ? `${name} (Jarne, ${dayText})` : `Jarne, ${dayText}`;
+    for (const s of rulePassages(body)) out.push({ source: "claude.md", date, quote: cut(name && s.startsWith(name) ? s : `${prefix}: ${s}`, 400), ref: name });
   }
   return out;
 }

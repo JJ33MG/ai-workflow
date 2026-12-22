@@ -1,6 +1,7 @@
 // What may go online without Jarne's Approve once the second agent (lib/videoCheck.ts) passed it (Jarne, 12 Dec, his
 // checklist). Per business and platform; editable on the dashboard (Video's, "Zelf plaatsen") and via /api/autonomy.
-// Everything not listed here keeps his Approve on Telegram. Spending and new platforms always do.
+// Everything not listed here keeps his Approve on Telegram. Spending above the limit always does (new platforms no
+// longer since 22 Dec, rule "Autonomy widened").
 import { isActiveBusiness } from "../businesses.js";
 import { getSetting, setSetting } from "../db.js";
 

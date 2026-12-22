@@ -6,9 +6,9 @@
 //                measures them) and an audit snapshot when it changed; Jarne's decisions on proposals; one research lens;
 //                the first strategy draft (cheap model) when there is none
 //   mkt_propose  Wed+Sat: generator -> hard gates -> critic -> at most 3 concrete, testable improvements with exact texts;
-//                the ones the Autonomy rule allows (small RoamGem texts, new RoamGem SEO pages) are approved "after check",
-//                the rest go to Jarne as ONE approval per run; approved ones wait in the queue for the work blocks
-//                (GET /api/marketing/queue)
+//                since 22 Dec (Autonomy widened) every one is approved "after check" on every site and listing and
+//                waits in the queue for the work blocks (GET /api/marketing/queue), which execute it flawlessly (tests,
+//                screenshots, live check, rollback); only proposals stored before then can still wait for Jarne's tap
 //   mkt_retro    Sun: implemented proposals measured against the week before (KPI average), lessons only from real results
 //                and at most one signal per lesson per week (so a lesson needs two separate weeks), the loop's retro, the
 //                strategy revised only when the critic passes it, one digest line
@@ -319,7 +319,7 @@ export async function runSiteDaily(s: SiteBusiness, o: Opts = {}) {
   return result;
 }
 
-/** Wednesday and Saturday: at most PER_RUN improvements (PER_WEEK a week); Jarne's share as one approval. */
+/** Wednesday and Saturday: at most PER_RUN improvements (PER_WEEK a week), all to the work-block queue after the check. */
 export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
   const now = o.now ?? new Date();
   const deps = o.deps ?? realLoopDeps;
@@ -368,7 +368,8 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
     const forJarne = made.filter((p) => p.status === "proposed");
     // Big proposals go through the team first (Overleg pitch: colleagues and the CEO agent give their opinion, the
     // strategist revises, then ONE approval with the revised plan and the thread link; 24 hours without the team: the
-    // original). Small RoamGem texts stay auto-approved after the check and are only shared.
+    // original). Since 22 Dec autonomyOf sends every proposal to the queue after the check, so this path stays empty
+    // unless the rule narrows again; after-check proposals are only shared.
     const team = o.team ?? (deps === realLoopDeps && (await pitchesToTeam()));
     let threadId: string | null = null;
     if (forJarne.length) {
@@ -391,9 +392,9 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
     await saveProposals(s.agentId, [...all, ...made]);
     // Overleg: the colleagues (same business, other marketing strategists) hear what this strategist proposes; what went
     // to the team as a pitch they already see there.
-    for (const p of made.filter((x) => !threadId || x.status !== "proposed")) await shareProposal(s.agentId, { ref: p.id, title: `${KIND_NL[p.kind] ?? p.kind}${p.page ? ` op ${p.page}` : ""}: ${p.proposed.slice(0, 100)}`, why: p.why?.slice(0, 200), urls: p.evidenceUrls }, now);
+    for (const p of made.filter((x) => !threadId || x.status !== "proposed")) await shareProposal(s.agentId, { ref: p.id, title: `${KIND_NL[p.kind] ?? p.kind}${p.page ? ` op ${p.page}` : ""}: ${p.proposed.slice(0, 100)}`, why: p.why?.slice(0, 200), urls: p.evidenceUrls, auto: p.autonomy === "after-check" }, now);
     const auto = made.filter((p) => p.autonomy === "after-check");
-    if (auto.length) await toDigest(s.businessId === "roadgem" ? "roamgem" : "focus", `${loop.name}: ${auto.length} kleine verbetering(en) mogen zonder jou na controle: ${auto.map((p) => `${KIND_NL[p.kind] ?? p.kind} ${p.page ?? ""}`.trim()).join("; ")}`, { kind: "mkt_auto", now });
+    if (auto.length) await toDigest(s.businessId === "roadgem" ? "roamgem" : "focus", `${loop.name}: ${auto.length} verbetering(en) gaan na controle zonder jou naar de werkblokken: ${auto.map((p) => `${KIND_NL[p.kind] ?? p.kind} ${p.page ?? ""}`.trim()).join("; ")}`, { kind: "mkt_auto", now });
     await o.log?.info(`${loop.name}: ${cands.length} ideeën, ${chosen.length} door poorten en criticus (${forJarne.length} naar jou, ${auto.length} na controle zonder jou)`, { gates: cands.map((x) => ({ kind: x.c.kind, page: x.c.page, gates: x.gates })) }, o.taskId);
     return { proposed: made.map((p) => p.id), forJarne: forJarne.length, auto: auto.length, candidates: cands.length, threadId };
   } catch (err) {
@@ -509,7 +510,7 @@ export async function marketingQueue() {
   for (const s of SITES.filter((x) => x.active)) {
     for (const p of (await loadProposals(s.agentId)).filter((x) => x.status === "approved")) {
       out.push({ ...p, business: s.name, site: s.site.url,
-        howToFinish: `${p.autonomy === "after-check" ? "Mag zonder Jarne, na controle door een tweede agent (tekst, feiten, links). " : "Jarne keurde goed. "}` +
+        howToFinish: `${p.autonomy === "after-check" ? "Mag zonder Jarne (Autonomy widened, 22 Dec), alleen perfect uitgevoerd: tekst, feiten en links nagekeken, alle tests groen, screenshots vóór/na nagekeken, live-check na de deploy, meteen terugdraaien bij een fout. " : "Jarne keurde goed. "}` +
           `Na uitvoeren: POST /api/marketing/proposals/${encodeURIComponent(p.id)}/done met { note }.` });
     }
   }

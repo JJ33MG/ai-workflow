@@ -45,8 +45,8 @@ export const IMPROVER_LOOP: LoopAgent = registerLoopAgent({
     "Self-healing job queues: which failures are safe to retry automatically and which need a code change, with sources",
   ],
   hardLessons: [
-    { key: "hard-improve-rules", kind: "hard", polarity: "avoid", pattern: null, why: "CLAUDE.md, Improve yourself (Jarne, 17 Dec) en Autonomy (12 Dec).",
-      rule: "Nooit zelf geld uitgeven, posten, een nieuw platform of account aanmaken of een gestopt bedrijf, gepauzeerde agent of gepauzeerd platform aanraken; dat blijft bij Jarne." },
+    { key: "hard-improve-rules", kind: "hard", polarity: "avoid", pattern: null, why: "CLAUDE.md, Improve yourself (Jarne, 17 Dec), Autonomy (12 Dec) en Autonomy widened (22 Dec).",
+      rule: "Zelf nooit geld uitgeven boven de limiet, iets stoppen of een gestopt bedrijf, gepauzeerde agent of gepauzeerd platform aanraken (dat blijft bij Jarne); het herstarten van taken nooit voor een taak die post, mailt, uploadt of per poging geld kost." },
     { key: "hard-improve-ask-once", kind: "hard", polarity: "prefer", pattern: null, why: "Jarne, 12 Dec: veel minder berichten; 17 Dec: eerst opzoeken wat hij al zei.",
       rule: "Een punt voor Jarne gaat één keer naar hem, met wat hij eerder zei; zelf op te lossen punten nooit naar Telegram, alleen één regel in het avondoverzicht." },
   ],

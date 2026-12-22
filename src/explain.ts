@@ -30,7 +30,7 @@ export const NODES: BrainNode[] = [
     explain: {
       what: "De eigenaar. Jij beslist over alles wat geld kost of risico heeft, en je geeft de richting aan.",
       how: [
-        "Agents vragen jouw akkoord voor uitgaven boven de limiet, nieuwe platforms en alles wat een account kan laten blokkeren.",
+        "Agents vragen jouw akkoord voor uitgaven boven de limiet, het stoppen van een bedrijf of kanaal en echt geld beleggen; nieuwe accounts, zichtbare wijzigingen en banrisico beslissen ze sinds 22 dec zelf (nooit tegen de regels van een platform).",
         "Je keurt goed of af op het dashboard (Overzicht → Beslissingen) of via Telegram.",
         "Je kunt met elke agent praten in Chat en ze opdrachten geven.",
         "Elke ochtend om 07:00 krijg je de briefing van de CEO Agent.",

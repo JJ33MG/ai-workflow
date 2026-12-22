@@ -65,9 +65,10 @@ describe.skipIf(!url)("marketing & SEO blocks on the dashboard", async () => {
     expect(box.children.length).toBe(1 + M.SITES.length); // overview table + one block per business
     const text = box.textContent;
     for (const s of ["Marketing & SEO: Crash Explainer", "Marketing & SEO: RoamGem", "Marketing & SEO: Datawinkel (Apify Store)", "Marketingstrategie (versie 1",
-      "Gevonden worden op accident animation.", "accident reconstruction animation", "SEO-check", "geen sitemap", "Voorstellen (1 open)", "wacht op jou", "Goedkeuren",
+      "Gevonden worden op accident animation.", "accident reconstruction animation", "SEO-check", "geen sitemap", "Voorstellen (1 open)", "in de wachtrij", "mag zonder jou na controle",
       "Marketing & SEO Crash Explainer: leert elke dag", "Scorebord", "Nog geen strategie"]) expect(text, s).toContain(s);
     expect(text).not.toMatch(/undefined|NaN|mislukt|\[object/);
+    expect(text).not.toMatch(/wacht op jou|Ik stel Jarne voor/); // 22 Dec: a visible site text no longer waits for Jarne
 
     const own = new FakeNode("div");
     await renderMarketing(own, "crash-explainer");

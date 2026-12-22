@@ -135,7 +135,7 @@ describe.skipIf(!url)("overleg: big proposals through the team (DB)", async () =
     expect((await L.runLoopProposals(a, { now: NOW, deps: ldeps, context: "c" })).proposed).toEqual([]);
   });
 
-  it("a marketing batch for Jarne goes through the team; the small RoamGem text stays auto-approved and is shared", async () => {
+  it("marketing proposals no longer go to Jarne or the team (22 Dec): all after the check to the queue, and shared", async () => {
     const deps: LDeps = {
       research: (async () => ({ text: "", sources: [] })) as unknown as LDeps["research"],
       json: (async (o: { purpose: string }) => {
@@ -147,26 +147,17 @@ describe.skipIf(!url)("overleg: big proposals through the team (DB)", async () =
         throw new Error(`unexpected ${o.purpose}`);
       }) as unknown as LDeps["json"],
     };
+    // Autonomy widened (Jarne, 22 Dec): the big visible change goes to the work-block queue after the check too, so there
+    // is no batch for Jarne and nothing to pitch; both are shared with the colleagues as steps taken without him.
     const p = await M.runSitePropose(RG, { now: NOW, deps, team: true });
-    expect(p).toMatchObject({ forJarne: 1, auto: 1 });
+    expect(p).toMatchObject({ forJarne: 0, auto: 2, threadId: null });
     expect(await db.approval.count({ where: { agentId: RG.agentId } })).toBe(0);
     const list = await M.loadProposals(RG.agentId);
-    expect(list.map((x) => [x.kind, x.status])).toEqual([["title", "approved"], ["technical", "proposed"]]);
-    const shares = await db.councilThread.findMany({ where: { kind: "share" } });
-    expect(shares.map((s) => s.topic)).toEqual([expect.stringMatching(/Road trip costs/)]);
-    const t = await db.councilThread.findUniqueOrThrow({ where: { id: (p as { threadId: string }).threadId }, include: { messages: true } });
-    expect(t.messages[0].text).toMatch(/Prerender/);
-    expect(t.messages[0].text).not.toMatch(/Road trip costs/);
-
-    await ticks(t.id);
-    const ap = await db.approval.findMany({ where: { agentId: RG.agentId } });
-    expect(ap).toHaveLength(1);
-    expect(ap[0].kind).toBe("site_marketing_batch");
-    expect(ap[0].details).toMatch(/Na het team/);
-    expect(ap[0].details).toMatch(/Wat het werkblok uitvoert:\n1\. .*Prerender/);
-    expect(ap[0].details).toContain(`#overleg?thread=${t.id}`);
-    expect((await M.loadProposals(RG.agentId))[1].approvalId).toBe(ap[0].id);
-    expect(await decide(ap[0].id, true)).toMatch(/1 voorstel/);
-    expect((await M.loadProposals(RG.agentId))[1].status).toBe("approved");
+    expect(list.map((x) => [x.kind, x.status, x.autonomy])).toEqual([["title", "approved", "after-check"], ["technical", "approved", "after-check"]]);
+    expect(await db.councilThread.count({ where: { kind: "pitch" } })).toBe(0);
+    const shares = await db.councilThread.findMany({ where: { kind: "share" }, include: { messages: true } });
+    expect(shares).toHaveLength(2);
+    expect(shares.map((s) => s.topic)).toEqual(expect.arrayContaining([expect.stringMatching(/Prerender/), expect.stringMatching(/Road trip costs/)]));
+    expect(shares.every((s) => s.messages.every((m) => /zonder Jarne, na controle/.test(m.text)))).toBe(true);
   });
 });
