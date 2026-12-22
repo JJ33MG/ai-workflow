@@ -81,12 +81,20 @@ class Story:
 
     def frames(self, key, start, secs, x):
         """secs seconds of clip `key` from `start`, cropped to 9:16 at x (0 left .. 1 right), graded, as 1080x1920 jpgs."""
-        d = os.path.join(self.work, "frames", f"{key}_{start:.2f}_{secs:.2f}_{x:.2f}")
+        fit_tag = f"_fit{self.s['clips'][key]['fit']}" if self.s["clips"][key].get("fit") else ""
+        d = os.path.join(self.work, "frames", f"{key}_{start:.2f}_{secs:.2f}_{x:.2f}{fit_tag}")
         if not os.path.isdir(d) or not os.listdir(d):
             os.makedirs(d, exist_ok=True)
             vf = f"fps={FPS},scale=-2:{H}:flags=lanczos,crop={W}:{H}:(iw-{W})*{x}:0,{GRADE}"
             if self.s["clips"][key].get("vertical"):
                 vf = f"fps={FPS},scale={W}:-2:flags=lanczos,crop={W}:{H}:0:(ih-{H})*{x},{GRADE}"
+            fit = self.s["clips"][key].get("fit")
+            if fit:
+                # a landmark wider than a 9:16 crop (the three Tre Cime towers): the clip at `fit` x the frame height,
+                # so the whole group stays in, over a blurred, darkened copy of itself that fills the rest of the frame
+                h2 = int(H * fit) // 2 * 2
+                vf = (f"fps={FPS},split[a][b];[a]scale=-2:{H}:flags=lanczos,crop={W}:{H}:(iw-{W})*{x}:0,boxblur=40:2,eq=brightness=-0.08[bg];"
+                      f"[b]scale=-2:{h2}:flags=lanczos,crop={W}:{h2}:(iw-{W})*{x}:0[fg];[bg][fg]overlay=0:{(H - h2) // 2},{GRADE}")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{secs + 0.2:.3f}", "-i", self.clip_path(key),
                             "-vf", vf, "-q:v", "3", f"{d}/%05d.jpg"], check=True)
         fs = sorted(os.path.join(d, f) for f in os.listdir(d))
@@ -169,13 +177,26 @@ class Story:
         return im.convert("RGB")
 
     def wrap(self, txt, f, max_w=900):
+        """Lines no wider than max_w, balanced: the same number of lines as a greedy wrap, but as even as possible, so a
+        caption never ends on one lonely word ("...this was the / day.")."""
         d = ImageDraw.Draw(Image.new("RGB", (8, 8)))
-        words, lines, cur = txt.split(), [], ""
-        for w_ in words:
-            nxt = (cur + " " + w_).strip()
-            if d.textlength(nxt, font=f) <= max_w or not cur: cur = nxt
-            else: lines.append(cur); cur = w_
-        if cur: lines.append(cur)
+
+        def greedy(width):
+            lines, cur = [], ""
+            for w_ in txt.split():
+                nxt = (cur + " " + w_).strip()
+                if d.textlength(nxt, font=f) <= width or not cur: cur = nxt
+                else: lines.append(cur); cur = w_
+            if cur: lines.append(cur)
+            return lines
+
+        lines = greedy(max_w)
+        lo, hi = 1, max_w  # the narrowest width that still gives the same number of lines
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if len(greedy(mid)) <= len(lines) and all(d.textlength(ln, font=f) <= mid + 1 for ln in greedy(mid)): hi = mid
+            else: lo = mid + 1
+        lines = greedy(lo)
         for ln in lines: assert d.textlength(ln, font=f) <= max_w + 1, f"caption wider than the frame: {ln!r}"
         return lines
 
@@ -208,6 +229,7 @@ class Story:
         if not txt: return im
         f = self.font("italic", size)
         lines = self.wrap(txt, f, 920)
+        max_lines = min(max_lines, self.s.get("b_max_lines", max_lines))  # the ad reels: at most 2 lines everywhere
         assert len(lines) <= max_lines, f"B caption too long for its place: {txt!r}"
         words = [(j, w_) for j, ln in enumerate(lines) for w_ in ln.split()]
         per = min(0.16, 0.6 * secs / max(1, len(words)))

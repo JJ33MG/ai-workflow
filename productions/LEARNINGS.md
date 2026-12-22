@@ -341,6 +341,20 @@ From a video on the new rules for faceless channels. How they apply here:
   text (rings never sit on page text); Pexels pages often name no place, so a clip is used for a place only when its
   frames match that place unmistakably (the Gosausee clips by the Dachstein and the Gosaukamm, against the gem's own
   Google photo); a clip with an identifiable person is cropped so the person never appears as "our" traveller.
+- 22 Dec 2026, STORY REELS 3-5 (for the paid Meta test after Jarne's yes to the style; not posted). story3 Braies -> Tre
+  Cime trail (hook "Everyone stops at Lago di Braies. Our plan had one more stop."), story4 Munich -> Ortisei without the
+  vignette (hook "We skipped the vignette to the Dolomites. It cost us forty minutes."), story5 Lisbon -> Lagos as a
+  whole day (hook "Lisbon to Lagos is three hours of motorway. We made it a whole day."); 34-37 s, app 9.6-10.4 s.
+  Lessons from making them: (1) pick the route by the footage first: plan 3-4 candidate trips as a visitor (they take
+  15-25 s each), then keep the one whose gem or plan stop has verifiable Pexels video (Furka, Mittenwald, Ponta da
+  Piedade had photos only in search; a Pexels video page's "More like this" links find the place's other clips);
+  (2) a landmark wider than a 9:16 crop (the three Tre Cime towers, Silves castle) is cut in half by the crop: storykit
+  clip "fit" shows it whole at ~70% height over a blurred copy of itself; (3) B captions are at most 2 lines
+  (`b_max_lines`) and wrap balanced, so no line ends on one lonely word; (4) a gold ring right under the gem's name
+  touches the name: give the rating ring `pad: 3`; on the yellow toll chip a purple ring (brand accent) shows, a white
+  one barely did; (5) a line must match its shot: "as the light went gold" over a midday aerial was rewritten; (6) the
+  plan text can contradict the route: Munich -> Como's plan says Brenner and Riva while the route and costs go through
+  Switzerland (Swiss vignette, Saxer Lücke gem), so that trip was not used (a RoamGem bug to fix).
 
 ## What If
 

@@ -1,0 +1,6 @@
+{ "trip_id": "cmxz1n6hf00wyb39s6rgpbxe9",
+  "shots": [
+    { "name": "day1", "day": 1, "targets": {
+      "chip": "Skip the toll roads and save about €9", "chip2": "About 40 min longer.", "title": "Munich to Ortisei#0",
+      "daytitle": "Munich to Innsbruck#0", "vign": "Austrian 10-day vignette#0" } },
+    { "name": "day3", "day": 3, "targets": { "seceda": "Hike to Seceda Ridge#0", "secedaTxt": "Take the Seceda gondola" } } ] }
