@@ -25,7 +25,7 @@ import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { isoWeek } from "../lib/economics.js";
 import type { Signal } from "../lib/ideaLab.js";
 import {
-  LoopCapReached, type LoopAgent, type LoopDeps, advanceExperiments, assertLoopCap, keepExperimenting, currentDoc, dayKey, docHistory, learnSignals, loopGuidance, loopLessons, loopView, metricAverage,
+  LoopCapReached, type LoopAgent, type LoopDeps, type DesignExtra, type ExperimentIn, advanceExperiments, markApplied, assertLoopCap, keepExperimenting, currentDoc, dayKey, docHistory, learnSignals, loopGuidance, loopLessons, loopView, metricAverage,
   realLoopDeps, recordMetrics, registerLoopAgent, registerLoopExecutor, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons, spentToday, verdictOf,
   JSON_ROOM,
 } from "../lib/learningLoop.js";
@@ -35,7 +35,7 @@ import { colleagueNotes, onPitchApproval, openPitch, pitchesToTeam, shareProposa
 import { type ListingAudit, type PageAudit, type SiteSummary, ISSUE_NL, auditFingerprint, auditMetrics, siteSummary } from "../lib/siteAudit.js";
 import { auditListings, crawlSite, fetchListings } from "../lib/siteFetch.js";
 import {
-  CRITIC_MIN, CandidateSchema, KIND_NL, MKT_APPROVAL_KIND, MKT_PREFIX, type MarketingStrategy, NUMBERS_FROM, PER_RUN, ProposalCriticSchema, SHARED_STRATEGY,
+  CRITIC_MIN, CandidateSchema, EXPERIMENT_HINTS, KIND_NL, MKT_KEEP_RUNNING, ROUTIFY_STATS_SETTING, type ChannelStatsLike, channelMetrics, MKT_APPROVAL_KIND, MKT_PREFIX, type MarketingStrategy, NUMBERS_FROM, PER_RUN, ProposalCriticSchema, SHARED_STRATEGY,
   type SiteBusiness, type SiteProposal, StrategyCriticSchema, StrategySchema, aboutFor, cleanStrategy, hardLessonsFor, hostOf, kpisFor, lensesFor, proposalGates,
   shapeProposal, siteBusinesses,
 } from "../lib/siteMarketing.js";
@@ -84,9 +84,44 @@ export async function rejectProposal(id: string, by: string, now = new Date()) {
   return p;
 }
 
-/** The work block (or Jarne) marks an approved proposal as implemented; the retro measures it from then on. */
-export const markDone = (id: string, note: string, now = new Date()) =>
-  updateProposal(id, (p) => (p.status !== "approved" ? `Alleen een goedgekeurd voorstel kan klaar zijn (nu "${p.status}")` : { ...p, status: "done", doneAt: now.toISOString(), doneNote: note.trim().slice(0, 300) || null }));
+/**
+ * The work block (or Jarne) marks an approved proposal as implemented; the retro measures it from then on. A proposal made
+ * for a running experiment starts that experiment's clock instead (baseline, end date: markApplied); the experiment measures it.
+ */
+export async function markDone(id: string, note: string, now = new Date()) {
+  const p = await updateProposal(id, (x) => (x.status !== "approved" ? `Alleen een goedgekeurd voorstel kan klaar zijn (nu "${x.status}")` : { ...x, status: "done", doneAt: now.toISOString(), doneNote: note.trim().slice(0, 300) || null }));
+  if (p.experimentId) {
+    try { await markApplied(p.experimentId, note.trim() || `voorstel ${p.id} uitgevoerd`, now); } catch { /* the test already ended: the proposal stays done */ }
+  }
+  return p;
+}
+
+/**
+ * A page-text test of a marketer goes to the work block as a proposal with the exact text, approved "after check"
+ * (Autonomy widened, 22 Dec: perfect, tested, screenshots, live check, rollback), never as a silent change. Its experiment
+ * measures it once the work block marks it done. Other levers (prompt, sources: the code; caption: the video work blocks)
+ * need no site proposal. Safe to re-run: one proposal per experiment.
+ */
+export async function proposalForExperiment(s: SiteBusiness, exp: { id: string }, e: ExperimentIn, extra: DesignExtra, now: Date): Promise<SiteProposal | null> {
+  if (e.lever !== "page_text") return null;
+  const list = await loadProposals(s.agentId);
+  const had = list.find((p) => p.experimentId === exp.id);
+  if (had) return had;
+  const host = hostOf(s.site);
+  let onSite = false;
+  try { const h = new URL(extra.page ?? "").hostname; onSite = h === host || h.endsWith(`.${host}`); } catch { onSite = false; }
+  const page = onSite ? extra.page! : s.site.url;
+  const p: SiteProposal = {
+    id: `${s.agentId}~x${exp.id.slice(-10)}`, agentId: s.agentId, businessId: s.businessId, kind: "content", page, current: extra.current?.slice(0, 2000) ?? null,
+    proposed: `${(e.variants ?? [])[0] ?? e.action}\n\n(Test: ${e.action})`.slice(0, 4000), targetQuery: null,
+    why: `${e.hypothesis} Test "${e.title}" meet ${e.metric}; de klok start pas als dit voorstel klaar is gemeld.`.slice(0, 600), metric: e.metric, size: "small",
+    evidenceUrls: [], lessonKey: e.lessonKey ?? `taste-exp-${exp.id.slice(-8)}`, lessonRule: e.lessonRule ?? "", critic: "", score: 0, autonomy: "after-check",
+    status: "approved", createdAt: now.toISOString(), approvalId: null, approvedAt: now.toISOString(), approvedBy: "autonomie (test, na controle)",
+    doneAt: null, doneNote: null, measuredAt: null, baseline: null, result: null, liftPct: null, verdict: null, experimentId: exp.id,
+  };
+  await saveProposals(s.agentId, [...list, p]);
+  return p;
+}
 
 /** Jarne's taps on Telegram: the batch approval decides every proposal in it that still waits. */
 async function syncDecisions(agentId: string, now: Date) {
@@ -177,7 +212,8 @@ export async function runAudit(s: SiteBusiness, o: { now: Date; fetchFn?: typeof
 async function ownNumbers(s: SiteBusiness, now: Date): Promise<Record<string, number | null>> {
   const from = NUMBERS_FROM[s.businessId];
   if (!from) return {};
-  const out: Record<string, number | null> = {};
+  // RoamGem: visits and trips per source from its own /api/stats (stored hourly by the routify agent), what tests move.
+  const out: Record<string, number | null> = s.businessId === "roadgem" ? channelMetrics(await getSetting<ChannelStatsLike>(ROUTIFY_STATS_SETTING), now) : {};
   for (const k of from.kpis) {
     const row = await db.learnMetric.findFirst({ where: { agentId: from.agentId, kpi: k.key, day: { gte: dayKey(new Date(now.getTime() - 3 * DAY)), lte: dayKey(now) } }, orderBy: { day: "desc" } });
     out[k.key] = row?.value ?? null;
@@ -303,7 +339,10 @@ export async function runSiteDaily(s: SiteBusiness, o: Opts = {}) {
   const decisions = await syncDecisions(s.agentId, now);
   // Experiment without asking (Jarne, 22 Dec): always one test running (page texts via a work block, prompts, sources).
   const tests = await advanceExperiments(s.agentId, now);
-  const experiment = await keepExperimenting(loop, { now, deps, context: await context(s, now), log: o.log, taskId: o.taskId });
+  // 22 Dec: three at once (each on its own metric), a page-text test handed to the work block as an exact proposal.
+  const hint = EXPERIMENT_HINTS[s.businessId];
+  const experiment = await keepExperimenting(loop, { now, deps, context: `${await context(s, now)}${hint ? `\n\n${hint}` : ""}`, log: o.log, taskId: o.taskId,
+    keep: MKT_KEEP_RUNNING, onStart: async (exp, e, extra) => { await proposalForExperiment(s, exp, e, extra, now); } });
   const research = await runLoopResearch(loop, { now, deps, log: o.log, taskId: o.taskId });
   let strategyVersion: number | null = null;
   if (!SHARED_STRATEGY[s.businessId] && !(await currentDoc(s.agentId, "strategy"))) {
@@ -327,7 +366,7 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
   const loop = MKT_LOOPS[s.agentId];
   await seedLoopLessons(loop);
   const all = await loadProposals(s.agentId);
-  const left = Math.min(PER_RUN, PER_WEEK - all.filter((p) => Date.parse(p.createdAt) >= now.getTime() - 7 * DAY).length);
+  const left = Math.min(PER_RUN, PER_WEEK - all.filter((p) => !p.experimentId && Date.parse(p.createdAt) >= now.getTime() - 7 * DAY).length);
   if (left <= 0) return { proposed: [] as string[], skipped: "weeklimiet voorstellen bereikt" };
   try {
     await assertLoopCap(s.agentId, "het bedenken van verbeteringen", now, deps);
@@ -409,7 +448,8 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
 export async function measureDone(s: SiteBusiness, now: Date) {
   const loop = MKT_LOOPS[s.agentId];
   const list = await loadProposals(s.agentId);
-  const due = list.filter((p) => p.status === "done" && p.doneAt && Date.parse(p.doneAt) <= now.getTime() - 7 * DAY);
+  // A proposal made for an experiment is measured by that experiment (one verdict, one lesson signal).
+  const due = list.filter((p) => p.status === "done" && !p.experimentId && p.doneAt && Date.parse(p.doneAt) <= now.getTime() - 7 * DAY);
   const signals = new Map<string, Signal>();
   for (const p of due) {
     const doneAt = new Date(p.doneAt!);

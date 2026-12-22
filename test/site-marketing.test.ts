@@ -9,7 +9,7 @@ import { blockedReason } from "../src/lib/businessGate.js";
 import { TODO_PROVIDERS } from "../src/lib/jarneTodo.js";
 import { activeSchedule, SCHEDULE } from "../src/scheduler.js";
 import {
-  MKT_HARD_LESSONS, MKT_SLOTS, RANKING_ENV, SHARED_STRATEGY, autonomyOf, cleanStrategy, jarneTodo, kpisFor, lensesFor, marketingSchedule, proposalGates,
+  CHANNEL_KPIS, EXPERIMENT_HINTS, MKT_HARD_LESSONS, MKT_KEEP_RUNNING, MKT_SLOTS, channelMetrics, hardLessonsFor, RANKING_ENV, SHARED_STRATEGY, autonomyOf, cleanStrategy, jarneTodo, kpisFor, lensesFor, marketingSchedule, proposalGates,
   shapeProposal, siteBusinesses, type Candidate, type MarketingStrategy,
 } from "../src/lib/siteMarketing.js";
 import { clashes, nightTimes } from "./scheduleHelper.js";
@@ -52,7 +52,8 @@ describe("one strategist per business with a site", () => {
   it("KPIs: technical SEO plus the business's own numbers; a listing has its own", () => {
     const [apify, crash, rg] = siteBusinesses(BUSINESSES, []);
     expect(kpisFor(rg).map((k) => k.key)).toEqual(["seo_score", "seo_basics_ok_pct", "seo_broken_links", "seo_sitemap_pages", "seo_money_link_pct", "seo_site_issues",
-      "bing_clicks_7d", "bing_impressions_7d", "bing_ctr_28d_pct", "bing_avg_position", "users_new_7d", "trips_7d", "plus_members"]);
+      "bing_clicks_7d", "bing_impressions_7d", "bing_ctr_28d_pct", "bing_avg_position", "users_new_7d", "trips_7d", "plus_members",
+      "search_visits_7d", "search_trips_7d", "social_visits_7d", "social_trips_7d", "visit_trip_pct_7d"]);
     expect(kpisFor(crash).map((k) => k.key)).toContain("orders_30d");
     expect(kpisFor(apify).map((k) => k.key)).toEqual(["seo_score", "seo_basics_ok_pct", "seo_keyword_pct", "listings_public", "users_30d", "runs_total"]);
     for (const s of [apify, crash, rg]) {
@@ -169,5 +170,40 @@ describe("agents and night schedule", () => {
     }
     expect(marketingSchedule(siteBusinesses(BUSINESSES, [])).length).toBe(12);
     expect(activeSchedule().filter((x) => x.agentId.startsWith("mkt-")).length).toBe(12);
+  });
+});
+
+// 22 Dec (werklijst): mkt-roadgem ran 0 experiments; its KPIs were SEO numbers at their ceiling, nothing a test could move.
+describe("RoamGem's marketer measures what its tests move", () => {
+  const RG = siteBusinesses(BUSINESSES, []).find((s) => s.businessId === "roadgem")!;
+  const CE = siteBusinesses(BUSINESSES, []).find((s) => s.businessId === "crash-explainer")!;
+
+  it("adds visits and trips per source from RoamGem's /api/stats; the SEO percentages carry their ceiling", () => {
+    const keys = kpisFor(RG).map((k) => k.key);
+    expect(keys).toEqual(expect.arrayContaining(CHANNEL_KPIS.map((k) => k.key)));
+    expect(kpisFor(CE).map((k) => k.key)).not.toContain("search_visits_7d");
+    expect(kpisFor(RG).find((k) => k.key === "seo_basics_ok_pct")?.max).toBe(100);
+    expect(MKT_KEEP_RUNNING).toBeGreaterThanOrEqual(3);
+    expect(EXPERIMENT_HINTS.roadgem).toMatch(/\/plan/);
+  });
+
+  it("channelMetrics sums first-touch visits and trips per kind of source; stale or missing stats give nulls", () => {
+    const stats = { generatedAt: NOW.toISOString(), channels: { last7d: {
+      google: { visits: 30, trips: 3 }, bing: { visits: 5, trips: 1 }, chatgpt: { visits: 2, trips: 0 },
+      instagram: { visits: 20, trips: 1 }, youtube: { visits: 10, trips: 2 }, direct: { visits: 33, trips: 13 },
+    } } };
+    expect(channelMetrics(stats, NOW)).toEqual({ search_visits_7d: 37, search_trips_7d: 4, social_visits_7d: 30, social_trips_7d: 3, visit_trip_pct_7d: 20 });
+    expect(channelMetrics({ ...stats, generatedAt: "2026-12-01T00:00:00Z" }, NOW).search_visits_7d).toBeNull();
+    expect(channelMetrics(null, NOW).visit_trip_pct_7d).toBeNull();
+    expect(channelMetrics({ generatedAt: NOW.toISOString(), channels: { last7d: {} } }, NOW)).toMatchObject({ search_visits_7d: 0, visit_trip_pct_7d: null });
+  });
+
+  it("its no-spend rule names the separate ads test within Jarne's €168 and keeps the marketer itself at €0", () => {
+    const own = hardLessonsFor(RG).find((l) => l.key === "hard-loop-no-spend");
+    expect(own?.kind).toBe("hard");
+    expect(own?.rule).toMatch(/nooit zelf geld uit/);
+    expect(own?.rule).toMatch(/€168/);
+    expect(own?.rule).toMatch(/reclame-agent/);
+    expect(hardLessonsFor(CE).some((l) => l.key === "hard-loop-no-spend")).toBe(false);
   });
 });

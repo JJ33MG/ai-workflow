@@ -53,11 +53,11 @@ export const hostOf = (s: SiteDef) => { try { return new URL(s.pages?.[0] ?? s.u
 // ---------- KPIs ----------
 
 const WEBSITE_KPIS: KpiDef[] = [
-  { key: "seo_score", label: "SEO-score (gemiddeld per pagina, 0-100)", better: "up" },
-  { key: "seo_basics_ok_pct", label: "Pagina's met alle basis in orde", unit: "%", better: "up" },
+  { key: "seo_score", label: "SEO-score (gemiddeld per pagina, 0-100)", better: "up", max: 100 },
+  { key: "seo_basics_ok_pct", label: "Pagina's met alle basis in orde", unit: "%", better: "up", max: 100 },
   { key: "seo_broken_links", label: "Kapotte interne links", better: "down" },
   { key: "seo_sitemap_pages", label: "Pagina's in de sitemap", better: "up" },
-  { key: "seo_money_link_pct", label: "Pagina's met een link naar de planner/bestelling", unit: "%", better: "up" },
+  { key: "seo_money_link_pct", label: "Pagina's met een link naar de planner/bestelling", unit: "%", better: "up", max: 100 },
   { key: "seo_site_issues", label: "Problemen voor de hele site (robots, sitemap, links)", better: "down" },
   // Real search data (22 Dec): Bing Webmaster Tools, when its key is set (lib/bingWebmaster.ts); no key, no points.
   { key: "bing_clicks_7d", label: "Bing: klikken (7 dagen)", better: "up" },
@@ -80,9 +80,61 @@ export const NUMBERS_FROM: Record<string, { agentId: string; kpis: KpiDef[] }> =
   "crash-explainer": { agentId: "crash-explainer", kpis: CRASH_KPIS.filter((k) => ["reply_pct_14d", "orders_30d"].includes(k.key)) },
 };
 
-export function kpisFor(s: SiteBusiness): KpiDef[] {
-  return s.site.kind === "store-listing" ? LISTING_KPIS : [...WEBSITE_KPIS, ...(NUMBERS_FROM[s.businessId]?.kpis ?? [])];
+/**
+ * Visitors and trips per source from RoamGem's own /api/stats `channels` (first touch, last 7 days; the Brain stores the
+ * whole answer hourly as setting routify.stats). 22 Dec: the SEO numbers sat at their ceiling (100%, 0 broken links), so
+ * the marketer had nothing a test could move; these are the numbers its tests move (search pages, the planner text, the
+ * reel captions). Social includes Meta's paid traffic while the ads test runs (utm_medium=paid, same sources).
+ */
+export const CHANNEL_KPIS: KpiDef[] = [
+  { key: "search_visits_7d", label: "Bezoekers via zoekmachines en AI-assistenten (7 dagen, eerste bron)", better: "up" },
+  { key: "search_trips_7d", label: "Trips van bezoekers via zoekmachines (7 dagen, eerste bron)", better: "up" },
+  { key: "social_visits_7d", label: "Bezoekers via YouTube, Instagram, Facebook, TikTok, Pinterest (7 dagen, eerste bron; incl. reclame)", better: "up" },
+  { key: "social_trips_7d", label: "Trips van bezoekers via sociale media (7 dagen, eerste bron)", better: "up" },
+  { key: "visit_trip_pct_7d", label: "Bezoek → trip (trips per 100 nieuwe bezoekers, 7 dagen)", unit: "%", better: "up" },
+];
+const CHANNEL_KPIS_FOR: Record<string, KpiDef[]> = { roadgem: CHANNEL_KPIS };
+export const SEARCH_SOURCES = new Set(["google", "bing", "duckduckgo", "ecosia", "yahoo", "ai-assistant", "chatgpt", "perplexity"]);
+export const SOCIAL_SOURCES = new Set(["youtube", "instagram", "facebook", "tiktok", "pinterest", "x", "reddit", "linkedin"]);
+/** The setting the routify agent stores RoamGem's /api/stats answer in (agents/routify.ts ROUTIFY_STATS_KEY). */
+export const ROUTIFY_STATS_SETTING = "routify.stats";
+
+interface ChannelCountsLike { visits?: number; trips?: number }
+export interface ChannelStatsLike { generatedAt?: string; channels?: { last7d?: Record<string, ChannelCountsLike> } | null }
+
+/** The channel KPIs from a stored /api/stats answer; all null when it is missing, has no channels or is older than 3 days. */
+export function channelMetrics(stats: ChannelStatsLike | null | undefined, now: Date): Record<string, number | null> {
+  const none = Object.fromEntries(CHANNEL_KPIS.map((k) => [k.key, null])) as Record<string, number | null>;
+  const rows = stats?.channels?.last7d;
+  const at = Date.parse(stats?.generatedAt ?? "");
+  if (!rows || typeof rows !== "object" || !Number.isFinite(at) || now.getTime() - at > 3 * 86_400_000) return none;
+  const sum = (pick: (src: string) => boolean, f: keyof ChannelCountsLike) =>
+    Object.entries(rows).filter(([src]) => pick(src)).reduce((a, [, r]) => a + (Number.isFinite(r?.[f]) ? Number(r[f]) : 0), 0);
+  const visits = sum(() => true, "visits");
+  const trips = sum(() => true, "trips");
+  return {
+    search_visits_7d: sum((x) => SEARCH_SOURCES.has(x), "visits"),
+    search_trips_7d: sum((x) => SEARCH_SOURCES.has(x), "trips"),
+    social_visits_7d: sum((x) => SOCIAL_SOURCES.has(x), "visits"),
+    social_trips_7d: sum((x) => SOCIAL_SOURCES.has(x), "trips"),
+    visit_trip_pct_7d: visits > 0 ? Math.round((trips / visits) * 1000) / 10 : null,
+  };
 }
+
+export function kpisFor(s: SiteBusiness): KpiDef[] {
+  return s.site.kind === "store-listing" ? LISTING_KPIS : [...WEBSITE_KPIS, ...(NUMBERS_FROM[s.businessId]?.kpis ?? []), ...(CHANNEL_KPIS_FOR[s.businessId] ?? [])];
+}
+
+/** How many measured tests a marketer keeps running at once (Jarne, 22 Dec: "constant zelf aan het experimenteren"). */
+export const MKT_KEEP_RUNNING = 3;
+
+/** Where a business's marketer should look for its tests (each on its own metric; the design picks the exact texts). */
+export const EXPERIMENT_HINTS: Record<string, string> = {
+  roadgem: "Test ideas that fit our numbers (one variable each, each on its own metric): the text right above the planner on https://roamgem.com/plan " +
+    "(page_text, metric visit_trip_pct_7d); the wording of the link from the cost pages (https://roamgem.com/costs/...) to /plan (page_text, metric " +
+    "search_trips_7d); the first line of the reel captions on Instagram/Facebook/YouTube (caption, metric social_visits_7d). Never a paid test: the paid " +
+    "Meta test is run by the separate ads manager within Jarne's €168.",
+};
 
 /** RoamGem's marketing strategy is kept by its growth strategist (roamgem-growth); this agent adds the site and SEO work. */
 export const SHARED_STRATEGY: Record<string, string> = { roadgem: "roamgem-growth" };
@@ -177,7 +229,10 @@ const BUSINESS_HARD: Record<string, SeedLesson[]> = {
     pattern: "\\b(forensic(ally)? accurate|exact reconstruction|expert (witness|testimony)|court[- ]certified|guaranteed? (to win|admissib\\w*|settlement))\\b",
     rule: "Nooit beloven dat een animatie forensisch exact, bewijs of gegarandeerd toelaatbaar is: altijd illustratief, gebouwd uit de feiten van het kantoor." }],
   roadgem: [{ key: "hard-mkt-rg-facts", kind: "hard", polarity: "prefer", pattern: null, why: "RoamGem: prijzen en regels veranderen per jaar.",
-    rule: "Prijzen, tolls, vignetten en milieuzones op een pagina altijd met een officiële bron van dit jaar; nooit een cijfer gokken voor een betere titel." }],
+    rule: "Prijzen, tolls, vignetten en milieuzones op een pagina altijd met een officiële bron van dit jaar; nooit een cijfer gokken voor een betere titel." },
+  // RoamGem traction test (Jarne, 22 Dec: "ik zou €8 per dag nemen"): the paid Meta test runs, but never through this agent.
+  { key: "hard-loop-no-spend", kind: "hard", polarity: "avoid", pattern: null, why: "CLAUDE.md, Every agent learns (15 Dec) en RoamGem traction test (Jarne, 22 Dec).",
+    rule: "Deze marketingagent geeft nooit zelf geld uit en start, wijzigt of verhoogt nooit een betaalde test of advertentie. De betaalde RoamGem-test (Meta, €8/dag, 21 dagen, €168 totaal, door Jarne goedgekeurd) draait apart via de reclame-agent binnen dat budget; deze agent leest die cijfers en test ernaast alleen organisch (€0)." }],
   "apify-store": [{ key: "hard-mkt-dw-honest-data", kind: "hard", polarity: "avoid", why: "Datawinkel: alleen open data, geen persoonsgegevens.",
     pattern: "\\b(personal data|e-?mail addresses|phone numbers|persoonsgegevens|scrape (google|linkedin|instagram))\\b",
     rule: "Een listing belooft alleen wat de Actor echt levert uit open data; nooit persoonsgegevens of gesloten bronnen." }],
@@ -243,6 +298,8 @@ export interface SiteProposal {
   why: string; metric: string; size: "small" | "big"; evidenceUrls: string[]; lessonKey: string; lessonRule: string; critic: string; score: number;
   autonomy: "after-check" | "jarne"; status: ProposalStatus; createdAt: string; approvalId: string | null; approvedAt: string | null; approvedBy: string | null;
   doneAt: string | null; doneNote: string | null; measuredAt: string | null; baseline: number | null; result: number | null; liftPct: number | null; verdict: string | null;
+  /** A proposal made for a running experiment (22 Dec): the experiment measures it, not the retro; done = applied. */
+  experimentId?: string | null;
 }
 
 const LENGTHS: Record<string, [number, number, string]> = {

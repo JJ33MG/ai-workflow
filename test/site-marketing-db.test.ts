@@ -79,7 +79,7 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     for (const m of [db.learnEvidence, db.learnExperiment, db.learnLesson, db.learnMetric, db.learnDoc] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }[]) await m.deleteMany({ where: { agentId: { in: IDS } } });
     await db.cost.deleteMany({ where: { agentId: { in: IDS } } });
     await db.approval.deleteMany({ where: { agentId: { in: IDS } } });
-    await db.setting.deleteMany({ where: { OR: [...IDS.map((id) => ({ key: { startsWith: `learn.${id}` } })), { key: { startsWith: "mkt." } }, { key: { startsWith: "tg." } }] } });
+    await db.setting.deleteMany({ where: { OR: [...IDS.map((id) => ({ key: { startsWith: `learn.${id}` } })), { key: { startsWith: "mkt." } }, { key: { startsWith: "tg." } }, { key: "routify.stats" }] } });
     for (const id of IDS) await db.agent.upsert({ where: { id }, create: { id, name: id, phase: 5 }, update: {} });
   };
   beforeEach(reset);
@@ -175,6 +175,65 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     expect(await M.runSitePropose(RG, { now: NOW, deps: deps() })).toMatchObject({ skipped: "weeklimiet voorstellen bereikt" });
   });
 
+  // 22 Dec (werklijst "Nu (22 dec avond)"): mkt-roadgem had 0 experiments. Its KPIs were SEO numbers at their ceiling and
+  // the loop started at most one test, preferring prompt/sources; a page test had no road to the work block. Now: visits
+  // and trips per source from RoamGem's /api/stats, three tests at once on different metrics, a page test as an exact
+  // proposal after the check whose "done" starts the test's clock, and the experiment (not the retro) measures it.
+  it("RoamGem: starts 3 measured tests on its own numbers; a page-text test goes to the work queue as an exact proposal", async () => {
+    await setSetting("routify.stats", { generatedAt: NOW.toISOString(), channels: { last7d: { google: { visits: 40, trips: 4 }, instagram: { visits: 25, trips: 2 }, direct: { visits: 35, trips: 14 } } } });
+    const t = (lever: string, title: string, metric: string, variant: string, page = "") => ({ lever, title, hypothesis: `Hypothese ${title}`, action: `Actie: ${title}`, variants: [variant], metric, minLiftPct: 20, durationDays: 14,
+      lessonKey: `taste-${title.toLowerCase().replace(/\W+/g, "-")}`, lessonRule: `Les ${title}`, page, current: page ? "Plan a trip" : "" });
+    over._design = { experiments: [
+      t("page_text", "Tekst boven de planner", "visit_trip_pct_7d", "Your whole road trip in a minute: days, beds and real costs. Free for your first trip.", "https://roamgem.com/plan"),
+      t("page_text", "Nog minder kapotte links", "seo_broken_links", "x", "https://roamgem.com/"),
+      t("page_text", "Linktekst kostenpagina naar planner", "search_trips_7d", "Plan this exact route with every night and cost →", "https://evil.io/costs"),
+      t("caption", "Vraag als eerste captionregel", "social_visits_7d", "Do you need a vignette here? The answer is in the link."),
+      t("prompt", "Betaalde reclame opschalen", "users_new_7d", "Run Meta ads at €20 a day"),
+    ] };
+    const r = await M.runSiteDaily(RG, { now: NOW, deps: deps(), fetchFn: roamFetch });
+    const m = Object.fromEntries((await db.learnMetric.findMany({ where: { agentId: RG.agentId } })).map((x) => [x.kpi, x.value]));
+    expect(m).toMatchObject({ search_visits_7d: 40, search_trips_7d: 4, social_visits_7d: 25, social_trips_7d: 2, visit_trip_pct_7d: 20 });
+    expect(calls.filter((c) => c.endsWith("_design"))).toHaveLength(1);
+    const running = await db.learnExperiment.findMany({ where: { agentId: RG.agentId, status: "running" }, orderBy: { title: "asc" } });
+    expect(running.map((e) => [e.lever, e.execution])).toEqual(expect.arrayContaining([["page_text", "manual"], ["caption", "manual"]]));
+    expect(running.map((e) => e.metric).sort()).toEqual(["search_trips_7d", "social_visits_7d", "visit_trip_pct_7d"]);
+    expect(running.every((e) => e.autonomous && e.measureAfter && e.baseline !== undefined)).toBe(true);
+    const refused = (r.experiment.refused ?? []).map((x) => x.title);
+    expect(refused).toEqual(expect.arrayContaining(["Nog minder kapotte links", "Betaalde reclame opschalen"]));
+
+    // The two page tests are in the work queue as exact proposals after the check; the caption test is not a site change.
+    const props = (await M.loadProposals(RG.agentId)).filter((p) => p.experimentId);
+    expect(props.map((p) => [p.page, p.status, p.autonomy, p.kind]).sort()).toEqual([
+      ["https://roamgem.com", "approved", "after-check", "content"], ["https://roamgem.com/plan", "approved", "after-check", "content"],
+    ]);
+    const planner = props.find((p) => p.page === "https://roamgem.com/plan")!;
+    expect(planner.proposed).toMatch(/^Your whole road trip in a minute/);
+    expect(planner.current).toBe("Plan a trip");
+    expect((await M.marketingQueue()).map((q) => q.id)).toEqual(expect.arrayContaining(props.map((p) => p.id)));
+
+    // Re-run: 3 running, no new design, no duplicate proposals.
+    calls.length = 0;
+    await M.runSiteDaily(RG, { now: NOW, deps: deps(), fetchFn: roamFetch });
+    expect(calls.filter((c) => c.endsWith("_design"))).toHaveLength(0);
+    expect((await M.loadProposals(RG.agentId)).filter((p) => p.experimentId)).toHaveLength(2);
+
+    // The work block marks the proposal done: the experiment's clock starts (applied), and the retro leaves it to the test.
+    const exp = running.find((e) => e.id === planner.experimentId)!;
+    expect(exp.appliedAt).toBeNull();
+    const later = new Date(NOW.getTime() + 2 * DAY);
+    await M.markDone(planner.id, "tekst boven de planner live", later);
+    const applied = await db.learnExperiment.findUniqueOrThrow({ where: { id: exp.id } });
+    expect(applied.appliedAt?.toISOString()).toBe(later.toISOString());
+    expect(applied.measureAfter?.toISOString()).toBe(new Date(later.getTime() + 14 * DAY).toISOString());
+    expect((await M.measureDone(RG, new Date(later.getTime() + 8 * DAY))).measured).toBe(0);
+
+    // Its own no-spend rule: the marketer never spends; the paid test runs apart within Jarne's €168.
+    const rule = await db.learnLesson.findUniqueOrThrow({ where: { agentId_key: { agentId: RG.agentId, key: "hard-loop-no-spend" } } });
+    expect(rule.rule).toMatch(/€168/);
+    expect(rule.kind).toBe("hard");
+    expect((await db.learnLesson.findUnique({ where: { agentId_key: { agentId: CE.agentId, key: "hard-loop-no-spend" } } }))?.rule ?? "Nooit zelf geld uitgeven").toMatch(/^Nooit zelf geld uitgeven/);
+  });
+
   it("crashexplainer.com: a visible text goes to the queue after the check; proposals stored before 22 Dec still follow Jarne's taps", async () => {
     await learnSignals(CE.agentId, [{ key: "taste-price-in-description", dir: "support", rule: "Prijs in de beschrijving.", polarity: "prefer", why: "earlier week" }], "outcome", NOW);
     over._propose = { proposals: [{ kind: "meta-description", page: "https://crashexplainer.com/", current: "", proposed: "Illustrative crash animations for personal-injury firms: $390, delivered in 72 hours, built only from your case facts.", targetQuery: "accident animation for lawyers", why: "w", metric: "seo_basics_ok_pct", size: "small", evidenceUrls: [], lessonKey: "taste-new-description", lessonRule: "Nieuwe beschrijving." }] };
@@ -267,7 +326,7 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
       const v = (await (await fetch(`${base}/api/marketing/sites/${RG.agentId}`)).json()) as { marketingStrategy: { shared: boolean; from: string }; audit: { body: { summary: { score: number } } }; proposals: { id: string }[]; scoreboard: unknown[] };
       expect(v.marketingStrategy).toMatchObject({ shared: true, from: "roamgem-growth" });
       expect(v.audit.body.summary.score).toBeLessThan(60);
-      expect(v.scoreboard.length).toBe(13); // 6 SEO + 4 Bing (22 Dec) + 3 RoamGem numbers
+      expect(v.scoreboard.length).toBe(18); // 6 SEO + 4 Bing (22 Dec) + 3 RoamGem numbers + 5 per source (22 Dec)
       const id = v.proposals[0].id;
       expect((await post(`/api/marketing/proposals/${id}/approve`)).status).toBe(400); // already approved after the check
       const q = (await (await fetch(`${base}/api/marketing/queue`)).json()) as { queue: { id: string; howToFinish: string }[] };

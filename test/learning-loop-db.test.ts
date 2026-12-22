@@ -207,6 +207,38 @@ describe.skipIf(!url)("learning loop (DB)", async () => {
     expect(ov.agents.find((a) => a.agent.id === A)?.running[0]).toMatchObject({ title: "Reddit als bron", execution: "auto", metricLabel: "Views" });
   });
 
+  // 22 Dec (mkt-roadgem had 0 tests): an agent can keep several tests running, each on its own metric, never on a metric
+  // that is already at its limit; the started tests are handed to the agent (onStart); with all slots full: no model call.
+  it("keeps N tests running on different metrics, refuses a metric at its limit or already in a test, hands each start over", async () => {
+    const wide: import("../src/lib/learningLoop.js").LoopAgent = { ...agent, kpis: [
+      { key: "views", label: "Views", better: "up" }, { key: "signups", label: "Sign-ups", better: "up" },
+      { key: "trip_pct", label: "Visit to trip", unit: "%", better: "up" }, { key: "basics_pct", label: "Basics ok", unit: "%", better: "up", max: 100 },
+    ] };
+    L.registerLoopAgent(wide);
+    await L.recordMetrics(A, { basics_pct: 100, views: 10 }, { now: NOW });
+    const x = (lever: string, title: string, metric: string, page = "") => ({ lever, title, hypothesis: "h", action: `Actie ${title}`, variants: [`Variant ${title}`], metric, minLiftPct: 20, durationDays: 7, lessonKey: title.toLowerCase().replace(/\s+/g, "-"), lessonRule: "r", page, current: "" });
+    const design = { experiments: [
+      x("schedule", "Kortere plannertekst", "trip_pct", "https://example.org/plan"),
+      x("schedule", "Basis nog beter", "basics_pct"),
+      x("sources", "Reddit als bron", "views"),
+      x("prompt", "Ook views via prompt", "views"),
+      x("schedule", "Vraag als hook", "signups"),
+    ] };
+    const started: { title: string; page?: string }[] = [];
+    const r = await L.keepExperimenting(wide, { now: NOW, deps: deps({ "loop-test_design": design }), context: "ctx", levers: ["prompt", "sources", "schedule"], keep: 3,
+      onStart: async (_exp, e, extra) => { started.push({ title: e.title, page: extra.page }); } });
+    expect(r.running).toBe(3);
+    expect(r.startedAll?.map((s) => s.metric)).toEqual(["trip_pct", "views", "signups"]);
+    expect(started).toEqual([{ title: "Kortere plannertekst", page: "https://example.org/plan" }, { title: "Reddit als bron", page: undefined }, { title: "Vraag als hook", page: undefined }]);
+    expect(r.refused?.find((y) => y.title === "Basis nog beter")?.why.join()).toMatch(/grens/);
+    expect(r.refused?.find((y) => y.title === "Ook views via prompt")?.why.join()).toMatch(/lopende test/);
+    expect(await db.learnExperiment.count({ where: { agentId: A, status: "running", autonomous: true } })).toBe(3);
+    calls.length = 0;
+    expect(await L.keepExperimenting(wide, { now: NOW, deps: deps(), keep: 3 })).toEqual({ running: 3, started: null });
+    expect(calls).toHaveLength(0);
+    L.registerLoopAgent(agent);
+  });
+
   it("the retro adds guarded taste lessons only and saves coach notes as a version", async () => {
     const r = await L.runLoopRetro(agent, { now: NOW, deps: deps() });
     expect(r.accepted).toEqual(["taste-short-titles"]);

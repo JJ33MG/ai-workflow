@@ -21,14 +21,14 @@ import { db, getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
 import { askJson, askResearch, isClaudeConfigured } from "./claude.js";
-import { LEVERS, type LeverKey, isLever, leverIssues, leversFor, needsJarne, variantIssues } from "./experiments.js";
+import { LEVERS, type LeverKey, isLever, kpiStuck, leverIssues, leversFor, needsJarne, variantIssues } from "./experiments.js";
 import { type LessonLike, type Signal, applySignals, buildGuidance, guardRetroLesson, normalizeUrl, similarity } from "./ideaLab.js";
 import { startOfDay } from "./money.js";
 import { colleagueFeed, colleagueNotes, onPitchApproval, openPitch, pitchesToTeam, registerCouncilMember, shareEvidence, shareLessonChange, shareProposal } from "./overleg.js";
 
 // ---------- the agent's definition ----------
 
-export interface KpiDef { key: string; label: string; unit?: string; better: "up" | "down" }
+export interface KpiDef { key: string; label: string; unit?: string; better: "up" | "down"; /** Ceiling (e.g. 100 for a percentage of pages): a test cannot lift it further. */ max?: number }
 export type SeedLesson = Omit<LessonLike, "status" | "support" | "against" | "origin">;
 
 export interface LoopAgent {
@@ -163,7 +163,9 @@ export async function metricAverage(agentId: string, kpi: string, from: Date, to
 // ---------- lessons ----------
 
 export async function seedLoopLessons(agent: Pick<LoopAgent, "id" | "hardLessons">) {
-  for (const l of [...LOOP_HARD_LESSONS, ...agent.hardLessons]) {
+  // An agent's own seed with a loop key rewords it for that agent (e.g. mkt-roadgem's hard-loop-no-spend beside the ads test).
+  const own = new Set(agent.hardLessons.map((l) => l.key));
+  for (const l of [...LOOP_HARD_LESSONS.filter((x) => !own.has(x.key)), ...agent.hardLessons]) {
     const hard = l.kind === "hard";
     await db.learnLesson.upsert({
       where: { agentId_key: { agentId: agent.id, key: l.key } },
@@ -607,23 +609,41 @@ export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?:
 const DesignSchema = z.object({ experiments: z.array(z.object({
   lever: z.string(), title: z.string(), hypothesis: z.string(), action: z.string(), variants: z.array(z.string()), metric: z.string(),
   minLiftPct: z.number(), durationDays: z.number(), lessonKey: z.string(), lessonRule: z.string(),
+  // 22 Dec: a page-text test names its page and the text there now, so the work block gets an exact proposal.
+  page: z.string(), current: z.string(),
 })) });
 
-export interface KeepResult { running: number; started: string | null; execution?: "auto" | "manual"; lever?: string | null; skipped?: string; refused?: { title: string; why: string[] }[] }
+export interface KeepResult {
+  running: number; started: string | null; execution?: "auto" | "manual"; lever?: string | null; skipped?: string; refused?: { title: string; why: string[] }[];
+  /** Every test started in this run (with `keep` > 1 more than one). */
+  startedAll?: { id: string; title: string; lever: string | null; metric: string; execution: "auto" | "manual" }[];
+}
+/** What the design may carry besides the test itself: the page a page-text test changes and its text now. */
+export interface DesignExtra { page?: string; current?: string }
+type StartedExperiment = Awaited<ReturnType<typeof startOwnExperiment>>;
 
 /**
  * Experiment without asking (Jarne, 22 Dec: "eigenlijk wil ik dat die agents constant zelf aan het experimenteren
- * zijn"): when no test runs for this agent, it designs one from its own scoreboard, lessons, evidence and colleagues'
- * notes (cheap model, within its daily cap) and starts it: lever, variant(s), hypothesis, end date, metric, baseline.
- * Without data the test is the one that makes the data. Levers the code carries out come first; a manual one (a work
- * block applies it) is marked so and shows on the Verbeterlijst. A test that needs Jarne or that the rules forbid is
- * never started here. Safe to re-run: with a test running it does nothing.
+ * zijn"): when fewer than `keep` tests run for this agent (default 1), it designs new ones from its own scoreboard,
+ * lessons, evidence and colleagues' notes (cheap model, within its daily cap) and starts them: lever, variant(s),
+ * hypothesis, end date, metric, baseline. Without data the test is the one that makes the data. With one slot, levers the
+ * code carries out come first; with more slots the design's own order counts. Two tests never share a metric (they would
+ * blur each other), and a metric already at its ceiling (100% of pages, 0 broken links) is refused: nothing to move.
+ * A manual one (a work block applies it) is marked so and shows on the Verbeterlijst; `onStart` lets the agent hand it to
+ * its own work queue (the marketers: a proposal with the exact text). A test that needs Jarne or that the rules forbid
+ * is never started here. Safe to re-run: with `keep` tests running it does nothing.
  */
-export async function keepExperimenting(agent: LoopAgent, o: { now?: Date; deps?: LoopDeps; context?: string; log?: TaskContext["log"]; taskId?: string; levers?: LeverKey[] } = {}): Promise<KeepResult> {
+export async function keepExperimenting(agent: LoopAgent, o: {
+  now?: Date; deps?: LoopDeps; context?: string; log?: TaskContext["log"]; taskId?: string; levers?: LeverKey[]; keep?: number;
+  onStart?: (exp: StartedExperiment, e: ExperimentIn, extra: DesignExtra) => Promise<void>;
+} = {}): Promise<KeepResult> {
   const now = o.now ?? new Date();
   const deps = o.deps ?? realLoopDeps;
-  const running = await db.learnExperiment.count({ where: { agentId: agent.id, status: "running" } });
-  if (running) return { running, started: null };
+  const keep = Math.max(1, Math.min(5, Math.round(o.keep ?? 1)));
+  const runningRows = await db.learnExperiment.findMany({ where: { agentId: agent.id, status: "running" }, select: { metric: true } });
+  const running = runningRows.length;
+  if (running >= keep) return { running, started: null };
+  const need = keep - running;
   const levers = o.levers ?? leversFor(agent.id);
   try {
     await assertLoopCap(agent.id, "het ontwerpen van een test", now, deps);
@@ -632,21 +652,26 @@ export async function keepExperimenting(agent: LoopAgent, o: { now?: Date; deps?
     const bank = await db.learnEvidence.findMany({ where: { agentId: agent.id }, orderBy: { createdAt: "desc" }, take: 15 });
     const pastRows = await db.learnExperiment.findMany({ where: { agentId: agent.id }, orderBy: { proposedAt: "desc" }, take: 30, select: { title: true, status: true, verdict: true, lever: true } });
     const colleagues = await colleagueNotes(agent.id, now);
+    const stuck = new Set(board.filter((k) => kpiStuck(k, k.latest)).map((k) => k.key));
+    const busy = new Set(runningRows.map((r) => r.metric));
+    const metricsOk = agent.kpis.filter((k) => !stuck.has(k.key) && !busy.has(k.key)).map((k) => k.key);
+    const ask = Math.max(3, need + 1);
     const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_design`, model: config.models.cheap, effort: "low", schema: DesignSchema, maxTokens: JSON_ROOM.small,
       system: `You design the next small, measured experiment for: ${agent.about}\nOne variable at a time, organic (€0), started today by the agent itself. ` +
         "If there is no data yet, the experiment IS the step that produces the data (never 'measure first'). Only these levers, carried out " +
         "by code (auto) or by a work block (manual); prefer auto:\n" + levers.map((l) => `- ${l} (${LEVERS[l].execution}): ${LEVERS[l].how}`).join("\n") +
         "\nNever: spending, paid ads, stopping a business or channel, real-money trading, or anything a platform's terms forbid (bought followers/reviews/lists, spam, repeat posting).",
-      prompt: `${o.context ? `${o.context.slice(0, 5000)}\n\n` : ""}Scoreboard (last 7 days vs the 7 before):\n${board.map((k) => `- ${k.key} (${k.label}): ${k.last7 ?? "no data"} vs ${k.prev7 ?? "no data"}`).join("\n")}\n\n` +
+      prompt: `${o.context ? `${o.context.slice(0, 5000)}\n\n` : ""}Scoreboard (last 7 days vs the 7 before):\n${board.map((k) => `- ${k.key} (${k.label}): ${k.last7 ?? "no data"} vs ${k.prev7 ?? "no data"}${stuck.has(k.key) ? " [at its limit: cannot move]" : ""}${busy.has(k.key) ? " [already in a running test]" : ""}`).join("\n")}\n\n` +
         `Lessons:\n${lessons.filter((l) => l.status !== "dropped").map((l) => `- [${l.kind}] ${l.rule}`).join("\n") || "- none"}\n\n` +
         `Evidence:\n${bank.map((b) => `- ${b.claim}${b.numbers ? ` [${b.numbers}]` : ""}`).join("\n") || "- empty"}\n\n${colleagues ? `${colleagues}\n\n` : ""}` +
         `Past tests (never repeat):\n${pastRows.map((t) => `- [${t.status}${t.lever ? `/${t.lever}` : ""}] ${t.title}${t.verdict ? `: ${t.verdict}` : ""}`).join("\n") || "- none"}\n\n` +
-        `Give 3 experiments, best first. lever: one of ${levers.join(", ")}. variants: 1-2 concrete variants (exact text; for upload_hour one time HH:MM Prague). ` +
-        `metric: one of ${agent.kpis.map((k) => k.key).join(", ")}. minLiftPct 10-50, durationDays 7-14. lessonKey "taste-<slug>", lessonRule (Dutch) = what we learn if it wins. title and action in Dutch.` });
+        `Give ${ask} experiments, best first${need > 1 ? `, each on a DIFFERENT metric (${need} will start together)` : ""}. lever: one of ${levers.join(", ")}. variants: 1-2 concrete variants (exact text; for upload_hour one time HH:MM Prague). ` +
+        `metric: one of ${(metricsOk.length ? metricsOk : agent.kpis.map((k) => k.key)).join(", ")}. minLiftPct 10-50, durationDays 7-14. lessonKey "taste-<slug>", lessonRule (Dutch) = what we learn if it wins. title and action in Dutch. ` +
+        "page: for page_text the full URL of the page it changes, else \"\"; current: the text there now if known, else \"\"." });
     const past = pastRows.map((x) => x.title);
     const refused: { title: string; why: string[] }[] = [];
-    const ok: ExperimentIn[] = [];
-    for (const x of r.experiments.slice(0, 5)) {
+    const ok: { e: ExperimentIn; extra: DesignExtra }[] = [];
+    for (const x of r.experiments.slice(0, Math.max(5, ask))) {
       const lever = (isLever(x.lever) ? x.lever : null) as LeverKey | null;
       const e: ExperimentIn = { title: x.title, hypothesis: x.hypothesis, action: x.action, metric: x.metric, minLiftPct: Math.max(10, Math.min(50, Math.round(x.minLiftPct))),
         durationDays: Math.max(7, Math.min(14, Math.round(x.durationDays))), lever, variants: x.variants.map((v) => v.trim()).filter(Boolean).slice(0, 2),
@@ -655,27 +680,37 @@ export async function keepExperimenting(agent: LoopAgent, o: { now?: Date; deps?
         ...leverIssues(agent.id, x.lever),
         ...(lever && !levers.includes(lever) ? ["hefboom niet toegestaan"] : []),
         ...(lever ? variantIssues(lever, e.variants ?? []) : []),
-        ...experimentGates(e, { kpis: agent.kpis, pastTitles: [...past, ...ok.map((y) => y.title)], lessons }),
+        ...experimentGates(e, { kpis: agent.kpis, pastTitles: [...past, ...ok.map((y) => y.e.title)], lessons }),
+        ...(stuck.has(e.metric) ? ["meetgetal staat al op zijn grens: een test kan het niet bewegen"] : []),
+        ...(busy.has(e.metric) || ok.some((y) => y.e.metric === e.metric) ? ["meetgetal zit al in een lopende test"] : []),
       ];
       const b = boundaryOf(agent, e);
       if (b.needs) why.push(`voor Jarne: ${b.reasons.join("; ")}`);
       if (why.length) { refused.push({ title: e.title, why }); continue; }
-      ok.push(e);
+      ok.push({ e, extra: { page: String(x.page ?? "").trim() || undefined, current: String(x.current ?? "").trim() || undefined } });
     }
-    const pick = ok.find((e) => executionOf(e) === "auto") ?? ok[0];
-    if (!pick) {
+    const picks = need === 1 ? [ok.find((y) => executionOf(y.e) === "auto") ?? ok[0]].filter(Boolean) : ok.slice(0, need);
+    if (!picks.length) {
       await o.log?.warn(`${agent.name}: geen test gestart (${refused.map((x) => `${x.title}: ${x.why.join(", ")}`).join(" | ").slice(0, 400)})`, { refused }, o.taskId);
-      return { running: 0, started: null, skipped: "geen ontwerp door de poorten", refused };
+      return { running, started: null, skipped: "geen ontwerp door de poorten", refused };
     }
-    const exp = await startOwnExperiment(agent, pick, boundaryOf(agent, pick).conditions, now);
-    const execution = executionOf(pick);
-    await o.log?.info(`${agent.name}: test zelf gestart: ${pick.title} (${pick.lever}, ${execution === "auto" ? "voert de code zelf uit" : "handmatige hefboom nodig: werkblok"}), meet ${pick.metric} tot ${exp.measureAfter?.toISOString().slice(0, 10)}`, { id: exp.id, refused }, o.taskId);
-    return { running: 1, started: pick.title, execution, lever: pick.lever ?? null, refused };
+    const startedAll: NonNullable<KeepResult["startedAll"]> = [];
+    for (const { e, extra } of picks) {
+      const exp = await startOwnExperiment(agent, e, boundaryOf(agent, e).conditions, now);
+      const execution = executionOf(e);
+      if (o.onStart) {
+        try { await o.onStart(exp, e, extra); } catch (err) { await o.log?.warn(`${agent.name}: test "${e.title}" gestart, doorgeven mislukt: ${(err as Error).message}`, { id: exp.id }, o.taskId); }
+      }
+      startedAll.push({ id: exp.id, title: e.title, lever: e.lever ?? null, metric: e.metric, execution });
+      await o.log?.info(`${agent.name}: test zelf gestart: ${e.title} (${e.lever}, ${execution === "auto" ? "voert de code zelf uit" : "handmatige hefboom nodig: werkblok"}), meet ${e.metric} tot ${exp.measureAfter?.toISOString().slice(0, 10)}`, { id: exp.id, refused }, o.taskId);
+    }
+    const first = startedAll[0];
+    return { running: running + startedAll.length, started: first.title, execution: first.execution, lever: first.lever, refused, ...(keep > 1 ? { startedAll } : {}) };
   } catch (err) {
     // Never lets the daily step fail: KPIs, research and the study go on; the next run tries again.
     const msg = (err as Error).message ?? String(err);
     await o.log?.warn(`${agent.name}: geen nieuwe test, ${msg}`, undefined, o.taskId);
-    return { running: 0, started: null, skipped: msg };
+    return { running, started: null, skipped: msg };
   }
 }
 

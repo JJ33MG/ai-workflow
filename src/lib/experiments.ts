@@ -13,7 +13,7 @@
 
 export type LeverKey =
   | "title" | "hook" | "thumbnail" | "upload_hour" | "mail_subject" | "mail_copy" | "page_text" | "prompt" | "sources"
-  | "schedule" | "paper_trade" | "post";
+  | "schedule" | "paper_trade" | "post" | "caption";
 export type Execution = "auto" | "manual";
 
 export interface LeverDef { key: LeverKey; label: string; execution: Execution; how: string }
@@ -30,6 +30,7 @@ export const LEVERS: Record<LeverKey, LeverDef> = {
   sources: { key: "sources", label: "bronnen", execution: "auto", how: "Het dagelijkse onderzoek gebruikt om de dag de variant als onderzoeksvraag." },
   schedule: { key: "schedule", label: "planning", execution: "manual", how: "Een werkblok verzet de cron-tijd in de code (scheduler) zolang de test loopt." },
   paper_trade: { key: "paper_trade", label: "papiertest", execution: "auto", how: "Alleen de papierscore rekent met de variant; er gaat geen geld om." },
+  caption: { key: "caption", label: "eerste regel van de reel-caption", execution: "manual", how: "De videowerkblokken zetten de variant als eerste regel (hook) van de captions van de volgende reels; posten blijft via de videocontrole en Claudes dubbele controle." },
   post: { key: "post", label: "post", execution: "manual", how: "Posten loopt via de videocontrole en Claudes dubbele controle (YouTube en Instagram voor elk kanaal zonder Jarne, 22 dec)." },
 };
 
@@ -42,6 +43,8 @@ export function leversFor(agentId: string): LeverKey[] {
   if (agentId === "crash-explainer") return ["mail_subject", "mail_copy", ...base];
   if (agentId === "clipping") return ["hook", "title", ...base];
   if (agentId === "roamgem-growth") return ["hook", "title", "page_text", ...base];
+  // RoamGem's marketer also tests the first line of the reel captions (22 Dec): social visits per utm show the effect.
+  if (agentId === "mkt-roadgem") return ["page_text", "caption", ...base];
   if (agentId.startsWith("mkt-")) return ["page_text", ...base];
   if (agentId === "invest") return ["paper_trade", ...base];
   return ["schedule", ...base];
@@ -107,7 +110,7 @@ export function needsJarne(e: ExperimentScope, ctx: BoundaryCtx): JarneVerdict {
   const forbidden = FORBIDDEN.test(text) ? ["verboden door de regels van het platform (gekochte volgers/reviews/lijsten, spam, cold mail via een provider die het verbiedt, herhaald dezelfde post)"] : [];
   if ((e.paid || budget > 0) && !r.length) c.push(`uitgave binnen de limiet (€${(budget / 100).toFixed(2)}), uitgevoerd en geboekt door een werkblok`);
   if (e.lever === "page_text") c.push("tot in de puntjes: alle tests groen, screenshots voor/na door Claude gecontroleerd, live check na de deploy, meteen terugdraaien bij een fout");
-  if (e.lever === "post" || e.lever === "title" || e.lever === "hook" || e.lever === "thumbnail") c.push("elke video door Claude dubbel gecheckt (naast de automatische controle) voor hij online gaat");
+  if (e.lever === "post" || e.lever === "title" || e.lever === "hook" || e.lever === "thumbnail" || e.lever === "caption") c.push("elke video door Claude dubbel gecheckt (naast de automatische controle) voor hij online gaat");
   if (/\b(new|nieuwe?) (account|platform|channel|kanaal)\b/i.test(text)) c.push("nieuw account of platform: stappen die Jarnes telefoon, ID of betaalkaart vragen gaan als één gecontroleerde lijst naar hem");
   return { forbidden, needs: !forbidden.length && r.length > 0, reasons: [...new Set(r)], conditions: [...new Set(c)] };
 }
@@ -117,6 +120,15 @@ export function leverIssues(agentId: string, lever: unknown): string[] {
   if (!isLever(lever)) return [`onbekende hefboom "${String(lever)}"`];
   if (lever !== "post" && !leversFor(agentId).includes(lever)) return [`hefboom "${LEVERS[lever].label}" hoort niet bij deze agent`];
   return [];
+}
+
+/**
+ * A KPI that cannot move the way a test wants (22 Dec, mkt-roadgem: every SEO number sat at 100% or 0 broken links, so
+ * a test on it measures nothing): already at its ceiling (`max`) while better is up, or at 0 while better is down.
+ */
+export function kpiStuck(k: { better: "up" | "down"; max?: number }, latest: number | null | undefined): boolean {
+  if (latest == null) return false;
+  return k.better === "down" ? latest <= 0 : k.max != null && latest >= k.max;
 }
 
 // ---------- variants per lever ----------

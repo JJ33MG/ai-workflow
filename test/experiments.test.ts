@@ -3,7 +3,7 @@
 // mail A/B arm) and the Overleg rule that a conclusion ends in an experiment or action with a date, never in "first measure".
 import { describe, expect, it } from "vitest";
 import {
-  LEVERS, armOf, conclusionOk, hasDate, leverIssues, leversFor, mailVariantLine, measureOnly, needsJarne, shiftedSlots, variantIssues, withNextStep,
+  LEVERS, armOf, conclusionOk, kpiStuck, hasDate, leverIssues, leversFor, mailVariantLine, measureOnly, needsJarne, shiftedSlots, variantIssues, withNextStep,
 } from "../src/lib/experiments.js";
 
 const ctx = { approvalLimitCents: 2000 };
@@ -75,6 +75,19 @@ describe("levers and variants", () => {
     expect(LEVERS.mail_subject.execution).toBe("auto");
     expect(LEVERS.title.execution).toBe("manual");
     expect(LEVERS.page_text.execution).toBe("manual");
+  });
+
+  // 22 Dec: mkt-roadgem had 0 tests: its SEO numbers sat at 100% / 0 broken links and it could only change page texts.
+  it("RoamGem's marketer also tests the reel captions (a work block, checked like a video); a KPI at its limit is stuck", () => {
+    expect(leversFor("mkt-roadgem")).toEqual(expect.arrayContaining(["page_text", "caption"]));
+    expect(leversFor("mkt-crash-explainer")).not.toContain("caption");
+    expect(LEVERS.caption.execution).toBe("manual");
+    expect(needsJarne({ agentId: "mkt-roadgem", businessId: "roadgem", lever: "caption", title: "Vraag als eerste regel" }, { approvalLimitCents: 2000 })).toMatchObject({ needs: false });
+    expect(kpiStuck({ better: "up", max: 100 }, 100)).toBe(true);
+    expect(kpiStuck({ better: "up", max: 100 }, 77)).toBe(false);
+    expect(kpiStuck({ better: "up" }, 4164)).toBe(false);
+    expect(kpiStuck({ better: "down" }, 0)).toBe(true);
+    expect(kpiStuck({ better: "down" }, null)).toBe(false);
   });
 
   it("an upload hour is one HH:MM between 07:00 and 23:00, moving the nearest slot at most 3 hours and never next to another slot", () => {
