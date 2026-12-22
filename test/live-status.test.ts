@@ -12,7 +12,9 @@ const OLD_PLANS: Record<string, string> = {
   whatif: "Vanaf 8 dec (Jarne): 1 Short per dag; eerst naar Jarne op Telegram, online pas na zijn Approve.",
   games: "9 dec: Gravity Toss ingediend (Game ID 206745, wacht op review).",
 };
-const BUSINESSES_15DEC = BUSINESSES.map((b) => (OLD_PLANS[b.id] ? { ...b, plan: OLD_PLANS[b.id] } : b));
+// Copy-trade was still active on 15 Dec (parked on 22 Dec), so these checks keep using it as the running example.
+const AS_OF_15DEC = (b: (typeof BUSINESSES)[number]) => (b.id === "copy-trade" ? { ...b, status: undefined, statusSince: undefined, statusReason: undefined, keepRunning: undefined } : b);
+const BUSINESSES_15DEC = BUSINESSES.map(AS_OF_15DEC).map((b) => (OLD_PLANS[b.id] ? { ...b, plan: OLD_PLANS[b.id] } : b));
 
 function inputs(over: Partial<LiveInputs> = {}): LiveInputs {
   return {

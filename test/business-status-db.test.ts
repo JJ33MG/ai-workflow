@@ -26,8 +26,8 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
   it("pauses the shop's and the books' agents at every start, idempotently, and leaves the rest running", async () => {
     await syncAgents();
     const rows = Object.fromEntries((await db.agent.findMany()).map((a) => [a.id, a.enabled]));
-    expect(rows).toMatchObject({ "etsy-pod": false, "etsy-digital": false, "kdp-coloring": false });
-    for (const id of ["learner", "copytrade", "invest", "marketing", "routify", "clipping", "ceo", "scout", "debug"]) expect(rows[id], id).toBe(true);
+    expect(rows).toMatchObject({ "etsy-pod": false, "etsy-digital": false, "kdp-coloring": false, copytrade: false, learner: false, swing: false });
+    for (const id of ["invest", "marketing", "routify", "clipping", "ceo", "scout", "debug"]) expect(rows[id], id).toBe(true);
     const { pauseInactiveAgents } = await import("../src/lib/businessGate.js");
     expect(await pauseInactiveAgents(agents)).toEqual({ paused: [], dismissed: 0 });
   });
@@ -36,7 +36,7 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
     await db.agent.updateMany({ data: { enabled: true } });
     const mk = (agentId: string, type: string, status = "pending") => db.task.create({ data: { agentId, type, status } });
     const gone = [await mk("etsy-pod", "create_listings"), await mk("kdp-coloring", "create_book", "escalated"), await mk("marketing", "meta_posts", "failed"), await mk("etsy-digital", "create_digital")];
-    const kept = [await mk("etsy-pod", "sync_sales"), await mk("marketing", "youtube_sync"), await mk("learner", "levers"), await mk("etsy-pod", "maintenance", "done")];
+    const kept = [await mk("etsy-pod", "sync_sales"), await mk("marketing", "youtube_sync"), await mk("invest", "radar_scan"), await mk("etsy-pod", "maintenance", "done")];
     await syncAgents();
     for (const t of gone) expect((await db.task.findUniqueOrThrow({ where: { id: t.id } })).status, t.type).toBe("dismissed");
     expect((await db.task.findMany({ where: { id: { in: kept.map((t) => t.id) } } })).map((t) => t.status).sort()).toEqual(["done", "pending", "pending", "pending"]);
@@ -102,7 +102,13 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
     const ids = brief.agents.map((a) => a.id);
     expect(ids).not.toContain("etsy-pod");
     expect(ids).not.toContain("kdp-coloring");
-    expect(ids).toContain("learner");
+    expect(ids).not.toContain("learner"); // parked with the copytrader (Jarne 22 dec)
+    expect(ids).toContain("invest");
+    // The copytrader shows as parked everywhere, with Jarne's reason (22 dec), and its open to-do is no longer to do.
+    expect(by["copy-trade"]).toMatchObject({ stage: "parked", status: "parked", statusSince: "2026-12-22" });
+    expect(by["copy-trade"].statusLine).toMatch(/^Geparkeerd sinds 22 dec: Jarne 22 dec: geparkeerd als geldbeheerder/);
+    expect(d.brain.nodes.find((n) => n.id === "biz:copy-trade")!.status).toMatchObject({ state: "parked", label: "Geparkeerd" });
+    expect(d.routify.items.find((i) => i.id === "j-copytrade")!.stopped).toMatch(/^Geparkeerd sinds 22 dec/);
   });
 
   it("economics keep the numbers of a stopped business but never make it a stop candidate in the digest", async () => {

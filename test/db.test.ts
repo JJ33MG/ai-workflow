@@ -78,7 +78,7 @@ describe.skipIf(!url)("with database", async () => {
     expect(d.costs.monthToDate).toBe(50);
     // Other branches' agents can leave rows in the shared test database; check ours are all there and eBay is gone.
     const ids = d.agents.map((a) => a.id);
-    expect(ids).toEqual(expect.arrayContaining(["ceo", "clipping", "copytrade", "debug", "invest", "learner", "marketing", "routify", "scout"]));
+    expect(ids).toEqual(expect.arrayContaining(["ceo", "clipping", "debug", "invest", "marketing", "routify", "scout"]));
     expect(ids).not.toContain("ebay");
     // Jarne, 15 Dec: the stopped shop and the parked coloring books are left out of the briefing.
     for (const id of ["etsy-pod", "etsy-digital", "kdp-coloring"]) expect(ids).not.toContain(id);

@@ -2,6 +2,7 @@
 // compare strategies with holding SOL, and report every evening on Telegram. No money moves.
 // Design: docs/superpowers/2026-11-28-copytrade-design.md
 import { config } from "../config.js";
+import { isActiveBusiness } from "../businesses.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { fetchBoard, fetchPrices, startFeed, streamState, type FeedTrade, type Price } from "../integrations/fomo.js";
 import { askText } from "../lib/claude.js";
@@ -600,7 +601,14 @@ export async function fastLiveCheck(deps: { prices?: PriceFn; now?: Date; live?:
   return { checked: paper.length, closed: closedIds.length, sold };
 }
 
-/** Started by the server: the live feed (only with a key). */
+/** While the business is parked, live trading must be off: switches it off if a stale setting still says on. */
+export async function keepLiveOff(): Promise<boolean> {
+  if (!(await isLive())) return false;
+  await stopLive();
+  return true;
+}
+
+/** Started by the server: the live feed (only with a key, and only while the copy-trade business is active). */
 export function startCopyFeed(): () => void {
   const log = agentLogger(ID);
   let busy = false;
@@ -615,7 +623,11 @@ export function startCopyFeed(): () => void {
       busy = false;
     }
   }, 20_000);
-  const stopFeed = config.fomo.apiKey ? startFeed(config.fomo.apiKey, async (t) => void (await onTrade(t)), (m) => void log.warn(m)) : () => {};
+  // Parked (Jarne, 22 Dec): no FOMO feed, and real money stays off. The 20-second check above keeps running: it only acts
+  // when a live trade is still open, and then only sells.
+  const parked = !isActiveBusiness("copy-trade");
+  if (parked) void keepLiveOff().catch((e: Error) => log.warn(`Copy-trade geparkeerd, live-stand nakijken mislukt: ${e.message}`));
+  const stopFeed = config.fomo.apiKey && !parked ? startFeed(config.fomo.apiKey, async (t) => void (await onTrade(t)), (m) => void log.warn(m)) : () => {};
   return () => {
     clearInterval(fast);
     stopFeed();

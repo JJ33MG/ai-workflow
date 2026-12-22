@@ -154,6 +154,16 @@ export const BUSINESSES: BusinessDefinition[] = [
     channels: ["FOMO (alleen lezen)", "DexScreener-prijzen"],
     targetCents: [0, 0],
     plan: "3 weken papieren test met een dagrapport op Telegram. Alleen als een strategie duidelijk wint, vraagt de Brain Jarne om live te gaan met het minimumbedrag en een harde limiet.",
+    // Jarne, 22 Dec ("Ja, bouw deze belegger"): parked as money manager; the robo-investor under `beleggen` replaces it
+    // (docs/robo-belegger-ontwerp-dec-2026.md). This pauses copytrade, learner and swing (FOMO feed, wallet and
+    // Hyperliquid polls, the Helius-heavy wallet refresh, the memecoin paper portfolio). Code and history stay.
+    status: "parked",
+    statusSince: "2026-12-22",
+    statusReason:
+      "Jarne 22 dec: geparkeerd als geldbeheerder. Na 3+ weken papier geen winst na kosten (alle strategieën in het rood, model AUC 0,53 = gokken), memecoins vol oplichting, en de wallets-bron vond 0 van 131 goede wallets voor ~4.200 Helius-credits per dag. De rustige robo-belegger onder Beleggen neemt het over. Code en geschiedenis blijven; echt geld blijft uit.",
+    // live_stop keeps the emergency stop for real money usable; advice_review checks the radar's stock and crypto
+    // calls (business beleggen) that the learner's journal holds.
+    keepRunning: ["copytrade:live_stop", "learner:advice_review"],
   },
   {
     id: "beleggen",
