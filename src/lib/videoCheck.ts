@@ -227,6 +227,19 @@ export function textRules(t: TextInput): string[] {
   return r;
 }
 
+/**
+ * Facts about a business's own product that hold for every video, checked against the product itself
+ * (RoamGem: roadgem frontend pricing.free1-8 and backend/src/costs/tables.ts `updated`). The checker reads them as sources,
+ * so true boilerplate like "Plan yours free" is not sent to Jarne as unsourced (22 Dec: 8 of 13 approvals were only that).
+ */
+const STANDING_FACTS: Record<string, string> = {
+  roadgem: "RoamGem (roamgem.com) has a free plan: plan a whole trip for free (days, a place to sleep every night, the route), "
+    + "with the real costs for every day (fuel, tolls, vignettes), the best checked gem of each day, editing the plan, and the route in Google Maps; "
+    + "Plus is the paid plan. RoamGem's cost table (fuel, tolls, vignettes per country) holds prices of 22 Nov 2026. "
+    + "When a trip has tolls, RoamGem checks the toll-free road and shows what it saves and how much longer it takes; switching to it is Plus.",
+};
+export const standingFacts = (business: string) => STANDING_FACTS[business] ?? "";
+
 const TextVerdict = z.object({
   problems: z.array(z.string()).describe("each problem in one short Dutch sentence; empty when everything is fine"),
 });
@@ -243,7 +256,7 @@ export const askTextCheck: AskText = async (t) => {
       + (isBlackBoxShort(t) ? "this is a Black Box Short: its text must never reveal how the story ends (who survived, how it ended); " : "")
       + "Ignore style, channel boilerplate (series name, 'Full story on the channel', 'voice is synthetic', subscribe lines, hashtags, chapters) and links. "
       + "Write each problem as one short sentence in Dutch. If all is fine, return an empty list.",
-    prompt: `Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\nNote: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
+    prompt: `Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\n${standingFacts(t.business) ? `Product facts: ${standingFacts(t.business)}\n` : ""}Note: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
       + `TEXT TO CHECK\n${t.target === "youtube" ? `Title: ${t.ytTitle}\nDescription:\n${t.ytDescription}\nTags: ${t.ytTags ?? ""}` : `Caption:\n${t.caption}`}`,
   });
   return v.problems.filter((p) => p.trim());
@@ -302,7 +315,7 @@ export async function checkVideo(videoUrl: string, o: { target?: Target; caption
     business: v?.business ?? "", title: v?.title ?? "", note: v?.note, captions, target,
     ...(target === "youtube" ? { ytTitle: v?.ytTitle, ytDescription: v?.ytDescription, ytTags: v?.ytTags } : { caption: o.caption ?? "" }),
   };
-  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length])).digest("hex").slice(0, 16);
+  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business)])).digest("hex").slice(0, 16);
   const key = cacheKey(videoUrl, target);
   const before = (await checkCache())[key];
   if (before && before.sig === sig && !o.force) return before;

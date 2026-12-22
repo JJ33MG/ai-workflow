@@ -111,6 +111,14 @@ describe("text checks", () => {
     expect(fine.reasons).toEqual([]);
   });
 
+  it("gives the checker RoamGem's standing product facts, so 'Plan yours free' and the price date are not called unsourced", () => {
+    const facts = vc.standingFacts("roadgem");
+    expect(facts).toMatch(/free plan/i);
+    expect(facts).toMatch(/22 Nov 2026/);
+    expect(facts).toMatch(/every day/i);
+    expect(vc.standingFacts("black-box-files")).toBe("");
+  });
+
   it("reads the spoken words from an .srt", () => {
     expect(vc.srtText("1\n00:00:00,000 --> 00:00:02,000\nBoth engines stopped.\n\n2\n00:00:02,000 --> 00:00:04,000\nOver New York.\n")).toBe("Both engines stopped. Over New York.");
   });
