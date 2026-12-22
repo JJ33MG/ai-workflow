@@ -319,7 +319,8 @@ export const BUSINESSES: BusinessDefinition[] = [
     liveSince: "2026-12-15",
     plan: "21 dec (Jarne): versturen weer aan na de pauze (de cijfers beginnen opnieuw op 21 dec). Elk adres eerst gecontroleerd (adres op de eigen site van het kantoor, MX, geen gebouncet domein) en elke conceptmail gelezen voor hij vertrekt; eerste mail v2 voor letselschadeadvocaten in A/B tegen v1. 20 mails per dag per mailbox, naar 50 in 14 dagen; automatische pauze bij 3% harde bounces per mailbox of 5% samen. Stripe-betalingen staan bovenaan Jarnes to-do.",
     links: [{ label: "Aanbodpagina", url: "https://crashexplainer.com" }],
-    site: { kind: "website", url: "https://crashexplainer.com", moneyPaths: ["#order"] },
+    // #quote: the product failure page's own quote form is its money path (SEO audit 22 Dec flagged it as "no money link").
+    site: { kind: "website", url: "https://crashexplainer.com", moneyPaths: ["#order", "#quote"] },
     // The 30-day deletion of case files is a promise to the firms: it keeps running if the business is stopped or parked.
     keepRunning: ["crash-explainer:purge_files"],
   },

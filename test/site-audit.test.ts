@@ -122,6 +122,16 @@ describe("technical SEO per page", () => {
     expect(a.moneyLink).toBe(true);
   });
 
+  it("counts the product failure page's own quote form (#quote) as Crash Explainer's money path (SEO audit 22 Dec)", async () => {
+    const { businessById } = await import("../src/businesses.js");
+    const { readFile } = await import("node:fs/promises");
+    const moneyPaths = businessById("crash-explainer")?.site?.moneyPaths ?? [];
+    const html = await readFile(new URL("../src/crashExplainer/product-failure-exhibits.html", import.meta.url), "utf8");
+    const a = auditPage(extractPage(html, "https://crashexplainer.com/product-failure-exhibits"), { status: 200, bytes: html.length, moneyPaths, multilingual: false });
+    expect(a.moneyLink).toBe(true);
+    expect(a.issues.map((i) => i.code)).not.toContain("no-money-link");
+  });
+
   it("an error status is the first issue", () => {
     const a = auditPage(extractPage("", "https://roamgem.com/gone"), { status: 404, bytes: 0, moneyPaths: [], multilingual: false });
     expect(a.issues[0].code).toBe("http-error");

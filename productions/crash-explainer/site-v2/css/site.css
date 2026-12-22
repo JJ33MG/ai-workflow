@@ -52,6 +52,12 @@ p { margin: 0; }
 .bar { position: relative; z-index: 5; }
 .bar-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
 .brand { font: 650 21px/1 var(--serif); color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+/* Phones (UX audit 22 Dec): the bar with its order/quote button stays in reach while a lawyer scrolls a long page;
+   anchors land below it. Not in the immersive 3D mode, whose stage is itself pinned to the top. */
+@media (max-width: 767px) {
+  html:not(.immersive) .bar { position: sticky; top: 0; z-index: 20; background: var(--paper); box-shadow: 0 1px 0 var(--rule); }
+  html:not(.immersive) [id] { scroll-margin-top: 72px; }
+}
 
 .hero { position: relative; z-index: 3; }
 .hero-in { padding-top: 40px; padding-bottom: 48px; }
