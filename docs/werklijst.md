@@ -88,6 +88,7 @@ Niets pauzeren of stoppen (Jarne): Ideeënlab, What If, Clipping en de papieren 
 - [x] (19 dec, roadgem 53a5945 + fff0c43) RoamGem: 56 nieuwe kostenroutes (Dolomieten, Comomeer, Zwarte Woud, Split, fjorden, vanuit Groot-Brittannië en meer vertrekplaatsen) = 280 nieuwe pagina's in 6 talen, SEO-score 100; Britse brandstof volgens RAC 14 dec. (19 dec 16:30, ebb9830: /costs-intro noemt nu ook het VK.) Nog: vraag naar routes meten zodra Google-suggesties of Wikimedia bereikbaar zijn
 
 ## Daarna
+- [ ] (22 dec) Failure Exhibit Boards: betere bron voor leads. Webzoeken levert ~10% op (34 sites → 4 leads; grote kantoren hebben geen info@). Plan: de OpenStreetMap-advocatenkantoren die de letselschade-gather nu overslaat, ook nakijken met looksLikePfDefense (regionale verdedigers en insurance-defense-kantoren), zodat pf_new vanzelf aangevuld wordt; test-first in src/lib/productFailure.ts + crashExplainer.ts.
 - [x] Partnerprogramma's uitgezocht (10 dec): top 5 CamperDays, Goboony, Eurocampings/ACSI, Ferryhopper, Direct Ferries — dashboard Werklijst → Partnerprogramma's. Aanvragen wacht op Jarne
 - [x] "Kopieer deze trip" gebouwd (10 dec) — live (10 dec, akkoord Jarne)
 - [x] Gems beoordelen na bezoek — live (14 dec, akkoord Jarne)
