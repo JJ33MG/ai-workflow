@@ -20,9 +20,8 @@ import { DOCS, docPath } from "./lib/docsPage.js";
 import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
-import { adsView } from "./agents/roamgemAds.js";
+import { adsFullView } from "./agents/roamgemAdsView.js";
 import { pickAdVideos, type ChosenAdVideo } from "./lib/roamgemAdsPlan.js";
-import { adsSetupView } from "./agents/roamgemAdsManager.js";
 import { ADS_SETTINGS_KEY, adsSettings, type AdsSettings } from "./lib/roamgemAds.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
 import { decide, resendPending } from "./lib/approvals.js";
@@ -129,7 +128,8 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
   // 22 Dec: the RoamGem ads watcher (agents/roamgemAds.ts): its last state, and the few fields Claude may set (the start
   // day, the ad account, the campaign name). The budget (€8 a day, 21 days) is Jarne's and is not changed here.
   app.get("/api/roamgem/ads", requireAdmin, async (_req, res) => {
-    res.json({ ...(await adsView()), setup: await adsSetupView() });
+    // `preview` (22 Dec, "Wat live gaat"): the exact ads and campaign the manager would build, from the settings.
+    res.json(await adsFullView());
   });
   // 22 Dec (Jarne: "1 keer instellen, daarna doet de Brain het"): the one action. The €168 was approved by Jarne, so no
   // approval card; the manager refuses a total above that (lib/roamgemAdsPlan.ts budgetGuard).

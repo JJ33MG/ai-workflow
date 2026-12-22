@@ -2,6 +2,7 @@
 // results from RoamGem itself, cost per trip, the stop rules and "bijgewerkt om". adsModel is pure (tested); adsBlock
 // draws it with h() only (server text as text nodes).
 import { act, h, kpi, table } from "./core.js";
+import { dailyBars, tableView } from "./charts.js";
 import { updatedAt } from "./freshness.js";
 
 const eur = (x) => (x == null ? "–" : `€${Number(x).toFixed(2).replace(".", ",")}`);
@@ -85,28 +86,194 @@ export function setupModel(setup) {
   };
 }
 
+const nl = (n) => Number(n ?? 0).toLocaleString("nl-BE");
+const pctText = (x) => (x == null ? "–" : `${String(x).replace(".", ",")}%`);
+
+/**
+ * "Wat live gaat" (22 Dec, Jarne: "eerst de video's tonen"): the server's preview (lib/roamgemAdsPreview.ts, built from
+ * the manager's own payloads) as display text. Null when there is nothing to show.
+ */
+export function previewModel(p) {
+  if (!p || !p.show) return null;
+  const c = p.campaign;
+  return {
+    changed: !!p.changed,
+    intro: p.changed
+      ? "De gekozen video's zijn anders dan wat nu draait. Dit zijn de advertenties na de wissel:"
+      : `Dit zijn de ${p.ads.length} advertenties die starten zodra jij ja zegt. Precies deze video's en teksten gaan naar Meta.`,
+    source: p.source === "chosen" ? "Door jou gekozen video's" : "Mixvideo's uit de bibliotheek (nog geen eigen keuze)",
+    ads: p.ads.map((a) => ({ ...a })),
+    missing: p.missing?.length ? `Ontbreekt nog: ${p.missing.join(", ")}` : null,
+    campaign: [
+      ["Landen", c.countries.join(" · ")],
+      ["Leeftijd", `${c.ageMin}-${c.ageMax} jaar`],
+      ["Plaatsing", c.placements.join(", ")],
+      ["Budget", `${eur(c.dailyEur)} per dag, ${c.days} dagen`],
+      ["Harde limiet", `${eur(c.capEur)} in totaal (campagnelimiet bij Meta)`],
+    ],
+    blocked: c.ok ? null : c.blocked,
+  };
+}
+
+/** Meta's ad status in plain words; what the Brain switched off itself comes with its reason. */
+function adStatus(a, paused) {
+  const hit = (paused ?? []).find((p) => p.id === a.id || (p.level === "adset" && p.id === a.adsetId) || p.level === "campaign");
+  if (hit && a.status !== "ACTIVE") return { text: `zelf uitgezet: ${hit.reason}`, off: true };
+  const words = { ACTIVE: "actief", PAUSED: "uit", ADSET_PAUSED: "set uit", CAMPAIGN_PAUSED: "campagne uit", PENDING_REVIEW: "in controle bij Meta", IN_PROCESS: "in verwerking", DISAPPROVED: "afgekeurd door Meta", WITH_ISSUES: "probleem bij Meta" };
+  return { text: a.status ? words[a.status] ?? a.status.toLowerCase() : "–", off: a.status !== "ACTIVE" };
+}
+
+/** "Hoe het loopt" (22 Dec): the running test in numbers, from the watcher's state. */
+export function runModel(s, now = new Date()) {
+  if (!s || s.status !== "ok") return { running: false };
+  const budget = s.totalBudgetEur ?? 168;
+  const r = s.results ?? {};
+  return {
+    running: true,
+    day: s.day ?? null,
+    days: s.settings?.days ?? 21,
+    fresh: updatedAt(s.checkedAt || null, now, 10 * 60).text,
+    spend: { today: eur(s.todayEur ?? 0), total: eur(s.spendEur ?? 0), cap: eur(budget), pct: budget > 0 ? Math.min(100, Math.round(((s.spendEur ?? 0) / budget) * 100)) : 0, daily: eur(s.settings?.dailyEur ?? 8) },
+    kpis: [
+      ["Vandaag", eur(s.todayEur ?? 0), `van ${eur(s.settings?.dailyEur ?? 8)} per dag`],
+      ["Totaal", eur(s.spendEur ?? 0), `van ${eur(budget)}`],
+      ["Vertoningen", nl(s.impressions), ""],
+      ["Link-kliks", nl(s.linkClicks), ""],
+      ["CTR", pctText(s.ctrPct), "kliks per vertoning"],
+      ["CPC", eur(s.cpcEur), "per klik"],
+    ],
+    funnel: [
+      { label: "Bezoeken", value: nl(r.visits) },
+      { label: "Trips", value: nl(r.trips) },
+      { label: "Aanmeldingen", value: nl(r.signups) },
+      { label: "Aankopen", value: nl(r.purchases) },
+    ],
+    costPerTrip: s.costPerTripEur != null ? eur(s.costPerTripEur) : "nog geen trip",
+    ads: (s.ads ?? []).map((a) => {
+      const st = adStatus(a, s.setup?.paused);
+      return { name: a.name, spend: eur(a.spendEur), impressions: nl(a.impressions), clicks: nl(a.linkClicks), ctr: pctText(a.ctrPct), cpc: eur(a.cpcEur), trips: nl(a.trips), perTrip: eur(a.costPerTripEur), status: st.text, off: st.off };
+    }),
+    chart: dayChartModel(s.days ?? []),
+  };
+}
+
+/** Spend and link clicks per day (clicks only in states since 22 Dec: hasClicks says whether they are known). */
+export function dayChartModel(days) {
+  const bars = (days ?? []).map((d) => ({ date: String(d.date ?? "").slice(5).split("-").reverse().join("/"), spend: Number(d.spendEur ?? 0), clicks: d.linkClicks == null ? null : Number(d.linkClicks) }));
+  const hasClicks = bars.length > 0 && bars.every((b) => b.clicks != null);
+  return { bars, hasClicks, maxSpend: Math.max(0, ...bars.map((b) => b.spend)), maxClicks: Math.max(0, ...bars.map((b) => b.clicks ?? 0)) };
+}
+
+/** The strip at the top of the RoamGem page: where the ads stand in one line, and a jump to the block. */
+export function adsJumpLine(s) {
+  const run = runModel(s);
+  if (run.running) return `Dag ${run.day ?? "?"} van ${run.days}: ${run.spend.today} vandaag, ${run.spend.total} van ${run.spend.cap} · ${s.results?.trips ?? 0} trips`;
+  if (s?.preview?.show) return `${s.preview.ads.length} advertenties klaar om te bekijken; ze starten pas na jouw ja`;
+  return setupModel(s?.setup).text;
+}
+
+function previewBlock(pm) {
+  return h(
+    "section",
+    { class: "ads-preview", "aria-labelledby": "ads-preview-h" },
+    h("h3", { id: "ads-preview-h" }, pm.changed ? "Wat live gaat na de wissel" : "Wat live gaat"),
+    h("p", { class: "flush" }, pm.intro),
+    h("p", { class: "muted flush" }, pm.source),
+    pm.blocked ? h("p", { class: "live-note" }, `Niet startklaar: ${pm.blocked}`) : null,
+    pm.missing ? h("p", { class: "live-note" }, pm.missing) : null,
+    h(
+      "dl",
+      { class: "ads-campaign" },
+      pm.campaign.map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v))),
+    ),
+    h(
+      "div",
+      { class: "ads-cards" },
+      pm.ads.map((a) =>
+        h(
+          "article",
+          { class: "ad-card" },
+          h("video", { src: a.videoUrl, controls: true, preload: "metadata", playsinline: true, muted: true, "aria-label": `Video van advertentie ${a.name}` }),
+          h(
+            "div",
+            { class: "ad-card-body" },
+            h("div", { class: "ad-name" }, a.name),
+            h("p", { class: "ad-text" }, a.primaryText),
+            h("div", { class: "ad-headline" }, a.headline),
+            h("div", { class: "ad-cta" }, h("span", { class: "ad-link" }, a.link.replace(/^https?:\/\//, "")), h("span", { class: "ad-button" }, a.button)),
+            h("a", { href: a.videoUrl, target: "_blank", rel: "noopener noreferrer", class: "muted" }, "Video los openen"),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function runBlock(rm) {
+  const c = rm.chart;
+  return h(
+    "section",
+    { class: "ads-run", "aria-labelledby": "ads-run-h" },
+    h("h3", { id: "ads-run-h" }, "Hoe het loopt"),
+    h("p", { class: "muted flush" }, `${rm.fresh} (Praagse tijd)`),
+    h(
+      "div",
+      { class: "ads-spend" },
+      h("div", {}, h("strong", {}, `${rm.spend.total} van ${rm.spend.cap}`), h("span", { class: "muted" }, ` · ${rm.spend.today} vandaag · dag ${rm.day ?? "?"} van ${rm.days}`)),
+      h("div", { class: "meter", role: "meter", "aria-valuenow": rm.spend.pct, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": "Budget gebruikt" }, h("span", { style: `width:${rm.spend.pct}%` })),
+    ),
+    h("div", { class: "kpis" }, rm.kpis.map(([l, v, sub]) => kpi(l, v, sub))),
+    h("h4", {}, "Op RoamGem zelf"),
+    h(
+      "ol",
+      { class: "ads-funnel" },
+      rm.funnel.map((f) => h("li", {}, h("span", { class: "ads-funnel-value" }, f.value), h("span", { class: "muted" }, f.label))),
+      h("li", { class: "ads-funnel-cost" }, h("span", { class: "ads-funnel-value" }, rm.costPerTrip), h("span", { class: "muted" }, "per trip")),
+    ),
+    rm.ads.length
+      ? [
+          h("h4", {}, "Per advertentie"),
+          table(
+            ["Advertentie", "Uitgegeven", "Vertoningen", "Kliks", "CTR", "CPC", "Trips", "Per trip", "Status"],
+            rm.ads.map((a) => h("tr", { class: a.off ? "row-off" : "" }, [a.name, a.spend, a.impressions, a.clicks, a.ctr, a.cpc, a.trips, a.perTrip].map((t) => h("td", { class: "nowrap" }, t)), h("td", { class: "ads-status" }, a.status))),
+          ),
+        ]
+      : null,
+    c.bars.length
+      ? [
+          h("h4", {}, "Per dag"),
+          h(
+            "div",
+            { class: "ads-charts" },
+            dailyBars(c.bars.map((b) => ({ date: b.date, value: b.spend })), { label: "Uitgegeven per dag (€)", fmt: (v) => (Number.isInteger(v) ? `€${v}` : eur(v)), tip: (v) => eur(v) }),
+            c.hasClicks ? dailyBars(c.bars.map((b) => ({ date: b.date, value: b.clicks })), { label: "Link-kliks per dag", tip: (v) => `${nl(v)} kliks` }) : h("p", { class: "muted" }, "Kliks per dag: vanaf de volgende meting."),
+          ),
+          tableView(["Dag", "Uitgegeven", "Kliks"], c.bars.map((b) => [b.date, eur(b.spend), b.clicks == null ? "–" : nl(b.clicks)])),
+        ]
+      : null,
+  );
+}
+
 export function adsBlock(s, now = new Date()) {
   const m = adsModel(s, now);
   const sm = setupModel(s?.setup);
+  const pm = previewModel(s?.preview);
+  const rm = runModel(s, now);
   const buttons = [];
   if (sm.canStart) buttons.push(h("button", { class: "btn btn-sm btn-primary", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/start", null, "De reclametest starten: €8 per dag, maximaal €168 in totaal?") }, "Start de test"));
   if (sm.canPause) buttons.push(h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/pause", null, "De hele reclametest pauzeren?") }, "Pauzeer"));
   return h(
     "div",
     { class: "panel" },
-    h("h2", {}, "Reclametest Instagram + Facebook (€8 per dag, 21 dagen)"),
-    h("p", { class: m.state === "ok" ? "" : "muted" }, h("strong", {}, m.headline)),
+    h("h2", {}, "Reclame op Instagram + Facebook (€8 per dag, 21 dagen)"),
+    h("p", { class: rm.running ? "" : "muted" }, h("strong", {}, m.headline)),
     h("p", { class: "muted flush" }, `${m.budgetLine} · ${m.fresh} (3× per dag)`),
     h("p", { class: sm.status === "blocked" ? "live-note" : "" }, sm.text),
     buttons.length ? h("div", { class: "actions" }, buttons) : null,
-    sm.paused.length ? h("div", {}, h("strong", {}, "Zelf uitgezet: "), h("ul", {}, sm.paused.map((t) => h("li", {}, t)))) : null,
-    m.state === "ok" ? h("div", { class: "meter", role: "meter", "aria-valuenow": m.pct, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": "Budget gebruikt" }, h("span", { style: `width:${m.pct}%` })) : null,
-    m.kpis.length ? h("div", { class: "kpis" }, m.kpis.map(([l, v, sub]) => kpi(l, v, sub))) : null,
     m.findings.length ? h("div", { class: "live-note" }, h("strong", {}, "Nu doen: "), h("ul", {}, m.findings.map((f) => h("li", {}, f)))) : null,
-    h("h3", {}, "Stopregels"),
-    h("ul", {}, m.rules.map((r) => h("li", {}, `${r.open === true ? "⚠️ " : r.open === false ? "✓ " : ""}${r.text}`))),
-    m.ads.length
-      ? table(["Advertentie", "Set", "Uitgegeven", "Link-CTR", "CPC", "Trips", "Per trip", "Status"], m.ads.map((a) => h("tr", {}, [a.name, a.set, a.spend, a.ctr, a.cpc, a.trips, a.perTrip, a.status].map((t) => h("td", {}, t)))))
-      : null,
+    pm ? previewBlock(pm) : null,
+    rm.running ? runBlock(rm) : null,
+    sm.paused.length ? h("div", {}, h("strong", {}, "Zelf uitgezet: "), h("ul", {}, sm.paused.map((t) => h("li", {}, t)))) : null,
+    h("details", { class: "ads-rules" }, h("summary", {}, "Stopregels"), h("ul", {}, m.rules.map((r) => h("li", {}, `${r.open === true ? "⚠️ " : r.open === false ? "✓ " : ""}${r.text}`)))),
   );
 }

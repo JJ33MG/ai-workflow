@@ -3721,3 +3721,166 @@ h1 {
   font-size: 11px;
   color: var(--text-2);
 }
+
+/* ---- RoamGem ads (22 Dec): Reclame strip, "Wat live gaat", "Hoe het loopt" ---- */
+.chart .bar-one {
+  fill: var(--series-1);
+}
+.chart-small .chart-title {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.ads-jump {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ads-jump-name {
+  font-weight: 600;
+}
+.ads-jump-line {
+  flex: 1;
+  min-width: 0;
+}
+.ads-jump-go {
+  color: var(--accent);
+}
+.ads-preview,
+.ads-run {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.ads-campaign {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+.ads-campaign dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ads-campaign dd {
+  margin: 0;
+}
+.ads-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.ad-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.ad-card video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 420px;
+  object-fit: contain;
+  background: #000;
+}
+.ad-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+.ad-name {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.ad-text {
+  margin: 0;
+  white-space: pre-line;
+}
+.ad-headline {
+  font-weight: 600;
+}
+.ad-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.ad-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-button {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.ads-spend {
+  margin: 8px 0 12px;
+}
+.ads-funnel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.ads-funnel li {
+  display: flex;
+  flex-direction: column;
+  min-width: 96px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ads-funnel li + li::before {
+  content: none;
+}
+.ads-funnel-value {
+  font-size: 20px;
+  font-weight: 600;
+}
+.ads-funnel-cost {
+  background: var(--accent-soft);
+}
+.ads-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+tr.row-off td {
+  color: var(--muted);
+}
+.chart-small svg {
+  max-width: 440px;
+}
+.ads-run td.nowrap {
+  white-space: nowrap;
+}
+.ads-run td.ads-status {
+  min-width: 320px;
+}

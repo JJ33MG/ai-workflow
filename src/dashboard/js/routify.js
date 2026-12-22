@@ -2,7 +2,7 @@
 // Claude's), and ideas for later. Steps Routify reports on tick themselves off.
 import { $, act, fill, h, kpi, table } from "./core.js";
 import { openDoc } from "./docs.js";
-import { adsBlock } from "./roamgemAds.js";
+import { adsBlock, adsJumpLine } from "./roamgemAds.js";
 import { updatedAt } from "./freshness.js";
 import { PRIORITY_LABEL, countsLine, priorityOf, rankTodos } from "./todoPriority.js";
 
@@ -73,6 +73,14 @@ export function renderRoutify(d) {
 
   // 22 Dec: the paid traction test (€8 a day, 21 days): spend, results, cost per trip, stop rules.
   fill("routify-ads", adsBlock(r.ads));
+  // "Reclame" near the top of the page (22 Dec): where the ads stand in one line, one tap to the block.
+  fill("routify-jump", h(
+    "button",
+    { type: "button", class: "ads-jump", onclick: () => $("routify-ads")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+    h("span", { class: "ads-jump-name" }, "Reclame"),
+    h("span", { class: "ads-jump-line" }, adsJumpLine(r.ads)),
+    h("span", { class: "ads-jump-go", "aria-hidden": "true" }, "→"),
+  ));
 
   // 12 Dec (Jarne: "why 7 users before launch?"): who the accounts are; addresses masked by RoamGem itself.
   const people = s?.people;

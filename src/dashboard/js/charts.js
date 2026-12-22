@@ -170,3 +170,37 @@ export function moneyChart(series) {
     tableView(["Dag", "Omzet", "Kosten"], series.map((d) => [d.date, eur(d.revenue), eur(d.costs)])),
   );
 }
+
+/**
+ * One measure per day as bars (22 Dec, RoamGem ads: spend per day, clicks per day). One series, one axis: two
+ * measures get two of these side by side, never a second y-scale. Hover tooltip per bar, table view below.
+ */
+export function dailyBars(rows, { label, fmt = (v) => String(Math.round(v)), tip = fmt, unit = "" } = {}) {
+  const W = 320, H = 170, L = 48, B = 22, T = 8;
+  const top = niceMax(Math.max(0, ...rows.map((r) => r.value)));
+  const y = (v) => T + (H - T - B) * (1 - v / top);
+  const colW = (W - L) / Math.max(1, rows.length);
+  const barW = Math.max(3, Math.min(18, colW * 0.6));
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label });
+  axis(svg, { L, W, y, top, ticks: 4, fmt });
+  const every = Math.max(1, Math.ceil(rows.length / 7));
+  rows.forEach((d, i) => {
+    const x = L + i * colW + (colW - barW) / 2;
+    if (d.value > 0) {
+      const y1 = y(d.value), hh = Math.max(1, y(0) - y1), r = Math.min(4, hh / 2, barW / 2);
+      svg.append(s("path", { class: "bar-one", d: `M${x},${y1 + hh} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + barW - r} Q${x + barW},${y1} ${x + barW},${y1 + r} V${y1 + hh} Z` }));
+    }
+    if ((rows.length - 1 - i) % every === 0) {
+      const t = s("text", { x: x + barW / 2, y: H - 6, "text-anchor": "middle", class: "axis-label" });
+      t.textContent = d.date;
+      svg.append(t);
+    }
+    const hit = s("rect", { class: "hit", x: L + i * colW, y: T, width: colW, height: H - T - B });
+    hit.addEventListener("mousemove", (e) => showTip(e, `${d.date}: ${tip(d.value)}${unit}`));
+    hit.addEventListener("mouseleave", hideTip);
+    svg.append(hit);
+  });
+  return h("div", { class: "chart chart-small" }, h("div", { class: "chart-title" }, label), svg);
+}
+
+export { tableView };

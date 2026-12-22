@@ -133,7 +133,7 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     const time_range = JSON.stringify({ since, until: today });
     const [adRows, dayRows, adList] = await Promise.all([
       all<MetaAdRow>(deps, token, `${account}/insights`, { level: "ad", fields: "ad_id,ad_name,adset_id,adset_name,campaign_name,spend,impressions,inline_link_clicks", filtering, time_range }),
-      all<MetaDayRow>(deps, token, `${account}/insights`, { level: "campaign", fields: "campaign_name,spend", time_increment: "1", filtering, time_range }),
+      all<MetaDayRow>(deps, token, `${account}/insights`, { level: "campaign", fields: "campaign_name,spend,inline_link_clicks", time_increment: "1", filtering, time_range }),
       all<{ id: string; effective_status?: string }>(deps, token, `${account}/ads`, { fields: "id,name,effective_status", filtering }).catch(() => []),
     ]);
     if (!adRows.length && !dayRows.length) {
@@ -141,7 +141,8 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     }
     const statuses = Object.fromEntries(adList.filter((a) => a.effective_status).map((a) => [a.id, a.effective_status!]));
     const joined = joinAds(adRows, resultsByContent(await deps.campaignRows(), settings.campaign), statuses);
-    const days = dayRows.map((d) => ({ date: d.date_start ?? "?", spendEur: Math.round(parseFloat(d.spend ?? "0") * 100) / 100 })).sort((a, b) => a.date.localeCompare(b.date));
+    // linkClicks per day (22 Dec): only for the dashboard's day chart; the stop rules do not read it.
+    const days = dayRows.map((d) => ({ date: d.date_start ?? "?", spendEur: Math.round(parseFloat(d.spend ?? "0") * 100) / 100, linkClicks: parseInt(d.inline_link_clicks ?? "0", 10) || 0 })).sort((a, b) => a.date.localeCompare(b.date));
     const start = settings.start ?? days.find((d) => d.spendEur > 0)?.date ?? null;
     const day = testDay(start, today);
     const allOff = adList.length > 0 && adList.every((a) => a.effective_status && a.effective_status !== "ACTIVE");

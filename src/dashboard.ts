@@ -15,8 +15,7 @@ import { startOfDay, startOfMonth, toEurCents } from "./lib/money.js";
 import { allGuides, diagnose } from "./lib/troubleshoot.js";
 import { jarneTodoGroups } from "./lib/jarneTodo.js";
 import { todoLive } from "./lib/todoLive.js";
-import { adsView } from "./agents/roamgemAds.js";
-import { adsSetupView } from "./agents/roamgemAdsManager.js";
+import { adsFullView } from "./agents/roamgemAdsView.js";
 import { approvalBusiness, knowledgeBusiness } from "./lib/today.js";
 import { buildBrain, planWithStatus } from "./brain.js";
 import { LAUNCH_KEY, launchView, type LaunchStatus } from "./routifyLaunch.js";
@@ -333,7 +332,7 @@ export async function buildDashboard(now = new Date()) {
     todoLive(),
   ]);
   // The ads watcher (22 Dec) proves the ad account for the Meta step; its block sits on the RoamGem page.
-  const ads = { ...(await adsView()), setup: await adsSetupView() };
+  const ads = await adsFullView();
   const adsAccount = ads.status === "ok" || ads.status === "no_campaign";
   const adsStarted = ads.setup.status === "active" || ads.setup.status === "paused";
   const routify = { stats: routifyStats, ads, ...launchView(routifyStats ? { ...routifyStats, adsAccount, adsStarted } : { adsAccount, adsStarted }, launchTicks ?? {}, todoProof) };

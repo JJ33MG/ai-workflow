@@ -3,7 +3,7 @@
 // tasks of the last 24 hours). Every line links to its page. Server text goes in through h() only.
 import { $, ago, api, eur, fill, h, money, openSection, state } from "./core.js";
 import { openBusiness } from "./businesses.js";
-import { moneySignals, waitingFor, wentWrong } from "./todayModel.js";
+import { adsTodayLine, moneySignals, waitingFor, wentWrong } from "./todayModel.js";
 import { updatedAt } from "./freshness.js";
 import { PRIORITY_LABEL } from "./todoPriority.js";
 
@@ -28,6 +28,7 @@ const dayTitle = () => new Date().toLocaleDateString("nl-BE", { weekday: "long",
 function moneyBlock(d) {
   const m = d.money ?? {};
   const signals = moneySignals(d, figures?.error ? null : figures);
+  const ads = adsTodayLine(d);
   return h(
     "section",
     { class: "today-block today-money", "aria-labelledby": "today-money-h" },
@@ -60,6 +61,19 @@ function moneyBlock(d) {
           ),
         ),
       ),
+      // 22 Dec: the paid RoamGem test, one line while it runs; opens the block on the RoamGem page.
+      ads
+        ? h(
+            "li",
+            {},
+            h(
+              "button",
+              { type: "button", class: "today-signal", onclick: () => openSection(ads.section, ads.target) },
+              h("span", { class: "today-signal-name" }, ads.label),
+              h("span", { class: "today-signal-line" }, ads.line),
+            ),
+          )
+        : null,
     ),
     youtubeRow(signals.filter((s) => s.key.startsWith("yt:"))),
     figures?.error ? h("p", { class: "muted today-note" }, `Sommige cijfers konden niet laden: ${figures.error}`) : null,

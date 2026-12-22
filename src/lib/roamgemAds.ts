@@ -60,7 +60,7 @@ export interface MetaAdRow {
   inline_link_clicks?: string;
   date_start?: string;
 }
-export interface MetaDayRow { date_start?: string; spend?: string }
+export interface MetaDayRow { date_start?: string; spend?: string; inline_link_clicks?: string }
 
 export interface RoamGemCampaignRow {
   source: string;
@@ -250,7 +250,8 @@ export interface AdsState {
   costPerTripEur: number | null;
   ads: AdLine[];
   adsets: AdsetLine[];
-  days: { date: string; spendEur: number }[];
+  /** linkClicks: since 22 Dec (older states have only spend). */
+  days: { date: string; spendEur: number; linkClicks?: number }[];
   findings: Finding[];
   /** Keys already sent with urgent(), so each goes out once. */
   alerted: string[];

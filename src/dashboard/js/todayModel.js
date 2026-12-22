@@ -62,6 +62,22 @@ export function moneySignals(d, figures) {
   return out;
 }
 
+/**
+ * RoamGem's paid test (22 Dec, Jarne: elke dag zien hoe de reclame loopt): one line while it has numbers, with a link
+ * to the block on the RoamGem page. Null before the test runs.
+ */
+export function adsTodayLine(d) {
+  const s = d?.routify?.ads;
+  if (!s || s.status !== "ok") return null;
+  const e = (x) => `€${Number(x ?? 0).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return {
+    label: "RoamGem-reclame",
+    line: `${e(s.todayEur)} vandaag · ${plural(s.linkClicks ?? 0, "klik", "kliks")} en ${plural(s.results?.trips ?? 0, "trip", "trips")} sinds de start (${e(s.spendEur)} van ${e(s.totalBudgetEur ?? 168)})`,
+    section: "routify",
+    target: "routify-ads",
+  };
+}
+
 /** "The Sticks (YouTube)" → "The Sticks". */
 export const shortName = (name) => String(name ?? "").replace(/\s*\(.*\)\s*$/, "");
 

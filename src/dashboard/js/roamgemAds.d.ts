@@ -20,3 +20,20 @@ export declare function setupModel(setup: Record<string, unknown> | null | undef
   canPause: boolean;
   paused: string[];
 };
+export declare function previewModel(p: Record<string, unknown> | null | undefined): {
+  changed: boolean;
+  intro: string;
+  source: string;
+  ads: { name: string; videoUrl: string; primaryText: string; headline: string; button: string; link: string }[];
+  missing: string | null;
+  campaign: [string, string][];
+  blocked: string | null;
+} | null;
+export declare function runModel(s: Record<string, unknown> | null, now?: Date): Record<string, any> & { running: boolean };
+export declare function dayChartModel(days: { date: string; spendEur: number; linkClicks?: number }[]): {
+  bars: { date: string; spend: number; clicks: number | null }[];
+  hasClicks: boolean;
+  maxSpend: number;
+  maxClicks: number;
+};
+export declare function adsJumpLine(s: Record<string, unknown> | null): string;
