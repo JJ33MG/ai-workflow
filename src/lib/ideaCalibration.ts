@@ -162,6 +162,16 @@ export const CALIBRATION_SET: CalItem[] = [
     evidence: [{ url: "https://www.chatbase.co/pricing", what: "website AI chatbot", payer: "small businesses", amount: "$40-150/month" }],
   }),
   item({
+    key: "imagery-roof-reports", expect: "fail", anchor: false, source: "Jarne 22 dec: \"een paar interessant maar de kosten redelijk hoog\": hoge vaste kosten vóór de eerste verkoop",
+    concept: {
+      title: "Aerial Roof Condition Reports", oneLiner: "Roof-condition reports for property adjusters from licensed high-resolution aerial imagery, which costs about $1,500 a month before the first report is sold",
+      sells: "a per-claim roof condition report", buyer: "US property insurers and independent adjusting firms", price: "$45 per report",
+      firstBuyers: "the Brain e-mails adjusting firms listed in public state licence registers", advantage: "24/7 Claude agents that build, run and fix web apps without Jarne",
+      whyNotObvious: "adjusters still climb roofs for small claims", sector: "insurance",
+    },
+    evidence: [{ url: "https://www.eagleview.com/product/assess/", what: "aerial roof measurement and condition reports", payer: "insurers and contractors", amount: "$15-50 per report" }],
+  }),
+  item({
     key: "plumber-directory", expect: "fail", anchor: false, source: "Critic 18 dec en idea bar: een gids met betaalde vermeldingen is het eerste idee",
     concept: {
       title: "Plumber Finder Pages", oneLiner: "Programmatic pages per city listing plumbers, with paid featured spots",

@@ -13,7 +13,7 @@ import { db, getSetting, setSetting, updateSetting } from "../db.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import {
-  type Concept, type EvidenceLine, type Guidance, type LessonLike, type Scores, CRITIC_RUBRIC, CRITIC_TASK, LAB_ABOUT, SCORE_DIMS, SEED_LESSONS, UNFAIR_ADVANTAGES,
+  type Concept, type EvidenceLine, type Guidance, type LessonLike, type Scores, type StartCost, CRITIC_RUBRIC, MAX_MONTHLY_START_EUR, evidenceText, CRITIC_TASK, LAB_ABOUT, SCORE_DIMS, SEED_LESSONS, UNFAIR_ADVANTAGES,
   applySignals, buildGuidance, criticCandidateList, criticGates, criticSystem,
   dedupeEvidence, feedbackSignals, guardRetroLesson, labSettings, normalizeUrl, pickWinners, preGates, ranked, scoreboard, totalScore, voteSignals,
   type LabSettings, type Scoreboard, type Signal,
@@ -24,6 +24,9 @@ import {
   type FeedbackRow, type JarneSteer, STEER_SYSTEM, cleanSteer, fallbackSteer, feedbackCalibrationItems, feedbackLine, feedbackLink, steerBlock, steerStale,
 } from "../lib/ideaFeedback.js";
 import { seedFeedback } from "../lib/ideaVotes.js";
+import { type DemandGap, type DemandSource, type IdeaDemand, DEMAND_SOURCES, demandSection, ideaDemand, pickGaps, startCostText, toEvidence } from "../lib/demandGaps.js";
+import { type SourceStatus, collectDemand, objectCache } from "../integrations/demandSources.js";
+import { bingKey } from "../lib/bingWebmaster.js";
 import { startOfDay } from "../lib/money.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { pragueClock, queueIdea, toDigest } from "../lib/notify.js";
@@ -93,8 +96,12 @@ export interface Ai {
   research: typeof askResearch;
   grok: typeof askGrok;
   grokOn: () => boolean;
+  /** The free demand-gap sources (22 Dec); absent in tests, so no test ever reaches the network. */
+  fetch?: typeof fetch;
+  /** The pause between two calls to one host (tests pass one that does not wait). */
+  sleep?: (ms: number) => Promise<void>;
 }
-export const realAi: Ai = { json: askJson, research: askResearch, grok: askGrok, grokOn: isGrokConfigured };
+export const realAi: Ai = { json: askJson, research: askResearch, grok: askGrok, grokOn: isGrokConfigured, fetch: (...a: Parameters<typeof fetch>) => fetch(...a) };
 
 const today = (now: Date) => pragueClock(now).day;
 const eur = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
@@ -275,6 +282,61 @@ export async function revertGuidance(version: number, now = new Date()) {
   return saveGuidance(old.notes, `teruggezet naar versie ${version}`, now);
 }
 
+// ---------- demand gaps (Jarne, 22 Dec: ideas from search demand) ----------
+
+export const DEMAND_RUN_KEY = "ideas.demandRun";
+export const DEMAND_CACHE_KEY = "ideas.demandCache";
+export const DEMAND_CURSOR_KEY = "ideas.demandCursor";
+/** { off: ["google-suggest", ...] }: sources switched off (all on by default). */
+export const DEMAND_SOURCES_KEY = "ideas.demandSources";
+/** A run within this time of the last one does nothing (the sources ask for politeness; the lab needs one fresh run a day). */
+export const DEMAND_EVERY_MS = 20 * 3600_000;
+
+export interface DemandRun { at: string; added: number; found: number; cursor: number; status: Partial<Record<DemandSource, SourceStatus>> }
+
+/**
+ * Collects demand gaps from the free sources (no Claude, no money) and puts the best new ones into the evidence bank as
+ * kind "demand-gap". Runs before every generation and in the nightly research; at most once per 20 hours unless forced.
+ */
+export async function runDemandResearch(o: { now?: Date; ai?: Ai; force?: boolean; log?: TaskContext["log"]; taskId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const ai = o.ai ?? realAi;
+  if (!ai.fetch) return { skipped: "geen netwerk (test)" };
+  const last = await getSetting<DemandRun>(DEMAND_RUN_KEY);
+  if (!o.force && last && now.getTime() - new Date(last.at).getTime() < DEMAND_EVERY_MS) return { skipped: "vandaag al gezocht", last };
+  const cursor = await updateSetting<number>(DEMAND_CURSOR_KEY, (c) => (typeof c === "number" ? c + 1 : 0));
+  const store = (await getSetting<Record<string, { at: number; gaps: DemandGap[] }>>(DEMAND_CACHE_KEY)) ?? {};
+  const offRaw = (await getSetting<{ off?: unknown }>(DEMAND_SOURCES_KEY))?.off;
+  const off = (Array.isArray(offRaw) ? offRaw : []).filter((x): x is DemandSource => (DEMAND_SOURCES as readonly string[]).includes(String(x)));
+  const { gaps, status } = await collectDemand({ fetch: ai.fetch, now, cursor, cache: objectCache(store, now), bingKey: bingKey()?.key ?? null, off, sleep: ai.sleep });
+  await setSetting(DEMAND_CACHE_KEY, store);
+  const known = new Set((await db.ideaEvidence.findMany({ where: { kind: "demand-gap" }, select: { url: true } })).map((e) => e.url));
+  let added = 0;
+  for (const g of pickGaps(gaps, { known })) {
+    const e = toEvidence(g);
+    if (!e) continue;
+    // Safe to re-run: the URL is unique; an existing row (also a money row with the same URL) is left alone.
+    if (await db.ideaEvidence.findUnique({ where: { url: e.url }, select: { id: true } })) continue;
+    await db.ideaEvidence.create({ data: { url: e.url, what: e.what, payer: e.payer, amount: e.amount, amountUsd: null, dated: e.dated, sector: e.sector, source: e.source,
+      kind: e.kind, demand: e.demand, answers: e.answers, demandScore: e.demandScore } });
+    added++;
+  }
+  const run: DemandRun = { at: now.toISOString(), added, found: gaps.length, cursor, status };
+  await setSetting(DEMAND_RUN_KEY, run);
+  const bad = Object.entries(status).filter(([, v]) => v && !v.ok).map(([k, v]) => `${k} (${v!.error ?? "fout"})`);
+  await o.log?.info(`Ideeënlab zoekvraag: ${gaps.length} vragen gevonden, ${added} nieuwe vraaggaten in de bank` +
+    `${bad.length ? `; niet bereikbaar: ${bad.join(", ")}` : ""}`, { added, found: gaps.length, status }, o.taskId);
+  return run;
+}
+
+/** The demand gaps the generator gets: the strongest recent ones, least used first. */
+async function demandEvidence(now: Date, take = 25) {
+  return db.ideaEvidence.findMany({
+    where: { kind: "demand-gap", createdAt: { gte: new Date(now.getTime() - 45 * 86_400_000) } },
+    orderBy: [{ usedCount: "asc" }, { demandScore: "desc" }, { createdAt: "desc" }], take,
+  });
+}
+
 // ---------- research: the evidence bank ----------
 
 /** Rotating lenses, so the bank fills from many corners of the internet, not one. */
@@ -303,6 +365,9 @@ const EvidenceSchema = z.object({
 export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?: TaskContext["log"]; taskId?: string } = {}) {
   const now = o.now ?? new Date();
   const ai = o.ai ?? realAi;
+  // Demand gaps first (free, no Claude): the lab's main source since 22 Dec.
+  try { await runDemandResearch({ now, ai, log: o.log, taskId: o.taskId }); }
+  catch (err) { await o.log?.warn(`Ideeënlab: zoekvraag niet gelukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   const s = await loadLabSettings();
   await assertCap(s, now, "het onderzoek");
   // Each run without a focus takes the next lens (the first ever starts at the day's lens), so extra runs on one day
@@ -353,6 +418,7 @@ export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?
 const ConceptSchema = z.object({
   title: z.string(), oneLiner: z.string(), sells: z.string(), buyer: z.string(), price: z.string(), firstBuyers: z.string(),
   advantage: z.string(), whyNotObvious: z.string(), sector: z.string(), evidenceUrls: z.array(z.string()),
+  demandUrls: z.array(z.string()), startCost: z.object({ oneOffEur: z.number(), monthlyEur: z.number(), note: z.string() }),
 });
 const GenSchema = z.object({ candidates: z.array(ConceptSchema) });
 const ScoreSchema = z.object({ novelty: z.number(), evidence: z.number(), timeToSale: z.number(), cost: z.number(), risk: z.number(), fit: z.number() });
@@ -396,17 +462,24 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
   }
   // Never calibrated yet (first run after the 18 Dec fix): check the critic right away, old against new.
   if (!(await getSetting(CALIBRATION_KEY))) await enqueueOnce(LAB_AGENT, "idea_calibrate", { legacy: true, reason: "eerste ijking" });
+  // Demand gaps before generation (22 Dec): free, at most once per 20 hours.
+  try { await runDemandResearch({ now, ai, log: o.log, taskId: o.taskId }); }
+  catch (err) { await o.log?.warn(`Ideeënlab: zoekvraag vooraf mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   // A first day (or Jarne's own topic): fill the bank first.
   if ((await db.ideaEvidence.count()) < 5 || (origin === "topic" && o.topic)) {
     try { await runResearch({ now, ai, focus: origin === "topic" ? `${o.topic} (and adjacent, unusual angles of it)` : undefined, log: o.log, taskId: o.taskId }); }
     catch (err) { if (!(err instanceof CapReached)) await o.log?.warn(`Ideeënlab: onderzoek vooraf mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   }
 
-  const evidence = await db.ideaEvidence.findMany({ orderBy: [{ usedCount: "asc" }, { createdAt: "desc" }], take: 40 });
-  const bank = new Map((await db.ideaEvidence.findMany({ select: { url: true, what: true, payer: true, amount: true } })).map((e) => [e.url, e as EvidenceLine]));
+  const demand = await demandEvidence(now);
+  const evidence = [...demand, ...(await db.ideaEvidence.findMany({ where: { kind: { not: "demand-gap" } }, orderBy: [{ usedCount: "asc" }, { createdAt: "desc" }], take: 30 }))];
+  const bank = new Map((await db.ideaEvidence.findMany({ select: { url: true, what: true, payer: true, amount: true, kind: true, demand: true, answers: true, demandScore: true } })).map((e) => [e.url, e as EvidenceLine]));
   const bankUrls = new Set(bank.keys());
+  /** The demand gaps offered to this run: a candidate must cite one of them (when there are at least 3). */
+  const demandUrls = new Set(demand.map((e) => e.url));
   /** What a candidate's cited URLs say in the bank, so the critic judges the proof itself (18 Dec). */
-  const citedEvidence = (c: Concept) => c.evidenceUrls.map((u) => bank.get(normalizeUrl(u) ?? "")).filter((e): e is EvidenceLine => !!e);
+  const citedEvidence = (c: Concept) => [...new Set([...(c.demandUrls ?? []), ...c.evidenceUrls].map((u) => normalizeUrl(u) ?? ""))]
+    .map((u) => bank.get(u)).filter((e): e is EvidenceLine => !!e);
   const lessons = await allLessons();
   const guide = await currentGuidance();
   const past = [
@@ -423,22 +496,29 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
   };
 
   // 1. Divergent: many raw candidates, cheap model.
-  const evList = evidence.map((e) => `- ${e.what} | payer: ${e.payer} | ${e.amount}${e.dated ? ` (${e.dated})` : ""} | ${e.url}`).join("\n");
+  const demList = demand.map((e) => `- ${evidenceText(e)}`).join("\n");
+  const evList = evidence.filter((e) => e.kind !== "demand-gap").map((e) => `- ${e.what} | payer: ${e.payer} | ${e.amount}${e.dated ? ` (${e.dated})` : ""} | ${e.url}`).join("\n");
   const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 20000, // answer + thinking averaged 13,257 tokens: 12,000 was cut off almost every run (21 Dec)
     system: `You are the proposer in an idea lab. ${ABOUT}\n\n${guide.generator}`,
-    prompt: `Evidence bank (things that really made money):\n${evList || "- (empty)"}\n\nOur unfair advantages:\n${ADVANTAGES}\n\n` +
+    prompt: `DEMAND GAPS (what many people search or ask, with few or bad answers; Jarne, 22 Dec: ideas must come from these):\n${demList || "- (none collected today)"}\n\n` +
+      `Evidence bank (things that really made money):\n${evList || "- (empty)"}\n\nOur unfair advantages:\n${ADVANTAGES}\n\n` +
       (o.topic ? `Jarne's question: "${o.topic}"\n\n` : "") +
-      `Write ${count} raw business candidates. Each one transplants a proven money-maker from the evidence (cite its URL in evidenceUrls, exactly as listed) ` +
-      "into a new angle that one of our advantages makes cheap or unique. Go far out of the box: combine unrelated things, serve buyers nobody serves, " +
+      `Write ${count} raw business candidates. ` +
+      (demList ? "Each one STARTS FROM A DEMAND GAP above: cite its URL in demandUrls (exactly as listed) and turn the unanswered need into a product our own production makes " +
+        "(animation, video, data set or API, a document or report, a small tool), sold to a buyer who pays (best: a professional business buyer with a recurring, costly problem). " : "") +
+      "Back the price with a proven money-maker from the evidence bank (cite its URL in evidenceUrls, exactly as listed): someone already pays for a similar result. " +
+      `Keep the start cheap: startCost = what it costs before the first sale (oneOffEur, monthlyEur fixed per month, note); above €${MAX_MONTHLY_START_EUR}/month or with paid data, licences, hardware, stock or ads before the first sale it fails. ` +
+      "Find a new angle that one of our advantages makes cheap or unique. Go far out of the box: combine unrelated things, serve buyers nobody serves, " +
       "sell to businesses as well as people. Different sectors; at most a quarter about travel, video or games. Everything English-first and international. " +
       "Each must SELL something concrete (buyer, price with a number) and say how the first 10 buyers find it without Jarne doing sales himself (search, marketplaces, or outreach the Brain sends on its own). " +
       "whyNotObvious: why Jarne would not have thought of it himself. Keep fields short (max 25 words each).\n\n" +
       `Already proposed (never repeat or rephrase):\n${past.slice(0, 120).map((t) => `- ${t}`).join("\n") || "- none"}`,
   });
   const rows: Row[] = gen.candidates.slice(0, count).map((c, i) => {
-    const concept: Concept = { ...c, evidenceUrls: c.evidenceUrls.slice(0, 5) };
+    const concept: Concept = { ...c, evidenceUrls: (c.evidenceUrls ?? []).slice(0, 5), demandUrls: (c.demandUrls ?? []).slice(0, 5),
+      ...(c.startCost ? { startCost: { oneOffEur: Number(c.startCost.oneOffEur) || 0, monthlyEur: Number(c.startCost.monthlyEur) || 0, note: String(c.startCost.note ?? "").slice(0, 160) } } : {}) };
     return { id: String(i), concept, scores: { novelty: 0, evidence: 0, timeToSale: 0, cost: 0, risk: 0, fit: 0 }, total: 0, verdict: "rejected",
-      gates: preGates(concept, { lessons, bankUrls, pastTitles: past }) };
+      gates: preGates(concept, { lessons, bankUrls, pastTitles: past, demandUrls }) };
   });
   const alive = () => rows.filter((r) => !r.gates.length);
 
@@ -504,16 +584,26 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
   const team = o.team ?? (ai === realAi && (await loadOverlegSettings()).pitchToTeam);
   for (const w of winners) {
     try { await assertCap(s, now, "het schrijven van de pitch"); } catch (err) { if (err instanceof CapReached) break; throw err; }
-    const ev = evidence.filter((e) => w.concept.evidenceUrls.some((u) => normalizeUrl(u) === e.url));
+    const citedUrls = new Set([...(w.concept.demandUrls ?? []), ...w.concept.evidenceUrls].map((u) => normalizeUrl(u)));
+    const ev = evidence.filter((e) => citedUrls.has(e.url));
+    const gapsEv = ev.filter((e) => e.kind === "demand-gap");
+    const moneyEv = ev.filter((e) => e.kind !== "demand-gap");
+    const demandInfo: IdeaDemand = ideaDemand(gapsEv, w.concept.startCost ?? null);
     const p = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_pitch", model: config.models.mid, effort: "medium", schema: PitchSchema, maxTokens: 6000,
       system: `You write a pitch for Jarne in Dutch, on his phone (Telegram). ${ABOUT} Honest about money, never promise income.`,
-      prompt: `Idea: ${JSON.stringify(w.concept)}\nEvidence:\n${ev.map((e) => `- ${e.what} (${e.payer}, ${e.amount}) ${e.url}`).join("\n")}\nDebate: ${w.debate}\nCritic: ${w.critic}\n\n` +
-        "body: the full pitch, max 3000 characters, short sentences, with these headed sections: 💡 title line; Het idee; Wat we verkopen en aan wie (prijs); " +
+      prompt: `Idea: ${JSON.stringify(w.concept)}\nDemand (what people search or ask):\n${gapsEv.map((e) => `- ${evidenceText(e)}`).join("\n") || "- (none cited)"}\n` +
+        `Evidence of payment:\n${moneyEv.map((e) => `- ${e.what} (${e.payer}, ${e.amount}) ${e.url}`).join("\n")}\nStart cost: ${startCostText(w.concept.startCost)}\nDebate: ${w.debate}\nCritic: ${w.critic}\n\n` +
+        "body: the full pitch, max 3000 characters, short sentences, with these headed sections: 💡 title line; Het idee; " +
+        "🔎 Zoekvraag (what people search or ask, how often, what answers exist now, with the source domain); Wat we verkopen en aan wie (prijs); " +
         "Waarom je hier zelf niet op kwam; Bewijs (with the $ figure and the source domain); De eerste 10 kopers; Waarom wij (our advantage); " +
-        "Kosten en tijd tot de eerste euro; Wat de criticus zei (and the answer); Eerste stap. The other fields: short versions (summary max 20 words, money with a monthly range)." });
+        "💶 Startkosten (one-off and per month before the first sale) en tijd tot de eerste euro; Wat de criticus zei (and the answer); Eerste stap. " +
+        "The other fields: short versions (summary max 20 words, money with a monthly range, cost = the start cost)." });
+    // The demand evidence is always in the pitch, also when the model left the section out.
+    const body = /Zoekvraag/i.test(p.body) || !demandInfo.gaps.length ? p.body : `${p.body.trim()}\n\n${demandSection(demandInfo)}`;
     const input: PitchInput = { kind: "new_business", origin: "pitch", title: w.concept.title.slice(0, 120), summary: p.summary.slice(0, 2000), whyNow: p.whyNow.slice(0, 2000),
       money: p.money.slice(0, 2000), cost: p.cost.slice(0, 1000), effort: p.effort.slice(0, 100), firstStep: p.firstStep.slice(0, 2000), risks: p.risks.slice(0, 2000), outsideBox: true,
-      sources: ev.map((e) => ({ url: e.url, title: e.what.slice(0, 200) })).slice(0, 5), body: p.body.slice(0, 3800) };
+      sources: [...gapsEv, ...moneyEv].map((e) => ({ url: e.url, title: `${e.kind === "demand-gap" ? "Zoekvraag: " : ""}${e.what}`.slice(0, 200) })).slice(0, 6), body: body.slice(0, 3800),
+      demand: demandInfo };
     w.verdict = "pitched";
     if (team) {
       // The team hears it first; the day tick collects their opinions, the lab revises, then it reaches Jarne.
@@ -703,8 +793,14 @@ export async function labView(now = new Date()) {
   await seedLessons();
   const calibration = await getSetting<StoredCalibration>(CALIBRATION_KEY);
   const [settings, spent, evidenceCount, evidence, lastRun, guidance, lessons, board] = await Promise.all([
-    loadLabSettings(), labSpentToday(now), db.ideaEvidence.count(), db.ideaEvidence.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
+    loadLabSettings(), labSpentToday(now), db.ideaEvidence.count(), db.ideaEvidence.findMany({ where: { kind: { not: "demand-gap" } }, orderBy: { createdAt: "desc" }, take: 8 }),
     getSetting<Record<string, unknown>>(LAST_RUN_KEY), getSetting<StoredGuidance>(GUIDANCE_KEY), db.ideaLesson.findMany({ orderBy: [{ kind: "asc" }, { support: "desc" }] }), loadScoreboard(now),
+  ]);
+  const [demandCount, demandTop, demandRun] = await Promise.all([
+    db.ideaEvidence.count({ where: { kind: "demand-gap" } }),
+    db.ideaEvidence.findMany({ where: { kind: "demand-gap", createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, orderBy: [{ demandScore: "desc" }, { createdAt: "desc" }], take: 12,
+      select: { url: true, what: true, demand: true, answers: true, demandScore: true, source: true, sector: true, usedCount: true, createdAt: true } }),
+    getSetting<DemandRun>(DEMAND_RUN_KEY),
   ]);
   const latest = await db.ideaCandidate.findFirst({ orderBy: { createdAt: "desc" }, select: { runId: true } });
   const candidates = latest ? await db.ideaCandidate.findMany({ where: { runId: latest.runId }, orderBy: { total: "desc" } }) : [];
@@ -721,6 +817,7 @@ export async function labView(now = new Date()) {
     },
     settings, spentToday: { claudeCents: Math.round(spent.claude * 100) / 100, grokCents: Math.round(spent.grok * 100) / 100 },
     evidence: { count: evidenceCount, latest: evidence },
+    demand: { count: demandCount, top: demandTop, lastRun: demandRun ?? null },
     lastRun, candidates, scoreDims: SCORE_DIMS,
     lessons: { kept: lessons.filter((l) => l.status === "kept"), candidate: lessons.filter((l) => l.status === "candidate"), dropped: lessons.filter((l) => l.status === "dropped") },
     scoreboard: board,

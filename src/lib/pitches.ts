@@ -1,7 +1,9 @@
 // Pitches (Jarne, 14 Dec): richer ideas than Scout's short card, written in full (by Claude in a session) and posted
 // through POST /api/ideas. They are ideas with origin "pitch": same Ja / Nee / Later, same Ideeën page, and they reach
 // Telegram through queueIdea, so the quiet hours and the daily cap still apply.
+import type { Prisma } from "@prisma/client";
 import { db } from "../db.js";
+import type { IdeaDemand } from "./demandGaps.js";
 import { IDEA_KINDS, PITCH_MAX } from "./ideas.js";
 import { queueIdea } from "./notify.js";
 
@@ -19,6 +21,8 @@ export interface PitchInput {
   outsideBox: boolean;
   sources: { url: string; title?: string }[];
   body: string | null;
+  /** Idea lab (22 Dec): the demand gaps it starts from and its start cost, shown on the Ideeën card. */
+  demand?: IdeaDemand | null;
 }
 
 const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -57,7 +61,8 @@ export function parsePitch(raw: unknown): PitchInput {
 
 /** Stores the pitch as a new idea and queues it for Telegram (sent by the tick outside the quiet hours, within the cap). */
 export async function createPitch(p: PitchInput, now = new Date()) {
-  const idea = await db.idea.create({ data: p });
+  const { demand, ...rest } = p;
+  const idea = await db.idea.create({ data: { ...rest, ...(demand ? { demand: demand as unknown as Prisma.InputJsonValue } : {}) } });
   await queueIdea(idea.id, now);
   return idea;
 }

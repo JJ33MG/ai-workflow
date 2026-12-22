@@ -239,7 +239,7 @@ export const scoutAgent: AgentDefinition = {
     },
   },
   taskInfo: {
-    idea_research: "Elke nacht om 04:17: bewijsbank aanvullen (web + X): ongewone producten en bedrijven die geld opbrachten, met bedrag en bron",
+    idea_research: "Elke nacht om 04:17: eerst zoekvraag (gratis: wat veel mensen zoeken of vragen met weinig goede antwoorden), dan bewijsbank aanvullen (web + X): ongewone producten en bedrijven die geld opbrachten, met bedrag en bron",
     idea_lab: "Elke ochtend om 06:37: ~20 ruwe ideeën, criticus + jouw smaak, debat over de top 5, hoogstens 2 pitches (na 08:00 op Telegram)",
     idea_retro: "Elke zondag om 05:23: wat gepitcht werd tegen wat jij koos; lessen en richtlijnen bijwerken, scorebord",
     idea_calibrate: "Elke zondag om 05:53 en na elke retro: de criticus op de ijkset (Crash Explainer en de Datawinkel moeten slagen, jouw afgewezen ideeën falen); waarschuwt en zet slechte richtlijnen terug",

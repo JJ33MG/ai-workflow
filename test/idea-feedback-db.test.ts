@@ -89,19 +89,21 @@ describe.skipIf(!url)("idea feedback (DB)", async () => {
     } finally { s.close(); }
   });
 
-  it("seeds Jarne's Amazon 'no' once (idempotent)", async () => {
-    expect(await votes.seedFeedback()).toBe(1);
+  it("seeds Jarne's Amazon 'no' and his 22 Dec 'ideas from search demand, cheap to start' once (idempotent)", async () => {
+    expect(await votes.seedFeedback()).toBe(2);
     expect(await votes.seedFeedback()).toBe(0);
-    const rows = await db.ideaFeedback.findMany({ where: { source: "seed" } });
-    expect(rows).toHaveLength(1);
+    const rows = await db.ideaFeedback.findMany({ where: { source: "seed" }, orderBy: { createdAt: "asc" } });
+    expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ ideaId: null, text: "Geen Amazon-verkoop of Amazon-merkcontent" });
+    expect(rows[1]).toMatchObject({ ideaId: null, vote: null });
+    expect(rows[1].text).toMatch(/te duur om te starten.*uit zoekvraag komen/);
   });
 
   it("rebuilds 'Jarne wil / wil niet' and puts it, with his newest words, into the generator's, the critic's and the taste judge's prompts", async () => {
     const idea = await newIdea("Pet Memorial Clips");
     await votes.recordFeedback({ ideaId: idea.id, text: "Te basic, voor particulieren", vote: "no", source: "dashboard", now: NOW });
     const steer = await lab.rebuildSteer({ now: NOW, ai: fakeAi() });
-    expect(steer).toMatchObject({ by: "model", basedOn: 2 }); // his words + the Amazon seed
+    expect(steer).toMatchObject({ by: "model", basedOn: 3 }); // his words + the Amazon seed + the 22 Dec search-demand seed
     expect(steer!.wantsNot).toContain("Geen Amazon-verkoop of Amazon-merkcontent");
     // Not stale: no second model call.
     prompts.length = 0;

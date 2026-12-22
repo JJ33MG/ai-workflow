@@ -69,6 +69,22 @@ function earlierFeedback(list) {
     h("span", { class: "muted" }, `${ago(f.at)} · ${SOURCE_NL[f.source] ?? f.source}${f.vote ? ` · ${VOTE_NL[f.vote] ?? f.vote}` : ""}: `), f.text || "(zonder uitleg)")));
 }
 
+// Ideas from search demand (Jarne, 22 Dec): what people search or ask, how often, what answers exist now, and the start cost.
+const SRC_NL = { stackexchange: "Stack Exchange", reddit: "Reddit", hn: "Hacker News", "google-suggest": "Google", "bing-suggest": "Bing" };
+const euro = (x) => `€${Math.round(Number(x) || 0)}`;
+export const startCostLine = (c) => (c ? `${euro(c.oneOffEur)} eenmalig + ${euro(c.monthlyEur)}/maand vóór de eerste verkoop${c.note ? ` (${c.note})` : ""}` : "niet opgegeven");
+const safeUrl = (u) => (/^https?:\/\//.test(u ?? "") ? u : null);
+
+export function demandBlock(d) {
+  if (!d || (!d.gaps?.length && !d.startCost)) return null;
+  return h("div", { class: "idea-demand" },
+    h("p", { class: "flush" }, h("strong", {}, "🔎 Zoekvraag: "), d.gaps?.length ? "waar mensen naar zoeken of vragen, met weinig goede antwoorden" : "geen vraaggat geciteerd"),
+    d.gaps?.length ? h("ul", { class: "idea-sources" }, d.gaps.map((g) => h("li", {},
+      safeUrl(g.url) ? h("a", { href: g.url, target: "_blank", rel: "noopener noreferrer" }, `"${g.query}"`) : `"${g.query}"`,
+      h("span", { class: "muted" }, ` · ${SRC_NL[(g.source ?? "").replace(/^demand:/, "")] ?? ""}${g.demand ? ` · ${g.demand}` : ""}${g.answers ? ` · nu: ${g.answers}` : ""}`)))) : null,
+    h("p", {}, h("strong", {}, "💶 Startkosten: "), startCostLine(d.startCost)));
+}
+
 function card(i, feedback = []) {
   return h(
     "div",
@@ -80,6 +96,7 @@ function card(i, feedback = []) {
     ),
     h("h3", { class: "flush" }, i.title),
     h("p", {}, i.summary),
+    demandBlock(i.demand),
     i.body && h("details", {}, h("summary", {}, "Volledige pitch (zoals op Telegram)"), h("p", { class: "pitch-body", style: "white-space: pre-wrap" }, i.body)),
     h("p", {}, h("strong", {}, "Waarom nu: "), i.whyNow),
     h("p", { class: "muted" }, `Opbrengst: ${i.money} · Kosten: ${i.cost} · Moeite: ${i.effort}`),
@@ -130,6 +147,21 @@ export async function renderIdeas(d) {
     ),
   );
   jumpToIdea();
+}
+
+/** The demand-gap research (22 Dec): the strongest gaps of the last two weeks and how each source did. */
+function demandPanel(dm) {
+  if (!dm) return null;
+  const run = dm.lastRun;
+  const st = Object.entries(run?.status ?? {});
+  return h("div", { class: "panel" },
+    h("h3", { class: "flush" }, `Zoekvraag: ${dm.count} vraaggaten (de hoofdbron van het lab)`),
+    h("p", { class: "muted" }, "Wat veel mensen zoeken of vragen, met weinig goede antwoorden: Stack Exchange, Reddit, Hacker News, Google- en Bing-suggesties, " +
+      `Bing-zoekvolume en Wikipedia. Gratis, elke dag vóór het bedenken. Laatste zoektocht: ${run ? `${ago(run.at)}, ${run.found} vragen, ${run.added} nieuw` : "nog niet"}.`),
+    st.length ? h("p", { class: "muted" }, st.map(([k, x]) => `${SRC_NL[k] ?? k}: ${x.ok ? "✓" : "✗"} ${x.found}${x.error ? ` (${x.error})` : ""}`).join(" · ")) : null,
+    dm.top?.length ? h("ul", {}, dm.top.map((g) => h("li", {}, link(g.url, `"${g.what}"`),
+      h("span", { class: "muted" }, ` · score ${g.demandScore ?? "?"} · ${g.demand ?? ""} · nu: ${g.answers ?? "?"}${g.usedCount ? ` · ${g.usedCount}× gebruikt` : ""}`)))) : empty("Nog geen vraaggaten; de eerste zoektocht loopt vóór het volgende lab."),
+  );
 }
 
 // ---------- the idea lab (15 Dec): evidence bank, today's candidates with the debate, lessons, scoreboard, cost ----------
@@ -219,7 +251,7 @@ export async function renderIdeaLab() {
     learnedPanel(fb),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Ideeënlab: zelflerend"),
-      h("p", { class: "muted" }, "Elke nacht bewijs zoeken (web + X), elke ochtend ~20 ruwe ideeën, een criticus en een rechter met jouw smaak vallen ze aan, " +
+      h("p", { class: "muted" }, "Elke dag eerst zoekvraag verzamelen (wat veel mensen zoeken of vragen, met weinig goede antwoorden), elke nacht bewijs zoeken (web + X), elke ochtend ~20 ruwe ideeën die elk vertrekken van zo'n vraag, een criticus en een rechter met jouw smaak vallen ze aan, " +
         "de besten gaan in debat en hoogstens 2 worden een pitch. Leert van je stemmen en je reden (/waarom). Zondag een retro."),
       h("p", {}, `Kost vandaag: ${eurc(v.spentToday.claudeCents)} Claude${v.spentToday.grokCents ? ` + ${eurc(v.spentToday.grokCents)} Grok` : ""} van max ${eurc(v.settings.capCents)} · ` +
         `${v.settings.pitchesPerDay} pitch(es) per dag · laatste run: ${run ? `${ago(run.at)}, ${run.candidates} kandidaten, ${run.passedGates} door de poorten, ${(run.pitched ?? []).length} gepitcht` : "nog niet"}`),
@@ -239,6 +271,7 @@ export async function renderIdeaLab() {
       v.candidates.length ? v.candidates.map(candidateRow) : empty("Nog geen run. Het lab draait elke ochtend om 06:37."),
     ),
     calibrationPanel(v),
+    demandPanel(v.demand),
     h("div", { class: "panel" },
       h("h3", { class: "flush" }, `Bewijsbank: ${v.evidence.count} voorbeelden`),
       v.evidence.latest.length ? h("ul", {}, v.evidence.latest.map((e) => h("li", {}, link(e.url, e.what), h("span", { class: "muted" }, ` · ${e.payer} · ${e.amount}${e.dated ? ` · ${e.dated}` : ""} · ${e.source}`)))) : empty("Nog leeg; elke nacht om 04:17 aangevuld."),

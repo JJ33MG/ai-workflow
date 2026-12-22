@@ -129,7 +129,18 @@ export interface Concept {
   whyNotObvious: string;
   sector: string;
   evidenceUrls: string[];
+  /** Ideas from search demand (22 Dec): the demand gaps (bank URLs of kind "demand-gap") it starts from. */
+  demandUrls?: string[];
+  /** What it costs before the first sale (22 Dec: "de kosten redelijk hoog"). */
+  startCost?: StartCost;
 }
+
+/** Start cost in euros: one-off and fixed per month before the first sale (Jarne, 22 Dec: "de kosten redelijk hoog"). */
+export interface StartCost { oneOffEur: number; monthlyEur: number; note: string }
+/** "High" start cost: above this fixed cost per month before the first sale an idea is "te duur om te starten". */
+export const MAX_MONTHLY_START_EUR = 100;
+/** A one-off start cost above this counts as high too (paid data licences, hardware, stock, ads before the first sale). */
+export const MAX_ONE_OFF_START_EUR = 300;
 
 export const SCORE_DIMS = ["novelty", "evidence", "timeToSale", "cost", "risk", "fit"] as const;
 export type ScoreDim = (typeof SCORE_DIMS)[number];
@@ -139,7 +150,7 @@ export interface Flags { basic: boolean; local: boolean; unproven: boolean; need
 
 export const WEIGHTS: Record<ScoreDim, number> = { novelty: 0.25, evidence: 0.2, timeToSale: 0.2, cost: 0.1, risk: 0.1, fit: 0.15 };
 /** Below these a candidate fails whatever its total. */
-export const MIN = { novelty: 6, evidence: 5, risk: 4, total: 6.5 };
+export const MIN = { novelty: 6, evidence: 5, risk: 4, cost: 3, total: 6.5 };
 
 const clamp = (x: number) => Math.max(0, Math.min(10, Number.isFinite(x) ? x : 0));
 
@@ -169,7 +180,7 @@ const gateText = (c: Pick<Concept, "title" | "oneLiner" | "sells" | "buyer">) =>
  * The hard gates before any debate (no model needed): a kept hard lesson's pattern, no proof from the bank, nothing to
  * buy, a repeat of an earlier idea. Returns the Dutch reasons; empty = passed.
  */
-export function preGates(c: Concept, o: { lessons: LessonLike[]; bankUrls: Set<string>; pastTitles: string[] }): string[] {
+export function preGates(c: Concept, o: { lessons: LessonLike[]; bankUrls: Set<string>; pastTitles: string[]; demandUrls?: Set<string> }): string[] {
   const out: string[] = [];
   const text = gateText(c);
   for (const l of o.lessons) {
@@ -179,11 +190,27 @@ export function preGates(c: Concept, o: { lessons: LessonLike[]; bankUrls: Set<s
     if (hit) out.push(`${l.key}: "${hit[0]}"`);
   }
   if (!c.evidenceUrls.some((u) => { const n = normalizeUrl(u); return n != null && o.bankUrls.has(n); })) out.push("geen bewijs uit de bank");
+  // Jarne 22 Dec: ideas start from search demand. Only when the run offered demand gaps (a day the sources were down
+  // must not block every idea).
+  if (o.demandUrls && o.demandUrls.size >= 3) {
+    const cited = [...(c.demandUrls ?? []), ...c.evidenceUrls].some((u) => { const n = normalizeUrl(u); return n != null && o.demandUrls!.has(n); });
+    if (!cited) out.push("geen zoekvraag geciteerd (vraag zonder goede antwoorden)");
+  }
+  const tooDear = startCostTooHigh(c.startCost);
+  if (tooDear) out.push(tooDear);
   if (!c.price.trim() || !/\d/.test(c.price) || !c.buyer.trim()) out.push("verkoopt niets concreets (geen koper of prijs)");
   if (!c.firstBuyers.trim()) out.push("geen weg naar de eerste 10 kopers");
   const twin = o.pastTitles.find((t) => similarity(t, c.title) >= 0.6);
   if (twin) out.push(`herhaling van "${twin}"`);
   return out;
+}
+
+/** "te duur om te starten" when the stated start cost is high; null when it is fine or not stated. */
+export function startCostTooHigh(c: StartCost | null | undefined): string | null {
+  if (!c) return null;
+  if (Number(c.monthlyEur) > MAX_MONTHLY_START_EUR) return `te duur om te starten (€${Math.round(c.monthlyEur)}/maand vóór de eerste verkoop, max €${MAX_MONTHLY_START_EUR})`;
+  if (Number(c.oneOffEur) > MAX_ONE_OFF_START_EUR) return `te duur om te starten (€${Math.round(c.oneOffEur)} eenmalig, max €${MAX_ONE_OFF_START_EUR})`;
+  return null;
 }
 
 /** The gates after the critic: its flags and the minimum scores. */
@@ -194,6 +221,8 @@ export function criticGates(s: Scores, f: Flags): string[] {
   if (f.unproven || s.evidence < MIN.evidence) out.push("onbewezen vraag");
   // Jarne 17 Dec: "rustiger over het eigen publiek": needing an audience weighs in the critic's scores, it no longer blocks.
   if (f.banRisk || s.risk < MIN.risk) out.push("juridisch of ban-risico");
+  // Jarne 22 Dec: "een paar interessant maar de kosten redelijk hoog": high start or fixed costs block.
+  if (s.cost < MIN.cost) out.push("te duur om te starten");
   return out;
 }
 
@@ -224,13 +253,19 @@ export const CRITIC_RUBRIC = [
   "- evidence: does someone ALREADY PAY for a similar result? Adjacent proof counts (competitor or agency prices, case studies, marketplace payouts), with amount and source. " +
     "7-9 = professional buyers demonstrably pay at least our price for a similar result; 5-6 = payers exist but the link is indirect; " +
     "0-4 = nobody is shown paying for anything similar, or the cited evidence is about something else. Our exact product having no revenue yet is normal, not 'unproven'.",
-  "- timeToSale = speed to the first euro; cost = cheapness to start and run; risk = SAFETY (10 = no legal, platform or ban risk); fit = how much our advantages make it cheap or unique.",
+  "  A DEMAND GAP counts strongly (Jarne, 22 Dec: ideas must come from search demand): when the candidate cites questions or searches that many people make " +
+    "(high views, votes, a top search suggestion, many similar questions) with few or bad answers, and a professional buyer can be shown to pay for the fix, score evidence 7-9; " +
+    "a demand gap with a clear business buyer but no price proof yet is 6; a gap only hobbyists or students ask about adds little.",
+  `- cost = cheapness to start and run, before the first sale. HIGH start cost (Jarne, 22 Dec: the interesting ideas were too expensive to start) means more than about €${MAX_MONTHLY_START_EUR}/month in fixed costs ` +
+    `or more than about €${MAX_ONE_OFF_START_EUR} one-off before the first sale (paid data or API licences, paid tools, hardware, stock, staff, ads or sponsorships before anyone buys): score cost 0-2. ` +
+    `€20-${MAX_MONTHLY_START_EUR}/month = 4-6; under €20/month with our own pipeline = 8-10. The candidate's startCost field is its own estimate: check it against what the product really needs before the first sale.`,
+  "- timeToSale = speed to the first euro; risk = SAFETY (10 = no legal, platform or ban risk); fit = how much our advantages make it cheap or unique.",
   "Flags: basic = true only for the generic first-idea kinds above, never just because competitors exist. " +
     "local = true for one city or region, one small country, or a non-English language; one large English-speaking market (the US, the UK, Canada or Australia) is NOT local: Crash Explainer sells to US firms first. " +
     "unproven = true only when evidence is below 5. needsAudience weighs in the scores but never blocks (Jarne, 17 Dec). banRisk = real legal or account-ban risk.",
   "The bar is Crash Explainer: a professional business buyer with money and a recurring, costly problem pays $300-1,500 per job for something our production makes fast; " +
     "first buyers reached by e-mail the Brain sends itself to firms from public registers are a real path. Cheap subscriptions for hobbyists are not.",
-  `A candidate passes with novelty >= ${MIN.novelty}, evidence >= ${MIN.evidence}, risk >= ${MIN.risk} and none of basic, local, unproven or banRisk.`,
+  `A candidate passes with novelty >= ${MIN.novelty}, evidence >= ${MIN.evidence}, risk >= ${MIN.risk}, cost >= ${MIN.cost} and none of basic, local, unproven or banRisk.`,
 ].join("\n");
 
 /** The critic's system prompt: the rubric, the calibration anchors and the lessons (hard rules and taste). */
@@ -242,13 +277,22 @@ export function criticSystem(guideCritic: string, anchors: string): string {
 
 export const CRITIC_TASK = "For each, by index: scores, the five flags, and attack = the strongest objection in one Dutch sentence.";
 
-export interface EvidenceLine { url: string; what: string; payer: string; amount: string }
+export interface EvidenceLine {
+  url: string; what: string; payer: string; amount: string;
+  /** "money" (default) or "demand-gap" (22 Dec), with the demand in words and what answers exist now. */
+  kind?: string | null; demand?: string | null; answers?: string | null; demandScore?: number | null;
+}
+
+/** One evidence item as a prompt line: a payment, or a demand gap (what people ask, how often, what answers exist). */
+export const evidenceText = (e: EvidenceLine) => e.kind === "demand-gap"
+  ? `DEMAND GAP: "${e.what}" | demand: ${e.demand ?? e.amount} | answers now: ${e.answers ?? "?"} | ${e.url}`
+  : `${e.what} | payer: ${e.payer} | ${e.amount} | ${e.url}`;
 
 /** The candidates as the critic sees them: the concept plus what its cited evidence says (not only a bare URL). */
 export function criticCandidateList(rows: { id: string; concept: Concept; evidence: EvidenceLine[] }[]): string {
   return rows.map((r) => {
     const ev = r.evidence.length
-      ? r.evidence.map((e) => `  - ${e.what} | payer: ${e.payer} | ${e.amount} | ${e.url}`).join("\n")
+      ? r.evidence.map((e) => `  - ${evidenceText(e)}`).join("\n")
       : "  - (none of the cited URLs is in the evidence bank)";
     return `#${r.id} ${JSON.stringify(r.concept)}\n Evidence it cites:\n${ev}`;
   }).join("\n");

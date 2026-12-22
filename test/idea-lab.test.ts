@@ -202,3 +202,27 @@ describe("Crash Explainer-style selling (Jarne 17-18 Dec)", () => {
     expect(l.rule).toMatch(/Brain/);
   });
 });
+
+describe("pre-gates from search demand and start cost (Jarne, 22 Dec)", async () => {
+  const L = await import("../src/lib/ideaLab.js");
+  const kept = L.SEED_LESSONS.map((l) => ({ ...l, status: "kept", support: 0, against: 0, origin: "seed" }));
+  const c = (over: Partial<import("../src/lib/ideaLab.js").Concept> = {}): import("../src/lib/ideaLab.js").Concept => ({
+    title: "Crash Diagram Videos", oneLiner: "x", sells: "a video", buyer: "US insurers", price: "$290", firstBuyers: "e-mail from registers", advantage: "video", whyNotObvious: "x", sector: "insurance",
+    evidenceUrls: ["https://pay.example/a"], ...over,
+  });
+  const bankUrls = new Set(["https://pay.example/a", "https://q.example/1"]);
+  const demandUrls = new Set(["https://q.example/1", "https://q.example/2", "https://q.example/3"]);
+
+  it("with 3+ demand gaps offered, a candidate must cite one; with fewer (sources down) it need not", () => {
+    expect(L.preGates(c(), { lessons: kept, bankUrls, pastTitles: [], demandUrls })).toContain("geen zoekvraag geciteerd (vraag zonder goede antwoorden)");
+    expect(L.preGates(c({ demandUrls: ["https://q.example/1?utm_source=x"] }), { lessons: kept, bankUrls, pastTitles: [], demandUrls })).toEqual([]);
+    expect(L.preGates(c(), { lessons: kept, bankUrls, pastTitles: [], demandUrls: new Set(["https://q.example/1"]) })).toEqual([]);
+  });
+
+  it("a stated start cost above €100/month or €300 one-off fails before any debate", () => {
+    expect(L.preGates(c({ startCost: { oneOffEur: 0, monthlyEur: 150, note: "data licence" } }), { lessons: kept, bankUrls, pastTitles: [] })[0]).toMatch(/te duur om te starten \(€150\/maand/);
+    expect(L.startCostTooHigh({ oneOffEur: 900, monthlyEur: 0, note: "" })).toMatch(/€900 eenmalig/);
+    expect(L.startCostTooHigh({ oneOffEur: 50, monthlyEur: 20, note: "" })).toBeNull();
+    expect(L.criticGates({ novelty: 8, evidence: 8, timeToSale: 8, cost: 2, risk: 8, fit: 8 }, { basic: false, local: false, unproven: false, needsAudience: false, banRisk: false })).toEqual(["te duur om te starten"]);
+  });
+});

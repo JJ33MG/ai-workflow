@@ -76,6 +76,30 @@ describe("the critic prompt", () => {
   });
 });
 
+describe("ideas from search demand and low start costs (Jarne, 22 Dec)", () => {
+  it("the rubric counts a demand gap strongly and defines a high start cost; the cost bar is a gate", () => {
+    expect(CRITIC_RUBRIC).toMatch(/DEMAND GAP counts strongly/);
+    expect(CRITIC_RUBRIC).toMatch(/more than about €100\/month in fixed costs/);
+    expect(CRITIC_RUBRIC).toContain(`cost >= ${MIN.cost}`);
+    const i = CALIBRATION_SET.findIndex((x) => x.key === "imagery-roof-reports");
+    expect(CALIBRATION_SET[i]).toMatchObject({ expect: "fail", anchor: false });
+    const rows = judgeCalibration(CALIBRATION_SET, [review(i, { cost: 1 })]);
+    expect(rows[i]).toMatchObject({ passed: false, ok: true, gates: ["te duur om te starten"] });
+  });
+
+  it("the anchors still pass with their own scores (Crash Explainer, Datawinkel) under the new cost gate", () => {
+    const anchors = CALIBRATION_SET.map((it, i) => ({ it, i })).filter(({ it }) => it.anchor && it.expect === "pass");
+    const rows = judgeCalibration(CALIBRATION_SET, anchors.map(({ it, i }) => review(i, it.anchorScores)));
+    for (const { it, i } of anchors) expect(rows[i], it.key).toMatchObject({ passed: true, ok: true });
+  });
+
+  it("the critic sees a cited demand gap as what people ask, how often and what answers exist", () => {
+    const c = CALIBRATION_SET[0].concept;
+    const list = criticCandidateList([{ id: "0", concept: c, evidence: [{ url: "https://law.stackexchange.com/q/9", what: "How to show a jury how a crash happened?", payer: "-", amount: "vraagscore 60/100", kind: "demand-gap", demand: "2.4k weergaven", answers: "nog geen enkel antwoord" }] }]);
+    expect(list).toContain('DEMAND GAP: "How to show a jury how a crash happened?" | demand: 2.4k weergaven | answers now: nog geen enkel antwoord');
+  });
+});
+
 describe("judging and the warning", () => {
   const pos = CALIBRATION_SET.findIndex((i) => i.key === "crash-explainer");
   const neg = CALIBRATION_SET.findIndex((i) => i.expect === "fail");

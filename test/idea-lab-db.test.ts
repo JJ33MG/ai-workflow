@@ -26,6 +26,7 @@ const EV = ["https://acquire.com/deal/pet-dna", "https://indiehackers.com/post/s
 describe.skipIf(!url)("idea lab (DB)", async () => {
   const { db, getSetting } = await import("../src/db.js");
   const lab = await import("../src/agents/ideaLab.js");
+  const { fakeFetch } = await import("./demandFixtures.js");
   type Ai = import("../src/agents/ideaLab.js").Ai;
 
   const calls: string[] = [];
@@ -304,5 +305,84 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
       "IJking van de criticus ❌", "Crash Explainer zou moeten slagen", "Claim Walkthrough Videos (blind)",
       // 22 Dec: Jarne's own box (typed or dictated) and what the lab learned from him; the Amazon "no" is seeded.
       "Wat voor ideeën wil je meer of minder?", "Jouw mening stuurt het lab", "Wat het lab van jou leerde", "Geen Amazon-verkoop of Amazon-merkcontent"]) expect(text).toContain(s);
+  });
+
+  // ---------- ideas from search demand (Jarne, 22 Dec) ----------
+
+  const withNet = (over: Record<string, unknown> = {}, o: Parameters<typeof fakeFetch>[0] = {}): Ai => ({ ...fakeAi(over), fetch: fakeFetch(o), sleep: async () => {} });
+
+  it("demand research: the best gaps go into the bank as kind demand-gap, once per 20 hours; no network in tests without fetch", async () => {
+    expect(await lab.runDemandResearch({ now: NOW, ai: fakeAi() })).toEqual({ skipped: "geen netwerk (test)" });
+    const seen: string[] = [];
+    const r = await lab.runDemandResearch({ now: NOW, ai: withNet({}, { seen }) }) as import("../src/agents/ideaLab.js").DemandRun;
+    expect(r.added).toBeGreaterThanOrEqual(3);
+    const rows = await db.ideaEvidence.findMany({ where: { kind: "demand-gap" } });
+    expect(rows).toHaveLength(r.added);
+    const se = rows.find((x) => x.source === "demand:stackexchange")!;
+    expect(se).toMatchObject({ what: 'Software to turn dashcam footage into a "diagram" for insurance claims?', answers: "nog geen enkel antwoord" });
+    expect(se.demand).toMatch(/2\.4k weergaven/);
+    expect(se.demandScore).toBeGreaterThan(0);
+    expect((await getSetting<{ status: Record<string, { ok: boolean }> }>(lab.DEMAND_RUN_KEY))!.status.stackexchange.ok).toBe(true);
+    // Within 20 hours nothing is asked again; forced, the known URLs are not added twice.
+    const asked = seen.length;
+    expect(await lab.runDemandResearch({ now: new Date(NOW.getTime() + 3600_000), ai: withNet({}, { seen }) })).toMatchObject({ skipped: "vandaag al gezocht" });
+    expect(seen.length).toBe(asked);
+    await lab.runDemandResearch({ now: new Date(NOW.getTime() + 3600_000), ai: withNet(), force: true });
+    expect(await db.ideaEvidence.count({ where: { what: se.what } })).toBe(1);
+    // A refusing source is reported, the rest still lands.
+    await db.ideaEvidence.deleteMany();
+    await db.setting.deleteMany({ where: { key: { startsWith: "ideas." } } });
+    const r2 = await lab.runDemandResearch({ now: NOW, ai: withNet({}, { refuse: ["stackexchange"] }) }) as import("../src/agents/ideaLab.js").DemandRun;
+    expect(r2.status.stackexchange).toMatchObject({ ok: false });
+    expect(r2.added).toBeGreaterThan(0);
+  });
+
+  it("the lab starts from demand gaps: the generator sees them, a candidate citing none or too dear to start fails, the pitch shows the demand and the start cost", async () => {
+    // Money evidence and demand gaps in the bank first.
+    await lab.runResearch({ now: NOW, ai: withNet() });
+    const gaps = await db.ideaEvidence.findMany({ where: { kind: "demand-gap" }, orderBy: { demandScore: "desc" } });
+    expect(gaps.length).toBeGreaterThanOrEqual(3);
+    const cand = (title: string, demandUrls: string[], monthlyEur = 10) => ({
+      title, oneLiner: `${title} for insurers`, sells: "a 60 s accident diagram video", buyer: "US insurance adjusters", price: "$290 per video", firstBuyers: "the Brain e-mails agencies from state registers",
+      advantage: "a video pipeline", whyNotObvious: "nobody answers this question", sector: "insurance", evidenceUrls: [EV[1]], demandUrls, startCost: { oneOffEur: 0, monthlyEur, note: "hosting" },
+    });
+    const seen: { purpose: string; prompt: string }[] = [];
+    const base = withNet({ idea_lab_generate_daily: { candidates: [
+      cand("Police Report to Diagram Videos", [gaps[0].url]),
+      cand("Generic Claims Dashboard", []),
+      cand("Satellite Roof Proof", [gaps[1].url], 450),
+    ] } });
+    const ai: Ai = { ...base, json: (async (o: { purpose: string; prompt: string }) => { seen.push(o); return (base.json as (x: unknown) => Promise<unknown>)(o); }) as unknown as Ai["json"] };
+    const r = await lab.runLab({ now: NOW, ai });
+    expect((r as { pitched: string[] }).pitched).toEqual(["Police Report to Diagram Videos"]);
+    const gen = seen.find((x) => x.purpose === "idea_lab_generate_daily")!;
+    expect(gen.prompt).toContain("DEMAND GAPS");
+    expect(gen.prompt).toContain(gaps[0].what);
+    expect(gen.prompt).toMatch(/STARTS FROM A DEMAND GAP/);
+    const crit = seen.find((x) => x.purpose === "idea_lab_critic")!;
+    expect(crit.prompt).toContain("DEMAND GAP:");
+    const byTitle = Object.fromEntries((await db.ideaCandidate.findMany()).map((c) => [c.title, c]));
+    expect(byTitle["Generic Claims Dashboard"].gates).toContain("geen zoekvraag geciteerd (vraag zonder goede antwoorden)");
+    expect((byTitle["Satellite Roof Proof"].gates as string[]).join(" ")).toMatch(/te duur om te starten \(€450\/maand/);
+    const idea = await db.idea.findFirstOrThrow();
+    const d = idea.demand as { gaps: { query: string; demand: string; answers: string }[]; startCost: { monthlyEur: number } };
+    expect(d.gaps[0]).toMatchObject({ query: gaps[0].what, demand: gaps[0].demand, answers: gaps[0].answers });
+    expect(d.startCost.monthlyEur).toBe(10);
+    expect(idea.body).toMatch(/Zoekvraag/);
+    expect(idea.body).toContain("€0 eenmalig + €10/maand");
+    expect((idea.sources as { title: string }[])[0].title).toMatch(/^Zoekvraag: /);
+    // The dashboard: the lab's demand panel and the card's demand block.
+    const v = JSON.parse(JSON.stringify(await lab.labView(NOW)));
+    expect(v.demand.count).toBe(gaps.length);
+    expect(v.demand.top[0].what).toBe(gaps[0].what);
+    const g = globalThis as Record<string, unknown>;
+    g.Node = FakeNode;
+    g.document = { createElement: (t: string) => new FakeNode(t), createTextNode: (t: string) => new FakeNode("#text", t), getElementById: () => null };
+    // @ts-expect-error plain JS module without types
+    const { demandBlock } = await import("../src/dashboard/js/ideas.js");
+    const text = demandBlock(JSON.parse(JSON.stringify(idea.demand))).textContent;
+    expect(text).toContain("Zoekvraag");
+    expect(text).toContain(gaps[0].what);
+    expect(text).toContain("€0 eenmalig + €10/maand vóór de eerste verkoop (hosting)");
   });
 });

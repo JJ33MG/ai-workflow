@@ -27,10 +27,12 @@ export function parseFeedback(raw: unknown): { text: string; vote: FeedbackVote 
 
 /**
  * What Jarne already said elsewhere, stored as general feedback (idempotent by id). 22 Dec, on the Amazon research:
- * no selling on Amazon and no Amazon brand content.
+ * no selling on Amazon and no Amazon brand content; 22 Dec, on the open pitches: ideas from search demand, cheap to start.
  */
 export const SEED_FEEDBACK: { id: string; text: string; createdAt: string }[] = [
   { id: "seed-2026-12-22-amazon", text: "Geen Amazon-verkoop of Amazon-merkcontent", createdAt: "2026-12-22T12:00:00Z" },
+  // 22 Dec, rejecting the open pitches (CLAUDE.md "Ideas from search demand").
+  { id: "seed-2026-12-22-demand", text: "Niet zoveel goede ideeën; de interessante waren te duur om te starten. Ideeën moeten uit zoekvraag komen: veel zoekopdrachten of vragen, weinig goede antwoorden.", createdAt: "2026-12-22T16:00:00Z" },
 ];
 
 /** The distilled steering: what Jarne wants and does not want, in his terms. */

@@ -277,6 +277,8 @@ model Idea {
   decidedAt  DateTime?
   /// Idea lab (15 Dec): the business a built idea became, so its sales count as the idea's outcome.
   businessId String?
+  /// Idea lab (22 Dec): the demand gaps the idea starts from and its start cost ({ gaps, startCost }, lib/demandGaps.ts)
+  demand     Json?
   createdAt  DateTime  @default(now())
 
   @@index([status, createdAt])
@@ -313,12 +315,19 @@ model IdeaEvidence {
   /// When it happened or was reported (as stated)
   dated     String?
   sector    String?
-  /// claude-web | grok-x
+  /// claude-web | grok-x | demand:<source> (stackexchange, reddit, hn, google-suggest, bing-suggest)
   source    String
+  /// "money" (someone paid for something similar) | "demand-gap" (22 Dec: many search or ask it, few good answers)
+  kind        String   @default("money")
+  /// Demand gaps: the demand signal in words, what answers exist now, and the gap score 0-100
+  demand      String?
+  answers     String?
+  demandScore Int?
   usedCount Int      @default(0)
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+  @@index([kind, createdAt])
 }
 
 /// Idea lab: one raw candidate of a daily run, with its scores, gates and the debate about it.
