@@ -28,15 +28,18 @@ async function get(fetchFn: typeof fetch, url: string, headers: Record<string, s
 }
 
 interface DnsAnswer { Status?: number; Answer?: { type: number; data: string }[] }
-async function dns(fetchFn: typeof fetch, name: string, type: "MX" | "TXT"): Promise<DnsAnswer | null> {
+async function dns(fetchFn: typeof fetch, name: string, type: "MX" | "TXT" | "CNAME"): Promise<DnsAnswer | null> {
   const res = await get(fetchFn, `https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`, { accept: "application/dns-json" });
   if (!res.ok) return null;
   return (await res.json()) as DnsAnswer;
 }
 
-/** MX (type 15) and a TXT (type 16) starting with v=spf1 on the sending subdomain. */
+/** A CNAME to Resend Forge (*.rmta.net), or MX (type 15) and a TXT (type 16) starting with v=spf1 on the sending subdomain. */
 export async function checkResendDns(fetchFn: typeof fetch = fetch, name = SEND_DOMAIN): Promise<boolean | null> {
   try {
+    // Resend Forge (Dec 2026): the sending subdomain is a CNAME to *.rmta.net instead of MX + SPF records.
+    const cname = await dns(fetchFn, name, "CNAME").catch(() => null);
+    if ((cname?.Answer ?? []).some((a) => a.type === 5 && /\.rmta\.net\.?$/i.test(a.data.trim()))) return true;
     const [mx, txt] = await Promise.all([dns(fetchFn, name, "MX"), dns(fetchFn, name, "TXT")]);
     if (!mx || !txt) return null;
     const hasMx = (mx.Answer ?? []).some((a) => a.type === 15 && a.data.trim().length > 0);

@@ -56,6 +56,13 @@ describe("live proof: the Resend domain", () => {
     const mxOnly = { [`${DNS}MX`]: [200, JSON.stringify({ Answer: [{ type: 15, data: "10 feedback-smtp.eu-west-1.amazonses.com." }] })] as [number, string], [`${DNS}TXT`]: [200, noAnswer] as [number, string] };
     expect(await checkResendDns(fakeFetch(mxOnly))).toBe(false);
   });
+  it("is done when send.roamgem.com is a CNAME to Resend Forge (rmta.net), Resend's setup since Dec 2026", async () => {
+    const forge = fakeFetch({
+      [`${DNS}CNAME`]: [200, JSON.stringify({ Answer: [{ type: 5, data: "send.forge.rmta.net." }] })],
+      [`${DNS}MX`]: [200, noAnswer], [`${DNS}TXT`]: [200, noAnswer],
+    });
+    expect(await checkResendDns(forge)).toBe(true);
+  });
   it("is done with both records, unknown when DNS cannot be asked", async () => {
     const ok = fakeFetch({
       [`${DNS}MX`]: [200, JSON.stringify({ Answer: [{ type: 15, data: "10 feedback-smtp.eu-west-1.amazonses.com." }] })],
