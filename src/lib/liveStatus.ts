@@ -10,6 +10,12 @@
 // src/businesses.ts gets a status everywhere without extra edits. The daily check (live_check) compares it to reality.
 import path from "node:path";
 import { statusLine, type BusinessDefinition } from "../businesses.js";
+import { AUTONOMY_ROWS } from "./autonomy.js";
+
+/** (22 Dec, audit) The businesses that post on Instagram or Facebook, from the autonomy rows (video ids → business ids):
+ *  Meta is needed while any of them runs, not only the stopped Etsy shop. */
+export const META_BUSINESSES = [...new Set(AUTONOMY_ROWS.filter((r) => r.platforms.some((p) => p === "instagram" || p === "facebook"))
+  .map((r) => (r.business === "routify" ? "roadgem" : r.business)))];
 
 export type LiveState = "stopped" | "parked" | "paused" | "problem" | "earning" | "live" | "running" | "review" | "quiet" | "building" | "planned";
 /** The light it gets: the same words as the brain map's node states. */
@@ -210,7 +216,7 @@ export const INTEGRATION_OF: Record<string, string[]> = {
   printful: ["etsy-pod"],
   pinterest: ["etsy-pod"], // pins the shop's listings (marketing:pinterest_pins)
   catalog: ["etsy-pod"], // the shop's product range (mugs, hoodies …)
-  meta: ["etsy-pod"], // the page "All You Can Wish"; RoamGem posts through its own connection
+  meta: META_BUSINESSES, // All You Can Wish, RoamGem and clipzss post through Meta (derived from the autonomy rows)
   ebay: ["ebay"],
   routify: ["roadgem"],
 };
