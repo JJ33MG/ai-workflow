@@ -10,6 +10,7 @@ import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { toDigest } from "../lib/notify.js";
 import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchPhase, type Playbook } from "../lib/routifyVideos.js";
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig, type RoutifyStats } from "../integrations/routify.js";
+import { runAdsWatch } from "./roamgemAds.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const ROUTIFY_STATS_KEY = "routify.stats";
@@ -112,6 +113,8 @@ export const routifyAgent: AgentDefinition = {
   dependsOn: ["routify"],
   handlers: {
     sync_stats: (_p, ctx) => syncRoutifyStats(ctx),
+    // 22 Dec: the paid traction test (€8/day, 21 days): Meta's numbers + RoamGem's, stop rules, read-only.
+    ads_watch: (_p, ctx) => runAdsWatch(ctx),
     viral_research: (_p, ctx) => viralResearch(ctx),
     video_plans: (_p, ctx) => videoPlans(ctx),
     community_prize: async (_p, ctx) => {
@@ -122,11 +125,12 @@ export const routifyAgent: AgentDefinition = {
   },
   taskInfo: {
     sync_stats: "Haalt de cijfers van de afgelopen week op bij RoamGem.",
+    ads_watch: "3× per dag: de reclametest (€8 per dag, 21 dagen, €168): uitgaven en klikken bij Meta naast trips, aanmeldingen en aankopen bij RoamGem; meldt welke advertentie uit moet volgens de stopregels (leest alleen, zet niets aan of uit)",
     viral_research: "Elke maandag: wat gaat nu viraal op TikTok, Reels en Shorts (Grok op X, Claude op het web) en maakt er een playbook van",
     video_plans: "Ma, wo, vr: 3 videoscripts (hook, scènes per seconde, tekst, caption, hashtags); de afgewerkte video's komen apart naar jou ter goedkeuring",
     community_prize: "De 1e van de maand: de beste ontdekker van vorige maand; met jouw Goedkeuren krijgt die een jaar Plus",
   },
-  chatTasks: ["sync_stats", "viral_research", "video_plans"],
+  chatTasks: ["sync_stats", "ads_watch", "viral_research", "video_plans"],
   maxAttempts: { viral_research: 2, video_plans: 2 },
 };
 

@@ -2,6 +2,7 @@
 // Claude's), and ideas for later. Steps Routify reports on tick themselves off.
 import { $, act, fill, h, kpi, table } from "./core.js";
 import { openDoc } from "./docs.js";
+import { adsBlock } from "./roamgemAds.js";
 import { updatedAt } from "./freshness.js";
 import { PRIORITY_LABEL, countsLine, priorityOf, rankTodos } from "./todoPriority.js";
 
@@ -69,6 +70,9 @@ export function renderRoutify(d) {
         ]
       : [kpi("Routify", "Nog geen cijfers", "De RoamGem-agent haalt ze elk uur om :10 op")],
   );
+
+  // 22 Dec: the paid traction test (€8 a day, 21 days): spend, results, cost per trip, stop rules.
+  fill("routify-ads", adsBlock(r.ads));
 
   // 12 Dec (Jarne: "why 7 users before launch?"): who the accounts are; addresses masked by RoamGem itself.
   const people = s?.people;

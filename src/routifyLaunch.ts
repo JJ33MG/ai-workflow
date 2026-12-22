@@ -13,7 +13,9 @@ export type LaunchOwner = "jarne" | "claude";
 
 /** What RoamGem reports about its own setup (since 22 Nov 2026; older numbers lack it). */
 export type RoamGemSetup = {
-  setup?: { mapsStatic?: string; stripe?: boolean; partners?: string[]; adminEmails?: boolean };
+  setup?: { mapsStatic?: string; stripe?: boolean; partners?: string[]; adminEmails?: boolean; metaCapi?: boolean };
+  /** Not from RoamGem: the Brain's ads watcher can read the RoamGem ad account (agents/roamgemAds.ts), added by the dashboard. */
+  adsAccount?: boolean;
   gems?: { library: number; seedSearches: number; seedBudget: number };
 };
 
@@ -32,7 +34,10 @@ export interface LaunchItem {
   doc?: string;
   /** Done as soon as RoamGem's numbers say so. */
   doneWhen?: (s: RoamGemSetup) => boolean;
-  /** Done only when this live check (lib/todoLive.ts) proves it; a manual tick does not count (Jarne, 22 Dec). */
+  /**
+   * Done only when this live check (lib/todoLive.ts) proves it; a manual tick does not count (Jarne, 22 Dec). With a
+   * doneWhen as well, both must hold.
+   */
   liveCheck?: TodoLiveKey;
 }
 
@@ -157,7 +162,25 @@ export const LAUNCH: LaunchItem[] = [
   { id: "j-ct-coingecko", stage: "soft", owner: "jarne", status: "done", title: "Copy-trade: CoinGecko (niet nodig)", detail: "Overgeslagen (30 nov): de API vraagt een betaald plan. De Brain haalt de koersen uit de swaps zelf (Helius) en uit DexScreener, beide gratis." },
   { id: "j-ct-secret", stage: "soft", owner: "jarne", status: "done", title: "Copy-trade: walletsleutel versleutelen (2 min, vóór je geld stort)", detail: "Klaar (30 nov): de sleutel staat in Railway en de walletsleutel is versleuteld." },
   { id: "j-ct-hyperliquid", stage: "soft", owner: "jarne", status: "todo", title: "Copy-trade: Hyperliquid afwerken (Rabby en inloggen zijn klaar)", detail: "Al gedaan: Rabby-wallet gemaakt (herstelzin op papier) en ingelogd op app.hyperliquid.xyz. Je account: 0x7ff44b576512c7ae8e2b1b5dc06597f2dec5f9b0. Nog te doen: 1) Railway → project jubilant-courtesy → service ai-workflow → Variables → New Variable: HL_ACCOUNT_ADDRESS = 0x7ff44b576512c7ae8e2b1b5dc06597f2dec5f9b0 → Deploy. 2) Bitvavo: koop USDC (eerst €10–15 om te testen, of meteen €100) en een beetje ETH (ongeveer €2, voor netwerkkosten). 3) Bitvavo → USDC → Opnemen naar je Rabby-adres (0x7ff4…f9b0). Kies netwerk Arbitrum (One). Staat Arbitrum er niet bij: stuur NIETS en vraag de Brain welk netwerk wel kan. Doe hetzelfde met de ETH. 4) app.hyperliquid.xyz → Deposit → USDC → bedrag → bevestigen in Rabby (minstens 5 USDC). 5) app.hyperliquid.xyz/API → Generate (een NIEUWE sleutel: die van 30 november stond op een screenshot) → Days Valid: MAX → Authorize → bevestigen in Rabby. Kopieer de private key meteen, zonder screenshot. 6) Railway → Variables → New Variable: HL_API_PRIVATE_KEY = die private key → Deploy. Daarna toont het dashboard (Copy-trade, stap 8) 'Hyperliquid: gekoppeld'. De Brain handelt pas met echt geld als de patronen-strategie zich op papier bewezen heeft en jij één keer op Goedkeuren tikte in Telegram. Over 180 dagen verloopt de API-sleutel: dan herhaal je stap 5 en 6.", link: "https://app.hyperliquid.xyz/API" },
-  { id: "j-meta-pixel", stage: "soft", owner: "jarne", status: "todo", title: "Instagram-reclame klaarzetten: Meta Pixel (15 min, gratis)", detail: "Pas als de Facebook-pagina en het Instagram-account er zijn. 1) Ga naar https://business.facebook.com, maak een Business-portfolio RoamGem en koppel de pagina en het Instagram-account. 2) Events Manager → Gegevensbronnen koppelen → Web → Meta Pixel, naam RoamGem, website roamgem.com. Kies 'handmatig installeren' en kopieer alleen het Pixel-ID (een getal van ongeveer 15 cijfers). 3) Railway → project RoamGem → service roamgem → Variables: VITE_META_PIXEL_ID = dat getal → Deploy. Daarna verschijnt de cookie-melding vanzelf op de site, en de Pixel meet alleen bij wie 'Alles accepteren' kiest. 4) Ads Manager: betaalmethode toevoegen. Elke advertentie komt eerst ter goedkeuring naar jou op Telegram.", link: "https://business.facebook.com" },
+  // 22 Dec (Jarne: "€8 per dag", 21 days, €168; plan docs/roamgem-reset-en-ads-dec-2026.md): ONE checked list for the
+  // whole Meta setup, researched on Meta's help pages that day. Done only on live proof: the pixel id in the live
+  // bundle, RoamGem reporting the server token (setup.metaCapi) and the ads watcher reading the ad account.
+  { id: "j-meta-pixel", stage: "soft", owner: "jarne", status: "todo", liveCheck: "metaPixel", doneWhen: (s) => s.setup?.metaCapi === true && s.adsAccount === true,
+    title: "Reclame op Instagram en Facebook klaarzetten in Meta: pixel, servertoken, advertentieaccount met kaart, limiet €168 (30 min)",
+    detail: "Nodig voor de betaalde test van 21 dagen (€8 per dag, samen €168). Je doet alles in Meta Business, Railway en Cloudflare; houd je telefoon en betaalkaart bij de hand (stap 6). Het pixel-ID is niet geheim; de servertoken (stap 4) wel: die plak je alleen in Railway, nooit in een chat of op een screenshot. Deze stap vinkt zichzelf af zodra roamgem.com het pixel-ID toont, RoamGem de servertoken meldt en de Brain het advertentieaccount kan lezen.",
+    link: "https://business.facebook.com/settings",
+    steps: [
+      "Business-portfolio: open https://business.facebook.com/settings. Is er nog geen portfolio RoamGem, klik Create a business portfolio en noem het RoamGem. Ga dan naar Accounts → Pages → Add en kies de pagina RoamGem, en naar Accounts → Instagram accounts → Add en kies @roam_gem.",
+      "Pixel maken: open https://business.facebook.com/events_manager2/ → Connect data → Web → Connect. Naam: RoamGem web → Create. Website: https://roamgem.com → Check → Next. Kies Conversions API and Meta Pixel → Set up manually. Kopieer daarna het pixel-ID: Events Manager → RoamGem web → Settings → Dataset ID (alleen cijfers, ongeveer 15).",
+      "Pixel-ID in Railway: open https://railway.com/project/b1ed4444-48a6-4e40-ad44-f4142df4f6b2/service/180b3298-1101-43ef-82a7-75e605097d50/variables (project RoamGem, service roamgem → Variables). New Variable: naam VITE_META_PIXEL_ID, waarde het pixel-ID → Add. Nog een New Variable: naam META_PIXEL_ID, dezelfde waarde → Add. Nog niet op Deploy klikken.",
+      "Servertoken (geheim): in Events Manager → RoamGem web → Settings → Conversions API → Set up manually → Generate access token. Kopieer de token en plak hem meteen in Railway op dezelfde pagina als New Variable META_CAPI_TOKEN → Add. Klik nu bovenaan Deploy. Na een paar minuten verschijnt de cookie-melding op roamgem.com.",
+      "Advertentieaccount: open https://business.facebook.com/settings/ad-accounts → Add → Create a new ad account. Naam: RoamGem ads. Tijdzone: (GMT+01:00) Europe/Prague. Valuta: EUR (later niet meer te wijzigen) → Next → For my business → Create → geef jezelf Full control.",
+      "Betaalkaart: open https://business.facebook.com/latest/billing_hub, kies bovenaan het advertentieaccount RoamGem ads → Payment settings → Add payment method → je kaart. Bevestig met de sms-code of je bankapp.",
+      "Domein verifiëren: open https://business.facebook.com/settings/owned-domains → Add → Create a domain → roamgem.com → kies DNS TXT record en kopieer de waarde (begint met facebook-domain-verification=). Open https://dash.cloudflare.com → roamgem.com → DNS → Records → Add record: Type TXT, Name @, Content die waarde → Save. Terug in Meta: Verify domain (kan tot 72 uur duren, meestal minuten).",
+      "EU-gegevens: richt je reclame op de EU, dan vraagt Meta bij de advertentieset om Beneficiary and payer (begunstigde en betaler). Vul bij allebei Mignon / RoamGem in. Je kunt dit ook één keer als standaard zetten in de instellingen van het advertentieaccount RoamGem ads.",
+      "Harde rem van €168: open de campagne roamgem-test-jan in https://adsmanager.facebook.com/adsmanager/manage (Claude geeft je de instellingen en de video's apart) → Edit → Campaign details → Show more options → Campaign spending limit → Edit → vink Add campaign spending limit aan → 168 → opslaan. Kies bij het budget een dagbudget van €8 (geen lifetime budget: dat werkt niet samen met een spending limit). De Brain verhoogt de limiet nooit.",
+      "Brain de reclamecijfers laten lezen: open https://ai-workflow-production-4c95.up.railway.app/dashboard/#videos → blok Instagram en Facebook koppelen → RoamGem opnieuw koppelen → Open Facebook. Log in, kies de pagina RoamGem, @roam_gem en, als Facebook erom vraagt, het advertentieaccount RoamGem ads → Opslaan. De Brain leest alleen (uitgaven, klikken, resultaten) en zet niets aan of uit.",
+    ] },
   { id: "j-stripe-portal", stage: "soft", owner: "jarne", status: "done", title: "Stripe: klantportaal aanzetten (3 min)", detail: "Klaar (2 dec): het klantportaal staat aan in live-modus (opzeggen, betaalmethode, facturen). Upgrades en downgrades blijven uit tot RoamGem Plus als product bestaat (na de eerste aankoop).", link: "https://dashboard.stripe.com/settings/billing/portal" },
   { id: "j-google-billing", stage: "soft", owner: "jarne", status: "todo", title: "Google Cloud: facturering aanzetten (BELANGRIJK: verblijven, gems en de kaart)", detail: "Gevonden op 6 dec: zonder facturering geeft Google maar een heel klein gratis dagquotum, en dat is elke dag op ('Quota exceeded … per day'). Daardoor toont een trip geen echte hotels en campings met foto (alleen de zoekknoppen), vinden minder gems hun Google-score, en blijft de kaart bovenaan leeg. 1) Ga naar https://console.cloud.google.com/project/_/billing/enable, kies het project van RoamGem en koppel een betaalkaart. 2) Billing → Budgets & alerts: budget €10 per maand met een mail bij 50% en 100%. Google geeft per dienst gratis gebruik per maand; bij het aantal bezoekers van nu blijf je daaronder. Stuur Claude daarna 'facturering staat aan', dan controleert hij of de verblijven met foto verschijnen.", link: "https://console.cloud.google.com/project/_/billing/enable" },
   { id: "j-old-scripts", stage: "soft", owner: "jarne", status: "todo", title: "Telegram: 3 oude script-kaartjes (opnieuw gestuurd op 2 dec)", detail: "Claude stuurde de 3 kaartjes 'RoamGem-video:' opnieuw. Het zijn alleen scripts, geen video. Goedkeuren bewaart het script, zodat er later een video van gemaakt wordt (die komt dan eerst naar jou); er gaat niets online. Afwijzen kan ook. Laat 'Copy-trade live zetten met echt geld' staan." },
@@ -263,6 +286,7 @@ const LIVE_WHAT: Record<TodoLiveKey, string> = {
   resendDns: "de DNS van send.roamgem.com het MX- en SPF-record toont",
   legalFilled: "roamgem.com/terms geen plaatshouder meer toont",
   indexNow: "roamgem.com de IndexNow-sleutel toont",
+  metaPixel: "roamgem.com het Meta-pixel-ID toont, RoamGem de servertoken (META_CAPI_TOKEN) meldt en de Brain het advertentieaccount leest",
 };
 
 export function launchView(stats: (RoutifyStats & RoamGemSetup) | RoamGemSetup | null, ticks: Record<string, LaunchStatus>, live: TodoLive | null = null) {
@@ -273,10 +297,12 @@ export function launchView(stats: (RoutifyStats & RoamGemSetup) | RoamGemSetup |
     const prio = item.owner === "jarne" ? JARNE_PRIORITY[item.id] : undefined;
     // A live-checked step is done only on live proof; a failed check reopens a ticked step; an unknown check keeps the tick.
     const proof = liveCheck ? live?.[liveCheck] ?? null : null;
-    const auto = Boolean(doneWhen && stats && doneWhen(stats)) || proof === true;
+    // Both a live check and a doneWhen: both must hold (the Meta step: pixel live AND token AND ad account).
+    const byStats = Boolean(doneWhen && stats && doneWhen(stats));
+    const auto = liveCheck && doneWhen ? proof === true && byStats : byStats || proof === true;
     const status = auto ? ("done" as const) : proof === false ? (item.status === "waiting" ? "waiting" : "todo") : (ticks[item.id] ?? item.status);
     const liveNote = liveCheck
-      ? proof === true
+      ? auto
         ? `Live nagekeken${live?.checkedAt ? ` (${live.checkedAt.slice(0, 16).replace("T", " ")} UTC)` : ""}: klaar`
         : `Verdwijnt vanzelf zodra ${LIVE_WHAT[liveCheck]}${live?.checkedAt ? ` (laatst nagekeken ${live.checkedAt.slice(0, 16).replace("T", " ")} UTC)` : ""}`
       : null;

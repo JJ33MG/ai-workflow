@@ -20,6 +20,8 @@ import { DOCS, docPath } from "./lib/docsPage.js";
 import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
+import { adsView } from "./agents/roamgemAds.js";
+import { ADS_SETTINGS_KEY, adsSettings, type AdsSettings } from "./lib/roamgemAds.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
 import { decide, resendPending } from "./lib/approvals.js";
 import { videoLibrary } from "./lib/videoPosts.js";
@@ -120,6 +122,26 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     ticks[item.id] = status as LaunchStatus;
     await setSetting(LAUNCH_KEY, ticks);
     res.json({ message: status === "done" ? `Afgevinkt: ${item.title}` : `Bijgewerkt: ${item.title}` });
+  });
+
+  // 22 Dec: the RoamGem ads watcher (agents/roamgemAds.ts): its last state, and the few fields Claude may set (the start
+  // day, the ad account, the campaign name). The budget (€8 a day, 21 days) is Jarne's and is not changed here.
+  app.get("/api/roamgem/ads", requireAdmin, async (_req, res) => {
+    res.json(await adsView());
+  });
+  app.post("/api/roamgem/ads", requireAdmin, async (req, res) => {
+    const b = (req.body ?? {}) as { start?: unknown; adAccountId?: unknown; campaign?: unknown };
+    const cur = adsSettings(await getSetting<Partial<AdsSettings>>(ADS_SETTINGS_KEY));
+    const next = adsSettings({
+      ...cur,
+      ...(b.start === null || typeof b.start === "string" ? { start: b.start as string | null } : {}),
+      ...(b.adAccountId === null || typeof b.adAccountId === "string" ? { adAccountId: b.adAccountId as string | null } : {}),
+      ...(typeof b.campaign === "string" ? { campaign: b.campaign } : {}),
+      dailyEur: cur.dailyEur,
+      days: cur.days,
+    });
+    await setSetting(ADS_SETTINGS_KEY, next);
+    res.json(next);
   });
 
   // A written pitch (Jarne, 14 Dec): stored as an idea (origin "pitch") and queued for Telegram like Scout's ideas.

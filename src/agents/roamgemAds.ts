@@ -1,0 +1,173 @@
+// The RoamGem ads watcher (Jarne, 22 Dec: "€8 per dag", 21 days, €168; plan docs/roamgem-reset-en-ads-dec-2026.md).
+// Three times a day (08:17, 14:17, 20:17 Prague) it reads the test campaign's numbers from Meta (Marketing API insights,
+// read-only with ads_read), joins them with RoamGem's own numbers per ad (/api/stats channels.campaigns30d, already
+// fetched hourly into `routify.stats`) and applies the stop rules (lib/roamgemAds.ts). It never changes or spends
+// anything: pausing needs ads_management, which the Brain does not have, so a broken rule becomes ONE urgent() line
+// to Jarne with the exact ad to switch off (once per ad/rule), plus one digest line a day. Without the pixel or an ad
+// account it only shows "wacht op Jarne" and calls nothing.
+import { getSetting, setSetting } from "../db.js";
+import { metaConnectionFor } from "../integrations/meta.js";
+import { toDigest, urgent, pragueClock } from "../lib/notify.js";
+import { todoLive } from "../lib/todoLive.js";
+import {
+  ADS_SETTINGS_KEY, ADS_STATE_KEY, type AdsSettings, type AdsState, type MetaAdRow, type MetaDayRow, type RoamGemCampaignRow,
+  adsSettings, digestLine, evaluateRules, joinAds, resultsByContent, summarize, testDay, totalBudgetEur,
+} from "../lib/roamgemAds.js";
+import type { TaskContext } from "./types.js";
+
+/** Marketing API version for insights (Graph v25.0 is available until July 2028); META_ADS_GRAPH_VERSION overrides. */
+const ADS_GRAPH = () => `https://graph.facebook.com/${process.env.META_ADS_GRAPH_VERSION?.trim() || "v25.0"}`;
+
+export interface AdsDeps {
+  fetchFn: typeof fetch;
+  now: Date;
+  /** A token that can read the ad account: META_ADS_TOKEN (a system-user token), else the RoamGem connection's user token. */
+  token: () => Promise<string | null>;
+  pixelLive: () => Promise<boolean | null>;
+  campaignRows: () => Promise<RoamGemCampaignRow[] | null>;
+  send: (text: string) => Promise<void>;
+  digest: (line: string) => Promise<void>;
+}
+
+export const realAdsDeps = (): AdsDeps => ({
+  fetchFn: fetch,
+  now: new Date(),
+  token: async () => {
+    const env = process.env.META_ADS_TOKEN?.trim();
+    if (env) return env;
+    const c = await metaConnectionFor("routify");
+    return c?.userToken ?? null;
+  },
+  pixelLive: async () => (await todoLive())?.metaPixel ?? null,
+  campaignRows: async () => (await getSetting<{ channels?: { campaigns30d?: RoamGemCampaignRow[] } }>("routify.stats"))?.channels?.campaigns30d ?? null,
+  send: (text) => urgent(text, { kind: "roamgem_ads" }),
+  digest: (line) => toDigest("roamgem", line, { kind: "roamgem_ads", key: "roamgem-ads" }),
+});
+
+/** A Graph error never carries the token into a log or the dashboard. */
+const scrub = (msg: string, token: string) => (token ? msg.split(token).join("***") : msg).slice(0, 300);
+
+async function graph<T>(deps: AdsDeps, token: string, path: string, params: Record<string, string>): Promise<T> {
+  const qs = new URLSearchParams({ ...params, access_token: token });
+  const res = await deps.fetchFn(`${ADS_GRAPH()}/${path}?${qs}`, { signal: AbortSignal.timeout(20_000) });
+  const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } };
+  if (!res.ok || body.error) {
+    const e = new Error(scrub(body.error?.message ?? `HTTP ${res.status}`, token)) as Error & { code?: number };
+    e.code = body.error?.code;
+    throw e;
+  }
+  return body;
+}
+
+/** All pages of an edge (at most 10). */
+async function all<T>(deps: AdsDeps, token: string, path: string, params: Record<string, string>): Promise<T[]> {
+  const out: T[] = [];
+  let after: string | undefined;
+  for (let i = 0; i < 10; i++) {
+    const page = await graph<{ data?: T[]; paging?: { cursors?: { after?: string }; next?: string } }>(deps, token, path, { ...params, limit: "200", ...(after ? { after } : {}) });
+    out.push(...(page.data ?? []));
+    after = page.paging?.next ? page.paging.cursors?.after : undefined;
+    if (!after) break;
+  }
+  return out;
+}
+
+const daysAgo = (today: string, n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
+function emptyState(settings: AdsSettings, now: Date, prev: AdsState | null, extra: Partial<AdsState>): AdsState {
+  return {
+    checkedAt: now.toISOString(), status: "waiting", settings, totalBudgetEur: totalBudgetEur(settings), day: null,
+    spendEur: 0, todayEur: 0, impressions: 0, linkClicks: 0, ctrPct: null, cpcEur: null, results: { visits: 0, trips: 0, signups: 0, purchases: 0, revenueCents: 0 },
+    costPerTripEur: null, ads: [], adsets: [], days: [], findings: [], alerted: prev?.alerted ?? [], digestDay: prev?.digestDay ?? null, ...extra,
+  };
+}
+
+export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps: AdsDeps = realAdsDeps()): Promise<AdsState> {
+  const raw = await getSetting<Partial<AdsSettings>>(ADS_SETTINGS_KEY);
+  const settings = adsSettings(raw);
+  if (!raw) await setSetting(ADS_SETTINGS_KEY, settings); // Jarne's numbers, visible and changeable as a setting
+  const prev = await getSetting<AdsState>(ADS_STATE_KEY);
+  const today = pragueClock(deps.now).day;
+  const save = async (s: AdsState) => {
+    // One digest line a day (the first run of the day that has something to say).
+    if (s.digestDay !== today) {
+      await deps.digest(digestLine(s));
+      s.digestDay = today;
+    }
+    await setSetting(ADS_STATE_KEY, s);
+    return s;
+  };
+
+  const [token, pixel] = await Promise.all([deps.token(), deps.pixelLive()]);
+  if (!token || (!settings.adAccountId && pixel !== true)) {
+    // No way to read an ad account yet (no token), or nothing set up at all: no Graph call.
+    const waitingFor = [...(pixel !== true ? ["Meta Pixel"] : []), "advertentieaccount"];
+    return save(emptyState(settings, deps.now, prev, { status: "waiting", waitingFor, note: `wacht op Jarne: ${waitingFor.join(" en ")}` }));
+  }
+
+  let account = settings.adAccountId;
+  try {
+    if (!account) {
+      const accounts = await all<{ id: string; name?: string; currency?: string }>(deps, token, "me/adaccounts", { fields: "id,name,currency,timezone_name" });
+      account = accounts.find((a) => /roam\s*gem/i.test(a.name ?? ""))?.id ?? (accounts.length === 1 ? accounts[0].id : null);
+      if (!account) {
+        return save(emptyState(settings, deps.now, prev, { status: "waiting", waitingFor: ["advertentieaccount"], note: accounts.length ? `wacht op Jarne: welk advertentieaccount (${accounts.length} gevonden, geen met RoamGem in de naam)` : "wacht op Jarne: advertentieaccount" }));
+      }
+      await setSetting(ADS_SETTINGS_KEY, { ...settings, adAccountId: account });
+    }
+    const filtering = JSON.stringify([{ field: "campaign.name", operator: "CONTAIN", value: settings.campaign }]);
+    const since = settings.start ?? daysAgo(today, 36);
+    const time_range = JSON.stringify({ since, until: today });
+    const [adRows, dayRows, adList] = await Promise.all([
+      all<MetaAdRow>(deps, token, `${account}/insights`, { level: "ad", fields: "ad_id,ad_name,adset_id,adset_name,campaign_name,spend,impressions,inline_link_clicks", filtering, time_range }),
+      all<MetaDayRow>(deps, token, `${account}/insights`, { level: "campaign", fields: "campaign_name,spend", time_increment: "1", filtering, time_range }),
+      all<{ id: string; effective_status?: string }>(deps, token, `${account}/ads`, { fields: "id,name,effective_status", filtering }).catch(() => []),
+    ]);
+    if (!adRows.length && !dayRows.length) {
+      return save(emptyState(settings, deps.now, prev, { status: "no_campaign", note: `nog geen uitgaven in campagne ${settings.campaign}` }));
+    }
+    const statuses = Object.fromEntries(adList.filter((a) => a.effective_status).map((a) => [a.id, a.effective_status!]));
+    const joined = joinAds(adRows, resultsByContent(await deps.campaignRows(), settings.campaign), statuses);
+    const days = dayRows.map((d) => ({ date: d.date_start ?? "?", spendEur: Math.round(parseFloat(d.spend ?? "0") * 100) / 100 })).sort((a, b) => a.date.localeCompare(b.date));
+    const start = settings.start ?? days.find((d) => d.spendEur > 0)?.date ?? null;
+    const day = testDay(start, today);
+    const allOff = adList.length > 0 && adList.every((a) => a.effective_status && a.effective_status !== "ACTIVE");
+    const findings = evaluateRules({ ads: joined.ads, adsets: joined.adsets, days: dayRows, settings, day, campaignOff: allOff });
+    const alerted = new Set(prev?.alerted ?? []);
+    for (const f of findings) {
+      if (!f.urgent || alerted.has(f.key)) continue;
+      await deps.send(`RoamGem-reclame: ${f.action} (Ads Manager: https://adsmanager.facebook.com/adsmanager/manage/ads?act=${account.replace(/^act_/, "")})`);
+      alerted.add(f.key);
+    }
+    const state: AdsState = {
+      ...emptyState(settings, deps.now, prev, {}),
+      status: "ok",
+      settings: { ...settings, adAccountId: account },
+      day,
+      ...summarize(joined.ads),
+      todayEur: days.find((d) => d.date === today)?.spendEur ?? 0,
+      ads: joined.ads,
+      adsets: joined.adsets,
+      days,
+      findings,
+      alerted: [...alerted],
+    };
+    if (findings.length) await ctx.log.info(`RoamGem-reclame: ${findings.length} stopregel(s): ${findings.map((f) => f.rule).join(", ")}`, undefined, ctx.taskId);
+    return save(state);
+  } catch (err) {
+    const e = err as Error & { code?: number };
+    // 190 = token expired/invalid, 10/200/2xx = permission: Jarne re-links Meta for RoamGem (Video's page).
+    const access = e.code === 190 || e.code === 10 || e.code === 100 || (e.code !== undefined && e.code >= 200 && e.code < 300);
+    await ctx.log.warn(`RoamGem-reclame lezen mislukt: ${e.message}`, undefined, ctx.taskId);
+    if (access) return save(emptyState(settings, deps.now, prev, { status: "no_access", note: `Meta geeft geen toegang tot de advertentiecijfers (${e.message.slice(0, 120)}): koppel RoamGem opnieuw op de pagina Video's` }));
+    throw err; // a network hiccup: the task is retried
+  }
+}
+
+/** For the dashboard: the stored state, or the waiting state when the watcher never ran. */
+export async function adsView(now = new Date()) {
+  const s = await getSetting<AdsState>(ADS_STATE_KEY);
+  if (s) return s;
+  const settings = adsSettings(await getSetting<Partial<AdsSettings>>(ADS_SETTINGS_KEY));
+  return emptyState(settings, now, null, { checkedAt: "", status: "waiting", waitingFor: ["Meta Pixel", "advertentieaccount"], note: "wacht op Jarne: Meta Pixel en advertentieaccount" });
+}

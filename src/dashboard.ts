@@ -15,6 +15,7 @@ import { startOfDay, startOfMonth, toEurCents } from "./lib/money.js";
 import { allGuides, diagnose } from "./lib/troubleshoot.js";
 import { jarneTodoGroups } from "./lib/jarneTodo.js";
 import { todoLive } from "./lib/todoLive.js";
+import { adsView } from "./agents/roamgemAds.js";
 import { approvalBusiness, knowledgeBusiness } from "./lib/today.js";
 import { buildBrain, planWithStatus } from "./brain.js";
 import { LAUNCH_KEY, launchView, type LaunchStatus } from "./routifyLaunch.js";
@@ -330,7 +331,10 @@ export async function buildDashboard(now = new Date()) {
     // Live proof for to-do steps (22 Dec): DNS, legal pages, IndexNow key; refreshed in the background at most hourly.
     todoLive(),
   ]);
-  const routify = { stats: routifyStats, ...launchView(routifyStats, launchTicks ?? {}, todoProof) };
+  // The ads watcher (22 Dec) proves the ad account for the Meta step; its block sits on the RoamGem page.
+  const ads = await adsView();
+  const adsAccount = ads.status === "ok" || ads.status === "no_campaign";
+  const routify = { stats: routifyStats, ads, ...launchView(routifyStats ? { ...routifyStats, adsAccount } : { adsAccount }, launchTicks ?? {}, todoProof) };
   const ideas = await db.idea.findMany({ orderBy: { createdAt: "desc" }, take: 60 });
   const etsyStats = await getSetting<EtsyStats>(STATS_KEY);
   // "Mijn to-do" beyond RoamGem: every business that exposes jarneTodo() (lib/jarneTodo.ts), derived from its state.

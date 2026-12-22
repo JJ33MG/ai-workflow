@@ -106,13 +106,13 @@ describe("live proof: the IndexNow key", () => {
   it("runs all three; a check that could not run keeps its last answer", async () => {
     const r = await runTodoLiveChecks(fakeFetch({}), new Date("2026-12-22T12:00:00Z"));
     expect(r).toMatchObject({ resendDns: null, legalFilled: null, indexNow: false, checkedAt: "2026-12-22T12:00:00.000Z" });
-    const prev: TodoLive = { resendDns: true, legalFilled: false, indexNow: true, checkedAt: "x" };
-    expect(mergeLive(prev, r)).toEqual({ resendDns: true, legalFilled: false, indexNow: false, checkedAt: "2026-12-22T12:00:00.000Z" });
+    const prev: TodoLive = { resendDns: true, legalFilled: false, indexNow: true, metaPixel: false, checkedAt: "x" };
+    expect(mergeLive(prev, r)).toEqual({ resendDns: true, legalFilled: false, indexNow: false, metaPixel: false, checkedAt: "2026-12-22T12:00:00.000Z" });
   });
 });
 
 describe("RoamGem launch list: priority on every step and live-proven steps", () => {
-  const live = (o: Partial<TodoLive>): TodoLive => ({ resendDns: null, legalFilled: null, indexNow: null, checkedAt: "2026-12-22T11:00:00.000Z", ...o });
+  const live = (o: Partial<TodoLive>): TodoLive => ({ resendDns: null, legalFilled: null, indexNow: null, metaPixel: null, checkedAt: "2026-12-22T11:00:00.000Z", ...o });
   it("every open step of Jarne has a level", () => {
     const missing = LAUNCH.filter((i) => i.owner === "jarne" && i.status !== "done" && !i.doneWhen).filter((i) => !JARNE_PRIORITY[i.id]).map((i) => i.id);
     expect(missing).toEqual([]);

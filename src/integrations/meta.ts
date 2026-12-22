@@ -28,6 +28,12 @@ export interface MetaConnection {
   pageToken: string;
   instagramId: string | null;
   instagramUsername: string | null;
+  /**
+   * 22 Dec (RoamGem ads watcher): the long-lived user token (about 60 days) that came with this connection, kept only to
+   * READ ad insights with ads_read (a Page token cannot read an ad account). Never sent anywhere else, never logged.
+   */
+  userToken?: string;
+  userTokenAt?: string;
 }
 
 export const isMetaConfigured = () => Boolean(config.meta.appId && config.meta.appSecret);
@@ -145,7 +151,7 @@ export async function handleCallback(code: string, state: string): Promise<MetaC
     const ig = await call<{ username: string }>("GET", `/${instagramId}`, { fields: "username", access_token: page.access_token });
     instagramUsername = ig.username;
   }
-  const connection: MetaConnection = { pageId: page.id, pageName: page.name, pageToken: page.access_token, instagramId, instagramUsername };
+  const connection: MetaConnection = { pageId: page.id, pageName: page.name, pageToken: page.access_token, instagramId, instagramUsername, userToken: long.access_token, userTokenAt: new Date().toISOString() };
   await setSetting(connectionKey(business), connection);
   await setSetting(PENDING_KEY, all.filter((p) => p.state !== state));
   return { ...connection, business };
