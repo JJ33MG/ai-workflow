@@ -9,7 +9,8 @@ const fs = require('fs');
   const shoot = async (dsf) => {
     const ctx = await b.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: dsf, locale: 'en-GB', isMobile: true, hasTouch: true });
     const p = await ctx.newPage();
-    await p.goto(`https://roamgem.com/trips/${trip}`, { waitUntil: 'networkidle', timeout: 120000 });
+    // ?rg_internal=1 (22 Dec): our own visit, kept out of RoamGem's numbers.
+    await p.goto(`https://roamgem.com/trips/${trip}?rg_internal=1`, { waitUntil: 'networkidle', timeout: 120000 });
     await p.waitForSelector('.toll-chip', { timeout: 60000 });
     await p.waitForTimeout(5000);
     return p;

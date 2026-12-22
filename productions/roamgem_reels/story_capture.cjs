@@ -11,7 +11,8 @@ const fs = require('fs');
 
 const OUT = process.argv[2];
 const SPEC = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
-const TRIP = `https://roamgem.com/trips/${SPEC.trip_id}`;
+// ?rg_internal=1 (22 Dec): marks this browser as ours, so RoamGem keeps its trips and visits out of the numbers.
+const TRIP = `https://roamgem.com/trips/${SPEC.trip_id}?rg_internal=1`;
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

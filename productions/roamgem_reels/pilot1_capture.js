@@ -13,7 +13,8 @@ const { from, to, pick, days, date } = SPEC.plan;
   const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
   let n = 0; const log = [];
   const shot = async (tag) => { const f = `${OUT}/${String(n++).padStart(4,'0')}_${tag}.png`; await p.screenshot({ path: f }); log.push([f, Date.now(), tag]); };
-  await p.goto('https://roamgem.com/plan', { waitUntil: 'networkidle', timeout: 60000 });
+  // ?rg_internal=1 (22 Dec): marks this browser as ours, so RoamGem keeps its trips and visits out of the numbers.
+  await p.goto('https://roamgem.com/plan?rg_internal=1', { waitUntil: 'networkidle', timeout: 60000 });
   await p.waitForTimeout(1500);
   await shot('empty');
   const inputs = p.locator('input'); const opts = p.locator('[role=option]:visible');

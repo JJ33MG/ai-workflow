@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const SPEC = JSON.parse(fs.readFileSync(process.argv[2] || path.join(__dirname, 'specs', 'pilot1_app_plans_garda.json'), 'utf8'));
 const OUT = `${SPEC.work}/cap`;
-const URL = fs.readFileSync(`${OUT}/url.txt`, 'utf8').trim();
+// ?rg_internal=1 (22 Dec): our own visit, kept out of RoamGem's numbers.
+const URL = fs.readFileSync(`${OUT}/url.txt`, 'utf8').trim().split('?')[0] + '?rg_internal=1';
 const DAYS = Number(SPEC.plan.days);
 (async () => {
   const b = await chromium.launch();

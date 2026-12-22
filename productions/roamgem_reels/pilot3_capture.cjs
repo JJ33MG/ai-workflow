@@ -10,7 +10,8 @@ const fs = require('fs');
 const path = require('path');
 const OUT = process.argv[2] || '/tmp/claude-0/pilot3/cap';
 const SPEC = JSON.parse(fs.readFileSync(process.argv[3] || path.join(__dirname, 'specs', 'pilot3_hallstatt_gem.json'), 'utf8'));
-const TRIP = `https://roamgem.com/trips/${SPEC.trip_id}`;
+// ?rg_internal=1 (22 Dec): marks this browser as ours, so RoamGem keeps its trips and visits out of the numbers.
+const TRIP = `https://roamgem.com/trips/${SPEC.trip_id}?rg_internal=1`;
 const DAY = `Day ${SPEC.gem_day}`;
 if (SPEC.gem_day < 2) throw new Error('gem_day must be 2 or later: the video taps from day 1 to the gem\'s day');
 
@@ -22,7 +23,7 @@ if (SPEC.gem_day < 2) throw new Error('gem_day must be 2 or later: the video tap
   await p.route('**/api/destinations/suggestions**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 
   // 1. The plan form: From, To, days (typed, not sent).
-  await p.goto('https://roamgem.com/plan', { waitUntil: 'networkidle', timeout: 60000 });
+  await p.goto('https://roamgem.com/plan?rg_internal=1', { waitUntil: 'networkidle', timeout: 60000 });
   await p.waitForTimeout(1500);
   await p.evaluate(() => window.scrollTo(0, 230));
   await p.waitForTimeout(600);
