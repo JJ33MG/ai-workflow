@@ -278,3 +278,19 @@ describe("firm names for product failure leads", async () => {
     expect(firmNameFromHtml(`<title>Products Liability</title>`, "eckertseamans.com")).toBeNull();
   });
 });
+
+// 22 Dec: PF leads from OpenStreetMap read at most one extra page, the firm's own product-liability practice page.
+describe("the linked product liability practice page", async () => {
+  const { pfPracticeLink, looksLikePlaintiff } = await import("../src/lib/productFailure.js");
+  it("finds the firm's own practice link by its text or URL, never another site, a file or a mailto", () => {
+    expect(pfPracticeLink(`<a href="/practices/products">Product Liability</a>`, "https://www.firm.test/")).toBe("https://www.firm.test/practices/products");
+    expect(pfPracticeLink(`<a href="https://firm.test/product-liability-defense/?x=1#top">Our work</a>`, "https://firm.test/")).toBe("https://firm.test/product-liability-defense/");
+    expect(pfPracticeLink(`<a href="https://other.test/product-liability">Product liability</a>`, "https://firm.test/")).toBeNull();
+    expect(pfPracticeLink(`<a href="/files/product-liability.pdf">Product liability</a><a href="mailto:product-liability@firm.test">x</a>`, "https://firm.test/")).toBeNull();
+    expect(pfPracticeLink(`<a href="/products">Products</a><a href="/liability">General liability</a>`, "https://firm.test/")).toBeNull();
+  });
+  it("knows plaintiff wording", () => {
+    expect(looksLikePlaintiff("Injured by a defective product? Free case evaluation.")).toBe(true);
+    expect(looksLikePlaintiff("We defend manufacturers in product liability cases.")).toBe(false);
+  });
+});

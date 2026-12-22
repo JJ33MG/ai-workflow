@@ -3,7 +3,7 @@
 // small warm-up steps. Nothing leaves while DRY_RUN is on or the send gate is closed (lib/crashSending.ts).
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { saveCard } from "../lib/approvalCard.js";
-import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, realLeadDeps, requestReview } from "../lib/crashExplainer.js";
+import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, pfGatherOsmTick, realLeadDeps, requestReview } from "../lib/crashExplainer.js";
 import { requestPfReview } from "../lib/pfOutreach.js";
 import { draftPfEmails, gatherPfLeads, loadPfSettings } from "../lib/productFailure.js";
 import { db } from "../db.js";
@@ -44,7 +44,7 @@ export const crashExplainerAgent: AgentDefinition = {
     gather_leads: async (p, { log }) => {
       const max = Number(p.max) || (await nightlyTargets()).gather;
       const r = await gatherLeads({ max });
-      await log.info(`Leads: ${r.added} nieuw, ${r.checked} sites bekeken (doel ${max})`, r);
+      await log.info(`Leads: ${r.added} nieuw${r.pfAdded ? ` (+${r.pfAdded} product failure-verdediger(s))` : ""}, ${r.checked} sites bekeken (doel ${max})`, r);
       return r;
     },
     draft_emails: async (p, { log }) => {
@@ -93,6 +93,16 @@ export const crashExplainerAgent: AgentDefinition = {
       await log.info(r.off ? "Product failure: mails naar verdedigers staan uit, geen sites nagekeken" : `Product failure-leads: ${r.added} nieuw, ${r.checked} sites bekeken`, r);
       return r;
     },
+    // 22 Dec (werklijst): a steady, free source of PF leads: OpenStreetMap law offices (same states and Overpass fetch as
+    // the injury search), defense firms only, up to 15, when outreach is on and fewer than 10 PF leads wait. Gathering is
+    // reading public pages, not an external write, so it runs under DRY_RUN too.
+    pf_gather_osm: async (_p, { log }) => {
+      const r = await pfGatherOsmTick();
+      if ("idle" in r) { await log.info(r.idle, r); return r; }
+      const why = Object.entries(r.skipped).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${k}: ${n}`).join(", ");
+      await log.info(`Product failure-leads uit OpenStreetMap: ${r.pfAdded} nieuw (${r.waiting} wachtten al), ${r.checked} sites bekeken${r.added ? `, ${r.added} letselschadekantoor/-kantoren meegenomen` : ""}${why ? `; overgeslagen: ${why}` : ""}`, r);
+      return r;
+    },
     // Every weekday night: up to dailyLimit x 2 PF drafts (cheap model), then open PF drafts as one review card.
     pf_draft_emails: async (_p, { log }) => {
       const s = await loadPfSettings();
@@ -134,6 +144,7 @@ export const crashExplainerAgent: AgentDefinition = {
     gather_sites: "Controleert een lijst kantoorsites (tweede leadbron) zoals bij OpenStreetMap: robots.txt, alleen info@/intake@ op de eigen site, bewijs per land.",
     send_tick: "Elke 5 minuten: verstuurt hoogstens 1 mail per mailbox volgens de opwarmcurve, alleen op werkdagen in de werkuren van de ontvanger; pauzeert bij slechte cijfers. Niets zolang DRY_RUN of de poort dicht is.",
     pf_gather_sites: "Product failure: controleert een lijst kantoorsites van verdedigers (eigen site, robots.txt, 'product liability defense' op de site, alleen een algemeen adres, adrescontrole). Niets zolang outreach uit staat.",
+    pf_gather_osm: "Werkdagen 02:32: product failure-leads uit OpenStreetMap (dezelfde staten als de letselschadezoektocht): kantoren waarvan de eigen site zegt dat ze fabrikanten verdedigen (product liability defense), alleen een algemeen adres, robots.txt, adrescontrole; tot 15, alleen als outreach aan staat en minder dan 10 leads wachten.",
     pf_draft_emails: "Werkdagen 02:52: product failure-concepten (goedkoop model, tot 2x de daglimiet), zelfde voet en controles als de letselschademails; de eerste reeks gaat als één goedkeuring naar Jarne, daarna worden goede concepten vanzelf goedgekeurd. Verstuurt niets.",
     process_inbox: "Leest bounces, antwoorden en klachten via IMAP (alleen als de variabelen bestaan) en zet ze in de cijfers; een antwoord van een kantoor gaat meteen naar Jarne met een concept dat nooit vanzelf verstuurd wordt.",
     fetch_order_files: "Haalt het bestand achter de deellink van een zaak op en bewaart het versleuteld (AES-256-GCM); weigert zonder CRASH_FILES_KEY.",
@@ -143,5 +154,5 @@ export const crashExplainerAgent: AgentDefinition = {
     learn_retro: "Elke zondag om 03:13: lessen uit de papierstudie en gemeten tests, richtlijnen bijwerken, één regel in het overzicht.",
   },
   chatTasks: [],
-  maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2, send_tick: 1, process_inbox: 1, gather_sites: 1, pf_gather_sites: 1, pf_draft_emails: 1, learn_daily: 1, learn_propose: 1, learn_retro: 2 },
+  maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2, send_tick: 1, process_inbox: 1, gather_sites: 1, pf_gather_sites: 1, pf_gather_osm: 1, pf_draft_emails: 1, learn_daily: 1, learn_propose: 1, learn_retro: 2 },
 };

@@ -323,6 +323,7 @@ function pfOutreachBlock(o) {
       kpi("Leads (verdedigers)", String(o.leads.total), leads),
       kpi("Concepten wachten", String(o.draftsWaiting), o.firstReviewDone ? "goede concepten gaan vanzelf" : "eerste reeks gaat als één goedkeuring naar jou"),
       kpi("Verstuurd", String(o.sentToday), `vandaag · ${o.sent7d} in 7 dagen · ${o.approvedWaiting} in de wachtrij`)),
+    o.sources ? h("p", { class: "flush" }, `Herkomst van de leads: ${o.sources.openstreetmap} uit OpenStreetMap (elke werkdag 02:32, vanzelf) · ${o.sources.handFed} uit kantoorsites die Claude aanleverde.`) : null,
     h("p", { class: "flush" }, `Vandaag: ${o.split.injury} letselschade, ${o.split.pf} product failure (van ${o.split.total} in de opwarming; verstuurd ${o.split.injurySent} + ${o.split.pfSent}).`),
     o.gate.ok ? null : h("p", { class: "muted flush" }, `Product failure-mails versturen nu niet: ${o.gate.reasons.join(" · ")}.`),
     h("p", { class: "muted flush" }, updatedAt(o.updatedAt).text));

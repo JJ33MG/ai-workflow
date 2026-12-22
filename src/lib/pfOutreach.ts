@@ -6,6 +6,7 @@ import { config } from "../config.js";
 import { db } from "../db.js";
 import { AGENT_ID, PF_REVIEW_KIND, PF_SOURCE, complianceIssues, loadSettings } from "./crashExplainer.js";
 import { budgetToday, sendGate } from "./crashSending.js";
+import { PF_FOUND_OSM } from "./pfLeads.js";
 import { loadPfSettings, pfFirstReviewApproved, pfOutreachGate } from "./productFailure.js";
 
 type Ask = (a: { agentId: string; kind: string; title: string; details: string; payload: Record<string, unknown> }) => Promise<{ id: string }>;
@@ -48,8 +49,9 @@ export async function pfOutreachView(now = new Date()) {
   const [pfs, gate] = await Promise.all([loadPfSettings(), sendGate()]);
   const pfGate = pfOutreachGate(pfs, { dryRun: config.dryRun, crashSending: gate.ok });
   const pf = { lead: { source: PF_SOURCE } };
-  const [byStatus, draftsWaiting, approvedWaiting, sentToday, sent7d, firstReviewDone, split] = await Promise.all([
+  const [byStatus, byOrigin, draftsWaiting, approvedWaiting, sentToday, sent7d, firstReviewDone, split] = await Promise.all([
     db.crashLead.groupBy({ by: ["status"], where: { source: PF_SOURCE }, _count: { _all: true } }),
+    db.crashLead.groupBy({ by: ["foundVia"], where: { source: PF_SOURCE }, _count: { _all: true } }),
     db.crashEmail.count({ where: { ...pf, status: { in: ["pf_draft", "in_review"] } } }),
     db.crashEmail.count({ where: { ...pf, status: "approved" } }),
     db.crashEmail.count({ where: { ...pf, sentAt: { gte: utcDayStart(now) } } }),
@@ -58,9 +60,14 @@ export async function pfOutreachView(now = new Date()) {
     budgetToday(now, { pfOpen: pfGate.ok, dailyLimit: pfs.dailyLimit }),
   ]);
   const leads = Object.fromEntries(byStatus.map((r) => [r.status, r._count._all]));
+  // 22 Dec: where the PF leads came from: OpenStreetMap (task pf_gather_osm, or the injury search) or sites fed by hand
+  // (POST .../product-failure/leads; leads from before foundVia existed count as hand-fed, that was the only way then).
+  const openstreetmap = byOrigin.filter((r) => r.foundVia === PF_FOUND_OSM).reduce((a, r) => a + r._count._all, 0);
+  const sources = { openstreetmap, handFed: byOrigin.reduce((a, r) => a + r._count._all, 0) - openstreetmap };
   return {
     gate: pfGate,
     leads: { total: Object.values(leads).reduce((a, b) => a + b, 0), byStatus: leads },
+    sources,
     draftsWaiting, approvedWaiting, sentToday, sent7d, firstReviewDone,
     split,
     updatedAt: now.toISOString(),

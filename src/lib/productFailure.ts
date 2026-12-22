@@ -13,12 +13,13 @@ import { CRASH_HOSTS, SITEMAP_PATHS } from "../crashHost.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
-import { bestAddress, fetchFirmPages } from "./crashAddress.js";
+import { fetchFirmPages } from "./crashAddress.js";
 import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, PF_SOURCE, complianceIssues, crashSiteUrl, finishEmail, loadSettings, robotsAllows, usd } from "./crashExplainer.js";
-import { hasNoSolicitNotice, leadGate } from "./crashCountries.js";
-import { bouncedDomains, checkLead, realMxLookup, verifyAddress, type MxLookup } from "./crashVerify.js";
+import { bouncedDomains, checkLead, realMxLookup, type MxLookup } from "./crashVerify.js";
+import { leadGate } from "./crashCountries.js";
+import { PF_DEFAULTS, PF_FOUND_LIST, type PfSettings, firmNameFromHtml, loadPfSettings, pfLeadFromPages } from "./pfLeads.js";
+export { PF_SETTINGS_KEY, PF_FOUND_LIST, PF_FOUND_OSM, firmNameFromHtml, loadPfSettings, looksLikePfDefense, looksLikePlaintiff, pfPracticeLink, pfSettings, savePfSettings, type PfSettings } from "./pfLeads.js";
 
-export const PF_SETTINGS_KEY = "crashExplainer.productFailure";
 export const PF_QUOTES_KEY = "crashExplainer.productFailureQuotes";
 export const PF_PATH = "/product-failure-exhibits";
 export const PF_TITLE = "Product Liability Trial Exhibits: 3D Failure Animation";
@@ -28,38 +29,9 @@ export const PF_SAMPLE = { board: "pf-sample-board.webp", video: "pf-sample-flyt
 /** First draft target, in business days after complete files; the date itself is written in each quote. */
 export const PF_DRAFT_DAYS = 10;
 
-export interface PfSettings {
-  /** The public page. Off: 404 on every host and not in the sitemap. */
-  page: boolean;
-  /** Lead search, drafts and sending to defense firms. Off: nothing is fetched, drafted or sent. */
-  outreach: boolean;
-  /** The price range of one exhibit set, in whole dollars. */
-  priceFromUsd: number;
-  priceToUsd: number;
-  /** At most this many first e-mails a day to defense firms once switched on, taken from the same mailbox warm-up. */
-  dailyLimit: number;
-}
-const DEFAULTS: PfSettings = { page: false, outreach: false, priceFromUsd: 2900, priceToUsd: 5900, dailyLimit: 5 };
-
-export function pfSettings(raw: Record<string, unknown> | null | undefined): PfSettings {
-  const r = raw ?? {};
-  const num = (v: unknown) => (typeof v === "number" || (typeof v === "string" && v.trim() !== "") ? Number(v) : NaN);
-  const from = num(r.priceFromUsd), to = num(r.priceToUsd), limit = num(r.dailyLimit);
-  const priceFromUsd = Number.isFinite(from) && from >= 500 && from <= 100_000 ? Math.round(from) : DEFAULTS.priceFromUsd;
-  const priceToUsd = Number.isFinite(to) && to >= priceFromUsd && to <= 200_000 ? Math.round(to) : Math.max(DEFAULTS.priceToUsd, priceFromUsd);
-  return {
-    page: r.page === true,
-    outreach: r.outreach === true,
-    priceFromUsd, priceToUsd,
-    dailyLimit: Number.isFinite(limit) && limit >= 0 ? Math.min(10, Math.round(limit)) : DEFAULTS.dailyLimit,
-  };
-}
-export const loadPfSettings = async () => pfSettings(await getSetting<Record<string, unknown>>(PF_SETTINGS_KEY));
-export async function savePfSettings(patch: Record<string, unknown>): Promise<PfSettings> {
-  const next = pfSettings({ ...(await loadPfSettings()), ...patch });
-  await setSetting(PF_SETTINGS_KEY, next);
-  return next;
-}
+// The switches (PfSettings, page and outreach, both off until Jarne approves) live in lib/pfLeads.ts with the shared
+// lead rules, so the injury lead search can read them without an import cycle.
+const DEFAULTS = PF_DEFAULTS;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const range = (s: PfSettings) => `${usd(s.priceFromUsd * 100)} to ${usd(s.priceToUsd * 100)}`;
@@ -188,6 +160,9 @@ export const listQuotes = async () => (await getSetting<PfQuote[]>(PF_QUOTES_KEY
 //      firm websites from PUBLIC sources (a firm's own practice page naming product liability defense); only the firm's
 //      own published general address, robots.txt respected, the same free address check as the injury leads
 //      (crashVerify). Leads get status "pf_new" and source PF_SOURCE, so the injury pipeline (status "new") never drafts them.
+//      22 Dec (werklijst): also from OpenStreetMap, for free and by itself: the injury search turns a defense firm it meets
+//      into a PF lead, and the task pf_gather_osm (weekdays 02:32) walks the same state offices for up to 15 when fewer
+//      than 10 wait. One set of rules for every source: lib/pfLeads.ts pfLeadFromPages; CrashLead.foundVia says which.
 //   2. Drafts: the task pf_draft_emails (weekdays 02:52, after the injury drafts) drafts up to dailyLimit x 2 with
 //      pfDraftSystem (cheap model), finished with the same footer and checks as the injury mails. Status "pf_draft"
 //      until Jarne approved the first PF review card; after that a draft that passes every check is "approved" at once.
@@ -210,41 +185,6 @@ export function splitDailyBudget(o: { total: number; dailyLimit: number; pfOn: b
   const wanted = o.pfOn ? Math.max(sent, Math.min(Math.max(0, o.dailyLimit), sent + Math.max(0, o.pfReady))) : sent;
   const pf = Math.min(wanted, Math.max(sent, Math.floor(total / 2)), total);
   return { pf, injury: total - pf };
-}
-
-const decodeHtml = (t: string) => t.replace(/&amp;/g, "&").replace(/&#0?39;|&#8217;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&#8211;|&ndash;/g, "–").replace(/\s+/g, " ").trim();
-const FIRMISH = /\b(LLP|LLC|PLLC|L\.?L\.?P\.?|P\.?C\.?|P\.?A\.?|Law|Lawyers|Attorneys|Legal)\b|&/;
-const NAME_TYPES = new Set(["Organization", "LegalService", "LocalBusiness", "Attorney", "LawFirm", "ProfessionalService"]);
-
-/** The firm's own name on its page (22 Dec: drafts greeted "Hi eckertseamans.com team"); null when the page does not say. */
-export function firmNameFromHtml(html: string, host: string): string | null {
-  const ok = (n: string | undefined | null) => {
-    const v = n ? decodeHtml(n) : "";
-    return v.length >= 3 && v.length <= 80 && !v.toLowerCase().includes(host.toLowerCase()) && !/^https?:/i.test(v) ? v : null;
-  };
-  const og = /<meta[^>]+property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i.exec(html) ?? /<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:site_name["']/i.exec(html);
-  if (ok(og?.[1])) return ok(og![1]);
-  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-    let data: unknown;
-    try { data = JSON.parse(m[1]); } catch { continue; }
-    const stack: unknown[] = [data];
-    while (stack.length) {
-      const x = stack.pop();
-      if (Array.isArray(x)) { stack.push(...x); continue; }
-      if (!x || typeof x !== "object") continue;
-      const o = x as Record<string, unknown>;
-      const types = ([] as unknown[]).concat(o["@type"] ?? []).map(String);
-      if (types.some((t) => NAME_TYPES.has(t)) && typeof o.name === "string" && ok(o.name)) return ok(o.name);
-      if (o["@graph"]) stack.push(o["@graph"]);
-    }
-  }
-  const title = /<title[^>]*>([^<]+)<\/title>/i.exec(html)?.[1];
-  if (title) {
-    const parts = decodeHtml(title).split(/\s+[|–—-]\s+|:\s+/).map((x) => x.trim()).filter(Boolean);
-    const firm = parts.reverse().find((x) => FIRMISH.test(x) && !/^products? liability/i.test(x));
-    if (ok(firm)) return ok(firm);
-  }
-  return null;
 }
 
 /** What is off in a PF draft against its brief (English, like the injury checks); empty = it may approve itself. */
@@ -281,15 +221,6 @@ export function pfOutreachGate(s: PfSettings, o: { dryRun: boolean; crashSending
   return { ok: reasons.length === 0, reasons };
 }
 
-/** The firm's own site says it DEFENDS product-liability cases (for manufacturers), and is not a plaintiff firm. */
-export function looksLikePfDefense(text: string): boolean {
-  const t = text.replace(/\s+/g, " ");
-  const pl = /products? liability/i.test(t);
-  const defense = /products? liability defen[cs]e|defen[cs]e of products? liability|defend(s|ing)? (product )?(manufacturers|distributors|retailers|companies)|represent(s|ing)? (product )?manufacturers|on behalf of (product )?manufacturers/i.test(t);
-  const plaintiff = /no fee unless|injured by a defective|fight(s|ing)? for (victims|the injured)|free case (evaluation|review)|we represent (victims|the injured|injured)/i.test(t);
-  return pl && defense && !plaintiff;
-}
-
 export function pfDraftSystem(s: PfSettings): string {
   return `You write the first cold e-mail from Jarne at "Crash Explainer", a small studio that makes illustrative 3D exhibit
 boards and short fly-through videos showing how a product failed, for product-liability DEFENSE counsel at law firms that
@@ -323,7 +254,10 @@ interface PfDeps {
 const isHostLike = (n: string) => !/\s/.test(n.trim()) && /\.[a-z]{2,}$/i.test(n.trim());
 const siteHost = (u: string) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 
-/** Defense-firm leads from a list of firm websites (public sources). Does nothing while `outreach` is off. */
+/**
+ * Defense-firm leads from a list of firm websites (public sources, fed by hand). Does nothing while `outreach` is off.
+ * The rules for one site are shared with the OpenStreetMap search (lib/pfLeads.ts pfLeadFromPages).
+ */
 export async function gatherPfLeads(o: { sites: string[]; deps: PfDeps; max?: number; country?: string; load?: () => Promise<PfSettings> }): Promise<{ added: number; checked: number; skipped: Record<string, number>; off?: true }> {
   const s = await (o.load ?? loadPfSettings)();
   const skipped: Record<string, number> = {};
@@ -346,26 +280,9 @@ export async function gatherPfLeads(o: { sites: string[]; deps: PfDeps; max?: nu
     // 22 Dec: big defense firms say it on their practice page, not on the homepage; that page (the one given) is read first.
     const pages = await fetchFirmPages(origin, o.deps, allowed, { first: [given.replace(/^http:/i, "https:")] });
     if (!pages.length) { skip("site unreachable"); continue; }
-    const proof = pages.find((p) => looksLikePfDefense(p.text.replace(/<[^>]+>/g, " ")));
-    if (!proof) { skip("no product-liability defense"); continue; }
-    const pick = bestAddress(pages, origin);
-    if (!pick.ok) { skip("no general address"); continue; }
-    const page = pages.find((x) => x.url === pick.page);
-    if (hasNoSolicitNotice(page?.text ?? "")) { skip("page refuses unsolicited e-mail"); continue; }
-    if (await db.crashLead.findUnique({ where: { email: pick.email } })) { skip("known address"); continue; }
-    if (await db.crashSuppression.findUnique({ where: { email: pick.email } }).catch(() => null)) { skip("unsubscribed"); continue; }
-    let verified: { verifiedAt: Date; verifyNote: string; mailHost: string | null } | null = null;
-    if (o.deps.mx) {
-      const v = await verifyAddress({ email: pick.email, sourceUrl: pick.page }, { mx: o.deps.mx, bouncedDomains: bounced });
-      if (!v.ok) { skip(`address: ${v.reason}`); continue; }
-      verified = { verifiedAt: new Date(), verifyNote: "ok", mailHost: v.mailHost ?? null };
-    }
-    await db.crashLead.create({ data: {
-      firmName: firmNameFromHtml(proof.text, host) ?? pages.map((x) => firmNameFromHtml(x.text, host)).find(Boolean) ?? host, website: origin, email: pick.email, sourceUrl: pick.page, source: PF_SOURCE, status: "pf_new",
-      country: o.country ?? "US", evidenceUrl: proof.url, evidenceCheckedAt: new Date(), addressScore: pick.score,
-      addressSource: pick.source.slice(0, 200), focus: "product-liability-defense", ...verified,
-    } });
-    added++;
+    const r = await pfLeadFromPages({ origin, host, pages, allowed, deps: o.deps, bounced, foundVia: PF_FOUND_LIST, country: o.country ?? "US" });
+    if (r.ok) added++;
+    else skip(r.reason);
   }
   return { added, checked, skipped };
 }

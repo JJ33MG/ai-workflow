@@ -20,4 +20,15 @@ describe("Crash Explainer schedule", () => {
     expect(step).toBeLessThanOrEqual(30);
     expect(inbox!.cron.split(" ").slice(1).join(" ")).toBe("* * * *");
   });
+
+  // 22 Dec: a steady, free source of product failure leads: a weekday PF pass after the injury search, before the PF drafts.
+  it("looks for product failure leads every weekday night between the injury search and the PF drafts", () => {
+    const at = (type: string) => SCHEDULE.find((e) => e.agentId === "crash-explainer" && e.type === type)!;
+    const minutes = (c: string) => Number(c.split(" ")[1]) * 60 + Number(c.split(" ")[0]);
+    const pf = at("pf_gather_osm");
+    expect(pf.cron).toMatch(/ \* \* 1-5$/);
+    expect(minutes(pf.cron)).toBeGreaterThan(minutes(at("gather_leads").cron));
+    expect(minutes(pf.cron)).toBeLessThan(minutes(at("pf_draft_emails").cron));
+    expect(SCHEDULE.filter((e) => e.cron === pf.cron)).toHaveLength(1);
+  });
 });

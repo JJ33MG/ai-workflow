@@ -19,12 +19,13 @@ import { COUNTRIES, countryRule, detectLegalForm, hasNoSolicitNotice, isServed, 
 import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
 import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
+import { PF_FOUND_LIST, PF_FOUND_OSM, PF_NOT_DEFENSE, PF_SOURCE, loadPfSettings, looksLikePlaintiff, pfLeadFromPages, pfProof, pfSearchOn, type PfSettings } from "./pfLeads.js";
 import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, demoFor, draftPrompt, draftStyleIssues, draftVariant, practiceFocus } from "./crashMail.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
 /** Product failure exhibits (lib/productFailure.ts): its leads' source and its own review card, in the same review flow. */
-export const PF_SOURCE = "pf-defense-site";
+export { PF_SOURCE };
 export const PF_REVIEW_KIND = "crash_pf_email_review";
 export const PRICE_USD_CENTS = 39_000;
 export const ADDRESS_PLACEHOLDER = "[BUSINESS POSTAL ADDRESS - Jarne fills this in]";
@@ -261,7 +262,16 @@ interface OsmElement { tags?: Record<string, string> }
 interface SiteCtx {
   deps: LeadDeps; known: Set<string>; suppressed: Set<string>; bounced: Set<string>;
   skip: (why: string) => void;
+  /** Product failure outreach on (22 Dec): a defense firm the search looks at becomes a PF lead (lib/pfLeads.ts). */
+  pf: boolean;
 }
+
+/** checkSite outcomes for a firm that is not an injury firm (crashCheckedSite.outcome). */
+export const OUTCOME_NOT_INJURY = "geen letselschade";
+export const OUTCOME_DEFENSE = "verdediger (product liability)";
+export const OUTCOME_NEITHER = "geen letselschade of pf-verdediging";
+/** Looked at before PF outreach was on: the PF pass (gatherPfFromOsm) looks at these again. */
+const PF_REVISIT = new Set([OUTCOME_NOT_INJURY, OUTCOME_DEFENSE]);
 
 /**
  * One firm website: only the home page and a contact page, only where robots.txt allows it. Keeps the firm when its
@@ -269,13 +279,13 @@ interface SiteCtx {
  * asks for (where and when the address was published, whether that page refuses unsolicited e-mail, the legal form).
  * A page that refuses unsolicited e-mail is never used, in any country.
  */
-async function checkSite(site: string, o: { name?: string; city?: string | null; country: string; region?: string | null; source: string }, ctx: SiteCtx): Promise<boolean> {
+async function checkSite(site: string, o: { name?: string; city?: string | null; country: string; region?: string | null; source: string }, ctx: SiteCtx): Promise<"lead" | "pf" | false> {
   const host = hostOf(site);
   if (!host || ctx.known.has(host)) { ctx.skip("bekend of geen site"); return false; }
   ctx.known.add(host);
   // 17 Dec: remember every site we looked at, so the next night goes on with new firms instead of the same ones.
   const done = (outcome: string) => db.crashCheckedSite.upsert({ where: { host }, create: { host, outcome }, update: { outcome, checkedAt: new Date() } }).catch(() => undefined);
-  const out = async (why: string) => { ctx.skip(why); await done(why); return false; };
+  const out = async (why: string): Promise<false> => { ctx.skip(why); await done(why); return false; };
   const origin = `https://${new URL(site).hostname}`;
   const allowed = await robotsFor(origin, ctx.deps);
   if (["/", "/contact", "/contact-us"].some((p) => !allowed(p))) ctx.skip("robots.txt");
@@ -283,7 +293,21 @@ async function checkSite(site: string, o: { name?: string; city?: string | null;
   // (lib/crashAddress.ts): a mailto link beats footer boilerplate; hidden source or a builder template never counts.
   const pages = await fetchFirmPages(origin, ctx.deps, allowed);
   if (!pages.length) return out("site niet bereikbaar");
-  if (!pages.some((x) => looksLikePiFirm(x.text)) && !looksLikePiFirm(o.name ?? "")) return out("geen letselschade");
+  // 22 Dec: a firm whose own site says it DEFENDS product-liability cases (and uses no plaintiff wording) is a defense
+  // firm, never an injury lead, even when it also names "personal injury defense". With PF outreach on it becomes a PF
+  // lead by the shared rules (lib/pfLeads.ts), and so may a non-injury firm whose linked practice page says so.
+  const plain = (t: string) => t.replace(/<[^>]+>/g, " ");
+  const defense = !!pfProof(pages) && !pages.some((x) => looksLikePlaintiff(plain(x.text)));
+  const injury = pages.some((x) => looksLikePiFirm(x.text)) || looksLikePiFirm(o.name ?? "");
+  if (defense || !injury) {
+    if (!ctx.pf) return out(defense ? OUTCOME_DEFENSE : OUTCOME_NOT_INJURY);
+    if (o.country !== "US") return out(defense ? OUTCOME_DEFENSE : OUTCOME_NOT_INJURY);   // the PF offer serves the US only
+    const r = await pfLeadFromPages({ origin, host, pages, allowed, deps: ctx.deps, bounced: ctx.bounced,
+      foundVia: o.source === "openstreetmap" ? PF_FOUND_OSM : PF_FOUND_LIST, country: o.country, city: o.city, region: o.region });
+    if (!r.ok) return out(r.reason === PF_NOT_DEFENSE ? OUTCOME_NEITHER : `pf: ${r.reason}`);
+    await done("pf-lead");
+    return "pf";
+  }
   const pick = bestAddress(pages, origin);
   if (!pick.ok) return out(pick.reason === "geen algemeen adres" ? pick.reason : "adres alleen in voettekst/sjabloon");
   const hit = { url: pick.page, text: pages.find((x) => x.url === pick.page)?.text ?? "", email: pick.email };
@@ -310,7 +334,7 @@ async function checkSite(site: string, o: { name?: string; city?: string | null;
     focus: practiceFocus(pages.map((x) => x.text).join(" "), o.name ?? ""),
   } });
   await done("lead");
-  return true;
+  return "lead";
 }
 
 /** robots.txt of a firm's site: which paths we may fetch (no robots.txt = everything). */
@@ -337,13 +361,21 @@ export function leadPages(deps: LeadDeps = realLeadDeps): LeadPages {
 export const RECHECK_SITE_DAYS = 120;
 export const RECHECK_UNREACHABLE_DAYS = 14;
 
-async function siteContext(deps: LeadDeps, skip: (why: string) => void, now = new Date()): Promise<SiteCtx> {
+async function siteContext(deps: LeadDeps, skip: (why: string) => void, o: { pf: boolean; revisitForPf?: boolean }, now = new Date()): Promise<SiteCtx> {
   const known = new Set((await db.crashLead.findMany({ select: { website: true } })).map((l) => hostOf(l.website)));
   const since = (days: number) => new Date(now.getTime() - days * 86_400_000);
   const checked = await db.crashCheckedSite.findMany({ where: { checkedAt: { gte: since(RECHECK_SITE_DAYS) } }, select: { host: true, outcome: true, checkedAt: true } });
-  for (const c of checked) if (c.outcome !== "site niet bereikbaar" || c.checkedAt >= since(RECHECK_UNREACHABLE_DAYS)) known.add(c.host);
+  for (const c of checked) {
+    if (o.revisitForPf && PF_REVISIT.has(c.outcome)) continue;
+    if (c.outcome !== "site niet bereikbaar" || c.checkedAt >= since(RECHECK_UNREACHABLE_DAYS)) known.add(c.host);
+  }
   const suppressed = new Set((await db.crashSuppression.findMany({ select: { email: true } })).map((s) => s.email));
-  return { deps, known, suppressed, skip, bounced: await bouncedDomains() };
+  return { deps, known, suppressed, skip, bounced: await bouncedDomains(), pf: o.pf };
+}
+
+/** Is the PF lead search on (outreach and page)? Read once per run; a failed read counts as off. */
+async function pfOn(): Promise<boolean> {
+  try { return pfSearchOn(await loadPfSettings()); } catch { return false; }
 }
 
 /** Public Overpass servers, tried in order (15 Dec: overpass-api.de answered 502 for every state query). */
@@ -387,12 +419,37 @@ export async function overpassFetch(
   return { ok: false, reason };
 }
 
+type OsmJob = { query: string; country: string; region: string | null };
+type GatherResult = { added: number; pfAdded: number; checked: number; skipped: Record<string, number> };
+
+/** Walks OpenStreetMap law offices job by job (Overpass with fallback) and checks each new site (checkSite). */
+async function walkOsm(jobs: OsmJob[], ctx: SiteCtx, done: (r: GatherResult) => boolean, maxChecked: number, r: GatherResult): Promise<GatherResult> {
+  for (const job of jobs) {
+    if (done(r)) break;
+    const res = await overpassFetch(job.query, ctx.deps.fetchText, ctx.deps.sleep);
+    if (!res.ok) { ctx.skip(res.reason); continue; }
+    for (const el of res.elements) {
+      if (done(r) || r.checked >= maxChecked) break;
+      const t = el.tags ?? {};
+      const site = /^https?:\/\//i.test(t.website ?? "") ? t.website! : t.website ? `https://${t.website}` : "";
+      if (!hostOf(site) || ctx.known.has(hostOf(site))) { ctx.skip("bekend of geen site"); continue; }
+      r.checked++;
+      const region = job.country === "US" ? job.region : (t["addr:province"] ?? t["addr:state"] ?? job.region);
+      const out = await checkSite(site, { name: t.name, city: t["addr:city"] ?? null, country: job.country, region, source: "openstreetmap" }, ctx);
+      if (out === "lead") r.added++;
+      if (out === "pf") r.pfAdded++;
+    }
+  }
+  return r;
+}
+
 /**
  * Finds up to `max` new leads: firms from OpenStreetMap with a website (US states, plus areas in other countries the
  * country table allows), checked on their own site (checkSite). Skips firms already stored and addresses that opted
- * out. Safe to re-run.
+ * out. Safe to re-run. With product failure outreach on (22 Dec), a defense firm among them becomes a PF lead
+ * (`pfAdded`, not counted in `added`). `pf` overrides the setting (tests).
  */
-export async function gatherLeads(o: { max?: number; states?: string[]; areas?: string[]; deps?: LeadDeps } = {}): Promise<{ added: number; checked: number; skipped: Record<string, number> }> {
+export async function gatherLeads(o: { max?: number; states?: string[]; areas?: string[]; deps?: LeadDeps; pf?: boolean } = {}): Promise<GatherResult> {
   const deps = o.deps ?? realLeadDeps;
   const max = Math.max(1, Math.min(100, o.max ?? 25));
   const settings = o.states && !o.areas ? null : await loadSettings();
@@ -400,28 +457,42 @@ export async function gatherLeads(o: { max?: number; states?: string[]; areas?: 
   const areas = (o.areas ?? settings?.areas ?? []).filter((a) => isServed(a.split("-")[0]));
   const skipped: Record<string, number> = {};
   const skip = (why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
-  let added = 0, checked = 0;
-  const ctx = await siteContext(deps, skip);
-  const jobs = [
+  const ctx = await siteContext(deps, skip, { pf: o.pf ?? (await pfOn()) });
+  const jobs: OsmJob[] = [
     ...states.map((st) => ({ query: overpassQuery(st), country: "US", region: st as string | null })),
     ...areas.map((a) => ({ query: overpassAreaQuery(a), country: a.split("-")[0], region: a.split("-")[1] ?? null })),
   ];
-  for (const job of jobs) {
-    if (added >= max) break;
-    const r = await overpassFetch(job.query, deps.fetchText, deps.sleep);
-    if (!r.ok) { skip(r.reason); continue; }
-    const elements: OsmElement[] = r.elements;
-    for (const el of elements) {
-      if (added >= max || checked >= max * 8) break;
-      const t = el.tags ?? {};
-      const site = /^https?:\/\//i.test(t.website ?? "") ? t.website! : t.website ? `https://${t.website}` : "";
-      if (!hostOf(site) || ctx.known.has(hostOf(site))) { skip("bekend of geen site"); continue; }
-      checked++;
-      const region = job.country === "US" ? job.region : (t["addr:province"] ?? t["addr:state"] ?? job.region);
-      if (await checkSite(site, { name: t.name, city: t["addr:city"] ?? null, country: job.country, region, source: "openstreetmap" }, ctx)) added++;
-    }
-  }
-  return { added, checked, skipped };
+  return walkOsm(jobs, ctx, (r) => r.added >= max, max * 8, { added: 0, pfAdded: 0, checked: 0, skipped });
+}
+
+/**
+ * The product failure pass over OpenStreetMap (22 Dec, werklijst "Daarna": a steady, free source of defense-firm
+ * leads): the same US state offices and the same Overpass fetch as the injury search, up to `max` new PF leads. Looks
+ * again at sites the injury search set aside before PF outreach was on ("geen letselschade", "verdediger"); an injury
+ * firm met here is stored as an injury lead by the usual rules, never as a PF lead. Nothing while PF outreach is off.
+ */
+export async function gatherPfFromOsm(o: { max?: number; states?: string[]; deps?: LeadDeps; load?: () => Promise<PfSettings> } = {}): Promise<GatherResult & { off?: true }> {
+  const skipped: Record<string, number> = {};
+  if (!pfSearchOn(await (o.load ?? loadPfSettings)())) return { added: 0, pfAdded: 0, checked: 0, skipped, off: true };
+  const deps = o.deps ?? realLeadDeps;
+  const max = Math.max(1, Math.min(50, o.max ?? 15));
+  const states = o.states ?? (await loadSettings()).states;
+  const skip = (why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
+  const ctx = await siteContext(deps, skip, { pf: true, revisitForPf: true });
+  const jobs: OsmJob[] = states.map((st) => ({ query: overpassQuery(st), country: "US", region: st }));
+  return walkOsm(jobs, ctx, (r) => r.pfAdded >= max, max * 8, { added: 0, pfAdded: 0, checked: 0, skipped });
+}
+
+/** PF leads waiting to be drafted at or above this: the weekday PF pass does not search. */
+export const PF_WAITING_ENOUGH = 10;
+
+/** The weekday task pf_gather_osm: the PF pass when outreach is on and fewer than PF_WAITING_ENOUGH PF leads wait. */
+export async function pfGatherOsmTick(o: { deps?: LeadDeps; states?: string[]; max?: number } = {}): Promise<(GatherResult & { waiting: number }) | { idle: string }> {
+  if (!(await pfOn())) return { idle: "product failure: outreach of pagina staat uit" };
+  const waiting = await db.crashLead.count({ where: { status: "pf_new", source: PF_SOURCE } });
+  if (waiting >= PF_WAITING_ENOUGH) return { idle: `product failure: ${waiting} leads wachten al (genoeg vanaf ${PF_WAITING_ENOUGH})` };
+  const r = await gatherPfFromOsm({ deps: o.deps, states: o.states, max: o.max ?? 15 });
+  return { ...r, waiting };
 }
 
 /**
@@ -431,23 +502,25 @@ export async function gatherLeads(o: { max?: number; states?: string[]; areas?: 
  * (Avvo, Justia, FindLaw, Martindale, bar search pages without a licence) are never fetched by this code: only the
  * firms' own sites are.
  */
-export async function gatherFromSites(o: { sites: string[]; country: string; region?: string | null; max?: number; deps?: LeadDeps }): Promise<{ added: number; checked: number; skipped: Record<string, number> }> {
+export async function gatherFromSites(o: { sites: string[]; country: string; region?: string | null; max?: number; deps?: LeadDeps }): Promise<GatherResult> {
   const deps = o.deps ?? realLeadDeps;
   const country = o.country.toUpperCase();
   const skipped: Record<string, number> = {};
   const skip = (why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
-  if (!isServed(country)) return { added: 0, checked: 0, skipped: { [`land ${country} niet toegestaan`]: o.sites.length } };
-  const ctx = await siteContext(deps, skip);
+  if (!isServed(country)) return { added: 0, pfAdded: 0, checked: 0, skipped: { [`land ${country} niet toegestaan`]: o.sites.length } };
+  const ctx = await siteContext(deps, skip, { pf: await pfOn() });
   const max = Math.max(1, Math.min(200, o.max ?? 50));
-  let added = 0, checked = 0;
+  let added = 0, checked = 0, pfAdded = 0;
   for (const raw of o.sites.slice(0, 500)) {
     if (added >= max) break;
     const site = /^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`;
     if (!hostOf(site)) { skip("geen site"); continue; }
     checked++;
-    if (await checkSite(site, { country, region: o.region ?? null, source: "website-list" }, ctx)) added++;
+    const out = await checkSite(site, { country, region: o.region ?? null, source: "website-list" }, ctx);
+    if (out === "lead") added++;
+    if (out === "pf") pfAdded++;
   }
-  return { added, checked, skipped };
+  return { added, checked, skipped, pfAdded };
 }
 
 // ------------------------------------------------------------------ e-mails

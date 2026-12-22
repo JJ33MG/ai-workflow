@@ -747,6 +747,8 @@ model CrashLead {
   mailHost          String?
   /// The crash type the firm's own site names most (lib/crashMail.ts practiceFocus, 17 Dec): truck, motorcycle, car ...
   focus             String?
+  /// Where the lead was found (22 Dec, product failure leads): "openstreetmap" or "website-list" (sites fed by hand).
+  foundVia          String?
 
   emails CrashEmail[]
 

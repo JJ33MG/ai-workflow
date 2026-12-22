@@ -60,6 +60,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Crash Explainer outreach (15 Dec, sending live): every weekday night new firms and new drafts, so the warm-up queue
   // never runs dry; after Jarne's first review, drafts that pass every check are approved by themselves.
   { cron: "17 2 * * 1-5", agentId: "crash-explainer", type: "gather_leads", label: "Werkdagen 02:17: nieuwe letselschadekantoren zoeken", staleAfterMin: 26 * 60 },
+  // Product failure leads (22 Dec, werklijst): a free, steady source: the same OpenStreetMap offices, defense firms only,
+  // when outreach is on and fewer than 10 PF leads wait (up to 15). The serial worker runs it after the injury search.
+  { cron: "32 2 * * 1-5", agentId: "crash-explainer", type: "pf_gather_osm", label: "Werkdagen 02:32: product failure-leads uit OpenStreetMap (verdedigers; alleen als outreach aan staat en minder dan 10 wachten)", staleAfterMin: 26 * 60 },
   { cron: "47 2 * * 1-5", agentId: "crash-explainer", type: "draft_emails", label: "Werkdagen 02:47: conceptmails schrijven (goede vanzelf goedgekeurd)", staleAfterMin: 26 * 60 },
   { cron: "52 2 * * 1-5", agentId: "crash-explainer", type: "pf_draft_emails", label: "Werkdagen 02:52: product failure-conceptmails aan verdedigers (max 2x de daglimiet; eerste reeks naar Jarne)", staleAfterMin: 26 * 60 },
   // Every agent learns (15 Dec, ROLLOUT step 3): Crash Explainer on the shared loop, after the night's drafting; proposes only.
