@@ -5,7 +5,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { assetsBase, siteCsp } from "./lib/crashSite.js";
+import { AGENT_ID } from "./lib/crashExplainer.js";
 import { urgent } from "./lib/notify.js";
+import { pfOutreachView } from "./lib/pfOutreach.js";
+import { enqueue as enqueueTask } from "./lib/tasks.js";
 import { listQuotes, loadPfSettings, PF_PATH, readQuote, renderPfPage, savePfSettings, saveQuote, type PfQuote, type PfSettings } from "./lib/productFailure.js";
 import { perVisitor } from "./lib/rateLimit.js";
 
@@ -24,7 +27,10 @@ function answer(res: Response, status: number, title: string, text: string, asse
 
 export function productFailureRoutes(app: Express, requireAdmin: Mw, o: {
   load?: () => Promise<PfSettings>; notify?: (text: string) => Promise<void>; saveQuote?: (q: PfQuote) => Promise<void>; quotesPerHour?: number;
+  enqueue?: (agentId: string, type: string, payload: Record<string, unknown>, opts?: { maxAttempts?: number }) => Promise<unknown>;
 } = {}) {
+  // Not enqueueOnce: a second list of sites while the first is still being checked must not be dropped.
+  const enqueue = o.enqueue ?? ((a, t, p, x) => enqueueTask(a, t, p, x));
   const load = o.load ?? loadPfSettings;
   const notify = o.notify ?? ((text: string) => urgent(text, { kind: "crash_pf_quote" }));
   const save = o.saveQuote ?? saveQuote;
@@ -55,12 +61,24 @@ export function productFailureRoutes(app: Express, requireAdmin: Mw, o: {
 
   // Jarne: the switches, the quote requests, and a preview of the page while it is still hidden.
   app.get("/api/crash-explainer/product-failure", requireAdmin, async (_req, res) => {
-    res.json({ settings: await load(), quotes: await listQuotes(), path: PF_PATH });
+    res.json({ settings: await load(), quotes: await listQuotes(), path: PF_PATH, outreach: await pfOutreachView().catch(() => null) });
   });
   app.post("/api/crash-explainer/product-failure", requireAdmin, express.json({ limit: "10kb" }), async (req, res) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
     const patch = Object.fromEntries(["page", "outreach", "priceFromUsd", "priceToUsd", "dailyLimit"].filter((k) => k in b).map((k) => [k, b[k]]));
     res.json({ settings: await savePfSettings(patch) });
+  });
+  // 22 Dec (daily outreach): Claude feeds firm websites found by research; each is checked on its own site (robots.txt,
+  // product-liability DEFENSE named, only the firm's general address, crashVerify) by the task pf_gather_sites.
+  app.post("/api/crash-explainer/product-failure/leads", requireAdmin, express.json({ limit: "100kb" }), async (req, res) => {
+    const b = (req.body ?? {}) as { sites?: unknown; max?: unknown };
+    const raw = Array.isArray(b.sites) ? b.sites : String(b.sites ?? "").split(/[\s,]+/);
+    const sites = [...new Set(raw.map((x) => String(x).trim()).filter((x) => x && x.length <= 300))].slice(0, 200);
+    if (!(await load()).outreach) { res.status(409).json({ error: "Mails naar verdedigers staan uit (outreach): er wordt niets gezocht." }); return; }
+    if (!sites.length) { res.status(400).json({ error: "Geen sites" }); return; }
+    const max = Math.max(1, Math.min(50, Number(b.max) || 50));
+    await enqueue(AGENT_ID, "pf_gather_sites", { sites, max }, { maxAttempts: 1 });
+    res.json({ message: `${sites.length} kantoorsites worden nagekeken (alleen de eigen site; product-liability defense, algemeen adres, adrescontrole).` });
   });
   app.get("/api/crash-explainer/product-failure/preview", requireAdmin, async (req, res) => {
     const html = await render(req, { ...(await load()), page: true });

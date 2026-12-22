@@ -223,3 +223,44 @@ describe("outreach to product-liability defense firms (prepared, off)", () => {
     expect(ask).not.toHaveBeenCalled();
   });
 });
+
+// Jarne, 22 Dec: "vanaf nu elke dag mails sturen naar potentiële klanten, zowel voor Crash Explainer als voor de product
+// failure exhibits; ik weet niet hoe je het verdeelt". Product failure takes at most its dailyLimit INSIDE the shared
+// warm-up total, never more than half of it; injury mails get the rest, and all of it while PF has nothing approved.
+describe("product failure: split of the shared daily budget", async () => {
+  const { splitDailyBudget } = await import("../src/lib/productFailure.js");
+  it("gives product failure at most its daily limit, counted inside the total", () => {
+    expect(splitDailyBudget({ total: 40, dailyLimit: 5, pfOn: true, pfSentToday: 0, pfReady: 12 })).toEqual({ pf: 5, injury: 35 });
+  });
+  it("gives injury mails the whole budget while product failure has nothing approved", () => {
+    expect(splitDailyBudget({ total: 40, dailyLimit: 5, pfOn: true, pfSentToday: 0, pfReady: 0 })).toEqual({ pf: 0, injury: 40 });
+    expect(splitDailyBudget({ total: 40, dailyLimit: 5, pfOn: true, pfSentToday: 0, pfReady: 2 })).toEqual({ pf: 2, injury: 38 });
+  });
+  it("counts what already left today, also after outreach was switched off", () => {
+    expect(splitDailyBudget({ total: 40, dailyLimit: 5, pfOn: true, pfSentToday: 4, pfReady: 3 })).toEqual({ pf: 5, injury: 35 });
+    expect(splitDailyBudget({ total: 40, dailyLimit: 5, pfOn: false, pfSentToday: 2, pfReady: 9 })).toEqual({ pf: 2, injury: 38 });
+    expect(splitDailyBudget({ total: 40, dailyLimit: 0, pfOn: true, pfSentToday: 0, pfReady: 9 })).toEqual({ pf: 0, injury: 40 });
+  });
+  it("never takes more than half of a small total, and nothing on a day without budget", () => {
+    expect(splitDailyBudget({ total: 6, dailyLimit: 5, pfOn: true, pfSentToday: 0, pfReady: 10 })).toEqual({ pf: 3, injury: 3 });
+    expect(splitDailyBudget({ total: 0, dailyLimit: 5, pfOn: true, pfSentToday: 0, pfReady: 10 })).toEqual({ pf: 0, injury: 0 });
+  });
+});
+
+describe("product failure: draft style check", async () => {
+  const { pfStyleIssues } = await import("../src/lib/productFailure.js");
+  const good = {
+    subject: "Product failure exhibits",
+    body: "Hi Example Defense team,\n\nWhen a failure analysis has to be followed by a mediator from text and photos, the point can get lost.\n\nWe make illustrative 3D exhibit boards and a short fly-through from your expert's files, $2,900 to $5,900 per set. It is not an engineering opinion.\n\nShould I send our sample for a fictional bracket?",
+  };
+  it("passes a draft that keeps to the brief", () => {
+    expect(pfStyleIssues(good)).toEqual([]);
+  });
+  it("flags links, a second question, banned words, a long subject and a missing honest limit", () => {
+    expect(pfStyleIssues({ ...good, body: `${good.body}\nSee www.crashexplainer.com` })).toContain("contains a link");
+    expect(pfStyleIssues({ ...good, body: good.body.replace("lost.", "lost?") })).toContain("not exactly one question");
+    expect(pfStyleIssues({ ...good, body: good.body.replace("3D", "court-ready 3D") })).toContain("forbidden word");
+    expect(pfStyleIssues({ ...good, subject: "Exhibits for your next big product liability trial" })).toContain("subject too long");
+    expect(pfStyleIssues({ ...good, body: good.body.replace("illustrative ", "").replace(" It is not an engineering opinion.", "") })).toContain("does not say it is illustrative");
+  });
+});

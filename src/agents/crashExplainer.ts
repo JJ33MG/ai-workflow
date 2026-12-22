@@ -3,7 +3,10 @@
 // small warm-up steps. Nothing leaves while DRY_RUN is on or the send gate is closed (lib/crashSending.ts).
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { saveCard } from "../lib/approvalCard.js";
-import { AGENT_ID, BUSINESS_ID, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, requestReview } from "../lib/crashExplainer.js";
+import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, realLeadDeps, requestReview } from "../lib/crashExplainer.js";
+import { requestPfReview } from "../lib/pfOutreach.js";
+import { draftPfEmails, gatherPfLeads, loadPfSettings } from "../lib/productFailure.js";
+import { db } from "../db.js";
 import { fetchCaseFiles, purgeDueCases } from "../lib/crashFiles.js";
 import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
@@ -15,6 +18,8 @@ import { runCrashLearnDaily, runCrashLearnPropose, runCrashLearnRetro } from "./
 import type { AgentDefinition } from "./types.js";
 
 registerApprovalExecutor(REVIEW_KIND, approveReviewed);
+// 22 Dec: the product failure card has its own kind (and title) but the same effect: its drafts join the send queue.
+registerApprovalExecutor(PF_REVIEW_KIND, approveReviewed);
 
 /** A short draft answer to a firm's reply (cheap model): only shown to Jarne, never sent by itself. */
 export async function draftReply(r: ReplyInfo): Promise<string> {
@@ -80,6 +85,25 @@ export const crashExplainerAgent: AgentDefinition = {
       }
       return r;
     },
+    // Product failure exhibits (Jarne, 22 Dec: "elke dag mails ... ook voor de product failure exhibits"): defense firms
+    // from a list of firm websites Claude found (POST /api/crash-explainer/product-failure/leads); nothing while off.
+    pf_gather_sites: async (p, { log }) => {
+      const sites = Array.isArray(p.sites) ? p.sites.map(String) : [];
+      const r = await gatherPfLeads({ sites, deps: realLeadDeps, max: Number(p.max ?? 50) || 50 });
+      await log.info(r.off ? "Product failure: mails naar verdedigers staan uit, geen sites nagekeken" : `Product failure-leads: ${r.added} nieuw, ${r.checked} sites bekeken`, r);
+      return r;
+    },
+    // Every weekday night: up to dailyLimit x 2 PF drafts (cheap model), then open PF drafts as one review card.
+    pf_draft_emails: async (_p, { log }) => {
+      const s = await loadPfSettings();
+      if (!s.outreach || !s.page) return { skipped: "product failure: outreach of pagina staat uit" };
+      const waiting = await db.crashLead.count({ where: { status: "pf_new" } });
+      const r = waiting ? await draftPfEmails({ max: Math.max(1, s.dailyLimit * 2) }) : null;
+      const review = await requestPfReview({ ask: requestApproval, card: saveCard });
+      await log.info(`Product failure: ${r?.drafted ?? 0} concept(en) (${r?.autoApproved ?? 0} vanzelf goedgekeurd), ${waiting} lead(s) wachtten${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, review });
+      if (review) await toDigest("focus", `Product failure exhibits: ${review.count} conceptmails wachten op je controle (er wordt niets verstuurd).`, { kind: "crash_pf_review" });
+      return { ...r, waiting, review };
+    },
     process_inbox: async (_p, { log }) => {
       // Review (16 Dec): a firm's reply is time-critical money: to Jarne at once with a draft that is never sent by itself.
       const r = await processInboxes({ onReply: (reply) => replyAlert(reply, { draft: draftReply, send: (text) => urgent(text, { kind: "crash_reply" }) }) });
@@ -109,6 +133,8 @@ export const crashExplainerAgent: AgentDefinition = {
     draft_emails: "Schrijft korte conceptmails (goedkoop model, 50-80 woorden, geen link, één vraag) volgens de landentabel, plus één opvolgmail 4 werkdagen na een mail zonder antwoord; de eerste 10 gingen als één goedkeuring naar Jarne, daarna worden goede concepten vanzelf goedgekeurd. Verstuurt niets.",
     gather_sites: "Controleert een lijst kantoorsites (tweede leadbron) zoals bij OpenStreetMap: robots.txt, alleen info@/intake@ op de eigen site, bewijs per land.",
     send_tick: "Elke 5 minuten: verstuurt hoogstens 1 mail per mailbox volgens de opwarmcurve, alleen op werkdagen in de werkuren van de ontvanger; pauzeert bij slechte cijfers. Niets zolang DRY_RUN of de poort dicht is.",
+    pf_gather_sites: "Product failure: controleert een lijst kantoorsites van verdedigers (eigen site, robots.txt, 'product liability defense' op de site, alleen een algemeen adres, adrescontrole). Niets zolang outreach uit staat.",
+    pf_draft_emails: "Werkdagen 02:52: product failure-concepten (goedkoop model, tot 2x de daglimiet), zelfde voet en controles als de letselschademails; de eerste reeks gaat als één goedkeuring naar Jarne, daarna worden goede concepten vanzelf goedgekeurd. Verstuurt niets.",
     process_inbox: "Leest bounces, antwoorden en klachten via IMAP (alleen als de variabelen bestaan) en zet ze in de cijfers; een antwoord van een kantoor gaat meteen naar Jarne met een concept dat nooit vanzelf verstuurd wordt.",
     fetch_order_files: "Haalt het bestand achter de deellink van een zaak op en bewaart het versleuteld (AES-256-GCM); weigert zonder CRASH_FILES_KEY.",
     purge_files: "Wist elke nacht de dossierbestanden en werkmap van zaken die 30 dagen geleden geleverd of geannuleerd zijn (gelogd).",
@@ -117,5 +143,5 @@ export const crashExplainerAgent: AgentDefinition = {
     learn_retro: "Elke zondag om 03:13: lessen uit de papierstudie en gemeten tests, richtlijnen bijwerken, één regel in het overzicht.",
   },
   chatTasks: [],
-  maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2, send_tick: 1, process_inbox: 1, gather_sites: 1, learn_daily: 1, learn_propose: 1, learn_retro: 2 },
+  maxAttempts: { draft_emails: 1, gather_leads: 2, fetch_order_files: 2, send_tick: 1, process_inbox: 1, gather_sites: 1, pf_gather_sites: 1, pf_draft_emails: 1, learn_daily: 1, learn_propose: 1, learn_retro: 2 },
 };

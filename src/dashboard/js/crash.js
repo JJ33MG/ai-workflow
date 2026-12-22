@@ -1,9 +1,10 @@
 // The Crash Explainer page (Jarne, 15 Dec): demos, the offer page, leads, the e-mails to review, orders and Jarne's to-do.
 // Phase 1 sends nothing; the page says why sending is off.
 import { act, api, empty, fill, h, kpi, stamp, state, toast } from "./core.js";
+import { updatedAt } from "./freshness.js";
 
 const ORDER = { new: "🆕 Nieuw", accepted: "✅ Aanvaard", delivered: "📦 Geleverd", cancelled: "✖ Geannuleerd" };
-const DRAFT = { draft: "Concept", in_review: "⏳ Wacht op jou", approved: "✅ Goedgekeurd (in de wachtrij)", rejected: "❌ Afgewezen" };
+const DRAFT = { draft: "Concept", pf_draft: "Concept (wacht op de product failure-controle)", in_review: "⏳ Wacht op jou", approved: "✅ Goedgekeurd (in de wachtrij)", rejected: "❌ Afgewezen" };
 const ALLOWED = { yes: "✅ ja", "with-conditions": "🟡 onder voorwaarden", no: "⛔ nee", unchecked: "❔ niet nagekeken" };
 
 // ------------------------------------------------------------------ countries (from lib/crashCountries.ts)
@@ -217,7 +218,7 @@ function settingsForm(s) {
 
 function draftCard(d) {
   return h("div", { class: "panel" },
-    h("p", { class: "flush" }, h("strong", {}, d.firm), ` · ${d.to} · ${d.country ?? "US"} · ${DRAFT[d.status] ?? d.status}${d.kind === "followup" ? " · opvolgmail" : ""}`),
+    h("p", { class: "flush" }, d.productFailure ? h("strong", {}, "🛠 Product failure · ") : null, h("strong", {}, d.firm), ` · ${d.to} · ${d.country ?? "US"} · ${DRAFT[d.status] ?? d.status}${d.kind === "followup" ? " · opvolgmail" : ""}`),
     h("p", { class: "muted flush" }, "Gevonden op: ", h("a", { href: d.source, target: "_blank", rel: "noopener" }, d.source)),
     h("p", {}, h("strong", {}, "Onderwerp: "), d.subject),
     h("pre", { class: "game-submit" }, d.body),
@@ -310,13 +311,31 @@ function orderRow(o, keyOk) {
 }
 
 // Failure Exhibit Boards (Jarne, 22 Dec: live): status, the page, and the quote requests. Outreach stays off until he says so.
+const PF_LEAD = { pf_new: "nieuw", pf_drafted: "concept", in_review: "bij Jarne", approved: "in de wachtrij", sent: "verstuurd", invalid_address: "adres afgekeurd", country_blocked: "land geblokkeerd", unsubscribed: "afgemeld" };
+
+// 22 Dec (Jarne: "elke dag mails, zowel voor Crash Explainer als voor de product failure exhibits"): the second stream's
+// numbers, all from the data: leads by status, drafts waiting, sent, and today's split of the shared warm-up.
+function pfOutreachBlock(o) {
+  if (!o) return h("p", { class: "muted flush" }, "Cijfers van de mails naar verdedigers niet geladen.");
+  const leads = Object.entries(o.leads.byStatus).map(([k, n]) => `${PF_LEAD[k] ?? k}: ${n}`).join(" · ") || "nog geen";
+  return h("div", {},
+    h("div", { class: "kpis" },
+      kpi("Leads (verdedigers)", String(o.leads.total), leads),
+      kpi("Concepten wachten", String(o.draftsWaiting), o.firstReviewDone ? "goede concepten gaan vanzelf" : "eerste reeks gaat als één goedkeuring naar jou"),
+      kpi("Verstuurd", String(o.sentToday), `vandaag · ${o.sent7d} in 7 dagen · ${o.approvedWaiting} in de wachtrij`)),
+    h("p", { class: "flush" }, `Vandaag: ${o.split.injury} letselschade, ${o.split.pf} product failure (van ${o.split.total} in de opwarming; verstuurd ${o.split.injurySent} + ${o.split.pfSent}).`),
+    o.gate.ok ? null : h("p", { class: "muted flush" }, `Product failure-mails versturen nu niet: ${o.gate.reasons.join(" · ")}.`),
+    h("p", { class: "muted flush" }, updatedAt(o.updatedAt).text));
+}
+
 function productFailurePanel(pf) {
   const st = pf.settings;
   const url = `https://crashexplainer.com${pf.path}`;
   return h("div", { class: "panel" },
     h("h2", { class: "flush" }, "Failure Exhibit Boards (verdedigers van fabrikanten)"),
-    h("p", { class: "flush" }, `Pagina: ${st.page ? "✅ live" : "⏸ verborgen"} · Mails naar kantoren: ${st.outreach ? "aan" : "uit (wacht op Jarne)"} · Prijs: $${st.priceFromUsd.toLocaleString("nl-BE")}-${st.priceToUsd.toLocaleString("nl-BE")} per set`),
+    h("p", { class: "flush" }, `Pagina: ${st.page ? "✅ live" : "⏸ verborgen"} · Mails naar kantoren: ${st.outreach ? `aan (max ${st.dailyLimit} per dag, binnen de opwarming)` : "uit (wacht op Jarne)"} · Prijs: $${st.priceFromUsd.toLocaleString("nl-BE")}-${st.priceToUsd.toLocaleString("nl-BE")} per set`),
     h("div", { class: "actions" }, st.page ? h("a", { class: "btn btn-primary", href: url, target: "_blank", rel: "noopener" }, "🌐 Pagina openen") : null),
+    pfOutreachBlock(pf.outreach),
     pf.quotes.length
       ? h("ul", {}, ...pf.quotes.slice().reverse().map((q) => h("li", {}, `${q.at.slice(0, 10)} · ${q.firmName} (${q.email})${q.deadline ? ` · nodig: ${q.deadline}` : ""}: ${q.matter}`)))
       : empty("Nog geen offerteaanvragen.", true));

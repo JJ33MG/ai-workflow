@@ -5,7 +5,7 @@
 //
 // Two switches in the setting `crashExplainer.productFailure`, both off until Jarne approves (screenshots first):
 //   page      the page crashexplainer.com/product-failure-exhibits (404 and out of the sitemap while off)
-//   outreach  the lead search and first-e-mail drafts for defense firms (prepared here, never sent from this module)
+//   outreach  the daily cold e-mails to defense firms (lead search, drafts, review, a share of the mailbox warm-up)
 // The home page keeps speaking to plaintiff injury lawyers; nothing here changes it.
 import type { RequestHandler } from "express";
 import { z } from "zod";
@@ -14,9 +14,9 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
 import { bestAddress, fetchFirmPages } from "./crashAddress.js";
-import { hasNoSolicitNotice } from "./crashCountries.js";
-import { AGENT_ID, BUSINESS_ID, crashSiteUrl, robotsAllows, usd } from "./crashExplainer.js";
-import { bouncedDomains, verifyAddress, type MxLookup } from "./crashVerify.js";
+import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, PF_SOURCE, complianceIssues, crashSiteUrl, finishEmail, loadSettings, robotsAllows, usd } from "./crashExplainer.js";
+import { hasNoSolicitNotice, leadGate } from "./crashCountries.js";
+import { bouncedDomains, checkLead, realMxLookup, verifyAddress, type MxLookup } from "./crashVerify.js";
 
 export const PF_SETTINGS_KEY = "crashExplainer.productFailure";
 export const PF_QUOTES_KEY = "crashExplainer.productFailureQuotes";
@@ -31,7 +31,7 @@ export const PF_DRAFT_DAYS = 10;
 export interface PfSettings {
   /** The public page. Off: 404 on every host and not in the sitemap. */
   page: boolean;
-  /** Lead search and drafts for defense firms. Off: nothing is fetched or drafted. Sending is never done here. */
+  /** Lead search, drafts and sending to defense firms. Off: nothing is fetched, drafted or sent. */
   outreach: boolean;
   /** The price range of one exhibit set, in whole dollars. */
   priceFromUsd: number;
@@ -181,15 +181,58 @@ export async function saveQuote(q: PfQuote): Promise<void> {
 }
 export const listQuotes = async () => (await getSetting<PfQuote[]>(PF_QUOTES_KEY)) ?? [];
 
-// ------------------------------------------------------------------ outreach to defense firms (prepared, OFF)
-// How it would run once Jarne switches `outreach` on (it is not scheduled anywhere yet):
-//   1. gatherPfLeads({ sites }) with firm websites from PUBLIC sources (a firm's own practice page naming product
-//      liability defense, state bar directory listings that name the practice area); only the firm's own published
-//      general address, robots.txt respected, the same free address check as the injury leads (crashVerify).
-//      Leads get status "pf_new" and source "pf-defense-site", so the injury pipeline (status "new") never drafts them.
-//   2. draftPfEmails() drafts with PF_DRAFT_SYSTEM into CrashEmail status "pf_draft" (lead "pf_drafted"): never
-//      "approved", so neither the review nor the sender picks them up. Going live needs the drafts moved into Jarne's
-//      review and at most `dailyLimit` a day, counted inside the current mailbox warm-up (not on top of it).
+// ------------------------------------------------------------------ outreach to defense firms (every day, 22 Dec)
+// Jarne, 22 Dec: "vanaf nu elke dag mails sturen naar potentiële klanten, zowel voor Crash Explainer als voor de product
+// failure exhibits; ik weet niet hoe je het verdeelt". How it runs once `outreach` (and `page`) are on:
+//   1. Leads: POST /api/crash-explainer/product-failure/leads { sites } queues gatherPfLeads (task pf_gather_sites) with
+//      firm websites from PUBLIC sources (a firm's own practice page naming product liability defense); only the firm's
+//      own published general address, robots.txt respected, the same free address check as the injury leads
+//      (crashVerify). Leads get status "pf_new" and source PF_SOURCE, so the injury pipeline (status "new") never drafts them.
+//   2. Drafts: the task pf_draft_emails (weekdays 02:52, after the injury drafts) drafts up to dailyLimit x 2 with
+//      pfDraftSystem (cheap model), finished with the same footer and checks as the injury mails. Status "pf_draft"
+//      until Jarne approved the first PF review card; after that a draft that passes every check is "approved" at once.
+//   3. Review (lib/pfOutreach.ts requestPfReview): open PF drafts go to Jarne as ONE approval of their own (kind
+//      PF_REVIEW_KIND, "Product failure exhibits: N e-mails nakijken"), with the same executor as the injury card.
+//   4. Sending (lib/crashSending.ts sendTick): approved PF mails leave from the same mailboxes, with the same opt-out,
+//      address check, working hours and bounce pauses, at most splitDailyBudget(...).pf a day INSIDE the warm-up total,
+//      and only while pfOutreachGate is open. Never a PF follow-up (that text is about crash animations).
+export { PF_REVIEW_KIND, PF_SOURCE };
+export const isPfLead = (l: { source: string }) => l.source === PF_SOURCE;
+
+/**
+ * Today's shared warm-up budget split between the two streams (pure). Product failure gets what it can use today (sent
+ * already + approved and waiting), at most its `dailyLimit` and never more than half of the total; injury mails get the
+ * rest, so all of it while product failure has nothing approved. With the PF gate closed only what already left counts.
+ */
+export function splitDailyBudget(o: { total: number; dailyLimit: number; pfOn: boolean; pfSentToday: number; pfReady: number }): { pf: number; injury: number } {
+  const total = Math.max(0, Math.floor(o.total));
+  const sent = Math.max(0, o.pfSentToday);
+  const wanted = o.pfOn ? Math.max(sent, Math.min(Math.max(0, o.dailyLimit), sent + Math.max(0, o.pfReady))) : sent;
+  const pf = Math.min(wanted, Math.max(sent, Math.floor(total / 2)), total);
+  return { pf, injury: total - pf };
+}
+
+/** What is off in a PF draft against its brief (English, like the injury checks); empty = it may approve itself. */
+export function pfStyleIssues(d: { subject: string; body: string }): string[] {
+  const out: string[] = [];
+  const body = d.body.trim();
+  const words = body.split(/\s+/).filter(Boolean).length;
+  if (words > 95) out.push("body too long");
+  if (words < 25) out.push("body too short");
+  if ((body.match(/\?/g) ?? []).length !== 1) out.push("not exactly one question");
+  if (/https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|net|org|law|legal|io)\b/i.test(body)) out.push("contains a link");
+  const all = `${d.subject} ${body}`;
+  if (/\b(admissible|court-ready|guarantee[ds]?|verdicts?|settlement amounts?|clients say)\b/i.test(all) || /\bAI\b/.test(all)) out.push("forbidden word");
+  if (!/illustrat|not an? (engineering )?opinion/i.test(body)) out.push("does not say it is illustrative");
+  if (!/^hi\b/i.test(body)) out.push("does not start with the greeting");
+  const sw = d.subject.trim().split(/\s+/).filter(Boolean).length;
+  if (!sw || sw > 6) out.push("subject too long");
+  if (/^\s*(re|fwd?|fw)\s*:|!|\bfree\b|urgent/i.test(d.subject)) out.push("subject uses bait or pretends to be a reply");
+  return out;
+}
+
+/** Jarne approved the first product failure review card: from then on good PF drafts approve themselves. */
+export const pfFirstReviewApproved = async () => (await db.approval.count({ where: { kind: PF_REVIEW_KIND, status: { in: ["approved", "executed"] } } })) > 0;
 
 export function pfOutreachGate(s: PfSettings, o: { dryRun: boolean; crashSending: boolean }): { ok: boolean; reasons: string[] } {
   const reasons: string[] = [];
@@ -277,7 +320,7 @@ export async function gatherPfLeads(o: { sites: string[]; deps: PfDeps; max?: nu
       verified = { verifiedAt: new Date(), verifyNote: "ok", mailHost: v.mailHost ?? null };
     }
     await db.crashLead.create({ data: {
-      firmName: host, website: origin, email: pick.email, sourceUrl: pick.page, source: "pf-defense-site", status: "pf_new",
+      firmName: host, website: origin, email: pick.email, sourceUrl: pick.page, source: PF_SOURCE, status: "pf_new",
       country: o.country ?? "US", evidenceUrl: pick.page, evidenceCheckedAt: new Date(), addressScore: pick.score,
       addressSource: pick.source.slice(0, 200), focus: "product-liability-defense", ...verified,
     } });
@@ -291,22 +334,43 @@ export type PfAsk = (o: { system: string; prompt: string }) => Promise<{ subject
 const realAsk: PfAsk = (o) =>
   askJson({ agentId: AGENT_ID, businessId: BUSINESS_ID, purpose: "pf_email_draft", model: config.models.cheap, effort: "low", maxTokens: 700, schema: Draft, ...o });
 
-/** Drafts first e-mails for "pf_new" leads into status "pf_draft" (never approved, never sent from here). Off: nothing. */
-export async function draftPfEmails(o: { ask?: PfAsk; max?: number; load?: () => Promise<PfSettings> } = {}): Promise<{ drafted: number; failed: number; off?: true }> {
+/**
+ * Drafts first e-mails for "pf_new" leads (cheap model), finished with the same footer as the injury mails. Each address
+ * passes the free check first (crashVerify). Until Jarne approved the first PF review card every draft is "pf_draft"
+ * (goes to his card); after that a draft that passes the compliance and style checks is "approved" at once, one that
+ * does not still goes to him. Off (`outreach`): nothing. Sends nothing.
+ */
+export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLookup; load?: () => Promise<PfSettings> } = {}): Promise<{ drafted: number; failed: number; autoApproved: number; invalid: number; off?: true }> {
   const s = await (o.load ?? loadPfSettings)();
-  if (!s.outreach) return { drafted: 0, failed: 0, off: true };
+  if (!s.outreach) return { drafted: 0, failed: 0, autoApproved: 0, invalid: 0, off: true };
   const ask = o.ask ?? realAsk;
-  const leads = await db.crashLead.findMany({ where: { status: "pf_new", emails: { none: {} } }, orderBy: { createdAt: "asc" }, take: Math.max(1, Math.min(20, o.max ?? s.dailyLimit)) });
-  let drafted = 0, failed = 0;
+  const cs = await loadSettings();
+  const auto = await pfFirstReviewApproved();
+  const bounced = await bouncedDomains();
+  const leads = await db.crashLead.findMany({ where: { status: "pf_new", emails: { none: {} } }, orderBy: { createdAt: "asc" }, take: Math.max(1, Math.min(20, o.max ?? s.dailyLimit * 2)) });
+  let drafted = 0, failed = 0, autoApproved = 0, invalid = 0;
   for (const lead of leads) {
+    if (!leadGate(lead).ok) { await db.crashLead.update({ where: { id: lead.id }, data: { status: "country_blocked" } }); continue; }
+    const v = await checkLead(lead, { mx: o.mx ?? realMxLookup, bounced });
+    if (!v.ok) { if (v.permanent) invalid++; continue; }
     try {
-      const d = await ask({ system: pfDraftSystem(s), prompt: `Firm name: ${lead.firmName}\nWebsite: ${lead.website}\nGreet them as: Hi ${lead.firmName} team,` });
-      await db.crashEmail.create({ data: { leadId: lead.id, subject: d.subject.slice(0, 200), body: d.body.slice(0, 4000), status: "pf_draft" } });
-      await db.crashLead.update({ where: { id: lead.id }, data: { status: "pf_drafted" } });
+      const system = pfDraftSystem(s);
+      const prompt = `Firm name: ${lead.firmName}\nWebsite: ${lead.website}\nGreet them as: Hi ${lead.firmName} team,`;
+      let raw = await ask({ system, prompt });
+      let style = pfStyleIssues(raw);
+      if (style.length) {
+        raw = await ask({ system, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${style.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
+        style = pfStyleIssues(raw);
+      }
+      const e = finishEmail({ subject: raw.subject.slice(0, 200), body: raw.body.slice(0, 4000) }, cs, lead.country);
+      const ok = auto && style.length === 0 && complianceIssues(e, cs, lead.country).length === 0;
+      await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "pf_draft" } });
+      await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "pf_drafted" } });
       drafted++;
+      if (ok) autoApproved++;
     } catch {
       failed++;
     }
   }
-  return { drafted, failed };
+  return { drafted, failed, autoApproved, invalid };
 }

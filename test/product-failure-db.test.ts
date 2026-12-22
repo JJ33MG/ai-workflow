@@ -99,7 +99,7 @@ describe.skipIf(!url)("product failure exhibits (DB)", async () => {
     expect(await db.crashEmail.count({ where: { leadId: lead.id } })).toBe(0);
     expect((await db.crashLead.findUniqueOrThrow({ where: { id: lead.id } })).status).toBe("pf_new");
 
-    expect(await pf.draftPfEmails({ ask: async () => ({ subject: "Failure exhibits", body: "Hi Example team, ..." }) })).toMatchObject({ drafted: 1 });
+    expect(await pf.draftPfEmails({ mx: async () => [{ exchange: "mx.example.test", priority: 10 }], ask: async () => ({ subject: "Failure exhibits", body: "Hi Example team, ..." }) })).toMatchObject({ drafted: 1 });
     const mail = await db.crashEmail.findFirstOrThrow({ where: { leadId: lead.id } });
     expect(mail.status).toBe("pf_draft");
     expect(await db.crashEmail.count({ where: { leadId: lead.id, status: { in: ["draft", "approved", "in_review"] } } })).toBe(0);

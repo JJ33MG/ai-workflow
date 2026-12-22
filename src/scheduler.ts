@@ -61,6 +61,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   // never runs dry; after Jarne's first review, drafts that pass every check are approved by themselves.
   { cron: "17 2 * * 1-5", agentId: "crash-explainer", type: "gather_leads", label: "Werkdagen 02:17: nieuwe letselschadekantoren zoeken", staleAfterMin: 26 * 60 },
   { cron: "47 2 * * 1-5", agentId: "crash-explainer", type: "draft_emails", label: "Werkdagen 02:47: conceptmails schrijven (goede vanzelf goedgekeurd)", staleAfterMin: 26 * 60 },
+  { cron: "52 2 * * 1-5", agentId: "crash-explainer", type: "pf_draft_emails", label: "Werkdagen 02:52: product failure-conceptmails aan verdedigers (max 2x de daglimiet; eerste reeks naar Jarne)", staleAfterMin: 26 * 60 },
   // Every agent learns (15 Dec, ROLLOUT step 3): Crash Explainer on the shared loop, after the night's drafting; proposes only.
   { cron: "3 3 * * *", agentId: "crash-explainer", type: "learn_daily", label: "Elke nacht om 03:03: Crash Explainer-KPI's uit de eigen mails, tests bijwerken, onderzoek, papierstudie", staleAfterMin: 26 * 60 },
   { cron: "8 3 * * 2,5", agentId: "crash-explainer", type: "learn_propose", label: "Dinsdag en vrijdag om 03:08: hoogstens één Crash Explainer-test voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },

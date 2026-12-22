@@ -13,9 +13,10 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
-import { REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
+import { PF_SOURCE, REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
 import { FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail } from "./crashMail.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
+import { loadPfSettings, pfOutreachGate, splitDailyBudget } from "./productFailure.js";
 
 export const SENDING_KEY = "crashExplainer.sending";
 export const UNSUB_PLACEHOLDER = "{{UNSUBSCRIBE_URL}}";
@@ -267,7 +268,7 @@ export async function nightlyTargets(now = new Date()): Promise<{ need: number; 
   while (!isWeekdayUtc(t)) t += DAY;
   const plan = dailyPlan(boxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: m.enabled && !!m.warmupStart })), new Date(t + 12 * 3600_000), c);
   const need = Object.values(plan).reduce((a, b) => a + b, 0);
-  const [approved, fresh] = await Promise.all([db.crashEmail.count({ where: { status: "approved" } }), db.crashLead.count({ where: { status: "new" } })]);
+  const [approved, fresh] = await Promise.all([db.crashEmail.count({ where: { status: "approved", lead: { source: { not: PF_SOURCE } } } }), db.crashLead.count({ where: { status: "new" } })]);
   const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(n)));
   return { need, draft: clamp(need * 1.3 - approved, 10, 50), gather: clamp(need * 1.5 - fresh, 25, 100) };
 }
@@ -384,6 +385,30 @@ export async function inboxStale(now: Date): Promise<string | null> {
   return `inbox niet gelezen sinds ${read ? read.toISOString().slice(0, 16).replace("T", " ") + " UTC" : "de eerste verzending"}: eerst bounces en afmeldingen verwerken`;
 }
 
+// ------------------------------------------------------------------ two streams (22 Dec)
+/**
+ * Today's warm-up budget over the active mailboxes, split between the injury mails and the product failure mails
+ * (lib/productFailure.ts splitDailyBudget: PF at most its dailyLimit INSIDE the total, injury mails the rest). `pfOpen`
+ * is whether PF mails may leave now (pfOutreachGate); sent counts come from today's "sent" events (UTC day, like the caps).
+ */
+export async function budgetToday(now: Date, o: { pfOpen: boolean; c?: SendingConfig; dailyLimit?: number }): Promise<{ total: number; pf: number; injury: number; pfSent: number; injurySent: number; pfReady: number }> {
+  const c = o.c ?? (await loadSendingConfig());
+  const boxes = await db.crashMailbox.findMany({ orderBy: { createdAt: "asc" } });
+  const events = await db.crashSendEvent.findMany({ where: { kind: "sent", at: { gte: new Date(utcDay(now)) } }, select: { emailId: true, mailbox: true } });
+  // A mailbox paused during the day keeps its plan in the total: what it sent counts, so the others keep their own caps.
+  const sentFrom = new Set(events.map((e) => e.mailbox));
+  const plan = dailyPlan(boxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: isActive(m) || (!!m.warmupStart && sentFrom.has(m.address)) })), now, c);
+  const total = Object.values(plan).reduce((a, b) => a + b, 0);
+  const ids = events.map((e) => e.emailId).filter((x): x is string => !!x);
+  const [pfSent, pfReady] = await Promise.all([
+    ids.length ? db.crashEmail.count({ where: { id: { in: ids }, lead: { source: PF_SOURCE } } }) : 0,
+    db.crashEmail.count({ where: { status: "approved", lead: { source: PF_SOURCE } } }),
+  ]);
+  const dailyLimit = o.dailyLimit ?? (await loadPfSettings()).dailyLimit;
+  const split = splitDailyBudget({ total, dailyLimit, pfOn: o.pfOpen, pfSentToday: pfSent, pfReady });
+  return { total, ...split, pfSent, injurySent: events.length - pfSent, pfReady };
+}
+
 /**
  * One pass of the sender (scheduled every 5 minutes): at most one e-mail per mailbox whose gap has passed and whose
  * warm-up cap for today is not reached, to an approved lead whose country allows it and whose local time is a weekday
@@ -409,6 +434,12 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
   const allBoxes = await db.crashMailbox.findMany({ orderBy: { createdAt: "asc" } });
   const plan = dailyPlan(allBoxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: isActive(m) })), now, c);
   const suppressed = new Set((await db.crashSuppression.findMany({ select: { email: true } })).map((s) => s.email));
+  // 22 Dec (Jarne: "elke dag mails, zowel voor Crash Explainer als voor de product failure exhibits"): two streams in
+  // the same warm-up. A product failure mail leaves only while its own gate is open and within its share of today.
+  const pfs = await loadPfSettings();
+  const pfGate = pfOutreachGate(pfs, { dryRun, crashSending: true });
+  const budget = await budgetToday(now, { pfOpen: pfGate.ok, c, dailyLimit: pfs.dailyLimit });
+  let pfLeft = budget.pf - budget.pfSent, injuryLeft = budget.injury - budget.injurySent;
   // 17 Dec: follow-ups first (they are due on a date); both kinds count in the same warm-up cap (the "sent" events).
   const candidates = (await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 400 }))
     .sort((a, b) => Number(b.kind === "followup") - Number(a.kind === "followup"));
@@ -426,6 +457,8 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     let pick: (typeof candidates)[number] | null = null;
     for (const e of candidates) {
       if (used.has(e.id) || suppressed.has(e.lead.email) || !leadGate(e.lead).ok) continue;
+      const isPf = e.lead.source === PF_SOURCE;
+      if (isPf ? !pfGate.ok || pfLeft <= 0 : injuryLeft <= 0) continue;
       if (!inWorkingHours(now, e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state), c)) continue;
       // A follow-up is cancelled when the firm answered, bounced, opted out or complained since it was drafted.
       if (e.kind === "followup") {
@@ -457,6 +490,7 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     }
     // The mail left. From here nothing may put it back in the queue: each record is written on its own.
     sent++;
+    if (pick.lead.source === PF_SOURCE) pfLeft--; else injuryLeft--;
     const record = async (what: string, fn: () => Promise<unknown>) => {
       try { await fn(); } catch (err) { skip(`verstuurd, ${what} niet opgeslagen: ${String((err as Error).message).slice(0, 80)}`); }
     };
@@ -499,7 +533,8 @@ export async function draftFollowUps(o: { now?: Date; max?: number } = {}): Prom
   const bounced = await bouncedDomains();
   // Four business days are at least four calendar days.
   const firsts = await db.crashEmail.findMany({
-    where: { kind: "first", status: "sent", sentAt: { lte: new Date(now.getTime() - FOLLOW_UP_BUSINESS_DAYS * DAY) } },
+    // 22 Dec: never a follow-up to a product failure mail (the fixed follow-up text is about crash animations).
+    where: { kind: "first", status: "sent", sentAt: { lte: new Date(now.getTime() - FOLLOW_UP_BUSINESS_DAYS * DAY) }, lead: { source: { not: PF_SOURCE } } },
     include: { lead: { include: { emails: { select: { kind: true } } } } }, orderBy: { sentAt: "asc" }, take: 300,
   });
   let drafted = 0, approved = 0;

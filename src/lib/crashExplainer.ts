@@ -23,6 +23,9 @@ import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJE
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
+/** Product failure exhibits (lib/productFailure.ts): its leads' source and its own review card, in the same review flow. */
+export const PF_SOURCE = "pf-defense-site";
+export const PF_REVIEW_KIND = "crash_pf_email_review";
 export const PRICE_USD_CENTS = 39_000;
 export const ADDRESS_PLACEHOLDER = "[BUSINESS POSTAL ADDRESS - Jarne fills this in]";
 export const AGENT_ID = "crash-explainer";
@@ -644,7 +647,7 @@ export async function approveReviewed(payload: Record<string, unknown>): Promise
 
 /** A rejected review card puts its drafts back as rejected (the next draft round rewrites nothing by itself). */
 export async function syncRejected(): Promise<number> {
-  const rejected = await db.approval.findMany({ where: { kind: REVIEW_KIND, status: "rejected" }, select: { id: true } });
+  const rejected = await db.approval.findMany({ where: { kind: { in: [REVIEW_KIND, PF_REVIEW_KIND] }, status: "rejected" }, select: { id: true } });
   if (!rejected.length) return 0;
   const r = await db.crashEmail.updateMany({ where: { approvalId: { in: rejected.map((a) => a.id) }, status: "in_review" }, data: { status: "rejected" } });
   return r.count;
@@ -664,7 +667,8 @@ export async function redraftRejected(o: { skipEmails?: string[] } = {}): Promis
     await db.crashEmail.delete({ where: { id: e.id } });
     const drop = skip.has(e.lead.email.toLowerCase());
     if (["unsubscribed", "bounced", "suppressed"].includes(e.lead.status)) continue;
-    await db.crashLead.update({ where: { id: e.leadId }, data: { status: drop ? "skipped" : "new" } });
+    // 22 Dec: a product failure lead goes back to its own pipeline ("pf_new"), never to the injury drafts.
+    await db.crashLead.update({ where: { id: e.leadId }, data: { status: drop ? "skipped" : e.lead.source === PF_SOURCE ? "pf_new" : "new" } });
     if (drop) skipped++; else requeued++;
   }
   return { requeued, skipped };
@@ -1275,7 +1279,7 @@ export async function crashView() {
   const s = await loadSettings();
   const [byStatus, drafts, orders, suppressed] = await Promise.all([
     db.crashLead.groupBy({ by: ["status"], _count: { _all: true } }),
-    db.crashEmail.findMany({ where: { status: { in: ["draft", "in_review", "approved", "rejected"] } }, include: { lead: { select: { firmName: true, email: true, sourceUrl: true, country: true } } }, orderBy: { createdAt: "asc" }, take: 30 }),
+    db.crashEmail.findMany({ where: { status: { in: ["draft", "pf_draft", "in_review", "approved", "rejected"] } }, include: { lead: { select: { firmName: true, email: true, sourceUrl: true, country: true, source: true } } }, orderBy: { createdAt: "asc" }, take: 30 }),
     db.crashOrder.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { cases: { orderBy: { n: "asc" } } } }),
     db.crashSuppression.count(),
   ]);
@@ -1300,7 +1304,7 @@ export async function crashView() {
     settings: { ...s, canSend: gate },
     pageUrl: crashSiteUrl(),
     leads: { total: Object.values(leads).reduce((a, b) => a + b, 0), byStatus: leads, suppressed },
-    drafts: drafts.map((d) => ({ id: d.id, status: d.status, kind: d.kind, variant: d.variant, firm: d.lead.firmName, to: d.lead.email, country: d.lead.country, source: d.lead.sourceUrl, subject: d.subject, body: d.body, issues: complianceIssues(d, s, d.lead.country) })),
+    drafts: drafts.map((d) => ({ id: d.id, status: d.status, kind: d.kind, variant: d.variant, productFailure: d.lead.source === PF_SOURCE, firm: d.lead.firmName, to: d.lead.email, country: d.lead.country, source: d.lead.sourceUrl, subject: d.subject, body: d.body, issues: complianceIssues(d, s, d.lead.country) })),
     orders: withFiles,
     filesKey,
     termsVersion: TERMS_VERSION,

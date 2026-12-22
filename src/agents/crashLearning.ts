@@ -10,7 +10,7 @@
 // cap counts only its own calls (ownCostsOnly), not the drafting.
 import { db } from "../db.js";
 import { isoWeek } from "../lib/economics.js";
-import { AGENT_ID, BUSINESS_ID } from "../lib/crashExplainer.js";
+import { AGENT_ID, BUSINESS_ID, PF_SOURCE } from "../lib/crashExplainer.js";
 import { CRASH_ABOUT, CRASH_HARD_LESSONS, CRASH_KPIS, CRASH_LENSES, crashGroupSignals, crashMetrics, crashRows, crashStudy } from "../lib/crashLearning.js";
 import { loadSendingConfig } from "../lib/crashSending.js";
 import {
@@ -32,7 +32,7 @@ const DAY = 86_400_000;
 /** Our own numbers of the last 120 days, read only. */
 async function load(now: Date) {
   const since = new Date(now.getTime() - 120 * DAY);
-  const emails = await db.crashEmail.findMany({ where: { sentAt: { gte: since, lte: now } }, include: { lead: true } });
+  const emails = await db.crashEmail.findMany({ where: { sentAt: { gte: since, lte: now }, lead: { source: { not: PF_SOURCE } } }, include: { lead: true } });   // 22 Dec: injury mails only
   const events = emails.length ? await db.crashSendEvent.findMany({ where: { emailId: { in: emails.map((e) => e.id) }, kind: { in: ["reply", "hard_bounce", "soft_bounce", "unsubscribe", "complaint"] } }, select: { emailId: true, kind: true } }) : [];
   const orders = await db.crashOrder.findMany({ where: { createdAt: { gte: since, lte: now } }, select: { email: true, createdAt: true, status: true } });
   return { rows: crashRows(emails, events, orders), orders };

@@ -70,6 +70,7 @@ export const TASK_TIMEOUT_MIN: Record<string, number> = {
   "clipping:clip_prefetch": 60,
   "crash-explainer:gather_leads": 150,
   "crash-explainer:gather_sites": 180,
+  "crash-explainer:pf_gather_sites": 120,
   "datawinkel:store_snapshot": 60,
   "marketing:youtube_upload": 30,
   "marketing:video_publish": 30,

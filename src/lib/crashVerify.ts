@@ -132,7 +132,7 @@ export async function checkLead(lead: LeadRow, o: { mx?: MxLookup; bounced?: Set
     await db.crashLead.update({ where: { id: lead.id }, data: { verifiedAt: now, verifyNote: "ok", ...(r.mailHost ? { mailHost: r.mailHost } : {}), ...address } });
   } else if (r.permanent) {
     await db.crashLead.update({ where: { id: lead.id }, data: { verifiedAt: now, verifyNote: r.reason.slice(0, 200), status: "invalid_address" } });
-    await db.crashEmail.updateMany({ where: { leadId: lead.id, status: { in: ["draft", "in_review", "approved"] } }, data: { status: "invalid" } });
+    await db.crashEmail.updateMany({ where: { leadId: lead.id, status: { in: ["draft", "pf_draft", "in_review", "approved"] } }, data: { status: "invalid" } });
   }
   return r;
 }
