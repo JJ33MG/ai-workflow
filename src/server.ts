@@ -25,6 +25,7 @@ import { datawinkelRoutes } from "./datawinkelRoutes.js";
 import { learningRoutes } from "./learningRoutes.js";
 import { marketingRoutes } from "./marketingRoutes.js";
 import { overlegRoutes } from "./overlegRoutes.js";
+import { ceoTalkRoutes } from "./ceoTalkRoutes.js";
 import { selfImproveRoutes } from "./selfImproveRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { crashHost } from "./crashHost.js";
@@ -106,6 +107,8 @@ datawinkelRoutes(app, requireAdmin);
 learningRoutes(app, requireAdmin);
 marketingRoutes(app, requireAdmin);
 overlegRoutes(app, requireAdmin);
+// Praat met de CEO (Jarne, 22 Dec): his conversations with the CEO agent, its plans per agent, and Claude reading along.
+ceoTalkRoutes(app, requireAdmin);
 // The Verbeterlijst (Jarne, 17 Dec): what the Brain found about itself, ranked by revenue; the work blocks read it first.
 selfImproveRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.

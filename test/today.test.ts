@@ -177,14 +177,15 @@ describe("hiding what belongs to stopped or parked businesses", () => {
   });
 });
 
-describe("menu: about 6 top items, every section reachable", () => {
+describe("menu: about 7 top items, every section reachable", () => {
   const html = readFileSync(path.resolve("src/dashboard/index.html"), "utf8");
   const ids = [...html.matchAll(/id="section-([a-z0-9-]+)"/g)].map((m) => m[1]);
 
   it("has the agreed top items", () => {
     const m = menuModel(ids);
-    expect(m.map((g: { label: string }) => g.label)).toEqual(["Mijn dashboard", "Crash Explainer", "RoamGem", "Video's", "Proeven", "Meer"]);
-    expect(TOP).toBe(6);
+    expect(m.map((g: { label: string }) => g.label)).toEqual(["Mijn dashboard", "Praat met de CEO", "Crash Explainer", "RoamGem", "Video's", "Proeven", "Meer"]);
+    // Jarne, 22 Dec: the CEO conversation sits right after his dashboard
+    expect(TOP).toBe(7);
     // Jarne, 16 Dec: the front page is "Mijn dashboard"; it stays #today, so every link keeps working
     expect(m[0]).toMatchObject({ id: "today", items: [{ section: "today", label: "Mijn dashboard" }] });
     expect(m[0].short.length).toBeLessThanOrEqual(9); // fits the phone's tab bar

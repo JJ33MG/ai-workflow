@@ -283,3 +283,34 @@ export async function askResearch(opts: AskOptions & { maxSearches?: number }): 
   }
   return { text: text.trim(), sources: [...sources].map(([url, title]) => ({ url, title })) };
 }
+
+/**
+ * A conversation answer streamed token by token (Praat met de CEO, Jarne 22 Dec: "vloeiende gesprekken"). Same rules as
+ * every other call: the daily budget is checked first and the cost is recorded, also when the stream breaks off.
+ * The conversation is cached (automatic prompt caching): the next turn of the same thread reads it at a tenth.
+ */
+export async function streamText(opts: {
+  agentId: string;
+  purpose: string;
+  businessId?: string;
+  system: string;
+  messages: Anthropic.MessageParam[];
+  model?: string;
+  effort?: Effort;
+  maxTokens?: number;
+  onText: (delta: string) => void;
+}): Promise<{ text: string; model: string; costUsdCents: number }> {
+  await assertApiBudget();
+  const stream = getClient().messages.stream({
+    model: opts.model ?? config.claude.model,
+    max_tokens: opts.maxTokens ?? 8000,
+    cache_control: { type: "ephemeral" },
+    system: opts.system,
+    output_config: { effort: opts.effort ?? "low" },
+    messages: opts.messages,
+  });
+  stream.on("text", (delta) => opts.onText(delta));
+  const response = await stream.finalMessage();
+  await track(opts.agentId, opts.purpose, response, opts.businessId, { allowCutOff: true });
+  return { text: textOf(response), model: response.model, costUsdCents: usageCostUsdCents(response.model, response.usage) };
+}

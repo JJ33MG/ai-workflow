@@ -35,6 +35,7 @@ import { initNav } from "./js/nav.js";
 import { loadToday, renderToday } from "./js/today.js";
 import { renderOverleg } from "./js/overleg.js";
 import { renderVillage } from "./js/village.js";
+import { renderCeoTalk, renderCeoToday } from "./js/ceoTalk.js";
 
 const TOKEN_KEY = "agency-brain-token";
 const REFRESH_MS = 30_000;
@@ -157,7 +158,8 @@ window.addEventListener("section", (e) => {
   active = e.detail;
   if (active === "businesses") renderBusinesses(state.data);
   if (active === "chat") renderChat(state.data);
-  if (active === "today") loadToday();
+  if (active === "today") { loadToday(); renderCeoToday("today-ceo"); }
+  if (active === "ceo") renderCeoTalk();
   if (active === "copytrade") renderCopyTrade();
   if (active === "clips") { renderClips(true); renderLearning("clipping", "clips-learning"); }
   if (active === "invest") renderLearning("invest", "invest-learning");
@@ -177,6 +179,7 @@ window.addEventListener("section", (e) => {
   if (active === "experiments") renderExperiments(true);
   if (active === "agents") renderExperimentsLink("agents-experiments");
   if (active === "today") renderExperimentsLink("today-experiments");
+  if (active === "today") renderCeoToday("today-ceo");
 });
 
 $("login-form").addEventListener("submit", (e) => {

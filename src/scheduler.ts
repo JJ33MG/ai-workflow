@@ -255,6 +255,8 @@ export function startScheduler(): () => void {
     }, 15_000);
   };
   const workers = [lane("slow"), lane("fast")];
+  // Praat met de CEO (22 Dec): handed-out plan items report back in their thread when they finish or fail (no model call).
+  workers.push(setInterval(() => { import("./ceoTalk.js").then((m) => m.followUp()).catch((err) => console.error("[ceo-talk] follow-up:", err)); }, 5 * 60_000));
 
   return () => {
     schedulerState.jobs.forEach((j) => j.stop());

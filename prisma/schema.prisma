@@ -1405,3 +1405,80 @@ model RoboMetal {
 
   @@index([removedAt])
 }
+
+/// Praat met de CEO (Jarne, 22 Dec: "een agent waar ik echt gesprekken mee kan hebben; hij geeft zijn mening, wij
+/// discussiëren samen"): one conversation Jarne can start, rename and revisit (src/ceoTalk.ts). Older turns are folded
+/// into `summary` so long threads stay cheap; `summarizedCount` = how many of the oldest messages the summary covers.
+model CeoThread {
+  id              String       @id @default(cuid())
+  title           String
+  summary         String?
+  summarizedCount Int          @default(0)
+  lastMessageAt   DateTime     @default(now())
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  messages        CeoMessage[]
+  tasks           CeoTask[]
+
+  @@index([lastMessageAt])
+}
+
+/// One message: author jarne | ceo | claude (the builder, reading along, Jarne 22 Dec) | system (a status report).
+model CeoMessage {
+  id        String    @id @default(cuid())
+  threadId  String
+  thread    CeoThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author    String
+  text      String
+  /// [{ label, from }]: where the numbers in the answer come from.
+  sources   Json      @default("[]")
+  model     String?
+  costCents Float?
+  createdAt DateTime  @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+/// One item of a CEO plan (Jarne, 22 Dec: "het moet echt oplossingen brengen, dat hij dan uitverdeelt aan alle agents"):
+/// owner = an agent id, "claude" (code, research, new builds) or "jarne". kind taak | experiment | overleg | kalender |
+/// werklijst | advies. status voorstel -> bezig -> klaar | mislukt; geschrapt; advies (reserved for Jarne: never run).
+model CeoTask {
+  id         String    @id @default(cuid())
+  threadId   String
+  thread     CeoThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  messageId  String
+  owner      String
+  kind       String
+  title      String
+  what       String
+  due        String?
+  metric     String?
+  task       String?
+  status     String    @default("voorstel")
+  /// The Task id, experiment id, Overleg thread id or calendar entry id it became.
+  ref        String?
+  note       String?
+  reportedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status])
+  @@index([threadId])
+}
+
+/// A correction of Jarne in the CEO chat ("nee, het moet zo") offered as a CLAUDE.md rule: voorstel -> bevestigd
+/// (Jarne) -> toegevoegd (Claude's work block added it to CLAUDE.md); geschrapt. CLAUDE.md is never edited by code.
+model CeoRule {
+  id        String   @id @default(cuid())
+  threadId  String
+  messageId String
+  rule      String
+  quote     String
+  section   String?
+  status    String   @default("voorstel")
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}

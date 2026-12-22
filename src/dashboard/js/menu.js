@@ -5,6 +5,7 @@
 /** Names of the pages as Jarne knows them. */
 export const LABEL = {
   today: "Mijn dashboard",
+  ceo: "Praat met de CEO",
   crash: "Crash Explainer",
   routify: "RoamGem",
   videos: "Video's",
@@ -44,6 +45,8 @@ export const LABEL = {
 const GROUPS = [
   // The front page (Jarne, 16 Dec: "mijn dashboard"): the village, with Vandaag's blocks under it; still #today.
   { id: "today", label: "Mijn dashboard", short: "Dashboard", pages: ["today"] },
+  // Praat met de CEO (Jarne, 22 Dec: "een agent waar ik echt gesprekken mee kan hebben"): his thinking partner, one tap away.
+  { id: "ceo", label: "Praat met de CEO", short: "CEO", pages: ["ceo"] },
   { id: "crash", label: "Crash Explainer", short: "Crash", pages: ["crash"] },
   { id: "routify", label: "RoamGem", short: "RoamGem", pages: ["routify"] },
   { id: "video", label: "Video's", short: "Video's", pages: ["videos", "youtube", "clips"] },
