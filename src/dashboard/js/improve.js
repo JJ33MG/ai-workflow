@@ -6,7 +6,7 @@ import { updatedAt } from "./freshness.js";
 
 const IMPACT = { high: "hoog", medium: "middel", low: "laag" };
 const STATUS = { open: "open", doing: "bezig", done: "opgelost", dropped: "geschrapt" };
-const SOURCE = { seo: "SEO", proposal: "voorstel", experiment: "test", failure: "taak faalt", check: "controle", live: "dashboard", kpi: "KPI", idealab: "ideeënlab", crash: "Crash Explainer" };
+const SOURCE = { seo: "SEO", proposal: "voorstel", experiment: "test", failure: "taak faalt", check: "controle", live: "dashboard", kpi: "KPI", idealab: "ideeënlab", crash: "Crash Explainer", posting: "plaatsen", trader: "papieren trader" };
 let loaded = 0;
 
 function itemPanel(i) {

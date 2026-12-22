@@ -59,6 +59,18 @@ describe.skipIf(!url)("Verbeterlijst (DB)", async () => {
     await setSetting("live.check", { at: at(80).toISOString(), mismatches: [] }); // stale -> the live check re-run
   }
 
+  // 22 Dec (audit): the finders the list missed run in the scan, from data the Brain holds.
+  it("finds drafts held after their rewrite and a learning job that failed on cut-off JSON", async () => {
+    const lead = await db.crashLead.create({ data: { firmName: "Held", email: "intake@held-si.test", website: "https://held-si.test", sourceUrl: "https://held-si.test/", source: "test", status: "drafted" } });
+    await db.crashEmail.create({ data: { leadId: lead.id, subject: "s", body: "b", status: "draft" } });
+    await db.task.create({ data: { agentId: "marketing", type: "mkt_daily", payload: {}, status: "failed", attempts: 1, error: "Claude's answer was cut off at max_tokens twice (x)", createdAt: at(3) } });
+    const { findings } = await S.gatherFindings(NOW, deps());
+    const keys = findings.map((f) => f.key);
+    expect(keys).toContain("crash:held-drafts");
+    expect(keys).toContain("failure:cutoff:marketing:mkt_daily");
+    await db.crashEmail.deleteMany({ where: { leadId: lead.id } }); await db.crashLead.delete({ where: { id: lead.id } });
+  });
+
   it("a scan: ranked items, 'zelf' started or left for the work block, never Telegram for them, Jarne asked exactly once", async () => {
     await seed();
     const r1 = await S.runSelfImprove({ now: NOW, deps: deps() });

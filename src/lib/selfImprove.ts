@@ -22,7 +22,7 @@ export type Autonomy = "zelf" | "jarne";
 export type Impact = "high" | "medium" | "low";
 export type ItemStatus = "open" | "doing" | "done" | "dropped";
 export const ITEM_STATUSES: ItemStatus[] = ["open", "doing", "done", "dropped"];
-export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash";
+export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader";
 
 export interface Finding {
   /** Stable dedupe key, e.g. "seo:mkt-roadgem:h1-missing". */
@@ -426,6 +426,144 @@ export function crashFindings(c: CrashInput | null): Finding[] {
     autonomy: "zelf", rule: `${RULES.selfFix} (zwakke conversie); concepten blijven door de bestaande automatische controle gaan`,
     impact: "high", impactWhy: "zonder antwoorden geen bestellingen: dit is de omzet van Crash Explainer", effort: 2, link: null,
     data: { sent14: c.sent14 },
+  });
+  return out;
+}
+
+// ---------- 22 Dec (audit): problems the list missed ----------
+
+const hoursSince = (at: string | null, now: Date) => (at ? (now.getTime() - Date.parse(at)) / 3600_000 : Infinity);
+/** A reason without its numbers and quotes, so "20% korting" and "25% korting" are the same problem. */
+const reasonKey = (r: string) => r.toLowerCase().replace(/["'“”‘’]/g, "").replace(/[-+]?\d+([.,]\d+)?/g, "#").replace(/\s+/g, " ").trim().slice(0, 80);
+
+export interface QuietChannelInput { business: string; label: string; platform: string; auto: boolean; paused: boolean; lastPostAt: string | null }
+/** A channel that may post on its own (toggle on, not paused) but posted nothing for more than 2 days. */
+export function quietChannelFindings(list: QuietChannelInput[], now: Date): Finding[] {
+  return list.filter((c) => c.auto && !c.paused && hoursSince(c.lastPostAt, now) > 48).map((c) => {
+    const days = Number.isFinite(hoursSince(c.lastPostAt, now)) ? Math.floor(hoursSince(c.lastPostAt, now) / 24) : null;
+    return {
+      key: `post:quiet:${c.business}:${c.platform}`, source: "posting" as const, businessId: null,
+      title: `${c.label} op ${c.platform}: zelf plaatsen staat aan, maar er gaat niets online`,
+      problem: days == null ? "nog nooit iets geplaatst terwijl de schakelaar aan staat" : `${days} dagen niets geplaatst terwijl de schakelaar aan staat`,
+      fix: "Uitzoeken waar het vastloopt (autopost-log, controle, wachtrij, koppeling) en dat oplossen; de controle zelf blijft",
+      autonomy: "zelf" as const, rule: RULES.selfFix, impact: "high" as const, impactWhy: "een kanaal dat niet post groeit niet en verdient niets", effort: 2 as const, link: "#videos",
+      data: { business: c.business, platform: c.platform, lastPostAt: c.lastPostAt },
+    };
+  });
+}
+
+export interface CheckEventInput { title: string; reasons: string[]; at: string; outcome: string }
+/** The same video-check failure reason three or more times in 7 days: the cause is upstream (a prompt, a source, a setting). */
+export function checkFailureFindings(events: CheckEventInput[], now: Date): Finding[] {
+  const by = new Map<string, { reason: string; titles: string[] }>();
+  for (const e of events) {
+    if (e.outcome !== "jarne" || hoursSince(e.at, now) > 7 * 24) continue;
+    for (const r of e.reasons) {
+      const k = reasonKey(r);
+      const g = by.get(k) ?? { reason: r, titles: [] };
+      g.titles.push(e.title);
+      by.set(k, g);
+    }
+  }
+  return [...by.entries()].filter(([, g]) => g.titles.length >= 3).map(([k, g]) => ({
+    key: `check:repeat:${slug(k)}`, source: "check" as const, businessId: null,
+    title: `Videocontrole: dezelfde fout ${g.titles.length}x in 7 dagen`,
+    problem: cut(`${g.reason} (${[...new Set(g.titles)].slice(0, 4).join("; ")})`, 300),
+    fix: "De oorzaak bij de bron oplossen (prompt, bronnen voor de controle, geluidsniveau of instelling van de maker), niet elke video apart",
+    autonomy: "zelf" as const, rule: RULES.selfFix, impact: "medium" as const, impactWhy: "elke afgekeurde video is een gemiste upload", effort: 2 as const, link: "#videos",
+    data: { count: g.titles.length },
+  }));
+}
+
+/** Warnings an upload result carries in brackets ("thumbnail lukte niet: …", "vertalen lukte niet; …"). */
+const UPLOAD_WARNING = /\(?(thumbnail lukte niet|vertalen lukte niet|ondertitels? lukte(?:n)? niet|[a-z ]{3,30} lukte niet)[:;]?\s*([^;)]*\)?[^;)]*)/gi;
+/** The same warning in two or more upload results within 7 days. A thumbnail refused with HTTP 403 needs a verified channel: Jarne's phone. */
+export function uploadWarningFindings(logs: { message: string; at: string }[], now: Date): Finding[] {
+  const by = new Map<string, { what: string; detail: string; n: number }>();
+  for (const l of logs) {
+    if (hoursSince(l.at, now) > 7 * 24) continue;
+    for (const m of l.message.matchAll(UPLOAD_WARNING)) {
+      const what = m[1].toLowerCase().trim();
+      const detail = (m[2] ?? "").trim();
+      const k = `${what}|${/HTTP (\d+)/.exec(detail)?.[1] ?? ""}`;
+      const g = by.get(k) ?? { what, detail, n: 0 };
+      g.n++;
+      by.set(k, g);
+    }
+  }
+  return [...by.entries()].filter(([, g]) => g.n >= 2).map(([k, g]) => {
+    const thumb403 = /thumbnail/.test(g.what) && /HTTP 403/.test(g.detail);
+    return {
+      key: `upload:warning:${slug(k)}`, source: "posting" as const, businessId: null,
+      title: `Uploads: "${g.what}" ${g.n}x in 7 dagen`,
+      problem: cut(`${g.what}${g.detail ? `: ${g.detail}` : ""}`, 260),
+      fix: thumb403
+        ? "Het YouTube-kanaal laten verifiëren (youtube.com/verify, met Jarnes telefoon), dan mogen eigen thumbnails; tot dan de thumbnail met de hand in Studio"
+        : "De oorzaak in de uploadstap oplossen en de getroffen video's achteraf bijwerken",
+      autonomy: thumb403 ? "jarne" as const : "zelf" as const, rule: thumb403 ? RULES.account : RULES.selfFix,
+      impact: "medium" as const, impactWhy: thumb403 ? "zonder eigen thumbnail minder klikken op lange video's" : "een stap die stil mislukt maakt elke upload zwakker", effort: 1 as const, link: "#videos",
+      data: { count: g.n },
+    };
+  });
+}
+
+const CUT_OFF = /cut off|max_tokens|unterminated string|unexpected end of json|afgekapt/i;
+/** A job failing because Claude's JSON answer was cut off: it needs more room (maxTokens), not a retry. */
+export function cutOffJsonFindings(failures: { agentId: string; type: string; error: string | null; at: string }[], now: Date): Finding[] {
+  const by = new Map<string, { agentId: string; type: string; n: number; error: string }>();
+  for (const f of failures) {
+    if (!f.error || !CUT_OFF.test(f.error) || hoursSince(f.at, now) > 7 * 24) continue;
+    const k = `${f.agentId}:${f.type}`;
+    const g = by.get(k) ?? { agentId: f.agentId, type: f.type, n: 0, error: f.error };
+    g.n++;
+    by.set(k, g);
+  }
+  return [...by.entries()].map(([k, g]) => ({
+    key: `failure:cutoff:${k}`, source: "failure" as const, businessId: null,
+    title: `${g.type} (${g.agentId}): antwoord van Claude afgekapt`,
+    problem: cut(`${g.n}x in 7 dagen: ${g.error}`, 260),
+    fix: "maxTokens van die askJson-oproep verhogen (het denken telt mee) of het antwoord kleiner maken; opnieuw proberen helpt niet",
+    autonomy: "zelf" as const, rule: RULES.selfFix, impact: "medium" as const, impactWhy: "het leerwerk van die agent valt elke keer weg en kost toch geld", effort: 1 as const, link: null,
+    data: { count: g.n },
+  }));
+}
+
+/** The paper trader opened nothing for more than 24 hours (Trader mistakes, 21 Dec: "standing still is a failure too"). Digest only. */
+export function traderIdleFindings(t: { lastEntryAt: string | null; openPositions: number }, now: Date): Finding[] {
+  const h = hoursSince(t.lastEntryAt, now);
+  if (h <= 24) return [];
+  return [{
+    key: "trader:idle", source: "trader", businessId: null,
+    title: "Papieren trader: geen nieuwe instap",
+    problem: Number.isFinite(h) ? `${Math.floor(h)} uur geen nieuwe papieren positie (${t.openPositions} open)` : "nog nooit een papieren positie geopend",
+    fix: "Nagaan welke filter elke kans tegenhoudt (veiligheid, scamcheck, budget, dode posities) en dat bijstellen; nooit dezelfde munt twee keer",
+    autonomy: "zelf", rule: "Trader mistakes (Jarne, 21 Dec): stilstaan is ook een fout; papier alleen, nooit echt geld",
+    impact: "low", impactWhy: "zonder trades leert de trader niets en verdient hij nooit een budget", effort: 2, link: null,
+    data: { lastEntryAt: t.lastEntryAt },
+  }];
+}
+
+/** Crash Explainer's pipeline: approved mails plus new leads for fewer than 2 days of sending, and drafts held after their one rewrite. */
+export function crashPipelineFindings(c: { dailyBudget: number; approvedWaiting: number; newLeads: number; heldDrafts: number }): Finding[] {
+  const out: Finding[] = [];
+  const stock = c.approvedWaiting + c.newLeads;
+  if (c.dailyBudget > 0 && stock < 2 * c.dailyBudget) out.push({
+    key: "crash:leads-low", source: "crash", businessId: "crash-explainer",
+    title: "Crash Explainer: te weinig leads voor 2 dagen verzenden",
+    problem: `${stock} klaar (${c.approvedWaiting} goedgekeurd, ${c.newLeads} nieuwe leads) bij ${c.dailyBudget} mails per dag`,
+    fix: "Meer leads zoeken (OpenStreetMap-staten, websitelijsten) binnen de adrescontrole; de nachtelijke doelen ophogen",
+    autonomy: "zelf", rule: `${RULES.selfFix}; Crash Explainer sending (21 Dec): elke adrescontrole blijft`,
+    impact: "high", impactWhy: "zonder leads blijft de opwarming van de mailbox onbenut: minder mails, minder kans op klanten", effort: 2, link: null,
+    data: { stock, dailyBudget: c.dailyBudget },
+  });
+  if (c.heldDrafts > 0) out.push({
+    key: "crash:held-drafts", source: "crash", businessId: "crash-explainer",
+    title: `Crash Explainer: ${c.heldDrafts} concept(en) vastgehouden na herschrijven`,
+    problem: `${c.heldDrafts} concept(en) haalden een controle niet, ook niet na één keer herschrijven`,
+    fix: "In het werkblok lezen, de tekst of de prompt verbeteren tot elke controle slaagt (nooit een controle versoepelen); niet naar Jarne",
+    autonomy: "zelf", rule: "Autonomy widened (Jarne, 22 Dec): mailen naar een nieuwe doelgroep zonder hem; Claude leest elk concept",
+    impact: "medium", impactWhy: "vastgehouden concepten zijn leads die niet gemaild worden", effort: 1, link: null,
+    data: { held: c.heldDrafts },
   });
   return out;
 }

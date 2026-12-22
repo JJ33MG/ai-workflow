@@ -23,6 +23,7 @@ import {
   type CheckInput, type CrashInput, type Finding, IMPROVER_KPIS, type Item, type ItemStatus, ITEM_STATUSES, type JarneDoc, type Precedent, checkFindings, crashFindings, cut,
   calibrationFindings, digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
   manualLeverFindings, precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings,
+  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, quietChannelFindings, traderIdleFindings, uploadWarningFindings,
 } from "../lib/selfImprove.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { SITES, type Audit, loadProposals } from "./siteMarketing.js";
@@ -150,8 +151,61 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
     return crashFindings({ ...gate, paused: [], globalPause: null, sent14, replies, orders14 });
   }, []);
 
-  const findings = [...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
+  // 22 Dec (audit): what the list missed: quiet channels, repeated check failures, upload warnings, cut-off JSON, an idle
+  // paper trader and Crash Explainer's lead stock and held drafts.
+  const ops = await safe("plaatsen", () => opsFindings(now), []);
+
+  const findings = [...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash, ...ops].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
   return { findings, errors };
+}
+
+/** The finders added after the 22 Dec audit, each from data the Brain already holds (no paid call). */
+async function opsFindings(now: Date): Promise<Finding[]> {
+  const out: Finding[] = [];
+  const week = new Date(now.getTime() - 7 * DAY);
+  const { AUTONOMY_ROWS, autonomy, isAuto, normBusiness } = await import("../lib/autonomy.js");
+  const { platformPauses } = await import("../lib/socialVideo.js");
+  const { videoLibrary, APPROVED_KEY } = await import("../lib/videoPosts.js");
+  const { autopostLog } = await import("../lib/autopost.js");
+  const auto = await autonomy();
+  const pauses = await platformPauses();
+  const lib = await videoLibrary();
+  const approved = (await getSetting<{ business: string; postedAt?: Record<string, string> }[]>(APPROVED_KEY)) ?? [];
+  const clips = (await getSetting<{ platform?: string; liveAt?: string }[]>("clipping.posted")) ?? [];
+  const latest = (xs: (string | undefined | null)[]) => xs.filter(Boolean).sort().pop() ?? null;
+  const channels = [];
+  for (const r of AUTONOMY_ROWS) {
+    for (const platform of r.platforms) {
+      const lastPostAt = platform === "youtube"
+        ? latest(lib.filter((v) => normBusiness(v.business) === r.business && v.postedUrl).map((v) => v.postedAt))
+        : r.business === "clipping"
+          ? latest(clips.filter((c) => c.platform === platform).map((c) => c.liveAt))
+          : latest(approved.filter((a) => normBusiness(a.business) === r.business).map((a) => a.postedAt?.[platform]));
+      channels.push({ business: r.business, label: r.label, platform, auto: await isAuto(r.business, platform, auto), paused: Boolean(pauses[`${r.business}:${platform}`] || (r.business === "routify" && pauses[`roadgem:${platform}`])), lastPostAt });
+    }
+  }
+  out.push(...quietChannelFindings(channels, now));
+  out.push(...checkFailureFindings((await autopostLog()).map((e) => ({ title: e.title, reasons: e.reasons, at: e.at, outcome: e.outcome })), now));
+  const logs = await db.log.findMany({ where: { createdAt: { gte: week }, message: { contains: "lukte niet" } }, select: { message: true, createdAt: true }, take: 500 });
+  out.push(...uploadWarningFindings(logs.map((l) => ({ message: l.message, at: l.createdAt.toISOString() })), now));
+  const failed = await db.task.findMany({ where: { createdAt: { gte: week }, status: { in: ["failed", "escalated"] }, error: { not: null } }, select: { agentId: true, type: true, error: true, createdAt: true }, take: 500 });
+  out.push(...cutOffJsonFindings(failed.map((t) => ({ agentId: t.agentId, type: t.type, error: t.error, at: t.createdAt.toISOString() })), now));
+  if (await db.paperTrade.count()) {
+    const last = await db.paperTrade.findFirst({ orderBy: { openedAt: "desc" }, select: { openedAt: true } });
+    out.push(...traderIdleFindings({ lastEntryAt: last?.openedAt.toISOString() ?? null, openPositions: await db.paperTrade.count({ where: { closedAt: null } }) }, now));
+  }
+  if (isActiveBusiness("crash-explainer")) {
+    const { budgetToday, sendGate } = await import("../lib/crashSending.js");
+    const gate = await sendGate();
+    const budget = gate.ok ? await budgetToday(now, { pfOpen: false }) : { total: 0 };
+    const [approvedWaiting, newLeads, heldDrafts] = await Promise.all([
+      db.crashEmail.count({ where: { status: "approved", sentAt: null } }),
+      db.crashLead.count({ where: { status: { in: ["new", "pf_new"] } } }),
+      db.crashEmail.count({ where: { status: { in: ["draft", "pf_draft"] } } }),
+    ]);
+    out.push(...crashPipelineFindings({ dailyBudget: budget.total, approvedWaiting, newLeads, heldDrafts }));
+  }
+  return out;
 }
 
 // ---------- the store ----------
