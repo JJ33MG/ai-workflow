@@ -1,10 +1,11 @@
 // Scout's ideas: new ones first with vote buttons, then what Jarne chose to build, later, or not.
-import { act, ago, api, empty, fill, h, table } from "./core.js";
+import { act, ago, api, empty, fill, h, state, table, toast } from "./core.js";
+import { attachDictation } from "./dictate.js";
 
 const KIND = { new_business: "Nieuw bedrijf", grow: "Meer verdienen", brain: "Brain beter maken", trend: "Trend" };
 const GROUPS = [
-  ["new", "Nieuw: wacht op jouw stem"],
-  ["build", "Bouwen (Claude bouwt ze in je volgende sessie)"],
+  ["new", "Nieuw: jouw mening stuurt het lab"],
+  ["build", "Bouwen"],
   ["later", "Later"],
   ["done", "Gebouwd"],
   ["no", "Afgewezen"],
@@ -15,10 +16,63 @@ const VOTES = [
   ["no", "👎 Nee", ""],
 ];
 
-function card(i) {
+// ---------- Jarne's opinion (22 Dec): typed or dictated, per idea and in general ----------
+
+const VOTE_NL = { build: "bouwen", later: "later", no: "nee" };
+const SOURCE_NL = { dashboard: "getypt", voice: "ingesproken", telegram: "Telegram", seed: "eerder gezegd" };
+export const STEERS = "Jouw mening stuurt het lab; zonder reactie beslist Claude op het bewijs.";
+
+/**
+ * A text box with a microphone (the browser's free speech recognition, nl-BE) and send buttons. `send(body)` posts;
+ * with `votes`, Bouwen / Later / Nee send the vote with the text, "Alleen opslaan" only the text.
+ */
+export function opinionBox({ label, placeholder, path, votes = false, id }) {
+  const text = h("textarea", { class: "opinion-text", rows: "3", placeholder, "aria-label": label, id });
+  const mic = h("button", { type: "button", class: "btn btn-sm opinion-mic" }, "🎙️ Inspreken");
+  const status = h("span", { class: "muted opinion-status", "aria-live": "polite" }, "");
+  let voice = false;
+  attachDictation(text, mic, {
+    lang: "nl-BE",
+    onText: () => { voice = true; },
+    onState: (st) => { status.textContent = st === "listening" ? "Luistert… spreek nu" : st.startsWith("error:") ? `Inspreken lukte niet (${st.slice(6)}); typ gerust` : ""; },
+  });
+  const send = async (button, vote) => {
+    const value = String(text.value ?? "").trim();
+    if (!value && !vote) { toast("Schrijf of spreek eerst kort in wat je ervan vindt"); return; }
+    button.disabled = true;
+    try {
+      const res = await api(path, { method: "POST", body: JSON.stringify({ text: value, ...(vote ? { vote } : {}), source: voice ? "voice" : "dashboard" }) });
+      toast(res.message ?? "Genoteerd");
+      text.value = "";
+      voice = false;
+      await state.onReload();
+    } catch (err) {
+      if (err.message !== "unauthorized") toast(`Mislukt: ${err.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  const buttons = votes
+    ? [...VOTES.map(([v, l, cls]) => h("button", { type: "button", class: `btn btn-sm ${cls}`, onclick: (e) => send(e.currentTarget, v) }, l)),
+      h("button", { type: "button", class: "btn btn-sm", onclick: (e) => send(e.currentTarget, null) }, "Alleen opslaan")]
+    : [h("button", { type: "button", class: "btn btn-sm btn-primary", onclick: (e) => send(e.currentTarget, null) }, "Opslaan")];
+  return h("div", { class: "opinion" },
+    h("label", { class: "opinion-label", for: id }, label),
+    text,
+    h("div", { class: "idea-actions" }, mic, ...buttons),
+    status);
+}
+
+function earlierFeedback(list) {
+  if (!list?.length) return null;
+  return h("ul", { class: "opinion-earlier" }, list.map((f) => h("li", {},
+    h("span", { class: "muted" }, `${ago(f.at)} · ${SOURCE_NL[f.source] ?? f.source}${f.vote ? ` · ${VOTE_NL[f.vote] ?? f.vote}` : ""}: `), f.text || "(zonder uitleg)")));
+}
+
+function card(i, feedback = []) {
   return h(
     "div",
-    { class: "panel idea-card" },
+    { class: "panel idea-card", id: `idea-${i.id}` },
     h(
       "div",
       { class: "muted" },
@@ -38,20 +92,32 @@ function card(i) {
         i.sources.map((s) => h("li", {}, h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title || s.url))),
       ),
     i.feedback && h("p", { class: "muted" }, `Jouw reden: ${i.feedback}`),
-    h(
-      "div",
-      { class: "idea-actions" },
-      VOTES.filter(([v]) => v !== i.status).map(([v, label, cls]) =>
-        h("button", { class: `btn btn-sm ${cls}`, onclick: (e) => act(e.currentTarget, `/api/ideas/${i.id}/${v}`, {}) }, label),
-      ),
-      i.status === "build" &&
-        h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/ideas/${i.id}/done`, {}) }, "✓ Gebouwd"),
-    ),
+    earlierFeedback(feedback),
+    h("details", { class: "opinion-wrap", open: i.status === "new" },
+      h("summary", {}, `Jouw mening${feedback.length ? ` (${feedback.length})` : ""}`),
+      h("p", { class: "muted" }, STEERS),
+      opinionBox({ label: "Waarom vind je dit goed of niet goed?", placeholder: "Kort: wat spreekt je aan, wat niet? Typ, of tik op 🎙️ en spreek in.",
+        path: `/api/idea-lab/ideas/${i.id}/feedback`, votes: true, id: `opinion-${i.id}` })),
+    i.status === "build" &&
+      h("div", { class: "idea-actions" }, h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/ideas/${i.id}/done`, {}) }, "✓ Gebouwd")),
   );
 }
 
-export function renderIdeas(d) {
-  renderIdeaLab();
+/** "#ideas?idea=<id>" (the Telegram link): open that idea's box once. */
+let jumped = "";
+function jumpToIdea() {
+  const m = String(globalThis.location?.hash ?? "").match(/^#ideas\?idea=([^&]+)/);
+  if (!m || jumped === m[1]) return;
+  jumped = m[1];
+  const id = decodeURIComponent(m[1]);
+  const el = globalThis.document?.getElementById(`idea-${id}`);
+  el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  globalThis.document?.getElementById(`opinion-${id}`)?.focus?.({ preventScroll: true });
+}
+
+export async function renderIdeas(d) {
+  const v = await renderIdeaLab();
+  const byIdea = v?.feedback?.byIdea ?? {};
   const ideas = d?.ideas ?? [];
   if (!ideas.length) {
     fill("ideas-list", empty("Nog geen ideeën. Scout stuurt de eerste morgen om 08:00, of vraag er nu één met /idee in Telegram."));
@@ -60,9 +126,10 @@ export function renderIdeas(d) {
   fill(
     "ideas-list",
     ...GROUPS.filter(([status]) => ideas.some((i) => i.status === status)).map(([status, label]) =>
-      h("div", { class: "stack" }, h("h2", {}, label), ideas.filter((i) => i.status === status).map(card)),
+      h("div", { class: "stack" }, h("h2", {}, label), ideas.filter((i) => i.status === status).map((i) => card(i, byIdea[i.id] ?? []))),
     ),
   );
+  jumpToIdea();
 }
 
 // ---------- the idea lab (15 Dec): evidence bank, today's candidates with the debate, lessons, scoreboard, cost ----------
@@ -121,14 +188,35 @@ function calibrationPanel(v) {
     c.history?.length > 1 ? h("p", { class: "muted" }, `Vorige: ${c.history.slice(1, 6).map((x) => `${x.at.slice(5, 10)} ${x.ok ? "✅" : "❌"}`).join(" · ")}`) : null);
 }
 
+/** "Wat het lab van jou leerde": the distilled "Jarne wil / wil niet" that the generator and the critic get. */
+function learnedPanel(fb) {
+  const st = fb.steer;
+  const list = (xs) => (xs?.length ? h("ul", {}, xs.map((x) => h("li", {}, x))) : h("p", { class: "muted" }, "–"));
+  return h("div", { class: "panel" },
+    h("h3", { class: "flush" }, "Wat het lab van jou leerde"),
+    st ? h("p", { class: "muted" }, `Bijgewerkt ${ago(st.at)} uit ${st.basedOn} reactie(s)${st.by === "rules" ? " (jouw woorden letterlijk)" : ""}${fb.stale ? " · nieuwe reactie wordt verwerkt" : ""}. ` +
+      "De bedenker en de criticus krijgen dit bij elke run, direct na de harde regels.") : null,
+    st ? [h("h4", {}, "Jarne wil"), list(st.wants), h("h4", {}, "Jarne wil niet"), list(st.wantsNot)]
+      : empty(fb.count ? "Je reactie wordt nu verwerkt." : "Nog niets: geef hierboven of bij een idee je mening."),
+  );
+}
+
 export async function renderIdeaLab() {
   const box = globalThis.document?.getElementById("idea-lab");
   if (!box) return;
   let v;
-  try { v = await api("/api/idea-lab"); } catch (err) { fill(box, empty(`Ideeënlab niet geladen: ${err.message}`)); return; }
+  try { v = await api("/api/idea-lab"); } catch (err) { fill(box, empty(`Ideeënlab niet geladen: ${err.message}`)); return null; }
   const sb = v.scoreboard ?? { weeks: [] };
   const run = v.lastRun;
+  const fb = v.feedback ?? { general: [], steer: null };
   fill(box,
+    h("div", { class: "panel" },
+      h("h2", { class: "flush" }, "Wat voor ideeën wil je meer of minder?"),
+      h("p", { class: "muted" }, `Zeg het in je eigen woorden, getypt of ingesproken. ${STEERS} Bij elk idee hieronder kan het ook apart.`),
+      opinionBox({ label: "Wat voor ideeën wil je meer/minder?", placeholder: "Bv. meer B2B-diensten voor advocaten, geen apps voor consumenten…", path: "/api/idea-lab/feedback", id: "opinion-general" }),
+      fb.general?.length ? h("details", {}, h("summary", {}, `Wat je eerder zei (${fb.general.length})`), earlierFeedback(fb.general)) : null,
+    ),
+    learnedPanel(fb),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Ideeënlab: zelflerend"),
       h("p", { class: "muted" }, "Elke nacht bewijs zoeken (web + X), elke ochtend ~20 ruwe ideeën, een criticus en een rechter met jouw smaak vallen ze aan, " +
@@ -171,4 +259,5 @@ export async function renderIdeaLab() {
         h("td", {}, h("select", { onchange: (e) => act(e.currentTarget, `/api/idea-lab/ideas/${i.id}/business`, { businessId: e.currentTarget.value }) },
           h("option", { value: "" }, "–"), v.businesses.map((b) => h("option", { value: b.id, selected: b.id === i.businessId }, b.name)))))))) : null,
   );
+  return v;
 }

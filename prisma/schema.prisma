@@ -282,6 +282,23 @@ model Idea {
   @@index([status, createdAt])
 }
 
+/// Jarne's own words on the idea lab (22 Dec: "een plek om een antwoord te geven of in te spreken"): typed or dictated on
+/// the dashboard, per idea (ideaId) or general (ideaId null, "wat voor ideeën wil je meer/minder?"). Steers generation and
+/// the critic (agents/ideaLab.ts jarneSteer) and is searched by jarneSaid.
+model IdeaFeedback {
+  id        String   @id @default(cuid())
+  ideaId    String?
+  text      String
+  /// build | later | no, when the feedback came with a vote
+  vote      String?
+  /// dashboard | voice | telegram | seed
+  source    String   @default("dashboard")
+  createdAt DateTime @default(now())
+
+  @@index([ideaId, createdAt])
+  @@index([createdAt])
+}
+
 /// Idea lab (Jarne, 15 Dec): concrete evidence of unusual products or businesses that made money, found on the web or X.
 model IdeaEvidence {
   id        String   @id @default(cuid())

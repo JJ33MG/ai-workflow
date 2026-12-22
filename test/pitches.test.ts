@@ -87,7 +87,9 @@ describe.skipIf(!url)("pitches through the Telegram policy", async () => {
     expect(await n.telegramTick(prague("03:05"), t)).toMatchObject({ quiet: true, ideas: 0 });
     expect(out).toHaveLength(0);
     expect(await n.telegramTick(prague("08:00"), t)).toMatchObject({ ideas: 1 });
-    expect(out[0].text).toBe(body);
+    // 22 Dec: the pitch, then the link to give (or dictate) feedback on the dashboard.
+    expect(out[0].text.startsWith(`${body}\n\n🎙️ Jouw mening stuurt het lab`)).toBe(true);
+    expect(out[0].text).toMatch(new RegExp(`/dashboard/#ideas\\?idea=${idea.id}$`));
     expect(out[0].buttons?.[0].map((b) => b.callback_data)).toEqual([`idea_build:${idea.id}`, `idea_no:${idea.id}`, `idea_later:${idea.id}`]);
   });
 

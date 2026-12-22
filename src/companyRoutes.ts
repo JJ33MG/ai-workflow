@@ -26,6 +26,7 @@ import { agentLogger } from "./lib/logger.js";
 import { enqueue } from "./lib/tasks.js";
 import { savePolicy, telegramOverview, toDigest } from "./lib/notify.js";
 import { createPitch, parsePitch } from "./lib/pitches.js";
+import { VOTES, applyVote } from "./lib/ideaVotes.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
 
@@ -121,15 +122,11 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
       return;
     }
     const feedback = String((req.body as { feedback?: string }).feedback ?? "").trim().slice(0, 300);
-    const idea = await db.idea.findUnique({ where: { id } });
+    const idea = await applyVote(id, vote as (typeof VOTES)[number], feedback);
     if (!idea) {
       res.status(404).json({ error: "Idee niet gevonden" });
       return;
     }
-    await db.idea.update({
-      where: { id },
-      data: { status: vote, decidedAt: vote === "new" ? null : new Date(), ...(feedback ? { feedback } : {}) },
-    });
     res.json({ message: `Bijgewerkt: ${idea.title}` });
   });
 

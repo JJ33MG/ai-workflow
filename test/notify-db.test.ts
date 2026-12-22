@@ -102,6 +102,8 @@ describe.skipIf(!url)("Telegram policy (lib/notify.ts)", async () => {
       "Verdienen: €300-800/maand na 3 maanden, zoals concurrent X (bron: example.com)",
       "Kost: €0, 4 uur van jou · moeite laag",
       "Risico: Weinig vraag in de winter.",
+      // 22 Dec: the place to give (or dictate) feedback on the dashboard.
+      expect.stringMatching(new RegExp(`^🎙️ Jouw mening stuurt het lab; zonder reactie beslist Claude op het bewijs\\. Zeg waarom \\(typen of inspreken\\): .*/dashboard/#ideas\\?idea=${i.id}$`)),
     ]);
     expect(m.buttons!.flat().map((b) => b.text)).toEqual(["👍 Ja", "👎 Nee", "🕐 Later"]);
   });

@@ -68,6 +68,7 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     await db.ideaCandidate.deleteMany();
     await db.ideaEvidence.deleteMany();
     await db.ideaLesson.deleteMany();
+    await db.ideaFeedback.deleteMany();
     await db.idea.deleteMany();
     await db.cost.deleteMany({ where: { agentId: "scout" } });
     await db.setting.deleteMany({ where: { OR: [{ key: { startsWith: "ideas." } }, { key: { startsWith: "tg.out." } }, { key: { startsWith: "tg.digest" } }, { key: { startsWith: "tg.dig." } }] } });
@@ -300,6 +301,8 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     await renderIdeaLab();
     const text = box.textContent;
     for (const s of ["Ideeënlab", "Kost vandaag", "Scorebord", "Shelter Signal", "Overleeft het debat.", "Bewijsbank: 2", "Gehouden", "gepitcht",
-      "IJking van de criticus ❌", "Crash Explainer zou moeten slagen", "Claim Walkthrough Videos (blind)"]) expect(text).toContain(s);
+      "IJking van de criticus ❌", "Crash Explainer zou moeten slagen", "Claim Walkthrough Videos (blind)",
+      // 22 Dec: Jarne's own box (typed or dictated) and what the lab learned from him; the Amazon "no" is seeded.
+      "Wat voor ideeën wil je meer of minder?", "Jouw mening stuurt het lab", "Wat het lab van jou leerde", "Geen Amazon-verkoop of Amazon-merkcontent"]) expect(text).toContain(s);
   });
 });

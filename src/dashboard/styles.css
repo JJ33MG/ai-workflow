@@ -1764,6 +1764,16 @@ details summary {
 .idea-sources { margin: 0.35rem 0; padding-left: 1.1rem; font-size: 0.9em; }
 .idea-sources a { overflow-wrap: anywhere; }
 .idea-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+/* Jarne's opinion box (22 Dec): typed or dictated, thumb-friendly on the phone */
+.opinion { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.4rem; }
+.opinion-label { font-weight: 600; font-size: 0.95em; }
+.opinion-text { width: 100%; box-sizing: border-box; min-height: 4.5rem; font-size: 16px; resize: vertical; }
+.opinion .btn { min-height: 40px; }
+.opinion-mic.listening { background: var(--danger, #d33); color: #fff; border-color: transparent; }
+.opinion-status { font-size: 0.85em; min-height: 1.1em; }
+.opinion-earlier { margin: 0.35rem 0; padding-left: 1.1rem; font-size: 0.9em; }
+.opinion-wrap > summary { cursor: pointer; font-weight: 600; margin-top: 0.4rem; }
+@media (max-width: 600px) { .opinion .idea-actions .btn { flex: 1 1 40%; } }
 
 /* Screenshots and PDFs waiting to be sent in chat */
 .chat-files { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.4rem 0.6rem 0; }

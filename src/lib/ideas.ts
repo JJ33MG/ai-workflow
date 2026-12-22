@@ -49,7 +49,7 @@ const host = (u: string) => {
  * One idea as a Telegram message, in Jarne's fixed format (12 Dec): what it is, how much he can earn (and where that
  * number comes from), the cost, the risk. At most six short lines; everything else is on the dashboard (Ideeën).
  */
-export function formatIdea(i: Pick<IdeaView, "title" | "summary" | "money" | "cost" | "effort" | "risks" | "outsideBox"> & { sources?: { url: string }[] }): string {
+export function formatIdea(i: Pick<IdeaView, "title" | "summary" | "money" | "cost" | "effort" | "risks" | "outsideBox"> & { sources?: { url: string }[] }, o: { feedbackUrl?: string } = {}): string {
   const src = host(i.sources?.[0]?.url ?? "");
   const money = monthly(i.money, 80);
   return [
@@ -58,8 +58,15 @@ export function formatIdea(i: Pick<IdeaView, "title" | "summary" | "money" | "co
     `Verdienen: ${money}${src && !money.includes(src) ? ` (bron: ${src})` : ""}`,
     `Kost: ${firstSentence(i.cost, 60)} · moeite ${cut(i.effort, 20)}`,
     `Risico: ${firstSentence(i.risks, 100)}`,
+    ...(o.feedbackUrl ? [feedbackLine(o.feedbackUrl)] : []),
   ].join("\n");
 }
+
+/**
+ * Jarne, 22 Dec: under every pitch the place to say (or dictate) why he likes it or not; the lab adapts to it. Since the
+ * same day ("Autonomy widened") a pitch is information, not a blocking approval: Claude may build on the evidence.
+ */
+export const feedbackLine = (url: string) => `🎙️ Jouw mening stuurt het lab; zonder reactie beslist Claude op het bewijs. Zeg waarom (typen of inspreken): ${url}`;
 
 const VOTE: Record<string, string> = { build: "BUILD", later: "LATER", no: "NO" };
 
@@ -77,7 +84,7 @@ export const PITCH_MAX = 4096;
  * section built from the fields. The first source's domain is added when the text does not name it. Never above
  * Telegram's 4096 characters.
  */
-export function formatPitch(i: Pick<IdeaView, "title" | "summary" | "whyNow" | "money" | "cost" | "effort" | "firstStep" | "risks" | "outsideBox"> & { body?: string | null; sources?: { url: string }[] }): string {
+export function formatPitch(i: Pick<IdeaView, "title" | "summary" | "whyNow" | "money" | "cost" | "effort" | "firstStep" | "risks" | "outsideBox"> & { body?: string | null; sources?: { url: string }[] }, o: { feedbackUrl?: string } = {}): string {
   const src = host(i.sources?.[0]?.url ?? "");
   let text = i.body?.trim()
     ? i.body.trim()
@@ -91,5 +98,8 @@ export function formatPitch(i: Pick<IdeaView, "title" | "summary" | "whyNow" | "
         i.firstStep && `Eerste stap: ${i.firstStep}`,
       ].filter(Boolean).join("\n\n");
   if (src && !text.includes(src)) text += `\n\nBron: ${src}`;
-  return text.length > PITCH_MAX ? `${text.slice(0, PITCH_MAX - 1).trimEnd()}…` : text;
+  // The feedback link always fits: the pitch is cut first.
+  const tail = o.feedbackUrl ? `\n\n${feedbackLine(o.feedbackUrl)}` : "";
+  const room = PITCH_MAX - tail.length;
+  return `${text.length > room ? `${text.slice(0, room - 1).trimEnd()}…` : text}${tail}`;
 }

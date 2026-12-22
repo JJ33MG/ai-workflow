@@ -1,7 +1,7 @@
 // "Wat zei Jarne al?" (Jarne, 17 Dec: "als ze niet weten wat mijn mening is, alles van vroeger teruglezen en opzoeken"):
 // everything Jarne decided or said that the Brain stores, as dated quotes, searched with BM25 (lib/selfImprove.ts; no paid
 // API): his dated CLAUDE.md rules, docs/werklijst.md, his decisions on approvals (not the ones auto-approved after the
-// check), ideas with his status or feedback, lessons that cite him, Overleg decisions and his own Overleg words, the calendar.
+// check), ideas with his status or feedback, lessons that cite him, Overleg decisions and his own Overleg words, the calendar, his feedback on the idea lab (22 Dec).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { db, getSetting } from "../db.js";
@@ -19,7 +19,7 @@ export async function jarneCorpus(now = new Date(), o: { root?: string; fresh?: 
   const root = o.root ?? ROOT;
   const read = (f: string) => readFile(path.join(root, f), "utf8").catch(() => "");
   const since = new Date(now.getTime() - 120 * DAY);
-  const [claude, werk, approvals, ideas, lessons, ideaLessons, threads, msgs, calendar] = await Promise.all([
+  const [claude, werk, approvals, ideas, lessons, ideaLessons, threads, msgs, calendar, feedback] = await Promise.all([
     read("CLAUDE.md"), read("docs/werklijst.md"),
     db.approval.findMany({ where: { status: { in: ["approved", "executed", "rejected", "failed"] }, decidedAt: { gte: since } }, orderBy: { decidedAt: "desc" }, take: 400, select: { id: true, title: true, details: true, status: true, decidedAt: true, payload: true } }),
     db.idea.findMany({ where: { OR: [{ feedback: { not: null } }, { status: { in: ["build", "later", "no", "done"] } }] }, orderBy: { createdAt: "desc" }, take: 300, select: { id: true, title: true, status: true, feedback: true, decidedAt: true, createdAt: true } }),
@@ -28,7 +28,10 @@ export async function jarneCorpus(now = new Date(), o: { root?: string; fresh?: 
     db.councilThread.findMany({ where: { decidedAt: { not: null } }, orderBy: { decidedAt: "desc" }, take: 200, select: { id: true, topic: true, decision: true, decidedAt: true } }),
     db.councilMessage.findMany({ where: { author: "jarne" }, orderBy: { createdAt: "desc" }, take: 200, select: { threadId: true, text: true, createdAt: true } }),
     getSetting<CalendarEntry[]>("calendar.entries"),
+    // His own words on the idea lab (22 Dec), typed, dictated or /waarom.
+    db.ideaFeedback.findMany({ where: { text: { not: "" } }, orderBy: { createdAt: "desc" }, take: 300, select: { id: true, ideaId: true, text: true, vote: true, createdAt: true } }),
   ]);
+  const fbTitles = new Map((await db.idea.findMany({ where: { id: { in: [...new Set(feedback.map((f) => f.ideaId).filter((x): x is string => !!x))] } }, select: { id: true, title: true } })).map((i) => [i.id, i.title]));
   const day = (d: Date | null | undefined) => (d ? dayKey(d) : null);
   const NL: Record<string, string> = { approved: "keurde goed", executed: "keurde goed", failed: "keurde goed (mislukt)", rejected: "wees af" };
   const docs: JarneDoc[] = [
@@ -47,6 +50,8 @@ export async function jarneCorpus(now = new Date(), o: { root?: string; fresh?: 
       quote: cut(`${d.jarne === "approved" ? "Jarne keurde goed" : d.jarne === "rejected" ? "Jarne wees af" : "Besluit"}: ${t.topic}. ${d.summary ?? ""}${d.guidance ? ` Richtlijn: ${d.guidance}` : ""}`, 400), ref: t.id,
     })),
     ...msgs.filter((m) => m.text.length > 15).map((m) => ({ source: "overleg" as const, date: day(m.createdAt), quote: cut(`Jarne: ${m.text}`, 400), ref: m.threadId })),
+    ...feedback.map((f) => ({ source: "idea" as const, date: day(f.createdAt), ref: f.ideaId ?? f.id,
+      quote: cut(f.ideaId ? `Jarne over idee "${fbTitles.get(f.ideaId) ?? "?"}"${f.vote ? ` (${f.vote})` : ""}: ${f.text}` : `Jarne over het Ideeënlab: ${f.text}`, 400) })),
     ...(calendar ?? []).map((e) => ({ source: "calendar" as const, date: e.date, quote: cut(`${e.business}: ${e.text}`, 300), ref: e.id })),
   ];
   if (!o.root) corpusCache = { at: now.getTime(), docs };

@@ -20,9 +20,13 @@ import {
 } from "../lib/ideaLab.js";
 import { CALIBRATION_SET, type CalRow, type CalSummary, calibrationAnchors, calibrationSummary, judgeCalibration, legacyCriticSystem } from "../lib/ideaCalibration.js";
 import { tasteDigest } from "../lib/ideas.js";
+import {
+  type FeedbackRow, type JarneSteer, STEER_SYSTEM, cleanSteer, fallbackSteer, feedbackCalibrationItems, feedbackLine, feedbackLink, steerBlock, steerStale,
+} from "../lib/ideaFeedback.js";
+import { seedFeedback } from "../lib/ideaVotes.js";
 import { startOfDay } from "../lib/money.js";
 import { enqueueOnce } from "../lib/tasks.js";
-import { pragueClock, toDigest } from "../lib/notify.js";
+import { pragueClock, queueIdea, toDigest } from "../lib/notify.js";
 import { type PitchInput, createPitch } from "../lib/pitches.js";
 import type { TaskContext } from "./types.js";
 import { loadOverlegSettings, openPitch, registerCouncilMember, registerPitchFinisher } from "../lib/overleg.js";
@@ -42,7 +46,7 @@ registerCouncilMember({
 registerPitchFinisher("idea_lab", async (t, revised) => {
   const p = (t.payload ?? {}) as { pitch?: PitchInput; runId?: string; title?: string };
   if (!p.pitch) return "Geen pitch meer gevonden";
-  const team = revised.fromTeam ? `\n\nHet team: ${revised.changes}` : "\n\nHet team antwoordde niet binnen 24 uur.";
+  const team = revised.fromTeam ? `\n\nHet team: ${revised.changes}` : revised.summary && revised.summary !== t.topic ? `\n\n${revised.summary}` : "\n\nHet team antwoordde niet binnen 24 uur.";
   const body = `${(revised.fromTeam && revised.plan.trim() ? revised.plan : p.pitch.body ?? "").slice(0, 3400)}${team}\nGesprek: ${t.link}`.slice(0, 3800);
   const idea = await createPitch({ ...p.pitch, body });
   if (p.runId && p.title) await db.ideaCandidate.updateMany({ where: { runId: p.runId, title: p.title, ideaId: null }, data: { ideaId: idea.id } });
@@ -138,10 +142,94 @@ export async function learnFromVotes(now = new Date()) {
 
 export interface StoredGuidance { current: Guidance & { notes: { generator?: string; critic?: string } }; history: (Guidance & { notes: { generator?: string; critic?: string } })[] }
 
-export async function currentGuidance(): Promise<{ generator: string; critic: string; version: number }> {
+export async function currentGuidance(): Promise<{ generator: string; critic: string; version: number; jarne: string }> {
   const g = await getSetting<StoredGuidance>(GUIDANCE_KEY);
   // Rebuilt from the lessons on every use: the hard rules always come from the database, never from stored text.
-  return { ...buildGuidance(await allLessons(), g?.current.notes ?? {}), version: g?.current.version ?? 0 };
+  const base = buildGuidance(await allLessons(), g?.current.notes ?? {});
+  // Jarne's own feedback (22 Dec) right after the hard rules, in the generator's AND the critic's prompt.
+  const jarne = await jarneSteerText();
+  const add = (x: string) => (jarne ? `${x}\n\n${jarne}` : x);
+  return { generator: add(base.generator), critic: add(base.critic), version: g?.current.version ?? 0, jarne };
+}
+
+// ---------- Jarne's feedback (22 Dec): "de agent moet zich daarop aanpassen" ----------
+
+export const STEER_KEY = "ideas.jarneSteer";
+
+/** Every feedback row (newest first) with the title of the idea it is about. */
+export async function loadFeedback(take = 80): Promise<(FeedbackRow & { ideaTitle: string | null })[]> {
+  const rows = await db.ideaFeedback.findMany({ orderBy: { createdAt: "desc" }, take });
+  const ids = [...new Set(rows.map((r) => r.ideaId).filter((x): x is string => !!x))];
+  const titles = new Map((await db.idea.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } })).map((i) => [i.id, i.title]));
+  return rows.map((r) => ({ ...r, ideaTitle: r.ideaId ? (titles.get(r.ideaId) ?? null) : null }));
+}
+
+/** The steering text for the prompts: the distilled list plus his newest words verbatim. */
+export async function jarneSteerText(): Promise<string> {
+  const [steer, rows] = await Promise.all([getSetting<JarneSteer>(STEER_KEY), loadFeedback(8)]);
+  return steerBlock(steer, rows.filter((r) => r.text.trim()).map((r) => feedbackLine(r, r.ideaTitle)));
+}
+
+const SteerSchema = z.object({ wants: z.array(z.string()), wantsNot: z.array(z.string()) });
+
+/**
+ * Rebuilds "Jarne wil / Jarne wil niet" from all his feedback with the cheap model (within the lab's daily cap); without
+ * a model (cap, error) his words are used as they are, so his feedback always steers the next run. Safe to re-run.
+ */
+export async function rebuildSteer(o: { now?: Date; ai?: Ai; force?: boolean; log?: TaskContext["log"]; taskId?: string } = {}): Promise<JarneSteer | null> {
+  const now = o.now ?? new Date();
+  const ai = o.ai ?? realAi;
+  await seedFeedback();
+  const rows = await loadFeedback();
+  const old = await getSetting<JarneSteer>(STEER_KEY);
+  if (!rows.length) return old;
+  if (!o.force && !steerStale(old, rows)) return old;
+  let steer: JarneSteer;
+  try {
+    await assertCap(await loadLabSettings(), now, "het leren van jouw feedback");
+    const r = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_feedback", model: config.models.cheap, effort: "low", schema: SteerSchema, maxTokens: 2500,
+      system: STEER_SYSTEM, prompt: `Jarne's feedback, newest first:\n${rows.map((f) => `- ${feedbackLine(f, f.ideaTitle)}`).join("\n")}\n\nwants and wantsNot (Dutch lines).` });
+    steer = cleanSteer(r, rows, now);
+    if (!steer.wants.length && !steer.wantsNot.length) steer = fallbackSteer(rows, now);
+  } catch (err) {
+    if (!(err instanceof CapReached)) await o.log?.warn(`Ideeënlab: feedback niet samengevat (${(err as Error).message.slice(0, 160)}); jouw woorden gelden letterlijk`, undefined, o.taskId);
+    steer = fallbackSteer(rows, now);
+  }
+  await setSetting(STEER_KEY, steer);
+  await o.log?.info(`Ideeënlab leerde van ${rows.length} feedback: ${steer.wants.length} "wil", ${steer.wantsNot.length} "wil niet" (${steer.by === "model" ? "samengevat" : "letterlijk"})`, { wants: steer.wants, wantsNot: steer.wantsNot }, o.taskId);
+  return steer;
+}
+
+/** His "nee" with a reason as held-out "must fail" items of the critic's calibration (with the concept the lab pitched). */
+export async function feedbackCalibration(max = 6) {
+  const rows = (await loadFeedback(200)).filter((f) => f.vote === "no" && f.text.trim() && f.ideaId);
+  if (!rows.length) return [];
+  const ids = [...new Set(rows.map((r) => r.ideaId!))];
+  const [ideas, cands] = await Promise.all([
+    db.idea.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, summary: true, money: true } }),
+    db.ideaCandidate.findMany({ where: { ideaId: { in: ids } }, select: { ideaId: true, concept: true } }),
+  ]);
+  const idea = new Map(ideas.map((i) => [i.id, i]));
+  const concept = new Map(cands.map((c) => [c.ideaId, c.concept as unknown as Concept]));
+  const urls = [...new Set([...concept.values()].flatMap((c) => (c.evidenceUrls ?? []).map((u) => normalizeUrl(u)).filter((u): u is string => !!u)))];
+  const bank = new Map((await db.ideaEvidence.findMany({ where: { url: { in: urls } }, select: { url: true, what: true, payer: true, amount: true } })).map((e) => [e.url, e as EvidenceLine]));
+  return feedbackCalibrationItems(rows.filter((r) => idea.has(r.ideaId!)).map((r) => {
+    const c = concept.get(r.ideaId!) ?? null;
+    const i = idea.get(r.ideaId!)!;
+    return { feedback: r, title: i.title, concept: c, summary: i.summary, money: i.money,
+      evidence: (c?.evidenceUrls ?? []).map((u) => bank.get(normalizeUrl(u) ?? "")).filter((e): e is EvidenceLine => !!e) };
+  }), max);
+}
+
+/**
+ * Sends every open pitch again (Jarne, 22 Dec: "stuur mij de pitches nog eens door"): each goes back into Telegram's
+ * idea queue (queueIdea, as a new pitch does), so the tick sends them outside the quiet hours within the daily cap,
+ * each with Ja / Nee / Later and the link to give spoken feedback; what does not fit becomes a digest line.
+ */
+export async function resendOpenPitches(now = new Date()) {
+  const open = await db.idea.findMany({ where: { status: "new", origin: "pitch" }, orderBy: { createdAt: "asc" }, select: { id: true, title: true } });
+  for (const i of open) await queueIdea(i.id, now);
+  return { count: open.length, titles: open.map((i) => i.title), link: feedbackLink(config.publicUrl) };
 }
 
 export async function saveGuidance(notes: { generator?: string; critic?: string }, reason: string, now = new Date()) {
@@ -270,6 +358,8 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
   await seedLessons();
   if (origin === "daily" && (await db.ideaCandidate.count({ where: { day, origin: "daily" } }))) return { skipped: "vandaag al gedraaid" };
   const learned = await learnFromVotes(now);
+  // Jarne's feedback first (22 Dec): a remark that came in since the last rebuild steers this run.
+  try { await rebuildSteer({ now, ai, log: o.log, taskId: o.taskId }); } catch (err) { await o.log?.warn(`Ideeënlab: feedback niet bijgewerkt: ${(err as Error).message.slice(0, 160)}`, undefined, o.taskId); }
 
   try {
     await assertCap(s, now, "het bedenken");
@@ -338,7 +428,7 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
       await assertCap(s, now, "de smaakrechter");
       const taste = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_taste", model: config.models.cheap, effort: "low", schema: TasteSchema, maxTokens: 4000,
         system: "You judge business ideas exactly as Jarne would, from his votes and his learned taste. 10 = he would say 'build it now', 0 = 'super basic, I thought of that'.",
-        prompt: `Jarne's votes (newest first):\n${tasteDigest(decided)}\n\nHis taste:\n${tasteLessons || "- not learned yet"}\n\nCandidates:\n${list}\n\nFor each index: taste 0-10 and reason in one Dutch sentence.` });
+        prompt: `Jarne's votes (newest first):\n${tasteDigest(decided)}\n\nHis taste:\n${tasteLessons || "- not learned yet"}\n\n${guide.jarne ? `${guide.jarne}\n\n` : ""}Candidates:\n${list}\n\nFor each index: taste 0-10 and reason in one Dutch sentence.` });
       for (const r of alive()) {
         const c = crit.reviews.find((x) => String(x.index) === r.id);
         const t = taste.judgements.find((x) => String(x.index) === r.id);
@@ -400,7 +490,7 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
     w.verdict = "pitched";
     if (team) {
       // The team hears it first; the day tick collects their opinions, the lab revises, then it reaches Jarne.
-      await openPitch({ from: LAB_AGENT, topic: input.title, plan: input.body ?? input.summary, finisher: "idea_lab", payload: { pitch: input, runId, title: w.concept.title.slice(0, 160) }, dedupeKey: `pitch:idea:${runId}:${w.concept.title.slice(0, 80)}`, now });
+      await openPitch({ from: LAB_AGENT, topic: input.title, plan: input.body ?? input.summary, finisher: "idea_lab", byRelevance: true, payload: { pitch: input, runId, title: w.concept.title.slice(0, 160) }, dedupeKey: `pitch:idea:${runId}:${w.concept.title.slice(0, 80)}`, now });
     } else {
       const idea = await createPitch(input, now);
       w.ideaId = idea.id;
@@ -537,14 +627,16 @@ export async function runCalibration(o: { now?: Date; ai?: Ai; legacy?: boolean;
     throw err;
   }
   const guide = await currentGuidance();
+  // Jarne's "nee" with a reason joins the held-out items (22 Dec): the critic must reject those kinds of ideas too.
+  const SET = [...CALIBRATION_SET, ...(await feedbackCalibration())];
   const run = async (variant: "current" | "legacy"): Promise<CalRun> => {
     const list = variant === "current"
-      ? criticCandidateList(CALIBRATION_SET.map((it, i) => ({ id: String(i), concept: it.concept, evidence: it.evidence })))
-      : CALIBRATION_SET.map((it, i) => `#${i} ${JSON.stringify(it.concept)}`).join("\n");
+      ? criticCandidateList(SET.map((it, i) => ({ id: String(i), concept: it.concept, evidence: it.evidence })))
+      : SET.map((it, i) => `#${i} ${JSON.stringify(it.concept)}`).join("\n");
     const crit = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_calibrate_${variant}`, model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: 8000,
       system: variant === "current" ? criticSystem(guide.critic, calibrationAnchors()) : legacyCriticSystem(guide.critic),
       prompt: `Candidates:\n${list}\n\n${CRITIC_TASK}` });
-    const rows = judgeCalibration(CALIBRATION_SET, crit.reviews);
+    const rows = judgeCalibration(SET, crit.reviews);
     return { variant, rows, ...calibrationSummary(rows) };
   };
   const current = await run("current");
@@ -590,7 +682,15 @@ export async function labView(now = new Date()) {
   const latest = await db.ideaCandidate.findFirst({ orderBy: { createdAt: "desc" }, select: { runId: true } });
   const candidates = latest ? await db.ideaCandidate.findMany({ where: { runId: latest.runId }, orderBy: { total: "desc" } }) : [];
   const built = await db.idea.findMany({ where: { status: { in: ["build", "done"] } }, orderBy: { decidedAt: "desc" }, take: 20, select: { id: true, title: true, status: true, businessId: true } });
+  await seedFeedback();
+  const [feedbackRows, steer, fromJarne] = await Promise.all([loadFeedback(200), getSetting<JarneSteer>(STEER_KEY), feedbackCalibration()]);
+  const byIdea: Record<string, { id: string; text: string; vote: string | null; source: string; at: Date }[]> = {};
+  for (const f of feedbackRows) if (f.ideaId) (byIdea[f.ideaId] ??= []).push({ id: f.id, text: f.text, vote: f.vote, source: f.source, at: f.createdAt });
   return {
+    feedback: {
+      general: feedbackRows.filter((f) => !f.ideaId).slice(0, 20).map((f) => ({ id: f.id, text: f.text, source: f.source, at: f.createdAt })),
+      byIdea, steer, stale: steerStale(steer, feedbackRows), count: feedbackRows.length,
+    },
     settings, spentToday: { claudeCents: Math.round(spent.claude * 100) / 100, grokCents: Math.round(spent.grok * 100) / 100 },
     evidence: { count: evidenceCount, latest: evidence },
     lastRun, candidates, scoreDims: SCORE_DIMS,
@@ -600,6 +700,6 @@ export async function labView(now = new Date()) {
     built, businesses: BUSINESSES.map((b) => ({ id: b.id, name: b.name })),
     calibration: calibration ? { at: calibration.at, reason: calibration.reason, model: calibration.model, guidanceVersion: calibration.guidanceVersion, reverted: calibration.reverted ?? null,
       current: calibration.current, legacy: calibration.legacy ?? null, history: calibration.history } : null,
-    calibrationSet: CALIBRATION_SET.map((i) => ({ key: i.key, title: i.concept.title, expect: i.expect, anchor: i.anchor, source: i.source })),
+    calibrationSet: [...CALIBRATION_SET, ...fromJarne].map((i) => ({ key: i.key, title: i.concept.title, expect: i.expect, anchor: i.anchor, source: i.source })),
   };
 }

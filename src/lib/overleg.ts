@@ -15,7 +15,7 @@
 //   cost        a hard daily cap for the whole Overleg (setting overleg.settings, default €0.30), checked before every call
 // It never posts, spends or changes a live setting by itself: guidance is advice in the agents' prompts, the rest is Jarne's.
 import { z } from "zod";
-import { isActiveBusiness } from "../businesses.js";
+import { BUSINESSES, isActiveBusiness } from "../businesses.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
@@ -235,7 +235,7 @@ export async function colleagueNotes(agentId: string, now = new Date()): Promise
 export interface OverlegDeps { json: typeof askJson }
 export const realOverlegDeps: OverlegDeps = { json: askJson };
 
-const ViewSchema = z.object({ view: z.string(), stance: z.enum(["agree", "disagree", "unsure"]), cites: z.array(z.string()) });
+const ViewSchema = z.object({ relevant: z.boolean(), view: z.string(), stance: z.enum(["agree", "disagree", "unsure"]), cites: z.array(z.string()) });
 const CriticSchema = z.object({ attack: z.string(), settled: z.boolean() });
 export const NEEDS = ["money", "platform", "visible", "risk", "disagreement"] as const;
 const CeoSchema = z.object({
@@ -348,10 +348,12 @@ async function debate(threadId: string, s: OverlegSettings, now: Date, deps: Ove
         await assertCap(`de mening van ${m.name}`, s, now, deps);
         const own = await ownBrief(m);
         const r = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_view", model: config.models.cheap, effort: "low", schema: ViewSchema, maxTokens: 800,
-          system: `You are ${m.name}, one agent in a small AI-run company. Your job: ${m.about ?? m.name}.\nSpeak only from YOUR OWN lessons and evidence below; say plainly when you have no data. ` +
+          system: `You are ${m.name}, one agent in a small AI-run company. Your job: ${m.about ?? m.name}.\nSpeak only from YOUR OWN lessons and evidence below. relevant = false (and an empty view) when nothing in your job, lessons or evidence bears on this topic: then you stay silent instead of saying you have no data. ` +
             "Colleagues' claims are hypotheses until they hold in your own numbers. Never propose spending, posting or changing a live setting yourself: those are Jarne's.",
           prompt: `Topic: ${t.topic}\n${background ? `\nShared by colleagues:\n${background}\n` : ""}\n${own.text}\n\nConversation so far:\n${transcript(msgs) || "- (you speak first)"}\n\n` +
             "Give your view in at most 80 Dutch words, your stance (agree/disagree/unsure) and cites: only lesson keys or URLs from your own lists above." });
+        // Nothing relevant to say: stay silent instead of "geen data" (22 Dec).
+        if (isEmptyContribution(r.view, r.relevant)) continue;
         const cites = r.cites.filter((c) => own.cites.has(c)).slice(0, 4).map((c) => ({ type: c.startsWith("http") ? "evidence" : "lesson", ref: c, ...(c.startsWith("http") ? { url: c } : {}) }));
         await say({ author: id, role: "view", text: `${r.view} (${r.stance === "agree" ? "eens" : r.stance === "disagree" ? "oneens" : "twijfel"})`, round: base + round }, cites);
       }
@@ -500,23 +502,89 @@ const finishers = new Map<string, PitchFinisher>();
 /** What happens to a revised plan (e.g. the idea lab's createPitch, or an approval for any agent). */
 export function registerPitchFinisher(name: string, fn: PitchFinisher) { finishers.set(name, fn); }
 
-/** Default reviewers of a pitch: its colleagues, the marketing strategists, and the CEO agent (at most 5). */
-export function pitchReviewers(from: string): string[] {
-  const active = councilMembers().filter((m) => m.id !== from && m.id !== "ceo" && activeMember(m));
-  const pick = [...new Set([...audienceOf(from), ...active.filter((m) => m.roles.includes("marketing")).map((m) => m.id)])].filter((id) => active.some((m) => m.id === id));
-  return [...pick.slice(0, 4), "ceo"];
+/**
+ * What each role tag is about, so a pitch reaches only the agents whose job it touches (22 Dec: a pitch went to every
+ * agent and most answered "buiten mijn domein, geen data"). English and Dutch words, matched on the pitch text.
+ */
+export const ROLE_TOPICS: Record<string, RegExp> = {
+  outreach: /\b(e-?mails?|mails?|outreach|cold|registers?|registr\w*|firms?|kantor\w*|lawyers?|attorneys?|advocat\w*|law|legal|juridis\w*|insur\w*|verzeker\w*|b2b|leads?|prospects?|contractors?|aannemers?|clinics?|praktijk\w*|agencies|bureaus?)\b/i,
+  sales: /\b(sales|verko\w*|sell\w*|buyers?|kopers?|klanten|clients?|customers?|per (job|opdracht)|pricing|prijs\w*|quotes?|offerte\w*|b2b)\b/i,
+  video: /\b(video\w*|animat\w*|explainers?|footage|film\w*|motion|reconstruct\w*|visuals?|render\w*)\b/i,
+  youtube: /\b(youtube|shorts?|kana\w*|channels?|views|subscribers?|abonnees)\b/i,
+  clips: /\b(clips?|clipping|reels?|tiktok|instagram)\b/i,
+  marketing: /\b(marketing|landing ?pages?|traffic|verkeer|ads|advertent\w*|conversi\w*|funnel|social media|campagne\w*|campaigns?)\b/i,
+  seo: /\b(seo|google|ranking|zoekmachine\w*|search engine|programmatic|keywords?|pagina'?s|web ?pages)\b/i,
+  growth: /\b(growth|groei\w*|users?|gebruikers|sign-?ups?|retention|viral|referral|app store|launch)\b/i,
+  markets: /\b(trad(e|er|ing)\w*|crypto\w*|stocks?|aandelen|beurs|invest\w*|portfolio|tokens?|coins?|munten)\b/i,
+  trading: /\b(trad(e|er|ing)\w*|crypto\w*|tokens?|coins?|munten|copy ?trad\w*)\b/i,
+  ops: /\b(uptime|servers?|monitoring|scrapers?|infrastructu\w*|deploy\w*|api uptime|reliab\w*)\b/i,
+};
+
+const hits = (re: RegExp, text: string) => (text.match(new RegExp(re.source, "gi")) ?? []).length;
+
+/**
+ * How much a pitch touches an agent's job: distinct words of its role topics in the text, plus a strong bonus when the
+ * text names the agent's own business. 0 = nothing relevant: the agent is not asked.
+ */
+export function pitchRelevance(m: Pick<CouncilMember, "id" | "businessId" | "roles" | "name">, text: string): number {
+  let score = 0;
+  for (const r of m.roles) { const re = ROLE_TOPICS[r]; if (re) score += Math.min(3, hits(re, text)); }
+  const biz = m.businessId ? BUSINESSES.find((b) => b.id === m.businessId) : null;
+  const names = [biz?.name, m.businessId?.replace(/-/g, " ")].filter((x): x is string => !!x && x.length >= 4);
+  if (names.some((n) => text.toLowerCase().includes(n.toLowerCase()))) score += 5;
+  return score;
+}
+
+/**
+ * Reviewers of a pitch: only the agents its text is relevant to (at most 4, strongest first, one per kind of job so five
+ * SEO strategists of five sites never all answer the same pitch, unless the pitch names their business), plus the CEO
+ * agent, who weighs it for the whole company. Without a text (an agent's own proposal): its colleagues and the marketing
+ * strategists (as before).
+ */
+export function pitchReviewers(from: string, text?: string, all: CouncilMember[] = councilMembers()): string[] {
+  const active = all.filter((m) => m.id !== from && m.id !== "ceo" && activeMember(m));
+  if (text == null) {
+    const pick = [...new Set([...audienceOf(from, all), ...active.filter((m) => m.roles.includes("marketing")).map((m) => m.id)])].filter((id) => active.some((m) => m.id === id));
+    return [...pick.slice(0, 4), "ceo"];
+  }
+  const scored = active.map((m) => ({ m, score: pitchRelevance(m, text) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.m.id.localeCompare(b.m.id));
+  const kinds = new Set<string>();
+  const pick: string[] = [];
+  for (const { m, score } of scored) {
+    const kind = [...m.roles].sort().join("+");
+    const named = score >= 5 && !!m.businessId;
+    if (!named && kinds.has(kind)) continue;
+    kinds.add(kind);
+    pick.push(m.id);
+    if (pick.length >= 4) break;
+  }
+  return [...pick, "ceo"];
+}
+
+/**
+ * A review or reply that says nothing (22 Dec Overleg: "dit valt buiten mijn domein, ik heb geen data"): such an agent
+ * stays silent instead of adding noise to the thread.
+ */
+export function isEmptyContribution(text: string, relevant?: boolean): boolean {
+  if (relevant === false) return true;
+  const t = text.trim();
+  if (t.length < 3) return true;
+  const empty = /(buiten mijn (domein|vakgebied|terrein|expertise)|niet mijn (domein|vakgebied|terrein)|outside (of )?my (domain|scope|expertise)|geen (eigen )?(data|cijfers|lessen|bewijs) (over|voor|hierover|om)|heb (hier )?geen (eigen )?(data|cijfers|lessen|bewijs)|no (own )?(data|lessons|evidence) (on|about|for) this|kan (hier )?(niets|weinig) over zeggen|niet relevant voor mij|not relevant to (me|my))/i;
+  // Only when it is mostly that: a long review that also brings a real point is kept.
+  return empty.test(t) && t.length < 260;
 }
 
 /**
  * A pitch to the team: reviewers give their opinion and improvements, the pitcher revises, then the finisher sends the
  * revised plan on (to Jarne). Safe to re-run (dedupeKey).
  */
-export async function openPitch(p: { from: string; topic: string; plan: string; finisher: string; payload: unknown; reviewers?: string[]; dedupeKey?: string; now?: Date }) {
+export async function openPitch(p: { from: string; topic: string; plan: string; finisher: string; payload: unknown; reviewers?: string[]; byRelevance?: boolean; dedupeKey?: string; now?: Date }) {
   if (p.dedupeKey) {
     const old = await db.councilThread.findUnique({ where: { dedupeKey: p.dedupeKey } });
     if (old) return old;
   }
-  const reviewers = [...new Set(p.reviewers ?? pitchReviewers(p.from))].filter((id) => id !== p.from && members.has(id)).slice(0, 5);
+  // A new business idea (byRelevance) goes only to the agents its text touches; an agent's own proposal to its colleagues.
+  const reviewers = [...new Set(p.reviewers ?? pitchReviewers(p.from, p.byRelevance ? `${p.topic}\n${p.plan}` : undefined))].filter((id) => id !== p.from && members.has(id)).slice(0, 5);
   const at = p.now ?? new Date();
   const parts = [p.from, ...reviewers];
   return db.councilThread.create({ data: {
@@ -527,8 +595,8 @@ export async function openPitch(p: { from: string; topic: string; plan: string; 
   } });
 }
 
-const ReplySchema = z.object({ answer: z.string(), cites: z.array(z.string()) });
-const ReviewSchema = z.object({ opinion: z.string(), improvements: z.array(z.string()), verdict: z.enum(["support", "doubt", "against"]) });
+const ReplySchema = z.object({ relevant: z.boolean(), answer: z.string(), cites: z.array(z.string()) });
+const ReviewSchema = z.object({ relevant: z.boolean(), opinion: z.string(), improvements: z.array(z.string()), verdict: z.enum(["support", "doubt", "against"]) });
 const ConcludeSchema = z.object({ takeaway: z.string(), summary: z.string() });
 const ReviseSchema = z.object({ plan: z.string(), changes: z.string(), summary: z.string() });
 const AskSchema = z.object({ ask: z.boolean(), to: z.array(z.string()), topic: z.string(), question: z.string() });
@@ -566,23 +634,27 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
     if (!who) return null;
     await assertCap(`het antwoord van ${who.name}`, s, now, deps);
     const own = await ownBrief(who);
-    const system = `You are ${who.name}, one agent in a small AI-run company. Your job: ${who.about ?? who.name}.\nSpeak from YOUR OWN lessons and evidence below; say plainly when you have no data. ` +
+    const system = `You are ${who.name}, one agent in a small AI-run company. Your job: ${who.about ?? who.name}.\nSpeak from YOUR OWN lessons and evidence below. ` +
+      "relevant = false when nothing in your job, lessons or evidence bears on this: then you stay silent (leave the text empty) instead of saying you have no data or that it is outside your domain. " +
       "A colleague's claim is a hypothesis until it holds in your own numbers. Never promise to spend, post or change a live setting: those are Jarne's.";
+    let silent = false;
     if (t.kind === "pitch") {
       const r = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_review", model: config.models.cheap, effort: "low", schema: ReviewSchema, maxTokens: 900, system,
         prompt: `${memberName(asker)} pitches this to the team:\n${t.messages[0]?.text ?? t.topic}\n\nWhat others said:\n${transcript(msgs.slice(1)) || "- nobody yet"}\n\n${own.text}\n\n` +
-          "Your opinion from your own job (max 70 Dutch words), up to 3 concrete improvements (Dutch, one line each), verdict support/doubt/against." });
-      await db.councilMessage.create({ data: { threadId: id, author: who.id, role: "review", createdAt: at,
+          "relevant: does this pitch touch your own job, lessons or evidence? Only if so: your opinion from your own job (max 70 Dutch words), up to 3 concrete improvements (Dutch, one line each), verdict support/doubt/against." });
+      if (!isEmptyContribution(r.opinion, r.relevant)) await db.councilMessage.create({ data: { threadId: id, author: who.id, role: "review", createdAt: at,
         text: clip(`${r.opinion}${r.improvements.length ? ` Beter: ${r.improvements.slice(0, 3).join(" · ")}` : ""} (${r.verdict === "support" ? "steun" : r.verdict === "doubt" ? "twijfel" : "tegen"})`, 1200) } });
+      else silent = true;
     } else {
       const r = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_reply", model: config.models.cheap, effort: "low", schema: ReplySchema, maxTokens: 700, system,
         prompt: `${memberName(asker)} asks: ${t.messages[0]?.text ?? t.topic}\n\nConversation so far:\n${transcript(msgs.slice(1)) || "- nobody answered yet"}\n\n${own.text}\n\n` +
           "Answer in at most 80 Dutch words; cites: only lesson keys or URLs from your own lists above." });
       const cites = r.cites.filter((c) => own.cites.has(c)).slice(0, 4).map((c) => ({ type: c.startsWith("http") ? "evidence" : "lesson", ref: c, ...(c.startsWith("http") ? { url: c } : {}) }));
-      await db.councilMessage.create({ data: { threadId: id, author: who.id, role: "reply", text: clip(r.answer, 1200), cites: cites as object[], createdAt: at } });
+      if (!isEmptyContribution(r.answer, r.relevant)) await db.councilMessage.create({ data: { threadId: id, author: who.id, role: "reply", text: clip(r.answer, 1200), cites: cites as object[], createdAt: at } });
+      else silent = true;
     }
     await db.councilThread.update({ where: { id }, data: { pendingFor: t.pendingFor.filter((x) => x !== who!.id), rounds: 1 } });
-    return `${who.name} antwoordde`;
+    return silent ? `${who.name} zweeg (niets relevants)` : `${who.name} antwoordde`;
   }
   if (t.kind === "question") {
     // Everyone answered: the asker (or the CEO agent for Jarne's question) takes what it needs; that is fed back as guidance.
@@ -601,6 +673,11 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
     return "conclusie";
   }
   if (t.kind === "pitch" && t.stage === "review") {
+    // Nobody had anything relevant to say: the original plan goes on, without a revision call.
+    if (!msgs.slice(1).some((m) => m.role === "review")) {
+      await finishPitch(t, { plan: t.messages[0]?.text ?? "", changes: "", summary: "Niemand in het team had er iets relevants over; het oorspronkelijke plan gaat door.", fromTeam: false }, now);
+      return "pitch door zonder reacties";
+    }
     const pitcher = t.participants[0];
     if ((await messagesLastHour(pitcher, now)) >= s.perAgentHour) return null;
     await assertCap("de herziening van de pitch", s, now, deps);

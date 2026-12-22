@@ -17,6 +17,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting, updateSetting } from "../db.js";
 import { approvalCaption, approvalLines, approvalMedia, type ApprovalRow } from "./approvalView.js";
 import { formatIdea, formatPitch, ideaButtons } from "./ideas.js";
+import { feedbackLink as ideaFeedbackLink } from "./ideaFeedback.js";
 import { formatEur, startOfDay, startOfMonth, toEurCents } from "./money.js";
 import { approvalButtons, sendAlbum, sendMedia, sendText, type Button, type Media, type UrlButton } from "./telegram.js";
 
@@ -406,7 +407,9 @@ async function flushOutbox(now: Date, p: Policy, t: Transport, res: TickResult) 
     for (const i of ideas) {
       if (left > 0) {
         const sources = i.sources as { url: string }[];
-        const text = i.origin === "pitch" ? formatPitch({ ...i, sources }) : formatIdea({ ...i, sources });
+        // 22 Dec: every pitch carries the link to give (or dictate) feedback on the dashboard.
+        const feedbackUrl = ideaFeedbackLink(config.publicUrl, i.id);
+        const text = i.origin === "pitch" ? formatPitch({ ...i, sources }, { feedbackUrl }) : formatIdea({ ...i, sources }, { feedbackUrl });
         await t.text(text, ideaButtons(i.id));
         await record({ category: "idea", kind: "idea", text: i.title, status: "sent", chars: text.length }, now);
         res.ideas++;

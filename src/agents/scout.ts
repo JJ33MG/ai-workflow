@@ -11,7 +11,7 @@ import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import { IDEA_KINDS, tasteDigest } from "../lib/ideas.js";
 import { queueIdea } from "../lib/notify.js";
 import { collectBriefingData, formatBriefing } from "./ceo.js";
-import { runCalibration, runLab, runResearch, runRetro } from "./ideaLab.js";
+import { rebuildSteer, runCalibration, runLab, runResearch, runRetro } from "./ideaLab.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 const ID = "scout";
@@ -222,6 +222,8 @@ export const scoutAgent: AgentDefinition = {
     idea_research: (_p, ctx) => runResearch({ log: ctx.log, taskId: ctx.taskId }),
     idea_lab: (_p, ctx) => runLab({ origin: "daily", log: ctx.log, taskId: ctx.taskId }),
     idea_retro: (_p, ctx) => runRetro({ log: ctx.log, taskId: ctx.taskId }),
+    // Jarne's feedback (22 Dec) becomes "Jarne wil / wil niet" for the generator and the critic.
+    idea_feedback_learn: (_p, ctx) => rebuildSteer({ log: ctx.log, taskId: ctx.taskId }),
     idea_calibrate: (p, ctx) => runCalibration({ legacy: p.legacy === true, reason: typeof p.reason === "string" ? p.reason.slice(0, 60) : undefined, log: ctx.log, taskId: ctx.taskId }),
     // From chat: the lab's daily run, or a run on Jarne's own direction ("instructions").
     daily_ideas: (p, ctx) => {
@@ -241,10 +243,11 @@ export const scoutAgent: AgentDefinition = {
     idea_lab: "Elke ochtend om 06:37: ~20 ruwe ideeën, criticus + jouw smaak, debat over de top 5, hoogstens 2 pitches (na 08:00 op Telegram)",
     idea_retro: "Elke zondag om 05:23: wat gepitcht werd tegen wat jij koos; lessen en richtlijnen bijwerken, scorebord",
     idea_calibrate: "Elke zondag om 05:53 en na elke retro: de criticus op de ijkset (Crash Explainer en de Datawinkel moeten slagen, jouw afgewezen ideeën falen); waarschuwt en zet slechte richtlijnen terug",
+    idea_feedback_learn: "Na elke feedback van jou (getypt of ingesproken op Ideeën, of /waarom): \"Jarne wil / Jarne wil niet\" opnieuw samenvatten voor de bedenker en de criticus",
     daily_ideas: "Het ideeënlab nu draaien (in chat: optioneel een richting); hoogstens 2 pitches per dag",
     weekly_review: "Op vraag: wat is traag, gaat mis of doe je nog met de hand, en de 3 beste verbeteringen aan de Brain",
     think_about: "Op jouw vraag over één onderwerp: eerst bewijs zoeken, dan het lab (kandidaten, criticus, debat), hoogstens 2 pitches",
   },
   chatTasks: ["daily_ideas", "think_about"],
-  maxAttempts: { daily_ideas: 2, weekly_review: 2, think_about: 2, idea_research: 2, idea_lab: 2, idea_retro: 2, idea_calibrate: 2 },
+  maxAttempts: { daily_ideas: 2, weekly_review: 2, think_about: 2, idea_research: 2, idea_lab: 2, idea_retro: 2, idea_calibrate: 2, idea_feedback_learn: 2 },
 };
