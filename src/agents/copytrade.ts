@@ -16,6 +16,9 @@ import {
   summarize,
   timeExit,
   whatIfAll,
+  whatIfValue,
+  exitAt,
+  MAX_WHATIF_X,
   pnlEur,
   smartSignal,
   priceExit,
@@ -490,6 +493,7 @@ export async function listReports() {
 }
 
 let reportCache: { at: number; data: unknown } | null = null;
+const loggedOutliers = new Set<string>();
 
 /** Everything the dashboard shows: each strategy, the latest paper trades, and "what if we had copied every trade". */
 export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {}) {
@@ -512,7 +516,7 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
   });
   const recent = positions.slice(0, 40).map((p) => ({
     strategy: p.strategy, handle: p.handle, token: p.token, chain: p.chain, openedAt: p.openedAt, closedAt: p.closedAt, exitReason: p.exitReason,
-    eur: p.exitPrice != null ? pnlEur(p, p.exitPrice) : p.lastPrice != null ? pnlEur(p, sellPrice(p.lastPrice)) : null,
+    eur: p.exitPrice != null ? pnlEur(p, p.exitPrice) : p.lastPrice != null ? pnlEur(p, exitAt(p, p.lastPrice)) : null,
   }));
 
   const alerts = await db.copyAlert.findMany({ select: { userId: true, handle: true, side: true, token: true, tokenAddress: true, chain: true, priceUsd: true, receivedAt: true } });
@@ -527,10 +531,19 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
       try { for (const [k, v] of await prices(c, list.slice(i, i + 30))) now$.set(k, v.priceUsd); } catch { /* unpriced stays out */ }
     }
   }
+  // 22 Dec (audit): the venue's own costs (whatIfValue), and a result above 100x (a mispriced memecoin) is left out and logged.
+  const outliers = [...w.outliers.map((o) => o.token)];
   const openValued = w.open.map((o) => {
     const pr = now$.get(o.tokenAddress.toLowerCase());
-    return { ...o, eur: pr != null ? pnlEur({ stakeEur: STAKE_EUR, entryPrice: o.entryPrice }, sellPrice(pr)) : null };
+    const eur = pr != null ? whatIfValue(o, pr) : null;
+    if (pr != null && eur == null) outliers.push(o.token);
+    return { ...o, eur };
   });
+  const newOutliers = outliers.filter((t) => !loggedOutliers.has(t));
+  if (newOutliers.length) {
+    for (const t of newOutliers) loggedOutliers.add(t);
+    await agentLogger(ID).warn(`What-if: ${newOutliers.length} resultaat/resultaten boven ${MAX_WHATIF_X}x weggelaten (verkeerde prijs): ${[...new Set(newOutliers)].join(", ")}`).catch(() => undefined);
+  }
   const unrealized = openValued.reduce((s2, o) => s2 + (o.eur ?? 0), 0);
   const sorted = [...w.closed].sort((a, b) => b.eur - a.eur);
 
@@ -539,7 +552,7 @@ export async function copyTradeReport(deps: { prices?: PriceFn; now?: Date } = {
     feed: { total: alerts.length, last24h: alerts.filter((a) => now.getTime() - a.receivedAt.getTime() < 86_400_000).length },
     strategies, recent,
     whatIfAll: {
-      trades: w.opened, closed: w.closed.length, open: w.open.length, unpriced: openValued.filter((o) => o.eur == null).length,
+      trades: w.opened, closed: w.closed.length, open: w.open.length, unpriced: openValued.filter((o) => o.eur == null).length, outliers: [...new Set(outliers)],
       realizedEur: w.realizedEur, unrealizedEur: unrealized, totalEur: w.realizedEur + unrealized,
       stakedEur: w.opened * STAKE_EUR, winRate: w.winRate,
       best: sorted.slice(0, 3).map((c) => ({ token: c.token, handle: c.handle, eur: c.eur })),

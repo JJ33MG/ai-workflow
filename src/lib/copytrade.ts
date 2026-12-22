@@ -160,26 +160,40 @@ export interface WhatIfTrade { handle: string; token: string; tokenAddress: stri
  * "What if we had copied every trade in the feed": €10 per first buy of a coin by a trader, sold at that trader's
  * next sell of the coin, with the same costs as the paper strategies. Buys without a price are skipped.
  */
+/** (22 Dec) A what-if trade that returns more than this multiple is a mispriced memecoin, not a result: left out and named. */
+export const MAX_WHATIF_X = 100;
+
+/** One what-if trade's result at a market price, with the venue's own costs (Hyperliquid ~0.1%, on-chain COST); null above MAX_WHATIF_X. */
+export function whatIfValue(p: { chain?: string; entryPrice: number; side?: string | null }, price: number): number | null {
+  const exit = exitAt(p, price);
+  if (!(p.entryPrice > 0) || exit / p.entryPrice > MAX_WHATIF_X) return null;
+  return pnlEur({ stakeEur: STAKE_EUR, entryPrice: p.entryPrice, side: p.side }, exit);
+}
+
 export function whatIfAll(alerts: FeedAlert[]) {
   const open = new Map<string, WhatIfTrade>();
   const closed: (WhatIfTrade & { eur: number; closedAt: Date })[] = [];
+  const outliers: (WhatIfTrade & { exitPrice: number })[] = [];
   let opened = 0;
   for (const a of [...alerts].sort((x, y) => x.receivedAt.getTime() - y.receivedAt.getTime())) {
     if (a.priceUsd == null || !(a.priceUsd > 0)) continue;
     const key = `${a.userId}|${a.tokenAddress.toLowerCase()}`;
     if (a.side === "buy" && !open.has(key)) {
-      open.set(key, { handle: a.handle, token: a.token, tokenAddress: a.tokenAddress, chain: a.chain, entryPrice: buyPrice(a.priceUsd), openedAt: a.receivedAt });
+      open.set(key, { handle: a.handle, token: a.token, tokenAddress: a.tokenAddress, chain: a.chain, entryPrice: entryAt(a, a.priceUsd), openedAt: a.receivedAt });
       opened++;
     } else if (a.side === "sell" && open.has(key)) {
       const p = open.get(key)!;
       open.delete(key);
-      closed.push({ ...p, closedAt: a.receivedAt, eur: pnlEur({ stakeEur: STAKE_EUR, entryPrice: p.entryPrice }, sellPrice(a.priceUsd)) });
+      const eur = whatIfValue(p, a.priceUsd);
+      if (eur == null) outliers.push({ ...p, exitPrice: a.priceUsd });
+      else closed.push({ ...p, closedAt: a.receivedAt, eur });
     }
   }
   return {
     opened,
     closed,
     open: [...open.values()],
+    outliers,
     realizedEur: closed.reduce((s, c) => s + c.eur, 0),
     winRate: closed.length ? closed.filter((c) => c.eur > 0).length / closed.length : null,
   };

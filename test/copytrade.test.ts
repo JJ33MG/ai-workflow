@@ -117,6 +117,28 @@ describe("what if we had copied every trade", () => {
   });
 });
 
+// 22 Dec (audit): the what-if numbers charged 3% per side on Hyperliquid too, and one mispriced memecoin showed €380,375
+// unrealized on €52,760 staked.
+describe("what if: real venue costs and no mispriced outliers", () => {
+  const at = (m: number) => new Date(Date.UTC(2026, 11, 22, 10, m));
+  it("charges Hyperliquid its own small costs, not the on-chain 3%", async () => {
+    const { whatIfAll, HL_COST } = await import("../src/lib/copytrade.js");
+    const a = (o: Record<string, unknown>) => ({ userId: "u1", handle: "hl", token: "BTC", tokenAddress: "BTC", chain: "hyperliquid", priceUsd: 100, receivedAt: at(0), side: "buy", ...o });
+    const r = whatIfAll([a({}), a({ side: "sell", priceUsd: 110, receivedAt: at(5) })]);
+    expect(r.closed[0].eur).toBeCloseTo(10 * ((110 * (1 - HL_COST)) / (100 * (1 + HL_COST)) - 1), 6);
+  });
+  it("drops a result above 100x and names the token", async () => {
+    const { whatIfAll, whatIfValue, MAX_WHATIF_X } = await import("../src/lib/copytrade.js");
+    expect(MAX_WHATIF_X).toBe(100);
+    const a = (o: Record<string, unknown>) => ({ userId: "u1", handle: "x", token: "MOON", tokenAddress: "M", chain: "solana", priceUsd: 0.000001, receivedAt: at(0), side: "buy", ...o });
+    const r = whatIfAll([a({}), a({ side: "sell", priceUsd: 1, receivedAt: at(5) }), a({ userId: "u2", token: "OK", tokenAddress: "O", priceUsd: 1, receivedAt: at(1) }), a({ userId: "u2", token: "OK", tokenAddress: "O", side: "sell", priceUsd: 2, receivedAt: at(6) })]);
+    expect(r.closed.map((c) => c.token)).toEqual(["OK"]);
+    expect(r.outliers).toEqual([expect.objectContaining({ token: "MOON" })]);
+    expect(whatIfValue({ chain: "solana", entryPrice: 1 }, 500)).toBeNull();
+    expect(whatIfValue({ chain: "solana", entryPrice: 1 }, 2)).toBeCloseTo(10 * (2 * 0.97 - 1), 6);
+  });
+});
+
 describe("smart formula: confluence of good traders on a safe coin", () => {
   it("counts as good: profit on both boards and at least 20 trades in 30 days", async () => {
     const { followedBy } = await import("../src/lib/copytrade.js");
