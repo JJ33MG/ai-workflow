@@ -97,22 +97,25 @@ describe("live proof: the Meta Pixel id in the live bundle", () => {
 
 describe("Jarne's Meta step: one checked list, dringend, done only on live proof", () => {
   const item = LAUNCH.find((i) => i.id === "j-meta-pixel")!;
-  it("names every place, the variables and the €168 limit in plain words", () => {
+  it("names every place of the one-time setup in plain words, and leaves the campaign itself to the Brain", () => {
     expect(JARNE_PRIORITY["j-meta-pixel"].priority).toBe("dringend");
     const text = item.steps!.join("\n");
-    for (const must of ["business.facebook.com/settings", "events_manager2", "Generate access token", "VITE_META_PIXEL_ID", "META_PIXEL_ID", "META_CAPI_TOKEN", "180b3298-1101-43ef-82a7-75e605097d50", "EUR", "Europe/Prague", "billing_hub", "owned-domains", "dash.cloudflare.com", "Mignon / RoamGem", "168", "Campaign spending limit", "#videos"]) {
+    for (const must of ["919801391193736", "events_manager2", "Generate access token", "VITE_META_PIXEL_ID", "META_PIXEL_ID", "META_CAPI_TOKEN", "180b3298-1101-43ef-82a7-75e605097d50", "EUR", "Europe/Prague", "billing_hub", "owned-domains", "dash.cloudflare.com", "1515301598327692", "developers.facebook.com/apps", "Create & manage ads with Marketing API", "ads_management", "#videos", "Start de test", "#routify"]) {
       expect(text, must).toContain(must);
     }
+    // The manual campaign steps are gone: the Brain sets the €168 limit and the EU payer fields itself.
+    expect(text).not.toMatch(/Campaign spending limit|Beneficiary and payer/);
     expect(`${item.detail}\n${text}`).toMatch(/nooit in een chat/);
     expect(item.title).not.toMatch(/lanceringskit|j-/);
   });
-  it("stays open with the pixel live but no server token or ad account; done when all three are proven", () => {
+  it("stays open until the pixel, server token, ad account and the started test are all proven", () => {
     const live = { resendDns: null, legalFilled: null, indexNow: null, metaPixel: true, checkedAt: "2026-12-22T11:00:00.000Z" };
     const find = (v: ReturnType<typeof launchView>) => v.items.find((i) => i.id === "j-meta-pixel")!;
     expect(find(launchView({ setup: { metaCapi: false }, adsAccount: false }, {}, live)).status).toBe("todo");
     expect(find(launchView({ setup: { metaCapi: true }, adsAccount: false }, {}, live)).status).toBe("todo");
-    expect(find(launchView({ setup: { metaCapi: true }, adsAccount: true }, {}, { ...live, metaPixel: false })).status).toBe("todo");
-    const done = find(launchView({ setup: { metaCapi: true }, adsAccount: true }, {}, live));
+    expect(find(launchView({ setup: { metaCapi: true }, adsAccount: true }, {}, live)).status).toBe("todo");
+    expect(find(launchView({ setup: { metaCapi: true }, adsAccount: true, adsStarted: true }, {}, { ...live, metaPixel: false })).status).toBe("todo");
+    const done = find(launchView({ setup: { metaCapi: true }, adsAccount: true, adsStarted: true }, {}, live));
     expect(done).toMatchObject({ status: "done", auto: true });
   });
 });

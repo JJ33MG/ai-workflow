@@ -13,3 +13,10 @@ export declare function adsModel(
   findings: string[];
 };
 export declare function adsBlock(s: Record<string, unknown> | null, now?: Date): HTMLElement;
+export declare function setupModel(setup: Record<string, unknown> | null | undefined): {
+  status: string;
+  text: string;
+  canStart: boolean;
+  canPause: boolean;
+  paused: string[];
+};

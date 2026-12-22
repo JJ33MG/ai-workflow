@@ -1,10 +1,11 @@
 // The RoamGem ads watcher (Jarne, 22 Dec: "€8 per dag", 21 days, €168; plan docs/roamgem-reset-en-ads-dec-2026.md).
 // Three times a day (08:17, 14:17, 20:17 Prague) it reads the test campaign's numbers from Meta (Marketing API insights,
 // read-only with ads_read), joins them with RoamGem's own numbers per ad (/api/stats channels.campaigns30d, already
-// fetched hourly into `routify.stats`) and applies the stop rules (lib/roamgemAds.ts). It never changes or spends
-// anything: pausing needs ads_management, which the Brain does not have, so a broken rule becomes ONE urgent() line
-// to Jarne with the exact ad to switch off (once per ad/rule), plus one digest line a day. Without the pixel or an ad
-// account it only shows "wacht op Jarne" and calls nothing.
+// fetched hourly into `routify.stats`) and applies the stop rules (lib/roamgemAds.ts). Since 22 Dec, when the Brain
+// built and started the test itself (agents/roamgemAdsManager.ts, "Start de test"), it carries the rules out: it PAUSES
+// a losing ad, ad set or the whole campaign (never raises a budget or cap) and tells Jarne in the digest; only a pause
+// that fails, or a campaign it did not build, becomes ONE urgent() line with the exact ad to switch off (once per
+// ad/rule). One digest line a day. Without the pixel or an ad account it only shows "wacht op Jarne" and calls nothing.
 import { getSetting, setSetting } from "../db.js";
 import { metaConnectionFor } from "../integrations/meta.js";
 import { toDigest, urgent, pragueClock } from "../lib/notify.js";
@@ -13,6 +14,9 @@ import {
   ADS_SETTINGS_KEY, ADS_STATE_KEY, type AdsSettings, type AdsState, type MetaAdRow, type MetaDayRow, type RoamGemCampaignRow,
   adsSettings, digestLine, evaluateRules, joinAds, resultsByContent, summarize, testDay, totalBudgetEur,
 } from "../lib/roamgemAds.js";
+import { ADS_SETUP_KEY, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
+import { agentLogger } from "../lib/logger.js";
+import { type AdsSetup, pauseObject, realManagerDeps } from "./roamgemAdsManager.js";
 import type { TaskContext } from "./types.js";
 
 /** Marketing API version for insights (Graph v25.0 is available until July 2028); META_ADS_GRAPH_VERSION overrides. */
@@ -27,6 +31,10 @@ export interface AdsDeps {
   campaignRows: () => Promise<RoamGemCampaignRow[] | null>;
   send: (text: string) => Promise<void>;
   digest: (line: string) => Promise<void>;
+  /** The Brain's own campaign id when it built and started the test (agents/roamgemAdsManager.ts); then it pauses itself. */
+  managed?: () => Promise<string | null>;
+  /** Pause one object (only ever PAUSED); true when done. */
+  pause?: (a: PauseAction) => Promise<boolean>;
 }
 
 export const realAdsDeps = (): AdsDeps => ({
@@ -42,6 +50,11 @@ export const realAdsDeps = (): AdsDeps => ({
   campaignRows: async () => (await getSetting<{ channels?: { campaigns30d?: RoamGemCampaignRow[] } }>("routify.stats"))?.channels?.campaigns30d ?? null,
   send: (text) => urgent(text, { kind: "roamgem_ads" }),
   digest: (line) => toDigest("roamgem", line, { kind: "roamgem_ads", key: "roamgem-ads" }),
+  managed: async () => {
+    const s = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+    return s?.campaignId && (s.status === "active" || s.status === "paused") ? s.campaignId : null;
+  },
+  pause: (a) => pauseObject(a.id, a.reason, { log: agentLogger("routify") }, realManagerDeps(), a.level),
 });
 
 /** A Graph error never carries the token into a log or the dashboard. */
@@ -134,8 +147,24 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     const allOff = adList.length > 0 && adList.every((a) => a.effective_status && a.effective_status !== "ACTIVE");
     const findings = evaluateRules({ ads: joined.ads, adsets: joined.adsets, days: dayRows, settings, day, campaignOff: allOff });
     const alerted = new Set(prev?.alerted ?? []);
+    // The Brain built the test itself: it carries out the stop rules (pause only) and tells Jarne in the digest.
+    const campaignId = deps.managed ? await deps.managed() : null;
+    const actions = campaignId && deps.pause ? pauseActions(findings, joined.ads, joined.adsets, campaignId) : [];
     for (const f of findings) {
-      if (!f.urgent || alerted.has(f.key)) continue;
+      if (alerted.has(f.key)) continue;
+      const act = actions.find((a) => a.key === f.key);
+      if (act) {
+        const done = await deps.pause!(act).catch(async (err) => {
+          await ctx.log.warn(`RoamGem-reclame: pauzeren mislukt (${(err as Error).message.slice(0, 200)})`, undefined, ctx.taskId);
+          return false;
+        });
+        if (done) {
+          await deps.digest(`RoamGem-reclame: zelf uitgezet (${act.level}): ${f.action}`);
+          alerted.add(f.key);
+          continue;
+        }
+      }
+      if (!f.urgent) continue;
       await deps.send(`RoamGem-reclame: ${f.action} (Ads Manager: https://adsmanager.facebook.com/adsmanager/manage/ads?act=${account.replace(/^act_/, "")})`);
       alerted.add(f.key);
     }

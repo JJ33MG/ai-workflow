@@ -21,12 +21,13 @@ import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calend
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
 import { adsView } from "./agents/roamgemAds.js";
+import { adsSetupView } from "./agents/roamgemAdsManager.js";
 import { ADS_SETTINGS_KEY, adsSettings, type AdsSettings } from "./lib/roamgemAds.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
 import { decide, resendPending } from "./lib/approvals.js";
 import { videoLibrary } from "./lib/videoPosts.js";
 import { agentLogger } from "./lib/logger.js";
-import { enqueue } from "./lib/tasks.js";
+import { enqueue, enqueueOnce } from "./lib/tasks.js";
 import { savePolicy, telegramOverview, toDigest } from "./lib/notify.js";
 import { createPitch, parsePitch } from "./lib/pitches.js";
 import { VOTES, applyVote } from "./lib/ideaVotes.js";
@@ -127,7 +128,17 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
   // 22 Dec: the RoamGem ads watcher (agents/roamgemAds.ts): its last state, and the few fields Claude may set (the start
   // day, the ad account, the campaign name). The budget (€8 a day, 21 days) is Jarne's and is not changed here.
   app.get("/api/roamgem/ads", requireAdmin, async (_req, res) => {
-    res.json(await adsView());
+    res.json({ ...(await adsView()), setup: await adsSetupView() });
+  });
+  // 22 Dec (Jarne: "1 keer instellen, daarna doet de Brain het"): the one action. The €168 was approved by Jarne, so no
+  // approval card; the manager refuses a total above that (lib/roamgemAdsPlan.ts budgetGuard).
+  app.post("/api/roamgem/ads/start", requireAdmin, async (_req, res) => {
+    await enqueueOnce("routify", "ads_start", {}, { maxAttempts: 4 });
+    res.json({ message: "De reclametest wordt opgebouwd en gestart (een paar minuten: Meta verwerkt eerst de video's)" });
+  });
+  app.post("/api/roamgem/ads/pause", requireAdmin, async (_req, res) => {
+    await enqueueOnce("routify", "ads_pause", {}, { maxAttempts: 3 });
+    res.json({ message: "De reclametest wordt gepauzeerd" });
   });
   app.post("/api/roamgem/ads", requireAdmin, async (req, res) => {
     const b = (req.body ?? {}) as { start?: unknown; adAccountId?: unknown; campaign?: unknown };

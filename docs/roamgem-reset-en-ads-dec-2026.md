@@ -259,3 +259,65 @@ Bronnen: Google, YouTube Data API (videos.update / videos.delete, quota) · Meta
 321167023127050 en 132073386867900 · eigen code: `src/lib/youtube.ts`, `src/integrations/meta.ts`,
 `src/agents/youtubeUpload.ts`, `roadgem/frontend/src/lib/pixel.ts` · live: /api/youtube/stats, /api/videos/upload-queue,
 /api/videos/library en /api/videos/approved (22 dec, 14:41 UTC).
+
+---
+
+## 6. Eén keer instellen, daarna draait de Brain de test zelf (22 dec, avond)
+
+Jarne: "Is er een manier waardoor jij dit allemaal kan automatiseren? Dat ik dit gewoon 1 keer instel en daarna jij dit
+allemaal kan doen?" Ja. Jarne stelt Meta één keer in (stappenlijst: to-do "Reclame op Instagram en Facebook",
+`j-meta-pixel` in `src/routifyLaunch.ts`) en klikt **Start de test** op de RoamGem-pagina van het dashboard.
+
+### Toegang: gekozen weg
+
+**Gekozen: de bestaande koppeling "RoamGem opnieuw koppelen" vraagt voortaan ook `ads_management`** (alleen voor
+RoamGem: `scopesFor` in `src/integrations/meta.ts`; de andere bedrijven houden hun rechten, zodat hun koppeling nooit
+afhangt van de reclamerechten van de app). Waarom:
+- Meta: een app die alleen het **eigen** advertentieaccount beheert, heeft genoeg aan het laagste niveau ("Limited
+  access", tot 4 mei 2026 "Ads Management Standard Access") met `ads_read` + `ads_management`; geen App Review, zolang
+  de gebruiker die koppelt beheerder van de app en van het advertentieaccount is. Advanced/Full access is alleen nodig
+  voor advertentieaccounts van anderen.
+- De app moet de use case **Create & manage ads with Marketing API** hebben (anders weigert Facebook de scope); dat is
+  één klik in het App Dashboard (stap 6 van de lijst).
+- De lange gebruikerstoken van de koppeling geldt ongeveer 60 dagen; de test duurt 21 dagen. Verloopt hij, dan meldt de
+  watcher "koppel RoamGem opnieuw".
+- Minder stappen dan een **systeemgebruiker** (Business Settings → Users → System users: app aan het portfolio hangen,
+  systeemgebruiker maken, advertentieaccount, pagina, Instagram en dataset toewijzen, systeemgebruiker rol in de app
+  geven, token genereren met verloop "Never", token in Railway plakken). Die weg blijft mogelijk als plan B: zet de token
+  als Railway-variabele **`META_ADS_TOKEN`** (service ai-workflow); die gaat dan vóór de koppeling.
+
+Waar de token staat: de koppeling bewaart hem in de setting `meta.connection.routify` (`userToken`), net als de
+paginatoken voor het posten; `META_ADS_TOKEN` (Railway) heeft voorrang. Hij komt nooit in een log, setting met
+resultaten, Telegram of het dashboard (getest).
+
+### Wat de Brain doet na "Start de test" (`src/agents/roamgemAdsManager.ts`, taak `routify:ads_start`)
+
+Marketing API v25.0 (`META_ADS_GRAPH_VERSION` overschrijft). Elk object wordt eerst op naam gezocht (veilig om opnieuw
+te draaien):
+1. Controleert: budget ≤ wat Jarne goedkeurde (€168; een hoger totaal wordt geweigerd tot Jarne een nieuw bedrag geeft,
+   veld `approvedTotalEur` in `roamgem.ads`), token met `ads_management`, pagina RoamGem gekoppeld, account in EUR en actief.
+2. `POST act_…/campaigns`: `roamgem-test-jan`, `OUTCOME_TRAFFIC`, `daily_budget` 800 (cent), `spend_cap` 16800 = de harde
+   rem, PAUSED. Bestaat ze al met een hogere limiet of budget: alleen verlagen, nooit verhogen.
+3. `POST act_…/adsets`: `LANDING_PAGE_VIEWS`, `IMPRESSIONS`, NL BE DE AT GB, 25-65 (Advantage+-doelgroep uit, zodat de
+   leeftijd hard is), Instagram Reels + Stories en Facebook Reels + Stories, mobiel, `dsa_beneficiary` RoamGem en
+   `dsa_payor` Mignon (verplicht voor de EU).
+4. Per mixvideo (RoamGem 39-43, versie B uit de bibliotheek, `social.videoUrl`): `POST act_…/advideos` (file_url),
+   wachten tot Meta hem verwerkt heeft, de voorkeursminiatuur, `POST act_…/adcreatives` (`video_data` met pagina,
+   `instagram_user_id`, eerste regel van de caption, kop "Plan your road trip free", LEARN_MORE naar
+   https://roamgem.com/plan, `url_tags` met de UTM) en `POST act_…/ads` (naam rg39-hallstatt … rg43-cinque, de pixel
+   919801391193736 via `tracking_specs`).
+5. Zet de advertenties, de set en als laatste de campagne op ACTIVE, en zet `roamgem.ads.start` op vandaag.
+DRY_RUN: geen enkele aanroep; de exacte payloads komen in het logboek en in `roamgem.ads.setup`.
+
+Daarna past de watcher (3× per dag) de stopregels **zelf** toe: advertentie, set of hele campagne op PAUSED, met één
+digestregel "zelf uitgezet". Alleen als pauzeren mislukt, krijgt Jarne een `urgent()`. Een dag boven 1,75× blijft een
+melding (de limiet van €168 houdt). Pauzeren van alles: knop **Pauzeer** (taak `routify:ads_pause`).
+
+Bronnen (opgezocht 22 dec; developers.facebook.com was vanuit deze sessie niet direct te openen, dus via zoekresultaten
+van Meta's eigen pagina's): Marketing API Authorization (https://developers.facebook.com/docs/marketing-api/get-started/authorization),
+Marketing API access tier / changelog 4 mei 2026 (https://developers.facebook.com/documentation/ads-commerce/marketing-api/marketing-api-changelog),
+System users (https://developers.facebook.com/docs/marketing-api/system-users/overview), Advantage campaign budget en
+`is_adset_budget_sharing_enabled` (https://developers.facebook.com/docs/marketing-api/bidding/guides/advantage-campaign-budget),
+EU DSA-velden (https://developers.facebook.com/blog/post/2023/05/16/new-marketing-mpa-api-requirements-for-facebook-and-instagram-ads-targeting-eu/),
+v22 `instagram_user_id` (https://developers.facebook.com/docs/marketing-api/marketing-api-changelog/version22.0),
+Graph API v25/v26 (https://developers.facebook.com/docs/graph-api/changelog).

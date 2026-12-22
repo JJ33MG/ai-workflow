@@ -19,6 +19,13 @@ const SCOPES = [
   // ads_read (Meta's Page reference). Read-only; nothing is ever spent or changed in ads.
   "ads_read",
 ];
+/**
+ * 22 Dec (Jarne: "1 keer instellen, daarna doet de Brain het"): RoamGem's link also asks ads_management, so the Brain can
+ * build, start and pause the paid test on the RoamGem ad account itself (agents/roamgemAdsManager.ts). Only for RoamGem:
+ * the other businesses keep their scopes, so their relink never depends on the app's Marketing API access.
+ */
+export const ADS_SCOPES = ["ads_management"];
+export const scopesFor = (business: string) => (business === "routify" || business === "roadgem" ? [...SCOPES, ...ADS_SCOPES] : SCOPES);
 const CONNECTION_KEY = "meta.connection";
 const PENDING_KEY = "meta.oauth.pending";
 
@@ -64,7 +71,7 @@ export async function buildAuthUrl(business = SHOP): Promise<string> {
     client_id: config.meta.appId,
     redirect_uri: redirectUri(),
     state,
-    scope: SCOPES.join(","),
+    scope: scopesFor(business).join(","),
     response_type: "code",
   });
   return `https://www.facebook.com/${config.meta.graphVersion}/dialog/oauth?${params}`;

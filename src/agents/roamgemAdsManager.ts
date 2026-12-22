@@ -1,0 +1,258 @@
+// RoamGem traction test, the ads MANAGER (Jarne, 22 Dec: set Meta up ONCE, then the Brain runs the paid test itself).
+// "Start de test" on the dashboard (POST /api/roamgem/ads/start → task routify:ads_start) builds, idempotently, the
+// campaign roamgem-test-jan (PAUSED, daily budget €8, spend cap €168 = the hard brake), its ad set and one ad per mix
+// video (RoamGem 39-43, version B), then switches them on and records the start day. The €168 was approved by Jarne on
+// 22 Dec, so there is no approval card; a larger total is refused until he gives a new amount (lib/roamgemAdsPlan.ts).
+// The watcher (agents/roamgemAds.ts) then pauses losing ads itself via pauseObject(). The manager never raises a budget
+// or a cap, respects DRY_RUN (logs the exact payloads, calls nothing), and never writes the token anywhere.
+//
+// Token: META_ADS_TOKEN (a Railway variable: a system-user token, if Jarne ever makes one) or else the long-lived user
+// token of the RoamGem Meta connection (setting meta.connection.routify, from "RoamGem opnieuw koppelen" on the Video's
+// page, which since 22 Dec asks ads_management for RoamGem). It needs ads_management on the ad account.
+import { config } from "../config.js";
+import { getSetting, setSetting } from "../db.js";
+import { metaConnectionFor } from "../integrations/meta.js";
+import { toDigest, pragueClock } from "../lib/notify.js";
+import { videoLibrary } from "../lib/videoPosts.js";
+import { ADS_SETTINGS_KEY, adsSettings } from "../lib/roamgemAds.js";
+import {
+  ADS_SETUP_KEY, ADSET_NAME, DEFAULT_PIXEL_ID, type AdVideo, type Fields, type ManagerSettings,
+  adFields, adsetFields, budgetGuard, campaignFields, capFix, creativeFields, pickAdVideos,
+} from "../lib/roamgemAdsPlan.js";
+import type { TaskContext } from "./types.js";
+
+export const ADS_GRAPH = () => `https://graph.facebook.com/${process.env.META_ADS_GRAPH_VERSION?.trim() || "v25.0"}`;
+
+export interface AdsSetup {
+  status: "idle" | "building" | "active" | "paused" | "blocked" | "dry_run";
+  note?: string;
+  updatedAt: string;
+  adAccountId?: string;
+  campaignId?: string;
+  adsetId?: string;
+  videos: Record<string, string>;
+  creatives: Record<string, string>;
+  ads: Record<string, string>;
+  startedAt?: string;
+  pausedAt?: string;
+  /** What the Brain paused itself (stop rules), newest first. */
+  paused?: { at: string; level: string; id: string; reason: string }[];
+  /** DRY_RUN: the exact calls it would have made (no token). */
+  dryRun?: { method: string; path: string; fields: Fields }[];
+}
+
+export interface ManagerDeps {
+  fetchFn: typeof fetch;
+  now: Date;
+  dryRun: boolean;
+  token: () => Promise<string | null>;
+  connection: () => Promise<{ pageId: string; instagramId: string | null } | null>;
+  library: () => Promise<{ title: string; social?: { videoUrl: string; caption: string } }[]>;
+  digest: (line: string) => Promise<void>;
+  sleep: (ms: number) => Promise<void>;
+  /** How often to look whether Meta finished processing an uploaded video (default 18 × 10 s). */
+  pollTries?: number;
+}
+
+export const realManagerDeps = (): ManagerDeps => ({
+  fetchFn: fetch,
+  now: new Date(),
+  dryRun: config.dryRun,
+  token: async () => process.env.META_ADS_TOKEN?.trim() || (await metaConnectionFor("routify"))?.userToken || null,
+  connection: async () => {
+    const c = await metaConnectionFor("routify");
+    return c ? { pageId: c.pageId, instagramId: c.instagramId } : null;
+  },
+  library: () => videoLibrary(),
+  digest: (line) => toDigest("roamgem", line, { kind: "roamgem_ads", key: "roamgem-ads-manager" }),
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+});
+
+const scrub = (msg: string, token: string) => (token ? msg.split(token).join("***") : msg).slice(0, 300);
+
+export class GraphError extends Error {
+  constructor(message: string, readonly code?: number) { super(message); }
+}
+
+async function call<T>(deps: ManagerDeps, token: string, method: "GET" | "POST", path: string, fields: Fields = {}): Promise<T> {
+  const url = `${ADS_GRAPH()}/${path}`;
+  // The token goes in the query for a GET (never logged) and in the body for a POST.
+  const res = method === "GET"
+    ? await deps.fetchFn(`${url}?${new URLSearchParams({ ...fields, access_token: token })}`, { signal: AbortSignal.timeout(30_000) })
+    : await deps.fetchFn(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...fields, access_token: token }), signal: AbortSignal.timeout(60_000) });
+  const body = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number; error_user_msg?: string } };
+  if (!res.ok || body.error) throw new GraphError(scrub(`${body.error?.error_user_msg || body.error?.message || `HTTP ${res.status}`}`, token), body.error?.code);
+  return body;
+}
+
+const emptySetup = (now: Date): AdsSetup => ({ status: "idle", updatedAt: now.toISOString(), videos: {}, creatives: {}, ads: {} });
+export const adsSetupView = async () => (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(new Date(0));
+
+async function managerSettings(): Promise<ManagerSettings> {
+  const raw = (await getSetting<Partial<ManagerSettings>>(ADS_SETTINGS_KEY)) ?? {};
+  return { ...adsSettings(raw), pixelId: raw.pixelId, dsaBeneficiary: raw.dsaBeneficiary, dsaPayor: raw.dsaPayor, approvedTotalEur: raw.approvedTotalEur };
+}
+
+/** "Start de test": build (or find) everything, then switch it on. Safe to re-run: every object is looked up by name first. */
+export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<AdsSetup> {
+  const prev = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(deps.now);
+  const setup: AdsSetup = { ...prev, videos: { ...prev.videos }, creatives: { ...prev.creatives }, ads: { ...prev.ads }, dryRun: undefined, updatedAt: deps.now.toISOString() };
+  const save = async (patch: Partial<AdsSetup>) => {
+    Object.assign(setup, patch, { updatedAt: deps.now.toISOString() });
+    await setSetting(ADS_SETUP_KEY, setup);
+    return setup;
+  };
+  const block = async (note: string) => {
+    await ctx.log.warn(`RoamGem-reclame niet gestart: ${note}`, undefined, ctx.taskId);
+    return save({ status: "blocked", note });
+  };
+
+  const settings = await managerSettings();
+  const budget = budgetGuard(settings);
+  if (!budget.ok) return block(budget.reason);
+  const { videos, missing } = pickAdVideos(await deps.library());
+  if (!videos.length) return block(`geen video's in de bibliotheek (${missing.join(", ")})`);
+  const pixelId = settings.pixelId?.trim() || DEFAULT_PIXEL_ID;
+  const name = settings.campaign ?? "roamgem-test-jan";
+
+  // DRY_RUN: no network at all; the exact payloads go to the log and the setup state.
+  if (deps.dryRun) {
+    const ph = (x: string) => `<${x}>`;
+    const plan: { method: string; path: string; fields: Fields }[] = [
+      { method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/campaigns`, fields: campaignFields(name, budget.dailyCents, budget.capCents) },
+      { method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/adsets`, fields: adsetFields(ph("campaign_id"), settings) },
+    ];
+    for (const v of videos) {
+      plan.push({ method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/advideos`, fields: { file_url: v.videoUrl, name: v.name } });
+      plan.push({ method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/adcreatives`, fields: creativeFields(v, { videoId: ph(`video_${v.name}`), imageUrl: ph("thumbnail"), pageId: ph("page_id"), instagramId: ph("instagram_user_id") }) });
+      plan.push({ method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/ads`, fields: adFields(v.name, ph("adset_id"), ph(`creative_${v.name}`), pixelId) });
+    }
+    for (const p of plan) await ctx.log.info(`DRY_RUN RoamGem-reclame ${p.method} ${p.path} ${JSON.stringify(p.fields)}`, undefined, ctx.taskId);
+    return save({ status: "dry_run", note: `DRY_RUN: ${plan.length} aanroepen gelogd, niets naar Meta gestuurd${missing.length ? ` (ontbreekt: ${missing.join(", ")})` : ""}`, dryRun: plan });
+  }
+
+  const token = await deps.token();
+  if (!token) return block("geen Meta-token: koppel RoamGem opnieuw op de pagina Video's (met reclamerechten)");
+  const conn = await deps.connection();
+  if (!conn?.pageId) return block("geen Facebook-pagina RoamGem gekoppeld: koppel RoamGem opnieuw op de pagina Video's");
+  const g = <T>(method: "GET" | "POST", path: string, fields?: Fields) => call<T>(deps, token, method, path, fields);
+
+  try {
+    const perms = await g<{ data?: { permission: string; status: string }[] }>("GET", "me/permissions").catch(() => ({ data: undefined }));
+    // A system-user token lists its permissions too; only refuse when the list is there and lacks ads_management.
+    if (perms.data && !perms.data.some((p) => p.permission === "ads_management" && p.status === "granted")) {
+      return block("de Meta-koppeling mist het recht ads_management: koppel RoamGem opnieuw op de pagina Video's en zet bij Facebook alle vinkjes aan");
+    }
+    let account = settings.adAccountId;
+    if (!account) {
+      const list = await g<{ data?: { id: string; name?: string }[] }>("GET", "me/adaccounts", { fields: "id,name,currency", limit: "200" });
+      const all = list.data ?? [];
+      account = all.find((a) => /roam\s*gem/i.test(a.name ?? ""))?.id ?? (all.length === 1 ? all[0].id : null);
+      if (!account) return block(all.length ? `welk advertentieaccount? ${all.length} gevonden, geen met RoamGem in de naam` : "geen advertentieaccount zichtbaar voor de koppeling");
+      await setSetting(ADS_SETTINGS_KEY, { ...settings, adAccountId: account });
+    }
+    const acct = await g<{ currency?: string; account_status?: number }>("GET", account, { fields: "currency,account_status" });
+    if (acct.currency && acct.currency !== "EUR") return block(`het advertentieaccount rekent in ${acct.currency}, niet in EUR`);
+    if (acct.account_status !== undefined && acct.account_status !== 1) return block(`het advertentieaccount is niet actief (status ${acct.account_status}): kijk de betaalkaart na in Meta`);
+    await save({ status: "building", note: "bezig met opbouwen", adAccountId: account });
+
+    // 1. Campaign (by name), PAUSED with the cap; an existing one only gets its cap/budget lowered, never raised.
+    const filt = (field: string, value: string) => JSON.stringify([{ field, operator: "EQUAL", value }]);
+    const found = await g<{ data?: { id: string; name: string; spend_cap?: string; daily_budget?: string }[] }>("GET", `${account}/campaigns`, { fields: "id,name,status,spend_cap,daily_budget", filtering: filt("name", name) });
+    let campaignId = found.data?.find((c) => c.name === name)?.id;
+    if (campaignId) {
+      const fix = capFix(found.data!.find((c) => c.id === campaignId)!, budget.dailyCents, budget.capCents);
+      if (fix) await g("POST", campaignId, fix);
+    } else {
+      campaignId = (await g<{ id: string }>("POST", `${account}/campaigns`, campaignFields(name, budget.dailyCents, budget.capCents))).id;
+    }
+    await save({ campaignId });
+
+    // 2. Ad set (by name, inside the campaign).
+    const sets = await g<{ data?: { id: string; name: string }[] }>("GET", `${campaignId}/adsets`, { fields: "id,name" });
+    const adsetId = sets.data?.find((s) => s.name === ADSET_NAME)?.id ?? (await g<{ id: string }>("POST", `${account}/adsets`, adsetFields(campaignId, settings))).id;
+    await save({ adsetId });
+
+    // 3. One ad per video (by name, inside the ad set): video upload → thumbnail → creative → ad.
+    const existing = await g<{ data?: { id: string; name: string }[] }>("GET", `${adsetId}/ads`, { fields: "id,name" });
+    for (const v of videos) {
+      const hit = existing.data?.find((a) => a.name === v.name);
+      if (hit) { setup.ads[v.name] = hit.id; continue; }
+      const creativeId = setup.creatives[v.name] ?? (await makeCreative(v, account, conn, setup, g, deps));
+      setup.creatives[v.name] = creativeId;
+      await save({});
+      setup.ads[v.name] = (await g<{ id: string }>("POST", `${account}/ads`, adFields(v.name, adsetId, creativeId, settings.pixelId?.trim() || DEFAULT_PIXEL_ID))).id;
+      await save({});
+    }
+
+    // 4. Switch on: ads, ad set, then the campaign last (nothing spends before the whole tree is there).
+    //    What a stop rule paused stays paused (a restart never brings a losing ad back).
+    const ruled = new Set((setup.paused ?? []).filter((p) => p.level !== "campaign").map((p) => p.id));
+    for (const id of Object.values(setup.ads)) if (!ruled.has(id)) await g("POST", id, { status: "ACTIVE" });
+    if (!ruled.has(adsetId)) await g("POST", adsetId, { status: "ACTIVE" });
+    await g("POST", campaignId, { status: "ACTIVE" });
+    const today = pragueClock(deps.now).day;
+    const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
+    if (!adsSettings(raw).start) await setSetting(ADS_SETTINGS_KEY, { ...raw, start: today, adAccountId: account });
+    await ctx.log.info(`RoamGem-reclame gestart: campagne ${name}, ${Object.keys(setup.ads).length} advertenties, €${settings.dailyEur}/dag, limiet €${budget.capCents / 100}`, undefined, ctx.taskId);
+    await deps.digest(`RoamGem-reclame gestart: ${Object.keys(setup.ads).length} advertenties, €${settings.dailyEur} per dag, harde limiet €${budget.capCents / 100}${missing.length ? ` (ontbreekt: ${missing.join(", ")})` : ""}`);
+    return save({ status: "active", startedAt: setup.startedAt ?? deps.now.toISOString(), note: `loopt sinds ${today}`, pausedAt: undefined });
+  } catch (err) {
+    const e = err as GraphError;
+    await save({ status: "blocked", note: `Meta weigerde: ${e.message}` });
+    // A permission or validation error will not pass by retrying; a network hiccup does (the task is retried).
+    if (e.code !== undefined) return setup;
+    throw err;
+  }
+}
+
+async function makeCreative(
+  v: AdVideo, account: string, conn: { pageId: string; instagramId: string | null }, setup: AdsSetup,
+  g: <T>(method: "GET" | "POST", path: string, fields?: Fields) => Promise<T>, deps: ManagerDeps,
+): Promise<string> {
+  let videoId = setup.videos[v.name];
+  if (!videoId) {
+    const listed = await g<{ data?: { id: string; title?: string }[] }>("GET", `${account}/advideos`, { fields: "id,title", limit: "100" });
+    videoId = listed.data?.find((x) => x.title === v.name)?.id ?? (await g<{ id: string }>("POST", `${account}/advideos`, { file_url: v.videoUrl, name: v.name, title: v.name })).id;
+    setup.videos[v.name] = videoId;
+    await setSetting(ADS_SETUP_KEY, setup);
+  }
+  // Meta processes the upload first; the creative needs a thumbnail from it.
+  let imageUrl = "";
+  for (let i = 0; i < (deps.pollTries ?? 18); i++) {
+    const s = await g<{ status?: { video_status?: string } }>("GET", videoId, { fields: "status" });
+    if (s.status?.video_status === "ready") {
+      const th = await g<{ data?: { uri: string; is_preferred?: boolean }[] }>("GET", `${videoId}/thumbnails`, { fields: "uri,is_preferred" });
+      imageUrl = (th.data?.find((t) => t.is_preferred) ?? th.data?.[0])?.uri ?? "";
+      if (imageUrl) break;
+    }
+    if (s.status?.video_status === "error") throw new GraphError(`Meta kon video ${v.name} niet verwerken`, 0);
+    await deps.sleep(10_000);
+  }
+  if (!imageUrl) throw new Error(`video ${v.name} is nog niet verwerkt door Meta; de taak probeert het straks opnieuw`);
+  return (await g<{ id: string }>("POST", `${account}/adcreatives`, creativeFields(v, { videoId, imageUrl, pageId: conn.pageId, instagramId: conn.instagramId }))).id;
+}
+
+/** Pause one object (stop rule or Jarne's pause button). Only ever sets PAUSED. DRY_RUN logs instead. */
+export async function pauseObject(id: string, reason: string, ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps(), level = "ad"): Promise<boolean> {
+  if (deps.dryRun) {
+    await ctx.log.info(`DRY_RUN RoamGem-reclame POST ${id} {"status":"PAUSED"} (${reason})`, undefined, ctx.taskId);
+    return false;
+  }
+  const token = await deps.token();
+  if (!token) return false;
+  await call(deps, token, "POST", id, { status: "PAUSED" });
+  const setup = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(deps.now);
+  const paused = [{ at: deps.now.toISOString(), level, id, reason: reason.slice(0, 200) }, ...(setup.paused ?? [])].slice(0, 30);
+  await setSetting(ADS_SETUP_KEY, { ...setup, paused, ...(level === "campaign" ? { status: "paused", pausedAt: deps.now.toISOString(), note: reason.slice(0, 200) } : {}), updatedAt: deps.now.toISOString() });
+  await ctx.log.info(`RoamGem-reclame: ${level} ${id} gepauzeerd (${reason.slice(0, 160)})`, undefined, ctx.taskId);
+  return true;
+}
+
+/** Jarne's pause button: the whole campaign off. */
+export async function pauseAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<AdsSetup> {
+  const setup = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(deps.now);
+  if (!setup.campaignId) return setup;
+  await pauseObject(setup.campaignId, "gepauzeerd met de knop op het dashboard", ctx, deps, "campaign");
+  return (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+}
