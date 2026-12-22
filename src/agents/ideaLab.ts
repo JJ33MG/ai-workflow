@@ -287,7 +287,8 @@ export async function revertGuidance(version: number, now = new Date()) {
 export const DEMAND_RUN_KEY = "ideas.demandRun";
 export const DEMAND_CACHE_KEY = "ideas.demandCache";
 export const DEMAND_CURSOR_KEY = "ideas.demandCursor";
-/** { off: ["google-suggest", ...] }: sources switched off (all on by default). */
+/** { off: [...] }: sources switched off; without the setting the unofficial autocomplete endpoints are off. */
+export const DEFAULT_OFF: DemandSource[] = ["google-suggest", "bing-suggest"];
 export const DEMAND_SOURCES_KEY = "ideas.demandSources";
 /** A run within this time of the last one does nothing (the sources ask for politeness; the lab needs one fresh run a day). */
 export const DEMAND_EVERY_MS = 20 * 3600_000;
@@ -306,7 +307,8 @@ export async function runDemandResearch(o: { now?: Date; ai?: Ai; force?: boolea
   if (!o.force && last && now.getTime() - new Date(last.at).getTime() < DEMAND_EVERY_MS) return { skipped: "vandaag al gezocht", last };
   const cursor = await updateSetting<number>(DEMAND_CURSOR_KEY, (c) => (typeof c === "number" ? c + 1 : 0));
   const store = (await getSetting<Record<string, { at: number; gaps: DemandGap[] }>>(DEMAND_CACHE_KEY)) ?? {};
-  const offRaw = (await getSetting<{ off?: unknown }>(DEMAND_SOURCES_KEY))?.off;
+  // Unofficial autocomplete endpoints are off unless the setting says otherwise (CLAUDE.md: never against a platform's terms).
+  const offRaw = (await getSetting<{ off?: unknown }>(DEMAND_SOURCES_KEY))?.off ?? DEFAULT_OFF;
   const off = (Array.isArray(offRaw) ? offRaw : []).filter((x): x is DemandSource => (DEMAND_SOURCES as readonly string[]).includes(String(x)));
   const { gaps, status } = await collectDemand({ fetch: ai.fetch, now, cursor, cache: objectCache(store, now), bingKey: bingKey()?.key ?? null, off, sleep: ai.sleep });
   await setSetting(DEMAND_CACHE_KEY, store);
