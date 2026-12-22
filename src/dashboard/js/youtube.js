@@ -3,12 +3,14 @@
 // a video published inside the window counts all its views). Read-only; YouTube every hour, Instagram/Facebook every 2.
 import { api, empty, fill, h, kpi, table, toast } from "./core.js";
 import { updatedAt } from "./freshness.js";
+import { analyticsLine, bestCombination, sweetSpotRows, testingNow } from "./whatifModel.js";
 
 const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", clipping: "Clipping (clipzss)", whatif: "What If" };
 const PRIVACY = { public: "Openbaar", private: "Privé", unlisted: "Niet vermeld" };
 const SORTS = { new: "Nieuwste eerst", views: "Meeste weergaven", day: "Meeste groei (24 u)" };
 let loaded = 0;
 let data = null;
+let optimiser = null;
 let sort = "new";
 
 const n = (x) => (x == null ? "–" : Number(x).toLocaleString("nl-BE"));
@@ -106,6 +108,36 @@ function pagePanel(p) {
     p.facebook ? null : h("p", { class: "muted" }, `${p.facebookMissing ?? "Nog geen Facebook-pagina gekoppeld"}. Koppelen: Video's → "Instagram en Facebook koppelen" → "${p.page} opnieuw koppelen".`));
 }
 
+// What If-optimalisatie (Jarne, 22 Dec: "de perfecte sweet spot van uploadtijd met speeltijd"): per factor the median
+// views 48 h after upload, what is being tested now and the best combination so far (GET /api/whatif/optimiser).
+function optimiserPanel(v) {
+  if (!v) return null;
+  const best = bestCombination(v);
+  const rows = sweetSpotRows(v.analysis);
+  const warn = analyticsLine(v);
+  const region = v.audience?.region;
+  return h("div", { class: "panel" },
+    h("h2", { class: "flush" }, "What If-optimalisatie"),
+    h("p", { class: "muted" }, `${updatedAt(v.at, new Date(), 150).text} (na elke uurmeting). Een winnaar pas met minstens ${v.rules?.minN ?? 6} Shorts per groep, +${v.rules?.minLiftPct ?? 15}% views na 48 u en p < ${String(v.rules?.maxP ?? 0.1).replace(".", ",")}; Shorts vóór 18 dec tellen niet mee.`),
+    h("div", { class: "kpis" },
+      kpi("Uploaduren", best.slots),
+      kpi("Lengte", best.length),
+      kpi("Openingszin", best.hook),
+      kpi("Onderwerp", best.topic),
+      kpi("Slotvraag", best.end),
+      region ? kpi("Publiek (28 d)", `VS/CA ${region.us}%`, `Europa ${region.eu}% · rest ${region.other}%`) : null),
+    warn ? h("p", { class: "muted" }, warn) : null,
+    h("h3", {}, "Wat nu getest wordt"),
+    ...testingNow(v).map((l) => h("p", { class: "flush" }, l)),
+    h("h3", {}, "Sweet spot per factor"),
+    rows.length
+      ? table(["Factor", "Groep", "n", "Views na 48 u (mediaan)", "% bekeken", "Engaged", "Abonnees/1.000", "Oordeel"],
+        rows.map((r) => h("tr", r.winner ? { class: "row-good" } : {}, h("td", {}, r.factor), h("td", {}, r.group), h("td", { class: "num" }, r.n), h("td", { class: "num" }, r.views48),
+          h("td", { class: "num" }, r.pct), h("td", { class: "num" }, r.engaged), h("td", { class: "num" }, r.subs), h("td", {}, r.verdict))))
+      : empty("Nog geen Shorts van 48 uur oud gemeten."),
+    ...(v.analysis ?? []).filter((f) => f.note).map((f) => h("p", { class: "muted flush" }, `${f.label}: ${f.note}`)));
+}
+
 function draw() {
   const head = h("div", { class: "panel" },
     h("p", { class: "flush" },
@@ -118,6 +150,7 @@ function draw() {
   const channels = data?.channels ?? [];
   const pages = data?.social?.pages ?? [];
   fill("youtube-body", head,
+    optimiserPanel(optimiser),
     ...(channels.length ? channels.map(channelPanel) : [empty("Nog geen gekoppeld YouTube-kanaal of nog geen cijfers. Klik op 'Nu ophalen'.")]),
     ...pages.map(pagePanel));
 }
@@ -141,6 +174,7 @@ export async function renderYoutube(force = false) {
   loaded = Date.now();
   try {
     data = await api("/api/youtube/stats");
+    optimiser = await api("/api/whatif/optimiser").catch(() => null);
     draw();
   } catch (e) {
     fill("youtube-body", empty(`Kon de YouTube-cijfers niet laden: ${e.message}`));

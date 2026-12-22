@@ -25,7 +25,7 @@ import {
   type ViewSnapshot,
 } from "../lib/marketing.js";
 import { toDigest } from "../lib/notify.js";
-import { enqueue } from "../lib/tasks.js";
+import { enqueue, enqueueOnce } from "../lib/tasks.js";
 import { captionsTask, linkShortsTask, statsTask, syncPostedTask, uploadTask } from "./youtubeUpload.js";
 import { publishVideoTask } from "../lib/socialVideo.js";
 import { socialStatsTask } from "../lib/socialStats.js";
@@ -283,7 +283,7 @@ export const marketingAgent: AgentDefinition = {
     video_autopost: "Elk uur om :50 (niet 01:00-06:30): video's van kanalen die zelf mogen plaatsen controleren; goed = ingepland zoals na Jarnes Approve, niet goed = naar Jarne met de redenen",
     video_overview: "Elke dag om 20:55: wat vandaag zelf online ging en wat de controle naar Jarne terugstuurde, als regels in het avondoverzicht (21:05)",
   },
-  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: async (p, ctx) => { const r = await statsTask(p, ctx); return { ...r, growth: await refreshYoutubeGrowth() }; }, youtube_outliers: (p, ctx) => outlierScanTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
+  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: async (p, ctx) => { const r = await statsTask(p, ctx); const growth = await refreshYoutubeGrowth(); await enqueueOnce("yt-whatif", "whatif_optimiser", {}, { maxAttempts: 1 }).catch(() => undefined); return { ...r, growth }; }, youtube_outliers: (p, ctx) => outlierScanTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
     video_autopost: (p, ctx) => autopostTask(p, ctx), video_overview: (p, ctx) => dailyOverviewTask(p, ctx),
     video_check: async (p, { log, taskId }) => {
       const r = await checkVideo(String(p.videoUrl ?? ""), { target: (p.target as Target) ?? "youtube", caption: typeof p.caption === "string" ? p.caption : undefined, force: p.force === true });

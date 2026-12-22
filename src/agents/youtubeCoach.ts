@@ -22,15 +22,17 @@ import { toDigest } from "../lib/notify.js";
 import { type PaperStudy, findingSignals, sameStudy } from "../lib/paperStudy.js";
 import { videoLibrary } from "../lib/videoPosts.js";
 import { STATS_KEY } from "../lib/youtubeStats.js";
+import { ROTATION_KEY } from "../lib/whatifOptimiser.js";
+import { leversFor } from "../lib/experiments.js";
 import {
-  COACH_CHANNELS, type CoachChannel, YT_HARD_LESSONS, YT_KPIS, type YtStatsLike, channelOf, learningsSection, videoLines, waitingVideos, ytMetrics, ytStudy,
+  COACH_CHANNELS, type CoachChannel, YT_HARD_LESSONS, type YtStatsLike, kpisFor, channelOf, learningsSection, videoLines, waitingVideos, ytMetrics, ytStudy,
 } from "../lib/youtubeCoach.js";
 import { COACH_NICHE, coachOutlierLines } from "../lib/ytOutliers.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 import { outlierStudy, scoreProposals } from "./ytOutliers.js";
 
 export const COACH_LOOPS: Record<string, LoopAgent> = Object.fromEntries(COACH_CHANNELS.map((c) => [c.slug, registerLoopAgent({
-  id: c.agentId, businessId: c.businessId, name: c.name, about: c.about, kpis: YT_KPIS, lenses: c.lenses, hardLessons: [...YT_HARD_LESSONS, ...c.hardLessons], roles: ["youtube", "video"],
+  id: c.agentId, businessId: c.businessId, name: c.name, about: c.about, kpis: kpisFor(c.slug), lenses: c.lenses, hardLessons: [...YT_HARD_LESSONS, ...c.hardLessons], roles: ["youtube", "video"],
 })]));
 registerLoopExecutor();
 
@@ -57,6 +59,7 @@ async function context(c: CoachChannel, now: Date, root?: string) {
     `Paper study on our own videos (${study.sample}):\n${study.findings.map((f) => `- ${f.question} ${f.a} ${f.valueA ?? "?"} vs ${f.b} ${f.valueB ?? "?"} (n ${f.nA}/${f.nB}): ${f.why}`).join("\n")}`,
     `Ready in the library, not online yet (candidates for the next uploads):\n${ready.map((t) => `- ${t}`).join("\n") || "- none"}`,
     ...(outliers ? [outliers] : []),
+    ...(c.slug === "whatif" ? [await (await import("./whatifOptimiser.js")).optimiserLines()].filter(Boolean) : []),
     `Our own learnings (LEARNINGS.md):\n${(await ownLearnings(c, root)) || "-"}`,
     "Every experiment is a concrete choice for the next 3-7 videos of this channel (title style, first second/thumbnail, length, topic, upload time). " +
       "It never uploads or posts by itself: videos still go through the video check and the autonomy toggle or Jarne's Approve.",
@@ -72,7 +75,11 @@ export async function runCoachDaily(c: CoachChannel, o: Opts = {}) {
   const recorded = await recordMetrics(loop.id, ytMetrics(ch, now), { now, source: STATS_KEY });
   const tests = await advanceExperiments(loop.id, now);
   // Experiment without asking (Jarne, 22 Dec): always one test running, designed from its own numbers.
-  const experiment = await keepExperimenting(loop, { now, deps: o.deps, context: await context(c, now, o.root), log: o.log, taskId: o.taskId });
+  // What If (22 Dec): the optimiser's upload-time rotation is its own running test; the coach keeps one more test of
+  // its own on the other levers (never a second upload-hour test next to the rotation).
+  const rotating = c.slug === "whatif" && Boolean(await getSetting(ROTATION_KEY));
+  const experiment = await keepExperimenting(loop, { now, deps: o.deps, context: await context(c, now, o.root), log: o.log, taskId: o.taskId,
+    ...(rotating ? { keep: 2, levers: leversFor(loop.id).filter((l) => l !== "upload_hour") } : {}) });
   const research = await runLoopResearch(loop, { now, deps: o.deps, log: o.log, taskId: o.taskId });
   const study = ytStudy(ch, now, config.timezone);
   const prev = await currentDoc<PaperStudy>(loop.id, "study");
@@ -134,14 +141,16 @@ function coachAgent(c: CoachChannel): AgentDefinition {
       coach_daily: (_p, ctx) => runCoachDaily(c, { log: ctx.log, taskId: ctx.taskId }),
       coach_propose: (_p, ctx) => runCoachPropose(c, { log: ctx.log, taskId: ctx.taskId }),
       coach_retro: (_p, ctx) => runCoachRetro(c, { log: ctx.log, taskId: ctx.taskId }),
+      ...(c.slug === "whatif" ? { whatif_optimiser: async (_p: Record<string, unknown>, ctx: TaskContext) => (await import("./whatifOptimiser.js")).runWhatifOptimiser({ log: ctx.log, taskId: ctx.taskId }) } : {}),
     },
     taskInfo: {
       coach_daily: "Elke nacht: KPI's van het kanaal, tests bijwerken, één onderzoeksvraag met bronnen, papierstudie op de eigen video's",
       coach_propose: "Dinsdag en vrijdag 's nachts: hoogstens één testvoorstel voor de volgende video's (criticus eerst), max 2 per week, naar jou ter goedkeuring",
       coach_retro: "Elke zondagnacht: lessen uit de papierstudie en gemeten tests, richtlijnen bijwerken, één regel in het overzicht",
+      ...(c.slug === "whatif" ? { whatif_optimiser: "Elk uur na de YouTube-cijfers: views na 1/6/24/48 u per Short, kijkcijfers per land, uploaduur-rotatie en de winnaars per factor (alleen lezen)" } : {}),
     },
     chatTasks: [],
-    maxAttempts: { coach_daily: 1, coach_propose: 1, coach_retro: 2 },
+    maxAttempts: { coach_daily: 1, coach_propose: 1, coach_retro: 2, ...(c.slug === "whatif" ? { whatif_optimiser: 1 } : {}) },
     learningOnly: true,
   };
 }

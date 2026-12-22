@@ -20,9 +20,10 @@ import { platformPauses } from "../lib/socialVideo.js";
 import { z } from "zod";
 import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
-import { compactPlan, nextFreeSlot, type Slots } from "../lib/postSlot.js";
+import { compactPlan, nextFreeSlot, type SlotPlan, type Slots } from "../lib/postSlot.js";
+import { ROTATION_KEY, type Rotation, slotsForDay } from "../lib/whatifOptimiser.js";
 import { roamgemLinks } from "../lib/roamgemUtm.js";
-import { shiftedSlots } from "../lib/experiments.js";
+import { localDay, shiftedSlots } from "../lib/experiments.js";
 import { COACH_CHANNELS } from "../lib/youtubeCoach.js";
 import { growth, HISTORY_KEY, remember, STATS_KEY, TRAFFIC_KEY, trafficToAsk, type History, type TrafficCache } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
@@ -153,8 +154,15 @@ export const slotsOf = (business: string): Slots => UPLOAD_SLOTS[business] ?? DE
  * Experiment without asking (Jarne, 22 Dec): a running upload-hour test of the channel's coach (yt-*) moves the slot
  * nearest to its variant hour (lib/experiments.ts shiftedSlots: same number of uploads a day, at most 3 hours, 07:00-23:00).
  */
-export async function slotsNow(business: string): Promise<{ slots: Slots; experimentId: string | null }> {
+export async function slotsNow(business: string): Promise<{ slots: SlotPlan; experimentId: string | null }> {
   const base = slotsOf(business);
+  // 22 Dec (What If-optimalisatie, Jarne: "de perfecte sweet spot van uploadtijd"): while the upload-time rotation runs,
+  // What If's 3 slots differ per day (lib/whatifOptimiser.ts slotsForDay); it replaces the coach's single-hour test.
+  if (business === "whatif") {
+    let rot: Rotation | null = null;
+    try { rot = await getSetting<Rotation>(ROTATION_KEY); } catch { rot = null; }
+    if (rot?.bands?.length) return { slots: (day: string) => slotsForDay(rot!, day), experimentId: rot.experimentId ?? null };
+  }
   const coach = COACH_CHANNELS.find((c) => (c.channelKeys as string[]).includes(business));
   if (!coach) return { slots: base, experimentId: null };
   let t: { id: string; variants: unknown } | null = null;
@@ -190,7 +198,7 @@ export async function compactUploadPlan(now = new Date()): Promise<number> {
   const lib = await videoLibrary();
   const businessOf = new Map(lib.map((v) => [v.videoUrl, v.business]));
   const current = (await getSetting<Planned[]>(PLAN_KEY)) ?? [];
-  const slotsBy = new Map<string, Slots>();
+  const slotsBy = new Map<string, SlotPlan>();
   for (const p of current) {
     const b = businessOf.get(p.videoUrl);
     if (b && !slotsBy.has(p.channelId)) slotsBy.set(p.channelId, (await slotsNow(b)).slots);
@@ -247,7 +255,8 @@ export async function uploadQueue(now = new Date()): Promise<ChannelQueue[]> {
   const plan = ((await getSetting<Planned[]>(PLAN_KEY)) ?? []);
   const started = (await getSetting<Record<string, unknown>>(UPLOAD_STARTED_KEY)) ?? {};
   const hm = ([h, m]: readonly [number, number]) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-
+  // 22 Dec: What If's upload-time rotation changes its slots per day: show today's and plan with the rotation.
+  const wiPlan = (await slotsNow("whatif")).slots;
   return AUTONOMY_ROWS.filter((r) => r.platforms.includes("youtube")).map((r) => {
     const mine = lib.filter((v) => normBusiness(v.business) === r.business && latest.get(v.videoUrl)?.status !== "rejected");
     const items: QueueItem[] = uploadOrder(mine).map((v) => {
@@ -265,10 +274,12 @@ export async function uploadQueue(now = new Date()): Promise<ChannelQueue[]> {
     items.sort((x, y) => (x.at && y.at ? x.at.localeCompare(y.at) : x.at ? -1 : y.at ? 1 : 0));
     const planned = items.filter((i) => i.at);
     const channelId = channelFor(r.business, all) ?? channelFor(mine[0]?.business ?? r.business, all);
-    const slots = slotsOf(mine[0]?.business ?? r.business);
+    const biz = mine[0]?.business ?? r.business;
+    const slots: SlotPlan = biz === "whatif" ? wiPlan : slotsOf(biz);
+    const shown = typeof slots === "function" ? slots(localDay(now)) : slots;
     const taken = plan.filter((p) => p.channelId === channelId).map((p) => new Date(p.at));
     return {
-      business: r.business, label: r.label, linked: Boolean(channelId), slots: slots.map(hm),
+      business: r.business, label: r.label, linked: Boolean(channelId), slots: shown.map(hm),
       waiting: items.length, planned: planned.length,
       next: planned[0] ? { at: planned[0].at!, title: planned[0].title } : null,
       lastAt: planned.at(-1)?.at ?? null,
@@ -633,6 +644,16 @@ export async function syncPostedTask(_payload: Record<string, unknown>, { log, t
     await toDigest("video", `${marked.length} video('s) op je kanalen gevonden en als geplaatst gemarkeerd`, { kind: "youtube_sync" }).catch(() => undefined);
   }
   return { marked: marked.length };
+}
+
+/** 22 Dec (What If-optimalisatie): an access token for a business's linked channel; null when it is not linked. */
+export async function accessFor(business: string, api: Pick<typeof ytApi, "refreshAccess"> = ytApi): Promise<string | null> {
+  const all = await links();
+  const secret = sealSecret();
+  const id = channelFor(business, all);
+  if (!secret || !id) return null;
+  const link = all[id];
+  return api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
 }
 
 /** Jarne, 6 Dec: the statistics of every linked channel and each of its videos, for the dashboard. Reads only. */

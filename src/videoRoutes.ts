@@ -17,6 +17,7 @@ import { autopostLog, videoStatuses } from "./lib/autopost.js";
 import { agentLogger } from "./lib/logger.js";
 import { enqueue } from "./lib/tasks.js";
 import { outliersView, saveRefs, scoreHooks } from "./agents/ytOutliers.js";
+import { optimiserView } from "./agents/whatifOptimiser.js";
 import { dropLibraryVideo, privatizeChannel, privatizeStatus, unprivatizeChannel } from "./agents/youtubeReset.js";
 import { isNiche } from "./lib/ytOutliers.js";
 
@@ -124,6 +125,14 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
     await enqueue("marketing", "youtube_stats", {}, { maxAttempts: 1 });
     await enqueue("marketing", "social_stats", {}, { maxAttempts: 1 });
     res.json({ message: "Ik haal de cijfers nu op; over een minuutje staan ze er." });
+  });
+
+  // What If-optimalisatie (22 Dec, agents/whatifOptimiser.ts): views at 1/6/24/48 h per Short, labels, the sweet-spot
+  // table per factor, the upload-time rotation and the brief the nightly production reads before it writes new Shorts.
+  app.get("/api/whatif/optimiser", requireAdmin, async (_req, res) => { res.json(await optimiserView()); });
+  app.post("/api/whatif/optimiser/refresh", requireAdmin, async (_req, res) => {
+    await enqueue("yt-whatif", "whatif_optimiser", {}, { maxAttempts: 1 });
+    res.json({ message: "Ik reken de What If-optimalisatie nu opnieuw uit; over een minuutje staat het er." });
   });
 
   // Outliers at other channels (16 Dec, agents/ytOutliers.ts): the reference channels per niche, the latest study and hook sets.

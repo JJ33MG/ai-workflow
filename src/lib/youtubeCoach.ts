@@ -86,6 +86,10 @@ export const YT_KPIS: KpiDef[] = [
   { key: "uploads_7d", label: "Uploads (7 dagen)", better: "up" },
 ];
 
+/** 22 Dec (What If-optimalisatie): views at 48 h per Short, measured by agents/whatifOptimiser.ts (What If only). */
+export const VIEWS_48H_KPI: KpiDef = { key: "views_48h", label: "Views na 48 u per Short (mediaan, laatste week)", better: "up" };
+export const kpisFor = (slug: CoachChannel["slug"]): KpiDef[] => (slug === "whatif" ? [...YT_KPIS, VIEWS_48H_KPI] : YT_KPIS);
+
 /** Every coach: honest, own work, no bought views. The loop adds no-spend, no-post and sources. */
 export const YT_HARD_LESSONS: SeedLesson[] = [
   { key: "hard-yt-no-fake", kind: "hard", polarity: "avoid", why: "CLAUDE.md: geen ban-risico.",

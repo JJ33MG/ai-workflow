@@ -110,9 +110,81 @@ Elke test heeft een hypothese, een cijfer dat moet bewegen en een einddatum. Een
 | W6 | **Reacties:** sluit af met een keuze ("Coin or teaspoon: which scares you more?") in plaats van "Which what if next?". | reacties per 1.000 views (nu ±0,3) | 3 jan |
 | W7 | **Compilatie vindbaar maken:** een titel die één sterke vraag is (niet "And 13 more answers"), een eigen thumbnail, en in YouTube Studio bij elke Short van die week de compilatie als "gerelateerde video" (dat kan alleen in Studio, niet via de API), plus een link in de beschrijving. | views compilatie na 7 d (nu 0), aandeel RELATED_VIDEO | 28 dec |
 
-Deze tests kunnen nog niet via de API in het Brein: er is geen endpoint om er een toe te voegen (`/api/experiments`
-leest en markeert alleen). Ze staan dus hier. De What If-coach (`yt-whatif`) of een werkblok kan ze toevoegen. W7 kan
-ook iemand met toegang tot Studio doen.
+W1-W6 meet het Brein nu zelf (zie (c) hieronder): het uploaduur (W3) als rotatie met een eigen experiment, de andere
+als labels per Short met een oordeel per factor. W7 kan alleen iemand met toegang tot Studio doen.
+
+## (c) Gebouwd: de What If-optimalisatie (22 dec)
+
+Jarne, 22 dec: "zoek het uit en probeer het te optimaliseren om zo de perfecte sweet spot te vinden van uploadtijd met
+speeltijd, met whatever erop en eraan." Gebouwd in het Brein: `src/lib/whatifOptimiser.ts` (puur, getest),
+`src/agents/whatifOptimiser.ts` (taak `yt-whatif:whatif_optimiser`, na elke uurmeting van `youtube_stats`), API
+`GET /api/whatif/optimiser` (+ `POST …/refresh`), dashboard Video's → YouTube-statistieken, blok **What If-optimalisatie**.
+
+**1. Cijfers per Short.** De koppeling vraagt al `yt-analytics.readonly` (`src/lib/youtube.ts` `YT_SCOPES`) en What If
+geeft al % bekeken, kijkduur en verkeersbronnen, dus geen nieuwe koppeling nodig. Nieuw per Short:
+- views na **1 u, 6 u, 24 u, 48 u en 7 d** (lineair tussen de uurmetingen; publiceren telt als 0; een gat van meer
+  dan 3 u (1-6 u) of 8 u (24-48 u) geeft geen cijfer; eenmaal gemeten blijft het staan),
+- **engaged views** (`engagedViews`: bekeken voorbij de eerste seconden, het dichtste wat de API heeft bij Studio's
+  "bekeken of weggeswipet"; weigert YouTube die metric in het videorapport, dan loopt dezelfde vraag zonder en zegt het
+  blok dat), likes, shares, reacties, **abonnees erbij**,
+- **landen**: van het kanaal (28 dagen, elke 12 u) en van elke Short zodra hij 48 u oud is (VS/CA tegenover Europa).
+- Niet in de API: views per uur na upload (daarom de eigen uurmetingen) en "bekeken of weggeswipet" zelf.
+- Weigert Analytics met 401/403 en een scope-fout, dan zegt het blok: *koppel What If één keer opnieuw via Video's →
+  YouTube koppelen en vink "YouTube Analytics bekijken" aan*. Al de rest blijft lopen. (Nu niet nodig: zie hierboven.)
+
+**2. Labels per Short** (gok uit titel, ondertitels en lengte; een regel `Test: hook=…; topic=…; end=…` in de
+bibliotheeknotitie gaat voor): uploaduur (Praag), lengte (≤45 / 46-60 / 61-75 / >75 s), openingszin (W1: *vraag* =
+"What if …?" alleen, *vraag+bewering*, *zonder what if* volgens de eerste ondertitel), soort onderwerp (W2: schaal /
+verdwijnt / lichaam / overig), abonneer-oproep (W5), slotvraag (W6: volgende / keuze / vraag / geen).
+
+**3. Uploaduur-rotatie** (W3, vanaf 23 dec; vandaag blijven 12:45, 17:30, 20:30). Elke dag 3 uploads, één per band,
+en elke band draait per dag door zijn kandidaten (dag *n*: kandidaat (*n* + band) mod 3):
+
+| Band | Kandidaten (Praag) | Controle | Wie is dan wakker (eerste 3 u) |
+|---|---|---|---|
+| middag | 11:00 · 12:45 · 14:00 | 12:45 | Europa middag, Azië avond; VS-oost 05:00-08:00 |
+| namiddag | 15:30 · 16:30 · 17:30 | 17:30 | Europa namiddag, VS-oost ochtend |
+| avond | 20:30 · 22:00 · 23:30 | 20:30 | Europa avond, VS-oost 14:30-17:30, VS-west ochtend |
+
+- Kandidaten komen uit de landen van het publiek: een kandidaat met een "wakker-score" (aandeel per land × hoe actief
+  men is op dat lokale uur, eerste 3 u) onder 60% van de beste in zijn band valt weg; de controle blijft altijd. Geen
+  landen nog: de tabel hierboven.
+- Nooit 01:00-06:30 en nooit binnen 30 min van een ander kanaal (Sticks 19:45, Black Box 18:00, standaard 12:15/19:45).
+  Minstens 90 min tussen de 3 uploads van een dag. De uploadplanning leest de rotatie (`slotsNow`, setting
+  `whatif.slotRotation`); een upload-uurtest van de coach loopt niet tegelijk.
+- **Minimum: 6 Shorts per uur na 48 u.** Met 3 kandidaten per band is dat 18 dagen; de ronde duurt dus minstens tot
+  ±12 jan (18 dagen + 2 voor de laatste 48 u). Elke ronde is een experiment van `yt-whatif` (hypothese, KPI
+  `views_48h`, einddatum ≤ 42 dagen).
+- Een band zet zich vast op zijn winnaar; zonder verschil na 12 Shorts per uur (of na 42 dagen) blijft de controle.
+  28 dagen na een afgeronde ronde start een nieuwe, met de landen van dat moment.
+
+**4. De analyse** (zuiver, `analyse`): per factor de **mediaan views na 48 u** per groep, met n, % bekeken, engaged
+en abonnees per 1.000 views. Alleen Shorts vanaf 18 dec (de sprong). Het uploaduur wordt per band en alleen binnen de
+ronde vergeleken; de andere factoren over alle Shorts sinds 18 dec. **Een winnaar alleen als** beide groepen ≥ 6 Shorts
+van 48 u hebben, de beste ≥ 15% boven de tweede ligt én de rangtest (Mann-Whitney, tweezijdig) p < 0,1 geeft;
+"sterk" bij p < 0,05, anders "redelijk". Minder dan 6: "te weinig", nooit een conclusie. Shorts jonger dan 48 u
+wachten (tellen nooit als 0).
+
+**5. Winnaars werken door.** Een winnend uur wordt meteen het vaste uur in de planning en een les
+(`taste-whatif-slot-<band>`); een winnende lengte, openingszin, onderwerp of slotvraag wordt een les
+(`taste-whatif-<factor>-<waarde>`), elk hoogstens één stem per ISO-week (gehouden na 2 weken). De **brief** voor de
+nachtelijke productie (`GET /api/whatif/optimiser` → `brief`): wat we houden (winnaar of de huidige manier, met de
+doellengte in seconden) en de volgende 5 Shorts, elk met één factor anders zodat elke testarm 6 Shorts haalt, met de
+exacte `Test:`-regel voor de bibliotheeknotitie. De What If-coach krijgt de uitkomsten mee in zijn prompts.
+
+**6. Wat openbaar bekend is over de verdeling van Shorts (2026), als hypotheses.** YouTube zelf publiceert alleen dat
+"bekeken of weggeswipet" bestaat (Studio), geen drempels of de rangschikking. De rest is makers-onderzoek:
+- H1 *Weggeswipet in de eerste seconde beslist of een Short een grotere groep krijgt* (makers, niet officieel; de
+  "70%"-drempel komt nergens van YouTube). Te toetsen: hangt engaged/views samen met views na 48 u? (kolom Engaged).
+- H2 *Het uploaduur doet weinig voor het totaal* (vidIQ, analyse van ~40 miljoen video's: uploaduur heeft weinig
+  meetbaar effect op views na 30 dagen). Daarom vergelijkt de rotatie op 48 u, met 6 per uur en een drempel van 15%:
+  geen winnaar is ook een uitkomst, dan blijft het uur.
+- H3 *Shorts krijgen vooral in hun eerste ~4 weken verdeling* (één bron, zwak). Te toetsen met views na 7 d tegenover
+  48 u per Short.
+Bronnen: [YouTube Help: content performance (viewed vs swiped away)](https://support.google.com/youtube/answer/12220281),
+[vidIQ: best time to post, 40 miljoen video's](https://vidiq.com/blog/post/best-time-publish-video-youtube/),
+[vidIQ: Shorts algorithm 2026](https://vidiq.com/blog/post/youtube-shorts-algorithm/),
+[YouTube Analytics API: metrics (engagedViews)](https://developers.google.com/youtube/analytics/metrics).
 
 ## (b) Lessen voor elk kanaal
 

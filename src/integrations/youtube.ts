@@ -177,6 +177,57 @@ export async function videoAnalytics(accessToken: string, fetchImpl: typeof fetc
   return Object.fromEntries((j.rows ?? []).map((r) => [String(r[0]), { minutes: Math.round(Number(r[2])), avgSeconds: Math.round(Number(r[3])), avgPercent: Math.round(Number(r[4])) }]));
 }
 
+export interface VideoEngagement { views: number; engagedViews: number | null; likes: number; shares: number; comments: number; subscribersGained: number }
+
+async function analyticsReport(accessToken: string, params: Record<string, string>, fetchImpl: typeof fetch): Promise<(string | number)[][]> {
+  const u = new URL("https://youtubeanalytics.googleapis.com/v2/reports");
+  u.searchParams.set("ids", "channel==MINE");
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  const res = await fetchImpl(u.toString(), { headers: { authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new Error(`YouTube Analytics ${res.status}: ${(await res.text()).slice(0, 160)}`);
+  return ((await res.json()) as { rows?: (string | number)[][] }).rows ?? [];
+}
+
+/**
+ * 22 Dec (What If-optimalisatie): per video since the channel's start: views, engaged views (viewed past the first
+ * seconds; the API's nearest thing to Studio's "viewed vs swiped away"), likes, shares, comments, subscribers gained.
+ * engagedViews is a newer metric: when YouTube refuses it in this report, the same query runs without it (null).
+ * Same yt-analytics.readonly permission as videoAnalytics.
+ */
+export async function videoEngagement(accessToken: string, fetchImpl: typeof fetch = fetch, today = new Date()): Promise<{ rows: Record<string, VideoEngagement>; engagedViews: boolean; note?: string }> {
+  const base = { startDate: "2026-01-01", endDate: today.toISOString().slice(0, 10), dimensions: "video", sort: "-views", maxResults: "200" };
+  const parse = (rows: (string | number)[][], withEngaged: boolean) => Object.fromEntries(rows.map((r) => {
+    const x = r.map(Number);
+    const [views, engaged, likes, shares, comments, subs] = withEngaged ? [x[1], x[2], x[3], x[4], x[5], x[6]] : [x[1], NaN, x[2], x[3], x[4], x[5]];
+    return [String(r[0]), { views, engagedViews: withEngaged ? engaged : null, likes, shares, comments, subscribersGained: subs }];
+  }));
+  try {
+    return { rows: parse(await analyticsReport(accessToken, { ...base, metrics: "views,engagedViews,likes,shares,comments,subscribersGained" }, fetchImpl), true), engagedViews: true };
+  } catch (err) {
+    if (!/Analytics 400/.test((err as Error).message)) throw err;
+    return { rows: parse(await analyticsReport(accessToken, { ...base, metrics: "views,likes,shares,comments,subscribersGained" }, fetchImpl), false), engagedViews: false,
+      note: `engagedViews niet in dit rapport: ${(err as Error).message.slice(0, 120)}` };
+  }
+}
+
+export interface CountryShare { country: string; views: number; share: number }
+const toShares = (rows: (string | number)[][]): CountryShare[] => {
+  const list = rows.map((r) => ({ country: String(r[0]), views: Math.round(Number(r[1])) })).filter((r) => r.views > 0).sort((a, b) => b.views - a.views);
+  const total = list.reduce((s, r) => s + r.views, 0);
+  return list.map((r) => ({ ...r, share: Math.round((r.views / total) * 1000) / 10 }));
+};
+
+/** 22 Dec: the channel's views per country over the last `days` days (who watches, so when they are awake). One query. */
+export async function channelCountries(accessToken: string, days = 28, fetchImpl: typeof fetch = fetch, today = new Date()): Promise<CountryShare[]> {
+  const start = new Date(today.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+  return toShares(await analyticsReport(accessToken, { startDate: start, endDate: today.toISOString().slice(0, 10), metrics: "views", dimensions: "country", sort: "-views", maxResults: "50" }, fetchImpl));
+}
+
+/** 22 Dec: one video's views per country (US vs EU per Short). One query per video. */
+export async function videoCountries(accessToken: string, videoId: string, fetchImpl: typeof fetch = fetch, today = new Date()): Promise<CountryShare[]> {
+  return toShares(await analyticsReport(accessToken, { startDate: "2026-01-01", endDate: today.toISOString().slice(0, 10), metrics: "views", dimensions: "country", filters: `video==${videoId}`, sort: "-views", maxResults: "50" }, fetchImpl));
+}
+
 export interface TrafficSource { source: string; views: number; share: number }
 
 /** 14 Dec: one video's views per traffic source since the channel's start (SHORTS, YT_SEARCH, RELATED_VIDEO, BROWSE,

@@ -1,6 +1,9 @@
 // When a social post goes online (5 Dec): the next of 12:15 and 19:45 Prague time, the two daily peaks in
 // the marketing plan (12–13 h and 19–21 h), at least five minutes from now.
 export type Slots = readonly (readonly [number, number])[];
+/** 22 Dec (What If upload-time test): slots that differ per Prague day (YYYY-MM-DD). */
+export type SlotsByDay = (pragueDay: string) => Slots;
+export type SlotPlan = Slots | SlotsByDay;
 const SLOTS: Slots = [[12, 15], [19, 45]];
 
 /** Minutes Prague is ahead of UTC at that moment (60 in winter, 120 in summer). */
@@ -10,11 +13,12 @@ function pragueOffset(at: Date): number {
   return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - at.getTime()) / 60000);
 }
 
-export function nextPostSlot(now: Date = new Date(), slots: Slots = SLOTS): Date {
+export function nextPostSlot(now: Date = new Date(), slots: SlotPlan = SLOTS): Date {
   const earliest = now.getTime() + 5 * 60_000;
   const local = new Date(now.getTime() + pragueOffset(now) * 60_000);  // Prague wall clock, read with UTC getters
   for (let day = 0; day < 3; day++) {
-    for (const [h, m] of slots) {
+    const date = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + day)).toISOString().slice(0, 10);
+    for (const [h, m] of typeof slots === "function" ? slots(date) : slots) {
       const wall = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + day, h, m);
       const at = new Date(wall - pragueOffset(new Date(wall)) * 60_000);
       if (at.getTime() >= earliest) return at;
@@ -24,7 +28,7 @@ export function nextPostSlot(now: Date = new Date(), slots: Slots = SLOTS): Date
 }
 
 /** The next slot no other planned post already has (one post per slot). */
-export function nextFreeSlot(now: Date, taken: Date[], slots: Slots = SLOTS): Date {
+export function nextFreeSlot(now: Date, taken: Date[], slots: SlotPlan = SLOTS): Date {
   const busy = new Set(taken.map((d) => Math.round(d.getTime() / 60_000)));
   let at = nextPostSlot(now, slots);
   for (let i = 0; i < 400 && busy.has(Math.round(at.getTime() / 60_000)); i++) {
@@ -38,7 +42,7 @@ export function nextFreeSlot(now: Date, taken: Date[], slots: Slots = SLOTS): Da
  * Planned posts of one channel moved forward into free slots, in the same order. Nothing moves later, and one due
  * within 15 minutes (about to run) keeps its time. Returns the whole list in time order; unchanged when already compact.
  */
-export function compactPlan<T extends { videoUrl: string; at: string }>(items: T[], now: Date, slots: Slots = SLOTS): T[] {
+export function compactPlan<T extends { videoUrl: string; at: string }>(items: T[], now: Date, slots: SlotPlan = SLOTS): T[] {
   const sorted = [...items].sort((a, b) => a.at.localeCompare(b.at));
   const locked = (p: T) => Date.parse(p.at) <= now.getTime() + 15 * 60_000;
   const taken = sorted.filter(locked).map((p) => new Date(p.at));

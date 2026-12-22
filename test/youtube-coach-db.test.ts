@@ -103,7 +103,7 @@ describe.skipIf(!url)("YouTube coach (DB)", async () => {
     expect(await db.learnLesson.count({ where: { agentId: A, key: { startsWith: "taste-paper-" } } })).toBe(0);
   });
 
-  it("dashboard API: listed, scoreboard of 7 KPIs, the paper study and today's cost", async () => {
+  it("dashboard API: listed, scoreboard of 8 KPIs (What If: + views_48h), the paper study and today's cost", async () => {
     await setSetting("youtube.stats", stats);
     await yc.runCoachDaily(C, { now: new Date(), deps: deps(1, new Date()) });
     const app = express();
@@ -115,7 +115,7 @@ describe.skipIf(!url)("YouTube coach (DB)", async () => {
       const list = (await (await fetch(`${base}/api/learning`)).json()) as { agents: { id: string; businessId: string }[] };
       expect(list.agents.filter((a) => a.id.startsWith("yt-")).map((a) => [a.id, a.businessId])).toEqual([["yt-whatif", "whatif"], ["yt-sticks", "cartoon-content"], ["yt-roamgem", "roadgem"]]);
       const v = (await (await fetch(`${base}/api/learning/${A}`)).json()) as { scoreboard: unknown[]; study: { version: number; body: { findings: unknown[] } }; spentTodayCents: number };
-      expect(v.scoreboard).toHaveLength(7);
+      expect(v.scoreboard).toHaveLength(8); // What If also has views_48h (the optimiser's KPI, 22 Dec)
       expect(v.study.version).toBe(1);
       expect(v.study.body.findings.length).toBe(6);
       expect(v.spentTodayCents).toBeGreaterThan(0);
