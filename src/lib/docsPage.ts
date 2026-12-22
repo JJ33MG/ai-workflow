@@ -16,6 +16,7 @@ export const DOCS = [
   { id: "vastgoed-cabins", title: "Onderzoek: €100.000 in grond + cabins voor verhuur (dec 2026)", file: "docs/vastgoed-cabins-onderzoek-2026-12.md" },
   { id: "rank-and-rent", title: "Onderzoek: rank and rent (lokale leadsites) in Europa (dec 2026)", file: "docs/rank-and-rent-europa-2026-12.md" },
   { id: "amazon-automatiseren", title: "Onderzoek: verkopen op Amazon automatiseren (dec 2026)", file: "docs/amazon-automatiseren-onderzoek-2026-12.md" },
+  { id: "youtube-groeiers", title: "Onderzoek: snelgroeiende YouTube-kanalen en een nieuw format voor Black Box (dec 2026)", file: "docs/youtube-groeiers-dec-2026.md" },
 ] as const;
 
 export function docPath(root: string, id: string): string | null {
