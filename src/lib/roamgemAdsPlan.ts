@@ -39,9 +39,20 @@ export interface AdVideo { name: string; videoUrl: string; primaryText: string; 
 interface LibraryLike { title: string; business?: string; social?: { videoUrl: string; caption: string } }
 
 /** The ad per mix video from the library ("RoamGem 39: …" … "RoamGem 43: …", their social = version B). */
-export function pickAdVideos(library: LibraryLike[]): { videos: AdVideo[]; missing: string[] } {
+/** A video Jarne approved for the ads (setting roamgem.ads.videos; 22 Dec: the story videos replace the mix videos). */
+export interface ChosenAdVideo { name: string; videoUrl: string; primaryText: string }
+
+export function pickAdVideos(library: LibraryLike[], chosen: ChosenAdVideo[] = []): { videos: AdVideo[]; missing: string[] } {
   const videos: AdVideo[] = [];
   const missing: string[] = [];
+  if (chosen.length) {
+    for (const c of chosen) {
+      const ok = adSlug(c.name) === c.name && /^https:\/\//.test(c.videoUrl) && c.primaryText.trim().length > 0;
+      if (ok) videos.push({ name: c.name, videoUrl: c.videoUrl, primaryText: c.primaryText.trim().slice(0, 500), title: c.name });
+      else missing.push(c.name);
+    }
+    return { videos, missing };
+  }
   for (const v of AD_VIDEOS) {
     const hit = library.find((k) => new RegExp(`^RoamGem ${v.libraryNo}(\\D|$)`).test(k.title.trim()) && k.social?.videoUrl);
     const first = hit?.social?.caption.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
@@ -58,6 +69,8 @@ export interface ManagerSettings extends AdsSettings {
   pixelId?: string;
   dsaBeneficiary?: string;
   dsaPayor?: string;
+  /** The ad videos Jarne approved; empty = the mix videos RoamGem 39-43. */
+  videos?: ChosenAdVideo[];
   /** Only Jarne raises this (a new budget); never set by the Brain. */
   approvedTotalEur?: number;
 }

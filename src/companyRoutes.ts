@@ -21,6 +21,7 @@ import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calend
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
 import { adsView } from "./agents/roamgemAds.js";
+import { pickAdVideos, type ChosenAdVideo } from "./lib/roamgemAdsPlan.js";
 import { adsSetupView } from "./agents/roamgemAdsManager.js";
 import { ADS_SETTINGS_KEY, adsSettings, type AdsSettings } from "./lib/roamgemAds.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
@@ -151,8 +152,20 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
       dailyEur: cur.dailyEur,
       days: cur.days,
     });
-    await setSetting(ADS_SETTINGS_KEY, next);
+    // Keep what adsSettings does not know (pixelId, the chosen videos, Jarne's approvedTotalEur).
+    const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
+    await setSetting(ADS_SETTINGS_KEY, { ...raw, ...next });
     res.json(next);
+  });
+  // The ad videos Jarne approved (22 Dec: the story videos replace the mix videos before the campaign starts).
+  app.post("/api/roamgem/ads/videos", requireAdmin, async (req, res) => {
+    const list = Array.isArray((req.body as { videos?: unknown })?.videos) ? ((req.body as { videos: ChosenAdVideo[] }).videos) : null;
+    if (!list) { res.status(400).json({ error: "videos: [{ name, videoUrl, primaryText }] is verplicht" }); return; }
+    const { videos, missing } = pickAdVideos([], list.map((v) => ({ name: String(v.name ?? ""), videoUrl: String(v.videoUrl ?? ""), primaryText: String(v.primaryText ?? "") })));
+    if (missing.length) { res.status(400).json({ error: `ongeldig: ${missing.join(", ")} (naam als slug, https-link, tekst)` }); return; }
+    const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
+    await setSetting(ADS_SETTINGS_KEY, { ...raw, videos: videos.map(({ name, videoUrl, primaryText }) => ({ name, videoUrl, primaryText })) });
+    res.json({ videos });
   });
 
   // A written pitch (Jarne, 14 Dec): stored as an idea (origin "pitch") and queued for Telegram like Scout's ideas.

@@ -90,7 +90,7 @@ export const adsSetupView = async () => (await getSetting<AdsSetup>(ADS_SETUP_KE
 
 async function managerSettings(): Promise<ManagerSettings> {
   const raw = (await getSetting<Partial<ManagerSettings>>(ADS_SETTINGS_KEY)) ?? {};
-  return { ...adsSettings(raw), pixelId: raw.pixelId, dsaBeneficiary: raw.dsaBeneficiary, dsaPayor: raw.dsaPayor, approvedTotalEur: raw.approvedTotalEur };
+  return { ...adsSettings(raw), pixelId: raw.pixelId, dsaBeneficiary: raw.dsaBeneficiary, dsaPayor: raw.dsaPayor, approvedTotalEur: raw.approvedTotalEur, videos: Array.isArray(raw.videos) ? raw.videos : [] };
 }
 
 /** "Start de test": build (or find) everything, then switch it on. Safe to re-run: every object is looked up by name first. */
@@ -121,7 +121,7 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
   const settings = await managerSettings();
   const budget = budgetGuard(settings);
   if (!budget.ok) return block(budget.reason);
-  const { videos, missing } = pickAdVideos(await deps.library());
+  const { videos, missing } = pickAdVideos(await deps.library(), settings.videos ?? []);
   if (!videos.length) return block(`geen video's in de bibliotheek (${missing.join(", ")})`);
   const pixelId = settings.pixelId?.trim() || DEFAULT_PIXEL_ID;
   const name = settings.campaign ?? "roamgem-test-jan";

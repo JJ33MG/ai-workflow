@@ -30,6 +30,20 @@ describe("the plan", () => {
     expect(adNamesAreSlugs()).toBe(true);
   });
 
+  it("uses the videos Jarne approved when they are set (22 Dec: the story videos replace the mix videos)", () => {
+    const chosen = [
+      { name: "story-hallstatt", videoUrl: "https://x/files/videos/s1.mp4", primaryText: "We came for Hallstatt. We stayed for a lake 11 km away." },
+      { name: "Bad Name!", videoUrl: "https://x/files/videos/s2.mp4", primaryText: "x" },
+      { name: "story-split", videoUrl: "http://insecure/s3.mp4", primaryText: "y" },
+      { name: "story-empty", videoUrl: "https://x/files/videos/s4.mp4", primaryText: "  " },
+    ];
+    const { videos, missing } = pickAdVideos([lib(39), lib(40)], chosen);
+    expect(videos).toEqual([{ name: "story-hallstatt", videoUrl: "https://x/files/videos/s1.mp4", primaryText: "We came for Hallstatt. We stayed for a lake 11 km away.", title: "story-hallstatt" }]);
+    expect(missing).toEqual(["Bad Name!", "story-split", "story-empty"]);
+    // Without a chosen list it keeps the mix videos.
+    expect(pickAdVideos([lib(39)], []).videos.map((v) => v.name)).toEqual(["rg39-hallstatt"]);
+  });
+
   it("spends €8 a day with a hard cap of €168 (cents), and refuses a larger total without a new value from Jarne", () => {
     expect(APPROVED_TOTAL_EUR).toBe(168);
     expect(budgetGuard(adsSettings(null))).toEqual({ ok: true, dailyCents: 800, capCents: 16800 });

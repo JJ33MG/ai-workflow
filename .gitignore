@@ -12,5 +12,18 @@ productions/blackbox/samples/*.mp4
 # Crash Explainer: rendered demos and their frames (the files live on the Brain video server)
 productions/crash-explainer/demos/
 
+# Terra Run (productions/earthsim): downloaded geodata and rendered media stay local; facts, hooks, timelines and
+# captions of each episode are kept (they are the evidence behind every number in the video)
+productions/earthsim/data/
+productions/earthsim/out/*
+!productions/earthsim/out/batch_*.json
+!productions/earthsim/out/ep*/
+productions/earthsim/out/ep*/*
+!productions/earthsim/out/ep*/facts.json
+!productions/earthsim/out/ep*/hooks.json
+!productions/earthsim/out/ep*/*_timeline.json
+!productions/earthsim/out/ep*/*.srt
+!productions/earthsim/out/ep*/youtube_kit.json
+
 # RoamGem story pilots (22 Dec): rendered reels, sheets and captions stay local
 productions/roamgem_reels/out/
