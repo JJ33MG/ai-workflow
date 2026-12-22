@@ -61,8 +61,9 @@ export function layoutIsland(model) {
     roamgem: [[cornerOf(FOOTPRINT.roamgem), false]], books: [[cornerOf(FOOTPRINT.books), false]], sticks: [[cornerOf(FOOTPRINT.sticks), false]],
     games: [[[cornerOf(FOOTPRINT.games)[0] - 4, cornerOf(FOOTPRINT.games)[1]], false]],
     clips: [[cornerOf(FOOTPRINT.clips), false]], blackbox: [[cornerOf(FOOTPRINT.blackbox, 2), false]], // Games a little left, clear of Clipping
-    copy: [[[cornerOf(FOOTPRINT.copy)[0] + 7, cornerOf(FOOTPRINT.copy)[1]], false]], // Copy-trade a little right
-    bank: [[cornerOf(FOOTPRINT.bank), false]],
+    // Copy-trade a little right; parked (22 Dec) its tag is longer: then above its roof, or further right.
+    copy: [[[cornerOf(FOOTPRINT.copy)[0] + 7, cornerOf(FOOTPRINT.copy)[1]], false], [topOf(FOOTPRINT.copy, 26), true], [[cornerOf(FOOTPRINT.copy)[0] + 36, cornerOf(FOOTPRINT.copy)[1]], false]],
+    bank: [[cornerOf(FOOTPRINT.bank), false], [topOf(FOOTPRINT.bank, 26), true]],
   };
   const place = (k, text, cands) => {
     const closed = B[k]?.closed ?? null;
