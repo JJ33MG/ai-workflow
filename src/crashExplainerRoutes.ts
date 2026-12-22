@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
+import { loadPfSettings } from "./lib/productFailure.js";
 import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
@@ -78,7 +79,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
   app.get("/crash-explainer", async (req, res) => {
     // ?package=pack3 (a pricing card's "Order now" without a payment link) chooses that package in the form.
     const s = await loadSettings();
-    const html = renderOfferPage(await readFile(PAGE, "utf8"), s, { assets: await assetsBase(), package: req.query.package, root: rootOf(req) });
+    const html = renderOfferPage(await readFile(PAGE, "utf8"), s, { assets: await assetsBase(), package: req.query.package, root: rootOf(req), productFailure: (await loadPfSettings()).page });
     res.set({ "content-security-policy": siteCsp(html, payOrigins(s)), "cache-control": "no-cache" });
     res.type("html").send(html);
   });

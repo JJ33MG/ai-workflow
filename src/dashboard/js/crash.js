@@ -309,6 +309,19 @@ function orderRow(o, keyOk) {
       h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/crash-explainer/orders/${encodeURIComponent(o.id)}/purge`, null, "Bestanden en feiten van ALLE zaken van deze bestelling nu wissen? Dit kan niet ongedaan.") }, "🗑 Alles van deze bestelling wissen")));
 }
 
+// Failure Exhibit Boards (Jarne, 22 Dec: live): status, the page, and the quote requests. Outreach stays off until he says so.
+function productFailurePanel(pf) {
+  const st = pf.settings;
+  const url = `https://crashexplainer.com${pf.path}`;
+  return h("div", { class: "panel" },
+    h("h2", { class: "flush" }, "Failure Exhibit Boards (verdedigers van fabrikanten)"),
+    h("p", { class: "flush" }, `Pagina: ${st.page ? "✅ live" : "⏸ verborgen"} · Mails naar kantoren: ${st.outreach ? "aan" : "uit (wacht op Jarne)"} · Prijs: $${st.priceFromUsd.toLocaleString("nl-BE")}-${st.priceToUsd.toLocaleString("nl-BE")} per set`),
+    h("div", { class: "actions" }, st.page ? h("a", { class: "btn btn-primary", href: url, target: "_blank", rel: "noopener" }, "🌐 Pagina openen") : null),
+    pf.quotes.length
+      ? h("ul", {}, ...pf.quotes.slice().reverse().map((q) => h("li", {}, `${q.at.slice(0, 10)} · ${q.firmName} (${q.email})${q.deadline ? ` · nodig: ${q.deadline}` : ""}: ${q.matter}`)))
+      : empty("Nog geen offerteaanvragen.", true));
+}
+
 export async function renderCrash() {
   const root = document.getElementById("crash-body");
   if (!root) return;
@@ -320,6 +333,7 @@ export async function renderCrash() {
     return;
   }
   const s = v.settings;
+  const pf = await api("/api/crash-explainer/product-failure").catch(() => null);
   const review = v.drafts.filter((d) => d.status === "in_review").length;
   fill(root,
     h("div", { class: "kpis" },
@@ -350,6 +364,7 @@ export async function renderCrash() {
         h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/drafts", null, "10 concepten laten schrijven (goedkoop model, een paar cent)?") }, "✍️ 10 concepten schrijven")),
       h("details", {}, h("summary", {}, "Tweede bron: lijst kantoorsites nakijken"), sitesForm(v.countries ?? []))),
     ...(v.drafts.length ? v.drafts.map(draftCard) : [empty("Nog geen conceptmails.")]),
+    pf ? productFailurePanel(pf) : null,
     v.sending ? sendingPanel(v) : null,
     v.countries ? countriesPanel(v.countries) : null,
     v.waitlist ? waitlistPanel(v.waitlist) : null,

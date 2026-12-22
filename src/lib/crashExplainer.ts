@@ -1051,9 +1051,12 @@ export function seoHead(s: CrashSettings): string {
 
 /** `root`: "" on crashexplainer.com (the page is at /), "/crash-explainer" when served under that path on another host,
  *  so the page's own links (to the guide page) stay on the host it was opened on. */
-export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string; package?: unknown; root?: string } = {}): string {
+export function renderOfferPage(template: string, s: CrashSettings, o: { assets?: string; package?: unknown; root?: string; productFailure?: boolean } = {}): string {
   const demos = demoFigures(s, o.assets ?? "");
+  // Product failure exhibits (Jarne, 22 Dec: live): a footer link only while that page is switched on.
+  const pfLink = o.productFailure ? ` · <a href="${esc(`${o.root ?? ""}/product-failure-exhibits`)}">Product failure exhibits</a>` : "";
   return template
+    .replaceAll("{{PF_LINK}}", pfLink)
     .replaceAll("{{GUIDE_URL}}", esc(`${o.root ?? ""}${GUIDE_PATH}`))
     .replaceAll("{{PROCESS_URL}}", esc(`${o.root ?? ""}${PROCESS_PATH}`))
     .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))

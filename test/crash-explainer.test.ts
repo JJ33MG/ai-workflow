@@ -142,6 +142,15 @@ describe("renderLegalPage", () => {
 });
 
 describe("renderOfferPage", () => {
+  it("links the product failure exhibits page from the footer only while that page is switched on", async () => {
+    const tpl = await (await import("node:fs/promises")).readFile("src/crashExplainer/offer.html", "utf8");
+    const off = renderOfferPage(tpl, crashSettings({}));
+    expect(off).not.toContain("product-failure-exhibits");
+    expect(off).not.toContain("{{PF_LINK}}");
+    expect(renderOfferPage(tpl, crashSettings({}), { productFailure: true })).toContain('<a href="/product-failure-exhibits">Product failure exhibits</a>');
+    expect(renderOfferPage(tpl, crashSettings({}), { productFailure: true, root: "/crash-explainer" })).toContain('href="/crash-explainer/product-failure-exhibits"');
+  });
+
   // 15 Dec SEO check: no canonical (the same page answers at / and /crash-explainer) and no structured data.
   it("tells search engines the one address of the page and what the business sells", async () => {
     const html = renderOfferPage(await (await import("node:fs/promises")).readFile("src/crashExplainer/offer.html", "utf8"), crashSettings({}));
