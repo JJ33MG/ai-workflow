@@ -32,3 +32,21 @@ export function nextFreeSlot(now: Date, taken: Date[], slots: Slots = SLOTS): Da
   }
   return at;
 }
+
+/**
+ * (22 Dec, audit: What If went to 3 a day, but videos planned under the old 2 slots left 20:30 empty from 27 Dec)
+ * Planned posts of one channel moved forward into free slots, in the same order. Nothing moves later, and one due
+ * within 15 minutes (about to run) keeps its time. Returns the whole list in time order; unchanged when already compact.
+ */
+export function compactPlan<T extends { videoUrl: string; at: string }>(items: T[], now: Date, slots: Slots = SLOTS): T[] {
+  const sorted = [...items].sort((a, b) => a.at.localeCompare(b.at));
+  const locked = (p: T) => Date.parse(p.at) <= now.getTime() + 15 * 60_000;
+  const taken = sorted.filter(locked).map((p) => new Date(p.at));
+  return sorted.map((p) => {
+    if (locked(p)) return p;
+    const slot = nextFreeSlot(now, taken, slots);
+    const at = slot.getTime() < Date.parse(p.at) ? slot : new Date(p.at);
+    taken.push(at);
+    return at.getTime() === Date.parse(p.at) ? p : { ...p, at: at.toISOString() };
+  });
+}

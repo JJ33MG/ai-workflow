@@ -20,7 +20,7 @@ import { platformPauses } from "../lib/socialVideo.js";
 import { z } from "zod";
 import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
-import { nextFreeSlot, type Slots } from "../lib/postSlot.js";
+import { compactPlan, nextFreeSlot, type Slots } from "../lib/postSlot.js";
 import { shiftedSlots } from "../lib/experiments.js";
 import { COACH_CHANNELS } from "../lib/youtubeCoach.js";
 import { growth, HISTORY_KEY, remember, STATS_KEY, TRAFFIC_KEY, trafficToAsk, type History, type TrafficCache } from "../lib/youtubeStats.js";
@@ -178,6 +178,41 @@ export async function planUpload(videoUrl: string, channelId: string, business: 
     return [...all, { videoUrl, channelId, at: at.toISOString() }];
   });
   return at;
+}
+
+/**
+ * (22 Dec, audit) When a channel gets more slots (What If: 3 a day since 21 Dec), uploads planned under the old slots
+ * move forward into the free ones, in the same order, and their jobs run at the new time. Run hourly by the autopost;
+ * a no-op when the plan is already compact. Returns how many moved.
+ */
+export async function compactUploadPlan(now = new Date()): Promise<number> {
+  const lib = await videoLibrary();
+  const businessOf = new Map(lib.map((v) => [v.videoUrl, v.business]));
+  const current = (await getSetting<Planned[]>(PLAN_KEY)) ?? [];
+  const slotsBy = new Map<string, Slots>();
+  for (const p of current) {
+    const b = businessOf.get(p.videoUrl);
+    if (b && !slotsBy.has(p.channelId)) slotsBy.set(p.channelId, (await slotsNow(b)).slots);
+  }
+  const moved: Planned[] = [];
+  await updateSetting<Planned[]>(PLAN_KEY, (cur) => {
+    const all = cur ?? [];
+    const out: Planned[] = [];
+    for (const channelId of new Set(all.map((p) => p.channelId))) {
+      const mine = all.filter((p) => p.channelId === channelId);
+      const slots = slotsBy.get(channelId);
+      if (!slots) { out.push(...mine); continue; }
+      const past = mine.filter((p) => Date.parse(p.at) <= now.getTime());
+      const next = compactPlan(mine.filter((p) => Date.parse(p.at) > now.getTime()), now, slots);
+      for (const p of next) if (mine.find((m) => m.videoUrl === p.videoUrl)!.at !== p.at) moved.push(p);
+      out.push(...past, ...next);
+    }
+    return out;
+  });
+  for (const p of moved) {
+    await db.task.updateMany({ where: { type: "youtube_upload", status: "pending", payload: { path: ["videoUrl"], equals: p.videoUrl } }, data: { runAfter: new Date(p.at) } });
+  }
+  return moved.length;
 }
 
 export type QueueState = "planned" | "check" | "jarne" | "replan" | "blocked";

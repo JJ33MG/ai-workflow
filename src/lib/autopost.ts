@@ -63,6 +63,8 @@ export interface AutopostDeps {
   scheduleUpload: (videoUrl: string, channelId: string, now: Date) => Promise<Date>;
   /** The titles already on a channel (the stats cache, refreshed every few hours), so nothing goes up twice. */
   onChannel: (channelId: string) => Promise<string[]>;
+  /** (22 Dec) Moves planned uploads forward into slots a channel got later (agents/youtubeUpload.compactUploadPlan). */
+  compactPlan?: (now: Date) => Promise<number>;
 }
 
 const realDeps: AutopostDeps = {
@@ -77,6 +79,7 @@ const realDeps: AutopostDeps = {
   loadClips: async () => (await import("./clipping.js")).loadPosted(),
   campaignFacts: async (campaignId) => campaignFactsText((await (await import("./clipping.js")).loadCampaigns()).find((c) => c.id === campaignId)),
   scheduleUpload: async (videoUrl, channelId, now) => (await import("../agents/youtubeUpload.js")).scheduleUpload(videoUrl, channelId, now),
+  compactPlan: async (now) => (await import("../agents/youtubeUpload.js")).compactUploadPlan(now),
   onChannel: async (channelId) => {
     const { STATS_KEY } = await import("./youtubeStats.js");
     const stats = await getSetting<{ channels?: { id: string; list?: { title: string }[] }[] }>(STATS_KEY);
@@ -249,6 +252,13 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
     }
   }
 
+  // 1c. (22 Dec, audit) Planned uploads fill slots a channel got later (What If: 3 a day since 21 Dec).
+  let compacted = 0;
+  if (!config.dryRun && !only && deps.compactPlan) {
+    try { compacted = await deps.compactPlan(now); }
+    catch (err) { await log.warn(`Autopost: planning niet ingekort: ${(err as Error).message}`, undefined, taskId); }
+  }
+
   // 2. Library videos of channels that upload on their own, never sent anywhere yet: oldest first, so episodes keep their
   // order, and the long video before its Shorts (21 Dec).
   const asked = new Set((await db.approval.findMany({ where: { kind: { in: ["youtube_upload", "video_post"] } }, select: { payload: true } }))
@@ -338,7 +348,8 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
     await log.info(`Zelf plaatsen: ${autoN} automatisch goedgekeurd na controle${toJarne.length ? `, ${toJarne.length} naar Jarne (${toJarne.map((e) => `${e.title}: ${e.reasons[0]}`).join("; ")})` : ""}${replanned ? `, ${replanned} goedgekeurde upload(s) opnieuw ingepland` : ""}`,
       { events: events.map((e) => ({ title: e.title, outcome: e.outcome, reasons: e.reasons, result: e.result })) }, taskId);
   }
-  return { auto: autoN, toJarne: toJarne.length, checked: checks, replanned };
+  if (compacted) await log.info(`Uploadplanning: ${compacted} geplande upload(s) naar een vrij eerder moment verschoven`, undefined, taskId);
+  return { auto: autoN, toJarne: toJarne.length, checked: checks, replanned, compacted };
 }
 
 // ---------- the daily overview (20:55 Prague, into the evening digest) ----------
