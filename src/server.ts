@@ -36,6 +36,7 @@ import { jsonBodies } from "./lib/rateLimit.js";
 import { companyRoutes } from "./companyRoutes.js";
 import { tradingRoutes } from "./tradingRoutes.js";
 import { investRoutes } from "./investRoutes.js";
+import { roboRoutes } from "./roboRoutes.js";
 import { videoRoutes } from "./videoRoutes.js";
 import { clipsRoutes } from "./clipsRoutes.js";
 import { shopRoutes } from "./shopRoutes.js";
@@ -112,6 +113,7 @@ crashExplainerRoutes(app, requireAdmin);
 // Product failure exhibits for product-liability defense counsel (Jarne, 21 Dec): 404 until its `page` setting is on.
 productFailureRoutes(app, requireAdmin);
 investRoutes(app, requireAdmin);
+roboRoutes(app, requireAdmin);
 videoRoutes(app, requireAdmin);
 clipsRoutes(app, requireAdmin);
 // The stopped Etsy shop, eBay and Pinterest: OAuth links and hooks that must keep answering, and the shop's history.

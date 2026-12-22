@@ -121,6 +121,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "13 8 * * *", agentId: "invest", type: "crypto_daily", label: "Dagelijks om 08:13 (in het ochtendoverzicht)", staleAfterMin: 26 * 60 },
   // Fresh numbers (Jarne, 21 Dec): the same data twice more a day (Coinbase value, coins, scores), without a digest line.
   { cron: "18 13,19 * * *", agentId: "invest", type: "crypto_refresh", label: "Dagelijks om 13:18 en 19:18: cryptocijfers en je Coinbase-waarde opnieuw ophalen (geen bericht; het overzicht blijft om 08:13)", staleAfterMin: 20 * 60 },
+  // Jarne, 22 Dec: the calm robo-investor (paper, then the Trading 212 demo). Weekdays while Xetra is open and away
+  // from the first and last quarter hour; the first run of a month also re-checks the trend filter.
+  { cron: "47 16 * * 1-5", agentId: "robo", type: "robo_daily", label: "Elke werkdag om 16:47 (Xetra open): rustige belegger nakijken, niets doen of herbalanceren, met reden", staleAfterMin: 4 * 24 * 60 },
   { cron: "37 8 * * 0", agentId: "invest", type: "crypto_backtest", label: "Elke zondag om 08:37", staleAfterMin: 8 * 24 * 60 },
   // Every agent learns (15 Dec): the crypto radar on the shared learning loop, on paper only (never trades).
   { cron: "8 5 * * *", agentId: "invest", type: "learn_daily", label: "Elke nacht om 05:08: crypto-top 5 tegen BTC na 7/30 dagen, papierstudie, gewichten op papier, onderzoek", staleAfterMin: 26 * 60 },

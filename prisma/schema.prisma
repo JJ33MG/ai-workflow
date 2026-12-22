@@ -1311,3 +1311,72 @@ model ImproveItem {
 
   @@index([status])
 }
+
+/// Robo-investor (Jarne, 22 Dec; src/agents/robo.ts): every decision, including "nothing to do", with its plain Dutch
+/// reason. `key` = mode:day:kind, so a re-run of the same day's job updates its row instead of adding one.
+model RoboDecision {
+  id     String   @id @default(cuid())
+  key    String   @unique
+  at     DateTime @default(now())
+  day    String
+  mode   String
+  kind   String
+  action String
+  reason String
+  data   Json?
+  orders Json?
+
+  @@index([mode, at])
+}
+
+/// One order, keyed by our own idempotency key (lib/robo.ts orderKey): stored BEFORE it is sent, never sent twice.
+model RoboOrder {
+  key         String   @id
+  decisionKey String
+  mode        String
+  day         String
+  asset       String
+  symbol      String
+  side        String
+  qty         Float
+  priceEur    Float
+  eur         Float
+  costEur     Float    @default(0)
+  status      String
+  brokerId    String?
+  error       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([mode, day])
+}
+
+/// A purchase lot with its date (Czech 3-year time test); qty is what is left after sales.
+model RoboLot {
+  id        String   @id @default(cuid())
+  mode      String
+  asset     String
+  symbol    String
+  qty       Float
+  qtyBought Float
+  priceEur  Float
+  boughtAt  DateTime
+  orderKey  String
+
+  @@index([mode, symbol])
+}
+
+/// Value of the robo portfolio at the end of each run day.
+model RoboSnapshot {
+  id       String   @id @default(cuid())
+  mode     String
+  day      String
+  at       DateTime @default(now())
+  valueEur Float
+  cashEur  Float
+  peakEur  Float
+  drawdown Float
+  weights  Json
+
+  @@unique([mode, day])
+}
