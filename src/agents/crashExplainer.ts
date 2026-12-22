@@ -3,6 +3,7 @@
 // work block; since 22 Dec no review card to Jarne, rule "Autonomy widened"), and sends in small warm-up steps. Nothing leaves while DRY_RUN is on or the send gate is closed (lib/crashSending.ts).
 import { registerApprovalExecutor } from "../lib/approvals.js";
 import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, pfGatherOsmTick, realLeadDeps } from "../lib/crashExplainer.js";
+import { tickSampleAb } from "../lib/crashAbTest.js";
 import { draftPfEmails, gatherPfLeads, loadPfSettings } from "../lib/productFailure.js";
 import { db } from "../db.js";
 import { fetchCaseFiles, purgeDueCases } from "../lib/crashFiles.js";
@@ -47,6 +48,10 @@ export const crashExplainerAgent: AgentDefinition = {
     },
     draft_emails: async (p, { log }) => {
       const max = Number(p.max) || (await nightlyTargets()).draft;
+      // 22 Dec (Verbeterlijst crash:no-replies): the first-e-mail A/B (A = v2, B = v3 free preview up front) starts here
+      // once and closes itself when its rule decides (lib/crashAb.ts); draftEmails reads it per lead.
+      const ab = await tickSampleAb().catch((err: Error) => ({ concluded: false, why: `A/B: ${err.message.slice(0, 120)}` }));
+      if (ab.concluded) await log.info(`Mailtest A/B beslist: ${ab.why}`, ab);
       const r = await draftEmails({ max });
       // 17 Dec (Verbeterlijst #1): one polite follow-up 4 business days after a first e-mail nobody answered (no model
       // cost: a fixed, honest text); same queue, same warm-up caps, same checks.

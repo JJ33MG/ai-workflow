@@ -19,9 +19,11 @@ import { COUNTRIES, countryRule, detectLegalForm, hasNoSolicitNotice, isServed, 
 import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
 import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
+import { SAMPLE_AB, sampleChoice } from "./crashAb.js";
+import { sampleAbRow, sampleAbView } from "./crashAbTest.js";
 import { PF_FOUND_LIST, PF_FOUND_OSM, PF_NOT_DEFENSE, PF_SOURCE, loadPfSettings, looksLikePlaintiff, pfLeadFromPages, pfProof, pfSearchOn, type PfSettings } from "./pfLeads.js";
 import { armOf, mailVariantLine } from "./experiments.js";
-import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, demoFor, draftPrompt, draftStyleIssues, draftVariant, practiceFocus } from "./crashMail.js";
+import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, demoFor, draftPrompt, draftStyleIssues, practiceFocus } from "./crashMail.js";
 import { priorityOf, rankTodos } from "../dashboard/js/todoPriority.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
@@ -588,8 +590,44 @@ How to write it:
 - Do NOT add a signature, address or unsubscribe line (added later).
 Return JSON {subject, body}.`;
 
+// 22 Dec (Verbeterlijst crash:no-replies, 53 sent, 0 replies; lib/crashAb.ts): version 3 = arm B of the measured A/B
+// against v2. Same reader, same limits; it LEADS with the free preview that exists on crashexplainer.com (first order
+// only: a still from their own crash within 24 hours, pay only to go ahead), never with a free video.
+const SYSTEM_V3 = `You write the first cold e-mail from Jarne at "Crash Explainer", a small studio that makes illustrative 2D/3D
+animations of traffic crashes for personal-injury law firms. It goes to the firm's general inbox, where intake staff, a
+paralegal or a case manager decides in a few seconds whether to pass it on. Write for that person. This e-mail LEADS
+WITH A FREE, NO-STRINGS PREVIEW from one of their own cases.
+Facts you may use, and nothing else:
+- The free preview: for a firm's first case, they send the police report and crash diagram through our order form, and
+  within 24 hours we e-mail back a still image from an illustrative animation of that crash. No payment, no obligation;
+  they pay only if they want the full video. It is a still, never a free video or a free animation.
+- The full video: a clean top-down view of the crash, a timeline of the key moments with speeds, and a 3D replay;
+  $${PRICE_USD_CENTS / 100}, first draft within 72 hours of payment, one round of fact corrections included.
+- Built only from what the firm supplies; the firm checks the facts.
+- Every video is labelled "Illustrative animation - not to scale". It is an illustration, not an expert reconstruction.
+- Firms use it in demand packages and mediation, so the adjuster or mediator sees the sequence instead of reading it.
+How to write it:
+- 45-75 words in the body (never more than ${V2_MAX_WORDS}), three short paragraphs, plain words, short sentences.
+- Start with exactly the greeting the prompt gives ("Greet them as").
+- First paragraph: the offer, about the kind of case their website names (and their city if given): for their first
+  disputed-fault case of that kind, send the police report and diagram, and within 24 hours they get a free still from
+  it; they pay nothing unless they want the full video. Say "first case" in those words. Never claim you know their
+  cases, clients or any specific accident.
+- Second paragraph, one sentence: what the full video is, the price and the 72 hours, and that it is labelled as an
+  illustration, not an expert reconstruction.
+- End with ONE yes/no question asking whether to send the link, e.g. "Want the link to send one case?". Exactly one
+  question mark in the whole e-mail.
+- Never ask them to attach or e-mail files: files only go through the order form we send after they reply.
+- NO links, NO web addresses, no attachments, no phone number.
+- Subject: 2-4 words, under ${V2_SUBJECT_MAX} characters, plain, about their place, case type and the preview (e.g.
+  "Houston truck crash preview"); not a question, no "Re:" or "Fwd:", never the word "free", no urgency, no exclamation mark.
+- Never: a free video, free animation, free sample or free clip; results, settlement amounts, verdicts, percentages,
+  "case value", "admissible", "court-ready", "AI", guarantees, reviews, urgency; nothing about injuries or their clients.
+- Do NOT add a signature, address or unsubscribe line (added later).
+Return JSON {subject, body}.`;
+
 /** The drafting instructions for each version of the first e-mail (v1 is the 17 Dec text, unchanged). */
-export const draftSystem = (v: DraftVariant) => (v === "v2" ? SYSTEM_V2 : SYSTEM);
+export const draftSystem = (v: DraftVariant) => (v === "v3" ? SYSTEM_V3 : v === "v2" ? SYSTEM_V2 : SYSTEM);
 
 /**
  * The draft made complete for the recipient's country (lib/crashCountries.ts): sender, business name, postal address,
@@ -659,7 +697,11 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
   const bounced = await bouncedDomains();
   // Experiment without asking (Jarne, 22 Dec): a running subject/copy test of the learning agent splits the new leads
   // (armOf: stable per lead, about half); the test arm gets one extra line in the prompt, every check below stays.
-  const mailTest = await db.learnExperiment.findFirst({ where: { agentId: "crash-explainer", status: "running", lever: { in: ["mail_subject", "mail_copy"] } }, orderBy: { startedAt: "desc" } });
+  // 22 Dec (Verbeterlijst crash:no-replies, lib/crashAb.ts): the measured A/B of the first e-mail (A = v2, B = v3 with the
+  // free preview up front). While it runs no other mail test splits the leads (one variable at a time); once decided its
+  // winner goes to every new lead. Without the test row the 21 Dec v1/v2 split stays (draftVariant).
+  const sample = await sampleAbRow();
+  const mailTest = sample?.status === "running" ? null : await db.learnExperiment.findFirst({ where: { agentId: "crash-explainer", status: "running", lever: { in: ["mail_subject", "mail_copy"] }, OR: [{ lessonKey: null }, { lessonKey: { not: SAMPLE_AB.lessonKey } }] }, orderBy: { startedAt: "desc" } });
   const mailVariant = mailTest ? String((mailTest.variants as string[] | null)?.[0] ?? "").trim() : "";
   for (const lead of leads) {
     if (!leadGate(lead).ok) {
@@ -673,7 +715,8 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
     try {
       const rule = countryRule(lead.country) ?? COUNTRIES.US;
       // 21 Dec: half the leads get version 2 of the first e-mail (A/B, lib/crashMail.ts); the variant is stored per mail.
-      const variant = draftVariant(lead.id);
+      const choice = sampleChoice(lead.id, sample ? { id: sample.id, status: sample.status } : null);
+      const variant = choice.variant;
       const system = draftSystem(variant);
       const arm = mailTest && mailVariant ? armOf(mailTest.id, lead.id) : null;
       const base = draftPrompt(lead, rule.name, variant, demoFor(lead.focus, s.demos));
@@ -691,7 +734,7 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
         e = finishEmail(raw, s, lead.country);
       }
       const ok = auto && complianceIssues(e, s, lead.country).length === 0 && style.length === 0;
-      await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft", variant, experimentArm: arm ? `${mailTest!.id}:${arm}` : null } });
+      await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft", variant, experimentArm: choice.experimentArm ?? (arm ? `${mailTest!.id}:${arm}` : null) } });
       await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "drafted" } });
       drafted++;
       if (ok) autoApproved++; else held++;
@@ -1427,6 +1470,8 @@ export async function crashView() {
     filesKey,
     termsVersion: TERMS_VERSION,
     todo,
+    // 22 Dec: the first-e-mail A/B per arm (sent, replies, positive replies, orders, the rule's state).
+    ab: await sampleAbView(now).catch(() => null),
   };
 }
 

@@ -12,6 +12,7 @@ import { db } from "../db.js";
 import { isoWeek } from "../lib/economics.js";
 import { AGENT_ID, BUSINESS_ID, PF_SOURCE } from "../lib/crashExplainer.js";
 import { CRASH_ABOUT, CRASH_HARD_LESSONS, CRASH_KPIS, CRASH_LENSES, crashGroupSignals, crashMetrics, crashRows, crashStudy } from "../lib/crashLearning.js";
+import { tickSampleAb } from "../lib/crashAbTest.js";
 import { loadSendingConfig } from "../lib/crashSending.js";
 import {
   type LoopAgent, type LoopDeps, advanceExperiments, currentDoc, keepExperimenting, learnSignals, recordMetrics, registerLoopAgent, registerLoopExecutor,
@@ -63,6 +64,8 @@ export async function runCrashLearnDaily(o: Opts = {}) {
   const { rows, orders } = await load(now);
   const recorded = await recordMetrics(CRASH_LOOP.id, crashMetrics(rows, orders, now), { now, source: "CrashEmail, CrashSendEvent, CrashOrder" });
   const tests = await advanceExperiments(CRASH_LOOP.id, now);
+  // 22 Dec: the first-e-mail A/B (lib/crashAb.ts) is this agent's running test; it is closed by its own rule, not the KPI.
+  const ab = await tickSampleAb(now);
   // Experiment without asking (Jarne, 22 Dec): always one test running; a subject or copy test is carried out by the
   // drafting itself on half of the new leads (lib/crashExplainer.ts draftEmails), inside every existing check.
   const experiment = await keepExperimenting(CRASH_LOOP, { now, deps: o.deps, context: await context(now), log: o.log, taskId: o.taskId });
@@ -70,7 +73,7 @@ export async function runCrashLearnDaily(o: Opts = {}) {
   const study = crashStudy(rows, now);
   const prev = await currentDoc<PaperStudy>(CRASH_LOOP.id, "study");
   const studyVersion = sameStudy(prev?.body, study) ? null : await saveDoc(CRASH_LOOP.id, "study", study, `papierstudie: ${study.sample}`);
-  const result = { recorded, tests, experiment, research: { lens: research.lens.slice(0, 80), added: research.added }, studyVersion, sent: rows.length };
+  const result = { recorded, tests, ab, experiment, research: { lens: research.lens.slice(0, 80), added: research.added }, studyVersion, sent: rows.length };
   await o.log?.info(`Crash Explainer leert: ${recorded} KPI's, ${research.added} nieuw bewijs, tests ${JSON.stringify(tests)}${studyVersion ? `, papierstudie v${studyVersion}` : ""}`, result, o.taskId);
   return result;
 }

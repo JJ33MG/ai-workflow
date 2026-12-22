@@ -364,6 +364,25 @@ function productFailurePanel(pf) {
       : empty("Nog geen offerteaanvragen.", true));
 }
 
+// 22 Dec (Verbeterlijst crash:no-replies): the measured A/B of the first e-mail, per arm, from the data (lib/crashAb.ts).
+const AB_STATUS = { running: "loopt", kept: "beslist: B (gratis preview) gewonnen, iedereen krijgt nu B", dropped: "beslist: A blijft, iedereen krijgt nu A" };
+function abPanel(ab) {
+  if (!ab) return null;
+  const arm = (k) => {
+    const a = ab.arms[k];
+    return h("tr", {}, h("td", {}, k === "A" ? `A · ${ab.variants.A}` : `B · ${ab.variants.B}`), h("td", {}, String(a.sent)), h("td", {}, `${a.matured}/${ab.minPerArm}`),
+      h("td", {}, String(a.replies)), h("td", {}, a.per100 == null ? "-" : String(a.per100)), h("td", {}, String(a.positive)), h("td", {}, String(a.orders)));
+  };
+  return h("div", { class: "panel" },
+    h("h2", { class: "flush" }, "Mailtest: huidige mail (A) tegen gratis preview vooraan (B)"),
+    h("p", { class: "flush" }, ab.exists ? `Status: ${AB_STATUS[ab.status] ?? ab.status}${ab.startedAt ? ` · gestart ${String(ab.startedAt).slice(0, 10)}` : ""}` : "Start bij de volgende conceptronde (02:47)."),
+    h("div", { class: "table-wrap" }, h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, ...["Variant", "Verstuurd", "≥3 dagen oud", "Antwoorden", "Per 100", "Positief", "Bestellingen"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, arm("A"), arm("B")))),
+    h("p", { class: "flush" }, ab.verdict ?? ab.decision.why),
+    h("details", {}, h("summary", {}, "Beslisregel"), h("ul", {}, ...ab.conditions.map((c) => h("li", {}, c)))));
+}
+
 export async function renderCrash() {
   const root = document.getElementById("crash-body");
   if (!root) return;
@@ -411,6 +430,7 @@ export async function renderCrash() {
         h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/leads", { max: 25 }) }, "🔎 25 leads zoeken"),
         h("button", { class: "btn", onclick: (e) => act(e.currentTarget, "/api/crash-explainer/drafts", null, "10 concepten laten schrijven (goedkoop model, een paar cent)?") }, "✍️ 10 concepten schrijven")),
       h("details", {}, h("summary", {}, "Tweede bron: lijst kantoorsites nakijken"), sitesForm(v.countries ?? []))),
+    abPanel(v.ab),
     ...(v.drafts.length ? v.drafts.map(draftCard) : [empty("Nog geen conceptmails.")]),
     pf ? productFailurePanel(pf) : null,
     v.sending ? sendingPanel(v) : null,

@@ -80,7 +80,10 @@ describe.skipIf(!url)("Crash Explainer learning (DB)", async () => {
     expect(r.recorded).toBe(7);
     expect(r.research.added).toBe(1);
     expect(r.studyVersion).toBe(1);
-    expect(await spentToday(A, NOW)).toBe(3);
+    // 22 Dec: the first-e-mail A/B (lib/crashAb.ts) is started here and is the agent's one running test, so no second
+    // test is designed (one variable at a time): research and study only.
+    expect(await spentToday(A, NOW)).toBe(2);
+    expect(await db.learnExperiment.findMany({ where: { agentId: A, status: "running" }, select: { lessonKey: true } })).toEqual([{ lessonKey: "taste-crash-sample-first" }]);
     const m = Object.fromEntries((await db.learnMetric.findMany({ where: { agentId: A } })).map((x) => [x.kpi, x.value]));
     expect(m).toMatchObject({ sent_7d: 50, reply_pct_14d: 12, bounce_pct_14d: 6, orders_30d: 1, orders_per_100_30d: 2 });
     const study = (await db.learnDoc.findFirstOrThrow({ where: { agentId: A, kind: "study" } })).body as { findings: { key: string; verdict: string }[]; groups: { title: string }[] };

@@ -16,7 +16,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
 import { PF_SOURCE, REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, DRAFTS_APPROVE_THEMSELVES, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
-import { FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail } from "./crashMail.js";
+import { type DraftVariant, FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail } from "./crashMail.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
 import { type Bucket, CLASS_NL, HIGH_RISK, type Stats, autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, pauseCheck, pauseReason, sendRisk } from "./crashBounces.js";
 import { loadPfSettings, pfOutreachGate, splitDailyBudget } from "./productFailure.js";
@@ -612,7 +612,7 @@ export async function draftFollowUps(o: { now?: Date; max?: number } = {}): Prom
     if (!leadGate(e.lead).ok) { skip("landregel"); continue; }
     const why = await followUpStop(e.lead, suppressed, bounced);
     if (why) { skip(why.split(" op ")[0]); continue; }
-    const mail = finishEmail(followUpEmail({ subject: e.subject, sentAt: e.sentAt }, e.lead, tz), s, e.lead.country);
+    const mail = finishEmail(followUpEmail({ subject: e.subject, sentAt: e.sentAt }, e.lead, tz, e.variant as DraftVariant | null), s, e.lead.country);
     const ok = auto && complianceIssues(mail, s, e.lead.country).length === 0;
     await db.crashEmail.create({ data: { leadId: e.leadId, kind: "followup", followsId: e.id, subject: mail.subject, body: mail.body, status: ok ? "approved" : "draft" } });
     drafted++;

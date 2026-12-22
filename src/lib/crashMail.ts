@@ -49,7 +49,8 @@ export const V2_MAX_WORDS = 80;         // v2 asks 45-75
 export const V2_SUBJECT_MAX = 40;
 
 // ------------------------------------------------------------------ the A/B of the first e-mail (21 Dec)
-export type DraftVariant = "v1" | "v2";
+export type DraftVariant = "v1" | "v2" | "v3";
+/** The 21 Dec split (v1 against v2). v3 (22 Dec, the free preview up front) runs against v2 in lib/crashAb.ts. */
 export const DRAFT_VARIANTS: DraftVariant[] = ["v1", "v2"];
 /** Stable per lead (FNV-1a of its id): the same lead always gets the same version; about half get each. */
 export function draftVariant(leadId: string): DraftVariant {
@@ -115,7 +116,7 @@ export function draftPrompt(lead: { firmName: string; city: string | null; state
   const place = [lead.city, lead.state].filter(Boolean).join(", ");
   return [
     `Firm: ${lead.firmName}`,
-    ...(variant === "v2" ? [`Greet them as: Hi ${shortFirmName(lead.firmName)} team,`] : []),
+    ...(variant !== "v1" ? [`Greet them as: Hi ${shortFirmName(lead.firmName)} team,`] : []),
     `Where: ${place ? `${place}, ` : ""}${countryName}`,
     `What its own website says it handles: ${lead.focus ? focusPhrase(lead.focus) : "personal-injury / accident cases (no specific crash type found)"}`,
     ...(variant === "v2" && demo ? [`Demo to offer: ${demo}`] : []),
@@ -123,14 +124,15 @@ export function draftPrompt(lead: { firmName: string; city: string | null; state
   ].join("\n");
 }
 
+const FREE_VIDEO = /\bfree (?:\d+[- ]?(?:second|sec|s)\b[- ]?|short |sample |test |demo |trial |mini |quick )*(?:animation|video|clip|film|reconstruction|sample|replay)s?\b/i;
 const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|law|legal|io|co)\b/i;
 
 /** What is off in a first e-mail's shape (before the footer). Empty = it may be approved by itself. */
 export function draftStyleIssues(e: { subject: string; body: string }, variant: DraftVariant = "v1"): string[] {
   const out: string[] = [];
   const body = e.body.trim();
-  const maxWords = variant === "v2" ? V2_MAX_WORDS : FIRST_MAX_WORDS;
-  const subjectMax = variant === "v2" ? V2_SUBJECT_MAX : SUBJECT_MAX;
+  const maxWords = variant === "v1" ? FIRST_MAX_WORDS : V2_MAX_WORDS;
+  const subjectMax = variant === "v1" ? SUBJECT_MAX : V2_SUBJECT_MAX;
   if (wordCount(body) > maxWords) out.push(`longer than ${maxWords} words`);
   if (LINK.test(body)) out.push("has a link (none in the first e-mail)");
   const last = body.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
@@ -138,7 +140,16 @@ export function draftStyleIssues(e: { subject: string; body: string }, variant: 
   if (e.subject.trim().length > subjectMax || e.subject.trim().length < 3) out.push(`subject over ${subjectMax} characters`);
   // 21 Dec: an illustration is never promised as evidence a court will take
   if (/\b(admissible|court[- ]ready|court[- ]approved)\b/i.test(body)) out.push("claims court use (admissible, court-ready)");
-  if (variant === "v2" && !/illustrat/i.test(body)) out.push("does not say it is an illustration");
+  if (variant !== "v1" && !/illustrat/i.test(body)) out.push("does not say it is an illustration");
+  // 22 Dec (v3, lib/crashAb.ts): the free preview is a still from their own crash, for a firm's first case, through the
+  // order form; never a free video, never case files by e-mail.
+  if (variant === "v3") {
+    if (!/\b(still|preview)\b/i.test(body)) out.push("does not offer the preview still");
+    if (!/\bfree\b/i.test(body)) out.push("does not say the preview is free");
+    if (!/\bfirst\b[^.?!]{0,40}\b(case|order)\b/i.test(body)) out.push("does not say the preview is for a first case");
+    if (FREE_VIDEO.test(body)) out.push("offers a free video or animation (only a free still exists)");
+    if (/\battach\w*|\breply with (the |your )?(police report|files?|documents|case)/i.test(body)) out.push("asks for case files by e-mail (only through the order form)");
+  }
   return out;
 }
 
@@ -165,9 +176,17 @@ export const followUpDue = (sentAt: Date, now: Date, timeZone: string) => localD
  * The one follow-up: a short reply-style note with a new angle (how firms use it), the same subject (threaded by
  * In-Reply-To, never a fake "Re:"), no link, one easy yes/no question. finishEmail adds the footer and opt-out.
  */
-export function followUpEmail(first: { subject: string; sentAt: Date }, lead: { firmName: string; focus?: string | null; country: string }, timeZone: string): { subject: string; body: string } {
+export function followUpEmail(first: { subject: string; sentAt: Date }, lead: { firmName: string; focus?: string | null; country: string }, timeZone: string, variant: DraftVariant | null = null): { subject: string; body: string } {
   const day = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long" }).format(first.sentAt);
   const what = lead.focus ? focusPhrase(lead.focus).replace(/ cases$/, " case") : "crash case";
+  // 22 Dec: a lead in arm B (v3) was offered the free preview; the follow-up repeats that offer, not the demo.
+  if (variant === "v3") return { subject: first.subject, body: [
+    `Hi ${shortFirmName(lead.firmName)} team,`,
+    "",
+    `A short follow-up on my note from ${day}. The offer stands: for your first ${what}, send the police report and diagram through our order form, and within 24 hours you get a free still from it. You pay $390 only if you want the full video, labelled as an illustration.`,
+    "",
+    "Should I send the link?",
+  ].join("\n") };
   const body = [
     `Hi ${lead.firmName} team,`,
     "",

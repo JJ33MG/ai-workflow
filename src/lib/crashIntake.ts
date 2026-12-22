@@ -4,6 +4,7 @@
 // Hard bounces and unsubscribes are suppressed for good; a reply stops further e-mails to that firm. The AI reply
 // step stays OFF (lib/crashExplainer.ts handleReply only catches unsubscribes while `aiReplies` is false).
 import { db } from "../db.js";
+import { TONE_PREFIX, replyTone } from "./crashAb.js";
 import { firmKey, handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
 import { envStatus, markInboxRead, type MailboxRow } from "./crashSending.js";
 
@@ -84,7 +85,9 @@ export async function processInbound(raws: string[], mailbox: { address: string;
     const kind = m.kind === "other" ? null : m.kind;
     if (!kind) { counts.other++; continue; }
     if (email && (await db.crashSendEvent.findFirst({ where: { emailId: email.id, kind } }))) continue;
-    await db.crashSendEvent.create({ data: { mailbox: email?.mailbox ?? mailbox.address, domain: mailbox.domain, emailId: email?.id ?? null, recipient, kind, detail: m.detail ?? "" } });
+    // 22 Dec (A/B, lib/crashAb.ts): a reply carries its tone read by rule ("tone:positive" | negative | neutral).
+    const detail = kind === "reply" ? `${TONE_PREFIX}${replyTone(m.text)}` : m.detail ?? "";
+    await db.crashSendEvent.create({ data: { mailbox: email?.mailbox ?? mailbox.address, domain: mailbox.domain, emailId: email?.id ?? null, recipient, kind, detail } });
     counts[kind]++;
     if (kind === "hard_bounce") { await suppress(recipient, "hard bounce"); await db.crashLead.updateMany({ where: { email: recipient }, data: { status: "bounced" } }); }
     if (kind === "complaint") await suppress(recipient, "spam complaint");
