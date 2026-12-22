@@ -1,3 +1,4 @@
+import { type LabRoute, type TgFile, labRoute } from "./ideaInbox.js";
 import { config } from "../config.js";
 
 const MAX_LEN = 4000; // Telegram's limit is 4096; leave room
@@ -128,12 +129,17 @@ interface Update {
     text?: string;
     caption?: string;
     photo?: { file_id: string; file_size?: number }[];
-    document?: { file_id: string; file_name?: string; mime_type?: string };
+    document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
+    video?: TgFile;
+    video_note?: TgFile;
+    animation?: TgFile;
   };
   callback_query?: { id: string; data?: string; message?: { chat: { id: number }; message_id: number; reply_markup?: { inline_keyboard?: { text: string; callback_data?: string; url?: string }[][] } } };
 }
 
 export type CommandHandler = (command: string, args: string[]) => Promise<string>;
+/** A video or link for the idea lab (22 Dec, "stuur het naar het lab"): returns the short acknowledgement. */
+export type LabHandler = (route: LabRoute, download: (fileId: string) => Promise<Buffer>) => Promise<string>;
 /** A photo or PDF Jarne sent (with its caption): answered by the CEO agent. */
 export type FileHandler = (caption: string, files: { name: string; type: string; data: string }[]) => Promise<string>;
 
@@ -149,7 +155,7 @@ async function downloadFile(fileId: string): Promise<string> {
  * Long-polls for commands. Only messages from TELEGRAM_CHAT_ID are handled,
  * so nobody else who finds the bot can approve spending.
  */
-export function startCommandPolling(handler: CommandHandler, onFile?: FileHandler): () => void {
+export function startCommandPolling(handler: CommandHandler, onFile?: FileHandler, onLab?: LabHandler): () => void {
   if (!isTelegramConfigured()) return () => {};
   let stopped = false;
   let offset = 0;
@@ -176,6 +182,12 @@ export function startCommandPolling(handler: CommandHandler, onFile?: FileHandle
           }
           const msg = u.message;
           if (!msg || String(msg.chat.id) !== config.telegram.chatId) continue;
+          // A video, or a text with a link: for the idea lab (22 Dec). Photos, PDFs and other files stay with the CEO.
+          const lab = onLab ? labRoute(msg) : null;
+          if (lab && onLab) {
+            await sendText(await onLab(lab, async (id) => Buffer.from(await downloadFile(id), "base64")).catch((err: Error) => `Kon het niet naar het lab sturen: ${err.message}`));
+            continue;
+          }
           // A screenshot or PDF: the CEO agent looks at it and answers.
           if (onFile && (msg.photo?.length || msg.document)) {
             await sendText("📎 Ontvangen, de CEO kijkt ernaar…");

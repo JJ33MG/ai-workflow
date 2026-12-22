@@ -27,6 +27,10 @@ import { seedFeedback } from "../lib/ideaVotes.js";
 import { type DemandGap, type DemandSource, type IdeaDemand, DEMAND_SOURCES, demandSection, ideaDemand, pickGaps, startCostText, toEvidence } from "../lib/demandGaps.js";
 import { type SourceStatus, collectDemand, objectCache } from "../integrations/demandSources.js";
 import { bingKey } from "../lib/bingWebmaster.js";
+import { SKIPPED_TREND_SOURCES, TREND_SOURCES, type TrendItem, type TrendSource, pickTrends, toTrendEvidence, trendLine } from "../lib/trendScout.js";
+import { type TrendStatus, collectTrends, trendCache } from "../integrations/trendSources.js";
+import type { YtAuth } from "../integrations/youtube.js";
+import { inboxView } from "./ideaInbox.js";
 import { startOfDay } from "../lib/money.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { pragueClock, queueIdea, toDigest } from "../lib/notify.js";
@@ -100,8 +104,16 @@ export interface Ai {
   fetch?: typeof fetch;
   /** The pause between two calls to one host (tests pass one that does not wait). */
   sleep?: (ms: number) => Promise<void>;
+  /** The public trend sources (22 Dec, trend scouting); absent in tests unless a test fakes them. */
+  trendFetch?: typeof fetch;
+  /** Read access to the YouTube Data API (key or a linked channel's token), for the trending chart. */
+  ytAuth?: () => Promise<YtAuth | null>;
 }
-export const realAi: Ai = { json: askJson, research: askResearch, grok: askGrok, grokOn: isGrokConfigured, fetch: (...a: Parameters<typeof fetch>) => fetch(...a) };
+export const realAi: Ai = {
+  json: askJson, research: askResearch, grok: askGrok, grokOn: isGrokConfigured, fetch: (...a: Parameters<typeof fetch>) => fetch(...a),
+  trendFetch: (...a: Parameters<typeof fetch>) => fetch(...a),
+  ytAuth: async () => (await (await import("./youtubeUpload.js")).readAccess())?.auth ?? null,
+};
 
 const today = (now: Date) => pragueClock(now).day;
 const eur = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
@@ -339,6 +351,61 @@ async function demandEvidence(now: Date, take = 25) {
   });
 }
 
+// ---------- trend scouting (Jarne, 22 Dec: "dat jij ook scrollt om ideeën te krijgen") ----------
+
+export const TREND_RUN_KEY = "ideas.trendRun";
+export const TREND_CACHE_KEY = "ideas.trendCache";
+/** { off: [...] }: trend sources switched off (none by default; every source here is allowed by its terms). */
+export const TREND_SOURCES_KEY = "ideas.trendSources";
+/** Evidence kinds that are not proof of payment: kept out of the "made money" list. */
+export const TREND_KINDS = ["trend", "inbox"];
+
+export interface TrendRun { at: string; added: number; found: number; status: Partial<Record<TrendSource, TrendStatus>> }
+
+/**
+ * Scans the public trend sources (no Claude, no money) and puts the strongest new trends into the evidence bank as kind
+ * "trend". Runs in the nightly research and before every generation; at most once per 20 hours unless forced.
+ */
+export async function runTrendScout(o: { now?: Date; ai?: Ai; force?: boolean; log?: TaskContext["log"]; taskId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const ai = o.ai ?? realAi;
+  if (!ai.trendFetch) return { skipped: "geen netwerk (test)" };
+  const last = await getSetting<TrendRun>(TREND_RUN_KEY);
+  if (!o.force && last && now.getTime() - new Date(last.at).getTime() < DEMAND_EVERY_MS) return { skipped: "vandaag al gekeken", last };
+  const store = (await getSetting<Record<string, { at: number; items: TrendItem[] }>>(TREND_CACHE_KEY)) ?? {};
+  const offRaw = (await getSetting<{ off?: unknown }>(TREND_SOURCES_KEY))?.off ?? [];
+  const off = (Array.isArray(offRaw) ? offRaw : []).filter((x): x is TrendSource => (TREND_SOURCES as readonly string[]).includes(String(x)));
+  let youtube: YtAuth | null = null;
+  if (!off.includes("youtube-trending")) { try { youtube = (await ai.ytAuth?.()) ?? null; } catch { youtube = null; } }
+  const { items, status } = await collectTrends({ fetch: ai.trendFetch, now, cache: trendCache(store, now), off, youtube, sleep: ai.sleep });
+  await setSetting(TREND_CACHE_KEY, store);
+  const known = new Set((await db.ideaEvidence.findMany({ where: { kind: "trend" }, select: { url: true } })).map((e) => e.url));
+  let added = 0;
+  for (const t of pickTrends(items, { known })) {
+    const e = toTrendEvidence(t);
+    if (!e) continue;
+    if (await db.ideaEvidence.findUnique({ where: { url: e.url }, select: { id: true } })) continue;
+    await db.ideaEvidence.create({ data: { url: e.url, what: e.what, payer: e.payer, amount: e.amount, amountUsd: null, dated: e.dated, sector: e.sector, source: e.source,
+      kind: e.kind, demand: e.demand, answers: e.answers, demandScore: e.demandScore } });
+    added++;
+  }
+  const run: TrendRun = { at: now.toISOString(), added, found: items.length, status };
+  await setSetting(TREND_RUN_KEY, run);
+  const bad = Object.entries(status).filter(([, v]) => v && !v.ok).map(([k, v]) => `${k} (${v!.error ?? "fout"})`);
+  await o.log?.info(`Ideeënlab trends: ${items.length} gezien, ${added} nieuwe trends in de bank${bad.length ? `; niet bereikbaar: ${bad.join(", ")}` : ""}`, { added, found: items.length, status }, o.taskId);
+  return run;
+}
+
+/** The trends the generator gets: the strongest of the last 10 days, plus what Jarne sent that the lab judged build/adapt. */
+async function trendEvidence(now: Date, take = 15) {
+  const since = new Date(now.getTime() - 10 * 86_400_000);
+  const [trends, inbox] = await Promise.all([
+    db.ideaEvidence.findMany({ where: { kind: "trend", createdAt: { gte: since } }, orderBy: [{ usedCount: "asc" }, { demandScore: "desc" }, { createdAt: "desc" }], take }),
+    db.ideaEvidence.findMany({ where: { kind: "inbox", createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) }, amount: { in: ["oordeel: build", "oordeel: adapt"] } }, orderBy: { createdAt: "desc" }, take: 5 }),
+  ]);
+  return [...inbox.map((e) => ({ ...e, demand: `Jarne stuurde dit; lab: ${e.amount.replace("oordeel: ", "")} (${e.demand ?? ""})`.slice(0, 300) })), ...trends];
+}
+
 // ---------- research: the evidence bank ----------
 
 /** Rotating lenses, so the bank fills from many corners of the internet, not one. */
@@ -370,6 +437,9 @@ export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?
   // Demand gaps first (free, no Claude): the lab's main source since 22 Dec.
   try { await runDemandResearch({ now, ai, log: o.log, taskId: o.taskId }); }
   catch (err) { await o.log?.warn(`Ideeënlab: zoekvraag niet gelukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
+  // Then what is taking off (free, no Claude; 22 Dec trend scouting).
+  try { await runTrendScout({ now, ai, log: o.log, taskId: o.taskId }); }
+  catch (err) { await o.log?.warn(`Ideeënlab: trends niet gelukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   const s = await loadLabSettings();
   await assertCap(s, now, "het onderzoek");
   // Each run without a focus takes the next lens (the first ever starts at the day's lens), so extra runs on one day
@@ -467,6 +537,8 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
   // Demand gaps before generation (22 Dec): free, at most once per 20 hours.
   try { await runDemandResearch({ now, ai, log: o.log, taskId: o.taskId }); }
   catch (err) { await o.log?.warn(`Ideeënlab: zoekvraag vooraf mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
+  try { await runTrendScout({ now, ai, log: o.log, taskId: o.taskId }); }
+  catch (err) { await o.log?.warn(`Ideeënlab: trends vooraf mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   // A first day (or Jarne's own topic): fill the bank first.
   if ((await db.ideaEvidence.count()) < 5 || (origin === "topic" && o.topic)) {
     try { await runResearch({ now, ai, focus: origin === "topic" ? `${o.topic} (and adjacent, unusual angles of it)` : undefined, log: o.log, taskId: o.taskId }); }
@@ -474,7 +546,8 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
   }
 
   const demand = await demandEvidence(now);
-  const evidence = [...demand, ...(await db.ideaEvidence.findMany({ where: { kind: { not: "demand-gap" } }, orderBy: [{ usedCount: "asc" }, { createdAt: "desc" }], take: 30 }))];
+  const trends = await trendEvidence(now);
+  const evidence = [...demand, ...(await db.ideaEvidence.findMany({ where: { kind: { notIn: ["demand-gap", ...TREND_KINDS] } }, orderBy: [{ usedCount: "asc" }, { createdAt: "desc" }], take: 30 }))];
   const bank = new Map((await db.ideaEvidence.findMany({ select: { url: true, what: true, payer: true, amount: true, kind: true, demand: true, answers: true, demandScore: true } })).map((e) => [e.url, e as EvidenceLine]));
   const bankUrls = new Set(bank.keys());
   /** The demand gaps offered to this run: a candidate must cite one of them (when there are at least 3). */
@@ -499,11 +572,14 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
 
   // 1. Divergent: many raw candidates, cheap model.
   const demList = demand.map((e) => `- ${evidenceText(e)}`).join("\n");
+  const trendList = trends.map((e) => trendLine(e)).join("\n");
   const evList = evidence.filter((e) => e.kind !== "demand-gap").map((e) => `- ${e.what} | payer: ${e.payer} | ${e.amount}${e.dated ? ` (${e.dated})` : ""} | ${e.url}`).join("\n");
   const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 20000, // answer + thinking averaged 13,257 tokens: 12,000 was cut off almost every run (21 Dec)
     system: `You are the proposer in an idea lab. ${ABOUT}\n\n${guide.generator}`,
     prompt: `DEMAND GAPS (what many people search or ask, with few or bad answers; Jarne, 22 Dec: ideas must come from these):\n${demList || "- (none collected today)"}\n\n` +
-      `Evidence bank (things that really made money):\n${evList || "- (empty)"}\n\nOur unfair advantages:\n${ADVANTAGES}\n\n` +
+      `Evidence bank (things that really made money):\n${evList || "- (empty)"}\n\n` +
+      (trendList ? `TRENDS (what is taking off right now on public sources, and videos/links Jarne sent that passed; inspiration for format, buyer or angle, never proof that anyone pays):\n${trendList}\n\n` : "") +
+      `Our unfair advantages:\n${ADVANTAGES}\n\n` +
       (o.topic ? `Jarne's question: "${o.topic}"\n\n` : "") +
       `Write ${count} raw business candidates. ` +
       (demList ? "Each one STARTS FROM A DEMAND GAP above: cite its URL in demandUrls (exactly as listed) and turn the unanswered need into a product our own production makes " +
@@ -795,7 +871,7 @@ export async function labView(now = new Date()) {
   await seedLessons();
   const calibration = await getSetting<StoredCalibration>(CALIBRATION_KEY);
   const [settings, spent, evidenceCount, evidence, lastRun, guidance, lessons, board] = await Promise.all([
-    loadLabSettings(), labSpentToday(now), db.ideaEvidence.count(), db.ideaEvidence.findMany({ where: { kind: { not: "demand-gap" } }, orderBy: { createdAt: "desc" }, take: 8 }),
+    loadLabSettings(), labSpentToday(now), db.ideaEvidence.count(), db.ideaEvidence.findMany({ where: { kind: { notIn: ["demand-gap", ...TREND_KINDS] } }, orderBy: { createdAt: "desc" }, take: 8 }),
     getSetting<Record<string, unknown>>(LAST_RUN_KEY), getSetting<StoredGuidance>(GUIDANCE_KEY), db.ideaLesson.findMany({ orderBy: [{ kind: "asc" }, { support: "desc" }] }), loadScoreboard(now),
   ]);
   const [demandCount, demandTop, demandRun] = await Promise.all([
@@ -803,6 +879,12 @@ export async function labView(now = new Date()) {
     db.ideaEvidence.findMany({ where: { kind: "demand-gap", createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, orderBy: [{ demandScore: "desc" }, { createdAt: "desc" }], take: 12,
       select: { url: true, what: true, demand: true, answers: true, demandScore: true, source: true, sector: true, usedCount: true, createdAt: true } }),
     getSetting<DemandRun>(DEMAND_RUN_KEY),
+  ]);
+  const [trendCount, trendTop, trendRun, trendOff, inbox] = await Promise.all([
+    db.ideaEvidence.count({ where: { kind: "trend" } }),
+    db.ideaEvidence.findMany({ where: { kind: "trend", createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, orderBy: [{ demandScore: "desc" }, { createdAt: "desc" }], take: 12,
+      select: { url: true, what: true, demand: true, demandScore: true, source: true, sector: true, usedCount: true, createdAt: true } }),
+    getSetting<TrendRun>(TREND_RUN_KEY), getSetting<{ off?: string[] }>(TREND_SOURCES_KEY), inboxView(20),
   ]);
   const latest = await db.ideaCandidate.findFirst({ orderBy: { createdAt: "desc" }, select: { runId: true } });
   const candidates = latest ? await db.ideaCandidate.findMany({ where: { runId: latest.runId }, orderBy: { total: "desc" } }) : [];
@@ -820,6 +902,8 @@ export async function labView(now = new Date()) {
     settings, spentToday: { claudeCents: Math.round(spent.claude * 100) / 100, grokCents: Math.round(spent.grok * 100) / 100 },
     evidence: { count: evidenceCount, latest: evidence },
     demand: { count: demandCount, top: demandTop, lastRun: demandRun ?? null },
+    trends: { count: trendCount, top: trendTop, lastRun: trendRun ?? null, sources: [...TREND_SOURCES], off: trendOff?.off ?? [], skipped: SKIPPED_TREND_SOURCES },
+    inbox,
     lastRun, candidates, scoreDims: SCORE_DIMS,
     lessons: { kept: lessons.filter((l) => l.status === "kept"), candidate: lessons.filter((l) => l.status === "candidate"), dropped: lessons.filter((l) => l.status === "dropped") },
     scoreboard: board,

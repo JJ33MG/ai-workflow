@@ -17,6 +17,7 @@ import { loadPrintfulSetup } from "./lib/printfulSetup.js";
 import { designsDir } from "./lib/design.js";
 import { requeueInterrupted } from "./lib/tasks.js";
 import { startCommandPolling } from "./lib/telegram.js";
+import { labFromTelegram } from "./agents/ideaInbox.js";
 import { urgent } from "./lib/notify.js";
 import { ideaLabRoutes } from "./ideaLabRoutes.js";
 import { apifyStoreRoutes } from "./apifyStoreRoutes.js";
@@ -155,7 +156,8 @@ async function main() {
   await loadCatalog();
   const stopScheduler = startScheduler();
   const stopFeed = startCopyFeed();
-  const stopPolling = startCommandPolling(handleCommand, async (caption, files) => (await sendChat("ceo", caption, { attachments: files })).reply.content);
+  const stopPolling = startCommandPolling(handleCommand, async (caption, files) => (await sendChat("ceo", caption, { attachments: files })).reply.content,
+    (route, download) => labFromTelegram(route, download));
   const server = app.listen(config.port, () => {
     console.log(`AI Agency Brain listening on :${config.port} (dryRun=${config.dryRun})`);
   });

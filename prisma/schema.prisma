@@ -318,11 +318,14 @@ model IdeaEvidence {
   /// claude-web | grok-x | demand:<source> (stackexchange, reddit, hn, google-suggest, bing-suggest)
   source    String
   /// "money" (someone paid for something similar) | "demand-gap" (22 Dec: many search or ask it, few good answers)
+  /// | "trend" (22 Dec: what takes off on public trend sources) | "inbox" (a video or link Jarne sent to the lab)
   kind        String   @default("money")
   /// Demand gaps: the demand signal in words, what answers exist now, and the gap score 0-100
   demand      String?
   answers     String?
   demandScore Int?
+  /// Trends and Jarne's inbox (22 Dec): the analysis of a forwarded video or link (status, what it shows, verdict, ...)
+  analysis  Json?
   usedCount Int      @default(0)
   createdAt DateTime @default(now())
 

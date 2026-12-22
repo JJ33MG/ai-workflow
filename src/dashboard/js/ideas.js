@@ -164,6 +164,104 @@ function demandPanel(dm) {
   );
 }
 
+// ---------- "Stuur het naar het lab" and trend scouting (Jarne, 22 Dec) ----------
+
+const VERDICT_NL = { build: "✅ Bouwen", adapt: "🔁 Aanpassen", no: "❌ Nee" };
+const INBOX_STATUS = { pending: "⏳ wordt bekeken", failed: "⚠️ mislukt" };
+const TREND_NL = { producthunt: "Product Hunt", "hn-front": "HN voorpagina", "show-hn": "Show HN", "reddit-top": "Reddit", "youtube-trending": "YouTube populair" };
+export const MAX_VIDEO_MB = 100;
+
+/** Sends a video file as the raw body (the API takes up to 100 MB). */
+async function uploadVideo(file, note) {
+  const res = await fetch("/api/idea-lab/inbox/video", { method: "POST", body: file,
+    headers: { authorization: `Bearer ${state.token}`, "content-type": file.type?.startsWith("video/") ? file.type : "video/mp4", "x-file-name": encodeURIComponent(file.name ?? "video.mp4"), "x-note": encodeURIComponent(note ?? "") } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? `Verzoek mislukt (${res.status})`);
+  return body;
+}
+
+/** The box to paste a link or pick a video (from the phone: saved TikTok/Instagram videos). */
+export function inboxBox() {
+  const link = h("input", { type: "url", class: "opinion-text", placeholder: "Plak een link (TikTok, YouTube, een website…)", "aria-label": "Link voor het lab", id: "inbox-link" });
+  const file = h("input", { type: "file", accept: "video/*", "aria-label": "Video voor het lab", id: "inbox-file" });
+  const note = h("input", { type: "text", class: "opinion-text", placeholder: "Wat viel je op? (optioneel)", "aria-label": "Notitie", id: "inbox-note" });
+  const status = h("span", { class: "muted", "aria-live": "polite" }, "");
+  const send = async (button) => {
+    const f = file.files?.[0];
+    const url = String(link.value ?? "").trim();
+    if (!f && !url) { toast("Plak een link of kies een video"); return; }
+    if (f && f.size > MAX_VIDEO_MB * 1024 * 1024) { toast(`De video is groter dan ${MAX_VIDEO_MB} MB`); return; }
+    button.disabled = true;
+    status.textContent = f ? "Uploaden…" : "Versturen…";
+    try {
+      const r = f ? await uploadVideo(f, note.value) : await api("/api/idea-lab/inbox/link", { method: "POST", body: JSON.stringify({ url, note: note.value }) });
+      toast(r.message ?? "Naar het lab");
+      link.value = ""; note.value = ""; file.value = "";
+      status.textContent = "";
+      await state.onReload();
+    } catch (err) {
+      status.textContent = "";
+      if (err.message !== "unauthorized") toast(`Mislukt: ${err.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  return h("div", { class: "opinion" },
+    h("label", { class: "opinion-label", for: "inbox-link" }, "Link of video"),
+    link, file, note,
+    h("div", { class: "idea-actions" }, h("button", { type: "button", class: "btn btn-sm btn-primary", onclick: (e) => send(e.currentTarget) }, "🧪 Naar het lab")),
+    status);
+}
+
+/** One item Jarne sent, with the lab's verdict. */
+export function inboxItem(i) {
+  const r = i.result;
+  const what = i.kind === "link" ? link(i.link, i.link) : `🎬 ${i.name ?? "video"}`;
+  return h("details", { class: "panel", id: `inbox-${i.id}` },
+    h("summary", {}, r ? `${VERDICT_NL[r.verdict] ?? r.verdict}: ${r.title}` : `${INBOX_STATUS[i.status] ?? i.status}: `, r ? null : what,
+      h("span", { class: "muted" }, ` · ${ago(i.at)} · ${i.origin === "telegram" ? "Telegram" : "dashboard"}`)),
+    r ? null : i.error ? h("p", {}, `Fout: ${i.error} `, h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, `/api/idea-lab/inbox/${i.id}/retry`, {}) }, "Opnieuw")) : null,
+    i.note ? h("p", { class: "muted" }, `Jouw notitie: ${i.note}`) : null,
+    r ? [
+      h("p", {}, what),
+      h("p", {}, h("strong", {}, "Wat het toont: "), r.shows),
+      h("p", {}, h("strong", {}, "Verdienmodel: "), r.businessModel),
+      r.claims?.length ? h("div", {}, h("strong", {}, "Claims:"), h("ul", {}, r.claims.map((c) => h("li", {}, `${c.verifiable ? "✓ te checken" : "✗ niet te checken"}: ${c.claim}`, h("span", { class: "muted" }, ` (${c.why})`))))) : null,
+      h("p", {}, h("strong", {}, "Oordeel: "), `${VERDICT_NL[r.verdict] ?? r.verdict}. ${r.why}`),
+      r.adaptation ? h("p", {}, h("strong", {}, "Onze versie: "), r.adaptation) : null,
+      h("p", {}, h("strong", {}, "Wat we leren: "), `formaat: ${r.learn?.format ?? "?"} · hook: ${r.learn?.hook ?? "?"}`),
+      i.limits?.length ? h("p", { class: "muted" }, `Niet gezien: ${i.limits.join("; ")}`) : null,
+      i.transcript ? h("details", {}, h("summary", {}, "Gesproken tekst"), h("p", { class: "muted" }, i.transcript)) : null,
+    ] : null);
+}
+
+/** The lab's inbox: the box, then everything Jarne sent, newest first. */
+export function inboxPanel(items) {
+  return h("div", { class: "panel", id: "idea-inbox" },
+    h("h2", { class: "flush" }, "Stuur het naar het lab"),
+    h("p", { class: "muted" }, "Een TikTok, Instagram-video of link gezien? Plak de link of zet de video hier (tot 100 MB), of stuur hem naar de Telegram-bot. " +
+      "Het lab bekijkt de beelden, de gesproken tekst en de claims, en zegt of het de ideeënlat haalt (bouwen / aanpassen / nee) en wat we ervan leren. " +
+      "Instagram-links kan het lab niet openen (alleen met inloggen): stuur dan de video zelf."),
+    inboxBox(),
+    items?.length ? items.map(inboxItem) : empty("Nog niets gestuurd."));
+}
+
+/** What the trend scout saw this week, how each source did, and which sources are skipped and why. */
+export function trendsPanel(t) {
+  if (!t) return null;
+  const run = t.lastRun;
+  const st = Object.entries(run?.status ?? {});
+  return h("div", { class: "panel" },
+    h("h3", { class: "flush" }, `Trends: ${t.count} in de bank`),
+    h("p", { class: "muted" }, "Elke dag gratis gekeken wat nu doorbreekt: Product Hunt, Hacker News (voorpagina en Show HN), Reddit (r/Entrepreneur, r/SideProject, r/smallbusiness, r/startups, r/SaaS) " +
+      `en YouTube populair (VS, VK). Inspiratie voor het lab, geen bewijs dat iemand betaalt. Laatste ronde: ${run ? `${ago(run.at)}, ${run.found} gezien, ${run.added} nieuw` : "nog niet"}.`),
+    st.length ? h("p", { class: "muted" }, st.map(([k, x]) => `${TREND_NL[k] ?? k}: ${x.ok ? "✓" : "✗"} ${x.found}${x.error ? ` (${x.error})` : ""}`).join(" · ")) : null,
+    t.top?.length ? h("ul", {}, t.top.map((g) => h("li", {}, link(g.url, g.what), h("span", { class: "muted" }, ` · score ${g.demandScore ?? "?"} · ${g.demand ?? ""}`)))) : empty("Nog geen trends; de eerste ronde loopt vóór het volgende lab."),
+    h("div", { class: "idea-actions" }, h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/idea-lab/trends/run", {}) }, "Nu kijken")),
+    t.skipped?.length ? h("details", {}, h("summary", {}, `Niet gebruikt (${t.skipped.length}): voorwaarden of inloggen`),
+      h("ul", {}, t.skipped.map((x) => h("li", {}, h("strong", {}, `${x.name}: `), x.why)))) : null);
+}
+
 // ---------- the idea lab (15 Dec): evidence bank, today's candidates with the debate, lessons, scoreboard, cost ----------
 
 const eurc = (c) => `€${((c ?? 0) / 100).toFixed(2).replace(".", ",")}`;
@@ -249,6 +347,7 @@ export async function renderIdeaLab() {
       fb.general?.length ? h("details", {}, h("summary", {}, `Wat je eerder zei (${fb.general.length})`), earlierFeedback(fb.general)) : null,
     ),
     learnedPanel(fb),
+    inboxPanel(v.inbox ?? []),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Ideeënlab: zelflerend"),
       h("p", { class: "muted" }, "Elke dag eerst zoekvraag verzamelen (wat veel mensen zoeken of vragen, met weinig goede antwoorden), elke nacht bewijs zoeken (web + X), elke ochtend ~20 ruwe ideeën die elk vertrekken van zo'n vraag, een criticus en een rechter met jouw smaak vallen ze aan, " +
@@ -272,6 +371,7 @@ export async function renderIdeaLab() {
     ),
     calibrationPanel(v),
     demandPanel(v.demand),
+    trendsPanel(v.trends),
     h("div", { class: "panel" },
       h("h3", { class: "flush" }, `Bewijsbank: ${v.evidence.count} voorbeelden`),
       v.evidence.latest.length ? h("ul", {}, v.evidence.latest.map((e) => h("li", {}, link(e.url, e.what), h("span", { class: "muted" }, ` · ${e.payer} · ${e.amount}${e.dated ? ` · ${e.dated}` : ""} · ${e.source}`)))) : empty("Nog leeg; elke nacht om 04:17 aangevuld."),
@@ -292,5 +392,9 @@ export async function renderIdeaLab() {
         h("td", {}, h("select", { onchange: (e) => act(e.currentTarget, `/api/idea-lab/ideas/${i.id}/business`, { businessId: e.currentTarget.value }) },
           h("option", { value: "" }, "–"), v.businesses.map((b) => h("option", { value: b.id, selected: b.id === i.businessId }, b.name)))))))) : null,
   );
+  // The Telegram verdict links to "#ideas?inbox=<id>": open that item.
+  const m = String(globalThis.location?.hash ?? "").match(/[?&]inbox=([^&]+)/);
+  const el = m ? globalThis.document?.getElementById(`inbox-${decodeURIComponent(m[1])}`) : null;
+  if (el) { el.open = true; el.scrollIntoView?.({ behavior: "smooth", block: "start" }); }
   return v;
 }

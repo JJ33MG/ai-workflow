@@ -100,6 +100,10 @@ export interface LogEvent { at: string; category: Category; kind: string; text: 
 async function record(e: Omit<LogEvent, "at">, now = new Date()) {
   await put(`${LOG}${stamp(now)}`, { ...e, at: now.toISOString(), text: e.text.slice(0, 300) } satisfies LogEvent);
 }
+/** Logs a reply sent outside the command polling (e.g. the lab's verdict on a video Jarne sent): category reply, never capped. */
+export async function noteReply(kind: string, text: string, now = new Date()): Promise<void> {
+  await record({ category: "reply", kind, text, status: "sent", chars: text.length }, now);
+}
 /** What happened on a Prague day (default today), oldest first. */
 export async function telegramLog(day = pragueClock(new Date()).day): Promise<LogEvent[]> {
   return (await rows<LogEvent>(LOG)).map((r) => r.value).filter((e) => pragueClock(new Date(e.at)).day === day);

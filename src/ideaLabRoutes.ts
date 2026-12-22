@@ -1,6 +1,9 @@
 // The idea lab on the dashboard's Ideeën page (Jarne, 15 Dec): its view, its settings (cap and pitches a day, within
 // bounds), undoing a guidance version, and linking a built idea to the business it became (for its outcome).
-import type { Express, NextFunction, Request, Response } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import { addInboxLink, addInboxVideo, inboxView } from "./agents/ideaInbox.js";
+import { MAX_UPLOAD_BYTES, extractUrl } from "./lib/ideaInbox.js";
+import { enqueue, enqueueOnce } from "./lib/tasks.js";
 import { BUSINESSES } from "./businesses.js";
 import { LAB_KEY, labView, rebuildSteer, resendOpenPitches, revertGuidance } from "./agents/ideaLab.js";
 import { db, getSetting, setSetting } from "./db.js";
@@ -103,5 +106,42 @@ export function ideaLabRoutes(app: Express, requireAdmin: Mw) {
     }
     await db.idea.update({ where: { id: idea.id }, data: { businessId } });
     res.json({ message: businessId ? `${idea.title} telt nu bij ${businessId}` : `${idea.title}: geen bedrijf meer` });
+  });
+
+  // "Stuur het naar het lab" (Jarne, 22 Dec): a link or a video from the Ideeën page; the analysis runs as a task.
+  app.get("/api/idea-lab/inbox", requireAdmin, async (_req, res) => {
+    res.json(await inboxView(30));
+  });
+
+  app.post("/api/idea-lab/inbox/link", requireAdmin, async (req, res) => {
+    const b = req.body as { url?: unknown; note?: unknown };
+    const url = extractUrl(String(b.url ?? ""));
+    if (!url) { res.status(400).json({ error: "Plak een http(s)-link" }); return; }
+    try {
+      const r = await addInboxLink(url, { origin: "dashboard", note: String(b.note ?? "").slice(0, 500) });
+      res.json({ id: r.id, message: r.existing ? "Deze link staat al in het lab" : "Naar het lab: het oordeel staat hier binnen een paar minuten" });
+    } catch (err) { res.status(400).json({ error: (err as Error).message }); }
+  });
+
+  app.post("/api/idea-lab/inbox/video", requireAdmin, express.raw({ type: (r) => String(r.headers["content-type"] ?? "").startsWith("video/"), limit: MAX_UPLOAD_BYTES }), async (req, res) => {
+    const buf = req.body as unknown;
+    if (!Buffer.isBuffer(buf) || !buf.length) { res.status(400).json({ error: "Stuur een videobestand (mp4, mov, webm)" }); return; }
+    const dec = (v: unknown) => { try { return decodeURIComponent(String(v ?? "")); } catch { return String(v ?? ""); } };
+    const r = await addInboxVideo(buf, { name: dec(req.headers["x-file-name"]).slice(0, 120) || "video.mp4", origin: "dashboard", note: dec(req.headers["x-note"]).slice(0, 500) });
+    res.json({ id: r.id, message: r.existing ? "Deze video staat al in het lab" : "Naar het lab: beelden en gesproken tekst worden bekeken; het oordeel staat hier binnen een paar minuten" });
+  });
+
+  app.post("/api/idea-lab/inbox/:id/retry", requireAdmin, async (req, res) => {
+    const row = await db.ideaEvidence.findUnique({ where: { id: String(req.params.id) } });
+    if (!row || row.kind !== "inbox") { res.status(404).json({ error: "Niet gevonden" }); return; }
+    const a = (row.analysis ?? {}) as Record<string, unknown>;
+    await db.ideaEvidence.update({ where: { id: row.id }, data: { analysis: { ...a, status: "pending", error: undefined } as object } });
+    await enqueue("scout", "idea_inbox", { id: row.id }, { maxAttempts: 2 });
+    res.json({ message: "Opnieuw in de wachtrij" });
+  });
+
+  app.post("/api/idea-lab/trends/run", requireAdmin, async (_req, res) => {
+    await enqueueOnce("scout", "trend_scout");
+    res.json({ message: "De trendverkenner loopt nu (gratis bronnen)" });
   });
 }
