@@ -1,0 +1,16 @@
+{
+ "title": "I Simulated 1,000 People Landing in an Empty North America",
+ "description": "57,275,398 people, 127 towns, 500 years: and the biggest city grew 15 km from New Orleans.\n\nI rebuilt North America from real data (elevation, rivers, coasts, temperature), dropped 1,000 people on the Atlantic coast and let simple rules run for 500 years. Then I ran the same rules 40 times: in 19 runs the biggest city grew next to New Orleans.\n\nThis is a simulation on the real map, not history and not a prediction. In reality, Indigenous peoples have lived in North America for more than 15,000 years.\n\nChapters\n0:00 500 years later\n0:19 The real map, nobody on it\n0:49 The rules\n1:34 Year 0: the landing\n2:18 The first town\n2:50 One million people\n3:26 The Mississippi\n4:05 The great drought\n4:25 The West\n4:40 Plague\n4:58 The Pacific\n5:26 Where the cities grew\n5:55 40 runs\n6:29 What's missing\n6:51 Next run\n\nRules: each 20x20 km square feeds up to 4,000 people (less when cold, steep, dry or far from water); families grow 3% a year; when land is full the young move to the nearest free land (up to 1,200 km over land); pioneers walk up to 300 km; no boats; towns on rivers and coasts fed by nearby farms; random droughts and plagues. Seed 1, 500 yearly steps.\n\nData: NOAA ETOPO1 (elevation), Natural Earth (coasts, rivers, lakes, regions, city points), NCEP/NCAR reanalysis (temperature). Music: Mixkit (Mixkit Stock Music Free License).\n\n#simulation #maps #geography",
+ "tags": [
+  "simulation",
+  "north america",
+  "map",
+  "geography",
+  "settlement simulation",
+  "new orleans",
+  "mississippi river",
+  "what if"
+ ],
+ "short_title": "1,000 people, an empty continent, 500 years #simulation",
+ "short_description": "Their biggest city grew 15 km from New Orleans. Full run on the channel.\n\n#simulation #maps #geography"
+}

@@ -1,0 +1,7866 @@
+[
+ {
+  "seed": 1,
+  "landing": [
+   -74.72,
+   39.21
+  ],
+  "final": {
+   "year": 500,
+   "total": 57275398,
+   "rural": 47073332,
+   "urban": 10202066,
+   "towns": 127,
+   "cities": 31,
+   "largest": 268564,
+   "largest_id": 42,
+   "settled_km2": 12858800,
+   "dead_hunger": 6482241,
+   "dead_plague": 2496938,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 96,
+   "region:COASTAL PLAIN": 100,
+   "region:PIEDMONT": 102,
+   "pop100000": 156,
+   "town10000": 193,
+   "region:CENTRAL LOWLAND": 210,
+   "greatlakes": 215,
+   "river:Ohio": 218,
+   "pop1000000": 237,
+   "river:St. Lawrence": 246,
+   "river:Tennessee": 290,
+   "town100000": 294,
+   "pop10000000": 321,
+   "gulf": 325,
+   "river:Mississippi": 333,
+   "river:Missouri": 341,
+   "river:Arkansas": 345,
+   "region:GREAT PLAINS": 372,
+   "river:Rio Grande": 394,
+   "region:Llano Estacado": 400,
+   "region:SIERRA MADRE ORIENTAL": 405,
+   "region:CHIHUAHUAN DESERT": 409,
+   "region:ALTI-PLANICIE MEXICANA": 417,
+   "region:Big Bend": 420,
+   "region:ROCKY MOUNTAINS": 421,
+   "region:SIERRA MADRE OCCIDENTAL": 429,
+   "region:COLORADO PLATEAU": 430,
+   "river:Colorado": 432,
+   "river:Columbia": 447,
+   "region:SONORAN DESERT": 459,
+   "pop50000000": 463,
+   "region:CASCADE RANGE": 478,
+   "region:Central Valley": 481,
+   "pacific": 484
+  },
+  "top": [
+   {
+    "id": 42,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 268564,
+    "founded": 342
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 220794,
+    "founded": 336
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 215454,
+    "founded": 330
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213647,
+    "founded": 360
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 211609,
+    "founded": 354
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 209407,
+    "founded": 345
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -90.19,
+     34.9
+    ],
+    "pop": 208389,
+    "founded": 342
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -91.14,
+     33.68
+    ],
+    "pop": 201605,
+    "founded": 348
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 201421,
+    "founded": 378
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201110,
+    "founded": 366
+   },
+   {
+    "id": 18,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 200885,
+    "founded": 303
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200160,
+    "founded": 396
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 196680,
+    "founded": 372
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.88,
+     40.81
+    ],
+    "pop": 192068,
+    "founded": 378
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 187112,
+    "founded": 393
+   }
+  ],
+  "plagues": 56
+ },
+ {
+  "seed": 2,
+  "landing": [
+   -78.41,
+   34.02
+  ],
+  "final": {
+   "year": 500,
+   "total": 55806349,
+   "rural": 45956243,
+   "urban": 9850106,
+   "towns": 124,
+   "cities": 32,
+   "largest": 277843,
+   "largest_id": 37,
+   "settled_km2": 12621200,
+   "dead_hunger": 6825037,
+   "dead_plague": 2072849,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 116,
+   "region:PIEDMONT": 118,
+   "pop100000": 160,
+   "town10000": 172,
+   "region:APPALACHIAN MTS.": 206,
+   "pop1000000": 245,
+   "river:Ohio": 258,
+   "region:CENTRAL LOWLAND": 260,
+   "river:Tennessee": 262,
+   "gulf": 275,
+   "greatlakes": 305,
+   "town100000": 312,
+   "pop10000000": 335,
+   "river:Mississippi": 338,
+   "river:St. Lawrence": 344,
+   "river:Missouri": 345,
+   "river:Arkansas": 348,
+   "region:GREAT PLAINS": 380,
+   "river:Rio Grande": 403,
+   "region:SIERRA MADRE ORIENTAL": 411,
+   "region:Llano Estacado": 411,
+   "region:CHIHUAHUAN DESERT": 422,
+   "region:ALTI-PLANICIE MEXICANA": 423,
+   "region:ROCKY MOUNTAINS": 428,
+   "region:Big Bend": 430,
+   "region:SIERRA MADRE OCCIDENTAL": 438,
+   "river:Colorado": 439,
+   "region:COLORADO PLATEAU": 444,
+   "river:Columbia": 456,
+   "region:SONORAN DESERT": 471,
+   "pop50000000": 472,
+   "region:CASCADE RANGE": 490,
+   "pacific": 490,
+   "region:Central Valley": 496,
+   "river:Sacramento": 497
+  },
+  "top": [
+   {
+    "id": 37,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 277843,
+    "founded": 348
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 218367,
+    "founded": 330
+   },
+   {
+    "id": 35,
+    "lonlat": [
+     -89.14,
+     36.82
+    ],
+    "pop": 216636,
+    "founded": 342
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213632,
+    "founded": 369
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 208687,
+    "founded": 366
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -90.9,
+     34.03
+    ],
+    "pop": 205822,
+    "founded": 354
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204287,
+    "founded": 387
+   },
+   {
+    "id": 23,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 203637,
+    "founded": 315
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -94.95,
+     39.73
+    ],
+    "pop": 203442,
+    "founded": 381
+   },
+   {
+    "id": 9,
+    "lonlat": [
+     -81.95,
+     38.87
+    ],
+    "pop": 201760,
+    "founded": 276
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200192,
+    "founded": 408
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 194804,
+    "founded": 375
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 187076,
+    "founded": 399
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 171575,
+    "founded": 354
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -100.22,
+     37.85
+    ],
+    "pop": 168449,
+    "founded": 411
+   }
+  ],
+  "plagues": 50
+ },
+ {
+  "seed": 3,
+  "landing": [
+   -77.39,
+   34.58
+  ],
+  "final": {
+   "year": 500,
+   "total": 56262820,
+   "rural": 46441829,
+   "urban": 9820991,
+   "towns": 126,
+   "cities": 31,
+   "largest": 224398,
+   "largest_id": 40,
+   "settled_km2": 12595200,
+   "dead_hunger": 6333982,
+   "dead_plague": 2201459,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 113,
+   "region:PIEDMONT": 120,
+   "pop100000": 159,
+   "town10000": 171,
+   "region:APPALACHIAN MTS.": 204,
+   "pop1000000": 243,
+   "river:Ohio": 257,
+   "region:CENTRAL LOWLAND": 265,
+   "river:Tennessee": 268,
+   "gulf": 278,
+   "greatlakes": 291,
+   "town100000": 307,
+   "pop10000000": 332,
+   "river:St. Lawrence": 333,
+   "river:Mississippi": 333,
+   "river:Missouri": 349,
+   "river:Arkansas": 354,
+   "region:GREAT PLAINS": 379,
+   "river:Rio Grande": 402,
+   "region:SIERRA MADRE ORIENTAL": 412,
+   "region:Llano Estacado": 413,
+   "region:CHIHUAHUAN DESERT": 419,
+   "region:Big Bend": 426,
+   "region:ALTI-PLANICIE MEXICANA": 427,
+   "region:ROCKY MOUNTAINS": 428,
+   "region:SIERRA MADRE OCCIDENTAL": 432,
+   "river:Colorado": 438,
+   "region:COLORADO PLATEAU": 441,
+   "river:Columbia": 459,
+   "pop50000000": 471,
+   "region:GREAT BASIN": 475,
+   "region:SIERRA NEVADA": 486,
+   "region:CASCADE RANGE": 488,
+   "region:Central Valley": 490,
+   "pacific": 493
+  },
+  "top": [
+   {
+    "id": 40,
+    "lonlat": [
+     -89.72,
+     37.94
+    ],
+    "pop": 224398,
+    "founded": 351
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.66,
+     35.95
+    ],
+    "pop": 224346,
+    "founded": 348
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -90.64,
+     34.74
+    ],
+    "pop": 220628,
+    "founded": 354
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 216526,
+    "founded": 363
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213586,
+    "founded": 369
+   },
+   {
+    "id": 23,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 203548,
+    "founded": 315
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 202986,
+    "founded": 387
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201138,
+    "founded": 378
+   },
+   {
+    "id": 10,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 200883,
+    "founded": 273
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 199340,
+    "founded": 408
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 199218,
+    "founded": 381
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 194685,
+    "founded": 396
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.88,
+     40.81
+    ],
+    "pop": 192073,
+    "founded": 387
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -87.88,
+     38.0
+    ],
+    "pop": 183533,
+    "founded": 336
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -98.87,
+     38.44
+    ],
+    "pop": 180120,
+    "founded": 402
+   }
+  ],
+  "plagues": 52
+ },
+ {
+  "seed": 4,
+  "landing": [
+   -75.69,
+   35.92
+  ],
+  "final": {
+   "year": 500,
+   "total": 57158158,
+   "rural": 47024218,
+   "urban": 10133940,
+   "towns": 125,
+   "cities": 33,
+   "largest": 221888,
+   "largest_id": 34,
+   "settled_km2": 12813200,
+   "dead_hunger": 6250229,
+   "dead_plague": 2130553,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 96,
+   "region:PIEDMONT": 97,
+   "pop100000": 156,
+   "region:APPALACHIAN MTS.": 166,
+   "town10000": 206,
+   "pop1000000": 236,
+   "river:Ohio": 238,
+   "region:CENTRAL LOWLAND": 250,
+   "river:Tennessee": 267,
+   "greatlakes": 275,
+   "gulf": 287,
+   "town100000": 297,
+   "river:St. Lawrence": 317,
+   "pop10000000": 324,
+   "river:Mississippi": 332,
+   "river:Missouri": 343,
+   "river:Arkansas": 351,
+   "region:GREAT PLAINS": 369,
+   "river:Rio Grande": 397,
+   "region:Llano Estacado": 401,
+   "region:SIERRA MADRE ORIENTAL": 405,
+   "region:CHIHUAHUAN DESERT": 416,
+   "region:ALTI-PLANICIE MEXICANA": 419,
+   "region:Big Bend": 420,
+   "region:ROCKY MOUNTAINS": 422,
+   "region:SIERRA MADRE OCCIDENTAL": 430,
+   "region:COLORADO PLATEAU": 436,
+   "river:Colorado": 454,
+   "river:Columbia": 463,
+   "pop50000000": 465,
+   "region:CASCADE RANGE": 477,
+   "pacific": 484,
+   "region:Central Valley": 484
+  },
+  "top": [
+   {
+    "id": 34,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 221888,
+    "founded": 327
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 218163,
+    "founded": 336
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 217044,
+    "founded": 342
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 210053,
+    "founded": 345
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 209560,
+    "founded": 360
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -91.12,
+     34.04
+    ],
+    "pop": 208858,
+    "founded": 348
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 204199,
+    "founded": 378
+   },
+   {
+    "id": 24,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 203691,
+    "founded": 309
+   },
+   {
+    "id": 8,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 200821,
+    "founded": 258
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -92.6,
+     35.0
+    ],
+    "pop": 200550,
+    "founded": 357
+   },
+   {
+    "id": 67,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200149,
+    "founded": 402
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 199234,
+    "founded": 375
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -97.24,
+     37.38
+    ],
+    "pop": 196856,
+    "founded": 390
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.88,
+     40.81
+    ],
+    "pop": 192076,
+    "founded": 378
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -94.35,
+     35.4
+    ],
+    "pop": 190279,
+    "founded": 372
+   }
+  ],
+  "plagues": 51
+ },
+ {
+  "seed": 5,
+  "landing": [
+   -76.33,
+   36.94
+  ],
+  "final": {
+   "year": 500,
+   "total": 56597360,
+   "rural": 46884900,
+   "urban": 9712459,
+   "towns": 126,
+   "cities": 30,
+   "largest": 215020,
+   "largest_id": 30,
+   "settled_km2": 12820400,
+   "dead_hunger": 7668747,
+   "dead_plague": 3026466,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 103,
+   "region:PIEDMONT": 113,
+   "region:APPALACHIAN MTS.": 152,
+   "pop100000": 156,
+   "town10000": 209,
+   "river:Ohio": 226,
+   "pop1000000": 235,
+   "region:CENTRAL LOWLAND": 237,
+   "greatlakes": 273,
+   "river:Tennessee": 277,
+   "gulf": 293,
+   "town100000": 297,
+   "river:St. Lawrence": 310,
+   "river:Mississippi": 322,
+   "pop10000000": 323,
+   "river:Arkansas": 345,
+   "river:Missouri": 346,
+   "region:GREAT PLAINS": 368,
+   "river:Rio Grande": 395,
+   "region:Llano Estacado": 403,
+   "region:SIERRA MADRE ORIENTAL": 407,
+   "region:CHIHUAHUAN DESERT": 414,
+   "region:ALTI-PLANICIE MEXICANA": 415,
+   "region:Big Bend": 417,
+   "region:ROCKY MOUNTAINS": 420,
+   "region:SIERRA MADRE OCCIDENTAL": 428,
+   "river:Colorado": 433,
+   "region:COLORADO PLATEAU": 433,
+   "river:Columbia": 449,
+   "region:SONORAN DESERT": 461,
+   "pop50000000": 466,
+   "region:CASCADE RANGE": 478,
+   "region:SIERRA NEVADA": 480,
+   "pacific": 481,
+   "region:Central Valley": 490
+  },
+  "top": [
+   {
+    "id": 30,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 215020,
+    "founded": 321
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213663,
+    "founded": 360
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 209020,
+    "founded": 342
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.67,
+     35.95
+    ],
+    "pop": 204503,
+    "founded": 378
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 203093,
+    "founded": 342
+   },
+   {
+    "id": 7,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 200827,
+    "founded": 252
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 199253,
+    "founded": 372
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.01,
+     37.03
+    ],
+    "pop": 199151,
+    "founded": 384
+   },
+   {
+    "id": 25,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 198212,
+    "founded": 309
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.88,
+     40.81
+    ],
+    "pop": 192091,
+    "founded": 378
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 190853,
+    "founded": 336
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -93.91,
+     35.39
+    ],
+    "pop": 184662,
+    "founded": 363
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -98.18,
+     38.27
+    ],
+    "pop": 181114,
+    "founded": 390
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -92.17,
+     34.81
+    ],
+    "pop": 179594,
+    "founded": 354
+   },
+   {
+    "id": 68,
+    "lonlat": [
+     -99.99,
+     37.86
+    ],
+    "pop": 168715,
+    "founded": 402
+   }
+  ],
+  "plagues": 65
+ },
+ {
+  "seed": 6,
+  "landing": [
+   -74.32,
+   39.69
+  ],
+  "final": {
+   "year": 500,
+   "total": 56669524,
+   "rural": 46594329,
+   "urban": 10075195,
+   "towns": 128,
+   "cities": 34,
+   "largest": 262200,
+   "largest_id": 41,
+   "settled_km2": 12851600,
+   "dead_hunger": 6514886,
+   "dead_plague": 2584338,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:PIEDMONT": 113,
+   "region:COASTAL PLAIN": 119,
+   "region:APPALACHIAN MTS.": 120,
+   "pop100000": 156,
+   "greatlakes": 192,
+   "town10000": 203,
+   "region:CENTRAL LOWLAND": 225,
+   "river:Ohio": 225,
+   "pop1000000": 236,
+   "river:St. Lawrence": 243,
+   "town100000": 293,
+   "river:Tennessee": 297,
+   "pop10000000": 321,
+   "gulf": 327,
+   "river:Mississippi": 332,
+   "river:Missouri": 341,
+   "river:Arkansas": 345,
+   "region:GREAT PLAINS": 372,
+   "river:Rio Grande": 395,
+   "region:Llano Estacado": 397,
+   "region:SIERRA MADRE ORIENTAL": 406,
+   "region:CHIHUAHUAN DESERT": 408,
+   "region:ROCKY MOUNTAINS": 418,
+   "region:ALTI-PLANICIE MEXICANA": 418,
+   "region:Big Bend": 422,
+   "region:SIERRA MADRE OCCIDENTAL": 429,
+   "river:Colorado": 435,
+   "region:COLORADO PLATEAU": 436,
+   "river:Columbia": 449,
+   "pop50000000": 463,
+   "region:SONORAN DESERT": 466,
+   "region:CASCADE RANGE": 480,
+   "region:Central Valley": 488,
+   "pacific": 489,
+   "river:Sacramento": 490
+  },
+  "top": [
+   {
+    "id": 41,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 262200,
+    "founded": 342
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 219677,
+    "founded": 339
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.12,
+     37.0
+    ],
+    "pop": 219600,
+    "founded": 336
+   },
+   {
+    "id": 35,
+    "lonlat": [
+     -87.66,
+     37.99
+    ],
+    "pop": 219408,
+    "founded": 327
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -90.38,
+     38.33
+    ],
+    "pop": 212220,
+    "founded": 342
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 208320,
+    "founded": 345
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204292,
+    "founded": 378
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.72,
+     39.18
+    ],
+    "pop": 202972,
+    "founded": 372
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201134,
+    "founded": 366
+   },
+   {
+    "id": 17,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 196605,
+    "founded": 300
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.65,
+     40.45
+    ],
+    "pop": 192265,
+    "founded": 375
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 187134,
+    "founded": 390
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 185091,
+    "founded": 345
+   },
+   {
+    "id": 67,
+    "lonlat": [
+     -100.22,
+     37.85
+    ],
+    "pop": 168444,
+    "founded": 399
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -96.12,
+     42.07
+    ],
+    "pop": 152587,
+    "founded": 378
+   }
+  ],
+  "plagues": 60
+ },
+ {
+  "seed": 7,
+  "landing": [
+   -81.26,
+   31.71
+  ],
+  "final": {
+   "year": 500,
+   "total": 57201702,
+   "rural": 46980728,
+   "urban": 10220974,
+   "towns": 125,
+   "cities": 31,
+   "largest": 277820,
+   "largest_id": 22,
+   "settled_km2": 12875600,
+   "dead_hunger": 7210737,
+   "dead_plague": 2319463,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 130,
+   "region:PIEDMONT": 135,
+   "pop100000": 160,
+   "gulf": 171,
+   "town10000": 171,
+   "region:APPALACHIAN MTS.": 219,
+   "pop1000000": 245,
+   "river:Tennessee": 254,
+   "river:Ohio": 299,
+   "region:CENTRAL LOWLAND": 308,
+   "river:Mississippi": 312,
+   "river:Arkansas": 325,
+   "town100000": 331,
+   "river:Missouri": 332,
+   "pop10000000": 337,
+   "greatlakes": 339,
+   "region:GREAT PLAINS": 361,
+   "river:St. Lawrence": 382,
+   "river:Rio Grande": 392,
+   "region:SIERRA MADRE ORIENTAL": 399,
+   "region:Llano Estacado": 399,
+   "region:CHIHUAHUAN DESERT": 409,
+   "region:Big Bend": 410,
+   "region:ALTI-PLANICIE MEXICANA": 412,
+   "region:ROCKY MOUNTAINS": 416,
+   "region:SIERRA MADRE OCCIDENTAL": 421,
+   "region:COLORADO PLATEAU": 428,
+   "river:Colorado": 430,
+   "river:Columbia": 443,
+   "region:SONORAN DESERT": 456,
+   "pop50000000": 457,
+   "region:CASCADE RANGE": 470,
+   "region:SIERRA NEVADA": 470,
+   "pacific": 478,
+   "river:Sacramento": 479,
+   "region:Central Valley": 479
+  },
+  "top": [
+   {
+    "id": 22,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 277820,
+    "founded": 321
+   },
+   {
+    "id": 35,
+    "lonlat": [
+     -92.2,
+     38.59
+    ],
+    "pop": 216254,
+    "founded": 345
+   },
+   {
+    "id": 26,
+    "lonlat": [
+     -90.65,
+     34.56
+    ],
+    "pop": 215848,
+    "founded": 327
+   },
+   {
+    "id": 30,
+    "lonlat": [
+     -90.34,
+     38.87
+    ],
+    "pop": 215240,
+    "founded": 333
+   },
+   {
+    "id": 33,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 215074,
+    "founded": 342
+   },
+   {
+    "id": 23,
+    "lonlat": [
+     -89.68,
+     35.77
+    ],
+    "pop": 214628,
+    "founded": 324
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -87.88,
+     38.0
+    ],
+    "pop": 211968,
+    "founded": 318
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 203800,
+    "founded": 369
+   },
+   {
+    "id": 25,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 202918,
+    "founded": 324
+   },
+   {
+    "id": 24,
+    "lonlat": [
+     -89.54,
+     37.39
+    ],
+    "pop": 201567,
+    "founded": 324
+   },
+   {
+    "id": 29,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 198229,
+    "founded": 333
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 198052,
+    "founded": 357
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -82.51,
+     38.4
+    ],
+    "pop": 197744,
+    "founded": 318
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 195892,
+    "founded": 378
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -95.41,
+     40.27
+    ],
+    "pop": 194729,
+    "founded": 369
+   }
+  ],
+  "plagues": 52
+ },
+ {
+  "seed": 8,
+  "landing": [
+   -76.12,
+   36.0
+  ],
+  "final": {
+   "year": 500,
+   "total": 57461575,
+   "rural": 46997166,
+   "urban": 10464408,
+   "towns": 127,
+   "cities": 37,
+   "largest": 277777,
+   "largest_id": 39,
+   "settled_km2": 12817600,
+   "dead_hunger": 5978787,
+   "dead_plague": 2139467,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 119,
+   "region:PIEDMONT": 124,
+   "pop100000": 156,
+   "region:APPALACHIAN MTS.": 166,
+   "town10000": 207,
+   "river:Ohio": 235,
+   "pop1000000": 236,
+   "region:CENTRAL LOWLAND": 249,
+   "river:Tennessee": 264,
+   "greatlakes": 277,
+   "gulf": 288,
+   "town100000": 297,
+   "river:St. Lawrence": 317,
+   "pop10000000": 325,
+   "river:Mississippi": 328,
+   "river:Arkansas": 344,
+   "river:Missouri": 345,
+   "region:GREAT PLAINS": 371,
+   "river:Rio Grande": 395,
+   "region:Llano Estacado": 404,
+   "region:SIERRA MADRE ORIENTAL": 408,
+   "region:CHIHUAHUAN DESERT": 413,
+   "region:ALTI-PLANICIE MEXICANA": 414,
+   "region:Big Bend": 422,
+   "region:ROCKY MOUNTAINS": 423,
+   "region:SIERRA MADRE OCCIDENTAL": 427,
+   "river:Colorado": 434,
+   "region:COLORADO PLATEAU": 436,
+   "river:Columbia": 453,
+   "region:SONORAN DESERT": 457,
+   "pop50000000": 465,
+   "region:CASCADE RANGE": 481,
+   "pacific": 483,
+   "region:Central Valley": 484,
+   "river:Sacramento": 492
+  },
+  "top": [
+   {
+    "id": 39,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 277777,
+    "founded": 339
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 219682,
+    "founded": 342
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.12,
+     37.0
+    ],
+    "pop": 219570,
+    "founded": 336
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -87.66,
+     37.99
+    ],
+    "pop": 219306,
+    "founded": 327
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 216494,
+    "founded": 357
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.2,
+     38.59
+    ],
+    "pop": 216267,
+    "founded": 360
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 216012,
+    "founded": 348
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -90.34,
+     38.87
+    ],
+    "pop": 215232,
+    "founded": 345
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204287,
+    "founded": 378
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201104,
+    "founded": 369
+   },
+   {
+    "id": 65,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200208,
+    "founded": 402
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 198879,
+    "founded": 309
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -95.41,
+     40.27
+    ],
+    "pop": 194804,
+    "founded": 378
+   },
+   {
+    "id": 8,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 191580,
+    "founded": 258
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 187145,
+    "founded": 393
+   }
+  ],
+  "plagues": 53
+ },
+ {
+  "seed": 9,
+  "landing": [
+   -74.1,
+   40.38
+  ],
+  "final": {
+   "year": 500,
+   "total": 56651276,
+   "rural": 46916767,
+   "urban": 9734509,
+   "towns": 125,
+   "cities": 32,
+   "largest": 275615,
+   "largest_id": 42,
+   "settled_km2": 12839600,
+   "dead_hunger": 7311395,
+   "dead_plague": 2413261,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:PIEDMONT": 120,
+   "region:APPALACHIAN MTS.": 124,
+   "region:COASTAL PLAIN": 129,
+   "pop100000": 156,
+   "town10000": 194,
+   "greatlakes": 203,
+   "river:Ohio": 229,
+   "region:CENTRAL LOWLAND": 230,
+   "pop1000000": 237,
+   "river:St. Lawrence": 242,
+   "river:Tennessee": 293,
+   "town100000": 297,
+   "pop10000000": 323,
+   "river:Mississippi": 329,
+   "gulf": 330,
+   "river:Missouri": 343,
+   "river:Arkansas": 346,
+   "region:GREAT PLAINS": 369,
+   "river:Rio Grande": 398,
+   "region:Llano Estacado": 403,
+   "region:SIERRA MADRE ORIENTAL": 406,
+   "region:CHIHUAHUAN DESERT": 413,
+   "region:ALTI-PLANICIE MEXICANA": 414,
+   "region:SIERRA MADRE OCCIDENTAL": 421,
+   "region:Big Bend": 422,
+   "region:ROCKY MOUNTAINS": 422,
+   "region:COLORADO PLATEAU": 435,
+   "river:Colorado": 436,
+   "river:Columbia": 455,
+   "region:SONORAN DESERT": 466,
+   "pop50000000": 468,
+   "region:CASCADE RANGE": 477,
+   "region:Central Valley": 486,
+   "pacific": 486,
+   "river:Sacramento": 486
+  },
+  "top": [
+   {
+    "id": 42,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 275615,
+    "founded": 345
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.62,
+     36.49
+    ],
+    "pop": 225175,
+    "founded": 342
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -89.72,
+     37.94
+    ],
+    "pop": 223284,
+    "founded": 342
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213652,
+    "founded": 360
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -91.76,
+     34.25
+    ],
+    "pop": 213136,
+    "founded": 351
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -90.18,
+     35.08
+    ],
+    "pop": 211633,
+    "founded": 342
+   },
+   {
+    "id": 24,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 199520,
+    "founded": 315
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.48,
+     37.92
+    ],
+    "pop": 198114,
+    "founded": 387
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -90.97,
+     32.96
+    ],
+    "pop": 194923,
+    "founded": 345
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.88,
+     40.81
+    ],
+    "pop": 192096,
+    "founded": 378
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -96.78,
+     36.49
+    ],
+    "pop": 191105,
+    "founded": 381
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -93.24,
+     35.38
+    ],
+    "pop": 189435,
+    "founded": 360
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -99.31,
+     38.06
+    ],
+    "pop": 176915,
+    "founded": 399
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -87.82,
+     36.56
+    ],
+    "pop": 159453,
+    "founded": 327
+   },
+   {
+    "id": 75,
+    "lonlat": [
+     -103.43,
+     38.05
+    ],
+    "pop": 149128,
+    "founded": 423
+   }
+  ],
+  "plagues": 58
+ },
+ {
+  "seed": 10,
+  "landing": [
+   -76.57,
+   35.16
+  ],
+  "final": {
+   "year": 500,
+   "total": 56131419,
+   "rural": 45946475,
+   "urban": 10184944,
+   "towns": 130,
+   "cities": 34,
+   "largest": 275892,
+   "largest_id": 41,
+   "settled_km2": 12718400,
+   "dead_hunger": 6957727,
+   "dead_plague": 3574395,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 110,
+   "region:PIEDMONT": 112,
+   "pop100000": 157,
+   "town10000": 181,
+   "region:APPALACHIAN MTS.": 187,
+   "river:Ohio": 239,
+   "pop1000000": 239,
+   "region:CENTRAL LOWLAND": 255,
+   "river:Tennessee": 275,
+   "greatlakes": 282,
+   "gulf": 292,
+   "town100000": 313,
+   "river:St. Lawrence": 321,
+   "pop10000000": 327,
+   "river:Mississippi": 333,
+   "river:Missouri": 345,
+   "river:Arkansas": 347,
+   "region:GREAT PLAINS": 374,
+   "river:Rio Grande": 399,
+   "region:SIERRA MADRE ORIENTAL": 409,
+   "region:Llano Estacado": 412,
+   "region:ALTI-PLANICIE MEXICANA": 419,
+   "region:CHIHUAHUAN DESERT": 423,
+   "region:Big Bend": 426,
+   "region:ROCKY MOUNTAINS": 428,
+   "region:SIERRA MADRE OCCIDENTAL": 434,
+   "river:Colorado": 440,
+   "region:COLORADO PLATEAU": 440,
+   "river:Columbia": 454,
+   "region:GREAT BASIN": 468,
+   "pop50000000": 468,
+   "region:SONORAN DESERT": 471,
+   "region:CASCADE RANGE": 483,
+   "pacific": 493,
+   "river:Sacramento": 496,
+   "region:Central Valley": 496
+  },
+  "top": [
+   {
+    "id": 41,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 275892,
+    "founded": 342
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -90.65,
+     34.56
+    ],
+    "pop": 206001,
+    "founded": 348
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -97.01,
+     37.03
+    ],
+    "pop": 204162,
+    "founded": 390
+   },
+   {
+    "id": 17,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 200204,
+    "founded": 297
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -89.54,
+     37.39
+    ],
+    "pop": 200066,
+    "founded": 342
+   },
+   {
+    "id": 67,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200052,
+    "founded": 405
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -89.68,
+     35.77
+    ],
+    "pop": 198881,
+    "founded": 342
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.67,
+     35.95
+    ],
+    "pop": 196131,
+    "founded": 381
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -91.97,
+     38.58
+    ],
+    "pop": 195420,
+    "founded": 360
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.39,
+     34.81
+    ],
+    "pop": 191059,
+    "founded": 360
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -90.97,
+     32.96
+    ],
+    "pop": 189459,
+    "founded": 348
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -98.18,
+     38.27
+    ],
+    "pop": 185888,
+    "founded": 393
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -87.88,
+     38.0
+    ],
+    "pop": 179582,
+    "founded": 330
+   },
+   {
+    "id": 69,
+    "lonlat": [
+     -99.99,
+     37.86
+    ],
+    "pop": 168727,
+    "founded": 405
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -93.56,
+     39.34
+    ],
+    "pop": 168011,
+    "founded": 369
+   }
+  ],
+  "plagues": 81
+ },
+ {
+  "seed": 11,
+  "landing": [
+   -65.15,
+   43.73
+  ],
+  "final": {
+   "year": 500,
+   "total": 56849009,
+   "rural": 46527624,
+   "urban": 10321385,
+   "towns": 128,
+   "cities": 35,
+   "largest": 222567,
+   "largest_id": 36,
+   "settled_km2": 12669600,
+   "dead_hunger": 7303433,
+   "dead_plague": 1858755,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "pop100000": 156,
+   "region:APPALACHIAN MTS.": 176,
+   "town10000": 214,
+   "pop1000000": 236,
+   "region:CENTRAL LOWLAND": 246,
+   "river:St. Lawrence": 246,
+   "greatlakes": 250,
+   "region:PIEDMONT": 258,
+   "region:COASTAL PLAIN": 259,
+   "river:Ohio": 280,
+   "town100000": 307,
+   "river:Tennessee": 316,
+   "pop10000000": 327,
+   "river:Mississippi": 336,
+   "river:Missouri": 341,
+   "gulf": 347,
+   "river:Arkansas": 353,
+   "region:GREAT PLAINS": 372,
+   "river:Rio Grande": 400,
+   "region:Llano Estacado": 406,
+   "region:SIERRA MADRE ORIENTAL": 412,
+   "region:CHIHUAHUAN DESERT": 422,
+   "region:ALTI-PLANICIE MEXICANA": 423,
+   "region:ROCKY MOUNTAINS": 425,
+   "region:Big Bend": 426,
+   "region:SIERRA MADRE OCCIDENTAL": 432,
+   "region:COLORADO PLATEAU": 440,
+   "river:Colorado": 444,
+   "river:Columbia": 458,
+   "pop50000000": 470,
+   "region:CASCADE RANGE": 485,
+   "pacific": 489,
+   "region:Central Valley": 494,
+   "river:Sacramento": 497
+  },
+  "top": [
+   {
+    "id": 36,
+    "lonlat": [
+     -89.56,
+     37.21
+    ],
+    "pop": 222567,
+    "founded": 342
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -90.36,
+     38.51
+    ],
+    "pop": 219629,
+    "founded": 345
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -90.18,
+     35.08
+    ],
+    "pop": 217635,
+    "founded": 345
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 216488,
+    "founded": 360
+   },
+   {
+    "id": 22,
+    "lonlat": [
+     -86.04,
+     38.04
+    ],
+    "pop": 216312,
+    "founded": 321
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -91.13,
+     33.86
+    ],
+    "pop": 212816,
+    "founded": 351
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204291,
+    "founded": 381
+   },
+   {
+    "id": 16,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 203309,
+    "founded": 309
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201093,
+    "founded": 372
+   },
+   {
+    "id": 13,
+    "lonlat": [
+     -82.51,
+     38.4
+    ],
+    "pop": 201047,
+    "founded": 300
+   },
+   {
+    "id": 12,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 200865,
+    "founded": 291
+   },
+   {
+    "id": 68,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200092,
+    "founded": 405
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 196178,
+    "founded": 390
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.65,
+     40.27
+    ],
+    "pop": 189482,
+    "founded": 381
+   },
+   {
+    "id": 65,
+    "lonlat": [
+     -98.87,
+     38.44
+    ],
+    "pop": 181448,
+    "founded": 399
+   }
+  ],
+  "plagues": 49
+ },
+ {
+  "seed": 12,
+  "landing": [
+   -75.37,
+   37.87
+  ],
+  "final": {
+   "year": 500,
+   "total": 56081247,
+   "rural": 46087601,
+   "urban": 9993646,
+   "towns": 128,
+   "cities": 31,
+   "largest": 227541,
+   "largest_id": 40,
+   "settled_km2": 12814000,
+   "dead_hunger": 7080575,
+   "dead_plague": 3458894,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:PIEDMONT": 95,
+   "region:COASTAL PLAIN": 99,
+   "region:APPALACHIAN MTS.": 107,
+   "pop100000": 156,
+   "town10000": 182,
+   "region:CENTRAL LOWLAND": 213,
+   "river:Ohio": 224,
+   "pop1000000": 237,
+   "greatlakes": 239,
+   "river:St. Lawrence": 273,
+   "town100000": 289,
+   "river:Tennessee": 290,
+   "gulf": 320,
+   "pop10000000": 323,
+   "river:Mississippi": 333,
+   "river:Missouri": 345,
+   "river:Arkansas": 347,
+   "region:GREAT PLAINS": 369,
+   "river:Rio Grande": 401,
+   "region:Llano Estacado": 401,
+   "region:SIERRA MADRE ORIENTAL": 408,
+   "region:ALTI-PLANICIE MEXICANA": 417,
+   "region:Big Bend": 419,
+   "region:CHIHUAHUAN DESERT": 420,
+   "region:ROCKY MOUNTAINS": 423,
+   "region:SIERRA MADRE OCCIDENTAL": 430,
+   "river:Colorado": 435,
+   "region:COLORADO PLATEAU": 438,
+   "river:Columbia": 451,
+   "pop50000000": 464,
+   "region:SONORAN DESERT": 466,
+   "region:Central Valley": 483,
+   "region:CASCADE RANGE": 484,
+   "river:Sacramento": 491,
+   "pacific": 494
+  },
+  "top": [
+   {
+    "id": 40,
+    "lonlat": [
+     -89.65,
+     36.13
+    ],
+    "pop": 227541,
+    "founded": 342
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -90.42,
+     34.73
+    ],
+    "pop": 219598,
+    "founded": 345
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.51,
+     37.75
+    ],
+    "pop": 218686,
+    "founded": 339
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.2,
+     38.59
+    ],
+    "pop": 209047,
+    "founded": 357
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -92.18,
+     34.63
+    ],
+    "pop": 208315,
+    "founded": 354
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.41,
+     40.27
+    ],
+    "pop": 194832,
+    "founded": 375
+   },
+   {
+    "id": 67,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 193720,
+    "founded": 402
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -90.97,
+     32.96
+    ],
+    "pop": 190402,
+    "founded": 345
+   },
+   {
+    "id": 28,
+    "lonlat": [
+     -86.5,
+     38.08
+    ],
+    "pop": 190297,
+    "founded": 321
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -97.94,
+     38.09
+    ],
+    "pop": 190218,
+    "founded": 390
+   },
+   {
+    "id": 59,
+    "lonlat": [
+     -96.79,
+     36.85
+    ],
+    "pop": 189461,
+    "founded": 384
+   },
+   {
+    "id": 7,
+    "lonlat": [
+     -81.38,
+     39.35
+    ],
+    "pop": 181889,
+    "founded": 255
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -99.75,
+     37.69
+    ],
+    "pop": 172082,
+    "founded": 399
+   },
+   {
+    "id": 4,
+    "lonlat": [
+     -79.93,
+     40.42
+    ],
+    "pop": 161839,
+    "founded": 237
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -96.12,
+     41.71
+    ],
+    "pop": 158153,
+    "founded": 384
+   }
+  ],
+  "plagues": 76
+ },
+ {
+  "seed": 13,
+  "landing": [
+   -79.98,
+   32.8
+  ],
+  "final": {
+   "year": 500,
+   "total": 57353086,
+   "rural": 46796260,
+   "urban": 10556826,
+   "towns": 125,
+   "cities": 37,
+   "largest": 265182,
+   "largest_id": 30,
+   "settled_km2": 12807600,
+   "dead_hunger": 6652371,
+   "dead_plague": 2113191,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 113,
+   "region:PIEDMONT": 119,
+   "pop100000": 160,
+   "town10000": 171,
+   "region:APPALACHIAN MTS.": 215,
+   "gulf": 244,
+   "pop1000000": 245,
+   "river:Tennessee": 251,
+   "river:Ohio": 273,
+   "region:CENTRAL LOWLAND": 280,
+   "greatlakes": 321,
+   "river:Mississippi": 327,
+   "pop10000000": 336,
+   "river:Arkansas": 339,
+   "town100000": 340,
+   "river:Missouri": 343,
+   "river:St. Lawrence": 365,
+   "region:GREAT PLAINS": 374,
+   "river:Rio Grande": 397,
+   "region:Llano Estacado": 406,
+   "region:SIERRA MADRE ORIENTAL": 409,
+   "region:CHIHUAHUAN DESERT": 414,
+   "region:ROCKY MOUNTAINS": 419,
+   "region:ALTI-PLANICIE MEXICANA": 421,
+   "region:Big Bend": 421,
+   "region:SIERRA MADRE OCCIDENTAL": 426,
+   "river:Colorado": 432,
+   "region:COLORADO PLATEAU": 433,
+   "river:Columbia": 446,
+   "pop50000000": 463,
+   "region:SONORAN DESERT": 464,
+   "region:CASCADE RANGE": 479,
+   "region:Central Valley": 486,
+   "pacific": 489
+  },
+  "top": [
+   {
+    "id": 30,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 265182,
+    "founded": 339
+   },
+   {
+    "id": 31,
+    "lonlat": [
+     -89.62,
+     36.49
+    ],
+    "pop": 228277,
+    "founded": 339
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -89.72,
+     37.94
+    ],
+    "pop": 224391,
+    "founded": 342
+   },
+   {
+    "id": 33,
+    "lonlat": [
+     -90.18,
+     35.08
+    ],
+    "pop": 217632,
+    "founded": 345
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 216484,
+    "founded": 357
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -93.09,
+     39.33
+    ],
+    "pop": 214162,
+    "founded": 366
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -91.27,
+     38.73
+    ],
+    "pop": 208373,
+    "founded": 354
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -87.88,
+     38.0
+    ],
+    "pop": 206781,
+    "founded": 327
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204284,
+    "founded": 381
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -94.95,
+     39.55
+    ],
+    "pop": 202018,
+    "founded": 378
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201120,
+    "founded": 369
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -91.14,
+     33.68
+    ],
+    "pop": 200449,
+    "founded": 351
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200195,
+    "founded": 402
+   },
+   {
+    "id": 19,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 198805,
+    "founded": 306
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 197630,
+    "founded": 306
+   }
+  ],
+  "plagues": 51
+ },
+ {
+  "seed": 14,
+  "landing": [
+   -68.35,
+   44.34
+  ],
+  "final": {
+   "year": 500,
+   "total": 57131944,
+   "rural": 46929938,
+   "urban": 10202007,
+   "towns": 128,
+   "cities": 35,
+   "largest": 226332,
+   "largest_id": 35,
+   "settled_km2": 12828000,
+   "dead_hunger": 6627118,
+   "dead_plague": 2698394,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 97,
+   "pop100000": 156,
+   "town10000": 213,
+   "region:CENTRAL LOWLAND": 217,
+   "river:St. Lawrence": 222,
+   "greatlakes": 229,
+   "pop1000000": 235,
+   "region:COASTAL PLAIN": 249,
+   "region:PIEDMONT": 251,
+   "river:Ohio": 280,
+   "town100000": 305,
+   "river:Tennessee": 314,
+   "pop10000000": 323,
+   "river:Mississippi": 332,
+   "river:Missouri": 343,
+   "gulf": 343,
+   "river:Arkansas": 347,
+   "region:GREAT PLAINS": 371,
+   "river:Rio Grande": 391,
+   "region:Llano Estacado": 400,
+   "region:SIERRA MADRE ORIENTAL": 406,
+   "region:ALTI-PLANICIE MEXICANA": 414,
+   "region:CHIHUAHUAN DESERT": 415,
+   "region:Big Bend": 419,
+   "region:ROCKY MOUNTAINS": 425,
+   "region:SIERRA MADRE OCCIDENTAL": 429,
+   "region:COLORADO PLATEAU": 435,
+   "river:Colorado": 435,
+   "river:Columbia": 454,
+   "pop50000000": 465,
+   "region:CASCADE RANGE": 477,
+   "pacific": 485,
+   "region:Central Valley": 490
+  },
+  "top": [
+   {
+    "id": 35,
+    "lonlat": [
+     -89.35,
+     37.02
+    ],
+    "pop": 226332,
+    "founded": 339
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 219723,
+    "founded": 339
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 215996,
+    "founded": 345
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 214700,
+    "founded": 354
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 202835,
+    "founded": 327
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201114,
+    "founded": 369
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 199288,
+    "founded": 378
+   },
+   {
+    "id": 67,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 196477,
+    "founded": 402
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 196254,
+    "founded": 384
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 190217,
+    "founded": 348
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.65,
+     40.27
+    ],
+    "pop": 189481,
+    "founded": 378
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -98.87,
+     38.44
+    ],
+    "pop": 181492,
+    "founded": 396
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 181083,
+    "founded": 318
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -91.48,
+     31.35
+    ],
+    "pop": 159707,
+    "founded": 351
+   },
+   {
+    "id": 59,
+    "lonlat": [
+     -96.12,
+     41.71
+    ],
+    "pop": 158139,
+    "founded": 381
+   }
+  ],
+  "plagues": 63
+ },
+ {
+  "seed": 15,
+  "landing": [
+   -80.99,
+   32.04
+  ],
+  "final": {
+   "year": 500,
+   "total": 57200123,
+   "rural": 46781063,
+   "urban": 10419060,
+   "towns": 130,
+   "cities": 33,
+   "largest": 223795,
+   "largest_id": 26,
+   "settled_km2": 12844800,
+   "dead_hunger": 5906467,
+   "dead_plague": 3130195,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 120,
+   "region:PIEDMONT": 120,
+   "pop100000": 160,
+   "town10000": 170,
+   "gulf": 189,
+   "region:APPALACHIAN MTS.": 206,
+   "pop1000000": 245,
+   "river:Tennessee": 246,
+   "river:Ohio": 296,
+   "region:CENTRAL LOWLAND": 304,
+   "river:Mississippi": 313,
+   "river:Arkansas": 329,
+   "river:Missouri": 335,
+   "town100000": 338,
+   "pop10000000": 340,
+   "greatlakes": 344,
+   "region:GREAT PLAINS": 368,
+   "river:St. Lawrence": 379,
+   "river:Rio Grande": 394,
+   "region:Llano Estacado": 399,
+   "region:SIERRA MADRE ORIENTAL": 406,
+   "region:CHIHUAHUAN DESERT": 415,
+   "region:ALTI-PLANICIE MEXICANA": 419,
+   "region:ROCKY MOUNTAINS": 419,
+   "region:Big Bend": 420,
+   "region:SIERRA MADRE OCCIDENTAL": 426,
+   "river:Colorado": 431,
+   "region:COLORADO PLATEAU": 435,
+   "river:Columbia": 451,
+   "pop50000000": 462,
+   "region:SONORAN DESERT": 465,
+   "region:GREAT BASIN": 465,
+   "region:CASCADE RANGE": 473,
+   "pacific": 482,
+   "region:Central Valley": 487
+  },
+  "top": [
+   {
+    "id": 26,
+    "lonlat": [
+     -89.65,
+     36.13
+    ],
+    "pop": 223795,
+    "founded": 327
+   },
+   {
+    "id": 30,
+    "lonlat": [
+     -90.42,
+     34.73
+    ],
+    "pop": 217475,
+    "founded": 330
+   },
+   {
+    "id": 29,
+    "lonlat": [
+     -89.74,
+     37.76
+    ],
+    "pop": 216524,
+    "founded": 330
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -92.42,
+     38.78
+    ],
+    "pop": 216335,
+    "founded": 354
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -92.18,
+     34.63
+    ],
+    "pop": 210262,
+    "founded": 345
+   },
+   {
+    "id": 23,
+    "lonlat": [
+     -87.88,
+     38.0
+    ],
+    "pop": 207702,
+    "founded": 321
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -95.45,
+     35.77
+    ],
+    "pop": 202941,
+    "founded": 372
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200131,
+    "founded": 399
+   },
+   {
+    "id": 24,
+    "lonlat": [
+     -84.48,
+     39.16
+    ],
+    "pop": 197429,
+    "founded": 324
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -82.73,
+     38.42
+    ],
+    "pop": 196137,
+    "founded": 315
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -95.65,
+     40.27
+    ],
+    "pop": 189494,
+    "founded": 375
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -96.79,
+     36.85
+    ],
+    "pop": 184339,
+    "founded": 381
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -90.99,
+     32.6
+    ],
+    "pop": 181589,
+    "founded": 333
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -97.94,
+     38.09
+    ],
+    "pop": 177158,
+    "founded": 390
+   },
+   {
+    "id": 67,
+    "lonlat": [
+     -99.75,
+     37.69
+    ],
+    "pop": 172062,
+    "founded": 399
+   }
+  ],
+  "plagues": 71
+ },
+ {
+  "seed": 16,
+  "landing": [
+   -76.57,
+   38.63
+  ],
+  "final": {
+   "year": 500,
+   "total": 56320372,
+   "rural": 46438871,
+   "urban": 9881501,
+   "towns": 126,
+   "cities": 30,
+   "largest": 222867,
+   "largest_id": 41,
+   "settled_km2": 12736800,
+   "dead_hunger": 6205049,
+   "dead_plague": 2425316,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:PIEDMONT": 131,
+   "region:APPALACHIAN MTS.": 134,
+   "region:COASTAL PLAIN": 137,
+   "pop100000": 159,
+   "town10000": 178,
+   "river:Ohio": 193,
+   "region:CENTRAL LOWLAND": 199,
+   "pop1000000": 241,
+   "greatlakes": 242,
+   "river:St. Lawrence": 285,
+   "town100000": 290,
+   "river:Tennessee": 293,
+   "gulf": 321,
+   "pop10000000": 327,
+   "river:Mississippi": 335,
+   "river:Arkansas": 347,
+   "river:Missouri": 349,
+   "region:GREAT PLAINS": 373,
+   "river:Rio Grande": 397,
+   "region:Llano Estacado": 404,
+   "region:SIERRA MADRE ORIENTAL": 411,
+   "region:CHIHUAHUAN DESERT": 418,
+   "region:ALTI-PLANICIE MEXICANA": 422,
+   "region:ROCKY MOUNTAINS": 424,
+   "region:Big Bend": 425,
+   "region:SIERRA MADRE OCCIDENTAL": 432,
+   "river:Colorado": 435,
+   "region:COLORADO PLATEAU": 438,
+   "river:Columbia": 452,
+   "pop50000000": 470,
+   "region:CASCADE RANGE": 482,
+   "pacific": 484,
+   "region:Central Valley": 491
+  },
+  "top": [
+   {
+    "id": 41,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 222867,
+    "founded": 348
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.14,
+     36.82
+    ],
+    "pop": 221701,
+    "founded": 342
+   },
+   {
+    "id": 34,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 217885,
+    "founded": 333
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -91.12,
+     34.04
+    ],
+    "pop": 214521,
+    "founded": 354
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 210289,
+    "founded": 363
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.59,
+     35.18
+    ],
+    "pop": 207513,
+    "founded": 363
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.16,
+     38.14
+    ],
+    "pop": 206216,
+    "founded": 348
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 203978,
+    "founded": 381
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.24,
+     37.38
+    ],
+    "pop": 200184,
+    "founded": 390
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 196956,
+    "founded": 375
+   },
+   {
+    "id": 19,
+    "lonlat": [
+     -84.48,
+     39.16
+    ],
+    "pop": 193333,
+    "founded": 303
+   },
+   {
+    "id": 13,
+    "lonlat": [
+     -82.73,
+     38.42
+    ],
+    "pop": 191060,
+    "founded": 279
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -98.64,
+     38.44
+    ],
+    "pop": 187190,
+    "founded": 399
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.35,
+     35.4
+    ],
+    "pop": 186751,
+    "founded": 372
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -91.02,
+     32.06
+    ],
+    "pop": 169845,
+    "founded": 351
+   }
+  ],
+  "plagues": 52
+ },
+ {
+  "seed": 17,
+  "landing": [
+   -75.73,
+   35.74
+  ],
+  "final": {
+   "year": 500,
+   "total": 57176657,
+   "rural": 47016994,
+   "urban": 10159663,
+   "towns": 128,
+   "cities": 34,
+   "largest": 221668,
+   "largest_id": 34,
+   "settled_km2": 12831600,
+   "dead_hunger": 6782487,
+   "dead_plague": 2608741,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 97,
+   "region:PIEDMONT": 111,
+   "pop100000": 156,
+   "region:APPALACHIAN MTS.": 169,
+   "town10000": 203,
+   "river:Ohio": 234,
+   "pop1000000": 236,
+   "region:CENTRAL LOWLAND": 238,
+   "river:Tennessee": 276,
+   "greatlakes": 281,
+   "gulf": 297,
+   "town100000": 311,
+   "river:St. Lawrence": 319,
+   "pop10000000": 324,
+   "river:Mississippi": 331,
+   "river:Arkansas": 339,
+   "river:Missouri": 342,
+   "region:GREAT PLAINS": 373,
+   "river:Rio Grande": 398,
+   "region:Llano Estacado": 404,
+   "region:SIERRA MADRE ORIENTAL": 406,
+   "region:CHIHUAHUAN DESERT": 416,
+   "region:ROCKY MOUNTAINS": 417,
+   "region:ALTI-PLANICIE MEXICANA": 420,
+   "region:Big Bend": 420,
+   "region:SIERRA MADRE OCCIDENTAL": 426,
+   "river:Colorado": 432,
+   "region:COLORADO PLATEAU": 436,
+   "river:Columbia": 447,
+   "pop50000000": 463,
+   "region:CASCADE RANGE": 478,
+   "region:Central Valley": 479,
+   "region:SIERRA NEVADA": 480,
+   "pacific": 480
+  },
+  "top": [
+   {
+    "id": 34,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 221668,
+    "founded": 327
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213670,
+    "founded": 360
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -90.16,
+     38.14
+    ],
+    "pop": 210789,
+    "founded": 342
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 204172,
+    "founded": 378
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.24,
+     37.38
+    ],
+    "pop": 200495,
+    "founded": 387
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200149,
+    "founded": 399
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 199241,
+    "founded": 375
+   },
+   {
+    "id": 25,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 196441,
+    "founded": 309
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -94.35,
+     35.4
+    ],
+    "pop": 190245,
+    "founded": 369
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -98.64,
+     38.44
+    ],
+    "pop": 187175,
+    "founded": 396
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.14,
+     36.82
+    ],
+    "pop": 187008,
+    "founded": 336
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -91.12,
+     34.04
+    ],
+    "pop": 184131,
+    "founded": 348
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -91.02,
+     32.06
+    ],
+    "pop": 169848,
+    "founded": 345
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.59,
+     35.18
+    ],
+    "pop": 168741,
+    "founded": 357
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 163696,
+    "founded": 342
+   }
+  ],
+  "plagues": 61
+ },
+ {
+  "seed": 18,
+  "landing": [
+   -79.98,
+   32.8
+  ],
+  "final": {
+   "year": 500,
+   "total": 56869262,
+   "rural": 46773903,
+   "urban": 10095359,
+   "towns": 124,
+   "cities": 35,
+   "largest": 223381,
+   "largest_id": 31,
+   "settled_km2": 12824000,
+   "dead_hunger": 6188587,
+   "dead_plague": 2695223,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:PIEDMONT": 116,
+   "region:COASTAL PLAIN": 117,
+   "pop100000": 160,
+   "town10000": 171,
+   "region:APPALACHIAN MTS.": 210,
+   "gulf": 244,
+   "pop1000000": 245,
+   "river:Tennessee": 248,
+   "river:Ohio": 273,
+   "region:CENTRAL LOWLAND": 282,
+   "greatlakes": 319,
+   "town100000": 324,
+   "river:Mississippi": 326,
+   "pop10000000": 335,
+   "river:Missouri": 341,
+   "river:Arkansas": 344,
+   "river:St. Lawrence": 363,
+   "region:GREAT PLAINS": 369,
+   "river:Rio Grande": 398,
+   "region:Llano Estacado": 403,
+   "region:SIERRA MADRE ORIENTAL": 409,
+   "region:CHIHUAHUAN DESERT": 416,
+   "region:ALTI-PLANICIE MEXICANA": 421,
+   "region:ROCKY MOUNTAINS": 423,
+   "region:Big Bend": 428,
+   "region:SIERRA MADRE OCCIDENTAL": 432,
+   "river:Colorado": 434,
+   "region:COLORADO PLATEAU": 435,
+   "river:Columbia": 451,
+   "pop50000000": 465,
+   "region:SONORAN DESERT": 466,
+   "region:GREAT BASIN": 467,
+   "region:CASCADE RANGE": 480,
+   "region:SIERRA NEVADA": 482,
+   "pacific": 484,
+   "region:Central Valley": 487,
+   "river:Sacramento": 491
+  },
+  "top": [
+   {
+    "id": 31,
+    "lonlat": [
+     -89.65,
+     36.13
+    ],
+    "pop": 223381,
+    "founded": 339
+   },
+   {
+    "id": 33,
+    "lonlat": [
+     -90.42,
+     34.73
+    ],
+    "pop": 223332,
+    "founded": 342
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -89.51,
+     37.75
+    ],
+    "pop": 216942,
+    "founded": 339
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -92.2,
+     38.59
+    ],
+    "pop": 211672,
+    "founded": 357
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -86.04,
+     38.04
+    ],
+    "pop": 210895,
+    "founded": 309
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -92.18,
+     34.63
+    ],
+    "pop": 210594,
+    "founded": 354
+   },
+   {
+    "id": 30,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 203146,
+    "founded": 339
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -95.45,
+     35.77
+    ],
+    "pop": 202795,
+    "founded": 378
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200154,
+    "founded": 405
+   },
+   {
+    "id": 19,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 197103,
+    "founded": 306
+   },
+   {
+    "id": 15,
+    "lonlat": [
+     -82.51,
+     38.4
+    ],
+    "pop": 196840,
+    "founded": 294
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -95.41,
+     40.27
+    ],
+    "pop": 194805,
+    "founded": 378
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -97.94,
+     38.09
+    ],
+    "pop": 190250,
+    "founded": 393
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -96.79,
+     36.85
+    ],
+    "pop": 182742,
+    "founded": 387
+   },
+   {
+    "id": 34,
+    "lonlat": [
+     -91.02,
+     32.06
+    ],
+    "pop": 169824,
+    "founded": 345
+   }
+  ],
+  "plagues": 60
+ },
+ {
+  "seed": 19,
+  "landing": [
+   -75.77,
+   38.12
+  ],
+  "final": {
+   "year": 500,
+   "total": 56663711,
+   "rural": 46660663,
+   "urban": 10003048,
+   "towns": 127,
+   "cities": 34,
+   "largest": 222830,
+   "largest_id": 41,
+   "settled_km2": 12801200,
+   "dead_hunger": 7110114,
+   "dead_plague": 3033599,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:PIEDMONT": 108,
+   "region:APPALACHIAN MTS.": 118,
+   "region:COASTAL PLAIN": 119,
+   "pop100000": 156,
+   "town10000": 181,
+   "region:CENTRAL LOWLAND": 213,
+   "river:Ohio": 220,
+   "pop1000000": 238,
+   "greatlakes": 242,
+   "river:St. Lawrence": 271,
+   "river:Tennessee": 287,
+   "town100000": 291,
+   "gulf": 314,
+   "pop10000000": 323,
+   "river:Mississippi": 331,
+   "river:Missouri": 342,
+   "river:Arkansas": 346,
+   "region:GREAT PLAINS": 370,
+   "river:Rio Grande": 400,
+   "region:Llano Estacado": 404,
+   "region:SIERRA MADRE ORIENTAL": 406,
+   "region:CHIHUAHUAN DESERT": 415,
+   "region:ALTI-PLANICIE MEXICANA": 416,
+   "region:ROCKY MOUNTAINS": 421,
+   "region:Big Bend": 422,
+   "river:Colorado": 426,
+   "region:SIERRA MADRE OCCIDENTAL": 435,
+   "region:COLORADO PLATEAU": 435,
+   "river:Columbia": 455,
+   "region:GREAT BASIN": 466,
+   "pop50000000": 468,
+   "region:CASCADE RANGE": 483,
+   "pacific": 487,
+   "region:Central Valley": 489
+  },
+  "top": [
+   {
+    "id": 41,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 222830,
+    "founded": 345
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -91.76,
+     34.25
+    ],
+    "pop": 218708,
+    "founded": 354
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.14,
+     36.82
+    ],
+    "pop": 212539,
+    "founded": 336
+   },
+   {
+    "id": 34,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 211493,
+    "founded": 327
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -95.45,
+     35.77
+    ],
+    "pop": 210459,
+    "founded": 375
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 206620,
+    "founded": 363
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -84.48,
+     39.16
+    ],
+    "pop": 202110,
+    "founded": 303
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200230,
+    "founded": 402
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 199076,
+    "founded": 375
+   },
+   {
+    "id": 13,
+    "lonlat": [
+     -82.73,
+     38.42
+    ],
+    "pop": 193495,
+    "founded": 279
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 192929,
+    "founded": 345
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -96.79,
+     36.85
+    ],
+    "pop": 192314,
+    "founded": 384
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.88,
+     40.81
+    ],
+    "pop": 191861,
+    "founded": 381
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -97.94,
+     38.09
+    ],
+    "pop": 190024,
+    "founded": 390
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -93.24,
+     35.38
+    ],
+    "pop": 189421,
+    "founded": 363
+   }
+  ],
+  "plagues": 76
+ },
+ {
+  "seed": 20,
+  "landing": [
+   -79.74,
+   32.95
+  ],
+  "final": {
+   "year": 500,
+   "total": 56339048,
+   "rural": 46391644,
+   "urban": 9947404,
+   "towns": 126,
+   "cities": 35,
+   "largest": 219666,
+   "largest_id": 32,
+   "settled_km2": 12744000,
+   "dead_hunger": 6675290,
+   "dead_plague": 1973750,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:PIEDMONT": 127,
+   "region:COASTAL PLAIN": 128,
+   "pop100000": 160,
+   "town10000": 171,
+   "region:APPALACHIAN MTS.": 215,
+   "gulf": 236,
+   "pop1000000": 245,
+   "river:Tennessee": 250,
+   "river:Ohio": 277,
+   "region:CENTRAL LOWLAND": 279,
+   "greatlakes": 317,
+   "town100000": 322,
+   "river:Mississippi": 324,
+   "pop10000000": 336,
+   "river:Missouri": 342,
+   "river:Arkansas": 344,
+   "river:St. Lawrence": 357,
+   "region:GREAT PLAINS": 379,
+   "river:Rio Grande": 398,
+   "region:Llano Estacado": 407,
+   "region:SIERRA MADRE ORIENTAL": 409,
+   "region:CHIHUAHUAN DESERT": 417,
+   "region:Big Bend": 422,
+   "region:ALTI-PLANICIE MEXICANA": 422,
+   "region:ROCKY MOUNTAINS": 422,
+   "region:SIERRA MADRE OCCIDENTAL": 433,
+   "region:COLORADO PLATEAU": 437,
+   "river:Colorado": 438,
+   "river:Columbia": 456,
+   "pop50000000": 469,
+   "region:SONORAN DESERT": 471,
+   "region:CASCADE RANGE": 484,
+   "pacific": 488,
+   "river:Sacramento": 493,
+   "region:Central Valley": 493
+  },
+  "top": [
+   {
+    "id": 32,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 219666,
+    "founded": 342
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -86.04,
+     38.04
+    ],
+    "pop": 216602,
+    "founded": 309
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 216485,
+    "founded": 360
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 216001,
+    "founded": 348
+   },
+   {
+    "id": 31,
+    "lonlat": [
+     -89.56,
+     37.21
+    ],
+    "pop": 214314,
+    "founded": 339
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -87.88,
+     38.0
+    ],
+    "pop": 209001,
+    "founded": 327
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201110,
+    "founded": 372
+   },
+   {
+    "id": 18,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 200887,
+    "founded": 303
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 200559,
+    "founded": 381
+   },
+   {
+    "id": 14,
+    "lonlat": [
+     -82.51,
+     38.4
+    ],
+    "pop": 198051,
+    "founded": 291
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 196178,
+    "founded": 390
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.65,
+     40.27
+    ],
+    "pop": 187375,
+    "founded": 384
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -98.87,
+     38.44
+    ],
+    "pop": 181450,
+    "founded": 399
+   },
+   {
+    "id": 34,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 178010,
+    "founded": 345
+   },
+   {
+    "id": 26,
+    "lonlat": [
+     -87.82,
+     36.56
+    ],
+    "pop": 158113,
+    "founded": 324
+   }
+  ],
+  "plagues": 51
+ },
+ {
+  "seed": 21,
+  "landing": [
+   -71.14,
+   41.62
+  ],
+  "final": {
+   "year": 500,
+   "total": 55064812,
+   "rural": 45435268,
+   "urban": 9629544,
+   "towns": 126,
+   "cities": 33,
+   "largest": 223370,
+   "largest_id": 41,
+   "settled_km2": 12550000,
+   "dead_hunger": 5590786,
+   "dead_plague": 2661306,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 107,
+   "pop100000": 158,
+   "town10000": 180,
+   "region:COASTAL PLAIN": 187,
+   "region:PIEDMONT": 192,
+   "greatlakes": 201,
+   "river:St. Lawrence": 216,
+   "region:CENTRAL LOWLAND": 216,
+   "pop1000000": 245,
+   "river:Ohio": 274,
+   "river:Tennessee": 314,
+   "town100000": 314,
+   "pop10000000": 331,
+   "river:Mississippi": 341,
+   "gulf": 348,
+   "river:Missouri": 352,
+   "river:Arkansas": 354,
+   "region:GREAT PLAINS": 379,
+   "river:Rio Grande": 402,
+   "region:SIERRA MADRE ORIENTAL": 413,
+   "region:Llano Estacado": 416,
+   "region:CHIHUAHUAN DESERT": 422,
+   "region:ALTI-PLANICIE MEXICANA": 426,
+   "region:ROCKY MOUNTAINS": 427,
+   "region:Big Bend": 427,
+   "region:SIERRA MADRE OCCIDENTAL": 437,
+   "river:Colorado": 442,
+   "region:COLORADO PLATEAU": 443,
+   "river:Columbia": 459,
+   "region:SONORAN DESERT": 474,
+   "pop50000000": 475,
+   "region:CASCADE RANGE": 489,
+   "pacific": 492
+  },
+  "top": [
+   {
+    "id": 41,
+    "lonlat": [
+     -90.42,
+     34.73
+    ],
+    "pop": 223370,
+    "founded": 354
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.65,
+     36.13
+    ],
+    "pop": 222048,
+    "founded": 348
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -89.51,
+     37.75
+    ],
+    "pop": 217022,
+    "founded": 348
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.2,
+     38.59
+    ],
+    "pop": 211251,
+    "founded": 366
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.45,
+     35.77
+    ],
+    "pop": 209738,
+    "founded": 384
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.18,
+     34.63
+    ],
+    "pop": 204187,
+    "founded": 363
+   },
+   {
+    "id": 23,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 197381,
+    "founded": 327
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.41,
+     40.27
+    ],
+    "pop": 194806,
+    "founded": 384
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -97.94,
+     38.09
+    ],
+    "pop": 190223,
+    "founded": 399
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -90.97,
+     32.96
+    ],
+    "pop": 189991,
+    "founded": 354
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -96.79,
+     36.85
+    ],
+    "pop": 186378,
+    "founded": 393
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -99.75,
+     37.69
+    ],
+    "pop": 172105,
+    "founded": 408
+   },
+   {
+    "id": 33,
+    "lonlat": [
+     -87.82,
+     36.56
+    ],
+    "pop": 158616,
+    "founded": 339
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -91.47,
+     31.53
+    ],
+    "pop": 154644,
+    "founded": 360
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -96.12,
+     42.07
+    ],
+    "pop": 152572,
+    "founded": 390
+   }
+  ],
+  "plagues": 66
+ },
+ {
+  "seed": 22,
+  "landing": [
+   -76.74,
+   35.38
+  ],
+  "final": {
+   "year": 500,
+   "total": 56217457,
+   "rural": 46385065,
+   "urban": 9832392,
+   "towns": 125,
+   "cities": 35,
+   "largest": 227727,
+   "largest_id": 38,
+   "settled_km2": 12800000,
+   "dead_hunger": 8018828,
+   "dead_plague": 3793277,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 124,
+   "region:PIEDMONT": 131,
+   "pop100000": 156,
+   "region:APPALACHIAN MTS.": 167,
+   "town10000": 185,
+   "river:Ohio": 237,
+   "pop1000000": 237,
+   "region:CENTRAL LOWLAND": 245,
+   "river:Tennessee": 269,
+   "gulf": 281,
+   "greatlakes": 283,
+   "town100000": 299,
+   "river:St. Lawrence": 317,
+   "pop10000000": 326,
+   "river:Mississippi": 333,
+   "river:Arkansas": 344,
+   "river:Missouri": 347,
+   "region:GREAT PLAINS": 372,
+   "river:Rio Grande": 399,
+   "region:Llano Estacado": 408,
+   "region:SIERRA MADRE ORIENTAL": 411,
+   "region:CHIHUAHUAN DESERT": 418,
+   "region:ALTI-PLANICIE MEXICANA": 418,
+   "region:Big Bend": 419,
+   "region:ROCKY MOUNTAINS": 424,
+   "river:Colorado": 431,
+   "region:SIERRA MADRE OCCIDENTAL": 432,
+   "region:COLORADO PLATEAU": 438,
+   "river:Columbia": 448,
+   "pop50000000": 466,
+   "region:SONORAN DESERT": 467,
+   "region:GREAT BASIN": 467,
+   "region:CASCADE RANGE": 482,
+   "region:Central Valley": 489,
+   "pacific": 489
+  },
+  "top": [
+   {
+    "id": 38,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 227727,
+    "founded": 342
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 219727,
+    "founded": 339
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 218798,
+    "founded": 327
+   },
+   {
+    "id": 25,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 201046,
+    "founded": 312
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 198156,
+    "founded": 381
+   },
+   {
+    "id": 8,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 197369,
+    "founded": 261
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 190794,
+    "founded": 357
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 187125,
+    "founded": 393
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -91.14,
+     33.68
+    ],
+    "pop": 184858,
+    "founded": 348
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 181263,
+    "founded": 345
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 176925,
+    "founded": 342
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 174838,
+    "founded": 345
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -100.22,
+     37.85
+    ],
+    "pop": 168356,
+    "founded": 405
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 165047,
+    "founded": 363
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.88,
+     41.35
+    ],
+    "pop": 151994,
+    "founded": 384
+   }
+  ],
+  "plagues": 76
+ },
+ {
+  "seed": 23,
+  "landing": [
+   -64.11,
+   44.58
+  ],
+  "final": {
+   "year": 500,
+   "total": 55736150,
+   "rural": 45656914,
+   "urban": 10079236,
+   "towns": 126,
+   "cities": 36,
+   "largest": 283305,
+   "largest_id": 50,
+   "settled_km2": 12651200,
+   "dead_hunger": 6418372,
+   "dead_plague": 3430796,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 143,
+   "pop100000": 156,
+   "town10000": 215,
+   "pop1000000": 236,
+   "region:CENTRAL LOWLAND": 244,
+   "river:St. Lawrence": 250,
+   "region:COASTAL PLAIN": 252,
+   "greatlakes": 252,
+   "region:PIEDMONT": 255,
+   "river:Ohio": 278,
+   "town100000": 308,
+   "river:Tennessee": 316,
+   "pop10000000": 326,
+   "river:Mississippi": 334,
+   "river:Missouri": 343,
+   "gulf": 346,
+   "river:Arkansas": 353,
+   "region:GREAT PLAINS": 373,
+   "river:Rio Grande": 402,
+   "region:Llano Estacado": 410,
+   "region:SIERRA MADRE ORIENTAL": 412,
+   "region:CHIHUAHUAN DESERT": 418,
+   "region:ROCKY MOUNTAINS": 420,
+   "region:Big Bend": 424,
+   "region:ALTI-PLANICIE MEXICANA": 426,
+   "region:SIERRA MADRE OCCIDENTAL": 430,
+   "river:Colorado": 436,
+   "region:COLORADO PLATEAU": 438,
+   "river:Columbia": 455,
+   "pop50000000": 467,
+   "region:SONORAN DESERT": 468,
+   "region:CASCADE RANGE": 488,
+   "pacific": 492,
+   "river:Sacramento": 495,
+   "region:Central Valley": 495
+  },
+  "top": [
+   {
+    "id": 50,
+    "lonlat": [
+     -90.3,
+     30.03
+    ],
+    "pop": 283305,
+    "founded": 360
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -87.66,
+     37.99
+    ],
+    "pop": 218584,
+    "founded": 330
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -90.38,
+     38.33
+    ],
+    "pop": 217450,
+    "founded": 345
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.72,
+     39.18
+    ],
+    "pop": 204952,
+    "founded": 375
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 203963,
+    "founded": 381
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 202519,
+    "founded": 345
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 202440,
+    "founded": 318
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.24,
+     37.38
+    ],
+    "pop": 200493,
+    "founded": 390
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 199001,
+    "founded": 357
+   },
+   {
+    "id": 35,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 195273,
+    "founded": 342
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.65,
+     40.45
+    ],
+    "pop": 191823,
+    "founded": 378
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -98.64,
+     38.44
+    ],
+    "pop": 187137,
+    "founded": 396
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 184187,
+    "founded": 405
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 174923,
+    "founded": 372
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 163108,
+    "founded": 351
+   }
+  ],
+  "plagues": 78
+ },
+ {
+  "seed": 24,
+  "landing": [
+   -73.45,
+   40.8
+  ],
+  "final": {
+   "year": 500,
+   "total": 55877022,
+   "rural": 45810681,
+   "urban": 10066341,
+   "towns": 125,
+   "cities": 30,
+   "largest": 277811,
+   "largest_id": 43,
+   "settled_km2": 12687200,
+   "dead_hunger": 6664421,
+   "dead_plague": 2657194,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 101,
+   "region:PIEDMONT": 105,
+   "region:COASTAL PLAIN": 129,
+   "pop100000": 159,
+   "town10000": 180,
+   "greatlakes": 197,
+   "region:CENTRAL LOWLAND": 219,
+   "river:St. Lawrence": 228,
+   "pop1000000": 242,
+   "river:Ohio": 253,
+   "town100000": 304,
+   "river:Tennessee": 307,
+   "pop10000000": 328,
+   "gulf": 338,
+   "river:Mississippi": 338,
+   "river:Missouri": 346,
+   "river:Arkansas": 348,
+   "region:GREAT PLAINS": 373,
+   "river:Rio Grande": 405,
+   "region:Llano Estacado": 413,
+   "region:SIERRA MADRE ORIENTAL": 417,
+   "region:CHIHUAHUAN DESERT": 418,
+   "region:ALTI-PLANICIE MEXICANA": 424,
+   "region:Big Bend": 427,
+   "region:ROCKY MOUNTAINS": 431,
+   "region:SIERRA MADRE OCCIDENTAL": 436,
+   "river:Colorado": 441,
+   "region:COLORADO PLATEAU": 442,
+   "river:Columbia": 458,
+   "pop50000000": 470,
+   "region:SONORAN DESERT": 472,
+   "region:CASCADE RANGE": 485,
+   "region:SIERRA NEVADA": 487,
+   "pacific": 490
+  },
+  "top": [
+   {
+    "id": 43,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 277811,
+    "founded": 351
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 218040,
+    "founded": 333
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 216539,
+    "founded": 342
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 213717,
+    "founded": 348
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213654,
+    "founded": 366
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 207849,
+    "founded": 360
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 205714,
+    "founded": 348
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204275,
+    "founded": 384
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.95,
+     39.73
+    ],
+    "pop": 202757,
+    "founded": 378
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201109,
+    "founded": 375
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -91.14,
+     33.68
+    ],
+    "pop": 200551,
+    "founded": 351
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.24,
+     37.38
+    ],
+    "pop": 199430,
+    "founded": 393
+   },
+   {
+    "id": 22,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 197440,
+    "founded": 321
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 189314,
+    "founded": 408
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -98.64,
+     38.44
+    ],
+    "pop": 187160,
+    "founded": 399
+   }
+  ],
+  "plagues": 59
+ },
+ {
+  "seed": 25,
+  "landing": [
+   -76.19,
+   39.11
+  ],
+  "final": {
+   "year": 500,
+   "total": 55482449,
+   "rural": 45722339,
+   "urban": 9760111,
+   "towns": 128,
+   "cities": 32,
+   "largest": 215811,
+   "largest_id": 33,
+   "settled_km2": 12728800,
+   "dead_hunger": 6701147,
+   "dead_plague": 2306751,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 127,
+   "region:PIEDMONT": 135,
+   "region:APPALACHIAN MTS.": 141,
+   "pop100000": 159,
+   "town10000": 180,
+   "region:CENTRAL LOWLAND": 207,
+   "river:Ohio": 211,
+   "greatlakes": 231,
+   "pop1000000": 241,
+   "river:St. Lawrence": 271,
+   "river:Tennessee": 295,
+   "town100000": 307,
+   "gulf": 325,
+   "pop10000000": 326,
+   "river:Mississippi": 332,
+   "river:Missouri": 348,
+   "river:Arkansas": 349,
+   "region:GREAT PLAINS": 371,
+   "river:Rio Grande": 397,
+   "region:Llano Estacado": 411,
+   "region:SIERRA MADRE ORIENTAL": 413,
+   "region:CHIHUAHUAN DESERT": 417,
+   "region:ALTI-PLANICIE MEXICANA": 420,
+   "region:ROCKY MOUNTAINS": 426,
+   "region:Big Bend": 429,
+   "region:SIERRA MADRE OCCIDENTAL": 434,
+   "region:COLORADO PLATEAU": 438,
+   "river:Colorado": 438,
+   "river:Columbia": 453,
+   "pop50000000": 470,
+   "region:SONORAN DESERT": 471,
+   "region:CASCADE RANGE": 485,
+   "pacific": 490,
+   "region:Central Valley": 494
+  },
+  "top": [
+   {
+    "id": 33,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 215811,
+    "founded": 330
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 215489,
+    "founded": 357
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 214343,
+    "founded": 345
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213642,
+    "founded": 366
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -90.19,
+     34.9
+    ],
+    "pop": 207104,
+    "founded": 348
+   },
+   {
+    "id": 18,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 204415,
+    "founded": 300
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 204183,
+    "founded": 381
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.95,
+     39.73
+    ],
+    "pop": 200760,
+    "founded": 375
+   },
+   {
+    "id": 6,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 200485,
+    "founded": 246
+   },
+   {
+    "id": 59,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 195357,
+    "founded": 390
+   },
+   {
+    "id": 65,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 188890,
+    "founded": 405
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -98.87,
+     38.44
+    ],
+    "pop": 181381,
+    "founded": 399
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -91.02,
+     32.06
+    ],
+    "pop": 169852,
+    "founded": 348
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.88,
+     41.35
+    ],
+    "pop": 160176,
+    "founded": 384
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 153662,
+    "founded": 342
+   }
+  ],
+  "plagues": 54
+ },
+ {
+  "seed": 26,
+  "landing": [
+   -78.92,
+   33.73
+  ],
+  "final": {
+   "year": 500,
+   "total": 56528231,
+   "rural": 46500557,
+   "urban": 10027674,
+   "towns": 126,
+   "cities": 34,
+   "largest": 219791,
+   "largest_id": 33,
+   "settled_km2": 12808400,
+   "dead_hunger": 5599896,
+   "dead_plague": 2216735,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 126,
+   "region:PIEDMONT": 127,
+   "pop100000": 160,
+   "town10000": 170,
+   "region:APPALACHIAN MTS.": 198,
+   "pop1000000": 245,
+   "river:Tennessee": 249,
+   "gulf": 260,
+   "river:Ohio": 271,
+   "region:CENTRAL LOWLAND": 273,
+   "greatlakes": 304,
+   "town100000": 306,
+   "river:Mississippi": 331,
+   "pop10000000": 334,
+   "river:Missouri": 343,
+   "river:Arkansas": 346,
+   "river:St. Lawrence": 350,
+   "region:GREAT PLAINS": 373,
+   "river:Rio Grande": 396,
+   "region:Llano Estacado": 403,
+   "region:SIERRA MADRE ORIENTAL": 404,
+   "region:CHIHUAHUAN DESERT": 416,
+   "region:ROCKY MOUNTAINS": 421,
+   "region:ALTI-PLANICIE MEXICANA": 421,
+   "region:Big Bend": 422,
+   "region:SIERRA MADRE OCCIDENTAL": 428,
+   "river:Colorado": 435,
+   "region:COLORADO PLATEAU": 437,
+   "river:Columbia": 450,
+   "region:SONORAN DESERT": 464,
+   "pop50000000": 466,
+   "region:GREAT BASIN": 467,
+   "pacific": 478,
+   "region:CASCADE RANGE": 478,
+   "region:SIERRA NEVADA": 480,
+   "region:Central Valley": 487,
+   "river:Sacramento": 493
+  },
+  "top": [
+   {
+    "id": 33,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 219791,
+    "founded": 339
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 210880,
+    "founded": 327
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -91.76,
+     34.25
+    ],
+    "pop": 209917,
+    "founded": 354
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 206088,
+    "founded": 363
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 204545,
+    "founded": 345
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -90.19,
+     34.9
+    ],
+    "pop": 204151,
+    "founded": 345
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.95,
+     39.73
+    ],
+    "pop": 203479,
+    "founded": 378
+   },
+   {
+    "id": 67,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200142,
+    "founded": 405
+   },
+   {
+    "id": 59,
+    "lonlat": [
+     -97.48,
+     37.92
+    ],
+    "pop": 198122,
+    "founded": 390
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -96.56,
+     36.49
+    ],
+    "pop": 197772,
+    "founded": 384
+   },
+   {
+    "id": 16,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 197429,
+    "founded": 291
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 194731,
+    "founded": 306
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 187866,
+    "founded": 345
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -99.31,
+     38.06
+    ],
+    "pop": 179194,
+    "founded": 399
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -93.25,
+     35.2
+    ],
+    "pop": 177303,
+    "founded": 366
+   }
+  ],
+  "plagues": 47
+ },
+ {
+  "seed": 27,
+  "landing": [
+   -62.18,
+   44.99
+  ],
+  "final": {
+   "year": 500,
+   "total": 55806994,
+   "rural": 45850405,
+   "urban": 9956588,
+   "towns": 125,
+   "cities": 32,
+   "largest": 270210,
+   "largest_id": 50,
+   "settled_km2": 12654000,
+   "dead_hunger": 7015383,
+   "dead_plague": 2478791,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "pop100000": 158,
+   "region:APPALACHIAN MTS.": 170,
+   "town10000": 212,
+   "pop1000000": 240,
+   "region:CENTRAL LOWLAND": 250,
+   "river:St. Lawrence": 253,
+   "greatlakes": 256,
+   "region:PIEDMONT": 258,
+   "region:COASTAL PLAIN": 262,
+   "river:Ohio": 284,
+   "town100000": 311,
+   "river:Tennessee": 317,
+   "pop10000000": 329,
+   "river:Mississippi": 340,
+   "river:Missouri": 347,
+   "gulf": 351,
+   "river:Arkansas": 353,
+   "region:GREAT PLAINS": 377,
+   "river:Rio Grande": 401,
+   "region:Llano Estacado": 407,
+   "region:SIERRA MADRE ORIENTAL": 407,
+   "region:CHIHUAHUAN DESERT": 417,
+   "region:ALTI-PLANICIE MEXICANA": 421,
+   "region:Big Bend": 426,
+   "region:ROCKY MOUNTAINS": 427,
+   "region:SIERRA MADRE OCCIDENTAL": 436,
+   "river:Colorado": 439,
+   "region:COLORADO PLATEAU": 441,
+   "river:Columbia": 457,
+   "pop50000000": 472,
+   "region:SONORAN DESERT": 473,
+   "region:CASCADE RANGE": 482,
+   "pacific": 485,
+   "region:Central Valley": 487,
+   "river:Sacramento": 493
+  },
+  "top": [
+   {
+    "id": 50,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 270210,
+    "founded": 363
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -87.66,
+     37.99
+    ],
+    "pop": 219405,
+    "founded": 333
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -90.38,
+     38.33
+    ],
+    "pop": 217580,
+    "founded": 348
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 215916,
+    "founded": 348
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 213637,
+    "founded": 348
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 210899,
+    "founded": 360
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.72,
+     39.18
+    ],
+    "pop": 205222,
+    "founded": 375
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204300,
+    "founded": 384
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 203744,
+    "founded": 321
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 200447,
+    "founded": 375
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 196119,
+    "founded": 390
+   },
+   {
+    "id": 67,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 193653,
+    "founded": 408
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.65,
+     40.45
+    ],
+    "pop": 192123,
+    "founded": 381
+   },
+   {
+    "id": 33,
+    "lonlat": [
+     -89.12,
+     37.0
+    ],
+    "pop": 190524,
+    "founded": 342
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 186774,
+    "founded": 354
+   }
+  ],
+  "plagues": 60
+ },
+ {
+  "seed": 28,
+  "landing": [
+   -76.51,
+   37.16
+  ],
+  "final": {
+   "year": 500,
+   "total": 56516696,
+   "rural": 46808249,
+   "urban": 9708447,
+   "towns": 126,
+   "cities": 32,
+   "largest": 219636,
+   "largest_id": 39,
+   "settled_km2": 12841200,
+   "dead_hunger": 6805286,
+   "dead_plague": 3009862,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:PIEDMONT": 111,
+   "region:COASTAL PLAIN": 123,
+   "pop100000": 156,
+   "region:APPALACHIAN MTS.": 163,
+   "town10000": 199,
+   "river:Ohio": 229,
+   "region:CENTRAL LOWLAND": 233,
+   "pop1000000": 236,
+   "greatlakes": 269,
+   "river:Tennessee": 272,
+   "gulf": 299,
+   "town100000": 300,
+   "river:St. Lawrence": 310,
+   "pop10000000": 323,
+   "river:Mississippi": 329,
+   "river:Arkansas": 341,
+   "river:Missouri": 342,
+   "region:GREAT PLAINS": 369,
+   "river:Rio Grande": 394,
+   "region:SIERRA MADRE ORIENTAL": 403,
+   "region:Llano Estacado": 407,
+   "region:CHIHUAHUAN DESERT": 411,
+   "region:ROCKY MOUNTAINS": 417,
+   "region:ALTI-PLANICIE MEXICANA": 418,
+   "region:Big Bend": 420,
+   "region:SIERRA MADRE OCCIDENTAL": 428,
+   "river:Colorado": 434,
+   "region:COLORADO PLATEAU": 434,
+   "river:Columbia": 453,
+   "region:SONORAN DESERT": 462,
+   "pop50000000": 467,
+   "region:Central Valley": 478,
+   "pacific": 481,
+   "region:CASCADE RANGE": 483,
+   "river:Sacramento": 489
+  },
+  "top": [
+   {
+    "id": 39,
+    "lonlat": [
+     -89.9,
+     35.79
+    ],
+    "pop": 219636,
+    "founded": 342
+   },
+   {
+    "id": 34,
+    "lonlat": [
+     -87.66,
+     37.99
+    ],
+    "pop": 212239,
+    "founded": 327
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 211755,
+    "founded": 357
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 210289,
+    "founded": 345
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204286,
+    "founded": 381
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -89.33,
+     37.2
+    ],
+    "pop": 202557,
+    "founded": 336
+   },
+   {
+    "id": 17,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 199166,
+    "founded": 291
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 197596,
+    "founded": 369
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -95.65,
+     40.27
+    ],
+    "pop": 189469,
+    "founded": 375
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 173576,
+    "founded": 390
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -91.02,
+     32.06
+    ],
+    "pop": 166242,
+    "founded": 345
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -96.12,
+     41.71
+    ],
+    "pop": 158135,
+    "founded": 381
+   },
+   {
+    "id": 30,
+    "lonlat": [
+     -87.35,
+     34.72
+    ],
+    "pop": 148660,
+    "founded": 321
+   },
+   {
+    "id": 73,
+    "lonlat": [
+     -102.05,
+     37.95
+    ],
+    "pop": 144846,
+    "founded": 414
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -99.36,
+     43.82
+    ],
+    "pop": 144268,
+    "founded": 396
+   }
+  ],
+  "plagues": 72
+ },
+ {
+  "seed": 29,
+  "landing": [
+   -81.02,
+   31.86
+  ],
+  "final": {
+   "year": 500,
+   "total": 57146682,
+   "rural": 46821191,
+   "urban": 10325491,
+   "towns": 127,
+   "cities": 30,
+   "largest": 217677,
+   "largest_id": 27,
+   "settled_km2": 12872800,
+   "dead_hunger": 8321701,
+   "dead_plague": 2172101,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 119,
+   "region:PIEDMONT": 128,
+   "pop100000": 160,
+   "town10000": 170,
+   "gulf": 195,
+   "region:APPALACHIAN MTS.": 201,
+   "pop1000000": 245,
+   "river:Tennessee": 252,
+   "river:Ohio": 302,
+   "region:CENTRAL LOWLAND": 304,
+   "river:Mississippi": 315,
+   "river:Arkansas": 323,
+   "river:Missouri": 333,
+   "town100000": 334,
+   "pop10000000": 337,
+   "greatlakes": 343,
+   "region:GREAT PLAINS": 359,
+   "river:St. Lawrence": 373,
+   "river:Rio Grande": 392,
+   "region:Llano Estacado": 393,
+   "region:SIERRA MADRE ORIENTAL": 401,
+   "region:CHIHUAHUAN DESERT": 407,
+   "region:ALTI-PLANICIE MEXICANA": 412,
+   "region:ROCKY MOUNTAINS": 414,
+   "region:Big Bend": 417,
+   "region:SIERRA MADRE OCCIDENTAL": 422,
+   "river:Colorado": 426,
+   "region:COLORADO PLATEAU": 428,
+   "river:Columbia": 455,
+   "pop50000000": 455,
+   "region:SONORAN DESERT": 457,
+   "region:CASCADE RANGE": 471,
+   "pacific": 477,
+   "region:Central Valley": 480,
+   "river:Sacramento": 482
+  },
+  "top": [
+   {
+    "id": 27,
+    "lonlat": [
+     -90.18,
+     35.08
+    ],
+    "pop": 217677,
+    "founded": 330
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 216562,
+    "founded": 345
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -93.09,
+     39.33
+    ],
+    "pop": 214153,
+    "founded": 354
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -87.88,
+     38.0
+    ],
+    "pop": 213356,
+    "founded": 318
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -91.13,
+     33.86
+    ],
+    "pop": 213075,
+    "founded": 336
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -91.27,
+     38.73
+    ],
+    "pop": 208702,
+    "founded": 342
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 204186,
+    "founded": 369
+   },
+   {
+    "id": 24,
+    "lonlat": [
+     -89.62,
+     36.49
+    ],
+    "pop": 203091,
+    "founded": 327
+   },
+   {
+    "id": 22,
+    "lonlat": [
+     -84.48,
+     39.16
+    ],
+    "pop": 202058,
+    "founded": 321
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -94.95,
+     39.73
+    ],
+    "pop": 201485,
+    "founded": 366
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201107,
+    "founded": 360
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -82.73,
+     38.42
+    ],
+    "pop": 199599,
+    "founded": 315
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 196197,
+    "founded": 378
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -98.87,
+     38.44
+    ],
+    "pop": 181452,
+    "founded": 393
+   },
+   {
+    "id": 29,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 174699,
+    "founded": 330
+   }
+  ],
+  "plagues": 52
+ },
+ {
+  "seed": 30,
+  "landing": [
+   -67.7,
+   44.56
+  ],
+  "final": {
+   "year": 500,
+   "total": 57050063,
+   "rural": 47205631,
+   "urban": 9844432,
+   "towns": 124,
+   "cities": 31,
+   "largest": 266709,
+   "largest_id": 49,
+   "settled_km2": 12840800,
+   "dead_hunger": 6780051,
+   "dead_plague": 2958141,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 104,
+   "pop100000": 156,
+   "town10000": 222,
+   "region:CENTRAL LOWLAND": 227,
+   "river:St. Lawrence": 231,
+   "pop1000000": 235,
+   "greatlakes": 236,
+   "region:COASTAL PLAIN": 250,
+   "region:PIEDMONT": 254,
+   "river:Ohio": 275,
+   "town100000": 305,
+   "river:Tennessee": 311,
+   "pop10000000": 323,
+   "river:Mississippi": 331,
+   "river:Missouri": 340,
+   "gulf": 345,
+   "river:Arkansas": 346,
+   "region:GREAT PLAINS": 368,
+   "river:Rio Grande": 397,
+   "region:SIERRA MADRE ORIENTAL": 402,
+   "region:Llano Estacado": 404,
+   "region:CHIHUAHUAN DESERT": 414,
+   "region:ALTI-PLANICIE MEXICANA": 420,
+   "region:Big Bend": 421,
+   "region:ROCKY MOUNTAINS": 422,
+   "region:SIERRA MADRE OCCIDENTAL": 429,
+   "river:Colorado": 432,
+   "region:COLORADO PLATEAU": 434,
+   "river:Columbia": 448,
+   "pop50000000": 467,
+   "region:CASCADE RANGE": 474,
+   "region:Central Valley": 483,
+   "pacific": 484,
+   "river:Sacramento": 490
+  },
+  "top": [
+   {
+    "id": 49,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 266709,
+    "founded": 354
+   },
+   {
+    "id": 34,
+    "lonlat": [
+     -89.54,
+     37.39
+    ],
+    "pop": 219956,
+    "founded": 339
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -89.68,
+     35.77
+    ],
+    "pop": 211394,
+    "founded": 339
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -90.65,
+     34.56
+    ],
+    "pop": 211061,
+    "founded": 345
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 208401,
+    "founded": 354
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -91.97,
+     38.58
+    ],
+    "pop": 206013,
+    "founded": 354
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 202602,
+    "founded": 315
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -95.41,
+     40.09
+    ],
+    "pop": 199612,
+    "founded": 375
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 196608,
+    "founded": 378
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 193812,
+    "founded": 366
+   },
+   {
+    "id": 60,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 189545,
+    "founded": 384
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -90.97,
+     32.96
+    ],
+    "pop": 187963,
+    "founded": 345
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -98.87,
+     38.44
+    ],
+    "pop": 181327,
+    "founded": 393
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -93.56,
+     39.34
+    ],
+    "pop": 176216,
+    "founded": 363
+   },
+   {
+    "id": 29,
+    "lonlat": [
+     -87.82,
+     36.56
+    ],
+    "pop": 160363,
+    "founded": 327
+   }
+  ],
+  "plagues": 57
+ },
+ {
+  "seed": 31,
+  "landing": [
+   -75.21,
+   38.39
+  ],
+  "final": {
+   "year": 500,
+   "total": 56798868,
+   "rural": 46736278,
+   "urban": 10062590,
+   "towns": 127,
+   "cities": 32,
+   "largest": 221907,
+   "largest_id": 35,
+   "settled_km2": 12803600,
+   "dead_hunger": 6587913,
+   "dead_plague": 1871605,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 99,
+   "region:PIEDMONT": 104,
+   "region:APPALACHIAN MTS.": 122,
+   "pop100000": 156,
+   "town10000": 182,
+   "region:CENTRAL LOWLAND": 218,
+   "river:Ohio": 225,
+   "greatlakes": 238,
+   "pop1000000": 238,
+   "river:St. Lawrence": 270,
+   "river:Tennessee": 288,
+   "town100000": 293,
+   "gulf": 320,
+   "pop10000000": 323,
+   "river:Mississippi": 333,
+   "river:Missouri": 343,
+   "river:Arkansas": 348,
+   "region:GREAT PLAINS": 373,
+   "river:Rio Grande": 394,
+   "region:Llano Estacado": 407,
+   "region:SIERRA MADRE ORIENTAL": 410,
+   "region:CHIHUAHUAN DESERT": 417,
+   "region:ALTI-PLANICIE MEXICANA": 420,
+   "region:Big Bend": 420,
+   "region:ROCKY MOUNTAINS": 421,
+   "region:SIERRA MADRE OCCIDENTAL": 431,
+   "river:Colorado": 436,
+   "region:COLORADO PLATEAU": 438,
+   "river:Columbia": 453,
+   "region:GREAT BASIN": 466,
+   "pop50000000": 466,
+   "region:SONORAN DESERT": 469,
+   "region:CASCADE RANGE": 479,
+   "region:Central Valley": 485,
+   "pacific": 486
+  },
+  "top": [
+   {
+    "id": 35,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 221907,
+    "founded": 330
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 219794,
+    "founded": 339
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 216495,
+    "founded": 357
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 214374,
+    "founded": 345
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -90.19,
+     34.9
+    ],
+    "pop": 213741,
+    "founded": 342
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213659,
+    "founded": 360
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 204386,
+    "founded": 300
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204292,
+    "founded": 378
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -91.14,
+     33.68
+    ],
+    "pop": 203360,
+    "founded": 348
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201115,
+    "founded": 366
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200123,
+    "founded": 402
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 199207,
+    "founded": 375
+   },
+   {
+    "id": 62,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 187139,
+    "founded": 393
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.88,
+     40.81
+    ],
+    "pop": 186831,
+    "founded": 378
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 178446,
+    "founded": 348
+   }
+  ],
+  "plagues": 52
+ },
+ {
+  "seed": 32,
+  "landing": [
+   -79.24,
+   33.24
+  ],
+  "final": {
+   "year": 500,
+   "total": 56304878,
+   "rural": 46057128,
+   "urban": 10247750,
+   "towns": 124,
+   "cities": 37,
+   "largest": 263110,
+   "largest_id": 31,
+   "settled_km2": 12712000,
+   "dead_hunger": 7182017,
+   "dead_plague": 3302126,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 121,
+   "region:PIEDMONT": 127,
+   "pop100000": 160,
+   "town10000": 171,
+   "region:APPALACHIAN MTS.": 213,
+   "pop1000000": 245,
+   "gulf": 248,
+   "river:Tennessee": 259,
+   "river:Ohio": 268,
+   "region:CENTRAL LOWLAND": 270,
+   "town100000": 304,
+   "greatlakes": 315,
+   "river:Mississippi": 329,
+   "pop10000000": 335,
+   "river:Arkansas": 347,
+   "river:Missouri": 348,
+   "river:St. Lawrence": 355,
+   "region:GREAT PLAINS": 376,
+   "river:Rio Grande": 401,
+   "region:Llano Estacado": 412,
+   "region:SIERRA MADRE ORIENTAL": 413,
+   "region:CHIHUAHUAN DESERT": 418,
+   "region:ROCKY MOUNTAINS": 425,
+   "region:Big Bend": 427,
+   "region:ALTI-PLANICIE MEXICANA": 427,
+   "region:SIERRA MADRE OCCIDENTAL": 434,
+   "river:Colorado": 440,
+   "region:COLORADO PLATEAU": 441,
+   "river:Columbia": 464,
+   "region:SONORAN DESERT": 469,
+   "pop50000000": 469,
+   "region:CASCADE RANGE": 483,
+   "region:SIERRA NEVADA": 486,
+   "pacific": 490,
+   "region:Central Valley": 493
+  },
+  "top": [
+   {
+    "id": 31,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 263110,
+    "founded": 342
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -89.54,
+     37.39
+    ],
+    "pop": 219722,
+    "founded": 342
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -90.34,
+     38.87
+    ],
+    "pop": 215239,
+    "founded": 348
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -86.04,
+     38.04
+    ],
+    "pop": 211203,
+    "founded": 312
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 208762,
+    "founded": 348
+   },
+   {
+    "id": 28,
+    "lonlat": [
+     -87.88,
+     38.0
+    ],
+    "pop": 207464,
+    "founded": 330
+   },
+   {
+    "id": 33,
+    "lonlat": [
+     -89.68,
+     35.77
+    ],
+    "pop": 206646,
+    "founded": 342
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 204230,
+    "founded": 360
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 204014,
+    "founded": 384
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201117,
+    "founded": 372
+   },
+   {
+    "id": 13,
+    "lonlat": [
+     -82.51,
+     38.4
+    ],
+    "pop": 200615,
+    "founded": 285
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -97.25,
+     37.74
+    ],
+    "pop": 196293,
+    "founded": 393
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -95.41,
+     40.27
+    ],
+    "pop": 194826,
+    "founded": 381
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 186010,
+    "founded": 348
+   },
+   {
+    "id": 18,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 184827,
+    "founded": 297
+   }
+  ],
+  "plagues": 74
+ },
+ {
+  "seed": 33,
+  "landing": [
+   -79.24,
+   33.24
+  ],
+  "final": {
+   "year": 500,
+   "total": 55743105,
+   "rural": 45974229,
+   "urban": 9768875,
+   "towns": 123,
+   "cities": 31,
+   "largest": 218718,
+   "largest_id": 42,
+   "settled_km2": 12778400,
+   "dead_hunger": 5963708,
+   "dead_plague": 2539585,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 122,
+   "region:PIEDMONT": 125,
+   "pop100000": 160,
+   "town10000": 171,
+   "region:APPALACHIAN MTS.": 204,
+   "pop1000000": 245,
+   "river:Tennessee": 249,
+   "gulf": 253,
+   "river:Ohio": 270,
+   "region:CENTRAL LOWLAND": 277,
+   "town100000": 306,
+   "greatlakes": 312,
+   "river:Mississippi": 332,
+   "pop10000000": 335,
+   "river:Missouri": 345,
+   "river:Arkansas": 347,
+   "river:St. Lawrence": 354,
+   "region:GREAT PLAINS": 379,
+   "river:Rio Grande": 401,
+   "region:Llano Estacado": 405,
+   "region:SIERRA MADRE ORIENTAL": 411,
+   "region:CHIHUAHUAN DESERT": 416,
+   "region:ALTI-PLANICIE MEXICANA": 420,
+   "region:ROCKY MOUNTAINS": 426,
+   "region:Big Bend": 430,
+   "region:SIERRA MADRE OCCIDENTAL": 432,
+   "river:Colorado": 436,
+   "region:COLORADO PLATEAU": 438,
+   "river:Columbia": 458,
+   "region:SONORAN DESERT": 464,
+   "pop50000000": 468,
+   "region:GREAT BASIN": 481,
+   "region:CASCADE RANGE": 483,
+   "region:Central Valley": 488,
+   "pacific": 492,
+   "river:Sacramento": 494
+  },
+  "top": [
+   {
+    "id": 42,
+    "lonlat": [
+     -91.76,
+     34.25
+    ],
+    "pop": 218718,
+    "founded": 354
+   },
+   {
+    "id": 26,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 217722,
+    "founded": 327
+   },
+   {
+    "id": 49,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213649,
+    "founded": 366
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -94.95,
+     39.55
+    ],
+    "pop": 201998,
+    "founded": 378
+   },
+   {
+    "id": 13,
+    "lonlat": [
+     -82.51,
+     38.4
+    ],
+    "pop": 200362,
+    "founded": 285
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200142,
+    "founded": 405
+   },
+   {
+    "id": 19,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 199016,
+    "founded": 300
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -97.48,
+     37.92
+    ],
+    "pop": 198131,
+    "founded": 393
+   },
+   {
+    "id": 30,
+    "lonlat": [
+     -89.14,
+     36.82
+    ],
+    "pop": 197827,
+    "founded": 339
+   },
+   {
+    "id": 17,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 196824,
+    "founded": 297
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -96.78,
+     36.49
+    ],
+    "pop": 192466,
+    "founded": 390
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -95.88,
+     40.81
+    ],
+    "pop": 192072,
+    "founded": 384
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -90.97,
+     32.96
+    ],
+    "pop": 191967,
+    "founded": 348
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -93.24,
+     35.38
+    ],
+    "pop": 189402,
+    "founded": 366
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -99.31,
+     38.06
+    ],
+    "pop": 179197,
+    "founded": 402
+   }
+  ],
+  "plagues": 62
+ },
+ {
+  "seed": 34,
+  "landing": [
+   -67.28,
+   44.83
+  ],
+  "final": {
+   "year": 500,
+   "total": 56963073,
+   "rural": 46545568,
+   "urban": 10417505,
+   "towns": 125,
+   "cities": 34,
+   "largest": 277879,
+   "largest_id": 49,
+   "settled_km2": 12794400,
+   "dead_hunger": 6903412,
+   "dead_plague": 3564858,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 97,
+   "pop100000": 156,
+   "town10000": 228,
+   "pop1000000": 234,
+   "region:CENTRAL LOWLAND": 237,
+   "river:St. Lawrence": 238,
+   "greatlakes": 239,
+   "region:COASTAL PLAIN": 250,
+   "region:PIEDMONT": 256,
+   "river:Ohio": 276,
+   "town100000": 305,
+   "river:Tennessee": 308,
+   "pop10000000": 323,
+   "river:Mississippi": 336,
+   "river:Missouri": 339,
+   "river:Arkansas": 344,
+   "gulf": 344,
+   "region:GREAT PLAINS": 372,
+   "river:Rio Grande": 396,
+   "region:Llano Estacado": 403,
+   "region:SIERRA MADRE ORIENTAL": 409,
+   "region:CHIHUAHUAN DESERT": 413,
+   "region:ALTI-PLANICIE MEXICANA": 418,
+   "region:ROCKY MOUNTAINS": 420,
+   "region:Big Bend": 420,
+   "region:SIERRA MADRE OCCIDENTAL": 427,
+   "river:Colorado": 435,
+   "region:COLORADO PLATEAU": 437,
+   "river:Columbia": 455,
+   "pop50000000": 466,
+   "region:CASCADE RANGE": 481,
+   "region:Central Valley": 488,
+   "pacific": 491
+  },
+  "top": [
+   {
+    "id": 49,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 277879,
+    "founded": 354
+   },
+   {
+    "id": 34,
+    "lonlat": [
+     -89.62,
+     36.49
+    ],
+    "pop": 227448,
+    "founded": 339
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -89.72,
+     37.94
+    ],
+    "pop": 224298,
+    "founded": 342
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -90.18,
+     35.08
+    ],
+    "pop": 217633,
+    "founded": 342
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -86.04,
+     38.04
+    ],
+    "pop": 216391,
+    "founded": 315
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -91.76,
+     34.25
+    ],
+    "pop": 215243,
+    "founded": 351
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 213622,
+    "founded": 360
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -95.45,
+     35.77
+    ],
+    "pop": 208655,
+    "founded": 375
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200105,
+    "founded": 402
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.95,
+     39.37
+    ],
+    "pop": 197901,
+    "founded": 372
+   },
+   {
+    "id": 17,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 196765,
+    "founded": 309
+   },
+   {
+    "id": 12,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 193762,
+    "founded": 288
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -90.97,
+     32.96
+    ],
+    "pop": 192040,
+    "founded": 348
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -96.79,
+     36.85
+    ],
+    "pop": 191502,
+    "founded": 381
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -97.94,
+     38.09
+    ],
+    "pop": 188470,
+    "founded": 390
+   }
+  ],
+  "plagues": 79
+ },
+ {
+  "seed": 35,
+  "landing": [
+   -67.7,
+   44.56
+  ],
+  "final": {
+   "year": 500,
+   "total": 56988925,
+   "rural": 46831190,
+   "urban": 10157735,
+   "towns": 129,
+   "cities": 33,
+   "largest": 221911,
+   "largest_id": 27,
+   "settled_km2": 12830000,
+   "dead_hunger": 6027951,
+   "dead_plague": 3057265,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 105,
+   "pop100000": 156,
+   "region:CENTRAL LOWLAND": 222,
+   "town10000": 222,
+   "river:St. Lawrence": 231,
+   "greatlakes": 234,
+   "pop1000000": 235,
+   "region:COASTAL PLAIN": 255,
+   "region:PIEDMONT": 256,
+   "river:Ohio": 278,
+   "town100000": 305,
+   "river:Tennessee": 310,
+   "pop10000000": 322,
+   "river:Mississippi": 333,
+   "river:Missouri": 340,
+   "gulf": 345,
+   "river:Arkansas": 348,
+   "region:GREAT PLAINS": 369,
+   "river:Rio Grande": 398,
+   "region:Llano Estacado": 400,
+   "region:SIERRA MADRE ORIENTAL": 409,
+   "region:CHIHUAHUAN DESERT": 415,
+   "region:ALTI-PLANICIE MEXICANA": 416,
+   "region:ROCKY MOUNTAINS": 417,
+   "region:Big Bend": 420,
+   "region:SIERRA MADRE OCCIDENTAL": 428,
+   "region:COLORADO PLATEAU": 434,
+   "river:Colorado": 434,
+   "river:Columbia": 451,
+   "region:SONORAN DESERT": 462,
+   "pop50000000": 463,
+   "region:GREAT BASIN": 465,
+   "region:CASCADE RANGE": 479,
+   "pacific": 486,
+   "region:Central Valley": 488
+  },
+  "top": [
+   {
+    "id": 27,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 221911,
+    "founded": 327
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -90.38,
+     38.33
+    ],
+    "pop": 217166,
+    "founded": 342
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 216550,
+    "founded": 354
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 215626,
+    "founded": 342
+   },
+   {
+    "id": 37,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 213525,
+    "founded": 339
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -94.72,
+     39.18
+    ],
+    "pop": 205812,
+    "founded": 372
+   },
+   {
+    "id": 16,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 204384,
+    "founded": 306
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 204227,
+    "founded": 375
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201157,
+    "founded": 363
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 194591,
+    "founded": 354
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 192639,
+    "founded": 345
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.65,
+     40.45
+    ],
+    "pop": 187987,
+    "founded": 375
+   },
+   {
+    "id": 64,
+    "lonlat": [
+     -98.63,
+     38.26
+    ],
+    "pop": 183969,
+    "founded": 393
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -91.48,
+     31.35
+    ],
+    "pop": 163637,
+    "founded": 351
+   },
+   {
+    "id": 75,
+    "lonlat": [
+     -102.29,
+     38.12
+    ],
+    "pop": 151006,
+    "founded": 414
+   }
+  ],
+  "plagues": 72
+ },
+ {
+  "seed": 36,
+  "landing": [
+   -73.45,
+   40.8
+  ],
+  "final": {
+   "year": 500,
+   "total": 56050452,
+   "rural": 46142985,
+   "urban": 9907467,
+   "towns": 124,
+   "cities": 31,
+   "largest": 277908,
+   "largest_id": 41,
+   "settled_km2": 12650800,
+   "dead_hunger": 5810731,
+   "dead_plague": 2735944,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 106,
+   "region:PIEDMONT": 113,
+   "region:COASTAL PLAIN": 143,
+   "pop100000": 159,
+   "town10000": 180,
+   "greatlakes": 197,
+   "river:St. Lawrence": 229,
+   "region:CENTRAL LOWLAND": 232,
+   "pop1000000": 242,
+   "river:Ohio": 255,
+   "town100000": 304,
+   "river:Tennessee": 307,
+   "pop10000000": 328,
+   "river:Mississippi": 336,
+   "gulf": 339,
+   "river:Missouri": 347,
+   "river:Arkansas": 348,
+   "region:GREAT PLAINS": 376,
+   "river:Rio Grande": 404,
+   "region:Llano Estacado": 412,
+   "region:SIERRA MADRE ORIENTAL": 415,
+   "region:CHIHUAHUAN DESERT": 418,
+   "region:ROCKY MOUNTAINS": 425,
+   "region:ALTI-PLANICIE MEXICANA": 425,
+   "region:Big Bend": 427,
+   "region:SIERRA MADRE OCCIDENTAL": 433,
+   "region:COLORADO PLATEAU": 441,
+   "river:Colorado": 441,
+   "river:Columbia": 462,
+   "pop50000000": 471,
+   "region:GREAT BASIN": 474,
+   "pacific": 482,
+   "region:CASCADE RANGE": 487,
+   "region:Central Valley": 493
+  },
+  "top": [
+   {
+    "id": 41,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 277908,
+    "founded": 351
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 223121,
+    "founded": 342
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 222785,
+    "founded": 348
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -87.66,
+     37.99
+    ],
+    "pop": 219320,
+    "founded": 333
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -91.12,
+     34.04
+    ],
+    "pop": 214614,
+    "founded": 351
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 214376,
+    "founded": 348
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 212394,
+    "founded": 363
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 203956,
+    "founded": 384
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 203722,
+    "founded": 321
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.95,
+     39.73
+    ],
+    "pop": 203113,
+    "founded": 378
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -92.6,
+     35.0
+    ],
+    "pop": 200673,
+    "founded": 360
+   },
+   {
+    "id": 65,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 196580,
+    "founded": 408
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -94.35,
+     35.4
+    ],
+    "pop": 190214,
+    "founded": 372
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -98.63,
+     38.26
+    ],
+    "pop": 183964,
+    "founded": 399
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 178483,
+    "founded": 351
+   }
+  ],
+  "plagues": 66
+ },
+ {
+  "seed": 37,
+  "landing": [
+   -65.95,
+   43.75
+  ],
+  "final": {
+   "year": 500,
+   "total": 56675086,
+   "rural": 46559132,
+   "urban": 10115954,
+   "towns": 128,
+   "cities": 34,
+   "largest": 264466,
+   "largest_id": 49,
+   "settled_km2": 12782400,
+   "dead_hunger": 6193169,
+   "dead_plague": 2955414,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "pop100000": 156,
+   "region:APPALACHIAN MTS.": 164,
+   "town10000": 214,
+   "pop1000000": 236,
+   "region:CENTRAL LOWLAND": 243,
+   "greatlakes": 250,
+   "river:St. Lawrence": 251,
+   "region:PIEDMONT": 256,
+   "region:COASTAL PLAIN": 258,
+   "river:Ohio": 283,
+   "town100000": 308,
+   "river:Tennessee": 314,
+   "pop10000000": 325,
+   "river:Mississippi": 337,
+   "river:Missouri": 344,
+   "river:Arkansas": 347,
+   "gulf": 349,
+   "region:GREAT PLAINS": 372,
+   "river:Rio Grande": 396,
+   "region:Llano Estacado": 404,
+   "region:SIERRA MADRE ORIENTAL": 406,
+   "region:CHIHUAHUAN DESERT": 411,
+   "region:ALTI-PLANICIE MEXICANA": 417,
+   "region:ROCKY MOUNTAINS": 419,
+   "region:Big Bend": 422,
+   "region:SIERRA MADRE OCCIDENTAL": 427,
+   "river:Colorado": 434,
+   "region:COLORADO PLATEAU": 437,
+   "river:Columbia": 452,
+   "pop50000000": 466,
+   "pacific": 472,
+   "region:SONORAN DESERT": 473,
+   "region:CASCADE RANGE": 482,
+   "river:Sacramento": 491,
+   "region:Central Valley": 491
+  },
+  "top": [
+   {
+    "id": 49,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 264466,
+    "founded": 354
+   },
+   {
+    "id": 35,
+    "lonlat": [
+     -89.35,
+     37.02
+    ],
+    "pop": 219221,
+    "founded": 339
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 217664,
+    "founded": 330
+   },
+   {
+    "id": 38,
+    "lonlat": [
+     -90.38,
+     38.33
+    ],
+    "pop": 217623,
+    "founded": 345
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 216854,
+    "founded": 342
+   },
+   {
+    "id": 58,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 200701,
+    "founded": 381
+   },
+   {
+    "id": 17,
+    "lonlat": [
+     -84.27,
+     38.95
+    ],
+    "pop": 200433,
+    "founded": 309
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -94.72,
+     39.18
+    ],
+    "pop": 200399,
+    "founded": 375
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 194920,
+    "founded": 369
+   },
+   {
+    "id": 57,
+    "lonlat": [
+     -95.65,
+     40.45
+    ],
+    "pop": 192384,
+    "founded": 378
+   },
+   {
+    "id": 65,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 187154,
+    "founded": 396
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -90.98,
+     32.78
+    ],
+    "pop": 185885,
+    "founded": 348
+   },
+   {
+    "id": 51,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 180002,
+    "founded": 357
+   },
+   {
+    "id": 68,
+    "lonlat": [
+     -100.22,
+     37.85
+    ],
+    "pop": 168431,
+    "founded": 405
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 161542,
+    "founded": 345
+   }
+  ],
+  "plagues": 68
+ },
+ {
+  "seed": 38,
+  "landing": [
+   -70.71,
+   42.64
+  ],
+  "final": {
+   "year": 500,
+   "total": 54995510,
+   "rural": 45104955,
+   "urban": 9890555,
+   "towns": 125,
+   "cities": 33,
+   "largest": 277798,
+   "largest_id": 46,
+   "settled_km2": 12430000,
+   "dead_hunger": 8845597,
+   "dead_plague": 3020155,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:APPALACHIAN MTS.": 111,
+   "pop100000": 159,
+   "town10000": 177,
+   "greatlakes": 200,
+   "river:St. Lawrence": 204,
+   "region:CENTRAL LOWLAND": 204,
+   "region:COASTAL PLAIN": 206,
+   "region:PIEDMONT": 209,
+   "pop1000000": 243,
+   "river:Ohio": 276,
+   "town100000": 311,
+   "river:Tennessee": 315,
+   "pop10000000": 330,
+   "river:Mississippi": 343,
+   "gulf": 346,
+   "river:Missouri": 349,
+   "river:Arkansas": 354,
+   "region:GREAT PLAINS": 380,
+   "river:Rio Grande": 407,
+   "region:Llano Estacado": 413,
+   "region:SIERRA MADRE ORIENTAL": 415,
+   "region:CHIHUAHUAN DESERT": 425,
+   "region:ALTI-PLANICIE MEXICANA": 429,
+   "region:Big Bend": 429,
+   "region:ROCKY MOUNTAINS": 430,
+   "region:SIERRA MADRE OCCIDENTAL": 439,
+   "river:Colorado": 441,
+   "region:COLORADO PLATEAU": 447,
+   "pop50000000": 473,
+   "river:Columbia": 476,
+   "region:CASCADE RANGE": 491,
+   "pacific": 499,
+   "region:Central Valley": 499
+  },
+  "top": [
+   {
+    "id": 46,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 277798,
+    "founded": 357
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.91,
+     35.61
+    ],
+    "pop": 219029,
+    "founded": 351
+   },
+   {
+    "id": 50,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 215712,
+    "founded": 363
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -93.09,
+     39.33
+    ],
+    "pop": 214156,
+    "founded": 369
+   },
+   {
+    "id": 40,
+    "lonlat": [
+     -90.38,
+     38.33
+    ],
+    "pop": 210922,
+    "founded": 351
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -89.12,
+     37.0
+    ],
+    "pop": 210916,
+    "founded": 345
+   },
+   {
+    "id": 30,
+    "lonlat": [
+     -87.66,
+     37.99
+    ],
+    "pop": 210317,
+    "founded": 336
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -90.67,
+     34.2
+    ],
+    "pop": 210046,
+    "founded": 354
+   },
+   {
+    "id": 24,
+    "lonlat": [
+     -85.79,
+     38.2
+    ],
+    "pop": 203760,
+    "founded": 327
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 202238,
+    "founded": 387
+   },
+   {
+    "id": 53,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201111,
+    "founded": 375
+   },
+   {
+    "id": 66,
+    "lonlat": [
+     -97.29,
+     26.02
+    ],
+    "pop": 200183,
+    "founded": 411
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -97.24,
+     37.38
+    ],
+    "pop": 199435,
+    "founded": 396
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -98.64,
+     38.44
+    ],
+    "pop": 187166,
+    "founded": 402
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 175351,
+    "founded": 354
+   }
+  ],
+  "plagues": 70
+ },
+ {
+  "seed": 39,
+  "landing": [
+   -81.65,
+   30.68
+  ],
+  "final": {
+   "year": 500,
+   "total": 56853631,
+   "rural": 46734771,
+   "urban": 10118860,
+   "towns": 125,
+   "cities": 33,
+   "largest": 224644,
+   "largest_id": 25,
+   "settled_km2": 12887200,
+   "dead_hunger": 8220075,
+   "dead_plague": 1897763,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 120,
+   "gulf": 146,
+   "region:PIEDMONT": 155,
+   "pop100000": 160,
+   "town10000": 170,
+   "pop1000000": 244,
+   "region:APPALACHIAN MTS.": 253,
+   "river:Tennessee": 269,
+   "river:Mississippi": 296,
+   "region:CENTRAL LOWLAND": 296,
+   "river:Ohio": 307,
+   "river:Arkansas": 308,
+   "town100000": 319,
+   "river:Missouri": 327,
+   "pop10000000": 335,
+   "region:GREAT PLAINS": 346,
+   "greatlakes": 352,
+   "river:Rio Grande": 375,
+   "river:St. Lawrence": 381,
+   "region:Llano Estacado": 389,
+   "region:SIERRA MADRE ORIENTAL": 390,
+   "region:CHIHUAHUAN DESERT": 400,
+   "region:ALTI-PLANICIE MEXICANA": 400,
+   "region:ROCKY MOUNTAINS": 406,
+   "region:Big Bend": 410,
+   "region:SIERRA MADRE OCCIDENTAL": 411,
+   "river:Colorado": 418,
+   "region:COLORADO PLATEAU": 421,
+   "river:Columbia": 434,
+   "pop50000000": 449,
+   "region:CASCADE RANGE": 463,
+   "region:Central Valley": 464,
+   "pacific": 467
+  },
+  "top": [
+   {
+    "id": 25,
+    "lonlat": [
+     -87.22,
+     37.77
+    ],
+    "pop": 224644,
+    "founded": 318
+   },
+   {
+    "id": 27,
+    "lonlat": [
+     -90.36,
+     38.51
+    ],
+    "pop": 219613,
+    "founded": 327
+   },
+   {
+    "id": 31,
+    "lonlat": [
+     -92.42,
+     38.78
+    ],
+    "pop": 216648,
+    "founded": 339
+   },
+   {
+    "id": 28,
+    "lonlat": [
+     -92.38,
+     34.99
+    ],
+    "pop": 215610,
+    "founded": 330
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -90.19,
+     34.9
+    ],
+    "pop": 213711,
+    "founded": 309
+   },
+   {
+    "id": 23,
+    "lonlat": [
+     -91.14,
+     33.68
+    ],
+    "pop": 206176,
+    "founded": 315
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -95.89,
+     35.95
+    ],
+    "pop": 204293,
+    "founded": 360
+   },
+   {
+    "id": 22,
+    "lonlat": [
+     -89.33,
+     37.2
+    ],
+    "pop": 202911,
+    "founded": 312
+   },
+   {
+    "id": 35,
+    "lonlat": [
+     -94.13,
+     35.4
+    ],
+    "pop": 201111,
+    "founded": 345
+   },
+   {
+    "id": 29,
+    "lonlat": [
+     -82.51,
+     38.4
+    ],
+    "pop": 200372,
+    "founded": 330
+   },
+   {
+    "id": 32,
+    "lonlat": [
+     -81.11,
+     39.49
+    ],
+    "pop": 199822,
+    "founded": 342
+   },
+   {
+    "id": 44,
+    "lonlat": [
+     -95.65,
+     40.27
+    ],
+    "pop": 189494,
+    "founded": 360
+   },
+   {
+    "id": 55,
+    "lonlat": [
+     -98.41,
+     38.27
+    ],
+    "pop": 187134,
+    "founded": 378
+   },
+   {
+    "id": 21,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 177570,
+    "founded": 312
+   },
+   {
+    "id": 47,
+    "lonlat": [
+     -96.12,
+     41.71
+    ],
+    "pop": 158140,
+    "founded": 369
+   }
+  ],
+  "plagues": 48
+ },
+ {
+  "seed": 40,
+  "landing": [
+   -76.17,
+   38.38
+  ],
+  "final": {
+   "year": 500,
+   "total": 56497135,
+   "rural": 46595664,
+   "urban": 9901471,
+   "towns": 128,
+   "cities": 30,
+   "largest": 277812,
+   "largest_id": 40,
+   "settled_km2": 12779600,
+   "dead_hunger": 6124111,
+   "dead_plague": 2221897,
+   "droughts": null
+  },
+  "reached": {
+   "pop10000": 78,
+   "region:COASTAL PLAIN": 112,
+   "region:PIEDMONT": 115,
+   "region:APPALACHIAN MTS.": 125,
+   "pop100000": 158,
+   "town10000": 180,
+   "river:Ohio": 213,
+   "region:CENTRAL LOWLAND": 213,
+   "pop1000000": 240,
+   "greatlakes": 247,
+   "river:St. Lawrence": 275,
+   "river:Tennessee": 285,
+   "town100000": 291,
+   "gulf": 322,
+   "pop10000000": 325,
+   "river:Mississippi": 336,
+   "river:Missouri": 346,
+   "river:Arkansas": 351,
+   "region:GREAT PLAINS": 373,
+   "river:Rio Grande": 402,
+   "region:Llano Estacado": 404,
+   "region:SIERRA MADRE ORIENTAL": 411,
+   "region:CHIHUAHUAN DESERT": 421,
+   "region:ALTI-PLANICIE MEXICANA": 423,
+   "region:ROCKY MOUNTAINS": 423,
+   "region:Big Bend": 426,
+   "region:SIERRA MADRE OCCIDENTAL": 434,
+   "river:Colorado": 437,
+   "region:COLORADO PLATEAU": 440,
+   "river:Columbia": 449,
+   "pop50000000": 467,
+   "region:GREAT BASIN": 469,
+   "region:CASCADE RANGE": 480,
+   "pacific": 488,
+   "region:Central Valley": 488,
+   "region:SIERRA NEVADA": 491
+  },
+  "top": [
+   {
+    "id": 40,
+    "lonlat": [
+     -89.89,
+     30.01
+    ],
+    "pop": 277812,
+    "founded": 345
+   },
+   {
+    "id": 42,
+    "lonlat": [
+     -90.16,
+     35.26
+    ],
+    "pop": 222815,
+    "founded": 348
+   },
+   {
+    "id": 36,
+    "lonlat": [
+     -87.68,
+     37.81
+    ],
+    "pop": 221883,
+    "founded": 330
+   },
+   {
+    "id": 39,
+    "lonlat": [
+     -89.16,
+     36.64
+    ],
+    "pop": 221643,
+    "founded": 342
+   },
+   {
+    "id": 45,
+    "lonlat": [
+     -91.12,
+     34.04
+    ],
+    "pop": 214554,
+    "founded": 351
+   },
+   {
+    "id": 52,
+    "lonlat": [
+     -92.87,
+     39.15
+    ],
+    "pop": 208097,
+    "founded": 363
+   },
+   {
+    "id": 48,
+    "lonlat": [
+     -92.59,
+     35.18
+    ],
+    "pop": 207503,
+    "founded": 357
+   },
+   {
+    "id": 56,
+    "lonlat": [
+     -95.89,
+     36.13
+    ],
+    "pop": 204207,
+    "founded": 381
+   },
+   {
+    "id": 20,
+    "lonlat": [
+     -84.48,
+     39.16
+    ],
+    "pop": 200640,
+    "founded": 303
+   },
+   {
+    "id": 13,
+    "lonlat": [
+     -82.73,
+     38.42
+    ],
+    "pop": 200453,
+    "founded": 279
+   },
+   {
+    "id": 61,
+    "lonlat": [
+     -97.24,
+     37.38
+    ],
+    "pop": 199715,
+    "founded": 390
+   },
+   {
+    "id": 54,
+    "lonlat": [
+     -94.35,
+     35.4
+    ],
+    "pop": 190075,
+    "founded": 369
+   },
+   {
+    "id": 63,
+    "lonlat": [
+     -98.64,
+     38.44
+    ],
+    "pop": 187164,
+    "founded": 396
+   },
+   {
+    "id": 43,
+    "lonlat": [
+     -91.01,
+     32.24
+    ],
+    "pop": 175928,
+    "founded": 348
+   },
+   {
+    "id": 41,
+    "lonlat": [
+     -89.95,
+     37.95
+    ],
+    "pop": 170347,
+    "founded": 345
+   }
+  ],
+  "plagues": 55
+ }
+]

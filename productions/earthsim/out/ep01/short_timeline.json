@@ -1,0 +1,14 @@
+{
+ "total": 43.750001,
+ "mix": {
+  "lufs": -14.0,
+  "tp": -2.0,
+  "gain_db": 2.2,
+  "voice_lufs": -13.8,
+  "music_lufs": -29.4,
+  "fx_lufs": -Infinity,
+  "fx": 0,
+  "file_lufs": -14.0,
+  "file_tp": -2.0
+ }
+}

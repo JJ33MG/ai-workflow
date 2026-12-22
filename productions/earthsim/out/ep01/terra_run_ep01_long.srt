@@ -1,0 +1,356 @@
+1
+00:00:00,350 --> 00:00:03,870
+I dropped a thousand people on an empty North
+
+2
+00:00:03,870 --> 00:00:07,390
+America and let them run for five hundred years.
+
+3
+00:00:07,390 --> 00:00:10,910
+Their biggest city grew fifteen kilometres from New Orleans.
+
+4
+00:00:11,810 --> 00:00:15,437
+And it wasn't luck. I ran it forty times. In nineteen
+
+5
+00:00:15,437 --> 00:00:19,063
+of them, the biggest city grew next to New Orleans again.
+
+6
+00:00:19,963 --> 00:00:23,851
+This is North America. The real one. The mountains come
+
+7
+00:00:23,851 --> 00:00:27,739
+from NOAA's elevation data, every river and coastline from Natural
+
+8
+00:00:27,739 --> 00:00:31,627
+Earth, the temperatures from real weather data. But there is
+
+9
+00:00:31,627 --> 00:00:35,515
+nobody here. No towns, no roads, no history.
+
+10
+00:00:36,415 --> 00:00:40,668
+In reality, people have lived here for more than fifteen thousand years.
+
+11
+00:00:40,668 --> 00:00:44,920
+This is not their story, and it's not a prediction. It's a
+
+12
+00:00:44,920 --> 00:00:49,173
+question: if you start from zero, what does the land itself decide?
+
+13
+00:00:50,073 --> 00:00:53,582
+First, the rules. Every square of twenty by twenty kilometres
+
+14
+00:00:53,582 --> 00:00:57,091
+can feed a certain number of people: four thousand at
+
+15
+00:00:57,091 --> 00:01:00,601
+best, less where it's cold, steep, dry, or far from
+
+16
+00:01:00,601 --> 00:01:04,110
+water. The greener, the more people it can feed.
+
+17
+00:01:05,010 --> 00:01:09,090
+Every family grows by three percent a year. When their land
+
+18
+00:01:09,090 --> 00:01:13,170
+is full, the young move on to the nearest free land,
+
+19
+00:01:13,170 --> 00:01:17,250
+and small groups of pioneers walk further, up to three hundred
+
+20
+00:01:17,250 --> 00:01:21,330
+kilometres. Nobody can cross open water. No boats, no horses.
+
+21
+00:01:22,230 --> 00:01:26,184
+Towns appear on rivers and coasts, where enough farmers live nearby
+
+22
+00:01:26,184 --> 00:01:30,138
+to feed them. Droughts and plagues strike at random. I wrote
+
+23
+00:01:30,138 --> 00:01:34,091
+these rules once, and I didn't touch them while it ran.
+
+24
+00:01:34,991 --> 00:01:40,282
+One thousand people land on the Atlantic coast. Year zero. Press play.
+
+25
+00:01:41,982 --> 00:01:46,878
+For the first fifty years, almost nothing happens. Four thousand, three
+
+26
+00:01:46,878 --> 00:01:51,774
+hundred and eighty-four people, on eight thousand square kilometres of coast.
+
+27
+00:01:55,524 --> 00:02:00,441
+Year ninety-six: a party of thirty-two pioneers walks two hundred and
+
+28
+00:02:00,441 --> 00:02:05,359
+sixty kilometres, and reaches the first ridges of the Appalachians.
+
+29
+00:02:07,059 --> 00:02:10,344
+By year one hundred and fifty, there are eighty-four
+
+30
+00:02:10,344 --> 00:02:13,629
+thousand of them. And still not a single town.
+
+31
+00:02:13,629 --> 00:02:16,915
+Just farms, spreading slowly along the coast.
+
+32
+00:02:20,265 --> 00:02:24,105
+Year one hundred and seventy-four. For the first time, enough
+
+33
+00:02:24,105 --> 00:02:27,945
+farmers live close together to feed a town. Five hundred
+
+34
+00:02:27,945 --> 00:02:31,785
+and fifty-one people, on a river. In our world, that
+
+35
+00:02:31,785 --> 00:02:35,625
+spot is twenty-five kilometres from Washington, D.C.
+
+36
+00:02:39,175 --> 00:02:44,124
+Year two hundred and eighteen: pioneers cross the mountains and reach the
+
+37
+00:02:44,124 --> 00:02:49,073
+Ohio River. Rivers are highways here: walking along one costs less.
+
+38
+00:02:52,023 --> 00:02:56,941
+Year two hundred and thirty-seven: one million people. The coast is full,
+
+39
+00:02:56,941 --> 00:03:01,858
+and now the most important rule takes over. The young walk inland.
+
+40
+00:03:05,408 --> 00:03:10,187
+Year two hundred and ninety-four: the first city of a hundred
+
+41
+00:03:10,187 --> 00:03:14,965
+thousand, on the Allegheny River, forty-eight kilometres from where Pittsburgh is.
+
+42
+00:03:16,665 --> 00:03:20,804
+Look at the speed. It took two hundred and thirty-seven years
+
+43
+00:03:20,804 --> 00:03:24,943
+to reach a million people. Ten million took only eighty-four more.
+
+44
+00:03:27,893 --> 00:03:31,957
+Year three hundred and twenty-five: they reach the Gulf
+
+45
+00:03:31,957 --> 00:03:36,021
+of Mexico. Year three hundred and thirty-three: the Mississippi.
+
+46
+00:03:38,971 --> 00:03:42,928
+Nine years later, a small town is founded where the
+
+47
+00:03:42,928 --> 00:03:46,885
+Mississippi reaches the coast. Seven hundred and four people.
+
+48
+00:03:50,235 --> 00:03:53,649
+By year three hundred and seventy-four, it is the largest
+
+49
+00:03:53,649 --> 00:03:57,062
+town on the continent: two hundred and thirty-two thousand people.
+
+50
+00:03:57,062 --> 00:04:00,475
+The centre of this world has moved from the coast
+
+51
+00:04:00,475 --> 00:04:03,889
+where it all began, to the river.
+
+52
+00:04:07,039 --> 00:04:11,236
+Year three hundred and eighty-one: a five-year drought, in a circle eight
+
+53
+00:04:11,236 --> 00:04:15,433
+hundred and eight kilometres wide, where four point seven million people live.
+
+54
+00:04:15,433 --> 00:04:19,631
+The land feeds fewer of them, and the free land is now
+
+55
+00:04:19,631 --> 00:04:23,828
+far away. Five hundred and twenty-eight thousand people die.
+
+56
+00:04:25,528 --> 00:04:29,944
+The West is hard. Dry, high, and far from water. They reach
+
+57
+00:04:29,944 --> 00:04:34,360
+the Great Plains in year three hundred and seventy-two, the Rocky Mountains
+
+58
+00:04:34,360 --> 00:04:38,776
+in year four hundred and twenty-one. Watch how the glow thins out.
+
+59
+00:04:42,726 --> 00:04:46,337
+Year four hundred and seventy-two: plague, in the biggest city
+
+60
+00:04:46,337 --> 00:04:49,947
+on the continent. One in three dies: one hundred and
+
+61
+00:04:49,947 --> 00:04:53,558
+three thousand people, counting the farms around it. Five years
+
+62
+00:04:53,558 --> 00:04:57,169
+later, it is the largest city again.
+
+63
+00:05:00,119 --> 00:05:03,703
+Year four hundred and eighty-four: a party of forty-eight
+
+64
+00:05:03,703 --> 00:05:07,287
+pioneers reaches the Pacific. It took them four hundred
+
+65
+00:05:07,287 --> 00:05:10,871
+and eighty-four years to cross the continent.
+
+66
+00:05:13,821 --> 00:05:18,855
+Year five hundred. Fifty-seven point three million people, one hundred and
+
+67
+00:05:18,855 --> 00:05:23,890
+twenty-seven towns, and thirty-one cities of more than a hundred thousand.
+
+68
+00:05:26,790 --> 00:05:31,050
+Now the question I really wanted to answer. Where did the cities
+
+69
+00:05:31,050 --> 00:05:35,309
+grow? Here are the ten biggest. All ten sit on the Mississippi,
+
+70
+00:05:35,309 --> 00:05:39,569
+or on one of its rivers: the Ohio, the Missouri, the Arkansas.
+
+71
+00:05:41,269 --> 00:05:45,471
+Now I lay the real cities on top. Number
+
+72
+00:05:45,471 --> 00:05:49,674
+one: fifteen kilometres from New Orleans. Number seven: thirty
+
+73
+00:05:49,674 --> 00:05:53,877
+kilometres from Memphis. Number nine: nineteen kilometres from Tulsa.
+
+74
+00:05:55,777 --> 00:05:59,142
+One run could be luck. So I ran the same
+
+75
+00:05:59,142 --> 00:06:02,507
+rules forty times, landing on a random spot of the
+
+76
+00:06:02,507 --> 00:06:05,873
+Atlantic coast each time. In nineteen of the forty runs,
+
+77
+00:06:05,873 --> 00:06:09,238
+the biggest city grew next to New Orleans.
+
+78
+00:06:10,938 --> 00:06:15,055
+On average, four point eight of the ten biggest cities
+
+79
+00:06:15,055 --> 00:06:19,173
+landed within sixty kilometres of a real city of more
+
+80
+00:06:19,173 --> 00:06:23,290
+than three hundred thousand people. Ten random spots on good
+
+81
+00:06:23,290 --> 00:06:27,407
+land would hit about one. Ten random riverbanks, about two.
+
+82
+00:06:29,507 --> 00:06:33,625
+But look at what's missing. No New York, no Chicago, no Los
+
+83
+00:06:33,625 --> 00:06:37,742
+Angeles: not a single town within a hundred kilometres of any of
+
+84
+00:06:37,742 --> 00:06:41,859
+them. In our world, those cities grew from ships, ports and railways.
+
+85
+00:06:41,859 --> 00:06:45,977
+My people can't sail. Water only helps them if they can walk
+
+86
+00:06:45,977 --> 00:06:50,094
+along it. So the land alone builds a continent around one river.
+
+87
+00:06:51,994 --> 00:06:55,493
+Next time, I change one rule: they get boats. Does
+
+88
+00:06:55,493 --> 00:06:58,991
+New York appear? Subscribe, and I'll run it. Remember: this
+
+89
+00:06:58,991 --> 00:07:02,490
+was a simulation on the real map, not history.
+
