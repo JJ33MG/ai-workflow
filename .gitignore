@@ -27,3 +27,6 @@ productions/earthsim/out/ep*/*
 
 # RoamGem story pilots (22 Dec): rendered reels, sheets and captions stay local
 productions/roamgem_reels/out/
+
+# Channel concept proofs v2 (22 Dec): rendered proof Shorts, sheets, captions, downloaded geodata stay local
+productions/concepts_v2/out/
