@@ -60,12 +60,12 @@ describe("Jarne's to-do per business", () => {
 // 21 Dec (Jarne: "zet het in mijn to-do-lijst, met de correcte links"), ranked since 22 Dec ("altijd de prioriteit van
 // hoogst naar laag"): the steps that block money first (Resend, legal pages, the checkout test), then this week's reach.
 describe("RoamGem: Jarne's steps ranked by priority (22 Dec)", () => {
-  const ORDER = ["j-w-resend", "j-legal", "j-trippass", "j-w-share", "j-w-gsc", "j-w-indexnow"];
+  // 22 Dec (Jarne, paid traction test): reach and the Pixel moved up to "dringend" next to the money blockers.
+  const ORDER = ["j-w-share", "j-w-gsc", "j-w-resend", "j-legal", "j-meta-pixel", "j-trippass"];
   it("come first among Jarne's open RoamGem steps, dringend before deze week, each with a link", () => {
     const open = launchView(null, {}).items.filter((i) => i.owner === "jarne" && i.business === "roamgem" && i.status === "todo");
     expect(open.slice(0, ORDER.length).map((i) => i.id)).toEqual(ORDER);
-    expect(open.slice(0, 3).every((i) => i.priority === "dringend")).toBe(true);
-    expect(open.slice(3, 6).every((i) => i.priority === "deze-week")).toBe(true);
+    expect(open.slice(0, ORDER.length).every((i) => i.priority === "dringend")).toBe(true);
     for (const i of open.slice(0, ORDER.length)) {
       expect(i.link, i.id).toMatch(/^https:\/\//);
       expect(i.title, i.id).not.toMatch(/^Deze week \d\/5/);

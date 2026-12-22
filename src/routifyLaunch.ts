@@ -226,14 +226,14 @@ export const JARNE_PRIORITY: Record<string, { priority: TodoPriority; impact: nu
   "j-legal": { priority: "dringend", impact: 3 },
   "j-trippass": { priority: "dringend", impact: 2 },
   // Deze week: visitors.
-  "j-w-share": { priority: "deze-week", impact: 2 },
-  "j-w-gsc": { priority: "deze-week", impact: 2 },
+  "j-w-share": { priority: "dringend", impact: 3 },
+  "j-w-gsc": { priority: "dringend", impact: 3 },
   "j-w-indexnow": { priority: "deze-week", impact: 1 },
   // Later.
-  "j-tax": { priority: "later", impact: 2 },
+  "j-tax": { priority: "deze-week", impact: 2 },
   "j-booking": { priority: "later", impact: 2 },
   "j-cj-more": { priority: "later", impact: 1 },
-  "j-meta-pixel": { priority: "later", impact: 1 },
+  "j-meta-pixel": { priority: "dringend", impact: 3 },
   "j-tolls": { priority: "later", impact: 1 },
   "j-google-billing": { priority: "later", impact: 1 },
   "j-yt-audit": { priority: "later", impact: 1 },
