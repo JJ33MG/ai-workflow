@@ -250,7 +250,11 @@ export async function pollHl(deps: { fetchImpl?: typeof fetch; now?: Date; hl?: 
         stored ??= await storedPatterns();
         const prior = (r.backtest ?? []).map((b) => ({ ret: b.ret, usd: b.usd, closedAt: new Date(b.closedAt) }));
         // The learning trader's journal (12 Dec): every open of a good Hyperliquid trader, with what was known then.
-        await hlSignalFeatures({ coin: f.coin, side, traderKey: r.handle, at: now, usd: f.px * f.sz, prior, traderWinRate: r.quality.winRate })
+        // 22 Dec (audit): one order fills in pieces (20 MORPHO fills in one second), so only the first open of this trader
+        // in this coin and side is a signal; the other fills and later adds while his signal is still open are not new
+        // decisions (they repeated the paper entry check 20 times and counted one trade 20 times in the lessons).
+        const openSignal = await db.journalEntry.findFirst({ where: { domain: "trade", kind: "signal", trader: r.id, symbol: f.coin, side, closedAt: null }, select: { id: true } });
+        if (!openSignal) await hlSignalFeatures({ coin: f.coin, side, traderKey: r.handle, at: now, usd: f.px * f.sz, prior, traderWinRate: r.quality.winRate })
           .then((x) => learnSignal({ eventId, chain: "hyperliquid", side, symbol: f.coin, label: f.coin, trader: r.id, traderKey: r.handle, source: "hyperliquid", priceUsd: f.px, at: now, ...x }))
           .catch(() => null);
         const v = await patternVerdict(hlFeatures(f.coin, side), r.handle, now, stored, { coin: f.coin, side, prior, usd: f.px * f.sz });

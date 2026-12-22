@@ -62,6 +62,12 @@ export interface WeekRow {
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+/**
+ * A result above 100x is a mispriced memecoin, not a trade (22 Dec audit: one signal made copy-everything +808% for the
+ * week). Left out of both columns, the same bound as the copy-trade what-if (MAX_WHATIF_X in lib/copytrade.ts).
+ */
+export const MAX_TRADE_RET = 99;
+const priced = (x: Closed) => Number.isFinite(x.ret) && x.ret <= MAX_TRADE_RET;
 
 /** Every week from the first trade (of either kind) up to now: own decisions, copy-everything and BTC side by side. */
 export function weeklyScores(brain: Closed[], copyAll: Closed[], btc: Price[], now: Date): WeekRow[] {
@@ -71,8 +77,8 @@ export function weeklyScores(brain: Closed[], copyAll: Closed[], btc: Price[], n
   const rows: WeekRow[] = [];
   for (let w = first; w.start.getTime() <= now.getTime(); w = isoWeek(new Date(w.end.getTime() + 3600_000))) {
     const inW = (x: Closed) => x.closedAt.getTime() >= w.start.getTime() && x.closedAt.getTime() < w.end.getTime();
-    const b = brain.filter(inW).map((x) => x.ret);
-    const c = copyAll.filter(inW).map((x) => x.ret);
+    const b = brain.filter((x) => inW(x) && priced(x)).map((x) => x.ret);
+    const c = copyAll.filter((x) => inW(x) && priced(x)).map((x) => x.ret);
     const complete = w.end.getTime() <= now.getTime();
     const bt = btcReturn(btc, w.start, complete ? w.end : now);
     const br = mean(b);

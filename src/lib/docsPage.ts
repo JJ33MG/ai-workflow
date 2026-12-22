@@ -21,6 +21,7 @@ export const DOCS = [
   { id: "roamgem-reset-ads", title: "RoamGem: oude video's weg, nieuwe mix + betaalde reclame (dec 2026)", file: "docs/roamgem-reset-en-ads-dec-2026.md" },
   { id: "youtube-waarom-whatif", title: "Onderzoek: waarom What If aanslaat en Black Box niet (dec 2026)", file: "docs/youtube-waarom-whatif-dec-2026.md" },
   { id: "crash-bounces", title: "Onderzoek: waarom de Crash Explainer-mails stilvielen (bounces, dec 2026)", file: "docs/crash-bounces-onderzoek-dec-2026.md" },
+  { id: "robo-belegger", title: "Copytrader doorgelicht + ontwerp van een rustige robo-belegger (dec 2026)", file: "docs/robo-belegger-ontwerp-dec-2026.md" },
 ] as const;
 
 export function docPath(root: string, id: string): string | null {

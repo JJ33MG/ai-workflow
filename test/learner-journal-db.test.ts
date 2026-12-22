@@ -138,6 +138,18 @@ describe.skipIf(!url)("learning trader journal", async () => {
     expect(e).toMatchObject({ market: "hyperliquid", side: "short", symbol: "ETH", trader: "hl:0xjwin", exitReason: "trader sloot" });
     expect(e.features).toMatchObject({ market: "hyperliquid", side: "short", coin: "groot", src: "hyperliquid", vorm: "goed" });
     expect(e.ret).toBeCloseTo(1 - (45 * 1.001) / (50 * 0.999), 6);
+    // 22 Dec (audit): one order fills in pieces (20 MORPHO fills in one second on 20 Dec, 10 BTC fills on 22 Dec). Only the
+    // first open of a trader in a coin and side is a signal; the other fills, and adds while it is open, are not new ones.
+    const split = { "0xjwin": [
+      { coin: "SOL", px: "100", sz: "1", side: "B", time: now.getTime() + 700_000, dir: "Open Long", tid: "js1" },
+      { coin: "SOL", px: "100", sz: "1", side: "B", time: now.getTime() + 700_000, dir: "Open Long", tid: "js2" },
+      { coin: "SOL", px: "100.1", sz: "1", side: "B", time: now.getTime() + 700_001, dir: "Open Long", tid: "js3" },
+    ] };
+    await pollHl({ fetchImpl: hl(split), now: new Date(now.getTime() + 900_000), hl: null });
+    expect(await db.journalEntry.count({ where: { kind: "signal", symbol: "SOL" } })).toBe(1);
+    const add = { "0xjwin": [{ coin: "SOL", px: "101", sz: "1", side: "B", time: now.getTime() + 1_000_000, dir: "Open Long", tid: "js4" }] };
+    await pollHl({ fetchImpl: hl(add), now: new Date(now.getTime() + 1_200_000), hl: null });
+    expect(await db.journalEntry.count({ where: { kind: "signal", symbol: "SOL" } })).toBe(1);
     await db.copyPosition.deleteMany({ where: { chain: "hyperliquid" } });
     await db.copyAlert.deleteMany({ where: { chain: "hyperliquid" } });
     await db.setting.deleteMany({ where: { key: { startsWith: "copytrade." } } });

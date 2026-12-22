@@ -28,6 +28,15 @@ describe("scoreboard (pure)", () => {
   const trades = (n: number, ret: number, k = MIN_WEEK_TRADES) => Array.from({ length: k }, () => ({ closedAt: week(n), ret }));
   const btc = [0, 1, 2, 3, 4].map((n) => ({ t: week(n, 0).getTime() - 24 * 3600_000, c: 100 + n })); // BTC +1/week (Sunday noon)
 
+  it("leaves out a mispriced result above 100x (22 Dec: one memecoin made copy-everything +808% for the week)", () => {
+    const now = week(1, 3);
+    const rows = weeklyScores([...trades(0, 0.02), { closedAt: week(0), ret: 4890 }], [...trades(0, -0.01, 9), { closedAt: week(0), ret: 4890 }], btc, now);
+    expect(rows[0].copyAll).toMatchObject({ n: 9 });
+    expect(rows[0].copyAll.ret).toBeCloseTo(-0.01, 6);
+    expect(rows[0].brain).toMatchObject({ n: MIN_WEEK_TRADES });
+    expect(rows[0].brain.ret).toBeCloseTo(0.02, 6);
+  });
+
   it("is ready only after three completed weeks in a row better than BTC, with enough trades each", () => {
     const now = week(3, 3);
     const rows = weeklyScores([...trades(0, 0.05), ...trades(1, 0.03), ...trades(2, 0.02), ...trades(3, 0.5)], trades(0, -0.1, 20), btc, now);
