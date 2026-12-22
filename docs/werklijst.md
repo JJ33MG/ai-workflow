@@ -5,6 +5,11 @@ kalender en in het dashboard, en streep het hier af. Nieuwe ideeën komen ondera
 geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, RoamGem pas live na Jarnes akkoord, niet
 pushen tussen 01:00 en 06:30 (Brain).
 
+## Nu (22 dec avond, Jarne: "zoveel mogelijk tractie")
+- [ ] RoamGem-marketingagent heeft 0 experimenten lopen (strijdig met "Experiment without asking"): start er minstens 3 met hypothese, einddatum en meetgetal (hooks van de reels, de tekst boven de planner, de kostenpagina's naar /plan), en kijk waarom de lus geen experimenten voorstelt
+- [ ] Les "hard-loop-no-spend" van mkt-roadgem in lijn brengen met de reclametest van €8/dag (de reclame-agent mag binnen Jarnes budget; de marketingagent zelf start niets betaalds)
+- [ ] RoamGem-video's "zonder ziel" (Jarne 22 dec): proefvideo in een nieuwe stijl voor Jarne (pilot eerst, pas dagelijks na zijn ja)
+
 ## Nu (17 dec avond, Jarne)
 - [x] (17 dec 22:15 live; SEO-score Brain 61 -> 100, basis 0% -> 100%, plannerlink 8% -> 100%) RoamGem stap 1 (pagina's leesbaar voor Google en AI, SEO-score van het Brain naar 99) en stap 2 (bron van aanmeldingen/trips/aankopen meten): helpers bezig op rg-seo en rg-attrib
 - [x] (17 dec 22:47 live; elke nacht 05:43, avondregel 20:43, dashboard Meer → Verbeterlijst) Verbeterlijst in het Brain (alle bevindingen van alle agents, automatisch zelf oplossen): helper bezig op brain-selfimprove
