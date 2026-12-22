@@ -22,6 +22,7 @@ import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
 import { PF_FOUND_LIST, PF_FOUND_OSM, PF_NOT_DEFENSE, PF_SOURCE, loadPfSettings, looksLikePlaintiff, pfLeadFromPages, pfProof, pfSearchOn, type PfSettings } from "./pfLeads.js";
 import { armOf, mailVariantLine } from "./experiments.js";
 import { type DraftVariant, FIRST_MAX_WORDS, SUBJECT_MAX, V2_MAX_WORDS, V2_SUBJECT_MAX, demoFor, draftPrompt, draftStyleIssues, draftVariant, practiceFocus } from "./crashMail.js";
+import { priorityOf, rankTodos } from "../dashboard/js/todoPriority.js";
 
 export const SETTINGS_KEY = "crashExplainer.settings";
 export const REVIEW_KIND = "crash_email_review";
@@ -1367,7 +1368,7 @@ export function renderLegalPage(template: string, s: CrashSettings): string {
 }
 
 // ------------------------------------------------------------------ Jarne's to-do (also on "Mijn to-do")
-export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string }
+export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string; priority?: "dringend" | "deze-week" | "later"; impact?: number }
 
 /** What only Jarne can do for Crash Explainer, derived from the real state: an item disappears once it is done. */
 export async function jarneTodo(): Promise<TodoItem[]> {
@@ -1378,13 +1379,13 @@ export async function jarneTodo(): Promise<TodoItem[]> {
     // Until a first order is paid, nothing proves the Stripe account can take and pay out money (the Brain holds no Stripe
     // key, so it cannot read charges_enabled). First in the list (Jarne, 21 Dec): the mails go out now, a firm that wants
     // to order must be able to pay. Steps with sources: docs/jarne-todo-21dec.md.
-    !paid && !s.stripeCheckedAt && { id: "crash-stripe-active", title: "Stripe activeren voor Crash Explainer, zodat een kantoor kan betalen (bedrijfsgegevens, bankrekening, ID; 20 min)", detail: "De 3 betaallinks staan al op de site (live-links, $390 / $990 / $1.450), maar ze nemen pas geld aan als het Stripe-account waarin ze staan geactiveerd is. Eerst nakijken in welk account ze staan: Stripe wil voor elk zelfstandig bedrijf een eigen account, en RoamGem's account verkoopt via Managed Payments (alleen digitale producten). Alle stappen staan in 'Stappen lezen'. Deze regel verdwijnt na de eerste betaalde bestelling.", link: "https://dashboard.stripe.com/account/onboarding", section: "crash", doc: "jarne-week" },
-    !s.postalAddress && { id: "crash-address", title: "Postadres voor de voet van elke mail (CAN-SPAM) invullen", detail: "Dashboard, Crash Explainer, Instellingen.", ...at },
-    !mailboxes && { id: "crash-mailboxes", title: "2 verzenddomeinen + 3 mailboxen kopen en instellen (zie STEPS-JARNE.md), dan hier toevoegen", ...at },
-    ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: `Het formulier stuurt het kantoor na het bestellen meteen naar deze link (betalen eerst). Zet bij de link "Na betaling" de doorverwijzing naar ${crashSiteUrl()}/crash-explainer/thanks (STEPS-JARNE.md stap 4).`, ...at }),
-    inReview > 0 && { id: "crash-review", title: `De eerste e-mails nakijken op Telegram of bij Beslissingen (${inReview} wachten)`, ...at },
-    !s.demos.length && { id: "crash-demos", title: "Demo's uploaden naar de videoserver (zie het rapport)", ...at },
-    !filesKeyStatus().ok && { id: "crash-files-key", title: "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)", ...at },
+    !paid && !s.stripeCheckedAt && { id: "crash-stripe-active", title: "Stripe activeren voor Crash Explainer, zodat een kantoor kan betalen (bedrijfsgegevens, bankrekening, ID; 20 min)", detail: "De 3 betaallinks staan al op de site (live-links, $390 / $990 / $1.450), maar ze nemen pas geld aan als het Stripe-account waarin ze staan geactiveerd is. Eerst nakijken in welk account ze staan: Stripe wil voor elk zelfstandig bedrijf een eigen account, en RoamGem's account verkoopt via Managed Payments (alleen digitale producten). Alle stappen staan in 'Stappen lezen'. Deze regel verdwijnt na de eerste betaalde bestelling.", link: "https://dashboard.stripe.com/account/onboarding", section: "crash", doc: "jarne-week", priority: "dringend" as const, impact: 3 },
+    !s.postalAddress && { id: "crash-address", title: "Postadres voor de voet van elke mail (CAN-SPAM) invullen", detail: "Dashboard, Crash Explainer, Instellingen.", priority: "dringend" as const, impact: 3, ...at },
+    !mailboxes && { id: "crash-mailboxes", title: "2 verzenddomeinen + 3 mailboxen kopen en instellen (zie STEPS-JARNE.md), dan hier toevoegen", priority: "dringend" as const, impact: 3, ...at },
+    ...s.packages.map((p) => !paymentLinkOf(s, p.id) && { id: `crash-pay-${p.id}`, title: `Stripe-betaallink voor ${p.name} (${usd(p.priceUsdCents)}) maken en plakken`, detail: `Het formulier stuurt het kantoor na het bestellen meteen naar deze link (betalen eerst). Zet bij de link "Na betaling" de doorverwijzing naar ${crashSiteUrl()}/crash-explainer/thanks (STEPS-JARNE.md stap 4).`, priority: "dringend" as const, impact: 3, ...at }),
+    inReview > 0 && { id: "crash-review", title: `De eerste e-mails nakijken op Telegram of bij Beslissingen (${inReview} wachten)`, priority: "deze-week" as const, impact: 1, ...at },
+    !s.demos.length && { id: "crash-demos", title: "Demo's uploaden naar de videoserver (zie het rapport)", priority: "deze-week" as const, impact: 1, ...at },
+    !filesKeyStatus().ok && { id: "crash-files-key", title: "CRASH_FILES_KEY aanmaken en op Railway zetten (zonder sleutel bewaart de Brain geen dossierbestanden)", priority: "deze-week" as const, impact: 1, ...at },
   ];
   return items.filter((x): x is TodoItem => !!x);
 }
@@ -1415,7 +1416,8 @@ export async function crashView() {
       files: { status: c.filesStatus, names: await listCaseFiles(c.id), storedAt: c.filesStoredAt, purgedAt: c.filesPurgedAt, purgeDueAt: c.filesStatus === "purged" ? null : purgeDueAt(c.closedAt) },
     }))),
   })));
-  const todo = (await jarneTodo()).map((t) => t.title);
+  // To-do priority (Jarne, 22 Dec): the page shows level, title and link, highest first.
+  const todo = rankTodos(await jarneTodo()).map((t) => ({ id: t.id, title: t.title, priority: priorityOf(t), link: t.link ?? null, detail: t.detail ?? null }));
   return {
     settings: { ...s, canSend: gate },
     pageUrl: crashSiteUrl(),

@@ -266,3 +266,36 @@ export function srtFor(segs: Segment[], win: { start: number; end: number }, max
     .map((p, i) => `${i + 1}\n${ts(Math.max(p.start, win.start) - win.start)} --> ${ts(Math.min(p.end, win.end) - win.start)}\n${p.text}\n`)
     .join("\n");
 }
+
+// ------------------------------------------------------------------ Jarne's to-do (also on "Mijn to-do")
+export const BUSINESS_ID = "clipping";
+export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string; priority?: "dringend" | "deze-week" | "later"; impact?: number }
+
+/**
+ * 22 Dec: the material of the current Content Rewards campaigns is used up, so clipzss makes no new clips. Derived: open
+ * while no campaign is active (switched on and not past its last day) or no clip was made for 48 hours; it disappears
+ * once Jarne chose new campaigns and clips come again.
+ */
+export function clippingTodo(campaigns: Pick<Campaign, "active" | "until" | "name">[], posted: Pick<PostedClip, "at">[], now = new Date()): TodoItem[] {
+  const today = pragueDay(now);
+  const active = campaigns.filter((c) => c.active && (!c.until || c.until >= today));
+  const last = posted.reduce((m, p) => Math.max(m, Date.parse(p.at) || 0), 0);
+  const stale = !last || now.getTime() - last > 48 * 3600_000;
+  if (active.length && !stale) return [];
+  return [{
+    id: "clip-new-campaigns",
+    title: "clipzss: nieuwe Content Rewards-campagnes kiezen (het materiaal van de huidige is op; 10 min)",
+    detail: `${active.length} campagne(s) actief; ${last ? `laatste clip op ${new Date(last).toISOString().slice(0, 10)}` : "nog geen clip"}. ` +
+      "Kies op Content Rewards 2 à 3 campagnes die YouTube of Instagram toelaten en hun eigen materiaal geven, join ze en stuur Claude de links; Claude zet de regels erin. " +
+      "Verdwijnt vanzelf zodra er weer clips gemaakt worden.",
+    link: "https://contentrewards.com/c/discover",
+    section: "clips",
+    priority: "deze-week",
+    impact: 1,
+  }];
+}
+
+export async function jarneTodo(now = new Date()): Promise<TodoItem[]> {
+  const [campaigns, posted] = await Promise.all([loadCampaigns(), loadPosted()]);
+  return clippingTodo(campaigns, posted, now);
+}

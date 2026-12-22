@@ -1,5 +1,31 @@
 # Jouw to-do deze week (21 dec 2026): Stripe voor Crash Explainer + RoamGem live
 
+## Update 22 dec: prioriteit van hoog naar laag
+
+Je vroeg (22 dec): "zet op elke to-do-lijst altijd de prioriteit van hoogst naar laag, zodat ik zie wat dringend is en
+wat minder". Mijn to-do, Vandaag, RoamGem en Crash Explainer tonen nu bij elke regel 🔴 Dringend, 🟠 Deze week of
+⚪ Later, de hoogste eerst. Volgens de volledige controle van 22 dec:
+
+| Prioriteit | Wat | Link | Klaar als |
+|---|---|---|---|
+| 🔴 Dringend | RoamGem: Resend-domein herstellen. send.roamgem.com heeft geen MX/TXT, dus elke RoamGem-mail faalt (wachtwoord, aankoopbevestiging, "mail me deze trip") | https://resend.com/domains, records in https://dash.cloudflare.com | de DNS het MX- en SPF-record toont (https://dns.google/resolve?name=send.roamgem.com&type=MX); vinkt zichzelf af |
+| 🔴 Dringend | RoamGem: bedrijfsgegevens op /terms en /privacy (naam, adres dat openbaar mag, land, hello@roamgem.com) | https://roamgem.com/terms | de site geen "[Company name]" meer toont; vinkt zichzelf af |
+| 🔴 Dringend | RoamGem: één Trip pass kopen als test, daarna terugbetalen | https://roamgem.com/plan, terugbetalen: https://dashboard.stripe.com/payments | Klaar |
+| 🔴 Dringend | YouTube: kanalen RoamGem en What If verifiëren (telefoon), anders weigert YouTube de thumbnails (HTTP 403) | https://www.youtube.com/verify | 48 uur geen 403 meer, of een upload met thumbnail |
+| 🟠 Deze week | RoamGem: delen op 3 plekken uit de lanceringskit | https://ai-workflow-production-4c95.up.railway.app/dashboard/#docs | Klaar |
+| 🟠 Deze week | RoamGem: Google Search Console | https://search.google.com/search-console/welcome | Klaar |
+| 🟠 Deze week | clipzss: nieuwe Content Rewards-campagnes kiezen (materiaal van de huidige is op) | https://contentrewards.com/c/discover | er weer clips gemaakt worden |
+| 🟠 Deze week | Games: Dewlines, Chirpy Swings en Fruit Plunk indienen op CrazyGames, of zeg dat ze weg mogen | https://developer.crazygames.com/ | geen spel meer op "klaar" |
+| ⚪ Later | Apify: identiteit verifiëren (KYC) als je thuis bent; titel in de Store; logo | https://console.apify.com (Development → Insights → Payouts → Verify identity) | Klaar / vanzelf |
+| ⚪ Later | Živnost / IČO | https://rzp.gov.cz | Klaar |
+| ⚪ Later | Meta Pixel-ID (pas vóór betaalde advertenties) | https://business.facebook.com | Klaar |
+| ⚪ Later | Booking.com via CJ (wacht op goedkeuring) | https://members.cj.com/ | vanzelf |
+
+Van de lijst gehaald: INDEXNOW_KEY (klaar op 22 dec: https://roamgem.com/1b14c814ddd288512dff0b75892c0899.txt geeft 200;
+vinkt zichzelf af), "Copy-trade live: €100 storten" (echt handelen mag niet), en de Etsy-stappen (Etsy is gestopt).
+
+---
+
 Je vroeg (21 dec): "zet het in mijn to-do-lijst, met de correcte links en wat ik moet doen", voor het Stripe-account
 van Crash Explainer en voor RoamGem, zodat RoamGem deze week live gaat met marketing. Dezelfde regels staan op het
 dashboard onder **Mijn to-do** (https://ai-workflow-production-4c95.up.railway.app/dashboard/#todo); daar heeft elke

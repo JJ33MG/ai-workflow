@@ -3,6 +3,8 @@
 // daily numbers; the rest Jarne ticks on the dashboard (kept in the setting below).
 import { businessById, isActiveBusiness, statusLine } from "./businesses.js";
 import type { RoutifyStats } from "./integrations/routify.js";
+import type { TodoLive, TodoLiveKey } from "./lib/todoLive.js";
+import { rankTodos, type TodoPriority } from "./dashboard/js/todoPriority.js";
 
 /** waiting: Jarne applied and waits for a partner or service to approve. */
 export type LaunchStatus = "todo" | "doing" | "waiting" | "done";
@@ -30,6 +32,8 @@ export interface LaunchItem {
   doc?: string;
   /** Done as soon as RoamGem's numbers say so. */
   doneWhen?: (s: RoamGemSetup) => boolean;
+  /** Done only when this live check (lib/todoLive.ts) proves it; a manual tick does not count (Jarne, 22 Dec). */
+  liveCheck?: TodoLiveKey;
 }
 
 export const LAUNCH_KEY = "routify.launch";
@@ -40,24 +44,24 @@ export const LAUNCH: LaunchItem[] = [
   // This week (Jarne, 21 Dec: "roadgem wil ik deze week live krijgen en echt marketing beginnen pushen"; "zet het in mijn
   // to-do-lijst, met de correcte links"): what only he can do, first on "Mijn to-do", in the order that brings money
   // soonest. Same list with sources: docs/jarne-todo-21dec.md (doc "jarne-week").
-  { id: "j-trippass", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "Deze week 1/5: zelf één Trip pass kopen (test van de kassa, 10 min)",
-    detail: "Vóór we bezoekers sturen: bewijs dat betalen echt werkt. Stripe staat live sinds 27 nov (Managed Payments, Trip pass €4,99), maar er is nog geen echte betaling van een klant.",
+  { id: "j-trippass", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "Zelf één Trip pass kopen als test van de kassa, daarna terugbetalen (10 min)",
+    detail: "Vóór we bezoekers sturen: bewijs dat betalen echt werkt. Terugbetalen: https://dashboard.stripe.com/payments → de betaling → Refund. Stripe staat live sinds 27 nov (Managed Payments, Trip pass €4,99), maar er is nog geen echte betaling van een klant.",
     link: "https://roamgem.com/plan",
     steps: ["Open https://roamgem.com/plan in een privévenster, plan een trip (bv. München → Venetië) en klik op de Trip pass van €4,99.", "Betaal met je eigen kaart. Na de betaling moet de trip volledig opengaan (alle gems, geen slot).", "Kijk in Stripe of de betaling er staat: https://dashboard.stripe.com/payments (bovenaan het RoamGem-account).", "Werkt iets niet: screenshot naar Claude. Werkt alles: betaling terugstorten via de knop Refund op die betaling, en hier Klaar."] },
-  { id: "j-w-share", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "Deze week 2/5: RoamGem delen op 3 plekken uit de lanceringskit (30 min)",
+  { id: "j-w-share", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "RoamGem delen op 3 plekken uit de lanceringskit (30 min)",
     detail: "Sinds de lancering kwamen er bijna geen bezoekers van buiten (18 dec: 0 gemeten). De kit staat klaar: 32 plekken, teksten en links met bronmeting. Deze 3 eerst: geen nieuw account nodig of weinig ban-risico. Gebruik altijd de link met utm, dan ziet de Brain wat elke plek oplevert.",
     link: "https://ai-workflow-production-4c95.up.railway.app/dashboard/#docs",
     steps: ["Eigen netwerk (WhatsApp/mail aan 10-20 mensen): tekst in Docs → 'RoamGem: testers uitnodigen'. Link: https://roamgem.com/?utm_source=whatsapp&utm_medium=social&utm_campaign=launch", "Facebook-campergroepen NL/BE: eerst de beheerder een bericht (tekst in Docs → 'RoamGem: posts voor de lancering', §8 'Bericht aan de beheerder'); post pas na een ja, nooit dezelfde tekst in meerdere groepen op één dag. Link: https://roamgem.com/?utm_source=facebook&utm_medium=social&utm_campaign=launch&utm_content=groep-NAAM", "r/SideProject (https://www.reddit.com/r/SideProject/): lees eerst de vastgepinde regels; tekst in 'posts voor de lancering' §4b. Link: https://roamgem.com/?utm_source=reddit&utm_medium=social&utm_campaign=launch&utm_content=sideproject", "Alles op een rij, met tijden en regels: Docs → 'RoamGem: waar delen'. Stuur Claude welke plekken je deed; de Brain meet de bezoekers per bron."] },
-  { id: "j-w-gsc", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "Deze week 3/5: roamgem.com in Google Search Console (10 min, gratis)",
+  { id: "j-w-gsc", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "RoamGem in Google Search Console zetten (roamgem.com, 10 min, gratis)",
     detail: "Google is de grootste bron voor de kostenpagina's (60+ routes in 6 talen). Bing staat al sinds 5 dec; Google nog niet. Een domeineigendom (alle pagina's, ook www) kan alleen met een DNS-record, en roamgem.com staat bij Cloudflare, dus Google zet dat zelf met één login.",
     link: "https://search.google.com/search-console/welcome",
     steps: ["Open https://search.google.com/search-console/welcome en log in met je Google-account.", "Kies links 'Domain' (Domein), typ roamgem.com (zonder https://) → Continue.", "Google toont 'Verify domain ownership via DNS record'. Staat Cloudflare in de lijst: kies Cloudflare → Start verification → log in bij Cloudflare → Authorize. Zo niet: kopieer de TXT-waarde (google-site-verification=…), open https://dash.cloudflare.com → roamgem.com → DNS → Records → Add record: Type TXT, Name @, Content = die waarde → Save, en klik in Google op Verify (kan tot een dag duren).", "Daarna links Sitemaps → typ sitemap.xml (dus https://roamgem.com/sitemap.xml) → Submit.", "Laat het DNS-record staan, anders vervalt de verificatie. Gegevens verschijnen na een paar dagen."] },
-  { id: "j-w-indexnow", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "Deze week 4/5: INDEXNOW_KEY op Railway zetten (2 min)",
+  { id: "j-w-indexnow", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", liveCheck: "indexNow", title: "INDEXNOW_KEY op Railway zetten (2 min)",
     detail: "Dan meldt RoamGem bij elke deploy zelf alle nieuwe pagina's aan Bing en de andere IndexNow-zoekmachines (Bing voedt ook ChatGPT-zoeken). De code staat er al; alleen de sleutel ontbreekt. De sleutel is geen geheim: hij staat straks publiek op roamgem.com.",
     link: "https://railway.com/project/b1ed4444-48a6-4e40-ad44-f4142df4f6b2/service/180b3298-1101-43ef-82a7-75e605097d50/variables",
     steps: ["Open Railway: project RoamGem (renewed-growth) → service roamgem → Variables (de link hierboven).", "New Variable: naam INDEXNOW_KEY, waarde 1b14c814ddd288512dff0b75892c0899 (door Claude gemaakt: 32 tekens, alleen letters en cijfers, zoals IndexNow vraagt) → Add.", "Klik bovenaan Deploy in de balk met de wijzigingen.", "Controle na de deploy: https://roamgem.com/1b14c814ddd288512dff0b75892c0899.txt toont dezelfde 32 tekens. Een minuut na de start stuurt RoamGem de nieuwe adressen; in Bing Webmaster Tools (https://www.bing.com/webmasters) → IndexNow zie je ze binnenkomen."] },
-  { id: "j-w-resend", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "Deze week 5/5: Resend-domein roamgem.com herstellen (10 min)",
-    detail: "Sinds 10 dec staat het domein op Failed bij Resend, dus 'mail me deze trip' en de aankoopbevestiging met de triplink komen niet aan. Resend kan de records zelf in Cloudflare zetten. Je mailbox hello@roamgem.com blijft werken: Resend gebruikt alleen het subdomein send.roamgem.com en resend._domainkey.",
+  { id: "j-w-resend", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", liveCheck: "resendDns", title: "Resend-domein herstellen: elke RoamGem-mail faalt nu (10 min)",
+    detail: "Check 22 dec: send.roamgem.com heeft geen MX- en geen TXT-record, dus elke mail van RoamGem faalt: wachtwoord vergeten, de aankoopbevestiging met de triplink en 'mail me deze trip'. Records zetten in Cloudflare: https://dash.cloudflare.com. Verdwijnt vanzelf zodra de DNS het MX- en het SPF-record toont (controle: https://dns.google/resolve?name=send.roamgem.com&type=MX). Resend kan de records zelf in Cloudflare zetten. Je mailbox hello@roamgem.com blijft werken: Resend gebruikt alleen het subdomein send.roamgem.com en resend._domainkey.",
     link: "https://resend.com/domains",
     steps: ["Open https://resend.com/domains en klik op roamgem.com.", "Klik 'Sign in to Cloudflare', log in en Authorize: Resend zet de records zelf (Domain Connect). Lukt dat niet, zet ze met de hand in https://dash.cloudflare.com → roamgem.com → DNS → Records, met de waarden die Resend toont: MX, Name send, Mail server feedback-smtp.….amazonses.com, Priority 10; TXT, Name send, Content v=spf1 include:amazonses.com ~all; TXT, Name resend._domainkey, Content p=… (Proxy uit). Typ bij Name alleen send of resend._domainkey, niet '.roamgem.com' erachter: dat is de meest voorkomende fout.", "Staat er al een oud record met dezelfde naam (send of resend._domainkey) met een andere waarde: verwijder het oude.", "Terug in Resend: Verify DNS records / Restart verification. Na een paar minuten moet er Verified staan.", "Nog geen RESEND_API_KEY op Railway (service roamgem → Variables)? Maak er een op https://resend.com/api-keys (Sending access, domein roamgem.com) en plak hem daar direct, nooit in een chat; daarna Deploy."] },
   // Soft launch: real people can use it and pay, with a small group of testers (target mid-December).
@@ -87,8 +91,8 @@ export const LAUNCH: LaunchItem[] = [
     doneWhen: partner("vrbo") },
   { id: "j-maps", stage: "soft", owner: "jarne", status: "done", title: "Google-sleutel met de nieuwe diensten", detail: "Klaar (27 nov): sleutel uit My First Project (met facturering) met Places API (New), Routes API en Maps Static API. De oude sleutel in My Maps Project mag weg." },
   { id: "j-admin", stage: "soft", owner: "jarne", status: "todo", title: "ADMIN_EMAILS zetten (2 min)", detail: "Open https://railway.com/project/b1ed4444-48a6-4e40-ad44-f4142df4f6b2, klik de service roamgem > Variables > New Variable. Name: ADMIN_EMAILS, Value: het e-mailadres waarmee jij op roamgem.com inlogt. Klik Deploy als Railway erom vraagt (bovenaan). Klaar.", link: "https://railway.com/project/b1ed4444-48a6-4e40-ad44-f4142df4f6b2/service/180b3298-1101-43ef-82a7-75e605097d50/variables", steps: ["Open de link (service roamgem → Variables) → + New Variable.", "Naam ADMIN_EMAILS, waarde het e-mailadres van je RoamGem-account.", "Deploy, en log daarna in op roamgem.com met dat account."], doneWhen: (s) => s.setup?.adminEmails === true },
-  { id: "j-legal", stage: "soft", owner: "jarne", status: "waiting", title: "Bedrijfsgegevens voor /privacy en /terms", detail: "Alles staat al klaar (30 nov): cookie-melding, Meta Pixel alleen met toestemming, lettertypes van eigen server, gegevens downloaden en account verwijderen, abonnement echt stopzetten, vinkje voor het herroepingsrecht, foto's melden, AI- en partnerlabels, privacy en voorwaarden in 6 talen. Alleen de naam en het adres van de uitbater staan er nog als [plaatshouder]. Wacht op je živnost: stuur Claude dan je naam zoals in het register, je IČO, het adres en het contact-e-mailadres (hello@roamgem.com). Het adres wordt openbaar (het staat ook in het handelsregister): wil je je woonadres niet tonen, neem dan een zetel- of virtueel kantooradres in Praag (ongeveer 150 tot 400 CZK per maand, bijvoorbeeld bij een sídlo-dienst). Dat adres gebruik je dan ook voor je živnost.",
-    link: "https://roamgem.com/privacy" },
+  { id: "j-legal", stage: "soft", owner: "jarne", status: "todo", liveCheck: "legalFilled", title: "Bedrijfsgegevens op /terms en /privacy: er staat nog [Company name] (5 min)", detail: "Stuur Claude: je naam zoals in het register, een adres dat openbaar mag, het land en het contactadres hello@roamgem.com (IČO volgt zodra je živnost er is). Verdwijnt vanzelf zodra https://roamgem.com/terms geen plaatshouder meer toont. Alles staat al klaar (30 nov): cookie-melding, Meta Pixel alleen met toestemming, lettertypes van eigen server, gegevens downloaden en account verwijderen, abonnement echt stopzetten, vinkje voor het herroepingsrecht, foto's melden, AI- en partnerlabels, privacy en voorwaarden in 6 talen. Alleen de naam en het adres van de uitbater staan er nog als [plaatshouder]. Het adres wordt openbaar (het staat ook in het handelsregister): wil je je woonadres niet tonen, neem dan een zetel- of virtueel kantooradres in Praag (ongeveer 150 tot 400 CZK per maand, bijvoorbeeld bij een sídlo-dienst). Dat adres gebruik je dan ook voor je živnost.",
+    link: "https://roamgem.com/terms" },
   { id: "j-tax", stage: "soft", owner: "jarne", status: "todo", title: "Handelsvergunning (živnost) zodra je reclame maakt", detail: "Nodig voor je geld vraagt aan klanten. Online op https://rzp.gov.cz (Ohlášení živnosti), inloggen met Bank iD van je Tsjechische bank; volná živnost; ongeveer 800 Kč online (1.000 Kč aan het loket). Daarna: aanmelden bij de sociale verzekering (ČSSZ) en je ziekteverzekering, en kijk of het vaste-belastingsysteem (paušální daň) voor jou voordelig is. Twijfel je (adres, Belgische verzekering): één gesprek met een boekhouder ('účetní pro OSVČ Praha'). Daarna heb je een IČO voor de privacy- en voorwaardenpagina's en Stripe.", link: "https://rzp.gov.cz" },
   { id: "j-domain", stage: "soft", owner: "jarne", status: "done", title: "Domeinnaam kopen", detail: "Klaar (27 nov): roamgem.com bij Cloudflare, auto-verlengen aan. \"RoamGem\" werd al gebruikt door andere routeplanners; de app heet nu RoamGem." },
   { id: "j-stripe", stage: "soft", owner: "jarne", status: "done", title: "Stripe live", detail: "Klaar (27 nov): Stripe geverifieerd met Managed Payments (Stripe regelt de btw), live sleutels en webhook op roamgem.com. RoamGem Plus (€9/maand, €59/jaar) maakt de app zelf aan; Trip pass €4,99.", link: "https://dashboard.stripe.com/" },
@@ -117,10 +121,10 @@ export const LAUNCH: LaunchItem[] = [
   { id: "j-email", stage: "soft", owner: "jarne", status: "done", title: "E-mailadres hello@roamgem.com", detail: "Klaar (29 nov): hello@roamgem.com stuurt door naar je Gmail via Cloudflare Email Routing. Gebruik dit adres voor je account op roamgem.com (ADMIN_EMAILS) en voor alle social accounts.", link: "https://dash.cloudflare.com/", steps: ["Cloudflare → roamgem.com → Email → Email Routing → Enable (klik 'Add records').", "Maak hello@roamgem.com aan en laat het doorsturen naar je Gmail.", "Bevestig de mail die Cloudflare naar je Gmail stuurt."] },
   { id: "j-tiktok", stage: "soft", owner: "jarne", status: "todo", title: "TikTok-account @roamgem (wacht op een tweede simkaart)", detail: "5 dec: TikTok wil een telefoonnummer en het jouwe zit al aan je eigen account (één account per nummer, geen knop om over te slaan). Koop een prepaid simkaart (předplacená SIM, ongeveer €4) bij Albert, Tesco, Billa of een trafika en gebruik dat nummer eenmalig. Daarna: Op je gsm: TikTok-app > Sign up met hello@roamgem.com, gebruikersnaam roamgem. Daarna Profiel > ☰ > Settings > Account > Switch to Business Account, categorie Travel. Profielfoto en banner maakt Claude later.", link: "https://www.tiktok.com/signup", steps: ["Maak een account met hello@roamgem.com, gebruikersnaam @roamgem (bezet? @roamgem.app).", "Instellingen → Account → Overschakelen naar zakelijk account → categorie Reizen.", "Bio: Road trips through Europe. Real gems on your route, checked. Costs per day, before you drive. Launching December. Link: https://roamgem.com", "Zet tweestapsverificatie aan."] },
   { id: "j-instagram", stage: "soft", owner: "jarne", status: "done", title: "Instagram-account @roam_gem (klaar en gekoppeld aan de Facebook-pagina)", detail: "Gedaan op 5 dec: @roam_gem (met underscore), professioneel account, gekoppeld aan de Facebook-pagina RoamGem. Was: Instagram-app > Create new account met hello@roamgem.com, gebruikersnaam roamgem. Daarna Settings > Account type and tools > Switch to professional account > Business, categorie Travel.", link: "https://www.instagram.com/accounts/emailsignup/", steps: ["Maak een account met hello@roamgem.com, gebruikersnaam @roamgem.", "Instellingen → Accounttype → Professioneel account → Bedrijf, categorie Travel Company.", "Zelfde bio en link als TikTok; tweestapsverificatie aan."] },
-  { id: "j-clip-cr", stage: "soft", owner: "jarne", status: "todo", title: "Clipping: account op Content Rewards en kanaal clipzss koppelen (5 min)", detail: "Ga naar https://contentrewards.com, log in met je Whop-account, en koppel bij je profiel (Connected accounts) het YouTube-kanaal clipzss. Join daarna 1 à 2 campagnes die YouTube toelaten en hun eigen materiaal geven. Kopieer de regels en de link naar het materiaal (zichtbaar na joinen) en stuur ze naar Claude.", link: "https://contentrewards.com/c/discover" },
-  { id: "j-clip-yt", stage: "soft", owner: "jarne", status: "todo", title: "Clipping: YouTube-kanaal clipzss koppelen aan de Brain (1 klik)", detail: "Dashboard → Video's → YouTube koppelen, kies het kanaal clipzss. Daarna kan de Brain de goedgekeurde clips zelf posten." },
-  { id: "j-meta-roamgem", stage: "soft", owner: "jarne", status: "todo", title: "Brain laten posten op Facebook en Instagram van RoamGem (1 klik)", detail: "Gebouwd op 5 dec: na jouw Approve op Telegram zet de Brain elke video zelf als Reel op de Facebook-pagina RoamGem en op @roam_gem, om 12:15 of 19:45. Het posten gebeurt pas na jouw Approve. Wat jij doet: open de link die Claude je stuurt, log in bij Facebook, vink de pagina RoamGem en @roam_gem aan en klik Opslaan. De Etsy-pagina blijft apart." },
-  { id: "j-yt-roamgem", stage: "soft", owner: "jarne", status: "todo", title: "YouTube-kanaal RoamGem koppelen aan de Brain (1 klik)", detail: "Zelfde als bij The Sticks en The Black Box Files: dashboard → Video's → YouTube koppelen, kies het kanaal RoamGem. Daarna gaat elke goedgekeurde RoamGem-video ook als Short online (eerst privé tot Google de app gecontroleerd heeft)." },
+  { id: "j-clip-cr", stage: "soft", owner: "jarne", status: "done", title: "Clipping: account op Content Rewards en kanaal clipzss koppelen (5 min)", detail: "Klaar: je dient de clips sinds 7 dec in op Content Rewards. Ga naar https://contentrewards.com, log in met je Whop-account, en koppel bij je profiel (Connected accounts) het YouTube-kanaal clipzss. Join daarna 1 à 2 campagnes die YouTube toelaten en hun eigen materiaal geven. Kopieer de regels en de link naar het materiaal (zichtbaar na joinen) en stuur ze naar Claude.", link: "https://contentrewards.com/c/discover" },
+  { id: "j-clip-yt", stage: "soft", owner: "jarne", status: "done", title: "Clipping: YouTube-kanaal clipzss koppelen aan de Brain (1 klik)", detail: "Klaar: clipzss plaatst zijn YouTube-clips sinds 6 dec zelf (privé, jij zet ze openbaar in Clips indienen). Dashboard → Video's → YouTube koppelen, kies het kanaal clipzss. Daarna kan de Brain de goedgekeurde clips zelf posten." },
+  { id: "j-meta-roamgem", stage: "soft", owner: "jarne", status: "done", title: "Brain laten posten op Facebook en Instagram van RoamGem (1 klik)", detail: "Klaar: RoamGem-video's gaan sinds 12 dec zelf op Facebook en Instagram (zie RoamGem-video's posten). Gebouwd op 5 dec: na jouw Approve op Telegram zet de Brain elke video zelf als Reel op de Facebook-pagina RoamGem en op @roam_gem, om 12:15 of 19:45. Het posten gebeurt pas na jouw Approve. Wat jij doet: open de link die Claude je stuurt, log in bij Facebook, vink de pagina RoamGem en @roam_gem aan en klik Opslaan. De Etsy-pagina blijft apart." },
+  { id: "j-yt-roamgem", stage: "soft", owner: "jarne", status: "done", title: "YouTube-kanaal RoamGem koppelen aan de Brain (1 klik)", detail: "Klaar: RoamGem-video's gaan sinds 12 dec zelf op YouTube (zie RoamGem-video's posten). Zelfde als bij The Sticks en The Black Box Files: dashboard → Video's → YouTube koppelen, kies het kanaal RoamGem. Daarna gaat elke goedgekeurde RoamGem-video ook als Short online (eerst privé tot Google de app gecontroleerd heeft)." },
   { id: "j-facebook", stage: "soft", owner: "jarne", status: "done", title: "Facebook-pagina RoamGem", detail: "Ga naar https://www.facebook.com/pages/create (met je eigen Facebook-account, de pagina toont je naam niet). Naam: RoamGem, categorie: Travel company. Koppel daarna in Instagram: Settings > Accounts Center > Accounts toevoegen.", link: "https://www.facebook.com/pages/create", steps: ["Maak een pagina 'RoamGem', categorie Travel Company.", "Koppel Instagram: pagina-instellingen → Gekoppelde accounts → Instagram."] },
   { id: "j-youtube", stage: "soft", owner: "jarne", status: "done", title: "YouTube-kanaal @roamgem (Shorts)", detail: "Ga naar https://www.youtube.com/channel_switcher en kies 'Create a channel' (zo maak je een merkkanaal, los van je naam). Naam: RoamGem, handle @roamgem.", link: "https://www.youtube.com/channel_switcher", steps: ["Log in met een Google-account (bij voorkeur nieuw, met hello@roamgem.com).", "Kanaal maken → 'Een kanaal met een zakelijke of andere naam' → RoamGem → handle @roamgem.", "Bio en link zoals bij TikTok."] },
   { id: "j-pinterest", stage: "soft", owner: "jarne", status: "done", title: "Pinterest-bedrijfsaccount @roamgem", detail: "Ga naar https://www.pinterest.com/business/create/ en maak een gratis bedrijfsaccount met hello@roamgem.com, naam RoamGem, website https://roamgem.com.", link: "https://www.pinterest.com/business/create/", steps: ["Maak een bedrijfsaccount met hello@roamgem.com, naam RoamGem, @roamgem.", "Claim je website: Instellingen → Geclaimde accounts → roamgem.com (Claude zet de code op de site als je hem stuurt)."] },
@@ -155,7 +159,6 @@ export const LAUNCH: LaunchItem[] = [
   { id: "j-ct-hyperliquid", stage: "soft", owner: "jarne", status: "todo", title: "Copy-trade: Hyperliquid afwerken (Rabby en inloggen zijn klaar)", detail: "Al gedaan: Rabby-wallet gemaakt (herstelzin op papier) en ingelogd op app.hyperliquid.xyz. Je account: 0x7ff44b576512c7ae8e2b1b5dc06597f2dec5f9b0. Nog te doen: 1) Railway → project jubilant-courtesy → service ai-workflow → Variables → New Variable: HL_ACCOUNT_ADDRESS = 0x7ff44b576512c7ae8e2b1b5dc06597f2dec5f9b0 → Deploy. 2) Bitvavo: koop USDC (eerst €10–15 om te testen, of meteen €100) en een beetje ETH (ongeveer €2, voor netwerkkosten). 3) Bitvavo → USDC → Opnemen naar je Rabby-adres (0x7ff4…f9b0). Kies netwerk Arbitrum (One). Staat Arbitrum er niet bij: stuur NIETS en vraag de Brain welk netwerk wel kan. Doe hetzelfde met de ETH. 4) app.hyperliquid.xyz → Deposit → USDC → bedrag → bevestigen in Rabby (minstens 5 USDC). 5) app.hyperliquid.xyz/API → Generate (een NIEUWE sleutel: die van 30 november stond op een screenshot) → Days Valid: MAX → Authorize → bevestigen in Rabby. Kopieer de private key meteen, zonder screenshot. 6) Railway → Variables → New Variable: HL_API_PRIVATE_KEY = die private key → Deploy. Daarna toont het dashboard (Copy-trade, stap 8) 'Hyperliquid: gekoppeld'. De Brain handelt pas met echt geld als de patronen-strategie zich op papier bewezen heeft en jij één keer op Goedkeuren tikte in Telegram. Over 180 dagen verloopt de API-sleutel: dan herhaal je stap 5 en 6.", link: "https://app.hyperliquid.xyz/API" },
   { id: "j-meta-pixel", stage: "soft", owner: "jarne", status: "todo", title: "Instagram-reclame klaarzetten: Meta Pixel (15 min, gratis)", detail: "Pas als de Facebook-pagina en het Instagram-account er zijn. 1) Ga naar https://business.facebook.com, maak een Business-portfolio RoamGem en koppel de pagina en het Instagram-account. 2) Events Manager → Gegevensbronnen koppelen → Web → Meta Pixel, naam RoamGem, website roamgem.com. Kies 'handmatig installeren' en kopieer alleen het Pixel-ID (een getal van ongeveer 15 cijfers). 3) Railway → project RoamGem → service roamgem → Variables: VITE_META_PIXEL_ID = dat getal → Deploy. Daarna verschijnt de cookie-melding vanzelf op de site, en de Pixel meet alleen bij wie 'Alles accepteren' kiest. 4) Ads Manager: betaalmethode toevoegen. Elke advertentie komt eerst ter goedkeuring naar jou op Telegram.", link: "https://business.facebook.com" },
   { id: "j-stripe-portal", stage: "soft", owner: "jarne", status: "done", title: "Stripe: klantportaal aanzetten (3 min)", detail: "Klaar (2 dec): het klantportaal staat aan in live-modus (opzeggen, betaalmethode, facturen). Upgrades en downgrades blijven uit tot RoamGem Plus als product bestaat (na de eerste aankoop).", link: "https://dashboard.stripe.com/settings/billing/portal" },
-  { id: "j-copytrade-fund", stage: "soft", owner: "jarne", status: "todo", title: "Copy-trade live: €100 storten en één keer goedkeuren", detail: "Kan nu al: de Brain koopt pas met echt geld als de patronen-strategie zich op papier bewezen heeft (100 gesloten trades, winst ook bij 5% kosten). Het dashboard (Copy-trade, stap 2) toont wanneer dat zo is. Hyperliquid (daar zit de bevestigde regel): 1) Koop USDC op een beurs die je vertrouwt, bijvoorbeeld Kraken (https://www.kraken.com) of Bitvavo (https://bitvavo.com), plus voor ongeveer €2 ETH. 2) Neem beide op naar het 0x-adres van je Rabby/MetaMask-wallet, netwerk Arbitrum One (eerst een kleine test). 3) Op https://app.hyperliquid.xyz: Deposit, USDC, het bedrag (minstens 5 USDC); de ETH betaalt de netwerkkosten. 4) Tik in Telegram één keer op Goedkeuren bij 'Copy-trade live zetten met echt geld'. Daarna handelt de Brain helemaal zelf, zonder akkoord per trade: ongeveer €15 per trade bij €100, maximaal 4 tegelijk, 1x zonder hefboom, stopt voor de dag na 18% verlies. Elke trade komt als melding op Telegram en in het avondrapport. Noodknop: /stoptrading. Geld terug: opnemen doe je zelf op app.hyperliquid.xyz (Withdraw); de Brain kan dat niet.", link: "https://app.hyperliquid.xyz" },
   { id: "j-google-billing", stage: "soft", owner: "jarne", status: "todo", title: "Google Cloud: facturering aanzetten (BELANGRIJK: verblijven, gems en de kaart)", detail: "Gevonden op 6 dec: zonder facturering geeft Google maar een heel klein gratis dagquotum, en dat is elke dag op ('Quota exceeded … per day'). Daardoor toont een trip geen echte hotels en campings met foto (alleen de zoekknoppen), vinden minder gems hun Google-score, en blijft de kaart bovenaan leeg. 1) Ga naar https://console.cloud.google.com/project/_/billing/enable, kies het project van RoamGem en koppel een betaalkaart. 2) Billing → Budgets & alerts: budget €10 per maand met een mail bij 50% en 100%. Google geeft per dienst gratis gebruik per maand; bij het aantal bezoekers van nu blijf je daaronder. Stuur Claude daarna 'facturering staat aan', dan controleert hij of de verblijven met foto verschijnen.", link: "https://console.cloud.google.com/project/_/billing/enable" },
   { id: "j-old-scripts", stage: "soft", owner: "jarne", status: "todo", title: "Telegram: 3 oude script-kaartjes (opnieuw gestuurd op 2 dec)", detail: "Claude stuurde de 3 kaartjes 'RoamGem-video:' opnieuw. Het zijn alleen scripts, geen video. Goedkeuren bewaart het script, zodat er later een video van gemaakt wordt (die komt dan eerst naar jou); er gaat niets online. Afwijzen kan ook. Laat 'Copy-trade live zetten met echt geld' staan." },
   { id: "j-videos", stage: "soft", owner: "jarne", status: "done", title: "RoamGem-video's posten", detail: "Klaar (21 dec): RoamGem-video's gaan sinds 12 dec zelf online op YouTube, Instagram en Facebook zodra de tweede controle ze goedkeurt (Video's → Zelf plaatsen staat aan). Alleen een video die de controle niet haalt komt op Telegram; die keur je daar of op de pagina Video's goed of af. Op 21 dec wachtte er geen enkele.", link: "https://ai-workflow-production-4c95.up.railway.app/dashboard/#videos" },
@@ -211,14 +214,74 @@ export function businessOf(id: string): TodoBusiness {
 /** The to-do groups that are a business in src/businesses.ts (stopped or parked ones drop out of Jarne's list, 15 Dec). */
 const TODO_BUSINESS_ID: Partial<Record<TodoBusiness, string>> = { roamgem: "roadgem", etsy: "etsy-pod", ebay: "ebay", copytrade: "copy-trade", sticks: "cartoon-content" };
 
-export function launchView(stats: (RoutifyStats & RoamGemSetup) | RoamGemSetup | null, ticks: Record<string, LaunchStatus>) {
-  const items = LAUNCH.map(({ doneWhen, ...item }) => {
-    const auto = Boolean(doneWhen && stats && doneWhen(stats));
+/**
+ * Priority of every step for Jarne (Jarne, 22 Dec: "altijd de prioriteit van hoogst naar laag"), from the full check of
+ * 22 Dec. dringend = blocks revenue or is broken now; deze-week = brings visitors or money this week; later = can wait.
+ * impact 0-3 = revenue impact, the tie-break within a level. test/todo-priority.test.ts fails when an open step of Jarne
+ * has no entry here.
+ */
+export const JARNE_PRIORITY: Record<string, { priority: TodoPriority; impact: number }> = {
+  // Dringend: every RoamGem mail fails, the legal pages show placeholders, the checkout was never tested by a real payment.
+  "j-w-resend": { priority: "dringend", impact: 3 },
+  "j-legal": { priority: "dringend", impact: 3 },
+  "j-trippass": { priority: "dringend", impact: 2 },
+  // Deze week: visitors.
+  "j-w-share": { priority: "deze-week", impact: 2 },
+  "j-w-gsc": { priority: "deze-week", impact: 2 },
+  "j-w-indexnow": { priority: "deze-week", impact: 1 },
+  // Later.
+  "j-tax": { priority: "later", impact: 2 },
+  "j-booking": { priority: "later", impact: 2 },
+  "j-cj-more": { priority: "later", impact: 1 },
+  "j-meta-pixel": { priority: "later", impact: 1 },
+  "j-tolls": { priority: "later", impact: 1 },
+  "j-google-billing": { priority: "later", impact: 1 },
+  "j-yt-audit": { priority: "later", impact: 1 },
+  "j-testers": { priority: "later", impact: 1 },
+  "j-admin": { priority: "later", impact: 0 },
+  "j-tp-check": { priority: "later", impact: 0 },
+  "j-tiktok": { priority: "later", impact: 0 },
+  "j-x": { priority: "later", impact: 0 },
+  "j-ai-keys": { priority: "later", impact: 0 },
+  "j-xai-credits": { priority: "later", impact: 0 },
+  "j-report-hosts": { priority: "later", impact: 0 },
+  "j-copytrade": { priority: "later", impact: 0 },
+  "j-ct-hyperliquid": { priority: "later", impact: 0 },
+  "j-pinterest-app": { priority: "later", impact: 0 },
+  "j-marketing-plan": { priority: "later", impact: 0 },
+  "j-old-scripts": { priority: "later", impact: 0 },
+  "j-marketing": { priority: "later", impact: 0 },
+  "j-feedback": { priority: "later", impact: 0 },
+  // Etsy is stopped (15 Dec): these steps are not shown, but keep a level for when it restarts.
+  "j-etsy-offers": { priority: "later", impact: 0 },
+  "j-etsy-about": { priority: "later", impact: 0 },
+  "j-etsyads": { priority: "later", impact: 0 },
+};
+
+/** What a live check says in words, for the line under the step. */
+const LIVE_WHAT: Record<TodoLiveKey, string> = {
+  resendDns: "de DNS van send.roamgem.com het MX- en SPF-record toont",
+  legalFilled: "roamgem.com/terms geen plaatshouder meer toont",
+  indexNow: "roamgem.com de IndexNow-sleutel toont",
+};
+
+export function launchView(stats: (RoutifyStats & RoamGemSetup) | RoamGemSetup | null, ticks: Record<string, LaunchStatus>, live: TodoLive | null = null) {
+  const items = rankTodos(LAUNCH.map(({ doneWhen, liveCheck, ...item }) => {
     const business = businessOf(item.id);
     const biz = businessById(TODO_BUSINESS_ID[business]);
     const stopped = biz && !isActiveBusiness(biz.id) ? statusLine(biz) : null;
-    return { ...item, business, stopped, auto, status: auto ? ("done" as const) : (ticks[item.id] ?? item.status) };
-  });
+    const prio = item.owner === "jarne" ? JARNE_PRIORITY[item.id] : undefined;
+    // A live-checked step is done only on live proof; a failed check reopens a ticked step; an unknown check keeps the tick.
+    const proof = liveCheck ? live?.[liveCheck] ?? null : null;
+    const auto = Boolean(doneWhen && stats && doneWhen(stats)) || proof === true;
+    const status = auto ? ("done" as const) : proof === false ? (item.status === "waiting" ? "waiting" : "todo") : (ticks[item.id] ?? item.status);
+    const liveNote = liveCheck
+      ? proof === true
+        ? `Live nagekeken${live?.checkedAt ? ` (${live.checkedAt.slice(0, 16).replace("T", " ")} UTC)` : ""}: klaar`
+        : `Verdwijnt vanzelf zodra ${LIVE_WHAT[liveCheck]}${live?.checkedAt ? ` (laatst nagekeken ${live.checkedAt.slice(0, 16).replace("T", " ")} UTC)` : ""}`
+      : null;
+    return { ...item, ...(prio ?? {}), liveCheck: liveCheck ?? null, liveNote, business, stopped, auto, status };
+  }));
   const progress = (stage: LaunchStage) => {
     const list = items.filter((i) => i.stage === stage && !i.stopped);
     return {

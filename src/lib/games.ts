@@ -34,3 +34,28 @@ export async function gamesOverview(dir: string): Promise<GameInfo[]> {
   }
   return out;
 }
+
+// ------------------------------------------------------------------ Jarne's to-do (also on "Mijn to-do")
+export const BUSINESS_ID = "games";
+export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string; priority?: "dringend" | "deze-week" | "later"; impact?: number }
+
+/** Games that are ready but not submitted (games.json status "ready"): one step, gone once each is submitted or dropped. */
+export function gamesTodo(games: Pick<GameInfo, "name" | "status" | "added">[]): TodoItem[] {
+  const ready = games.filter((g) => g.status === "ready");
+  if (!ready.length) return [];
+  const since = ready.map((g) => g.added).sort()[0];
+  return [{
+    id: "games-submit-ready",
+    title: `${ready.map((g) => g.name).join(", ")} indienen op CrazyGames, of zeg dat ze weg mogen (${ready.length * 5} min)`,
+    detail: `Klaar om in te dienen sinds ${since}. Per spel: op de pagina Games de zip en de covers downloaden, dan op CrazyGames 'Submit game'. ` +
+      "Wil je ze niet meer, zeg het tegen Claude: dan gaan ze uit de lijst. Verdwijnt vanzelf zodra geen spel meer op 'klaar' staat.",
+    link: "https://developer.crazygames.com/",
+    section: "games",
+    priority: "deze-week",
+    impact: 0,
+  }];
+}
+
+export async function jarneTodo(dir = path.resolve("productions/games")): Promise<TodoItem[]> {
+  return gamesTodo(await gamesOverview(dir));
+}

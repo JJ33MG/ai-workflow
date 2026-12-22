@@ -1,0 +1,123 @@
+// Live proof for Jarne's to-do (Jarne, 22 Dec: an item is only "done" when the live state proves it). Free public checks,
+// no keys: the Resend sending domain's DNS (MX + SPF on send.roamgem.com, via Google's DNS-over-HTTPS), the legal pages'
+// operator details (the built RoamGem bundle still holding "[Company name]" and the other placeholders) and the IndexNow
+// key file on roamgem.com. Each check fails softly (null = could not check, the item then keeps its manual state). The
+// result is kept in the setting below and refreshed in the background at most once an hour when the dashboard loads.
+import { getSetting, setSetting } from "../db.js";
+
+export const TODO_LIVE_KEY = "todo.live";
+export const SEND_DOMAIN = "send.roamgem.com";
+export const SITE = "https://roamgem.com";
+export const INDEXNOW_KEY = "1b14c814ddd288512dff0b75892c0899";
+export const LEGAL_PLACEHOLDERS = /\[(Company name|Registered address|Contact email|Country of registration)\]/;
+
+export interface TodoLive {
+  /** send.roamgem.com has an MX record and an SPF TXT record (what Resend asks for). */
+  resendDns: boolean | null;
+  /** The RoamGem legal pages hold no placeholder any more. */
+  legalFilled: boolean | null;
+  /** https://roamgem.com/<key>.txt answers 200 with the key. */
+  indexNow: boolean | null;
+  checkedAt: string | null;
+}
+export type TodoLiveKey = Exclude<keyof TodoLive, "checkedAt">;
+
+const TIMEOUT_MS = 10_000;
+async function get(fetchFn: typeof fetch, url: string, headers: Record<string, string> = {}) {
+  return fetchFn(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; brain-todo-check)", ...headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+}
+
+interface DnsAnswer { Status?: number; Answer?: { type: number; data: string }[] }
+async function dns(fetchFn: typeof fetch, name: string, type: "MX" | "TXT"): Promise<DnsAnswer | null> {
+  const res = await get(fetchFn, `https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${type}`, { accept: "application/dns-json" });
+  if (!res.ok) return null;
+  return (await res.json()) as DnsAnswer;
+}
+
+/** MX (type 15) and a TXT (type 16) starting with v=spf1 on the sending subdomain. */
+export async function checkResendDns(fetchFn: typeof fetch = fetch, name = SEND_DOMAIN): Promise<boolean | null> {
+  try {
+    const [mx, txt] = await Promise.all([dns(fetchFn, name, "MX"), dns(fetchFn, name, "TXT")]);
+    if (!mx || !txt) return null;
+    const hasMx = (mx.Answer ?? []).some((a) => a.type === 15 && a.data.trim().length > 0);
+    const hasSpf = (txt.Answer ?? []).some((a) => a.type === 16 && /v=spf1/i.test(a.data));
+    return hasMx && hasSpf;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The legal pages are a single-page app: /terms serves the shell, the text lives in the JS bundle and its lazy chunks.
+ * Reads the shell, then the main bundle, then every legal chunk it names (LegalLayout, TermsPage, PrivacyPage). True when
+ * the legal chunk was found and no chunk holds a placeholder; null when the bundle or the legal chunk cannot be found.
+ */
+export async function checkLegalFilled(fetchFn: typeof fetch = fetch, site = SITE): Promise<boolean | null> {
+  try {
+    const shell = await get(fetchFn, `${site}/terms`);
+    if (!shell.ok) return null;
+    const scripts = [...(await shell.text()).matchAll(/<script[^>]+src="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+    if (!scripts.length) return null;
+    const texts: string[] = [];
+    for (const s of scripts) {
+      const r = await get(fetchFn, `${site}${s}`);
+      if (r.ok) texts.push(await r.text());
+    }
+    const chunks = [...new Set(texts.flatMap((t) => [...t.matchAll(/assets\/((?:LegalLayout|TermsPage|PrivacyPage)-[\w-]+\.js)/g)].map((m) => m[1])))];
+    const legal: string[] = [];
+    for (const c of chunks) {
+      const r = await get(fetchFn, `${site}/assets/${c}`);
+      if (r.ok) legal.push(await r.text());
+    }
+    const all = [...texts, ...legal];
+    if (all.some((t) => LEGAL_PLACEHOLDERS.test(t))) return false;
+    // Without the legal text itself there is no proof either way.
+    return legal.length > 0 || texts.some((t) => /Terms of use|Privacy policy/i.test(t)) ? true : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function checkIndexNow(fetchFn: typeof fetch = fetch, site = SITE, key = INDEXNOW_KEY): Promise<boolean | null> {
+  try {
+    const r = await get(fetchFn, `${site}/${key}.txt`);
+    if (r.status === 404) return false;
+    if (!r.ok) return null;
+    return (await r.text()).trim() === key;
+  } catch {
+    return null;
+  }
+}
+
+export async function runTodoLiveChecks(fetchFn: typeof fetch = fetch, now = new Date()): Promise<TodoLive> {
+  const [resendDns, legalFilled, indexNow] = await Promise.all([checkResendDns(fetchFn), checkLegalFilled(fetchFn), checkIndexNow(fetchFn)]);
+  return { resendDns, legalFilled, indexNow, checkedAt: now.toISOString() };
+}
+
+/** Keep the last known answer of a check that could not run this time (a network hiccup does not reopen an item). */
+export function mergeLive(prev: TodoLive | null, next: TodoLive): TodoLive {
+  const keep = (k: TodoLiveKey) => (next[k] === null ? prev?.[k] ?? null : next[k]);
+  return { resendDns: keep("resendDns"), legalFilled: keep("legalFilled"), indexNow: keep("indexNow"), checkedAt: next.checkedAt };
+}
+
+export const LIVE_MAX_AGE_MS = 60 * 60_000;
+let refreshing: Promise<TodoLive> | null = null;
+
+export async function refreshTodoLive(fetchFn: typeof fetch = fetch, now = new Date()): Promise<TodoLive> {
+  const prev = await getSetting<TodoLive>(TODO_LIVE_KEY);
+  const next = mergeLive(prev, await runTodoLiveChecks(fetchFn, now));
+  await setSetting(TODO_LIVE_KEY, next);
+  return next;
+}
+
+/** The last stored answer; starts one background refresh when it is older than an hour (never waits on the network). */
+export async function todoLive(now = Date.now(), fetchFn: typeof fetch = fetch): Promise<TodoLive | null> {
+  const cur = await getSetting<TodoLive>(TODO_LIVE_KEY);
+  const age = cur?.checkedAt ? now - Date.parse(cur.checkedAt) : Infinity;
+  if (age > LIVE_MAX_AGE_MS && !refreshing) {
+    refreshing = refreshTodoLive(fetchFn, new Date(now))
+      .catch(() => cur ?? { resendDns: null, legalFilled: null, indexNow: null, checkedAt: null })
+      .finally(() => { refreshing = null; });
+  }
+  return cur;
+}

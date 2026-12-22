@@ -5,6 +5,7 @@ import { $, ago, api, eur, fill, h, money, openSection, state } from "./core.js"
 import { openBusiness } from "./businesses.js";
 import { moneySignals, waitingFor, wentWrong } from "./todayModel.js";
 import { updatedAt } from "./freshness.js";
+import { PRIORITY_LABEL } from "./todoPriority.js";
 
 let figures = null;
 let figuresAt = 0;
@@ -79,7 +80,7 @@ function youtubeRow(list) {
 }
 
 function waitRow(w) {
-  const tag = w.kind === "decision" ? "Beslissing" : `To-do · ${w.business}`;
+  const tag = w.kind === "decision" ? "Beslissing" : `${PRIORITY_LABEL[w.priority] ?? PRIORITY_LABEL.later} · ${w.business}`;
   const sub = w.kind === "decision" ? [w.amountCents != null ? money(w.amountCents, w.currency ?? "EUR") : null, `gevraagd ${ago(w.createdAt)}`].filter(Boolean).join(" · ") : null;
   return h(
     "li",

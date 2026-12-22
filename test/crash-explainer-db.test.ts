@@ -205,7 +205,7 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     const v = await ce.crashView();
     expect(v.orders).toHaveLength(1);
     expect(v.leads.total).toBe(0);
-    expect(v.todo.join(" ")).toMatch(/Postadres/);
+    expect(v.todo.map((t) => t.title).join(" ")).toMatch(/Postadres/);
     expect(v.settings.canSend.ok).toBe(false);
   });
 });

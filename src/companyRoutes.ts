@@ -19,6 +19,7 @@ import { gamesOverview } from "./lib/games.js";
 import { DOCS, docPath } from "./lib/docsPage.js";
 import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calendar.js";
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
+import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
 import { decide, resendPending } from "./lib/approvals.js";
 import { videoLibrary } from "./lib/videoPosts.js";
@@ -89,11 +90,30 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
   });
 
   // Routify's launch list: Jarne ticks a step (steps Routify reports on tick themselves).
+  // A manual step of another business (22 Dec: Apify KYC, logo): Klaar on Mijn to-do. Derived steps cannot be ticked.
+  app.post("/api/todo/:id", requireAdmin, async (req, res) => {
+    const status = String((req.body as { status?: string }).status ?? "");
+    const id = String(req.params.id);
+    const groups = await jarneTodoGroups(undefined, {});
+    const item = groups.flatMap((g) => g.items).find((i) => i.id === id);
+    if (!item?.manual || !["done", "todo"].includes(status)) {
+      res.status(400).json({ error: "Onbekende stap, of een stap die vanzelf verdwijnt" });
+      return;
+    }
+    await updateSetting<Record<string, string>>(TODO_TICKS_KEY, (cur) => ({ ...(cur ?? {}), [id]: status }));
+    res.json({ message: status === "done" ? `Afgevinkt: ${item.title}` : `Terug open: ${item.title}` });
+  });
+
   app.post("/api/routify/launch/:id", requireAdmin, async (req, res) => {
     const status = String((req.body as { status?: string }).status ?? "");
     const item = LAUNCH.find((i) => i.id === req.params.id);
     if (!item || !["done", "doing", "waiting", "todo"].includes(status)) {
       res.status(400).json({ error: "Onbekende stap of status" });
+      return;
+    }
+    // 22 Dec: a step with a live check is done only on live proof, never by a tick.
+    if (item.liveCheck && status === "done") {
+      res.status(400).json({ error: "Deze stap vinkt zichzelf af zodra de live controle het bewijst" });
       return;
     }
     const ticks = (await getSetting<Record<string, LaunchStatus>>(LAUNCH_KEY)) ?? {};

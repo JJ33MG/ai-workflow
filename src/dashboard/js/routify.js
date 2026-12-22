@@ -3,6 +3,7 @@
 import { $, act, fill, h, kpi, table } from "./core.js";
 import { openDoc } from "./docs.js";
 import { updatedAt } from "./freshness.js";
+import { PRIORITY_LABEL, countsLine, priorityOf, rankTodos } from "./todoPriority.js";
 
 const STAGES = [
   ["soft", "Soft launch", "Echte mensen kunnen plannen en betalen; een kleine groep testers. Doel: half december."],
@@ -23,14 +24,23 @@ export function line(item) {
     h(
       "div",
       {},
-      h("div", { class: "plan-title" }, item.title),
+      // To-do priority (22 Dec): Jarne's open steps carry their level; on Mijn to-do also the business.
+      h(
+        "div",
+        { class: "plan-title" },
+        item.owner === "jarne" && !done ? h("span", { class: `prio prio-${priorityOf(item)}` }, PRIORITY_LABEL[priorityOf(item)]) : null,
+        item.businessName ? h("span", { class: "prio-biz" }, item.businessName) : null,
+        item.title,
+      ),
       item.detail && h("div", { class: "muted" }, item.detail),
       item.link && h("div", {}, h("a", { href: item.link, target: "_blank", rel: "noopener noreferrer" }, item.link.replace(/^https?:\/\//, "").replace(/\/$/, ""))),
       item.steps && h("ol", { class: "launch-steps" }, item.steps.map((st) => h("li", {}, st))),
-      item.auto && h("div", { class: "auto-note" }, "Automatisch afgevinkt: Routify meldt dat het klaar is"),
+      item.auto && h("div", { class: "auto-note" }, item.liveCheck ? "Automatisch afgevinkt: de live controle bewijst het" : "Automatisch afgevinkt: Routify meldt dat het klaar is"),
+      item.liveNote && !item.auto && h("div", { class: "live-note" }, item.liveNote),
       item.doc && h("div", { class: "actions" }, h("button", { class: "btn btn-sm", onclick: () => openDoc(item.doc) }, "Stappen lezen")),
     ),
     !item.auto &&
+      !item.liveCheck &&
       h(
         "button",
         {
@@ -89,13 +99,15 @@ export function renderRoutify(d) {
           "div",
           { class: "plan-board" },
           OWNERS.filter(([owner]) => !mine || owner === "jarne").map(([owner, who]) => {
-            const list = r.items.filter((i) => i.stage === stage && i.owner === owner);
-            // Open steps first, finished ones at the bottom.
-            list.sort((a, b) => (a.status === "done") - (b.status === "done"));
+            // Open steps first, ranked by priority (22 Dec: high to low), finished ones at the bottom.
+            const all = r.items.filter((i) => i.stage === stage && i.owner === owner);
+            const open = rankTodos(all.filter((i) => i.status !== "done"));
+            const list = [...open, ...all.filter((i) => i.status === "done")];
             return h(
               "div",
               { class: "plan-col" },
-              h("h3", { class: "flush" }, h("span", { class: `owner owner-${owner}` }, who), ` ${list.filter((i) => i.status !== "done").length} open`),
+              h("h3", { class: "flush" }, h("span", { class: `owner owner-${owner}` }, who), ` ${open.length} open`),
+              owner === "jarne" && open.length ? h("p", { class: "prio-counts" }, countsLine(open)) : null,
               list.map((i) => h("div", { class: "plan-item" }, line(i))),
             );
           }),

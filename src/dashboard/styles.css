@@ -3683,3 +3683,41 @@ h1 {
 [id^="thread-"] {
   scroll-margin-top: 112px;
 }
+
+/* To-do priority (Jarne, 22 Dec): the level on every item and the count per level above every list. */
+.prio {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.prio-dringend {
+  border-color: var(--critical);
+  color: var(--critical);
+}
+.prio-deze-week {
+  border-color: var(--serious);
+  color: var(--serious);
+}
+.prio-later {
+  color: var(--text-2);
+}
+.prio-counts {
+  margin: 0;
+  font-weight: 700;
+}
+.prio-biz {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+  margin-right: 6px;
+}
+.live-note {
+  font-size: 11px;
+  color: var(--text-2);
+}

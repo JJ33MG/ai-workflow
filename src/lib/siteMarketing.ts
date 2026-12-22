@@ -311,7 +311,7 @@ export function shapeProposal(c: Candidate, m: { id: string; agentId: string; bu
 
 /** Google Search Console's key (OAuth or a service account: not built) and Bing Webmaster Tools' key (lib/bingWebmaster.ts). */
 export const RANKING_ENV = ["GOOGLE_SEARCH_CONSOLE_KEY", ...BING_ENV] as const;
-export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string }
+export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string; priority?: "dringend" | "deze-week" | "later"; impact?: number }
 
 /**
  * Real ranking data (which searches show the site, clicks, position). Bing Webmaster Tools is read by the Brain as soon
@@ -335,6 +335,9 @@ export async function jarneTodo(businessId: string, env: Record<string, string |
         "hoeveel klikken en op welke plaats. Dat geeft Search Console of Bing Webmaster Tools; beide gratis. " +
         `Zet de API-sleutel van Bing Webmaster Tools op Railway als ${BING_ENV[0]} (ook ${BING_ENV.slice(1).join(" of ")} wordt gelezen); dan haalt de Brain de cijfers zelf op en verandert deze regel.`,
     section: "marketing",
+    // RoamGem's Search Console is its own step (routifyLaunch j-w-gsc, deze week); this API key is for later.
+    priority: "later",
+    impact: 0,
   }];
 }
 

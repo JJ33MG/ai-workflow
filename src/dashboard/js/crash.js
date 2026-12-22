@@ -2,6 +2,7 @@
 // Phase 1 sends nothing; the page says why sending is off.
 import { act, api, empty, fill, h, kpi, stamp, state, toast } from "./core.js";
 import { updatedAt } from "./freshness.js";
+import { PRIORITY_LABEL, countsLine, priorityOf, rankTodos } from "./todoPriority.js";
 
 const ORDER = { new: "🆕 Nieuw", accepted: "✅ Aanvaard", delivered: "📦 Geleverd", cancelled: "✖ Geannuleerd" };
 const DRAFT = { draft: "Concept", pf_draft: "Concept (wacht op de product failure-controle)", in_review: "⏳ Wacht op jou", approved: "✅ Goedgekeurd (in de wachtrij)", rejected: "❌ Afgewezen" };
@@ -367,8 +368,14 @@ export async function renderCrash() {
       })()),
       kpi("Verzenden", v.sending?.gate.ok ? "aan" : "uit", v.sending?.gate.ok ? "" : (v.sending?.gate.reasons ?? s.canSend.reasons).join(" · "))),
     h("div", { class: "panel" },
+      // To-do priority (Jarne, 22 Dec): highest first, the level on every line, the count per level on top.
       h("h2", { class: "flush" }, "Jouw to-do"),
-      v.todo.length ? h("ul", {}, ...v.todo.map((t) => h("li", {}, t))) : empty("Niets meer voor jou.", true),
+      v.todo.length ? h("p", { class: "prio-counts" }, countsLine(v.todo)) : null,
+      v.todo.length
+        ? h("ul", {}, ...rankTodos(v.todo).map((t) => typeof t === "string" ? h("li", {}, t) : h("li", {},
+            h("span", { class: `prio prio-${priorityOf(t)}` }, PRIORITY_LABEL[priorityOf(t)]), t.title,
+            t.link ? h("span", {}, " · ", h("a", { href: t.link, target: "_blank", rel: "noopener noreferrer" }, t.link.replace(/^https?:\/\//, "").replace(/\/$/, ""))) : null)))
+        : empty("Niets meer voor jou.", true),
       h("p", { class: "muted flush" }, "Volledige lijst met prijzen en links: docs/crash-explainer/STEPS-JARNE.md (Werklijst-pagina).")),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Aanbodpagina en demo's"),

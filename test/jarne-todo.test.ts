@@ -32,7 +32,7 @@ describe("Jarne's to-do across businesses (guard)", () => {
     const providers = [
       ...TODO_PROVIDERS.map((p) => ({ ...p, jarneTodo: async () => [{ id: `${p.business}-x`, title: "step" }] })),
       { module: "x", business: "ebay", jarneTodo: async () => [{ id: "ebay-x", title: "old step" }] },
-      { module: "y", business: "games", jarneTodo: async () => { throw new Error("boom"); } },
+      { module: "y", business: "beleggen", jarneTodo: async () => { throw new Error("boom"); } },
     ];
     const groups = await jarneTodoGroups(providers);
     for (const p of TODO_PROVIDERS.filter((x) => isActiveBusiness(x.business))) {
@@ -45,7 +45,7 @@ describe("Jarne's to-do across businesses (guard)", () => {
     }
     expect(new Set(groups.map((g) => g.business)).size).toBe(groups.length);
     expect(groups.find((g) => g.business === "ebay")?.stopped).toMatch(/stopped/);
-    expect(groups.find((g) => g.business === "games")).toMatchObject({ items: [], error: "boom" });
+    expect(groups.find((g) => g.business === "beleggen")).toMatchObject({ items: [], error: "boom" });
     // in the order of src/businesses.ts
     const idx = groups.map((g) => BUSINESSES.findIndex((b) => b.id === g.business));
     expect([...idx].sort((a, b) => a - b)).toEqual(idx);
@@ -69,6 +69,8 @@ describe("Datawinkel to-do from its state", () => {
     resetApifyCache();
     const items = await apifyTodo(path.resolve("."), { token: "t", indexUrl: "https://pub-x.r2.dev", fetchFn, now: 1 });
     resetApifyCache();
-    expect(items.map((i) => i.id)).toEqual(["apify-publish-route-corridor-places"]);
+    // 22 Dec: with an Actor live, the manual KYC and logo steps (Klaar on Mijn to-do) follow, both "later".
+    expect(items.map((i) => i.id)).toEqual(["apify-publish-route-corridor-places", "apify-kyc", "apify-logo"]);
+    expect(items.filter((i) => i.manual).map((i) => i.priority)).toEqual(["later", "later"]);
   });
 });

@@ -57,18 +57,18 @@ describe("Jarne's to-do per business", () => {
   });
 });
 
-// 21 Dec (Jarne: "zet het in mijn to-do-lijst, met de correcte links"): RoamGem goes live with marketing this week; the
-// steps only he can do come first on "Mijn to-do", in the order that brings money soonest, each with its link and steps.
-describe("RoamGem: this week's steps for Jarne (21 Dec)", () => {
-  const WEEK = ["j-trippass", "j-w-share", "j-w-gsc", "j-w-indexnow", "j-w-resend"];
-  it("come first among Jarne's open RoamGem steps, in money order, each with a link, steps and the week document", () => {
+// 21 Dec (Jarne: "zet het in mijn to-do-lijst, met de correcte links"), ranked since 22 Dec ("altijd de prioriteit van
+// hoogst naar laag"): the steps that block money first (Resend, legal pages, the checkout test), then this week's reach.
+describe("RoamGem: Jarne's steps ranked by priority (22 Dec)", () => {
+  const ORDER = ["j-w-resend", "j-legal", "j-trippass", "j-w-share", "j-w-gsc", "j-w-indexnow"];
+  it("come first among Jarne's open RoamGem steps, dringend before deze week, each with a link", () => {
     const open = launchView(null, {}).items.filter((i) => i.owner === "jarne" && i.business === "roamgem" && i.status === "todo");
-    expect(open.slice(0, WEEK.length).map((i) => i.id)).toEqual(WEEK);
-    for (const i of open.slice(0, WEEK.length)) {
+    expect(open.slice(0, ORDER.length).map((i) => i.id)).toEqual(ORDER);
+    expect(open.slice(0, 3).every((i) => i.priority === "dringend")).toBe(true);
+    expect(open.slice(3, 6).every((i) => i.priority === "deze-week")).toBe(true);
+    for (const i of open.slice(0, ORDER.length)) {
       expect(i.link, i.id).toMatch(/^https:\/\//);
-      expect(i.steps?.length, i.id).toBeGreaterThanOrEqual(3);
-      expect(i.doc, i.id).toBe("jarne-week");
-      expect(i.title, i.id).toMatch(/^Deze week \d\/5: /);
+      expect(i.title, i.id).not.toMatch(/^Deze week \d\/5/);
     }
   });
   it("the IndexNow step names the variable and the service the RoamGem code reads it from", () => {

@@ -181,7 +181,13 @@ export const BUSINESS_ID = "apify-store";
 /** The Brain's copy of the weekly map index URL (the same r2.dev URL as INDEX_BASE_URL on the Actor, STEPS-INDEX.md stap 7). */
 export const INDEX_ENV = "OSM_INDEX_BASE_URL";
 const ROUTE_ACTOR = "route-corridor-places";
-export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string }
+export interface TodoItem {
+  id: string; title: string; detail?: string; section?: string; doc?: string; link?: string;
+  /** To-do priority (Jarne, 22 Dec): dringend / deze-week / later; impact = revenue impact 0-3 (lib/jarneTodo.ts ranks). */
+  priority?: "dringend" | "deze-week" | "later"; impact?: number;
+  /** A step no live state can prove (KYC, a logo): Jarne ticks it with Klaar (lib/jarneTodo.ts, setting todo.ticks). */
+  manual?: boolean;
+}
 
 /**
  * What only Jarne can do for the Datawinkel, derived from the real state: each Actor not live on Apify yet (account,
@@ -199,21 +205,29 @@ export async function jarneTodo(
   const items: TodoItem[] = [];
   const waiting = v.actors.filter((a) => a.status !== "live" && a.status !== "paused");
   if (waiting.length && !v.actors.some((a) => a.live)) {
-    items.push({ id: "apify-account", title: "Apify-account maken, de Actors opladen en een testrun doen (stappen 1-3)", detail: "Gratis plan; samen ongeveer 20 minuten.", link: "https://console.apify.com/sign-up", ...at });
+    items.push({ id: "apify-account", title: "Apify-account maken, de Actors opladen en een testrun doen (stappen 1-3)", detail: "Gratis plan; samen ongeveer 20 minuten.", link: "https://console.apify.com/sign-up", priority: "deze-week", impact: 2, ...at });
   }
   for (const a of waiting) {
-    items.push({ id: `apify-publish-${a.slug}`, title: `${a.title} publiceren in de Apify Store, met prijs (stappen 4-5)`, detail: a.priceUsdPer1000 != null ? `$${a.priceUsdPer1000} per 1.000 (${a.unit}).` : undefined, ...at });
+    items.push({ id: `apify-publish-${a.slug}`, title: `${a.title} publiceren in de Apify Store, met prijs (stappen 4-5)`, detail: a.priceUsdPer1000 != null ? `$${a.priceUsdPer1000} per 1.000 (${a.unit}).` : undefined, priority: "deze-week", impact: 2, ...at });
   }
   // The Store shows the title set in Apify Console; when it is not the one we chose (actor.json), Jarne changes it there.
   for (const a of v.actors) {
     if (a.live?.isPublic && a.live.title && a.live.title !== a.title) {
-      items.push({ id: `apify-title-${a.slug}`, title: `Titel in de Store aanpassen naar "${a.title}"`, detail: `Nu staat er "${a.live.title}". Apify Console > Actors > ${a.slug} > Publication > Title, dan Save. Een titel met de zoekwoorden wordt beter gevonden in de Store.`, link: "https://console.apify.com/actors", ...at });
+      items.push({ id: `apify-title-${a.slug}`, title: `Titel in de Store aanpassen naar "${a.title}"`, detail: `Nu staat er "${a.live.title}". Apify Console > Actors > ${a.slug} > Publication > Title, dan Save. Een titel met de zoekwoorden wordt beter gevonden in de Store.`, link: "https://console.apify.com/actors", priority: "later", impact: 1, ...at });
     }
   }
-  if (!token) items.push({ id: "apify-token", title: "APIFY_TOKEN (alleen lezen) op Railway zetten (stap 6)", detail: "Dan ziet de Brain zelf welke Actor live staat en hoeveel gebruikers hij heeft.", ...at });
-  else if (v.api.error) items.push({ id: "apify-token", title: `De Apify-sleutel werkt niet: ${v.api.error} (stap 6 opnieuw)`, ...at });
+  if (!token) items.push({ id: "apify-token", title: "APIFY_TOKEN (alleen lezen) op Railway zetten (stap 6)", detail: "Dan ziet de Brain zelf welke Actor live staat en hoeveel gebruikers hij heeft.", priority: "later", impact: 0, ...at });
+  else if (v.api.error) items.push({ id: "apify-token", title: `De Apify-sleutel werkt niet: ${v.api.error} (stap 6 opnieuw)`, priority: "deze-week", impact: 1, ...at });
   if (v.actors.some((a) => a.slug === ROUTE_ACTOR) && !(indexUrl ?? "").trim()) {
-    items.push({ id: "apify-osm-index", title: "Places Along a Route wacht op de eigen kaartindex (STEPS-INDEX.md, stappen 0-7)", link: "https://github.com/new", detail: `Eerst (1 min): open https://github.com/new, naam osm-poi-index, Public, niets aanvinken, Create repository, en zeg het tegen Claude. Daarna de Cloudflare R2-bucket en de eerste bouw; zet daarna dezelfde r2.dev-URL ook als ${INDEX_ENV} op Railway, dan verdwijnt deze regel.`, section: "apify", doc: "apify-index" });
+    items.push({ id: "apify-osm-index", title: "Places Along a Route wacht op de eigen kaartindex (STEPS-INDEX.md, stappen 0-7)", link: "https://github.com/new", detail: `Eerst (1 min): open https://github.com/new, naam osm-poi-index, Public, niets aanvinken, Create repository, en zeg het tegen Claude. Daarna de Cloudflare R2-bucket en de eerste bouw; zet daarna dezelfde r2.dev-URL ook als ${INDEX_ENV} op Railway, dan verdwijnt deze regel.`, section: "apify", doc: "apify-index", priority: "later", impact: 0 });
+  }
+  // 22 Dec: once an Actor is live, payouts need Jarne's identity check (KYC; needs a photo at home) and the listing his
+  // logo. Apify's API shows neither, so they are manual steps (Klaar on Mijn to-do).
+  if (v.actors.some((a) => a.live)) {
+    items.push({ id: "apify-kyc", manual: true, priority: "later", impact: 1, title: "Apify: identiteit verifiëren (KYC) voor de uitbetalingen, als je thuis bent (10 min)",
+      detail: "Zonder verificatie betaalt Apify niets uit. Console → Development → Insights → Payouts → Verify identity; je hebt je ID en een foto bij je thuis nodig.", link: "https://console.apify.com", ...at });
+    items.push({ id: "apify-logo", manual: true, priority: "later", impact: 0, title: "Apify: logo opladen bij de Actors in de Store (5 min)",
+      detail: "Console → Actors → de Actor → Publication → Image. Een eigen logo valt meer op in de zoekresultaten van de Store.", link: "https://console.apify.com/actors", ...at });
   }
   return items;
 }

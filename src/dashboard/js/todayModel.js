@@ -1,5 +1,6 @@
 // Vandaag (Jarne, 16 Dec): what the start page shows, derived from /api/dashboard and /api/today. Pure functions (no
 // DOM), so the tests run them on plain data. A business added later shows up here without hand edits.
+import { priorityOf, rankTodos } from "./todoPriority.js";
 
 const nl = (n) => Number(n ?? 0).toLocaleString("nl-BE");
 const euro = (cents) => `€${(cents / 100).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -64,7 +65,11 @@ export function moneySignals(d, figures) {
 /** "The Sticks (YouTube)" → "The Sticks". */
 export const shortName = (name) => String(name ?? "").replace(/\s*\(.*\)\s*$/, "");
 
-/** At most `max` things only Jarne can do: decisions first (money first, then oldest), then his to-dos; active businesses only. */
+/**
+ * At most `max` things only Jarne can do: decisions first (money first, then oldest), then his to-dos ranked by priority
+ * (22 Dec: dringend first, then deze week, then later; within a level by revenue impact, then one business at a time so
+ * one long list does not push the others out); active businesses only.
+ */
 export function waitingFor(d, max = 5) {
   const off = stoppedIds(d);
   const live = (id) => !id || !off.has(id);
@@ -74,14 +79,15 @@ export function waitingFor(d, max = 5) {
     .map((a) => ({ key: `dec:${a.id}`, kind: "decision", title: a.title, createdAt: a.createdAt, amountCents: a.amountCents ?? null, currency: a.currency ?? null, section: "decisions", target: `dec-${a.id}` }));
   const groups = (d?.jarneTodo ?? [])
     .filter((g) => !g.stopped && live(g.business))
-    .map((g) => g.items.map((i, n) => ({ key: `todo:${g.business}:${n}`, kind: "todo", title: i.title, business: shortName(g.name), section: i.section ?? "todo", link: i.link ?? null, doc: i.doc ?? null })));
+    .map((g) => g.items.map((i, n) => ({ key: `todo:${g.business}:${n}`, kind: "todo", title: i.title, business: shortName(g.name), section: i.section ?? "todo", link: i.link ?? null, doc: i.doc ?? null, priority: priorityOf(i), impact: i.impact ?? 0 })));
   groups.push((d?.routify?.items ?? [])
     .filter((i) => i.owner === "jarne" && !i.stopped && i.status !== "done" && i.status !== "waiting")
-    .map((i) => ({ key: `launch:${i.id}`, kind: "todo", title: i.title, business: "RoamGem", section: "routify", link: i.link ?? null })));
-  // one step of each business in turn, so one long list does not push the others out
-  const todos = [];
-  for (let n = 0; groups.some((g) => g.length > n); n++) for (const g of groups) if (g[n]) todos.push(g[n]);
-  return [...decisions, ...todos].slice(0, max);
+    .map((i) => ({ key: `launch:${i.id}`, kind: "todo", title: i.title, business: "RoamGem", section: "routify", link: i.link ?? null, priority: priorityOf(i), impact: i.impact ?? 0 })));
+  // one step of each business in turn (each list ranked first), then ranked by priority: the turn order is the tie-break
+  const ranked = groups.map((g) => rankTodos(g));
+  const turns = [];
+  for (let n = 0; ranked.some((g) => g.length > n); n++) for (const g of ranked) if (g[n]) turns.push(g[n]);
+  return [...decisions, ...rankTodos(turns)].slice(0, max);
 }
 
 /** Failed tasks of the last 24 hours (needs-you first, newest first), without stopped or parked businesses. */
