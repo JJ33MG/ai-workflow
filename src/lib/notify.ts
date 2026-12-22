@@ -260,6 +260,14 @@ const realTransport: Transport = { text: sendText, media: sendMedia, album: send
 
 // ---------- approvals ----------
 
+const SENT_SIGS = "tg.sent.approvals";
+/** One approval's identity for de-duplication: its kind and the ids it decides on (drafts, video), else its own id. */
+export function approvalSig(a: { id: string; kind: string; payload?: unknown }): string {
+  const p = (a.payload ?? {}) as Record<string, unknown>;
+  const ids = Array.isArray(p.emailIds) ? p.emailIds.map(String) : Array.isArray(p.ids) ? p.ids.map(String) : typeof p.videoUrl === "string" ? [p.videoUrl] : [a.id];
+  return `${a.kind}|${[...ids].sort().join(",")}`;
+}
+
 /** Queues an approval for Jarne; the tick sends it (batched with others, never in the quiet hours). */
 export async function queueApproval(id: string, now = new Date()): Promise<void> {
   await put(`${OUT}approval.${id}`, { at: now.toISOString(), category: "approval", refId: id });
@@ -386,11 +394,32 @@ async function flushOutbox(now: Date, p: Policy, t: Transport, res: TickResult) 
   if (!out.length) return;
   let left = p.dailyCap - (await sentToday(now));
   // Approvals: still pending (one the autopost approved meanwhile is dropped), oldest first, as one batch.
-  const approvalIds = out.filter((o) => o.value.category === "approval").map((o) => o.value.refId);
+  // 22 Dec (audit: "6 om te keuren" twice at 07:00:13): each queued row is claimed by deleting it, so two ticks at once
+  // never both send it; and the same kind + ids (two requests for the same drafts) goes out once per 12 hours.
+  const approvalIds: string[] = [];
+  for (const o of out.filter((x) => x.value.category === "approval")) {
+    if ((await db.setting.deleteMany({ where: { key: o.key } })).count === 1) approvalIds.push(o.value.refId);
+  }
   if (approvalIds.length) {
-    const list = (await db.approval.findMany({ where: { id: { in: approvalIds }, status: "pending" }, orderBy: { createdAt: "asc" } })) as ApprovalRow[];
+    const sent = (await getSetting<Record<string, string>>(SENT_SIGS)) ?? {};
+    const fresh: Record<string, string> = Object.fromEntries(Object.entries(sent).filter(([, at]) => now.getTime() - Date.parse(at) < 12 * 3600_000));
+    const seen = new Set<string>();
+    const list = ((await db.approval.findMany({ where: { id: { in: approvalIds }, status: "pending" }, orderBy: { createdAt: "asc" } })) as ApprovalRow[]).filter((a) => {
+      const sig = approvalSig(a);
+      if (seen.has(sig) || fresh[sig]) return false;
+      seen.add(sig);
+      return true;
+    });
     if (list.length && left > 0) {
-      const n = await sendApprovals(list, t);
+      for (const a of list) fresh[approvalSig(a)] = now.toISOString();
+      await setSetting(SENT_SIGS, fresh);
+      let n: number;
+      try { n = await sendApprovals(list, t); } catch (err) {
+        // Not sent: back in the outbox for the next tick, and not remembered as sent.
+        for (const a of list) { await queueApproval(a.id, now); delete fresh[approvalSig(a)]; }
+        await setSetting(SENT_SIGS, fresh);
+        throw err;
+      }
       for (let i = 0; i < n; i++) await record({ category: "approval", kind: list[0].kind, text: n === 1 && list.length === 1 ? approvalLines(list[0]).what : `${list.length} om te keuren`, status: "sent" }, now);
       res.approvals = list.length;
       left -= n;
@@ -398,7 +427,6 @@ async function flushOutbox(now: Date, p: Policy, t: Transport, res: TickResult) 
       for (const a of list) await record({ category: "approval", kind: a.kind, text: approvalLines(a).what, status: "folded" }, now);
       res.folded += list.length;
     }
-    await db.setting.deleteMany({ where: { key: { in: approvalIds.map((id) => `${OUT}approval.${id}`) } } });
   }
   // Ideas (22 Dec, Jarne: "er is geen logica dat je het mij op Telegram stuurt als ik op het agency brain moet reageren"):
   // a pitch is never a Telegram message; it waits on the dashboard's Ideeën page, with one digest line and its link.

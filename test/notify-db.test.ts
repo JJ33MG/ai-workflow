@@ -90,6 +90,23 @@ describe.skipIf(!url)("Telegram policy (lib/notify.ts)", async () => {
     expect(out).toEqual([]);
   });
 
+  // 22 Dec (audit): "6 om te keuren" (crash_email_review) went out twice at 07:00:13: two ticks at once, and two requests
+  // for the same drafts. Each queued approval is sent by one tick only, and the same kind + ids only once.
+  it("the same approval batch never goes out twice: two ticks at once, or two requests for the same drafts", async () => {
+    const review = (ids: string[]) => db.approval.create({ data: { agentId: "crash-explainer", kind: "crash_email_review", title: "Crash Explainer: 2 e-mails nakijken", details: "d", payload: { emailIds: ids } } });
+    const a = await review(["e1", "e2"]);
+    const b = await review(["e2", "e1"]);  // same drafts, second request
+    await n.queueApproval(a.id); await n.queueApproval(b.id);
+    const [r1, r2] = await Promise.all([n.telegramTick(prague("13:00"), t), n.telegramTick(prague("13:00"), t)]);
+    expect(r1.approvals + r2.approvals).toBe(1);
+    expect(out.filter((o) => o.kind !== "album")).toHaveLength(1);
+    // queued again later (a resend by a job): not repeated within the day
+    out.length = 0;
+    await n.queueApproval(a.id);
+    await n.telegramTick(prague("15:00"), t);
+    expect(out).toEqual([]);
+  });
+
   // 22 Dec (Jarne: "er is geen logica dat je het mij op Telegram stuurt als ik op het agency brain moet reageren"):
   // a pitch is never a Telegram message; it waits on the dashboard's Ideeën page, with one digest line and the link.
   it("ideas never go out as a Telegram message: one digest line each, pointing to the dashboard", async () => {
