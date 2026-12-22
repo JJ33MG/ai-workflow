@@ -267,6 +267,32 @@ describe.skipIf(!url)("autopost", async () => {
     expect(sent.filter((s) => /Clip 5/.test(s.text))).toHaveLength(1);
   });
 
+  // 22 Dec (audit): the 3 oldest reels failed and were re-checked at every reel moment; 39 newer reels never got a turn.
+  it("walks past reels that failed before with the same version and posts the first newer one that passes", async () => {
+    clips = [1, 2, 3, 4, 5].map((n) => ({ videoUrl: V(`r${n}`), title: `Reel ${n}`, platform: "instagram", at: `2026-12-12T0${n}:00:00Z` }));
+    for (const n of [1, 2, 3]) verdict[V(`r${n}`)] = { ...bad("tekst: noemt 20% korting", `sig-r${n}`), target: "clip" };
+    const SLOT = new Date("2026-12-12T11:50:00Z");  // 12:50 Prague
+    await autopostTask({}, { log }, await deps(), SLOT);
+    expect(published).toEqual([V("r4")]);
+    checked.length = 0;
+    await autopostTask({}, { log }, await deps(), new Date("2026-12-12T16:50:00Z"));
+    expect(published).toEqual([V("r4"), V("r5")]);
+    // the failed ones are not reported again while their version is unchanged
+    expect(sent.filter((s) => /Reel 1/.test(s.text))).toHaveLength(1);
+    // a fixed reel (new version) gets its turn
+    verdict[V("r1")] = { ...ok("sig-r1b"), target: "clip" };
+    await autopostTask({}, { log }, await deps(), new Date("2026-12-12T19:50:00Z"));
+    expect(published).toEqual([V("r4"), V("r5"), V("r1")]);
+  });
+
+  it("gives the clip check the campaign brief as a source", async () => {
+    const seen: unknown[] = [];
+    clips = [{ videoUrl: V("cb"), title: "Reel cb", platform: "instagram", at: "2026-12-12T03:00:00Z", campaignId: "plotsy" } as never];
+    const d = { ...(await deps()), check: async (videoUrl: string, o: unknown) => { seen.push(o); return ok(); }, campaignFacts: async (id: string) => (id === "plotsy" ? "Brief: 20% off" : "") };
+    await autopostTask({}, { log }, d, new Date("2026-12-12T11:50:00Z"));
+    expect(seen[0]).toMatchObject({ target: "clip", sources: "Brief: 20% off" });
+  });
+
   it("does nothing at night and decides nothing while DRY_RUN", async () => {
     await bb("5");
     expect(await autopostTask({}, { log }, await deps(), NIGHT)).toMatchObject({ skipped: expect.stringMatching(/nacht/) });

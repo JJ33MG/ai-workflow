@@ -161,6 +161,19 @@ describe("checkVideo: one library video, cached", () => {
     expect(await vc.cachedCheck(url("good.mp4"), "social")).toMatchObject({ ok: true });
   });
 
+  // 22 Dec (audit): a clipzss caption names the campaign's discount and game names; the brief is a source, so true campaign
+  // facts are not flagged, and a new brief gives a new check.
+  it("checks a clip caption with the campaign brief as a source", async () => {
+    await keepVideo({ business: "clipping", title: "Plotsy: big win", videoUrl: url("good.mp4"), note: "Plotsy, f1 10-20 s" });
+    const ask = vi.fn(async () => [] as string[]);
+    const a = await vc.checkVideo(url("good.mp4"), { target: "clip", caption: "20% off with code PLOT", sources: "Plotsy: 20% off with code PLOT" }, { ask });
+    expect(a.ok).toBe(true);
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ sources: "Plotsy: 20% off with code PLOT" }));
+    const b = await vc.checkVideo(url("good.mp4"), { target: "clip", caption: "20% off with code PLOT", sources: "Plotsy: 25% off" }, { ask });
+    expect(b.sig).not.toBe(a.sig);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
   // 21 Dec: a RoamGem video's version B (Instagram/Facebook) is its own file; it is checked itself, against A's note.
   it("checks a video's own Instagram/Facebook file against the note of its library entry", async () => {
     await keepVideo({ business: "routify", title: "RoamGem 60", videoUrl: url("wide.mp4"), note: "Hallstatt; Gosausee 11 km away" });

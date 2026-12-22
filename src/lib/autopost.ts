@@ -36,6 +36,8 @@ export interface AutopostEvent {
   passed: string[];
   /** What the executor answered (e.g. the planned slot). */
   result?: string;
+  /** (22 Dec) The check's signature (file + text): a clip that failed with this version is not checked again. */
+  sig?: string;
   approvalId?: string;
 }
 
@@ -47,14 +49,16 @@ async function record(e: AutopostEvent) {
 }
 
 export interface AutopostDeps {
-  check: (videoUrl: string, o: { target: Target; caption?: string }) => Promise<CheckResult>;
+  check: (videoUrl: string, o: { target: Target; caption?: string; sources?: string }) => Promise<CheckResult>;
   /** The linked YouTube channel of a business, or null. */
   youtubeChannel: (business: string) => Promise<string | null>;
   /** Creates a youtube_upload request (agents/youtubeUpload.requestUpload). */
   requestUpload: (videoUrl: string, o: { quiet?: boolean; checkNote?: string; payload?: Record<string, unknown> }) => Promise<{ id: string }>;
   /** Posts a waiting clipzss reel now (agents/clipping.publishInstagramClip). */
   publishClip: (videoUrl: string) => Promise<string>;
-  loadClips: () => Promise<{ videoUrl: string; title: string; platform?: string; liveAt?: string; caption?: string; at: string }[]>;
+  loadClips: () => Promise<{ videoUrl: string; title: string; platform?: string; liveAt?: string; caption?: string; at: string; campaignId?: string }[]>;
+  /** (22 Dec) What a clip's campaign says (brief, discount, game names, required text): the clip check's sources. */
+  campaignFacts?: (campaignId: string) => Promise<string>;
   /** Plans an approved upload at its channel's next free slot (agents/youtubeUpload.scheduleUpload). */
   scheduleUpload: (videoUrl: string, channelId: string, now: Date) => Promise<Date>;
   /** The titles already on a channel (the stats cache, refreshed every few hours), so nothing goes up twice. */
@@ -71,6 +75,7 @@ const realDeps: AutopostDeps = {
   requestUpload: async (videoUrl, o) => (await import("../agents/youtubeUpload.js")).requestUpload(videoUrl, o),
   publishClip: async (videoUrl) => (await import("../agents/clipping.js")).publishInstagramClip(videoUrl),
   loadClips: async () => (await import("./clipping.js")).loadPosted(),
+  campaignFacts: async (campaignId) => campaignFactsText((await (await import("./clipping.js")).loadCampaigns()).find((c) => c.id === campaignId)),
   scheduleUpload: async (videoUrl, channelId, now) => (await import("../agents/youtubeUpload.js")).scheduleUpload(videoUrl, channelId, now),
   onChannel: async (channelId) => {
     const { STATS_KEY } = await import("./youtubeStats.js");
@@ -78,6 +83,14 @@ const realDeps: AutopostDeps = {
     return (stats?.channels ?? []).find((c) => c.id === channelId)?.list?.map((v) => v.title) ?? [];
   },
 };
+
+/** The facts a clip caption may repeat: the campaign's brief, its video types' lines, required text and hashtags. */
+export function campaignFactsText(c?: { name: string; brief: string; types?: { name: string; lines: string[] }[]; captionExtra?: string; captionPrefix?: string; hashtags?: string[] }): string {
+  if (!c) return "";
+  return [`Campaign ${c.name}: ${c.brief}`, ...(c.types ?? []).map((t) => `${t.name}: ${t.lines.join(" | ")}`),
+    c.captionPrefix ? `Required opening: ${c.captionPrefix}` : "", c.captionExtra ? `Required text: ${c.captionExtra}` : "", c.hashtags?.length ? `Hashtags: ${c.hashtags.join(" ")}` : ""]
+    .filter(Boolean).join("\n").slice(0, 3000);
+}
 
 const pragueMinutes = (d: Date) => {
   const [h, m] = d.toLocaleTimeString("en-GB", { timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit", hour12: false }).split(":").map(Number);
@@ -271,22 +284,42 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
 
   // 3. clipzss reels waiting for the Publish tap: one per run at the 3 reel moments (12:50, 17:50, 20:50), after the check.
   if (auto.clipping?.instagram && !pauses["clipping:instagram"] && isClipHour(now) && !only) {
-    const done = new Set((await autopostLog()).filter((e) => e.kind === "clip").map((e) => `${e.videoUrl}|${e.outcome}|${e.reasons.join("|")}`));
-    const started = new Set((await autopostLog()).filter((e) => e.kind === "clip" && e.outcome === "auto").map((e) => e.videoUrl));
+    // 22 Dec (audit): walk all waiting reels, oldest first, until one passes. A reel whose last check failed with the same
+    // version (file + text, the check's sig) is skipped without a word: it waits for Jarne's Publish tap or a fix. Only
+    // new versions count against the check budget, so three failed reels can never block the 39 behind them again.
+    const logged = await autopostLog();
+    const failedSig = new Map<string, string>();
+    const done = new Set<string>();
+    for (const e of logged.filter((x) => x.kind === "clip")) {
+      done.add(`${e.videoUrl}|${e.outcome}|${e.reasons.join("|")}`);
+      if (e.outcome === "jarne" && e.sig) failedSig.set(e.videoUrl, e.sig);
+    }
+    const started = new Set(logged.filter((e) => e.kind === "clip" && e.outcome === "auto").map((e) => e.videoUrl));
     const clips = (await deps.loadClips()).filter((c) => c.platform === "instagram" && !c.liveAt && !started.has(c.videoUrl)).sort((x, y) => x.at.localeCompare(y.at));
-    for (const clip of clips.slice(0, 3)) {
+    const facts = new Map<string, string>();
+    let fresh = 0;
+    for (const clip of clips) {
+      if (fresh >= Math.max(maxChecks, 6)) break;
       if (config.dryRun) { wouldDo.push(clip.title); break; }
       try {
-        const c = await deps.check(clip.videoUrl, { target: "clip", caption: clip.caption ?? clip.title });
-        const base = { at: new Date().toISOString(), kind: "clip" as const, business: "clipping", title: clip.title, videoUrl: clip.videoUrl, platforms: ["instagram"], reasons: c.reasons, passed: c.passed };
+        let sources = "";
+        if (clip.campaignId && deps.campaignFacts) {
+          if (!facts.has(clip.campaignId)) facts.set(clip.campaignId, await deps.campaignFacts(clip.campaignId).catch(() => ""));
+          sources = facts.get(clip.campaignId)!;
+        }
+        const c = await deps.check(clip.videoUrl, { target: "clip", caption: clip.caption ?? clip.title, ...(sources ? { sources } : {}) });
+        if (!c.ok && failedSig.get(clip.videoUrl) === c.sig) continue;  // same version failed before: walk on
+        fresh++;
+        const base = { at: new Date().toISOString(), kind: "clip" as const, business: "clipping", title: clip.title, videoUrl: clip.videoUrl, platforms: ["instagram"], reasons: c.reasons, passed: c.passed, sig: c.sig };
         if (c.ok) {
           const e: AutopostEvent = { ...base, outcome: "auto", result: await deps.publishClip(clip.videoUrl) };
           events.push(e); await record(e);
           break;
         }
         const e: AutopostEvent = { ...base, outcome: "jarne" };
+        failedSig.set(clip.videoUrl, c.sig);
+        events.push(e); await record(e);
         if (!done.has(`${e.videoUrl}|jarne|${e.reasons.join("|")}`)) {
-          events.push(e); await record(e);
           await toDigest("clipzss", `Reel wacht op Publiceren: ${short(clip.title)} (${shortReason(c.reasons[0])}) → Clips indienen`, { kind: "autopost_clip" }).catch(() => undefined);
         }
       } catch (err) {

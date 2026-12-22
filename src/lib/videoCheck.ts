@@ -203,6 +203,8 @@ export interface TextInput {
   ytDescription?: string;
   ytTags?: string;
   caption?: string;
+  /** (22 Dec) Extra sources the text may repeat: a clipzss reel's campaign brief (discount, game names, required text). */
+  sources?: string;
 }
 
 const PLACEHOLDER = /(\bTODO\b|\bTBD\b|lorem ipsum|\bplaceholder\b|\bXXX\b|\{\{|\}\}|\[(?:insert|link|title|url|naam|name)[^\]]*\]|<(?:link|url|title)>)/i;
@@ -256,7 +258,7 @@ export const askTextCheck: AskText = async (t) => {
       + (isBlackBoxShort(t) ? "this is a Black Box Short: its text must never reveal how the story ends (who survived, how it ended); " : "")
       + "Ignore style, channel boilerplate (series name, 'Full story on the channel', 'voice is synthetic', subscribe lines, hashtags, chapters) and links. "
       + "Write each problem as one short sentence in Dutch. If all is fine, return an empty list.",
-    prompt: `Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\n${standingFacts(t.business) ? `Product facts: ${standingFacts(t.business)}\n` : ""}Note: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
+    prompt: `Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\n${standingFacts(t.business) ? `Product facts: ${standingFacts(t.business)}\n` : ""}${t.sources ? `Campaign: ${t.sources}\n` : ""}Note: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
       + `TEXT TO CHECK\n${t.target === "youtube" ? `Title: ${t.ytTitle}\nDescription:\n${t.ytDescription}\nTags: ${t.ytTags ?? ""}` : `Caption:\n${t.caption}`}`,
   });
   return v.problems.filter((p) => p.trim());
@@ -300,7 +302,7 @@ export interface CheckDeps { tech?: TechDeps; ask?: AskText; file?: (videoUrl: s
  * Checks one library video for one target: "youtube" (its upload kit), "social" (an Instagram/Facebook caption) or
  * "clip" (a clipzss reel caption). Cached per videoUrl and target; a new file or new text gives a new check.
  */
-export async function checkVideo(videoUrl: string, o: { target?: Target; caption?: string; force?: boolean } = {}, deps: CheckDeps = {}): Promise<CheckResult> {
+export async function checkVideo(videoUrl: string, o: { target?: Target; caption?: string; force?: boolean; sources?: string } = {}, deps: CheckDeps = {}): Promise<CheckResult> {
   const target = o.target ?? "youtube";
   // 21 Dec: a video's own Instagram/Facebook file (version B) is checked against the note of its library entry.
   const v: KeptVideo | undefined = (await videoLibrary()).find((x) => x.videoUrl === videoUrl || x.social?.videoUrl === videoUrl);
@@ -312,10 +314,10 @@ export async function checkVideo(videoUrl: string, o: { target?: Target; caption
     try { captions = srtText(await readFile((deps.file ?? localFile)(v.captionsUrl), "utf8")); } catch { /* no captions file here */ }
   }
   const text: TextInput = {
-    business: v?.business ?? "", title: v?.title ?? "", note: v?.note, captions, target,
+    business: v?.business ?? "", title: v?.title ?? "", note: v?.note, captions, target, ...(o.sources ? { sources: o.sources } : {}),
     ...(target === "youtube" ? { ytTitle: v?.ytTitle, ytDescription: v?.ytDescription, ytTags: v?.ytTags } : { caption: o.caption ?? "" }),
   };
-  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business)])).digest("hex").slice(0, 16);
+  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business), ...(text.sources ? [text.sources] : [])])).digest("hex").slice(0, 16);
   const key = cacheKey(videoUrl, target);
   const before = (await checkCache())[key];
   if (before && before.sig === sig && !o.force) return before;
