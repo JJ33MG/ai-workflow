@@ -50,7 +50,7 @@ const mixRgb = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
 /** The sky behind the island, from the light of the hour (0 night … 1 day), with a warm band at sunrise and sunset. */
 function paintSky(el, sky) {
   const L = sky.light, w = 4 * L * (1 - L);
-  const t = mixRgb([9, 12, 34], [74, 170, 236], L), b = mixRgb([36, 44, 98], [196, 232, 250], L);
+  const t = mixRgb([3, 9, 20], [60, 160, 228], L), b = mixRgb([12, 38, 66], [188, 228, 248], L);
   el.style.setProperty("--sky-top", rgb(t));
   el.style.setProperty("--sky-mid", rgb(mixRgb(mixRgb(t, b, 0.55), [244, 140, 96], w * 0.8)));
   el.style.setProperty("--sky-bot", rgb(mixRgb(b, [255, 214, 160], w * 0.85)));

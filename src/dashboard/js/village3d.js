@@ -172,7 +172,8 @@ export function createVillage(T, host, { onPick = () => {}, onSale = () => {} } 
   const prevRevenue = new Map();
   const dummy = new T.Object3D(), color = new T.Color(), v3 = new T.Vector3();
   const C = (hex) => new T.Color(hex);
-  const SKY = { hemiN: C("#42559c"), hemiD: C("#ffffff"), gndN: C("#141830"), gndD: C("#8a7f66"), sunN: C("#8fa6ff"), sunD: C("#fff0d2"), sunW: C("#ffab6b"), cloudN: C("#3a4470"), cloudD: C("#ffffff"), puffN: C("#8f9ac4"), puffD: C("#ffffff") };
+  // night tones lean teal (22 Dec, the command-deck look): a cool city night that lets the warm windows glow
+  const SKY = { hemiN: C("#3a6299"), hemiD: C("#ffffff"), gndN: C("#0a1628"), gndD: C("#8a7f66"), sunN: C("#86ccff"), sunD: C("#fff0d2"), sunW: C("#ffab6b"), cloudN: C("#2b3f60"), cloudD: C("#ffffff"), puffN: C("#86a0c0"), puffD: C("#ffffff") };
 
   const S = (x, z) => [x * kx, z * kz];
 
