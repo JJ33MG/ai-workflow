@@ -102,6 +102,13 @@ describe("scoring", () => {
     expect(t).toContain("€0 eenmalig + €15/maand vóór de eerste verkoop (domein + hosting)");
     expect(startCostText(null)).toBe("onbekend");
   });
+
+  it("the pitch block also says how the first customers are reached (Jarne, 22 Dec: our one mailbox is the bottleneck)", () => {
+    const d = ideaDemand([], null, { kind: "community", usesMailbox: false, note: "r/geoguessr" });
+    expect(d.firstChannel).toEqual({ kind: "community", usesMailbox: false, note: "r/geoguessr" });
+    expect(demandSection(d)).toMatch(/📣 Eerste klanten: .*communities.*eigen kanaal, niet via onze mailbox \(r\/geoguessr\)/);
+    expect(ideaDemand([], null).firstChannel).toBeNull();
+  });
 });
 
 describe("collectDemand (fake network)", () => {

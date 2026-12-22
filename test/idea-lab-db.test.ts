@@ -359,6 +359,9 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect(gen.prompt).toContain("DEMAND GAPS");
     expect(gen.prompt).toContain(gaps[0].what);
     expect(gen.prompt).toMatch(/STARTS FROM A DEMAND GAP/);
+    // Idea bar widened (22 Dec): the generator must state the first-customer channel and whether it needs our mailbox.
+    expect(gen.prompt).toMatch(/firstChannel/);
+    expect(gen.prompt).toMatch(/20 a day/);
     const crit = seen.find((x) => x.purpose === "idea_lab_critic")!;
     expect(crit.prompt).toContain("DEMAND GAP:");
     const byTitle = Object.fromEntries((await db.ideaCandidate.findMany()).map((c) => [c.title, c]));
@@ -370,6 +373,10 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect(d.startCost.monthlyEur).toBe(10);
     expect(idea.body).toMatch(/Zoekvraag/);
     expect(idea.body).toContain("€0 eenmalig + €10/maand");
+    // Its first customers come only through our mailbox: shown, and timeToSale capped at 5.
+    expect((idea.demand as { firstChannel: { kind: string } }).firstChannel).toMatchObject({ kind: "own-mailbox", usesMailbox: true });
+    expect(idea.body).toMatch(/Eerste klanten: .*onze ene mailbox/);
+    expect((byTitle["Police Report to Diagram Videos"].scores as { timeToSale: number }).timeToSale).toBe(5);
     expect((idea.sources as { title: string }[])[0].title).toMatch(/^Zoekvraag: /);
     // The dashboard: the lab's demand panel and the card's demand block.
     const v = JSON.parse(JSON.stringify(await lab.labView(NOW)));
@@ -384,5 +391,6 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect(text).toContain("Zoekvraag");
     expect(text).toContain(gaps[0].what);
     expect(text).toContain("€0 eenmalig + €10/maand vóór de eerste verkoop (hosting)");
+    expect(text).toMatch(/Eerste klanten: .*onze ene mailbox/);
   });
 });

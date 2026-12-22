@@ -100,6 +100,51 @@ describe("ideas from search demand and low start costs (Jarne, 22 Dec)", () => {
   });
 });
 
+describe("Idea bar widened (Jarne, 22 Dec): consumer apps fail only for the right reasons", () => {
+  const by = (k: string) => CALIBRATION_SET.find((i) => i.key === k)!;
+
+  it("every item states its first-customer channel", () => {
+    for (const i of CALIBRATION_SET) expect(i.concept.firstChannel?.kind, i.key).toBeTruthy();
+    expect(by("crash-explainer").concept.firstChannel).toMatchObject({ kind: "own-mailbox", usesMailbox: true });
+    expect(by("apify-store").concept.firstChannel).toMatchObject({ kind: "marketplace", usesMailbox: false });
+  });
+
+  it("the thin $9 trip planner still fails, as basic and unproven, not for being a consumer app", () => {
+    const t = by("trip-planner-sub");
+    expect(t).toMatchObject({ expect: "fail", anchor: false });
+    expect(t.failFor).toEqual(expect.arrayContaining(["te basic", "onbewezen vraag"]));
+    expect(t.source).not.toMatch(/hobbyist|abonnementje|particulier/i);
+    for (const i of CALIBRATION_SET) expect(i.source, i.key).not.toMatch(/geen abonnementjes van \$9 voor hobbyisten|geen goedkope dingen voor particulieren/);
+    // Judged as the critic should: basic and unproven -> both gates.
+    const idx = CALIBRATION_SET.indexOf(t);
+    const rows = judgeCalibration(CALIBRATION_SET, [review(idx, { novelty: 3, evidence: 4 }, { basic: true, unproven: true })]);
+    expect(rows[idx]).toMatchObject({ passed: false, ok: true });
+    expect(rows[idx].gates).toEqual(expect.arrayContaining(t.failFor!));
+  });
+
+  it("holds a held-out consumer/community item with real payment evidence and a new angle that must PASS", () => {
+    const pos = CALIBRATION_SET.filter((i) => i.expect === "pass" && !i.anchor && i.consumer);
+    expect(pos.length).toBeGreaterThanOrEqual(1);
+    for (const i of pos) {
+      expect(i.concept.firstChannel!.kind, i.key).not.toBe("own-mailbox");
+      expect(i.concept.firstChannel!.usesMailbox, i.key).toBe(false);
+      expect(i.evidence.every((e) => !/example/.test(e.url)), i.key).toBe(true);
+      const idx = CALIBRATION_SET.indexOf(i);
+      const rows = judgeCalibration(CALIBRATION_SET, [review(idx, { novelty: 7, evidence: 7, timeToSale: 7, cost: 9, risk: 8, fit: 8 }, { needsAudience: true })]);
+      expect(rows[idx], i.key).toMatchObject({ passed: true, ok: true });
+    }
+  });
+
+  it("the calibration applies the mailbox cap: a mailbox-only item gets at most 5 on timeToSale", () => {
+    const idx = CALIBRATION_SET.findIndex((i) => i.key === "crash-explainer");
+    const rows = judgeCalibration(CALIBRATION_SET, [review(idx, { timeToSale: 9 })]);
+    expect(rows[idx].scores!.timeToSale).toBe(5);
+    expect(rows[idx]).toMatchObject({ passed: true, ok: true });
+    const a = CALIBRATION_SET.findIndex((i) => i.key === "apify-store");
+    expect(judgeCalibration(CALIBRATION_SET, [review(a, { timeToSale: 9 })])[a].scores!.timeToSale).toBe(9);
+  });
+});
+
 describe("judging and the warning", () => {
   const pos = CALIBRATION_SET.findIndex((i) => i.key === "crash-explainer");
   const neg = CALIBRATION_SET.findIndex((i) => i.expect === "fail");

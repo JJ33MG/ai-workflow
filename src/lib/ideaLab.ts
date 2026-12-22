@@ -64,8 +64,11 @@ export const SEED_LESSONS: Omit<LessonLike, "status" | "support" | "against" | "
   { key: "taste-not-basic", kind: "taste", polarity: "avoid", rule: "Nooit het eerste idee dat iedereen heeft: als Jarne het in 5 minuten zelf had kunnen bedenken, is het te basic.", pattern: null,
     why: "Jarne 15 dec: twee batches afgewezen als \"super basic\", \"heel out of the box\" gevraagd." },
   { key: "taste-like-crash-explainer", kind: "taste", polarity: "prefer", pattern: null,
-    rule: "De lat is Crash Explainer: een professionele zakelijke koper met geld en een terugkerend, duur probleem (advocaten, verzekeraars, aannemers, artsenpraktijken...) betaalt $300-1.500 per opdracht voor iets dat alleen onze eigen productie (animatie, video, data, AI) snel en goedkoop maakt; liefst vindbaar via openbare registers en gerichte e-mail (een eigen publiek mag helpen, maar is geen must). Geen goedkope abonnementjes van $9 voor hobbyisten.",
-    why: "Jarne 17 dec over de 10 beste ideeën: \"oké, maar het kan beter; niet zo goed als de Crash Explainer\"." },
+    rule: "De lat is Crash Explainer: liefst een professionele zakelijke koper met geld en een terugkerend, duur probleem (advocaten, verzekeraars, aannemers, artsenpraktijken...) die $300-1.500 per opdracht betaalt voor iets dat alleen onze eigen productie (animatie, video, data, AI) snel en goedkoop maakt (2 verkopen van €1.500 zijn makkelijker dan 100 van €50). Een consumentenapp of een product met een eigen community mag ook, als het nieuw is, bewezen (iemand betaalt al voor iets gelijkaardigs) en zonder ban-risico; een dun abonnementje dat al honderd keer bestaat blijft te basic.",
+    why: "Jarne 17 dec over de 10 beste ideeën: \"oké, maar het kan beter; niet zo goed als de Crash Explainer\". Verruimd 22 dec: \"niet altijd professionele kopers; het zou nice zijn om een app te creëren met een hele community\"." },
+  { key: "taste-own-channel", kind: "taste", polarity: "prefer", pattern: null,
+    rule: "Een eigen weg naar de eerste klanten (zoekverkeer, een marktplaats, een community, een app store, partners) telt meer dan een idee dat alleen werkt via onze ene cold-mailbox (20 per dag, gedeeld met Crash Explainer en Failure Exhibits).",
+    why: "Jarne 22 dec over Trial Consent Animations: \"we kunnen daar niet full aan werken: wachten op de e-mails, nog maar 20 per dag\"." },
 ];
 
 // ---------- evidence ----------
@@ -133,6 +136,67 @@ export interface Concept {
   demandUrls?: string[];
   /** What it costs before the first sale (22 Dec: "de kosten redelijk hoog"). */
   startCost?: StartCost;
+  /** How the first customers are reached and whether that needs our one cold-mail mailbox (Idea bar widened, 22 Dec). */
+  firstChannel?: FirstChannel;
+}
+
+// ---------- the first-customer channel (Jarne, 22 Dec: "nog maar 20 [e-mails] per dag") ----------
+
+/** Where the first customers come from. "own-mailbox" = cold e-mail from our one Google mailbox. */
+export const CHANNEL_KINDS = ["own-mailbox", "search", "marketplace", "community", "app-store", "partners", "other"] as const;
+export type ChannelKind = (typeof CHANNEL_KINDS)[number];
+export interface FirstChannel { kind: ChannelKind; usesMailbox: boolean; note: string }
+/** Our one cold-mail mailbox sends about this many a day, shared by Crash Explainer and Failure Exhibits. */
+export const MAILBOX_PER_DAY = 20;
+/** An idea whose first customers only come through that mailbox gets at most this on timeToSale (capacity, not quality). */
+export const MAILBOX_ONLY_MAX_TIME_TO_SALE = 5;
+
+const CHANNEL_NL: Record<ChannelKind, string> = {
+  "own-mailbox": `onze ene mailbox (cold e-mail, ${MAILBOX_PER_DAY} per dag, gedeeld met Crash Explainer en Failure Exhibits)`,
+  search: "zoekverkeer (Google, Bing)",
+  marketplace: "een marktplaats",
+  community: "communities (Reddit, Discord, forums)",
+  "app-store": "app stores",
+  partners: "partners en doorverwijzers",
+  other: "een ander kanaal",
+};
+
+/** The channel read from free text, for concepts made before the field existed. */
+function inferChannel(text: string): ChannelKind {
+  const t = text.toLowerCase();
+  if (/\be-?mail|\bmailbox|\bcold (e-?)?mail|outreach|\bmails\b/.test(t)) return "own-mailbox";
+  if (/app store|play store|google play|\bios\b|android/.test(t)) return "app-store";
+  if (/store|marketplace|marktplaats|rapidapi|zapier|gumroad|steam|itch\.io|apify/.test(t)) return "marketplace";
+  if (/reddit|\br\/|discord|forum|communit|subreddit/.test(t)) return "community";
+  if (/\bseo\b|search|google|bing|zoek|pages?\b/.test(t)) return "search";
+  if (/partner|referr|affiliat|reseller|integration/.test(t)) return "partners";
+  return "other";
+}
+
+/** The concept's first-customer channel, normalised (an unknown kind is "other"; the mailbox kind always uses the mailbox). */
+export function firstChannelOf(c: Pick<Concept, "firstBuyers"> & { firstChannel?: Partial<FirstChannel> | null }): FirstChannel {
+  const f = c.firstChannel;
+  if (f && f.kind) {
+    const kind: ChannelKind = (CHANNEL_KINDS as readonly string[]).includes(f.kind) ? f.kind : "other";
+    return { kind, usesMailbox: kind === "own-mailbox" || f.usesMailbox === true, note: String(f.note ?? "").slice(0, 160) };
+  }
+  const kind = inferChannel(c.firstBuyers ?? "");
+  return { kind, usesMailbox: kind === "own-mailbox", note: "" };
+}
+
+/** The first customers come only through our mailbox (its capacity is the bottleneck). */
+export const mailboxOnly = (ch: FirstChannel | null | undefined) => ch?.kind === "own-mailbox";
+
+/** Scores after the channel rule: mailbox-only ideas get at most MAILBOX_ONLY_MAX_TIME_TO_SALE on timeToSale. */
+export function channelScores<S extends Scores>(s: S, ch: FirstChannel | null | undefined): S {
+  return mailboxOnly(ch) && s.timeToSale > MAILBOX_ONLY_MAX_TIME_TO_SALE ? { ...s, timeToSale: MAILBOX_ONLY_MAX_TIME_TO_SALE } : s;
+}
+
+/** The channel in one Dutch line (pitch and dashboard). */
+export function channelText(ch: FirstChannel | null | undefined): string {
+  if (!ch) return "niet opgegeven";
+  const how = ch.kind === "own-mailbox" ? "telt mee in onze mailboxcapaciteit" : ch.usesMailbox ? "eigen kanaal, deels via onze mailbox" : "eigen kanaal, niet via onze mailbox";
+  return `${CHANNEL_NL[ch.kind] ?? ch.kind}; ${how}${ch.note ? ` (${ch.note})` : ""}`;
 }
 
 /** Start cost in euros: one-off and fixed per month before the first sale (Jarne, 22 Dec: "de kosten redelijk hoog"). */
@@ -236,7 +300,8 @@ export const pickWinners = <T extends Ranked>(xs: T[], max: number) => ranked(xs
 
 export const LAB_ABOUT =
   "Jarne is a solo founder in Prague running an 'AI Agency Brain': Claude agents that build and run online businesses. Small budget, little time, " +
-  "no sales work by Jarne himself (outreach the Brain runs on its own, like Crash Explainer's cold e-mail to firms from public registers, is fine), no face on camera, no personal identity on the shops. Goal now: something that SELLS, to the whole English-speaking world.";
+  "no sales work by Jarne himself (outreach the Brain runs on its own, like Crash Explainer's cold e-mail to firms from public registers, is fine, but our one cold-mail mailbox sends only about " +
+  `${MAILBOX_PER_DAY} a day, shared with Crash Explainer and Failure Exhibits), no face on camera, no personal identity on the shops. Goal now: something that SELLS, to the whole English-speaking world.`;
 
 /**
  * How the critic scores (18 Dec): the 15-17 Dec critic was told "be harsh: most raw ideas deserve novelty below 6" with
@@ -248,8 +313,9 @@ export const CRITIC_RUBRIC = [
   "How to score (0-10 each). Be strict but calibrated: score like the anchors below, not harsher by default.",
   "- novelty: is it NEW TO THE BUYER'S MARKET or a new way to deliver it (much cheaper or faster through our own production: animation, video, data, AI agents)? " +
     "Incumbents who charge far more do NOT make it basic: they are the proof. Basic (novelty 0-4) is the generic first idea anyone has in 5 minutes: " +
-    "templates, print-on-demand, quiz packs or printables, a thin AI wrapper or chatbot, a directory with paid listings, a cheap consumer or hobby app or subscription, " +
-    "a freelance service on Fiverr or Upwork, or a near-copy of something Jarne already rejected.",
+    "templates, print-on-demand, quiz packs or printables, a thin AI wrapper or chatbot, a directory with paid listings, a me-too app or subscription with nothing new " +
+    "(the hundredth AI planner, tracker or generator), a freelance service on Fiverr or Upwork, or a near-copy of something Jarne already rejected. " +
+    "A consumer app or a product with its own community is NOT basic for that alone (Jarne, 22 Dec): judge it on what is new, the proof that people pay, and ban risk.",
   "- evidence: does someone ALREADY PAY for a similar result? Adjacent proof counts (competitor or agency prices, case studies, marketplace payouts), with amount and source. " +
     "7-9 = professional buyers demonstrably pay at least our price for a similar result; 5-6 = payers exist but the link is indirect; " +
     "0-4 = nobody is shown paying for anything similar, or the cited evidence is about something else. Our exact product having no revenue yet is normal, not 'unproven'.",
@@ -259,19 +325,24 @@ export const CRITIC_RUBRIC = [
   `- cost = cheapness to start and run, before the first sale. HIGH start cost (Jarne, 22 Dec: the interesting ideas were too expensive to start) means more than about €${MAX_MONTHLY_START_EUR}/month in fixed costs ` +
     `or more than about €${MAX_ONE_OFF_START_EUR} one-off before the first sale (paid data or API licences, paid tools, hardware, stock, staff, ads or sponsorships before anyone buys): score cost 0-2. ` +
     `€20-${MAX_MONTHLY_START_EUR}/month = 4-6; under €20/month with our own pipeline = 8-10. The candidate's startCost field is its own estimate: check it against what the product really needs before the first sale.`,
-  "- timeToSale = speed to the first euro; risk = SAFETY (10 = no legal, platform or ban risk); fit = how much our advantages make it cheap or unique.",
+  "- timeToSale = speed to the first euro, judged on the candidate's firstChannel (how the first customers are reached). " +
+    `Our one cold-mail mailbox sends about ${MAILBOX_PER_DAY} a day and is shared with Crash Explainer and Failure Exhibits, so an idea whose first customers come ONLY through it ` +
+    `(kind own-mailbox) gets timeToSale at most ${MAILBOX_ONLY_MAX_TIME_TO_SALE}: capacity is the bottleneck. An own channel (search demand, a marketplace, a community, an app store, partners) that ` +
+    "already brings buyers scores higher (7-9 when it is shown to work for similar products).",
+  "- risk = SAFETY (10 = no legal, platform or ban risk); fit = how much our advantages make it cheap or unique.",
   "Flags: basic = true only for the generic first-idea kinds above, never just because competitors exist. " +
     "local = true for one city or region, one small country, or a non-English language; one large English-speaking market (the US, the UK, Canada or Australia) is NOT local: Crash Explainer sells to US firms first. " +
     "unproven = true only when evidence is below 5. needsAudience weighs in the scores but never blocks (Jarne, 17 Dec). banRisk = real legal or account-ban risk.",
-  "The bar is Crash Explainer: a professional business buyer with money and a recurring, costly problem pays $300-1,500 per job for something our production makes fast; " +
-    "first buyers reached by e-mail the Brain sends itself to firms from public registers are a real path. Cheap subscriptions for hobbyists are not.",
+  "The bar is Crash Explainer, and professional buyers stay the PREFERRED shape: a business buyer with money and a recurring, costly problem pays $300-1,500 per job for something our production makes fast " +
+    "(2 sales of €1,500 a month are easier than 100 of €50): score such ideas higher on fit and timeToSale. First buyers reached by e-mail the Brain sends itself to firms from public registers are a real path, within the mailbox's capacity. " +
+    "A consumer app or a product with its own community can pass too (Jarne, 22 Dec), when it is new, proven (people already pay for something similar) and without ban risk.",
   `A candidate passes with novelty >= ${MIN.novelty}, evidence >= ${MIN.evidence}, risk >= ${MIN.risk}, cost >= ${MIN.cost} and none of basic, local, unproven or banRisk.`,
 ].join("\n");
 
 /** The critic's system prompt: the rubric, the calibration anchors and the lessons (hard rules and taste). */
 export function criticSystem(guideCritic: string, anchors: string): string {
   return `You are the devil's advocate of an idea lab. ${LAB_ABOUT} Attack every candidate: is it basic (a generic first idea)? local? unproven (nobody pays for anything similar)? ` +
-    "does it need our own audience? legal, platform or ban risk? is the first-10-buyers path real?\n\n" +
+    "does it need our own audience? legal, platform or ban risk? is the first-10-buyers path real, and does it only work through our one mailbox?\n\n" +
     `${CRITIC_RUBRIC}\n\nAnchors (how Jarne decided; score like this):\n${anchors}\n\n${guideCritic}`;
 }
 

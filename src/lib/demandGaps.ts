@@ -8,7 +8,7 @@
 //   Bing Webmaster          monthly Bing impressions of a suggestion (official API, the key the Brain already has; optional)
 //   Wikipedia pageviews     30-day views of the topic's article: how much interest the subject has (official REST API)
 // Each gap becomes evidence of kind "demand-gap" in the bank (IdeaEvidence). Pure: parsing, scoring, the prompt lines.
-import { MAX_MONTHLY_START_EUR, type StartCost, normalizeUrl, similarity } from "./ideaLab.js";
+import { type FirstChannel, MAX_MONTHLY_START_EUR, type StartCost, channelText, normalizeUrl, similarity } from "./ideaLab.js";
 
 export { MAX_MONTHLY_START_EUR, type StartCost };
 
@@ -291,17 +291,26 @@ export const startCostText = (c: StartCost | null | undefined) =>
   c ? `€${Math.round(c.oneOffEur)} eenmalig + €${Math.round(c.monthlyEur)}/maand vóór de eerste verkoop${c.note ? ` (${c.note})` : ""}` : "onbekend";
 
 /** What an idea stores for the dashboard card: the gaps it starts from and its start cost. */
-export interface IdeaDemand { gaps: { query: string; demand: string; answers: string; url: string; source: string; score: number | null }[]; startCost: StartCost | null }
+export interface IdeaDemand {
+  gaps: { query: string; demand: string; answers: string; url: string; source: string; score: number | null }[];
+  startCost: StartCost | null;
+  /** How the first customers are reached and whether that needs our one mailbox (Idea bar widened, 22 Dec). */
+  firstChannel?: FirstChannel | null;
+}
 
-export function ideaDemand(evidence: (DemandLine & { source?: string })[], startCost: StartCost | null): IdeaDemand {
+export function ideaDemand(evidence: (DemandLine & { source?: string })[], startCost: StartCost | null, firstChannel: FirstChannel | null = null): IdeaDemand {
   return {
     gaps: evidence.slice(0, 5).map((e) => ({ query: e.what, demand: e.demand ?? "", answers: e.answers ?? "", url: e.url, source: e.source ?? "", score: e.demandScore ?? null })),
     startCost,
+    firstChannel,
   };
 }
+
+/** The pitch's first-customer line (Jarne, 22 Dec: our one mailbox, 20 a day, is the bottleneck). */
+export const channelSection = (ch: FirstChannel | null | undefined) => `📣 Eerste klanten: ${channelText(ch)}`;
 
 /** The pitch's "Zoekvraag" section (Dutch, plain text), added when the model's body lacks it. */
 export function demandSection(d: IdeaDemand): string {
   const lines = d.gaps.map((g) => `• "${g.query}": ${g.demand}; nu: ${g.answers} (${g.url})`);
-  return `🔎 Zoekvraag (waar mensen naar zoeken of vragen)\n${lines.join("\n") || "• (geen zoekvraag gevonden)"}\n\n💶 Startkosten: ${startCostText(d.startCost)}`;
+  return `🔎 Zoekvraag (waar mensen naar zoeken of vragen)\n${lines.join("\n") || "• (geen zoekvraag gevonden)"}\n\n💶 Startkosten: ${startCostText(d.startCost)}\n\n${channelSection(d.firstChannel)}`;
 }

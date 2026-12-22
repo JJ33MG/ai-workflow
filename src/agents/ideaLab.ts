@@ -16,6 +16,7 @@ import {
   type Concept, type EvidenceLine, type Guidance, type LessonLike, type Scores, type StartCost, CRITIC_RUBRIC, MAX_MONTHLY_START_EUR, evidenceText, CRITIC_TASK, LAB_ABOUT, SCORE_DIMS, SEED_LESSONS, UNFAIR_ADVANTAGES,
   applySignals, buildGuidance, criticCandidateList, criticGates, criticSystem,
   dedupeEvidence, feedbackSignals, guardRetroLesson, labSettings, normalizeUrl, pickWinners, preGates, ranked, scoreboard, totalScore, voteSignals,
+  CHANNEL_KINDS, MAILBOX_ONLY_MAX_TIME_TO_SALE, MAILBOX_PER_DAY, channelScores, firstChannelOf,
   type LabSettings, type Scoreboard, type Signal,
 } from "../lib/ideaLab.js";
 import { CALIBRATION_SET, type CalRow, type CalSummary, calibrationAnchors, calibrationSummary, judgeCalibration, legacyCriticSystem } from "../lib/ideaCalibration.js";
@@ -24,7 +25,7 @@ import {
   type FeedbackRow, type JarneSteer, STEER_SYSTEM, cleanSteer, fallbackSteer, feedbackCalibrationItems, feedbackLine, feedbackLink, steerBlock, steerStale,
 } from "../lib/ideaFeedback.js";
 import { seedFeedback } from "../lib/ideaVotes.js";
-import { type DemandGap, type DemandSource, type IdeaDemand, DEMAND_SOURCES, demandSection, ideaDemand, pickGaps, startCostText, toEvidence } from "../lib/demandGaps.js";
+import { type DemandGap, type DemandSource, type IdeaDemand, DEMAND_SOURCES, channelSection, demandSection, ideaDemand, pickGaps, startCostText, toEvidence } from "../lib/demandGaps.js";
 import { type SourceStatus, collectDemand, objectCache } from "../integrations/demandSources.js";
 import { bingKey } from "../lib/bingWebmaster.js";
 import { SKIPPED_TREND_SOURCES, TREND_SOURCES, type TrendItem, type TrendSource, pickTrends, toTrendEvidence, trendLine } from "../lib/trendScout.js";
@@ -142,7 +143,8 @@ export async function seedLessons(): Promise<void> {
     await db.ideaLesson.upsert({
       where: { key: l.key },
       create: { key: l.key, rule: l.rule, kind: l.kind, polarity: l.polarity, pattern: l.pattern, why: l.why, status: "kept", origin: "seed", keptAt: new Date() },
-      update: l.kind === "hard" ? { rule: l.rule, pattern: l.pattern, kind: "hard", polarity: l.polarity, status: "kept", droppedAt: null } : {},
+      // Taste seeds keep their learned status, but their wording follows Jarne's latest words (22 Dec: the widened idea bar).
+      update: l.kind === "hard" ? { rule: l.rule, pattern: l.pattern, kind: "hard", polarity: l.polarity, status: "kept", droppedAt: null } : { rule: l.rule, why: l.why },
     });
   }
 }
@@ -491,6 +493,7 @@ const ConceptSchema = z.object({
   title: z.string(), oneLiner: z.string(), sells: z.string(), buyer: z.string(), price: z.string(), firstBuyers: z.string(),
   advantage: z.string(), whyNotObvious: z.string(), sector: z.string(), evidenceUrls: z.array(z.string()),
   demandUrls: z.array(z.string()), startCost: z.object({ oneOffEur: z.number(), monthlyEur: z.number(), note: z.string() }),
+  firstChannel: z.object({ kind: z.enum(CHANNEL_KINDS), usesMailbox: z.boolean(), note: z.string() }),
 });
 const GenSchema = z.object({ candidates: z.array(ConceptSchema) });
 const ScoreSchema = z.object({ novelty: z.number(), evidence: z.number(), timeToSale: z.number(), cost: z.number(), risk: z.number(), fit: z.number() });
@@ -589,12 +592,17 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
       "Find a new angle that one of our advantages makes cheap or unique. Go far out of the box: combine unrelated things, serve buyers nobody serves, " +
       "sell to businesses as well as people. Different sectors; at most a quarter about travel, video or games. Everything English-first and international. " +
       "Each must SELL something concrete (buyer, price with a number) and say how the first 10 buyers find it without Jarne doing sales himself (search, marketplaces, or outreach the Brain sends on its own). " +
+      "Professional buyers paying $300-1,500 per job stay the preferred shape, but a consumer app or a product with its own community is welcome too when it is new, proven and safe (Jarne, 22 Dec). " +
+      `firstChannel = how the first customers are reached: kind one of ${CHANNEL_KINDS.join(", ")}; usesMailbox = whether it needs cold e-mail from our one mailbox ` +
+      `(about ${MAILBOX_PER_DAY} a day, already shared by Crash Explainer and Failure Exhibits, so an idea that only works through it gets timeToSale at most ${MAILBOX_ONLY_MAX_TIME_TO_SALE}); ` +
+      "note = where exactly (which search, store, community or partner). Prefer ideas with their own channel. " +
       "whyNotObvious: why Jarne would not have thought of it himself. Keep fields short (max 25 words each).\n\n" +
       `Already proposed (never repeat or rephrase):\n${past.slice(0, 120).map((t) => `- ${t}`).join("\n") || "- none"}`,
   });
   const rows: Row[] = gen.candidates.slice(0, count).map((c, i) => {
     const concept: Concept = { ...c, evidenceUrls: (c.evidenceUrls ?? []).slice(0, 5), demandUrls: (c.demandUrls ?? []).slice(0, 5),
       ...(c.startCost ? { startCost: { oneOffEur: Number(c.startCost.oneOffEur) || 0, monthlyEur: Number(c.startCost.monthlyEur) || 0, note: String(c.startCost.note ?? "").slice(0, 160) } } : {}) };
+    concept.firstChannel = firstChannelOf(concept);
     return { id: String(i), concept, scores: { novelty: 0, evidence: 0, timeToSale: 0, cost: 0, risk: 0, fit: 0 }, total: 0, verdict: "rejected",
       gates: preGates(concept, { lessons, bankUrls, pastTitles: past, demandUrls }) };
   });
@@ -618,7 +626,7 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
         const c = crit.reviews.find((x) => String(x.index) === r.id);
         const t = taste.judgements.find((x) => String(x.index) === r.id);
         if (!c) { r.gates.push("niet beoordeeld door de criticus"); continue; }
-        r.scores = { ...c.scores, ...(t ? { taste: t.taste } : {}) };
+        r.scores = channelScores({ ...c.scores, ...(t ? { taste: t.taste } : {}) }, r.concept.firstChannel);
         r.total = totalScore(r.scores);
         r.critic = c.attack.slice(0, 400);
         r.taste = t?.reason.slice(0, 300);
@@ -641,7 +649,7 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
         if (!d) continue;
         r.rebuttal = d.rebuttal.slice(0, 400);
         r.debate = d.summary.slice(0, 500);
-        r.scores = { ...d.scores, ...(r.scores.taste != null ? { taste: r.scores.taste } : {}) };
+        r.scores = channelScores({ ...d.scores, ...(r.scores.taste != null ? { taste: r.scores.taste } : {}) }, r.concept.firstChannel);
         r.total = totalScore(r.scores);
         r.gates.push(...criticGates(r.scores, { basic: false, local: false, unproven: false, needsAudience: false, banRisk: false }));
         if (d.verdict === "fail") r.gates.push("verloor het debat");
@@ -666,18 +674,20 @@ export async function runLab(o: { origin?: "daily" | "topic"; topic?: string; no
     const ev = evidence.filter((e) => citedUrls.has(e.url));
     const gapsEv = ev.filter((e) => e.kind === "demand-gap");
     const moneyEv = ev.filter((e) => e.kind !== "demand-gap");
-    const demandInfo: IdeaDemand = ideaDemand(gapsEv, w.concept.startCost ?? null);
+    const demandInfo: IdeaDemand = ideaDemand(gapsEv, w.concept.startCost ?? null, w.concept.firstChannel ?? null);
     const p = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_pitch", model: config.models.mid, effort: "medium", schema: PitchSchema, maxTokens: 6000,
       system: `You write a pitch for Jarne in Dutch, on his phone (Telegram). ${ABOUT} Honest about money, never promise income.`,
       prompt: `Idea: ${JSON.stringify(w.concept)}\nDemand (what people search or ask):\n${gapsEv.map((e) => `- ${evidenceText(e)}`).join("\n") || "- (none cited)"}\n` +
         `Evidence of payment:\n${moneyEv.map((e) => `- ${e.what} (${e.payer}, ${e.amount}) ${e.url}`).join("\n")}\nStart cost: ${startCostText(w.concept.startCost)}\nDebate: ${w.debate}\nCritic: ${w.critic}\n\n` +
         "body: the full pitch, max 3000 characters, short sentences, with these headed sections: 💡 title line; Het idee; " +
         "🔎 Zoekvraag (what people search or ask, how often, what answers exist now, with the source domain); Wat we verkopen en aan wie (prijs); " +
-        "Waarom je hier zelf niet op kwam; Bewijs (with the $ figure and the source domain); De eerste 10 kopers; Waarom wij (our advantage); " +
+        "Waarom je hier zelf niet op kwam; Bewijs (with the $ figure and the source domain); 📣 Eerste klanten (the firstChannel: how the first 10 buyers are reached and whether it needs our one mailbox of 20 a day); Waarom wij (our advantage); " +
         "💶 Startkosten (one-off and per month before the first sale) en tijd tot de eerste euro; Wat de criticus zei (and the answer); Eerste stap. " +
         "The other fields: short versions (summary max 20 words, money with a monthly range, cost = the start cost)." });
     // The demand evidence is always in the pitch, also when the model left the section out.
-    const body = /Zoekvraag/i.test(p.body) || !demandInfo.gaps.length ? p.body : `${p.body.trim()}\n\n${demandSection(demandInfo)}`;
+    const withDemand = /Zoekvraag/i.test(p.body) || !demandInfo.gaps.length ? p.body : `${p.body.trim()}\n\n${demandSection(demandInfo)}`;
+    // ... and how the first customers are reached (Idea bar widened, 22 Dec).
+    const body = /Eerste klanten/i.test(withDemand) ? withDemand : `${withDemand.trim()}\n\n${channelSection(demandInfo.firstChannel)}`;
     const input: PitchInput = { kind: "new_business", origin: "pitch", title: w.concept.title.slice(0, 120), summary: p.summary.slice(0, 2000), whyNow: p.whyNow.slice(0, 2000),
       money: p.money.slice(0, 2000), cost: p.cost.slice(0, 1000), effort: p.effort.slice(0, 100), firstStep: p.firstStep.slice(0, 2000), risks: p.risks.slice(0, 2000), outsideBox: true,
       sources: [...gapsEv, ...moneyEv].map((e) => ({ url: e.url, title: `${e.kind === "demand-gap" ? "Zoekvraag: " : ""}${e.what}`.slice(0, 200) })).slice(0, 6), body: body.slice(0, 3800),

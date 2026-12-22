@@ -226,3 +226,62 @@ describe("pre-gates from search demand and start cost (Jarne, 22 Dec)", async ()
     expect(L.criticGates({ novelty: 8, evidence: 8, timeToSale: 8, cost: 2, risk: 8, fit: 8 }, { basic: false, local: false, unproven: false, needsAudience: false, banRisk: false })).toEqual(["te duur om te starten"]);
   });
 });
+
+describe("Idea bar widened (Jarne, 22 Dec): consumer apps and communities may pass; the first-customer channel counts", async () => {
+  const L = await import("../src/lib/ideaLab.js");
+
+  it("professional buyers stay preferred, but a consumer app or community is no longer basic for that alone", () => {
+    expect(L.CRITIC_RUBRIC).not.toMatch(/a cheap consumer or hobby app or subscription/);
+    expect(L.CRITIC_RUBRIC).not.toMatch(/Cheap subscriptions for hobbyists are not/);
+    expect(L.CRITIC_RUBRIC).toMatch(/consumer app or a product with its own community is NOT basic/i);
+    expect(L.CRITIC_RUBRIC).toMatch(/PREFERRED shape/);
+    // The real "basic" kinds stay: thin wrappers, templates, me-too apps with nothing new.
+    expect(L.CRITIC_RUBRIC).toMatch(/thin AI wrapper/);
+    expect(L.CRITIC_RUBRIC).toMatch(/me-too/);
+    const crash = L.SEED_LESSONS.find((x) => x.key === "taste-like-crash-explainer")!;
+    expect(crash.rule).not.toMatch(/Geen goedkope abonnementjes/);
+    expect(crash.rule).toMatch(/community/);
+    expect(L.SEED_LESSONS.find((x) => x.key === "taste-own-channel")).toMatchObject({ kind: "taste", polarity: "prefer" });
+  });
+
+  it("the rubric scores timeToSale on the first-customer channel: our one mailbox (20 a day, shared) lower, an own channel higher", () => {
+    expect(L.CRITIC_RUBRIC).toMatch(/firstChannel/);
+    expect(L.CRITIC_RUBRIC).toMatch(/20 a day/);
+    expect(L.CRITIC_RUBRIC).toMatch(/Crash Explainer and Failure Exhibits/);
+    expect(L.CRITIC_RUBRIC).toContain(`timeToSale at most ${L.MAILBOX_ONLY_MAX_TIME_TO_SALE}`);
+    expect(L.LAB_ABOUT).toMatch(/20 a day/);
+  });
+
+  it("knows the channel kinds and normalises a stated or missing channel", () => {
+    expect([...L.CHANNEL_KINDS].sort()).toEqual(["app-store", "community", "marketplace", "other", "own-mailbox", "partners", "search"]);
+    expect(L.firstChannelOf(concept({ firstChannel: { kind: "app-store", usesMailbox: false, note: "App Store search" } }))).toEqual({ kind: "app-store", usesMailbox: false, note: "App Store search" });
+    // An unknown kind becomes "other"; the mailbox kind always uses the mailbox.
+    expect(L.firstChannelOf(concept({ firstChannel: { kind: "tiktok" as never, usesMailbox: false, note: "x" } })).kind).toBe("other");
+    expect(L.firstChannelOf(concept({ firstChannel: { kind: "own-mailbox", usesMailbox: false, note: "" } })).usesMailbox).toBe(true);
+    // Older concepts without the field: read from firstBuyers.
+    expect(L.firstChannelOf(concept({ firstBuyers: "the Brain e-mails injury firms from public bar registers" }))).toMatchObject({ kind: "own-mailbox", usesMailbox: true });
+    expect(L.firstChannelOf(concept({ firstBuyers: "Apify Store search and free trial runs" })).kind).toBe("marketplace");
+    expect(L.firstChannelOf(concept({ firstBuyers: "SEO page per city + shelter widgets" })).kind).toBe("search");
+    expect(L.firstChannelOf(concept({ firstBuyers: "posts in r/geoguessr and a Discord league" })).kind).toBe("community");
+  });
+
+  it("an idea that only works through our mailbox gets at most 5 on timeToSale; an own channel is not capped", () => {
+    const s = { novelty: 8, evidence: 8, timeToSale: 8, cost: 8, risk: 8, fit: 8 };
+    const mail = L.firstChannelOf(concept({ firstBuyers: "the Brain e-mails agencies from state registers" }));
+    expect(L.channelScores(s, mail).timeToSale).toBe(L.MAILBOX_ONLY_MAX_TIME_TO_SALE);
+    expect(L.channelScores({ ...s, timeToSale: 3 }, mail).timeToSale).toBe(3);
+    expect(L.channelScores(s, { kind: "search", usesMailbox: true, note: "" }).timeToSale).toBe(8);
+    expect(L.channelScores(s, { kind: "marketplace", usesMailbox: false, note: "" })).toEqual(s);
+  });
+
+  it("says the channel in one Dutch line for the pitch", () => {
+    expect(L.channelText({ kind: "own-mailbox", usesMailbox: true, note: "injury firms from bar registers" })).toMatch(/onze ene mailbox.*20 per dag.*\(injury firms from bar registers\)/);
+    expect(L.channelText({ kind: "app-store", usesMailbox: false, note: "" })).toMatch(/app stores.*eigen kanaal, niet via onze mailbox/);
+    expect(L.channelText({ kind: "search", usesMailbox: true, note: "" })).toMatch(/deels via onze mailbox/);
+    expect(L.channelText(null)).toBe("niet opgegeven");
+  });
+
+  it("no consumer-only gate: a consumer app with good scores passes the critic gates", () => {
+    expect(L.criticGates({ novelty: 7, evidence: 7, timeToSale: 7, cost: 9, risk: 8, fit: 8 }, { basic: false, local: false, unproven: false, needsAudience: true, banRisk: false })).toEqual([]);
+  });
+});

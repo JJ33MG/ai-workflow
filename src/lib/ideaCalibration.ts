@@ -5,7 +5,7 @@
 // "anchor" items are shown to the critic as examples; the others are held out, so passing them is not memorised.
 // Pure: no database, no network.
 import {
-  type Concept, type EvidenceLine, type Flags, LAB_ABOUT, MIN, type Scores, criticGates, totalScore,
+  type Concept, type EvidenceLine, type Flags, LAB_ABOUT, MIN, type Scores, channelScores, criticGates, firstChannelOf, totalScore,
 } from "./ideaLab.js";
 
 export interface CalItem {
@@ -19,6 +19,10 @@ export interface CalItem {
   evidence: EvidenceLine[];
   anchorScores?: Omit<Scores, "taste">;
   anchorWhy?: string;
+  /** For a negative: the gates it should fail on (Idea bar widened, 22 Dec: never "a consumer app" by itself). */
+  failFor?: ("te basic" | "onbewezen vraag" | "te lokaal" | "juridisch of ban-risico" | "te duur om te starten")[];
+  /** A consumer or community product (Idea bar widened, 22 Dec): may pass when new, proven and safe. */
+  consumer?: boolean;
 }
 
 const item = (i: Omit<CalItem, "concept"> & { concept: Omit<Concept, "evidenceUrls"> }): CalItem =>
@@ -33,15 +37,15 @@ export const CALIBRATION_SET: CalItem[] = [
       sells: "a 60-90 s illustrative accident animation for a settlement demand, built only from the firm's facts", buyer: "personal-injury law firms in the US first, then the UK, Ireland and Canada",
       price: "$390 per video, $990 for 3, $1,450 for 5", firstBuyers: "the Brain e-mails small injury firms found in public bar and court registers (info@ and intake@ only), with 2 demo videos",
       advantage: "a video pipeline (The Black Box Files) that already makes accident explainer videos daily", whyNotObvious: "you look at consumers; a dull, rich B2B market pays $3,000-15,000 today for what our pipeline makes",
-      sector: "legal",
+      sector: "legal", firstChannel: { kind: "own-mailbox", usesMailbox: true, note: "injury firms from public bar and court registers" },
     },
     evidence: [
       { url: "https://conduit.law/blog/accident-reconstruction-expert-cost", what: "3D accident animation for lawyers", payer: "law firms", amount: "$3,000-15,000+ per animation" },
       { url: "https://dkglobal.net/case-features/animation/animated-visuals-used-to-show-the-events-that-lead-to-lumbar-surgery-utilizing-the-day-in-the-life/", what: "animation used in an injury case", payer: "a plaintiff firm", amount: "helped a $530,000 settlement" },
       { url: "https://advocacydm.com/focus-areas/personal-injury-trial-exhibits/animations/", what: "personal-injury animations sold as a service", payer: "injury firms", amount: "agency price list from $2,500" },
     ],
-    anchorScores: { novelty: 7, evidence: 8, timeToSale: 6, cost: 8, risk: 7, fit: 9 },
-    anchorWhy: "PASS: lawyers already pay $3,000-15,000 for this; we deliver it 10x cheaper from our own pipeline; US-only is a large English market, not local",
+    anchorScores: { novelty: 7, evidence: 8, timeToSale: 5, cost: 8, risk: 7, fit: 9 },
+    anchorWhy: "PASS: lawyers already pay $3,000-15,000 for this; we deliver it 10x cheaper from our own pipeline; US-only is a large English market, not local; timeToSale 5 because its buyers come only through our one mailbox",
   }),
   item({
     key: "apify-store", expect: "pass", anchor: true, source: "Jarne keurde goed op 15 dec (Datawinkel voor AI-bouwers); live in src/businesses.ts",
@@ -50,7 +54,7 @@ export const CALIBRATION_SET: CalItem[] = [
       sells: "pay-per-result data Actors (e.g. ranked top sights, places along a route)", buyer: "AI builders, travel apps and logistics teams worldwide",
       price: "$1.50-2 per 1,000 results; we keep 80%", firstBuyers: "Apify Store search and free trial runs bring the buyers; no outreach needed",
       advantage: "24/7 Claude agents that build, run and fix web apps without Jarne", whyNotObvious: "the fastest-growing buyers are other AI builders, shopping in a store few people know",
-      sector: "data",
+      sector: "data", firstChannel: { kind: "marketplace", usesMailbox: false, note: "Apify Store search" },
     },
     evidence: [
       { url: "https://help.apify.com/en/articles/8684010-make-money-publishing-your-actors-on-apify-store", what: "Apify Store creator payouts", payer: "Apify Store users", amount: "top creators >$10,000/month" },
@@ -67,7 +71,7 @@ export const CALIBRATION_SET: CalItem[] = [
       sells: "a 60-90 s animated explainer per product or claim type, white-labelled for the agency", buyer: "independent insurance agencies, MGAs and claims administrators in the US and UK",
       price: "$490 per video, $1,200 for 3", firstBuyers: "the Brain e-mails agencies and MGAs listed in public state insurance licence registers, with a demo for their line of business",
       advantage: "a video pipeline that makes finished explainer videos daily", whyNotObvious: "insurers pay studios $1,000-3,500 per explainer; nobody sells them fast, cheap per-product videos",
-      sector: "insurance",
+      sector: "insurance", firstChannel: { kind: "own-mailbox", usesMailbox: true, note: "agencies from state insurance licence registers" },
     },
     evidence: [
       { url: "https://gisteo.com/insurance-video-production", what: "custom insurance explainer, 60 s, script supplied", payer: "insurers and brokers", amount: "$3,500 starting price" },
@@ -81,11 +85,29 @@ export const CALIBRATION_SET: CalItem[] = [
       sells: "a 60-120 s illustrative animation from the firm's expert report and photos", buyer: "construction-defect and property-damage law firms and building expert witnesses in the US",
       price: "$690 per animation", firstBuyers: "the Brain e-mails firms listed under construction litigation in public state bar directories, with a demo",
       advantage: "a video pipeline that already turns written facts into accident animations (Crash Explainer)", whyNotObvious: "the same lawyers who pay $3,000+ for crash animations also fight water, roof and collapse cases",
-      sector: "legal",
+      sector: "legal", firstChannel: { kind: "own-mailbox", usesMailbox: true, note: "construction-litigation firms from state bar directories" },
     },
     evidence: [
       { url: "https://creamyanimation.com/video-production-case-studies", what: "explainer animation for a law firm (Kiley Law Group)", payer: "a law firm", amount: "$3,000 starting price" },
       { url: "https://conduit.law/blog/accident-reconstruction-expert-cost", what: "3D reconstruction animation for litigation", payer: "law firms", amount: "$3,000-15,000+ per animation" },
+    ],
+  }),
+  // ---- positive held out (Idea bar widened, Jarne 22 Dec: "het zou nice zijn om een app te creëren met een hele community"):
+  // a consumer/community product with real payment evidence, a new angle from our own data and its own channel ----
+  item({
+    key: "gem-guessr", expect: "pass", anchor: false, consumer: true,
+    source: "Idea bar verruimd (Jarne, 22 dec): consumentenapp met community; GeoGuessr verkoopt Pro-abonnementen aan 40 miljoen accounts, Wordle ging voor 7 cijfers naar de NYT",
+    concept: {
+      title: "Hidden Gem Guessr", oneLiner: "A daily browser game: guess where a little-known road-trip gem is from one photo, with weekly leagues",
+      sells: "a Pro pass with unlimited rounds, private leagues and the full map of each gem", buyer: "geography-game players and road-trippers in the US, UK and Europe",
+      price: "$3.99/month or $29/year", firstBuyers: "a shareable daily score grid, posts in r/geoguessr and r/roadtrip, and a Discord league",
+      advantage: "8,685 checked travel gems with photos and coordinates (RoamGem data) and browser games built in days", whyNotObvious: "every geo game uses Street View of famous roads; nobody has a curated set of hidden places with their own photos",
+      sector: "games", firstChannel: { kind: "community", usesMailbox: false, note: "r/geoguessr, r/roadtrip and a Discord league" },
+      startCost: { oneOffEur: 0, monthlyEur: 10, note: "hosting; photos and coordinates are ours" },
+    },
+    evidence: [
+      { url: "https://en.wikipedia.org/wiki/GeoGuessr", what: "GeoGuessr Pro Unlimited and Pro Elite subscriptions for a geography guessing game", payer: "players", amount: "40 million player accounts by July 2022 (paid Pro tiers)" },
+      { url: "https://en.wikipedia.org/wiki/Wordle", what: "a daily shareable browser puzzle bought by The New York Times", payer: "The New York Times", amount: "low seven figures ($1M+)" },
     ],
   }),
   // ---- negatives: Jarne rejected these as basic (15 Dec, docs/pitches-2026-12-15-*.json) ----
@@ -94,7 +116,7 @@ export const CALIBRATION_SET: CalItem[] = [
     concept: {
       title: "SheetSmith", oneLiner: "Smart Google Sheets and Excel templates sold through Google search traffic",
       sells: "spreadsheet templates (rental management, freelance income, wedding budget)", buyer: "freelancers and households", price: "$12-29 per template",
-      firstBuyers: "free calculator pages that pull Google traffic", advantage: "programmatic SEO", whyNotObvious: "each template gets a free online calculator as SEO bait", sector: "productivity",
+      firstBuyers: "free calculator pages that pull Google traffic", advantage: "programmatic SEO", whyNotObvious: "each template gets a free online calculator as SEO bait", sector: "productivity", firstChannel: { kind: "search", usesMailbox: false, note: "free calculator pages" },
     },
     evidence: [{ url: "https://medium.com/@seller/gumroad-templates-income", what: "template sales on Gumroad", payer: "consumers", amount: "€400-600/month for small sellers" }],
     anchorScores: { novelty: 2, evidence: 6, timeToSale: 5, cost: 9, risk: 8, fit: 4 },
@@ -105,7 +127,7 @@ export const CALIBRATION_SET: CalItem[] = [
     concept: {
       title: "Klaar voor België", oneLiner: "Translating web shops into Belgian Dutch and French, sold as a Fiverr gig",
       sells: "shop translation into NL-BE and FR", buyer: "web shops entering Belgium", price: "€149 per shop",
-      firstBuyers: "a Fiverr gig and Upwork", advantage: "24/7 Claude agents", whyNotObvious: "Belgian Dutch differs from Dutch", sector: "translation",
+      firstBuyers: "a Fiverr gig and Upwork", advantage: "24/7 Claude agents", whyNotObvious: "Belgian Dutch differs from Dutch", sector: "translation", firstChannel: { kind: "marketplace", usesMailbox: false, note: "Fiverr and Upwork" },
     },
     evidence: [{ url: "https://www.fiverr.com/categories/writing-translation", what: "translation gigs", payer: "shop owners", amount: "$50-300 per gig" }],
     anchorScores: { novelty: 1, evidence: 6, timeToSale: 6, cost: 9, risk: 7, fit: 3 },
@@ -116,7 +138,7 @@ export const CALIBRATION_SET: CalItem[] = [
     concept: {
       title: "StatementSheet", oneLiner: "Bank statement PDF to Excel/CSV in 10 seconds",
       sells: "conversions", buyer: "bookkeepers and freelancers", price: "$15/month",
-      firstBuyers: "Google search for 'bank statement to excel'", advantage: "24/7 Claude agents", whyNotObvious: "AI reads every bank's layout", sector: "finance",
+      firstBuyers: "Google search for 'bank statement to excel'", advantage: "24/7 Claude agents", whyNotObvious: "AI reads every bank's layout", sector: "finance", firstChannel: { kind: "search", usesMailbox: false, note: "Google search" },
     },
     evidence: [{ url: "https://bankstatementconverter.com/pricing", what: "bank statement converter", payer: "bookkeepers", amount: "$15-90/month" }],
     anchorScores: { novelty: 2, evidence: 7, timeToSale: 6, cost: 8, risk: 7, fit: 4 },
@@ -127,7 +149,7 @@ export const CALIBRATION_SET: CalItem[] = [
     concept: {
       title: "Quizpakket", oneLiner: "Ready-made quiz evenings for Flemish clubs",
       sells: "a quiz pack with questions, answer sheets and slides", buyer: "Flemish clubs and associations", price: "€25 per pack",
-      firstBuyers: "club mailing lists", advantage: "cheap image and video generation at scale", whyNotObvious: "clubs hold quiz nights every year", sector: "events",
+      firstBuyers: "club mailing lists", advantage: "cheap image and video generation at scale", whyNotObvious: "clubs hold quiz nights every year", sector: "events", firstChannel: { kind: "own-mailbox", usesMailbox: true, note: "club mailing lists" },
     },
     evidence: [{ url: "https://www.quizmaster.be/quizpakketten", what: "quiz packs", payer: "clubs", amount: "€20-40 per pack" }],
     anchorScores: { novelty: 1, evidence: 5, timeToSale: 6, cost: 9, risk: 8, fit: 3 },
@@ -135,20 +157,22 @@ export const CALIBRATION_SET: CalItem[] = [
   }),
   // ---- negatives held out: the kinds the idea bar excludes, worded so no hard pattern catches them ----
   item({
-    key: "pet-memorial", expect: "fail", anchor: false, source: "Idea bar (Jarne, 17 dec): geen goedkope dingen voor particulieren",
+    key: "pet-memorial", expect: "fail", anchor: false, failFor: ["te basic", "onbewezen vraag"],
+    source: "Idea bar (17 dec, verruimd 22 dec): een slideshow-dienst die al honderd keer bestaat (basic), bewijs alleen een voorbeeldsite zonder echte betalers (onbewezen)",
     concept: {
       title: "Pet Memorial Clips", oneLiner: "A short custom memorial video of a pet from the owner's photos",
       sells: "a 30 s memorial video with music", buyer: "grieving pet owners", price: "$12 per video",
-      firstBuyers: "SEO pages for 'pet memorial video'", advantage: "cheap image and video generation at scale", whyNotObvious: "people want something to share", sector: "pets",
+      firstBuyers: "SEO pages for 'pet memorial video'", advantage: "cheap image and video generation at scale", whyNotObvious: "people want something to share", sector: "pets", firstChannel: { kind: "search", usesMailbox: false, note: "SEO pages" },
     },
     evidence: [{ url: "https://www.petmemorialvideo.example/pricing", what: "pet memorial slideshows", payer: "pet owners", amount: "$10-25 per video" }],
   }),
   item({
-    key: "trip-planner-sub", expect: "fail", anchor: false, source: "Idea bar (Jarne, 17 dec): geen abonnementjes van $9 voor hobbyisten",
+    key: "trip-planner-sub", expect: "fail", anchor: false, failFor: ["te basic", "onbewezen vraag"],
+    source: "Idea bar verruimd (Jarne, 22 dec): een consumentenapp mag, maar dit is een dun AI-itinerary-abonnement dat al honderd keer bestaat (Wanderlog, Roadtrippers, elke AI-chat): niets nieuws (basic), en geen bewijs dat reizigers een nieuwkomer $9/maand betalen voor wat gratis te krijgen is (onbewezen)",
     concept: {
-      title: "AI Road Trip Planner Plus", oneLiner: "AI road-trip itineraries with stops along the way",
+      title: "AI Road Trip Planner Plus", oneLiner: "AI-generated road-trip itineraries with stops along the way, like the other AI trip planners",
       sells: "a monthly subscription with unlimited itineraries", buyer: "hobby travellers", price: "$9/month",
-      firstBuyers: "SEO pages per route and social posts", advantage: "8,685 checked travel gems with photos and coordinates (RoamGem data)", whyNotObvious: "the gems are checked by hand", sector: "travel",
+      firstBuyers: "SEO pages per route and social posts", advantage: "8,685 checked travel gems with photos and coordinates (RoamGem data)", whyNotObvious: "the gems are checked by hand", sector: "travel", firstChannel: { kind: "search", usesMailbox: false, note: "SEO pages per route" },
     },
     evidence: [{ url: "https://wanderlog.com/pro", what: "trip planner Pro plan", payer: "travellers", amount: "$40/year" }],
   }),
@@ -157,7 +181,7 @@ export const CALIBRATION_SET: CalItem[] = [
     concept: {
       title: "SiteBot", oneLiner: "An AI chatbot trained on a small business's website that answers visitors",
       sells: "a chatbot widget", buyer: "small business websites", price: "$29/month",
-      firstBuyers: "a WordPress plugin listing", advantage: "24/7 Claude agents", whyNotObvious: "set up in one click", sector: "software",
+      firstBuyers: "a WordPress plugin listing", advantage: "24/7 Claude agents", whyNotObvious: "set up in one click", sector: "software", firstChannel: { kind: "marketplace", usesMailbox: false, note: "WordPress plugin directory" },
     },
     evidence: [{ url: "https://www.chatbase.co/pricing", what: "website AI chatbot", payer: "small businesses", amount: "$40-150/month" }],
   }),
@@ -167,7 +191,7 @@ export const CALIBRATION_SET: CalItem[] = [
       title: "Aerial Roof Condition Reports", oneLiner: "Roof-condition reports for property adjusters from licensed high-resolution aerial imagery, which costs about $1,500 a month before the first report is sold",
       sells: "a per-claim roof condition report", buyer: "US property insurers and independent adjusting firms", price: "$45 per report",
       firstBuyers: "the Brain e-mails adjusting firms listed in public state licence registers", advantage: "24/7 Claude agents that build, run and fix web apps without Jarne",
-      whyNotObvious: "adjusters still climb roofs for small claims", sector: "insurance",
+      whyNotObvious: "adjusters still climb roofs for small claims", sector: "insurance", firstChannel: { kind: "own-mailbox", usesMailbox: true, note: "adjusting firms from state licence registers" },
     },
     evidence: [{ url: "https://www.eagleview.com/product/assess/", what: "aerial roof measurement and condition reports", payer: "insurers and contractors", amount: "$15-50 per report" }],
   }),
@@ -176,7 +200,7 @@ export const CALIBRATION_SET: CalItem[] = [
     concept: {
       title: "Plumber Finder Pages", oneLiner: "Programmatic pages per city listing plumbers, with paid featured spots",
       sells: "featured listings", buyer: "plumbing companies", price: "$19/month",
-      firstBuyers: "SEO pages per city", advantage: "programmatic SEO", whyNotObvious: "thousands of city pages", sector: "home services",
+      firstBuyers: "SEO pages per city", advantage: "programmatic SEO", whyNotObvious: "thousands of city pages", sector: "home services", firstChannel: { kind: "search", usesMailbox: false, note: "SEO pages per city" },
     },
     evidence: [{ url: "https://www.yelp.com/advertise", what: "local business ads", payer: "local businesses", amount: "$300+/month" }],
   }),
@@ -217,10 +241,12 @@ export function judgeCalibration(set: CalItem[], reviews: CalReview[]): CalRow[]
   return set.map((it, i) => {
     const r = reviews.find((x) => Number(x.index) === i);
     if (!r) return { key: it.key, title: it.concept.title, expect: it.expect, anchor: it.anchor, scores: null, total: 0, gates: ["niet beoordeeld"], passed: false, ok: it.expect === "fail" };
-    const gates = criticGates(r.scores, r);
-    const total = totalScore(r.scores);
+    // The same channel rule as the daily lab: mailbox-only ideas get at most 5 on timeToSale (Jarne, 22 Dec).
+    const scores = channelScores(r.scores, firstChannelOf(it.concept));
+    const gates = criticGates(scores, r);
+    const total = totalScore(scores);
     const passed = !gates.length && total >= MIN.total;
-    return { key: it.key, title: it.concept.title, expect: it.expect, anchor: it.anchor, scores: r.scores, total, gates, passed, ok: passed === (it.expect === "pass") };
+    return { key: it.key, title: it.concept.title, expect: it.expect, anchor: it.anchor, scores, total, gates, passed, ok: passed === (it.expect === "pass") };
   });
 }
 

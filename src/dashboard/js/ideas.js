@@ -75,14 +75,31 @@ const euro = (x) => `€${Math.round(Number(x) || 0)}`;
 export const startCostLine = (c) => (c ? `${euro(c.oneOffEur)} eenmalig + ${euro(c.monthlyEur)}/maand vóór de eerste verkoop${c.note ? ` (${c.note})` : ""}` : "niet opgegeven");
 const safeUrl = (u) => (/^https?:\/\//.test(u ?? "") ? u : null);
 
+// The first-customer channel (Idea bar widened, Jarne 22 Dec: our one mailbox sends about 20 a day). Same words as channelText in src/lib/ideaLab.ts.
+const CHANNEL_NL = {
+  "own-mailbox": "onze ene mailbox (cold e-mail, 20 per dag, gedeeld met Crash Explainer en Failure Exhibits)",
+  search: "zoekverkeer (Google, Bing)",
+  marketplace: "een marktplaats",
+  community: "communities (Reddit, Discord, forums)",
+  "app-store": "app stores",
+  partners: "partners en doorverwijzers",
+  other: "een ander kanaal",
+};
+export const channelLine = (ch) => {
+  if (!ch?.kind) return "niet opgegeven";
+  const how = ch.kind === "own-mailbox" ? "telt mee in onze mailboxcapaciteit" : ch.usesMailbox ? "eigen kanaal, deels via onze mailbox" : "eigen kanaal, niet via onze mailbox";
+  return `${CHANNEL_NL[ch.kind] ?? ch.kind}; ${how}${ch.note ? ` (${ch.note})` : ""}`;
+};
+
 export function demandBlock(d) {
-  if (!d || (!d.gaps?.length && !d.startCost)) return null;
+  if (!d || (!d.gaps?.length && !d.startCost && !d.firstChannel)) return null;
   return h("div", { class: "idea-demand" },
     h("p", { class: "flush" }, h("strong", {}, "🔎 Zoekvraag: "), d.gaps?.length ? "waar mensen naar zoeken of vragen, met weinig goede antwoorden" : "geen vraaggat geciteerd"),
     d.gaps?.length ? h("ul", { class: "idea-sources" }, d.gaps.map((g) => h("li", {},
       safeUrl(g.url) ? h("a", { href: g.url, target: "_blank", rel: "noopener noreferrer" }, `"${g.query}"`) : `"${g.query}"`,
       h("span", { class: "muted" }, ` · ${SRC_NL[(g.source ?? "").replace(/^demand:/, "")] ?? ""}${g.demand ? ` · ${g.demand}` : ""}${g.answers ? ` · nu: ${g.answers}` : ""}`)))) : null,
-    h("p", {}, h("strong", {}, "💶 Startkosten: "), startCostLine(d.startCost)));
+    h("p", {}, h("strong", {}, "💶 Startkosten: "), startCostLine(d.startCost)),
+    d.firstChannel ? h("p", {}, h("strong", {}, "📣 Eerste klanten: "), channelLine(d.firstChannel)) : null);
 }
 
 function card(i, feedback = []) {
