@@ -5,13 +5,14 @@ import { DOCS, docPath } from "../src/lib/docsPage.js";
 
 describe("docs page", () => {
   it("serves only the listed documents", () => {
-    expect(DOCS.map((d) => d.id)).toEqual(["werklijst", "testers", "launch-posts", "where-to-share", "pixels", "partners", "crash-steps", "apify-steps", "apify-index", "jarne-week", "vastgoed-cabins", "rank-and-rent"]);
+    expect(DOCS.map((d) => d.id)).toEqual(["werklijst", "testers", "launch-posts", "where-to-share", "pixels", "partners", "crash-steps", "apify-steps", "apify-index", "jarne-week", "vastgoed-cabins", "rank-and-rent", "amazon-automatiseren"]);
     for (const d of DOCS) expect(existsSync(d.file), d.file).toBe(true);   // the steps docs linked from "Mijn to-do" exist
     expect(docPath("/app", "werklijst")).toBe("/app/docs/werklijst.md");
     expect(docPath("/app", "testers")).toBe("/app/docs/roamgem-launch/testers.md");
     expect(docPath("/app", "jarne-week")).toBe("/app/docs/jarne-todo-21dec.md");
     expect(docPath("/app", "vastgoed-cabins")).toBe("/app/docs/vastgoed-cabins-onderzoek-2026-12.md");
     expect(docPath("/app", "rank-and-rent")).toBe("/app/docs/rank-and-rent-europa-2026-12.md");
+    expect(docPath("/app", "amazon-automatiseren")).toBe("/app/docs/amazon-automatiseren-onderzoek-2026-12.md");
     expect(docPath("/app", "../.env")).toBeNull();
   });
 });
