@@ -63,11 +63,16 @@ export interface PrivatizeResult {
  * library knows (a RoamGem library row's YouTube link, or an upload whose title is a library row's YouTube title).
  * Safe to re-run: what is already private is left alone.
  */
+/** "RoamGem 39: ..." and later is the new mix format; a title without a number counts as new (kept, the safe side). */
+export const NEW_FORMAT_FROM = 39;
+export const isNewFormat = (title: string) => { const m = /RoamGem (\d+)\b/.exec(title); return !m || Number(m[1]) >= NEW_FORMAT_FROM; };
+
 export async function privatizeChannel(o: { channel: string; keepVideoIds?: string[]; dryRun?: boolean }, api: ResetApi = ytApi, dryRunCfg = config.dryRun): Promise<PrivatizeResult> {
   const ch = channelOf(o.channel);
   const dryRun = Boolean(o.dryRun) || dryRunCfg;
   const { channelId, token } = await accessFor(ch.business, api);
-  const lib = (await videoLibrary()).filter((v) => ch.libraryBusinesses.includes(v.business));
+  // Only the new format protects its upload: RoamGem 39 and later (mix v4, 21 Dec); older rows are the old format.
+  const lib = (await videoLibrary()).filter((v) => ch.libraryBusinesses.includes(v.business) && isNewFormat(v.title));
   const keepIds = new Map<string, string>();
   for (const id of o.keepVideoIds ?? []) keepIds.set(String(id), "opgegeven om te houden");
   for (const v of lib) { const id = v.postedUrl ? youtubeId(v.postedUrl) : null; if (id && !keepIds.has(id)) keepIds.set(id, `nieuw formaat: ${v.title}`); }

@@ -89,6 +89,16 @@ describe.skipIf(!url)("RoamGem reset", async () => {
     expect(r.made.map((m) => m.id)).toEqual(["oldA111", "oldB222", "keepK66"]);
   });
 
+  // Live dry run of 22 Dec kept all 27 old videos: their library rows (RoamGem 1-37) were still there and posted.
+  it("an old-format library row (before RoamGem 39) does not protect its upload", async () => {
+    await keepVideo({ business: "routify", title: "RoamGem 20: Vignette in Austria?", videoUrl: V("rg20"), note: "n" });
+    await markPosted(V("rg20"), "https://www.youtube.com/shorts/oldA111");
+    await setUploadKit(V("rg20"), { ytTitle: "Do you need a vignette in Austria?" });
+    const r = await reset.privatizeChannel({ channel: "roamgem", dryRun: true }, api, false);
+    expect(r.made.map((m) => m.id)).toContain("oldA111");
+    expect(r.kept.map((k) => k.id)).toContain("newN555");
+  });
+
   it("only lists in a dry run or while DRY_RUN, and records nothing", async () => {
     const r = await reset.privatizeChannel({ channel: "roamgem", dryRun: true }, api, false);
     expect(r).toMatchObject({ dryRun: true, quotaUnits: 0 });
