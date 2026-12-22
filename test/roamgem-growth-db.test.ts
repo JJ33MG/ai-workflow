@@ -23,14 +23,16 @@ describe.skipIf(!url)("RoamGem growth strategist (DB)", async () => {
   type Deps = import("../src/lib/learningLoop.js").LoopDeps;
 
   const calls: string[] = [];
+  // 22 Dec (audit): mkt_daily, mkt_propose and growth_daily failed on cut-off JSON; every structured answer gets room.
+  const room: Record<string, number> = {};
   const deps = (cents = 1): Deps => ({
     research: (async (o: { purpose: string }) => {
       calls.push(o.purpose);
       await db.cost.create({ data: { agentId: G, category: "claude_api", amountCents: cents, currency: "EUR", note: o.purpose, occurredAt: NOW } });
       return { text: "Wanderlog grows through Booking import.", sources: [{ url: "https://wanderlog.com/blog/growth", title: "W" }] };
     }) as unknown as Deps["research"],
-    json: (async (o: { purpose: string }) => {
-      calls.push(o.purpose);
+    json: (async (o: { purpose: string; maxTokens?: number }) => {
+      calls.push(o.purpose); room[o.purpose.replace(/^.*_(?=[a-z]+(_critic)?$)/, "")] = o.maxTokens ?? 16000;
       await db.cost.create({ data: { agentId: G, category: "claude_api", amountCents: cents, currency: "EUR", note: o.purpose, occurredAt: NOW } });
       if (o.purpose.endsWith("_extract")) return { items: [{ url: "https://wanderlog.com/blog/growth", claim: "Wanderlog imports bookings.", numbers: "", dated: "2026", topic: "competitor" }] };
       if (o.purpose.endsWith("_strategy")) return { ...SEED_STRATEGY, summary: "Nieuwe samenvatting", sources: ["https://wanderlog.com/blog/growth", "https://hallucinated.example/x"], budgets: SEED_STRATEGY.budgets.slice(0, 2) };
@@ -78,6 +80,12 @@ describe.skipIf(!url)("RoamGem growth strategist (DB)", async () => {
     calls.length = 0;
     await rg.runGrowthDaily({ now: NOW, deps: deps() });
     expect(calls).toEqual([]);
+  });
+
+  it("leaves room for every structured answer of growth_daily (no cut-off JSON)", async () => {
+    await rg.runGrowthDaily({ now: NOW, deps: deps() });
+    expect(room.extract).toBeGreaterThanOrEqual(8000);
+    expect(room.strategy).toBeGreaterThanOrEqual(10000);
   });
 
   it("propose starts one organic test by itself; retro exports STRATEGY.md and puts one line in the digest", async () => {

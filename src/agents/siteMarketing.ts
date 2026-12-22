@@ -27,6 +27,7 @@ import type { Signal } from "../lib/ideaLab.js";
 import {
   LoopCapReached, type LoopAgent, type LoopDeps, advanceExperiments, assertLoopCap, keepExperimenting, currentDoc, dayKey, docHistory, learnSignals, loopGuidance, loopLessons, loopView, metricAverage,
   realLoopDeps, recordMetrics, registerLoopAgent, registerLoopExecutor, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons, spentToday, verdictOf,
+  JSON_ROOM,
 } from "../lib/learningLoop.js";
 import { type BingSnapshot, bingKey, bingKeyOf, bingLines, bingMetrics, fetchBingSite, snapshotOf } from "../lib/bingWebmaster.js";
 import { toDigest } from "../lib/notify.js";
@@ -207,7 +208,7 @@ async function draftStrategy(s: SiteBusiness, o: { now: Date; deps: LoopDeps; re
   const bank = await db.learnEvidence.findMany({ where: { agentId: s.agentId }, orderBy: { createdAt: "desc" }, take: 40 });
   const guide = await loopGuidance(s.agentId);
   await assertLoopCap(s.agentId, "de strategie", o.now, o.deps);
-  const next = await o.deps.json({ agentId: s.agentId, businessId: s.businessId, purpose: `${s.agentId}_strategy`, model: config.models.cheap, effort: "low", schema: StrategySchema, maxTokens: 4000,
+  const next = await o.deps.json({ agentId: s.agentId, businessId: s.businessId, purpose: `${s.agentId}_strategy`, model: config.models.cheap, effort: "low", schema: StrategySchema, maxTokens: JSON_ROOM.strategy,
     system: `You are the marketing and SEO strategist of ONE business: ${loop.about}\nWrite the marketing strategy for THIS business only: who buys, where they look, ` +
       "how to position it, the channels ranked for this business (search/SEO first where people search for it), target search queries, page ideas and technical SEO. " +
       `Broad and international, English-first. Never invent numbers; our own numbers beat benchmarks. Organic first. Write in Dutch, queries in English.\n\n${guide.generator}`,
@@ -339,7 +340,7 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
     const listing = s.site.kind === "store-listing";
     const kinds = listing ? "listing-title, listing-description, readme, new-page (a use-case page or tutorial elsewhere that links to the listing)" :
       "title, meta-description, h1, internal-link, structured-data, new-page, content, technical";
-    const gen = await deps.json({ agentId: s.agentId, businessId: s.businessId, purpose: `${s.agentId}_propose`, model: config.models.cheap, effort: "medium", schema: CandidateSchema, maxTokens: 4000,
+    const gen = await deps.json({ agentId: s.agentId, businessId: s.businessId, purpose: `${s.agentId}_propose`, model: config.models.cheap, effort: "medium", schema: CandidateSchema, maxTokens: JSON_ROOM.propose,
       system: `You improve ONE business's ${listing ? "store listings" : "website"} for search and buyers: ${loop.about}\nConcrete, small, testable changes with the EXACT new text ` +
         `(a title is the full new title, a meta description the full text, a new page its URL path, target query and outline). Honest, no tricks. English texts.\n\n${guide.generator}`,
       prompt: `${ctx}\n\nEvidence bank:\n${bank.map((b) => `- ${b.claim}${b.numbers ? ` [${b.numbers}]` : ""} ${b.url}`).join("\n") || "- empty"}\n\n` +
@@ -353,7 +354,7 @@ export async function runSitePropose(s: SiteBusiness, o: Opts = {}) {
     const alive = cands.filter((x) => !x.gates.length);
     if (alive.length) {
       await assertLoopCap(s.agentId, "de criticus", now, deps);
-      const crit = await deps.json({ agentId: s.agentId, businessId: s.businessId, purpose: `${s.agentId}_critic`, model: config.models.cheap, effort: "medium", schema: ProposalCriticSchema, maxTokens: 2500,
+      const crit = await deps.json({ agentId: s.agentId, businessId: s.businessId, purpose: `${s.agentId}_critic`, model: config.models.cheap, effort: "medium", schema: ProposalCriticSchema, maxTokens: JSON_ROOM.critic,
         system: `You are the harsh critic of SEO and site changes. Most changes do nothing measurable. Attack: does it help a searcher or buyer of THIS business, does it match what people search, is the text honest and better than now, can we measure it, does it break a rule?\n\n${guide.critic}`,
         prompt: `${ctx.slice(0, 4000)}\n\nCandidates:\n${alive.map((x) => `#${x.i} ${JSON.stringify(x.c)}`).join("\n")}\n\nFor each index: attack (one Dutch sentence), score 0-10, verdict pass/fail.` });
       for (const x of alive) {
@@ -441,7 +442,7 @@ export async function runSiteRetro(s: SiteBusiness, o: Opts = {}) {
       const prev = (await currentDoc<MarketingStrategy>(s.agentId, "strategy"))?.body ?? null;
       const next = await draftStrategy(s, { now, deps, reason: "retro", prev, context: ctx });
       await assertLoopCap(s.agentId, "de criticus van de strategie", now, deps);
-      const c = await deps.json({ agentId: s.agentId, businessId: s.businessId, purpose: `${s.agentId}_strategy_critic`, model: config.models.cheap, effort: "low", schema: StrategyCriticSchema, maxTokens: 800,
+      const c = await deps.json({ agentId: s.agentId, businessId: s.businessId, purpose: `${s.agentId}_strategy_critic`, model: config.models.cheap, effort: "low", schema: StrategyCriticSchema, maxTokens: JSON_ROOM.small,
         system: "You are the harsh critic of a marketing strategy for one small business. Fail it when it is generic (could be any business), invents numbers, ignores our own results, or targets one small country.",
         prompt: `${ctx.slice(0, 3000)}\n\nPrevious:\n${JSON.stringify(prev ?? {}).slice(0, 2500)}\n\nNew:\n${JSON.stringify(next).slice(0, 3500)}\n\nattack (one Dutch sentence), score 0-10, verdict pass/fail.` });
       strategyVerdict = `${c.verdict} (${c.score}): ${c.attack.slice(0, 200)}`;

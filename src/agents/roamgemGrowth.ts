@@ -18,6 +18,7 @@ import { normalizeUrl } from "../lib/ideaLab.js";
 import {
   LoopCapReached, type LoopAgent, type LoopDeps, advanceExperiments, assertLoopCap, currentDoc, docHistory, keepExperimenting, loopGuidance, loopView, realLoopDeps,
   recordMetrics, registerLoopAgent, registerLoopExecutor, runLoopProposals, runLoopResearch, runLoopRetro, saveDoc, scoreboardOf, seedLoopLessons,
+  JSON_ROOM,
 } from "../lib/learningLoop.js";
 import { toDigest } from "../lib/notify.js";
 import {
@@ -94,7 +95,7 @@ export async function runGrowthDaily(o: { now?: Date; deps?: LoopDeps; log?: Tas
     const bank = await db.learnEvidence.findMany({ where: { agentId: GROWTH_AGENT }, orderBy: { createdAt: "desc" }, take: 40 });
     const guide = await loopGuidance(GROWTH_AGENT);
     const tested = await db.learnExperiment.findMany({ where: { agentId: GROWTH_AGENT, status: { in: ["running", "kept", "dropped"] } }, orderBy: { updatedAt: "desc" }, take: 10 });
-    const next = await deps.json({ agentId: GROWTH_AGENT, businessId: GROWTH_BUSINESS, purpose: `${GROWTH_AGENT}_strategy`, model: config.models.cheap, effort: "low", schema: StrategySchema, maxTokens: 5000,
+    const next = await deps.json({ agentId: GROWTH_AGENT, businessId: GROWTH_BUSINESS, purpose: `${GROWTH_AGENT}_strategy`, model: config.models.cheap, effort: "low", schema: StrategySchema, maxTokens: JSON_ROOM.strategy,
       system: `You are RoamGem's growth strategist. ${ABOUT}\nUpdate the living strategy from the evidence and OUR numbers (our numbers beat benchmarks). Never invent numbers; ` +
         `expected results as honest ranges with the source or "own data". Organic first; paid only as a measured test. Write in Dutch.\n\n${guide.generator}`,
       prompt: `${await context(now, yt)}\n\nTests:\n${tested.map((t) => `- [${t.status}] ${t.title}: ${t.metric} ${t.baseline ?? "?"} -> ${t.result ?? "?"}`).join("\n") || "- none yet"}\n\n` +

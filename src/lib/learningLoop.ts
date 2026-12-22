@@ -252,6 +252,10 @@ export async function addEvidence(agentId: string, items: EvidenceItem[], found:
 }
 
 /** The model and the network, swappable in tests (never the real API there). */
+/** (22 Dec, audit: mkt_daily, mkt_propose and growth_daily failed on cut-off JSON) Room for each structured answer of
+ *  the loops; the cheap model's thinking counts too, so the old 2,500-5,000 cut answers off and doubled the cost. */
+export const JSON_ROOM = { extract: 8000, strategy: 12000, propose: 12000, critic: 6000, small: 6000 } as const;
+
 export interface LoopDeps { json: typeof askJson; research: typeof askResearch }
 export const realLoopDeps: LoopDeps = { json: askJson, research: askResearch };
 
@@ -276,7 +280,7 @@ export async function runLoopResearch(agent: LoopAgent, o: { now?: Date; deps?: 
     const found = new Set(r.sources.map((x) => normalizeUrl(x.url)).filter((u): u is string => !!u));
     if (!r.text.trim() || !found.size) { await o.log?.info(`${agent.name}: onderzoek gaf niets terug (${lens.slice(0, 60)}…)`, undefined, o.taskId); return { lens, added: 0 }; }
     await assertLoopCap(agent.id, "het uittrekken van bewijs", now, deps);
-    const { items } = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_extract`, model: config.models.cheap, effort: "low", schema: EvidenceSchema, maxTokens: 3000,
+    const { items } = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_extract`, model: config.models.cheap, effort: "low", schema: EvidenceSchema, maxTokens: JSON_ROOM.extract,
       system: "Extract findings from research notes. Only findings whose source URL is in the list of found URLs. Never invent a URL or a number.",
       prompt: `Notes:\n${r.text.slice(0, 12000)}\n\nFound URLs:\n${[...found].slice(0, 40).join("\n")}\n\nEach item: url, claim (one English sentence), numbers (as stated, with unit and market), dated, topic (one or two words).` });
     const added = await addEvidence(agent.id, items, found, "claude-web");
@@ -566,7 +570,7 @@ export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?:
     const past = (await db.learnExperiment.findMany({ where: { agentId: agent.id }, select: { title: true } })).map((x) => x.title);
     const board = await scoreboardOf(agent, now);
     const colleagues = await colleagueNotes(agent.id, now);
-    const gen = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_propose`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 4000,
+    const gen = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_propose`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: JSON_ROOM.propose,
       system: `You design small, measurable experiments for: ${agent.about}\nOrganic first (€0). A paid test only with an exact daily budget in euro cents; it is a proposal, never started by an agent.\n\n${guide.generator}`,
       prompt: `${o.context}\n\nScoreboard (last 7 days vs the 7 before):\n${board.map((k) => `- ${k.key} (${k.label}): ${k.last7 ?? "?"} vs ${k.prev7 ?? "?"}`).join("\n")}\n\n` +
         `Evidence bank:\n${bank.map((b) => `- ${b.claim}${b.numbers ? ` [${b.numbers}]` : ""} ${b.url}`).join("\n") || "- empty"}\n\n${colleagues ? `${colleagues}\n\n` : ""}Past tests (never repeat):\n${past.map((t) => `- ${t}`).join("\n") || "- none"}\n\n` +
@@ -576,7 +580,7 @@ export async function runLoopProposals(agent: LoopAgent, o: { now?: Date; deps?:
     const alive = cands.filter((c) => !c.gates.length);
     if (alive.length) {
       await assertLoopCap(agent.id, "de criticus", now, deps);
-      const crit = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_critic`, model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: 2500,
+      const crit = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_critic`, model: config.models.cheap, effort: "medium", schema: CriticSchema, maxTokens: JSON_ROOM.critic,
         system: `You are the harsh critic of growth experiments. Most tests measure noise. Attack: is the metric moved by this action, is the sample big enough in the time, is there a cheaper test, does it break a rule?\n\n${guide.critic}`,
         prompt: `${o.context.slice(0, 3000)}\n\nCandidates:\n${alive.map((c) => `#${c.i} ${JSON.stringify(c.e)}`).join("\n")}\n\nFor each index: attack (one Dutch sentence), score 0-10, verdict pass/fail.` });
       for (const c of alive) {
@@ -628,7 +632,7 @@ export async function keepExperimenting(agent: LoopAgent, o: { now?: Date; deps?
     const bank = await db.learnEvidence.findMany({ where: { agentId: agent.id }, orderBy: { createdAt: "desc" }, take: 15 });
     const pastRows = await db.learnExperiment.findMany({ where: { agentId: agent.id }, orderBy: { proposedAt: "desc" }, take: 30, select: { title: true, status: true, verdict: true, lever: true } });
     const colleagues = await colleagueNotes(agent.id, now);
-    const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_design`, model: config.models.cheap, effort: "low", schema: DesignSchema, maxTokens: 2500,
+    const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_design`, model: config.models.cheap, effort: "low", schema: DesignSchema, maxTokens: JSON_ROOM.small,
       system: `You design the next small, measured experiment for: ${agent.about}\nOne variable at a time, organic (€0), started today by the agent itself. ` +
         "If there is no data yet, the experiment IS the step that produces the data (never 'measure first'). Only these levers, carried out " +
         "by code (auto) or by a work block (manual); prefer auto:\n" + levers.map((l) => `- ${l} (${LEVERS[l].execution}): ${LEVERS[l].how}`).join("\n") +
@@ -729,7 +733,7 @@ export async function runLoopRetro(agent: LoopAgent, o: { now?: Date; deps?: Loo
   try {
     await assertLoopCap(agent.id, "de retro", now, deps);
     const colleagues = await colleagueNotes(agent.id, now);
-    const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_retro`, model: config.models.cheap, effort: "low", schema: RetroSchema, maxTokens: 2500,
+    const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_retro`, model: config.models.cheap, effort: "low", schema: RetroSchema, maxTokens: JSON_ROOM.small,
       system: `You run the weekly retro of a learning agent for: ${agent.about}\nLearn only from the real numbers. You may only add taste lessons (key starts with "taste-"); never touch or loosen a hard rule.`,
       prompt: `${o.context ? `${o.context.slice(0, 4000)}\n\n` : ""}Tests (4 weeks):\n${tests.map((t) => `- [${t.status}] ${t.title}: ${t.metric} baseline ${t.baseline ?? "?"} -> ${t.result ?? "?"}${t.verdict ? ` (${t.verdict})` : ""}`).join("\n") || "- none"}\n\n` +
         `Scoreboard:\n${board.map((k) => `- ${k.label}: ${k.last7 ?? "?"} vs ${k.prev7 ?? "?"} (${k.changePct ?? "?"}%)`).join("\n")}\n\n` +

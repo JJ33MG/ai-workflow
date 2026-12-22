@@ -32,6 +32,8 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
   const IDS = [CE.agentId, RG.agentId, DW.agentId, "crash-explainer", "roamgem-growth"];
 
   const calls: string[] = [];
+  // 22 Dec (audit): mkt_daily, mkt_propose and growth_daily failed on cut-off JSON; every structured answer gets room.
+  const room: Record<string, number> = {};
   const over: Record<string, unknown> = {};
   const deps = (at = NOW): Deps => ({
     research: (async (o: { agentId: string; purpose: string }) => {
@@ -39,8 +41,8 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
       await db.cost.create({ data: { agentId: o.agentId, category: "claude_api", amountCents: 1, currency: "EUR", note: o.purpose, occurredAt: at } });
       return { text: "Law firms search for accident reconstruction animation.", sources: [{ url: "https://example.org/legal-seo", title: "S" }] };
     }) as unknown as Deps["research"],
-    json: (async (o: { agentId: string; purpose: string }) => {
-      calls.push(o.purpose);
+    json: (async (o: { agentId: string; purpose: string; maxTokens?: number }) => {
+      calls.push(o.purpose); room[o.purpose.replace(/^.*_(?=[a-z]+(_critic)?$)/, "")] = o.maxTokens ?? 16000;
       await db.cost.create({ data: { agentId: o.agentId, category: "claude_api", amountCents: 1, currency: "EUR", note: o.purpose, occurredAt: at } });
       const key = Object.keys(over).find((k) => o.purpose.endsWith(k));
       if (key) return over[key];
@@ -113,6 +115,17 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
   });
 
   // Jarne, 21 Dec ("minstens 2-3 keer per dag"): mkt_check at 11 and 17 runs the free part only: no model, no research.
+  it("leaves room for every structured answer of mkt_daily and mkt_propose (no cut-off JSON)", async () => {
+    await M.runSiteDaily(CE, { now: NOW, deps: deps(), fetchFn: crashFetch });
+    over._propose = { proposals: [{ kind: "title", page: "https://crashexplainer.com/", current: "Crash Explainer", proposed: "Accident reconstruction animation for injury firms | Crash Explainer", targetQuery: "accident reconstruction animation", why: "Names the query.", metric: "seo_score", size: "small", evidenceUrls: [], lessonKey: "taste-query-title", lessonRule: "Zoekvraag in de titel." }] };
+    await M.runSitePropose(CE, { now: NOW, deps: deps() });
+    expect(Object.keys(room)).toEqual(expect.arrayContaining(["extract", "strategy", "propose", "design"]));
+    for (const [k, v] of Object.entries(room)) expect(v, k).toBeGreaterThanOrEqual(6000);
+    expect(room.extract).toBeGreaterThanOrEqual(8000);
+    expect(room.strategy).toBeGreaterThanOrEqual(10000);
+    expect(room.propose).toBeGreaterThanOrEqual(10000);
+  });
+
   it("the day check: the SEO KPIs and the audit again, no model call, and the time it ran on the view", async () => {
     calls.length = 0;
     const r = await M.runSiteCheck(CE, { now: NOW, fetchFn: crashFetch });
