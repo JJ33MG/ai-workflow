@@ -3906,5 +3906,8 @@ tr.row-off td {
 .robo-pot { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; min-width: 0; }
 .robo-pot h4 { margin: 0 0 4px; }
 .robo-pot .big { font-size: 22px; font-weight: 700; }
+.robo-lever { border-top: 1px solid var(--border); padding: 8px 0; min-width: 0; overflow-wrap: anywhere; }
+.robo-lever h4 { margin: 0 0 2px; }
+.robo-lever p { margin: 2px 0; }
 .robo-metal-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; margin-top: 8px; }
 .robo-metal-form select, .robo-metal-form input { min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; }

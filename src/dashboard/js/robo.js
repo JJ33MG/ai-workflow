@@ -19,7 +19,7 @@ const pc = (x, d = 1) => (x == null || !Number.isFinite(x) ? "–" : `${(clean(x
 const pcs = (x, d = 1) => (x == null || !Number.isFinite(x) ? "–" : `${x >= 0 ? "+" : "−"}${(Math.abs(x) * 100).toFixed(d).replace(".", ",")}%`);
 const eur = (n) => `€${Math.round(n).toLocaleString("nl-NL")}`;
 const LABEL = { equity: "Aandelen (wereld)", bonds: "Obligaties (euro)", gold: "Goud", cash: "Geldmarkt", crypto: "Crypto" };
-const ACTION = { none: "niets", start: "start", rebalance: "herbalanceren", deposit: "storting belegd", hold: "geen order", halt: "stil", resume: "weer aan", warn: "melding", stop: "stop", transfer: "winst naar Basis" };
+const ACTION = { none: "niets", start: "start", rebalance: "herbalanceren", deposit: "storting belegd", hold: "geen order", halt: "stil", resume: "weer aan", warn: "melding", stop: "stop", transfer: "winst naar Basis", instelling: "instelling gewijzigd" };
 const POT = { basis: "Basis", speelpot: "Speelpot", beide: "Beide" };
 const num = (x, d = 2) => (x == null || !Number.isFinite(x) ? "–" : x.toFixed(d).replace(".", ","));
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -255,6 +255,113 @@ function controls(v) {
       v.state.halt ? h("button", { class: "btn", onclick: () => { const note = prompt("Wat is nagekeken?"); if (note) void post("/api/robo/resume", { note }, "Weer aan"); } }, "Weer aanzetten na controle") : null));
 }
 
+// ---------- Wat koop je concreet (Jarne, 22 Dec: "waar ik echt zie waar ik moet investeren, in welke ETF's") ----------
+
+function buyPlanBlock(v) {
+  const out = h("div", {}, empty("Laden…"));
+  const amount = h("input", { type: "number", min: "100", step: "1000", value: "10000", class: "inv-input", "aria-label": "Bedrag in euro" });
+  const profile = h("select", { "aria-label": "Profiel" }, v.profiles.map((p) => h("option", { value: p.id, selected: p.id === v.settings.profile ? true : null }, `${p.label} (${p.line})`)));
+  const show = async () => {
+    try {
+      const p = await api(`/api/robo/buy-plan?amount=${encodeURIComponent(Number(amount.value) || 0)}&profile=${encodeURIComponent(profile.value)}`);
+      out.replaceChildren(...buyPlanView(p));
+    } catch (e) { out.replaceChildren(empty(`Lukte niet: ${e.message}`)); }
+  };
+  amount.addEventListener("change", show);
+  profile.addEventListener("change", show);
+  void show();
+  return h("div", {},
+    h("div", { class: "inv-row" }, h("span", {}, "Bedrag:"), amount, h("span", {}, "Profiel:"), profile, h("button", { class: "btn", onclick: show }, "Toon")),
+    out);
+}
+
+function buyPlanView(p) {
+  const potTable = (pot) => pot.rows.length
+    ? table(["Wat", "Fonds", "ISIN", "Xetra", "Trading 212", "Kosten/jaar", "Bedrag", "Van het totaal"], pot.rows.map((r) => h("tr", {},
+        h("td", {}, r.label), h("td", {}, r.name), h("td", {}, r.isin), h("td", {}, r.xetra), h("td", {}, r.t212),
+        h("td", {}, `${String(r.terPct).replace(".", ",")}% (${eur(r.costPerYearEur)})`), h("td", {}, eur(r.eur)), h("td", {}, pc(r.share)))))
+    : empty(pot.note);
+  return [
+    ...p.pots.flatMap((pot) => [h("h4", {}, `${pot.title}: ${eur(pot.eur)}`), h("p", { class: "muted" }, pot.note), potTable(pot)]),
+    p.physicalGold ? h("p", { class: "inv-ok" }, p.physicalGold.line) : null,
+    h("p", {}, `Lopende kosten samen: ongeveer ${eur(p.terPerYearEur)} per jaar.`),
+    h("p", { class: "muted" }, p.stocksLine),
+    h("p", { class: "inv-risk" }, p.disclaimer),
+  ].filter(Boolean);
+}
+
+// ---------- Slimme punten (Jarne, 22 Dec: "die kleine dingen die mogen ... implementeren om zo groot mogelijke marge te krijgen") ----------
+
+const STATUS_CLASS = { toegepast: "inv-ok", voorstel: "", "laten nakijken": "inv-risk", "niet van toepassing": "muted" };
+const FOR = { cz: "CZ-inwoner", be: "BE-inwoner", beide: "beide" };
+let leverFilter = "alle";
+
+function leversBlock() {
+  const box2 = h("div", {}, empty("Laden…"));
+  const load = async () => {
+    try { box2.replaceChildren(...leversView(await api("/api/robo/levers"), load)); } catch (e) { box2.replaceChildren(empty(`Ophalen lukte niet: ${e.message}`)); }
+  };
+  void load();
+  return box2;
+}
+
+function leversView(L, reload) {
+  const res = L.settings.residence;
+  const shown = res ?? "cz";
+  const save = async (body) => {
+    try { await api("/api/robo/levers/settings", { method: "POST", body: JSON.stringify(body) }); toast("Opgeslagen"); void reload(); } catch (e) { toast(`Lukte niet: ${e.message}`); }
+  };
+  const resBtn = (val, label) => h("button", { class: (res ?? null) === val ? "btn" : "btn btn-ghost", onclick: () => save({ residence: val }) }, label);
+  const num = (key, label, step) => {
+    const i = h("input", { type: "number", min: "0", step, value: String(L.settings[key] ?? 0), class: "inv-input", "aria-label": label });
+    return h("span", { class: "inv-row" }, h("span", {}, label), i, h("button", { class: "btn btn-ghost", onclick: () => save({ [key]: Number(i.value) }) }, "Bewaar"));
+  };
+  const filters = [["alle", "Alle"], ["toegepast", "Toegepast"], ["voorstel", "Voorstel"], ["laten nakijken", "Nakijken"]];
+  const rows = L.rows.filter((r) => leverFilter === "alle" || r.shownStatus === leverFilter);
+  const list = h("div", {}, rows.map((r) => {
+    const eff = shown === "cz" ? r.effectCz : r.effectBe;
+    return h("div", { class: "robo-lever" },
+      h("h4", {}, r.title),
+      h("p", { class: STATUS_CLASS[r.shownStatus] ?? "" }, `${r.shownStatus}${r.auto ? " · de robo doet dit zelf" : ""} · voor: ${FOR[r.forWhom]} · ≈ ${eur(eff.eur)} per jaar${res ? "" : " (als CZ-inwoner)"}`),
+      h("p", {}, r.what),
+      h("p", { class: "muted" }, `Voorwaarde: ${r.condition}`),
+      r.how ? h("p", { class: "muted" }, `Hoe de robo het toepast: ${r.how}`) : null,
+      h("p", { class: "muted" }, `Berekening: ${eff.formula}`),
+      r.note ? h("p", { class: "muted" }, r.note) : null,
+      r.change ? h("p", { class: "inv-risk" }, `${r.change.claim} (${r.change.at}; bronnen: ${r.change.urls.join(", ")})`) : null,
+      r.tax ? h("p", { class: "muted" }, "Belastingpunt: geen advies, laten nakijken door een adviseur.") : null,
+      h("p", { class: "muted" }, ...r.sources.flatMap((s, i) => [i ? " · " : "Bronnen: ", h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title), ` (nagekeken ${s.checked})`])));
+  }));
+  const rep = L.report;
+  return [
+    h("p", {}, "Wettelijke dingen die geld schelen: btw, belasting, kosten, fondsland, rekeningen. Elk punt met bron, voor wie het geldt en wat het per jaar scheelt (berekend, niet geschat). De robo past toe wat hij zelf kan; de rest is een voorstel of laten nakijken door een adviseur. Elke zaterdag kijkt hij na of er iets veranderd is (een wijziging telt pas met twee bronnen)."),
+    h("div", { class: "inv-row" }, h("span", {}, "Fiscale woonplaats:"), resBtn(null, "Nog niet bevestigd"), resBtn("cz", "Tsjechië"), resBtn("be", "België")),
+    h("div", { class: "kpis" },
+      h("div", { class: "kpi" }, h("div", { class: "label" }, `Toegepast (${res ? FOR[res] : "als CZ-inwoner"})`), h("div", { class: "value" }, `${eur(L.totals[shown].applied)}/jaar`), h("div", { class: "sub" }, `als BE-inwoner ${eur(L.totals.be.applied)}/jaar`)),
+      h("div", { class: "kpi" }, h("div", { class: "label" }, "Nog open (voorstel + nakijken)"), h("div", { class: "value" }, `${eur(L.totals[shown].open)}/jaar`), h("div", { class: "sub" }, `als BE-inwoner ${eur(L.totals.be.open)}/jaar`)),
+      h("div", { class: "kpi" }, h("div", { class: "label" }, "Laatste onderzoek"), h("div", { class: "value" }, L.researchedAt ? String(L.researchedAt).slice(0, 10) : "–"), h("div", { class: "sub" }, `${L.pending} bevinding(en) wachten op een tweede bron`))),
+    L.universeIssues.length ? h("p", { class: "inv-risk" }, `Let op: ${L.universeIssues.join("; ")}`) : null,
+    h("div", { class: "inv-row" }, filters.map(([k, l]) => h("button", { class: leverFilter === k ? "btn" : "btn btn-ghost", onclick: () => { leverFilter = k; void reload(); } }, l))),
+    list,
+    fold("robo-lever-inputs", "Jouw cijfers voor de berekening", null,
+      num("metalBuyPerYearEur", "Fysiek metaal per jaar (€):", "100"),
+      num("savingsBufferEur", "Buffer op de spaarrekening (€):", "500"),
+      num("dipContribCzk", "DIP-inleg per jaar (CZK):", "1000"),
+      h("p", { class: "muted" }, `Aannames: ${L.assumptions.map((a) => `${a.label} ${pc(a.value)}`).join(" · ")}. Portefeuille ${eur(L.ctx.portfolioEur)}, verkopen ${eur(L.ctx.sellEurPerYear)}/jaar, ${L.ctx.ordersPerYear} orders/jaar, ${L.ctx.czkPerEur} CZK per euro.`)),
+    h("h4", {}, "Weekverslag"),
+    rep ? h("div", {},
+      h("p", {}, rep.line),
+      table(["Pot", "Begin", "Eind", "Week", "Waarom"], rep.pots.map((p) => h("tr", {}, h("td", {}, p.label), h("td", {}, p.startEur == null ? "–" : eur(p.startEur)), h("td", {}, p.endEur == null ? "–" : eur(p.endEur)), h("td", {}, p.changePct == null ? "–" : pcs(p.changePct)), h("td", {}, p.why)))),
+      rep.applied.length ? h("p", {}, `Toegepast: ${rep.applied.map((a) => `${a.title} (≈ ${eur(a.eur)}/jaar)`).join("; ")}.`) : null,
+      rep.found.length ? h("p", {}, `Nieuw gevonden: ${rep.found.map((x) => x.title).join("; ")}.`) : null,
+      rep.changes.length ? h("p", { class: "inv-risk" }, `Mogelijk gewijzigd: ${rep.changes.map((x) => `${x.title}: ${x.claim}`).join("; ")}.`) : null,
+      rep.review.length ? h("p", {}, `Laten nakijken door een adviseur: ${rep.review.map((x) => `${x.title} (${FOR[x.forWhom]})`).join("; ")}.`) : null,
+      h("p", { class: "muted" }, `Week ${rep.week} (${rep.from} t/m ${rep.to}) · ${updatedAt(rep.at, new Date(), 8 * 24 * 60).text}`))
+      : empty("Het eerste weekverslag komt zondag om 18:41."),
+    L.scoreboard?.length ? h("p", { class: "muted" }, `Scorebord: ${L.scoreboard.map((k) => `${k.label} ${k.latest ?? "–"}`).join(" · ")}`) : null,
+  ].filter(Boolean);
+}
+
 let loaded = 0;
 let box = null;
 export function roboSection() {
@@ -285,6 +392,10 @@ export async function renderRobo(force = false) {
             h("div", { class: "kpi" }, h("div", { class: "label" }, "Speelpot-signaal"), h("div", { class: "value" }, S.speelpot.stopped ? "stop" : S.speelpot.signal ? S.speelpot.signal.key.split("+").map((a) => LABEL[a]).join(" + ") : "–"), h("div", { class: "sub" }, S.strategy.label)))
         : empty(`Start op papier met ${eur(v.settings.startEur)} bij de eerste ronde (werkdagen 16:47): ${pc(S.coreShare, 0)} naar de Basis, ${pc(1 - S.coreShare, 0)} naar de Speelpot.`),
       potsBlock(v),
+      h("h3", {}, "Wat koop je concreet"),
+      buyPlanBlock(v),
+      h("h3", {}, "Slimme punten"),
+      leversBlock(),
       potSeries.length > 1 ? lineChart(potSeries, [{ key: "eur", name: "Totaal", cls: "s1" }, { key: "basis", name: "Basis", cls: "s4" }, { key: "speelpot", name: "Speelpot", cls: "s2" }], { label: "Waarde op papier" }) : null,
       h("h3", {}, "Basis: doel en nu"),
       weightsTable(S.basis.target, S.basis.current, S.basis.physicalEur ? "(incl. je fysieke metaal)" : ""),

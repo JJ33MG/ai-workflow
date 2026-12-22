@@ -99,6 +99,8 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
     const jan = await robo.runRobo(deps("2027-01-04"));
     expect(jan.basis!.action).toBe("rebalance");
     expect(jan.basis!.reason).toMatch(/^Jaarlijkse blik op de Basis: aandelen 70,\d% \(doel 60,0%, band 10 pp\)/);
+    // Slimme punten: the sale says which part is free as a Czech resident (young lots, small sale: within CZK 100,000 of 2027)
+    expect(jan.basis!.reason).toMatch(/aandelen: Belasting als Tsjechisch inwoner: €\d+ binnen de CZK 100\.000 verkoopopbrengst van 2027 \(vrij\)/);
     const b = await heldEur("basis");
     expect(b.equity / total(b)).toBeCloseTo(0.6, 1);
     const feb = await robo.runRobo(deps("2027-02-01"));

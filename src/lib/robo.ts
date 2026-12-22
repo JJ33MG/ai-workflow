@@ -357,14 +357,25 @@ export interface Lot { id: string; symbol: string; qty: number; priceEur: number
 export const TAX_NOTE =
   "Geen belastingadvies. Als Tsjechisch fiscaal inwoner is winst op effecten vrijgesteld na 3 jaar bezit per aankoop (time test) of onder CZK 100.000 bruto verkoopopbrengst per jaar; als Belgisch inwoner gelden de meerwaardebelasting sinds 2026 en de beurstaks. Laat je fiscale woonplaats en aangifte nakijken door een belastingadviseur. Daarom bewaart de robo per aankoop de datum, verkoopt hij zo weinig mogelijk en eerst wat ouder is dan 3 jaar.";
 
-const THREE_YEARS_MS = 3 * 365.25 * 86_400_000;
+/**
+ * The first day a lot passes the Czech time test: the holding must EXCEED 3 years, so the calendar date 3 years after the
+ * purchase plus one day (Prague date). Calendar-based on purpose: 3 × 365.25 days could call a lot exempt a day early.
+ */
+export function exemptFrom(boughtAt: Date | string): Date {
+  const d = new Date(boughtAt);
+  const [y, m, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" }).format(d).split("-").map(Number);
+  // midnight Prague of (purchase date + 3 years + 1 day), as UTC (Prague is UTC+1/+2: 22:00 or 23:00 the day before)
+  const t = new Date(Date.UTC(y + 3, m - 1, day + 1));
+  const offsetH = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Prague", hour: "2-digit", hourCycle: "h23" }).format(t));
+  return new Date(t.getTime() - offsetH * 3_600_000);
+}
 
 /**
  * Which lots to sell for `qty` units: first lots older than 3 years (oldest first: past the Czech time test), then the
  * younger lots with the highest purchase price first (smallest gain). Returns [lot id, qty] pairs.
  */
 export function pickLots(lots: Lot[], qty: number, now: Date): { id: string; qty: number; exempt: boolean }[] {
-  const old = lots.filter((l) => now.getTime() - new Date(l.boughtAt).getTime() >= THREE_YEARS_MS).sort((a, b) => a.boughtAt.localeCompare(b.boughtAt));
+  const old = lots.filter((l) => now.getTime() >= exemptFrom(l.boughtAt).getTime()).sort((a, b) => a.boughtAt.localeCompare(b.boughtAt));
   const young = lots.filter((l) => !old.includes(l)).sort((a, b) => b.priceEur - a.priceEur || a.boughtAt.localeCompare(b.boughtAt));
   const out: { id: string; qty: number; exempt: boolean }[] = [];
   let left = qty;

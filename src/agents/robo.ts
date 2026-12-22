@@ -18,10 +18,12 @@ import { demoCreds, t212Demo, tickerFor, type Broker } from "../integrations/tra
 import { toDigest, pragueClock } from "../lib/notify.js";
 import {
   ASSET_LABEL, ASSETS, bandBreaches, buildOrders, cashFlowTrades, checkPrice, coreMixFor, coreTargetWithPhysical, DEFAULT_CS, DEFAULT_RULES, drawdown, eur, GOLD_MAX, GRAMS_PER_OZ,
-  isNewMonth, largestGap, METAL_LABEL, METAL_PRICE_RULES, pct, pickLots, PROFILES, pp, reconcile, SAT_ASSETS, SAT_STRATEGIES, satelliteSignal, satelliteTarget, splitDeposit, splitTransfer,
+  exemptFrom, isNewMonth, largestGap, METAL_LABEL, METAL_PRICE_RULES, pct, pickLots, PROFILES, pp, reconcile, SAT_ASSETS, SAT_STRATEGIES, satelliteSignal, satelliteTarget, splitDeposit, splitTransfer,
   targetWeights, trendState, tradesToTarget, UNIVERSE, weightsOf, zero,
   type Asset, type CoreSatRules, type Metal, type Order, type ProfileId, type Quote, type Rules, type SatAsset, type SatSignal, type SatStop, type TrendState, type Weights,
 } from "../lib/robo.js";
+import { ledgerSale, type TaxLedger } from "../lib/roboLevers.js";
+import { runLeverResearch, runWeeklyReport } from "./roboLearning.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const ROBO_ID = "robo";
@@ -56,6 +58,8 @@ export interface RoboState {
   /** What went in and out of each pot, for their own returns. */
   flows: { basisIn: number; speelpotIn: number; speelpotToBasis: number };
   metals: MetalPrices | null;
+  /** Slimme punten (22 Dec): this calendar year's sale proceeds for the Czech CZK 100,000 test (old vs young lots). */
+  taxLedger?: TaxLedger | null;
 }
 const SETTINGS_KEY = "robo.settings";
 const stateKey = (mode: Mode) => `robo.state.${mode}`;
@@ -214,6 +218,11 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
     else priceProblems.push(c.why);
   }
 
+  // EUR/CZK for the Czech sale ledger (CZK 100,000 test); one try, a sane range, else 25.
+  const fx = await deps.quote("EURCZK=X").catch(() => null);
+  const czkPerEur = fx && fx.price > 15 && fx.price < 40 ? fx.price : 25;
+  const taxLines: Record<Sleeve, string[]> = { basis: [], speelpot: [] };
+
   // 2. Demo: the broker's positions must match our lots (both pots together), and its free cash is our cash.
   const tickers: Partial<Record<Asset, string>> = {};
   let brokerFree = Infinity;
@@ -370,11 +379,16 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
         held[sl][o.asset] += qty;
       } else {
         const mine = lots.filter((l) => l.asset === o.asset && (l.sleeve === "speelpot" ? "speelpot" : "basis") === sl).map((l) => ({ id: l.id, symbol: l.symbol, qty: l.qty, priceEur: l.priceEur, boughtAt: l.boughtAt.toISOString() }));
-        for (const p of pickLots(mine, qty, now)) {
+        const picks = pickLots(mine, qty, now);
+        for (const p of picks) {
           const l = lots.find((x) => x.id === p.id)!;
           l.qty -= p.qty;
           await db.roboLot.update({ where: { id: p.id }, data: { qty: Math.max(0, Math.round(l.qty * 1e6) / 1e6) } });
         }
+        // Slimme punten: which part of this sale is free under the Czech time test or the CZK 100,000 of this year.
+        const t = ledgerSale(st.taxLedger, picks, o.price, now, czkPerEur);
+        st.taxLedger = t.ledger;
+        if (t.line) taxLines[sl].push(`${ASSET_LABEL[o.asset]}: ${t.line}`);
         addCash(sl, value - costEur);
         held[sl][o.asset] -= qty;
       }
@@ -401,7 +415,8 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
     const miss = needsPrice(amounts);
     if (miss.length) { res[sl] = { action: "hold", reason: `${why} Maar geen order vandaag: ${priceProblems.join("; ")}.` }; return; }
     const os = await execute(sl, amounts);
-    res[sl] = os.length ? { action, reason: `${why} Orders: ${list(os)}.` } : { action: "none", reason: `${why} Geen order nodig of mogelijk.` };
+    const tax = taxLines[sl].splice(0).join(" ");
+    res[sl] = os.length ? { action, reason: `${why} Orders: ${list(os)}.${tax ? ` ${tax}` : ""}` } : { action: "none", reason: `${why} Geen order nodig of mogelijk.` };
   };
 
   if (kind === "start") {
@@ -598,7 +613,7 @@ export async function roboView(limit = 40) {
     value: last ? { eur: last.valueEur, at: last.at, peak: last.peakEur, drawdown: last.drawdown, start: settings.startEur } : null,
     series: snapshots.map((s) => ({ day: s.day, eur: s.valueEur, basis: (s.sleeves as SleevesJson | null)?.basis.eur ?? null, speelpot: (s.sleeves as SleevesJson | null)?.speelpot.eur ?? null })),
     decisions: decisions.map((d) => ({ at: d.at, day: d.day, kind: d.kind, sleeve: d.sleeve, action: d.action, reason: d.reason })),
-    lots: lots.map((l) => ({ symbol: l.symbol, asset: l.asset, sleeve: l.sleeve, qty: l.qty, priceEur: l.priceEur, boughtAt: l.boughtAt, exemptFrom: new Date(l.boughtAt.getTime() + 3 * 365.25 * 86_400_000) })),
+    lots: lots.map((l) => ({ symbol: l.symbol, asset: l.asset, sleeve: l.sleeve, qty: l.qty, priceEur: l.priceEur, boughtAt: l.boughtAt, exemptFrom: exemptFrom(l.boughtAt) })),
     orders: orders.map((o) => ({ day: o.day, sleeve: o.sleeve, side: o.side, asset: o.asset, symbol: o.symbol, qty: o.qty, eur: o.eur, status: o.status })),
     metals: {
       prices: st.metals,
@@ -631,10 +646,18 @@ export const roboAgent: AgentDefinition = {
       await ctx.log.info(`Robo-belegger: ${r.action} — ${r.reason.slice(0, 300)}`, { orders: r.orders.length }, ctx.taskId);
       return { action: r.action, orders: r.orders.length };
     },
+    // Slimme punten (Jarne, 22 Dec: "dat hij zichzelf constant slimmer maakt"): research only, never a trade.
+    robo_levers_weekly: async (_p, ctx: TaskContext) => runLeverResearch({ log: ctx.log, taskId: ctx.taskId }),
+    robo_weekly_report: async (_p, ctx: TaskContext) => {
+      const r = await runWeeklyReport({ log: ctx.log, taskId: ctx.taskId });
+      return { week: r.report.week, saved: r.saved };
+    },
   },
   taskInfo: {
+    robo_levers_weekly: "Elke zaterdag: de slimme punten (belasting, kosten, btw op goud, ...) nakijken op het web; een wijziging of nieuw punt telt pas met twee onafhankelijke bronnen en wordt 'laten nakijken'. Handelt nooit.",
+    robo_weekly_report: "Elke zondag: weekverslag voor Jarne (Basis en Speelpot, beslissingen, toegepaste slimme punten in euro, nieuwe punten, wat na te kijken) op het dashboard en één regel in het avondoverzicht.",
     robo_daily: "Elke werkdag om 16:47 (Xetra open): koersen uit twee bronnen, waarde van Basis en Speelpot (en het fysieke goud/zilver), het Speelpot-signaal (eerste werkdag van de maand) en de Basis (januari) nakijken; niets doen of handelen, altijd met de reden per pot in het logboek. Papier of Trading 212-demo, nooit echt geld.",
   },
-  chatTasks: ["robo_daily"],
-  maxAttempts: { robo_daily: 2 },
+  chatTasks: ["robo_daily", "robo_weekly_report"],
+  maxAttempts: { robo_daily: 2, robo_levers_weekly: 2, robo_weekly_report: 2 },
 };
