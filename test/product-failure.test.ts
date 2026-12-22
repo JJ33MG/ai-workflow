@@ -263,4 +263,18 @@ describe("product failure: draft style check", async () => {
     expect(pfStyleIssues({ ...good, subject: "Exhibits for your next big product liability trial" })).toContain("subject too long");
     expect(pfStyleIssues({ ...good, body: good.body.replace("illustrative ", "").replace(" It is not an engineering opinion.", "") })).toContain("does not say it is illustrative");
   });
+  it("flags one block of text and a web address as the firm name (22 Dec: 'Hi burtonkelley.com team, When ...')", () => {
+    expect(pfStyleIssues({ ...good, body: good.body.replace(/\n\n/g, " ") })).toContain("no paragraphs");
+    expect(pfStyleIssues({ ...good, body: good.body.replace("Example Defense", "eckertseamans.com") })).toContain("greets a web address");
+  });
+});
+
+describe("firm names for product failure leads", async () => {
+  const { firmNameFromHtml } = await import("../src/lib/productFailure.js");
+  it("takes the site's own name: og:site_name, then the JSON-LD organisation, then the title's firm part", () => {
+    expect(firmNameFromHtml(`<meta property="og:site_name" content="Lynberg &amp; Watkins"><title>Contact - Lynberg &amp; Watkins</title>`, "lynberg.com")).toBe("Lynberg & Watkins");
+    expect(firmNameFromHtml(`<script type="application/ld+json">{"@type":"LegalService","name":"MehaffyWeber PC"}</script>`, "mehaffyweber.com")).toBe("MehaffyWeber PC");
+    expect(firmNameFromHtml(`<title>Product Liability Defense | Burton Kelley, PLLC</title>`, "burtonkelley.com")).toBe("Burton Kelley, PLLC");
+    expect(firmNameFromHtml(`<title>Products Liability</title>`, "eckertseamans.com")).toBeNull();
+  });
 });

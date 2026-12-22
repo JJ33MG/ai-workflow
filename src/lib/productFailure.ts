@@ -212,6 +212,41 @@ export function splitDailyBudget(o: { total: number; dailyLimit: number; pfOn: b
   return { pf, injury: total - pf };
 }
 
+const decodeHtml = (t: string) => t.replace(/&amp;/g, "&").replace(/&#0?39;|&#8217;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&#8211;|&ndash;/g, "–").replace(/\s+/g, " ").trim();
+const FIRMISH = /\b(LLP|LLC|PLLC|L\.?L\.?P\.?|P\.?C\.?|P\.?A\.?|Law|Lawyers|Attorneys|Legal)\b|&/;
+const NAME_TYPES = new Set(["Organization", "LegalService", "LocalBusiness", "Attorney", "LawFirm", "ProfessionalService"]);
+
+/** The firm's own name on its page (22 Dec: drafts greeted "Hi eckertseamans.com team"); null when the page does not say. */
+export function firmNameFromHtml(html: string, host: string): string | null {
+  const ok = (n: string | undefined | null) => {
+    const v = n ? decodeHtml(n) : "";
+    return v.length >= 3 && v.length <= 80 && !v.toLowerCase().includes(host.toLowerCase()) && !/^https?:/i.test(v) ? v : null;
+  };
+  const og = /<meta[^>]+property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i.exec(html) ?? /<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:site_name["']/i.exec(html);
+  if (ok(og?.[1])) return ok(og![1]);
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data: unknown;
+    try { data = JSON.parse(m[1]); } catch { continue; }
+    const stack: unknown[] = [data];
+    while (stack.length) {
+      const x = stack.pop();
+      if (Array.isArray(x)) { stack.push(...x); continue; }
+      if (!x || typeof x !== "object") continue;
+      const o = x as Record<string, unknown>;
+      const types = ([] as unknown[]).concat(o["@type"] ?? []).map(String);
+      if (types.some((t) => NAME_TYPES.has(t)) && typeof o.name === "string" && ok(o.name)) return ok(o.name);
+      if (o["@graph"]) stack.push(o["@graph"]);
+    }
+  }
+  const title = /<title[^>]*>([^<]+)<\/title>/i.exec(html)?.[1];
+  if (title) {
+    const parts = decodeHtml(title).split(/\s+[|–—-]\s+|:\s+/).map((x) => x.trim()).filter(Boolean);
+    const firm = parts.reverse().find((x) => FIRMISH.test(x) && !/^products? liability/i.test(x));
+    if (ok(firm)) return ok(firm);
+  }
+  return null;
+}
+
 /** What is off in a PF draft against its brief (English, like the injury checks); empty = it may approve itself. */
 export function pfStyleIssues(d: { subject: string; body: string }): string[] {
   const out: string[] = [];
@@ -225,6 +260,8 @@ export function pfStyleIssues(d: { subject: string; body: string }): string[] {
   if (/\b(admissible|court-ready|guarantee[ds]?|verdicts?|settlement amounts?|clients say)\b/i.test(all) || /\bAI\b/.test(all)) out.push("forbidden word");
   if (!/illustrat|not an? (engineering )?opinion/i.test(body)) out.push("does not say it is illustrative");
   if (!/^hi\b/i.test(body)) out.push("does not start with the greeting");
+  if (/^hi [^\n,]*\b[a-z0-9-]+\.(?:com|net|org|law|legal|us)\b/i.test(body)) out.push("greets a web address");
+  if ((body.match(/\n\s*\n/g) ?? []).length < 2) out.push("no paragraphs");
   const sw = d.subject.trim().split(/\s+/).filter(Boolean).length;
   if (!sw || sw > 6) out.push("subject too long");
   if (/^\s*(re|fwd?|fw)\s*:|!|\bfree\b|urgent/i.test(d.subject)) out.push("subject uses bait or pretends to be a reply");
@@ -283,6 +320,7 @@ interface PfDeps {
   sleep: (ms: number) => Promise<void>;
   mx?: MxLookup;
 }
+const isHostLike = (n: string) => !/\s/.test(n.trim()) && /\.[a-z]{2,}$/i.test(n.trim());
 const siteHost = (u: string) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 
 /** Defense-firm leads from a list of firm websites (public sources). Does nothing while `outreach` is off. */
@@ -323,7 +361,7 @@ export async function gatherPfLeads(o: { sites: string[]; deps: PfDeps; max?: nu
       verified = { verifiedAt: new Date(), verifyNote: "ok", mailHost: v.mailHost ?? null };
     }
     await db.crashLead.create({ data: {
-      firmName: host, website: origin, email: pick.email, sourceUrl: pick.page, source: PF_SOURCE, status: "pf_new",
+      firmName: firmNameFromHtml(proof.text, host) ?? pages.map((x) => firmNameFromHtml(x.text, host)).find(Boolean) ?? host, website: origin, email: pick.email, sourceUrl: pick.page, source: PF_SOURCE, status: "pf_new",
       country: o.country ?? "US", evidenceUrl: proof.url, evidenceCheckedAt: new Date(), addressScore: pick.score,
       addressSource: pick.source.slice(0, 200), focus: "product-liability-defense", ...verified,
     } });
@@ -343,7 +381,7 @@ const realAsk: PfAsk = (o) =>
  * (goes to his card); after that a draft that passes the compliance and style checks is "approved" at once, one that
  * does not still goes to him. Off (`outreach`): nothing. Sends nothing.
  */
-export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLookup; load?: () => Promise<PfSettings> } = {}): Promise<{ drafted: number; failed: number; autoApproved: number; invalid: number; off?: true }> {
+export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLookup; load?: () => Promise<PfSettings>; fetchText?: PfDeps["fetchText"] } = {}): Promise<{ drafted: number; failed: number; autoApproved: number; invalid: number; off?: true }> {
   const s = await (o.load ?? loadPfSettings)();
   if (!s.outreach) return { drafted: 0, failed: 0, autoApproved: 0, invalid: 0, off: true };
   const ask = o.ask ?? realAsk;
@@ -358,7 +396,14 @@ export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLooku
     if (!v.ok) { if (v.permanent) invalid++; continue; }
     try {
       const system = pfDraftSystem(s);
-      const prompt = `Firm name: ${lead.firmName}\nWebsite: ${lead.website}\nGreet them as: Hi ${lead.firmName} team,`;
+      // 22 Dec: a lead named after its web address is renamed from its evidence page; without a name the greeting is "Hi team,".
+      let firm: string | null = isHostLike(lead.firmName) ? null : lead.firmName;
+      if (!firm && lead.evidenceUrl && o.fetchText) {
+        const page = await o.fetchText(lead.evidenceUrl).catch(() => null);
+        firm = page?.ok ? firmNameFromHtml(page.text, siteHost(lead.website)) : null;
+        if (firm) await db.crashLead.update({ where: { id: lead.id }, data: { firmName: firm } });
+      }
+      const prompt = `Firm name: ${firm ?? "(unknown)"}\nWebsite: ${lead.website}\nGreet them as: ${firm ? `Hi ${firm} team,` : "Hi team,"}\nPut a blank line between the paragraphs.`;
       let raw = await ask({ system, prompt });
       let style = pfStyleIssues(raw);
       if (style.length) {

@@ -98,7 +98,7 @@ export const crashExplainerAgent: AgentDefinition = {
       const s = await loadPfSettings();
       if (!s.outreach || !s.page) return { skipped: "product failure: outreach of pagina staat uit" };
       const waiting = await db.crashLead.count({ where: { status: "pf_new" } });
-      const r = waiting ? await draftPfEmails({ max: Math.max(1, s.dailyLimit * 2) }) : null;
+      const r = waiting ? await draftPfEmails({ max: Math.max(1, s.dailyLimit * 2), fetchText: realLeadDeps.fetchText }) : null;
       const review = await requestPfReview({ ask: requestApproval, card: saveCard });
       await log.info(`Product failure: ${r?.drafted ?? 0} concept(en) (${r?.autoApproved ?? 0} vanzelf goedgekeurd), ${waiting} lead(s) wachtten${review ? `, ${review.count} naar Jarne ter controle` : ""}`, { ...r, review });
       if (review) await toDigest("focus", `Product failure exhibits: ${review.count} conceptmails wachten op je controle (er wordt niets verstuurd).`, { kind: "crash_pf_review" });
