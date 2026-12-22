@@ -174,6 +174,23 @@ describe("checkVideo: one library video, cached", () => {
     expect(ask).toHaveBeenCalledTimes(2);
   });
 
+  // 22 Dec (Verbeterlijst check:repeat, 8x in 7 days): Dune: Awakening's brief requires "Now up to 50% off. Blood and Ice
+  // expansion free." in every caption (contentrewards.com, "Caption must say ..."), yet the model called it a forbidden,
+  // unsourced offer. The campaign's required text is taken out of what the model judges; the rest is still checked.
+  it("never lets the model judge the campaign's required caption text", async () => {
+    await keepVideo({ business: "clipping", title: "Dune: worm", videoUrl: url("good.mp4"), note: "Dune Awakening, f1 10-20 s" });
+    const req = "@duneawakening Now up to 50% off. Blood and Ice expansion free.";
+    const ask = vi.fn(async (t: { caption?: string }) => (/50% off|expansion free/i.test(t.caption ?? "") ? ["de aanbieding mag niet"] : []));
+    const r = await vc.checkVideo(url("good.mp4"), { target: "clip", caption: `The worm came up under my base\n\n${req}\n#DuneAwakening`, sources: "Campaign Dune", required: [req] }, { ask });
+    expect(r.ok).toBe(true);
+    expect(ask.mock.calls[0][0].caption).toBe("The worm came up under my base\n\n#DuneAwakening");
+    expect(r.passed.join(" ")).toMatch(/verplichte campagnetekst/);
+    // a new required text is a new version (the failed check is not stuck on the old sig)
+    const b = await vc.checkVideo(url("good.mp4"), { target: "clip", caption: `The worm came up under my base\n\n${req}\n#DuneAwakening`, sources: "Campaign Dune" }, { ask });
+    expect(b.sig).not.toBe(r.sig);
+    expect(b.ok).toBe(false);
+  });
+
   // 21 Dec: a RoamGem video's version B (Instagram/Facebook) is its own file; it is checked itself, against A's note.
   it("checks a video's own Instagram/Facebook file against the note of its library entry", async () => {
     await keepVideo({ business: "routify", title: "RoamGem 60", videoUrl: url("wide.mp4"), note: "Hallstatt; Gosausee 11 km away" });

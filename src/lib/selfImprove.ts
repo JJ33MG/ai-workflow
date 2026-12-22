@@ -528,12 +528,22 @@ export function cutOffJsonFindings(failures: { agentId: string; type: string; er
   }));
 }
 
+/** Rows of a paused agent or of an agent whose business is stopped or parked are left out (Jarne parked copy-trade,
+ *  22 Dec: its idle trader and its "uitleg lukte niet" warnings are no work). An agent the map does not know stays. */
+export function fromLiveAgents<T extends { agentId: string }>(rows: T[], agents: Record<string, { businessId: string | null; enabled: boolean }>, isActive: (businessId: string | null) => boolean): T[] {
+  return rows.filter((r) => {
+    const a = agents[r.agentId];
+    return !a || (a.enabled && isActive(a.businessId));
+  });
+}
+
 /** The paper trader opened nothing for more than 24 hours (Trader mistakes, 21 Dec: "standing still is a failure too"). Digest only. */
 export function traderIdleFindings(t: { lastEntryAt: string | null; openPositions: number }, now: Date): Finding[] {
   const h = hoursSince(t.lastEntryAt, now);
   if (h <= 24) return [];
   return [{
-    key: "trader:idle", source: "trader", businessId: null,
+    // 22 Dec: the paper trader is copy-trade's (learner); parked since 22 Dec, so the scan drops this finding.
+    key: "trader:idle", source: "trader", businessId: "copy-trade",
     title: "Papieren trader: geen nieuwe instap",
     problem: Number.isFinite(h) ? `${Math.floor(h)} uur geen nieuwe papieren positie (${t.openPositions} open)` : "nog nooit een papieren positie geopend",
     fix: "Nagaan welke filter elke kans tegenhoudt (veiligheid, scamcheck, budget, dode posities) en dat bijstellen; nooit dezelfde munt twee keer",

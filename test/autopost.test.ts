@@ -293,6 +293,14 @@ describe.skipIf(!url)("autopost", async () => {
     expect(seen[0]).toMatchObject({ target: "clip", sources: "Brief: 20% off" });
   });
 
+  it("gives the clip check the campaign's required caption text, so it is never judged as an offer", async () => {
+    const seen: unknown[] = [];
+    clips = [{ videoUrl: V("dr"), title: "Reel dr", platform: "instagram", at: "2026-12-12T03:00:00Z", campaignId: "dune" } as never];
+    const d = { ...(await deps()), check: async (videoUrl: string, o: unknown) => { seen.push(o); return ok(); }, campaignFacts: async () => "Campaign Dune", campaignRequired: async (id: string) => (id === "dune" ? ["@duneawakening Now up to 50% off. Blood and Ice expansion free."] : []) };
+    await autopostTask({}, { log }, d, new Date("2026-12-12T11:50:00Z"));
+    expect(seen[0]).toMatchObject({ target: "clip", sources: "Campaign Dune", required: ["@duneawakening Now up to 50% off. Blood and Ice expansion free."] });
+  });
+
   it("planned What If uploads move forward into the 20:30 slots, and their jobs with them", async () => {
     const { compactUploadPlan } = await import("../src/agents/youtubeUpload.js");
     const { enqueue } = await import("../src/lib/tasks.js");

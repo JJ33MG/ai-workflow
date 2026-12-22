@@ -23,7 +23,7 @@ import {
   type CheckInput, type CrashInput, type Finding, IMPROVER_KPIS, type Item, type ItemStatus, ITEM_STATUSES, type JarneDoc, type Precedent, checkFindings, crashFindings, cut,
   calibrationFindings, digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
   manualLeverFindings, precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings,
-  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, quietChannelFindings, traderIdleFindings, uploadWarningFindings,
+  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, quietChannelFindings, traderIdleFindings, uploadWarningFindings,
 } from "../lib/selfImprove.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { SITES, type Audit, loadProposals } from "./siteMarketing.js";
@@ -186,11 +186,17 @@ async function opsFindings(now: Date): Promise<Finding[]> {
   }
   out.push(...quietChannelFindings(channels, now));
   out.push(...checkFailureFindings((await autopostLog()).map((e) => ({ title: e.title, reasons: e.reasons, at: e.at, outcome: e.outcome })), now));
-  const logs = await db.log.findMany({ where: { createdAt: { gte: week }, message: { contains: "lukte niet" } }, select: { message: true, createdAt: true }, take: 500 });
-  out.push(...uploadWarningFindings(logs.map((l) => ({ message: l.message, at: l.createdAt.toISOString() })), now));
+  // 22 Dec: nothing from a paused agent or a stopped/parked business (copy-trade's "AI-uitleg lukte niet", its idle trader).
+  const defs = await agentDefs();
+  const enabled = new Map((await db.agent.findMany({ select: { id: true, enabled: true } })).map((a) => [a.id, a.enabled]));
+  const agentState = Object.fromEntries([...defs.values()].map((a) => [a.id, { businessId: a.businessId ?? null, enabled: enabled.get(a.id) !== false }]));
+  for (const [id, on] of enabled) if (!agentState[id]) agentState[id] = { businessId: null, enabled: on };
+  const live = <T extends { agentId: string }>(rows: T[]) => fromLiveAgents(rows, agentState, isActiveBusiness);
+  const logs = await db.log.findMany({ where: { createdAt: { gte: week }, message: { contains: "lukte niet" } }, select: { agentId: true, message: true, createdAt: true }, take: 500 });
+  out.push(...uploadWarningFindings(live(logs).map((l) => ({ message: l.message, at: l.createdAt.toISOString() })), now));
   const failed = await db.task.findMany({ where: { createdAt: { gte: week }, status: { in: ["failed", "escalated"] }, error: { not: null } }, select: { agentId: true, type: true, error: true, createdAt: true }, take: 500 });
-  out.push(...cutOffJsonFindings(failed.map((t) => ({ agentId: t.agentId, type: t.type, error: t.error, at: t.createdAt.toISOString() })), now));
-  if (await db.paperTrade.count()) {
+  out.push(...cutOffJsonFindings(live(failed).map((t) => ({ agentId: t.agentId, type: t.type, error: t.error, at: t.createdAt.toISOString() })), now));
+  if (live([{ agentId: "learner" }]).length && await db.paperTrade.count()) {
     const last = await db.paperTrade.findFirst({ orderBy: { openedAt: "desc" }, select: { openedAt: true } });
     out.push(...traderIdleFindings({ lastEntryAt: last?.openedAt.toISOString() ?? null, openPositions: await db.paperTrade.count({ where: { closedAt: null } }) }, now));
   }

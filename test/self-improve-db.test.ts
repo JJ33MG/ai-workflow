@@ -71,6 +71,17 @@ describe.skipIf(!url)("Verbeterlijst (DB)", async () => {
     await db.crashEmail.deleteMany({ where: { leadId: lead.id } }); await db.crashLead.delete({ where: { id: lead.id } });
   });
 
+  // 22 Dec (Jarne parked copy-trade): an idle paper trader and the copytrader's "uitleg lukte niet" are no items any more.
+  // (the idle trader itself: tested in self-improve-ops, its finding belongs to copy-trade and the scan drops it)
+  it("leaves out the parked copy-trade's idle trader and its explanation warnings", async () => {
+    for (const id of ["copytrade", "learner"]) await db.agent.upsert({ where: { id }, create: { id, name: id, phase: 1, enabled: false }, update: { enabled: false } });
+    const logs = await Promise.all([3, 9].map((h) => db.log.create({ data: { agentId: "copytrade", level: "warn", message: "Patronen: AI-uitleg lukte niet (timeout); de cijfers staan er zonder uitleg", createdAt: at(h) } })));
+    const keys = (await S.gatherFindings(NOW, deps())).findings.map((f) => f.key);
+    expect(keys).not.toContain("trader:idle");
+    expect(keys.filter((k) => k.startsWith("upload:warning:uitleg"))).toEqual([]);
+    await db.log.deleteMany({ where: { id: { in: logs.map((l) => l.id) } } });
+  });
+
   it("a scan: ranked items, 'zelf' started or left for the work block, never Telegram for them, Jarne asked exactly once", async () => {
     await seed();
     const r1 = await S.runSelfImprove({ now: NOW, deps: deps() });

@@ -1,7 +1,7 @@
 // 22 Dec (audit): the Verbeterlijst missed obvious problems the audit found by hand. Six pure finders, each tested here.
 import { describe, expect, it } from "vitest";
 import {
-  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, quietChannelFindings, traderIdleFindings, uploadWarningFindings,
+  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, quietChannelFindings, traderIdleFindings, uploadWarningFindings,
 } from "../src/lib/selfImprove.js";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -70,5 +70,31 @@ describe("Verbeterlijst: trader and Crash Explainer", () => {
     expect(f[0].problem).toMatch(/25/);
     expect(crashPipelineFindings({ dailyBudget: 20, approvedWaiting: 30, newLeads: 20, heldDrafts: 0 })).toEqual([]);
     expect(crashPipelineFindings({ dailyBudget: 0, approvedWaiting: 0, newLeads: 0, heldDrafts: 0 })).toEqual([]);
+  });
+});
+
+// 22 Dec (Jarne parked copy-trade): a parked or stopped business, or a paused agent, gives no Verbeterlijst items, so
+// "trader:idle" and the copytrader's "uitleg lukte niet" close by themselves.
+describe("Verbeterlijst: nothing from a parked business or a paused agent", () => {
+  const agents = { learner: { businessId: "copy-trade", enabled: false }, copytrade: { businessId: "copy-trade", enabled: false },
+    youtube: { businessId: null, enabled: true }, "mkt-roadgem": { businessId: "roadgem", enabled: true }, idle: { businessId: null, enabled: false } };
+  const active = (b: string | null) => b !== "copy-trade";
+
+  it("the paper trader's idle finding belongs to copy-trade", () => {
+    expect(traderIdleFindings({ lastEntryAt: ago(150), openPositions: 0 }, NOW)[0]).toMatchObject({ businessId: "copy-trade" });
+  });
+
+  it("keeps rows of live agents only (unknown agents stay)", () => {
+    const rows = [{ agentId: "learner" }, { agentId: "copytrade" }, { agentId: "youtube" }, { agentId: "mkt-roadgem" }, { agentId: "idle" }, { agentId: "unknown" }];
+    expect(fromLiveAgents(rows, agents, active).map((r) => r.agentId)).toEqual(["youtube", "mkt-roadgem", "unknown"]);
+  });
+
+  it("the copytrader's 'AI-uitleg lukte niet' gives no upload item once its agents are filtered out", () => {
+    const logs = [
+      { agentId: "copytrade", message: "Patronen: AI-uitleg lukte niet (timeout); de cijfers staan er zonder uitleg", at: ago(3) },
+      { agentId: "learner", message: "Post-mortem (dag): 5 trades bekeken; uitleg lukte niet: timeout", at: ago(9) },
+    ];
+    expect(uploadWarningFindings(logs, NOW).map((f) => f.key)).toEqual([expect.stringMatching(/^upload:warning:uitleg-lukte-niet/)]);
+    expect(uploadWarningFindings(fromLiveAgents(logs, agents, active), NOW)).toEqual([]);
   });
 });

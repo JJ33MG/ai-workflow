@@ -205,6 +205,16 @@ export interface TextInput {
   caption?: string;
   /** (22 Dec) Extra sources the text may repeat: a clipzss reel's campaign brief (discount, game names, required text). */
   sources?: string;
+  /** (22 Dec) Text the campaign requires word for word in the caption (Dune: "Now up to 50% off. Blood and Ice expansion
+   *  free."): taken out of what the model reads, because the model kept calling it a forbidden, unsourced offer. */
+  required?: string[];
+}
+
+/** The caption without the campaign's required texts (and the blank lines they leave). */
+export function withoutRequired(caption: string, required: string[] = []): string {
+  let out = caption;
+  for (const r of [...required].filter((x) => x.trim()).sort((a, b) => b.length - a.length)) out = out.split(r.trim()).join("");
+  return out === caption ? caption : out.split("\n").map((l) => l.replace(/[ \t]+$/, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 const PLACEHOLDER = /(\bTODO\b|\bTBD\b|lorem ipsum|\bplaceholder\b|\bXXX\b|\{\{|\}\}|\[(?:insert|link|title|url|naam|name)[^\]]*\]|<(?:link|url|title)>)/i;
@@ -256,6 +266,7 @@ export const askTextCheck: AskText = async (t) => {
       + "date, place, airline, flight, person or claim that is not in the sources or contradicts them; the text is about something else than the video; "
       + "the text contains placeholder or unfinished text; "
       + (isBlackBoxShort(t) ? "this is a Black Box Short: its text must never reveal how the story ends (who survived, how it ended); " : "")
+      + "Text the SOURCES mark as required caption text is the brand's own demand: never report it. "
       + "Ignore style, channel boilerplate (series name, 'Full story on the channel', 'voice is synthetic', subscribe lines, hashtags, chapters) and links. "
       + "Write each problem as one short sentence in Dutch. If all is fine, return an empty list.",
     prompt: `Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\n${standingFacts(t.business) ? `Product facts: ${standingFacts(t.business)}\n` : ""}${t.sources ? `Campaign: ${t.sources}\n` : ""}Note: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
@@ -273,8 +284,10 @@ export async function textCheck(t: TextInput, ask: AskText = askTextCheck): Prom
     reasons.push("geen notitie of ondertitels in de bibliotheek: de feiten in de tekst zijn niet te controleren");
     return { reasons, passed };
   }
+  const stripped = t.caption && t.required?.length ? withoutRequired(t.caption, t.required) : t.caption;
+  if (stripped !== t.caption) passed.push("verplichte campagnetekst staat erin (letterlijk uit de campagne, niet door het model beoordeeld)");
   try {
-    const problems = await ask(t);
+    const problems = await ask(stripped !== t.caption ? { ...t, caption: stripped } : t);
     if (problems.length) reasons.push(...problems.map((p) => `tekst: ${p}`));
     else passed.push("tekst klopt met de notitie/ondertitels");
   } catch (err) {
@@ -302,7 +315,7 @@ export interface CheckDeps { tech?: TechDeps; ask?: AskText; file?: (videoUrl: s
  * Checks one library video for one target: "youtube" (its upload kit), "social" (an Instagram/Facebook caption) or
  * "clip" (a clipzss reel caption). Cached per videoUrl and target; a new file or new text gives a new check.
  */
-export async function checkVideo(videoUrl: string, o: { target?: Target; caption?: string; force?: boolean; sources?: string } = {}, deps: CheckDeps = {}): Promise<CheckResult> {
+export async function checkVideo(videoUrl: string, o: { target?: Target; caption?: string; force?: boolean; sources?: string; required?: string[] } = {}, deps: CheckDeps = {}): Promise<CheckResult> {
   const target = o.target ?? "youtube";
   // 21 Dec: a video's own Instagram/Facebook file (version B) is checked against the note of its library entry.
   const v: KeptVideo | undefined = (await videoLibrary()).find((x) => x.videoUrl === videoUrl || x.social?.videoUrl === videoUrl);
@@ -315,9 +328,10 @@ export async function checkVideo(videoUrl: string, o: { target?: Target; caption
   }
   const text: TextInput = {
     business: v?.business ?? "", title: v?.title ?? "", note: v?.note, captions, target, ...(o.sources ? { sources: o.sources } : {}),
+    ...(o.required?.length ? { required: o.required } : {}),
     ...(target === "youtube" ? { ytTitle: v?.ytTitle, ytDescription: v?.ytDescription, ytTags: v?.ytTags } : { caption: o.caption ?? "" }),
   };
-  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business), ...(text.sources ? [text.sources] : [])])).digest("hex").slice(0, 16);
+  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business), ...(text.sources ? [text.sources] : []), ...(text.required?.length ? [text.required] : [])])).digest("hex").slice(0, 16);
   const key = cacheKey(videoUrl, target);
   const before = (await checkCache())[key];
   if (before && before.sig === sig && !o.force) return before;

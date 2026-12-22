@@ -89,6 +89,13 @@ export function campaignHashtags(c: Pick<Campaign, "hashtags" | "datedHashtags">
   return [...new Set([...(f.hashtags ?? c.hashtags), ...dated])];
 }
 
+/** (22 Dec) Every text the brand requires word for word in a caption (opening, extra text, per-platform extra, exact
+ *  caption), e.g. Dune's "Now up to 50% off. Blood and Ice expansion free.": the reel check must never judge it. */
+export function requiredCaptionTexts(c: Pick<Campaign, "captionPrefix" | "captionExtra" | "platformExtra" | "captionExact">): string[] {
+  const all = [c.captionPrefix, c.captionExtra, ...Object.values(c.platformExtra ?? {}), ...Object.values(c.captionExact ?? {})];
+  return [...new Set(all.map((t) => t?.trim() ?? "").filter(Boolean))];
+}
+
 /** The first forbidden word found in the texts, or null. */
 export function forbiddenIn(texts: string[], c: Pick<Campaign, "forbidden">): string | null {
   const all = texts.join("\n").toLowerCase();

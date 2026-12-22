@@ -15,6 +15,7 @@ import type { TaskContext } from "../agents/types.js";
 import { announce, decide } from "./approvals.js";
 import { isActiveBusiness } from "../businesses.js";
 import { autonomy, isAuto, normBusiness, type Autonomy } from "./autonomy.js";
+import { requiredCaptionTexts, type Campaign } from "./clipping.js";
 import { toDigest } from "./notify.js";
 import { checkVideo, type CheckResult, type Target } from "./videoCheck.js";
 import { APPROVED_KEY, requestVideoPost, videoLibrary, type ApprovedVideo, type KeptVideo } from "./videoPosts.js";
@@ -49,7 +50,7 @@ async function record(e: AutopostEvent) {
 }
 
 export interface AutopostDeps {
-  check: (videoUrl: string, o: { target: Target; caption?: string; sources?: string }) => Promise<CheckResult>;
+  check: (videoUrl: string, o: { target: Target; caption?: string; sources?: string; required?: string[] }) => Promise<CheckResult>;
   /** The linked YouTube channel of a business, or null. */
   youtubeChannel: (business: string) => Promise<string | null>;
   /** Creates a youtube_upload request (agents/youtubeUpload.requestUpload). */
@@ -59,6 +60,8 @@ export interface AutopostDeps {
   loadClips: () => Promise<{ videoUrl: string; title: string; platform?: string; liveAt?: string; caption?: string; at: string; campaignId?: string }[]>;
   /** (22 Dec) What a clip's campaign says (brief, discount, game names, required text): the clip check's sources. */
   campaignFacts?: (campaignId: string) => Promise<string>;
+  /** (22 Dec) The text a clip's campaign requires word for word in the caption; the check leaves it out of the model's read. */
+  campaignRequired?: (campaignId: string) => Promise<string[]>;
   /** Plans an approved upload at its channel's next free slot (agents/youtubeUpload.scheduleUpload). */
   scheduleUpload: (videoUrl: string, channelId: string, now: Date) => Promise<Date>;
   /** The titles already on a channel (the stats cache, refreshed every few hours), so nothing goes up twice. */
@@ -78,6 +81,11 @@ const realDeps: AutopostDeps = {
   publishClip: async (videoUrl) => (await import("../agents/clipping.js")).publishInstagramClip(videoUrl),
   loadClips: async () => (await import("./clipping.js")).loadPosted(),
   campaignFacts: async (campaignId) => campaignFactsText((await (await import("./clipping.js")).loadCampaigns()).find((c) => c.id === campaignId)),
+  campaignRequired: async (campaignId) => {
+    const { loadCampaigns } = await import("./clipping.js");
+    const c = (await loadCampaigns()).find((x) => x.id === campaignId);
+    return c ? requiredCaptionTexts(c) : [];
+  },
   scheduleUpload: async (videoUrl, channelId, now) => (await import("../agents/youtubeUpload.js")).scheduleUpload(videoUrl, channelId, now),
   compactPlan: async (now) => (await import("../agents/youtubeUpload.js")).compactUploadPlan(now),
   onChannel: async (channelId) => {
@@ -88,10 +96,15 @@ const realDeps: AutopostDeps = {
 };
 
 /** The facts a clip caption may repeat: the campaign's brief, its video types' lines, required text and hashtags. */
-export function campaignFactsText(c?: { name: string; brief: string; types?: { name: string; lines: string[] }[]; captionExtra?: string; captionPrefix?: string; hashtags?: string[] }): string {
+export function campaignFactsText(c?: Pick<Campaign, "name" | "brief" | "types" | "captionExtra" | "captionPrefix" | "platformExtra" | "captionExact" | "hashtags" | "forbidden">): string {
   if (!c) return "";
-  return [`Campaign ${c.name}: ${c.brief}`, ...(c.types ?? []).map((t) => `${t.name}: ${t.lines.join(" | ")}`),
-    c.captionPrefix ? `Required opening: ${c.captionPrefix}` : "", c.captionExtra ? `Required text: ${c.captionExtra}` : "", c.hashtags?.length ? `Hashtags: ${c.hashtags.join(" ")}` : ""]
+  // 22 Dec: the required text (Dune's per-platform offer line) comes first, marked as the brand's own demand, so the
+  // checker never reads it as an unsourced or forbidden offer; forbidden words are named as such.
+  const required = requiredCaptionTexts(c);
+  return [required.length ? `Required caption text (the brand demands it word for word in every caption; it is correct): ${required.map((t) => `"${t}"`).join(" / ")}` : "",
+    `Campaign ${c.name}: ${c.brief}`, ...(c.types ?? []).map((t) => `${t.name}: ${t.lines.join(" | ")}`),
+    c.forbidden?.length ? `Never in the text: ${c.forbidden.map((w) => `"${w}"`).join(", ")}` : "",
+    c.hashtags?.length ? `Hashtags: ${c.hashtags.join(" ")}` : ""]
     .filter(Boolean).join("\n").slice(0, 3000);
 }
 
@@ -317,7 +330,8 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
           if (!facts.has(clip.campaignId)) facts.set(clip.campaignId, await deps.campaignFacts(clip.campaignId).catch(() => ""));
           sources = facts.get(clip.campaignId)!;
         }
-        const c = await deps.check(clip.videoUrl, { target: "clip", caption: clip.caption ?? clip.title, ...(sources ? { sources } : {}) });
+        const required = clip.campaignId && deps.campaignRequired ? await deps.campaignRequired(clip.campaignId).catch(() => [] as string[]) : [];
+        const c = await deps.check(clip.videoUrl, { target: "clip", caption: clip.caption ?? clip.title, ...(sources ? { sources } : {}), ...(required.length ? { required } : {}) });
         if (!c.ok && failedSig.get(clip.videoUrl) === c.sig) continue;  // same version failed before: walk on
         fresh++;
         const base = { at: new Date().toISOString(), kind: "clip" as const, business: "clipping", title: clip.title, videoUrl: clip.videoUrl, platforms: ["instagram"], reasons: c.reasons, passed: c.passed, sig: c.sig };

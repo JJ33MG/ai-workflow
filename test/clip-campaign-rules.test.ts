@@ -1,7 +1,8 @@
 // 15 Dec: new campaigns (Dune Awakening Wave 2, Plotsy) with rules the pipeline must follow exactly: a different client
 // tag per platform, hashtags that only count from a date, a last day, words that may never appear, and Dropbox footage.
 import { describe, expect, it } from "vitest";
-import { CLIP_LAYOUT, CLIP_LAYOUTS, campaignHashtags, captionStyle, clipDescription, clipFilter, footageDownload, forbiddenIn, missingFootage, onScreenLines, pickCampaign, type Campaign } from "../src/lib/clipping.js";
+import { campaignFactsText } from "../src/lib/autopost.js";
+import { requiredCaptionTexts, CLIP_LAYOUT, CLIP_LAYOUTS, campaignHashtags, captionStyle, clipDescription, clipFilter, footageDownload, forbiddenIn, missingFootage, onScreenLines, pickCampaign, type Campaign } from "../src/lib/clipping.js";
 
 const camp = (id: string, extra: Partial<Campaign> = {}): Campaign => ({
   id, name: id, url: `https://contentrewards.com/c/campaigns/${id}`, active: true, kind: "gameplay", minSec: 8, maxSec: 60,
@@ -145,5 +146,21 @@ describe("the bigger layout (17 Dec: bigger footage, sharper captions)", () => {
     expect(n("MarginR")).toBeGreaterThanOrEqual(192);
     expect(n("MarginL")).toBe(n("MarginR"));
     expect(clipFilter({ srt: "/tmp/a.srt" })).toContain(`force_style='${st}'`);
+  });
+});
+
+// 22 Dec (Verbeterlijst check:repeat): the brand's required text is a source for the reel check, per platform too.
+describe("the campaign's required caption text (Dune: 'Now up to 50% off. Blood and Ice expansion free.')", () => {
+  const dune = camp("dune", { name: "Dune Awakening Wave 2", brief: "Game clips only. Never 'free to play'.", forbidden: ["free to play"],
+    platformExtra: { youtube: "@Funcom Now up to 50% off. Blood and Ice expansion free.", instagram: "@duneawakening Now up to 50% off. Blood and Ice expansion free." } });
+  it("lists every required text, the per-platform ones included", () => {
+    expect(requiredCaptionTexts(dune)).toEqual(["@Funcom Now up to 50% off. Blood and Ice expansion free.", "@duneawakening Now up to 50% off. Blood and Ice expansion free."]);
+    expect(requiredCaptionTexts(camp("p", { captionPrefix: "@foltyn", captionExtra: "Credit: X", captionExact: { instagram: "Pre-order now.\n#Ad" } }))).toEqual(["@foltyn", "Credit: X", "Pre-order now.\n#Ad"]);
+    expect(requiredCaptionTexts(camp("none"))).toEqual([]);
+  });
+  it("puts it in the check's sources as required, next to the forbidden words", () => {
+    const t = campaignFactsText(dune);
+    expect(t).toMatch(/Required caption text.*Now up to 50% off\. Blood and Ice expansion free\./s);
+    expect(t).toMatch(/Never in the text: "free to play"/);
   });
 });
