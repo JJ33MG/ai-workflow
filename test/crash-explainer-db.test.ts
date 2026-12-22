@@ -47,6 +47,20 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     await db.$disconnect();
   });
 
+  it("corrects the text of an approved, unsent e-mail and keeps its footer; never a sent one or one that breaks the rules", async () => {
+    const lead = await db.crashLead.create({ data: { firmName: "x.com", email: "info@x.com", website: "https://x.com", sourceUrl: "https://x.com/", source: "test" } });
+    const footer = "\n\n--\nJarne · Crash Explainer\nAddress line\n\nThis is a commercial message (advertisement).";
+    const mail = await db.crashEmail.create({ data: { leadId: lead.id, subject: "Visuals", body: `Hi x.com team, One block. Would a sample help?${footer}`, status: "approved" } });
+    const r = await ce.correctApprovedEmail(mail.id, { subject: "Visuals for experts", text: "Hi X Law team,\n\nFirst part, illustrative only.\n\nWould a sample help?" });
+    expect(r).toMatchObject({ ok: true });
+    const after = await db.crashEmail.findUniqueOrThrow({ where: { id: mail.id } });
+    expect(after.subject).toBe("Visuals for experts");
+    expect(after.body).toBe(`Hi X Law team,\n\nFirst part, illustrative only.\n\nWould a sample help?${footer}`);
+    expect(after.status).toBe("approved");
+    await db.crashEmail.update({ where: { id: mail.id }, data: { status: "sent", sentAt: new Date() } });
+    expect(await ce.correctApprovedEmail(mail.id, { subject: "S", text: "Hi team,\n\nA.\n\nB?" })).toMatchObject({ ok: false });
+  });
+
   it("keeps only injury firms with a published role address, respects robots.txt, and is safe to re-run", async () => {
     const r = await ce.gatherLeads({ states: ["TX"], deps });
     expect(r.added).toBe(2);

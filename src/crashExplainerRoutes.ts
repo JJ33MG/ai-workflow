@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
 import { loadPfSettings } from "./lib/productFailure.js";
-import { addCases, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, correctApprovedEmail, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -287,6 +287,12 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     const skip = (req.body as { skipEmails?: unknown } | undefined)?.skipEmails;
     const out = await redraftRejected({ skipEmails: Array.isArray(skip) ? skip.map(String) : [] });
     res.json({ ...out, message: `${out.requeued} leads krijgen een nieuw concept, ${out.skipped} overgeslagen. Klik daarna op "10 concepten schrijven".` });
+  });
+  // 22 Dec: fix the text of an approved e-mail before it leaves (footer kept).
+  app.post("/api/crash-explainer/emails/:id/text", requireAdmin, async (req, res) => {
+    const b = (req.body ?? {}) as { subject?: unknown; text?: unknown };
+    const r = await correctApprovedEmail(String(req.params.id), { subject: String(b.subject ?? ""), text: String(b.text ?? "") });
+    res.status(r.ok ? 200 : 400).json(r);
   });
   app.post("/api/crash-explainer/drafts", requireAdmin, async (_req, res) => {
     await enqueueOnce(AGENT_ID, "draft_emails", { max: 10 }, { maxAttempts: 1 });

@@ -1311,3 +1311,21 @@ export async function crashView() {
     todo,
   };
 }
+
+/**
+ * 22 Dec: corrects the text above the footer of an approved e-mail that has not left yet (the first product failure mails
+ * greeted "Hi eckertseamans.com team"). The footer stays as it was; a sent, sending or unapproved e-mail is never touched.
+ */
+export async function correctApprovedEmail(id: string, o: { subject: string; text: string }): Promise<{ ok: boolean; error?: string }> {
+  const mail = await db.crashEmail.findUnique({ where: { id } });
+  if (!mail) return { ok: false, error: "e-mail niet gevonden" };
+  if (mail.status !== "approved" || mail.sentAt || mail.claimedAt) return { ok: false, error: `status ${mail.status}: alleen een goedgekeurde, nog niet verstuurde e-mail` };
+  const text = o.text.trim().replace(/\n{3,}/g, "\n\n");
+  const subject = o.subject.trim();
+  if (!text || !subject || subject.length > 200) return { ok: false, error: "onderwerp en tekst zijn nodig" };
+  if (/https?:\/\/|\bwww\./i.test(text)) return { ok: false, error: "geen links in de tekst" };
+  const cut = mail.body.indexOf("\n--\n");
+  const footer = cut >= 0 ? mail.body.slice(cut).replace(/^\n+/, "\n\n") : "";
+  await db.crashEmail.update({ where: { id }, data: { subject, body: `${text}${footer}` } });
+  return { ok: true };
+}
