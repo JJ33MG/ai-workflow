@@ -2,6 +2,7 @@
 // goes to Jarne on Telegram first (requestVideoPost); only after his Approve is it planned for the next good time, and
 // this task puts it online: an Instagram Reel and a Facebook Reel on the business's OWN Page, and a YouTube Short on its
 // own channel (through the existing upload). Safe to re-run: what is posted is recorded and never posted twice.
+import { roamgemLinks } from "./roamgemUtm.js";
 import { config } from "../config.js";
 import { getSetting, updateSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
@@ -121,7 +122,8 @@ export async function publishVideoTask(payload: Record<string, unknown>, { log, 
       if (platform === "instagram" || platform === "facebook") {
         const c = await metaConnectionFor(v.business);
         if (!c) throw new Error(`de Facebook-pagina ${pageNameFor(v.business)} is niet gekoppeld (koppel hem eerst)`);
-        const r = await deps[platform](c, videoUrl, v.caption);
+        // 22 Dec (audit): a RoamGem link in a Facebook caption carries the Facebook UTM (lib/roamgemUtm.ts).
+        const r = await deps[platform](c, videoUrl, roamgemLinks(v.caption, { business: v.business, platform, slug: v.title }));
         v.posted[platform] = r.url;
         (v.postedAt ??= {})[platform] = now.toISOString();
       } else if (platform === "youtube") {

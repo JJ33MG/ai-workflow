@@ -72,6 +72,20 @@ describe("youtube flow", () => {
     await yt.uploadTask({ videoUrl: VIDEO, channelId: "UC2" }, { log } as never, api, false);
     expect(uploads).toBe(1);
   });
+  it("a RoamGem description goes up with the YouTube UTM on its roamgem.com link (22 Dec), also for videos already in the library", async () => {
+    const RV = "https://brain.example/files/videos/rg123.mp4";
+    await keepVideo({ business: "routify", title: "RoamGem 61 (Short)", videoUrl: RV });
+    await setUploadKit(RV, { ytTitle: "Skip Croatia's tolls", ytDescription: "Plan yours free at roamgem.com\n#roadtrip #croatia #tolls", ytTags: "roadtrip" });
+    settings.set("youtube.links", { UC2: { title: "RoamGem", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "videos"), { recursive: true });
+    await writeFile(path.join(dir, "videos", "rg123.mp4"), Buffer.from("fake mp4"));
+    let resource: { snippet?: { description?: string } } = {};
+    const api = { refreshAccess: async () => "access", uploadVideo: async (_a: string, r: object) => { resource = r as typeof resource; return { id: "vr", privacyStatus: "public" }; }, setThumbnail: async () => undefined };
+    await yt.uploadTask({ videoUrl: RV, channelId: "UC2" }, { log: { info: async () => undefined, warn: async () => undefined } } as never, api as never, false);
+    expect(resource.snippet?.description).toContain("https://roamgem.com/?utm_source=youtube&utm_medium=shorts&utm_campaign=launch&utm_content=skip-croatia-s-tolls");
+  });
+
   it("refuses a second upload while an earlier one started without a recorded result (deploy between upload and link)", async () => {
     settings.set("youtube.links", { UC2: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     const { mkdir } = await import("node:fs/promises");

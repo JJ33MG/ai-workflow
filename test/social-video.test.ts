@@ -196,6 +196,21 @@ describe("after Approve", () => {
     expect(await social.platformPauses()).toEqual({});
   });
 
+  it("a RoamGem link in the Facebook caption carries the Facebook UTM; Instagram's caption stays as written (22 Dec)", async () => {
+    await keepVideo({ business: "routify", title: approved.title, videoUrl: VIDEO });
+    settings.set("video.approved", [{ ...approved, caption: "Plan yours free at roamgem.com #roadtrip", approvedAt: "2026-12-05T17:00:00Z" }]);
+    settings.set("meta.connection.routify", { pageId: "2", pageName: "RoamGem", pageToken: "t2", instagramId: "ig2", instagramUsername: "roam_gem" });
+    const sentCaptions: Record<string, string> = {};
+    const deps = {
+      instagram: async (_c: unknown, _v: string, caption: string) => { sentCaptions.ig = caption; return { id: "m1", url: "u" }; },
+      facebook: async (_c: unknown, _v: string, caption: string) => { sentCaptions.fb = caption; return { id: "v1", url: "https://www.facebook.com/reel/v1" }; },
+      youtubeChannel: async () => null,
+    };
+    await social.publishVideoTask({ videoUrl: VIDEO }, { log }, deps);
+    expect(sentCaptions.fb).toMatch(/https:\/\/roamgem\.com\/\?utm_source=facebook&utm_medium=social&utm_campaign=launch&utm_content=/);
+    expect(sentCaptions.ig).toBe("Plan yours free at roamgem.com #roadtrip");
+  });
+
   it("a daily cap (12 Dec: RoamGem's Instagram, 1 a day the first week after the suspension) moves the second post to the next day", async () => {
     const V2 = "https://brain.example/files/videos/r6.mp4";
     await keepVideo({ business: "routify", title: approved.title, videoUrl: VIDEO });
