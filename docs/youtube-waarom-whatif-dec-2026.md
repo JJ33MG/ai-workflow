@@ -1,0 +1,136 @@
+# Waarom What If aanslaat en Black Box niet (dec 2026)
+
+Jarne, 22 dec: "checken waarom dit aanslaat en andere dingen niet, zoals de shorts van de vliegtuigrampen."
+
+**Bron:** `GET /api/youtube/stats` (gelezen 22 dec 19:41 UTC, alle 5 kanalen, views, likes, lengte, % bekeken en
+verkeersbronnen per video), `/api/videos/library` (hooks en notities), `productions/LEARNINGS.md` en de scripts in
+`productions/whatif` en `productions/blackbox`. "Zeker" = veel video's en een duidelijk verschil, "redelijk" = één
+kanaal of minder dan 10 video's, "gok" = geen eigen data, alleen redeneren of openbare info.
+
+## In één zin
+
+What If verliest niet op kwaliteit maar wint op **verdeling**: YouTube laat elke What If-Short binnen een paar uur aan
+~1.000 mensen zien. Black Box kreeg die test bijna nooit. Het verschil zit in de opening (een vraag tegenover een
+nieuwsbericht), in hoe breed het onderwerp is en in het uploadritme. Het ligt niet aan de lengte of het geluid.
+
+## De cijfers naast elkaar (alleen Shorts, openbaar)
+
+| Kanaal | Shorts | Mediaan views | Hoogste | Likes/views | % bekeken (gewogen) | Uit de Shorts-feed |
+|---|---|---|---|---|---|---|
+| What If | 21 | **836** | 1.378 | 1,4% | 63% | 96% |
+| The Sticks | 19 | 155 | 1.248 | 1,1% | 49% | 96% |
+| RoamGem | 27 | 61 | 280 | 0,3% | 36% | 91% |
+| Black Box | 19 | **12** | 727 | 1,3% | 51% | 86% (zonder de ene hit: 63%) |
+| clipzss | 20 | 8 | 219 | 0,6% | 85% | 85% |
+
+Lange video's: Black Box 15 stuks, mediaan 7 views (samen 148). De Sticks-compilatie 104 views, waarvan 3% bekeken.
+De What If-compilatie (21 dec): 0 views na 24 uur.
+
+## De 7 sterkste bevindingen
+
+1. **What If haalt nu bij elke Short ongeveer 1.000 views, ongeacht het onderwerp.** *Zeker* (18 Shorts).
+   De 10 Shorts van 13-17 dec haalden mediaan 258 views. Vanaf 18 dec haalden alle 8 Shorts die minstens 24 uur oud
+   zijn er 1.025-1.378. De nieuwste gaan nog sneller: "all the ice melted" had 1.140 views na 8 uur, "Mariana Trench"
+   836 na 3 uur. Die sprong kwam na 5 dagen met precies 2 Shorts per dag, op vaste uren en in hetzelfde format. Het is
+   dus een sprong voor het hele kanaal, niet voor één onderwerp. **Maar er zit ook een plafond op:** geen enkele Short
+   kwam boven 1.400. YouTube geeft elke Short dezelfde eerste testgroep en daarna geen tweede, grotere ronde.
+
+2. **Hoeveel mensen blijven kijken, verklaart de views niet. Of ze de eerste seconde wegswipen waarschijnlijk wel.**
+   *Redelijk* (29 Shorts). Binnen Black Box en binnen What If hangen het % bekeken en het aantal views niet samen
+   (Spearman −0,01 en 0,07). Black Box heeft Shorts die 83-100% bekeken worden en toch maar 31-117 views halen. Wie
+   kijkt, blijft dus wel. Het probleem is dat bijna niemand ze te zien krijgt. Wat de feed beslist, is "bekeken of
+   weggeswipet" (viewed vs swiped away). Dat cijfer staat alleen in YouTube Studio en niet in de API. Volgens YouTube
+   is het een maat voor de eerste seconden. Dat het de verdeling stuurt, is een vermoeden van makers en geen
+   officiële regel.
+
+3. **De feed testte de Black Box-Shorts bijna niet.** *Zeker* (19 Shorts). Zonder de ene hit ("A turbine disc burst. 469
+   people on board.", 727 views) kwam 34% van de views via **zoeken** en maar 63% uit de feed. Bij What If komt 96%
+   uit de feed. Bij Black Box vonden mensen de video's dus vooral zelf. Twaalf van de 19 Black Box-Shorts bleven onder
+   20 views.
+
+4. **De opening: een vraag die je pas op het einde beantwoord krijgt, tegenover een bericht dat het nieuws meteen
+   vertelt.** *Redelijk* (21 tegenover 19 Shorts, twee kanalen).
+   - Bij elke What If-Short is de eerste gesproken zin ook de titel: "What if you could walk to the Moon?". Het
+     antwoord komt pas aan het einde. Daarom kijken mensen tot het einde of opnieuw: "the Moon disappeared" 113%,
+     "the Sun disappeared" 95%.
+   - Black Box begint met een bericht: "Both engines stopped over the Atlantic.", "A turbine disc burst. 469 people on
+     board." De kern ligt dan al op tafel en je moet iets van luchtvaart weten om het spannend te vinden. 12 van de 19
+     Black Box-titels draaien om motoren ("Both engines…", "All four engines…").
+   - De hits van The Sticks zijn één herkenbaar moment in de ik-vorm: "My tooth fell out on school photo day" (1.248),
+     "Dad let go of my bike. He didn't tell me." (1.035), "My balloon flew away on my birthday" (778). Algemene titels
+     scoren laag: "What's for Dinner?" 51, "I forgot my one line in the school play" 20.
+
+5. **Een breed onderwerp tegenover een niche.** *Gok, wel in lijn met de data.* "What if" over de aarde, de ruimte en
+   het lichaam vraagt geen voorkennis en spreekt elke leeftijd en elk land aan. Vliegtuigongelukken trekken een
+   kleinere groep, die al bediend wordt door grote kanalen. Dat past bij bevinding 3: de feed vindt geen grote
+   testgroep die het wil zien.
+
+6. **Uploadritme: steeds evenveel uploaden wint, uitschieters en herhalingen verliezen.** *Redelijk* (3 kanalen).
+   - Black Box zette 5 Shorts online op 5 dec, 4 op 9 dec en 4 op 10 dec. Daarna kwam er 7 dagen geen enkele Short.
+     De Shorts van 9-10 dec bleven op 1-15 views.
+   - Hetzelfde verhaal ging twee keer online: "All four engines stopped. At night. Over the ocean." op 1 en 5 dec, en
+     de Gimli Glider als twee Shorts.
+   - clipzss: de eerste 4 clips (6-7 dec) haalden 120-219 views. Daarna kwamen er clips per 5-6 in dezelfde minuut,
+     met bijna dezelfde titel ("This fight on Arrakis got out of hand" 6 keer). Die bleven op 0-31 views.
+   - What If (2 per dag om 12:45 en 17:30 Praag) en The Sticks (1 per dag om 19:45) hielden een vast ritme aan. Daar
+     kwamen de hits.
+
+7. **Lange video's krijgen nog geen kijkers.** *Zeker* (17 lange video's). Black Box mediaan 7 views, Sticks-compilatie
+   104 views met 3% bekeken, What If-compilatie 0 views na 24 uur. Op een jong kanaal geeft de feed lange video's bijna
+   niet door. De kijkers komen via "gerelateerde video" en via abonnees, en What If heeft er maar 8 (0,6 per 1.000 views).
+
+**Wat het níet is** (*redelijk*): de lengte (bijna alle Shorts duren 55-75 s, op elk kanaal), de stem of de mix (die
+is overal even goed), de likes per kijker (What If 1,4% en Black Box 1,3%: wie het ziet, vindt het even goed) en het
+uploaduur (bij What If halen 12:45 en 17:30 hetzelfde: gemiddeld 1.173 tegenover 1.155 views sinds 18 dec).
+**Tragedie en dood** (*gok*): YouTube kan reclame beperken bij gevoelige gebeurtenissen. Dat gaat over het geld, niet
+over het bereik, en onze kanalen verdienen nog niet. Geen data wijst erop dat de verdeling daardoor geremd werd. Voor
+een later kanaal over rampen telt het wel: elke view brengt minder op.
+
+## (a) What If: wat we meer doen en wat we testen
+
+Wat werkt, blijft de basis: één vraag die met "What if" begint en ook de titel is, in de eerste seconde gesproken. Een
+alledaags ding op een enorme schaal of "het verdwijnt". Antwoord pas aan het einde. 60-70 s. Vaste uren. Nooit hetzelfde
+onderwerp twee keer.
+
+**Let op, en meteen rechtzetten:** ep49 (22 dec 20:31) en ep47-48 wijken af. Ep49 opent met "One grain of sand, at
+ninety-nine percent of the speed of light…" zonder "What if". Ep47-48 zetten een tweede bewering achter de vraag. Dat is
+een stille wijziging aan het enige format dat werkt. Het hoort óf terug naar het bekende format, óf in test W1
+hieronder, nooit zomaar.
+
+Elke test heeft een hypothese, een cijfer dat moet bewegen en een einddatum. Een Short beoordelen we op **views na
+48 uur** (nu ±1.150). We stoppen meteen met wat het gemiddelde onder 800 laat zakken.
+
+| # | Test | Cijfer | Klaar op |
+|---|---|---|---|
+| W1 | **Openingszin:** 6 Shorts met "What if …?" als eerste woorden (controle) tegenover 6 met de vraag zonder "What if" of met een bewering vooraf (zoals ep49). Om en om. | views na 48 u, % bekeken | 3 jan |
+| W2 | **Door het plafond van 1.400:** 3 soorten onderwerpen, elk 5 Shorts: (a) alledaags ding op een enorme schaal (munt, theelepel, wandeling), (b) "het verdwijnt of stopt" (Zon, Maan, draaien), (c) het eigen lichaam (bloed, adem, haar). Welke soort gaat als eerste boven 2.000? | views na 48 u en na 7 d | 5 jan |
+| W3 | **Derde slot (20:30, sinds 22 dec):** halen 3 Shorts per dag samen meer, zonder dat 12:45 en 17:30 zakken? | gemiddelde views na 48 u per slot tegenover de week ervoor (12:45 ±1.170, 17:30 ±1.155) | 29 dec; terug naar 2 per dag als het gemiddelde 3 dagen onder 800 blijft |
+| W4 | **Korter:** 4 Shorts van 40-45 s (minder stappen, zelfde vraag) tegenover 4 van 60-70 s. "Earth twice as wide" (51 s) was een van de beste. | % bekeken, views na 48 u | 3 jan |
+| W5 | **Abonneren op het einde** (sinds ep46): abonnees per 1.000 views, Shorts mét tegenover zonder de oproep. | abonnees/1.000 views (nu 0,6) | 5 jan |
+| W6 | **Reacties:** sluit af met een keuze ("Coin or teaspoon: which scares you more?") in plaats van "Which what if next?". | reacties per 1.000 views (nu ±0,3) | 3 jan |
+| W7 | **Compilatie vindbaar maken:** een titel die één sterke vraag is (niet "And 13 more answers"), een eigen thumbnail, en in YouTube Studio bij elke Short van die week de compilatie als "gerelateerde video" (dat kan alleen in Studio, niet via de API), plus een link in de beschrijving. | views compilatie na 7 d (nu 0), aandeel RELATED_VIDEO | 28 dec |
+
+Deze tests kunnen nog niet via de API in het Brein: er is geen endpoint om er een toe te voegen (`/api/experiments`
+leest en markeert alleen). Ze staan dus hier. De What If-coach (`yt-whatif`) of een werkblok kan ze toevoegen. W7 kan
+ook iemand met toegang tot Studio doen.
+
+## (b) Lessen voor elk kanaal
+
+1. **Eén vast format, vaste uren, elke dag evenveel.** Nooit 4-5 Shorts op één dag en daarna een week niets. Meer per
+   dag alleen als het gemiddelde per Short niet zakt (zie W3). *(What If, Sticks tegenover Black Box en clipzss)*
+2. **Nooit hetzelfde verhaal of bijna dezelfde titel opnieuw**, ook niet "net anders geknipt". Op een jong kanaal kost
+   elke herhaling de volgende upload zijn test. *(Black Box dubbel, clipzss 6× dezelfde titel)*
+3. **De eerste zin is een vraag of een herkenbaar moment, geen nieuwsbericht.** Kijkers moeten zonder voorkennis willen
+   weten hoe het afloopt. Gebruik dezelfde zin als titel. *(What If, Sticks)*
+4. **Kies een breed onderwerp boven een niche:** iets wat iedereen kent (eigen lichaam, thuis, aarde, kindertijd).
+5. **Beoordeel na 48 uur, niet na 3 uur**, en vergelijk met het eigen kanaal. Op een jong kanaal hangt % bekeken nauwelijks
+   samen met views. Kijk ook naar "bekeken of weggeswipet" in Studio.
+6. **Lange video's pas als de Shorts een publiek hebben.** Koppel elke Short aan de lange video ("gerelateerde video"),
+   anders blijft die op 0-20 views.
+7. **Voor Black Box (nieuw thema):** neem deze lessen mee in de proefvideo's. Een open vraag in de eerste seconde, een
+   breed publiek, 1 per dag op een vast uur, geen herhaalde onderwerpen.
+
+Bronnen (openbaar): [YouTube: content performance (viewed vs swiped away)](https://support.google.com/youtube/answer/12220281),
+[Buffer: Shorts analytics](https://buffer.com/resources/the-creators-guide-to-youtube-shorts-analytics),
+[YouTube: advertiser-friendly guidelines](https://support.google.com/youtube/answer/6162278),
+[TechCrunch: monetisation for sensitive topics relaxed (jan 2026)](https://techcrunch.com/2026/01/16/youtube-relaxes-monetization-guidelines-for-some-controversial-topics/).
