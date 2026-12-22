@@ -17,6 +17,7 @@ export const DOCS = [
   { id: "rank-and-rent", title: "Onderzoek: rank and rent (lokale leadsites) in Europa (dec 2026)", file: "docs/rank-and-rent-europa-2026-12.md" },
   { id: "amazon-automatiseren", title: "Onderzoek: verkopen op Amazon automatiseren (dec 2026)", file: "docs/amazon-automatiseren-onderzoek-2026-12.md" },
   { id: "youtube-groeiers", title: "Onderzoek: snelgroeiende YouTube-kanalen en een nieuw format voor Black Box (dec 2026)", file: "docs/youtube-groeiers-dec-2026.md" },
+  { id: "youtube-niches", title: "Onderzoek deel 2: welke soorten YouTube-kanalen nu ontploffen + nieuw thema voor Black Box (dec 2026)", file: "docs/youtube-niches-dec-2026.md" },
   { id: "roamgem-reset-ads", title: "RoamGem: oude video's weg, nieuwe mix + betaalde reclame (dec 2026)", file: "docs/roamgem-reset-en-ads-dec-2026.md" },
 ] as const;
 
