@@ -1,7 +1,7 @@
 // Trading 212 demo client and the robo's price sources, with fake fetches: nothing here touches the network.
 import { describe, expect, it } from "vitest";
 import { assertDemo, demoCreds, t212Demo, tickerFor, T212_DEMO_BASE } from "../src/integrations/trading212.js";
-import { monthEndCloses, parseStooq } from "../src/integrations/roboQuotes.js";
+import { metalQuotes, monthEndCloses, parseStooq } from "../src/integrations/roboQuotes.js";
 
 describe("Trading 212 demo client", () => {
   const creds = { key: "KEY123", secret: "SECRET456" };
@@ -46,5 +46,20 @@ describe("price sources", () => {
     const d = (s: string) => Date.parse(`${s}T16:00:00Z`);
     const t = [d("2026-10-30"), d("2026-10-31"), d("2026-11-27"), d("2026-11-30"), d("2026-12-21")];
     expect(monthEndCloses(t, [1, 2, 3, 4, 5], new Date("2026-12-22T12:00:00Z"))).toEqual([2, 4]);
+  });
+  it("values physical gold in euro per gram from two places (Yahoo future + EURUSD, Stooq spot + EURUSD)", async () => {
+    const chart = (price: number) => JSON.stringify({ chart: { result: [{ timestamp: [1_766_400_000], indicators: { quote: [{ close: [price] }] } }] } });
+    const fake = (async (u: string) => {
+      if (u.includes("GC%3DF") || u.includes("GC=F")) return new Response(chart(4300), { status: 200 });
+      if (u.includes("EURUSD")) return new Response(chart(1.16), { status: 200 });
+      if (u.includes("xauusd")) return new Response("Symbol,Date,Time,Open,High,Low,Close,Volume\nXAUUSD,2026-12-22,16:00:00,1,1,1,4290,0\n", { status: 200 });
+      if (u.includes("eurusd")) return new Response("Symbol,Date,Time,Open,High,Low,Close,Volume\nEURUSD,2026-12-22,16:00:00,1,1,1,1.16,0\n", { status: 200 });
+      return new Response("", { status: 404 });
+    }) as unknown as typeof fetch;
+    const [a, b] = await metalQuotes("gold", fake);
+    expect(b!.price).toBeCloseTo(4290 / 1.16 / 31.1034768, 6);
+    expect(b!.source).toBe("Stooq XAUUSD");
+    expect(a!.price).toBeCloseTo(4300 / 1.16 / 31.1034768, 6);
+    expect(a!.source).toBe("Yahoo GC=F");
   });
 });

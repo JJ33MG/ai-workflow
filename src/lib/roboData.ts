@@ -19,6 +19,8 @@ export interface HistoryRow {
   bondsUnhedged: number;
   /** Physical gold in euro, level. */
   gold: number;
+  /** Silver in euro per troy ounce (World Bank Pink Sheet, monthly average); for the precious-metals study only. */
+  silver: number;
   /** Money market (XEON proxy): 1-month Euribor minus 0.10 pp, level; null before Euribor exists (1999). */
   cash: number | null;
   /** Annual rates in percent, for the record. */
@@ -34,6 +36,7 @@ export const SOURCES = [
   { series: "Aandelen (wereld-proxy)", what: "S&P 500 maandgemiddelde koers + dividend (Robert Shiller, shillerdata.com), via datahub core/s-and-p-500 (ODC-PDDL)", proxyFor: "VWCE / IWDA+EIMI", caveat: "alleen VS-aandelen (~65-70% van de wereldindex nu, minder in de jaren 2000); de dividenden van okt-nov 2026 ontbreken en zijn met de laatste bekende doorgetrokken" },
   { series: "Obligaties", what: "Synthetische 10-jaarsobligatie uit de VS-10-jaarsrente (Fed H.15 via Shiller, ODC-PDDL), totaal rendement in lokale munt", proxyFor: "euro-staatsobligaties (Core € Govt Bond, looptijd ~7-8 jaar)", caveat: "VS-rente in plaats van de euro-rente: in deze omgeving was geen gratis euro-reeks van 10-jaarsrentes bereikbaar (FRED, ECB en Bundesbank geblokkeerd). Lokale munt = alsof valuta-afgedekt, zonder het renteverschil van de afdekking (dat was meestal -1 tot -2 pp per jaar voor een euro-belegger); de 60/40 met 40% obligaties profiteert daar meer van dan de robo met 30%, dus de vergelijking is eerder streng voor de robo" },
   { series: "Goud", what: "Goudprijs in dollar per ounce, maandgemiddelde (World Bank Pink Sheet via datahub core/gold-prices, ODC-PDDL), omgerekend naar euro", proxyFor: "fysiek goud-ETC in euro", caveat: "maandgemiddelde, geen slotkoers" },
+  { series: "Zilver", what: "Zilverprijs in dollar per troy ounce, maandgemiddelde (World Bank Pink Sheet via datahub core/silver-prices, CC-BY 4.0), omgerekend naar euro", proxyFor: "fysiek zilver of een zilver-ETC in euro", caveat: "maandgemiddelde; fysiek zilver kost in de EU 21% btw bovenop de prijs, die zit hier niet in (zie de kosten in het rapport)" },
   { series: "Geldmarkt", what: "1-maands Euribor (EMMI via datahub core/euribor, ODC-PDDL) min 0,10 pp", proxyFor: "XEON (€STR-swap)", caveat: "€STR ligt iets onder Euribor; vóór 1999 bestaat er geen euro-geldmarkt in de data, dus de test start in februari 1999" },
   { series: "Inflatie", what: "Consumentenprijzen eurozone, jaarlijkse inflatie (World Bank via datahub core/inflation, CC-BY 4.0), gelijk verdeeld over de maanden", proxyFor: "HICP eurozone", caveat: "jaarcijfer per maand verdeeld; 2026 ontbreekt nog en gebruikt het cijfer van 2025" },
   { series: "Wisselkoers", what: "Euro per dollar, maandgemiddelde (Federal Reserve H.10 via datahub core/exchange-rates, PDDL); vóór 1999 D-mark / 1,95583", proxyFor: "ECB-referentiekoers", caveat: "maandgemiddelde" },

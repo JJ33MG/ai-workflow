@@ -1,7 +1,9 @@
 // The calm robo-investor (Jarne, 22 Dec: "het moet echt iets top zijn voor mij, gewoon waar ik mijn geld in kan steken,
-// en dan toch iets van procentueel winst per jaar"). One block on the Beleggen page: status (papier / demo / echt pas
-// na Jarne), profile, target vs now, paper value, every decision with its reason, the historical test against 60/40,
-// and an honest "what can you expect" per profile. Server text goes in as text nodes (h()), never as HTML.
+// en dan toch iets van procentueel winst per jaar"; the same day: "85% zo goed als vast, 15% om mee te spelen" and his
+// physical gold/silver). One block on the Beleggen page: status (papier / demo / echt pas na Jarne), the Basis (85%)
+// and the Speelpot (15%) apart and together, the Speelpot's signal and why, every decision per pot, his physical metal,
+// the historical test (100% Basis vs Basis + Speelpot vs 60/40) and an honest "what can you expect".
+// Server text goes in as text nodes (h()), never as HTML.
 import { api, empty, fold, h, table, toast } from "./core.js";
 import { hideTip, showTip } from "./charts.js";
 import { updatedAt } from "./freshness.js";
@@ -17,7 +19,9 @@ const pc = (x, d = 1) => (x == null || !Number.isFinite(x) ? "–" : `${(clean(x
 const pcs = (x, d = 1) => (x == null || !Number.isFinite(x) ? "–" : `${x >= 0 ? "+" : "−"}${(Math.abs(x) * 100).toFixed(d).replace(".", ",")}%`);
 const eur = (n) => `€${Math.round(n).toLocaleString("nl-NL")}`;
 const LABEL = { equity: "Aandelen (wereld)", bonds: "Obligaties (euro)", gold: "Goud", cash: "Geldmarkt", crypto: "Crypto" };
-const ACTION = { none: "niets", start: "start", rebalance: "herbalanceren", deposit: "storting belegd", hold: "geen order", halt: "stil", resume: "weer aan", warn: "melding" };
+const ACTION = { none: "niets", start: "start", rebalance: "herbalanceren", deposit: "storting belegd", hold: "geen order", halt: "stil", resume: "weer aan", warn: "melding", stop: "stop", transfer: "winst naar Basis" };
+const POT = { basis: "Basis", speelpot: "Speelpot", beide: "Beide" };
+const num = (x, d = 2) => (x == null || !Number.isFinite(x) ? "–" : x.toFixed(d).replace(".", ","));
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const month = (m) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
@@ -77,34 +81,125 @@ function statusSteps(status) {
   return h("div", { class: "robo-steps" }, steps.map(([k, l]) => h("span", { class: `robo-step${k === status ? " on" : ""}` }, l)));
 }
 
-function weightsTable(target, current) {
-  const rows = ["equity", "bonds", "gold", "cash", "crypto"].filter((a) => (target[a] ?? 0) > 0 || (current?.[a] ?? 0) > 0).map((a) => {
-    const diff = current ? current[a] - target[a] : null;
-    return h("tr", {}, h("td", {}, LABEL[a]), h("td", {}, pc(target[a], 0)), h("td", {}, current ? pc(current[a]) : "–"), h("td", {}, diff == null ? "–" : `${clean(diff, 1) >= 0 ? "+" : "−"}${Math.abs(clean(diff, 1) * 100).toFixed(1).replace(".", ",")} pp`));
+function weightsTable(target, current, note) {
+  const rows = ["equity", "bonds", "gold", "cash", "crypto"].filter((a) => (target?.[a] ?? 0) > 0 || (current?.[a] ?? 0) > 0.0005).map((a) => {
+    const diff = current && target ? current[a] - (target[a] ?? 0) : null;
+    return h("tr", {}, h("td", {}, LABEL[a] + (a === "gold" && note ? ` ${note}` : "")), h("td", {}, target ? pc(target[a] ?? 0, 0) : "–"), h("td", {}, current ? pc(current[a]) : "–"), h("td", {}, diff == null ? "–" : `${clean(diff, 1) >= 0 ? "+" : "−"}${Math.abs(clean(diff, 1) * 100).toFixed(1).replace(".", ",")} pp`));
   });
-  return table(["Blok", "Doel (profiel)", "Nu", "Verschil"], rows);
+  return table(["Blok", "Doel", "Nu", "Verschil"], rows);
 }
 
-const metricRow = (name, m) => h("tr", {}, h("td", {}, name), h("td", {}, pc(m.cagr, 2)), h("td", {}, pc(m.maxDrawdown)), h("td", {}, m.sharpe.toFixed(2).replace(".", ",")), h("td", {}, pc(m.worst12m)), h("td", {}, pc(m.vol)));
+const metricRow = (name, m) => h("tr", {}, h("td", {}, name), h("td", {}, pc(m.cagr, 2)), h("td", {}, pc(m.maxDrawdown)), h("td", {}, num(m.sharpe)), h("td", {}, num(m.sortino)), h("td", {}, pc(m.worst12m)));
+const METRIC_HEAD = ["", "Rendement/jaar", "Diepste daling", "Sharpe", "Sortino", "Slechtste 12 mnd"];
+
+function potsBlock(v) {
+  const S = v.structure;
+  const b = S.basis, sp = S.speelpot;
+  const sig = sp.signal;
+  const pot = (title, x, lines) => h("div", { class: "robo-pot" },
+    h("h4", {}, title),
+    h("div", { class: "big" }, x.eur == null ? "–" : eur(x.eur)),
+    h("div", { class: "muted" }, `${x.share == null ? "" : `${pc(x.share)} van het geheel · `}rendement ${x.returnPct == null ? "–" : pcs(x.returnPct)} · onder de top ${x.drawdown == null ? "–" : pc(x.drawdown)}`),
+    ...lines.filter(Boolean).map((l) => h("p", {}, l)));
+  return h("div", { class: "robo-pots" },
+    pot(`Basis (${pc(S.coreShare, 0)}): zo goed als vast`, b, [
+      `Profiel ${v.profile.label}: ${v.profile.line}${v.settings.goldShare !== v.profile.mix.gold ? `, goud ${pc(v.settings.goldShare, 0)}` : ""}. Kopen en houden; kijkt één keer per jaar (januari) en herbalanceert alleen buiten een band van ${S.rules.core.bandPp} procentpunt.`,
+      b.physicalEur ? `Waarvan je eigen fysieke goud/zilver: ${eur(b.physicalEur)} (telt mee in het goudblok, de robo handelt het nooit).` : null,
+    ]),
+    pot(`Speelpot (${pc(1 - S.coreShare, 0)}): om mee uit te schieten`, sp, [
+      `Regel: ${S.strategy.label} — ${S.strategy.line} (${S.strategy.source}). Kijkt elke maand.`,
+      sp.stopped ? `Stop actief sinds ${sp.stopped.at}: ${pc(sp.stopped.drawdown)} onder zijn top; in de geldmarkt tot het signaal draait.` : `Harde stop: ${pc(-sp.stopPct, 0)} onder zijn eigen top → alles naar de geldmarkt tot het signaal draait.`,
+      sig ? `Signaal nu: ${sig.line}` : "Nog geen signaal berekend (bij de eerste ronde).",
+      `De Basis vult de Speelpot nooit bij; winst boven 15% gaat jaarlijks (of boven 20% meteen) naar de Basis${sp.toBasisEur ? ` (tot nu ${eur(sp.toBasisEur)})` : ""}. Nieuwe stortingen vullen een geslonken Speelpot eerst bij.`,
+    ]));
+}
+
+function signalTable(sig) {
+  if (!sig?.momentum || !Object.keys(sig.momentum).length) return null;
+  const rows = ["equity", "bonds", "gold", "cash"].map((a) => h("tr", {}, h("td", {}, LABEL[a]), h("td", {}, pcs(sig.momentum[a])), h("td", {}, sig.aboveSma[a] == null ? "–" : sig.aboveSma[a] ? "ja" : "nee"), h("td", {}, pc(sig.weights[a] ?? 0, 0))));
+  return table(["Blok", "12 maanden", "Boven 10-maandsgemiddelde", "Speelpot houdt"], rows);
+}
+
+function metalsBlock(v, bt) {
+  const m = v.metals;
+  const metal = h("select", { "aria-label": "Metaal" }, h("option", { value: "gold" }, "Goud"), h("option", { value: "silver" }, "Zilver"));
+  const amount = h("input", { type: "number", min: "0", step: "0.01", placeholder: "gewicht fijn metaal", "aria-label": "Gewicht" });
+  const unit = h("select", { "aria-label": "Eenheid" }, h("option", { value: "g" }, "gram"), h("option", { value: "oz" }, "troy ounce"));
+  const form = h("input", { type: "text", placeholder: "vorm, bv. munt Maple Leaf 1 oz", "aria-label": "Vorm" });
+  const date = h("input", { type: "date", "aria-label": "Aankoopdatum" });
+  const paid = h("input", { type: "number", min: "0", step: "0.01", placeholder: "betaald in € (totaal)", "aria-label": "Betaald" });
+  const save = async () => {
+    try {
+      const r = await api("/api/robo/metals", { method: "POST", body: JSON.stringify({ metal: metal.value, amount: Number(amount.value), unit: unit.value, form: form.value, boughtAt: date.value, pricePaidEur: Number(paid.value) }) });
+      toast(r.message);
+      void renderRobo(true);
+    } catch (e) { toast(`Lukte niet: ${e.message}`); }
+  };
+  const remove = async (id) => {
+    if (!confirm("Dit metaal als verkocht of weg markeren? (de geschiedenis blijft)")) return;
+    try { await api(`/api/robo/metals/${encodeURIComponent(id)}`, { method: "DELETE" }); toast("Gemarkeerd als weg"); void renderRobo(true); } catch (e) { toast(`Lukte niet: ${e.message}`); }
+  };
+  const live = m.holdings.filter((x) => !x.removedAt);
+  const price = m.prices?.eurPerGram ?? {};
+  const c = bt.metals.costs;
+  return h("div", {},
+    h("p", {}, "Goud en zilver dat je zelf in handen hebt. De robo waardeert het elke werkdag tegen de spotprijs (twee bronnen), telt het mee in het goudblok van de Basis en houdt dan zelf minder goud-ETF. Hij koopt of verkoopt het nooit: hij zegt alleen of je iets zou bijkopen."),
+    m.hint ? h("p", { class: "inv-ok" }, m.hint) : null,
+    h("p", { class: "muted" }, `Spotprijs: goud ${price.gold ? `€${num(price.gold)} per gram (€${Math.round(price.gold * 31.1035).toLocaleString("nl-NL")} per ounce)` : "nog niet opgehaald"}${price.silver ? `, zilver €${num(price.silver)} per gram` : ""}${m.prices?.at ? ` · ${updatedAt(m.prices.at, new Date(), 4 * 24 * 60).text}` : ""}${m.prices?.problems?.length ? ` · ${m.prices.problems.join("; ")}` : ""}.`),
+    live.length
+      ? table(["Metaal", "Gewicht", "Vorm", "Gekocht", "Betaald", "Waarde nu", "Verschil", ""], live.map((x) => h("tr", {},
+          h("td", {}, x.metal === "gold" ? "Goud" : "Zilver"), h("td", {}, `${num(x.grams, 1)} g (${num(x.oz, 3)} oz)`), h("td", {}, x.form), h("td", {}, String(x.boughtAt).slice(0, 10)),
+          h("td", {}, eur(x.pricePaidEur)), h("td", {}, x.valueEur == null ? "–" : eur(x.valueEur)), h("td", {}, x.gainEur == null ? "–" : `${x.gainEur >= 0 ? "+" : "−"}${eur(Math.abs(x.gainEur))}`),
+          h("td", {}, h("button", { class: "btn btn-ghost", onclick: () => remove(x.id) }, "Weg")))))
+      : empty("Nog niets ingevuld."),
+    h("h4", {}, "Fysiek metaal toevoegen"),
+    h("div", { class: "robo-metal-form" }, metal, amount, unit, form, date, paid, h("button", { class: "btn", onclick: save }, "Bewaar")),
+    h("p", { class: "muted" }, `Kosten van fysiek metaal bij een handelaar in Tsjechië (schatting, bij je handelaar nakijken): goud ~${pc(c.gold.buy, 0)} premie bij aankoop, ~${pc(c.gold.sell, 0)} onder spot bij terugverkoop, ~${pc(c.gold.perYear)} per jaar voor een kluis met verzekering; zilver ~${pc(c.silver.buy, 0)} verlies bij aankoop (21% btw + premie) en ~${pc(c.silver.sell, 0)} bij verkoop.`),
+    h("p", { class: "muted" }, v.metalsTaxNote));
+}
 
 function backtestBlock(bt) {
-  const [b6040, beq] = bt.benchmarks;
+  const [csRow, core, b6040, beq, onePot] = bt.compare;
   const win = (key, title) => h("div", {},
     h("h4", {}, `${title} (${month(bt.windows[key].from)} – ${month(bt.windows[key].to)})`),
-    table(["", "Rendement/jaar", "Diepste daling", "Sharpe", "Slechtste 12 mnd", "Schommeling/jaar"], [metricRow("Robo (Gebalanceerd)", bt.robo[key]), metricRow("Gewoon 60/40", b6040[key]), metricRow("100% aandelen", beq[key])]));
+    table(METRIC_HEAD, bt.compare.map((r) => metricRow(r.name, r[key]))));
+  const satRows = bt.satellites.map((x) => h("tr", {}, h("td", {}, x.label), h("td", {}, x.source), h("td", {}, pc(x.whole.oos.cagr, 2)), h("td", {}, pc(x.whole.oos.maxDrawdown)), h("td", {}, num(x.whole.oos.sharpe)), h("td", {}, `${pc(x.alone.full.cagr)} / ${pc(x.alone.full.maxDrawdown)}`), h("td", {}, x.benchmark ? "maatstaf" : x.kept ? "geslaagd" : "niet geslaagd")));
   return h("div", {},
-    h("p", {}, `Getest op ${Math.round(bt.data.months / 12)} jaar maandcijfers (${month(bt.data.first)} – ${month(bt.data.last)}), na lopende kosten en handelskosten, met dezelfde code die nu draait.`),
-    lineChart(bt.curve, [{ key: "robo", name: "Robo", cls: "s1" }, { key: "b6040", name: "60/40", cls: "s2" }, { key: "equity", name: "Aandelen", cls: "s3" }], { label: "€10.000 in februari 1999" }),
-    h("p", { class: bt.pass.oos.ok ? "inv-ok" : "inv-risk" }, `Buiten de steekproef (sinds 2007): ${bt.pass.oos.line}.`),
-    h("p", { class: bt.pass.full.ok ? "inv-ok" : "inv-risk" }, `Hele test: ${bt.pass.full.line}.`),
-    h("p", { class: bt.pass.second.ok ? "inv-ok" : "inv-risk" }, `Alleen 2013-2026: ${bt.pass.second.line}. Eerlijk: in een lange stijgende markt zonder diepe crash kost de trendfilter wat rendement; hij verdient zich terug in een crash als 2008.`),
-    win("oos", "Sinds 2007 (de regel bestond toen al; niet op deze jaren afgesteld)"),
-    fold("robo-bt-more", "Meer: de twee helften, elke regel en de bronnen", null,
+    h("p", {}, `Getest op ${Math.round(bt.data.months / 12)} jaar maandcijfers (${month(bt.data.first)} – ${month(bt.data.last)}), na lopende kosten en handelskosten, met dezelfde regels die nu draaien. Elk signaal een maand later dan bekend (geen vooruitkijken).`),
+    lineChart(bt.curve, [{ key: "cs", name: "Basis+Speelpot", cls: "s1" }, { key: "core", name: "100% Basis", cls: "s4" }, { key: "b6040", name: "60/40", cls: "s2" }, { key: "equity", name: "Aandelen", cls: "s3" }], { label: "€10.000 in januari 1999" }),
+    h("p", { class: bt.pass.oos.ok ? "inv-ok" : "inv-risk" }, `Sinds 2007 tegen 60/40: ${bt.pass.oos.line}.`),
+    h("p", { class: "muted" }, `Eerlijk: over 1999-2026 is de diepste daling (${pc(csRow.full.maxDrawdown)}, in 2000-2003) bijna even diep als bij 60/40 (${pc(b6040.full.maxDrawdown)}) en dieper dan de vorige versie met trendfilter op alles (${pc(onePot.full.maxDrawdown)}): dat is de prijs van een Basis die "zo goed als vast" staat. Daarvoor kreeg je meer rendement (${pc(csRow.full.cagr, 2)} tegen ${pc(onePot.full.cagr, 2)} per jaar) en veel minder handel.`),
+    win("oos", "Sinds 2007 (de regels bestonden toen al; niet op deze jaren afgesteld)"),
+    h("h4", {}, "De Speelpot: welke regel, en waarom"),
+    h("p", {}, bt.satWhy),
+    table(["Regel", "Bron", "Geheel: rendement sinds 2007", "Geheel: diepste daling", "Geheel: Sharpe", "Speelpot alleen 1999-2026: rendement / daling", ""], satRows),
+    h("p", { class: "muted" }, "Een regel blijft alleen als het geheel (85/15) beide maatstaven verslaat (15% extra aandelen en 15% geldmarkt) op Sharpe én Calmar, sinds 2007 én over de hele test. Vooraf vastgelegd; daarna wint de hoogste Sharpe sinds 2007. Bitcoin/ether zitten er niet in: geen vrije koersreeks van 25+ jaar, en dalingen van 70-80% zouden de stop telkens raken."),
+    fold("robo-bt-more", "Meer: de Basis, de stop, het verdelen, de helften en de bronnen", null,
+      h("h4", {}, "Trendfilter in de Basis?"),
+      h("p", {}, bt.core.why),
+      table(METRIC_HEAD, bt.core.rows.map((r) => metricRow(r.name, r.oos))),
+      h("p", { class: "muted" }, "(sinds 2007)"),
+      h("h4", {}, "De stop van de Speelpot"),
+      h("p", {}, bt.stopWhy),
+      table(METRIC_HEAD, bt.stops.map((r) => metricRow(r.name, r.oos))),
+      h("h4", {}, "Geld tussen Basis en Speelpot"),
+      h("p", {}, bt.splitWhy),
+      table([...METRIC_HEAD, "Keer winst naar Basis", "Keer bijgevuld"], bt.splits.map((r) => h("tr", {}, h("td", {}, r.name), h("td", {}, pc(r.full.cagr, 2)), h("td", {}, pc(r.full.maxDrawdown)), h("td", {}, num(r.full.sharpe)), h("td", {}, num(r.full.sortino)), h("td", {}, pc(r.full.worst12m)), h("td", {}, String(r.skims)), h("td", {}, String(r.refills))))),
+      h("p", { class: "muted" }, `${bt.stats.coreTurnoverNote} De Speelpot handelde ~${num(bt.stats.satTradesPerYear, 1)} keer per jaar.`),
       win("first", "Eerste helft"), win("second", "Tweede helft"), win("full", "Hele test"),
-      h("h4", {}, "Welke regels bleven, en waarom"),
-      table(["Regel", "", "Waarom"], bt.rules.map((r) => h("tr", {}, h("td", {}, r.label), h("td", {}, r.keep ? "aan" : "uit"), h("td", {}, r.why)))),
       h("h4", {}, "Bronnen (gratis, vrij te gebruiken) en wat ze vervangen"),
       table(["Reeks", "Bron", "Staat voor", "Let op"], bt.sources.map((s) => h("tr", {}, h("td", {}, s.series), h("td", {}, s.what), h("td", {}, s.proxyFor), h("td", {}, s.caveat))))));
+}
+
+function metalsStudyBlock(bt) {
+  const m = bt.metals;
+  return h("div", {},
+    h("p", {}, m.why),
+    table(["", "Rendement/jaar", "Na inflatie", "Schommeling", "Diepste daling", "Langst onder een oude top", "Slechtste 10 jaar"], m.alone.map((x) => h("tr", {},
+      h("td", {}, `${x.metal === "gold" ? "Goud" : "Zilver"} alleen (${x.from.slice(0, 4)}-${x.to.slice(0, 4)}, prijs in euro)`), h("td", {}, pc(x.cagr)), h("td", {}, pc(x.real)), h("td", {}, pc(x.vol)), h("td", {}, pc(x.maxDrawdown)),
+      h("td", {}, `${num(x.longestUnderwaterMonths / 12, 1)} jaar (${x.underwaterFrom.slice(0, 4)} → ${x.underwaterTo ? x.underwaterTo.slice(0, 4) : "nog niet"})`), h("td", {}, x.flatYears[0] ? `${pcs(x.flatYears[0].cagr)} per jaar (${x.flatYears[0].from.slice(0, 4)}-${x.flatYears[0].to.slice(0, 4)})` : "–")))),
+    h("p", { class: "muted" }, "Het hele portefeuille (Basis + Speelpot, Gebalanceerd) met meer goud of met zilver, sinds 2007 en over 1999-2026:"),
+    table(["Basis", "Sinds 2007: rendement", "daling", "Sharpe", "1999-2026: rendement", "daling", "Sharpe"], m.mixes.map((r) => h("tr", {}, h("td", {}, r.name), h("td", {}, pc(r.oos.cagr, 2)), h("td", {}, pc(r.oos.maxDrawdown)), h("td", {}, num(r.oos.sharpe)), h("td", {}, pc(r.full.cagr, 2)), h("td", {}, pc(r.full.maxDrawdown)), h("td", {}, num(r.full.sharpe))))));
 }
 
 function outlookBlock(bt, current) {
@@ -123,12 +218,14 @@ function outlookBlock(bt, current) {
     ].map(([a, b, c]) => h("tr", {}, h("td", {}, a), h("td", {}, b), h("td", { class: "muted" }, c)));
   };
   return h("div", {},
-    h("p", {}, `Wat het verleden zegt, per profiel, na alle kosten. Inflatie in de eurozone was ${pc(bt.outlooks[0].inflationPerYear, 1)} per jaar in deze periode. "Slecht" en "goed" zijn de 10% slechtste en beste uitkomsten van alle startmaanden.`),
+    h("p", {}, `Wat het verleden zegt voor Basis 85% + Speelpot 15%, per profiel, na alle kosten. Inflatie in de eurozone was ${pc(bt.outlooks[0].inflationPerYear, 1)} per jaar in deze periode. "Slecht" en "goed" zijn de 10% slechtste en beste uitkomsten van alle startmaanden.`),
     h("p", { class: "inv-risk" }, "Geen garantie en geen financieel advies: het verleden is geen belofte. 27 jaar bevat maar een paar echt verschillende periodes van 10 of 20 jaar (de vensters overlappen), dus de randen zijn onzeker."),
     ...bt.outlooks.map((o) => h("div", { class: o.profile === current ? "robo-profile on" : "robo-profile" },
       h("h4", {}, `${o.label}${o.profile === current ? " (gekozen)" : ""}`),
       table(["", "Uitkomst", ""], rows(o)))),
-    fold("robo-6040", "Ter vergelijking: gewoon 60/40 zonder regels", null, table(["", "Uitkomst", ""], rows(bt.outlook6040))));
+    fold("robo-outlook-cmp", "Ter vergelijking: 100% Basis zonder Speelpot, en gewoon 60/40", null,
+      h("h4", {}, bt.outlookCore.label), table(["", "Uitkomst", ""], rows(bt.outlookCore)),
+      h("h4", {}, "60/40"), table(["", "Uitkomst", ""], rows(bt.outlook6040))));
 }
 
 function controls(v) {
@@ -142,9 +239,11 @@ function controls(v) {
     } catch (e) { toast(`Lukte niet: ${e.message}`); }
   };
   return h("div", {},
-    h("h4", {}, "Profiel"),
-    h("div", { class: "inv-row" }, v.profiles.map((p) => h("button", { class: p.id === v.settings.profile ? "btn" : "btn btn-ghost", title: p.line, onclick: () => post("/api/robo/settings", { profile: p.id }, `Profiel ${p.label}: de volgende ronde zet de mix recht`) }, p.label))),
+    h("h4", {}, "Profiel van de Basis"),
+    h("div", { class: "inv-row" }, v.profiles.map((p) => h("button", { class: p.id === v.settings.profile ? "btn" : "btn btn-ghost", title: p.line, onclick: () => post("/api/robo/settings", { profile: p.id }, `Profiel ${p.label}: de Basis volgt bij de volgende jaarlijkse blik (of met nieuw geld)`) }, p.label))),
     h("p", { class: "muted" }, v.profiles.map((p) => `${p.label}: ${p.line}`).join(" · ")),
+    h("h4", {}, "Goud in de Basis (ETF + je fysieke metaal)"),
+    h("div", { class: "inv-row" }, [0, 0.05, 0.1, 0.15].map((g) => h("button", { class: Math.abs(g - v.settings.goldShare) < 1e-9 ? "btn" : "btn btn-ghost", onclick: () => post("/api/robo/settings", { goldShare: g }, `Goud ${pc(g, 0)} van de Basis`) }, pc(g, 0)))),
     v.status === "papier" && !v.state.startedAt
       ? h("div", { class: "inv-row" }, h("span", {}, "Startbedrag op papier:"), start, h("button", { class: "btn", onclick: () => post("/api/robo/settings", { startEur: Number(start.value) }) }, "Bewaar"))
       : null,
@@ -172,32 +271,42 @@ export async function renderRobo(force = false) {
     const v = await api("/api/robo");
     const bt = v.backtest;
     const val = v.value;
+    const S = v.structure;
+    const potSeries = v.series.filter((p) => p.basis != null);
     box.replaceChildren(...[
       h("h2", {}, "Rustige belegger"),
       statusSteps(v.status),
-      h("p", { class: "muted" }, `Brede ETF's in euro (${v.universe.map((u) => u.symbol).join(", ")}), een vaste mix per profiel, herbalanceren pas buiten een band van 5 procentpunt, en bij een negatieve trend de helft van de aandelen naar de geldmarkt. Elke beslissing, ook niets doen, staat hieronder met de reden. ${v.status === "demo" ? "Orders gaan naar de Trading 212-demo (geen echt geld)." : `Op papier; de Trading 212-demo ${v.demoKey ? "is klaar om aan te zetten" : "kan pas als de demosleutel in Railway staat"}.`} Echt geld alleen na jouw akkoord.`),
+      h("p", { class: "muted" }, `Twee potten: een Basis (${pc(S.coreShare, 0)}) die zo goed als vast staat, en een Speelpot (${pc(1 - S.coreShare, 0)}) die probeert uit te schieten met een harde stop. Brede ETF's in euro (${v.universe.map((u) => u.symbol).join(", ")}). Elke beslissing, ook niets doen, staat hieronder met de reden, per pot. ${v.status === "demo" ? "Orders gaan naar de Trading 212-demo (geen echt geld)." : `Op papier; de Trading 212-demo ${v.demoKey ? "is klaar om aan te zetten" : "kan pas als de demosleutel in Railway staat"}.`} Echt geld alleen na jouw akkoord.`),
       v.state.halt ? h("p", { class: "inv-risk" }, `Staat stil sinds ${v.state.halt.at.slice(0, 10)}: ${v.state.halt.reason}`) : null,
       val
         ? h("div", { class: "kpis" },
-            h("div", { class: "kpi" }, h("div", { class: "label" }, `Waarde (${v.status})`), h("div", { class: "value" }, eur(val.eur)), h("div", { class: "sub" }, `${pcs(val.eur / val.start - 1)} sinds de start (${eur(val.start)}) · ${updatedAt(val.at, new Date(), 4 * 24 * 60).text}`)),
-            h("div", { class: "kpi" }, h("div", { class: "label" }, "Onder de top"), h("div", { class: "value" }, pc(val.drawdown)), h("div", { class: "sub" }, `top ${eur(val.peak)}; melding bij −10%`)),
-            h("div", { class: "kpi" }, h("div", { class: "label" }, "Trend wereldaandelen"), h("div", { class: "value" }, v.state.trend ? (v.state.trend.on ? "positief" : "negatief") : "–"), h("div", { class: "sub" }, v.state.trend ? v.state.trend.line : "nog niet berekend")))
-        : empty(`Start op papier met ${eur(v.settings.startEur)} bij de eerste ronde (werkdagen 16:47).`),
-      h("h3", {}, `Profiel ${v.profile.label}: doel en nu`),
-      weightsTable(v.target, v.current),
-      v.series.length > 1 ? lineChart(v.series, [{ key: "eur", name: "Waarde", cls: "s1" }], { label: "Waarde op papier", around: v.settings.startEur }) : null,
+            h("div", { class: "kpi" }, h("div", { class: "label" }, `Totaal (${v.status})`), h("div", { class: "value" }, eur(val.eur)), h("div", { class: "sub" }, `${pcs(val.eur / (val.start + (S.basis.physicalEur || 0)) - 1)} sinds de start · ${updatedAt(val.at, new Date(), 4 * 24 * 60).text}`)),
+            h("div", { class: "kpi" }, h("div", { class: "label" }, "Totaal onder de top"), h("div", { class: "value" }, pc(val.drawdown)), h("div", { class: "sub" }, `top ${eur(val.peak)}; melding bij −10%`)),
+            h("div", { class: "kpi" }, h("div", { class: "label" }, "Speelpot-signaal"), h("div", { class: "value" }, S.speelpot.stopped ? "stop" : S.speelpot.signal ? S.speelpot.signal.key.split("+").map((a) => LABEL[a]).join(" + ") : "–"), h("div", { class: "sub" }, S.strategy.label)))
+        : empty(`Start op papier met ${eur(v.settings.startEur)} bij de eerste ronde (werkdagen 16:47): ${pc(S.coreShare, 0)} naar de Basis, ${pc(1 - S.coreShare, 0)} naar de Speelpot.`),
+      potsBlock(v),
+      potSeries.length > 1 ? lineChart(potSeries, [{ key: "eur", name: "Totaal", cls: "s1" }, { key: "basis", name: "Basis", cls: "s4" }, { key: "speelpot", name: "Speelpot", cls: "s2" }], { label: "Waarde op papier" }) : null,
+      h("h3", {}, "Basis: doel en nu"),
+      weightsTable(S.basis.target, S.basis.current, S.basis.physicalEur ? "(incl. je fysieke metaal)" : ""),
+      h("h3", {}, "Speelpot: signaal en waarom"),
+      S.speelpot.signal ? h("p", {}, S.speelpot.signal.line) : null,
+      signalTable(S.speelpot.signal),
+      weightsTable(S.speelpot.target, S.speelpot.current),
       controls(v),
       h("h3", {}, "Laatste beslissingen"),
       v.decisions.length
-        ? table(["Dag", "Wat", "Waarom"], v.decisions.slice(0, 12).map((d) => h("tr", {}, h("td", {}, d.day), h("td", {}, ACTION[d.action] ?? d.action), h("td", {}, d.reason))))
+        ? table(["Dag", "Pot", "Wat", "Waarom"], v.decisions.slice(0, 16).map((d) => h("tr", {}, h("td", {}, d.day), h("td", {}, POT[d.sleeve] ?? d.sleeve), h("td", {}, ACTION[d.action] ?? d.action), h("td", {}, d.reason))))
         : empty("Nog geen beslissingen: de eerste ronde is werkdagen om 16:47."),
+      h("h3", {}, "Fysiek goud en zilver"),
+      metalsBlock(v, bt),
       h("h3", {}, "Wat kun je verwachten?"),
       outlookBlock(bt, v.settings.profile),
-      h("h3", {}, "De test op het verleden: robo tegen gewoon 60/40"),
+      h("h3", {}, "De test op het verleden: Basis + Speelpot tegen 100% Basis en 60/40"),
       backtestBlock(bt),
+      fold("robo-metals-study", "Goud en zilver in de Basis: wat de geschiedenis zegt", null, metalsStudyBlock(bt)),
       fold("robo-lots", "Aankopen (lots) en belasting", `${v.lots.length} lot(s)`,
         v.lots.length
-          ? table(["ETF", "Aantal", "Prijs", "Gekocht", "3 jaar bezit op"], v.lots.map((l) => h("tr", {}, h("td", {}, l.symbol), h("td", {}, String(l.qty)), h("td", {}, `€${l.priceEur.toFixed(2)}`), h("td", {}, String(l.boughtAt).slice(0, 10)), h("td", {}, String(l.exemptFrom).slice(0, 10)))))
+          ? table(["Pot", "ETF", "Aantal", "Prijs", "Gekocht", "3 jaar bezit op"], v.lots.map((l) => h("tr", {}, h("td", {}, POT[l.sleeve] ?? l.sleeve), h("td", {}, l.symbol), h("td", {}, String(l.qty)), h("td", {}, `€${l.priceEur.toFixed(2)}`), h("td", {}, String(l.boughtAt).slice(0, 10)), h("td", {}, String(l.exemptFrom).slice(0, 10)))))
           : empty("Nog geen aankopen."),
         h("p", { class: "muted" }, v.taxNote),
         h("h4", {}, "De ETF's (nakijken bij de broker vóór echt geld)"),

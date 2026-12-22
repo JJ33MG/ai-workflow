@@ -58,3 +58,21 @@ export async function monthlyCloses(symbol: string, now: Date, fetchImpl: typeof
   const s = await yahooChart(symbol, "2y", fetchImpl);
   return s ? monthEndCloses(s.t, s.close, now) : [];
 }
+
+/**
+ * Spot price of fine gold or silver in euro per gram, from two places (Jarne, 22 Dec: his physical metal is valued
+ * daily): Yahoo (the COMEX future GC=F / SI=F and EURUSD=X) and Stooq's spot quote (xauusd / xagusd and eurusd).
+ * Keyless and read-only; the robo never trades on these, it only values what Jarne holds himself.
+ */
+export async function metalQuotes(metal: "gold" | "silver", fetchImpl: typeof fetch = fetch): Promise<[Quote | null, Quote | null]> {
+  const OZ = 31.1034768;
+  const [fut, fx, spot, fx2] = await Promise.all([
+    yahooQuote(metal === "gold" ? "GC=F" : "SI=F", fetchImpl),
+    yahooQuote("EURUSD=X", fetchImpl),
+    stooqQuote(metal === "gold" ? "xauusd" : "xagusd", fetchImpl),
+    stooqQuote("eurusd", fetchImpl),
+  ]);
+  const toEur = (usdOz: Quote | null, usdPerEur: Quote | null, source: string): Quote | null =>
+    usdOz && usdPerEur && usdPerEur.price > 0 ? { price: usdOz.price / usdPerEur.price / OZ, at: usdOz.at < usdPerEur.at ? usdOz.at : usdPerEur.at, source } : null;
+  return [toEur(fut, fx, `Yahoo ${metal === "gold" ? "GC=F" : "SI=F"}`), toEur(spot, fx2, `Stooq ${metal === "gold" ? "XAUUSD" : "XAGUSD"}`)];
+}

@@ -43,9 +43,14 @@ export const CRYPTO_MAX = 0.05;
 
 export type ProfileId = "rustig" | "gebalanceerd" | "groei";
 export interface Profile { id: ProfileId; label: string; mix: Weights; line: string }
+/**
+ * The CORE (Basis, 85%) per profile (Jarne, 22 Dec: "een optimaal portfolio waar 85% van mijn geld zo goed als vast
+ * staat, dingen op lange termijn"): world equity + euro government bonds + a little gold, bought and held. No money
+ * market in the core: the Speelpot (satellite) holds cash when it has nothing better.
+ */
 export const PROFILES: Record<ProfileId, Profile> = {
-  rustig: { id: "rustig", label: "Rustig", mix: { equity: 0.4, bonds: 0.5, gold: 0.05, cash: 0.05, crypto: 0 }, line: "40% aandelen, 50% obligaties, 5% goud, 5% geldmarkt" },
-  gebalanceerd: { id: "gebalanceerd", label: "Gebalanceerd", mix: { equity: 0.6, bonds: 0.3, gold: 0.05, cash: 0.05, crypto: 0 }, line: "60% aandelen, 30% obligaties, 5% goud, 5% geldmarkt" },
+  rustig: { id: "rustig", label: "Rustig", mix: { equity: 0.4, bonds: 0.55, gold: 0.05, cash: 0, crypto: 0 }, line: "40% aandelen, 55% obligaties, 5% goud" },
+  gebalanceerd: { id: "gebalanceerd", label: "Gebalanceerd", mix: { equity: 0.6, bonds: 0.35, gold: 0.05, cash: 0, crypto: 0 }, line: "60% aandelen, 35% obligaties, 5% goud" },
   groei: { id: "groei", label: "Groei", mix: { equity: 0.8, bonds: 0.15, gold: 0.05, cash: 0, crypto: 0 }, line: "80% aandelen, 15% obligaties, 5% goud" },
 };
 export const DEFAULT_PROFILE: ProfileId = "gebalanceerd";
@@ -381,4 +386,250 @@ export function drawdown(value: number, peak: number): number {
 /** Monthly first business day (Mon-Fri) check: is `day` (YYYY-MM-DD) in a later month than `lastMonthly` (YYYY-MM-DD)? */
 export function isNewMonth(day: string, lastMonthly: string | null): boolean {
   return !lastMonthly || day.slice(0, 7) > lastMonthly.slice(0, 7);
+}
+
+// ---------- core + satellite (Jarne, 22 Dec) ----------
+//
+// Jarne (22 Dec): "dat hij voor mij een optimaal portfolio creëert, waar 85% van mijn geld zo goed als vast staat,
+// dingen op lange termijn; en zo'n 15% zou ik echt aan de belegger laten om mee te spelen: korte termijn beleggingen,
+// obligaties, whatever; een basis met die 85% en met die 15% eens uitschieten; we hebben het langs beide kanten;
+// hopelijk de minkant zo veel mogelijk minimaliseren."
+//
+// Basis (core, 85%): the profile's mix, bought and held, looked at once a year (first run in January), rebalanced only
+// when a block is outside a WIDE band. Speelpot (satellite, 15%): one explainable momentum/trend rule over the same four
+// ETFs, checked monthly, with a hard stop on its own peak. Money only flows from a winning Speelpot to the Basis, never
+// from the Basis into the Speelpot ("de basis jaagt de speelpot nooit na"); new deposits refill a shrunken Speelpot.
+// Which rules were kept and why: docs/robo-belegger-backtest-dec-2026.md (part 2).
+
+export type SatAsset = "equity" | "bonds" | "gold" | "cash";
+export const SAT_ASSETS: SatAsset[] = ["equity", "bonds", "gold", "cash"];
+export type SatStrategyId = "aandelen" | "geldmarkt" | "aandelen-trend" | "trend-per-blok" | "dubbel-momentum" | "rotatie-top1" | "rotatie-top2";
+
+export interface SatStrategy { id: SatStrategyId; label: string; line: string; source: string; benchmark: boolean }
+/** The candidates, all published rules with their standard numbers (12-month momentum, 10-month average); none tuned here. */
+export const SAT_STRATEGIES: Record<SatStrategyId, SatStrategy> = {
+  aandelen: { id: "aandelen", label: "15% extra aandelen", line: "altijd 100% wereldaandelen (maatstaf)", source: "maatstaf", benchmark: true },
+  geldmarkt: { id: "geldmarkt", label: "15% geldmarkt", line: "altijd 100% geldmarkt (maatstaf)", source: "maatstaf", benchmark: true },
+  "aandelen-trend": { id: "aandelen-trend", label: "Aandelen met trendfilter", line: "wereldaandelen boven hun 10-maandsgemiddelde, anders geldmarkt", source: "Faber (2007)", benchmark: false },
+  "trend-per-blok": { id: "trend-per-blok", label: "Trend per blok", line: "⅓ aandelen, ⅓ obligaties, ⅓ goud; elk blok alleen boven zijn 10-maandsgemiddelde, anders dat deel naar de geldmarkt", source: "Faber (2007), tactische spreiding", benchmark: false },
+  "dubbel-momentum": { id: "dubbel-momentum", label: "Dubbel momentum (aandelen/obligaties)", line: "aandelen als die over 12 maanden meer opbrachten dan de geldmarkt, anders obligaties", source: "Antonacci (2014), Global Equity Momentum", benchmark: false },
+  "rotatie-top1": { id: "rotatie-top1", label: "Rotatie: de sterkste van drie", line: "het blok (aandelen, obligaties of goud) met het beste 12-maandsrendement, als dat beter is dan de geldmarkt; anders geldmarkt", source: "relatief + absoluut momentum (Antonacci 2014; Faber 2010)", benchmark: false },
+  "rotatie-top2": { id: "rotatie-top2", label: "Rotatie: de sterkste twee van drie", line: "de twee blokken met het beste 12-maandsrendement, elk de helft, elk alleen als het beter is dan de geldmarkt; anders dat deel geldmarkt", source: "relatief + absoluut momentum (Faber 2010, top-N)", benchmark: false },
+};
+
+export interface CoreSatRules {
+  /** Share of the Basis (core); the rest is the Speelpot (satellite). */
+  coreShare: number;
+  /** Basis: checked once a year; rebalanced only outside the wide band. `trend` = Faber filter in the Basis (monthly). */
+  core: { trend: boolean; bandPp: number; bandRel: number };
+  /** Speelpot: the rule, its own stop (fall from its own peak, null = none), and the band between monthly signals. */
+  satellite: { strategy: SatStrategyId; stopPct: number | null; momMonths: number; smaMonths: number; bandPp: number; bandRel: number };
+  /** Between Basis and Speelpot: yearly back to the split, one-way = only profit from the Speelpot to the Basis. */
+  split: { mode: "one-way" | "two-way" | "never"; high: number; low: number };
+}
+
+/** As designed before the test (written 22 Dec, before any number was computed). */
+export const DESIGN_CS: CoreSatRules = {
+  coreShare: 0.85,
+  core: { trend: false, bandPp: 10, bandRel: 0.5 },
+  satellite: { strategy: "rotatie-top1", stopPct: 0.2, momMonths: 12, smaMonths: 10, bandPp: 5, bandRel: 0.25 },
+  split: { mode: "one-way", high: 0.2, low: 0.1 },
+};
+
+/**
+ * What runs, chosen by the test (docs/robo-belegger-backtest-dec-2026.md, part 2; test/robo-backtest.test.ts fails if
+ * the test would choose differently):
+ * - Basis without trend filter: the filter made it calmer but cost 0.7 pp a year since 2007 and raised the Sharpe by
+ *   only 0.04 there (bar: > 0.05), and it would trade half the equities every few years ("zo goed als vast").
+ * - Speelpot "rotatie-top2": the only rules beating both maatstaven (15% extra aandelen, 15% geldmarkt) on Sharpe and
+ *   Calmar since 2007 and over the whole test were trend-per-blok, rotatie-top1 and rotatie-top2; top2 had the highest
+ *   Sharpe since 2007 (whole portfolio 1.12 vs 1.04 for 100% Basis; deepest fall since 2007 -12.8% vs -18.9%).
+ * - Stop -20% on the Speelpot's own peak: never fired in 1999-2026 (its worst fall was -10.5%), kept as insurance.
+ * - One-way split: costs 0.003 Sharpe against two-way; the Basis never refills the Speelpot.
+ */
+export const DEFAULT_CS: CoreSatRules = {
+  coreShare: 0.85,
+  core: { trend: false, bandPp: 10, bandRel: 0.5 },
+  satellite: { strategy: "rotatie-top2", stopPct: 0.2, momMonths: 12, smaMonths: 10, bandPp: 5, bandRel: 0.25 },
+  split: { mode: "one-way", high: 0.2, low: 0.1 },
+};
+
+export interface SatSignal {
+  strategy: SatStrategyId;
+  /** Target inside the Speelpot (sums to 1). */
+  weights: Weights;
+  /** Which blocks it holds, e.g. "equity" or "bonds+gold" or "cash": a stop waits until this changes. */
+  key: string;
+  line: string;
+  /** 12-month returns (momentum) and position vs the 10-month average, per block, for the dashboard. */
+  momentum: Partial<Record<SatAsset, number>>;
+  aboveSma: Partial<Record<SatAsset, boolean>>;
+}
+
+const keyOf = (w: Weights) => SAT_ASSETS.filter((a) => w[a] > 1e-9).join("+") || "cash";
+const NAME: Record<SatAsset, string> = { equity: "aandelen", bonds: "obligaties", gold: "goud", cash: "geldmarkt" };
+const signed = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1).replace(".", ",")}%`;
+
+/**
+ * The Speelpot's target from month-end closes (oldest first) of the four ETFs (cash = the money-market level). Needs
+ * momMonths + 1 closes (smaMonths for the trend rules). Null = not enough history (then the Speelpot stays in cash).
+ */
+export function satelliteSignal(id: SatStrategyId, closes: Record<SatAsset, number[]>, o: Pick<CoreSatRules["satellite"], "momMonths" | "smaMonths"> = DEFAULT_CS.satellite): SatSignal | null {
+  const need = Math.max(o.momMonths + 1, o.smaMonths);
+  const w = zero();
+  const momentum: Partial<Record<SatAsset, number>> = {};
+  const aboveSma: Partial<Record<SatAsset, boolean>> = {};
+  if (id === "aandelen") { w.equity = 1; return { strategy: id, weights: w, key: keyOf(w), line: "Maatstaf: altijd aandelen.", momentum, aboveSma }; }
+  if (id === "geldmarkt") { w.cash = 1; return { strategy: id, weights: w, key: keyOf(w), line: "Maatstaf: altijd geldmarkt.", momentum, aboveSma }; }
+  for (const a of SAT_ASSETS) if ((closes[a]?.length ?? 0) < need) return null;
+  for (const a of SAT_ASSETS) {
+    const c = closes[a];
+    momentum[a] = c[c.length - 1] / c[c.length - 1 - o.momMonths] - 1;
+    const last = c.slice(-o.smaMonths);
+    aboveSma[a] = c[c.length - 1] > last.reduce((s, x) => s + x, 0) / last.length;
+  }
+  const m = (a: SatAsset) => momentum[a]!;
+  const mo = (a: SatAsset) => `${NAME[a]} ${signed(m(a))}`;
+  const risky: SatAsset[] = ["equity", "bonds", "gold"];
+  let line = "";
+  if (id === "aandelen-trend") {
+    if (aboveSma.equity) w.equity = 1; else w.cash = 1;
+    line = aboveSma.equity ? "Aandelen boven hun 10-maandsgemiddelde: aandelen." : "Aandelen onder hun 10-maandsgemiddelde: geldmarkt.";
+  } else if (id === "trend-per-blok") {
+    for (const a of risky) if (aboveSma[a]) w[a] += 1 / 3; else w.cash += 1 / 3;
+    line = `Boven het 10-maandsgemiddelde: ${risky.map((a) => `${NAME[a]} ${aboveSma[a] ? "ja" : "nee"}`).join(", ")}; wat eronder zit, staat in de geldmarkt.`;
+  } else if (id === "dubbel-momentum") {
+    if (m("equity") > m("cash")) { w.equity = 1; line = `Aandelen deden het over 12 maanden beter dan de geldmarkt (${mo("equity")} vs ${mo("cash")}): aandelen.`; }
+    else { w.bonds = 1; line = `Aandelen deden het over 12 maanden niet beter dan de geldmarkt (${mo("equity")} vs ${mo("cash")}): obligaties.`; }
+  } else {
+    const n = id === "rotatie-top1" ? 1 : 2;
+    const ranked = [...risky].sort((a, b) => m(b) - m(a));
+    const picks = ranked.slice(0, n);
+    for (const a of picks) if (m(a) > m("cash")) w[a] += 1 / n; else w.cash += 1 / n;
+    const held = picks.filter((a) => m(a) > m("cash"));
+    line = `12-maandsrendement: ${ranked.map(mo).join(", ")} (geldmarkt ${signed(m("cash"))}). ` +
+      (held.length ? `Gekozen: ${held.map((a) => NAME[a]).join(" en ")}` : "Geen blok beter dan de geldmarkt") +
+      (held.length < n ? `${held.length ? "; de rest" : ":"} geldmarkt.` : ".");
+  }
+  return { strategy: id, weights: w, key: keyOf(w), line, momentum, aboveSma };
+}
+
+export interface SatStop { at: string; key: string; drawdown: number }
+
+/**
+ * The Speelpot's hard downside rule: once it is `stopPct` under its own peak, everything goes to the money market and
+ * stays there until the rule's signal has changed from what it held at the stop (its signal turned). The caller resets
+ * the peak when the stop ends, so a new stop needs a new fall.
+ */
+export function satelliteTarget(signal: SatSignal | null, drawdownFromPeak: number, stopped: SatStop | null, stopPct: number | null, at: string): { weights: Weights; stopped: SatStop | null; event: "stop" | "resume" | null; reason: string } {
+  const cash = { ...zero(), cash: 1 };
+  if (!signal) return { weights: cash, stopped, event: null, reason: "Speelpot: nog niet genoeg koershistorie voor het signaal; in de geldmarkt." };
+  if (stopped) {
+    if (signal.key !== stopped.key) return { weights: signal.weights, stopped: null, event: "resume", reason: `Speelpot weer aan: het signaal is gedraaid (was ${stopped.key}, nu ${signal.key}). ${signal.line}` };
+    return { weights: cash, stopped, event: null, reason: `Speelpot staat in de geldmarkt sinds de stop van ${stopped.at} (${pct(stopped.drawdown)} onder zijn top); wacht tot het signaal draait (nu nog ${signal.key}).` };
+  }
+  if (stopPct != null && drawdownFromPeak <= -stopPct) {
+    return { weights: cash, stopped: { at, key: signal.key, drawdown: drawdownFromPeak }, event: "stop", reason: `Speelpot-stop: ${pct(drawdownFromPeak)} onder zijn eigen top (grens −${Math.round(stopPct * 100)}%): alles naar de geldmarkt tot het signaal draait.` };
+  }
+  return { weights: signal.weights, stopped: null, event: null, reason: `Speelpot: ${signal.line}` };
+}
+
+/**
+ * Money between Basis and Speelpot. Returns the euro amount to move from the Speelpot to the Basis (positive) or the
+ * other way (negative; only in "two-way"). Yearly: back to the split. Any month: past `high` (or under `low` in two-way).
+ * One-way never takes money from the Basis: a shrunken Speelpot is only refilled with new deposits.
+ */
+export function splitTransfer(coreEur: number, satEur: number, rules: CoreSatRules, yearly: boolean): { move: number; reason: string } {
+  const total = coreEur + satEur;
+  if (total <= 0 || rules.split.mode === "never") return { move: 0, reason: "" };
+  const satTarget = 1 - rules.coreShare;
+  const share = satEur / total;
+  const over = share > satTarget + 1e-9 && (yearly || share > rules.split.high);
+  const under = rules.split.mode === "two-way" && share < satTarget - 1e-9 && (yearly || share < rules.split.low);
+  if (over) {
+    const move = satEur - satTarget * total;
+    return { move, reason: `Speelpot is ${pct(share)} van het geheel (doel ${pct(satTarget, 0)}${yearly ? ", jaarlijkse afroming" : `, boven ${pct(rules.split.high, 0)}`}): ${eur(move)} winst naar de Basis.` };
+  }
+  if (under) {
+    const move = satEur - satTarget * total;
+    return { move, reason: `Speelpot is ${pct(share)} van het geheel: ${eur(-move)} uit de Basis bijgevuld.` };
+  }
+  return { move: 0, reason: share < satTarget - 1e-9 ? `Speelpot is ${pct(share)} van het geheel (doel ${pct(satTarget, 0)}): de Basis vult hem niet bij; nieuwe stortingen wel.` : "" };
+}
+
+/** A deposit split so both pots move toward the split: the pot under its share first (nothing is ever sold for it). */
+export function splitDeposit(coreEur: number, satEur: number, amount: number, coreShare: number): { core: number; sat: number } {
+  const total = coreEur + satEur + amount;
+  const satGap = Math.max(0, (1 - coreShare) * total - satEur);
+  const coreGap = Math.max(0, coreShare * total - coreEur);
+  const sum = satGap + coreGap;
+  if (sum <= 0) return { core: amount * coreShare, sat: amount * (1 - coreShare) };
+  const sat = Math.min(amount, (amount * satGap) / sum);
+  return { core: amount - sat, sat };
+}
+
+// ---------- physical gold and silver (Jarne, 22 Dec) ----------
+//
+// Jarne (22 Dec): "goud en misschien ook zilver; maar dat dan wel gewoon in het echt kopen in de plaats van op stocks,
+// dat zou mij een veiliger gevoel geven." He enters what he holds; the robo values it at the spot price (two sources),
+// counts it in the Basis' precious-metals block, and lowers its own gold ETF so the mix stays on target. It never
+// trades physical metal: when it is over or under target it only gives a plain hint.
+
+export const GRAMS_PER_OZ = 31.1034768;
+export type Metal = "gold" | "silver";
+export const METAL_LABEL: Record<Metal, string> = { gold: "goud", silver: "zilver" };
+/** Spot prices may differ a bit more between a futures price and a spot quote than between two ETF listings. */
+export const METAL_PRICE_RULES: Rules["price"] = { maxGapPct: 2, maxAgeDays: 4 };
+export const GOLD_MIN = 0, GOLD_MAX = 0.15;
+
+/** The profile's Basis with `goldShare` gold (0-15%), taken from or given to equity and bonds pro rata. */
+export function coreMixFor(profile: ProfileId, goldShare: number): Weights {
+  const m = { ...PROFILES[profile].mix };
+  const g = Math.max(GOLD_MIN, Math.min(GOLD_MAX, goldShare));
+  const delta = g - m.gold;
+  const eb = m.equity + m.bonds;
+  return { ...m, equity: m.equity - (delta * m.equity) / eb, bonds: m.bonds - (delta * m.bonds) / eb, gold: g };
+}
+
+export interface CoreTarget {
+  /** Target weights over what the robo can trade (the Basis minus the physical metal). */
+  weights: Weights;
+  /** Precious metals (gold ETF + physical gold + silver) wanted and held, as a share of the whole Basis. */
+  metalsTarget: number;
+  physicalShare: number;
+  /** Plain hint for the physical metal: never an order. */
+  hint: string;
+}
+
+/**
+ * Target of the tradable Basis when Jarne holds `physicalEur` of gold/silver himself: the gold ETF fills only what the
+ * physical metal does not; if the metal alone is over target, the ETF is 0 and equity and bonds share what is left.
+ */
+export function coreTargetWithPhysical(mix: Weights, coreTotalEur: number, physicalEur: number, goldEurPerGram: number | null): CoreTarget {
+  const tradable = Math.max(0, coreTotalEur - physicalEur);
+  const want = mix.gold * coreTotalEur;
+  const etfGold = Math.max(0, want - physicalEur);
+  const rest = tradable - etfGold;
+  const eb = mix.equity + mix.bonds + mix.cash;
+  const w = zero();
+  if (tradable > 0) {
+    w.gold = etfGold / tradable;
+    w.equity = (rest * (mix.equity / eb)) / tradable;
+    w.bonds = (rest * (mix.bonds / eb)) / tradable;
+    w.cash = (rest * (mix.cash / eb)) / tradable;
+  }
+  const physicalShare = coreTotalEur > 0 ? physicalEur / coreTotalEur : 0;
+  let hint = "";
+  if (physicalEur > 0) {
+    const gap = want - physicalEur;
+    const grams = goldEurPerGram ? Math.abs(gap) / goldEurPerGram : null;
+    if (gap > 0.02 * coreTotalEur && grams) {
+      hint = `Fysiek edelmetaal is ${pct(physicalShare)} van de Basis (doel ${pct(mix.gold)}). Wil je het fysiek aanvullen: koop ongeveer ${Math.round(grams)} gram goud bij (≈ ${eur(gap)} tegen de spotprijs, plus de premie van de handelaar). Tot dan houdt de robo het verschil aan als goud-ETF.`;
+    } else if (gap < -0.02 * coreTotalEur) {
+      hint = `Fysiek edelmetaal is ${pct(physicalShare)} van de Basis, boven het doel van ${pct(mix.gold)}: niets bijkopen. De robo houdt daarom geen goud-ETF en verdeelt de rest over aandelen en obligaties. Verkopen hoeft niet: dat kost bij fysiek metaal veel (spread).`;
+    } else {
+      hint = `Fysiek edelmetaal is ${pct(physicalShare)} van de Basis (doel ${pct(mix.gold)}): niets doen.`;
+    }
+  }
+  return { weights: w, metalsTarget: mix.gold, physicalShare, hint };
 }

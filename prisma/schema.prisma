@@ -1323,6 +1323,8 @@ model RoboDecision {
   kind   String
   action String
   reason String
+  /// "basis" (core, 85%), "speelpot" (satellite, 15%) or "beide" (Jarne, 22 Dec: core + satellite)
+  sleeve String   @default("basis")
   data   Json?
   orders Json?
 
@@ -1338,6 +1340,8 @@ model RoboOrder {
   asset       String
   symbol      String
   side        String
+  /// "basis" or "speelpot"
+  sleeve      String   @default("basis")
   qty         Float
   priceEur    Float
   eur         Float
@@ -1355,6 +1359,8 @@ model RoboOrder {
 model RoboLot {
   id        String   @id @default(cuid())
   mode      String
+  /// "basis" or "speelpot": the same ETF can sit in both pots, each with its own lots
+  sleeve    String   @default("basis")
   asset     String
   symbol    String
   qty       Float
@@ -1377,6 +1383,25 @@ model RoboSnapshot {
   peakEur  Float
   drawdown Float
   weights  Json
+  /// Per pot: { basis: { eur, weights, physicalEur }, speelpot: { eur, weights, peakEur, drawdown } }
+  sleeves  Json?
 
   @@unique([mode, day])
+}
+
+/// Physical gold and silver Jarne holds himself (22 Dec: "in het echt kopen in de plaats van op stocks"): entered by
+/// hand, valued at the spot price, counted in the Basis' precious-metals block, never traded by the robo.
+model RoboMetal {
+  id           String    @id @default(cuid())
+  metal        String
+  /// Fine metal weight in grams (an ounce is entered as 31.1035 g)
+  grams        Float
+  form         String
+  boughtAt     DateTime
+  pricePaidEur Float
+  note         String?
+  createdAt    DateTime  @default(now())
+  removedAt    DateTime?
+
+  @@index([removedAt])
 }

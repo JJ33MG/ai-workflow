@@ -6,6 +6,7 @@
 //   git clone --depth 1 https://github.com/datasets/exchange-rates  <dir>/exchange-rates
 //   git clone --depth 1 https://github.com/datasets/euribor         <dir>/euribor
 //   git clone --depth 1 https://github.com/datasets/inflation       <dir>/inflation
+//   git clone --depth 1 https://github.com/datasets/silver-prices   <dir>/silver-prices
 //   npx tsx src/scripts/roboBuildHistory.ts <dir>
 //
 // Sources and proxies: SOURCES in src/lib/roboData.ts and docs/robo-belegger-backtest-dec-2026.md.
@@ -28,6 +29,8 @@ const tr = shillerTotalReturn(shiller);
 const gs10 = new Map(shiller.map((r) => [r.month, r.gs10]));
 
 const gold = new Map(read("gold-prices/data/monthly.csv").map((r) => [r.Date.slice(0, 7), Number(r.Price)]));
+// Silver (Jarne, 22 Dec: physical gold and maybe silver in the Basis): World Bank Pink Sheet, dollar per troy ounce.
+const silver = new Map(read("silver-prices/data/monthly.csv").map((r) => [r.date.slice(0, 7), Number(r.price_usd_per_troy_ounce)]));
 
 const fx = new Map<string, number>(); // euro per dollar
 for (const r of read("exchange-rates/data/monthly.csv")) {
@@ -48,7 +51,7 @@ const euribor = new Map(read("euribor/data/euribor-1m-monthly.csv").map((r) => [
 
 // The last month every series has.
 const lastOf = (keys: Iterable<string>) => [...keys].sort().at(-1)!;
-const LAST = [lastOf(tr.keys()), lastOf(gold.keys()), lastOf(fx.keys()), lastOf(euribor.keys())].sort()[0];
+const LAST = [lastOf(tr.keys()), lastOf(gold.keys()), lastOf(silver.keys()), lastOf(fx.keys()), lastOf(euribor.keys())].sort()[0];
 
 const rows: HistoryRow[] = [];
 let eqUsd = 100, bondLocal = 100, cash: number | null = null, cpi = 100;
@@ -56,8 +59,8 @@ let prev: string | null = null;
 for (const s of shiller) {
   const m = s.month;
   if (m < FIRST || m > LAST) continue;
-  const f = fx.get(m), g = gold.get(m);
-  if (f == null || g == null) throw new Error(`missing fx or gold for ${m}`);
+  const f = fx.get(m), g = gold.get(m), sv = silver.get(m);
+  if (f == null || g == null || sv == null) throw new Error(`missing fx, gold or silver for ${m}`);
   if (prev) {
     cpi *= Math.pow(1 + inflationOf(m.slice(0, 4)) / 100, 1 / 12);
     eqUsd *= tr.get(m)!;
@@ -71,6 +74,7 @@ for (const s of shiller) {
     bonds: bondLocal,
     bondsUnhedged: bondLocal * f,
     gold: g * f,
+    silver: sv * f,
     cash,
     euribor1m: rate,
     yield10y: s.gs10,

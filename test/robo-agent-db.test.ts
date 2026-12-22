@@ -1,6 +1,8 @@
-// The robo-investor's daily run with fake prices and a fake Trading 212 demo: paper start, idempotent re-runs, the
-// two-source price check, band rebalancing with sells first and lots, the cooldown, the monthly trend switch, the
-// demo's reconciliation halt and its orders (positive = buy, negative = sell), and that "echt" is no mode.
+// The robo-investor's daily run with fake prices and a fake Trading 212 demo (Jarne, 22 Dec: Basis 85% + Speelpot 15%,
+// and his own physical gold/silver): paper start in two pots, idempotent re-runs, the two-source price check, the Basis
+// that only looks in January, the Speelpot's monthly signal, its stop and its profit to the Basis, deposits that
+// refill the Speelpot, the one-time conversion of the old one-pot robo, physical metal counted in the Basis, the demo's
+// reconciliation halt and its orders, and that "echt" is no mode.
 import { beforeEach, describe, expect, it } from "vitest";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -13,14 +15,21 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
 
   let px: Record<string, number>;
   let gap: Record<string, number>;
-  let closes: number[];
+  /** 12-month return per ETF symbol, turned into 14 month-end closes. */
+  let mom: Record<string, number>;
+  let metal: Record<string, number | null>;
   const digests: string[] = [];
   const at = (d: string) => new Date(`${d}T15:47:00Z`);
+  const closesOf = (s: string) => Array.from({ length: 14 }, (_, i) => 100 * (1 + ((mom[s] ?? 0) * (i - 1)) / 12));
   const deps = (day: string, over: Partial<Deps> = {}): Deps => ({
     now: at(day),
     quote: async (s) => ({ price: px[s], at: at(day).toISOString(), source: "A" }),
     check: async (s) => ({ price: px[s] * (1 + (gap[s] ?? 0)), at: at(day).toISOString(), source: "B" }),
-    closes: async () => closes,
+    closes: async (s) => closesOf(s),
+    metal: async (m) => {
+      const p = metal[m];
+      return p == null ? [null, null] : [{ price: p, at: at(day).toISOString(), source: "A" }, { price: p * 1.005, at: at(day).toISOString(), source: "B" }];
+    },
     broker: null,
     digest: async (l) => void digests.push(l),
     ...over,
@@ -31,38 +40,46 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
     await db.roboLot.deleteMany();
     await db.roboDecision.deleteMany();
     await db.roboSnapshot.deleteMany();
+    await db.roboMetal.deleteMany();
     await db.setting.deleteMany({ where: { key: { startsWith: "robo." } } });
     px = { "VWCE.DE": 100, "X03G.DE": 50, "4GLD.DE": 80, "XEON.DE": 140 };
     gap = {};
-    closes = Array.from({ length: 12 }, (_, i) => 90 + i);
+    // equity +12%, gold +20%, bonds +1%, money market +3%: the Speelpot (top 2) holds equity and gold
+    mom = { "VWCE.DE": 0.12, "X03G.DE": 0.01, "4GLD.DE": 0.2, "XEON.DE": 0.03 };
+    metal = { gold: 100, silver: 1 };
     digests.length = 0;
   });
 
-  const heldEur = async () => {
-    const lots = await db.roboLot.findMany({ where: { mode: "papier", qty: { gt: 0 } } });
+  const heldEur = async (sleeve?: string) => {
+    const lots = await db.roboLot.findMany({ where: { mode: "papier", qty: { gt: 0 }, ...(sleeve ? { sleeve } : {}) } });
     const by: Record<string, number> = {};
     for (const l of lots) by[l.asset] = (by[l.asset] ?? 0) + l.qty * px[l.symbol];
     return by;
   };
+  const total = (v: Record<string, number>) => Object.values(v).reduce((a, b) => a + b, 0);
 
-  it("starts on paper with €10,000 in the profile's mix, with a reason, and a re-run adds nothing", async () => {
+  it("starts on paper: €8,500 in the Basis (60/35/5), €1,500 in the Speelpot by its signal, each pot journaled", async () => {
     const r = await robo.runRobo(deps("2026-12-22"));
     expect(r.action).toBe("start");
-    expect(r.orders.map((o) => o.asset).sort()).toEqual(["bonds", "cash", "equity", "gold"]);
-    const v = await heldEur();
-    expect(v.equity).toBeGreaterThan(5900);
-    expect(v.equity).toBeLessThanOrEqual(6000);
-    expect(v.bonds).toBeGreaterThan(2950);
-    const d = await db.roboDecision.findFirstOrThrow({ where: { kind: "start" } });
-    expect(d.reason).toMatch(/^Start met €10\.000 \(papier\), profiel Gebalanceerd/);
-    expect(d.reason).toMatch(/Trend positief/);
+    const b = await heldEur("basis"), s = await heldEur("speelpot");
+    expect(b.equity).toBeGreaterThan(5050);
+    expect(b.equity).toBeLessThanOrEqual(5100);
+    expect(b.bonds).toBeGreaterThan(2950);
+    expect(b.gold).toBeGreaterThan(400); // €425 wanted; the last buy is trimmed to the money left after costs
+    expect(Object.keys(s).sort()).toEqual(["equity", "gold"]);
+    expect(s.equity).toBeGreaterThan(740);
+    const d = await db.roboDecision.findMany({ where: { kind: "start" }, orderBy: { sleeve: "asc" } });
+    expect(d.map((x) => x.sleeve)).toEqual(["basis", "speelpot"]);
+    expect(d[0].reason).toMatch(/^Start met €10\.000 \(papier\): €8\.500 naar de Basis, profiel Gebalanceerd \(60% aandelen, 35% obligaties, 5% goud\), kopen en houden/);
+    expect(d[1].reason).toMatch(/^Start: €1\.500 naar de Speelpot \(Rotatie: de sterkste twee van drie\)\. Speelpot: 12-maandsrendement: goud \+20,0%, aandelen \+12,0%/);
+    const orders = await db.roboOrder.findMany();
+    expect(orders.filter((o) => o.sleeve === "speelpot").map((o) => o.asset).sort()).toEqual(["equity", "gold"]);
     const again = await robo.runRobo(deps("2026-12-22"));
     expect(again.action).toBe("none");
-    expect(again.reason).toMatch(/^Geen actie: grootste afwijking/);
-    expect(await db.roboOrder.count()).toBe(4);
-    expect(await db.roboSnapshot.count()).toBe(1);
-    const lots = await db.roboLot.findMany();
-    expect(lots.every((l) => l.boughtAt.toISOString().startsWith("2026-12-22"))).toBe(true);
+    expect(again.basis!.reason).toMatch(/^Basis: kopen en houden, kijkt in januari/);
+    expect(await db.roboOrder.count()).toBe(orders.length);
+    const snap = await db.roboSnapshot.findFirstOrThrow();
+    expect((snap.sleeves as { speelpot: { eur: number } }).speelpot.eur).toBeGreaterThan(1450);
   });
 
   it("buys nothing when two sources disagree by more than 1%", async () => {
@@ -73,50 +90,114 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
     expect(r.reason).toMatch(/^Geen order vandaag: X03G\.DE: .*verschillen 3,2%/);
   });
 
-  it("rebalances outside the band, sells first, keeps lots, then waits a week before the next one", async () => {
+  it("the Basis sits still during the year and rebalances in January only outside its wide band, selling old lots first", async () => {
     await robo.runRobo(deps("2026-12-22"));
-    px["VWCE.DE"] = 160; // equity ~70% now
-    const r = await robo.runRobo(deps("2026-12-23"));
-    expect(r.action).toBe("rebalance");
-    expect(r.orders[0]).toMatchObject({ side: "sell", asset: "equity" });
-    expect(r.reason).toMatch(/^Herbalanceren: aandelen 7\d,\d% \(doel 60,0%, band 5 pp\)/);
-    const eq = (await heldEur()).equity;
-    const total = Object.values(await heldEur()).reduce((a, b) => a + b, 0);
-    expect(eq / total).toBeCloseTo(0.6, 1);
-    expect(digests.some((l) => /herbalanceerd/.test(l))).toBe(true);
-    px["VWCE.DE"] = 260;
-    const wait = await robo.runRobo(deps("2026-12-24"));
-    expect(wait.action).toBe("none");
-    expect(wait.reason).toMatch(/vorige herbalancering was 1 dag\(en\) geleden \(minstens 7\): wachten/);
+    px["VWCE.DE"] = 160; // Basis equity ~70%
+    const mid = await robo.runRobo(deps("2026-12-23"));
+    expect(mid.basis!.action).toBe("none");
+    expect(Object.keys(await heldEur("basis")).length).toBe(3);
+    const jan = await robo.runRobo(deps("2027-01-04"));
+    expect(jan.basis!.action).toBe("rebalance");
+    expect(jan.basis!.reason).toMatch(/^Jaarlijkse blik op de Basis: aandelen 70,\d% \(doel 60,0%, band 10 pp\)/);
+    const b = await heldEur("basis");
+    expect(b.equity / total(b)).toBeCloseTo(0.6, 1);
+    const feb = await robo.runRobo(deps("2027-02-01"));
+    expect(feb.basis!.action).toBe("none");
   });
 
-  it("on the first run of a new month, a broken trend moves half the equity to the money market", async () => {
+  it("the Speelpot follows its signal on the first run of a month; the Basis does not move", async () => {
     await robo.runRobo(deps("2026-12-22"));
-    closes = Array.from({ length: 12 }, (_, i) => 120 - i * 3); // falling: last close far under its 10-month average
+    mom = { "VWCE.DE": -0.1, "X03G.DE": 0.06, "4GLD.DE": 0.02, "XEON.DE": 0.03 }; // equity broke: bonds + money market
     const r = await robo.runRobo(deps("2027-01-04"));
-    expect(r.action).toBe("rebalance");
-    expect(r.reason).toMatch(/Trend negatief geworden\. Herbalanceren/);
-    expect(r.reason).toMatch(/Trendfilter uit: .*naar de geldmarkt/);
-    const v = await heldEur();
-    const total = Object.values(v).reduce((a, b) => a + b, 0);
-    expect(v.equity / total).toBeCloseTo(0.3, 1);
-    expect(v.cash / total).toBeCloseTo(0.35, 1);
+    expect(r.speelpot!.action).toBe("rebalance");
+    expect(r.speelpot!.reason).toMatch(/^Nieuw signaal: equity\+gold → bonds\+cash\. Speelpot: 12-maandsrendement: obligaties \+6,0%, goud \+2,0%, aandelen −?-10,0%/);
+    const s = await heldEur("speelpot");
+    expect(s.equity ?? 0).toBe(0);
+    expect(s.bonds).toBeGreaterThan(700);
+    expect(s.cash).toBeGreaterThan(700);
+    expect(r.basis!.action).toBe("none");
   });
 
-  it("invests a paper deposit in what is under target first", async () => {
+  it("the Speelpot stop: 20% under its own peak → everything to the money market, the Basis untouched", async () => {
     await robo.runRobo(deps("2026-12-22"));
-    px["X03G.DE"] = 45; // bonds fell: under target
+    px["VWCE.DE"] = 75; px["4GLD.DE"] = 60; // -25% for both blocks of the Speelpot
+    const r = await robo.runRobo(deps("2026-12-23"));
+    expect(r.speelpot!.action).toBe("stop");
+    expect(r.speelpot!.reason).toMatch(/^Speelpot-stop: -25,\d% onder zijn eigen top \(grens −20%\)/);
+    expect(Object.keys(await heldEur("speelpot"))).toEqual(["cash"]);
+    expect(r.basis!.action).toBe("none");
+    expect(digests.some((l) => /Speelpot-stop/.test(l))).toBe(true);
+    const wait = await robo.runRobo(deps("2026-12-28"));
+    expect(wait.speelpot!.reason).toMatch(/wacht tot het signaal draait/);
+    mom["VWCE.DE"] = -0.1; // the signal turns: gold + money market
+    const back = await robo.runRobo(deps("2027-01-04"));
+    expect(back.speelpot!.reason).toMatch(/^Nieuw signaal: equity\+gold → gold\+cash\. Speelpot weer aan: het signaal is gedraaid/);
+    expect((await heldEur("speelpot")).gold).toBeGreaterThan(300);
+  });
+
+  it("a winning Speelpot gives its profit to the Basis past 20%; the Basis buys what is under target and sells nothing", async () => {
+    await robo.runRobo(deps("2026-12-22"));
+    px["4GLD.DE"] = 240; // gold ×3: the Speelpot (half gold) is ~24% of the whole
+    const r = await robo.runRobo(deps("2026-12-23"));
+    expect(r.speelpot!.action).toBe("transfer");
+    expect(r.speelpot!.reason).toMatch(/boven 20%\): €[\d.]+ winst naar de Basis/);
+    expect(r.basis!.action).toBe("transfer");
+    expect(r.orders.filter((o) => o.key.includes("basis")).every((o) => o.side === "buy")).toBe(true);
+    const s = total(await heldEur("speelpot")), b = total(await heldEur("basis"));
+    expect(s / (s + b)).toBeCloseTo(0.15, 1);
+    const st = (await robo.roboView()).structure.speelpot;
+    expect(st.toBasisEur).toBeGreaterThan(500);
+  });
+
+  it("a deposit refills a shrunken Speelpot first (the Basis never does)", async () => {
+    await robo.runRobo(deps("2026-12-22"));
+    px["VWCE.DE"] = 90; px["4GLD.DE"] = 72; // Speelpot -10%: under its 15%
     await robo.addDeposit(1000, at("2026-12-23"));
     const r = await robo.runRobo(deps("2026-12-23"));
     expect(r.action).toBe("deposit");
     expect(r.orders.every((o) => o.side === "buy")).toBe(true);
-    expect(r.orders[0].asset).toBe("bonds");
-    expect(r.reason).toMatch(/^€1\.000 gestort/);
+    expect(r.speelpot!.reason).toMatch(/hij zat onder zijn 15%: nieuw geld vult hem bij, de Basis nooit/);
+    expect(r.basis!.reason).toMatch(/^€1\.000 gestort: €\d+ naar de Basis/);
   });
 
-  it("never knows a mode 'echt'; demo without a key does nothing", async () => {
+  it("converts the old one-pot robo once: 15% from the Basis to the Speelpot", async () => {
+    await robo.runRobo(deps("2026-12-22"));
+    // make it look like the state from before 22 Dec: no structure, everything in the Basis
+    await db.roboLot.updateMany({ data: { sleeve: "basis" } });
+    const st = (await db.setting.findUniqueOrThrow({ where: { key: "robo.state.papier" } })).value as Record<string, unknown>;
+    await setSetting("robo.state.papier", { ...st, structure: undefined, satCashEur: 0 });
+    const r = await robo.runRobo(deps("2026-12-23"));
+    expect(r.basis!.reason).toMatch(/^Omzetting naar Basis 85% \+ Speelpot 15% \(Jarne, 22 dec\)/);
+    expect(r.speelpot!.action).toBe("start");
+    const s = total(await heldEur("speelpot")), b = total(await heldEur("basis"));
+    expect(s / (s + b)).toBeGreaterThan(0.12);
+    expect((await robo.runRobo(deps("2026-12-28"))).basis!.reason).not.toMatch(/Omzetting/);
+  });
+
+  it("counts Jarne's physical gold in the Basis: less gold ETF, a hint and never an order for the metal", async () => {
+    const add = await robo.addMetal({ metal: "gold", amount: 10, unit: "g", form: "baar 10 g", boughtAt: "2026-11-02", pricePaidEur: 950 });
+    expect(add.ok).toBe(true);
+    expect((await robo.addMetal({ metal: "gold", amount: -1, unit: "g", boughtAt: "2026-11-02", pricePaidEur: 1 })).ok).toBe(false);
+    const r = await robo.runRobo(deps("2026-12-22")); // €10,000 money + €1,000 metal
+    const b = await heldEur("basis");
+    expect(b.gold ?? 0).toBe(0); // wanted 5% of ~€9,350 = €467, the bar alone is €1,000
+    expect(r.basis!.reason).toMatch(/Fysiek edelmetaal €1\.000 telt mee in het goudblok\. Fysiek edelmetaal is 10,\d% van de Basis, boven het doel van 5,0%: niets bijkopen/);
+    expect(r.orders.every((o) => o.symbol !== "XAU")).toBe(true);
+    const v = await robo.roboView();
+    expect(v.metals.holdings[0]).toMatchObject({ metal: "gold", grams: 10, valueEur: 1000, gainEur: 50 });
+    expect(v.structure.basis.physicalEur).toBe(1000);
+    // no spot price at all and none known: no decision
+    metal.gold = null;
+    await db.setting.deleteMany({ where: { key: { startsWith: "robo.state" } } });
+    const hold = await robo.runRobo(deps("2026-12-23"));
+    expect(hold.reason).toMatch(/je fysieke goud is niet te waarderen/);
+    expect(await robo.removeMetal(add.ok ? add.row.id : "")).toBe(true);
+  });
+
+  it("never knows a mode 'echt'; demo without a key does nothing; gold share is capped at 15%", async () => {
     await robo.saveSettings({ mode: "echt" as never });
     expect((await robo.loadSettings()).mode).toBe("papier");
+    expect((await robo.saveSettings({ goldShare: 0.4 })).goldShare).toBe(0.15);
     await robo.saveSettings({ mode: "demo" });
     const r = await robo.runRobo(deps("2026-12-22"));
     expect(r.action).toBe("hold");
@@ -153,16 +234,17 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
       await robo.saveSettings({ mode: "demo" });
     });
 
-    it("places market orders for the starting amount only (not the whole demo balance), sells as negative quantities", async () => {
+    it("places market orders for the starting amount only, both pots on the same account, sells as negative quantities", async () => {
       const r = await robo.runRobo(deps("2026-12-22", { broker }));
       expect(r.action).toBe("start");
-      expect(sent.map(([t]) => t).sort()).toEqual(["4GLDd_EQ", "VWCEd_EQ", "X03Gd_EQ", "XEONd_EQ"]);
+      expect([...new Set(sent.map(([t]) => t))].sort()).toEqual(["4GLDd_EQ", "VWCEd_EQ", "X03Gd_EQ"]);
       expect(sent.reduce((s, [t, q]) => s + q * px[t.replace("d_EQ", ".DE")], 0)).toBeLessThanOrEqual(10_000);
       expect((await db.roboOrder.findMany()).every((o) => o.status === "sent" && o.mode === "demo")).toBe(true);
-      px["VWCE.DE"] = 160;
-      const rb = await robo.runRobo(deps("2026-12-23", { broker }));
-      expect(rb.action).toBe("rebalance");
+      px["VWCE.DE"] = 75; px["4GLD.DE"] = 60;
+      const st = await robo.runRobo(deps("2026-12-23", { broker }));
+      expect(st.speelpot!.action).toBe("stop");
       expect(sent.find(([t, q]) => t === "VWCEd_EQ" && q < 0)).toBeDefined();
+      expect(sent.find(([t, q]) => t === "XEONd_EQ" && q > 0)).toBeDefined();
     });
 
     it("halts when the broker's positions differ from ours, and resumes only after a check", async () => {
@@ -189,11 +271,16 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
     });
   });
 
-  it("the dashboard view carries status, journal, lots with their tax date, and the value series", async () => {
+  it("the dashboard view carries both pots, the signal, journal per pot, lots with their pot and tax date", async () => {
     await robo.runRobo(deps("2026-12-22"));
     const v = await robo.roboView();
     expect(v.status).toBe("papier");
-    expect(v.decisions[0].reason).toMatch(/^Start met/);
+    expect(v.decisions.map((d) => d.sleeve).sort()).toEqual(["basis", "speelpot"]);
+    expect(v.structure.coreShare).toBe(0.85);
+    expect(v.structure.basis.share).toBeCloseTo(0.85, 2);
+    expect(v.structure.speelpot.signal!.key).toBe("equity+gold");
+    expect(v.structure.strategy.id).toBe("rotatie-top2");
+    expect(v.lots.some((l) => l.sleeve === "speelpot")).toBe(true);
     expect(v.lots[0].exemptFrom.getFullYear()).toBe(2029);
     expect(v.series).toHaveLength(1);
     await setSetting("robo.settings", { profile: "groei" });

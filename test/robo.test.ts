@@ -3,18 +3,30 @@ import { describe, expect, it } from "vitest";
 import {
   bandBreaches, buildOrders, cashFlowTrades, checkPrice, covariance, CRYPTO_MAX, DEFAULT_RULES, DESIGN_RULES, isNewMonth, orderKey, pickLots,
   PROFILES, reconcile, targetWeights, trendState, volCappedEquity, withCrypto, zero, type Weights,
+  coreMixFor, coreTargetWithPhysical, DEFAULT_CS, satelliteSignal, satelliteTarget, splitDeposit, splitTransfer,
 } from "../src/lib/robo.js";
 import { bondPrice, cashFactor, parseCsv, shillerTotalReturn, syntheticBondFactor } from "../src/lib/roboData.js";
 
 const W = (equity: number, bonds: number, gold: number, cash: number, crypto = 0): Weights => ({ equity, bonds, gold, cash, crypto });
 const sum = (w: Weights) => Object.values(w).reduce((a, b) => a + b, 0);
+/** The one-pot mix of before 22 Dec (60/30/5/5): the band and cash-flow rules are the same for any target. */
+const ONE_POT = W(0.6, 0.3, 0.05, 0.05);
 
 describe("profiles and universe", () => {
-  it("every profile adds up to 100%, with no crypto by default", () => {
+  it("every Basis adds up to 100%: equity, bonds and 5% gold, no money market and no crypto", () => {
     for (const p of Object.values(PROFILES)) {
       expect(sum(p.mix), p.id).toBeCloseTo(1, 10);
       expect(p.mix.crypto).toBe(0);
+      expect(p.mix.cash).toBe(0);
+      expect(p.mix.gold).toBe(0.05);
     }
+  });
+  it("a gold share of 0-15% is taken from equity and bonds pro rata", () => {
+    const m = coreMixFor("gebalanceerd", 0.1);
+    expect(m.gold).toBe(0.1);
+    expect(sum(m)).toBeCloseTo(1, 10);
+    expect(m.equity / m.bonds).toBeCloseTo(60 / 35, 10);
+    expect(coreMixFor("gebalanceerd", 0.5).gold).toBe(0.15);
   });
   it("crypto is optional and never above 5%, taken pro rata from the rest", () => {
     const w = withCrypto(PROFILES.gebalanceerd.mix, 0.2);
@@ -43,7 +55,7 @@ describe("trend filter (Faber 10 months, 2% margin)", () => {
 });
 
 describe("targets", () => {
-  const mix = PROFILES.gebalanceerd.mix;
+  const mix = ONE_POT;
   const sig = { cov: null, drawdown: 0, currentEquity: 0.6 };
   it("moves half the equity to the money market when the trend is off, with the reason in Dutch", () => {
     const t = targetWeights(mix, { ...sig, trend: { on: false, price: 90, sma: 100, line: "x" } }, DEFAULT_RULES);
@@ -75,7 +87,7 @@ describe("targets", () => {
 });
 
 describe("rebalancing", () => {
-  const target = PROFILES.gebalanceerd.mix;
+  const target = ONE_POT;
   it("does nothing inside the bands", () => {
     expect(bandBreaches(W(0.63, 0.28, 0.045, 0.045), target, DEFAULT_RULES)).toEqual([]);
   });
@@ -183,5 +195,84 @@ describe("history building blocks", () => {
     expect(f - 1).toBeLessThan(-0.07);
     expect(f - 1).toBeGreaterThan(-0.085);
     expect(cashFactor(3)).toBeCloseTo(1 + 0.029 / 12, 12);
+  });
+});
+
+describe("Speelpot (satellite) rules", () => {
+  // 13 month-end closes, oldest first: each block's 12-month return is last/first - 1.
+  const line = (first: number, last: number) => Array.from({ length: 13 }, (_, i) => first + ((last - first) * i) / 12);
+  const closes = (eq: number, bo: number, go: number, ca: number) => ({ equity: line(100, 100 * (1 + eq)), bonds: line(100, 100 * (1 + bo)), gold: line(100, 100 * (1 + go)), cash: line(100, 100 * (1 + ca)) });
+  it("rotation top-2 holds the two strongest blocks, each only if it beat the money market", () => {
+    const s = satelliteSignal("rotatie-top2", closes(0.12, 0.01, 0.2, 0.03))!;
+    expect(s.weights).toMatchObject({ gold: 0.5, equity: 0.5, bonds: 0, cash: 0 });
+    expect(s.key).toBe("equity+gold");
+    expect(s.line).toMatch(/^12-maandsrendement: goud \+20,0%, aandelen \+12,0%, obligaties \+1,0% \(geldmarkt \+3,0%\)\. Gekozen: goud en aandelen\.$/);
+    const weak = satelliteSignal("rotatie-top2", closes(0.05, 0.01, 0.02, 0.03))!;
+    expect(weak.weights).toMatchObject({ equity: 0.5, cash: 0.5 });
+    expect(weak.line).toMatch(/Gekozen: aandelen; de rest geldmarkt\.$/);
+    const none = satelliteSignal("rotatie-top2", closes(-0.1, -0.02, -0.05, 0.03))!;
+    expect(none.weights.cash).toBe(1);
+    expect(none.line).toMatch(/Geen blok beter dan de geldmarkt: geldmarkt\.$/);
+  });
+  it("the other candidates follow their published rule; too little history gives no signal", () => {
+    expect(satelliteSignal("rotatie-top1", closes(0.12, 0.01, 0.2, 0.03))!.key).toBe("gold");
+    expect(satelliteSignal("dubbel-momentum", closes(0.01, 0.02, 0.2, 0.03))!.key).toBe("bonds");
+    expect(satelliteSignal("trend-per-blok", closes(0.12, -0.05, 0.2, 0.03))!.weights.cash).toBeCloseTo(1 / 3, 10);
+    expect(satelliteSignal("rotatie-top2", { equity: [1, 2], bonds: [1, 2], gold: [1, 2], cash: [1, 2] })).toBeNull();
+  });
+  it("the stop sends everything to the money market at -20% and waits until the signal turns", () => {
+    const sig = satelliteSignal("rotatie-top2", closes(0.12, 0.01, 0.2, 0.03))!;
+    const hit = satelliteTarget(sig, -0.21, null, 0.2, "2027-03-02");
+    expect(hit.event).toBe("stop");
+    expect(hit.weights.cash).toBe(1);
+    expect(hit.reason).toMatch(/^Speelpot-stop: -21,0% onder zijn eigen top \(grens −20%\)/);
+    const still = satelliteTarget(sig, -0.05, hit.stopped, 0.2, "2027-04-01");
+    expect(still.weights.cash).toBe(1);
+    expect(still.reason).toMatch(/wacht tot het signaal draait/);
+    const turned = satelliteSignal("rotatie-top2", closes(0.12, 0.05, -0.1, 0.03))!;
+    const back = satelliteTarget(turned, -0.05, hit.stopped, 0.2, "2027-05-03");
+    expect(back.event).toBe("resume");
+    expect(back.stopped).toBeNull();
+    expect(back.weights.bonds).toBe(0.5);
+    expect(satelliteTarget(sig, -0.15, null, 0.2, "x").event).toBeNull();
+  });
+  it("money moves only from a winning Speelpot to the Basis, never back (one-way)", () => {
+    const yearly = splitTransfer(8000, 2000, DEFAULT_CS, true);
+    expect(yearly.move).toBeCloseTo(500, 6);
+    expect(yearly.reason).toMatch(/jaarlijkse afroming\): €500 winst naar de Basis/);
+    expect(splitTransfer(8300, 1700, DEFAULT_CS, false).move).toBe(0); // 17%: wait for January
+    expect(splitTransfer(7800, 2200, DEFAULT_CS, false).move).toBeCloseTo(700, 6); // past 20%
+    const lost = splitTransfer(9200, 800, DEFAULT_CS, true);
+    expect(lost.move).toBe(0);
+    expect(lost.reason).toMatch(/de Basis vult hem niet bij; nieuwe stortingen wel/);
+    expect(splitTransfer(9200, 800, { ...DEFAULT_CS, split: { ...DEFAULT_CS.split, mode: "two-way" } }, true).move).toBeCloseTo(-700, 6);
+  });
+  it("a deposit refills a shrunken Speelpot first, never selling", () => {
+    expect(splitDeposit(9200, 800, 1000, 0.85).sat).toBeCloseTo(850, 6);
+    const even = splitDeposit(8500, 1500, 1000, 0.85);
+    expect(even.sat).toBeCloseTo(150, 6);
+    expect(even.core + even.sat).toBeCloseTo(1000, 6);
+  });
+});
+
+describe("physical gold and silver in the Basis", () => {
+  const mix = coreMixFor("gebalanceerd", 0.05);
+  it("lowers the gold ETF by what Jarne holds himself, and hints instead of ordering", () => {
+    const t = coreTargetWithPhysical(mix, 10_000, 200, 100); // wants €500 gold, holds €200 physical
+    expect(t.weights.gold * 9_800).toBeCloseTo(300, 6);
+    expect(t.weights.equity * 9_800).toBeCloseTo(6_000, 6);
+    expect(sum(t.weights)).toBeCloseTo(1, 10);
+    expect(t.hint).toMatch(/koop ongeveer 3 gram goud bij/);
+    expect(coreTargetWithPhysical(mix, 10_000, 400, 100).hint).toMatch(/\(doel 5,0%\): niets doen\.$/);
+    const low = coreTargetWithPhysical(mix, 100_000, 1_000, 100);
+    expect(low.hint).toMatch(/koop ongeveer 40 gram goud bij \(≈ €4\.000/);
+  });
+  it("physical metal over target: no gold ETF, the rest pro rata, and 'niets bijkopen'", () => {
+    const t = coreTargetWithPhysical(mix, 10_000, 1_500, 100);
+    expect(t.weights.gold).toBe(0);
+    expect(t.weights.equity / t.weights.bonds).toBeCloseTo(60 / 35, 10);
+    expect(sum(t.weights)).toBeCloseTo(1, 10);
+    expect(t.hint).toMatch(/boven het doel van 5,0%: niets bijkopen/);
+    expect(coreTargetWithPhysical(mix, 10_000, 0, 100).hint).toBe("");
   });
 });

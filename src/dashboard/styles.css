@@ -3899,3 +3899,12 @@ tr.row-off td {
 .robo-step.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .robo-profile { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin-top: 8px; }
 .robo-profile.on { border-color: var(--accent); }
+/* Rustige belegger, Basis + Speelpot (22 Dec): the two pots side by side, a fourth line, the metal form. */
+.robo-line.s4 { stroke: var(--series-3, #b07d2f); }
+.robo-end.s4 { fill: var(--series-3, #b07d2f); }
+.robo-pots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-top: 8px; }
+.robo-pot { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; min-width: 0; }
+.robo-pot h4 { margin: 0 0 4px; }
+.robo-pot .big { font-size: 22px; font-weight: 700; }
+.robo-metal-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; margin-top: 8px; }
+.robo-metal-form select, .robo-metal-form input { min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; }
