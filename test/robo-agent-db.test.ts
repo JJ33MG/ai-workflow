@@ -42,10 +42,10 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
     await db.roboSnapshot.deleteMany();
     await db.roboMetal.deleteMany();
     await db.setting.deleteMany({ where: { key: { startsWith: "robo." } } });
-    px = { "VWCE.DE": 100, "X03G.DE": 50, "4GLD.DE": 80, "XEON.DE": 140 };
+    px = { "VWCE.DE": 100, "XGLE.DE": 50, "4GLD.DE": 80, "XEON.DE": 140 };
     gap = {};
     // equity +12%, gold +20%, bonds +1%, money market +3%: the Speelpot (top 2) holds equity and gold
-    mom = { "VWCE.DE": 0.12, "X03G.DE": 0.01, "4GLD.DE": 0.2, "XEON.DE": 0.03 };
+    mom = { "VWCE.DE": 0.12, "XGLE.DE": 0.01, "4GLD.DE": 0.2, "XEON.DE": 0.03 };
     metal = { gold: 100, silver: 1 };
     digests.length = 0;
   });
@@ -84,10 +84,42 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
 
   it("buys nothing when two sources disagree by more than 1%", async () => {
     await robo.runRobo(deps("2026-12-22"));
-    gap = { "X03G.DE": 0.032 };
+    gap = { "XGLE.DE": 0.032 };
     const r = await robo.runRobo(deps("2026-12-23"));
     expect(r.action).toBe("hold");
-    expect(r.reason).toMatch(/^Geen order vandaag: X03G\.DE: .*verschillen 3,2%/);
+    expect(r.reason).toMatch(/^Geen order vandaag: XGLE\.DE: .*verschillen 3,2%/);
+  });
+
+  it("a failed price check never leaves the Basis silently in cash: says so, retries every run, one digest line after 3 runs", async () => {
+    gap = { "XGLE.DE": 0.256 }; // 23 Dec: a check listing of another fund, 25,6% away
+    const r = await robo.runRobo(deps("2026-12-23"));
+    expect(r.basis!.action).toBe("hold");
+    expect(r.basis!.reason).toMatch(/^Basis nog niet belegd: koerscheck mislukt \(XGLE\.DE: .*verschillen 25,6% \(grens 1%\)\)\. €8\.500 blijft in cash/);
+    expect(await db.roboLot.count({ where: { sleeve: "basis" } })).toBe(0);
+    let st = await robo.loadState("papier", 10_000);
+    expect(st.basisWaiting).toMatchObject({ since: "2026-12-23", runs: 1, warned: false });
+    // the same day again counts once; one source unreachable is a failure too (never one price)
+    gap = {};
+    const oneSource = (day: string) => deps(day, { check: async (s) => (s === "4GLD.DE" ? null : { price: px[s], at: at(day).toISOString(), source: "B" }) });
+    await robo.runRobo(oneSource("2026-12-23"));
+    const r2 = await robo.runRobo(oneSource("2026-12-24"));
+    // the Speelpot holds gold, so the whole run waits; the text still leads with the Basis
+    expect(r2.action).toBe("hold");
+    expect(r2.reason).toMatch(/^Basis nog niet belegd: koerscheck mislukt \(4GLD\.DE: maar één koersbron bereikbaar \(twee nodig\)\).* Wacht al 2 rondes \(sinds 2026-12-23\)\./);
+    expect(digests.filter((d) => d.includes("nog in cash"))).toHaveLength(0);
+    await robo.runRobo(oneSource("2026-12-28"));
+    await robo.runRobo(oneSource("2026-12-29"));
+    expect(digests.filter((d) => d.includes("de Basis staat sinds 2026-12-23 nog in cash"))).toHaveLength(1);
+    st = await robo.loadState("papier", 10_000);
+    expect(st.basisWaiting).toMatchObject({ runs: 4, warned: true });
+    // the view carries it for the dashboard line
+    expect((await robo.roboView()).state.basisWaiting?.why).toMatch(/4GLD\.DE/);
+    // both sources back: the Basis buys its mix and the warning is gone
+    const ok = await robo.runRobo(deps("2026-12-30"));
+    expect(ok.basis!.reason).toMatch(/nog niet belegd: koopt wat onder zijn doel zit/);
+    const b = await heldEur("basis");
+    expect(Object.keys(b).sort()).toEqual(["bonds", "equity", "gold"]);
+    expect((await robo.loadState("papier", 10_000)).basisWaiting).toBeNull();
   });
 
   it("the Basis sits still during the year and rebalances in January only outside its wide band, selling old lots first", async () => {
@@ -109,7 +141,7 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
 
   it("the Speelpot follows its signal on the first run of a month; the Basis does not move", async () => {
     await robo.runRobo(deps("2026-12-22"));
-    mom = { "VWCE.DE": -0.1, "X03G.DE": 0.06, "4GLD.DE": 0.02, "XEON.DE": 0.03 }; // equity broke: bonds + money market
+    mom = { "VWCE.DE": -0.1, "XGLE.DE": 0.06, "4GLD.DE": 0.02, "XEON.DE": 0.03 }; // equity broke: bonds + money market
     const r = await robo.runRobo(deps("2027-01-04"));
     expect(r.speelpot!.action).toBe("rebalance");
     expect(r.speelpot!.reason).toMatch(/^Nieuw signaal: equity\+gold → bonds\+cash\. Speelpot: 12-maandsrendement: obligaties \+6,0%, goud \+2,0%, aandelen −?-10,0%/);
@@ -209,7 +241,7 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
   describe("Trading 212 demo (fake broker)", () => {
     const INS = [
       { ticker: "VWCEd_EQ", isin: "IE00BK5BQT80", currencyCode: "EUR", name: "VWCE" },
-      { ticker: "X03Gd_EQ", isin: "LU0290355717", currencyCode: "EUR", name: "Bonds" },
+      { ticker: "XGLEd_EQ", isin: "LU0290355717", currencyCode: "EUR", name: "Bonds" },
       { ticker: "4GLDd_EQ", isin: "DE000A0S9GB0", currencyCode: "EUR", name: "Gold" },
       { ticker: "XEONd_EQ", isin: "LU0290358497", currencyCode: "EUR", name: "XEON" },
     ];
@@ -239,7 +271,7 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
     it("places market orders for the starting amount only, both pots on the same account, sells as negative quantities", async () => {
       const r = await robo.runRobo(deps("2026-12-22", { broker }));
       expect(r.action).toBe("start");
-      expect([...new Set(sent.map(([t]) => t))].sort()).toEqual(["4GLDd_EQ", "VWCEd_EQ", "X03Gd_EQ"]);
+      expect([...new Set(sent.map(([t]) => t))].sort()).toEqual(["4GLDd_EQ", "VWCEd_EQ", "XGLEd_EQ"]);
       expect(sent.reduce((s, [t, q]) => s + q * px[t.replace("d_EQ", ".DE")], 0)).toBeLessThanOrEqual(10_000);
       expect((await db.roboOrder.findMany()).every((o) => o.status === "sent" && o.mode === "demo")).toBe(true);
       px["VWCE.DE"] = 75; px["4GLD.DE"] = 60;

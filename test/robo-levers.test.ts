@@ -202,7 +202,7 @@ describe("Wat koop je concreet", () => {
     const [b, s] = p.pots;
     expect(b.eur).toBe(8500);
     expect(s.eur).toBe(1500);
-    expect(b.rows.map((r) => r.xetra)).toEqual(["VWCE", "X03G", "4GLD"]);
+    expect(b.rows.map((r) => r.xetra)).toEqual(["VWCE", "XGLE", "4GLD"]);
     expect(b.rows[0].isin).toBe("IE00BK5BQT80");
     expect(b.rows[0].eur).toBeCloseTo(8500 * PROFILES.gebalanceerd.mix.equity, 2);
     expect(b.rows.reduce((x, r) => x + r.eur, 0)).toBeCloseTo(8500, 1);

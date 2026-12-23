@@ -370,6 +370,13 @@ export function roboSection() {
   return box;
 }
 
+/** The Basis still in cash because the two-source price check failed (23 Dec): never silent. */
+export function basisWaitingLine(state) {
+  const w = state?.basisWaiting;
+  if (!w) return null;
+  return h("p", { class: "inv-risk" }, `Basis nog niet belegd: koerscheck mislukt (sinds ${w.since}, ${w.runs} ronde${w.runs === 1 ? "" : "s"}): ${w.why}. Het geld staat in cash; elke werkdag om 16:47 probeert hij opnieuw, nooit met maar één koers.`);
+}
+
 export async function renderRobo(force = false) {
   if (!box) return;
   if (!force && Date.now() - loaded < 60_000) return;
@@ -385,6 +392,7 @@ export async function renderRobo(force = false) {
       statusSteps(v.status),
       h("p", { class: "muted" }, `Twee potten: een Basis (${pc(S.coreShare, 0)}) die zo goed als vast staat, en een Speelpot (${pc(1 - S.coreShare, 0)}) die probeert uit te schieten met een harde stop. Brede ETF's in euro (${v.universe.map((u) => u.symbol).join(", ")}). Elke beslissing, ook niets doen, staat hieronder met de reden, per pot. ${v.status === "demo" ? "Orders gaan naar de Trading 212-demo (geen echt geld)." : `Op papier; de Trading 212-demo ${v.demoKey ? "is klaar om aan te zetten" : "kan pas als de demosleutel in Railway staat"}.`} Echt geld alleen na jouw akkoord.`),
       v.state.halt ? h("p", { class: "inv-risk" }, `Staat stil sinds ${v.state.halt.at.slice(0, 10)}: ${v.state.halt.reason}`) : null,
+      basisWaitingLine(v.state),
       val
         ? h("div", { class: "kpis" },
             h("div", { class: "kpi" }, h("div", { class: "label" }, `Totaal (${v.status})`), h("div", { class: "value" }, eur(val.eur)), h("div", { class: "sub" }, `${pcs(val.eur / (val.start + (S.basis.physicalEur || 0)) - 1)} sinds de start · ${updatedAt(val.at, new Date(), 4 * 24 * 60).text}`)),

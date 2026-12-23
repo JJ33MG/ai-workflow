@@ -38,9 +38,25 @@ export async function stooqQuote(symbol: string, fetchImpl: typeof fetch = fetch
   }
 }
 
-/** The check price: Stooq for the same line, else Yahoo for the other listing. */
-export async function checkQuote(symbol: string, otherListing: string, fetchImpl: typeof fetch = fetch): Promise<Quote | null> {
-  return (await stooqQuote(symbol, fetchImpl)) ?? (await yahooQuote(otherListing, fetchImpl));
+const fresh = (q: Quote | null, maxAgeDays: number, now: number): q is Quote => !!q && (now - Date.parse(q.at)) / 86_400_000 <= maxAgeDays;
+
+/**
+ * The check price, always from another place than the main price: Stooq for the same Xetra line, else Yahoo for the
+ * other listings of the SAME ISIN (UNIVERSE.checkSymbols), in order, skipping a dead or stale listing. The first fresh
+ * one is used as is: no shopping among listings for one that happens to agree.
+ */
+export async function checkQuote(symbol: string, otherListings: string[], fetchImpl: typeof fetch = fetch, maxAgeDays = 5): Promise<Quote | null> {
+  const now = Date.now();
+  let stale: Quote | null = null;
+  const st = await stooqQuote(symbol, fetchImpl);
+  if (fresh(st, maxAgeDays, now)) return st;
+  stale ??= st;
+  for (const o of otherListings) {
+    const q = await yahooQuote(o, fetchImpl);
+    if (fresh(q, maxAgeDays, now)) return q;
+    stale ??= q;
+  }
+  return stale;
 }
 
 /** Month-end closes (oldest first) of the months that are over, from daily closes; the running month is left out. */

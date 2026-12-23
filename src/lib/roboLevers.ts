@@ -111,7 +111,7 @@ export interface Equivalent { block: "equity" | "bonds" | "gold" | "cash"; symbo
 export const EQUIVALENTS: Equivalent[] = [
   { block: "equity", symbol: "VWCE.DE", isin: "IE00BK5BQT80", name: "Vanguard FTSE All-World UCITS ETF (USD) Accumulating", terPct: 0.14, domicile: "IE", accumulating: true, source: "https://www.nl.vanguard/professional/insights/were-lowering-fees-on-one-of-our-most-popular-etfs" },
   { block: "equity", symbol: "FWRA.DE", isin: "IE000716YHJ7", name: "Invesco FTSE All-World UCITS ETF Acc", terPct: 0.15, domicile: "IE", accumulating: true, source: "https://quantroutine.com/learn/vwce-vs-fwra/" },
-  { block: "bonds", symbol: "X03G.DE", isin: "LU0290355717", name: "Xtrackers II Eurozone Government Bond UCITS ETF 1C", terPct: 0.15, domicile: "LU", accumulating: true, source: "aanname van de backtest; nakijken op het factsheet" },
+  { block: "bonds", symbol: "XGLE.DE", isin: "LU0290355717", name: "Xtrackers II Eurozone Government Bond UCITS ETF 1C", terPct: 0.15, domicile: "LU", accumulating: true, source: "aanname van de backtest (justETF en TradingView geven 0,07%); nakijken op het factsheet" },
   { block: "bonds", symbol: "VGEA.DE", isin: "IE00BH04GL39", name: "Vanguard EUR Eurozone Government Bond UCITS ETF Accumulating", terPct: 0.07, domicile: "IE", accumulating: true, source: "https://www.justetf.com/en-at/etf-profile.html?isin=IE00BH04GL39" },
   { block: "gold", symbol: "4GLD.DE", isin: "DE000A0S9GB0", name: "Xetra-Gold", terPct: 0, domicile: "DE", accumulating: true, source: "https://www.justetf.com/en/asset-comparisons/etf-comparisons/IE00B4ND3602-ishares-physical-gold-vs-DE000A0S9GB0-xetra-gold" },
   { block: "gold", symbol: "SGLD.DE", isin: "IE00B579F325", name: "Invesco Physical Gold ETC", terPct: 0.12, domicile: "IE", accumulating: true, source: "https://www.justetf.com/uk/asset-comparisons/etf-comparisons/DE000A0S9GB0-xetra-gold-vs-IE00B579F325-invesco-physical-gold" },
@@ -283,11 +283,11 @@ export const LEVER_SEED: Lever[] = [
   },
   {
     id: "laagste-ter", title: "Laagste kosten per blok (TER)", tax: false, origin: "seed",
-    what: "Per blok de goedkoopste gelijkwaardige herbeleggende ETF. VWCE kost sinds de verlaging 0,14% (de backtest rekende nog 0,22%: voorzichtig). Voor euro-staatsobligaties kost VGEA (Vanguard, Iers) 0,07% tegen 0,15% voor X03G.",
+    what: "Per blok de goedkoopste gelijkwaardige herbeleggende ETF. VWCE kost sinds de verlaging 0,14% (de backtest rekende nog 0,22%: voorzichtig). Voor euro-staatsobligaties kost VGEA (Vanguard, Iers) 0,07% tegen 0,15% voor XGLE in de backtest (justETF geeft ook voor XGLE 0,07%: nakijken op het factsheet).",
     forWhom: "beide", condition: "Wisselen kost een verkoop (handelskost en mogelijk belasting): alleen voor NIEUW geld, of bij de start met echt geld.",
     sources: [src("https://www.nl.vanguard/professional/insights/were-lowering-fees-on-one-of-our-most-popular-etfs", "Vanguard: lagere kosten FTSE All-World (0,19% → 0,14%)"), src("https://quantroutine.com/learn/vwce-vs-fwra/", "VWCE vs FWRA"), src("https://www.justetf.com/en-at/etf-profile.html?isin=IE00BH04GL39", "justETF: Vanguard EUR Eurozone Government Bond (VGEA), 0,07%")],
     status: "voorstel", auto: false, effect: "lowestTer",
-    note: "De papieren robo houdt X03G zodat zijn journaal en de backtest gelijk blijven; voor het echte portefeuilleplan (16 feb) staat VGEA als voorstel. TER's op het factsheet van de uitgever nakijken.",
+    note: "De papieren robo houdt XGLE zodat zijn journaal en de backtest gelijk blijven; voor het echte portefeuilleplan (16 feb) staat VGEA als voorstel. TER's op het factsheet van de uitgever nakijken.",
   },
   {
     id: "wisselkosten", title: "Beleggen in euro: geen wisselkosten", tax: false, origin: "seed",

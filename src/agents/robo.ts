@@ -60,7 +60,12 @@ export interface RoboState {
   metals: MetalPrices | null;
   /** Slimme punten (22 Dec): this calendar year's sale proceeds for the Czech CZK 100,000 test (old vs young lots). */
   taxLedger?: TaxLedger | null;
+  /** The Basis has money to invest but the two-source price check failed (23 Dec: a wrong check listing kept €8,500 in
+   * cash). Shown on the dashboard, retried every run, one digest line after WAIT_WARN_RUNS runs; cleared once invested. */
+  basisWaiting?: { since: string; why: string; runs: number; warned: boolean; lastDay?: string } | null;
 }
+/** Runs in a row with the Basis uninvested for a failed price check before Jarne's digest gets one line about it. */
+export const WAIT_WARN_RUNS = 3;
 const SETTINGS_KEY = "robo.settings";
 const stateKey = (mode: Mode) => `robo.state.${mode}`;
 
@@ -152,7 +157,8 @@ async function journal(mode: Mode, day: string, kind: string, sleeve: Sleeve | "
 export interface Deps {
   now: Date;
   quote: (symbol: string) => Promise<Quote | null>;
-  check: (symbol: string, otherListing: string) => Promise<Quote | null>;
+  /** The second price: another source for the same Xetra line, or another listing of the same ISIN. */
+  check: (symbol: string, otherListings: string[]) => Promise<Quote | null>;
   closes: (symbol: string, now: Date) => Promise<number[]>;
   metal: (metal: Metal) => Promise<[Quote | null, Quote | null]>;
   broker: Broker | null;
@@ -204,15 +210,40 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
   if (mode === "demo" && !deps.broker) return both("daily", "hold", "Demo gekozen, maar de Trading 212-demosleutel staat niet in Railway (T212_DEMO_API_KEY en T212_DEMO_API_SECRET): niets gedaan.");
   if (settings.cryptoShare > 0) return both("daily", "hold", "Een crypto-deel is ingesteld, maar de crypto-koppeling (BTC/ETH) is nog niet gebouwd: niets gedaan. Zet het crypto-deel op 0 of laat de koppeling eerst bouwen.");
 
+  /** Marks (or keeps) the Basis as waiting for a price check; after WAIT_WARN_RUNS runs one digest line. Returns the
+   * extra text for the decision. */
+  const basisWaits = async (problems: string[]): Promise<string> => {
+    if (st.cashEur < rules.caps.minOrderEur) return "";
+    const prev = st.basisWaiting;
+    const w = { since: prev?.since ?? day, why: problems.join("; "), runs: (prev?.runs ?? 0) + (prev?.lastDay === day ? 0 : 1), warned: prev?.warned ?? false, lastDay: day };
+    st.basisWaiting = w;
+    if (w.runs >= WAIT_WARN_RUNS && !w.warned) {
+      w.warned = true;
+      await deps.digest(`Robo-belegger (${mode}): de Basis staat sinds ${w.since} nog in cash (${eur(st.cashEur)}): koerscheck mislukt (${w.why}). Zie Beleggen → Rustige belegger.`);
+    }
+    return w.runs > 1 ? ` Wacht al ${w.runs} rondes (sinds ${w.since}).` : "";
+  };
+
   // 1. Prices from two sources for all four ETFs (the Speelpot can hold any of them).
   const lots = await db.roboLot.findMany({ where: { mode, qty: { gt: 0 } } });
   const held: Record<Sleeve, Record<Asset, number>> = { basis: zero(), speelpot: zero() };
   for (const l of lots) held[(l.sleeve === "speelpot" ? "speelpot" : "basis") as Sleeve][l.asset as Asset] += l.qty;
   const prices: Partial<Record<Asset, number>> = {};
   const priceProblems: string[] = [];
+  const ageDays = (q: Quote) => (now.getTime() - Date.parse(q.at)) / 86_400_000;
+  /** The Xetra line under its first Yahoo spelling with a fresh quote (else the first quote at all, so its age shows). */
+  const mainQuote = async (ins: (typeof UNIVERSE)[keyof typeof UNIVERSE]) => {
+    let first: Quote | null = null;
+    for (const s of [ins.symbol, ...ins.aliases]) {
+      const q = await deps.quote(s).catch(() => null);
+      if (q && ageDays(q) <= rules.price.maxAgeDays) return q;
+      first ??= q;
+    }
+    return first;
+  };
   for (const a of BLOCKS) {
     const ins = UNIVERSE[a];
-    const [qa, qb] = await Promise.all([deps.quote(ins.symbol), deps.check(ins.symbol, ins.checkSymbol)]);
+    const [qa, qb] = await Promise.all([mainQuote(ins), deps.check(ins.symbol, ins.checkSymbols).catch(() => null)]);
     const c = checkPrice(ins.symbol, qa, qb, now, rules.price);
     if (c.ok) prices[a] = c.price;
     else priceProblems.push(c.why);
@@ -254,7 +285,14 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
 
   // 3. Value. A holding without a checked price cannot be valued: no decision today.
   const heldNoPrice = BLOCKS.filter((a) => (held.basis[a] > 0 || held.speelpot[a] > 0) && prices[a] == null);
-  if (heldNoPrice.length) return both("daily", "hold", `Geen order vandaag: ${priceProblems.join("; ")}.`, { priceProblems });
+  if (heldNoPrice.length) {
+    const waiting = await basisWaits(priceProblems);
+    const why = priceProblems.join("; ");
+    const text = st.cashEur >= rules.caps.minOrderEur
+      ? `Basis nog niet belegd: koerscheck mislukt (${why}). Geen order vandaag in beide potten: ${eur(st.cashEur)} van de Basis blijft in cash tot twee koersen kloppen; de volgende ronde (werkdag 16:47) probeert opnieuw.${waiting}`
+      : `Geen order vandaag: ${why}.`;
+    return both("daily", "hold", text, { priceProblems });
+  }
   const valuesOf = (sl: Sleeve) => { const v: Record<Asset, number> = zero(); for (const a of BLOCKS) v[a] = held[sl][a] * (prices[a] ?? 0); return v; };
   const coreVals = valuesOf("basis"), satVals = valuesOf("speelpot");
 
@@ -296,7 +334,12 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
   let signalLine = "";
   if (newMonth || !st.sat.signal) {
     const closes: Record<SatAsset, number[]> = { equity: [], bonds: [], gold: [], cash: [] };
-    for (const a of SAT_ASSETS) closes[a] = await deps.closes(UNIVERSE[a].symbol, now).catch(() => [] as number[]);
+    for (const a of SAT_ASSETS) {
+      for (const s of [UNIVERSE[a].symbol, ...UNIVERSE[a].aliases]) {
+        closes[a] = await deps.closes(s, now).catch(() => [] as number[]);
+        if (closes[a].length) break;
+      }
+    }
     const sig = satelliteSignal(cs.satellite.strategy, closes, cs.satellite);
     if (sig) {
       if (st.sat.signal && st.sat.signal.key !== sig.key) signalLine = `Nieuw signaal: ${st.sat.signal.key} → ${sig.key}. `;
@@ -411,9 +454,17 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
     return out;
   };
   const physicalLine = () => (physicalEur > 0 ? ` Fysiek edelmetaal ${eur(physicalEur)} telt mee in het goudblok. ${coreT.hint}` : "");
+  let basisHeldForPrice = false;
   const potDo = async (sl: Sleeve, amounts: Record<Asset, number>, why: string, action: string) => {
     const miss = needsPrice(amounts);
-    if (miss.length) { res[sl] = { action: "hold", reason: `${why} Maar geen order vandaag: ${priceProblems.join("; ")}.` }; return; }
+    if (miss.length) {
+      if (sl === "basis" && st.cashEur >= rules.caps.minOrderEur) {
+        // Never a partial Basis and never one price: wait in cash, say so plainly, try again next run.
+        basisHeldForPrice = true;
+        res[sl] = { action: "hold", reason: `Basis nog niet belegd: koerscheck mislukt (${priceProblems.join("; ")}). ${eur(st.cashEur)} blijft in cash: geen order zonder twee kloppende koersen; de volgende ronde (werkdag 16:47) probeert opnieuw. ${why}` };
+      } else res[sl] = { action: "hold", reason: `${why} Maar geen order vandaag: ${priceProblems.join("; ")}.` };
+      return;
+    }
     const os = await execute(sl, amounts);
     const tax = taxLines[sl].splice(0).join(" ");
     res[sl] = os.length ? { action, reason: `${why} Orders: ${list(os)}.${tax ? ` ${tax}` : ""}` } : { action: "none", reason: `${why} Geen order nodig of mogelijk.` };
@@ -513,6 +564,8 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
     for (const sl of ["basis", "speelpot"] as const) if (res[sl].action !== "hold") res[sl].reason += ` Niet gedaan: ${[...new Set(dropped)].join("; ")}.`;
   }
   if (st.halt) for (const sl of ["basis", "speelpot"] as const) res[sl].reason += ` Daarna gestopt: ${st.halt.reason}.`;
+  if (basisHeldForPrice) res.basis.reason += await basisWaits(priceProblems);
+  else if (st.cashEur < rules.caps.minOrderEur) st.basisWaiting = null;
   const context = { profile: settings.profile, totalEur: round2(totalEur), drawdown: dd, prices, priceProblems, physicalEur: round2(physicalEur), signal: st.sat.signal, stopped: st.sat.stopped };
   await snapshot();
   for (const sl of ["basis", "speelpot"] as const) {

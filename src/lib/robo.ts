@@ -21,8 +21,12 @@ export interface Instrument {
   asset: Asset;
   /** Our own id and the Yahoo symbol of the Xetra line. */
   symbol: string;
-  /** A second listing for the price check (another exchange, also in euro). */
-  checkSymbol: string;
+  /** Other Yahoo spellings of the same Xetra line, tried in order when `symbol` gives no quote. */
+  aliases: string[];
+  /** Other listings of the SAME ISIN for the price check (other exchanges, also in euro), tried in order after Stooq.
+   * Every symbol here must be in LISTINGS under this ISIN (test/robo-listings.test.ts): on 23 Dec the check compared
+   * X03G.DE (a different fund) with XGLE.MI and the Basis stayed in cash. */
+  checkSymbols: string[];
   isin: string;
   name: string;
   /** Yearly running cost in percent (TER), as assumed in the backtest. */
@@ -32,11 +36,45 @@ export interface Instrument {
 }
 
 export const UNIVERSE: Record<Exclude<Asset, "crypto">, Instrument> = {
-  equity: { asset: "equity", symbol: "VWCE.DE", checkSymbol: "VWCE.MI", isin: "IE00BK5BQT80", name: "Vanguard FTSE All-World UCITS ETF (USD) Accumulating", terPct: 0.22, tradeCostPct: 0.1 },
-  bonds: { asset: "bonds", symbol: "X03G.DE", checkSymbol: "XGLE.MI", isin: "LU0290355717", name: "Xtrackers II Eurozone Government Bond UCITS ETF 1C", terPct: 0.15, tradeCostPct: 0.1 },
-  gold: { asset: "gold", symbol: "4GLD.DE", checkSymbol: "4GLD.F", isin: "DE000A0S9GB0", name: "Xetra-Gold (fysiek goud, euro)", terPct: 0.25, tradeCostPct: 0.15 },
-  cash: { asset: "cash", symbol: "XEON.DE", checkSymbol: "XEON.MI", isin: "LU0290358497", name: "Xtrackers II EUR Overnight Rate Swap UCITS ETF 1C", terPct: 0.1, tradeCostPct: 0.03 },
+  equity: { asset: "equity", symbol: "VWCE.DE", aliases: [], checkSymbols: ["VWCE.MI"], isin: "IE00BK5BQT80", name: "Vanguard FTSE All-World UCITS ETF (USD) Accumulating", terPct: 0.22, tradeCostPct: 0.1 },
+  bonds: { asset: "bonds", symbol: "XGLE.DE", aliases: ["DBXN.DE"], checkSymbols: ["XGLE.MI", "DBXN.SG"], isin: "LU0290355717", name: "Xtrackers II Eurozone Government Bond UCITS ETF 1C", terPct: 0.15, tradeCostPct: 0.1 },
+  gold: { asset: "gold", symbol: "4GLD.DE", aliases: [], checkSymbols: ["4GLD.SG", "4GLD.F", "4GLD.BE"], isin: "DE000A0S9GB0", name: "Xetra-Gold (fysiek goud, euro)", terPct: 0.25, tradeCostPct: 0.15 },
+  cash: { asset: "cash", symbol: "XEON.DE", aliases: [], checkSymbols: ["XEON.MI"], isin: "LU0290358497", name: "Xtrackers II EUR Overnight Rate Swap UCITS ETF 1C", terPct: 0.1, tradeCostPct: 0.03 },
 };
+
+/**
+ * Known euro listings per ISIN as Yahoo symbols (suffix .DE Xetra, .MI Borsa Italiana, .SG Stuttgart, .F Frankfurt,
+ * .BE Berlin), each with where it was checked. The price check may only compare listings of the same ISIN.
+ * 23 Dec: X03G.DE is NOT our bond fund but Xtrackers II Germany Government Bond 1C (LU0643975161; justETF, stockanalysis
+ * ETR:X03G, Borsa Italiana LU0643975161), which is why it was 25,6% away from XGLE.MI.
+ */
+export const LISTINGS: Record<string, { symbol: string; venue: string; source: string }[]> = {
+  IE00BK5BQT80: [
+    { symbol: "VWCE.DE", venue: "Xetra", source: "Vanguard ticker VWCE; live run 23 Dec: within 1% of VWCE.MI" },
+    { symbol: "VWCE.MI", venue: "Borsa Italiana", source: "live run 23 Dec: within 1% of VWCE.DE" },
+  ],
+  LU0290355717: [
+    { symbol: "XGLE.DE", venue: "Xetra", source: "justETF LU0290355717 (XETRA: XGLE); Deutsche Börse live page (XGLE); etfatlas" },
+    { symbol: "DBXN.DE", venue: "Xetra (older mnemonic)", source: "Lightyear DBXN:XETRA; MarketScreener Xetra DBXN; cbonds DBXN" },
+    { symbol: "XGLE.MI", venue: "Borsa Italiana", source: "justETF LU0290355717; Investing.com XGLE; TradingView MIL-XGLE" },
+    { symbol: "DBXN.SG", venue: "Stuttgart", source: "justETF LU0290355717 (Stuttgart: DBXN); Börse Stuttgart" },
+  ],
+  DE000A0S9GB0: [
+    { symbol: "4GLD.DE", venue: "Xetra", source: "xetra-gold.com master data (symbol 4GLD, Bloomberg 4GLD GR)" },
+    { symbol: "4GLD.SG", venue: "Stuttgart", source: "justETF DE000A0S9GB0 (Stuttgart: 4GLD); TradingView SWB-4GLD" },
+    { symbol: "4GLD.F", venue: "Frankfurt", source: "boerse-frankfurt.de/etf/xetra-gold" },
+    { symbol: "4GLD.BE", venue: "Berlin", source: "TradingView BER-4GLD" },
+  ],
+  LU0290358497: [
+    { symbol: "XEON.DE", venue: "Xetra", source: "Xtrackers ticker XEON; live run 23 Dec: within 1% of XEON.MI" },
+    { symbol: "XEON.MI", venue: "Borsa Italiana", source: "live run 23 Dec: within 1% of XEON.DE" },
+  ],
+};
+/** Symbols that look close but are other funds: never a price source for the universe. */
+export const NOT_OUR_FUNDS: Record<string, string> = {
+  "X03G.DE": "LU0643975161 Xtrackers II Germany Government Bond UCITS ETF 1C (not the eurozone fund)",
+};
+
 /** Optional, apart, at most 5%: only bitcoin and ether, never anything else. Off by default (no long history to test). */
 export const CRYPTO_ALLOWED = ["BTC", "ETH"] as const;
 export const CRYPTO_MAX = 0.05;
