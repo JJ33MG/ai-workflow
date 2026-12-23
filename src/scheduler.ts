@@ -5,7 +5,7 @@ import { db } from "./db.js";
 import { blockedReason } from "./lib/businessGate.js";
 import { businessById } from "./businesses.js";
 import { marketingSchedule } from "./lib/siteMarketing.js";
-import { enqueueOnce, type Lane, runPendingTasks } from "./lib/tasks.js";
+import { enqueueOnce, type Lane, longLaneTicker, runPendingTasks } from "./lib/tasks.js";
 
 export interface ScheduleEntry {
   cron: string;
@@ -257,7 +257,9 @@ export function startScheduler(): () => void {
       }
     }, 15_000);
   };
-  const workers = [lane("slow"), lane("fast"), lane("long")];
+  // Long lane (23 Dec): up to 3 long tasks side by side, one new one per tick, so an idea run never waits behind a crawl.
+  const longTick = longLaneTicker(() => runPendingTasks(agents, 1, "long"));
+  const workers = [lane("slow"), lane("fast"), setInterval(longTick, 15_000)];
   // Praat met de CEO (22 Dec): handed-out plan items report back in their thread when they finish or fail (no model call).
   workers.push(setInterval(() => { import("./ceoTalk.js").then((m) => m.followUp()).catch((err) => console.error("[ceo-talk] follow-up:", err)); }, 5 * 60_000));
 

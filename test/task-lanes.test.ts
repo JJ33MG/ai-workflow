@@ -15,3 +15,24 @@ describe("task lanes", () => {
     expect(laneOf("marketing", "youtube_upload")).toBe("slow");
   });
 });
+
+describe("long lane", () => {
+  it("runs up to 3 long tasks side by side, so an idea run never waits behind a 2.5-hour crawl", async () => {
+    const { longLaneTicker } = await import("../src/lib/tasks.js");
+    let running = 0, peak = 0, started = 0;
+    const releases: Array<() => void> = [];
+    const tick = longLaneTicker(async () => {
+      started++; running++; peak = Math.max(peak, running);
+      await new Promise<void>((r) => releases.push(r));
+      running--;
+      return 1;
+    }, 3);
+    for (let i = 0; i < 6; i++) tick();
+    expect(started).toBe(3);
+    releases.shift()!();
+    await new Promise((r) => setTimeout(r, 0));
+    tick();
+    expect(started).toBe(4);
+    expect(peak).toBe(3);
+  });
+});

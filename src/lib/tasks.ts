@@ -108,6 +108,20 @@ export function laneOf(agentId: string, type: string): "fast" | "slow" | "long" 
   return FAST_LANE.has(key) ? "fast" : LONG_LANE.has(key) ? "long" : "slow";
 }
 
+/** 23 Dec: long tasks run side by side (up to `max`), each started by one tick; a tick while all slots are busy does
+ * nothing. Claiming stays atomic in runPendingTasks, so two slots never take the same task. */
+export const LONG_LANE_CONCURRENCY = 3;
+export function longLaneTicker(runOne: () => Promise<unknown>, max = LONG_LANE_CONCURRENCY): () => void {
+  let running = 0;
+  return () => {
+    if (running >= max) return;
+    running++;
+    runOne()
+      .catch((err) => console.error("[worker:long] error:", err))
+      .finally(() => { running--; });
+  };
+}
+
 /** The task the slow lane is on right now (read by the health check: a long task is not a stopped worker). */
 export const currentTask: { since: Date | null; label: string | null } = { since: null, label: null };
 
