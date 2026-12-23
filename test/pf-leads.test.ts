@@ -19,6 +19,10 @@ describe("looksLikePfDefense: defense firms in their own words", () => {
     "We are trial counsel for manufacturers and sellers in products liability actions.",
     "PRODUCT LIABILITY. Our lawyers have defended manufacturers of heavy equipment, vehicles and consumer products.",
     "We defend companies in product liability claims, from catastrophic injury to class actions.",
+    // 23 Dec: dropped as "no product-liability defense" although their own pages say it.
+    "Manufacturer Defense Attorneys. Product liability claims against your products are handled by our trial team.",
+    "We Defend Manufacturers, Suppliers And Other Businesses in product liability lawsuits.",
+    "Our product liability group is regional and national counsel for product manufacturers.",
   ];
   for (const t of defense) it(`passes: ${t.slice(0, 70)}`, () => expect(looksLikePfDefense(t)).toBe(true));
 

@@ -78,6 +78,8 @@ const MAKERS = "(manufacturers|distributors|retailers|sellers|suppliers|product 
 const PL = /\bproducts? liability\b|\bmass torts?\b|\bdesign defects?\b|\bfailure to warn\b|\bproduct defects?\b/i;
 const DEFENSE = new RegExp([
   "products? liability (and [a-z]+ (torts? )?)?defen[cs]e",
+  // 23 Dec: "Manufacturer Defense Attorneys" (with product-liability wording elsewhere on the page).
+  "(product )?manufacturers?'? defen[cs]e",
   "defen[cs]e of (\\w+ ){0,3}products? liability", "mass torts? defen[cs]e", "defen[cs]e of mass torts?",
   `defend(s|ed|ing)? ${GAP}${MAKERS}`,
   "defend(s|ed|ing)? (\\w+ ){0,3}products? liability (claims|cases|lawsuits|suits|actions|litigation|matters)",
