@@ -85,7 +85,8 @@ describe("every dashboard block with such a number shows 'bijgewerkt om' (freshn
     ["today.js", "Vandaag"],
   ])("%s (%s)", (file) => {
     const s = src(file);
-    expect(s).toMatch(/import \{[^}]*updatedAt[^}]*\} from "\.\/freshness\.js"/);
-    expect(s).toMatch(/updatedAt\(/);
+    // 23 Dec: freshLine = updatedAt + "laatste poging mislukt" when a refresh failed
+    expect(s).toMatch(/import \{[^}]*(updatedAt|freshLine)[^}]*\} from "\.\/freshness\.js"/);
+    expect(s).toMatch(/(updatedAt|freshLine)\(/);
   });
 });

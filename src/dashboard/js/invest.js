@@ -1,7 +1,7 @@
 // The investment radar (Jarne, 1 Dec): this week's companies with their reasons and risks, his plan and holdings,
 // and how to split a deposit. Nothing here buys anything; it is not advice.
 import { $, ago, api, empty, fill, h, table } from "./core.js";
-import { updatedAt } from "./freshness.js";
+import { freshLine } from "./freshness.js";
 import { priceChart, revenueChart, splitBar } from "./investCharts.js";
 import { learnerSection } from "./learner.js";
 import { learnerSimSection } from "./learnerSim.js";
@@ -152,7 +152,7 @@ function cryptoMarketBlock() {
     const top = s.coins.slice(0, 15);
     fill(box,
       h("h2", {}, title),
-      h("p", { class: "muted" }, `Slotkoersen van ${s.candleDay}, ${updatedAt(s.at, new Date(), 13 * 60).text} (08:13, 13:18 en 19:18) · ${s.coins.length} munten (grootste in euro op Coinbase, plus wat je hebt). ` +
+      h("p", { class: "muted" }, `Slotkoersen van ${s.candleDay}, ${freshLine(s.at, c.freshness?.crypto, new Date(), 13 * 60).text} (08:13, 13:18 en 19:18, en als je kijkt na een uur) · ${s.coins.length} munten (grootste in euro op Coinbase, plus wat je hebt). ` +
         "Score 0-100 = trend 40 (boven 200- en 50-daags gemiddelde) + momentum 30 (90 dagen, sterker dan BTC over 30 dagen) + rust 30 (dicht bij jaartop, weinig schommeling). Een hoge score zegt hoe sterk en rustig een munt de laatste tijd was, niet dat hij stijgt. Er wordt niets automatisch gekocht."),
       table(["#", "Munt", "Score", "Koers", "1d", "7d", "30d", "90d", "t.o.v. BTC 30d", "Onder jaartop", "Schommeling/jaar", "200d-trend"], top.map((x, i) => tr([
         String(i + 1), x.base, x.score == null ? "–" : String(x.score), px(x.close), pc(x.r1), pc(x.r7), pc(x.r30), pc(x.r90),

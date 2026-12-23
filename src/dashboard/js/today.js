@@ -4,7 +4,7 @@
 import { $, ago, api, eur, fill, h, money, openSection, state } from "./core.js";
 import { openBusiness } from "./businesses.js";
 import { adsTodayLine, moneySignals, waitingFor, wentWrong } from "./todayModel.js";
-import { updatedAt } from "./freshness.js";
+import { freshLine } from "./freshness.js";
 import { PRIORITY_LABEL } from "./todoPriority.js";
 
 let figures = null;
@@ -88,7 +88,7 @@ function youtubeRow(list) {
   return h(
     "button",
     { type: "button", class: "today-signal today-yt", onclick: () => openSection("youtube") },
-    h("span", { class: "today-signal-name" }, "YouTube", h("span", { class: "today-yt-sub" }, `weergaven in 7 dagen · ${updatedAt(figures?.youtube?.at, new Date(), 90).text}`)),
+    h("span", { class: "today-signal-name" }, "YouTube", h("span", { class: "today-yt-sub" }, `weergaven in 7 dagen · ${freshLine(figures?.youtube?.at, figures?.freshness?.youtube?.failedAt ? figures.freshness.youtube : figures?.youtube, new Date(), 90).text}`)),
     h("span", { class: "today-yt-list" }, list.map((s) => h("span", { class: "today-yt-row" }, h("span", {}, s.label), h("span", { class: "today-yt-n" }, s.line.replace(/ weergaven in 7 dagen$/, ""))))),
   );
 }

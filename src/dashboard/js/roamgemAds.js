@@ -3,7 +3,7 @@
 // draws it with h() only (server text as text nodes).
 import { act, h, kpi, table } from "./core.js";
 import { dailyBars, tableView } from "./charts.js";
-import { updatedAt } from "./freshness.js";
+import { freshLine, updatedAt } from "./freshness.js";
 
 const eur = (x) => (x == null ? "–" : `€${Number(x).toFixed(2).replace(".", ",")}`);
 
@@ -15,11 +15,12 @@ const RULE_TEXT = [
 ];
 
 /** What the block shows, from the watcher's state (GET /api/roamgem/ads, or dashboard.routify.ads). */
-export function adsModel(s, now = new Date()) {
+export function adsModel(s, now = new Date(), f = s?.freshness?.["roamgem-ads"]) {
   const budget = s?.totalBudgetEur ?? 168;
   const daily = s?.settings?.dailyEur ?? 8;
   const days = s?.settings?.days ?? 21;
-  const fresh = updatedAt(s?.checkedAt || null, now, 10 * 60);
+  // 23 Dec: read every 30 minutes and when Jarne looks; older than an hour is "te oud"; a failed read says so.
+  const fresh = freshLine(s?.checkedAt || null, f, now, 60);
   if (!s || s.status === "waiting") {
     return { state: "waiting", headline: s?.note || "wacht op Jarne: Meta Pixel en advertentieaccount", budgetLine: `Budget: ${eur(daily)} per dag, ${days} dagen, samen ${eur(budget)} (harde rem: de campagnelimiet bij Meta, die de Brain zet)`, fresh: fresh.text, kpis: [], rules: RULE_TEXT.map((t) => ({ text: t, open: null })), ads: [], findings: [] };
   }
@@ -161,7 +162,7 @@ function verifyBlock(vm) {
 }
 
 /** "Hoe het loopt" (22 Dec): the running test in numbers, from the watcher's state. */
-export function runModel(s, now = new Date()) {
+export function runModel(s, now = new Date(), f = s?.freshness?.["roamgem-ads"]) {
   if (!s || s.status !== "ok") return { running: false };
   const budget = s.totalBudgetEur ?? 168;
   const r = s.results ?? {};
@@ -169,7 +170,7 @@ export function runModel(s, now = new Date()) {
     running: true,
     day: s.day ?? null,
     days: s.settings?.days ?? 21,
-    fresh: updatedAt(s.checkedAt || null, now, 10 * 60).text,
+    fresh: freshLine(s.checkedAt || null, f, now, 60).text,
     spend: { today: eur(s.todayEur ?? 0), total: eur(s.spendEur ?? 0), cap: eur(budget), pct: budget > 0 ? Math.min(100, Math.round(((s.spendEur ?? 0) / budget) * 100)) : 0, daily: eur(s.settings?.dailyEur ?? 8) },
     kpis: [
       ["Vandaag", eur(s.todayEur ?? 0), `van ${eur(s.settings?.dailyEur ?? 8)} per dag`],
@@ -291,11 +292,11 @@ function runBlock(rm) {
   );
 }
 
-export function adsBlock(s, now = new Date()) {
-  const m = adsModel(s, now);
+export function adsBlock(s, now = new Date(), f = s?.freshness?.["roamgem-ads"]) {
+  const m = adsModel(s, now, f);
   const sm = setupModel(s?.setup);
   const pm = previewModel(s?.preview);
-  const rm = runModel(s, now);
+  const rm = runModel(s, now, f);
   const buttons = [];
   if (sm.canStart) buttons.push(h("button", { class: "btn btn-sm btn-primary", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/start", null, "De reclametest starten: €8 per dag, maximaal €168 in totaal?") }, "Start de test"));
   if (sm.canPause) buttons.push(h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/pause", null, "De hele reclametest pauzeren?") }, "Pauzeer"));
@@ -306,7 +307,7 @@ export function adsBlock(s, now = new Date()) {
     { class: "panel" },
     h("h2", {}, "Reclame op Instagram + Facebook (€8 per dag, 21 dagen)"),
     h("p", { class: rm.running ? "" : "muted" }, h("strong", {}, m.headline)),
-    h("p", { class: "muted flush" }, `${m.budgetLine} · ${m.fresh} (3× per dag)`),
+    h("p", { class: "muted flush" }, `${m.budgetLine} · ${m.fresh} (elk half uur en als je kijkt; stopregels 3× per dag)`),
     h("p", { class: sm.status === "blocked" ? "live-note" : "" }, sm.text),
     buttons.length ? h("div", { class: "actions" }, buttons) : null,
     m.findings.length ? h("div", { class: "live-note" }, h("strong", {}, "Nu doen: "), h("ul", {}, m.findings.map((f) => h("li", {}, f)))) : null,

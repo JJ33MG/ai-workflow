@@ -1,7 +1,7 @@
 // The Datawinkel page (Jarne, 15 Dec): every Apify Actor with its status, price, Store text (README), the zip to put
 // on Apify and Jarne's steps. Status comes from the Apify API once the Brain has a token, else from actors.json.
 import { act, ago, api, empty, fill, h, table } from "./core.js";
-import { updatedAt } from "./freshness.js";
+import { freshLine, updatedAt } from "./freshness.js";
 
 const STATUS = {
   building: ["🛠️ In de maak", "Nog niet klaar."],
@@ -29,7 +29,7 @@ function visibilityLine(x, at) {
     x.previous ? ` (laatste gelukte controle: ${x.previous.line})` : "", h("span", { class: "muted" }, ` · ${updatedAt(at, new Date(), 13 * 60).text}`));
 }
 
-function visibilityBlock(vis) {
+function visibilityBlock(vis, f) {
   const head = h("h2", { class: "flush" }, "Vindbaarheid in de Store-zoekfunctie");
   if (!vis) return h("div", { class: "panel" }, head, empty("Nog niet gecontroleerd: dat gebeurt om 07:43, 13:43 en 19:43."));
   const days = [...new Set(vis.history.map((r) => r.date))].slice(-7);
@@ -45,7 +45,7 @@ function visibilityBlock(vis) {
     h("p", { class: "muted flush" }, "Drie keer per dag (07:43, 13:43, 19:43) zoekt de Brain onze Actors op in de openbare Store-zoekfunctie (dezelfde die AI-agents gebruiken) en nog eens met verborgen Actors erbij. Alleen in die tweede lijst = verborgen, meestal omdat de identiteitscontrole (KYC) nog niet gedaan is."),
     ...vis.actors.map((a) => h("p", { class: "flush" }, h("strong", {}, `${a.slug}: `), `${VIS_ICON[a.state] ?? ""} ${a.line}`)),
     days.length ? table(["Actor", ...days], slugs.map((s) => h("tr", {}, h("td", {}, s), ...days.map((d) => h("td", {}, cell(s, d)))))) : null,
-    h("p", { class: "muted flush" }, `Beste plaats over de zoektermen; tussen haakjes de plaats met verborgen Actors erbij. Laatste controle: ${updatedAt(vis.at, new Date(), 13 * 60).text}.`));
+    h("p", { class: "muted flush" }, `Beste plaats over de zoektermen; tussen haakjes de plaats met verborgen Actors erbij. Laatste controle: ${freshLine(vis.at, f, new Date(), 13 * 60).text} (07:43, 13:43, 19:43, en als je kijkt na een uur).`));
 }
 
 function card(a, vis) {
@@ -165,7 +165,7 @@ async function agentView() {
 
 function agentBlocks({ v, error }) {
   if (!v) return [empty(`Datawinkel-studie laden mislukt: ${error}`)];
-  return [costBlock(v), visibilityBlock(v.visibility), marketBlock(v.market), proposalsBlock(v), oursBlock(v), lessonsBlock(v)];
+  return [costBlock(v), visibilityBlock(v.visibility, v.freshness?.["apify-visibility"]), marketBlock(v.market), proposalsBlock(v), oursBlock(v), lessonsBlock(v)];
 }
 
 export async function renderApify() {

@@ -1,6 +1,7 @@
 // Vandaag (Jarne, 16 Dec): what the start page shows, derived from /api/dashboard and /api/today. Pure functions (no
 // DOM), so the tests run them on plain data. A business added later shows up here without hand edits.
 import { priorityOf, rankTodos } from "./todoPriority.js";
+import { realNumbers } from "./roamgemReal.js";
 
 const nl = (n) => Number(n ?? 0).toLocaleString("nl-BE");
 const euro = (cents) => `€${(cents / 100).toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -30,7 +31,9 @@ const SIGNALS = {
   roadgem: (b, d) => {
     const s = d?.routify?.stats;
     if (!s) return { section: "routify", line: "Nog geen cijfers van de app" };
-    const parts = [`${plural(s.users.last7d, "nieuwe gebruiker", "nieuwe gebruikers")} en ${plural(s.trips.last7d, "trip", "trips")} deze week`, `${nl(s.plus)} Plus`];
+    // 23 Dec (Jarne: "deze cijfers kloppen toch niet?"): real customers only, never team, test or own traffic.
+    const r = realNumbers(s);
+    const parts = [`${plural(r.usersNew7d, r.hasBreakdown ? "nieuwe echte gebruiker" : "nieuwe gebruiker", r.hasBreakdown ? "nieuwe echte gebruikers" : "nieuwe gebruikers")} en ${plural(r.trips7d, "trip", "trips")}${r.hasChannels ? " van echte bezoekers" : ""} deze week`, `${nl(r.plusReal)} Plus`];
     if (typeof s.tripPasses === "number") parts.push(plural(s.tripPasses, "trip pass", "trip passes"));
     if (b.revenueMonth) parts.push(`${euro(b.revenueMonth)} deze maand`);
     return { section: "routify", line: parts.join(" · ") };

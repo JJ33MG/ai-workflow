@@ -29,7 +29,7 @@ export function approvalBusiness(a: { agentId: string; payload: unknown }, agent
 }
 
 type ApifyLike = { actors: { status: string; live: { isPublic?: boolean; users30d: number | null; totalRuns: number | null } | null }[] };
-type YtStats = { at?: string | null; channels?: { business: string | null; title: string; error?: string; list?: { week?: number | null }[] }[] };
+type YtStats = { at?: string | null; channels?: { business: string | null; title: string; error?: string; fetchError?: string; fetchErrorAt?: string; list?: { week?: number | null }[] }[] };
 
 export async function todayFigures(now = new Date(), { apify = (): Promise<ApifyLike> => apifyStoreOverview(path.resolve(".")) } = {}) {
   const errors: string[] = [];
@@ -61,5 +61,8 @@ export async function todayFigures(now = new Date(), { apify = (): Promise<Apify
     return { business: c.business ?? null, title: c.title, week: c.error ? null : weeks.reduce((n, w) => n + w, 0), error: c.error ?? null };
   });
 
-  return { at: now, crash: { sent7d, sentTotal, replies, orders, paidOrders }, datawinkel, youtube: { at: yt.at ?? null, channels }, errors };
+  // 23 Dec: a channel that kept its last good numbers after a failed fetch (agents/youtubeUpload.ts statsTask) is said plainly.
+  const failed = (yt.channels ?? []).filter((c) => c.fetchErrorAt).sort((a, b) => String(b.fetchErrorAt).localeCompare(String(a.fetchErrorAt)))[0];
+  return { at: now, crash: { sent7d, sentTotal, replies, orders, paidOrders }, datawinkel,
+    youtube: { at: yt.at ?? null, channels, ...(failed ? { fetchErrorAt: failed.fetchErrorAt, fetchError: `${failed.title}: ${failed.fetchError ?? ""}` } : {}) }, errors };
 }

@@ -94,6 +94,17 @@ describe("the stats task", () => {
     expect(shop.instagram).toBeNull();  // no Instagram on the shop's Page
     expect((settings.get("social.stats.history") as Record<string, Record<string, number>>)["2026-12-06"]).toMatchObject({ m1: 900 });
   });
+  it("a failed fetch keeps the last good numbers, marked with the error (23 Dec: \"ook geen fouten maken\")", async () => {
+    settings.set("meta.connection.routify", conn);
+    const good = { instagram: async () => ({ followers: 120, posts: [{ id: "m1", title: "t", kind: "Reel", url: "u", at: "2026-12-01T11:15:00Z", thumb: "", likes: 1, comments: 0, views: 900, reach: 600 }], insights: true }), facebook: async () => ({ followers: 40, posts: [], insights: false }) };
+    await socialStatsTask({}, { log }, good, new Date("2026-12-23T16:00:00Z"));
+    await socialStatsTask({}, { log }, { ...good, instagram: async () => { throw new Error("rate limited"); } }, new Date("2026-12-23T17:00:00Z"));
+    const s = settings.get("social.stats") as { pages: { business: string; instagram?: { followers: number; posts: unknown[]; at?: string; fetchError?: string; fetchErrorAt?: string; error?: string } }[] };
+    const ig = s.pages.find((p) => p.business === "routify")!.instagram!;
+    expect(ig).toMatchObject({ followers: 120, at: "2026-12-23T16:00:00.000Z", fetchError: "rate limited", fetchErrorAt: "2026-12-23T17:00:00.000Z" });
+    expect(ig.posts).toHaveLength(1);
+    expect(ig.error).toBeUndefined();
+  });
   // Jarne, 14 Dec: clipzss (business clipping) too. Its Instagram (clipssz83) has its own login (instagram.clips, 9 Dec);
   // its Facebook Page only when one is linked through the normal Page connect. Never a borrowed or invented Page.
   it("adds clipzss: Instagram from the clips login, Facebook only when its own Page is linked", async () => {

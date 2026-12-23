@@ -40,6 +40,9 @@ export const SCHEDULED_TICKS = new Set([
   "learner:sources_social",
   "learner:sources_x",
   "learner:paper_mark",
+  // Fresh on every refresh (23 Dec): read-only number refreshes; the next round (10/30 minutes or a view) does the same.
+  "routify:sync_stats",
+  "routify:ads_read",
 ]);
 const tickPairs = () => [...SCHEDULED_TICKS].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
 

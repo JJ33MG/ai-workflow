@@ -3,7 +3,8 @@
 import { $, act, fill, h, kpi, table } from "./core.js";
 import { openDoc } from "./docs.js";
 import { adsBlock, adsJumpLine } from "./roamgemAds.js";
-import { updatedAt } from "./freshness.js";
+import { freshLine } from "./freshness.js";
+import { roamgemTiles } from "./roamgemReal.js";
 import { PRIORITY_LABEL, countsLine, priorityOf, rankTodos } from "./todoPriority.js";
 
 const STAGES = [
@@ -57,22 +58,22 @@ export function renderRoutify(d) {
   const r = d?.routify;
   if (!r) return;
   const s = r.stats;
+  // Fresh on every refresh (23 Dec): the app's own time, and a failed refresh said plainly.
+  const fresh = freshLine(s?.generatedAt ?? null, d.freshness?.["roamgem-stats"], new Date(), 15);
+  const notes = s ? roamgemTiles(s).filter((t) => t.note).map((t) => `${t.label}: ${t.note}.`) : [];
   fill(
     "routify-kpis",
     s
       ? [
-          kpi("Gebruikers", String(s.users.total), `${s.users.last7d} nieuw deze week`),
-          kpi("Trips", String(s.trips.total), `${s.trips.last7d} deze week`),
-          kpi("Plus-leden", String(s.plus)),
-          kpi("Boekingskliks", String(s.affiliateClicks.last7d), "deze week"),
-          kpi("Cijfers van de app", updatedAt(s.generatedAt, new Date(), 150).text.replace(/^bijgewerkt /, ""), "elk uur om :10 opgehaald"),
-          s.gems && kpi("Gems in de bibliotheek", s.gems.library.toLocaleString("nl-NL"), s.gems.seedBudget ? `seed: ${s.gems.seedSearches} van ${s.gems.seedBudget} zoekopdrachten` : "seed nog niet gestart"),
+          // 23 Dec (Jarne: "deze cijfers kloppen toch niet?"): real customers only; team, test and own traffic small beside.
+          ...roamgemTiles(s).map((t) => kpi(t.label, t.value, t.sub)),
+          kpi("Cijfers van de app", fresh.text.replace(/^bijgewerkt /, ""), "elke 10 minuten, en meteen als je kijkt"),
         ]
-      : [kpi("Routify", "Nog geen cijfers", "De RoamGem-agent haalt ze elk uur om :10 op")],
+      : [kpi("RoamGem", "Nog geen cijfers", fresh.failed ? fresh.text : "De RoamGem-agent haalt ze elke 10 minuten op")],
   );
 
   // 22 Dec: the paid traction test (€8 a day, 21 days): spend, results, cost per trip, stop rules.
-  fill("routify-ads", adsBlock(r.ads));
+  fill("routify-ads", adsBlock(r.ads, new Date(), d.freshness?.["roamgem-ads"]));
   // "Reclame" near the top of the page (22 Dec): where the ads stand in one line, one tap to the block.
   fill("routify-jump", h(
     "button",
@@ -85,10 +86,13 @@ export function renderRoutify(d) {
   // 12 Dec (Jarne: "why 7 users before launch?"): who the accounts are; addresses masked by RoamGem itself.
   const people = s?.people;
   const KIND = { team: "Team (jij/admin)", test: "Testaccount", real: "Echte bezoeker" };
-  fill("routify-people", people ? [
+  fill("routify-people", [
+    ...notes.map((t) => h("p", { class: "muted flush" }, t)),
+    ...(people ? [
     h("p", { class: "muted" }, `Accounts: ${people.counts.real} echte bezoeker(s), ${people.counts.test} testaccount(s), ${people.counts.team} van het team.`),
     table(["Sinds", "Account", "Soort", "Trips", "Plus"], people.list.map((u) => h("tr", {}, [u.since, u.email, KIND[u.kind] ?? u.kind, String(u.trips), u.plus ? "ja" : "nee"].map((t) => h("td", {}, t))))),
-  ] : []);
+    ] : []),
+  ]);
 
   const mine = $("routify-mine")?.checked;
   fill(

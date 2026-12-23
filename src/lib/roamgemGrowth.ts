@@ -2,6 +2,7 @@
 // met wat de perfecte marketingstrategie is om RoamGem te promoten, als we dan ook echt geld gaan uitgeven aan
 // advertenties"). Pure parts: the KPIs read from the numbers the Brain already has, the research lenses, the hard rules,
 // the living strategy (shape, cleaning, Markdown export) and its seed. No database, no network.
+import { realNumbers } from "../dashboard/js/roamgemReal.js";
 import { z } from "zod";
 import type { KpiDef, SeedLesson } from "./learningLoop.js";
 import { normalizeUrl } from "./ideaLab.js";
@@ -82,10 +83,12 @@ export function growthMetrics(app: RoutifyStatsLike | null, yt: YoutubeStatsLike
   const page = social?.pages?.find((p) => ROAMGEM_KEYS.has(p.business));
   const igDays = (page?.instagram?.posts ?? []).map((p) => p.day).filter((d): d is number => typeof d === "number");
   const followers = [page?.instagram?.followers, page?.facebook?.followers].filter((f): f is number => typeof f === "number");
+  // 23 Dec (Jarne: "deze cijfers kloppen toch niet?"): real customers only, never team, test or unattributed own trips.
+  const real = app?.users && app?.trips ? realNumbers(app) : null;
   return {
-    users_new_7d: app?.users?.last7d ?? null,
-    trips_7d: app?.trips?.last7d ?? null,
-    plus_members: app?.plus ?? null,
+    users_new_7d: real ? real.usersNew7d : app?.users?.last7d ?? null,
+    trips_7d: real ? real.trips7d : app?.trips?.last7d ?? null,
+    plus_members: real ? real.plusReal : app?.plus ?? null,
     affiliate_clicks_7d: app?.affiliateClicks?.last7d ?? null,
     yt_views_day: ch && dayVals.length ? sum(dayVals) : null,
     yt_avg_view_pct: pct,

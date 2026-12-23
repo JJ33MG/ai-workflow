@@ -1,5 +1,6 @@
 // Routify (the road-trip app, repo roadgem) publishes its numbers at GET /api/stats,
 // guarded by the x-stats-token header. Set ROUTIFY_URL and ROUTIFY_STATS_TOKEN in Railway.
+import { realLine } from "../dashboard/js/roamgemReal.js";
 import { config } from "../config.js";
 
 export interface RoutifyStats {
@@ -31,8 +32,8 @@ export async function fetchRoutifyStats(c: RoutifyConfig = config.routify, fetch
   return body;
 }
 
-export const routifyLine = (s: RoutifyStats) =>
-  `RoamGem: ${s.users.last7d} nieuwe gebruikers, ${s.trips.last7d} trips, ${s.plus} Plus, ${s.affiliateClicks.last7d} affiliate-kliks deze week`;
+// 23 Dec (Jarne: "deze cijfers kloppen toch niet?"): real customers only (dashboard/js/roamgemReal.js).
+export const routifyLine = (s: RoutifyStats) => `RoamGem: ${realLine(s)}, ${s.affiliateClicks.last7d} affiliate-kliks deze week`;
 
 const isCount = (n: unknown) => typeof n === "number" && Number.isFinite(n);
 

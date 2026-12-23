@@ -113,7 +113,7 @@ describe("Vandaag: money signals", () => {
     expect(by["crash-explainer"].line).toMatch(/3 antwoorden/);
     expect(by["crash-explainer"].line).toMatch(/1 bestelling/);
     expect(by.roadgem).toMatchObject({ section: "routify" });
-    expect(by.roadgem.line).toMatch(/6 nieuwe gebruikers/);
+    expect(by.roadgem.line).toMatch(/6 nieuwe (echte )?gebruikers/);
     expect(by.roadgem.line).toMatch(/14 trips/);
     expect(by.roadgem.line).toMatch(/2 Plus/);
     expect(by["apify-store"]).toMatchObject({ section: "apify" });

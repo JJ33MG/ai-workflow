@@ -2,7 +2,7 @@
 // comments, with the views gained in the last 24 hours and 7 days (21 Dec: measured against the snapshot of exactly then;
 // a video published inside the window counts all its views). Read-only; YouTube every hour, Instagram/Facebook every 2.
 import { api, empty, fill, h, kpi, table, toast } from "./core.js";
-import { updatedAt } from "./freshness.js";
+import { failNote, freshLine, updatedAt } from "./freshness.js";
 import { analyticsLine, bestCombination, sweetSpotRows, testingNow } from "./whatifModel.js";
 
 const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", clipping: "Clipping (clipzss)", whatif: "What If" };
@@ -56,8 +56,11 @@ function channelPanel(c) {
   // 21 Dec: YouTube's channel total lags hours behind its videos' counts; show the higher (fresher) of the two.
   const total = Math.max(c.views ?? 0, list.reduce((s, v) => s + (v.views ?? 0), 0));
   const priv = list.filter((v) => v.privacy === "private").length;
+  // 23 Dec (Jarne: "ook geen fouten maken"): a channel whose last fetch failed keeps its last good numbers, said plainly.
+  const kept = c.fetchErrorAt ? h("p", { class: "live-note" }, `${updatedAt(c.at, new Date()).text} · ${failNote(c)}`) : null;
   return h("div", { class: "panel" },
     h("h2", { class: "flush" }, name),
+    kept,
     h("div", { class: "kpis" },
       kpi("Abonnees", n(c.subscribers)),
       kpi("Weergaven", n(total), "alles samen"),
@@ -88,6 +91,7 @@ function socialRow(p, withShares) {
 function socialBlock(label, a, withShares, noInsights) {
   if (!a) return null;
   if (a.error) return h("div", {}, h("h3", {}, label), h("p", { class: "muted" }, `Kon de cijfers niet ophalen: ${a.error}`));
+  const kept = a.fetchErrorAt ? h("p", { class: "live-note" }, `${updatedAt(a.at, new Date()).text} · ${failNote(a)}`) : null;
   const posts = a.posts ?? [];
   const sortedPosts = [...posts];
   if (sort === "views") sortedPosts.sort((x, y) => (y.views ?? y.reach ?? 0) - (x.views ?? x.reach ?? 0));
@@ -96,6 +100,7 @@ function socialBlock(label, a, withShares, noInsights) {
   if (withShares) headers.push("Gedeeld");
   return h("div", {},
     h("h3", {}, `${label} · ${n(a.followers)} volgers`),
+    kept,
     a.insights ? null : h("p", { class: "muted" }, noInsights ?? "Weergaven en bereik nog onbekend: daarvoor moet de pagina één keer opnieuw gekoppeld worden (extra toestemming 'insights')."),
     posts.length ? table(headers, sortedPosts.map((p) => socialRow(p, withShares))) : empty("Nog geen posts."));
 }
@@ -141,8 +146,9 @@ function optimiserPanel(v) {
 function draw() {
   const head = h("div", { class: "panel" },
     h("p", { class: "flush" },
-      `YouTube ${updatedAt(data?.at, new Date(), 90).text} (elk uur)`,
-      data?.social?.pages?.length ? ` · Instagram en Facebook ${updatedAt(data.social.at, new Date(), 150).text} (om de 2 uur)` : "",
+      // 23 Dec: hourly plus a refresh when you look (older than 30 min, within the YouTube quota), Meta older than 60 min.
+      `YouTube ${freshLine(data?.at, data?.freshness?.youtube, new Date(), 90).text} (elk uur, en als je kijkt na 30 min)`,
+      data?.social?.pages?.length ? ` · Instagram en Facebook ${freshLine(data.social.at, data?.freshness?.social, new Date(), 150).text} (om de 2 uur, en als je kijkt na een uur)` : "",
       ". \"24 u\" en \"7 dagen\" zijn de weergaven erbij sinds precies 24 uur en 7 dagen geleden; een video die nieuwer is telt al zijn weergaven."),
     h("div", { class: "vid-actions" },
       ...Object.entries(SORTS).map(([k, label]) => h("button", { class: `btn btn-sm ${k === sort ? "btn-primary" : ""}`, onclick: () => { sort = k; draw(); } }, label)),

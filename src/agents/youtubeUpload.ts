@@ -27,6 +27,7 @@ import { localDay, shiftedSlots } from "../lib/experiments.js";
 import { COACH_CHANNELS } from "../lib/youtubeCoach.js";
 import { growth, HISTORY_KEY, remember, STATS_KEY, TRAFFIC_KEY, trafficToAsk, type History, type TrafficCache } from "../lib/youtubeStats.js";
 import type { TaskContext } from "./types.js";
+import { keepLastGood } from "../lib/freshPolicy.js";
 
 const LINKS_KEY = "youtube.links";
 const STATE_KEY = "youtube.oauthState";
@@ -665,6 +666,9 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
   const today = now.toISOString().slice(0, 10);
   let history = (await getSetting<History>(HISTORY_KEY)) ?? {};
   const traffic = (await getSetting<TrafficCache>(TRAFFIC_KEY)) ?? {};
+  // Jarne, 23 Dec ("ook geen fouten maken"): a channel whose fetch fails keeps its last good numbers, marked with the error.
+  const stored = await getSetting<{ at?: string; channels?: { id: string; title: string; at?: string; error?: string }[] }>(STATS_KEY);
+  const before = stored?.channels ?? [];
   const channels = [];
   for (const [id, link] of Object.entries(all)) {
     const base = { id, title: link.title, business: businessForChannel(link.title) };
@@ -692,9 +696,11 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
       const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week, ...(watch?.[v.id] ?? {}),
         ...(traffic[v.id] ? { traffic: traffic[v.id].sources, trafficAt: traffic[v.id].at } : {}) }))
         .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-      channels.push({ ...base, ...ch, analytics: watch != null, traffic: list.some((v) => v.traffic), ...(analyticsError ? { analyticsError } : {}), ...(trafficError ? { trafficError } : {}), list });
+      channels.push({ ...base, at: now.toISOString(), ...ch, analytics: watch != null, traffic: list.some((v) => v.traffic), ...(analyticsError ? { analyticsError } : {}), ...(trafficError ? { trafficError } : {}), list });
     } catch (err) {
-      channels.push({ ...base, error: (err as Error).message, list: [] });
+      const msg = (err as Error).message;
+      const prev = before.find((c) => c.id === id);
+      channels.push(keepLastGood(prev ? { ...prev, at: prev.at ?? stored?.at } : null, msg.slice(0, 300), now.toISOString()) ?? { ...base, error: msg, list: [] });
     }
   }
   await setSetting(HISTORY_KEY, history);

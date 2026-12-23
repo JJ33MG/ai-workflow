@@ -108,6 +108,25 @@ describe("the stats task", () => {
     expect(t.channels[0].list[0].views).toBe(9);
   });
 
+  it("a channel whose fetch fails keeps its last good numbers, marked with the error (23 Dec)", async () => {
+    settings.set("youtube.links", { UCbb: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
+    const api = {
+      refreshAccess: async () => "tok",
+      channelStats: async () => ({ subscribers: 1, views: 10, videos: 1 }),
+      channelUploads: async () => [{ id: "v1", title: "A" }],
+      videoStats: async () => [{ id: "v1", title: "A", publishedAt: "2026-12-01T00:00:00Z", privacy: "public", seconds: 600, views: 9, likes: 0, comments: 0, thumb: "" }],
+    };
+    await statsTask({}, { log }, api, new Date("2026-12-23T16:41:00Z"));
+    await statsTask({}, { log }, { ...api, channelStats: async () => { throw new Error("quotaExceeded"); } }, new Date("2026-12-23T17:41:00Z"));
+    const s = settings.get("youtube.stats") as { channels: { at: string; error?: string; fetchError?: string; fetchErrorAt?: string; list: { views: number }[] }[] };
+    expect(s.channels[0]).toMatchObject({ at: "2026-12-23T16:41:00.000Z", fetchError: "quotaExceeded", fetchErrorAt: "2026-12-23T17:41:00.000Z" });
+    expect(s.channels[0].error).toBeUndefined();
+    expect(s.channels[0].list[0].views).toBe(9);
+    // a good fetch afterwards clears the mark
+    await statsTask({}, { log }, api, new Date("2026-12-23T18:41:00Z"));
+    expect((settings.get("youtube.stats") as typeof s).channels[0].fetchError).toBeUndefined();
+  });
+
   it("adds each video's traffic sources, asks again at most once a day and only when the views changed, and fails soft", async () => {
     settings.set("youtube.links", { UCbb: { title: "The Black Box Files", refresh: seal("r", "test secret"), linkedAt: "x" } });
     let views: Record<string, number> = { v1: 1249, v2: 0, v3: 30 };

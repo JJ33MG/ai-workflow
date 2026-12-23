@@ -1,5 +1,6 @@
 // Beleggen (split out of server.ts, 16 Dec): the investment radar, Jarne's holdings and deposits, Coinbase (read-only)
 // and the crypto scores, backtest and notes.
+import { freshnessView, kickRefresh } from "./lib/freshRefresh.js";
 import type { Express, NextFunction, Request, Response } from "express";
 import { config } from "./config.js";
 import { depositPlan, loadBook, loadRadar, saveBook } from "./agents/invest.js";
@@ -63,8 +64,10 @@ export function investRoutes(app: Express, requireAdmin: Mw) {
 
   // Crypto (Jarne, 9 Dec): the latest scores, the last 60 daily snapshots, the watchlist and the weekly backtest.
   app.get("/api/invest/crypto", requireAdmin, async (_req, res) => {
+    kickRefresh(["crypto"]);
     const history = await loadSnapshots(60);
     res.json({
+      freshness: await freshnessView(["crypto"]),
       latest: history.at(-1) ?? null,
       history: history.map((s) => ({ day: s.day, top5: s.top5, portfolioEur: s.portfolio?.totalEur ?? null, scores: Object.fromEntries(s.coins.map((c) => [c.product, c.score])) })),
       watchlist: watchlist(history, 1),

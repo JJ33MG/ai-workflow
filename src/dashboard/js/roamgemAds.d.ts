@@ -1,6 +1,7 @@
 export declare function adsModel(
   s: Record<string, unknown> | null,
   now?: Date,
+  fresh?: unknown,
 ): {
   state: "waiting" | "no_access" | "no_campaign" | "ok";
   headline: string;
@@ -12,7 +13,7 @@ export declare function adsModel(
   ads: { name: string; set: string; spend: string; ctr: string; cpc: string; trips: string; perTrip: string; status: string }[];
   findings: string[];
 };
-export declare function adsBlock(s: Record<string, unknown> | null, now?: Date): HTMLElement;
+export declare function adsBlock(s: Record<string, unknown> | null, now?: Date, fresh?: unknown): HTMLElement;
 export declare function setupModel(setup: Record<string, unknown> | null | undefined): {
   status: string;
   text: string;
@@ -29,7 +30,7 @@ export declare function previewModel(p: Record<string, unknown> | null | undefin
   campaign: [string, string][];
   blocked: string | null;
 } | null;
-export declare function runModel(s: Record<string, unknown> | null, now?: Date): Record<string, any> & { running: boolean };
+export declare function runModel(s: Record<string, unknown> | null, now?: Date, fresh?: unknown): Record<string, any> & { running: boolean };
 export declare function dayChartModel(days: { date: string; spendEur: number; linkClicks?: number }[]): {
   bars: { date: string; spend: number; clicks: number | null }[];
   hasClicks: boolean;

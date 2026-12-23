@@ -1,6 +1,7 @@
 // Video's (split out of server.ts, 16 Dec): the video library and its upload kits, YouTube links, uploads and stats,
 // AI pictures and shots, stock clips and music, the second agent's checks and Zelf plaatsen, platform pauses and caps,
 // and the Facebook/Instagram link per business.
+import { freshnessView, kickRefresh } from "./lib/freshRefresh.js";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { fetchMusic, fetchStock } from "./lib/stock.js";
 import { config } from "./config.js";
@@ -118,7 +119,9 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
 
   // YouTube statistics per channel and per video (6 Dec): fetched every hour since 21 Dec; "refresh" fetches them now.
   app.get("/api/youtube/stats", requireAdmin, async (_req, res) => {
-    res.json({ ...((await getSetting<object>(STATS_KEY)) ?? { at: null, channels: [] }), social: (await getSetting(SOCIAL_KEY)) ?? { at: null, pages: [] } });
+    // Fresh on every refresh (Jarne, 23 Dec): older than 30 min (YouTube, within the quota cap) / 60 min (Meta) -> refresh.
+    kickRefresh(["youtube", "social"]);
+    res.json({ ...((await getSetting<object>(STATS_KEY)) ?? { at: null, channels: [] }), social: (await getSetting(SOCIAL_KEY)) ?? { at: null, pages: [] }, freshness: await freshnessView(["youtube", "social"]) });
   });
 
   app.post("/api/youtube/stats/refresh", requireAdmin, async (_req, res) => {

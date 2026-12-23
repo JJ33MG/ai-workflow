@@ -6,7 +6,7 @@
 // a losing ad, ad set or the whole campaign (never raises a budget or cap) and tells Jarne in the digest; only a pause
 // that fails, or a campaign it did not build, becomes ONE urgent() line with the exact ad to switch off (once per
 // ad/rule). One digest line a day. Without the pixel or an ad account it only shows "wacht op Jarne" and calls nothing.
-import { getSetting, setSetting } from "../db.js";
+import { getSetting, setSetting, updateSetting } from "../db.js";
 import { metaConnectionFor } from "../integrations/meta.js";
 import { toDigest, urgent, pragueClock } from "../lib/notify.js";
 import { todoLive } from "../lib/todoLive.js";
@@ -98,13 +98,25 @@ function emptyState(settings: AdsSettings, now: Date, prev: AdsState | null, ext
   };
 }
 
-export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps: AdsDeps = realAdsDeps()): Promise<AdsState> {
+/**
+ * mode "watch" (ads_watch, 3× a day): numbers + stop rules (pause, urgent line, digest line, daily read-back).
+ * mode "read" (ads_read, every 30 minutes and when Jarne looks, Jarne 23 Dec: "zo goed als elke refresh nieuwe gegevens"):
+ * the same numbers and the rules' findings for the dashboard, but it pauses nothing, sends nothing, writes no digest
+ * line and queues no read-back; it keeps the watcher's own bookkeeping (alerted, digestDay) as it is. A failed read keeps
+ * the last good numbers (the task fails, so the block says "laatste poging mislukt").
+ */
+export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps: AdsDeps = realAdsDeps(), mode: "watch" | "read" = "watch"): Promise<AdsState> {
+  const read = mode === "read";
   const raw = await getSetting<Partial<AdsSettings>>(ADS_SETTINGS_KEY);
   const settings = adsSettings(raw);
-  if (!raw) await setSetting(ADS_SETTINGS_KEY, settings); // Jarne's numbers, visible and changeable as a setting
+  if (!raw && !read) await setSetting(ADS_SETTINGS_KEY, settings); // Jarne's numbers, visible and changeable as a setting
   const prev = await getSetting<AdsState>(ADS_STATE_KEY);
   const today = pragueClock(deps.now).day;
   const save = async (s: AdsState) => {
+    if (read) {
+      // The watcher's bookkeeping stays the watcher's: take its latest alerted/digestDay at the moment of writing.
+      return updateSetting<AdsState>(ADS_STATE_KEY, (cur) => ({ ...s, alerted: cur?.alerted ?? s.alerted, digestDay: cur?.digestDay ?? s.digestDay }));
+    }
     // One digest line a day (the first run of the day that has something to say).
     if (s.digestDay !== today) {
       await deps.digest(digestLine(s));
@@ -115,7 +127,7 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
   };
 
   // Rule "Ad videos first" (22 Dec): once a day the live campaign is read back from Meta and checked (task ads_verify).
-  if (deps.verifyDue) await deps.verifyDue(deps.now).catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
+  if (deps.verifyDue && !read) await deps.verifyDue(deps.now).catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
   const [token, pixel] = await Promise.all([deps.token(), deps.pixelLive()]);
   if (!token || (!settings.adAccountId && pixel !== true)) {
     // No way to read an ad account yet (no token), or nothing set up at all: no Graph call.
@@ -131,7 +143,7 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       if (!account) {
         return save(emptyState(settings, deps.now, prev, { status: "waiting", waitingFor: ["advertentieaccount"], note: accounts.length ? `wacht op Jarne: welk advertentieaccount (${accounts.length} gevonden, geen met RoamGem in de naam)` : "wacht op Jarne: advertentieaccount" }));
       }
-      await setSetting(ADS_SETTINGS_KEY, { ...settings, adAccountId: account });
+      if (!read) await setSetting(ADS_SETTINGS_KEY, { ...settings, adAccountId: account });
     }
     const filtering = JSON.stringify([{ field: "campaign.name", operator: "CONTAIN", value: settings.campaign }]);
     const since = settings.start ?? daysAgo(today, 36);
@@ -154,9 +166,9 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     const findings = evaluateRules({ ads: joined.ads, adsets: joined.adsets, days: dayRows, settings, day, campaignOff: allOff });
     const alerted = new Set(prev?.alerted ?? []);
     // The Brain built the test itself: it carries out the stop rules (pause only) and tells Jarne in the digest.
-    const campaignId = deps.managed ? await deps.managed() : null;
+    const campaignId = deps.managed && !read ? await deps.managed() : null;
     const actions = campaignId && deps.pause ? pauseActions(findings, joined.ads, joined.adsets, campaignId) : [];
-    for (const f of findings) {
+    for (const f of read ? [] : findings) {
       if (alerted.has(f.key)) continue;
       const act = actions.find((a) => a.key === f.key);
       if (act) {
@@ -187,13 +199,15 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       findings,
       alerted: [...alerted],
     };
-    if (findings.length) await ctx.log.info(`RoamGem-reclame: ${findings.length} stopregel(s): ${findings.map((f) => f.rule).join(", ")}`, undefined, ctx.taskId);
+    if (findings.length && !read) await ctx.log.info(`RoamGem-reclame: ${findings.length} stopregel(s): ${findings.map((f) => f.rule).join(", ")}`, undefined, ctx.taskId);
     return save(state);
   } catch (err) {
     const e = err as Error & { code?: number };
     // 190 = token expired/invalid, 10/200/2xx = permission: Jarne re-links Meta for RoamGem (Video's page).
     const access = e.code === 190 || e.code === 10 || e.code === 100 || (e.code !== undefined && e.code >= 200 && e.code < 300);
     await ctx.log.warn(`RoamGem-reclame lezen mislukt: ${e.message}`, undefined, ctx.taskId);
+    // A read-only refresh keeps the last good numbers on show; the watcher (3× a day) decides about "no access".
+    if (read) throw err;
     if (access) return save(emptyState(settings, deps.now, prev, { status: "no_access", note: `Meta geeft geen toegang tot de advertentiecijfers (${e.message.slice(0, 120)}): koppel RoamGem opnieuw op de pagina Video's` }));
     throw err; // a network hiccup: the task is retried
   }

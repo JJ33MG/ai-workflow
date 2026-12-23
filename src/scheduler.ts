@@ -100,9 +100,12 @@ export const SCHEDULE: ScheduleEntry[] = [
   // Fresh numbers (Jarne, 21 Dec): a third pass at midday that only refreshes the list (asks Jarne nothing, no digest line).
   { cron: "43 12 * * *", agentId: "self-improve", type: "improve_midday", label: "Elke dag om 12:43: Verbeterlijst bijwerken (zonder vragen aan Jarne, zonder regel in het overzicht)", staleAfterMin: 26 * 60 },
   { cron: "43 20 * * *", agentId: "self-improve", type: "improve_evening", label: "Elke dag om 20:43: Verbeterlijst opnieuw, één regel in het avondoverzicht", staleAfterMin: 26 * 60 },
-  { cron: "10 * * * *", agentId: "routify", type: "sync_stats", label: "Elk uur om :10", staleAfterMin: 150 },
+  // Fresh on every refresh (Jarne, 23 Dec): RoamGem's own API every 10 minutes (free), and when Jarne looks (lib/freshPolicy.ts).
+  { cron: "*/10 * * * *", agentId: "routify", type: "sync_stats", label: "Elke 10 minuten (en als je kijkt, hoogstens om de 5 minuten)", staleAfterMin: 30 },
   // 22 Dec: the RoamGem ads test (€8/day, 21 days): Meta's numbers next to RoamGem's, stop rules; 3 times a day.
   { cron: "17 8,14,20 * * *", agentId: "routify", type: "ads_watch", label: "Om 08:17, 14:17 en 20:17", staleAfterMin: 10 * 60 },
+  // 23 Dec: the same Meta numbers read-only every 30 minutes (and when Jarne looks); no pause, message or digest line.
+  { cron: "2,32 * * * *", agentId: "routify", type: "ads_read", label: "Elk half uur om :02 en :32: reclamecijfers bij Meta lezen (alleen lezen)", staleAfterMin: 90 },
   { cron: "40 7 * * 1", agentId: "routify", type: "viral_research", label: "Maandag om 07:40", staleAfterMin: 8 * 24 * 60 },
   { cron: "20 9 * * 1,3,5", agentId: "routify", type: "video_plans", label: "Ma, wo, vr om 09:20", staleAfterMin: 3 * 24 * 60 },
   { cron: "5 9 1 * *", agentId: "routify", type: "community_prize", label: "De 1e van de maand om 09:05", staleAfterMin: 32 * 24 * 60 },

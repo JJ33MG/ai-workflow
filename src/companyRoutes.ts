@@ -31,27 +31,34 @@ import { enqueue, enqueueOnce } from "./lib/tasks.js";
 import { savePolicy, telegramOverview, toDigest } from "./lib/notify.js";
 import { createPitch, parsePitch } from "./lib/pitches.js";
 import { VOTES, applyVote } from "./lib/ideaVotes.js";
+import { freshnessView, kickRefresh } from "./lib/freshRefresh.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
 
 const gamesDir = path.resolve("productions/games");
 
 export function companyRoutes(app: Express, requireAdmin: Mw) {
+  // Fresh on every refresh (Jarne, 23 Dec): reading the page refreshes too-old numbers in the background (lib/freshRefresh.ts).
   app.get("/api/dashboard", requireAdmin, async (_req, res) => {
-    res.json(await buildDashboard());
+    kickRefresh(["roamgem-stats", "roamgem-ads"]);
+    const [data, freshness] = await Promise.all([buildDashboard(), freshnessView()]);
+    res.json({ ...data, freshness });
   });
   // Vandaag (Jarne, 16 Dec): the few money signals the start page needs beyond /api/dashboard (read-only counts).
   app.get("/api/today", requireAdmin, async (_req, res) => {
-    res.json(await todayFigures());
+    kickRefresh(["youtube"]);
+    const [figures, freshness] = await Promise.all([todayFigures(), freshnessView(["youtube"])]);
+    res.json({ ...figures, freshness });
   });
 
   app.get("/api/businesses/:id", requireAdmin, async (req, res) => {
+    if (req.params.id === "roadgem") kickRefresh(["roamgem-stats", "roamgem-ads"]);
     const detail = await buildBusinessDetail(String(req.params.id));
     if (!detail) {
       res.status(404).json({ error: "No such business" });
       return;
     }
-    res.json(detail);
+    res.json(req.params.id === "roadgem" ? { ...detail, freshness: await freshnessView(["roamgem-stats", "roamgem-ads"]) } : detail);
   });
 
   // Chat with an agent. A reply can take up to a minute when the agent uses tools.
@@ -129,7 +136,9 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
   // day, the ad account, the campaign name). The budget (€8 a day, 21 days) is Jarne's and is not changed here.
   app.get("/api/roamgem/ads", requireAdmin, async (_req, res) => {
     // `preview` (22 Dec, "Wat live gaat"): the exact ads and campaign the manager would build, from the settings.
-    res.json(await adsFullView());
+    kickRefresh(["roamgem-ads", "roamgem-stats"]);
+    const [view, freshness] = await Promise.all([adsFullView(), freshnessView(["roamgem-ads", "roamgem-stats"])]);
+    res.json({ ...view, freshness });
   });
   // 22 Dec (Jarne: "1 keer instellen, daarna doet de Brain het"): the one action. The €168 was approved by Jarne, so no
   // approval card; the manager refuses a total above that (lib/roamgemAdsPlan.ts budgetGuard).

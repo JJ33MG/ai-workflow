@@ -201,6 +201,40 @@ describe.skipIf(!url)("the ads watcher", async () => {
     expect(JSON.stringify(send.mock.calls)).not.toContain(TOKEN);
   });
 
+  it("read mode (ads_read, 23 Dec): fresh numbers and findings, but no pause, no message, no digest, no read-back", async () => {
+    const calls: string[] = [];
+    const send = vi.fn(async (_t: string) => undefined);
+    const digest = vi.fn(async (_l: string) => undefined);
+    const pause = vi.fn(async () => true);
+    const verifyDue = vi.fn(async () => undefined);
+    const deps = {
+      fetchFn: graphFetch(calls, [ad("1", "app-garda-b", "A", 16, 10000, 40)], [{ date_start: "2026-12-28", spend: "16.00" }]),
+      now: new Date("2026-12-28T13:47:00Z"),
+      token: async () => TOKEN, pixelLive: async () => true, campaignRows: async () => [], send, digest,
+      managed: async () => "camp_1", pause, verifyDue,
+    };
+    await setSetting(ADS_STATE_KEY, { alerted: ["older:key"], digestDay: "2026-12-28" });
+    const s = await runAdsWatch({ log }, deps, "read");
+    expect(s).toMatchObject({ status: "ok", spendEur: 16, alerted: ["older:key"], digestDay: "2026-12-28" });
+    expect(s.findings.length).toBeGreaterThan(0);
+    expect(send).not.toHaveBeenCalled();
+    expect(digest).not.toHaveBeenCalled();
+    expect(pause).not.toHaveBeenCalled();
+    expect(verifyDue).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.includes("/me/adaccounts"))).toBe(true);
+    // it does not store the account it found: that stays the watcher's step
+    expect(await getSetting(ADS_SETTINGS_KEY)).toBeNull();
+  });
+
+  it("read mode: a failing read keeps the last good numbers (the task fails, the block says so)", async () => {
+    await setSetting(ADS_SETTINGS_KEY, { dailyEur: 8, days: 21, start: null, adAccountId: "act_555000111" });
+    await setSetting(ADS_STATE_KEY, { status: "ok", spendEur: 12, checkedAt: "2026-12-28T12:17:00.000Z", alerted: [] });
+    const fetchFn = (async () => new Response(JSON.stringify({ error: { message: `Invalid OAuth access token ${TOKEN}`, code: 190 } }), { status: 400 })) as typeof fetch;
+    await expect(runAdsWatch({ log }, { fetchFn, now: new Date("2026-12-28T13:47:00Z"), token: async () => TOKEN, pixelLive: async () => true, campaignRows: async () => [], send: vi.fn(async () => undefined), digest: vi.fn(async () => undefined) }, "read"))
+      .rejects.toThrow(/\*\*\*/);
+    expect(await getSetting(ADS_STATE_KEY)).toMatchObject({ status: "ok", spendEur: 12, checkedAt: "2026-12-28T12:17:00.000Z" });
+  });
+
   it("a token Meta refuses becomes 'koppel opnieuw', without the token in the note", async () => {
     await setSetting(ADS_SETTINGS_KEY, { dailyEur: 8, days: 21, start: null, adAccountId: "act_555000111" });
     const fetchFn = (async () => new Response(JSON.stringify({ error: { message: `Invalid OAuth access token ${TOKEN}`, code: 190 } }), { status: 400 })) as typeof fetch;

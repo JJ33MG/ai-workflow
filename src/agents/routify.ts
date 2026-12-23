@@ -1,4 +1,4 @@
-// RoamGem reports in: every hour (21 Dec; once a day before) the Brain reads the app's numbers so the dashboard and the
+// RoamGem reports in: every 10 minutes and when Jarne looks (23 Dec; hourly since 21 Dec, once a day before) the Brain reads the app's numbers so the dashboard and the
 // morning briefing show users, trips, Plus members and affiliate clicks next to the shops.
 import { z } from "zod";
 import { config } from "../config.js";
@@ -116,6 +116,9 @@ export const routifyAgent: AgentDefinition = {
     sync_stats: (_p, ctx) => syncRoutifyStats(ctx),
     // 22 Dec: the paid traction test (€8/day, 21 days): Meta's numbers + RoamGem's, stop rules, read-only.
     ads_watch: (_p, ctx) => runAdsWatch(ctx),
+    // 23 Dec (Jarne: "zo goed als elke refresh nieuwe gegevens"): the same numbers every 30 minutes and when Jarne looks,
+    // read-only: pauses nothing, sends nothing, no digest line (the stop rules keep ads_watch's rhythm).
+    ads_read: (_p, ctx) => runAdsWatch(ctx, undefined, "read"),
     // 22 Dec (Jarne: set Meta up once, then the Brain runs it): build + start the test, or pause it (dashboard buttons).
     ads_start: (p, ctx) => startAdsTest(ctx, undefined, { requestedAt: typeof p.requestedAt === "string" ? p.requestedAt : undefined }),
     ads_pause: (_p, ctx) => pauseAdsTest(ctx),
@@ -133,8 +136,9 @@ export const routifyAgent: AgentDefinition = {
     },
   },
   taskInfo: {
-    sync_stats: "Haalt de cijfers van de afgelopen week op bij RoamGem.",
+    sync_stats: "Elke 10 minuten en als je kijkt: de cijfers van RoamGem ophalen (eigen API, gratis).",
     ads_watch: "3× per dag: de reclametest (€8 per dag, 21 dagen, €168): uitgaven en klikken bij Meta naast trips, aanmeldingen en aankopen bij RoamGem; past de stopregels zelf toe (zet een verliezende advertentie uit; verhoogt nooit budget of limiet)",
+    ads_read: "Elke 30 minuten en als je kijkt: dezelfde reclamecijfers bij Meta ophalen voor het dashboard (alleen lezen: zet niets uit, stuurt niets, geen regel in het overzicht)",
     ads_start: "Start de reclametest (knop op het dashboard): campagne roamgem-test-jan met €8 per dag en een harde limiet van €168, één advertentie per mixvideo (RoamGem 39-43), daarna aan",
     ads_pause: "Pauzeert de hele reclametest (knop op het dashboard)",
     ads_links: "Geeft de lopende advertenties hun eigen link: de planner met de route van hun video ingevuld (nieuwe creative per gewijzigde advertentie, Meta keurt opnieuw); zet niets aan of uit, raakt budget en doelgroep niet",

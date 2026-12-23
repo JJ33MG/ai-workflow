@@ -1,7 +1,8 @@
 import { moneyChart } from "./charts.js";
 import { AGENT_LABEL, act, fold, inactive, liveStatus, notStarted, splitBusinesses, api, empty, eur, fill, h, kpi, money, openSection, stamp, state, statusPill, table, ago } from "./core.js";
 import { openChat } from "./chat.js";
-import { updatedAt } from "./freshness.js";
+import { freshLine } from "./freshness.js";
+import { roamgemTiles } from "./roamgemReal.js";
 import { copyTradeBody } from "./copytrade.js";
 import { noteLine, targetLabel } from "./overview.js";
 
@@ -322,11 +323,11 @@ function routifyPanel(b, detail) {
     h(
       "div",
       { class: "kpis" },
-      kpi("Gebruikers", String(r.users.total), `${r.users.last7d} nieuw deze week`),
-      kpi("Trips", String(r.trips.total), `${r.trips.last7d} deze week`),
-      kpi("Plus-leden", String(r.plus), "€9 per maand"),
+      // 23 Dec (Jarne: "deze cijfers kloppen toch niet?"): real customers only; team, test and own traffic small beside.
+      ...roamgemTiles(r).slice(0, 3).map((t) => kpi(t.label, t.value, t.sub)),
       kpi("Affiliate-kliks", String(r.affiliateClicks.last7d), partners),
     ),
-    h("div", { class: "muted" }, `${updatedAt(r.generatedAt, new Date(), 150).text.replace(/^b/, "B")} (elk uur om :10) · gems: ${r.community.approved} officieel, ${r.community.pending} wachten`),
+    ...roamgemTiles(r).filter((t) => t.note).map((t) => h("div", { class: "muted" }, `${t.label}: ${t.note}.`)),
+    h("div", { class: "muted" }, `${freshLine(r.generatedAt, detail.freshness?.["roamgem-stats"], new Date(), 15).text.replace(/^b/, "B")} (elke 10 minuten en als je kijkt) · gems: ${r.community.approved} officieel, ${r.community.pending} wachten`),
   );
 }
