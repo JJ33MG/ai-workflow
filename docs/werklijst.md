@@ -6,7 +6,7 @@ geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, Roa
 pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (22 dec avond, Jarne: "zoveel mogelijk tractie")
-- [ ] Kinderserie "Bumble & the Gem Team" (Jarne 23 dec): proef v2 (AI-beeld, $1,93) bij Jarne; wacht op zijn oordeel (richting, Bumble rond?).
+- [x] (geparkeerd 23 dec, Jarne: "niet overtuigd dat dit gaat opleveren") Kinderserie "Bumble & the Gem Team": proef v1 en v2 gemaakt ($1,93); geen verder werk of uitgaven tenzij Jarne erop terugkomt.
   Daarna: blok op het dashboard (Dashboard first), lipsync en een echt introliedje (Suno) pas na zijn ja; budget per aflevering ~$9-13.
 - [x] (23 dec) Grok Imagine: parallel gestarte videoshots verloren een opdracht (betaald, niet opgehaald): opslag onder slot (imagine-jobs-db test).
 - [x] (23 dec 13:20) Leadzoektocht Crash Explainer crashte 3x op "URI malformed" (één kantoorsite met een kapotte link stopte de hele
