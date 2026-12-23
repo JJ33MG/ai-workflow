@@ -203,6 +203,8 @@ export interface UntilRound {
   gates: Record<string, number>;
   /** The targeted payment-proof search of the round: looked up, found proof for, passed afterwards. */
   proof?: { searched: number; found: number; rescued: number };
+  /** Paid pain first (23 Dec): lookups made, items found, items the generator got, and whether it built from them. */
+  paidPain?: { lookups: number; found: number; offered: number; evidenceFirst: boolean };
   /** The lab's Claude spend today after the round, EUR cents. */
   spentCents?: number;
 }
@@ -213,11 +215,13 @@ export interface UntilState {
   rounds?: UntilRound[];
 }
 
-/** One round in one Dutch line, e.g. "Ronde 5: 20 kandidaten, 0 door · onbewezen vraag 19×, te basic 18× · gericht bewijs: 3 gezocht, 2 gevonden, 1 gered". */
+/** One round in one Dutch line, e.g. "Ronde 5: 8 kandidaten, 0 door · onbewezen vraag 6×, te basic 5× · betaalde pijn: 3 gezocht, 7 gevonden, 9 als basis · gericht bewijs: 3 gezocht, 2 gevonden, 1 gered". */
 export function untilRoundLine(r: UntilRound): string {
   const gates = Object.entries(r.gates).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${n}×`).join(", ");
   const proof = r.proof && r.proof.searched ? ` · gericht bewijs: ${r.proof.searched} gezocht, ${r.proof.found} gevonden, ${r.proof.rescued} gered` : "";
-  return `Ronde ${r.round}: ${r.candidates} kandidaten, ${r.pitched} door${gates ? ` · ${gates}` : ""}${proof}`;
+  const pain = r.paidPain && (r.paidPain.lookups || r.paidPain.offered)
+    ? ` · betaalde pijn: ${r.paidPain.lookups} gezocht, ${r.paidPain.found} gevonden${r.paidPain.evidenceFirst ? `, ${r.paidPain.offered} als basis` : ", te weinig als basis"}` : "";
+  return `Ronde ${r.round}: ${r.candidates} kandidaten, ${r.pitched} door${gates ? ` · ${gates}` : ""}${pain}${proof}`;
 }
 
 /** The progress line on the Ideeën page. */

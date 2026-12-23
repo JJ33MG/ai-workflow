@@ -28,6 +28,10 @@ import {
 import {
   type AcceptedProof, MAX_PROOF_LOOKUPS, type ProofItem, acceptProof, gateCounts, genericServiceGate, hardGates, proofQuestion, proofTargets, relevanceGate,
 } from "../lib/ideaProof.js";
+import {
+  type AcceptedPaidPain, MAX_PAYMENTS_SHOWN, MIN_PAYMENTS_FOR_EVIDENCE_FIRST, PAID_PAIN_REPEAT_MS, PAID_PAIN_SEARCHES, type PaidPainItem,
+  acceptPaidPain, evidenceFirstPrompt, paidPainQuestion, paidPainThemes, paymentLine, themeKey,
+} from "../lib/ideaPaidPain.js";
 import { BudgetExceededError, apiSpendTodayCents } from "../lib/budget.js";
 import {
   type FeedbackRow, type JarneSteer, STEER_SYSTEM, cleanSteer, fallbackSteer, feedbackCalibrationItems, feedbackLine, feedbackLink, steerBlock, steerStale,
@@ -537,6 +541,96 @@ export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?
   return { added, total, lens };
 }
 
+// ---------- paid pain first (23 Dec: evidence-first generation for the keep-going mode) ----------
+
+/** { [theme key]: ISO time } of the paid-pain themes researched lately (rotation; never the same theme within 20 h). */
+export const PAID_PAIN_THEMES_KEY = "ideas.paidPainThemes";
+/** The last round's paid-pain result { key: "<untilId>-r<round>", urls }: a retried round reuses it without new lookups. */
+export const PAID_PAIN_ROUND_KEY = "ideas.paidPainRound";
+
+export interface PaidPainRun { lookups: number; found: number; added: number; urls: string[]; reused?: boolean }
+
+/**
+ * Before an until round generates (see src/lib/ideaPaidPain.ts): at most 3 cheap-model web lookups (2 searches each) for
+ * concrete proof that professional buyers already pay $300+/job or $100+/month for a result that is slow, expensive or bad
+ * today, in this round's markets (least proof in the bank first, angles rotating). One cheap extraction keeps only items
+ * with a URL the search returned, a price above the bar and what is bad today; they go into the bank as kind "payment".
+ * Every call is checked against the lab's daily cap first (CapReached stops the round) and its cost is recorded by
+ * askResearch/askJson. Safe to re-run: the same round reuses its result; URLs are unique.
+ */
+export async function runPaidPain(o: { plan: string[]; round: number; untilId?: string; s: LabSettings; now?: Date; ai?: Ai; log?: TaskContext["log"]; taskId?: string }): Promise<PaidPainRun> {
+  const now = o.now ?? new Date();
+  const ai = o.ai ?? realAi;
+  const roundKey = o.untilId ? `${o.untilId}-r${o.round}` : null;
+  const last = await getSetting<{ key: string; urls: string[] }>(PAID_PAIN_ROUND_KEY);
+  if (roundKey && last?.key === roundKey) return { lookups: 0, found: last.urls.length, added: 0, urls: last.urls, reused: true };
+  const seen = (await getSetting<Record<string, string>>(PAID_PAIN_THEMES_KEY)) ?? {};
+  const fresh = Object.fromEntries(Object.entries(seen).filter(([, at]) => now.getTime() - new Date(at).getTime() < PAID_PAIN_REPEAT_MS));
+  const inBank = new Map<string, number>();
+  for (const r of await db.ideaEvidence.findMany({ where: { kind: "payment", createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, select: { sector: true } })) {
+    if (r.sector) inBank.set(r.sector, (inBank.get(r.sector) ?? 0) + 1);
+  }
+  const themes = paidPainThemes(o.plan, o.round, inBank, new Set(Object.keys(fresh)));
+  const notes: { theme: number; text: string; urls: Set<string> }[] = [];
+  let lookups = 0;
+  for (const [i, t] of themes.entries()) {
+    await assertCap(o.s, now, "het zoeken naar betaalde pijn");
+    try {
+      const r = await ai.research({ agentId: LAB_AGENT, purpose: "idea_lab_paid_pain", model: config.models.cheap, effort: "low", maxSearches: PAID_PAIN_SEARCHES, maxTokens: 6000,
+        system: "You are a research assistant finding where professional buyers already pay a lot for a deliverable that is slow, expensive or bad today. Hard facts only (prices, sales, reviews, complaints) with the exact source URL of each. Never invent.",
+        prompt: paidPainQuestion(t) });
+      notes.push({ theme: i, text: r.text, urls: new Set(r.sources.map((x) => normalizeUrl(x.url)).filter((u): u is string => !!u)) });
+    } catch (err) {
+      if (err instanceof CapReached || err instanceof BudgetExceededError) throw err;
+      await o.log?.warn(`Ideeënlab: betaalde pijn (${t.market}) niet gezocht: ${(err as Error).message.slice(0, 160)}`, undefined, o.taskId);
+    } finally {
+      lookups++;
+      fresh[themeKey(t)] = now.toISOString();
+      await setSetting(PAID_PAIN_THEMES_KEY, fresh);
+    }
+  }
+  const usable = notes.filter((n) => n.text.trim() && n.urls.size);
+  let accepted: AcceptedPaidPain[] = [];
+  if (usable.length) {
+    await assertCap(o.s, now, "het uittrekken van betaalde pijn");
+    try {
+      const { items } = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_paid_pain_extract", model: config.models.cheap, effort: "low", schema: PaidPainSchema, maxTokens: 4000,
+        system: "Extract paid-pain items from research notes, per theme (index). Only URLs from THAT theme's list of found URLs. An item = professional buyers already paying for a deliverable: " +
+          "what is sold, who pays, amount = the price as stated (per job or per month), volume = orders, reviews, users or postings as stated (else an empty string), badNow = what is slow, expensive or bad " +
+          "about the current offer (from reviews, complaints, turnaround or price). Skip items without a price or without what is bad today. Never invent.",
+        prompt: usable.map((n) => `#${n.theme} Theme: ${paidPainQuestion(themes[n.theme]).split("\n").slice(0, 2).join(" ")}\nNotes:\n${n.text.slice(0, 6000)}\nFound URLs:\n${[...n.urls].slice(0, 25).join("\n")}`).join("\n\n") });
+      accepted = acceptPaidPain(items as PaidPainItem[], new Map(usable.map((n) => [n.theme, n.urls])), themes);
+    } catch (err) {
+      if (err instanceof CapReached || err instanceof BudgetExceededError) throw err;
+      await o.log?.warn(`Ideeënlab: betaalde pijn niet uitgetrokken: ${(err as Error).message.slice(0, 160)}`, undefined, o.taskId);
+    }
+  }
+  let added = 0;
+  const urls: string[] = [];
+  for (const p of accepted) {
+    // Safe to re-run: the URL is unique; an existing row keeps its kind (it is offered only when it is payment proof too).
+    const e = await db.ideaEvidence.findUnique({ where: { url: p.url }, select: { kind: true } });
+    if (!e) {
+      await db.ideaEvidence.create({ data: { url: p.url, what: p.what, payer: p.payer, amount: p.amount, amountUsd: parseAmountUsd(p.amount), dated: null, sector: p.market,
+        source: "paid-pain", kind: "payment", demand: p.volume || null, answers: p.badNow, demandScore: null } });
+      added++;
+      urls.push(p.url);
+    } else if (e.kind === "payment") urls.push(p.url);
+  }
+  if (roundKey) await setSetting(PAID_PAIN_ROUND_KEY, { key: roundKey, urls });
+  await o.log?.info(`Ideeënlab betaalde pijn (${themes.map((t) => t.market).join(", ") || "geen thema"}): ${lookups} gezocht, ${accepted.length} gevonden, ${added} nieuw in de bank`,
+    { themes, found: accepted.length, added }, o.taskId);
+  return { lookups, found: accepted.length, added, urls };
+}
+
+/** The payment items the evidence-first generator gets: this round's first, then the freshest of the last 14 days. */
+async function paymentEvidence(now: Date, first: string[]) {
+  const rows = await db.ideaEvidence.findMany({ where: { kind: "payment", createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } },
+    orderBy: [{ usedCount: "asc" }, { createdAt: "desc" }], take: 60 });
+  const pos = (u: string) => { const i = first.indexOf(u); return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
+  return [...rows].sort((a, b) => pos(a.url) - pos(b.url)).slice(0, MAX_PAYMENTS_SHOWN);
+}
+
 // ---------- the daily lab ----------
 
 const ConceptSchema = z.object({
@@ -562,6 +656,9 @@ const DebateSchema = z.object({
 });
 const ProofSchema = z.object({
   items: z.array(z.object({ index: z.number(), url: z.string(), kind: z.enum(["payment", "demand"]), what: z.string(), payer: z.string(), amount: z.string(), answersNow: z.string(), why: z.string() })),
+});
+const PaidPainSchema = z.object({
+  items: z.array(z.object({ theme: z.number(), url: z.string(), what: z.string(), payer: z.string(), amount: z.string(), volume: z.string(), badNow: z.string() })),
 });
 const PitchSchema = z.object({
   summary: z.string(), whyNow: z.string(), money: z.string(), cost: z.string(), effort: z.string(), firstStep: z.string(), risks: z.string(), body: z.string(),
@@ -622,10 +719,24 @@ export async function runLab(o: LabRunOptions = {}) {
   // Demand research targeted at this round's markets (23 Dec): free, cached a day per site and subreddit.
   try { await runMarketDemand({ plan, round: o.round ?? Math.floor(now.getTime() / 86_400_000), now, ai, log: o.log, taskId: o.taskId }); }
   catch (err) { await o.log?.warn(`Ideeënlab: zoekvraag per markt mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
+  // Paid pain first (23 Dec, keep-going mode only): proof that professional buyers already pay a lot for a bad result,
+  // found before generating, so candidates are built on that proof instead of a market slot and random questions.
+  let paidPain: PaidPainRun | null = null;
+  if (origin === "until") {
+    try { paidPain = await runPaidPain({ plan, round: o.round ?? 1, untilId: o.untilId, s, now, ai, log: o.log, taskId: o.taskId }); }
+    catch (err) {
+      if (err instanceof CapReached) { await o.log?.warn(`Ideeënlab overgeslagen: ${err.message}`, undefined, o.taskId); return { skipped: err.message }; }
+      if (err instanceof BudgetExceededError) throw err;
+      await o.log?.warn(`Ideeënlab: betaalde pijn mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId);
+    }
+  }
+  const payments = origin === "until" ? await paymentEvidence(now, paidPain?.urls ?? []) : [];
+  const evidenceFirst = payments.length >= MIN_PAYMENTS_FOR_EVIDENCE_FIRST;
   const demandGroups = await demandEvidence(now, plan);
   const demand = demandGroups.flatMap((g) => g.gaps);
   const trends = await trendEvidence(now);
   const evidence = [...demand, ...(await db.ideaEvidence.findMany({ where: { kind: { notIn: ["demand-gap", ...TREND_KINDS] } }, orderBy: [{ usedCount: "asc" }, { createdAt: "desc" }], take: 30 }))];
+  for (const p of payments) if (!evidence.some((e) => e.url === p.url)) evidence.push(p);
   const bankRows = await db.ideaEvidence.findMany({ select: { url: true, what: true, payer: true, amount: true, kind: true, demand: true, answers: true, demandScore: true, sector: true } });
   const bank = new Map(bankRows.map((e) => [e.url, e as EvidenceLine]));
   /** The sector (site, subreddit, stem or market) each bank item was found under: a gap's market (23 Dec). */
@@ -633,6 +744,9 @@ export async function runLab(o: LabRunOptions = {}) {
   const bankUrls = new Set(bank.keys());
   /** The demand gaps offered to this run: a candidate must cite one of them (when there are at least 3). */
   const demandUrls = new Set(demand.map((e) => e.url));
+  // Evidence first (23 Dec): a candidate's starting point is a paid-pain item (buyers paying a lot for a result that is
+  // bad today), so citing one counts as its start; a demand gap is cited only when it fits the same buyer and problem.
+  if (evidenceFirst) for (const p of payments) demandUrls.add(p.url);
   /** What a candidate's cited URLs say in the bank, so the critic judges the proof itself (18 Dec). */
   const citedEvidence = (c: Concept) => [...new Set([...(c.demandUrls ?? []), ...c.evidenceUrls].map((u) => normalizeUrl(u) ?? ""))]
     .map((u) => bank.get(u)).filter((e): e is EvidenceLine => !!e);
@@ -661,7 +775,8 @@ export async function runLab(o: LabRunOptions = {}) {
   const evList = evidence.filter((e) => e.kind !== "demand-gap").map((e) => `- ${e.what} | payer: ${e.payer} | ${e.amount}${e.dated ? ` (${e.dated})` : ""} | ${e.url}`).join("\n");
   const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models[genPlan.tier], effort: genPlan.effort, schema: GenSchema, maxTokens: 20000, // answer + thinking averaged 13,257 tokens: 12,000 was cut off almost every run (21 Dec)
     system: `You are the proposer in an idea lab. ${ABOUT}\n\n${guide.generator}`,
-    prompt: `DEMAND GAPS PER MARKET (what many people search or ask, with few or bad answers; Jarne, 22 Dec: ideas must come from these):\n${demList || "- (none collected today)"}\n\n` +
+    prompt: evidenceFirst ? evidenceFirstPrompt({ payments, demandGroups, trends: trendList, advantages: ADVANTAGES, plan, count, avoid: o.avoid, past, topic: o.topic }) :
+      `DEMAND GAPS PER MARKET (what many people search or ask, with few or bad answers; Jarne, 22 Dec: ideas must come from these):\n${demList || "- (none collected today)"}\n\n` +
       `Evidence bank (things that really made money):\n${evList || "- (empty)"}\n\n` +
       (trendList ? `TRENDS (what is taking off right now on public sources, and videos/links Jarne sent that passed; inspiration for format, buyer or angle, never proof that anyone pays):\n${trendList}\n\n` : "") +
       `Our unfair advantages:\n${ADVANTAGES}\n\n` +
@@ -871,7 +986,7 @@ export async function runLab(o: LabRunOptions = {}) {
     const p = await ai.json({ agentId: LAB_AGENT, purpose: "idea_lab_pitch", model: config.models.mid, effort: "medium", schema: PitchSchema, maxTokens: 6000,
       system: `You write a pitch for Jarne in Dutch, on his phone (Telegram). ${ABOUT} Honest about money, never promise income.`,
       prompt: `Idea: ${JSON.stringify(w.concept)}\nDemand (what people search or ask):\n${gapsEv.map((e) => `- ${evidenceText(e)}`).join("\n") || "- (none cited)"}\n` +
-        `Evidence of payment:\n${moneyEv.map((e) => `- ${e.what} (${e.payer}, ${e.amount}) ${e.url}`).join("\n")}\nStart cost: ${startCostText(w.concept.startCost)}\nDebate: ${w.debate}\nCritic: ${w.critic}\n\n` +
+        `Evidence of payment:\n${moneyEv.map((e) => (e.kind === "payment" ? `- ${paymentLine(e)}` : `- ${e.what} (${e.payer}, ${e.amount}) ${e.url}`)).join("\n")}\nStart cost: ${startCostText(w.concept.startCost)}\nDebate: ${w.debate}\nCritic: ${w.critic}\n\n` +
         "body: the full pitch, max 3000 characters, short sentences, with these headed sections: 💡 title line; Het idee; " +
         "🔎 Zoekvraag (what people search or ask, how often, what answers exist now, with the source domain); Wat we verkopen en aan wie (prijs); " +
         "Waarom je hier zelf niet op kwam; Bewijs (with the $ figure and the source domain); 📣 Eerste klanten (the firstChannel: how the first 10 buyers are reached and whether it needs our one mailbox of 20 a day); Waarom wij (our advantage); " +
@@ -902,6 +1017,8 @@ export async function runLab(o: LabRunOptions = {}) {
     ...(o.round ? { round: o.round } : {}), capStop,
     /** How many candidates fell on each gate, and the targeted proof of the round (23 Dec). */
     gateCounts: gateCounts(rows.filter((r) => r.gates.length)), proof,
+    /** Paid pain first (23 Dec): lookups, items found, items shown to the generator, and whether it built from them. */
+    paidPain: { lookups: paidPain?.lookups ?? 0, found: paidPain?.found ?? 0, offered: payments.length, evidenceFirst },
     /** Why each candidate fell, for the next round of the keep-going mode. */
     fails: rows.filter((r) => r.gates.length).map((r) => ({ title: r.concept.title, gates: r.gates, critic: r.critic ?? null })) };
   const { fails: _fails, ...stored } = summary;
@@ -909,6 +1026,7 @@ export async function runLab(o: LabRunOptions = {}) {
   const why = Object.entries(summary.gateCounts).slice(0, 4).map(([k, n]) => `${k} ${n}×`).join(", ");
   await o.log?.info(`Ideeënlab (${origin}): ${rows.length} kandidaten, ${summary.passedGates} door de poorten, ${summary.finalists} in het debat, ${pitched.length} gepitcht` +
     `${pitched.length ? `: ${pitched.join(" · ")}` : ""}${why ? ` (faalden op: ${why})` : ""}` +
+    `${paidPain ? `; betaalde pijn: ${paidPain.lookups} gezocht, ${paidPain.found} gevonden, ${payments.length} aangeboden${evidenceFirst ? " (bewijs eerst)" : ""}` : ""}` +
     `${proof.searched ? `; gericht bewijs: ${proof.searched} gezocht, ${proof.found} gevonden, ${proof.rescued} gered` : ""}. Kost vandaag ${eur(spent.claude)} Claude${spent.grok ? ` + ${eur(spent.grok)} Grok` : ""}.`, summary, o.taskId);
   if (!pitched.length && origin === "daily") await toDigest("ideeen", `Ideeënlab: ${rows.length} kandidaten, geen enkele overleefde het debat (zie Ideeën)`, { kind: "idea_lab", now });
   return summary;
@@ -975,10 +1093,10 @@ export async function runUntil(o: { target?: unknown; maxRounds?: unknown; now?:
     if ("skipped" in r) { stop = String(r.skipped); break; }
     fails.unshift(...r.fails);
     fails.splice(30);
-    const info: UntilRound = { round, candidates: r.candidates, pitched: r.pitched.length, gates: r.gateCounts, proof: r.proof, spentCents: r.spentCents };
+    const info: UntilRound = { round, candidates: r.candidates, pitched: r.pitched.length, gates: r.gateCounts, proof: r.proof, paidPain: r.paidPain, spentCents: r.spentCents };
     rounds.push(info);
     await setSetting(UNTIL_KEY, state("bezig"));
-    await o.log?.info(`Ideeënlab tot ${set.target}: ${untilRoundLine(info)} (totaal ${titles.length})`, { round, pitched: r.pitched, gates: r.gateCounts, proof: r.proof }, o.taskId);
+    await o.log?.info(`Ideeënlab tot ${set.target}: ${untilRoundLine(info)} (totaal ${titles.length})`, { round, pitched: r.pitched, gates: r.gateCounts, proof: r.proof, paidPain: r.paidPain }, o.taskId);
     if (r.capStop) { stop = r.capStop; break; }
   }
   const done = titles.length >= set.target;

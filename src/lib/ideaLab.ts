@@ -361,14 +361,20 @@ export const CRITIC_TASK = "For each, by index: scores, the five flags, and atta
 
 export interface EvidenceLine {
   url: string; what: string; payer: string; amount: string;
-  /** "money" (default) or "demand-gap" (22 Dec), with the demand in words and what answers exist now. */
+  /** "money" (default), "demand-gap" (22 Dec, with the demand in words and what answers exist now) or "payment" (23 Dec, paid
+   * pain: demand = the volume as stated, answers = what is bad about the current offer). */
   kind?: string | null; demand?: string | null; answers?: string | null; demandScore?: number | null;
 }
 
-/** One evidence item as a prompt line: a payment, or a demand gap (what people ask, how often, what answers exist). */
+/**
+ * One evidence item as a prompt line: a payment, a demand gap (what people ask, how often, what answers exist), or paid
+ * pain (23 Dec, kind "payment": professional buyers paying a lot today, the volume, and what is bad about that offer).
+ */
 export const evidenceText = (e: EvidenceLine) => e.kind === "demand-gap"
   ? `DEMAND GAP: "${e.what}" | demand: ${e.demand ?? e.amount} | answers now: ${e.answers ?? "?"} | ${e.url}`
-  : `${e.what} | payer: ${e.payer} | ${e.amount} | ${e.url}`;
+  : e.kind === "payment"
+    ? `PAID PAIN: ${e.what} | payer: ${e.payer} | ${e.amount}${e.demand ? ` | volume: ${e.demand}` : ""} | bad today: ${e.answers || "?"} | ${e.url}`
+    : `${e.what} | payer: ${e.payer} | ${e.amount} | ${e.url}`;
 
 /** The candidates as the critic sees them: the concept plus what its cited evidence says (not only a bare URL). */
 export function criticCandidateList(rows: { id: string; concept: Concept; evidence: EvidenceLine[] }[]): string {

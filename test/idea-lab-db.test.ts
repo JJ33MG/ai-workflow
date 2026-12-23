@@ -58,6 +58,8 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
       // Targeted proof (23 Dec): by default nothing usable is found, and the second critic has nothing to judge.
       if (o.purpose === "idea_lab_proof_extract") return { items: [] };
       if (o.purpose === "idea_lab_critic_proof") return { reviews: [] };
+      // Paid pain first (23 Dec, until mode): by default nothing above the price bar is found.
+      if (o.purpose === "idea_lab_paid_pain_extract") return { items: [] };
       if (o.purpose === "idea_lab_pitch") return { summary: "Een API", whyNow: "nu", money: "€200-800/maand", cost: "€0", effort: "laag", firstStep: "bouwen", risks: "data", body: "💡 Pitch\n\nHet idee: ..." };
       if (o.purpose === "idea_lab_retro") return { lessons: [
         { key: "hard-local", rule: "Belgian is fine", polarity: "prefer", why: "x" },
@@ -508,8 +510,8 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
       sector: market, evidenceUrls: [], demandUrls: [], market, mechanism, gapFit: "", startCost: { oneOffEur: 0, monthlyEur: 5, note: "hosting" },
       firstChannel: { kind: "marketplace", usesMailbox: false, note: "Etsy" } });
     const ai: Ai = { ...base,
-      research: (async (x: { prompt: string }) => {
-        searched.push(x.prompt);
+      research: (async (x: { purpose: string; prompt: string }) => {
+        if (x.purpose === "idea_lab_proof_search") searched.push(x.prompt);
         return { text: "Crumb analysis reports sell on Etsy for $24, 1,900 sales. Someone's blog about cars.", sources: [{ url: "https://www.etsy.com/listing/777/crumb-report?ref=x", title: "e" }, { url: "https://cars.example/blog", title: "c" }] };
       }) as unknown as Ai["research"],
       json: (async (x: { purpose: string; prompt: string }) => {
@@ -623,7 +625,7 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     const ok = { novelty: 8, evidence: 2, timeToSale: 7, cost: 8, risk: 9, fit: 8 };
     const names = ["Alpha Kiln Logs", "Beta Hive Scales", "Gamma Loom Charts", "Delta Reef Counts", "Epsilon Moss Maps", "Zeta Cider Logs", "Eta Kite Winds"];
     const ai: Ai = { ...base.ai,
-      research: (async (x: { prompt: string }) => { searched.push(x.prompt); return { text: "", sources: [] }; }) as unknown as Ai["research"],
+      research: (async (x: { purpose: string; prompt: string }) => { if (x.purpose === "idea_lab_proof_search") searched.push(x.prompt); return { text: "", sources: [] }; }) as unknown as Ai["research"],
       json: (async (x: { purpose: string; prompt: string }) => {
         if (x.purpose.startsWith("idea_lab_generate")) return { candidates: names.map((t, i) => ({ title: t, oneLiner: `${t} oneliner ${i}`, sells: `item ${i}`, buyer: "makers", price: "$30", firstBuyers: "search",
           advantage: "x", whyNotObvious: "x", sector: "x", evidenceUrls: [], demandUrls: [], market: ["hobbies", "pets", "travel", "games", "arts", "sports", "home"][i], mechanism: "a specific open data set joined with our own photo pipeline", gapFit: "" })) };
@@ -656,5 +658,128 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     const r = await lab.runUntil({ target: 2, now: NOW, ai });
     expect(r).toMatchObject({ id: "abc", status: "klaar", passed: 2, round: 4 });
     expect(r.titles?.[0]).toBe("Earlier Winner");
+  });
+
+  // ---------- Paid pain first (23 Dec: ~14 rounds, ~190 candidates, 0 passed) ----------
+
+  const FIVERR = "https://www.fiverr.com/pro/roof-3d-renders?ref=abc";
+  const G2 = "https://www.g2.com/categories/hvac-reporting";
+  /** An until round whose research finds paid pain; the generator builds one strong candidate and one basic one from it. */
+  const painAi = (o: { cost?: number } = {}) => {
+    const prompts: { purpose: string; prompt: string; system: string }[] = [];
+    const looked: string[] = [];
+    const base = fakeAi();
+    const ok = { novelty: 8, evidence: 8, timeToSale: 7, cost: 8, risk: 9, fit: 8 };
+    const ai: Ai = { ...base,
+      research: (async (x: { purpose: string; prompt: string }) => {
+        if (x.purpose === "idea_lab_paid_pain") {
+          looked.push(x.prompt);
+          if (o.cost) await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: o.cost, currency: "EUR", note: x.purpose, occurredAt: NOW } });
+          return { text: "Fiverr Pro: 3D roof renders from drone photos, $450, 1,200 reviews, 5-day turnaround. G2: HVAC reporting tools $199/month, reviewers say reports look generic.",
+            sources: [{ url: FIVERR, title: "f" }, { url: G2, title: "g" }] };
+        }
+        return { text: "", sources: [] };
+      }) as unknown as Ai["research"],
+      json: (async (x: { purpose: string; prompt: string; system: string }) => {
+        prompts.push(x);
+        await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 3, currency: "USD", note: x.purpose, occurredAt: NOW } });
+        if (x.purpose === "idea_lab_paid_pain_extract") return { items: [
+          { theme: 0, url: FIVERR, what: "3D roof renders from drone photos", payer: "roofing contractors", amount: "$450 per job", volume: "1,200 reviews", badNow: "5-day turnaround and costly revisions" },
+          { theme: 0, url: G2, what: "HVAC maintenance reporting software", payer: "HVAC firms", amount: "$199/month", volume: "430 reviews", badNow: "reports look generic to homeowners" },
+          { theme: 1, url: "https://invented.example/pain", what: "made up", payer: "x", amount: "$900", volume: "", badNow: "slow and expensive today" },
+          { theme: 0, url: "https://www.fiverr.com/cheap", what: "cheap gig", payer: "x", amount: "$40", volume: "", badNow: "slow and expensive today" },
+        ] };
+        if (x.purpose.startsWith("idea_lab_generate")) {
+          const cite = (u: string) => (x.prompt.includes(u) ? [u] : []);
+          const c = (title: string, sells: string, buyer: string, ev: string[], mechanism: string) => ({
+            title, oneLiner: `${title}: ${sells} for ${buyer}`, sells, buyer, price: "$149 per job", firstBuyers: "Fiverr Pro and Google search for roof render",
+            advantage: "video pipeline", whyNotObvious: "today it takes 5 days and costs $450", sector: "trades", evidenceUrls: ev, demandUrls: [], market: "trades", mechanism, gapFit: "",
+            startCost: { oneOffEur: 0, monthlyEur: 10, note: "hosting" }, firstChannel: { kind: "marketplace", usesMailbox: false, note: "Fiverr Pro" } });
+          return { candidates: [
+            c("Roofline 3D Same-Day", "a same-day 3D roof render video from the contractor's drone photos", "roofing contractors", cite("https://fiverr.com/pro/roof-3d-renders"),
+              "photogrammetry from drone stills into our animation pipeline, rendered the same day"),
+            c("HVAC Report Cards", "a nicer HVAC report", "HVAC firms", cite("https://g2.com/categories/hvac-reporting"), "a template with the firm's logo on each report page"),
+          ] };
+        }
+        if (x.purpose === "idea_lab_critic") return { reviews: [
+          { index: 0, scores: ok, basic: false, local: false, unproven: false, needsAudience: false, banRisk: false, attack: "Fiverr toont 1.200 reviews aan $450." },
+          { index: 1, scores: { ...ok, novelty: 3 }, basic: true, local: false, unproven: false, needsAudience: false, banRisk: false, attack: "Een sjabloon." },
+        ] };
+        if (x.purpose === "idea_lab_taste") return { judgements: [{ index: 0, taste: 8, reason: "ok" }, { index: 1, taste: 3, reason: "basic" }] };
+        if (x.purpose === "idea_lab_debate") return { rounds: [{ index: 0, rebuttal: "r", verdict: "pass", scores: ok, summary: "Staat." }] };
+        return (base.json as unknown as (y: unknown) => Promise<unknown>)(x);
+      }) as unknown as Ai["json"] };
+    return { ai, prompts, looked };
+  };
+
+  it("an until round finds paid pain first, builds candidates on it, and a good one passes the same critic and is pitched", async () => {
+    await bank();
+    const { ai, prompts, looked } = painAi();
+    const r = await lab.runLab({ now: NOW, ai, origin: "until", untilId: "pp1", round: 1, pitchLimit: 5 }) as { pitched: string[]; paidPain: unknown; gateCounts: Record<string, number> };
+    // At most 3 lookups, in the round's markets, then one extraction.
+    expect(looked.length).toBeGreaterThan(0);
+    expect(looked.length).toBeLessThanOrEqual(3);
+    expect(looked[0]).toMatch(/ALREADY PAY A LOT/);
+    expect(prompts.filter((p) => p.purpose === "idea_lab_paid_pain_extract")).toHaveLength(1);
+    // Stored as payment evidence with payer, amount, URL and what is bad today; nothing invented or under the price bar.
+    const pay = await db.ideaEvidence.findMany({ where: { kind: "payment" }, orderBy: { url: "asc" } });
+    expect(pay.map((e) => e.url)).toEqual(["https://fiverr.com/pro/roof-3d-renders", "https://g2.com/categories/hvac-reporting"]);
+    expect(pay[0]).toMatchObject({ source: "paid-pain", payer: "roofing contractors", amount: "$450 per job", amountUsd: 450, demand: "1,200 reviews", answers: "5-day turnaround and costly revisions" });
+    expect(await db.ideaEvidence.count({ where: { url: { contains: "invented" } } })).toBe(0);
+    expect(await db.ideaEvidence.count({ where: { url: { contains: "fiverr.com/cheap" } } })).toBe(0);
+    // The generator got the payment items first, the level anchors and the citation rule.
+    const gen = prompts.find((p) => p.purpose === "idea_lab_generate_until")!.prompt;
+    expect(gen.startsWith("PAID PAIN")).toBe(true);
+    expect(gen).toContain("https://fiverr.com/pro/roof-3d-renders");
+    expect(gen).toContain("bad today: 5-day turnaround");
+    expect(gen).toMatch(/LEVEL/);
+    expect(gen).toContain("Crash Explainer");
+    expect(gen).toContain("Hidden Gem Guessr");
+    // Candidates cite the payment URLs, so they have bank proof; the critic still judges them (the basic one fails).
+    const byTitle = Object.fromEntries((await db.ideaCandidate.findMany()).map((c) => [c.title, c]));
+    expect((byTitle["Roofline 3D Same-Day"].concept as { evidenceUrls: string[] }).evidenceUrls).toEqual(["https://fiverr.com/pro/roof-3d-renders"]);
+    expect(byTitle["Roofline 3D Same-Day"].gates).toEqual([]);
+    expect(byTitle["HVAC Report Cards"].gates).toContain("te basic");
+    expect(Object.keys(r.gateCounts)).not.toContain("geen bewijs uit de bank");
+    // The critic saw the paid pain itself.
+    const crit = prompts.find((p) => p.purpose === "idea_lab_critic")!.prompt;
+    expect(crit).toMatch(/PAID PAIN: 3D roof renders.*bad today: 5-day turnaround/);
+    expect(r.pitched).toEqual(["Roofline 3D Same-Day"]);
+    expect(r.paidPain).toMatchObject({ found: 2, offered: 2, evidenceFirst: true });
+    const pitch = prompts.find((p) => p.purpose === "idea_lab_pitch")!.prompt;
+    expect(pitch).toContain("PAID PAIN: 3D roof renders");
+    expect(await db.idea.count()).toBe(1);
+    expect((await db.ideaEvidence.findUniqueOrThrow({ where: { url: "https://fiverr.com/pro/roof-3d-renders" } })).usedCount).toBe(1);
+  });
+
+  it("a retried round reuses its paid pain without new lookups; a new round rotates to other themes", async () => {
+    await bank();
+    const { ai, looked } = painAi();
+    await lab.runLab({ now: NOW, ai, origin: "until", untilId: "pp2", round: 1, pitchLimit: 0 });
+    const first = looked.length;
+    await lab.runLab({ now: NOW, ai, origin: "until", untilId: "pp2", round: 1, pitchLimit: 0 });
+    expect(looked.length).toBe(first);
+    await lab.runLab({ now: NOW, ai, origin: "until", untilId: "pp2", round: 2, pitchLimit: 0 });
+    const again = looked.slice(first);
+    expect(again.length).toBeGreaterThan(0);
+    expect(again.length).toBeLessThanOrEqual(3);
+    expect(again.some((q) => looked.slice(0, first).includes(q))).toBe(false);
+  });
+
+  it("paid-pain lookups stay within the lab's daily cap: the round stops cleanly when it is reached", async () => {
+    await bank();
+    await db.setting.create({ data: { key: lab.LAB_KEY, value: { capCents: 40 } } });
+    const { ai, looked, prompts } = painAi({ cost: 25 });
+    const r = await lab.runLab({ now: NOW, ai, origin: "until", untilId: "pp3", round: 1, pitchLimit: 5 });
+    expect(r).toMatchObject({ skipped: expect.stringMatching(/daglimiet van het ideeënlab/) });
+    expect(looked).toHaveLength(2);
+    expect(prompts.some((p) => p.purpose.startsWith("idea_lab_generate"))).toBe(false);
+  });
+
+  it("the daily lab never runs the paid-pain research", async () => {
+    await bank();
+    const { ai, looked } = painAi();
+    await lab.runLab({ now: NOW, ai });
+    expect(looked).toHaveLength(0);
   });
 });

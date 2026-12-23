@@ -319,6 +319,8 @@ model IdeaEvidence {
   source    String
   /// "money" (someone paid for something similar) | "demand-gap" (22 Dec: many search or ask it, few good answers)
   /// | "trend" (22 Dec: what takes off on public trend sources) | "inbox" (a video or link Jarne sent to the lab)
+  /// | "payment" (23 Dec, paid pain: professional buyers paying $300+/job or $100+/month today; demand = volume,
+  /// answers = what is bad about the current offer; source "paid-pain")
   kind        String   @default("money")
   /// Demand gaps: the demand signal in words, what answers exist now, and the gap score 0-100
   demand      String?
