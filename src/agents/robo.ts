@@ -18,7 +18,7 @@ import { demoCreds, t212Demo, tickerFor, type Broker } from "../integrations/tra
 import { toDigest, pragueClock } from "../lib/notify.js";
 import {
   ASSET_LABEL, ASSETS, bandBreaches, buildOrders, cashFlowTrades, checkPrice, coreMixFor, coreTargetWithPhysical, DEFAULT_CS, DEFAULT_RULES, drawdown, eur, GOLD_MAX, GRAMS_PER_OZ,
-  exemptFrom, isNewMonth, largestGap, METAL_LABEL, METAL_PRICE_RULES, pct, pickLots, PROFILES, pp, reconcile, SAT_ASSETS, SAT_STRATEGIES, satelliteSignal, satelliteTarget, splitDeposit, splitTransfer,
+  checkGoldPrice, exemptFrom, isNewMonth, largestGap, METAL_LABEL, METAL_PRICE_RULES, pct, pickLots, PROFILES, pp, reconcile, SAT_ASSETS, SAT_STRATEGIES, satelliteSignal, satelliteTarget, splitDeposit, splitTransfer,
   targetWeights, trendState, tradesToTarget, UNIVERSE, weightsOf, zero,
   type Asset, type CoreSatRules, type Metal, type Order, type ProfileId, type Quote, type Rules, type SatAsset, type SatSignal, type SatStop, type TrendState, type Weights,
 } from "../lib/robo.js";
@@ -63,6 +63,8 @@ export interface RoboState {
   /** The Basis has money to invest but the two-source price check failed (23 Dec: a wrong check listing kept €8,500 in
    * cash). Shown on the dashboard, retried every run, one digest line after WAIT_WARN_RUNS runs; cleared once invested. */
   basisWaiting?: { since: string; why: string; runs: number; warned: boolean; lastDay?: string } | null;
+  /** Which source checked each block's price on the last run (23 Dec: Xetra-Gold may be checked against the gram price). */
+  priceVia?: Partial<Record<Asset, string>>;
 }
 /** Runs in a row with the Basis uninvested for a failed price check before Jarne's digest gets one line about it. */
 export const WAIT_WARN_RUNS = 3;
@@ -241,13 +243,25 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
     }
     return first;
   };
+  // Spot gold, fetched once per run: Xetra-Gold's second price when no other listing of the bond answers.
+  const metalCache = new Map<Metal, Promise<[Quote | null, Quote | null]>>();
+  const metalOnce = (m: Metal) => {
+    if (!metalCache.has(m)) metalCache.set(m, deps.metal(m).catch(() => [null, null] as [null, null]));
+    return metalCache.get(m)!;
+  };
+  const priceVia: Partial<Record<Asset, string>> = {};
   for (const a of BLOCKS) {
     const ins = UNIVERSE[a];
     const [qa, qb] = await Promise.all([mainQuote(ins), deps.check(ins.symbol, ins.checkSymbols).catch(() => null)]);
-    const c = checkPrice(ins.symbol, qa, qb, now, rules.price);
-    if (c.ok) prices[a] = c.price;
+    const listingFresh = !!qb && ageDays(qb) <= rules.price.maxAgeDays;
+    const plain = checkPrice(ins.symbol, qa, qb, now, rules.price);
+    const c: { ok: true; price: number; via: string } | { ok: false; why: string } = ins.gramsPerUnit
+      ? checkGoldPrice(ins.symbol, qa, qb, listingFresh ? [null, null] : await metalOnce("gold"), ins.gramsPerUnit, now, rules.price)
+      : plain.ok ? { ...plain, via: qb!.source } : plain;
+    if (c.ok) { prices[a] = c.price; priceVia[a] = c.via; }
     else priceProblems.push(c.why);
   }
+  st.priceVia = priceVia;
 
   // EUR/CZK for the Czech sale ledger (CZK 100,000 test); one try, a sane range, else 25.
   const fx = await deps.quote("EURCZK=X").catch(() => null);
@@ -302,7 +316,7 @@ export async function runRobo(deps: Deps): Promise<RunResult> {
   const metalPrices: MetalPrices = { at: now.toISOString(), eurPerGram: {}, problems: [] };
   for (const m of ["gold", "silver"] as const) {
     if (!gramsOf(m) && m === "silver") continue;
-    const [a, b] = await deps.metal(m).catch(() => [null, null] as [null, null]);
+    const [a, b] = await metalOnce(m);
     const c = checkPrice(`${METAL_LABEL[m]} spot`, a, b, now, METAL_PRICE_RULES);
     if (c.ok) metalPrices.eurPerGram[m] = c.price;
     else {

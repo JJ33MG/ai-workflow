@@ -3,7 +3,8 @@
 // on another euro exchange when Stooq has no quote. Read-only, keyless. In demo mode the broker's own price is a third.
 // Yahoo's terms are not meant for production trading: before real money the broker becomes the main source.
 import { yahooChart } from "./marketData.js";
-import type { Quote } from "../lib/robo.js";
+import { parseChart } from "../lib/radar.js";
+import { checkGoldPrice, checkPrice, DEFAULT_RULES, UNIVERSE, type Asset, type Quote } from "../lib/robo.js";
 
 const UA = "Mozilla/5.0 (compatible; AgencyBrain/1.0)";
 
@@ -91,4 +92,79 @@ export async function metalQuotes(metal: "gold" | "silver", fetchImpl: typeof fe
   const toEur = (usdOz: Quote | null, usdPerEur: Quote | null, source: string): Quote | null =>
     usdOz && usdPerEur && usdPerEur.price > 0 ? { price: usdOz.price / usdPerEur.price / OZ, at: usdOz.at < usdPerEur.at ? usdOz.at : usdPerEur.at, source } : null;
   return [toEur(fut, fx, `Yahoo ${metal === "gold" ? "GC=F" : "SI=F"}`), toEur(spot, fx2, `Stooq ${metal === "gold" ? "XAUUSD" : "XAGUSD"}`)];
+}
+
+// ---------- diagnostic (read-only) ----------
+
+/** What one source answered: its price and time, or why not (HTTP status, empty, N/D, network error). */
+export interface Probe { symbol: string; source: "Yahoo" | "Stooq"; price?: number; at?: string; ageDays?: number; error?: string }
+export interface InstrumentProbe {
+  asset: Asset; isin: string; symbol: string;
+  main: Probe[]; stooq: Probe; listings: Probe[];
+  /** Gold claim only: the parts of the gram price and the two gram quotes (Yahoo future, Stooq spot) in EUR/g. */
+  gram?: { parts: Probe[]; quotes: [Quote | null, Quote | null] };
+  /** The real check as the robo runs it (same functions): ok with its price and second source, or why not. */
+  verdict: { ok: true; price: number; via: string } | { ok: false; why: string };
+}
+
+const ageOf = (at: string) => Math.round(((Date.now() - Date.parse(at)) / 86_400_000) * 10) / 10;
+
+async function probeYahoo(symbol: string, fetchImpl: typeof fetch): Promise<Probe> {
+  try {
+    const res = await fetchImpl(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`, { headers: { "user-agent": UA, accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) return { symbol, source: "Yahoo", error: `HTTP ${res.status}` };
+    const c = parseChart(await res.json());
+    const q = c && c.close.length ? { price: c.close[c.close.length - 1], at: new Date(c.t[c.t.length - 1]).toISOString() } : null;
+    return q ? { symbol, source: "Yahoo", price: q.price, at: q.at, ageDays: ageOf(q.at) } : { symbol, source: "Yahoo", error: "leeg antwoord (geen koers in de reeks)" };
+  } catch (e) {
+    return { symbol, source: "Yahoo", error: (e as Error).message.slice(0, 160) };
+  }
+}
+
+async function probeStooq(symbol: string, fetchImpl: typeof fetch): Promise<Probe> {
+  try {
+    const res = await fetchImpl(`https://stooq.com/q/l/?s=${encodeURIComponent(symbol.toLowerCase())}&f=sd2t2ohlcv&h&e=csv`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) return { symbol, source: "Stooq", error: `HTTP ${res.status}` };
+    const text = await res.text();
+    const q = parseStooq(text, symbol);
+    return q ? { symbol, source: "Stooq", price: q.price, at: q.at, ageDays: ageOf(q.at) } : { symbol, source: "Stooq", error: `geen koers (${text.trim().split(/\r?\n/)[1]?.slice(0, 80) ?? "leeg"})` };
+  } catch (e) {
+    return { symbol, source: "Stooq", error: (e as Error).message.slice(0, 160) };
+  }
+}
+
+/**
+ * GET /api/robo/quotes-check: for every universe instrument what each source answered (main line + aliases, Stooq,
+ * every check listing; for gold also the gram price parts) and the verdict of the same check the daily run uses.
+ * Read-only: no state, no orders, no journal (23 Dec: from Railway no gold check source answered, and this sandbox
+ * cannot reach Yahoo or Stooq, so production has to say which sources work).
+ */
+export async function quotesDiagnostic(fetchImpl: typeof fetch = fetch): Promise<{ at: string; instruments: InstrumentProbe[] }> {
+  const now = new Date();
+  const rules = DEFAULT_RULES.price;
+  const instruments: InstrumentProbe[] = [];
+  for (const ins of Object.values(UNIVERSE)) {
+    const [main, stooq, listings] = await Promise.all([
+      Promise.all([ins.symbol, ...ins.aliases].map((s) => probeYahoo(s, fetchImpl))),
+      probeStooq(ins.symbol, fetchImpl),
+      Promise.all(ins.checkSymbols.map((s) => probeYahoo(s, fetchImpl))),
+    ]);
+    const mainQ = main.find((p) => p.price != null && (p.ageDays ?? 99) <= rules.maxAgeDays) ?? main.find((p) => p.price != null);
+    const qa: Quote | null = mainQ ? { price: mainQ.price!, at: mainQ.at!, source: `Yahoo ${mainQ.symbol}` } : null;
+    const qb = await checkQuote(ins.symbol, ins.checkSymbols, fetchImpl, rules.maxAgeDays);
+    const out: InstrumentProbe = { asset: ins.asset, isin: ins.isin, symbol: ins.symbol, main, stooq, listings, verdict: { ok: false, why: "" } };
+    if (ins.gramsPerUnit) {
+      const [parts, quotes] = await Promise.all([
+        Promise.all([probeYahoo("GC=F", fetchImpl), probeYahoo("EURUSD=X", fetchImpl), probeStooq("xauusd", fetchImpl), probeStooq("eurusd", fetchImpl)]),
+        metalQuotes("gold", fetchImpl),
+      ]);
+      out.gram = { parts, quotes };
+      out.verdict = checkGoldPrice(ins.symbol, qa, qb, quotes, ins.gramsPerUnit, now, rules);
+    } else {
+      const c = checkPrice(ins.symbol, qa, qb, now, rules);
+      out.verdict = c.ok ? { ...c, via: qb!.source } : c;
+    }
+    instruments.push(out);
+  }
+  return { at: now.toISOString(), instruments };
 }

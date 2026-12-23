@@ -27,6 +27,9 @@ export interface Instrument {
    * Every symbol here must be in LISTINGS under this ISIN (test/robo-listings.test.ts): on 23 Dec the check compared
    * X03G.DE (a different fund) with XGLE.MI and the Basis stayed in cash. */
   checkSymbols: string[];
+  /** Only for a gold claim (Xetra-Gold): grams of gold per unit, so the gram price of gold is an independent check
+   * source when no other listing answers (`checkGoldPrice`). */
+  gramsPerUnit?: number;
   isin: string;
   name: string;
   /** Yearly running cost in percent (TER), as assumed in the backtest. */
@@ -38,7 +41,7 @@ export interface Instrument {
 export const UNIVERSE: Record<Exclude<Asset, "crypto">, Instrument> = {
   equity: { asset: "equity", symbol: "VWCE.DE", aliases: [], checkSymbols: ["VWCE.MI"], isin: "IE00BK5BQT80", name: "Vanguard FTSE All-World UCITS ETF (USD) Accumulating", terPct: 0.22, tradeCostPct: 0.1 },
   bonds: { asset: "bonds", symbol: "XGLE.DE", aliases: ["DBXN.DE"], checkSymbols: ["XGLE.MI", "DBXN.SG"], isin: "LU0290355717", name: "Xtrackers II Eurozone Government Bond UCITS ETF 1C", terPct: 0.15, tradeCostPct: 0.1 },
-  gold: { asset: "gold", symbol: "4GLD.DE", aliases: [], checkSymbols: ["4GLD.SG", "4GLD.F", "4GLD.BE"], isin: "DE000A0S9GB0", name: "Xetra-Gold (fysiek goud, euro)", terPct: 0.25, tradeCostPct: 0.15 },
+  gold: { asset: "gold", symbol: "4GLD.DE", aliases: [], checkSymbols: ["4GLD.SG", "4GLD.F", "4GLD.BE"], gramsPerUnit: 1, isin: "DE000A0S9GB0", name: "Xetra-Gold (fysiek goud, euro)", terPct: 0.25, tradeCostPct: 0.15 },
   cash: { asset: "cash", symbol: "XEON.DE", aliases: [], checkSymbols: ["XEON.MI"], isin: "LU0290358497", name: "Xtrackers II EUR Overnight Rate Swap UCITS ETF 1C", terPct: 0.1, tradeCostPct: 0.03 },
 };
 
@@ -64,6 +67,9 @@ export const LISTINGS: Record<string, { symbol: string; venue: string; source: s
     { symbol: "4GLD.SG", venue: "Stuttgart", source: "justETF DE000A0S9GB0 (Stuttgart: 4GLD); TradingView SWB-4GLD" },
     { symbol: "4GLD.F", venue: "Frankfurt", source: "boerse-frankfurt.de/etf/xetra-gold" },
     { symbol: "4GLD.BE", venue: "Berlin", source: "TradingView BER-4GLD" },
+    // Not a listing: the gram price of gold (metalQuotes: Yahoo GC=F + EURUSD=X, Stooq XAUUSD + EURUSD) × 1, used when
+    // no other listing answers (23 Dec, Railway: Stooq and 4GLD.SG/.F/.BE all empty). See GOLD_GRAM_GAP_PCT.
+    { symbol: "gram", venue: "goudprijs per gram (spot)", source: "Xetra-Gold: each bond entitles to delivery of 1 gram of gold (Deutsche Börse/boerse-frankfurt Xetra-Gold dossier; xetra-gold.com FAQ); custody fee 0.025%/month billed by the depot bank, not taken from the claim (xetra-gold.com costs; test.de/broker pages), checked 23 Dec 2026" },
   ],
   LU0290358497: [
     { symbol: "XEON.DE", venue: "Xetra", source: "Xtrackers ticker XEON; live run 23 Dec: within 1% of XEON.MI" },
@@ -374,7 +380,7 @@ export function checkPrice(symbol: string, a: Quote | null, b: Quote | null, now
   const stale = [a, b].find((q) => age(q) > rules.maxAgeDays);
   if (stale) return { ok: false, why: `${symbol}: koers van ${stale.source} is ${age(stale).toFixed(1)} dagen oud` };
   const gap = Math.abs(a.price - b.price) / Math.min(a.price, b.price);
-  if (gap * 100 > rules.maxGapPct) return { ok: false, why: `${symbol}: ${a.source} ${a.price.toFixed(2)} en ${b.source} ${b.price.toFixed(2)} verschillen ${pct(gap)} (grens ${rules.maxGapPct}%)` };
+  if (gap * 100 > rules.maxGapPct) return { ok: false, why: `${symbol}: ${a.source} ${a.price.toFixed(2)} en ${b.source} ${b.price.toFixed(2)} verschillen ${pct(gap)} (grens ${String(rules.maxGapPct).replace(".", ",")}%)` };
   return { ok: true, price: a.price };
 }
 
@@ -630,6 +636,57 @@ export const METAL_LABEL: Record<Metal, string> = { gold: "goud", silver: "zilve
 /** Spot prices may differ a bit more between a futures price and a spot quote than between two ETF listings. */
 export const METAL_PRICE_RULES: Rules["price"] = { maxGapPct: 2, maxAgeDays: 4 };
 export const GOLD_MIN = 0, GOLD_MAX = 0.15;
+
+/**
+ * Xetra-Gold (DE000A0S9GB0) against the gram price of gold (23 Dec: from Railway no second listing of the bond answered).
+ * Evidence (checked 23 Dec 2026): every unit is a bond with a claim to delivery of exactly 1 gram of gold (issuer
+ * Deutsche Börse Commodities; Deutsche Börse's Xetra-Gold dossier and the issuer's FAQ); the custody fee (0.025% a month,
+ * 0.3% a year plus VAT) is billed to the holder by the depot bank and is NOT deducted from the 1-gram claim, so there is
+ * no fee drift to allow for: market makers keep the price at the gold price per gram (Xetra spread a few hundredths of
+ * a percent). What remains is timing and the source: Yahoo GC=F is the front COMEX future (a carry premium over spot of
+ * up to ~1% at today's rates), the run is at 16:47 Prague on 15-minute-delayed data, and EURUSD comes from the same
+ * feed. Hence 1.5%: tight enough to catch a wrong line (another fund, a stale price, a unit error of 31x or 1000x),
+ * wide enough for a future's premium on a calm day. The Stooq spot is preferred over the future when it answers.
+ */
+export const GOLD_GRAM_GAP_PCT = 1.5;
+
+/**
+ * The gram price of gold as a check quote per unit, from metalQuotes' [Yahoo future, Stooq spot]: if both answer they
+ * must agree (METAL_PRICE_RULES), then the spot one is used; one alone is used as is (its age is checked later).
+ */
+export function gramCheckQuote(spot: [Quote | null, Quote | null], gramsPerUnit: number, now: Date): { quote: Quote | null; why?: string } {
+  const [fut, sp] = spot;
+  if (fut && sp) {
+    const c = checkPrice("goud per gram", fut, sp, now, METAL_PRICE_RULES);
+    if (!c.ok) return { quote: null, why: c.why };
+  }
+  const pick = sp ?? fut;
+  if (!pick) return { quote: null };
+  return { quote: { price: pick.price * gramsPerUnit, at: pick.at, source: `goud per gram (${pick.source})` } };
+}
+
+/**
+ * Two-source check for a gold claim: a fresh other listing of the same bond first (1%, as every ETF); else the gram
+ * price of gold (GOLD_GRAM_GAP_PCT). Fixed order by availability, never by which one agrees. Without either it is
+ * still "maar één koersbron": the rule of two never drops.
+ */
+export function checkGoldPrice(
+  symbol: string, main: Quote | null, listing: Quote | null, spot: [Quote | null, Quote | null], gramsPerUnit: number, now: Date, rules: Rules["price"],
+): { ok: true; price: number; via: string } | { ok: false; why: string } {
+  const age = (q: Quote) => (now.getTime() - Date.parse(q.at)) / 86_400_000;
+  if (listing && age(listing) <= rules.maxAgeDays) {
+    const c = checkPrice(symbol, main, listing, now, rules);
+    return c.ok ? { ...c, via: listing.source } : c;
+  }
+  const g = gramCheckQuote(spot, gramsPerUnit, now);
+  if (g.quote) {
+    const c = checkPrice(symbol, main, g.quote, now, { ...rules, maxGapPct: GOLD_GRAM_GAP_PCT });
+    return c.ok ? { ...c, via: g.quote.source } : c;
+  }
+  if (g.why && main) return { ok: false, why: `${symbol}: geen andere notering bereikbaar en de goudprijs per gram is onzeker (${g.why})` };
+  const c = checkPrice(symbol, main, listing, now, rules); // only fails here: no listing, or a stale one (says how old)
+  return c.ok ? { ...c, via: listing?.source ?? "" } : c;
+}
 
 /** The profile's Basis with `goldShare` gold (0-15%), taken from or given to equity and bonds pro rata. */
 export function coreMixFor(profile: ProfileId, goldShare: number): Weights {

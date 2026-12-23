@@ -87,3 +87,37 @@ describe("robo quotes: fallbacks never drop the second source", () => {
     expect(await checkQuote("XGLE.DE", ["XGLE.MI"], net({}))).toBeNull();
   });
 });
+
+describe("robo quotes diagnostic (GET /api/robo/quotes-check): what every source answered, read-only", async () => {
+  const { quotesDiagnostic } = await import("../src/integrations/roboQuotes.js");
+  const day = 86_400_000;
+  const chart = (price: number, ageDays = 0) => JSON.stringify({ chart: { result: [{ meta: { currency: "EUR" }, timestamp: [Math.floor((Date.now() - ageDays * day) / 1000)], indicators: { quote: [{ close: [price] }] } }] } });
+  const today = new Date().toISOString().slice(0, 10);
+  const fake = (async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.includes("stooq.com")) {
+      if (url.includes("s=xauusd")) return new Response(`Symbol,Date,Time,Open,High,Low,Close,Volume\nXAUUSD,${today},16:00:00,1,1,1,4300,0\n`);
+      if (url.includes("s=eurusd")) return new Response(`Symbol,Date,Time,Open,High,Low,Close,Volume\nEURUSD,${today},16:00:00,1,1,1,1.16,0\n`);
+      return new Response("Symbol,Date,Time,Open,High,Low,Close,Volume\nX,N/D,N/D,N/D,N/D,N/D,N/D,N/D\n");
+    }
+    const sym = decodeURIComponent(url.split("/chart/")[1]?.split("?")[0] ?? "");
+    const prices: Record<string, number> = { "VWCE.DE": 140, "VWCE.MI": 140.2, "XGLE.DE": 220, "XGLE.MI": 220.5, "XEON.DE": 148, "XEON.MI": 148.1, "4GLD.DE": 119.5, "GC=F": 4310, "EURUSD=X": 1.16 };
+    if (sym === "4GLD.SG") return new Response("forbidden", { status: 403 });
+    return prices[sym] != null ? new Response(chart(prices[sym])) : new Response("not found", { status: 404 });
+  }) as typeof fetch;
+
+  it("lists main, Stooq and each check listing per instrument, with the error, and the verdict of the real check", async () => {
+    const d = await quotesDiagnostic(fake);
+    expect(d.instruments.map((i) => i.asset)).toEqual(["equity", "bonds", "gold", "cash"]);
+    const gold = d.instruments.find((i) => i.asset === "gold")!;
+    expect(gold.main[0]).toMatchObject({ symbol: "4GLD.DE", price: 119.5 });
+    expect(gold.stooq).toMatchObject({ symbol: "4GLD.DE", error: expect.stringMatching(/geen koers/) });
+    expect(gold.listings.map((l) => [l.symbol, l.price ?? l.error])).toEqual([["4GLD.SG", "HTTP 403"], ["4GLD.F", "HTTP 404"], ["4GLD.BE", "HTTP 404"]]);
+    expect(gold.gram!.parts.map((p) => p.symbol)).toEqual(["GC=F", "EURUSD=X", "xauusd", "eurusd"]);
+    expect(gold.gram!.quotes[1]?.price).toBeCloseTo(4300 / 1.16 / 31.1034768, 4);
+    expect(gold.verdict).toMatchObject({ ok: true, via: "goud per gram (Stooq XAUUSD)" });
+    const bonds = d.instruments.find((i) => i.asset === "bonds")!;
+    expect(bonds.verdict).toMatchObject({ ok: true, via: "Yahoo XGLE.MI" });
+    expect(bonds.gram).toBeUndefined();
+  });
+});

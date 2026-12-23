@@ -11,6 +11,7 @@ import { leversView, saveLeverSettings } from "./agents/roboLearning.js";
 import { buyPlan } from "./lib/roboBuyPlan.js";
 import { PROFILES, type ProfileId } from "./lib/robo.js";
 import { db } from "./db.js";
+import { quotesDiagnostic } from "./integrations/roboQuotes.js";
 
 /** Tax points on physical metal for the dashboard: to be checked, never advice. */
 export const METALS_TAX_NOTE =
@@ -106,6 +107,11 @@ export function roboRoutes(app: Express, requireAdmin: Mw) {
   app.delete("/api/robo/metals/:id", requireAdmin, async (req, res) => {
     const ok = await removeMetal(String(req.params.id));
     res.status(ok ? 200 : 404).json({ removed: ok });
+  });
+
+  /** Read-only: what every price source answers from this server, and the verdict of the robo's own check. */
+  app.get("/api/robo/quotes-check", requireAdmin, async (_req, res) => {
+    res.json(await quotesDiagnostic());
   });
 
   app.post("/api/robo/run", requireAdmin, async (_req, res) => {

@@ -100,7 +100,8 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
     expect(st.basisWaiting).toMatchObject({ since: "2026-12-23", runs: 1, warned: false });
     // the same day again counts once; one source unreachable is a failure too (never one price)
     gap = {};
-    const oneSource = (day: string) => deps(day, { check: async (s) => (s === "4GLD.DE" ? null : { price: px[s], at: at(day).toISOString(), source: "B" }) });
+    // (no listing of the gold bond and no gram price of gold either: since 23 Dec the gram price is gold's fallback)
+    const oneSource = (day: string) => deps(day, { check: async (s) => (s === "4GLD.DE" ? null : { price: px[s], at: at(day).toISOString(), source: "B" }), metal: async () => [null, null] });
     await robo.runRobo(oneSource("2026-12-23"));
     const r2 = await robo.runRobo(oneSource("2026-12-24"));
     // the Speelpot holds gold, so the whole run waits; the text still leads with the Basis
@@ -236,6 +237,35 @@ describe.skipIf(!url)("robo-investor daily run (database)", async () => {
     const r = await robo.runRobo(deps("2026-12-22"));
     expect(r.action).toBe("hold");
     expect(r.reason).toMatch(/T212_DEMO_API_KEY/);
+  });
+
+  it("Xetra-Gold's second price from the gram price of gold when no other listing answers (23 Dec, Railway): the Basis buys", async () => {
+    // no check listing for 4GLD.DE at all; gold spot €80/g (Yahoo) and €80,40/g (Stooq): one unit = 1 gram
+    metal = { gold: 80, silver: 1 };
+    const noGoldListing = (day: string) => deps(day, { check: async (s) => (s === "4GLD.DE" ? null : { price: px[s], at: at(day).toISOString(), source: "B" }) });
+    const r = await robo.runRobo(noGoldListing("2026-12-22"));
+    expect(r.action).toBe("start");
+    const b = await heldEur("basis");
+    expect(b.gold).toBeGreaterThan(400);
+    const gold = await db.roboOrder.findFirstOrThrow({ where: { asset: "gold", sleeve: "basis" } });
+    expect(gold.priceEur).toBe(80); // bought at the Xetra price, checked against the gram price
+    const snapW = await robo.loadState("papier", 10_000);
+    expect(snapW.priceVia?.gold).toBe("goud per gram (B)");
+  });
+
+  it("no gold listing and no gram price: the Basis still waits (the rule of two never drops)", async () => {
+    metal = { gold: null, silver: null };
+    const r = await robo.runRobo(deps("2026-12-22", { check: async (s) => (s === "4GLD.DE" ? null : { price: px[s], at: at("2026-12-22").toISOString(), source: "B" }) }));
+    expect(r.basis!.action).toBe("hold");
+    expect(r.basis!.reason).toMatch(/4GLD\.DE: maar één koersbron bereikbaar \(twee nodig\)/);
+    expect(await db.roboLot.count({ where: { sleeve: "basis", asset: "gold" } })).toBe(0);
+  });
+
+  it("gold 1.5% or more away from the gram price: no gold bought", async () => {
+    metal = { gold: 76, silver: 1 }; // 4GLD.DE at 80 is ~4,7% above €76,38/g
+    const r = await robo.runRobo(deps("2026-12-22", { check: async (s) => (s === "4GLD.DE" ? null : { price: px[s], at: at("2026-12-22").toISOString(), source: "B" }) }));
+    expect(r.basis!.reason).toMatch(/4GLD\.DE: A 80\.00 en goud per gram \(B\) 76\.38 verschillen 4,7% \(grens 1,5%\)/);
+    expect(await db.roboLot.count({ where: { asset: "gold" } })).toBe(0);
   });
 
   describe("Trading 212 demo (fake broker)", () => {
