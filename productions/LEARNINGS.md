@@ -358,6 +358,10 @@ From a video on the new rules for faceless channels. How they apply here:
 
 ## What If
 
+- 23 Dec (stats 00:41 UTC): 21 Shorts + 1 compilation, 12,669 views, 9 subscribers. Every Short since 18 Dec lands at
+  986-1,378 views (ice melted 1,147, Mariana Trench 1,068, sand at 99% c 986 after 7 h); the 15-min compilation has 0 views
+  after 1 day (long form gets no feed test yet). The floor holds whatever the topic, so tonight runs the optimiser's 5 test
+  arms (ep 51-55: short <=45 s, choice ending, hook without "what if", disappears, body) to find what lifts above ~1,200.
 - 22 Dec (What If-optimalisatie): before writing new What If Shorts, read `GET /api/whatif/optimiser` → `brief`: keep its
   `keep` choices (hook, topic, target length `lengthSeconds`, end question) and make the `next` Shorts as listed, with
   their exact `Test: …` line in the library note, so every test arm reaches 6 Shorts at 48 h. Upload hours are set by
