@@ -348,6 +348,19 @@ function learnedPanel(fb) {
   );
 }
 
+/** Keep going until N ideas pass (Jarne, 23 Dec: "blijf nadenken totdat ze mij op zijn minst 5 ideeën geven die erdoor geraken"). */
+export function untilPanel(u) {
+  const busy = u?.status === "bezig";
+  return h("div", { class: "panel", id: "idea-until" },
+    h("h3", { class: "flush" }, "Doordenken tot er genoeg door zijn"),
+    h("p", { class: busy ? "" : "muted" }, u ? `${u.line}${u.updatedAt ? ` · bijgewerkt ${ago(u.updatedAt)}` : ""}` : "Nog niet gedraaid."),
+    u?.titles?.length ? h("ul", {}, u.titles.map((t) => h("li", {}, t))) : null,
+    h("p", { class: "muted" }, "Elke ronde ~20 nieuwe ideeën uit telkens andere markten (hoogstens 1 juridisch), en leert van waarom de vorige ronde faalde. De lat zakt nooit; stopt na het maximum aantal rondes, bij het extra labbudget of als het dagbudget van de Brain bijna op is."),
+    busy ? null : h("div", { class: "idea-actions" },
+      [3, 5].map((n) => h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/idea-lab/until", { target: n }) }, `Denk door tot ${n} ideeën door zijn`))),
+  );
+}
+
 export async function renderIdeaLab() {
   const box = globalThis.document?.getElementById("idea-lab");
   if (!box) return;
@@ -360,7 +373,7 @@ export async function renderIdeaLab() {
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Wat voor ideeën wil je meer of minder?"),
       h("p", { class: "muted" }, `Zeg het in je eigen woorden, getypt of ingesproken. ${STEERS} Bij elk idee hieronder kan het ook apart.`),
-      opinionBox({ label: "Wat voor ideeën wil je meer/minder?", placeholder: "Bv. meer B2B-diensten voor advocaten, geen apps voor consumenten…", path: "/api/idea-lab/feedback", id: "opinion-general" }),
+      opinionBox({ label: "Wat voor ideeën wil je meer/minder?", placeholder: "Bv. meer ideeën voor makers en hobbyclubs, minder abonnementjes…", path: "/api/idea-lab/feedback", id: "opinion-general" }),
       fb.general?.length ? h("details", {}, h("summary", {}, `Wat je eerder zei (${fb.general.length})`), earlierFeedback(fb.general)) : null,
     ),
     learnedPanel(fb),
@@ -376,6 +389,7 @@ export async function renderIdeaLab() {
         [1, 2].map((n) => h("button", { class: `btn btn-sm ${v.settings.pitchesPerDay === n ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, "/api/idea-lab/settings", { pitchesPerDay: n }) }, `${n} pitch/dag`)),
       ),
     ),
+    untilPanel(v.until),
     h("div", { class: "panel" },
       h("h3", { class: "flush" }, "Scorebord"),
       h("p", { class: "muted" }, `Gekozen van wat je beoordeelde: ${pct(sb.acceptanceAll)} · gebouwd: ${sb.built ?? 0} · eerste euro: ${sb.firstEuro ? `${sb.firstEuro.title} (${eurc(sb.firstEuro.cents)})` : "nog niet"}`),

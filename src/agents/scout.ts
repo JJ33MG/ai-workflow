@@ -11,7 +11,7 @@ import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import { IDEA_KINDS, tasteDigest } from "../lib/ideas.js";
 import { queueIdea } from "../lib/notify.js";
 import { collectBriefingData, formatBriefing } from "./ceo.js";
-import { rebuildSteer, runCalibration, runLab, runResearch, runRetro, runTrendScout } from "./ideaLab.js";
+import { rebuildSteer, runCalibration, runLab, runResearch, runRetro, runTrendScout, runUntil } from "./ideaLab.js";
 import { analyseInbox } from "./ideaInbox.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -222,6 +222,9 @@ export const scoutAgent: AgentDefinition = {
   handlers: {
     idea_research: (_p, ctx) => runResearch({ log: ctx.log, taskId: ctx.taskId }),
     idea_lab: (_p, ctx) => runLab({ origin: "daily", log: ctx.log, taskId: ctx.taskId }),
+    // Jarne, 23 Dec: "blijf nadenken totdat ze mij op zijn minst 5 ideeën geven die erdoor geraken".
+    // From chat only "instructions" arrive ("tot er 5 door zijn"): the first number there is the target.
+    idea_until: (p, ctx) => runUntil({ target: p.target ?? (typeof p.instructions === "string" ? p.instructions.match(/\d+/)?.[0] : undefined), maxRounds: p.maxRounds, log: ctx.log, taskId: ctx.taskId }),
     idea_retro: (_p, ctx) => runRetro({ log: ctx.log, taskId: ctx.taskId }),
     // Jarne's feedback (22 Dec) becomes "Jarne wil / wil niet" for the generator and the critic.
     idea_feedback_learn: (_p, ctx) => rebuildSteer({ log: ctx.log, taskId: ctx.taskId }),
@@ -246,6 +249,7 @@ export const scoutAgent: AgentDefinition = {
     idea_research: "Elke nacht om 04:17: eerst zoekvraag (gratis: wat veel mensen zoeken of vragen met weinig goede antwoorden), dan bewijsbank aanvullen (web + X): ongewone producten en bedrijven die geld opbrachten, met bedrag en bron",
     idea_lab: "Elke ochtend om 06:37: ~20 ruwe ideeën, criticus + jouw smaak, debat over de top 5, hoogstens 2 pitches (na 08:00 op Telegram)",
     idea_retro: "Elke zondag om 05:23: wat gepitcht werd tegen wat jij koos; lessen en richtlijnen bijwerken, scorebord",
+    idea_until: "Op jouw vraag: ronde na ronde nieuwe ideeën uit telkens andere markten (hoogstens 1 juridisch per ronde), elke ronde leert van waarom de vorige faalden, tot er 5 (of het gevraagde aantal) door alle poorten en het debat zijn; stopt na 12 rondes, bij €2 extra labbudget of als het dagbudget van de Brain bijna op is",
     idea_calibrate: "Elke zondag om 05:53 en na elke retro: de criticus op de ijkset (Crash Explainer en de Datawinkel moeten slagen, jouw afgewezen ideeën falen); waarschuwt en zet slechte richtlijnen terug",
     trend_scout: "Elke nacht (met het onderzoek) en vóór elk lab: gratis kijken wat nu doorbreekt op Product Hunt, Hacker News, Reddit en YouTube populair; de sterkste trends gaan in de bewijsbank",
     idea_inbox: "Een video of link die jij naar het lab stuurt (Ideeën-pagina of Telegram): beelden, gesproken tekst of pagina bekijken en een oordeel tegen de ideeënlat; antwoord in Telegram",
@@ -254,6 +258,7 @@ export const scoutAgent: AgentDefinition = {
     weekly_review: "Op vraag: wat is traag, gaat mis of doe je nog met de hand, en de 3 beste verbeteringen aan de Brain",
     think_about: "Op jouw vraag over één onderwerp: eerst bewijs zoeken, dan het lab (kandidaten, criticus, debat), hoogstens 2 pitches",
   },
-  chatTasks: ["daily_ideas", "think_about"],
-  maxAttempts: { daily_ideas: 2, weekly_review: 2, think_about: 2, idea_research: 2, idea_lab: 2, idea_retro: 2, idea_calibrate: 2, idea_feedback_learn: 2, trend_scout: 2, idea_inbox: 2 },
+  // idea_until spends only within the lab's extra cap (max €3) and stops at 80% of the Brain's daily API budget.
+  chatTasks: ["daily_ideas", "think_about", "idea_until"],
+  maxAttempts: { daily_ideas: 2, weekly_review: 2, think_about: 2, idea_research: 2, idea_lab: 2, idea_retro: 2, idea_calibrate: 2, idea_feedback_learn: 2, trend_scout: 2, idea_inbox: 2, idea_until: 2 },
 };

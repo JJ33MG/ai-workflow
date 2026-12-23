@@ -393,4 +393,112 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect(text).toContain("€0 eenmalig + €10/maand vóór de eerste verkoop (hosting)");
     expect(text).toMatch(/Eerste klanten: .*onze ene mailbox/);
   });
+
+  // ---------- Ideas broad, not lawyers + keep going until N pass (Jarne, 23 Dec) ----------
+
+  const WORDS = ["falcon", "quartz", "meadow", "lantern", "harbor", "violet", "summit", "pebble", "ember", "tundra", "orchid", "canyon", "glacier", "saffron", "willow", "cobalt"];
+  /** A model whose generator writes 2 legal and 2 non-legal candidates per call, each round with new words; critic and debate pass everything alive. */
+  const roundAi = (o: { failAll?: boolean } = {}) => {
+    const prompts: { purpose: string; prompt: string }[] = [];
+    let gen = 0;
+    const base = fakeAi();
+    const ai: Ai = { ...base, json: (async (x: { purpose: string; prompt: string }) => {
+      prompts.push({ purpose: x.purpose, prompt: x.prompt });
+      calls.push(x.purpose);
+      await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 3, currency: "USD", note: x.purpose, occurredAt: NOW } });
+      if (x.purpose.startsWith("idea_lab_generate")) {
+        const g = gen++;
+        const w = (i: number, k = 0) => `${WORDS[(i * 4 + k) % WORDS.length]}${g}x${k}`;
+        const ev = o.failAll ? ["https://not-in-bank.com/x"] : [EV[0]];
+        const c = (i: number, kind: string, buyer: string, sector: string, market: string) => ({
+          title: `${w(i)} ${w(i, 1)} ${kind}`, oneLiner: `${w(i, 2)} ${w(i, 3)} for ${buyer}`, sells: kind, buyer, price: "$400", firstBuyers: "search pages",
+          advantage: "video pipeline", whyNotObvious: "x", sector, evidenceUrls: ev, market });
+        return { candidates: [
+          c(0, "Deposition Clips", "injury law firms", "legal", "creators"),
+          c(1, "Jury Boards", "trial attorneys", "legal", "legal"),
+          c(2, "Sourdough Coach", "home bakers", "food", "hobbies"),
+          c(3, "Creator Thumbnails", "small YouTubers", "creators", "creators"),
+        ] };
+      }
+      const passAll = (n: number) => Array.from({ length: n }, (_, index) => index);
+      if (x.purpose === "idea_lab_critic") return { reviews: passAll(4).map((index) => ({ index, scores: { novelty: 8, evidence: 7, timeToSale: 7, cost: 8, risk: 9, fit: 8 }, basic: false, local: false, unproven: false, needsAudience: false, banRisk: false, attack: "Wie betaalt?" })) };
+      if (x.purpose === "idea_lab_taste") return { judgements: passAll(4).map((index) => ({ index, taste: 8, reason: "ok" })) };
+      if (x.purpose === "idea_lab_debate") return { rounds: passAll(4).map((index) => ({ index, rebuttal: "r", verdict: "pass", scores: { novelty: 8, evidence: 7, timeToSale: 7, cost: 8, risk: 9, fit: 8 }, summary: "Staat." })) };
+      return (base.json as unknown as (y: unknown) => Promise<unknown>)(x);
+    }) as unknown as Ai["json"] };
+    return { ai, prompts };
+  };
+  const bank = async () => {
+    await db.ideaEvidence.create({ data: { url: EV[0], what: "Pet DNA kit comparison site", payer: "dog owners", amount: "$300k exit", source: "test" } });
+    for (let i = 0; i < 5; i++) await db.ideaEvidence.create({ data: { url: `https://x.com/filler/${i}`, what: "filler", payer: "x", amount: "$1", source: "test" } });
+  };
+
+  it("a lab round lets at most one legal candidate through and tells the generator which markets to cover", async () => {
+    await bank();
+    const { ai, prompts } = roundAi();
+    await lab.runLab({ now: NOW, ai });
+    const cands = await db.ideaCandidate.findMany();
+    const legal = cands.filter((c) => /Deposition|Jury/.test(c.title));
+    expect(legal.filter((c) => !(c.gates as string[]).length)).toHaveLength(1);
+    expect(legal.flatMap((c) => c.gates as string[]).join()).toMatch(/te veel juridisch/);
+    const gen = prompts.find((p) => p.purpose.startsWith("idea_lab_generate"))!.prompt;
+    expect(gen).toMatch(/MARKETS/);
+    expect(gen).toMatch(/At most ONE candidate in the whole round may be about lawyers/);
+  });
+
+  it("keeps going round after round until 5 passed, each round learning from why the last one failed", async () => {
+    await bank();
+    const { ai, prompts } = roundAi();
+    const r = await lab.runUntil({ target: 5, now: NOW, ai });
+    expect(r).toMatchObject({ status: "klaar", passed: 5, target: 5, round: 2 });
+    expect(await db.idea.count()).toBe(5);
+    expect(await db.ideaCandidate.count({ where: { runId: { startsWith: `until-${r.id}-r1-` } } })).toBe(4);
+    const gens = prompts.filter((p) => p.purpose === "idea_lab_generate_until");
+    expect(gens).toHaveLength(2);
+    expect(gens[0].prompt).not.toMatch(/AVOID/);
+    expect(gens[1].prompt).toMatch(/AVOID/);
+    expect(gens[1].prompt).toMatch(/Jury Boards"/);
+    expect(gens[1].prompt).toMatch(/te veel juridisch/);
+    expect((await getSetting<{ status: string }>(lab.UNTIL_KEY))?.status).toBe("klaar");
+    // The dashboard shows the progress line.
+    const v = JSON.parse(JSON.stringify(await lab.labView(NOW)));
+    expect(v.until.line).toBe("Klaar: 5 van 5 ideeën door na 2 rondes");
+    const g = globalThis as Record<string, unknown>;
+    g.Node = FakeNode;
+    g.document = { createElement: (t: string) => new FakeNode(t), createTextNode: (t: string) => new FakeNode("#text", t), getElementById: () => null };
+    // @ts-expect-error plain JS module without types
+    const { untilPanel } = await import("../src/dashboard/js/ideas.js");
+    expect(untilPanel({ ...v.until, status: "bezig", passed: 2, round: 4, line: "Bezig: 2 van 5 ideeën door, ronde 4 van 12" }).textContent).toContain("Bezig: 2 van 5 ideeën door, ronde 4 van 12");
+  });
+
+  it("stops at its maximum number of rounds when nothing passes (the bar never drops)", async () => {
+    await bank();
+    const { ai, prompts } = roundAi({ failAll: true });
+    const r = await lab.runUntil({ target: 5, maxRounds: 2, now: NOW, ai });
+    expect(r).toMatchObject({ status: "gestopt", passed: 0, round: 2, reason: "maximum van 2 rondes bereikt" });
+    expect(prompts.filter((p) => p.purpose === "idea_lab_critic")).toHaveLength(0);
+    expect(await db.idea.count()).toBe(0);
+  });
+
+  it("stops before a round when the Brain's day budget is nearly used, without a model call", async () => {
+    await bank();
+    await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 100_000, currency: "EUR", occurredAt: NOW } });
+    {
+      const { ai } = roundAi();
+      const r = await lab.runUntil({ target: 5, now: NOW, ai });
+      expect(r).toMatchObject({ status: "gestopt", round: 0, reason: expect.stringMatching(/dagbudget van de Brain bijna op/) });
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it("a retry continues today's unfinished run: same id, next round, passes counted from the database", async () => {
+    await bank();
+    const { setSetting } = await import("../src/db.js");
+    await db.ideaCandidate.create({ data: { day: "2026-12-15", runId: "until-abc-r1-x", origin: "until", title: "Earlier Winner", concept: {}, verdict: "pitched" } });
+    await setSetting(lab.UNTIL_KEY, { id: "abc", status: "bezig", target: 2, maxRounds: 12, round: 3, passed: 1, startedAt: NOW.toISOString() });
+    const { ai } = roundAi();
+    const r = await lab.runUntil({ target: 2, now: NOW, ai });
+    expect(r).toMatchObject({ id: "abc", status: "klaar", passed: 2, round: 4 });
+    expect(r.titles?.[0]).toBe("Earlier Winner");
+  });
 });

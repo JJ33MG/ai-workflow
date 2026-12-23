@@ -8,6 +8,7 @@ import { BUSINESSES } from "./businesses.js";
 import { LAB_KEY, labView, rebuildSteer, resendOpenPitches, revertGuidance } from "./agents/ideaLab.js";
 import { db, getSetting, setSetting } from "./db.js";
 import { labSettings } from "./lib/ideaLab.js";
+import { untilSettings } from "./lib/ideaDiversity.js";
 import { parseFeedback } from "./lib/ideaFeedback.js";
 import { recordFeedback } from "./lib/ideaVotes.js";
 
@@ -138,6 +139,13 @@ export function ideaLabRoutes(app: Express, requireAdmin: Mw) {
     await db.ideaEvidence.update({ where: { id: row.id }, data: { analysis: { ...a, status: "pending", error: undefined } as object } });
     await enqueue("scout", "idea_inbox", { id: row.id }, { maxAttempts: 2 });
     res.json({ message: "Opnieuw in de wachtrij" });
+  });
+
+  // Keep going until N ideas pass (Jarne, 23 Dec: "stop niet tot dat erdoor is"): one run at a time.
+  app.post("/api/idea-lab/until", requireAdmin, async (req, res) => {
+    const s = untilSettings({ target: (req.body as { target?: unknown })?.target });
+    const t = await enqueueOnce("scout", "idea_until", { target: s.target }, { maxAttempts: 2 });
+    res.json({ message: `Het lab denkt door tot ${s.target} ideeën door alle poorten zijn (hoogstens ${s.maxRounds} rondes)`, taskId: t.id });
   });
 
   app.post("/api/idea-lab/trends/run", requireAdmin, async (_req, res) => {

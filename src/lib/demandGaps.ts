@@ -44,21 +44,28 @@ export interface DemandGap {
   askedAt: string | null;
 }
 
-// ---------- seeds: where professional buyers ask (Idea bar: business buyers with a costly, recurring problem) ----------
+// ---------- seeds: where buyers ask, in as many different markets as possible ----------
+// Jarne, 23 Dec: "ik heb nooit gevraagd om iets met advocaten te doen; het mag zo breed mogelijk zijn". Until then these
+// lists held Lawyertalk, legaladvice, "how do lawyers", "how to explain to a jury" and "how to prove damage", and since
+// every candidate must start from a gap, most candidates became legal. Legal keeps one entry per list at most.
 
 /** Stack Exchange sites where people ask for things that do not exist yet or that nobody answers well. */
-export const SE_SITES = ["softwarerecs", "opendata", "law", "money", "workplace", "diy", "webapps", "gis", "travel", "pm", "ux", "freelancing"] as const;
-/** Subreddits of professional buyers (and the small-business crowd) who ask for tools and help. */
+export const SE_SITES = [
+  "softwarerecs", "opendata", "money", "workplace", "diy", "webapps", "travel", "cooking", "gardening", "pets", "fitness", "parenting",
+  "photo", "music", "boardgames", "outdoors", "academia", "expatriates", "freelancing", "law",
+] as const;
+/** Subreddits where buyers (businesses, creators, hobbyists, families) ask for tools and help. */
 export const SUBREDDITS = [
-  "smallbusiness", "Lawyertalk", "Insurance", "realtors", "Accounting", "Construction", "ecommerce", "msp", "PropertyManagement",
-  "Dentistry", "HVAC", "Bookkeeping", "logistics", "Truckers", "legaladvice", "Entrepreneur",
+  "smallbusiness", "Entrepreneur", "NewTubers", "podcasting", "Teachers", "homeschool", "HomeImprovement", "Landlord", "gardening",
+  "Parenting", "weddingplanning", "dogs", "fitness", "boardgames", "solotravel", "personalfinance", "realtors", "ecommerce",
+  "restaurantowners", "photography", "WeAreTheMusicMakers", "HVAC", "logistics", "Construction", "Insurance", "Accounting", "Lawyertalk",
 ] as const;
 /** Stems typed into a search box: the suggestions show what many people search after them. */
 export const SUGGEST_SEEDS = [
-  "is there a tool that", "is there software that", "how do lawyers", "how do insurance adjusters", "how do contractors prove",
-  "how do realtors", "how do accountants automatically", "how to visualize", "how to explain to a jury", "how to prove damage",
-  "where can i find data on", "api for", "how to show a client", "how to get evidence of", "how do property managers",
-  "how do trucking companies", "how to calculate", "animation of how",
+  "is there a tool that", "is there an app that", "is there software that", "how do youtubers", "how do teachers", "how do small businesses",
+  "how do landlords", "how do wedding planners", "how do dog owners", "how do contractors prove", "how do realtors", "how do coaches",
+  "how to visualize", "where can i find data on", "api for", "how to show a client", "how to calculate", "animation of how",
+  "how do i track my", "generator for",
 ] as const;
 /** Words that make a post a request for help or a tool (Reddit, HN). */
 export const ASK_RE = /\?|^(is there|are there|how (do|can|to|would)|what('s| is) the best|looking for|need (a|an|help)|any (tool|software|app|service)|recommend)/i;

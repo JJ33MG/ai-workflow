@@ -64,8 +64,11 @@ export const SEED_LESSONS: Omit<LessonLike, "status" | "support" | "against" | "
   { key: "taste-not-basic", kind: "taste", polarity: "avoid", rule: "Nooit het eerste idee dat iedereen heeft: als Jarne het in 5 minuten zelf had kunnen bedenken, is het te basic.", pattern: null,
     why: "Jarne 15 dec: twee batches afgewezen als \"super basic\", \"heel out of the box\" gevraagd." },
   { key: "taste-like-crash-explainer", kind: "taste", polarity: "prefer", pattern: null,
-    rule: "De lat is Crash Explainer: liefst een professionele zakelijke koper met geld en een terugkerend, duur probleem (advocaten, verzekeraars, aannemers, artsenpraktijken...) die $300-1.500 per opdracht betaalt voor iets dat alleen onze eigen productie (animatie, video, data, AI) snel en goedkoop maakt (2 verkopen van €1.500 zijn makkelijker dan 100 van €50). Een consumentenapp of een product met een eigen community mag ook, als het nieuw is, bewezen (iemand betaalt al voor iets gelijkaardigs) en zonder ban-risico; een dun abonnementje dat al honderd keer bestaat blijft te basic.",
+    rule: "De lat is Crash Explainer, in elke markt (niet de advocaten zelf: het gaat om verdienvermogen, originaliteit, lage startkosten en een eigen kanaal): liefst een koper met geld en een terugkerend, duur probleem (een kleine zaak, een maker, een vakman, een school, een club...) die $300-1.500 per opdracht betaalt voor iets dat alleen onze eigen productie (animatie, video, data, AI) snel en goedkoop maakt (2 verkopen van €1.500 zijn makkelijker dan 100 van €50). Een consumentenapp of een product met een eigen community mag ook, als het nieuw is, bewezen (iemand betaalt al voor iets gelijkaardigs) en zonder ban-risico; een dun abonnementje dat al honderd keer bestaat blijft te basic.",
     why: "Jarne 17 dec over de 10 beste ideeën: \"oké, maar het kan beter; niet zo goed als de Crash Explainer\". Verruimd 22 dec: \"niet altijd professionele kopers; het zou nice zijn om een app te creëren met een hele community\"." },
+  { key: "taste-broad-markets", kind: "taste", polarity: "prefer", pattern: null,
+    rule: "Zo breed mogelijk: elke ronde ideeën uit heel verschillende markten (consumenten, makers, kleine bedrijven, hobby's en communities, onderwijs, reizen, gezondheid, wonen, games, B2B-niches...), origineel en niet alledaags; hoogstens één juridisch idee per ronde, nooit de standaard.",
+    why: "Jarne 23 dec na een ronde van 20 vooral juridische kandidaten: \"ik heb nooit gevraagd om iets met advocaten te doen; het mag zo breed mogelijk zijn\"." },
   { key: "taste-own-channel", kind: "taste", polarity: "prefer", pattern: null,
     rule: "Een eigen weg naar de eerste klanten (zoekverkeer, een marktplaats, een community, een app store, partners) telt meer dan een idee dat alleen werkt via onze ene cold-mailbox (20 per dag, gedeeld met Crash Explainer en Failure Exhibits).",
     why: "Jarne 22 dec over Trial Consent Animations: \"we kunnen daar niet full aan werken: wachten op de e-mails, nog maar 20 per dag\"." },
@@ -138,6 +141,8 @@ export interface Concept {
   startCost?: StartCost;
   /** How the first customers are reached and whether that needs our one cold-mail mailbox (Idea bar widened, 22 Dec). */
   firstChannel?: FirstChannel;
+  /** The market slot it was made for (23 Dec: ideas broad, not lawyers; src/lib/ideaDiversity.ts). */
+  market?: string;
 }
 
 // ---------- the first-customer channel (Jarne, 22 Dec: "nog maar 20 [e-mails] per dag") ----------
@@ -336,6 +341,8 @@ export const CRITIC_RUBRIC = [
   "The bar is Crash Explainer, and professional buyers stay the PREFERRED shape: a business buyer with money and a recurring, costly problem pays $300-1,500 per job for something our production makes fast " +
     "(2 sales of €1,500 a month are easier than 100 of €50): score such ideas higher on fit and timeToSale. First buyers reached by e-mail the Brain sends itself to firms from public registers are a real path, within the mailbox's capacity. " +
     "A consumer app or a product with its own community can pass too (Jarne, 22 Dec), when it is new, proven (people already pay for something similar) and without ban risk.",
+  "The bar is about earning power, originality, a low start cost and an own channel, NOT about lawyers or any one sector (Jarne, 23 Dec: \"ik heb nooit gevraagd om iets met advocaten te doen\"): " +
+    "judge a candidate from any market by the same rubric; resembling Crash Explainer's buyers earns no extra points, and a fresh angle in a market we have not touched is worth more than another variant for the same buyers.",
   `A candidate passes with novelty >= ${MIN.novelty}, evidence >= ${MIN.evidence}, risk >= ${MIN.risk}, cost >= ${MIN.cost} and none of basic, local, unproven or banRisk.`,
 ].join("\n");
 
