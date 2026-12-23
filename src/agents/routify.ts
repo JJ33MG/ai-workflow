@@ -11,7 +11,7 @@ import { toDigest } from "../lib/notify.js";
 import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchPhase, type Playbook } from "../lib/routifyVideos.js";
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig, type RoutifyStats } from "../integrations/routify.js";
 import { runAdsWatch } from "./roamgemAds.js";
-import { pauseAdsTest, startAdsTest, verifyAdsLive } from "./roamgemAdsManager.js";
+import { pauseAdsTest, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const ROUTIFY_STATS_KEY = "routify.stats";
@@ -122,6 +122,8 @@ export const routifyAgent: AgentDefinition = {
     // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta, check it against what Jarne approved,
     // pause what differs. After every start, once a day from the watcher, and from the dashboard.
     ads_verify: (_p, ctx) => verifyAdsLive(ctx),
+    // 23 Dec (Jarne: "puntje 1 moet je aanpassen"): the running ads land on the planner with their video's route.
+    ads_links: (_p, ctx) => updateAdLinks(ctx),
     viral_research: (_p, ctx) => viralResearch(ctx),
     video_plans: (_p, ctx) => videoPlans(ctx),
     community_prize: async (_p, ctx) => {
@@ -135,13 +137,14 @@ export const routifyAgent: AgentDefinition = {
     ads_watch: "3× per dag: de reclametest (€8 per dag, 21 dagen, €168): uitgaven en klikken bij Meta naast trips, aanmeldingen en aankopen bij RoamGem; past de stopregels zelf toe (zet een verliezende advertentie uit; verhoogt nooit budget of limiet)",
     ads_start: "Start de reclametest (knop op het dashboard): campagne roamgem-test-jan met €8 per dag en een harde limiet van €168, één advertentie per mixvideo (RoamGem 39-43), daarna aan",
     ads_pause: "Pauzeert de hele reclametest (knop op het dashboard)",
+    ads_links: "Geeft de lopende advertenties hun eigen link: de planner met de route van hun video ingevuld (nieuwe creative per gewijzigde advertentie, Meta keurt opnieuw); zet niets aan of uit, raakt budget en doelgroep niet",
     ads_verify: "Na elke start en 1× per dag: leest de live campagne terug bij Meta (plaatsingen, landen, leeftijd, budget, limiet, teksten, knop, link, UTM, pixel) en vergelijkt met wat Jarne goedkeurde; pauzeert wat afwijkt, zet nooit iets aan",
     viral_research: "Elke maandag: wat gaat nu viraal op TikTok, Reels en Shorts (Grok op X, Claude op het web) en maakt er een playbook van",
     video_plans: "Ma, wo, vr: 3 videoscripts (hook, scènes per seconde, tekst, caption, hashtags); de afgewerkte video's komen apart naar jou ter goedkeuring",
     community_prize: "De 1e van de maand: de beste ontdekker van vorige maand; met jouw Goedkeuren krijgt die een jaar Plus",
   },
   chatTasks: ["sync_stats", "ads_watch", "viral_research", "video_plans"],
-  maxAttempts: { viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2 },
+  maxAttempts: { viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2, ads_links: 3 },
 };
 
 /** An approved script is kept for making; the finished video comes back to Jarne on its own, with sound, to approve. */

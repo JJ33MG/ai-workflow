@@ -21,7 +21,7 @@ import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calend
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
 import { adsFullView } from "./agents/roamgemAdsView.js";
-import { pickAdVideos, type ChosenAdVideo } from "./lib/roamgemAdsPlan.js";
+import { parseChosenVideos, pickAdVideos } from "./lib/roamgemAdsPlan.js";
 import { ADS_SETTINGS_KEY, adsSettings, type AdsSettings } from "./lib/roamgemAds.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
 import { decide, resendPending } from "./lib/approvals.js";
@@ -163,14 +163,21 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     res.json(next);
   });
   // The ad videos Jarne approved (22 Dec: the story videos replace the mix videos before the campaign starts).
+  // 23 Dec: each video may carry its route ({ from, to, days, vehicle }); the ad then lands on the planner with it filled in.
   app.post("/api/roamgem/ads/videos", requireAdmin, async (req, res) => {
-    const list = Array.isArray((req.body as { videos?: unknown })?.videos) ? ((req.body as { videos: ChosenAdVideo[] }).videos) : null;
-    if (!list) { res.status(400).json({ error: "videos: [{ name, videoUrl, primaryText }] is verplicht" }); return; }
-    const { videos, missing } = pickAdVideos([], list.map((v) => ({ name: String(v.name ?? ""), videoUrl: String(v.videoUrl ?? ""), primaryText: String(v.primaryText ?? "") })));
-    if (missing.length) { res.status(400).json({ error: `ongeldig: ${missing.join(", ")} (naam als slug, https-link, tekst)` }); return; }
+    const list = Array.isArray((req.body as { videos?: unknown })?.videos) ? ((req.body as { videos: unknown[] }).videos) : null;
+    if (!list) { res.status(400).json({ error: "videos: [{ name, videoUrl, primaryText, plan? }] is verplicht" }); return; }
+    const parsed = parseChosenVideos(list);
+    if (!parsed.ok) { res.status(400).json({ error: parsed.error }); return; }
     const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
-    await setSetting(ADS_SETTINGS_KEY, { ...raw, videos: videos.map(({ name, videoUrl, primaryText }) => ({ name, videoUrl, primaryText })) });
-    res.json({ videos });
+    await setSetting(ADS_SETTINGS_KEY, { ...raw, videos: parsed.videos });
+    res.json({ videos: pickAdVideos([], parsed.videos).videos });
+  });
+  // 23 Dec (Jarne: "puntje 1 moet je aanpassen"): move the running ads to their video's landing link (a new creative per
+  // changed ad, Meta reviews it again). Never switches anything on or off, never touches budget, cap or targeting.
+  app.post("/api/roamgem/ads/links", requireAdmin, async (_req, res) => {
+    await enqueueOnce("routify", "ads_links", {}, { maxAttempts: 3 });
+    res.json({ message: "De advertenties krijgen hun nieuwe link (de planner met de route van hun video)" });
   });
 
   // A written pitch (Jarne, 14 Dec): stored as an idea (origin "pitch") and queued for Telegram like Scout's ideas.

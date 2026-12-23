@@ -5,8 +5,8 @@
 // twice, the watcher pauses a losing ad itself, and the token never reaches a log, a setting or the digest.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  AD_VIDEOS, APPROVED_TOTAL_EUR, URL_TAGS, adFields, adNamesAreSlugs, adsetFields, budgetGuard, campaignFields, capFix,
-  compareLive, creativeFields, expectedLive, pauseActions, pickAdVideos, reviewOf, type LiveTree,
+  AD_VIDEOS, APPROVED_TOTAL_EUR, LANDING_URL, URL_TAGS, adFields, adLandingUrl, adNamesAreSlugs, adsetFields, budgetGuard, campaignFields, capFix,
+  compareLive, creativeFields, expectedLive, parseChosenVideos, pauseActions, pickAdVideos, reviewOf, validPlan, type LiveTree,
 } from "../src/lib/roamgemAdsPlan.js";
 import { adsSettings, type AdLine, type AdsetLine, type Finding } from "../src/lib/roamgemAds.js";
 import { scopesFor } from "../src/integrations/meta.js";
@@ -38,7 +38,7 @@ describe("the plan", () => {
       { name: "story-empty", videoUrl: "https://x/files/videos/s4.mp4", primaryText: "  " },
     ];
     const { videos, missing } = pickAdVideos([lib(39), lib(40)], chosen);
-    expect(videos).toEqual([{ name: "story-hallstatt", videoUrl: "https://x/files/videos/s1.mp4", primaryText: "We came for Hallstatt. We stayed for a lake 11 km away.", title: "story-hallstatt" }]);
+    expect(videos).toEqual([{ name: "story-hallstatt", videoUrl: "https://x/files/videos/s1.mp4", primaryText: "We came for Hallstatt. We stayed for a lake 11 km away.", title: "story-hallstatt", link: LANDING_URL }]);
     expect(missing).toEqual(["Bad Name!", "story-split", "story-empty"]);
     // Without a chosen list it keeps the mix videos.
     expect(pickAdVideos([lib(39)], []).videos.map((v) => v.name)).toEqual(["rg39-hallstatt"]);
@@ -60,7 +60,7 @@ describe("the plan", () => {
     expect(a).toMatchObject({ campaign_id: "C1", status: "PAUSED", optimization_goal: "LANDING_PAGE_VIEWS", billing_event: "IMPRESSIONS", destination_type: "WEBSITE", dsa_beneficiary: "RoamGem", dsa_payor: "Mignon" });
     expect(a).not.toHaveProperty("daily_budget"); // the budget sits on the campaign only
     expect(JSON.parse(a.targeting)).toMatchObject({ geo_locations: { countries: ["NL", "BE", "DE", "AT", "GB"] }, age_min: 25, age_max: 65, publisher_platforms: ["instagram", "facebook"], instagram_positions: ["reels", "story"], facebook_positions: ["facebook_reels", "story"] });
-    const cr = creativeFields({ name: "rg40-garda", videoUrl: "v", primaryText: "Hi", title: "t" }, { videoId: "V1", imageUrl: "https://i", pageId: "P1", instagramId: "IG1" });
+    const cr = creativeFields({ name: "rg40-garda", videoUrl: "v", primaryText: "Hi", title: "t", link: LANDING_URL }, { videoId: "V1", imageUrl: "https://i", pageId: "P1", instagramId: "IG1" });
     expect(JSON.parse(cr.object_story_spec)).toEqual({ page_id: "P1", instagram_user_id: "IG1", video_data: { video_id: "V1", image_url: "https://i", message: "Hi", title: "Plan your road trip free", call_to_action: { type: "LEARN_MORE", value: { link: "https://roamgem.com/plan" } } } });
     expect(cr.url_tags).toBe(URL_TAGS);
     expect(URL_TAGS).toBe("utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=roamgem-test-jan&utm_content={{ad.name}}");
@@ -220,6 +220,87 @@ describe("reading the live campaign back (Ad videos first, 22 Dec: \"dan moet ji
   });
 });
 
+// 23 Dec (Jarne: "puntje 1 moet je aanpassen"): 56 clicks / ~80 real visits gave 2 trips on the empty planner, so every ad
+// lands on the planner with the route of ITS video filled in (RoamGem reads /plan?from=&to=&days=&vehicle=).
+describe("landing on the planner with the video's route (23 Dec)", () => {
+  it("adLandingUrl: no plan = the plain planner; a plan = from, to, days, vehicle (car by default), encoded", () => {
+    expect(adLandingUrl()).toBe("https://roamgem.com/plan");
+    expect(adLandingUrl(undefined)).toBe(LANDING_URL);
+    expect(adLandingUrl({ from: "Munich", to: "Hallstatt", days: 3 })).toBe("https://roamgem.com/plan?from=Munich&to=Hallstatt&days=3&vehicle=car");
+    const u = adLandingUrl({ from: "Innsbruck", to: "Cortina d'Ampezzo", days: 2, vehicle: "campervan" });
+    expect(u).toBe("https://roamgem.com/plan?from=Innsbruck&to=Cortina+d%27Ampezzo&days=2&vehicle=campervan");
+    // RoamGem's planFromQuery reads it back exactly.
+    const q = new URL(u).searchParams;
+    expect([q.get("from"), q.get("to"), q.get("days"), q.get("vehicle")]).toEqual(["Innsbruck", "Cortina d'Ampezzo", "2", "campervan"]);
+    expect(u).not.toMatch(/utm_/); // the UTM stays in url_tags
+  });
+
+  it("an invalid plan falls back to the plain planner (empty to, days not 1-30, unknown vehicle)", () => {
+    for (const bad of [
+      { from: "Munich", to: "  ", days: 3 },
+      { from: "Munich", to: "Hallstatt", days: 0 },
+      { from: "Munich", to: "Hallstatt", days: 31 },
+      { from: "Munich", to: "Hallstatt", days: 2.5 },
+      { from: "Munich", to: "Hallstatt", days: 3, vehicle: "bike" },
+      null, "Hallstatt", { to: 5, days: 3 },
+    ]) {
+      expect(validPlan(bad)).toBeNull();
+      expect(adLandingUrl(bad as never)).toBe(LANDING_URL);
+    }
+    expect(validPlan({ from: " Munich ", to: " Hallstatt ", days: 3 })).toEqual({ from: "Munich", to: "Hallstatt", days: 3, vehicle: "car" });
+  });
+
+  it("pickAdVideos gives each chosen video its link; the mix videos keep the plain planner; the creative uses it", () => {
+    const chosen = [
+      { name: "story-hallstatt", videoUrl: "https://x/s1.mp4", primaryText: "Hallstatt", plan: { from: "Munich", to: "Hallstatt", days: 3 } },
+      { name: "story-split", videoUrl: "https://x/s2.mp4", primaryText: "Split", plan: { from: "Zagreb", to: "Split", days: 99 } },
+      { name: "story-lagos", videoUrl: "https://x/s3.mp4", primaryText: "Lagos" },
+    ];
+    const { videos } = pickAdVideos([], chosen);
+    expect(videos.map((v) => v.link)).toEqual(["https://roamgem.com/plan?from=Munich&to=Hallstatt&days=3&vehicle=car", LANDING_URL, LANDING_URL]);
+    expect(pickAdVideos([lib(39)]).videos[0].link).toBe(LANDING_URL);
+    const cr = creativeFields(videos[0], { videoId: "V1", imageUrl: "https://i", pageId: "P1", instagramId: null });
+    expect(JSON.parse(cr.object_story_spec).video_data.call_to_action).toEqual({ type: "LEARN_MORE", value: { link: videos[0].link } });
+    expect(cr.url_tags).toBe(URL_TAGS);
+  });
+
+  it("the read-back checks each ad against its own link; an old plain-planner link is reported but not paused (it still lands on our planner)", () => {
+    const link = "https://roamgem.com/plan?from=Munich&to=Hallstatt&days=3&vehicle=car";
+    const exp = approved({ videos: [{ name: "story-hallstatt", primaryText: "We came for Hallstatt.", link }, { name: "story-split", primaryText: "Split at dawn." }] });
+    expect(exp.ads.map((a) => a.link)).toEqual([link, LANDING_URL]);
+    // Live still has the old plain link on story-hallstatt: a mismatch, no pause.
+    expect(compareLive(exp, goodLive()).map((m) => `${m.name}:${m.field}:${m.pause}:${m.expected}`)).toEqual([`story-hallstatt:link:false:${link}`]);
+    // Live has the new link: all good.
+    const live = goodLive();
+    (live.ads[0].creative!.object_story_spec as { video_data: { call_to_action: { value: { link: string } } } }).video_data.call_to_action.value.link = link;
+    expect(compareLive(exp, live)).toEqual([]);
+    // A link off our planner pauses the ad.
+    (live.ads[0].creative!.object_story_spec as { video_data: { call_to_action: { value: { link: string } } } }).video_data.call_to_action.value.link = "https://elsewhere.com/";
+    expect(compareLive(exp, live).map((m) => `${m.field}:${m.pause}`)).toEqual(["link:true"]);
+  });
+
+  it("the videos route keeps a valid plan and refuses an invalid one", () => {
+    const ok = parseChosenVideos([{ name: "story-split", videoUrl: "https://x/s.mp4", primaryText: "Split", plan: { from: "Zagreb", to: "Split", days: 3 } }, { name: "story-lagos", videoUrl: "https://x/l.mp4", primaryText: "Lagos" }]);
+    expect(ok).toEqual({ ok: true, videos: [
+      { name: "story-split", videoUrl: "https://x/s.mp4", primaryText: "Split", plan: { from: "Zagreb", to: "Split", days: 3, vehicle: "car" } },
+      { name: "story-lagos", videoUrl: "https://x/l.mp4", primaryText: "Lagos" },
+    ] });
+    const bad = parseChosenVideos([{ name: "story-split", videoUrl: "https://x/s.mp4", primaryText: "Split", plan: { from: "Zagreb", to: "Split", days: 40 } }]);
+    expect(bad.ok).toBe(false);
+    expect(!bad.ok && bad.error).toMatch(/story-split.*plan/);
+    const badVideo = parseChosenVideos([{ name: "Bad Name", videoUrl: "https://x/s.mp4", primaryText: "x" }]);
+    expect(!badVideo.ok && badVideo.error).toMatch(/Bad Name/);
+  });
+
+  it("the 23 Dec plans file covers the 5 live story ads with valid plans", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const data = JSON.parse(await readFile(new URL("../docs/roamgem-ads-plans-23dec.json", import.meta.url), "utf8")) as { plans: Record<string, unknown> };
+    expect(Object.keys(data.plans).sort()).toEqual(["story-braies", "story-dolomites", "story-hallstatt", "story-lagos", "story-split"]);
+    for (const p of Object.values(data.plans)) expect(validPlan(p)).not.toBeNull();
+    expect(adLandingUrl(data.plans["story-braies"] as never)).toBe("https://roamgem.com/plan?from=Innsbruck&to=Cortina+d%27Ampezzo&days=2&vehicle=car");
+  });
+});
+
 /** A small fake of the Marketing API: objects by id, names, and every call recorded (with its body). */
 function fakeGraph(opts: { permissions?: string[]; currency?: string } = {}) {
   const calls: { method: string; path: string; body: Record<string, string>; raw: string }[] = [];
@@ -267,7 +348,7 @@ function fakeGraph(opts: { permissions?: string[]; currency?: string } = {}) {
 
 describe.skipIf(!url)("the ads manager", async () => {
   const { setSetting, getSetting } = await import("../src/db.js");
-  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday } = await import("../src/agents/roamgemAdsManager.js");
+  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday, updateAdLinks } = await import("../src/agents/roamgemAdsManager.js");
   const { runAdsWatch } = await import("../src/agents/roamgemAds.js");
   const { ADS_SETTINGS_KEY, ADS_STATE_KEY } = await import("../src/lib/roamgemAds.js");
   const { ADS_SETUP_KEY } = await import("../src/lib/roamgemAdsPlan.js");
@@ -349,6 +430,73 @@ describe.skipIf(!url)("the ads manager", async () => {
     expect(stored).not.toContain(TOKEN);
     // The token travels in the POST body, never in a POST URL.
     expect(g.calls.filter((c) => c.method === "POST").every((c) => !c.raw.split(" ")[0].includes(TOKEN))).toBe(true);
+  });
+
+  it("23 Dec: an existing ad whose link changed gets a new creative (same video) and is updated; a re-run changes nothing; never budget, targeting or status", async () => {
+    const g = fakeGraph();
+    const story = (plan?: Record<string, unknown>) => [
+      { name: "story-hallstatt", videoUrl: "https://x/s1.mp4", primaryText: "Hallstatt", ...(plan ? { plan } : {}) },
+      { name: "story-lagos", videoUrl: "https://x/s2.mp4", primaryText: "Lagos" },
+    ];
+    await setSetting(ADS_SETTINGS_KEY, { videos: story() });
+    await startAdsTest({ log }, deps(g.fetchFn));
+    const first = (await getSetting<{ ads: Record<string, string>; creatives: Record<string, string>; videos: Record<string, string>; links?: Record<string, string> }>(ADS_SETUP_KEY))!;
+    expect(first.links).toEqual({ "story-hallstatt": LANDING_URL, "story-lagos": LANDING_URL });
+    // What the 5 live ads look like today: built before links were tracked.
+    await setSetting(ADS_SETUP_KEY, { ...first, links: undefined });
+
+    await setSetting(ADS_SETTINGS_KEY, { ...(await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)), videos: story({ from: "Munich", to: "Hallstatt", days: 3 }) });
+    const before = g.calls.length;
+    const s = await updateAdLinks({ log }, deps(g.fetchFn));
+    const posts = g.calls.slice(before).filter((c) => c.method === "POST");
+    const link = "https://roamgem.com/plan?from=Munich&to=Hallstatt&days=3&vehicle=car";
+    expect(posts.map((c) => c.path)).toEqual(["act_5550001112/adcreatives", first.ads["story-hallstatt"]]);
+    expect(JSON.parse(posts[0].body.object_story_spec).video_data).toMatchObject({ video_id: first.videos["story-hallstatt"], call_to_action: { value: { link } } });
+    expect(posts[0].body.url_tags).toBe(URL_TAGS);
+    expect(g.calls.slice(before).some((c) => c.method === "POST" && c.path.endsWith("/advideos"))).toBe(false); // the uploaded video is reused
+    const newCreative = JSON.parse(posts[1].body.creative).creative_id;
+    expect(Object.keys(posts[1].body).sort()).toEqual(["access_token", "creative"]);
+    expect(s.creatives["story-hallstatt"]).toBe(newCreative);
+    expect(s.links).toEqual({ "story-hallstatt": link, "story-lagos": LANDING_URL });
+    for (const c of posts) expect(c.body).not.toHaveProperty("status");
+
+    // The read-back now agrees with Meta.
+    const v = await verifyAdsLive({ log }, deps(g.fetchFn));
+    expect(v.mismatches).toEqual([]);
+
+    // Idempotent: nothing left to change, in the link update and in a Start re-run.
+    const n = g.calls.length;
+    await updateAdLinks({ log }, deps(g.fetchFn));
+    expect(g.calls.slice(n).filter((c) => c.method === "POST")).toEqual([]);
+    await startAdsTest({ log }, deps(g.fetchFn));
+    expect(g.calls.slice(n).filter((c) => c.method === "POST").every((c) => c.body.status === "ACTIVE")).toBe(true);
+    expect(JSON.stringify([await getSetting(ADS_SETUP_KEY), logs])).not.toContain(TOKEN);
+  });
+
+  it("23 Dec: Start re-run also relinks an existing ad; a paused campaign stays paused by the link update; DRY_RUN lists the calls", async () => {
+    const g = fakeGraph();
+    await setSetting(ADS_SETTINGS_KEY, { videos: [{ name: "story-split", videoUrl: "https://x/s.mp4", primaryText: "Split" }] });
+    await startAdsTest({ log }, deps(g.fetchFn));
+    await pauseAdsTest({ log }, deps(g.fetchFn));
+    const setup = (await getSetting<{ ads: Record<string, string>; campaignId: string }>(ADS_SETUP_KEY))!;
+    await setSetting(ADS_SETTINGS_KEY, { ...(await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)), videos: [{ name: "story-split", videoUrl: "https://x/s.mp4", primaryText: "Split", plan: { from: "Zagreb", to: "Split", days: 3 } }] });
+
+    // DRY_RUN: the creative and the ad update are listed, nothing is called.
+    const fetchFn = vi.fn();
+    const dry = await updateAdLinks({ log }, deps(fetchFn as never, { dryRun: true }));
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(dry.dryRun?.map((c) => `${c.method} ${c.path}`)).toEqual(["POST act_5550001112/adcreatives", `POST ${setup.ads["story-split"]}`]);
+    const dryStart = await startAdsTest({ log }, deps(fetchFn as never, { dryRun: true }));
+    expect(dryStart.dryRun?.map((c) => `${c.method} ${c.path}`).slice(2)).toEqual(["POST act_5550001112/adcreatives", `POST ${setup.ads["story-split"]}`]);
+    await setSetting(ADS_SETUP_KEY, { ...(await getSetting<Record<string, unknown>>(ADS_SETUP_KEY)), status: "paused", dryRun: undefined });
+
+    // The link update never switches anything on.
+    const before = g.calls.length;
+    const s = await updateAdLinks({ log }, deps(g.fetchFn));
+    expect(s.status).toBe("paused");
+    expect(g.calls.slice(before).some((c) => c.method === "POST" && c.body.status)).toBe(false);
+    expect(g.objects.get(setup.campaignId)?.status).toBe("PAUSED");
+    expect(s.links?.["story-split"]).toBe("https://roamgem.com/plan?from=Zagreb&to=Split&days=3&vehicle=car");
   });
 
   it("a pause pressed while it builds wins: nothing is switched on; a later Start switches it on (Jarne, 22 Dec)", async () => {

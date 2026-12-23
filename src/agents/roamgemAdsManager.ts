@@ -17,7 +17,7 @@ import { videoLibrary } from "../lib/videoPosts.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { ADS_SETTINGS_KEY, adsSettings } from "../lib/roamgemAds.js";
 import {
-  ADS_SETUP_KEY, ADSET_NAME, DEFAULT_PIXEL_ID, type AdVideo, type Fields, type LiveAd, type LiveAdset, type LiveCampaign,
+  ADS_SETUP_KEY, ADSET_NAME, DEFAULT_PIXEL_ID, LANDING_URL, type AdVideo, type Fields, type LiveAd, type LiveAdset, type LiveCampaign,
   type ManagerSettings, type Mismatch, type ReviewLine,
   adFields, adsetFields, budgetGuard, campaignFields, capFix, compareLive, creativeFields, expectedLive, pickAdVideos, reviewOf,
 } from "../lib/roamgemAdsPlan.js";
@@ -35,6 +35,11 @@ export interface AdsSetup {
   videos: Record<string, string>;
   creatives: Record<string, string>;
   ads: Record<string, string>;
+  /**
+   * The landing link each ad's current creative carries (23 Dec: the planner with its video's route). A missing entry is
+   * LANDING_URL: every ad built before 23 Dec has that plain link.
+   */
+  links?: Record<string, string>;
   startedAt?: string;
   pausedAt?: string;
   /** What the Brain paused itself (stop rules), newest first. */
@@ -105,6 +110,9 @@ async function call<T>(deps: ManagerDeps, token: string, method: "GET" | "POST",
   return body;
 }
 
+/** The link an ad's stored creative carries (missing = the plain planner, what every ad before 23 Dec was built with). */
+export const linkOf = (setup: Pick<AdsSetup, "links">, name: string) => setup.links?.[name] ?? LANDING_URL;
+
 const emptySetup = (now: Date): AdsSetup => ({ status: "idle", updatedAt: now.toISOString(), videos: {}, creatives: {}, ads: {} });
 export const adsSetupView = async () => (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(new Date(0));
 
@@ -118,7 +126,7 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
   // When Jarne pressed Start (a retry of the same task keeps this time): a pause pressed after it wins.
   const since = Date.parse(opts.requestedAt ?? "") || deps.now.getTime();
   const prev = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(deps.now);
-  const setup: AdsSetup = { ...prev, videos: { ...prev.videos }, creatives: { ...prev.creatives }, ads: { ...prev.ads }, dryRun: undefined, updatedAt: deps.now.toISOString() };
+  const setup: AdsSetup = { ...prev, videos: { ...prev.videos }, creatives: { ...prev.creatives }, ads: { ...prev.ads }, links: { ...prev.links }, dryRun: undefined, updatedAt: deps.now.toISOString() };
   const save = async (patch: Partial<AdsSetup>) => {
     // A pause Jarne pressed after this run began is never overwritten by the build's own progress saves.
     const stored = await getSetting<AdsSetup>(ADS_SETUP_KEY);
@@ -154,6 +162,11 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
       { method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/adsets`, fields: adsetFields(ph("campaign_id"), settings) },
     ];
     for (const v of videos) {
+      // An ad that exists already: only a new creative + the ad update when its link changed (23 Dec), else nothing.
+      if (prev.ads[v.name]) {
+        if (linkOf(prev, v.name) !== v.link) plan.push(...relinkPlan(v, prev, settings.adAccountId ?? ph("act_id")));
+        continue;
+      }
       plan.push({ method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/advideos`, fields: { file_url: v.videoUrl, name: v.name } });
       plan.push({ method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/adcreatives`, fields: creativeFields(v, { videoId: ph(`video_${v.name}`), imageUrl: ph("thumbnail"), pageId: ph("page_id"), instagramId: ph("instagram_user_id") }) });
       plan.push({ method: "POST", path: `${settings.adAccountId ?? ph("act_id")}/ads`, fields: adFields(v.name, ph("adset_id"), ph(`creative_${v.name}`), pixelId) });
@@ -208,9 +221,19 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
     const existing = await g<{ data?: { id: string; name: string }[] }>("GET", `${adsetId}/ads`, { fields: "id,name" });
     for (const v of videos) {
       const hit = existing.data?.find((a) => a.name === v.name);
-      if (hit) { setup.ads[v.name] = hit.id; continue; }
-      const creativeId = setup.creatives[v.name] ?? (await makeCreative(v, account, conn, setup, g, deps));
+      if (hit) {
+        setup.ads[v.name] = hit.id;
+        // 23 Dec: an existing ad whose link changed gets a new creative (same uploaded video) and points to it.
+        if (linkOf(setup, v.name) !== v.link) await relinkAd(v, hit.id, account, conn, setup, g, deps);
+        else setup.links = { ...setup.links, [v.name]: v.link };
+        await save({});
+        continue;
+      }
+      // A creative left from an earlier run is only reused when it carries this video's current link.
+      const cached = setup.creatives[v.name] && linkOf(setup, v.name) === v.link ? setup.creatives[v.name] : null;
+      const creativeId = cached ?? (await makeCreative(v, account, conn, setup, g, deps));
       setup.creatives[v.name] = creativeId;
+      setup.links = { ...setup.links, [v.name]: v.link };
       await save({});
       setup.ads[v.name] = (await g<{ id: string }>("POST", `${account}/ads`, adFields(v.name, adsetId, creativeId, settings.pixelId?.trim() || DEFAULT_PIXEL_ID))).id;
       await save({});
@@ -249,8 +272,7 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
 }
 
 async function makeCreative(
-  v: AdVideo, account: string, conn: { pageId: string; instagramId: string | null }, setup: AdsSetup,
-  g: <T>(method: "GET" | "POST", path: string, fields?: Fields) => Promise<T>, deps: ManagerDeps,
+  v: AdVideo, account: string, conn: { pageId: string; instagramId: string | null }, setup: AdsSetup, g: Graph, deps: ManagerDeps,
 ): Promise<string> {
   let videoId = setup.videos[v.name];
   if (!videoId) {
@@ -273,6 +295,96 @@ async function makeCreative(
   }
   if (!imageUrl) throw new Error(`video ${v.name} is nog niet verwerkt door Meta; de taak probeert het straks opnieuw`);
   return (await g<{ id: string }>("POST", `${account}/adcreatives`, creativeFields(v, { videoId, imageUrl, pageId: conn.pageId, instagramId: conn.instagramId }))).id;
+}
+
+type Graph = <T>(method: "GET" | "POST", path: string, fields?: Fields) => Promise<T>;
+
+/** The two calls that move an existing ad to its new link: a new creative from the same uploaded video, then the ad update. */
+function relinkPlan(v: AdVideo, setup: AdsSetup, account: string): { method: string; path: string; fields: Fields }[] {
+  return [
+    { method: "POST", path: `${account}/adcreatives`, fields: creativeFields(v, { videoId: setup.videos[v.name] ?? `<video_${v.name}>`, imageUrl: "<thumbnail>", pageId: "<page_id>", instagramId: "<instagram_user_id>" }) },
+    { method: "POST", path: setup.ads[v.name], fields: { creative: JSON.stringify({ creative_id: `<creative_${v.name}>` }) } },
+  ];
+}
+
+/**
+ * Point an existing ad at a new creative with the video's current link (23 Dec). Only the creative changes: no status,
+ * budget, targeting or pixel is sent, so a paused ad stays paused. Meta reviews the ad again after this.
+ */
+async function relinkAd(v: AdVideo, adId: string, account: string, conn: { pageId: string; instagramId: string | null }, setup: AdsSetup, g: Graph, deps: ManagerDeps): Promise<void> {
+  const creativeId = await makeCreative(v, account, conn, setup, g, deps);
+  await g("POST", adId, { creative: JSON.stringify({ creative_id: creativeId }) });
+  setup.creatives[v.name] = creativeId;
+  setup.links = { ...setup.links, [v.name]: v.link };
+}
+
+/**
+ * Move the running ads to their video's landing link (Jarne, 23 Dec: "puntje 1 moet je aanpassen": land on the planner
+ * with the route of the ad's video, not the empty planner). Task routify:ads_links, POST /api/roamgem/ads/links. Only for
+ * ads that exist and whose stored link differs: a new creative (same uploaded video) and the ad update. It never switches
+ * anything on or off and never touches the campaign, ad set, budget, cap or targeting; a re-run with the same links does
+ * nothing. DRY_RUN lists the calls. Afterwards the read-back from Meta is queued.
+ */
+export async function updateAdLinks(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<AdsSetup> {
+  const setup = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+  if (!setup?.adsetId || !Object.keys(setup.ads ?? {}).length) {
+    await ctx.log.info("RoamGem-reclame: geen advertenties om een nieuwe link te geven", undefined, ctx.taskId);
+    return setup ?? emptySetup(deps.now);
+  }
+  const work: AdsSetup = { ...setup, videos: { ...setup.videos }, creatives: { ...setup.creatives }, ads: { ...setup.ads }, links: { ...setup.links } };
+  const settings = await managerSettings();
+  const { videos } = pickAdVideos(await deps.library(), settings.videos ?? []);
+  const todo = videos.filter((v) => work.ads[v.name] && linkOf(work, v.name) !== v.link);
+  for (const v of videos) if (work.ads[v.name] && !todo.includes(v)) work.links![v.name] = v.link;
+  // Store only what this run owns: a status or pause written meanwhile (Jarne's pause button) always stays.
+  const save = async (extra: Partial<AdsSetup> = {}) => {
+    const cur = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+    const next = { ...cur, videos: work.videos, creatives: work.creatives, links: work.links, ...extra, updatedAt: deps.now.toISOString() };
+    await setSetting(ADS_SETUP_KEY, next);
+    return next;
+  };
+  const account = work.adAccountId ?? settings.adAccountId;
+  if (!todo.length) {
+    await ctx.log.info("RoamGem-reclame: alle advertenties hebben al hun link", undefined, ctx.taskId);
+    return save();
+  }
+  if (!account) {
+    await ctx.log.warn("RoamGem-reclame: geen advertentieaccount bekend, links niet bijgewerkt", undefined, ctx.taskId);
+    return setup;
+  }
+  if (deps.dryRun) {
+    const plan = todo.flatMap((v) => relinkPlan(v, work, account));
+    for (const p of plan) await ctx.log.info(`DRY_RUN RoamGem-reclame ${p.method} ${p.path} ${JSON.stringify(p.fields)}`, undefined, ctx.taskId);
+    const cur = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+    const next = { ...cur, dryRun: plan, updatedAt: deps.now.toISOString() };
+    await setSetting(ADS_SETUP_KEY, next);
+    return next;
+  }
+  const token = await deps.token();
+  const conn = await deps.connection();
+  if (!token || !conn?.pageId) {
+    await ctx.log.warn(`RoamGem-reclame: links niet bijgewerkt (${!token ? "geen Meta-token" : "geen Facebook-pagina gekoppeld"})`, undefined, ctx.taskId);
+    return setup;
+  }
+  const g: Graph = (method, path, fields) => call(deps, token, method, path, fields);
+  const done: string[] = [];
+  try {
+    for (const v of todo) {
+      await relinkAd(v, work.ads[v.name], account, conn, work, g, deps);
+      done.push(v.name);
+      await save();
+    }
+  } catch (err) {
+    const e = err as GraphError;
+    await ctx.log.warn(`RoamGem-reclame: nieuwe link geweigerd door Meta: ${e.message}${done.length ? ` (al klaar: ${done.join(", ")})` : ""}`, undefined, ctx.taskId);
+    if (e.code === undefined) throw err; // a network hiccup or a video still processing: the task is retried
+    return save();
+  }
+  const line = `RoamGem-reclame: ${done.length} advertentie${done.length === 1 ? "" : "s"} landen nu op de planner met de route van hun video (${done.join(", ")}); Meta keurt ze opnieuw`;
+  await ctx.log.info(line, undefined, ctx.taskId);
+  await deps.digest(line);
+  if (deps.afterStart) await deps.afterStart().catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
+  return save();
 }
 
 /** Pause one object (stop rule or Jarne's pause button). Only ever sets PAUSED. DRY_RUN logs instead. */

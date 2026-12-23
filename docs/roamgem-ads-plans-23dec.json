@@ -1,0 +1,10 @@
+{
+  "note": "23 Dec 2026 (Jarne: \"puntje 1 moet je aanpassen\"): each live RoamGem ad lands on https://roamgem.com/plan with the route of its own video filled in. Merge `plan` into the matching entry of setting roamgem.ads.videos (POST /api/roamgem/ads/videos), then POST /api/roamgem/ads/links.",
+  "plans": {
+    "story-hallstatt": { "from": "Munich", "to": "Hallstatt", "days": 3, "vehicle": "car" },
+    "story-split": { "from": "Zagreb", "to": "Split", "days": 3, "vehicle": "car" },
+    "story-braies": { "from": "Innsbruck", "to": "Cortina d'Ampezzo", "days": 2, "vehicle": "car" },
+    "story-dolomites": { "from": "Munich", "to": "Ortisei", "days": 3, "vehicle": "car" },
+    "story-lagos": { "from": "Lisbon", "to": "Lagos", "days": 2, "vehicle": "car" }
+  }
+}
