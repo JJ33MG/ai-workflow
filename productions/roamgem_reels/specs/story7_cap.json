@@ -1,0 +1,4 @@
+{ "trip_id": "cmxzlg7gy00dtlo2cu6epqizn",
+  "shots": [
+    { "name": "day1", "day": 1, "targets": { "title": "Nice to Moustiers-Sainte-Marie#0", "tlGem": "Route des Crêtes#0", "cardGem": "Route des Crêtes#1", "cardRated": "Real place, rated 4.9 by 802" } },
+    { "name": "day2", "day": 2, "targets": { "drive": "Drive the Route des Crêtes and visit Lac de Sainte-Croix", "tlGem": "Route des Crêtes#0" } } ] }
