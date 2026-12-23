@@ -6,6 +6,9 @@ geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, Roa
 pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (22 dec avond, Jarne: "zoveel mogelijk tractie")
+- [ ] Kinderserie "Bumble & the Gem Team" (Jarne 23 dec): proef v2 (AI-beeld, $1,93) bij Jarne; wacht op zijn oordeel (richting, Bumble rond?).
+  Daarna: blok op het dashboard (Dashboard first), lipsync en een echt introliedje (Suno) pas na zijn ja; budget per aflevering ~$9-13.
+- [x] (23 dec) Grok Imagine: parallel gestarte videoshots verloren een opdracht (betaald, niet opgehaald): opslag onder slot (imagine-jobs-db test).
 - [x] (23 dec 13:20) Leadzoektocht Crash Explainer crashte 3x op "URI malformed" (één kantoorsite met een kapotte link stopte de hele
   OSM-ronde): veilig decoderen + test (pf-leads). Live zodra de Brain-push weer mag.
 - [x] (23 dec werkblok) Crash Explainer-mails nagelezen (6 verbeterd: alinea's, aanhef "Richmond Vona" i.p.v. "Richard Vona", "Hines Law",

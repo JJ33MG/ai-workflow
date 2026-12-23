@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
-import { db, getSetting, setSetting } from "../db.js";
+import { db, getSetting, setSetting, updateSetting } from "../db.js";
 import { assertApiBudget, recordCost } from "./budget.js";
 import { costBusinessId } from "./costBusiness.js";
 import { startOfDay } from "./money.js";
@@ -163,12 +163,15 @@ export function videoBody(r: VideoRequest): { body: Record<string, unknown>; est
 }
 
 const jobs = async () => (await getSetting<Record<string, Job>>(JOBS_KEY)) ?? {};
-async function saveJob(job: Job): Promise<void> {
-  const all = await jobs();
-  all[job.requestId] = job;
-  // keep the last 100
-  const keep = Object.values(all).sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 100);
-  await setSetting(JOBS_KEY, Object.fromEntries(keep.map((j) => [j.requestId, j])));
+/** Stores one job record. Under the setting's row lock (updateSetting): 23 Dec, five shots started in parallel lost one
+ * record with a plain read-modify-write, so its status call answered "onbekende video-opdracht" after xAI billed it. */
+export async function saveJob(job: Job): Promise<void> {
+  await updateSetting<Record<string, Job>>(JOBS_KEY, (cur) => {
+    const all = { ...(cur ?? {}), [job.requestId]: job };
+    // keep the last 100
+    const keep = Object.values(all).sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 100);
+    return Object.fromEntries(keep.map((j) => [j.requestId, j]));
+  });
 }
 
 /**
