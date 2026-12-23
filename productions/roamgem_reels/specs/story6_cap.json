@@ -1,0 +1,6 @@
+{ "trip_id": "cmxzlg2gf004olo2c2m7l05tv",
+  "shots": [ { "name": "day1", "day": 1, "targets": {
+    "title": "Seville to Ronda#0", "daytitle": "Seville to Ronda#1", "drive": "128 km · 1 h 48",
+    "tlGem": "Puerto de Las Palomas (1357m)#0", "cardGem": "Puerto de Las Palomas (1357m)#1", "cardRated": "Real place, rated 4.8 by 1,811",
+    "zahara": "Depart Seville and drive towards Ronda", "zaharaDesc": "A stunning white hilltop village", "graz": "Stop at Grazalema village",
+    "ronda": "Arrive in Ronda, park near" } } ] }
