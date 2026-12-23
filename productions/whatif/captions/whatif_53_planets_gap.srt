@@ -1,0 +1,107 @@
+1
+00:00:00,150 --> 00:00:02,822
+Every planet fits between Earth and the Moon.
+
+2
+00:00:02,822 --> 00:00:03,534
+Let's check.
+
+3
+00:00:04,334 --> 00:00:09,510
+The Moon is three hundred and eighty-four thousand kilometres away, centre to centre.
+
+4
+00:00:09,510 --> 00:00:10,910
+Thirty Earths in a row.
+
+5
+00:00:11,710 --> 00:00:12,515
+Start small.
+
+6
+00:00:12,515 --> 00:00:14,729
+Mercury, Venus and Mars together:
+
+7
+00:00:14,729 --> 00:00:17,278
+under twenty-four thousand kilometres.
+
+8
+00:00:18,078 --> 00:00:18,958
+Jupiter alone:
+
+9
+00:00:18,958 --> 00:00:21,222
+almost a hundred and forty thousand.
+
+10
+00:00:21,222 --> 00:00:23,046
+More than a third of the gap.
+
+11
+00:00:23,846 --> 00:00:24,262
+Saturn:
+
+12
+00:00:24,262 --> 00:00:26,462
+another hundred and sixteen thousand.
+
+13
+00:00:27,262 --> 00:00:28,537
+Uranus and Neptune.
+
+14
+00:00:28,537 --> 00:00:30,819
+Three hundred and eighty thousand.
+
+15
+00:00:30,819 --> 00:00:33,302
+It fits, with four thousand to spare.
+
+16
+00:00:33,302 --> 00:00:34,846
+Even Pluto squeezes in.
+
+17
+00:00:36,046 --> 00:00:36,583
+But wait.
+
+18
+00:00:36,583 --> 00:00:38,136
+That was centre to centre.
+
+19
+00:00:38,136 --> 00:00:41,779
+Earth and the Moon fill eight thousand kilometres themselves.
+
+20
+00:00:41,779 --> 00:00:46,198
+Surface to surface, the planets are thirty-seven hundred kilometres short.
+
+21
+00:00:47,398 --> 00:00:49,450
+And the Moon's orbit is an oval.
+
+22
+00:00:49,450 --> 00:00:52,208
+At its closest, half of Neptune sticks out.
+
+23
+00:00:52,208 --> 00:00:55,030
+They only all fit when the Moon is far away.
+
+24
+00:00:56,630 --> 00:00:57,403
+Assumptions:
+
+25
+00:00:57,403 --> 00:01:00,817
+mean diameters from NASA, planets in a straight line.
+
+26
+00:01:00,817 --> 00:01:02,040
+Which what if next?
+
+27
+00:01:02,040 --> 00:01:04,166
+Subscribe for tomorrow's what if.
