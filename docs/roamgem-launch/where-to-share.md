@@ -1,5 +1,7 @@
 # RoamGem: waar delen (gerangschikt)
 
+> **23 dec:** plekken die Jarnes persoonlijke accounts vragen (WhatsApp/mail aan vrienden, zijn eigen Facebook-profiel in groepen, zijn eigen Reddit- of LinkedIn-account) zijn geschrapt: regel "No personal accounts" (Jarne, 22 dec: "ik ga dat ook niet met mijn eigen account doen"). Alleen wat vanaf de eigen RoamGem-kanalen kan, blijft over.
+
 Voor jou, in het Nederlands. Gerangschikt op verwachte waarde voor de soft launch (17–19 dec 2026): past het publiek bij een Europese roadtrip-planner met kosten, en mag je er eerlijk iets delen zonder ban-risico?
 
 **Legenda**

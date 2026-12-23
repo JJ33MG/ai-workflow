@@ -1,5 +1,7 @@
 # RoamGem: testers uitnodigen (soft launch 17–19 dec 2026)
 
+> **23 dec:** plekken die Jarnes persoonlijke accounts vragen (WhatsApp/mail aan vrienden, zijn eigen Facebook-profiel in groepen, zijn eigen Reddit- of LinkedIn-account) zijn geschrapt: regel "No personal accounts" (Jarne, 22 dec: "ik ga dat ook niet met mijn eigen account doen"). Alleen wat vanaf de eigen RoamGem-kanalen kan, blijft over.
+
 Voor jou, in het Nederlands. De berichten zelf staan klaar in NL en EN.
 Afzender is altijd **RoamGem / hello@roamgem.com**; geen persoonlijke naam of privé-adres in berichten die verder gaan dan je eigen contacten.
 

@@ -12,7 +12,7 @@ wat minder". Mijn to-do, Vandaag, RoamGem en Crash Explainer tonen nu bij elke r
 | 🔴 Dringend | RoamGem: bedrijfsgegevens op /terms en /privacy (naam, adres dat openbaar mag, land, hello@roamgem.com) | https://roamgem.com/terms | de site geen "[Company name]" meer toont; vinkt zichzelf af |
 | 🔴 Dringend | RoamGem: één Trip pass kopen als test, daarna terugbetalen | https://roamgem.com/plan, terugbetalen: https://dashboard.stripe.com/payments | Klaar |
 | 🔴 Dringend | YouTube: kanalen RoamGem en What If verifiëren (telefoon), anders weigert YouTube de thumbnails (HTTP 403) | https://www.youtube.com/verify | 48 uur geen 403 meer, of een upload met thumbnail |
-| 🟠 Deze week | RoamGem: delen op 3 plekken uit de lanceringskit | https://ai-workflow-production-4c95.up.railway.app/dashboard/#docs | Klaar |
+| — | ~~RoamGem: delen op 3 plekken uit de lanceringskit~~ (geschrapt 23 dec: vroeg je persoonlijke accounts) | — | — |
 | 🟠 Deze week | RoamGem: Google Search Console | https://search.google.com/search-console/welcome | Klaar |
 | 🟠 Deze week | clipzss: nieuwe Content Rewards-campagnes kiezen (materiaal van de huidige is op) | https://contentrewards.com/c/discover | er weer clips gemaakt worden |
 | 🟠 Deze week | Games: Dewlines, Chirpy Swings en Fruit Plunk indienen op CrazyGames, of zeg dat ze weg mogen | https://developer.crazygames.com/ | geen spel meer op "klaar" |
@@ -38,7 +38,7 @@ dat wil bestellen moet kunnen betalen ($390 tot $1.450 per bestelling). Daarna R
 |---|---|---|---|
 | A | Crash Explainer: Stripe activeren (en eerst: in welk account staan de betaallinks?) | 20 min | https://dashboard.stripe.com/account/onboarding |
 | 1 | RoamGem: zelf één Trip pass kopen (test van de kassa) | 10 min | https://roamgem.com/plan |
-| 2 | RoamGem: delen op 3 plekken uit de lanceringskit | 30 min | https://ai-workflow-production-4c95.up.railway.app/dashboard/#docs |
+| 2 | ~~RoamGem: delen op 3 plekken uit de lanceringskit~~ (geschrapt 23 dec: vroeg je persoonlijke accounts) | — | — |
 | 3 | RoamGem: Google Search Console | 10 min | https://search.google.com/search-console/welcome |
 | 4 | RoamGem: INDEXNOW_KEY op Railway | 2 min | https://railway.com/project/b1ed4444-48a6-4e40-ad44-f4142df4f6b2/service/180b3298-1101-43ef-82a7-75e605097d50/variables |
 | 5 | RoamGem: Resend-domein herstellen | 10 min | https://resend.com/domains |
@@ -131,28 +131,12 @@ Waarom: vóór we bezoekers sturen, bewijzen dat betalen echt werkt. Er is nog g
 3. Kijk in Stripe (RoamGem-account) of de betaling er staat: https://dashboard.stripe.com/payments
 4. Werkt iets niet: screenshot naar Claude. Werkt alles: op die betaling **Refund**, en op Mijn to-do **Klaar**.
 
-### 2. Delen op 3 plekken uit de lanceringskit (30 min)
+### 2. ~~Delen op 3 plekken uit de lanceringskit~~ (geschrapt 23 dec)
 
-Waarom: sinds de lancering kwamen er bijna geen bezoekers van buiten (18 dec: 0 gemeten). Deze 3 eerst: geen nieuw
-account of weinig ban-risico. Gebruik altijd de link met `utm_…`; de Brain ziet dan per bron wat het oplevert
-(RoamGem bewaart de bron sinds 17 dec; uitleg in de roadgem-repo: `docs/roamgem-launch/utm-links.md`).
-
-De teksten staan op het dashboard: https://ai-workflow-production-4c95.up.railway.app/dashboard/#docs
-
-1. **Eigen netwerk** (WhatsApp of mail aan 10-20 mensen; vraag om doorsturen, niet om reviews). Tekst: Docs →
-   **RoamGem: testers uitnodigen** (`docs/roamgem-launch/testers.md`). Link:
-   `https://roamgem.com/?utm_source=whatsapp&utm_medium=social&utm_campaign=launch`
-2. **Facebook-campergroepen NL/BE**: zoek op Facebook "camper", "camperen", "caravan"; stuur eerst de **beheerder** het
-   bericht uit Docs → **RoamGem: posts voor de lancering** §8 "Bericht aan de beheerder (NL)" (`docs/roamgem-launch/launch-posts.md`).
-   Post pas na een ja (tekst §8 "Post (NL)"), en nooit dezelfde tekst in meerdere groepen op één dag. Link per groep:
-   `https://roamgem.com/?utm_source=facebook&utm_medium=social&utm_campaign=launch&utm_content=groep-NAAM`
-3. **r/SideProject**: https://www.reddit.com/r/SideProject/ — lees eerst de vastgepinde regels. Tekst §4b in
-   "posts voor de lancering". Link:
-   `https://roamgem.com/?utm_source=reddit&utm_medium=social&utm_campaign=launch&utm_content=sideproject`
-
-Daarna, als je tijd hebt: Indie Hackers (§7), AlternativeTo (https://alternativeto.net/) en de rest van
-Docs → **RoamGem: waar delen** (`docs/roamgem-launch/where-to-share.md`, 32 plekken met regels en tijden). Stuur Claude
-welke je deed.
+Geschrapt: dit vroeg je om te posten vanaf je persoonlijke accounts (WhatsApp aan vrienden, je eigen Facebook-profiel in
+campergroepen, je eigen Reddit-account). Jouw regel van 22 dec: "ik ga dat ook niet met mijn eigen account doen". RoamGem
+bereikt mensen via zijn eigen kanalen (de Facebook-pagina, Instagram en YouTube die de Brain zelf beheert), SEO en de
+betaalde test. Je hoeft hier niets te doen.
 
 ### 3. Google Search Console (10 min, gratis)
 

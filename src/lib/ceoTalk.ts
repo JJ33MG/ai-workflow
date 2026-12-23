@@ -6,6 +6,7 @@
 // into a summary, the compact context with its sources, and the CEO's persona. The database side is src/ceoTalk.ts.
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { FAKE_WHY, personalAccountWhy } from "./personalAccounts.js";
 
 /** The answer is streamed up to this marker; what follows (plan, sources, rule) is never shown as text. */
 export const PLAN_MARK = "@@PLAN@@";
@@ -104,6 +105,13 @@ export function classifyPlanItem(p: PlanItemIn, ctx: ClassifyCtx): PlanItem {
   let kind: PlanKind = (KINDS as readonly string[]).includes(p.kind) ? (p.kind as PlanKind) : "werklijst";
   const base = { owner, title: p.title.trim(), what: (p.what ?? "").trim(), due, metric: p.metric?.trim() || null, task: p.task?.trim() || null };
   const advice = (note: string): PlanItem => ({ ...base, kind: "advies", status: "advies", note });
+  // No personal accounts (Jarne, 22 Dec: "ik ga dat ook niet met mijn eigen account doen"), never fake or bought ones:
+  // whoever the model names as owner, such an item is only advice that says why not, never a button.
+  const personal = personalAccountWhy(`${base.title} ${base.what} ${base.task ?? ""}`, { forJarne: owner === "jarne" });
+  if (personal) {
+    const note = personal === FAKE_WHY ? `Niet doen: ${personal}.` : `Niet doen: ${personal} (RoamGem: de eigen Facebook-pagina en Instagram, die de Brain zelf beheert).`;
+    return { ...advice(note), title: `Niet doen: ${base.title}`.slice(0, 200) };
+  }
   const why = reservedWhy(`${base.title} ${base.task ?? ""}`);
   if (why) return advice(`Alleen advies: ${why}.`);
   if (kind === "advies") return advice("Advies van de CEO.");
@@ -235,6 +243,7 @@ export function ceoSystemPrompt(contextText: string, o: { correctionHint?: boole
     "Elk gesprek eindigt in oplossingen. Zodra er een conclusie is (of Jarne vraagt wat te doen), stel een concreet plan voor, verdeeld over de agents: wie, wat, tegen wanneer, en welk getal moet bewegen. Jarne verdeelt het met één tik.",
     "Soorten planpunten: 'taak' = een job die een agent nu start (alleen de jobs in de lijst Agents; owner = agent-id, task = jobnaam); 'experiment' = een test op de leerlus van een agent (metric = één van zijn meetgetallen; due = einddatum); 'overleg' = een vraag voor het Overleg van de agents; 'kalender' = een beslismoment (due = datum); 'werklijst' = werk dat alleen Claude kan (code, onderzoek, iets nieuws bouwen; owner = claude); 'advies' = iets wat alleen Jarne beslist.",
     "Wat Jarne voor zichzelf houdt, stel je alleen als advies voor (kind 'advies'): geld uitgeven boven €20, een bedrijf of kanaal stoppen, echt geld beleggen of traden, het reclamebudget. Je geeft nooit zelf geld uit en belooft niets wat de regels niet toelaten.",
+    "Jarnes harde regels voor je advies: (1) geen persoonlijke accounts: Jarne post, stuurt of connecteert nooit vanaf zijn persoonlijke accounts (geen WhatsApp aan vrienden, geen eigen Facebook-profiel in groepen, geen eigen Reddit- of LinkedIn-account); verspreiding loopt via de eigen kanalen van het bedrijf (bv. de RoamGem-pagina's op Facebook, Instagram en YouTube die de Brain zelf beheert, SEO, de eigen mailbox). (2) Nooit nep- of gekochte accounts, volgers, reviews of lijsten, en niets wat de regels van een platform verbieden. (3) Alleen als advies, nooit als taak: meer dan €20 uitgeven, een bedrijf of kanaal stoppen, echt geld beleggen of traden, het reclamebudget. Stel je zoiets toch voor, zeg dan waarom het niet mag en wat wel kan.",
     o.correctionHint
       ? "Jarnes bericht lijkt een correctie ('nee, het moet zo'). Erken het kort, pas je aan, en stel de correctie voor als vaste regel in 'regel' (in Jarnes eigen woorden, met de datum " + o.today + ")."
       : "Als Jarne je corrigeert ('nee, het moet zo'), stel de correctie voor als vaste regel in 'regel'.",

@@ -55,10 +55,10 @@ export const LAUNCH: LaunchItem[] = [
     detail: "Vóór we bezoekers sturen: bewijs dat betalen echt werkt. Terugbetalen: https://dashboard.stripe.com/payments → de betaling → Refund. Stripe staat live sinds 27 nov (Managed Payments, Trip pass €4,99), maar er is nog geen echte betaling van een klant.",
     link: "https://roamgem.com/plan",
     steps: ["Open https://roamgem.com/plan in een privévenster, plan een trip (bv. München → Venetië) en klik op de Trip pass van €4,99.", "Betaal met je eigen kaart. Na de betaling moet de trip volledig opengaan (alle gems, geen slot).", "Kijk in Stripe of de betaling er staat: https://dashboard.stripe.com/payments (bovenaan het RoamGem-account).", "Werkt iets niet: screenshot naar Claude. Werkt alles: betaling terugstorten via de knop Refund op die betaling, en hier Klaar."] },
-  { id: "j-w-share", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "RoamGem posten: bericht aan 10-20 vrienden op WhatsApp, 1 Facebook-campergroep (eerst de beheerder vragen) en r/SideProject op Reddit; teksten klaar in Docs (30 min)",
-    detail: "Sinds de lancering kwamen er bijna geen bezoekers van buiten (18 dec: 0 gemeten). De kit staat klaar: 32 plekken, teksten en links met bronmeting. Deze 3 eerst: geen nieuw account nodig of weinig ban-risico. Gebruik altijd de link met utm, dan ziet de Brain wat elke plek oplevert.",
-    link: "https://ai-workflow-production-4c95.up.railway.app/dashboard/#docs",
-    steps: ["Eigen netwerk (WhatsApp/mail aan 10-20 mensen): tekst in Docs → 'RoamGem: testers uitnodigen'. Link: https://roamgem.com/?utm_source=whatsapp&utm_medium=social&utm_campaign=launch", "Facebook-campergroepen NL/BE: eerst de beheerder een bericht (tekst in Docs → 'RoamGem: posts voor de lancering', §8 'Bericht aan de beheerder'); post pas na een ja, nooit dezelfde tekst in meerdere groepen op één dag. Link: https://roamgem.com/?utm_source=facebook&utm_medium=social&utm_campaign=launch&utm_content=groep-NAAM", "r/SideProject (https://www.reddit.com/r/SideProject/): lees eerst de vastgepinde regels; tekst in 'posts voor de lancering' §4b. Link: https://roamgem.com/?utm_source=reddit&utm_medium=social&utm_campaign=launch&utm_content=sideproject", "Alles op een rij, met tijden en regels: Docs → 'RoamGem: waar delen'. Stuur Claude welke plekken je deed; de Brain meet de bezoekers per bron."] },
+  // j-w-share (WhatsApp to friends, a Facebook camper group, r/SideProject) and j-testers (testers via Facebook groups)
+  // retired 23 Dec: they needed Jarne's personal accounts (rule "No personal accounts", Jarne, 22 Dec: "ik ga dat ook
+  // niet met mijn eigen account doen"). RoamGem reaches people through its own pages, SEO and the paid test instead;
+  // test/personal-accounts.test.ts fails when an open step of Jarne asks for his own accounts again.
   { id: "j-w-gsc", stage: "soft", owner: "jarne", status: "todo", doc: "jarne-week", title: "RoamGem in Google Search Console zetten (roamgem.com, 10 min, gratis)",
     detail: "Google is de grootste bron voor de kostenpagina's (60+ routes in 6 talen). Bing staat al sinds 5 dec; Google nog niet. Een domeineigendom (alle pagina's, ook www) kan alleen met een DNS-record, en roamgem.com staat bij Cloudflare, dus Google zet dat zelf met één login.",
     link: "https://search.google.com/search-console/welcome",
@@ -104,7 +104,6 @@ export const LAUNCH: LaunchItem[] = [
   { id: "j-domain", stage: "soft", owner: "jarne", status: "done", title: "Domeinnaam kopen", detail: "Klaar (27 nov): roamgem.com bij Cloudflare, auto-verlengen aan. \"RoamGem\" werd al gebruikt door andere routeplanners; de app heet nu RoamGem." },
   { id: "j-stripe", stage: "soft", owner: "jarne", status: "done", title: "Stripe live", detail: "Klaar (27 nov): Stripe geverifieerd met Managed Payments (Stripe regelt de btw), live sleutels en webhook op roamgem.com. RoamGem Plus (€9/maand, €59/jaar) maakt de app zelf aan; Trip pass €4,99.", link: "https://dashboard.stripe.com/" },
   { id: "j-seed", stage: "soft", owner: "jarne", status: "done", title: "Gem-bibliotheek vullen (gratis)", detail: "Loopt vanzelf sinds 30 nov: elke dag een stukje, binnen Google's gratis 1.000 zoekopdrachten per maand (hoogstens 600 voor het vullen, de rest blijft voor echte trips). Kost niets.", doneWhen: (s) => (s.gems?.seedBudget ?? 0) > 0 },
-  { id: "j-testers", stage: "soft", owner: "jarne", status: "todo", title: "10 tot 20 testers zoeken", detail: "Het deelplaatje en de pagina's zijn klaar (29 nov), dus je mag nu delen. Vraag eerst de beheerder van 3 Facebook-groepen voor campers of roadtrips om toestemming. Plaats dan één persoonlijk bericht: wie je bent, dat je RoamGem bouwt, en de vraag of ze een gratis trip willen plannen en zeggen wat beter kan. Link: https://roamgem.com. Doel tegen 20 dec: 20 testers en 50 trips. Stuur hun feedback in één bericht aan Claude.", link: "https://roamgem.com" },
   { id: "j-oldservice", stage: "soft", owner: "jarne", status: "done", title: "Oude roadgem-deployment verwijderen in Railway", detail: "Klaar (26 nov). RoamGem leende nog zeven instellingen van die service; die staan nu in routify-preview zelf (jij zette de vier sleutels opnieuw). Wie eerder ingelogd was, moet één keer opnieuw inloggen."},
 
   { id: "c-map", stage: "soft", owner: "claude", status: "done", title: "Echte Google-kaart van de trip", detail: "De dag in donker bovenop de route; de globe als reserve. Wacht alleen op de Maps Static API." },
@@ -251,7 +250,6 @@ export const JARNE_PRIORITY: Record<string, { priority: TodoPriority; impact: nu
   "j-legal": { priority: "dringend", impact: 3 },
   "j-trippass": { priority: "dringend", impact: 2 },
   // Deze week: visitors.
-  "j-w-share": { priority: "dringend", impact: 3 },
   "j-w-gsc": { priority: "dringend", impact: 3 },
   "j-w-indexnow": { priority: "deze-week", impact: 1 },
   // Later.
@@ -262,7 +260,6 @@ export const JARNE_PRIORITY: Record<string, { priority: TodoPriority; impact: nu
   "j-tolls": { priority: "later", impact: 1 },
   "j-google-billing": { priority: "later", impact: 1 },
   "j-yt-audit": { priority: "later", impact: 1 },
-  "j-testers": { priority: "later", impact: 1 },
   "j-admin": { priority: "later", impact: 0 },
   "j-tp-check": { priority: "later", impact: 0 },
   "j-tiktok": { priority: "later", impact: 0 },
