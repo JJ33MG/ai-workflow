@@ -6,6 +6,8 @@ geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, Roa
 pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (22 dec avond, Jarne: "zoveel mogelijk tractie")
+- [x] (23 dec 13:20) Leadzoektocht Crash Explainer crashte 3x op "URI malformed" (één kantoorsite met een kapotte link stopte de hele
+  OSM-ronde): veilig decoderen + test (pf-leads). Live zodra de Brain-push weer mag.
 - [x] (23 dec werkblok) Crash Explainer-mails nagelezen (6 verbeterd: alinea's, aanhef "Richmond Vona" i.p.v. "Richard Vona", "Hines Law",
   opvolgmails zonder "PLLC." en zonder verkeerde weekdag); testarm B (gratis preview) schreef alleen te lange mails (2/2 vastgehouden): prompt
   55-70 woorden en één korte prijsregel (test crash-ab); 19 verdedigerskantoren ingestuurd (1 lead: 10 zonder algemeen adres, 5 onbereikbaar);
