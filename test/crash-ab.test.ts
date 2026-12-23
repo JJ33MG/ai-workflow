@@ -129,6 +129,15 @@ describe("v3 (B): the free preview up front, every check of A plus honesty about
     expect(t).toMatch(/NO links/);
     expect(t).not.toBe(draftSystem("v2"));
   });
+  it("its prompt keeps B short enough to pass (23 Dec: both B drafts held at 100+ words for listing the full video)", () => {
+    const t = draftSystem("v3");
+    expect(t).toMatch(/55-70 words/);
+    expect(t).not.toMatch(/what the full video is/);
+    // the shape the prompt now asks for fits under the hard line of 80 words
+    const body = "Hi Stein team,\n\nFor your first disputed-fault car crash case in Maspeth, send the police report and crash diagram through our order form. Within 24 hours you get a free still from an illustrative animation of that crash.\n\nThe full video is $390, first draft in 72 hours, labelled as an illustration, not an expert reconstruction.\n\nWant the link to send one case?";
+    expect(wordCount(body)).toBeLessThanOrEqual(70);
+    expect(draftStyleIssues({ subject: "Maspeth car crash preview", body }, "v3")).toEqual([]);
+  });
   it("its prompt greets like v2 and names no demo", () => {
     const p = draftPrompt({ firmName: "The Doan Law Firm", city: "Houston", state: "TX", country: "US", focus: "truck" }, "United States", "v3", "highway lane-change sideswipe");
     expect(p).toMatch(/Greet them as: Hi Doan team,/);

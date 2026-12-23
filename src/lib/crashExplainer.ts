@@ -607,14 +607,16 @@ Facts you may use, and nothing else:
 - Every video is labelled "Illustrative animation - not to scale". It is an illustration, not an expert reconstruction.
 - Firms use it in demand packages and mediation, so the adjuster or mediator sees the sequence instead of reading it.
 How to write it:
-- 45-75 words in the body (never more than ${V2_MAX_WORDS}), three short paragraphs, plain words, short sentences.
+- 55-70 words in the body (the hard line is ${V2_MAX_WORDS}: longer drafts are never sent), three short paragraphs,
+  plain words, short sentences. Count the words before you answer.
 - Start with exactly the greeting the prompt gives ("Greet them as").
 - First paragraph: the offer, about the kind of case their website names (and their city if given): for their first
   disputed-fault case of that kind, send the police report and diagram, and within 24 hours they get a free still from
   it; they pay nothing unless they want the full video. Say "first case" in those words. Never claim you know their
   cases, clients or any specific accident.
-- Second paragraph, one sentence: what the full video is, the price and the 72 hours, and that it is labelled as an
-  illustration, not an expert reconstruction.
+- Second paragraph, ONE short sentence of at most 20 words: the full video's price, the 72 hours, and that it is
+  labelled as an illustration, not an expert reconstruction (e.g. "The full video is $390, first draft in 72 hours,
+  labelled as an illustration, not an expert reconstruction."). Do not list what the video contains.
 - End with ONE yes/no question asking whether to send the link, e.g. "Want the link to send one case?". Exactly one
   question mark in the whole e-mail.
 - Never ask them to attach or e-mail files: files only go through the order form we send after they reply.
