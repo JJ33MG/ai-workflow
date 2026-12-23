@@ -355,7 +355,9 @@ export function untilPanel(u) {
     h("h3", { class: "flush" }, "Doordenken tot er genoeg door zijn"),
     h("p", { class: busy ? "" : "muted" }, u ? `${u.line}${u.updatedAt ? ` · bijgewerkt ${ago(u.updatedAt)}` : ""}` : "Nog niet gedraaid."),
     u?.titles?.length ? h("ul", {}, u.titles.map((t) => h("li", {}, t))) : null,
-    h("p", { class: "muted" }, "Elke ronde ~20 nieuwe ideeën uit telkens andere markten (hoogstens 1 juridisch), en leert van waarom de vorige ronde faalde. De lat zakt nooit; stopt na het maximum aantal rondes, bij het extra labbudget of als het dagbudget van de Brain bijna op is."),
+    u?.rounds?.length ? h("details", { open: busy ? "" : null }, h("summary", {}, `Waarom ze faalden, per ronde (${u.rounds.length})`),
+      h("ul", {}, [...u.rounds].reverse().slice(0, 12).map((r) => h("li", {}, r.line)))) : null,
+    h("p", { class: "muted" }, "Elke ronde ~20 nieuwe ideeën uit telkens andere markten (hoogstens 1 juridisch), met zoekvragen van de kopers van die markt, en leert van waarom de vorige ronde faalde. De beste ideeën die alleen nog bewijs missen krijgen elk één gerichte zoektocht naar wie al betaalt (max 5 per ronde); daarna oordeelt dezelfde criticus opnieuw. De lat zakt nooit; stopt na het maximum aantal rondes, bij het extra labbudget of als het dagbudget van de Brain bijna op is."),
     busy ? null : h("div", { class: "idea-actions" },
       [3, 5].map((n) => h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/idea-lab/until", { target: n }) }, `Denk door tot ${n} ideeën door zijn`))),
   );

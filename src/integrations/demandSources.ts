@@ -29,6 +29,11 @@ export interface CollectOptions {
   plan?: Partial<DemandPlan>;
   /** Pause between two calls to one host (Reddit asks for no more than ~1 a second without OAuth). */
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * Targeted per market (23 Dec, `marketDemandTargets`): ask exactly these sites, subreddits and stems instead of the
+   * rotating general slice; no Ask HN and no enrichment (the round only needs the market's own questions).
+   */
+  targets?: { seSites: string[]; subreddits: string[]; seeds: string[] };
 }
 
 class Blocked extends Error {}
@@ -43,7 +48,7 @@ async function getJson(fetchImpl: typeof fetch, url: string, what: string): Prom
 
 /** Collects demand gaps from every source that is on; never throws for one source. */
 export async function collectDemand(o: CollectOptions): Promise<{ gaps: DemandGap[]; status: Partial<Record<DemandSource, SourceStatus>> }> {
-  const plan = { ...DEFAULT_PLAN, ...(o.plan ?? {}) };
+  const plan = { ...DEFAULT_PLAN, ...(o.plan ?? {}), ...(o.targets ? { enrich: 0 } : {}) };
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const off = new Set(o.off ?? []);
   const status: Partial<Record<DemandSource, SourceStatus>> = {};
@@ -73,12 +78,12 @@ export async function collectDemand(o: CollectOptions): Promise<{ gaps: DemandGa
     if (st.ok === false && st.found > 0) st.ok = true; // partly worked
   };
 
-  const sites = slice(SE_SITES, o.cursor, plan.seSites);
+  const sites = o.targets?.seSites ?? slice(SE_SITES, o.cursor, plan.seSites);
   await run("stackexchange", sites.map((s) => ({ key: `se:${s}`, url: demandUrls.stackexchange(s, o.now), parse: (b) => parseStackExchange(b, s) })), 300);
-  const subs = slice(SUBREDDITS, o.cursor, plan.subreddits);
+  const subs = o.targets?.subreddits ?? slice(SUBREDDITS, o.cursor, plan.subreddits);
   await run("reddit", subs.map((s) => ({ key: `reddit:${s}`, url: demandUrls.reddit(s), parse: (b) => parseRedditSearch(b, s) })), 2000);
-  await run("hn", [{ key: "hn:ask", url: demandUrls.hn(o.now), parse: parseHnAsk }], 0);
-  const seeds = slice(SUGGEST_SEEDS, o.cursor, plan.seeds);
+  if (!o.targets) await run("hn", [{ key: "hn:ask", url: demandUrls.hn(o.now), parse: parseHnAsk }], 0);
+  const seeds = o.targets?.seeds ?? slice(SUGGEST_SEEDS, o.cursor, plan.seeds);
   await run("google-suggest", seeds.map((s) => ({ key: `google:${s}`, url: demandUrls.googleSuggest(s), parse: (b) => parseSuggestions(b, s, "google") })), 1500);
   await run("bing-suggest", seeds.map((s) => ({ key: `bing:${s}`, url: demandUrls.bingSuggest(s), parse: (b) => parseSuggestions(b, s, "bing") })), 1500);
 

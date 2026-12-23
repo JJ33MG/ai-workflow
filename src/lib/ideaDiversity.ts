@@ -8,6 +8,7 @@
 // demand gaps to a small share, and holds the pure parts of the keep-going mode (scout:idea_until).
 // Pure: no database, no network.
 import { similarity } from "./ideaLab.js";
+import { MARKET_SOURCES, topicMarkets } from "./demandGaps.js";
 
 export interface Market { key: string; /** For the generator prompt (English). */ en: string; /** Dutch, for the dashboard. */ nl: string; re: RegExp }
 
@@ -122,6 +123,46 @@ export function balanceGaps<T extends { what: string; sector?: string | null; ur
   return out;
 }
 
+/**
+ * The markets a demand gap belongs to (23 Dec: a candidate may only cite gaps of its own market): the market a targeted
+ * search stored it under (sector = a market key), the market of the site, subreddit or stem it was asked on, and every
+ * market whose words the question itself uses. Empty = unknown.
+ */
+export function gapMarkets(e: { what: string; sector?: string | null }): string[] {
+  const sector = (e.sector ?? "").trim();
+  if (MARKET_SOURCES[sector] || MARKETS.some((m) => m.key === sector)) return [sector];
+  const out = new Set(topicMarkets(sector));
+  if (LEGAL_RE.test(e.what)) out.add(LEGAL_MARKET);
+  for (const m of MARKETS) if (m.key !== LEGAL_MARKET && m.re.test(e.what)) out.add(m.key);
+  return [...out];
+}
+
+/**
+ * The demand gaps the generator sees, per planned market (23 Dec): for each market of the plan (in plan order) up to
+ * `perMarket` gaps of that market, in the given order (least used, strongest first), each gap once. Gaps of no planned
+ * market are left out: an unrelated question cannot prove a buyer, and offering it made the generator cite noise.
+ */
+export function gapsForPlan<T extends { what: string; sector?: string | null; url: string }>(gaps: T[], plan: string[], perMarket = 2): { market: string; gaps: T[] }[] {
+  const used = new Set<string>();
+  const marketsOf = new Map(gaps.map((g) => [g.url, gapMarkets(g)]));
+  return [...new Set(plan)].map((market) => {
+    const mine: T[] = [];
+    for (const g of gaps) {
+      if (mine.length >= perMarket) break;
+      if (used.has(g.url) || !marketsOf.get(g.url)!.includes(market)) continue;
+      used.add(g.url);
+      mine.push(g);
+    }
+    return { market, gaps: mine };
+  });
+}
+
+/** The generic content-service shape ("reels for gyms", "podcast clips for coaches") the critic keeps calling basic. */
+export const GENERIC_SERVICE_RE = /\b(reels?|clips?|shorts|short[- ]form|videos?|video recaps?|recaps?|thumbnails?|captions?|posts?|content|carousels?|explainers?|briefs?|reports?|guides?|diagrams?|cards?)\b[^.·]{0,40}\bfor\b/i;
+
+/** A title that names a content deliverable (a title rarely says "for whom"). */
+const GENERIC_TITLE_RE = /\b(reels?|clips?|videos?|recaps?|thumbnails?|explainers?|shorts|carousels?)\b/i;
+
 /** Why the last round's candidates fell, for the next round's generator ("learn from why they failed"). */
 export function avoidBlock(rows: { title: string; gates: string[]; critic?: string | null }[], max = 14): string {
   const failed = rows.filter((r) => r.gates.length);
@@ -129,8 +170,18 @@ export function avoidBlock(rows: { title: string; gates: string[]; critic?: stri
   const count = new Map<string, number>();
   for (const r of failed) for (const g of r.gates) { const k = g.split(/[:(]/)[0].trim(); count.set(k, (count.get(k) ?? 0) + 1); }
   const top = [...count].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}x`).join(", ");
-  const lines = failed.slice(0, max).map((r) => `- "${r.title}": ${r.gates.join("; ")}${r.critic ? ` — critic: ${r.critic.slice(0, 160)}` : ""}`);
-  return `AVOID (the previous rounds' candidates failed for these reasons; do not repeat these mistakes, these markets' tired angles or these titles; most common: ${top}):\n${lines.join("\n")}`;
+  // Reasons first: the critic's words on the "te basic" ones are what the generator must not repeat (23 Dec).
+  const ordered = [...failed].sort((a, b) => Number(b.gates.includes("te basic")) - Number(a.gates.includes("te basic")));
+  const lines = ordered.slice(0, max).map((r) => `- "${r.title}": ${r.gates.join("; ")}${r.critic ? ` — critic: ${r.critic.slice(0, 160)}` : ""}`);
+  const basic = failed.filter((r) => r.gates.includes("te basic"));
+  const generic = basic.filter((r) => GENERIC_SERVICE_RE.test(r.title) || GENERIC_TITLE_RE.test(r.title));
+  const notes: string[] = [];
+  if (basic.length >= 3) notes.push(`${basic.length} were judged BASIC (generic first ideas): ${basic.slice(0, 8).map((r) => `"${r.title}"`).join(", ")}. Do not propose that kind again.`);
+  if (generic.length >= 2) notes.push(`${generic.length} of them were the generic content-service shape ("X videos/reels/clips/reports for Y businesses"): never that shape again unless it has a specific, non-obvious mechanism, data asset or channel nobody else has.`);
+  const unproven = count.get("onbewezen vraag") ?? 0;
+  if (unproven >= 3) notes.push(`${unproven} failed "onbewezen vraag": their evidence was about something else. Cite only proof about the same buyer and result; leave demandUrls empty rather than citing an unrelated question.`);
+  return `AVOID (the previous rounds' candidates failed for these reasons; do not repeat these mistakes, these markets' tired angles or these titles; most common: ${top}):\n` +
+    `${notes.length ? `${notes.map((n) => `! ${n}`).join("\n")}\n` : ""}${lines.join("\n")}`;
 }
 
 // ---------- keep going until N pass (scout:idea_until) ----------
@@ -145,9 +196,28 @@ export function untilSettings(raw: Partial<Record<keyof UntilSettings, unknown>>
   return { target: n(r.target, DEFAULT_UNTIL.target, 1, 10), maxRounds: n(r.maxRounds, DEFAULT_UNTIL.maxRounds, 1, 20), capCents: n(r.capCents, DEFAULT_UNTIL.capCents, 0, 300) };
 }
 
+/** One round of the keep-going mode, for the dashboard (23 Dec: show why candidates fail, per gate). */
+export interface UntilRound {
+  round: number; candidates: number; pitched: number;
+  /** How many candidates fell on each gate (one candidate can fall on several). */
+  gates: Record<string, number>;
+  /** The targeted payment-proof search of the round: looked up, found proof for, passed afterwards. */
+  proof?: { searched: number; found: number; rescued: number };
+  /** The lab's Claude spend today after the round, EUR cents. */
+  spentCents?: number;
+}
+
 export interface UntilState {
   id: string; status: "bezig" | "klaar" | "gestopt"; target: number; maxRounds: number; round: number; passed: number;
   titles?: string[]; reason?: string | null; startedAt?: string; updatedAt?: string;
+  rounds?: UntilRound[];
+}
+
+/** One round in one Dutch line, e.g. "Ronde 5: 20 kandidaten, 0 door · onbewezen vraag 19×, te basic 18× · gericht bewijs: 3 gezocht, 2 gevonden, 1 gered". */
+export function untilRoundLine(r: UntilRound): string {
+  const gates = Object.entries(r.gates).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${n}×`).join(", ");
+  const proof = r.proof && r.proof.searched ? ` · gericht bewijs: ${r.proof.searched} gezocht, ${r.proof.found} gevonden, ${r.proof.rescued} gered` : "";
+  return `Ronde ${r.round}: ${r.candidates} kandidaten, ${r.pitched} door${gates ? ` · ${gates}` : ""}${proof}`;
 }
 
 /** The progress line on the Ideeën page. */

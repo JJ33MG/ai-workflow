@@ -143,6 +143,10 @@ export interface Concept {
   firstChannel?: FirstChannel;
   /** The market slot it was made for (23 Dec: ideas broad, not lawyers; src/lib/ideaDiversity.ts). */
   market?: string;
+  /** What makes it more than a generic service: a specific mechanism, data asset or channel (23 Dec, src/lib/ideaProof.ts). */
+  mechanism?: string;
+  /** One line on why a cited demand gap from another market still fits this buyer (23 Dec). */
+  gapFit?: string;
 }
 
 // ---------- the first-customer channel (Jarne, 22 Dec: "nog maar 20 [e-mails] per dag") ----------

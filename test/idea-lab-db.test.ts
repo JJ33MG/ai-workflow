@@ -55,6 +55,9 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
       if (o.purpose === "idea_lab_critic") return { reviews: [0, 1].map((index) => ({ index, scores: { novelty: 8, evidence: 7, timeToSale: 7, cost: 8, risk: 9, fit: 8 }, basic: false, local: false, unproven: false, needsAudience: false, banRisk: false, attack: "Wie betaalt echt?" })) };
       if (o.purpose === "idea_lab_taste") return { judgements: [{ index: 0, taste: 9, reason: "Nieuw" }, { index: 1, taste: 6, reason: "Leuk" }] };
       if (o.purpose === "idea_lab_debate") return { rounds: [0, 1].map((index) => ({ index, rebuttal: "RapidAPI toont kopers.", verdict: "pass", scores: { novelty: 8, evidence: 7, timeToSale: 7, cost: 8, risk: 9, fit: 8 }, summary: "Overleeft het debat." })) };
+      // Targeted proof (23 Dec): by default nothing usable is found, and the second critic has nothing to judge.
+      if (o.purpose === "idea_lab_proof_extract") return { items: [] };
+      if (o.purpose === "idea_lab_critic_proof") return { reviews: [] };
       if (o.purpose === "idea_lab_pitch") return { summary: "Een API", whyNow: "nu", money: "€200-800/maand", cost: "€0", effort: "laag", firstStep: "bouwen", risks: "data", body: "💡 Pitch\n\nHet idee: ..." };
       if (o.purpose === "idea_lab_retro") return { lessons: [
         { key: "hard-local", rule: "Belgian is fine", polarity: "prefer", why: "x" },
@@ -476,8 +479,160 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     const { ai, prompts } = roundAi({ failAll: true });
     const r = await lab.runUntil({ target: 5, maxRounds: 2, now: NOW, ai });
     expect(r).toMatchObject({ status: "gestopt", passed: 0, round: 2, reason: "maximum van 2 rondes bereikt" });
-    expect(prompts.filter((p) => p.purpose === "idea_lab_critic")).toHaveLength(0);
+    // Without proof from the bank they may still earn it (23 Dec): the critic judges them and a proof search runs, but
+    // nothing real is found, so none passes, whatever the critic thought of the idea itself.
+    expect(prompts.filter((p) => p.purpose === "idea_lab_critic")).toHaveLength(2);
+    expect(prompts.filter((p) => p.purpose === "idea_lab_debate")).toHaveLength(0);
     expect(await db.idea.count()).toBe(0);
+    const cands = await db.ideaCandidate.findMany();
+    expect(cands.every((c) => (c.gates as string[]).length > 0)).toBe(true);
+    expect(cands.flatMap((c) => c.gates as string[])).toContain("geen betalingsbewijs gevonden bij gericht zoeken");
+    // Each round shows why its candidates fell, per gate.
+    const st = (await getSetting<import("../src/lib/ideaDiversity.js").UntilState>(lab.UNTIL_KEY))!;
+    expect(st.rounds).toHaveLength(2);
+    expect(st.rounds![0].gates["geen bewijs uit de bank"]).toBe(4);
+    expect(st.rounds![0].proof).toMatchObject({ searched: 3, found: 0, rescued: 0 });
+    const v = JSON.parse(JSON.stringify(await lab.labView(NOW)));
+    expect(v.until.rounds[0].line).toMatch(/^Ronde 1: 4 kandidaten, 0 door · geen bewijs uit de bank 4×.* · gericht bewijs: 3 gezocht, 0 gevonden, 0 gered$/);
+  });
+
+  // ---------- Targeted proof per candidate (23 Dec: 80+ candidates, 0 passed, all on "onbewezen vraag") ----------
+
+  /** A round whose candidates cite no proof: a strong one, one the critic calls basic, a generic service without a mechanism. */
+  const proofAi = (o: { extract?: (prompt: string) => unknown; critic2?: Record<string, unknown> } = {}) => {
+    const prompts: { purpose: string; prompt: string }[] = [];
+    const searched: string[] = [];
+    const base = fakeAi();
+    const cand = (title: string, sells: string, buyer: string, market: string, mechanism: string) => ({
+      title, oneLiner: `${title}: ${sells} for ${buyer}`, sells, buyer, price: "$29", firstBuyers: "Etsy search", advantage: "data pipeline", whyNotObvious: "x",
+      sector: market, evidenceUrls: [], demandUrls: [], market, mechanism, gapFit: "", startCost: { oneOffEur: 0, monthlyEur: 5, note: "hosting" },
+      firstChannel: { kind: "marketplace", usesMailbox: false, note: "Etsy" } });
+    const ai: Ai = { ...base,
+      research: (async (x: { prompt: string }) => {
+        searched.push(x.prompt);
+        return { text: "Crumb analysis reports sell on Etsy for $24, 1,900 sales. Someone's blog about cars.", sources: [{ url: "https://www.etsy.com/listing/777/crumb-report?ref=x", title: "e" }, { url: "https://cars.example/blog", title: "c" }] };
+      }) as unknown as Ai["research"],
+      json: (async (x: { purpose: string; prompt: string }) => {
+        prompts.push({ purpose: x.purpose, prompt: x.prompt });
+        await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 3, currency: "USD", note: x.purpose, occurredAt: NOW } });
+        const ok = { novelty: 8, evidence: 7, timeToSale: 7, cost: 8, risk: 9, fit: 8 };
+        if (x.purpose.startsWith("idea_lab_generate")) return { candidates: [
+          cand("Sourdough Crumb Lab", "a crumb-photo analysis report", "home sourdough bakers", "hobbies", "a scoring model trained on 40k public crumb photos with labelled hydration"),
+          cand("Dog Walk Planner", "a walk planner", "dog owners", "pets", "a list of parks from open data with dog rules per park"),
+          cand("Gym Reels Studio", "short reels for gyms", "gym owners", "health", "reels"),
+        ] };
+        // The first critic: no proof yet, so unproven; the planner is basic too.
+        if (x.purpose === "idea_lab_critic") return { reviews: [
+          { index: 0, scores: { ...ok, evidence: 2 }, basic: false, local: false, unproven: true, needsAudience: false, banRisk: false, attack: "Geen bewijs dat bakkers betalen." },
+          { index: 1, scores: { ...ok, novelty: 3, evidence: 2 }, basic: true, local: false, unproven: true, needsAudience: false, banRisk: false, attack: "Honderdste planner." },
+        ] };
+        if (x.purpose === "idea_lab_taste") return { judgements: [{ index: 0, taste: 8, reason: "ok" }, { index: 1, taste: 3, reason: "basic" }] };
+        if (x.purpose === "idea_lab_proof_extract") return o.extract ? o.extract(x.prompt) : { items: [
+          { index: 0, url: "https://www.etsy.com/listing/777/crumb-report", kind: "payment", what: "Sourdough crumb analysis report on Etsy", payer: "home bakers", amount: "$24, 1,900 sales", answersNow: "", why: "the same bakers buy a crumb report" },
+          { index: 0, url: "https://invented.example/proof", kind: "payment", what: "made up", payer: "x", amount: "$99", answersNow: "", why: "x" },
+        ] };
+        if (x.purpose === "idea_lab_critic_proof") return o.critic2 ?? { reviews: [{ index: 0, scores: ok, basic: false, local: false, unproven: false, needsAudience: false, banRisk: false, attack: "Etsy toont 1.900 verkopen." }] };
+        if (x.purpose === "idea_lab_debate") return { rounds: [{ index: 0, rebuttal: "r", verdict: "pass", scores: ok, summary: "Staat." }] };
+        return (base.json as unknown as (y: unknown) => Promise<unknown>)(x);
+      }) as unknown as Ai["json"] };
+    return { ai, prompts, searched };
+  };
+
+  it("a candidate that lacks only proof gets one targeted search; real proof is stored, linked and judged again by the same critic", async () => {
+    await bank();
+    const { ai, prompts, searched } = proofAi();
+    const r = await lab.runLab({ now: NOW, ai, origin: "until", untilId: "p1", round: 1, pitchLimit: 5 }) as { pitched: string[]; proof: unknown; gateCounts: Record<string, number> };
+    expect(r.pitched).toEqual(["Sourdough Crumb Lab"]);
+    expect(r.proof).toEqual({ searched: 1, found: 1, rescued: 1 });
+    // Only the candidate failing on evidence alone was searched: not the basic planner, not the generic reels service.
+    expect(searched).toHaveLength(1);
+    expect(searched[0]).toMatch(/Sourdough Crumb Lab/);
+    expect(searched[0]).toMatch(/ALREADY PAY/);
+    const byTitle = Object.fromEntries((await db.ideaCandidate.findMany()).map((c) => [c.title, c]));
+    expect(byTitle["Gym Reels Studio"].gates).toContain("generieke contentdienst zonder eigen mechanisme");
+    expect(byTitle["Dog Walk Planner"].gates).toContain("te basic");
+    // The real URL is in the bank as payment proof and linked to the candidate; the invented one is not.
+    const e = await db.ideaEvidence.findUniqueOrThrow({ where: { url: "https://etsy.com/listing/777/crumb-report" } });
+    expect(e).toMatchObject({ kind: "money", source: "proof-search", sector: "hobbies" });
+    expect(await db.ideaEvidence.count({ where: { url: { contains: "invented" } } })).toBe(0);
+    expect((byTitle["Sourdough Crumb Lab"].concept as { evidenceUrls: string[] }).evidenceUrls).toContain(e.url);
+    // The second critic saw the new evidence.
+    const crit2 = prompts.find((p) => p.purpose === "idea_lab_critic_proof")!;
+    expect(crit2.prompt).toContain("Sourdough crumb analysis report on Etsy");
+    expect(r.gateCounts).toMatchObject({ "te basic": 1, "generieke contentdienst zonder eigen mechanisme": 1 });
+  });
+
+  it("proof about another buyer does not pass: the critic still calls it unproven and the candidate stays out", async () => {
+    await bank();
+    const bad = { novelty: 8, evidence: 2, timeToSale: 7, cost: 8, risk: 9, fit: 8 };
+    const { ai } = proofAi({ critic2: { reviews: [{ index: 0, scores: bad, basic: false, local: false, unproven: true, needsAudience: false, banRisk: false, attack: "Het bewijs gaat over iets anders." }] } });
+    const r = await lab.runLab({ now: NOW, ai, origin: "until", untilId: "p2", round: 1, pitchLimit: 5 }) as { pitched: string[]; proof: unknown };
+    expect(r.pitched).toEqual([]);
+    expect(r.proof).toEqual({ searched: 1, found: 1, rescued: 0 });
+    const c = await db.ideaCandidate.findFirstOrThrow({ where: { title: "Sourdough Crumb Lab" } });
+    expect(c.gates).toContain("onbewezen vraag");
+  });
+
+  it("asks the round's markets where their buyers ask, and shows the generator its gaps per market with the rules against noise and basic", async () => {
+    await bank();
+    const seen: string[] = [];
+    const { ai: a0, prompts } = roundAi();
+    const ai: Ai = { ...a0, fetch: fakeFetch({ seen }), sleep: async () => {} };
+    await lab.runLab({ now: NOW, ai, origin: "until", untilId: "m1", round: 2, pitchLimit: 5 });
+    const subs = seen.filter((u) => u.includes("www.reddit.com/r/")).map((u) => u.split("/r/")[1].split("/")[0]);
+    const sites = seen.filter((u) => u.includes("api.stackexchange.com")).map((u) => new URL(u).searchParams.get("site"));
+    expect(subs.length).toBeGreaterThanOrEqual(5);
+    expect(subs.length).toBeLessThanOrEqual(10 + 4);
+    expect(sites.length).toBeLessThanOrEqual(10 + 4);
+    const { MARKET_SOURCES, SUBREDDITS } = await import("../src/lib/demandGaps.js");
+    const known = new Set([...SUBREDDITS, ...Object.values(MARKET_SOURCES).flatMap((m) => m.subs)]);
+    expect(subs.every((x) => known.has(x))).toBe(true);
+    expect(subs.filter((x) => !(SUBREDDITS as readonly string[]).includes(x)).length).toBeGreaterThanOrEqual(3); // market subreddits beyond the general list
+    expect(await db.ideaEvidence.count({ where: { kind: "demand-gap" } })).toBeGreaterThan(0);
+    const gen = prompts.find((p) => p.purpose === "idea_lab_generate_until")!.prompt;
+    expect(gen).toContain("DEMAND GAPS PER MARKET");
+    expect(gen).toMatch(/\[pets\]:/);
+    expect(gen).toMatch(/\[insurance\]:/);
+    expect(gen).toMatch(/leave demandUrls EMPTY/);
+    expect(gen).toMatch(/Never cite an unrelated question/);
+    expect(gen).toMatch(/NOT BASIC/);
+    expect(gen).toMatch(/mechanism = /);
+    // A second round in the same hour asks nothing again (cached a day per site and subreddit).
+    const before = seen.length;
+    await lab.runLab({ now: NOW, ai, origin: "until", untilId: "m1", round: 2, pitchLimit: 0 });
+    expect(seen.length).toBe(before);
+  });
+
+  it("a new keep-going run learns from what the lab rejected in the last 24 hours", async () => {
+    await bank();
+    await db.ideaCandidate.create({ data: { day: "2026-12-15", runId: "until-old-r6-x", origin: "until", title: "Storefront Utility Diagrams", concept: {}, verdict: "rejected",
+      gates: ["te basic", "onbewezen vraag"], critic: "Generiek en het bewijs gaat over iets anders.", createdAt: new Date(NOW.getTime() - 3600_000) } });
+    const { ai, prompts } = roundAi();
+    await lab.runUntil({ target: 1, now: NOW, ai });
+    const gen = prompts.find((p) => p.purpose === "idea_lab_generate_until")!.prompt;
+    expect(gen).toMatch(/AVOID/);
+    expect(gen).toContain("Storefront Utility Diagrams");
+    expect(gen).toContain("Generiek en het bewijs gaat over iets anders.");
+  });
+
+  it("searches proof for at most 5 candidates a round, the best first", async () => {
+    await bank();
+    const base = proofAi();
+    const searched: string[] = [];
+    const ok = { novelty: 8, evidence: 2, timeToSale: 7, cost: 8, risk: 9, fit: 8 };
+    const names = ["Alpha Kiln Logs", "Beta Hive Scales", "Gamma Loom Charts", "Delta Reef Counts", "Epsilon Moss Maps", "Zeta Cider Logs", "Eta Kite Winds"];
+    const ai: Ai = { ...base.ai,
+      research: (async (x: { prompt: string }) => { searched.push(x.prompt); return { text: "", sources: [] }; }) as unknown as Ai["research"],
+      json: (async (x: { purpose: string; prompt: string }) => {
+        if (x.purpose.startsWith("idea_lab_generate")) return { candidates: names.map((t, i) => ({ title: t, oneLiner: `${t} oneliner ${i}`, sells: `item ${i}`, buyer: "makers", price: "$30", firstBuyers: "search",
+          advantage: "x", whyNotObvious: "x", sector: "x", evidenceUrls: [], demandUrls: [], market: ["hobbies", "pets", "travel", "games", "arts", "sports", "home"][i], mechanism: "a specific open data set joined with our own photo pipeline", gapFit: "" })) };
+        if (x.purpose === "idea_lab_critic") return { reviews: names.map((_, index) => ({ index, scores: { ...ok, fit: 10 - index }, basic: false, local: false, unproven: true, needsAudience: false, banRisk: false, attack: "?" })) };
+        if (x.purpose === "idea_lab_taste") return { judgements: [] };
+        return (base.ai.json as unknown as (y: unknown) => Promise<unknown>)(x);
+      }) as unknown as Ai["json"] };
+    const r = await lab.runLab({ now: NOW, ai, origin: "until", untilId: "p3", round: 1, pitchLimit: 5 }) as { proof: { searched: number } };
+    expect(r.proof.searched).toBe(5);
+    expect(searched.map((p) => p.match(/"([^"]+)"/)![1])).toEqual(names.slice(0, 5));
   });
 
   it("stops before a round when the Brain's day budget is nearly used, without a model call", async () => {

@@ -67,6 +67,64 @@ export const SUGGEST_SEEDS = [
   "how to visualize", "where can i find data on", "api for", "how to show a client", "how to calculate", "animation of how",
   "how do i track my", "generator for",
 ] as const;
+/**
+ * Where each buyer market asks (23 Dec, after 80+ candidates in one night cited random unanswered questions from one generic
+ * bank: a landscaper idea citing a gas-line question, a pet-sitter idea citing an HN hiring thread). Per market: Stack
+ * Exchange sites, subreddits and search stems where THAT market's buyers ask, so the demand research can be targeted per
+ * planned market and a gap's market is known. Keys are the market keys of src/lib/ideaDiversity.ts. The general lists
+ * above are mapped here too (a test checks every one has a market).
+ */
+export const MARKET_SOURCES: Record<string, { se: string[]; subs: string[]; seeds: string[] }> = {
+  consumers: { se: ["money", "lifehacks", "softwarerecs"], subs: ["personalfinance", "Frugal", "BuyItForLife", "povertyfinance"], seeds: ["is there an app that", "how do i track my", "how to calculate"] },
+  creators: { se: ["avp", "video", "writing"], subs: ["NewTubers", "podcasting", "youtubers", "Twitch", "NewsletterWriters"], seeds: ["how do youtubers", "how do podcasters", "how do streamers"] },
+  "small-business": { se: ["freelancing", "webapps", "softwarerecs"], subs: ["smallbusiness", "Entrepreneur", "ecommerce", "restaurantowners", "shopify", "EtsySellers"], seeds: ["how do small businesses", "is there software that", "is there a tool that", "how to show a client"] },
+  hobbies: { se: ["crafts", "woodworking", "homebrew", "cooking", "gardening"], subs: ["woodworking", "Sourdough", "knitting", "gardening", "Fishing", "modelmakers"], seeds: ["how do hobbyists", "generator for"] },
+  education: { se: ["academia", "matheducators", "cseducators", "languagelearning"], subs: ["Teachers", "homeschool", "Professors", "languagelearning", "GradSchool"], seeds: ["how do teachers", "how to visualize", "animation of how"] },
+  travel: { se: ["travel", "expatriates", "outdoors"], subs: ["solotravel", "roadtrip", "GoRVing", "expats", "travel"], seeds: ["is there a map of", "how do travelers"] },
+  health: { se: ["fitness", "health"], subs: ["fitness", "running", "nutrition", "physicaltherapy"], seeds: ["how do runners", "how do personal trainers"] },
+  home: { se: ["diy", "sustainability"], subs: ["HomeImprovement", "Landlord", "DIY", "homeowners", "Renters"], seeds: ["how do landlords", "how do homeowners"] },
+  games: { se: ["gaming", "boardgames", "rpg", "puzzling"], subs: ["boardgames", "DnD", "tabletopgamedesign", "gamedev"], seeds: ["how do game masters", "is there a game that"] },
+  pets: { se: ["pets"], subs: ["dogs", "cats", "Dogtraining", "Horses", "Aquariums"], seeds: ["how do dog owners", "how do breeders"] },
+  family: { se: ["parenting", "genealogy"], subs: ["Parenting", "weddingplanning", "Genealogy", "beyondthebump"], seeds: ["how do wedding planners", "how do parents"] },
+  trades: { se: ["diy", "mechanics", "engineering"], subs: ["HVAC", "Construction", "electricians", "Plumbing", "landscaping", "sweatystartup"], seeds: ["how do contractors prove", "how do plumbers"] },
+  "b2b-niche": { se: ["pm", "engineering", "opendata"], subs: ["logistics", "manufacturing", "farming", "EventProduction", "hospitality"], seeds: ["how do event planners", "how do farmers", "where can i find data on"] },
+  "real-estate": { se: ["money"], subs: ["realtors", "RealEstate", "PropertyManagement", "AirBnBHosts", "realestateinvesting"], seeds: ["how do realtors", "how do airbnb hosts"] },
+  builders: { se: ["softwarerecs", "webapps", "opendata", "datascience"], subs: ["SaaS", "nocode", "webdev", "AI_Agents"], seeds: ["api for", "is there an api for"] },
+  sports: { se: ["sports", "bicycles", "chess"], subs: ["bootroom", "Referees", "golf", "tennis", "Coaching"], seeds: ["how do coaches", "how do sports clubs"] },
+  arts: { se: ["photo", "music", "graphicdesign"], subs: ["photography", "WeAreTheMusicMakers", "graphic_design", "ArtistLounge"], seeds: ["how do photographers", "how do musicians"] },
+  "finance-pro": { se: ["money", "quant"], subs: ["Accounting", "Bookkeeping", "taxpros", "FinancialCareers"], seeds: ["how do accountants", "how do bookkeepers"] },
+  nonprofit: { se: ["workplace"], subs: ["nonprofit", "fundraising", "k12sysadmin", "govtech"], seeds: ["how do nonprofits", "how do churches"] },
+  insurance: { se: ["money"], subs: ["Insurance", "InsuranceProfessional", "InsuranceAgent"], seeds: ["how do insurance agents", "how do adjusters"] },
+  legal: { se: ["law"], subs: ["Lawyertalk"], seeds: [] },
+};
+
+/** The markets a topic (a Stack Exchange site, "r/sub", a search stem, "Ask HN") belongs to, from MARKET_SOURCES. */
+export function topicMarkets(topic: string | null | undefined): string[] {
+  const t = (topic ?? "").trim().toLowerCase().replace(/^r\//, "");
+  if (!t) return [];
+  if (t === "ask hn") return ["builders"];
+  return Object.entries(MARKET_SOURCES).filter(([, s]) => s.se.includes(t) || s.subs.some((x) => x.toLowerCase() === t) || s.seeds.includes(t)).map(([k]) => k);
+}
+
+/**
+ * What a round's targeted demand research asks (free sources): for the planned markets with the fewest gaps in the bank
+ * first, one Stack Exchange site and one subreddit each (rotated by round), at most `maxSe` and `maxSubs` calls a round,
+ * so 12 rounds stay well inside Stack Exchange's 300 calls a day without a key.
+ */
+export function marketDemandTargets(plan: string[], round: number, inBank: Map<string, number>, o: { maxSe?: number; maxSubs?: number; maxSeeds?: number } = {}) {
+  const markets = [...new Set(plan)].filter((m) => MARKET_SOURCES[m]).sort((a, b) => (inBank.get(a) ?? 0) - (inBank.get(b) ?? 0));
+  const pick = <T>(xs: T[]) => (xs.length ? xs[((round % xs.length) + xs.length) % xs.length] : undefined);
+  const se = new Set<string>(), subs = new Set<string>(), seeds = new Set<string>();
+  for (const m of markets) {
+    const s = MARKET_SOURCES[m];
+    const a = pick(s.se), b = pick(s.subs), c = pick(s.seeds);
+    if (a && se.size < (o.maxSe ?? 10)) se.add(a);
+    if (b && subs.size < (o.maxSubs ?? 10)) subs.add(b);
+    if (c && seeds.size < (o.maxSeeds ?? 6)) seeds.add(c);
+  }
+  return { markets, seSites: [...se], subreddits: [...subs], seeds: [...seeds] };
+}
+
 /** Words that make a post a request for help or a tool (Reddit, HN). */
 export const ASK_RE = /\?|^(is there|are there|how (do|can|to|would)|what('s| is) the best|looking for|need (a|an|help)|any (tool|software|app|service)|recommend)/i;
 
