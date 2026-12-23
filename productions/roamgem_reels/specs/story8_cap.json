@@ -1,0 +1,7 @@
+{ "trip_id": "cmxzlg75900cglo2cqof1q0ql",
+  "shots": [
+    { "name": "day1", "day": 1, "targets": {
+      "title": "Vienna to Dürnstein#0", "daytitle": "Vienna to Dürnstein#1", "drive": "86 km · 1 h 06", "tlGem": "ÖTK - Donauwarte#0" } },
+    { "name": "day2", "day": 2, "targets": {
+      "daytitle": "A day in Dürnstein", "act": "Explore Dürnstein Village & Castle Ruins", "nine": "09:00",
+      "desc": "Hike up to the iconic blue-towered abbey and ruined castle where Richard the Lionheart was imprisoned." } } ] }
