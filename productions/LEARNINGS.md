@@ -355,6 +355,11 @@ From a video on the new rules for faceless channels. How they apply here:
   one barely did; (5) a line must match its shot: "as the light went gold" over a midday aerial was rewritten; (6) the
   plan text can contradict the route: Munich -> Como's plan says Brenner and Riva while the route and costs go through
   Switzerland (Swiss vignette, Saxer Lücke gem), so that trip was not used (a RoamGem bug to fix).
+- 23 Dec 2026 (night, stats 00:41 UTC): the old RoamGem YouTube videos are private since the reset (27 videos, 2,544 views
+  in total, the last ones 5-39 views), so YouTube has no numbers for the story style yet. Meta campaign roamgem-test-jan
+  (5 story ads) is live since 22 Dec evening but still in review/learning: 6 impressions, 0 clicks, EUR 0 spent, 14
+  visits from the ad links (likely Meta's link check). Nothing to learn per ad yet; first real read after 2-3 days of
+  spend. Tonight 4 new story routes in regions with no RoamGem video (south Spain, Provence, central Europe, one more).
 
 ## What If
 
