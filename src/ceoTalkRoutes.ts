@@ -3,13 +3,16 @@
 // {type:"done",message,tasks,rule} or {type:"error",error}. With { author: "claude" } it only stores Claude's message.
 import type { Express, NextFunction, Request, Response } from "express";
 import {
-  CeoTalkError, ceoSummary, createThread, deleteThread, dispatchMessage, dispatchTask, inbox, listRules, listThreads, postMessage,
-  renameThread, setRuleStatus, setTaskStatus, talk, threadView,
+  CeoBusyError, CeoTalkError, ceoSummary, createThread, deleteThread, dispatchMessage, dispatchTask, inbox, listRules, listThreads, postMessage,
+  renameThread, setRuleStatus, setTaskStatus, talk, threadView, warmContext,
 } from "./ceoTalk.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
 
-export function ceoTalkRoutes(app: Express, requireAdmin: Mw) {
+/** Keep-alive line in the answer stream while nothing else is written. */
+export const PING_MS = 10_000;
+
+export function ceoTalkRoutes(app: Express, requireAdmin: Mw, opts: { pingMs?: number } = {}) {
   const run = (fn: (req: Request) => Promise<unknown>) => async (req: Request, res: Response) => {
     try {
       res.json(await fn(req));
@@ -20,7 +23,8 @@ export function ceoTalkRoutes(app: Express, requireAdmin: Mw) {
   const body = (req: Request) => (req.body ?? {}) as Record<string, unknown>;
   const id = (req: Request) => String(req.params.id);
 
-  app.get("/api/ceo/threads", requireAdmin, run(async () => ({ threads: await listThreads() })));
+  // Opening the page builds the CEO's numbers ahead, so the first answer does not wait on them.
+  app.get("/api/ceo/threads", requireAdmin, run(async () => { warmContext(); return { threads: await listThreads() }; }));
   app.post("/api/ceo/threads", requireAdmin, run(async (req) => createThread(typeof body(req).title === "string" ? String(body(req).title) : undefined)));
   app.get("/api/ceo/threads/:id", requireAdmin, run(async (req) => {
     const t = await threadView(id(req));
@@ -45,14 +49,28 @@ export function ceoTalkRoutes(app: Express, requireAdmin: Mw) {
     res.status(200).setHeader("content-type", "application/x-ndjson; charset=utf-8");
     res.setHeader("cache-control", "no-cache, no-transform");
     res.setHeader("x-accel-buffering", "no");
-    const line = (o: unknown) => res.write(`${JSON.stringify(o)}\n`);
+    // Headers out at once and a small ping every 10 s (23 Dec, Jarne: "het blijft haperen"): no proxy holds the
+    // response back or drops it as idle while the context is gathered or the hidden plan is written.
+    res.flushHeaders();
+    req.socket.setNoDelay(true);
+    // A lost connection (phone locked, proxy, deploy) does not stop the answer: it is still stored, and the page
+    // re-reads the thread. Only the writing stops.
+    const open = () => !res.writableEnded && !res.destroyed;
+    const line = (o: unknown) => { if (open()) res.write(`${JSON.stringify(o)}\n`); };
+    const ping = setInterval(() => line({ type: "ping" }), opts.pingMs ?? PING_MS);
     try {
-      const out = await talk(id(req), text, { onStart: (message) => line({ type: "start", message }), onDelta: (t) => line({ type: "delta", text: t }) });
+      const out = await talk(id(req), text, {
+        onStart: (message) => line({ type: "start", message }),
+        onDelta: (t) => line({ type: "delta", text: t }),
+        onPhase: (phase) => line({ type: "phase", phase }),
+      });
       line({ type: "done", ...out });
     } catch (err) {
-      line({ type: "error", error: (err as Error).message });
+      line({ type: "error", error: (err as Error).message, ...(err instanceof CeoBusyError ? { busy: true } : {}) });
+    } finally {
+      clearInterval(ping);
+      if (open()) res.end();
     }
-    res.end();
   });
 
   app.post("/api/ceo/messages/:id/dispatch", requireAdmin, run(async (req) => {

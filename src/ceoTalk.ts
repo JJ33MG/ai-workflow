@@ -15,8 +15,8 @@ import { blockedReason } from "./lib/businessGate.js";
 import { addEntry, type CalendarEntry } from "./lib/calendar.js";
 import { askText, isClaudeConfigured, streamText } from "./lib/claude.js";
 import {
-  type CeoContext, type ClassifyCtx, type PlanItem, ceoSystemPrompt, classifyPlanItem, effortFor, formatContext, looksLikeCorrection,
-  pickModel, planHistory, reportLine, splitReply, titleFrom, toModelMessages, transcript, visibleText,
+  type AdsFacts, type CeoContext, type ClassifyCtx, type PlanItem, ceoSystemPrompt, classifyPlanItem, effortFor, formatContext, looksLikeCorrection,
+  PLAN_MARK, pickModel, planHistory, reportLine, roamgemLines, splitReply, titleFrom, toModelMessages, transcript, visibleText,
 } from "./lib/ceoTalk.js";
 import { dayKey, loopAgent, loopAgents, proposeExperiment } from "./lib/learningLoop.js";
 import { agentLogger } from "./lib/logger.js";
@@ -32,6 +32,8 @@ const log = agentLogger(CEO);
 export const AUTHORS = ["jarne", "ceo", "claude", "system"] as const;
 
 export class CeoTalkError extends Error {}
+/** Asked again while the previous answer in the same thread is still being written. */
+export class CeoBusyError extends CeoTalkError {}
 
 export interface CeoDeps {
   stream: typeof streamText;
@@ -77,8 +79,13 @@ export async function threadView(id: string) {
   const t = await db.ceoThread.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: "asc" } }, tasks: { orderBy: { createdAt: "asc" } } } });
   if (!t) return null;
   const rules = await db.ceoRule.findMany({ where: { threadId: id }, orderBy: { createdAt: "asc" } });
-  return { ...t, rules };
+  // `answering`: the CEO is still writing an answer here (the page keeps looking after a lost connection or a reload).
+  return { ...t, rules, answering: answering.has(id) };
 }
+
+/** Threads whose answer is being written right now (one Brain process; a restart clears it, as it ends the answer). */
+const answering = new Set<string>();
+export const isAnswering = (threadId: string) => answering.has(threadId);
 
 // ---------- context ----------
 
@@ -93,47 +100,75 @@ function classifyCtx(today: string): ClassifyCtx {
   return { startable, agents: new Set([...agents.keys(), ...loopKpis.keys()]), loopKpis, today };
 }
 
+type BaseContext = Omit<CeoContext, "rules" | "earlier" | "openPlan">;
+let building: Promise<BaseContext> | null = null;
+
+/** The numbers part, cached 3 minutes; one build at a time (a warm-up and a question share it). */
+async function baseContext(now: Date): Promise<BaseContext> {
+  const cached = contextCache.get("base");
+  if (cached && now.getTime() - cached.at < CONTEXT_TTL) return cached.ctx;
+  building ??= buildBase(now).finally(() => { building = null; });
+  return building;
+}
+
+/**
+ * Builds the numbers part ahead when Jarne opens the page (23 Dec, "het blijft haperen": the first word waited on the
+ * whole dashboard being built). Fire-and-forget; a failure only means the question builds it itself.
+ */
+export function warmContext(now = new Date()) {
+  const cached = contextCache.get("base");
+  if (cached && now.getTime() - cached.at < CONTEXT_TTL - 30_000) return;
+  void baseContext(now).catch(() => {});
+}
+
+async function buildBase(now: Date): Promise<BaseContext> {
+  const d = await buildDashboard();
+  const today = dayKey(now);
+  const [improve, experiments, lessons, werk, calendar, overleg] = await Promise.all([
+    db.improveItem.findMany({ where: { status: { in: ["open", "doing"] } }, orderBy: [{ impact: "asc" }, { lastSeen: "desc" }], take: 30 }),
+    db.learnExperiment.findMany({ where: { status: "running" }, orderBy: { startedAt: "desc" }, take: 10 }),
+    db.learnLesson.findMany({ where: { status: "kept", kind: { not: "hard" } }, orderBy: { updatedAt: "desc" }, take: 8 }),
+    readFile(WERKLIJST, "utf8").catch(() => ""),
+    getSetting<CalendarEntry[]>("calendar.entries"),
+    db.councilThread.findMany({ where: { decidedAt: { not: null } }, orderBy: { decidedAt: "desc" }, take: 6, select: { topic: true, decision: true, decidedAt: true } }),
+  ]);
+  const rank = { high: 0, medium: 1, low: 2 } as Record<string, number>;
+  const roamgem = d.routify.items.filter((i) => i.owner === "jarne" && i.status !== "done" && !i.stopped).map((i) => ({ title: i.title, priority: i.priority, impact: i.impact, business: "RoamGem" }));
+  const todos = rankTodos([...roamgem, ...d.jarneTodo.filter((g) => !g.stopped).flatMap((g) => g.items.map((i) => ({ title: i.title, priority: i.priority, impact: i.impact, business: g.name })))]);
+  const loopName = (id: string) => loopAgent(id)?.name ?? agents.get(id)?.name ?? id;
+  const base: BaseContext = {
+    now: now.toLocaleString("nl-BE", { timeZone: config.timezone, dateStyle: "full", timeStyle: "short" }),
+    businesses: d.businesses.filter((b) => b.status === "active").map((b) => ({
+      name: b.name, state: b.live?.label ?? b.stage, detail: b.live?.detail ?? b.statusLine ?? "", revenueMonthCents: b.revenueMonth, costsMonthCents: Math.round(b.costsMonth),
+      salesMonth: b.salesMonth, openProblems: b.openProblems, facts: (b.live?.facts ?? []).slice(0, 3),
+    })),
+    money: { revenueMonthCents: d.money.revenueMonth, costsMonthCents: Math.round(d.money.costsMonth), profitMonthCents: Math.round(d.money.netMonth) },
+    waitingOnJarne: d.approvals.length,
+    // RoamGem's paid test and real visitors per channel (23 Dec: the CEO did not know the Meta test ran).
+    roamgem: roamgemLines(d.routify.stats, d.routify.ads as unknown as AdsFacts, d.routify.ads.setup?.status ?? null, now, config.timezone),
+    health: {
+      headline: d.overall.headline,
+      problems: d.problems.slice(0, 4).map((p) => `${p.agentName} ${p.type} (${p.state === "needs-you" ? "wacht op Jarne" : `poging ${p.attempts}/${p.maxAttempts}`}): ${p.error ?? ""}`),
+      approvals: d.approvals.slice(0, 5).map((a) => a.title),
+    },
+    todos: todos.slice(0, 8).map((t) => ({ title: t.title, priority: String(t.priority ?? "later"), business: t.business })),
+    improve: improve.sort((a, b) => (rank[a.impact] ?? 3) - (rank[b.impact] ?? 3)).slice(0, 8).map((i) => ({ title: i.title, impact: i.impact, autonomy: i.autonomy })),
+    experiments: experiments.map((e) => ({ agent: loopName(e.agentId), title: e.title, metric: e.metric, until: e.measureAfter ? dayKey(e.measureAfter) : null })),
+    lessons: lessons.map((l) => ({ agent: loopName(l.agentId), rule: l.rule })),
+    werklijst: parseWerklijst(werk, now).filter((w) => w.ref === "open").slice(0, 5).map((w) => w.quote),
+    calendar: (calendar ?? []).filter((e) => e.kind === "planned" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8).map((e) => ({ date: e.date, business: e.business, text: e.text })),
+    overleg: overleg.map((o) => ({ date: o.decidedAt ? dayKey(o.decidedAt) : "", topic: o.topic, summary: String((o.decision as { summary?: string } | null)?.summary ?? "") })),
+    agents: [...agents.values()].filter((a) => !a.businessId || !blockedReason(a, a.id, a.chatTasks[0] ?? "x")).map((a) => ({
+      id: a.id, name: a.name, jobs: a.chatTasks.filter((t) => !blockedReason(a, a.id, t)), loopKpis: loopAgent(a.id)?.kpis.map((k) => k.key) ?? [],
+    })).concat(loopAgents().filter((l) => !agents.has(l.id)).slice(0, 25).map((l) => ({ id: l.id, name: l.name, jobs: [], loopKpis: l.kpis.map((k) => k.key) }))),
+  };
+  contextCache.set("base", { at: now.getTime(), ctx: { ...base, rules: [], earlier: [], openPlan: [] } });
+  return base;
+}
+
 /** Everything the CEO needs, fresh and compact (the numbers part is cached 3 minutes, for a fast first word). */
 export async function gatherContext(threadId: string, question: string, now: Date): Promise<CeoContext> {
-  const cached = contextCache.get("base");
-  let base: Omit<CeoContext, "rules" | "earlier" | "openPlan">;
-  if (cached && now.getTime() - cached.at < CONTEXT_TTL) base = cached.ctx;
-  else {
-    const d = await buildDashboard();
-    const today = dayKey(now);
-    const [improve, experiments, lessons, werk, calendar, overleg] = await Promise.all([
-      db.improveItem.findMany({ where: { status: { in: ["open", "doing"] } }, orderBy: [{ impact: "asc" }, { lastSeen: "desc" }], take: 30 }),
-      db.learnExperiment.findMany({ where: { status: "running" }, orderBy: { startedAt: "desc" }, take: 10 }),
-      db.learnLesson.findMany({ where: { status: "kept", kind: { not: "hard" } }, orderBy: { updatedAt: "desc" }, take: 8 }),
-      readFile(WERKLIJST, "utf8").catch(() => ""),
-      getSetting<CalendarEntry[]>("calendar.entries"),
-      db.councilThread.findMany({ where: { decidedAt: { not: null } }, orderBy: { decidedAt: "desc" }, take: 6, select: { topic: true, decision: true, decidedAt: true } }),
-    ]);
-    const rank = { high: 0, medium: 1, low: 2 } as Record<string, number>;
-    const roamgem = d.routify.items.filter((i) => i.owner === "jarne" && i.status !== "done" && !i.stopped).map((i) => ({ title: i.title, priority: i.priority, impact: i.impact, business: "RoamGem" }));
-    const todos = rankTodos([...roamgem, ...d.jarneTodo.filter((g) => !g.stopped).flatMap((g) => g.items.map((i) => ({ title: i.title, priority: i.priority, impact: i.impact, business: g.name })))]);
-    const loopName = (id: string) => loopAgent(id)?.name ?? agents.get(id)?.name ?? id;
-    base = {
-      now: now.toLocaleString("nl-BE", { timeZone: config.timezone, dateStyle: "full", timeStyle: "short" }),
-      businesses: d.businesses.filter((b) => b.status === "active").map((b) => ({
-        name: b.name, state: b.live?.label ?? b.stage, detail: b.live?.detail ?? b.statusLine ?? "", revenueMonthCents: b.revenueMonth, costsMonthCents: Math.round(b.costsMonth),
-        salesMonth: b.salesMonth, openProblems: b.openProblems, facts: (b.live?.facts ?? []).slice(0, 3),
-      })),
-      money: { revenueMonthCents: d.money.revenueMonth, costsMonthCents: Math.round(d.money.costsMonth), profitMonthCents: Math.round(d.money.netMonth) },
-      waitingOnJarne: d.approvals.length,
-      todos: todos.slice(0, 8).map((t) => ({ title: t.title, priority: String(t.priority ?? "later"), business: t.business })),
-      improve: improve.sort((a, b) => (rank[a.impact] ?? 3) - (rank[b.impact] ?? 3)).slice(0, 8).map((i) => ({ title: i.title, impact: i.impact, autonomy: i.autonomy })),
-      experiments: experiments.map((e) => ({ agent: loopName(e.agentId), title: e.title, metric: e.metric, until: e.measureAfter ? dayKey(e.measureAfter) : null })),
-      lessons: lessons.map((l) => ({ agent: loopName(l.agentId), rule: l.rule })),
-      werklijst: parseWerklijst(werk, now).filter((w) => w.ref === "open").slice(0, 5).map((w) => w.quote),
-      calendar: (calendar ?? []).filter((e) => e.kind === "planned" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8).map((e) => ({ date: e.date, business: e.business, text: e.text })),
-      overleg: overleg.map((o) => ({ date: o.decidedAt ? dayKey(o.decidedAt) : "", topic: o.topic, summary: String((o.decision as { summary?: string } | null)?.summary ?? "") })),
-      agents: [...agents.values()].filter((a) => !a.businessId || !blockedReason(a, a.id, a.chatTasks[0] ?? "x")).map((a) => ({
-        id: a.id, name: a.name, jobs: a.chatTasks.filter((t) => !blockedReason(a, a.id, t)), loopKpis: loopAgent(a.id)?.kpis.map((k) => k.key) ?? [],
-      })).concat(loopAgents().filter((l) => !agents.has(l.id)).slice(0, 25).map((l) => ({ id: l.id, name: l.name, jobs: [], loopKpis: l.kpis.map((k) => k.key) }))),
-    };
-    contextCache.set("base", { at: now.getTime(), ctx: { ...base, rules: [], earlier: [], openPlan: [] } });
-  }
+  const base = await baseContext(now);
   const [rules, earlier, openPlan] = await Promise.all([
     whatJarneSaid(question, { now, k: 6 }).catch(() => []),
     db.ceoThread.findMany({ where: { id: { not: threadId } }, orderBy: { lastMessageAt: "desc" }, take: 4,
@@ -169,7 +204,12 @@ async function foldHistory(threadId: string, deps: CeoDeps) {
 export interface StreamEvents {
   onStart?: (m: { id: string; author: string; text: string; createdAt: Date }) => void;
   onDelta?: (text: string) => void;
+  /** "plan": the visible answer is complete and the hidden plan block is being written (it can take seconds). */
+  onPhase?: (phase: "plan") => void;
 }
+
+/** A retry after a lost answer: Jarne's question is already the last message, unanswered and recent (not stored twice). */
+export const RETRY_WINDOW_MS = 15 * 60_000;
 
 /** Jarne's message and the CEO's streamed answer. Returns the stored answer with its plan items and rule proposal. */
 export async function talk(threadId: string, text: string, ev: StreamEvents = {}, deps: CeoDeps = realDeps) {
@@ -178,8 +218,22 @@ export async function talk(threadId: string, text: string, ev: StreamEvents = {}
   const thread = await db.ceoThread.findUnique({ where: { id: threadId }, include: { _count: { select: { messages: true } } } });
   if (!thread) throw new CeoTalkError("Gesprek niet gevonden");
   if (deps === realDeps && !isClaudeConfigured()) throw new CeoTalkError("De CEO heeft de Claude-sleutel nodig (ANTHROPIC_API_KEY op de server)");
+  // One answer at a time per thread (a double tap, or "Opnieuw" while the first answer is still being written).
+  if (answering.has(threadId)) throw new CeoBusyError("De CEO is nog met je vorige vraag bezig; het antwoord verschijnt zo");
+  answering.add(threadId);
+  try {
+    return await answer(thread, question, ev, deps);
+  } finally {
+    answering.delete(threadId);
+  }
+}
+
+async function answer(thread: { id: string; title: string; _count: { messages: number } }, question: string, ev: StreamEvents, deps: CeoDeps) {
+  const threadId = thread.id;
   const now = deps.now();
-  const userMsg = await db.ceoMessage.create({ data: { threadId, author: "jarne", text: question } });
+  const last = await db.ceoMessage.findFirst({ where: { threadId }, orderBy: { createdAt: "desc" } });
+  const retry = last?.author === "jarne" && last.text.trim() === question && now.getTime() - last.createdAt.getTime() < RETRY_WINDOW_MS;
+  const userMsg = retry ? last : await db.ceoMessage.create({ data: { threadId, author: "jarne", text: question } });
   await db.ceoThread.update({ where: { id: threadId }, data: { lastMessageAt: now, ...(thread._count.messages === 0 && thread.title === "Nieuw gesprek" ? { title: titleFrom(question) } : {}) } });
   ev.onStart?.(userMsg);
 
@@ -195,6 +249,7 @@ export async function talk(threadId: string, text: string, ev: StreamEvents = {}
 
   let raw = "";
   let shown = 0;
+  let planning = false;
   let result: Awaited<ReturnType<typeof streamText>>;
   try {
     result = await deps.stream({ agentId: CEO, purpose: "ceo_talk", system, messages, model: choice.model, effort: effortFor(question), maxTokens: 8000,
@@ -202,6 +257,7 @@ export async function talk(threadId: string, text: string, ev: StreamEvents = {}
         raw += delta;
         const vis = visibleText(raw);
         if (vis.length > shown) { ev.onDelta?.(vis.slice(shown)); shown = vis.length; }
+        if (!planning && raw.includes(PLAN_MARK)) { planning = true; ev.onPhase?.("plan"); }
       } });
   } catch (err) {
     const msg = await db.ceoMessage.create({ data: { threadId, author: "system", text: `De CEO kon niet antwoorden: ${(err as Error).message}` } });

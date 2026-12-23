@@ -6,6 +6,7 @@
 // into a summary, the compact context with its sources, and the CEO's persona. The database side is src/ceoTalk.ts.
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { realNumbers } from "../dashboard/js/roamgemReal.js";
 import { FAKE_WHY, personalAccountWhy } from "./personalAccounts.js";
 
 /** The answer is streamed up to this marker; what follows (plan, sources, rule) is never shown as text. */
@@ -206,6 +207,74 @@ export interface CeoContext {
   openPlan: { owner: string; title: string; status: string }[];
   agents: { id: string; name: string; jobs: string[]; loopKpis: string[] }[];
   waitingOnJarne: number;
+  /** RoamGem's paid-ads test and real-visitor numbers, as lines (`roamgemLines`); absent in old tests. */
+  roamgem?: string[];
+  /** The Brain's own state: headline, tasks that need Jarne or keep failing, decisions waiting on him (titles). */
+  health?: { headline: string; problems: string[]; approvals: string[] };
+}
+
+// ---------- RoamGem: the ads test and real visitors (23 Dec: the CEO said it had no trip numbers per source and did
+// not know whether the Meta test ran, while the dashboard had both) ----------
+
+/** The parts of the ads watcher's state the CEO needs (src/lib/roamgemAds.ts AdsState). */
+export interface AdsFacts {
+  status: string; note?: string; waitingFor?: string[]; checkedAt?: string;
+  settings?: { dailyEur?: number; days?: number; start?: string | null };
+  totalBudgetEur?: number; day: number | null; spendEur: number; todayEur?: number; impressions: number; linkClicks: number;
+  ctrPct: number | null; cpcEur: number | null; costPerTripEur: number | null;
+  results?: { visits: number; trips: number; signups: number; purchases: number; revenueCents: number };
+  ads?: { name: string; spendEur: number; impressions: number; linkClicks: number; ctrPct: number | null; trips: number; signups: number; status: string | null }[];
+  findings?: { action: string }[];
+}
+
+const e2 = (x: number | null | undefined) => (x == null ? "?" : `€${x.toFixed(2).replace(".", ",")}`);
+const pct = (x: number | null | undefined) => (x == null ? "?" : `${x.toFixed(2).replace(".", ",")}%`);
+const hhmm = (iso: string | undefined, tz: string) => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? new Date(t).toLocaleString("nl-BE", { timeZone: tz, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "onbekend";
+};
+/** Trips per channel, most first, without "unknown" (old unattributed rows and own tests). */
+const byChannel = (rows: Record<string, { trips?: number; visits?: number; signups?: number }> | undefined) =>
+  Object.entries(rows ?? {}).filter(([k]) => k !== "unknown").map(([k, r]) => ({ k, trips: r?.trips ?? 0, visits: r?.visits ?? 0, signups: r?.signups ?? 0 }))
+    .filter((r) => r.trips || r.visits || r.signups).sort((a, b) => b.trips - a.trips || b.visits - a.visits);
+
+/**
+ * The RoamGem lines of the CEO's context: is the paid test running (setup status, day x of N, spend against the cap),
+ * what it brought (Meta's clicks, our own tracked visits/trips/sign-ups from the ads, per ad), and what real visitors did
+ * per channel (own and team/test traffic left out, as on the RoamGem tiles). Pure; compact on purpose.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function roamgemLines(stats: any, ads: AdsFacts | null, setupStatus: string | null, now: Date, tz = "Europe/Prague"): string[] {
+  const out: string[] = [];
+  if (ads) {
+    const days = ads.settings?.days ?? 21;
+    const running = setupStatus === "active" ? "AAN (campagne loopt)" : setupStatus === "paused" ? "GEPAUZEERD" : setupStatus ? `niet aan (${setupStatus})` : "niet gestart";
+    const read = ads.status === "ok" ? `cijfers van Meta gelezen ${hhmm(ads.checkedAt, tz)}` : ads.status === "waiting" ? `wacht op ${(ads.waitingFor ?? []).join(", ") || "Meta-instelling"}` : ads.status === "no_access" ? "geen toegang tot het advertentieaccount" : "geen campagne gevonden";
+    out.push(`Reclametest Meta: ${running}; ${read}${ads.note ? ` (${ads.note})` : ""}. Dag ${ads.day ?? "-"} van ${days}, €${ads.settings?.dailyEur ?? 8}/dag.`);
+    if (ads.status === "ok" || ads.spendEur > 0) {
+      const r = ads.results;
+      out.push(`Reclame tot nu: ${e2(ads.spendEur)} uitgegeven van ${e2(ads.totalBudgetEur ?? null)} (vandaag ${e2(ads.todayEur ?? 0)}), ${ads.impressions} vertoningen, ${ads.linkClicks} linkkliks, CTR ${pct(ads.ctrPct)}, ${e2(ads.cpcEur)} per klik; volgens onze eigen meting via de reclame: ${r?.visits ?? 0} bezoeken, ${r?.trips ?? 0} trips, ${r?.signups ?? 0} accounts, ${r?.purchases ?? 0} aankopen; kost per trip ${e2(ads.costPerTripEur)}.`);
+      for (const a of (ads.ads ?? []).slice().sort((x, y) => y.spendEur - x.spendEur).slice(0, 6)) {
+        out.push(`Advertentie ${clip(a.name, 40)}${a.status && a.status !== "ACTIVE" ? ` [${a.status}]` : ""}: ${e2(a.spendEur)}, ${a.impressions} vertoningen, ${a.linkClicks} kliks (CTR ${pct(a.ctrPct)}), ${a.trips} trips, ${a.signups} accounts.`);
+      }
+      for (const f of (ads.findings ?? []).slice(0, 3)) out.push(`Stopregel van de reclamewachter: ${clip(f.action, 160)}`);
+    }
+  }
+  const real = stats ? realNumbers(stats, now) : null;
+  if (real) {
+    out.push(`Echte bezoekers (eigen scripts, team en test niet meegeteld; RoamGem-cijfers van ${hhmm(stats.generatedAt, tz)}): ${real.trips7d} trips deze week${real.trips30d != null ? `, ${real.trips30d} in 30 dagen` : ""}, waarvan ${real.viaAds} via betaalde reclame (${real.viaAdsSignups} accounts); ${real.usersApprox ? "± " : ""}${real.users} echte gebruikers (${real.usersNew7d} nieuw deze week), ${real.plusReal} echte Plus-leden, ${stats.affiliateClicks?.last7d ?? 0} boekingskliks deze week.`);
+    const fmt = (rows: ReturnType<typeof byChannel>) => rows.slice(0, 8).map((r) => `${r.k} ${r.trips} trips/${r.visits} bezoeken${r.signups ? `/${r.signups} accounts` : ""}`).join(", ") || "nog niets";
+    if (real.hasChannels) {
+      out.push(`Per kanaal, 7 dagen: ${fmt(byChannel(stats.channels.last7d))}.`);
+      if (stats.channels.last30d) out.push(`Per kanaal, 30 dagen: ${fmt(byChannel(stats.channels.last30d))}.`);
+      const camps = (stats.channels.campaigns30d ?? []).filter((c: { trips?: number; visits?: number }) => (c.trips ?? 0) || (c.visits ?? 0)).slice(0, 5)
+        .map((c: { source?: string; medium?: string; campaign?: string; content?: string; trips?: number; visits?: number; signups?: number }) => `${c.source ?? "?"}/${c.medium ?? "?"}${c.campaign ? ` ${c.campaign}` : ""}${c.content ? ` (${c.content})` : ""}: ${c.trips ?? 0} trips, ${c.visits ?? 0} bezoeken, ${c.signups ?? 0} accounts`);
+      if (camps.length) out.push(`Campagnes (utm), 30 dagen: ${camps.join("; ")}.`);
+    }
+    const left = [real.noSource7d ? `${real.noSource7d} trips zonder bron (oude eigen tests)` : "", real.ownTrips7d ? `${real.ownTrips7d} trips van onze eigen scripts` : "", real.team || real.test ? `${real.team} team- en ${real.test} testaccounts` : ""].filter(Boolean);
+    if (left.length) out.push(`Bewust niet meegeteld deze week: ${left.join(", ")}.`);
+  } else out.push("RoamGem-cijfers: nog niet opgehaald (ROUTIFY_URL/ROUTIFY_STATS_TOKEN of eerste sync ontbreekt).");
+  return out;
 }
 
 const eur = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
@@ -218,6 +287,8 @@ export function formatContext(c: CeoContext): string {
     `Nu: ${c.now} (Praag).`,
     sec("Bedrijven, live", "Overzicht/dashboard, deze maand", c.businesses.map((b) =>
       `${b.name}: ${b.state}. ${clip(b.detail, 160)}. Omzet ${eur(b.revenueMonthCents)}, kosten ${eur(b.costsMonthCents)}, ${b.salesMonth} verkopen${b.openProblems ? `, ${b.openProblems} problemen` : ""}${b.facts?.length ? ` | ${clip(b.facts.join("; "), 140)}` : ""}`)),
+    ...(c.health ? [sec("De Brain zelf", "Overzicht", [c.health.headline, ...c.health.problems.map((p) => `probleem: ${clip(p, 140)}`), ...c.health.approvals.map((a) => `wacht op Jarne: ${clip(a, 120)}`)])] : []),
+    ...(c.roamgem ? [sec("RoamGem: reclametest en echte bezoekers", "RoamGem-pagina, /api/stats en Meta Ads", c.roamgem)] : []),
     ...(c.money ? [`Totaal deze maand (bron: Overzicht): omzet ${eur(c.money.revenueMonthCents ?? 0)}, kosten ${eur(c.money.costsMonthCents ?? 0)}, winst ${eur(c.money.profitMonthCents ?? 0)}. Beslissingen die op Jarne wachten: ${c.waitingOnJarne}.`] : []),
     sec("Open to-do's van Jarne, hoogste eerst", "Mijn to-do", c.todos.map((t) => `[${t.priority}] ${t.business}: ${clip(t.title, 140)}`)),
     sec("Verbeterlijst, open", "Verbeterlijst", c.improve.map((i) => `[${i.impact}, ${i.autonomy}] ${clip(i.title, 140)}`)),

@@ -150,7 +150,9 @@ async function start() {
   $("app").hidden = false;
   await load();
   clearInterval(timer);
-  timer = setInterval(() => document.visibilityState === "visible" && load(), REFRESH_MS);
+  // Not while "Praat met de CEO" is open (23 Dec, Jarne: "het blijft haperen"): that page loads its own data, and
+  // re-drawing every hidden page every 30 s stalled the phone in the middle of a streaming answer.
+  timer = setInterval(() => document.visibilityState === "visible" && active !== "ceo" && load(), REFRESH_MS);
 }
 
 window.addEventListener("unauthorized", () => showLogin("Die code werd niet geaccepteerd."));
@@ -160,6 +162,8 @@ window.addEventListener("section", (e) => {
   if (active === "chat") renderChat(state.data);
   if (active === "today") { loadToday(); renderCeoToday("today-ceo"); }
   if (active === "ceo") renderCeoTalk();
+  // Back from the CEO page (no refresh ran there): fresh numbers at once.
+  if (active !== "ceo" && state.data && Date.now() - Date.parse(state.data.generatedAt) > REFRESH_MS) load();
   if (active === "copytrade") renderCopyTrade();
   if (active === "clips") { renderClips(true); renderLearning("clipping", "clips-learning"); }
   if (active === "invest") renderLearning("invest", "invest-learning");
@@ -200,7 +204,7 @@ $("brain-search").addEventListener("input", () => state.data && renderBrain(stat
 $("plan-mine").addEventListener("change", () => state.data && renderPlan(state.data));
 $("routify-mine").addEventListener("change", () => state.data && renderRoutify(state.data));
 $("todo-done").addEventListener("change", () => state.data && renderTodo(state.data));
-document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && state.data && load());
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && state.data && active !== "ceo" && load());
 initChat();
 initStatsUpload();
 

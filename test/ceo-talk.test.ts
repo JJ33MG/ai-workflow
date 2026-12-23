@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PLAN_MARK, ceoSystemPrompt, classifyPlanItem, effortFor, formatContext, looksLikeCorrection, pickModel, planHistory, reportLine,
-  reservedWhy, splitReply, titleFrom, toModelMessages, visibleText, type CeoContext, type ClassifyCtx,
+  reservedWhy, roamgemLines, splitReply, titleFrom, toModelMessages, visibleText, type CeoContext, type ClassifyCtx,
 } from "../src/lib/ceoTalk.js";
 
 const ctx: ClassifyCtx = {
@@ -144,8 +144,99 @@ describe("context and persona", () => {
   });
 });
 
+describe("RoamGem in the CEO's context (23 Dec)", () => {
+  const ch = (trips: number, visits = 0, signups = 0) => ({ visits, signups, trips, purchases: 0, revenueCents: 0 });
+  const stats = {
+    generatedAt: "2026-12-23T17:10:00Z", users: { total: 7, last7d: 3 }, trips: { total: 64, last7d: 41 }, plus: 1,
+    affiliateClicks: { last7d: 2, byPartner: {} }, community: { pending: 0, approved: 3 }, ownTraffic: { trips7d: 34, visits7d: 80 },
+    people: { counts: { real: 1, team: 2, test: 4 }, list: [{ since: "2026-12-21", kind: "real" }, { since: "2026-12-20", kind: "test" }, { since: "2026-12-19", kind: "test", plus: true }, { since: "2026-12-10", kind: "test" }, { since: "2026-12-01", kind: "test" }, { since: "2026-11-20", kind: "team" }, { since: "2026-11-20", kind: "team" }] },
+    channels: { last7d: { direct: ch(7, 20), facebook: ch(2, 30, 1), unknown: ch(32, 40) }, last30d: { direct: ch(9, 25), facebook: ch(2, 30, 1), unknown: ch(53, 60) },
+      campaigns30d: [{ source: "facebook", medium: "paid", campaign: "roamgem-test-jan", content: "app-garda-b", ...ch(2, 30, 1) }] },
+  };
+  const NOW = new Date("2026-12-23T17:47:00Z");
+  it("says plainly whether the Meta test runs, and gives real trips per channel without unknown or own traffic", () => {
+    const ads = { status: "ok", checkedAt: "2026-12-23T17:32:00Z", settings: { dailyEur: 8, days: 21 }, totalBudgetEur: 168, day: 2, spendEur: 9.5, todayEur: 2, impressions: 1800,
+      linkClicks: 40, ctrPct: 2.22, cpcEur: 0.24, costPerTripEur: 4.75, results: { visits: 30, trips: 2, signups: 1, purchases: 0, revenueCents: 0 },
+      ads: [{ name: "app-garda-b", spendEur: 5, impressions: 900, linkClicks: 25, ctrPct: 2.8, trips: 2, signups: 1, status: "ACTIVE" }, { name: "tolls-croatia-b", spendEur: 4.5, impressions: 900, linkClicks: 15, ctrPct: 1.7, trips: 0, signups: 0, status: "PAUSED" }],
+      findings: [{ action: "Pauzeer tolls-croatia-b: €15 zonder trip" }] };
+    const lines = roamgemLines(stats, ads, "active", NOW);
+    const all = lines.join("\n");
+    expect(lines[0]).toMatch(/^Reclametest Meta: AAN \(campagne loopt\); cijfers van Meta gelezen 23 dec\.?,? 18:32\. Dag 2 van 21, €8\/dag\.$/);
+    expect(all).toContain("€9,50 uitgegeven van €168,00 (vandaag €2,00), 1800 vertoningen, 40 linkkliks, CTR 2,22%");
+    expect(all).toContain("Advertentie tolls-croatia-b [PAUSED]");
+    expect(all).toContain("Stopregel van de reclamewachter: Pauzeer tolls-croatia-b");
+    expect(all).toContain("9 trips deze week, 11 in 30 dagen, waarvan 2 via betaalde reclame (1 accounts); 1 echte gebruikers");
+    expect(all).toContain("Per kanaal, 7 dagen: direct 7 trips/20 bezoeken, facebook 2 trips/30 bezoeken/1 accounts.");
+    expect(all).not.toContain("unknown");
+    expect(all).toContain("32 trips zonder bron (oude eigen tests), 34 trips van onze eigen scripts, 2 team- en 4 testaccounts");
+  });
+  it("says the test has not started, or is waiting on Meta, instead of staying silent", () => {
+    const waiting = { status: "waiting", waitingFor: ["Meta Pixel"], day: null, spendEur: 0, impressions: 0, linkClicks: 0, ctrPct: null, cpcEur: null, costPerTripEur: null };
+    expect(roamgemLines(null, waiting, null, NOW)).toEqual([
+      "Reclametest Meta: niet gestart; wacht op Meta Pixel. Dag - van 21, €8/dag.",
+      "RoamGem-cijfers: nog niet opgehaald (ROUTIFY_URL/ROUTIFY_STATS_TOKEN of eerste sync ontbreekt).",
+    ]);
+    expect(roamgemLines(stats, { ...waiting, status: "ok", spendEur: 30 }, "paused", NOW)[0]).toMatch(/^Reclametest Meta: GEPAUZEERD/);
+  });
+  it("puts RoamGem and the Brain's own state into the prompt, with their source", () => {
+    const text = formatContext({ now: "nu", businesses: [], money: null, todos: [], improve: [], experiments: [], lessons: [], werklijst: [], calendar: [], overleg: [], rules: [], earlier: [], openPlan: [], agents: [], waitingOnJarne: 0,
+      roamgem: roamgemLines(stats, null, null, NOW), health: { headline: "Draait, met waarschuwingen", problems: ["mail-agent send (wacht op Jarne): bounce"], approvals: ["Video RoamGem 44"] } });
+    expect(text).toContain("## RoamGem: reclametest en echte bezoekers (bron: RoamGem-pagina, /api/stats en Meta Ads)");
+    expect(text).toContain("- Per kanaal, 7 dagen: direct 7 trips");
+    expect(text).toContain("- wacht op Jarne: Video RoamGem 44");
+  });
+});
+
 describe("dashboard page helpers", async () => {
-  const { splitLines, ownerLabel } = await import("../src/dashboard/js/ceoTalk.js");
+  const { splitLines, ownerLabel, frameBatcher, nearBottom, afterCut, failText } = await import("../src/dashboard/js/ceoTalk.js");
+  it("splits a line that arrives in many small chunks, also with a multi-byte character cut in two", () => {
+    const enc = new TextEncoder().encode('{"type":"delta","text":"één € later"}\n{"type":"done"}\n');
+    const dec = new TextDecoder();
+    let buf = "";
+    const got: unknown[] = [];
+    for (let i = 0; i < enc.length; i += 3) {
+      buf += dec.decode(enc.slice(i, i + 3), { stream: true });
+      const { events, rest } = splitLines(buf);
+      buf = rest;
+      got.push(...events);
+    }
+    expect(got).toEqual([{ type: "delta", text: "één € later" }, { type: "done" }]);
+    expect(buf).toBe("");
+  });
+  it("paints the streamed answer at most once per frame, and at once on flush", () => {
+    const painted: string[] = [];
+    const frames: (() => void)[] = [];
+    const b = frameBatcher((t: string) => painted.push(t), (fn: () => void) => frames.push(fn));
+    b.push("a"); b.push("ab"); b.push("abc");
+    expect(frames).toHaveLength(1);
+    expect(painted).toEqual([]);
+    frames.shift()!();
+    expect(painted).toEqual(["abc"]);
+    b.push("abcd");
+    b.flush();
+    expect(painted).toEqual(["abc", "abcd"]);
+    frames.shift()!(); // the scheduled frame after a flush paints nothing twice
+    expect(painted).toEqual(["abc", "abcd"]);
+  });
+  it("follows the answer only while Jarne is at the bottom", () => {
+    expect(nearBottom({ scrollHeight: 2000, scrollTop: 1500, clientHeight: 450 })).toBe(true);
+    expect(nearBottom({ scrollHeight: 2000, scrollTop: 600, clientHeight: 450 })).toBe(false);
+  });
+  it("after a lost connection tells answered, still answering, lost and never arrived apart", () => {
+    const q = "Hoe gaat het?";
+    const base = [{ author: "ceo", text: "oud" }, { author: "jarne", text: q }];
+    expect(afterCut({ messages: [...base, { author: "ceo", text: "goed" }] }, q)).toBe("answered");
+    expect(afterCut({ messages: [...base, { author: "system", text: "budget op" }] }, q)).toBe("answered");
+    expect(afterCut({ messages: base, answering: true }, q)).toBe("waiting");
+    expect(afterCut({ messages: base, answering: false }, q)).toBe("lost");
+    expect(afterCut({ messages: [{ author: "ceo", text: "oud" }] }, q)).toBe("unsent");
+    expect(afterCut(null, q)).toBe("unsent");
+  });
+  it("never shows a proxy's HTML error page as the reason", () => {
+    expect(failText(502, {})).toMatch(/even niet bereikbaar \(502\)/);
+    expect(failText(400, { error: "Gesprek niet gevonden" })).toBe("Gesprek niet gevonden");
+    expect(failText(500, {})).toBe("Verzoek mislukt (500)");
+  });
   it("splits streamed NDJSON into whole events and keeps the unfinished rest", () => {
     const a = splitLines('{"type":"start"}\n{"type":"delta","text":"Ha"}\n{"type":"del');
     expect(a.events).toEqual([{ type: "start" }, { type: "delta", text: "Ha" }]);

@@ -166,6 +166,10 @@ async function main() {
   const server = app.listen(config.port, () => {
     console.log(`AI Agency Brain listening on :${config.port} (dryRun=${config.dryRun})`);
   });
+  // Longer than the edge proxy's idle timeout (23 Dec, "Praat met de CEO" hapert): with Node's 5 s default the proxy
+  // could reuse a connection Node had just closed, and the request (a question to the CEO) failed with a 502.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   // Clean exit on a deploy or restart: stop taking work, close connections, exit 0. Open
   // keep-alive connections would hold server.close() open, so they are closed too, and a

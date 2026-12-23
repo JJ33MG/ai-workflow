@@ -135,10 +135,68 @@ describe.skipIf(!url)("praat met de CEO (DB)", async () => {
     expect(formatContext(c).length).toBeLessThan(24_000);
   }, 60_000);
 
+  it("gives the CEO the RoamGem ads test and real visitors per channel (23 Dec)", async () => {
+    const ch = (trips: number, visits = trips * 3, signups = 0) => ({ visits, signups, trips, purchases: 0, revenueCents: 0 });
+    await setSetting("routify.stats", {
+      generatedAt: new Date().toISOString(), users: { total: 3, last7d: 2 }, trips: { total: 50, last7d: 40 }, plus: 0,
+      affiliateClicks: { last7d: 4, byPartner: {} }, community: { pending: 0, approved: 0 }, ownTraffic: { trips7d: 12, visits7d: 30 },
+      people: { counts: { real: 2, team: 1, test: 0 }, list: [{ since: "2026-12-22", kind: "real" }, { since: "2026-12-21", kind: "real" }, { since: "2026-11-01", kind: "team" }] },
+      channels: { last7d: { facebook: ch(5, 40, 1), google: ch(2), unknown: ch(30) }, last30d: { facebook: ch(5, 40, 1), google: ch(3), unknown: ch(60) },
+        campaigns30d: [{ source: "facebook", medium: "paid", campaign: "roamgem-test-jan", content: "garda-b", ...ch(4, 35, 1) }] },
+    });
+    await setSetting("roamgem.ads.state", {
+      checkedAt: new Date().toISOString(), status: "ok", settings: { dailyEur: 8, days: 21, start: "2026-12-22" }, totalBudgetEur: 168, day: 2,
+      spendEur: 11.4, todayEur: 3.2, impressions: 2400, linkClicks: 52, ctrPct: 2.17, cpcEur: 0.22, costPerTripEur: 2.85,
+      results: { visits: 35, trips: 4, signups: 1, purchases: 0, revenueCents: 0 }, adsets: [], days: [], alerted: [],
+      ads: [{ id: "1", name: "app-garda-b", adsetId: "s", adsetName: "s", spendEur: 6.1, impressions: 1300, linkClicks: 30, ctrPct: 2.3, cpcEur: 0.2, costPerTripEur: 2, visits: 20, trips: 3, signups: 1, purchases: 0, revenueCents: 0, status: "ACTIVE" }],
+      findings: [],
+    });
+    await setSetting("roamgem.ads.setup", { status: "active" });
+    const t = await T.createThread("Reclame");
+    // a fresh context, not the 3-minute cache of the test above
+    const c = await T.gatherContext(t.id, "Hoe doen de advertenties het?", new Date(Date.now() + 10 * 60_000));
+    const { formatContext } = await import("../src/lib/ceoTalk.js");
+    const text = formatContext(c);
+    expect(text).toContain("RoamGem: reclametest en echte bezoekers");
+    expect(text).toMatch(/Reclametest Meta: AAN \(campagne loopt\).*Dag 2 van 21/);
+    expect(text).toContain("€11,40 uitgegeven van €168,00");
+    expect(text).toMatch(/via de reclame: 35 bezoeken, 4 trips, 1 accounts/);
+    expect(text).toMatch(/Advertentie app-garda-b: €6,10, 1300 vertoningen, 30 kliks/);
+    expect(text).toMatch(/Echte bezoekers.*: 7 trips deze week, 8 in 30 dagen, waarvan 4 via betaalde reclame/);
+    expect(text).toContain("Per kanaal, 7 dagen: facebook 5 trips/40 bezoeken/1 accounts, google 2 trips/6 bezoeken.");
+    expect(text).not.toMatch(/unknown \d+ trips/);
+    expect(text).toContain("12 trips van onze eigen scripts");
+    expect(text).toContain("## De Brain zelf");
+  }, 60_000);
+
+  it("never doubles a retried question, answers one at a time, and says when the plan is being written", async () => {
+    const t = await T.createThread();
+    reply = `Eerste.\n${plan([])}`;
+    const phases: string[] = [];
+    await T.talk(t.id, "Zelfde vraag", { onPhase: (p) => phases.push(p) }, deps);
+    expect(phases).toEqual(["plan"]);
+    // the answer got lost and Jarne asks the same again: a new answer, the question not stored twice
+    await db.ceoMessage.deleteMany({ where: { threadId: t.id, author: "ceo" } });
+    reply = "Tweede.";
+    await T.talk(t.id, "Zelfde vraag", {}, deps);
+    const msgs = await db.ceoMessage.findMany({ where: { threadId: t.id }, orderBy: { createdAt: "asc" } });
+    expect(msgs.map((m) => [m.author, m.text])).toEqual([["jarne", "Zelfde vraag"], ["ceo", "Tweede."]]);
+    // a second question while the first is still being answered is refused, and the view says it is answering
+    let release!: () => void;
+    const slow: Deps = { ...deps, stream: (async (o: { onText: (d: string) => void }) => { o.onText("Even"); await new Promise<void>((r) => { release = r; }); return { text: "Even geduld.", model: "x", costUsdCents: 1 }; }) as Deps["stream"] };
+    const first = T.talk(t.id, "Lange vraag", {}, slow);
+    await new Promise((r) => setTimeout(r, 200));
+    expect((await T.threadView(t.id))!.answering).toBe(true);
+    await expect(T.talk(t.id, "Nog iets", {}, deps)).rejects.toBeInstanceOf(T.CeoBusyError);
+    release();
+    await first;
+    expect((await T.threadView(t.id))!.answering).toBe(false);
+  });
+
   it("serves the page API and streams NDJSON", async () => {
     const app = express();
     app.use(express.json());
-    ceoTalkRoutes(app, (_q, _s, next) => next());
+    ceoTalkRoutes(app, (_q, _s, next) => next(), { pingMs: 30 });
     // the routes use the real deps: swap the model only
     const real = { ...T.realDeps };
     Object.assign(T.realDeps, { stream: deps.stream, context: deps.context, spentCents: deps.spentCents });
@@ -150,10 +208,17 @@ describe.skipIf(!url)("praat met de CEO (DB)", async () => {
       const t = await (await fetch(`${base}/api/ceo/threads`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json();
       await fetch(`${base}/api/ceo/threads/${t.id}/title`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Q1-plan" }) });
       reply = "Kort antwoord, met een knipoog.";
+      // a slow first word: the stream keeps the connection alive with pings
+      const fast = T.realDeps.stream;
+      T.realDeps.stream = (async (o: Parameters<Deps["stream"]>[0]) => { await new Promise((r) => setTimeout(r, 120)); return fast(o); }) as Deps["stream"];
       const res = await fetch(`${base}/api/ceo/threads/${t.id}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "Hoi" }) });
       expect(res.headers.get("content-type")).toMatch(/ndjson/);
       const lines = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
-      expect(lines[0].type).toBe("start");
+      T.realDeps.stream = fast;
+      expect(res.headers.get("cache-control")).toMatch(/no-cache/);
+      expect(res.headers.get("x-accel-buffering")).toBe("no");
+      expect(lines.find((l) => l.type !== "ping").type).toBe("start");
+      expect(lines.filter((l) => l.type === "ping").length).toBeGreaterThan(0);
       expect(lines.filter((l) => l.type === "delta").map((l) => l.text).join("")).toBe("Kort antwoord, met een knipoog.");
       expect(lines.at(-1).type).toBe("done");
       const list = await (await fetch(`${base}/api/ceo/threads`)).json();
