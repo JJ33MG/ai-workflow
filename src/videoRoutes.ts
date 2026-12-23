@@ -316,7 +316,8 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
     res.json(await dropLibraryVideo(url));
   });
 
-  // 22 Dec (RoamGem reset): every public video of the channel private except the new format; recorded so it can be undone.
+  // 22 Dec (RoamGem reset), 23 Dec (Black Box to Wild Logic): every public video of the channel ("roamgem" or
+  // "black-box-files") private except the new format; recorded so it can be undone; never another channel.
   app.post("/api/youtube/privatize", requireAdmin, async (req, res) => {
     const b = (req.body ?? {}) as { channel?: string; keepVideoIds?: unknown; dryRun?: boolean };
     try {

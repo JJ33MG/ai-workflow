@@ -111,7 +111,53 @@ describe.skipIf(!url)("RoamGem reset", async () => {
 
   it("never touches another channel", async () => {
     await expect(reset.privatizeChannel({ channel: "whatif" }, api, false)).rejects.toThrow(/Alleen/);
-    await expect(reset.unprivatizeChannel({ channel: "black-box-files" }, api, false)).rejects.toThrow(/Alleen/);
+    await expect(reset.unprivatizeChannel({ channel: "the-sticks" }, api, false)).rejects.toThrow(/Alleen/);
+    await expect(reset.privatizeChannel({ channel: "clipping" }, api, false)).rejects.toThrow(/Alleen/);
+    expect(calls).toEqual([]);
+  });
+
+  // Black Box repurposed (Jarne, 22 Dec: "alles verwijderen en nieuwe video's uploaden"; 23 Dec: Wild Logic for 3 weeks):
+  // the old aviation uploads go private, the Wild Logic Shorts stay; the RoamGem channel and its records are not touched.
+  it("black-box-files: only the Black Box channel, keeps Wild Logic uploads, recorded and undoable apart from RoamGem", async () => {
+    const bbUploads = [
+      { id: "bbOld111", title: "Why did Flight 447 fall from the sky?" },
+      { id: "bbOld222", title: "The pilot who landed on the Hudson" },
+      { id: "bbWild33", title: "Why do crows never forget your face? #shorts" },
+      { id: "bbWild44", title: "Ants farming fungus #shorts" },
+    ];
+    Object.assign(privacy, { bbOld111: "public", bbOld222: "public", bbWild33: "public", bbWild44: "public" });
+    const tokens: string[] = [];
+    const bbApi = { ...api, refreshAccess: async (r: string) => { tokens.push(r); return "tok-bb"; }, channelUploads: async () => bbUploads };
+    await setSetting("youtube.links", {
+      UCR: { title: "RoamGem", refresh: seal("refresh-r", "test secret"), linkedAt: "x" },
+      UCB: { title: "The Black Box Files", refresh: seal("refresh-b", "test secret"), linkedAt: "x" },
+    });
+    // an old aviation library row does not protect its upload; a Wild Logic row (by link or by its YouTube title) does
+    await keepVideo({ business: "black-box-files", title: "Black Box 12: Flight 447", videoUrl: V("bb12"), note: "n" });
+    await markPosted(V("bb12"), "https://www.youtube.com/shorts/bbOld111");
+    await keepVideo({ business: "black-box-files", title: "Wild Logic 1: Why crows never forget your face (0:58)", videoUrl: V("wl1"), note: "n" });
+    await markPosted(V("wl1"), "https://www.youtube.com/shorts/bbWild33");
+    await keepVideo({ business: "black-box-files", title: "Wild Logic 2: Ants farm fungus (0:55)", videoUrl: V("wl2"), note: "n" });
+    await setUploadKit(V("wl2"), { ytTitle: "Ants farming fungus #shorts" });
+
+    const r = await reset.privatizeChannel({ channel: "black-box-files" }, bbApi, false);
+    expect(tokens).toEqual(["refresh-b"]);
+    expect(r.channelId).toBe("UCB");
+    expect(r.made.map((m) => m.id)).toEqual(["bbOld111", "bbOld222"]);
+    expect(r.kept.map((k) => k.id).sort()).toEqual(["bbWild33", "bbWild44"]);
+    expect(calls).toEqual(["private:bbOld111", "private:bbOld222"]);
+    expect(await reset.privatizeStatus("black-box-files")).toMatchObject({ channel: "black-box-files", private: 2 });
+    expect(await reset.privatizeStatus("roamgem")).toMatchObject({ private: 0 });
+    // undoing RoamGem leaves the Black Box records alone; undoing Black Box restores them
+    calls.length = 0;
+    expect((await reset.unprivatizeChannel({ channel: "roamgem" }, api, false)).restored).toEqual([]);
+    const back = await reset.unprivatizeChannel({ channel: "black-box-files" }, bbApi, false);
+    expect(back.restored.map((x) => x.id)).toEqual(["bbOld111", "bbOld222"]);
+    expect(calls).toEqual(["public:bbOld111", "public:bbOld222"]);
+  });
+
+  it("black-box-files: a Black Box channel that is not linked is refused, never another channel used", async () => {
+    await expect(reset.privatizeChannel({ channel: "black-box-files", dryRun: true }, api, false)).rejects.toThrow(/Black Box/);
     expect(calls).toEqual([]);
   });
 

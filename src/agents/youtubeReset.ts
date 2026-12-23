@@ -1,7 +1,9 @@
 // RoamGem reset (Jarne, 22 Dec: "alles van de YouTube- en Instagram-pagina afhalen" and start the new mix format):
 // every PUBLIC video of the RoamGem channel goes private, except the new-format uploads (library rows, or ids given).
+// Black Box repurposed (Jarne, 22 Dec: "alles verwijderen en nieuwe video's uploaden"; 23 Dec: Wild Logic for 3 weeks):
+// the same for The Black Box Files channel, where only the Wild Logic Shorts count as the new format.
 // Each change is recorded (id, title, previous status, when) in the setting `youtube.privatized`, so it can be undone
-// with unprivatizeChannel. Private, not deleted: views and stats stay. Only the RoamGem channel; nothing while DRY_RUN.
+// with unprivatizeChannel. Private, not deleted: views and stats stay. Only the channels in RESET_CHANNELS; nothing while DRY_RUN.
 // Also: taking a library video away (DELETE /api/videos/library) withdraws its upload slot, its waiting upload/post jobs
 // and its open approvals, and newer videos move forward into the freed slots.
 import { config } from "../config.js";
@@ -18,9 +20,20 @@ export const PRIVATIZED_KEY = "youtube.privatized";
 /** One video this reset made private. restoredAt is set when the undo made it public again. */
 export interface PrivatizedEntry { channel: string; channelId: string; videoId: string; title: string; previous: string; at: string; restoredAt?: string }
 
-/** The channels this may touch, by the name the endpoint takes, and their library business. Never any other channel. */
-export const RESET_CHANNELS: Record<string, { business: string; libraryBusinesses: string[] }> = {
-  roamgem: { business: "routify", libraryBusinesses: ["routify", "roadgem"] },
+/** "RoamGem 39: ..." and later is the new mix format; a title without a number counts as new (kept, the safe side). */
+export const NEW_FORMAT_FROM = 39;
+export const isNewFormat = (title: string) => { const m = /RoamGem (\d+)\b/.exec(title); return !m || Number(m[1]) >= NEW_FORMAT_FROM; };
+/** Black Box: only the Wild Logic Shorts (library title "Wild Logic N: ...") are the new format; every aviation row is old. */
+export const isWildLogic = (title: string) => /^\s*wild logic\b/i.test(title);
+
+/**
+ * The channels this may touch, by the name the endpoint takes: the business whose linked YouTube channel it is
+ * (`channelFor`), the library businesses whose rows can protect an upload, and which of those rows are the new format.
+ * Never any other channel.
+ */
+export const RESET_CHANNELS: Record<string, { business: string; label: string; libraryBusinesses: string[]; isNew: (title: string) => boolean }> = {
+  roamgem: { business: "routify", label: "RoamGem", libraryBusinesses: ["routify", "roadgem"], isNew: isNewFormat },
+  "black-box-files": { business: "black-box-files", label: "Black Box", libraryBusinesses: ["black-box-files"], isNew: isWildLogic },
 };
 /** videos.update costs 50 quota units; at most this many per run (5,000 of the 10,000 units a day). */
 export const UNITS_PER_UPDATE = 50;
@@ -34,10 +47,10 @@ function channelOf(name: string) {
   return { key: String(name).toLowerCase(), ...c };
 }
 
-async function accessFor(business: string, api: ResetApi): Promise<{ channelId: string; token: string }> {
+async function accessFor(business: string, label: string, api: ResetApi): Promise<{ channelId: string; token: string }> {
   const all = await links();
   const channelId = channelFor(business, all);
-  if (!channelId) throw new Error("Het RoamGem-kanaal is niet gekoppeld (Video's → YouTube koppelen).");
+  if (!channelId) throw new Error(`Het ${label}-kanaal is niet gekoppeld (Video's → YouTube koppelen).`);
   const secret = sealSecret();
   if (!secret) throw new Error("Er is geen sleutel om de koppeling te openen (COPYTRADE_SECRET_KEY of TOKEN_SECRET_KEY).");
   const link = all[channelId];
@@ -63,16 +76,12 @@ export interface PrivatizeResult {
  * library knows (a RoamGem library row's YouTube link, or an upload whose title is a library row's YouTube title).
  * Safe to re-run: what is already private is left alone.
  */
-/** "RoamGem 39: ..." and later is the new mix format; a title without a number counts as new (kept, the safe side). */
-export const NEW_FORMAT_FROM = 39;
-export const isNewFormat = (title: string) => { const m = /RoamGem (\d+)\b/.exec(title); return !m || Number(m[1]) >= NEW_FORMAT_FROM; };
-
 export async function privatizeChannel(o: { channel: string; keepVideoIds?: string[]; dryRun?: boolean }, api: ResetApi = ytApi, dryRunCfg = config.dryRun): Promise<PrivatizeResult> {
   const ch = channelOf(o.channel);
   const dryRun = Boolean(o.dryRun) || dryRunCfg;
-  const { channelId, token } = await accessFor(ch.business, api);
-  // Only the new format protects its upload: RoamGem 39 and later (mix v4, 21 Dec); older rows are the old format.
-  const lib = (await videoLibrary()).filter((v) => ch.libraryBusinesses.includes(v.business) && isNewFormat(v.title));
+  const { channelId, token } = await accessFor(ch.business, ch.label, api);
+  // Only the new format protects its upload (RoamGem 39 and later, mix v4 of 21 Dec; Black Box: Wild Logic); older rows are the old format.
+  const lib = (await videoLibrary()).filter((v) => ch.libraryBusinesses.includes(v.business) && ch.isNew(v.title));
   const keepIds = new Map<string, string>();
   for (const id of o.keepVideoIds ?? []) keepIds.set(String(id), "opgegeven om te houden");
   for (const v of lib) { const id = v.postedUrl ? youtubeId(v.postedUrl) : null; if (id && !keepIds.has(id)) keepIds.set(id, `nieuw formaat: ${v.title}`); }
@@ -124,7 +133,7 @@ export async function unprivatizeChannel(o: { channel: string; videoIds?: string
   const out = { channel: ch.key, dryRun: dryRunCfg, restored: [] as { id: string; title: string }[], failed: [] as { id: string; title: string; error: string }[], quotaUnits: 0 };
   if (dryRunCfg) { out.restored = open.map((e) => ({ id: e.videoId, title: e.title })); return out; }
   if (!open.length) return out;
-  const { token } = await accessFor(ch.business, api);
+  const { token } = await accessFor(ch.business, ch.label, api);
   for (const e of open) {
     try {
       if (e.previous !== "public") throw new Error(`vorige status ${e.previous}: zet hem in Studio terug`);

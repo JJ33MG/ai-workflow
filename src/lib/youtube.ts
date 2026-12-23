@@ -37,7 +37,7 @@ export function videoResource(v: { business: string; ytTitle: string; ytDescript
   };
 }
 
-const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i, clipping: /clip/i, whatif: /what\s*if/i };
+const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box|wild\s*logic/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i, clipping: /clip/i, whatif: /what\s*if/i };
 
 /** The business a linked channel belongs to, by its name (null if none). */
 export function businessForChannel(title: string): string | null {
