@@ -2,7 +2,7 @@
 // defense" although their own pages say they defend manufacturers in other words. The detection reads real-world
 // defense phrasings and still refuses every plaintiff firm.
 import { describe, expect, it } from "vitest";
-import { looksLikePfDefense, looksLikePlaintiff, pfAddressLinks } from "../src/lib/pfLeads.js";
+import { looksLikePfDefense, looksLikePlaintiff, pfAddressLinks, pfPracticeLink } from "../src/lib/pfLeads.js";
 
 describe("looksLikePfDefense: defense firms in their own words", () => {
   const defense = [
@@ -63,5 +63,13 @@ describe("pfAddressLinks: where a big firm keeps its general address", () => {
   it("gives at most three", () => {
     const html = ["/offices", "/locations", "/about", "/about-us", "/firm"].map((p) => `<a href="${p}">x</a>`).join("");
     expect(pfAddressLinks(html, "https://firm.test/")).toHaveLength(3);
+  });
+});
+
+describe("a malformed link never stops the lead search (23 Dec: gather_leads failed 3x on URI malformed)", () => {
+  it("pfPracticeLink and pfAddressLinks read past a link whose path has a broken %-sequence", () => {
+    const html = '<a href="/100%-free-consult">Free</a><a href="/practice/product-liability-defense">Product Liability</a><a href="/about%E0%A4">About</a><a href="/offices">Offices</a>';
+    expect(pfPracticeLink(html, "https://firm.example/")).toBe("https://firm.example/practice/product-liability-defense");
+    expect(pfAddressLinks(html, "https://firm.example/")).toContain("https://firm.example/offices");
   });
 });

@@ -99,6 +99,10 @@ export const pfProof = (pages: { url: string; text: string }[]) => pages.find((p
  * The firm's own practice page about product liability linked from one of its pages (link text or URL mentions both
  * "product" and "liability"): same site, no files, fragment and query dropped. Null when there is none.
  */
+/** decodeURIComponent that never throws: a broken %-sequence on one firm's site must not stop the whole lead search
+ * (23 Dec: gather_leads failed 3x on "URI malformed"). */
+const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+
 export function pfPracticeLink(html: string, pageUrl: string): string | null {
   let host: string;
   try { host = new URL(pageUrl).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
@@ -109,7 +113,7 @@ export function pfPracticeLink(html: string, pageUrl: string): string | null {
     try { u = new URL(href, pageUrl); } catch { continue; }
     if (!/^https?:$/.test(u.protocol) || u.hostname.toLowerCase().replace(/^www\./, "") !== host) continue;
     if (/\.(pdf|jpe?g|png|gif|webp|svg|docx?|zip|mp4)$/i.test(u.pathname)) continue;
-    const words = `${decodeURIComponent(u.pathname).replace(/[-_/]+/g, " ")} ${m[2].replace(/<[^>]*>/g, " ")}`;
+    const words = `${safeDecode(u.pathname).replace(/[-_/]+/g, " ")} ${m[2].replace(/<[^>]*>/g, " ")}`;
     if (/product/i.test(words) && /liabilit/i.test(words)) return `${u.origin}${u.pathname}`;
   }
   return null;
@@ -131,7 +135,7 @@ export function pfAddressLinks(html: string, pageUrl: string): string[] {
     try { u = new URL(href, pageUrl); } catch { continue; }
     if (!/^https?:$/.test(u.protocol) || u.hostname.toLowerCase().replace(/^www\./, "") !== host) continue;
     if (/\.(pdf|jpe?g|png|gif|webp|svg|docx?|zip|mp4)$/i.test(u.pathname)) continue;
-    const path = decodeURIComponent(u.pathname).toLowerCase();
+    const path = safeDecode(u.pathname).toLowerCase();
     const text = m[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
     const hit = /(^|\/)(our-)?(offices?|locations?|about(-us)?|about-the-firm)(\/|$)/.test(path) || /^(our )?(offices|locations|about( us| the firm)?)$/.test(text);
     const url = `${u.origin}${u.pathname}`;
