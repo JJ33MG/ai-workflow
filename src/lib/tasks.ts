@@ -78,7 +78,11 @@ export const TASK_TIMEOUT_MIN: Record<string, number> = {
   "datawinkel:store_snapshot": 60,
   "marketing:youtube_upload": 30,
   "marketing:video_publish": 30,
+  "scout:idea_until": 120,
 };
+/** 23 Dec: long crawls and renders (an hour or more) run in a lane of their own, so a 2.5-hour lead crawl never holds up
+ * the robo run, the number refreshes or anything else in the normal lane. */
+export const LONG_LANE = new Set(Object.entries(TASK_TIMEOUT_MIN).filter(([, min]) => min >= 60).map(([k]) => k));
 /** Short ticks: never behind a long job. */
 export const FAST_LANE = new Set([
   "ceo:telegram_tick",
@@ -94,14 +98,21 @@ export function taskTimeoutMs(agentId: string, type: string): number {
   const key = `${agentId}:${type}`;
   return (TASK_TIMEOUT_MIN[key] ?? (FAST_LANE.has(key) ? FAST_TIMEOUT_MIN : DEFAULT_TIMEOUT_MIN)) * 60_000;
 }
-export type Lane = "all" | "fast" | "slow";
-const fastPairs = () => [...FAST_LANE].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
+export type Lane = "all" | "fast" | "slow" | "long";
+const pairs = (set: Set<string>) => [...set].map((k) => { const [agentId, type] = k.split(":"); return { agentId, type }; });
+const fastPairs = () => pairs(FAST_LANE);
+const longPairs = () => pairs(LONG_LANE);
+/** The lane a task runs in. */
+export function laneOf(agentId: string, type: string): "fast" | "slow" | "long" {
+  const key = `${agentId}:${type}`;
+  return FAST_LANE.has(key) ? "fast" : LONG_LANE.has(key) ? "long" : "slow";
+}
 
 /** The task the slow lane is on right now (read by the health check: a long task is not a stopped worker). */
 export const currentTask: { since: Date | null; label: string | null } = { since: null, label: null };
 
 export async function runPendingTasks(agents: Map<string, AgentDefinition>, limit = 10, lane: Lane = "all", o: { timeoutMs?: number } = {}): Promise<number> {
-  const laneWhere = lane === "fast" ? { OR: fastPairs() } : lane === "slow" ? { NOT: fastPairs() } : {};
+  const laneWhere = lane === "fast" ? { OR: fastPairs() } : lane === "long" ? { OR: longPairs() } : lane === "slow" ? { NOT: { OR: [...fastPairs(), ...longPairs()] } } : {};
   const due = await db.task.findMany({
     where: { status: "pending", runAfter: { lte: new Date() }, ...laneWhere },
     orderBy: { runAfter: "asc" },
@@ -115,7 +126,7 @@ export async function runPendingTasks(agents: Map<string, AgentDefinition>, limi
       data: { status: "running", attempts: { increment: 1 } },
     });
     if (claimed.count !== 1) continue;
-    const track = lane !== "fast";
+    const track = lane === "slow" || lane === "all";
     if (track) {
       currentTask.since = new Date();
       currentTask.label = `${task.agentId}:${task.type}`;
