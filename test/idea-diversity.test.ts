@@ -141,3 +141,12 @@ describe("keep going until N pass", () => {
     expect(untilLine({ status: "gestopt", passed: 3, target: 5, round: 6, maxRounds: 12, reason: "dagbudget op" })).toBe("Gestopt na 6 rondes: 3 van 5 ideeën door (dagbudget op)");
   });
 });
+
+describe("generator in keep-going mode", () => {
+  it("uses the stronger model with fewer, deeper candidates (23 Dec: 20 of 20 cheap-model candidates were 'te basic')", async () => {
+    const { generatorPlan } = await import("../src/lib/ideaDiversity.js");
+    expect(generatorPlan("until", 20)).toEqual({ tier: "mid", count: 8, effort: "high" });
+    expect(generatorPlan("daily", 20)).toEqual({ tier: "cheap", count: 20, effort: "medium" });
+    expect(generatorPlan("topic", 10)).toEqual({ tier: "cheap", count: 10, effort: "medium" });
+  });
+});

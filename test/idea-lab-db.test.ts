@@ -591,8 +591,9 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect(await db.ideaEvidence.count({ where: { kind: "demand-gap" } })).toBeGreaterThan(0);
     const gen = prompts.find((p) => p.purpose === "idea_lab_generate_until")!.prompt;
     expect(gen).toContain("DEMAND GAPS PER MARKET");
-    expect(gen).toMatch(/\[pets\]:/);
-    expect(gen).toMatch(/\[insurance\]:/);
+    // Keep-going mode writes 8 deeper candidates (23 Dec), one market each: every planned market has its own block.
+    const { marketPlan } = await import("../src/lib/ideaDiversity.js");
+    for (const m of new Set(marketPlan(8, 2))) expect(gen).toContain(`[${m}]:`);
     expect(gen).toMatch(/leave demandUrls EMPTY/);
     expect(gen).toMatch(/Never cite an unrelated question/);
     expect(gen).toMatch(/NOT BASIC/);

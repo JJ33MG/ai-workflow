@@ -23,6 +23,7 @@ import { CALIBRATION_SET, type CalRow, type CalSummary, calibrationAnchors, cali
 import { tasteDigest } from "../lib/ideas.js";
 import {
   type UntilRound, type UntilState, MARKETS, avoidBlock, diversityGates, gapMarkets, gapsForPlan, marketOf, marketPlan, planText, untilLine, untilRoundLine, untilSettings,
+  generatorPlan,
 } from "../lib/ideaDiversity.js";
 import {
   type AcceptedProof, MAX_PROOF_LOOKUPS, type ProofItem, acceptProof, gateCounts, genericServiceGate, hardGates, proofQuestion, proofTargets, relevanceGate,
@@ -614,7 +615,8 @@ export async function runLab(o: LabRunOptions = {}) {
     catch (err) { if (!(err instanceof CapReached)) await o.log?.warn(`Ideeënlab: onderzoek vooraf mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   }
 
-  const count = origin === "topic" ? Math.min(10, s.candidates) : s.candidates;
+  const genPlan = generatorPlan(origin, origin === "topic" ? Math.min(10, s.candidates) : s.candidates);
+  const count = genPlan.count;
   // Ideas broad, not lawyers (Jarne, 23 Dec): each slot of this round gets its own market, rotating per round.
   const plan = marketPlan(count, o.round ?? Math.floor(now.getTime() / 86_400_000));
   // Demand research targeted at this round's markets (23 Dec): free, cached a day per site and subreddit.
@@ -657,7 +659,7 @@ export async function runLab(o: LabRunOptions = {}) {
     (g.gaps.map((e) => `- ${evidenceText(e)}`).join("\n") || "- (no question of this market's buyers yet: leave demandUrls empty; the lab searches targeted proof)")).join("\n") : "";
   const trendList = trends.map((e) => trendLine(e)).join("\n");
   const evList = evidence.filter((e) => e.kind !== "demand-gap").map((e) => `- ${e.what} | payer: ${e.payer} | ${e.amount}${e.dated ? ` (${e.dated})` : ""} | ${e.url}`).join("\n");
-  const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models.cheap, effort: "medium", schema: GenSchema, maxTokens: 20000, // answer + thinking averaged 13,257 tokens: 12,000 was cut off almost every run (21 Dec)
+  const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models[genPlan.tier], effort: genPlan.effort, schema: GenSchema, maxTokens: 20000, // answer + thinking averaged 13,257 tokens: 12,000 was cut off almost every run (21 Dec)
     system: `You are the proposer in an idea lab. ${ABOUT}\n\n${guide.generator}`,
     prompt: `DEMAND GAPS PER MARKET (what many people search or ask, with few or bad answers; Jarne, 22 Dec: ideas must come from these):\n${demList || "- (none collected today)"}\n\n` +
       `Evidence bank (things that really made money):\n${evList || "- (empty)"}\n\n` +

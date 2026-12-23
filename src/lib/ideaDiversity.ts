@@ -226,3 +226,9 @@ export function untilLine(s: Pick<UntilState, "status" | "passed" | "target" | "
   if (s.status === "gestopt") return `Gestopt na ${s.round} rondes: ${s.passed} van ${s.target} ideeën door${s.reason ? ` (${s.reason})` : ""}`;
   return `Bezig: ${s.passed} van ${s.target} ideeën door, ronde ${s.round} van ${s.maxRounds}`;
 }
+
+/** Who writes the candidates (23 Dec): in keep-going mode the cheap model gave 20 of 20 "te basic" ideas round after
+ * round, so that mode uses the mid model with fewer, deeper candidates; the critic stays the same calibrated one. */
+export function generatorPlan(origin: string, count: number): { tier: "cheap" | "mid"; count: number; effort: "medium" | "high" } {
+  return origin === "until" ? { tier: "mid", count: Math.min(8, count), effort: "high" } : { tier: "cheap", count, effort: "medium" };
+}
