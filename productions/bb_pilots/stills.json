@@ -1,0 +1,62 @@
+{
+ "wl01_mask": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-baba615d681a3c31.jpg",
+  "prompt": "A person on a leafy university campus path wearing a creepy rubber caveman mask with shaggy hair and a heavy brow, seen from slightly below, several black crows on branches above glaring at the mask, overcast light, unsettling.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl02_eye": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-2a50c407513ba618.jpg",
+  "prompt": "Extreme close-up of an American crow's head, glossy black feathers with blue sheen, one bright intelligent eye staring straight at the viewer, soft background.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl03_campus": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-29b1c40e446ec0df.jpg",
+  "prompt": "A gothic stone university campus in Seattle on a grey morning, wide lawn with cherry trees, a flock of crows walking on the grass, a few students far away.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl04_net": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-fc6d29332df87639.jpg",
+  "prompt": "A big net springing up over several crows on a grass lawn, wings flapping in surprise, in the background a figure in a rubber caveman mask holding a cord, motion and tension.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl05_band": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-5f44d84922597af8.jpg",
+  "prompt": "A field researcher wearing a rubber caveman mask gently holding a crow in gloved hands and fitting a small colored band on its leg, careful and calm, campus in background.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl06_neutral": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-981662796e8e11c4.jpg",
+  "prompt": "A man walking along a campus path wearing a plain expressionless pale rubber human mask, crows on the lawn around him ignoring him completely, calm everyday scene.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl07_mob": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-418e6da8b3cb9f8e.jpg",
+  "prompt": "A furious flock of black crows swooping and diving around a person in a rubber caveman mask on a campus path, beaks open screaming, wings everywhere, dramatic chaos.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl08_chick": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-880ebf2bff2fac85.jpg",
+  "prompt": "A young fledgling crow with fluffy feathers perched next to an adult crow on a branch, both looking down intently at something below, the adult calling, a lesson being taught.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl09_wires": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-e0cbf37fddd66e6b.jpg",
+  "prompt": "Dozens of crows lined up on rooftops and telephone wires all turning their heads the same direction, staring down at one figure far below, eerie unity.",
+  "episode": 1,
+  "cents": 2
+ },
+ "wl10_late": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-8c3749d0c32ef425.jpg",
+  "prompt": "Many years later, an older researcher with grey hair walking a campus path in autumn holding a rubber caveman mask, golden falling leaves, a single crow on a bench watching calmly, peaceful and bittersweet.",
+  "episode": 1,
+  "cents": 2
+ }
+}
