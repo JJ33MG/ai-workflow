@@ -5,6 +5,10 @@ kalender en in het dashboard, en streep het hier af. Nieuwe ideeën komen ondera
 geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, RoamGem pas live na Jarnes akkoord, niet
 pushen tussen 01:00 en 06:30 (Brain).
 
+## Nu (24 dec, Jarne 23 dec: "blijf nadenken totdat ze mij op zijn minst 5 ideeën geven die erdoor geraken; stop niet tot dat erdoor is")
+
+- [ ] Ideeënlab opnieuw starten in het eerste werkblok van 24 dec (POST /api/idea-lab/until {"target":5}). Stand 23 dec: 12 rondes, ~170 kandidaten, 0 door. Bewijs zoeken werkt nu (gericht bewijs: gevonden), de echte rem is "te basic". Sinds 22:02 schrijft het sterkere model 8 diepere kandidaten per ronde (pas 1 ronde getest). Kijk na elke ronde de redenen van de criticus; blijft "te basic" domineren: geef de generator de goedgekeurde ijkvoorbeelden (Crash Explainer, Datawinkel, gem-guessr) als voorbeeld van het niveau en laat hem vanuit gevonden betalingsbewijs (wie betaalt nu veel voor iets slechts) bedenken in plaats van vanuit een markt. Nooit de lat verlagen. Budget: ~€0,35 per ronde, daggrens lab €2,40 (instelbaar tot €3).
+
 ## Nu (22 dec avond, Jarne: "zoveel mogelijk tractie")
 - [x] (geparkeerd 23 dec, Jarne: "niet overtuigd dat dit gaat opleveren") Kinderserie "Bumble & the Gem Team": proef v1 en v2 gemaakt ($1,93); geen verder werk of uitgaven tenzij Jarne erop terugkomt.
   Daarna: blok op het dashboard (Dashboard first), lipsync en een echt introliedje (Suno) pas na zijn ja; budget per aflevering ~$9-13.
