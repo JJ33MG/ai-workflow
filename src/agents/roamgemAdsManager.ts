@@ -22,6 +22,8 @@ import {
   adFields, adsetFields, budgetGuard, campaignFields, capFix, compareLive, creativeFields, expectedLive, pickAdVideos, reviewOf,
 } from "../lib/roamgemAdsPlan.js";
 import type { TaskContext } from "./types.js";
+import { type RetargetSetup, readRetargetLive, retargetMismatches } from "./roamgemRetarget.js";
+import { RETARGET_SOURCE_AD } from "../lib/roamgemRetarget.js";
 
 export const ADS_GRAPH = () => `https://graph.facebook.com/${process.env.META_ADS_GRAPH_VERSION?.trim() || "v25.0"}`;
 
@@ -48,6 +50,8 @@ export interface AdsSetup {
   dryRun?: { method: string; path: string; fields: Fields }[];
   /** The last read-back from Meta (verifyAdsLive): what differs from what Jarne approved, and Meta's review per ad. */
   verify?: VerifyResult;
+  /** 24 Dec: the retargeting ad set inside the same campaign (agents/roamgemRetarget.ts). */
+  retarget?: RetargetSetup;
 }
 
 export interface VerifyResult {
@@ -99,7 +103,7 @@ export class GraphError extends Error {
   constructor(message: string, readonly code?: number) { super(message); }
 }
 
-async function call<T>(deps: ManagerDeps, token: string, method: "GET" | "POST", path: string, fields: Fields = {}): Promise<T> {
+export async function call<T>(deps: ManagerDeps, token: string, method: "GET" | "POST", path: string, fields: Fields = {}): Promise<T> {
   const url = `${ADS_GRAPH()}/${path}`;
   // The token goes in the query for a GET (never logged) and in the body for a POST.
   const res = method === "GET"
@@ -113,10 +117,10 @@ async function call<T>(deps: ManagerDeps, token: string, method: "GET" | "POST",
 /** The link an ad's stored creative carries (missing = the plain planner, what every ad before 23 Dec was built with). */
 export const linkOf = (setup: Pick<AdsSetup, "links">, name: string) => setup.links?.[name] ?? LANDING_URL;
 
-const emptySetup = (now: Date): AdsSetup => ({ status: "idle", updatedAt: now.toISOString(), videos: {}, creatives: {}, ads: {} });
+export const emptySetup = (now: Date): AdsSetup => ({ status: "idle", updatedAt: now.toISOString(), videos: {}, creatives: {}, ads: {} });
 export const adsSetupView = async () => (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(new Date(0));
 
-async function managerSettings(): Promise<ManagerSettings> {
+export async function managerSettings(): Promise<ManagerSettings> {
   const raw = (await getSetting<Partial<ManagerSettings>>(ADS_SETTINGS_KEY)) ?? {};
   return { ...adsSettings(raw), pixelId: raw.pixelId, dsaBeneficiary: raw.dsaBeneficiary, dsaPayor: raw.dsaPayor, approvedTotalEur: raw.approvedTotalEur, videos: Array.isArray(raw.videos) ? raw.videos : [] };
 }
@@ -439,6 +443,7 @@ export async function verifyAdsLive(ctx: Pick<TaskContext, "log" | "taskId">, de
   let campaign: LiveCampaign | null;
   let adset: LiveAdset | null = null;
   let ads: LiveAd[] = [];
+  let rtLive: Awaited<ReturnType<typeof readRetargetLive>> = null;
   try {
     campaign = await g<LiveCampaign>(setup.campaignId, { fields: "status,effective_status,objective,daily_budget,spend_cap" });
     campaign = { ...campaign, id: setup.campaignId };
@@ -446,6 +451,8 @@ export async function verifyAdsLive(ctx: Pick<TaskContext, "log" | "taskId">, de
       adset = { ...(await g<LiveAdset>(setup.adsetId, { fields: "status,effective_status,optimization_goal,targeting,dsa_beneficiary,dsa_payor" })), id: setup.adsetId };
       ads = (await g<{ data?: LiveAd[] }>(`${setup.adsetId}/ads`, { fields: "name,status,effective_status,issues_info,ad_review_feedback,creative{object_story_spec,url_tags},tracking_specs", limit: "100" })).data ?? [];
     }
+    // 24 Dec: the retargeting set inside the same campaign is read back too (agents/roamgemRetarget.ts).
+    rtLive = await readRetargetLive(g, setup);
   } catch (err) {
     const e = err as GraphError;
     await ctx.log.warn(`RoamGem-reclame niet nagekeken in Meta: ${e.message}`, undefined, ctx.taskId);
@@ -457,12 +464,15 @@ export async function verifyAdsLive(ctx: Pick<TaskContext, "log" | "taskId">, de
   const { videos } = pickAdVideos(await deps.library(), settings.videos ?? []);
   const expected = expectedLive({ settings, videos, setup });
   const live = { campaign, adset, ads };
-  const mismatches = compareLive(expected, live);
-  const review = reviewOf(live);
+  const main = compareLive(expected, live);
+  const rtAd = expected.ads.find((a) => a.name === RETARGET_SOURCE_AD) ?? null;
+  const rtMis = rtLive ? retargetMismatches(setup, rtLive, campaign?.status === "ACTIVE", rtAd, expected) : [];
+  const mismatches = [...main, ...rtMis];
+  const review = reviewOf({ ...live, ads: [...ads, ...(rtLive?.ads ?? [])] });
 
   // Pause what can spend wrongly: the ad itself, or the whole campaign for a campaign/ad set mismatch.
   const paused: string[] = [];
-  const toPause = mismatches.filter((m) => m.pause);
+  const toPause = main.filter((m) => m.pause);
   const why = (ms: Mismatch[]) => `nagekeken in Meta: ${ms.map((m) => `${m.name} ${m.field}`).join(", ")} wijkt af van wat Jarne goedkeurde`;
   const top = toPause.filter((m) => m.level !== "ad");
   if (top.length) {
@@ -472,6 +482,10 @@ export async function verifyAdsLive(ctx: Pick<TaskContext, "log" | "taskId">, de
     for (const m of toPause) if (m.id) byAd.set(m.id, [...(byAd.get(m.id) ?? []), m]);
     for (const [id, ms] of byAd) if (await pauseObject(id, why(ms), ctx, deps, "ad").catch(() => false)) paused.push(`ad ${ms[0].name}`);
   }
+  // The retargeting set or its ad is paused on its own; the prospecting part keeps running.
+  const rtBy = new Map<string, Mismatch[]>();
+  for (const m of rtMis) if (m.pause && m.id) rtBy.set(m.id, [...(rtBy.get(m.id) ?? []), m]);
+  for (const [id, ms] of rtBy) if (await pauseObject(id, why(ms), ctx, deps, ms[0].level).catch(() => false)) paused.push(`${ms[0].level} ${ms[0].name}`);
 
   const n = mismatches.length;
   const result: VerifyResult = { at, ok: n === 0, mismatches, review, ...(paused.length ? { paused } : {}) };

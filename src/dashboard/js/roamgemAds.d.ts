@@ -44,3 +44,11 @@ export declare function verifyModel(v: Record<string, any> | null | undefined, n
   mismatches: string[];
   review: string[];
 } | null;
+export declare function retargetModel(setup: Record<string, any> | null | undefined): {
+  status: string;
+  on: boolean;
+  text: string;
+  budget: string;
+  sizeAt: string | null;
+  canBuild: boolean;
+} | null;

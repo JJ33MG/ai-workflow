@@ -168,6 +168,11 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     await enqueueOnce("routify", "planner_watch", {}, { maxAttempts: 2 });
     res.json({ message: `Tegoed gezet op €${parsed.balanceEur.toFixed(2)}; de schatting telt vanaf nu`, ...(await plannerWatchView()) });
   });
+  // 24 Dec (Jarne: "doe alles maar ja", marketing point 4): build the retargeting set inside the same campaign and €168.
+  app.post("/api/roamgem/ads/retarget", requireAdmin, async (_req, res) => {
+    await enqueueOnce("routify", "ads_retarget", {}, { maxAttempts: 3 });
+    res.json({ message: "Retargeting wordt opgebouwd (binnen dezelfde campagne en dezelfde €168; aan zodra de doelgroep groot genoeg is)" });
+  });
   // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta now (result in GET /api/roamgem/ads setup.verify).
   app.post("/api/roamgem/ads/verify", requireAdmin, async (_req, res) => {
     await enqueueOnce("routify", "ads_verify", {}, { maxAttempts: 2 });

@@ -18,6 +18,7 @@ import {
 import { ADS_SETUP_KEY, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
 import { agentLogger } from "../lib/logger.js";
 import { type AdsSetup, pauseObject, realManagerDeps, verifyDueToday } from "./roamgemAdsManager.js";
+import { retargetDue } from "./roamgemRetarget.js";
 import type { TaskContext } from "./types.js";
 
 /** Marketing API version for insights (Graph v25.0 is available until July 2028); META_ADS_GRAPH_VERSION overrides. */
@@ -38,6 +39,8 @@ export interface AdsDeps {
   pause?: (a: PauseAction) => Promise<boolean>;
   /** Once a day: queue the read-back of the live campaign from Meta (roamgemAdsManager.verifyAdsLive). */
   verifyDue?: (now: Date) => Promise<unknown>;
+  /** 24 Dec: re-queue the retargeting build while its audience is too small (it switches on when it passes ~100). */
+  retargetDue?: () => Promise<unknown>;
 }
 
 export const realAdsDeps = (): AdsDeps => ({
@@ -59,6 +62,7 @@ export const realAdsDeps = (): AdsDeps => ({
   },
   pause: (a) => pauseObject(a.id, a.reason, { log: agentLogger("routify") }, realManagerDeps(), a.level),
   verifyDue: (now) => verifyDueToday(now),
+  retargetDue: () => retargetDue(),
 });
 
 /** A Graph error never carries the token into a log or the dashboard. */
@@ -129,6 +133,7 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
 
   // Rule "Ad videos first" (22 Dec): once a day the live campaign is read back from Meta and checked (task ads_verify).
   if (deps.verifyDue && !read) await deps.verifyDue(deps.now).catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
+  if (deps.retargetDue && !read) await deps.retargetDue().catch((err) => ctx.log.warn(`RoamGem-retargeting: niet opnieuw ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
   const [token, pixel] = await Promise.all([deps.token(), deps.pixelLive()]);
   if (!token || (!settings.adAccountId && pixel !== true)) {
     // No way to read an ad account yet (no token), or nothing set up at all: no Graph call.

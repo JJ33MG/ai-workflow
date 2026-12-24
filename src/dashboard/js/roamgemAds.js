@@ -87,6 +87,39 @@ export function setupModel(setup) {
   };
 }
 
+/**
+ * Retargeting (24 Dec, Jarne: "doe alles maar ja", marketing point 4; agents/roamgemRetarget.ts, setup.retarget):
+ * bezoekers zonder trip in 14 dagen, de grootte van die doelgroep volgens Meta, of de set aan staat, en de knop.
+ * Null without a campaign (nothing to retarget inside yet).
+ */
+export function retargetModel(setup) {
+  if (!setup?.campaignId) return null;
+  const r = setup.retarget;
+  const sz = r?.size;
+  const size = !sz || (sz.lower == null && sz.upper == null)
+    ? "grootte nog onbekend"
+    : sz.lower != null && sz.upper != null && sz.upper !== sz.lower
+      ? `${nl(sz.lower)}-${nl(sz.upper)} mensen`
+      : `${nl(sz.lower ?? sz.upper)} mensen`;
+  const share = r?.maxCents ? `max €${(r.maxCents / 100).toFixed(0)} van de €8 per dag` : "max €2 van de €8 per dag";
+  const word = {
+    building: "bezig met opbouwen",
+    waiting_size: "klaar, gepauzeerd: doelgroep nog te klein (Meta wil ~100 mensen); de Brain kijkt 3× per dag opnieuw",
+    active: "aan",
+    paused: r?.waitFor === "rule" ? "uitgezet door een stopregel of controle; blijft uit" : "gepauzeerd met de campagne",
+    blocked: `niet opgebouwd: ${r?.note ?? "onbekende fout"}`,
+    dry_run: r?.note ?? "DRY_RUN: niets naar Meta gestuurd",
+  }[r?.status ?? ""] ?? "nog niet opgebouwd";
+  return {
+    status: r?.status ?? "none",
+    on: r?.status === "active",
+    text: r ? `Doelgroep: ${size} (bezoekers van de laatste 14 dagen zonder geplande trip) · ${word}` : "Nog niet opgebouwd: bezoekers zonder trip zien story-dolomites opnieuw, binnen dezelfde €168",
+    budget: `${share}; zelfde campagne, zelfde limiet van €168; advertentie rt-story-dolomites (de goedgekeurde story-dolomites)`,
+    sizeAt: sz?.at ?? null,
+    canBuild: !r || r.status === "blocked",
+  };
+}
+
 const nl = (n) => Number(n ?? 0).toLocaleString("nl-BE");
 const pctText = (x) => (x == null ? "–" : `${String(x).replace(".", ",")}%`);
 
@@ -302,6 +335,8 @@ export function adsBlock(s, now = new Date(), f = s?.freshness?.["roamgem-ads"])
   if (sm.canPause) buttons.push(h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/pause", null, "De hele reclametest pauzeren?") }, "Pauzeer"));
   const vm = verifyModel(s?.setup?.verify, now);
   if (s?.setup?.campaignId) buttons.push(h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/verify") }, "Nakijken in Meta"));
+  const tm = retargetModel(s?.setup);
+  if (tm?.canBuild) buttons.push(h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/roamgem/ads/retarget", null, "Retargeting opbouwen binnen dezelfde campagne (max €2 van de €8 per dag, zelfde limiet €168)?") }, "Retargeting opbouwen"));
   return h(
     "div",
     { class: "panel" },
@@ -311,6 +346,12 @@ export function adsBlock(s, now = new Date(), f = s?.freshness?.["roamgem-ads"])
     h("p", { class: sm.status === "blocked" ? "live-note" : "" }, sm.text),
     buttons.length ? h("div", { class: "actions" }, buttons) : null,
     m.findings.length ? h("div", { class: "live-note" }, h("strong", {}, "Nu doen: "), h("ul", {}, m.findings.map((f) => h("li", {}, f)))) : null,
+    tm
+      ? h("section", { class: "ads-retarget", "aria-labelledby": "ads-retarget-h" },
+          h("h3", { id: "ads-retarget-h" }, "Retargeting"),
+          h("p", { class: tm.status === "blocked" ? "live-note" : "flush" }, tm.text),
+          h("p", { class: "muted flush" }, tm.budget))
+      : null,
     vm ? verifyBlock(vm) : null,
     pm ? previewBlock(pm) : null,
     rm.running ? runBlock(rm) : null,

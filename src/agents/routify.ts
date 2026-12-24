@@ -14,6 +14,7 @@ import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig
 import { runAdsWatch } from "./roamgemAds.js";
 import { runPlannerWatch } from "./plannerWatch.js";
 import { pauseAdsTest, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
+import { buildRetargeting } from "./roamgemRetarget.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
 export const ROUTIFY_STATS_KEY = "routify.stats";
@@ -133,6 +134,8 @@ export const routifyAgent: AgentDefinition = {
     ads_verify: (_p, ctx) => verifyAdsLive(ctx),
     // 23 Dec (Jarne: "puntje 1 moet je aanpassen"): the running ads land on the planner with their video's route.
     ads_links: (_p, ctx) => updateAdLinks(ctx),
+    // 24 Dec (Jarne: "doe alles maar ja", marketing point 4): retargeting inside the same campaign and the same €168.
+    ads_retarget: (_p, ctx) => buildRetargeting(ctx),
     viral_research: (_p, ctx) => viralResearch(ctx),
     video_plans: (_p, ctx) => videoPlans(ctx),
     community_prize: async (_p, ctx) => {
@@ -149,13 +152,14 @@ export const routifyAgent: AgentDefinition = {
     ads_pause: "Pauzeert de hele reclametest (knop op het dashboard, of de planner-wacht als het Anthropic-tegoed op is)",
     planner_watch: "Elke 5 minuten en na elke cijferronde: plant RoamGem nog trips en heeft Claude tegoed? Bij een storing 1 dringend bericht, reclame zelf op pauze, en na herstel weer aan (alleen als deze wacht ze pauzeerde); waarschuwt ook als het geschatte tegoed onder 3 dagen zakt",
     ads_links: "Geeft de lopende advertenties hun eigen link: de planner met de route van hun video ingevuld (nieuwe creative per gewijzigde advertentie, Meta keurt opnieuw); zet niets aan of uit, raakt budget en doelgroep niet",
+    ads_retarget: "Retargeting binnen dezelfde campagne en dezelfde €168: bezoekers van roamgem.com (14 dagen) zonder geplande trip zien story-dolomites opnieuw; max €2 van de €8 per dag; gaat pas aan als Meta de doelgroep groot genoeg vindt (~100 mensen)",
     ads_verify: "Na elke start en 1× per dag: leest de live campagne terug bij Meta (plaatsingen, landen, leeftijd, budget, limiet, teksten, knop, link, UTM, pixel) en vergelijkt met wat Jarne goedkeurde; pauzeert wat afwijkt, zet nooit iets aan",
     viral_research: "Elke maandag: wat gaat nu viraal op TikTok, Reels en Shorts (Grok op X, Claude op het web) en maakt er een playbook van",
     video_plans: "Ma, wo, vr: 3 videoscripts (hook, scènes per seconde, tekst, caption, hashtags); de afgewerkte video's komen apart naar jou ter goedkeuring",
     community_prize: "De 1e van de maand: de beste ontdekker van vorige maand; met jouw Goedkeuren krijgt die een jaar Plus",
   },
   chatTasks: ["sync_stats", "ads_watch", "viral_research", "video_plans"],
-  maxAttempts: { planner_watch: 2, viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2, ads_links: 3 },
+  maxAttempts: { planner_watch: 2, viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2, ads_links: 3, ads_retarget: 3 },
 };
 
 /** An approved script is kept for making; the finished video comes back to Jarne on its own, with sound, to approve. */
