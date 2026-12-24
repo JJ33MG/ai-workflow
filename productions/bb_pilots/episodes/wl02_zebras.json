@@ -3,7 +3,7 @@
  "slug": "zebras",
  "title": "Why zebras have stripes",
  "checked": "24 Dec 2026 (facts and first-person script)",
- "ytTitle": "Why do zebras have stripes? Flies can't land on them #shorts",
+ "ytTitle": "Why do zebras have stripes? Ask a horse fly #shorts",
  "hashtags": [
   "animals",
   "science",
@@ -17,7 +17,7 @@
   "My stripes are a terrible runway, for flies.",
   "Why do I have stripes? Ask a horse fly."
  ],
- "description": "Scientists dressed horses up as zebras, in zebra-striped coats. Suddenly, far fewer biting flies landed on them. A zebra explains it in its own words: what are zebra stripes really for?\n\nIn England, on a horse farm, scientists filmed horse flies around real zebras and horses. A horse fly is a big fly that bites skin and drinks blood. The flies circled zebras just as often as horses, but landed on zebras less than a quarter as often.\n\nHow it works, step by step:\n1. A fly spots a big animal from far away.\n2. Up close, the stripes seem to confuse its eyes.\n3. It doesn't slow down in the last half second.\n4. It bumps into the zebra, or flies right past.\n\nIt is like a pilot whose runway lines blur and flicker.\n\nThe coat test: the same horses wore black, white or striped coats. Far fewer flies landed on the striped coats, but just as many landed on the bare heads. So it is the stripes, not the smell of the animal.\n\nIn Africa, horse flies carry deadly diseases. Fewer landings mean fewer bites, and less chance of disease.",
+ "description": "Scientists dressed horses up as zebras, in zebra-striped coats. Suddenly, far fewer biting flies landed on them. A zebra explains it in its own words: what are zebra stripes really for?\n\nIn England, on a horse farm, scientists filmed horse flies around real zebras and horses. A horse fly is a big fly that bites skin and drinks blood. The flies circled zebras just as often as horses, but landed on zebras less than a quarter as often.\n\nHow it works, step by step:\n1. A fly spots a big animal from far away.\n2. Up close, the stripes seem to confuse its eyes.\n3. It doesn't slow down in the last half second.\n4. It bumps into the zebra, or flies right past.\n\nIt is like a pilot whose runway lines blur and flicker.\n\nThe coat test: horses wore black, white or zebra-striped coats. Far fewer flies landed on the striped coats, but just as many landed on the bare heads. So it is the stripes, not the smell of the animal.\n\nIn Africa, horse flies carry deadly diseases. Fewer landings mean fewer bites, and less chance of disease.",
  "analogy": "a pilot whose runway lines blur and flicker",
  "facts": [
   {
@@ -550,8 +550,8 @@
    ]
   },
   {
-   "say": "So remember: my stripes confuse flies up close, so they can't land.",
-   "cap": "So remember: *my stripes confuse flies* up close, so they can't land.",
+   "say": "So remember: my stripes confuse flies up close, so most can't land.",
+   "cap": "So remember: *my stripes confuse flies* up close, so most can't land.",
    "shots": [
     [
      "dia",
