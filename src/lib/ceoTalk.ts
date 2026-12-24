@@ -7,6 +7,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { realNumbers } from "../dashboard/js/roamgemReal.js";
+import { funnelLine } from "../dashboard/js/roamgemFunnel.js";
 import { FAKE_WHY, personalAccountWhy } from "./personalAccounts.js";
 
 /** The answer is streamed up to this marker; what follows (plan, sources, rule) is never shown as text. */
@@ -273,6 +274,8 @@ export function roamgemLines(stats: any, ads: AdsFacts | null, setupStatus: stri
     }
     const left = [real.noSource7d ? `${real.noSource7d} trips zonder bron (oude eigen tests)` : "", real.ownTrips7d ? `${real.ownTrips7d} trips van onze eigen scripts` : "", real.team || real.test ? `${real.team} team- en ${real.test} testaccounts` : ""].filter(Boolean);
     if (left.length) out.push(`Bewust niet meegeteld deze week: ${left.join(", ")}.`);
+    // 24 Dec (Jarne: "dichtbij geweest om iets aan te kopen"): how close real visitors came to paying.
+    out.push(funnelLine(stats));
   } else out.push("RoamGem-cijfers: nog niet opgehaald (ROUTIFY_URL/ROUTIFY_STATS_TOKEN of eerste sync ontbreekt).");
   return out;
 }

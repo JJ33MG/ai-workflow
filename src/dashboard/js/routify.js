@@ -6,6 +6,7 @@ import { adsBlock, adsJumpLine } from "./roamgemAds.js";
 import { freshLine } from "./freshness.js";
 import { plannerBlock } from "./plannerWatch.js";
 import { roamgemTiles } from "./roamgemReal.js";
+import { STEPS, funnelModel } from "./roamgemFunnel.js";
 import { PRIORITY_LABEL, countsLine, priorityOf, rankTodos } from "./todoPriority.js";
 
 const STAGES = [
@@ -55,6 +56,29 @@ export function line(item) {
   );
 }
 
+/** "Bijna gekocht": betaalmuur gezien → aanbod geopend → naar Stripe → betaald, real visitors only. */
+export function funnelBlock(s, freshText) {
+  const m = funnelModel(s);
+  const heads = STEPS.map(([, label]) => label);
+  const row = (r) => h("tr", {}, [r.label, ...r.counts.map(String)].map((t) => h("td", {}, t)));
+  return h(
+    "section",
+    { class: "panel", "aria-labelledby": "routify-funnel-head" },
+    h("h2", { id: "routify-funnel-head", class: "flush" }, "Bijna gekocht"),
+    h("p", { class: "muted flush" }, `Hoe dicht echte bezoekers bij een aankoop kwamen (eigen scripts, team en tests niet meegeteld) · ${freshText}`),
+    h("p", {}, m.headline),
+    ...(m.measured
+      ? [
+          h("div", { class: "kpis" }, m.steps.map((st) => kpi(st.label, String(st.d30), `30 dagen · ${st.d7} deze week`))),
+          m.products.length ? table(["Product (30 dagen)", ...heads], m.products.map(row)) : h("p", { class: "muted" }, "Nog geen enkel product bekeken of aangeklikt."),
+          table(["Kanaal (30 dagen)", ...heads], m.channels.map(row)),
+          h("p", { class: "muted" }, "Tellingen zijn stappen, geen personen: RoamGem bewaart geen id. Een stap telt hoogstens één keer per paginabezoek."),
+          m.ownNote ? h("p", { class: "muted" }, m.ownNote) : null,
+        ]
+      : []),
+  );
+}
+
 export function renderRoutify(d) {
   const r = d?.routify;
   if (!r) return;
@@ -85,6 +109,9 @@ export function renderRoutify(d) {
     h("span", { class: "ads-jump-line" }, adsJumpLine(r.ads)),
     h("span", { class: "ads-jump-go", "aria-hidden": "true" }, "→"),
   ));
+
+  // 24 Dec (Jarne: "kan je ook checken of er mensen al dichtbij geweest zijn om iets aan te kopen"): the funnel.
+  fill("routify-funnel", funnelBlock(s, fresh.text));
 
   // 12 Dec (Jarne: "why 7 users before launch?"): who the accounts are; addresses masked by RoamGem itself.
   const people = s?.people;
