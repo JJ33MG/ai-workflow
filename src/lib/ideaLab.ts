@@ -324,7 +324,12 @@ export const CRITIC_RUBRIC = [
     "Incumbents who charge far more do NOT make it basic: they are the proof. Basic (novelty 0-4) is the generic first idea anyone has in 5 minutes: " +
     "templates, print-on-demand, quiz packs or printables, a thin AI wrapper or chatbot, a directory with paid listings, a me-too app or subscription with nothing new " +
     "(the hundredth AI planner, tracker or generator), a freelance service on Fiverr or Upwork, or a near-copy of something Jarne already rejected. " +
-    "A consumer app or a product with its own community is NOT basic for that alone (Jarne, 22 Dec): judge it on what is new, the proof that people pay, and ban risk.",
+    "A consumer app or a product with its own community is NOT basic for that alone (Jarne, 22 Dec): judge it on what is new, the proof that people pay, and ban risk. " +
+    // 25 Dec (calibration: Construction Defect Animations scored novelty 4 and Hidden Gem Guessr 5, both must pass):
+    "Two shapes are NOT basic and score novelty 6-7: (a) a production pipeline we already run, offered to a NEW kind of buyer or case that does not have it at that price or speed " +
+    "(it is new to that buyer's market; being a sibling of something we sell is not a reason to score it low); " +
+    "(b) a known genre (a game, an app, a report) built on content or data nobody else has (our own curated set), where the genre's success is the proof that people pay. " +
+    "Keep 0-4 for the generic first ideas listed above.",
   "- evidence: does someone ALREADY PAY for a similar result? Adjacent proof counts (competitor or agency prices, case studies, marketplace payouts), with amount and source. " +
     "7-9 = professional buyers demonstrably pay at least our price for a similar result; 5-6 = payers exist but the link is indirect; " +
     "0-4 = nobody is shown paying for anything similar, or the cited evidence is about something else. Our exact product having no revenue yet is normal, not 'unproven'.",
@@ -346,7 +351,7 @@ export const CRITIC_RUBRIC = [
     "(2 sales of €1,500 a month are easier than 100 of €50): score such ideas higher on fit and timeToSale. First buyers reached by e-mail the Brain sends itself to firms from public registers are a real path, within the mailbox's capacity. " +
     "A consumer app or a product with its own community can pass too (Jarne, 22 Dec), when it is new, proven (people already pay for something similar) and without ban risk.",
   "The bar is about earning power, originality, a low start cost and an own channel, NOT about lawyers or any one sector (Jarne, 23 Dec: \"ik heb nooit gevraagd om iets met advocaten te doen\"): " +
-    "judge a candidate from any market by the same rubric; resembling Crash Explainer's buyers earns no extra points, and a fresh angle in a market we have not touched is worth more than another variant for the same buyers.",
+    "judge a candidate from any market by the same rubric; resembling Crash Explainer's buyers earns no extra points and costs none, and between two candidates that pass, a fresh angle in a market we have not touched ranks above another variant for the same buyers.",
   `A candidate passes with novelty >= ${MIN.novelty}, evidence >= ${MIN.evidence}, risk >= ${MIN.risk}, cost >= ${MIN.cost} and none of basic, local, unproven or banRisk.`,
 ].join("\n");
 
