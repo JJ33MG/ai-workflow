@@ -586,5 +586,6 @@
   "pitch": 1.0,
   "speed": 1.15,
   "accentNote": "British 'safari' gentleman: plains zebras live in East and Southern Africa, but Kokoro has no African English voice, so bm_lewis (posh British, Jarne's sample 3, 24 Dec) plays a nature-documentary zebra; the study itself was done on a farm in England."
- }
+ },
+ "legacy": "made before the 24 Dec 'clear before funny' limits (speed 1.15, lines up to 12 words); Jarne understood it fine"
 }

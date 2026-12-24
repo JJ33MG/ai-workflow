@@ -4,7 +4,7 @@ explanation structure of wild_logic_v2.py (the approved proof), but every word, 
 
   python3 wildlogic_ep.py episodes/wl02_x.json check     # rules only (script, facts, sources, kit text); no cost
   python3 wildlogic_ep.py episodes/wl02_x.json images    # fetch reused stills, make the new ones (Grok, one at a time)
-  python3 wildlogic_ep.py episodes/wl02_x.json timing    # voice + timing only (is it 50-60 s?)
+  python3 wildlogic_ep.py episodes/wl02_x.json timing    # voice + timing only (is it 45-60 s, <= 2.6 words/s?)
   python3 wildlogic_ep.py episodes/wl02_x.json render    # the Short: out/wild_logic_NN_slug.mp4 + sheet + .srt
   python3 wildlogic_ep.py episodes/wl02_x.json publish   # upload to the Brain library + upload kit (never to YouTube)
   python3 wildlogic_ep.py episodes/wl02_x.json republish # a remake replaces the not-yet-online library row (and its slot)
@@ -36,7 +36,10 @@ STILLS = os.path.join(HERE, "stills.json")      # every still ever made: name ->
 KITS = os.path.join(HERE, "..", "youtube_kits.json")
 GAP = 0.16
 MAX_NEW_IMAGES = 12
-MIN_S, MAX_S = 50.0, 60.0
+MIN_S, MAX_S = 45.0, 60.0                         # 24 Dec: a calmer, simpler Short may be 45 s (aim 45-55)
+# Clear before funny (Jarne, 24 Dec, on the crow remake: "als hij praat, klinkt het onduidelijk"): character comes from the
+# wording, never from pitch. Narrator episodes (except `legacy` ones made before this rule) keep these limits:
+MAX_PITCH, MAX_SPEED, MAX_WORDS, MAX_WPS = 1.03, 1.0, 10, 2.6
 UPLOAD_MAX_BYTES = 44 * 1024 * 1024             # POST /api/videos/upload takes 46 MB
 RED, GREEN, GREY = (235, 80, 70), (120, 210, 130), (170, 175, 180)
 COLORS = {"gold": GOLD, "red": RED, "green": GREEN, "grey": GREY, "white": WHITE}
@@ -110,6 +113,11 @@ def check(ep, stills=None):
         if nar.get("voice") not in ALL_VOICES: p.append(f"narrator voice {nar.get('voice')} is not a Kokoro voice of the table (VOICES)")
         if not 0.85 <= float(nar.get("pitch", 1.0)) <= 1.2: p.append("narrator pitch must be 0.85-1.2 (higher or lower garbles words)")
         if not 0.85 <= float(nar.get("speed", 1.0)) <= 1.15: p.append("narrator speed must be 0.85-1.15")
+        if not ep.get("legacy"):  # Clear before funny (24 Dec)
+            if float(nar.get("pitch", 1.0)) > MAX_PITCH: p.append(f"narrator pitch {nar.get('pitch')}: no pitch shift above {MAX_PITCH} (clarity before character)")
+            if float(nar.get("speed", 1.0)) > MAX_SPEED: p.append(f"narrator speed {nar.get('speed')}: at most {MAX_SPEED} (clarity before character)")
+            for ln in ep["lines"]:
+                if len(ln["say"].split()) > MAX_WORDS: p.append(f"at most {MAX_WORDS} words per sentence: \"{ln['say']}\" has {len(ln['say'].split())}")
         if not str(nar.get("accentNote", "")).strip(): p.append("narrator.accentNote: say which accent and why it fits where the animal lives")
         body = [ln for ln in ep["lines"][:-1] if not re.match(r"^(One|Two|Three|Four|Five)\.", ln["say"])]
         fp = sum(1 for ln in body if FIRST_PERSON.search(ln["say"]))
@@ -278,12 +286,12 @@ def intelligible(ep, vo):
 
 def timeline(ep, vo):
     t = 0.05; lines = []; shots = []
-    for ln, (p, d) in zip(ep["lines"], vo):
+    for ln, (p, d) in zip(ep["lines"], vo):  # `pause` per line: a short breath after a step (default GAP)
         lines.append({"start": t, "end": t + d, "say": ln["say"], "cap": ln["cap"], "file": p, "tag": ln.get("tag")})
         n = len(ln["shots"])
         for k, s in enumerate(ln["shots"]):
             shots.append({"kind": s[0], "what": s[1], "arg": s[2] if len(s) > 2 else None, "start": t + d * k / n})
-        t += d + GAP
+        t += d + float(ln.get("pause", GAP))
     total = t + 1.0
     for i, s in enumerate(shots): s["end"] = shots[i + 1]["start"] if i + 1 < len(shots) else total
     shots[0]["start"] = 0.0
@@ -542,6 +550,9 @@ def render(ep, timing_only=False):
     print(f"{name}: {total:.1f} s, {len(shots)} shots, hook ends at {lines[0]['end']:.1f} s, longest shot {max(s['end'] - s['start'] for s in shots):.1f} s", flush=True)
     problems = list(clear)
     if not (MIN_S <= total <= MAX_S): problems.append(f"{total:.1f} s; a Wild Logic Short is {MIN_S:.0f}-{MAX_S:.0f} s (cut or add a line)")
+    words = sum(len(_words(ln["say"])) for ln in ep["lines"]); wps = words / total
+    print(f"pace: {words} words in {total:.1f} s = {wps:.2f} words/s", flush=True)
+    if ep.get("narrator") and not ep.get("legacy") and wps > MAX_WPS: problems.append(f"{wps:.2f} words/s; at most {MAX_WPS} (slower: cut words or add pauses)")
     if lines[0]["end"] > 3.5: problems.append(f"the hook takes {lines[0]['end']:.1f} s; it must land within 3.5 s (shorter first line)")
     if timing_only or problems:
         for ln in lines: print(f"  {ln['start']:5.1f}-{ln['end']:5.1f} {ln['say']}")

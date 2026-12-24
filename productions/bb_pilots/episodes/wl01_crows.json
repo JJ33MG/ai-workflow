@@ -2,7 +2,7 @@
  "n": 1,
  "slug": "crows",
  "title": "Why crows never forget your face",
- "checked": "23 Dec 2026 (facts); first-person script 24 Dec 2026",
+ "checked": "23 Dec 2026 (facts); first-person script 24 Dec 2026; simpler, clearer remake 24 Dec 2026 (Jarne: \"de kraai-video ... mag nog versimpeld uitgelegd worden; als hij praat, klinkt het onduidelijk\")",
  "ytTitle": "Why do crows never forget your face? #shorts",
  "hashtags": [
   "animals",
@@ -11,13 +11,13 @@
  ],
  "tags": "crows, crow memory, crows remember faces, caveman mask, john marzluff, animal behavior, animal intelligence, birds, why do animals, wild logic, science",
  "hooks": [
-  "Hey. Yeah, you. I remember your face. Scientists once caught seven of us, wearing this mask.",
-  "Scientists caught seven crows while wearing this mask. Years later, crows that were never caught still screamed at it.",
+  "Hey. Yeah, you. I remember your face. Scientists once caught seven of us in a scary mask.",
+  "Scientists caught seven crows while wearing a mask. Years later, crows that were never caught still screamed at it.",
   "I'm a crow. And I never forget a face.",
-  "Seven of us were caught once. My whole city remembered.",
-  "This mask made a whole campus of us furious, for seventeen years."
+  "Seven of us were caught once. My whole flock remembered.",
+  "One scary mask. A whole flock of crows that never forgot it."
  ],
- "description": "Hey. Yeah, you. I remember your face. A crow explains it in its own words: scientists once caught 7 of us while wearing a caveman mask. Years later, crows they never caught still screamed at it. How can a bird know a face it never met?\n\nHow it works, step by step:\n1. Seattle, 2006: researchers in a caveman mask net 7 crows, put a ring on each leg and let them go.\n2. Crows that saw it scream at that face. A different, neutral mask? Ignored.\n3. Young crows watch their parents scold the mask, and copy them.\n4. Soon the whole flock knows that face, even crows that were never caught.\n\nMobbing means many crows diving and screaming together, to chase a danger away. It is like a neighborhood group chat warning everyone about one stranger.\n\nAfter about 15 months, 1 in 3 crows screamed at the mask; after about 3 years, 2 in 3. Why? A crow that remembers danger stays away, and survives. The grudge lasted about 17 years: on a walk in 2023, no crow scolded the mask anymore.",
+ "description": "Hey. Yeah, you. I remember your face. A crow explains it in its own words: scientists once caught 7 of us while wearing a scary caveman mask. Years later, crows they never caught still screamed at that mask. How?\n\nHow it works, step by step:\n1. Seattle, 2006: scientists in a caveman mask catch 7 crows, put a ring on each leg and let them go.\n2. Those crows scream at that face. A different mask? Ignored.\n3. Young crows watch their parents scold the mask, and copy them.\n4. Soon the whole flock screams at that face, even crows that were never caught.\n\nScolding means many crows screaming and diving together, to chase a danger away. It is like a neighborhood group chat warning everyone about one stranger.\n\nWhy? A face that hurt a crow once could hurt it again. Remembering that face, and warning the family, keeps the family safe.",
  "analogy": "a neighborhood group chat warning everyone about one stranger",
  "facts": [
   {
@@ -35,24 +35,10 @@
    ]
   },
   {
-   "text": "About 30% (1 in 3) scolded the mask after about 15 months, about 66% (2 in 3) after almost 3 years",
-   "sources": [
-    "Marzluff et al. 2010, Animal Behaviour, \"Lasting recognition of threatening people by wild American crows\"",
-    "University of Washington coverage of the study"
-   ]
-  },
-  {
    "text": "Crows learn dangerous faces socially, from parents and the flock",
    "sources": [
     "Cornell, Marzluff & Pecoraro 2012, Proceedings of the Royal Society B, \"Social learning spreads knowledge about dangerous humans among American crows\"",
     "Audubon, \"Meet the Bird Brainiacs: American Crow\" (2016)"
-   ]
-  },
-  {
-   "text": "In a September 2023 walk in the mask no crow scolded: the grudge took about 17 years to fade",
-   "sources": [
-    "Scholastic Science World, \"Angry birds\" (2025)",
-    "University of Washington coverage of the study"
    ]
   }
  ],
@@ -67,15 +53,6 @@
     530,
     440,
     740
-   ]
-  ],
-  "neutral": [
-   "wl06_neutral",
-   [
-    275,
-    335,
-    435,
-    495
    ]
   ],
   "net": [
@@ -116,32 +93,14 @@
   ]
  },
  "diagrams": {
-  "faces": {
-   "type": "compare",
-   "header": "OUR RULE",
-   "items": [
-    {
-     "icon": "mask",
-     "label": "DANGER",
-     "color": "red",
-     "sub": "this face hurt us"
-    },
-    {
-     "icon": "neutral",
-     "label": "IGNORED",
-     "color": "grey",
-     "sub": "no harm done"
-    }
-   ]
-  },
   "mobbing": {
    "type": "definition",
-   "term": "MOBBING",
+   "term": "SCOLDING",
    "bg": "wl07_mob",
    "rows": [
     "many crows",
-    "dive + scream",
-    "together"
+    "scream + dive",
+    "all together"
    ],
    "result": "to chase a danger away"
   },
@@ -149,7 +108,7 @@
    "type": "steps",
    "header": "HOW THE WARNING SPREADS",
    "recapHeader": "WE WARN EACH OTHER",
-   "banner": "NEVER FORGET A FACE",
+   "banner": "WE NEVER FORGET A FACE",
    "steps": [
     {
      "icon": "net",
@@ -157,15 +116,15 @@
     },
     {
      "icon": "mob",
-     "label": "Crows that saw it scream at him"
+     "label": "Those crows scream at him"
     },
     {
      "icon": "chick",
-     "label": "Our young copy their parents"
+     "label": "Our young watch and copy"
     },
     {
      "icon": "flock",
-     "label": "My whole flock knows the face"
+     "label": "The whole flock knows the face"
     }
    ]
   },
@@ -189,41 +148,23 @@
     }
    ]
   },
-  "bars": {
-   "type": "bars",
-   "header": "CROWS SCREAMING AT THE MASK",
-   "bars": [
-    {
-     "label": "15 months",
-     "value": 0.3,
-     "big": "1 in 3",
-     "small": "(~30%)"
-    },
-    {
-     "label": "about 3 years",
-     "value": 0.66,
-     "big": "2 in 3",
-     "small": "(~66%)"
-    }
-   ]
-  },
   "why": {
    "type": "chain",
-   "header": "WHY IT HELPS ME",
+   "header": "WHY IT HELPS US",
    "boxes": [
     [
-     "Remembers",
-     "the danger",
+     "Remember",
+     "the bad face",
      "gold"
     ],
     [
-     "Stays",
-     "away",
+     "Warn",
+     "the family",
      "white"
     ],
     [
-     "Survives",
-     "",
+     "Family",
+     "stays safe",
      "green"
     ]
    ]
@@ -245,12 +186,34 @@
       ]
      }
     ]
-   ]
+   ],
+   "pause": 0.47
   },
   {
-   "say": "Scientists once caught seven of us, wearing this mask.",
-   "cap": "Scientists once caught *7 of us*, wearing this mask.",
+   "say": "How? Let me show you.",
+   "cap": "How? Let me *show you.*",
    "shots": [
+    [
+     "img",
+     "wl02_eye",
+     {
+      "move": "out"
+     }
+    ]
+   ],
+   "pause": 0.57
+  },
+  {
+   "say": "In Seattle, scientists wore a scary caveman mask.",
+   "cap": "In Seattle, scientists wore a scary *caveman mask.*",
+   "shots": [
+    [
+     "img",
+     "wl03_campus",
+     {
+      "move": "right"
+     }
+    ],
     [
      "img",
      "wl01_mask",
@@ -264,59 +227,11 @@
      }
     ]
    ],
-   "tag": "7 CROWS"
+   "pause": 0.47
   },
   {
-   "say": "Years later, crows they never caught still screamed at it.",
-   "cap": "Years later, crows they *never caught* still screamed at it.",
-   "shots": [
-    [
-     "img",
-     "wl07_mob",
-     {
-      "move": "in",
-      "flash": 1,
-      "shake": 0.8
-     }
-    ]
-   ]
-  },
-  {
-   "say": "So how do I know a face I never met?",
-   "cap": "So how do I know a face I *never met?*",
-   "shots": [
-    [
-     "img",
-     "wl02_eye",
-     {
-      "move": "out"
-     }
-    ]
-   ]
-  },
-  {
-   "say": "Seattle, two thousand six. Researchers wore a caveman mask.",
-   "cap": "Seattle, 2006. Researchers wore a *caveman mask.*",
-   "shots": [
-    [
-     "img",
-     "wl03_campus",
-     {
-      "move": "right"
-     }
-    ],
-    [
-     "img",
-     "wl01_mask",
-     {
-      "move": "out"
-     }
-    ]
-   ]
-  },
-  {
-   "say": "They netted seven of us, put a ring on each leg, and let us go.",
-   "cap": "They netted 7 of us, put a ring on each leg, and *let us go.*",
+   "say": "They caught seven of us.",
+   "cap": "They caught *7 of us.*",
    "shots": [
     [
      "img",
@@ -326,7 +241,15 @@
       "flash": 1,
       "shake": 0.5
      }
-    ],
+    ]
+   ],
+   "tag": "7 CROWS",
+   "pause": 0.42
+  },
+  {
+   "say": "Then they let us go.",
+   "cap": "Then they *let us go.*",
+   "shots": [
     [
      "img",
      "wl05_band",
@@ -334,11 +257,12 @@
       "move": "out"
      }
     ]
-   ]
+   ],
+   "pause": 0.42
   },
   {
-   "say": "Rude. We saw that face.",
-   "cap": "Rude. We *saw that face.*",
+   "say": "But we never forgot that face.",
+   "cap": "But we *never forgot* that face.",
    "shots": [
     [
      "img",
@@ -347,29 +271,12 @@
       "move": "in"
      }
     ]
-   ]
+   ],
+   "pause": 0.57
   },
   {
-   "say": "Another mask? We ignored it.",
-   "cap": "Another mask? We *ignored it.*",
-   "shots": [
-    [
-     "img",
-     "wl06_neutral",
-     {
-      "move": "up"
-     }
-    ],
-    [
-     "dia",
-     "faces",
-     null
-    ]
-   ]
-  },
-  {
-   "say": "Then the caveman came back, and we mobbed him.",
-   "cap": "Then the caveman came back, and we *mobbed* him.",
+   "say": "When it came back, we screamed at it.",
+   "cap": "When it came back, we *screamed at it.*",
    "shots": [
     [
      "img",
@@ -387,99 +294,111 @@
       "shake": 1.0
      }
     ]
-   ]
+   ],
+   "pause": 0.42
   },
   {
-   "say": "Mobbing means many of us diving and screaming together, to chase a danger away.",
-   "cap": "*Mobbing* = many of us diving and screaming together, to chase a danger away.",
+   "say": "That is called scolding.",
+   "cap": "That is called *scolding.*",
    "shots": [
     [
      "dia",
      "mobbing",
      null
     ]
-   ]
+   ],
+   "pause": 0.32
   },
   {
-   "say": "One. The masked man catches seven crows.",
-   "cap": "1. The masked man catches 7 crows.",
+   "say": "We all scream together, to chase danger away.",
+   "cap": "We all scream *together*, to chase danger away.",
+   "shots": [
+    [
+     "dia",
+     "mobbing",
+     null
+    ]
+   ],
+   "pause": 0.57
+  },
+  {
+   "say": "One. A masked man catches seven crows.",
+   "cap": "1. A masked man catches *7 crows.*",
    "shots": [
     [
      "dia",
      "steps",
      1
     ]
-   ]
+   ],
+   "pause": 0.55
   },
   {
-   "say": "Two. Crows that saw it scream at him.",
-   "cap": "2. Crows that saw it *scream at him.*",
+   "say": "Two. Those crows scream at him.",
+   "cap": "2. Those crows *scream at him.*",
    "shots": [
     [
      "dia",
      "steps",
      2
     ]
-   ]
+   ],
+   "pause": 0.55
   },
   {
-   "say": "Three. Our young ones watch us, and copy us.",
-   "cap": "3. Our young ones watch us, and *copy us.*",
+   "say": "Three. Our young ones watch, and copy.",
+   "cap": "3. Our young ones watch, and *copy.*",
    "shots": [
     [
      "dia",
      "steps",
      3
     ]
-   ]
+   ],
+   "pause": 0.55
   },
   {
-   "say": "Four. Soon my whole flock knows that face.",
-   "cap": "4. Soon my *whole flock* knows that face.",
+   "say": "Four. Soon the whole flock knows it.",
+   "cap": "4. Soon the *whole flock* knows it.",
    "shots": [
     [
      "dia",
      "steps",
      4
     ]
-   ]
+   ],
+   "pause": 0.55
   },
   {
-   "say": "It's like a neighborhood group chat, warning everyone about one stranger.",
-   "cap": "Like a neighborhood *group chat*, warning everyone about one stranger.",
+   "say": "It's like a neighborhood group chat about one stranger.",
+   "cap": "Like a neighborhood *group chat* about one stranger.",
    "shots": [
     [
      "dia",
      "chat",
      null
     ]
-   ]
+   ],
+   "pause": 0.52
   },
   {
-   "say": "After fifteen months, one in three of us screamed at the mask.",
-   "cap": "After 15 months: *1 in 3* of us screamed at the mask.",
+   "say": "Years later, new crows screamed at it too.",
+   "cap": "Years later, *new crows* screamed at it too.",
    "shots": [
     [
-     "dia",
-     "bars",
-     1
+     "img",
+     "wl07_mob",
+     {
+      "move": "in",
+      "flash": 1
+     }
     ]
-   ]
+   ],
+   "pause": 0.42
   },
   {
-   "say": "After about three years, two in three.",
-   "cap": "After about 3 years: *2 in 3.*",
-   "shots": [
-    [
-     "dia",
-     "bars",
-     2
-    ]
-   ]
-  },
-  {
-   "say": "Why bother? If I remember danger, I stay away, and I survive.",
-   "cap": "Why bother? If I *remember danger*, I stay away, and I *survive.*",
+   "say": "They were never caught. They learned it.",
+   "cap": "They were *never caught.* They *learned it.*",
    "shots": [
     [
      "img",
@@ -487,37 +406,52 @@
      {
       "move": "in"
      }
-    ],
+    ]
+   ],
+   "pause": 0.57
+  },
+  {
+   "say": "Why? That face hurt us once.",
+   "cap": "Why? That face *hurt us* once.",
+   "shots": [
+    [
+     "img",
+     "wl01_mask",
+     {
+      "move": "out"
+     }
+    ]
+   ],
+   "pause": 0.42
+  },
+  {
+   "say": "Remembering it keeps my family safe.",
+   "cap": "Remembering it keeps my *family safe.*",
+   "shots": [
     [
      "dia",
      "why",
      null
     ]
-   ]
-  },
-  {
-   "say": "Our grudge lasted seventeen years.",
-   "cap": "Our grudge lasted *17 years.*",
-   "shots": [
-    [
-     "img",
-     "wl10_late",
-     {
-      "move": "in"
-     }
-    ]
    ],
-   "tag": "17 YEARS"
+   "pause": 0.57
   },
   {
-   "say": "So remember: we warn each other about dangerous people, and never forget a face.",
-   "cap": "So remember: we *warn each other* about dangerous people, and *never forget a face.*",
+   "say": "So: we never forget a dangerous face.",
+   "cap": "So: we *never forget* a dangerous face.",
    "shots": [
     [
      "dia",
      "steps",
      "recap"
-    ],
+    ]
+   ],
+   "pause": 0.42
+  },
+  {
+   "say": "And we teach it to our family.",
+   "cap": "And we *teach it* to our family.",
+   "shots": [
     [
      "img",
      "wl09_wires",
@@ -525,11 +459,12 @@
       "move": "down"
      }
     ]
-   ]
+   ],
+   "pause": 0.47
   },
   {
-   "say": "So be nice to crows.",
-   "cap": "So be *nice to crows.*",
+   "say": "Which animal should talk next?",
+   "cap": "Which animal should talk *next?*",
    "shots": [
     [
      "img",
@@ -542,26 +477,14 @@
       ]
      }
     ]
-   ]
-  },
-  {
-   "say": "Which animal should talk next?",
-   "cap": "Which animal should talk *next?*",
-   "shots": [
-    [
-     "img",
-     "wl01_mask",
-     {
-      "move": "out"
-     }
-    ]
-   ]
+   ],
+   "pause": 0.16
   }
  ],
  "narrator": {
-  "voice": "am_puck",
-  "pitch": 1.12,
-  "speed": 1.05,
-  "accentNote": "American: the study crows are American crows in Seattle (University of Washington). am_puck pitched up 1.12 = a quick, cheeky bird voice (Jarne's sample 1, 24 Dec)."
+  "voice": "am_liam",
+  "pitch": 1.0,
+  "speed": 0.9,
+  "accentNote": "American: the study crows are American crows in Seattle (University of Washington). am_liam, no pitch shift, speed 0.9 (24 Dec remake: Jarne found am_puck pitched 1.12 unclear; of am_michael, am_adam, am_eric, am_liam and am_fenrir rendering the same script, am_liam kept the most words in a speech-recognition test, also with noise added). The character comes from the wording (\"Hey. Yeah, you.\")."
  }
 }

@@ -1,6 +1,6 @@
 # Wild Logic: making an episode
 
-The Black Box Files YouTube channel runs **Wild Logic**: animal "why" Shorts (50-60 s, 1080x1920) with a crystal-clear,
+The Black Box Files YouTube channel runs **Wild Logic**: animal "why" Shorts (45-60 s, aim 45-55 s, 1080x1920) with a crystal-clear,
 step-by-step explanation. Chosen by Jarne on 23 Dec 2026 after the v2 proof ("begin maar met zo video's te uploaden op de
 blackbox, om te zien hoe dat loopt; we geven het 3 weken"): a test until 14 Jan 2027. Episode 1 is the approved proof
 (`wild_logic_v2.py`, ported to `episodes/wl01_crows.json`).
@@ -12,7 +12,7 @@ look of the v2 proof with `kit.py`; Kokoro voice, What If sound mix).
 cd productions/bb_pilots
 python3 wildlogic_ep.py episodes/wl02_<slug>.json check     # rules only, free: fix every line it prints
 python3 wildlogic_ep.py episodes/wl02_<slug>.json images    # reused stills download, new ones are made (Grok, one at a time)
-python3 wildlogic_ep.py episodes/wl02_<slug>.json timing    # voice only: prints each line's time; must be 50-60 s, hook <= 3.5 s
+python3 wildlogic_ep.py episodes/wl02_<slug>.json timing    # voice only: prints each line's time; must be 45-60 s, hook <= 3.5 s, <= 2.6 words/s
 python3 wildlogic_ep.py episodes/wl02_<slug>.json render    # out/wild_logic_02_<slug>.mp4, _sheet.jpg, captions/<name>.srt
 python3 wildlogic_ep.py episodes/wl02_<slug>.json publish   # Brain library + upload kit (youtube_kits.json + youtube_kits.py)
 python3 wildlogic_ep.py episodes/wl02_<slug>.json republish # a remake: the old row leaves the library with its planned slot, the new one is published
@@ -20,7 +20,7 @@ python3 wildlogic_ep.py episodes/wl02_<slug>.json republish # a remake: the old 
 
 `publish` never uploads to YouTube. The library row goes through the autopost (`video_autopost`, videoCheck + the
 `autonomy` toggle for black-box-files); Claude still looks at the sheet and a few frames before the video counts as checked
-(CLAUDE.md "Autonomy widened" (c)). `render` refuses a Short outside 50-60 s, a hook over 3.5 s, wrong size, loudness
+(CLAUDE.md "Autonomy widened" (c)). `render` refuses a Short outside 45-60 s, a narrator Short faster than 2.6 words/s, a hook over 3.5 s, wrong size, loudness
 outside -15..-13 LUFS or true peak above -1 dBTP, and re-encodes until the file fits the 46 MB upload limit.
 
 Needs: the Kokoro TTS venv at `/tmp/claude-0/tts` (as for What If), ffmpeg, Inter (`fonts-inter`), Python with Pillow +
@@ -42,8 +42,20 @@ zodat de mensen intrigued zijn; en met bepaalde accenten voor de ene en de ander
   man catches seven crows."). `check` wants at least 40% of the other lines in the first person and the animal speaking
   as itself within the first 3 lines.
 - Last line: `Which animal should talk next?` (instead of "What animal should I explain next?").
-- Voice: Kokoro with `lang="en-us"` (English words); the voice gives the accent. Pitch 0.85-1.2, speed 0.85-1.15
-  (outside that Kokoro garbles words). `render` checks every voice line: with a local Whisper model (`WHISPER_MODEL` =
+- **Clear before funny** (Jarne, 24 Dec, on the first crow remake in am_puck pitched 1.12: "de kraai-video ... mag nog
+  versimpeld uitgelegd worden; als hij praat, klinkt het onduidelijk"): **no pitch shift above 1.03, speed <= 1.0,
+  clarity before character; sentences <= 10 words.** Pick the clearest voice of the accent, not the funniest; the
+  character comes from the wording ("Hey. Yeah, you.", "Rude.", "Ghastly things."), never from pitch. Fewer facts: the
+  core story only (who did what -> what the animal did -> how it spread -> why it helps), no side numbers. A short pause
+  after each step (`pause` on a line, seconds after it; default 0.16, steps 0.5-0.6). At most 2.6 words per second over
+  the whole Short. `check` enforces pitch, speed and the 10 words, `render` the pace; the zebra file is `legacy`
+  (made before this rule: speed 1.15, lines up to 12 words; Jarne understood it fine, it stays the reference voice).
+- Choosing the voice: render the same 2-4 lines (or the whole script) with each candidate at pitch 1.0 and compare how
+  many words a speech recogniser gets back, clean and with noise added (24 Dec: pocketsphinx, whose English model ships
+  in its pip wheel; no Whisper model is reachable here). For the crow: am_puck 1.12/1.05 kept 58% clean and 13% with
+  noise; am_liam 0.9 84% and 56%; am_adam 82%/55%, am_eric 86%/44%, am_michael 76%/30%, am_fenrir 78%/40%.
+- Voice: Kokoro with `lang="en-us"` (English words); the voice gives the accent. Pitch 1.0 (at most 1.03; the engine
+  still refuses outside 0.85-1.2), speed 0.85-1.0 (legacy files up to 1.15). `render` checks every voice line: with a local Whisper model (`WHISPER_MODEL` =
   a faster-whisper folder) it transcribes each line back and needs >= 80% of the words; without one (Hugging Face is not
   reachable here) a proxy: 3.0-7.0 syllables/s and no gap over 0.75 s inside a line. Listen to the hook yourself.
 - Kokoro has no African, Australian, Arabic or Russian English voice: pick the nearest fun voice and say so in
@@ -51,18 +63,22 @@ zodat de mensen intrigued zijn; en met bepaalde accenten voor de ene en de ander
 
 | where the animal lives | voices (Kokoro) | pitch for character | used |
 | --- | --- | --- | --- |
-| North America | am_puck, am_fenrir, am_michael, af_heart, af_bella, af_nicole | puck 1.12 = cheeky bird | WL1 crow: am_puck 1.12, speed 1.05 |
-| Britain / Europe default, Africa (safari narrator), Australia (nearest) | bm_lewis, bm_george, bm_daniel, bm_fable, bf_emma, bf_alice | 0.9-1.0 posh, 1.1 chirpy | WL2 zebra: bm_lewis 1.0, speed 1.15 |
-| Spain, Mexico, South America (Spanish) | em_alex, ef_dora | 1.0-1.1 | (lynx sample) |
-| France | ff_siwis | 1.05-1.15 | (frog sample) |
-| Italy, the Alps | im_nicola, if_sara | 1.0 | (marmot sample) |
-| Brazil, the Amazon | pm_alex, pf_dora | 1.05-1.15 | (toucan sample) |
-| India | hm_omega, hm_psi, hf_alpha, hf_beta | 0.95-1.05 | |
-| Japan | jm_kumo, jf_alpha, jf_nezumi | 1.0-1.1 | (macaque sample) |
-| China | zm_yunjian, zm_yunxi, zf_xiaoxiao, zf_xiaoyi | 1.0 | |
+| where the animal lives | voices (Kokoro), clearest first | pitch / speed | used |
+| --- | --- | --- | --- |
+| North America | am_liam, am_adam, am_eric, am_michael, am_fenrir, af_heart, af_bella, af_nicole | 1.0 / 0.9 | WL1 crow (remake 24 Dec): am_liam 1.0, speed 0.9. Not am_puck pitched 1.12: unclear (Jarne) |
+| Britain / Europe default, Africa (safari narrator), Australia (nearest) | bm_lewis, bm_george, bm_daniel, bm_fable, bf_emma, bf_alice | 1.0 / 0.9-1.0 | WL2 zebra: bm_lewis 1.0, speed 1.15 (legacy; the clarity reference) |
+| Spain, Mexico, South America (Spanish) | em_alex, ef_dora | 1.0 / 0.9-1.0 | (lynx sample) |
+| France | ff_siwis | 1.0 / 0.9-1.0 | (frog sample) |
+| Italy, the Alps | im_nicola, if_sara | 1.0 / 0.9-1.0 | (marmot sample) |
+| Brazil, the Amazon | pm_alex, pf_dora | 1.0 / 0.9-1.0 | (toucan sample) |
+| India | hm_omega, hm_psi, hf_alpha, hf_beta | 1.0 / 0.9-1.0 | |
+| Japan | jm_kumo, jf_alpha, jf_nezumi | 1.0 / 0.9-1.0 | (macaque sample) |
+| China | zm_yunjian, zm_yunxi, zf_xiaoxiao, zf_xiaoyi | 1.0 / 0.9-1.0 | |
 
-Big or slow animals sound best low (pitch 0.88-0.95), small quick ones high (1.08-1.15). Samples Jarne heard on 24 Dec:
-crow am_puck 1.12, zebra bm_lewis, lynx Spanish, marmot Italian, macaque Japanese, toucan Brazilian, frog French.
+No pitch for character any more: a big or slow animal gets a deeper voice of its accent, a small quick one a lighter
+voice, both at pitch 1.0 (at most 1.03). Samples Jarne heard on 24 Dec: crow am_puck 1.12 (then judged unclear), zebra
+bm_lewis, lynx Spanish, marmot Italian, macaque Japanese, toucan Brazilian, frog French; a sample at a pitch above 1.03
+has to be rendered again at 1.0 before an episode uses it.
 
 ## Topic rules
 
@@ -81,7 +97,7 @@ crow am_puck 1.12, zebra bm_lewis, lynx Spanish, marmot Italian, macaque Japanes
 
 A 12-year-old must get it on first watch. The checker enforces the shape; the writing is on you:
 
-- One idea per sentence (max 18 words), each sentence its own line and caption. Cause, then effect, in plain words.
+- One idea per sentence (max 10 words with a narrator; old third-person files 18), each sentence its own line and caption. Cause, then effect, in plain words.
 - Every term gets a **definition** card before it is used again (`definition`: TERM, 2-3 short rows, what it is for).
 - The mechanism as a **numbered step diagram** (`steps`, 3-5 steps), one line per step: "One. ...", "Two. ...".
 - One **everyday analogy** (`analogy` field + a line that says it; the `chat` card fits most, or a `compare`).
@@ -136,6 +152,6 @@ channels (`GET /api/imagine/spend`): when it is reached, `images` stops and the 
 ## Nightly job (one Short a night)
 
 1. Pick a topic by the rules above; research it (2 sources per fact) and write `episodes/wlNN_<slug>.json`.
-2. `check` until clean, then `images`, `timing` (adjust lines to 50-60 s), `render`.
+2. `check` until clean, then `images`, `timing` (adjust lines to 45-60 s, aim 45-55 s, <= 2.6 words/s), `render`.
 3. Look at `out/<name>_sheet.jpg` and a few frames (text readable, nothing cut off, the diagram matches the line).
 4. `publish`, then commit the episode file, `stills.json`, the captions and `youtube_kits.json`.
