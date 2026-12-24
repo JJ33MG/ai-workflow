@@ -127,13 +127,20 @@ const versus = (title = 'Days or weeks.<br><i>Or one day.</i>') => `<section cla
 </section>`;
 
 const exampleFacts = `<div class="facts">
-  <div class="fact"><div class="k">Size</div><div class="v">15.0 acres</div><div class="s">County parcel layer (Blanco CAD) via TxGIO StratMap</div></div>
-  <div class="fact"><div class="k">Elevation</div><div class="v">1,520–1,750 ft</div><div class="s">USGS 3DEP 1 m lidar</div></div>
-  <div class="fact"><div class="k">Road frontage</div><div class="v">Brushy Ridge Trail</div><div class="s">USGS The National Map, roads</div></div>
-  <div class="fact"><div class="k">Nearest town</div><div class="v">Blanco · ~6 mi</div><div class="s">Shortest path on the public road network</div></div>
-  <div class="fact"><div class="k">Flood zone</div><div class="v">In your sheet</div><div class="s">FEMA National Flood Hazard Layer (US), national flood maps (Europe)</div></div>
-  <div class="fact"><div class="k">Soil &amp; septic</div><div class="v">In your sheet</div><div class="s">USDA NRCS Web Soil Survey (US), national soil data (Europe)</div></div>
+  <div class="fact"><div class="k">Size</div><div class="v">15.0 acres</div><div class="s">GIS outline; 16.71 acres deeded · Blanco CAD via TxGIO StratMap</div></div>
+  <div class="fact"><div class="k">Gentle ground</div><div class="v">≈ 2.5 acres</div><div class="s">Under 15% slope, along the road · USGS 3DEP 1 m lidar</div></div>
+  <div class="fact"><div class="k">Road frontage</div><div class="v">≈ 830 ft</div><div class="s">On Brushy Ridge Trail · USGS The National Map</div></div>
+  <div class="fact"><div class="k">Flood zone</div><div class="v">No FEMA map here</div><div class="s">Not mapped is not the same as no risk · FEMA NFHL, queried 24 Dec 2026</div></div>
+  <div class="fact"><div class="k">Septic</div><div class="v">Very limited</div><div class="s">Limestone at 11–15 in; engineered system likely · USDA NRCS soil survey</div></div>
+  <div class="fact"><div class="k">Market value 2026</div><div class="v">$465,650</div><div class="s">Est. tax ≈ $6,300/yr before exemptions · Blanco CAD, Texas Comptroller</div></div>
 </div>`;
+
+const sampleSheet = `<section id="sample-sheet">
+  <div class="wrap split">
+    <div class="intro"><div class="eyebrow">Sample fact sheet · real parcel</div><h2 class="mt">The page a buyer<br>actually <i>asks for</i>.</h2><p>This is the sheet that came with the example video: 16 facts on one page, each with its public source, and plain notes where the data stops (no FEMA map, GIS outline is not a survey). You get one like it with every order.</p><div class="btns" style="margin-top:22px"><a class="btn" href="/sample-fact-sheet.pdf">Open the sample sheet (PDF)</a></div></div>
+    <a href="/sample-fact-sheet.pdf" aria-label="Open the sample fact sheet as a PDF" style="display:block;background:#fff;padding:10px;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.45);max-width:460px;justify-self:end"><img src="/img/sample-sheet.jpg" alt="Sample one-page fact sheet for a 15-acre parcel in Blanco County, Texas, with a slope map and the source of every fact" loading="lazy" width="935" height="1210" style="display:block;width:100%;height:auto"></a>
+  </div>
+</section>`;
 
 const priceCols = (withLinks = true) => `<div class="cols">
   <div class="pc"><img src="/img/16x9_t1s.jpg" alt="">
@@ -242,7 +249,7 @@ ${versus()}
         <div class="eyebrow">The example</div>
         <h2 class="mt">15 acres of<br><i>Hill Country</i>.</h2>
         <p>A vacant wooded hillside north of Blanco, Texas. The 40-second film opens on the region, finds the lot, draws its boundary and circles it while the facts appear. Made entirely from free public data: no drone, no visit.</p>
-        <div class="meta"><div><b>40 s</b>video length</div><div><b>2</b>formats</div><div><b>5</b>public sources</div></div>
+        <div class="meta"><div><b>46 s</b>video length</div><div><b>2</b>formats</div><div><b>8</b>public sources</div></div>
         <div class="btns"><a class="btn ghost" href="/example">Sources and details</a></div>
       </div>
       <div class="phone"><video controls preload="none" playsinline poster="${VIDEO.tallPoster}" aria-label="Example flyover video, vertical 9:16"><source src="${VIDEO.tall}" type="video/mp4"></video></div>
@@ -256,6 +263,8 @@ ${versus()}
     ${exampleFacts}
   </div>
 </section>
+
+${sampleSheet}
 
 <section id="pricing">
   <div class="wrap">
@@ -393,8 +402,8 @@ page('/example', {
       <div>
         <div class="eyebrow">Two formats</div>
         <h2 class="mt">Widescreen and <i>vertical</i>.</h2>
-        <p>The same flight, framed twice: 1920×1080 for listing sites and websites, 1080×1920 for Reels, Shorts and TikTok, with the fact cards laid out for each. Both are 40 seconds at 30 frames per second, with licensed music.</p>
-        <div class="meta"><div><b>40 s</b>length</div><div><b>15.0 ac</b>GIS area</div><div><b>30 cm</b>aerial photo</div><div><b>1 m</b>lidar terrain</div></div>
+        <p>The same flight, framed twice: 1920×1080 for listing sites and websites, 1080×1920 for Reels, Shorts and TikTok, with the fact cards laid out for each. Both are 46 seconds at 30 frames per second, with licensed music.</p>
+        <div class="meta"><div><b>46 s</b>length</div><div><b>15.0 ac</b>GIS area</div><div><b>30 cm</b>aerial photo</div><div><b>1 m</b>lidar terrain</div></div>
       </div>
       <div class="phone"><video controls preload="none" playsinline poster="${VIDEO.tallPoster}" aria-label="Example flyover video, vertical 9:16"><source src="${VIDEO.tall}" type="video/mp4"></video></div>
     </div>
@@ -402,10 +411,11 @@ page('/example', {
 </section>
 <section class="alt">
   <div class="wrap split">
-    <div class="intro"><div class="eyebrow">On the cards</div><h2 class="mt">What the <i>film</i> says.</h2><p>Every number in the video comes from a public source. For a customer order the fact sheet adds flood zone, soil and septic suitability, zoning and value where public.</p></div>
+    <div class="intro"><div class="eyebrow">On the cards</div><h2 class="mt">What the <i>film</i> says.</h2><p>Every number in the video comes from a public source. The six cards carry what a buyer asks first; the fact sheet below has all 16 facts.</p></div>
     ${exampleFacts}
   </div>
 </section>
+${sampleSheet}
 <section>
   <div class="wrap">
     <div class="eyebrow">Sources</div><h2 class="mt">The <i>public data</i> behind it.</h2>

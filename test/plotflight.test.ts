@@ -138,3 +138,22 @@ describe("PlotFlight preview on the Brain host", () => {
       .toBe('<a href="/plotflight/pricing">x</a><link href="/plotflight/css/site.css"><img src="/plotflight/img/a.jpg"><a href="/api/plotflight/orders"></a><video src="/files/videos/a.mp4"></video><a href="//cdn">c</a>');
   });
 });
+
+// Review 24 Dec: the site's form sent package "agency10"/"agency25", role "private_seller" and "listingUrl", which the
+// server refused or dropped: every bundle order would have failed. The form on the site and the server must agree.
+describe("the order form on the site matches the server", () => {
+  it("every package and role option of site/order is accepted, the listing link is kept", async () => {
+    const { readFileSync } = await import("node:fs");
+    const html = readFileSync("productions/plotflight_site/site/order/index.html", "utf8");
+    const options = (id: string) => [...(html.match(new RegExp(`<select[^>]*id="${id}"[\\s\\S]*?</select>`))?.[0] ?? "").matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
+    const base = { name: "A", email: "a@b.co", country: "US", address: "APN 1", consent: true };
+    const packages = options("f-package"), roles = options("f-role");
+    expect(packages.length).toBeGreaterThanOrEqual(5);
+    expect(roles.length).toBeGreaterThanOrEqual(3);
+    for (const p of packages) expect(validateOrder({ ...base, role: "agent", package: p }).ok, p).toBe(true);
+    for (const r of roles) { const v = validateOrder({ ...base, role: r, package: "land" }); expect(v.ok && v.order.role !== "other" || r === "other", r).toBe(true); }
+    const v = validateOrder({ ...base, role: "agent", package: "agency10", listingUrl: "https://www.landwatch.com/x" });
+    expect(v.ok && v.order.package).toBe("bundle10");
+    expect(v.ok && v.order.listing).toBe("https://www.landwatch.com/x");
+  });
+});

@@ -59,7 +59,7 @@
     fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        if (!res.ok || !res.j || res.j.ok !== true) throw new Error((res.j && res.j.error) || 'failed');
+        if (!res.ok || !res.j || res.j.ok !== true) { var e = new Error('failed'); e.user = res.j && typeof res.j.error === 'string' ? res.j.error : ''; throw e; }
         form.hidden = true;
         if (res.j.payUrl && /^https:\/\//.test(res.j.payUrl)) {
           show('ok', 'Order received', 'Taking you to secure payment…', false);
@@ -69,8 +69,9 @@
             'We check your parcel and email you within a few hours; you only pay once we confirm we can make it.', false);
         }
       })
-      .catch(function () {
+      .catch(function (err) {
         btn.disabled = false; btn.textContent = 'Send my order';
+        if (err && err.user) { show('err', 'Please check your order', err.user, false); return; }
         show('err', 'Your order did not go through', 'Sorry, something went wrong on our side. Your details are still in the form, so you can try again, or email us the address and package and we will take it from there.', true);
       });
   });

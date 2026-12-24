@@ -19,16 +19,19 @@ export function validateOrder(body: unknown): OrderCheck {
   const b = (body ?? {}) as Record<string, unknown>;
   if (str(b.website, 200)) return { ok: false, error: "spam", spam: true };
   const name = str(b.name, 120), email = str(b.email, 200), address = str(b.address, 500), country = str(b.country, 60);
-  const pkg = str(b.package, 20) as Package;
+  // The site's own names (agency10, private_seller, listingUrl) are accepted beside ours (review 24 Dec).
+  const rawPkg = str(b.package, 20);
+  const pkg = (({ agency10: "bundle10", agency25: "bundle25" } as Record<string, string>)[rawPkg] ?? rawPkg) as Package;
   if (!name) return { ok: false, error: "Please enter your name." };
   if (!EMAIL.test(email)) return { ok: false, error: "Please enter a valid email address." };
   if (!address) return { ok: false, error: "Please enter the address or parcel number." };
   if (!country) return { ok: false, error: "Please choose the country." };
   if (!PACKAGES.includes(pkg)) return { ok: false, error: "Please choose a package." };
   if (b.consent !== true && b.consent !== "true" && b.consent !== "on") return { ok: false, error: "Please tick the box so we may email you about this order." };
-  const role = (ROLES as readonly string[]).includes(str(b.role, 20)) ? str(b.role, 20) : "other";
+  const rawRole = str(b.role, 20) === "private_seller" ? "private" : str(b.role, 20);
+  const role = (ROLES as readonly string[]).includes(rawRole) ? rawRole : "other";
   const order: PlotOrder = { name, email, role, country, address, package: pkg };
-  const county = str(b.county, 120), listing = str(b.listing, 500), notes = str(b.notes, 2000);
+  const county = str(b.county, 120), listing = str(b.listing, 500) || str(b.listingUrl, 500), notes = str(b.notes, 2000);
   if (county) order.county = county;
   if (/^https?:\/\//i.test(listing)) order.listing = listing;
   if (notes) order.notes = notes;
