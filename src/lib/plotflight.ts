@@ -1,13 +1,18 @@
 // PlotFlight (Jarne, 24 Dec: "begin maar te bouwen aan de website"): pure rules for the order form and the site's
 // clean URLs. The site itself is static (productions/plotflight_site/site) and served by the Brain on plotflight.com.
 
-export const PACKAGES = ["home", "land", "bundle10", "bundle25", "custom"] as const;
+// plan5 = the monthly agency plan (5 videos a month); preview = one free watermarked still, no payment (24 Dec).
+export const PACKAGES = ["home", "land", "bundle10", "bundle25", "plan5", "preview", "custom"] as const;
+/** The listing kit (5 stills, a 15 s teaser, a square version): an add-on for single orders only. */
+export const KIT_PACKAGES: readonly string[] = ["home", "land"];
+export const KIT_PRICE = 29;
+export const BASE_PRICE: Partial<Record<string, number>> = { home: 49, land: 99, bundle10: 390, bundle25: 790, plan5: 149 };
 export const ROLES = ["private", "agent", "investor", "other"] as const;
 export type Package = (typeof PACKAGES)[number];
 
 export interface PlotOrder {
   name: string; email: string; role: string; country: string; address: string; package: Package;
-  county?: string; listing?: string; notes?: string;
+  county?: string; listing?: string; notes?: string; kit?: boolean;
 }
 export type OrderCheck = { ok: true; order: PlotOrder } | { ok: false; error: string; spam?: boolean };
 
@@ -35,6 +40,7 @@ export function validateOrder(body: unknown): OrderCheck {
   if (county) order.county = county;
   if (/^https?:\/\//i.test(listing)) order.listing = listing;
   if (notes) order.notes = notes;
+  if ((b.kit === true || b.kit === "true" || b.kit === "on") && KIT_PACKAGES.includes(pkg)) order.kit = true;
   return { ok: true, order };
 }
 
@@ -57,40 +63,62 @@ type OrderLike = PlotOrder & { id: string };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const first = (name: string) => name.split(/\s+/)[0] || "there";
-const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighbourhood video", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", custom: "Custom order" };
+const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighbourhood video", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", plan5: "Agency plan (5 videos each month)", preview: "Free preview still", custom: "Custom order" };
+const KIT_TEXT = "the listing kit (5 stills, a 15-second teaser and a square version)";
+const labelOf = (o: PlotOrder) => PACKAGE_LABEL[o.package] + (o.kit ? " with " + KIT_TEXT : "");
+
+/** What the customer pays for this order, as shown in mails. */
+export function priceOf(o: PlotOrder): string {
+  if (o.package === "preview") return "free";
+  const base = BASE_PRICE[o.package];
+  if (base === undefined) return "a quote";
+  return o.package === "plan5" ? "$" + base + " per month" : "$" + (base + (o.kit ? KIT_PRICE : 0));
+}
 const SIGN = "PlotFlight · drone-free property flyovers · hello@plotflight.com";
 const html = (paras: string[]) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1d1d1d;max-width:560px">${paras.map((p) => `<p>${p}</p>`).join("")}<p style="color:#777;font-size:12px">${esc(SIGN)}</p></div>`;
 
 /** Right after the form: what we got and what happens next. Payment only after our check. */
 export function orderReceivedEmail(o: OrderLike): MailParts {
-  const what = `${PACKAGE_LABEL[o.package]} for: ${o.address}${o.county ? `, ${o.county}` : ""} (${o.country})`;
-  const lines = [
-    `Hi ${first(o.name)},`,
-    `Thanks for your order with PlotFlight. We received: ${what}. Order number: ${o.id}.`,
-    "What happens next: we first check that the official map data for this property is good enough for a flyover (cadastre, elevation, aerial photos). You only pay once we confirm we can make it; we email you within a few hours with the payment link.",
-    "After payment you get the video (16:9 and 9:16) and the one-page fact sheet by email within 24 hours.",
-    "Questions? Just reply to this email.",
-  ];
-  return { subject: `Your PlotFlight order ${o.id}: we're checking your property`, text: [...lines, "", SIGN].join("\n\n"), html: html(lines.map(esc)) };
+  const what = labelOf(o) + " for: " + o.address + (o.county ? ", " + o.county : "") + " (" + o.country + ")";
+  const preview = o.package === "preview";
+  const next = preview
+    ? ["What happens next: we check the official map data for this property and email you one free preview still of it within 24 hours. It is free and there is nothing to pay.",
+      "If you like it, you can order the full flyover video and fact sheet from that email."]
+    : ["What happens next: we first check that the official map data for this property is good enough for a flyover (cadastre, elevation, aerial photos). You only pay once we confirm we can make it; we email you within a few hours with the payment link.",
+      "After payment you get the video (16:9 and 9:16)" + (o.kit ? ", " + KIT_TEXT : "") + " and the one-page fact sheet by email within 24 hours."];
+  const lines = ["Hi " + first(o.name) + ",", "Thanks for your " + (preview ? "request" : "order") + " with PlotFlight. We received: " + what + ". Order number: " + o.id + ".", ...next, "Questions? Just reply to this email."];
+  const subject = preview ? "Your free PlotFlight preview (" + o.id + ")" : "Your PlotFlight order " + o.id + ": we're checking your property";
+  return { subject, text: [...lines, "", SIGN].join("\n\n"), html: html(lines.map(esc)) };
 }
 
 /** The result: download links for the video files and the fact sheet. */
 export function deliveryEmail(o: OrderLike, files: DeliveredFile[], note = ""): MailParts {
-  const intro = [`Hi ${first(o.name)},`, `Your PlotFlight flyover for ${o.address} is ready (order ${o.id}).`];
+  const preview = o.package === "preview";
+  const intro = ["Hi " + first(o.name) + ",", preview
+    ? "Your free PlotFlight preview still for " + o.address + " is ready (" + o.id + ")."
+    : "Your PlotFlight flyover for " + o.address + " is ready (order " + o.id + ")."];
   const outro = [
     ...(note ? [note] : []),
-    "The boundary comes from the official parcel layer, not a survey; every fact on the sheet names its source. If anything is not right, reply and we fix it or refund you.",
+    preview
+      ? "This is one frame of what the full flyover shows. Want the video (16:9 and 9:16) and the one-page fact sheet with the source of every fact? Order here and it arrives within 24 hours of payment: https://plotflight.com/order?package=land"
+      : "The boundary comes from the official parcel layer, not a survey; every fact on the sheet names its source. If anything is not right, reply and we fix it or refund you.",
+    ...(preview ? ["The boundary comes from the official parcel layer, not a survey."] : []),
   ];
-  const text = [...intro, files.map((f) => `${f.label}: ${f.url}`).join("\n"), ...outro, "", SIGN].join("\n\n");
-  const list = `<ul>${files.map((f) => `<li><a href="${esc(f.url)}">${esc(f.label)}</a></li>`).join("")}</ul>`;
-  return { subject: `Your PlotFlight flyover is ready (${o.id})`, text, html: html([...intro.map(esc), list, ...outro.map(esc)]).replace(`<p>${list}</p>`, list) };
+  const text = [...intro, files.map((f) => f.label + ": " + f.url).join("\n"), ...outro, "", SIGN].join("\n\n");
+  const list = "<ul>" + files.map((f) => '<li><a href="' + esc(f.url) + '">' + esc(f.label) + "</a></li>").join("") + "</ul>";
+  const body = html([...intro.map(esc), "@@LIST@@", ...outro.map(esc)]).replace("<p>@@LIST@@</p>", list);
+  return { subject: preview ? "Your free PlotFlight preview is ready (" + o.id + ")" : "Your PlotFlight flyover is ready (" + o.id + ")", text, html: body };
 }
 
-/** Stripe payment link per package (set in the Brain, setting plotflight.payLinks), tied to the order and its email. */
-export function payLinkFor(links: Partial<Record<Package, string>>, o: OrderLike): string | null {
-  const base = links[o.package];
+/** Stripe payment link per package (setting plotflight.settings), tied to the order and its email. */
+export type PayLinks = Partial<Record<string, string>>;
+export const PAY_LINK_KEYS = ["home", "home_kit", "land", "land_kit", "bundle10", "bundle25", "plan5"] as const;
+export function payLinkFor(links: PayLinks, o: OrderLike): string | null {
+  if (o.package === "preview" || o.package === "custom") return null;
+  // With the kit only the kit's own link counts: never the cheaper link for a dearer order.
+  const base = links[o.kit ? o.package + "_kit" : o.package];
   if (!base || !/^https:\/\/buy\.stripe\.com\//.test(base)) return null;
-  return `${base}${base.includes("?") ? "&" : "?"}client_reference_id=${encodeURIComponent(o.id)}&prefilled_email=${encodeURIComponent(o.email)}`;
+  return base + (base.includes("?") ? "&" : "?") + "client_reference_id=" + encodeURIComponent(o.id) + "&prefilled_email=" + encodeURIComponent(o.email);
 }
 
 /** After our check: we can make it, here is the payment link; delivery within 24 hours of payment. */
@@ -99,8 +127,10 @@ export function confirmEmail(o: OrderLike, payUrl: string, price: string, note =
     `Hi ${first(o.name)},`,
     `Good news: the official map data for ${o.address} is good enough for a sharp flyover (order ${o.id}).`,
     ...(note ? [note] : []),
-    `${PACKAGE_LABEL[o.package]}: ${price}. Pay securely with Stripe here: ${payUrl}`,
-    "Once the payment is in, you get the video (16:9 and 9:16) and the fact sheet by email within 24 hours. If the video is not right, we fix it or refund you.",
+    labelOf(o) + ": " + price + ". Pay securely with Stripe here: " + payUrl,
+    o.package === "plan5"
+      ? "The plan gives you 5 videos each month, each with its fact sheet and your logo; send the addresses by replying to this email. Each video arrives within 24 hours of the address. Cancel any time; the month you paid for stays yours."
+      : "Once the payment is in, you get the video (16:9 and 9:16)" + (o.kit ? ", " + KIT_TEXT : "") + " and the fact sheet by email within 24 hours. If the video is not right, we fix it or refund you.",
   ];
   return { subject: `PlotFlight: we can make your flyover (${o.id})`, text: [...lines, "", SIGN].join("\n\n"), html: html(lines.map(esc)) };
 }

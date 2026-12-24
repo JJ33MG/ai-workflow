@@ -157,3 +157,58 @@ describe("the order form on the site matches the server", () => {
     expect(v.ok && v.order.listing).toBe("https://www.landwatch.com/x");
   });
 });
+
+// Jarne, 24 Dec: "doe maar de listing kit en ook alle dingen die Fable zegt dat verbeterd kunnen worden".
+describe("listing kit, agency plan and free preview", () => {
+  const base = { name: "Ann Lee", email: "ann@x.co", role: "investor", country: "US", address: "APN 1, Blanco County TX", consent: true };
+  it("keeps the kit on single orders only", () => {
+    const a = validateOrder({ ...base, package: "land", kit: true });
+    expect(a.ok && a.order.kit).toBe(true);
+    const b = validateOrder({ ...base, package: "bundle10", kit: "on" });
+    expect(b.ok && b.order.kit).toBeUndefined();
+    const c = validateOrder({ ...base, package: "home" });
+    expect(c.ok && c.order.kit).toBeUndefined();
+  });
+  it("accepts the monthly agency plan and the free preview", () => {
+    expect(validateOrder({ ...base, package: "plan5" }).ok).toBe(true);
+    expect(validateOrder({ ...base, package: "preview" }).ok).toBe(true);
+  });
+  it("prices and pay links follow the kit; the free preview has neither", async () => {
+    const { priceOf, payLinkFor } = await import("../src/lib/plotflight.js");
+    const o = (p: string, kit?: boolean) => ({ id: "pf_1", ...base, package: p, ...(kit ? { kit: true } : {}) }) as never;
+    expect(priceOf(o("land"))).toBe("$99");
+    expect(priceOf(o("land", true))).toBe("$128");
+    expect(priceOf(o("home", true))).toBe("$78");
+    expect(priceOf(o("plan5"))).toBe("$149 per month");
+    expect(priceOf(o("preview"))).toBe("free");
+    const links = { land: "https://buy.stripe.com/a", land_kit: "https://buy.stripe.com/b", plan5: "https://buy.stripe.com/c" };
+    expect(payLinkFor(links, o("land"))).toMatch(/^https:\/\/buy\.stripe\.com\/a\?/);
+    expect(payLinkFor(links, o("land", true))).toMatch(/^https:\/\/buy\.stripe\.com\/b\?/);
+    expect(payLinkFor(links, o("home", true))).toBeNull();   // no link for that combination: never the cheaper one
+    expect(payLinkFor(links, o("plan5"))).toMatch(/^https:\/\/buy\.stripe\.com\/c\?/);
+    expect(payLinkFor(links, o("preview"))).toBeNull();
+  });
+  it("the mails say what was ordered: kit, plan, or a free still without payment", async () => {
+    const { orderReceivedEmail, confirmEmail } = await import("../src/lib/plotflight.js");
+    const o = (p: string, kit?: boolean) => ({ id: "pf_1", ...base, package: p, ...(kit ? { kit: true } : {}) }) as never;
+    expect(orderReceivedEmail(o("land", true)).text).toMatch(/listing kit/i);
+    const pv = orderReceivedEmail(o("preview")).text;
+    expect(pv).toMatch(/free preview still/i);
+    expect(pv).not.toMatch(/payment link/i);
+    expect(confirmEmail(o("land", true), "https://buy.stripe.com/b?x", "$128").text).toMatch(/listing kit/i);
+    expect(confirmEmail(o("plan5"), "https://buy.stripe.com/c?x", "$149 per month").text).toMatch(/5 videos (each|a|per) month/i);
+  });
+});
+
+describe("the free preview is delivered as a preview, with the way to order the video", () => {
+  it("says preview, links the still and the order page, and never asks for money", async () => {
+    const { deliveryEmail } = await import("../src/lib/plotflight.js");
+    const o = { id: "pf_7", name: "Ann Lee", email: "ann@x.co", role: "private", country: "US", address: "APN 1, Blanco County TX", package: "preview" as const };
+    const m = deliveryEmail(o, [{ label: "Preview still", url: "https://x/still.jpg" }]);
+    expect(m.subject).toMatch(/preview/i);
+    expect(m.text).toContain("https://x/still.jpg");
+    expect(m.text).toContain("https://plotflight.com/order?package=land");
+    expect(m.text).toMatch(/within 24 hours/);
+    expect(m.text).not.toMatch(/refund/i);
+  });
+});

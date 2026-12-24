@@ -3,7 +3,9 @@
 import { api, fill, h, stamp } from "./core.js";
 
 const STATE = { new: "Nieuw: perceel nakijken", checked: "Betaallink gemaild", paid: "Betaald: maken (24 u)", delivered: "Geleverd", refused: "Niet te maken" };
-const PACKAGES = { home: "Woning $49", land: "Perceel $99", bundle10: "10 video's $390", bundle25: "25 video's $790", custom: "Op maat" };
+const PACKAGES = { home: "Woning $49", land: "Perceel $99", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149/maand", preview: "Gratis voorproefje", custom: "Op maat" };
+// The Stripe links Jarne makes once: one per package, and one per single package with the listing kit (+$29).
+const LINKS = { home: "Woning $49", home_kit: "Woning + listing kit $78", land: "Perceel $99", land_kit: "Perceel + listing kit $128", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149 per maand (abonnement)" };
 
 export async function renderPlotflight() {
   const root = document.getElementById("plotflight-body");
@@ -12,7 +14,7 @@ export async function renderPlotflight() {
     const [o, s] = await Promise.all([api("/api/plotflight/orders"), api("/api/plotflight/settings")]);
     const orders = o.orders ?? [];
     const links = s.payLinks ?? {};
-    const missing = Object.keys(PACKAGES).filter((k) => k !== "custom" && !links[k]);
+    const missing = Object.keys(LINKS).filter((k) => !links[k]);
     fill(root,
       h("div", { class: "panel" },
         h("h2", {}, "De site"),
@@ -20,15 +22,15 @@ export async function renderPlotflight() {
           " · straks op ", h("a", { href: "https://plotflight.com", target: "_blank", rel: "noopener" }, "plotflight.com"), " (zodra het domein naar de Brain wijst).")),
       h("div", { class: "panel" },
         h("h2", {}, "Betaallinks (Stripe)"),
-        h("p", { class: "flush muted" }, missing.length ? `Nog geen link voor: ${missing.map((k) => PACKAGES[k]).join(", ")}. Zonder link kan de "we kunnen het maken"-mail niet weg.` : "Alle pakketten hebben een betaallink."),
-        h("ul", {}, ...Object.entries(PACKAGES).filter(([k]) => k !== "custom").map(([k, label]) => h("li", {}, `${label}: `, links[k] ? h("a", { href: links[k], target: "_blank", rel: "noopener" }, links[k]) : "ontbreekt")))),
+        h("p", { class: "flush muted" }, missing.length ? `Nog geen link voor: ${missing.map((k) => LINKS[k]).join(", ")}. Zonder link kan de "we kunnen het maken"-mail niet weg.` : "Alle pakketten hebben een betaallink."),
+        h("ul", {}, ...Object.entries(LINKS).map(([k, label]) => h("li", {}, `${label}: `, links[k] ? h("a", { href: links[k], target: "_blank", rel: "noopener" }, links[k]) : "ontbreekt")))),
       h("div", { class: "panel" },
         h("h2", {}, `Bestellingen (${orders.length})`),
         orders.length
           ? h("table", { class: "table" },
             h("thead", {}, h("tr", {}, ...["Wanneer", "Klant", "Pakket", "Plaats", "Staat"].map((t) => h("th", {}, t)))),
             h("tbody", {}, ...orders.map((x) => h("tr", {},
-              h("td", {}, stamp(x.at)), h("td", {}, `${x.name} · ${x.email}`), h("td", {}, PACKAGES[x.package] ?? x.package),
+              h("td", {}, stamp(x.at)), h("td", {}, `${x.name} · ${x.email}`), h("td", {}, `${PACKAGES[x.package] ?? x.package}${x.kit ? " + kit" : ""}`),
               h("td", {}, `${x.address}${x.county ? `, ${x.county}` : ""} (${x.country})`), h("td", {}, STATE[x.status] ?? x.status)))))
           : h("p", { class: "flush muted" }, "Nog geen bestellingen. Elke nieuwe bestelling komt hier en als één kort bericht naar jou; Claude kijkt het perceel na en mailt de klant.")));
   } catch (err) {
