@@ -21,6 +21,8 @@ import { addEntry, buildCalendar, dayOf, type CalendarEntry } from "./lib/calend
 import { LAUNCH, LAUNCH_KEY, type LaunchStatus } from "./routifyLaunch.js";
 import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
 import { adsFullView } from "./agents/roamgemAdsView.js";
+import { parseCreditBody, plannerWatchView } from "./agents/plannerWatch.js";
+import { ANTHROPIC_CREDIT_KEY } from "./lib/plannerWatch.js";
 import { parseChosenVideos, pickAdVideos } from "./lib/roamgemAdsPlan.js";
 import { ADS_SETTINGS_KEY, adsSettings, type AdsSettings } from "./lib/roamgemAds.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
@@ -149,6 +151,22 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
   app.post("/api/roamgem/ads/pause", requireAdmin, async (_req, res) => {
     await enqueueOnce("routify", "ads_pause", {}, { maxAttempts: 3 });
     res.json({ message: "De reclametest wordt gepauzeerd" });
+  });
+  // 24 Dec (Jarne: "dit mag echt niet nog eens gebeuren"): the planner/credit watch. GET its view; POST the balance after a
+  // top-up (EUR) so the Brain can estimate what is left and warn below 3 days. The real fix is Anthropic's auto-reload.
+  app.get("/api/anthropic/credit", requireAdmin, async (_req, res) => {
+    res.json(await plannerWatchView());
+  });
+  app.post("/api/anthropic/credit", requireAdmin, async (req, res) => {
+    const parsed = parseCreditBody(req.body);
+    if ("error" in parsed) {
+      res.status(400).json(parsed);
+      return;
+    }
+    await setSetting(ANTHROPIC_CREDIT_KEY, parsed);
+    await agentLogger("routify").info(`Anthropic-tegoed gezet op €${parsed.balanceEur.toFixed(2)}${parsed.note ? ` (${parsed.note})` : ""}`);
+    await enqueueOnce("routify", "planner_watch", {}, { maxAttempts: 2 });
+    res.json({ message: `Tegoed gezet op €${parsed.balanceEur.toFixed(2)}; de schatting telt vanaf nu`, ...(await plannerWatchView()) });
   });
   // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta now (result in GET /api/roamgem/ads setup.verify).
   app.post("/api/roamgem/ads/verify", requireAdmin, async (_req, res) => {

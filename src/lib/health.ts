@@ -129,6 +129,9 @@ export async function runHealthChecks(now = new Date()): Promise<HealthCheck[]> 
     );
   }
 
+  // 24 Dec (Jarne: "dit mag echt niet nog eens gebeuren"): is the RoamGem planner working, and how much credit is left.
+  checks.push(...(await import("../agents/plannerWatch.js").then((m) => m.plannerWatchView()).then((v) => v.checks).catch(() => [])));
+
   checks.push(
     isGrokConfigured()
       ? { id: "grok", label: "Grok (xAI)", status: "ok", detail: `Gekoppeld (${config.grok.model}): zoekt live op X voor Scout en in de chat` }

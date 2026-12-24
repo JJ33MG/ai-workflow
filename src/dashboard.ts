@@ -18,6 +18,7 @@ import { todoLive } from "./lib/todoLive.js";
 import { adsFullView } from "./agents/roamgemAdsView.js";
 import { approvalBusiness, knowledgeBusiness } from "./lib/today.js";
 import { buildBrain, planWithStatus } from "./brain.js";
+import { plannerWatchView } from "./agents/plannerWatch.js";
 import { LAUNCH_KEY, launchView, type LaunchStatus } from "./routifyLaunch.js";
 import { SCHEDULE, nextRunOf, schedulerState } from "./scheduler.js";
 
@@ -335,7 +336,9 @@ export async function buildDashboard(now = new Date()) {
   const ads = await adsFullView();
   const adsAccount = ads.status === "ok" || ads.status === "no_campaign";
   const adsStarted = ads.setup.status === "active" || ads.setup.status === "paused";
-  const routify = { stats: routifyStats, ads, ...launchView(routifyStats ? { ...routifyStats, adsAccount, adsStarted } : { adsAccount, adsStarted }, launchTicks ?? {}, todoProof) };
+  // 24 Dec: the planner/credit watch (agents/plannerWatch.ts) for the block "Planner en Anthropic-tegoed".
+  const planner = await plannerWatchView().catch(() => null);
+  const routify = { stats: routifyStats, ads, planner, ...launchView(routifyStats ? { ...routifyStats, adsAccount, adsStarted } : { adsAccount, adsStarted }, launchTicks ?? {}, todoProof) };
   const ideas = await db.idea.findMany({ orderBy: { createdAt: "desc" }, take: 60 });
   const etsyStats = await getSetting<EtsyStats>(STATS_KEY);
   // "Mijn to-do" beyond RoamGem: every business that exposes jarneTodo() (lib/jarneTodo.ts), derived from its state.

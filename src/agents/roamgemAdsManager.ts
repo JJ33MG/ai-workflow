@@ -403,11 +403,14 @@ export async function pauseObject(id: string, reason: string, ctx: Pick<TaskCont
   return true;
 }
 
-/** Jarne's pause button: the whole campaign off. */
-export async function pauseAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<AdsSetup> {
+/**
+ * Jarne's pause button: the whole campaign off. `reason` is given by the planner watch (24 Dec: "planner down: credit"),
+ * which resumes only a campaign that still carries exactly its own reason.
+ */
+export async function pauseAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps(), reason = "gepauzeerd met de knop op het dashboard"): Promise<AdsSetup> {
   const setup = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(deps.now);
   if (!setup.campaignId) return setup;
-  await pauseObject(setup.campaignId, "gepauzeerd met de knop op het dashboard", ctx, deps, "campaign");
+  await pauseObject(setup.campaignId, reason, ctx, deps, "campaign");
   return (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
 }
 

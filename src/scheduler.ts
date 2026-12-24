@@ -102,6 +102,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "43 20 * * *", agentId: "self-improve", type: "improve_evening", label: "Elke dag om 20:43: Verbeterlijst opnieuw, één regel in het avondoverzicht", staleAfterMin: 26 * 60 },
   // Fresh on every refresh (Jarne, 23 Dec): RoamGem's own API every 10 minutes (free), and when Jarne looks (lib/freshPolicy.ts).
   { cron: "*/10 * * * *", agentId: "routify", type: "sync_stats", label: "Elke 10 minuten (en als je kijkt, hoogstens om de 5 minuten)", staleAfterMin: 30 },
+  // 24 Dec (Jarne, after the Anthropic credit ran out and the planner failed ~13 h unnoticed): the planner/credit watch.
+  { cron: "*/5 * * * *", agentId: "routify", type: "planner_watch", label: "Elke 5 minuten: planner en Anthropic-tegoed bewaken", staleAfterMin: 20 },
   // 22 Dec: the RoamGem ads test (€8/day, 21 days): Meta's numbers next to RoamGem's, stop rules; 3 times a day.
   { cron: "17 8,14,20 * * *", agentId: "routify", type: "ads_watch", label: "Om 08:17, 14:17 en 20:17", staleAfterMin: 10 * 60 },
   // 23 Dec: the same Meta numbers read-only every 30 minutes (and when Jarne looks); no pause, message or digest line.

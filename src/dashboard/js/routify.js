@@ -4,6 +4,7 @@ import { $, act, fill, h, kpi, table } from "./core.js";
 import { openDoc } from "./docs.js";
 import { adsBlock, adsJumpLine } from "./roamgemAds.js";
 import { freshLine } from "./freshness.js";
+import { plannerBlock } from "./plannerWatch.js";
 import { roamgemTiles } from "./roamgemReal.js";
 import { PRIORITY_LABEL, countsLine, priorityOf, rankTodos } from "./todoPriority.js";
 
@@ -72,6 +73,8 @@ export function renderRoutify(d) {
       : [kpi("RoamGem", "Nog geen cijfers", fresh.failed ? fresh.text : "De RoamGem-agent haalt ze elke 10 minuten op")],
   );
 
+  // 24 Dec (Jarne: "dit mag echt niet nog eens gebeuren"): planner health and the Anthropic credit, above the ads.
+  fill("routify-planner", plannerBlock(r.planner, d.freshness?.["roamgem-stats"]));
   // 22 Dec: the paid traction test (€8 a day, 21 days): spend, results, cost per trip, stop rules.
   fill("routify-ads", adsBlock(r.ads, new Date(), d.freshness?.["roamgem-ads"]));
   // "Reclame" near the top of the page (22 Dec): where the ads stand in one line, one tap to the block.

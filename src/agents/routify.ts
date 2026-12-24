@@ -8,9 +8,11 @@ import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
 import { toDigest } from "../lib/notify.js";
+import { enqueueOnce } from "../lib/tasks.js";
 import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchPhase, type Playbook } from "../lib/routifyVideos.js";
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig, type RoutifyStats } from "../integrations/routify.js";
 import { runAdsWatch } from "./roamgemAds.js";
+import { runPlannerWatch } from "./plannerWatch.js";
 import { pauseAdsTest, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -22,6 +24,8 @@ export async function syncRoutifyStats({ log }: Pick<TaskContext, "log">, c: Rou
   const stats = await fetchRoutifyStats(c, fetchImpl);
   const before = await getSetting<RoutifyStats>(ROUTIFY_STATS_KEY);
   await setSetting(ROUTIFY_STATS_KEY, stats);
+  // 24 Dec: the planner/credit watch looks at the fresh `planner` block right away (no wait for its 5-minute round).
+  await enqueueOnce("routify", "planner_watch", {}, { maxAttempts: 2 }).catch(() => undefined);
   // hourly since 21 Dec: log only when the line changed (the briefing reads the log)
   if (!before || routifyLine(before) !== routifyLine(stats)) await log.info(routifyLine(stats));
   return stats;
@@ -121,7 +125,9 @@ export const routifyAgent: AgentDefinition = {
     ads_read: (_p, ctx) => runAdsWatch(ctx, undefined, "read"),
     // 22 Dec (Jarne: set Meta up once, then the Brain runs it): build + start the test, or pause it (dashboard buttons).
     ads_start: (p, ctx) => startAdsTest(ctx, undefined, { requestedAt: typeof p.requestedAt === "string" ? p.requestedAt : undefined }),
-    ads_pause: (_p, ctx) => pauseAdsTest(ctx),
+    ads_pause: (p, ctx) => pauseAdsTest(ctx, undefined, typeof p.reason === "string" && p.reason ? p.reason : undefined),
+    // 24 Dec (Jarne: "dit mag echt niet nog eens gebeuren"): the planner/credit watch (agents/plannerWatch.ts). No Claude.
+    planner_watch: (_p, ctx) => runPlannerWatch(ctx),
     // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta, check it against what Jarne approved,
     // pause what differs. After every start, once a day from the watcher, and from the dashboard.
     ads_verify: (_p, ctx) => verifyAdsLive(ctx),
@@ -140,7 +146,8 @@ export const routifyAgent: AgentDefinition = {
     ads_watch: "3× per dag: de reclametest (€8 per dag, 21 dagen, €168): uitgaven en klikken bij Meta naast trips, aanmeldingen en aankopen bij RoamGem; past de stopregels zelf toe (zet een verliezende advertentie uit; verhoogt nooit budget of limiet)",
     ads_read: "Elke 30 minuten en als je kijkt: dezelfde reclamecijfers bij Meta ophalen voor het dashboard (alleen lezen: zet niets uit, stuurt niets, geen regel in het overzicht)",
     ads_start: "Start de reclametest (knop op het dashboard): campagne roamgem-test-jan met €8 per dag en een harde limiet van €168, één advertentie per mixvideo (RoamGem 39-43), daarna aan",
-    ads_pause: "Pauzeert de hele reclametest (knop op het dashboard)",
+    ads_pause: "Pauzeert de hele reclametest (knop op het dashboard, of de planner-wacht als het Anthropic-tegoed op is)",
+    planner_watch: "Elke 5 minuten en na elke cijferronde: plant RoamGem nog trips en heeft Claude tegoed? Bij een storing 1 dringend bericht, reclame zelf op pauze, en na herstel weer aan (alleen als deze wacht ze pauzeerde); waarschuwt ook als het geschatte tegoed onder 3 dagen zakt",
     ads_links: "Geeft de lopende advertenties hun eigen link: de planner met de route van hun video ingevuld (nieuwe creative per gewijzigde advertentie, Meta keurt opnieuw); zet niets aan of uit, raakt budget en doelgroep niet",
     ads_verify: "Na elke start en 1× per dag: leest de live campagne terug bij Meta (plaatsingen, landen, leeftijd, budget, limiet, teksten, knop, link, UTM, pixel) en vergelijkt met wat Jarne goedkeurde; pauzeert wat afwijkt, zet nooit iets aan",
     viral_research: "Elke maandag: wat gaat nu viraal op TikTok, Reels en Shorts (Grok op X, Claude op het web) en maakt er een playbook van",
@@ -148,7 +155,7 @@ export const routifyAgent: AgentDefinition = {
     community_prize: "De 1e van de maand: de beste ontdekker van vorige maand; met jouw Goedkeuren krijgt die een jaar Plus",
   },
   chatTasks: ["sync_stats", "ads_watch", "viral_research", "video_plans"],
-  maxAttempts: { viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2, ads_links: 3 },
+  maxAttempts: { planner_watch: 2, viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2, ads_links: 3 },
 };
 
 /** An approved script is kept for making; the finished video comes back to Jarne on its own, with sound, to approve. */
