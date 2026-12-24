@@ -442,3 +442,23 @@ export function mergeAdPlans(videos: ChosenAdVideo[], plans: Record<string, unkn
   if (bad.length) return { ok: false, error: `ongeldig plan: ${bad.join(", ")}` };
   return { ok: true, videos: out, unknown: Object.keys(plans).filter((k) => !names.has(k)) };
 }
+
+/**
+ * 24 Dec (Jarne, "Ja, dat is goed. Doe maar.", on RoamGem 48-50 for the running campaign): add approved videos AFTER the
+ * stored ones, which stay exactly as they are (no need to send their texts again). Every new entry is checked like
+ * POST /api/roamgem/ads/videos (parseChosenVideos); a name already stored or twice in the request refuses the whole list.
+ */
+export function appendChosenVideos(existing: ChosenAdVideo[], list: unknown[]): { ok: true; videos: ChosenAdVideo[]; added: ChosenAdVideo[] } | { ok: false; error: string } {
+  if (!list.length) return { ok: false, error: "videos: minstens één video" };
+  const parsed = parseChosenVideos(list);
+  if (!parsed.ok) return parsed;
+  const have = new Set(existing.map((v) => v.name));
+  const seen = new Set<string>();
+  const dup: string[] = [];
+  for (const v of parsed.videos) {
+    if (have.has(v.name) || seen.has(v.name)) dup.push(v.name);
+    seen.add(v.name);
+  }
+  if (dup.length) return { ok: false, error: `bestaat al: ${[...new Set(dup)].join(", ")} (gebruik /api/roamgem/ads/plans of /videos om een bestaande te wijzigen)` };
+  return { ok: true, videos: [...existing, ...parsed.videos], added: parsed.videos };
+}

@@ -277,13 +277,14 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
 
 async function makeCreative(
   v: AdVideo, account: string, conn: { pageId: string; instagramId: string | null }, setup: AdsSetup, g: Graph, deps: ManagerDeps,
+  persist: () => Promise<unknown> = () => setSetting(ADS_SETUP_KEY, setup),
 ): Promise<string> {
   let videoId = setup.videos[v.name];
   if (!videoId) {
     const listed = await g<{ data?: { id: string; title?: string }[] }>("GET", `${account}/advideos`, { fields: "id,title", limit: "100" });
     videoId = listed.data?.find((x) => x.title === v.name)?.id ?? (await g<{ id: string }>("POST", `${account}/advideos`, { file_url: v.videoUrl, name: v.name, title: v.name })).id;
     setup.videos[v.name] = videoId;
-    await setSetting(ADS_SETUP_KEY, setup);
+    await persist();
   }
   // Meta processes the upload first; the creative needs a thumbnail from it.
   let imageUrl = "";
@@ -389,6 +390,103 @@ export async function updateAdLinks(ctx: Pick<TaskContext, "log" | "taskId">, de
   await deps.digest(line);
   if (deps.afterStart) await deps.afterStart().catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
   return save();
+}
+
+/**
+ * Add the approved videos that have no ad yet to the RUNNING ad set (24 Dec, Jarne: "Ja, dat is goed. Doe maar." on
+ * RoamGem 48-50, inside the same €8/day and €168). Task routify:ads_add, POST /api/roamgem/ads/add, after the videos were
+ * appended with POST /api/roamgem/ads/videos/add. Per missing ad (looked up by name in the ad set first, so a re-run or
+ * an ad an earlier crashed run made is never created twice): upload the video (or reuse one by title), the creative with
+ * the same headline, button, UTM and pixel as the story ads and its own link (adLandingUrl), the ad PAUSED; then only
+ * that new ad is switched on, and only while the test runs (setup "active"); a paused test keeps it paused until Start.
+ * Unlike ads_start it never sends anything to the campaign, the ad set or the existing ads (no status, budget, cap or
+ * targeting), so a pause by Jarne or the planner watch stays. DRY_RUN lists the calls. Then the read-back is queued.
+ */
+export async function addMissingAds(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<AdsSetup> {
+  const setup = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+  if (!setup?.campaignId || !setup.adsetId) {
+    await ctx.log.info("RoamGem-reclame: geen lopende campagne om advertenties aan toe te voegen (eerst Start de test)", undefined, ctx.taskId);
+    return setup ?? emptySetup(deps.now);
+  }
+  const settings = await managerSettings();
+  const account = setup.adAccountId ?? settings.adAccountId;
+  const { videos, missing } = pickAdVideos(await deps.library(), settings.videos ?? []);
+  const work: AdsSetup = { ...setup, videos: { ...setup.videos }, creatives: { ...setup.creatives }, ads: { ...setup.ads }, links: { ...setup.links } };
+  const todo = videos.filter((v) => !work.ads[v.name]);
+  // Store only what this run owns: a status or pause written meanwhile (Jarne's pause button) always stays.
+  const save = async (extra: Partial<AdsSetup> = {}) => {
+    const cur = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+    const next = { ...cur, videos: work.videos, creatives: work.creatives, ads: { ...cur.ads, ...work.ads }, links: work.links, ...extra, updatedAt: deps.now.toISOString() };
+    await setSetting(ADS_SETUP_KEY, next);
+    return next;
+  };
+  if (!todo.length) {
+    await ctx.log.info(`RoamGem-reclame: geen nieuwe advertenties toe te voegen${missing.length ? ` (ongeldig: ${missing.join(", ")})` : ""}`, undefined, ctx.taskId);
+    return setup;
+  }
+  if (!account) {
+    await ctx.log.warn("RoamGem-reclame: geen advertentieaccount bekend, niets toegevoegd", undefined, ctx.taskId);
+    return setup;
+  }
+  const pixelId = settings.pixelId?.trim() || DEFAULT_PIXEL_ID;
+  if (deps.dryRun) {
+    const plan = todo.flatMap((v) => [
+      { method: "POST", path: `${account}/advideos`, fields: { file_url: v.videoUrl, name: v.name, title: v.name } },
+      { method: "POST", path: `${account}/adcreatives`, fields: creativeFields(v, { videoId: `<video_${v.name}>`, imageUrl: "<thumbnail>", pageId: "<page_id>", instagramId: "<instagram_user_id>" }) },
+      { method: "POST", path: `${account}/ads`, fields: adFields(v.name, setup.adsetId!, `<creative_${v.name}>`, pixelId) },
+    ]);
+    for (const p of plan) await ctx.log.info(`DRY_RUN RoamGem-reclame ${p.method} ${p.path} ${JSON.stringify(p.fields)}`, undefined, ctx.taskId);
+    const cur = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+    const next = { ...cur, dryRun: plan, updatedAt: deps.now.toISOString() };
+    await setSetting(ADS_SETUP_KEY, next);
+    return next;
+  }
+  const token = await deps.token();
+  const conn = await deps.connection();
+  if (!token || !conn?.pageId) {
+    await ctx.log.warn(`RoamGem-reclame: niets toegevoegd (${!token ? "geen Meta-token" : "geen Facebook-pagina gekoppeld"})`, undefined, ctx.taskId);
+    return setup;
+  }
+  const g: Graph = (method, path, fields) => call(deps, token, method, path, fields);
+  const added: string[] = [];
+  const found: string[] = [];
+  try {
+    const existing = await g<{ data?: { id: string; name: string }[] }>("GET", `${setup.adsetId}/ads`, { fields: "id,name", limit: "100" });
+    for (const v of todo) {
+      const hit = existing.data?.find((a) => a.name === v.name);
+      if (hit) {
+        // Made by an earlier run that stopped before recording it: recorded, never touched (ads_links fixes its link).
+        work.ads[v.name] = hit.id;
+        found.push(v.name);
+        await save();
+        continue;
+      }
+      const cached = work.creatives[v.name] && linkOf(work, v.name) === v.link ? work.creatives[v.name] : null;
+      const creativeId = cached ?? (await makeCreative(v, account, conn, work, g, deps, () => save()));
+      work.creatives[v.name] = creativeId;
+      work.links = { ...work.links, [v.name]: v.link };
+      await save();
+      const adId = (await g<{ id: string }>("POST", `${account}/ads`, adFields(v.name, setup.adsetId, creativeId, pixelId))).id;
+      work.ads[v.name] = adId;
+      await save();
+      // Switched on only while the test runs (read fresh: a pause pressed meanwhile wins).
+      const latest = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+      if (latest?.status === "active") await g("POST", adId, { status: "ACTIVE" });
+      added.push(v.name);
+    }
+  } catch (err) {
+    const e = err as GraphError;
+    await ctx.log.warn(`RoamGem-reclame: advertentie toevoegen geweigerd door Meta: ${e.message}${added.length ? ` (al klaar: ${added.join(", ")})` : ""}`, undefined, ctx.taskId);
+    if (e.code === undefined) throw err; // a network hiccup or a video still processing: the task is retried
+    return save();
+  }
+  const done = await save();
+  const on = done.status === "active";
+  const line = `RoamGem-reclame: ${added.length} advertentie${added.length === 1 ? "" : "s"} toegevoegd aan de lopende test (${added.join(", ") || "geen"})${found.length ? `; al in Meta: ${found.join(", ")}` : ""}; ${on ? "aan, Meta keurt ze eerst" : "staan op pauze zoals de test"}; zelfde €${settings.dailyEur} per dag en limiet`;
+  await ctx.log.info(line, undefined, ctx.taskId);
+  await deps.digest(line);
+  if (deps.afterStart) await deps.afterStart().catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
+  return done;
 }
 
 /** Pause one object (stop rule or Jarne's pause button). Only ever sets PAUSED. DRY_RUN logs instead. */

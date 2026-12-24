@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AD_VIDEOS, APPROVED_TOTAL_EUR, LANDING_URL, URL_TAGS, adFields, adLandingUrl, adNamesAreSlugs, adsetFields, budgetGuard, campaignFields, capFix,
-  compareLive, creativeFields, expectedLive, isOwnLanding, parseChosenVideos, pauseActions, pickAdVideos, reviewOf, validPlan, type LiveTree,
+  appendChosenVideos, compareLive, creativeFields, expectedLive, isOwnLanding, parseChosenVideos, pauseActions, pickAdVideos, reviewOf, validPlan, type LiveTree,
 } from "../src/lib/roamgemAdsPlan.js";
 import { adsSettings, type AdLine, type AdsetLine, type Finding } from "../src/lib/roamgemAds.js";
 import { scopesFor } from "../src/integrations/meta.js";
@@ -314,10 +314,10 @@ describe("landing on the planner with the video's route (23 Dec)", () => {
     expect(compareLive(exp, goodLive()).map((m) => `${m.name}:${m.field}:${m.pause}`)).toEqual(["story-hallstatt:link:false"]);
   });
 
-  it("the 23 Dec plans file covers the 5 live story ads with valid plans, each with its video's trip (24 Dec)", async () => {
+  it("the 23 Dec plans file covers the 5 live story ads and the 3 added 24 Dec, with valid plans, each with its video's trip", async () => {
     const { readFile } = await import("node:fs/promises");
     const data = JSON.parse(await readFile(new URL("../docs/roamgem-ads-plans-23dec.json", import.meta.url), "utf8")) as { plans: Record<string, unknown> };
-    expect(Object.keys(data.plans).sort()).toEqual(["story-braies", "story-dolomites", "story-hallstatt", "story-lagos", "story-split"]);
+    expect(Object.keys(data.plans).sort()).toEqual(["story-bohinj", "story-braies", "story-dolomites", "story-gordes", "story-grindelwald", "story-hallstatt", "story-lagos", "story-split"]);
     for (const p of Object.values(data.plans)) expect(validPlan(p)).not.toBeNull();
     expect(adLandingUrl(data.plans["story-braies"] as never, "story-braies")).toBe("https://roamgem.com/trips/cmxz19dw0003xb39s6h7btl0g?from_ad=story-braies");
     // The same trips as RoamGem's /go/<slug> (roadgem frontend/src/lib/adTrip.ts AD_TRIPS).
@@ -327,7 +327,41 @@ describe("landing on the planner with the video's route (23 Dec)", () => {
       "story-braies": "cmxz19dw0003xb39s6h7btl0g",
       "story-dolomites": "cmxz1n6hf00wyb39s6rgpbxe9",
       "story-lagos": "cmxz19fiz0072b39sa82qn7yb",
+      // 24 Dec (Jarne: "Ja, dat is goed. Doe maar."): RoamGem 48-50, the trips in productions/roamgem_reels/kits/roamgem48-50.json.
+      "story-bohinj": "cmy1gg794004b13pxick6drsm",
+      "story-grindelwald": "cmy1kahzb007ihjnd6259k4ei",
+      "story-gordes": "cmy1kdhe10092hjndghlzryqx",
     });
+  });
+});
+
+describe("adding approved videos to the running campaign (24 Dec: RoamGem 48-50, same €8/day and €168)", () => {
+  const live = [
+    { name: "story-hallstatt", videoUrl: "https://x/s1.mp4", primaryText: "Hallstatt", plan: { from: "Munich", to: "Hallstatt", days: 3, vehicle: "car", tripId: "cmxig7imo002sa4agvsmeqnlz" } },
+    { name: "story-split", videoUrl: "https://x/s2.mp4", primaryText: "Split" },
+  ];
+  const bohinj = { name: "story-bohinj", videoUrl: "https://x/files/videos/d306852382746bc0.mp4", primaryText: "Petrol €8, the vignette €16.", plan: { from: "Ljubljana", to: "Bohinj", days: 2, vehicle: "car", tripId: "cmy1gg794004b13pxick6drsm" } };
+
+  it("appends after the existing entries, which stay exactly as stored (their text is not needed)", () => {
+    const r = appendChosenVideos(live, [bohinj]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.videos.slice(0, 2)).toEqual(live);
+    expect(r.added).toEqual([bohinj]);
+    expect(r.videos.map((v) => v.name)).toEqual(["story-hallstatt", "story-split", "story-bohinj"]);
+    expect(pickAdVideos([], r.videos).videos[2].link).toBe("https://roamgem.com/trips/cmy1gg794004b13pxick6drsm?from_ad=story-bohinj");
+  });
+
+  it("refuses a name already there or twice in the request, an empty list, and an invalid video or plan", () => {
+    const dup = appendChosenVideos(live, [{ ...bohinj, name: "story-split" }]);
+    expect(dup.ok).toBe(false);
+    expect(!dup.ok && dup.error).toMatch(/story-split/);
+    expect(appendChosenVideos(live, [bohinj, bohinj]).ok).toBe(false);
+    expect(appendChosenVideos(live, []).ok).toBe(false);
+    expect(appendChosenVideos(live, [{ ...bohinj, videoUrl: "http://insecure" }]).ok).toBe(false);
+    expect(appendChosenVideos(live, [{ ...bohinj, plan: { to: "Bohinj", days: 99 } }]).ok).toBe(false);
+    // Nothing stored yet is fine too.
+    expect(appendChosenVideos([], [bohinj])).toMatchObject({ ok: true, added: [bohinj] });
   });
 });
 
@@ -378,7 +412,7 @@ function fakeGraph(opts: { permissions?: string[]; currency?: string } = {}) {
 
 describe.skipIf(!url)("the ads manager", async () => {
   const { setSetting, getSetting } = await import("../src/db.js");
-  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday, updateAdLinks } = await import("../src/agents/roamgemAdsManager.js");
+  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday, updateAdLinks, addMissingAds } = await import("../src/agents/roamgemAdsManager.js");
   const { runAdsWatch } = await import("../src/agents/roamgemAds.js");
   const { ADS_SETTINGS_KEY, ADS_STATE_KEY } = await import("../src/lib/roamgemAds.js");
   const { ADS_SETUP_KEY } = await import("../src/lib/roamgemAdsPlan.js");
@@ -679,6 +713,94 @@ describe.skipIf(!url)("the ads manager", async () => {
     expect(JSON.stringify([v, logs])).not.toContain(TOKEN);
   });
 
+
+  it("24 Dec: adds only the missing ads to the running ad set (video, creative with the trip link and UTM, ad), switches only them on, then queues the read-back; existing ads, campaign and ad set untouched; a re-run does nothing", async () => {
+    const g = fakeGraph();
+    const live = [
+      { name: "story-hallstatt", videoUrl: "https://x/s1.mp4", primaryText: "Hallstatt" },
+      { name: "story-split", videoUrl: "https://x/s2.mp4", primaryText: "Split" },
+    ];
+    await setSetting(ADS_SETTINGS_KEY, { videos: live });
+    const first = await startAdsTest({ log }, deps(g.fetchFn));
+    expect(first.status).toBe("active");
+    const oldIds = [first.campaignId!, first.adsetId!, ...Object.values(first.ads)];
+    const bohinj = { name: "story-bohinj", videoUrl: "https://x/files/videos/d306852382746bc0.mp4", primaryText: "Petrol €8, the vignette €16.", plan: { from: "Ljubljana", to: "Bohinj", days: 2, vehicle: "car", tripId: "cmy1gg794004b13pxick6drsm" } };
+    await setSetting(ADS_SETTINGS_KEY, { ...(await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)), videos: [...live, bohinj] });
+
+    const before = g.calls.length;
+    const afterStart = vi.fn(async () => undefined);
+    const d = deps(g.fetchFn, { afterStart });
+    const s = await addMissingAds({ log }, d);
+    const posts = g.calls.slice(before).filter((c) => c.method === "POST");
+    const newAd = s.ads["story-bohinj"];
+    expect(newAd).toBeTruthy();
+    expect(posts.map((c) => c.path)).toEqual(["act_5550001112/advideos", "act_5550001112/adcreatives", "act_5550001112/ads", newAd]);
+    expect(posts[0].body).toMatchObject({ file_url: bohinj.videoUrl, name: "story-bohinj" });
+    const spec = JSON.parse(posts[1].body.object_story_spec);
+    expect(spec).toMatchObject({ page_id: "PAGE1", instagram_user_id: "IG1" });
+    expect(spec.video_data).toMatchObject({ message: bohinj.primaryText, title: "Plan your road trip free", call_to_action: { type: "LEARN_MORE", value: { link: "https://roamgem.com/trips/cmy1gg794004b13pxick6drsm?from_ad=story-bohinj" } } });
+    expect(posts[1].body.url_tags).toBe(URL_TAGS);
+    expect(posts[2].body).toMatchObject({ name: "story-bohinj", adset_id: first.adsetId, status: "PAUSED" });
+    expect(JSON.parse(posts[2].body.tracking_specs)).toEqual([{ "action.type": ["offsite_conversion"], fb_pixel: ["919801391193736"] }]);
+    expect(posts[3].body).toEqual({ status: "ACTIVE", access_token: TOKEN });
+    // Nothing else is touched: no POST to the campaign, the ad set or the existing ads; no budget, cap or targeting.
+    expect(g.calls.slice(before).some((c) => c.method === "POST" && oldIds.includes(c.path))).toBe(false);
+    for (const c of posts) for (const k of ["daily_budget", "spend_cap", "targeting"]) expect(c.body).not.toHaveProperty(k);
+    expect(s.links?.["story-bohinj"]).toBe("https://roamgem.com/trips/cmy1gg794004b13pxick6drsm?from_ad=story-bohinj");
+    expect(s.status).toBe("active");
+    expect(afterStart).toHaveBeenCalledTimes(1);
+    expect(d.digest).toHaveBeenCalledTimes(1);
+
+    // The read-back agrees with Meta (3 ads, all as approved).
+    expect((await verifyAdsLive({ log }, deps(g.fetchFn))).mismatches).toEqual([]);
+
+    // Idempotent: a re-run creates and switches nothing.
+    const n = g.calls.length;
+    await addMissingAds({ log }, deps(g.fetchFn));
+    expect(g.calls.slice(n).filter((c) => c.method === "POST")).toEqual([]);
+    expect(JSON.stringify([await getSetting(ADS_SETUP_KEY), logs])).not.toContain(TOKEN);
+  });
+
+  it("24 Dec: an ad that already exists in Meta by name is recorded, not created twice; a paused campaign gets its new ads paused; DRY_RUN lists the calls", async () => {
+    const g = fakeGraph();
+    const live = [{ name: "story-split", videoUrl: "https://x/s2.mp4", primaryText: "Split" }];
+    await setSetting(ADS_SETTINGS_KEY, { videos: live });
+    await startAdsTest({ log }, deps(g.fetchFn));
+    await pauseAdsTest({ log }, deps(g.fetchFn));
+    const setup = (await getSetting<{ adsetId: string; campaignId: string }>(ADS_SETUP_KEY))!;
+    const gordes = { name: "story-gordes", videoUrl: "https://x/files/videos/025689d9e570e666.mp4", primaryText: "Pay €18 in tolls?", plan: { from: "Lyon", to: "Gordes", days: 3, vehicle: "car", tripId: "cmy1kdhe10092hjndghlzryqx" } };
+    const grin = { name: "story-grindelwald", videoUrl: "https://x/files/videos/7ed35908536bec40.mp4", primaryText: "The Swiss vignette.", plan: { from: "Zurich", to: "Grindelwald", days: 3, vehicle: "car", tripId: "cmy1kahzb007ihjnd6259k4ei" } };
+    await setSetting(ADS_SETTINGS_KEY, { ...(await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)), videos: [...live, grin, gordes] });
+
+    // DRY_RUN: 3 calls per new ad, nothing called, nothing switched on.
+    const fetchFn = vi.fn();
+    const dry = await addMissingAds({ log }, deps(fetchFn as never, { dryRun: true }));
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(dry.dryRun?.map((c) => `${c.method} ${c.path}`)).toEqual(Array(2).fill(["POST act_5550001112/advideos", "POST act_5550001112/adcreatives", "POST act_5550001112/ads"]).flat());
+    expect(dry.status).toBe("paused");
+    await setSetting(ADS_SETUP_KEY, { ...(await getSetting<Record<string, unknown>>(ADS_SETUP_KEY)), dryRun: undefined });
+
+    // story-grindelwald was made by an earlier run that crashed before recording it.
+    const made = await g.fetchFn("https://graph.facebook.com/v25.0/act_5550001112/ads", { method: "POST", body: new URLSearchParams({ name: "story-grindelwald", adset_id: setup.adsetId, status: "PAUSED", creative: JSON.stringify({ creative_id: "x" }) }) });
+    const existingId = ((await made.json()) as { id: string }).id;
+    const before = g.calls.length;
+    const s = await addMissingAds({ log }, deps(g.fetchFn));
+    const posts = g.calls.slice(before).filter((c) => c.method === "POST");
+    expect(s.ads["story-grindelwald"]).toBe(existingId);
+    expect(posts.filter((c) => c.path === "act_5550001112/ads").map((c) => c.body.name)).toEqual(["story-gordes"]);
+    expect(posts.some((c) => c.body.status === "ACTIVE")).toBe(false);
+    expect(g.objects.get(s.ads["story-gordes"])?.status).toBe("PAUSED");
+    expect(g.objects.get(setup.campaignId)?.status).toBe("PAUSED");
+    expect(s.status).toBe("paused");
+  });
+
+  it("24 Dec: without a running campaign it adds nothing", async () => {
+    const fetchFn = vi.fn();
+    const s = await addMissingAds({ log }, deps(fetchFn as never));
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(s.ads).toEqual({});
+    expect(logs.some((l) => /geen lopende campagne/.test(l))).toBe(true);
+  });
 
   it("the watcher queues the read-back once a day, only for a campaign the Brain runs", async () => {
     const enqueue = vi.fn(async () => undefined);

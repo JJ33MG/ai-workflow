@@ -23,7 +23,7 @@ import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
 import { adsFullView } from "./agents/roamgemAdsView.js";
 import { parseCreditBody, plannerWatchView } from "./agents/plannerWatch.js";
 import { ANTHROPIC_CREDIT_KEY } from "./lib/plannerWatch.js";
-import { type ChosenAdVideo, mergeAdPlans, parseChosenVideos, pickAdVideos } from "./lib/roamgemAdsPlan.js";
+import { type ChosenAdVideo, appendChosenVideos, mergeAdPlans, parseChosenVideos, pickAdVideos } from "./lib/roamgemAdsPlan.js";
 import { ADS_SETTINGS_KEY, adsSettings, type AdsSettings } from "./lib/roamgemAds.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
 import { decide, resendPending } from "./lib/approvals.js";
@@ -204,6 +204,22 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
     await setSetting(ADS_SETTINGS_KEY, { ...raw, videos: parsed.videos });
     res.json({ videos: pickAdVideos([], parsed.videos).videos });
+  });
+  // 24 Dec (Jarne, "Ja, dat is goed. Doe maar." on RoamGem 48-50): APPEND approved videos ({ videos: [{ name, videoUrl,
+  // primaryText, plan? }] }) after the stored ones, which stay as they are; a name already there is refused. Then POST
+  // /api/roamgem/ads/add builds only the missing ads in the running ad set (same budget, cap and targeting).
+  app.post("/api/roamgem/ads/videos/add", requireAdmin, async (req, res) => {
+    const list = Array.isArray((req.body as { videos?: unknown })?.videos) ? ((req.body as { videos: unknown[] }).videos) : null;
+    if (!list) { res.status(400).json({ error: "videos: [{ name, videoUrl, primaryText, plan? }] is verplicht" }); return; }
+    const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
+    const r = appendChosenVideos(Array.isArray(raw.videos) ? (raw.videos as ChosenAdVideo[]) : [], list);
+    if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+    await setSetting(ADS_SETTINGS_KEY, { ...raw, videos: r.videos });
+    res.json({ added: pickAdVideos([], r.added).videos, names: r.videos.map((v) => v.name) });
+  });
+  app.post("/api/roamgem/ads/add", requireAdmin, async (_req, res) => {
+    await enqueueOnce("routify", "ads_add", {}, { maxAttempts: 3 });
+    res.json({ message: "De nieuwe advertenties worden toegevoegd aan de lopende test (zelfde budget en limiet; daarna nagekeken in Meta)" });
   });
   // 24 Dec (Jarne: "doe alles maar ja", marketing point 1): add each ad's ready trip (plans { name: { from, to, days,
   // vehicle, tripId } }) to the approved videos; the text and video stay as approved. Then POST /api/roamgem/ads/links.
