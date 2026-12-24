@@ -3,7 +3,7 @@
 // dashboard and the admin API are never reachable there. www. redirects to the bare domain. Before the domain points
 // here the same site is previewable under /plotflight/ on the Brain's own host.
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import express, { type Express, type RequestHandler } from "express";
 import { getSetting, updateSetting } from "./db.js";
 import { agentLogger } from "./lib/logger.js";
@@ -17,10 +17,16 @@ export const ORDERS_KEY = "plotflight.orders";
 
 const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
 
-function sendSite(urlPath: string, res: express.Response, next: express.NextFunction) {
+/** Preview under /plotflight/: the site's root links get that prefix (never /api/ or /files/). */
+export const previewHtml = (html: string) => html.replace(/(href|src|action)="\/(?!\/|api\/|files\/|plotflight\/)/g, '$1="/plotflight/');
+
+function sendSite(urlPath: string, res: express.Response, next: express.NextFunction, preview = false) {
   const rel = sitePathFor(urlPath);
   const file = rel ? path.join(SITE_DIR, rel) : null;
-  if (file && file.startsWith(SITE_DIR) && existsSync(file)) { res.sendFile(file); return; }
+  if (file && file.startsWith(SITE_DIR) && existsSync(file)) {
+    if (preview && file.endsWith(".html")) { res.type("html").send(previewHtml(readFileSync(file, "utf8"))); return; }
+    res.sendFile(file); return;
+  }
   const notFound = path.join(SITE_DIR, "404.html");
   if (existsSync(notFound)) { res.status(404).sendFile(notFound); return; }
   if (!file) { res.status(404).type("text/plain").send("Not found"); return; }
@@ -112,7 +118,7 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
   });
 
   // Preview on the Brain's own host before plotflight.com points here.
-  app.get(/^\/plotflight(\/.*)?$/, (req, res, next) => sendSite(req.path.replace(/^\/plotflight/, "") || "/", res, next));
+  app.get(/^\/plotflight(\/.*)?$/, (req, res, next) => sendSite(req.path.replace(/^\/plotflight/, "") || "/", res, next, true));
 
   app.post("/api/plotflight/orders", express.json({ limit: "20kb" }), async (req, res) => {
     const check = validateOrder(req.body);

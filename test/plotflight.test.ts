@@ -126,3 +126,11 @@ describe("PlotFlight: the 'we can make it, pay here' mail", () => {
     expect(m.text).toMatch(/24 hours/);
   });
 });
+
+describe("PlotFlight preview on the Brain host", () => {
+  it("prefixes root links, never the API or the videos", async () => {
+    const { previewHtml } = await import("../src/plotflightHost.js");
+    expect(previewHtml('<a href="/pricing">x</a><link href="/css/site.css"><img src="/img/a.jpg"><a href="/api/plotflight/orders"></a><video src="/files/videos/a.mp4"></video><a href="//cdn">c</a>'))
+      .toBe('<a href="/plotflight/pricing">x</a><link href="/plotflight/css/site.css"><img src="/plotflight/img/a.jpg"><a href="/api/plotflight/orders"></a><video src="/files/videos/a.mp4"></video><a href="//cdn">c</a>');
+  });
+});
