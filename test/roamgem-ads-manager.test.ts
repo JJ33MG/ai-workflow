@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AD_VIDEOS, APPROVED_TOTAL_EUR, LANDING_URL, URL_TAGS, adFields, adLandingUrl, adNamesAreSlugs, adsetFields, budgetGuard, campaignFields, capFix,
-  compareLive, creativeFields, expectedLive, parseChosenVideos, pauseActions, pickAdVideos, reviewOf, validPlan, type LiveTree,
+  compareLive, creativeFields, expectedLive, isOwnLanding, parseChosenVideos, pauseActions, pickAdVideos, reviewOf, validPlan, type LiveTree,
 } from "../src/lib/roamgemAdsPlan.js";
 import { adsSettings, type AdLine, type AdsetLine, type Finding } from "../src/lib/roamgemAds.js";
 import { scopesFor } from "../src/integrations/meta.js";
@@ -292,12 +292,42 @@ describe("landing on the planner with the video's route (23 Dec)", () => {
     expect(!badVideo.ok && badVideo.error).toMatch(/Bad Name/);
   });
 
-  it("the 23 Dec plans file covers the 5 live story ads with valid plans", async () => {
+  it("24 Dec: a plan with the video's trip lands on that ready trip, with from_ad = the ad name (no planner wait)", () => {
+    const plan = { from: "Munich", to: "Ortisei", days: 3, tripId: "cmxz1n6hf00wyb39s6rgpbxe9" };
+    expect(validPlan(plan)).toEqual({ from: "Munich", to: "Ortisei", days: 3, vehicle: "car", tripId: "cmxz1n6hf00wyb39s6rgpbxe9" });
+    expect(adLandingUrl(plan, "story-dolomites")).toBe("https://roamgem.com/trips/cmxz1n6hf00wyb39s6rgpbxe9?from_ad=story-dolomites");
+    expect(adLandingUrl(plan)).toBe("https://roamgem.com/trips/cmxz1n6hf00wyb39s6rgpbxe9");
+    // A bad trip id refuses the plan (never a link to a page that does not exist).
+    for (const tripId of ["../x", "", "CMX", 5]) expect(validPlan({ ...plan, tripId })).toBeNull();
+    const { videos } = pickAdVideos([], [{ name: "story-dolomites", videoUrl: "https://x/s4.mp4", primaryText: "Dolomites", plan }]);
+    expect(videos[0].link).toBe("https://roamgem.com/trips/cmxz1n6hf00wyb39s6rgpbxe9?from_ad=story-dolomites");
+    const ok = parseChosenVideos([{ name: "story-dolomites", videoUrl: "https://x/s4.mp4", primaryText: "Dolomites", plan }]);
+    expect(ok.ok && ok.videos[0].plan?.tripId).toBe("cmxz1n6hf00wyb39s6rgpbxe9");
+  });
+
+  it("24 Dec: the planner and our trip pages are our own landing; a mismatch there is fixed by ads_links, never paused", () => {
+    for (const l of ["https://roamgem.com/plan", "https://roamgem.com/plan?to=Lagos", "https://roamgem.com/trips/cmxz19fiz0072b39sa82qn7yb?from_ad=story-lagos"]) expect(isOwnLanding(l)).toBe(true);
+    for (const l of ["https://elsewhere.com/", "https://roamgem.com/trips/../admin", "https://roamgem.com.evil.io/plan", 5]) expect(isOwnLanding(l)).toBe(false);
+    const trip = "https://roamgem.com/trips/cmxig7imo002sa4agvsmeqnlz?from_ad=story-hallstatt";
+    const exp = approved({ videos: [{ name: "story-hallstatt", primaryText: "We came for Hallstatt.", link: trip }, { name: "story-split", primaryText: "Split at dawn." }] });
+    // Live still has the old planner link: reported, not paused.
+    expect(compareLive(exp, goodLive()).map((m) => `${m.name}:${m.field}:${m.pause}`)).toEqual(["story-hallstatt:link:false"]);
+  });
+
+  it("the 23 Dec plans file covers the 5 live story ads with valid plans, each with its video's trip (24 Dec)", async () => {
     const { readFile } = await import("node:fs/promises");
     const data = JSON.parse(await readFile(new URL("../docs/roamgem-ads-plans-23dec.json", import.meta.url), "utf8")) as { plans: Record<string, unknown> };
     expect(Object.keys(data.plans).sort()).toEqual(["story-braies", "story-dolomites", "story-hallstatt", "story-lagos", "story-split"]);
     for (const p of Object.values(data.plans)) expect(validPlan(p)).not.toBeNull();
-    expect(adLandingUrl(data.plans["story-braies"] as never)).toBe("https://roamgem.com/plan?from=Innsbruck&to=Cortina+d%27Ampezzo&days=2&vehicle=car");
+    expect(adLandingUrl(data.plans["story-braies"] as never, "story-braies")).toBe("https://roamgem.com/trips/cmxz19dw0003xb39s6h7btl0g?from_ad=story-braies");
+    // The same trips as RoamGem's /go/<slug> (roadgem frontend/src/lib/adTrip.ts AD_TRIPS).
+    expect(Object.fromEntries(Object.entries(data.plans).map(([k, p]) => [k, (p as { tripId: string }).tripId]))).toEqual({
+      "story-hallstatt": "cmxig7imo002sa4agvsmeqnlz",
+      "story-split": "cmxxgbyzl0004jjh8e0vmgscx",
+      "story-braies": "cmxz19dw0003xb39s6h7btl0g",
+      "story-dolomites": "cmxz1n6hf00wyb39s6rgpbxe9",
+      "story-lagos": "cmxz19fiz0072b39sa82qn7yb",
+    });
   });
 });
 

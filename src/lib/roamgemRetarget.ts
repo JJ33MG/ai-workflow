@@ -14,7 +14,7 @@
 // - Creative: the existing approved ad story-dolomites (its creative is reused as is: no new video or text, rule
 //   "Ad videos first"). The ad is named rt-story-dolomites, so RoamGem's utm_content keeps its numbers apart.
 // - Delivery: Meta needs about 100 people; below that the ad set stays built and PAUSED and the watcher re-checks.
-import { adsetFields, COUNTRIES, DEFAULT_PIXEL_ID, HEADLINE, URL_TAGS, type Fields, type LiveAd, type ManagerSettings, type Mismatch } from "./roamgemAdsPlan.js";
+import { adsetFields, COUNTRIES, DEFAULT_PIXEL_ID, HEADLINE, isOwnLanding, URL_TAGS, type Fields, type LiveAd, type ManagerSettings, type Mismatch } from "./roamgemAdsPlan.js";
 
 export const RETARGET_AUDIENCE_NAME = "roamgem-visitors-14d-no-trip";
 export const RETARGET_ADSET_NAME = "roamgem-test-jan-retarget";
@@ -209,7 +209,8 @@ export function compareRetarget(e: ExpectedRetarget, live: { campaignOn: boolean
     if (String(vd.message ?? "").trim() !== e.primaryText) add("ad", a.id, a.name, "message", e.primaryText, vd.message, on);
     if (vd.title !== HEADLINE) add("ad", a.id, a.name, "title", HEADLINE, vd.title, on);
     if (cta.type !== "LEARN_MORE") add("ad", a.id, a.name, "call_to_action", "LEARN_MORE", cta.type, on);
-    if (obj(cta.value).link !== e.link) add("ad", a.id, a.name, "link", e.link, obj(cta.value).link, on);
+    // Our own landing (planner or trip page, 24 Dec) is reported, never paused: the source ad may have moved to its trip first.
+    if (obj(cta.value).link !== e.link) add("ad", a.id, a.name, "link", e.link, obj(cta.value).link, on && !isOwnLanding(obj(cta.value).link));
     if (a.creative?.url_tags !== URL_TAGS) add("ad", a.id, a.name, "url_tags", URL_TAGS, a.creative?.url_tags, on);
     const pixel = arr(a.tracking_specs).some((x) => arr(obj(x).fb_pixel).map(String).includes(e.pixelId));
     if (!pixel) add("ad", a.id, a.name, "pixel", e.pixelId, arr(a.tracking_specs).length ? "andere pixel" : "geen", on);

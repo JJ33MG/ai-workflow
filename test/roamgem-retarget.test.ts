@@ -112,6 +112,14 @@ describe("reading the retargeting set back (Ad videos first)", () => {
     expect(compareRetarget(exp, { ...good(), adset: null })).toMatchObject([{ field: "ontbreekt", pause: false }]);
   });
 
+  it("24 Dec: story-dolomites moved to its trip page while the retargeting ad still has the planner link: reported, not paused; a foreign link pauses", () => {
+    const trip = { ...exp, link: "https://roamgem.com/trips/cmxz1n6hf00wyb39s6rgpbxe9?from_ad=story-dolomites" };
+    expect(compareRetarget(trip, good()).map((m) => `${m.field}:${m.pause}`)).toEqual(["link:false"]);
+    const l = good();
+    (l.ads[0].creative.object_story_spec.video_data.call_to_action.value as { link: string }).link = "https://elsewhere.com/";
+    expect(compareRetarget(exp, l).map((m) => `${m.field}:${m.pause}`)).toEqual(["link:true"]);
+  });
+
   it("with the campaign off nothing needs a pause; a rule-paused set must stay off", () => {
     const l = { ...good(), campaignOn: false };
     l.adset.daily_spend_cap = "900";

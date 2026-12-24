@@ -43,11 +43,15 @@ interface LibraryLike { title: string; business?: string; social?: { videoUrl: s
  * on the empty planner): the ad lands on RoamGem's planner with this route filled in. RoamGem reads it with planFromQuery
  * (roadgem frontend/src/lib/tripPlan.ts): to required, days 1-30, vehicle one of VEHICLES, strings up to 120 characters.
  */
-export interface AdPlan { from: string; to: string; days: number; vehicle?: string }
+export interface AdPlan { from: string; to: string; days: number; vehicle?: string; tripId?: string }
+export type ValidPlan = { from: string; to: string; days: number; vehicle: string; tripId?: string };
 export const VEHICLES = ["car", "ev", "campervan", "caravan", "rental_car", "rental_campervan"] as const;
+/** The ready trip shown in the ad's video (24 Dec): RoamGem trip ids are cuids. */
+const TRIP_ID = /^c[a-z0-9]{20,30}$/;
+export const TRIP_URL = "https://roamgem.com/trips/";
 
-/** A plan RoamGem's planner accepts as-is, trimmed, vehicle filled in ("car"); anything else null. */
-export function validPlan(p: unknown): Required<AdPlan> | null {
+/** A plan RoamGem's planner accepts as-is, trimmed, vehicle filled in ("car"); a tripId only as a cuid; anything else null. */
+export function validPlan(p: unknown): ValidPlan | null {
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
   const o = p as Record<string, unknown>;
   if (typeof o.to !== "string" || (o.from !== undefined && typeof o.from !== "string")) return null;
@@ -58,13 +62,20 @@ export function validPlan(p: unknown): Required<AdPlan> | null {
   if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > 30) return null;
   const vehicle = o.vehicle === undefined || o.vehicle === null || o.vehicle === "" ? "car" : o.vehicle;
   if (typeof vehicle !== "string" || !(VEHICLES as readonly string[]).includes(vehicle)) return null;
-  return { from, to, days, vehicle };
+  if (o.tripId !== undefined && (typeof o.tripId !== "string" || !TRIP_ID.test(o.tripId))) return null;
+  return { from, to, days, vehicle, ...(typeof o.tripId === "string" ? { tripId: o.tripId } : {}) };
 }
 
-/** The ad's landing link: the planner with the video's route, or the plain planner without (or with an invalid) plan. */
-export function adLandingUrl(plan?: AdPlan | null): string {
+/**
+ * The ad's landing link. 24 Dec (Jarne, "doe alles maar ja": 6.4% CTR but ~1% of the visits planned a trip, because a
+ * phone visitor still pressed plan and waited 15-60 s): with the video's trip id, the READY trip with from_ad = the ad's
+ * name (RoamGem shows "This is the trip from the video" + "Plan your own version"); else the planner with the video's
+ * route, or the plain planner without (or with an invalid) plan. The UTM stays in url_tags (Meta appends it).
+ */
+export function adLandingUrl(plan?: AdPlan | null, adName?: string): string {
   const p = validPlan(plan);
   if (!p) return LANDING_URL;
+  if (p.tripId) return `${TRIP_URL}${p.tripId}${adName && adSlug(adName) === adName ? `?from_ad=${adName}` : ""}`;
   const q = new URLSearchParams();
   if (p.from) q.set("from", p.from);
   q.set("to", p.to);
@@ -75,6 +86,9 @@ export function adLandingUrl(plan?: AdPlan | null): string {
 
 /** Still lands on our planner (the plain one or one with a route): a link mismatch that never needs a pause. */
 export const isPlannerLink = (link: unknown) => typeof link === "string" && (link === LANDING_URL || link.startsWith(`${LANDING_URL}?`));
+/** Our own landing: the planner, or one of our trip pages (24 Dec). A mismatch between them is fixed by ads_links, never paused. */
+export const isOwnLanding = (link: unknown) =>
+  isPlannerLink(link) || (typeof link === "string" && /^https:\/\/roamgem\.com\/trips\/c[a-z0-9]{20,30}(\?[^#\s]*)?$/.test(link));
 
 /** The ad per mix video from the library ("RoamGem 39: …" … "RoamGem 43: …", their social = version B). */
 /** A video Jarne approved for the ads (setting roamgem.ads.videos; 22 Dec: the story videos replace the mix videos). */
@@ -86,7 +100,7 @@ export function pickAdVideos(library: LibraryLike[], chosen: ChosenAdVideo[] = [
   if (chosen.length) {
     for (const c of chosen) {
       const ok = adSlug(c.name) === c.name && /^https:\/\//.test(c.videoUrl) && c.primaryText.trim().length > 0;
-      if (ok) videos.push({ name: c.name, videoUrl: c.videoUrl, primaryText: c.primaryText.trim().slice(0, 500), title: c.name, link: adLandingUrl(c.plan) });
+      if (ok) videos.push({ name: c.name, videoUrl: c.videoUrl, primaryText: c.primaryText.trim().slice(0, 500), title: c.name, link: adLandingUrl(c.plan, c.name) });
       else missing.push(c.name);
     }
     return { videos, missing };
@@ -115,7 +129,7 @@ export function parseChosenVideos(list: unknown[]): { ok: true; videos: ChosenAd
     const { name, videoUrl, primaryText } = videos[0];
     if (v.plan === undefined || v.plan === null) { out.push({ name, videoUrl, primaryText }); continue; }
     const plan = validPlan(v.plan);
-    if (!plan) { bad.push(`${base.name} (plan: to verplicht, days 1-30, vehicle ${VEHICLES.join("|")})`); continue; }
+    if (!plan) { bad.push(`${base.name} (plan: to verplicht, days 1-30, vehicle ${VEHICLES.join("|")}, tripId een RoamGem-trip-id)`); continue; }
     out.push({ name, videoUrl, primaryText, plan });
   }
   return bad.length ? { ok: false, error: `ongeldig: ${bad.join(", ")}` } : { ok: true, videos: out };
@@ -387,7 +401,7 @@ export function compareLive(expected: ExpectedLive, live: LiveTree): Mismatch[] 
     // 23 Dec: each ad has its own link. A planner link that is not (yet) the new one still lands on our planner: reported,
     // fixed by the link update (updateAdLinks), never paused; any other link can spend wrongly and pauses the ad.
     const link = obj(cta.value).link;
-    if (link !== e.link) add("ad", a.id, a.name, "link", e.link, link, on && !isPlannerLink(link));
+    if (link !== e.link) add("ad", a.id, a.name, "link", e.link, link, on && !isOwnLanding(link));
     if (a.creative?.url_tags !== URL_TAGS) add("ad", a.id, a.name, "url_tags", URL_TAGS, a.creative?.url_tags, on);
     const pixel = arr(a.tracking_specs).some((t) => arr(obj(t).fb_pixel).map(String).includes(expected.pixelId));
     if (!pixel) add("ad", a.id, a.name, "pixel", expected.pixelId, arr(a.tracking_specs).length ? "andere pixel" : "geen", on);

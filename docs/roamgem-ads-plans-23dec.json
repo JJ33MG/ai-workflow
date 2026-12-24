@@ -1,10 +1,10 @@
 {
-  "note": "23 Dec 2026 (Jarne: \"puntje 1 moet je aanpassen\"): each live RoamGem ad lands on https://roamgem.com/plan with the route of its own video filled in. Merge `plan` into the matching entry of setting roamgem.ads.videos (POST /api/roamgem/ads/videos), then POST /api/roamgem/ads/links.",
+  "note": "23 Dec 2026 (Jarne: \"puntje 1 moet je aanpassen\"): each live RoamGem ad lands on https://roamgem.com/plan with the route of its own video filled in. Merge `plan` into the matching entry of setting roamgem.ads.videos (POST /api/roamgem/ads/videos), then POST /api/roamgem/ads/links. 24 Dec (Jarne: \"doe alles maar ja\", marketing point 1): each plan also carries `tripId`, the ready trip shown in its video (productions/roamgem_reels/story1-5_*.py), so the ad lands on https://roamgem.com/trips/<tripId>?from_ad=<ad name> at once (banner + \"Plan your own version\"); same trips as RoamGem's /go/<slug>.",
   "plans": {
-    "story-hallstatt": { "from": "Munich", "to": "Hallstatt", "days": 3, "vehicle": "car" },
-    "story-split": { "from": "Zagreb", "to": "Split", "days": 3, "vehicle": "car" },
-    "story-braies": { "from": "Innsbruck", "to": "Cortina d'Ampezzo", "days": 2, "vehicle": "car" },
-    "story-dolomites": { "from": "Munich", "to": "Ortisei", "days": 3, "vehicle": "car" },
-    "story-lagos": { "from": "Lisbon", "to": "Lagos", "days": 2, "vehicle": "car" }
+    "story-hallstatt": {"from": "Munich", "to": "Hallstatt", "days": 3, "vehicle": "car", "tripId": "cmxig7imo002sa4agvsmeqnlz"},
+    "story-split": {"from": "Zagreb", "to": "Split", "days": 3, "vehicle": "car", "tripId": "cmxxgbyzl0004jjh8e0vmgscx"},
+    "story-braies": {"from": "Innsbruck", "to": "Cortina d'Ampezzo", "days": 2, "vehicle": "car", "tripId": "cmxz19dw0003xb39s6h7btl0g"},
+    "story-dolomites": {"from": "Munich", "to": "Ortisei", "days": 3, "vehicle": "car", "tripId": "cmxz1n6hf00wyb39s6rgpbxe9"},
+    "story-lagos": {"from": "Lisbon", "to": "Lagos", "days": 2, "vehicle": "car", "tripId": "cmxz19fiz0072b39sa82qn7yb"}
   }
 }
