@@ -148,6 +148,12 @@ export function ideaLabRoutes(app: Express, requireAdmin: Mw) {
     res.json({ message: `Het lab denkt door tot ${s.target} ideeën door alle poorten zijn (hoogstens ${s.maxRounds} rondes)`, taskId: t.id });
   });
 
+  // Re-run the critic on the calibration set now (25 Dec: three gates were added since the last run on 20 Dec).
+  app.post("/api/idea-lab/calibrate", requireAdmin, async (_req, res) => {
+    const t = await enqueueOnce("scout", "idea_calibrate", { reason: "handmatig" }, { maxAttempts: 2 });
+    res.json({ message: "IJking gestart: de criticus op de ijkset; het resultaat staat daarna op de Ideeën-pagina", taskId: t.id });
+  });
+
   app.post("/api/idea-lab/trends/run", requireAdmin, async (_req, res) => {
     await enqueueOnce("scout", "trend_scout");
     res.json({ message: "De trendverkenner loopt nu (gratis bronnen)" });
