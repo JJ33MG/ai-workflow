@@ -20,7 +20,7 @@ import { platformPauses } from "../lib/socialVideo.js";
 import { z } from "zod";
 import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
-import { compactPlan, nextFreeSlot, type SlotPlan, type Slots } from "../lib/postSlot.js";
+import { compactPlan, dropStale, nextFreeSlot, type SlotPlan, type Slots } from "../lib/postSlot.js";
 import { ROTATION_KEY, type Rotation, slotsForDay } from "../lib/whatifOptimiser.js";
 import { roamgemLinks } from "../lib/roamgemUtm.js";
 import { localDay, shiftedSlots } from "../lib/experiments.js";
@@ -204,9 +204,22 @@ export async function compactUploadPlan(now = new Date()): Promise<number> {
     const b = businessOf.get(p.videoUrl);
     if (b && !slotsBy.has(p.channelId)) slotsBy.set(p.channelId, (await slotsNow(b)).slots);
   }
+  // 24 Dec: a slot of a video that no longer waits and has no job is freed first (dropStale).
+  const waitingUrls = new Set(lib.filter((v) => !v.postedUrl).map((v) => v.videoUrl));
+  const withJob = new Set((await db.task.findMany({ where: { type: "youtube_upload", status: { in: ["pending", "running"] } }, select: { payload: true } }))
+    .map((t) => String((t.payload as Record<string, unknown>)?.videoUrl ?? "")));
+  const rejected = new Set<string>();
+  const latestUpload = new Map<string, string>();
+  for (const a of await db.approval.findMany({ where: { kind: "youtube_upload" }, orderBy: { createdAt: "asc" }, select: { status: true, payload: true } }))
+    latestUpload.set(String((a.payload as Record<string, unknown>)?.videoUrl ?? ""), a.status);
+  for (const [u, st] of latestUpload) if (st === "rejected") rejected.add(u);
+  const live = (u: string) => withJob.has(u) || (waitingUrls.has(u) && !rejected.has(u));
   const moved: Planned[] = [];
+  let dropped = 0;
   await updateSetting<Planned[]>(PLAN_KEY, (cur) => {
-    const all = cur ?? [];
+    const kept = dropStale(cur ?? [], now, live);
+    dropped = (cur ?? []).length - kept.length;
+    const all = kept;
     const out: Planned[] = [];
     for (const channelId of new Set(all.map((p) => p.channelId))) {
       const mine = all.filter((p) => p.channelId === channelId);
@@ -222,7 +235,7 @@ export async function compactUploadPlan(now = new Date()): Promise<number> {
   for (const p of moved) {
     await db.task.updateMany({ where: { type: "youtube_upload", status: "pending", payload: { path: ["videoUrl"], equals: p.videoUrl } }, data: { runAfter: new Date(p.at) } });
   }
-  return moved.length;
+  return moved.length + dropped;
 }
 
 export type QueueState = "planned" | "check" | "jarne" | "replan" | "blocked";

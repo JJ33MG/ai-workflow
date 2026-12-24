@@ -54,3 +54,12 @@ export function compactPlan<T extends { videoUrl: string; at: string }>(items: T
     return at.getTime() === Date.parse(p.at) ? p : { ...p, at: at.toISOString() };
   });
 }
+
+/**
+ * (24 Dec, audit: RoamGem's channel had no upload 23-25 Dec while 9 videos waited from 26 Dec) A future slot whose video
+ * no longer waits (gone from the library, already online, or Jarne said no) and has no job keeps holding that slot, and
+ * compactPlan keeps it first. These go; past entries stay (they only age out).
+ */
+export function dropStale<T extends { videoUrl: string; at: string }>(items: T[], now: Date, live: (videoUrl: string) => boolean): T[] {
+  return items.filter((p) => Date.parse(p.at) <= now.getTime() || live(p.videoUrl));
+}

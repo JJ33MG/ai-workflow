@@ -34,3 +34,18 @@ describe("compactPlan: planned uploads fill slots that were added later", () => 
     expect(soon).toEqual([{ videoUrl: "x", at: "2026-12-22T09:10:00.000Z" }, { videoUrl: "y", at: "2026-12-22T11:45:00.000Z" }]);
   });
 });
+
+describe("dropStale: a planned slot whose video no longer waits frees up (24 Dec)", () => {
+  it("drops future slots of videos that are gone or online and keeps past ones and live ones", async () => {
+    const { dropStale } = await import("../src/lib/postSlot.js");
+    const now = new Date("2026-12-24T18:00:00Z");
+    const items = [
+      { videoUrl: "posted-past", at: "2026-12-22T11:15:00.000Z" },
+      { videoUrl: "ghost", at: "2026-12-24T18:45:00.000Z" },
+      { videoUrl: "ghost2", at: "2026-12-25T11:15:00.000Z" },
+      { videoUrl: "waiting", at: "2026-12-26T11:15:00.000Z" },
+    ];
+    const live = new Set(["waiting"]);
+    expect(dropStale(items, now, (u) => live.has(u)).map((p) => p.videoUrl)).toEqual(["posted-past", "waiting"]);
+  });
+});
