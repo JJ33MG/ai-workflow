@@ -248,6 +248,7 @@ export interface ChannelQueue {
   /** When the last planned one goes up, and the first free slot after everything planned. */
   lastAt: string | null; freeSlot: string;
   items: QueueItem[];
+  held?: { at: string; videoUrl: string; inLibrary: boolean; posted: boolean; job: boolean; decision: string | null }[];
 }
 
 /**
@@ -258,7 +259,8 @@ export interface ChannelQueue {
 export async function uploadQueue(now = new Date()): Promise<ChannelQueue[]> {
   const { AUTONOMY_ROWS, normBusiness } = await import("../lib/autonomy.js");
   const { uploadOrder } = await import("../lib/youtube.js");
-  const lib = (await videoLibrary()).filter((v) => !v.postedUrl && v.ytTitle && v.business !== "clipping");
+  const allLib = await videoLibrary();
+  const lib = allLib.filter((v) => !v.postedUrl && v.ytTitle && v.business !== "clipping");
   const all = await links();
   const approvals = await db.approval.findMany({ where: { kind: "youtube_upload" }, orderBy: { createdAt: "asc" }, select: { status: true, payload: true } });
   const latest = new Map<string, { status: string; payload: Record<string, unknown> }>();
@@ -299,6 +301,9 @@ export async function uploadQueue(now = new Date()): Promise<ChannelQueue[]> {
       lastAt: planned.at(-1)?.at ?? null,
       freeSlot: nextFreeSlot(now, taken, slots).toISOString(),
       items,
+      // 24 Dec: future slots held by a planned entry that is not one of the items above (diagnosis of empty days).
+      held: plan.filter((p) => p.channelId === channelId && Date.parse(p.at) > now.getTime() && !items.some((i) => i.videoUrl === p.videoUrl))
+        .map((p) => ({ at: p.at, videoUrl: p.videoUrl, inLibrary: allLib.some((v) => v.videoUrl === p.videoUrl), posted: Boolean(allLib.find((v) => v.videoUrl === p.videoUrl)?.postedUrl), job: taskAt.has(p.videoUrl), decision: latest.get(p.videoUrl)?.status ?? null })),
     };
   });
 }
