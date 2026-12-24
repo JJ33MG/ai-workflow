@@ -1,0 +1,66 @@
+// PlotFlight: what only Jarne can do (24 Dec, his to-do list for the launch), derived from the real state so a step
+// disappears once it is done: the domain answering, the Stripe payment links saved in the Brain, the Resend key set.
+// Steps nothing can prove are `manual` (ticked on Mijn to-do). Plain wording per the "Plain to-do wording" rule.
+import { promises as dns } from "node:dns";
+import { getSetting } from "../db.js";
+import type { JarneTodoItem } from "./jarneTodo.js";
+
+export const BUSINESS_ID = "plotflight";
+
+const LINK_LABEL: Record<string, string> = {
+  home: "Home neighbourhood video, $49", home_kit: "Home video + listing kit, $78", land: "Land parcel video, $99", land_kit: "Land video + listing kit, $128",
+  bundle10: "10 videos, $390", bundle25: "25 videos, $790", plan5: "Agency plan, $149 per month (terugkerend abonnement)",
+};
+
+export interface PlotState { domainLive: boolean; payLinks: Partial<Record<string, string>>; resendKey: boolean }
+
+export function plotflightTodo(s: PlotState): JarneTodoItem[] {
+  const out: JarneTodoItem[] = [];
+  if (!s.domainLive) out.push({
+    id: "pf-domain", priority: "dringend", impact: 3, link: "https://domains.cloudflare.com/",
+    title: "PlotFlight: koop het domein plotflight.com bij Cloudflare (ongeveer $10,46 per jaar)",
+    detail: "Ga naar domains.cloudflare.com, zoek plotflight.com en koop het met je kaart. Zeg het daarna tegen Claude: hij koppelt het domein in Railway aan de Brain en geeft je de twee DNS-records (CNAME en TXT) om in Cloudflare te zetten, met de oranje wolk uit (DNS only).",
+  });
+  const missing = Object.keys(LINK_LABEL).filter((k) => !s.payLinks[k]);
+  if (missing.length) out.push({
+    id: "pf-stripe", priority: "dringend", impact: 3, link: "https://dashboard.stripe.com/payment-links",
+    title: `PlotFlight: maak ${missing.length} ${missing.length === 1 ? "Stripe-betaallink" : "Stripe-betaallinks"} en stuur ze naar Claude`,
+    detail: `In Stripe (liefst een eigen account "PlotFlight", linksboven je accountnaam → New account, zodat PlotFlight op het afschrift van de klant staat): Payment links → + New, één per product: ${missing.map((k) => LINK_LABEL[k]).join("; ")}. Stuur de links (gewone webadressen, niets geheims) naar Claude; hij zet ze in de Brain.`,
+  });
+  if (!s.resendKey) out.push({
+    id: "pf-resend", priority: "dringend", impact: 3, link: "https://resend.com/domains",
+    title: "PlotFlight: laat de klantmails vertrekken (Resend: domein toevoegen en sleutel in Railway zetten)",
+    detail: "Op resend.com/domains → Add Domain → plotflight.com; stuur de getoonde DNS-records naar Claude of zet ze in Cloudflare (subdomein send, DNS only). Maak daarna op resend.com/api-keys een sleutel met alleen toegang tot plotflight.com en zet die NIET in de chat maar in Railway: service ai-workflow → Variables → PLOTFLIGHT_RESEND_KEY → Deploy.",
+  });
+  out.push(
+    { id: "pf-fiverr", manual: true, priority: "deze-week", impact: 2, link: "https://www.fiverr.com/start_selling",
+      title: "PlotFlight: maak een Fiverr-verkopersaccount \"PlotFlight\" (ID-controle); Claude levert de teksten en de voorbeeldvideo",
+      detail: "Fiverr vraagt je identiteit te bevestigen, daarom doe jij dit. De gig-titel, beschrijving, prijzen en video zet Claude klaar om over te nemen." },
+    { id: "pf-upwork", manual: true, priority: "deze-week", impact: 1, link: "https://www.upwork.com/nx/signup/",
+      title: "PlotFlight: maak een Upwork-profiel als agency \"PlotFlight\" (ID-controle); Claude levert de teksten" },
+    { id: "pf-mailbox", manual: true, priority: "deze-week", impact: 2, link: "https://workspace.google.com/pricing",
+      title: "PlotFlight: beslis over een eigen mailbox op plotflight.com voor koude mails (ongeveer €7 per maand)",
+      detail: "Advies van Claude: ja, zodat Crash Explainer zijn 20 mails per dag houdt. Je zei eerder \"laten we wachten\" over extra mailboxen; dit is voor een nieuw bedrijf. Zeg ja of nee tegen Claude." },
+    { id: "pf-legal", manual: true, priority: "later", impact: 1, link: "https://ai-workflow-production-4c95.up.railway.app/plotflight/terms",
+      title: "PlotFlight: geef het straatadres (virtueel kantoor) en je IČO voor de juridische pagina's, en lees de voorwaarden na",
+      detail: "Claude vulde zelf in: 14 dagen om een fout te melden, één gratis nieuwe versie bij een verkeerd perceel, aanvragen zonder bestelling na 12 maanden gewist. Zeg het als iets anders moet." },
+  );
+  return out;
+}
+
+let domainCache: { at: number; live: boolean } | null = null;
+/** Does plotflight.com resolve yet? Cached 10 minutes; a lookup that fails counts as "not yet". */
+async function domainLive(now = Date.now()): Promise<boolean> {
+  if (domainCache && now - domainCache.at < 600_000) return domainCache.live;
+  const live = await Promise.race([
+    dns.resolve("plotflight.com").then((a) => a.length > 0, () => false),
+    new Promise<boolean>((ok) => setTimeout(() => ok(false), 3000)),
+  ]);
+  domainCache = { at: now, live };
+  return live;
+}
+
+export async function jarneTodo(): Promise<JarneTodoItem[]> {
+  const settings = (await getSetting<{ payLinks?: Partial<Record<string, string>> }>("plotflight.settings")) ?? {};
+  return plotflightTodo({ domainLive: await domainLive(), payLinks: settings.payLinks ?? {}, resendKey: Boolean(process.env.PLOTFLIGHT_RESEND_KEY) });
+}

@@ -1,4 +1,9 @@
 // SEO page content: use-case landing pages and US state pages. Facts checked 24 Dec 2026.
+// Prices only from config.mjs.
+import { PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
+const LAND = byId('land'), HOME = byId('home'), PLAN = PRICING.plan;
+const lowPer = perVideo(PRICING.bundles[PRICING.bundles.length - 1]);
+const highPer = perVideo(PRICING.bundles[0]);
 
 const commonUS = [
   ['Terrain and elevation', 'USGS 3D Elevation Program (3DEP): 1 m lidar where flown, otherwise the 1/3 arc-second (~10 m) model'],
@@ -10,7 +15,7 @@ const commonUS = [
 export const STATES = [
   {
     slug: 'texas', name: 'Texas',
-    desc: 'Drone-free 3D flyover video of Texas land, made from TxGIO parcel maps, 30 cm state aerial photos and USGS lidar. Boundary, terrain, access road and a fact sheet with sources, by email within 24 hours.',
+    desc: 'Drone-free 3D flyover video of Texas land, made from TxGIO parcel maps, the sharpest public aerial photos of the state and USGS lidar. Boundary, terrain, access road and a fact sheet with sources, by email within 24 hours.',
     h1: 'Texas land, <i>from above</i>, in&nbsp;24&nbsp;hours.',
     lede: 'Ranch land, Hill Country acreage, lots outside the metros: a 3D flyover with the official boundary and the facts a buyer asks about, made from Texas public data without a drone.',
     img: '/img/16x9_t10s.jpg',
@@ -97,7 +102,7 @@ export const LANDINGS = [
   {
     slug: 'land-listing-video', nav: 'Land listing video', pkg: 'land',
     title: 'Land listing video in 24 hours, no drone needed — PlotFlight',
-    desc: 'A 3D flyover video for your land listing: official boundary, terrain, access road and a fact sheet with sources. Made from public map data and emailed within 24 hours. $99 per parcel.',
+    desc: 'A 3D flyover video for your land listing: official boundary, terrain, access road and a fact sheet with sources. Made from public map data and emailed within 24 hours. ' + money(LAND.price) + ' per parcel.',
     serviceName: 'Land listing video',
     eyebrow: 'Land listing video', h1: 'A land listing that <i>shows the land</i>.',
     lede: 'Photos of vacant land all look the same: grass, a fence, some trees. A flyover shows what a buyer actually wants to know: where the lot is, where its lines run and how the ground lies.',
@@ -117,7 +122,7 @@ export const LANDINGS = [
 <h2>Where to use it</h2>
 <p>The widescreen version (1920×1080) fits listing sites that accept video, your website and YouTube. The vertical version (1080×1920) is made for Reels, Shorts and TikTok, where land buyers increasingly browse.</p>`,
     faq: [
-      ['Is a land listing video worth it for a cheap lot?', 'At $99 it costs less than most drone shoots, and it answers the questions that otherwise cost you calls and wasted showings. For agents with many lots, the bundles bring it under $40 per property.'],
+      ['Is a land listing video worth it for a cheap lot?', `At ${money(LAND.price)} it answers the questions that otherwise cost you calls and wasted showings, and it is ready within 24 hours. For agents with many lots, bundles bring it to ${lowPer}–${highPer} per property.`],
       ['Can I put the video on any listing site?', 'Yes, wherever the site accepts a video file or a link. You own the right to use it for marketing that property.'],
     ],
   },
@@ -157,31 +162,32 @@ export const LANDINGS = [
 <h2>Built for social media and ads</h2>
 <p>Every order includes a vertical 1080×1920 version for Reels, Shorts and TikTok and a widescreen version for listing sites and YouTube, with music already licensed for marketing use. Bundles put your logo on every video.</p>
 <h2>Fast enough for a portfolio</h2>
-<p>A drone shoot usually takes days or weeks to schedule, and for a portfolio of lots spread across counties that quickly becomes the bottleneck. We deliver each video within 24 hours of confirmation, with no travel and no weather delays. Bundles of 10 and 25 videos bring the price per property below $40.</p>`,
+<p>A drone shoot usually takes days or weeks to schedule, and for a portfolio of lots spread across counties that quickly becomes the bottleneck. We deliver each video within 24 hours of confirmation, with no travel and no weather delays. The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) or bundles of ${PRICING.bundles.map((b) => b.count).join(' and ')} bring the price per property to ${lowPer}–${highPer}.</p>`,
     faq: [
-      ['Can you do lots in different states?', 'Yes. Tell us the county for each lot; we check the public data for every parcel before you pay.'],
+      ['Can you do lots in different states?', `${COVERAGE.texas} ${COVERAGE.rest} Tell us the county for each lot.`],
       ['Can the video carry our brand?', 'Yes, agency and investor bundles carry your logo.'],
     ],
   },
   {
     slug: 'real-estate-flyover-video', nav: 'Real estate flyover', pkg: 'home',
     title: 'Real estate flyover video for homes and listings, in 24 hours — PlotFlight',
-    desc: 'A 3D neighbourhood flyover for a home listing: the house in its street, the route to town and the key facts, from official map data. $49 per home, agency bundles with your logo. By email within 24 hours.',
+    desc: 'A 3D neighbourhood flyover for a home listing: the house in its street, the route to town and the key facts, from official map data. ' + money(HOME.price) + ' per home, agency plan and bundles with your logo. By email within 24 hours.',
     serviceName: 'Real estate neighbourhood flyover video',
     eyebrow: 'Real estate flyover video', h1: 'Show the home <i>in its place</i>.',
-    lede: 'Interior photos sell the house. The location sells the address: the street, the green space, the distance to town. A flyover shows that in 40 seconds.',
+    lede: 'Interior photos sell the house. The location sells the address: the street, the green space, the distance to town. A flyover shows that in under a minute.',
     img: '/img/16x9_t10s.jpg',
     body: `<h2>What a neighbourhood flyover shows</h2>
 <p>The video opens over the area, flies to the home and circles it, with the key facts on screen: lot size, the street, the distance to the town centre and other points buyers care about. The fact sheet adds what the public registers say about the plot, such as flood zone and zoning, each with its source.</p>
 <h2>For agents: a flyover for every listing</h2>
-<p>Booking a drone for every listing is slow and expensive: a drone shoot usually takes days or weeks to schedule. With a flyover from official map data, the video can be ready before the listing goes live. Agency bundles of 10 and 25 videos carry your logo and bring the price to ${'$'}31.60–${'$'}39 per property.</p>
+<p>Booking a drone for every listing is slow and expensive: a drone shoot usually takes days or weeks to schedule. With a flyover from official map data, the video can be ready before the listing goes live. The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) and bundles of ${PRICING.bundles.map((b) => b.count).join(' and ')} carry your logo; bundles bring the price to ${lowPer}–${highPer} per property.</p>
 <h2>Honest about what it is</h2>
-<p>The flyover is rendered from public aerial photos and elevation data. Houses and trees are part of the photo, so it shows the home in its setting, not its architecture up close. For the house itself, your photos and a drone or videographer still add something; the flyover adds the location, fast.</p>
+<p>The flyover shows your home in its street and surroundings from the aerial photo. In the US roofs and trees are flat, because they are part of that photo. So it shows the home in its setting, not its architecture up close. For the house itself, your photos and a drone or videographer still add something; the flyover adds the location, fast.</p>
 <h2>Where it works</h2>
-<p>The US (tell us the county) and much of Europe: Belgium (Flanders), the Netherlands, France, Spain, Denmark and Austria. We check each address before you pay.</p>`,
+<p>${COVERAGE.full}</p>
+<p>For land, the flyover shows the most: the boundary, the slope and the road. See the <a href="/land-listing-video">land listing video</a>.</p>`,
     faq: [
       ['Does it work for apartments?', 'It shows the building in its neighbourhood. Because buildings are part of the aerial photo, it does not single out one flat inside a block; tell us in the notes and we will say what is possible.'],
-      ['How do I send many listings?', 'Order a bundle and list the addresses in the notes, or send them one by one whenever a listing comes in.'],
+      ['How do I send many listings?', `Take the ${PLAN.name} and send an address whenever a listing comes in (${PLAN.count} a ${PLAN.per}), or order a bundle and list the addresses in the notes.`],
     ],
   },
 ];

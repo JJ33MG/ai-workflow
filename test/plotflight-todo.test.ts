@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { plotflightTodo } from "../src/lib/plotflightTodo.js";
+
+// PlotFlight's steps for Jarne (24 Dec), derived from the real state: an item goes once the state proves it.
+describe("PlotFlight to-do for Jarne", () => {
+  const nothing = { domainLive: false, payLinks: {}, resendKey: false };
+  it("starts with the three steps that block selling, each with a link, dringend, in plain words", () => {
+    const t = plotflightTodo(nothing);
+    expect(t.slice(0, 3).map((i) => i.id)).toEqual(["pf-domain", "pf-stripe", "pf-resend"]);
+    for (const i of t.slice(0, 3)) { expect(i.priority).toBe("dringend"); expect(i.link).toMatch(/^https:\/\//); }
+    expect(t.find((i) => i.id === "pf-stripe")!.detail).toMatch(/\$128/);   // the kit combination is named
+    expect(t.find((i) => i.id === "pf-stripe")!.detail).toMatch(/\$149/);   // and the monthly plan
+  });
+  it("drops what the state proves and names only the missing Stripe links", () => {
+    const all = { home: "x", home_kit: "x", land: "x", land_kit: "x", bundle10: "x", bundle25: "x", plan5: "x" };
+    const t = plotflightTodo({ domainLive: true, payLinks: { ...all, plan5: undefined }, resendKey: true });
+    expect(t.some((i) => i.id === "pf-domain" || i.id === "pf-resend")).toBe(false);
+    const s = t.find((i) => i.id === "pf-stripe")!;
+    expect(s.title).toMatch(/1 /);
+    expect(s.detail).toMatch(/\$149/);
+    expect(s.detail).not.toMatch(/\$128/);
+    expect(plotflightTodo({ domainLive: true, payLinks: all, resendKey: true }).some((i) => i.id === "pf-stripe")).toBe(false);
+  });
+  it("keeps the later steps as manual items Jarne ticks", () => {
+    const t = plotflightTodo(nothing);
+    for (const id of ["pf-fiverr", "pf-upwork", "pf-mailbox", "pf-legal"]) expect(t.find((i) => i.id === id)?.manual, id).toBe(true);
+  });
+});

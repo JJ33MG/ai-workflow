@@ -52,11 +52,14 @@
         <div class="full"><label for="f-address">Address or parcel number <small>(APN, cadastral number)</small></label><input id="f-address" name="address" required maxlength="300" placeholder="e.g. 123 Ranch Rd, or APN 12-345-678"></div>
         <div><label for="f-county">County / region</label><input id="f-county" name="county" maxlength="120" placeholder="e.g. Blanco County, TX"><div class="hint">In the US the county tells us where the parcel map is.</div></div>
         <div><label for="f-listing">Listing link <small>(optional)</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
-        <div class="full"><label for="f-package">Package</label><select id="f-package" name="package" required><option value="home">Home neighbourhood video — $49</option><option value="land">Land parcel video — $99</option><option value="agency10">Agency bundle: 10 videos — $390</option><option value="agency25">Agency bundle: 25 videos — $790</option><option value="custom">More than 25 videos — custom price</option></select></div>
+        <div class="full"><label for="f-package">Package</label><select id="f-package" name="package" required><option value="land" data-price="99" data-unit="">Land parcel video — $99</option><option value="home" data-price="49" data-unit="">Home neighbourhood video — $49</option><option value="plan5" data-price="149" data-unit="month">Agency plan: 5 videos a month — $149/month</option><option value="agency10" data-price="390" data-unit="">Agency bundle: 10 videos — $390</option><option value="agency25" data-price="790" data-unit="">Agency bundle: 25 videos — $790</option><option value="custom" data-price="" data-unit="">More than 25 videos — custom price</option><option value="preview" data-price="0" data-unit="">Free preview still — $0</option></select>
+          <div class="hint" id="f-preview-note" hidden>One watermarked still of your parcel by email within 24 hours. Free, no payment. Limited to 10 a day.</div></div>
+        <div class="full" id="f-kit-row"><label class="check" for="f-kit"><input id="f-kit" name="kit" type="checkbox" value="1" data-price="29" data-for="home land"><span><strong style="color:var(--sand)">Add the Listing kit, +$29</strong>: 5 clean stills, a 15-second teaser and a square version, from the same flight.</span></label></div>
         <div class="full"><label for="f-notes">Notes <small>(optional)</small></label><textarea id="f-notes" name="notes" maxlength="2000" placeholder="Anything we should know: the selling points, the access road, your logo for agency videos, more addresses…"></textarea></div>
         <div class="hp" aria-hidden="true"><label for="f-web">Leave empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="full"><label class="check" for="f-consent"><input id="f-consent" name="consent" type="checkbox" required><span>You may contact me by email about this order. (We use your details only for this order; see the <a href="/privacy" style="color:var(--gold)">privacy notice</a>.)</span></label></div>
-        <div class="full"><button class="btn" type="submit" id="f-submit">Send my order</button><p class="hint" style="margin-top:12px">Nothing is charged now. Problems with the form? Email <span style="user-select:all;color:var(--sand)">hello@plotflight.com</span>.</p></div>
+        <div class="full submitrow"><button class="btn" type="submit" id="f-submit">Send my order</button><span class="total" id="f-total" aria-live="polite" data-symbol="$"></span></div>
+        <div class="full"><p class="hint" id="f-paynote">Nothing is charged now: you only pay once we confirm we can make it.</p><p class="hint">Problems with the form? Email <span style="user-select:all;color:var(--sand)">hello@plotflight.com</span>.</p></div>
       </form>
     </div>
     <aside class="aside">
@@ -68,6 +71,8 @@
         <li><b>Not right?</b> · we redo it, or you get your money back</li>
       </ul>
       <p>A drone shoot usually takes days or weeks to schedule. This takes a day.</p>
+      <p>Texas today: counties with public parcel data, using the sharpest public aerial photo (30 cm where the state has flown it) and lidar terrain where it exists. Other US states and Europe on request: we check your parcel first and you only pay if we can make it.</p>
+      <p>Not sure yet? Choose the free preview: one watermarked still of your parcel within 24 hours.</p>
     </aside>
   </div>
 </section>

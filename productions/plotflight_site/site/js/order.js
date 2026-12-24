@@ -14,6 +14,38 @@
   if (pkg && sel.querySelector('option[value="' + pkg.replace(/[^a-z0-9_-]/gi, '') + '"]')) sel.value = pkg;
   else if (!pkg) sel.value = 'land';
 
+  // Package-dependent parts: kit (single orders only), free preview copy, live total.
+  var kit = document.getElementById('f-kit');
+  var kitRow = document.getElementById('f-kit-row');
+  var total = document.getElementById('f-total');
+  var prevNote = document.getElementById('f-preview-note');
+  var payNote = document.getElementById('f-paynote');
+  var sym = total.getAttribute('data-symbol') || '$';
+  var kitFor = (kit.getAttribute('data-for') || '').split(' ');
+  function fmt(n) { return sym + (Math.round(n) === n ? String(n) : n.toFixed(2)); }
+  function isPreview() { return sel.value === 'preview'; }
+  function btnText() { return isPreview() ? 'Send my free preview' : 'Send my order'; }
+  function update() {
+    var opt = sel.options[sel.selectedIndex];
+    var kitOk = kitFor.indexOf(sel.value) !== -1;
+    kitRow.hidden = !kitOk; kit.disabled = !kitOk;
+    if (!kitOk) kit.checked = false;
+    prevNote.hidden = !isPreview();
+    payNote.textContent = isPreview() ? 'Free: nothing to pay, now or later.' : 'Nothing is charged now: you only pay once we confirm we can make it.';
+    if (!btn.disabled) btn.textContent = btnText();
+    var price = opt.getAttribute('data-price');
+    total.textContent = '';
+    if (isPreview()) { total.textContent = 'Free · no payment'; return; }
+    if (price === '' || price === null) { total.textContent = 'Custom price: we reply with a quote'; return; }
+    var sum = Number(price) + (kit.checked ? Number(kit.getAttribute('data-price')) : 0);
+    var unit = opt.getAttribute('data-unit');
+    total.appendChild(document.createTextNode('Total after our check: '));
+    var b = document.createElement('b'); b.textContent = fmt(sum) + (unit ? ' per ' + unit : ''); total.appendChild(b);
+  }
+  sel.addEventListener('change', update);
+  kit.addEventListener('change', update);
+  update();
+
   function show(kind, title, text, withMail) {
     box.hidden = false;
     box.className = 'status ' + kind;
@@ -51,7 +83,7 @@
     var payload = {
       name: val('name'), email: val('email'), role: val('role'), country: val('country'),
       address: val('address'), county: val('county'), listingUrl: listing || null,
-      package: val('package'), notes: val('notes'), consent: true,
+      package: val('package'), kit: !kit.disabled && kit.checked, notes: val('notes'), consent: true,
       page: location.pathname + location.search, referrer: document.referrer || null,
       lang: navigator.language || null,
     };
@@ -64,13 +96,15 @@
         if (res.j.payUrl && /^https:\/\//.test(res.j.payUrl)) {
           show('ok', 'Order received', 'Taking you to secure payment…', false);
           setTimeout(function () { location.href = res.j.payUrl; }, 1200);
+        } else if (payload.package === 'preview') {
+          show('ok', 'Request received', 'Your free still arrives by email within 24 hours.', false);
         } else {
           show('ok', 'Order received' + (res.j.id ? ' · #' + String(res.j.id).slice(0, 12) : ''),
             'We check your parcel and email you within a few hours; you only pay once we confirm we can make it.', false);
         }
       })
       .catch(function (err) {
-        btn.disabled = false; btn.textContent = 'Send my order';
+        btn.disabled = false; btn.textContent = btnText();
         if (err && err.user) { show('err', 'Please check your order', err.user, false); return; }
         show('err', 'Your order did not go through', 'Sorry, something went wrong on our side. Your details are still in the form, so you can try again, or email us the address and package and we will take it from there.', true);
       });

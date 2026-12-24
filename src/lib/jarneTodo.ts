@@ -14,6 +14,7 @@ import * as apifyStore from "./apifyStore.js";
 import * as clipping from "./clipping.js";
 import * as crashExplainer from "./crashExplainer.js";
 import * as games from "./games.js";
+import * as plotflightTodo from "./plotflightTodo.js";
 import * as siteMarketing from "./siteMarketing.js";
 import * as youtubeVerify from "./youtubeVerify.js";
 
@@ -39,6 +40,8 @@ export const TODO_PROVIDERS: { module: string; business: string; jarneTodo: () =
   { module: "apifyStore", business: apifyStore.BUSINESS_ID, jarneTodo: () => apifyStore.jarneTodo() },
   { module: "clipping", business: clipping.BUSINESS_ID, jarneTodo: () => clipping.jarneTodo() },
   { module: "games", business: games.BUSINESS_ID, jarneTodo: () => games.jarneTodo() },
+  // PlotFlight (24 Dec): domain, Stripe links, Resend, Fiverr/Upwork; derived from the real state.
+  { module: "plotflightTodo", business: plotflightTodo.BUSINESS_ID, jarneTodo: () => plotflightTodo.jarneTodo() },
   // 22 Dec: a YouTube channel whose thumbnails come back 403 needs Jarne's phone (one entry per business with a channel).
   ...youtubeVerify.YOUTUBE_BUSINESSES.map((business) => ({ module: "youtubeVerify", business, jarneTodo: () => youtubeVerify.jarneTodo(business) })),
   // Marketing & SEO (15 Dec): one entry per business with a website (derived), for the ranking-data proposal.
