@@ -179,6 +179,8 @@ export const followUpDue = (sentAt: Date, now: Date, timeZone: string) => localD
 export function followUpEmail(first: { subject: string; sentAt: Date }, lead: { firmName: string; focus?: string | null; country: string }, timeZone: string, variant: DraftVariant | null = null): { subject: string; body: string } {
   const day = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long" }).format(first.sentAt);
   const what = lead.focus ? focusPhrase(lead.focus).replace(/ cases$/, " case") : "crash case";
+  // 24 Dec (Claude's mail read): "how the crash case happened" read wrong; the plain follow-up says "how the crash happened".
+  const how = lead.focus ? what : "crash";
   // 22 Dec: a lead in arm B (v3) was offered the free preview; the follow-up repeats that offer, not the demo.
   if (variant === "v3") return { subject: first.subject, body: [
     `Hi ${shortFirmName(lead.firmName)} team,`,
@@ -188,9 +190,9 @@ export function followUpEmail(first: { subject: string; sentAt: Date }, lead: { 
     "Should I send the link?",
   ].join("\n") };
   const body = [
-    `Hi ${lead.firmName} team,`,
+    `Hi ${shortFirmName(lead.firmName)} team,`,
     "",
-    `A short follow-up on my note from ${day}. Where firms use these most: a demand package or mediation, so the other side sees how the ${what} happened instead of reading it. Built only from your facts, labelled as an illustration.`,
+    `A short follow-up on my note from ${day}. Where firms use these most: a demand package or mediation, so the other side sees how the ${how} happened instead of reading it. Built only from your facts, labelled as an illustration.`,
     "",
     "Should I send the short demo, or is this not a fit right now?",
   ].join("\n");

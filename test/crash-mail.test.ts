@@ -177,3 +177,12 @@ describe("draftSystem: the instructions per version", () => {
     expect(draftSystem("v1")).not.toBe(t);
   });
 });
+
+describe("follow-up wording (24 Dec, Claude's mail read)", () => {
+  it("greets with the short firm name and says 'how the crash happened' without a focus", () => {
+    const f = followUpEmail({ subject: "s", sentAt: new Date("2026-12-17T15:00:00Z") }, { firmName: "The Allen Firm, PLLC", country: "US" }, "America/Chicago");
+    expect(f.body).toMatch(/^Hi Allen Firm team,/);
+    expect(f.body).toContain("how the crash happened");
+    expect(f.body).not.toContain("crash case happened");
+  });
+});
