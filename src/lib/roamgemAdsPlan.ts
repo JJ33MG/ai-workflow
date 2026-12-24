@@ -428,3 +428,17 @@ export function reviewOf(live: LiveTree): ReviewLine[] {
     return { id: a.id, name: a.name, effectiveStatus: a.effective_status ?? "", notes: notes.map((n) => n.slice(0, 300)).slice(0, 6) };
   });
 }
+
+/** 24 Dec: put plans (route + ready trip) onto the approved videos by name; text and video stay as Jarne approved them. */
+export function mergeAdPlans(videos: ChosenAdVideo[], plans: Record<string, unknown>): { ok: true; videos: ChosenAdVideo[]; unknown: string[] } | { ok: false; error: string } {
+  const names = new Set(videos.map((v) => v.name));
+  const bad: string[] = [];
+  const out = videos.map((v) => {
+    if (!(v.name in plans)) return v;
+    const plan = validPlan(plans[v.name]);
+    if (!plan) { bad.push(v.name); return v; }
+    return { ...v, plan };
+  });
+  if (bad.length) return { ok: false, error: `ongeldig plan: ${bad.join(", ")}` };
+  return { ok: true, videos: out, unknown: Object.keys(plans).filter((k) => !names.has(k)) };
+}

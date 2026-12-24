@@ -37,3 +37,17 @@ describe("recent changes for every agent (Jarne, 24 Dec: agents must stay up to 
     expect(recentChanges(entries, "2026-12-28", { business: "roadgem" }).done.map((e) => e.id)).toEqual(["1", "3"]);
   });
 });
+
+describe("merging ad plans into the approved videos (24 Dec, landing on the trip)", () => {
+  it("adds each plan to its video by name, keeps text and video, refuses an invalid plan", async () => {
+    const { mergeAdPlans } = await import("../src/lib/roamgemAdsPlan.js");
+    const videos = [{ name: "story-dolomites", videoUrl: "https://x/a.mp4", primaryText: "Pay the vignette?", plan: { from: "Munich", to: "Ortisei", days: 3, vehicle: "car" } }, { name: "story-split", videoUrl: "https://x/b.mp4", primaryText: "Old road" }];
+    const r = mergeAdPlans(videos as any, { "story-dolomites": { from: "Munich", to: "Ortisei", days: 3, vehicle: "car", tripId: "cmxz1n6hf00wyb39s6rgpbxe9" }, "story-unknown": { to: "X", days: 1, vehicle: "car" } });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.videos[0]).toMatchObject({ name: "story-dolomites", primaryText: "Pay the vignette?", plan: { tripId: "cmxz1n6hf00wyb39s6rgpbxe9" } });
+    expect(r.videos[1]).toEqual(videos[1]);
+    expect(r.unknown).toEqual(["story-unknown"]);
+    expect(mergeAdPlans(videos as any, { "story-split": { days: 99 } }).ok).toBe(false);
+  });
+});

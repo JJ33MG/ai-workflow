@@ -23,7 +23,7 @@ import { TODO_TICKS_KEY, jarneTodoGroups } from "./lib/jarneTodo.js";
 import { adsFullView } from "./agents/roamgemAdsView.js";
 import { parseCreditBody, plannerWatchView } from "./agents/plannerWatch.js";
 import { ANTHROPIC_CREDIT_KEY } from "./lib/plannerWatch.js";
-import { parseChosenVideos, pickAdVideos } from "./lib/roamgemAdsPlan.js";
+import { type ChosenAdVideo, mergeAdPlans, parseChosenVideos, pickAdVideos } from "./lib/roamgemAdsPlan.js";
 import { ADS_SETTINGS_KEY, adsSettings, type AdsSettings } from "./lib/roamgemAds.js";
 import { routifyEventMessage, routifyTokenOk } from "./lib/routifyEvents.js";
 import { decide, resendPending } from "./lib/approvals.js";
@@ -204,6 +204,17 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
     await setSetting(ADS_SETTINGS_KEY, { ...raw, videos: parsed.videos });
     res.json({ videos: pickAdVideos([], parsed.videos).videos });
+  });
+  // 24 Dec (Jarne: "doe alles maar ja", marketing point 1): add each ad's ready trip (plans { name: { from, to, days,
+  // vehicle, tripId } }) to the approved videos; the text and video stay as approved. Then POST /api/roamgem/ads/links.
+  app.post("/api/roamgem/ads/plans", requireAdmin, async (req, res) => {
+    const plans = (req.body as { plans?: unknown })?.plans;
+    if (!plans || typeof plans !== "object") { res.status(400).json({ error: "plans: { <advertentienaam>: { to, days, vehicle, tripId? } } is verplicht" }); return; }
+    const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
+    const r = mergeAdPlans((raw.videos as ChosenAdVideo[] | undefined) ?? [], plans as Record<string, unknown>);
+    if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+    await setSetting(ADS_SETTINGS_KEY, { ...raw, videos: r.videos });
+    res.json({ videos: r.videos.map((v) => ({ name: v.name, plan: v.plan ?? null })), unknown: r.unknown });
   });
   // 23 Dec (Jarne: "puntje 1 moet je aanpassen"): move the running ads to their video's landing link (a new creative per
   // changed ad, Meta reviews it again). Never switches anything on or off, never touches budget, cap or targeting.
