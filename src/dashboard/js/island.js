@@ -89,7 +89,10 @@ export function layoutIsland(model) {
     let done = false;
     for (const [i, p] of PLOTS.entries()) {
       if (used.has(i)) continue;
-      if (place(e.key, text, [[cornerOf(p), false], [topOf(p), true]])) { fp[e.key] = p; used.add(i); done = true; break; }
+      // 24 Dec (PlotFlight, the 9th extra): more spots per plot before giving up on a clear tag.
+      const c = cornerOf(p), t = topOf(p);
+      const spots = [[c, false], [t, true], [topOf(p, 46), true], [[c[0] - 22, c[1]], false], [[c[0] + 22, c[1]], false], [cornerOf(p, 14), false], [[t[0] - 24, t[1]], true], [[t[0] + 24, t[1]], true]];
+      if (place(e.key, text, spots)) { fp[e.key] = p; used.add(i); done = true; break; }
     }
     if (!done) { // no plot with a free spot for the tag: take the first free plot anyway
       const i = PLOTS.findIndex((_, j) => !used.has(j));

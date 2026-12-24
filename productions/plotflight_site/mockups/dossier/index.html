@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlotFlight — Property flyover and sourced fact sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Direction 3 · Dossier. Brand name lives in BRAND (script at the bottom). */
+:root{
+  --bg:#eef0ec; --sheet:#ffffff; --ink:#14243a; --ink-2:#55606e; --hair:#d9ddd6; --green:#1d6b4f; --green-soft:#e3efe8;
+  --amber:#a15c07; --amber-soft:#fbefdc;
+  --serif:'Newsreader',Georgia,serif; --sans:'Public Sans',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit}
+.wrap{max-width:1160px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+.label{font:600 11px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.src{display:inline-flex;align-items:center;gap:6px;font:500 12px/1.3 var(--sans);color:var(--green)}
+.src:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}
+.src.miss{color:var(--amber)}.src.miss:before{background:var(--amber)}
+h2{font:500 clamp(30px,3.6vw,46px)/1.1 var(--serif);letter-spacing:-.01em}
+.btn{display:inline-block;background:var(--ink);color:#fff;font:600 14px/1 var(--sans);padding:14px 20px;border-radius:4px;text-decoration:none}
+.btn.line{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+
+header{background:var(--sheet);border-bottom:1px solid var(--hair)}
+header .wrap{display:flex;justify-content:space-between;align-items:center;height:64px;gap:14px}
+.logo{display:flex;align-items:center;gap:10px;font:600 20px/1 var(--serif);text-decoration:none}
+.logo b{display:grid;place-items:center;width:28px;height:28px;border-radius:4px;background:var(--green);color:#fff;font:700 13px/1 var(--sans)}
+header nav{display:flex;gap:24px;font-size:14px;align-items:center}
+header nav a{text-decoration:none}
+@media(max-width:760px){header nav a:not(.btn){display:none}}
+
+/* hero = sheet */
+.hero{padding:clamp(28px,5vw,64px) 0 clamp(40px,6vw,80px)}
+.intro{display:grid;grid-template-columns:1fr auto;gap:30px;align-items:end;margin-bottom:28px}
+.intro h1{font:500 clamp(36px,5vw,64px)/1.04 var(--serif);letter-spacing:-.015em;max-width:760px}
+.intro p{margin-top:14px;font-size:18px;color:var(--ink-2);max-width:640px}
+.intro .act{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:860px){.intro{grid-template-columns:1fr}}
+.doc{background:var(--sheet);border:1px solid var(--hair);border-radius:6px;box-shadow:0 1px 0 var(--hair),0 18px 40px -24px rgba(20,36,58,.35)}
+.doc-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 22px;border-bottom:1px solid var(--hair)}
+.doc-head .t{font:600 15px/1.3 var(--sans)}
+.doc-head .t small{display:block;font-weight:400;color:var(--ink-2);font-size:13px}
+.stamp{font:700 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--amber);border:1.5px solid var(--amber);padding:6px 8px;border-radius:3px}
+.doc-body{display:grid;grid-template-columns:1.25fr 1fr;gap:0}
+.doc-media{padding:18px;border-right:1px solid var(--hair)}
+.doc-media img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:3px}
+.doc-media .cap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink-2);margin-top:8px}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.thumbs img{aspect-ratio:16/9;object-fit:cover;border-radius:2px}
+.doc-facts{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+.fc{padding:16px 18px;border-bottom:1px solid var(--hair)}
+.fc:nth-child(odd){border-right:1px solid var(--hair)}
+.fc .v{font:500 22px/1.2 var(--serif);margin:6px 0 8px}
+.fc .v small{display:block;font:400 13px/1.4 var(--sans);color:var(--ink-2);margin-top:2px}
+.doc-foot{padding:12px 22px;font-size:12px;color:var(--ink-2);border-top:1px solid var(--hair);background:#fafbf9;border-radius:0 0 6px 6px}
+@media(max-width:900px){.doc-body{grid-template-columns:1fr}.doc-media{border-right:0;border-bottom:1px solid var(--hair)}}
+@media(max-width:440px){.doc-facts{grid-template-columns:1fr}.fc:nth-child(odd){border-right:0}}
+
+section{padding:clamp(56px,8vw,100px) 0;border-top:1px solid var(--hair)}
+.sh{display:grid;grid-template-columns:260px 1fr;gap:30px;margin-bottom:40px}
+.sh p{color:var(--ink-2);font-size:17px;max-width:620px;margin-top:10px}
+@media(max-width:860px){.sh{grid-template-columns:1fr;gap:8px}}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--sheet);border:1px solid var(--hair);border-radius:6px;padding:24px}
+.steps .n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--green-soft);color:var(--green);font:700 14px/1 var(--sans)}
+.steps h3{font:600 18px/1.3 var(--sans);margin:16px 0 6px}
+.steps p{color:var(--ink-2);font-size:15px}
+.steps .out{margin-top:16px;padding-top:14px;border-top:1px solid var(--hair);font-size:13px;color:var(--ink)}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+
+/* example */
+.ex{display:grid;grid-template-columns:1.6fr .7fr;gap:18px;align-items:start}
+.ex .card{padding:12px}
+.ex img{width:100%;border-radius:3px}
+.ex .wide img{aspect-ratio:16/9;object-fit:cover}
+.ex .tall img{aspect-ratio:9/16;object-fit:cover}
+.ex .cap{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink-2);padding:10px 4px 2px}
+.ex .cap b{color:var(--amber);letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+@media(max-width:760px){.ex{grid-template-columns:1fr}.ex .tall{max-width:320px}}
+
+/* contents */
+.contents{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.ci{background:var(--sheet);border:1px solid var(--hair);border-radius:6px;padding:18px}
+.ci h3{font:600 16px/1.3 var(--sans);margin:6px 0 6px}
+.ci p{color:var(--ink-2);font-size:14px;margin-bottom:12px}
+@media(max-width:960px){.contents{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.contents{grid-template-columns:1fr}}
+
+/* pricing */
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.plan{background:var(--sheet);border:1px solid var(--hair);border-radius:6px;overflow:hidden}
+.plan .ph{padding:20px 24px;border-bottom:1px solid var(--hair)}
+.plan .ph h3{font:500 26px/1.1 var(--serif)}
+.plan .ph p{color:var(--ink-2);font-size:14px;margin-top:4px}
+.plan table{width:100%;border-collapse:collapse}
+.plan td{padding:16px 24px;border-bottom:1px solid var(--hair);vertical-align:middle}
+.plan td small{display:block;color:var(--ink-2);font-size:13px}
+.plan td.p{text-align:right;font:500 30px/1 var(--serif);white-space:nowrap}
+.plan .pf{padding:14px 24px;font-size:13px;color:var(--ink-2)}
+.plan.agency .ph{background:var(--ink);color:#fff}.plan.agency .ph p{color:#c4cbd5}
+.terms{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px}
+.terms .card{padding:18px 20px;font-size:14px;color:var(--ink-2)}
+.terms .card b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+@media(max-width:860px){.plans,.terms{grid-template-columns:1fr}}
+
+/* trust */
+.ledger{background:var(--sheet);border:1px solid var(--hair);border-radius:6px;overflow:hidden}
+.ledger table{width:100%;border-collapse:collapse;font-size:14px}
+.ledger th,.ledger td{text-align:left;padding:13px 20px;border-bottom:1px solid var(--hair);vertical-align:top}
+.ledger th{font:600 11px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);background:#fafbf9}
+.ledger td:first-child{font-weight:600;white-space:nowrap}
+.promises{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:18px}
+.promises .card h3{font:500 22px/1.2 var(--serif);margin-bottom:6px}
+.promises .card p{color:var(--ink-2);font-size:15px}
+@media(max-width:760px){.promises{grid-template-columns:1fr}.ledger thead{display:none}.ledger tr{display:block;border-bottom:1px solid var(--hair);padding:10px 0}.ledger td{display:block;border:0;padding:3px 18px}}
+
+/* faq */
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.faq .card h3{font:600 17px/1.35 var(--sans);margin-bottom:6px}
+.faq .card p{color:var(--ink-2);font-size:15px}
+@media(max-width:760px){.faq{grid-template-columns:1fr}}
+
+footer{background:var(--sheet);border-top:1px solid var(--hair);padding:36px 0 48px;font-size:13px;color:var(--ink-2)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px}
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+  <a class="logo" href="#"><b>PF</b><span data-brand>PlotFlight</span></a>
+  <nav><a href="#how">How it works</a><a href="#contents">Fact sheet</a><a href="#pricing">Pricing</a><a href="#sources">Sources</a><a class="btn" href="#pricing">Order</a></nav>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <div class="intro">
+    <div>
+      <div class="label">Property flyover &amp; fact sheet</div>
+      <h1 style="margin-top:12px">Everything a buyer asks about a property, on one page. With a 3D flyover.</h1>
+      <p>Made from official public data: cadastre, lidar elevation, aerial photos and public registers. Each fact names its source. Delivered within 24 hours.</p>
+    </div>
+    <div class="act"><a class="btn" href="#pricing">Order from $49</a><a class="btn line" href="#example">View example</a></div>
+  </div>
+
+  <article class="doc" aria-label="Example fact sheet">
+    <div class="doc-head">
+      <div class="t">Lot 31-A, Ranches of Brushy Top · Blanco County, Texas<small>30.1668° N, 98.4136° W · vacant rural land</small></div>
+      <span class="stamp">Example sheet</span>
+    </div>
+    <div class="doc-body">
+      <div class="doc-media">
+        <img src="../img/16x9_t22s.jpg" alt="3D flyover still of the parcel with its boundary in gold">
+        <div class="cap"><span>Flyover video · 40 s · 16:9 and 9:16</span><span>Frame at 0:22</span></div>
+        <div class="thumbs"><img src="../img/16x9_t1s.jpg" alt=""><img src="../img/16x9_t10s.jpg" alt=""><img src="../img/16x9_t35s.jpg" alt=""></div>
+      </div>
+      <div class="doc-facts">
+        <div class="fc"><div class="label">Size</div><div class="v">15.0 acres<small>Deed: 16.71 acres</small></div><span class="src">County parcel layer (TxGIO)</span></div>
+        <div class="fc"><div class="label">Elevation</div><div class="v">1,520–1,750 ft<small>~230 ft rise across the lot</small></div><span class="src">USGS 3DEP 1 m lidar</span></div>
+        <div class="fc"><div class="label">Road frontage</div><div class="v">Brushy Ridge Trail<small>South side</small></div><span class="src">USGS The National Map</span></div>
+        <div class="fc"><div class="label">Nearest town</div><div class="v">Blanco, TX<small>Approx. 6 mi drive</small></div><span class="src">Road network distance</span></div>
+        <div class="fc"><div class="label">Improvements</div><div class="v">$0<small>Vacant land</small></div><span class="src">2026 appraisal roll</span></div>
+        <div class="fc"><div class="label">Imagery</div><div class="v">January 2021<small>30 cm aerial photo</small></div><span class="src">TxGIO StratMap orthoimagery</span></div>
+        <div class="fc"><div class="label">Flood zone</div><div class="v">Not checked<small>In this example only</small></div><span class="src miss">FEMA NFHL · in every order</span></div>
+        <div class="fc"><div class="label">Soil / septic</div><div class="v">Not checked<small>In this example only</small></div><span class="src miss">USDA Web Soil Survey · in orders</span></div>
+      </div>
+    </div>
+    <div class="doc-foot">Boundary is the appraisal-district GIS outline, not a survey. Terrain height exaggerated 1.3× in the video.</div>
+  </article>
+</div></div>
+
+<section id="how"><div class="wrap">
+  <div class="sh"><div class="label">01 · How it works</div><div><h2>Three steps, one working day.</h2></div></div>
+  <div class="steps">
+    <div class="card"><span class="n">1</span><h3>Send the address or parcel number</h3><p>APN, cadastral number or street address, and the country.</p><div class="out">You send: address or parcel ID</div></div>
+    <div class="card"><span class="n">2</span><h3>We research and render</h3><p>We pull the boundary, terrain and photos from official sources and check that country's own registers for every fact.</p><div class="out">We use: cadastre, lidar, orthophoto, registers</div></div>
+    <div class="card"><span class="n">3</span><h3>You receive the files</h3><p>Flyover video in 16:9 and 9:16 and the fact sheet as a PDF, ready for your listing.</p><div class="out">You get: 2 MP4 files + 1 PDF, within 24 h</div></div>
+  </div>
+</div></section>
+
+<section id="example"><div class="wrap">
+  <div class="sh"><div class="label">02 · Example</div><div><h2>The example video, frame by frame.</h2><p>Our own demo on a real 15-acre parcel in Texas. It is not a customer order.</p></div></div>
+  <div class="ex">
+    <div class="card wide"><img src="../img/16x9_t10s.jpg" alt="Approach with size card"><div class="cap"><span>0:10 · approach and size</span><b>Example</b></div></div>
+    <div class="card tall"><img src="../img/9x16_t22s.jpg" alt="Vertical version with three fact cards"><div class="cap"><span>0:22 · vertical 9:16</span><b>Example</b></div></div>
+  </div>
+</div></section>
+
+<section id="contents"><div class="wrap">
+  <div class="sh"><div class="label">03 · The fact sheet</div><div><h2>What is in the fact sheet.</h2><p>Each line carries its source. If a country does not publish a fact, the sheet says it is missing; we never fill it in.</p></div></div>
+  <div class="contents">
+    <div class="ci"><div class="label">Hazard</div><h3>Flood zone</h3><p>Official flood zone and other natural risks.</p><span class="src">FEMA NFHL · national flood maps</span></div>
+    <div class="ci"><div class="label">Terrain</div><h3>Slope &amp; buildable area</h3><p>Elevation range, steep parts and the flatter share of the lot.</p><span class="src">Lidar elevation models</span></div>
+    <div class="ci"><div class="label">Access</div><h3>Road frontage</h3><p>Which road touches the lot and on which side.</p><span class="src">Official road networks</span></div>
+    <div class="ci"><div class="label">Ground</div><h3>Soil &amp; septic</h3><p>Soil type and septic suitability where published.</p><span class="src">USDA Web Soil Survey · soil maps</span></div>
+    <div class="ci"><div class="label">Money</div><h3>Value &amp; tax</h3><p>Assessed value and property tax where public.</p><span class="src">County and national registers</span></div>
+    <div class="ci"><div class="label">Location</div><h3>Nearby towns</h3><p>Closest towns and approximate drive distance.</p><span class="src">Road network distance</span></div>
+    <div class="ci"><div class="label">Boundary</div><h3>Size &amp; parcel ID</h3><p>GIS size, deeded size when they differ, parcel number.</p><span class="src">Cadastre · parcel layers</span></div>
+    <div class="ci"><div class="label">Local rules</div><h3>Country specifics</h3><p>For example zoning, or Flanders' flood and disclosure scores.</p><span class="src">That country's own registers</span></div>
+  </div>
+</div></section>
+
+<section id="pricing"><div class="wrap">
+  <div class="sh"><div class="label">04 · Pricing</div><div><h2>Per property, or in bundles.</h2></div></div>
+  <div class="plans">
+    <div class="plan">
+      <div class="ph"><h3>Private sellers</h3><p>Selling your own home or land</p></div>
+      <table>
+        <tr><td><b>Home neighbourhood video</b><small>Home and surroundings + fact sheet</small></td><td class="p">$49</td></tr>
+        <tr><td><b>Land parcel video</b><small>Boundary, terrain, access + full fact sheet</small></td><td class="p">$99</td></tr>
+      </table>
+      <div class="pf">Per property · both formats · within 24 h</div>
+    </div>
+    <div class="plan agency">
+      <div class="ph"><h3>Agencies &amp; land investors</h3><p>Estate agencies, land brokers and investors in the US and Europe</p></div>
+      <table>
+        <tr><td><b>10 videos</b><small>$39 per property · your logo on every video</small></td><td class="p">$390</td></tr>
+        <tr><td><b>25 videos</b><small>$31.60 per property · your logo on every video</small></td><td class="p">$790</td></tr>
+      </table>
+      <div class="pf">Credits work for homes and land · fact sheet included</div>
+    </div>
+  </div>
+  <div class="terms">
+    <div class="card"><b>Delivered within 24 h</b>From your order to video and fact sheet.</div>
+    <div class="card"><b>Launch price</b>These prices are for our first 20 customers.</div>
+    <div class="card"><b>Money back</b>If the video is not right, we redo it or refund you in full.</div>
+  </div>
+</div></section>
+
+<section id="sources"><div class="wrap">
+  <div class="sh"><div class="label">05 · Sources &amp; promises</div><div><h2>Where the facts come from.</h2><p>We are a new service, so this page has no testimonials. Instead: the data we use and what we promise.</p></div></div>
+  <div class="ledger"><table>
+    <thead><tr><th>Data</th><th>United States</th><th>Europe (examples)</th></tr></thead>
+    <tr><td>Boundary</td><td>County parcel layers and appraisal districts</td><td>Geopunt (Flanders), Kadaster (NL), BEV (Austria)</td></tr>
+    <tr><td>Terrain</td><td>USGS 3DEP lidar</td><td>National elevation models</td></tr>
+    <tr><td>Imagery</td><td>USDA NAIP, state orthophotos</td><td>National orthophotos</td></tr>
+    <tr><td>Flood</td><td>FEMA National Flood Hazard Layer</td><td>National flood maps</td></tr>
+    <tr><td>Soil</td><td>USDA NRCS Web Soil Survey</td><td>National soil data</td></tr>
+  </table></div>
+  <div class="promises">
+    <div class="card"><h3>Marked as example</h3><p>Every video on this page is our own example on a real parcel, labelled so.</p></div>
+    <div class="card"><h3>Honest about limits</h3><p>Not a drone video and not a survey. The imagery date and the boundary source are on screen.</p></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <div class="sh"><div class="label">06 · FAQ</div><div><h2>Common questions.</h2></div></div>
+  <div class="faq">
+    <div class="card"><h3>Is it a drone video?</h3><p>No. It is a 3D render from lidar terrain and official aerial photos, similar to Google Earth. Trees and buildings are part of the photo.</p></div>
+    <div class="card"><h3>How exact is the boundary?</h3><p>It is the official GIS outline from the county or cadastre. Close, but not a legal survey.</p></div>
+    <div class="card"><h3>Which countries do you cover?</h3><p>The US and European countries with open map data, each with its own registers and rules.</p></div>
+    <div class="card"><h3>May I use it in listings and ads?</h3><p>Yes: listing sites, your website and social media. Agency bundles carry your logo.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap"><span><span data-brand>PlotFlight</span> · Property flyovers and sourced fact sheets</span><span>hello@<span data-brand-domain>plotflight</span>.com · Terms · Privacy</span></div></footer>
+
+<script>
+const BRAND = 'PlotFlight';
+document.querySelectorAll('[data-brand]').forEach(e => e.textContent = BRAND);
+document.querySelectorAll('[data-brand-domain]').forEach(e => e.textContent = BRAND.toLowerCase());
+document.title = document.title.replace('PlotFlight', BRAND);
+</script>
+</body>
+</html>

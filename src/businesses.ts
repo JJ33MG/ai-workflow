@@ -335,6 +335,21 @@ export const BUSINESSES: BusinessDefinition[] = [
     keepRunning: ["crash-explainer:purge_files"],
   },
   {
+    // Jarne, 24 Dec (on the drone-free flyover proof): "begin maar te bouwen aan de website; heel veel mensen kunnen dit
+    // gebruiken, zowel grote vastgoedbedrijven als particulieren; de marketing en de SEO gaan heel belangrijk zijn; cold
+    // e-mails ook; en Fiverr en Upwork". Name chosen by Jarne: "Plot flight is good." `site` is added once plotflight.com
+    // is live, so its marketing + SEO strategist starts on a real site.
+    id: "plotflight",
+    name: "PlotFlight",
+    kind: "Dienst (3D-perceelvideo's)",
+    description: "3D-flyovervideo's van percelen en woningen zonder drone, gemaakt uit officiële open kaartdata (kadaster, lidar-hoogte, luchtfoto's), met een fiche van 1 pagina met per feit de bron (overstromingszone, bebouwbaar deel, wegfront, bodem, waarde en belasting, voorzieningen). Per land de eigen bronnen en regels. Bundels voor makelaars en grondbeleggers, per woning of perceel voor particulieren.",
+    phase: 3,
+    channels: ["plotflight.com (in opbouw)", "Fiverr en Upwork (account door Jarne)", "Koude e-mail naar grondmakelaars en -beleggers (eigen mailbox voorgesteld)", "SEO (land listing video, drone video for land, per staat en per land)", "Meta- en YouTube-reclame binnen een budget van Jarne"],
+    targetCents: [0, 150_000],
+    launching: "site in opbouw sinds 24 dec; eerst de VS (grondbeleggers), dan Vlaanderen en andere landen met open kadasterdata",
+    plan: "Proefvideo Blanco County (Texas) goedgekeurd als basis (24 dec); v2 met extra perceelinfo en fiche in de maak. Daarna: site (Jarne kiest uit 3 stijlen), Stripe-betaallinks, bestelformulier, voorbeeldgalerij, SEO-pagina's; Fiverr/Upwork-gigs; koude mail; per bestelling een volledig dossier volgens de regels van dat land (CLAUDE.md, Parcel videos).",
+  },
+  {
     id: "roadgem",
     name: "RoamGem",
     kind: "App",
