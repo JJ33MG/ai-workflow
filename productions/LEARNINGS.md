@@ -372,6 +372,7 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   (5 story ads) is live since 22 Dec evening but still in review/learning: 6 impressions, 0 clicks, EUR 0 spent, 14
   visits from the ad links (likely Meta's link check). Nothing to learn per ad yet; first real read after 2-3 days of
   spend. Tonight 4 new story routes in regions with no RoamGem video (south Spain, Provence, central Europe, one more).
+- 24 Dec 2026 (ads read 03:50 UTC): of the 5 story ads, story-dolomites (the "pay the vignette or not" trade-off) took €7.99 of the spend and brought 116 tracked visits and the only 2 real trips; hallstatt €2 / 44 visits / 0 trips; lagos, braies, split barely served. Meta puts the money on the trade-off hook, and it converts. So tonight's 4 stories (48-51) each open on a concrete money/time trade-off from the trip page (Slovenian vignette at Bled, Swiss vignette, French tolls vs. small roads, and one more).
 
 ## What If
 
