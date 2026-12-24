@@ -27,7 +27,7 @@ export const shortName = (name) => String(name ?? "").replace(/\s*\([^)]*\)\s*$/
 
 // Businesses with a page of their own in the menu; any other opens its page under Alle bedrijven.
 const PAGE = {
-  roadgem: "routify", "crash-explainer": "crash", "apify-store": "apify", "copy-trade": "copytrade", beleggen: "invest", games: "games",
+  roadgem: "routify", "crash-explainer": "crash", "apify-store": "apify", plotflight: "plotflight", "copy-trade": "copytrade", beleggen: "invest", games: "games",
   clipping: "clips", "cartoon-content": "videos", "black-box-files": "videos", whatif: "videos",
 };
 /** Where the button on a building's card goes: { section } or { business }. */

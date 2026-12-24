@@ -15,6 +15,7 @@ export const LABEL = {
   invest: "Beleggen",
   games: "Games",
   apify: "Datawinkel",
+  plotflight: "PlotFlight",
   ideas: "Ideeënlab",
   decisions: "Beslissingen",
   todo: "Mijn to-do",
@@ -50,7 +51,7 @@ const GROUPS = [
   { id: "crash", label: "Crash Explainer", short: "Crash", pages: ["crash"] },
   { id: "routify", label: "RoamGem", short: "RoamGem", pages: ["routify"] },
   { id: "video", label: "Video's", short: "Video's", pages: ["videos", "youtube", "clips"] },
-  { id: "proeven", label: "Proeven", short: "Proeven", pages: ["copytrade", { label: "Swing", section: "copytrade", target: "fold-swing" }, "invest", { label: "Rustige belegger", section: "invest", target: "fold-robo" }, "games", "apify", "ideas"] },
+  { id: "proeven", label: "Proeven", short: "Proeven", pages: ["copytrade", { label: "Swing", section: "copytrade", target: "fold-swing" }, "invest", { label: "Rustige belegger", section: "invest", target: "fold-robo" }, "games", "apify", "plotflight", "ideas"] },
   {
     id: "more",
     label: "Meer",

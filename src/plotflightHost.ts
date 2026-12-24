@@ -9,7 +9,7 @@ import { getSetting, updateSetting } from "./db.js";
 import { agentLogger } from "./lib/logger.js";
 import { urgent } from "./lib/notify.js";
 import { config } from "./config.js";
-import { type DeliveredFile, type MailParts, deliveryEmail, orderReceivedEmail, sitePathFor, validateOrder, type PlotOrder } from "./lib/plotflight.js";
+import { type DeliveredFile, type MailParts, type Package, confirmEmail, deliveryEmail, orderReceivedEmail, payLinkFor, sitePathFor, validateOrder, type PlotOrder } from "./lib/plotflight.js";
 
 export const PLOTFLIGHT_HOSTS = (process.env.PLOTFLIGHT_HOSTS ?? "plotflight.com").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 export const SITE_DIR = path.resolve("productions/plotflight_site/site");
@@ -39,6 +39,11 @@ export function plotflightHost(hosts: string[] = PLOTFLIGHT_HOSTS): RequestHandl
     sendSite(p, res, () => res.status(404).type("text/plain").send("Not found"));
   };
 }
+
+export const SETTINGS_KEY = "plotflight.settings";
+export const PRICES: Record<Package, string> = { home: "$49", land: "$99", bundle10: "$390", bundle25: "$790", custom: "a quote" };
+export interface PlotSettings { payLinks: Partial<Record<Package, string>> }
+export async function plotSettings(): Promise<PlotSettings> { return (await getSetting<PlotSettings>(SETTINGS_KEY)) ?? { payLinks: {} }; }
 
 export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused"; deliveredAt?: string; files?: DeliveredFile[] }
 
@@ -75,6 +80,24 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
     let found = false;
     await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((o) => (o.id === req.params.id ? ((found = true), { ...o, status: status as StoredOrder["status"] }) : o)));
     res.status(found ? 200 : 404).json({ ok: found });
+  });
+  // Stripe payment links per package (Jarne makes them once in Stripe; they are public URLs, no secret).
+  app.get("/api/plotflight/settings", requireAdmin, async (_req, res) => { res.json(await plotSettings()); });
+  app.post("/api/plotflight/settings", requireAdmin, express.json(), async (req, res) => {
+    const links = ((req.body ?? {}) as { payLinks?: Record<string, string> }).payLinks ?? {};
+    const clean = Object.fromEntries(Object.entries(links).filter(([k, v]) => k in PRICES && /^https:\/\/buy\.stripe\.com\//.test(String(v))));
+    await updateSetting<PlotSettings>(SETTINGS_KEY, (cur) => ({ ...(cur ?? { payLinks: {} }), payLinks: { ...(cur?.payLinks ?? {}), ...clean } }));
+    res.json(await plotSettings());
+  });
+  // After Claude's check: "we can make it", with the package's payment link tied to this order.
+  app.post("/api/plotflight/orders/:id/confirm", requireAdmin, express.json(), async (req, res) => {
+    const o = (await plotflightOrders()).find((x) => x.id === req.params.id);
+    if (!o) { res.status(404).json({ error: "onbekende bestelling" }); return; }
+    const url = payLinkFor((await plotSettings()).payLinks, o);
+    if (!url) { res.status(409).json({ error: `geen Stripe-betaallink voor pakket ${o.package} (POST /api/plotflight/settings)` }); return; }
+    const r = await sendCustomerMail(o.email, confirmEmail(o, url, PRICES[o.package], String(((req.body ?? {}) as { note?: string }).note ?? "").slice(0, 1000)));
+    if (r.sent) await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === o.id ? { ...x, status: "checked" } : x)));
+    res.status(r.sent ? 200 : 503).json({ ...r, payUrl: url });
   });
   // The result to the customer's email: download links for the videos and the fact sheet.
   app.post("/api/plotflight/orders/:id/deliver", requireAdmin, express.json(), async (req, res) => {

@@ -82,3 +82,22 @@ export function deliveryEmail(o: OrderLike, files: DeliveredFile[], note = ""): 
   const list = `<ul>${files.map((f) => `<li><a href="${esc(f.url)}">${esc(f.label)}</a></li>`).join("")}</ul>`;
   return { subject: `Your PlotFlight flyover is ready (${o.id})`, text, html: html([...intro.map(esc), list, ...outro.map(esc)]).replace(`<p>${list}</p>`, list) };
 }
+
+/** Stripe payment link per package (set in the Brain, setting plotflight.payLinks), tied to the order and its email. */
+export function payLinkFor(links: Partial<Record<Package, string>>, o: OrderLike): string | null {
+  const base = links[o.package];
+  if (!base || !/^https:\/\/buy\.stripe\.com\//.test(base)) return null;
+  return `${base}${base.includes("?") ? "&" : "?"}client_reference_id=${encodeURIComponent(o.id)}&prefilled_email=${encodeURIComponent(o.email)}`;
+}
+
+/** After our check: we can make it, here is the payment link; delivery within 24 hours of payment. */
+export function confirmEmail(o: OrderLike, payUrl: string, price: string, note = ""): MailParts {
+  const lines = [
+    `Hi ${first(o.name)},`,
+    `Good news: the official map data for ${o.address} is good enough for a sharp flyover (order ${o.id}).`,
+    ...(note ? [note] : []),
+    `${PACKAGE_LABEL[o.package]}: ${price}. Pay securely with Stripe here: ${payUrl}`,
+    "Once the payment is in, you get the video (16:9 and 9:16) and the fact sheet by email within 24 hours. If the video is not right, we fix it or refund you.",
+  ];
+  return { subject: `PlotFlight: we can make your flyover (${o.id})`, text: [...lines, "", SIGN].join("\n\n"), html: html(lines.map(esc)) };
+}

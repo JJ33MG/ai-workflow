@@ -112,3 +112,17 @@ describe("PlotFlight customer mail via Resend", () => {
     } finally { config.dryRun = was; delete process.env.PLOTFLIGHT_RESEND_KEY; }
   });
 });
+
+describe("PlotFlight: the 'we can make it, pay here' mail", () => {
+  it("carries the price, the pay link with the order id, and the 24 h promise", async () => {
+    const { confirmEmail, payLinkFor } = await import("../src/lib/plotflight.js");
+    const order = { id: "pf_9", name: "Ann Lee", email: "ann@example.com", role: "private", country: "US", address: "12 Oak Rd, Austin TX", package: "home" as const };
+    const url = payLinkFor({ home: "https://buy.stripe.com/abc" }, order);
+    expect(url).toBe("https://buy.stripe.com/abc?client_reference_id=pf_9&prefilled_email=ann%40example.com");
+    expect(payLinkFor({}, order)).toBeNull();
+    const m = confirmEmail(order, url!, "$49");
+    expect(m.text).toContain(url!);
+    expect(m.text).toMatch(/\$49/);
+    expect(m.text).toMatch(/24 hours/);
+  });
+});

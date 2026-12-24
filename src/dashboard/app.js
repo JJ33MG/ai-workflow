@@ -18,6 +18,7 @@ import { renderClips } from "./js/clips.js";
 import { renderCalendar } from "./js/calendar.js";
 import { renderGames } from "./js/games.js";
 import { renderApify } from "./js/apify.js";
+import { renderPlotflight } from "./js/plotflight.js";
 import { renderLearning, renderLearningGroup } from "./js/learning.js";
 import { renderCrash } from "./js/crash.js";
 import { renderMarketing } from "./js/marketing.js";
@@ -171,6 +172,7 @@ window.addEventListener("section", (e) => {
   if (active === "calendar") renderCalendar();
   if (active === "games") renderGames();
   if (active === "apify") renderApify();
+  if (active === "plotflight") renderPlotflight();
   if (active === "routify") renderLearning("roamgem-growth", "routify-growth");
   if (active === "youtube") renderLearningGroup("yt-", "youtube-learning");
   if (active === "crash") { renderCrash(); renderLearning("crash-explainer", "crash-learning"); }
