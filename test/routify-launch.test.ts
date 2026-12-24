@@ -61,7 +61,7 @@ describe("Jarne's to-do per business", () => {
 // hoogst naar laag"): the steps that block money first (Resend, legal pages, the checkout test), then this week's reach.
 describe("RoamGem: Jarne's steps ranked by priority (22 Dec)", () => {
   // 22 Dec (Jarne, paid traction test): reach and the Pixel moved up to "dringend" next to the money blockers.
-  const ORDER = ["j-w-gsc", "j-w-resend", "j-legal", "j-meta-pixel", "j-trippass"];
+  const ORDER = ["j-w-gsc", "j-w-resend", "j-legal", "j-anthropic-reload", "j-meta-pixel", "j-trippass"];
   it("come first among Jarne's open RoamGem steps, dringend before deze week, each with a link", () => {
     const open = launchView(null, {}).items.filter((i) => i.owner === "jarne" && i.business === "roamgem" && i.status === "todo");
     expect(open.slice(0, ORDER.length).map((i) => i.id)).toEqual(ORDER);
