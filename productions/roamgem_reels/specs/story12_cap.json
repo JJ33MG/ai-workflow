@@ -1,0 +1,6 @@
+{ "trip_id": "cmy1kdhe10092hjndghlzryqx",
+  "shots": [ { "name": "day1", "day": 1, "targets": {
+    "chip": "Skip the toll roads and save about €18", "chip2": "About 1 h 30 min longer", "title": "Lyon to Gordes#0",
+    "daytitle": "Lyon to Montélimar#0", "costsHead": "Costs today#0", "petrol": "Petrol", "tolls": "Tolls#0", "hotel": "Hotel tonight",
+    "dayTotal": "Day total#0", "a7": "Depart Lyon heading south on A7 motorway", "a7Desc": "Start the drive south along the Rhône Valley" } },
+    { "name": "day2", "day": 2, "targets": { "tolls": "Tolls#0", "dayTotal": "Day total#0", "gordes": "Arrive and settle in Gordes" } } ] }
