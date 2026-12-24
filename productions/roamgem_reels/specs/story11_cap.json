@@ -1,0 +1,10 @@
+{ "trip_id": "cmy1kahzb007ihjnd6259k4ei",
+  "shots": [
+    { "name": "day1", "day": 1, "targets": {
+      "title": "Zurich to Grindelwald#0", "costsHead": "Costs today#0", "petrol": "Petrol#0", "vign": "Swiss yearly vignette#0",
+      "hotel": "Hotel tonight#0", "dayTotal": "Day total#0", "chapel": "Explore Lucerne old town and Chapel Bridge#0",
+      "checkin": "Dinner and check-in in Lucerne#0", "theDay": "The day#1" } },
+    { "name": "day2", "day": 2, "targets": {
+      "costsHead": "Costs today#0", "petrol": "Petrol#0", "hotel": "Hotel tonight#0", "dayTotal": "Day total#0",
+      "brienz": "Depart Lucerne via A8 toward Interlaken#0", "brienzTxt": "Drive the scenic A8 hugging",
+      "arrive": "Arrive and settle in Grindelwald#0", "arriveTxt": "Check into your hotel in Grindelwald" } } ] }
