@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; }
+  body { width: var(--w); height: var(--h); position: relative; font-family: 'Inter', sans-serif; color: #fff;
+         -webkit-font-smoothing: antialiased; }
+  canvas { position: absolute; inset: 0; display: block; }
+  .ov { position: absolute; opacity: 0; will-change: opacity, transform; }
+  .shadow { text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 2px 14px rgba(0,0,0,.35); }
+  #loc .k { font-weight: 600; letter-spacing: .16em; font-size: calc(var(--u) * 15px); text-transform: uppercase; opacity: .9; }
+  #loc .t { font-weight: 700; font-size: calc(var(--u) * 46px); letter-spacing: -.01em; margin-top: calc(var(--u) * 6px); }
+  #loc .s { font-weight: 500; font-size: calc(var(--u) * 17px); opacity: .85; margin-top: calc(var(--u) * 6px); }
+  #pin { transform: translate(-50%, -100%); text-align: center; }
+  #pin .tag { display: inline-block; background: rgba(12,14,18,.62); backdrop-filter: blur(6px);
+              border: 1px solid rgba(255,214,90,.75); border-radius: calc(var(--u) * 10px);
+              padding: calc(var(--u) * 8px) calc(var(--u) * 16px); font-weight: 700; font-size: calc(var(--u) * 26px);
+              box-shadow: 0 6px 24px rgba(0,0,0,.35); white-space: nowrap; }
+  #pin .tag small { display: block; font-weight: 500; font-size: calc(var(--u) * 13px); letter-spacing: .14em;
+                    text-transform: uppercase; color: #ffe08a; margin-bottom: calc(var(--u) * 2px); }
+  #pin .stem { width: 2px; height: calc(var(--u) * 70px); margin: 0 auto; background: linear-gradient(#ffd65a, rgba(255,214,90,0)); }
+  #cards { display: flex; flex-direction: column; gap: calc(var(--u) * 12px); }
+  .card { background: rgba(10,12,16,.58); backdrop-filter: blur(8px); border-radius: calc(var(--u) * 14px);
+          padding: calc(var(--u) * 14px) calc(var(--u) * 20px); border-left: calc(var(--u) * 4px) solid #ffd65a;
+          box-shadow: 0 8px 28px rgba(0,0,0,.28); opacity: 0; min-width: calc(var(--u) * 330px); }
+  .card .k { font-weight: 600; letter-spacing: .14em; font-size: calc(var(--u) * 13px); text-transform: uppercase; color: #ffe08a; }
+  .card .v { font-weight: 700; font-size: calc(var(--u) * 30px); margin-top: calc(var(--u) * 3px); letter-spacing: -.01em; }
+  .card .v.big { font-size: calc(var(--u) * 44px); }
+  .card .s { font-weight: 500; font-size: calc(var(--u) * 15px); opacity: .82; margin-top: calc(var(--u) * 3px); }
+  #end { text-align: center; left: 0; right: 0; }
+  #scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; opacity: 0; pointer-events: none;
+           background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.62)); }
+  #end .t { font-weight: 600; font-size: calc(var(--u) * 30px); letter-spacing: .01em; }
+  #credit { font-weight: 500; font-size: calc(var(--u) * 15px); opacity: 0; color: rgba(255,255,255,.9); text-align: center; left: 0; right: 0; line-height: 1.5; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 1; }
+  #vign { position: absolute; inset: 0; pointer-events: none;
+          background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.28) 100%); }
+  /* layouts */
+  body.land #loc { left: 72px; top: 64px; }
+  body.land #cards { left: 72px; bottom: 84px; position: absolute; }
+  body.land #end { bottom: 110px; }
+  body.land #credit { bottom: 40px; }
+  body.port #loc { left: 80px; top: 230px; right: 80px; }
+  body.port #cards { left: 70px; right: 70px; bottom: 330px; position: absolute; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  body.port .card { min-width: 0; padding: 18px 22px; }
+  body.port .card .v { font-size: 38px; } body.port .card .v.big { font-size: 46px; }
+  body.port .card .s { font-size: 19px; } body.port .card .k { font-size: 17px; }
+  body.port #end { bottom: 540px; padding: 0 80px; }
+  body.port #credit { bottom: 290px; padding: 0 90px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vign"></div>
+<div id="loc" class="ov shadow">
+  <div class="k">Blanco County, Texas</div>
+  <div class="t">Texas Hill Country</div>
+  <div class="s">30.1668° N, 98.4136° W</div>
+</div>
+<div id="pin" class="ov"><div class="tag"><small>Parcel</small><span id="pinv">15.0 acres</span></div><div class="stem"></div></div>
+<div id="cards" class="ov" style="opacity:1">
+  <div class="card" id="c1"><div class="k">Size</div><div class="v big" id="v1"></div><div class="s">Vacant rural land · Ranches of Brushy Top</div></div>
+  <div class="card" id="c2"><div class="k">Elevation</div><div class="v" id="v2"></div><div class="s" id="s2"></div></div>
+  <div class="card" id="c3"><div class="k">Access</div><div class="v" id="v3"></div><div class="s">Road frontage on the south side</div></div>
+  <div class="card" id="c4"><div class="k">Nearest town</div><div class="v">Blanco, TX</div><div class="s">approx. 6 mi drive</div></div>
+</div>
+<div id="scrim"></div>
+<div id="end" class="ov shadow"><div class="t">Your parcel, filmed without a drone.</div></div>
+<div id="credit" class="ov shadow">Map data: USGS 3DEP lidar elevation · TxGIO StratMap 2021 orthoimagery · Parcel: Blanco CAD via TxGIO · Roads: USGS The National Map<br>Terrain height exaggerated 1.3× · Boundary is the appraisal-district GIS outline, not a survey</div>
+<div id="fade"></div>
+
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+
+const P = new URLSearchParams(location.search);
+const W = +P.get('w') || 1920, H = +P.get('h') || 1080;
+const PORT = H > W;
+document.body.classList.add(PORT ? 'port' : 'land');
+document.body.style.setProperty('--w', W + 'px');
+document.body.style.setProperty('--h', H + 'px');
+document.body.style.setProperty('--u', PORT ? 1.55 : 1.0);
+
+const VE = 1.3;                     // vertical exaggeration
+const meta = await (await fetch('/build/meta.json')).json();
+const ft = m => Math.round(m * 3.28084 / 10) * 10;
+document.getElementById('v1').textContent = meta.acres_gis.toFixed(1) + ' acres';
+document.getElementById('pinv').textContent = meta.acres_gis.toFixed(1) + ' acres';
+document.getElementById('v2').textContent = `${ft(meta.zmin_m).toLocaleString('en-US')} – ${ft(meta.zmax_m).toLocaleString('en-US')} ft`;
+document.getElementById('s2').textContent = `about ${ft(meta.zmax_m - meta.zmin_m)} ft of rise across the lot`;
+document.getElementById('v3').textContent = (meta.access_roads[0] || '').replace(/ Trl$/, ' Trail');
+
+// ---------- terrain ----------
+const buf = await (await fetch('/build/mesh.bin')).arrayBuffer();
+const [nx, ny] = new Int32Array(buf, 0, 2);
+const xs = new Float32Array(buf, 8, nx), ys = new Float32Array(buf, 8 + 4 * nx, ny);
+const hs = new Float32Array(buf, 8 + 4 * (nx + ny), nx * ny);
+const Z0 = meta.zmin_m;
+const pos = new Float32Array(nx * ny * 3);
+for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+  const k = j * nx + i;
+  pos[3 * k] = xs[i]; pos[3 * k + 1] = (hs[k] - Z0) * VE; pos[3 * k + 2] = -ys[j];
+}
+const idx = new Uint32Array((nx - 1) * (ny - 1) * 6);
+let q = 0;
+for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+  const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+  idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c;
+}
+const geo = new THREE.BufferGeometry();
+geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+geo.setIndex(new THREE.BufferAttribute(idx, 1));
+geo.computeVertexNormals();
+
+function heightAt(x, y) {           // bilinear on the non-uniform grid (local metres, north-up)
+  const fi = a => { let lo = 0, hi = a.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= v) lo = m; else hi = m; } return lo; };
+  let v = x; const i = fi(xs); v = y; const j = fi(ys);
+  const tx = (x - xs[i]) / (xs[i + 1] - xs[i]), ty = (y - ys[j]) / (ys[j + 1] - ys[j]);
+  const h = (a, b) => hs[b * nx + a];
+  return ((h(i, j) * (1 - tx) + h(i + 1, j) * tx) * (1 - ty) + (h(i, j + 1) * (1 - tx) + h(i + 1, j + 1) * tx) * ty - Z0) * VE;
+}
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+document.getElementById('c').style.width = W + 'px';
+document.getElementById('c').style.height = H + 'px';
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+const loader = new THREE.TextureLoader();
+const loadTex = u => new Promise(r => loader.load(u, t => {
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; r(t);
+}));
+const texs = await Promise.all([0, 1, 2].map(i => loadTex(`/build/tex${i}.jpg`)));
+
+const poly = meta.poly;               // closed ring, local metres
+const NP = poly.length;
+const polyV = []; for (let i = 0; i < 32; i++) { const p = poly[Math.min(i, NP - 1)]; polyV.push(new THREE.Vector2(p[0], p[1])); }
+const cum = [0]; for (let i = 1; i < NP; i++) cum.push(cum[i - 1] + Math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]));
+const perim = cum[NP - 1];
+const cumU = []; for (let i = 0; i < 32; i++) cumU.push(cum[Math.min(i, NP - 1)]);
+
+const SKY_H = new THREE.Color('#cfd9e2'), SKY_T = new THREE.Color('#6f98c4');
+const uniforms = {
+  tex0: { value: texs[0] }, tex1: { value: texs[1] }, tex2: { value: texs[2] },
+  lvlHalf: { value: new THREE.Vector3(meta.levels[0].half, meta.levels[1].half, meta.levels[2].half) },
+  polyV: { value: polyV }, polyN: { value: NP }, cumL: { value: cumU }, perim: { value: perim },
+  draw: { value: 0 }, fill: { value: 0 }, glow: { value: 0 },
+  fogCol: { value: SKY_H }, fogNear: { value: 2500 }, fogFar: { value: 9000 },
+  sunDir: { value: new THREE.Vector3(-0.45, 0.8, 0.35).normalize() },
+  time: { value: 0 },
+};
+const mat = new THREE.ShaderMaterial({
+  uniforms,
+  vertexShader: `
+    varying vec2 vXY; varying vec3 vN; varying float vDist;
+    void main() {
+      vXY = vec2(position.x, -position.z);
+      vN = normal;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vDist = length(mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    uniform sampler2D tex0, tex1, tex2; uniform vec3 lvlHalf;
+    uniform vec2 polyV[32]; uniform int polyN; uniform float cumL[32]; uniform float perim;
+    uniform float draw, fill, glow, fogNear, fogFar, time; uniform vec3 fogCol, sunDir;
+    varying vec2 vXY; varying vec3 vN; varying float vDist;
+    vec2 uvOf(float h) { return vec2(vXY.x / (2.0 * h) + 0.5, vXY.y / (2.0 * h) + 0.5); }
+    float wIn(float h) { float e = max(abs(vXY.x), abs(vXY.y)) / h; return 1.0 - smoothstep(0.86, 0.97, e); }
+    void main() {
+      vec3 c0 = texture2D(tex0, uvOf(lvlHalf.x)).rgb;
+      vec3 c1 = texture2D(tex1, uvOf(lvlHalf.y)).rgb;
+      vec3 c2 = texture2D(tex2, uvOf(lvlHalf.z)).rgb;
+      vec3 col = mix(mix(c0, c1, wIn(lvlHalf.y)), c2, wIn(lvlHalf.z));
+      // soft relief shading on top of the photo (the photo already carries its own shadows)
+      float lam = clamp(dot(normalize(vN), sunDir), 0.0, 1.0);
+      col *= 0.90 + 0.24 * lam;
+      // parcel: signed distance to the outline + position along the perimeter
+      float dmin = 1e9; float along = 0.0; bool inside = false;
+      for (int i = 0; i < 31; i++) {
+        if (i >= polyN - 1) break;
+        vec2 a = polyV[i], b = polyV[i + 1];
+        vec2 pa = vXY - a, ba = b - a;
+        float t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+        float d = length(pa - ba * t);
+        if (d < dmin) { dmin = d; along = cumL[i] + t * length(ba); }
+        if (((a.y > vXY.y) != (b.y > vXY.y)) && (vXY.x < (b.x - a.x) * (vXY.y - a.y) / (b.y - a.y) + a.x)) inside = !inside;
+      }
+      float px = clamp(fwidth(dmin), 0.02, 50.0);                       // metres per pixel across the line
+      float shown = step(along, draw * perim);
+      float core = 1.0 - smoothstep(1.1 * px, 2.1 * px, dmin);
+      float halo = exp(-dmin / (7.0 * px)) * 0.6 * glow;
+      vec3 gold = vec3(1.0, 0.80, 0.22);
+      if (inside) col = mix(col, col * 0.85 + gold * 0.30, 0.42 * fill);
+      col = mix(col, gold, halo * shown);
+      col = mix(col, vec3(1.0, 0.93, 0.62), core * shown);
+      // aerial perspective
+      float f = smoothstep(fogNear, fogFar, vDist);
+      col = mix(col, fogCol, f * 0.8);
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+mat.extensions = { derivatives: true };
+const scene = new THREE.Scene();
+scene.add(new THREE.Mesh(geo, mat));
+
+// sky dome
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: { cH: { value: SKY_H }, cT: { value: SKY_T } },
+  vertexShader: `varying vec3 vW; void main(){ vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `uniform vec3 cH, cT; varying vec3 vW; void main(){ float t = smoothstep(-0.05, 0.45, vW.y); gl_FragColor = vec4(mix(cH, cT, t), 1.0);
+    #include <colorspace_fragment>
+  }`,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(40000, 32, 16), skyMat);
+scene.add(sky);
+
+const camera = new THREE.PerspectiveCamera(PORT ? 58 : 38, W / H, 5, 60000);
+if (PORT) camera.setViewOffset(W, H, 0, Math.round(H * 0.13), W, H);
+
+// ---------- timeline ----------
+const T = 40;
+function pchip(ts, vs) {             // monotone cubic interpolation (Fritsch–Carlson)
+  const n = ts.length, d = [], m = new Array(n);
+  for (let i = 0; i < n - 1; i++) d.push((vs[i + 1] - vs[i]) / (ts[i + 1] - ts[i]));
+  m[0] = 0; m[n - 1] = d[n - 2] * 0.5;
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 3 * (ts[i + 1] - ts[i - 1]) / ((2 * ts[i + 1] - ts[i] - ts[i - 1]) / d[i - 1] + (ts[i + 1] - 2 * ts[i] + ts[i - 1]) / d[i]);
+  return t => {
+    if (t <= ts[0]) return vs[0]; if (t >= ts[n - 1]) return vs[n - 1];
+    let i = 0; while (t > ts[i + 1]) i++;
+    const h = ts[i + 1] - ts[i], s = (t - ts[i]) / h;
+    const h00 = 2 * s ** 3 - 3 * s ** 2 + 1, h10 = s ** 3 - 2 * s ** 2 + s, h01 = -2 * s ** 3 + 3 * s ** 2, h11 = s ** 3 - s ** 2;
+    return h00 * vs[i] + h10 * h * m[i] + h01 * vs[i + 1] + h11 * h * m[i + 1];
+  };
+}
+const K = [0, 5, 13, 20, 30, 35, 40];
+const kR = PORT ? [7000, 5600, 1500, 1150, 1030, 1100, 2000] : [6600, 5000, 1080, 820, 720, 780, 1450];
+const logR = pchip(K, kR.map(Math.log));
+const phi = PORT ? pchip(K, [72, 62, 42, 37, 36, 37, 46]) : pchip(K, [68, 58, 36, 31, 29, 31, 41]);
+// azimuth: angular speed ramps in, cruises, eases a little at the end
+const omega = t => { const s = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); return 10.5 * (0.35 + 0.65 * s(t / 9)) * (1 - 0.45 * s((t - 34) / 6)); };
+const thetaTab = []; { let a = -35; for (let i = 0; i <= T * 100; i++) { thetaTab.push(a); a += omega(i / 100) / 100; } }
+const theta = t => thetaTab[Math.max(0, Math.min(thetaTab.length - 1, Math.round(t * 100)))];
+const tgtH = heightAt(0, 0) * 0.5 + (meta.zmed_m ? 0 : 0);
+const target = new THREE.Vector3(0, heightAt(0, 0), 0);
+
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const sm = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const win = (t, a, b, fi = 0.6, fo = 0.6) => sm((t - a) / fi) * (1 - sm((t - (b - fo)) / fo));
+const el = id => document.getElementById(id);
+const pinAnchor = new THREE.Vector3(0, heightAt(0, 0) + 18, 0);
+
+window.renderAt = (t) => {
+  const r = Math.exp(logR(t)), ph = phi(t) * Math.PI / 180, th = theta(t) * Math.PI / 180;
+  camera.position.set(target.x + r * Math.cos(ph) * Math.sin(th), target.y + r * Math.sin(ph), target.z + r * Math.cos(ph) * Math.cos(th));
+  // keep the camera above the ground
+  const g = heightAt(camera.position.x, -camera.position.z) + 60;
+  if (camera.position.y < g) camera.position.y = g;
+  camera.lookAt(target);
+  sky.position.copy(camera.position);
+  uniforms.draw.value = sm((t - 5.0) / 3.2);
+  uniforms.glow.value = sm((t - 5.0) / 2.0);
+  uniforms.fill.value = sm((t - 7.5) / 1.8);
+  uniforms.time.value = t;
+  uniforms.fogNear.value = r * 1.05; uniforms.fogFar.value = r + 9000;
+  renderer.render(scene, camera);
+
+  el('fade').style.opacity = 1 - sm(t / 0.8) + sm((t - (T - 0.9)) / 0.9);
+  const lo = win(t, 0.9, 11.5, 0.9, 0.9);
+  el('loc').style.opacity = lo; el('loc').style.transform = `translateY(${(1 - sm((t - 0.9) / 0.9)) * 10}px)`;
+  // pin label projected above the parcel
+  const p = pinAnchor.clone().project(camera);
+  const po = win(t, 8.6, 14.2, 0.7, 0.7);
+  el('pin').style.opacity = po;
+  el('pin').style.left = ((p.x + 1) / 2 * W) + 'px';
+  el('pin').style.top = ((1 - p.y) / 2 * H) + 'px';
+  const starts = [14.0, 16.8, 19.6, 22.4];
+  starts.forEach((s, i) => {
+    const o = win(t, s, 33.2, 0.6, 0.8);
+    const c = el('c' + (i + 1));
+    c.style.opacity = o; c.style.transform = `translateX(${(1 - sm((t - s) / 0.6)) * -24}px)`;
+  });
+  const eo = win(t, 34.0, T + 1, 0.9, 0.5);
+  el('end').style.opacity = eo; el('scrim').style.opacity = eo; el('credit').style.opacity = eo * 0.95;
+};
+window.ready = true;
+</script>
+</body>
+</html>
