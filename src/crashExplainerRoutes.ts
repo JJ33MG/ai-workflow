@@ -4,6 +4,7 @@
 // /crash-explainer/terms, /confidentiality and /privacy. Admin: the rest, including the case files (lib/crashFiles.ts:
 // encrypted at rest, every access logged, "delete now").
 import { perVisitor } from "./lib/rateLimit.js";
+import { crashDeliveredMail, crashOrderReceivedMail, sendCrashCustomerMail } from "./lib/crashCustomerMail.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -129,6 +130,10 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
       return;
     }
     if (!r.ok) { res.status(400).type("html").send(notice("Please check your order", r.error)); return; }
+    // 24 Dec (Jarne: the customer gets an e-mail): one confirmation, never blocking the way to payment.
+    { const body = (req.body ?? {}) as Record<string, unknown>;
+      const info = { id: r.id, firmName: String(body.firmName ?? "").trim().slice(0, 200), email: String(body.email ?? "").trim().toLowerCase(), credits: r.credits, preview: Boolean(r.preview), addUrl: r.addUrl ?? null };
+      void sendCrashCustomerMail(info.email, crashOrderReceivedMail(info)).then((m) => { if (!m.sent) void agentLogger("crash-explainer").warn(`Bevestiging bestelling ${r.id} niet gemaild: ${m.reason}`); }); }
     res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer" });
     // Pay first (Jarne, 16 Dec): straight on to the package's Stripe payment link, tied to this order.
     if (r.payUrl) { res.redirect(303, r.payUrl); return; }
@@ -311,6 +316,19 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     const paid = (req.body as { paid?: unknown } | undefined)?.paid !== false;
     if (!(await setOrderPaid(String(req.params.id), paid))) { res.status(404).json({ error: "Bestelling niet gevonden" }); return; }
     res.json({ message: paid ? "Bestelling: betaald" : "Bestelling: niet betaald" });
+  });
+
+  // 24 Dec: the delivery itself: the download links to the firm's address, then the case is "delivered" (30-day purge).
+  app.post("/api/crash-explainer/cases/:id/deliver", requireAdmin, async (req, res) => {
+    const b = (req.body ?? {}) as { files?: { label?: string; url?: string }[]; note?: string };
+    const files = (b.files ?? []).filter((f) => /^https:\/\//.test(String(f?.url ?? "")) && String(f?.label ?? "").trim()).map((f) => ({ label: String(f.label).slice(0, 80), url: String(f.url) }));
+    if (!files.length) { res.status(400).json({ error: "files: [{label, url}] (https)" }); return; }
+    const c = await db.crashCase.findUnique({ where: { id: String(req.params.id) }, include: { order: true } });
+    if (!c) { res.status(404).json({ error: "Zaak niet gevonden" }); return; }
+    const info = { id: c.order.id, firmName: c.order.firmName, email: c.order.email, credits: c.order.credits, preview: false, addUrl: null, caseN: c.n };
+    const m = await sendCrashCustomerMail(c.order.email, crashDeliveredMail(info, files, String(b.note ?? "").slice(0, 1000)));
+    if (m.sent) await setCaseStatus(c.id, "delivered");
+    res.status(m.sent ? 200 : 503).json(m);
   });
 
   app.post("/api/crash-explainer/cases/:id", requireAdmin, async (req, res) => {

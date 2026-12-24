@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order a flyover video — PlotFlight</title>
+<meta name="description" content="Order a drone-free 3D flyover video of your land or home. We check your parcel within a few hours; you only pay once we confirm. Video by email within 24 hours.">
+<link rel="canonical" href="https://plotflight.com/order">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PlotFlight">
+<meta property="og:title" content="Order a flyover video — PlotFlight">
+<meta property="og:description" content="Order a drone-free 3D flyover video of your land or home. We check your parcel within a few hours; you only pay once we confirm. Video by email within 24 hours.">
+<meta property="og:url" content="https://plotflight.com/order">
+<meta property="og:image" content="https://plotflight.com/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d0f0c">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head"><div class="wrap">
+  <a class="logo" href="/" aria-label="PlotFlight home"><i></i><span>PlotFlight</span></a>
+  <nav aria-label="Main"><a class="nl" href="/how-it-works">How it works</a><a class="nl" href="/example">Example</a><a class="nl" href="/pricing">Pricing</a><a class="nl" href="/faq">FAQ</a><a class="order" href="/order" aria-current="page">Order</a>
+  <details class="menu"><summary>Menu</summary><div class="drop"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/example">Example</a><a href="/pricing">Pricing</a><a href="/faq">FAQ</a><a href="/order">Order</a></div></details></nav>
+</div></header>
+<main id="main">
+<div class="phead">
+  <img class="bg" src="/img/16x9_t22s.jpg" alt="" width="1280" height="720">
+  <div class="wrap">
+    <div class="crumbs"><a href="/">Home</a> / Order</div>
+    <div class="eyebrow" style="margin-top:14px">Order</div>
+    <h1>Tell us which <i>property</i>.</h1>
+    <p class="lede">We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; then the video arrives within 24 hours.</p>
+  </div>
+</div>
+<section style="padding-top:30px">
+  <div class="wrap two">
+    <div>
+      <div id="order-status" class="status" role="status" aria-live="polite" hidden></div>
+      <form id="order-form" class="form" novalidate data-api="/api/plotflight/orders" data-email="hello@plotflight.com">
+        <div><label for="f-name">Name</label><input id="f-name" name="name" autocomplete="name" required maxlength="120"></div>
+        <div><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></div>
+        <div><label for="f-role">You are</label><select id="f-role" name="role" required><option value="">Choose…</option><option value="private_seller">Private seller</option><option value="agent">Estate agent / broker</option><option value="investor">Land investor</option><option value="other">Other</option></select></div>
+        <div><label for="f-country">Country</label><select id="f-country" name="country" required><option value="">Choose…</option><option>United States</option><option>Belgium</option><option>Netherlands</option><option>France</option><option>Spain</option><option>Denmark</option><option>Austria</option><option>Other (tell us in the notes)</option></select></div>
+        <div class="full"><label for="f-address">Address or parcel number <small>(APN, cadastral number)</small></label><input id="f-address" name="address" required maxlength="300" placeholder="e.g. 123 Ranch Rd, or APN 12-345-678"></div>
+        <div><label for="f-county">County / region</label><input id="f-county" name="county" maxlength="120" placeholder="e.g. Blanco County, TX"><div class="hint">In the US the county tells us where the parcel map is.</div></div>
+        <div><label for="f-listing">Listing link <small>(optional)</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
+        <div class="full"><label for="f-package">Package</label><select id="f-package" name="package" required><option value="home">Home neighbourhood video — $49</option><option value="land">Land parcel video — $99</option><option value="agency10">Agency bundle: 10 videos — $390</option><option value="agency25">Agency bundle: 25 videos — $790</option><option value="custom">More than 25 videos — custom price</option></select></div>
+        <div class="full"><label for="f-notes">Notes <small>(optional)</small></label><textarea id="f-notes" name="notes" maxlength="2000" placeholder="Anything we should know: the selling points, the access road, your logo for agency videos, more addresses…"></textarea></div>
+        <div class="hp" aria-hidden="true"><label for="f-web">Leave empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="full"><label class="check" for="f-consent"><input id="f-consent" name="consent" type="checkbox" required><span>You may contact me by email about this order. (We use your details only for this order; see the <a href="/privacy" style="color:var(--gold)">privacy notice</a>.)</span></label></div>
+        <div class="full"><button class="btn" type="submit" id="f-submit">Send my order</button><p class="hint" style="margin-top:12px">Nothing is charged now. Problems with the form? Email <span style="user-select:all;color:var(--sand)">hello@plotflight.com</span>.</p></div>
+      </form>
+    </div>
+    <aside class="aside">
+      <h3>What happens next</h3>
+      <ul>
+        <li><b>Within a few hours</b> · we check that your parcel's public data exists and email you</li>
+        <li><b>You pay</b> · only once we confirm we can make it</li>
+        <li><b>Within 24 hours</b> · the video in two formats and the fact sheet in your inbox</li>
+        <li><b>Not right?</b> · we redo it, or you get your money back</li>
+      </ul>
+      <p>A drone shoot usually takes days or weeks to schedule. This takes a day.</p>
+    </aside>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">
+  <div class="fgrid">
+    <div><a class="logo" href="/"><i></i><span>PlotFlight</span></a>
+      <p style="margin-top:14px;max-width:320px">Drone-free 3D flyover videos of land and homes, made from official public map data. Delivered by email within 24 hours.</p>
+      <p style="margin-top:14px"><a href="mailto:hello@plotflight.com">hello@plotflight.com</a></p></div>
+    <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/example">Example video</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/faq">FAQ</a></li></ul></div>
+    <div><h4>Uses</h4><ul><li><a href="/land-listing-video">Land listing video</a></li><li><a href="/drone-video-alternative">Drone video alternative</a></li><li><a href="/vacant-land-marketing-video">Vacant land marketing</a></li><li><a href="/real-estate-flyover-video">Real estate flyover</a></li></ul></div>
+    <div><h4>US land</h4><ul><li><a href="/land-video/texas">Texas</a></li><li><a href="/land-video/arizona">Arizona</a></li><li><a href="/land-video/tennessee">Tennessee</a></li><li><a href="/land-video/north-carolina">North Carolina</a></li><li><a href="/land-video/florida">Florida</a></li></ul></div>
+  </div>
+  <div class="legal"><span>© 2026 PlotFlight · operated by Mignon, Prague, Czech Republic</span><span><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></span></div>
+</div></footer>
+<script src="/js/order.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+// SEO page content: use-case landing pages and US state pages. Facts checked 24 Dec 2026.
+
+const commonUS = [
+  ['Terrain and elevation', 'USGS 3D Elevation Program (3DEP): 1 m lidar where flown, otherwise the 1/3 arc-second (~10 m) model'],
+  ['Flood zone', 'FEMA National Flood Hazard Layer (the flood insurance rate map zones)'],
+  ['Soil and septic suitability', 'USDA NRCS Web Soil Survey (soil type, drainage, septic absorption ratings)'],
+  ['Roads and distances', 'USGS The National Map transportation layer; distance to town along public roads'],
+];
+
+export const STATES = [
+  {
+    slug: 'texas', name: 'Texas',
+    desc: 'Drone-free 3D flyover video of Texas land, made from TxGIO parcel maps, 30 cm state aerial photos and USGS lidar. Boundary, terrain, access road and a fact sheet with sources, by email within 24 hours.',
+    h1: 'Texas land, <i>from above</i>, in&nbsp;24&nbsp;hours.',
+    lede: 'Ranch land, Hill Country acreage, lots outside the metros: a 3D flyover with the official boundary and the facts a buyer asks about, made from Texas public data without a drone.',
+    img: '/img/16x9_t10s.jpg',
+    intro: `<p>Texas is where we made our own <a href="/example">example video</a>: 15 acres of wooded hillside north of Blanco, in the Hill Country. It is also one of the best-covered states for public land data. The Texas Geographic Information Office (TxGIO) publishes the parcel map of every county in one statewide collection, compiled from the county appraisal districts, and sharp state aerial photography for large parts of the state.</p>
+<p>That matters because Texas land often sells to buyers who live hours away. A video that shows where the land sits, how the ground rises toward the back of the lot and which county road reaches it answers the first questions before anyone makes the drive.</p>`,
+    sources: [
+      ['Parcel boundary and ID', 'TxGIO StratMap Land Parcels, per county, compiled from the county appraisal district (CAD)'],
+      ['Appraised value, improvements', 'The county appraisal district roll (for example, improvement value $0 means no buildings on record)'],
+      ['Aerial photo', 'TxGIO StratMap orthoimagery (30 cm in our Blanco County example) or USDA NAIP'],
+      ...commonUS,
+    ],
+    shows: ['The region and the nearest town, so out-of-state buyers can place the land', 'The appraisal district boundary drawn onto lidar terrain', 'Acreage, elevation range and the access road on screen', 'Our Blanco County example: 15.0 acres, 1,520–1,750 ft, frontage on Brushy Ridge Trail, about 6 miles to Blanco'],
+    extra: `<h2>One Texas detail we always mention</h2><p>The appraisal district's GIS acreage can differ from the deed. In our example the GIS outline measures 15.0 acres and the legal description says 16.71 acres. The sheet shows both figures when both are public, and says which one the video draws.</p>`,
+  },
+  {
+    slug: 'arizona', name: 'Arizona',
+    desc: 'Drone-free 3D flyover video of Arizona land from county assessor parcel maps, USGS lidar and aerial photos, with water facts from ADWR (wells, water-supply areas). Delivered within 24 hours.',
+    h1: 'Arizona land, <i>and its water</i>, from above.',
+    lede: 'Desert acreage sells to buyers who have never seen it. A 3D flyover shows the lot, the washes and the road in, and the fact sheet answers the first question every Arizona land buyer asks: what about water?',
+    intro: `<p>Arizona has a large market in vacant land, from small desert lots to ranch parcels, much of it bought by people from out of state. In Arizona the parcel maps are published by each county assessor (Maricopa, Pima, Pinal, Yavapai, Mohave, Coconino and the rest), so tell us the county when you order.</p>
+<p>The question that decides most Arizona land deals is water. The Arizona Department of Water Resources (ADWR) publishes a public registry of wells and a map of assured and adequate water supply. We put what those sources show about the parcel's surroundings on the fact sheet, with the link, so a buyer can check it.</p>`,
+    sources: [
+      ['Parcel boundary and APN', 'The county assessor\'s GIS parcel map'],
+      ['Assessed value', 'The county assessor\'s public record, where published'],
+      ['Wells nearby', 'ADWR Well Registry (Wells 55)'],
+      ['Water-supply area', 'ADWR Assured and Adequate Water Supply map, including Active Management Areas'],
+      ['Aerial photo', 'USDA NAIP or county imagery where public'],
+      ...commonUS,
+    ],
+    shows: ['The parcel in its basin, with the mountains and the nearest town for scale', 'The assessor boundary on the terrain, including washes that cross the lot', 'Acreage, elevation, the access road and its surface where the road data says', 'Water and flood facts on the sheet, with their sources'],
+    extra: `<h2>Flood zones in the desert</h2><p>Dry washes can flood fast. The FEMA flood zone for the parcel is on the sheet when FEMA has mapped the area; where it has not, the sheet says "not mapped" rather than leaving it out.</p>`,
+  },
+  {
+    slug: 'tennessee', name: 'Tennessee',
+    desc: 'Drone-free 3D flyover video of Tennessee land from state and county parcel maps, USGS lidar, FEMA flood zones and soil data. Shows slope, hollows and road access. By email within 24 hours.',
+    h1: 'Tennessee land, <i>every ridge and hollow</i>.',
+    lede: 'Rolling Middle Tennessee pasture or a steep East Tennessee mountainside: the shape of the ground decides what you can build. A 3D flyover shows it before a buyer drives out.',
+    intro: `<p>Tennessee land is rarely flat, and that is exactly what photos from the road fail to show. A flyover on lidar terrain makes the slope, the creek bottom and the level building spot visible in seconds.</p>
+<p>Parcel maps for most Tennessee counties come from the Tennessee Comptroller of the Treasury, Division of Property Assessments, which publishes them through the TN Property Viewer. Nine counties keep their own parcel maps: Chester, Davidson, Hamilton, Hickman, Knox, Montgomery, Rutherford, Shelby and Williamson. For those we use the county's own GIS.</p>`,
+    sources: [
+      ['Parcel boundary and ID', 'Tennessee Comptroller, Division of Property Assessments (TN Property Viewer), or the county GIS for the nine counties that keep their own'],
+      ['Appraised value', 'The county assessor of property, public record'],
+      ['Aerial photo', 'USDA NAIP or state imagery'],
+      ...commonUS,
+    ],
+    shows: ['The valley or ridge the parcel sits on, with the nearest town', 'The boundary on lidar terrain, so slope and creek bottoms are visible', 'Acreage, elevation range, road frontage and distance to town', 'Flood zone and septic suitability on the sheet, which matter on rural lots without sewer'],
+  },
+  {
+    slug: 'north-carolina', name: 'North Carolina',
+    desc: 'Drone-free 3D flyover video of North Carolina land from NC OneMap statewide parcels (all 100 counties), lidar terrain, FEMA and state flood maps. Mountain, Piedmont or coast. Within 24 hours.',
+    h1: 'North Carolina land, <i>mountains to coast</i>.',
+    lede: 'A mountain lot with a view, Piedmont acreage near a growing town, or land near the sounds: a 3D flyover with the official boundary and the facts, from North Carolina public data.',
+    intro: `<p>North Carolina has one of the most complete public parcel datasets in the country. NC OneMap combines the parcel maps of all 100 counties and the Eastern Band of Cherokee Indians into one statewide layer with standardized attributes. The counties remain the authoritative source, so we check the county record too.</p>
+<p>The state is three landscapes in one. In the mountains the video shows elevation and the view; in the Piedmont the road access and the distance to town; near the coast the flood picture, which the state maps in its own Flood Risk Information System on top of FEMA's maps.</p>`,
+    sources: [
+      ['Parcel boundary and ID', 'NC OneMap NC Parcels (all 100 counties), checked against the county GIS'],
+      ['Tax value', 'The county tax record, public in every county'],
+      ['Flood zone', 'FEMA flood maps and the North Carolina Flood Risk Information System'],
+      ['Aerial photo', 'NC OneMap orthoimagery or USDA NAIP'],
+      ...commonUS.filter(([k]) => k !== 'Flood zone'),
+    ],
+    shows: ['The region, from the ridgelines to the nearest town', 'The boundary on the terrain, with the slope and the best views visible', 'Acreage, elevation, road access and distance to town on screen', 'Flood, soil and tax facts on the sheet, each with its source'],
+  },
+  {
+    slug: 'florida', name: 'Florida',
+    desc: 'Drone-free 3D flyover video of Florida land and homes from the statewide parcel map (Florida Department of Revenue via FGIO), FEMA flood zones, wetlands and elevation data. By email within 24 hours.',
+    h1: 'Florida land, <i>and its flood picture</i>.',
+    lede: 'In Florida the first question about any lot is water: flood zone, wetlands, elevation. A 3D flyover shows the parcel in its surroundings, and the fact sheet puts those answers in one place, with sources.',
+    intro: `<p>Florida publishes a statewide parcel map. The Florida Department of Revenue collects the county property appraisers' tax rolls, and the Florida Geographic Information Office (FGIO) makes the parcels available on its open data portal. That gives us the boundary and the parcel ID for land anywhere in the state.</p>
+<p>Florida is flat, so the flyover puts less weight on relief and more on context: water, roads, neighbouring development and the distance to the coast or town. The elevation is still on the sheet, because a few feet matter here.</p>`,
+    sources: [
+      ['Parcel boundary and ID', 'Statewide parcels from the Florida Department of Revenue tax rolls, via the FGIO open data portal'],
+      ['Just value, land use code', 'The county property appraiser\'s roll'],
+      ['Wetlands', 'US Fish and Wildlife Service National Wetlands Inventory'],
+      ['Aerial photo', 'USDA NAIP or county imagery where public'],
+      ...commonUS,
+    ],
+    shows: ['The parcel in its surroundings: water, roads, neighbouring development', 'The boundary drawn on the aerial photo, with any mapped wetlands', 'Acreage, elevation, flood zone and distance to town on screen', 'All flood-related facts on the sheet, with their sources and dates'],
+    extra: `<h2>Florida's flood disclosure</h2><p>Florida law (section 689.302, Florida Statutes) requires a seller of residential property to give the buyer a flood disclosure at or before the contract. Our fact sheet does not replace that form, but it gathers the public flood facts for the parcel with their sources, which is a useful start.</p>`,
+  },
+];
+
+export const LANDINGS = [
+  {
+    slug: 'land-listing-video', nav: 'Land listing video', pkg: 'land',
+    title: 'Land listing video in 24 hours, no drone needed — PlotFlight',
+    desc: 'A 3D flyover video for your land listing: official boundary, terrain, access road and a fact sheet with sources. Made from public map data and emailed within 24 hours. $99 per parcel.',
+    serviceName: 'Land listing video',
+    eyebrow: 'Land listing video', h1: 'A land listing that <i>shows the land</i>.',
+    lede: 'Photos of vacant land all look the same: grass, a fence, some trees. A flyover shows what a buyer actually wants to know: where the lot is, where its lines run and how the ground lies.',
+    img: '/img/16x9_t22s.jpg',
+    body: `<h2>Why vacant land is hard to list</h2>
+<p>A house has rooms to photograph. A parcel has a boundary nobody can see on the ground, a slope that flattens in photos and a location that only makes sense from above. That is why land listings with only ground photos get so many questions, and why buyers often ask for a drone video before they make the drive.</p>
+<p>A drone shoot usually takes days or weeks to schedule: weather, pilot travel and in some places airspace permission. We make the aerial view from official map data instead, so you can have it in your listing within 24 hours.</p>
+<h2>What goes in the video</h2>
+<ul>
+<li><strong>The region first</strong>: the nearest town and main roads, so the buyer knows where they are</li>
+<li><strong>The boundary</strong>: the official parcel outline from the county or cadastre, drawn onto the terrain</li>
+<li><strong>The ground</strong>: lidar or national elevation data, so hills, valleys and level building spots are visible</li>
+<li><strong>The facts</strong>: about six cards on screen, such as size, elevation, access road and distance to town</li>
+</ul>
+<h2>The fact sheet answers the next questions</h2>
+<p>With every video you get a one-page sheet with everything public about the parcel: flood zone, soil and septic suitability, zoning or land use, value and tax where public, and the source of each fact. Attach it to the listing or send it to serious buyers. If a fact is not public, the sheet says so instead of guessing.</p>
+<h2>Where to use it</h2>
+<p>The widescreen version (1920×1080) fits listing sites that accept video, your website and YouTube. The vertical version (1080×1920) is made for Reels, Shorts and TikTok, where land buyers increasingly browse.</p>`,
+    faq: [
+      ['Is a land listing video worth it for a cheap lot?', 'At $99 it costs less than most drone shoots, and it answers the questions that otherwise cost you calls and wasted showings. For agents with many lots, the bundles bring it under $40 per property.'],
+      ['Can I put the video on any listing site?', 'Yes, wherever the site accepts a video file or a link. You own the right to use it for marketing that property.'],
+    ],
+  },
+  {
+    slug: 'drone-video-alternative', nav: 'Drone video alternative', pkg: 'land',
+    title: 'Drone video alternative for land and homes: 24 hours, no pilot — PlotFlight',
+    desc: 'Need an aerial video but no drone pilot is free? A drone shoot usually takes days or weeks to schedule. PlotFlight makes a 3D flyover from official map data and emails it within 24 hours. Honest comparison.',
+    serviceName: 'Drone-free aerial property video',
+    eyebrow: 'Drone video alternative', h1: 'The aerial view, <i>without the wait</i>.',
+    lede: 'A drone shoot usually takes days or weeks to schedule. If you need the aerial view of a property for a listing this week, a flyover from official map data arrives within 24 hours.',
+    img: '/img/16x9_t1s.jpg',
+    body: `<h2>Why drone shoots take time</h2>
+<p>A drone video needs a pilot on site, so it depends on the pilot's calendar and travel time, especially for rural land. It needs suitable weather: wind and rain move the date. And in some places it needs permission: in the US commercial drone pilots need an FAA Part 107 certificate and some airspace (near airports, for example) needs authorization; in Europe the EASA drone rules and local restrictions apply. None of that is unreasonable, but together it usually means days or weeks before you have footage.</p>
+<h2>How a flyover is different</h2>
+<p>We do not fly anything. The video is rendered in 3D from public data: the official parcel boundary, lidar or national elevation models and official aerial photos. That is why it can be ready within 24 hours, works in any weather and needs nobody on site.</p>
+<h2>When a drone is still the better choice</h2>
+<p>Honestly: when the building itself is the selling point. A drone shows current, real footage with three-dimensional trees and houses, and can fly close to a facade. Our aerial photo is the newest public one (often one to four years old) and trees and buildings are part of that photo, so it looks like a smooth Google Earth style flight. For land, where the boundary, the slope and the location matter most, a flyover often shows more than drone footage, because it can draw the official lines and put the facts on screen.</p>
+<h2>Or use both</h2>
+<p>Many sellers will want a drone for the house and a flyover for the land and its location. The flyover can go online today while the drone shoot waits for good weather.</p>`,
+    faq: [
+      ['Is it legal to use public map data like this?', 'Yes. We use data that governments publish for public use (for example USGS elevation data, which is in the public domain) and name each source on the sheet.'],
+      ['Will buyers think it is drone footage?', 'We do not present it as drone footage, and neither should you. It is clearly a rendered flyover with the official boundary drawn in.'],
+    ],
+  },
+  {
+    slug: 'vacant-land-marketing-video', nav: 'Vacant land marketing', pkg: 'agency10',
+    title: 'Vacant land marketing video for investors and agents — PlotFlight',
+    desc: 'Market vacant land to out-of-state buyers with a 3D flyover video and a sourced fact sheet. Vertical for social, widescreen for listings. Bundles of 10 and 25 with your logo. Within 24 hours.',
+    serviceName: 'Vacant land marketing video',
+    eyebrow: 'Vacant land marketing', h1: 'Sell land to buyers who <i>never visit</i>.',
+    lede: 'Many land buyers purchase from another state, sometimes without ever walking the lot. What they need is a clear view of the parcel and facts they can trust. That is exactly what a flyover and its fact sheet give them.',
+    img: '/img/16x9_t35s.jpg',
+    body: `<h2>The problem with remote land buyers</h2>
+<p>Land investors and their buyers often work at a distance. Every lot raises the same questions: where exactly is it, can I reach it, is it in a flood zone, will a septic system work, how steep is it? Answering them one by one by phone or email slows every sale.</p>
+<h2>A video and a sheet for every lot</h2>
+<p>A flyover video shows the lot in its surroundings with the official boundary, so the buyer understands the location in seconds. The fact sheet collects every public fact about the parcel with its source, so the buyer can check it themselves. Facts we cannot find are marked as missing, never guessed: that honesty is what makes a remote buyer comfortable.</p>
+<h2>Built for social media and ads</h2>
+<p>Every order includes a vertical 1080×1920 version for Reels, Shorts and TikTok and a widescreen version for listing sites and YouTube, with music already licensed for marketing use. Bundles put your logo on every video.</p>
+<h2>Fast enough for a portfolio</h2>
+<p>A drone shoot usually takes days or weeks to schedule, and for a portfolio of lots spread across counties that quickly becomes the bottleneck. We deliver each video within 24 hours of confirmation, with no travel and no weather delays. Bundles of 10 and 25 videos bring the price per property below $40.</p>`,
+    faq: [
+      ['Can you do lots in different states?', 'Yes. Tell us the county for each lot; we check the public data for every parcel before you pay.'],
+      ['Can the video carry our brand?', 'Yes, agency and investor bundles carry your logo.'],
+    ],
+  },
+  {
+    slug: 'real-estate-flyover-video', nav: 'Real estate flyover', pkg: 'home',
+    title: 'Real estate flyover video for homes and listings, in 24 hours — PlotFlight',
+    desc: 'A 3D neighbourhood flyover for a home listing: the house in its street, the route to town and the key facts, from official map data. $49 per home, agency bundles with your logo. By email within 24 hours.',
+    serviceName: 'Real estate neighbourhood flyover video',
+    eyebrow: 'Real estate flyover video', h1: 'Show the home <i>in its place</i>.',
+    lede: 'Interior photos sell the house. The location sells the address: the street, the green space, the distance to town. A flyover shows that in 40 seconds.',
+    img: '/img/16x9_t10s.jpg',
+    body: `<h2>What a neighbourhood flyover shows</h2>
+<p>The video opens over the area, flies to the home and circles it, with the key facts on screen: lot size, the street, the distance to the town centre and other points buyers care about. The fact sheet adds what the public registers say about the plot, such as flood zone and zoning, each with its source.</p>
+<h2>For agents: a flyover for every listing</h2>
+<p>Booking a drone for every listing is slow and expensive: a drone shoot usually takes days or weeks to schedule. With a flyover from official map data, the video can be ready before the listing goes live. Agency bundles of 10 and 25 videos carry your logo and bring the price to ${'$'}31.60–${'$'}39 per property.</p>
+<h2>Honest about what it is</h2>
+<p>The flyover is rendered from public aerial photos and elevation data. Houses and trees are part of the photo, so it shows the home in its setting, not its architecture up close. For the house itself, your photos and a drone or videographer still add something; the flyover adds the location, fast.</p>
+<h2>Where it works</h2>
+<p>The US (tell us the county) and much of Europe: Belgium (Flanders), the Netherlands, France, Spain, Denmark and Austria. We check each address before you pay.</p>`,
+    faq: [
+      ['Does it work for apartments?', 'It shows the building in its neighbourhood. Because buildings are part of the aerial photo, it does not single out one flat inside a block; tell us in the notes and we will say what is possible.'],
+      ['How do I send many listings?', 'Order a bundle and list the addresses in the notes, or send them one by one whenever a listing comes in.'],
+    ],
+  },
+];
