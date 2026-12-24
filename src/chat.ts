@@ -5,7 +5,9 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { agents } from "./agents/index.js";
 import { BUSINESSES, businessById, isActiveBusiness, statusLine } from "./businesses.js";
 import { buildDashboard } from "./dashboard.js";
-import { db } from "./db.js";
+import { db, getSetting } from "./db.js";
+import { eurosForModel } from "./lib/adSpendCosts.js";
+import { dayOf, recentChanges, type CalendarEntry } from "./lib/calendar.js";
 import { chatWithTools, isClaudeConfigured, type ChatTool } from "./lib/claude.js";
 import { agentLogger } from "./lib/logger.js";
 import { askGrok, isGrokConfigured } from "./lib/grok.js";
@@ -168,7 +170,11 @@ async function snapshot(agentId: string) {
   const mine = <T extends { agentId: string }>(rows: T[]) => (companyWide ? rows : rows.filter((r) => r.agentId === agentId));
   const knowledge = await db.knowledge.findMany({ orderBy: [{ score: "desc" }, { updatedAt: "desc" }], take: 12 });
 
+  // 24 Dec (Jarne: "de agents moeten up-to-date blijven met alles wat er dagelijks gebeurt, wat wij veranderen, en zich daaraan aanpassen").
+  const changes = recentChanges((await getSetting<CalendarEntry[]>("calendar.entries")) ?? [], dayOf(new Date()), { business: companyWide ? null : agents.get(agentId)?.businessId ?? null });
+
   return {
+    recentChanges: { why: "What Jarne and Claude changed in the last 7 days and what is planned next. This is newer than your other knowledge: follow it and say so when it changes your answer.", done: changes.done.map((e) => `${e.date} ${e.business}: ${e.text}`), planned: changes.planned.map((e) => `${e.date} ${e.business}: ${e.text}`) },
     now: d.generatedAt,
     timezone: d.timezone,
     dryRun: d.dryRun,
@@ -285,7 +291,7 @@ export async function sendChat(agentId: string, text: string, opts: { voice?: bo
     else messages.push({ role, content: m.content });
   }
   if (messages[0]?.role === "assistant") messages.shift();
-  const current = `Live data snapshot:\n${JSON.stringify(await snapshot(agentId))}\n\nJarne: ${question}`;
+  const current = `Live data snapshot:\n${JSON.stringify(eurosForModel(await snapshot(agentId)))}\n\nJarne: ${question}`;
   const last = messages[messages.length - 1];
   if (files.length) {
     // Screenshots and PDFs go with this turn only (history keeps just their names).

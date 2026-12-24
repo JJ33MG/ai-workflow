@@ -202,6 +202,8 @@ export interface CeoContext {
   lessons: { agent: string; rule: string }[];
   werklijst: string[];
   calendar: { date: string; business: string; text: string }[];
+  /** What changed in the last 7 days (kalender, done), newest first. */
+  changes?: { date: string; business: string; text: string }[];
   overleg: { date: string; topic: string; summary: string }[];
   rules: { date: string | null; source: string; quote: string }[];
   earlier: { title: string; summary: string }[];
@@ -298,6 +300,7 @@ export function formatContext(c: CeoContext): string {
     sec("Lopende experimenten", "Experimenten", c.experiments.map((e) => `${e.agent}: ${clip(e.title, 120)} (meet ${e.metric}${e.until ? `, tot ${e.until}` : ""})`)),
     sec("Recente lessen", "Leerlus", c.lessons.map((l) => `${l.agent}: ${clip(l.rule, 160)}`)),
     sec("Bovenaan de werklijst", "docs/werklijst.md", c.werklijst.map((w) => clip(w, 220))),
+    sec("Wat er de laatste 7 dagen veranderde (nieuwste eerst; dit gaat voor oudere kennis)", "Kalender", (c.changes ?? []).map((e) => `${e.date} ${e.business}: ${clip(e.text, 180)}`)),
     sec("Beslismomenten in de kalender", "Kalender", c.calendar.map((e) => `${e.date} ${e.business}: ${clip(e.text, 140)}`)),
     sec("Recente besluiten in het Overleg", "Overleg", c.overleg.map((o) => `${o.date} ${clip(o.topic, 80)}: ${clip(o.summary, 160)}`)),
     sec("Wat Jarne zelf al zei (passend bij deze vraag)", "CLAUDE.md, werklijst, goedkeuringen", c.rules.map((r) => `${r.date ?? "?"} [${r.source}] ${clip(r.quote, 280)}`)),

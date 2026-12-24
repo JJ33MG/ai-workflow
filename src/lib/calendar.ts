@@ -53,3 +53,16 @@ export function addEntry(list: CalendarEntry[], e: Omit<CalendarEntry, "id">, ne
   const kind: CalendarEntry["kind"] = e.kind === "planned" ? "planned" : "done";
   return [...list, { id: newId(), date: e.date, business: String(e.business), text, kind }].slice(-2000);
 }
+
+/** What changed lately and what is coming (Jarne, 24 Dec: "de agents moeten up-to-date blijven met alles wat er dagelijks
+ * gebeurt, wat wij veranderen, en zich daaraan aanpassen"): done entries of the last `days` and planned ones of the next
+ * `days`, the agent's own business plus company-wide (all when no business), newest first. */
+export function recentChanges(entries: CalendarEntry[], today: string, o: { business?: string | null; days?: number; max?: number } = {}): { done: CalendarEntry[]; planned: CalendarEntry[] } {
+  const days = o.days ?? 7, max = o.max ?? 25;
+  const shift = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const mine = (e: CalendarEntry) => !o.business || e.business === o.business || e.business === "company";
+  const from = shift(-(days - 1)), until = shift(days);
+  const done = entries.filter((e) => e.kind === "done" && mine(e) && e.date >= from && e.date <= today).sort((a, b) => b.date.localeCompare(a.date)).slice(0, max);
+  const planned = entries.filter((e) => e.kind === "planned" && mine(e) && e.date > today && e.date <= until).sort((a, b) => a.date.localeCompare(b.date)).slice(0, max);
+  return { done, planned };
+}

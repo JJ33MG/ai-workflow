@@ -12,7 +12,7 @@ import { buildDashboard } from "./dashboard.js";
 import { db, getSetting, updateSetting } from "./db.js";
 import { apiSpendTodayCents } from "./lib/budget.js";
 import { blockedReason } from "./lib/businessGate.js";
-import { addEntry, type CalendarEntry } from "./lib/calendar.js";
+import { addEntry, recentChanges, type CalendarEntry } from "./lib/calendar.js";
 import { askText, isClaudeConfigured, streamText } from "./lib/claude.js";
 import {
   type AdsFacts, type CeoContext, type ClassifyCtx, type PlanItem, ceoSystemPrompt, classifyPlanItem, effortFor, formatContext, looksLikeCorrection,
@@ -156,6 +156,8 @@ async function buildBase(now: Date): Promise<BaseContext> {
     experiments: experiments.map((e) => ({ agent: loopName(e.agentId), title: e.title, metric: e.metric, until: e.measureAfter ? dayKey(e.measureAfter) : null })),
     lessons: lessons.map((l) => ({ agent: loopName(l.agentId), rule: l.rule })),
     werklijst: parseWerklijst(werk, now).filter((w) => w.ref === "open").slice(0, 5).map((w) => w.quote),
+    // 24 Dec (Jarne: agents must know what changed every day): the last week of done entries, newest first.
+    changes: recentChanges(calendar ?? [], today).done.map((e) => ({ date: e.date, business: e.business, text: e.text })),
     calendar: (calendar ?? []).filter((e) => e.kind === "planned" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8).map((e) => ({ date: e.date, business: e.business, text: e.text })),
     overleg: overleg.map((o) => ({ date: o.decidedAt ? dayKey(o.decidedAt) : "", topic: o.topic, summary: String((o.decision as { summary?: string } | null)?.summary ?? "") })),
     agents: [...agents.values()].filter((a) => !a.businessId || !blockedReason(a, a.id, a.chatTasks[0] ?? "x")).map((a) => ({

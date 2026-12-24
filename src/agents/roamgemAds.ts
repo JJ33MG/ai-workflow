@@ -6,7 +6,8 @@
 // a losing ad, ad set or the whole campaign (never raises a budget or cap) and tells Jarne in the digest; only a pause
 // that fails, or a campaign it did not build, becomes ONE urgent() line with the exact ad to switch off (once per
 // ad/rule). One digest line a day. Without the pixel or an ad account it only shows "wacht op Jarne" and calls nothing.
-import { getSetting, setSetting, updateSetting } from "../db.js";
+import { db, getSetting, setSetting, updateSetting } from "../db.js";
+import { syncAdSpendCosts } from "../lib/adSpendCosts.js";
 import { metaConnectionFor } from "../integrations/meta.js";
 import { toDigest, urgent, pragueClock } from "../lib/notify.js";
 import { todoLive } from "../lib/todoLive.js";
@@ -199,6 +200,8 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       findings,
       alerted: [...alerted],
     };
+    // 24 Dec: Meta spend is a RoamGem cost on every dashboard and in every chat (it was left out).
+    await syncAdSpendCosts(db, days).catch((err) => ctx.log.warn(`RoamGem-reclame: kosten niet bijgewerkt: ${(err as Error).message}`, undefined, ctx.taskId));
     if (findings.length && !read) await ctx.log.info(`RoamGem-reclame: ${findings.length} stopregel(s): ${findings.map((f) => f.rule).join(", ")}`, undefined, ctx.taskId);
     return save(state);
   } catch (err) {
