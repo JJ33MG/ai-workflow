@@ -60,6 +60,14 @@ describe("scheduling: weekdays and the recipient's working hours only", () => {
     expect(inWorkingHours(new Date("2026-12-19T01:30:00Z"), "America/Los_Angeles", c)).toBe(false);
     expect(inWorkingHours(new Date("2026-12-18T23:30:00Z"), "America/Los_Angeles", c)).toBe(true);
   });
+  it("never on the recipient's holidays: 24, 25 and 31 Dec, 1 Jan, 4 Jul (24 Dec: 36 mails were planned for Christmas Day)", () => {
+    expect(inWorkingHours(new Date("2026-12-25T15:00:00Z"), "America/New_York", c)).toBe(false); // Fri 10:00, Christmas
+    expect(inWorkingHours(new Date("2026-12-24T15:00:00Z"), "America/New_York", c)).toBe(false); // Christmas Eve
+    expect(inWorkingHours(new Date("2027-01-01T15:00:00Z"), "Europe/London", c)).toBe(false);
+    expect(inWorkingHours(new Date("2026-12-28T15:00:00Z"), "America/New_York", c)).toBe(true);  // Mon 10:00
+    // 24 Dec 10:30 in Sydney, still 23 Dec in New York: the recipient's own date counts.
+    expect(inWorkingHours(new Date("2026-12-23T23:30:00Z"), "Australia/Sydney", c)).toBe(false);
+  });
   it("random gaps between min and max", () => {
     expect(nextGapMs(c, () => 0)).toBe(c.minGapMin * 60_000);
     expect(nextGapMs(c, () => 1)).toBe(c.maxGapMin * 60_000);

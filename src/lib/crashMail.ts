@@ -157,6 +157,8 @@ export function draftStyleIssues(e: { subject: string; body: string }, variant: 
 /** Days we never count as business days (US: Independence Day; everyone: the days around Christmas and New Year). */
 const OFF_DAYS = new Set(["01-01", "07-04", "12-24", "12-25", "12-31"]);
 const localDate = (d: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+/** True when the recipient's own date is one of the OFF_DAYS (24 Dec: no cold mail on Christmas Day either). */
+export const isOffDay = (now: Date, timeZone: string) => OFF_DAYS.has(localDate(now, timeZone).slice(5, 10));
 
 /** The recipient's local date on which the follow-up is due: `days` business days after the local send date. */
 export function followUpDueDate(sentAt: Date, timeZone: string, days = FOLLOW_UP_BUSINESS_DAYS): string {

@@ -16,7 +16,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
 import { PF_SOURCE, REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, DRAFTS_APPROVE_THEMSELVES, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
-import { type DraftVariant, FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail } from "./crashMail.js";
+import { type DraftVariant, FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail, isOffDay } from "./crashMail.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
 import { type Bucket, CLASS_NL, HIGH_RISK, type Stats, autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, pauseCheck, pauseReason, sendRisk } from "./crashBounces.js";
 import { loadPfSettings, pfOutreachGate, splitDailyBudget } from "./productFailure.js";
@@ -122,10 +122,10 @@ export function localClock(now: Date, timeZone: string): { weekday: number; hour
   return { weekday, hour: Number(parts.hour), minute: Number(parts.minute), label: `${parts.weekday} ${parts.hour}:${parts.minute}` };
 }
 
-/** Monday to Friday, inside [workStartHour, workEndHour) at the recipient. Never weekends. */
+/** Monday to Friday, inside [workStartHour, workEndHour) at the recipient. Never weekends or the recipient's holidays (`isOffDay`). */
 export function inWorkingHours(now: Date, timeZone: string, c: Pick<SendingConfig, "workStartHour" | "workEndHour">): boolean {
   const l = localClock(now, timeZone);
-  return l.weekday >= 1 && l.weekday <= 5 && l.hour >= c.workStartHour && l.hour < c.workEndHour;
+  return l.weekday >= 1 && l.weekday <= 5 && l.hour >= c.workStartHour && l.hour < c.workEndHour && !isOffDay(now, timeZone);
 }
 
 export const nextGapMs = (c: Pick<SendingConfig, "minGapMin" | "maxGapMin">, rand: () => number = Math.random) =>
