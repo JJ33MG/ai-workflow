@@ -128,6 +128,9 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
     if (!allow(req.ip ?? "?")) { res.status(429).json({ ok: false, error: "Too many orders from here; please email hello@plotflight.com." }); return; }
     const order: StoredOrder = { ...check.order, id: `pf_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), status: "new" };
     await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => [...(cur ?? []), order].slice(-500));
+    // Our own end-to-end checks use an example.com address (reserved, never a customer): stored, but no message to
+    // Jarne and no mail.
+    if (/@example\.com$/i.test(order.email)) { res.json({ ok: true, id: order.id, test: true }); return; }
     await agentLogger("marketing").info(`PlotFlight: nieuwe bestelling ${order.id} (${order.package}, ${order.country})`);
     // A new order is money on its way: one short message to Jarne (no personal details beyond the place and package).
     await urgent(`PlotFlight: nieuwe bestelling (${order.package}, ${order.country}${order.county ? `, ${order.county}` : ""}). Claude controleert het perceel en mailt de klant.`, { kind: "plotflight-order" }).catch(() => undefined);
