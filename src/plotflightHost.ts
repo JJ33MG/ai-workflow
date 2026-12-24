@@ -18,7 +18,9 @@ export const ORDERS_KEY = "plotflight.orders";
 const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
 
 /** Preview under /plotflight/: the site's root links get that prefix (never /api/ or /files/). */
-export const previewHtml = (html: string) => html.replace(/(href|src|action)="\/(?!\/|api\/|files\/|plotflight\/)/g, '$1="/plotflight/');
+export const previewHtml = (html: string) => html
+  .replace(/(href|src|action|poster)="\/(?!\/|api\/|files\/|plotflight\/)/g, '$1="/plotflight/')
+  .replace(/srcset="([^"]*)"/g, (_m, v: string) => `srcset="${v.replace(/(^|,\s*)\/(?!\/|files\/|plotflight\/)/g, "$1/plotflight/")}"`);
 
 function sendSite(urlPath: string, res: express.Response, next: express.NextFunction, preview = false) {
   const rel = sitePathFor(urlPath);

@@ -128,6 +128,10 @@ describe("PlotFlight: the 'we can make it, pay here' mail", () => {
 });
 
 describe("PlotFlight preview on the Brain host", () => {
+  it("prefixes srcset and poster too", async () => {
+    const { previewHtml } = await import("../src/plotflightHost.js");
+    expect(previewHtml('<img srcset="/img/a-960.jpg 960w, /img/a.jpg 1920w" poster="/img/p.jpg">')).toBe('<img srcset="/plotflight/img/a-960.jpg 960w, /plotflight/img/a.jpg 1920w" poster="/plotflight/img/p.jpg">');
+  });
   it("prefixes root links, never the API or the videos", async () => {
     const { previewHtml } = await import("../src/plotflightHost.js");
     expect(previewHtml('<a href="/pricing">x</a><link href="/css/site.css"><img src="/img/a.jpg"><a href="/api/plotflight/orders"></a><video src="/files/videos/a.mp4"></video><a href="//cdn">c</a>'))
