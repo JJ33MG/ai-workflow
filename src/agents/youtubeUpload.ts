@@ -213,7 +213,11 @@ export async function compactUploadPlan(now = new Date()): Promise<number> {
   for (const a of await db.approval.findMany({ where: { kind: "youtube_upload" }, orderBy: { createdAt: "asc" }, select: { status: true, payload: true } }))
     latestUpload.set(String((a.payload as Record<string, unknown>)?.videoUrl ?? ""), a.status);
   for (const [u, st] of latestUpload) if (st === "rejected") rejected.add(u);
-  const live = (u: string) => withJob.has(u) || (waitingUrls.has(u) && !rejected.has(u));
+  // A video taken out of the library (24 Dec: the old red-card RoamGem videos after the channel reset) is withdrawn:
+  // its slot and its waiting job go, even when a job was already made for it.
+  const inLibrary = new Set(lib.map((v) => v.videoUrl));
+  const libOk = lib.length > 0;  // never withdraw everything because the library read came back empty
+  const live = (u: string) => (!libOk || inLibrary.has(u)) && (withJob.has(u) || (waitingUrls.has(u) && !rejected.has(u)));
   const moved: Planned[] = [];
   let dropped = 0;
   await updateSetting<Planned[]>(PLAN_KEY, (cur) => {
@@ -232,6 +236,11 @@ export async function compactUploadPlan(now = new Date()): Promise<number> {
     }
     return out;
   });
+  for (const p of current) {
+    if (libOk && Date.parse(p.at) > now.getTime() && !inLibrary.has(p.videoUrl))
+      await db.task.updateMany({ where: { type: "youtube_upload", status: "pending", payload: { path: ["videoUrl"], equals: p.videoUrl } },
+        data: { status: "dismissed", finishedAt: new Date(), error: "video niet meer in de bibliotheek (teruggetrokken): niet uploaden (24 dec)" } });
+  }
   for (const p of moved) {
     await db.task.updateMany({ where: { type: "youtube_upload", status: "pending", payload: { path: ["videoUrl"], equals: p.videoUrl } }, data: { runAfter: new Date(p.at) } });
   }

@@ -319,6 +319,28 @@ describe.skipIf(!url)("autopost", async () => {
     expect(await compactUploadPlan(now)).toBe(0);
   });
 
+  it("a video taken out of the library loses its slot and its job; the next one moves up (24 Dec, old RoamGem videos)", async () => {
+    const { compactUploadPlan } = await import("../src/agents/youtubeUpload.js");
+    const { enqueue } = await import("../src/lib/tasks.js");
+    const now = new Date("2026-12-24T20:00:00Z");
+    await keepVideo({ business: "routify", title: "RoamGem 44", videoUrl: V("rg44"), note: "n" });
+    const plan = [
+      { videoUrl: V("old-red"), channelId: "UCR", at: "2026-12-25T11:15:00.000Z" },
+      { videoUrl: V("rg44"), channelId: "UCR", at: "2026-12-25T18:45:00.000Z" },
+    ];
+    for (const p of plan) await enqueue("marketing", "youtube_upload", { videoUrl: p.videoUrl, channelId: "UCR" }, { maxAttempts: 2, runAfter: new Date(p.at) });
+    await setSetting("youtube.planned", plan);
+    await compactUploadPlan(now);
+    const after = (await getSetting<{ videoUrl: string; at: string }[]>("youtube.planned"))!;
+    expect(after.map((p) => p.videoUrl)).toEqual([V("rg44")]);
+    expect(after[0].at).toBe("2026-12-25T11:15:00.000Z");
+    const old = await db.task.findFirstOrThrow({ where: { type: "youtube_upload", payload: { path: ["videoUrl"], equals: V("old-red") } } });
+    expect(old.status).toBe("dismissed");
+    const kept = await db.task.findFirstOrThrow({ where: { type: "youtube_upload", payload: { path: ["videoUrl"], equals: V("rg44") } } });
+    expect(kept.status).toBe("pending");
+    expect(kept.runAfter.toISOString()).toBe("2026-12-25T11:15:00.000Z");
+  });
+
   it("does nothing at night and decides nothing while DRY_RUN", async () => {
     await bb("5");
     expect(await autopostTask({}, { log }, await deps(), NIGHT)).toMatchObject({ skipped: expect.stringMatching(/nacht/) });
