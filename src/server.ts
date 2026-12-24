@@ -29,6 +29,7 @@ import { ceoTalkRoutes } from "./ceoTalkRoutes.js";
 import { selfImproveRoutes } from "./selfImproveRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { crashHost } from "./crashHost.js";
+import { plotflightHost, plotflightRoutes } from "./plotflightHost.js";
 import { productFailureHost } from "./lib/productFailure.js";
 import { productFailureRoutes } from "./productFailureRoutes.js";
 import { startScheduler } from "./scheduler.js";
@@ -69,6 +70,8 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 // Product failure exhibits (Jarne, 21 Dec): its short path, and the sitemap entry only while the page is switched on.
 app.use(productFailureHost());
 app.use(crashHost());
+// plotflight.com (Jarne, 24 Dec): only the PlotFlight site, its order route and the example videos on that host.
+app.use(plotflightHost());
 
 app.get("/health", async (_req, res) => {
   await db.$queryRaw`SELECT 1`;
@@ -113,6 +116,7 @@ ceoTalkRoutes(app, requireAdmin);
 selfImproveRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
 crashExplainerRoutes(app, requireAdmin);
+plotflightRoutes(app);
 // Product failure exhibits for product-liability defense counsel (Jarne, 21 Dec): 404 until its `page` setting is on.
 productFailureRoutes(app, requireAdmin);
 investRoutes(app, requireAdmin);
