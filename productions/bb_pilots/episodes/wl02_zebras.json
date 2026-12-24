@@ -1,0 +1,572 @@
+{
+ "n": 2,
+ "slug": "zebras",
+ "title": "Why zebras have stripes",
+ "checked": "24 Dec 2026",
+ "ytTitle": "Why do zebras have stripes? Flies can't land on them #shorts",
+ "hashtags": [
+  "animals",
+  "science",
+  "zebra"
+ ],
+ "tags": "zebra, zebra stripes, why do zebras have stripes, horse flies, horse fly, zebra coat, tim caro, animal behavior, animal science, why do animals, wild logic, science",
+ "hooks": [
+  "Scientists dressed horses in zebra-striped coats. Suddenly, far fewer biting flies landed on them.",
+  "Flies land on zebras less than a quarter as often as on horses. Why?",
+  "Zebra stripes are a terrible runway, for flies.",
+  "This horse is wearing a zebra costume. Watch the flies.",
+  "Why do zebras have stripes? Ask a horse fly."
+ ],
+ "description": "Scientists dressed horses in zebra-striped coats. Suddenly, far fewer biting flies landed on them. So what are zebra stripes really for?\n\nIn England, on a horse farm,, scientists filmed horse flies around real zebras and horses. A horse fly is a big fly that bites skin and drinks blood. The flies circled zebras just as often as horses, but landed on zebras less than a quarter as often.\n\nHow it works, step by step:\n1. A fly spots a big animal from far away.\n2. Up close, the stripes seem to confuse its eyes.\n3. It doesn't slow down in the last half second.\n4. It bumps into the zebra, or flies right past.\n\nIt is like a pilot whose runway lines blur and flicker.\n\nThe coat test: the same horses wore black, white or striped coats. Far fewer flies landed on the striped coats, but just as many landed on the bare heads. So it is the stripes, not the smell of the animal.\n\nIn Africa, horse flies carry deadly diseases. Fewer landings mean fewer bites, and less chance of disease.",
+ "analogy": "a pilot whose runway lines blur and flicker",
+ "facts": [
+  {
+   "text": "Tim Caro (UC Davis) and Martin How (University of Bristol) filmed horse flies around captive plains zebras and domestic horses on a horse farm (Hill Livery) in North Somerset, England; published 2019",
+   "sources": [
+    "PLOS ONE: Caro, How et al. 2019, \"Benefits of zebra stripes: Behaviour of tabanid flies around zebras and horses\" (doi 10.1371/journal.pone.0210831)",
+    "University of Bristol press release, \"Research reveals why the zebra got its stripes\" (20 Feb 2019)"
+   ]
+  },
+  {
+   "text": "A horse fly (tabanid) is a biting, blood-sucking fly",
+   "sources": [
+    "PLOS ONE: Caro, How et al. 2019, \"Benefits of zebra stripes: Behaviour of tabanid flies around zebras and horses\" (doi 10.1371/journal.pone.0210831)",
+    "University of Bristol press release, \"Research reveals why the zebra got its stripes\" (20 Feb 2019)"
+   ]
+  },
+  {
+   "text": "Flies circled (and touched) zebras and horses at the same rate: stripes do not deter them from a distance",
+   "sources": [
+    "PLOS ONE: Caro, How et al. 2019, \"Benefits of zebra stripes: Behaviour of tabanid flies around zebras and horses\" (doi 10.1371/journal.pone.0210831)",
+    "University of Bristol press release, \"Research reveals why the zebra got its stripes\" (20 Feb 2019)"
+   ]
+  },
+  {
+   "text": "Flies actually landed on zebras less than one-quarter as often as on horses",
+   "sources": [
+    "PLOS news release on EurekAlert, \"Zebra stripes are not good landing strips\" (20 Feb 2019)",
+    "Press Association, \"Zebra stripes cause flies to make uncontrolled landings\" (20 Feb 2019)"
+   ]
+  },
+  {
+   "text": "Video analysis (fly positions every 0.02 s): in the last 0.5 seconds flies failed to slow down before zebras, but slowed steadily before horses; they often bumped into zebras or flew past",
+   "sources": [
+    "PLOS ONE: Caro, How et al. 2019, \"Benefits of zebra stripes: Behaviour of tabanid flies around zebras and horses\" (doi 10.1371/journal.pone.0210831)",
+    "University of Bristol press release, \"Research reveals why the zebra got its stripes\" (20 Feb 2019)",
+    "Press Association, \"Zebra stripes cause flies to make uncontrolled landings\" (20 Feb 2019)"
+   ]
+  },
+  {
+   "text": "The stripes may disrupt or 'dazzle' the flies' low-resolution eyes once they are close",
+   "sources": [
+    "University of Bristol press release, \"Research reveals why the zebra got its stripes\" (20 Feb 2019)",
+    "Press Association, \"Zebra stripes cause flies to make uncontrolled landings\" (20 Feb 2019)"
+   ]
+  },
+  {
+   "text": "Horses wearing black, white or zebra-striped cloth coats: far fewer landings on striped coats, but landings on the uncovered heads did not differ; this rules out smell and behaviour of the animal",
+   "sources": [
+    "PLOS ONE: Caro, How et al. 2019, \"Benefits of zebra stripes: Behaviour of tabanid flies around zebras and horses\" (doi 10.1371/journal.pone.0210831)",
+    "University of Bristol press release, \"Research reveals why the zebra got its stripes\" (20 Feb 2019)",
+    "PLOS news release on EurekAlert, \"Zebra stripes are not good landing strips\" (20 Feb 2019)"
+   ]
+  },
+  {
+   "text": "In Africa, horse flies carry diseases fatal to zebras, such as trypanosomiasis and African horse sickness",
+   "sources": [
+    "PLOS ONE: Caro, How et al. 2019, \"Benefits of zebra stripes: Behaviour of tabanid flies around zebras and horses\" (doi 10.1371/journal.pone.0210831)",
+    "University of Bristol press release, \"Research reveals why the zebra got its stripes\" (20 Feb 2019)"
+   ]
+  }
+ ],
+ "voice": "am_fenrir",
+ "speed": 1.0,
+ "music": 871,
+ "backdrop": "wl02_savanna",
+ "images": {
+  "wl02_coat": "A brown horse in a green English meadow wearing a black-and-white zebra-striped fly coat that covers its body and neck, its plain brown head uncovered, a few large horse flies buzzing in the air around it, summer light.",
+  "wl02_paddock": "Three plains zebras standing in a green English paddock next to brown and grey horses, wooden fence, rolling green hills, overcast British summer day.",
+  "wl02_horsefly": "Extreme close-up of a large horse fly perched on a leaf, facing the viewer, huge iridescent green and purple striped compound eyes, translucent wings, very detailed, slightly menacing.",
+  "wl02_approach": "A single horse fly flying fast toward the black-and-white striped flank of a zebra, close-up from the side, the bold stripes filling the background, speed and motion blur on the wings.",
+  "wl02_bump": "A horse fly bouncing off the black-and-white striped side of a zebra and tumbling backwards in the air, wings askew, comic surprise, close-up.",
+  "wl02_land": "A horse fly landing calmly and precisely on the smooth plain chestnut-brown coat of a horse, legs stretched out for touchdown, close-up macro, warm light.",
+  "wl02_coats": "Three ordinary brown horses with plain brown horse heads standing side by side in a green meadow, each wearing a horse blanket over its body only: the left blanket plain black, the middle blanket plain white, the right blanket black-and-white zebra-striped. The horses' heads, manes and legs are plain brown, not striped.",
+  "wl02_head": "Close-up of a brown horse's bare head and ears in a meadow, several horse flies sitting on its forehead, the edge of a black-and-white zebra-striped coat visible at the neck.",
+  "wl02_camera": "A scientist kneeling in a grassy paddock filming a zebra with a video camera on a tripod, horses behind a wooden fence in the background, overcast English day.",
+  "wl02_savanna": "A herd of plains zebras on the African savanna at golden hour, acacia trees, dust glowing in the warm light, a few small flies in the air."
+ },
+ "icons": {
+  "zebra": [
+   "wl02_paddock",
+   [
+    90,
+    630,
+    390,
+    930
+   ]
+  ],
+  "fly": [
+   "wl02_horsefly",
+   [
+    180,
+    370,
+    520,
+    710
+   ]
+  ],
+  "approach": [
+   "wl02_approach",
+   [
+    180,
+    420,
+    540,
+    780
+   ]
+  ],
+  "bump": [
+   "wl02_bump",
+   [
+    170,
+    430,
+    510,
+    770
+   ]
+  ],
+  "stripes": [
+   "wl02_coat",
+   [
+    60,
+    340,
+    580,
+    860
+   ]
+  ],
+  "plain": [
+   "wl02_land",
+   [
+    140,
+    440,
+    540,
+    840
+   ]
+  ],
+  "head": [
+   "wl02_head",
+   [
+    140,
+    270,
+    560,
+    690
+   ]
+  ]
+ },
+ "diagrams": {
+  "horsefly": {
+   "type": "definition",
+   "term": "HORSE FLY",
+   "bg": "wl02_horsefly",
+   "rows": [
+    "a big fly",
+    "bites skin",
+    "drinks blood"
+   ],
+   "result": "and can spread disease"
+  },
+  "bars": {
+   "type": "bars",
+   "header": "HOW OFTEN FLIES LANDED",
+   "bars": [
+    {
+     "label": "Horses",
+     "value": 0.78,
+     "big": "4",
+     "small": "landings"
+    },
+    {
+     "label": "Zebras",
+     "value": 0.17,
+     "big": "under 1",
+     "small": "landing"
+    }
+   ]
+  },
+  "steps": {
+   "type": "steps",
+   "header": "HOW STRIPES STOP A FLY",
+   "recapHeader": "STRIPES CONFUSE FLIES",
+   "banner": "NO SAFE LANDING",
+   "steps": [
+    {
+     "icon": "zebra",
+     "label": "Fly spots a big animal"
+    },
+    {
+     "icon": "fly",
+     "label": "Up close, stripes confuse its eyes"
+    },
+    {
+     "icon": "approach",
+     "label": "It doesn't slow down"
+    },
+    {
+     "icon": "bump",
+     "label": "It bumps or flies past"
+    }
+   ]
+  },
+  "chat": {
+   "type": "chat",
+   "header": "LIKE A CONFUSED PILOT",
+   "title": "Fly radio",
+   "messages": [
+    {
+     "text": "Big animal ahead. Landing!",
+     "side": "left",
+     "icon": "fly"
+    },
+    {
+     "text": "Wait... how close is it?!",
+     "side": "right"
+    },
+    {
+     "text": "Too fast! BONK.",
+     "side": "left"
+    }
+   ]
+  },
+  "coats": {
+   "type": "compare",
+   "header": "THE COAT TEST",
+   "items": [
+    {
+     "icon": "stripes",
+     "label": "STRIPES",
+     "color": "green",
+     "sub": "far fewer landings"
+    },
+    {
+     "icon": "plain",
+     "label": "PLAIN",
+     "color": "red",
+     "sub": "many landings"
+    },
+    {
+     "icon": "head",
+     "label": "BARE HEAD",
+     "color": "red",
+     "sub": "just as many"
+    }
+   ]
+  },
+  "why": {
+   "type": "chain",
+   "header": "WHY IT HELPS THE ZEBRA",
+   "boxes": [
+    [
+     "Fewer",
+     "landings",
+     "gold"
+    ],
+    [
+     "Fewer",
+     "bites",
+     "white"
+    ],
+    [
+     "Less",
+     "disease",
+     "green"
+    ]
+   ]
+  }
+ },
+ "lines": [
+  {
+   "say": "Scientists dressed horses in zebra-striped coats.",
+   "cap": "Scientists dressed horses in *zebra-striped coats.*",
+   "shots": [
+    [
+     "img",
+     "wl02_coat",
+     {
+      "move": "in",
+      "focus": [
+       0.5,
+       0.5
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "say": "Suddenly, far fewer biting flies landed on them.",
+   "cap": "Suddenly, *far fewer* biting flies landed on them.",
+   "shots": [
+    [
+     "img",
+     "wl02_head",
+     {
+      "move": "in",
+      "flash": 1,
+      "shake": 0.5
+     }
+    ]
+   ]
+  },
+  {
+   "say": "So what are zebra stripes really for?",
+   "cap": "So what are zebra stripes *really for?*",
+   "shots": [
+    [
+     "img",
+     "wl02_savanna",
+     {
+      "move": "in"
+     }
+    ]
+   ]
+  },
+  {
+   "say": "In England, scientists filmed horse flies around zebras and horses.",
+   "cap": "In England, scientists filmed *horse flies* around zebras and horses.",
+   "shots": [
+    [
+     "img",
+     "wl02_paddock",
+     {
+      "move": "right"
+     }
+    ],
+    [
+     "img",
+     "wl02_camera",
+     {
+      "move": "in"
+     }
+    ]
+   ]
+  },
+  {
+   "say": "A horse fly is a big fly that bites skin and drinks blood.",
+   "cap": "*Horse fly* = a big fly that bites skin and drinks blood.",
+   "shots": [
+    [
+     "dia",
+     "horsefly",
+     null
+    ]
+   ]
+  },
+  {
+   "say": "The flies circled zebras just as often as horses.",
+   "cap": "The flies circled zebras *just as often* as horses.",
+   "shots": [
+    [
+     "img",
+     "wl02_approach",
+     {
+      "move": "left"
+     }
+    ]
+   ]
+  },
+  {
+   "say": "On horses, they landed again and again.",
+   "cap": "On horses, they landed *again and again.*",
+   "shots": [
+    [
+     "img",
+     "wl02_land",
+     {
+      "move": "in"
+     }
+    ],
+    [
+     "dia",
+     "bars",
+     1
+    ]
+   ]
+  },
+  {
+   "say": "On zebras, less than a quarter as often.",
+   "cap": "On zebras: *less than a quarter* as often.",
+   "shots": [
+    [
+     "dia",
+     "bars",
+     2
+    ]
+   ]
+  },
+  {
+   "say": "One. A fly spots a big animal from far away.",
+   "cap": "1. A fly spots a big animal from far away.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     1
+    ]
+   ]
+  },
+  {
+   "say": "Two. Up close, the stripes seem to confuse its eyes.",
+   "cap": "2. Up close, the stripes seem to *confuse its eyes.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     2
+    ]
+   ]
+  },
+  {
+   "say": "Three. It doesn't slow down in the last half second.",
+   "cap": "3. It *doesn't slow down* in the last half second.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     3
+    ]
+   ]
+  },
+  {
+   "say": "Four. It bumps into the zebra, or flies right past.",
+   "cap": "4. It *bumps into* the zebra, or flies right past.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     4
+    ],
+    [
+     "img",
+     "wl02_bump",
+     {
+      "move": "in",
+      "flash": 1,
+      "shake": 0.8
+     }
+    ]
+   ]
+  },
+  {
+   "say": "It's like a pilot whose runway lines blur and flicker.",
+   "cap": "Like a *pilot* whose runway lines blur and flicker.",
+   "shots": [
+    [
+     "dia",
+     "chat",
+     null
+    ]
+   ]
+  },
+  {
+   "say": "Then the horses wore coats: black, white, or striped.",
+   "cap": "Then the horses wore coats: black, white, or *striped.*",
+   "shots": [
+    [
+     "img",
+     "wl02_coats",
+     {
+      "move": "right"
+     }
+    ]
+   ]
+  },
+  {
+   "say": "Far fewer flies landed on the striped coats.",
+   "cap": "*Far fewer* flies landed on the striped coats.",
+   "shots": [
+    [
+     "dia",
+     "coats",
+     null
+    ]
+   ]
+  },
+  {
+   "say": "But on the bare heads, just as many.",
+   "cap": "But on the *bare heads*, just as many.",
+   "shots": [
+    [
+     "img",
+     "wl02_head",
+     {
+      "move": "in"
+     }
+    ]
+   ]
+  },
+  {
+   "say": "So it's the stripes, not the smell.",
+   "cap": "So it's the *stripes*, not the smell.",
+   "shots": [
+    [
+     "img",
+     "wl02_coat",
+     {
+      "move": "out"
+     }
+    ]
+   ]
+  },
+  {
+   "say": "In Africa, horse flies carry deadly diseases.",
+   "cap": "In Africa, horse flies carry *deadly diseases.*",
+   "shots": [
+    [
+     "img",
+     "wl02_savanna",
+     {
+      "move": "right"
+     }
+    ]
+   ]
+  },
+  {
+   "say": "Fewer landings mean fewer bites, and less chance of disease.",
+   "cap": "Fewer landings = *fewer bites*, and less chance of disease.",
+   "shots": [
+    [
+     "dia",
+     "why",
+     null
+    ]
+   ]
+  },
+  {
+   "say": "So remember: up close, stripes confuse a fly, so it can't land.",
+   "cap": "So remember: up close, *stripes confuse a fly*, so it can't land.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     "recap"
+    ],
+    [
+     "img",
+     "wl02_savanna",
+     {
+      "move": "down"
+     }
+    ]
+   ]
+  },
+  {
+   "say": "What animal should I explain next?",
+   "cap": "What animal should I explain *next?*",
+   "shots": [
+    [
+     "img",
+     "wl02_approach",
+     {
+      "move": "out"
+     }
+    ]
+   ]
+  }
+ ]
+}

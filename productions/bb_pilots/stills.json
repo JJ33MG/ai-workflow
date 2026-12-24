@@ -58,5 +58,65 @@
   "prompt": "Many years later, an older researcher with grey hair walking a campus path in autumn holding a rubber caveman mask, golden falling leaves, a single crow on a bench watching calmly, peaceful and bittersweet.",
   "episode": 1,
   "cents": 2
+ },
+ "wl02_approach": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-8c2fa64166743d59.jpg",
+  "prompt": "A single horse fly flying fast toward the black-and-white striped flank of a zebra, close-up from the side, the bold stripes filling the background, speed and motion blur on the wings.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_bump": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-c9f5f4730152dadb.jpg",
+  "prompt": "A horse fly bouncing off the black-and-white striped side of a zebra and tumbling backwards in the air, wings askew, comic surprise, close-up.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_camera": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-0c03fa85dc553b8d.jpg",
+  "prompt": "A scientist kneeling in a grassy paddock filming a zebra with a video camera on a tripod, horses behind a wooden fence in the background, overcast English day.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_coat": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-75f77ab4deb2acb9.jpg",
+  "prompt": "A brown horse in a green English meadow wearing a black-and-white zebra-striped fly coat that covers its body and neck, its plain brown head uncovered, a few large horse flies buzzing in the air around it, summer light.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_head": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-6da5882a177e6d86.jpg",
+  "prompt": "Close-up of a brown horse's bare head and ears in a meadow, several horse flies sitting on its forehead, the edge of a black-and-white zebra-striped coat visible at the neck.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_horsefly": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-16b88d45864183b1.jpg",
+  "prompt": "Extreme close-up of a large horse fly perched on a leaf, facing the viewer, huge iridescent green and purple striped compound eyes, translucent wings, very detailed, slightly menacing.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_land": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-35a3661030f29147.jpg",
+  "prompt": "A horse fly landing calmly and precisely on the smooth plain chestnut-brown coat of a horse, legs stretched out for touchdown, close-up macro, warm light.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_paddock": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-1b727e2fbe45e930.jpg",
+  "prompt": "Three plains zebras standing in a green English paddock next to brown and grey horses, wooden fence, rolling green hills, overcast British summer day.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_savanna": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-aa843c1c0a9ab3ef.jpg",
+  "prompt": "A herd of plains zebras on the African savanna at golden hour, acacia trees, dust glowing in the warm light, a few small flies in the air.",
+  "episode": 2,
+  "cents": 2
+ },
+ "wl02_coats": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-64e5c9668b6a86b7.jpg",
+  "prompt": "Three ordinary brown horses with plain brown horse heads standing side by side in a green meadow, each wearing a horse blanket over its body only: the left blanket plain black, the middle blanket plain white, the right blanket black-and-white zebra-striped. The horses' heads, manes and legs are plain brown, not striped.",
+  "episode": 2,
+  "cents": 2
  }
 }

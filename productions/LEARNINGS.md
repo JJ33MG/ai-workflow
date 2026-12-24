@@ -113,6 +113,18 @@ From a video on the new rules for faceless channels. How they apply here:
     something on the runway), it has a number of people (the 9 Dec rule) and it gives no ending; (2) needs the
     situation first, (3) and (5) have no number, (4) is vague without context. "31 ft" went on the thumbnail instead.
 
+## Wild Logic
+
+Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
+- 24 Dec (stats read 24 Dec 00:41 UTC; channel 35 videos, 1,270 views, 2 subscribers): no Wild Logic Short is live yet
+  (newest upload is still the aviation Short of 22 Dec, 16 views), so there are no Wild Logic numbers to learn from yet.
+- **Hook log.** Ep 2 zebras (24 Dec): "Scientists dressed horses in zebra-striped coats." (spoken line 1, 2.8 s);
+  picture: a brown horse in a zebra-striped coat with flies around it. Candidates: (1) this one; (2) "Flies land on
+  zebras less than a quarter as often as on horses. Why?"; (3) "Zebra stripes are a terrible runway, for flies.";
+  (4) "This horse is wearing a zebra costume. Watch the flies."; (5) "Why do zebras have stripes? Ask a horse fly."
+  Picked (1): a strange, concrete image that raises the question at once, and the picture shows it; (2) is a number
+  without a picture, (3) and (5) are clever but abstract, (4) needs the viewer to wait.
+
 ## The Sticks
 
 - Recognisable moments from real family life hold people: "The First Sleepover" 60% watched, "Mum Can't Sleep" most
