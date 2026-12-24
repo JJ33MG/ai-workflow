@@ -116,7 +116,7 @@ ceoTalkRoutes(app, requireAdmin);
 selfImproveRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
 crashExplainerRoutes(app, requireAdmin);
-plotflightRoutes(app);
+plotflightRoutes(app, requireAdmin);
 // Product failure exhibits for product-liability defense counsel (Jarne, 21 Dec): 404 until its `page` setting is on.
 productFailureRoutes(app, requireAdmin);
 investRoutes(app, requireAdmin);

@@ -64,3 +64,51 @@ describe("plotflight.com host", () => {
     } finally { srv.close(); }
   });
 });
+
+describe("PlotFlight emails (Jarne, 24 Dec: 'ze vullen hun gegevens in en we sturen naar die mail de uitslag')", () => {
+  const order = { id: "pf_1", at: "2026-12-24T21:00:00Z", status: "new" as const, name: "Ann Lee", email: "ann@example.com", role: "investor", country: "US", address: "APN 22548, Blanco County, TX", package: "land" as const };
+  it("confirms the order: what happens next, no payment before the check", async () => {
+    const { orderReceivedEmail } = await import("../src/lib/plotflight.js");
+    const m = orderReceivedEmail(order);
+    expect(m.subject).toMatch(/PlotFlight/);
+    expect(m.text).toMatch(/Ann/);
+    expect(m.text).toMatch(/APN 22548/);
+    expect(m.text).toMatch(/only pay once we confirm/i);
+    expect(m.text).toMatch(/24 hours/);
+  });
+  it("delivers the files as download links with the order address", async () => {
+    const { deliveryEmail } = await import("../src/lib/plotflight.js");
+    const m = deliveryEmail(order, [{ label: "Video 16:9", url: "https://x/a.mp4" }, { label: "Fact sheet (PDF)", url: "https://x/s.pdf" }]);
+    expect(m.text).toContain("https://x/a.mp4");
+    expect(m.text).toContain("Fact sheet (PDF)");
+    expect(m.html).toContain('href="https://x/s.pdf"');
+    expect(m.html).not.toMatch(/<script/i);
+  });
+  it("escapes customer text in the HTML", async () => {
+    const { deliveryEmail } = await import("../src/lib/plotflight.js");
+    const m = deliveryEmail({ ...order, name: "<b>x</b>", address: "<img src=x>" }, [{ label: "V", url: "https://x/a.mp4" }]);
+    expect(m.html).not.toContain("<img src=x>");
+    expect(m.html).toContain("&lt;img");
+  });
+});
+
+describe("PlotFlight customer mail via Resend", () => {
+  it("sends only with a key and outside DRY_RUN, never cold mail", async () => {
+    const { sendCustomerMail } = await import("../src/plotflightHost.js");
+    const { config } = await import("../src/config.js");
+    const m = { subject: "s", text: "t", html: "<p>t</p>" };
+    const calls: unknown[] = [];
+    const fake = (async (url: string, init: { body: string }) => { calls.push([url, JSON.parse(init.body)]); return { ok: true, status: 200 }; }) as unknown as typeof fetch;
+    delete process.env.PLOTFLIGHT_RESEND_KEY;
+    expect(await sendCustomerMail("a@b.com", m, fake)).toMatchObject({ sent: false });
+    process.env.PLOTFLIGHT_RESEND_KEY = "test";
+    const was = config.dryRun;
+    try {
+      config.dryRun = true;
+      expect(await sendCustomerMail("a@b.com", m, fake)).toEqual({ sent: false, reason: "DRY_RUN" });
+      config.dryRun = false;
+      expect(await sendCustomerMail("a@b.com", m, fake)).toEqual({ sent: true });
+      expect(calls[0]).toMatchObject(["https://api.resend.com/emails", { to: ["a@b.com"], subject: "s", reply_to: "hello@plotflight.com" }]);
+    } finally { config.dryRun = was; delete process.env.PLOTFLIGHT_RESEND_KEY; }
+  });
+});

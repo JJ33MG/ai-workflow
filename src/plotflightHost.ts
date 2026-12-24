@@ -8,7 +8,8 @@ import express, { type Express, type RequestHandler } from "express";
 import { getSetting, updateSetting } from "./db.js";
 import { agentLogger } from "./lib/logger.js";
 import { urgent } from "./lib/notify.js";
-import { sitePathFor, validateOrder, type PlotOrder } from "./lib/plotflight.js";
+import { config } from "./config.js";
+import { type DeliveredFile, type MailParts, deliveryEmail, orderReceivedEmail, sitePathFor, validateOrder, type PlotOrder } from "./lib/plotflight.js";
 
 export const PLOTFLIGHT_HOSTS = (process.env.PLOTFLIGHT_HOSTS ?? "plotflight.com").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 export const SITE_DIR = path.resolve("productions/plotflight_site/site");
@@ -39,7 +40,7 @@ export function plotflightHost(hosts: string[] = PLOTFLIGHT_HOSTS): RequestHandl
   };
 }
 
-export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused" }
+export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused"; deliveredAt?: string; files?: DeliveredFile[] }
 
 const recent = new Map<string, number[]>();
 /** At most 5 orders per IP per hour (the form is public). */
@@ -50,7 +51,43 @@ function allow(ip: string, now = Date.now()): boolean {
   return true;
 }
 
-export function plotflightRoutes(app: Express) {
+/**
+ * Customer mail through Resend (transactional only: order confirmations and deliveries, never cold mail). Needs
+ * PLOTFLIGHT_RESEND_KEY in Railway and plotflight.com verified in Resend; without it nothing is sent and the order
+ * still stands (Claude's work block mails by hand). Respects DRY_RUN.
+ */
+export async function sendCustomerMail(to: string, m: MailParts, f: typeof fetch = fetch): Promise<{ sent: boolean; reason?: string }> {
+  const key = process.env.PLOTFLIGHT_RESEND_KEY;
+  if (!key) return { sent: false, reason: "PLOTFLIGHT_RESEND_KEY ontbreekt" };
+  if (config.dryRun) return { sent: false, reason: "DRY_RUN" };
+  const r = await f("https://api.resend.com/emails", {
+    method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: process.env.PLOTFLIGHT_FROM ?? "PlotFlight <hello@plotflight.com>", to: [to], reply_to: "hello@plotflight.com", subject: m.subject, text: m.text, html: m.html }),
+  });
+  return r.ok ? { sent: true } : { sent: false, reason: `Resend ${r.status}` };
+}
+
+export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
+  app.get("/api/plotflight/orders", requireAdmin, async (_req, res) => { res.json({ orders: (await plotflightOrders()).slice().reverse() }); });
+  app.post("/api/plotflight/orders/:id/status", requireAdmin, express.json(), async (req, res) => {
+    const status = String((req.body as { status?: string })?.status ?? "");
+    if (!["new", "checked", "paid", "delivered", "refused"].includes(status)) { res.status(400).json({ error: "status: new | checked | paid | delivered | refused" }); return; }
+    let found = false;
+    await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((o) => (o.id === req.params.id ? ((found = true), { ...o, status: status as StoredOrder["status"] }) : o)));
+    res.status(found ? 200 : 404).json({ ok: found });
+  });
+  // The result to the customer's email: download links for the videos and the fact sheet.
+  app.post("/api/plotflight/orders/:id/deliver", requireAdmin, express.json(), async (req, res) => {
+    const b = (req.body ?? {}) as { files?: DeliveredFile[]; note?: string };
+    const files = (b.files ?? []).filter((x) => x && /^https:\/\//.test(String(x.url)) && String(x.label ?? "").trim()).map((x) => ({ label: String(x.label).slice(0, 80), url: String(x.url) }));
+    if (!files.length) { res.status(400).json({ error: "files: [{label, url}] (https)" }); return; }
+    const o = (await plotflightOrders()).find((x) => x.id === req.params.id);
+    if (!o) { res.status(404).json({ error: "onbekende bestelling" }); return; }
+    const r = await sendCustomerMail(o.email, deliveryEmail(o, files, String(b.note ?? "").slice(0, 1000)));
+    if (r.sent) await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === o.id ? { ...x, status: "delivered", deliveredAt: new Date().toISOString(), files } : x)));
+    res.status(r.sent ? 200 : 503).json(r);
+  });
+
   // Preview on the Brain's own host before plotflight.com points here.
   app.get(/^\/plotflight(\/.*)?$/, (req, res, next) => sendSite(req.path.replace(/^\/plotflight/, "") || "/", res, next));
 
@@ -63,6 +100,8 @@ export function plotflightRoutes(app: Express) {
     await agentLogger("marketing").info(`PlotFlight: nieuwe bestelling ${order.id} (${order.package}, ${order.country})`);
     // A new order is money on its way: one short message to Jarne (no personal details beyond the place and package).
     await urgent(`PlotFlight: nieuwe bestelling (${order.package}, ${order.country}${order.county ? `, ${order.county}` : ""}). Claude controleert het perceel en mailt de klant.`, { kind: "plotflight-order" }).catch(() => undefined);
+    const mail = await sendCustomerMail(order.email, orderReceivedEmail(order)).catch((e: Error) => ({ sent: false, reason: e.message }));
+    if (!mail.sent) await agentLogger("marketing").warn(`PlotFlight: bevestiging ${order.id} niet gemaild (${mail.reason}); Claude mailt de klant`);
     res.json({ ok: true, id: order.id });
   });
 }

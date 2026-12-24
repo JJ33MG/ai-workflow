@@ -45,3 +45,40 @@ export function sitePathFor(urlPath: string): string | null {
   if (/\.[a-z0-9]{2,5}$/i.test(p)) return p;
   return `${p}/index.html`;
 }
+
+// ------------------------------------------------------------------ customer emails (Jarne, 24 Dec: "dat ze hun gegevens
+// invullen en dat we naar die mail gewoon de uitslag sturen")
+export interface MailParts { subject: string; text: string; html: string }
+export interface DeliveredFile { label: string; url: string }
+type OrderLike = PlotOrder & { id: string };
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const first = (name: string) => name.split(/\s+/)[0] || "there";
+const PACKAGE_LABEL: Record<Package, string> = { home: "Home neighbourhood video", land: "Land parcel video", bundle10: "Bundle of 10 videos", bundle25: "Bundle of 25 videos", custom: "Custom order" };
+const SIGN = "PlotFlight · drone-free property flyovers · hello@plotflight.com";
+const html = (paras: string[]) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1d1d1d;max-width:560px">${paras.map((p) => `<p>${p}</p>`).join("")}<p style="color:#777;font-size:12px">${esc(SIGN)}</p></div>`;
+
+/** Right after the form: what we got and what happens next. Payment only after our check. */
+export function orderReceivedEmail(o: OrderLike): MailParts {
+  const what = `${PACKAGE_LABEL[o.package]} for: ${o.address}${o.county ? `, ${o.county}` : ""} (${o.country})`;
+  const lines = [
+    `Hi ${first(o.name)},`,
+    `Thanks for your order with PlotFlight. We received: ${what}. Order number: ${o.id}.`,
+    "What happens next: we first check that the official map data for this property is good enough for a flyover (cadastre, elevation, aerial photos). You only pay once we confirm we can make it; we email you within a few hours with the payment link.",
+    "After payment you get the video (16:9 and 9:16) and the one-page fact sheet by email within 24 hours.",
+    "Questions? Just reply to this email.",
+  ];
+  return { subject: `Your PlotFlight order ${o.id}: we're checking your property`, text: [...lines, "", SIGN].join("\n\n"), html: html(lines.map(esc)) };
+}
+
+/** The result: download links for the video files and the fact sheet. */
+export function deliveryEmail(o: OrderLike, files: DeliveredFile[], note = ""): MailParts {
+  const intro = [`Hi ${first(o.name)},`, `Your PlotFlight flyover for ${o.address} is ready (order ${o.id}).`];
+  const outro = [
+    ...(note ? [note] : []),
+    "The boundary comes from the official parcel layer, not a survey; every fact on the sheet names its source. If anything is not right, reply and we fix it or refund you.",
+  ];
+  const text = [...intro, files.map((f) => `${f.label}: ${f.url}`).join("\n"), ...outro, "", SIGN].join("\n\n");
+  const list = `<ul>${files.map((f) => `<li><a href="${esc(f.url)}">${esc(f.label)}</a></li>`).join("")}</ul>`;
+  return { subject: `Your PlotFlight flyover is ready (${o.id})`, text, html: html([...intro.map(esc), list, ...outro.map(esc)]).replace(`<p>${list}</p>`, list) };
+}
