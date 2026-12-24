@@ -2,7 +2,7 @@
  "n": 2,
  "slug": "zebras",
  "title": "Why zebras have stripes",
- "checked": "24 Dec 2026",
+ "checked": "24 Dec 2026 (facts and first-person script)",
  "ytTitle": "Why do zebras have stripes? Flies can't land on them #shorts",
  "hashtags": [
   "animals",
@@ -11,13 +11,13 @@
  ],
  "tags": "zebra, zebra stripes, why do zebras have stripes, horse flies, horse fly, zebra coat, tim caro, animal behavior, animal science, why do animals, wild logic, science",
  "hooks": [
+  "Scientists dressed horses up as me. Far fewer biting flies landed.",
   "Scientists dressed horses in zebra-striped coats. Suddenly, far fewer biting flies landed on them.",
-  "Flies land on zebras less than a quarter as often as on horses. Why?",
-  "Zebra stripes are a terrible runway, for flies.",
-  "This horse is wearing a zebra costume. Watch the flies.",
-  "Why do zebras have stripes? Ask a horse fly."
+  "Flies land on me less than a quarter as often as on a horse. Why?",
+  "My stripes are a terrible runway, for flies.",
+  "Why do I have stripes? Ask a horse fly."
  ],
- "description": "Scientists dressed horses in zebra-striped coats. Suddenly, far fewer biting flies landed on them. So what are zebra stripes really for?\n\nIn England, on a horse farm,, scientists filmed horse flies around real zebras and horses. A horse fly is a big fly that bites skin and drinks blood. The flies circled zebras just as often as horses, but landed on zebras less than a quarter as often.\n\nHow it works, step by step:\n1. A fly spots a big animal from far away.\n2. Up close, the stripes seem to confuse its eyes.\n3. It doesn't slow down in the last half second.\n4. It bumps into the zebra, or flies right past.\n\nIt is like a pilot whose runway lines blur and flicker.\n\nThe coat test: the same horses wore black, white or striped coats. Far fewer flies landed on the striped coats, but just as many landed on the bare heads. So it is the stripes, not the smell of the animal.\n\nIn Africa, horse flies carry deadly diseases. Fewer landings mean fewer bites, and less chance of disease.",
+ "description": "Scientists dressed horses up as zebras, in zebra-striped coats. Suddenly, far fewer biting flies landed on them. A zebra explains it in its own words: what are zebra stripes really for?\n\nIn England, on a horse farm, scientists filmed horse flies around real zebras and horses. A horse fly is a big fly that bites skin and drinks blood. The flies circled zebras just as often as horses, but landed on zebras less than a quarter as often.\n\nHow it works, step by step:\n1. A fly spots a big animal from far away.\n2. Up close, the stripes seem to confuse its eyes.\n3. It doesn't slow down in the last half second.\n4. It bumps into the zebra, or flies right past.\n\nIt is like a pilot whose runway lines blur and flicker.\n\nThe coat test: the same horses wore black, white or striped coats. Far fewer flies landed on the striped coats, but just as many landed on the bare heads. So it is the stripes, not the smell of the animal.\n\nIn Africa, horse flies carry deadly diseases. Fewer landings mean fewer bites, and less chance of disease.",
  "analogy": "a pilot whose runway lines blur and flicker",
  "facts": [
   {
@@ -79,8 +79,6 @@
    ]
   }
  ],
- "voice": "am_fenrir",
- "speed": 1.0,
  "music": 871,
  "backdrop": "wl02_savanna",
  "images": {
@@ -183,7 +181,7 @@
      "small": "landings"
     },
     {
-     "label": "Zebras",
+     "label": "Zebras (me)",
      "value": 0.17,
      "big": "under 1",
      "small": "landing"
@@ -192,8 +190,8 @@
   },
   "steps": {
    "type": "steps",
-   "header": "HOW STRIPES STOP A FLY",
-   "recapHeader": "STRIPES CONFUSE FLIES",
+   "header": "HOW MY STRIPES STOP A FLY",
+   "recapHeader": "MY STRIPES CONFUSE FLIES",
    "banner": "NO SAFE LANDING",
    "steps": [
     {
@@ -202,7 +200,7 @@
     },
     {
      "icon": "fly",
-     "label": "Up close, stripes confuse its eyes"
+     "label": "Up close, my stripes confuse its eyes"
     },
     {
      "icon": "approach",
@@ -210,7 +208,7 @@
     },
     {
      "icon": "bump",
-     "label": "It bumps or flies past"
+     "label": "It bumps into me or flies past"
     }
    ]
   },
@@ -260,7 +258,7 @@
   },
   "why": {
    "type": "chain",
-   "header": "WHY IT HELPS THE ZEBRA",
+   "header": "WHY IT HELPS ME",
    "boxes": [
     [
      "Fewer",
@@ -282,8 +280,8 @@
  },
  "lines": [
   {
-   "say": "Scientists dressed horses in zebra-striped coats.",
-   "cap": "Scientists dressed horses in *zebra-striped coats.*",
+   "say": "Scientists dressed horses up as me.",
+   "cap": "Scientists dressed horses *up as me.*",
    "shots": [
     [
      "img",
@@ -299,8 +297,8 @@
    ]
   },
   {
-   "say": "Suddenly, far fewer biting flies landed on them.",
-   "cap": "Suddenly, *far fewer* biting flies landed on them.",
+   "say": "Far fewer biting flies landed.",
+   "cap": "*Far fewer* biting flies landed.",
    "shots": [
     [
      "img",
@@ -314,8 +312,8 @@
    ]
   },
   {
-   "say": "So what are zebra stripes really for?",
-   "cap": "So what are zebra stripes *really for?*",
+   "say": "Why the stripes? Allow me.",
+   "cap": "Why the *stripes?* Allow me.",
    "shots": [
     [
      "img",
@@ -327,8 +325,8 @@
    ]
   },
   {
-   "say": "In England, scientists filmed horse flies around zebras and horses.",
-   "cap": "In England, scientists filmed *horse flies* around zebras and horses.",
+   "say": "In England, scientists filmed horse flies around us and horses.",
+   "cap": "In England, scientists filmed *horse flies* around us and horses.",
    "shots": [
     [
      "img",
@@ -347,8 +345,8 @@
    ]
   },
   {
-   "say": "A horse fly is a big fly that bites skin and drinks blood.",
-   "cap": "*Horse fly* = a big fly that bites skin and drinks blood.",
+   "say": "A horse fly is a big fly that bites and drinks blood.",
+   "cap": "*Horse fly* = a big fly that bites and drinks blood.",
    "shots": [
     [
      "dia",
@@ -358,8 +356,22 @@
    ]
   },
   {
-   "say": "The flies circled zebras just as often as horses.",
-   "cap": "The flies circled zebras *just as often* as horses.",
+   "say": "Ghastly things.",
+   "cap": "*Ghastly* things.",
+   "shots": [
+    [
+     "img",
+     "wl02_horsefly",
+     {
+      "move": "in",
+      "shake": 0.4
+     }
+    ]
+   ]
+  },
+  {
+   "say": "Flies circled me just as often as horses.",
+   "cap": "Flies circled me *just as often* as horses.",
    "shots": [
     [
      "img",
@@ -389,8 +401,8 @@
    ]
   },
   {
-   "say": "On zebras, less than a quarter as often.",
-   "cap": "On zebras: *less than a quarter* as often.",
+   "say": "On me, less than a quarter as often.",
+   "cap": "On me: *less than a quarter* as often.",
    "shots": [
     [
      "dia",
@@ -411,8 +423,8 @@
    ]
   },
   {
-   "say": "Two. Up close, the stripes seem to confuse its eyes.",
-   "cap": "2. Up close, the stripes seem to *confuse its eyes.*",
+   "say": "Two. Up close, my stripes seem to confuse its eyes.",
+   "cap": "2. Up close, my stripes seem to *confuse its eyes.*",
    "shots": [
     [
      "dia",
@@ -433,8 +445,8 @@
    ]
   },
   {
-   "say": "Four. It bumps into the zebra, or flies right past.",
-   "cap": "4. It *bumps into* the zebra, or flies right past.",
+   "say": "Four. It bumps into me, or flies right past.",
+   "cap": "4. It *bumps into me*, or flies right past.",
    "shots": [
     [
      "dia",
@@ -477,8 +489,8 @@
    ]
   },
   {
-   "say": "Far fewer flies landed on the striped coats.",
-   "cap": "*Far fewer* flies landed on the striped coats.",
+   "say": "Far fewer flies landed on my stripes.",
+   "cap": "*Far fewer* flies landed on my stripes.",
    "shots": [
     [
      "dia",
@@ -488,8 +500,8 @@
    ]
   },
   {
-   "say": "But on the bare heads, just as many.",
-   "cap": "But on the *bare heads*, just as many.",
+   "say": "But on their bare heads, just as many.",
+   "cap": "But on their *bare heads*, just as many.",
    "shots": [
     [
      "img",
@@ -501,8 +513,8 @@
    ]
   },
   {
-   "say": "So it's the stripes, not the smell.",
-   "cap": "So it's the *stripes*, not the smell.",
+   "say": "So it's my stripes, not my smell.",
+   "cap": "So it's my *stripes*, not my smell.",
    "shots": [
     [
      "img",
@@ -527,8 +539,8 @@
    ]
   },
   {
-   "say": "Fewer landings mean fewer bites, and less chance of disease.",
-   "cap": "Fewer landings = *fewer bites*, and less chance of disease.",
+   "say": "Fewer landings mean fewer bites, and less disease for me.",
+   "cap": "Fewer landings = *fewer bites*, and less disease for me.",
    "shots": [
     [
      "dia",
@@ -538,8 +550,8 @@
    ]
   },
   {
-   "say": "So remember: up close, stripes confuse a fly, so it can't land.",
-   "cap": "So remember: up close, *stripes confuse a fly*, so it can't land.",
+   "say": "So remember: my stripes confuse flies up close, so they can't land.",
+   "cap": "So remember: *my stripes confuse flies* up close, so they can't land.",
    "shots": [
     [
      "dia",
@@ -556,8 +568,8 @@
    ]
   },
   {
-   "say": "What animal should I explain next?",
-   "cap": "What animal should I explain *next?*",
+   "say": "Which animal should talk next?",
+   "cap": "Which animal should talk *next?*",
    "shots": [
     [
      "img",
@@ -568,5 +580,11 @@
     ]
    ]
   }
- ]
+ ],
+ "narrator": {
+  "voice": "bm_lewis",
+  "pitch": 1.0,
+  "speed": 1.15,
+  "accentNote": "British 'safari' gentleman: plains zebras live in East and Southern Africa, but Kokoro has no African English voice, so bm_lewis (posh British, Jarne's sample 3, 24 Dec) plays a nature-documentary zebra; the study itself was done on a farm in England."
+ }
 }

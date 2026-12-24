@@ -7,6 +7,7 @@ explanation structure of wild_logic_v2.py (the approved proof), but every word, 
   python3 wildlogic_ep.py episodes/wl02_x.json timing    # voice + timing only (is it 50-60 s?)
   python3 wildlogic_ep.py episodes/wl02_x.json render    # the Short: out/wild_logic_NN_slug.mp4 + sheet + .srt
   python3 wildlogic_ep.py episodes/wl02_x.json publish   # upload to the Brain library + upload kit (never to YouTube)
+  python3 wildlogic_ep.py episodes/wl02_x.json republish # a remake replaces the not-yet-online library row (and its slot)
   python3 wildlogic_ep.py episodes/wl02_x.json all       # check, images, render, publish
 
 Structure every episode must have (CLAUDE.md "Clear explanation", "Hook first"; checked by check()):
@@ -15,6 +16,11 @@ Structure every episode must have (CLAUDE.md "Clear explanation", "Hook first"; 
   the why (cause -> effect chain) -> recap over the full step diagram -> "What animal should I explain next?".
 Shots: ["img", still, {move, focus, flash, shake}] or ["dia", diagram, arg]; a line's shots share its time.
 Diagram types: compare, definition, steps (arg = step 1..N, or "recap"), chat, bars (arg = bars shown), chain.
+Narrator (Jarne, 24 Dec: "een stem die past bij het dier, dat het zogezegd het dier is dat uitlegt ... met bepaalde
+accenten, te zien waar ze vandaan komen"): with `narrator` {voice, pitch, speed, accentNote} the animal tells its own
+story in the first person, in a Kokoro voice whose accent fits where it lives (table in WILD_LOGIC.md); check() wants
+first-person lines and the end line END_LINE_FIRST; render() checks every voice line is intelligible (local Whisper
+when a model is on disk, else speech-rate and gap checks) and refuses garbled lines.
 See WILD_LOGIC.md for the file format and the rules."""
 import json, math, os, re, subprocess, sys, time
 from PIL import Image, ImageDraw, ImageFilter
@@ -36,6 +42,17 @@ RED, GREEN, GREY = (235, 80, 70), (120, 210, 130), (170, 175, 180)
 COLORS = {"gold": GOLD, "red": RED, "green": GREEN, "grey": GREY, "white": WHITE}
 BLACKF, BOLDF = INTER.format("Black"), INTER.format("Bold")
 END_LINE = "What animal should I explain next?"
+END_LINE_FIRST = "Which animal should talk next?"   # the animal itself speaks (narrator episodes)
+# Kokoro voices by accent (lang stays en-us: English words, the voice gives the accent). Jarne's samples 24 Dec.
+VOICES = {"american": ["am_puck", "am_fenrir", "am_michael", "am_adam", "am_echo", "am_eric", "am_liam", "am_onyx", "af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "af_river", "af_jessica", "af_kore", "af_nova", "af_alloy", "af_aoede"],
+          "british": ["bm_lewis", "bm_george", "bm_daniel", "bm_fable", "bf_emma", "bf_alice", "bf_isabella", "bf_lily"],
+          "spanish": ["em_alex", "ef_dora"], "french": ["ff_siwis"], "italian": ["im_nicola", "if_sara"],
+          "brazilian": ["pm_alex", "pf_dora"], "hindi": ["hm_omega", "hm_psi", "hf_alpha", "hf_beta"],
+          "japanese": ["jm_kumo", "jf_alpha", "jf_gongitsune", "jf_nezumi", "jf_tebukuro"],
+          "chinese": ["zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang", "zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi"]}
+ALL_VOICES = {v for vs in VOICES.values() for v in vs}
+FIRST_PERSON = re.compile(r"\b(I|I'm|I've|I'd|I'll|me|my|mine|myself|we|we're|we've|us|our|ours|ourselves)\b", re.I)
+MIN_FIRST_PERSON = 0.4   # share of the lines (step lines not counted) that speak as the animal
 STYLE = ("Painted storybook illustration, rich gouache and oil brushwork, visible paper texture, warm cinematic rim light, "
          "deep shadows, muted teal and amber palette, vertical 9:16 composition, absolutely no text, no letters, no logos, "
          "no watermark. ")
@@ -44,7 +61,11 @@ STYLE = ("Painted storybook illustration, rich gouache and oil brushwork, visibl
 # ---------- the episode file ----------
 def load(path):
     ep = json.load(open(path))
-    ep.setdefault("voice", "am_fenrir"); ep.setdefault("speed", 1.0); ep.setdefault("music", 871)
+    nar = ep.get("narrator")
+    if nar:  # the animal narrates itself: its voice decides voice/speed/pitch
+        ep["voice"] = nar["voice"]; ep["speed"] = nar.get("speed", 1.0); ep["pitch"] = nar.get("pitch", 1.0)
+    ep.setdefault("voice", "am_fenrir"); ep.setdefault("speed", 1.0); ep.setdefault("pitch", 1.0); ep.setdefault("music", 871)
+    ep["endLine"] = END_LINE_FIRST if nar else END_LINE
     ep["name"] = f"wild_logic_{int(ep['n']):02d}_{ep['slug']}"
     return ep
 
@@ -53,7 +74,8 @@ def col(c): return COLORS.get(c, GOLD) if isinstance(c, str) else tuple(c)
 
 
 def library_title(ep, seconds):
-    return f"Wild Logic {int(ep['n'])}: {ep['title']} ({int(seconds // 60)}:{int(round(seconds % 60)):02d})"
+    s = int(round(seconds))  # 59.7 s is "1:00", never "0:60"
+    return f"Wild Logic {int(ep['n'])}: {ep['title']} ({s // 60}:{s % 60:02d})"
 
 
 def description(ep):
@@ -63,7 +85,7 @@ def description(ep):
             if s not in srcs: srcs.append(s)
     tags = " ".join("#" + h.lstrip("#") for h in ep["hashtags"])
     return (f"{ep['description'].strip()}\n\nSources: {'; '.join(srcs)}.\n\n"
-            f"Wild Logic, episode {int(ep['n'])}. {END_LINE} Subscribe for a new animal every day.\n\n{tags}")
+            f"Wild Logic, episode {int(ep['n'])}. {ep['endLine']} Subscribe for a new animal every day.\n\n{tags}")
 
 
 # ---------- rules (no cost) ----------
@@ -82,7 +104,18 @@ def check(ep, stills=None):
     if len(ep["hooks"]) < 5: p.append("write 5 hook candidates (Hook first); the first is the one used")
     if not ep["hooks"][0].strip().startswith(ep["lines"][0]["say"].strip()):
         p.append("hooks[0] (the picked hook) must start with line 1: the hook opens the Short")
-    if ep["lines"][-1]["say"].strip() != END_LINE: p.append(f'the last line must be "{END_LINE}"')
+    if ep["lines"][-1]["say"].strip() != ep["endLine"]: p.append(f'the last line must be "{ep["endLine"]}"')
+    nar = ep.get("narrator")
+    if nar:
+        if nar.get("voice") not in ALL_VOICES: p.append(f"narrator voice {nar.get('voice')} is not a Kokoro voice of the table (VOICES)")
+        if not 0.85 <= float(nar.get("pitch", 1.0)) <= 1.2: p.append("narrator pitch must be 0.85-1.2 (higher or lower garbles words)")
+        if not 0.85 <= float(nar.get("speed", 1.0)) <= 1.15: p.append("narrator speed must be 0.85-1.15")
+        if not str(nar.get("accentNote", "")).strip(): p.append("narrator.accentNote: say which accent and why it fits where the animal lives")
+        body = [ln for ln in ep["lines"][:-1] if not re.match(r"^(One|Two|Three|Four|Five)\.", ln["say"])]
+        fp = sum(1 for ln in body if FIRST_PERSON.search(ln["say"]))
+        if body and fp / len(body) < MIN_FIRST_PERSON:
+            p.append(f"first person: only {fp} of {len(body)} lines speak as the animal (I/me/my/we/us/our); at least {int(MIN_FIRST_PERSON * 100)}%")
+        if not FIRST_PERSON.search(" ".join(ln["say"] for ln in ep["lines"][:3])): p.append("the animal must speak as itself in the first 3 lines")
     if not ep["ytTitle"].endswith(" #shorts"): p.append('ytTitle must end with " #shorts"')
     if len(ep["ytTitle"]) > 100: p.append("ytTitle longer than 100 characters")
     if len(ep["hashtags"]) != 3: p.append("exactly 3 hashtags")
@@ -173,13 +206,13 @@ def music(ep):
 def voice(ep, work):
     os.makedirs(f"{work}/vo", exist_ok=True); todo = []
     for i, ln in enumerate(ep["lines"]):
-        p = f"{work}/vo/{i:02d}.mp3"; key = f"{ep['voice']}|{ep['speed']}|{ln['say']}"
+        p = f"{work}/vo/{i:02d}.mp3"; key = f"{ep['voice']}|{ep['speed']}|{ep['pitch']}|{ln['say']}"
         if not (os.path.exists(p) and os.path.exists(p + ".txt") and open(p + ".txt").read() == key): todo.append((i, ln["say"], p))
     if todo:
         code = ("import sys,json; sys.path.insert(0,'/tmp/claude-0/tts'); from say import say\n"
-                f"for i,t,p in json.loads(sys.argv[1]): say(t, {ep['voice']!r}, p, speed={ep['speed']})")
+                f"for i,t,p in json.loads(sys.argv[1]): say(t, {ep['voice']!r}, p, speed={ep['speed']}, pitch={ep['pitch']}, lang='en-us')")
         subprocess.run([K.TTS_PY, "-c", code, json.dumps(todo)], check=True)
-        for i, t, p in todo: open(p + ".txt", "w").write(f"{ep['voice']}|{ep['speed']}|{t}")
+        for i, t, p in todo: open(p + ".txt", "w").write(f"{ep['voice']}|{ep['speed']}|{ep['pitch']}|{t}")
     out = []
     for i in range(len(ep["lines"])):
         p = f"{work}/vo/{i:02d}.mp3"; q = f"{work}/vo/{i:02d}_t.wav"
@@ -189,6 +222,58 @@ def voice(ep, work):
         d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", q], capture_output=True, text=True).stdout)
         out.append((q, d))
     return out
+
+
+WORD = re.compile(r"[a-z0-9']+")
+NUMWORDS = {"0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine"}
+
+
+def _words(s): return [NUMWORDS.get(w, w) for w in WORD.findall(s.lower().replace("-", " "))]
+
+
+def _syllables(s):
+    n = 0
+    for w in _words(s):
+        g = len(re.findall(r"[aeiouy]+", w))
+        if w.endswith("e") and g > 1 and not w.endswith("le"): g -= 1
+        n += max(1, g)
+    return n
+
+
+def _whisper():
+    """A local Whisper model if one is on disk (WHISPER_MODEL = a faster-whisper model folder); never downloads."""
+    path = os.environ.get("WHISPER_MODEL")
+    if not path or not os.path.isdir(path): return None
+    try:
+        from faster_whisper import WhisperModel
+        return WhisperModel(path, device="cpu", compute_type="int8", local_files_only=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"  (whisper not usable: {e})"); return None
+
+
+def intelligible(ep, vo):
+    """Every voice line must be understandable (Jarne's voices are pitched: a wrong voice/pitch garbles words).
+    With a local Whisper model: the line is transcribed back and must keep >= 80% of its words. Without one (no model
+    download here), a proxy per line: speaking rate 3.0-7.0 syllables/s (normal speech is about 4-6; garbled Kokoro
+    rushes or stretches), no gap
+    inside the line longer than 0.75 s (dropped words), and speech present for most of the clip. Returns problems."""
+    p = []; model = _whisper(); rep = []
+    for ln, (q, d) in zip(ep["lines"], vo):
+        words = _words(ln["say"]); rate = _syllables(ln["say"]) / max(0.1, d)
+        sil = subprocess.run(["ffmpeg", "-v", "info", "-i", q, "-af", "silencedetect=noise=-40dB:d=0.75", "-f", "null", "-"],
+                             capture_output=True, text=True).stderr
+        gaps = [float(x) for x in re.findall(r"silence_duration: ([\d.]+)", sil)]
+        row = {"say": ln["say"], "s": round(d, 2), "syl_per_s": round(rate, 2), "gaps": gaps}
+        if model:
+            segs, _ = model.transcribe(q, language="en", beam_size=1)
+            heard = _words(" ".join(s.text for s in segs)); hs = set(heard)
+            keep = sum(1 for w in words if w in hs) / max(1, len(words))
+            row.update(heard=" ".join(heard), keep=round(keep, 2))
+            if keep < 0.8: p.append(f"unclear: \"{ln['say']}\" was heard as \"{' '.join(heard)}\" ({keep:.0%} of the words)")
+        if not 3.0 <= rate <= 7.0: p.append(f"speaking rate {rate:.1f} syllables/s for \"{ln['say'][:50]}\" (3.0-7.0): garbled or stretched")
+        if gaps: p.append(f"a {max(gaps):.2f} s gap inside \"{ln['say'][:50]}\": a word may be dropped")
+        rep.append(row)
+    return p, rep, ("whisper" if model else "proxy (no local Whisper model: rate + gaps)")
 
 
 def timeline(ep, vo):
@@ -451,9 +536,11 @@ def render(ep, timing_only=False):
     name = ep["name"]; work = os.path.join(HERE, "work", name); os.makedirs(f"{work}/f", exist_ok=True)
     out = os.path.join(HERE, "out", f"{name}.mp4"); os.makedirs(os.path.dirname(out), exist_ok=True)
     vo = voice(ep, work)
+    clear, clear_rows, clear_how = intelligible(ep, vo)
+    print(f"voice check ({clear_how}): " + ("ok" if not clear else "; ".join(clear)), flush=True)
     lines, shots, total = timeline(ep, vo)
     print(f"{name}: {total:.1f} s, {len(shots)} shots, hook ends at {lines[0]['end']:.1f} s, longest shot {max(s['end'] - s['start'] for s in shots):.1f} s", flush=True)
-    problems = []
+    problems = list(clear)
     if not (MIN_S <= total <= MAX_S): problems.append(f"{total:.1f} s; a Wild Logic Short is {MIN_S:.0f}-{MAX_S:.0f} s (cut or add a line)")
     if lines[0]["end"] > 3.5: problems.append(f"the hook takes {lines[0]['end']:.1f} s; it must land within 3.5 s (shorter first line)")
     if timing_only or problems:
@@ -496,7 +583,8 @@ def render(ep, timing_only=False):
     ts = lambda x: f"{int(x // 3600):02d}:{int(x % 3600 // 60):02d}:{int(x % 60):02d},{int(x * 1000 % 1000):03d}"
     with open(srt, "w") as f:
         for k, ln in enumerate(lines, 1): f.write(f"{k}\n{ts(ln['start'])} --> {ts(ln['end'])}\n{ln['cap'].replace('*', '')}\n\n")
-    info = {"total": round(total, 2), "lufs": lufs, "tp": tp, "bytes": os.path.getsize(out), "voice": ep["voice"], "speed": ep["speed"], "mix": m,
+    info = {"total": round(total, 2), "lufs": lufs, "tp": tp, "bytes": os.path.getsize(out), "voice": ep["voice"], "speed": ep["speed"], "pitch": ep["pitch"],
+            "narrator": ep.get("narrator"), "voiceCheck": {"how": clear_how, "lines": clear_rows}, "mix": m,
             "lines": [{k: v for k, v in ln.items() if k != "file"} for ln in lines]}
     json.dump(info, open(os.path.join(work, "timeline.json"), "w"), indent=1)
     sheet = os.path.join(HERE, "out", f"{name}_sheet.jpg"); n = int(total // 2.5) + 1
@@ -511,11 +599,27 @@ def note(ep, info):
     facts = "\n".join(f"- {f['text']} ({'; '.join(f['sources'])})" for f in ep["facts"])
     hooks = " ".join(f"({i + 1}) {h}" for i, h in enumerate(ep["hooks"][1:], 1))
     return (f"Wild Logic {ep['n']} (Black Box channel). Made with productions/bb_pilots/wildlogic_ep.py from episodes/{ep['name'][11:]}.json; "
-            f"voice Kokoro {ep['voice']} {ep['speed']}, {info['total']:.1f} s, 1080x1920, {info['lufs']} LUFS, true peak {info['tp']} dBTP, "
+            f"voice Kokoro {ep['voice']} speed {ep['speed']} pitch {ep['pitch']}"
+            + (f" (the animal narrates itself in the first person; accent: {ep['narrator']['accentNote']})" if ep.get("narrator") else "")
+            + f", {info['total']:.1f} s, 1080x1920, {info['lufs']} LUFS, true peak {info['tp']} dBTP, "
             f"captions per sentence (productions/bb_pilots/captions/{ep['name']}.srt).\n\n"
             f"HOOK LOG (Hook first): picked \"{ep['hooks'][0]}\" Candidates: {hooks} YouTube title: \"{ep['ytTitle']}\"\n\n"
             f"SCRIPT (spoken): {script}\n\nFACTS (two sources each, checked {ep.get('checked', 'see episode file')}):\n{facts}\n"
             f"Analogy (ours): {ep['analogy']}")
+
+
+def republish(ep):
+    """A remade episode (e.g. the first-person narrator version, 24 Dec) takes the old one's place: the old library row is
+    taken out through DELETE /api/videos/library ("uit de bibliotheek gehaald": its planned YouTube moment, waiting jobs and
+    open approvals go with it, later videos move forward), then the new file is published as a fresh row, which the
+    autopost checks again (:50 every hour) and plans in the channel's next free slot. Refused once the old one is online."""
+    match = f"Wild Logic {int(ep['n'])}:"
+    lib = _call("GET", "/api/videos/library")
+    if not isinstance(lib, list): raise SystemExit(f"library: {lib}")
+    for v in [v for v in lib if v["title"].startswith(match) and not v["title"][len(match):][:1].isdigit()]:
+        if v.get("postedUrl"): raise SystemExit(f"{v['title']} is already online ({v['postedUrl']}); a remake would be a new episode")
+        print("dropped:", v["title"], v["videoUrl"], _call("DELETE", "/api/videos/library", {"videoUrl": v["videoUrl"]}))
+    publish(ep)
 
 
 def publish(ep):
@@ -552,6 +656,7 @@ def main():
         if not all(local(n) for n in {s[1] for ln in ep["lines"] for s in ln["shots"] if s[0] == "img"}): images(ep)
         render(ep)
     if step in ("publish", "all"): publish(ep)
+    if step == "republish": republish(ep)
 
 
 if __name__ == "__main__":
