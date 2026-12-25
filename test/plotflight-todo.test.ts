@@ -25,4 +25,13 @@ describe("PlotFlight to-do for Jarne", () => {
     const t = plotflightTodo(nothing);
     for (const id of ["pf-fiverr", "pf-upwork", "pf-mailbox", "pf-legal"]) expect(t.find((i) => i.id === id)?.manual, id).toBe(true);
   });
+  it("says concretely what to do for the mailbox: where, which address, the steps doc, and no password in the chat", () => {
+    const m = plotflightTodo(nothing).find((i) => i.id === "pf-mailbox")!;
+    expect(m.title).toMatch(/hello@plotflight\.com/);
+    expect(m.title).toMatch(/Google Workspace Business Starter/);
+    expect(m.link).toMatch(/^https:\/\/workspace\.google\.com\/business\/signup/);
+    expect(m.doc).toBe("plotflight-mailbox");
+    expect(m.detail).toMatch(/PLOTFLIGHT_MB1_PASS/);
+    expect(m.detail).toMatch(/nooit in de chat/);
+  });
 });

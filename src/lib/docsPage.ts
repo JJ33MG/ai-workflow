@@ -22,6 +22,7 @@ export const DOCS = [
   { id: "youtube-waarom-whatif", title: "Onderzoek: waarom What If aanslaat en Black Box niet (dec 2026)", file: "docs/youtube-waarom-whatif-dec-2026.md" },
   { id: "crash-bounces", title: "Onderzoek: waarom de Crash Explainer-mails stilvielen (bounces, dec 2026)", file: "docs/crash-bounces-onderzoek-dec-2026.md" },
   { id: "robo-belegger", title: "Copytrader doorgelicht + ontwerp van een rustige robo-belegger (dec 2026)", file: "docs/robo-belegger-ontwerp-dec-2026.md" },
+  { id: "plotflight-mailbox", title: "PlotFlight: mailbox hello@plotflight.com aanmaken (jouw 7 stappen)", file: "docs/plotflight-mailbox-stappen.md" },
 ] as const;
 
 export function docPath(root: string, id: string): string | null {
