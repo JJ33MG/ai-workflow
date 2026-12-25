@@ -3,8 +3,10 @@
 //
 // HOW TO ADD AN EXAMPLE (the site shows every kind of property from EXAMPLES below; nothing else to edit):
 //  1. Make the order in productions/land_flyover (make_order.py) and check its qa.json says pass: true.
-//  2. Master image: copy one sharp, card-free 16:9 frame (hero_2560.jpg, or a better-composed one from hero/, 2560 wide;
-//     never under 1920) to build/masters/<slug>.jpg. A master only ever shows its own parcel.
+//  2. Master image: copy the photographic still (out/<slug>/hero_3200.jpg from make_order.py: natural colours, thin light
+//     outline, no glow; 3200 wide, never under 1920) to build/masters/<slug>.jpg. A master only ever shows its own
+//     parcel. The HERO's master must be 3200 wide (a 1440x900 screen at 2x shows it at 3200 px); images.mjs refuses less.
+//     It must look like an aerial photo, not a game map (CLAUDE.md, "Must look like a photo, not a game").
 //  3. Videos: upload flyover_16x9_send.mp4 and flyover_9x16_send.mp4 to the Brain
 //     (curl -s -X POST https://ai-workflow-production-4c95.up.railway.app/api/videos/upload -H 'Content-Type: video/mp4'
 //     --data-binary @file -> {url}); put the two URLs in `wide` and `tall`.
@@ -36,7 +38,7 @@ export const VIDEO = {
   wide: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/cf45c5db246c6786.mp4',
   tall: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/f8769fd7422d0728.mp4',
 };
-export const HERO = 'llano';      // slug of the example on the first screen of the home page
+export const HERO = 'blanco';     // slug of the example on the first screen of the home page; its master is 3200 px wide
 export const FEATURED = 'blanco'; // slug of the example whose film and fact sheet the home page walks through
 
 // The examples (gallery on /examples, and every landscape image on the site): real Texas parcels, our own demos, each made by the same automated process as a
@@ -51,7 +53,7 @@ const SRC = {
 };
 export const EXAMPLES = [
   {
-    slug: 'blanco', type: 'land', kind: 'Wooded hillside', focus: [0.6, 0.5], county: 'Blanco', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
+    slug: 'blanco', type: 'land', kind: 'Wooded hillside', focus: [0.52, 0.57], county: 'Blanco', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
     terrain: 'A vacant wooded hillside north of Blanco, with gentle ground along the road.',
     wide: VIDEO.wide, tall: VIDEO.tall, // poster and still: build/masters/blanco-poster*.jpg and blanco.jpg, via images.mjs
     sheet: '/sample-fact-sheet.pdf', more: '/example',
@@ -76,7 +78,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'gillespie', type: 'land', kind: 'Steep hill land', focus: [0.51, 0.75], county: 'Gillespie', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
+    slug: 'gillespie', type: 'land', kind: 'Steep hill land', focus: [0.5, 0.5], county: 'Gillespie', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
     terrain: 'A hillside between 1,740 and 1,950 ft, about 15 miles by road from Fredericksburg: under half of it is gentle ground.', // elev_ft, near.town.drive_mi 14.9
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/81e0de197a393d29.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/b2478d84e2bf9d0a.mp4`,
     poster: '/img/examples/gillespie-poster.jpg', posterSize: [1600, 900],
@@ -102,7 +104,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'llano', type: 'land', kind: 'Lake waterfront', focus: [0.51, 0.5], county: 'Llano', acres: 2.2, title: '2.2 acres on <i>Lake LBJ</i>',
+    slug: 'llano', type: 'land', kind: 'Lake waterfront', focus: [0.49, 0.38], county: 'Llano', acres: 2.2, title: '2.2 acres on <i>Lake LBJ</i>',
     terrain: 'A vacant waterfront peninsula on Lake Lyndon B. Johnson at Sunrise Beach, about 1.4 miles by road from the village centre. Mostly gentle ground, and nearly two thirds of it in a FEMA flood zone.', // imp_value 0, near.water.named, city, near.town.drive_mi 1.4
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/5d270128452ab0e1.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/72b8d34fd32667f5.mp4`,
     poster: '/img/examples/llano-poster.jpg', posterSize: [1600, 900],
@@ -130,7 +132,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'brewster', type: 'land', kind: 'Dry canyon country', focus: [0.5, 0.55], county: 'Brewster', acres: 161.9, title: '161.9 acres of <i>canyon country</i>',
+    slug: 'brewster', type: 'land', kind: 'Dry canyon country', focus: [0.5, 0.53], county: 'Brewster', acres: 161.9, title: '161.9 acres of <i>canyon country</i>',
     terrain: 'Dry, steep canyon land in the Trans-Pecos between 3,630 and 4,300 ft, about 15 miles by road from Terlingua.', // elev_ft, near.town.drive_mi 15.2
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/eb429e5779df22a6.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/05ad86b63f40f836.mp4`,
     poster: '/img/examples/brewster-poster.jpg', posterSize: [1600, 900],

@@ -75,7 +75,7 @@ const NAV = [
 
 const ORG = { '@type': 'Organization', name: SITE.name, url: SITE.base + '/', email: SITE.email };
 
-function head({ title, desc, path, ld = [], image = '/img/og.jpg', noindex = false }) {
+function head({ title, desc, path, ld = [], image = IMAGES[HERO].og, noindex = false }) {
   const url = SITE.base + (path === '/' ? '/' : path);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -284,7 +284,7 @@ page('/', {
   </div></div>
 </div>
 
-${kinds({ after: HERO })}
+${kinds({ after: ring(HERO, 2) })}
 
 ${versus()}
 
@@ -411,7 +411,7 @@ ${versus('Why book a drone <i>and wait</i>?')}
     </div>
   </div>
 </section>
-${finalCta(FEATURED, 'Ready when <i>you</i> are.')}`);
+${finalCta(ring(CARD_B, 1) === HERO ? ring(CARD_B, 2) : ring(CARD_B, 1), 'Ready when <i>you</i> are.')}`); // never the picture the page opened with
 
 // ---------- ORDER ----------
 // [value, label, data-price (number or ''), data-unit]
@@ -427,7 +427,7 @@ page('/order', {
   title: `Order a flyover video — ${SITE.name}`,
   desc: `Order a drone-free 3D flyover video of your land or home. We check your parcel within a few hours; you only pay once we confirm. Video by email within 24 hours.`,
   priority: 0.9,
-}, `${phead({ crumbs: [[null, 'Order']], eyebrow: 'Order', h1: 'Tell us which <i>property</i>.', lede: `We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; then the video arrives within 24 hours.`, art: art(1) })}
+}, `${phead({ crumbs: [[null, 'Order']], eyebrow: 'Order', h1: 'Tell us which <i>property</i>.', lede: `We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; then the video arrives within 24 hours.`, art: art(2) })}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
@@ -470,7 +470,7 @@ page('/order', {
 page('/example', {
   title: `Example flyover: 15 acres in Blanco County, Texas — ${SITE.name}`,
   desc: 'Watch a real example: a 46-second drone-free 3D flyover of a 15-acre vacant parcel in the Texas Hill Country, made only from free public data (TxGIO, USGS 3DEP lidar). Sources listed.',
-  priority: 0.8, image: '/img/og.jpg',
+  priority: 0.8, image: IMAGES.blanco.og,
   ld: [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: 'Example parcel flyover: 15 acres, Blanco County, Texas', description: 'Drone-free 3D flyover of a 15-acre vacant parcel made from public map data (TxGIO parcels and orthoimagery, USGS 3DEP lidar).', thumbnailUrl: SITE.base + posterOf(EX.blanco)[0], contentUrl: EX.blanco.wide, uploadDate: '2026-12-24', duration: 'PT46S' }],
 }, `${phead({ crumbs: [[null, 'Example']], eyebrow: 'Example · real parcel, our own demo', h1: '15 acres of <i>Hill Country</i>.', lede: 'A vacant wooded hillside north of Blanco, Texas, about 6 miles from town by road. We made this flyover ourselves, only from free public data, to show what you get. It is an example, not a customer order.', art: 'blanco' })}
 <section style="padding-top:20px">
@@ -565,7 +565,7 @@ ${EXAMPLES.map(exCard).join('\n')}
     <p>Owner names appear in some public parcel data. We never put them in a video, and we left them out of the sample sheets here.${HOME_EX ? ' The home is somebody\'s address, so this page gives its town and county only: no street name, and its sheet on request.' : ''}</p>
   </div>
 </section>
-${finalCta(art(1))}`);
+${finalCta(art(2))}`);
 
 // ---------- HOW IT WORKS ----------
 page('/how-it-works', {
@@ -579,7 +579,7 @@ page('/how-it-works', {
     { '@type': 'HowToStep', name: 'Flight', text: 'We render a 3D flyover with the official boundary and about six fact cards, in widescreen and vertical.' },
     { '@type': 'HowToStep', name: 'Delivery', text: 'Within 24 hours of payment you receive both videos and the one-page fact sheet by email.' },
   ] }],
-}, `${phead({ crumbs: [[null, 'How it works']], eyebrow: 'How it works', h1: 'From address to <i>film</i> in a day.', lede: 'A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We work from the public record instead, so nothing has to fly and nobody has to visit.', art: art(1) })}
+}, `${phead({ crumbs: [[null, 'How it works']], eyebrow: 'How it works', h1: 'From address to <i>film</i> in a day.', lede: 'A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We work from the public record instead, so nothing has to fly and nobody has to visit.', art: art(2) })}
 <section style="padding-top:30px">
   <div class="wrap">
     <div class="steps four">
@@ -629,8 +629,8 @@ page('/how-it-works', {
     </aside>
   </div>
 </section>
-${kinds({ after: art(1) })}
-${finalCta(ring(art(1), 2))}`);
+${kinds({ after: art(2) })}
+${finalCta(ring(art(2), 2))}`);
 
 // ---------- FAQ ----------
 page('/faq', {
@@ -644,7 +644,7 @@ page('/faq', {
     <div>${faqHtml(FAQ)}</div>
   </div>
 </section>
-${finalCta(art(3))}`);
+${finalCta(art(4))}`);
 
 // ---------- LEGAL ----------
 page('/privacy', {
@@ -675,7 +675,7 @@ page('/privacy', {
 
 page('/terms', {
   title: `Terms — ${SITE.name}`, desc: `The terms for ordering a ${SITE.name} flyover video: orders and prices, delivery within 24 hours of payment, a redo or your money back, and how you may use the video.`, priority: 0.3,
-}, `${phead({ crumbs: [[null, 'Terms']], eyebrow: 'Legal', h1: 'Terms of <i>service</i>.', lede: 'Plain terms for a simple service. Last updated 24 December 2026.', art: art(1) })}
+}, `${phead({ crumbs: [[null, 'Terms']], eyebrow: 'Legal', h1: 'Terms of <i>service</i>.', lede: 'Plain terms for a simple service. Last updated 24 December 2026.', art: art(4) })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
   <h2>1. Who we are</h2>

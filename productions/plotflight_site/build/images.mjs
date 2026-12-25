@@ -1,11 +1,12 @@
-// Makes every landscape image of the site from one master per example (build/masters/<slug>.jpg, card-free, 2560x1440,
-// never under 1920). Run after adding or replacing a master:
+// Makes every landscape image of the site from one master per example (build/masters/<slug>.jpg, card-free, 3200x1800,
+// never under 1920; the HERO's must be 3200). Run after adding or replacing a master:
 //   node build/images.mjs && node build/build.mjs
-// Per example it writes into site/img/ex/: <slug>-<w>.jpg (16:9, never wider than the master: no upscaling),
+// Per example it writes into site/img/ex/: <slug>-<w>.jpg (16:9, never wider than the master: no upscaling; the 3200
+// size only for HERO, whose first screen on a 1440x900 laptop at 2x is 3200 px wide),
 // <slug>-p<w>.jpg (portrait crop for the phone hero, around the example's `focus`; only for HERO), <slug>-og.jpg
 // (1200x630, the share image), and for
 // a master named <slug>-poster.jpg / <slug>-poster-tall.jpg the video posters. The sizes that exist are written to
-// build/images.json, which build.mjs reads for srcset and width/height. No file is larger than MAX bytes (the 2560 size: MAX_2560).
+// build/images.json, which build.mjs reads for srcset and width/height. No file is larger than MAX bytes (the 2560 size: MAX_2560, the hero's 3200: MAX_3200).
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +18,9 @@ const MASTERS = join(HERE, 'masters');
 const OUT = join(HERE, '..', 'site', 'img', 'ex');
 const MAX = 350_000;
 const MAX_2560 = 600_000;        // only the 2560 px size (2x laptops) may be heavier
+const MAX_3200 = 900_000;        // the hero only
 const WIDE = [640, 960, 1280, 1920, 2560];
+const HERO_WIDE = 3200;
 const TALL = [585, 780, 1170];      // phone hero: 390 css px at 1.5x, 2x, 3x
 const TALL_RATIO = 39 / 46;         // the phone hero box (see .hero picture in site.css)
 mkdirSync(OUT, { recursive: true });
@@ -37,9 +40,10 @@ for (const e of EXAMPLES) {
   if (!existsSync(src)) throw new Error(`missing master ${src} for example "${e.slug}"`);
   const { width: W, height: H } = await sharp(src).metadata();
   if (W < 1920 || Math.abs(W / H - 16 / 9) > 0.01) throw new Error(`${src}: a master is 16:9 and at least 1920 wide (is ${W}x${H})`);
+  if (e.slug === HERO && W < HERO_WIDE) throw new Error(`${src}: the hero's master must be ${HERO_WIDE} wide (is ${W}), or a 2x laptop enlarges it`);
   const m = (manifest[e.slug] = { master: [W, H], wide: [], tall: [], og: `/img/ex/${e.slug}-og.jpg` });
-  for (const w of WIDE.filter((x) => x <= W)) {
-    await save(sharp(src).resize({ width: w }), join(OUT, `${e.slug}-${w}.jpg`), w >= 2560 ? MAX_2560 : MAX);
+  for (const w of [...WIDE, ...(e.slug === HERO ? [HERO_WIDE] : [])].filter((x) => x <= W)) {
+    await save(sharp(src).resize({ width: w }), join(OUT, `${e.slug}-${w}.jpg`), w >= 3200 ? MAX_3200 : w >= 2560 ? MAX_2560 : MAX);
     m.wide.push([w, Math.round((w * H) / W)]);
   }
   // portrait crop: full height, centred on focus x (0..1), clamped to the frame

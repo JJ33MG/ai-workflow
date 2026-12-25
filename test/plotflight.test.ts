@@ -306,17 +306,18 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     }
   });
 
-  it("no image is upscaled in its srcset, none is heavier than 350 KB (the 2560 size: 600 KB), and every example is offered at 2560 px", async () => {
+  it("no image is upscaled in its srcset, none is heavier than 350 KB (the 2560 size: 600 KB, the hero's 3200: 900 KB), every example is offered at 2560 px and the hero at 3200", async () => {
     const sharp = (await import("sharp")).default;
     const dir = `${SITE}/img/ex`;
-    for (const f of readdirSync(dir)) expect(statSync(`${dir}/${f}`).size, f).toBeLessThanOrEqual(/-2560\.jpg$/.test(f) ? 600_000 : 350_000);
+    for (const f of readdirSync(dir)) expect(statSync(`${dir}/${f}`).size, f).toBeLessThanOrEqual(/-3200\.jpg$/.test(f) ? 900_000 : /-2560\.jpg$/.test(f) ? 600_000 : 350_000);
+    expect(readdirSync(dir).filter((f) => /-3200\.jpg$/.test(f))).toEqual([`${cfg.HERO}-3200.jpg`]);
     for (const e of cfg.EXAMPLES) expect((await sharp(`${dir}/${e.slug}-2560.jpg`).metadata()).width, e.slug).toBe(2560);
     const home = pages["/"];
     const hero = home.slice(home.indexOf('<div class="hero">'), home.indexOf('<div class="tag">'));
     const sets = [...hero.matchAll(/srcset="([^"]+)"/g)].map((m) => m[1].split(",").map((x) => x.trim().split(/\s+/)));
     expect(sets.length).toBe(2);                                             // phone crop + landscape
     for (const set of sets) for (const [u, w] of set) expect((await sharp(fileOf(u)!).metadata()).width, u).toBe(Number(w.replace("w", "")));
-    expect(Math.max(...sets[1].map(([, w]) => Number(w.replace("w", ""))))).toBe(2560);   // a 1440 px laptop at 2x
+    expect(Math.max(...sets[1].map(([, w]) => Number(w.replace("w", ""))))).toBe(3200);   // a 1440x900 laptop at 2x shows the hero 3200 px wide (900 px high, 16:9)
     expect(Math.max(...sets[0].map(([, w]) => Number(w.replace("w", ""))))).toBe(1170);   // a 390 px phone at 3x
     expect(hero).toContain('fetchpriority="high"');
     expect(hero).not.toContain('loading="lazy"');
@@ -356,7 +357,8 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(pages["/examples"]).toContain(`id="${e.slug}"`);
     }
     const he = cfg.EXAMPLES.find((e) => e.slug === cfg.HERO)!;
-    expect(home).toContain(`<b>Example flyover</b>${he.county} County, Texas<br>${he.acres} acres`);
+    expect(home).toContain(`<b>Example flyover</b>${he.county} County, Texas<br>${Number.isInteger(he.acres) ? he.acres.toFixed(1) : he.acres} acres`);
+    expect(strip[0], "the first picture under the hero is another property").not.toBe(cfg.HERO);
   });
   it("counts in words match what is shown", () => {
     expect(cfg.EXAMPLES.length).toBe(7);
