@@ -3,7 +3,7 @@
 // until Jarne has a sending domain and DRY_RUN is off, and orders from the public page validated and escaped.
 import { describe, expect, it } from "vitest";
 import {
-  canSend, complianceIssues, crashSettings, finishEmail, looksLikePiFirm, overpassQuery, quickReplyLabel, renderOfferPage,
+  canSend, complianceIssues, crashSettings, finishEmail, looksLikePiFirm, medicalPracticeWhy, overpassQuery, quickReplyLabel, renderOfferPage,
   renderLegalPage, robotsAllows, roleEmail, TERMS_VERSION, validateOrder,
 } from "../src/lib/crashExplainer.js";
 
@@ -38,6 +38,54 @@ describe("looksLikePiFirm", () => {
   it("needs injury or accident work on the page", () => {
     expect(looksLikePiFirm("Car accident and personal injury attorneys in Dallas")).toBe(true);
     expect(looksLikePiFirm("Estate planning, wills and trusts")).toBe(false);
+  });
+});
+
+// 25 Dec: "Dr. Dale Atlanta Pain Specialists" (a chiropractor whose site has a "Personal Injury" menu and an
+// "Attorneys" page) was stored as an injury law firm and got an approved cold e-mail.
+describe("medicalPracticeWhy: a clinic is never a law-firm lead", () => {
+  const clinicPage = `<nav><a href="/chiropractic">Chiropractic</a> <a href="/your-rights">Personal Injury</a> <a href="/attorneys">Attorneys</a></nav>
+    <h1>Dr. Dale</h1><h1>Atlanta Pain Specialists</h1> <a>Schedule a visit</a>
+    <p>Dr. Dale offers comprehensive chiropractic care, specializing in spinal adjustments and pain relief.</p>
+    <p>Legal Support: finding the right Personal Injury Attorney tailored to your needs.</p>
+    <p>Auto Accidents: specialized care for auto injury recovery. Manual therapy for his patients.</p>
+    <p>I've seen other chiropractors in the past. Thanks to Dr. Dale my family stays healthy through Chiropractic care.</p>`;
+  const firmPage = `<h1>Injury Accident Lawyers</h1><p>Our personal injury attorneys have recovered millions in verdicts and settlements.
+    Free consultation. Practice areas: car accident, truck accident, wrongful death. We work with your doctors and your
+    chiropractor so your medical bills are documented. Past results do not guarantee a similar outcome.</p>`;
+
+  it("rejects the Dr. Dale case by its name alone, and by its own page when no name is known", () => {
+    expect(medicalPracticeWhy({ name: "Dr. Dale Atlanta Pain Specialists" })).toMatch(/naam/);
+    expect(medicalPracticeWhy({ name: "Dr. Dale Atlanta Pain Specialists", pages: [clinicPage] })).toBeTruthy();
+    expect(medicalPracticeWhy({ pages: [clinicPage] })).toMatch(/site/);
+    expect(looksLikePiFirm(clinicPage)).toBe(true);                    // which is why the injury check alone let it through
+  });
+  it("rejects other practice names: chiropractic, physiotherapy, clinic, medical centre", () => {
+    for (const name of ["Peachtree Chiropractic & Injury Center", "Accident Injury Clinic of Dallas", "North Side Physical Therapy", "Lakeview Physiotherapy", "Smith Medical Group PLLC", "Arrowhead Spine and Rehab, P.C.", "Jane Roe, MD"])
+      expect(medicalPracticeWhy({ name }), name).toBeTruthy();
+  });
+  it("keeps real firms: a legal word in the name wins", () => {
+    for (const name of ["Law Offices of Matthew C. Hines, Injury Accident Lawyers", "Wilshire Law Firm", "Smith Injury Law", "Personal Lawyers", "The Pain Law Firm", "Health Law Group LLP", "Medical Malpractice Attorneys of Ohio", "Doctor & Associates, Attorneys at Law"])
+      expect(medicalPracticeWhy({ name, pages: [firmPage] }), name).toBeNull();
+    expect(medicalPracticeWhy({ name: "Wilshire Law Firm" })).toBeNull();
+    expect(medicalPracticeWhy({ name: "Law Offices of Matthew C. Hines, Injury Accident Lawyers", pages: [clinicPage] })).toBeNull();
+  });
+  it("a neutral name ('Georgia Injury Center - Hurt 911') is decided by its own page", () => {
+    expect(medicalPracticeWhy({ name: "Georgia Injury Center - Hurt 911", pages: [firmPage] })).toBeNull();
+    expect(medicalPracticeWhy({ name: "Georgia Injury Center - Hurt 911", pages: [clinicPage] })).toMatch(/site/);
+    expect(medicalPracticeWhy({ name: "Morgan & Morgan" })).toBeNull();
+    expect(medicalPracticeWhy({ pages: ["Truck accident attorneys. Call us.", "Write to info@jonesaccident.com"] })).toBeNull();
+    expect(medicalPracticeWhy({})).toBeNull();
+  });
+  it("a firm page that names doctors, treatment and a chiropractor in passing stays a firm", () => {
+    expect(medicalPracticeWhy({ pages: [firmPage] })).toBeNull();
+    expect(medicalPracticeWhy({ pages: ["Medical malpractice and personal injury lawyers. We help patients hurt by a doctor, a clinic or a hospital. Our attorneys take pain and suffering claims to trial."] })).toBeNull();
+  });
+  it("OpenStreetMap tags of a health practice reject too, unless the name says law", () => {
+    expect(medicalPracticeWhy({ name: "Hurt 911", tags: { office: "lawyer", healthcare: "chiropractor" } })).toMatch(/OpenStreetMap/);
+    expect(medicalPracticeWhy({ name: "Injury Center", tags: { office: "lawyer", amenity: "clinic" } })).toMatch(/OpenStreetMap/);
+    expect(medicalPracticeWhy({ name: "Smith Injury Law", tags: { office: "lawyer", amenity: "clinic" } })).toBeNull();
+    expect(medicalPracticeWhy({ name: "Injury Center", tags: { office: "lawyer" } })).toBeNull();
   });
 });
 

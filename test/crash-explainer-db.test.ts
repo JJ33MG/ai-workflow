@@ -99,6 +99,52 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect((await ce.gatherLeads({ states: ["TX"], deps })).added).toBe(0);
   });
 
+  // 25 Dec: a chiropractor ("Dr. Dale Atlanta Pain Specialists", tagged office=lawyer on OpenStreetMap, its site full
+  // of "personal injury" and "auto accident") was stored as an injury firm and got an approved cold e-mail.
+  it("never keeps a medical practice as a law firm, from OpenStreetMap or from a site list; real firms still pass", async () => {
+    const clinic = `<h1>Atlanta Pain Specialists</h1><p>Dr. Dale offers chiropractic care, spinal adjustments and pain relief for his patients.
+      Auto accident and personal injury care. Chiropractic adjustments. Our chiropractors help you find a Personal Injury Attorney.</p>
+      <a href="mailto:info@paindoc.test">email us</a>`;
+    const web: Record<string, string> = {
+      "https://overpass-api.de/api/interpreter": JSON.stringify({ elements: [
+        { tags: { name: "Dr. Dale Atlanta Pain Specialists", website: "https://paindoc.test", "addr:city": "Atlanta" } },
+        { tags: { name: "Georgia Injury Center - Hurt 911", website: "https://injurycenter.test" } },
+        { tags: { name: "Law Offices of Matthew C. Hines, Injury Accident Lawyers", website: "https://hines.test" } },
+        { tags: { name: "Wilshire Law Firm", website: "https://wilshire.test" } },
+      ] }),
+      "https://paindoc.test/": clinic,
+      "https://injurycenter.test/": clinic.replace("info@paindoc.test", "info@injurycenter.test"),
+      "https://hines.test/": `Car accident and personal injury lawyers. <a href="mailto:info@hines.test">info@hines.test</a>`,
+      "https://wilshire.test/": `Personal injury attorneys. Free consultation. <a href="mailto:info@wilshire.test">info@wilshire.test</a>`,
+      "https://listclinic.test/": clinic.replace("info@paindoc.test", "info@listclinic.test"),
+    };
+    const seen: string[] = [];
+    const d = { fetchText: async (u: string) => { seen.push(u); return u in web ? { ok: true, status: 200, text: web[u] } : { ok: false, status: 404, text: "" }; }, sleep: async () => undefined };
+    const r = await ce.gatherLeads({ states: ["GA"], deps: d, pf: false });
+    expect((await db.crashLead.findMany({ orderBy: { email: "asc" } })).map((l) => l.email)).toEqual(["info@hines.test", "info@wilshire.test"]);
+    expect(r.added).toBe(2);
+    expect(seen).not.toContain("https://paindoc.test/");               // the name was enough: its site is not even fetched
+    const outcome = async (host: string) => (await db.crashCheckedSite.findUniqueOrThrow({ where: { host } })).outcome;
+    expect(await outcome("paindoc.test")).toBe(ce.OUTCOME_MEDICAL);
+    expect(await outcome("injurycenter.test")).toBe(ce.OUTCOME_MEDICAL);
+    // a site list has no names: the page decides. And never a product failure lead either.
+    await setSetting("crashExplainer.productFailure", { outreach: true, page: true });
+    const viaList = await ce.gatherFromSites({ sites: ["listclinic.test"], country: "US", deps: d });
+    await db.setting.deleteMany({ where: { key: "crashExplainer.productFailure" } });
+    expect(viaList).toMatchObject({ added: 0, pfAdded: 0 });
+    expect(await outcome("listclinic.test")).toBe(ce.OUTCOME_MEDICAL);
+    expect(await db.crashLead.count()).toBe(2);
+    // a clinic stored before this guard is never drafted: no model call, its status says why
+    await db.crashLead.deleteMany();
+    const old = await db.crashLead.create({ data: { firmName: "Dr. Dale Atlanta Pain Specialists", email: "info@paindoc.test", website: "https://paindoc.test", sourceUrl: "https://paindoc.test/", source: "openstreetmap", country: "US" } });
+    let asked = 0;
+    const dr = await ce.draftEmails({ ask: async () => { asked++; return { subject: "s", body: "b" }; }, mx: okMx });
+    expect(dr).toMatchObject({ drafted: 0, blocked: 1 });
+    expect(asked).toBe(0);
+    expect((await db.crashLead.findUniqueOrThrow({ where: { id: old.id } })).status).toBe(ce.STATUS_NOT_LAW_FIRM);
+    expect(await db.crashEmail.count()).toBe(0);
+  });
+
   // 17 Dec: each night re-checked the same first ~200 sites of the first state and found only a handful of new firms.
   it("remembers every site it checked, so the next night goes on with new firms (and checks an address's mail server)", async () => {
     let r = await ce.gatherLeads({ states: ["TX"], deps });

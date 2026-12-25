@@ -230,6 +230,39 @@ export function looksLikePiFirm(text: string): boolean {
   return /personal injury|car accident|auto accident|truck accident|motorcycle accident|wrongful death|injury (lawyer|attorney|solicitor|claim)s?|accident (lawyer|attorney|solicitor|claim)s?|road traffic accident|no win,? no fee/i.test(text);
 }
 
+// 25 Dec: "Dr. Dale Atlanta Pain Specialists" (a chiropractor, tagged office=lawyer on OpenStreetMap, whose own site has
+// a "Personal Injury" menu, "Auto Accidents" and an "Attorneys" page) passed looksLikePiFirm and got a cold e-mail
+// draft. A lead must be a law firm, not a practice that treats the injured.
+/** A legal word in a firm's NAME: the firm calls itself a law firm. */
+const LAW_NAME = /\b(law|lawyers?|attorneys?|legal|solicitors?|barristers?|counsel|esq|abogad[oa]s?|litigation)\b/i;
+/** A health-practice word in a firm's NAME (only counts when the name has no legal word). */
+const MEDICAL_NAME = /\b(dr|doctors?|m\.?d|chiropract\w*|pain|clinics?|medical|medicine|physio\w*|physical therapy|physicians?|therap(y|ies|ists?)|rehab\w*|wellness|spine|spinal|orthop\w*|healthcare|health care|hospital|urgent care|dental|dentists?|surgery|surgeons?|osteopath\w*|acupuncture|massage)\b/i;
+/** Words only a practice that TREATS people uses about itself (a firm's page says "medical bills", "doctors", "treatment"). */
+const MEDICAL_PAGE = /\bchiropract\w*|\b(our|his|her|new|for) patients\b|\bpatient (forms?|portal|care)\b|\bphysical therap\w*|\bphysiotherap\w*|\bpain (management|relief|specialists?|clinic)\b|\bspinal (adjustments?|decompression)\b|\b(schedule|book) (a|an|your) (visit|appointment)\b|\bmanual therapy\b/gi;
+/** Words a law firm uses about itself. */
+const LAW_PAGE = /\b(attorneys?|lawyers?|law firm|law offices?|law group|solicitors?|barristers?|litigation|verdicts?|settlements?|free (consultation|case (review|evaluation)))\b/gi;
+const hits = (re: RegExp, text: string) => (text.match(re) ?? []).length;
+/** OpenStreetMap tags that say the place is a health practice (the lead search asks for office=lawyer only). */
+const osmMedical = (t: Record<string, string>) => !!t.healthcare || /^(clinic|doctors|hospital|dentist|pharmacy)$/.test(t.amenity ?? "") || /^(physician|therapist|healthcare)$/.test(t.office ?? "");
+
+/**
+ * Why this is a medical practice and not a law firm (Dutch, for the dashboard), or null. In order of reliability:
+ * the name (a legal word in it wins and ends the question; a health word without one rejects), then OpenStreetMap's
+ * own health tags, then the practice's own pages (at least 3 treating-practice phrases and more of them than law-firm
+ * words). Never the other way round: this only rejects, it never makes a firm an injury firm.
+ */
+export function medicalPracticeWhy(o: { name?: string | null; tags?: Record<string, string>; pages?: string[] }): string | null {
+  const name = (o.name ?? "").trim();
+  if (name && LAW_NAME.test(name)) return null;
+  const word = name ? MEDICAL_NAME.exec(name)?.[0] : null;
+  if (word) return `naam zegt medische praktijk ("${word}"), geen advocatenwoord`;
+  if (o.tags && osmMedical(o.tags)) return "OpenStreetMap: zorgpraktijk (healthcare/amenity)";
+  const text = (o.pages ?? []).map((p) => p.replace(/<[^>]+>/g, " ")).join(" ");
+  const medical = hits(MEDICAL_PAGE, text), law = hits(LAW_PAGE, text);
+  if (medical >= 3 && medical > law) return `eigen site is een medische praktijk (${medical} praktijkwoorden, ${law} advocatenwoorden)`;
+  return null;
+}
+
 /** Overpass (OpenStreetMap) query: law offices with a website in one US state. */
 export function overpassQuery(state: string): string {
   if (!/^[A-Z]{2}$/.test(state)) throw new Error(`Geen staatcode: ${state}`);
@@ -274,6 +307,10 @@ interface SiteCtx {
 export const OUTCOME_NOT_INJURY = "geen letselschade";
 export const OUTCOME_DEFENSE = "verdediger (product liability)";
 export const OUTCOME_NEITHER = "geen letselschade of pf-verdediging";
+/** 25 Dec: a medical practice (chiropractor, pain clinic, physiotherapist), never a lead of any kind. */
+/** CrashLead.status of a stored lead that turned out to be a medical practice: never drafted or mailed. */
+export const STATUS_NOT_LAW_FIRM = "not_law_firm";
+export const OUTCOME_MEDICAL = "medische praktijk, geen advocatenkantoor";
 /** Looked at before PF outreach was on: the PF pass (gatherPfFromOsm) looks at these again. */
 const PF_REVISIT = new Set([OUTCOME_NOT_INJURY, OUTCOME_DEFENSE]);
 
@@ -283,13 +320,15 @@ const PF_REVISIT = new Set([OUTCOME_NOT_INJURY, OUTCOME_DEFENSE]);
  * asks for (where and when the address was published, whether that page refuses unsolicited e-mail, the legal form).
  * A page that refuses unsolicited e-mail is never used, in any country.
  */
-async function checkSite(site: string, o: { name?: string; city?: string | null; country: string; region?: string | null; source: string }, ctx: SiteCtx): Promise<"lead" | "pf" | false> {
+async function checkSite(site: string, o: { name?: string; tags?: Record<string, string>; city?: string | null; country: string; region?: string | null; source: string }, ctx: SiteCtx): Promise<"lead" | "pf" | false> {
   const host = hostOf(site);
   if (!host || ctx.known.has(host)) { ctx.skip("bekend of geen site"); return false; }
   ctx.known.add(host);
   // 17 Dec: remember every site we looked at, so the next night goes on with new firms instead of the same ones.
   const done = (outcome: string) => db.crashCheckedSite.upsert({ where: { host }, create: { host, outcome }, update: { outcome, checkedAt: new Date() } }).catch(() => undefined);
   const out = async (why: string): Promise<false> => { ctx.skip(why); await done(why); return false; };
+  // 25 Dec: a practice that treats the injured is no law firm. Its name or OpenStreetMap tags say so before any fetch.
+  if (medicalPracticeWhy({ name: o.name, tags: o.tags })) return out(OUTCOME_MEDICAL);
   const origin = `https://${new URL(site).hostname}`;
   const allowed = await robotsFor(origin, ctx.deps);
   if (["/", "/contact", "/contact-us"].some((p) => !allowed(p))) ctx.skip("robots.txt");
@@ -297,6 +336,7 @@ async function checkSite(site: string, o: { name?: string; city?: string | null;
   // (lib/crashAddress.ts): a mailto link beats footer boilerplate; hidden source or a builder template never counts.
   const pages = await fetchFirmPages(origin, ctx.deps, allowed);
   if (!pages.length) return out("site niet bereikbaar");
+  if (medicalPracticeWhy({ name: o.name, pages: pages.map((x) => x.text) })) return out(OUTCOME_MEDICAL);   // its own pages say so
   // 22 Dec: a firm whose own site says it DEFENDS product-liability cases (and uses no plaintiff wording) is a defense
   // firm, never an injury lead, even when it also names "personal injury defense". With PF outreach on it becomes a PF
   // lead by the shared rules (lib/pfLeads.ts), and so may a non-injury firm whose linked practice page says so.
@@ -439,7 +479,7 @@ async function walkOsm(jobs: OsmJob[], ctx: SiteCtx, done: (r: GatherResult) => 
       if (!hostOf(site) || ctx.known.has(hostOf(site))) { ctx.skip("bekend of geen site"); continue; }
       r.checked++;
       const region = job.country === "US" ? job.region : (t["addr:province"] ?? t["addr:state"] ?? job.region);
-      const out = await checkSite(site, { name: t.name, city: t["addr:city"] ?? null, country: job.country, region, source: "openstreetmap" }, ctx);
+      const out = await checkSite(site, { name: t.name, tags: t, city: t["addr:city"] ?? null, country: job.country, region, source: "openstreetmap" }, ctx);
       if (out === "lead") r.added++;
       if (out === "pf") r.pfAdded++;
     }
@@ -708,6 +748,12 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
   for (const lead of leads) {
     if (!leadGate(lead).ok) {
       await db.crashLead.update({ where: { id: lead.id }, data: { status: "country_blocked" } });
+      blocked++;
+      continue;
+    }
+    // 25 Dec: a lead stored before the medical-practice guard (a pain clinic by its name) is never drafted.
+    if (medicalPracticeWhy({ name: lead.firmName })) {
+      await db.crashLead.update({ where: { id: lead.id }, data: { status: STATUS_NOT_LAW_FIRM } });
       blocked++;
       continue;
     }
