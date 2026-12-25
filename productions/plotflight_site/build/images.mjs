@@ -1,0 +1,66 @@
+// Makes every landscape image of the site from one master per example (build/masters/<slug>.jpg, card-free, as large
+// as we have it: 1920x1080 stills today, 2560x1440 heroes when rendered). Run after adding or replacing a master:
+//   node build/images.mjs && node build/build.mjs
+// Per example it writes into site/img/ex/: <slug>-<w>.jpg (16:9, never wider than the master: no upscaling),
+// <slug>-p<w>.jpg (portrait crop for the phone hero, around the example's `focus`; only for HERO), <slug>-og.jpg
+// (1200x630, the share image), and for
+// a master named <slug>-poster.jpg / <slug>-poster-tall.jpg the video posters. The sizes that exist are written to
+// build/images.json, which build.mjs reads for srcset and width/height. No file is larger than MAX bytes.
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { EXAMPLES, HERO } from './config.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const MASTERS = join(HERE, 'masters');
+const OUT = join(HERE, '..', 'site', 'img', 'ex');
+const MAX = 350_000;
+const WIDE = [640, 960, 1280, 1920, 2560];
+const TALL = [585, 780, 1170];      // phone hero: 390 css px at 1.5x, 2x, 3x
+const TALL_RATIO = 39 / 46;         // the phone hero box (see .hero picture in site.css)
+mkdirSync(OUT, { recursive: true });
+
+async function save(img, file) {
+  for (let q = 82; q >= 50; q -= 4) {
+    await img.clone().jpeg({ quality: q, mozjpeg: true }).toFile(file);
+    if (statSync(file).size <= MAX) return;
+  }
+  throw new Error(`${file} stays above ${MAX} bytes`);
+}
+
+for (const f of readdirSync(OUT)) rmSync(join(OUT, f)); // start clean: no stale sizes of an older master
+const manifest = {};
+for (const e of EXAMPLES) {
+  const src = join(MASTERS, `${e.slug}.jpg`);
+  if (!existsSync(src)) throw new Error(`missing master ${src} for example "${e.slug}"`);
+  const { width: W, height: H } = await sharp(src).metadata();
+  if (W < 1920 || Math.abs(W / H - 16 / 9) > 0.01) throw new Error(`${src}: a master is 16:9 and at least 1920 wide (is ${W}x${H})`);
+  const m = (manifest[e.slug] = { master: [W, H], wide: [], tall: [], og: `/img/ex/${e.slug}-og.jpg` });
+  for (const w of WIDE.filter((x) => x <= W)) {
+    await save(sharp(src).resize({ width: w }), join(OUT, `${e.slug}-${w}.jpg`));
+    m.wide.push([w, Math.round((w * H) / W)]);
+  }
+  // portrait crop: full height, centred on focus x (0..1), clamped to the frame
+  const cw = Math.round(H * TALL_RATIO), fx = e.focus?.[0] ?? 0.5;
+  const left = Math.max(0, Math.min(W - cw, Math.round(fx * W - cw / 2)));
+  const crop = () => sharp(src).extract({ left, top: 0, width: cw, height: H });
+  // only the hero is shown as a portrait (phone home page)
+  for (const w of e.slug !== HERO ? [] : [...new Set([...TALL.filter((x) => x < cw), Math.min(cw, TALL[TALL.length - 1])])]) {
+    const buf = await crop().toBuffer();
+    await save(sharp(buf).resize({ width: w }), join(OUT, `${e.slug}-p${w}.jpg`));
+    m.tall.push([w, Math.round(w / TALL_RATIO)]);
+  }
+  await save(sharp(src).resize({ width: 1200, height: 630, fit: 'cover' }), join(OUT, `${e.slug}-og.jpg`));
+  for (const [suffix, key, width] of [['-poster', 'poster', 1920], ['-poster-tall', 'posterTall', 1080]]) {
+    const p = join(MASTERS, `${e.slug}${suffix}.jpg`);
+    if (!existsSync(p)) continue;
+    const meta = await sharp(p).metadata();
+    const w = Math.min(width, meta.width);
+    await save(sharp(p).resize({ width: w }), join(OUT, `${e.slug}${suffix}.jpg`));
+    m[key] = [`/img/ex/${e.slug}${suffix}.jpg`, w, Math.round((w * meta.height) / meta.width)];
+  }
+}
+writeFileSync(join(HERE, 'images.json'), JSON.stringify(manifest, null, 1) + '\n');
+const files = readdirSync(OUT);
+console.log(`images: ${files.length} files in site/img/ex, largest ${Math.max(...files.map((f) => statSync(join(OUT, f)).size))} bytes`);

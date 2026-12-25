@@ -218,7 +218,7 @@ describe("the free preview is delivered as a preview, with the way to order the 
 describe("the examples gallery on the built site", () => {
   const SITE = "productions/plotflight_site/site";
   const BRAIN = "https://ai-workflow-production-4c95.up.railway.app/files/videos/";
-  it("/examples has four videos and every media or PDF path resolves, also in the preview", async () => {
+  it("/examples has a video per example and every media or PDF path resolves, also in the preview", async () => {
     const { readFileSync, existsSync, statSync } = await import("node:fs");
     const { previewHtml } = await import("../src/plotflightHost.js");
     const file = `${SITE}/examples/index.html`;
@@ -226,12 +226,13 @@ describe("the examples gallery on the built site", () => {
     const html = readFileSync(file, "utf8");
     const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
     const videos = main.match(/<video\b[^>]*>/g) ?? [];
-    expect(videos.length).toBe(4);
+    expect(videos.length).toBe((main.match(/<section class="ex\b/g) ?? []).length);
+    expect(videos.length).toBeGreaterThanOrEqual(4);
     for (const v of videos) { expect(v).toMatch(/\bcontrols\b/); expect(v).toMatch(/preload="none"/); expect(v).toMatch(/\bplaysinline\b/); expect(v).toMatch(/poster="\/img\//); }
     const refs = (h: string) => [...h.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => /\.(mp4|jpe?g|png|webp|pdf)(\?|$)/.test(u));
     const media = refs(main);
     expect(media.filter((u) => u.endsWith(".mp4")).length).toBeGreaterThanOrEqual(8);   // wide + tall per parcel
-    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(4);
+    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(videos.length);   // one sheet per example
     for (const u of media) {
       if (u.startsWith("https://")) { expect(u.startsWith(BRAIN), u).toBe(true); continue; }
       expect(u.startsWith("/"), u).toBe(true);
@@ -265,5 +266,203 @@ describe("the examples gallery on the built site", () => {
     expect(home).toMatch(/<a class="nl" href="\/examples"/);
     expect(home.slice(home.indexOf("<footer"))).toContain('href="/examples"');
     expect(readFileSync(`${SITE}/sitemap.xml`, "utf8")).toContain("<loc>https://plotflight.com/examples</loc>");
+  });
+});
+
+// Jarne, 25 Dec, on the live site: "er moeten meer verschillende soorten land en huizen aan bod komen; nu zijn het
+// eigenlijk alleen maar foto's over één en hetzelfde landschap; de beginfoto is niet scherp"; "check alles nog eens, of
+// alles werkt en logisch op zijn plek valt; zorg dat je geen fouten maakt". Found in that walk-through: a hero image shown
+// at 3.3x its pixels, the Blanco hillside in every block of every page, two FAQ headings printed as "${KIT.name}", an
+// order number cut short on the thank-you screen. These read the BUILT site, so the same mistakes fail here first.
+describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 Dec)", async () => {
+  const { readFileSync, existsSync, statSync, readdirSync } = await import("node:fs");
+  const { resolve } = await import("node:path");
+  const { pathToFileURL } = await import("node:url");
+  const SITE = "productions/plotflight_site/site";
+  const cfg = (await import(/* @vite-ignore */ pathToFileURL(resolve("productions/plotflight_site/build/config.mjs")).href)) as {
+    EXAMPLES: { slug: string; kind: string; county: string; acres: number; type: string; facts: string[][] }[]; HERO: string; FEATURED: string;
+    PRICING: { private: { id: string; price: number }[]; kit: { price: number; for: string[] }; plan: { id: string; price: number; count: number }; bundles: { id: string; price: number; count: number }[]; preview: { perDay: number } };
+  };
+  const pages: Record<string, string> = {};
+  const walk = (dir: string) => { for (const f of readdirSync(dir, { withFileTypes: true })) { if (f.isDirectory()) walk(`${dir}/${f.name}`); else if (f.name.endsWith(".html")) pages[`${dir}/${f.name}`.slice(SITE.length).replace(/\/index\.html$/, "") || "/"] = readFileSync(`${dir}/${f.name}`, "utf8"); } };
+  walk(SITE);
+  const mainOf = (h: string) => h.slice(h.indexOf("<main"), h.indexOf("</main>"));
+  const fileOf = (u: string) => { const rel = sitePathFor(u.split("#")[0]); return rel ? `${SITE}/${rel}` : null; };
+
+  it("is the 18 pages of the sitemap plus the 404", () => {
+    const sm = [...readFileSync(`${SITE}/sitemap.xml`, "utf8").matchAll(/<loc>https:\/\/plotflight\.com([^<]*)<\/loc>/g)].map((m) => (m[1] === "/" ? "/" : m[1]));
+    expect(sm.length).toBeGreaterThanOrEqual(18);
+    expect(Object.keys(pages).filter((p) => p !== "/404.html").sort()).toEqual([...sm].sort());
+    expect(readFileSync(`${SITE}/robots.txt`, "utf8")).toContain("Sitemap: https://plotflight.com/sitemap.xml");
+  });
+
+  it("every image, poster, srcset entry, stylesheet, script and PDF a page names is a file; images carry their size and an alt", () => {
+    for (const [path, html] of Object.entries(pages)) {
+      const refs = [...html.matchAll(/\b(?:src|poster|href)="(\/[^"#?]+\.(?:jpe?g|png|webp|svg|css|js|pdf))"/g)].map((m) => m[1]);
+      for (const set of html.matchAll(/srcset="([^"]+)"/g)) for (const part of set[1].split(",")) refs.push(part.trim().split(/\s+/)[0]);
+      expect(refs.length, path).toBeGreaterThan(3);
+      for (const u of refs) { const f = fileOf(u); expect(f && existsSync(f), `${path}: ${u}`).toBe(true); }
+      for (const img of html.match(/<img\b[^>]*>/g) ?? []) { expect(img, path).toMatch(/\bwidth="\d+"/); expect(img, path).toMatch(/\bheight="\d+"/); expect(img, path).toMatch(/\balt="/); }
+    }
+  });
+
+  it("no image is upscaled in its srcset, none is heavier than 350 KB, and the hero is offered at 1920 px or more", async () => {
+    const sharp = (await import("sharp")).default;
+    const dir = `${SITE}/img/ex`;
+    for (const f of readdirSync(dir)) expect(statSync(`${dir}/${f}`).size, f).toBeLessThanOrEqual(350_000);
+    const home = pages["/"];
+    const hero = home.slice(home.indexOf('<div class="hero">'), home.indexOf('<div class="tag">'));
+    const sets = [...hero.matchAll(/srcset="([^"]+)"/g)].map((m) => m[1].split(",").map((x) => x.trim().split(/\s+/)));
+    expect(sets.length).toBe(2);                                             // phone crop + landscape
+    for (const set of sets) for (const [u, w] of set) expect((await sharp(fileOf(u)!).metadata()).width, u).toBe(Number(w.replace("w", "")));
+    expect(Math.max(...sets[1].map(([, w]) => Number(w.replace("w", ""))))).toBeGreaterThanOrEqual(1920);
+    expect(Math.max(...sets[0].map(([, w]) => Number(w.replace("w", ""))))).toBeGreaterThanOrEqual(900);
+    expect(hero).toContain('fetchpriority="high"');
+    expect(hero).not.toContain('loading="lazy"');
+    // the old defect: the hero was enlarged in CSS
+    expect(readFileSync(`${SITE}/css/site.css`, "utf8")).not.toMatch(/\.(hero|final)[^{}]*img\{[^}]*scale\(/);
+  });
+
+  // A page is a row of blocks (hero, stills strip, sections, closing picture). Every landscape carries data-ex="<slug>".
+  const blocksOf = (html: string) => mainOf(html).split(/\n(?=<(?:section\b|div class="(?:hero|phead|final|kinds)"))/)
+    .map((b) => [...b.matchAll(/data-ex="([a-z0-9_-]+)"/g)].map((m) => m[1])).filter((b) => b.length);
+  it("no page shows the same example in two blocks in a row, or twice in a row inside a mixed block", () => {
+    const slugs = cfg.EXAMPLES.map((e) => e.slug);
+    for (const [path, html] of Object.entries(pages)) {
+      const blocks = blocksOf(html);
+      expect(blocks.length, path).toBeGreaterThanOrEqual(1);
+      for (const b of blocks) for (const s of b) expect(slugs, `${path}: ${s}`).toContain(s);
+      if (path === "/example") continue;                                     // the page about that one parcel
+      blocks.forEach((b, i) => {
+        const one = new Set(b).size === 1;                                   // a block about one example (its film in two formats, its card)
+        if (!one) b.forEach((s, j) => { if (j) expect(s, `${path}: twice in a row inside a block`).not.toBe(b[j - 1]); });
+        if (i) expect(b[0], `${path}: block ${i} starts with the example the block before ended with`).not.toBe(blocks[i - 1][blocks[i - 1].length - 1]);
+      });
+    }
+  });
+  it("the home page shows at least three kinds of property in its first two blocks, each with its true caption", () => {
+    const [hero, strip] = blocksOf(pages["/"]);
+    expect(hero).toEqual([cfg.HERO]);
+    expect(new Set([...hero, ...strip]).size).toBeGreaterThanOrEqual(3);
+    expect(strip.length).toBe(cfg.EXAMPLES.length);
+    const home = pages["/"];
+    for (const e of cfg.EXAMPLES) {
+      const acres = Number.isInteger(e.acres) ? e.acres.toFixed(1) : String(e.acres);
+      const tile = home.match(new RegExp(`<a href="/examples#${e.slug}">.*?</a>`))?.[0] ?? "";
+      expect(tile, e.slug).toContain(`data-ex="${e.slug}"`);                 // the picture is that parcel's own
+      expect(tile, e.slug).toContain(`<b>${e.kind}</b>${acres} acres · ${e.county} County, Texas`);
+      expect(e.facts[0][1], `${e.slug}: the caption's acres are the Size fact`).toBe(`${acres} acres`);
+      expect(pages["/examples"]).toContain(`id="${e.slug}"`);
+    }
+    const he = cfg.EXAMPLES.find((e) => e.slug === cfg.HERO)!;
+    expect(home).toContain(`<b>Example flyover</b>${he.county} County, Texas<br>${he.acres} acres`);
+  });
+  it("counts in words match what is shown", () => {
+    const n = cfg.EXAMPLES.length, word = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n];
+    const ex = pages["/examples"];
+    expect((ex.match(/<section class="ex\b/g) ?? []).length).toBe(n);
+    expect(ex.toLowerCase()).toContain(`${word} ${cfg.EXAMPLES.some((e) => e.type === "home") ? "properties" : "parcels"},`);
+    expect(ex).toContain(`example ${n} of ${n}`);
+    expect(pages["/"]).toContain(`See all ${word} examples`);
+    for (const html of Object.values(pages)) for (const m of html.matchAll(/See all (\w+) examples/g)) expect(m[1]).toBe(word);
+  });
+
+  it("every internal link and anchor leads somewhere; outside links are https", () => {
+    for (const [path, html] of Object.entries(pages)) {
+      for (const m of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
+        const u = m[1];
+        if (u.startsWith("mailto:")) continue;
+        if (/^[a-z]+:/i.test(u)) { expect(u, path).toMatch(/^https:\/\//); continue; }
+        if (u.startsWith("#")) { expect(html, `${path} ${u}`).toContain(`id="${u.slice(1)}"`); continue; }
+        const [p, hash] = u.split("?")[0].split("#");
+        const f = fileOf(p);
+        expect(f && existsSync(f), `${path} -> ${u}`).toBe(true);
+        if (hash) expect(readFileSync(f!, "utf8"), `${path} -> ${u}`).toContain(`id="${hash}"`);
+        const pkg = /[?&]package=([a-z0-9]+)/.exec(u)?.[1];
+        if (pkg) expect(pages["/order"], `${path} -> ${u}`).toContain(`<option value="${pkg}"`);
+      }
+    }
+  });
+  it("header, menu and footer are the same on every page", () => {
+    const part = (h: string, tag: string) => h.slice(h.indexOf(`<${tag}`), h.indexOf(`</${tag}>`)).replace(/ aria-current="page"/g, "");
+    const head = part(pages["/"], "header"), foot = part(pages["/"], "footer");
+    for (const p of ["/how-it-works", "/examples", "/pricing", "/faq", "/order"]) { expect(head).toContain(`href="${p}"`); expect(foot).toContain(`href="${p}"`); }
+    expect(foot).toContain('href="/terms"'); expect(foot).toContain('href="/privacy"');
+    for (const [path, html] of Object.entries(pages)) { expect(part(html, "header"), path).toBe(head); expect(part(html, "footer"), path).toBe(foot); }
+  });
+  it("every page has its own title and description, one h1, a canonical on plotflight.com and valid JSON-LD", () => {
+    const titles = new Set<string>(), descs = new Set<string>();
+    for (const [path, html] of Object.entries(pages)) {
+      const title = /<title>([^<]+)<\/title>/.exec(html)?.[1] ?? "", desc = /<meta name="description" content="([^"]+)"/.exec(html)?.[1] ?? "";
+      expect(title.length, path).toBeGreaterThan(15); expect(title.length, `${path}: ${title}`).toBeLessThanOrEqual(75);
+      expect(titles.has(title), `${path}: title used twice`).toBe(false); titles.add(title);
+      expect(descs.has(desc), `${path}: description used twice`).toBe(false); descs.add(desc);
+      expect((html.match(/<h1\b/g) ?? []).length, path).toBe(1);
+      if (path !== "/404.html") { expect(html, path).toContain(`<link rel="canonical" href="https://plotflight.com${path === "/" ? "/" : path}">`); expect(desc.length, path).toBeGreaterThan(50); }
+      const og = /<meta property="og:image" content="https:\/\/plotflight\.com([^"]+)"/.exec(html)?.[1];
+      expect(og && existsSync(fileOf(og)!), `${path}: og:image`).toBe(true);
+      for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) expect(() => JSON.parse(m[1]), path).not.toThrow();
+      expect(html, `${path}: a template that was never filled in`).not.toMatch(/\$\{|undefined|NaN|\[object /);
+    }
+  });
+  it("every video has controls, a poster that exists, no preload, plays inline, and lives on the Brain", () => {
+    let n = 0;
+    for (const [path, html] of Object.entries(pages)) for (const v of html.match(/<video\b[^>]*>[\s\S]*?<\/video>/g) ?? []) {
+      n++;
+      expect(v, path).toMatch(/\bcontrols\b/); expect(v, path).toMatch(/preload="none"/); expect(v, path).toMatch(/\bplaysinline\b/);
+      const poster = /poster="([^"]+)"/.exec(v)?.[1];
+      expect(poster && existsSync(fileOf(poster)!), `${path}: poster ${poster}`).toBe(true);
+      expect(v, path).toMatch(/<source src="https:\/\/ai-workflow-production-4c95\.up\.railway\.app\/files\/videos\/[a-f0-9]+\.mp4" type="video\/mp4">/);
+    }
+    expect(n).toBeGreaterThanOrEqual(cfg.EXAMPLES.length + 4);
+  });
+
+  it("prices on the site are the config's, and the server's: form, pricing page, JSON-LD", async () => {
+    const { BASE_PRICE, KIT_PRICE, KIT_PACKAGES } = await import("../src/lib/plotflight.js");
+    const { PREVIEWS_PER_DAY } = await import("../src/plotflightHost.js");
+    const P = cfg.PRICING, order = pages["/order"];
+    const serverName = (id: string) => ({ agency10: "bundle10", agency25: "bundle25" } as Record<string, string>)[id] ?? id;
+    for (const p of [...P.private, P.plan, ...P.bundles]) {
+      expect(BASE_PRICE[serverName(p.id)], p.id).toBe(p.price);                // what the mail and the pay link will say
+      expect(order, p.id).toContain(`<option value="${p.id}" data-price="${p.price}"`);
+      expect(pages["/pricing"], p.id).toContain(`<b>$${p.price}`);
+      expect(pages["/"], p.id).toContain(`<b>$${p.price}`);
+    }
+    expect(KIT_PRICE).toBe(P.kit.price);
+    expect([...KIT_PACKAGES].sort()).toEqual([...P.kit.for].sort());
+    expect(order).toContain(`data-price="${P.kit.price}" data-for="${P.kit.for.join(" ")}"`);
+    expect(PREVIEWS_PER_DAY).toBe(P.preview.perDay);
+    expect([P.private.find((p) => p.id === "land")!.price, P.private.find((p) => p.id === "home")!.price, P.kit.price, P.bundles.map((b) => b.price), P.plan.price, P.plan.count]).toEqual([99, 49, 29, [390, 790], 149, 5]);
+    const ld = [...pages["/pricing"].matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    const offers = (ld.find((x) => x.hasOfferCatalog)?.hasOfferCatalog.itemListElement ?? []) as { price: number }[];
+    expect(offers.map((o) => o.price).sort((a, b) => a - b)).toEqual([P.kit.price, ...P.private.map((p) => p.price), P.plan.price, ...P.bundles.map((b) => b.price)].sort((a, b) => a - b));
+    // every dollar amount printed on a page is one we can account for (prices, per-video prices, kit sums, the example's value and tax)
+    const known = new Set<string>([...P.private, P.plan, ...P.bundles].map((p) => String(p.price)).concat([String(P.kit.price), ...P.bundles.map((b) => String(Math.round((b.price / b.count) * 100) / 100).replace(/\.(\d)$/, ".$10")), "0", "465,650", "6,300"]));
+    for (const [path, html] of Object.entries(pages)) for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/\$(\d{1,3}(?:,\d{3})+|\d+(?:\.\d\d)?)/g)) expect(known.has(m[1]), `${path}: $${m[1]}`).toBe(true);
+  });
+  it("the form's limits fit the server's, and every country it offers is accepted", () => {
+    const order = pages["/order"];
+    const max = (name: string) => Number(new RegExp(`name="${name}"[^>]*maxlength="(\\d+)"`).exec(order)?.[1] ?? NaN);
+    expect(max("name")).toBeLessThanOrEqual(120); expect(max("email")).toBeLessThanOrEqual(200); expect(max("address")).toBeLessThanOrEqual(500);
+    expect(max("county")).toBeLessThanOrEqual(120); expect(max("listingUrl")).toBeLessThanOrEqual(500); expect(max("notes")).toBeLessThanOrEqual(2000);
+    const countries = [...(order.match(/<select id="f-country"[\s\S]*?<\/select>/)?.[0] ?? "").matchAll(/<option>([^<]+)<\/option>/g)].map((m) => m[1]);
+    expect(countries.length).toBeGreaterThanOrEqual(7);
+    for (const c of countries) { const v = validateOrder({ name: "A", email: "a@b.co", role: "agent", package: "land", address: "APN 1", consent: true, country: c }); expect(v.ok && v.order.country, c).toBe(c); }
+    const js = readFileSync(`${SITE}/js/order.js`, "utf8");
+    for (const f of ["name", "email", "role", "country", "address", "county", "listingUrl", "package", "kit", "notes", "consent"]) expect(js, f).toMatch(new RegExp(`\\b${f}:`));
+    expect(js).not.toMatch(/\.slice\(0, 12\)/);                               // the order number is shown whole: it is the one in the mail
+    expect(js).toMatch(/confirmation to/); expect(js).toMatch(/payment link/); expect(js).toMatch(/Within 24 hours of your payment/);
+  });
+  it("promises stay honest: no reviews, no guarantee, never sold as drone footage or a survey, the 24 hours counted from payment", () => {
+    for (const [path, html] of Object.entries(pages)) {
+      const text = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
+      expect(text, path).not.toMatch(/guarantee|★|\breviews?\b|rated \d|customers say|often sooner/i);
+      for (const m of text.matchAll(/[^.]*testimonial[^.]*\./gi)) expect(m[0], path).toMatch(/instead of testimonials/);
+      expect(text, path).not.toMatch(/within 24 hours of (confirmation|confirming your order(?! and receiving payment))/i);
+    }
+    expect(pages["/terms"]).toMatch(/within 24 hours of confirming your order and receiving payment/);
+    expect(pages["/faq"]).toMatch(/Within 24 hours of payment/);
+    expect(pages["/faq"]).toMatch(/We never sell it as drone footage/);
+    expect(pages["/order"]).toMatch(/Texas today/); expect(pages["/order"]).toMatch(/we check your parcel first and you only pay if we can make it/);
   });
 });

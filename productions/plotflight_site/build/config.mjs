@@ -1,5 +1,24 @@
-// PlotFlight site config: the ONE place for prices, contact and video URLs.
+// PlotFlight site config: the ONE place for prices, contact, the examples and their video URLs.
 // Change a value here, then run `node build/build.mjs` to regenerate site/.
+//
+// HOW TO ADD AN EXAMPLE (the site shows every kind of property from EXAMPLES below; nothing else to edit):
+//  1. Make the order in productions/land_flyover (make_order.py) and check its qa.json says pass: true.
+//  2. Master image: copy one sharp, card-free 16:9 frame (hero_2560.jpg if rendered, else stills/still_N.jpg,
+//     at least 1920 wide) to build/masters/<slug>.jpg. A master only ever shows its own parcel.
+//  3. Videos: upload flyover_16x9_send.mp4 and flyover_9x16_send.mp4 to the Brain
+//     (curl -s -X POST https://ai-workflow-production-4c95.up.railway.app/api/videos/upload -H 'Content-Type: video/mp4'
+//     --data-binary @file -> {url}); put the two URLs in `wide` and `tall`.
+//  4. Poster: a frame of the 16:9 video with its fact cards (max 1600 wide, under 260 KB) as
+//     site/img/examples/<slug>-poster.jpg; give its path and size in `poster` and `posterSize`. (Or put a 1920 frame in
+//     build/masters/<slug>-poster.jpg and leave both fields out: images.mjs then makes the poster, as for Blanco.)
+//  5. Sheet: copy property_sheet.pdf to site/sample-sheet-<slug>.pdf. First read its text (pdftotext) and make sure
+//     no owner name or owner note ("M/H", "owner", "c/o") is in it.
+//  6. Add the entry below: slug, type ('land' | 'home'), kind (2-4 words, what sort of property), county, acres,
+//     title, terrain, focus ([x, y] 0..1 of the parcel in the master, for the phone crop), and four facts, each copied
+//     from that parcel's facts.json with the field named in the line's comment. Never an owner's name.
+//  7. node build/images.mjs && node build/build.mjs, then run the tests (test/plotflight.test.ts) and look at the pages.
+// The first entry with type 'home' is shown wherever the site sells the home video (pricing, /real-estate-flyover-video).
+// HERO (below) names the example on the home page's first screen; FEATURED the one whose film plays on the home page.
 
 export const SITE = {
   name: 'PlotFlight',
@@ -13,11 +32,11 @@ export const SITE = {
 export const VIDEO = {
   wide: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/cf45c5db246c6786.mp4',
   tall: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/f8769fd7422d0728.mp4',
-  widePoster: '/img/16x9_t22s.jpg',
-  tallPoster: '/img/9x16_t22s.jpg',
 };
+export const HERO = 'hale';       // slug of the example on the first screen of the home page
+export const FEATURED = 'blanco'; // slug of the example whose film and fact sheet the home page walks through
 
-// The examples gallery (/examples): real Texas parcels, our own demos, each made by the same automated process as a
+// The examples (gallery on /examples, and every landscape image on the site): real Texas parcels, our own demos, each made by the same automated process as a
 // customer order (productions/land_flyover/make_order.py). Every fact below is copied from that parcel's facts.json
 // (the field is named per line); nothing else may be claimed. Never an owner's name. Videos live on the Brain
 // (POST /api/videos/upload), images in site/img/examples, sheets in site/.
@@ -29,10 +48,10 @@ const SRC = {
 };
 export const EXAMPLES = [
   {
-    slug: 'blanco', county: 'Blanco', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
+    slug: 'blanco', type: 'land', kind: 'Wooded hillside', focus: [0.57, 0.45], county: 'Blanco', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
     terrain: 'A vacant wooded hillside north of Blanco, with gentle ground along the road.',
-    wide: VIDEO.wide, tall: VIDEO.tall, poster: VIDEO.widePoster, posterSize: [1600, 900],
-    still: '/img/16x9_t10s-960.jpg', stillSize: [960, 540], sheet: '/sample-fact-sheet.pdf', more: '/example',
+    wide: VIDEO.wide, tall: VIDEO.tall, // poster and still: build/masters/blanco-poster*.jpg and blanco.jpg, via images.mjs
+    sheet: '/sample-fact-sheet.pdf', more: '/example',
     facts: [
       ['Size', '15.0 acres', 'GIS outline; 16.71 acres deeded · Blanco CAD via TxGIO StratMap'],
       ['Gentle ground', '≈ 2.5 acres', 'Under 15% slope, along the road · USGS 3DEP 1 m lidar'],
@@ -41,10 +60,10 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'bastrop', county: 'Bastrop', acres: 5.1, title: '5.1 acres, a <i>wooded corner lot</i>',
+    slug: 'bastrop', type: 'land', kind: 'Wooded corner lot', focus: [0.47, 0.53], county: 'Bastrop', acres: 5.1, title: '5.1 acres, a <i>wooded corner lot</i>',
     terrain: 'Mostly level and tree-covered, on the corner of two roads about 8 miles by road from Bastrop.', // near.town.drive_mi 7.5
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/abd45dab82466320.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/05ccc828fd9a62c8.mp4`,
-    poster: '/img/examples/bastrop-poster.jpg', posterSize: [1280, 720], still: '/img/examples/bastrop-still.jpg', stillSize: [1280, 720],
+    poster: '/img/examples/bastrop-poster.jpg', posterSize: [1280, 720],
     sheet: '/sample-sheet-bastrop.pdf',
     facts: [
       ['Size', '5.1 acres', `GIS outline; 5.05 acres deeded · ${SRC.size('Bastrop')}`],                       // gis_acres 5.058, legal_acres 5.05
@@ -54,10 +73,10 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'gillespie', county: 'Gillespie', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
+    slug: 'gillespie', type: 'land', kind: 'Steep hill land', focus: [0.5, 0.5], county: 'Gillespie', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
     terrain: 'A hillside between 1,740 and 1,950 ft, about 15 miles by road from Fredericksburg: under half of it is gentle ground.', // elev_ft, near.town.drive_mi 14.9
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/81e0de197a393d29.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/b2478d84e2bf9d0a.mp4`,
-    poster: '/img/examples/gillespie-poster.jpg', posterSize: [1600, 900], still: '/img/examples/gillespie-still.jpg', stillSize: [1600, 900],
+    poster: '/img/examples/gillespie-poster.jpg', posterSize: [1600, 900],
     sheet: '/sample-sheet-gillespie.pdf',
     facts: [
       ['Size', '19.2 acres', `GIS outline; 18.80 acres deeded · ${SRC.size('Gillespie')}`],                    // gis_acres 19.23, legal_acres 18.8
@@ -67,10 +86,10 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'hale', county: 'Hale', acres: 76.8, title: '76.8 acres of <i>flat farmland</i>',
+    slug: 'hale', type: 'land', kind: 'Flat farmland', focus: [0.495, 0.52], county: 'Hale', acres: 76.8, title: '76.8 acres of <i>flat farmland</i>',
     terrain: 'Level High Plains cropland at about 3,360 ft, about 6.5 miles by road from Plainview.',          // elev_ft, near.town.drive_mi 6.5
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/f3430df9804047e5.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/99341c2af06dbd98.mp4`,
-    poster: '/img/examples/hale-poster.jpg', posterSize: [1600, 900], still: '/img/examples/hale-still.jpg', stillSize: [1600, 900],
+    poster: '/img/examples/hale-poster.jpg', posterSize: [1600, 900],
     sheet: '/sample-sheet-hale.pdf',
     facts: [
       ['Size', '76.8 acres', `GIS outline; 80.00 acres deeded · ${SRC.size('Hale')}`],                         // gis_acres 76.77, legal_acres 80

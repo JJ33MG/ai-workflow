@@ -18,7 +18,7 @@ export const STATES = [
     desc: 'Drone-free 3D flyover video of Texas land, made from TxGIO parcel maps, the sharpest public aerial photos of the state and USGS lidar. Boundary, terrain, access road and a fact sheet with sources, by email within 24 hours.',
     h1: 'Texas land, <i>from above</i>, in&nbsp;24&nbsp;hours.',
     lede: 'Ranch land, Hill Country acreage, lots outside the metros: a 3D flyover with the official boundary and the facts a buyer asks about, made from Texas public data without a drone.',
-    img: '/img/16x9_t10s.jpg',
+    art: 0, // index into EXAMPLES for the page's backdrop (0 = Blanco, the example this page talks about)
     intro: `<p>Texas is where we made our own <a href="/example">example video</a>: 15 acres of wooded hillside north of Blanco, in the Hill Country. It is also one of the best-covered states for public land data. The Texas Geographic Information Office (TxGIO) publishes the parcel map of every county in one statewide collection, compiled from the county appraisal districts, and sharp state aerial photography for large parts of the state.</p>
 <p>That matters because Texas land often sells to buyers who live hours away. A video that shows where the land sits, how the ground rises toward the back of the lot and which county road reaches it answers the first questions before anyone makes the drive.</p>`,
     sources: [
@@ -31,7 +31,7 @@ export const STATES = [
     extra: `<h2>One Texas detail we always mention</h2><p>The appraisal district's GIS acreage can differ from the deed. In our example the GIS outline measures 15.0 acres and the legal description says 16.71 acres. The sheet shows both figures when both are public, and says which one the video draws.</p>`,
   },
   {
-    slug: 'arizona', name: 'Arizona',
+    slug: 'arizona', art: 2, name: 'Arizona',
     desc: 'Drone-free 3D flyover video of Arizona land from county assessor parcel maps, USGS lidar and aerial photos, with water facts from ADWR (wells, water-supply areas). Delivered within 24 hours.',
     h1: 'Arizona land, <i>and its water</i>, from above.',
     lede: 'Desert acreage sells to buyers who have never seen it. A 3D flyover shows the lot, the washes and the road in, and the fact sheet answers the first question every Arizona land buyer asks: what about water?',
@@ -49,7 +49,7 @@ export const STATES = [
     extra: `<h2>Flood zones in the desert</h2><p>Dry washes can flood fast. The FEMA flood zone for the parcel is on the sheet when FEMA has mapped the area; where it has not, the sheet says "not mapped" rather than leaving it out.</p>`,
   },
   {
-    slug: 'tennessee', name: 'Tennessee',
+    slug: 'tennessee', art: 1, name: 'Tennessee',
     desc: 'Drone-free 3D flyover video of Tennessee land from state and county parcel maps, USGS lidar, FEMA flood zones and soil data. Shows slope, hollows and road access. By email within 24 hours.',
     h1: 'Tennessee land, <i>every ridge and hollow</i>.',
     lede: 'Rolling Middle Tennessee pasture or a steep East Tennessee mountainside: the shape of the ground decides what you can build. A 3D flyover shows it before a buyer drives out.',
@@ -64,7 +64,7 @@ export const STATES = [
     shows: ['The valley or ridge the parcel sits on, with the nearest town', 'The boundary on lidar terrain, so slope and creek bottoms are visible', 'Acreage, elevation range, road frontage and distance to town', 'Flood zone and septic suitability on the sheet, which matter on rural lots without sewer'],
   },
   {
-    slug: 'north-carolina', name: 'North Carolina',
+    slug: 'north-carolina', art: 0, name: 'North Carolina',
     desc: 'Drone-free 3D flyover video of North Carolina land from NC OneMap statewide parcels (all 100 counties), lidar terrain, FEMA and state flood maps. Mountain, Piedmont or coast. Within 24 hours.',
     h1: 'North Carolina land, <i>mountains to coast</i>.',
     lede: 'A mountain lot with a view, Piedmont acreage near a growing town, or land near the sounds: a 3D flyover with the official boundary and the facts, from North Carolina public data.',
@@ -80,7 +80,7 @@ export const STATES = [
     shows: ['The region, from the ridgelines to the nearest town', 'The boundary on the terrain, with the slope and the best views visible', 'Acreage, elevation, road access and distance to town on screen', 'Flood, soil and tax facts on the sheet, each with its source'],
   },
   {
-    slug: 'florida', name: 'Florida',
+    slug: 'florida', art: 3, name: 'Florida',
     desc: 'Drone-free 3D flyover video of Florida land and homes from the statewide parcel map (Florida Department of Revenue via FGIO), FEMA flood zones, wetlands and elevation data. By email within 24 hours.',
     h1: 'Florida land, <i>and its flood picture</i>.',
     lede: 'In Florida the first question about any lot is water: flood zone, wetlands, elevation. A 3D flyover shows the parcel in its surroundings, and the fact sheet puts those answers in one place, with sources.',
@@ -106,9 +106,9 @@ export const LANDINGS = [
     serviceName: 'Land listing video',
     eyebrow: 'Land listing video', h1: 'A land listing that <i>shows the land</i>.',
     lede: 'Photos of vacant land all look the same: grass, a fence, some trees. A flyover shows what a buyer actually wants to know: where the lot is, where its lines run and how the ground lies.',
-    img: '/img/16x9_t22s.jpg',
+    art: 0,
     body: `<h2>Why vacant land is hard to list</h2>
-<p>A house has rooms to photograph. A parcel has a boundary nobody can see on the ground, a slope that flattens in photos and a location that only makes sense from above. That is why land listings with only ground photos get so many questions, and why buyers often ask for a drone video before they make the drive.</p>
+<p>A house has rooms to photograph. A parcel has a boundary nobody can see on the ground, a slope that flattens in photos and a location that only makes sense from above. That is why a land listing with only ground photos leaves questions open, and why a buyer may ask for a drone video before making the drive.</p>
 <p>A drone shoot usually takes days or weeks to schedule: weather, pilot travel and in some places airspace permission. We make the aerial view from official map data instead, so you can have it in your listing within 24 hours.</p>
 <h2>What goes in the video</h2>
 <ul>
@@ -120,7 +120,7 @@ export const LANDINGS = [
 <h2>The fact sheet answers the next questions</h2>
 <p>With every video you get a one-page sheet with everything public about the parcel: flood zone, soil and septic suitability, zoning or land use, value and tax where public, and the source of each fact. Attach it to the listing or send it to serious buyers. If a fact is not public, the sheet says so instead of guessing.</p>
 <h2>Where to use it</h2>
-<p>The widescreen version (1920×1080) fits listing sites that accept video, your website and YouTube. The vertical version (1080×1920) is made for Reels, Shorts and TikTok, where land buyers increasingly browse.</p>`,
+<p>The widescreen version (1920×1080) fits listing sites that accept video, your website and YouTube. The vertical version (1080×1920) is made for Reels, Shorts and TikTok, for buyers who browse on their phone.</p>`,
     faq: [
       ['Is a land listing video worth it for a cheap lot?', `At ${money(LAND.price)} it answers the questions that otherwise cost you calls and wasted showings, and it is ready within 24 hours. For agents with many lots, bundles bring it to ${lowPer}–${highPer} per property.`],
       ['Can I put the video on any listing site?', 'Yes, wherever the site accepts a video file or a link. You own the right to use it for marketing that property.'],
@@ -133,7 +133,7 @@ export const LANDINGS = [
     serviceName: 'Drone-free aerial property video',
     eyebrow: 'Drone video alternative', h1: 'The aerial view, <i>without the wait</i>.',
     lede: 'A drone shoot usually takes days or weeks to schedule. If you need the aerial view of a property for a listing this week, a flyover from official map data arrives within 24 hours.',
-    img: '/img/16x9_t1s.jpg',
+    art: 3,
     body: `<h2>Why drone shoots take time</h2>
 <p>A drone video needs a pilot on site, so it depends on the pilot's calendar and travel time, especially for rural land. It needs suitable weather: wind and rain move the date. And in some places it needs permission: in the US commercial drone pilots need an FAA Part 107 certificate and some airspace (near airports, for example) needs authorization; in Europe the EASA drone rules and local restrictions apply. None of that is unreasonable, but together it usually means days or weeks before you have footage.</p>
 <h2>How a flyover is different</h2>
@@ -154,7 +154,7 @@ export const LANDINGS = [
     serviceName: 'Vacant land marketing video',
     eyebrow: 'Vacant land marketing', h1: 'Sell land to buyers who <i>never visit</i>.',
     lede: 'Many land buyers purchase from another state, sometimes without ever walking the lot. What they need is a clear view of the parcel and facts they can trust. That is exactly what a flyover and its fact sheet give them.',
-    img: '/img/16x9_t35s.jpg',
+    art: 2,
     body: `<h2>The problem with remote land buyers</h2>
 <p>Land investors and their buyers often work at a distance. Every lot raises the same questions: where exactly is it, can I reach it, is it in a flood zone, will a septic system work, how steep is it? Answering them one by one by phone or email slows every sale.</p>
 <h2>A video and a sheet for every lot</h2>
@@ -162,7 +162,7 @@ export const LANDINGS = [
 <h2>Built for social media and ads</h2>
 <p>Every order includes a vertical 1080×1920 version for Reels, Shorts and TikTok and a widescreen version for listing sites and YouTube, with music already licensed for marketing use. Bundles put your logo on every video.</p>
 <h2>Fast enough for a portfolio</h2>
-<p>A drone shoot usually takes days or weeks to schedule, and for a portfolio of lots spread across counties that quickly becomes the bottleneck. We deliver each video within 24 hours of confirmation, with no travel and no weather delays. The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) or bundles of ${PRICING.bundles.map((b) => b.count).join(' and ')} bring the price per property to ${lowPer}–${highPer}.</p>`,
+<p>A drone shoot usually takes days or weeks to schedule, and for a portfolio of lots spread across counties that quickly becomes the bottleneck. We deliver each video within 24 hours of payment, with no travel and no weather delays. The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) or bundles of ${PRICING.bundles.map((b) => b.count).join(' and ')} bring the price per property to ${lowPer}–${highPer}.</p>`,
     faq: [
       ['Can you do lots in different states?', `${COVERAGE.texas} ${COVERAGE.rest} Tell us the county for each lot.`],
       ['Can the video carry our brand?', 'Yes, agency and investor bundles carry your logo.'],
@@ -175,7 +175,7 @@ export const LANDINGS = [
     serviceName: 'Real estate neighbourhood flyover video',
     eyebrow: 'Real estate flyover video', h1: 'Show the home <i>in its place</i>.',
     lede: 'Interior photos sell the house. The location sells the address: the street, the green space, the distance to town. A flyover shows that in under a minute.',
-    img: '/img/16x9_t10s.jpg',
+    art: 1, // a lot between houses; the home example (type 'home' in config.mjs) gets its own block on this page
     body: `<h2>What a neighbourhood flyover shows</h2>
 <p>The video opens over the area, flies to the home and circles it, with the key facts on screen: lot size, the street, the distance to the town centre and other points buyers care about. The fact sheet adds what the public registers say about the plot, such as flood zone and zoning, each with its source.</p>
 <h2>For agents: a flyover for every listing</h2>

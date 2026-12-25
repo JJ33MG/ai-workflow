@@ -24,7 +24,7 @@
   var kitFor = (kit.getAttribute('data-for') || '').split(' ');
   function fmt(n) { return sym + (Math.round(n) === n ? String(n) : n.toFixed(2)); }
   function isPreview() { return sel.value === 'preview'; }
-  function btnText() { return isPreview() ? 'Send my free preview' : 'Send my order'; }
+  function btnText() { return isPreview() ? 'Send my free preview' : sel.value === 'custom' ? 'Send my request' : 'Send my order'; }
   function update() {
     var opt = sel.options[sel.selectedIndex];
     var kitOk = kitFor.indexOf(sel.value) !== -1;
@@ -46,12 +46,17 @@
   kit.addEventListener('change', update);
   update();
 
-  function show(kind, title, text, withMail) {
+  function show(kind, title, text, withMail, steps) {
     box.hidden = false;
     box.className = 'status ' + kind;
     box.textContent = '';
     var h = document.createElement('h3'); h.textContent = title; box.appendChild(h);
     var p = document.createElement('p'); p.textContent = text; box.appendChild(p);
+    if (steps && steps.length) {
+      var ol = document.createElement('ol'); ol.className = 'next';
+      steps.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
+      box.appendChild(ol);
+    }
     if (withMail) {
       var m = document.createElement('p'); m.style.marginTop = '8px';
       m.appendChild(document.createTextNode('Email: '));
@@ -97,10 +102,23 @@
           show('ok', 'Order received', 'Taking you to secure payment…', false);
           setTimeout(function () { location.href = res.j.payUrl; }, 1200);
         } else if (payload.package === 'preview') {
-          show('ok', 'Request received', 'Your free still arrives by email within 24 hours.', false);
+          show('ok', 'Request received' + (res.j.id ? ' · ' + String(res.j.id) : ''), 'Thank you. This is what happens next:', false, [
+            'We send a confirmation to ' + payload.email + ' (look in spam if it is not there in a few minutes).',
+            'We check the public map data for your parcel.',
+            'Within 24 hours one watermarked still of your parcel arrives by email. It is free: there is nothing to pay.',
+          ]);
+        } else if (payload.package === 'custom') {
+          show('ok', 'Request received' + (res.j.id ? ' · ' + String(res.j.id) : ''), 'Thank you. This is what happens next:', false, [
+            'We send a confirmation to ' + payload.email + ' (look in spam if it is not there in a few minutes).',
+            'Within a few hours we reply by email with a price for your properties. Nothing is charged now.',
+          ]);
         } else {
-          show('ok', 'Order received' + (res.j.id ? ' · #' + String(res.j.id).slice(0, 12) : ''),
-            'We check your parcel and email you within a few hours; you only pay once we confirm we can make it.', false);
+          show('ok', 'Order received' + (res.j.id ? ' · ' + String(res.j.id) : ''), 'Thank you. This is what happens next:', false, [
+            'We send a confirmation to ' + payload.email + ' (look in spam if it is not there in a few minutes).',
+            'Within a few hours we check the public map data for your parcel.',
+            'If we can make it, we email you a payment link. Nothing is charged before that.',
+            'Within 24 hours of your payment the video and the fact sheet arrive by email.',
+          ]);
         }
       })
       .catch(function (err) {
