@@ -83,7 +83,7 @@ export const MARKET_SOURCES: Record<string, { se: string[]; subs: string[]; seed
   travel: { se: ["travel", "expatriates", "outdoors"], subs: ["solotravel", "roadtrip", "GoRVing", "expats", "travel"], seeds: ["is there a map of", "how do travelers"] },
   health: { se: ["fitness", "health"], subs: ["fitness", "running", "nutrition", "physicaltherapy"], seeds: ["how do runners", "how do personal trainers"] },
   home: { se: ["diy", "sustainability"], subs: ["HomeImprovement", "Landlord", "DIY", "homeowners", "Renters"], seeds: ["how do landlords", "how do homeowners"] },
-  games: { se: ["gaming", "boardgames", "rpg", "puzzling"], subs: ["boardgames", "DnD", "tabletopgamedesign", "gamedev"], seeds: ["how do game masters", "is there a game that"] },
+  games: { se: ["boardgames", "rpg", "gamedev"], subs: ["boardgames", "DnD", "tabletopgamedesign", "gamedev"], seeds: ["how do game masters", "is there a game that"] },
   pets: { se: ["pets"], subs: ["dogs", "cats", "Dogtraining", "Horses", "Aquariums"], seeds: ["how do dog owners", "how do breeders"] },
   family: { se: ["parenting", "genealogy"], subs: ["Parenting", "weddingplanning", "Genealogy", "beyondthebump"], seeds: ["how do wedding planners", "how do parents"] },
   trades: { se: ["diy", "mechanics", "engineering"], subs: ["HVAC", "Construction", "electricians", "Plumbing", "landscaping", "sweatystartup"], seeds: ["how do contractors prove", "how do plumbers"] },
@@ -273,8 +273,53 @@ export function answeredness(g: DemandGap): number {
   return Math.min(1, g.answers / 25); // Reddit and HN: comments are not answers; 25+ replies = well discussed
 }
 
-/** The gap: demand times what is missing. */
-export const gapScore = (g: DemandGap) => Math.round(demandScore(g) * (1 - 0.7 * answeredness(g)));
+// ---------- business demand, not pastime questions (25 Dec) ----------
+// The Zoekvraag panel's top gaps were puzzling.stackexchange "Raid Shadow Legends" and "Cryptic chess puzzle from video
+// game", a gaming achievement and "How safe is rice horchata?": many views, no answer, and nothing anyone would pay for.
+
+/** Stack Exchange sites where a question is a pastime (a riddle, a game walkthrough, fan lore), never a need for a product. */
+export const NOISE_SE_SITES = ["puzzling", "gaming", "anime", "scifi", "movies", "literature", "codegolf", "worldbuilding", "mythology", "christianity", "hermeneutics", "judaism", "islam", "buddhism", "philosophy", "politics", "skeptics", "history", "english", "ell", "math", "physics", "chemistry", "biology", "astronomy"] as const;
+/** Sites where every question already is a request for a tool or data. */
+const TOOL_SE_SITES = ["softwarerecs", "opendata", "webapps", "hardwarerecs"];
+
+/** The Stack Exchange site of a topic or URL ("puzzling", "https://puzzling.stackexchange.com/..."); null otherwise. */
+export function seSite(topicOrUrl: string | null | undefined): string | null {
+  const t = (topicOrUrl ?? "").trim().toLowerCase();
+  const m = t.match(/^https?:\/\/([a-z0-9-]+)\.stackexchange\.com\b/);
+  if (m) return m[1];
+  return /^[a-z0-9-]+$/.test(t) && !t.startsWith("r/") ? t : null;
+}
+
+/** A question from a pastime site: never a demand gap (by where it was asked, or by its URL for rows already in the bank). */
+export function isNoiseGap(g: { topic?: string | null; sector?: string | null; url?: string | null; source?: string | null }): boolean {
+  const viaUrl = seSite(g.url);
+  if (viaUrl && /stackexchange/.test(g.url ?? "")) return (NOISE_SE_SITES as readonly string[]).includes(viaUrl);
+  const src = (g.source ?? "").replace(/^demand:/, "");
+  if (src && src !== "stackexchange") return false;
+  const site = seSite(g.topic ?? g.sector);
+  return !!site && (NOISE_SE_SITES as readonly string[]).includes(site);
+}
+
+/**
+ * The form of a question that asks for help a product could give: a how-to ("how do I", "how to", "how can"), a request
+ * ("is there", "where can I find", "looking for", "recommend", "best way to") or a named kind of product (tool, software,
+ * app, service, API, data set, calculator, generator). "How safe is rice horchata?" and "Refusal of entry stamp with code b"
+ * have none: curiosity questions, which count for half.
+ */
+export const HELP_RE = /\b(how (to|do|does one|can|should|would) |is there|are there|where (can|do|to) |looking for|recommend\w*|best way|easiest way|any way to|tools?|software|apps?|services?|plugins?|apis?|data ?sets?|database|calculators?|generators?|templates?|automat\w*|alternatives?)\b/i;
+
+/** Does the question ask for help a product could give? Suggestions, Reddit and HN are collected by such stems already. */
+export function helpSignal(g: Pick<DemandGap, "source" | "query" | "topic">): boolean {
+  if (g.source !== "stackexchange") return true;
+  if (TOOL_SE_SITES.includes(g.topic.toLowerCase())) return true;
+  return HELP_RE.test(g.query);
+}
+
+/** The gap: demand times what is missing; nothing for a pastime site, half for a question without any ask for help. */
+export function gapScore(g: DemandGap): number {
+  if (isNoiseGap(g)) return 0;
+  return Math.round(demandScore(g) * (1 - 0.7 * answeredness(g)) * (helpSignal(g) ? 1 : 0.5));
+}
 
 /** How many collected questions ask nearly the same (word overlap), so a repeated question counts as more demand. */
 export function clusterGaps(gaps: DemandGap[], at = 0.34): DemandGap[] {
@@ -334,7 +379,7 @@ export function pickGaps(gaps: DemandGap[], o: { known?: Set<string>; min?: numb
     const url = normalizeUrl(g.url);
     const q = g.query.toLowerCase().replace(/\W+/g, " ").trim();
     if (!url || known.has(url) || seenUrl.has(url) || seenQ.has(q)) continue;
-    if (gapScore(g) < (o.min ?? 10)) continue;
+    if (isNoiseGap(g) || gapScore(g) < (o.min ?? 10)) continue;
     if ((per.get(g.source) ?? 0) >= (o.perSource ?? 8)) continue;
     seenUrl.add(url); seenQ.add(q); per.set(g.source, (per.get(g.source) ?? 0) + 1);
     out.push(g);

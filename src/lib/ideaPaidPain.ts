@@ -140,6 +140,34 @@ export function levelAnchors(): string {
   }).filter((x): x is string => !!x).join("\n");
 }
 
+/**
+ * Why candidates were called "te basic" (25 Dec, read from the critic's reasons on the ~56 candidates of rounds 2-7 of
+ * that day's run, 30 of them basic; the 4 that passed were data products with a hard-to-rebuild step on a marketplace
+ * that already has the buyers, and our own animation pipeline for a new buyer). The generator gets these as shapes to
+ * drop before writing; the critic, its rubric and every gate stay as they are.
+ */
+export const BASIC_SHAPES = [
+  "A DIFFERENT DELIVERABLE THAN THE PROOF: the cited item is the price of software, a licence or an agency retainer (a CRM, dispatch or school system, a contact database, a marketing retainer) " +
+    "and the candidate sells something next to it (a feed, an audit, a migration check, a video). That price proves nothing about your product. Sell the SAME deliverable that buyer pays for today; " +
+    "if you cannot, take another item.",
+  "A FEATURE, NOT A PRODUCT: something the buyer's current tool or a free site already does (a clip cutter, format resizing, a frame-rate check, a code lookup table, a weather index, " +
+    "a low-res preview). Ask: what would the buyer use if we did not exist? If the answer is a button in software they have, or a free tool, drop it.",
+  "A SMALL SOCIAL-CONTENT SUBSCRIPTION for local shops, clinics, churches or clubs at $19-249 a month (promo reels, quote cards, announcement loops, mascot channels, alert posts): " +
+    "a hundred small customers and app stores full of them. Jarne wants 2 sales of $1,500, not 100 of $50.",
+  "PUBLIC DATA RELISTED: a feed of records anyone can pull (new companies, contract winners, job postings, a free concordance table) without a join, a resolution or a signal that is hard to rebuild. " +
+    "A data product passes only with that hard step, named in mechanism.",
+  "A CONVERTER, a one-off file or a paid-listing directory (CSV migration, an ads campaign file, claim pages, a site generated from a feed).",
+  "AN INVENTED PRICE: your price must stand next to a cited price for the same deliverable; a vendor's blog estimate of someone else's retainer is not that.",
+] as const;
+
+/** The shapes as prompt lines, plus the words that fail automatically whatever the idea is (the hard rules' patterns). */
+export function basicShapesBlock(): string {
+  return "WHY THE LAST RUNS' CANDIDATES WERE CALLED BASIC (drop a candidate that has one of these shapes and think of another):\n" +
+    BASIC_SHAPES.map((x, i) => `${i + 1}. ${x}`).join("\n") + "\n" +
+    "AUTOMATIC FAIL on any mention, even as a side feature, in title, oneLiner, sells or buyer: quiz, template, printable, spreadsheet, poster, t-shirt, mug, Notion, Canva, Etsy, eBay, dropshipping, Fiverr, Upwork, " +
+    "sheet music, 3D print, PDF-to-Excel (a training animation \"with a short quiz\" fell on this twice: leave the word and the feature out).";
+}
+
 export interface EvidenceFirstInput {
   payments: (EvidenceLine & { sector?: string | null })[];
   demandGroups: { market: string; gaps: EvidenceLine[] }[];
@@ -166,6 +194,8 @@ export function evidenceFirstPrompt(o: EvidenceFirstInput): string {
     "NOT BASIC: never a freelance service that Fiverr already sells the same way, a template, a thin AI wrapper or chatbot, a directory, or the generic \"X videos/reels/reports for Y\" shape; " +
     "the edge must be a concrete production mechanism, data asset or channel. mechanism = exactly that, concretely (which data, which automation, which distribution trick; 8-25 words); " +
     "if you cannot name one, take another item. " +
+    "The paid result you sell must be the same KIND of deliverable the cited item's buyer pays for (say which in sells); never cite one item for unrelated products.\n\n" +
+    `${basicShapesBlock()}\n\n` +
     `Keep the start cheap: startCost = what it costs before the first sale (oneOffEur, monthlyEur, note); above €${MAX_MONTHLY_START_EUR}/month or €${MAX_ONE_OFF_START_EUR} one-off it fails. ` +
     `firstChannel = how the first customers are reached: kind one of ${CHANNEL_KINDS.join(", ")}; usesMailbox = whether it needs cold e-mail from our one mailbox ` +
     `(about ${MAILBOX_PER_DAY} a day, shared with Crash Explainer and Failure Exhibits; an idea that only works through it gets timeToSale at most ${MAILBOX_ONLY_MAX_TIME_TO_SALE}); ` +

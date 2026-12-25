@@ -188,7 +188,7 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     await db.idea.update({ where: { id: pitched.id }, data: { status: "build", decidedAt: NOW } });
     const r = await lab.runRetro({ now: NOW, ai: fakeAi() });
     expect(r.accepted).toEqual(["taste-b2b-data"]);
-    expect(r.refused.join(" ")).toMatch(/hard-local|harde regel/);
+    expect(r.refused!.join(" ")).toMatch(/hard-local|harde regel/);
     expect((await db.ideaLesson.findUniqueOrThrow({ where: { key: "hard-local" } })).status).toBe("kept");
     expect(await db.ideaLesson.findUnique({ where: { key: "taste-b2b-data" } })).toMatchObject({ status: "candidate", origin: "retro" });
     // The vote on a lab pitch counted for its advantage.
@@ -197,7 +197,7 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     expect(g.version).toBe(1);
     expect(g.generator).toContain("More B2B data ideas.");
     expect(g.generator).toMatch(/internationaal/);
-    expect(r.scoreboard.weeks[0]).toMatchObject({ pitched: 2, build: 1 });
+    expect(r.scoreboard!.weeks[0]).toMatchObject({ pitched: 2, build: 1 });
     await lab.saveGuidance({ generator: "second" }, "test", NOW);
     await lab.revertGuidance(1, NOW);
     expect((await lab.currentGuidance()).generator).toContain("More B2B data ideas.");
@@ -781,5 +781,162 @@ describe.skipIf(!url)("idea lab (DB)", async () => {
     const { ai, looked } = painAi();
     await lab.runLab({ now: NOW, ai });
     expect(looked).toHaveLength(0);
+  });
+
+  // ---------- 25 Dec: no money wasted; paused until Jarne asks ----------
+
+  /** A model whose until-round costs `cost` cents per call, so a cap can fall in the middle of a round. */
+  const costAi = (cost: number) => {
+    const { ai } = roundAi();
+    const inner = ai.json as unknown as (x: { purpose: string }) => Promise<unknown>;
+    return { ...ai, json: (async (x: { purpose: string }) => {
+      await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: cost, currency: "EUR", note: x.purpose, occurredAt: NOW } });
+      return inner(x);
+    }) as unknown as Ai["json"] };
+  };
+
+  it("a round that the budget stops before the critic keeps its candidates; the next run judges them first and generates nothing", async () => {
+    await bank();
+    // The cap falls right after the generation: 100 for the round, the generator's call takes it past.
+    await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 95, currency: "EUR", occurredAt: NOW } });
+    const r1 = await lab.runLab({ now: NOW, ai: costAi(10), origin: "until", untilId: "k1", round: 1, pitchLimit: 5, capTotalCents: 100 }) as { capStop: string; unjudged: number; passedGates: number };
+    expect(r1.capStop).toMatch(/vóór de criticus/);
+    expect(r1.unjudged).toBeGreaterThan(0);
+    expect(r1.passedGates).toBe(0);
+    const kept = await db.ideaCandidate.findMany({ where: { verdict: "unjudged" } });
+    expect(kept).toHaveLength(r1.unjudged);
+    expect(await lab.unjudgedCandidates(NOW, 50)).toHaveLength(kept.length);
+    // The dashboard says so instead of "afgevallen".
+    const v = JSON.parse(JSON.stringify(await lab.labView(NOW)));
+    expect(v.waiting).toBe(kept.length);
+    expect(v.candidates.filter((c: { verdict: string }) => c.verdict === "unjudged")).toHaveLength(kept.length);
+
+    // Next run (budget back): no paid-pain research, no generator call; the kept ones are judged and can be pitched.
+    calls.length = 0;
+    const { ai, prompts } = roundAi();
+    const looked: string[] = [];
+    const ai2: Ai = { ...ai, research: (async (o: { purpose: string }) => { looked.push(o.purpose); return { text: "", sources: [] }; }) as unknown as Ai["research"] };
+    const r2 = await lab.runLab({ now: NOW, ai: ai2, origin: "until", untilId: "k2", round: 1, pitchLimit: 5, capTotalCents: 10_000 }) as { carried: number; pitched: string[]; candidates: number; unjudged: number };
+    expect(prompts.some((p) => p.purpose.startsWith("idea_lab_generate"))).toBe(false);
+    expect(looked.filter((p) => p === "idea_lab_paid_pain")).toHaveLength(0);
+    expect(prompts.some((p) => p.purpose === "idea_lab_critic")).toBe(true);
+    expect(r2.carried).toBe(kept.length);
+    expect(r2.candidates).toBe(kept.length);
+    expect(r2.unjudged).toBe(0);
+    expect(r2.pitched.length).toBeGreaterThan(0);
+    // Each kept candidate exists once, under the new run; none is a "repeat" of itself.
+    expect(await db.ideaCandidate.count({ where: { verdict: "unjudged" } })).toBe(0);
+    const after = await db.ideaCandidate.findMany({ where: { runId: { startsWith: "until-k2-" } } });
+    expect(after).toHaveLength(kept.length);
+    expect(after.map((c) => c.title).sort()).toEqual(kept.map((c) => c.title).sort());
+    // What round 1 already rejected on a hard gate stays as it was.
+    expect(await db.ideaCandidate.count({ where: { runId: { startsWith: "until-k1-" } } })).toBe(4 - kept.length);
+    expect(after.flatMap((c) => c.gates as string[]).join()).not.toMatch(/herhaling|lijkt op eerder/);
+  });
+
+  it("the rows of 24 and 25 Dec (stored as rejected, never judged) are picked up the same way", async () => {
+    await bank();
+    await db.ideaCandidate.create({ data: { day: "2026-12-14", runId: "until-old-r8-x", origin: "until", title: "Guessed-Entry Query Audit", verdict: "rejected", gates: [], total: 0, createdAt: new Date(NOW.getTime() - 3600_000),
+      concept: { title: "Guessed-Entry Query Audit", oneLiner: "Monthly check that flags ledger entries a bookkeeper probably guessed", sells: "a monthly audit", buyer: "small businesses", price: "$79/month", firstBuyers: "app stores",
+        advantage: "agents", whyNotObvious: "x", sector: "finance-pro", evidenceUrls: [EV[0]], demandUrls: [], market: "finance-pro", mechanism: "bank-text resolver built on open registers and maps data", gapFit: "" } } });
+    // A judged finalist that was not debated is NOT waiting.
+    await db.ideaCandidate.create({ data: { day: "2026-12-14", runId: "until-old-r7-x", origin: "until", title: "Judged One", verdict: "rejected", gates: [], total: 6.1, critic: "ok", concept: {} } });
+    expect((await lab.unjudgedCandidates(NOW)).map((c) => c.title)).toEqual(["Guessed-Entry Query Audit"]);
+    const { ai, prompts } = roundAi();
+    const r = await lab.runLab({ now: NOW, ai, origin: "until", untilId: "k3", round: 1, pitchLimit: 5, capTotalCents: 10_000 }) as { carried: number };
+    expect(r.carried).toBe(1);
+    expect(prompts.some((p) => p.purpose.startsWith("idea_lab_generate"))).toBe(false);
+    expect(prompts.find((p) => p.purpose === "idea_lab_critic")!.prompt).toContain("Guessed-Entry Query Audit");
+  });
+
+  it("the keep-going mode does not start a round whose cost no longer fits: no model call, nothing half paid", async () => {
+    await bank();
+    // Cap 40 + 200; 215 spent: a whole round (about 50) no longer fits.
+    await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 215, currency: "EUR", occurredAt: NOW } });
+    const { ai } = roundAi();
+    const r = await lab.runUntil({ target: 5, now: NOW, ai });
+    expect(r).toMatchObject({ status: "gestopt", round: 0, reason: expect.stringMatching(/te weinig labbudget over voor een hele ronde.*niets half betaald/) });
+    expect(calls).toEqual([]);
+    expect(await db.ideaCandidate.count()).toBe(0);
+  });
+
+  it("paused: every scheduled job is a quiet no-op (no model call, no failed task, no digest line, no state change)", async () => {
+    await bank();
+    const { setSetting } = await import("../src/db.js");
+    await setSetting(lab.LAB_KEY, { capCents: 0 });
+    await setSetting(lab.UNTIL_KEY, { id: "live", status: "gestopt", target: 5, maxRounds: 12, round: 8, passed: 4 });
+    const { ai } = roundAi();
+    const researched: string[] = [];
+    const quiet: Ai = { ...ai, research: (async () => { researched.push("x"); return { text: "", sources: [] }; }) as unknown as Ai["research"], grokOn: () => true,
+      grok: (async () => { researched.push("grok"); return { text: "", sources: [] }; }) as unknown as Ai["grok"],
+      fetch: (async () => { researched.push("fetch"); throw new Error("no network while paused"); }) as unknown as typeof fetch };
+    const digestBefore = await db.setting.count({ where: { key: { startsWith: "tg." } } });
+    const logs: string[] = [];
+    const log = { info: async (m: string) => { logs.push(m); }, warn: async (m: string) => { logs.push(`WARN ${m}`); }, error: async (m: string) => { logs.push(`ERR ${m}`); } } as unknown as import("../src/agents/types.js").TaskContext["log"];
+    for (const run of [
+      () => lab.runResearch({ now: NOW, ai: quiet, log }),
+      () => lab.runLab({ now: NOW, ai: quiet, log }),
+      () => lab.runLab({ now: NOW, ai: quiet, origin: "topic", topic: "anything", log }),
+      () => lab.runUntil({ target: 5, now: NOW, ai: quiet, log }),
+      () => lab.runRetro({ now: NOW, ai: quiet, log }),
+      () => lab.runCalibration({ now: NOW, ai: quiet, log }),
+    ]) expect(await run()).toMatchObject({ skipped: expect.stringMatching(/staat stil/) });
+    expect(calls).toEqual([]);
+    expect(researched).toEqual([]);
+    expect(logs).toEqual([]);
+    expect(await db.cost.count({ where: { agentId: "scout" } })).toBe(0);
+    expect(await db.ideaCandidate.count()).toBe(0);
+    expect(await db.setting.count({ where: { key: { startsWith: "tg." } } })).toBe(digestBefore);
+    expect((await getSetting<{ id: string; status: string }>(lab.UNTIL_KEY))).toMatchObject({ id: "live", status: "gestopt" });
+    // The page says it plainly, with what waits for him.
+    const v = JSON.parse(JSON.stringify(await lab.labView(NOW)));
+    expect(v.pause).toMatchObject({ paused: true, since: "2026-12-25", line: "Ideeënlab staat stil sinds 25 dec (Jarne): kost nu €0. 0 voorstellen wachten op jouw antwoord." });
+  });
+
+  it("the research no longer fails when the day's cap is already spent: a normal end, not a task that gets retried", async () => {
+    await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 260, currency: "EUR", occurredAt: NOW } });
+    expect(await lab.runResearch({ now: NOW, ai: fakeAi() })).toMatchObject({ skipped: expect.stringMatching(/daglimiet van het ideeënlab bereikt/) });
+    expect(calls).toEqual([]);
+  });
+
+  it("paused: a run Jarne starts himself works within its own budget, counted from what was already spent that day", async () => {
+    await bank();
+    const { setSetting } = await import("../src/db.js");
+    await setSetting(lab.LAB_KEY, { capCents: 0 });
+    await db.cost.create({ data: { agentId: "scout", category: "claude_api", amountCents: 260, currency: "EUR", occurredAt: NOW } });
+    const { ai } = roundAi();
+    const r = await lab.runUntil({ manual: true, now: NOW, ai });
+    expect(r).toMatchObject({ status: "klaar", passed: 1, target: 1, manual: true, budgetCents: 100, spentAtStart: 260 });
+    expect(await db.idea.count()).toBe(1);
+    // It stays paused afterwards, and its pitch waits on the page.
+    const v = JSON.parse(JSON.stringify(await lab.labView(NOW)));
+    expect(v.pause.paused).toBe(true);
+    expect(v.openPitches).toHaveLength(1);
+    expect(v.pause.line).toMatch(/1 voorstel wacht op jouw antwoord/);
+    expect(v.spend.pitches).toMatchObject({ total: 1, open: 1 });
+    expect(v.spend.sinceCents).toBeGreaterThan(260);
+    expect(v.spend.days[0]).toMatchObject({ day: "2026-12-15" });
+    // A tiny budget does not even start a round.
+    const r2 = await lab.runUntil({ manual: true, budgetCents: 20, target: 3, now: NOW, ai });
+    expect(r2).toMatchObject({ status: "gestopt", round: 0, reason: expect.stringMatching(/te weinig labbudget/) });
+  });
+
+  it("puzzle questions and entertainment videos already in the bank stay out of the panels and the generator", async () => {
+    await bank();
+    const gap = (url: string, what: string, sector: string, score: number) => db.ideaEvidence.create({ data: { url, what, payer: "vraag", amount: "vraagscore", source: "demand:stackexchange", kind: "demand-gap", sector, demand: "600 weergaven", answers: "nog geen enkel antwoord", demandScore: score } });
+    await gap("https://puzzling.stackexchange.com/questions/139465/raid-shadow-legends", "Raid Shadow Legends", "puzzling", 45);
+    await gap("https://gaming.stackexchange.com/questions/418831/x", "How to get the Skovos Sojourner achievement?", "gaming", 44);
+    await gap("https://softwarerecs.stackexchange.com/questions/1/x", "Software to turn dashcam footage into a diagram?", "softwarerecs", 30);
+    const trend = (url: string, what: string, source: string, answers: string | null) => db.ideaEvidence.create({ data: { url, what, payer: "trend", amount: "trendscore", source, kind: "trend", sector: "US", demand: "8.5M weergaven", answers, demandScore: 100 } });
+    await trend("https://youtube.com/watch?v=OrifKP5qt3c", "A Brawlidays to Remember! (Brawl Stars Animation) — kanaal: Brawl Stars", "trend:youtube-trending", null);
+    await trend("https://news.ycombinator.com/item?id=1", "Show HN: invoices from a photo", "trend:show-hn", null);
+    const v = JSON.parse(JSON.stringify(await lab.labView(NOW)));
+    expect(v.demand.top.map((g: { sector: string }) => g.sector)).toEqual(["softwarerecs"]);
+    expect(v.trends.top.map((g: { source: string }) => g.source)).toEqual(["trend:show-hn"]);
+    const { ai, prompts } = roundAi();
+    await lab.runLab({ now: NOW, ai });
+    const gen = prompts.find((p) => p.purpose.startsWith("idea_lab_generate"))!.prompt;
+    expect(gen).not.toMatch(/Raid Shadow Legends|Skovos|Brawl/);
+    expect(gen).toContain("Show HN: invoices from a photo");
   });
 });

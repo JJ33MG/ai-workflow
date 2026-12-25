@@ -5,10 +5,11 @@ import { addInboxLink, addInboxVideo, inboxView } from "./agents/ideaInbox.js";
 import { MAX_UPLOAD_BYTES, extractUrl } from "./lib/ideaInbox.js";
 import { enqueue, enqueueOnce } from "./lib/tasks.js";
 import { BUSINESSES } from "./businesses.js";
-import { LAB_KEY, labView, rebuildSteer, resendOpenPitches, revertGuidance } from "./agents/ideaLab.js";
+import { LAB_KEY, labView, loadLabPause, rebuildSteer, resendOpenPitches, revertGuidance } from "./agents/ideaLab.js";
+import { pragueClock } from "./lib/notify.js";
 import { db, getSetting, setSetting } from "./db.js";
-import { labSettings } from "./lib/ideaLab.js";
-import { untilSettings } from "./lib/ideaDiversity.js";
+import { LAB_PAUSED_MSG, nextLabSettings } from "./lib/ideaLab.js";
+import { manualRun, untilSettings } from "./lib/ideaDiversity.js";
 import { parseFeedback } from "./lib/ideaFeedback.js";
 import { recordFeedback } from "./lib/ideaVotes.js";
 
@@ -21,9 +22,11 @@ export function ideaLabRoutes(app: Express, requireAdmin: Mw) {
 
   app.post("/api/idea-lab/settings", requireAdmin, async (req, res) => {
     const prev = (await getSetting<Record<string, unknown>>(LAB_KEY)) ?? {};
-    const next = labSettings({ ...prev, ...(req.body as Record<string, unknown>) });
+    // A cap of 0 or { paused: true } pauses the lab (Jarne, 25 Dec); { paused: false } or a cap above 0 switches the daily runs back on.
+    const next = nextLabSettings(prev, req.body as Record<string, unknown>, pragueClock(new Date()).day);
     await setSetting(LAB_KEY, next);
-    res.json({ message: `Ideeënlab: max €${(next.capCents / 100).toFixed(2)} per dag, ${next.pitchesPerDay} pitch(es)`, settings: next });
+    res.json({ message: next.paused ? "Ideeënlab staat stil: geen automatische runs, kost €0 tot je zelf een run start"
+      : `Ideeënlab draait weer elke dag: max €${(next.capCents / 100).toFixed(2)} per dag, ${next.pitchesPerDay} pitch(es)`, settings: next });
   });
 
   app.post("/api/idea-lab/guidance/revert", requireAdmin, async (req, res) => {
@@ -143,13 +146,25 @@ export function ideaLabRoutes(app: Express, requireAdmin: Mw) {
 
   // Keep going until N ideas pass (Jarne, 23 Dec: "stop niet tot dat erdoor is"): one run at a time.
   app.post("/api/idea-lab/until", requireAdmin, async (req, res) => {
+    // Paused (Jarne, 25 Dec): the keep-going mode (up to €2.40 a run) does not start; one run with a fixed budget does.
+    if ((await loadLabPause()).paused) { res.status(409).json({ error: `${LAB_PAUSED_MSG} ("Start één run" kost hoogstens het bedrag op de knop.)` }); return; }
     const s = untilSettings({ target: (req.body as { target?: unknown })?.target });
     const t = await enqueueOnce("scout", "idea_until", { target: s.target }, { maxAttempts: 2 });
     res.json({ message: `Het lab denkt door tot ${s.target} ideeën door alle poorten zijn (hoogstens ${s.maxRounds} rondes)`, taskId: t.id });
   });
 
   // Re-run the critic on the calibration set now (25 Dec: three gates were added since the last run on 20 Dec).
+  // One run on demand (Jarne, 25 Dec: runs only when he asks): kept candidates are judged first, then at most a few
+  // rounds until one more idea passes, never above the budget on the button (default €1, at most €3).
+  app.post("/api/idea-lab/run-once", requireAdmin, async (req, res) => {
+    const b = (req.body ?? {}) as { budgetCents?: unknown; target?: unknown };
+    const m = manualRun({ budgetCents: b.budgetCents, target: b.target });
+    const t = await enqueueOnce("scout", "idea_until", { manual: true, target: m.target, maxRounds: m.maxRounds, budgetCents: m.budgetCents }, { maxAttempts: 2 });
+    res.json({ message: `Eén run gestart: eerst de bewaarde kandidaten beoordelen, dan hoogstens ${m.maxRounds} rondes tot er ${m.target} idee bij is; kost hoogstens €${(m.budgetCents / 100).toFixed(2).replace(".", ",")}`, taskId: t.id });
+  });
+
   app.post("/api/idea-lab/calibrate", requireAdmin, async (_req, res) => {
+    if ((await loadLabPause()).paused) { res.status(409).json({ error: LAB_PAUSED_MSG }); return; }
     const t = await enqueueOnce("scout", "idea_calibrate", { reason: "handmatig" }, { maxAttempts: 2 });
     res.json({ message: "IJking gestart: de criticus op de ijkset; het resultaat staat daarna op de Ideeën-pagina", taskId: t.id });
   });

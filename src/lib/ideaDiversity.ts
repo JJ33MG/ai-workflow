@@ -7,7 +7,7 @@
 // clearly different markets, lets at most one legal candidate through a round, refuses near-duplicates, keeps legal
 // demand gaps to a small share, and holds the pure parts of the keep-going mode (scout:idea_until).
 // Pure: no database, no network.
-import { similarity } from "./ideaLab.js";
+import { gateNl, similarity } from "./ideaLab.js";
 import { MARKET_SOURCES, topicMarkets } from "./demandGaps.js";
 
 export interface Market { key: string; /** For the generator prompt (English). */ en: string; /** Dutch, for the dashboard. */ nl: string; re: RegExp }
@@ -207,21 +207,29 @@ export interface UntilRound {
   paidPain?: { lookups: number; found: number; offered: number; evidenceFirst: boolean };
   /** The lab's Claude spend today after the round, EUR cents. */
   spentCents?: number;
+  /** Candidates the budget stopped before a verdict: kept, and judged first in the next run (25 Dec). */
+  unjudged?: number;
+  /** Candidates of an earlier run that this round judged first instead of generating new ones. */
+  carried?: number;
 }
 
 export interface UntilState {
   id: string; status: "bezig" | "klaar" | "gestopt"; target: number; maxRounds: number; round: number; passed: number;
   titles?: string[]; reason?: string | null; startedAt?: string; updatedAt?: string;
   rounds?: UntilRound[];
+  /** A run Jarne started himself (25 Dec, lab paused): its own budget on top of what was spent when it started. */
+  manual?: boolean; budgetCents?: number; spentAtStart?: number;
 }
 
 /** One round in one Dutch line, e.g. "Ronde 5: 8 kandidaten, 0 door · onbewezen vraag 6×, te basic 5× · betaalde pijn: 3 gezocht, 7 gevonden, 9 als basis · gericht bewijs: 3 gezocht, 2 gevonden, 1 gered". */
 export function untilRoundLine(r: UntilRound): string {
-  const gates = Object.entries(r.gates).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${n}×`).join(", ");
+  const gates = Object.entries(r.gates).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${gateNl(k)} ${n}×`).join(", ");
+  const kept = r.unjudged ? ` · ${r.unjudged} nog niet beoordeeld (budget op): bewaard, de volgende run beoordeelt ze eerst` : "";
+  const carried = r.carried ? ` (${r.carried} bewaard uit de vorige run, geen nieuwe bedacht)` : "";
   const proof = r.proof && r.proof.searched ? ` · gericht bewijs: ${r.proof.searched} gezocht, ${r.proof.found} gevonden, ${r.proof.rescued} gered` : "";
   const pain = r.paidPain && (r.paidPain.lookups || r.paidPain.offered)
     ? ` · betaalde pijn: ${r.paidPain.lookups} gezocht, ${r.paidPain.found} gevonden${r.paidPain.evidenceFirst ? `, ${r.paidPain.offered} als basis` : ", te weinig als basis"}` : "";
-  return `Ronde ${r.round}: ${r.candidates} kandidaten, ${r.pitched} door${gates ? ` · ${gates}` : ""}${pain}${proof}`;
+  return `Ronde ${r.round}: ${r.candidates} kandidaten${carried}, ${r.pitched} door${gates ? ` · ${gates}` : ""}${kept}${pain}${proof}`;
 }
 
 /** The progress line on the Ideeën page. */
@@ -235,4 +243,53 @@ export function untilLine(s: Pick<UntilState, "status" | "passed" | "target" | "
  * round, so that mode uses the mid model with fewer, deeper candidates; the critic stays the same calibrated one. */
 export function generatorPlan(origin: string, count: number): { tier: "cheap" | "mid"; count: number; effort: "medium" | "high" } {
   return origin === "until" ? { tier: "mid", count: Math.min(8, count), effort: "high" } : { tier: "cheap", count, effort: "medium" };
+}
+
+// ---------- a round only starts when its whole cost fits (25 Dec) ----------
+// On 24 and 25 Dec the keep-going run stopped "vóór de criticus": the round had already paid its paid-pain research and
+// the mid model's 8 candidates (about €0.47 on 25 Dec), and those candidates were thrown away unjudged.
+
+/** A round's cost when nothing was measured yet today (the dearest round of 25 Dec was €0.51). */
+export const ROUND_FALLBACK_CENTS = 50;
+/** A round that only judges kept candidates (critic, taste, debate, pitch; no research, no generation). */
+export const JUDGE_ONLY_CENTS = 15;
+
+/** What the next round will cost: the dearest of the last 3 rounds measured today (`spentCents` is the day's running total). */
+export function roundEstimate(rounds: Pick<UntilRound, "spentCents">[], startCents = 0, fallback = ROUND_FALLBACK_CENTS): number {
+  const costs: number[] = [];
+  let prev = startCents;
+  for (const r of rounds) {
+    if (r.spentCents == null) continue;
+    const d = r.spentCents - prev;
+    if (d > 0) costs.push(d);
+    prev = r.spentCents;
+  }
+  return costs.length ? Math.round(Math.max(...costs.slice(-3)) * 100) / 100 : fallback;
+}
+
+const eurNl = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
+
+/** Null when a whole round still fits under the cap; else the Dutch reason to stop BEFORE the round spends anything. */
+export function roundStop(o: { spentCents: number; capCents: number; estimateCents: number }): string | null {
+  const left = o.capCents - o.spentCents;
+  if (left >= o.estimateCents) return null;
+  return `te weinig labbudget over voor een hele ronde (nog ${eurNl(Math.max(0, left))}, een ronde kost ongeveer ${eurNl(o.estimateCents)}); er is niets half betaald`;
+}
+
+/** A run Jarne starts himself from the Ideeën page: bounded target, rounds and budget (never more than €3). */
+export interface ManualRun { target: number; maxRounds: number; budgetCents: number }
+export const DEFAULT_MANUAL: ManualRun = { target: 1, maxRounds: 3, budgetCents: 100 };
+export function manualRun(raw: Partial<Record<keyof ManualRun, unknown>> | null | undefined): ManualRun {
+  const n = (v: unknown, d: number, lo: number, hi: number) => { const x = Number(v); return v != null && v !== "" && Number.isFinite(x) ? Math.max(lo, Math.min(hi, Math.round(x))) : d; };
+  const r = raw ?? {};
+  return { target: n(r.target, DEFAULT_MANUAL.target, 1, 5), maxRounds: n(r.maxRounds, DEFAULT_MANUAL.maxRounds, 1, 6), budgetCents: n(r.budgetCents, DEFAULT_MANUAL.budgetCents, 20, 300) };
+}
+
+/**
+ * A candidate that was generated (paid for) but never judged: stored as "unjudged" since 25 Dec, or, for the runs of
+ * 24 and 25 Dec, stored as rejected without any gate, critic or score.
+ */
+export function isUnjudged(c: { verdict: string; gates: unknown; critic?: string | null; total?: number | null }): boolean {
+  if (c.verdict === "unjudged") return true;
+  return c.verdict === "rejected" && Array.isArray(c.gates) && c.gates.length === 0 && !c.critic && !(c.total ?? 0);
 }

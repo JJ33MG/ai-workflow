@@ -123,3 +123,39 @@ describe("collecting trends (fake network)", () => {
     expect(seen2.some((u) => u.includes("reddit") || u.includes("producthunt"))).toBe(false);
   });
 });
+
+// 25 Dec: the Trends panel's top items were a Brawl Stars animation, a Travis Scott track and film trailers (score 100).
+describe("a business trend, not entertainment (25 Dec)", () => {
+  const yt = (o: Partial<TrendItem>): TrendItem => ({ source: "youtube-trending", title: "t", url: "https://www.youtube.com/watch?v=a", detail: "kanaal: x", points: 1000, comments: 100, views: 8_500_000, rank: 3, ageHours: 19, topic: "US", postedAt: null, ...o });
+
+  it("music, gaming, film and trailers on YouTube's chart score 0 and are never kept", async () => {
+    const { isBusinessTrend } = await import("../src/lib/trendScout.js");
+    const brawl = yt({ title: "A Brawlidays to Remember! (Brawl Stars Animation)", category: "20" });
+    const music = yt({ title: "Travis Scott - Burn This Shit Down (from GTAVI: The Album)", category: "10", url: "https://www.youtube.com/watch?v=b" });
+    const trailer = yt({ title: "The Legend of Zelda – Official Trailer", category: "1", url: "https://www.youtube.com/watch?v=c" });
+    const unknown = yt({ title: "Something", category: null, url: "https://www.youtube.com/watch?v=d" });
+    for (const t of [brawl, music, trailer, unknown]) { expect(isBusinessTrend(t), t.title).toBe(false); expect(trendScore(t), t.title).toBe(0); }
+    expect(pickTrends([brawl, music, trailer, unknown])).toEqual([]);
+  });
+
+  it("a how-to or science video stays, capped below a launch, and says its category; a trailer in such a category does not", async () => {
+    const { isBusinessTrend, YT_MAX_SCORE } = await import("../src/lib/trendScout.js");
+    const howto = yt({ title: "I built a tiny house for $4,000", category: "26", url: "https://www.youtube.com/watch?v=e" });
+    expect(isBusinessTrend(howto)).toBe(true);
+    expect(trendScore(howto)).toBeGreaterThan(20);
+    expect(trendScore(howto)).toBeLessThanOrEqual(YT_MAX_SCORE);
+    expect(toTrendEvidence(howto)!.answers).toBe("YouTube-categorie: Howto en stijl");
+    expect(isBusinessTrend(yt({ title: "New gadget - official trailer", category: "28" }))).toBe(false);
+    const ph: TrendItem = { source: "producthunt", title: "Clipwise", url: "https://www.producthunt.com/products/clipwise", detail: "", points: null, comments: null, views: null, rank: 1, ageHours: 3, topic: "x", postedAt: null };
+    expect(pickTrends([howto, ph]).map((t) => t.source)).toEqual(["producthunt", "youtube-trending"]);
+  });
+
+  it("parses the category, and old bank rows without one are left out of the panel and the generator", async () => {
+    const { isNoiseTrend } = await import("../src/lib/trendScout.js");
+    const items = parseYoutubePopular({ items: [{ id: "abc", snippet: { title: "How it works", channelTitle: "c", categoryId: "27", publishedAt: "2026-12-22T00:00:00Z" }, statistics: { viewCount: "1000" } }] }, "US", NOW);
+    expect(items[0].category).toBe("27");
+    expect(isNoiseTrend({ source: "trend:youtube-trending", what: "A Brawlidays to Remember! (Brawl Stars Animation) — kanaal: Brawl Stars", answers: null })).toBe(true);
+    expect(isNoiseTrend({ source: "trend:youtube-trending", what: "I built a tiny house", answers: "YouTube-categorie: Howto en stijl" })).toBe(false);
+    expect(isNoiseTrend({ source: "trend:show-hn", what: "Show HN: x", answers: null })).toBe(false);
+  });
+});

@@ -284,7 +284,7 @@ export function trendsPanel(t) {
 const eurc = (c) => `€${((c ?? 0) / 100).toFixed(2).replace(".", ",")}`;
 const pct = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const DIM = { novelty: "nieuw", evidence: "bewijs", timeToSale: "snel €", cost: "goedkoop", risk: "veilig", fit: "past", taste: "smaak" };
-const VERDICT = { pitched: "gepitcht", shortlist: "debat overleefd", rejected: "afgevallen" };
+const VERDICT = { pitched: "gepitcht", shortlist: "debat overleefd", rejected: "afgevallen", unjudged: "nog niet beoordeeld (bewaard voor de volgende run)" };
 /** Only plain web links become clickable. */
 const link = (url, text) => (/^https?:\/\//.test(url ?? "") ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text) : text);
 
@@ -349,7 +349,7 @@ function learnedPanel(fb) {
 }
 
 /** Keep going until N ideas pass (Jarne, 23 Dec: "blijf nadenken totdat ze mij op zijn minst 5 ideeën geven die erdoor geraken"). */
-export function untilPanel(u) {
+export function untilPanel(u, paused = false) {
   const busy = u?.status === "bezig";
   return h("div", { class: "panel", id: "idea-until" },
     h("h3", { class: "flush" }, "Doordenken tot er genoeg door zijn"),
@@ -358,9 +358,48 @@ export function untilPanel(u) {
     u?.rounds?.length ? h("details", { open: busy ? "" : null }, h("summary", {}, `Waarom ze faalden, per ronde (${u.rounds.length})`),
       h("ul", {}, [...u.rounds].reverse().slice(0, 12).map((r) => h("li", {}, r.line)))) : null,
     h("p", { class: "muted" }, "Elke ronde ~20 nieuwe ideeën uit telkens andere markten (hoogstens 1 juridisch), met zoekvragen van de kopers van die markt, en leert van waarom de vorige ronde faalde. De beste ideeën die alleen nog bewijs missen krijgen elk één gerichte zoektocht naar wie al betaalt (max 5 per ronde); daarna oordeelt dezelfde criticus opnieuw. De lat zakt nooit; stopt na het maximum aantal rondes, bij het extra labbudget of als het dagbudget van de Brain bijna op is."),
+    paused ? h("p", { class: "muted" }, "Het lab staat stil: doordenken tot N ideeën (tot €2,40 per keer) start niet. Eén run met een vast budget kan bovenaan deze pagina.") :
     busy ? null : h("div", { class: "idea-actions" },
       [3, 5].map((n) => h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/idea-lab/until", { target: n }) }, `Denk door tot ${n} ideeën door zijn`))),
   );
+}
+
+const dayNl = (d) => { const m = String(d ?? "").match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${Number(m[2])}/${Number(m[1])}` : String(d ?? ""); };
+
+/**
+ * On top of the Ideeën page while the lab stands still (Jarne, 25 Dec: "we moeten echt stoppen met geld te versmijten
+ * bij het ideeënlab"): the plain line, the pitches that wait for his answer, and one run on demand with a fixed budget.
+ */
+export function pausePanel(v) {
+  const p = v?.pause;
+  if (!p?.paused) return null;
+  const open = v.openPitches ?? [];
+  const busy = v.until?.status === "bezig";
+  const run = (cents, label) => h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/idea-lab/run-once", { budgetCents: cents },
+    `Eén run starten? Kost hoogstens ${eurc(cents)}; daarna staat het lab weer stil.`) }, label);
+  return h("div", { class: "panel", id: "idea-paused" },
+    h("h2", { class: "flush" }, p.line),
+    open.length ? h("ul", {}, open.map((i) => h("li", {}, h("a", { href: `#ideas?idea=${encodeURIComponent(i.id)}`,
+      onclick: () => globalThis.document?.getElementById(`idea-${i.id}`)?.scrollIntoView?.({ behavior: "smooth", block: "start" }) }, i.title),
+      h("span", { class: "muted" }, ` · ${ago(i.createdAt)} · tik Bouwen, Later of Nee bij het idee hieronder`)))) : h("p", { class: "muted" }, "Er wacht niets op jou."),
+    h("p", { class: "muted" }, "Er draait niets meer vanzelf: geen nachtelijk onderzoek, geen dagelijkse ronde, geen retro. Een run start alleen als jij hieronder tikt, en stopt bij het bedrag op de knop. " +
+      `${v.waiting ? `Er liggen nog ${v.waiting} bedachte kandidaten klaar die nooit beoordeeld werden (het budget was op): een run beoordeelt die eerst, dat kost ongeveer €0,15. ` : ""}${p.inboxNote ?? ""}`),
+    busy ? h("p", {}, "Er loopt nu een run die jij startte.") : h("div", { class: "idea-actions" },
+      run(60, "Start één run (max €0,60)"), run(100, "Start één run (max €1,00)"),
+      h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/idea-lab/settings", { paused: false, capCents: 40 },
+        "Het lab weer elke dag laten draaien? Dat kost tot €0,40 per dag, ook als er geen idee uitkomt.") }, "Weer elke dag laten draaien")));
+}
+
+/** What the lab really cost: per day for two weeks, in total since it started, and per idea that reached Jarne. */
+export function spendPanel(sp) {
+  if (!sp) return null;
+  const p = sp.pitches ?? { total: 0, build: 0, later: 0, no: 0, open: 0 };
+  return h("div", { class: "panel", id: "idea-spend" },
+    h("h3", { class: "flush" }, `Wat het lab kostte: ${eurc(sp.sinceCents)} sinds ${dayNl(sp.since)}`),
+    h("p", {}, `${p.total} voorstel${p.total === 1 ? "" : "len"} bereikte${p.total === 1 ? "" : "n"} jou in die tijd: ${p.build} gekozen om te bouwen, ${p.later} later, ${p.no} nee, ${p.open} wacht${p.open === 1 ? "" : "en"} nog op jouw antwoord. ` +
+      `${sp.perPitchCents != null ? `Dat is ${eurc(sp.perPitchCents)} per voorstel${sp.perBuildCents != null ? ` en ${eurc(sp.perBuildCents)} per gekozen idee` : ""}.` : "Nog geen voorstel, dus geen prijs per idee."}`),
+    h("details", {}, h("summary", {}, `Per dag, laatste ${sp.days?.length ?? 0} dagen (Claude + Grok)`),
+      table(["Dag", "Claude", "Grok", "Totaal"], (sp.days ?? []).map((d) => h("tr", {}, [dayNl(d.day), eurc(d.claudeCents), eurc(d.grokCents), eurc(d.totalCents)].map((x) => h("td", {}, x)))))));
 }
 
 export async function renderIdeaLab() {
@@ -371,7 +410,9 @@ export async function renderIdeaLab() {
   const sb = v.scoreboard ?? { weeks: [] };
   const run = v.lastRun;
   const fb = v.feedback ?? { general: [], steer: null };
+  const paused = !!v.pause?.paused;
   fill(box,
+    pausePanel(v),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Wat voor ideeën wil je meer of minder?"),
       h("p", { class: "muted" }, `Zeg het in je eigen woorden, getypt of ingesproken. ${STEERS} Bij elk idee hieronder kan het ook apart.`),
@@ -382,16 +423,20 @@ export async function renderIdeaLab() {
     inboxPanel(v.inbox ?? []),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Ideeënlab: zelflerend"),
-      h("p", { class: "muted" }, "Elke dag eerst zoekvraag verzamelen (wat veel mensen zoeken of vragen, met weinig goede antwoorden), elke nacht bewijs zoeken (web + X), elke ochtend ~20 ruwe ideeën die elk vertrekken van zo'n vraag, een criticus en een rechter met jouw smaak vallen ze aan, " +
+      h("p", { class: "muted" }, paused ? "Staat stil: er draait niets vanzelf. Zo werkt een run die jij start: eerst wie al betaalt voor iets dat traag, duur of slecht is, dan kandidaten daarop, een criticus en een rechter met jouw smaak vallen ze aan, de besten gaan in debat; wat overblijft wordt een pitch hier op de pagina."
+        : "Elke dag eerst zoekvraag verzamelen (wat veel mensen zoeken of vragen, met weinig goede antwoorden), elke nacht bewijs zoeken (web + X), elke ochtend ~20 ruwe ideeën die elk vertrekken van zo'n vraag, een criticus en een rechter met jouw smaak vallen ze aan, " +
         "de besten gaan in debat en hoogstens 2 worden een pitch. Leert van je stemmen en je reden (/waarom). Zondag een retro."),
-      h("p", {}, `Kost vandaag: ${eurc(v.spentToday.claudeCents)} Claude${v.spentToday.grokCents ? ` + ${eurc(v.spentToday.grokCents)} Grok` : ""} van max ${eurc(v.settings.capCents)} · ` +
+      h("p", {}, `Kost vandaag: ${eurc(v.spentToday.claudeCents)} Claude${v.spentToday.grokCents ? ` + ${eurc(v.spentToday.grokCents)} Grok` : ""}${paused ? " (staat stil: vanaf nu €0 tot jij een run start)" : ` van max ${eurc(v.settings.capCents)}`} · ` +
         `${v.settings.pitchesPerDay} pitch(es) per dag · laatste run: ${run ? `${ago(run.at)}, ${run.candidates} kandidaten, ${run.passedGates} door de poorten, ${(run.pitched ?? []).length} gepitcht` : "nog niet"}`),
-      h("div", { class: "idea-actions" },
+      // Paused: no cap buttons here (one tap would switch the daily runs back on); resuming is the explicit button on top.
+      paused ? null : h("div", { class: "idea-actions" },
         [20, 40, 60].map((c) => h("button", { class: `btn btn-sm ${v.settings.capCents === c ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, "/api/idea-lab/settings", { capCents: c }) }, `max ${eurc(c)}/dag`)),
+        h("button", { class: "btn btn-sm", onclick: (e) => act(e.currentTarget, "/api/idea-lab/settings", { paused: true }, "Het lab stilzetten? Er draait dan niets meer vanzelf.") }, "Stilzetten"),
         [1, 2].map((n) => h("button", { class: `btn btn-sm ${v.settings.pitchesPerDay === n ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, "/api/idea-lab/settings", { pitchesPerDay: n }) }, `${n} pitch/dag`)),
       ),
     ),
-    untilPanel(v.until),
+    spendPanel(v.spend),
+    untilPanel(v.until, paused),
     h("div", { class: "panel" },
       h("h3", { class: "flush" }, "Scorebord"),
       h("p", { class: "muted" }, `Gekozen van wat je beoordeelde: ${pct(sb.acceptanceAll)} · gebouwd: ${sb.built ?? 0} · eerste euro: ${sb.firstEuro ? `${sb.firstEuro.title} (${eurc(sb.firstEuro.cents)})` : "nog niet"}`),
@@ -400,7 +445,7 @@ export async function renderIdeaLab() {
     ),
     h("div", { class: "panel" },
       h("h3", { class: "flush" }, `Kandidaten van de laatste run (${v.candidates.length})`),
-      v.candidates.length ? v.candidates.map(candidateRow) : empty("Nog geen run. Het lab draait elke ochtend om 06:37."),
+      v.candidates.length ? v.candidates.map(candidateRow) : empty(paused ? "Nog geen run." : "Nog geen run. Het lab draait elke ochtend om 06:37."),
     ),
     calibrationPanel(v),
     demandPanel(v.demand),

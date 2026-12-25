@@ -18,25 +18,28 @@ import {
   dedupeEvidence, feedbackSignals, guardRetroLesson, labSettings, normalizeUrl, parseAmountUsd, pickWinners, preGates, ranked, scoreboard, totalScore, voteSignals,
   CHANNEL_KINDS, MAILBOX_ONLY_MAX_TIME_TO_SALE, MAILBOX_PER_DAY, channelScores, firstChannelOf,
   type LabSettings, type Scoreboard, type Signal,
+  LAB_PAUSED_MSG, gateNl, labPause, labSpend, pausedLine,
 } from "../lib/ideaLab.js";
 import { CALIBRATION_SET, type CalRow, type CalSummary, calibrationAnchors, calibrationSummary, judgeCalibration, legacyCriticSystem } from "../lib/ideaCalibration.js";
 import { tasteDigest } from "../lib/ideas.js";
 import {
   type UntilRound, type UntilState, MARKETS, avoidBlock, diversityGates, gapMarkets, gapsForPlan, marketOf, marketPlan, planText, untilLine, untilRoundLine, untilSettings,
-  generatorPlan,
+  generatorPlan, JUDGE_ONLY_CENTS, isUnjudged, manualRun, roundEstimate, roundStop,
 } from "../lib/ideaDiversity.js";
 import {
   type AcceptedProof, MAX_PROOF_LOOKUPS, type ProofItem, acceptProof, gateCounts, genericServiceGate, hardGates, proofQuestion, proofTargets, relevanceGate,
 } from "../lib/ideaProof.js";
 import {
   type AcceptedPaidPain, MAX_PAYMENTS_SHOWN, MIN_PAYMENTS_FOR_EVIDENCE_FIRST, PAID_PAIN_REPEAT_MS, PAID_PAIN_SEARCHES, type PaidPainItem,
-  acceptPaidPain, evidenceFirstPrompt, paidPainQuestion, paidPainThemes, paymentLine, themeKey,
+  acceptPaidPain, basicShapesBlock, evidenceFirstPrompt, paidPainQuestion, paidPainThemes, paymentLine, themeKey,
 } from "../lib/ideaPaidPain.js";
 import { BudgetExceededError, apiSpendTodayCents } from "../lib/budget.js";
 import {
   type FeedbackRow, type JarneSteer, STEER_SYSTEM, cleanSteer, fallbackSteer, feedbackCalibrationItems, feedbackLine, feedbackLink, steerBlock, steerStale,
 } from "../lib/ideaFeedback.js";
 import { seedFeedback } from "../lib/ideaVotes.js";
+import { isNoiseGap } from "../lib/demandGaps.js";
+import { isNoiseTrend } from "../lib/trendScout.js";
 import { type DemandGap, type DemandSource, type IdeaDemand, DEMAND_SOURCES, channelSection, demandSection, ideaDemand, marketDemandTargets, pickGaps, startCostText, toEvidence } from "../lib/demandGaps.js";
 import { type SourceStatus, collectDemand, objectCache } from "../integrations/demandSources.js";
 import { bingKey } from "../lib/bingWebmaster.js";
@@ -132,6 +135,10 @@ const today = (now: Date) => pragueClock(now).day;
 const eur = (c: number) => `€${(c / 100).toFixed(2).replace(".", ",")}`;
 
 export const loadLabSettings = async (): Promise<LabSettings> => labSettings(await getSetting(LAB_KEY));
+/** Paused (Jarne, 25 Dec: "we moeten echt stoppen met geld te versmijten bij het ideeënlab"): nothing scheduled spends. */
+export const loadLabPause = async () => labPause(await getSetting<Record<string, unknown>>(LAB_KEY));
+/** When the lab started (15 Dec): its cost and pitches are counted from this Prague day. */
+export const LAB_SINCE = "2026-12-15";
 
 /** Scout's spend today in EUR cents (fractional, not rounded per row): Claude and Grok apart. */
 export async function labSpentToday(now = new Date()): Promise<{ claude: number; grok: number }> {
@@ -367,7 +374,7 @@ async function demandEvidence(now: Date, plan: string[], perMarket = 2) {
     where: { kind: "demand-gap", createdAt: { gte: new Date(now.getTime() - 45 * 86_400_000) } },
     orderBy: [{ usedCount: "asc" }, { demandScore: "desc" }, { createdAt: "desc" }], take: 800,
   });
-  return gapsForPlan(rows, plan, perMarket);
+  return gapsForPlan(rows.filter((r) => !isNoiseGap(r)), plan, perMarket);
 }
 
 export const MARKET_DEMAND_CACHE_KEY = "ideas.marketDemandCache";
@@ -454,7 +461,9 @@ export async function runTrendScout(o: { now?: Date; ai?: Ai; force?: boolean; l
 async function trendEvidence(now: Date, take = 15) {
   const since = new Date(now.getTime() - 10 * 86_400_000);
   const [trends, inbox] = await Promise.all([
-    db.ideaEvidence.findMany({ where: { kind: "trend", createdAt: { gte: since } }, orderBy: [{ usedCount: "asc" }, { demandScore: "desc" }, { createdAt: "desc" }], take }),
+    db.ideaEvidence.findMany({ where: { kind: "trend", createdAt: { gte: since } }, orderBy: [{ usedCount: "asc" }, { demandScore: "desc" }, { createdAt: "desc" }], take: take * 6 })
+      // Entertainment on YouTube's chart is no business trend (25 Dec).
+      .then((rows) => rows.filter((r) => !isNoiseTrend(r)).slice(0, take)),
     db.ideaEvidence.findMany({ where: { kind: "inbox", createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) }, amount: { in: ["oordeel: build", "oordeel: adapt"] } }, orderBy: { createdAt: "desc" }, take: 5 }),
   ]);
   return [...inbox.map((e) => ({ ...e, demand: `Jarne stuurde dit; lab: ${e.amount.replace("oordeel: ", "")} (${e.demand ?? ""})`.slice(0, 300) })), ...trends];
@@ -487,9 +496,11 @@ const EvidenceSchema = z.object({
 });
 
 /** One research run: Claude's web search and, when configured, one Grok question on X; new evidence into the bank. */
-export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?: TaskContext["log"]; taskId?: string } = {}) {
+export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; manual?: boolean; log?: TaskContext["log"]; taskId?: string } = {}) {
   const now = o.now ?? new Date();
   const ai = o.ai ?? realAi;
+  // Paused (25 Dec): the nightly research does nothing at all and ends as a normal, quiet task.
+  if (!o.manual && (await loadLabPause()).paused) return { skipped: LAB_PAUSED_MSG };
   // Demand gaps first (free, no Claude): the lab's main source since 22 Dec.
   try { await runDemandResearch({ now, ai, log: o.log, taskId: o.taskId }); }
   catch (err) { await o.log?.warn(`Ideeënlab: zoekvraag niet gelukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
@@ -497,7 +508,10 @@ export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?
   try { await runTrendScout({ now, ai, log: o.log, taskId: o.taskId }); }
   catch (err) { await o.log?.warn(`Ideeënlab: trends niet gelukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   const s = await loadLabSettings();
-  await assertCap(s, now, "het onderzoek");
+  // The day's cap already spent (e.g. by a keep-going run) is a normal end, not a failed task that gets retried (25 Dec:
+  // "Task idea_research failed: daglimiet van het ideeënlab bereikt" twice a night on 24 and 25 Dec).
+  try { await assertCap(s, now, "het onderzoek"); }
+  catch (err) { if (err instanceof CapReached) return { skipped: err.message }; throw err; }
   // Each run without a focus takes the next lens (the first ever starts at the day's lens), so extra runs on one day
   // search new corners instead of repeating the same one.
   const dayNo = Math.floor(now.getTime() / 86_400_000);
@@ -524,7 +538,8 @@ export async function runResearch(o: { now?: Date; ai?: Ai; focus?: string; log?
   }
   let added = 0;
   for (const n of notes.filter((x) => x.text.trim())) {
-    await assertCap(s, now, "het uittrekken van bewijs");
+    try { await assertCap(s, now, "het uittrekken van bewijs"); }
+    catch (err) { if (err instanceof CapReached) break; throw err; }
     const { items } = await ai.json({ agentId: LAB_AGENT, purpose: "idea_research_extract", model: config.models.cheap, effort: "low", schema: EvidenceSchema, maxTokens: 4000,
       system: "Extract evidence items from research notes. Only items with a money figure and a source URL that appears in the list of found URLs. Never invent.",
       prompt: `Notes:\n${n.text.slice(0, 12000)}\n\nFound URLs:\n${[...n.urls].slice(0, 40).join("\n")}` });
@@ -677,6 +692,22 @@ export interface LabRunOptions {
   origin?: "daily" | "topic" | "until"; topic?: string; now?: Date; ai?: Ai; team?: boolean; log?: TaskContext["log"]; taskId?: string;
   /** Keep-going mode (scout:idea_until): which run and round, how many pitches this round may make, extra cap, last rounds' failures. */
   untilId?: string; round?: number; pitchLimit?: number; extraCapCents?: number; avoid?: string;
+  /** Jarne started this run himself (25 Dec): it may run while the lab is paused, within `capTotalCents`. */
+  manual?: boolean;
+  /** The run's absolute cap on the lab's Claude spend today (EUR cents); replaces the daily cap plus `extraCapCents`. */
+  capTotalCents?: number;
+}
+
+/**
+ * Candidates that were generated but never judged (the budget stopped the run before the critic, or before the debate
+ * or the pitch): kept, and judged first by the next run instead of paying for new ones. Oldest first, last 7 days.
+ */
+export async function unjudgedCandidates(now: Date, take = 8) {
+  const rows = await db.ideaCandidate.findMany({
+    where: { createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) }, OR: [{ verdict: "unjudged" }, { verdict: "rejected", critic: null, total: 0 }] },
+    orderBy: { createdAt: "asc" }, take: 400,
+  });
+  return rows.filter((r) => isUnjudged({ verdict: r.verdict, gates: r.gates, critic: r.critic, total: r.total })).slice(0, take);
 }
 
 export async function runLab(o: LabRunOptions = {}) {
@@ -685,8 +716,10 @@ export async function runLab(o: LabRunOptions = {}) {
   const origin = o.origin ?? "daily";
   const day = today(now);
   const base = await loadLabSettings();
+  // Paused (25 Dec): only a run Jarne starts himself goes on; everything scheduled or from chat ends here, quietly.
+  if (!o.manual && (await loadLabPause()).paused) return { skipped: LAB_PAUSED_MSG };
   // The keep-going mode gets its own extra lab budget on top of the daily cap; the Brain's API budget stays the hard stop.
-  const s: LabSettings = { ...base, capCents: base.capCents + Math.max(0, o.extraCapCents ?? 0) };
+  const s: LabSettings = { ...base, capCents: o.capTotalCents ?? base.capCents + Math.max(0, o.extraCapCents ?? 0) };
   await seedLessons();
   if (origin === "daily" && (await db.ideaCandidate.count({ where: { day, origin: "daily" } }))) return { skipped: "vandaag al gedraaid" };
   const learned = await learnFromVotes(now);
@@ -708,7 +741,7 @@ export async function runLab(o: LabRunOptions = {}) {
   catch (err) { await o.log?.warn(`Ideeënlab: trends vooraf mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   // A first day (or Jarne's own topic): fill the bank first.
   if ((await db.ideaEvidence.count()) < 5 || (origin === "topic" && o.topic)) {
-    try { await runResearch({ now, ai, focus: origin === "topic" ? `${o.topic} (and adjacent, unusual angles of it)` : undefined, log: o.log, taskId: o.taskId }); }
+    try { await runResearch({ now, ai, manual: o.manual, focus: origin === "topic" ? `${o.topic} (and adjacent, unusual angles of it)` : undefined, log: o.log, taskId: o.taskId }); }
     catch (err) { if (!(err instanceof CapReached)) await o.log?.warn(`Ideeënlab: onderzoek vooraf mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   }
 
@@ -721,8 +754,12 @@ export async function runLab(o: LabRunOptions = {}) {
   catch (err) { await o.log?.warn(`Ideeënlab: zoekvraag per markt mislukt: ${(err as Error).message.slice(0, 200)}`, undefined, o.taskId); }
   // Paid pain first (23 Dec, keep-going mode only): proof that professional buyers already pay a lot for a bad result,
   // found before generating, so candidates are built on that proof instead of a market slot and random questions.
+  // Kept candidates first (25 Dec): what an earlier run generated but could not judge is judged now, before any new
+  // research or generation is paid for.
+  const waiting = await unjudgedCandidates(now, count);
+  const waitingIds = waiting.map((w) => w.id);
   let paidPain: PaidPainRun | null = null;
-  if (origin === "until") {
+  if (origin === "until" && !waiting.length) {
     try { paidPain = await runPaidPain({ plan, round: o.round ?? 1, untilId: o.untilId, s, now, ai, log: o.log, taskId: o.taskId }); }
     catch (err) {
       if (err instanceof CapReached) { await o.log?.warn(`Ideeënlab overgeslagen: ${err.message}`, undefined, o.taskId); return { skipped: err.message }; }
@@ -752,7 +789,7 @@ export async function runLab(o: LabRunOptions = {}) {
     .map((u) => bank.get(u)).filter((e): e is EvidenceLine => !!e);
   const lessons = await allLessons();
   const guide = await currentGuidance();
-  const recentCands = await db.ideaCandidate.findMany({ where: { createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } }, orderBy: { createdAt: "desc" }, take: 400, select: { title: true, concept: true } });
+  const recentCands = await db.ideaCandidate.findMany({ where: { createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) }, id: { notIn: waitingIds } }, orderBy: { createdAt: "desc" }, take: 400, select: { title: true, concept: true } });
   const past = [
     ...recentCands.map((c) => c.title),
     ...(await db.idea.findMany({ orderBy: { createdAt: "desc" }, take: 80, select: { title: true } })).map((i) => i.title),
@@ -773,7 +810,16 @@ export async function runLab(o: LabRunOptions = {}) {
     (g.gaps.map((e) => `- ${evidenceText(e)}`).join("\n") || "- (no question of this market's buyers yet: leave demandUrls empty; the lab searches targeted proof)")).join("\n") : "";
   const trendList = trends.map((e) => trendLine(e)).join("\n");
   const evList = evidence.filter((e) => e.kind !== "demand-gap").map((e) => `- ${e.what} | payer: ${e.payer} | ${e.amount}${e.dated ? ` (${e.dated})` : ""} | ${e.url}`).join("\n");
-  const gen = await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models[genPlan.tier], effort: genPlan.effort, schema: GenSchema, maxTokens: 20000, // answer + thinking averaged 13,257 tokens: 12,000 was cut off almost every run (21 Dec)
+  // A kept candidate's own citations count as offered to it (its round's list is gone).
+  for (const w of waiting) {
+    const c = w.concept as unknown as Concept;
+    for (const u of [...(c.demandUrls ?? []), ...(c.evidenceUrls ?? [])]) {
+      const n = normalizeUrl(u);
+      const e = n ? bank.get(n) : null;
+      if (n && e && (e.kind === "demand-gap" || e.kind === "payment")) demandUrls.add(n);
+    }
+  }
+  const gen: z.infer<typeof GenSchema> = waiting.length ? { candidates: waiting.map((w) => w.concept as unknown as z.infer<typeof ConceptSchema>) } : await ai.json({ agentId: LAB_AGENT, purpose: `idea_lab_generate_${origin}`, model: config.models[genPlan.tier], effort: genPlan.effort, schema: GenSchema, maxTokens: 20000, // answer + thinking averaged 13,257 tokens: 12,000 was cut off almost every run (21 Dec)
     system: `You are the proposer in an idea lab. ${ABOUT}\n\n${guide.generator}`,
     prompt: evidenceFirst ? evidenceFirstPrompt({ payments, demandGroups, trends: trendList, advantages: ADVANTAGES, plan, count, avoid: o.avoid, past, topic: o.topic }) :
       `DEMAND GAPS PER MARKET (what many people search or ask, with few or bad answers; Jarne, 22 Dec: ideas must come from these):\n${demList || "- (none collected today)"}\n\n` +
@@ -799,6 +845,7 @@ export async function runLab(o: LabRunOptions = {}) {
       "\"explainer videos for clinics\", \"a chatbot/bot for Z\", \"a done-for-you research service\"): anyone thinks of that in 5 minutes and Fiverr sells it. That shape is allowed only with a specific, " +
       "non-obvious mechanism, data asset or channel nobody else has. mechanism = exactly that, concretely (which data, which automation, which distribution trick; 8-25 words); " +
       "if you cannot name one, drop the candidate and think of a different one. " +
+      `${basicShapesBlock()} ` +
       "Each must SELL something concrete (buyer, price with a number) and say how the first 10 buyers find it without Jarne doing sales himself (search, marketplaces, or outreach the Brain sends on its own). " +
       "Professional buyers paying $300-1,500 per job stay the preferred shape, but a consumer app or a product with its own community is welcome too when it is new, proven and safe (Jarne, 22 Dec). " +
       `firstChannel = how the first customers are reached: kind one of ${CHANNEL_KINDS.join(", ")}; usesMailbox = whether it needs cold e-mail from our one mailbox ` +
@@ -1011,9 +1058,13 @@ export async function runLab(o: LabRunOptions = {}) {
     pitched.push(w.concept.title);
     for (const e of ev) await db.ideaEvidence.update({ where: { id: e.id }, data: { usedCount: { increment: 1 } } });
   }
+  // Stopped by the budget before a verdict: kept as "unjudged" for the next run (never thrown away, 25 Dec).
+  if (capStop) for (const r of rows) if (!r.gates.length && r.verdict !== "pitched") r.verdict = "unjudged";
+  const unjudged = rows.filter((r) => r.verdict === "unjudged").length;
+  if (waitingIds.length) await db.ideaCandidate.deleteMany({ where: { id: { in: waitingIds } } });
   await store(rows);
   const spent = await labSpentToday(now);
-  const summary = { origin, candidates: rows.length, passedGates: ranked(rows).length, finalists: rows.filter((r) => r.debate).length, pitched, learnedFrom: learned.ideas, spentCents: Math.round(spent.claude * 100) / 100,
+  const summary = { origin, candidates: rows.length, unjudged, carried: waiting.length, passedGates: ranked(rows).filter((r) => r.verdict !== "unjudged").length, finalists: rows.filter((r) => r.debate).length, pitched, learnedFrom: learned.ideas, spentCents: Math.round(spent.claude * 100) / 100,
     ...(o.round ? { round: o.round } : {}), capStop,
     /** How many candidates fell on each gate, and the targeted proof of the round (23 Dec). */
     gateCounts: gateCounts(rows.filter((r) => r.gates.length)), proof,
@@ -1023,8 +1074,8 @@ export async function runLab(o: LabRunOptions = {}) {
     fails: rows.filter((r) => r.gates.length).map((r) => ({ title: r.concept.title, gates: r.gates, critic: r.critic ?? null })) };
   const { fails: _fails, ...stored } = summary;
   await setSetting(LAST_RUN_KEY, { at: now.toISOString(), ...stored });
-  const why = Object.entries(summary.gateCounts).slice(0, 4).map(([k, n]) => `${k} ${n}×`).join(", ");
-  await o.log?.info(`Ideeënlab (${origin}): ${rows.length} kandidaten, ${summary.passedGates} door de poorten, ${summary.finalists} in het debat, ${pitched.length} gepitcht` +
+  const why = Object.entries(summary.gateCounts).slice(0, 4).map(([k, n]) => `${gateNl(k)} ${n}×`).join(", ");
+  await o.log?.info(`Ideeënlab (${origin}): ${rows.length} kandidaten${waiting.length ? ` (bewaard uit de vorige run, geen nieuwe bedacht)` : ""}, ${unjudged ? `${unjudged} nog niet beoordeeld en bewaard, ` : ""}${summary.passedGates} door de poorten, ${summary.finalists} in het debat, ${pitched.length} gepitcht` +
     `${pitched.length ? `: ${pitched.join(" · ")}` : ""}${why ? ` (faalden op: ${why})` : ""}` +
     `${paidPain ? `; betaalde pijn: ${paidPain.lookups} gezocht, ${paidPain.found} gevonden, ${payments.length} aangeboden${evidenceFirst ? " (bewijs eerst)" : ""}` : ""}` +
     `${proof.searched ? `; gericht bewijs: ${proof.searched} gezocht, ${proof.found} gevonden, ${proof.rescued} gered` : ""}. Kost vandaag ${eur(spent.claude)} Claude${spent.grok ? ` + ${eur(spent.grok)} Grok` : ""}.`, summary, o.taskId);
@@ -1050,14 +1101,25 @@ const untilPassed = async (id: string) => db.ideaCandidate.findMany({ where: { r
  * (same id, next round, passes counted from the database); a finished one starts a new run only when asked again.
  * Never lowers a gate: it only tries more, different candidates.
  */
-export async function runUntil(o: { target?: unknown; maxRounds?: unknown; now?: Date; ai?: Ai; team?: boolean; log?: TaskContext["log"]; taskId?: string } = {}) {
+export async function runUntil(o: { target?: unknown; maxRounds?: unknown; now?: Date; ai?: Ai; team?: boolean; log?: TaskContext["log"]; taskId?: string;
+  /** Jarne's own run from the Ideeën page (25 Dec): allowed while paused, with its own budget (EUR cents, at most €3). */
+  manual?: boolean; budgetCents?: unknown } = {}): Promise<UntilState | (UntilState & { skipped: string })> {
   const clock = () => o.now ?? new Date();
   const ai = o.ai ?? realAi;
-  const stored = (await getSetting<{ capCents?: unknown }>(UNTIL_SETTINGS_KEY)) ?? {};
-  const set = untilSettings({ target: o.target, maxRounds: o.maxRounds, capCents: stored.capCents });
   const prev = await getSetting<UntilState>(UNTIL_KEY);
+  // Paused (25 Dec): no keep-going run from the schedule, the chat or an agent; the last run's state stays as it is.
+  if (!o.manual && (await loadLabPause()).paused) {
+    return { ...(prev ?? { id: "", status: "gestopt" as const, target: 0, maxRounds: 0, round: 0, passed: 0 }), skipped: LAB_PAUSED_MSG };
+  }
+  const stored = (await getSetting<{ capCents?: unknown }>(UNTIL_SETTINGS_KEY)) ?? {};
+  const man = o.manual ? manualRun({ target: o.target, maxRounds: o.maxRounds, budgetCents: o.budgetCents }) : null;
+  const set = man ? { target: man.target, maxRounds: man.maxRounds, capCents: man.budgetCents } : untilSettings({ target: o.target, maxRounds: o.maxRounds, capCents: stored.capCents });
   const startNow = clock();
-  const resume = prev?.status === "bezig" && prev.target === set.target && prev.startedAt && today(new Date(prev.startedAt)) === today(startNow);
+  const resume = prev?.status === "bezig" && prev.target === set.target && !!prev.manual === !!o.manual && prev.startedAt && today(new Date(prev.startedAt)) === today(startNow);
+  /** The lab's spend when the run started: a round's cost is measured from here, and a manual run's budget counts from here. */
+  const spentAtStart = resume && prev!.spentAtStart != null ? prev!.spentAtStart : Math.round((await labSpentToday(startNow)).claude * 100) / 100;
+  /** The run's absolute cap on the lab's spend today. */
+  const capTotal = man ? spentAtStart + man.budgetCents : (await loadLabSettings()).capCents + set.capCents;
   const id = resume ? prev!.id : startNow.getTime().toString(36);
   let round = resume ? prev!.round : 0;
   let titles = (await untilPassed(id)).map((r) => r.title);
@@ -1066,6 +1128,7 @@ export async function runUntil(o: { target?: unknown; maxRounds?: unknown; now?:
   const state = (status: UntilState["status"], reason: string | null = null): UntilState => ({
     id, status, target: set.target, maxRounds: set.maxRounds, round, passed: titles.length, titles, reason,
     startedAt: resume ? prev!.startedAt : startNow.toISOString(), updatedAt: clock().toISOString(), rounds: rounds.slice(-set.maxRounds),
+    spentAtStart, ...(man ? { manual: true, budgetCents: man.budgetCents } : {}),
   });
   // Why earlier rounds failed, so the next one learns from it: this run's (a resumed run reads them back) or, for a new
   // run, every candidate the lab rejected in the last 24 hours (a restart must not repeat tonight's titles and mistakes).
@@ -1079,11 +1142,16 @@ export async function runUntil(o: { target?: unknown; maxRounds?: unknown; now?:
   while (titles.length < set.target && round < set.maxRounds) {
     const spent = await apiSpendTodayCents(clock());
     if (spent >= config.budget.dailyApiCapCents * UNTIL_GLOBAL_SHARE) { stop = `dagbudget van de Brain bijna op (${eur(spent)} van ${eur(config.budget.dailyApiCapCents)})`; break; }
+    // A round only starts when its whole cost fits (25 Dec: on 24 and 25 Dec a round paid its research and 8 candidates
+    // and stopped before the critic). Kept candidates only need the judging.
+    const kept = (await unjudgedCandidates(clock(), 1)).length > 0;
+    const short = roundStop({ spentCents: (await labSpentToday(clock())).claude, capCents: capTotal, estimateCents: kept ? JUDGE_ONLY_CENTS : roundEstimate(rounds, spentAtStart) });
+    if (short) { stop = short; break; }
     round++;
     await setSetting(UNTIL_KEY, state("bezig"));
     let r: Awaited<ReturnType<typeof runLab>>;
     try {
-      r = await runLab({ origin: "until", untilId: id, round, pitchLimit: set.target - titles.length, extraCapCents: set.capCents, avoid: avoidBlock(fails),
+      r = await runLab({ origin: "until", untilId: id, round, pitchLimit: set.target - titles.length, capTotalCents: capTotal, manual: o.manual, avoid: avoidBlock(fails),
         now: clock(), ai, team: o.team, log: o.log, taskId: o.taskId });
     } catch (err) {
       if (err instanceof BudgetExceededError) { stop = "dagbudget van de Brain op"; break; }
@@ -1093,7 +1161,8 @@ export async function runUntil(o: { target?: unknown; maxRounds?: unknown; now?:
     if ("skipped" in r) { stop = String(r.skipped); break; }
     fails.unshift(...r.fails);
     fails.splice(30);
-    const info: UntilRound = { round, candidates: r.candidates, pitched: r.pitched.length, gates: r.gateCounts, proof: r.proof, paidPain: r.paidPain, spentCents: r.spentCents };
+    const info: UntilRound = { round, candidates: r.candidates, pitched: r.pitched.length, gates: r.gateCounts, proof: r.proof, paidPain: r.paidPain, spentCents: r.spentCents,
+      ...(r.unjudged ? { unjudged: r.unjudged } : {}), ...(r.carried ? { carried: r.carried } : {}) };
     rounds.push(info);
     await setSetting(UNTIL_KEY, state("bezig"));
     await o.log?.info(`Ideeënlab tot ${set.target}: ${untilRoundLine(info)} (totaal ${titles.length})`, { round, pitched: r.pitched, gates: r.gateCounts, proof: r.proof, paidPain: r.paidPain }, o.taskId);
@@ -1138,6 +1207,8 @@ export async function runRetro(o: { now?: Date; ai?: Ai; log?: TaskContext["log"
   const ai = o.ai ?? realAi;
   await seedLessons();
   const votes = await learnFromVotes(now);
+  // Paused (25 Dec): his votes are still learned (free), but no model call, no new coach notes and no digest line.
+  if ((await loadLabPause()).paused) return { skipped: LAB_PAUSED_MSG, votes: votes.ideas };
 
   // Outcomes: a built idea whose business sold something counts once for its advantage.
   const done = (await getSetting<string[]>(OUTCOMES_KEY)) ?? [];
@@ -1222,6 +1293,8 @@ export async function runCalibration(o: { now?: Date; ai?: Ai; legacy?: boolean;
   const ai = o.ai ?? realAi;
   const s = await loadLabSettings();
   await seedLessons();
+  // Paused (25 Dec): no weekly check of a critic that judges nothing; quiet.
+  if ((await loadLabPause()).paused) return { skipped: LAB_PAUSED_MSG };
   try { await assertCap(s, now, "de ijking"); } catch (err) {
     if (err instanceof CapReached) { await o.log?.warn(`Ideeënlab-ijking overgeslagen: ${err.message}`, undefined, o.taskId); return { skipped: err.message }; }
     throw err;
@@ -1282,18 +1355,31 @@ export async function labView(now = new Date()) {
   ]);
   const [demandCount, demandTop, demandRun] = await Promise.all([
     db.ideaEvidence.count({ where: { kind: "demand-gap" } }),
-    db.ideaEvidence.findMany({ where: { kind: "demand-gap", createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, orderBy: [{ demandScore: "desc" }, { createdAt: "desc" }], take: 12,
-      select: { url: true, what: true, demand: true, answers: true, demandScore: true, source: true, sector: true, usedCount: true, createdAt: true } }),
+    // Puzzle and game Q&A is no business demand (25 Dec): rows already in the bank are left out here.
+    db.ideaEvidence.findMany({ where: { kind: "demand-gap", createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, orderBy: [{ demandScore: "desc" }, { createdAt: "desc" }], take: 120,
+      select: { url: true, what: true, demand: true, answers: true, demandScore: true, source: true, sector: true, usedCount: true, createdAt: true } }).then((rows) => rows.filter((r) => !isNoiseGap(r)).slice(0, 12)),
     getSetting<DemandRun>(DEMAND_RUN_KEY),
   ]);
   const [trendCount, trendTop, trendRun, trendOff, inbox] = await Promise.all([
     db.ideaEvidence.count({ where: { kind: "trend" } }),
-    db.ideaEvidence.findMany({ where: { kind: "trend", createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, orderBy: [{ demandScore: "desc" }, { createdAt: "desc" }], take: 12,
-      select: { url: true, what: true, demand: true, demandScore: true, source: true, sector: true, usedCount: true, createdAt: true } }),
+    db.ideaEvidence.findMany({ where: { kind: "trend", createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, orderBy: [{ demandScore: "desc" }, { createdAt: "desc" }], take: 120,
+      select: { url: true, what: true, demand: true, answers: true, demandScore: true, source: true, sector: true, usedCount: true, createdAt: true } }).then((rows) => rows.filter((r) => !isNoiseTrend(r)).slice(0, 12)),
     getSetting<TrendRun>(TREND_RUN_KEY), getSetting<{ off?: string[] }>(TREND_SOURCES_KEY), inboxView(20),
   ]);
   const latest = await db.ideaCandidate.findFirst({ orderBy: { createdAt: "desc" }, select: { runId: true } });
-  const candidates = latest ? await db.ideaCandidate.findMany({ where: { runId: latest.runId }, orderBy: { total: "desc" } }) : [];
+  const candidates = (latest ? await db.ideaCandidate.findMany({ where: { runId: latest.runId }, orderBy: { total: "desc" } }) : [])
+    .map((c) => ({ ...c, verdict: isUnjudged({ verdict: c.verdict, gates: c.gates, critic: c.critic, total: c.total }) ? "unjudged" : c.verdict, gates: (Array.isArray(c.gates) ? (c.gates as string[]) : []).map(gateNl) }));
+  // Paused, what waits for Jarne, and what the lab really cost (25 Dec).
+  const pause = await loadLabPause();
+  const labCands = await db.ideaCandidate.findMany({ where: { ideaId: { not: null } }, select: { ideaId: true } });
+  const labIdeas = await db.idea.findMany({ where: { id: { in: labCands.map((c) => c.ideaId!).filter(Boolean) } }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, status: true, createdAt: true } });
+  const openPitches = labIdeas.filter((i) => i.status === "new").map((i) => ({ id: i.id, title: i.title, createdAt: i.createdAt }));
+  const costRows = await db.cost.findMany({ where: { agentId: LAB_AGENT, category: { in: ["claude_api", "grok_api"] }, occurredAt: { gte: new Date(`${LAB_SINCE}T00:00:00Z`).getTime() < now.getTime() - 15 * 86_400_000 ? new Date(`${LAB_SINCE}T00:00:00Z`) : new Date(now.getTime() - 15 * 86_400_000) } },
+    select: { amountCents: true, currency: true, category: true, occurredAt: true } });
+  const spend = labSpend(
+    costRows.map((r) => ({ day: pragueClock(r.occurredAt).day, cents: r.amountCents * (r.currency.toUpperCase() === "USD" ? config.budget.usdToEur : 1), grok: r.category === "grok_api" })),
+    labIdeas.map((i) => ({ day: pragueClock(i.createdAt).day, status: i.status })), { today: today(now), since: LAB_SINCE });
+  const waiting = (await unjudgedCandidates(now, 50)).length;
   const built = await db.idea.findMany({ where: { status: { in: ["build", "done"] } }, orderBy: { decidedAt: "desc" }, take: 20, select: { id: true, title: true, status: true, businessId: true } });
   await seedFeedback();
   await repairPitchBodies().catch(() => 0);
@@ -1305,6 +1391,8 @@ export async function labView(now = new Date()) {
       general: feedbackRows.filter((f) => !f.ideaId).slice(0, 20).map((f) => ({ id: f.id, text: f.text, source: f.source, at: f.createdAt })),
       byIdea, steer, stale: steerStale(steer, feedbackRows), count: feedbackRows.length,
     },
+    pause: { ...pause, line: pausedLine(pause, openPitches.length), inboxNote: "Een video of link die je zelf stuurt wordt nog wel bekeken: één modeloproep, ongeveer €0,05 per stuk (schatting; nog nooit gebruikt)." },
+    openPitches, spend, waiting,
     settings, spentToday: { claudeCents: Math.round(spent.claude * 100) / 100, grokCents: Math.round(spent.grok * 100) / 100 },
     evidence: { count: evidenceCount, latest: evidence },
     demand: { count: demandCount, top: demandTop, lastRun: demandRun ?? null },

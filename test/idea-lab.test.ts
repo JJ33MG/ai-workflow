@@ -5,6 +5,7 @@ import {
   type Concept, type LessonLike, SEED_LESSONS, applySignals, buildGuidance, criticGates, dedupeEvidence, feedbackSignals, guardRetroLesson,
   labSettings, lessonStatus, normalizeUrl, parseAmountUsd, pickWinners, preGates, scoreboard, similarity, totalScore, voteSignals,
 } from "../src/lib/ideaLab.js";
+import * as L from "../src/lib/ideaLab.js";
 
 const seeded: LessonLike[] = SEED_LESSONS.map((l) => ({ ...l, status: "kept", origin: "seed", support: 0, against: 0 }));
 
@@ -283,5 +284,63 @@ describe("Idea bar widened (Jarne, 22 Dec): consumer apps and communities may pa
 
   it("no consumer-only gate: a consumer app with good scores passes the critic gates", () => {
     expect(L.criticGates({ novelty: 7, evidence: 7, timeToSale: 7, cost: 9, risk: 8, fit: 8 }, { basic: false, local: false, unproven: false, needsAudience: true, banRisk: false })).toEqual([]);
+  });
+});
+
+// Jarne, 25 Dec: "we moeten echt stoppen met geld te versmijten bij het ideeënlab; het draait elke dag, ik krijg er
+// eigenlijk geen enkele, maar het kost wel geld".
+describe("paused, plain gate names and the real cost (25 Dec)", () => {
+  it("a cap of 0 or the flag pauses; the day and who are kept; the default day is the day Jarne stopped it", () => {
+    expect(L.labPause(null)).toEqual({ paused: false, since: null, by: null });
+    expect(L.labPause({ capCents: 40 })).toMatchObject({ paused: false });
+    expect(L.labPause({ capCents: 0 })).toEqual({ paused: true, since: "2026-12-25", by: "Jarne" });
+    expect(L.labPause({ capCents: 40, paused: true, pausedAt: "2027-01-03T10:00:00Z" })).toEqual({ paused: true, since: "2027-01-03", by: "Jarne" });
+  });
+
+  it("settings from the dashboard: pausing keeps the first day, any other change keeps the pause, only an explicit resume ends it", () => {
+    const p1 = L.nextLabSettings({ capCents: 40 }, { capCents: 0 }, "2026-12-25");
+    expect(p1).toMatchObject({ paused: true, capCents: 0, pausedAt: "2026-12-25", pausedBy: "Jarne" });
+    // Changing pitches a day does not switch the daily runs back on, and the day stays.
+    const p2 = L.nextLabSettings(p1, { pitchesPerDay: 1 }, "2026-12-28");
+    expect(p2).toMatchObject({ paused: true, capCents: 0, pausedAt: "2026-12-25", pitchesPerDay: 1 });
+    // The live setting of 25 Dec had only capCents 0.
+    expect(L.nextLabSettings({ capCents: 0 }, {}, "2026-12-26")).toMatchObject({ paused: true, pausedAt: "2026-12-25" });
+    expect(L.nextLabSettings(p2, { paused: false }, "2026-12-30")).toMatchObject({ paused: false, capCents: 40 });
+    expect(L.nextLabSettings(p2, { capCents: 20 }, "2026-12-30")).toMatchObject({ paused: false, capCents: 20 });
+    expect(L.nextLabSettings({ capCents: 40 }, { paused: true }, "2027-01-02")).toMatchObject({ paused: true, capCents: 0, pausedAt: "2027-01-02" });
+  });
+
+  it("the line on top of the Ideeën page", () => {
+    const p = L.labPause({ capCents: 0 });
+    expect(L.pausedLine(p, 7)).toBe("Ideeënlab staat stil sinds 25 dec (Jarne): kost nu €0. 7 voorstellen wachten op jouw antwoord.");
+    expect(L.pausedLine(p, 1)).toMatch(/1 voorstel wacht op jouw antwoord\.$/);
+    expect(L.pausedLine(L.labPause({ capCents: 40 }), 3)).toBe("");
+  });
+
+  it("a hard rule's internal id never reaches Jarne: plain Dutch, with the word that hit", () => {
+    expect(L.gateNl('hard-printables: "quiz"')).toBe('harde regel: geen quiz of printable ("quiz")');
+    expect(L.gateNl("hard-printables")).toBe("harde regel: geen quiz of printable");
+    expect(L.gateNl("hard-something-new")).toBe("harde regel (something-new)");
+    expect(L.gateNl("te basic")).toBe("te basic");
+    // Every seeded hard rule with a pattern has its own Dutch name.
+    for (const l of SEED_LESSONS.filter((x) => x.kind === "hard" && x.pattern)) expect(L.gateNl(l.key), l.key).not.toMatch(/\(|hard-/);
+  });
+
+  it("what the lab cost: per Prague day (zeros shown), since the start, and per pitch that reached Jarne", () => {
+    const s = L.labSpend(
+      [{ day: "2026-12-25", cents: 259.86, grok: false }, { day: "2026-12-25", cents: 12.61, grok: true }, { day: "2026-12-23", cents: 90, grok: false },
+        { day: "2026-12-10", cents: 500, grok: false }],
+      [{ day: "2026-12-25", status: "new" }, { day: "2026-12-21", status: "build" }, { day: "2026-12-18", status: "no" }, { day: "2026-12-01", status: "build" }],
+      { today: "2026-12-25", since: "2026-12-15", days: 3 });
+    expect(s.days).toEqual([
+      { day: "2026-12-25", claudeCents: 259.86, grokCents: 12.61, totalCents: 272.47 },
+      { day: "2026-12-24", claudeCents: 0, grokCents: 0, totalCents: 0 },
+      { day: "2026-12-23", claudeCents: 90, grokCents: 0, totalCents: 90 },
+    ]);
+    expect(s.sinceCents).toBe(362.47);
+    expect(s.pitches).toEqual({ total: 3, build: 1, later: 0, no: 1, open: 1 });
+    expect(s.perPitchCents).toBe(120.82);
+    expect(s.perBuildCents).toBe(362.47);
+    expect(L.labSpend([], [], { today: "2026-12-25", since: "2026-12-15" }).perPitchCents).toBeNull();
   });
 });

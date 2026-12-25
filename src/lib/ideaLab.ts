@@ -286,6 +286,29 @@ export function startCostTooHigh(c: StartCost | null | undefined): string | null
   return null;
 }
 
+/** Plain Dutch for each hard rule's key, so a round line never shows an internal id like "hard-printables" (25 Dec). */
+const HARD_NL: Record<string, string> = {
+  "hard-local": "harde regel: alleen voor één klein land of taal",
+  "hard-templates": "harde regel: geen sjablonen of templates",
+  "hard-pod": "harde regel: geen print-on-demand, posters of shirts",
+  "hard-printables": "harde regel: geen quiz of printable",
+  "hard-stopped": "harde regel: niets op Etsy, eBay, dropshipping of KDP",
+  "hard-no-sales-work": "harde regel: geen saleswerk voor Jarne zelf",
+  "hard-commodity": "harde regel: geen commodity-tool",
+  "hard-rejected-15dec": "harde regel: al afgewezen op 15 dec",
+};
+
+/**
+ * A gate as Jarne reads it: `hard-printables: "quiz"` becomes `harde regel: geen quiz of printable ("quiz")`, a bare
+ * key its Dutch name, an unknown hard key "harde regel (…)"; every other gate is already Dutch and stays as it is.
+ */
+export function gateNl(g: string): string {
+  const m = g.match(/^(hard-[a-z0-9-]+)(?::\s*(.*))?$/i);
+  if (!m) return g;
+  const name = HARD_NL[m[1].toLowerCase()] ?? `harde regel (${m[1].slice(5)})`;
+  return m[2] ? `${name} (${m[2]})` : name;
+}
+
 /** The gates after the critic: its flags and the minimum scores. */
 export function criticGates(s: Scores, f: Flags): string[] {
   const out: string[] = [];
@@ -561,5 +584,89 @@ export function labSettings(raw: Partial<Record<keyof LabSettings, unknown>> | n
     pitchesPerDay: n(r.pitchesPerDay, DEFAULT_LAB.pitchesPerDay, 0, 2),
     candidates: n(r.candidates, DEFAULT_LAB.candidates, 4, 30),
     finalists: n(r.finalists, DEFAULT_LAB.finalists, 1, 8),
+  };
+}
+
+// ---------- paused (Jarne, 25 Dec: "we moeten echt stoppen met geld te versmijten bij het ideeënlab") ----------
+
+/** The lab stands still: nothing scheduled spends; only a run Jarne starts himself, within the budget he taps. */
+export interface LabPause { paused: boolean; /** Prague day (YYYY-MM-DD) it was paused. */ since: string | null; by: string | null }
+/** The day Jarne stopped it (the live setting was put on capCents 0 that day, before the pause fields existed). */
+export const LAB_PAUSED_DEFAULT_SINCE = "2026-12-25";
+export const LAB_PAUSED_MSG = "Het ideeënlab staat stil (Jarne, 25 dec: geen automatische betaalde runs). Start zelf één run met de knop op de Ideeën-pagina.";
+
+/** Paused = the explicit flag, or a daily cap of 0 (how it was stopped on 25 Dec). */
+export function labPause(raw: object | null | undefined): LabPause {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const cap = Number(r.capCents);
+  const paused = r.paused === true || (r.capCents != null && r.capCents !== "" && Number.isFinite(cap) && cap <= 0);
+  if (!paused) return { paused: false, since: null, by: null };
+  const since = typeof r.pausedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.pausedAt) ? r.pausedAt.slice(0, 10) : LAB_PAUSED_DEFAULT_SINCE;
+  return { paused: true, since, by: typeof r.pausedBy === "string" && r.pausedBy.trim() ? r.pausedBy.trim().slice(0, 40) : "Jarne" };
+}
+
+/**
+ * The stored settings after a change from the dashboard: `paused: true` or a cap of 0 pauses (cap 0, the day kept from
+ * an earlier pause); `paused: false` or a cap above 0 switches the daily lab back on; anything else keeps the pause as it was.
+ */
+export function nextLabSettings(prev: object | null | undefined, body: object | null | undefined, today: string): LabSettings & { paused: boolean; pausedAt?: string; pausedBy?: string } {
+  const p = (prev ?? {}) as Record<string, unknown>, b = (body ?? {}) as Record<string, unknown>;
+  const was = labPause(p);
+  const s = labSettings({ ...p, ...b });
+  const capGiven = b.capCents != null && b.capCents !== "" && Number.isFinite(Number(b.capCents));
+  const pause = b.paused === true || (b.paused !== false && capGiven && Number(b.capCents) <= 0);
+  const resume = !pause && (b.paused === false || (capGiven && Number(b.capCents) > 0));
+  if (pause || (!resume && was.paused)) return { ...s, capCents: 0, paused: true, pausedAt: was.paused ? was.since! : today, pausedBy: was.by ?? "Jarne" };
+  return { ...s, capCents: s.capCents > 0 ? s.capCents : DEFAULT_LAB.capCents, paused: false };
+}
+
+const MONTHS_NL = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+/** "2026-12-25" -> "25 dec". */
+export const nlDay = (day: string) => { const m = day.match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${Number(m[2])} ${MONTHS_NL[Number(m[1]) - 1] ?? m[1]}` : day; };
+
+/** The line on top of the Ideeën page while the lab stands still. */
+export function pausedLine(p: LabPause, open: number): string {
+  if (!p.paused) return "";
+  const wait = open === 1 ? "1 voorstel wacht op jouw antwoord." : `${open} voorstellen wachten op jouw antwoord.`;
+  return `Ideeënlab staat stil sinds ${nlDay(p.since ?? LAB_PAUSED_DEFAULT_SINCE)} (${p.by ?? "Jarne"}): kost nu €0. ${wait}`;
+}
+
+// ---------- what the lab really cost (Jarne, 25 Dec: "ik krijg er eigenlijk geen enkele, maar het kost wel geld") ----------
+
+export interface SpendDay { day: string; claudeCents: number; grokCents: number; totalCents: number }
+export interface LabSpend {
+  /** The last `days` Prague days, newest first, zeros included. */
+  days: SpendDay[];
+  /** Everything since `since` (Prague day), EUR cents. */
+  since: string; sinceCents: number;
+  /** Lab pitches that reached Jarne since then, by his answer. */
+  pitches: { total: number; build: number; later: number; no: number; open: number };
+  /** EUR cents per pitch that reached him, and per idea he chose to build; null without any. */
+  perPitchCents: number | null; perBuildCents: number | null;
+}
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+/** Cost rows (already in EUR cents, fractional) per Prague day, with the pitches of the same period. */
+export function labSpend(rows: { day: string; cents: number; grok: boolean }[], pitches: { day: string; status: string }[], o: { today: string; since: string; days?: number }): LabSpend {
+  const n = o.days ?? 14;
+  const by = new Map<string, SpendDay>();
+  const end = Date.parse(`${o.today}T12:00:00Z`);
+  for (let i = 0; i < n; i++) { const day = new Date(end - i * 86_400_000).toISOString().slice(0, 10); by.set(day, { day, claudeCents: 0, grokCents: 0, totalCents: 0 }); }
+  let sinceCents = 0;
+  for (const r of rows) {
+    if (r.day >= o.since) sinceCents += r.cents;
+    const d = by.get(r.day);
+    if (!d) continue;
+    if (r.grok) d.grokCents += r.cents; else d.claudeCents += r.cents;
+    d.totalCents += r.cents;
+  }
+  const mine = pitches.filter((p) => p.day >= o.since);
+  const count = (f: (s: string) => boolean) => mine.filter((p) => f(p.status)).length;
+  const p = { total: mine.length, build: count((s) => s === "build" || s === "done"), later: count((s) => s === "later"), no: count((s) => s === "no"), open: count((s) => !["build", "done", "later", "no"].includes(s)) };
+  return {
+    days: [...by.values()].map((d) => ({ day: d.day, claudeCents: r2(d.claudeCents), grokCents: r2(d.grokCents), totalCents: r2(d.totalCents) })),
+    since: o.since, sinceCents: r2(sinceCents), pitches: p,
+    perPitchCents: p.total ? r2(sinceCents / p.total) : null, perBuildCents: p.build ? r2(sinceCents / p.build) : null,
   };
 }

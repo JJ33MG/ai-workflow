@@ -52,7 +52,37 @@ export interface TrendItem {
   /** Subreddit, region, "front page". */
   topic: string;
   postedAt: string | null;
+  /** YouTube only: the video's category id (snippet.categoryId), e.g. "10" music, "20" gaming, "28" science & tech. */
+  category?: string | null;
 }
+
+// ---------- a business trend, not entertainment (25 Dec) ----------
+// The Trends panel's top items were a Brawl Stars animation, a Travis Scott track and film trailers, all score 100:
+// YouTube's chart is views, and views of entertainment say nothing about a business we could start.
+
+/** YouTube categories where a format or a need can be read off: the rest (music, gaming, film, sports, comedy, news, shows) is entertainment. */
+export const YT_BUSINESS_CATEGORIES: Record<string, string> = {
+  "2": "Auto's", "15": "Huisdieren", "19": "Reizen", "22": "Mensen en blogs", "26": "Howto en stijl", "27": "Onderwijs", "28": "Wetenschap en techniek", "29": "Non-profit",
+};
+/** A title that is entertainment whatever its category says. */
+export const ENTERTAINMENT_RE = /\b(official (music )?video|music video|lyric(al|s)?( video)?|trailer|teaser|\bm\/?v\b|album|feat\.?|ft\.|gameplay|speedrun\w*|walkthrough|highlights?|full (match|game|episode)|episode \d+|season \d+|live stream|reaction|vs\.?)\b/i;
+
+/** Could a business be read off this trend? Launches, HN and founder subreddits: yes. YouTube: only a non-entertainment category and title. */
+export function isBusinessTrend(t: Pick<TrendItem, "source" | "title" | "category">): boolean {
+  if (t.source !== "youtube-trending") return true;
+  if (!t.category || !YT_BUSINESS_CATEGORIES[String(t.category)]) return false;
+  return !ENTERTAINMENT_RE.test(t.title);
+}
+
+/** The same for a row already in the bank: a YouTube row says its category in `answers` since 25 Dec; older ones never did, so they are left out. */
+export function isNoiseTrend(e: { source?: string | null; what?: string | null; answers?: string | null }): boolean {
+  if ((e.source ?? "") !== "trend:youtube-trending") return false;
+  if (!/^YouTube-categorie: /.test(e.answers ?? "")) return true;
+  return ENTERTAINMENT_RE.test(e.what ?? "");
+}
+
+/** YouTube's chart never outranks a launch or a founder thread: its score stops here. */
+export const YT_MAX_SCORE = 50;
 
 const enc = encodeURIComponent;
 const DAY = 86_400_000;
@@ -131,7 +161,8 @@ export function parseYoutubePopular(body: unknown, region: string, now: Date): T
     if (!id || !title) return [];
     const postedAt = typeof it.snippet?.publishedAt === "string" ? it.snippet.publishedAt : null;
     return [{ source: "youtube-trending" as const, title, url: `https://www.youtube.com/watch?v=${id}`, detail: typeof it.snippet?.channelTitle === "string" ? `kanaal: ${it.snippet.channelTitle}` : "",
-      points: num(it.statistics?.likeCount), comments: num(it.statistics?.commentCount), views: num(it.statistics?.viewCount), rank: i + 1, ageHours: hoursSince(postedAt, now), topic: region, postedAt }];
+      points: num(it.statistics?.likeCount), comments: num(it.statistics?.commentCount), views: num(it.statistics?.viewCount), rank: i + 1, ageHours: hoursSince(postedAt, now), topic: region, postedAt,
+      category: it.snippet?.categoryId != null ? String(it.snippet.categoryId) : null }];
   });
 }
 
@@ -148,7 +179,7 @@ export function trendScore(t: TrendItem): number {
   const age = Math.max(1, t.ageHours ?? 24);
   let s = 0;
   if (t.source === "producthunt") s = 60 - 2 * (t.rank - 1);
-  else if (t.source === "youtube-trending") s = 6 * log10(t.views) + 12 * log10((t.views ?? 0) / age) - (t.rank - 1) * 0.3;
+  else if (t.source === "youtube-trending") s = isBusinessTrend(t) ? Math.min(YT_MAX_SCORE, 6 * log10(t.views) + 12 * log10((t.views ?? 0) / age) - (t.rank - 1) * 0.3) : 0;
   else s = 14 * log10(t.points) + 6 * log10(t.comments) + 12 * log10((t.points ?? 0) / age);
   return Math.round(Math.max(0, Math.min(100, s)));
 }
@@ -173,6 +204,7 @@ export function signalText(t: TrendItem): string {
 /** The row for the evidence bank (IdeaEvidence, kind "trend"). `demand` holds the signal; `demandScore` the trend score. */
 export interface TrendEvidence {
   url: string; kind: "trend"; what: string; payer: string; amount: string; amountUsd: null; dated: string | null; sector: string;
+  /** `answers`: for a YouTube row its category ("YouTube-categorie: Onderwijs"), else null. */
   demand: string; answers: string | null; demandScore: number; source: string;
 }
 
@@ -185,7 +217,8 @@ export function toTrendEvidence(t: TrendItem): TrendEvidence | null {
   return {
     url, kind: "trend", what: what.slice(0, 400), payer: `trend op ${TREND_NL[t.source]} (${t.topic})`.slice(0, 200),
     amount: `trendscore ${score}/100 · ${signal}`.slice(0, 120), amountUsd: null, dated: t.postedAt?.slice(0, 10) ?? null, sector: t.topic.slice(0, 60),
-    demand: signal.slice(0, 400), answers: null, demandScore: score, source: `trend:${t.source}`,
+    demand: signal.slice(0, 400), answers: t.source === "youtube-trending" && t.category && YT_BUSINESS_CATEGORIES[t.category] ? `YouTube-categorie: ${YT_BUSINESS_CATEGORIES[t.category]}` : null,
+    demandScore: score, source: `trend:${t.source}`,
   };
 }
 
@@ -201,7 +234,7 @@ export function pickTrends(items: TrendItem[], o: { known?: Set<string>; min?: n
   for (const t of [...items].sort((a, b) => trendScore(b) - trendScore(a))) {
     const url = normalizeUrl(t.url);
     if (!url || known.has(url) || seen.has(url)) continue;
-    if (trendScore(t) < (o.min ?? 20)) continue;
+    if (!isBusinessTrend(t) || trendScore(t) < (o.min ?? 20)) continue;
     if (out.some((x) => similarity(x.title, t.title) >= 0.6)) continue;
     if ((per.get(t.source) ?? 0) >= (o.perSource ?? 6)) continue;
     seen.add(url);

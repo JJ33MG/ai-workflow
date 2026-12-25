@@ -224,7 +224,9 @@ export const scoutAgent: AgentDefinition = {
     idea_lab: (_p, ctx) => runLab({ origin: "daily", log: ctx.log, taskId: ctx.taskId }),
     // Jarne, 23 Dec: "blijf nadenken totdat ze mij op zijn minst 5 ideeën geven die erdoor geraken".
     // From chat only "instructions" arrive ("tot er 5 door zijn"): the first number there is the target.
-    idea_until: (p, ctx) => runUntil({ target: p.target ?? (typeof p.instructions === "string" ? p.instructions.match(/\d+/)?.[0] : undefined), maxRounds: p.maxRounds, log: ctx.log, taskId: ctx.taskId }),
+    // `manual` comes only from the Ideeën page's "Start één run" (POST /api/idea-lab/run-once); the chat passes instructions only.
+    idea_until: (p, ctx) => runUntil({ target: p.target ?? (typeof p.instructions === "string" ? p.instructions.match(/\d+/)?.[0] : undefined), maxRounds: p.maxRounds,
+      manual: p.manual === true, budgetCents: p.budgetCents, log: ctx.log, taskId: ctx.taskId }),
     idea_retro: (_p, ctx) => runRetro({ log: ctx.log, taskId: ctx.taskId }),
     // Jarne's feedback (22 Dec) becomes "Jarne wil / wil niet" for the generator and the critic.
     idea_feedback_learn: (_p, ctx) => rebuildSteer({ log: ctx.log, taskId: ctx.taskId }),

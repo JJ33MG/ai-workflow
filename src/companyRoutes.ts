@@ -302,7 +302,8 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
       const d = (r.data ?? {}) as { model?: string; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number } };
       const key = `${r.agentId} | ${r.note ?? "?"} | ${d.model ?? "grok"}`;
       const e = sum.get(key) ?? { cents: 0, calls: 0, input: 0, output: 0 };
-      e.cents += toEurCents(r.amountCents, r.currency);
+      // Fractional: one cheap call costs less than a cent, and rounding each row made 39 calls show as €0 (25 Dec).
+      e.cents += r.amountCents * (r.currency.toUpperCase() === "USD" ? config.budget.usdToEur : 1);
       e.calls++;
       e.input += d.usage?.input_tokens ?? 0;
       e.output += d.usage?.output_tokens ?? 0;

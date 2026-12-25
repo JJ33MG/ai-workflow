@@ -149,3 +149,43 @@ describe("collectDemand (fake network)", () => {
     expect(objectCache(store, later).get("se:softwarerecs")).toBeNull();
   });
 });
+
+// 25 Dec: the Zoekvraag panel's top gaps were puzzle and game questions ("Raid Shadow Legends", "Cryptic chess puzzle from
+// video game", a gaming achievement) and curiosity questions ("How safe is rice horchata?"): no business demand.
+describe("business demand, not pastime questions (25 Dec)", () => {
+  const se = (o: Partial<DemandGap>): DemandGap => ({ source: "stackexchange", query: "q", url: "https://x.stackexchange.com/q/1", views: 600, votes: 15, answers: 0, rank: null, of: null, searches: null, pageviews: null, similar: 0, topic: "softwarerecs", askedAt: null, ...o });
+
+  it("a puzzle or game Q&A site is never a demand gap, however many views", async () => {
+    const { isNoiseGap, NOISE_SE_SITES, MARKET_SOURCES } = await import("../src/lib/demandGaps.js");
+    const raid = se({ query: "Raid Shadow Legends", url: "https://puzzling.stackexchange.com/questions/139465/raid-shadow-legends", topic: "puzzling", views: 594000 });
+    const game = se({ query: "How to get the Skovos Sojourner / No Island Unturned achievement?", url: "https://gaming.stackexchange.com/questions/418831/x", topic: "gaming", views: 1300 });
+    expect(isNoiseGap(raid)).toBe(true);
+    expect(gapScore(raid)).toBe(0);
+    expect(gapScore(game)).toBe(0);
+    const tool = se({ query: "Software to turn dashcam footage into a diagram for insurance claims?", url: "https://softwarerecs.stackexchange.com/q/9" });
+    expect(pickGaps([raid, game, tool]).map((g) => g.topic)).toEqual(["softwarerecs"]);
+    // No market's targeted research asks on such a site.
+    for (const m of Object.values(MARKET_SOURCES)) for (const s of m.se) expect(NOISE_SE_SITES as readonly string[], s).not.toContain(s);
+    for (const s of SE_SITES) expect(NOISE_SE_SITES as readonly string[]).not.toContain(s);
+  });
+
+  it("rows already in the bank are recognised by their URL or sector (the panel and the generator leave them out)", async () => {
+    const { isNoiseGap } = await import("../src/lib/demandGaps.js");
+    expect(isNoiseGap({ url: "https://puzzling.stackexchange.com/questions/141371/cryptic-chess-puzzle-from-video-game", sector: "puzzling", source: "demand:stackexchange" })).toBe(true);
+    expect(isNoiseGap({ url: "https://travel.stackexchange.com/questions/203499/x", sector: "travel", source: "demand:stackexchange" })).toBe(false);
+    expect(isNoiseGap({ url: "https://www.reddit.com/r/gaming/comments/1/x", sector: "r/gaming", source: "demand:reddit" })).toBe(false);
+  });
+
+  it("a curiosity question counts for half; a how-to or a request for a tool counts in full", async () => {
+    const { helpSignal } = await import("../src/lib/demandGaps.js");
+    const horchata = se({ query: "How safe is rice horchata?", topic: "cooking", url: "https://cooking.stackexchange.com/q/1" });
+    const stamp = se({ query: 'Refusal of Entry stamp with code "b." from Germany', topic: "travel", url: "https://travel.stackexchange.com/q/2" });
+    const howto = se({ query: "How do I track sourdough starter feeding across several jars?", topic: "cooking", url: "https://cooking.stackexchange.com/q/3" });
+    expect(helpSignal(horchata)).toBe(false);
+    expect(helpSignal(stamp)).toBe(false);
+    expect(helpSignal(howto)).toBe(true);
+    expect(helpSignal(se({ query: "Anything", topic: "softwarerecs" }))).toBe(true);
+    expect(gapScore(horchata)).toBe(Math.round(gapScore(howto) / 2));
+    expect(pickGaps([horchata, howto]).map((g) => g.query)[0]).toBe(howto.query);
+  });
+});

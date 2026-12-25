@@ -17,6 +17,7 @@ import { blockedReason } from "../lib/businessGate.js";
 import type { HealthCheck } from "../lib/health.js";
 import { type LoopAgent, type LoopDeps, advanceExperiments, dayKey, keepExperimenting, loopAgents, recordMetrics, registerLoopAgent, scoreboardOf, seedLoopLessons } from "../lib/learningLoop.js";
 import { whatJarneSaid } from "../lib/jarneSaid.js";
+import { labPause } from "../lib/ideaLab.js";
 import { toDigest } from "../lib/notify.js";
 import { type DoneRun, type TaskLike, incidentsOf } from "../lib/opsLearning.js";
 import {
@@ -124,7 +125,10 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
     return kpiFindings(out);
   }, []);
 
+  // The idea lab stands still (Jarne, 25 Dec): its empty days and its critic's calibration are no work items meanwhile.
+  const labPaused = labPause(await getSetting<Record<string, unknown>>("ideas.lab")).paused;
   const ideas = await safe("ideeënlab", async () => {
+    if (labPaused) return [];
     const rows = await db.ideaCandidate.findMany({ where: { day: { gt: dayKey(new Date(now.getTime() - 7 * DAY)) } }, select: { day: true, gates: true } });
     const by = new Map<string, { day: string; candidates: number; passed: number }>();
     for (const r of rows) {
@@ -136,6 +140,7 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
     return ideaLabFindings([...by.values()]);
   }, []);
   const calibration = await safe("ijking", async () => {
+    if (labPaused) return [];
     const c = await getSetting<{ at: string; current: { ok: boolean; misses: string[]; positives: { passed: number; of: number }; negatives: { failed: number; of: number } } }>("ideas.calibration");
     return calibrationFindings(c ? { at: c.at, ...c.current } : null);
   }, []);

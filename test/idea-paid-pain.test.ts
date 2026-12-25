@@ -143,3 +143,27 @@ describe("the evidence-first generator prompt", () => {
     expect(MIN_PAYMENTS_FOR_EVIDENCE_FIRST).toBeGreaterThanOrEqual(2);
   });
 });
+
+// 25 Dec: 30 of ~56 candidates in rounds 2-7 were "te basic". Read from the critic's reasons: a different deliverable than
+// the cited proof (Cognism's price for a company feed), a feature of software the buyer already has, small social-content
+// subscriptions, public data relisted, converters, invented prices; two more fell on the word "quiz" as a side feature.
+describe("the generator is told which shapes were called basic (25 Dec)", () => {
+  it("both generator prompts carry the shapes and the words that fail automatically", async () => {
+    const { BASIC_SHAPES, basicShapesBlock } = await import("../src/lib/ideaPaidPain.js");
+    expect(BASIC_SHAPES.length).toBeGreaterThanOrEqual(6);
+    const block = basicShapesBlock();
+    for (const w of ["DIFFERENT DELIVERABLE", "FEATURE, NOT A PRODUCT", "SOCIAL-CONTENT SUBSCRIPTION", "PUBLIC DATA RELISTED", "CONVERTER", "INVENTED PRICE", "AUTOMATIC FAIL", "quiz"]) expect(block, w).toContain(w);
+    const prompt = evidenceFirstPrompt({ payments: [{ url: "https://a.com/x", what: "3D renders", payer: "roofers", amount: "$400 per job", kind: "payment", sector: "trades" }],
+      demandGroups: [], trends: "", advantages: "- x", plan: marketPlan(8, 1), count: 8, past: [] });
+    expect(prompt).toContain(block);
+    expect(prompt).toMatch(/same KIND of deliverable/);
+  });
+
+  it("every word of that list really is a hard rule's pattern (the note never invents a ban, the rules stay the source)", async () => {
+    const { SEED_LESSONS } = await import("../src/lib/ideaLab.js");
+    const res = SEED_LESSONS.filter((l) => l.kind === "hard" && l.pattern).map((l) => new RegExp(l.pattern!, "i"));
+    for (const w of ["quiz", "template", "printable", "spreadsheet", "poster", "t-shirt", "mug", "Notion", "Canva", "Etsy", "eBay", "dropshipping", "Fiverr", "Upwork", "sheet music", "3D print", "PDF-to-Excel"]) {
+      expect(res.some((re) => re.test(w)), w).toBe(true);
+    }
+  });
+});

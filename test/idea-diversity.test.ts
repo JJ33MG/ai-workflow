@@ -150,3 +150,51 @@ describe("generator in keep-going mode", () => {
     expect(generatorPlan("topic", 10)).toEqual({ tier: "cheap", count: 10, effort: "medium" });
   });
 });
+
+// 25 Dec: on 24 and 25 Dec a keep-going round paid its paid-pain research and the mid model's candidates (about €0.47)
+// and was stopped "vóór de criticus": the candidates were thrown away unjudged.
+describe("a round only starts when its whole cost fits; unjudged candidates are kept (25 Dec)", () => {
+  it("the estimate is the dearest of the last 3 rounds measured today; a fallback when nothing was measured", async () => {
+    const { roundEstimate, ROUND_FALLBACK_CENTS } = await import("../src/lib/ideaDiversity.js");
+    expect(roundEstimate([])).toBe(ROUND_FALLBACK_CENTS);
+    // The real day totals of 25 Dec after rounds 2-7 (the daily lab had spent 9 cents before the run).
+    const day = [33.36, 58.59, 109.82, 132.02, 162.99, 212.35].map((spentCents) => ({ spentCents }));
+    expect(roundEstimate(day, 9)).toBeCloseTo(49.36, 2);
+    expect(roundEstimate(day.slice(0, 2), 9)).toBeCloseTo(25.23, 2);
+    // A total that went down (a new day) is no cost.
+    expect(roundEstimate([{ spentCents: 200 }, { spentCents: 30 }], 180)).toBe(20);
+  });
+
+  it("25 Dec: after round 7 (€2.12 of €2.40) round 8 does not start, so nothing is half paid", async () => {
+    const { roundStop, roundEstimate } = await import("../src/lib/ideaDiversity.js");
+    const day = [33.36, 58.59, 109.82, 132.02, 162.99, 212.35].map((spentCents) => ({ spentCents }));
+    const why = roundStop({ spentCents: 212.35, capCents: 240, estimateCents: roundEstimate(day, 9) });
+    expect(why).toMatch(/^te weinig labbudget over voor een hele ronde \(nog €0,28, een ronde kost ongeveer €0,49\)/);
+    expect(roundStop({ spentCents: 100, capCents: 240, estimateCents: 50 })).toBeNull();
+    expect(roundStop({ spentCents: 190, capCents: 240, estimateCents: 50 })).toBeNull();
+  });
+
+  it("an unjudged candidate: the new verdict, or the old rows of 24 and 25 Dec (rejected without gate, critic or score)", async () => {
+    const { isUnjudged } = await import("../src/lib/ideaDiversity.js");
+    expect(isUnjudged({ verdict: "unjudged", gates: [], critic: null, total: 0 })).toBe(true);
+    expect(isUnjudged({ verdict: "rejected", gates: [], critic: null, total: 0 })).toBe(true);
+    expect(isUnjudged({ verdict: "rejected", gates: ["te basic"], critic: "x", total: 4 })).toBe(false);
+    expect(isUnjudged({ verdict: "rejected", gates: [], critic: "judged, not a finalist", total: 6.2 })).toBe(false);
+    expect(isUnjudged({ verdict: "pitched", gates: [], critic: null, total: 0 })).toBe(false);
+  });
+
+  it("the round line: plain Dutch for a hard rule, and what was kept or carried", async () => {
+    const { untilRoundLine } = await import("../src/lib/ideaDiversity.js");
+    expect(untilRoundLine({ round: 7, candidates: 8, pitched: 0, gates: { "te basic": 5, "hard-printables": 2 } }))
+      .toBe("Ronde 7: 8 kandidaten, 0 door · te basic 5×, harde regel: geen quiz of printable 2×");
+    expect(untilRoundLine({ round: 8, candidates: 8, pitched: 0, gates: {}, unjudged: 8 })).toMatch(/8 nog niet beoordeeld \(budget op\): bewaard, de volgende run beoordeelt ze eerst/);
+    expect(untilRoundLine({ round: 1, candidates: 8, pitched: 1, gates: { "te basic": 4 }, carried: 8 })).toMatch(/^Ronde 1: 8 kandidaten \(8 bewaard uit de vorige run, geen nieuwe bedacht\), 1 door/);
+  });
+
+  it("a run Jarne starts himself: one more idea, at most 3 rounds and €1 unless he says otherwise, never above €3", async () => {
+    const { manualRun } = await import("../src/lib/ideaDiversity.js");
+    expect(manualRun(null)).toEqual({ target: 1, maxRounds: 3, budgetCents: 100 });
+    expect(manualRun({ budgetCents: 99999, target: 50, maxRounds: 99 })).toEqual({ target: 5, maxRounds: 6, budgetCents: 300 });
+    expect(manualRun({ budgetCents: 1 }).budgetCents).toBe(20);
+  });
+});

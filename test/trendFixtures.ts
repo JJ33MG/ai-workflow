@@ -30,7 +30,7 @@ export const TFIX = {
     { data: { title: "nsfw", over_18: true, permalink: "/r/x/comments/n/", score: 5000, num_comments: 1, created_utc: 1766390000 } },
   ] } },
   youtube: { items: [
-    { id: "vid1", snippet: { title: "What if the Moon disappeared?", channelTitle: "Faceless Facts", publishedAt: "2026-12-21T12:00:00Z" }, statistics: { viewCount: "2400000", likeCount: "90000", commentCount: "5000" } },
+    { id: "vid1", snippet: { title: "What if the Moon disappeared?", channelTitle: "Faceless Facts", categoryId: "27", publishedAt: "2026-12-21T12:00:00Z" }, statistics: { viewCount: "2400000", likeCount: "90000", commentCount: "5000" } },
   ] },
 };
 
