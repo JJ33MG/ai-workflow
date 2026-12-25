@@ -7,6 +7,8 @@ a one-page PDF; GIS vs deeded area difference (warn above 10%, fail above 35%).
 """
 import json, os, re, subprocess, sys
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from legal_desc import NOTE, has_owner_note
 
 D = sys.argv[1]
 fails, warns, rep = [], [], {}
@@ -88,8 +90,11 @@ else:
     warns.append('no deeded acreage published')
 if f.get('dem') != '1m': warns.append('no 1 m lidar: terrain and slope from the 10 m DEM (said on the sheet)')
 txt = json.dumps(f).lower()
+# 25 Dec: the legal description is the cleaned one (legal_desc.py); its "(owner notes ... left out)" note is no field
+txt = txt.replace(NOTE.lower(), '')
 for w in ('owner', 'mail_addr', 'name_care'):
     if w in txt: fails.append(f'personal field "{w}" in facts.json')
+if has_owner_note(f.get('legal_desc')): fails.append('owner or mobile-home note in facts.json legal_desc (names of people): run it through clean_legal_desc')
 
 out = {'pass': not fails, 'fails': fails, 'warnings': warns, 'files': rep}
 json.dump(out, open(os.path.join(D, 'qa.json'), 'w'), indent=1)

@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fetch
+from legal_desc import clean_legal_desc, legal_desc_for_sheet
 import geopandas as gpd
 from shapely.geometry import mapping, Polygon
 
@@ -80,7 +81,8 @@ def clean_float(x):
 def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
     f = {'county': str(row.get('COUNTY') or fetch.counties().get(fips, '')).replace('-', ' ').title(), 'fips': fips,
          'prop_id': str(row.get('PROP_ID') or ''), 'geo_id': str(row.get('GEO_ID') or ''),
-         'legal_desc': str(row.get('LEGAL_DESC') or '').strip() or None,
+         # 25 Dec: never the raw text: a county's legal description can end in an owner note with names (legal_desc.py)
+         'legal_desc': clean_legal_desc(str(row.get('LEGAL_DESC') or '')),
          'gis_acres': clean_float(row.get('GIS_AREA')) or poly_utm.area / 4046.86,
          'outline_acres': poly_utm.area / 4046.86,
          'legal_acres': clean_float(row.get('LEGAL_AREA')) if str(row.get('LGL_AREA_UNIT') or 'Acres').lower().startswith('ac') else None,
@@ -218,7 +220,7 @@ def sheet_rows(f):
     src_p = f"TxGIO StratMap {f.get('parcel_year')} land parcels ({f['county']} CAD)"
     loc = f"{f['county']} County, Texas · {f['lat']:.5f}° N, {-f['lon']:.5f}° W" + (f" · {road_name(f['situs'].title())}" if f.get('situs') else '') + (f", {f['city'].title()}" if f.get('city') else '')
     rows.append(('Location', loc, src_p))
-    rows.append(('Parcel', f"Property ID {f['prop_id']}" + (f" · GEO ID {f['geo_id']}" if f.get('geo_id') else '') + (f" · {f['legal_desc'].title().replace(' Of ', ' of ')}" if f.get('legal_desc') else ' · legal description not published'), src_p))
+    rows.append(('Parcel', f"Property ID {f['prop_id']}" + (f" · GEO ID {f['geo_id']}" if f.get('geo_id') else '') + (f" · {legal_desc_for_sheet(f['legal_desc'])}" if f.get('legal_desc') else ' · legal description not published'), src_p))
     la = f.get('legal_acres')
     rows.append(('Size', f"{f['gis_acres']:.2f} acres by GIS outline · " + (f"{la:.2f} acres deeded" if la else 'deeded acreage not published'), src_p))
     if f.get('market_value'):
