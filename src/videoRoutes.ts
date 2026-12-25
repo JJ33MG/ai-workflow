@@ -20,6 +20,7 @@ import { enqueue } from "./lib/tasks.js";
 import { outliersView, saveRefs, scoreHooks } from "./agents/ytOutliers.js";
 import { optimiserView } from "./agents/whatifOptimiser.js";
 import { dropLibraryVideo, privatizeChannel, privatizeStatus, unprivatizeChannel } from "./agents/youtubeReset.js";
+import { deleteUploadedVideo } from "./lib/uploadedVideos.js";
 import { isNiche } from "./lib/ytOutliers.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
@@ -45,6 +46,16 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
       res.json(await saveVideo(req.body as Buffer));
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  // Removes one uploaded mp4 by its exact name (25 Dec); 409 with `usedBy` while anything still uses it.
+  app.delete("/api/videos/upload/:name", requireAdmin, async (req, res) => {
+    try {
+      const out = await deleteUploadedVideo(req.params.name);
+      res.status(out.status).json(out.body);
+    } catch (err) {
+      res.status(500).json({ error: `Niet verwijderd: ${(err as Error).message}` });
     }
   });
 
