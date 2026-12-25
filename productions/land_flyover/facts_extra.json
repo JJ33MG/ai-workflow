@@ -1,0 +1,7 @@
+{"flood": {"nfhl": "none", "note": "No digital FEMA flood map (NFHL) covers this point; nearest panel 48259C0225F is in Kendall County"},
+ "soil": {"units": [["Eckrant-Rock outcrop association, 1 to 10 percent slopes", 0.36], ["Brackett-Real association, 10 to 30 percent slopes", 0.64]],
+          "septic": "Very limited", "bedrock_in": [11, 15]},
+ "fire": {"whp": "Very Low to Low", "burn_prob": "about 1 in 480 per year", "rps_class": "40th-70th national percentile (60%), 70th-90th (40%)"},
+ "tax": {"rate_pct": 1.3494, "rate_pct_alt": 1.3522, "year": 2025, "units": "Blanco County 0.375232 + Blanco ISD 0.858 (or Johnson City ISD 0.8608) + South (or North) Blanco County ESD 0.10 + Blanco-Pedernales GCD 0.016176"},
+ "town": {"name": "Blanco, TX", "drive_mi": 5.9, "schools_mi": [4.1, 4.6]},
+ "water": {"creek": "Miller Creek", "creek_mi": 0.54, "pond_mi": 0.44}}

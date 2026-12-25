@@ -1,0 +1,470 @@
+#!/usr/bin/env python3
+"""PlotFlight: one Texas parcel order, end to end, without hand work.
+
+  python3 make_order.py --prop-id 22548 --county Blanco --out out/22548/
+  python3 make_order.py --lat 30.1668 --lon -98.4136 --out out/x/            (county from the point)
+  python3 make_order.py --prop-id 22548 --county 48031 --out out/p/ --still-only   (free preview: 1 watermarked still)
+
+Outputs in --out: flyover_16x9.mp4, flyover_9x16.mp4, flyover_square.mp4, *_send.mp4 (~25 MB), teaser_9x16.mp4 (15 s),
+stills/still_1..5.jpg, property_sheet.pdf, facts.json, checks_*.json, qa.json, timing.json, contact_sheet.jpg.
+Exit code is non-zero when any QA rule fails (see qa.py). Raw tiles and frames are deleted at the end (--keep keeps them).
+"""
+import argparse, json, math, os, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import fetch
+import geopandas as gpd
+from shapely.geometry import mapping, Polygon
+
+T_TOTAL = 46
+MUSIC = 'https://assets.mixkit.co/music/184/184.mp3'
+FORMATS = {'land': (1920, 1080), 'port': (1080, 1920), 'sq': (1080, 1080)}
+TIMING = {}
+
+
+def step(name):
+    class C:
+        def __enter__(s): s.t = time.time(); print(f'== {name}', flush=True)
+        def __exit__(s, *a): TIMING[name] = round(time.time() - s.t, 1); print(f'   {name}: {TIMING[name]} s', flush=True)
+    return C()
+
+
+def run(cmd, **kw):
+    r = subprocess.run(cmd, **kw)
+    if r.returncode:
+        raise SystemExit(f'command failed ({r.returncode}): {" ".join(map(str, cmd))[:300]}')
+    return r
+
+
+def three_dir():
+    d = os.path.join(fetch.CACHE, 'three')
+    if not os.path.exists(os.path.join(d, 'node_modules/three/build/three.module.js')):
+        os.makedirs(d, exist_ok=True)
+        run(['npm', 'init', '-y'], cwd=d, capture_output=True)
+        run(['npm', 'i', 'three@0.170.0'], cwd=d, capture_output=True)
+    return os.path.join(d, 'node_modules/three')
+
+
+def node_env():
+    return dict(os.environ, NODE_PATH=subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip(), PF_THREE=three_dir())
+
+
+def money(v):
+    return f'${v:,.0f}'
+
+
+def ft(m):
+    return f'{round(m * 3.28084 / 10) * 10:,.0f}'
+
+
+def simplify_ring(poly, n=31):
+    """≤ n vertices for the shader outline (the exact ring is kept for checks and maps)."""
+    tol = 0.2
+    p = poly
+    while len(p.exterior.coords) > n + 1:
+        p = poly.simplify(tol, preserve_topology=True)
+        tol *= 1.5
+    return p
+
+
+def clean_float(x):
+    try:
+        v = float(x)
+        return v if math.isfinite(v) else None
+    except Exception:
+        return None
+
+
+# ------------------------------------------------------------------ facts + cards
+def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
+    f = {'county': str(row.get('COUNTY') or fetch.counties().get(fips, '')).replace('-', ' ').title(), 'fips': fips,
+         'prop_id': str(row.get('PROP_ID') or ''), 'geo_id': str(row.get('GEO_ID') or ''),
+         'legal_desc': str(row.get('LEGAL_DESC') or '').strip() or None,
+         'gis_acres': clean_float(row.get('GIS_AREA')) or poly_utm.area / 4046.86,
+         'outline_acres': poly_utm.area / 4046.86,
+         'legal_acres': clean_float(row.get('LEGAL_AREA')) if str(row.get('LGL_AREA_UNIT') or 'Acres').lower().startswith('ac') else None,
+         'market_value': clean_float(row.get('MKT_VALUE')), 'land_value': clean_float(row.get('LAND_VALUE')),
+         'imp_value': clean_float(row.get('IMP_VALUE')), 'parcel_year': row.get('PARCEL_YEAR'),
+         'situs': ' '.join(str(row.get(k)) for k in ('SITUS_ST_1', 'SITUS_ST_2') if row.get(k) not in (None, '') and str(row.get(k)) != 'nan') or None,
+         'city': row.get('SITUS_CITY') if str(row.get('SITUS_CITY') or '') not in ('', 'nan', 'None') else None,
+         'lat': lat, 'lon': lon, 'elev_ft': [ft(sc['zmin_m']), ft(sc['zmax_m'])], 'elev_m': [sc['zmin_m'], sc['zmax_m']],
+         'slope': sc['slope'], 'dem': sc['dem'], 'imagery': sc.get('imagery')}
+    if preview:
+        return f
+    with ThreadPoolExecutor(4) as ex:
+        fl = ex.submit(fetch.fema, poly_ll)
+        so = ex.submit(fetch.soils, poly_ll)
+        tx = ex.submit(fetch.tax_rates, fips)
+        nt = ex.submit(fetch.nearest_things, lon, lat, poly_utm, epsg)
+        rd = ex.submit(fetch.roads_near, lon, lat, epsg, max(0.012, sc['radius_m'] / 60000))
+        for k, fut in (('flood', fl), ('soil', so), ('tax', tx), ('near', nt), ('roads', rd)):
+            try:
+                f[k] = fut.result()
+            except Exception as e:
+                print('fact failed', k, e)
+                f[k] = None
+    roads = f.pop('roads', None)
+    f['frontage_m'], f['access_road'] = 0.0, None
+    if roads is not None and len(roads):
+        bad = {'footway', 'path', 'cycleway', 'steps', 'pedestrian', 'bridleway', 'track'}
+        r = roads[~roads['class'].isin(bad)]
+        near = r[r.distance(poly_utm) < 30]
+        if len(near):
+            f['frontage_m'] = float(poly_utm.exterior.intersection(near.union_all().buffer(25)).length)
+            nn = near.assign(d=near.distance(poly_utm), L=[poly_utm.exterior.intersection(g.buffer(25)).length for g in near.geometry])
+            nn = nn[nn.name.notna()].groupby('name').L.sum().sort_values(ascending=False)
+            nn = nn[nn > 10]
+            f['access_road'] = nn.index[0] if len(nn) else None
+            f['access_roads'] = list(nn.index[:2])
+    town = (f.get('near') or {}).get('town')
+    if town:
+        try:
+            town['drive_mi'] = fetch.drive_distance(lon, lat, town['xy'], epsg, poly_utm)
+        except Exception as e:
+            print('drive distance failed', e); town['drive_mi'] = None
+    t = f.get('tax')
+    if t and f['market_value'] and t.get('county_rate') and t.get('isd'):
+        rates = [t['county_rate'] + i[1] for i in t['isd']]
+        f['tax_est'] = [round(f['market_value'] * min(rates) / 100, -1), round(f['market_value'] * max(rates) / 100, -1)]
+    f['fire'] = {'status': 'not fetched', 'note': 'USFS Wildfire Risk image services (imagery.geoplatform.gov) are not reachable from the render host'}
+    return f
+
+
+def road_name(n):
+    if not n:
+        return None
+    for a, b in ((' Trl', ' Trail'), (' Rd', ' Road'), (' Ln', ' Lane'), (' Dr', ' Drive'), (' Hwy', ' Highway')):
+        if n.endswith(a):
+            n = n[: -len(a)] + b
+    return n
+
+
+def make_cards(f):
+    """Card rule: always size, gentle ground, frontage; then flood, septic, value/tax; wildfire swaps in when high."""
+    cards = []
+    la = f.get('legal_acres')
+    vac = ' · no improvements on the tax roll' if f.get('imp_value') == 0 else (' · improvements on the tax roll' if (f.get('imp_value') or 0) > 0 else '')
+    cards.append({'k': 'Size', 'v': f"{f['gis_acres']:.1f} acres",
+                  's': (f"{la:.2f} acres deeded" if la else 'Deeded acreage not published') + vac})
+    s = f['slope']; total = max(f['gis_acres'], 0.01)
+    dem = 'from 1 m lidar' if f['dem'] == '1m' else 'from 10 m elevation (no lidar here)'
+    if s['acres_lt15'] >= 0.9 * f['outline_acres']:
+        cards.append({'k': 'Terrain', 'v': 'Mostly level', 's': f"{s['acres_lt15'] / max(f['outline_acres'], 0.01) * 100:.0f}% under 15% slope · {dem}"})
+    else:
+        cards.append({'k': 'Gentle ground (under 15% slope)', 'v': f"≈ {s['acres_lt15']:.1f} acres", 's': f"Median slope {s['median_pct']:.0f}% · {dem}"})
+    fr = f.get('frontage_m') or 0
+    if fr >= 10:
+        rn = [road_name(r) for r in (f.get('access_roads') or [])]
+        cards.append({'k': 'Road frontage', 'v': f"≈ {ft(fr)} ft", 's': ('on ' + ' and '.join(rn)) if rn else 'on an unnamed road (open road data)'})
+    else:
+        cards.append({'k': 'Road frontage', 'v': 'None found', 's': 'No road in open data along the boundary · check access'})
+    fl = f.get('flood') or {}
+    if fl.get('status') == 'unmapped':
+        cards.append({'k': 'Flood zone', 'v': 'No FEMA flood map', 's': 'Area not mapped by FEMA (not the same as no risk)'})
+    elif fl.get('status') == 'mapped':
+        sf = fl.get('sfha_share', 0)
+        zones = sorted(fl.get('zones', {}).items(), key=lambda x: -x[1])
+        part = '' if fl.get('covered_share', 1) > 0.95 else f" (mapped part, {fl['covered_share'] * 100:.0f}% of the lot)"
+        if sf >= 0.005:
+            az = [z for z, v in zones if z.startswith(('A', 'V'))]
+            cards.append({'k': 'Flood zone (FEMA)', 'v': f"{sf * 100:.0f}% in zone {az[0] if az else 'A'}", 's': 'Special flood hazard area · check insurance'})
+        else:
+            cards.append({'k': 'Flood zone (FEMA)', 'v': 'Zone X', 's': 'Outside the mapped 1%-a-year flood zone' + part})
+    else:
+        cards.append({'k': 'Flood zone', 'v': 'Not available', 's': 'FEMA service did not answer'})
+    so = f.get('soil') or {}
+    if so.get('status') == 'ok' and so.get('septic'):
+        br = so.get('bedrock_in')
+        cards.append({'k': 'Septic (USDA soils)', 'v': so['septic'],
+                      's': (f"Bedrock at {br[0]}–{br[1]} in · site evaluation needed" if br else f"{so['units'][0][0].split(',')[0]} · site evaluation needed")})
+    else:
+        cards.append({'k': 'Septic (USDA soils)', 'v': 'No rating', 's': 'Soil survey has no septic rating here'})
+    mv = f.get('market_value')
+    if mv:
+        te = f.get('tax_est')
+        cards.append({'k': f"Market value {f.get('parcel_year') or ''}".strip(), 'v': money(mv),
+                      's': (f"Est. tax ≈ {money(te[0])}{'–' + money(te[1]) if te[1] != te[0] else ''}/yr · before exemptions" if te else 'Tax estimate not available')})
+    else:
+        cards.append({'k': 'Market value', 'v': 'Not published', 's': 'The appraisal district lists no value'})
+    fire = f.get('fire') or {}
+    if fire.get('level') in ('High', 'Very High'):
+        i = 4 if (so.get('septic') in (None, 'Not limited')) else 5
+        cards[i] = {'k': 'Wildfire (USFS)', 'v': fire['level'], 's': 'Wildfire hazard potential'}
+    return cards
+
+
+def overlay(f, cards):
+    near = f.get('near') or {}
+    town = near.get('town')
+    sub = []
+    if town:
+        d = town.get('drive_mi')
+        sub.append(f"approx. {d:.0f} mi drive to {town['name']}" if d else f"{town['straight_mi']:.0f} mi from {town['name']} (straight line)")
+    sc = near.get('schools') or []
+    if sc:
+        sub.append(f"school ~{max(1, round(sc[0][1]))} mi")
+    credit1 = ['Map data: USGS 3DEP ' + ('lidar' if f['dem'] == '1m' else 'elevation'), f"TxGIO {f['imagery']['label']}",
+               f"Parcel & value: {f['county']} CAD via TxGIO", 'FEMA NFHL', 'USDA NRCS Soil Survey', 'Texas Comptroller 2025 rates',
+               'Roads & places: Overture Maps / © OpenStreetMap']
+    return {'loc': {'k': f"{f['county']} County, Texas", 't': f"{f['gis_acres']:.1f} acres" + (f" near {town['name']}" if town else ''),
+                    's': ' · '.join(sub) or f"{f['lat']:.4f}° N, {-f['lon']:.4f}° W"},
+            'pin': f"{f['gis_acres']:.1f} acres", 'cards': cards, 'end': 'Your parcel, filmed without a drone.',
+            'credit': [' · '.join(credit1), 'Terrain height exaggerated 1.3× · Boundary is the appraisal-district GIS outline, not a survey · Tax is an estimate before exemptions']}
+
+
+def sheet_rows(f):
+    rows = []
+    src_p = f"TxGIO StratMap {f.get('parcel_year')} land parcels ({f['county']} CAD)"
+    loc = f"{f['county']} County, Texas · {f['lat']:.5f}° N, {-f['lon']:.5f}° W" + (f" · {road_name(f['situs'].title())}" if f.get('situs') else '') + (f", {f['city'].title()}" if f.get('city') else '')
+    rows.append(('Location', loc, src_p))
+    rows.append(('Parcel', f"Property ID {f['prop_id']}" + (f" · GEO ID {f['geo_id']}" if f.get('geo_id') else '') + (f" · {f['legal_desc'].title().replace(' Of ', ' of ')}" if f.get('legal_desc') else ' · legal description not published'), src_p))
+    la = f.get('legal_acres')
+    rows.append(('Size', f"{f['gis_acres']:.2f} acres by GIS outline · " + (f"{la:.2f} acres deeded" if la else 'deeded acreage not published'), src_p))
+    if f.get('market_value'):
+        rows.append(('Market value', f"{money(f['market_value'])}" + (f" (land {money(f['land_value'])}, improvements {money(f['imp_value'] or 0)})" if f.get('land_value') is not None else ''), f"{f['county']} CAD via TxGIO, tax year {f.get('parcel_year')}"))
+    else:
+        rows.append(('Market value', 'Not published by the appraisal district.', src_p))
+    t = f.get('tax') or {}
+    if f.get('tax_est'):
+        isds = ', '.join(f"{n} {r:.4f}" for n, r in t['isd'])
+        rows.append(('Est. yearly tax', f"≈ {money(f['tax_est'][0])}–{money(f['tax_est'][1])} = county {t['county_rate']:.4f} + school district ({isds}). Estimate before exemptions; city, ESD, water or MUD districts are not included; an agricultural or wildlife valuation can lower it a lot.", 'Texas Comptroller, 2025 rates and levies'))
+    else:
+        rows.append(('Est. yearly tax', 'Not available (no published value or rate).', 'Texas Comptroller'))
+    rows.append(('Elevation', f"{f['elev_ft'][0]}–{f['elev_ft'][1]} ft ({f['elev_m'][0]:.0f}–{f['elev_m'][1]:.0f} m)", 'USGS 3DEP ' + ('1 m lidar' if f['dem'] == '1m' else '1/3 arc-second (10 m) DEM — no lidar for this parcel')))
+    s = f['slope']
+    rows.append(('Slope', f"Median {s['median_pct']:.0f}% · under 15%: {s['acres_lt15']:.1f} ac · 15–30%: {s['acres_15_30']:.1f} ac · 30%+: {s['acres_ge30']:.1f} ac · largest gentle area {s['largest_lt15_acres']:.1f} ac", 'Computed from USGS 3DEP ' + ('1 m lidar' if f['dem'] == '1m' else '10 m DEM (coarse)')))
+    fr = f.get('frontage_m') or 0
+    rows.append(('Road frontage', (f"≈ {ft(fr)} ft ({fr:.0f} m)" + (' on ' + ' and '.join(road_name(r) for r in f.get('access_roads') or []) if f.get('access_roads') else '')) if fr >= 10 else 'No road found along the boundary in open road data; check legal access and easements.', 'Overture Maps transportation (© OpenStreetMap contributors) + GIS outline'))
+    fl = f.get('flood') or {}
+    if fl.get('status') == 'unmapped':
+        fv = 'No effective digital FEMA flood map (NFHL) covers this parcel. Not mapped is not the same as no risk; ask the county floodplain administrator.'
+    elif fl.get('status') == 'mapped':
+        fv = 'Zones: ' + ', '.join(f"{z} {v * 100:.0f}%" for z, v in sorted(fl['zones'].items(), key=lambda x: -x[1])) + (f" (map covers {fl['covered_share'] * 100:.0f}% of the lot)" if fl.get('covered_share', 1) < 0.95 else '') + f" · panel {', '.join(fl.get('panels') or [])}"
+    else:
+        fv = 'Not available (FEMA service did not answer).'
+    rows.append(('Flood zone', fv, 'FEMA NFHL web service'))
+    so = f.get('soil') or {}
+    if so.get('status') == 'ok':
+        rows.append(('Soils', '; '.join(f"{n} (~{p * 100:.0f}%)" for n, p in so['units']) + (f". Bedrock at {so['bedrock_in'][0]}–{so['bedrock_in'][1]} in." if so.get('bedrock_in') else ''), 'USDA NRCS SSURGO via Soil Data Access'))
+        rows.append(('Septic', f"Conventional absorption field: {so.get('septic') or 'no rating'}. A licensed site evaluation is required.", 'USDA NRCS interpretation "ENG - Septic Tank Absorption Fields"'))
+    else:
+        rows.append(('Soils / septic', 'Not available from the soil survey.', 'USDA NRCS Soil Data Access'))
+    fire = f.get('fire') or {}
+    rows.append(('Wildfire', fire.get('summary') or 'Not included: ' + fire.get('note', 'not fetched'), 'USFS Wildfire Risk to Communities'))
+    near = f.get('near') or {}
+    town = near.get('town')
+    tparts = []
+    if town:
+        tparts.append(f"{town['name']} ≈ {town['drive_mi']:.0f} mi by road" if town.get('drive_mi') else f"{town['name']} {town['straight_mi']:.0f} mi (straight line)")
+    for n, d in (near.get('schools') or [])[:2]:
+        tparts.append(f"{n} {d:.1f} mi")
+    if near.get('grocery'):
+        tparts.append(f"grocery: {near['grocery'][0]} {near['grocery'][1]:.1f} mi")
+    rows.append(('Town & schools', ' · '.join(tparts) + ' (schools straight line)' if tparts else 'Not found in open data.', 'Overture Maps divisions/places; road distance on Overture roads'))
+    w = near.get('water') or {}
+    wv = []
+    if w.get('named'):
+        wv.append(f"{w['named'][0]} ({w['named'][1]}) ≈ {w['named'][2]:.1f} mi")
+    if w.get('nearest') and (not w.get('named') or w['nearest'][1] < w['named'][2] - 0.05):
+        wv.append(f"nearest {w['nearest'][0]} ≈ {w['nearest'][1]:.1f} mi")
+    rows.append(('Water nearby', ' · '.join(wv) or 'None within ~3 mi in open data.', 'Overture Maps base (© OpenStreetMap contributors)'))
+    rows.append(('Zoning / restrictions', 'Texas counties have no general zoning outside city limits. Deed restrictions, a POA/HOA or city rules may still apply.', 'Not in free data: check county clerk / city'))
+    rows.append(('Mineral rights, easements', 'Not available from free public data.', 'Check title commitment / county clerk'))
+    return rows
+
+
+NAMES = {'land': 'flyover_16x9', 'port': 'flyover_9x16', 'sq': 'flyover_square'}
+
+
+def music(mp3, dur, path, start=0.0):
+    pre = path + '.pre.wav'
+    run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', str(start), '-t', str(dur), '-i', mp3, '-af',
+         f'afade=t=in:d=0.6,afade=t=out:st={dur - 3.5}:d=3.5', '-ar', '48000', pre])
+    r = subprocess.run(['ffmpeg', '-nostats', '-i', pre, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'], capture_output=True, text=True)
+    j = json.loads(r.stderr[r.stderr.rindex('{'):])
+    mi = f"measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:offset={j['target_offset']}"
+    run(['ffmpeg', '-y', '-loglevel', 'error', '-i', pre, '-af', f'loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:{mi}', '-ar', '48000', path])
+    os.remove(pre)
+
+
+def enc(fm, raw_video, m46, work, out):
+    dst = os.path.join(out, NAMES[fm] + '.mp4')
+    run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw_video, '-i', m46, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'medium',
+         '-crf', '21', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', dst])
+    if fm in ('land', 'port'):
+        snd = os.path.join(out, NAMES[fm] + '_send.mp4'); pl = os.path.join(work, 'pl_' + fm)
+        common = ['-c:v', 'libx264', '-preset', 'medium', '-b:v', '4100k', '-maxrate', '5000k', '-bufsize', '8000k', '-passlogfile', pl]
+        run(['ffmpeg', '-y', '-loglevel', 'error', '-i', dst] + common + ['-pass', '1', '-an', '-f', 'null', '/dev/null'])
+        run(['ffmpeg', '-y', '-loglevel', 'error', '-i', dst] + common + ['-pass', '2', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', snd])
+    return dst
+
+
+# ------------------------------------------------------------------ main
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--prop-id'); ap.add_argument('--county'); ap.add_argument('--lat', type=float); ap.add_argument('--lon', type=float)
+    ap.add_argument('--out', required=True); ap.add_argument('--still-only', action='store_true'); ap.add_argument('--keep', action='store_true')
+    ap.add_argument('--reuse', action='store_true', help='reuse the scene build of an earlier --keep run (development)')
+    a = ap.parse_args()
+    if not (a.prop_id and a.county) and not (a.lat is not None and a.lon is not None):
+        ap.error('give --prop-id with --county, or --lat and --lon')
+    out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
+    work = os.path.join(fetch.CACHE, 'work', os.path.basename(out.rstrip('/')) + ('_pv' if a.still_only else ''))
+    raw, build = os.path.join(work, 'raw'), os.path.join(work, 'build')
+    os.makedirs(raw, exist_ok=True); os.makedirs(build, exist_ok=True)
+    t_all = time.time()
+    preview = a.still_only
+
+    with step('parcel'):
+        fips = fetch.county_fips(a.county) if a.county else None
+        df, fips = fetch.find_parcel(a.prop_id, fips, a.lon, a.lat)
+        row = df.iloc[0].to_dict()
+        poly_ll = df.geometry.iloc[0]
+        poly_ll = max(poly_ll.geoms, key=lambda g: g.area) if poly_ll.geom_type == 'MultiPolygon' else poly_ll
+        poly_ll = Polygon(poly_ll.exterior)
+        c = poly_ll.centroid
+        lon, lat = c.x, c.y
+        epsg = fetch.utm_epsg(lon)
+        poly_utm = gpd.GeoSeries([poly_ll], crs=4326).to_crs(epsg).iloc[0]
+        cu = poly_utm.centroid
+        rp = max(math.hypot(x - cu.x, y - cu.y) for x, y in poly_utm.exterior.coords)
+        print(f'   parcel {row.get("PROP_ID")} county {fips} {poly_utm.area / 4046.86:.1f} ac radius {rp:.0f} m')
+
+    L1 = max(1500.0, 4.5 * rp); OUTER = L1 * 1.8 if preview else max(6400.0, 10 * rp)
+    with step('imagery+dem'):
+        plan, imeta = fetch.plan_imagery(lon, lat, L1, OUTER)
+        fetch.download_tiles(plan['fine_tiles'], os.path.join(raw, 'img'))
+        if plan.get('outer_tiles'):
+            fetch.download_tiles(plan['outer_tiles'], os.path.join(raw, 'img_outer'))
+        c_half = max(800.0, 1.6 * rp)
+        lidar, zone = fetch.lidar_tiles(lon, lat, c_half + 300)
+        dlon = (OUTER + 800) / (111320 * math.cos(math.radians(lat))); dlat = (OUTER + 800) / 110540
+        dem13 = fetch.dem13_tiles(lon - dlon, lat - dlat, lon + dlon, lat + dlat)
+        print(f"   imagery {imeta} ({len(plan['fine_tiles'])}+{len(plan.get('outer_tiles', []))} tiles), lidar {len(lidar)} tiles, dem13 {len(dem13)}")
+    order = {'poly_ll': mapping(poly_ll), 'epsg': epsg, 'lidar': lidar, 'dem13': dem13, 'mode': 'preview' if preview else 'full'}
+    json.dump(order, open(os.path.join(work, 'order.json'), 'w'))
+    with step('prep'):
+        if not (a.reuse and os.path.exists(os.path.join(build, 'mesh.bin'))):
+            run([sys.executable, os.path.join(HERE, 'prep.py'), os.path.join(work, 'order.json'), raw, build])
+    sc = json.load(open(os.path.join(build, 'scene.json')))
+    lab = {'naip-2022-nccir-60cm': 'NAIP 2022 imagery (60 cm)'}
+    sc['imagery'] = {'fine': imeta['fine'], 'outer': imeta['outer'],
+                     'label': lab.get(imeta['fine'], 'StratMap ' + imeta['fine'].split('-')[1] + ' orthoimagery')}
+    simp = simplify_ring(Polygon([(x, y) for x, y in sc['poly']]))
+    sc['poly_shader'] = [list(p) for p in simp.exterior.coords]
+    json.dump(sc, open(os.path.join(build, 'scene.json'), 'w'))
+
+    with step('facts'):
+        f = gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview)
+        cards = make_cards(f) if not preview else []
+        ov = overlay(f, cards) if not preview else {'loc': {'k': '', 't': '', 's': ''}, 'pin': '', 'cards': [], 'end': '', 'credit': []}
+        json.dump(ov, open(os.path.join(build, 'overlay.json'), 'w'))
+        json.dump(f, open(os.path.join(out, 'facts.json'), 'w'), indent=1, default=str)
+    env = node_env()
+    R = os.path.join(HERE, 'render.cjs')
+
+    if preview:
+        with step('preview still'):
+            sd = os.path.join(work, 'st'); os.makedirs(sd, exist_ok=True)
+            run(['node', R, 'stills', '1920', '1080', '22', sd, build, '&clean=1&still=1&wm=1&jpg=1&aa=0'], env=env)
+            shutil.move(os.path.join(sd, 'still_1920x1080_0022.jpg'), os.path.join(out, 'preview_still.jpg'))
+        TIMING['total'] = round(time.time() - t_all, 1)
+        json.dump(TIMING, open(os.path.join(out, 'timing.json'), 'w'), indent=1)
+        if not a.keep:
+            shutil.rmtree(work, ignore_errors=True)
+        print('preview:', os.path.join(out, 'preview_still.jpg'), TIMING)
+        return
+
+    # frame checks with automatic re-framing
+    params = {}
+    with step('frame checks'):
+        def check(fmt):
+            w, h = FORMATS[fmt]
+            p = {'zm': 1.0, 'lo': 0.15, 'vo': 0.15 if fmt == 'port' else 0.12 if fmt == 'sq' else 0.0}
+            for attempt in range(8):
+                qs = f"&fmt={fmt}&zm={p['zm']:.3f}&lo={p['lo']:.3f}&vo={p['vo']:.3f}"
+                cj = os.path.join(out, f'checks_{fmt}.json')
+                run(['node', R, 'check', str(w), str(h), cj, build, qs], env=env, capture_output=True)
+                res = json.load(open(cj))
+                outside = [r['t'] for r in res if r['outside']]
+                hits = [r['t'] for r in res if r['cardHit']]
+                text = sorted({x for r in res for x in r['textOut']})
+                if text:
+                    raise SystemExit(f'{fmt}: text outside the margins: {text}')
+                if not outside and not hits:
+                    return fmt, dict(p, qs=qs, attempts=attempt + 1)
+                print(f'   {fmt} attempt {attempt + 1}: outside at {outside[:6]} cards hit at {hits[:6]} -> reframe')
+                if hits and fmt == 'land' and p['lo'] < 0.24:
+                    p['lo'] += 0.03
+                elif hits and fmt != 'land' and p['vo'] < 0.24:
+                    p['vo'] += 0.025
+                else:
+                    p['zm'] *= 1.12
+            raise SystemExit(f'{fmt}: parcel still out of frame or behind cards after 8 attempts')
+        with ThreadPoolExecutor(3) as ex:
+            for fmt, p in ex.map(check, FORMATS):
+                params[fmt] = p
+        print('   framing', params)
+
+    with step('render'):
+        vids = {}
+        def render(fmt):
+            w, h = FORMATS[fmt]
+            v = os.path.join(work, f'raw_{fmt}.mp4')
+            run(['node', R, 'video', str(w), str(h), v, build, params[fmt]['qs']], env=env)
+            return fmt, v
+        def stills():
+            sd = os.path.join(work, 'st'); os.makedirs(sd, exist_ok=True)
+            run(['node', R, 'stills', '1920', '1080', '11,17,23,29,35', sd, build, '&fmt=land&clean=1&still=1&jpg=1'], env=env)
+            return sd
+        mp3 = os.path.join(fetch.CACHE, 'music_184.mp3')
+        if not os.path.exists(mp3):
+            fetch.curl(MUSIC, mp3)
+        m46 = os.path.join(work, 'm46.wav'); music(mp3, T_TOTAL, m46)
+        m15 = os.path.join(work, 'm15.wav'); music(mp3, 15, m15)
+        def render_enc(fm):
+            fm, v = render(fm)
+            enc(fm, v, m46, work, out)
+            return fm, v
+        with ThreadPoolExecutor(4) as ex:
+            futs = [ex.submit(render_enc, fm) for fm in FORMATS]
+            sfut = ex.submit(stills)
+            for fu in futs:
+                fm, v = fu.result(); vids[fm] = v
+            sd = sfut.result()
+        os.makedirs(os.path.join(out, 'stills'), exist_ok=True)
+        for i, t in enumerate([11, 17, 23, 29, 35]):
+            shutil.copy(os.path.join(sd, f'still_1920x1080_{t:04d}.jpg'), os.path.join(out, 'stills', f'still_{i + 1}.jpg'))
+
+    with step('teaser'):
+        # 15 s teaser: opens on the close orbit with the outline (strongest shot), cards building up
+        run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', '15.5', '-t', '15', '-i', vids['port'], '-i', m15, '-map', '0:v', '-map', '1:a',
+             '-vf', 'fade=t=in:st=0:d=0.4,fade=t=out:st=14.3:d=0.7', '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-pix_fmt', 'yuv420p',
+             '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', os.path.join(out, 'teaser_9x16.mp4')])
+
+    with step('sheet'):
+        sheet = {'title': f"{f['gis_acres']:.1f} acres · " + (road_name(f['situs'].title()) + ', ' if f.get('situs') else '') + f"{f['county']} County, Texas",
+                 'sub': f"Property sheet built from free public data on {time.strftime('%d %b %Y')}",
+                 'hero': os.path.join(out, 'stills', 'still_3.jpg'), 'map': os.path.join(build, 'sheet_map.jpg'), 'slope': os.path.join(build, 'sheet_slope.png'),
+                 'map_caption': f"Aerial, {sc['imagery']['label']}, north up, ~{sc['map_span_m']:.0f} m across",
+                 'rows': sheet_rows(f),
+                 'disclaimer': f"The boundary is the appraisal-district GIS outline, not a survey" + (f"; the GIS area ({f['gis_acres']:.2f} ac) differs from the deeded area ({f['legal_acres']:.2f} ac)" if f.get('legal_acres') and abs(f['gis_acres'] - f['legal_acres']) / f['legal_acres'] > 0.03 else '') + ". Values, tax and distances are estimates from public datasets and may be out of date; the tax figure is before exemptions. Check HOA/POA, deed restrictions, easements and mineral rights with the county clerk and a title company, and septic feasibility with a licensed site evaluator. Not an appraisal and not legal advice. Data: USGS 3DEP (public domain) · TxGIO StratMap (no use constraints) · county appraisal district · FEMA NFHL · USDA NRCS SSURGO · Texas Comptroller · Overture Maps Foundation (© OpenStreetMap contributors, ODbL; places CDLA-Permissive-2.0)."}
+        sj = os.path.join(work, 'sheet.json'); json.dump(sheet, open(sj, 'w'))
+        run([sys.executable, os.path.join(HERE, 'make_sheet.py'), sj, os.path.join(out, 'property_sheet.pdf')])
+
+    with step('qa'):
+        TIMING['total_before_qa'] = round(time.time() - t_all, 1)
+        json.dump(TIMING, open(os.path.join(out, 'timing.json'), 'w'), indent=1)
+        q = subprocess.run([sys.executable, os.path.join(HERE, 'qa.py'), out])
+    subprocess.run([sys.executable, os.path.join(HERE, 'contact.py'), out])
+    TIMING['total'] = round(time.time() - t_all, 1)
+    json.dump(dict(TIMING, framing=params), open(os.path.join(out, 'timing.json'), 'w'), indent=1)
+    if not a.keep:
+        shutil.rmtree(work, ignore_errors=True)
+    print('done in', TIMING['total'], 's; qa exit', q.returncode)
+    sys.exit(q.returncode)
+
+
+if __name__ == '__main__':
+    main()

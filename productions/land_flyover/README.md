@@ -1,45 +1,96 @@
-# Land flyover proof (drone-free parcel video)
+# PlotFlight: drone-free 3D parcel videos (Texas)
 
-A 40-second, Google-Earth-style 3D flyover of one real vacant parcel, made only from free public data.
-Proof of concept for a possible service for US land investors. Details, sources and the verdict are in `notes.md`.
+One command turns a Texas parcel into the full order: three videos, phone copies, a listing kit and a sourced
+one-page property sheet, built only from free public data. No API keys, no paid services.
+
+```
+python3 make_order.py --prop-id 22548 --county Blanco --out out/22548/          # by appraisal-district property id
+python3 make_order.py --prop-id 881002708731 --county 48031 --out out/x/        # GEO_ID and FIPS work too
+python3 make_order.py --lat 30.1668 --lon -98.4136 --out out/y/                 # the parcel under a point
+python3 make_order.py --prop-id 22548 --county Blanco --out out/p/ --still-only # free preview: 1 watermarked still
+```
+
+Outputs in `--out`:
+
+| File | What |
+|---|---|
+| `flyover_16x9.mp4`, `flyover_9x16.mp4`, `flyover_square.mp4` | 46 s, 30 fps, H.264, music at -14 LUFS |
+| `flyover_16x9_send.mp4`, `flyover_9x16_send.mp4` | ~24 MB copies for mail and phones |
+| `teaser_9x16.mp4` | 15 s, starts on the close orbit with the outline |
+| `stills/still_1..5.jpg` | 1920x1080, no cards, five orbit angles |
+| `property_sheet.pdf` | one page, every fact with its source, disclaimers |
+| `facts.json`, `checks_{land,port,sq}.json`, `qa.json`, `timing.json`, `contact_sheet.jpg` | data, frame checks, QA, minutes, review sheet |
+| `preview_still.jpg` (only with `--still-only`) | 1920x1080 watermarked "PlotFlight preview" |
+
+The exit code is non-zero when any QA rule fails.
 
 ## Pipeline
 
-1. **Data** (downloaded to a temp folder, deleted afterwards):
-   - Parcel outline and attributes: TxGIO StratMap 2026 land parcels, Blanco County file geodatabase
-     (`tnris-data-warehouse.s3.amazonaws.com/LCD/collection/stratmap-2026-land-parcels/items/fgdb/stratmap-2026-land-parcels_48031_fgdb.zip`).
-   - Imagery: TxGIO StratMap 2021 12-inch (30 cm) orthoimagery, JPEG2000 tiles
-     (`.../stratmap-2021-nccir-6in-12in-caparea-brazos-kerr/items/nccir/*.jp2`, tile index in `assets/index`).
-   - Terrain: USGS 3DEP 1 m lidar DEM tile `USGS_1M_14_x55y334_TX_Hurricane_2018_D18_SUPPLEMENTAL_DRRA.tif` (inner 2 km) and
-     the 1/3 arc-second DEM `USGS_13_n31w099.tif` read remotely as a COG (outer area), both from `prd-tnm.s3.amazonaws.com`.
-   - Roads: USGS The National Map transportation, `StagedProducts/Tran/Shape/TRAN_Texas_State_Shape.zip` (access road
-     name, driving distance by shortest path on the road graph).
-2. **`prep.py`** (Python: rasterio, geopandas, scipy, Pillow): reprojects everything to UTM 14N around the parcel centroid,
-   builds three imagery levels (12.8 km at 3.1 m/px, 3 km at 0.73 m/px, 1.24 km at 0.30 m/px, 4096 px each, gentle colour
-   grade), a non-uniform height grid (2.5 m near the parcel, 8 m, then 25 m; 1 m lidar blended into the 10 m DEM over a
-   250 m band, no seams) and `meta.json` (outline, acreage, elevation range, access road).
-3. **`scene.html`** (three.js 0.170): terrain mesh with 1.3x vertical exaggeration, imagery levels blended in the shader,
-   the parcel boundary computed per pixel as an exact signed distance (gold glow + light core of constant pixel width,
-   drawn on along the perimeter, translucent fill), soft relief shading, aerial haze and sky. Camera path: monotone-cubic
-   keyframes for distance and pitch, smoothly ramped orbit speed. Labels are HTML/CSS (Inter) over the canvas, with a
-   separate layout for 9:16.
-4. **`render.cjs`** (Node + Playwright Chromium, SwiftShader WebGL): serves the scene, steps time frame by frame (30 fps,
-   fixed timestep, fully deterministic), screenshots each frame and pipes it to ffmpeg (libx264, CRF 17, yuv420p).
-5. **Audio**: Mixkit track 184 (`assets.mixkit.co/music/184/184.mp3`), first 40 s, fades, two-pass loudnorm to
-   -14 LUFS / -1.5 dBTP, muxed as AAC.
+1. **`fetch.py`** finds the parcel and downloads the data, caching what can be reused under `$PF_CACHE` (default
+   `/tmp/pf_cache`): county parcel files, bucket listings, tile indexes and rate sheets.
+   - **Parcel**: TxGIO StratMap 2026 land parcels (2025 as fallback), one file geodatabase per county
+     (`tnris-data-warehouse.s3.amazonaws.com/LCD/collection/stratmap-2026-land-parcels/items/fgdb/stratmap-2026-land-parcels_<FIPS>_fgdb.zip`).
+     253 of 254 counties are covered; Donley County (48129) has no file in 2025 or 2026. Lookup is by PROP_ID or
+     GEO_ID. For a lat/lon, the county comes from the small county index `tx_counties.gpkg` (the StratMap parcel
+     index, simplified). Owner and mailing fields are never read.
+   - **Imagery**: the finest TxGIO collection whose tile index fully covers the near area, tried in this order:
+     ETCOG 2024 6 in, CAPCOG 2022 12 in, StratMap 2021 and 2020 CapArea. NAIP 2022 (60 cm, statewide JP2 quarter quads
+     in the same bucket) is the fallback, and also fills the far area when the fine collection does not reach it.
+   - **Elevation**: 3DEP 1 m lidar without the (blocked) TNM API. The tile name is derived from the UTM coordinates
+     (`USGS_1M_<zone>_x<E/10000>y<ceil(N/10000)>`, or the older `USGS_one_meter_x..y..`). Every Texas project folder is
+     then listed for that name, and the newest project wins. The tiles are COGs, so only the needed window is read
+     over HTTP. If there is no lidar, or it does not cover the parcel, the 10 m DEM (1/3 arc-second, also COG) is used.
+     The sheet, the card and the credits say which one was used.
+   - **Facts**:
+     - FEMA NFHL web service: panels and zones, with the share of the lot in each zone. With no panel or zone
+       polygon, the parcel is reported as "not mapped", never as "no risk".
+     - USDA Soil Data Access: map units, the septic absorption-field rating, depth to bedrock.
+     - Texas Comptroller 2025 county and ISD rate sheets.
+     - Overture Maps (S3, HTTP range reads with row-group bbox statistics): roads (frontage and access road name),
+       towns (road distance on the Overture road graph), schools, grocery, water.
+2. **`prep.py`** builds the scene in UTM around the parcel centroid:
+   - Three imagery levels. Holes in a finer level are filled from the coarser one, and black tile collars are
+     treated as no data.
+   - A height grid of about 0.4–0.7 M vertices. Its spacing scales with the parcel radius; the 1 m lidar is
+     blended into the 10 m DEM.
+   - Slope statistics from the best DEM, plus the aerial and slope maps for the sheet.
+   - All extents scale with the parcel's radius, so a 5-acre lot and a 300-acre ranch both fit.
+3. **`scene.html`** (three.js 0.170):
+   - The terrain is split into 144 frustum-culled chunks with 1.3× vertical exaggeration.
+   - The parcel outline is an exact per-pixel signed distance (glow, core, fill, drawn on along the perimeter).
+     Only fragments near the parcel run the outline loop.
+   - Layouts for 16:9, 9:16 and square.
+   - Camera distances scale with the parcel radius (`S = radius / 260 m`).
+   - `checkAt(t)` projects the densified outline and the visible card and text boxes for the frame checks.
+4. **`render.cjs`** (Playwright Chromium, SwiftShader WebGL) has three modes, all with a fixed timestep:
+   - `check`: 93 samples, 0.5 s apart.
+   - `video`: 1380 frames piped to ffmpeg.
+   - `stills`.
+5. **`make_order.py`** runs everything:
+   - **Frame checks with automatic re-framing.** The parcel must stay inside the safe frame from 9 s on, never touch
+     a visible card or the closing line, and all text must sit inside the margins. On a failure the script shifts
+     the view (16:9 right, 9:16 and square up) or zooms out, up to 8 tries, then fails loudly.
+   - **Rendering**: the three formats in parallel, plus the five clean stills.
+   - **Audio**: Mixkit 184, two-pass loudnorm to -14 LUFS and -1.5 dBTP.
+   - **Copies**: send copies (two-pass 4.1 Mb/s), the teaser and the square version.
+   - **Cards** follow a fixed rule: always size, gentle ground and frontage, then flood, septic and value/tax.
+     Wildfire replaces septic or value only when its class is high.
+   - **The sheet** is built by `make_sheet.py`. It must fit on one page or the order fails.
+   - **QA** (`qa.py`) checks: size, fps and duration; loudness -14 ±1 LUFS; true peak ≤ -1 dBTP; no black frames
+     outside the fades; frame checks; one-page PDF; five stills; GIS vs deeded area (warn above 10 %, fail above
+     35 %); no owner or mailing fields.
+   - **Contact sheet**: `contact.py`.
+   - Raw tiles and frames are deleted at the end.
 
-```
-python3 prep.py /path/raw /path/build
-node render.cjs 1920 1080 out16x9.mp4 /path/build /path/node_modules/three
-node render.cjs 1080 1920 out9x16.mp4 /path/build /path/node_modules/three
-node render.cjs 1920 1080 "stills:4,12,26@/some/dir"   # check frames
-```
-(`npm i three@0.170.0`; Playwright from the global install via `NODE_PATH=$(npm root -g)`.)
+Needs: Python with rasterio, geopandas, pyogrio, scipy, Pillow, pyarrow, fsspec, aiohttp, networkx, openpyxl; Node with
+Playwright (global) and three@0.170.0 (installed into the cache on first run); ffmpeg, pdftoppm.
 
 ## Licences
 
-- USGS 3DEP DEM and The National Map transportation: US public domain.
-- TxGIO StratMap orthoimagery and land parcels: Texas Geographic Information Office, published free; the metadata states
-  access and use constraints "NONE". Parcels are compiled from county appraisal-district data (here Blanco CAD).
-- Mixkit music: Mixkit Free License (free for commercial use, no attribution required).
-- three.js: MIT. Inter font: SIL Open Font License.
+USGS 3DEP and The National Map: public domain. TxGIO StratMap imagery and parcels: published free, metadata
+"use constraints: none" (parcels come from the county appraisal districts). NAIP: public domain (USDA). FEMA NFHL,
+USDA NRCS SSURGO, Texas Comptroller rate sheets: public. Overture Maps: transportation/base/divisions ODbL (©
+OpenStreetMap contributors), places CDLA-Permissive-2.0. Mixkit music: Mixkit Free License. three.js: MIT. Inter: OFL.
+
+The earlier single-parcel proof (v1/v2, Blanco County 22548) is documented in `notes.md`; its videos and sheet are
+the `flyover_*.mp4` and `property_sheet.pdf` files in this folder.
