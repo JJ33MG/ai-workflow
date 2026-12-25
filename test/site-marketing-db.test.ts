@@ -141,6 +141,66 @@ describe.skipIf(!url)("marketing & SEO strategists (DB)", async () => {
     expect(calls).toEqual([]);
   });
 
+  // 25 Dec: plotflight.com went live; its strategist is derived from src/businesses.ts like the others.
+  it("PlotFlight: reads only plotflight.com, records the SEO KPIs and its own order numbers (never our example.com checks), no model call, nothing sent", async () => {
+    const PF = site("plotflight");
+    expect(PF).toMatchObject({ agentId: "mkt-plotflight", active: true });
+    expect(M.MKT_LOOPS[PF.agentId].kpis.map((k) => k.key)).toEqual(expect.arrayContaining(["seo_score", "orders_30d", "paid_orders_30d", "previews_30d"]));
+    const before = await getSetting<unknown>("plotflight.orders");
+    const pfIds = [PF.agentId];
+    const wipe = async () => {
+      for (const m of [db.learnEvidence, db.learnExperiment, db.learnLesson, db.learnMetric, db.learnDoc] as unknown as { deleteMany: (a: unknown) => Promise<unknown> }[]) await m.deleteMany({ where: { agentId: { in: pfIds } } });
+      await db.setting.deleteMany({ where: { key: { startsWith: `learn.${PF.agentId}` } } });
+    };
+    await wipe();
+    await db.agent.upsert({ where: { id: PF.agentId }, create: { id: PF.agentId, name: PF.agentId, phase: 5 }, update: {} });
+    const at = (d: number) => new Date(NOW.getTime() - d * DAY).toISOString();
+    await setSetting("plotflight.orders", [
+      { id: "pf_1", package: "land", email: "buyer@landco.com", status: "paid", at: at(2) },
+      { id: "pf_2", package: "home", email: "agent@realty.com", status: "new", at: at(5) },
+      { id: "pf_3", package: "preview", email: "curious@landco.com", status: "new", at: at(1) },
+      { id: "pf_4", package: "land", email: "e2e@example.com", status: "delivered", at: at(1) },
+      { id: "pf_5", package: "preview", email: "e2e@example.com", status: "new", at: at(1) },
+      { id: "pf_6", package: "land", email: "old@landco.com", status: "paid", at: at(45) },
+    ]);
+    const seen: string[] = [];
+    const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>${title}</title>
+<meta name="description" content="A 3D flyover video of your land parcel made from official map data, without a drone, with a sourced one-page fact sheet.">
+<link rel="canonical" href="https://plotflight.com/"></head><body><h1>${title}</h1><p>${"Land listing video without a drone, from official map data. ".repeat(15)}</p>${body}</body></html>`;
+    const pfFetch = (async (u: string) => {
+      seen.push(String(u));
+      const routes: Record<string, string> = {
+        "https://plotflight.com/robots.txt": "User-agent: *\nSitemap: https://plotflight.com/sitemap.xml\nSitemap: https://evil.io/sitemap.xml",
+        "https://plotflight.com/sitemap.xml": "<urlset><url><loc>https://plotflight.com/</loc></url><url><loc>https://plotflight.com/order</loc></url><url><loc>https://evil.io/x</loc></url><url><loc>https://roamgem.com/plan</loc></url></urlset>",
+        "https://plotflight.com/": page("PlotFlight: land listing video without a drone", '<a href="/order">Order</a><a href="https://evil.io/y">x</a><a href="//evil.io/z">z</a><a href="https://plotflight.com.evil.io/">w</a><a href="http://169.254.169.254/latest">m</a>'),
+        "https://plotflight.com/order": page("Order your PlotFlight land video today", '<a href="/">Home</a>'),
+      };
+      return routes[String(u)] != null ? new Response(routes[String(u)], { status: 200 }) : new Response("no", { status: 404 });
+    }) as unknown as typeof fetch;
+    const approvalsBefore = await db.approval.count();
+    const tasksBefore = await db.task.count();
+    calls.length = 0;
+    try {
+      const r = await M.runSiteCheck(PF, { now: NOW, fetchFn: pfFetch, env: {} });
+      expect(calls).toEqual([]);
+      expect(r.audit.summary.checked).toBe(2);
+      expect(seen.length).toBeGreaterThan(0);
+      for (const u of seen) expect(new URL(u).hostname, u).toBe("plotflight.com");
+      const m = Object.fromEntries((await db.learnMetric.findMany({ where: { agentId: PF.agentId } })).map((x) => [x.kpi, x.value]));
+      expect(m).toMatchObject({ orders_30d: 2, paid_orders_30d: 1, previews_30d: 1, seo_sitemap_pages: 2, seo_money_link_pct: 100 });
+      expect(m.seo_score).toBeGreaterThan(0);
+      expect(m.trips_7d).toBeUndefined();
+      expect(m.bing_clicks_7d).toBeUndefined(); // no key, no points
+      // It only measured: no approval, no task, no cost.
+      expect(await db.approval.count()).toBe(approvalsBefore);
+      expect(await db.task.count()).toBe(tasksBefore);
+      expect(await db.cost.count({ where: { agentId: PF.agentId } })).toBe(0);
+    } finally {
+      await wipe();
+      if (before == null) await db.setting.deleteMany({ where: { key: "plotflight.orders" } }); else await setSetting("plotflight.orders", before);
+    }
+  });
+
   it("RoamGem: no own strategy (roamgem-growth keeps it); proposals: all after the check to the queue (22 Dec), none to Jarne; done", async () => {
     await saveDoc("roamgem-growth", "strategy", { summary: "Groei via Shorts en SEO-routepagina's.", positioning: "De planner met echte kosten.", channels: [{ name: "SEO", role: "r", sharePct: 50, kpi: "users_new_7d", why: "w" }] }, "test");
     await M.runSiteDaily(RG, { now: NOW, deps: deps(), fetchFn: roamFetch });

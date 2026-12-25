@@ -95,8 +95,8 @@ Marketing & SEO per business (Jarne, 15 Dec: "really important for all my busine
 
 - One strategist per business with a `site` in `src/businesses.ts` (`{ kind: "website" | "store-listing", url, moneyPaths?,
   owner?, pages? }`), plus the games business once `productions/games/games.json` names a `publicUrl`. Agent id
-  `mkt-<business>`, its night slot taken from `MKT_SLOTS` in order, so a new business with a site needs no other edit (6
-  slots; add one when a 7th site comes). Stopped or parked businesses keep their agent and history; the business gate
+  `mkt-<business>`, its night slot from `MKT_HOME` or, for a new business, the first minutes no other scheduled job starts in
+  (`marketingSchedule(sites, others)`, 25 Dec), so a new business with a site needs no other edit. Stopped or parked businesses keep their agent and history; the business gate
   pauses them. YouTube channels keep their coaches.
 - Evidence for free, no accounts: robots.txt, the sitemap (max 5 files, 5 MB), a stable sample of 25 pages (home, money
   pages, an even spread; `?lang=` copies skipped) and up to 40 internal links checked, every request on the business's

@@ -121,8 +121,45 @@ export function channelMetrics(stats: ChannelStatsLike | null | undefined, now: 
   };
 }
 
+/**
+ * PlotFlight (site live 25 Dec): no other agent measures it yet, so its numbers come straight from what exists today, the
+ * order form's own list (setting plotflight.orders, src/plotflightHost.ts). Nothing here is estimated.
+ */
+export const PLOTFLIGHT_KPIS: KpiDef[] = [
+  { key: "orders_30d", label: "PlotFlight: bestellingen via het formulier (30 dagen, zonder gratis voorproefjes, eigen tests en geweigerde aanvragen)", better: "up" },
+  { key: "paid_orders_30d", label: "PlotFlight: betaalde of geleverde bestellingen (30 dagen)", better: "up" },
+  { key: "previews_30d", label: "PlotFlight: gratis voorproefjes gevraagd (30 dagen, zonder eigen tests)", better: "up" },
+];
+/** KPIs a business's marketer measures itself (agents/siteMarketing.ts ownNumbers), next to the ones copied via NUMBERS_FROM. */
+export const OWN_KPIS: Record<string, KpiDef[]> = { plotflight: PLOTFLIGHT_KPIS };
+
+/** The setting the order form stores into (src/plotflightHost.ts ORDERS_KEY; a test keeps the two equal). */
+export const PLOTFLIGHT_ORDERS_SETTING = "plotflight.orders";
+interface PlotOrderLike { package?: unknown; email?: unknown; status?: unknown; at?: unknown }
+const OWN_TEST_MAIL = /@example\.com$/i;
+
+/**
+ * PlotFlight's numbers from its stored orders: real requests of the last 30 days. Our own end-to-end checks (an example.com
+ * address) never count, nor does a request we refused; a free preview is counted apart, never as an order. A missing
+ * setting is "no orders yet" (0); anything that is not a list gives no numbers.
+ */
+export function plotflightNumbers(orders: unknown, now: Date): Record<string, number | null> {
+  if (orders != null && !Array.isArray(orders)) return { orders_30d: null, paid_orders_30d: null, previews_30d: null };
+  const real = ((orders ?? []) as PlotOrderLike[]).filter((o) => {
+    const at = Date.parse(String(o?.at ?? ""));
+    return o && Number.isFinite(at) && at <= now.getTime() && now.getTime() - at <= 30 * 86_400_000 && typeof o.email === "string" && !OWN_TEST_MAIL.test(o.email.trim());
+  });
+  const bought = real.filter((o) => o.package !== "preview" && o.status !== "refused");
+  return {
+    orders_30d: bought.length,
+    paid_orders_30d: bought.filter((o) => o.status === "paid" || o.status === "delivered").length,
+    previews_30d: real.filter((o) => o.package === "preview").length,
+  };
+}
+
 export function kpisFor(s: SiteBusiness): KpiDef[] {
-  return s.site.kind === "store-listing" ? LISTING_KPIS : [...WEBSITE_KPIS, ...(NUMBERS_FROM[s.businessId]?.kpis ?? []), ...(CHANNEL_KPIS_FOR[s.businessId] ?? [])];
+  return s.site.kind === "store-listing" ? LISTING_KPIS
+    : [...WEBSITE_KPIS, ...(NUMBERS_FROM[s.businessId]?.kpis ?? []), ...(OWN_KPIS[s.businessId] ?? []), ...(CHANNEL_KPIS_FOR[s.businessId] ?? [])];
 }
 
 /** How many measured tests a marketer keeps running at once (Jarne, 22 Dec: "constant zelf aan het experimenteren"). */
@@ -134,6 +171,10 @@ export const EXPERIMENT_HINTS: Record<string, string> = {
     "(page_text, metric visit_trip_pct_7d); the wording of the link from the cost pages (https://roamgem.com/costs/...) to /plan (page_text, metric " +
     "search_trips_7d); the first line of the reel captions on Instagram/Facebook/YouTube (caption, metric social_visits_7d). Never a paid test: the paid " +
     "Meta test is run by the separate ads manager within Jarne's €168.",
+  plotflight: "Test ideas that fit our numbers (one variable each): the title and first screen of a search page such as https://plotflight.com/land-listing-video " +
+    "(title or page_text, metric bing_impressions_7d or bing_clicks_7d once Bing has data); the wording of the link or button from a search page to " +
+    "https://plotflight.com/order (page_text, metric orders_30d); the text around the free preview still (page_text, metric previews_30d). Never a paid test, " +
+    "never a claim the map data does not prove.",
 };
 
 /** RoamGem's marketing strategy is kept by its growth strategist (roamgem-growth); this agent adds the site and SEO work. */
@@ -148,6 +189,12 @@ const ABOUT_EN: Record<string, string> = {
   "crash-explainer": "Crash Explainer (crashexplainer.com): illustrative 2D/3D crash animations for English-speaking personal-injury law firms (US first; UK, " +
     "Ireland, Canada), USD 390 per video in 72 hours, always labelled 'Illustrative animation'. One-page offer site with demos and an order form (#order); " +
     "found through cold e-mail to firms and, this agent's job, through search (accident animation, demonstrative evidence) and legal directories.",
+  plotflight: "PlotFlight (plotflight.com, live since 25 Dec 2026): a 3D flyover video of a land parcel or home made without a drone, from official open map data " +
+    "(cadastre, lidar elevation, aerial photos), delivered by e-mail within 24 hours together with a one-page fact sheet that names the source of every fact " +
+    "(flood zone, buildable part, road frontage, soil, value and tax where public). Buyers: land investors, land and estate agents, private sellers; Texas first, " +
+    "other US states and Europe after a check. Prices: land USD 99, home USD 49, listing kit +USD 29, bundles 10 for USD 390 and 25 for USD 790, agency plan USD 149 " +
+    "a month; one free watermarked preview still. A static site; money page: /order (the order form, pay only after we confirm we can make it). Honest claims only: " +
+    "never drone footage, never a survey, never more than the data proves; no invented reviews.",
   "apify-store": "The Datawinkel: our data robots (Actors) on the Apify Store under waypoint-data, paid per result, built on open data (Wikipedia/Wikidata, " +
     "OpenStreetMap). Buyers (AI builders, travel apps) find them through Store search, Google and AI agents (Apify MCP). This agent's job: each public " +
     "listing's title, description and README (keywords, use cases, example output, pricing) and pages that bring searchers to the listings.",
@@ -186,6 +233,13 @@ const BUSINESS_LENSES: Record<string, string[]> = {
     "Legal vendor directories and expert marketplaces 2026 for demonstrative evidence: listing costs, free listings, what converts, with numbers",
     "Landing pages that convert law firms 2026: demos, prices shown, turnaround, trust signals (confidentiality, labels); B2B conversion benchmarks with sources",
     "Case-type pages for crash animations 2026 (rear-end, intersection, pedestrian, truck crashes): search demand and how competitors structure them",
+  ],
+  plotflight: [
+    "Search demand 2026 for 'land listing video', 'drone video for land', 'vacant land marketing video', 'real estate flyover video': keyword volumes by US state, who ranks, with sources",
+    "How land investors and land agents market vacant land online in 2026 (Land.com, LandWatch, Lands of America, Facebook Marketplace, Zillow): what listings with video achieve, with numbers",
+    "Drone videography pricing and turnaround for real estate and land in 2026 (per state, FAA Part 107 operators): what sellers pay and wait, with sources",
+    "Programmatic SEO for local services 2026: per-state and per-county landing pages that rank without being doorway pages; what Google rewards and penalises, with sources",
+    "Landing pages that convert a USD 49-99 one-off service order in 2026: free preview or sample, price shown, money-back promise, order form length; benchmarks with sources",
   ],
   "apify-store": [
     "Search demand 2026 for travel and places data APIs (tourist attractions API, points of interest API, things to do API): keyword volumes and who ranks",
@@ -233,6 +287,10 @@ const BUSINESS_HARD: Record<string, SeedLesson[]> = {
   // RoamGem traction test (Jarne, 22 Dec: "ik zou €8 per dag nemen"): the paid Meta test runs, but never through this agent.
   { key: "hard-loop-no-spend", kind: "hard", polarity: "avoid", pattern: null, why: "CLAUDE.md, Every agent learns (15 Dec) en RoamGem traction test (Jarne, 22 Dec).",
     rule: "Deze marketingagent geeft nooit zelf geld uit en start, wijzigt of verhoogt nooit een betaalde test of advertentie. De betaalde RoamGem-test (Meta, €8/dag, 21 dagen, €168 totaal, door Jarne goedgekeurd) draait apart via de reclame-agent binnen dat budget; deze agent leest die cijfers en test ernaast alleen organisch (€0)." }],
+  // CLAUDE.md, PlotFlight (Jarne, 24 Dec): "never a claim the data does not prove"; the video is made without a drone.
+  plotflight: [{ key: "hard-mkt-pf-honest", kind: "hard", polarity: "avoid", why: "PlotFlight: gemaakt uit open kaartdata, zonder drone; nooit meer beloven dan de data bewijst.",
+    pattern: "\\b((real|actual|genuine|authentic) drone (footage|video|shots?)|(filmed|shot|flown|captured) (by|with|from) (a |our )?drones?|survey[- ]grade|(licensed|official|legal) (land )?survey|guaranteed? (buildable|sale|to sell|approval|zoning|value))\\b",
+    rule: "Nooit beweren dat het echte dronebeelden zijn, een landmeting of opmeting vervangt, of dat een perceel gegarandeerd bebouwbaar is of verkoopt: de video en de fiche zeggen alleen wat de officiële kaartdata bewijst, met de bron per feit." }],
   "apify-store": [{ key: "hard-mkt-dw-honest-data", kind: "hard", polarity: "avoid", why: "Datawinkel: alleen open data, geen persoonsgegevens.",
     pattern: "\\b(personal data|e-?mail addresses|phone numbers|persoonsgegevens|scrape (google|linkedin|instagram))\\b",
     rule: "Een listing belooft alleen wat de Actor echt levert uit open data; nooit persoonsgegevens of gesloten bronnen." }],
@@ -370,57 +428,141 @@ export function shapeProposal(c: Candidate, m: { id: string; agentId: string; bu
 export const RANKING_ENV = ["GOOGLE_SEARCH_CONSOLE_KEY", ...BING_ENV] as const;
 export interface TodoItem { id: string; title: string; detail?: string; section?: string; doc?: string; link?: string; priority?: "dringend" | "deze-week" | "later"; impact?: number }
 
+/** What the Brain last heard from Bing for this site (the stored snapshot, lib/bingWebmaster.ts); null = not asked yet. */
+export interface BingState { ok: boolean; error: string | null }
+const NOT_IN_BING = /staat niet in Bing Webmaster Tools/;
+const BING_HOME = "https://www.bing.com/webmasters";
+
 /**
- * Real ranking data (which searches show the site, clicks, position). Bing Webmaster Tools is read by the Brain as soon
- * as its key is on Railway (any of BING_ENV; the item says which name it found). Google Search Console needs OAuth or a
- * service account, not built: its item stays until GOOGLE_SEARCH_CONSOLE_KEY exists. Derived, so it changes by itself.
+ * Real ranking data (which searches show the site, clicks, position), one item per website, worded as the step itself
+ * (Plain to-do wording, Jarne 22 Dec) and with a level (To-do priority). Derived, so it changes by itself:
+ *   no Bing key on Railway          -> set the key (any of BING_ENV; later);
+ *   key, but Bing answers that the site is not in that account -> add and verify the site in Bing (deze week: without it
+ *     the strategist has no search numbers at all; flow checked 25 Dec on bing.com/webmasters/help/add-and-verify-site);
+ *   key and numbers (or not asked yet) -> only Google Search Console is left (OAuth or a service account, not built).
+ * The item goes once GOOGLE_SEARCH_CONSOLE_KEY exists.
  */
-export async function jarneTodo(businessId: string, env: Record<string, string | undefined> = process.env, list = siteBusinesses()): Promise<TodoItem[]> {
+export async function jarneTodo(businessId: string, env: Record<string, string | undefined> = process.env, list = siteBusinesses(), bingState: BingState | null = null): Promise<TodoItem[]> {
   const s = list.find((x) => x.businessId === businessId);
   if (!s || s.site.kind !== "website" || (env.GOOGLE_SEARCH_CONSOLE_KEY ?? "").trim()) return [];
   const bing = bingKey(env);
   const host = hostOf(s.site);
+  const id = `seo-ranking-${businessId}`;
+  if (!bing) return [{
+    id, section: "marketing", link: BING_HOME,
+    title: `Zet de API-sleutel van Bing Webmaster Tools in Railway (service ai-workflow → Variables → ${BING_ENV[0]}), zodat de Brain de zoekposities van ${host} ziet`,
+    detail: "De marketing- en SEO-strateeg ziet nu de techniek van de site (titels, links, sitemap), maar niet op welke zoekopdrachten hij verschijnt, " +
+      "hoeveel klikken en op welke plaats. Bing Webmaster Tools geeft dat gratis. " +
+      `De sleutel maak je op ${BING_HOME} → tandwiel rechtsboven → API access → API Key. Zet hem niet in de chat maar in Railway als ${BING_ENV[0]} ` +
+      `(ook ${BING_ENV.slice(1).join(" of ")} wordt gelezen); dan haalt de Brain de cijfers zelf op en verandert deze regel.`,
+    // RoamGem's Search Console is its own step (routifyLaunch j-w-gsc); this API key is for later.
+    priority: "later", impact: 0,
+  }];
+  if (bingState && !bingState.ok && NOT_IN_BING.test(bingState.error ?? "")) return [{
+    id, section: "marketing", link: BING_HOME,
+    title: `Voeg ${host} toe in Bing Webmaster Tools (bing.com/webmasters → Add a site) en stuur Claude het bestand BingSiteAuth.xml`,
+    detail: `De Bing-sleutel staat al in Railway (${bing.name}), maar ${host} staat nog niet in dat Bing-account; daardoor heeft de marketing- en SEO-strateeg van deze site geen enkel zoekcijfer. ` +
+      `Stappen: 1) open ${BING_HOME} en log in met hetzelfde account als de andere sites; 2) klik linksboven op de sitenaam → Add a site, typ https://${host} en klik Add; ` +
+      "3) Bing vraagt te bewijzen dat de site van jou is: kies 'XML file', download BingSiteAuth.xml en stuur dat bestand naar Claude (niets geheims); Claude zet het op de site en zegt wanneer je op Verify mag klikken. " +
+      "Toont Bing in plaats daarvan 'DNS auto verification' met een login bij je domeinbeheerder, dan mag dat ook: dan is het meteen klaar. " +
+      "Bing heeft daarna ongeveer 48 uur nodig voor de eerste cijfers; deze regel verandert vanzelf zodra ze binnenkomen.",
+    priority: "deze-week", impact: 1,
+  }];
   return [{
-    id: `seo-ranking-${businessId}`,
-    title: bing
-      ? `Google Search Console voor ${host} (Bing loopt al)`
-      : `Voorstel: echte zoekposities voor ${host} (Google Search Console of Bing Webmaster Tools, gratis)`,
-    detail: bing
-      ? `Bing Webmaster Tools: sleutel gevonden als ${bing.name}; de Brain haalt de zoekopdrachten, klikken, vertoningen en posities 3 keer per dag op (Marketing & SEO). ` +
-        "Google Search Console vraagt een OAuth-koppeling of een serviceaccount; dat is nog niet gebouwd. Zeg ja, dan zoekt Claude de stappen uit."
-      : "De marketing- en SEO-strateeg ziet nu de techniek van de site (titels, links, sitemap), maar niet op welke zoekopdrachten hij verschijnt, " +
-        "hoeveel klikken en op welke plaats. Dat geeft Search Console of Bing Webmaster Tools; beide gratis. " +
-        `Zet de API-sleutel van Bing Webmaster Tools op Railway als ${BING_ENV[0]} (ook ${BING_ENV.slice(1).join(" of ")} wordt gelezen); dan haalt de Brain de cijfers zelf op en verandert deze regel.`,
-    section: "marketing",
-    // RoamGem's Search Console is its own step (routifyLaunch j-w-gsc, deze week); this API key is for later.
-    priority: "later",
-    impact: 0,
+    id, section: "marketing", link: "https://search.google.com/search-console/welcome",
+    title: `Google Search Console voor ${host} aan de Brain koppelen: zeg ja tegen Claude, dan zoekt hij de stappen uit (Bing loopt al)`,
+    detail: `Bing Webmaster Tools: sleutel gevonden als ${bing.name}; de Brain haalt de zoekopdrachten, klikken, vertoningen en posities 3 keer per dag op (Marketing & SEO). ` +
+      "Google Search Console vraagt een OAuth-koppeling of een serviceaccount; dat is nog niet gebouwd. Zeg ja, dan zoekt Claude de stappen uit.",
+    priority: "later", impact: 0,
   }];
 }
 
 // ---------- the night schedule ----------
 
-/** One slot per strategist (02:03-05:30 Prague, free minutes); a new business takes the next free slot. */
-export const MKT_SLOTS = [
-  { daily: "3 2", propose: "33 2", retro: "18 3" },
-  { daily: "8 2", propose: "38 2", retro: "23 3" },
-  { daily: "13 2", propose: "43 2", retro: "28 3" },
-  { daily: "18 2", propose: "48 2", retro: "33 3" },
-  { daily: "23 2", propose: "53 2", retro: "38 3" },
-  { daily: "28 2", propose: "58 2", retro: "48 3" },
-];
+interface Slot { daily: string; propose: string; retro: string; check?: string }
+/**
+ * The night slot ("minute hour", Prague) a strategist already has, so a new business never moves the others' hours: the
+ * first three since 15 Dec, PlotFlight since 25 Dec. The other jobs fill most of the night (every-5-minute jobs take four
+ * of every five minutes), so PlotFlight's are the free ones after RoamGem's. A business not listed here gets the first
+ * free minutes by itself (freeSlot); add it here once it has run, so it keeps them.
+ */
+export const MKT_HOME: Record<string, Slot> = {
+  "apify-store": { daily: "3 2", propose: "33 2", retro: "18 3" },
+  "crash-explainer": { daily: "8 2", propose: "38 2", retro: "23 3" },
+  roadgem: { daily: "13 2", propose: "43 2", retro: "28 3" },
+  plotflight: { daily: "48 2", propose: "58 2", retro: "8 3" },
+};
+
+function cronField(field: string, lo: number, hi: number): Set<number> {
+  const out = new Set<number>();
+  for (const part of field.split(",")) {
+    const [range, stepS] = part.split("/");
+    const step = Math.max(1, Number(stepS) || 1);
+    const [a, b] = range === "*" ? [lo, hi] : range.includes("-") ? range.split("-").map(Number) : [Number(range), stepS ? hi : Number(range)];
+    for (let x = a; x <= b; x += step) out.add(x === 7 && hi === 6 ? 0 : x);
+  }
+  return out;
+}
+const overlap = (a: Set<number>, b: Set<number>) => [...a].some((x) => b.has(x));
+/** Would two cron lines ever start in the same minute? (minute, hour and weekday; day of month and month count as "any") */
+export function cronClash(a: string, b: string): boolean {
+  const [am, ah, , , ad = "*"] = a.trim().split(/\s+/);
+  const [bm, bh, , , bd = "*"] = b.trim().split(/\s+/);
+  return overlap(cronField(am, 0, 59), cronField(bm, 0, 59)) && overlap(cronField(ah, 0, 23), cronField(bh, 0, 23)) && overlap(cronField(ad, 0, 6), cronField(bd, 0, 6));
+}
+
+const minuteOf = (t: string) => t.split(" ")[0];
+const checkCron = (t: Slot) => `${t.check ?? minuteOf(t.daily)} 11,17 * * *`;
+const slotCrons = (t: Slot) => [`${t.daily} * * *`, `${t.propose} * * 3,6`, `${t.retro} * * 0`, checkCron(t)];
+/** Every minute of the night window the strategists may use (02:01-05:29 Prague), in order. */
+const NIGHT = [2, 3, 4, 5].flatMap((h) => Array.from({ length: h === 5 ? 29 : 59 }, (_, i) => `${i + 1} ${h}`));
+
+/**
+ * A slot for one strategist that starts in no minute another job starts in (`taken`: every other scheduled job plus the
+ * strategists placed before it): its home slot while that is still free, else the first free minutes of the night for
+ * each of its jobs (the day check at the daily minute when 11:xx and 17:xx are free there, else the first free minute).
+ * null only when the night is full.
+ */
+function freeSlot(taken: string[], home: Slot | undefined, homeOnly = false): Slot | null {
+  const free = (cron: string, mine: string[] = []) => [...taken, ...mine].every((o) => !cronClash(cron, o));
+  if (home && slotCrons(home).every((c) => free(c))) return home;
+  if (homeOnly) return null;
+  const minutes = Array.from({ length: 60 }, (_, i) => String(i));
+  const dailies = NIGHT.filter((t) => free(`${t} * * *`));
+  const daily = dailies.find((t) => free(`${minuteOf(t)} 11,17 * * *`)) ?? dailies[0];
+  if (!daily) return null;
+  const check = free(`${minuteOf(daily)} 11,17 * * *`) ? undefined : minutes.find((m) => free(`${m} 11,17 * * *`));
+  const mine = [`${daily} * * *`];
+  const propose = NIGHT.find((t) => free(`${t} * * 3,6`, mine));
+  if (propose) mine.push(`${propose} * * 3,6`);
+  const retro = NIGHT.find((t) => free(`${t} * * 0`, mine));
+  if (!propose || !retro || (check === undefined && !free(`${minuteOf(daily)} 11,17 * * *`))) return null;
+  return { daily, propose, retro, ...(check !== undefined ? { check } : {}) };
+}
 
 const hm = (s: string) => { const [m, h] = s.split(" "); return `${h.padStart(2, "0")}:${m.padStart(2, "0")}`; };
 
-export function marketingSchedule(sites: SiteBusiness[] = siteBusinesses()): ScheduleEntry[] {
-  return sites.slice(0, MKT_SLOTS.length).flatMap((s, i) => {
-    const t = MKT_SLOTS[i];
+/**
+ * The strategists' jobs, in the order of src/businesses.ts. `others` is every other scheduled job (the scheduler passes
+ * them): no strategist's job starts in the same minute as one of those or as another strategist's, however many sites
+ * there are. Strategists with a home slot are placed first, so a new business never takes or moves their hours.
+ */
+export function marketingSchedule(sites: SiteBusiness[] = siteBusinesses(), others: ScheduleEntry[] = []): ScheduleEntry[] {
+  const taken = others.map((o) => o.cron);
+  const slots = new Map<string, Slot>();
+  const place = (s: SiteBusiness, t: Slot | null) => { if (t) { slots.set(s.agentId, t); taken.push(...slotCrons(t)); } };
+  // First every home slot that is still free, then the strategists without one (or whose home another job took).
+  for (const s of sites) if (MKT_HOME[s.businessId]) place(s, freeSlot(taken, MKT_HOME[s.businessId], true));
+  for (const s of sites) if (!slots.has(s.agentId)) place(s, freeSlot(taken, undefined));
+  return sites.flatMap((s) => {
+    const t = slots.get(s.agentId);
+    if (!t) return [];
     return [
       { cron: `${t.daily} * * *`, agentId: s.agentId, type: "mkt_daily", label: `Elke nacht om ${hm(t.daily)}: SEO-check van ${hostOf(s.site)}, KPI's, voorstellen bijwerken, onderzoek met bronnen`, staleAfterMin: 26 * 60 },
       { cron: `${t.propose} * * 3,6`, agentId: s.agentId, type: "mkt_propose", label: `Woensdag en zaterdag om ${hm(t.propose)}: hoogstens ${PER_RUN} verbeteringen voor ${s.name} (criticus eerst), één goedkeuring`, staleAfterMin: 5 * 24 * 60 },
       { cron: `${t.retro} * * 0`, agentId: s.agentId, type: "mkt_retro", label: `Elke zondag om ${hm(t.retro)}: retro van marketing & SEO ${s.name} (meten, lessen, strategie)`, staleAfterMin: 8 * 24 * 60 },
       // Fresh numbers (Jarne, 21 Dec: "minstens 2-3 keer per dag"): the free SEO check and KPIs again by day, no model.
-      { cron: `${t.daily.split(" ")[0]} 11,17 * * *`, agentId: s.agentId, type: "mkt_check", label: `Dagelijks om ${hm(`${t.daily.split(" ")[0]} 11`)} en ${hm(`${t.daily.split(" ")[0]} 17`)}: gratis SEO-check van ${hostOf(s.site)} en de KPI's opnieuw`, staleAfterMin: 13 * 60 },
+      { cron: checkCron(t), agentId: s.agentId, type: "mkt_check", label: `Dagelijks om ${hm(`${t.check ?? minuteOf(t.daily)} 11`)} en ${hm(`${t.check ?? minuteOf(t.daily)} 17`)}: gratis SEO-check van ${hostOf(s.site)} en de KPI's opnieuw`, staleAfterMin: 13 * 60 },
     ];
   });
 }

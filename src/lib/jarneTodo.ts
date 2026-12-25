@@ -16,6 +16,7 @@ import * as crashExplainer from "./crashExplainer.js";
 import * as games from "./games.js";
 import * as plotflightTodo from "./plotflightTodo.js";
 import * as siteMarketing from "./siteMarketing.js";
+import { bingKeyOf } from "./bingWebmaster.js";
 import * as youtubeVerify from "./youtubeVerify.js";
 
 export interface JarneTodoItem {
@@ -45,7 +46,7 @@ export const TODO_PROVIDERS: { module: string; business: string; jarneTodo: () =
   // 22 Dec: a YouTube channel whose thumbnails come back 403 needs Jarne's phone (one entry per business with a channel).
   ...youtubeVerify.YOUTUBE_BUSINESSES.map((business) => ({ module: "youtubeVerify", business, jarneTodo: () => youtubeVerify.jarneTodo(business) })),
   // Marketing & SEO (15 Dec): one entry per business with a website (derived), for the ranking-data proposal.
-  ...siteMarketing.siteBusinesses().filter((s) => s.site.kind === "website").map((s) => ({ module: "siteMarketing", business: s.businessId, jarneTodo: () => siteMarketing.jarneTodo(s.businessId) })),
+  ...siteMarketing.siteBusinesses().filter((s) => s.site.kind === "website").map((s) => ({ module: "siteMarketing", business: s.businessId, jarneTodo: async () => siteMarketing.jarneTodo(s.businessId, process.env, undefined, await getSetting<siteMarketing.BingState>(bingKeyOf(siteMarketing.hostOf(s.site))).catch(() => null)) })),
 ];
 
 /** One group per registered business, in the order of src/businesses.ts, each ranked high to low; a provider that fails shows its error. */

@@ -16,7 +16,8 @@ export interface ScheduleEntry {
   staleAfterMin: number;
 }
 
-export const SCHEDULE: ScheduleEntry[] = [
+// The fixed jobs, in two parts around the derived marketing strategists (their place in the list is kept).
+const BEFORE_MARKETING: ScheduleEntry[] = [
   { cron: "0 7 * * *", agentId: "ceo", type: "briefing", label: "Dagelijks om 07:00 (focus voor het ochtendoverzicht)", staleAfterMin: 26 * 60 },
   // Jarne's Telegram (12 Dec, lib/notify.ts): approvals and ideas out in batches, the digests at 08:45 and 21:05 Prague.
   { cron: "*/5 * * * *", agentId: "ceo", type: "telegram_tick", label: "Elke 5 minuten (Telegram: bundelen, stille uren, overzichten 08:45 en 21:05)", staleAfterMin: 20 },
@@ -92,8 +93,9 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "58 4 * * 2,5", agentId: "yt-roamgem", type: "coach_propose", label: "Dinsdag en vrijdag om 04:58: hoogstens één test voor de volgende RoamGem-Shorts (max 2 per week)", staleAfterMin: 5 * 24 * 60 },
   { cron: "3 5 * * 0", agentId: "yt-roamgem", type: "coach_retro", label: "Elke zondag om 05:03: retro van de RoamGem YouTube-coach (lessen uit de papierstudie)", staleAfterMin: 8 * 24 * 60 },
   // Marketing & SEO per business (Jarne, 15 Dec): one strategist per business with a site (lib/siteMarketing.ts), derived,
-  // so a new business with a site gets its night slot without edits here. Reads its own site; proposes, never edits.
-  ...marketingSchedule(),
+  // so a new business with a site gets its night slot without edits here (see SCHEDULE below).
+];
+const AFTER_MARKETING: ScheduleEntry[] = [
   // Improve yourself, don't ask (Jarne, 17 Dec): the Verbeterlijst after the night's audits and the Overleg, and again before
   // the evening digest (its line goes into the 21:05 overview). Fixes what it can start itself; asks Jarne only what is his.
   { cron: "43 5 * * *", agentId: "self-improve", type: "improve_scan", label: "Elke dag om 05:43: Verbeterlijst bijwerken (bevindingen, vanzelf opgelost, vanzelf gestart)", staleAfterMin: 26 * 60 },
@@ -200,6 +202,14 @@ export const SCHEDULE: ScheduleEntry[] = [
   { cron: "55 20 * * *", agentId: "marketing", type: "video_overview", label: "Dagelijks om 20:55: wat zelf online ging (in het avondoverzicht)", staleAfterMin: 26 * 60 },
   { cron: "0 9 * * 1", agentId: "marketing", type: "marketing_review", label: "Elke maandag om 09:00", staleAfterMin: 8 * 24 * 60 },
   // The Etsy shop's seo_rewrite_all (15:00) and meta_posts (19:00) are archived with the shop (16 Dec, archive/README.md).
+];
+
+// Marketing & SEO per business (Jarne, 15 Dec): one strategist per business with a site (lib/siteMarketing.ts). Each reads
+// its own site and proposes, never edits. Its minutes are chosen against every other job here, so none starts together.
+export const SCHEDULE: ScheduleEntry[] = [
+  ...BEFORE_MARKETING,
+  ...marketingSchedule(undefined, [...BEFORE_MARKETING, ...AFTER_MARKETING]),
+  ...AFTER_MARKETING,
 ];
 
 /** The jobs that may run: those of stopped or parked businesses are left out (Jarne, 15 Dec; lib/businessGate.ts). */

@@ -37,7 +37,7 @@ import { auditListings, crawlSite, fetchListings } from "../lib/siteFetch.js";
 import {
   CRITIC_MIN, CandidateSchema, EXPERIMENT_HINTS, KIND_NL, MKT_KEEP_RUNNING, ROUTIFY_STATS_SETTING, type ChannelStatsLike, channelMetrics, MKT_APPROVAL_KIND, MKT_PREFIX, type MarketingStrategy, NUMBERS_FROM, PER_RUN, ProposalCriticSchema, SHARED_STRATEGY,
   type SiteBusiness, type SiteProposal, StrategyCriticSchema, StrategySchema, aboutFor, cleanStrategy, hardLessonsFor, hostOf, kpisFor, lensesFor, proposalGates,
-  shapeProposal, siteBusinesses,
+  shapeProposal, siteBusinesses, PLOTFLIGHT_ORDERS_SETTING, plotflightNumbers,
 } from "../lib/siteMarketing.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -210,6 +210,8 @@ export async function runAudit(s: SiteBusiness, o: { now: Date; fetchFn?: typeof
 
 /** The business's own numbers, the latest value (last 3 days) the measuring agent recorded. */
 async function ownNumbers(s: SiteBusiness, now: Date): Promise<Record<string, number | null>> {
+  // PlotFlight: its own order list (setting plotflight.orders); real requests only, never our example.com checks.
+  if (s.businessId === "plotflight") return plotflightNumbers(await getSetting<unknown>(PLOTFLIGHT_ORDERS_SETTING), now);
   const from = NUMBERS_FROM[s.businessId];
   if (!from) return {};
   // RoamGem: visits and trips per source from its own /api/stats (stored hourly by the routify agent), what tests move.

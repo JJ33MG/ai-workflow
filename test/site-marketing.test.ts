@@ -9,19 +9,25 @@ import { blockedReason } from "../src/lib/businessGate.js";
 import { TODO_PROVIDERS } from "../src/lib/jarneTodo.js";
 import { activeSchedule, SCHEDULE } from "../src/scheduler.js";
 import {
-  CHANNEL_KPIS, EXPERIMENT_HINTS, MKT_HARD_LESSONS, MKT_KEEP_RUNNING, MKT_SLOTS, channelMetrics, hardLessonsFor, RANKING_ENV, SHARED_STRATEGY, autonomyOf, cleanStrategy, jarneTodo, kpisFor, lensesFor, marketingSchedule, proposalGates,
+  CHANNEL_KPIS, EXPERIMENT_HINTS, MKT_HARD_LESSONS, MKT_KEEP_RUNNING, NUMBERS_FROM, PLOTFLIGHT_ORDERS_SETTING, aboutFor, channelMetrics, hostOf, plotflightNumbers, hardLessonsFor, RANKING_ENV, SHARED_STRATEGY, autonomyOf, cleanStrategy, jarneTodo, kpisFor, lensesFor, marketingSchedule, proposalGates,
   shapeProposal, siteBusinesses, type Candidate, type MarketingStrategy,
 } from "../src/lib/siteMarketing.js";
+import { ORDERS_KEY } from "../src/plotflightHost.js";
+import { rankTodos } from "../src/dashboard/js/todoPriority.js";
 import { clashes, nightTimes } from "./scheduleHelper.js";
 
 const NOW = new Date("2026-12-16T02:03:00Z");
 
 describe("one strategist per business with a site", () => {
-  it("derives RoamGem, Crash Explainer and the Datawinkel listing from src/businesses.ts", () => {
+  it("derives RoamGem, Crash Explainer, PlotFlight (live 25 Dec) and the Datawinkel listing from src/businesses.ts", () => {
     const list = siteBusinesses(BUSINESSES, []);
     expect(list.map((s) => [s.agentId, s.businessId, s.site.kind])).toEqual([
-      ["mkt-apify-store", "apify-store", "store-listing"], ["mkt-crash-explainer", "crash-explainer", "website"], ["mkt-roadgem", "roadgem", "website"],
+      ["mkt-apify-store", "apify-store", "store-listing"], ["mkt-crash-explainer", "crash-explainer", "website"],
+      ["mkt-plotflight", "plotflight", "website"], ["mkt-roadgem", "roadgem", "website"],
     ]);
+    const pf = list.find((s) => s.businessId === "plotflight");
+    expect(pf?.site).toEqual({ kind: "website", url: "https://plotflight.com", moneyPaths: ["/order"] });
+    expect(hostOf(pf!.site)).toBe("plotflight.com");
     expect(list.find((s) => s.businessId === "roadgem")?.site.url).toBe("https://roamgem.com");
     expect(list.every((s) => s.active)).toBe(true);
   });
@@ -50,13 +56,21 @@ describe("one strategist per business with a site", () => {
   });
 
   it("KPIs: technical SEO plus the business's own numbers; a listing has its own", () => {
-    const [apify, crash, rg] = siteBusinesses(BUSINESSES, []);
+    const [apify, crash, pf, rg] = ["apify-store", "crash-explainer", "plotflight", "roadgem"].map(sb);
     expect(kpisFor(rg).map((k) => k.key)).toEqual(["seo_score", "seo_basics_ok_pct", "seo_broken_links", "seo_sitemap_pages", "seo_money_link_pct", "seo_site_issues",
       "bing_clicks_7d", "bing_impressions_7d", "bing_ctr_28d_pct", "bing_avg_position", "users_new_7d", "trips_7d", "plus_members",
       "search_visits_7d", "search_trips_7d", "social_visits_7d", "social_trips_7d", "visit_trip_pct_7d"]);
     expect(kpisFor(crash).map((k) => k.key)).toContain("orders_30d");
     expect(kpisFor(apify).map((k) => k.key)).toEqual(["seo_score", "seo_basics_ok_pct", "seo_keyword_pct", "listings_public", "users_30d", "runs_total"]);
-    for (const s of [apify, crash, rg]) {
+    // PlotFlight: the same technical SEO and Bing numbers, then only numbers that exist today (its own orders setting).
+    expect(kpisFor(pf).map((k) => k.key)).toEqual(["seo_score", "seo_basics_ok_pct", "seo_broken_links", "seo_sitemap_pages", "seo_money_link_pct", "seo_site_issues",
+      "bing_clicks_7d", "bing_impressions_7d", "bing_ctr_28d_pct", "bing_avg_position", "orders_30d", "paid_orders_30d", "previews_30d"]);
+    expect(kpisFor(pf).filter((k) => /orders|previews/.test(k.key)).every((k) => /PlotFlight/.test(k.label))).toBe(true);
+    expect(NUMBERS_FROM.plotflight).toBeUndefined(); // no other agent measures them: read straight from plotflight.orders
+    expect(lensesFor(pf).join(" ")).toMatch(/land listing video/i);
+    expect(aboutFor(pf)).toMatch(/plotflight\.com/);
+    expect(aboutFor(pf)).toMatch(/\/order/);
+    for (const s of [apify, crash, pf, rg]) {
       const ls = lensesFor(s);
       expect(ls.length).toBeGreaterThanOrEqual(8);
       expect(ls.length).toBeLessThanOrEqual(12);
@@ -66,11 +80,38 @@ describe("one strategist per business with a site", () => {
   });
 });
 
+describe("PlotFlight's own numbers (setting plotflight.orders)", () => {
+  const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * 86_400_000).toISOString();
+  const o = (over: Record<string, unknown>) => ({ package: "land", email: "buyer@landco.com", status: "new", at: at(1), ...over });
+  it("counts real orders, paid ones and free previews of the last 30 days; never our own example.com checks or refused requests", () => {
+    expect(plotflightNumbers([
+      o({}), o({ package: "home", status: "paid" }), o({ package: "bundle10", status: "delivered", at: at(29) }),
+      o({ email: "check@example.com" }), o({ email: "Check@EXAMPLE.com", status: "paid" }), o({ package: "preview", email: "e2e@example.com" }),
+      o({ status: "refused" }), o({ at: at(31) }), o({ at: "not a date" }),
+      o({ package: "preview" }), o({ package: "preview", at: at(3) }), o({ package: "preview", at: at(40) }),
+    ], NOW)).toEqual({ orders_30d: 3, paid_orders_30d: 2, previews_30d: 2 });
+  });
+  it("reads the setting the order form writes", () => expect(PLOTFLIGHT_ORDERS_SETTING).toBe(ORDERS_KEY));
+  it("no orders yet is an honest 0; a setting that is not a list gives no numbers", () => {
+    expect(plotflightNumbers([], NOW)).toEqual({ orders_30d: 0, paid_orders_30d: 0, previews_30d: 0 });
+    expect(plotflightNumbers(null, NOW)).toEqual({ orders_30d: 0, paid_orders_30d: 0, previews_30d: 0 });
+    expect(plotflightNumbers({ nope: 1 }, NOW)).toEqual({ orders_30d: null, paid_orders_30d: null, previews_30d: null });
+  });
+});
+
 describe("hard rules", () => {
   const avoid = (text: string) => MKT_HARD_LESSONS.filter((l) => l.kind === "hard" && l.polarity === "avoid" && l.pattern && new RegExp(l.pattern, "i").test(text)).map((l) => l.key);
   it("block bought links, link schemes, cloaking and keyword stuffing, fake reviews", () => {
     for (const t of ["Buy backlinks from a PBN", "keyword stuffing in the footer", "cloaking for Googlebot", "post fake reviews", "hidden text with keywords", "comment spam on forums"]) expect(avoid(t), t).not.toEqual([]);
     expect(avoid("Rewrite the title to name the route and the cost")).toEqual([]);
+  });
+  it("PlotFlight never claims drone footage or more than the data proves", () => {
+    const pf = hardLessonsFor(sb("plotflight"));
+    const hit = (t: string) => pf.filter((l) => l.polarity === "avoid" && l.pattern && new RegExp(l.pattern, "i").test(t)).map((l) => l.key);
+    for (const t of ["Real drone footage of your land", "Filmed by drone in 4K", "A survey-grade boundary video", "Guaranteed buildable lot"]) expect(hit(t), t).toContain("hard-mkt-pf-honest");
+    expect(hit("Land listing video without a drone, from official map data")).toEqual([]);
+    expect(hit("The drone video alternative for vacant land")).toEqual([]);
+    expect(hit("post fake reviews")).toContain("hard-mkt-no-fake");
   });
 });
 
@@ -92,6 +133,12 @@ describe("proposal gates", () => {
     expect(proposalGates(cand({ metric: "vibes" }), ctx())).toContain('onbekende KPI "vibes"');
     expect(proposalGates(cand({ kind: "new-page", page: "", targetQuery: "" }), ctx())).toContain("nieuwe pagina zonder zoekvraag");
     expect(proposalGates(cand({ kind: "readme" }), ctx())).toContain("past niet bij een website");
+    // PlotFlight's strategist only ever proposes for plotflight.com itself.
+    const pfTitle = { current: "", proposed: "Land listing video without a drone | PlotFlight", metric: "orders_30d" };
+    expect(proposalGates(cand({ page: "https://plotflight.com/pricing", ...pfTitle }), ctx("plotflight"))).toEqual([]);
+    for (const page of ["https://roamgem.com/costs", "https://plotflight.com.evil.io/pricing", "https://evil.io/?u=plotflight.com", "http://127.0.0.1/admin"])
+      expect(proposalGates(cand({ page, ...pfTitle }), ctx("plotflight")), page).toContain("pagina niet op de eigen site");
+    expect(proposalGates(cand({ page: "https://plotflight.com/pricing", ...pfTitle, metric: "trips_7d" }), ctx("plotflight"))).toContain('onbekende KPI "trips_7d"');
     expect(proposalGates(cand({ kind: "title", page: "https://apify.com/waypoint-data/top-sights-ranked" }), ctx("apify-store"))).toContain("past niet bij een store-listing");
     const c = ctx();
     c.open = [{ kind: "title", page: "https://roamgem.com/costs", proposed: "Road trip costs in Europe: tolls, vignettes and fuel | RoamGem" }];
@@ -111,6 +158,7 @@ describe("autonomy (CLAUDE.md, Autonomy widened 22 Dec): every visible change on
     expect(autonomyOf("roadgem", cand({ size: "big" }))).toBe("after-check");
     expect(autonomyOf("crash-explainer", cand())).toBe("after-check");
     expect(autonomyOf("apify-store", cand({ kind: "readme" }))).toBe("after-check");
+    expect(autonomyOf("plotflight", cand())).toBe("after-check");
   });
   it("shapes a stored proposal: approved by itself after the check, on every site", () => {
     const a = shapeProposal(cand(), { id: "mkt-roadgem~a1", agentId: "mkt-roadgem", businessId: "roadgem", critic: "ok", score: 7, now: NOW, bankUrls: new Set() });
@@ -146,14 +194,42 @@ describe("Jarne's to-do: real ranking data is his call (a new platform)", () => 
     expect(await jarneTodo("roadgem", { [RANKING_ENV[0]]: "x" })).toEqual([]);
     expect((await jarneTodo("roadgem", { [RANKING_ENV[1]]: "x" }))[0].detail).toMatch(/sleutel gevonden als BING_WEBMASTER_API_KEY/);
     expect(await jarneTodo("apify-store", {})).toEqual([]);
-    expect(TODO_PROVIDERS.filter((p) => p.module === "siteMarketing").map((p) => p.business)).toEqual(["crash-explainer", "roadgem"]);
+    expect(TODO_PROVIDERS.filter((p) => p.module === "siteMarketing").map((p) => p.business)).toEqual(["crash-explainer", "plotflight", "roadgem"]);
+  });
+
+  // Plain to-do wording (Jarne, 22 Dec): the title says what he does, where and with what; To-do priority: a level on each.
+  it("says concretely what to do and where, with a level: the key in Railway, then the site in Bing, then only Google", async () => {
+    const noKey = (await jarneTodo("plotflight", {}))[0];
+    expect(noKey).toMatchObject({ id: "seo-ranking-plotflight", section: "marketing", priority: "later", impact: 0, link: "https://www.bing.com/webmasters" });
+    expect(noKey.title).toMatch(/Railway/);
+    expect(noKey.title).toMatch(/service ai-workflow → Variables → BING_WEBMASTER_API_KEY/);
+    expect(noKey.title).toMatch(/plotflight\.com/);
+    // The key is there, but Bing does not know the site: that is the step, and it blocks every search number.
+    const notInBing = { ok: false, error: "plotflight.com staat niet in Bing Webmaster Tools van deze sleutel (2 site(s) gevonden)" };
+    const add = (await jarneTodo("plotflight", { BING_WEBMASTER_API_KEY: "x" }, undefined, notInBing))[0];
+    expect(add).toMatchObject({ id: "seo-ranking-plotflight", priority: "deze-week", impact: 1, link: "https://www.bing.com/webmasters" });
+    expect(add.title).toMatch(/^Voeg plotflight\.com toe in Bing Webmaster Tools/);
+    expect(add.title).toMatch(/bing\.com\/webmasters/);
+    expect(add.detail).toMatch(/BingSiteAuth\.xml/);
+    expect(add.detail).toMatch(/Claude/);
+    // Another Bing error (a timeout) is not Jarne's step.
+    const other = (await jarneTodo("plotflight", { BING_WEBMASTER_API_KEY: "x" }, undefined, { ok: false, error: "GetUserSites: HTTP 500" }))[0];
+    expect(other.title).toMatch(/Google Search Console/);
+    const runs = (await jarneTodo("plotflight", { BING_WEBMASTER_API_KEY: "x" }, undefined, { ok: true, error: null }))[0];
+    expect(runs.title).toMatch(/Google Search Console.*Bing loopt al/);
+    expect(runs).toMatchObject({ priority: "later", impact: 0 });
+    for (const it of [noKey, add, other, runs]) {
+      expect(it.title).not.toMatch(/^Voorstel/);
+      expect(it.title).not.toMatch(/seo-ranking|mkt-|strateeg/);
+      expect(["dringend", "deze-week", "later"]).toContain(it.priority);
+    }
+    expect(rankTodos([noKey, { ...add, id: "b" }]).map((x) => x.id)).toEqual(["b", "seo-ranking-plotflight"]);
   });
 });
 
 describe("agents and night schedule", () => {
   it("one agent per site, learning only, no chat tasks, three night jobs each between 02:00 and 05:30 and a free day check at 11 and 17 (Jarne, 21 Dec), without clashes", () => {
     const list = siteBusinesses();
-    expect(MKT_SLOTS.length).toBeGreaterThanOrEqual(list.length);
     for (const s of list) {
       const a = agents.get(s.agentId);
       expect(a?.businessId).toBe(s.businessId);
@@ -168,8 +244,45 @@ describe("agents and night schedule", () => {
         expect(clashes(x, SCHEDULE), x.cron).toEqual([]);
       }
     }
-    expect(marketingSchedule(siteBusinesses(BUSINESSES, [])).length).toBe(12);
-    expect(activeSchedule().filter((x) => x.agentId.startsWith("mkt-")).length).toBe(12);
+    expect(marketingSchedule(siteBusinesses(BUSINESSES, [])).length).toBe(16);
+    expect(activeSchedule().filter((x) => x.agentId.startsWith("mkt-")).length).toBe(16);
+  });
+
+  it("the three first strategists keep their hours; PlotFlight gets its own free ones (02:18, 02:23 and 02:28 belong to clipzss)", () => {
+    const of = (id: string) => SCHEDULE.filter((x) => x.agentId === id).map((x) => x.cron);
+    expect(of("mkt-apify-store")).toEqual(["3 2 * * *", "33 2 * * 3,6", "18 3 * * 0", "3 11,17 * * *"]);
+    expect(of("mkt-crash-explainer")).toEqual(["8 2 * * *", "38 2 * * 3,6", "23 3 * * 0", "8 11,17 * * *"]);
+    expect(of("mkt-roadgem")).toEqual(["13 2 * * *", "43 2 * * 3,6", "28 3 * * 0", "13 11,17 * * *"]);
+    expect(of("mkt-plotflight")).toEqual(["48 2 * * *", "58 2 * * 3,6", "8 3 * * 0", "48 11,17 * * *"]);
+    expect(SCHEDULE.find((x) => x.agentId === "mkt-plotflight" && x.type === "mkt_daily")?.label).toMatch(/02:48.*plotflight\.com/);
+  });
+
+  it("no strategist's job starts at the same minute as ANY other scheduled job, also with many more sites", () => {
+    const others = SCHEDULE.filter((x) => !x.agentId.startsWith("mkt-"));
+    const extra = (n: number): BusinessDefinition[] => Array.from({ length: n }, (_, i) => ({ id: `shop-${i}`, name: `Shop ${i}`, kind: "Shop", description: "x", phase: 5, channels: [], targetCents: [0, 0] as [number, number], plan: "", site: { kind: "website" as const, url: `https://shop${i}.example` } }));
+    for (const n of [0, 1, 2, 5]) {
+      // new businesses first in the list: the existing ones must not move, and nobody may clash
+      const sites = siteBusinesses([...extra(n), ...BUSINESSES], []);
+      const mkt = marketingSchedule(sites, others);
+      const all = [...others, ...mkt];
+      expect(mkt.length, `${n} extra`).toBe(sites.length * 4);
+      for (const x of mkt) {
+        expect(clashes(x, all), `${n} extra: ${x.agentId}:${x.type} ${x.cron}`).toEqual([]);
+        if (x.type !== "mkt_check") expect(nightTimes(x.cron), x.cron).toBe(true);
+      }
+      expect(mkt.filter((x) => x.agentId === "mkt-roadgem").map((x) => x.cron)).toEqual(["13 2 * * *", "43 2 * * 3,6", "28 3 * * 0", "13 11,17 * * *"]);
+      expect(mkt.filter((x) => x.agentId === "mkt-plotflight")[0].cron).toBe("48 2 * * *");
+      expect(new Set(mkt.map((x) => `${x.agentId}:${x.type}`)).size).toBe(mkt.length);
+    }
+    // A home slot that another job took meanwhile is not kept: the strategist moves to a free minute.
+    const taken = [...others, { cron: "48 2 * * *", agentId: "someone", type: "new_job", label: "", staleAfterMin: 60 }];
+    const moved = marketingSchedule(siteBusinesses(BUSINESSES, []), taken);
+    expect(moved.length).toBe(16);
+    for (const x of moved) expect(clashes(x, [...taken, ...moved]), x.cron).toEqual([]);
+    expect(moved.find((x) => x.agentId === "mkt-plotflight" && x.type === "mkt_daily")?.cron).not.toBe("48 2 * * *");
+    expect(moved.filter((x) => x.agentId === "mkt-roadgem")[0].cron).toBe("13 2 * * *");
+    // Without the other jobs it knows nothing to avoid: the scheduler always passes them (SCHEDULE above proves it).
+    expect(SCHEDULE.filter((x) => x.agentId.startsWith("mkt-"))).toEqual(marketingSchedule(siteBusinesses(), others));
   });
 });
 
