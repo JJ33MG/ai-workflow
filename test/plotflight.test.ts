@@ -259,7 +259,7 @@ describe("the examples gallery on the built site", () => {
     expect(html).toContain("no road frontage found in open data");
     expect(html).toMatch(/no FEMA map/i);
     expect(html).toContain('href="/order?package=land"');
-    expect(html).not.toMatch(/tomforde|owner name:|testimonial|★/i);
+    expect(html).not.toMatch(/m\/h located|owner name:|testimonial|★/i);
     const home = readFileSync(`${SITE}/index.html`, "utf8");
     expect(home).toMatch(/<a[^>]*href="\/examples"[^>]*>See more examples/);
     expect(home).toMatch(/<a class="nl" href="\/examples"/);
