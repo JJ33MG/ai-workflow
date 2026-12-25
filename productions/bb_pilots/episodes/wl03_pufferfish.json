@@ -1,0 +1,531 @@
+{
+ "n": 3,
+ "slug": "pufferfish",
+ "title": "Why a tiny pufferfish builds a giant sand circle",
+ "checked": "25 Dec 2026 (facts and first-person script)",
+ "ytTitle": "A tiny fish built this giant sand circle. Why? #shorts",
+ "hashtags": [
+  "animals",
+  "science",
+  "pufferfish"
+ ],
+ "tags": "pufferfish, pufferfish sand circle, mystery circle, underwater crop circle, white-spotted pufferfish, japan, amami oshima, fish nest, animal behavior, animal science, why do animals, wild logic, science",
+ "hooks": [
+  "I am a tiny fish. I built this.",
+  "People diving in Japan found giant shapes in the sand. I made them.",
+  "I am twelve centimetres long. My nest is two metres wide.",
+  "It took me nine days. No hands. Only fins.",
+  "Why would a tiny fish build a giant sand circle?"
+ ],
+ "description": "A tiny fish built this giant sand circle. A pufferfish from Japan explains it in its own words: what is the circle for?\n\nIn the 1990s, divers near the island of Amami Oshima in Japan found strange circles in the sand, about 2 metres wide. Nobody knew who made them. In 2011, scientists saw the builder: a small male pufferfish, about 12 centimetres long. He digs with his fins, and one circle takes 7 to 9 days. The circle is his nest: a place to lay eggs.\n\nHow it works, step by step:\n1. The male digs long lines in the sand.\n2. Every line points to the middle.\n3. Fine sand moves along the lines, to the middle.\n4. A female lays her eggs in the middle.\n\nThe lines are like tiny streets: the sand follows them to the middle.\n\nWhy it helps him: the circle collects fine sand in the middle, and females seem to prefer fine sand. So a female picks his nest and lays her eggs there. He never uses a circle twice: next time, he builds a new one.",
+ "analogy": "tiny streets: the lines of the nest are like little streets that fine sand follows to the middle",
+ "facts": [
+  {
+   "text": "In the 1990s (first in 1995), divers found mysterious circles about 2 m wide on the sandy seabed off Amami-Oshima Island, southern Japan; nobody knew what made them",
+   "sources": [
+    "Scientific Reports: Kawase, Okata & Ito 2013, \"Role of huge geometric circular structures in the reproduction of a marine pufferfish\" (doi 10.1038/srep02106)",
+    "Scientific Reports: Mizuuchi, Kawase et al. 2018, \"Simple rules for construction of a geometric nest structure by pufferfish\" (doi 10.1038/s41598-018-30857-0)"
+   ]
+  },
+  {
+   "text": "The builder, first seen at work in 2011, is a small male pufferfish (Torquigener albomaculosus, the white-spotted pufferfish) about 12 cm (120 mm, about 5 inches) long; the circle is about 2 m (about 7 feet) across",
+   "sources": [
+    "Scientific Reports: Kawase, Okata & Ito 2013, \"Role of huge geometric circular structures in the reproduction of a marine pufferfish\" (doi 10.1038/srep02106)",
+    "Smithsonian Magazine, \"Pufferfish Create Underwater Crop Circles When They Mate\" (4 Oct 2013)",
+    "BBC Science Focus, \"How mating pufferfish created one of the ocean's greatest mysteries\""
+   ]
+  },
+  {
+   "text": "The male digs the valleys (ditches) with his fins and body, in a radial direction around a flat centre; one circle takes 7 to 9 days",
+   "sources": [
+    "Scientific Reports: Kawase, Okata & Ito 2013, \"Role of huge geometric circular structures in the reproduction of a marine pufferfish\" (doi 10.1038/srep02106)",
+    "New Atlas, \"The mystery of Japan's underwater 'crop circles' has a romantic twist\"",
+    "Scientific Reports: Mizuuchi, Kawase et al. 2018, \"Simple rules for construction of a geometric nest structure by pufferfish\" (doi 10.1038/s41598-018-30857-0)"
+   ]
+  },
+  {
+   "text": "The circle is the male's nest, built to attract females; a female lays her eggs in the centre",
+   "sources": [
+    "Scientific Reports: Kawase, Okata & Ito 2013, \"Role of huge geometric circular structures in the reproduction of a marine pufferfish\" (doi 10.1038/srep02106)",
+    "Smithsonian Magazine, \"Pufferfish Create Underwater Crop Circles When They Mate\" (4 Oct 2013)",
+    "Scientific Reports: Mizuuchi, Kawase et al. 2018, \"Simple rules for construction of a geometric nest structure by pufferfish\" (doi 10.1038/s41598-018-30857-0)"
+   ]
+  },
+  {
+   "text": "The radial ditches make fine sand particles flow to and gather in the centre of the circle",
+   "sources": [
+    "Scientific Reports: Kawase, Okata & Ito 2013, \"Role of huge geometric circular structures in the reproduction of a marine pufferfish\" (doi 10.1038/srep02106)",
+    "Smithsonian Magazine, \"Pufferfish Create Underwater Crop Circles When They Mate\" (4 Oct 2013)"
+   ]
+  },
+  {
+   "text": "Fine sand in the nest is important in the female's choice of a mate (females seem to prefer fine sand)",
+   "sources": [
+    "Scientific Reports: Kawase, Okata & Ito 2013, \"Role of huge geometric circular structures in the reproduction of a marine pufferfish\" (doi 10.1038/srep02106)",
+    "New Atlas, \"The mystery of Japan's underwater 'crop circles' has a romantic twist\""
+   ]
+  },
+  {
+   "text": "The male never reuses a circle: for the next breeding cycle he builds a new one",
+   "sources": [
+    "Scientific Reports: Kawase, Okata & Ito 2013, \"Role of huge geometric circular structures in the reproduction of a marine pufferfish\" (doi 10.1038/srep02106)",
+    "New Atlas, \"The mystery of Japan's underwater 'crop circles' has a romantic twist\""
+   ]
+  }
+ ],
+ "music": 871,
+ "backdrop": "wl03_seabed",
+ "images": {
+  "wl03_circle": "Aerial top-down view of a huge ornate circular sand sculpture on a pale sandy sea floor, about two metres wide: a flat round centre surrounded by two rings of many radial ridges and grooves like the petals of a flower, one very small spotted brown pufferfish hovering just above the centre, clear blue subtropical water, soft sun rays from above.",
+  "wl03_fish": "Close-up portrait of a small, plump, sandy-brown pufferfish with small white spots, big round friendly eyes and tiny fins, hovering just above pale rippled sand on the sea floor, facing the viewer, clear blue water.",
+  "wl03_divers": "Two scuba divers hovering in clear blue water above a large round patterned sand circle with radial ridges on the sea floor, looking down at it in surprise, bubbles rising, soft sun rays.",
+  "wl03_seabed": "A wide, calm, pale sandy sea floor in clear blue subtropical water, a large round sand circle with radial ridges seen at a low angle in the distance, soft sun rays, a few small rocks, mysterious and quiet.",
+  "wl03_dig": "A small spotted brown pufferfish pressing its belly into pale sand and ploughing a straight groove, its tiny fins fluttering fast, a little cloud of sand swirling behind it, close-up low side view on the sea floor.",
+  "wl03_ditches": "Low-angle close-up along the sandy sea floor: many straight sand ridges and grooves running side by side and all pointing toward a flat smooth round patch of sand in the middle distance, like spokes of a wheel leading to its hub, clear blue water.",
+  "wl03_sand": "Macro close-up of very fine pale sand grains drifting in a gentle stream along a groove between two sand ridges on the sea floor, tiny grains floating in the water and glittering in the light.",
+  "wl03_female": "Two small spotted brown pufferfish side by side, close together, resting on the smooth flat fine sand at the centre of a round sand circle, radial sand ridges around them, tender calm moment, clear blue water.",
+  "wl03_start": "A small spotted brown pufferfish hovering alone above a completely flat, empty, pale sandy sea floor, looking at the empty sand ahead, wide shot, clear blue water, a slightly comic lonely mood."
+ },
+ "icons": {
+  "fish": [
+   "wl03_fish",
+   [
+    130,
+    370,
+    590,
+    830
+   ]
+  ],
+  "dig": [
+   "wl03_dig",
+   [
+    150,
+    430,
+    570,
+    850
+   ]
+  ],
+  "ditches": [
+   "wl03_ditches",
+   [
+    60,
+    200,
+    660,
+    800
+   ]
+  ],
+  "sand": [
+   "wl03_sand",
+   [
+    130,
+    500,
+    590,
+    960
+   ]
+  ],
+  "female": [
+   "wl03_female",
+   [
+    150,
+    390,
+    570,
+    810
+   ]
+  ]
+ },
+ "diagrams": {
+  "nest": {
+   "type": "definition",
+   "term": "NEST",
+   "bg": "wl03_female",
+   "rows": [
+    "a place an animal builds",
+    "to lay eggs"
+   ],
+   "result": "mine is made of sand"
+  },
+  "bars": {
+   "type": "bars",
+   "header": "ME AND MY NEST",
+   "bars": [
+    {
+     "label": "Me",
+     "value": 0.06,
+     "big": "12 cm",
+     "small": "long"
+    },
+    {
+     "label": "My nest",
+     "value": 1.0,
+     "big": "2 m",
+     "small": "wide"
+    }
+   ]
+  },
+  "steps": {
+   "type": "steps",
+   "header": "HOW MY NEST WORKS",
+   "recapHeader": "MY NEST COLLECTS FINE SAND",
+   "banner": "TO WIN A FEMALE",
+   "steps": [
+    {
+     "icon": "dig",
+     "label": "I dig long lines in the sand"
+    },
+    {
+     "icon": "ditches",
+     "label": "Every line points to the middle"
+    },
+    {
+     "icon": "sand",
+     "label": "Fine sand moves to the middle"
+    },
+    {
+     "icon": "female",
+     "label": "A female lays her eggs there"
+    }
+   ]
+  },
+  "chat": {
+   "type": "chat",
+   "header": "LIKE TINY STREETS FOR SAND",
+   "title": "Sand traffic",
+   "messages": [
+    {
+     "text": "Lines done. Sand, this way!",
+     "side": "left",
+     "icon": "fish",
+     "ring": "gold"
+    },
+    {
+     "text": "Following the line...",
+     "side": "right"
+    },
+    {
+     "text": "Arrived: the middle!",
+     "side": "right"
+    }
+   ]
+  },
+  "why": {
+   "type": "chain",
+   "header": "WHY IT HELPS ME",
+   "boxes": [
+    [
+     "My nest",
+     "collects fine sand",
+     "gold"
+    ],
+    [
+     "Females",
+     "like fine sand",
+     "white"
+    ],
+    [
+     "She lays eggs",
+     "in my nest",
+     "green"
+    ]
+   ]
+  }
+ },
+ "lines": [
+  {
+   "say": "I am a tiny fish. I built this.",
+   "cap": "I am a *tiny fish.* I built this.",
+   "shots": [
+    [
+     "img",
+     "wl03_circle",
+     {
+      "move": "out",
+      "focus": [
+       0.5,
+       0.5
+      ]
+     }
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "say": "Why so big? Let me show you.",
+   "cap": "Why so big? Let me *show you.*",
+   "shots": [
+    [
+     "img",
+     "wl03_fish",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "In Japan, people diving found big shapes in the sand.",
+   "cap": "In Japan, people diving found *big shapes* in the sand.",
+   "shots": [
+    [
+     "img",
+     "wl03_divers",
+     {
+      "move": "down"
+     }
+    ],
+    [
+     "img",
+     "wl03_seabed",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.4
+  },
+  {
+   "say": "It was me. A small pufferfish.",
+   "cap": "It was me. A small *pufferfish.*",
+   "shots": [
+    [
+     "img",
+     "wl03_fish",
+     {
+      "move": "in",
+      "flash": 1,
+      "shake": 0.4
+     }
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "say": "This is my nest.",
+   "cap": "This is my *nest.*",
+   "shots": [
+    [
+     "img",
+     "wl03_female",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.3
+  },
+  {
+   "say": "A nest is a place to lay eggs.",
+   "cap": "*Nest* = a place to lay eggs.",
+   "shots": [
+    [
+     "dia",
+     "nest",
+     null
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "say": "I am about twelve centimetres long.",
+   "cap": "I am about *12 cm* long. (5 inches)",
+   "shots": [
+    [
+     "dia",
+     "bars",
+     1
+    ]
+   ],
+   "pause": 0.35
+  },
+  {
+   "say": "My nest is two metres wide.",
+   "cap": "My nest is *2 metres* wide. (7 feet)",
+   "shots": [
+    [
+     "dia",
+     "bars",
+     2
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "It takes me seven to nine days.",
+   "cap": "It takes me *7 to 9 days.*",
+   "shots": [
+    [
+     "img",
+     "wl03_dig",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "tag": "7-9 DAYS",
+   "pause": 0.5
+  },
+  {
+   "say": "So how does it work?",
+   "cap": "So *how* does it work?",
+   "shots": [
+    [
+     "img",
+     "wl03_circle",
+     {
+      "move": "in",
+      "focus": [
+       0.5,
+       0.5
+      ]
+     }
+    ]
+   ],
+   "pause": 0.45
+  },
+  {
+   "say": "One. I dig long lines in the sand.",
+   "cap": "1. I *dig long lines* in the sand.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     1
+    ]
+   ],
+   "pause": 0.55
+  },
+  {
+   "say": "Two. Every line points to the middle.",
+   "cap": "2. Every line *points to the middle.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     2
+    ]
+   ],
+   "pause": 0.55
+  },
+  {
+   "say": "Three. Fine sand moves along the lines, to the middle.",
+   "cap": "3. *Fine sand* moves along the lines, to the middle.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     3
+    ]
+   ],
+   "pause": 0.55
+  },
+  {
+   "say": "Four. A female lays her eggs in the middle.",
+   "cap": "4. A female *lays her eggs* in the middle.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     4
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "The lines are like tiny streets. Sand follows them.",
+   "cap": "The lines are like *tiny streets.* Sand follows them.",
+   "shots": [
+    [
+     "dia",
+     "chat",
+     null
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "And females seem to like fine sand.",
+   "cap": "And females seem to like *fine sand.*",
+   "shots": [
+    [
+     "img",
+     "wl03_sand",
+     {
+      "move": "right"
+     }
+    ]
+   ],
+   "pause": 0.4
+  },
+  {
+   "say": "So she picks my nest, and lays her eggs.",
+   "cap": "So she picks *my nest*, and lays her eggs.",
+   "shots": [
+    [
+     "dia",
+     "why",
+     null
+    ]
+   ],
+   "pause": 0.9
+  },
+  {
+   "say": "Next time, I build a new one. Exhausting.",
+   "cap": "Next time, I build a *new one.* Exhausting.",
+   "shots": [
+    [
+     "img",
+     "wl03_start",
+     {
+      "move": "in"
+     }
+    ],
+    [
+     "img",
+     "wl03_dig",
+     {
+      "move": "left"
+     }
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "Remember: my nest collects fine sand for a female.",
+   "cap": "Remember: my nest *collects fine sand* for a female.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     "recap"
+    ],
+    [
+     "img",
+     "wl03_circle",
+     {
+      "move": "down"
+     }
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "Which animal should talk next?",
+   "cap": "Which animal should talk *next?*",
+   "shots": [
+    [
+     "img",
+     "wl03_fish",
+     {
+      "move": "out"
+     }
+    ]
+   ]
+  }
+ ],
+ "narrator": {
+  "voice": "jm_kumo",
+  "pitch": 1.0,
+  "speed": 0.9,
+  "accentNote": "Japanese: the white-spotted pufferfish lives off Amami-Oshima Island in southern Japan. jm_kumo (the only male Japanese Kokoro voice; the builder is a male), pitch 1.0, speed 0.9. In a speech-recognition test (pocketsphinx) on the first script jm_kumo kept 73% of the words clean and 55% with noise, close to the clarity reference bm_lewis (78% / 59%); jf_gongitsune 75% / 56%, jf_nezumi 52%, jf_alpha 24%, jf_tebukuro 43%. The words this voice blurs were written out of the spoken script: circle (heard as 'so-called') -> nest, divers -> people diving, ditches -> lines, fins dropped, funnel -> tiny streets; 'circle' stays in the title and description only."
+ }
+}

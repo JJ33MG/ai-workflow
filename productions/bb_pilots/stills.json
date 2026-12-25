@@ -118,5 +118,59 @@
   "prompt": "Three ordinary brown horses with plain brown horse heads standing side by side in a green meadow, each wearing a horse blanket over its body only: the left blanket plain black, the middle blanket plain white, the right blanket black-and-white zebra-striped. The horses' heads, manes and legs are plain brown, not striped.",
   "episode": 2,
   "cents": 2
+ },
+ "wl03_circle": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-a830837e2a52d236.jpg",
+  "prompt": "Aerial top-down view of a huge ornate circular sand sculpture on a pale sandy sea floor, about two metres wide: a flat round centre surrounded by two rings of many radial ridges and grooves like the petals of a flower, one very small spotted brown pufferfish hovering just above the centre, clear blue subtropical water, soft sun rays from above.",
+  "episode": 3,
+  "cents": 2
+ },
+ "wl03_dig": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-88473d77f0e2d0f5.jpg",
+  "prompt": "A small spotted brown pufferfish pressing its belly into pale sand and ploughing a straight groove, its tiny fins fluttering fast, a little cloud of sand swirling behind it, close-up low side view on the sea floor.",
+  "episode": 3,
+  "cents": 2
+ },
+ "wl03_ditches": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-f916decededbea65.jpg",
+  "prompt": "Low-angle close-up along the sandy sea floor: many straight sand ridges and grooves running side by side and all pointing toward a flat smooth round patch of sand in the middle distance, like spokes of a wheel leading to its hub, clear blue water.",
+  "episode": 3,
+  "cents": 2
+ },
+ "wl03_divers": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-cb9492edde47f997.jpg",
+  "prompt": "Two scuba divers hovering in clear blue water above a large round patterned sand circle with radial ridges on the sea floor, looking down at it in surprise, bubbles rising, soft sun rays.",
+  "episode": 3,
+  "cents": 2
+ },
+ "wl03_female": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-11bcf713217482df.jpg",
+  "prompt": "Two small spotted brown pufferfish side by side, close together, resting on the smooth flat fine sand at the centre of a round sand circle, radial sand ridges around them, tender calm moment, clear blue water.",
+  "episode": 3,
+  "cents": 2
+ },
+ "wl03_fish": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-94f46aa752886c9f.jpg",
+  "prompt": "Close-up portrait of a small, plump, sandy-brown pufferfish with small white spots, big round friendly eyes and tiny fins, hovering just above pale rippled sand on the sea floor, facing the viewer, clear blue water.",
+  "episode": 3,
+  "cents": 2
+ },
+ "wl03_sand": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-139cbb5f0ae07b9c.jpg",
+  "prompt": "Macro close-up of very fine pale sand grains drifting in a gentle stream along a groove between two sand ridges on the sea floor, tiny grains floating in the water and glittering in the light.",
+  "episode": 3,
+  "cents": 2
+ },
+ "wl03_seabed": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-ff2a8573708990c8.jpg",
+  "prompt": "A wide, calm, pale sandy sea floor in clear blue subtropical water, a large round sand circle with radial ridges seen at a low angle in the distance, soft sun rays, a few small rocks, mysterious and quiet.",
+  "episode": 3,
+  "cents": 2
+ },
+ "wl03_start": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-2a9cc4d7b324ce7a.jpg",
+  "prompt": "A small spotted brown pufferfish hovering alone above a completely flat, empty, pale sandy sea floor, looking at the empty sand ahead, wide shot, clear blue water, a slightly comic lonely mood.",
+  "episode": 3,
+  "cents": 2
  }
 }
