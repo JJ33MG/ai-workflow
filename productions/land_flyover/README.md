@@ -302,3 +302,109 @@ have houses within 200 m, so the camera looks 60-70° down.
 Limits: the photo and the height model stop at the regional border (a parcel within ~6 km of Wallonia, Brussels or
 the Netherlands gets an empty far ground); winter photos mean bare trees and long shadows; the flood shares come from
 ~40 sample points, not from polygons; `make_sheet.py` prints US Letter.
+
+## Netherlands (`nl_order.py`, `nl_pdok.py`, 25 Dec)
+
+The same product from the Dutch national open data platform PDOK. No keys, two official hosts.
+
+```
+python3 nl_order.py --kad "BSR00 I 258" --out out/nl_beemster_polder/                  # scene + dossier + A4 sheet, no film
+python3 nl_order.py --kad "Beemster I 258" --out out/nl_x/                              # kadastrale gemeente by name
+python3 nl_order.py --lat 52.5623 --lon 4.9341 --out out/nl_x/                          # the parcel under a point
+python3 nl_order.py --kad "<code> <sectie> <nr>" --out out/nl_home_<gemeente>/ --public-sample   # a home we publish
+python3 nl_order.py --kad "BSR00 I 258" --out out/nl_beemster_polder/ --film            # the full order (videos, QA); not run yet
+python3 nl_order.py --kad "<code> <sectie> <nr>" --out out/nl_home_vijfheerenlanden/ --public-sample --film
+python3 hero_photo.py nl_beemster_polder out/nl_beemster_polder/hero_3200.jpg --r 8.5 --pitch 50 --az 215 --fill 0.06 --haze-top 0.10
+python3 test_nl_pdok.py
+```
+
+- A parcel is asked for by its kadastrale aanduiding: kadastrale gemeente (its 5-character code like `BSR00`, or its
+  name), sectie, perceelnummer. The kadastrale gemeente is not the municipality (Beemster lies in Purmerend).
+- Without `--film`: as in Flanders. The kept scene is `$PF_CACHE/work/<out dir name>/build` (33-38 MB, with
+  `order.json` and `geo.json` beside it); `facts.json`, `overlay.json` (the film's texts, already checked against
+  `film_v2.py`'s rules without rendering), `sheet_view.jpg` and `property_sheet.pdf` go into `--out`. A scene takes
+  about 3 minutes and ~0.4 GB of downloads, deleted after the build.
+- `--film` copies no film code. Like `be_order.film()` it runs `make_order.main()` on the kept scene with the Texas
+  lookups and texts replaced (parcel, imagery plan, elevation lists, UTM zone 31 or 32, facts, moments, credits,
+  length, drawings, privacy check, sheet rows and title); `qa.py` is started through `nl_order.py --qa`. The masks and
+  the local geometry are `be_order.py`'s own functions (`local_geo`, `flemish_masks`, `film_geo`), and the shared text
+  and geometry helpers are `be_flanders.py`'s (`nl_pdok.BE_NAMES`). `test_nl_pdok.py` fails when one of those names, or
+  one of the names `be_order.py` replaces in `make_order.py`, `fetch.py` or `film_v2.py`, is gone.
+- Language and units: English, metric, the official Dutch term beside its gloss ("Zoning · bestemming", "sloot",
+  "beschermingszone A"). Heights are NAP; "below sea level" is only said when the whole lot (98th percentile) is.
+- Scene: RD New sources, warped to UTM by `prep.py`. The photo is fetched pixel for pixel at 8 cm (49 WMS requests of
+  2,500 px for a normal lot) and averaged by `prep.py` into the near texture, which is 8192 px over 1.24 km = 15 cm a
+  texel. So the film and the stills show 15 cm, not 8 cm: showing the full 8 cm needs a finer near texture in
+  `prep.py` (a 660 m near level, or 16384 px), which was not changed here.
+
+### The Dutch moments (`nl_pdok.moments`, `show_for`)
+
+| Shot | Moment | On screen (Beemster polder / the dike house) | Drawn on the land |
+|---|---|---|---|
+| A | title | Purmerend · Noord-Holland, Netherlands / 4.25 ha of land in Purmerend | the outline |
+| B | size · perceelgrootte | 4.25 ha / 42,460 m² in the cadastre. No building on it. | a light fill |
+| B | the house · bouwjaar (a home) | Built in 1975 / 182 m² of floor area. About 8 m high. | – |
+| B | road frontage | ≈ 235 m / Along Hobrederweg. | the frontage edge |
+| C | elevation · hoogte (NAP) | 4.0 m below sea level / −4.1 to −3.8 m NAP. NAP is the Dutch sea-level datum. | – |
+| C | water · sloot | ≈ 830 m of ditch / Boundary that runs along a ditch (sloot). Water board: … | the ditch edge as a pale blue line |
+| C | dikes · waterkering | Kept dry by dikes and pumps / A polder below sea level; … (peilgebied Beemster). Not a flood-risk rating. — home: In the protection zone of a dike / The lot lies in the beschermingszone A of a primary dike. Building or digging needs a permit from Waterschap Rivierenland. Not a flood-risk rating. | the protection zone as a hatch |
+| D | zoning · bestemming | Agricultural / Bestemmingsplan: Agrarisch. Zoned for farming, not for housing. — home: Residential / 77% Wonen, 22% Tuin. Building height up to 10 m, eaves up to 6 m. | a split lot in two colours with "77% housing", "22% garden" |
+| D | nature · Natura 2000 | share on the lot, or the nearest area within 1 km ("matters for a permit (nitrogen)") | the part on the lot |
+| D | heritage · erfgoed | UNESCO World Heritage / Droogmakerij De Beemster. | – |
+| D | use · gewas (land) | Arable land / Registered crop in 2025: Knoflook (garlic). | – |
+| E | still to request · op te vragen | Not on PDOK / Title, mortgages, easements (Kadaster) · Flood depth maps (LIWO) · Rules since 2024 (Omgevingsloket) · Soil reports (bodemloket.nl) · a home: tax value and energielabel | – |
+
+Past 66 s moments drop in `V2_DROP` order (terrain, crop, water, nature, heritage, building); the polder film plans at
+64 s with all of them, the house at 66 s without its ditch and Natura 2000 moments.
+
+### Sources (checked 25 Dec 2026 with GetCapabilities / the OGC API pages)
+
+| Host | Service · layer or collection | Gives | Resolution · licence |
+|---|---|---|---|
+| service.pdok.nl | `hwh/luchtfotorgb/wms/v1_0` · `Actueel_orthoHR` (also `2021…2026_orthoHR`, `Actueel_ortho25`, `2016…2025_ortho25`, `2026_quickortho25`; the same layers as WMTS) | spring aerial photo; `photo_year()` finds the flight year by comparing with the year layers (2026 for both samples) | 8 cm (HR) / 25 cm; JPEG only, max 2,500 px a request; capabilities: no fees, no constraints. CC BY 4.0 by the regions doc, not re-read here (www.pdok.nl is not open) |
+| service.pdok.nl | `rws/ahn/wcs/v1_0` · `dtm_05m`, `dsm_05m` (WMS with the same layers; `scalesize` gives coarser grids) | terrain and surface height against NAP; no value under water and buildings (`fill_gaps`); building height = DSM − DTM (`height_from`) | 0.5 m · CC0 |
+| service.pdok.nl | `kadaster/ruimtelijke-plannen/wms/v1_0` · enkelbestemming, dubbelbestemming, bouwvlak, maatvoering, bestemmingsplangebied (GetFeatureInfo answers with the polygons) | zoning, double zonings, building envelope, maximum building and eaves height, plan name, date and status | plan polygons · CC0 |
+| service.pdok.nl | `rws/overstromingen-risicogebied/wms/v1_0` · NZ.RiskZone | EU flood-risk area (ROR) and its type | national outline · CC0 |
+| service.pdok.nl | `bzk/bro-bodemkaart/wms/v1_0` · soilarea | soil map unit | 1:50,000 · CC0 |
+| api.pdok.nl | `kadaster/brk-kadastrale-kaart/ogc/v1` · perceel (filters `akr_kadastrale_gemeente_code_waarde`, `kadastrale_gemeente_waarde`, `sectie`, `perceelnummer`, or bbox) | parcel polygon, kadastrale gemeente, sectie, nummer, registered size (kadastrale grootte) | cadastral map · CC0 [M: licence read from the regions doc] |
+| api.pdok.nl | `kadaster/bag/ogc/v2` · pand, verblijfsobject, adres | footprint, bouwjaar, status, use, floor area, address | surveyed |
+| api.pdok.nl | `lv/bgt/ogc/v1` · waterdeel, wegdeel, ondersteunendwegdeel, ondersteunendwaterdeel | ditches on the boundary; road and verge surfaces (so the road's own parcel does not block the frontage) | surveyed, dm |
+| api.pdok.nl | `rws/nationaal-wegenbestand-wegen/ogc/v1` · wegvakken | road centrelines with street name and kind | CC0 |
+| api.pdok.nl | `brt/top10nl/ogc/v1` · waterdeel_vlak, waterdeel_lijn | named water (the Lek) | 1:10,000 |
+| api.pdok.nl | `kadaster/brk-bestuurlijke-gebieden/ogc/v1` · gemeentegebied | municipality and province | – |
+| api.pdok.nl | `hwh/waterschappen-keringen-imwa`, `-zoneringen-imwa`, `-waterbeheergebieden-imwa` (`ogc/v1`) · waterkering, beschermingszone, waterstaatswerkwaterkering, peilgebied | nearest dike with its category, the dike's protection zone on the lot, water board and water-level area | CC BY-SA 4.0 |
+| api.pdok.nl | `rvo/natura2000/ogc/v1`, `rce/beschermde-gebieden-cultuurhistorie/ogc/v1`, `kadaster/brk-publiekrechtelijke-beperkingen-wkpb/ogc/v1` | Natura 2000 (on the lot and the nearest), rijksmonument / protected townscape / UNESCO, registered public-law restrictions | public domain / CC BY 4.0 |
+| api.pdok.nl | `rvo/gewaspercelen/ogc/v1` · brpgewas; `rvo/indicatieve-aandachtsgebieden-funderingsproblematiek/ogc/v1` | registered crop of the last year; foundation-risk indication per postcode area (homes) | CC BY 4.0 |
+
+Also on PDOK and not used yet: the locatieserver (`api.pdok.nl/bzk/locatieserver/search/v3_1`, address to
+coordinates), 3D Basisvoorziening (download links only, on `download.pdok.nl`), CBS wijken en buurten, nationale
+parken, wetlands. `api.pdok.nl/index.json` lists every API.
+
+### Not on PDOK, and how the sheet says it
+
+| Fact | Where it is | Sheet / film wording |
+|---|---|---|
+| Flood depth and chance per scenario | LIWO (basisinformatie-overstromingen.nl), risicokaart.nl, klimaateffectatlas.nl: hosts not open here | "Flood depths and chances per scenario: LIWO …, not a PDOK service. This is not a flood-risk rating." The dike and ROR facts are never called a rating and never say safe |
+| Rules changed since 1 Jan 2024 (omgevingsplan) | Omgevingsloket / DSO (omgevingswet.overheid.nl, ruimte.omgevingswet.overheid.nl; needs a key) | "later changes are only in the Omgevingsloket …, not on PDOK" |
+| Title, mortgages, easements, purchase price | Kadaster (paid extract) | "Op te vragen: … Kadaster (paid extract) or notary" |
+| WOZ value | wozwaardeloket.nl | sheet of a home: "WOZ value: wozwaardeloket.nl or the owner"; never in a film |
+| Energielabel | ep-online.nl | "energielabel: ep-online.nl or the seller" |
+| Soil contamination | bodemloket.nl | "Soil contamination reports: bodemloket.nl, not on PDOK" |
+| Natuurnetwerk Nederland | the provinces | "NNN: province, not on PDOK" |
+| Building models (roof shapes) | 3DBAG (data.3dbag.nl, api.3dbag.nl) | not needed for the height: AHN DSM − DTM gives it |
+| Schools, shops, stations | not in these services | not on the sheet |
+
+### The two kept samples
+
+| Slug | What | Still |
+|---|---|---|
+| `nl_beemster_polder` | BSR00 I 258, Purmerend (Noord-Holland): 4.25 ha of arable land in the Beemster polder, 4.0 m below sea level (−4.1 to −3.8 m NAP), 830 m of boundary along ditches, 235 m on a tree-lined road, Agrarisch, UNESCO World Heritage (Droogmakerij De Beemster), crop 2025 garlic, no building | `hero_photo.py nl_beemster_polder <out> --r 8.5 --pitch 50 --az 215 --fill 0.06 --haze-top 0.10` |
+| `nl_home_vijfheerenlanden` | a detached house of 1975 on 2,253 m² at the foot of the Lek dike in Vijfheerenlanden (Utrecht): 182 m² floor area, about 8 m high, whole lot in beschermingszone A of a primary dike, 77% Wonen + 22% Tuin, building height up to 10 m, Natura 2000 at 255 m, no public road on its boundary in the NWB (the film says: check the right of way). Public sample: the aanduiding, the address and the village are only in its private `facts.json` and sheet (marked PRIVATE) | `hero_photo.py nl_home_vijfheerenlanden <out> --r 16 --pitch 64 --az 170 --fill 0.05 --line 1.2` |
+
+Privacy of a published home (`nl_pdok.sample_leaks`): only the municipality. No street, house number, postcode,
+village (woonplaats or kadastrale gemeente), kadastrale aanduiding, WOZ or price in any text of the film.
+
+Limits: the photo and AHN stop at the national border (a parcel within ~7 km of Belgium or Germany gets an empty far
+ground); spring photos mean bare trees and long shadows; the zoning is read at 9-16 points (the polygons come with the
+answers, so shares are exact, but a zone that no point hits is missed); the elevation is the 2nd to 98th percentile of
+the measured ground on the lot.
