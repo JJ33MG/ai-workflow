@@ -118,12 +118,27 @@ From a video on the new rules for faceless channels. How they apply here:
 Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
 - 24 Dec (stats read 24 Dec 00:41 UTC; channel 35 videos, 1,270 views, 2 subscribers): no Wild Logic Short is live yet
   (newest upload is still the aviation Short of 22 Dec, 16 views), so there are no Wild Logic numbers to learn from yet.
+- 25 Dec (stats read 25 Dec 00:41 UTC; channel 1,279 views, 2 subscribers): the first Wild Logic Short is live, the
+  zebra (ep 2, public since 24 Dec 17:00 UTC): 2 views, 0 likes in its first 7.7 hours, no traffic sources yet. The 36
+  aviation videos are private now, so the zebra is the channel's only public video. Too early and too small to
+  judge a hook; the crow (ep 1 remake) is in the library but not posted yet. Read again when 3+ Shorts are 48 h old.
 - **Hook log.** Ep 2 zebras (24 Dec): "Scientists dressed horses in zebra-striped coats." (spoken line 1, 2.8 s);
   picture: a brown horse in a zebra-striped coat with flies around it. Candidates: (1) this one; (2) "Flies land on
   zebras less than a quarter as often as on horses. Why?"; (3) "Zebra stripes are a terrible runway, for flies.";
   (4) "This horse is wearing a zebra costume. Watch the flies."; (5) "Why do zebras have stripes? Ask a horse fly."
   Picked (1): a strange, concrete image that raises the question at once, and the picture shows it; (2) is a number
   without a picture, (3) and (5) are clever but abstract, (4) needs the viewer to wait.
+- **Hook log.** Ep 3 pufferfish (25 Dec): "I am a tiny fish. I built this." (spoken line 1, 2.3 s); picture: the
+  2 m sand circle from above with the tiny fish in its centre. Candidates: (1) this one; (2) "People diving in Japan
+  found giant shapes in the sand. I made them."; (3) "I am twelve centimetres long. My nest is two metres wide.";
+  (4) "It took me nine days. No hands. Only fins."; (5) "Why would a tiny fish build a giant sand circle?". Picked
+  (1): 8 short words, first person, and the picture carries the size contrast; (3) is numbers before a picture.
+- **Japanese voices (25 Dec, ep 3).** Read back with pocketsphinx at speed 0.9, pitch 1.0: jm_kumo kept 73% of the
+  words (55% with noise), jf_gongitsune 75%/56%, the reference bm_lewis 78%/59% on the same script; jf_nezumi 52%,
+  jf_tebukuro 43%, jf_alpha 24% are unusable. jm_kumo blurs l/r and f words: "circle" came back as "so-called" 5 of
+  5 times (bm_lewis: 1 miss), "divers", "ditches", "fins", "funnel" were lost too. Fix that worked: write those
+  words out of the spoken script (nest, people diving, lines, tiny streets) and keep them for title and description.
+  For a non-native Kokoro voice, test the key noun of the episode first and choose the script's words by the voice.
 
 ## The Sticks
 
@@ -411,6 +426,16 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
 
 - 20 Dec (stats 19 Dec 23:41 UTC, 14 Shorts live, 3 subscribers, 5,669 views): the channel took off on 18-19 Dec. The four Shorts of 18-19 Dec got 850-1,190 views within 1-2 days (neutron-star teaspoon 1,190, walk to the Moon 1,139, everyone jumps 1,080, coin from the Space Station 847), against 130-370 for 13-17 Dec, except "Earth twice as wide" (1,252, 51% watched). They share a hook with one everyday thing against something enormous (a teaspoon, a walk, a jump, a coin), so new questions start from a small familiar action or object at a giant scale (ep40 a shout, ep41 sunlight, ep42 a coin from the Burj Khalifa). Watched share (avgPercent) is not yet in for 18-19 Dec; the best so far are the Moon disappearing (113%, replays) and the Sun disappearing (95%): the "it vanishes" twist keeps people to the end.
 - 24 Dec 2026 (stats 03:00 UTC): What If at 15,976 views and 10 subscribers (23 Dec: 12,669 / 9). Night of 24 Dec made ep 56-60 as labelled tests to fill the gaps in W1/W2/W4/W5/W6: 56 W4 short (gravity off, 45 s), 57 W2 body + W6 choice (cells in a line), 58 W1 claim opening without "What if" (rice per day), 59 W5 no subscribe line (Moon falls), 60 W4 short + W6 choice (heartbeats as steps). Judge them at 48 h against the 12:45/17:30 averages.
+- 25 Dec 2026 (stats 01:41 UTC): 28 Shorts + 1 compilation, 18,023 views, 11 subscribers (24 Dec: 15,976 / 10). The
+  floor broke on 23 Dec: every Short from 18 Dec up to 23 Dec 11:45 UTC landed at 1,010-1,379, but the six after it are
+  far lower at the same or older age: lightning 386 (35 h), Milky Way 340 (31 h), Everest stairs 469 (28 h), ray of
+  light 217 (13 h), Sun as a basketball 270 (10 h), car straight up 156 (7 h). What changed on 23 Dec: the hour
+  rotation started (15:30, 22:00, 23:30 Prague instead of 17:30/20:30), a 4th upload went out that day, three of the
+  six have a two-part title ("...? How long ...?"), and it is Christmas for a US audience (86%). One cause cannot be
+  picked from six Shorts: the optimiser judges slots at 6 per group. Watch W3's stop rule (3 days under 800 on
+  average = back to 2 a day, decision 29 Dec) and keep titles to ONE question. Night of 25 Dec made ep 61-65 on the
+  optimiser's five arms: 61 short <=45 s (gold in one cube), 62 choice ending (every road in one line), 63 opening
+  without "What if" (weight of a cloud), 64 disappears (oceans leave their salt), 65 body (body heat vs the Sun).
 
 ## clipzss
 
