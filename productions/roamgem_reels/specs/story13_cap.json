@@ -1,0 +1,5 @@
+{ "trip_id": "cmy2gbvjn00nq11ahhw7v1e9m",
+  "shots": [ { "name": "day1", "day": 1, "targets": {
+    "chip": "Skip the toll roads and save about €12", "chip2": "About 1 h 30 min longer", "chip3": "Plus finds the cheapest route", "title": "Bologna to Pienza#0",
+    "daytitle": "Bologna to Pienza#1", "costsHead": "Costs today#0", "petrol": "Petrol", "tolls": "Tolls#0", "hotel": "Hotel tonight",
+    "dayTotal": "Day total#0", "a1": "Depart Bologna and drive south via A1 motorway", "monte": "Explore Montepulciano old town", "monteDesc": "Stroll the hilltop Renaissance town", "pienza": "Arrive in Pienza and settle into your hotel" } } ] }
