@@ -10,7 +10,7 @@ million tonnes: 2,000 times more than the cloud's water. Every number two ways i
 The camera: the cloud set down next to the Burj Khalifa, one cubic metre next to a person, the count to 500 tonnes,
 a balance with 100 elephants and a jumbo jet, 50 droplets along one millimetre, droplets sinking in rising air, then
 two bars (water against air). Earlier answers stay as small chips under the title; light sky and green; the red ball
-marks the answer. The "WHAT IF…" header stays on screen; only the spoken hook and the title drop the words.
+marks the answer. Header "TRUE OR FALSE?" instead of "WHAT IF…" (the claim hook, as in ep53).
 (Episode 37 was all the water in the sky falling at once: none of its numbers or its angle are used here.)
 Test: hook=zonder-what-if; topic=schaal; end=volgende
 Hook (5 candidates, picked the first: a flat claim, a soft everyday thing against the heaviest animal, and it begs
@@ -293,7 +293,7 @@ def card(d, kk):
         d.text((x, 1641), lab, font=fit(d, lab, "SemiBold", 30, 400), fill=GREY, anchor="mm")
     d.text((W / 2, 1718), STAGES[kk][5], font=fit(d, STAGES[kk][5], "SemiBold", 40, W - 240), fill=INK, anchor="mm")
 
-def header(d, txt="WHAT IF…"):
+def header(d, txt="TRUE OR FALSE?"):
     d.text((W / 2, 110), txt, font=font("ExtraBold", 54), fill=INK, anchor="mm")
 
 def frame(args):
