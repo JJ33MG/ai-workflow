@@ -16,8 +16,10 @@ sys.path.insert(0, HERE)
 import fetch
 from legal_desc import clean_legal_desc, legal_desc_for_sheet
 from public_sample import private_terms, overlay_texts, sample_leaks
+import film_v2
 import geopandas as gpd
-from shapely.geometry import mapping, Polygon
+from shapely.geometry import mapping, Polygon, shape
+from shapely.ops import linemerge
 
 T_TOTAL = 46
 MUSIC = 'https://assets.mixkit.co/music/184/184.mp3'
@@ -51,7 +53,8 @@ def three_dir():
 
 
 def node_env():
-    return dict(os.environ, NODE_PATH=subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip(), PF_THREE=three_dir())
+    return dict(os.environ, NODE_PATH=subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip(), PF_THREE=three_dir(),
+                PF_FONTS=fonts_dir())
 
 
 def money(v):
@@ -142,6 +145,7 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
         tx = ex.submit(fetch.tax_rates, fips)
         nt = ex.submit(fetch.nearest_things, lon, lat, poly_utm, epsg)
         rd = ex.submit(fetch.roads_near, lon, lat, epsg, max(0.012, sc['radius_m'] / 60000))
+        bd = ex.submit(fetch.buildings_near, lon, lat, poly_utm, epsg)
         for k, fut in (('flood', fl), ('soil', so), ('tax', tx), ('near', nt), ('roads', rd)):
             try:
                 f[k] = fut.result()
@@ -149,6 +153,7 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
                 print('fact failed', k, e)
                 f[k] = None
     roads = f.pop('roads', None)
+    geo = {}                            # shapes the film draws on the land (local metres); never written to facts.json
     f['frontage_m'], f['access_road'] = 0.0, None
     if roads is not None and len(roads):
         bad = {'footway', 'path', 'cycleway', 'steps', 'pedestrian', 'bridleway', 'track'}
@@ -156,12 +161,24 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
         reach = frontage_reach(sc['radius_m'])
         near = r[r.distance(poly_utm) < 30]
         if len(near):
-            f['frontage_m'] = float(poly_utm.exterior.intersection(near.union_all().buffer(reach)).length)
+            edge = poly_utm.exterior.intersection(near.union_all().buffer(reach))
+            f['frontage_m'] = float(edge.length)
+            geo['frontage'] = local_lines(edge, poly_utm.centroid)
             nn = near.assign(d=near.distance(poly_utm), L=[poly_utm.exterior.intersection(g.buffer(reach)).length for g in near.geometry])
             nn = nn[nn.name.notna()].groupby('name').L.sum().sort_values(ascending=False)
             nn = nn[nn > 10]
             f['access_road'] = nn.index[0] if len(nn) else None
             f['access_roads'] = list(nn.index[:2])
+    try:
+        n = bd.result()
+        if n is not None and f.get('near') is not None:
+            f['near']['buildings_200m'] = n
+    except Exception as e:
+        print('fact failed buildings', e)
+    sfha = (f.get('flood') or {}).pop('_sfha_geom', None)
+    if sfha:
+        geo['sfha'] = gpd.GeoSeries([shape(sfha)], crs=4326).to_crs(epsg).iloc[0].intersection(poly_utm)
+    f['_geo'] = geo
     town = (f.get('near') or {}).get('town')
     if town:
         try:
@@ -174,6 +191,59 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
         f['tax_est'] = [round(f['market_value'] * min(rates) / 100, -1), round(f['market_value'] * max(rates) / 100, -1)]
     f['fire'] = {'status': 'not fetched', 'note': 'USFS Wildfire Risk image services (imagery.geoplatform.gov) are not reachable from the render host'}
     return f
+
+
+def local_lines(geom, centre, min_m=3.0):
+    """A (multi)line as lists of [x, y] in metres from the parcel centre: the frontage edge the film highlights."""
+    parts = [g for g in getattr(geom, 'geoms', [geom]) if g.geom_type in ('LineString', 'LinearRing') and g.length > 0]
+    if not parts:
+        return []
+    merged = linemerge(parts) if len(parts) > 1 else parts[0]
+    lines = [g for g in getattr(merged, 'geoms', [merged]) if g.length >= min_m]
+    return [[[round(x - centre.x, 1), round(y - centre.y, 1)] for x, y in g.simplify(0.5).coords] for g in lines]
+
+
+def land_mask(build, sc, sfha):
+    """mask.png for the scene: red = gentle ground (prep.py's gentle.png), green = the lot's part in the FEMA high-risk
+    zone. Both are only tinted while their moment is on screen. Returns whether a flood shape was drawn."""
+    from PIL import Image, ImageDraw, ImageFilter
+    mk = sc.get('mask')
+    gp = os.path.join(build, 'gentle.png')
+    if not mk or not os.path.exists(gp):
+        return False
+    px, half = mk['px'], mk['half']
+    gentle = Image.open(gp).convert('L')
+    flood = Image.new('L', (px, px), 0)
+    drawn = False
+    if sfha is not None and not sfha.is_empty:
+        cx, cy = sc['center_utm']
+        to = lambda x, y: ((x - cx + half) / (2 * half) * px, (cy + half - y) / (2 * half) * px)
+        d = ImageDraw.Draw(flood)
+        for g in getattr(sfha, 'geoms', [sfha]):
+            if g.geom_type != 'Polygon':
+                continue
+            d.polygon([to(x, y) for x, y in g.exterior.coords], fill=255)
+            for hole in g.interiors:
+                d.polygon([to(x, y) for x, y in hole.coords], fill=0)
+            drawn = True
+    Image.merge('RGB', (gentle.filter(ImageFilter.GaussianBlur(1.2)), flood.filter(ImageFilter.GaussianBlur(1.2)), Image.new('L', (px, px), 0))).save(os.path.join(build, 'mask.png'))
+    return drawn
+
+
+def fonts_dir():
+    """The site's type pair (Instrument Serif + Archivo, both OFL), fetched once into the cache. If a download fails
+    the scene falls back to the serif and Inter on the machine."""
+    d = os.path.join(fetch.CACHE, 'fonts'); os.makedirs(d, exist_ok=True)
+    base = 'https://raw.githubusercontent.com/google/fonts/main/ofl/'
+    for name, url in (('InstrumentSerif-Regular.ttf', base + 'instrumentserif/InstrumentSerif-Regular.ttf'),
+                      ('Archivo-VF.ttf', base + 'archivo/Archivo%5Bwdth%2Cwght%5D.ttf')):
+        p = os.path.join(d, name)
+        if not os.path.exists(p) or os.path.getsize(p) < 20000:
+            try:
+                fetch.curl(url, p)
+            except Exception as e:
+                print('font not fetched (the film uses the local fallback):', name, e)
+    return d
 
 
 def road_name(n):
@@ -375,9 +445,12 @@ def music(mp3, dur, path, start=0.0):
     os.remove(pre)
 
 
-def enc(fm, raw_video, m46, work, out):
+GRAIN = 'noise=c0s=4:c0f=t'            # film look v2: fine luma grain that changes every frame, like the stills' grain (photo_grade.py)
+
+
+def enc(fm, raw_video, m46, work, out, grain=False):
     dst = os.path.join(out, NAMES[fm] + '.mp4')
-    run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw_video, '-i', m46, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'medium',
+    run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw_video, '-i', m46, '-map', '0:v', '-map', '1:a'] + (['-vf', GRAIN] if grain else []) + ['-c:v', 'libx264', '-preset', 'medium',
          '-crf', '21', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', dst])
     if fm in ('land', 'port'):
         snd = os.path.join(out, NAMES[fm] + '_send.mp4'); pl = os.path.join(work, 'pl_' + fm)
@@ -396,6 +469,9 @@ def main():
     ap.add_argument('--public-sample', action='store_true', help='a flyover we publish as a marketing example: no street name and no value or tax in the video (cards, title, credits); the sheet is unchanged and stays private')
     ap.add_argument('--hero-zoom', type=float, help='zoom-out of the second hero set (default: from the photo resolution)')
     ap.add_argument('--scene-only', action='store_true', help='build and keep the scene (work/<out>_hero/build) and render nothing; hero_photo.py films it')
+    ap.add_argument('--look', choices=['v2', 'v1'], default='v2', help='v2 (default): the edited film, 5 shots, one fact at a time, shown on the land (film_v2.py, scene_v2.html); v1: the old orbit with six cards')
+    ap.add_argument('--only', help='development: render only these formats (land,port,sq); no teaser, no QA')
+    ap.add_argument('--plan-only', action='store_true', help='development: stop after the frame checks and keep the scene (stills can then be made with render.cjs)')
     ap.add_argument('--hero-only', action='store_true', help='only the sharp 2560x1440 card-free stills (hero/hero_t*.jpg) from the full scene; facts.json is not touched')
     a = ap.parse_args()
     if not (a.prop_id and a.county) and not (a.lat is not None and a.lon is not None):
@@ -408,6 +484,8 @@ def main():
     os.makedirs(raw, exist_ok=True); os.makedirs(build, exist_ok=True)
     t_all = time.time()
     preview = a.still_only
+    V2 = a.look == 'v2' and not preview and not a.hero_only
+    only = [x for x in (a.only or '').split(',') if x in FORMATS] or list(FORMATS)
 
     with step('parcel'):
         fips = fetch.county_fips(a.county) if a.county else None
@@ -483,8 +561,20 @@ def main():
 
     with step('facts'):
         f = gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview)
-        cards = make_cards(f, a.public_sample) if not preview else []
-        ov = overlay(f, cards, a.public_sample) if not preview else EMPTY_OV
+        geo = f.pop('_geo', {})
+        if preview:
+            ov = EMPTY_OV
+        elif V2:
+            geo['flood_mask'] = land_mask(build, sc, geo.pop('sfha', None))
+            ov = film_v2.build(f, sc, geo, a.public_sample)
+            leaks = sample_leaks(ov, f) if a.public_sample else []
+            if leaks:
+                raise SystemExit('public sample still shows private facts: ' + '; '.join(leaks))
+            bad = film_v2.film_issues(ov, f)
+            if bad:
+                raise SystemExit('film rules broken: ' + '; '.join(bad))
+        else:
+            ov = overlay(f, make_cards(f, a.public_sample), a.public_sample)
         json.dump(ov, open(os.path.join(build, 'overlay.json'), 'w'))
         if not preview:                 # what the video says, kept with the order: qa.py checks a public sample against it
             json.dump(ov, open(os.path.join(out, 'overlay.json'), 'w'), indent=1, ensure_ascii=False)
@@ -504,12 +594,15 @@ def main():
 
     # frame checks with automatic re-framing
     params = {}
+    VQ = f"&v=2&ve={ov['film']['ve']}" if V2 else ''
     with step('frame checks'):
         def check(fmt):
             w, h = FORMATS[fmt]
             p = {'zm': 1.0, 'lo': 0.15, 'vo': 0.15 if fmt == 'port' else 0.12 if fmt == 'sq' else 0.0}
+            if V2:      # the parcel sits right of (16:9) or above (9:16, square) the text block from the first frame to the last
+                p = {'zm': 1.0, 'lo': 0.12 if fmt == 'land' else 0.0, 'vo': {'land': 0.05, 'port': 0.13, 'sq': 0.12}[fmt]}
             for attempt in range(8):
-                qs = f"&fmt={fmt}&zm={p['zm']:.3f}&lo={p['lo']:.3f}&vo={p['vo']:.3f}"
+                qs = f"&fmt={fmt}&zm={p['zm']:.3f}&lo={p['lo']:.3f}&vo={p['vo']:.3f}" + VQ
                 cj = os.path.join(out, f'checks_{fmt}.json')
                 run(['node', R, 'check', str(w), str(h), cj, build, qs], env=env, capture_output=True)
                 res = json.load(open(cj))
@@ -521,18 +614,25 @@ def main():
                 if not outside and not hits:
                     return fmt, dict(p, qs=qs, attempts=attempt + 1)
                 print(f'   {fmt} attempt {attempt + 1}: outside at {outside[:6]} cards hit at {hits[:6]} -> reframe')
-                if hits and fmt == 'land' and p['lo'] < 0.24:
+                if hits and fmt == 'land' and p['lo'] < (0.2 if V2 else 0.24):
                     p['lo'] += 0.03
-                elif hits and fmt != 'land' and p['vo'] < 0.24:
+                elif hits and fmt != 'land' and p['vo'] < (0.2 if V2 else 0.24):
                     p['vo'] += 0.025
                 else:
                     p['zm'] *= 1.12
             raise SystemExit(f'{fmt}: parcel still out of frame or behind cards after 8 attempts')
         with ThreadPoolExecutor(3) as ex:
-            for fmt, p in ex.map(check, FORMATS):
+            for fmt, p in ex.map(check, only):
                 params[fmt] = p
         print('   framing', params)
 
+    if a.plan_only:
+        json.dump(dict(TIMING, framing=params), open(os.path.join(out, 'timing.json'), 'w'), indent=1)
+        print('plan only: scene kept in', build)
+        return
+
+    # v2: one clean still per shot (its middle); v1: five orbit angles
+    still_t = [round((s['c0'] + s['c1']) / 2) for s in ov['film']['shots']['land']] if V2 else [11, 17, 23, 29, 35]
     with step('render'):
         vids = {}
         def render(fmt):
@@ -542,7 +642,7 @@ def main():
             return fmt, v
         def stills():
             sd = os.path.join(work, 'st'); os.makedirs(sd, exist_ok=True)
-            run(['node', R, 'stills', '1920', '1080', '11,17,23,29,35', sd, build, '&fmt=land&clean=1&still=1&jpg=1'], env=env)
+            run(['node', R, 'stills', '1920', '1080', ','.join(map(str, still_t)), sd, build, '&fmt=land&clean=1&still=1&jpg=1' + VQ], env=env)
             return sd
         mp3 = os.path.join(fetch.CACHE, 'music_184.mp3')
         if not os.path.exists(mp3):
@@ -551,25 +651,32 @@ def main():
         m15 = os.path.join(work, 'm15.wav'); music(mp3, 15, m15)
         def render_enc(fm):
             fm, v = render(fm)
-            enc(fm, v, m46, work, out)
+            enc(fm, v, m46, work, out, grain=V2)
             return fm, v
         with ThreadPoolExecutor(4) as ex:
-            futs = [ex.submit(render_enc, fm) for fm in FORMATS]
+            futs = [ex.submit(render_enc, fm) for fm in only]
             sfut = ex.submit(stills)
             for fu in futs:
                 fm, v = fu.result(); vids[fm] = v
             sd = sfut.result()
         os.makedirs(os.path.join(out, 'stills'), exist_ok=True)
-        for i, t in enumerate([11, 17, 23, 29, 35]):
+        for i, t in enumerate(still_t):
             shutil.copy(os.path.join(sd, f'still_1920x1080_{t:04d}.jpg'), os.path.join(out, 'stills', f'still_{i + 1}.jpg'))
+
+    if a.only:
+        TIMING['total'] = round(time.time() - t_all, 1)
+        json.dump(dict(TIMING, framing=params), open(os.path.join(out, 'timing.json'), 'w'), indent=1)
+        print('development render of', only, 'done in', TIMING['total'], 's (no teaser, sheet or QA)')
+        return
 
     with step('hero stills'):
         heroes()
 
     with step('teaser'):
-        # 15 s teaser: opens on the close orbit with the outline (strongest shot), cards building up
-        run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', '15.5', '-t', '15', '-i', vids['port'], '-i', m15, '-map', '0:v', '-map', '1:a',
-             '-vf', 'fade=t=in:st=0:d=0.4,fade=t=out:st=14.3:d=0.7', '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-pix_fmt', 'yuv420p',
+        # 15 s teaser. v2: from the cut to the boundary shot (size, frontage, then the relief); v1: the close orbit with the outline
+        t_start = [s for s in ov['film']['shots']['port'] if s['id'] == 'B'][0]['c0'] + 0.2 if V2 else 15.5
+        run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{t_start:.2f}', '-t', '15', '-i', vids['port'], '-i', m15, '-map', '0:v', '-map', '1:a',
+             '-vf', 'fade=t=in:st=0:d=0.4,fade=t=out:st=14.3:d=0.7' + (',' + GRAIN if V2 else ''), '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-pix_fmt', 'yuv420p',
              '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', os.path.join(out, 'teaser_9x16.mp4')])
 
     with step('sheet'):

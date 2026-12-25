@@ -261,7 +261,25 @@ def heights():
              'acres_lt15': float((v < 15).sum() * a), 'acres_15_30': float(((v >= 15) & (v < 30)).sum() * a),
              'acres_ge30': float((v >= 30).sum() * a), 'largest_lt15_acres': float(big), 'dem': dem_source}
     slope_map(sl, gx, gy, m, t)
-    return float(z[m].min()), float(z[m].max()), dem_source, slope
+    return float(z[m].min()), float(z[m].max()), dem_source, slope, land_marks(sl, zz, m, t)
+
+
+def land_marks(sl, zz, m, t):
+    """What film look v2 shows on the land itself: the gentle ground (the same slope cells the acreage on the sheet
+    counts) as a north-up mask around the parcel, and where the lowest and highest ground lie (local metres)."""
+    half, px = round(RP * 1.15 + 5, 1), 1024
+    res = 2 * half / px
+    X = CX - half + (np.arange(px) + 0.5) * res
+    Y = CY + half - (np.arange(px) + 0.5) * res
+    inv = ~t
+    cols = (inv.a * X[None, :] + inv.b * Y[:, None] + inv.c) - 0.5
+    rows = (inv.d * X[None, :] + inv.e * Y[:, None] + inv.f) - 0.5
+    g = map_coordinates(((sl < 15) & m).astype(np.float32), [rows, cols], order=1, mode='constant', cval=0)
+    Image.fromarray((np.clip(g, 0, 1) * 255).astype(np.uint8)).save(f'{BUILD}/gentle.png')
+    zi = np.where(m, zz, np.nan)
+    lo = np.unravel_index(np.nanargmin(zi), zi.shape); hi = np.unravel_index(np.nanargmax(zi), zi.shape)
+    xy = lambda rc: [round(float((t * (rc[1] + 0.5, rc[0] + 0.5))[0] - CX), 1), round(float((t * (rc[1] + 0.5, rc[0] + 0.5))[1] - CY), 1)]
+    return {'mask': {'half': half, 'px': px}, 'low_xy': xy(lo), 'high_xy': xy(hi)}
 
 
 def slope_map(sl, gx, gy, m, t):
@@ -303,7 +321,7 @@ def aerial_map():
 def main():
     import time
     t0 = time.time()
-    zmin, zmax, dem_source, slope = heights()
+    zmin, zmax, dem_source, slope, marks = heights()
     log('heights', round(time.time() - t0, 1), 's'); t0 = time.time()
     holes = imagery()
     log('imagery', round(time.time() - t0, 1), 's')
@@ -321,6 +339,7 @@ def main():
         'zmin_m': zmin, 'zmax_m': zmax, 'dem': dem_source, 'slope': slope, 'imagery_holes': holes,
         'acres_calc': poly.area / 4046.8564224, 'map_span_m': span, 'mode': O.get('mode', 'full'),
     }
+    sc.update(marks)
     json.dump(sc, open(f'{BUILD}/scene.json', 'w'), indent=1)
     log('done', {k: v for k, v in sc.items() if k not in ('poly', 'poly_dense')})
 

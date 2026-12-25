@@ -38,11 +38,13 @@ def private_terms(f):
 
 
 def overlay_texts(ov):
-    """All text the video draws: title block, pin, cards, closing line, credits."""
+    """All text the video draws: title block, pin, cards (v2: the moments, with their source line and the labels
+    drawn on the land), closing line, credits."""
     loc = ov.get('loc') or {}
     t = [loc.get('k'), loc.get('t'), loc.get('s'), ov.get('pin'), ov.get('end')] + list(ov.get('credit') or [])
+    t += list((ov.get('title') or {}).get('labels') or [])
     for c in ov.get('cards') or []:
-        t += [c.get('k'), c.get('v'), c.get('s')]
+        t += [c.get('k'), c.get('v'), c.get('s'), c.get('src')] + list(c.get('labels') or [])
     return [str(x) for x in t if x]
 
 

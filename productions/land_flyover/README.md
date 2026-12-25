@@ -16,8 +16,8 @@ Outputs in `--out`:
 |---|---|
 | `flyover_16x9.mp4`, `flyover_9x16.mp4`, `flyover_square.mp4` | 46 s, 30 fps, H.264, music at -14 LUFS |
 | `flyover_16x9_send.mp4`, `flyover_9x16_send.mp4` | ~24 MB copies for mail and phones |
-| `teaser_9x16.mp4` | 15 s, starts on the close orbit with the outline |
-| `stills/still_1..5.jpg` | 1920x1080, no cards, five orbit angles |
+| `teaser_9x16.mp4` | 15 s, from the cut to the boundary shot (size, frontage, then the relief) |
+| `stills/still_1..5.jpg` | 1920x1080, no text, one per shot of the film |
 | `property_sheet.pdf` | one page, every fact with its source, disclaimers |
 | `facts.json`, `overlay.json`, `checks_{land,port,sq}.json`, `qa.json`, `timing.json`, `contact_sheet.jpg` | data, frame checks, QA, minutes, review sheet |
 | `hero/hero_t*.jpg`, `hero/hero_wide_t*.jpg` | 2560x1440, no cards, nine orbit angles; the wide set (only when the photo is coarser than the screen from the video's distance) is filmed from further away so it is sharp at 100%. `--hero-only` makes just these, `--hero-zoom` sets the wide distance |
@@ -86,6 +86,10 @@ The exit code is non-zero when any QA rule fails.
 Needs: Python with rasterio, geopandas, pyogrio, scipy, Pillow, pyarrow, fsspec, aiohttp, networkx, openpyxl; Node with
 Playwright (global) and three@0.170.0 (installed into the cache on first run); ffmpeg, pdftoppm.
 
+The pipeline below describes the first look (`--look v1`: one orbit, six cards). Since 25 Dec an order is made with
+**film look v2**; what that changes is in the section "Film look v2" further down. Fetching, the scene build, the sheet
+and the audio are the same for both.
+
 ## Homes, and other additions of 25 Dec
 
 - **Home wording** (`is_home`: improvements on the tax roll, at most 2 acres, state land-use code A or B): cards "Lot size"
@@ -141,12 +145,74 @@ python3 test_photo_grade.py
   --az 270 --tx -60 --fill 0.06 --line 1.2`; Gillespie `--r 7.5 --pitch 32 --az 245 --fill 0.06 --haze-top 0.15`.
 - Flat woods between houses (Bastrop) have no relief to carry a picture: from any angle it stays a map. Not a hero.
 
+## Film look v2 (`film_v2.py`, `scene_v2.html`; the default since 25 Dec)
+
+The owner on the first film: make it look better, explain every fact properly, and it must look as if a person put it
+together, not a machine. v1 was one endless orbit with six translucent cards stacked in a corner. v2 is cut like a
+property film edited by hand. `--look v1` still makes the old one.
+
+**Picture** (the findings of the photo stills, now in the film):
+- The photo's own colours: no colour lift, no extra saturation. The finish of `photo_grade.py` runs in the shader with
+  the same constants (saturation 0.80, greens 0.72, cool shadows and warm highlights, a soft S-curve with raised
+  blacks), real distance haze, a light vignette, and fine luma grain that changes every frame, added at the encode
+  (`noise=c0s=4:c0f=t`). Text is drawn after the grade, so it stays clean.
+- Real relief (`vertical_exaggeration`): 1.0. Only nearly flat open land (under 2.5 m of rise per 100 m across) gets 1.3,
+  and the credits then say so; built-up ground never.
+- Outline: a thin warm line with a soft dark rim, no glow. The fill only shows, lightly, while the size is on screen.
+- Camera (`shots`): 5 shots, one slow continuous move each (a turn of at most 14°, a small push or pull, eased in and
+  out but still moving at the cut, plus a slow wander of the aim of under 1% of the frame), joined by 0.4 s dissolves.
+  Lens 24° on 16:9 (v1: 38°), 30° square, 40° on 9:16, from 6 to 28 parcel radii away. A the wide opening, B the
+  boundary from almost above with north up, C the relief filmed from the low side, D the other side, E the pull-back.
+- Built-up ground (`built_up`: 5 or more Overture building footprints within 200 m of the outline, or a home; without
+  footprints the tax roll decides): every shot at least 55° down and 300 m above the ground. Only open land gets the
+  oblique relief shot (34-38°). No shot shows the horizon, and no shot comes closer than the photo is sharp (one screen
+  pixel shows at least 0.85 photo pixel).
+
+**Information** (`moments`, `schedule`):
+- One fact at a time, in the same place: a short rule, a small-caps kicker, the figure in the site's serif (Instrument
+  Serif), one plain sentence and a small source line (Archivo). No boxes; a soft shadow in the corner keeps it readable.
+  The fonts are fetched once into `$PF_CACHE/fonts` (both OFL); without them the scene uses Liberation Serif and Inter.
+- Order: title (county; "15.0 acres of land near Blanco"), size, road frontage, gentle ground, elevation, flood,
+  soil for septic (a home: nearest school), county appraisal and tax, one closing line, then the sources.
+- Shown on the land: the way to the nearest town as a line with its distance (opening), a light fill for the size, the
+  frontage edge as a dimension line with its length, the gentle ground as a warm wash (the same slope cells the sheet
+  counts, `gentle.png` from `prep.py`), the lot's part in FEMA's high-risk zone as a hatched blue tint (`mask.png`), the
+  low and the high point as markers.
+- Reading time: every moment is fully visible for 0.3 s per word and never under 2.5 s (kicker, figure, sentence and
+  the labels on the land count; the source line is fine print; fades are not counted). A film that is too full loses
+  the elevation moment first, then school or septic. It never shortens a moment.
+- Nothing invented: every figure is taken from `facts.json`, and `fact_check` derives each one again in `qa.py`. A fact
+  that is not in the data gets no moment (town, septic, school) or says so ("Not mapped by FEMA", "None found").
+- `--public-sample` works as before (frontage "along the street", no appraisal moment, no tax line in the credits);
+  the leak check now also reads the source lines and the labels drawn on the land.
+
+**Checks**: `python3 test_film_v2.py` (12 tests). `qa.py` adds `film rule:` failures for an order whose overlay.json has
+`film`: reading time, one text at a time, 3-5 shots without a hole, no horizon, the built-up rules, credits that match
+the exaggeration, every figure against facts.json. The frame checks are the same report as before: the parcel inside
+the safe frame in every shot, never under a text, every text and label inside the margins, no label on a text.
+
+**Audio**: unchanged. Mixkit 184 (Mixkit Free License), two-pass loudnorm to -14 LUFS, -1.5 dBTP. No voice.
+
+**Time** (4 cores, software WebGL, Blanco 22548, 25 Dec): 1,600 s for the whole order, of which 1,404 s is rendering the
+three formats side by side (v1: about 1,700 s). One format alone takes about 12 minutes.
+
+**Development**: `--plan-only` stops after the frame checks and keeps the scene; `--only land` renders one format
+without teaser, sheet or QA.
+
+What still looks made by a computer, and what it would take:
+- The ground is a photo draped over the height model: from the oblique shot trees and houses have no height of their
+  own. Real 3D (photogrammetry tiles) is not free for Texas; lidar-derived tree and roof heights could be added.
+- The light is the light of the photo's day: every shot has the same shadows. A real film has moving shadow and water.
+- The camera moves are smooth curves with a small wander. A real gimbal has micro-corrections; more of it would read as
+  shake in a 46 s film, so it is kept small.
+- No voice. A narrated version (one sentence per moment, the same words) would feel most hand-made of all.
+
 ## Licences
 
 USGS 3DEP and The National Map: public domain. TxGIO StratMap imagery and parcels: published free, metadata
 "use constraints: none" (parcels come from the county appraisal districts). NAIP: public domain (USDA). FEMA NFHL,
 USDA NRCS SSURGO, Texas Comptroller rate sheets: public. Overture Maps: transportation/base/divisions ODbL (©
-OpenStreetMap contributors), places CDLA-Permissive-2.0. Mixkit music: Mixkit Free License. three.js: MIT. Inter: OFL.
+OpenStreetMap contributors), places CDLA-Permissive-2.0. Mixkit music: Mixkit Free License. three.js: MIT. Inter, Instrument Serif, Archivo: OFL.
 
 The earlier single-parcel proof (v1/v2, Blanco County 22548) is documented in `notes.md`; its videos and sheet are
 the `flyover_*.mp4` and `property_sheet.pdf` files in this folder.

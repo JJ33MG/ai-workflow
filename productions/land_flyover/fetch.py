@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pandas as pd
 import geopandas as gpd
+import shapely.ops
 from shapely.geometry import box, Point, shape, mapping
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -373,14 +374,18 @@ def fema(poly_ll):
     z = q(28, 'FLD_ZONE,ZONE_SUBTY,SFHA_TF', True) or {}
     shares = {}
     tot = poly_ll.area
+    sfha_parts = []
     for f in z.get('features', []):
         try:
-            a = shape(f['geometry']).intersection(poly_ll).area / tot
+            part = shape(f['geometry']).intersection(poly_ll)
+            a = part.area / tot
         except Exception:
             continue
         p = f['properties']
         key = p.get('FLD_ZONE') + (' (floodway)' if 'FLOODWAY' in str(p.get('ZONE_SUBTY') or '') else '')
         shares[key] = shares.get(key, 0) + a
+        if key.startswith(('A', 'V')) and not part.is_empty:
+            sfha_parts.append(part)
     covered = sum(shares.values())
     if covered < 0.02:
         # a panel of a neighbouring study touches the parcel, but no flood zone polygon covers it
@@ -388,7 +393,9 @@ def fema(poly_ll):
                 'note': 'No FEMA flood zone polygon covers this parcel (NFHL). Not mapped is not the same as no risk.'}
     sfha = sum(v for k, v in shares.items() if k.startswith(('A', 'V')))
     return {'status': 'mapped', 'covered_share': round(covered, 3), 'panels': [p.get('FIRM_PAN') for p in panels], 'zones': {k: round(v, 3) for k, v in shares.items()},
-            'sfha_share': round(sfha, 3)}
+            'sfha_share': round(sfha, 3),
+            # the high-risk part of the lot as a shape (lon/lat): the film tints it on the land; make_order takes it out of facts.json
+            '_sfha_geom': mapping(shapely.ops.unary_union(sfha_parts)) if sfha_parts else None}
 
 
 def soils(poly_ll):
@@ -510,6 +517,20 @@ def nearest_things(lon, lat, poly_utm, epsg):
         log('water failed', e)
         res['water'] = None
     return res
+
+
+def buildings_near(lon, lat, poly_utm, epsg, reach_m=200):
+    """How many building footprints (Overture) stand on the parcel or within reach_m of its outline. Film look v2
+    films built-up ground only from high and steep. None when the data could not be read."""
+    d = (reach_m + poly_utm.minimum_rotated_rectangle.length / 2) / 90000
+    try:
+        b = overture('buildings', 'building', (lon - d, lat - d, lon + d, lat + d), columns=['id', 'bbox', 'geometry'])
+        if not len(b):
+            return 0
+        return int((b.to_crs(epsg).distance(poly_utm) <= reach_m).sum())
+    except Exception as e:
+        log('buildings failed', e)
+        return None
 
 
 def roads_near(lon, lat, epsg, half_deg=0.012):

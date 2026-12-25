@@ -4,13 +4,17 @@ Rules: every video has the expected size, 30 fps and duration; loudness -14 LUFS
 no black frames except the deliberate fades (first 1.0 s, last 1.2 s); the frame checks (parcel inside the safe frame,
 never behind a card, text inside the margins) passed for every format; send copies <= 30 MB; 5 stills 1920x1080;
 a one-page PDF; GIS vs deeded area difference (warn above 10%, fail above 35%); a --public-sample run (overlay.json says so)
-shows no street name and no dollar amount in any card, the title or the credits.
+shows no street name and no dollar amount in any card, the title or the credits; a film look v2 order (overlay.json has
+"film") follows the edit rules of film_v2.py: every moment long enough to read (0.3 s a word, at least 2.5 s), one text
+at a time, 3 to 5 shots without a hole, no horizon, built-up ground only from 55° down and 300 m up, credits that match
+the vertical exaggeration, and every figure derived again from facts.json.
 """
 import json, os, re, subprocess, sys
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from legal_desc import NOTE, has_owner_note
 from public_sample import sample_leaks
+from film_v2 import film_issues
 
 D = sys.argv[1]
 fails, warns, rep = [], [], {}
@@ -106,6 +110,14 @@ if os.path.exists(ovp):
     if ov.get('public_sample'):
         for l in sample_leaks(ov, f):
             fails.append(f'public sample shows {l}')
+    # 25 Dec: film look v2. The edit rules and every figure are checked on what the video really draws.
+    rep['look'] = 'v2' if ov.get('film') else 'v1'
+    if ov.get('film'):
+        bad = film_issues(ov, f)
+        rep['film_rules'] = {'moments': len(ov.get('cards') or []) + 2, 'shots': len(ov['film']['shots'].get('land') or []),
+                             'built_up': ov['film'].get('built_up'), 've': ov['film'].get('ve'), 'broken': bad}
+        for b in bad:
+            fails.append(f'film rule: {b}')
 
 out = {'pass': not fails, 'fails': fails, 'warnings': warns, 'files': rep}
 json.dump(out, open(os.path.join(D, 'qa.json'), 'w'), indent=1)
