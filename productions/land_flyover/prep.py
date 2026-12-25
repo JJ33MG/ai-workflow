@@ -20,6 +20,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates, label, zoom
 from shapely.geometry import shape, Polygon, box
 from PIL import Image, ImageDraw
 from concurrent.futures import ProcessPoolExecutor
+from crs_fix import true_crs
 
 ORDER, RAW, BUILD = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(BUILD, exist_ok=True)
@@ -40,6 +41,22 @@ OUTER = (L1 * 1.8) if PREVIEW else max(6400.0, 10 * RP)
 LEVELS = [(OUTER, 2048 if PREVIEW else 4096), (L1, 2048 if PREVIEW else 4096), (L2, 4096)]
 
 
+def finest_px():
+    """A small lot (a home) is filmed from close by: when the imagery is fine enough (6 in), the near level gets
+    8192 px instead of 4096, so the house and street are not shown from a texture twice as coarse as the photo."""
+    tiles = sorted(glob.glob(f'{RAW}/img/*.jp2'))
+    if not tiles:
+        return 4096, None
+    with rasterio.open(tiles[0]) as s:
+        crs = true_crs(s.crs)
+        src_m = s.res[0] * (crs.linear_units_factor[1] if crs.is_projected else 1.0)
+    return (8192 if src_m <= 0.55 * (2 * L2 / 4096) else 4096), src_m
+
+
+L2PX, SRC_M = finest_px()
+LEVELS[2] = (L2, L2PX)
+
+
 def log(*a):
     print('[prep]', *a, flush=True)
 
@@ -48,9 +65,10 @@ def tile_into_levels(f, levels, dsts, wsums, locks):
     """Decode one tile once per distinct decimation and warp it into every level it touches.
     JPEG2000 resolution levels make decimated reads cheap; the finest level is the only full-resolution read."""
     with rasterio.open(f) as s:
-        unit = s.crs.linear_units_factor[1] if s.crs.is_projected else 1.0
+        crs = true_crs(s.crs)   # some collections mis-declare their unit (crs_fix.py)
+        unit = crs.linear_units_factor[1] if crs.is_projected else 1.0
         src_m = s.res[0] * unit
-        tb = gpd.GeoSeries([box(*s.bounds)], crs=s.crs).to_crs(UTM).iloc[0]
+        tb = gpd.GeoSeries([box(*s.bounds)], crs=crs).to_crs(UTM).iloc[0]
         cache = {}
         for lvl, (half, px) in enumerate(levels):
             if not tb.intersects(box(CX - half, CY - half, CX + half, CY + half)):
@@ -59,21 +77,27 @@ def tile_into_levels(f, levels, dsts, wsums, locks):
             fac = 2 ** max(0, int(math.floor(math.log2(max(res / src_m, 1)))))
             if fac not in cache:
                 h, w = max(1, s.height // fac), max(1, s.width // fac)
-                a = s.read([1, 2, 3], out_shape=(3, h, w), resampling=Resampling.average).astype(np.float32)
+                a = s.read([1, 2, 3], out_shape=(3, h, w), resampling=Resampling.average)   # uint8: a 6 in tile is 440 MB, as float32 1.7 GB
                 cache[fac] = (a, s.transform * Affine.scale(s.width / w, s.height / h))
             a, st = cache[fac]
-            dt = from_origin(CX - half, CY + half, res, res)
-            tmp = np.zeros((3, px, px), np.float32)
-            valid = np.zeros((px, px), np.float32)
+            # warp only into the part of the level this tile covers (a full 8192 px canvas per tile does not fit in memory)
+            bx0, by0, bx1, by1 = tb.bounds
+            c0 = max(0, int(math.floor((bx0 - (CX - half)) / res)) - 2); c1 = min(px, int(math.ceil((bx1 - (CX - half)) / res)) + 2)
+            r0 = max(0, int(math.floor(((CY + half) - by1) / res)) - 2); r1 = min(px, int(math.ceil(((CY + half) - by0) / res)) + 2)
+            if c1 <= c0 or r1 <= r0:
+                continue
+            dt = from_origin(CX - half + c0 * res, CY + half - r0 * res, res, res)
+            tmp = np.zeros((3, r1 - r0, c1 - c0), np.uint8)
+            valid = np.zeros((r1 - r0, c1 - c0), np.float32)
             rs = Resampling.average if fac * src_m < res * 0.75 else Resampling.bilinear
-            reproject(a, tmp, src_transform=st, src_crs=s.crs, dst_transform=dt, dst_crs=UTM, resampling=rs, dst_nodata=0, num_threads=2)
-            reproject(np.ones(a.shape[1:], np.float32), valid, src_transform=st, src_crs=s.crs, dst_transform=dt, dst_crs=UTM,
+            reproject(a, tmp, src_transform=st, src_crs=crs, dst_transform=dt, dst_crs=UTM, resampling=rs, dst_nodata=0, num_threads=2)
+            reproject(np.ones(a.shape[1:], np.float32), valid, src_transform=st, src_crs=crs, dst_transform=dt, dst_crs=UTM,
                       resampling=Resampling.bilinear, dst_nodata=0)
             # tiles carry black collars: treat pure black as no data
             m = (valid > 0.999) & (tmp.sum(0) > 6)
             with locks[lvl]:
-                dsts[lvl][:, m] = tmp[:, m]
-                wsums[lvl][m] = 1
+                dsts[lvl][:, r0:r1, c0:c1][:, m] = tmp[:, m]
+                wsums[lvl][r0:r1, c0:c1][m] = 1
 
 
 def grade(rgb, lohi):
@@ -293,7 +317,7 @@ def main():
         'center_utm': [CX, CY], 'center_lonlat': [ll.x, ll.y], 'epsg': EPSG,
         'poly': [[x - CX, y - CY] for x, y in ring.coords],
         'poly_dense': [[p.x - CX, p.y - CY] for p in dense],
-        'radius_m': RP, 'levels': [{'half': h, 'px': p} for h, p in LEVELS], 'outer_m': OUTER,
+        'radius_m': RP, 'tex_m': max(2 * L2 / L2PX, SRC_M or 0), 'levels': [{'half': h, 'px': p} for h, p in LEVELS], 'outer_m': OUTER,
         'zmin_m': zmin, 'zmax_m': zmax, 'dem': dem_source, 'slope': slope, 'imagery_holes': holes,
         'acres_calc': poly.area / 4046.8564224, 'map_span_m': span, 'mode': O.get('mode', 'full'),
     }

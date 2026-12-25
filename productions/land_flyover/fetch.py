@@ -23,7 +23,7 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.3
 # Parcel attributes we may use. Owner and mailing fields are never read into the order data.
 PARCEL_FIELDS = ['PROP_ID', 'GEO_ID', 'LEGAL_AREA', 'LGL_AREA_UNIT', 'GIS_AREA', 'GIS_AREA_UNIT', 'LEGAL_DESC',
                  'STAT_LAND_USE', 'LOC_LAND_USE', 'LAND_VALUE', 'IMP_VALUE', 'MKT_VALUE', 'SITUS_ADDR', 'SITUS_STRE',
-                 'SITUS_ST_1', 'SITUS_ST_2', 'SITUS_CITY', 'SITUS_ZIP', 'SOURCE', 'DATE_ACQ', 'FIPS', 'COUNTY', 'TAX_YEAR']
+                 'SITUS_ST_1', 'SITUS_ST_2', 'SITUS_CITY', 'SITUS_ZIP', 'SOURCE', 'DATE_ACQ', 'FIPS', 'COUNTY', 'TAX_YEAR', 'YEAR_BUILT']
 
 # Imagery collections tried in this order (finest first); NAIP 2022 (60 cm, statewide) is the fallback.
 IMAGERY = ['etcog-2024-nc-6in', 'capcog-2022-nccir-12in', 'stratmap-2021-nccir-6in-12in-caparea-brazos-kerr',
@@ -455,20 +455,33 @@ def tax_rates(fips):
     return {'year': 2025, 'county_rate': county_rate, 'isd': isd}
 
 
+def pick_town(div):
+    """The town named in the title: the nearest US city or town (or place of 400+ people); with none in reach, the
+    nearest US village. Never a place across the border, never a hamlet."""
+    if 'country' in div.columns:
+        div = div[div['country'] == 'US']
+    if not len(div):
+        return None
+    pop = pd.to_numeric(div['population'], errors='coerce').fillna(0) if 'population' in div.columns else 0
+    towns = div[(pop >= 400) | div['class'].isin(['city', 'town'])].sort_values('dist')
+    if not len(towns):
+        towns = div[div['class'] == 'village'].sort_values('dist')
+    return towns.iloc[0] if len(towns) else None
+
+
 def nearest_things(lon, lat, poly_utm, epsg):
     """Towns (with road distance), schools, water and the access road from Overture."""
     d = 0.35
     res = {}
     try:
-        div = overture('divisions', 'division', (lon - d, lat - d, lon + d, lat + d), columns=['names', 'subtype', 'class', 'population', 'geometry', 'bbox'])
+        div = overture('divisions', 'division', (lon - d, lat - d, lon + d, lat + d), columns=['names', 'subtype', 'class', 'country', 'population', 'geometry', 'bbox'])
         div = div[(div.subtype == 'locality')].copy()
         div['name'] = div.names.apply(name_of)
         div = div.to_crs(epsg)
         div['dist'] = div.distance(poly_utm.centroid)
-        pop = pd.to_numeric(div.get('population'), errors='coerce').fillna(0)
-        towns = div[(pop >= 400) | div['class'].isin(['city', 'town'])].sort_values('dist')
-        res['town'] = {'name': towns.iloc[0]['name'], 'straight_mi': round(float(towns.iloc[0].dist) / 1609.34, 1),
-                       'xy': [float(towns.iloc[0].geometry.x), float(towns.iloc[0].geometry.y)]} if len(towns) else None
+        t = pick_town(div)
+        res['town'] = {'name': t['name'], 'straight_mi': round(float(t.dist) / 1609.34, 1),
+                       'xy': [float(t.geometry.x), float(t.geometry.y)]} if t is not None else None
     except Exception as e:
         res['town'] = None
         log('towns failed', e)

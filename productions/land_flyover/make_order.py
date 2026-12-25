@@ -22,6 +22,8 @@ T_TOTAL = 46
 MUSIC = 'https://assets.mixkit.co/music/184/184.mp3'
 FORMATS = {'land': (1920, 1080), 'port': (1080, 1920), 'sq': (1080, 1080)}
 TIMING = {}
+HERO = (2560, 1440)                 # sharp card-free stills for the site (hero/hero_t*.jpg)
+HERO_T = [11, 14, 17, 20, 23, 26, 29, 32, 35]
 
 
 def step(name):
@@ -59,6 +61,43 @@ def ft(m):
     return f'{round(m * 3.28084 / 10) * 10:,.0f}'
 
 
+def acres_txt(a):
+    """15.0, 5.1, but 0.24 for a house lot (one decimal would say "0.2")."""
+    return f'{a:.2f}' if a < 1 else f'{a:.1f}'
+
+
+def is_home(f):
+    """A house on a subdivision lot (product "Home neighbourhood video"): improvements on the tax roll, at most 2 acres,
+    and a residential state land-use code (A single-family, B multi-family) when the county gives one."""
+    lu = str(f.get('land_use') or '').strip().upper()
+    return (f.get('imp_value') or 0) > 0 and f['gis_acres'] <= 2 and (not lu or lu[0] in 'AB')
+
+
+def frontage_reach(radius_m):
+    """How far from a road centreline a boundary still counts as frontage: 25 m on land, less on a house lot, where
+    25 m would also count the side lines."""
+    return max(12, min(25, round(0.3 * radius_m)))
+
+
+def inches(rng):
+    """11–15, but 53 when both ends are the same (never "53–53")."""
+    return f'{rng[0]}' if rng[0] == rng[1] else f'{rng[0]}–{rng[1]}'
+
+
+SRC_M = {'naip-2022-nccir-60cm': 1.0, 'etcog-2024-nc-6in': 0.15}     # metres a photo really resolves (NAIP's 60 cm pixels are soft); the others are 12 in (0.3)
+
+
+def hero_zoom(tex_m, radius_m):
+    """Zoom-out for the sharp stills: one screen pixel of a 2560x1440 frame (38° lens) covers 0.000478 m of ground
+    per metre of distance; the camera circles at about 800 m x S. Below one photo pixel per screen pixel it backs off."""
+    S = max(0.42, min(5, radius_m / 260))
+    return max(1.0, min(2.2, tex_m / (0.000478 * 800 * S)))
+
+
+def sqft(acres):
+    return f'{round(acres * 43560 / 10) * 10:,.0f} sq ft'
+
+
 def simplify_ring(poly, n=31):
     """≤ n vertices for the shader outline (the exact ring is kept for checks and maps)."""
     tol = 0.2
@@ -88,6 +127,8 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
          'legal_acres': clean_float(row.get('LEGAL_AREA')) if str(row.get('LGL_AREA_UNIT') or 'Acres').lower().startswith('ac') else None,
          'market_value': clean_float(row.get('MKT_VALUE')), 'land_value': clean_float(row.get('LAND_VALUE')),
          'imp_value': clean_float(row.get('IMP_VALUE')), 'parcel_year': row.get('PARCEL_YEAR'),
+         'land_use': str(row.get('STAT_LAND_USE') or '').split(',')[0].strip() or None,
+         'year_built': (str(row.get('YEAR_BUILT')).strip()[:4] if str(row.get('YEAR_BUILT') or '').strip()[:4].isdigit() and 1800 < int(str(row.get('YEAR_BUILT')).strip()[:4]) < 2100 else None),
          'situs': ' '.join(str(row.get(k)) for k in ('SITUS_ST_1', 'SITUS_ST_2') if row.get(k) not in (None, '') and str(row.get(k)) != 'nan') or None,
          'city': row.get('SITUS_CITY') if str(row.get('SITUS_CITY') or '') not in ('', 'nan', 'None') else None,
          'lat': lat, 'lon': lon, 'elev_ft': [ft(sc['zmin_m']), ft(sc['zmax_m'])], 'elev_m': [sc['zmin_m'], sc['zmax_m']],
@@ -111,10 +152,11 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
     if roads is not None and len(roads):
         bad = {'footway', 'path', 'cycleway', 'steps', 'pedestrian', 'bridleway', 'track'}
         r = roads[~roads['class'].isin(bad)]
+        reach = frontage_reach(sc['radius_m'])
         near = r[r.distance(poly_utm) < 30]
         if len(near):
-            f['frontage_m'] = float(poly_utm.exterior.intersection(near.union_all().buffer(25)).length)
-            nn = near.assign(d=near.distance(poly_utm), L=[poly_utm.exterior.intersection(g.buffer(25)).length for g in near.geometry])
+            f['frontage_m'] = float(poly_utm.exterior.intersection(near.union_all().buffer(reach)).length)
+            nn = near.assign(d=near.distance(poly_utm), L=[poly_utm.exterior.intersection(g.buffer(reach)).length for g in near.geometry])
             nn = nn[nn.name.notna()].groupby('name').L.sum().sort_values(ascending=False)
             nn = nn[nn > 10]
             f['access_road'] = nn.index[0] if len(nn) else None
@@ -147,18 +189,25 @@ def make_cards(f):
     cards = []
     la = f.get('legal_acres')
     vac = ' · no improvements on the tax roll' if f.get('imp_value') == 0 else (' · improvements on the tax roll' if (f.get('imp_value') or 0) > 0 else '')
-    cards.append({'k': 'Size', 'v': f"{f['gis_acres']:.1f} acres",
-                  's': (f"{la:.2f} acres deeded" if la else 'Deeded acreage not published') + vac})
+    home = is_home(f)
+    if home:
+        cards.append({'k': 'Lot size', 'v': f"{acres_txt(f['gis_acres'])} acres",
+                      's': sqft(f['gis_acres']) + ' by GIS outline · home' + (f" built {f['year_built']} (tax roll)" if f.get('year_built') else ' on the tax roll')})
+    else:
+        cards.append({'k': 'Size', 'v': f"{acres_txt(f['gis_acres'])} acres",
+                      's': (f"{la:.2f} acres deeded" if la else 'Deeded acreage not published') + vac})
     s = f['slope']; total = max(f['gis_acres'], 0.01)
     dem = 'from 1 m lidar' if f['dem'] == '1m' else 'from 10 m elevation (no lidar here)'
     if s['acres_lt15'] >= 0.9 * f['outline_acres']:
         cards.append({'k': 'Terrain', 'v': 'Mostly level', 's': f"{s['acres_lt15'] / max(f['outline_acres'], 0.01) * 100:.0f}% under 15% slope · {dem}"})
+    elif home:
+        cards.append({'k': 'Lot terrain', 'v': 'Sloping lot' if s['median_pct'] >= 8 else 'Gently sloping', 's': f"Median slope {s['median_pct']:.0f}% · {dem}"})
     else:
         cards.append({'k': 'Gentle ground (under 15% slope)', 'v': f"≈ {s['acres_lt15']:.1f} acres", 's': f"Median slope {s['median_pct']:.0f}% · {dem}"})
     fr = f.get('frontage_m') or 0
     if fr >= 10:
         rn = [road_name(r) for r in (f.get('access_roads') or [])]
-        cards.append({'k': 'Road frontage', 'v': f"≈ {ft(fr)} ft", 's': ('on ' + ' and '.join(rn)) if rn else 'on an unnamed road (open road data)'})
+        cards.append({'k': 'Street frontage' if home else 'Road frontage', 'v': f"≈ {ft(fr)} ft", 's': ('on ' + ' and '.join(rn)) if rn else 'on an unnamed road (open road data)'})
     else:
         cards.append({'k': 'Road frontage', 'v': 'None found', 's': 'No road in open data along the boundary · check access'})
     fl = f.get('flood') or {}
@@ -176,10 +225,17 @@ def make_cards(f):
     else:
         cards.append({'k': 'Flood zone', 'v': 'Not available', 's': 'FEMA service did not answer'})
     so = f.get('soil') or {}
-    if so.get('status') == 'ok' and so.get('septic'):
+    sch = ((f.get('near') or {}).get('schools') or [])
+    if home:
+        # a house on a street: the nearest school says more than a septic rating (the soil facts stay on the sheet)
+        if sch:
+            cards.append({'k': 'Nearest school', 'v': f"{sch[0][1]:.1f} mi", 's': f"{sch[0][0]} · straight line"})
+        else:
+            cards.append({'k': 'Home on the tax roll', 'v': money(f.get('imp_value') or 0), 's': f"Improvements · land {money(f.get('land_value') or 0)}"})
+    elif so.get('status') == 'ok' and so.get('septic'):
         br = so.get('bedrock_in')
         cards.append({'k': 'Septic (USDA soils)', 'v': so['septic'],
-                      's': (f"Bedrock at {br[0]}–{br[1]} in · site evaluation needed" if br else f"{so['units'][0][0].split(',')[0]} · site evaluation needed")})
+                      's': (f"Bedrock at {inches(br)} in · site evaluation needed" if br else f"{so['units'][0][0].split(',')[0]} · site evaluation needed")})
     else:
         cards.append({'k': 'Septic (USDA soils)', 'v': 'No rating', 's': 'Soil survey has no septic rating here'})
     mv = f.get('market_value')
@@ -191,7 +247,7 @@ def make_cards(f):
         cards.append({'k': 'Market value', 'v': 'Not published', 's': 'The appraisal district lists no value'})
     fire = f.get('fire') or {}
     if fire.get('level') in ('High', 'Very High'):
-        i = 4 if (so.get('septic') in (None, 'Not limited')) else 5
+        i = 4 if home or (so.get('septic') in (None, 'Not limited')) else 5
         cards[i] = {'k': 'Wildfire (USFS)', 'v': fire['level'], 's': 'Wildfire hazard potential'}
     return cards
 
@@ -209,9 +265,15 @@ def overlay(f, cards):
     credit1 = ['Map data: USGS 3DEP ' + ('lidar' if f['dem'] == '1m' else 'elevation'), f"TxGIO {f['imagery']['label']}",
                f"Parcel & value: {f['county']} CAD via TxGIO", 'FEMA NFHL', 'USDA NRCS Soil Survey', 'Texas Comptroller 2025 rates',
                'Roads & places: Overture Maps / © OpenStreetMap']
-    return {'loc': {'k': f"{f['county']} County, Texas", 't': f"{f['gis_acres']:.1f} acres" + (f" near {town['name']}" if town else ''),
+    home = is_home(f)
+    where = f" near {town['name']}" if town else ''
+    if home and f.get('city'):          # a house inside a city: say the city of its address, not the nearest small town
+        where = f" in {str(f['city']).title()}"
+        sub = [f"{sc[0][0]} {sc[0][1]:.1f} mi"] if sc else []
+    return {'loc': {'k': f"{f['county']} County, Texas", 't': ('Home on ' if home else '') + f"{acres_txt(f['gis_acres'])} acres" + where,
                     's': ' · '.join(sub) or f"{f['lat']:.4f}° N, {-f['lon']:.4f}° W"},
-            'pin': f"{f['gis_acres']:.1f} acres", 'cards': cards, 'end': 'Your parcel, filmed without a drone.',
+            'pin': f"{acres_txt(f['gis_acres'])}-acre lot" if home else f"{acres_txt(f['gis_acres'])} acres", 'cards': cards,
+            'end': 'Your home and its street, filmed without a drone.' if home else 'Your parcel, filmed without a drone.',
             'credit': [' · '.join(credit1), 'Terrain height exaggerated 1.3× · Boundary is the appraisal-district GIS outline, not a survey · Tax is an estimate before exemptions']}
 
 
@@ -222,7 +284,9 @@ def sheet_rows(f):
     rows.append(('Location', loc, src_p))
     rows.append(('Parcel', f"Property ID {f['prop_id']}" + (f" · GEO ID {f['geo_id']}" if f.get('geo_id') else '') + (f" · {legal_desc_for_sheet(f['legal_desc'])}" if f.get('legal_desc') else ' · legal description not published'), src_p))
     la = f.get('legal_acres')
-    rows.append(('Size', f"{f['gis_acres']:.2f} acres by GIS outline · " + (f"{la:.2f} acres deeded" if la else 'deeded acreage not published'), src_p))
+    home = is_home(f)
+    rows.append(('Size', f"{f['gis_acres']:.2f} acres by GIS outline" + (f" ({sqft(f['gis_acres'])})" if home else '') + ' · ' + (f"{la:.2f} acres deeded" if la else 'deeded acreage not published')
+                 + (f" · home built {f['year_built']} (tax roll)" if home and f.get('year_built') else ''), src_p))
     if f.get('market_value'):
         rows.append(('Market value', f"{money(f['market_value'])}" + (f" (land {money(f['land_value'])}, improvements {money(f['imp_value'] or 0)})" if f.get('land_value') is not None else ''), f"{f['county']} CAD via TxGIO, tax year {f.get('parcel_year')}"))
     else:
@@ -248,8 +312,11 @@ def sheet_rows(f):
     rows.append(('Flood zone', fv, 'FEMA NFHL web service'))
     so = f.get('soil') or {}
     if so.get('status') == 'ok':
-        rows.append(('Soils', '; '.join(f"{n} (~{p * 100:.0f}%)" for n, p in so['units']) + (f". Bedrock at {so['bedrock_in'][0]}–{so['bedrock_in'][1]} in." if so.get('bedrock_in') else ''), 'USDA NRCS SSURGO via Soil Data Access'))
-        rows.append(('Septic', f"Conventional absorption field: {so.get('septic') or 'no rating'}. A licensed site evaluation is required.", 'USDA NRCS interpretation "ENG - Septic Tank Absorption Fields"'))
+        rows.append(('Soils', '; '.join(f"{n} (~{p * 100:.0f}%)" for n, p in so['units']) + (f". Bedrock at {inches(so['bedrock_in'])} in." if so.get('bedrock_in') else ''), 'USDA NRCS SSURGO via Soil Data Access'))
+        if home:
+            rows.append(('Septic (if no sewer)', f"Soil rating for a conventional absorption field: {so.get('septic') or 'no rating'}. This only matters if the home is not on city sewer; ask the city or utility district.", 'USDA NRCS interpretation "ENG - Septic Tank Absorption Fields"'))
+        else:
+            rows.append(('Septic', f"Conventional absorption field: {so.get('septic') or 'no rating'}. A licensed site evaluation is required.", 'USDA NRCS interpretation "ENG - Septic Tank Absorption Fields"'))
     else:
         rows.append(('Soils / septic', 'Not available from the soil survey.', 'USDA NRCS Soil Data Access'))
     fire = f.get('fire') or {}
@@ -308,11 +375,13 @@ def main():
     ap.add_argument('--prop-id'); ap.add_argument('--county'); ap.add_argument('--lat', type=float); ap.add_argument('--lon', type=float)
     ap.add_argument('--out', required=True); ap.add_argument('--still-only', action='store_true'); ap.add_argument('--keep', action='store_true')
     ap.add_argument('--reuse', action='store_true', help='reuse the scene build of an earlier --keep run (development)')
+    ap.add_argument('--hero-zoom', type=float, help='zoom-out of the second hero set (default: from the photo resolution)')
+    ap.add_argument('--hero-only', action='store_true', help='only the sharp 2560x1440 card-free stills (hero/hero_t*.jpg) from the full scene; facts.json is not touched')
     a = ap.parse_args()
     if not (a.prop_id and a.county) and not (a.lat is not None and a.lon is not None):
         ap.error('give --prop-id with --county, or --lat and --lon')
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
-    work = os.path.join(fetch.CACHE, 'work', os.path.basename(out.rstrip('/')) + ('_pv' if a.still_only else ''))
+    work = os.path.join(fetch.CACHE, 'work', os.path.basename(out.rstrip('/')) + ('_pv' if a.still_only else '_hero' if a.hero_only and not a.reuse else ''))
     raw, build = os.path.join(work, 'raw'), os.path.join(work, 'build')
     os.makedirs(raw, exist_ok=True); os.makedirs(build, exist_ok=True)
     t_all = time.time()
@@ -336,9 +405,11 @@ def main():
     L1 = max(1500.0, 4.5 * rp); OUTER = L1 * 1.8 if preview else max(6400.0, 10 * rp)
     with step('imagery+dem'):
         plan, imeta = fetch.plan_imagery(lon, lat, L1, OUTER)
-        fetch.download_tiles(plan['fine_tiles'], os.path.join(raw, 'img'))
-        if plan.get('outer_tiles'):
-            fetch.download_tiles(plan['outer_tiles'], os.path.join(raw, 'img_outer'))
+        reuse = a.reuse and os.path.exists(os.path.join(build, 'mesh.bin'))
+        if not reuse:
+            fetch.download_tiles(plan['fine_tiles'], os.path.join(raw, 'img'))
+            if plan.get('outer_tiles'):
+                fetch.download_tiles(plan['outer_tiles'], os.path.join(raw, 'img_outer'))
         c_half = max(800.0, 1.6 * rp)
         lidar, zone = fetch.lidar_tiles(lon, lat, c_half + 300)
         dlon = (OUTER + 800) / (111320 * math.cos(math.radians(lat))); dlat = (OUTER + 800) / 110540
@@ -357,14 +428,39 @@ def main():
     sc['poly_shader'] = [list(p) for p in simp.exterior.coords]
     json.dump(sc, open(os.path.join(build, 'scene.json'), 'w'))
 
+    EMPTY_OV = {'loc': {'k': '', 't': '', 's': ''}, 'pin': '', 'cards': [], 'end': '', 'credit': []}
+    env = node_env()
+    R = os.path.join(HERE, 'render.cjs')
+
+    def heroes():
+        """Sharp 16:9 stills at 2560x1440 without cards, one per orbit angle; the best one becomes the site's hero."""
+        os.makedirs(os.path.join(out, 'hero'), exist_ok=True)
+        sets = [('hero', 1.0)]
+        zw = hero_zoom(max(sc.get('tex_m') or 0, 2 * sc['levels'][2]['half'] / sc['levels'][2]['px'], SRC_M.get(imeta['fine'], 0.3)), sc['radius_m'])
+        zw = a.hero_zoom or zw
+        if zw > 1.05:       # from the video's distance the photo would be enlarged: a second set from further away is sharp at 100%
+            sets.append(('hero_wide', zw))
+        for name, zm in sets:
+            hd = os.path.join(work, name); os.makedirs(hd, exist_ok=True)
+            run(['node', R, 'stills', str(HERO[0]), str(HERO[1]), ','.join(map(str, HERO_T)), hd, build, f'&fmt=land&clean=1&still=1&jpg=1&an=8&zm={zm:.3f}'], env=env)
+            for t in HERO_T:
+                shutil.copy(os.path.join(hd, f'still_{HERO[0]}x{HERO[1]}_{t:04d}.jpg'), os.path.join(out, 'hero', f'{name}_t{t}.jpg'))
+
+    if a.hero_only:
+        json.dump(EMPTY_OV, open(os.path.join(build, 'overlay.json'), 'w'))
+        with step('hero stills'):
+            heroes()
+        if not a.keep:
+            shutil.rmtree(work, ignore_errors=True)
+        print('hero stills:', os.path.join(out, 'hero'), TIMING)
+        return
+
     with step('facts'):
         f = gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview)
         cards = make_cards(f) if not preview else []
-        ov = overlay(f, cards) if not preview else {'loc': {'k': '', 't': '', 's': ''}, 'pin': '', 'cards': [], 'end': '', 'credit': []}
+        ov = overlay(f, cards) if not preview else EMPTY_OV
         json.dump(ov, open(os.path.join(build, 'overlay.json'), 'w'))
         json.dump(f, open(os.path.join(out, 'facts.json'), 'w'), indent=1, default=str)
-    env = node_env()
-    R = os.path.join(HERE, 'render.cjs')
 
     if preview:
         with step('preview still'):
@@ -439,6 +535,9 @@ def main():
         for i, t in enumerate([11, 17, 23, 29, 35]):
             shutil.copy(os.path.join(sd, f'still_1920x1080_{t:04d}.jpg'), os.path.join(out, 'stills', f'still_{i + 1}.jpg'))
 
+    with step('hero stills'):
+        heroes()
+
     with step('teaser'):
         # 15 s teaser: opens on the close orbit with the outline (strongest shot), cards building up
         run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', '15.5', '-t', '15', '-i', vids['port'], '-i', m15, '-map', '0:v', '-map', '1:a',
@@ -446,7 +545,7 @@ def main():
              '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', os.path.join(out, 'teaser_9x16.mp4')])
 
     with step('sheet'):
-        sheet = {'title': f"{f['gis_acres']:.1f} acres · " + (road_name(f['situs'].title()) + ', ' if f.get('situs') else '') + f"{f['county']} County, Texas",
+        sheet = {'title': ('Home on ' if is_home(f) else '') + f"{acres_txt(f['gis_acres'])} acres · " + (road_name(f['situs'].title()) + ', ' if f.get('situs') else '') + f"{f['county']} County, Texas",
                  'sub': f"Property sheet built from free public data on {time.strftime('%d %b %Y')}",
                  'hero': os.path.join(out, 'stills', 'still_3.jpg'), 'map': os.path.join(build, 'sheet_map.jpg'), 'slope': os.path.join(build, 'sheet_slope.png'),
                  'map_caption': f"Aerial, {sc['imagery']['label']}, north up, ~{sc['map_span_m']:.0f} m across",

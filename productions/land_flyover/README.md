@@ -20,6 +20,7 @@ Outputs in `--out`:
 | `stills/still_1..5.jpg` | 1920x1080, no cards, five orbit angles |
 | `property_sheet.pdf` | one page, every fact with its source, disclaimers |
 | `facts.json`, `checks_{land,port,sq}.json`, `qa.json`, `timing.json`, `contact_sheet.jpg` | data, frame checks, QA, minutes, review sheet |
+| `hero/hero_t*.jpg`, `hero/hero_wide_t*.jpg` | 2560x1440, no cards, nine orbit angles; the wide set (only when the photo is coarser than the screen from the video's distance) is filmed from further away so it is sharp at 100%. `--hero-only` makes just these, `--hero-zoom` sets the wide distance |
 | `preview_still.jpg` (only with `--still-only`) | 1920x1080 watermarked "PlotFlight preview" |
 
 The exit code is non-zero when any QA rule fails.
@@ -84,6 +85,18 @@ The exit code is non-zero when any QA rule fails.
 
 Needs: Python with rasterio, geopandas, pyogrio, scipy, Pillow, pyarrow, fsspec, aiohttp, networkx, openpyxl; Node with
 Playwright (global) and three@0.170.0 (installed into the cache on first run); ffmpeg, pdftoppm.
+
+## Homes, and other additions of 25 Dec
+
+- **Home wording** (`is_home`: improvements on the tax roll, at most 2 acres, state land-use code A or B): cards "Lot size"
+  (acres + sq ft + year built), "Lot terrain", "Street frontage", flood, "Nearest school", value; the title says "Home on
+  0.24 acres in <city of the address>"; the septic rating moves to the sheet as "Septic (if no sewer)". Tests:
+  `test_home_cards.py`.
+- **6 in imagery** (ETCOG 2024, East Texas): its tiles declare a "(ftUS)" CRS with metre units; `crs_fix.py` repairs it
+  (`test_crs_fix.py`). For a small lot the near texture is 8192 px, so a house is not shown from a texture twice as
+  coarse as the photo. Tiles are warped as uint8 into their own window only (memory).
+- **Frontage on a house lot** uses a shorter reach from the road centreline (`frontage_reach`), so side lines are not counted.
+- **Town** in the title is always a US place (`fetch.pick_town`, `test_town.py`): a border parcel no longer names a Mexican town.
 
 ## Licences
 
