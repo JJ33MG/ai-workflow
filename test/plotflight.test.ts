@@ -213,7 +213,7 @@ describe("the free preview is delivered as a preview, with the way to order the 
   });
 });
 
-// Examples gallery (25 Dec): four real parcels on /examples. The page is generated; this reads what was built, so a
+// Examples gallery (25 Dec): seven real properties (six parcels and one home) on /examples. The page is generated; this reads what was built, so a
 // missing image, a dead PDF link or a preview path that breaks under /plotflight/ fails here and not on the live site.
 describe("the examples gallery on the built site", () => {
   const SITE = "productions/plotflight_site/site";
@@ -227,12 +227,12 @@ describe("the examples gallery on the built site", () => {
     const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
     const videos = main.match(/<video\b[^>]*>/g) ?? [];
     expect(videos.length).toBe((main.match(/<section class="ex\b/g) ?? []).length);
-    expect(videos.length).toBeGreaterThanOrEqual(4);
+    expect(videos.length).toBe(7);
     for (const v of videos) { expect(v).toMatch(/\bcontrols\b/); expect(v).toMatch(/preload="none"/); expect(v).toMatch(/\bplaysinline\b/); expect(v).toMatch(/poster="\/img\//); }
     const refs = (h: string) => [...h.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => /\.(mp4|jpe?g|png|webp|pdf)(\?|$)/.test(u));
     const media = refs(main);
-    expect(media.filter((u) => u.endsWith(".mp4")).length).toBeGreaterThanOrEqual(8);   // wide + tall per parcel
-    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(videos.length);   // one sheet per example
+    expect(new Set(media.filter((u) => u.endsWith(".mp4"))).size).toBe(videos.length * 2); // wide + tall per example, each its own file
+    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(videos.length - 1); // one sheet per parcel; the home has none (its address)
     for (const u of media) {
       if (u.startsWith("https://")) { expect(u.startsWith(BRAIN), u).toBe(true); continue; }
       expect(u.startsWith("/"), u).toBe(true);
@@ -280,7 +280,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
   const { pathToFileURL } = await import("node:url");
   const SITE = "productions/plotflight_site/site";
   const cfg = (await import(/* @vite-ignore */ pathToFileURL(resolve("productions/plotflight_site/build/config.mjs")).href)) as {
-    EXAMPLES: { slug: string; kind: string; county: string; acres: number; type: string; facts: string[][] }[]; HERO: string; FEATURED: string;
+    EXAMPLES: { slug: string; kind: string; county: string; acres: number; type: string; title: string; sheet: string | null; wide: string; tall: string; facts: string[][] }[]; HERO: string; FEATURED: string;
     PRICING: { private: { id: string; price: number }[]; kit: { price: number; for: string[] }; plan: { id: string; price: number; count: number }; bundles: { id: string; price: number; count: number }[]; preview: { perDay: number } };
   };
   const pages: Record<string, string> = {};
@@ -306,17 +306,18 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     }
   });
 
-  it("no image is upscaled in its srcset, none is heavier than 350 KB, and the hero is offered at 1920 px or more", async () => {
+  it("no image is upscaled in its srcset, none is heavier than 350 KB (the 2560 size: 600 KB), and every example is offered at 2560 px", async () => {
     const sharp = (await import("sharp")).default;
     const dir = `${SITE}/img/ex`;
-    for (const f of readdirSync(dir)) expect(statSync(`${dir}/${f}`).size, f).toBeLessThanOrEqual(350_000);
+    for (const f of readdirSync(dir)) expect(statSync(`${dir}/${f}`).size, f).toBeLessThanOrEqual(/-2560\.jpg$/.test(f) ? 600_000 : 350_000);
+    for (const e of cfg.EXAMPLES) expect((await sharp(`${dir}/${e.slug}-2560.jpg`).metadata()).width, e.slug).toBe(2560);
     const home = pages["/"];
     const hero = home.slice(home.indexOf('<div class="hero">'), home.indexOf('<div class="tag">'));
     const sets = [...hero.matchAll(/srcset="([^"]+)"/g)].map((m) => m[1].split(",").map((x) => x.trim().split(/\s+/)));
     expect(sets.length).toBe(2);                                             // phone crop + landscape
     for (const set of sets) for (const [u, w] of set) expect((await sharp(fileOf(u)!).metadata()).width, u).toBe(Number(w.replace("w", "")));
-    expect(Math.max(...sets[1].map(([, w]) => Number(w.replace("w", ""))))).toBeGreaterThanOrEqual(1920);
-    expect(Math.max(...sets[0].map(([, w]) => Number(w.replace("w", ""))))).toBeGreaterThanOrEqual(900);
+    expect(Math.max(...sets[1].map(([, w]) => Number(w.replace("w", ""))))).toBe(2560);   // a 1440 px laptop at 2x
+    expect(Math.max(...sets[0].map(([, w]) => Number(w.replace("w", ""))))).toBe(1170);   // a 390 px phone at 3x
     expect(hero).toContain('fetchpriority="high"');
     expect(hero).not.toContain('loading="lazy"');
     // the old defect: the hero was enlarged in CSS
@@ -358,6 +359,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(home).toContain(`<b>Example flyover</b>${he.county} County, Texas<br>${he.acres} acres`);
   });
   it("counts in words match what is shown", () => {
+    expect(cfg.EXAMPLES.length).toBe(7);
     const n = cfg.EXAMPLES.length, word = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n];
     const ex = pages["/examples"];
     expect((ex.match(/<section class="ex\b/g) ?? []).length).toBe(n);
@@ -365,6 +367,47 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(ex).toContain(`example ${n} of ${n}`);
     expect(pages["/"]).toContain(`See all ${word} examples`);
     for (const html of Object.values(pages)) for (const m of html.matchAll(/See all (\w+) examples/g)) expect(m[1]).toBe(word);
+    // any other count of examples in the copy is the real one ("four parcels, four kinds of land" must not come back)
+    for (const [path, html] of Object.entries(pages)) {
+      const text = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
+      for (const m of text.matchAll(/\b(two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:real Texas (?:properties|parcels)|examples\b|example flyovers|kinds of (?:land|place|property))/gi)) expect(m[1].toLowerCase(), `${path}: "${m[0]}"`).toMatch(new RegExp(`^(${word}|${n})$`));
+    }
+    expect(ex.toLowerCase()).toContain(`${word} kinds of place`);
+    // the two parcels without a road or a FEMA map are counted, not guessed
+    const none = cfg.EXAMPLES.filter((e) => e.facts.some((f) => f[1] === "None found")).length;
+    expect(none).toBe(2);
+    expect(ex).toContain("two parcels here have no road in open data");
+  });
+
+  // The home is somebody's address (Jarne's task, 25 Dec): town and county only. No street name, house number,
+  // property id, legal description, coordinates, sheet or market value anywhere on the site.
+  it("the home example is shown where homes are sold, and never with its street, property id, sheet or value", () => {
+    const homes = cfg.EXAMPLES.filter((e) => e.type === "home");
+    expect(homes.length).toBe(1);
+    const h = homes[0];
+    expect(h.sheet).toBeNull();
+    expect(h.title.replace(/<[^>]+>/g, "")).toBe("A home in Longview, Gregg County");
+    const PRIVATE = /lone\s*oak|1572532|4163000001|LT 15\b|BLK 1\b|32\.565|94\.792|430,?290|376,?790|53,?500|sample-sheet-gregg|property_sheet/i;
+    for (const [path, html] of Object.entries(pages)) expect(html, path).not.toMatch(PRIVATE);
+    for (const f of readdirSync(SITE)) expect(f, "no sheet of the home in site/").not.toMatch(/gregg/i);
+    expect(readFileSync(`${SITE}/js/order.js`, "utf8")).not.toMatch(PRIVATE);
+    // where homes are sold
+    const re = pages["/real-estate-flyover-video"];
+    const block = re.slice(re.indexOf('id="home-example"'), re.indexOf("</section>", re.indexOf('id="home-example"')));
+    expect(block).toContain("A home in <i>Longview, Gregg County</i>");
+    expect(block).toContain(h.wide); expect(block).toContain(h.tall);
+    expect(block).not.toMatch(/\.pdf/);
+    expect(block).toContain('href="/order?package=home"');
+    for (const p of ["/", "/pricing"]) {
+      const card = pages[p].slice(pages[p].indexOf('<div class="pc dense">'), pages[p].indexOf("Agencies &amp; investors"));
+      expect(card, p).toContain(`data-ex="${h.slug}"`);                       // the private card's picture is the home
+      expect(card, p).toMatch(/Home neighbourhood video<small>[^<]*<a href="\/real-estate-flyover-video#home-example">see a home example<\/a>/);
+    }
+    const [, strip] = blocksOf(pages["/"]);
+    expect(strip.slice(0, 4), "the home is in the strip's first row").toContain(h.slug);
+    const card = pages["/examples"].slice(pages["/examples"].indexOf(`<section class="ex`, pages["/examples"].indexOf(`id="${h.slug}"`) - 40));
+    const own = card.slice(0, card.indexOf("</section>"));
+    expect(own).not.toMatch(/\.pdf/); expect(own).toMatch(/on request/);
   });
 
   it("every internal link and anchor leads somewhere; outside links are https", () => {

@@ -3,8 +3,8 @@
 //
 // HOW TO ADD AN EXAMPLE (the site shows every kind of property from EXAMPLES below; nothing else to edit):
 //  1. Make the order in productions/land_flyover (make_order.py) and check its qa.json says pass: true.
-//  2. Master image: copy one sharp, card-free 16:9 frame (hero_2560.jpg if rendered, else stills/still_N.jpg,
-//     at least 1920 wide) to build/masters/<slug>.jpg. A master only ever shows its own parcel.
+//  2. Master image: copy one sharp, card-free 16:9 frame (hero_2560.jpg, or a better-composed one from hero/, 2560 wide;
+//     never under 1920) to build/masters/<slug>.jpg. A master only ever shows its own parcel.
 //  3. Videos: upload flyover_16x9_send.mp4 and flyover_9x16_send.mp4 to the Brain
 //     (curl -s -X POST https://ai-workflow-production-4c95.up.railway.app/api/videos/upload -H 'Content-Type: video/mp4'
 //     --data-binary @file -> {url}); put the two URLs in `wide` and `tall`.
@@ -13,6 +13,9 @@
 //     build/masters/<slug>-poster.jpg and leave both fields out: images.mjs then makes the poster, as for Blanco.)
 //  5. Sheet: copy property_sheet.pdf to site/sample-sheet-<slug>.pdf. First read its text (pdftotext) and make sure
 //     no owner name or owner note ("M/H", "owner", "c/o") is in it.
+//     A HOME is someone's address: no sheet on the site (sheet: null, the page says "on request"), and never its street
+//     name, house number or property id in any text, caption, alt or poster (test/plotflight.test.ts lists the words
+//     in PRIVATE and fails on them). Its market value is not printed on a page either.
 //  6. Add the entry below: slug, type ('land' | 'home'), kind (2-4 words, what sort of property), county, acres,
 //     title, terrain, focus ([x, y] 0..1 of the parcel in the master, for the phone crop), and four facts, each copied
 //     from that parcel's facts.json with the field named in the line's comment. Never an owner's name.
@@ -33,7 +36,7 @@ export const VIDEO = {
   wide: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/cf45c5db246c6786.mp4',
   tall: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/f8769fd7422d0728.mp4',
 };
-export const HERO = 'hale';       // slug of the example on the first screen of the home page
+export const HERO = 'llano';      // slug of the example on the first screen of the home page
 export const FEATURED = 'blanco'; // slug of the example whose film and fact sheet the home page walks through
 
 // The examples (gallery on /examples, and every landscape image on the site): real Texas parcels, our own demos, each made by the same automated process as a
@@ -48,7 +51,7 @@ const SRC = {
 };
 export const EXAMPLES = [
   {
-    slug: 'blanco', type: 'land', kind: 'Wooded hillside', focus: [0.57, 0.45], county: 'Blanco', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
+    slug: 'blanco', type: 'land', kind: 'Wooded hillside', focus: [0.6, 0.5], county: 'Blanco', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
     terrain: 'A vacant wooded hillside north of Blanco, with gentle ground along the road.',
     wide: VIDEO.wide, tall: VIDEO.tall, // poster and still: build/masters/blanco-poster*.jpg and blanco.jpg, via images.mjs
     sheet: '/sample-fact-sheet.pdf', more: '/example',
@@ -60,7 +63,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'bastrop', type: 'land', kind: 'Wooded corner lot', focus: [0.47, 0.53], county: 'Bastrop', acres: 5.1, title: '5.1 acres, a <i>wooded corner lot</i>',
+    slug: 'bastrop', type: 'land', kind: 'Wooded corner lot', focus: [0.53, 0.75], county: 'Bastrop', acres: 5.1, title: '5.1 acres, a <i>wooded corner lot</i>',
     terrain: 'Mostly level and tree-covered, on the corner of two roads about 8 miles by road from Bastrop.', // near.town.drive_mi 7.5
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/abd45dab82466320.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/05ccc828fd9a62c8.mp4`,
     poster: '/img/examples/bastrop-poster.jpg', posterSize: [1280, 720],
@@ -73,7 +76,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'gillespie', type: 'land', kind: 'Steep hill land', focus: [0.5, 0.5], county: 'Gillespie', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
+    slug: 'gillespie', type: 'land', kind: 'Steep hill land', focus: [0.51, 0.75], county: 'Gillespie', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
     terrain: 'A hillside between 1,740 and 1,950 ft, about 15 miles by road from Fredericksburg: under half of it is gentle ground.', // elev_ft, near.town.drive_mi 14.9
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/81e0de197a393d29.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/b2478d84e2bf9d0a.mp4`,
     poster: '/img/examples/gillespie-poster.jpg', posterSize: [1600, 900],
@@ -86,7 +89,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    slug: 'hale', type: 'land', kind: 'Flat farmland', focus: [0.495, 0.52], county: 'Hale', acres: 76.8, title: '76.8 acres of <i>flat farmland</i>',
+    slug: 'hale', type: 'land', kind: 'Flat farmland', focus: [0.5, 0.75], county: 'Hale', acres: 76.8, title: '76.8 acres of <i>flat farmland</i>',
     terrain: 'Level High Plains cropland at about 3,360 ft, about 6.5 miles by road from Plainview.',          // elev_ft, near.town.drive_mi 6.5
     wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/f3430df9804047e5.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/99341c2af06dbd98.mp4`,
     poster: '/img/examples/hale-poster.jpg', posterSize: [1600, 900],
@@ -96,6 +99,46 @@ export const EXAMPLES = [
       ['Terrain', 'Level', `All of it under 15% slope, median under 1% · ${SRC.lidar}`],                       // slope.acres_lt15 76.79, median_pct 0.25
       ['Road frontage', '≈ 1,420 ft', `On County Road 60 · ${SRC.roads}`],                                     // frontage_m 433.4, access_road
       ['Flood zone', '≈ 6% in Zone A', `Special flood hazard area on about 5.5% of the parcel, the rest Zone X · ${SRC.fema}, panel 48189C0210D`], // flood.zones A 0.055, X 0.945
+    ],
+  },
+  {
+    slug: 'llano', type: 'land', kind: 'Lake waterfront', focus: [0.51, 0.5], county: 'Llano', acres: 2.2, title: '2.2 acres on <i>Lake LBJ</i>',
+    terrain: 'A vacant waterfront peninsula on Lake Lyndon B. Johnson at Sunrise Beach, about 1.4 miles by road from the village centre. Mostly gentle ground, and nearly two thirds of it in a FEMA flood zone.', // imp_value 0, near.water.named, city, near.town.drive_mi 1.4
+    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/5d270128452ab0e1.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/72b8d34fd32667f5.mp4`,
+    poster: '/img/examples/llano-poster.jpg', posterSize: [1600, 900],
+    sheet: '/sample-sheet-llano.pdf',
+    facts: [
+      ['Size', '2.2 acres', `GIS outline; deeded acreage not published · ${SRC.size('Llano')}`],                // gis_acres 2.22, legal_acres 0
+      ['Gentle ground', '≈ 1.9 acres', `Under 15% slope, median 4% · ${SRC.lidar}`],                           // slope.acres_lt15 1.88, median_pct 4.1
+      ['Road frontage', '≈ 110 ft', `On Thunderbird Lane · ${SRC.roads}`],                                     // frontage_m 33.9, access_road
+      ['Flood zone', '64% in Zone AE', `Special flood hazard area on about 64% of the parcel, the rest Zone X · ${SRC.fema}, panels 48053C0560F and 48299C0510C`], // flood.zones AE 0.639, X 0.361
+    ],
+  },
+  {
+    // A HOME: no street name, house number, property id, sheet or market value on the site (see the head note, step 5).
+    slug: 'gregg', type: 'home', kind: 'New-build home', focus: [0.5, 0.53], county: 'Gregg', acres: 0.24, title: 'A home in <i>Longview, Gregg County</i>',
+    terrain: 'A house built in 2022 on a 0.24-acre lot in a new subdivision in Longview, East Texas, with a high school 0.2 miles away in a straight line.', // year_built, gis_acres 0.2355, city, near.schools[0]
+    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/ffa5d4dfc400c564.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/7a41c0ab6c6561ab.mp4`,
+    poster: '/img/examples/gregg-poster.jpg', posterSize: [1600, 900],
+    sheet: null, // a home's sheet names its address: sent on request, never linked here
+    facts: [
+      ['Lot size', '0.24 acres', `10,260 sq ft by GIS outline; deeded acreage not published · ${SRC.size('Gregg')}`], // gis_acres 0.2355 x 43,560, legal_acres 0
+      ['Home built', '2022', 'Year built on the tax roll · Gregg CAD'],                                        // year_built
+      ['Street frontage', '≈ 100 ft', `On its own street; we leave the street name off this page · ${SRC.roads}`], // frontage_m 30.8
+      ['Flood zone', 'Zone X', `Outside the mapped 1%-a-year flood zone · ${SRC.fema}`],                       // flood.zones X 1.0, sfha_share 0
+    ],
+  },
+  {
+    slug: 'brewster', type: 'land', kind: 'Dry canyon country', focus: [0.5, 0.55], county: 'Brewster', acres: 161.9, title: '161.9 acres of <i>canyon country</i>',
+    terrain: 'Dry, steep canyon land in the Trans-Pecos between 3,630 and 4,300 ft, about 15 miles by road from Terlingua.', // elev_ft, near.town.drive_mi 15.2
+    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/eb429e5779df22a6.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/05ad86b63f40f836.mp4`,
+    poster: '/img/examples/brewster-poster.jpg', posterSize: [1600, 900],
+    sheet: '/sample-sheet-brewster.pdf',
+    facts: [
+      ['Size', '161.9 acres', `GIS outline; 160.00 acres deeded · ${SRC.size('Brewster')}`],                   // gis_acres 161.93, legal_acres 160
+      ['Gentle ground', '≈ 25 acres', `Under 15% slope; median slope 37%, about 102 acres steeper than 30% · ${SRC.lidar}`], // slope.acres_lt15 25.2, median_pct 37.3, acres_ge30 101.7
+      ['Road frontage', 'None found', `The sheet says: no road found along the boundary in open road data. Check legal access and easements · ${SRC.roads}`], // frontage_m 0, access_road null
+      ['Flood zone', 'No FEMA map', `No effective digital FEMA flood map covers this parcel. Not mapped is not the same as no risk · ${SRC.fema}`], // flood.status unmapped
     ],
   },
 ];

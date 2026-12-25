@@ -18,7 +18,7 @@ export const STATES = [
     desc: 'Drone-free 3D flyover video of Texas land, made from TxGIO parcel maps, the sharpest public aerial photos of the state and USGS lidar. Boundary, terrain, access road and a fact sheet with sources, by email within 24 hours.',
     h1: 'Texas land, <i>from above</i>, in&nbsp;24&nbsp;hours.',
     lede: 'Ranch land, Hill Country acreage, lots outside the metros: a 3D flyover with the official boundary and the facts a buyer asks about, made from Texas public data without a drone.',
-    art: 0, // index into EXAMPLES for the page's backdrop (0 = Blanco, the example this page talks about)
+    art: 0, // index into EXAMPLES for the page's backdrop (0 = Blanco, the example this page talks about); `final` = the closing picture (a landscape that could be that state, never e.g. a desert canyon under "Your Florida land")
     intro: `<p>Texas is where we made our own <a href="/example">example video</a>: 15 acres of wooded hillside north of Blanco, in the Hill Country. It is also one of the best-covered states for public land data. The Texas Geographic Information Office (TxGIO) publishes the parcel map of every county in one statewide collection, compiled from the county appraisal districts, and sharp state aerial photography for large parts of the state.</p>
 <p>That matters because Texas land often sells to buyers who live hours away. A video that shows where the land sits, how the ground rises toward the back of the lot and which county road reaches it answers the first questions before anyone makes the drive.</p>`,
     sources: [
@@ -31,7 +31,7 @@ export const STATES = [
     extra: `<h2>One Texas detail we always mention</h2><p>The appraisal district's GIS acreage can differ from the deed. In our example the GIS outline measures 15.0 acres and the legal description says 16.71 acres. The sheet shows both figures when both are public, and says which one the video draws.</p>`,
   },
   {
-    slug: 'arizona', art: 2, name: 'Arizona',
+    slug: 'arizona', art: 6, final: 2, name: 'Arizona', // backdrop: dry canyon country (a Texas example: the strip's captions say so)
     desc: 'Drone-free 3D flyover video of Arizona land from county assessor parcel maps, USGS lidar and aerial photos, with water facts from ADWR (wells, water-supply areas). Delivered within 24 hours.',
     h1: 'Arizona land, <i>and its water</i>, from above.',
     lede: 'Desert acreage sells to buyers who have never seen it. A 3D flyover shows the lot, the washes and the road in, and the fact sheet answers the first question every Arizona land buyer asks: what about water?',
@@ -49,7 +49,7 @@ export const STATES = [
     extra: `<h2>Flood zones in the desert</h2><p>Dry washes can flood fast. The FEMA flood zone for the parcel is on the sheet when FEMA has mapped the area; where it has not, the sheet says "not mapped" rather than leaving it out.</p>`,
   },
   {
-    slug: 'tennessee', art: 1, name: 'Tennessee',
+    slug: 'tennessee', art: 2, final: 0, name: 'Tennessee', // backdrop: steep hill land (a Texas example)
     desc: 'Drone-free 3D flyover video of Tennessee land from state and county parcel maps, USGS lidar, FEMA flood zones and soil data. Shows slope, hollows and road access. By email within 24 hours.',
     h1: 'Tennessee land, <i>every ridge and hollow</i>.',
     lede: 'Rolling Middle Tennessee pasture or a steep East Tennessee mountainside: the shape of the ground decides what you can build. A 3D flyover shows it before a buyer drives out.',
@@ -64,7 +64,7 @@ export const STATES = [
     shows: ['The valley or ridge the parcel sits on, with the nearest town', 'The boundary on lidar terrain, so slope and creek bottoms are visible', 'Acreage, elevation range, road frontage and distance to town', 'Flood zone and septic suitability on the sheet, which matter on rural lots without sewer'],
   },
   {
-    slug: 'north-carolina', art: 0, name: 'North Carolina',
+    slug: 'north-carolina', art: 1, final: 4, name: 'North Carolina', // backdrop: wooded lot (a Texas example)
     desc: 'Drone-free 3D flyover video of North Carolina land from NC OneMap statewide parcels (all 100 counties), lidar terrain, FEMA and state flood maps. Mountain, Piedmont or coast. Within 24 hours.',
     h1: 'North Carolina land, <i>mountains to coast</i>.',
     lede: 'A mountain lot with a view, Piedmont acreage near a growing town, or land near the sounds: a 3D flyover with the official boundary and the facts, from North Carolina public data.',
@@ -80,7 +80,7 @@ export const STATES = [
     shows: ['The region, from the ridgelines to the nearest town', 'The boundary on the terrain, with the slope and the best views visible', 'Acreage, elevation, road access and distance to town on screen', 'Flood, soil and tax facts on the sheet, each with its source'],
   },
   {
-    slug: 'florida', art: 3, name: 'Florida',
+    slug: 'florida', art: 4, final: 3, name: 'Florida', // backdrop: lake waterfront with a flood zone (a Texas example)
     desc: 'Drone-free 3D flyover video of Florida land and homes from the statewide parcel map (Florida Department of Revenue via FGIO), FEMA flood zones, wetlands and elevation data. By email within 24 hours.',
     h1: 'Florida land, <i>and its flood picture</i>.',
     lede: 'In Florida the first question about any lot is water: flood zone, wetlands, elevation. A 3D flyover shows the parcel in its surroundings, and the fact sheet puts those answers in one place, with sources.',

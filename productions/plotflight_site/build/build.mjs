@@ -57,11 +57,11 @@ const kindsLine = listOf(EXAMPLES.map((e) => e.kind.toLowerCase()));
 /** "Any kind of property": one labelled still per example, linking to its place on /examples. Starts after `after`. */
 function kinds({ after = RING[RING.length - 1], skip = null, eyebrow = 'Any kind of property', text = null } = {}) {
   const order = RING.map((_, i) => ring(after, i + 1)).filter((s) => s !== skip);
-  const n = order.length, cols = n <= 5 ? n : n === 6 ? 3 : n <= 8 ? 4 : 5; // tiles per row on a wide screen
+  const n = order.length, cols = n <= 5 ? n : n === 6 ? 3 : n <= 8 ? 4 : 5; // tiles per row on a wide screen; a shorter last row fills the width
   return `<div class="kinds">
   <div class="wrap kh"><div class="eyebrow">${eyebrow}</div><p>${text ?? `${cap(kindsLine)}: ${numWord(EXAMPLES.length)} real Texas properties, each filmed from public data alone.`} <a href="/examples">See all ${numWord(EXAMPLES.length)} examples →</a></p></div>
   <div class="strip" style="--cols:${cols}">
-    ${order.map((s) => `<a href="/examples#${s}">${exImg(s, { sizes: `(max-width:760px) 50vw, ${Math.round(100 / cols)}vw`, alt: altOf(EX[s]) })}<span class="capn"><b>${EX[s].kind}</b>${acresOf(EX[s])} · ${EX[s].county} County, Texas</span></a>`).join('\n    ')}
+    ${order.map((s, i) => `<a href="/examples#${s}">${exImg(s, { sizes: `(max-width:760px) ${n % 2 && i === n - 1 ? 100 : 72}vw, ${Math.round(100 / (i < n - (n % cols) ? cols : n % cols))}vw`, alt: altOf(EX[s]), extra: ` style="object-position:50% ${Math.round((EX[s].focus?.[1] ?? 0.5) * 100)}%"` })}<span class="capn"><b>${EX[s].kind}</b>${acresOf(EX[s])} · ${EX[s].county} County, Texas</span></a>`).join('\n    ')}
   </div>
 </div>`;
 }
@@ -160,7 +160,7 @@ const phead = ({ crumbs = [], eyebrow, h1, lede, art = RING[0] }) => `<div class
 </div>`;
 
 const finalCta = (art, h = 'Your parcel,<br><i>from above</i>.', p = 'Send the address or parcel number. We check it within a few hours, and you only pay once we confirm we can make it.') => `<div class="final">
-  ${exImg(art, { sizes: '(max-width:760px) 160vw, 100vw' })}
+  ${exImg(art, { sizes: '(max-width:760px) 230vw, 100vw' })}
   <div class="wrap"><h2>${h}</h2><p>${p}</p><div class="btns"><a class="btn" href="/order?package=land">Order a land video · ${money(LAND.price)}</a>${previewBtn}</div></div>
 </div>`;
 
@@ -202,7 +202,7 @@ const CARD_B = RING.find((s) => ![CARD_A, HERO, FEATURED].includes(s)) || ring(C
 const priceCols = (withLinks = true) => `<div class="cols">
   <div class="pc dense">${exImg(CARD_A, { sizes: '(max-width:860px) 100vw, 50vw' })}
     <h3>Private sellers</h3><div class="who">Selling your own land or home · one property, one price</div>
-    ${P.private.map((p) => `<div class="pr"><span>${p.name}<small>${p.detail}</small></span><span class="p"><b>${money(p.price)}</b>${withLinks ? `<a class="go" href="/order?package=${p.id}">Order</a>` : ''}</span></div>`).join('')}
+    ${P.private.map((p) => `<div class="pr"><span>${p.name}<small>${p.detail}${p.id === 'home' && HOME_EX ? ` · <a href="/real-estate-flyover-video#home-example">see a home example</a>` : ''}</small></span><span class="p"><b>${money(p.price)}</b>${withLinks ? `<a class="go" href="/order?package=${p.id}">Order</a>` : ''}</span></div>`).join('')}
     <div class="pr addon"><span>+ ${KIT.name}<small>${KIT.detail} · add it to a single order</small></span><span class="p"><b>+${money(KIT.price)}</b></span></div>
   </div>
   <div class="pc dense">${exImg(CARD_B, { sizes: '(max-width:860px) 100vw, 50vw' })}
@@ -244,7 +244,7 @@ const FAQ = [
   ['What if the video is not right?', `Tell us what is wrong. We redo it, or you get your money back.`],
   ['Can I use the video in ads and listings?', `Yes: on listing sites, your own website, social media and in ads for that property. Agency videos carry your logo.`],
   ['Do you need access to the property?', `No. Nobody visits the land and nothing flies over it. We only need the address or the parcel number (APN, cadastral number) and the county or region.`],
-  ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the route to town and the key facts. In the US roofs and trees are flat, because they are part of the photo. For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.`],
+  ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the route to town and the key facts. In the US roofs and trees are flat, because they are part of the photo. For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.${HOME_EX ? ` <a href="/real-estate-flyover-video#home-example">Watch the home example</a>.` : ''}`],
   [`What is the ${KIT.name}?`, `An add-on for single orders (${P.private.map((p) => p.name.toLowerCase()).join(' or ')}) for +${money(KIT.price)}: ${KIT.detail}. Handy for listing photos, ads and feeds that want a square video.`],
   [`How does the ${PLAN.name} work?`, `${money(PLAN.price)} per ${PLAN.per} for ${PLAN.count} videos every ${PLAN.per}, each with its fact sheet and your logo, each delivered within 24 hours of sending the address. Cancel any time; the ${PLAN.per} you paid for stays yours.`],
   ['Can I see my own parcel before I pay?', `Yes: ask for a free preview still. You get one watermarked still of your parcel by email within 24 hours, free and with no payment. We make up to ${PREV.perDay} a day, so requests are handled in order. <a href="${previewHref}">Get one free still</a>.`],
@@ -526,6 +526,8 @@ ${finalCta(ring('blanco', 2))}`);
 // Every example. Facts, media and sheets come from EXAMPLES in config.mjs (copied from each parcel's facts.json).
 const exLimit = 'Every example on this page was made from public data only, without a site visit. The boundary is the appraisal district\'s GIS outline, not a survey.';
 const exNoun = HOME_EX ? 'properties' : 'parcels';
+const sheetBtn = (e) => (e.sheet ? `<a class="btn" href="${e.sheet}">Open its fact sheet (PDF)</a>` : '');
+const sheetNote = (e) => (e.sheet ? '' : `<p class="onreq">Its fact sheet is not linked here: a home's sheet names the address, so we send this one on request only.</p>`);
 const exCard = (e, i) => `<section class="ex${i % 2 ? ' alt' : ''}" id="${e.slug}">
   <div class="wrap">
     <div class="head2"><div><div class="eyebrow">${e.county} County, Texas · example ${i + 1} of ${EXAMPLES.length}</div><h2 class="mt">${e.title}.</h2></div><p>${e.terrain}</p></div>
@@ -533,7 +535,7 @@ const exCard = (e, i) => `<section class="ex${i % 2 ? ' alt' : ''}" id="${e.slug
       <div>
         <div class="cinema">${filmWide(e)}
           <span class="lbl">${e.county} County · ${acresNum(e)} ac</span></div>
-        <div class="btns"><a class="btn" href="${e.sheet}">Open its fact sheet (PDF)</a><a class="btn ghost" href="${e.tall}">Vertical 9:16 version</a>${e.more ? `<a class="btn ghost" href="${e.more}">Sources and details</a>` : ''}</div>
+        <div class="btns">${sheetBtn(e)}<a class="btn ghost" href="${e.tall}">Vertical 9:16 version</a>${e.more ? `<a class="btn ghost" href="${e.more}">Sources and details</a>` : ''}${e.type === 'home' ? `<a class="btn ghost" href="/order?package=home">Order a home video · ${money(HOME.price)}</a>` : ''}</div>${sheetNote(e)}
       </div>
       <div>
         <div class="facts">${e.facts.map(([k, v, s]) => `<div class="fact"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('')}</div>
@@ -545,7 +547,7 @@ const exCard = (e, i) => `<section class="ex${i % 2 ? ' alt' : ''}" id="${e.slug
 page('/examples', {
   title: `Examples: ${EXAMPLES.length} real Texas ${exNoun}, filmed without a drone — ${SITE.name}`,
   desc: `Watch ${EXAMPLES.length} example flyovers of real Texas ${HOME_EX ? 'land and homes' : 'land'}: ${kindsLine}, each with its sourced fact sheet. Made from public data only, without a site visit.`,
-  priority: 0.8, image: IMAGES[RING[RING.length - 1]].og,
+  priority: 0.8, image: IMAGES[HERO].og,
   ld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: `${SITE.name} example flyovers`, itemListElement: EXAMPLES.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'VideoObject', name: `Example ${noun(e)} flyover: ${acresNum(e)} acres, ${e.county} County, Texas`, description: `Drone-free 3D flyover of a ${acresNum(e)}-acre ${noun(e)} in ${e.county} County, Texas, made from public map data. ${e.terrain}`, thumbnailUrl: SITE.base + posterOf(e)[0], contentUrl: e.wide, uploadDate: e.slug === 'blanco' ? '2026-12-24' : '2026-12-25', duration: 'PT46S' } })) }],
 }, `${phead({ crumbs: [[null, 'Examples']], eyebrow: `Examples · real ${exNoun}, our own demos`, h1: `${cap(numWord(EXAMPLES.length))} ${exNoun},<br><i>${numWord(EXAMPLES.length)} kinds of ${HOME_EX ? 'place' : 'land'}</i>.`, lede: `${cap(kindsLine)}. We made these ourselves to show what you get: each one came out of the same automated process as a customer order. They are examples, not customer orders.`, art: RING[RING.length - 1] })}
 <section class="tight exintro">
@@ -558,9 +560,9 @@ ${EXAMPLES.map(exCard).join('\n')}
 <section>
   <div class="wrap prose">
     <h2>What these films are, and what they are <i>not</i>.</h2>
-    <p><strong>They are</strong> an accurate picture of where each parcel is, how the ground rises and falls, where the official boundary runs and which road reaches it. Each video is 46 seconds, in widescreen and vertical, with a one-page fact sheet that names the source of every fact.</p>
-    <p><strong>They are not</strong> drone footage: trees and buildings are flat parts of the aerial photo. They are not surveys either. Where the data stops, the film and the sheet say so: one parcel here has no road in open data along its boundary and no FEMA flood map, and both are printed as they are.</p>
-    <p>Owner names appear in some public parcel data. We never put them in a video, and we left them out of the sample sheets here.</p>
+    <p><strong>They are</strong> an accurate picture of where each property is, how the ground rises and falls, where the official boundary runs and which road reaches it. Each video is 46 seconds, in widescreen and vertical, with a one-page fact sheet that names the source of every fact.</p>
+    <p><strong>They are not</strong> drone footage: trees and buildings are flat parts of the aerial photo. They are not surveys either. Where the data stops, the film and the sheet say so: ${numWord(EXAMPLES.filter((e) => e.facts.some((f) => f[1] === 'None found')).length)} parcels here have no road in open data along their boundary and no FEMA flood map, and both are printed as they are.</p>
+    <p>Owner names appear in some public parcel data. We never put them in a video, and we left them out of the sample sheets here.${HOME_EX ? ' The home is somebody\'s address, so this page gives its town and county only: no street name, and its sheet on request.' : ''}</p>
   </div>
 </section>
 ${finalCta(art(1))}`);
@@ -710,7 +712,7 @@ const homeExample = (e) => `<section class="alt ex" id="home-example">
     <div class="exgrid">
       <div>
         <div class="cinema">${filmWide(e)}<span class="lbl">${e.county} County · home</span></div>
-        <div class="btns"><a class="btn" href="${e.sheet}">Open its fact sheet (PDF)</a><a class="btn ghost" href="${e.tall}">Vertical 9:16 version</a><a class="btn ghost" href="/examples#${e.slug}">All examples</a></div>
+        <div class="btns"><a class="btn" href="/order?package=home">Order a home video · ${money(HOME.price)}</a><a class="btn ghost" href="${e.tall}">Vertical 9:16 version</a><a class="btn ghost" href="/examples#${e.slug}">All examples</a></div>${sheetNote(e)}
       </div>
       <div><div class="facts">${e.facts.map(([k, v, s]) => `<div class="fact"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('')}</div></div>
     </div>
@@ -787,7 +789,7 @@ for (const s of STATES) {
   </div>
 </section>
 ${kinds({ after: art(s.art ?? 0) })}
-${finalCta(ring(art(s.art ?? 0), 2), `Your ${s.name} land,<br><i>from above</i>.`)}`);
+${finalCta(s.final != null ? art(s.final) : ring(art(s.art ?? 0), 2), `Your ${s.name} land,<br><i>from above</i>.`)}`);
 }
 
 // ---------- 404 ----------
