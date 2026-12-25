@@ -1,0 +1,45 @@
+// PlotFlight → "Mails" on a fake DOM: the status, what it waits for, and strangers' mail text only as text nodes.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+class FakeNode {
+  children: FakeNode[] = []; attrs: Record<string, string> = {}; className = "";
+  constructor(public tag: string, public text = "") {}
+  append(...xs: FakeNode[]) { this.children.push(...xs); }
+  setAttribute(k: string, v: string) { this.attrs[k] = v; }
+  addEventListener() {}
+  get textContent(): string { return this.text + this.children.map((c) => c.textContent).join(" "); }
+}
+const all = (n: FakeNode): FakeNode[] => [n, ...n.children.flatMap(all)];
+const view = (o: object = {}) => ({
+  status: "waiting", reasons: ["nog geen geldig postadres"], settings: { enabled: true, postalAddress: "" }, paused: null,
+  mailbox: { address: "hello@plotflight.com", login: { ok: true, at: new Date().toISOString(), error: null }, inboxReadAt: null, inboxError: null },
+  today: { day: 3, cap: 8, used: 2, left: 6 }, totals: { sent: 12, hardBounces: 1, softBounces: 0, complaints: 0, unsubscribes: 1, replies: 2, errors: 0 }, queue: 4, waiting: 1, unknownResult: [], at: new Date().toISOString(),
+  inbox: [{ id: "i1", kind: "unknown", from: "x@y.com", subject: "Hi", text: "<img src=x onerror=alert(1)>", receivedAt: new Date().toISOString(), handledAt: null, orderId: null }],
+  mails: [{ id: "m1", status: "held", to: "a@b.com", name: "Land Co", local: "Tue 10:00", subject: "S", body: "B", issues: ["te kort"], details: [{ inMail: "15 acres", quote: "15 acres", sourceUrl: "javascript:alert(1)" }] }], ...o,
+});
+
+describe("PlotFlight mails block", () => {
+  let mailsBlock: (v: unknown) => FakeNode;
+  beforeAll(async () => {
+    const g = globalThis as Record<string, unknown>;
+    g.Node = FakeNode; g.window = g.window ?? {};
+    g.document = { createElement: (t: string) => new FakeNode(t), createTextNode: (t: string) => new FakeNode("#text", t), getElementById: () => null };
+    // @ts-expect-error plain JS module without types
+    ({ mailsBlock } = await import("../src/dashboard/js/plotflightMails.js"));
+  });
+  afterAll(() => { const g = globalThis as Record<string, unknown>; delete g.document; delete g.Node; delete g.window; });
+
+  it("shows what it waits for, today's budget, the totals, the queue and the message as plain text", () => {
+    const b = mailsBlock(view());
+    expect(b.textContent).toMatch(/Wacht op:.*nog geen geldig postadres/s);
+    expect(b.textContent).toMatch(/2 van 8 \(opwarmdag 3\)/);
+    expect(b.textContent).toMatch(/12.*1 hard, 0 zacht/s);
+    expect(all(b).some((n) => n.tag === "#text" && n.text === "<img src=x onerror=alert(1)>")).toBe(true);
+    expect(all(b).some((n) => n.tag === "img")).toBe(false);
+    expect(all(b).some((n) => n.tag === "a" && !/^https:/.test(n.attrs.href))).toBe(false);
+  });
+  it("off and on read differently", () => {
+    expect(mailsBlock(view({ status: "off", settings: { enabled: false, postalAddress: "" } })).textContent).toMatch(/Uit.*Staat uit\. Ook nodig/s);
+    expect(mailsBlock(view({ status: "on", reasons: [] })).textContent).toMatch(/Niets blokkeert/);
+  });
+});

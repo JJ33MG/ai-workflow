@@ -14,6 +14,7 @@ import { clippingAgent } from "./clipping.js";
 import { learnerAgent } from "./learner.js";
 import { swingAgent } from "./swing.js";
 import { crashExplainerAgent } from "./crashExplainer.js";
+import { plotflightAgent } from "./plotflight.js";
 import { datawinkelAgent } from "./datawinkel.js";
 import { roamgemGrowthAgent } from "./roamgemGrowth.js";
 import { youtubeCoachAgents } from "./youtubeCoach.js";
@@ -24,7 +25,7 @@ import type { AgentDefinition } from "./types.js";
 
 // ARCHIVED_AGENTS: history only (no tasks), their code is in archive/ (16 Dec); see agents/retired.ts.
 export const agents = new Map<string, AgentDefinition>(
-  [ceoAgent, etsyPodAgent, ...ARCHIVED_AGENTS, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, swingAgent, investAgent, roboAgent, clippingAgent, crashExplainerAgent, datawinkelAgent, roamgemGrowthAgent, ...youtubeCoachAgents, ...siteMarketingAgents, selfImproveAgent, debugAgent].map((a) => [a.id, a]),
+  [ceoAgent, etsyPodAgent, ...ARCHIVED_AGENTS, kdpColoringAgent, marketingAgent, routifyAgent, scoutAgent, copyTradeAgent, learnerAgent, swingAgent, investAgent, roboAgent, clippingAgent, crashExplainerAgent, plotflightAgent, datawinkelAgent, roamgemGrowthAgent, ...youtubeCoachAgents, ...siteMarketingAgents, selfImproveAgent, debugAgent].map((a) => [a.id, a]),
 );
 
 /**

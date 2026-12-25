@@ -30,6 +30,7 @@ import { selfImproveRoutes } from "./selfImproveRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { crashHost } from "./crashHost.js";
 import { plotflightHost, plotflightRoutes } from "./plotflightHost.js";
+import { plotflightOutreachRoutes } from "./plotflightOutreachRoutes.js";
 import { productFailureHost } from "./lib/productFailure.js";
 import { productFailureRoutes } from "./productFailureRoutes.js";
 import { startScheduler } from "./scheduler.js";
@@ -116,6 +117,8 @@ ceoTalkRoutes(app, requireAdmin);
 selfImproveRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
 crashExplainerRoutes(app, requireAdmin);
+// Before the site preview under /plotflight/: it holds the unsubscribe page /plotflight/u/<token> (25 Dec).
+plotflightOutreachRoutes(app, requireAdmin);
 plotflightRoutes(app, requireAdmin);
 // Product failure exhibits for product-liability defense counsel (Jarne, 21 Dec): 404 until its `page` setting is on.
 productFailureRoutes(app, requireAdmin);

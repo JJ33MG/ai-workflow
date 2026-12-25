@@ -6,6 +6,7 @@
 import { promises as dns } from "node:dns";
 import { getSetting } from "../db.js";
 import type { JarneTodoItem } from "./jarneTodo.js";
+import { mailboxProof } from "./plotSending.js";
 
 export const BUSINESS_ID = "plotflight";
 
@@ -14,7 +15,7 @@ const LINK_LABEL: Record<string, string> = {
   bundle10: "10 videos, $390", bundle25: "25 videos, $790", plan5: "Agency plan, $149 per month (terugkerend abonnement)",
 };
 
-export interface PlotState { domainLive: boolean; payLinks: Partial<Record<string, string>>; resendKey: boolean }
+export interface PlotState { domainLive: boolean; payLinks: Partial<Record<string, string>>; resendKey: boolean; mailbox?: { live: boolean; error: string | null } }
 
 export function plotflightTodo(s: PlotState): JarneTodoItem[] {
   const out: JarneTodoItem[] = [];
@@ -42,19 +43,20 @@ export function plotflightTodo(s: PlotState): JarneTodoItem[] {
       detail: "Op 25 dec ging een proefbestelling door de hele klantweg: je hoort 3 mails van PlotFlight te hebben (bevestiging van de aanvraag, de betaallink, de levering met de video). Zeg tegen Claude welke er zijn, welke in spam zaten en of de links werken. Zolang dit niet bevestigd is, weten we niet of een echte klant zijn video krijgt. Druk daarna op Klaar." },
     // 25 Dec: dringend. hello@plotflight.com has no mailbox (the domain has no MX record), so a customer who answers a
     // PlotFlight mail gets a bounce, and no outreach to agents can start.
-    { id: "pf-mailbox", manual: true, priority: "dringend", impact: 3, doc: "plotflight-mailbox",
+    // Later that day: no Klaar button any more; it goes once the Railway variables exist and the login test passed (lib/plotSending.ts).
+    ...(s.mailbox?.live ? [] : [{ id: "pf-mailbox", priority: "dringend" as const, impact: 3, doc: "plotflight-mailbox",
       link: "https://workspace.google.com/business/signup/welcome?sku=businessstarter",
       title: "PlotFlight: maak de mailbox hello@plotflight.com aan bij Google Workspace Business Starter (40 min over 2 tot 4 dagen; €8,10 per maand, 14 dagen gratis)",
-      detail: "Nu bestaat het adres niet: een klant die op een mail van PlotFlight antwoordt krijgt een foutmelding terug, en de Brain kan geen makelaars aanschrijven. Open de link: Business name PlotFlight, Region Czechia, bestaand domein plotflight.com, gebruikersnaam hello, Flexible Plan. Daarna stuurt Google je twee codes (domeinbevestiging en DKIM) die je in de chat aan Claude geeft; Claude zet alle DNS-records zelf in Cloudflare. Het app-wachtwoord zet je alleen in Railway: service ai-workflow → Variables → PLOTFLIGHT_MB1_PASS, nooit in de chat. Alle 7 stappen met links en knoppen staan onder 'Stappen lezen'. Vink dit af als de testmail van Claude aangekomen is." },
+      detail: "Nu bestaat het adres niet: een klant die op een mail van PlotFlight antwoordt krijgt een foutmelding terug, en de Brain kan geen makelaars aanschrijven. Open de link: Business name PlotFlight, Region Czechia, bestaand domein plotflight.com, gebruikersnaam hello, Flexible Plan. Daarna stuurt Google je twee codes (domeinbevestiging en DKIM) die je in de chat aan Claude geeft; Claude zet alle DNS-records zelf in Cloudflare. Het app-wachtwoord zet je alleen in Railway: service ai-workflow → Variables → PLOTFLIGHT_MB1_PASS, nooit in de chat. Alle 7 stappen met links en knoppen staan onder 'Stappen lezen'. Dit punt verdwijnt vanzelf zodra de Brain op de mailbox kan inloggen." + (s.mailbox?.error ? ` Laatste inlogtest mislukt: ${s.mailbox.error}.` : "") }]),
     { id: "pf-fiverr", manual: true, priority: "deze-week", impact: 2, link: "https://www.fiverr.com/start_selling",
       title: "PlotFlight: maak een Fiverr-verkopersaccount \"PlotFlight\" (ID-controle, 20 min); Claude levert de teksten en de voorbeeldvideo",
       detail: "Fiverr vraagt je identiteit te bevestigen, daarom doe jij dit. De gig-titel, beschrijving, prijzen en video zet Claude klaar om over te nemen." },
     { id: "pf-upwork", manual: true, priority: "deze-week", impact: 1, link: "https://www.upwork.com/nx/signup/",
       title: "PlotFlight: maak een Upwork-profiel als agency \"PlotFlight\" (ID-controle, 20 min); Claude levert de teksten",
       detail: "Upwork vraagt je identiteit te bevestigen, daarom doe jij dit. De profieltekst en het aanbod zet Claude klaar om over te nemen." },
-    { id: "pf-legal", manual: true, priority: "later", impact: 1, link: "https://plotflight.com/terms",
+    { id: "pf-legal", manual: true, priority: s.mailbox?.live ? "deze-week" : "later", impact: s.mailbox?.live ? 3 : 1, link: "https://plotflight.com/terms",
       title: "PlotFlight: stuur Claude het straatadres (virtueel kantoor) en je IČO voor plotflight.com/terms, en lees de voorwaarden na (10 min, zodra je živnost er is)",
-      detail: "Claude vulde zelf in: 14 dagen om een fout te melden, één gratis nieuwe versie bij een verkeerd perceel, aanvragen zonder bestelling na 12 maanden gewist. Zeg het als iets anders moet." },
+      detail: "Zonder straatadres mag de Brain geen enkele mail naar makelaars sturen (de Amerikaanse wet CAN-SPAM eist het in elke mail). Claude vulde zelf in: 14 dagen om een fout te melden, één gratis nieuwe versie bij een verkeerd perceel, aanvragen zonder bestelling na 12 maanden gewist. Zeg het als iets anders moet." },
     // 25 Dec: prices are tax-inclusive and the home product is renamed (done, not listed); what is left is advice.
     { id: "pf-tax-advice", manual: true, priority: "later", impact: 1, link: "https://dashboard.stripe.com/settings/tax",
       title: "PlotFlight: vraag een boekhouder hoe btw en Amerikaanse sales tax werken op digitale diensten die je vanuit Tsjechië aan klanten in de VS verkoopt (één gesprek, 30 min)",
@@ -77,5 +79,5 @@ async function domainLive(now = Date.now()): Promise<boolean> {
 
 export async function jarneTodo(): Promise<JarneTodoItem[]> {
   const settings = (await getSetting<{ payLinks?: Partial<Record<string, string>> }>("plotflight.settings")) ?? {};
-  return plotflightTodo({ domainLive: await domainLive(), payLinks: settings.payLinks ?? {}, resendKey: Boolean(process.env.PLOTFLIGHT_RESEND_KEY) });
+  return plotflightTodo({ domainLive: await domainLive(), payLinks: settings.payLinks ?? {}, resendKey: Boolean(process.env.PLOTFLIGHT_RESEND_KEY), mailbox: await mailboxProof() });
 }

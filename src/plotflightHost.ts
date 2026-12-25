@@ -43,6 +43,8 @@ export function plotflightHost(hosts: string[] = PLOTFLIGHT_HOSTS): RequestHandl
     if (!set.has(host)) return next();
     const p = req.path;
     if (p === "/api/plotflight/orders" || p.startsWith("/files/videos/")) return next();
+    // 25 Dec: the opt-out link of our mails (GET shows a button, POST opts out; plotflightOutreachRoutes.ts).
+    if (/^\/u\/[A-Za-z0-9_-]{10,64}$/.test(p)) { req.url = `/plotflight${p}`; next(); return; }
     if (req.method !== "GET" && req.method !== "HEAD") { res.status(404).type("text/plain").send("Not found"); return; }
     sendSite(p, res, () => res.status(404).type("text/plain").send("Not found"));
   };

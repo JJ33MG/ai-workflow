@@ -130,7 +130,7 @@ Alle records staan op "DNS only" (grijze wolk).
 | Dag 0 | Stap 1 tot 3. Vanaf dan komt post voor hello@plotflight.com echt aan. Nu heeft het domein geen postbus: wie op een klantmail van PlotFlight antwoordt, krijgt zijn mail terug. Dat is hiermee opgelost. |
 | Dag 1 tot 3 | Wachten op Google, dan stap 5 (DKIM), 6 en 7. |
 | Dag 2 tot 4 | De mailbox is technisch klaar om te versturen: testmail met SPF, DKIM en DMARC op "pass". |
-| Daarna | De eerste koude mail. Die gaat pas weg als het verzendprogramma voor PlotFlight gebouwd is. Dat bestaat nog niet: het huidige programma kan alleen Crash Explainer-mails versturen. Het bouwen kan tijdens het wachten op Google. |
+| Daarna | De eerste koude mail. Het verzendprogramma is gebouwd en staat uit (Brain → Proeven → PlotFlight → Mails toont wat er nog ontbreekt). Er mag niets weg zonder een echt postadres onder elke mail (Amerikaanse wet): dat wacht op het virtueel kantoor. |
 
 **Opwarmen, eerste twee weken (werkdagen, onze eigen voorzichtige keuze, geen cijfer van Google):**
 

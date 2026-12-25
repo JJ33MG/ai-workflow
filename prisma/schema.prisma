@@ -1484,3 +1484,107 @@ model CeoRule {
 
   @@index([status])
 }
+
+/// PlotFlight outreach (25 Dec, lib/plotSending.ts): its own stream, apart from Crash Explainer's (CrashLead, CrashEmail,
+/// CrashMailbox): own mailbox hello@plotflight.com, warm-up, health numbers, suppression list and unsubscribe route.
+model PlotProspect {
+  id         String    @id @default(cuid())
+  /// The business (never a private person) and, when its site names one, the contact.
+  name       String
+  contact    String?
+  /// land_broker | land_investor | estate_agent | notary | other
+  kind       String
+  email      String    @unique
+  website    String
+  /// The page of their OWN site the address is published on.
+  sourceUrl  String
+  /// Why we write to this business (its listing, its niche) and where that was seen.
+  reason     String
+  reasonUrl  String
+  country    String
+  region     String?
+  city       String?
+  timeZone   String
+  language   String    @default("en")
+  /// Legal form shown on their site; needed outside the US (companies only).
+  legalForm  String?
+  /// new | mailed | replied | bounced | unsubscribed | complained | invalid
+  status     String    @default("new")
+  verifiedAt DateTime?
+  verifyNote String?
+  mailHost   String?
+  createdAt  DateTime  @default(now())
+
+  mails PlotMail[]
+
+  @@index([status, createdAt])
+}
+
+/// One cold e-mail; the footer (postal address, opt-out) is added at check and send time, `body` is without it.
+model PlotMail {
+  id         String       @id @default(cuid())
+  prospectId String
+  prospect   PlotProspect @relation(fields: [prospectId], references: [id])
+  /// "first" (no follow-ups yet); one per prospect and kind, so nobody can get the same mail twice.
+  kind       String       @default("first")
+  subject    String
+  body       String
+  /// [{ inMail, quote, sourceUrl }]: the specific details and the words on the page that prove them.
+  details    Json
+  /// draft | held (a check failed) | approved | sending | sent | dropped | cancelled
+  status     String       @default("draft")
+  issues     Json         @default("[]")
+  /// Claude read this exact text; cleared by every edit.
+  readAt     DateTime?
+  checkedAt  DateTime?
+  unsubToken String?      @unique
+  /// The sending day (New York date) it counts for in the warm-up, set with the claim.
+  sendDay    String?
+  claimedAt  DateTime?
+  sentAt     DateTime?
+  messageId  String?
+  createdAt  DateTime     @default(now())
+
+  @@unique([prospectId, kind])
+  @@index([status, createdAt])
+  @@index([sendDay])
+}
+
+/// sent | hard_bounce | soft_bounce | complaint | unsubscribe | reply | error | pause | resume
+model PlotSendEvent {
+  id        String   @id @default(cuid())
+  mailId    String?
+  recipient String?
+  kind      String
+  detail    String   @default("")
+  at        DateTime @default(now())
+
+  @@index([kind, at])
+  @@index([mailId])
+}
+
+model PlotSuppression {
+  email     String   @id
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+/// Every message seen in hello@plotflight.com, once ("<uidvalidity>:<uid>"): nothing that comes in is ever dropped.
+model PlotInbound {
+  id         String    @id @default(cuid())
+  key        String    @unique
+  /// bounce | unsubscribe | complaint | reply | customer | auto_reply | report | unknown
+  kind       String
+  from       String
+  subject    String
+  text       String
+  prospectId String?
+  mailId     String?
+  orderId    String?
+  /// Ticked on the dashboard once answered.
+  handledAt  DateTime?
+  receivedAt DateTime
+  createdAt  DateTime  @default(now())
+
+  @@index([kind, createdAt])
+}

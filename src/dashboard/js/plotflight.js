@@ -1,6 +1,7 @@
 // PlotFlight (Jarne, 24 Dec): the site, the orders and their state, the payment links. "Dashboard first": everything
 // for this business is visible and usable here. Server text only through h() (text nodes).
 import { api, fill, h, stamp } from "./core.js";
+import { mailsBlock } from "./plotflightMails.js";
 
 const STATE = { new: "Nieuw: perceel nakijken", checked: "Betaallink gemaild", paid: "Betaald: maken (24 u)", delivered: "Geleverd", refused: "Niet te maken" };
 const PACKAGES = { home: "Woning $49", land: "Perceel $99", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149/maand", preview: "Gratis voorproefje", custom: "Op maat" };
@@ -11,7 +12,9 @@ export async function renderPlotflight() {
   const root = document.getElementById("plotflight-body");
   if (!root) return;
   try {
-    const [o, s] = await Promise.all([api("/api/plotflight/orders"), api("/api/plotflight/settings")]);
+    // The mails may fail on their own: the orders are always shown.
+    const [o, s, mails] = await Promise.all([api("/api/plotflight/orders"), api("/api/plotflight/settings"),
+      api("/api/plotflight/outreach").then(mailsBlock, (err) => h("div", { class: "panel" }, h("h2", {}, "Mails"), h("p", { class: "flush" }, `Laden mislukte: ${err.message}`)))]);
     const orders = o.orders ?? [];
     const links = s.payLinks ?? {};
     const missing = Object.keys(LINKS).filter((k) => !links[k]);
@@ -32,7 +35,8 @@ export async function renderPlotflight() {
             h("tbody", {}, ...orders.map((x) => h("tr", {},
               h("td", {}, stamp(x.at)), h("td", {}, `${x.name} · ${x.email}`), h("td", {}, `${PACKAGES[x.package] ?? x.package}${x.kit ? " + kit" : ""}`),
               h("td", {}, `${x.address}${x.county ? `, ${x.county}` : ""} (${x.country})`), h("td", {}, STATE[x.status] ?? x.status)))))
-          : h("p", { class: "flush muted" }, "Nog geen bestellingen. Elke nieuwe bestelling komt hier en als één kort bericht naar jou; Claude kijkt het perceel na en mailt de klant.")));
+          : h("p", { class: "flush muted" }, "Nog geen bestellingen. Elke nieuwe bestelling komt hier en als één kort bericht naar jou; Claude kijkt het perceel na en mailt de klant.")),
+      mails);
   } catch (err) {
     fill(root, h("div", { class: "panel" }, h("p", { class: "flush" }, `PlotFlight laden mislukte: ${err.message}`)));
   }

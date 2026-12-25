@@ -23,7 +23,7 @@ describe("PlotFlight to-do for Jarne", () => {
   });
   it("keeps the later steps as manual items Jarne ticks", () => {
     const t = plotflightTodo(nothing);
-    for (const id of ["pf-fiverr", "pf-upwork", "pf-mailbox", "pf-legal", "pf-testmail", "pf-tax-advice"]) expect(t.find((i) => i.id === id)?.manual, id).toBe(true);
+    for (const id of ["pf-fiverr", "pf-upwork", "pf-legal", "pf-testmail", "pf-tax-advice"]) expect(t.find((i) => i.id === id)?.manual, id).toBe(true);
   });
   // 25 Dec: hello@plotflight.com has no mailbox (no MX record), so a customer who answers a PlotFlight mail gets a bounce
   // and no outreach can start; and the proof order of 25 Dec went out, only Jarne can see whether its mails arrived.
@@ -43,6 +43,15 @@ describe("PlotFlight to-do for Jarne", () => {
     // the 1-minute check comes first
     const urgent = plotflightTodo({ domainLive: true, payLinks: { home: "x", home_kit: "x", land: "x", land_kit: "x", bundle10: "x", bundle25: "x", plan5: "x" }, resendKey: true }).filter((i) => i.priority === "dringend").map((i) => i.id);
     expect(urgent).toEqual(["pf-testmail", "pf-mailbox"]);
+  });
+  it("the mailbox goes by itself once the login test passed, never by a tick; a failed login is named; then the address moves up", () => {
+    const at = (mailbox?: { live: boolean; error: string | null }) => plotflightTodo({ ...nothing, mailbox });
+    expect(at().find((i) => i.id === "pf-mailbox")!.manual).toBeFalsy();
+    expect(at({ live: false, error: "Invalid login" }).find((i) => i.id === "pf-mailbox")!.detail).toMatch(/Invalid login/);
+    const live = at({ live: true, error: null });
+    expect(live.some((i) => i.id === "pf-mailbox")).toBe(false);
+    expect(live.find((i) => i.id === "pf-legal")).toMatchObject({ priority: "deze-week", impact: 3 });
+    expect(live.find((i) => i.id === "pf-legal")!.detail).toMatch(/CAN-SPAM/);
   });
   it("asks a bookkeeper about tax on US sales later, and does not list what he already did", () => {
     const x = plotflightTodo(nothing).find((i) => i.id === "pf-tax-advice")!;
