@@ -1,0 +1,6 @@
+{ "trip_id": "cmy2gckwa00yy11ahec2gqqhf",
+  "shots": [ { "name": "day1", "day": 1, "targets": {
+    "title": "Bucharest to Sibiu#0", "daytitle": "Bucharest to Sinaia#0", "costsHead": "Costs today#0", "petrol": "Petrol", "hotel": "Hotel tonight",
+    "dayTotal": "Day total#0", "peles": "Explore Sinaia town centre and Peles Castle grounds", "pelesDesc": "Stroll around the elegant mountain resort town" } },
+    { "name": "day2", "day": 2, "targets": { "daytitle": "Sinaia to Sibiu#0", "costsHead": "Costs today#0", "petrol": "Petrol", "hotel": "Hotel tonight", "dayTotal": "Day total#0",
+      "bran": "Depart Sinaia and drive through the Prahova Valley with stops at Bran Castle", "brasov": "Lunch in Brașov old town", "sibiu": "Arrive Sibiu, park and explore" } } ] }
