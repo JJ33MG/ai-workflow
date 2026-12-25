@@ -57,13 +57,9 @@ describe.skipIf(!url)("What If-optimalisatie (DB)", async () => {
     expect(st.analytics).toMatchObject({ ok: true, engagedViews: true });
     expect((await db.learnMetric.findFirstOrThrow({ where: { agentId: A, kpi: "views_48h" } })).value).toBe(1161);
     expect(st.brief?.noteLines[0]).toMatch(/^Test: /);
-    // Planning: today keeps 12:45/17:30/20:30; tomorrow is the rotation's day 0.
+    // Planning (Jarne, 25 Dec: back to the old upload plan): the rotation is measured but no longer moves the slots.
     const { slots } = await slotsNow("whatif");
-    expect(typeof slots).toBe("function");
-    expect(nextFreeSlot(NOW, [], slots).toISOString()).toBe("2026-12-22T19:30:00.000Z"); // today 20:30 Prague
-    const tomorrow = L.slotsForDay(rot, "2026-12-23");
-    expect(nextFreeSlot(NOW, [new Date("2026-12-22T19:30:00Z")], slots).getUTCHours() * 60 + nextFreeSlot(NOW, [new Date("2026-12-22T19:30:00Z")], slots).getUTCMinutes())
-      .toBe((tomorrow[0][0] - 1) * 60 + tomorrow[0][1]);
+    expect(slots).toEqual([[12, 45], [17, 30]]);
     // Safe to re-run: no second round or experiment.
     await W.runWhatifOptimiser({ now: new Date(NOW.getTime() + 3600_000), deps: deps() });
     expect(await db.learnExperiment.count({ where: { agentId: A } })).toBe(1);

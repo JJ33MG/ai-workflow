@@ -79,13 +79,17 @@ describe.skipIf(!url)("experiment levers (DB)", async () => {
     expect((await db.crashEmail.findMany()).every((m) => m.experimentArm === null)).toBe(true);
   });
 
-  it("an upload-hour test moves the channel's nearest slot while it runs; without one the channel keeps Jarne's slots", async () => {
-    expect((await slotsNow("whatif")).slots).toEqual([[12, 45], [17, 30], [20, 30]]);
-    const e = await own("yt-whatif", { lever: "upload_hour", variants: ["14:00"], execution: "auto" });
-    expect(await slotsNow("whatif")).toEqual({ slots: [[14, 0], [17, 30], [20, 30]], experimentId: e.id });
+  it("an upload-hour test moves the channel's nearest slot while it runs; What If keeps Jarne's fixed hours (25 Dec)", async () => {
+    await db.learnExperiment.deleteMany({ where: { agentId: { in: ["yt-sticks", "yt-whatif"] } } });  // rows other test files left
+    expect((await slotsNow("the-sticks")).slots).toEqual([[19, 45]]);
+    const e = await own("yt-sticks", { lever: "upload_hour", variants: ["18:30"], execution: "auto" });
+    expect(await slotsNow("the-sticks")).toEqual({ slots: [[18, 30]], experimentId: e.id });
     expect((await slotsNow("black-box-files")).slots).toEqual([[18, 0]]); // no coach, no test
     await db.learnExperiment.update({ where: { id: e.id }, data: { variants: ["03:00"] } });
-    expect((await slotsNow("whatif")).slots).toEqual([[12, 45], [17, 30], [20, 30]]); // an unusable variant changes nothing
+    expect((await slotsNow("the-sticks")).slots).toEqual([[19, 45]]); // an unusable variant changes nothing
+    // What If: no hour test and no rotation moves its two fixed slots
+    await own("yt-whatif", { lever: "upload_hour", variants: ["14:00"], execution: "auto" });
+    expect(await slotsNow("whatif")).toEqual({ slots: [[12, 45], [17, 30]], experimentId: null });
   });
 
   it("a manual lever is on the Verbeterlijst as 'zelf' until a work block applies it", async () => {

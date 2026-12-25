@@ -46,10 +46,15 @@ export function compactPlan<T extends { videoUrl: string; at: string }>(items: T
   const sorted = [...items].sort((a, b) => a.at.localeCompare(b.at));
   const locked = (p: T) => Date.parse(p.at) <= now.getTime() + 15 * 60_000;
   const taken = sorted.filter(locked).map((p) => new Date(p.at));
+  // 25 Dec: a time that is no slot of this plan any more (the channel got fewer or other slots), or one an earlier
+  // upload just took, is re-slotted even when that is later; an upload on a valid free slot only ever moves earlier.
+  const isSlot = (at: Date) => nextFreeSlot(new Date(at.getTime() - 60_000), [], slots).getTime() === at.getTime();
   return sorted.map((p) => {
     if (locked(p)) return p;
     const slot = nextFreeSlot(now, taken, slots);
-    const at = slot.getTime() < Date.parse(p.at) ? slot : new Date(p.at);
+    const own = new Date(p.at);
+    const keep = isSlot(own) && !taken.some((t) => t.getTime() === own.getTime()) && slot.getTime() >= own.getTime();
+    const at = keep ? own : slot;
     taken.push(at);
     return at.getTime() === Date.parse(p.at) ? p : { ...p, at: at.toISOString() };
   });

@@ -301,11 +301,11 @@ describe.skipIf(!url)("autopost", async () => {
     expect(seen[0]).toMatchObject({ target: "clip", sources: "Campaign Dune", required: ["@duneawakening Now up to 50% off. Blood and Ice expansion free."] });
   });
 
-  it("planned What If uploads move forward into the 20:30 slots, and their jobs with them", async () => {
+  it("What If uploads planned on the dropped 20:30 slot move to the next free slot, and their jobs with them (25 Dec: back to 2 a day)", async () => {
     const { compactUploadPlan } = await import("../src/agents/youtubeUpload.js");
     const { enqueue } = await import("../src/lib/tasks.js");
     const now = new Date("2026-12-22T09:00:00Z");
-    const plan = ["a", "b", "c"].map((n, i) => ({ videoUrl: V(`wi${n}`), channelId: "UCW", at: ["2026-12-22T11:45:00.000Z", "2026-12-22T16:30:00.000Z", "2026-12-23T11:45:00.000Z"][i] }));
+    const plan = ["a", "b", "c"].map((n, i) => ({ videoUrl: V(`wi${n}`), channelId: "UCW", at: ["2026-12-22T11:45:00.000Z", "2026-12-22T16:30:00.000Z", "2026-12-22T19:30:00.000Z"][i] }));
     for (const p of plan) {
       await keepVideo({ business: "whatif", title: `What If ${p.videoUrl}`, videoUrl: p.videoUrl, note: "n" });
       await enqueue("marketing", "youtube_upload", { videoUrl: p.videoUrl, channelId: "UCW" }, { maxAttempts: 2, runAfter: new Date(p.at) });
@@ -313,9 +313,9 @@ describe.skipIf(!url)("autopost", async () => {
     await setSetting("youtube.planned", plan);
     expect(await compactUploadPlan(now)).toBe(1);
     const after = (await getSetting<{ videoUrl: string; at: string }[]>("youtube.planned"))!;
-    expect(after.find((p) => p.videoUrl === V("wic"))!.at).toBe("2026-12-22T19:30:00.000Z");
+    expect(after.find((p) => p.videoUrl === V("wic"))!.at).toBe("2026-12-23T11:45:00.000Z");
     const t = await db.task.findFirstOrThrow({ where: { type: "youtube_upload", payload: { path: ["videoUrl"], equals: V("wic") } } });
-    expect(t.runAfter.toISOString()).toBe("2026-12-22T19:30:00.000Z");
+    expect(t.runAfter.toISOString()).toBe("2026-12-23T11:45:00.000Z");
     expect(await compactUploadPlan(now)).toBe(0);
   });
 

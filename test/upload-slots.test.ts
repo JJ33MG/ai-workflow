@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { UPLOAD_SLOTS } from "../src/agents/youtubeUpload.js";
 
 describe("YouTube upload slots", () => {
-  it("What If uploads 3 a day (Jarne, 21 Dec): 12:45, 17:30 and 20:30 Prague", () => {
-    expect(UPLOAD_SLOTS.whatif).toEqual([[12, 45], [17, 30], [20, 30]]);
+  it("What If is back to 2 a day at the old fixed hours (Jarne, 25 Dec): 12:45 and 17:30 Prague", () => {
+    expect(UPLOAD_SLOTS.whatif).toEqual([[12, 45], [17, 30]]);
   });
   it("Black Box and The Sticks keep one a day", () => {
     expect(UPLOAD_SLOTS["black-box-files"]).toHaveLength(1);
@@ -47,5 +47,29 @@ describe("dropStale: a planned slot whose video no longer waits frees up (24 Dec
     ];
     const live = new Set(["waiting"]);
     expect(dropStale(items, now, (u) => live.has(u)).map((p) => p.videoUrl)).toEqual(["posted-past", "waiting"]);
+  });
+});
+
+// 25 Dec (Jarne: back to the old upload plan): What If went from 3 rotating slots to 2 fixed ones, so uploads already
+// planned at 15:30, 22:00 or 23:30 sit on times that are no slot any more. Those move to the next free slot, in order.
+describe("compactPlan: uploads planned on a slot that no longer exists", () => {
+  it("re-slots them in order onto the remaining slots, also when that is later; valid ones never move later", async () => {
+    const { compactPlan } = await import("../src/lib/postSlot.js");
+    const slots = [[12, 45], [17, 30]] as const;
+    const now = new Date("2026-12-25T10:30:00Z");  // 11:30 Prague
+    const items = [
+      { videoUrl: "a", at: "2026-12-25T13:00:00.000Z" },  // 14:00 Prague, no slot
+      { videoUrl: "b", at: "2026-12-25T15:30:00.000Z" },  // 16:30, no slot
+      { videoUrl: "c", at: "2026-12-25T22:30:00.000Z" },  // 23:30, no slot
+      { videoUrl: "d", at: "2026-12-26T11:45:00.000Z" },  // 12:45: a slot, but taken by c now
+    ];
+    const out = compactPlan(items, now, slots as never);
+    expect(out.map((p) => [p.videoUrl, p.at])).toEqual([
+      ["a", "2026-12-25T11:45:00.000Z"], ["b", "2026-12-25T16:30:00.000Z"], ["c", "2026-12-26T11:45:00.000Z"], ["d", "2026-12-26T16:30:00.000Z"],
+    ]);
+    expect(compactPlan(out, now, slots as never)).toEqual(out);
+    // a plan that is already on its slots, with a gap before it, still only moves earlier
+    const ok = compactPlan([{ videoUrl: "x", at: "2026-12-27T16:30:00.000Z" }], now, slots as never);
+    expect(ok[0].at).toBe("2026-12-25T11:45:00.000Z");
   });
 });

@@ -145,7 +145,9 @@ export const UPLOAD_STARTED_KEY = "youtube.uploadStarted";
 export const UPLOAD_SLOTS: Record<string, Slots> = {
   "the-sticks": [[19, 45]],
   "black-box-files": [[18, 0]],
-  whatif: [[12, 45], [17, 30], [20, 30]],  // Jarne, 12 Dec: 2 a day; 21 Dec: 3 a day
+  // Jarne, 12 Dec: 2 a day; 21 Dec: 3 a day; 25 Dec: back to 2 a day at the old fixed hours (views fell from ~1,000 to
+  // 150-470 per Short after the third upload and the rotating hours started on 23 Dec).
+  whatif: [[12, 45], [17, 30]],
 };
 export type Planned = { videoUrl: string; channelId: string; at: string };
 const DEFAULT_SLOTS: Slots = [[12, 15], [19, 45]];
@@ -159,11 +161,9 @@ export async function slotsNow(business: string): Promise<{ slots: SlotPlan; exp
   const base = slotsOf(business);
   // 22 Dec (What If-optimalisatie, Jarne: "de perfecte sweet spot van uploadtijd"): while the upload-time rotation runs,
   // What If's 3 slots differ per day (lib/whatifOptimiser.ts slotsForDay); it replaces the coach's single-hour test.
-  if (business === "whatif") {
-    let rot: Rotation | null = null;
-    try { rot = await getSetting<Rotation>(ROTATION_KEY); } catch { rot = null; }
-    if (rot?.bands?.length) return { slots: (day: string) => slotsForDay(rot!, day), experimentId: rot.experimentId ?? null };
-  }
+  // 25 Dec (Jarne: "misschien is het goed om even terug naar het oude upload-ding te gaan"): the rotation and the coach's
+  // hour tests no longer move What If's slots; it keeps its two fixed hours until Jarne says otherwise.
+  if (business === "whatif") return { slots: base, experimentId: null };
   const coach = COACH_CHANNELS.find((c) => (c.channelKeys as string[]).includes(business));
   if (!coach) return { slots: base, experimentId: null };
   let t: { id: string; variants: unknown } | null = null;
