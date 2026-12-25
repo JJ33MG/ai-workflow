@@ -212,3 +212,58 @@ describe("the free preview is delivered as a preview, with the way to order the 
     expect(m.text).not.toMatch(/refund/i);
   });
 });
+
+// Examples gallery (25 Dec): four real parcels on /examples. The page is generated; this reads what was built, so a
+// missing image, a dead PDF link or a preview path that breaks under /plotflight/ fails here and not on the live site.
+describe("the examples gallery on the built site", () => {
+  const SITE = "productions/plotflight_site/site";
+  const BRAIN = "https://ai-workflow-production-4c95.up.railway.app/files/videos/";
+  it("/examples has four videos and every media or PDF path resolves, also in the preview", async () => {
+    const { readFileSync, existsSync, statSync } = await import("node:fs");
+    const { previewHtml } = await import("../src/plotflightHost.js");
+    const file = `${SITE}/examples/index.html`;
+    expect(existsSync(file), "site/examples/index.html (run node productions/plotflight_site/build/build.mjs)").toBe(true);
+    const html = readFileSync(file, "utf8");
+    const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    const videos = main.match(/<video\b[^>]*>/g) ?? [];
+    expect(videos.length).toBe(4);
+    for (const v of videos) { expect(v).toMatch(/\bcontrols\b/); expect(v).toMatch(/preload="none"/); expect(v).toMatch(/\bplaysinline\b/); expect(v).toMatch(/poster="\/img\//); }
+    const refs = (h: string) => [...h.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => /\.(mp4|jpe?g|png|webp|pdf)(\?|$)/.test(u));
+    const media = refs(main);
+    expect(media.filter((u) => u.endsWith(".mp4")).length).toBeGreaterThanOrEqual(8);   // wide + tall per parcel
+    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(4);
+    for (const u of media) {
+      if (u.startsWith("https://")) { expect(u.startsWith(BRAIN), u).toBe(true); continue; }
+      expect(u.startsWith("/"), u).toBe(true);
+      const rel = sitePathFor(u);
+      expect(rel && existsSync(`${SITE}/${rel}`), u).toBe(true);
+      if (/\.jpe?g$/.test(u) && u.startsWith("/img/examples/")) expect(statSync(`${SITE}/${rel}`).size, u).toBeLessThan(260_000);
+    }
+    // The same page under /plotflight/: local paths get the prefix and still map to the same files; videos stay put.
+    const pv = refs(previewHtml(main));
+    expect(pv.length).toBe(media.length);
+    pv.forEach((u, i) => {
+      if (media[i].startsWith("https://")) { expect(u).toBe(media[i]); return; }
+      expect(u).toBe(`/plotflight${media[i]}`);
+      const rel = sitePathFor(u.replace(/^\/plotflight/, ""));
+      expect(rel && existsSync(`${SITE}/${rel}`), u).toBe(true);
+    });
+  });
+  it("is honest and reachable: the limit line, the order button, no owner name, in the menu, sitemap and home page", async () => {
+    const { readFileSync } = await import("node:fs");
+    const html = readFileSync(`${SITE}/examples/index.html`, "utf8");
+    expect(html).toMatch(/public data/i);
+    expect(html).toMatch(/without a (site )?visit/i);
+    expect(html).toMatch(/appraisal[- ]district/i);
+    expect(html).toMatch(/not a survey/i);
+    expect(html).toContain("no road frontage found in open data");
+    expect(html).toMatch(/no FEMA map/i);
+    expect(html).toContain('href="/order?package=land"');
+    expect(html).not.toMatch(/tomforde|owner name:|testimonial|★/i);
+    const home = readFileSync(`${SITE}/index.html`, "utf8");
+    expect(home).toMatch(/<a[^>]*href="\/examples"[^>]*>See more examples/);
+    expect(home).toMatch(/<a class="nl" href="\/examples"/);
+    expect(home.slice(home.indexOf("<footer"))).toContain('href="/examples"');
+    expect(readFileSync(`${SITE}/sitemap.xml`, "utf8")).toContain("<loc>https://plotflight.com/examples</loc>");
+  });
+});

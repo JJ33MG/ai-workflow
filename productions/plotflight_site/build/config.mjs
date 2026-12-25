@@ -17,6 +17,70 @@ export const VIDEO = {
   tallPoster: '/img/9x16_t22s.jpg',
 };
 
+// The examples gallery (/examples): real Texas parcels, our own demos, each made by the same automated process as a
+// customer order (productions/land_flyover/make_order.py). Every fact below is copied from that parcel's facts.json
+// (the field is named per line); nothing else may be claimed. Never an owner's name. Videos live on the Brain
+// (POST /api/videos/upload), images in site/img/examples, sheets in site/.
+const SRC = {
+  size: (cad) => `${cad} CAD via TxGIO StratMap 2026 parcels`,
+  lidar: 'USGS 3DEP 1 m lidar',
+  roads: 'Overture Maps roads (© OpenStreetMap contributors)',
+  fema: 'FEMA NFHL',
+};
+export const EXAMPLES = [
+  {
+    slug: 'blanco', county: 'Blanco', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
+    terrain: 'A vacant wooded hillside north of Blanco, with gentle ground along the road.',
+    wide: VIDEO.wide, tall: VIDEO.tall, poster: VIDEO.widePoster, posterSize: [1600, 900],
+    still: '/img/16x9_t10s-960.jpg', stillSize: [960, 540], sheet: '/sample-fact-sheet.pdf', more: '/example',
+    facts: [
+      ['Size', '15.0 acres', 'GIS outline; 16.71 acres deeded · Blanco CAD via TxGIO StratMap'],
+      ['Gentle ground', '≈ 2.5 acres', 'Under 15% slope, along the road · USGS 3DEP 1 m lidar'],
+      ['Road frontage', '≈ 830 ft', 'On Brushy Ridge Trail · USGS The National Map'],
+      ['Flood zone', 'No FEMA map here', 'Not mapped is not the same as no risk · FEMA NFHL'],
+    ],
+  },
+  {
+    slug: 'bastrop', county: 'Bastrop', acres: 5.1, title: '5.1 acres, a <i>wooded corner lot</i>',
+    terrain: 'Mostly level and tree-covered, on the corner of two roads about 8 miles by road from Bastrop.', // near.town.drive_mi 7.5
+    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/abd45dab82466320.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/05ccc828fd9a62c8.mp4`,
+    poster: '/img/examples/bastrop-poster.jpg', posterSize: [1280, 720], still: '/img/examples/bastrop-still.jpg', stillSize: [1280, 720],
+    sheet: '/sample-sheet-bastrop.pdf',
+    facts: [
+      ['Size', '5.1 acres', `GIS outline; 5.05 acres deeded · ${SRC.size('Bastrop')}`],                       // gis_acres 5.058, legal_acres 5.05
+      ['Terrain', 'Mostly level', `97% under 15% slope, median 3% · ${SRC.lidar}`],                            // slope.acres_lt15 4.92 of 5.06, median_pct 2.8
+      ['Road frontage', '≈ 1,130 ft', `On Timber Court and Woodlands Drive · ${SRC.roads}`],                   // frontage_m 343.5, access_roads
+      ['Flood zone', 'Zone X', `Outside the mapped 1%-a-year flood zone · ${SRC.fema}, panel 48021C0335F`],    // flood.zones X 1.0, sfha_share 0
+    ],
+  },
+  {
+    slug: 'gillespie', county: 'Gillespie', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
+    terrain: 'A hillside between 1,740 and 1,950 ft, about 15 miles by road from Fredericksburg: under half of it is gentle ground.', // elev_ft, near.town.drive_mi 14.9
+    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/81e0de197a393d29.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/b2478d84e2bf9d0a.mp4`,
+    poster: '/img/examples/gillespie-poster.jpg', posterSize: [1600, 900], still: '/img/examples/gillespie-still.jpg', stillSize: [1600, 900],
+    sheet: '/sample-sheet-gillespie.pdf',
+    facts: [
+      ['Size', '19.2 acres', `GIS outline; 18.80 acres deeded · ${SRC.size('Gillespie')}`],                    // gis_acres 19.23, legal_acres 18.8
+      ['Gentle ground', '≈ 8.5 acres', `Under 15% slope; median slope 17%, 6.5 acres steeper than 30% · ${SRC.lidar}`], // slope.acres_lt15 8.52, median_pct 17.4, acres_ge30 6.47
+      ['Road frontage', 'None found', `The sheet says: no road frontage found in open data. Check legal access and easements · ${SRC.roads}`], // frontage_m 0, access_road null
+      ['Flood zone', 'No FEMA map', `No FEMA flood zone covers this parcel. Not mapped is not the same as no risk · ${SRC.fema}`], // flood.status unmapped
+    ],
+  },
+  {
+    slug: 'hale', county: 'Hale', acres: 76.8, title: '76.8 acres of <i>flat farmland</i>',
+    terrain: 'Level High Plains cropland at about 3,360 ft, about 6.5 miles by road from Plainview.',          // elev_ft, near.town.drive_mi 6.5
+    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/f3430df9804047e5.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/99341c2af06dbd98.mp4`,
+    poster: '/img/examples/hale-poster.jpg', posterSize: [1600, 900], still: '/img/examples/hale-still.jpg', stillSize: [1600, 900],
+    sheet: '/sample-sheet-hale.pdf',
+    facts: [
+      ['Size', '76.8 acres', `GIS outline; 80.00 acres deeded · ${SRC.size('Hale')}`],                         // gis_acres 76.77, legal_acres 80
+      ['Terrain', 'Level', `All of it under 15% slope, median under 1% · ${SRC.lidar}`],                       // slope.acres_lt15 76.79, median_pct 0.25
+      ['Road frontage', '≈ 1,420 ft', `On County Road 60 · ${SRC.roads}`],                                     // frontage_m 433.4, access_road
+      ['Flood zone', '≈ 6% in Zone A', `Special flood hazard area on about 5.5% of the parcel, the rest Zone X · ${SRC.fema}, panel 48189C0210D`], // flood.zones A 0.055, X 0.945
+    ],
+  },
+];
+
 export const PRICING = {
   currency: 'USD',
   symbol: '$',

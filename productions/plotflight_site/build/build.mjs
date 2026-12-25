@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, VIDEO, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
+import { SITE, VIDEO, EXAMPLES, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
@@ -24,7 +24,7 @@ const plainLine = 'Plain map flyovers exist elsewhere, but they come without the
 
 const NAV = [
   ['/how-it-works', 'How it works'],
-  ['/example', 'Example'],
+  ['/examples', 'Examples'],
   ['/pricing', 'Pricing'],
   ['/faq', 'FAQ'],
 ];
@@ -80,7 +80,7 @@ function footer() {
     <div><a class="logo" href="/"><i></i><span>${SITE.name}</span></a>
       <p style="margin-top:14px;max-width:320px">Drone-free 3D flyover videos of land and homes, made from official public map data. Delivered by email within 24 hours.</p>
       <p style="margin-top:14px"><a href="mailto:${SITE.email}">${SITE.email}</a></p></div>
-    <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/example">Example video</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/faq">FAQ</a></li></ul></div>
+    <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/examples">Examples</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/faq">FAQ</a></li></ul></div>
     <div><h4>Uses</h4><ul>${ld}</ul></div>
     <div><h4>US land</h4><ul>${st}</ul></div>
   </div>
@@ -265,7 +265,7 @@ ${versus()}
         <h2 class="mt">15 acres of<br><i>Hill Country</i>.</h2>
         <p>A vacant wooded hillside north of Blanco, Texas. The 46-second film opens on the region, finds the lot, draws its boundary and circles it while the facts appear. Made entirely from free public data: no drone, no visit.</p>
         <div class="meta"><div><b>46 s</b>video length</div><div><b>2</b>formats</div><div><b>8</b>public sources</div></div>
-        <div class="btns"><a class="btn ghost" href="/example">Sources and details</a></div>
+        <div class="btns"><a class="btn ghost" href="/example">Sources and details</a><a class="btn ghost" href="/examples">See more examples</a></div>
       </div>
       <div class="phone"><video controls preload="none" playsinline poster="${VIDEO.tallPoster}" aria-label="Example flyover video, vertical 9:16"><source src="${VIDEO.tall}" type="video/mp4"></video></div>
     </div>
@@ -469,9 +469,51 @@ ${sampleSheet}
     <p><strong>It is</strong> an accurate picture of where the land is, how the ground rises and falls, where the official boundary runs and which road reaches it, made in a day instead of waiting for a drone pilot.</p>
     <p><strong>It is not</strong> drone footage. The terrain is bare-earth lidar with the aerial photo laid on top, so trees and buildings are flat parts of the photo. It is not a survey: the outline is the appraisal district's GIS outline, which here measures 15.0 acres while the deed says 16.71 acres. The photo is the newest public one for this area, from January 2021. We put these facts on the sheet so nobody is misled.</p>
     <p>Owner names appear in some public parcel data. We never put them in a video.</p>
-    <div class="btns"><a class="btn" href="/order?package=land">Order one for your land · ${money(LAND.price)}</a>${previewBtn}</div>
+    <div class="btns"><a class="btn" href="/order?package=land">Order one for your land · ${money(LAND.price)}</a>${previewBtn}<a class="btn ghost" href="/examples">See more examples</a></div>
   </div>
 </section>`);
+
+// ---------- EXAMPLES (gallery) ----------
+// Four real parcels. Facts, media and sheets come from EXAMPLES in config.mjs (copied from each parcel's facts.json).
+const exLimit = 'Every example on this page was made from public data only, without a site visit. The boundary is the appraisal district\'s GIS outline, not a survey.';
+const exCard = (e, i) => `<section class="ex${i % 2 ? ' alt' : ''}" id="${e.slug}">
+  <div class="wrap">
+    <div class="head2"><div><div class="eyebrow">${e.county} County, Texas · example ${i + 1} of ${EXAMPLES.length}</div><h2 class="mt">${e.title}.</h2></div><p>${e.terrain}</p></div>
+    <div class="exgrid">
+      <div>
+        <div class="cinema"><video controls preload="none" playsinline poster="${e.poster}" width="${e.posterSize[0]}" height="${e.posterSize[1]}" aria-label="Flyover video of the ${e.acres}-acre example parcel in ${e.county} County, Texas, widescreen 16:9"><source src="${e.wide}" type="video/mp4"></video>
+          <span class="lbl">${e.county} County · ${e.acres} ac</span></div>
+        <div class="btns"><a class="btn" href="${e.sheet}">Open its fact sheet (PDF)</a><a class="btn ghost" href="${e.tall}">Vertical 9:16 version</a>${e.more ? `<a class="btn ghost" href="${e.more}">Sources and details</a>` : ''}</div>
+      </div>
+      <div>
+        <div class="facts">${e.facts.map(([k, v, s]) => `<div class="fact"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('')}</div>
+        <figure class="exstill"><img src="${e.still}" alt="Still from the flyover: the ${e.acres}-acre parcel in ${e.county} County outlined in gold on the aerial photo" loading="lazy" width="${e.stillSize[0]}" height="${e.stillSize[1]}"><figcaption>Still from the flight</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>`;
+page('/examples', {
+  title: `Examples: ${EXAMPLES.length} real Texas parcels, filmed without a drone — ${SITE.name}`,
+  desc: `Watch ${EXAMPLES.length} example flyovers of real Texas land: a wooded corner lot, steep Hill Country and flat farmland, each with its sourced fact sheet. Made from public data only, without a site visit.`,
+  priority: 0.8, image: '/img/og.jpg',
+  ld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: `${SITE.name} example flyovers`, itemListElement: EXAMPLES.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'VideoObject', name: `Example parcel flyover: ${e.acres} acres, ${e.county} County, Texas`, description: `Drone-free 3D flyover of a ${e.acres}-acre parcel in ${e.county} County, Texas, made from public map data. ${e.terrain}`, thumbnailUrl: SITE.base + e.poster, contentUrl: e.wide, uploadDate: e.slug === 'blanco' ? '2026-12-24' : '2026-12-25', duration: 'PT46S' } })) }],
+}, `${phead({ crumbs: [[null, 'Examples']], eyebrow: 'Examples · real parcels, our own demos', h1: `${EXAMPLES.length === 4 ? 'Four' : EXAMPLES.length} parcels,<br><i>four kinds of land</i>.`, lede: `A wooded corner lot, two Hill Country hillsides and a flat field on the High Plains. We made these ourselves to show what you get: each one came out of the same automated process as a customer order. They are examples, not customer orders.`, img: '/img/examples/hale-still.jpg' })}
+<section class="tight exintro">
+  <div class="wrap">
+    <p class="limit">${exLimit}</p>
+    <nav class="exnav" aria-label="Examples on this page">${EXAMPLES.map((e) => `<a href="#${e.slug}"><b>${e.acres} ac</b>${e.county} County</a>`).join('')}</nav>
+  </div>
+</section>
+${EXAMPLES.map(exCard).join('\n')}
+<section>
+  <div class="wrap prose">
+    <h2>What these films are, and what they are <i>not</i>.</h2>
+    <p><strong>They are</strong> an accurate picture of where each parcel is, how the ground rises and falls, where the official boundary runs and which road reaches it. Each video is 46 seconds, in widescreen and vertical, with a one-page fact sheet that names the source of every fact.</p>
+    <p><strong>They are not</strong> drone footage: trees and buildings are flat parts of the aerial photo. They are not surveys either. Where the data stops, the film and the sheet say so: one parcel here has no road in open data along its boundary and no FEMA flood map, and both are printed as they are.</p>
+    <p>Owner names appear in some public parcel data. We never put them in a video, and we left them out of the sample sheets here.</p>
+  </div>
+</section>
+${finalCta()}`);
 
 // ---------- HOW IT WORKS ----------
 page('/how-it-works', {
@@ -685,7 +727,7 @@ page('/404.html', { title: `Page not found — ${SITE.name}`, desc: 'This page d
 <section class="tight"><div class="wrap"><div class="btns"><a class="btn" href="/">Home</a><a class="btn ghost" href="/example">Example</a><a class="btn ghost" href="/order">Order</a></div></div></section>`);
 
 // ---------- sitemap, robots, favicon ----------
-const today = '2026-12-24';
+const today = '2026-12-25';
 writeFileSync(join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map((p) => `  <url><loc>${SITE.base}${p.path === '/' ? '/' : p.path}</loc><lastmod>${today}</lastmod><priority>${p.priority.toFixed(1)}</priority></url>`).join('\n')}
