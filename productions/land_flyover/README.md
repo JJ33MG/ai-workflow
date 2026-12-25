@@ -218,6 +218,49 @@ What still looks made by a computer, and what it would take:
   shake in a 46 s film, so it is kept small.
 - No voice. A narrated version (one sentence per moment, the same words) would feel most hand-made of all.
 
+## Measured building heights (`relief3d.py`, trial of 25 Dec, OFF by default)
+
+The question was whether houses and trees, flat in every film, can stand up. Buildings: yes. Trees: tried, rejected.
+No film uses this: `make_order.py`, `be_order.py` and `nl_order.py` do not know the option, and without `&h3d=1`
+`scene_v2.html` gives the same pixels as before (compared file by file).
+
+```
+python3 relief3d.py <work>/<slug> --region be|nl      # writes build/relief3d.bin, .json, _ao.png next to the scene; fetches ~45-95 s, 75-110 s in all
+node render.cjs stills 1920 1080 22 <dir> <work>/<slug>/build "&v=2&h3d=1&aa=1"          # aa=1: roof edges need it
+     ... "&pose=700,45,340,100,150"   a fixed camera (distance, degrees down, azimuth, x, y)
+     ... "&clean=1&one=D&T=11"        one whole shot over 11 s, for a comparison clip
+     ... "&trees=1"                   the rejected trees
+python3 test_relief3d.py
+```
+
+- **Heights are measured**: surface model minus terrain model. Flanders `DHMVII_DSM_1m` - `DHMVII_DTM_1m` (laser flights
+  2013-2015), footprints GRB `GBG`; the Netherlands `dsm_05m` - `dtm_05m` (AHN), footprints BAG `pand`. Out to 1.5 km.
+- **Buildings**: the footprint extruded with vertical walls. The roof is a robust fit (flat, one slope, or a gable with
+  its ridge); when none fits within 0.45 m it follows the smoothed laser surface. The photo lies on the roof; walls are
+  one muted tone from the photo around the house. No sun shadows are added (the photo has them), only a soft darkening
+  of the ground at the wall feet; north walls are darker because these photos are taken around noon.
+- **Left flat rather than guessed**: no height in the laser (built since), a footprint registered after the flight whose
+  outline the laser does not show, and roofs under trees. Zwalm: 2,341 of 3,117 footprints raised, 440 without a height,
+  225 newer, 111 under trees. So a few flat houses stand between raised ones.
+- **Outline, tints, labels** stay on the ground: a raised pixel looks up the ground point behind it on the line of sight.
+- **Trees, four ways, all worse than the flat photo**: a draped crown surface (smeared haystacks), a smoothed wood with
+  a sloped edge (mossy table mountains), crowns as thin horizontal slices (combed hair; 45 degrees worst), and the same
+  for woods only. The flat photo of a wood already reads as a wood. In Flanders the laser is also 11-13 years older than
+  the 2026 photo: felled woods would stand up again, young ones stay low.
+- **Verdict**: at the film's own angles and distance (57-74 degrees, about 1 km) a small gain, mostly in the two slanted
+  shots; nothing at 74 degrees. At 57 degrees from 500 m a clear gain. At 45 degrees it holds from about 700 m; at 420 m
+  the windowless walls and some wavy roof edges look like a model. The 55-degree rule for built-up ground stays.
+- **Cost**: 0.60 s a frame instead of 0.40 (11 s clip: 197 s against 133 s). Trees would make it about 2 s.
+- **To put it in the films**: a `--buildings` switch in be_order.py / nl_order.py that runs relief3d.py after the scene and
+  passes `&h3d=1&aa=1`; a credit "Building heights: DHM Vlaanderen II / AHN"; a look at every order's stills for wavy
+  roofs; and a QA check that no raised house hides the outline's label.
+
+**Places without a surface model (Texas), not built.** An honest estimate would use, per footprint, in this order: a
+height in open data (Overture / OpenStreetMap `height`, or `num_floors` x 3 m), a surface made from the public lidar
+point cloud where USGS has one (that is a measurement again, and the better road), else the median height of the
+neighbours of similar footprint size. Always a plain flat or low gable roof, never details, only at 57 degrees or
+steeper, and the credits then say "building heights approximated". Without at least a few measured neighbours: flat.
+
 ## Licences
 
 USGS 3DEP and The National Map: public domain. TxGIO StratMap imagery and parcels: published free, metadata

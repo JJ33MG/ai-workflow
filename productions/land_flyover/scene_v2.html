@@ -206,10 +206,28 @@ const mat = new THREE.ShaderMaterial({
   uniforms,
   vertexShader: `
     varying vec2 vXY; varying vec3 vN; varying float vDist;
+    #ifdef RAISED
+      attribute float aH; varying float vH; varying vec3 vP; uniform float layer;
+      #ifdef WALL
+        attribute vec3 aTone; varying vec3 vTone;
+      #endif
+    #endif
     void main() {
       vXY = vec2(position.x, -position.z);
+      #ifdef RAISED
+        vH = aH; vP = position;
+        #ifdef CANOPY
+          vP.y += layer;
+        #endif
+        #ifdef WALL
+          vTone = aTone;
+        #endif
+      #endif
       vN = normal;
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      #if defined(RAISED) && defined(CANOPY)
+        mv = modelViewMatrix * vec4(vP, 1.0);
+      #endif
       vDist = length(mv.xyz);
       gl_Position = projectionMatrix * mv;
     }`,
@@ -220,7 +238,21 @@ const mat = new THREE.ShaderMaterial({
     uniform float fill, tGentle, tFlood, lineK, fogNear, fogFar; uniform vec3 fogCol, sunDir;
     varying vec2 vXY; varying vec3 vN; varying float vDist;
     const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+    #ifdef H3D
+      uniform sampler2D ao3; uniform float ao3Half;
+    #endif
+    #ifdef RAISED
+      varying float vH; varying vec3 vP; uniform float layer;
+      #ifdef WALL
+        varying vec3 vTone;
+      #endif
+      float hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float noise3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    #endif
     vec2 uvOf(float h) { return vec2(vXY.x / (2.0 * h) + 0.5, vXY.y / (2.0 * h) + 0.5); }
+    vec2 uvAt(vec2 p, float h) { return vec2(p.x / (2.0 * h) + 0.5, p.y / (2.0 * h) + 0.5); }
     float wIn(float h) { float e = max(abs(vXY.x), abs(vXY.y)) / h; return 1.0 - smoothstep(0.86, 0.97, e); }
     vec3 finish(vec3 a) {                       // photo_grade.py: desaturate, split_tone, tone (same constants)
       float y = dot(a, LUM);
@@ -236,24 +268,74 @@ const mat = new THREE.ShaderMaterial({
       return o + (y2 - dot(o, LUM));
     }
     void main() {
+      float cover = 1.0;
+      #ifdef CANOPY
+          if (vH < layer - 1.2 || vH > layer + 9.0) discard;         // above the crown, or so deep under it that nothing shows
+          float below = vH - layer + 1.6 * (noise3(vec3(vXY * 0.9, 3.0)) - 0.5);
+          if (below < -0.4) discard;
+          vec3 q3 = vec3(vXY, layer);
+          float n1 = noise3(q3 * vec3(0.8, 0.8, 1.1)), n2 = noise3(q3 * vec3(2.1, 2.1, 2.6) + 7.0), tw = 0.55 * n1 + 0.45 * n2;
+          float need = mix(0.24, 0.52, smoothstep(0.0, 4.0, below));
+          cover = smoothstep(need - 0.10, need + 0.10, tw) * smoothstep(-0.4, 0.2, below);
+          if (cover < 0.04) discard;
+      #endif
       float w1 = wIn(lvlHalf.y), w2 = wIn(lvlHalf.z);
-      vec3 col = texture2D(tex0, uvOf(lvlHalf.x)).rgb;
+      vec3 col = vec3(0.0);
+      #if !defined(CANOPY) && !defined(WALL)
+      col = texture2D(tex0, uvOf(lvlHalf.x)).rgb;
       col = mix(col, texture2D(tex1, uvOf(lvlHalf.y)).rgb, w1);
       col = mix(col, texture2D(tex2, uvOf(lvlHalf.z)).rgb, w2);
+      #endif
       float lam = clamp(dot(normalize(vN), sunDir), 0.0, 1.0);
+      #ifdef RAISED
+        lam = sunDir.y;                                  // raised things: the photo already carries their light
+      #endif
       col *= mix(1.0, 0.90 + 0.24 * lam, 0.5);
-      float rc = length(vXY);
+      vec2 gXY = vXY;                                    // where the outline and the tints are looked up: the ground
+      #ifdef RAISED
+        // behind a roof or a crown that is the ground point on the same line of sight, so the outline never climbs a tree
+        vec3 ray = normalize(vP - cameraPosition);
+        #ifdef CANOPY
+          float up = layer;
+        #else
+          float up = vH;
+        #endif
+        gXY += vec2(ray.x, -ray.z) * (up / max(-ray.y, 0.05));
+        #ifdef WALL
+          float south = dot(normalize(vN), vec3(0.0, 0.0, 1.0));      // these photos are taken around noon: south walls lit
+          col = vTone * (0.66 + 0.26 * south) * (0.80 + 0.20 * smoothstep(0.0, 2.2, vH));
+        #endif
+        #ifdef CANOPY
+          // crowns as horizontal slices: a twig pattern that is dense near the top of the measured crown and thin
+          // below it, each speck in the photo's own colour at that spot. No photo is stretched down a side.
+          // the colour is taken a step aside, another step in every clump: the same spot stacked up would draw streaks
+          vec2 off = 3.4 * (vec2(noise3(q3 * vec3(0.55, 0.55, 0.9) + 19.0), noise3(q3 * vec3(0.55, 0.55, 0.9) + 41.0)) - 0.5);
+          off += 1.4 * (vec2(n2, noise3(q3 * vec3(2.1, 2.1, 2.6) + 23.0)) - 0.5);
+          off *= smoothstep(0.0, 3.0, below);
+          vec2 o1 = off / (2.0 * lvlHalf.y), o2 = off / (2.0 * lvlHalf.z);
+          col = texture2D(tex0, uvOf(lvlHalf.x)).rgb;
+          col = mix(col, texture2D(tex1, uvOf(lvlHalf.y) + o1).rgb, w1);
+          col = mix(col, texture2D(tex2, uvOf(lvlHalf.z) + o2).rgb, w2);
+          float gy = dot(col, LUM), grass = smoothstep(0.02, 0.10, col.g - max(col.r, col.b)) * smoothstep(0.02, 0.08, gy);
+          col = mix(col, gy * vec3(1.12, 1.0, 0.80), 0.7 * grass);          // grass seen through a bare crown is not the crown
+          col *= mix(1.10, 0.55, smoothstep(0.0, 7.0, below)) * (0.80 + 0.40 * n1);
+        #endif
+      #endif
+      #if defined(H3D) && !defined(RAISED)
+        col *= 1.0 - 0.22 * texture2D(ao3, uvOf(ao3Half)).r * step(max(abs(vXY.x), abs(vXY.y)), ao3Half);
+      #endif
+      float rc = length(gXY);
       float px = clamp(fwidth(rc), 0.02, 50.0);          // metres per pixel
       float dmin = 1e9; bool inside = false;
-      vec3 mk = texture2D(mask, uvOf(maskHalf)).rgb;
+      vec3 mk = texture2D(mask, uvAt(gXY, maskHalf)).rgb;
       if (rc - polyR < 40.0 * px) {                      // only fragments near the parcel run the outline loop
         for (int i = 0; i < 31; i++) {
           if (i >= polyN - 1) break;
           vec2 a = polyV[i], b = polyV[i + 1];
-          vec2 pa = vXY - a, ba = b - a;
+          vec2 pa = gXY - a, ba = b - a;
           float t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
           dmin = min(dmin, length(pa - ba * t));
-          if (((a.y > vXY.y) != (b.y > vXY.y)) && (vXY.x < (b.x - a.x) * (vXY.y - a.y) / (b.y - a.y) + a.x)) inside = !inside;
+          if (((a.y > gXY.y) != (b.y > gXY.y)) && (gXY.x < (b.x - a.x) * (gXY.y - a.y) / (b.y - a.y) + a.x)) inside = !inside;
         }
       }
       float lw = 1.25 * lineK;
@@ -265,15 +347,15 @@ const mat = new THREE.ShaderMaterial({
         col = mix(col, col * 0.45 + vec3(1.0, 0.87, 0.42) * 0.60, mk.r * tGentle * 0.80);
         col = mix(col, col * 0.80, (1.0 - mk.r) * tGentle * 0.5);      // the steeper rest steps back a little
         float hs = max(polyR / 26.0, 7.0 * px);
-        float u = fract((vXY.x + vXY.y) / hs);
+        float u = fract((gXY.x + gXY.y) / hs);
         float hatch = 1.0 - smoothstep(0.0, 1.5 * px / hs, abs(u - 0.5) - 0.14);
         col = mix(col, col * 0.50 + vec3(0.30, 0.50, 0.74) * 0.50, mk.g * tFlood * (0.62 + 0.22 * hatch));
         // Flanders: protected nature in green with the hatch the other way; the right of pre-emption as a violet
         // hatch; the two gewestplan zones in the plan's own colours, flat, like a zoning map laid on the photo
-        float u2 = fract((vXY.x - vXY.y) / hs);
+        float u2 = fract((gXY.x - gXY.y) / hs);
         float hatch2 = 1.0 - smoothstep(0.0, 1.5 * px / hs, abs(u2 - 0.5) - 0.14);
         col = mix(col, col * 0.50 + vec3(0.36, 0.66, 0.38) * 0.50, mk.b * tNature * (0.60 + 0.24 * hatch2));
-        vec3 mk2 = texture2D(mask2, uvOf(maskHalf)).rgb;
+        vec3 mk2 = texture2D(mask2, uvAt(gXY, maskHalf)).rgb;
         col = mix(col, col * 0.42 + vec3(0.78, 0.50, 0.92) * 0.58, mk2.b * tPre * (0.40 + 0.50 * hatch2));
         col = mix(col, col * 0.50 + zc0 * 0.50, mk2.r * tZones * 0.74);
         col = mix(col, col * 0.50 + zc1 * 0.50, mk2.g * tZones * 0.74);
@@ -283,15 +365,57 @@ const mat = new THREE.ShaderMaterial({
       col = mix(col, vec3(1.0, 0.95, 0.74), core);
       float f = smoothstep(fogNear, fogFar, vDist);
       col = mix(col, fogCol, f * 0.55);
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(col, cover);
       #include <colorspace_fragment>
       gl_FragColor.rgb = finish(gl_FragColor.rgb);
     }`,
 });
 mat.extensions = { derivatives: true };
+// ---------- measured heights (trial, relief3d.py; only with &h3d=1): roofs, walls and tree crowns on the ground ----------
+const RAISED = [];
+if (P.get('h3d') === '1') {
+  const rm = await (await fetch('/build/relief3d.json')).json(), rb = await (await fetch('/build/relief3d.bin')).arrayBuffer();
+  const blk = (k, A = Float32Array) => new A(rb, rm.blocks[k][0], rm.blocks[k][1]);
+  const aoTex = await loadTex('/build/relief3d_ao.png', false);
+  Object.assign(uniforms, { ao3: { value: aoTex }, ao3Half: { value: rm.half } });
+  mat.defines = { H3D: 1 }; mat.needsUpdate = true;
+  const raised = d => new THREE.ShaderMaterial({ uniforms, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader,
+    defines: Object.assign({ H3D: 1, RAISED: 1 }, d), side: THREE.DoubleSide });
+  const split4 = a => { const n = a.length / 4, p = new Float32Array(3 * n), h = new Float32Array(n);
+    for (let i = 0; i < n; i++) { p[3 * i] = a[4 * i]; p[3 * i + 1] = (a[4 * i + 1] - a[4 * i + 3] - Z0) * VE + a[4 * i + 3]; p[3 * i + 2] = a[4 * i + 2]; h[i] = a[4 * i + 3]; } return [p, h]; };
+  const geo = (v, n, idx, tone) => { const [p, h] = split4(v), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aH', new THREE.BufferAttribute(h, 1));
+    if (n) g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); else g.computeVertexNormals();
+    if (tone) g.setAttribute('aTone', new THREE.BufferAttribute(tone.map(c => Math.pow(c, 2.2)), 3));
+    if (idx) g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g; };
+  const roofMat = raised({}), wallMat = raised({ WALL: 1 }), slices = new Map();
+  const sliceMat = z => { if (!slices.has(z)) { const m = raised({ CANOPY: 1 }); m.alphaToCoverage = true; m.uniforms = Object.assign({}, uniforms, { layer: { value: z } }); slices.set(z, m); } return slices.get(z); };
+  if (blk('roof_v').length) RAISED.push(new THREE.Mesh(geo(blk('roof_v')), roofMat), new THREE.Mesh(geo(blk('wall_v'), blk('wall_n'), null, blk('wall_c')), wallMat));
+  const cv = blk('canopy_v'), cn = blk('canopy_n'), ci = blk('canopy_i', Uint32Array), STEP = +(P.get('slice') || 0.6); let io = 0;
+  for (const [v0, nv, ni] of rm.chunks) {
+    const v = cv.subarray(4 * v0, 4 * (v0 + nv)), p = new Float32Array(3 * nv), h = new Float32Array(nv); let top = 0;
+    for (let i = 0; i < nv; i++) { p[3 * i] = v[4 * i]; p[3 * i + 1] = (v[4 * i + 1] - Z0) * VE; p[3 * i + 2] = v[4 * i + 2]; h[i] = v[4 * i + 3]; if (h[i] > top) top = h[i]; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aH', new THREE.BufferAttribute(h, 1));
+    g.setAttribute('normal', new THREE.BufferAttribute(cn.subarray(3 * v0, 3 * (v0 + nv)), 3)); g.setIndex(new THREE.BufferAttribute(ci.subarray(io, io + ni), 1)); g.computeBoundingSphere(); g.boundingSphere.radius += top;
+    io += ni;
+    if (P.get('trees') === '1') for (let z = Math.ceil(top / STEP) * STEP; z >= 1; z -= STEP) {
+      // only the triangles this slice can show (the same limits as the shader's first line)
+      const ix = ci.subarray(io - ni, io), part = [];
+      for (let q = 0; q < ni; q += 3) { const a = h[ix[q]], b = h[ix[q + 1]], c = h[ix[q + 2]];
+        if (Math.max(a, b, c) >= z - 1.2 && Math.min(a, b, c) <= z + 9.0) part.push(ix[q], ix[q + 1], ix[q + 2]); }
+      if (!part.length) continue;
+      const gz = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'aH']) gz.setAttribute(k, g.getAttribute(k));
+      gz.setIndex(part); gz.boundingSphere = g.boundingSphere;
+      const m = new THREE.Mesh(gz, sliceMat(z)); m.renderOrder = -z; RAISED.push(m); }
+  }
+}
 const scene = new THREE.Scene();
 scene.background = HAZE;                      // the camera never looks at the sky; an edge of the scene would be haze
 for (const g of chunks) scene.add(new THREE.Mesh(g, mat));
+if (RAISED.length) for (const m of scene.children) m.renderOrder = 1;      // the ground last: roofs and crowns hide part of it
+for (const m of RAISED) scene.add(m);
+const ONE = P.get('one') ? Object.assign({}, SHOTS.find(s => s.id === P.get('one')), { m0: 0, m1: +P.get('T') }) : null;      // one whole shot over T seconds, for comparisons
+const POSE = P.get('pose') ? P.get('pose').split(',').map(Number) : null;      // a fixed camera for tests: r,pitch,az[,x,y]
 const camera = new THREE.PerspectiveCamera(SHOTS[0].fov, W / H, 5, meta.outer_m * 10);
 
 // ---------- timeline ----------
@@ -306,9 +430,19 @@ const shotAt = t => SHOTS.find(s => t < s.c1) || SHOTS[SHOTS.length - 1];
 const target = new THREE.Vector3(0, heightAt(0, 0), 0);
 const dense = (meta.poly_dense || meta.poly).map(([x, y]) => new THREE.Vector3(x, heightAt(x, y), -y));
 
+function poseFixed(s, t) {
+  const [r, pitch, az, x = 0, y = 0] = POSE, ph = pitch * Math.PI / 180, th = az * Math.PI / 180;
+  const c = new THREE.Vector3(x, heightAt(x, y), -y);
+  camera.fov = s.fov; camera.position.set(c.x + r * Math.cos(ph) * Math.sin(th), c.y + r * Math.sin(ph), c.z + r * Math.cos(ph) * Math.cos(th));
+  camera.lookAt(c); camera.setViewOffset(W, H, 0, 0, W, H); camera.updateMatrixWorld();
+  uniforms.fogNear.value = r * 1.0; uniforms.fogFar.value = r * 4.5;
+  layoutGfx(s, t);
+}
+
 function poseShot(s, t) {
   const e = ease((t - s.m0) / (s.m1 - s.m0));
   const r = Math.exp(lerp(Math.log(s.a.r), Math.log(s.b.r), e)) * ZM;
+  if (POSE) { poseFixed(s, t); return; }
   const ph = lerp(s.a.pitch, s.b.pitch, e) * Math.PI / 180, th = lerp(s.a.az, s.b.az, e) * Math.PI / 180;
   // a hand-held aim is never perfectly still: a slow wander of about 1% of the frame
   const k = 0.002 * r, ph0 = SHOTS.indexOf(s) * 1.7;
@@ -449,10 +583,11 @@ function texts(t) {
   $('credit').style.opacity = CLEAN ? 0 : sm((t - c.t0) / FADE) * (1 - sm((t - (c.t1 - FADE)) / FADE));
   $('scrim2').style.opacity = $('credit').style.opacity;
   $('scrim').style.opacity = CLEAN ? 0 : 1;
-  $('fade').style.opacity = P.get('still') ? 0 : 1 - sm(t / 0.6) + sm((t - (T - 0.6)) / 0.6);
+  $('fade').style.opacity = P.get('still') || ONE ? 0 : 1 - sm(t / 0.6) + sm((t - (T - 0.6)) / 0.6);
 }
 function hideGfx() { for (const o of GFX) o.g.style.opacity = 0; }
 window.renderAt = (t) => {
+  if (ONE) { texts(t); hideGfx(); poseShot(ONE, t); renderer.render(scene, camera); return; }
   texts(t); hideGfx();
   const s = shotAt(t), i = SHOTS.indexOf(s);
   // a short dissolve around each cut: the outgoing shot is drawn first and kept on a second canvas while it fades
