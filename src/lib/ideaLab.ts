@@ -327,7 +327,8 @@ export const CRITIC_RUBRIC = [
     "A consumer app or a product with its own community is NOT basic for that alone (Jarne, 22 Dec): judge it on what is new, the proof that people pay, and ban risk. " +
     // 25 Dec (calibration: Construction Defect Animations scored novelty 4 and Hidden Gem Guessr 5, both must pass):
     "Two shapes are NOT basic and score novelty 6-7: (a) a production pipeline we already run, offered to a NEW kind of buyer or case that does not have it at that price or speed " +
-    "(it is new to that buyer's market; being a sibling of something we sell is not a reason to score it low); " +
+    "(it is new to that buyer's market; being a sibling of something we sell is not a reason to score it low: score it like the original, " +
+    "7 when the cited evidence shows incumbents charging that buyer several times our price, never under 6); " +
     "(b) a known genre (a game, an app, a report) built on content or data nobody else has (our own curated set), where the genre's success is the proof that people pay. " +
     "Keep 0-4 for the generic first ideas listed above.",
   "- evidence: does someone ALREADY PAY for a similar result? Adjacent proof counts (competitor or agency prices, case studies, marketplace payouts), with amount and source. " +
@@ -342,7 +343,10 @@ export const CRITIC_RUBRIC = [
   "- timeToSale = speed to the first euro, judged on the candidate's firstChannel (how the first customers are reached). " +
     `Our one cold-mail mailbox sends about ${MAILBOX_PER_DAY} a day and is shared with Crash Explainer and Failure Exhibits, so an idea whose first customers come ONLY through it ` +
     `(kind own-mailbox) gets timeToSale at most ${MAILBOX_ONLY_MAX_TIME_TO_SALE}: capacity is the bottleneck. An own channel (search demand, a marketplace, a community, an app store, partners) that ` +
-    "already brings buyers scores higher (7-9 when it is shown to work for similar products).",
+    "already brings buyers scores higher (7-9 when it is shown to work for similar products). " +
+    // 25 Dec (calibration: Hidden Gem Guessr got timeToSale 5 with a community channel, total 6.15):
+    "A named place where the buyers of the comparable paid product already gather (that product's own subreddit or Discord, its marketplace category, its app-store genre) " +
+    "IS shown to work for similar products: score timeToSale 7. A vague 'social media' or 'SEO later' is not an own channel and stays at 5 or lower.",
   "- risk = SAFETY (10 = no legal, platform or ban risk); fit = how much our advantages make it cheap or unique.",
   "Flags: basic = true only for the generic first-idea kinds above, never just because competitors exist. " +
     "local = true for one city or region, one small country, or a non-English language; one large English-speaking market (the US, the UK, Canada or Australia) is NOT local: Crash Explainer sells to US firms first. " +
