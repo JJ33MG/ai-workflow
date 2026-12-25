@@ -1494,3 +1494,27 @@ export async function correctApprovedEmail(id: string, o: { subject: string; tex
   await db.crashEmail.update({ where: { id }, data: { subject, body: `${text}${footer}` } });
   return { ok: true };
 }
+
+/**
+ * 25 Dec: a draft that failed a check even after its rewrite is held (status "draft") for Claude's work block. Claude reads
+ * it, may correct the text (the footer stays), and it leaves the hold ONLY when the same checks the nightly drafting uses
+ * all pass (shape, compliance); no check is loosened. Never a product-failure mail (its own checks) or anything sent.
+ */
+export async function releaseHeldDraft(id: string, o: { subject?: string; text?: string }): Promise<{ ok: boolean; error?: string; issues?: string[] }> {
+  const mail = await db.crashEmail.findUnique({ where: { id }, include: { lead: true } });
+  if (!mail) return { ok: false, error: "e-mail niet gevonden" };
+  if (mail.status !== "draft" || mail.sentAt || mail.claimedAt) return { ok: false, error: `status ${mail.status}: alleen een vastgehouden concept` };
+  if (mail.kind !== "first" || mail.lead.source === PF_SOURCE) return { ok: false, error: "alleen een eerste mail van Crash Explainer" };
+  const cut = mail.body.indexOf("\n--\n");
+  const footer = cut >= 0 ? mail.body.slice(cut).replace(/^\n+/, "\n\n") : "";
+  const text = (o.text ?? (cut >= 0 ? mail.body.slice(0, cut) : mail.body)).trim().replace(/\n{3,}/g, "\n\n");
+  const subject = (o.subject ?? mail.subject).trim();
+  const body = `${text}${footer}`;
+  const s = await loadSettings();
+  const variant = (mail.variant === "v2" || mail.variant === "v3" ? mail.variant : "v1") as DraftVariant;
+  const issues = [...draftStyleIssues({ subject, body: text }, variant), ...complianceIssues({ subject, body }, s, mail.lead.country)];
+  if (issues.length) return { ok: false, issues };
+  await db.crashEmail.update({ where: { id }, data: { subject, body, status: "approved" } });
+  await db.crashLead.update({ where: { id: mail.leadId }, data: { status: "approved" } });
+  return { ok: true };
+}

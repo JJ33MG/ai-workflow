@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { db } from "./db.js";
 import { loadPfSettings } from "./lib/productFailure.js";
-import { addCases, correctApprovedEmail, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -297,6 +297,12 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
   app.post("/api/crash-explainer/emails/:id/text", requireAdmin, async (req, res) => {
     const b = (req.body ?? {}) as { subject?: unknown; text?: unknown };
     const r = await correctApprovedEmail(String(req.params.id), { subject: String(b.subject ?? ""), text: String(b.text ?? "") });
+    res.status(r.ok ? 200 : 400).json(r);
+  });
+  // 25 Dec: a held draft leaves the hold only when every check passes (Claude's work block reads and corrects it).
+  app.post("/api/crash-explainer/emails/:id/release", requireAdmin, async (req, res) => {
+    const b = (req.body ?? {}) as { subject?: unknown; text?: unknown };
+    const r = await releaseHeldDraft(String(req.params.id), { ...(b.subject ? { subject: String(b.subject) } : {}), ...(b.text ? { text: String(b.text) } : {}) });
     res.status(r.ok ? 200 : 400).json(r);
   });
   app.post("/api/crash-explainer/drafts", requireAdmin, async (_req, res) => {

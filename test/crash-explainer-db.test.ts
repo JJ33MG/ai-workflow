@@ -61,6 +61,31 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect(await ce.correctApprovedEmail(mail.id, { subject: "S", text: "Hi team,\n\nA.\n\nB?" })).toMatchObject({ ok: false });
   });
 
+  it("releases a held draft only when the corrected text passes every check (Claude's work block)", async () => {
+    const lead = await db.crashLead.create({ data: { firmName: "Held Law", email: "info@heldlaw.com", website: "https://heldlaw.com", sourceUrl: "https://heldlaw.com/", source: "test", status: "drafted" } });
+    const s = await ce.saveSettings({ postalAddress: "Crash Explainer, Street 1, 140 00 Praha 4, Czech Republic" });
+    const long = `Hi Held Law team,\n\n${"When fault is disputed the adjuster gets text. ".repeat(12)}\n\nIt is an illustration, not an expert reconstruction.\n\nShould I send the demo?`;
+    const held = ce.finishEmail({ subject: "Car crash cases", body: long }, s, "US");
+    const mail = await db.crashEmail.create({ data: { leadId: lead.id, subject: held.subject, body: held.body, status: "draft", variant: "v2" } });
+    // unchanged: still too long, so it stays held and the reasons come back
+    const no = await ce.releaseHeldDraft(mail.id, {});
+    expect(no.ok).toBe(false);
+    expect(no.issues?.join(" ")).toMatch(/longer than/);
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: mail.id } })).status).toBe("draft");
+    // a link is refused too
+    expect((await ce.releaseHeldDraft(mail.id, { text: "Hi Held Law team,\n\nSee https://x.com, an illustration.\n\nShould I send the demo?" })).ok).toBe(false);
+    const text = "Hi Held Law team,\n\nWhen fault is disputed, the adjuster gets the crash as text and a police sketch.\n\nWe turn your file into an animation for $390. It is an illustration, not an expert reconstruction.\n\nShould I send the demo?";
+    const yes = await ce.releaseHeldDraft(mail.id, { text });
+    expect(yes).toMatchObject({ ok: true });
+    const after = await db.crashEmail.findUniqueOrThrow({ where: { id: mail.id } });
+    expect(after.status).toBe("approved");
+    expect(after.body.startsWith(text)).toBe(true);
+    expect(after.body).toContain("commercial message");
+    expect((await db.crashLead.findUniqueOrThrow({ where: { id: lead.id } })).status).toBe("approved");
+    // an approved one is not a held draft any more
+    expect((await ce.releaseHeldDraft(mail.id, {})).ok).toBe(false);
+  });
+
   it("keeps only injury firms with a published role address, respects robots.txt, and is safe to re-run", async () => {
     const r = await ce.gatherLeads({ states: ["TX"], deps });
     expect(r.added).toBe(2);
