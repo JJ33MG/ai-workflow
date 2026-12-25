@@ -32,33 +32,33 @@ export const STATES = [
   },
   {
     slug: 'arizona', art: 6, final: 2, name: 'Arizona', // backdrop: dry canyon country (a Texas example: the strip's captions say so)
-    desc: 'Drone-free 3D flyover video of Arizona land from county assessor parcel maps, USGS lidar and aerial photos, with water facts from ADWR (wells, water-supply areas). Delivered within 24 hours.',
+    desc: 'Drone-free 3D flyover video of Arizona land with USGS lidar, aerial photos and ADWR water facts. No statewide parcel map: we check your county\'s data first, before you pay.',
     h1: 'Arizona land, <i>and its water</i>, from above.',
     lede: 'Desert acreage sells to buyers who have never seen it. A 3D flyover shows the lot, the washes and the road in, and the fact sheet answers the first question every Arizona land buyer asks: what about water?',
-    intro: `<p>Arizona has a large market in vacant land, from small desert lots to ranch parcels, much of it bought by people from out of state. In Arizona the parcel maps are published by each county assessor (Maricopa, Pima, Pinal, Yavapai, Mohave, Coconino and the rest), so tell us the county when you order.</p>
+    intro: `<p>Arizona has a large market in vacant land, from small desert lots to ranch parcels, much of it bought by people from out of state. Arizona has no statewide parcel map we can build on: parcel data is kept county by county, and each county sets its own terms. So tell us the county when you order. We check first whether that county\'s own data is public and allows this use, and you only pay once we confirm. If it does not, we tell you and you pay nothing.</p>
 <p>The question that decides most Arizona land deals is water. The Arizona Department of Water Resources (ADWR) publishes a public registry of wells and a map of assured and adequate water supply. We put what those sources show about the parcel's surroundings on the fact sheet, with the link, so a buyer can check it.</p>`,
     sources: [
-      ['Parcel boundary and APN', 'The county assessor\'s GIS parcel map'],
+      ['Parcel boundary and APN', 'The county\'s own parcel data, once we have checked that it is public and its terms allow this use'],
       ['Assessed value', 'The county assessor\'s public record, where published'],
       ['Wells nearby', 'ADWR Well Registry (Wells 55)'],
       ['Water-supply area', 'ADWR Assured and Adequate Water Supply map, including Active Management Areas'],
       ['Aerial photo', 'USDA NAIP or county imagery where public'],
       ...commonUS,
     ],
-    shows: ['The parcel in its basin, with the mountains and the nearest town for scale', 'The assessor boundary on the terrain, including washes that cross the lot', 'Acreage, elevation, the access road and its surface where the road data says', 'Water and flood facts on the sheet, with their sources'],
+    shows: ['The parcel in its basin, with the mountains and the nearest town for scale', 'The county\'s parcel boundary on the terrain, including washes that cross the lot', 'Acreage, elevation, the access road and its surface where the road data says', 'Water and flood facts on the sheet, with their sources'],
     extra: `<h2>Flood zones in the desert</h2><p>Dry washes can flood fast. The FEMA flood zone for the parcel is on the sheet when FEMA has mapped the area; where it has not, the sheet says "not mapped" rather than leaving it out.</p>`,
   },
   {
     slug: 'tennessee', art: 2, final: 0, name: 'Tennessee', // backdrop: steep hill land (a Texas example)
-    desc: 'Drone-free 3D flyover video of Tennessee land from state and county parcel maps, USGS lidar, FEMA flood zones and soil data. Shows slope, hollows and road access. By email within 24 hours.',
+    desc: 'Drone-free 3D flyover video of Tennessee land on USGS lidar terrain, with flood zone and soil. We check first whether your county\'s own parcel data allows it, before you pay.',
     h1: 'Tennessee land, <i>every ridge and hollow</i>.',
     lede: 'Rolling Middle Tennessee pasture or a steep East Tennessee mountainside: the shape of the ground decides what you can build. A 3D flyover shows it before a buyer drives out.',
     intro: `<p>Tennessee land is rarely flat, and that is exactly what photos from the road fail to show. A flyover on lidar terrain makes the slope, the creek bottom and the level building spot visible in seconds.</p>
-<p>Parcel maps for most Tennessee counties come from the Tennessee Comptroller of the Treasury, Division of Property Assessments, which publishes them through the TN Property Viewer. Nine counties keep their own parcel maps: Chester, Davidson, Hamilton, Hickman, Knox, Montgomery, Rutherford, Shelby and Williamson. For those we use the county's own GIS.</p>`,
+<p>In Tennessee the parcel map decides whether we can make the video. The Tennessee Comptroller of the Treasury maps most counties but does not offer automated downloads of that data, so we do not build on it. We work from the county\'s own parcel data instead. Nine counties keep their own maps: Chester, Davidson, Hamilton, Hickman, Knox, Montgomery, Rutherford, Shelby and Williamson. For every county, those nine included, we check first whether its own data is public and allows this use. You only pay once we confirm; if it does not, we tell you and you pay nothing.</p>`,
     sources: [
-      ['Parcel boundary and ID', 'Tennessee Comptroller, Division of Property Assessments (TN Property Viewer), or the county GIS for the nine counties that keep their own'],
-      ['Appraised value', 'The county assessor of property, public record'],
-      ['Aerial photo', 'USDA NAIP or state imagery'],
+      ['Parcel boundary and ID', 'The county\'s own parcel data, once we have checked that it is public and its terms allow this use'],
+      ['Appraised value', 'The county assessor of property, where published'],
+      ['Aerial photo', 'USDA NAIP or state imagery where public'],
       ...commonUS,
     ],
     shows: ['The valley or ridge the parcel sits on, with the nearest town', 'The boundary on lidar terrain, so slope and creek bottoms are visible', 'Acreage, elevation range, road frontage and distance to town', 'Flood zone and septic suitability on the sheet, which matter on rural lots without sewer'],

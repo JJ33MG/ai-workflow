@@ -515,4 +515,17 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(pages["/faq"]).toMatch(/We never sell it as drone footage/);
     expect(pages["/order"]).toMatch(/Texas today/); expect(pages["/order"]).toMatch(/we check your parcel first and you only pay if we can make it/);
   });
+  // 25 Dec (docs/plotflight-regios-dec-2026.md): the Tennessee Comptroller offers no automated downloads of its parcel
+  // data and Arizona has no statewide layer, while the pages said we use the state's map.
+  it("Tennessee and Arizona: we check the county's own parcel data first, and never claim a state parcel map", () => {
+    for (const state of ["tennessee", "arizona"]) {
+      const html = pages[`/land-video/${state}`];
+      const text = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      expect(text, state).toMatch(/check first whether .{0,60}own data is public and allows this use/);
+      expect(text, state).toMatch(/you pay nothing/);
+      expect(text, state).toMatch(/Parcel boundary and (ID|APN) The county's own parcel data, once we have checked/);
+      expect(html, state).not.toMatch(/TN Property Viewer|state and county parcel maps|county assessor parcel maps|parcel maps are published by each/);
+    }
+    expect(pages["/land-video/tennessee"]).toContain("does not offer automated downloads");
+  });
 });

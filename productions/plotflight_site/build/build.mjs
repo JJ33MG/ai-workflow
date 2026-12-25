@@ -769,7 +769,7 @@ for (const s of STATES) {
       <h2>What the video <i>shows</i></h2>
       <ul>${s.shows.map((x) => `<li>${x}</li>`).join('')}</ul>
       ${s.extra || ''}
-      <p class="cov"><strong>${s.slug === 'texas' ? 'Coverage:' : 'Honest note:'}</strong> ${s.slug === 'texas' ? COVERAGE.full : `today we produce Texas parcels every day. Orders in ${s.name} are checked first: we look up the county's public parcel data for your lot, and you only pay if we can make it.`}</p>
+      <p class="cov"><strong>${s.slug === 'texas' ? 'Coverage:' : 'Honest note:'}</strong> ${s.slug === 'texas' ? COVERAGE.full : `today we produce Texas parcels. Orders in ${s.name} are checked first: we look up the county's public parcel data for your lot, and you only pay if we can make it.`}</p>
       <h2>How to order ${/^[AEIOU]/.test(s.name) ? 'an' : 'a'} ${s.name} land video</h2>
       <p>Send the address or the parcel number (APN) and the county. We check the county's parcel data within a few hours and email you; you only pay once we confirm. The video and fact sheet arrive within 24 hours of payment. A drone shoot usually takes days or weeks to schedule; for land that sits far from town, that wait is often the longest part of getting a listing live.</p>
       <p style="margin-top:24px;font-size:14px">Other states: ${others}. Any other state: <a href="/order">tell us the county</a>.</p>
