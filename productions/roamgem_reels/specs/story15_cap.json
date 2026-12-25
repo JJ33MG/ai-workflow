@@ -1,0 +1,11 @@
+{ "trip_id": "cmy2gcoln00zq11ahwgfncsc0",
+  "shots": [
+    { "name": "day1", "day": 1, "targets": {
+      "title": "Glasgow to#0", "costsHead": "Costs today#0", "petrol": "Petrol#0", "hotel": "Hotel tonight#0", "dayTotal": "Day total#0",
+      "depart": "Depart Glasgow and drive north via A82 along Loch Lomond#0", "arrive": "Arrive and settle in Glencoe village#0", "theDay": "The day#1" } },
+    { "name": "day2", "day": 2, "targets": {
+      "costsHead": "Costs today#0", "petrol": "Petrol#0", "hotel": "Hotel tonight#0", "dayTotal": "Day total#0",
+      "bridge": "Cross Skye Bridge and explore Sligachan#0", "bridgeTxt": "Cross the toll-free Skye Bridge",
+      "portree": "Arrive and settle in Portree#0" } },
+    { "name": "day3", "day": 3, "targets": {
+      "storr": "Old Man of Storr Hike#0", "storrTxt": "Hike the iconic trail", "costsHead": "Costs today#0" } } ] }
