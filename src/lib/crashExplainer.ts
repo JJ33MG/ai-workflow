@@ -731,7 +731,7 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
       let e = finishEmail(raw, s, lead.country);
       const fix = [...style, ...fixableIssues(complianceIssues(e, s, lead.country))];
       if (fix.length) {
-        raw = await ask({ system, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${fix.join("; ")}.\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
+        raw = await ask({ system, prompt: `${prompt}\n\nYour previous draft had these problems, fix them: ${fix.join("; ")}.${fix.some((f) => f.startsWith("longer than")) ? " Cut it well under the limit (about 65 words): one sentence for the problem, no list of documents." : ""}\nPrevious draft:\nSubject: ${raw.subject}\n${raw.body}` });
         style = draftStyleIssues(raw, variant);
         e = finishEmail(raw, s, lead.country);
       }
