@@ -23,7 +23,33 @@ describe("PlotFlight to-do for Jarne", () => {
   });
   it("keeps the later steps as manual items Jarne ticks", () => {
     const t = plotflightTodo(nothing);
-    for (const id of ["pf-fiverr", "pf-upwork", "pf-mailbox", "pf-legal"]) expect(t.find((i) => i.id === id)?.manual, id).toBe(true);
+    for (const id of ["pf-fiverr", "pf-upwork", "pf-mailbox", "pf-legal", "pf-testmail", "pf-tax-advice"]) expect(t.find((i) => i.id === id)?.manual, id).toBe(true);
+  });
+  // 25 Dec: hello@plotflight.com has no mailbox (no MX record), so a customer who answers a PlotFlight mail gets a bounce
+  // and no outreach can start; and the proof order of 25 Dec went out, only Jarne can see whether its mails arrived.
+  it("the mailbox is dringend and says why; checking the three test mails is a 1-minute dringend step without his address", () => {
+    const t = plotflightTodo(nothing);
+    const m = t.find((i) => i.id === "pf-mailbox")!;
+    expect(m).toMatchObject({ priority: "dringend", impact: 3 });
+    expect(m.title).toMatch(/40 min/);
+    expect(m.detail).toMatch(/foutmelding/);
+    const c = t.find((i) => i.id === "pf-testmail")!;
+    expect(c).toMatchObject({ priority: "dringend", impact: 3 });
+    expect(c.title).toMatch(/3 testmails/);
+    expect(c.title).toMatch(/ook in spam/);
+    expect(c.title).toMatch(/1 min/);
+    expect(c.title + (c.detail ?? "")).toMatch(/het adres dat je voor de proefbestelling gaf/);
+    expect(JSON.stringify(t)).not.toMatch(/[\w.+-]+@(?!plotflight\.com)[\w-]+\.[a-z]{2,}/i);   // no personal address in the repo
+    // the 1-minute check comes first
+    const urgent = plotflightTodo({ domainLive: true, payLinks: { home: "x", home_kit: "x", land: "x", land_kit: "x", bundle10: "x", bundle25: "x", plan5: "x" }, resendKey: true }).filter((i) => i.priority === "dringend").map((i) => i.id);
+    expect(urgent).toEqual(["pf-testmail", "pf-mailbox"]);
+  });
+  it("asks a bookkeeper about tax on US sales later, and does not list what he already did", () => {
+    const x = plotflightTodo(nothing).find((i) => i.id === "pf-tax-advice")!;
+    expect(x.priority).toBe("later");
+    expect(x.title).toMatch(/boekhouder/);
+    expect(x.title).toMatch(/btw|sales tax/);
+    expect(x.detail).toMatch(/Stripe Tax/);
   });
   it("says concretely what to do for the mailbox: where, which address, the steps doc, and no password in the chat", () => {
     const m = plotflightTodo(nothing).find((i) => i.id === "pf-mailbox")!;

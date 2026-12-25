@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { JARNE_PRIORITY, LAUNCH, launchView } from "../src/routifyLaunch.js";
 import { PRIORITY_LABEL, countsLine, priorityCounts, priorityOf, rankTodos } from "../src/dashboard/js/todoPriority.js";
-import { checkIndexNow, checkLegalFilled, checkResendDns, mergeLive, runTodoLiveChecks, type TodoLive } from "../src/lib/todoLive.js";
+import { checkIndexNow, checkLegalFilled, checkLegalIco, checkResendDns, mergeLive, runTodoLiveChecks, type TodoLive } from "../src/lib/todoLive.js";
 import { thumbnailBlocks, verifyTodo } from "../src/lib/youtubeVerify.js";
 import { clippingTodo } from "../src/lib/clipping.js";
 import { gamesTodo } from "../src/lib/games.js";
@@ -95,6 +95,20 @@ describe("live proof: the legal pages", () => {
   });
 });
 
+describe("live proof: the street address and IČO on the legal pages (25 Dec)", () => {
+  const shell = '<html><head><script type="module" crossorigin src="/assets/index-ABC.js"></script></head></html>';
+  const pages = (legal: string) => fakeFetch({
+    "https://roamgem.com/terms": [200, shell], "https://roamgem.com/assets/index-ABC.js": [200, 'x="assets/LegalLayout-X1.js"'],
+    "https://roamgem.com/assets/LegalLayout-X1.js": [200, legal],
+  });
+  it("is open while the pages give only the city, done once an IČO of 8 digits stands there, unknown without the bundle", async () => {
+    expect(await checkLegalIco(pages('name:"Mignon",address:"Prague, Czech Republic"'))).toBe(false);
+    expect(await checkLegalIco(pages('name:"Mignon",address:"Example 1, 110 00 Praha 1",ico:"IČO: 12345678"'))).toBe(true);
+    expect(await checkLegalIco(pages('IČO 123 45 678'))).toBe(true);
+    expect(await checkLegalIco(fakeFetch({ "https://roamgem.com/terms": [500, ""] }))).toBeNull();
+  });
+});
+
 describe("live proof: the IndexNow key", () => {
   it("is done when the key file answers 200 with the key (true since 22 Dec), open on 404", async () => {
     const url = "https://roamgem.com/1b14c814ddd288512dff0b75892c0899.txt";
@@ -106,13 +120,13 @@ describe("live proof: the IndexNow key", () => {
   it("runs all three; a check that could not run keeps its last answer", async () => {
     const r = await runTodoLiveChecks(fakeFetch({}), new Date("2026-12-22T12:00:00Z"));
     expect(r).toMatchObject({ resendDns: null, legalFilled: null, indexNow: false, checkedAt: "2026-12-22T12:00:00.000Z" });
-    const prev: TodoLive = { resendDns: true, legalFilled: false, indexNow: true, metaPixel: false, checkedAt: "x" };
-    expect(mergeLive(prev, r)).toEqual({ resendDns: true, legalFilled: false, indexNow: false, metaPixel: false, checkedAt: "2026-12-22T12:00:00.000Z" });
+    const prev: TodoLive = { resendDns: true, legalFilled: false, legalIco: false, indexNow: true, metaPixel: false, checkedAt: "x" };
+    expect(mergeLive(prev, r)).toEqual({ resendDns: true, legalFilled: false, legalIco: false, indexNow: false, metaPixel: false, checkedAt: "2026-12-22T12:00:00.000Z" });
   });
 });
 
 describe("RoamGem launch list: priority on every step and live-proven steps", () => {
-  const live = (o: Partial<TodoLive>): TodoLive => ({ resendDns: null, legalFilled: null, indexNow: null, metaPixel: null, checkedAt: "2026-12-22T11:00:00.000Z", ...o });
+  const live = (o: Partial<TodoLive>): TodoLive => ({ resendDns: null, legalFilled: null, legalIco: null, indexNow: null, metaPixel: null, checkedAt: "2026-12-22T11:00:00.000Z", ...o });
   it("every open step of Jarne has a level", () => {
     const missing = LAUNCH.filter((i) => i.owner === "jarne" && i.status !== "done" && !i.doneWhen).filter((i) => !JARNE_PRIORITY[i.id]).map((i) => i.id);
     expect(missing).toEqual([]);
@@ -133,6 +147,41 @@ describe("RoamGem launch list: priority on every step and live-proven steps", ()
     expect(find(ok, "j-legal").status).toBe("done");
     // unknown: the manual state stays (and the stored tick counts)
     expect(find(launchView(null, { "j-w-resend": "done" }, null), "j-w-resend").status).toBe("done");
+  });
+  // 25 Dec, the full check of the list ("zorg dat mijn to-do-list gans up-to-date is voor alles").
+  it("stale steps of 25 Dec are gone: old Telegram cards, the November marketing plan, the February plan, 'feedback'", () => {
+    for (const id of ["j-old-scripts", "j-marketing-plan", "j-marketing", "j-feedback"]) expect(LAUNCH.some((i) => i.id === id), id).toBe(false);
+  });
+  it("the trade licence is due now that ads run: dringend, with where, how long and the link in the title", () => {
+    const v = launchView(null, {}, null);
+    const tax = v.items.find((i) => i.id === "j-tax")!;
+    expect(tax).toMatchObject({ priority: "dringend", status: "todo", link: "https://rzp.gov.cz" });
+    expect(tax.title).toMatch(/živnost/);
+    expect(tax.title).toMatch(/rzp\.gov\.cz/);
+    expect(tax.title).toMatch(/\d+ min/);
+    expect(tax.title).not.toMatch(/zodra je reclame maakt/);
+    const pay = v.items.find((i) => i.id === "j-payouts")!;
+    expect(pay.title).toMatch(/\d+ min/);
+    expect(pay.detail).not.toMatch(/Deze week 101 kliks/);
+  });
+  it("the legal pages: 'no placeholders' is not the whole job; street address and IČO stay open (later) until the live pages show an IČO", () => {
+    const find = (v: ReturnType<typeof launchView>, id: string) => v.items.find((i) => i.id === id)!;
+    const open = launchView(null, { "j-legal-address": "done" }, live({ legalFilled: true, legalIco: false }));
+    expect(find(open, "j-legal").status).toBe("done");
+    expect(find(open, "j-legal-address")).toMatchObject({ status: "todo", priority: "later", liveCheck: "legalIco", owner: "jarne" });
+    expect(find(open, "j-legal-address").title).toMatch(/straatadres/);
+    expect(find(open, "j-legal-address").title).toMatch(/IČO/);
+    expect(find(launchView(null, {}, live({ legalIco: true })), "j-legal-address")).toMatchObject({ status: "done", auto: true });
+  });
+  it("every open step of Jarne says how long it takes or what it waits for, and has a link when it has no steps document", () => {
+    // the steps still open on the live list of 25 Dec (the others were ticked or proven long ago)
+    const ids = ["j-tax", "j-payouts", "j-tiktok", "j-x", "j-ai-keys", "j-legal-address"];
+    const open = launchView(null, {}, null).items.filter((i) => ids.includes(i.id));
+    expect(open.length).toBe(ids.length);
+    for (const i of open) {
+      expect(i.title, i.id).toMatch(/\d+ min/);
+      expect(Boolean(i.link || i.doc), i.id).toBe(true);
+    }
   });
   it("stale steps are gone: real-money copy-trade and the accounts that already post", () => {
     expect(LAUNCH.some((i) => i.id === "j-copytrade-fund")).toBe(false);

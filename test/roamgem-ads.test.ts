@@ -109,7 +109,7 @@ describe("Jarne's Meta step: one checked list, dringend, done only on live proof
     expect(item.title).not.toMatch(/lanceringskit|j-/);
   });
   it("stays open until the pixel, server token, ad account and the started test are all proven", () => {
-    const live = { resendDns: null, legalFilled: null, indexNow: null, metaPixel: true, checkedAt: "2026-12-22T11:00:00.000Z" };
+    const live = { resendDns: null, legalFilled: null, legalIco: null, indexNow: null, metaPixel: true, checkedAt: "2026-12-22T11:00:00.000Z" };
     const find = (v: ReturnType<typeof launchView>) => v.items.find((i) => i.id === "j-meta-pixel")!;
     expect(find(launchView({ setup: { metaCapi: false }, adsAccount: false }, {}, live)).status).toBe("todo");
     expect(find(launchView({ setup: { metaCapi: true }, adsAccount: false }, {}, live)).status).toBe("todo");

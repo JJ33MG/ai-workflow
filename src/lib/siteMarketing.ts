@@ -460,7 +460,7 @@ export async function jarneTodo(businessId: string, env: Record<string, string |
   }];
   if (bingState && !bingState.ok && NOT_IN_BING.test(bingState.error ?? "")) return [{
     id, section: "marketing", link: BING_HOME,
-    title: `Voeg ${host} toe in Bing Webmaster Tools (bing.com/webmasters → Add a site) en stuur Claude het bestand BingSiteAuth.xml`,
+    title: `Voeg ${host} toe in Bing Webmaster Tools (bing.com/webmasters → Add a site) en stuur Claude het bestand BingSiteAuth.xml (5 min)`,
     detail: `De Bing-sleutel staat al in Railway (${bing.name}), maar ${host} staat nog niet in dat Bing-account; daardoor heeft de marketing- en SEO-strateeg van deze site geen enkel zoekcijfer. ` +
       `Stappen: 1) open ${BING_HOME} en log in met hetzelfde account als de andere sites; 2) klik linksboven op de sitenaam → Add a site, typ https://${host} en klik Add; ` +
       "3) Bing vraagt te bewijzen dat de site van jou is: kies 'XML file', download BingSiteAuth.xml en stuur dat bestand naar Claude (niets geheims); Claude zet het op de site en zegt wanneer je op Verify mag klikken. " +

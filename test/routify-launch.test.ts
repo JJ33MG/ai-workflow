@@ -6,7 +6,8 @@ const stats = (setup: Record<string, unknown>, gems = { library: 0, seedSearches
 describe("Routify launch list", () => {
   it("has soft and hard launch steps for Jarne and for Claude, and ideas", () => {
     for (const stage of ["soft", "hard"]) {
-      for (const owner of ["jarne", "claude"]) expect(LAUNCH.some((i) => i.stage === stage && i.owner === owner)).toBe(true);
+      // 25 Dec: Jarne's two hard-launch steps (the February plan, "feedback") were retired as stale; his decision on the ads budget is a dated step in lib/brainTodo.ts.
+      for (const owner of ["jarne", "claude"]) expect(LAUNCH.some((i) => i.stage === stage && i.owner === owner)).toBe(!(stage === "hard" && owner === "jarne"));
     }
     expect(new Set(LAUNCH.map((i) => i.id)).size).toBe(LAUNCH.length);
     expect(IDEAS.length).toBeGreaterThan(5);
@@ -49,7 +50,7 @@ describe("Jarne's to-do per business", () => {
     expect(businessOf("j-copytrade-fund")).toBe("copytrade");
     expect(businessOf("j-ct-helius")).toBe("copytrade");
     expect(businessOf("j-sticks-channel")).toBe("sticks");
-    expect(businessOf("j-marketing-plan")).toBe("general");
+    expect(businessOf("j-tax")).toBe("general");
     expect(businessOf("j-pinterest-app")).toBe("general");
     expect(businessOf("j-stay22")).toBe("roamgem");
     const v = launchView(null, {});

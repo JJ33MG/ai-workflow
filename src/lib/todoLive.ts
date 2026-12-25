@@ -1,7 +1,7 @@
 // Live proof for Jarne's to-do (Jarne, 22 Dec: an item is only "done" when the live state proves it). Free public checks,
 // no keys: the Resend sending domain's DNS (MX + SPF on send.roamgem.com, via Google's DNS-over-HTTPS), the legal pages'
 // operator details (the built RoamGem bundle still holding "[Company name]" and the other placeholders) and the IndexNow
-// key file on roamgem.com, and (22 Dec) the Meta Pixel id built into the live bundle. Each check fails softly (null = could not check, the item then keeps its manual state). The
+// key file on roamgem.com, (25 Dec) whether those pages show an IČO yet, and (22 Dec) the Meta Pixel id built into the live bundle. Each check fails softly (null = could not check, the item then keeps its manual state). The
 // result is kept in the setting below and refreshed in the background at most once an hour when the dashboard loads.
 import { getSetting, setSetting } from "../db.js";
 
@@ -16,6 +16,8 @@ export interface TodoLive {
   resendDns: boolean | null;
   /** The RoamGem legal pages hold no placeholder any more. */
   legalFilled: boolean | null;
+  /** The RoamGem legal pages show an IČO (25 Dec: until then they give only "Prague, Czech Republic", no street, no number). */
+  legalIco: boolean | null;
   /** https://roamgem.com/<key>.txt answers 200 with the key. */
   indexNow: boolean | null;
   /** The live bundle holds a Meta Pixel id (VITE_META_PIXEL_ID was set at build time). */
@@ -52,6 +54,27 @@ export async function checkResendDns(fetchFn: typeof fetch = fetch, name = SEND_
   }
 }
 
+/** Every script of the legal pages: the shell's bundles and the lazy legal chunks they name. Null when not found. */
+async function legalTexts(fetchFn: typeof fetch, site: string): Promise<{ all: string[]; found: boolean } | null> {
+  const shell = await get(fetchFn, `${site}/terms`);
+  if (!shell.ok) return null;
+  const scripts = [...(await shell.text()).matchAll(/<script[^>]+src="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+  if (!scripts.length) return null;
+  const texts: string[] = [];
+  for (const s of scripts) {
+    const r = await get(fetchFn, `${site}${s}`);
+    if (r.ok) texts.push(await r.text());
+  }
+  const chunks = [...new Set(texts.flatMap((t) => [...t.matchAll(/assets\/((?:LegalLayout|TermsPage|PrivacyPage)-[\w-]+\.js)/g)].map((m) => m[1])))];
+  const legal: string[] = [];
+  for (const c of chunks) {
+    const r = await get(fetchFn, `${site}/assets/${c}`);
+    if (r.ok) legal.push(await r.text());
+  }
+  // Without the legal text itself there is no proof either way.
+  return { all: [...texts, ...legal], found: legal.length > 0 || texts.some((t) => /Terms of use|Privacy policy/i.test(t)) };
+}
+
 /**
  * The legal pages are a single-page app: /terms serves the shell, the text lives in the JS bundle and its lazy chunks.
  * Reads the shell, then the main bundle, then every legal chunk it names (LegalLayout, TermsPage, PrivacyPage). True when
@@ -59,25 +82,27 @@ export async function checkResendDns(fetchFn: typeof fetch = fetch, name = SEND_
  */
 export async function checkLegalFilled(fetchFn: typeof fetch = fetch, site = SITE): Promise<boolean | null> {
   try {
-    const shell = await get(fetchFn, `${site}/terms`);
-    if (!shell.ok) return null;
-    const scripts = [...(await shell.text()).matchAll(/<script[^>]+src="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]);
-    if (!scripts.length) return null;
-    const texts: string[] = [];
-    for (const s of scripts) {
-      const r = await get(fetchFn, `${site}${s}`);
-      if (r.ok) texts.push(await r.text());
-    }
-    const chunks = [...new Set(texts.flatMap((t) => [...t.matchAll(/assets\/((?:LegalLayout|TermsPage|PrivacyPage)-[\w-]+\.js)/g)].map((m) => m[1])))];
-    const legal: string[] = [];
-    for (const c of chunks) {
-      const r = await get(fetchFn, `${site}/assets/${c}`);
-      if (r.ok) legal.push(await r.text());
-    }
-    const all = [...texts, ...legal];
-    if (all.some((t) => LEGAL_PLACEHOLDERS.test(t))) return false;
-    // Without the legal text itself there is no proof either way.
-    return legal.length > 0 || texts.some((t) => /Terms of use|Privacy policy/i.test(t)) ? true : null;
+    const t = await legalTexts(fetchFn, site);
+    if (!t) return null;
+    if (t.all.some((x) => LEGAL_PLACEHOLDERS.test(x))) return false;
+    return t.found ? true : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An IČO as the Czech register writes it: the letters (also as a \\u010C escape in a bundle), then 8 digits (spaces allowed). */
+export const ICO_SHOWN = /I(?:Č|\\u010[Cc])O?[^0-9]{0,12}\d(?:\s?\d){7}(?!\d)/;
+
+/**
+ * "No placeholders" is not the whole job (25 Dec): the operator's street address and IČO follow after the živnost. True
+ * once a legal chunk shows an IČO, false while the legal text is found without one, null when it cannot be read.
+ */
+export async function checkLegalIco(fetchFn: typeof fetch = fetch, site = SITE): Promise<boolean | null> {
+  try {
+    const t = await legalTexts(fetchFn, site);
+    if (!t?.found) return null;
+    return t.all.some((x) => ICO_SHOWN.test(x));
   } catch {
     return null;
   }
@@ -121,14 +146,14 @@ export async function checkMetaPixel(fetchFn: typeof fetch = fetch, site = SITE,
 }
 
 export async function runTodoLiveChecks(fetchFn: typeof fetch = fetch, now = new Date()): Promise<TodoLive> {
-  const [resendDns, legalFilled, indexNow, metaPixel] = await Promise.all([checkResendDns(fetchFn), checkLegalFilled(fetchFn), checkIndexNow(fetchFn), checkMetaPixel(fetchFn)]);
-  return { resendDns, legalFilled, indexNow, metaPixel, checkedAt: now.toISOString() };
+  const [resendDns, legalFilled, legalIco, indexNow, metaPixel] = await Promise.all([checkResendDns(fetchFn), checkLegalFilled(fetchFn), checkLegalIco(fetchFn), checkIndexNow(fetchFn), checkMetaPixel(fetchFn)]);
+  return { resendDns, legalFilled, legalIco, indexNow, metaPixel, checkedAt: now.toISOString() };
 }
 
 /** Keep the last known answer of a check that could not run this time (a network hiccup does not reopen an item). */
 export function mergeLive(prev: TodoLive | null, next: TodoLive): TodoLive {
   const keep = (k: TodoLiveKey) => (next[k] === null ? prev?.[k] ?? null : next[k]);
-  return { resendDns: keep("resendDns"), legalFilled: keep("legalFilled"), indexNow: keep("indexNow"), metaPixel: keep("metaPixel"), checkedAt: next.checkedAt };
+  return { resendDns: keep("resendDns"), legalFilled: keep("legalFilled"), legalIco: keep("legalIco"), indexNow: keep("indexNow"), metaPixel: keep("metaPixel"), checkedAt: next.checkedAt };
 }
 
 export const LIVE_MAX_AGE_MS = 60 * 60_000;
@@ -147,7 +172,7 @@ export async function todoLive(now = Date.now(), fetchFn: typeof fetch = fetch):
   const age = cur?.checkedAt ? now - Date.parse(cur.checkedAt) : Infinity;
   if (age > LIVE_MAX_AGE_MS && !refreshing) {
     refreshing = refreshTodoLive(fetchFn, new Date(now))
-      .catch(() => cur ?? { resendDns: null, legalFilled: null, indexNow: null, metaPixel: null, checkedAt: null })
+      .catch(() => cur ?? { resendDns: null, legalFilled: null, legalIco: null, indexNow: null, metaPixel: null, checkedAt: null })
       .finally(() => { refreshing = null; });
   }
   return cur;

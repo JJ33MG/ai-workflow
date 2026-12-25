@@ -1,6 +1,8 @@
 // PlotFlight: what only Jarne can do (24 Dec, his to-do list for the launch), derived from the real state so a step
 // disappears once it is done: the domain answering, the Stripe payment links saved in the Brain, the Resend key set.
 // Steps nothing can prove are `manual` (ticked on Mijn to-do). Plain wording per the "Plain to-do wording" rule.
+// 25 Dec (full check of Jarne's list): the mailbox is dringend, the three test mails of the proof order and the tax
+// question for a bookkeeper are on the list.
 import { promises as dns } from "node:dns";
 import { getSetting } from "../db.js";
 import type { JarneTodoItem } from "./jarneTodo.js";
@@ -33,18 +35,30 @@ export function plotflightTodo(s: PlotState): JarneTodoItem[] {
     detail: "Op resend.com/domains → Add Domain → plotflight.com; stuur de getoonde DNS-records naar Claude of zet ze in Cloudflare (subdomein send, DNS only). Maak daarna op resend.com/api-keys een sleutel met alleen toegang tot plotflight.com en zet die NIET in de chat maar in Railway: service ai-workflow → Variables → PLOTFLIGHT_RESEND_KEY → Deploy.",
   });
   out.push(
+    // 25 Dec: the proof order pf_my3fea1ypaqt went through the whole path (confirmation, payment link, delivery); only
+    // Jarne can see whether those mails really arrived. His address is never written here.
+    { id: "pf-testmail", manual: true, priority: "dringend", impact: 3, section: "plotflight", link: "https://ai-workflow-production-4c95.up.railway.app/dashboard/#plotflight",
+      title: "PlotFlight: kijk in de inbox van het adres dat je voor de proefbestelling gaf (ook in spam) of de 3 testmails zijn aangekomen, en zeg het tegen Claude (1 min)",
+      detail: "Op 25 dec ging een proefbestelling door de hele klantweg: je hoort 3 mails van PlotFlight te hebben (bevestiging van de aanvraag, de betaallink, de levering met de video). Zeg tegen Claude welke er zijn, welke in spam zaten en of de links werken. Zolang dit niet bevestigd is, weten we niet of een echte klant zijn video krijgt. Druk daarna op Klaar." },
+    // 25 Dec: dringend. hello@plotflight.com has no mailbox (the domain has no MX record), so a customer who answers a
+    // PlotFlight mail gets a bounce, and no outreach to agents can start.
+    { id: "pf-mailbox", manual: true, priority: "dringend", impact: 3, doc: "plotflight-mailbox",
+      link: "https://workspace.google.com/business/signup/welcome?sku=businessstarter",
+      title: "PlotFlight: maak de mailbox hello@plotflight.com aan bij Google Workspace Business Starter (40 min over 2 tot 4 dagen; €8,10 per maand, 14 dagen gratis)",
+      detail: "Nu bestaat het adres niet: een klant die op een mail van PlotFlight antwoordt krijgt een foutmelding terug, en de Brain kan geen makelaars aanschrijven. Open de link: Business name PlotFlight, Region Czechia, bestaand domein plotflight.com, gebruikersnaam hello, Flexible Plan. Daarna stuurt Google je twee codes (domeinbevestiging en DKIM) die je in de chat aan Claude geeft; Claude zet alle DNS-records zelf in Cloudflare. Het app-wachtwoord zet je alleen in Railway: service ai-workflow → Variables → PLOTFLIGHT_MB1_PASS, nooit in de chat. Alle 7 stappen met links en knoppen staan onder 'Stappen lezen'. Vink dit af als de testmail van Claude aangekomen is." },
     { id: "pf-fiverr", manual: true, priority: "deze-week", impact: 2, link: "https://www.fiverr.com/start_selling",
-      title: "PlotFlight: maak een Fiverr-verkopersaccount \"PlotFlight\" (ID-controle); Claude levert de teksten en de voorbeeldvideo",
+      title: "PlotFlight: maak een Fiverr-verkopersaccount \"PlotFlight\" (ID-controle, 20 min); Claude levert de teksten en de voorbeeldvideo",
       detail: "Fiverr vraagt je identiteit te bevestigen, daarom doe jij dit. De gig-titel, beschrijving, prijzen en video zet Claude klaar om over te nemen." },
     { id: "pf-upwork", manual: true, priority: "deze-week", impact: 1, link: "https://www.upwork.com/nx/signup/",
-      title: "PlotFlight: maak een Upwork-profiel als agency \"PlotFlight\" (ID-controle); Claude levert de teksten" },
-    { id: "pf-mailbox", manual: true, priority: "deze-week", impact: 2, doc: "plotflight-mailbox",
-      link: "https://workspace.google.com/business/signup/welcome?sku=businessstarter",
-      title: "PlotFlight: maak de mailbox hello@plotflight.com aan bij Google Workspace Business Starter (€8,10 per maand, 14 dagen gratis)",
-      detail: "Open de link: Business name PlotFlight, Region Czechia, bestaand domein plotflight.com, gebruikersnaam hello, Flexible Plan. Daarna stuurt Google je twee codes (domeinbevestiging en DKIM) die je in de chat aan Claude geeft; Claude zet alle DNS-records zelf in Cloudflare. Het app-wachtwoord zet je alleen in Railway: service ai-workflow → Variables → PLOTFLIGHT_MB1_PASS, nooit in de chat. Alle 7 stappen met links en knoppen staan onder 'Stappen lezen'. Vink dit af als de testmail van Claude aangekomen is." },
-    { id: "pf-legal", manual: true, priority: "later", impact: 1, link: "https://ai-workflow-production-4c95.up.railway.app/plotflight/terms",
-      title: "PlotFlight: geef het straatadres (virtueel kantoor) en je IČO voor de juridische pagina's, en lees de voorwaarden na",
+      title: "PlotFlight: maak een Upwork-profiel als agency \"PlotFlight\" (ID-controle, 20 min); Claude levert de teksten",
+      detail: "Upwork vraagt je identiteit te bevestigen, daarom doe jij dit. De profieltekst en het aanbod zet Claude klaar om over te nemen." },
+    { id: "pf-legal", manual: true, priority: "later", impact: 1, link: "https://plotflight.com/terms",
+      title: "PlotFlight: stuur Claude het straatadres (virtueel kantoor) en je IČO voor plotflight.com/terms, en lees de voorwaarden na (10 min, zodra je živnost er is)",
       detail: "Claude vulde zelf in: 14 dagen om een fout te melden, één gratis nieuwe versie bij een verkeerd perceel, aanvragen zonder bestelling na 12 maanden gewist. Zeg het als iets anders moet." },
+    // 25 Dec: prices are tax-inclusive and the home product is renamed (done, not listed); what is left is advice.
+    { id: "pf-tax-advice", manual: true, priority: "later", impact: 1, link: "https://dashboard.stripe.com/settings/tax",
+      title: "PlotFlight: vraag een boekhouder hoe btw en Amerikaanse sales tax werken op digitale diensten die je vanuit Tsjechië aan klanten in de VS verkoopt (één gesprek, 30 min)",
+      detail: "Leg voor: PlotFlight verkoopt video's en feitenbladen (digitale diensten, $49 tot $790, en een abonnement van $149 per maand) vanuit Tsjechië, vooral aan makelaars en particulieren in de VS; de prijzen op de site zijn inclusief belasting. Vraag: (1) moet er Tsjechische btw op, en vanaf welke omzet; (2) wanneer moet je je in een Amerikaanse staat registreren voor sales tax; (3) is Stripe Tax (automatische belastingberekening, in te stellen via de link) voor jou de moeite waard. Neem het mee in het gesprek over je živnost. Druk daarna op Klaar." },
   );
   return out;
 }
