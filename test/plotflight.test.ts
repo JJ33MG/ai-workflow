@@ -391,6 +391,11 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     for (const [path, html] of Object.entries(pages)) expect(html, path).not.toMatch(PRIVATE);
     for (const f of readdirSync(SITE)) expect(f, "no sheet of the home in site/").not.toMatch(/gregg/i);
     expect(readFileSync(`${SITE}/js/order.js`, "utf8")).not.toMatch(PRIVATE);
+    // 25 Dec: the first upload of the home's film itself showed "on Lone Oak Lane" and "Market value $430,290" on its cards.
+    // The site plays the --public-sample render (productions/land_flyover); those two files are never linked again.
+    const OLD_FILMS = /ffa5d4dfc400c564|7a41c0ab6c6561ab/;
+    expect(h.wide).not.toMatch(OLD_FILMS); expect(h.tall).not.toMatch(OLD_FILMS);
+    for (const [path, html] of Object.entries(pages)) expect(html, path).not.toMatch(OLD_FILMS);
     // where homes are sold
     const re = pages["/real-estate-flyover-video"];
     const block = re.slice(re.indexOf('id="home-example"'), re.indexOf("</section>", re.indexOf('id="home-example"')));

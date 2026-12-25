@@ -3,12 +3,14 @@ usage: python3 qa.py <orderDir>
 Rules: every video has the expected size, 30 fps and duration; loudness -14 LUFS ±1 and true peak <= -1 dBTP;
 no black frames except the deliberate fades (first 1.0 s, last 1.2 s); the frame checks (parcel inside the safe frame,
 never behind a card, text inside the margins) passed for every format; send copies <= 30 MB; 5 stills 1920x1080;
-a one-page PDF; GIS vs deeded area difference (warn above 10%, fail above 35%).
+a one-page PDF; GIS vs deeded area difference (warn above 10%, fail above 35%); a --public-sample run (overlay.json says so)
+shows no street name and no dollar amount in any card, the title or the credits.
 """
 import json, os, re, subprocess, sys
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from legal_desc import NOTE, has_owner_note
+from public_sample import sample_leaks
 
 D = sys.argv[1]
 fails, warns, rep = [], [], {}
@@ -95,6 +97,15 @@ txt = txt.replace(NOTE.lower(), '')
 for w in ('owner', 'mail_addr', 'name_care'):
     if w in txt: fails.append(f'personal field "{w}" in facts.json')
 if has_owner_note(f.get('legal_desc')): fails.append('owner or mobile-home note in facts.json legal_desc (names of people): run it through clean_legal_desc')
+
+# 25 Dec: a flyover made with --public-sample is published as a marketing example: no street name, no value
+ovp = os.path.join(D, 'overlay.json')
+if os.path.exists(ovp):
+    ov = json.load(open(ovp))
+    rep['public_sample'] = bool(ov.get('public_sample'))
+    if ov.get('public_sample'):
+        for l in sample_leaks(ov, f):
+            fails.append(f'public sample shows {l}')
 
 out = {'pass': not fails, 'fails': fails, 'warnings': warns, 'files': rep}
 json.dump(out, open(os.path.join(D, 'qa.json'), 'w'), indent=1)

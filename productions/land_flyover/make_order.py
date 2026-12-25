@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fetch
 from legal_desc import clean_legal_desc, legal_desc_for_sheet
+from public_sample import private_terms, overlay_texts, sample_leaks
 import geopandas as gpd
 from shapely.geometry import mapping, Polygon
 
@@ -184,8 +185,10 @@ def road_name(n):
     return n
 
 
-def make_cards(f):
-    """Card rule: always size, gentle ground, frontage; then flood, septic, value/tax; wildfire swaps in when high."""
+def make_cards(f, public_sample=False):
+    """Card rule: always size, gentle ground, frontage; then flood, septic, value/tax; wildfire swaps in when high.
+    public_sample (a flyover we publish as a marketing example): the frontage card keeps its length but names no
+    road, and the elevation takes the place of the value/tax card. Everything else is the customer's card."""
     cards = []
     la = f.get('legal_acres')
     vac = ' · no improvements on the tax roll' if f.get('imp_value') == 0 else (' · improvements on the tax roll' if (f.get('imp_value') or 0) > 0 else '')
@@ -207,7 +210,9 @@ def make_cards(f):
     fr = f.get('frontage_m') or 0
     if fr >= 10:
         rn = [road_name(r) for r in (f.get('access_roads') or [])]
-        cards.append({'k': 'Street frontage' if home else 'Road frontage', 'v': f"≈ {ft(fr)} ft", 's': ('on ' + ' and '.join(rn)) if rn else 'on an unnamed road (open road data)'})
+        cards.append({'k': 'Street frontage' if home else 'Road frontage', 'v': f"≈ {ft(fr)} ft",
+                      's': f"of {'street' if home else 'road'} frontage · open road data" if public_sample
+                      else ('on ' + ' and '.join(rn)) if rn else 'on an unnamed road (open road data)'})
     else:
         cards.append({'k': 'Road frontage', 'v': 'None found', 's': 'No road in open data along the boundary · check access'})
     fl = f.get('flood') or {}
@@ -239,7 +244,10 @@ def make_cards(f):
     else:
         cards.append({'k': 'Septic (USDA soils)', 'v': 'No rating', 's': 'Soil survey has no septic rating here'})
     mv = f.get('market_value')
-    if mv:
+    if public_sample:
+        e = f['elev_ft']
+        cards.append({'k': 'Elevation', 'v': (e[0] if e[0] == e[1] else f"{e[0]}–{e[1]}") + ' ft', 's': 'above sea level · ' + dem})
+    elif mv:
         te = f.get('tax_est')
         cards.append({'k': f"Market value {f.get('parcel_year') or ''}".strip(), 'v': money(mv),
                       's': (f"Est. tax ≈ {money(te[0])}{'–' + money(te[1]) if te[1] != te[0] else ''}/yr · before exemptions" if te else 'Tax estimate not available')})
@@ -252,7 +260,7 @@ def make_cards(f):
     return cards
 
 
-def overlay(f, cards):
+def overlay(f, cards, public_sample=False):
     near = f.get('near') or {}
     town = near.get('town')
     sub = []
@@ -265,16 +273,26 @@ def overlay(f, cards):
     credit1 = ['Map data: USGS 3DEP ' + ('lidar' if f['dem'] == '1m' else 'elevation'), f"TxGIO {f['imagery']['label']}",
                f"Parcel & value: {f['county']} CAD via TxGIO", 'FEMA NFHL', 'USDA NRCS Soil Survey', 'Texas Comptroller 2025 rates',
                'Roads & places: Overture Maps / © OpenStreetMap']
+    credit2 = 'Terrain height exaggerated 1.3× · Boundary is the appraisal-district GIS outline, not a survey · Tax is an estimate before exemptions'
+    if public_sample:                   # no value or tax card, so no value or tax credit either
+        credit1 = [c.replace('Parcel & value:', 'Parcel:') for c in credit1 if not c.startswith('Texas Comptroller')]
+        credit2 = credit2.replace(' · Tax is an estimate before exemptions', '')
     home = is_home(f)
     where = f" near {town['name']}" if town else ''
     if home and f.get('city'):          # a house inside a city: say the city of its address, not the nearest small town
         where = f" in {str(f['city']).title()}"
         sub = [f"{sc[0][0]} {sc[0][1]:.1f} mi"] if sc else []
-    return {'loc': {'k': f"{f['county']} County, Texas", 't': ('Home on ' if home else '') + f"{acres_txt(f['gis_acres'])} acres" + where,
+    ov = {'loc': {'k': f"{f['county']} County, Texas", 't': ('Home on ' if home else '') + f"{acres_txt(f['gis_acres'])} acres" + where,
                     's': ' · '.join(sub) or f"{f['lat']:.4f}° N, {-f['lon']:.4f}° W"},
             'pin': f"{acres_txt(f['gis_acres'])}-acre lot" if home else f"{acres_txt(f['gis_acres'])} acres", 'cards': cards,
             'end': 'Your home and its street, filmed without a drone.' if home else 'Your parcel, filmed without a drone.',
-            'credit': [' · '.join(credit1), 'Terrain height exaggerated 1.3× · Boundary is the appraisal-district GIS outline, not a survey · Tax is an estimate before exemptions']}
+            'credit': [' · '.join(credit1), credit2]}
+    if public_sample:
+        ov['public_sample'] = True
+        leaks = sample_leaks(ov, f)
+        if leaks:
+            raise SystemExit('public sample still shows private facts: ' + '; '.join(leaks))
+    return ov
 
 
 def sheet_rows(f):
@@ -375,6 +393,7 @@ def main():
     ap.add_argument('--prop-id'); ap.add_argument('--county'); ap.add_argument('--lat', type=float); ap.add_argument('--lon', type=float)
     ap.add_argument('--out', required=True); ap.add_argument('--still-only', action='store_true'); ap.add_argument('--keep', action='store_true')
     ap.add_argument('--reuse', action='store_true', help='reuse the scene build of an earlier --keep run (development)')
+    ap.add_argument('--public-sample', action='store_true', help='a flyover we publish as a marketing example: no street name and no value or tax in the video (cards, title, credits); the sheet is unchanged and stays private')
     ap.add_argument('--hero-zoom', type=float, help='zoom-out of the second hero set (default: from the photo resolution)')
     ap.add_argument('--hero-only', action='store_true', help='only the sharp 2560x1440 card-free stills (hero/hero_t*.jpg) from the full scene; facts.json is not touched')
     a = ap.parse_args()
@@ -457,9 +476,11 @@ def main():
 
     with step('facts'):
         f = gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview)
-        cards = make_cards(f) if not preview else []
-        ov = overlay(f, cards) if not preview else EMPTY_OV
+        cards = make_cards(f, a.public_sample) if not preview else []
+        ov = overlay(f, cards, a.public_sample) if not preview else EMPTY_OV
         json.dump(ov, open(os.path.join(build, 'overlay.json'), 'w'))
+        if not preview:                 # what the video says, kept with the order: qa.py checks a public sample against it
+            json.dump(ov, open(os.path.join(out, 'overlay.json'), 'w'), indent=1, ensure_ascii=False)
         json.dump(f, open(os.path.join(out, 'facts.json'), 'w'), indent=1, default=str)
 
     if preview:

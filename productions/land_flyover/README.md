@@ -19,7 +19,7 @@ Outputs in `--out`:
 | `teaser_9x16.mp4` | 15 s, starts on the close orbit with the outline |
 | `stills/still_1..5.jpg` | 1920x1080, no cards, five orbit angles |
 | `property_sheet.pdf` | one page, every fact with its source, disclaimers |
-| `facts.json`, `checks_{land,port,sq}.json`, `qa.json`, `timing.json`, `contact_sheet.jpg` | data, frame checks, QA, minutes, review sheet |
+| `facts.json`, `overlay.json`, `checks_{land,port,sq}.json`, `qa.json`, `timing.json`, `contact_sheet.jpg` | data, frame checks, QA, minutes, review sheet |
 | `hero/hero_t*.jpg`, `hero/hero_wide_t*.jpg` | 2560x1440, no cards, nine orbit angles; the wide set (only when the photo is coarser than the screen from the video's distance) is filmed from further away so it is sharp at 100%. `--hero-only` makes just these, `--hero-zoom` sets the wide distance |
 | `preview_still.jpg` (only with `--still-only`) | 1920x1080 watermarked "PlotFlight preview" |
 
@@ -97,6 +97,24 @@ Playwright (global) and three@0.170.0 (installed into the cache on first run); f
   coarse as the photo. Tiles are warped as uint8 into their own window only (memory).
 - **Frontage on a house lot** uses a shorter reach from the road centreline (`frontage_reach`), so side lines are not counted.
 - **Town** in the title is always a US place (`fetch.pick_town`, `test_town.py`): a border parcel no longer names a Mexican town.
+
+## Public samples (`--public-sample`, 25 Dec)
+
+A flyover we publish ourselves as a marketing example (the home on plotflight.com) is somebody's address:
+
+```
+python3 make_order.py --prop-id <id> --county <county> --out out/<dir>/ --public-sample
+```
+
+- The frontage card keeps its length but names no road ("≈ 100 ft · of street frontage · open road data").
+- The market value / tax card is replaced by the elevation ("350–380 ft · above sea level · from 1 m lidar"), so the
+  layout keeps its six cards; the credits lose "& value", the Comptroller rates and the tax note.
+- Title, pin, the other cards, the stills and the sheet are unchanged. The sheet still carries the address and the
+  value: it stays private and is never put on the site.
+- Every full order now leaves `overlay.json` (the texts the video draws) in `--out`. For a public sample it says
+  `"public_sample": true`, and `qa.py` fails the run when any card, the title or the credits still contain the road
+  name (as in the data, spelled out, or the bare name) or a "$" (`public_sample.py`, `test_public_sample.py`).
+- Without the flag a customer's order is exactly as before.
 
 ## Licences
 

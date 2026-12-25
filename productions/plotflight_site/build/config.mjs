@@ -116,9 +116,10 @@ export const EXAMPLES = [
   },
   {
     // A HOME: no street name, house number, property id, sheet or market value on the site (see the head note, step 5).
+    // Its videos are made with make_order.py --public-sample: no street name and no value in the film either.
     slug: 'gregg', type: 'home', kind: 'New-build home', focus: [0.5, 0.53], county: 'Gregg', acres: 0.24, title: 'A home in <i>Longview, Gregg County</i>',
     terrain: 'A house built in 2022 on a 0.24-acre lot in a new subdivision in Longview, East Texas, with a high school 0.2 miles away in a straight line.', // year_built, gis_acres 0.2355, city, near.schools[0]
-    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/ffa5d4dfc400c564.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/7a41c0ab6c6561ab.mp4`,
+    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/991d1cd366f52d69.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/038b2699e633a026.mp4`,
     poster: '/img/examples/gregg-poster.jpg', posterSize: [1600, 900],
     sheet: null, // a home's sheet names its address: sent on request, never linked here
     facts: [
