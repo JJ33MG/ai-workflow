@@ -11,8 +11,8 @@ export const SITE = {
 };
 
 export const VIDEO = {
-  wide: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/21379254011a4382.mp4',
-  tall: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/926dc4c094f23370.mp4',
+  wide: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/cf45c5db246c6786.mp4',
+  tall: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/f8769fd7422d0728.mp4',
   widePoster: '/img/16x9_t22s.jpg',
   tallPoster: '/img/9x16_t22s.jpg',
 };
