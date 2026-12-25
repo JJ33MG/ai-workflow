@@ -1,6 +1,6 @@
 // Routify (the road-trip app, repo roadgem) publishes its numbers at GET /api/stats,
 // guarded by the x-stats-token header. Set ROUTIFY_URL and ROUTIFY_STATS_TOKEN in Railway.
-import { realLine } from "../dashboard/js/roamgemReal.js";
+import { clickLine, realLine } from "../dashboard/js/roamgemReal.js";
 import { config } from "../config.js";
 
 export interface RoutifyStats {
@@ -8,7 +8,8 @@ export interface RoutifyStats {
   users: { total: number; last7d: number };
   trips: { total: number; last7d: number };
   plus: number;
-  affiliateClicks: { last7d: number; byPartner: Record<string, number> };
+  /** Since RoamGem's fix of 25 Dec last7d/byPartner are real visitors only; the optional fields say what was left out. */
+  affiliateClicks: { last7d: number; byPartner: Record<string, number>; since?: string | null; unclassified7d?: number; unclassifiedByPartner?: Record<string, number>; unclassifiedOnOwnTrips7d?: number; own7d?: number };
   community: { pending: number; approved: number };
 }
 
@@ -33,7 +34,7 @@ export async function fetchRoutifyStats(c: RoutifyConfig = config.routify, fetch
 }
 
 // 23 Dec (Jarne: "deze cijfers kloppen toch niet?"): real customers only (dashboard/js/roamgemReal.js).
-export const routifyLine = (s: RoutifyStats) => `RoamGem: ${realLine(s)}, ${s.affiliateClicks.last7d} affiliate-kliks deze week`;
+export const routifyLine = (s: RoutifyStats) => `RoamGem: ${realLine(s)}, ${clickLine(s)}`;
 
 const isCount = (n: unknown) => typeof n === "number" && Number.isFinite(n);
 

@@ -6,6 +6,10 @@
 //   them under "unknown". Real-visitor trips = the channels that have a source.
 // - the ads share: first-touch rows with utm_medium=paid (campaigns30d; the Meta ads' own URL tags).
 // - gems.seedSearches is ALL seed searches so far; gems.seedBudget is the budget PER MONTH (GEM_SEED_MONTHLY).
+// - affiliateClicks (25 Dec, Jarne on the tile "Boekingskliks 101": "Of wat betekent dat?"): a click on a booking or
+//   rental link of a trip page. RoamGem stored every click with no bot or own-traffic rule; since its fix last7d and
+//   byPartner are checked clicks of real visitors only, `unclassified7d` are older rows of unknown origin (never called
+//   customers), `own7d` are ours. Stats without `unclassified7d` are from before that fix: nothing was measured.
 // Pure (no DOM); the server uses it too (digest line, growth KPIs). Types in roamgemReal.d.ts; tested in
 // test/roamgem-real.test.ts.
 
@@ -44,6 +48,46 @@ export function realNumbers(s, now = new Date()) {
 
 const n = (x) => Number(x ?? 0).toLocaleString("nl-NL");
 const pl = (x, one, many) => `${n(x)} ${x === 1 ? one : many}`;
+const dayNl = (iso) => new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", timeZone: "Europe/Prague" }).format(new Date(iso)).replace(/\.$/, "");
+
+/** Booking clicks: real visitors only when RoamGem measured who clicked; null without stats. */
+export function clickNumbers(s) {
+  const c = s?.affiliateClicks;
+  if (!c) return null;
+  const measured = typeof c.unclassified7d === "number";
+  const top = Object.entries(c.byPartner ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3);
+  return {
+    measured, count: c.last7d ?? 0, top,
+    unknown: measured ? c.unclassified7d : 0,
+    before: measured && c.since ? dayNl(c.since) : null,
+    own: measured ? c.own7d ?? s.ownTraffic?.clicks7d ?? 0 : 0,
+  };
+}
+
+const UNMEASURED = "herkomst nog niet gemeten: eigen tests en bots tellen mee, dus geen klanten";
+const unknownText = (c) => `${n(c.unknown)} van vóór ${c.before ?? "de meting"} zonder herkomst (kunnen eigen tests zijn)`;
+
+/** The booking-click tile: real clicks, the top 3 partners, and what is left out and why. */
+function clickTile(s) {
+  const c = clickNumbers(s);
+  if (!c) return { label: "Boekingskliks", value: "0", sub: "deze week" };
+  if (!c.measured) return { label: "Boekingskliks", value: n(c.count), sub: `deze week · ${UNMEASURED}` };
+  const sub = [
+    "deze week",
+    c.top.map(([k, v]) => `${n(v)} ${k}`).join(", "),
+    c.unknown ? `daarnaast ${unknownText(c)}` : "",
+    c.own ? `${n(c.own)} van onszelf apart` : "",
+  ].filter(Boolean).join(" · ");
+  return { label: "Boekingskliks (echte bezoekers)", value: n(c.count), sub };
+}
+
+/** The same in one phrase, for the digest and the CEO's context. */
+export function clickLine(s) {
+  const c = clickNumbers(s);
+  if (!c) return "";
+  if (!c.measured) return `${pl(c.count, "boekingsklik", "boekingskliks")} deze week (${UNMEASURED})`;
+  return `${pl(c.count, "boekingsklik", "boekingskliks")} van echte bezoekers deze week${c.unknown ? ` (daarnaast ${unknownText(c)})` : ""}`;
+}
 
 /** The tiles of the RoamGem page (and the RoamGem block on Alle bedrijven): [{ label, value, sub, note? }]. */
 export function roamgemTiles(s, now = new Date()) {
@@ -59,7 +103,7 @@ export function roamgemTiles(s, now = new Date()) {
     { label: "Trips deze week (echte bezoekers)", value: n(r.trips7d),
       sub: [`${n(r.viaAds)} via reclame`, r.trips30d != null ? `${n(r.trips30d)} in 30 dagen` : ""].filter(Boolean).join(" · "), note: tripNotes || undefined },
     { label: "Plus-leden (echt)", value: n(r.plusReal), sub: r.plusOther ? `€9 per maand · + ${n(r.plusOther)} team/test` : "€9 per maand" },
-    { label: "Boekingskliks", value: n(s.affiliateClicks?.last7d), sub: "deze week" },
+    clickTile(s),
   ];
   if (s.gems) {
     tiles.push({

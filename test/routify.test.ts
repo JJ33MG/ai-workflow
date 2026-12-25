@@ -37,7 +37,7 @@ describe("Routify stats", () => {
   });
 
   it("sums the week up in one Dutch line", () => {
-    expect(routifyLine(STATS)).toBe("RoamGem: 12 nieuwe gebruikers en 30 trips deze week, 2 Plus, 41 affiliate-kliks deze week");
+    expect(routifyLine(STATS)).toBe("RoamGem: 12 nieuwe gebruikers en 30 trips deze week, 2 Plus, 41 boekingskliks deze week (herkomst nog niet gemeten: eigen tests en bots tellen mee, dus geen klanten)");
   });
 
   it("skips quietly while Routify is not set up", async () => {

@@ -6,7 +6,7 @@
 // into a summary, the compact context with its sources, and the CEO's persona. The database side is src/ceoTalk.ts.
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { realNumbers } from "../dashboard/js/roamgemReal.js";
+import { clickLine, realNumbers } from "../dashboard/js/roamgemReal.js";
 import { funnelLine } from "../dashboard/js/roamgemFunnel.js";
 import { FAKE_WHY, personalAccountWhy } from "./personalAccounts.js";
 
@@ -265,7 +265,7 @@ export function roamgemLines(stats: any, ads: AdsFacts | null, setupStatus: stri
   }
   const real = stats ? realNumbers(stats, now) : null;
   if (real) {
-    out.push(`Echte bezoekers (eigen scripts, team en test niet meegeteld; RoamGem-cijfers van ${hhmm(stats.generatedAt, tz)}): ${real.trips7d} trips deze week${real.trips30d != null ? `, ${real.trips30d} in 30 dagen` : ""}, waarvan ${real.viaAds} via betaalde reclame (${real.viaAdsSignups} accounts); ${real.usersApprox ? "± " : ""}${real.users} echte gebruikers (${real.usersNew7d} nieuw deze week), ${real.plusReal} echte Plus-leden, ${stats.affiliateClicks?.last7d ?? 0} boekingskliks deze week.`);
+    out.push(`Echte bezoekers (eigen scripts, team en test niet meegeteld; RoamGem-cijfers van ${hhmm(stats.generatedAt, tz)}): ${real.trips7d} trips deze week${real.trips30d != null ? `, ${real.trips30d} in 30 dagen` : ""}, waarvan ${real.viaAds} via betaalde reclame (${real.viaAdsSignups} accounts); ${real.usersApprox ? "± " : ""}${real.users} echte gebruikers (${real.usersNew7d} nieuw deze week), ${real.plusReal} echte Plus-leden, ${clickLine(stats) || "0 boekingskliks deze week"}.`);
     const fmt = (rows: ReturnType<typeof byChannel>) => rows.slice(0, 8).map((r) => `${r.k} ${r.trips} trips/${r.visits} bezoeken${r.signups ? `/${r.signups} accounts` : ""}`).join(", ") || "nog niets";
     if (real.hasChannels) {
       out.push(`Per kanaal, 7 dagen: ${fmt(byChannel(stats.channels.last7d))}.`);

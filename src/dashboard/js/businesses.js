@@ -315,7 +315,6 @@ function routifyPanel(b, detail) {
   const r = detail?.routify;
   if (!detail) return h("div", { class: "panel" }, h("h2", {}, "RoamGem-app"), empty("Laden…"));
   if (!r) return h("div", { class: "panel" }, h("h2", {}, "RoamGem-app"), empty("Nog geen cijfers. Zet ROUTIFY_URL en ROUTIFY_STATS_TOKEN in Railway; de agent leest ze elk uur om :10."));
-  const partners = Object.entries(r.affiliateClicks.byPartner).map(([k, v]) => `${v} ${k}`).join(" · ") || "Nog geen";
   return h(
     "div",
     { class: "panel" },
@@ -324,8 +323,8 @@ function routifyPanel(b, detail) {
       "div",
       { class: "kpis" },
       // 23 Dec (Jarne: "deze cijfers kloppen toch niet?"): real customers only; team, test and own traffic small beside.
-      ...roamgemTiles(r).slice(0, 3).map((t) => kpi(t.label, t.value, t.sub)),
-      kpi("Affiliate-kliks", String(r.affiliateClicks.last7d), partners),
+      // 25 Dec: the booking-click tile too (real visitors only; older clicks of unknown origin named apart).
+      ...roamgemTiles(r).slice(0, 4).map((t) => kpi(t.label, t.value, t.sub)),
     ),
     ...roamgemTiles(r).filter((t) => t.note).map((t) => h("div", { class: "muted" }, `${t.label}: ${t.note}.`)),
     h("div", { class: "muted" }, `${freshLine(r.generatedAt, detail.freshness?.["roamgem-stats"], new Date(), 15).text.replace(/^b/, "B")} (elke 10 minuten en als je kijkt) · gems: ${r.community.approved} officieel, ${r.community.pending} wachten`),
