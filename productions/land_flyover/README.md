@@ -116,6 +116,31 @@ python3 make_order.py --prop-id <id> --county <county> --out out/<dir>/ --public
   name (as in the data, spelled out, or the bare name) or a "$" (`public_sample.py`, `test_public_sample.py`).
 - Without the flag a customer's order is exactly as before.
 
+## Photo stills for the site (`hero_photo.py`, `photo_grade.py`, 25 Dec)
+
+The film's orbit frames looked like a game map when used as a still (low slanted camera over houses, colours lifted,
+glowing outline). A still for the site is made apart from the film:
+
+```
+python3 make_order.py --prop-id 22548 --county Blanco --out out/blanco/ --scene-only    # builds and keeps the scene, renders nothing
+python3 hero_photo.py blanco out/blanco/hero_3200.jpg --r 5 --pitch 40 --az 225          # 3200x1800, card-free, graded
+python3 test_photo_grade.py
+```
+
+- **Camera** (`scene.html?hero=1`): fixed, far away with a long lens (22° instead of the film's 38°), real relief
+  (no vertical exaggeration), no colour lift, real distance haze. Rule: built-up ground only from 60-75° down (roofs
+  then look like any aerial photo); open relief may be oblique (25-40°) as long as no building is near the camera.
+  Keep one screen pixel at or above one photo pixel (`--r` large enough), and never show the horizon: the scene ends
+  at 6.4 km.
+- **Outline**: thin warm line with a soft dark rim, almost no glow, a very light fill.
+- **Finish** (`photo_grade.py`, also usable alone on any PNG/JPG): sub-pixel lens softness, saturation down (greens and
+  water most), soft S-curve with raised blacks, cool shadows / warm highlights, optional haze toward the top, vignette,
+  fine grain. Nothing is added to the picture and nothing is sharpened.
+- Settings of the four masters in `out/<slug>/hero_3200.jpg`: Brewster `--r 6.2 --pitch 33 --az 315 --haze-far 3
+  --haze-top 0.14 --fill 0.06 --line 1.6`; Blanco `--r 5 --pitch 40 --az 225 --fill 0.06`; Llano `--r 11.5 --pitch 66
+  --az 270 --tx -60 --fill 0.06 --line 1.2`; Gillespie `--r 7.5 --pitch 32 --az 245 --fill 0.06 --haze-top 0.15`.
+- Flat woods between houses (Bastrop) have no relief to carry a picture: from any angle it stays a map. Not a hero.
+
 ## Licences
 
 USGS 3DEP and The National Map: public domain. TxGIO StratMap imagery and parcels: published free, metadata

@@ -395,11 +395,14 @@ def main():
     ap.add_argument('--reuse', action='store_true', help='reuse the scene build of an earlier --keep run (development)')
     ap.add_argument('--public-sample', action='store_true', help='a flyover we publish as a marketing example: no street name and no value or tax in the video (cards, title, credits); the sheet is unchanged and stays private')
     ap.add_argument('--hero-zoom', type=float, help='zoom-out of the second hero set (default: from the photo resolution)')
+    ap.add_argument('--scene-only', action='store_true', help='build and keep the scene (work/<out>_hero/build) and render nothing; hero_photo.py films it')
     ap.add_argument('--hero-only', action='store_true', help='only the sharp 2560x1440 card-free stills (hero/hero_t*.jpg) from the full scene; facts.json is not touched')
     a = ap.parse_args()
     if not (a.prop_id and a.county) and not (a.lat is not None and a.lon is not None):
         ap.error('give --prop-id with --county, or --lat and --lon')
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
+    if a.scene_only:
+        a.hero_only = a.keep = True
     work = os.path.join(fetch.CACHE, 'work', os.path.basename(out.rstrip('/')) + ('_pv' if a.still_only else '_hero' if a.hero_only and not a.reuse else ''))
     raw, build = os.path.join(work, 'raw'), os.path.join(work, 'build')
     os.makedirs(raw, exist_ok=True); os.makedirs(build, exist_ok=True)
@@ -467,6 +470,10 @@ def main():
 
     if a.hero_only:
         json.dump(EMPTY_OV, open(os.path.join(build, 'overlay.json'), 'w'))
+        if a.scene_only:
+            shutil.rmtree(raw, ignore_errors=True)      # the downloads are large; the built scene is all a still needs
+            print('scene:', build, TIMING)
+            return
         with step('hero stills'):
             heroes()
         if not a.keep:
