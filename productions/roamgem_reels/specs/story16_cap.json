@@ -1,0 +1,31 @@
+{
+ "trip_id": "cmy2hxpqt01af11ahxn8jcwyf",
+ "shots": [
+  {
+   "name": "day1",
+   "day": 1,
+   "targets": {
+    "title": "Karlštejn to#0",
+    "costsHead": "Costs today#0",
+    "petrol": "Petrol#0",
+    "vignette": "vignette#0",
+    "hotel": "Hotel tonight#0",
+    "dayTotal": "Day total#0",
+    "arrive": "Arrive and explore Trosky Castle ruins at sunset#0",
+    "arriveTxt": "Check into nearby accommodation",
+    "drive": "129 km#0",
+    "driveLine": "1 h 36#0",
+    "theDrive": "The drive#0"
+   }
+  },
+  {
+   "name": "day2",
+   "day": 2,
+   "targets": {
+    "trosky": "Visit Trosky Castle ruins#0",
+    "troskyTxt": "Climb the twin volcanic basalt towers",
+    "costsHead": "Costs today#0"
+   }
+  }
+ ]
+}
