@@ -150,3 +150,89 @@ OpenStreetMap contributors), places CDLA-Permissive-2.0. Mixkit music: Mixkit Fr
 
 The earlier single-parcel proof (v1/v2, Blanco County 22548) is documented in `notes.md`; its videos and sheet are
 the `flyover_*.mp4` and `property_sheet.pdf` files in this folder.
+
+## Belgium – Flanders (`be_order.py`, `be_flanders.py`, 25 Dec)
+
+The same product from Flanders' own open data (the owner's "Geopunt"). No keys, three official hosts.
+
+```
+python3 be_order.py --capakey 45027B0059/00B000 --out out/be_zwalm_meadow/              # scene + dossier + sheet, no film
+python3 be_order.py --lat 50.8807 --lon 3.7258 --out out/be_x/                          # the parcel under a point
+python3 be_order.py --capakey <key> --out out/be_home_<town>/ --public-sample           # a home we publish
+python3 be_order.py --capakey 45027B0059/00B000 --out out/be_zwalm_meadow/ --film       # the full order (videos, QA)
+python3 hero_photo.py be_zwalm_meadow out/be_zwalm_meadow/hero_3200.jpg --r 7 --pitch 62 --az 205 --fill 0.06
+python3 test_be_flanders.py
+```
+
+- Without `--film`: builds and keeps the scene in `$PF_CACHE/work/<out dir name>/build` (the folder `hero_photo.py`
+  and `make_order.py --reuse` read; with `order.json` and `geo.json` beside it), and writes `facts.json`,
+  `overlay.json` (the film's texts, already checked against `film_v2.py`'s rules), `sheet_view.jpg` and
+  `property_sheet.pdf` into `--out`. A scene costs about 100 s and 0.5 GB of downloads, which are deleted after the
+  build; the kept scene is 38 MB. `--rebuild` and `--refresh-facts` fetch again.
+- `--film` copies no film code. It runs `make_order.main()` on the kept scene with the Texas lookups and texts
+  replaced for that run: parcel, imagery plan, elevation lists, UTM zone (`fetch.utm_epsg` is NAD83), facts, the
+  moments and credits of `film_v2.py` (the six cards for `--look v1`), the figure check, the privacy check, the sheet
+  rows and the sheet's title. `qa.py` is started through `be_order.py --qa`, so it checks the figures against the
+  Flemish facts. `test_be_flanders.py` fails when one of the replaced names is gone.
+- Language and units: English, metric (m², ha, m, km), the official Dutch term beside its English gloss ("Farmland of
+  landscape value" / "landschappelijk waardevolle agrarische gebieden"). A zone we have no gloss for is shown in Dutch
+  only. The code has no locale switch; a Dutch film would be a second set of texts in `be_flanders.py`.
+- Scene: Lambert 72 sources, warped to UTM 31N by `prep.py`. The photo is fetched pixel for pixel at 15 cm for the
+  near texture (8192 px over 1.24 km = 15.1 cm a texel), 0.6 m for the middle and ~3 m for the far one. The GeoTIFFs
+  carry the name ending `prep.py` globs for (`*.jp2`); GDAL reads them by content.
+
+### Sources (checked 25 Dec 2026 with GetCapabilities)
+
+| Host | Service · layer | Gives | Resolution |
+|---|---|---|---|
+| geo.api.vlaanderen.be | `capakey/v2/parcel/<key>` | parcel polygon, municipality, cadastral division, section, number, address | cadastral plan |
+| geo.api.vlaanderen.be | `GRB/wfs` · ADP, GBG, Wegsegment, WLAS, Adres | parcel (and its fiscal date), buildings main/annex, road centrelines with street name and type, watercourses with name and category, address points | surveyed, cm–dm |
+| geo.api.vlaanderen.be | `OMW/wms` · OMWRGB26VL (every year back to 2000; `OMWRGBMRVL` = newest) | winter orthophoto | 15 cm (2026); max 2048 px a request |
+| geo.api.vlaanderen.be | `OMZ/wms` · OMZRGB24VL | summer orthophoto (leaves on) | 40 cm, not used |
+| geo.api.vlaanderen.be | `DHMV/wcs` · DHMVII_DTM_1m, DHMVI_DTM_5m (also DSM 1 m, hillshade 25 cm) | lidar terrain: elevation, slope; 5 m for the far ground | 1 m / 5 m |
+| geo.api.vlaanderen.be | `VMM/wms` · NatOverstrGeb, RecOvstrGeb, OvstrGebOeverZ (GetFeatureInfo only, no WFS) | naturally flood-prone, flooded since 1988, designated flood areas and bank zones | polygons, asked at ~40 points |
+| geo.api.vlaanderen.be | `POI/wfs` | schools; housing-quality registers (VIVOO, repair orders) | points |
+| geo.api.vlaanderen.be | `RVV/wfs` (12 themes) | Flemish rights of pre-emption | polygons |
+| geo.api.vlaanderen.be | `ALV/wms` · lbstrbel | farming region | polygons |
+| www.mercator.vlaanderen.be | `raadpleegdienstenmercatorpubliek/wfs` · lu_gwp_gv/ov, lu_gemrup_gv, lu_prorup_gv, lu_gewrup_gv, lu_wor_gv | gewestplan zone and overlay, RUP zones, watergevoelig openruimtegebied | plan polygons |
+| www.mercator.vlaanderen.be | same · ps_ven, ps_hbtrl, ps_vglrl, ps_hpg_bsch_grsl | VEN/IVON, Natura 2000, protected permanent grassland | polygons |
+| www.mercator.vlaanderen.be | same · ps_bes_*, ps_vast_be/le, am_erfgls, ps_unesco_kern | protected and listed heritage | polygons |
+| www.mercator.vlaanderen.be | same · so_bodsan_info, lu_omv_vk_v2, lu_klv_kern_vlaa_2022_v3 | OVAM soil files, verkaveling files since 2018, village cores | polygons |
+
+Licence: the services are free to use (Digitaal Vlaanderen "gebruiksrecht geografische webdiensten": anyone, no
+guarantee, each dataset's own terms apply); the datasets are open data under the "Gratis open data licentie
+Vlaanderen" (Mercator's capabilities name it) / "modellicentie gratis hergebruik" (the POI records name it). Both ask
+that the source is named. The film's credits and the sheet say: Digitaal Vlaanderen (orthophoto, DHM Vlaanderen, GRB),
+cadastral plan FPS Finance, VMM flood maps, Departement Omgeving (DSI), and on the sheet also Onroerend Erfgoed,
+ANB/INBO and OVAM. The services log the caller's IP for 90 days.
+
+### Not open, and how the sheet says it
+
+| Fact | Why it is missing | Sheet wording |
+|---|---|---|
+| P-score / G-score (informatieplicht) | only in the overstromingsrapport on waterinfo.vlaanderen.be; that host and its map services are not open to this machine and are not on geo.api | own row: "Not an open web service … read both in the free overstromingsrapport on waterinfo.vlaanderen.be/informatieplicht". The VMM maps we do show are called background, never a score, in the film and on the sheet |
+| Bodemattest | paid OVAM certificate per parcel | "That is not the bodemattest … aan te vragen bij OVAM" (the open OVAM file layer is shown beside it) |
+| Kadastraal inkomen, cadastral nature, name on the title | FPS Finance, not public | "Aan te vragen: … FOD Financiën (kadastraal uittreksel)" |
+| Permits, breaches, binding zoning extract | municipality | "stedenbouwkundig uittreksel: gemeente <name>" |
+| EPC, asbestos certificate (homes) | seller's documents | "EPC and asbestos certificate: seller" |
+| Soil map, erosion class | DOV (www.dov.vlaanderen.be), host not open here | "soil map: DOV" |
+| Stations, bus stops, shops | not in these services | "Stations and bus stops: niet opgenomen" |
+| Federal cadastre service | ccff02.minfin.fgov.be redirects to eservices.minfin.fgov.be, not open here | not needed: the GRB parcel is the same cadastral plan |
+| Price or value | Belgium publishes none per parcel | no value row, no value in the film |
+
+Nothing is guessed: a lookup that fails is "Not available" (never "none"), and the flood moment never says safe.
+
+### The two kept samples
+
+| Slug | What | Stills |
+|---|---|---|
+| `be_zwalm_meadow` | CaPaKey 45027B0059/00B000, Zwalm (East Flanders): 2.73 ha of grassland on the Zwalmbeek, no building, 395 m on two roads, 76% landschappelijk waardevol agrarisch + 23% natuurgebied, 58% naturally flood-prone, 23% VEN with a right of pre-emption, 16.5–19.8 m | `hero_photo.py be_zwalm_meadow <out> --r 7 --pitch 62 --az 205 --fill 0.06` (or `--r 9 --pitch 50 --az 25 --haze-top 0.12`) |
+| `be_home_tieltwinge` | a detached house on 1,186 m² in Tielt-Winge (Flemish Brabant), woongebied met landelijk karakter, school 660 m. Public sample: the key and the address are only in its private `facts.json` and sheet | `hero_photo.py be_home_tieltwinge <out> --r 26 --pitch 68 --az 180 --fill 0.05 --line 1.2` |
+
+One screen pixel of a 3200x1800 still (22° lens) covers 0.000216 m of ground per metre of distance, so the 15 cm photo
+is shown 1:1 from 700 m: `--r` ≥ 700 / radius (5.5 for the meadow, 25 for the house lot). Both parcels are flat and
+have houses within 200 m, so the camera looks 60-70° down.
+
+Limits: the photo and the height model stop at the regional border (a parcel within ~6 km of Wallonia, Brussels or
+the Netherlands gets an empty far ground); winter photos mean bare trees and long shadows; the flood shares come from
+~40 sample points, not from polygons; `make_sheet.py` prints US Letter.
