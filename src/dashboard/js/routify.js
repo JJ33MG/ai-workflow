@@ -6,7 +6,7 @@ import { adsBlock, adsJumpLine } from "./roamgemAds.js";
 import { freshLine } from "./freshness.js";
 import { plannerBlock } from "./plannerWatch.js";
 import { roamgemTiles } from "./roamgemReal.js";
-import { STEPS, funnelModel } from "./roamgemFunnel.js";
+import { STEPS, engagementModel, funnelModel } from "./roamgemFunnel.js";
 import { PRIORITY_LABEL, countsLine, priorityOf, rankTodos } from "./todoPriority.js";
 
 const STAGES = [
@@ -59,6 +59,8 @@ export function line(item) {
 /** "Bijna gekocht": betaalmuur gezien → aanbod geopend → naar Stripe → betaald, real visitors only. */
 export function funnelBlock(s, freshText) {
   const m = funnelModel(s);
+  // 25 Dec: of the opened trip pages, how many stayed 10 s, 30 s and scrolled half (all, via the ads, other sources).
+  const e = engagementModel(s);
   const heads = STEPS.map(([, label]) => label);
   const row = (r) => h("tr", {}, [r.label, ...r.counts.map(String)].map((t) => h("td", {}, t)));
   return h(
@@ -67,6 +69,8 @@ export function funnelBlock(s, freshText) {
     h("h2", { id: "routify-funnel-head", class: "flush" }, "Bijna gekocht"),
     h("p", { class: "muted flush" }, `Hoe dicht echte bezoekers bij een aankoop kwamen (eigen scripts, team en tests niet meegeteld) · ${freshText}`),
     h("p", {}, m.headline),
+    h("p", { class: "muted flush" }, e.text),
+    e.rows.length ? h("ul", { class: "flush" }, e.rows.map((r) => h("li", {}, h("strong", {}, `${r.label}: `), r.text))) : null,
     ...(m.measured
       ? [
           h("div", { class: "kpis" }, m.steps.map((st) => kpi(st.label, String(st.d30), `30 dagen · ${st.d7} deze week`))),

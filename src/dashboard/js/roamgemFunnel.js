@@ -2,6 +2,7 @@
 // roadgem"): RoamGem's own funnel from /api/stats `funnel` (roadgem backend/src/utils/funnel.ts): betaalmuur gezien,
 // aanbod geopend, naar Stripe, betaald; per product and paid vs organic, for 7 and 30 days. Real visitors only: RoamGem
 // keeps our own traffic apart (`ownTraffic`), which is shown small beside. Counts are events (no ids are stored).
+// Since 25 Dec also how visitors behave on the trip page (`engagementModel`: opened, stayed 10 s / 30 s, scrolled half).
 // Pure (no DOM): the RoamGem page draws it with h(), the CEO context uses funnelLine. Tested in test/roamgem-funnel.test.ts.
 
 export const STEPS = [
@@ -55,11 +56,51 @@ export function funnelModel(stats) {
   };
 }
 
+// Gedrag op de trippagina (25 Dec: ~150 ad visits a day land on a trip page, 0 bought; did they leave within seconds or
+// read and decide against it?). RoamGem's funnel carries four more steps in every count since its update of 25 Dec.
+export const ENGAGEMENT = [
+  ["trip_view", "Trippagina geopend"],
+  ["stay_10s", "bleef 10 s"],
+  ["stay_30s", "bleef 30 s"],
+  ["scroll_half", "scrolde tot de helft"],
+];
+const NOT_MEASURED = "nog niet gemeten (sinds 25 dec)";
+const pct = (x, of) => Math.round((100 * x) / of);
+const engaged = (c) => ENGAGEMENT.map(([k]) => n(c?.[k]));
+
+/** The first row of the block: of N opened trip pages, how many stayed 10 s, 30 s and scrolled half (30 days, real
+ *  visitors; all, via the ads, other sources). `measured: false` while RoamGem sends no such step or no page was opened. */
+export function engagementModel(stats) {
+  const w = stats?.funnel?.last30d;
+  if (typeof w?.steps?.trip_view !== "number" || w.steps.trip_view <= 0) {
+    return { measured: false, text: `Gedrag op de trippagina: ${NOT_MEASURED}.`, rows: [] };
+  }
+  const row = (key, label, c) => {
+    const [views, ...rest] = engaged(c);
+    const parts = views > 0 ? rest.map((x, i) => `${ENGAGEMENT[i + 1][1]} ${x} (${pct(x, views)}%)`) : [];
+    return { key, label, views, text: [`${ENGAGEMENT[0][1]} ${views}`, ...parts].join(" · ") };
+  };
+  return {
+    measured: true,
+    text: "Gedrag op de trippagina (30 dagen, gemeten sinds 25 dec): percentages van de geopende trippagina's.",
+    rows: [row("all", "Alle echte bezoekers", w.steps), row("paid", "Via reclame", w.byChannel?.paid), row("organic", "Andere bronnen", w.byChannel?.organic)],
+  };
+}
+
+/** The same numbers as one sentence for the CEO line. */
+function engagementLine(stats) {
+  const m = engagementModel(stats);
+  if (!m.measured) return `Trippagina: ${NOT_MEASURED}.`;
+  const [views, s10, s30, half] = engaged(stats.funnel.last30d.steps);
+  const paid = engaged(stats.funnel.last30d.byChannel?.paid);
+  return `Trippagina (30 dagen, gemeten sinds 25 dec): ${views} geopend, ${s10} bleef 10 s (${pct(s10, views)}%), ${s30} bleef 30 s (${pct(s30, views)}%), ${half} scrolde tot de helft (${pct(half, views)}%); via reclame ${paid.join("/")}.`;
+}
+
 /** One line for the CEO context and digests. */
 export function funnelLine(stats) {
   const m = funnelModel(stats);
   if (!m.measured) return "Bijna gekocht: nog niet gemeten (de trechter van RoamGem telt pas vanaf de update van 24 dec).";
   const s = Object.fromEntries(m.steps.map((x) => [x.key, x.d30]));
   const paid = m.channels[0].counts;
-  return `Bijna gekocht (echte bezoekers, 30 dagen${m.since ? `, sinds ${m.since}` : ""}): ${s.paywall_seen} betaalmuur gezien, ${s.offer_open} aanbod geopend, ${s.checkout_start} naar Stripe, ${s.checkout_done} betaald; via reclame ${paid[0]}/${paid[1]}/${paid[2]}/${paid[3]}.`;
+  return `Bijna gekocht (echte bezoekers, 30 dagen${m.since ? `, sinds ${m.since}` : ""}): ${s.paywall_seen} betaalmuur gezien, ${s.offer_open} aanbod geopend, ${s.checkout_start} naar Stripe, ${s.checkout_done} betaald; via reclame ${paid[0]}/${paid[1]}/${paid[2]}/${paid[3]}. ${engagementLine(stats)}`;
 }
