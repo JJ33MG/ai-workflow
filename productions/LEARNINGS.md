@@ -388,6 +388,17 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   visits from the ad links (likely Meta's link check). Nothing to learn per ad yet; first real read after 2-3 days of
   spend. Tonight 4 new story routes in regions with no RoamGem video (south Spain, Provence, central Europe, one more).
 - 24 Dec 2026 (ads read 03:50 UTC): of the 5 story ads, story-dolomites (the "pay the vignette or not" trade-off) took €7.99 of the spend and brought 116 tracked visits and the only 2 real trips; hallstatt €2 / 44 visits / 0 trips; lagos, braies, split barely served. Meta puts the money on the trade-off hook, and it converts. So tonight's 4 stories (48-51) each open on a concrete money/time trade-off from the trip page (Slovenian vignette at Bled, Swiss vignette, French tolls vs. small roads, and one more).
+- 25 Dec 2026 (ads read 03:47 UTC, day 4: EUR 21.84 spent, 4,393 impressions, 379 link clicks, CTR 8.6%, CPC EUR 0.06,
+  565 tracked visits, 3 trips, 0 sign-ups, 0 purchases). Per ad: story-dolomites EUR 9.27, 119 clicks, CTR 6.6%, 151
+  visits, all 3 trips; story-grindelwald (new 24 Dec, "a sticker cost us more than our petrol") EUR 9.14, 204 clicks,
+  CTR 11.5%, CPC EUR 0.04, 212 visits, 0 trips; hallstatt EUR 2.94, 45 clicks, 0 trips; split, lagos, braies, bohinj,
+  gordes under EUR 0.30 each (Meta barely serves them). So the cost trade-off hook wins the click twice (vignette
+  stories take 84% of the spend), and the sharper one ("cost more than our petrol") clicks almost twice as well, but
+  clicks are not trips: since 24 Dec the ads land on the ready trip, so "trips" only counts people who plan their own.
+  YouTube: the RoamGem channel still shows 0 views (27 old videos private; the story uploads were blocked until the
+  slot fix of 24 Dec, first upload 25 Dec 12:15), so no YouTube read yet. Tonight's 4 stories (51-54) keep the
+  trade-off opening with a surprising comparison of two costs from the trip page, in regions with no RoamGem video:
+  Tuscany (Val d'Orcia), Romania (Transfagarasan), Scotland (Glencoe), Czechia (Cesky Krumlov).
 
 ## What If
 
