@@ -1,5 +1,6 @@
 """Contact sheet for one order: 16:9 at 8 moments, 9:16 at 4, square at 3, the 5 stills, the teaser start, the PDF.
 A film look v2 order (overlay.json has "film") is sampled in the middle of its moments, so every text is on the sheet.
+A public sample (overlay.json says so) gets no PDF on its contact sheet: the sheet is private (address, parcel key).
 usage: python3 contact.py <orderDir>"""
 import json, os, subprocess, sys, tempfile
 from PIL import Image
@@ -10,8 +11,10 @@ def grab(name, t, size):
     return Image.open(p)
 T16, T9, TSQ = (3, 9, 15, 22, 28, 34, 39, 44), (9, 18, 30, 42), (12, 25, 42)
 ovp = os.path.join(D, 'overlay.json')
+PUBLIC = False
 if os.path.exists(ovp):
     ov = json.load(open(ovp))
+    PUBLIC = bool(ov.get('public_sample'))
     if ov.get('film'):
         mid = [round((m['full0'] + m['full1']) / 2, 2) for m in [ov['title']] + ov['cards'] + [ov['summary']]]
         cr = ov['film']['credits']
@@ -26,10 +29,13 @@ rows.append([grab('flyover_9x16.mp4', t, (216, 384)) for t in T9] + [grab('flyov
 st = [Image.open(os.path.join(D, 'stills', f'still_{i}.jpg')).resize((384, 216)) for i in range(1, 6)]
 rows.append(st)
 pdfp = os.path.join(tmp, 'pdf')
-subprocess.run(['pdftoppm', '-r', '50', '-png', '-f', '1', '-l', '1', os.path.join(D, 'property_sheet.pdf'), pdfp])
-pdf = Image.open(pdfp + '-1.png')
+if PUBLIC:
+    pdf = Image.new('RGB', (1, 1), (20, 20, 24))
+else:
+    subprocess.run(['pdftoppm', '-r', '50', '-png', '-f', '1', '-l', '1', os.path.join(D, 'property_sheet.pdf'), pdfp])
+    pdf = Image.open(pdfp + '-1.png')
 H = sum(max(i.size[1] for i in r) for r in rows) + 10 * len(rows)
-sheet = Image.new('RGB', (W + pdf.size[0] + 20, max(H, pdf.size[1])), (20, 20, 24))
+sheet = Image.new('RGB', (max(W + pdf.size[0] + 20, max(sum(i.size[0] + 4 for i in r) for r in rows)), max(H, pdf.size[1])), (20, 20, 24))
 y = 0
 for r in rows:
     x = 0

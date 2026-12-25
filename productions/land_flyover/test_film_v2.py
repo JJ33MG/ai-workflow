@@ -217,6 +217,41 @@ def test_qa_fails_a_film_that_breaks_the_rules():
     assert [x for x in qa(sample, HOME)['fails'] if 'public sample' in x]
 
 
+def test_fine_print_can_be_read_on_a_phone():
+    """25 Dec: the source lines and credits were 16-17 px on 16:9, which is 7 px on a phone held sideways."""
+    assert F.type_issues() == []
+    assert abs(F.phone_px('land', 16) - 7.03) < 0.01 and F.phone_px('land', F.TYPE['land']['src']) >= 9
+    old = {'land': {'src': 16, 'credit': 17, 'label': 21}, 'port': {'src': 23, 'credit': 24, 'label': 30}, 'sq': {'src': 15, 'credit': 16, 'label': 19}}
+    bad = ' | '.join(F.type_issues(old))
+    assert 'land: the src text is 7.0 px' in bad and 'land: the label text' in bad and 'sq: the credit text' in bad
+    ov = F.build(LANDF, SC, GEO)
+    assert ov['film']['type'] == F.TYPE and F.film_issues(ov, LANDF) == []
+    small = copy.deepcopy(ov); small['film']['type']['land']['src'] = 14
+    assert any('src text' in x for x in F.film_issues(small, LANDF))
+
+
+def test_film_length_is_a_rule_of_the_region():
+    """Texas: 46 s, as before. A region with more to tell replaces pick_total(); everything follows the overlay."""
+    import make_order
+    ov = F.build(LANDF, SC, GEO)
+    assert ov['film']['total'] == 46.0 and ov['film']['spot'] == 0.0 and F.extra_show({'id': 'flood'}, LANDF, SC, GEO) is None
+    keep = F.pick_total
+    try:
+        F.pick_total = lambda ms: 58.0
+        long = F.build(LANDF, SC, GEO)
+    finally:
+        F.pick_total = keep
+    assert long['film']['total'] == 58.0 and F.film_issues(long, LANDF) == []
+    assert long['film']['credits']['t1'] == 58.0 - F.END_FADE and all(sh[-1]['c1'] == 58.0 for sh in long['film']['shots'].values())
+    assert long['summary']['t1'] > ov['summary']['t1']                                  # the extra seconds are reading time, spread over the moments
+    assert make_order.send_kbps(46) == 4100 and make_order.send_kbps(65) < 3400         # the copy to send stays under 30 MB
+    assert (make_order.send_kbps(65) + 128) * 65 / 8000 <= 28.6
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'render.cjs')).read()
+    assert "[?&]T=" in src and 't <= T' in src and 'FPS * T' in src                    # the renderer takes the length from the order
+    qa = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'qa.py')).read()
+    assert "get('total', 46)" in qa
+
+
 if __name__ == '__main__':
     for k, v in list(globals().items()):
         if k.startswith('test_'):

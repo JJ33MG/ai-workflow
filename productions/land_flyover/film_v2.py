@@ -37,6 +37,16 @@ SHOT_OF = {'title': 'A', 'size': 'B', 'frontage': 'B', 'gentle': 'C', 'elevation
            'flood': 'D', 'septic': 'D', 'school': 'D', 'value': 'D', 'summary': 'E'}
 DROP_ORDER = ['elevation', 'school', 'septic']   # left out first when the film is too full (never the six card facts of a land order before these)
 FT = 3.28084
+# Type sizes in film pixels (25 Dec): the source line and the credits were 16-17 px on 16:9, which is 7 px on a phone
+# held sideways. Rule (type_issues): on a phone (844 px on its long side, 390 on its short one) fine print is at
+# least 9 px, a label on the land at least 11 px.
+TYPE = {'land': {'src': 22, 'credit': 21, 'label': 27},
+        'port': {'src': 26, 'credit': 26, 'label': 32},
+        'sq': {'src': 25, 'credit': 25, 'label': 31}}
+SPOT = 0.0              # how much the ground far from a small lot between houses is darkened (0 = not at all; Flanders sets it)
+SPOT_RADIUS_M = 60.0    # a lot smaller than this gets the spot
+PHONE_W = {'land': 844, 'port': 390, 'sq': 390}
+PHONE_MIN = {'src': 9.0, 'credit': 9.0, 'label': 11.0}
 
 
 # ---------------------------------------------------------------- small formatters (the same rounding as the sheet)
@@ -105,6 +115,18 @@ def words(m):
     line is fine print)."""
     txt = [str(m.get(k) or '') for k in ('k', 'v', 's')] + list(m.get('labels') or [])
     return sum(1 for w in ' '.join(txt).split() if re.search(r'[A-Za-z0-9]', w))
+
+
+def phone_px(fmt, px):
+    """How tall a text of `px` film pixels is on a phone that shows the film as wide as its screen."""
+    return px * PHONE_W[fmt] / FORMATS[fmt][0]
+
+
+def type_issues(types=None):
+    """Fine print that would be too small to read on a phone."""
+    types = types or TYPE
+    return [f'{fmt}: the {k} text is {phone_px(fmt, types[fmt][k]):.1f} px on a phone (at least {PHONE_MIN[k]:.0f})'
+            for fmt in FORMATS for k in PHONE_MIN if phone_px(fmt, (types.get(fmt) or {}).get(k, 0)) < PHONE_MIN[k]]
 
 
 def need(m):
@@ -236,14 +258,27 @@ def credits(f, ve=1.0, public_sample=False):
 
 
 # ---------------------------------------------------------------- timing
+def fixed(lst):
+    """Seconds of a film that are not reading time: opening, fades, gaps, cuts, credits, closing fade."""
+    cuts = len({SHOT_OF[m['id']] for m in lst}) - 1
+    return OPEN + CREDITS + END_FADE + sum(2 * FADE + GAP for _ in lst) + cuts * (CUT_GAP - GAP)
+
+
+def pick_total(ms):
+    """Length of the film in seconds. Texas: always 46. Another region may replace this (Flanders has more to tell
+    and lets the film grow with its moments, be_flanders.pick_total)."""
+    return T_TOTAL
+
+
+def extra_show(m, f, sc, geo):
+    """What a moment draws on the land when the region has its own drawing for it (None: the rules of build())."""
+    return None
+
+
 def schedule(ms, total=T_TOTAL):
     """Gives every moment its window. Returns (moments with t0, full0, full1, t1; credits window).
     Reading time = full1 - full0 >= need(m). A film that is too full loses moments in DROP_ORDER, never reading time."""
     ms = [dict(m) for m in ms]
-
-    def fixed(lst):
-        cuts = len({SHOT_OF[m['id']] for m in lst}) - 1
-        return OPEN + CREDITS + END_FADE + sum(2 * FADE + GAP for _ in lst) + cuts * (CUT_GAP - GAP)
 
     for drop in DROP_ORDER + [None]:
         if fixed(ms) + sum(need(m) for m in ms) <= total:
@@ -348,7 +383,9 @@ def build(f, sc, geo=None, public_sample=False):
     """overlay.json for scene_v2.html. sc = scene.json (radius_m, tex_m, outer_m, low_xy, high_xy, mask); geo = what
     is shown on the land: {'frontage': [[[x, y], ...], ...], 'flood_mask': bool} in local metres."""
     geo = geo or {}
-    ms, cred = schedule(moments(f, public_sample))
+    raw = moments(f, public_sample)
+    total = float(pick_total(raw))
+    ms, cred = schedule(raw, total)
     rp = sc['radius_m']
     town = (f.get('near') or {}).get('town')
     cx, cy = sc.get('center_utm', [0, 0])
@@ -357,7 +394,10 @@ def build(f, sc, geo=None, public_sample=False):
     ve = vertical_exaggeration(f, rp)
     relief = f['elev_m'][1] - f['elev_m'][0]
     for m in ms:
-        if m['id'] == 'title':
+        own = extra_show(m, f, sc, geo)
+        if own:
+            m['show'] = own
+        elif m['id'] == 'title':
             if town_xy:
                 m['show'] = {'kind': 'town', 'xy': [round(town_xy[0], 1), round(town_xy[1], 1)], 'label': m['labels'][0]}
         elif m['id'] == 'frontage' and geo.get('frontage') and m.get('labels'):
@@ -372,9 +412,10 @@ def build(f, sc, geo=None, public_sample=False):
             m['show'] = {'kind': 'fill'}
         if 'show' not in m:
             m.pop('labels', None)           # a label that is not drawn is not a text of the film
-    ms, cred = schedule(ms)                 # again: an undrawn label takes no reading time
-    film = {'v': 2, 'total': T_TOTAL, 've': ve, 'built_up': built, 'credits': cred, 'dissolve': DISSOLVE, 'fade': FADE,
-            'shots': {fmt: shots(ms, fmt, rp, sc.get('tex_m') or 0.3, sc['outer_m'], built, town_xy, sc.get('low_xy'), relief) for fmt in FORMATS}}
+    ms, cred = schedule(ms, total)          # again: an undrawn label takes no reading time
+    film = {'v': 2, 'total': total, 've': ve, 'built_up': built, 'credits': cred, 'dissolve': DISSOLVE, 'fade': FADE, 'type': TYPE,
+            'spot': SPOT if (built and rp < SPOT_RADIUS_M) else 0.0,
+            'shots': {fmt: shots(ms, fmt, rp, sc.get('tex_m') or 0.3, sc['outer_m'], built, town_xy, sc.get('low_xy'), relief, total) for fmt in FORMATS}}
     title = ms[0]
     ov = {'loc': {'k': title['k'], 't': title['v'], 's': title['s']}, 'pin': '', 'cards': ms[1:-1], 'end': ms[-1]['v'],
           'credit': credits(f, ve, public_sample), 'film': film,
@@ -471,6 +512,8 @@ def film_issues(ov, f=None):
                         bad.append(f"{fmt} shot {s['id']}: camera {e['r'] * math.sin(math.radians(e['pitch'])):.0f} m above built-up ground (at least {HEIGHT_MIN:.0f})")
             if abs(s['b']['az'] - s['a']['az']) > 25:
                 bad.append(f"{fmt} shot {s['id']}: turns {abs(s['b']['az'] - s['a']['az']):.0f}° (one calm move, at most 25°)")
+    if film.get('type'):
+        bad += type_issues(film['type'])
     credit = ' '.join(ov.get('credit') or [])
     if (film.get('ve', 1) > 1.001) != ('exaggerated' in credit):
         bad.append('the credits and the vertical exaggeration disagree')

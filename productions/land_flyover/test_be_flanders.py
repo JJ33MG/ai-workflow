@@ -70,8 +70,8 @@ def test_area_texts_are_metric():
     assert be.area_text(18517) == '1.85 ha'
     assert be.area_text(1250) == '1,250 m²'
     assert be.area_text(9990) == '9,990 m²' and be.area_text(10000) == '1.00 ha'
-    assert be.area_long(18517) == '18,517 m² (1 ha 85 a 17 ca · 4.58 acres)'
-    assert be.area_long(1250) == '1,250 m² (12 a 50 ca · 0.31 acres)'
+    assert be.area_long(18517) == '18,517 m² (1 ha 85 a 17 ca)'
+    assert be.area_long(1250) == '1,250 m² (12 a 50 ca)'
     assert be.dist_text(84) == '85 m' and be.dist_text(1350) == '1.4 km' and be.dist_text(6) == '6 m' and be.dist_text(0) == '0 m'
 
 
@@ -251,6 +251,10 @@ def test_sheet_meta():
     m = be.sheet_meta(facts(), 250.0)
     assert m['title'] == '1.85 ha · Voorbeeldgem, East Flanders (Belgium)' and 'Texas' not in json.dumps(m)
     assert 'Digitaal Vlaanderen' in m['disclaimer'] and 'not a surveyor' in m['disclaimer'] and 'P-score' in m['disclaimer']
+    assert m['page'] == 'A4' and '1.3' not in m['hero_caption']                 # a Belgian sheet prints on A4, and the relief is the real one
+    for home in (False, True):                                                   # metric on the sheet too: no feet, acres or miles
+        t = ' | '.join(' '.join(r) for r in be.sheet_rows(facts(home))) + json.dumps(be.sheet_meta(facts(home), 250.0))
+        assert not be.IMPERIAL.search(t), be.IMPERIAL.search(t)
     h = be.sheet_meta(facts(home=True), 120.0)
     assert h['title'] == 'Home on 1,250 m² · Kerkstraat 12, Voorbeeldgem'       # the private sheet carries the address, on one title line
 
@@ -283,30 +287,83 @@ def test_v2_moments_are_metric_sourced_and_private():
         f = facts(home)
         ms = be.moments(f)
         ids = [m['id'] for m in ms]
-        assert ids[0] == 'title' and ids[-1] == 'summary' and ids[1:6] == ['size', 'frontage', 'gentle', 'elevation', 'flood'] and 'zoning' in ids
-        assert ('school' in ids) == home and ('nature' in ids) == (not home)
+        assert ids[0] == 'title' and ids[-2:] == ['request', 'summary'] and ids[1:4] == ['size', 'frontage', 'gentle'] and 'flood' in ids and 'zoning' in ids
+        assert ('school' in ids) == home and ('nature' in ids) == (not home) and 'water' in ids
         assert all(m.get('src') for m in ms[1:-1])                                   # every fact names its source
         t = ' | '.join(be.overlay_texts({'cards': ms}))
-        assert 'acre' not in t and ' ft' not in t and '$' not in t and 'Texas' not in t and 'County' not in t
+        assert 'acre' not in t and ' ft' not in t and '$' not in t and 'Texas' not in t and 'County' not in t and 'mile' not in t
         fl = [m for m in ms if m['id'] == 'flood'][0]
-        assert 'P-score' in fl['s'] and 'waterinfo.vlaanderen.be' in fl['s'] and 'safe' not in fl['s'].lower()
+        assert 'Not the official P-score or G-score' in fl['s'] and 'safe' not in (fl['v'] + fl['s']).lower()
+        rq = [m for m in ms if m['id'] == 'request'][0]                               # the papers that are not open data, each with its office
+        assert 'Overstromingsrapport (P-score, G-score)' in rq['s'] and 'Bodemattest (OVAM)' in rq['s'] and 'gemeente' in rq['s'] and ('EPC' in rq['s']) == home
         pub = be.moments(f, public_sample=True)
         ov = {'loc': {'k': pub[0]['k'], 't': pub[0]['v'], 's': ''}, 'cards': pub[1:-1], 'end': pub[-1]['v'], 'credit': be.credits_v2(f, 1.3, True)}
         assert be.sample_leaks(ov, f) == []
         assert any('street name' in l for l in be.sample_leaks({'cards': ms}, f))    # the customer's own film names the street
     ms = be.moments(facts())
     by = {m['id']: m for m in ms}
+    assert by['title']['k'] == 'Voorbeeldgem · East Flanders, Belgium'
     assert by['title']['v'] == '1.85 ha of land in Voorbeeldgem' and by['size']['v'] == '1.85 ha' and by['frontage']['labels'] == ['85 m']
-    assert by['flood']['v'] == '55% flood-prone' and by['zoning']['v'] == 'Agricultural area' and by['nature']['v'] == 'VEN network'
-    assert by['elevation']['v'] == '22–31 m' and by['elevation']['labels'] == ['Low point', 'High point'] and 'rise of 9 m' in by['elevation']['s']
+    assert by['size']['k'] == 'Size · oppervlakte' and '18,517 m²' in by['size']['s']
+    assert by['flood']['v'] == '55% flood-prone' and 'van nature overstroombaar' in by['flood']['s']
+    # bestemming: plain English, the Dutch term in the singular, the split with its shares, and the two labels drawn on the land
+    assert by['zoning']['k'] == 'Zoning · bestemming' and by['zoning']['v'] == 'Agricultural area'
+    assert by['zoning']['s'] == 'Gewestplan: 62% agrarisch gebied, 38% natuurgebied.' and by['zoning']['labels'] == ['62% farmland', '38% nature']
+    assert by['nature']['v'] == '40% lies in the VEN' and 'Vlaams Ecologisch Netwerk' in by['nature']['s']
+    assert by['water']['v'] == 'Zwalmbeek' and by['water']['s'] == 'A 1st-category watercourse, on the boundary.' and by['water']['labels'] == ['Zwalmbeek']
+    assert 'preempt' not in by
+    pre = {m['id']: m for m in be.moments(dict(facts(), preemption=['Vlaams Ecologisch Netwerk'], preemption_share=0.4))}['preempt']
+    assert pre['v'] == 'The Flemish Region may buy first' and 'voorkooprecht' in pre['k'].lower() and pre['s'].startswith('On 40% of the lot, when it is sold')
+    assert by['elevation']['v'] == '22–31 m' and by['elevation']['labels'] == ['Low point', 'High point'] and 'rise of 9 m' in by['elevation']['s'].lower()
+    flat = {m['id']: m for m in be.moments(dict(facts(), elev_m=[16.6, 19.8], slope=dict(facts()['slope'], acres_lt15=4.57)))}
+    assert 'elevation' not in flat and flat['gentle']['v'] == 'Level ground' and flat['gentle']['s'] == '17–20 m above sea level, nearly flat.'
     assert by['summary']['v'] == '1.85 ha in Voorbeeldgem, with 85 m of road frontage.'
+    hm = {m['id']: m for m in be.moments(facts(home=True), public_sample=True)}
+    assert hm['zoning']['s'] == 'Gewestplan: woongebied met landelijk karakter. Zoned for housing and for farms.' and hm['zoning']['v'] == 'Rural residential area'
+    assert hm['water']['labels'] == ['Molenbeek, 310 m'] and hm['school']['labels'] == ['School, 1.4 km'] and hm['frontage']['s'] == 'The side of the lot along the street.'
     cr = be.credits_v2(facts(), 1.3)
     assert len(cr) == 3 and cr[0].startswith('Sources: Digitaal Vlaanderen (orthophoto 2026') and '1.3×' in cr[1] and 'P- or G-score' in cr[1]
     assert be.built_up(facts(home=True)) and not be.built_up(dict(facts(), near={'buildings_200m': 2})) and be.built_up(dict(facts(), near={'buildings_200m': 9}))
 
 
+def test_zone_names_and_colours():
+    assert be.zone_singular('landschappelijk waardevolle agrarische gebieden') == 'landschappelijk waardevol agrarisch gebied'
+    assert be.zone_singular('woongebieden met landelijk karakter') == 'woongebied met landelijk karakter'
+    assert be.zone_singular('natuurgebieden met wetenschappelijke waarde of natuurreservaten') == 'natuurgebied met wetenschappelijke waarde of natuurreservaat'
+    assert be.zone_singular("gebieden voor ambachtelijke bedrijven en kmo's") == "gebied voor ambachtelijke bedrijven en kmo's"
+    assert be.zone_singular('iets onbekends') == 'iets onbekends'
+    assert be.zone_label({'code': '0901', 'share': 0.765}) == '76% farmland' and be.zone_label({'code': '0701', 'share': 0.23}) == '23% nature'
+    assert be.ZONE_COLORS['01'][0] > be.ZONE_COLORS['01'][1] and be.ZONE_COLORS['09'][2] < 0.5 and be.ZONE_COLORS['07'][1] > be.ZONE_COLORS['07'][0]   # red, yellow, green: the plan's own colours
+
+
+def test_frontage_counts_only_what_lies_along_the_road():
+    """395 m became 315 m on the Zwalm meadow: side lines that leave the road and the boundary behind a neighbour's
+    plot were counted."""
+    road = LineString([(-50, -6), (150, -6)])
+    lot = box(0, 0, 100, 50)
+    assert abs(be.frontage(lot, [(road, 'Molenstraat', 103)], reach=25)['frontage_m'] - 100) < 0.5        # not the first 19 m of both side lines
+    notch = Polygon([(20, 0), (100, 0), (100, 50), (0, 50), (0, 15), (20, 15)])                          # somebody's 20 x 15 m plot sits in the corner on the road
+    fr = be.frontage(notch, [(road, 'Molenstraat', 103)], reach=25, neighbours=[box(0, 0, 20, 15)])
+    assert abs(fr['frontage_m'] - 80) < 0.5
+    edge = be.frontage_edge(notch, [(road, 'Molenstraat', 103)], reach=25, neighbours=[box(0, 0, 20, 15)])
+    assert abs(edge.length - 80) < 0.5 and edge.bounds[0] >= 19.9 and edge.bounds[3] <= 0.01
+    assert be.frontage(lot, [(road, 'Molenstraat', 103)], reach=25, neighbours=[lot])['frontage_m'] > 99       # the lot itself in the neighbour list is ignored
+
+
+def test_flood_shape_from_sample_points():
+    lot = box(0, 0, 100, 100)
+    pts = be.sample_points(lot, 100)
+    assert be.flood_points(1186) == 40 and be.flood_points(27342) == 109 and be.flood_points(900000) == 110
+    g = be.prone_cells(pts, [y > 50 for x, y in pts], lot)
+    assert abs(g.area - 5000) < 300 and g.within(lot.buffer(0.01)) and g.bounds[1] > 45
+    assert be.prone_cells(pts, [False] * len(pts), lot) is None
+    whole = be.prone_cells(pts, [True] * len(pts), lot)
+    assert whole.area > 9900
+
+
 def test_v2_film_plan_follows_the_film_rules():
-    """With film_v2.py present the Flemish moments must fit its 46 s and pass its own rule check (no rendering)."""
+    """With film_v2.py present the Flemish moments must pass its own rule check (no rendering): a film as long as its
+    moments need (46 to 66 s), every drawing on the land only when its shape is there."""
     import be_order
     v2 = be_order.film_v2_module()
     if v2 is None:
@@ -314,17 +371,72 @@ def test_v2_film_plan_follows_the_film_rules():
     for home in (False, True):
         f = facts(home)
         f['near']['buildings_200m'] = 14 if home else 3
+        f['preemption'], f['preemption_share'] = ([], None) if home else (['Vlaams Ecologisch Netwerk'], 0.4)
         sc = {'radius_m': 28.0 if home else 130.0, 'tex_m': 0.151, 'outer_m': 6400.0, 'center_utm': [0, 0], 'low_xy': [-10, 40], 'high_xy': [20, -60], 'mask': {'half': 150, 'px': 1024}}
-        ov = be_order.film_overlay(f, sc, {'frontage': [[[0, 0], [50, 0]]]}, public_sample=home)
-        assert v2.film_issues(ov, f) == [] and ov['loc']['k'] == 'Voorbeeldgem, East Flanders · Belgium'
-        assert ov['film']['built_up'] is home
+        geo = {'frontage': [[[0, 0], [50, 0]]], 'flood_mask': True, 'nature_mask': True, 'preempt_mask': True, 'school_xy': [400.0, 900.0],
+               'zones': [{'code': '0900', 'family': '09', 'xy': [10.0, 5.0]}, {'code': '0701', 'family': '07', 'xy': [-40.0, 30.0]}],
+               'water': {'lines': [[[-200.0, 70.0], [200.0, 75.0]]], 'near_xy': [0.0, 72.0] if not home else [-300.0, 60.0]}}
+        ov = be_order.film_overlay(f, sc, geo, public_sample=home)
+        assert v2.film_issues(ov, f) == [] and ov['loc']['k'] == 'Voorbeeldgem · East Flanders, Belgium'
+        assert ov['film']['built_up'] is home and 46 <= ov['film']['total'] <= 66 and ov['film']['spot'] == (be.V2_SPOT if home else 0.0)
+        assert ov['film']['credits']['t1'] <= ov['film']['total'] and all(s[-1]['c1'] == ov['film']['total'] for s in ov['film']['shots'].values())
         t = ' | '.join(be.overlay_texts(ov))
         assert 'Texas' not in t and 'acres' not in t and ('Kerkstraat' not in t)
         assert be.fact_check(ov, f) == []
         wrong = json.loads(json.dumps(ov)); wrong['cards'][0]['v'] = '9.99 ha'
         assert any(x.startswith('size:') for x in be.fact_check(wrong, f))            # a figure that is not in facts.json is caught
-        fr = [m for m in ov['cards'] if m['id'] == 'frontage'][0]
-        assert fr['show']['kind'] == 'frontage' and fr['show']['lines'] == [[[0, 0], [50, 0]]]
+        feet = json.loads(json.dumps(ov)); feet['cards'][1]['s'] = 'about 280 ft along the road'
+        assert any(x.startswith('not metric') for x in be.fact_check(feet, f))        # no feet, acres or miles in a Flemish film
+        by = {m['id']: m for m in ov['cards']}
+        assert by['frontage']['show']['kind'] == 'frontage' and by['frontage']['show']['lines'] == [[[0, 0], [50, 0]]]
+        assert by['request']['shot'] == 'E' and by['zoning']['shot'] == 'D' and by['flood']['shot'] == 'C'
+        if home:
+            assert by['school']['show'] == {'kind': 'town', 'xy': [400.0, 900.0], 'label': 'School, 1.4 km'}
+            assert by['water']['show']['kind'] == 'town' and 'show' not in by['flood'] and 'show' not in by['zoning']      # nothing to tint: not on the maps, one zone
+        else:
+            assert by['flood']['show'] == {'kind': 'tint', 'channel': 'flood'} and by['nature']['show']['channel'] == 'nature' and by['preempt']['show']['channel'] == 'preempt'
+            z = by['zoning']['show']
+            assert z['channel'] == 'zones' and z['colors'] == [be.ZONE_COLORS['09'], be.ZONE_COLORS['07']] and [m['label'] for m in z['marks']] == ['62% farmland', '38% nature']
+            assert by['water']['show']['kind'] == 'water' and by['water']['show']['label'] == 'Zwalmbeek'
+        bare = be_order.film_overlay(f, sc, {}, public_sample=home)                   # no shapes kept: the same texts, nothing drawn but the size
+        assert v2.film_issues(bare, f) == [] and [m.get('show', {}).get('kind') for m in bare['cards']].count('fill') == 1
+        assert all(m.get('show', {}).get('kind') in (None, 'fill', 'elev') for m in bare['cards'])
+    long = dict(facts(), preemption=['Vlaams Ecologisch Netwerk'], preemption_share=0.4, elev_m=[10.0, 40.0])
+    ms = be.moments(long)
+    assert be.pick_total(ms) == 66.0                                                  # more than fits: the film stops at 66 s and schedule() drops in V2_DROP order
+    kept = [m['id'] for m in v2.schedule(ms, 66.0)[0]]
+    assert 'elevation' not in kept and kept[0] == 'title' and kept[-1] == 'summary' and 'zoning' in kept and 'flood' in kept
+
+
+def test_masks_and_local_geo(tmp=None):
+    """geo.json (WGS84) -> the scene's own metres and the two mask images the film tints."""
+    import tempfile, be_order
+    from PIL import Image
+    from pyproj import Transformer
+    from shapely.geometry import mapping, Point
+    import shapely, numpy as np
+    d = tempfile.mkdtemp()
+    work, build = d, os.path.join(d, 'build'); os.makedirs(build)
+    cx, cy = 551000.0, 5636800.0
+    sc = {'epsg': 32631, 'center_utm': [cx, cy], 'radius_m': 70.0, 'mask': {'half': 100.0, 'px': 256}, 'poly': [[-50, -50], [50, -50], [50, 50], [-50, 50], [-50, -50]]}
+    Image.new('L', (256, 256), 255).save(os.path.join(build, 'gentle.png'))
+    t = Transformer.from_crs(32631, 4326, always_xy=True)
+    ll = lambda g: mapping(shapely.transform(g, lambda a: np.column_stack(t.transform(a[:, 0] + cx, a[:, 1] + cy))))
+    json.dump({'frontage': [[list(t.transform(cx - 50, cy - 50)), list(t.transform(cx + 50, cy - 50))]],
+               'flood': ll(box(-50, 0, 50, 50)), 'nature': ll(box(-50, 20, 50, 50)), 'preempt': ll(box(-50, 20, 50, 50)),
+               'zones': [{'code': '0701', 'geom': ll(box(-50, 20, 50, 50))}, {'code': '0901', 'geom': ll(box(-50, -50, 50, 20))}],
+               'water': ll(LineString([(-150, 60), (150, 60)])), 'school': ll(Point(300, 400))}, open(os.path.join(work, 'geo.json'), 'w'))
+    geo = be_order.film_geo(work, build, sc)
+    assert geo['flood_mask'] and geo['nature_mask'] and geo['preempt_mask']
+    assert [z['family'] for z in geo['zones']] == ['09', '07']                                     # largest first, whatever the order in the file
+    assert abs(geo['frontage'][0][0][0] + 50) < 0.2 and abs(geo['school_xy'][0] - 300) < 0.2 and abs(geo['school_xy'][1] - 400) < 0.2
+    assert abs(geo['water']['near_xy'][1] - 60) < 0.2 and len(geo['water']['lines']) == 1
+    m1 = Image.open(os.path.join(build, 'mask.png')); m2 = Image.open(os.path.join(build, 'mask2.png'))
+    px = lambda im, x, y: im.getpixel((int((x + 100) / 200 * 256), int((100 - y) / 200 * 256)))
+    assert px(m1, 0, 35)[1] > 200 and px(m1, 0, -35)[1] < 30 and px(m1, 0, 35)[2] > 200 and px(m1, 0, 5)[2] < 30 and px(m1, 0, 0)[0] > 200
+    assert px(m2, 0, -20)[0] > 200 and px(m2, 0, 35)[0] < 30 and px(m2, 0, 35)[1] > 200 and px(m2, 0, 35)[2] > 200
+    import shutil; shutil.rmtree(d)
+    assert be_order.film_geo(d, os.path.join(d, 'build'), sc) == {}                                # no geo.json: nothing to draw, no error
 
 
 def test_driver_finds_what_it_replaces():

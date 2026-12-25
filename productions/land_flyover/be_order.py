@@ -22,9 +22,10 @@ import be_flanders as be
 
 CACHE = os.environ.get('PF_CACHE', '/tmp/pf_cache')
 FETCH_HOOKS = ('county_fips', 'find_parcel', 'utm_epsg', 'plan_imagery', 'download_tiles', 'lidar_tiles', 'dem13_tiles', 'CACHE')
-ORDER_HOOKS = ('gather_facts', 'make_cards', 'overlay', 'sheet_rows', 'is_home', 'sample_leaks', 'run', 'main', 'SRC_M', 'simplify_ring', 'subprocess')
-FILM_HOOKS = ('moments', 'credits', 'built_up', 'is_home', 'fact_check', 'build', 'film_issues', 'SHOT_OF', 'DROP_ORDER')
-MAIN_NEEDS = ('--reuse', 'make_sheet.py', "'qa.py'", 'subprocess.run(', 'fetch.find_parcel', 'fetch.plan_imagery', 'gather_facts(', 'sheet_rows(f)', 'sample_leaks(ov, f)')
+ORDER_HOOKS = ('gather_facts', 'make_cards', 'overlay', 'sheet_rows', 'is_home', 'sample_leaks', 'run', 'main', 'SRC_M', 'simplify_ring', 'subprocess', 'land_mask')
+FILM_HOOKS = ('moments', 'credits', 'built_up', 'is_home', 'fact_check', 'build', 'film_issues', 'SHOT_OF', 'DROP_ORDER', 'pick_total', 'extra_show', 'fixed', 'need', 'SPOT')
+MAIN_NEEDS = ('--reuse', 'make_sheet.py', "'qa.py'", 'subprocess.run(', 'fetch.find_parcel', 'fetch.plan_imagery', 'gather_facts(', 'sheet_rows(f)', 'sample_leaks(ov, f)',
+              "land_mask(build, sc, geo.pop('sfha', None))")
 
 
 def film_v2_module():
@@ -55,23 +56,142 @@ def use_flemish_film(v2):
     what counts as built-up and as a home, the check of each figure against facts.json, and where our three extra
     moments sit."""
     v2.moments, v2.credits, v2.built_up, v2.is_home, v2.fact_check = be.moments, be.credits_v2, be.built_up, be.is_home, be.fact_check
+    v2.pick_total, v2.extra_show = be.pick_total, be.show_for
+    v2.SPOT = be.V2_SPOT
     v2.SHOT_OF.update(be.V2_SHOTS)
     v2.DROP_ORDER[:] = be.V2_DROP
 
 
+GEO_SHAPES = ('flood', 'nature', 'preempt', 'water', 'school')      # geo.json: GeoJSON in WGS84, written by dossier()
+
+
+def geo_json(geo):
+    """What the film draws on the land, as stored in work/geo.json (WGS84): the frontage edge as lines, and as GeoJSON
+    the flood-prone part (from the sample points), the gewestplan zones, the nature layer, the pre-emption area, the
+    watercourse and the nearest school. `geo` is what be_flanders.gather() returns (Lambert 72 shapes)."""
+    from pyproj import Transformer
+    from shapely.geometry import mapping
+    from shapely.ops import linemerge
+    import numpy as np, shapely
+    t = Transformer.from_crs(be.EPSG_L72, 4326, always_xy=True)
+    ll = lambda g: mapping(shapely.transform(g, lambda a: np.column_stack(t.transform(a[:, 0], a[:, 1]))))
+    out = {'frontage': []}
+    edge = geo.get('frontage_l72')
+    if edge is not None and not edge.is_empty:
+        parts = [g for g in getattr(edge, 'geoms', [edge]) if g.geom_type in ('LineString', 'LinearRing') and g.length > 0]
+        merged = linemerge(parts) if len(parts) > 1 else parts[0]
+        out['frontage'] = [[list(t.transform(x, y)) for x, y in g.simplify(0.5).coords] for g in getattr(merged, 'geoms', [merged]) if g.length >= 3]
+    for k in GEO_SHAPES:
+        g = geo.get(k + '_l72')
+        if g is not None and not g.is_empty:
+            out[k] = ll(g)
+    zones = [(code, g) for code, g in geo.get('zones_l72') or [] if g is not None and not g.is_empty]
+    if zones:
+        out['zones'] = [{'code': code, 'geom': ll(g)} for code, g in zones]
+    return out
+
+
 def local_geo(work, sc):
-    """What the film draws on the land, in the scene's local metres: the frontage edge kept in work/geo.json."""
+    """geo.json in the scene's own metres (UTM, from the parcel centre). Returns (geo for film_v2.build(), shapes for
+    the masks): frontage lines, the zones with a point to label each at, the watercourse as lines with its nearest
+    point, the school; the shapes are the areas flemish_masks() paints."""
     gj = os.path.join(work, 'geo.json')
     if not os.path.exists(gj):
-        return {}
+        return {}, {}
     from pyproj import Transformer
+    from shapely.geometry import Polygon, shape
+    from shapely.ops import nearest_points
+    import numpy as np, shapely
     t = Transformer.from_crs(4326, sc['epsg'], always_xy=True)
     cx, cy = sc['center_utm']
+    loc = lambda g: shapely.transform(shape(g), lambda a: np.column_stack(t.transform(a[:, 0], a[:, 1])) - np.array([cx, cy]))
+    j = json.load(open(gj))
+    geo, shapes = {}, {}
     lines = []
-    for ln in json.load(open(gj)).get('frontage') or []:
+    for ln in j.get('frontage') or []:
         pts = [t.transform(x, y) for x, y in ln]
         lines.append([[round(x - cx, 1), round(y - cy, 1)] for x, y in pts])
-    return {'frontage': lines} if lines else {}
+    if lines:
+        geo['frontage'] = lines
+    for k in ('flood', 'nature', 'preempt'):
+        if j.get(k):
+            shapes[k] = loc(j[k])
+    if j.get('zones'):
+        zs = sorted(((z['code'], loc(z['geom'])) for z in j['zones']), key=lambda z: -z[1].area)
+        geo['zones'] = [{'code': c, 'family': str(c or '')[:2], 'xy': [round(v, 1) for v in g.representative_point().coords[0]]} for c, g in zs]
+        shapes['zones'] = [g for c, g in zs[:2]]
+    parcel = Polygon(sc['poly'])
+    if j.get('water'):
+        w = loc(j['water'])
+        near = nearest_points(w, parcel)[0]
+        parts = [g for g in getattr(w, 'geoms', [w]) if g.geom_type == 'LineString' and g.length > 2]
+        geo['water'] = {'lines': [[[round(x, 1), round(y, 1)] for x, y in g.simplify(1.0).coords] for g in parts], 'near_xy': [round(near.x, 1), round(near.y, 1)]}
+    if j.get('school'):
+        p = loc(j['school'])
+        geo['school_xy'] = [round(p.x, 1), round(p.y, 1)]
+    return geo, shapes
+
+
+def flemish_masks(build, sc, shapes, base=None):
+    """The areas the film tints, painted north-up around the parcel like prep.py's gentle.png:
+    mask.png  red = gentle ground (prep.py), green = flood-prone part (from the sample points), blue = the nature layer
+    mask2.png red = largest gewestplan zone, green = second zone, blue = where the right of pre-emption lies.
+    `base` paints red and green (make_order.land_mask, kept so the Texas film and ours draw the same way).
+    Returns which were drawn: {'flood_mask', 'nature_mask', 'preempt_mask', 'zones_mask'}."""
+    from PIL import Image, ImageDraw, ImageFilter
+    import make_order
+    mk = sc.get('mask')
+    if not mk:
+        return {}
+    px, half = mk['px'], mk['half']
+    cx, cy = sc['center_utm']
+
+    def paint(g):
+        im = Image.new('L', (px, px), 0)
+        if g is None or g.is_empty:
+            return im, False
+        d = ImageDraw.Draw(im)
+        to = lambda x, y: ((x + half) / (2 * half) * px, (half - y) / (2 * half) * px)
+        n = 0
+        for q in getattr(g, 'geoms', [g]):
+            if q.geom_type != 'Polygon':
+                continue
+            d.polygon([to(x, y) for x, y in q.exterior.coords], fill=255)
+            for hole in q.interiors:
+                d.polygon([to(x, y) for x, y in hole.coords], fill=0)
+            n += 1
+        return im.filter(ImageFilter.GaussianBlur(1.2)), n > 0
+
+    (base or make_order.land_mask)(build, sc, None)             # red = gentle ground, as in every film
+    mp = os.path.join(build, 'mask.png')
+    if not os.path.exists(mp):
+        return {}
+    r, _, _ = Image.open(mp).convert('RGB').split()
+    # The flood-prone part comes from sample points, so its edge is only known to a grid cell: draw it as a soft
+    # rounded shape (blur by a third of a cell, then a firm edge again), never as stair steps that look measured.
+    fl = shapes.get('flood')
+    g, drawn = paint(fl)[0], {'flood_mask': fl is not None and not fl.is_empty}
+    if drawn['flood_mask']:
+        cell = math.sqrt(fl.area / max(1, round(fl.area / 250))) if fl.area > 0 else 10
+        g = g.filter(ImageFilter.GaussianBlur(max(2.0, 0.45 * cell / (2 * half) * px))).point(lambda v: 0 if v < 108 else 255 if v > 148 else int((v - 108) * 255 / 40))
+    nat, drawn['nature_mask'] = paint(shapes.get('nature'))
+    Image.merge('RGB', (r, g, nat)).save(mp)
+    zs = list(shapes.get('zones') or [])
+    z1, a = paint(zs[0] if zs else None)
+    z2, b = paint(zs[1] if len(zs) > 1 else None)
+    pre, drawn['preempt_mask'] = paint(shapes.get('preempt'))
+    drawn['zones_mask'] = a and b
+    Image.merge('RGB', (z1, z2, pre)).save(os.path.join(build, 'mask2.png'))
+    return drawn
+
+
+def film_geo(work, build, sc, base=None):
+    """Everything film_v2.build() needs to know about what can be drawn: local_geo() plus which masks exist."""
+    geo, shapes = local_geo(work, sc)
+    drawn = flemish_masks(build, sc, shapes, base) if os.path.isdir(build) else {}
+    if not drawn.get('zones_mask'):
+        geo.pop('zones', None)
+    return dict(geo, **{k: v for k, v in drawn.items() if k != 'zones_mask'})
 
 
 def film_overlay(f, sc, geo, public_sample):
@@ -81,7 +201,7 @@ def film_overlay(f, sc, geo, public_sample):
     if v2 is None:
         return be.overlay(f, be.make_cards(f, public_sample), public_sample)
     use_flemish_film(v2)
-    ov = v2.build(f, sc, dict(geo, flood_mask=False), public_sample)
+    ov = v2.build(f, sc, dict(geo), public_sample)
     bad = v2.film_issues(ov, f) + (be.sample_leaks(ov, f) if public_sample else [])
     if bad:
         raise SystemExit('film rules broken: ' + '; '.join(bad))
@@ -153,28 +273,19 @@ def dossier(key, out, sc, public_sample=False, refresh=False):
         print('== facts (GRB, VMM, Mercator)')
         f, _, geo = be.gather(key, sc)
         json.dump(be.public_facts(f), open(fj, 'w'), indent=1, ensure_ascii=False, default=str)
-        edge = geo.get('frontage_l72')
-        lines = []
-        if edge is not None and not edge.is_empty:
-            from pyproj import Transformer
-            from shapely.ops import linemerge
-            t = Transformer.from_crs(be.EPSG_L72, 4326, always_xy=True)
-            parts = [g for g in getattr(edge, 'geoms', [edge]) if g.geom_type in ('LineString', 'LinearRing') and g.length > 0]
-            merged = linemerge(parts) if len(parts) > 1 else parts[0]
-            lines = [[list(t.transform(x, y)) for x, y in g.simplify(0.5).coords] for g in getattr(merged, 'geoms', [merged]) if g.length >= 3]
-        json.dump({'frontage': lines}, open(os.path.join(work, 'geo.json'), 'w'))
-    ov = film_overlay(f, sc, local_geo(work, sc), public_sample)
+        json.dump(geo_json(geo), open(os.path.join(work, 'geo.json'), 'w'))
+    ov = film_overlay(f, sc, film_geo(work, build, sc), public_sample)
     for p in (os.path.join(build, 'overlay.json'), os.path.join(out, 'overlay.json')):
         json.dump(ov, open(p, 'w'), indent=1, ensure_ascii=False)
     return f, ov
 
 
 def sheet(f, out, sc, view_args):
-    """The one-page PDF (make_sheet.py). Its picture is a card-free view of the scene with the film's 1.3x relief,
-    because make_sheet.py captions it so."""
+    """The one-page PDF (make_sheet.py, A4). Its picture is a card-free view of the scene with the real relief, like
+    the film's."""
     slug, work, raw, build = paths(out)
     view = os.path.join(out, 'sheet_view.jpg')
-    r = subprocess.run([sys.executable, os.path.join(HERE, 'hero_photo.py'), build, view, '--size', '1920x1080', '--ve', '1.3'] + view_args)
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'hero_photo.py'), build, view, '--size', '1920x1080', '--ve', '1.0'] + view_args)
     if r.returncode:
         raise SystemExit('hero_photo.py failed')
     s = dict(be.sheet_meta(f, sc['map_span_m']), hero=view, map=os.path.join(build, 'sheet_map.jpg'), slope=os.path.join(build, 'sheet_slope.png'), rows=be.sheet_rows(f))
@@ -203,7 +314,7 @@ def film(key, out, public_sample, look=None):
     f = json.load(open(os.path.join(out, 'facts.json')))
     order = json.load(open(os.path.join(work, 'order.json')))
     sc = json.load(open(os.path.join(build, 'scene.json')))
-    geo = local_geo(work, sc)
+    geo, shapes = local_geo(work, sc)
     from shapely.geometry import shape
     pll = shape(order['poly_ll'])
     fetch.county_fips = lambda c: 'BE'
@@ -214,7 +325,16 @@ def film(key, out, public_sample, look=None):
     fetch.lidar_tiles = lambda lon, lat, half: (order['lidar'], 31)
     fetch.dem13_tiles = lambda *a: order['dem13']
     make_order.SRC_M[be.ORTHO['key']] = be.ORTHO['res_m']
-    make_order.gather_facts = lambda *a, **k: dict(f, _geo=dict(geo))          # main() takes _geo out again before it writes facts.json
+    make_order.gather_facts = lambda *a, **k: dict(f, _geo=geo)                # main() takes _geo out again before it writes facts.json
+    mask0 = make_order.land_mask
+
+    def land_mask(build_, sc_, sfha):
+        """main() asks for the flood mask here, just before film_v2.build(): paint all our masks and tell the film
+        (through the same geo dict) which ones exist."""
+        g = film_geo(work, build_, sc_, mask0)
+        geo.clear(); geo.update(g)
+        return bool(g.get('flood_mask'))
+    make_order.land_mask = land_mask
     make_order.make_cards = lambda facts, public_sample=False: be.make_cards(facts, public_sample)
     make_order.overlay = lambda facts, cards, public_sample=False: be.overlay(facts, cards, public_sample)
     make_order.sample_leaks = be.sample_leaks
@@ -256,6 +376,8 @@ def qa(out):
     v2 = film_v2_module()
     if v2 is not None:
         use_flemish_film(v2)
+    import public_sample
+    public_sample.sample_leaks = be.sample_leaks        # qa.py imports it by name: a Flemish sample is checked for street, number, postcode and key
     sys.argv = ['qa.py', out]
     runpy.run_path(os.path.join(HERE, 'qa.py'), run_name='__main__')
 

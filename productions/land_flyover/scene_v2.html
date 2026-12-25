@@ -21,10 +21,13 @@
   body.land #scrim { background: radial-gradient(ellipse 58% 78% at 0% 100%, rgba(0,0,0,.7), rgba(0,0,0,.36) 45%, rgba(0,0,0,0) 74%); }
   body.port #scrim, body.sq #scrim { background: linear-gradient(to top, rgba(0,0,0,.66), rgba(0,0,0,.36) 24%, rgba(0,0,0,0) 46%); }
   #gfx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-  #gfx text { font-family: 'PF Sans', 'Inter', sans-serif; font-weight: 600; font-size: calc(var(--u) * 21px); fill: #fff;
-              paint-order: stroke; stroke: rgba(0,0,0,.6); stroke-width: calc(var(--u) * 4px); stroke-linejoin: round; letter-spacing: .01em; }
+  #gfx text { font-family: 'PF Sans', 'Inter', sans-serif; font-weight: 650; font-size: var(--label); fill: #fff;
+              paint-order: stroke; stroke: rgba(0,0,0,.72); stroke-width: calc(var(--u) * 5px); stroke-linejoin: round; letter-spacing: .01em; }
+  #gfx text.back { fill: #000; stroke: #000; stroke-width: calc(var(--u) * 22px); opacity: .42; filter: blur(calc(var(--u) * 7px)); }   /* a soft dark patch under a label on busy ground: no box */
+  #gfx .water { fill: none; stroke: #bfe2ff; stroke-linecap: round; stroke-linejoin: round; }
   #gfx .case { fill: none; stroke: rgba(0,0,0,.5); stroke-linecap: round; stroke-linejoin: round; }
   #gfx .line { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+  #gfx .front { fill: none; stroke: #ffc94a; stroke-linecap: round; stroke-linejoin: round; }      /* the frontage edge: amber, so it is not the outline */
   #txt { position: absolute; left: var(--ml); bottom: var(--mb); width: var(--tw); }
   .m { position: absolute; left: 0; bottom: 0; width: 100%; opacity: 0; will-change: opacity;
        text-shadow: 0 1px 3px rgba(0,0,0,.5), 0 0 24px rgba(0,0,0,.4); }
@@ -34,19 +37,21 @@
   .m .v { font-family: 'PF Serif', 'Liberation Serif', Georgia, serif; font-weight: 400; font-size: calc(var(--u) * 78px); line-height: 1.03;
           letter-spacing: -.005em; margin-top: calc(var(--u) * 8px); }
   .m .v.long { font-size: calc(var(--u) * 58px); line-height: 1.06; }
+  .m .v.xlong { font-size: calc(var(--u) * 50px); line-height: 1.08; }
   .m .v.sum { font-size: calc(var(--u) * 48px); line-height: 1.12; margin-top: 0; }
-  .m .s { font-weight: 400; font-size: calc(var(--u) * 26px); line-height: 1.32; margin-top: calc(var(--u) * 12px); color: rgba(255,255,255,.95); }
-  .m .src { font-weight: 400; font-size: calc(var(--u) * 16px); letter-spacing: .02em; margin-top: calc(var(--u) * 16px); color: rgba(255,255,255,.8);
-            text-shadow: 0 1px 2px rgba(0,0,0,.75), 0 0 14px rgba(0,0,0,.6); }
+  .m .s { font-weight: 400; font-size: calc(var(--u) * 26px); line-height: 1.32; margin-top: calc(var(--u) * 12px); color: rgba(255,255,255,.95); white-space: pre-line; }
+  .m .s.list { line-height: 1.42; }
+  .m .src { font-weight: 450; font-size: var(--src); letter-spacing: .015em; margin-top: calc(var(--u) * 16px); color: rgba(255,255,255,.86);
+            text-shadow: 0 1px 2px rgba(0,0,0,.8), 0 0 14px rgba(0,0,0,.65); }
   #credit { position: absolute; left: var(--ml); bottom: var(--mb); width: var(--cw); opacity: 0; font-weight: 400;
-            font-size: calc(var(--u) * 17px); line-height: 1.6; color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.8), 0 0 14px rgba(0,0,0,.6); }
+            font-size: var(--credit); line-height: 1.5; color: rgba(255,255,255,.92); text-shadow: 0 1px 2px rgba(0,0,0,.8), 0 0 14px rgba(0,0,0,.6); }
   #scrim2 { position: absolute; left: 0; right: 0; bottom: 0; height: 44%; pointer-events: none; opacity: 0;
             background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,.4) 45%, rgba(0,0,0,0)); }
   #fade { position: absolute; inset: 0; background: #000; opacity: 1; }
   body.still #fade, body.clean #txt, body.clean #credit, body.clean #scrim, body.clean #scrim2, body.clean #gfx { display: none; }
-  body.land { --u: 1; --ml: 96px; --mb: 84px; --tw: 640px; --cw: 860px; }
-  body.port { --u: 1.42; --ml: 84px; --mb: 262px; --tw: 912px; --cw: 912px; }
-  body.sq { --u: .92; --ml: 60px; --mb: 58px; --tw: 760px; --cw: 960px; }
+  body.land { --u: 1; --ml: 96px; --mb: 84px; --tw: 640px; --cw: 980px; --src: 16px; --credit: 17px; --label: 21px; }
+  body.port { --u: 1.42; --ml: 84px; --mb: 262px; --tw: 912px; --cw: 912px; --src: 23px; --credit: 24px; --label: 30px; }
+  body.sq { --u: .92; --ml: 60px; --mb: 58px; --tw: 760px; --cw: 960px; --src: 15px; --credit: 16px; --label: 19px; }
 </style>
 </head>
 <body>
@@ -84,6 +89,8 @@ const meta = await (await fetch('/build/scene.json')).json();
 const ov = await (await fetch('/build/overlay.json')).json();
 const film = ov.film, T = film.total, SHOTS = film.shots[FMT], DIS = film.dissolve;
 const $ = id => document.getElementById(id);
+// fine print and labels: the sizes film_v2.py checked against a phone screen (older overlays keep the CSS sizes)
+for (const [k, v] of Object.entries((film.type || {})[FMT] || {})) document.body.style.setProperty('--' + k, v + 'px');
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 
 // ---------- the texts: one block per moment, all in the same place ----------
@@ -93,9 +100,9 @@ for (const m of MOMENTS) {
   const d = el('div', 'm'); d.id = 'm_' + m.id;
   d.appendChild(el('div', 'rule'));
   if (m.k) d.appendChild(el('div', 'k', m.k));
-  d.appendChild(el('div', 'v' + (m.id === 'summary' ? ' sum' : m.v.length > 13 ? ' long' : ''), m.v));
-  if (m.s) d.appendChild(el('div', 's', m.s));
-  if (m.src) d.appendChild(el('div', 'src', 'Source: ' + m.src));
+  d.appendChild(el('div', 'v' + (m.id === 'summary' ? ' sum' : m.v.length > 26 ? ' xlong' : m.v.length > 13 ? ' long' : ''), m.v));
+  if (m.s) d.appendChild(el('div', 's' + (m.s.includes('\n') ? ' list' : ''), m.s));
+  if (m.src) d.appendChild(el('div', 'src', (m.src_plain ? '' : 'Source: ') + m.src));
   $('txt').appendChild(d); m.el = d;
 }
 ov.credit.forEach((line, i) => { if (i) $('credit').appendChild(document.createElement('br')); $('credit').appendChild(document.createTextNode(line)); });
@@ -168,6 +175,13 @@ const texs = await Promise.all([0, 1, 2].map(i => loadTex(`/build/tex${i}.jpg`))
 let maskTex = null;
 if (meta.mask) { try { maskTex = await loadTex('/build/mask.png', false); } catch (e) { maskTex = null; } }
 if (!maskTex) { maskTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); maskTex.needsUpdate = true; }
+// a second mask for a region with more to show (Flanders: red and green = the two gewestplan zones, blue = right of pre-emption)
+let mask2Tex = null;
+const SHOWS = [ov.title, ...ov.cards].map(m => m && m.show).filter(Boolean);
+if (meta.mask && SHOWS.some(s => s.kind === 'tint' && (s.channel === 'zones' || s.channel === 'preempt'))) { try { mask2Tex = await loadTex('/build/mask2.png', false); } catch (e) { mask2Tex = null; } }
+if (!mask2Tex) { mask2Tex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); mask2Tex.needsUpdate = true; }
+const zoneShow = SHOWS.find(s => s.channel === 'zones');
+const zoneCol = i => new THREE.Vector3(...((zoneShow && zoneShow.colors && zoneShow.colors[i]) || [0.8, 0.8, 0.8]));
 
 const poly = meta.poly_shader || meta.poly;     // ≤ 32 vertices for the shader
 const NP = Math.min(poly.length, 32);
@@ -175,11 +189,12 @@ const polyV = []; for (let i = 0; i < 32; i++) { const p = poly[Math.min(i, NP -
 const RP = meta.radius_m;
 const HAZE = new THREE.Color('#c3ccd4');
 const uniforms = {
-  tex0: { value: texs[0] }, tex1: { value: texs[1] }, tex2: { value: texs[2] }, mask: { value: maskTex },
+  tex0: { value: texs[0] }, tex1: { value: texs[1] }, tex2: { value: texs[2] }, mask: { value: maskTex }, mask2: { value: mask2Tex },
+  tNature: { value: 0 }, tPre: { value: 0 }, tZones: { value: 0 }, zc0: { value: zoneCol(0) }, zc1: { value: zoneCol(1) },
   lvlHalf: { value: new THREE.Vector3(meta.levels[0].half, meta.levels[1].half, meta.levels[2].half) },
   maskHalf: { value: meta.mask ? meta.mask.half : 1 },
   polyV: { value: polyV }, polyN: { value: NP }, polyR: { value: RP },
-  fill: { value: 0 }, tGentle: { value: 0 }, tFlood: { value: 0 }, lineK: { value: 1 },
+  fill: { value: 0 }, tGentle: { value: 0 }, tFlood: { value: 0 }, lineK: { value: 1 }, spot: { value: CLEAN ? 0 : (film.spot || 0) },
   fogCol: { value: HAZE }, fogNear: { value: 2500 }, fogFar: { value: 9000 },
   sunDir: { value: new THREE.Vector3(-0.45, 0.8, 0.35).normalize() },
 };
@@ -199,7 +214,8 @@ const mat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
-    uniform sampler2D tex0, tex1, tex2, mask; uniform vec3 lvlHalf; uniform float maskHalf;
+    uniform sampler2D tex0, tex1, tex2, mask, mask2; uniform vec3 lvlHalf; uniform float maskHalf;
+    uniform float tNature, tPre, tZones, spot; uniform vec3 zc0, zc1;
     uniform vec2 polyV[32]; uniform int polyN; uniform float polyR;
     uniform float fill, tGentle, tFlood, lineK, fogNear, fogFar; uniform vec3 fogCol, sunDir;
     varying vec2 vXY; varying vec3 vN; varying float vDist;
@@ -252,7 +268,17 @@ const mat = new THREE.ShaderMaterial({
         float u = fract((vXY.x + vXY.y) / hs);
         float hatch = 1.0 - smoothstep(0.0, 1.5 * px / hs, abs(u - 0.5) - 0.14);
         col = mix(col, col * 0.50 + vec3(0.30, 0.50, 0.74) * 0.50, mk.g * tFlood * (0.62 + 0.22 * hatch));
+        // Flanders: protected nature in green with the hatch the other way; the right of pre-emption as a violet
+        // hatch; the two gewestplan zones in the plan's own colours, flat, like a zoning map laid on the photo
+        float u2 = fract((vXY.x - vXY.y) / hs);
+        float hatch2 = 1.0 - smoothstep(0.0, 1.5 * px / hs, abs(u2 - 0.5) - 0.14);
+        col = mix(col, col * 0.50 + vec3(0.36, 0.66, 0.38) * 0.50, mk.b * tNature * (0.60 + 0.24 * hatch2));
+        vec3 mk2 = texture2D(mask2, uvOf(maskHalf)).rgb;
+        col = mix(col, col * 0.42 + vec3(0.78, 0.50, 0.92) * 0.58, mk2.b * tPre * (0.40 + 0.50 * hatch2));
+        col = mix(col, col * 0.50 + zc0 * 0.50, mk2.r * tZones * 0.74);
+        col = mix(col, col * 0.50 + zc1 * 0.50, mk2.g * tZones * 0.74);
       }
+      col *= 1.0 - spot * smoothstep(1.8 * polyR, 5.0 * polyR, rc);      // a small lot between houses: the surroundings step back a little
       col = mix(col, col * 0.32, rim);
       col = mix(col, vec3(1.0, 0.95, 0.74), core);
       float f = smoothstep(fogNear, fogFar, vDist);
@@ -294,16 +320,20 @@ function poseShot(s, t) {
   camera.setViewOffset(W, H, -Math.round(W * LO), Math.round(H * VO), W, H);      // also updates the projection
   camera.updateMatrixWorld();
   uniforms.fogNear.value = r * 1.0; uniforms.fogFar.value = r * 4.5;
-  uniforms.lineK.value = Math.min(1.15, Math.max(0.9, r / (14 * RP)));               // the line stays visible in the wide shots
-  let fill = 0, tg_ = 0, tf = 0;
+  uniforms.lineK.value = Math.min(film.spot ? 1.5 : 1.15, Math.max(0.9, r / (14 * RP)));               // the line stays visible in the wide shots
+  let fill = 0, tg_ = 0, tf = 0, tn = 0, tp = 0, tz = 0;
   if (!CLEAN) for (const m of MOMENTS) {
     if (m.shot !== s.id || !m.show) continue;
     const o = opOf(m, t);
     if (m.show.kind === 'fill') fill = Math.max(fill, o * 0.28);
     if (m.show.kind === 'tint' && m.show.channel === 'gentle') tg_ = Math.max(tg_, o);
     if (m.show.kind === 'tint' && m.show.channel === 'flood') tf = Math.max(tf, o);
+    if (m.show.kind === 'tint' && m.show.channel === 'nature') tn = Math.max(tn, o);
+    if (m.show.kind === 'tint' && m.show.channel === 'preempt') tp = Math.max(tp, o);
+    if (m.show.kind === 'tint' && m.show.channel === 'zones') tz = Math.max(tz, o);
   }
   uniforms.fill.value = fill; uniforms.tGentle.value = tg_; uniforms.tFlood.value = tf;
+  uniforms.tNature.value = tn; uniforms.tPre.value = tp; uniforms.tZones.value = tz;
   layoutGfx(s, t);
 }
 
@@ -314,16 +344,25 @@ const proj = (x, y, lift = 0) => { const v = new THREE.Vector3(x, heightAt(x, y)
 const GFX = [];
 for (const m of MOMENTS) {
   if (!m.show || CLEAN) continue;
-  const k = m.show.kind; if (k === 'fill' || k === 'tint') continue;
+  const k = m.show.kind; if (k === 'fill' || (k === 'tint' && !m.show.marks)) continue;
   const g = sv('g'); g.style.opacity = 0;
   const o = { m, g, kind: k };
+  // a label on the land: a soft dark patch, then the text
+  const label = txt => { const b = sv('text', 'back', g), t = sv('text', null, g); b.textContent = txt; t.textContent = txt;
+    return { setAttribute: (a, v) => { b.setAttribute(a, v); t.setAttribute(a, v); }, style: { set opacity(v) { b.style.opacity = v * 0.42; t.style.opacity = v; } }, el: t }; };
+  if (m.show.marks) o.marks = m.show.marks.map(q => ({ xy: q.xy, label: label(q.label) }));
   if (k === 'frontage') {
     o.lines = m.show.lines.map(l => { const out = []; for (let i = 0; i < l.length - 1; i++) { const [ax, ay] = l[i], [bx, by] = l[i + 1];
       const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / Math.max(RP / 30, 2))); for (let j = 0; j < n; j++) out.push([lerp(ax, bx, j / n), lerp(ay, by, j / n)]); }
       out.push(l[l.length - 1]); return out; });
-    o.case = sv('path', 'case', g); o.path = sv('path', 'line', g); o.ticks = sv('path', 'line', g); o.label = sv('text', null, g); o.label.textContent = m.show.label;
+    o.case = sv('path', 'case', g); o.path = sv('path', 'front', g); o.ticks = sv('path', 'front', g); o.label = label(m.show.label);
   } else if (k === 'town') {
-    o.case = sv('path', 'case', g); o.path = sv('path', 'line', g); o.head = sv('path', 'line', g); o.label = sv('text', null, g); o.label.textContent = m.show.label;
+    o.case = sv('path', 'case', g); o.path = sv('path', 'line', g); o.head = sv('path', 'line', g); o.label = label(m.show.label);
+  } else if (k === 'water') {
+    o.lines = m.show.lines.map(l => { const out = []; for (let i = 0; i < l.length - 1; i++) { const [ax, ay] = l[i], [bx, by] = l[i + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / Math.max(RP / 20, 3))); for (let j = 0; j < n; j++) out.push([lerp(ax, bx, j / n), lerp(ay, by, j / n)]); }
+      out.push(l[l.length - 1]); return out; });
+    o.case = sv('path', 'case', g); o.path = sv('path', 'water', g); o.label = label(m.show.label);
   } else if (k === 'elev') {
     o.pts = [['low', m.show.labels[0]], ['high', m.show.labels[1]]].map(([key, txt]) => {
       const p = { xy: m.show[key], up: key === 'high', case: sv('path', 'case', g), path: sv('path', 'line', g), ring: sv('circle', 'line', g), label: sv('text', null, g) };
@@ -340,19 +379,33 @@ function layoutGfx(s, t) {
     o.g.style.opacity = op;
     if (op < 0.004) continue;
     const c0 = proj(0, 0);
-    if (o.kind === 'frontage') {
+    for (const q of o.marks || []) { const a = proj(q.xy[0], q.xy[1], 1);
+      q.label.setAttribute('x', a.x.toFixed(1)); q.label.setAttribute('y', (a.y + 8 * U).toFixed(1)); q.label.setAttribute('text-anchor', 'middle'); }
+    if (o.kind === 'water') {
+      // the watercourse itself, as far as the frame shows it, in a pale blue; its name beside the point nearest the lot
+      const scr = o.lines.map(l => l.map(([x, y]) => proj(x, y, 1)).filter(p => p.z < 1 && p.x > -0.2 * W && p.x < 1.2 * W && p.y > -0.2 * H && p.y < 1.2 * H)).filter(l => l.length > 1);
+      const d = scr.map(d2).join(' ');
+      o.case.setAttribute('d', d); stroke(o.case, 9); o.path.setAttribute('d', d); stroke(o.path, 4.5);
+      const a = proj(o.m.show.at[0], o.m.show.at[1], 1);
+      const dx = a.x - c0.x, dy = a.y - c0.y, n = Math.hypot(dx, dy) || 1, off = 34 * U;
+      o.label.setAttribute('x', (a.x + dx / n * off).toFixed(1)); o.label.setAttribute('y', (a.y + dy / n * off + 8 * U).toFixed(1));
+      o.label.setAttribute('text-anchor', Math.abs(dx / n) < 0.35 ? 'middle' : dx > 0 ? 'start' : 'end');
+    } else if (o.kind === 'frontage') {
       // the edge along the road, lifted a little so it lies on top of the outline, with end ticks like a dimension line
       const scr = o.lines.map(l => l.map(([x, y]) => proj(x, y, 1)));
       const d = scr.map(d2).join(' ');
-      o.case.setAttribute('d', d); stroke(o.case, 9); o.path.setAttribute('d', d); stroke(o.path, 4.5);
+      o.case.setAttribute('d', d); stroke(o.case, 10); o.path.setAttribute('d', d); stroke(o.path, 5.5);
       let ticks = '', best = null;
       for (const l of scr) {
         for (const [a, b] of [[l[0], l[1]], [l[l.length - 1], l[l.length - 2]]]) {
           const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1, q = 9 * U;
           ticks += `M${(a.x - dy / n * q).toFixed(1)} ${(a.y + dx / n * q).toFixed(1)} L${(a.x + dy / n * q).toFixed(1)} ${(a.y - dx / n * q).toFixed(1)} `;
         }
-        let len = 0; for (let i = 1; i < l.length; i++) len += Math.hypot(l[i].x - l[i - 1].x, l[i].y - l[i - 1].y);
-        if (!best || len > best.len) best = { len, mid: l[Math.floor(l.length / 2)] };
+      }
+      // the figure stands beside the middle of the longest straight stretch (never on a corner of an L-shaped frontage)
+      for (const raw of o.m.show.lines) for (let i = 0; i < raw.length - 1; i++) {
+        const a = proj(raw[i][0], raw[i][1], 1), b = proj(raw[i + 1][0], raw[i + 1][1], 1), len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (!best || len > best.len) best = { len, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
       }
       o.ticks.setAttribute('d', ticks); stroke(o.ticks, 3);
       // the label sits just outside the lot, on the side away from its centre
@@ -457,7 +510,7 @@ window.checkAt = (t) => {
   }
   for (const o of GFX) {
     if (parseFloat(o.g.style.opacity) < 0.04) continue;
-    for (const lab of o.g.querySelectorAll('text')) {
+    for (const lab of o.g.querySelectorAll('text:not(.back)')) {
       const b = lab.getBoundingClientRect();
       if (b.left < TXT.l * W || b.right > (1 - TXT.r) * W || b.top < TXT.t * H || b.bottom > (1 - TXT.b) * H) out.textOut.push('label:' + lab.textContent);
       if (rects.some(r => b.left < r.r && b.right > r.l && b.top < r.b && b.bottom > r.t)) out.cardHit.push('label:' + lab.textContent);

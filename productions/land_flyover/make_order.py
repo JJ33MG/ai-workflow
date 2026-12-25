@@ -448,13 +448,20 @@ def music(mp3, dur, path, start=0.0):
 GRAIN = 'noise=c0s=4:c0f=t'            # film look v2: fine luma grain that changes every frame, like the stills' grain (photo_grade.py)
 
 
-def enc(fm, raw_video, m46, work, out, grain=False):
+def send_kbps(dur):
+    """Video bitrate of the copy to send: 4,100 kbit/s, less for a film longer than 46 s so the file stays under
+    30 MB (28.5 MB with 128 kbit/s sound)."""
+    return int(min(4100, 28.5 * 8000 / dur - 128))
+
+
+def enc(fm, raw_video, m46, work, out, grain=False, dur=T_TOTAL):
     dst = os.path.join(out, NAMES[fm] + '.mp4')
     run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw_video, '-i', m46, '-map', '0:v', '-map', '1:a'] + (['-vf', GRAIN] if grain else []) + ['-c:v', 'libx264', '-preset', 'medium',
          '-crf', '21', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', dst])
     if fm in ('land', 'port'):
         snd = os.path.join(out, NAMES[fm] + '_send.mp4'); pl = os.path.join(work, 'pl_' + fm)
-        common = ['-c:v', 'libx264', '-preset', 'medium', '-b:v', '4100k', '-maxrate', '5000k', '-bufsize', '8000k', '-passlogfile', pl]
+        kb = send_kbps(dur)
+        common = ['-c:v', 'libx264', '-preset', 'medium', '-b:v', f'{kb}k', '-maxrate', f'{round(kb * 1.22)}k', '-bufsize', '8000k', '-passlogfile', pl]
         run(['ffmpeg', '-y', '-loglevel', 'error', '-i', dst] + common + ['-pass', '1', '-an', '-f', 'null', '/dev/null'])
         run(['ffmpeg', '-y', '-loglevel', 'error', '-i', dst] + common + ['-pass', '2', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', snd])
     return dst
@@ -594,7 +601,8 @@ def main():
 
     # frame checks with automatic re-framing
     params = {}
-    VQ = f"&v=2&ve={ov['film']['ve']}" if V2 else ''
+    total = ov['film'].get('total', T_TOTAL) if V2 else T_TOTAL          # film_v2.pick_total: 46 s in Texas
+    VQ = f"&v=2&ve={ov['film']['ve']}&T={total:g}" if V2 else ''
     with step('frame checks'):
         def check(fmt):
             w, h = FORMATS[fmt]
@@ -647,11 +655,11 @@ def main():
         mp3 = os.path.join(fetch.CACHE, 'music_184.mp3')
         if not os.path.exists(mp3):
             fetch.curl(MUSIC, mp3)
-        m46 = os.path.join(work, 'm46.wav'); music(mp3, T_TOTAL, m46)
+        m46 = os.path.join(work, 'm46.wav'); music(mp3, total, m46)
         m15 = os.path.join(work, 'm15.wav'); music(mp3, 15, m15)
         def render_enc(fm):
             fm, v = render(fm)
-            enc(fm, v, m46, work, out, grain=V2)
+            enc(fm, v, m46, work, out, grain=V2, dur=total)
             return fm, v
         with ThreadPoolExecutor(4) as ex:
             futs = [ex.submit(render_enc, fm) for fm in only]
@@ -682,7 +690,8 @@ def main():
     with step('sheet'):
         sheet = {'title': ('Home on ' if is_home(f) else '') + f"{acres_txt(f['gis_acres'])} acres · " + (road_name(f['situs'].title()) + ', ' if f.get('situs') else '') + f"{f['county']} County, Texas",
                  'sub': f"Property sheet built from free public data on {time.strftime('%d %b %Y')}",
-                 'hero': os.path.join(out, 'stills', 'still_3.jpg'), 'map': os.path.join(build, 'sheet_map.jpg'), 'slope': os.path.join(build, 'sheet_slope.png'),
+                 'hero': os.path.join(out, 'stills', 'still_3.jpg'),
+                 'hero_caption': ('3D view from the film' + (f" (terrain {ov['film']['ve']:.1f}× exaggerated)" if ov['film']['ve'] > 1.001 else '')) if V2 else None, 'map': os.path.join(build, 'sheet_map.jpg'), 'slope': os.path.join(build, 'sheet_slope.png'),
                  'map_caption': f"Aerial, {sc['imagery']['label']}, north up, ~{sc['map_span_m']:.0f} m across",
                  'rows': sheet_rows(f),
                  'disclaimer': f"The boundary is the appraisal-district GIS outline, not a survey" + (f"; the GIS area ({f['gis_acres']:.2f} ac) differs from the deeded area ({f['legal_acres']:.2f} ac)" if f.get('legal_acres') and abs(f['gis_acres'] - f['legal_acres']) / f['legal_acres'] > 0.03 else '') + ". Values, tax and distances are estimates from public datasets and may be out of date; the tax figure is before exemptions. Check HOA/POA, deed restrictions, easements and mineral rights with the county clerk and a title company, and septic feasibility with a licensed site evaluator. Not an appraisal and not legal advice. Data: USGS 3DEP (public domain) · TxGIO StratMap (no use constraints) · county appraisal district · FEMA NFHL · USDA NRCS SSURGO · Texas Comptroller · Overture Maps Foundation (© OpenStreetMap contributors, ODbL; places CDLA-Permissive-2.0)."}

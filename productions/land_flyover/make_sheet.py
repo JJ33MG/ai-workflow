@@ -1,6 +1,7 @@
-"""One-page property sheet (US Letter PDF).
+"""One-page property sheet (PDF; US Letter, or A4 when sheet.json says "page": "A4").
 usage: python3 make_sheet.py <sheet.json> <out.pdf>
-sheet.json: {title, sub, hero, map, slope, map_caption, rows: [[label, value, source], ...], disclaimer}
+sheet.json: {title, sub, hero, map, slope, map_caption, rows: [[label, value, source], ...], disclaimer,
+             optional: page ("Letter" | "A4"), hero_caption}
 Image paths are absolute. The page is checked to fit on one page (fails otherwise).
 """
 import json, sys, os, subprocess, html, tempfile
@@ -14,11 +15,14 @@ mp = os.path.join(work, 'map.jpg'); Image.open(S['map']).convert('RGB').resize((
 sl = os.path.join(work, 'slope.png'); im = Image.open(S['slope']); im.thumbnail((900, 900)); im.save(sl)
 tr = '\n'.join(f"<tr><th>{html.escape(a)}</th><td>{html.escape(b)}<div class='src'>{html.escape(c)}</div></td></tr>" for a, b, c in S['rows'])
 n = len(S['rows'])
+A4 = str(S.get('page') or 'Letter').upper() == 'A4'
+PW, PH, PXW, PXH = ('8.27in', 'A4', 794, 1123) if A4 else ('8.5in', 'Letter', 816, 1056)
+hero_cap = S.get('hero_caption') or '3D view from the flyover (terrain 1.3× exaggerated)'
 fs = 8.0 if n <= 16 else 7.4
 pad = 3.3 if n <= 16 else 2.6
 page = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-@page {{ size: Letter; margin: 0; }}
-body {{ margin: 0; font-family: Inter, sans-serif; color: #17191c; width: 8.5in; }}
+@page {{ size: {PH}; margin: 0; }}
+body {{ margin: 0; font-family: Inter, sans-serif; color: #17191c; width: {PW}; }}
 .wrap {{ padding: 0.38in 0.5in 0.2in; }}
 h1 {{ font-size: 20pt; margin: 0; letter-spacing: -.01em; }}
 .sub {{ color: #5b6068; font-size: 9.5pt; margin-top: 3pt; }}
@@ -36,7 +40,7 @@ td {{ padding: {pad}pt 0; border-top: 0.6pt solid #e3e5e8; }}
 <h1>{html.escape(S['title'])}</h1>
 <div class="sub">{html.escape(S['sub'])}</div>
 <div class="imgs">
-<figure><img src="hero.jpg"><figcaption>3D view from the flyover (terrain 1.3× exaggerated)</figcaption></figure>
+<figure><img src="hero.jpg"><figcaption>{html.escape(hero_cap)}</figcaption></figure>
 <figure><img src="map.jpg"><figcaption>{html.escape(S['map_caption'])}</figcaption></figure>
 <figure><img class="contain" src="slope.png"><figcaption class="key">Slope<i style="background:#78be6e"></i>&lt;15%<i style="background:#f0c85a"></i>15–30%<i style="background:#d76e50"></i>30%+</figcaption></figure>
 </div>
@@ -44,11 +48,11 @@ td {{ padding: {pad}pt 0; border-top: 0.6pt solid #e3e5e8; }}
 <div class="disc"><b>Disclaimers.</b> {html.escape(S['disclaimer'])}</div>
 </div></body></html>"""
 open(os.path.join(work, 'sheet.html'), 'w').write(page)
-js = f"""const {{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:816,height:1056}}}});
+js = f"""const {{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{PXW},height:{PXH}}}}});
 await p.goto('file://{work}/sheet.html');await p.waitForTimeout(400);
 const h=await p.evaluate(()=>document.querySelector('.wrap').scrollHeight);
-await p.pdf({{path:'{OUT}',format:'Letter',printBackground:true,pageRanges:'1'}});await b.close();
-if(h>1056){{console.error('sheet too long: '+h+' px');process.exit(4);}}console.log('sheet height',h);}})();"""
+await p.pdf({{path:'{OUT}',format:'{PH}',printBackground:true,pageRanges:'1'}});await b.close();
+if(h>{PXH}){{console.error('sheet too long: '+h+' px');process.exit(4);}}console.log('sheet height',h);}})();"""
 env = dict(os.environ, NODE_PATH=subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip())
 r = subprocess.run(['node', '-e', js], env=env)
 subprocess.run(['rm', '-rf', work])

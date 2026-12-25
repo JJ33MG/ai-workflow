@@ -45,7 +45,10 @@ def black(p, dur):
     return [s for s in segs if not (s[1] <= 1.0 or s[0] >= dur - 1.2)]
 
 
+ovp = os.path.join(D, 'overlay.json')
+TOTAL = (json.load(open(ovp)).get('film') or {}).get('total', 46) if os.path.exists(ovp) else 46     # film look v2 says how long it is
 for name, (w, h, dur) in VIDS.items():
+    dur = TOTAL if dur == 46 else dur
     p = os.path.join(D, name)
     if not os.path.exists(p):
         fails.append(f'{name} missing'); continue
@@ -103,7 +106,6 @@ for w in ('owner', 'mail_addr', 'name_care'):
 if has_owner_note(f.get('legal_desc')): fails.append('owner or mobile-home note in facts.json legal_desc (names of people): run it through clean_legal_desc')
 
 # 25 Dec: a flyover made with --public-sample is published as a marketing example: no street name, no value
-ovp = os.path.join(D, 'overlay.json')
 if os.path.exists(ovp):
     ov = json.load(open(ovp))
     rep['public_sample'] = bool(ov.get('public_sample'))

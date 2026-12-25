@@ -47,10 +47,10 @@ def area_text(m2):
 
 
 def area_long(m2):
-    """18,517 m² (1 ha 85 a 17 ca · 4.58 acres): the way a Belgian deed writes it, and acres for a foreign buyer."""
+    """18,517 m² (1 ha 85 a 17 ca): the way a Belgian deed writes it. Metric only."""
     n = round(m2)
     ha, a, ca = n // 10000, n % 10000 // 100, n % 100
-    return f"{n:,} m² ({f'{ha} ha ' if ha else ''}{a} a {ca:02d} ca · {m2 / ACRE:.2f} acres)"
+    return f"{n:,} m² ({f'{ha} ha ' if ha else ''}{a} a {ca:02d} ca)"
 
 
 def dist_text(m):
@@ -135,29 +135,72 @@ def share_by(parcel, items):
 NO_ACCESS_MORF = {101, 107, 108, 113, 114, 116, 130}
 
 
-def frontage(parcel, roads, reach=12):
-    """Boundary length within `reach` of a public road's centreline (GRB Wegsegment: (line, street name, morphology)).
-    A Flemish cadastral parcel ends at the public domain, so the centreline lies a few metres outside it."""
+def front_pieces(parcel, roads, reach=12, neighbours=()):
+    """The pieces of the boundary that lie ALONG a public road: within `reach` of a centreline, running the same way
+    as the road (within 50 degrees), with nothing but public domain between them and the road. So the first metres of
+    a side line that leaves the road do not count, and neither does a boundary behind somebody else's lot (the notch
+    around a neighbour's house plot). `roads`: (line, street name, morphology); `neighbours`: the other cadastral
+    parcels around. Returns [(LineString, street name or None)], each at most 3 m long."""
+    from shapely.geometry import LineString, Point
+    from shapely.ops import nearest_points, unary_union
     ok = [(g, None if str(n or '').strip().lower() in ('', 'nvt', 'ng', 'none') else fix_text(n)) for g, n, morf in roads
           if morf not in NO_ACCESS_MORF and g.distance(parcel) < reach + 18]
     if not ok:
-        return {'frontage_m': 0.0, 'access_road': None, 'access_roads': []}
-    from shapely.ops import unary_union
-    ring = parcel.exterior
-    total = ring.intersection(unary_union([g for g, _ in ok]).buffer(reach)).length
-    by = {}
+        return []
+    parts = []
     for g, n in ok:
+        parts += [(q, n) for q in getattr(g, 'geoms', [g]) if q.geom_type == 'LineString' and q.length > 0]
+    others = [o for o in neighbours if o.intersection(parcel).area < 0.5 * min(o.area, parcel.area)]
+    block = unary_union(others) if others else None
+    cs = list(parcel.exterior.coords)
+    out = []
+    for (ax, ay), (bx, by) in zip(cs, cs[1:]):
+        L = math.hypot(bx - ax, by - ay)
+        if L < 0.05:
+            continue
+        k = max(1, math.ceil(L / 3.0))
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        for i in range(k):
+            p0 = (ax + (bx - ax) * i / k, ay + (by - ay) * i / k); p1 = (ax + (bx - ax) * (i + 1) / k, ay + (by - ay) * (i + 1) / k)
+            m = Point((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+            for d, g, n in sorted(((q.distance(m), q, n) for q, n in parts), key=lambda t: t[0]):
+                if d > reach:
+                    break
+                s_ = g.project(m)
+                r0, r1 = g.interpolate(max(0, s_ - 2)), g.interpolate(min(g.length, s_ + 2))
+                rl = math.hypot(r1.x - r0.x, r1.y - r0.y)
+                if rl > 0 and abs(ux * (r1.x - r0.x) + uy * (r1.y - r0.y)) / rl < 0.64:
+                    continue                                # runs away from this road: a side line
+                q = nearest_points(g, m)[0]
+                way = LineString([m, q])
+                if way.length > 0.6:
+                    way = LineString([way.interpolate(0.3), q])
+                    if way.intersection(parcel).length > 0.5 or (block is not None and way.intersection(block).length > 0.5):
+                        continue                            # the lot itself or a neighbour's lies in between
+                out.append((LineString([p0, p1]), n))
+                break
+    return out
+
+
+def frontage(parcel, roads, reach=12, neighbours=()):
+    """Road frontage: the boundary length along a public road (front_pieces()), and the streets it lies on (GRB
+    Wegsegment). A Flemish cadastral parcel ends at the public domain, so the centreline lies a few metres outside it."""
+    pcs = front_pieces(parcel, roads, reach, neighbours)
+    if not pcs:
+        return {'frontage_m': 0.0, 'access_road': None, 'access_roads': []}
+    by = {}
+    for g, n in pcs:
         if n:
-            by[n] = by.get(n, 0) + ring.intersection(g.buffer(reach)).length
+            by[n] = by.get(n, 0) + g.length
     names = [n for n, L in sorted(by.items(), key=lambda x: -x[1]) if L > 5]
-    return {'frontage_m': round(float(total), 1), 'access_road': names[0] if names else None, 'access_roads': names[:2]}
+    return {'frontage_m': round(float(sum(g.length for g, _ in pcs)), 1), 'access_road': names[0] if names else None, 'access_roads': names[:2]}
 
 
-def frontage_edge(parcel, roads, reach=12):
+def frontage_edge(parcel, roads, reach=12, neighbours=()):
     """The boundary pieces that count as frontage (the film highlights them), or None."""
     from shapely.ops import unary_union
-    ok = [g for g, n, morf in roads if morf not in NO_ACCESS_MORF and g.distance(parcel) < reach + 18]
-    return parcel.exterior.intersection(unary_union(ok).buffer(reach)) if ok else None
+    pcs = front_pieces(parcel, roads, reach, neighbours)
+    return unary_union([g for g, _ in pcs]) if pcs else None
 
 
 def frontage_reach(radius_m):
@@ -218,6 +261,16 @@ ZONES_SHORT = {
 }
 
 
+def zone_singular(nl):
+    """The gewestplan legend names its zones in the plural ('agrarische gebieden'); one lot lies in one
+    'agrarisch gebied'. Unknown names are returned as they are."""
+    t = re.sub(r'\s+', ' ', str(nl or '').strip())
+    for a, b in ((r'gebieden\b', 'gebied'), (r'waardevolle agrarische gebied', 'waardevol agrarisch gebied'), (r'agrarische gebied', 'agrarisch gebied'),
+                 (r'woonparken', 'woonpark'), (r'bufferzones', 'bufferzone'), (r'natuurreservaten', 'natuurreservaat'), (r'waterwegen', 'waterweg')):
+        t = re.sub(a, b, t)
+    return t
+
+
 def zoning_short(nl):
     k = re.sub(r'\s+', ' ', str(nl or '').strip().lower())
     return ZONES_SHORT.get(k) or ZONES_EN.get(k)
@@ -270,6 +323,7 @@ def flood_summary(fl):
         parts.append(f"watergevoelig openruimtegebied (building ban): {pct(fl['wor'])}")
     sheet = ' · '.join(parts) + f". {fl.get('points', '?')} sample points. Background maps: not the P-score or G-score."
     if share >= 0.005:
+        sheet = f'{pct(share)} of the lot is on at least one of the maps. ' + sheet       # the figure the film shows
         return {'share': share, 'card_v': f'≈ {pct(share)} flood-prone', 'card_s': f'Open VMM maps · official P-score: {WATERINFO.split("/")[0]}', 'sheet': sheet}
     return {'share': 0, 'card_v': 'Not on the open flood maps', 'card_s': f'NOG/ROG maps · official P-score: {WATERINFO.split("/")[0]}', 'sheet': sheet}
 
@@ -432,8 +486,44 @@ def overlay(f, cards, public_sample=False):
 
 
 # =================================================================== pure: the texts of the edited film (film_v2.py)
-V2_SHOTS = {'zoning': 'D', 'nature': 'D', 'water': 'D'}             # our extra moments sit in the shot of the flood moment
-V2_DROP = ['elevation', 'water', 'nature', 'school']                 # left out first when the 46 s are too full
+# Which shot a moment sits in. A the opening, B from above (size, frontage), C the first look around (terrain, flood
+# map, water), D the other side (bestemming, nature, right of pre-emption, school), E the pull-back (papers, closing).
+V2_SHOTS = {'title': 'A', 'size': 'B', 'frontage': 'B', 'gentle': 'C', 'elevation': 'C', 'flood': 'C', 'water': 'C',
+            'zoning': 'D', 'nature': 'D', 'preempt': 'D', 'school': 'D', 'request': 'E', 'summary': 'E'}
+V2_DROP = ['elevation', 'school', 'water', 'preempt', 'nature']      # left out first when even the longest film is too full
+V2_SPOT = 0.16          # a house lot between other houses: the ground further than 2-5 lot radii away is 16% darker, so the eye finds the lot
+V2_TOTAL = (46.0, 66.0)                                              # the film is as long as its moments need, within this
+
+# What a zone means for a buyer, in one plain line. Only for zones whose rule is the same everywhere (KB 28 Dec 1972);
+# any other zone gets no such line.
+ZONES_PLAIN = {
+    'woongebieden': 'Zoned for housing.',
+    'woongebieden met landelijk karakter': 'Zoned for housing and for farms.',
+    'woonparken': 'Zoned for housing on large green lots.',
+    'woonuitbreidingsgebieden': 'Reserved for housing later. Not building land yet.',
+    'agrarische gebieden': 'Zoned for farming, not for housing.',
+    'landschappelijk waardevolle agrarische gebieden': 'Zoned for farming, and the landscape is protected.',
+    'natuurgebieden': 'Zoned as nature. Not building land.',
+    'natuurgebieden met wetenschappelijke waarde of natuurreservaten': 'Zoned as a nature reserve. Not building land.',
+    'bosgebieden': 'Zoned as forest. Not building land.',
+    'parkgebieden': 'Zoned as park. Not building land.',
+    'industriegebieden': 'Zoned for industry.',
+}
+# two words for a label drawn on the land
+ZONES_LABEL = {'01': 'housing', '02': 'public use', '04': 'recreation', '07': 'nature', '08': 'forest', '09': 'farmland', '10': 'industry'}
+# The gewestplan's own colours (woongebied red, agrarisch yellow, natuur and bos green, industrie purple, recreatie
+# orange, gemeenschapsvoorzieningen blue), muted so they sit on a photo.
+ZONE_COLORS = {'01': [0.86, 0.36, 0.30], '02': [0.42, 0.62, 0.86], '04': [0.93, 0.62, 0.30], '07': [0.40, 0.70, 0.42], '08': [0.30, 0.58, 0.36],
+               '09': [0.96, 0.84, 0.40], '10': [0.62, 0.46, 0.78]}
+IMPERIAL = re.compile(r"(?<![a-z])(ft|feet|foot|acres?|miles?|mi|sq ?ft|inch(es)?|yards?)(?![a-z])", re.I)
+
+
+def zone_family(z):
+    return str(z.get('code') or '')[:2]
+
+
+def zone_label(z):
+    return f"{pct(z['share'])} {ZONES_LABEL.get(zone_family(z), 'other zone')}"
 
 
 def built_up(f):
@@ -444,73 +534,171 @@ def built_up(f):
     return bool(is_home(f) or f['area_m2'] <= 12000)
 
 
+def pick_total(ms):
+    """film_v2.pick_total() for Flanders: as long as the moments need to be read, plus a little air, between 46 and
+    60 s. (Past 60 s film_v2.schedule() leaves moments out in V2_DROP order; it never shortens one.)"""
+    import film_v2
+    want = film_v2.fixed(ms) + sum(film_v2.need(m) for m in ms)
+    return float(min(V2_TOTAL[1], max(V2_TOTAL[0], math.ceil(want * 1.04))))
+
+
 def moments(f, public_sample=False):
-    """film_v2.moments() for Flanders: one fact at a time, metric, each with its source line. Same ids as the Texas
-    film where the fact is the same (so its shots and drawings work), plus zoning, nature and water."""
+    """film_v2.moments() for Flanders: one fact at a time, metric, plain English with the official Dutch term beside
+    it, each with its source line. Same ids as the Texas film where the fact is the same (so its shots and drawings
+    work), plus what Flanders has: bestemming, protected nature, right of pre-emption, the watercourse, and the
+    papers that are still to be requested."""
     home = is_home(f)
     town = f['municipality']
-    cad = 'Cadastral plan (GRB, Digitaal Vlaanderen)'
+    cad = 'GRB cadastral plan, Digitaal Vlaanderen'
     lidar = 'DHM Vlaanderen II, 1 m lidar' if f.get('dem') == '1m' else 'DHM Vlaanderen I, 5 m height model'
     a = area_text(f['area_m2'])
     b = f.get('buildings') or {}
-    out = [{'id': 'title', 'k': f"{town}, {f['province']} · Belgium", 'v': (f'Home on {a}' if home else f'{a} of land') + f' in {town}', 's': '', 'src': None}]
+    out = [{'id': 'title', 'k': f"{town} · {f['province']}, Belgium", 'v': (f'Home on {a}' if home else f'{a} of land') + f' in {town}', 's': '', 'src': None}]
+
+    # --- size
     if home:
-        out.append({'id': 'size', 'k': 'Lot size', 'v': a, 's': f"with a house of {round(b.get('footprint_m2') or 0):,} m² on the ground", 'src': cad})
+        fp = round(b.get('footprint_m2') or 0)
+        out.append({'id': 'size', 'k': 'Lot size · oppervlakte', 'v': a, 's': f'The house stands on {fp:,} m² of it.' if fp else 'With a house on it.', 'src': cad})
     else:
-        out.append({'id': 'size', 'k': 'Size', 'v': a, 's': 'by the cadastral plan' + ('' if b.get('main') or b.get('annex') else ', no buildings mapped'), 'src': cad})
+        s = (f"{round(f['area_m2']):,} m² on the cadastral plan." if f['area_m2'] >= 10000 else 'Measured on the cadastral plan.')
+        s += ' No building on it.' if not (b.get('main') or b.get('annex')) else f" {(b.get('main') or 0) + (b.get('annex') or 0)} building(s) on it."
+        out.append({'id': 'size', 'k': 'Size · oppervlakte', 'v': a, 's': s, 'src': cad})
+
+    # --- frontage
     fr = f.get('frontage_m') or 0
     kf = 'Street frontage' if home else 'Road frontage'
-    roads = 'GRB road data (Digitaal Vlaanderen)'
+    roads = 'GRB road map, Digitaal Vlaanderen'
     if fr >= 5:
         names = [n for n in (f.get('access_roads') or []) if n]
-        s = ('along the street' if home else 'along the road') if public_sample or not names else 'along ' + ' and '.join(names)
+        s = ('The side of the lot along the street.' if home else 'The sides of the lot along a public road.') if public_sample or not names else 'Along ' + ' and '.join(names) + '.'
         out.append({'id': 'frontage', 'k': kf, 'v': f'≈ {dist_text(fr)}', 's': s, 'src': roads, 'labels': [dist_text(fr)]})
     else:
-        out.append({'id': 'frontage', 'k': kf, 'v': 'None found', 's': 'No mapped public road touches the boundary. Check access.', 'src': roads})
+        out.append({'id': 'frontage', 'k': kf, 'v': 'None found', 's': 'No public road touches the boundary. Check the right of way.', 'src': roads})
+
+    # --- terrain: in flat Flanders the slope and the height are one idea; a real rise gets its own moment
     sl = f['slope']
     share = sl['acres_lt15'] / max(f['outline_acres'], 1e-6)
-    if share >= 0.9:
-        out.append({'id': 'gentle', 'k': 'Lot terrain' if home else 'Terrain', 'v': 'Mostly level', 's': f'{pct(min(share, 1))} of the lot slopes less than 15%', 'src': lidar})
-    elif home:
-        out.append({'id': 'gentle', 'k': 'Lot terrain', 'v': 'Sloping lot' if sl['median_pct'] >= 8 else 'Gently sloping', 's': f"a typical slope of {sl['median_pct']:.0f}%", 'src': lidar})
-    else:
-        out.append({'id': 'gentle', 'k': 'Gentle ground', 'v': f"≈ {area_text(sl['acres_lt15'] * ACRE)}", 's': 'slope less than 15%; the rest is steeper', 'src': lidar})
     e = f['elev_m']
     rise = e[1] - e[0]
     ev = f'{e[0]:.0f} m' if round(e[0]) == round(e[1]) else f'{e[0]:.0f}–{e[1]:.0f} m'
+    kt = 'Lot terrain' if home else 'Terrain'
     if rise < 6:
-        out.append({'id': 'elevation', 'k': 'Elevation', 'v': ev, 's': 'above sea level; nearly flat across the lot', 'src': lidar})
+        flat = 'Level ground' if share >= 0.9 else ('Sloping lot' if sl['median_pct'] >= 8 else 'Gently sloping')
+        out.append({'id': 'gentle', 'k': kt, 'v': flat, 's': f"{ev} above sea level, " + ('nearly flat.' if share >= 0.9 else f"a typical slope of {sl['median_pct']:.0f}%."), 'src': lidar})
     else:
-        out.append({'id': 'elevation', 'k': 'Elevation', 'v': ev, 's': f'a rise of {rise:.0f} m across the lot', 'src': lidar, 'labels': ['Low point', 'High point']})
+        if share >= 0.9:
+            out.append({'id': 'gentle', 'k': kt, 'v': 'Mostly level', 's': f'{pct(min(share, 1))} of the lot slopes less than 15%.', 'src': lidar})
+        elif home:
+            out.append({'id': 'gentle', 'k': kt, 'v': 'Sloping lot' if sl['median_pct'] >= 8 else 'Gently sloping', 's': f"A typical slope of {sl['median_pct']:.0f}%.", 'src': lidar})
+        else:
+            out.append({'id': 'gentle', 'k': 'Gentle ground', 'v': f"≈ {area_text(sl['acres_lt15'] * ACRE)}", 's': 'Slopes less than 15%. The rest is steeper.', 'src': lidar})
+        out.append({'id': 'elevation', 'k': 'Elevation', 'v': ev, 's': f'A rise of {rise:.0f} m across the lot.', 'src': lidar, 'labels': ['Low point', 'High point']})
+
+    # --- flood: the open background maps, never called the score
     fs = flood_summary(f.get('flood'))
-    vmm = 'VMM flood maps (NOG, ROG)'
+    vmm = 'VMM flood maps (NOG, ROG), sampled at points'
+    not_score = 'Not the official P-score or G-score.'
     if fs['share'] is None:
-        out.append({'id': 'flood', 'k': 'Flood maps', 'v': 'Not available', 's': "The map service did not answer. The official P-score is on waterinfo.vlaanderen.be.", 'src': vmm})
+        out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': 'Not available', 's': 'The map service did not answer. ' + not_score, 'src': 'VMM flood maps'})
     elif fs['share'] >= 0.005:
-        out.append({'id': 'flood', 'k': 'Flood maps', 'v': f"{pct(fs['share'])} flood-prone", 's': 'on the open maps. The official P-score is on waterinfo.vlaanderen.be.', 'src': vmm})
+        out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': f"{pct(fs['share'])} flood-prone",
+                    's': 'In blue: ground that floods by nature (van nature overstroombaar). ' + not_score, 'src': vmm})
     else:
-        out.append({'id': 'flood', 'k': 'Flood maps', 'v': 'Not on the flood maps', 's': 'of past and natural flooding. The official P-score is on waterinfo.vlaanderen.be.', 'src': vmm})
+        out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': 'Not on the flood maps',
+                    's': 'Neither as flood-prone by nature nor as flooded since 1988. ' + not_score, 'src': vmm})
+
+    # --- water
+    w = f.get('water') or {}
+    if w.get('name') and w.get('distance_m', 9e9) <= 500:
+        d = w['distance_m']
+        cls = _water_class(w.get('category'))
+        art = 'A ' + cls if cls != 'watercourse' else 'A watercourse'
+        m = {'id': 'water', 'k': 'Water · waterloop', 'v': w['name'], 's': f"{art}, " + ('on the boundary.' if d <= 5 else f"{dist_text(d)} from the boundary."),
+             'src': 'Vlaamse Hydrografische Atlas (GRB)'}
+        m['labels'] = [w['name']] if d <= 40 else [f"{w['name']}, {dist_text(d)}"]
+        out.append(m)
+
+    # --- bestemming
     zm = zoning_main(f.get('zoning'))
     if zm:
-        out.append({'id': 'zoning', 'k': 'Zoning', 'v': zoning_short(zm['nl']) or 'See the gewestplan', 's': f"gewestplan: {zm['nl']}" + (f", {pct(zm['share'])} of the lot" if zm['mixed'] else ''),
-                    'src': 'Gewestplan (Departement Omgeving)'})
-    sch = ((f.get('near') or {}).get('schools') or [])
-    w = f.get('water') or {}
-    if home:
-        if sch:
-            out.append({'id': 'school', 'k': 'Nearest school', 'v': f'{dist_text(sch[0][1])} away', 's': f'{sch[0][0]}, in a straight line', 'src': 'POI service (Onderwijs Vlaanderen)'})
-    elif f.get('nature'):
+        g = sorted(f['zoning']['gewestplan'], key=lambda x: -x['share'])
+        plain = ZONES_PLAIN.get(re.sub(r'\s+', ' ', zm['nl'].strip().lower()), '')
+        m = {'id': 'zoning', 'k': 'Zoning · bestemming', 'v': zoning_short(zm['nl']) or 'See the gewestplan', 'src': 'Gewestplan, Departement Omgeving'}
+        if zm['mixed']:
+            rest = g[1]
+            m['s'] = f"Gewestplan: {pct(zm['share'])} {zone_singular(zm['nl'])}, {pct(rest['share'])} {zone_singular(rest['nl'])}."
+            m['labels'] = [zone_label(z) for z in g[:2]]
+        else:
+            m['s'] = f"Gewestplan: {zone_singular(zm['nl'])}. " + plain
+        m['s'] = m['s'].strip()
+        if f['zoning'].get('rup'):
+            m['s'] += ' A newer plan (RUP) also applies.'
+        out.append(m)
+
+    # --- nature, and the right of pre-emption that often comes with it
+    if f.get('nature'):
         n = sorted(f['nature'], key=lambda x: -x['share'])[0]
-        out.append({'id': 'nature', 'k': 'Protected nature', 'v': NATURE_EN.get(n['kind'], n['kind']), 's': f"{pct(n['share'])} of the lot; rules on its use apply", 'src': 'Nature layers (ANB, via Mercator)'})
-    elif w.get('name') and w.get('distance_m', 9e9) <= 500:
-        out.append({'id': 'water', 'k': 'Water nearby', 'v': w['name'], 's': 'on the boundary' if w['distance_m'] <= 5 else f"{dist_text(w['distance_m'])} from the boundary", 'src': 'Vlaamse Hydrografische Atlas (GRB)'})
+        full = {'VEN': 'Vlaams Ecologisch Netwerk: nature comes first on that part.',
+                'Habitat': 'A European habitat area (habitatrichtlijngebied).',
+                'Bird': 'A European bird area (vogelrichtlijngebied).',
+                'Grassland': 'Historisch permanent grasland: it may not be ploughed freely.'}.get(n['kind'], 'Rules on its use apply.')
+        out.append({'id': 'nature', 'k': 'Protected nature' + (' · VEN' if n['kind'] == 'VEN' else ''),
+                    'v': f"{pct(n['share'])} lies in the VEN" if n['kind'] == 'VEN' else f"{pct(n['share'])} {NATURE_EN.get(n['kind'], n['kind'])}",
+                    's': full, 'src': 'Nature layers, ANB (via Mercator)'})
+    pre = f.get('preemption') or []
+    if pre:
+        who = 'The Flemish Region' if re.search(r'ecologisch|natuur', pre[0], re.I) else 'A public body'
+        out.append({'id': 'preempt', 'k': 'Voorkooprecht · right of pre-emption', 'v': f'{who} may buy first',
+                    's': (f"On {pct(f['preemption_share'])} of the lot, when" if 0 < (f.get('preemption_share') or 0) < 0.95 else 'When')
+                         + f" it is sold, at the agreed price. Theme: {pre[0]}.", 'src': 'Recht van Voorkoop (RVV), Digitaal Vlaanderen'})
+
+    # --- school (a home)
+    sch = ((f.get('near') or {}).get('schools') or [])
+    if home and sch:
+        out.append({'id': 'school', 'k': 'Nearest school', 'v': f'{dist_text(sch[0][1])} away', 's': f'{sch[0][0]}, in a straight line.', 'src': 'POI service, Onderwijs Vlaanderen',
+                    'labels': [f'School, {dist_text(sch[0][1])}']})
+
+    # --- the papers nobody can read from open data: named, with the office
+    papers = ['Overstromingsrapport (P-score, G-score)', 'Bodemattest (OVAM)', 'Stedenbouwkundig uittreksel (gemeente)']
+    if home:
+        papers.append('EPC and asbestattest (seller)')
+    out.append({'id': 'request', 'k': 'Still to request · aan te vragen', 'v': 'Not in open data', 's': '\n'.join(papers), 'src': 'Each is requested from the office in brackets.', 'src_plain': True})
+
     line = (f'A home on {a} in {town}' if home else f'{a} in {town}' + (f', with {dist_text(fr)} of road frontage' if fr >= 5 else ''))
     out.append({'id': 'summary', 'k': '', 'v': line + '.', 's': '', 'src': None})
     return out
 
 
+def show_for(m, f, sc, geo):
+    """film_v2.extra_show() for Flanders: what a moment draws on the land. `geo` is what be_order.local_geo() gives
+    (local metres): frontage, flood_mask, zones, nature_mask, preempt_mask, water {lines, near_xy}, school_xy."""
+    geo = geo or {}
+    i = m['id']
+    lab = m.get('labels') or []
+    if i == 'flood' and geo.get('flood_mask') and '%' in m['v']:
+        return {'kind': 'tint', 'channel': 'flood'}
+    if i == 'zoning' and geo.get('zones') and len(geo['zones']) > 1 and lab:
+        z = geo['zones'][:2]
+        return {'kind': 'tint', 'channel': 'zones', 'colors': [ZONE_COLORS.get(x['family'], [0.8, 0.8, 0.8]) for x in z],
+                'marks': [{'xy': x['xy'], 'label': l} for x, l in zip(z, lab)]}
+    if i == 'nature' and geo.get('nature_mask'):
+        return {'kind': 'tint', 'channel': 'nature'}
+    if i == 'preempt' and geo.get('preempt_mask'):
+        return {'kind': 'tint', 'channel': 'preempt'}
+    if i == 'water' and lab and geo.get('water'):
+        w = geo['water']
+        if w.get('lines') and (f.get('water') or {}).get('distance_m', 9e9) <= 40:
+            return {'kind': 'water', 'lines': w['lines'], 'at': w.get('near_xy'), 'label': lab[0]}
+        if w.get('near_xy'):
+            return {'kind': 'town', 'xy': w['near_xy'], 'label': lab[0]}
+    if i == 'school' and lab and geo.get('school_xy'):
+        return {'kind': 'town', 'xy': geo['school_xy'], 'label': lab[0]}
+    return None
+
+
 def fact_check(ov, f):
-    """film_v2.fact_check() for Flanders: derives each moment's figure again from facts.json; returns what differs."""
+    """film_v2.fact_check() for Flanders: derives each moment's figure again from facts.json; returns what differs.
+    Also: no text of a Flemish film is in feet, acres or miles."""
     ms = [dict(ov.get('title') or {}, id='title', k=ov['loc']['k'], v=ov['loc']['t'], s=ov['loc']['s'])] + list(ov['cards']) + [dict(ov.get('summary') or {}, id='summary', k='', v=ov['end'], s='')]
     by = {m['id']: m for m in ms}
     bad = []
@@ -523,37 +711,58 @@ def fact_check(ov, f):
     want('title', a); want('size', a); want('summary', a); want('title', f['municipality'], 'k'); want('title', 'Belgium', 'k')
     fr = f.get('frontage_m') or 0
     want('frontage', dist_text(fr) if fr >= 5 else 'None found')
+    e = f['elev_m']
     if 'gentle' in by and by['gentle']['v'].startswith('≈'):
         want('gentle', area_text(f['slope']['acres_lt15'] * ACRE))
-    if 'elevation' in by:
-        want('elevation', f"{f['elev_m'][0]:.0f}"); want('elevation', f"{f['elev_m'][1]:.0f}")
+    for mid in ('gentle', 'elevation'):
+        m = by.get(mid)
+        if m and (mid == 'elevation' or 'above sea level' in (m.get('s') or '')):
+            want(mid, f"{e[0]:.0f}", 's' if mid == 'gentle' else 'v'); want(mid, f"{e[1]:.0f}", 's' if mid == 'gentle' else 'v')
     fs = flood_summary(f.get('flood'))
     if 'flood' in by:
         if fs['share']:
             want('flood', pct(fs['share']))
         elif '%' in by['flood']['v']:
             bad.append('flood: a share is shown but the open maps show none on the lot')
-        want('flood', 'P-score', 's')
+        want('flood', 'Not the official P-score or G-score', 's')
+        if re.search(r'\bsafe\b|no (flood )?risk', (by['flood']['v'] + ' ' + by['flood']['s']).lower()):
+            bad.append('flood: the open maps never say safe')
     zm = zoning_main(f.get('zoning'))
     if 'zoning' in by and zm:
-        want('zoning', zm['nl'], 's')
+        want('zoning', zone_singular(zm['nl']), 's')
+        if zm['mixed']:
+            want('zoning', pct(zm['share']), 's')
     if 'school' in by:
         want('school', f['near']['schools'][0][0], 's'); want('school', dist_text(f['near']['schools'][0][1]))
     if 'nature' in by:
-        want('nature', pct(sorted(f['nature'], key=lambda x: -x['share'])[0]['share']), 's')
+        want('nature', pct(sorted(f['nature'], key=lambda x: -x['share'])[0]['share']))
+    if 'preempt' in by:
+        if not f.get('preemption'):
+            bad.append('preempt: a right of pre-emption is shown but none is in facts.json')
+        else:
+            want('preempt', f['preemption'][0], 's')
+            if 0 < (f.get('preemption_share') or 0) < 0.95:
+                want('preempt', pct(f['preemption_share']), 's')
     if 'water' in by:
         want('water', f['water']['name'])
+        if f['water']['distance_m'] > 5:
+            want('water', dist_text(f['water']['distance_m']), 's')
+    if 'request' in by:
+        want('request', 'Bodemattest', 's'); want('request', 'P-score', 's')
     for m in ms:
         if m['id'] not in ('title', 'summary') and not m.get('src'):
             bad.append(f"{m['id']}: no source line")
+    for t in overlay_texts(ov):
+        if IMPERIAL.search(t):
+            bad.append(f'not metric: "{t}"')
     return bad
 
 
 def credits_v2(f, ve=1.0, public_sample=False):
     yr = '20' + f['imagery']['layer'][6:8] if f.get('imagery', {}).get('layer') else ''
-    c1 = [f"Digitaal Vlaanderen (orthophoto {yr}, DHM Vlaanderen II, GRB)".replace(' ,', ','), 'Cadastral plan: FPS Finance', 'VMM flood maps', 'Departement Omgeving (DSI)',
+    c1 = [f"Digitaal Vlaanderen (orthophoto {yr}, DHM Vlaanderen II, GRB)".replace(' ,', ','), 'FPS Finance (cadastral plan)', 'VMM', 'Departement Omgeving', 'ANB',
           'Gratis open data licentie Vlaanderen']
-    c2 = ["The boundary is the cadastral plan outline, not a surveyor's measurement", 'The flood maps are not the official P- or G-score']
+    c2 = ['The boundary is the cadastral plan, not a survey', 'The flood map is not the P- or G-score']
     if ve > 1.001:
         c2.append(f'Terrain height exaggerated {ve:.1f}×')
     return ['Sources: ' + ' · '.join(c1), ' · '.join(c2), 'Film by PlotFlight']
@@ -646,6 +855,7 @@ def sheet_meta(f, map_span_m):
     where = f"{a_.get('street')} {a_.get('number')}, {f['municipality']}" if is_home(f) and adr else f"{f['municipality']}, {f['province']} (Belgium)"
     return {'title': (f"Home on {area_text(f['area_m2'])}" if is_home(f) else area_text(f['area_m2'])) + ' · ' + where,
             'sub': f"Property sheet built from Flemish open data on {time.strftime('%d %b %Y')}",
+            'page': 'A4', 'hero_caption': 'The lot as the film shows it (outline: cadastral plan)',
             'map_caption': f"Aerial, {f['imagery']['label']}, north up, ~{map_span_m:.0f} m across",
             'disclaimer': "The boundary is the cadastral plan outline (GRB), not a surveyor's measurement. The flood maps are open background maps, not the P-score or G-score. "
                           "Zoning is read from the digital plans; only the municipality's stedenbouwkundig uittreksel is binding. Not a valuation and not legal advice. "
@@ -731,9 +941,33 @@ def _soft(fn, default=None):
         return default
 
 
-def flood_sample(poly):
-    """VMM flood maps at ~40 points in the parcel (the service has no vector download): shares per map."""
-    pts = sample_points(poly, 40)
+def flood_points(area_m2):
+    """How many points the flood maps are asked at: about 40 on a house lot, up to 110 on a field (a point every ~16 m
+    on 3 ha), so the shares are finer and the film can tint the flood-prone part."""
+    return int(max(40, min(110, round(area_m2 / 250))))
+
+
+def prone_cells(pts, flags, parcel):
+    """The flood-prone part as a shape: the grid cell of every sample point that is flood-prone, joined, corners
+    rounded, cut to the parcel. It is as exact as the points are: a cell is `step` across. None when nothing is prone."""
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+    hit = [p for p, fl in zip(pts, flags) if fl]
+    if not hit:
+        return None
+    xs = sorted({round(x, 3) for x, _ in pts})
+    step = min((b - a for a, b in zip(xs, xs[1:]) if b - a > 0.01), default=math.sqrt(parcel.area / max(len(pts), 1)))
+    h = step / 2 + 0.01
+    g = unary_union([box(x - h, y - h, x + h, y + h) for x, y in hit])
+    g = g.buffer(step * 0.35).buffer(-step * 0.7).buffer(step * 0.35)        # round the stair steps, drop single spikes
+    g = g.intersection(parcel)
+    return None if g.is_empty else g
+
+
+def flood_sample(poly, keep=None):
+    """VMM flood maps at 40-110 points in the parcel (the service has no vector download): shares per map. `keep`
+    (a dict) receives 'flood_l72': the flood-prone part as a shape, for the film's tint."""
+    pts = sample_points(poly, flood_points(poly.area))
     layers = 'NatOverstrGeb,RecOvstrGeb,OvstrGebOeverZ'
 
     def one(p):
@@ -757,7 +991,10 @@ def flood_sample(poly):
     for h in hits:
         for lab in h['nog']:
             nog[lab] = nog.get(lab, 0) + 1 / n
-    prone = sum(1 for h in hits if h['rog'] or h['des'] or any(nog_prone(l) for l in h['nog'])) / n
+    flags = [bool(h['rog'] or h['des'] or any(nog_prone(l) for l in h['nog'])) for h in hits]
+    prone = sum(flags) / n
+    if keep is not None:
+        keep['flood_l72'] = prone_cells(pts, flags, poly)
     return {'status': 'sampled', 'points': n, 'nog': {k: round(v, 3) for k, v in sorted(nog.items(), key=lambda x: -x[1])},
             'rog': round(sum(h['rog'] for h in hits) / n, 3), 'designated': round(sum(h['des'] for h in hits) / n, 3), 'prone': round(prone, 3)}
 
@@ -808,15 +1045,17 @@ def gather(key, sc=None):
 
     def roads():
         segs = [(g, p.get('LSTRNM') if str(p.get('LSTRNM') or 'nvt') not in ('nvt', 'ng') else p.get('RSTRNM'), p.get('MORF')) for p, g in wfs(G, 'GRB:Wegsegment', _box(poly, 60))]
-        geo['frontage_l72'] = frontage_edge(poly, segs, frontage_reach(rp))
-        return frontage(poly, segs, frontage_reach(rp))
+        nb = [g for p, g in wfs(G, 'GRB:ADP', _box(poly, 30)) if p.get('CAPAKEY') != P['capakey']]
+        geo['frontage_l72'] = frontage_edge(poly, segs, frontage_reach(rp), nb)
+        return frontage(poly, segs, frontage_reach(rp), nb)
 
     def water():
         """The watercourse to name: one on the boundary before one further off, and of those the highest category
         with a name (the Zwalmbeek before the nameless ditch beside it)."""
         rank = lambda cat: next((i for i, w in enumerate(('bevaarbaar', 'eerste', 'tweede', 'derde')) if w in str(cat or '').lower()), 9)
+        segs = wfs(G, 'GRB:WLAS', _box(poly, 600))
         c = sorted(((g.distance(poly) > 15, not fix_text(p.get('NAAM')), rank(p.get('LBLCATC')) if g.distance(poly) <= 15 else 0, g.distance(poly), p)
-                    for p, g in wfs(G, 'GRB:WLAS', _box(poly, 600))), key=lambda t: t[:4])
+                    for p, g in segs), key=lambda t: t[:4])
         if not c:
             return {}
         far, noname, _, d, p = c[0]
@@ -824,12 +1063,17 @@ def gather(key, sc=None):
             named = [t for t in c if not t[1]]
             if named:
                 d, p = min((t[3], i) for i, t in enumerate(named))[0], named[min((t[3], i) for i, t in enumerate(named))[1]][4]
-        return {'name': fix_text(p.get('NAAM')) or None, 'category': fix_text(p.get('LBLCATC')), 'distance_m': round(d, 1)}
+        name = fix_text(p.get('NAAM')) or None
+        # its course near the lot, for the film: every segment with the same name (or the one segment when nameless)
+        course = [g for pp, g in segs if pp is p or (name and fix_text(pp.get('NAAM')) == name)]
+        geo['water_l72'] = unary_union(course).intersection(poly.buffer(max(4 * rp, 250)))
+        return {'name': name, 'category': fix_text(p.get('LBLCATC')), 'distance_m': round(d, 1)}
 
     def zoning():
         gw = [(g, (fix_text(p.get('svnaam')), p.get('legende'), fix_text(p.get('naam')))) for p, g in wfs(M, 'lu:lu_gwp_gv', _box(poly, 2))]
         sh = share_by(poly, gw)
         gp = [{'code': k[1], 'nl': k[0], 'share': v, 'plan': k[2]} for k, v in sh.items() if v >= 0.01]
+        geo['zones_l72'] = [(z['code'], unary_union([g for g, k in gw if k[1] == z['code'] and k[0] == z['nl']]).intersection(poly)) for z in gp]
         ov = [fix_text(p.get('svnaam')) for p, g in wfs(M, 'lu:lu_gwp_ov', _box(poly, 2)) if g.intersection(poly).area > 0.02 * poly.area]
         rup = []
         for lay in ('lu:lu_gemrup_gv', 'lu:lu_prorup_gv', 'lu:lu_gewrup_gv'):
@@ -840,13 +1084,17 @@ def gather(key, sc=None):
         return {'status': 'ok', 'gewestplan': gp, 'overlays': sorted(set(x for x in ov if x)), 'rup': sorted(rup, key=lambda r: -r['share'])}
 
     def nature():
-        out = []
+        out, shapes = [], {}
         for lay, kind, nm in (('ps:ps_ven', 'VEN', 'naam'), ('ps:ps_hbtrl', 'Habitat', 'naam'), ('ps:ps_vglrl', 'Bird', 'naam'), ('ps:ps_hpg_bsch_grsl', 'Grassland', None)):
             hits = [(g, (fix_text(p.get(nm)) if nm else None, fix_text(p.get('statuut')) if not nm else None)) for p, g in wfs(M, lay, _box(poly, 2))]
             for (name, note), s in share_by(poly, hits).items():
                 if s >= 0.01:
                     out.append({'kind': kind, 'name': name, 'share': s, **({'note': note} if note else {})})
-        return sorted(out, key=lambda x: -x['share'])
+                    shapes.setdefault(kind, []).extend(g for g, _ in hits)
+        out = sorted(out, key=lambda x: -x['share'])
+        if out:                                     # the film tints the layer it names: the largest one
+            geo['nature_l72'] = unary_union(shapes[out[0]['kind']]).intersection(poly)
+        return out
 
     def heritage():
         out = []
@@ -860,10 +1108,16 @@ def gather(key, sc=None):
     def preemption():
         caps = http(GEO + 'RVV/wfs', dict(service='WFS', request='GetCapabilities')).decode('utf8', 'replace')
         themes = re.findall(r'<Name>(RVV:[^<]+)</Name>\s*<Title>([^<]*)</Title>', caps)
-        out = []
+        out, shapes = [], []
         for lay, title in themes:
-            if any(g.intersection(poly).area > 0.01 * poly.area for p, g in wfs(GEO + 'RVV/wfs', lay, _box(poly, 2))):
+            hit = [g for p, g in wfs(GEO + 'RVV/wfs', lay, _box(poly, 2)) if g.intersection(poly).area > 0.01 * poly.area]
+            if hit:
                 out.append(fix_text(title).replace('RVV ', '').replace('Rvv ', ''))
+                if not shapes:
+                    shapes = hit                    # the film shows the first theme it names
+        if shapes:
+            geo['preempt_l72'] = unary_union(shapes).intersection(poly)
+            geo['preemption_share'] = round(min(1.0, geo['preempt_l72'].area / poly.area), 3)
         return out
 
     def subdivision():
@@ -886,13 +1140,16 @@ def gather(key, sc=None):
 
     def near():
         pois = wfs(GEO + 'POI/wfs', 'POI:POI', _box(poly, 5000), limit=8000)
-        sch = {}
+        sch, where = {}, {}
         for p, g in pois:
             if p.get('THEMA') == 'Onderwijs' and p.get('CATEGORIE') in ('Basisonderwijs', 'Secundair onderwijs'):
                 cp = clean_poi(p)
                 d = g.distance(poly)
                 if cp['name'] and (cp['name'] not in sch or d < sch[cp['name']][1]):
                     sch[cp['name']] = [cp['name'], round(d, 0), cp['type']]
+                    where[cp['name']] = g
+        if sch:
+            geo['school_l72'] = where[min(sch.values(), key=lambda x: x[1])[0]]
         reg = None
         if (f.get('buildings') or {}).get('main'):
             reg = {'status': 'ok', 'hits': sorted({fix_text(p.get('POITYPE')) for p, g in pois if p.get('CATEGORIE') == 'Woningkwaliteit' and poly.contains(g)
@@ -922,7 +1179,7 @@ def gather(key, sc=None):
             ('fiscal_date', adp, None), ('_roads', roads, None), ('water', water, None), ('zoning', zoning, {'status': 'failed'}), ('nature', nature, None),
             ('heritage', heritage, None), ('preemption', preemption, None), ('subdivision', subdivision, None), ('soil_files', soil_files, {'status': 'failed'}),
             ('_wor', wor, None), ('_near', near, None), ('agri_region', agri, None), ('address', address, None),
-            ('flood', lambda: flood_sample(poly), {'status': 'failed'}))}
+            ('flood', lambda: flood_sample(poly, geo), {'status': 'failed'}))}
         r = {k: v.result() for k, v in futs.items()}
     rd = r.pop('_roads') or {'frontage_m': 0.0, 'access_road': None, 'access_roads': []}
     nr = r.pop('_near')
@@ -931,6 +1188,8 @@ def gather(key, sc=None):
     if f['flood'].get('status') == 'sampled':
         f['flood']['wor'] = w
     f['near'], f['housing_registers'] = nr if nr else ({}, None)
+    if geo.get('preemption_share') is not None:
+        f['preemption_share'] = geo.pop('preemption_share')
     if geo.get('buildings_200m') is not None:
         f['near']['buildings_200m'] = geo.pop('buildings_200m')
     return f, poly, geo

@@ -186,7 +186,18 @@ property film edited by hand. `--look v1` still makes the old one.
 - `--public-sample` works as before (frontage "along the street", no appraisal moment, no tax line in the credits);
   the leak check now also reads the source lines and the labels drawn on the land.
 
-**Checks**: `python3 test_film_v2.py` (12 tests). `qa.py` adds `film rule:` failures for an order whose overlay.json has
+- Fine print a phone can read (25 Dec, second pass): the source line and the credits were 16-17 px on 16:9, which is
+  7 px on a phone held sideways. The sizes now live in `film_v2.TYPE` (16:9: source 22, credits 21, label on the land
+  27 px) and `type_issues()` fails a film whose fine print would be under 9 px, or a label under 11 px, on a phone
+  (844 px wide sideways, 390 upright). Every label on the land (the town, the frontage length) also lies on a soft dark
+  patch, so it holds on busy ground without a box, and the frontage edge is amber, not white like the outline; its
+  figure stands beside the longest straight stretch, never on the corner of an L-shaped frontage.
+- Length: 46 s. `film_v2.pick_total()` decides it and a region may replace it (Flanders: as long as its moments need,
+  46-66 s); the overlay carries `film.total`, and `render.cjs` (`&T=`), the music, `qa.py` and the bitrate of the copy
+  to send (`make_order.send_kbps`: still under 30 MB) follow it. `film_v2.extra_show()` is the second hook: what a
+  region draws on the land for its own moments.
+
+**Checks**: `python3 test_film_v2.py` (14 tests). `qa.py` adds `film rule:` failures for an order whose overlay.json has
 `film`: reading time, one text at a time, 3-5 shots without a hole, no horizon, the built-up rules, credits that match
 the exaggeration, every figure against facts.json. The frame checks are the same report as before: the parcel inside
 the safe frame in every shot, never under a text, every text and label inside the margins, no label on a text.
@@ -237,15 +248,59 @@ python3 test_be_flanders.py
   build; the kept scene is 38 MB. `--rebuild` and `--refresh-facts` fetch again.
 - `--film` copies no film code. It runs `make_order.main()` on the kept scene with the Texas lookups and texts
   replaced for that run: parcel, imagery plan, elevation lists, UTM zone (`fetch.utm_epsg` is NAD83), facts, the
-  moments and credits of `film_v2.py` (the six cards for `--look v1`), the figure check, the privacy check, the sheet
-  rows and the sheet's title. `qa.py` is started through `be_order.py --qa`, so it checks the figures against the
-  Flemish facts. `test_be_flanders.py` fails when one of the replaced names is gone.
+  moments, credits, length and drawings of `film_v2.py` (the six cards for `--look v1`), the masks, the figure check,
+  the privacy check, the sheet rows and the sheet's title. `qa.py` is started through `be_order.py --qa`, so it checks
+  the figures against the Flemish facts and a public sample against the Flemish privacy rule (street, house number,
+  postcode, parcel key, price). `test_be_flanders.py` fails when one of the replaced names is gone.
 - Language and units: English, metric (m², ha, m, km), the official Dutch term beside its English gloss ("Farmland of
   landscape value" / "landschappelijk waardevolle agrarische gebieden"). A zone we have no gloss for is shown in Dutch
   only. The code has no locale switch; a Dutch film would be a second set of texts in `be_flanders.py`.
 - Scene: Lambert 72 sources, warped to UTM 31N by `prep.py`. The photo is fetched pixel for pixel at 15 cm for the
   near texture (8192 px over 1.24 km = 15.1 cm a texel), 0.6 m for the middle and ~3 m for the far one. The GeoTIFFs
   carry the name ending `prep.py` globs for (`*.jp2`); GDAL reads them by content.
+
+### The Flemish film (rendered 25 Dec; `be_flanders.moments`, `show_for`, `be_order.film_geo`)
+
+What Flanders uniquely has, one idea at a time, plain English with the official Dutch term beside it:
+
+| Shot | Moment | On screen (the Zwalm meadow) | Drawn on the land |
+|---|---|---|---|
+| A | title | Zwalm · East Flanders, Belgium / 2.73 ha of land in Zwalm | the outline |
+| B | size · oppervlakte | 2.73 ha / 27,342 m² on the cadastral plan. No building on it. | a light fill |
+| B | road frontage | ≈ 315 m / Along Gavelink and Zijpgrachtstraat. | the frontage edge in amber with its length |
+| C | terrain | Level ground / 17–20 m above sea level, nearly flat. (a rise of 6 m or more gets the slope and an own elevation moment with low and high point) | – |
+| C | flood map · overstromingskaart | 61% flood-prone / In blue: ground that floods by nature (van nature overstroombaar). Not the official P-score or G-score. | the flood-prone part in hatched blue |
+| C | water · waterloop | Zwalmbeek / A 1st-category watercourse, 7 m from the boundary. | the watercourse as a pale blue line with its name (further than 40 m: an arrow with name and distance) |
+| D | zoning · bestemming | Farmland of landscape value / Gewestplan: 76% landschappelijk waardevol agrarisch gebied, 23% natuurgebied. (one zone: the Dutch name and one plain line, `ZONES_PLAIN`) | a split lot: both zones in the gewestplan's own colours (yellow, green, red…), each with "76% farmland" |
+| D | protected nature · VEN | 23% lies in the VEN / Vlaams Ecologisch Netwerk: nature comes first on that part. | that part in hatched green |
+| D | voorkooprecht · right of pre-emption | The Flemish Region may buy first / On 23% of the lot, when it is sold, at the agreed price. Theme: … | that part in a violet hatch |
+| D | nearest school (a home) | 660 m away / <school>, in a straight line. | an arrow toward it with "School, 660 m" |
+| E | still to request · aan te vragen | Not in open data / Overstromingsrapport (P-score, G-score) · Bodemattest (OVAM) · Stedenbouwkundig uittreksel (gemeente) · a home: EPC and asbestattest (seller) | – |
+| E | closing, then the sources | 2.73 ha in Zwalm, with 315 m of road frontage. | – |
+
+- Length: as long as the moments need at 0.3 s a word, 46-66 s (`pick_total`; the meadow 66 s, the house 60 s). Past
+  66 s moments drop in `V2_DROP` order (elevation, school, water, pre-emption, nature); a moment is never shortened.
+- Shapes: `gather()` keeps what it already downloads (frontage edge, zone polygons, the nature layer, the pre-emption
+  area, the watercourse, the nearest school) and `dossier()` stores it as WGS84 GeoJSON in `work/geo.json`.
+  `film_geo()` turns it into the scene's metres and paints `mask.png` (red gentle ground, green flood-prone, blue
+  nature) and `mask2.png` (red and green the two largest zones, blue pre-emption). No shape, no drawing: the texts stay.
+- Flood tint: the VMM maps can only be asked point by point, so the flood-prone part is the grid cells of the points
+  that are flood-prone (40 points on a house lot, up to 110 on a field: one every ~16 m on 3 ha), drawn with a soft
+  rounded edge, never as stair steps that would look measured. The source line says "sampled at points".
+- Frontage (corrected 25 Dec: the meadow said 395 m, it is 315 m): only boundary that runs along a public road counts
+  (`front_pieces`: within reach of the centreline, within 50° of the road's direction, and nothing but public domain
+  in between, checked against the neighbouring cadastral parcels). Before, the first 25 m of every side line and the
+  boundary behind a neighbour's plot on the road were counted.
+- A house lot between houses (radius under 60 m): the ground further than 2-5 lot radii away is 16% darker
+  (`V2_SPOT`), and the outline a little heavier, so the eye finds the lot. The camera stays at the distance where one
+  screen pixel is one photo pixel (about 330 m for 15 cm), so a 1,200 m² lot fills about a third of the frame height.
+- Metric only: `fact_check` fails any text with feet, acres or miles.
+- A public sample's contact sheet carries no PDF (`contact.py`): the sheet is private (address, parcel key).
+- Time (4 cores, software WebGL, 25 Dec): the meadow's whole order (66 s film, three formats, teaser, stills, sheet,
+  QA) 1,686 s; the house (60 s) 1,236 s. Both QA PASS.
+- Still weak: the opening has no place label (Flanders gives us the municipality, not a town point to draw the way
+  to); a house lot stays small in the frame because the 15 cm photo is shown 1:1; the winter photo has long shadows
+  and bare trees; the flood edge is only as exact as a ~16 m grid of points.
 
 ### Sources (checked 25 Dec 2026 with GetCapabilities)
 
@@ -256,7 +311,7 @@ python3 test_be_flanders.py
 | geo.api.vlaanderen.be | `OMW/wms` · OMWRGB26VL (every year back to 2000; `OMWRGBMRVL` = newest) | winter orthophoto | 15 cm (2026); max 2048 px a request |
 | geo.api.vlaanderen.be | `OMZ/wms` · OMZRGB24VL | summer orthophoto (leaves on) | 40 cm, not used |
 | geo.api.vlaanderen.be | `DHMV/wcs` · DHMVII_DTM_1m, DHMVI_DTM_5m (also DSM 1 m, hillshade 25 cm) | lidar terrain: elevation, slope; 5 m for the far ground | 1 m / 5 m |
-| geo.api.vlaanderen.be | `VMM/wms` · NatOverstrGeb, RecOvstrGeb, OvstrGebOeverZ (GetFeatureInfo only, no WFS) | naturally flood-prone, flooded since 1988, designated flood areas and bank zones | polygons, asked at ~40 points |
+| geo.api.vlaanderen.be | `VMM/wms` · NatOverstrGeb, RecOvstrGeb, OvstrGebOeverZ (GetFeatureInfo only, no WFS) | naturally flood-prone, flooded since 1988, designated flood areas and bank zones | polygons, asked at 40-110 points |
 | geo.api.vlaanderen.be | `POI/wfs` | schools; housing-quality registers (VIVOO, repair orders) | points |
 | geo.api.vlaanderen.be | `RVV/wfs` (12 themes) | Flemish rights of pre-emption | polygons |
 | geo.api.vlaanderen.be | `ALV/wms` · lbstrbel | farming region | polygons |
@@ -292,8 +347,8 @@ Nothing is guessed: a lookup that fails is "Not available" (never "none"), and t
 
 | Slug | What | Stills |
 |---|---|---|
-| `be_zwalm_meadow` | CaPaKey 45027B0059/00B000, Zwalm (East Flanders): 2.73 ha of grassland on the Zwalmbeek, no building, 395 m on two roads, 76% landschappelijk waardevol agrarisch + 23% natuurgebied, 58% naturally flood-prone, 23% VEN with a right of pre-emption, 16.5–19.8 m | `hero_photo.py be_zwalm_meadow <out> --r 7 --pitch 62 --az 205 --fill 0.06` (or `--r 9 --pitch 50 --az 25 --haze-top 0.12`) |
-| `be_home_tieltwinge` | a detached house on 1,186 m² in Tielt-Winge (Flemish Brabant), woongebied met landelijk karakter, school 660 m. Public sample: the key and the address are only in its private `facts.json` and sheet | `hero_photo.py be_home_tieltwinge <out> --r 26 --pitch 68 --az 180 --fill 0.05 --line 1.2` |
+| `be_zwalm_meadow` | CaPaKey 45027B0059/00B000, Zwalm (East Flanders): 2.73 ha of grassland on the Zwalmbeek, no building, 315 m on two roads, 76% landschappelijk waardevol agrarisch + 23% natuurgebied, 61% naturally flood-prone, 23% VEN with a right of pre-emption, 16.5–19.8 m | `hero_photo.py be_zwalm_meadow <out> --r 7 --pitch 62 --az 205 --fill 0.06` (or `--r 9 --pitch 50 --az 25 --haze-top 0.12`) |
+| `be_home_tieltwinge` | a detached house on 1,186 m² in Tielt-Winge (Flemish Brabant), woongebied met landelijk karakter, 25 m on the street, school 660 m. Public sample: the key and the address are only in its private `facts.json` and sheet | `hero_photo.py be_home_tieltwinge <out> --r 26 --pitch 68 --az 180 --fill 0.05 --line 1.2` |
 
 One screen pixel of a 3200x1800 still (22° lens) covers 0.000216 m of ground per metre of distance, so the 15 cm photo
 is shown 1:1 from 700 m: `--r` ≥ 700 / radius (5.5 for the meadow, 25 for the house lot). Both parcels are flat and
@@ -301,7 +356,8 @@ have houses within 200 m, so the camera looks 60-70° down.
 
 Limits: the photo and the height model stop at the regional border (a parcel within ~6 km of Wallonia, Brussels or
 the Netherlands gets an empty far ground); winter photos mean bare trees and long shadows; the flood shares come from
-~40 sample points, not from polygons; `make_sheet.py` prints US Letter.
+40-110 sample points, not from polygons. The Flemish sheet prints on A4 and is metric only (`make_sheet.py`: `page` and
+`hero_caption` in sheet.json; a Texas sheet stays US Letter and its caption now names the film's real relief).
 
 ## Netherlands (`nl_order.py`, `nl_pdok.py`, 25 Dec)
 
