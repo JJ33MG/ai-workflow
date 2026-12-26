@@ -7,7 +7,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (26 dec, PlotFlight)
 - [x] De drie Europese films in helder Engels live; /free-preview live met een voorbeeldbeeld; het gratis beeld heeft de fotostijl van de site (`free_still.py`: Texas via `make_order.py --still-only`, NC/BE/NL na hun eigen script met `--no-sheet`). Camera steil over vlak of bebouwd land; altijd eerst zelf bekijken.
-- [ ] Eerste mailgroep VS: 29 kantoren op een shortlist (niet geverifieerd), 14 met een adres; begin met info@/office@. Drie tekstvarianten A/B klaar, C afgekeurd (onderwerp lijkt een vraag van een koper). Wacht op toegang tot hun sites (hosts), de mailbox en het postadres.
+- [ ] Eerste mailgroep VS (26 dec, zelf gelezen op hun sites): de grotere landkantoren (Capital Ranch, Texas Ranch Sales, TX Real Estate Group) hebben al een YouTube-video bij bijna elk perceel, dus die vallen af. Doelgroep = kleine kantoren en eigen verkopers met kleine percelen (2-50 acres) zonder video. Drie mails klaargezet (The LAND Company NC, Ranch Connection TX, Texas Acres TX), wachten op postadres + mailbox. Volgende: meer kantoren van dat type zoeken; vijf sites van de shortlist antwoorden alleen op www. (nog niet toegestaan).
 - [ ] 10 gratis voorbeeldvideo's voor VS-listings, pas als de listing op de eigen site van het kantoor gelezen is.
 - [ ] Bing-code voor plotflight.com, crashexplainer.com en roamgem.com (Jarne)
 
