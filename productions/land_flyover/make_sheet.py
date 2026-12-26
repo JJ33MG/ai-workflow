@@ -9,11 +9,15 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from customer_text import internal_words
+from sheet_english import PHRASES
 
 S, OUT = json.load(open(sys.argv[1])), sys.argv[2]
 _bad = internal_words(' | '.join([S['title'], S['sub'], S['disclaimer'], S['map_caption'], S.get('hero_caption') or ''] + [x for r in S['rows'] for x in r]))
 if _bad:
     sys.exit(f'internal wording on a customer sheet: {_bad}')
+_nl = PHRASES.findall(' | '.join(x for r in S['rows'] for x in r))
+if _nl:
+    sys.exit(f'Dutch wording on an English sheet: {_nl}')
 work = tempfile.mkdtemp(prefix='pfsheet_')
 hero = os.path.join(work, 'hero.jpg')
 Image.open(S['hero']).convert('RGB').resize((1200, 675)).save(hero, quality=88)
@@ -56,7 +60,8 @@ td {{ padding: {pad}pt 0; border-top: 0.6pt solid #e3e5e8; }}
 open(os.path.join(work, 'sheet.html'), 'w').write(page)
 js = f"""const {{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{PXW},height:{PXH}}}}});
 await p.goto('file://{work}/sheet.html');await p.waitForTimeout(400);
-const h=await p.evaluate(()=>document.querySelector('.wrap').scrollHeight);
+let h=await p.evaluate(()=>document.querySelector('.wrap').scrollHeight);
+if(h>{PXH}&&{fs}>7.4){{await p.addStyleTag({{content:'table{{font-size:7.4pt!important}} th,td{{padding-top:2.6pt!important;padding-bottom:2.6pt!important}}'}});h=await p.evaluate(()=>document.querySelector('.wrap').scrollHeight);}}
 await p.pdf({{path:'{OUT}',format:'{PH}',printBackground:true,pageRanges:'1'}});await b.close();
 if(h>{PXH}){{console.error('sheet too long: '+h+' px');process.exit(4);}}console.log('sheet height',h);}})();"""
 env = dict(os.environ, NODE_PATH=subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip())

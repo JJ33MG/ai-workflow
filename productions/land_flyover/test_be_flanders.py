@@ -239,9 +239,9 @@ def test_sheet_rows_say_where_missing_documents_come_from():
         d = {r[0]: r[1] for r in rows}
         assert 'waterinfo.vlaanderen.be/informatieplicht' in d['P-score / G-score'] and 'not' in d['P-score / G-score'].lower()
         soil = [r[1] for r in rows if r[0].startswith('Soil')][0]
-        assert 'bodemattest' in soil and 'OVAM' in soil and 'aan te vragen' in soil
+        assert 'bodemattest' in soil and 'OVAM' in soil and 'request it from OVAM' in soil
         nd = d['Not in open data']
-        for w in ('Aan te vragen', 'kadastraal inkomen', 'FOD Financiën', 'stedenbouwkundig uittreksel', 'gemeente'):
+        for w in ('To request', 'kadastraal inkomen', 'FPS Finance', 'stedenbouwkundig uittreksel', 'municipality of Voorbeeldgem'):
             assert w in nd, w
         assert ('EPC' in nd) == home
         assert ('VIVOO' in d['Buildings']) == home                          # the housing-quality registers only matter for a house

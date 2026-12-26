@@ -21,6 +21,7 @@ import copy, io, json, math, os, re, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import be_flanders as be
+import sheet_english as en
 from photo_tiles import cut_out
 from public_sample import name_leaks
 
@@ -338,11 +339,11 @@ def safety_summary(f):
         parts.append(f"Nearest dike in the water boards' register: {d.get('name') or 'unnamed'} ({_cat(d.get('category')) or 'category unknown'}), {dist_text(d['distance_m'])} from the lot")
     else:
         parts.append("No dike of the water boards' register within 3 km")
-    parts.append(f"protection zone on the lot: {s['zone']} ({pct(s['zone_share'])})" if s.get('zone') else 'no dike protection zone on the lot')
+    parts.append(f"dike protection zone on {pct(s['zone_share'])} of the lot ({s['zone']})" if s.get('zone') else 'no dike protection zone on the lot')
     if s.get('ror') is None:
         parts.append('EU flood-risk area (ROR): not available')
     elif s.get('ror'):
-        parts.append('inside the EU flood-risk area (ROR)' + (f": {s['ror_type']}" if s.get('ror_type') else ''))
+        parts.append('inside the EU flood-risk area (ROR)' + (f": {en.ror_type(s['ror_type'])}" if s.get('ror_type') else ''))
     else:
         parts.append('outside the EU flood-risk area (ROR) as mapped')
     sheet = '; '.join(parts) + f". Flood depths and chances per scenario: {LIWO}, not a PDOK service. This is not a flood-risk rating."
@@ -607,8 +608,12 @@ CROPS_EN = {'grasland, blijvend': 'permanent grassland', 'grasland, tijdelijk': 
 
 def crop_text(c):
     """The registered crop in Dutch, with an English gloss when we have one (nothing guessed)."""
-    en = CROPS_EN.get(str(c.get('crop') or '').strip().lower().split(' (')[0])
-    return c['crop'] + (f' ({en})' if en else '')
+    e = crop_en(c)
+    return c['crop'] + (f' ({e})' if e else '')
+
+
+def crop_en(c):
+    return CROPS_EN.get(str(c.get('crop') or '').strip().lower().split(' (')[0])
 
 
 def ditch_label_at(lines, frontage=None):
@@ -721,12 +726,12 @@ def sheet_rows(f):
     """Every fact with its source, short enough for one A4 page (make_sheet.py fails a longer sheet)."""
     home = is_home(f)
     adr = (f.get('address') or {}).get('text')
-    rows = [('Location', f"{adr if adr else f['municipality']}, {f['province']}, Netherlands · {f['lat']:.5f}° N, {f['lon']:.5f}° E", 'BAG addresses + bestuurlijke gebieden (Kadaster, PDOK)'),
-            ('Parcel', f"Kadastrale gemeente {f.get('kad_gemeente')} ({f.get('kad_code')}), sectie {f['section']}, nummer {f['parcel_number']} · municipality {f['municipality']}",
-             'BRK kadastrale kaart (Kadaster, PDOK)')]
+    rows = [('Location', f"{adr if adr else f['municipality']}, {f['province']}, Netherlands · {f['lat']:.5f}° N, {f['lon']:.5f}° E", 'BAG addresses + municipal boundaries (Kadaster, PDOK)'),
+            ('Parcel', f"Cadastral municipality (kadastrale gemeente) {f.get('kad_gemeente')}, code {f.get('kad_code')}, section {f['section']}, number {f['parcel_number']} · municipality {f['municipality']}",
+             'BRK cadastral map (kadastrale kaart), Kadaster, PDOK')]
     reg = f.get('kad_area_m2')
-    rows.append(('Size', (f"{area_long(reg)} registered by the Kadaster ({str(f.get('kad_area_kind') or 'kadastrale grootte').lower()}); " if reg else '') +
-                 f"{round(f['area_m2']):,} m² measured on the map outline. The cadastral map is an index, not a survey.", 'BRK kadastrale kaart: kadastrale grootte + polygon'))
+    rows.append(('Size', (f"{area_long(reg)} registered by the Kadaster, {en.registered_kind(f.get('kad_area_kind'))}; " if reg else '') +
+                 f"{round(f['area_m2']):,} m² measured on the map outline. The cadastral map is an index, not a survey.", 'BRK cadastral map: registered area (kadastrale grootte) + polygon'))
     b = f.get('buildings')
     if b is None:
         bt = 'Not available on the day this sheet was made.'
@@ -734,63 +739,62 @@ def sheet_rows(f):
         bt = 'No building on the parcel in the BAG.'
     else:
         its = sorted(b['items'], key=lambda x: -(x.get('footprint_m2') or 0))[:3]
-        bt = '; '.join((f"{x['use']}, " if x.get('use') else 'outbuilding, ') + (f"built {x['year']}" if x.get('year') else 'year unknown') + f", {round(x['footprint_m2']):,} m² footprint"
+        bt = '; '.join((f"{en.building_use(x['use'])}, " if x.get('use') else 'outbuilding, ') + (f"built {x['year']}" if x.get('year') else 'year unknown') + f", {round(x['footprint_m2']):,} m² footprint"
                        + (f", {x['floor_m2']:,} m² floor area" if x.get('floor_m2') else '') + (f", ≈ {x['height_m']:.0f} m high" if x.get('height_m') else '') for x in its)
         bt += f". {b['count']} building(s), {pct(b['footprint_m2'] / f['area_m2'])} of the lot."
         if home and f.get('foundation'):
-            bt += f" Foundation-risk indication for this postcode area: {f['foundation']}."
-    rows.append(('Buildings (BAG)', bt, 'BAG pand + verblijfsobject (Kadaster); height: AHN surface minus terrain model' + ('; RVO funderingsproblematiek' if home else '')))
+            bt += f" Foundation-risk indication for this postcode area: {en.foundation(f['foundation'])}."
+    rows.append(('Buildings (BAG)', bt, 'BAG buildings (pand, verblijfsobject), Kadaster; height: AHN surface minus terrain model' + ('; RVO foundation-risk map' if home else '')))
     e, s = f['elev_m'], f['slope']
     h = nap_headline(e)
     rows.append(('Elevation (NAP)', f"{nap_range(e)} (2nd to 98th percentile of the measured ground on the lot; ditches and buildings are not measured): {h['v']}. Median slope {s['median_pct']:.0f}%.",
                  f"AHN DTM 0.5 m (Rijkswaterstaat / Het Waterschapshuis, PDOK){'' if f.get('dem') == '1m' else ', resampled'}"))
     fr = f.get('frontage_m') or 0
     rows.append(('Road frontage', (f"≈ {dist_text(fr)}" + (' on ' + ' and '.join(f['access_roads']) if f.get('access_roads') else ' on an unnamed public road')) if fr >= 5
-                 else 'No public road found along the boundary; check access and easements (erfdienstbaarheden).', 'NWB wegvakken (Rijkswaterstaat) + parcel outline'))
+                 else 'No public road found along the boundary; check access and easements (erfdienstbaarheden).', 'NWB road register (Rijkswaterstaat) + parcel outline'))
     z = f.get('zoning') or {}
     if z.get('status') == 'ok' and z.get('zones'):
-        zt = '; '.join(f"{g['nl']}" + (f" ({zoning_en(g['group'])})" if zoning_en(g['group']) else '') + f" {pct(g['share'])}" for g in z['zones'][:3])
+        zt = '; '.join(f"{pct(g['share'])} " + en.with_term(zoning_en(g['group']) or 'zone', g['nl']) for g in z['zones'][:3])
         if z.get('double'):
-            zt += ' · dubbelbestemming: ' + ', '.join(z['double'][:3])
+            zt += ' · second layer of rules (dubbelbestemming): ' + ', '.join(en.double_zone(x) for x in z['double'][:3])
         bt2 = build_text(z)
         if bt2:
             zt += ' · ' + bt2
         if z.get('bouwvlak_m2'):
-            zt += f" · bouwvlak {round(z['bouwvlak_m2']):,} m²"
-        p = z.get('plan') or {}
-        zt += f". Plan: {p.get('name') or p.get('id')} ({p.get('status')}, {p.get('date')})."
+            zt += f" · building zone (bouwvlak) {round(z['bouwvlak_m2']):,} m²"
+        zt += f". {en.plan_text(z.get('plan'))}."
     elif z.get('status') == 'none':
-        zt = 'No bestemmingsplan zone found on the parcel in the Ruimtelijke plannen service.'
+        zt = 'No zone of a zoning plan (bestemmingsplan) found on the parcel in the national plan service.'
     else:
         zt = 'Not available on the day this sheet was made; ask the municipality.'
-    zt += ' Since 1 Jan 2024 these plans are part of the omgevingsplan; later changes are only in the Omgevingsloket (omgevingswet.overheid.nl), not on PDOK.'
-    rows.append(('Zoning (bestemming)', zt, 'Ruimtelijke plannen WMS (Kadaster, PDOK): enkel-/dubbelbestemming, bouwvlak, maatvoering'))
+    zt += " Since 1 Jan 2024 part of the municipality's environment plan (omgevingsplan); later changes are only in the Omgevingsloket (omgevingswet.overheid.nl), not on PDOK."
+    rows.append(('Zoning (bestemming)', zt, 'National plan service (Ruimtelijke plannen WMS), Kadaster, PDOK'))
     ss = safety_summary(f)
-    rows.append(('Dikes & flood area', ss['sheet'], "Water boards' keringen + zoneringen (Het Waterschapshuis), ROR risicogebied (Rijkswaterstaat), PDOK"))
+    rows.append(('Dikes & flood area', ss['sheet'], "Water boards' dikes and protection zones (Het Waterschapshuis), EU flood-risk areas (Rijkswaterstaat), PDOK"))
     w, wb = f.get('water'), f.get('water_board') or {}
     wt = 'Not available.' if w is None else \
         ((f"≈ {dist_text(w['ditch_m'])} of the boundary runs along a ditch (sloot)" if (w.get('ditch_m') or 0) >= 10 else 'No ditch on the boundary in the BGT')
          + (f"; {w['name']} at {dist_text(w['distance_m'])}" if w.get('name') else '') + '.')
-    wt += f" Water board: {wb.get('name') or 'not available'}" + (f", peilgebied {wb['peilgebied']}" if wb.get('peilgebied') else '') + '. Maintenance duties: the board\'s legger.'
-    rows.append(('Water', wt, 'BGT waterdeel, TOP10NL, waterschappen waterbeheergebieden (PDOK)'))
+    wt += f" Water board: {wb.get('name') or 'not available'}" + (f", water-level area (peilgebied) {wb['peilgebied']}" if wb.get('peilgebied') else '') + '. Maintenance duties: the board\'s register (legger).'
+    rows.append(('Water', wt, 'BGT water surfaces, TOP10NL, water board areas (PDOK)'))
     nat = f.get('nature')
     nt = 'Not available on the day this sheet was made.' if nat is None else \
         ('; '.join(f"{n['name']} ({pct(n['share'])} of the lot)" for n in nat[:2]) if nat else 'No Natura 2000 area on the parcel.')
     if nat is not None and f.get('nature_near'):
         nt += f" Nearest: {f['nature_near']['name']}, {dist_text(f['nature_near']['distance_m'])}."
-    rows.append(('Nature', nt + ' Natuurnetwerk Nederland (NNN): province, not on PDOK.', 'Natura 2000 (RVO, PDOK)'))
+    rows.append(('Nature', nt + ' National nature network (Natuurnetwerk Nederland): ask the province, not on PDOK.', 'Natura 2000 (RVO, PDOK)'))
     her, wk = f.get('heritage'), f.get('wkpb')
-    ht = _listed(her, lambda x: f"{x['type']}: {x['name']}" if x.get('name') else x['type'], 'No national heritage site on the parcel (rijksmonument, protected townscape, UNESCO).')
-    ht = ht.rstrip('.') + '. Public-law restrictions (Wkpb): ' + ('not available.' if wk is None else ('; '.join(f"{x['group']}{' since ' + x['date'] if x.get('date') else ''}" for x in wk[:3]) + '.' if wk else 'none drawn on the parcel.'))
-    rows.append(('Heritage & restrictions', ht, 'RCE beschermde gebieden cultuurhistorie; BRK publiekrechtelijke beperkingen (Kadaster, PDOK)'))
+    ht = _listed(her, lambda x: en.heritage_type_nl(x['type']) + (f" ({x['name']})" if x.get('name') else ''), 'No national heritage site on the parcel: monument (rijksmonument), protected townscape or UNESCO.')
+    ht = ht.rstrip('.') + '. Public-law restrictions (Wkpb): ' + ('not available.' if wk is None else ('; '.join(f"registered{' since ' + x['date'] if x.get('date') else ''} ({x['group']})" for x in wk[:3]) + '.' if wk else 'none drawn on the parcel.'))
+    rows.append(('Heritage & restrictions', ht, 'National heritage agency (RCE); register of public-law restrictions (Wkpb), Kadaster, PDOK'))
     c, so = f.get('crop'), f.get('soil')
-    lt = (f"Registered crop {c['year']}: {crop_text(c)} ({pct(c['share'])} of the lot). " if c and c.get('crop') else ('' if home else 'No registered crop parcel. '))
-    lt += f"Soil map: {so['name']} ({so['code']})." if so and so.get('name') else 'Soil map: not mapped here (built-up) or not available.'
-    rows.append(('Land use & soil', lt + ' Soil contamination reports: bodemloket.nl, not on PDOK.', 'BRP gewaspercelen (RVO); BRO bodemkaart (PDOK)'))
-    todo = ['title, mortgages and easements: Kadaster (paid extract) or notary', f'flood depths: {LIWO}', f"permits and the binding rules: gemeente {f['municipality']} / Omgevingsloket", 'soil reports: bodemloket.nl']
+    lt = (f"Registered crop {c['year']}: {en.with_term(crop_en(c) or 'crop', c['crop'])}, {pct(c['share'])} of the lot. " if c and c.get('crop') else ('' if home else 'No registered crop parcel. '))
+    lt += f"Soil map: {en.soil_name(so['name'], so['code'])}." if so and so.get('name') else 'Soil map: not mapped here (built-up) or not available.'
+    rows.append(('Land use & soil', lt + ' Soil contamination reports: bodemloket.nl, not on PDOK.', 'BRP crop parcels (RVO); BRO soil map (PDOK)'))
+    todo = ['title, mortgages and easements: Kadaster (paid extract) or notary', f'flood depths: {LIWO}', f"permits and the binding rules: municipality of {f['municipality']} / Omgevingsloket", 'soil reports: bodemloket.nl']
     if home:
-        todo += ['WOZ value: wozwaardeloket.nl or the owner', 'energielabel: ep-online.nl or the seller']
-    rows.append(('Not on PDOK', 'Op te vragen: ' + '; '.join(todo) + '.', 'Named so nothing is assumed'))
+        todo += ['property-tax value (WOZ): wozwaardeloket.nl or the owner', 'energy label (energielabel): ep-online.nl or the seller']
+    rows.append(('Not on PDOK', 'To request: ' + '; '.join(todo) + '.', 'Named so nothing is assumed'))
     return [(a, b_, c_) for a, b_, c_ in rows]
 
 
@@ -803,8 +807,8 @@ def sheet_meta(f, map_span_m, private_mark=False):
             'page': 'A4', 'hero_caption': 'The lot as the film shows it (outline: cadastral map)',
             'map_caption': f"Aerial, {f['imagery']['label']}, north up, ~{map_span_m:.0f} m across",
             'disclaimer': "The boundary is the Kadaster's cadastral map, an index and not a survey; only the Kadaster can stake out a boundary. The dike and flood-area facts are register data, "
-                          "not a flood-risk rating. Zoning is read from the digital bestemmingsplannen; the municipality and the Omgevingsloket are binding. Not a valuation and not legal advice. "
-                          "Sources via PDOK: aerial photo (Het Waterschapshuis / Beeldmateriaal Nederland, CC BY 4.0) · AHN (CC0) · Kadaster: BRK, BAG, TOP10NL, Ruimtelijke plannen, Wkpb · "
+                          "not a flood-risk rating. Zoning is read from the digital zoning plans (bestemmingsplannen); the municipality and the Omgevingsloket are binding. Not a valuation and not legal advice. "
+                          "Sources via PDOK: aerial photo (Het Waterschapshuis / Beeldmateriaal Nederland, CC BY 4.0) · AHN (CC0) · Kadaster: BRK, BAG, TOP10NL, spatial plans, Wkpb · "
                           "BGT · Rijkswaterstaat: NWB, ROR · the water boards (CC BY-SA 4.0) · RVO · RCE (CC BY 4.0) · BRO."}
 
 

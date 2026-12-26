@@ -233,7 +233,15 @@ North Carolina, checked metre by metre against the road centrelines and the neig
 **Customer wording** (26 Dec, `customer_text.py`, `test_customer_wording.py`): a sheet never says why a lookup failed on our
 side (the sample sheets named "the render host"); the wildfire row says "Not included in this sheet; see wildfirerisk.org"
 and `make_sheet.py` refuses internal words. A wording change needs no film: `python3 remake_sheet.py <slug> ...` makes a
-Texas sheet again from facts.json and the kept scene. Hale and Bastrop keep the old sheet until they are made again.
+sheet again from facts.json and the kept scene (Texas, and a Flemish or Dutch order whose film was made). Hale and Bastrop keep the old sheet until they are made again.
+
+**Dutch and Flemish sheets are in English** (26 Dec, `sheet_english.py`, `test_sheet_english.py`): they said "Op te vragen",
+"niet opgenomen" and "aan te vragen bij". Now a Dutch word only stands between brackets, as the official term behind its
+English name ("soil certificate (bodemattest)", "garlic (Knoflook)"); a register value we have no English for keeps its own words
+between brackets after what kind of thing it is, nothing is guessed. `dutch_left()` checks every row, source line and disclaimer
+in the test; `make_sheet.py` refuses the old phrases. A sheet that is just too long gets the smaller type. The films are
+not changed yet: their moments still say "Still to request · aan te vragen" and print zone names, the crop and the
+pre-emption theme in Dutch (`moments()` in `be_flanders.py` and `nl_pdok.py`), to put right at the next render.
 
 Blanco, Llano, Brewster and Gregg were filmed again with it on 26 Dec (QA PASS). Hale and Bastrop still carry the old
 figure in their film and sheet until they are made again.
@@ -419,13 +427,13 @@ ANB/INBO and OVAM. The services log the caller's IP for 90 days.
 
 | Fact | Why it is missing | Sheet wording |
 |---|---|---|
-| P-score / G-score (informatieplicht) | only in the overstromingsrapport on waterinfo.vlaanderen.be; that host and its map services are not open to this machine and are not on geo.api | own row: "Not an open web service … read both in the free overstromingsrapport on waterinfo.vlaanderen.be/informatieplicht". The VMM maps we do show are called background, never a score, in the film and on the sheet |
-| Bodemattest | paid OVAM certificate per parcel | "That is not the bodemattest … aan te vragen bij OVAM" (the open OVAM file layer is shown beside it) |
-| Kadastraal inkomen, cadastral nature, name on the title | FPS Finance, not public | "Aan te vragen: … FOD Financiën (kadastraal uittreksel)" |
-| Permits, breaches, binding zoning extract | municipality | "stedenbouwkundig uittreksel: gemeente <name>" |
+| P-score / G-score (informatieplicht) | only in the overstromingsrapport on waterinfo.vlaanderen.be; that host and its map services are not open to this machine and are not on geo.api | own row: "Not an open web service … read both in the free flood report (overstromingsrapport) on waterinfo.vlaanderen.be/informatieplicht". The VMM maps we do show are called background, never a score, in the film and on the sheet |
+| Bodemattest | paid OVAM certificate per parcel | "That is not the soil certificate (bodemattest) … request it from OVAM" (the open OVAM file layer is shown beside it) |
+| Kadastraal inkomen, cadastral nature, name on the title | FPS Finance, not public | "To request: … FPS Finance (kadastraal uittreksel)" |
+| Permits, breaches, binding zoning extract | municipality | "planning extract (stedenbouwkundig uittreksel): municipality of <name>" |
 | EPC, asbestos certificate (homes) | seller's documents | "EPC and asbestos certificate: seller" |
 | Soil map, erosion class | DOV (www.dov.vlaanderen.be), host not open here | "soil map: DOV" |
-| Stations, bus stops, shops | not in these services | "Stations and bus stops: niet opgenomen" |
+| Stations, bus stops, shops | not in these services | "Stations and bus stops are not on this sheet" |
 | Federal cadastre service | ccff02.minfin.fgov.be redirects to eservices.minfin.fgov.be, not open here | not needed: the GRB parcel is the same cadastral plan |
 | Price or value | Belgium publishes none per parcel | no value row, no value in the film |
 
@@ -607,11 +615,11 @@ parken, wetlands. `api.pdok.nl/index.json` lists every API.
 |---|---|---|
 | Flood depth and chance per scenario | LIWO (basisinformatie-overstromingen.nl), risicokaart.nl, klimaateffectatlas.nl: hosts not open here | "Flood depths and chances per scenario: LIWO …, not a PDOK service. This is not a flood-risk rating." The dike and ROR facts are never called a rating and never say safe |
 | Rules changed since 1 Jan 2024 (omgevingsplan) | Omgevingsloket / DSO (omgevingswet.overheid.nl, ruimte.omgevingswet.overheid.nl; needs a key) | "later changes are only in the Omgevingsloket …, not on PDOK" |
-| Title, mortgages, easements, purchase price | Kadaster (paid extract) | "Op te vragen: … Kadaster (paid extract) or notary" |
-| WOZ value | wozwaardeloket.nl | sheet of a home: "WOZ value: wozwaardeloket.nl or the owner"; never in a film |
-| Energielabel | ep-online.nl | "energielabel: ep-online.nl or the seller" |
+| Title, mortgages, easements, purchase price | Kadaster (paid extract) | "To request: … Kadaster (paid extract) or notary" |
+| WOZ value | wozwaardeloket.nl | sheet of a home: "property-tax value (WOZ): wozwaardeloket.nl or the owner"; never in a film |
+| Energielabel | ep-online.nl | "energy label (energielabel): ep-online.nl or the seller" |
 | Soil contamination | bodemloket.nl | "Soil contamination reports: bodemloket.nl, not on PDOK" |
-| Natuurnetwerk Nederland | the provinces | "NNN: province, not on PDOK" |
+| Natuurnetwerk Nederland | the provinces | "National nature network (Natuurnetwerk Nederland): ask the province, not on PDOK" |
 | Building models (roof shapes) | 3DBAG (data.3dbag.nl, api.3dbag.nl) | not needed for the height: AHN DSM − DTM gives it |
 | Schools, shops, stations | not in these services | not on the sheet |
 

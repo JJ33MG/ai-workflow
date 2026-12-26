@@ -9,11 +9,12 @@ services. Coordinates are Belgian Lambert 72 (EPSG:31370) until prep.py turns th
 be_order.py is the command; README.md ("Belgium - Flanders") lists every source with its licence.
 
 Nothing is invented: a lookup that fails is "Not available", a document that is not open data is named with the
-office that issues it ("aan te vragen bij ..."), and the open flood maps are never called the P- or G-score.
+office that issues it ("request it from ..."), and the open flood maps are never called the P- or G-score.
 """
 import copy, io, json, math, os, re, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import sheet_english as en
 from photo_tiles import cut_out
 from public_sample import name_leaks, school_kind
 
@@ -309,7 +310,7 @@ def flood_summary(fl):
     overstromingsrapport on waterinfo.vlaanderen.be, which is no open web service."""
     if not fl or fl.get('status') != 'sampled':
         return {'share': None, 'card_v': 'Not available', 'card_s': f'See waterinfo.be · P-score: {WATERINFO.split("/")[0]}',
-                'sheet': f'Not available on the day this sheet was made. The official P-score and G-score are in the free overstromingsrapport on {WATERINFO}.'}
+                'sheet': f'Not available on the day this sheet was made. The official P-score and G-score are in the free flood report (overstromingsrapport) on {WATERINFO}.'}
     nog = {k: v for k, v in (fl.get('nog') or {}).items() if nog_prone(k)}
     share = fl.get('prone')
     if share is None:
@@ -317,13 +318,13 @@ def flood_summary(fl):
     share = round(min(share, 1.0), 3)
     parts = []
     if nog:
-        parts.append('Naturally flood-prone (van nature overstroombaar, NOG): ' + ', '.join(f'{pct(v)} {k[0].lower() + k[1:]}' for k, v in nog.items()))
+        parts.append('Naturally flood-prone (van nature overstroombaar, NOG): ' + ', '.join(f'{pct(v)} {en.nog_class(k)}' for k, v in nog.items()))
     else:
         parts.append('Naturally flood-prone (NOG map): none')
     parts.append(f"flooded since 1988 (ROG): {pct(fl['rog']) if fl.get('rog') else 'none'}")
-    parts.append(f"designated flood area or oeverzone: {pct(fl['designated']) if fl.get('designated') else 'none'}")
+    parts.append(f"designated flood area or bank zone (oeverzone): {pct(fl['designated']) if fl.get('designated') else 'none'}")
     if fl.get('wor'):
-        parts.append(f"watergevoelig openruimtegebied (building ban): {pct(fl['wor'])}")
+        parts.append(f"open land kept free for water, building ban (watergevoelig openruimtegebied): {pct(fl['wor'])}")
     sheet = ' · '.join(parts) + f". {fl.get('points', '?')} sample points. Background maps: not the P-score or G-score."
     if share >= 0.005:
         sheet = f'{pct(share)} of the lot is on at least one of the maps. ' + sheet       # the figure the film shows
@@ -793,16 +794,16 @@ def sheet_rows(f):
     DV = 'Digitaal Vlaanderen'
     adr = (f.get('address') or {}).get('text')
     rows = [('Location', f"{adr if adr else f['municipality']}, {f['province']}, Belgium · {f['lat']:.5f}° N, {f['lon']:.5f}° E", f'CaPaKey + GRB addresses ({DV})'),
-            ('Parcel', f"CaPaKey {f['capakey']} · {fix_text(f.get('department') or '').strip('/').replace('/', ' / ')} · sectie {k['section']} nr {k['number']}",
-             f"GRB administratief perceel ({DV}; cadastral plan of FPS Finance, situation {f.get('fiscal_date') or 'see GRB'})"),
+            ('Parcel', f"CaPaKey {f['capakey']} · {fix_text(f.get('department') or '').strip('/').replace('/', ' / ')} · section {k['section']}, number {k['number']}",
+             f"GRB parcels (administratief perceel), {DV}; cadastral plan of FPS Finance, situation {f.get('fiscal_date') or 'see GRB'}"),
             ('Size', f"{area_long(f['area_m2'])} by the cadastral plan outline; the area in the deed can differ.", 'Computed from the GRB parcel polygon')]
     b = f.get('buildings')
     bt = 'Not available on the day this sheet was made.' if b is None else \
         (f"{b['main']} main building(s), {b['annex']} outbuilding(s), {round(b['footprint_m2']):,} m² footprint ({pct(b['footprint_m2'] / f['area_m2'])} of the lot)." if b['main'] or b['annex'] else 'No building on the parcel in the GRB.')
-    src_b = f'GRB gebouw aan de grond ({DV})'
+    src_b = f'GRB buildings (gebouw aan de grond), {DV}'
     if home:
         hr = f.get('housing_registers')
-        bt += ' Housing-quality registers: not available.' if hr is None else (' On a housing-quality register: ' + '; '.join(hr['hits']) + '.' if hr.get('hits')
+        bt += ' Housing-quality registers: not available.' if hr is None else (' On a housing-quality register (' + '; '.join(hr['hits']) + ').' if hr.get('hits')
                                                                                else ' Not on the VIVOO list of unfit homes nor in the register of repair orders.')
         src_b += ' · POI service, Wonen in Vlaanderen'
     rows.append(('Buildings', bt, src_b))
@@ -811,50 +812,52 @@ def sheet_rows(f):
     rows.append(('Elevation & slope', f"{e[0]:.1f}–{e[1]:.1f} m above sea level (TAW) · median slope {s['median_pct']:.0f}% · under 15%: {area_text(s['acres_lt15'] * ACRE)} · 15–30%: {area_text(s['acres_15_30'] * ACRE)} · 30%+: {area_text(s['acres_ge30'] * ACRE)}", f'{dem} ({DV})'))
     fr = f.get('frontage_m') or 0
     rows.append(('Road frontage', (f"≈ {dist_text(fr)}" + (' on ' + ' and '.join(f['access_roads']) if f.get('access_roads') else ' on an unnamed public road')) if fr >= 5
-                 else 'No public road found along the boundary; check access and rights of way (erfdienstbaarheden).', f'GRB wegsegment ({DV}) + parcel outline'))
+                 else 'No public road found along the boundary; check access and rights of way (erfdienstbaarheden).', f'GRB road segments (wegsegment), {DV} + parcel outline'))
     z = f.get('zoning') or {}
     if z.get('status') == 'ok' and z.get('gewestplan'):
-        zt = '; '.join(f"{g['nl']}" + (f" ({zoning_en(g.get('code'), g['nl'])})" if zoning_en(g.get('code'), g['nl']) else '') + f" {pct(g['share'])}" for g in z['gewestplan'][:3])
+        zt = '; '.join(f"{pct(g['share'])} " + en.with_term(zoning_en(g.get('code'), g['nl']) or 'zone', g['nl']) for g in z['gewestplan'][:3])
         if z.get('overlays'):
-            zt += ' · overlay: ' + ', '.join(z['overlays'][:2])
-        zt += f" · {z['gewestplan'][0].get('plan') or 'gewestplan'}."
-        zt += (' A RUP also applies and overrides the gewestplan where it sets a zone: ' + '; '.join(f"{r['name']} – {r['zone']}" for r in z['rup'][:2]) + '.') if z.get('rup') else ' No RUP zone on the parcel in the DSI layers.'
+            zt += ' · overlay (' + ', '.join(z['overlays'][:2]) + ')'
+        zt += f". Regional plan ({z['gewestplan'][0].get('plan') or 'gewestplan'})."
+        zt += (' A newer implementation plan (RUP) also applies and overrides the regional plan where it sets a zone (' + '; '.join(f"{r['name']}: {r['zone']}" for r in z['rup'][:2]) + ').') if z.get('rup') \
+            else ' No newer implementation plan (RUP) on the parcel in the DSI layers.'
     elif z.get('status') == 'ok':
-        zt = 'No gewestplan zone found on the parcel in the DSI layer; ask the municipality.'
+        zt = 'No zone of the regional plan (gewestplan) found on the parcel in the DSI layer; ask the municipality.'
     else:
         zt = 'Not available on the day this sheet was made; ask the municipality.'
-    rows.append(('Zoning (gewestplan)', zt, 'DSI gewestplan + RUP layers, Departement Omgeving (Mercator)'))
+    rows.append(('Zoning (gewestplan)', zt, 'Regional plan (gewestplan) and RUP layers of the DSI, Departement Omgeving (Mercator)'))
     fs = flood_summary(f.get('flood'))
-    rows.append(('Flood maps (VMM)', fs['sheet'], 'VMM: NOG, ROG, overstromingsgebieden en oeverzones (geo.api.vlaanderen.be/VMM); WOR: DSI'))
-    rows.append(('P-score / G-score', f'Not an open web service, so not on this sheet: read both (classes A–D) in the free overstromingsrapport on {WATERINFO}. A seller must state them in every advert.', 'Informatieplicht overstromingsgevoeligheid (VMM / CIW)'))
+    rows.append(('Flood maps (VMM)', fs['sheet'], 'VMM flood maps (NOG, ROG, overstromingsgebieden en oeverzones), geo.api.vlaanderen.be/VMM; WOR: DSI'))
+    rows.append(('P-score / G-score', f'Not an open web service, so not on this sheet: read both (classes A–D) in the free flood report (overstromingsrapport) on {WATERINFO}. A seller must state them in every advert.', 'Flood-information duty of a seller (informatieplicht), VMM / CIW'))
     w = f.get('water')
-    rows.append(('Water nearby', 'Not available.' if w is None else (f"{w['name'] or 'unnamed watercourse'} ({str(w.get('category') or 'watercourse').lower()}) " + ('along the boundary' if w['distance_m'] <= 5 else f"{dist_text(w['distance_m'])} from the parcel")) if w else 'No watercourse of the Vlaamse Hydrografische Atlas within 600 m.',
-                 f'GRB VHA-waterloopsegment ({DV})'))
-    rows.append(('Nature', _listed(f.get('nature'), lambda n: f"{NATURE_EN.get(n['kind'], n['kind'])}: {n['name']} ({pct(n['share'])})" if n.get('name') else f"{NATURE_EN.get(n['kind'], n['kind'])} ({pct(n['share'])}{', ' + {'verbod': 'changing it is banned', 'vergunningsplicht': 'changing it needs a permit'}.get(n['note'], n['note']) if n.get('note') else ''})",
-                                   'Not in VEN/IVON, a Natura 2000 area or a protected permanent grassland.'), 'VEN, Habitat- en Vogelrichtlijn, HPG (ANB/INBO via Mercator)'))
-    rows.append(('Heritage', _listed(f.get('heritage'), lambda h: f"{h['type']}: {h['name']} ({pct(h['share'])})", 'No protected or listed heritage on the parcel (monument, landscape, townscape, archaeology, vastgesteld erfgoed).'), 'Agentschap Onroerend Erfgoed via Mercator'))
+    rows.append(('Water nearby', 'Not available.' if w is None else (f"{w['name'] or 'unnamed watercourse'} ({_water_class(w.get('category'))}) " + ('along the boundary' if w['distance_m'] <= 5 else f"{dist_text(w['distance_m'])} from the parcel")) if w else 'No watercourse of the Flemish water atlas (VHA) within 600 m.',
+                 f'GRB watercourses (VHA-waterloopsegment), {DV}'))
+    rows.append(('Nature', _listed(f.get('nature'), lambda n: f"{NATURE_EN.get(n['kind'], n['kind'])}: {pct(n['share'])} ({n['name']})" if n.get('name') else f"{NATURE_EN.get(n['kind'], n['kind'])} ({pct(n['share'])}{', ' + {'verbod': 'changing it is banned', 'vergunningsplicht': 'changing it needs a permit'}.get(n['note'], 'status: ' + str(n['note'])) if n.get('note') else ''})",
+                                   'Not in VEN/IVON, a Natura 2000 area or a protected permanent grassland.'), 'VEN, EU habitat and bird areas, protected grassland (HPG), ANB/INBO via Mercator'))
+    rows.append(('Heritage', _listed(f.get('heritage'), lambda h: f"{en.heritage_type(h['type'])}, {pct(h['share'])} of the lot ({h['name']})", 'No protected or listed heritage on the parcel (monument, landscape, townscape, archaeology).'), 'Flemish heritage agency (Onroerend Erfgoed) via Mercator'))
     pre, sub = f.get('preemption'), f.get('subdivision')
-    pt = 'Pre-emption: not available.' if pre is None else ('Right of pre-emption (voorkooprecht): ' + '; '.join(pre) + '.' if pre else 'No Flemish right of pre-emption (RVV themes; municipal rights are not in this layer).')
-    st = ' Verkaveling: not available.' if sub is None else (' Verkaveling: ' + '; '.join(f"{v['what']} {v['number']}, {v['state']} {v['date']}" for v in sub[:2]) + '.' if sub
-                                                             else ' No verkaveling file since 2018 (Omgevingsloket; older ones: gemeente).')
-    rows.append(('Pre-emption', pt, f'Recht van Voorkoop themes (RVV, {DV})'))
-    rows.append(('Subdivision', st.strip(), 'Omgevingsloket verkavelingen via Mercator'))       # 17 rows: make_sheet.py then sets the smaller type that fits the page
+    pt = 'Pre-emption: not available.' if pre is None else ('Right of pre-emption (voorkooprecht): ' + '; '.join(en.preempt_theme(x) for x in pre) + '.' if pre else 'No Flemish right of pre-emption (RVV themes; municipal rights are not in this layer).')
+    st = 'Subdivision files (verkaveling): not available.' if sub is None else (
+        'Subdivision file (verkaveling): ' + '; '.join(f"{v['number']}, {v['date']} ({v['what']}, {v['state']})" for v in sub[:2]) + '.' if sub
+        else 'No subdivision file (verkaveling) since 2018 in the Omgevingsloket; the municipality has the older ones.')
+    rows.append(('Pre-emption', pt, f'Right of pre-emption layers (RVV), {DV}'))
+    rows.append(('Subdivision', st, 'Omgevingsloket subdivision layer via Mercator'))       # 17 rows: make_sheet.py then sets the smaller type that fits the page
     sf = f.get('soil_files') or {}
-    soil = ('OVAM file on the parcel: ' + '; '.join(f"dossier {x['dossier']} ({x['type']}{', ' + x['date'] if x.get('date') else ''})" for x in sf['files'][:2]) + '. ') if sf.get('files') else \
+    soil = ('OVAM file on the parcel: ' + '; '.join(f"{x['dossier']}{', ' + x['date'] if x.get('date') else ''} ({x['type']})" for x in sf['files'][:2]) + '. ') if sf.get('files') else \
         ('No OVAM soil-investigation file drawn on the parcel. ' if sf.get('status') == 'ok' else 'OVAM file layer not available. ')
-    rows.append(('Soil (bodemattest)', soil + 'That is not the bodemattest, which every transfer needs: aan te vragen bij OVAM (paid, per parcel).', 'OVAM bodemonderzoeken en saneringen via Mercator'))
+    rows.append(('Soil certificate (bodemattest)', soil + 'That is not the soil certificate (bodemattest), which every transfer needs: request it from OVAM (paid, per parcel).', 'OVAM soil investigations and clean-ups (bodemonderzoeken en saneringen) via Mercator'))
     near = f.get('near') or {}
     np_ = [f"{n} {dist_text(d)}" for n, d, t in (near.get('schools') or [])[:2]]
     if near.get('kern') and near['kern']['distance_m'] <= 300:
         np_.append(('inside a' if near['kern']['distance_m'] <= 1 else dist_text(near['kern']['distance_m']) + ' from a') + f" mapped village core ({near['kern']['type']})")
     if f.get('agri_region'):
         np_.append(f"farming region {f['agri_region']}")
-    rows.append(('Schools & surroundings', (' · '.join(np_) + ' (straight line). ' if np_ else 'No school found within 5 km in the POI service. ') + 'Stations and bus stops: niet opgenomen.', f'POI service (Onderwijs Vlaanderen), kernen 2022, landbouwstreken ({DV} / Mercator)'))
-    todo = ['kadastraal inkomen and the name on the title: FOD Financiën (kadastraal uittreksel)',
-            f"permits, breaches and the binding stedenbouwkundig uittreksel: gemeente {f['municipality']}", 'soil map: DOV', 'easements and mortgages: notary']
+    rows.append(('Schools & surroundings', (' · '.join(np_) + ' (straight line). ' if np_ else 'No school found within 5 km in the POI service. ') + 'Stations and bus stops are not on this sheet.', f'POI service (Onderwijs Vlaanderen), village cores 2022 (kernen), farming regions (landbouwstreken), {DV} / Mercator'))
+    todo = ['cadastral income (kadastraal inkomen) and the name on the title: FPS Finance (kadastraal uittreksel)',
+            f"permits, breaches and the binding planning extract (stedenbouwkundig uittreksel): municipality of {f['municipality']}", 'soil map: DOV', 'easements and mortgages: notary']
     if home:
         todo.insert(2, 'EPC and asbestos certificate: seller')
-    rows.append(('Not in open data', 'Aan te vragen: ' + '; '.join(todo) + '.', 'Named so nothing is assumed'))
+    rows.append(('Not in open data', 'To request: ' + '; '.join(todo) + '.', 'Named so nothing is assumed'))
     return [(a, b, c) for a, b, c in rows]
 
 
@@ -868,9 +871,9 @@ def sheet_meta(f, map_span_m):
             'page': 'A4', 'hero_caption': 'The lot as the film shows it (outline: cadastral plan)',
             'map_caption': f"Aerial, {f['imagery']['label']}, north up, ~{map_span_m:.0f} m across",
             'disclaimer': "The boundary is the cadastral plan outline (GRB), not a surveyor's measurement. The flood maps are open background maps, not the P-score or G-score. "
-                          "Zoning is read from the digital plans; only the municipality's stedenbouwkundig uittreksel is binding. Not a valuation and not legal advice. "
+                          "Zoning is read from the digital plans; only the municipality's planning extract (stedenbouwkundig uittreksel) is binding. Not a valuation and not legal advice. "
                           "Sources: Digitaal Vlaanderen (orthophoto, DHM Vlaanderen, GRB, CaPaKey, POI, RVV) · FPS Finance (cadastral plan) · VMM · Departement Omgeving · Onroerend Erfgoed · ANB/INBO · OVAM, "
-                          "under the Gratis open data licentie Vlaanderen / modellicentie gratis hergebruik."}
+                          "under the Flemish free open-data licences (Gratis open data licentie Vlaanderen, modellicentie gratis hergebruik)."}
 
 
 def public_facts(f):
