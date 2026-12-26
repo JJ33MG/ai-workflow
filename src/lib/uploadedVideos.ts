@@ -14,9 +14,9 @@ export const isUploadName = (name: unknown): name is string => typeof name === "
 /** Films ready for plotflight.com but not on a page yet (`live: false` in productions/plotflight_site/build/config.mjs, which
  *  is not in the Docker image). Named here, in src, they count as used. Remove a line once its example is live or dropped. */
 export const PREPARED_FILMS = [
-  "768bd48d1df754ac.mp4", "bd26ca4605c4ddf2.mp4", // beemster
-  "8de47fb2bb44ec22.mp4", "4bf04c73bdb3f70e.mp4", // zwalm
-  "0c36c5ae37ec796f.mp4", "788cea8cc40c2a4f.mp4", // tieltwinge
+  "7df0f1f7dd26069f.mp4", "2a6fc8741f7c6748.mp4", // beemster
+  "b1e0ad16181150d0.mp4", "4c833dcb06526a19.mp4", // zwalm
+  "fcffafcb8d1f2da1.mp4", "e4e03be932f99586.mp4", // tieltwinge
 ];
 
 /** The sites and pages the Brain serves (all in the Docker image). */

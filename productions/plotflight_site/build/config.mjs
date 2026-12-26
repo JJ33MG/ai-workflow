@@ -77,7 +77,7 @@ export const ALL_EXAMPLES = [
   {
     slug: 'zwalm', live: true, order: 'be_zwalm_meadow', type: 'land', kind: 'Farmland by a brook', focus: [0.49, 0.5], where: 'Zwalm', region: 'East Flanders, Belgium', acres: 6.8, size: '2.73 ha', title: '2.73 hectares <i>beside the Zwalmbeek</i>',
     terrain: 'Level farmland 7 m from the Zwalmbeek, with roads on two sides. About a quarter of it is nature area, and part of it floods by nature: the film shows where.', // slope, water 7.1 m, access_roads, zoning 0.23, flood.nog
-    wide: FILM('8de47fb2bb44ec22'), tall: FILM('4bf04c73bdb3f70e'), seconds: 66, made: '2026-12-26',
+    wide: FILM('b1e0ad16181150d0'), tall: FILM('4c833dcb06526a19'), seconds: 64, made: '2026-12-26',
     sheet: '/sample-sheet-zwalm.pdf',
     facts: [
       ['Size', '2.73 ha', '27,342 m² by the cadastral plan outline · GRB, Digitaal Vlaanderen'],               // area_m2 27342.2
@@ -101,7 +101,7 @@ export const ALL_EXAMPLES = [
   {
     slug: 'beemster', live: true, order: 'nl_beemster_polder', type: 'land', kind: 'Polder farmland', focus: [0.5, 0.52], where: 'Purmerend', region: 'Noord-Holland, Netherlands', acres: 10.5, size: '4.25 ha', title: '4.25 hectares of <i>polder farmland</i>',
     terrain: 'Level arable land in the Beemster polder, 4.0 m below sea level, with a ditch along about 830 m of its boundary. The whole lot lies inside the Beemster UNESCO World Heritage site.', // nap.median -3.99, crop, water.ditch_m 830.2, heritage share 1.0
-    wide: FILM('768bd48d1df754ac'), tall: FILM('bd26ca4605c4ddf2'), seconds: 63, made: '2026-12-26',
+    wide: FILM('7df0f1f7dd26069f'), tall: FILM('2a6fc8741f7c6748'), seconds: 61, made: '2026-12-26',
     sheet: '/sample-sheet-beemster.pdf',
     facts: [
       ['Size', '4.25 ha', '42,460 m² registered by the Kadaster · BRK cadastral map, via PDOK'],               // kad_area_m2 42460
@@ -140,7 +140,7 @@ export const ALL_EXAMPLES = [
     // A HOME: municipality only. No village, street, house number, parcel number, school or watercourse name, and no sheet.
     slug: 'tieltwinge', live: true, order: 'be_home_tieltwinge', type: 'home', kind: 'Village home', focus: [0.5, 0.5], where: 'Tielt-Winge', region: 'Flemish Brabant, Belgium', acres: 0.29, size: '1,186 m²', title: 'A home in <i>Tielt-Winge, Flanders</i>',
     terrain: 'A detached house on a level lot of 1,186 m² among houses and fields. In this film the houses stand up: their heights come from the public laser survey of 2013–2015, and newer buildings stay flat.', // area_m2, slope, credits of the film
-    wide: FILM('0c36c5ae37ec796f'), tall: FILM('788cea8cc40c2a4f'), seconds: 58, made: '2026-12-26', raised: true, // raised: its houses have measured heights (relief3d.py)
+    wide: FILM('fcffafcb8d1f2da1'), tall: FILM('e4e03be932f99586'), seconds: 57, made: '2026-12-26', raised: true, // raised: its houses have measured heights (relief3d.py)
     sheet: null,
     facts: [
       ['Lot size', '1,186 m²', 'The house stands on about 143 m² of it · GRB cadastral plan, Digitaal Vlaanderen'], // area_m2 1186.3, buildings.footprint_m2
