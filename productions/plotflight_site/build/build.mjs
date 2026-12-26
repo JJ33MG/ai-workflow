@@ -245,7 +245,7 @@ const FAQ = [
   ['What if a fact is not public?', `Then the sheet says it is missing. We never guess or invent a number. Each fact carries its source and date so a buyer can check it.`],
   ['How exact is the boundary?', `It is the official GIS outline from the county or the national cadastre. That is close, but it is not a legal survey. In our Blanco County example the GIS outline measures 15.0 acres while the deed says 16.71 acres; we show the official figure and say where it comes from.`],
   ['How old is the aerial photo?', `We use the newest public orthophoto for that place. Depending on the area it can be one to four years old; the imagery date is on the sheet. In our Blanco County example it is from 2022.`],
-  ['Which countries do you cover?', `${COVERAGE.texas} ${COVERAGE.rest} In Europe we look at countries with an open cadastre, such as Belgium (Flanders), the Netherlands, France, Spain, Denmark and Austria.`],
+  ['Which countries do you cover?', `${COVERAGE.texas} ${COVERAGE.rest} In the rest of Europe we look at countries with an open cadastre, such as France, Spain, Denmark and Austria.`],
   ['When do I pay?', `After we have checked that we can make your video. You send the order, we reply within a few hours, and you only pay once we confirm.`],
   ['What if the video is not right?', `Tell us what is wrong. We redo it, or you get your money back.`],
   ['Can I use the video in ads and listings?', `Yes: on listing sites, your own website, social media and in ads for that property. Agency videos carry your logo.`],
@@ -298,7 +298,7 @@ ${versus()}
   <div class="wrap">
     <div class="head2"><div><div class="eyebrow">How it works</div><h2 class="mt">An address in.<br>A <i>film</i> out.</h2></div><p>We turn the public record of a property into something a buyer can actually see: where it is, how the ground falls, which road reaches it. <a href="/how-it-works" style="color:var(--gold)">The full process →</a></p></div>
     <div class="steps">
-      <div class="step"><div class="n">1</div><h3>Send the address or parcel number</h3><p>Texas today; other US states and Europe on request. We check within a few hours that the public data is there, and you only pay once we confirm.</p></div>
+      <div class="step"><div class="n">1</div><h3>Send the address or parcel number</h3><p>Texas, Flanders and the Netherlands today; other US states and European countries on request. We check within a few hours that the public data is there, and you only pay once we confirm.</p></div>
       <div class="step"><div class="n">2</div><h3>We build the dossier and fly it</h3><p>That country's own registers: boundary, terrain, aerial photo, flood, soil, zoning. Then a smooth 3D flight with the key facts on screen.</p></div>
       <div class="step"><div class="n">3</div><h3>Within 24 hours in your inbox</h3><p>Once you have paid: widescreen for listings, vertical for Reels and Shorts, plus the one-page fact sheet as a PDF.</p></div>
     </div>
@@ -633,7 +633,8 @@ page('/how-it-works', {
       <ul>
         <li><b>Texas</b> · today, every county with public parcel data</li>
         <li><b>Other US states</b> · on request; tell us the county</li>
-        <li><b>Europe</b> · on request, where an open cadastre exists (Flanders, Netherlands, France, Spain, Denmark, Austria)</li>
+        <li><b>Flanders and the Netherlands</b> · today, with metric sizes and the official local terms</li>
+        <li><b>Other European countries</b> · on request, where an open cadastre exists (France, Spain, Denmark, Austria)</li>
       </ul>
       <div class="btns"><a class="btn" href="/order?package=land">Check my parcel</a>${previewBtn}</div>
     </aside>
@@ -779,7 +780,7 @@ for (const s of STATES) {
       <h2>What the video <i>shows</i></h2>
       <ul>${s.shows.map((x) => `<li>${x}</li>`).join('')}</ul>
       ${s.extra || ''}
-      <p class="cov"><strong>${s.slug === 'texas' ? 'Coverage:' : 'Honest note:'}</strong> ${s.slug === 'texas' ? COVERAGE.full : s.cov ?? `today we produce Texas parcels. Orders in ${s.name} are checked first: we look up the county's public parcel data for your lot, and you only pay if we can make it.`}</p>
+      <p class="cov"><strong>${s.slug === 'texas' ? 'Coverage:' : 'Honest note:'}</strong> ${s.slug === 'texas' ? COVERAGE.full : s.cov ?? `most of our US examples so far are in Texas. Orders in ${s.name} are checked first: we look up the county's public parcel data for your lot, and you only pay if we can make it.`}</p>
       <h2>How to order ${/^[AEIOU]/.test(s.name) ? 'an' : 'a'} ${s.name} land video</h2>
       <p>Send the address or the parcel number (APN) and the county. We check the county's parcel data within a few hours and email you; you only pay once we confirm. The video and fact sheet arrive within 24 hours of payment. A drone shoot usually takes days or weeks to schedule; for land that sits far from town, that wait is often the longest part of getting a listing live.</p>
       <p style="margin-top:24px;font-size:14px">Other states: ${others}. Any other state: <a href="/order">tell us the county</a>.</p>

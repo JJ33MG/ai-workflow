@@ -61,6 +61,7 @@ const SRC = {
   fema: 'FEMA NFHL',
 };
 export const ALL_EXAMPLES = [
+  // Mixed on purpose: a visitor sees more than one country at once. Europe: live since 26 Dec (Jarne: "zeker ook de Belgische, zodat klanten zien dat we niet alleen in Texas bestellingen aannemen"). `size` replaces the acres where land is measured in m² or hectares.
   {
     slug: 'blanco', live: true, order: 'blanco', type: 'land', kind: 'Wooded hillside', focus: [0.52, 0.57], where: 'Blanco County', region: 'Texas', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
     terrain: 'A vacant wooded hillside north of Blanco, with gentle ground along the road.',
@@ -74,15 +75,15 @@ export const ALL_EXAMPLES = [
     ],
   },
   {
-    slug: 'llano', live: true, order: 'llano_10931', type: 'land', kind: 'Lake waterfront', focus: [0.49, 0.38], where: 'Llano County', region: 'Texas', acres: 2.2, title: '2.2 acres on <i>Lake LBJ</i>',
-    terrain: 'A vacant waterfront peninsula on Lake Lyndon B. Johnson at Sunrise Beach, about 1.4 miles by road from the village centre. Mostly gentle ground, and nearly two thirds of it in a FEMA flood zone.', // imp_value 0, near.water.named, city, near.town.drive_mi 1.4
-    wide: FILM('1d0ec21bcb0b77da'), tall: FILM('37c301fd9fd66855'), seconds: 46, made: '2026-12-26',
-    sheet: '/sample-sheet-llano.pdf',
+    slug: 'zwalm', live: true, order: 'be_zwalm_meadow', type: 'land', kind: 'Farmland by a brook', focus: [0.49, 0.5], where: 'Zwalm', region: 'East Flanders, Belgium', acres: 6.8, size: '2.73 ha', title: '2.73 hectares <i>beside the Zwalmbeek</i>',
+    terrain: 'Level farmland 7 m from the Zwalmbeek, with roads on two sides. About a quarter of it is nature area, and part of it floods by nature: the film shows where.', // slope, water 7.1 m, access_roads, zoning 0.23, flood.nog
+    wide: FILM('8de47fb2bb44ec22'), tall: FILM('4bf04c73bdb3f70e'), seconds: 66, made: '2026-12-26',
+    sheet: '/sample-sheet-zwalm.pdf',
     facts: [
-      ['Size', '2.2 acres', `GIS outline; deeded acreage not published · ${SRC.size('Llano')}`],                // gis_acres 2.22, legal_acres 0
-      ['Gentle ground', '≈ 1.9 acres', `Under 15% slope, median 4% · ${SRC.lidar}`],                           // slope.acres_lt15 1.88, median_pct 4.1
-      ['Road frontage', '≈ 15 ft', `At the end of Thunderbird Lane, which stops at the lot · ${SRC.roads}`],   // frontage_m 4.3, frontage_end
-      ['Flood zone', '64% in Zone AE', `Special flood hazard area on about 64% of the parcel, the rest Zone X · ${SRC.fema}, panels 48053C0560F and 48299C0510C`], // flood.zones AE 0.639, X 0.361
+      ['Size', '2.73 ha', '27,342 m² by the cadastral plan outline · GRB, Digitaal Vlaanderen'],               // area_m2 27342.2
+      ['Road frontage', '≈ 315 m', 'Along Gavelink and Zijpgrachtstraat · GRB road map, Digitaal Vlaanderen'],  // frontage_m 314.5, access_roads
+      ['Flood maps', '61% flood-prone', 'By the open VMM maps; not the official P-score or G-score, which a seller must state · VMM'], // flood.prone 0.607
+      ['Zoning', '76% farmland, 23% nature', 'Gewestplan: agricultural area of landscape value and nature area · Departement Omgeving'], // zoning.gewestplan 0.765, 0.23
     ],
   },
   {
@@ -98,6 +99,18 @@ export const ALL_EXAMPLES = [
     ],
   },
   {
+    slug: 'beemster', live: true, order: 'nl_beemster_polder', type: 'land', kind: 'Polder farmland', focus: [0.5, 0.52], where: 'Purmerend', region: 'Noord-Holland, Netherlands', acres: 10.5, size: '4.25 ha', title: '4.25 hectares of <i>polder farmland</i>',
+    terrain: 'Level arable land in the Beemster polder, 4.0 m below sea level, with a ditch along about 830 m of its boundary. The whole lot lies inside the Beemster UNESCO World Heritage site.', // nap.median -3.99, crop, water.ditch_m 830.2, heritage share 1.0
+    wide: FILM('768bd48d1df754ac'), tall: FILM('bd26ca4605c4ddf2'), seconds: 63, made: '2026-12-26',
+    sheet: '/sample-sheet-beemster.pdf',
+    facts: [
+      ['Size', '4.25 ha', '42,460 m² registered by the Kadaster · BRK cadastral map, via PDOK'],               // kad_area_m2 42460
+      ['Elevation', '4.0 m below sea level', 'Between −4.1 and −3.8 m NAP, the Dutch datum · AHN, 0.5 m lidar'], // nap
+      ['Road frontage', '≈ 235 m', 'Along Hobrederweg · NWB road register, Rijkswaterstaat'],                  // frontage_m 233.4, access_road
+      ['Zoning', 'Agricultural', 'Bestemming Agrarisch on 99% of the lot · Ruimtelijke plannen, Kadaster'],     // zoning.zones
+    ],
+  },
+  {
     // A HOME: no street name, house number, property id, sheet or market value on the site (see the head note, step 5).
     // Its videos are made with make_order.py --public-sample: no street name and no value in the film either.
     slug: 'gregg', live: true, order: 'gregg_1572532', type: 'home', kind: 'New-build home', focus: [0.5, 0.53], where: 'Gregg County', region: 'Texas', acres: 0.24, title: 'A home in <i>Longview, Gregg County</i>',
@@ -109,6 +122,31 @@ export const ALL_EXAMPLES = [
       ['Home built', '2022', 'Year built on the tax roll · Gregg CAD'],                                        // year_built
       ['Street frontage', '≈ 55 ft', `On its own street; we leave the street name off this page · ${SRC.roads}`], // frontage_m 16.9
       ['Flood zone', 'Zone X', `Outside the mapped 1%-a-year flood zone · ${SRC.fema}`],                       // flood.zones X 1.0, sfha_share 0
+    ],
+  },
+  {
+    slug: 'llano', live: true, order: 'llano_10931', type: 'land', kind: 'Lake waterfront', focus: [0.49, 0.38], where: 'Llano County', region: 'Texas', acres: 2.2, title: '2.2 acres on <i>Lake LBJ</i>',
+    terrain: 'A vacant waterfront peninsula on Lake Lyndon B. Johnson at Sunrise Beach, about 1.4 miles by road from the village centre. Mostly gentle ground, and nearly two thirds of it in a FEMA flood zone.', // imp_value 0, near.water.named, city, near.town.drive_mi 1.4
+    wide: FILM('1d0ec21bcb0b77da'), tall: FILM('37c301fd9fd66855'), seconds: 46, made: '2026-12-26',
+    sheet: '/sample-sheet-llano.pdf',
+    facts: [
+      ['Size', '2.2 acres', `GIS outline; deeded acreage not published · ${SRC.size('Llano')}`],                // gis_acres 2.22, legal_acres 0
+      ['Gentle ground', '≈ 1.9 acres', `Under 15% slope, median 4% · ${SRC.lidar}`],                           // slope.acres_lt15 1.88, median_pct 4.1
+      ['Road frontage', '≈ 15 ft', `At the end of Thunderbird Lane, which stops at the lot · ${SRC.roads}`],   // frontage_m 4.3, frontage_end
+      ['Flood zone', '64% in Zone AE', `Special flood hazard area on about 64% of the parcel, the rest Zone X · ${SRC.fema}, panels 48053C0560F and 48299C0510C`], // flood.zones AE 0.639, X 0.361
+    ],
+  },
+  {
+    // A HOME: municipality only. No village, street, house number, parcel number, school or watercourse name, and no sheet.
+    slug: 'tieltwinge', live: true, order: 'be_home_tieltwinge', type: 'home', kind: 'Village home', focus: [0.5, 0.5], where: 'Tielt-Winge', region: 'Flemish Brabant, Belgium', acres: 0.29, size: '1,186 m²', title: 'A home in <i>Tielt-Winge, Flanders</i>',
+    terrain: 'A detached house on a level lot of 1,186 m² among houses and fields. In this film the houses stand up: their heights come from the public laser survey of 2013–2015, and newer buildings stay flat.', // area_m2, slope, credits of the film
+    wide: FILM('0c36c5ae37ec796f'), tall: FILM('788cea8cc40c2a4f'), seconds: 58, made: '2026-12-26', raised: true, // raised: its houses have measured heights (relief3d.py)
+    sheet: null,
+    facts: [
+      ['Lot size', '1,186 m²', 'The house stands on about 143 m² of it · GRB cadastral plan, Digitaal Vlaanderen'], // area_m2 1186.3, buildings.footprint_m2
+      ['Street frontage', '≈ 25 m', 'On its own street; we leave the street name off this page · GRB road map, Digitaal Vlaanderen'], // frontage_m 26.6
+      ['Zoning', 'Rural residential', 'Gewestplan: woongebied met landelijk karakter · Departement Omgeving'], // zoning.gewestplan
+      ['Flood maps', 'Not on them', 'By the open VMM maps; not the official P-score or G-score, which a seller must state · VMM'], // flood.prone 0
     ],
   },
   {
@@ -148,44 +186,6 @@ export const ALL_EXAMPLES = [
       ['Flood zone', 'No FEMA map', `No effective digital FEMA flood map covers this parcel. Not mapped is not the same as no risk · ${SRC.fema}`], // flood.status unmapped
     ],
   },
-  // ---- Europe: ready, waiting for the owner's yes (26 Dec). `size` replaces the acres where land is measured in m² or hectares.
-  {
-    slug: 'beemster', live: false, order: 'nl_beemster_polder', type: 'land', kind: 'Polder farmland', focus: [0.5, 0.52], where: 'Purmerend', region: 'Noord-Holland, Netherlands', acres: 10.5, size: '4.25 ha', title: '4.25 hectares of <i>polder farmland</i>',
-    terrain: 'Level arable land in the Beemster polder, 4.0 m below sea level, with a ditch along about 830 m of its boundary. The whole lot lies inside the Beemster UNESCO World Heritage site.', // nap.median -3.99, crop, water.ditch_m 830.2, heritage share 1.0
-    wide: FILM('768bd48d1df754ac'), tall: FILM('bd26ca4605c4ddf2'), seconds: 63, made: '2026-12-26',
-    sheet: '/sample-sheet-beemster.pdf',
-    facts: [
-      ['Size', '4.25 ha', '42,460 m² registered by the Kadaster · BRK cadastral map, via PDOK'],               // kad_area_m2 42460
-      ['Elevation', '4.0 m below sea level', 'Between −4.1 and −3.8 m NAP, the Dutch datum · AHN, 0.5 m lidar'], // nap
-      ['Road frontage', '≈ 235 m', 'Along Hobrederweg · NWB road register, Rijkswaterstaat'],                  // frontage_m 233.4, access_road
-      ['Zoning', 'Agricultural', 'Bestemming Agrarisch on 99% of the lot · Ruimtelijke plannen, Kadaster'],     // zoning.zones
-    ],
-  },
-  {
-    slug: 'zwalm', live: false, order: 'be_zwalm_meadow', type: 'land', kind: 'Farmland by a brook', focus: [0.49, 0.5], where: 'Zwalm', region: 'East Flanders, Belgium', acres: 6.8, size: '2.73 ha', title: '2.73 hectares <i>beside the Zwalmbeek</i>',
-    terrain: 'Level farmland 7 m from the Zwalmbeek, with roads on two sides. About a quarter of it is nature area, and part of it floods by nature: the film shows where.', // slope, water 7.1 m, access_roads, zoning 0.23, flood.nog
-    wide: FILM('8de47fb2bb44ec22'), tall: FILM('4bf04c73bdb3f70e'), seconds: 66, made: '2026-12-26',
-    sheet: '/sample-sheet-zwalm.pdf',
-    facts: [
-      ['Size', '2.73 ha', '27,342 m² by the cadastral plan outline · GRB, Digitaal Vlaanderen'],               // area_m2 27342.2
-      ['Road frontage', '≈ 315 m', 'Along Gavelink and Zijpgrachtstraat · GRB road map, Digitaal Vlaanderen'],  // frontage_m 314.5, access_roads
-      ['Flood maps', '61% flood-prone', 'By the open VMM maps; not the official P-score or G-score, which a seller must state · VMM'], // flood.prone 0.607
-      ['Zoning', '76% farmland, 23% nature', 'Gewestplan: agricultural area of landscape value and nature area · Departement Omgeving'], // zoning.gewestplan 0.765, 0.23
-    ],
-  },
-  {
-    // A HOME: municipality only. No village, street, house number, parcel number, school or watercourse name, and no sheet.
-    slug: 'tieltwinge', live: false, order: 'be_home_tieltwinge', type: 'home', kind: 'Village home', focus: [0.5, 0.5], where: 'Tielt-Winge', region: 'Flemish Brabant, Belgium', acres: 0.29, size: '1,186 m²', title: 'A home in <i>Tielt-Winge, Flanders</i>',
-    terrain: 'A detached house on a level lot of 1,186 m² among houses and fields. In this film the houses stand up: their heights come from the public laser survey of 2013–2015, and newer buildings stay flat.', // area_m2, slope, credits of the film
-    wide: FILM('0c36c5ae37ec796f'), tall: FILM('788cea8cc40c2a4f'), seconds: 58, made: '2026-12-26', raised: true, // raised: its houses have measured heights (relief3d.py)
-    sheet: null,
-    facts: [
-      ['Lot size', '1,186 m²', 'The house stands on about 143 m² of it · GRB cadastral plan, Digitaal Vlaanderen'], // area_m2 1186.3, buildings.footprint_m2
-      ['Street frontage', '≈ 25 m', 'On its own street; we leave the street name off this page · GRB road map, Digitaal Vlaanderen'], // frontage_m 26.6
-      ['Zoning', 'Rural residential', 'Gewestplan: woongebied met landelijk karakter · Departement Omgeving'], // zoning.gewestplan
-      ['Flood maps', 'Not on them', 'By the open VMM maps; not the official P-score or G-score, which a seller must state · VMM'], // flood.prone 0
-    ],
-  },
 ];
 // PF_ALL_EXAMPLES=1 builds with every example on, to look at it before it goes live (with PF_SITE, never into site/).
 export const EXAMPLES = ALL_EXAMPLES.filter((e) => e.live || process.env.PF_ALL_EXAMPLES === '1');
@@ -212,8 +212,8 @@ export const PRICING = {
 
 // Honest coverage (Texas first). Use these strings wherever coverage is described.
 export const COVERAGE = {
-  texas: 'Texas today: counties with public parcel data, using the sharpest public aerial photo (30 cm where the state has flown it) and lidar terrain where it exists.',
-  rest: 'Other US states and Europe on request: we check your parcel first and you only pay if we can make it.',
+  texas: 'Texas, Flanders and the Netherlands today: made from official parcel data, the sharpest public aerial photo and lidar terrain.',
+  rest: 'Other US states and European countries on request. We check every parcel first and you only pay if we can make it.',
 };
 COVERAGE.full = COVERAGE.texas + ' ' + COVERAGE.rest;
 

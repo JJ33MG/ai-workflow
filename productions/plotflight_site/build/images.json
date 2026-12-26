@@ -56,7 +56,7 @@
    1920
   ]
  },
- "llano": {
+ "zwalm": {
   "master": [
    3200,
    1800
@@ -84,9 +84,9 @@
    ]
   ],
   "tall": [],
-  "og": "/img/ex/llano-og.jpg",
+  "og": "/img/ex/zwalm-og.jpg",
   "poster": [
-   "/img/ex/llano-poster.jpg",
+   "/img/ex/zwalm-poster.jpg",
    1920,
    1080
   ]
@@ -126,6 +126,41 @@
    1080
   ]
  },
+ "beemster": {
+  "master": [
+   3200,
+   1800
+  ],
+  "wide": [
+   [
+    640,
+    360
+   ],
+   [
+    960,
+    540
+   ],
+   [
+    1280,
+    720
+   ],
+   [
+    1920,
+    1080
+   ],
+   [
+    2560,
+    1440
+   ]
+  ],
+  "tall": [],
+  "og": "/img/ex/beemster-og.jpg",
+  "poster": [
+   "/img/ex/beemster-poster.jpg",
+   1920,
+   1080
+  ]
+ },
  "gregg": {
   "master": [
    2560,
@@ -157,6 +192,76 @@
   "og": "/img/ex/gregg-og.jpg",
   "poster": [
    "/img/ex/gregg-poster.jpg",
+   1920,
+   1080
+  ]
+ },
+ "llano": {
+  "master": [
+   3200,
+   1800
+  ],
+  "wide": [
+   [
+    640,
+    360
+   ],
+   [
+    960,
+    540
+   ],
+   [
+    1280,
+    720
+   ],
+   [
+    1920,
+    1080
+   ],
+   [
+    2560,
+    1440
+   ]
+  ],
+  "tall": [],
+  "og": "/img/ex/llano-og.jpg",
+  "poster": [
+   "/img/ex/llano-poster.jpg",
+   1920,
+   1080
+  ]
+ },
+ "tieltwinge": {
+  "master": [
+   2560,
+   1440
+  ],
+  "wide": [
+   [
+    640,
+    360
+   ],
+   [
+    960,
+    540
+   ],
+   [
+    1280,
+    720
+   ],
+   [
+    1920,
+    1080
+   ],
+   [
+    2560,
+    1440
+   ]
+  ],
+  "tall": [],
+  "og": "/img/ex/tieltwinge-og.jpg",
+  "poster": [
+   "/img/ex/tieltwinge-poster.jpg",
    1920,
    1080
   ]

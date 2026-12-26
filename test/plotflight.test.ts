@@ -227,12 +227,12 @@ describe("the examples gallery on the built site", () => {
     const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
     const videos = main.match(/<video\b[^>]*>/g) ?? [];
     expect(videos.length).toBe((main.match(/<section class="ex\b/g) ?? []).length);
-    expect(videos.length).toBe(7);
+    expect(videos.length).toBe(10);
     for (const v of videos) { expect(v).toMatch(/\bcontrols\b/); expect(v).toMatch(/preload="none"/); expect(v).toMatch(/\bplaysinline\b/); expect(v).toMatch(/poster="\/img\//); }
     const refs = (h: string) => [...h.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => /\.(mp4|jpe?g|png|webp|pdf)(\?|$)/.test(u));
     const media = refs(main);
     expect(new Set(media.filter((u) => u.endsWith(".mp4"))).size).toBe(videos.length * 2); // wide + tall per example, each its own file
-    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(videos.length - 1); // one sheet per parcel; the home has none (its address)
+    expect(new Set(media.filter((u) => u.endsWith(".pdf"))).size).toBe(videos.length - 2); // one sheet per parcel; the two homes have none (their address)
     for (const u of media) {
       if (u.startsWith("https://")) { expect(u.startsWith(BRAIN), u).toBe(true); continue; }
       expect(u.startsWith("/"), u).toBe(true);
@@ -362,7 +362,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(strip[0], "the first picture under the hero is another property").not.toBe(cfg.HERO);
   });
   it("counts in words match what is shown", () => {
-    expect(cfg.EXAMPLES.length).toBe(7);
+    expect(cfg.EXAMPLES.length).toBe(10);
     const n = cfg.EXAMPLES.length, word = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n];
     const ex = pages["/examples"];
     expect((ex.match(/<section class="ex\b/g) ?? []).length).toBe(n);
@@ -376,7 +376,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       for (const m of text.matchAll(/\b(two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:real (?:Texas )?(?:properties|parcels|homes)|examples\b|example flyovers|kinds of (?:land|place|property))/gi)) expect(m[1].toLowerCase(), `${path}: "${m[0]}"`).toMatch(new RegExp(`^(${word}|${n})$`));
     }
     expect(ex.toLowerCase()).toContain(`${word} kinds of place`);
-    expect(ex).toContain("in Texas and North Carolina");
+    expect(ex).toMatch(/in Texas, (?:the cadastral plan in )?Flanders/);
     for (const [path, html] of Object.entries(pages)) expect(html, path).not.toMatch(/real Texas (?:properties|parcels|land)|outlined in gold|\b(?:five|six) (?:real|examples|properties|parcels|kinds)/i);
     // the two parcels without a road or a FEMA map are counted, not guessed
     const none = cfg.EXAMPLES.filter((e) => e.facts.some((f) => f[1] === "None found")).length;
@@ -388,13 +388,13 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
   // property id, legal description, coordinates, sheet or market value anywhere on the site.
   it("the home example is shown where homes are sold, and never with its street, property id, sheet or value", () => {
     const homes = cfg.EXAMPLES.filter((e) => e.type === "home");
-    expect(homes.length).toBe(1);
+    expect(homes.map((e) => e.slug)).toEqual(["gregg", "tieltwinge"]);
+    for (const e of homes) expect(e.sheet, e.slug).toBeNull();
     const h = homes[0];
-    expect(h.sheet).toBeNull();
     expect(h.title.replace(/<[^>]+>/g, "")).toBe("A home in Longview, Gregg County");
     const PRIVATE = /lone\s*oak|1572532|4163000001|LT 15\b|BLK 1\b|32\.565|94\.792|430,?290|376,?790|53,?500|spring hill|grace creek|sample-sheet-gregg|property_sheet|haldertstraat|24044B|houwaart|grote motte|50\.937|4\.866/i;
     for (const [path, html] of Object.entries(pages)) expect(html, path).not.toMatch(PRIVATE);
-    for (const f of readdirSync(SITE)) expect(f, "no sheet of the home in site/").not.toMatch(/gregg/i);
+    for (const f of readdirSync(SITE)) expect(f, "no sheet of a home in site/").not.toMatch(/gregg|tieltwinge/i);
     expect(readFileSync(`${SITE}/js/order.js`, "utf8")).not.toMatch(PRIVATE);
     // 25 Dec: the first upload of the home's film itself showed "on Lone Oak Lane" and "Market value $430,290" on its cards.
     // The site plays the --public-sample render (productions/land_flyover); those two files are never linked again.
@@ -441,7 +441,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       if (f.frontage_end?.length) expect(row[2], e.slug).toMatch(/^At the end of/);
       if (e.live && f.frontage_m >= 2) allowed.add(row[1].replace("≈ ", ""));
     }
-    expect([...allowed].sort()).toEqual(["1,290 ft", "15 ft", "55 ft", "630 ft", "730 ft"]);
+    expect([...allowed].sort()).toEqual(["1,290 ft", "15 ft", "235 m", "25 m", "315 m", "55 ft", "630 ft", "730 ft"]);
     let seen = 0;
     for (const [path, html] of Object.entries(pages)) {
       const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -486,7 +486,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
   });
   it("an example that is off is named nowhere on the site, and its films cannot be deleted as unused", () => {
     const off = cfg.ALL_EXAMPLES.filter((e) => !e.live);
-    expect(off.map((e) => e.slug)).toEqual(["beemster", "zwalm", "tieltwinge"]);  // Europe waits for the owner's yes
+    expect(off.map((e) => e.slug)).toEqual([]);  // Europe is on since 26 Dec (the owner's yes); an example switched off later is still checked below
     const keep = readFileSync("src/lib/uploadedVideos.ts", "utf8");
     const site = Object.values(pages).join("\n") + readFileSync(`${SITE}/sitemap.xml`, "utf8");
     const files = readdirSync(SITE, { recursive: true }).map(String).join("\n");
@@ -495,7 +495,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(files, e.slug).not.toContain(e.slug);
       for (const film of [e.wide, e.tall]) expect(keep, `${e.slug}: ${film}`).toContain(film.split("/").pop());
     }
-    expect(site).not.toMatch(/Beemster|Zwalm|Tielt-Winge|Purmerend/);
+    for (const slug of ["beemster", "zwalm", "tieltwinge"]) expect(cfg.EXAMPLES.map((e) => e.slug)).toContain(slug);
   });
   it("with every example on, counts, regions and headings follow by themselves", async () => {
     const { execFileSync } = await import("node:child_process");
@@ -510,10 +510,10 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       execFileSync(process.execPath, ["productions/plotflight_site/build/build.mjs"], { env: { ...process.env, PF_ALL_EXAMPLES: "1", PF_SITE: out } });
       const read = (p: string) => readFileSync(`${out}${p}/index.html`, "utf8");
       const home = read(""), ex = read("/examples");
-      expect(home).toContain("ten real properties in Texas, North Carolina, the Netherlands and Flanders, each filmed");
+      expect(home).toContain("ten real properties in Texas, Flanders, North Carolina and the Netherlands, each filmed");
       expect(home).toContain("See all ten examples"); expect(home).toContain('style="--cols:5"');
       expect(ex.toLowerCase()).toContain("ten properties,"); expect(ex).toContain("example 10 of 10"); expect(ex).toContain("two parcels here have no road");
-      expect(ex).toContain("the Kadaster's in the Netherlands and the cadastral plan in Flanders"); expect(ex).toContain("Purmerend, Noord-Holland, Netherlands");
+      expect(ex).toContain("the county's in North Carolina and the Kadaster's in the Netherlands"); expect(ex).toContain("Purmerend, Noord-Holland, Netherlands");
       expect(ex).not.toMatch(/10\.5 acres|undefined|Netherlands County/);
       for (const p of Object.keys(pages).filter((x) => x !== "/404.html" && x !== "/example")) {
         const b = blocksOf(read(p === "/" ? "" : p));
@@ -629,7 +629,8 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(pages["/terms"]).toMatch(/within 24 hours of confirming your order and receiving payment/);
     expect(pages["/faq"]).toMatch(/Within 24 hours of payment/);
     expect(pages["/faq"]).toMatch(/We never sell it as drone footage/);
-    expect(pages["/order"]).toMatch(/Texas today/); expect(pages["/order"]).toMatch(/we check your parcel first and you only pay if we can make it/);
+    expect(pages["/order"]).toMatch(/Texas, Flanders and the Netherlands today/); expect(pages["/order"]).toMatch(/We check every parcel first and you only pay if we can make it/);
+    for (const [path, html] of Object.entries(pages)) expect(html, path).not.toMatch(/Texas today|today we produce Texas/);
   });
   // 25 Dec (docs/plotflight-regios-dec-2026.md): the Tennessee Comptroller offers no automated downloads of its parcel
   // data and Arizona has no statewide layer, while the pages said we use the state's map.
