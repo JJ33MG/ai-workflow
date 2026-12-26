@@ -19,6 +19,7 @@ import math
 import re
 
 import us_frontage
+from legal_desc import NOTE
 
 T_TOTAL = 46.0
 PER_WORD = 0.3          # seconds of full-opacity time per word
@@ -168,7 +169,9 @@ def moments(f, public_sample=False):
         s = sqft(f['gis_acres']) + (f", home built in {f['year_built']}" if f.get('year_built') else ', with a home on the tax roll')
         out.append({'id': 'size', 'k': 'Lot size', 'v': f'{ac} acres', 's': s, 'src': cad})
     else:
-        vac = ', no buildings on the tax roll' if f.get('imp_value') == 0 else ''
+        # the tax roll has no building, but a footprint on the lot or a left-out note (often a mobile home, taxed apart) may show one
+        doubt = f.get('buildings_on_lot') or NOTE in str(f.get('legal_desc') or '')
+        vac = ', no buildings on the tax roll' if f.get('imp_value') == 0 and not doubt else ''
         if la and abs(la - f['gis_acres']) / la > 0.03:
             s = f'{la:.2f} acres on the deed, {ac} by the mapped outline'
         elif la:

@@ -233,7 +233,7 @@ North Carolina, checked metre by metre against the road centrelines and the neig
 **Customer wording** (26 Dec, `customer_text.py`, `test_customer_wording.py`): a sheet never says why a lookup failed on our
 side (the sample sheets named "the render host"); the wildfire row says "Not included in this sheet; see wildfirerisk.org"
 and `make_sheet.py` refuses internal words. A wording change needs no film: `python3 remake_sheet.py <slug> ...` makes a
-sheet again from facts.json and the kept scene (Texas, and a Flemish or Dutch order whose film was made). Hale and Bastrop keep the old sheet until they are made again.
+sheet again from facts.json and the kept scene (Texas, and a Flemish or Dutch order whose film was made). Bastrop keeps the old sheet until it is made again.
 
 **Dutch and Flemish sheets are in English** (26 Dec, `sheet_english.py`, `test_sheet_english.py`): they said "Op te vragen",
 "niet opgenomen" and "aan te vragen bij". Now a Dutch word only stands between brackets, as the official term behind its
@@ -243,8 +243,8 @@ in the test; `make_sheet.py` refuses the old phrases. A sheet that is just too l
 not changed yet: their moments still say "Still to request · aan te vragen" and print zone names, the crop and the
 pre-emption theme in Dutch (`moments()` in `be_flanders.py` and `nl_pdok.py`), to put right at the next render.
 
-Blanco, Llano, Brewster and Gregg were filmed again with it on 26 Dec (QA PASS). Hale and Bastrop still carry the old
-figure in their film and sheet until they are made again.
+Blanco, Llano, Brewster, Gregg, Gillespie and Hale were filmed again with it on 26 Dec (QA PASS). Bastrop still carries
+the old figure in its film and sheet until it is made again.
 
 | Order | Was | Is |
 |---|---|---|
@@ -255,6 +255,12 @@ figure in their film and sheet until they are made again.
 | hale_13816 | 1,420 ft | 1,290 ft along County Road 60 |
 | bastrop_72819 | 1,130 ft | 1,050 ft along Timber Court (with its turning circle) and Woodlands Drive |
 | nc_watauga_mountain | 630 ft | 640 ft along Meat Camp Road (the bend was cut short; film kept, 2% off) |
+
+Two corrections of 26 Dec, found on the Gillespie hill:
+- "No buildings on the tax roll" is only said when nothing speaks against it: no building footprint on the lot
+  (`buildings_on_lot`) and no left-out note in the county's description, which is often a mobile home taxed apart.
+- The outline's width is measured per screen pixel and is now capped at 4x the pixel seen square on: a crest seen
+  edge-on sparkled with loose specks of outline (`vPx` in `scene_v2.html`). Films made earlier are unchanged.
 
 What still looks made by a computer, and what it would take:
 - The ground is a photo draped over the height model: from the oblique shot trees and houses have no height of their

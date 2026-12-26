@@ -191,6 +191,7 @@ const HAZE = new THREE.Color('#c3ccd4');
 const uniforms = {
   tex0: { value: texs[0] }, tex1: { value: texs[1] }, tex2: { value: texs[2] }, mask: { value: maskTex }, mask2: { value: mask2Tex },
   tNature: { value: 0 }, tPre: { value: 0 }, tZones: { value: 0 }, zc0: { value: zoneCol(0) }, zc1: { value: zoneCol(1) },
+  viewH: { value: H },
   lvlHalf: { value: new THREE.Vector3(meta.levels[0].half, meta.levels[1].half, meta.levels[2].half) },
   maskHalf: { value: meta.mask ? meta.mask.half : 1 },
   polyV: { value: polyV }, polyN: { value: NP }, polyR: { value: RP },
@@ -205,6 +206,7 @@ const uniforms = {
 const mat = new THREE.ShaderMaterial({
   uniforms,
   vertexShader: `
+    uniform float viewH; varying float vPx;
     varying vec2 vXY; varying vec3 vN; varying float vDist;
     #ifdef RAISED
       attribute float aH; varying float vH; varying vec3 vP; uniform float layer;
@@ -229,6 +231,7 @@ const mat = new THREE.ShaderMaterial({
         mv = modelViewMatrix * vec4(vP, 1.0);
       #endif
       vDist = length(mv.xyz);
+      vPx = -mv.z * 2.0 / (projectionMatrix[1][1] * viewH);      // metres in one screen pixel, seen square on
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
@@ -236,7 +239,7 @@ const mat = new THREE.ShaderMaterial({
     uniform float tNature, tPre, tZones, spot; uniform vec3 zc0, zc1;
     uniform vec2 polyV[32]; uniform int polyN; uniform float polyR;
     uniform float fill, tGentle, tFlood, lineK, fogNear, fogFar; uniform vec3 fogCol, sunDir;
-    varying vec2 vXY; varying vec3 vN; varying float vDist;
+    varying vec2 vXY; varying vec3 vN; varying float vDist, vPx;
     const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
     #ifdef H3D
       uniform sampler2D ao3; uniform float ao3Half;
@@ -325,7 +328,7 @@ const mat = new THREE.ShaderMaterial({
         col *= 1.0 - 0.22 * texture2D(ao3, uvOf(ao3Half)).r * step(max(abs(vXY.x), abs(vXY.y)), ao3Half);
       #endif
       float rc = length(gXY);
-      float px = clamp(fwidth(rc), 0.02, 50.0);          // metres per pixel
+      float px = clamp(min(fwidth(rc), 4.0 * vPx), 0.02, 50.0);   // metres per pixel; capped, or a crest seen edge-on sparkles with specks of outline
       float dmin = 1e9; bool inside = false;
       vec3 mk = texture2D(mask, uvAt(gXY, maskHalf)).rgb;
       if (rc - polyR < 40.0 * px) {                      // only fragments near the parcel run the outline loop

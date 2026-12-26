@@ -66,6 +66,16 @@ def test_a_fact_that_is_not_in_the_data_is_not_shown():
     assert F.film_issues(ov, f) == []
 
 
+def test_no_buildings_is_only_said_when_nothing_speaks_against_it():
+    """26 Dec: Gillespie 32988 said "no buildings on the tax roll" over a photo with a red roof on the lot; the county's
+    own description mentions a mobile home there (taxed apart)."""
+    from legal_desc import NOTE
+    say = lambda **k: {m['id']: m for m in F.moments(dict(LANDF, **dict(dict(imp_value=0.0, legal_acres=LANDF['gis_acres'], legal_desc=''), **k)))}['size']['s']
+    assert 'no buildings on the tax roll' in say(buildings_on_lot=0)
+    assert say(buildings_on_lot=1).endswith('on the deed')
+    assert say(legal_desc='ABS A1, 18.8 ACRES ' + NOTE).endswith('on the deed')
+
+
 def test_reading_time_and_one_idea_at_a_time():
     for f in (LANDF, HOME, FLOODY):
         ms, cred = F.schedule(F.moments(f))

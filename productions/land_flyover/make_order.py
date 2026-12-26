@@ -148,6 +148,7 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
         nt = ex.submit(fetch.nearest_things, lon, lat, poly_utm, epsg)
         rd = ex.submit(fetch.roads_near, lon, lat, epsg, max(0.012, sc['radius_m'] / 60000))
         bd = ex.submit(fetch.buildings_near, lon, lat, poly_utm, epsg)
+        b0 = ex.submit(fetch.buildings_near, lon, lat, poly_utm, epsg, 0)
         for k, fut in (('flood', fl), ('soil', so), ('tax', tx), ('near', nt), ('roads', rd)):
             try:
                 f[k] = fut.result()
@@ -166,6 +167,9 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
         n = bd.result()
         if n is not None and f.get('near') is not None:
             f['near']['buildings_200m'] = n
+        n0 = b0.result()
+        if n0 is not None:
+            f['buildings_on_lot'] = n0
     except Exception as e:
         print('fact failed buildings', e)
     sfha = (f.get('flood') or {}).pop('_sfha_geom', None)
