@@ -20,6 +20,21 @@ const SHORT: Record<string, string> = {
 };
 /** The indexable pages, in the sitemap; the legal pages are noindex (15 Dec SEO check). */
 export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation", "/how-it-works"];
+/**
+ * The day each page's own text last changed (proposal mkt-crash-explainer~d1d19cf5: a lastmod per page). Set it by hand
+ * when a page changes, never to "today" on every request: search engines ignore a lastmod that is not true.
+ */
+export const PAGE_CHANGED: Record<string, string> = {
+  "/": "2026-12-26",
+  "/demonstrative-evidence-accident-animation": "2026-12-21",
+  "/how-it-works": "2026-12-21",
+  "/product-failure-exhibits": "2026-12-21",
+};
+/** The sitemap of these pages on this host. */
+export function crashSitemap(host: string, paths: string[] = SITEMAP_PATHS): string {
+  const urls = paths.map((p) => `<url><loc>https://${host}${p}</loc>${PAGE_CHANGED[p] ? `<lastmod>${PAGE_CHANGED[p]}</lastmod>` : ""}</url>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
+}
 
 const hostOf = (raw: string | undefined) => (raw ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
 
@@ -43,8 +58,7 @@ export function crashHost(hosts: string[] = CRASH_HOSTS): RequestHandler {
       return;
     }
     if (path === "/sitemap.xml") {
-      const urls = SITEMAP_PATHS.map((p) => `<url><loc>https://${host}${p}</loc></url>`).join("");
-      res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`);
+      res.type("application/xml").send(crashSitemap(host));
       return;
     }
     if (path === "/crash-explainer" || path.startsWith("/crash-explainer/") || path.startsWith("/files/videos/")) return next();

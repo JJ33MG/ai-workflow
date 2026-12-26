@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import express from "express";
 import { describe, expect, it } from "vitest";
-import { crashHost } from "../src/crashHost.js";
+import { crashHost, crashSitemap, PAGE_CHANGED, SITEMAP_PATHS } from "../src/crashHost.js";
 import { crashSettings, DELIVERY_HOURS, GUIDE_PATH, guideFaq, PROCESS_PATH, processFaq, renderGuidePage, renderOfferPage, renderProcessPage, usd } from "../src/lib/crashExplainer.js";
 import { inlineScriptHashes } from "../src/lib/crashSite.js";
 import { extractPage } from "../src/lib/siteAudit.js";
@@ -237,5 +237,24 @@ describe("the how-it-works page (proposal mkt-crash-explainer~cf17b8cf)", () => 
       expect(map).toContain(`<loc>https://crashexplainer.com${PROCESS_PATH}</loc>`);
       expect(map).toContain(`<loc>https://crashexplainer.com${GUIDE_PATH}</loc>`);
     } finally { server.close(); }
+  });
+});
+
+describe("what the home page promises, and the sitemap's dates (proposals ~48d789f3, ~xlm407x2b2e, ~d1d19cf5)", () => {
+  it("promises a draft within the terms' hours of payment, never a finished video in 72 hours", async () => {
+    const html = renderOfferPage(await offer(), settings, { assets: "/a/1" });
+    expect(html).toContain(`<li>You send the facts, then check a draft within ${DELIVERY_HOURS} hours of payment</li>`);
+    expect(extractPage(html, "https://crashexplainer.com/").description).toContain(`first draft within ${DELIVERY_HOURS} hours of payment`);
+    expect(html).not.toMatch(/delivered in \d+ hours/i);
+    expect(await readFile("src/crashExplainer/terms.html", "utf8")).toContain(`draft within ${DELIVERY_HOURS} hours of payment`);
+  });
+  it("gives every page in the sitemap the day its text changed, never a day in the future", () => {
+    const pages = [...SITEMAP_PATHS, "/product-failure-exhibits"];
+    const xml = crashSitemap("crashexplainer.com", pages);
+    for (const p of pages) {
+      expect(PAGE_CHANGED[p], p).toMatch(/^2026-\d\d-\d\d$|^20(2[7-9]|3\d)-\d\d-\d\d$/);
+      expect(PAGE_CHANGED[p] <= new Date().toISOString().slice(0, 10), p).toBe(true);
+      expect(xml).toContain(`<loc>https://crashexplainer.com${p}</loc><lastmod>${PAGE_CHANGED[p]}</lastmod>`);
+    }
   });
 });

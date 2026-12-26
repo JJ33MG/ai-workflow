@@ -9,7 +9,7 @@
 // The home page keeps speaking to plaintiff injury lawyers; nothing here changes it.
 import type { RequestHandler } from "express";
 import { z } from "zod";
-import { CRASH_HOSTS, SITEMAP_PATHS } from "../crashHost.js";
+import { CRASH_HOSTS, SITEMAP_PATHS, crashSitemap } from "../crashHost.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
@@ -125,8 +125,7 @@ export function productFailureHost(hosts: string[] = CRASH_HOSTS, load: () => Pr
     if (p === "/sitemap.xml") {
       const s = await load().catch(() => null);
       if (!s?.page) return next();
-      const urls = [...SITEMAP_PATHS, PF_PATH].map((x) => `<url><loc>https://${host}${x}</loc></url>`).join("");
-      res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`);
+      res.type("application/xml").send(crashSitemap(host, [...SITEMAP_PATHS, PF_PATH]));
       return;
     }
     next();
