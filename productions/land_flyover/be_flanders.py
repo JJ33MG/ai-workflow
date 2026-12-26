@@ -280,6 +280,12 @@ def zoning_short(nl):
     return ZONES_SHORT.get(k) or ZONES_EN.get(k)
 
 
+def zone_name(nl):
+    """A zone in the film's running text: English; a zone we have no English for keeps the plan's own words in brackets."""
+    e = zoning_short(nl)
+    return e[0].lower() + e[1:] if e else f'another zone ({zone_singular(nl)})'
+
+
 def zoning_en(code, nl):
     """English gloss of a gewestplan zone, by its official Dutch name. None when we do not know it: then only the
     Dutch name is shown (nothing guessed)."""
@@ -531,6 +537,9 @@ def zone_label(z):
     return f"{pct(z['share'])} {ZONES_LABEL.get(zone_family(z), 'other zone')}"
 
 
+NOT_SCORE = 'Not the official flood scores (P-score, G-score).'
+
+
 def built_up(f):
     """Houses around (then film_v2 allows no low or slanted shot): GRB buildings within 200 m, or a home, or a small lot."""
     n = (f.get('near') or {}).get('buildings_200m')
@@ -548,8 +557,9 @@ def pick_total(ms):
 
 
 def moments(f, public_sample=False):
-    """film_v2.moments() for Flanders: one fact at a time, metric, plain English with the official Dutch term beside
-    it, each with its source line. Same ids as the Texas film where the fact is the same (so its shots and drawings
+    """film_v2.moments() for Flanders: one fact at a time, metric, in plain English for a buyer from abroad; the
+    official Dutch term stands between brackets only where it helps to look the thing up (sheet_english.py is the
+    guard, fact_check() fails on Dutch). Each with its source line. Same ids as the Texas film where the fact is the same (so its shots and drawings
     work), plus what Flanders has: bestemming, protected nature, right of pre-emption, the watercourse, and the
     papers that are still to be requested."""
     home = is_home(f)
@@ -563,11 +573,11 @@ def moments(f, public_sample=False):
     # --- size
     if home:
         fp = round(b.get('footprint_m2') or 0)
-        out.append({'id': 'size', 'k': 'Lot size · oppervlakte', 'v': a, 's': f'The house stands on {fp:,} m² of it.' if fp else 'With a house on it.', 'src': cad})
+        out.append({'id': 'size', 'k': 'Lot size', 'v': a, 's': f'The house stands on {fp:,} m² of it.' if fp else 'With a house on it.', 'src': cad})
     else:
         s = (f"{round(f['area_m2']):,} m² on the cadastral plan." if f['area_m2'] >= 10000 else 'Measured on the cadastral plan.')
         s += ' No building on it.' if not (b.get('main') or b.get('annex')) else f" {(b.get('main') or 0) + (b.get('annex') or 0)} building(s) on it."
-        out.append({'id': 'size', 'k': 'Size · oppervlakte', 'v': a, 's': s, 'src': cad})
+        out.append({'id': 'size', 'k': 'Size', 'v': a, 's': s, 'src': cad})
 
     # --- frontage
     fr = f.get('frontage_m') or 0
@@ -602,15 +612,14 @@ def moments(f, public_sample=False):
     # --- flood: the open background maps, never called the score
     fs = flood_summary(f.get('flood'))
     vmm = 'VMM flood maps (NOG, ROG), sampled at points'
-    not_score = 'Not the official P-score or G-score.'
     if fs['share'] is None:
-        out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': 'Not available', 's': not_score, 'src': 'VMM flood maps'})
+        out.append({'id': 'flood', 'k': 'Flood map', 'v': 'Not available', 's': NOT_SCORE, 'src': 'VMM flood maps'})
     elif fs['share'] >= 0.005:
-        out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': f"{pct(fs['share'])} flood-prone",
-                    's': 'In blue: ground that floods by nature (van nature overstroombaar). ' + not_score, 'src': vmm})
+        out.append({'id': 'flood', 'k': 'Flood map', 'v': f"{pct(fs['share'])} flood-prone",
+                    's': 'In blue: ground that floods by nature. ' + NOT_SCORE, 'src': vmm})
     else:
-        out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': 'Not on the flood maps',
-                    's': 'Neither as flood-prone by nature nor as flooded since 1988. ' + not_score, 'src': vmm})
+        out.append({'id': 'flood', 'k': 'Flood map', 'v': 'Not on the flood maps',
+                    's': 'Neither as flood-prone by nature nor as flooded since 1988. ' + NOT_SCORE, 'src': vmm})
 
     # --- water
     w = f.get('water') or {}
@@ -618,8 +627,8 @@ def moments(f, public_sample=False):
         d = w['distance_m']
         cls = _water_class(w.get('category'))
         art = 'A ' + cls if cls != 'watercourse' else 'A watercourse'
-        m = {'id': 'water', 'k': 'Water · waterloop', 'v': w['name'], 's': f"{art}, " + ('on the boundary.' if d <= 5 else f"{dist_text(d)} from the boundary."),
-             'src': 'Vlaamse Hydrografische Atlas (GRB)'}
+        m = {'id': 'water', 'k': 'Water', 'v': w['name'], 's': f"{art}, " + ('on the boundary.' if d <= 5 else f"{dist_text(d)} from the boundary."),
+             'src': 'Flemish Hydrographic Atlas (GRB)'}
         m['labels'] = [w['name']] if d <= 40 else [f"{w['name']}, {dist_text(d)}"]
         if home and public_sample:                  # a home we publish: its name plus the municipality would find the house
             m['v'] = 'On the boundary' if d <= 5 else f'{dist_text(d)} away'
@@ -627,18 +636,18 @@ def moments(f, public_sample=False):
             m['labels'] = ['Watercourse'] if d <= 40 else [f'Watercourse, {dist_text(d)}']
         out.append(m)
 
-    # --- bestemming
+    # --- zoning
     zm = zoning_main(f.get('zoning'))
     if zm:
         g = sorted(f['zoning']['gewestplan'], key=lambda x: -x['share'])
         plain = ZONES_PLAIN.get(re.sub(r'\s+', ' ', zm['nl'].strip().lower()), '')
-        m = {'id': 'zoning', 'k': 'Zoning · bestemming', 'v': zoning_short(zm['nl']) or 'See the gewestplan', 'src': 'Gewestplan, Departement Omgeving'}
+        m = {'id': 'zoning', 'k': 'Zoning', 'v': zoning_short(zm['nl']) or 'See the zoning plan', 'src': 'Regional zoning plan, Departement Omgeving'}
         if zm['mixed']:
             rest = g[1]
-            m['s'] = f"Gewestplan: {pct(zm['share'])} {zone_singular(zm['nl'])}, {pct(rest['share'])} {zone_singular(rest['nl'])}."
+            m['s'] = f"Zoning plan (gewestplan): {pct(zm['share'])} {zone_name(zm['nl'])}, {pct(rest['share'])} {zone_name(rest['nl'])}."
             m['labels'] = [zone_label(z) for z in g[:2]]
         else:
-            m['s'] = f"Gewestplan: {zone_singular(zm['nl'])}. " + plain
+            m['s'] = 'In the zoning plan (gewestplan)' + (': ' + plain[0].lower() + plain[1:] if plain else '.' if zoning_short(zm['nl']) else f": {zone_name(zm['nl'])}.")
         m['s'] = m['s'].strip()
         if f['zoning'].get('rup'):
             m['s'] += ' A newer plan (RUP) also applies.'
@@ -647,19 +656,19 @@ def moments(f, public_sample=False):
     # --- nature, and the right of pre-emption that often comes with it
     if f.get('nature'):
         n = sorted(f['nature'], key=lambda x: -x['share'])[0]
-        full = {'VEN': 'Vlaams Ecologisch Netwerk: nature comes first on that part.',
-                'Habitat': 'A European habitat area (habitatrichtlijngebied).',
-                'Bird': 'A European bird area (vogelrichtlijngebied).',
-                'Grassland': 'Historisch permanent grasland: it may not be ploughed freely.'}.get(n['kind'], 'Rules on its use apply.')
-        out.append({'id': 'nature', 'k': 'Protected nature' + (' · VEN' if n['kind'] == 'VEN' else ''),
-                    'v': f"{pct(n['share'])} lies in the VEN" if n['kind'] == 'VEN' else f"{pct(n['share'])} {NATURE_EN.get(n['kind'], n['kind'])}",
+        full = {'VEN': 'Lies in the Flemish Ecological Network (VEN): nature comes first there.',
+                'Habitat': 'A European habitat area.',
+                'Bird': 'A European bird area.',
+                'Grassland': 'Historic permanent grassland: it may not be ploughed freely.'}.get(n['kind'], 'Rules on its use apply.')
+        out.append({'id': 'nature', 'k': 'Protected nature',
+                    'v': f"{pct(n['share'])} of the lot" if n['kind'] == 'VEN' else f"{pct(n['share'])} {NATURE_EN.get(n['kind'], 'protected area')}",
                     's': full, 'src': 'Nature layers, ANB (via Mercator)'})
     pre = f.get('preemption') or []
     if pre:
         who = 'The Flemish Region' if re.search(r'ecologisch|natuur', pre[0], re.I) else 'A public body'
-        out.append({'id': 'preempt', 'k': 'Voorkooprecht · right of pre-emption', 'v': f'{who} may buy first',
-                    's': (f"On {pct(f['preemption_share'])} of the lot, when" if 0 < (f.get('preemption_share') or 0) < 0.95 else 'When')
-                         + f" it is sold, at the agreed price. Theme: {pre[0]}.", 'src': 'Recht van Voorkoop (RVV), Digitaal Vlaanderen'})
+        out.append({'id': 'preempt', 'k': 'Right of first refusal (voorkooprecht)', 'v': f'{who} may buy first',
+                    's': (f"On {pct(f['preemption_share'])} of the lot, at" if 0 < (f.get('preemption_share') or 0) < 0.95 else 'At')
+                         + ' the same price and conditions.', 'src': 'Register of first-refusal rights (RVV), Digitaal Vlaanderen'})
 
     # --- school (a home)
     sch = ((f.get('near') or {}).get('schools') or [])
@@ -668,10 +677,10 @@ def moments(f, public_sample=False):
                     'labels': [f'School, {dist_text(sch[0][1])}']})
 
     # --- the papers nobody can read from open data: named, with the office
-    papers = ['Overstromingsrapport (P-score, G-score)', 'Bodemattest (OVAM)', 'Stedenbouwkundig uittreksel (gemeente)']
+    papers = ['Flood report (overstromingsrapport)', 'Soil certificate (bodemattest)', 'Planning extract (stedenbouwkundig uittreksel)']
     if home:
-        papers.append('EPC and asbestattest (seller)')
-    out.append({'id': 'request', 'k': 'Still to request · aan te vragen', 'v': 'Not in open data', 's': '\n'.join(papers), 'src': 'Each is requested from the office in brackets.', 'src_plain': True})
+        papers.append('Energy (EPC) and asbestos certificates')
+    out.append({'id': 'request', 'k': 'Still to request', 'v': 'Not in open data', 's': '\n'.join(papers), 'src': 'In this order from: waterinfo.vlaanderen.be, OVAM, the municipality' + (', the seller.' if home else '.'), 'src_plain': True})
 
     line = (f'A home on {a} in {town}' if home else f'{a} in {town}' + (f', with {dist_text(fr)} of road frontage' if fr >= 5 else ''))
     out.append({'id': 'summary', 'k': '', 'v': line + '.', 's': '', 'src': None})
@@ -733,12 +742,14 @@ def fact_check(ov, f):
             want('flood', pct(fs['share']))
         elif '%' in by['flood']['v']:
             bad.append('flood: a share is shown but the open maps show none on the lot')
-        want('flood', 'Not the official P-score or G-score', 's')
+        want('flood', NOT_SCORE, 's')
         if re.search(r'\bsafe\b|no (flood )?risk', (by['flood']['v'] + ' ' + by['flood']['s']).lower()):
             bad.append('flood: the open maps never say safe')
     zm = zoning_main(f.get('zoning'))
     if 'zoning' in by and zm:
-        want('zoning', zone_singular(zm['nl']), 's')
+        want('zoning', zoning_short(zm['nl']) or 'See the zoning plan')
+        if zm['mixed'] or not zoning_short(zm['nl']):
+            want('zoning', zone_name(zm['nl']), 's')
         if zm['mixed']:
             want('zoning', pct(zm['share']), 's')
     if 'school' in by:
@@ -749,7 +760,7 @@ def fact_check(ov, f):
         if not f.get('preemption'):
             bad.append('preempt: a right of pre-emption is shown but none is in facts.json')
         else:
-            want('preempt', f['preemption'][0], 's')
+            want('preempt', 'at the same price and conditions' if 0 < (f.get('preemption_share') or 0) < 0.95 else 'At the same price and conditions', 's')
             if 0 < (f.get('preemption_share') or 0) < 0.95:
                 want('preempt', pct(f['preemption_share']), 's')
     if 'water' in by:
@@ -759,20 +770,20 @@ def fact_check(ov, f):
         if f['water']['distance_m'] > 5:
             want('water', dist_text(f['water']['distance_m']), 'v' if private else 's')
     if 'request' in by:
-        want('request', 'Bodemattest', 's'); want('request', 'P-score', 's')
+        want('request', 'bodemattest', 's'); want('request', 'overstromingsrapport', 's')
     for m in ms:
         if m['id'] not in ('title', 'summary') and not m.get('src'):
             bad.append(f"{m['id']}: no source line")
     for t in overlay_texts(ov):
         if IMPERIAL.search(t):
             bad.append(f'not metric: "{t}"')
-    return bad
+    return bad + en.film_dutch(overlay_texts(ov), f)
 
 
 def credits_v2(f, ve=1.0, public_sample=False):
     yr = '20' + f['imagery']['layer'][6:8] if f.get('imagery', {}).get('layer') else ''
     c1 = [f"Digitaal Vlaanderen (orthophoto {yr}, DHM Vlaanderen II, GRB)".replace(' ,', ','), 'FPS Finance (cadastral plan)', 'VMM', 'Departement Omgeving', 'ANB',
-          'Gratis open data licentie Vlaanderen']
+          'free open-data licence (Gratis open data licentie Vlaanderen)']
     c2 = ['The boundary is the cadastral plan, not a survey', 'The flood map is not the P- or G-score']
     if ve > 1.001:
         c2.append(f'Terrain height exaggerated {ve:.1f}×')

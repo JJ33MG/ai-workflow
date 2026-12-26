@@ -299,9 +299,10 @@ def test_v2_moments_are_metric_sourced_and_private():
         t = ' | '.join(be.overlay_texts({'cards': ms}))
         assert 'acre' not in t and ' ft' not in t and '$' not in t and 'Texas' not in t and 'County' not in t and 'mile' not in t
         fl = [m for m in ms if m['id'] == 'flood'][0]
-        assert 'Not the official P-score or G-score' in fl['s'] and 'safe' not in (fl['v'] + fl['s']).lower()
+        assert be.NOT_SCORE in fl['s'] and 'P-score, G-score' in fl['s'] and 'safe' not in (fl['v'] + fl['s']).lower()
         rq = [m for m in ms if m['id'] == 'request'][0]                               # the papers that are not open data, each with its office
-        assert 'Overstromingsrapport (P-score, G-score)' in rq['s'] and 'Bodemattest (OVAM)' in rq['s'] and 'gemeente' in rq['s'] and ('EPC' in rq['s']) == home
+        assert '(overstromingsrapport)' in rq['s'] and '(bodemattest)' in rq['s'] and '(stedenbouwkundig uittreksel)' in rq['s'] and ('EPC' in rq['s']) == home
+        assert 'waterinfo.vlaanderen.be' in rq['src'] and 'OVAM' in rq['src'] and 'municipality' in rq['src'] and ('seller' in rq['src']) == home
         pub = be.moments(f, public_sample=True)
         ov = {'loc': {'k': pub[0]['k'], 't': pub[0]['v'], 's': ''}, 'cards': pub[1:-1], 'end': pub[-1]['v'], 'credit': be.credits_v2(f, 1.3, True)}
         assert be.sample_leaks(ov, f) == []
@@ -310,22 +311,22 @@ def test_v2_moments_are_metric_sourced_and_private():
     by = {m['id']: m for m in ms}
     assert by['title']['k'] == 'Voorbeeldgem · East Flanders, Belgium'
     assert by['title']['v'] == '1.85 ha of land in Voorbeeldgem' and by['size']['v'] == '1.85 ha' and by['frontage']['labels'] == ['85 m']
-    assert by['size']['k'] == 'Size · oppervlakte' and '18,517 m²' in by['size']['s']
-    assert by['flood']['v'] == '55% flood-prone' and 'van nature overstroombaar' in by['flood']['s']
-    # bestemming: plain English, the Dutch term in the singular, the split with its shares, and the two labels drawn on the land
-    assert by['zoning']['k'] == 'Zoning · bestemming' and by['zoning']['v'] == 'Agricultural area'
-    assert by['zoning']['s'] == 'Gewestplan: 62% agrarisch gebied, 38% natuurgebied.' and by['zoning']['labels'] == ['62% farmland', '38% nature']
-    assert by['nature']['v'] == '40% lies in the VEN' and 'Vlaams Ecologisch Netwerk' in by['nature']['s']
+    assert by['size']['k'] == 'Size' and '18,517 m²' in by['size']['s']
+    assert by['flood']['v'] == '55% flood-prone' and 'floods by nature' in by['flood']['s']
+    # zoning: plain English, the plan's Dutch name between brackets, the split with its shares, and the two labels drawn on the land
+    assert by['zoning']['k'] == 'Zoning' and by['zoning']['v'] == 'Agricultural area'
+    assert by['zoning']['s'] == 'Zoning plan (gewestplan): 62% agricultural area, 38% nature area.' and by['zoning']['labels'] == ['62% farmland', '38% nature']
+    assert by['nature']['v'] == '40% of the lot' and 'Flemish Ecological Network (VEN)' in by['nature']['s']
     assert by['water']['v'] == 'Zwalmbeek' and by['water']['s'] == 'A 1st-category watercourse, on the boundary.' and by['water']['labels'] == ['Zwalmbeek']
     assert 'preempt' not in by
     pre = {m['id']: m for m in be.moments(dict(facts(), preemption=['Vlaams Ecologisch Netwerk'], preemption_share=0.4))}['preempt']
-    assert pre['v'] == 'The Flemish Region may buy first' and 'voorkooprecht' in pre['k'].lower() and pre['s'].startswith('On 40% of the lot, when it is sold')
+    assert pre['v'] == 'The Flemish Region may buy first' and 'voorkooprecht' in pre['k'].lower() and pre['s'] == 'On 40% of the lot, at the same price and conditions.'
     assert by['elevation']['v'] == '22–31 m' and by['elevation']['labels'] == ['Low point', 'High point'] and 'rise of 9 m' in by['elevation']['s'].lower()
     flat = {m['id']: m for m in be.moments(dict(facts(), elev_m=[16.6, 19.8], slope=dict(facts()['slope'], acres_lt15=4.57)))}
     assert 'elevation' not in flat and flat['gentle']['v'] == 'Level ground' and flat['gentle']['s'] == '17–20 m above sea level, nearly flat.'
     assert by['summary']['v'] == '1.85 ha in Voorbeeldgem, with 85 m of road frontage.'
     hm = {m['id']: m for m in be.moments(facts(home=True), public_sample=True)}
-    assert hm['zoning']['s'] == 'Gewestplan: woongebied met landelijk karakter. Zoned for housing and for farms.' and hm['zoning']['v'] == 'Rural residential area'
+    assert hm['zoning']['s'] == 'In the zoning plan (gewestplan): zoned for housing and for farms.' and hm['zoning']['v'] == 'Rural residential area'
     assert hm['water']['v'] == '310 m away' and hm['water']['labels'] == ['Watercourse, 310 m'] and hm['school']['labels'] == ['School, 1.4 km'] and hm['frontage']['s'] == 'The side of the lot along the street.'
     cr = be.credits_v2(facts(), 1.3)
     assert len(cr) == 3 and cr[0].startswith('Sources: Digitaal Vlaanderen (orthophoto 2026') and '1.3×' in cr[1] and 'P- or G-score' in cr[1]
@@ -407,7 +408,8 @@ def test_v2_film_plan_follows_the_film_rules():
         bare = be_order.film_overlay(f, sc, {}, public_sample=home)                   # no shapes kept: the same texts, nothing drawn but the size
         assert v2.film_issues(bare, f) == [] and [m.get('show', {}).get('kind') for m in bare['cards']].count('fill') == 1
         assert all(m.get('show', {}).get('kind') in (None, 'fill', 'elev') for m in bare['cards'])
-    long = dict(facts(), preemption=['Vlaams Ecologisch Netwerk'], preemption_share=0.4, elev_m=[10.0, 40.0])
+    long = dict(facts(), preemption=['Vlaams Ecologisch Netwerk'], preemption_share=0.4, elev_m=[10.0, 40.0], access_roads=['Molenstraat', 'Lange Akkerstraat', 'Oude Baan'])
+    long['zoning'] = dict(long['zoning'], rup=[{'name': 'x', 'zone': 'y', 'share': 0.5}])
     ms = be.moments(long)
     assert be.pick_total(ms) == 66.0                                                  # more than fits: the film stops at 66 s and schedule() drops in V2_DROP order
     kept = [m['id'] for m in v2.schedule(ms, 66.0)[0]]

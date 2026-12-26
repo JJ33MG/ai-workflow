@@ -291,6 +291,12 @@ def zoning_main(z):
     return {'en': zoning_en(g[0]['group']), 'nl': g[0]['nl'], 'group': g[0]['group'], 'share': g[0]['share'], 'mixed': len(g) > 1}
 
 
+def zone_name(z):
+    """A zone in the film's running text: English; an unknown one keeps the plan's own words in brackets."""
+    e = zoning_en(z['group'])
+    return e.lower() if e else f"another zone ({z['nl']})"
+
+
 def zone_label(z):
     return f"{pct(z['share'])} {ZONES_LABEL.get(z['code'], 'other zone')}"
 
@@ -325,13 +331,13 @@ def safety_summary(f):
     if s.get('zone'):
         on = f"{pct(s['zone_share'])} of the lot" if 0 < (s.get('zone_share') or 0) < 0.95 else 'The lot'
         v = 'In the protection zone of a dike'
-        sub = f"{on} lies in the {s['zone'][0].lower() + s['zone'][1:]} of a {_cat(d['category']) + ' ' if d and d.get('category') else ''}dike. Building or digging needs a permit from {wb}."
+        sub = f"{on} lies in {en.dike_zone(s['zone'])} of a {_cat(d['category']) + ' ' if d and d.get('category') else ''}dike. Building or digging needs a permit from {wb}."
     elif d and d.get('distance_m') is not None and d['distance_m'] <= 150:
         v = f"{dist_text(d['distance_m'])} from a {'primary ' if d.get('category') == 'primair' else ''}dike"
-        sub = f"A {_cat(d.get('category'))} dike ({d.get('name') or 'waterkering'}), kept by {wb}."
+        sub = f"A {_cat(d.get('category'))} dike ({d.get('name') or 'no name in the register'}), kept by {wb}."
     elif below:
         v = 'Kept dry by dikes and pumps'
-        sub = 'A polder: the water board manages the water level' + (f" (peilgebied {f['water_board']['peilgebied']})." if (f.get('water_board') or {}).get('peilgebied') else '.')
+        sub = 'A polder: the water board manages the water level.'
     else:
         v = 'Water managed by the water board'
         sub = f"{wb} keeps the dikes and the water level here."
@@ -489,13 +495,13 @@ V2_DROP = ['gentle', 'crop', 'water', 'nature', 'heritage', 'built']      # left
 
 
 def moments(f, public_sample=False):
-    """film_v2.moments() for the Netherlands: one fact at a time, metric, plain English with the official Dutch term
-    beside it, each with its source line. What the Netherlands has: the height against NAP, the building year from the
+    """film_v2.moments() for the Netherlands: one fact at a time, metric, in plain English for a buyer from
+    abroad, an official Dutch term only between brackets (sheet_english.py is the guard), each with its source line. What the Netherlands has: the height against NAP, the building year from the
     BAG, the ditches, the dike and its protection zone, the bestemming with its building rules."""
     home = is_home(f)
     private = home and public_sample         # a home we publish: what is nearby and how far, never its name
     town = f['municipality']
-    cad = 'Kadastrale kaart (BRK), Kadaster'
+    cad = 'Cadastral map (BRK), Kadaster'
     a = area_text(f['area_m2'])
     b = f.get('buildings') or {}
     out = [{'id': 'title', 'k': f"{town} · {f['province']}, Netherlands", 'v': (f'Home on {a}' if home else f'{a} of land') + f' in {town}', 's': '', 'src': None}]
@@ -504,17 +510,17 @@ def moments(f, public_sample=False):
     reg = f.get('kad_area_m2')
     if home:
         fp = round(b.get('footprint_m2') or 0)
-        out.append({'id': 'size', 'k': 'Lot size · perceelgrootte', 'v': a, 's': f'The buildings stand on {fp:,} m² of it.' if fp else 'With a house on it.', 'src': cad})
+        out.append({'id': 'size', 'k': 'Lot size', 'v': a, 's': f'The buildings stand on {fp:,} m² of it.' if fp else 'With a house on it.', 'src': cad})
         bl = _built_line(f)
         if bl:
             h = _house(f)
-            out.append({'id': 'built', 'k': 'The house · bouwjaar', 'v': f"Built in {h['year']}" if h.get('year') else 'Year not registered',
+            out.append({'id': 'built', 'k': 'The house', 'v': f"Built in {h['year']}" if h.get('year') else 'Year not registered',
                         's': ' '.join(x for x in (f"{h['floor_m2']:,} m² of floor area." if h.get('floor_m2') else '', f"About {h['height_m']:.0f} m high." if h.get('height_m') else '') if x) or 'From the buildings register.',
                         'src': 'BAG (Kadaster)' + (', height from AHN' if h.get('height_m') else '')})
     else:
         s = f"{round(reg):,} m² in the cadastre." if reg else f"{round(f['area_m2']):,} m² on the cadastral map."
         s += ' No building on it.' if not b.get('count') else f" {b['count']} building(s) on it."
-        out.append({'id': 'size', 'k': 'Size · perceelgrootte', 'v': a, 's': s, 'src': cad})
+        out.append({'id': 'size', 'k': 'Size', 'v': a, 's': s, 'src': cad})
 
     # --- frontage
     fr = f.get('frontage_m') or 0
@@ -530,20 +536,20 @@ def moments(f, public_sample=False):
     # --- terrain and the height against NAP
     e = f['elev_m']
     rise = e[1] - e[0]
-    ahn = 'AHN (Actueel Hoogtebestand Nederland), 0.5 m lidar' if f.get('dem') == '1m' else 'AHN height model'
+    ahn = 'National height model (AHN), 0.5 m lidar' if f.get('dem') == '1m' else 'National height model (AHN)'
     if rise >= 1.5:
         out.append({'id': 'gentle', 'k': 'Lot terrain' if home else 'Terrain', 'v': f'{rise:.1f} m of height difference',
                     's': 'Between the lowest and the highest point of the lot.', 'src': ahn})
     h = nap_headline(e)
     es = f'{nap_range(e)}. NAP is the Dutch sea-level datum.' + ('' if rise >= 1.5 else ' The lot is level.')
-    out.append({'id': 'elevation', 'k': 'Elevation · hoogte (NAP)', 'v': h['v'], 's': es, 'src': ahn})
+    out.append({'id': 'elevation', 'k': 'Elevation', 'v': h['v'], 's': es, 'src': ahn})
 
     # --- water: the ditches on the boundary, or the river nearby
     w = f.get('water') or {}
     wb = (f.get('water_board') or {}).get('name')
     if (w.get('ditch_m') or 0) >= 10:
-        out.append({'id': 'water', 'k': 'Water · sloot', 'v': f"≈ {dist_text(w['ditch_m'])} of ditch", 's': 'Boundary that runs along a ditch (sloot).' + (f' Water board: {wb}.' if wb else ''),
-                    'src': 'BGT water surfaces (PDOK)', 'labels': ['Ditch (sloot)']})
+        out.append({'id': 'water', 'k': 'Water', 'v': f"≈ {dist_text(w['ditch_m'])} of ditch", 's': 'Boundary that runs along a ditch.' + (f' Water board: {wb}.' if wb else ''),
+                    'src': 'BGT water surfaces (PDOK)', 'labels': ['Ditch']})
     elif w.get('name') and (w.get('distance_m') or 9e9) <= 1000:
         out.append({'id': 'water', 'k': 'Water nearby', 'v': f"{dist_text(w['distance_m'])} away" if private else w['name'],
                     's': ('A river or canal.' if private else f"{dist_text(w['distance_m'])} from the boundary.") + (f' Water board: {wb}.' if wb else ''),
@@ -551,20 +557,20 @@ def moments(f, public_sample=False):
 
     # --- dikes: what the water boards' register says, never a rating
     ss = safety_summary(f)
-    out.append({'id': 'dike', 'k': 'Dikes · waterkering', 'v': ss['v'], 's': ss['s'], 'src': "Water boards' register (keringen, zoneringen), PDOK"})
+    out.append({'id': 'dike', 'k': 'Dikes', 'v': ss['v'], 's': ss['s'], 'src': "Water boards' register of dikes and their zones, PDOK"})
 
-    # --- bestemming
+    # --- zoning
     zm = zoning_main(f.get('zoning'))
     if zm:
         z = f['zoning']
         g = sorted(z['zones'], key=lambda x: -x['share'])
-        m = {'id': 'zoning', 'k': 'Zoning · bestemming', 'v': zm['en'] or zm['nl'], 'src': 'Ruimtelijke plannen (bestemmingsplan), Kadaster'}
+        m = {'id': 'zoning', 'k': 'Zoning', 'v': zm['en'] or 'See the zoning plan', 'src': 'National register of zoning plans, Kadaster'}
         if zm['mixed']:
-            m['s'] = f"Bestemmingsplan: {pct(zm['share'])} {zm['nl']}, {pct(g[1]['share'])} {g[1]['nl']}."
+            m['s'] = f"Zoning plan (bestemmingsplan): {pct(zm['share'])} {zone_name(g[0])}, {pct(g[1]['share'])} {zone_name(g[1])}."
             m['labels'] = [zone_label(x) for x in g[:2]]
         else:
             plain = (ZONE_GROUPS.get(zm['group']) or ('', '', ''))[2]
-            m['s'] = f"Bestemmingsplan: {zm['nl']}. " + plain
+            m['s'] = 'In the zoning plan (bestemmingsplan)' + (': ' + plain[0].lower() + plain[1:] if plain else '.' if zm['en'] else f': {zone_name(g[0])}.')
         bt = build_text(z)
         if bt:
             m['s'] = m['s'].strip() + ' ' + bt[0].upper() + bt[1:] + '.'
@@ -574,25 +580,25 @@ def moments(f, public_sample=False):
     # --- nature and heritage
     if f.get('nature'):
         n = sorted(f['nature'], key=lambda x: -x['share'])[0]
-        out.append({'id': 'nature', 'k': 'Protected nature · Natura 2000', 'v': f"{pct(n['share'])} in Natura 2000", 's': 'A European protected area.' if private else f"{n['name']}: a European protected area.", 'src': 'Natura 2000 (RVO), PDOK'})
+        out.append({'id': 'nature', 'k': 'Protected nature', 'v': f"{pct(n['share'])} in Natura 2000", 's': 'A European protected area.' if private else f"{n['name']}: a European protected area.", 'src': 'Natura 2000 (RVO), PDOK'})
     elif f.get('nature_near') and f['nature_near']['distance_m'] <= 1000:
         n = f['nature_near']
         out.append({'id': 'nature', 'k': 'Natura 2000 nearby', 'v': f"{dist_text(n['distance_m'])} away", 's': ('A' if private else f"{n['name']}, a") + ' European protected area. Matters for a permit (nitrogen).', 'src': 'Natura 2000 (RVO), PDOK'})
     if f.get('heritage'):
         hh = f['heritage'][0]
-        out.append({'id': 'heritage', 'k': 'Heritage · erfgoed', 'v': hh['type'], 's': f"{hh['name']}." if hh.get('name') and not private else 'Registered with the heritage agency.', 'src': 'Rijksdienst voor het Cultureel Erfgoed, PDOK'})
+        out.append({'id': 'heritage', 'k': 'Heritage', 'v': en._outside(en.heritage_type_nl(hh['type'])).strip(), 's': f"{en.heritage_name(hh['name'])}." if hh.get('name') and not private else 'Registered with the heritage agency.', 'src': 'National heritage agency (RCE), PDOK'})
 
     # --- crop (land)
     c = f.get('crop')
     if not home and c and c.get('crop'):
-        out.append({'id': 'crop', 'k': 'Use · gewas', 'v': {'Grasland': 'Grassland', 'Bouwland': 'Arable land'}.get(c.get('category'), c.get('category') or 'Farmland'),
-                    's': f"Registered crop in {c['year']}: {crop_text(c)}.", 'src': 'Basisregistratie Gewaspercelen (RVO)'})
+        out.append({'id': 'crop', 'k': 'Use', 'v': en.crop_land(c.get('category')),
+                    's': f"Registered crop in {c['year']}: {crop_text(c)}.", 'src': 'National register of crop parcels (RVO)'})
 
     # --- the papers nobody can read from PDOK: named, with the office
-    papers = ['Title, mortgages, easements (Kadaster)', f'Flood depth maps ({LIWO.split(" (")[0]})', 'Rules since 2024 (Omgevingsloket)', 'Soil reports (bodemloket.nl)']
+    papers = ['Title, mortgages, easements (Kadaster land registry)', f'Flood depth maps ({LIWO.split(" (")[0]})', 'Planning changes since 2024 (Omgevingsloket)', 'Soil reports (bodemloket.nl)']
     if home:
-        papers.append('Tax value and energielabel (owner)')
-    out.append({'id': 'request', 'k': 'Still to request · op te vragen', 'v': 'Not on PDOK', 's': '\n'.join(papers), 'src': 'Each is requested from the office in brackets.', 'src_plain': True})
+        papers.append('Tax value and energy label (owner)')
+    out.append({'id': 'request', 'k': 'Still to request', 'v': 'Not in this film', 's': '\n'.join(papers), 'src': 'Each is requested from the office in brackets.', 'src_plain': True})
 
     line = (f'A home on {a} in {town}' if home else (f'{a}, {h["v"]}' if h['below'] else f'{a} in {town}' + (f', with {dist_text(fr)} of road frontage' if fr >= 5 else '')))
     out.append({'id': 'summary', 'k': '', 'v': line + '.', 's': '', 'src': None})
@@ -607,9 +613,8 @@ CROPS_EN = {'grasland, blijvend': 'permanent grassland', 'grasland, tijdelijk': 
 
 
 def crop_text(c):
-    """The registered crop in Dutch, with an English gloss when we have one (nothing guessed)."""
-    e = crop_en(c)
-    return c['crop'] + (f' ({e})' if e else '')
+    """The registered crop in English; one we have no English for keeps the register's words in brackets."""
+    return crop_en(c) or f"another crop ({c['crop']})"
 
 
 def crop_en(c):
@@ -686,7 +691,9 @@ def fact_check(ov, f):
         if not zm:
             bad.append('zoning: shown but none in facts.json')
         else:
-            want('zoning', zm['nl'], 's')
+            want('zoning', zm['en'] or 'See the zoning plan')
+            if zm['mixed'] or not zm['en']:
+                want('zoning', zone_name(max(f['zoning']['zones'], key=lambda x: x['share'])), 's')
             if zm['mixed']:
                 want('zoning', pct(zm['share']), 's')
     w = f.get('water') or {}
@@ -701,7 +708,7 @@ def fact_check(ov, f):
     if 'nature' in by:
         want('nature', pct(sorted(f['nature'], key=lambda x: -x['share'])[0]['share']) if f.get('nature') else dist_text(f['nature_near']['distance_m']))
     if 'crop' in by:
-        want('crop', f['crop']['crop'], 's'); want('crop', f['crop']['year'], 's')
+        want('crop', crop_text(f['crop']), 's'); want('crop', f['crop']['year'], 's')
     if 'request' in by:
         want('request', 'Kadaster', 's'); want('request', 'LIWO', 's')
     for m in ms:
@@ -710,11 +717,11 @@ def fact_check(ov, f):
     for t in overlay_texts(ov):
         if IMPERIAL.search(t):
             bad.append(f'not metric: "{t}"')
-    return bad
+    return bad + en.film_dutch(overlay_texts(ov), f)
 
 
 def credits_v2(f, ve=1.0, public_sample=False):
-    c1 = [f"PDOK (aerial photo{_photo_year(f)}, AHN, BGT, NWB)", 'Kadaster (cadastral map, BAG, Ruimtelijke plannen)', 'the water boards', 'RVO', 'RCE', 'CC BY 4.0 / CC0']
+    c1 = [f"PDOK (aerial photo{_photo_year(f)}, AHN, BGT, NWB)", 'Kadaster (cadastral map, BAG, zoning plans)', 'the water boards', 'RVO', 'RCE', 'CC BY 4.0 / CC0']
     c2 = ['The boundary is the cadastral map, not a survey', 'Dike facts are not a flood-risk rating']
     if ve > 1.001:
         c2.append(f'Terrain height exaggerated {ve:.1f}×')

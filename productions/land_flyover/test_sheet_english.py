@@ -1,5 +1,5 @@
 """The Dutch and Flemish sheets are in English: a Dutch word only stands between brackets, as the official term behind
-its English name (26 Dec: the samples said "Op te vragen", "niet opgenomen" and "aan te vragen bij OVAM").
+its English name (26 Dec: the samples said "Op te vragen", "niet opgenomen" and "aan te vragen bij OVAM"). The same goes for every text of the films.
 usage: python3 test_sheet_english.py"""
 import json, os, subprocess, sys, tempfile
 
@@ -26,7 +26,10 @@ def dutch(mod, f):
 
 def test_the_check_itself():
     for bad in ('Op te vragen: title', 'Stations: niet opgenomen.', 'aan te vragen bij OVAM', 'sectie B nr 59B', '58% overstroombaar vanuit waterloop', 'dubbelbestemming: Waarde - Archeologie',
-                'landschappelijk waardevolle agrarische gebieden (Agricultural area)', 'gemeente Zwalm', 'Rijn type B - beschermd langs hoofdwatersysteem', 'Knoflook (garlic)', 'free overstromingsrapport'):
+                'landschappelijk waardevolle agrarische gebieden (Agricultural area)', 'gemeente Zwalm', 'Rijn type B - beschermd langs hoofdwatersysteem', 'Knoflook (garlic)', 'free overstromingsrapport',
+                'Water · waterloop', 'Water · sloot', 'Size · oppervlakte', 'Elevation · hoogte (NAP)', 'The house · bouwjaar', 'Use · gewas', 'Heritage · erfgoed', 'Dikes · waterkering', 'Still to request · aan te vragen',
+                'Voorkooprecht · right of pre-emption', 'Theme: Vlaams Ecologisch Netwerk.', 'Bestemmingsplan: Agrarisch', '76% landschappelijk waardevol agrarisch gebied, 23% natuurgebied', 'Stedenbouwkundig uittreksel (gemeente)',
+                'EPC and asbestattest (seller)', 'Vlaamse Hydrografische Atlas (GRB)', 'Kadastrale kaart (BRK), Kadaster', 'Basisregistratie Gewaspercelen (RVO)', 'Rijksdienst voor het Cultureel Erfgoed, PDOK', 'Gratis open data licentie'):
         assert en.dutch_left(bad), bad
     for ok in ('To request: soil certificate (bodemattest) from OVAM', 'Right of pre-emption (voorkooprecht): Flemish Ecological Network (Vlaams Ecologisch Netwerk)', 'garlic (Knoflook)',
                'Kadaster, Omgevingsloket, Digitaal Vlaanderen, Departement Omgeving', 'The open data in this sheet are an index; water board: door to door'):
@@ -76,6 +79,72 @@ def test_every_filled_row_of_a_dutch_lot():
     assert not dutch(nl, bare), dutch(nl, bare)
 
 
+def film_texts(mod, f, public=False):
+    ms = mod.moments(f, public)
+    ov = {'loc': {'k': ms[0]['k'], 't': ms[0]['v'], 's': ms[0]['s']}, 'cards': ms[1:-1], 'end': ms[-1]['v'], 'credit': mod.credits_v2(f, 1.3, public), 'public_sample': public}
+    return ov, [(t, en.dutch_left(t, en.names_of(f))) for t in be.overlay_texts(ov) if en.dutch_left(t, en.names_of(f))]
+
+
+def odd_facts():
+    """Every moment and every branch of it that can print a register's own word."""
+    for home in (False, True):
+        b = tb.facts(home)
+        yield be, b
+        for kind in ('VEN', 'Habitat', 'Bird', 'Grassland', 'Iets'):
+            yield be, dict(b, nature=[{'kind': kind, 'name': 'x', 'share': 0.3}], preemption=['Vlaams Ecologisch Netwerk'], preemption_share=0.23)
+        yield be, dict(b, preemption=['Vlaamse Wooncode bijzonder gebied'], water={'name': 'Molenbeek', 'category': 'Niet geklasseerd', 'distance_m': 20.0}, flood={'status': 'failed'})
+        for z in list(be.ZONES_EN) + ['een onbekende bestemming']:
+            one = {'code': '0100', 'nl': z, 'share': 1.0, 'plan': None}
+            yield be, dict(b, zoning={'status': 'ok', 'gewestplan': [one], 'overlays': [], 'rup': []})
+            yield be, dict(b, zoning={'status': 'ok', 'gewestplan': [dict(one, share=0.6), {'code': '9', 'nl': 'iets voor later', 'share': 0.4, 'plan': None}], 'overlays': [], 'rup': [{'name': 'x'}]})
+        n = tn.facts(home)
+        yield nl, n
+        for g in list(nl.ZONE_GROUPS) + ['voorlopige bestemming']:
+            one = {'code': nl.zone_code(g), 'group': g, 'nl': g.capitalize(), 'share': 1.0}
+            yield nl, dict(n, zoning=dict(n['zoning'], zones=[one]))
+            yield nl, dict(n, zoning=dict(n['zoning'], zones=[dict(one, share=0.6), {'code': '00', 'group': 'iets', 'nl': 'Iets voor later', 'share': 0.4}]))
+        for z in ('Beschermingszone A', 'Beschermingszone', 'Kernzone waterkering'):
+            yield nl, dict(n, safety=dict(n['safety'], zone=z, zone_share=0.5))
+        yield nl, dict(n, safety=dict(n['safety'], zone=None, dike={'name': None, 'category': 'overig', 'distance_m': 40.0}))
+        yield nl, dict(n, safety={'status': 'failed'}, nature=[{'name': 'Voorbeeldmeer', 'share': 0.2}])
+        for h in (('Rijksmonument', 'Boerderij met schuur'), ('Protected townscape (beschermd gezicht)', 'Dorp'), ('UNESCO World Heritage', 'Droogmakerij de Beemster (Beemster Polder)'), ('Rijksmonument', None)):
+            yield nl, dict(n, heritage=[{'type': h[0], 'name': h[1], 'share': 1.0}])
+        for c in (('Knoflook', 'Bouwland'), ('Een nieuw gewas', 'Natuurterrein'), ('Iets', 'Overige')):
+            yield nl, dict(n, crop={'crop': c[0], 'category': c[1], 'year': 2025, 'share': 0.7})
+
+
+def test_every_text_of_a_film_is_english():
+    for mod, f in odd_facts():
+        for public in (False, True):
+            ov, left = film_texts(mod, f, public)
+            assert not left, left
+            assert not mod.fact_check(ov, f), mod.fact_check(ov, f)
+            assert not any(' · ' in m['k'] for m in ov['cards']), 'one language in a kicker'
+
+
+def test_the_film_check_fails_on_dutch():
+    for mod, f, bad in ((be, tb.facts(), 'Water · waterloop'), (be, tb.facts(), 'Still to request · aan te vragen'), (nl, tn.facts(), 'Bestemmingsplan: Agrarisch.'), (nl, tn.facts(), 'Registered crop: Knoflook (garlic).')):
+        ov, _ = film_texts(mod, f)
+        for key in ('k', 's', 'src'):
+            wrong = json.loads(json.dumps(ov)); wrong['cards'][-1][key] += ' ' + bad
+            assert any(x.startswith('Dutch') for x in mod.fact_check(wrong, f)), (bad, key)
+        wrong = json.loads(json.dumps(ov)); wrong['credit'][0] += ' ' + bad
+        assert any(x.startswith('Dutch') for x in mod.fact_check(wrong, f)), bad
+
+
+def test_the_words_of_the_sample_films():
+    f = dict(tb.facts(), preemption=['Vlaams Ecologisch Netwerk'], preemption_share=0.23)
+    by = {m['id']: m for m in be.moments(f)}
+    p = by['preempt']
+    assert p['k'] == 'Right of first refusal (voorkooprecht)' and p['v'] + ': ' + p['s'] == 'The Flemish Region may buy first: On 23% of the lot, at the same price and conditions.'
+    assert by['zoning']['s'] == 'Zoning plan (gewestplan): 62% agricultural area, 38% nature area.'
+    for w in ('Flood report (overstromingsrapport)', 'Soil certificate (bodemattest)', 'Planning extract (stedenbouwkundig uittreksel)'):
+        assert w in by['request']['s'], w
+    g = {m['id']: m for m in nl.moments(dict(tn.facts(), crop={'crop': 'Knoflook', 'category': 'Bouwland', 'year': 2025, 'share': 0.7}, heritage=[{'type': 'UNESCO World Heritage', 'name': 'Droogmakerij De Beemster', 'share': 1.0}]))}
+    assert g['crop']['s'] == 'Registered crop in 2025: garlic.' and g['heritage']['s'] == 'The Beemster Polder (Droogmakerij De Beemster).'
+    assert g['zoning']['s'] == 'In the zoning plan (bestemmingsplan): for farming, not housing.'
+
+
 def test_the_official_terms_stay_between_brackets():
     b = ' '.join(r[1] for r in be.sheet_rows(tb.facts(True)))
     for w in ('(gewestplan', 'bodemattest)', '(overstromingsrapport)', '(stedenbouwkundig uittreksel)', 'kadastraal inkomen'):
@@ -106,6 +175,7 @@ def test_made_orders():
             mod = {'BE': be, 'NL': nl}.get(f.get('country'))
             if mod:
                 assert not dutch(mod, f), (s, dutch(mod, f))
+                assert not film_texts(mod, f, 'home' in s)[1], (s, film_texts(mod, f, 'home' in s)[1])
 
 
 def test_make_sheet_refuses_the_old_phrases():

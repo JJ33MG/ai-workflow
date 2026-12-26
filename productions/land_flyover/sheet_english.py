@@ -1,4 +1,4 @@
-"""The property sheet is in English. The Dutch and Flemish registers answer in Dutch: here their answers get an English
+"""The property sheet and the film are in English. The Dutch and Flemish registers answer in Dutch: here their answers get an English
 name, with the official term between brackets. What we do not know is not guessed: then the English says what kind of
 thing it is and the register's own words stand between brackets. Pure, no network.
 
@@ -18,6 +18,7 @@ _DUTCH = re.compile(r"""(?<![\w./-])(?:
     | \w*overstrom\w*|\w*overstroom\w*|oeverzone\w*|waterloop\w*|geklasseerd|categorie|peilgebied|legger|\w*kering(?:en)?|zonering\w*|watergevoelig|openruimte\w*|waterdeel|waterbeheer\w*
     | erfdienstbaar\w*|voorkoop\w*|recht|verkaveling\w*|verkavelen|stedenbouw\w*|uittreksel|informatieplicht|\w*attest|bodem(?!loket)\w*|sanering\w*|dossier|energielabel|funderings\w*
     | \w*gebied(?:en)?|\w*gronden|landschap\w*|agrarisch\w*|woon\w*|wonen|tuin|natuur\w*|vogel\w*|beschermd\w*|onbeschermd\w*|beschermings\w*|erfgoed|\w*monument(?:en)|rijksmonument|cultuurhist\w*
+    | oppervlakte|hoogte|bouwjaar|slo(?:ot|ten)|\w*kaart(?:en)?|plannen|gratis|licentie|historisch|basisregistratie|rijksdienst|iets|onbekende?
     | waarde|archeologie|klei|zand|veen|landbouw\w*|gewas\w*|gras(?!s)\w*|bouwland|knoflook|kernen|kleine|werelderfgoed|droogmakerij|netwerk|vlaams\w*|hergebruik|kwetsbaar
     )(?![\w-]|\.\w)""", re.I | re.X)
 
@@ -36,6 +37,16 @@ def dutch_left(text, names=()):
     for n in sorted((x for x in list(names) + list(AGENCIES) if x), key=len, reverse=True):
         t = re.sub(r'(?<!\w)' + re.escape(n) + r'(?!\w)', ' ', t)
     return [m.group(0) for m in _DUTCH.finditer(t)]
+
+
+def film_dutch(texts, f):
+    """The texts of a film with Dutch outside brackets, as lines for fact_check() (qa.py fails on them)."""
+    out = []
+    for t in texts:
+        w = dutch_left(t, names_of(f)) + [m.group(0) for m in PHRASES.finditer(t)]
+        if w:
+            out.append(f'Dutch in the film ({", ".join(w)}): "{t}"')
+    return out
 
 
 def names_of(f):
@@ -117,6 +128,25 @@ def soil_name(name, code):
 
 BUILDING_USE = {'woonfunctie': 'dwelling', 'kantoorfunctie': 'office', 'winkelfunctie': 'shop', 'industriefunctie': 'industrial building', 'logiesfunctie': 'guest accommodation', 'bijeenkomstfunctie': 'meeting place',
                 'onderwijsfunctie': 'school', 'gezondheidszorgfunctie': 'health care', 'sportfunctie': 'sports building', 'celfunctie': 'detention'}
+
+
+CROP_LAND = {'grasland': 'Grassland', 'bouwland': 'Arable land', 'natuurterrein': 'Nature land', 'landschapselement': 'Landscape feature'}
+
+
+def crop_land(c):
+    return CROP_LAND.get(str(c or '').strip().lower(), 'Registered crop parcel')
+
+
+def dike_zone(z):
+    """'Beschermingszone A' -> 'protection zone A (beschermingszone)'."""
+    m = re.match(r'beschermingszone\b\s*([A-Z]?)\s*$', str(z or ''), re.I)
+    if m:
+        return f'protection zone {m[1].upper()} (beschermingszone)' if m[1] else 'the protection zone (beschermingszone)'
+    return f'a protection zone ({z})'
+
+
+def heritage_name(n):
+    return 'The Beemster Polder (Droogmakerij De Beemster)' if str(n).lower().startswith('droogmakerij de beemster') else f'Its name in the register ({n})'
 
 
 def building_use(u):

@@ -239,9 +239,11 @@ sheet again from facts.json and the kept scene (Texas, and a Flemish or Dutch or
 "niet opgenomen" and "aan te vragen bij". Now a Dutch word only stands between brackets, as the official term behind its
 English name ("soil certificate (bodemattest)", "garlic (Knoflook)"); a register value we have no English for keeps its own words
 between brackets after what kind of thing it is, nothing is guessed. `dutch_left()` checks every row, source line and disclaimer
-in the test; `make_sheet.py` refuses the old phrases. A sheet that is just too long gets the smaller type. The films are
-not changed yet: their moments still say "Still to request · aan te vragen" and print zone names, the crop and the
-pre-emption theme in Dutch (`moments()` in `be_flanders.py` and `nl_pdok.py`), to put right at the next render.
+in the test; `make_sheet.py` refuses the old phrases. A sheet that is just too long gets the smaller type. The films
+follow the same rule since the second render of 26 Dec (they are on plotflight.com for visitors from abroad): `moments()` in `be_flanders.py`
+and `nl_pdok.py` is plain English, a kicker is in one language, a Dutch term stands between brackets only where a buyer
+can look the thing up with it, and `fact_check()` fails a film (so also `qa.py`) with Dutch outside brackets
+(`film_dutch()`), in any text, label, source line or credit. An unknown zone or crop reads "another zone (<the plan's words>)".
 
 Blanco, Llano, Brewster, Gregg, Gillespie and Hale were filmed again with it on 26 Dec (QA PASS). Bastrop still carries
 the old figure in its film and sheet until it is made again.
@@ -363,24 +365,24 @@ python3 test_be_flanders.py
 
 ### The Flemish film (rendered 25 Dec; `be_flanders.moments`, `show_for`, `be_order.film_geo`)
 
-What Flanders uniquely has, one idea at a time, plain English with the official Dutch term beside it:
+What Flanders uniquely has, one idea at a time, in plain English (an official Dutch term only between brackets):
 
 | Shot | Moment | On screen (the Zwalm meadow) | Drawn on the land |
 |---|---|---|---|
 | A | title | Zwalm · East Flanders, Belgium / 2.73 ha of land in Zwalm | the outline |
-| B | size · oppervlakte | 2.73 ha / 27,342 m² on the cadastral plan. No building on it. | a light fill |
+| B | size | 2.73 ha / 27,342 m² on the cadastral plan. No building on it. | a light fill |
 | B | road frontage | ≈ 315 m / Along Gavelink and Zijpgrachtstraat. | the frontage edge in amber with its length |
 | C | terrain | Level ground / 17–20 m above sea level, nearly flat. (a rise of 6 m or more gets the slope and an own elevation moment with low and high point) | – |
-| C | flood map · overstromingskaart | 61% flood-prone / In blue: ground that floods by nature (van nature overstroombaar). Not the official P-score or G-score. | the flood-prone part in hatched blue |
-| C | water · waterloop | Zwalmbeek / A 1st-category watercourse, 7 m from the boundary. | the watercourse as a pale blue line with its name (further than 40 m: an arrow with name and distance) |
-| D | zoning · bestemming | Farmland of landscape value / Gewestplan: 76% landschappelijk waardevol agrarisch gebied, 23% natuurgebied. (one zone: the Dutch name and one plain line, `ZONES_PLAIN`) | a split lot: both zones in the gewestplan's own colours (yellow, green, red…), each with "76% farmland" |
-| D | protected nature · VEN | 23% lies in the VEN / Vlaams Ecologisch Netwerk: nature comes first on that part. | that part in hatched green |
-| D | voorkooprecht · right of pre-emption | The Flemish Region may buy first / On 23% of the lot, when it is sold, at the agreed price. Theme: … | that part in a violet hatch |
+| C | flood map | 61% flood-prone / In blue: ground that floods by nature. Not the official flood scores (P-score, G-score). | the flood-prone part in hatched blue |
+| C | water | Zwalmbeek / A 1st-category watercourse, 7 m from the boundary. | the watercourse as a pale blue line with its name (further than 40 m: an arrow with name and distance) |
+| D | zoning | Farmland of landscape value / Zoning plan (gewestplan): 76% farmland of landscape value, 23% nature area. (one zone: "In the zoning plan (gewestplan): zoned for housing and for farms.", `ZONES_PLAIN`) | a split lot: both zones in the gewestplan's own colours (yellow, green, red…), each with "76% farmland" |
+| D | protected nature | 23% of the lot / Lies in the Flemish Ecological Network (VEN): nature comes first there. | that part in hatched green |
+| D | right of first refusal (voorkooprecht) | The Flemish Region may buy first / On 23% of the lot, at the same price and conditions. (vlaanderen.be; the theme is on the sheet) | that part in a violet hatch |
 | D | nearest school (a home) | 660 m away / <school>, in a straight line. (public sample: "Primary school") | an arrow toward it with "School, 660 m" |
-| E | still to request · aan te vragen | Not in open data / Overstromingsrapport (P-score, G-score) · Bodemattest (OVAM) · Stedenbouwkundig uittreksel (gemeente) · a home: EPC and asbestattest (seller) | – |
+| E | still to request | Not in open data / Flood report (overstromingsrapport) · Soil certificate (bodemattest) · Planning extract (stedenbouwkundig uittreksel) · a home: Energy (EPC) and asbestos certificates; the small line names the offices in the same order | – |
 | E | closing, then the sources | 2.73 ha in Zwalm, with 315 m of road frontage. | – |
 
-- Length: as long as the moments need at 0.3 s a word, 46-66 s (`pick_total`; the meadow 66 s, the house 60 s). Past
+- Length: as long as the moments need at 0.3 s a word, 46-66 s (`pick_total`; the meadow 64 s). Past
   66 s moments drop in `V2_DROP` order (elevation, school, water, pre-emption, nature); a moment is never shortened.
 - Shapes: `gather()` keeps what it already downloads (frontage edge, zone polygons, the nature layer, the pre-emption
   area, the watercourse, the nearest school) and `dossier()` stores it as WGS84 GeoJSON in `work/geo.json`.
@@ -553,17 +555,17 @@ python3 test_nl_pdok.py
 | Shot | Moment | On screen (Beemster polder / the dike house) | Drawn on the land |
 |---|---|---|---|
 | A | title | Purmerend · Noord-Holland, Netherlands / 4.25 ha of land in Purmerend | the outline |
-| B | size · perceelgrootte | 4.25 ha / 42,460 m² in the cadastre. No building on it. | a light fill |
-| B | the house · bouwjaar (a home) | Built in 1975 / 182 m² of floor area. About 8 m high. | – |
+| B | size | 4.25 ha / 42,460 m² in the cadastre. No building on it. | a light fill |
+| B | the house (a home) | Built in 1975 / 182 m² of floor area. About 8 m high. | – |
 | B | road frontage | ≈ 235 m / Along Hobrederweg. | the frontage edge |
-| C | elevation · hoogte (NAP) | 4.0 m below sea level / −4.1 to −3.8 m NAP. NAP is the Dutch sea-level datum. | – |
-| C | water · sloot | ≈ 830 m of ditch / Boundary that runs along a ditch (sloot). Water board: … | the ditch edge as a pale blue line, its label never on the road side |
-| C | dikes · waterkering | Kept dry by dikes and pumps / A polder: the water board manages the water level (peilgebied Beemster). Not a flood-risk rating. — home: In the protection zone of a dike / The lot lies in the beschermingszone A of a primary dike. Building or digging needs a permit from Waterschap Rivierenland. Not a flood-risk rating. | the protection zone as a hatch |
-| D | zoning · bestemming | Agricultural / Bestemmingsplan: Agrarisch. For farming, not housing. — home: Residential / 77% Wonen, 22% Tuin. Building height up to 10 m, eaves up to 6 m. | a split lot in two colours with "77% housing", "22% garden" |
-| D | nature · Natura 2000 | share on the lot, or the nearest area within 1 km ("matters for a permit (nitrogen)") | the part on the lot |
-| D | heritage · erfgoed | UNESCO World Heritage / Droogmakerij De Beemster. | – |
-| D | use · gewas (land) | Arable land / Registered crop in 2025: Knoflook (garlic). | – |
-| E | still to request · op te vragen | Not on PDOK / Title, mortgages, easements (Kadaster) · Flood depth maps (LIWO) · Rules since 2024 (Omgevingsloket) · Soil reports (bodemloket.nl) · a home: tax value and energielabel | – |
+| C | elevation | 4.0 m below sea level / −4.1 to −3.8 m NAP. NAP is the Dutch sea-level datum. | – |
+| C | water | ≈ 830 m of ditch / Boundary that runs along a ditch. Water board: … | the ditch edge as a pale blue line, its label never on the road side |
+| C | dikes | Kept dry by dikes and pumps / A polder: the water board manages the water level. Not a flood-risk rating. — home: In the protection zone of a dike / The lot lies in protection zone A (beschermingszone) of a primary dike. Building or digging needs a permit from Waterschap Rivierenland. Not a flood-risk rating. | the protection zone as a hatch |
+| D | zoning | Agricultural / In the zoning plan (bestemmingsplan): for farming, not housing. — home: Residential / Zoning plan (bestemmingsplan): 77% residential, 22% garden. Building height up to 10 m, eaves up to 6 m. | a split lot in two colours with "77% housing", "22% garden" |
+| D | nature | share on the lot, or the nearest area within 1 km ("matters for a permit (nitrogen)") | the part on the lot |
+| D | heritage | UNESCO World Heritage / The Beemster Polder (Droogmakerij De Beemster). | – |
+| D | use (land) | Arable land / Registered crop in 2025: garlic. | – |
+| E | still to request | Not in this film / Title, mortgages, easements (Kadaster land registry) · Flood depth maps (LIWO) · Planning changes since 2024 (Omgevingsloket) · Soil reports (bodemloket.nl) · a home: tax value and energy label (owner) | – |
 
 Past 66 s moments drop in `V2_DROP` order (terrain, crop, water, nature, heritage, building); the polder film is 63 s
 with all of them, the house plans at 66 s without its ditch and Natura 2000 moments.

@@ -178,11 +178,11 @@ def test_land_moments():
     by = {m['id']: m for m in ms}
     assert ms[0]['id'] == 'title' and 'Netherlands' in ms[0]['k'] and '4.25 ha' in ms[0]['v'] and ms[-1]['id'] == 'summary'
     assert by['elevation']['v'] == '4.1 m below sea level' and '−4.3 to −3.8 m NAP' in by['elevation']['s']
-    assert 'Agricultural' in by['zoning']['v'] and 'Agrarisch' in by['zoning']['s'] and 'bestemming' in by['zoning']['k']
-    assert by['water']['labels'] and '560 m' in by['water']['v'] and 'sloot' in (by['water']['k'] + by['water']['s']).lower()
+    assert 'Agricultural' in by['zoning']['v'] and '(bestemmingsplan)' in by['zoning']['s'] and by['zoning']['k'] == 'Zoning'
+    assert by['water']['labels'] and '560 m' in by['water']['v'] and by['water']['labels'] == ['Ditch']
     assert 'UNESCO' in by['heritage']['v'] + by['heritage']['s']
-    assert 'Grasland' in by['crop']['s'] and '2025' in by['crop']['s']
-    assert 'Grasland, blijvend (permanent grassland)' in by['crop']['s'] and nl.crop_text({'crop': 'Iets onbekends'}) == 'Iets onbekends'
+    assert by['crop']['v'] == 'Grassland' and '2025' in by['crop']['s']
+    assert 'permanent grassland' in by['crop']['s'] and nl.crop_text({'crop': 'Iets onbekends'}) == 'another crop (Iets onbekends)'
     assert 'request' in by and 'Kadaster' in by['request']['s'] and 'LIWO' in by['request']['s']
     for m in ms:
         assert m['id'] in nl.V2_SHOTS, m['id']
@@ -227,7 +227,7 @@ def test_a_home_sample_names_no_water_and_no_protected_area():
     pub = {m['id']: m for m in nl.moments(f, public_sample=True)}
     assert nl.sample_leaks(wrap(list(pub.values())), f) == []
     assert pub['water']['v'] == '195 m away' or '200 m away' == pub['water']['v'], pub['water']
-    assert pub['nature']['s'].startswith('A European protected area') and pub['heritage']['v'] == 'Rijksmonument'
+    assert pub['nature']['s'].startswith('A European protected area') and pub['heritage']['v'] == 'National monument' and 'Hoeve' not in pub['heritage']['s']
     assert not [x for x in nl.fact_check(wrap(list(pub.values())), f) if x.startswith(('water', 'nature'))]
     assert sum('nearby' in x for x in nl.sample_leaks(wrap(nl.moments(f)), f)) >= 3
     assert nl.sample_leaks({'loc': {}, 'cards': nl.make_cards(f, True), 'end': '', 'credit': []}, f) == []
