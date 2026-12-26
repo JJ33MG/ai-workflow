@@ -159,7 +159,7 @@ export const LANDINGS = [
     serviceName: 'Vacant land marketing video',
     eyebrow: 'Vacant land marketing', h1: 'Sell land to buyers who <i>never visit</i>.',
     lede: 'Many land buyers purchase from another state, sometimes without ever walking the lot. What they need is a clear view of the parcel and facts they can trust. That is exactly what a flyover and its fact sheet give them.',
-    art: 'gillespie',
+    art: 'hale', // vacant land: never gillespie here, its photo shows a roof inside the outline
     body: `<h2>The problem with remote land buyers</h2>
 <p>Land investors and their buyers often work at a distance. Every lot raises the same questions: where exactly is it, can I reach it, is it in a flood zone, will a septic system work, how steep is it? Answering them one by one by phone or email slows every sale.</p>
 <h2>A video and a sheet for every lot</h2>

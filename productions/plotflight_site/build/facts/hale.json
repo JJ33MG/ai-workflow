@@ -1,0 +1,33 @@
+{
+ "county": "Hale",
+ "acres": 76.7683075091,
+ "deeded_acres": 80,
+ "area_m2": null,
+ "frontage_m": 393.6,
+ "access_roads": [
+  "County Road 60"
+ ],
+ "frontage_end": [],
+ "elev_ft": [
+  "3,360",
+  "3,360"
+ ],
+ "slope": {
+  "median_pct": 0.250244140625,
+  "acres_lt15": 76.79114177411623,
+  "acres_ge30": 0
+ },
+ "flood": {
+  "status": "mapped",
+  "zones": {
+   "A": 0.055,
+   "X": 0.945
+  },
+  "sfha_share": 0.055
+ },
+ "year_built": null,
+ "town": {
+  "name": "Plainview",
+  "drive_mi": 6.5
+ }
+}

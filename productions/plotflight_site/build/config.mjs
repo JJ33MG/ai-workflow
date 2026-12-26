@@ -114,14 +114,26 @@ export const ALL_EXAMPLES = [
   {
     slug: 'gillespie', live: true, order: 'gillespie_32988', type: 'land', kind: 'Steep hill land', focus: [0.45, 0.72], where: 'Gillespie County', region: 'Texas', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
     terrain: 'A hillside between 1,740 and 1,950 ft, about 15 miles by road from Fredericksburg: under half of it is gentle ground.', // elev_ft, near.town.drive_mi 14.9
-    wide: FILM('81e0de197a393d29'), tall: FILM('b2478d84e2bf9d0a'), seconds: 46, made: '2026-12-25', // still the first film look; its figures are right (checked 26 Dec)
-    poster: '/img/examples/gillespie-poster.jpg', posterSize: [1600, 900],
+    // buildings_on_lot 1 (a red roof in the photo) while the tax roll has improvements at $0: never call this one vacant or empty.
+    wide: FILM('7b9bb2e2363bda8d'), tall: FILM('a2c92fe55aa5c698'), seconds: 46, made: '2026-12-26',
     sheet: '/sample-sheet-gillespie.pdf',
     facts: [
       ['Size', '19.2 acres', `GIS outline; 18.80 acres deeded · ${SRC.size('Gillespie')}`],                    // gis_acres 19.23, legal_acres 18.8
       ['Gentle ground', '≈ 8.5 acres', `Under 15% slope; median slope 17%, 6.5 acres steeper than 30% · ${SRC.lidar}`], // slope.acres_lt15 8.52, median_pct 17.4, acres_ge30 6.47
       ['Road frontage', 'None found', `No mapped road touches the boundary. Check legal access and easements · ${SRC.roads}`], // frontage_m 0, access_road null
       ['Flood zone', 'No FEMA map', `No FEMA flood zone covers this parcel. Not mapped is not the same as no risk · ${SRC.fema}`], // flood.status unmapped
+    ],
+  },
+  {
+    slug: 'hale', live: true, order: 'hale_13816', type: 'land', kind: 'Flat farmland', focus: [0.51, 0.52], where: 'Hale County', region: 'Texas', acres: 76.8, title: '76.8 acres of <i>flat farmland</i>',
+    terrain: 'Level farmland at about 3,360 ft on the High Plains, about 7 miles by road from Plainview.', // elev_ft, slope, near.town.drive_mi 6.5 (7 in the film and on the sheet)
+    wide: FILM('72cbd396f3b16fdc'), tall: FILM('ab2a01a756bcb303'), seconds: 46, made: '2026-12-26',
+    sheet: '/sample-sheet-hale.pdf',
+    facts: [
+      ['Size', '76.8 acres', `GIS outline; 80.00 acres deeded · ${SRC.size('Hale')}`],                         // gis_acres 76.77, legal_acres 80
+      ['Terrain', 'Level', `All of it under 15% slope, median under 1% · ${SRC.lidar}`],                       // slope.acres_lt15 76.79, median_pct 0.25
+      ['Road frontage', '≈ 1,290 ft', `Along County Road 60 · ${SRC.roads}`],                                  // frontage_m 393.6, access_road
+      ['Flood zone', '6% in Zone A', `Special flood hazard area on about 6% of the parcel, the rest Zone X · ${SRC.fema}, panel 48189C0210D`], // flood.zones A 0.055, X 0.945
     ],
   },
   {

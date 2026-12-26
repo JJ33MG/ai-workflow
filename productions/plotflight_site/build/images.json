@@ -189,7 +189,47 @@
    ]
   ],
   "tall": [],
-  "og": "/img/ex/gillespie-og.jpg"
+  "og": "/img/ex/gillespie-og.jpg",
+  "poster": [
+   "/img/ex/gillespie-poster.jpg",
+   1920,
+   1080
+  ]
+ },
+ "hale": {
+  "master": [
+   3200,
+   1800
+  ],
+  "wide": [
+   [
+    640,
+    360
+   ],
+   [
+    960,
+    540
+   ],
+   [
+    1280,
+    720
+   ],
+   [
+    1920,
+    1080
+   ],
+   [
+    2560,
+    1440
+   ]
+  ],
+  "tall": [],
+  "og": "/img/ex/hale-og.jpg",
+  "poster": [
+   "/img/ex/hale-poster.jpg",
+   1920,
+   1080
+  ]
  },
  "brewster": {
   "master": [

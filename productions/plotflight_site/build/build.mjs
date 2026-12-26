@@ -47,7 +47,7 @@ function exImg(slug, { sizes = '100vw', alt = '', cls = '', lazy = true, extra =
   return `<img${cls ? ` class="${cls}"` : ''} data-ex="${slug}" src="/img/ex/${slug}-${w}.jpg" srcset="${wideSet(slug)}" sizes="${sizes}" alt="${esc(alt)}" width="${w}" height="${h}"${lazy ? ' loading="lazy"' : ''}${extra}>`;
 }
 const altOf = (e) => `Aerial 3D view of the ${sizeAdj(e)} example ${noun(e)} in ${placeOf(e)}, outlined in pale cream`;
-const posterOf = (e) => (IMAGES[e.slug].poster ? IMAGES[e.slug].poster : [e.poster, ...e.posterSize]);
+const posterOf = (e) => { if (!IMAGES[e.slug].poster) throw new Error(`no poster for "${e.slug}": add build/masters/${e.slug}-poster.jpg and run node build/images.mjs`); return IMAGES[e.slug].poster; };
 const posterTallOf = (e) => IMAGES[e.slug].posterTall || null;
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const numWord = (n) => NUM[n] ?? String(n);
