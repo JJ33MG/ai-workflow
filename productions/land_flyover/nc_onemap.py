@@ -15,6 +15,7 @@ elevation, flood, septic) are film_v2.py's own; only what is different here is w
 import copy, json, math, os, re, subprocess, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 import film_v2
+from photo_tiles import cut_out
 import be_flanders as be                     # tile_grid, front_pieces, pick_total: geometry and timing, no Flemish text
 
 _BASE_MOMENTS, _BASE_CHECK = film_v2.moments, film_v2.fact_check          # before nc_order.py replaces them
@@ -430,7 +431,7 @@ def photo_tile(photo, bbox, w, h, epsg):
 
 def fetch_photo(photo, plan, raw, epsg):
     """The photo for prep.py: raw/img (native + mid) and raw/img_outer, as GeoTIFFs under the name ending prep.py globs
-    for (*.jp2). Mid tiles are black where the native photo lies: prep.py treats black as no data."""
+    for (*.jp2). The mid tiles leave out the ground of the native photo (photo_tiles.py)."""
     import rasterio
     from rasterio.transform import from_bounds
     for d in ('img', 'img_outer'):
@@ -440,20 +441,15 @@ def fetch_photo(photo, plan, raw, epsg):
     def one(job):
         k, i, (bbox, w, h) = job
         path = os.path.join(raw, 'img_outer' if k == 'outer' else 'img', f"{'a' if k == 'native' else 'b' if k == 'mid' else 'c'}_{k}_{i:03d}.jp2")
-        if os.path.exists(path):
-            return
         a = tone(photo_tile(photo, bbox, w, h, epsg), photo)
-        if k == 'mid':
-            res = (bbox[2] - bbox[0]) / w
-            c0, c1 = max(math.ceil((nb[0] - bbox[0]) / res) + 2, 0), min(math.floor((nb[2] - bbox[0]) / res) - 2, w)
-            r0, r1 = max(math.ceil((bbox[3] - nb[3]) / res) + 2, 0), min(math.floor((bbox[3] - nb[1]) / res) - 2, h)
-            if c1 > c0 and r1 > r0:
-                a[:, r0:r1, c0:c1] = 0
         kw = dict(compress='jpeg', jpeg_quality=94, photometric='ycbcr') if k == 'native' else dict(compress='deflate')
-        with rasterio.open(path + '.tmp', 'w', driver='GTiff', width=w, height=h, count=3, dtype='uint8', crs=f'EPSG:{epsg}', transform=from_bounds(*bbox, w, h),
-                           tiled=True, blockxsize=512, blockysize=512, **kw) as d:
-            d.write(a)
-        os.replace(path + '.tmp', path)
+        for n, (part, box_) in enumerate(cut_out(a, bbox, nb) if k == 'mid' else [(a, bbox)]):
+            q = path if n == 0 else path.replace('.jp2', f'_{n}.jp2')
+            ph, pw = part.shape[1:]
+            with rasterio.open(q + '.tmp', 'w', driver='GTiff', width=pw, height=ph, count=3, dtype='uint8', crs=f'EPSG:{epsg}', transform=from_bounds(*box_, pw, ph),
+                               tiled=True, blockxsize=512, blockysize=512, **kw) as d:
+                d.write(part)
+            os.replace(q + '.tmp', q)
     with ThreadPoolExecutor(3) as ex:
         list(ex.map(one, [(k, i, t) for k in ('native', 'mid', 'outer') for i, t in enumerate(plan[k]['tiles'])]))
     print('   photo ' + photo['key'] + ': ' + ', '.join(f"{len(plan[k]['tiles'])} tiles at {plan[k]['res']} m" for k in ('native', 'mid', 'outer')))

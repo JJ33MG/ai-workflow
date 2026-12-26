@@ -311,6 +311,28 @@ def test_geo_json_and_masks(tmp=None):
     json.dumps(gj)
 
 
+def test_ditch_label_never_stands_on_the_road():
+    lot = [[[0, 0], [100, 0], [100, 80], [0, 80], [0, 0]]]
+    at = nl.ditch_label_at(lot, [[[0, 0], [100, 0]]])
+    assert at == [50.0, 80.0], at
+    assert nl.ditch_label_at([[[0, 0], [100, 0]]], [[[0, 0], [100, 0]]]) is None
+
+
+def test_tone_lifts_the_fields_and_keeps_no_data_black():
+    import numpy as np
+    a = np.zeros((3, 2, 2), np.uint8); a[:, 1] = np.array([50, 75, 60])[:, None]
+    b = nl.tone(a)
+    assert (b[:, 0] == 0).all() and (b[:, 1] > a[:, 1]).all() and b[0, 1, 0] - 50 > b[2, 1, 0] - 60
+
+
+def test_north_is_up_in_the_plan_shot():
+    import math, film_v2, nl_order
+    nl_order.use_dutch_film(film_v2)
+    ov = film_v2.build(facts(), {'radius_m': 190.0, 'tex_m': 0.15, 'outer_m': 6400.0}, {})
+    b = [s for s in ov['film']['shots']['land'] if s['id'] == 'B'][0]
+    assert math.cos(math.radians(b['a']['az'])) > 0.95, b
+
+
 def test_driver_finds_what_it_replaces():
     """nl_order.py --film runs make_order.main() with the Texas lookups replaced, and reuses the mask and geometry code
     of be_order.py. If make_order.py, fetch.py, film_v2.py or be_order.py lose one of these names, this fails here

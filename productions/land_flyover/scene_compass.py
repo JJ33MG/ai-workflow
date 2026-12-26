@@ -12,12 +12,14 @@ def true_compass(shots, turn=None):
     """`turn`: degrees (clockwise, compass) added to a shot, e.g. {'D': 90}: over flat land any side is as good, so a
     side can be chosen where the text does not lie on a farmyard.
     On a mountain side (a fifth of the lot's radius of relief or more) shot D does not go round to the back: from behind
-    the crest the lot hides and the shaded face fills the frame. It stands 60-72 degrees beside shot C instead."""
+    the crest the lot hides and the shaded face fills the frame. It stands 30-42 degrees beside shot C instead, a little steeper."""
     def f(ms, fmt, radius_m, tex_m, outer_m, built, town_xy=None, low_xy=None, relief_m=0.0, *a, **k):
         out = shots(ms, fmt, radius_m, tex_m, outer_m, built, town_xy, low_xy, relief_m, *a, **k)
         by = {s['id']: s for s in out}
         if relief_m >= 0.2 * radius_m and 'C' in by and 'D' in by:
-            by['D']['a']['az'], by['D']['b']['az'] = by['C']['a']['az'] + 72, by['C']['a']['az'] + 60
+            by['D']['a']['az'], by['D']['b']['az'] = by['C']['a']['az'] - 30, by['C']['a']['az'] - 42
+            for e in (by['D']['a'], by['D']['b']):
+                e['pitch'] = round(e['pitch'] + 6, 2)          # keeps most of the shaded valley behind the crest out of the frame
         for s in out:
             for e in (s['a'], s['b']):
                 e['az'] = round(180 - e['az'] - (turn or {}).get(s['id'], 0), 2)

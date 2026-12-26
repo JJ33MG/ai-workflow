@@ -204,6 +204,19 @@ def test_tone_keeps_black_as_no_data():
     assert int(b[0, 1, 1]) - int(b[2, 1, 1]) < 160 and (nc.tone(a, nc.PHOTOS['state']) == a).all()
 
 
+def test_cut_out_leaves_no_black_and_no_hole():
+    import numpy as np
+    from photo_tiles import cut_out
+    a = np.full((3, 100, 120), 9, np.uint8)
+    ps = cut_out(a, (0, 0, 120, 100), (30, 20, 90, 70))
+    seen = np.zeros((100, 120), int)
+    for p, (x0, y0, x1, y1) in ps:
+        assert p.min() == 9 and p.shape[1:] == (y1 - y0, x1 - x0)
+        seen[int(100 - y1):int(100 - y0), int(x0):int(x1)] += 1
+    assert (seen[36:74, 36:84] == 0).all() and (seen[:30] > 0).all() and (seen[:, :30] > 0).all() and (seen[:, 91:] > 0).all() and (seen[81:] > 0).all()
+    assert len(cut_out(a, (0, 0, 120, 100), (500, 500, 600, 600))) == 1
+
+
 def test_driver_finds_what_it_replaces():
     import nc_order
     missing = nc_order.missing_hooks()

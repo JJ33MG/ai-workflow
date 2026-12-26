@@ -402,6 +402,59 @@ the Netherlands gets an empty far ground); winter photos mean bare trees and lon
 40-110 sample points, not from polygons. The Flemish sheet prints on A4 and is metric only (`make_sheet.py`: `page` and
 `hero_caption` in sheet.json; a Texas sheet stays US Letter and its caption now names the film's real relief).
 
+## North Carolina (`nc_order.py`, `nc_onemap.py`, 26 Dec)
+
+The state's own open data (NC OneMap) on one host without a key, plus the US national sources of the Texas pipeline.
+
+```
+python3 nc_order.py --county Watauga --parno 2905-43-4868-000 --photo naip --out out/nc_watauga_mountain/     # scene + dossier + sheet
+python3 nc_order.py --lat 36.3411 --lon -81.6992 --out out/nc_x/                                               # the parcel under a point
+python3 nc_order.py --county Watauga --parno 2905-43-4868-000 --out out/nc_watauga_mountain/ --film            # the full order
+python3 hero_photo.py nc_watauga_mountain out/nc_watauga_mountain/hero_3200.jpg --r 11 --pitch 30 --az 80 --fill 0.06 --haze-far 3 --haze-top 0.14 --sat 0.74
+python3 test_nc_onemap.py
+```
+
+- **People's names**: the parcel layer also carries who holds the land and their mailing address. `PARCEL_FIELDS` is the
+  only list ever requested (never `*`), `keep_fields()` drops the rest, `legal_ref()` keeps only lot, tract and plat of a
+  legal description (counties write names in it), `public_facts()` refuses a facts file with such a field. Tested.
+- **Two photos**. `--photo state` (default): the state's 6-inch photo, flown in early spring without leaves; the newest
+  is March 2026 in the north-west mountains. `--photo naip`: USGS/USDA, 60 cm; in the mountains flown in October 2022,
+  the woods in autumn colour. From the film's distance (1.7 km or more) 60 cm is enough. `tone()` takes back the extra
+  saturation prep.py adds, else the woods turn a painted yellow and white text does not read.
+- **Facts by county**: zoning, building height, tax rates and reappraisal are in `COUNTIES`, only what was read, with source
+  and date. So far Watauga. Any other county says "not looked up"; nothing is taken over from a neighbour.
+- US units. Real relief (1.0). A lot with under a tenth of gentle ground says how steep it is instead of "≈ 0.2 acres".
+- The film is `film_v2.py`'s own with the state's differences (streams, county rules, what is still to check), 66 s; past that
+  the school, the building height and the septic moment drop in that order (they stay on the sheet).
+
+| Host | Service · layer | Gives | Terms |
+|---|---|---|---|
+| services.nconemap.gov | `NC1Map_Parcels/MapServer/1` | outline, parcel number, acres, land/building/total tax value, use code, legal text; all 100 counties | nconemap.gov/pages/terms: "free and unrestricted use", no written release needed, no warranty |
+| | `Imagery/Orthoimagery_Latest/ImageServer` | 6-inch photo, 3 bands, 4-year cycle; flight date from `NC1Map_Ortho_Acquisition_Related` 13-17 | same |
+| | `NC1Map_Transportation/MapServer/0` | road centerlines (NG911) | same |
+| | `AddressNC/NC1Map_Addresses/MapServer/0` | address points: only counted, no address is stored | same |
+| | `NC1Map_Hydrography/MapServer/4` | mapped streams, western counties only | same |
+| | `NC1Map_Education/MapServer/3` | public schools | same |
+| | `Elevation/DEM03/ImageServer` | height model at 3.125 ft; not used, 3DEP lidar covers the lot at 1 m | same |
+| imagery.nationalmap.gov | `USGSNAIPImagery/ImageServer` | NAIP, 60 cm | public domain (USGS/USDA) |
+| prd-tnm.s3.amazonaws.com | 3DEP 1 m `NC_Phase5_2018_A18`, 1/3 arc-second | terrain | public domain |
+| hazards.fema.gov, sdmdataaccess.sc.egov.usda.gov, Overture | as in Texas | flood, soils and septic, town and road distance, buildings | as in Texas |
+
+Read by hand on 25 Dec for Watauga (not asked by the code): the county's Planning and Development Ordinance (chapters 10, 12, 13,
+18, 20, 21) and Tax Rates 2026 on wataugacounty.org; G.S. 113A-205 to 214 on ncleg.gov; the years of the last and next
+reappraisal (2022, 2027) come from NCDOR's rate table through a search result, not from the table itself.
+
+**Not in this data, and said so**: title, easements, covenants, mineral rights; a septic site evaluation; the landslide maps of
+the N.C. Geological Survey (landslidesncgs.org); whether the top lies on a protected ridge (map at the register of deeds); the
+water-supply watershed map; wildfire risk; who maintains the road.
+
+**The kept sample** `nc_watauga_mountain`: 20.2 acres of vacant woods on the east side of a ridge above Meat Camp Road, Watauga
+County, 4,200-4,750 ft, typical slope 41%, two mapped streams, 630 ft on the road, Boone 14 miles by road, tax value $113,200.
+
+Weak: a straight edge in the opening shot, half a mile east of the lot, where two NAIP flight days meet (matching the overall colour
+was tried and changed nothing: it is a difference in leaves and shade); the shaded west face of the ridge is nearly black in the
+photo; trees have no height of their own.
+
 ## Netherlands (`nl_order.py`, `nl_pdok.py`, 25 Dec)
 
 The same product from the Dutch national open data platform PDOK. No keys, two official hosts.
@@ -411,7 +464,7 @@ python3 nl_order.py --kad "BSR00 I 258" --out out/nl_beemster_polder/           
 python3 nl_order.py --kad "Beemster I 258" --out out/nl_x/                              # kadastrale gemeente by name
 python3 nl_order.py --lat 52.5623 --lon 4.9341 --out out/nl_x/                          # the parcel under a point
 python3 nl_order.py --kad "<code> <sectie> <nr>" --out out/nl_home_<gemeente>/ --public-sample   # a home we publish
-python3 nl_order.py --kad "BSR00 I 258" --out out/nl_beemster_polder/ --film            # the full order (videos, QA); not run yet
+python3 nl_order.py --kad "BSR00 I 258" --out out/nl_beemster_polder/ --film --turn D=45    # the full order (videos, QA)
 python3 nl_order.py --kad "<code> <sectie> <nr>" --out out/nl_home_vijfheerenlanden/ --public-sample --film
 python3 hero_photo.py nl_beemster_polder out/nl_beemster_polder/hero_3200.jpg --r 8.5 --pitch 50 --az 215 --fill 0.06 --haze-top 0.10
 python3 test_nl_pdok.py
@@ -445,16 +498,37 @@ python3 test_nl_pdok.py
 | B | the house · bouwjaar (a home) | Built in 1975 / 182 m² of floor area. About 8 m high. | – |
 | B | road frontage | ≈ 235 m / Along Hobrederweg. | the frontage edge |
 | C | elevation · hoogte (NAP) | 4.0 m below sea level / −4.1 to −3.8 m NAP. NAP is the Dutch sea-level datum. | – |
-| C | water · sloot | ≈ 830 m of ditch / Boundary that runs along a ditch (sloot). Water board: … | the ditch edge as a pale blue line |
-| C | dikes · waterkering | Kept dry by dikes and pumps / A polder below sea level; … (peilgebied Beemster). Not a flood-risk rating. — home: In the protection zone of a dike / The lot lies in the beschermingszone A of a primary dike. Building or digging needs a permit from Waterschap Rivierenland. Not a flood-risk rating. | the protection zone as a hatch |
-| D | zoning · bestemming | Agricultural / Bestemmingsplan: Agrarisch. Zoned for farming, not for housing. — home: Residential / 77% Wonen, 22% Tuin. Building height up to 10 m, eaves up to 6 m. | a split lot in two colours with "77% housing", "22% garden" |
+| C | water · sloot | ≈ 830 m of ditch / Boundary that runs along a ditch (sloot). Water board: … | the ditch edge as a pale blue line, its label never on the road side |
+| C | dikes · waterkering | Kept dry by dikes and pumps / A polder: the water board manages the water level (peilgebied Beemster). Not a flood-risk rating. — home: In the protection zone of a dike / The lot lies in the beschermingszone A of a primary dike. Building or digging needs a permit from Waterschap Rivierenland. Not a flood-risk rating. | the protection zone as a hatch |
+| D | zoning · bestemming | Agricultural / Bestemmingsplan: Agrarisch. For farming, not housing. — home: Residential / 77% Wonen, 22% Tuin. Building height up to 10 m, eaves up to 6 m. | a split lot in two colours with "77% housing", "22% garden" |
 | D | nature · Natura 2000 | share on the lot, or the nearest area within 1 km ("matters for a permit (nitrogen)") | the part on the lot |
 | D | heritage · erfgoed | UNESCO World Heritage / Droogmakerij De Beemster. | – |
 | D | use · gewas (land) | Arable land / Registered crop in 2025: Knoflook (garlic). | – |
 | E | still to request · op te vragen | Not on PDOK / Title, mortgages, easements (Kadaster) · Flood depth maps (LIWO) · Rules since 2024 (Omgevingsloket) · Soil reports (bodemloket.nl) · a home: tax value and energielabel | – |
 
-Past 66 s moments drop in `V2_DROP` order (terrain, crop, water, nature, heritage, building); the polder film plans at
-64 s with all of them, the house at 66 s without its ditch and Natura 2000 moments.
+Past 66 s moments drop in `V2_DROP` order (terrain, crop, water, nature, heritage, building); the polder film is 63 s
+with all of them, the house plans at 66 s without its ditch and Natura 2000 moments.
+
+Rendered 26 Dec. What the first render showed, and what changed:
+- The spring photo came out as a dark, cold blue green (prep.py's stretch is set by the white roofs): `nl_pdok.tone()`
+  lifts and warms every tile with one mild curve (`TONE`). A scene built before 26 Dec needs `--rebuild` for it.
+- Shots B and E said "north up" but were south up (`scene_compass.py`, next section); now they match the map on the sheet.
+- White text lay on a farmyard and on a pale field: `--turn "D=45"` films a shot from another side (flat land: any side
+  is as good). It counts for the run it is given to, so give it with `--film`.
+- A thin black line ran across the fields 650 m from the lot: the coarse photo was painted black under the near one and the
+  resampling mixed that black in. `photo_tiles.cut_out()` now leaves the ground out instead. `be_flanders.fetch_ortho()`
+  still paints it black: the kept Flemish films may show the same line.
+- `--rebuild` threw away geo.json (the shapes) but kept facts.json, so nothing was drawn on the land: facts are now
+  asked again when the shapes are gone.
+
+### The side a shot is filmed from (`scene_compass.py`, 26 Dec)
+
+`film_v2.shots()` gives the compass side of the camera, `scene_v2.html` counts that angle from the south and the other way
+round. So in every film made before 26 Dec "north up" is south up, the nearest town of the opening lies behind the camera,
+and the relief is not filmed exactly from its low side. `true_compass()` corrects it for the Netherlands and North Carolina.
+Texas and Flanders still have it the old way: fix it in `film_v2.shots()` (180 - compass) with their next render, and drop
+the wrapper then. On a mountain side it also keeps shot D from going behind the crest
+(30-42 degrees beside shot C, 6 degrees steeper).
 
 ### Sources (checked 25 Dec 2026 with GetCapabilities / the OGC API pages)
 

@@ -21,12 +21,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import nl_pdok as nl
 import be_order
+from scene_compass import true_compass
 
 CACHE = be_order.CACHE
 BE_ORDER_NAMES = ('missing_hooks', 'film_v2_module', 'local_geo', 'flemish_masks', 'film_geo', 'paths', 'CACHE', 'FETCH_HOOKS', 'ORDER_HOOKS', 'FILM_HOOKS')
 # what film() puts in the place of the Texas (and Flemish) texts
 NL_FILM_NAMES = ('moments', 'credits_v2', 'built_up', 'is_home', 'fact_check', 'pick_total', 'show_for', 'V2_SPOT', 'V2_SHOTS', 'V2_DROP', 'make_cards', 'overlay',
                  'sample_leaks', 'sheet_rows', 'sheet_meta', 'ORTHO', 'utm_epsg')
+TURN = {}               # --turn: degrees added to the side a shot is filmed from
 paths, film_v2_module = be_order.paths, be_order.film_v2_module
 
 
@@ -42,6 +44,8 @@ def use_dutch_film(v2):
     """Puts the Dutch texts in the place of the Texas ones in film_v2 (this process only)."""
     v2.moments, v2.credits, v2.built_up, v2.is_home, v2.fact_check = nl.moments, nl.credits_v2, nl.built_up, nl.is_home, nl.fact_check
     v2.pick_total, v2.extra_show = nl.pick_total, nl.show_for
+    if not getattr(v2.shots, 'compass', False):
+        v2.shots = true_compass(v2.shots, TURN)
     v2.SPOT = nl.V2_SPOT
     v2.SHOT_OF.update(nl.V2_SHOTS)
     v2.DROP_ORDER[:] = nl.V2_DROP
@@ -148,7 +152,8 @@ def dossier(kad, out, sc, public_sample=False, refresh=False):
     slug, work, raw, build = paths(out)
     fj = os.path.join(out, 'facts.json')
     want = nl.parse_kad(kad)
-    old = json.load(open(fj)) if os.path.exists(fj) and not refresh else None
+    # facts without their shapes (geo.json goes with the scene on --rebuild) would give a film that draws nothing: ask again
+    old = json.load(open(fj)) if os.path.exists(fj) and os.path.exists(os.path.join(work, 'geo.json')) and not refresh else None
     if old and old.get('section') == want['section'] and str(old.get('parcel_number')) == str(want['number']) and (want['code'] or want['gemeente']) in (old.get('kad_code'), old.get('kad_gemeente')):
         f = old
         print('== facts: kept ones reused', fj)
@@ -271,10 +276,12 @@ def main():
     ap.add_argument('--rebuild', action='store_true'); ap.add_argument('--refresh-facts', action='store_true'); ap.add_argument('--keep-raw', action='store_true')
     ap.add_argument('--no-sheet', action='store_true')
     ap.add_argument('--view', default='--r 6 --pitch 62 --az 200', help='hero_photo.py camera for the picture on the sheet')
+    ap.add_argument('--turn', default='', help='film a shot from another side, e.g. "D=45" (degrees clockwise), when its text lies on a farmyard or a pale field')
     ap.add_argument('--qa', metavar='ORDER_DIR', help='run qa.py on a finished Dutch order (used by --film)')
     a = ap.parse_args()
     if a.qa:
         return qa(os.path.abspath(a.qa))
+    TURN.update({k.strip(): float(v) for k, v in (x.split('=') for x in a.turn.split(',') if x)})
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
     kad = a.kad
     if not kad:

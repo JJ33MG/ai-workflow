@@ -21,6 +21,7 @@ import copy, io, json, math, os, re, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import be_flanders as be
+from photo_tiles import cut_out
 
 BE_NAMES = ('dist_text', 'pct', 'tile_grid', 'share_by', 'front_pieces', 'sample_points', 'overlay_texts', '_norm', 'IMPERIAL', 'pick_total', '_listed',
             '_soft', 'V2_SPOT', 'V2_TOTAL', 'fix_text', 'frontage_reach')
@@ -34,6 +35,7 @@ RD_URI = 'http://www.opengis.net/def/crs/EPSG/0/28992'
 EPSG_RD = 28992
 ORTHO = {'wms': SVC + 'hwh/luchtfotorgb/wms/v1_0', 'layer': 'Actueel_orthoHR', 'res_m': 0.08, 'key': 'pdok-orthohr-8cm', 'max_px': 2500,
          'label': 'PDOK aerial photo (8 cm)'}
+TONE = ((0.76, 1.0), (0.78, 1.0), (0.84, 0.97))            # exponent and factor for red, green, blue (tone())
 AHN = SVC + 'rws/ahn/wcs/v1_0'
 PLANS = SVC + 'kadaster/ruimtelijke-plannen/wms/v1_0'
 ACRE = 4046.86
@@ -188,7 +190,7 @@ def frontage_edge(parcel, roads, reach=12, neighbours=()):
 # =================================================================== pure: bestemming
 # bestemmingshoofdgroep (the national standard SVBP 2012) -> English gloss, colour family of the film, plain line
 ZONE_GROUPS = {
-    'agrarisch': ('Agricultural', '09', 'Zoned for farming, not for housing.'),
+    'agrarisch': ('Agricultural', '09', 'For farming, not housing.'),
     'agrarisch met waarden': ('Agricultural with landscape or nature value', '09', 'Zoned for farming, with protected landscape or nature value.'),
     'wonen': ('Residential', '01', 'Zoned for housing.'),
     'woongebied': ('Residential area', '01', 'Zoned for housing.'),
@@ -327,7 +329,7 @@ def safety_summary(f):
         sub = f"A {_cat(d.get('category'))} dike ({d.get('name') or 'waterkering'}), kept by {wb}."
     elif below:
         v = 'Kept dry by dikes and pumps'
-        sub = f"A polder below sea level; {wb} manages the water level" + (f" (peilgebied {f['water_board']['peilgebied']})." if (f.get('water_board') or {}).get('peilgebied') else '.')
+        sub = 'A polder: the water board manages the water level' + (f" (peilgebied {f['water_board']['peilgebied']})." if (f.get('water_board') or {}).get('peilgebied') else '.')
     else:
         v = 'Water managed by the water board'
         sub = f"{wb} keeps the dikes and the water level here."
@@ -536,7 +538,7 @@ def moments(f, public_sample=False):
     wb = (f.get('water_board') or {}).get('name')
     if (w.get('ditch_m') or 0) >= 10:
         out.append({'id': 'water', 'k': 'Water · sloot', 'v': f"≈ {dist_text(w['ditch_m'])} of ditch", 's': 'Boundary that runs along a ditch (sloot).' + (f' Water board: {wb}.' if wb else ''),
-                    'src': 'BGT water surfaces (PDOK)', 'labels': ['Sloot']})
+                    'src': 'BGT water surfaces (PDOK)', 'labels': ['Ditch (sloot)']})
     elif w.get('name') and (w.get('distance_m') or 9e9) <= 1000:
         out.append({'id': 'water', 'k': 'Water nearby', 'v': w['name'], 's': f"{dist_text(w['distance_m'])} from the boundary." + (f' Water board: {wb}.' if wb else ''),
                     'src': 'TOP10NL (Kadaster)', 'labels': [f"{w['name']}, {dist_text(w['distance_m'])}"]})
@@ -586,7 +588,7 @@ def moments(f, public_sample=False):
         papers.append('Tax value and energielabel (owner)')
     out.append({'id': 'request', 'k': 'Still to request · op te vragen', 'v': 'Not on PDOK', 's': '\n'.join(papers), 'src': 'Each is requested from the office in brackets.', 'src_plain': True})
 
-    line = (f'A home on {a} in {town}' if home else f'{a} in {town}' + (f', {h["v"]}' if h['below'] else (f', with {dist_text(fr)} of road frontage' if fr >= 5 else '')))
+    line = (f'A home on {a} in {town}' if home else (f'{a}, {h["v"]}' if h['below'] else f'{a} in {town}' + (f', with {dist_text(fr)} of road frontage' if fr >= 5 else '')))
     out.append({'id': 'summary', 'k': '', 'v': line + '.', 's': '', 'src': None})
     return out
 
@@ -602,6 +604,21 @@ def crop_text(c):
     """The registered crop in Dutch, with an English gloss when we have one (nothing guessed)."""
     en = CROPS_EN.get(str(c.get('crop') or '').strip().lower().split(' (')[0])
     return c['crop'] + (f' ({en})' if en else '')
+
+
+def ditch_label_at(lines, frontage=None):
+    """Where the word stands: beside the middle of the longest straight stretch of ditch that is not the side of the road
+    (there it read as the name of the road). None when every stretch runs along the road."""
+    road = [p for l in frontage or [] for a, b in zip(l, l[1:]) for p in (a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))]
+    best = None
+    for l in lines:
+        for a, b in zip(l, l[1:]):
+            m, L = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), math.hypot(b[0] - a[0], b[1] - a[1])
+            if any(math.hypot(m[0] - q[0], m[1] - q[1]) < 0.35 * L for q in road):
+                continue
+            if best is None or L > best[0]:
+                best = (L, [round(m[0], 1), round(m[1], 1)])
+    return best[1] if best else None
 
 
 def show_for(m, f, sc, geo):
@@ -622,7 +639,7 @@ def show_for(m, f, sc, geo):
     if i == 'water' and lab and geo.get('water'):
         w = geo['water']
         if w.get('lines') and (f.get('water') or {}).get('ditch_m', 0) >= 10:
-            return {'kind': 'water', 'lines': w['lines'], 'at': w.get('near_xy'), 'label': lab[0]}
+            return {'kind': 'water', 'lines': w['lines'], 'at': ditch_label_at(w['lines'], geo.get('frontage')) or w.get('near_xy'), 'label': lab[0]}
         if w.get('near_xy'):
             return {'kind': 'town', 'xy': w['near_xy'], 'label': lab[0]}
     return None
@@ -1135,6 +1152,15 @@ def _write_tif(path, arr, bbox, nodata=None, jpeg=False):
         d.write(arr if arr.ndim == 3 else arr[None])
 
 
+def tone(a):
+    """The spring flight is dark and cold: prep.py's stretch is set by the white roofs, so the fields came out as a murky
+    blue green. One mild curve on every tile: lighter mid tones, a little warmer. Black stays black (no data)."""
+    import numpy as np
+    lut = np.array([[round(min(255, 255 * (i / 255) ** g * k)) for i in range(256)] for g, k in TONE], np.uint8)
+    out = np.stack([lut[c][a[c]] for c in range(3)])
+    return np.where((a.sum(0) > 6) & (out.sum(0) <= 6), 3, out).astype(np.uint8)
+
+
 def ortho_tile(bbox, w, h, layer=None):
     import numpy as np
     from PIL import Image
@@ -1166,8 +1192,8 @@ def photo_year(cx, cy):
 
 def fetch_ortho(plan, raw, log=print):
     """The photo for prep.py: raw/img (native + mid) and raw/img_outer. The files are GeoTIFFs with the name ending
-    prep.py globs for (*.jp2); GDAL reads them by content. Mid tiles are blanked where the native photo lies (prep.py
-    treats black as no data), so they are stored without loss; the native tiles as JPEG inside the TIFF."""
+    prep.py globs for (*.jp2); GDAL reads them by content. The mid tiles leave out the ground of the native photo
+    (photo_tiles.py) and are stored without loss; the native tiles as JPEG inside the TIFF."""
     os.makedirs(os.path.join(raw, 'img'), exist_ok=True); os.makedirs(os.path.join(raw, 'img_outer'), exist_ok=True)
     nb = plan['native']['bbox']
     jobs = [(k, i, t) for k in ('native', 'mid', 'outer') for i, t in enumerate(plan[k]['tiles'])]
@@ -1177,16 +1203,11 @@ def fetch_ortho(plan, raw, log=print):
         path = os.path.join(raw, 'img_outer' if k == 'outer' else 'img', f"{'a' if k == 'native' else 'b' if k == 'mid' else 'c'}_{k}_{i:03d}.jp2")
         if os.path.exists(path):
             return
-        a = ortho_tile(bbox, w, h)
-        if k == 'mid':
-            res = (bbox[2] - bbox[0]) / w
-            c0, c1 = math.ceil((nb[0] - bbox[0]) / res) + 2, math.floor((nb[2] - bbox[0]) / res) - 2
-            r0, r1 = math.ceil((bbox[3] - nb[3]) / res) + 2, math.floor((bbox[3] - nb[1]) / res) - 2
-            c0, c1, r0, r1 = max(c0, 0), min(c1, w), max(r0, 0), min(r1, h)
-            if c1 > c0 and r1 > r0:
-                a[:, r0:r1, c0:c1] = 0
-        _write_tif(path + '.tmp', a, bbox, jpeg=(k == 'native'))
-        os.replace(path + '.tmp', path)
+        a = tone(ortho_tile(bbox, w, h))
+        for n, (part, box_) in enumerate(cut_out(a, bbox, nb) if k == 'mid' else [(a, bbox)]):
+            q = path if n == 0 else path.replace('.jp2', f'_{n}.jp2')
+            _write_tif(q + '.tmp', part, box_, jpeg=(k == 'native'))
+            os.replace(q + '.tmp', q)
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, jobs))
     log(f"   ortho {ORTHO['layer']}: {len(plan['native']['tiles'])} tiles at {plan['native']['res']} m, {len(plan['mid']['tiles'])} at {plan['mid']['res']} m, {len(plan['outer']['tiles'])} at {plan['outer']['res']} m")
