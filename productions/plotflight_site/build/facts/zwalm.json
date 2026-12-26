@@ -1,0 +1,28 @@
+{
+ "county": "Zwalm",
+ "acres": 6.756405593684591,
+ "deeded_acres": null,
+ "area_m2": 27342.2,
+ "frontage_m": 314.5,
+ "access_roads": [
+  "Gavelink",
+  "Zijpgrachtstraat"
+ ],
+ "frontage_end": [],
+ "elev_ft": [
+  "50",
+  "70"
+ ],
+ "slope": {
+  "median_pct": 2.1194396018981934,
+  "acres_lt15": 6.751901474229403,
+  "acres_ge30": 0
+ },
+ "flood": {
+  "status": "sampled",
+  "zones": null,
+  "sfha_share": null
+ },
+ "year_built": null,
+ "town": null
+}

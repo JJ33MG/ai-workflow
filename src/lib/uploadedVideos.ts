@@ -11,6 +11,14 @@ import { videosDir } from "./videoPosts.js";
 /** What saveVideo hands out: 16 hex characters and .mp4. Nothing else is ever deleted, so no path can get in. */
 export const isUploadName = (name: unknown): name is string => typeof name === "string" && name.length === 20 && /^[0-9a-f]{16}\.mp4$/.test(name);
 
+/** Films ready for plotflight.com but not on a page yet (`live: false` in productions/plotflight_site/build/config.mjs, which
+ *  is not in the Docker image). Named here, in src, they count as used. Remove a line once its example is live or dropped. */
+export const PREPARED_FILMS = [
+  "768bd48d1df754ac.mp4", "bd26ca4605c4ddf2.mp4", // beemster
+  "8de47fb2bb44ec22.mp4", "4bf04c73bdb3f70e.mp4", // zwalm
+  "0c36c5ae37ec796f.mp4", "788cea8cc40c2a4f.mp4", // tieltwinge
+];
+
 /** The sites and pages the Brain serves (all in the Docker image). */
 const SITES = ["productions/plotflight_site/site", "productions/crash-explainer/site-v2", "productions/games", "src"].map((d) => path.resolve(d));
 const TEXT = /\.(html?|m?js|ts|css|json|xml|txt|svg|webmanifest)$/i;

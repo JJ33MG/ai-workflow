@@ -316,8 +316,8 @@ def safety_summary(f):
     maps are on LIWO, which is no PDOK service: named, never guessed."""
     s = f.get('safety') or {}
     if s.get('status') != 'ok':
-        return {'v': 'Not available', 's': f'The water boards\' service did not answer. Flood depths: {LIWO}. {NOT_RATING}',
-                'sheet': f'Not available (the PDOK services did not answer). Flood depth maps: {LIWO}. This is not a flood-risk rating.'}
+        return {'v': 'Not available', 's': f'Flood depths: {LIWO}. {NOT_RATING}',
+                'sheet': f'Not available on the day this sheet was made. Flood depth maps: {LIWO}. This is not a flood-risk rating.'}
     d, wb = s.get('dike'), (f.get('water_board') or {}).get('name') or 'the water board'
     below = f.get('elev_m') and round(f['elev_m'][1], 1) < 0
     parts = []
@@ -729,7 +729,7 @@ def sheet_rows(f):
                  f"{round(f['area_m2']):,} m² measured on the map outline. The cadastral map is an index, not a survey.", 'BRK kadastrale kaart: kadastrale grootte + polygon'))
     b = f.get('buildings')
     if b is None:
-        bt = 'Not available (the service did not answer).'
+        bt = 'Not available on the day this sheet was made.'
     elif not b.get('count'):
         bt = 'No building on the parcel in the BAG.'
     else:
@@ -762,7 +762,7 @@ def sheet_rows(f):
     elif z.get('status') == 'none':
         zt = 'No bestemmingsplan zone found on the parcel in the Ruimtelijke plannen service.'
     else:
-        zt = 'Not available (the planning service did not answer).'
+        zt = 'Not available on the day this sheet was made; ask the municipality.'
     zt += ' Since 1 Jan 2024 these plans are part of the omgevingsplan; later changes are only in the Omgevingsloket (omgevingswet.overheid.nl), not on PDOK.'
     rows.append(('Zoning (bestemming)', zt, 'Ruimtelijke plannen WMS (Kadaster, PDOK): enkel-/dubbelbestemming, bouwvlak, maatvoering'))
     ss = safety_summary(f)
@@ -774,7 +774,7 @@ def sheet_rows(f):
     wt += f" Water board: {wb.get('name') or 'not available'}" + (f", peilgebied {wb['peilgebied']}" if wb.get('peilgebied') else '') + '. Maintenance duties: the board\'s legger.'
     rows.append(('Water', wt, 'BGT waterdeel, TOP10NL, waterschappen waterbeheergebieden (PDOK)'))
     nat = f.get('nature')
-    nt = 'Not available (the service did not answer).' if nat is None else \
+    nt = 'Not available on the day this sheet was made.' if nat is None else \
         ('; '.join(f"{n['name']} ({pct(n['share'])} of the lot)" for n in nat[:2]) if nat else 'No Natura 2000 area on the parcel.')
     if nat is not None and f.get('nature_near'):
         nt += f" Nearest: {f['nature_near']['name']}, {dist_text(f['nature_near']['distance_m'])}."

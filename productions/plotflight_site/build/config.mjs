@@ -10,18 +10,17 @@
 //  3. Videos: upload flyover_16x9_send.mp4 and flyover_9x16_send.mp4 to the Brain
 //     (curl -s -X POST https://ai-workflow-production-4c95.up.railway.app/api/videos/upload -H 'Content-Type: video/mp4'
 //     --data-binary @file -> {url}); put the two URLs in `wide` and `tall`.
-//  4. Poster: a frame of the 16:9 video with its fact cards (max 1600 wide, under 260 KB) as
-//     site/img/examples/<slug>-poster.jpg; give its path and size in `poster` and `posterSize`. (Or put a 1920 frame in
-//     build/masters/<slug>-poster.jpg and leave both fields out: images.mjs then makes the poster, as for Blanco.)
-//  5. Sheet: copy property_sheet.pdf to site/sample-sheet-<slug>.pdf. First read its text (pdftotext) and make sure
-//     no owner name or owner note ("M/H", "owner", "c/o") is in it.
+//  4. Poster: a full frame of the 16:9 video with its size on screen (1920x1080, not in a fade) as
+//     build/masters/<slug>-poster.jpg; images.mjs makes the file the page uses.
+//  5. Sheet: copy property_sheet.pdf to build/sheets/<slug>.pdf (build.mjs puts it on the site under the name in `sheet`).
+//     First read its text (pdftotext): no owner name or owner note ("M/H", "owner", "c/o"), no internal wording.
 //     A HOME is someone's address: no sheet on the site (sheet: null, the page says "on request"), and never its street
 //     name, house number or property id in any text, caption, alt or poster (test/plotflight.test.ts lists the words
 //     in PRIVATE and fails on them). Its market value is not printed on a page either.
-//  6. Add the entry below: slug, type ('land' | 'home'), kind (2-4 words, what sort of property), county, acres,
-//     title, terrain, focus ([x, y] 0..1 of the parcel in the master, for the phone crop), and four facts, each copied
+//  6. Add the entry below: slug, live, order (its folder in land_flyover/out), type ('land' | 'home'), kind (2-4 words,
+//     what sort of property), where + region (a key of REGIONS), acres (or `size`), title, terrain, seconds, made, focus ([x, y] 0..1 of the parcel in the master, for the phone crop), and four facts, each copied
 //     from that parcel's facts.json with the field named in the line's comment. Never an owner's name.
-//  7. node build/images.mjs && node build/build.mjs, then run the tests (test/plotflight.test.ts) and look at the pages.
+//  7. node build/facts.mjs (the figures the test compares the pages with), then node build/images.mjs && node build/build.mjs, then run the tests (test/plotflight.test.ts) and look at the pages.
 // The first entry with type 'home' is shown wherever the site sells the home video (pricing, /real-estate-flyover-video).
 // HERO (below) names the example on the home page's first screen; FEATURED the one whose film plays on the home page.
 
@@ -34,117 +33,150 @@ export const SITE = {
   orderApi: '/api/plotflight/orders', // same origin, relative
 };
 
-export const VIDEO = {
-  wide: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/cf45c5db246c6786.mp4',
-  tall: 'https://ai-workflow-production-4c95.up.railway.app/files/videos/f8769fd7422d0728.mp4',
-};
+const FILM = (name) => `https://ai-workflow-production-4c95.up.railway.app/files/videos/${name}.mp4`;
 export const HERO = 'blanco';     // slug of the example on the first screen of the home page; its master is 3200 px wide
 export const FEATURED = 'blanco'; // slug of the example whose film and fact sheet the home page walks through
 
-// The examples (gallery on /examples, and every landscape image on the site): real Texas parcels, our own demos, each made by the same automated process as a
-// customer order (productions/land_flyover/make_order.py). Every fact below is copied from that parcel's facts.json
-// (the field is named per line); nothing else may be claimed. Never an owner's name. Videos live on the Brain
-// (POST /api/videos/upload), images in site/img/examples, sheets in site/.
+// Per region: how it reads in a list ("in Texas and North Carolina") and whose outline the boundary is.
+export const REGIONS = {
+  Texas: { name: 'Texas', outline: "the appraisal district's in Texas" },
+  'North Carolina': { name: 'North Carolina', outline: "the county's in North Carolina" },
+  'Noord-Holland, Netherlands': { name: 'the Netherlands', outline: "the Kadaster's in the Netherlands" },
+  'East Flanders, Belgium': { name: 'Flanders', outline: 'the cadastral plan in Flanders' },
+  'Flemish Brabant, Belgium': { name: 'Flanders', outline: 'the cadastral plan in Flanders' },
+};
+
+// The examples (gallery on /examples, and every landscape image on the site): real properties, our own demos, each made
+// by the same automated process as a customer order (productions/land_flyover). Every fact below is copied from that
+// parcel's facts.json (the field is named per line); nothing else may be claimed. Never an owner's name. Videos live on
+// the Brain (POST /api/videos/upload). `order` = its folder in productions/land_flyover/out.
+//
+// `live: false` keeps an example off the whole site: no page, picture, sheet, sitemap or JSON-LD names it. To put it on,
+// change that one word to `live: true` and run `node build/images.mjs && node build/build.mjs` (counts, strip, headings
+// and region names follow by themselves). A new country goes on only after the owner's yes.
 const SRC = {
   size: (cad) => `${cad} CAD via TxGIO StratMap 2026 parcels`,
   lidar: 'USGS 3DEP 1 m lidar',
   roads: 'Overture Maps roads (© OpenStreetMap contributors)',
   fema: 'FEMA NFHL',
 };
-export const EXAMPLES = [
+export const ALL_EXAMPLES = [
   {
-    slug: 'blanco', type: 'land', kind: 'Wooded hillside', focus: [0.52, 0.57], county: 'Blanco', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
+    slug: 'blanco', live: true, order: 'blanco', type: 'land', kind: 'Wooded hillside', focus: [0.52, 0.57], where: 'Blanco County', region: 'Texas', acres: 15.0, title: '15 acres of <i>Hill Country</i>',
     terrain: 'A vacant wooded hillside north of Blanco, with gentle ground along the road.',
-    wide: VIDEO.wide, tall: VIDEO.tall, // poster and still: build/masters/blanco-poster*.jpg and blanco.jpg, via images.mjs
+    wide: FILM('78f043800f0ad3ee'), tall: FILM('3f59ce19793a3e09'), seconds: 46, made: '2026-12-26',
     sheet: '/sample-fact-sheet.pdf', more: '/example',
     facts: [
-      ['Size', '15.0 acres', 'GIS outline; 16.71 acres deeded · Blanco CAD via TxGIO StratMap'],
-      ['Gentle ground', '≈ 2.5 acres', 'Under 15% slope, along the road · USGS 3DEP 1 m lidar'],
-      ['Road frontage', '≈ 830 ft', 'On Brushy Ridge Trail · USGS The National Map'],
-      ['Flood zone', 'No FEMA map here', 'Not mapped is not the same as no risk · FEMA NFHL'],
+      ['Size', '15.0 acres', 'GIS outline; 16.71 acres deeded · Blanco CAD via TxGIO StratMap'],               // gis_acres 15.04, legal_acres 16.71
+      ['Gentle ground', '≈ 2.4 acres', `Under 15% slope, along the road · ${SRC.lidar}`],                      // slope.acres_lt15 2.43
+      ['Road frontage', '≈ 730 ft', `Along Brushy Ridge Trail · ${SRC.roads}`],                                // frontage_m 222.3, access_road
+      ['Flood zone', 'No FEMA map here', 'Not mapped is not the same as no risk · FEMA NFHL'],                 // flood.status unmapped
     ],
   },
   {
-    slug: 'bastrop', type: 'land', kind: 'Wooded corner lot', focus: [0.53, 0.75], county: 'Bastrop', acres: 5.1, title: '5.1 acres, a <i>wooded corner lot</i>',
-    terrain: 'Mostly level and tree-covered, on the corner of two roads about 8 miles by road from Bastrop.', // near.town.drive_mi 7.5
-    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/abd45dab82466320.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/05ccc828fd9a62c8.mp4`,
-    poster: '/img/examples/bastrop-poster.jpg', posterSize: [1280, 720],
-    sheet: '/sample-sheet-bastrop.pdf',
-    facts: [
-      ['Size', '5.1 acres', `GIS outline; 5.05 acres deeded · ${SRC.size('Bastrop')}`],                       // gis_acres 5.058, legal_acres 5.05
-      ['Terrain', 'Mostly level', `97% under 15% slope, median 3% · ${SRC.lidar}`],                            // slope.acres_lt15 4.92 of 5.06, median_pct 2.8
-      ['Road frontage', '≈ 1,130 ft', `On Timber Court and Woodlands Drive · ${SRC.roads}`],                   // frontage_m 343.5, access_roads
-      ['Flood zone', 'Zone X', `Outside the mapped 1%-a-year flood zone · ${SRC.fema}, panel 48021C0335F`],    // flood.zones X 1.0, sfha_share 0
-    ],
-  },
-  {
-    slug: 'gillespie', type: 'land', kind: 'Steep hill land', focus: [0.5, 0.5], county: 'Gillespie', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
-    terrain: 'A hillside between 1,740 and 1,950 ft, about 15 miles by road from Fredericksburg: under half of it is gentle ground.', // elev_ft, near.town.drive_mi 14.9
-    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/81e0de197a393d29.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/b2478d84e2bf9d0a.mp4`,
-    poster: '/img/examples/gillespie-poster.jpg', posterSize: [1600, 900],
-    sheet: '/sample-sheet-gillespie.pdf',
-    facts: [
-      ['Size', '19.2 acres', `GIS outline; 18.80 acres deeded · ${SRC.size('Gillespie')}`],                    // gis_acres 19.23, legal_acres 18.8
-      ['Gentle ground', '≈ 8.5 acres', `Under 15% slope; median slope 17%, 6.5 acres steeper than 30% · ${SRC.lidar}`], // slope.acres_lt15 8.52, median_pct 17.4, acres_ge30 6.47
-      ['Road frontage', 'None found', `The sheet says: no road frontage found in open data. Check legal access and easements · ${SRC.roads}`], // frontage_m 0, access_road null
-      ['Flood zone', 'No FEMA map', `No FEMA flood zone covers this parcel. Not mapped is not the same as no risk · ${SRC.fema}`], // flood.status unmapped
-    ],
-  },
-  {
-    slug: 'hale', type: 'land', kind: 'Flat farmland', focus: [0.5, 0.75], county: 'Hale', acres: 76.8, title: '76.8 acres of <i>flat farmland</i>',
-    terrain: 'Level High Plains cropland at about 3,360 ft, about 6.5 miles by road from Plainview.',          // elev_ft, near.town.drive_mi 6.5
-    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/f3430df9804047e5.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/99341c2af06dbd98.mp4`,
-    poster: '/img/examples/hale-poster.jpg', posterSize: [1600, 900],
-    sheet: '/sample-sheet-hale.pdf',
-    facts: [
-      ['Size', '76.8 acres', `GIS outline; 80.00 acres deeded · ${SRC.size('Hale')}`],                         // gis_acres 76.77, legal_acres 80
-      ['Terrain', 'Level', `All of it under 15% slope, median under 1% · ${SRC.lidar}`],                       // slope.acres_lt15 76.79, median_pct 0.25
-      ['Road frontage', '≈ 1,420 ft', `On County Road 60 · ${SRC.roads}`],                                     // frontage_m 433.4, access_road
-      ['Flood zone', '≈ 6% in Zone A', `Special flood hazard area on about 5.5% of the parcel, the rest Zone X · ${SRC.fema}, panel 48189C0210D`], // flood.zones A 0.055, X 0.945
-    ],
-  },
-  {
-    slug: 'llano', type: 'land', kind: 'Lake waterfront', focus: [0.49, 0.38], county: 'Llano', acres: 2.2, title: '2.2 acres on <i>Lake LBJ</i>',
+    slug: 'llano', live: true, order: 'llano_10931', type: 'land', kind: 'Lake waterfront', focus: [0.49, 0.38], where: 'Llano County', region: 'Texas', acres: 2.2, title: '2.2 acres on <i>Lake LBJ</i>',
     terrain: 'A vacant waterfront peninsula on Lake Lyndon B. Johnson at Sunrise Beach, about 1.4 miles by road from the village centre. Mostly gentle ground, and nearly two thirds of it in a FEMA flood zone.', // imp_value 0, near.water.named, city, near.town.drive_mi 1.4
-    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/5d270128452ab0e1.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/72b8d34fd32667f5.mp4`,
-    poster: '/img/examples/llano-poster.jpg', posterSize: [1600, 900],
+    wide: FILM('1d0ec21bcb0b77da'), tall: FILM('37c301fd9fd66855'), seconds: 46, made: '2026-12-26',
     sheet: '/sample-sheet-llano.pdf',
     facts: [
       ['Size', '2.2 acres', `GIS outline; deeded acreage not published · ${SRC.size('Llano')}`],                // gis_acres 2.22, legal_acres 0
       ['Gentle ground', '≈ 1.9 acres', `Under 15% slope, median 4% · ${SRC.lidar}`],                           // slope.acres_lt15 1.88, median_pct 4.1
-      ['Road frontage', '≈ 110 ft', `On Thunderbird Lane · ${SRC.roads}`],                                     // frontage_m 33.9, access_road
+      ['Road frontage', '≈ 15 ft', `At the end of Thunderbird Lane, which stops at the lot · ${SRC.roads}`],   // frontage_m 4.3, frontage_end
       ['Flood zone', '64% in Zone AE', `Special flood hazard area on about 64% of the parcel, the rest Zone X · ${SRC.fema}, panels 48053C0560F and 48299C0510C`], // flood.zones AE 0.639, X 0.361
+    ],
+  },
+  {
+    slug: 'watauga', live: true, order: 'nc_watauga_mountain', type: 'land', kind: 'Mountain woodland', focus: [0.5, 0.47], where: 'Watauga County', region: 'North Carolina', acres: 20.2, title: '20.2 acres of <i>mountainside</i>',
+    terrain: 'A vacant, steep and wooded mountainside between 4,200 and 4,750 ft, about 14 miles by road from Boone, with two mapped streams. The aerial photo is from October 2022.', // use_desc, elev_ft, near.town.drive_mi 14.1, streams.count 2, imagery.date
+    wide: FILM('078c33b5b086696c'), tall: FILM('5b367cb0a82a9a5f'), seconds: 66, made: '2026-12-26',
+    sheet: '/sample-sheet-watauga.pdf',
+    facts: [
+      ['Size', '20.2 acres', '20.22 acres by the county\'s mapped outline and on record · Watauga County via NC OneMap parcels'], // gis_acres 20.22, legal_acres 20.22
+      ['Slope', '41% typical', `Steep: only about 0.2 acres under 15% slope, 14.5 acres steeper than 30% · ${SRC.lidar}`], // slope.median_pct 41.0, acres_lt15 0.21, acres_ge30 14.5
+      ['Road frontage', '≈ 630 ft', 'Along Meat Camp Road · State road centerlines via NC OneMap'],             // frontage_m 191.2, access_road
+      ['Flood zone', 'Zone X', `Outside the mapped 1%-a-year flood zone · ${SRC.fema}, panel 3710290400J`],     // flood.zones X 1.0, sfha_share 0
     ],
   },
   {
     // A HOME: no street name, house number, property id, sheet or market value on the site (see the head note, step 5).
     // Its videos are made with make_order.py --public-sample: no street name and no value in the film either.
-    slug: 'gregg', type: 'home', kind: 'New-build home', focus: [0.5, 0.53], county: 'Gregg', acres: 0.24, title: 'A home in <i>Longview, Gregg County</i>',
+    slug: 'gregg', live: true, order: 'gregg_1572532', type: 'home', kind: 'New-build home', focus: [0.5, 0.53], where: 'Gregg County', region: 'Texas', acres: 0.24, title: 'A home in <i>Longview, Gregg County</i>',
     terrain: 'A house built in 2022 on a 0.24-acre lot in a new subdivision in Longview, East Texas, with a high school 0.2 miles away in a straight line.', // year_built, gis_acres 0.2355, city, near.schools[0]
-    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/991d1cd366f52d69.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/038b2699e633a026.mp4`,
-    poster: '/img/examples/gregg-poster.jpg', posterSize: [1600, 900],
+    wide: FILM('e0b7a15b2690773f'), tall: FILM('8cbc35c1cd32109f'), seconds: 46, made: '2026-12-26',
     sheet: null, // a home's sheet names its address: sent on request, never linked here
     facts: [
       ['Lot size', '0.24 acres', `10,260 sq ft by GIS outline; deeded acreage not published · ${SRC.size('Gregg')}`], // gis_acres 0.2355 x 43,560, legal_acres 0
       ['Home built', '2022', 'Year built on the tax roll · Gregg CAD'],                                        // year_built
-      ['Street frontage', '≈ 100 ft', `On its own street; we leave the street name off this page · ${SRC.roads}`], // frontage_m 30.8
+      ['Street frontage', '≈ 55 ft', `On its own street; we leave the street name off this page · ${SRC.roads}`], // frontage_m 16.9
       ['Flood zone', 'Zone X', `Outside the mapped 1%-a-year flood zone · ${SRC.fema}`],                       // flood.zones X 1.0, sfha_share 0
     ],
   },
   {
-    slug: 'brewster', type: 'land', kind: 'Dry canyon country', focus: [0.5, 0.53], county: 'Brewster', acres: 161.9, title: '161.9 acres of <i>canyon country</i>',
+    slug: 'gillespie', live: true, order: 'gillespie_32988', type: 'land', kind: 'Steep hill land', focus: [0.45, 0.72], where: 'Gillespie County', region: 'Texas', acres: 19.2, title: '19.2 acres of <i>steep Hill Country</i>',
+    terrain: 'A hillside between 1,740 and 1,950 ft, about 15 miles by road from Fredericksburg: under half of it is gentle ground.', // elev_ft, near.town.drive_mi 14.9
+    wide: FILM('81e0de197a393d29'), tall: FILM('b2478d84e2bf9d0a'), seconds: 46, made: '2026-12-25', // still the first film look; its figures are right (checked 26 Dec)
+    poster: '/img/examples/gillespie-poster.jpg', posterSize: [1600, 900],
+    sheet: '/sample-sheet-gillespie.pdf',
+    facts: [
+      ['Size', '19.2 acres', `GIS outline; 18.80 acres deeded · ${SRC.size('Gillespie')}`],                    // gis_acres 19.23, legal_acres 18.8
+      ['Gentle ground', '≈ 8.5 acres', `Under 15% slope; median slope 17%, 6.5 acres steeper than 30% · ${SRC.lidar}`], // slope.acres_lt15 8.52, median_pct 17.4, acres_ge30 6.47
+      ['Road frontage', 'None found', `No mapped road touches the boundary. Check legal access and easements · ${SRC.roads}`], // frontage_m 0, access_road null
+      ['Flood zone', 'No FEMA map', `No FEMA flood zone covers this parcel. Not mapped is not the same as no risk · ${SRC.fema}`], // flood.status unmapped
+    ],
+  },
+  {
+    slug: 'brewster', live: true, order: 'brewster_26394', type: 'land', kind: 'Dry canyon country', focus: [0.5, 0.53], where: 'Brewster County', region: 'Texas', acres: 161.9, title: '161.9 acres of <i>canyon country</i>',
     terrain: 'Dry, steep canyon land in the Trans-Pecos between 3,630 and 4,300 ft, about 15 miles by road from Terlingua.', // elev_ft, near.town.drive_mi 15.2
-    wide: `https://ai-workflow-production-4c95.up.railway.app/files/videos/eb429e5779df22a6.mp4`, tall: `https://ai-workflow-production-4c95.up.railway.app/files/videos/05ad86b63f40f836.mp4`,
-    poster: '/img/examples/brewster-poster.jpg', posterSize: [1600, 900],
+    wide: FILM('57de6d3e492901b8'), tall: FILM('2633417f9f0bad24'), seconds: 46, made: '2026-12-26',
     sheet: '/sample-sheet-brewster.pdf',
     facts: [
       ['Size', '161.9 acres', `GIS outline; 160.00 acres deeded · ${SRC.size('Brewster')}`],                   // gis_acres 161.93, legal_acres 160
-      ['Gentle ground', '≈ 25 acres', `Under 15% slope; median slope 37%, about 102 acres steeper than 30% · ${SRC.lidar}`], // slope.acres_lt15 25.2, median_pct 37.3, acres_ge30 101.7
-      ['Road frontage', 'None found', `The sheet says: no road found along the boundary in open road data. Check legal access and easements · ${SRC.roads}`], // frontage_m 0, access_road null
+      ['Gentle ground', '≈ 25.2 acres', `Under 15% slope; median slope 37%, about 102 acres steeper than 30% · ${SRC.lidar}`], // slope.acres_lt15 25.2, median_pct 37.3, acres_ge30 101.7
+      ['Road frontage', 'None found', `No mapped road touches the boundary. Check legal access and easements · ${SRC.roads}`], // frontage_m 0, access_road null
       ['Flood zone', 'No FEMA map', `No effective digital FEMA flood map covers this parcel. Not mapped is not the same as no risk · ${SRC.fema}`], // flood.status unmapped
     ],
   },
+  // ---- Europe: ready, waiting for the owner's yes (26 Dec). `size` replaces the acres where land is measured in m² or hectares.
+  {
+    slug: 'beemster', live: false, order: 'nl_beemster_polder', type: 'land', kind: 'Polder farmland', focus: [0.5, 0.52], where: 'Purmerend', region: 'Noord-Holland, Netherlands', acres: 10.5, size: '4.25 ha', title: '4.25 hectares of <i>polder farmland</i>',
+    terrain: 'Level arable land in the Beemster polder, 4.0 m below sea level, with a ditch along about 830 m of its boundary. The whole lot lies inside the Beemster UNESCO World Heritage site.', // nap.median -3.99, crop, water.ditch_m 830.2, heritage share 1.0
+    wide: FILM('768bd48d1df754ac'), tall: FILM('bd26ca4605c4ddf2'), seconds: 63, made: '2026-12-26',
+    sheet: '/sample-sheet-beemster.pdf',
+    facts: [
+      ['Size', '4.25 ha', '42,460 m² registered by the Kadaster · BRK cadastral map, via PDOK'],               // kad_area_m2 42460
+      ['Elevation', '4.0 m below sea level', 'Between −4.1 and −3.8 m NAP, the Dutch datum · AHN, 0.5 m lidar'], // nap
+      ['Road frontage', '≈ 235 m', 'Along Hobrederweg · NWB road register, Rijkswaterstaat'],                  // frontage_m 233.4, access_road
+      ['Zoning', 'Agricultural', 'Bestemming Agrarisch on 99% of the lot · Ruimtelijke plannen, Kadaster'],     // zoning.zones
+    ],
+  },
+  {
+    slug: 'zwalm', live: false, order: 'be_zwalm_meadow', type: 'land', kind: 'Farmland by a brook', focus: [0.49, 0.5], where: 'Zwalm', region: 'East Flanders, Belgium', acres: 6.8, size: '2.73 ha', title: '2.73 hectares <i>beside the Zwalmbeek</i>',
+    terrain: 'Level farmland 7 m from the Zwalmbeek, with roads on two sides. About a quarter of it is nature area, and part of it floods by nature: the film shows where.', // slope, water 7.1 m, access_roads, zoning 0.23, flood.nog
+    wide: FILM('8de47fb2bb44ec22'), tall: FILM('4bf04c73bdb3f70e'), seconds: 66, made: '2026-12-26',
+    sheet: '/sample-sheet-zwalm.pdf',
+    facts: [
+      ['Size', '2.73 ha', '27,342 m² by the cadastral plan outline · GRB, Digitaal Vlaanderen'],               // area_m2 27342.2
+      ['Road frontage', '≈ 315 m', 'Along Gavelink and Zijpgrachtstraat · GRB road map, Digitaal Vlaanderen'],  // frontage_m 314.5, access_roads
+      ['Flood maps', '61% flood-prone', 'By the open VMM maps; not the official P-score or G-score, which a seller must state · VMM'], // flood.prone 0.607
+      ['Zoning', '76% farmland, 23% nature', 'Gewestplan: agricultural area of landscape value and nature area · Departement Omgeving'], // zoning.gewestplan 0.765, 0.23
+    ],
+  },
+  {
+    // A HOME: municipality only. No village, street, house number, parcel number, school or watercourse name, and no sheet.
+    slug: 'tieltwinge', live: false, order: 'be_home_tieltwinge', type: 'home', kind: 'Village home', focus: [0.5, 0.5], where: 'Tielt-Winge', region: 'Flemish Brabant, Belgium', acres: 0.29, size: '1,186 m²', title: 'A home in <i>Tielt-Winge, Flanders</i>',
+    terrain: 'A detached house on a level lot of 1,186 m² among houses and fields. In this film the houses stand up: their heights come from the public laser survey of 2013–2015, and newer buildings stay flat.', // area_m2, slope, credits of the film
+    wide: FILM('0c36c5ae37ec796f'), tall: FILM('788cea8cc40c2a4f'), seconds: 58, made: '2026-12-26', raised: true, // raised: its houses have measured heights (relief3d.py)
+    sheet: null,
+    facts: [
+      ['Lot size', '1,186 m²', 'The house stands on about 143 m² of it · GRB cadastral plan, Digitaal Vlaanderen'], // area_m2 1186.3, buildings.footprint_m2
+      ['Street frontage', '≈ 25 m', 'On its own street; we leave the street name off this page · GRB road map, Digitaal Vlaanderen'], // frontage_m 26.6
+      ['Zoning', 'Rural residential', 'Gewestplan: woongebied met landelijk karakter · Departement Omgeving'], // zoning.gewestplan
+      ['Flood maps', 'Not on them', 'By the open VMM maps; not the official P-score or G-score, which a seller must state · VMM'], // flood.prone 0
+    ],
+  },
 ];
+// PF_ALL_EXAMPLES=1 builds with every example on, to look at it before it goes live (with PF_SITE, never into site/).
+export const EXAMPLES = ALL_EXAMPLES.filter((e) => e.live || process.env.PF_ALL_EXAMPLES === '1');
 
 export const PRICING = {
   currency: 'USD',

@@ -1,0 +1,35 @@
+{
+ "county": "Llano",
+ "acres": 2.22254895367,
+ "deeded_acres": null,
+ "area_m2": null,
+ "frontage_m": 4.3,
+ "access_roads": [
+  "Thunderbird Lane"
+ ],
+ "frontage_end": [
+  "Thunderbird Lane"
+ ],
+ "elev_ft": [
+  "820",
+  "830"
+ ],
+ "slope": {
+  "median_pct": 4.079356670379639,
+  "acres_lt15": 1.8777521337530827,
+  "acres_ge30": 0.1648191437311891
+ },
+ "flood": {
+  "status": "mapped",
+  "zones": {
+   "X": 0.361,
+   "AE": 0.639
+  },
+  "sfha_share": 0.639
+ },
+ "year_built": null,
+ "town": {
+  "name": "Sunrise Beach Village",
+  "drive_mi": 1.4
+ }
+}

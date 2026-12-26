@@ -1,14 +1,14 @@
 // Generates the static PlotFlight site into ../site (clean URLs: /pricing -> site/pricing/index.html).
 // Run: node build/build.mjs   (no dependencies). Prices etc. live in config.mjs.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, EXAMPLES, HERO, FEATURED, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
+import { SITE, EXAMPLES, REGIONS, HERO, FEATURED, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(HERE, '..', 'site');
-const IMAGES = JSON.parse(readFileSync(join(HERE, 'images.json'), 'utf8')); // written by images.mjs
+const ROOT = process.env.PF_SITE || join(HERE, '..', 'site'); // PF_SITE: see images.mjs
+const IMAGES = JSON.parse(readFileSync(process.env.PF_SITE ? join(ROOT, '..', 'images.json') : join(HERE, 'images.json'), 'utf8')); // written by images.mjs
 const pages = []; // for the sitemap
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const jsonld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
@@ -34,8 +34,10 @@ const RING = EXAMPLES.map((e) => e.slug);
 const ring = (slug, step) => RING[(RING.indexOf(slug) + step + RING.length * 8) % RING.length];
 const HOME_EX = EXAMPLES.find((e) => e.type === 'home') || null;
 const acresNum = (e) => (Number.isInteger(e.acres) ? e.acres.toFixed(1) : String(e.acres)); // 15 -> "15.0", as on its fact card
-const acresOf = (e) => `${acresNum(e)} acres`;
-const placeOf = (e) => `${e.county} County, Texas`;
+const acresOf = (e) => e.size ?? `${acresNum(e)} acres`;       // "15.0 acres", or "4.25 ha" where land is measured that way
+const sizeAdj = (e) => e.size ?? `${acresNum(e)}-acre`;        // "the 15.0-acre example parcel"
+const sizeShort = (e) => e.size ?? `${acresNum(e)} ac`;
+const placeOf = (e) => `${e.where}, ${e.region}`;
 const noun = (e) => (e.type === 'home' ? 'home' : 'parcel');
 const wideSet = (slug) => IMAGES[slug].wide.map(([w]) => `/img/ex/${slug}-${w}.jpg ${w}w`).join(', ');
 const tallSet = (slug) => IMAGES[slug].tall.map(([w]) => `/img/ex/${slug}-p${w}.jpg ${w}w`).join(', ');
@@ -44,14 +46,18 @@ function exImg(slug, { sizes = '100vw', alt = '', cls = '', lazy = true, extra =
   const wide = IMAGES[slug].wide, [w, h] = wide[Math.min(2, wide.length - 1)]; // 1280 as the fallback src
   return `<img${cls ? ` class="${cls}"` : ''} data-ex="${slug}" src="/img/ex/${slug}-${w}.jpg" srcset="${wideSet(slug)}" sizes="${sizes}" alt="${esc(alt)}" width="${w}" height="${h}"${lazy ? ' loading="lazy"' : ''}${extra}>`;
 }
-const altOf = (e) => `Aerial 3D view of the ${acresOf(e).replace(' ', '-').replace(/s$/, '')} example ${noun(e)} in ${placeOf(e)}, outlined in gold`;
+const altOf = (e) => `Aerial 3D view of the ${sizeAdj(e)} example ${noun(e)} in ${placeOf(e)}, outlined in pale cream`;
 const posterOf = (e) => (IMAGES[e.slug].poster ? IMAGES[e.slug].poster : [e.poster, ...e.posterSize]);
 const posterTallOf = (e) => IMAGES[e.slug].posterTall || null;
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const numWord = (n) => NUM[n] ?? String(n);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const listOf = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
-const art = (i) => RING[i % RING.length];
+const uniq = (a) => [...new Set(a)];
+const regionsLine = listOf(uniq(EXAMPLES.map((e) => REGIONS[e.region].name)));                 // "Texas and North Carolina"
+const outlinesLine = listOf(uniq(EXAMPLES.map((e) => REGIONS[e.region].outline)));
+const SECS = EXAMPLES.map((e) => e.seconds), secs = Math.min(...SECS) === Math.max(...SECS) ? `${SECS[0]}` : `${Math.min(...SECS)} to ${Math.max(...SECS)}`; // the films we show
+const art = (slug) => { if (!EX[slug]) throw new Error(`no live example "${slug}" for this picture`); return slug; };
 const kindsLine = listOf(EXAMPLES.map((e) => e.kind.toLowerCase()));
 
 /** "Any kind of property": one labelled still per example, linking to its place on /examples. Starts after `after`. */
@@ -59,9 +65,9 @@ function kinds({ after = RING[RING.length - 1], skip = null, eyebrow = 'Any kind
   const order = RING.map((_, i) => ring(after, i + 1)).filter((s) => s !== skip);
   const n = order.length, cols = n <= 5 ? n : n === 6 ? 3 : n <= 8 ? 4 : 5; // tiles per row on a wide screen; a shorter last row fills the width
   return `<div class="kinds">
-  <div class="wrap kh"><div class="eyebrow">${eyebrow}</div><p>${text ?? `${cap(kindsLine)}: ${numWord(EXAMPLES.length)} real Texas properties, each filmed from public data alone.`} <a href="/examples">See all ${numWord(EXAMPLES.length)} examples →</a></p></div>
+  <div class="wrap kh"><div class="eyebrow">${eyebrow}</div><p>${text ?? `${cap(kindsLine)}: ${numWord(EXAMPLES.length)} real properties in ${regionsLine}, each filmed from public data alone.`} <a href="/examples">See all ${numWord(EXAMPLES.length)} examples →</a></p></div>
   <div class="strip" style="--cols:${cols}">
-    ${order.map((s, i) => `<a href="/examples#${s}">${exImg(s, { sizes: `(max-width:760px) ${n % 2 && i === n - 1 ? 100 : 72}vw, ${Math.round(100 / (i < n - (n % cols) ? cols : n % cols))}vw`, alt: altOf(EX[s]), extra: ` style="object-position:50% ${Math.round((EX[s].focus?.[1] ?? 0.5) * 100)}%"` })}<span class="capn"><b>${EX[s].kind}</b>${acresOf(EX[s])} · ${EX[s].county} County, Texas</span></a>`).join('\n    ')}
+    ${order.map((s, i) => `<a href="/examples#${s}">${exImg(s, { sizes: `(max-width:760px) ${n % 2 && i === n - 1 ? 100 : 72}vw, ${Math.round(100 / (i < n - (n % cols) ? cols : n % cols))}vw`, alt: altOf(EX[s]), extra: ` style="object-position:50% ${Math.round((EX[s].focus?.[1] ?? 0.5) * 100)}%"` })}<span class="capn"><b>${EX[s].kind}</b>${acresOf(EX[s])} · ${placeOf(EX[s])}</span></a>`).join('\n    ')}
   </div>
 </div>`;
 }
@@ -181,23 +187,23 @@ const versus = (title = 'Days or weeks.<br><i>Or one day.</i>') => `<section cla
 
 const exampleFacts = `<div class="facts">
   <div class="fact"><div class="k">Size</div><div class="v">15.0 acres</div><div class="s">GIS outline; 16.71 acres deeded · Blanco CAD via TxGIO StratMap</div></div>
-  <div class="fact"><div class="k">Gentle ground</div><div class="v">≈ 2.5 acres</div><div class="s">Under 15% slope, along the road · USGS 3DEP 1 m lidar</div></div>
-  <div class="fact"><div class="k">Road frontage</div><div class="v">≈ 830 ft</div><div class="s">On Brushy Ridge Trail · USGS The National Map</div></div>
-  <div class="fact"><div class="k">Flood zone</div><div class="v">No FEMA map here</div><div class="s">Not mapped is not the same as no risk · FEMA NFHL, queried 24 Dec 2026</div></div>
+  <div class="fact"><div class="k">Gentle ground</div><div class="v">≈ 2.4 acres</div><div class="s">Under 15% slope, along the road · USGS 3DEP 1 m lidar</div></div>
+  <div class="fact"><div class="k">Road frontage</div><div class="v">≈ 730 ft</div><div class="s">Along Brushy Ridge Trail · Overture Maps roads (© OpenStreetMap contributors)</div></div>
+  <div class="fact"><div class="k">Flood zone</div><div class="v">No FEMA map here</div><div class="s">Not mapped is not the same as no risk · FEMA NFHL, queried 26 Dec 2026</div></div>
   <div class="fact"><div class="k">Septic</div><div class="v">Very limited</div><div class="s">Limestone at 11–15 in; engineered system likely · USDA NRCS soil survey</div></div>
-  <div class="fact"><div class="k">Market value 2026</div><div class="v">$465,650</div><div class="s">Est. tax ≈ $6,300/yr before exemptions · Blanco CAD, Texas Comptroller</div></div>
+  <div class="fact"><div class="k">Market value 2026</div><div class="v">$465,650</div><div class="s">Est. tax ≈ $5,350–$5,760/yr before exemptions · Blanco CAD, Texas Comptroller</div></div>
 </div>`;
 
 const sampleSheet = `<section id="sample-sheet">
   <div class="wrap split">
-    <div class="intro"><div class="eyebrow">Sample fact sheet · real parcel</div><h2 class="mt">The page a buyer<br>actually <i>asks for</i>.</h2><p>This is the sheet that came with the example video: 16 facts on one page, each with its public source, and plain notes where the data stops (no FEMA map, GIS outline is not a survey). You get one like it with every order.</p><div class="btns" style="margin-top:22px"><a class="btn" href="/sample-fact-sheet.pdf">Open the sample sheet (PDF)</a></div></div>
+    <div class="intro"><div class="eyebrow">Sample fact sheet · real parcel</div><h2 class="mt">The page a buyer<br>actually <i>asks for</i>.</h2><p>This is the sheet that came with the example video: 16 lines on one page, each with its public source, and plain notes where the data stops (no FEMA map, mineral rights not public, a GIS outline is not a survey). You get one like it with every order.</p><div class="btns" style="margin-top:22px"><a class="btn" href="/sample-fact-sheet.pdf">Open the sample sheet (PDF)</a></div></div>
     <a href="/sample-fact-sheet.pdf" aria-label="Open the sample fact sheet as a PDF" style="display:block;background:#fff;padding:10px;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.45);max-width:460px;justify-self:end"><img src="/img/sample-sheet.jpg" alt="Sample one-page fact sheet for a 15-acre parcel in Blanco County, Texas, with a slope map and the source of every fact" loading="lazy" width="935" height="1210" style="display:block;width:100%;height:auto"></a>
   </div>
 </section>`;
 
 // Card backgrounds: the home example once there is one (the private column sells the home video), else a lot between
 // houses; the agency column gets a different kind of ground, never the hero's or the featured example's.
-const CARD_A = HOME_EX ? HOME_EX.slug : art(1);
+const CARD_A = HOME_EX ? HOME_EX.slug : RING[1];
 const CARD_B = RING.find((s) => ![CARD_A, HERO, FEATURED].includes(s)) || ring(CARD_A, 1);
 const priceCols = (withLinks = true) => `<div class="cols">
   <div class="pc dense">${exImg(CARD_A, { sizes: '(max-width:860px) 100vw, 50vw' })}
@@ -234,17 +240,17 @@ const sourcesTrust = `<section class="trust">
 const FAQ = [
   ['How fast do I get the video?', `Within 24 hours of payment, by email. You pay only after we have checked your parcel, which takes a few hours. A drone shoot usually takes days or weeks to schedule because of weather, pilot travel and permits. We need none of that: the flyover is built from official map data.`],
   ['Is it filmed with a drone?', `No. It is rendered in 3D from lidar or national elevation data and official aerial photos. Trees and houses are part of the photo, so it looks like a smooth Google Earth style flight rather than drone footage. We never sell it as drone footage.`],
-  ['What exactly do I get?', `A video of about 46 seconds in two formats, widescreen 1920×1080 for listings and websites and vertical 1080×1920 for Reels, Shorts and TikTok, with licensed music, plus a one-page fact sheet (PDF) with the source of every fact. ${plainLine} Add the ${KIT.name} (+${money(KIT.price)}) for stills, a teaser and a square version.`],
-  ['What is on the fact sheet?', `Everything we can find in that country's public registers: size, boundary, elevation and slope, road access and frontage, nearest towns, flood zone, soil (septic suitability in the US), zoning or land-use designation, heritage or protected areas, and value or tax data where it is public. The video shows about six key facts so it stays readable.`],
+  ['What exactly do I get?', `A video of ${secs} seconds, as long as its facts need, in two formats, widescreen 1920×1080 for listings and websites and vertical 1080×1920 for Reels, Shorts and TikTok, with licensed music, plus a one-page fact sheet (PDF) with the source of every fact. ${plainLine} Add the ${KIT.name} (+${money(KIT.price)}) for stills, a teaser and a square version.`],
+  ['What is on the fact sheet?', `Everything we can find in that country's public registers: size, boundary, elevation and slope, road access and frontage, nearest towns, flood zone, soil (septic suitability in the US), zoning or land-use designation, heritage or protected areas, and value or tax data where it is public. The video shows the key facts, one at a time, so it stays readable.`],
   ['What if a fact is not public?', `Then the sheet says it is missing. We never guess or invent a number. Each fact carries its source and date so a buyer can check it.`],
-  ['How exact is the boundary?', `It is the official GIS outline from the county or the national cadastre. That is close, but it is not a legal survey. In our Texas example the GIS outline measures 15.0 acres while the deed says 16.71 acres; we show the official figure and say where it comes from.`],
-  ['How old is the aerial photo?', `We use the newest public orthophoto for that place. Depending on the area it can be one to four years old; the imagery date is on the sheet. In our Texas example it is January 2021.`],
+  ['How exact is the boundary?', `It is the official GIS outline from the county or the national cadastre. That is close, but it is not a legal survey. In our Blanco County example the GIS outline measures 15.0 acres while the deed says 16.71 acres; we show the official figure and say where it comes from.`],
+  ['How old is the aerial photo?', `We use the newest public orthophoto for that place. Depending on the area it can be one to four years old; the imagery date is on the sheet. In our Blanco County example it is from 2022.`],
   ['Which countries do you cover?', `${COVERAGE.texas} ${COVERAGE.rest} In Europe we look at countries with an open cadastre, such as Belgium (Flanders), the Netherlands, France, Spain, Denmark and Austria.`],
   ['When do I pay?', `After we have checked that we can make your video. You send the order, we reply within a few hours, and you only pay once we confirm.`],
   ['What if the video is not right?', `Tell us what is wrong. We redo it, or you get your money back.`],
   ['Can I use the video in ads and listings?', `Yes: on listing sites, your own website, social media and in ads for that property. Agency videos carry your logo.`],
   ['Do you need access to the property?', `No. Nobody visits the land and nothing flies over it. We only need the address or the parcel number (APN, cadastral number) and the county or region.`],
-  ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the route to town and the key facts. In the US roofs and trees are flat, because they are part of the photo. For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.${HOME_EX ? ` <a href="/real-estate-flyover-video#home-example">Watch the home example</a>.` : ''}`],
+  ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the key facts. In the US roofs and trees are flat, because they are part of the photo. For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.${HOME_EX ? ` <a href="/real-estate-flyover-video#home-example">Watch the home example</a>.` : ''}`],
   [`What is the ${KIT.name}?`, `An add-on for single orders (${P.private.map((p) => p.name.toLowerCase()).join(' or ')}) for +${money(KIT.price)}: ${KIT.detail}. Handy for listing photos, ads and feeds that want a square video.`],
   [`How does the ${PLAN.name} work?`, `${money(PLAN.price)} per ${PLAN.per} for ${PLAN.count} videos every ${PLAN.per}, each with its fact sheet and your logo, each delivered within 24 hours of sending the address. Cancel any time; the ${PLAN.per} you paid for stays yours.`],
   ['Can I see my own parcel before I pay?', `Yes: ask for a free preview still. You get one watermarked still of your parcel by email within 24 hours, free and with no payment. We make up to ${PREV.perDay} a day, so requests are handled in order. <a href="${previewHref}">Get one free still</a>.`],
@@ -284,7 +290,7 @@ page('/', {
   </div></div>
 </div>
 
-${kinds({ after: ring(HERO, 2) })}
+${kinds({ after: ring(HERO, 1) })}
 
 ${versus()}
 
@@ -309,8 +315,8 @@ ${versus()}
       <div>
         <div class="eyebrow">The example</div>
         <h2 class="mt">15 acres of<br><i>Hill Country</i>.</h2>
-        <p>A vacant wooded hillside north of Blanco, Texas. The 46-second film opens on the region, finds the lot, draws its boundary and circles it while the facts appear. Made entirely from free public data: no drone, no visit.</p>
-        <div class="meta"><div><b>46 s</b>video length</div><div><b>2</b>formats</div><div><b>8</b>public sources</div></div>
+        <p>A vacant wooded hillside north of Blanco, Texas. The ${EX[FEATURED].seconds}-second film opens on the region, moves in on the lot, draws its boundary and shows it from several sides, one fact at a time. Made entirely from free public data: no drone, no visit.</p>
+        <div class="meta"><div><b>${EX[FEATURED].seconds} s</b>video length</div><div><b>2</b>formats</div><div><b>7</b>public sources</div></div>
         <div class="btns"><a class="btn ghost" href="/example">Sources and details</a><a class="btn ghost" href="/examples">See more examples</a></div>
       </div>
       <div class="phone">${filmTall(EX[FEATURED])}</div>
@@ -382,11 +388,11 @@ page('/pricing', {
     <div class="intro"><div class="eyebrow">Included in every video</div><h2 class="mt">What you <i>get</i>.</h2><p>Every package, private or agency, gets the same production. The agency plan and bundles add your logo and a lower price per property.</p><p>${plainLine}</p></div>
     <div class="prose">
       <ul>
-        <li><strong>Widescreen video</strong>, 1920×1080, about 46 seconds, for listing sites and your website</li>
+        <li><strong>Widescreen video</strong>, 1920×1080, ${secs} seconds, for listing sites and your website</li>
         <li><strong>Vertical video</strong>, 1080×1920, for Instagram Reels, YouTube Shorts and TikTok</li>
         <li><strong>Licensed music</strong>, mixed to social-media loudness</li>
         <li><strong>The official boundary</strong> drawn on the terrain (land videos) or the home marked in its street</li>
-        <li><strong>About six fact cards</strong> on screen: size, elevation, access road, nearest town and more</li>
+        <li><strong>The key facts</strong> on screen, one at a time: size, road frontage, slope, flood zone and more, each with its source</li>
         <li><strong>A one-page fact sheet (PDF)</strong> with every fact we found and the source of each</li>
         <li><strong>Delivery by email within 24 hours</strong> of payment</li>
         <li><strong>A redo or your money back</strong> if the video is not right</li>
@@ -427,7 +433,7 @@ page('/order', {
   title: `Order a flyover video — ${SITE.name}`,
   desc: `Order a drone-free 3D flyover video of your land or home. We check your parcel within a few hours; you only pay once we confirm. Video by email within 24 hours.`,
   priority: 0.9,
-}, `${phead({ crumbs: [[null, 'Order']], eyebrow: 'Order', h1: 'Tell us which <i>property</i>.', lede: `We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; then the video arrives within 24 hours.`, art: art(2) })}
+}, `${phead({ crumbs: [[null, 'Order']], eyebrow: 'Order', h1: 'Tell us which <i>property</i>.', lede: `We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; then the video arrives within 24 hours.`, art: art('watauga') })}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div>
@@ -469,10 +475,10 @@ page('/order', {
 // ---------- EXAMPLE ----------
 page('/example', {
   title: `Example flyover: 15 acres in Blanco County, Texas — ${SITE.name}`,
-  desc: 'Watch a real example: a 46-second drone-free 3D flyover of a 15-acre vacant parcel in the Texas Hill Country, made only from free public data (TxGIO, USGS 3DEP lidar). Sources listed.',
+  desc: 'Watch a real example: a 46-second drone-free 3D flyover of a 15-acre vacant parcel in the Texas Hill Country, made only from free public data (TxGIO, USGS 3DEP lidar and more). Sources listed.',
   priority: 0.8, image: IMAGES.blanco.og,
-  ld: [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: 'Example parcel flyover: 15 acres, Blanco County, Texas', description: 'Drone-free 3D flyover of a 15-acre vacant parcel made from public map data (TxGIO parcels and orthoimagery, USGS 3DEP lidar).', thumbnailUrl: SITE.base + posterOf(EX.blanco)[0], contentUrl: EX.blanco.wide, uploadDate: '2026-12-24', duration: 'PT46S' }],
-}, `${phead({ crumbs: [[null, 'Example']], eyebrow: 'Example · real parcel, our own demo', h1: '15 acres of <i>Hill Country</i>.', lede: 'A vacant wooded hillside north of Blanco, Texas, about 6 miles from town by road. We made this flyover ourselves, only from free public data, to show what you get. It is an example, not a customer order.', art: 'blanco' })}
+  ld: [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: 'Example parcel flyover: 15 acres, Blanco County, Texas', description: 'Drone-free 3D flyover of a 15-acre vacant parcel made from public map data (TxGIO parcels and orthoimagery, USGS 3DEP lidar).', thumbnailUrl: SITE.base + posterOf(EX.blanco)[0], contentUrl: EX.blanco.wide, uploadDate: EX.blanco.made, duration: `PT${EX.blanco.seconds}S` }],
+}, `${phead({ crumbs: [[null, 'Example']], eyebrow: 'Example · real parcel, our own demo', h1: '15 acres of <i>Hill Country</i>.', lede: 'A vacant wooded hillside north of Blanco, Texas, about 7 miles from town by road. We made this flyover ourselves, only from free public data, to show what you get. It is an example, not a customer order.', art: 'blanco' })}
 <section style="padding-top:20px">
   <div class="cinema">
     ${filmWide(EX.blanco)}
@@ -483,7 +489,7 @@ page('/example', {
       <div>
         <div class="eyebrow">Two formats</div>
         <h2 class="mt">Widescreen and <i>vertical</i>.</h2>
-        <p>The same flight, framed twice: 1920×1080 for listing sites and websites, 1080×1920 for Reels, Shorts and TikTok, with the fact cards laid out for each. Both are 46 seconds at 30 frames per second, with licensed music.</p>
+        <p>The same flight, framed twice: 1920×1080 for listing sites and websites, 1080×1920 for Reels, Shorts and TikTok, with the text laid out for each. Both are 46 seconds at 30 frames per second, with licensed music.</p>
         <div class="meta"><div><b>46 s</b>length</div><div><b>15.0 ac</b>GIS area</div><div><b>30 cm</b>aerial photo</div><div><b>1 m</b>lidar terrain</div></div>
       </div>
       <div class="phone">${filmTall(EX.blanco)}</div>
@@ -492,7 +498,7 @@ page('/example', {
 </section>
 <section class="alt">
   <div class="wrap split">
-    <div class="intro"><div class="eyebrow">On the cards</div><h2 class="mt">What the <i>film</i> says.</h2><p>Every number in the video comes from a public source. The six cards carry what a buyer asks first; the fact sheet below has all 16 facts.</p></div>
+    <div class="intro"><div class="eyebrow">On screen</div><h2 class="mt">What the <i>film</i> says.</h2><p>Every number in the video comes from a public source, named under it. The film gives what a buyer asks first, one fact at a time; the fact sheet below has all 16 lines.</p></div>
     ${exampleFacts}
   </div>
 </section>
@@ -503,10 +509,13 @@ ${sampleSheet}
     <div class="scroll"><table class="tbl" style="margin-top:30px">
       <tr><th>What</th><th>Source</th><th>Detail</th></tr>
       <tr><td>Parcel outline and attributes</td><td>Texas Geographic Information Office (TxGIO), StratMap 2026 land parcels, compiled from Blanco County Appraisal District</td><td>Property ID 22548, "Ranches of Brushy Top, Lot 31-A"; improvement value $0 (vacant)</td></tr>
-      <tr><td>Aerial photo</td><td>TxGIO StratMap 2021 orthoimagery, 12-inch (30 cm)</td><td>Flown January 2021 (winter: brown grass)</td></tr>
+      <tr><td>Aerial photo</td><td>TxGIO StratMap 2022 orthoimagery, 12-inch (30 cm)</td><td>One pixel is about 30 cm on the ground</td></tr>
       <tr><td>Terrain near the parcel</td><td>USGS 3D Elevation Program (3DEP), 1 m lidar</td><td>463–533 m, about 1,520–1,750 ft</td></tr>
       <tr><td>Terrain further out</td><td>USGS 3DEP 1/3 arc-second elevation model</td><td>About 10 m resolution</td></tr>
-      <tr><td>Roads and distance</td><td>USGS The National Map, transportation</td><td>Frontage on Brushy Ridge Trail; ~6 mi to Blanco by road</td></tr>
+      <tr><td>Roads and distance</td><td>Overture Maps roads (© OpenStreetMap contributors)</td><td>About 730 ft of frontage along Brushy Ridge Trail; about 7 miles to Blanco by road</td></tr>
+      <tr><td>Flood zone</td><td>FEMA National Flood Hazard Layer</td><td>No digital flood map covers this parcel</td></tr>
+      <tr><td>Soil and septic</td><td>USDA NRCS soil survey</td><td>Very limited for a standard septic field; bedrock at 11–15 in</td></tr>
+      <tr><td>Tax estimate</td><td>Texas Comptroller, 2025 rates</td><td>$5,350–$5,760 a year on the 2026 appraisal of $465,650, before exemptions</td></tr>
     </table></div>
   </div>
 </section>
@@ -514,7 +523,7 @@ ${sampleSheet}
   <div class="wrap prose">
     <h2>What it is, and what it is <i>not</i>.</h2>
     <p><strong>It is</strong> an accurate picture of where the land is, how the ground rises and falls, where the official boundary runs and which road reaches it, made in a day instead of waiting for a drone pilot.</p>
-    <p><strong>It is not</strong> drone footage. The terrain is bare-earth lidar with the aerial photo laid on top, so trees and buildings are flat parts of the photo. It is not a survey: the outline is the appraisal district's GIS outline, which here measures 15.0 acres while the deed says 16.71 acres. The photo is the newest public one for this area, from January 2021. We put these facts on the sheet so nobody is misled.</p>
+    <p><strong>It is not</strong> drone footage. The terrain is bare-earth lidar with the aerial photo laid on top, so trees and buildings are flat parts of the photo. It is not a survey: the outline is the appraisal district's GIS outline, which here measures 15.0 acres while the deed says 16.71 acres. The photo is from 2022. We put these facts on the sheet so nobody is misled.</p>
     <p>Owner names appear in some public parcel data. We never put them in a video.</p>
     <div class="btns"><a class="btn" href="/order?package=land">Order one for your land · ${money(LAND.price)}</a>${previewBtn}<a class="btn ghost" href="/examples">See more examples</a></div>
   </div>
@@ -524,48 +533,48 @@ ${finalCta(ring('blanco', 2))}`);
 
 // ---------- EXAMPLES (gallery) ----------
 // Every example. Facts, media and sheets come from EXAMPLES in config.mjs (copied from each parcel's facts.json).
-const exLimit = 'Every example on this page was made from public data only, without a site visit. The boundary is the appraisal district\'s GIS outline, not a survey.';
+const exLimit = `Every example on this page was made from public data only, without a site visit. The boundary is the official mapped outline (${outlinesLine}), not a survey.`;
 const exNoun = HOME_EX ? 'properties' : 'parcels';
 const sheetBtn = (e) => (e.sheet ? `<a class="btn" href="${e.sheet}">Open its fact sheet (PDF)</a>` : '');
 const sheetNote = (e) => (e.sheet ? '' : `<p class="onreq">Its fact sheet is not linked here: a home's sheet names the address, so we send this one on request only.</p>`);
 const exCard = (e, i) => `<section class="ex${i % 2 ? ' alt' : ''}" id="${e.slug}">
   <div class="wrap">
-    <div class="head2"><div><div class="eyebrow">${e.county} County, Texas · example ${i + 1} of ${EXAMPLES.length}</div><h2 class="mt">${e.title}.</h2></div><p>${e.terrain}</p></div>
+    <div class="head2"><div><div class="eyebrow">${placeOf(e)} · example ${i + 1} of ${EXAMPLES.length}</div><h2 class="mt">${e.title}.</h2></div><p>${e.terrain}</p></div>
     <div class="exgrid">
       <div>
         <div class="cinema">${filmWide(e)}
-          <span class="lbl">${e.county} County · ${acresNum(e)} ac</span></div>
+          <span class="lbl">${e.where} · ${sizeShort(e)}</span></div>
         <div class="btns">${sheetBtn(e)}<a class="btn ghost" href="${e.tall}">Vertical 9:16 version</a>${e.more ? `<a class="btn ghost" href="${e.more}">Sources and details</a>` : ''}${e.type === 'home' ? `<a class="btn ghost" href="/order?package=home">Order a home video · ${money(HOME.price)}</a>` : ''}</div>${sheetNote(e)}
       </div>
       <div>
         <div class="facts">${e.facts.map(([k, v, s]) => `<div class="fact"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('')}</div>
-        <figure class="exstill">${exImg(e.slug, { sizes: '(max-width:980px) 100vw, 40vw', alt: `Still from the flyover: the ${acresOf(e).replace(/s$/, '').replace(' ', '-')} ${noun(e)} in ${e.county} County outlined in gold on the aerial photo` })}<figcaption>Still from the flight</figcaption></figure>
+        <figure class="exstill">${exImg(e.slug, { sizes: '(max-width:980px) 100vw, 40vw', alt: `Still of the ${sizeAdj(e)} ${noun(e)} in ${e.where}, its boundary drawn as a pale cream line on the aerial photo` })}<figcaption>The same land as a still</figcaption></figure>
       </div>
     </div>
   </div>
 </section>`;
 page('/examples', {
-  title: `Examples: ${EXAMPLES.length} real Texas ${exNoun}, filmed without a drone — ${SITE.name}`,
-  desc: `Watch ${EXAMPLES.length} example flyovers of real Texas ${HOME_EX ? 'land and homes' : 'land'}: ${kindsLine}, each with its sourced fact sheet. Made from public data only, without a site visit.`,
+  title: `Examples: ${EXAMPLES.length} real ${exNoun}, filmed without a drone — ${SITE.name}`,
+  desc: `Watch ${EXAMPLES.length} example flyovers of real ${HOME_EX ? 'land and homes' : 'land'} in ${regionsLine}: ${kindsLine}. Made from public data only, without a site visit.`,
   priority: 0.8, image: IMAGES[HERO].og,
-  ld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: `${SITE.name} example flyovers`, itemListElement: EXAMPLES.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'VideoObject', name: `Example ${noun(e)} flyover: ${acresNum(e)} acres, ${e.county} County, Texas`, description: `Drone-free 3D flyover of a ${acresNum(e)}-acre ${noun(e)} in ${e.county} County, Texas, made from public map data. ${e.terrain}`, thumbnailUrl: SITE.base + posterOf(e)[0], contentUrl: e.wide, uploadDate: e.slug === 'blanco' ? '2026-12-24' : '2026-12-25', duration: 'PT46S' } })) }],
-}, `${phead({ crumbs: [[null, 'Examples']], eyebrow: `Examples · real ${exNoun}, our own demos`, h1: `${cap(numWord(EXAMPLES.length))} ${exNoun},<br><i>${numWord(EXAMPLES.length)} kinds of ${HOME_EX ? 'place' : 'land'}</i>.`, lede: `${cap(kindsLine)}. We made these ourselves to show what you get: each one came out of the same automated process as a customer order. They are examples, not customer orders.`, art: RING[RING.length - 1] })}
+  ld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: `${SITE.name} example flyovers`, itemListElement: EXAMPLES.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'VideoObject', name: `Example ${noun(e)} flyover: ${acresOf(e)}, ${placeOf(e)}`, description: `Drone-free 3D flyover of a ${sizeAdj(e)} ${noun(e)} in ${placeOf(e)}, made from public map data. ${e.terrain}`, thumbnailUrl: SITE.base + posterOf(e)[0], contentUrl: e.wide, uploadDate: e.made, duration: `PT${e.seconds}S` } })) }],
+}, `${phead({ crumbs: [[null, 'Examples']], eyebrow: `Examples · real ${exNoun}, our own demos`, h1: `${cap(numWord(EXAMPLES.length))} ${exNoun},<br><i>${numWord(EXAMPLES.length)} kinds of ${HOME_EX ? 'place' : 'land'}</i>.`, lede: `${cap(kindsLine)}. We made these ourselves to show what you get: each one came out of the same automated process as a customer order. They are examples, not customer orders.`, art: art('brewster') })}
 <section class="tight exintro">
   <div class="wrap">
     <p class="limit">${exLimit}</p>
-    <nav class="exnav" aria-label="Examples on this page">${EXAMPLES.map((e) => `<a href="#${e.slug}"><b>${acresNum(e)} ac</b>${e.kind} · ${e.county} County</a>`).join('')}</nav>
+    <nav class="exnav" aria-label="Examples on this page"${EXAMPLES.length > 7 ? ` style="--ncols:${EXAMPLES.length % 3 ? Math.ceil(EXAMPLES.length / 2) : 3}"` : ''}>${EXAMPLES.map((e) => `<a href="#${e.slug}"><b>${sizeShort(e)}</b>${e.kind} · ${placeOf(e)}</a>`).join('')}</nav>
   </div>
 </section>
 ${EXAMPLES.map(exCard).join('\n')}
 <section>
   <div class="wrap prose">
     <h2>What these films are, and what they are <i>not</i>.</h2>
-    <p><strong>They are</strong> an accurate picture of where each property is, how the ground rises and falls, where the official boundary runs and which road reaches it. Each video is 46 seconds, in widescreen and vertical, with a one-page fact sheet that names the source of every fact.</p>
-    <p><strong>They are not</strong> drone footage: trees and buildings are flat parts of the aerial photo. They are not surveys either. Where the data stops, the film and the sheet say so: ${numWord(EXAMPLES.filter((e) => e.facts.some((f) => f[1] === 'None found')).length)} parcels here have no road in open data along their boundary and no FEMA flood map, and both are printed as they are.</p>
-    <p>Owner names appear in some public parcel data. We never put them in a video, and we left them out of the sample sheets here.${HOME_EX ? ' The home is somebody\'s address, so this page gives its town and county only: no street name, and its sheet on request.' : ''}</p>
+    <p><strong>They are</strong> an accurate picture of where each property is, how the ground rises and falls, where the official boundary runs and which road reaches it. Each video is ${secs} seconds, in widescreen and vertical, with a one-page fact sheet that names the source of every fact.</p>
+    <p><strong>They are not</strong> drone footage: trees and buildings are flat parts of the aerial photo${EXAMPLES.some((e) => e.raised) ? ', except where a film says its houses were raised from measured heights' : ''}. They are not surveys either. Where the data stops, the film and the sheet say so: ${numWord(EXAMPLES.filter((e) => e.facts.some((f) => f[1] === 'None found')).length)} parcels here have no road in open data along their boundary and no FEMA flood map, and both are printed as they are.</p>
+    <p>Owner names appear in some public parcel data. We never put them in a video, and we left them out of the sample sheets here.${HOME_EX ? ' A home is somebody\'s address, so this page gives its town only: no street name, and its sheet on request.' : ''}</p>
   </div>
 </section>
-${finalCta(art(2))}`);
+${finalCta(art('watauga'))}`);
 
 // ---------- HOW IT WORKS ----------
 page('/how-it-works', {
@@ -576,10 +585,10 @@ page('/how-it-works', {
     { '@type': 'HowToStep', name: 'Send the address or parcel number', text: 'Order online with the address or parcel number and the county or region.' },
     { '@type': 'HowToStep', name: 'Parcel check', text: 'Within a few hours we confirm the public data exists and send a payment link.' },
     { '@type': 'HowToStep', name: 'Dossier', text: 'We collect boundary, terrain, aerial photo, hazards, soil, zoning and value from that country\'s public registers.' },
-    { '@type': 'HowToStep', name: 'Flight', text: 'We render a 3D flyover with the official boundary and about six fact cards, in widescreen and vertical.' },
+    { '@type': 'HowToStep', name: 'Flight', text: 'We render a 3D flyover with the official boundary and the key facts one at a time, in widescreen and vertical.' },
     { '@type': 'HowToStep', name: 'Delivery', text: 'Within 24 hours of payment you receive both videos and the one-page fact sheet by email.' },
   ] }],
-}, `${phead({ crumbs: [[null, 'How it works']], eyebrow: 'How it works', h1: 'From address to <i>film</i> in a day.', lede: 'A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We work from the public record instead, so nothing has to fly and nobody has to visit.', art: art(2) })}
+}, `${phead({ crumbs: [[null, 'How it works']], eyebrow: 'How it works', h1: 'From address to <i>film</i> in a day.', lede: 'A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We work from the public record instead, so nothing has to fly and nobody has to visit.', art: art('watauga') })}
 <section style="padding-top:30px">
   <div class="wrap">
     <div class="steps four">
@@ -599,7 +608,7 @@ page('/how-it-works', {
       <div class="scroll"><table class="tbl">
         <tr><th>Country</th><th>Where the facts come from</th></tr>
         <tr><td>United States</td><td>County parcel maps and appraisal or assessor records (statewide layers where they exist, such as TxGIO in Texas or NC OneMap in North Carolina), USGS 3DEP lidar, state orthophotos and USDA NAIP, FEMA flood maps, USDA NRCS soils</td></tr>
-        <tr><td>Belgium (Flanders)</td><td>Geopunt and the Flemish cadastral parcel map, Flemish orthophotos and elevation model, flood scores (P- and G-score), the zoning (bestemming), soil and heritage registers</td></tr>
+        <tr><td>Belgium (Flanders)</td><td>Geopunt and the Flemish cadastral parcel map, Flemish orthophotos and elevation model, the open flood maps (the official P- and G-score is a separate report, and the sheet says where to get it), the zoning (bestemming), soil and heritage registers</td></tr>
         <tr><td>Netherlands</td><td>Kadaster (BRK) parcels via PDOK, the AHN elevation model, national aerial photos, zoning plans</td></tr>
         <tr><td>France</td><td>The open cadastral plan (cadastre.gouv.fr), IGN aerial photos and elevation, natural-risk information (Géorisques), public sale prices (DVF)</td></tr>
         <tr><td>Spain</td><td>Sede Electrónica del Catastro, PNOA aerial photos and elevation (IGN)</td></tr>
@@ -609,10 +618,11 @@ page('/how-it-works', {
       <p style="margin-top:18px">Plus a web search on the address for anything public that the registers miss. A fact we cannot find is listed as missing; we never fill a gap with a guess.</p>
       <h2>What the video <i>shows</i>.</h2>
       <ul>
-        <li>An opening over the region, so a buyer sees where the property sits</li>
-        <li>The approach and the official boundary drawn onto the terrain</li>
-        <li>An orbit around the parcel with about six fact cards: size, elevation, access road, nearest town, and the most important local facts</li>
-        <li>A pull-back to finish, with the sources in the credit line</li>
+        <li>An opening over the region with the nearest town, so a buyer sees where the property sits</li>
+        <li>The official boundary from almost straight above, with the size and the road frontage shown on the land itself</li>
+        <li>The land from the side, so the relief shows: the gentle ground, the low and the high point</li>
+        <li>One fact at a time, in plain words with its source: flood zone, soil, and value, tax or zoning where public</li>
+        <li>A pull-back to finish, with all sources in the credits</li>
       </ul>
       <h2>What it is <i>not</i>.</h2>
       <p>It is not drone footage and not a survey. Trees and buildings are part of the aerial photo, the boundary is the official GIS outline, and the photo date is on the sheet. It does not replace the disclosure forms your state or country requires.</p>
@@ -629,27 +639,27 @@ page('/how-it-works', {
     </aside>
   </div>
 </section>
-${kinds({ after: art(2) })}
-${finalCta(ring(art(2), 2))}`);
+${kinds({ after: art('watauga') })}
+${finalCta(art('gillespie'))}`);
 
 // ---------- FAQ ----------
 page('/faq', {
   title: `FAQ — ${SITE.name} drone-free flyover videos`,
   desc: 'How fast, how exact, which countries, what the fact sheet contains, and what happens if the video is not right. Answers about PlotFlight parcel flyover videos.',
   priority: 0.7, ld: [faqLd(FAQ)],
-}, `${phead({ crumbs: [[null, 'FAQ']], eyebrow: 'FAQ', h1: 'Before you <i>order</i>.', lede: `Straight answers, including the limits. Missing something? Email <span style="user-select:all">${SITE.email}</span>.`, art: art(2) })}
+}, `${phead({ crumbs: [[null, 'FAQ']], eyebrow: 'FAQ', h1: 'Before you <i>order</i>.', lede: `Straight answers, including the limits. Missing something? Email <span style="user-select:all">${SITE.email}</span>.`, art: art('watauga') })}
 <section style="padding-top:20px">
   <div class="wrap faqgrid">
     <div><div class="eyebrow">Questions</div><p style="color:var(--sand-2);margin-top:14px;max-width:320px">The short version: within 24 hours, from official data, every fact with its source, pay only after we confirm, and a redo or your money back.</p><div class="btns"><a class="btn" href="/order?package=land">Order a land video</a>${previewBtn}</div></div>
     <div>${faqHtml(FAQ)}</div>
   </div>
 </section>
-${finalCta(art(4))}`);
+${finalCta(art('gillespie'))}`);
 
 // ---------- LEGAL ----------
 page('/privacy', {
   title: `Privacy notice — ${SITE.name}`, desc: `How ${SITE.name} handles the personal data you send with an order: what we collect, why, who processes it, how long we keep it, and your rights. No cookies, no trackers.`, priority: 0.3,
-}, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated 24 December 2026.', art: art(0) })}
+}, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated 24 December 2026.', art: art('blanco') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
   <h2>Who is responsible</h2>
@@ -675,7 +685,7 @@ page('/privacy', {
 
 page('/terms', {
   title: `Terms — ${SITE.name}`, desc: `The terms for ordering a ${SITE.name} flyover video: orders and prices, delivery within 24 hours of payment, a redo or your money back, and how you may use the video.`, priority: 0.3,
-}, `${phead({ crumbs: [[null, 'Terms']], eyebrow: 'Legal', h1: 'Terms of <i>service</i>.', lede: 'Plain terms for a simple service. Last updated 24 December 2026.', art: art(4) })}
+}, `${phead({ crumbs: [[null, 'Terms']], eyebrow: 'Legal', h1: 'Terms of <i>service</i>.', lede: 'Plain terms for a simple service. Last updated 24 December 2026.', art: art('gillespie') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
   <h2>1. Who we are</h2>
@@ -705,20 +715,20 @@ page('/terms', {
 </div></section>`);
 
 // ---------- SEO LANDINGS ----------
-// The home example, shown where the home video is sold (only once EXAMPLES has an entry with type 'home').
-const homeExample = (e) => `<section class="alt ex" id="home-example">
+// One example with its film and facts: the home where the home video is sold, and on a state's page the one from that state.
+const exampleBlock = (e, id) => `<section class="alt ex" id="${id}">
   <div class="wrap">
-    <div class="head2"><div><div class="eyebrow">${placeOf(e)} · a real home, our own demo</div><h2 class="mt">${e.title}.</h2></div><p>${e.terrain}</p></div>
+    <div class="head2"><div><div class="eyebrow">${placeOf(e)} · a real ${noun(e)}, our own demo</div><h2 class="mt">${e.title}.</h2></div><p>${e.terrain}</p></div>
     <div class="exgrid">
       <div>
-        <div class="cinema">${filmWide(e)}<span class="lbl">${e.county} County · home</span></div>
-        <div class="btns"><a class="btn" href="/order?package=home">Order a home video · ${money(HOME.price)}</a><a class="btn ghost" href="${e.tall}">Vertical 9:16 version</a><a class="btn ghost" href="/examples#${e.slug}">All examples</a></div>${sheetNote(e)}
+        <div class="cinema">${filmWide(e)}<span class="lbl">${e.where} · ${e.type === 'home' ? 'home' : sizeShort(e)}</span></div>
+        <div class="btns"><a class="btn" href="/order?package=${e.type}">Order a ${e.type} video · ${money(byId(e.type).price)}</a>${e.sheet ? `<a class="btn ghost" href="${e.sheet}">Open its fact sheet (PDF)</a>` : ''}<a class="btn ghost" href="${e.tall}">Vertical 9:16 version</a><a class="btn ghost" href="/examples#${e.slug}">All examples</a></div>${sheetNote(e)}
       </div>
       <div><div class="facts">${e.facts.map(([k, v, s]) => `<div class="fact"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('')}</div></div>
     </div>
   </div>
 </section>`;
-const lArt = (l) => art(l.art ?? 0); // a landing's backdrop
+const lArt = (l) => art(l.art ?? 'blanco'); // a landing's backdrop
 for (const l of LANDINGS) {
   page('/' + l.slug, {
     title: l.title, desc: l.desc, priority: 0.8,
@@ -743,7 +753,7 @@ for (const l of LANDINGS) {
     </aside>
   </div>
 </section>
-${l.pkg === 'home' && HOME_EX ? homeExample(HOME_EX) : ''}
+${l.pkg === 'home' && HOME_EX ? exampleBlock(HOME_EX, 'home-example') : ''}
 ${versus()}
 ${kinds({ after: lArt(l) })}
 ${finalCta(ring(lArt(l), 2))}`);
@@ -756,7 +766,7 @@ for (const s of STATES) {
     title: `${s.name} land video: drone-free 3D flyover in 24 hours — ${SITE.name}`,
     desc: s.desc, priority: 0.8,
     ld: [serviceLd(`${s.name} land parcel flyover video`, s.desc, '/land-video/' + s.slug)],
-  }, `${phead({ crumbs: [[null, 'US land'], [null, s.name]], eyebrow: `${s.name} · land parcel video`, h1: s.h1, lede: s.lede, art: art(s.art ?? 0) })}
+  }, `${phead({ crumbs: [[null, 'US land'], [null, s.name]], eyebrow: `${s.name} · land parcel video`, h1: s.h1, lede: s.lede, art: art(s.art) })}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div class="prose">
@@ -769,7 +779,7 @@ for (const s of STATES) {
       <h2>What the video <i>shows</i></h2>
       <ul>${s.shows.map((x) => `<li>${x}</li>`).join('')}</ul>
       ${s.extra || ''}
-      <p class="cov"><strong>${s.slug === 'texas' ? 'Coverage:' : 'Honest note:'}</strong> ${s.slug === 'texas' ? COVERAGE.full : `today we produce Texas parcels. Orders in ${s.name} are checked first: we look up the county's public parcel data for your lot, and you only pay if we can make it.`}</p>
+      <p class="cov"><strong>${s.slug === 'texas' ? 'Coverage:' : 'Honest note:'}</strong> ${s.slug === 'texas' ? COVERAGE.full : s.cov ?? `today we produce Texas parcels. Orders in ${s.name} are checked first: we look up the county's public parcel data for your lot, and you only pay if we can make it.`}</p>
       <h2>How to order ${/^[AEIOU]/.test(s.name) ? 'an' : 'a'} ${s.name} land video</h2>
       <p>Send the address or the parcel number (APN) and the county. We check the county's parcel data within a few hours and email you; you only pay once we confirm. The video and fact sheet arrive within 24 hours of payment. A drone shoot usually takes days or weeks to schedule; for land that sits far from town, that wait is often the longest part of getting a listing live.</p>
       <p style="margin-top:24px;font-size:14px">Other states: ${others}. Any other state: <a href="/order">tell us the county</a>.</p>
@@ -788,21 +798,28 @@ for (const s of STATES) {
     </aside>
   </div>
 </section>
-${kinds({ after: art(s.art ?? 0) })}
-${finalCta(s.final != null ? art(s.final) : ring(art(s.art ?? 0), 2), `Your ${s.name} land,<br><i>from above</i>.`)}`);
+${kinds(s.example ? { after: art(s.art), skip: s.example, eyebrow: 'Other kinds of property', text: `Not only ${s.name}: ${listOf(EXAMPLES.filter((e) => e.slug !== s.example).map((e) => e.kind.toLowerCase()))}.` } : { after: art(s.art) })}
+${s.example ? exampleBlock(EX[art(s.example)], 'state-example') : ''}
+${finalCta(art(s.final), `Your ${s.name} land,<br><i>from above</i>.`)}`);
 }
 
 // ---------- 404 ----------
-page('/404.html', { title: `Page not found — ${SITE.name}`, desc: 'This page does not exist.', noindex: true }, `${phead({ eyebrow: '404', h1: 'Off the <i>map</i>.', lede: 'This page does not exist. Try the home page, the example videos or the order form.', art: art(2) })}
+page('/404.html', { title: `Page not found — ${SITE.name}`, desc: 'This page does not exist.', noindex: true }, `${phead({ eyebrow: '404', h1: 'Off the <i>map</i>.', lede: 'This page does not exist. Try the home page, the example videos or the order form.', art: art('watauga') })}
 <section class="tight"><div class="wrap"><div class="btns"><a class="btn" href="/">Home</a><a class="btn ghost" href="/examples">Examples</a><a class="btn ghost" href="/order">Order</a></div></div></section>`);
 
 // ---------- sitemap, robots, favicon ----------
-const today = '2026-12-25';
+const today = '2026-12-26';
 writeFileSync(join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map((p) => `  <url><loc>${SITE.base}${p.path === '/' ? '/' : p.path}</loc><lastmod>${today}</lastmod><priority>${p.priority.toFixed(1)}</priority></url>`).join('\n')}
 </urlset>
 `);
+// the sample sheets: only those of the examples that are on (build/sheets/<slug>.pdf holds them all)
+for (const f of readdirSync(ROOT)) if (/^sample-.*\.pdf$/.test(f)) rmSync(join(ROOT, f));
+for (const e of EXAMPLES) if (e.sheet) {
+  if (e.type === 'home') throw new Error(`${e.slug}: a home's sheet names its address and never goes on the site`);
+  copyFileSync(join(HERE, 'sheets', `${e.slug}.pdf`), join(ROOT, e.sheet));
+}
 writeFileSync(join(ROOT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE.base}/sitemap.xml\n`);
 writeFileSync(join(ROOT, 'favicon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0d0f0c"/><path d="M9 11 L22 8 L24 21 L11 24 Z" fill="none" stroke="#f2cf63" stroke-width="3" stroke-linejoin="round"/></svg>\n`);
 console.log(`built ${pages.length} pages into ${ROOT}`);

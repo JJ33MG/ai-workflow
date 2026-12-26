@@ -7,7 +7,13 @@ Image paths are absolute. The page is checked to fit on one page (fails otherwis
 import json, sys, os, subprocess, html, tempfile
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from customer_text import internal_words
+
 S, OUT = json.load(open(sys.argv[1])), sys.argv[2]
+_bad = internal_words(' | '.join([S['title'], S['sub'], S['disclaimer'], S['map_caption'], S.get('hero_caption') or ''] + [x for r in S['rows'] for x in r]))
+if _bad:
+    sys.exit(f'internal wording on a customer sheet: {_bad}')
 work = tempfile.mkdtemp(prefix='pfsheet_')
 hero = os.path.join(work, 'hero.jpg')
 Image.open(S['hero']).convert('RGB').resize((1200, 675)).save(hero, quality=88)

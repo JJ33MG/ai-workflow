@@ -1,0 +1,28 @@
+{
+ "county": "Gillespie",
+ "acres": 19.2319855157,
+ "deeded_acres": 18.8,
+ "area_m2": null,
+ "frontage_m": 0,
+ "access_roads": [],
+ "frontage_end": [],
+ "elev_ft": [
+  "1,740",
+  "1,950"
+ ],
+ "slope": {
+  "median_pct": 17.410808563232422,
+  "acres_lt15": 8.521174441418779,
+  "acres_ge30": 6.468471852250881
+ },
+ "flood": {
+  "status": "unmapped",
+  "zones": null,
+  "sfha_share": null
+ },
+ "year_built": null,
+ "town": {
+  "name": "Fredericksburg",
+  "drive_mi": 14.9
+ }
+}

@@ -308,8 +308,8 @@ def flood_summary(fl):
     of the parcel. They are background, NOT the P-score/G-score a seller must state: that comes from the free
     overstromingsrapport on waterinfo.vlaanderen.be, which is no open web service."""
     if not fl or fl.get('status') != 'sampled':
-        return {'share': None, 'card_v': 'Not available', 'card_s': f'VMM service did not answer · P-score: {WATERINFO.split("/")[0]}',
-                'sheet': f'Not available (the VMM map service did not answer). The official P-score and G-score are in the free overstromingsrapport on {WATERINFO}.'}
+        return {'share': None, 'card_v': 'Not available', 'card_s': f'See waterinfo.be · P-score: {WATERINFO.split("/")[0]}',
+                'sheet': f'Not available on the day this sheet was made. The official P-score and G-score are in the free overstromingsrapport on {WATERINFO}.'}
     nog = {k: v for k, v in (fl.get('nog') or {}).items() if nog_prone(k)}
     share = fl.get('prone')
     if share is None:
@@ -394,7 +394,7 @@ def make_cards(f, public_sample=False):
             sub += ' · RUP applies'
         cards.append({'k': 'Zoning (gewestplan)', 'v': zoning_short(zm['nl']) or 'See the Dutch zone name', 's': sub})
     else:
-        cards.append({'k': 'Zoning (gewestplan)', 'v': 'Not available', 's': 'The planning service did not answer'})
+        cards.append({'k': 'Zoning (gewestplan)', 'v': 'Not available', 's': 'Ask the municipality'})
     sch = ((f.get('near') or {}).get('schools') or [])
     e = f['elev_m']
     elev = {'k': 'Elevation', 'v': (f'{e[0]:.0f}' if round(e[0]) == round(e[1]) else f'{e[0]:.0f}–{e[1]:.0f}') + ' m', 's': f'above sea level (TAW) · {_dem(f)}'}
@@ -603,7 +603,7 @@ def moments(f, public_sample=False):
     vmm = 'VMM flood maps (NOG, ROG), sampled at points'
     not_score = 'Not the official P-score or G-score.'
     if fs['share'] is None:
-        out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': 'Not available', 's': 'The map service did not answer. ' + not_score, 'src': 'VMM flood maps'})
+        out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': 'Not available', 's': not_score, 'src': 'VMM flood maps'})
     elif fs['share'] >= 0.005:
         out.append({'id': 'flood', 'k': 'Flood map · overstromingskaart', 'v': f"{pct(fs['share'])} flood-prone",
                     's': 'In blue: ground that floods by nature (van nature overstroombaar). ' + not_score, 'src': vmm})
@@ -782,7 +782,7 @@ def credits_v2(f, ve=1.0, public_sample=False):
 def _listed(items, fmt, none):
     """None (the lookup failed) is 'Not available'; an empty list is the service's own 'nothing here'."""
     if items is None:
-        return 'Not available (the service did not answer).'
+        return 'Not available on the day this sheet was made.'
     return '; '.join(fmt(i) for i in items[:3]) + (f' (+{len(items) - 3} more)' if len(items) > 3 else '') if items else none
 
 
@@ -797,7 +797,7 @@ def sheet_rows(f):
              f"GRB administratief perceel ({DV}; cadastral plan of FPS Finance, situation {f.get('fiscal_date') or 'see GRB'})"),
             ('Size', f"{area_long(f['area_m2'])} by the cadastral plan outline; the area in the deed can differ.", 'Computed from the GRB parcel polygon')]
     b = f.get('buildings')
-    bt = 'Not available (the service did not answer).' if b is None else \
+    bt = 'Not available on the day this sheet was made.' if b is None else \
         (f"{b['main']} main building(s), {b['annex']} outbuilding(s), {round(b['footprint_m2']):,} m² footprint ({pct(b['footprint_m2'] / f['area_m2'])} of the lot)." if b['main'] or b['annex'] else 'No building on the parcel in the GRB.')
     src_b = f'GRB gebouw aan de grond ({DV})'
     if home:
@@ -822,7 +822,7 @@ def sheet_rows(f):
     elif z.get('status') == 'ok':
         zt = 'No gewestplan zone found on the parcel in the DSI layer; ask the municipality.'
     else:
-        zt = 'Not available (the planning service did not answer).'
+        zt = 'Not available on the day this sheet was made; ask the municipality.'
     rows.append(('Zoning (gewestplan)', zt, 'DSI gewestplan + RUP layers, Departement Omgeving (Mercator)'))
     fs = flood_summary(f.get('flood'))
     rows.append(('Flood maps (VMM)', fs['sheet'], 'VMM: NOG, ROG, overstromingsgebieden en oeverzones (geo.api.vlaanderen.be/VMM); WOR: DSI'))

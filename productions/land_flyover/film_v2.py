@@ -220,7 +220,7 @@ def moments(f, public_sample=False):
             part = '' if fl.get('covered_share', 1) > 0.95 else f" (the map covers {fl['covered_share'] * 100:.0f}% of the lot)"
             out.append({'id': 'flood', 'k': 'Flood zone', 'v': 'Outside the flood zone', 's': "Zone X on FEMA's map" + part, 'src': fema})
     else:
-        out.append({'id': 'flood', 'k': 'Flood zone', 'v': 'Not available', 's': "FEMA's map service did not answer.", 'src': fema})
+        out.append({'id': 'flood', 'k': 'Flood zone', 'v': 'Not available', 's': 'Look it up at msc.fema.gov.', 'src': fema})
 
     so = f.get('soil') or {}
     sch = near.get('schools') or []

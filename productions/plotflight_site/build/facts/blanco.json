@@ -1,0 +1,30 @@
+{
+ "county": "Blanco",
+ "acres": 15.03894651,
+ "deeded_acres": 16.71,
+ "area_m2": null,
+ "frontage_m": 222.3,
+ "access_roads": [
+  "Brushy Ridge Trail"
+ ],
+ "frontage_end": [],
+ "elev_ft": [
+  "1,520",
+  "1,750"
+ ],
+ "slope": {
+  "median_pct": 33.48916244506836,
+  "acres_lt15": 2.4283024369511175,
+  "acres_ge30": 8.812511428613789
+ },
+ "flood": {
+  "status": "unmapped",
+  "zones": null,
+  "sfha_share": null
+ },
+ "year_built": null,
+ "town": {
+  "name": "Blanco",
+  "drive_mi": 6.5
+ }
+}

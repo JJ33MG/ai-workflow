@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fetch
+from customer_text import WILDFIRE, UNAVAILABLE
 from legal_desc import clean_legal_desc, legal_desc_for_sheet
 from public_sample import private_terms, overlay_texts, sample_leaks, school_kind
 import film_v2
@@ -181,7 +182,7 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
     if t and f['market_value'] and t.get('county_rate') and t.get('isd'):
         rates = [t['county_rate'] + i[1] for i in t['isd']]
         f['tax_est'] = [round(f['market_value'] * min(rates) / 100, -1), round(f['market_value'] * max(rates) / 100, -1)]
-    f['fire'] = {'status': 'not fetched', 'note': 'USFS Wildfire Risk image services (imagery.geoplatform.gov) are not reachable from the render host'}
+    f['fire'] = {'status': 'not fetched', 'note': WILDFIRE}     # no lookup yet: the sheet says where to look
     return f
 
 
@@ -278,7 +279,7 @@ def make_cards(f, public_sample=False):
         else:
             cards.append({'k': 'Flood zone (FEMA)', 'v': 'Zone X', 's': 'Outside the mapped 1%-a-year flood zone' + part})
     else:
-        cards.append({'k': 'Flood zone', 'v': 'Not available', 's': 'FEMA service did not answer'})
+        cards.append({'k': 'Flood zone', 'v': 'Not available', 's': 'Look it up at msc.fema.gov'})
     so = f.get('soil') or {}
     sch = ((f.get('near') or {}).get('schools') or [])
     if home:
@@ -345,6 +346,10 @@ def overlay(f, cards, public_sample=False):
     return ov
 
 
+def water_mi(d):
+    return 'under 0.1 mi away' if d < 0.05 else f'≈ {d:.1f} mi'     # never "≈ 0.0 mi"
+
+
 def sheet_rows(f):
     rows = []
     src_p = f"TxGIO StratMap {f.get('parcel_year')} land parcels ({f['county']} CAD)"
@@ -376,7 +381,7 @@ def sheet_rows(f):
     elif fl.get('status') == 'mapped':
         fv = 'Zones: ' + ', '.join(f"{z} {v * 100:.0f}%" for z, v in sorted(fl['zones'].items(), key=lambda x: -x[1])) + (f" (map covers {fl['covered_share'] * 100:.0f}% of the lot)" if fl.get('covered_share', 1) < 0.95 else '') + f" · panel {', '.join(fl.get('panels') or [])}"
     else:
-        fv = 'Not available (FEMA service did not answer).'
+        fv = UNAVAILABLE + '; look it up at msc.fema.gov.'
     rows.append(('Flood zone', fv, 'FEMA NFHL web service'))
     so = f.get('soil') or {}
     if so.get('status') == 'ok':
@@ -388,7 +393,7 @@ def sheet_rows(f):
     else:
         rows.append(('Soils / septic', 'Not available from the soil survey.', 'USDA NRCS Soil Data Access'))
     fire = f.get('fire') or {}
-    rows.append(('Wildfire', fire.get('summary') or 'Not included: ' + fire.get('note', 'not fetched'), 'USFS Wildfire Risk to Communities'))
+    rows.append(('Wildfire', fire.get('summary') or WILDFIRE, 'USFS Wildfire Risk to Communities'))
     near = f.get('near') or {}
     town = near.get('town')
     tparts = []
@@ -402,9 +407,9 @@ def sheet_rows(f):
     w = near.get('water') or {}
     wv = []
     if w.get('named'):
-        wv.append(f"{w['named'][0]} ({w['named'][1]}) ≈ {w['named'][2]:.1f} mi")
+        wv.append(f"{w['named'][0]} ({w['named'][1]}) {water_mi(w['named'][2])}")
     if w.get('nearest') and (not w.get('named') or w['nearest'][1] < w['named'][2] - 0.05):
-        wv.append(f"nearest {w['nearest'][0]} ≈ {w['nearest'][1]:.1f} mi")
+        wv.append(f"nearest {w['nearest'][0]} {water_mi(w['nearest'][1])}")
     rows.append(('Water nearby', ' · '.join(wv) or 'None within ~3 mi in open data.', 'Overture Maps base (© OpenStreetMap contributors)'))
     rows.append(('Zoning / restrictions', 'Texas counties have no general zoning outside city limits. Deed restrictions, a POA/HOA or city rules may still apply.', 'Not in free data: check county clerk / city'))
     rows.append(('Mineral rights, easements', 'Not available from free public data.', 'Check title commitment / county clerk'))

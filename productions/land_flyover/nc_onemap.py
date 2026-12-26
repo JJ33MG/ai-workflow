@@ -529,5 +529,5 @@ def gather(P, sc):
             town['drive_mi'] = fetch.drive_distance(lon, lat, town['xy'], epsg, lot)
         except Exception as e:
             print('   drive distance failed', e); town['drive_mi'] = None
-    f['fire'] = {'status': 'not fetched', 'note': 'not looked up'}
+    f['fire'] = {'status': 'not fetched', 'note': ''}
     return f, shapes

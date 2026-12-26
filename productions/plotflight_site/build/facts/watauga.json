@@ -1,0 +1,32 @@
+{
+ "county": "Watauga",
+ "acres": 20.22,
+ "deeded_acres": 20.22,
+ "area_m2": null,
+ "frontage_m": 191.2,
+ "access_roads": [
+  "Meat Camp Road"
+ ],
+ "frontage_end": [],
+ "elev_ft": [
+  "4,200",
+  "4,750"
+ ],
+ "slope": {
+  "median_pct": 41.04460906982422,
+  "acres_lt15": 0.20657991628077077,
+  "acres_ge30": 14.509026751604948
+ },
+ "flood": {
+  "status": "mapped",
+  "zones": {
+   "X": 1
+  },
+  "sfha_share": 0
+ },
+ "year_built": null,
+ "town": {
+  "name": "Boone",
+  "drive_mi": 14.1
+ }
+}

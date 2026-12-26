@@ -1,0 +1,25 @@
+{
+ "county": "Gregg",
+ "acres": 0.235521900468,
+ "deeded_acres": null,
+ "area_m2": null,
+ "frontage_m": 16.9,
+ "elev_ft": [
+  "350",
+  "380"
+ ],
+ "slope": {
+  "median_pct": 15.648070335388184,
+  "acres_lt15": 0.10699653558561453,
+  "acres_ge30": 0.006424734238397177
+ },
+ "flood": {
+  "status": "mapped",
+  "zones": {
+   "X": 1
+  },
+  "sfha_share": 0
+ },
+ "year_built": "2022",
+ "town": null
+}

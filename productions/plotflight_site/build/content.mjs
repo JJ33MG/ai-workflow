@@ -9,7 +9,7 @@ const commonUS = [
   ['Terrain and elevation', 'USGS 3D Elevation Program (3DEP): 1 m lidar where flown, otherwise the 1/3 arc-second (~10 m) model'],
   ['Flood zone', 'FEMA National Flood Hazard Layer (the flood insurance rate map zones)'],
   ['Soil and septic suitability', 'USDA NRCS Web Soil Survey (soil type, drainage, septic absorption ratings)'],
-  ['Roads and distances', 'USGS The National Map transportation layer; distance to town along public roads'],
+  ['Roads and distances', 'Overture Maps roads (© OpenStreetMap contributors); distance to town along public roads'],
 ];
 
 export const STATES = [
@@ -18,20 +18,22 @@ export const STATES = [
     desc: 'Drone-free 3D flyover video of Texas land, made from TxGIO parcel maps, the sharpest public aerial photos of the state and USGS lidar. Boundary, terrain, access road and a fact sheet with sources, by email within 24 hours.',
     h1: 'Texas land, <i>from above</i>, in&nbsp;24&nbsp;hours.',
     lede: 'Ranch land, Hill Country acreage, lots outside the metros: a 3D flyover with the official boundary and the facts a buyer asks about, made from Texas public data without a drone.',
-    art: 0, // index into EXAMPLES for the page's backdrop (0 = Blanco, the example this page talks about); `final` = the closing picture (a landscape that could be that state, never e.g. a desert canyon under "Your Florida land")
+    // `art` = the example whose picture opens the page, `final` = the closing one (a landscape that could be that state,
+    // never e.g. a desert canyon under "Your Florida land"), `example` = an example from that state, shown with its film
+    art: 'blanco', final: 'brewster',
     intro: `<p>Texas is where we made our own <a href="/example">example video</a>: 15 acres of wooded hillside north of Blanco, in the Hill Country. It is also one of the best-covered states for public land data. The Texas Geographic Information Office (TxGIO) publishes the parcel map of every county in one statewide collection, compiled from the county appraisal districts, and sharp state aerial photography for large parts of the state.</p>
-<p>That matters because Texas land often sells to buyers who live hours away. A video that shows where the land sits, how the ground rises toward the back of the lot and which county road reaches it answers the first questions before anyone makes the drive.</p>`,
+<p>That matters because Texas land often sells to buyers who live hours away. A video that shows where the land sits, how the ground lies and which road reaches it answers the first questions before anyone makes the drive.</p>`,
     sources: [
       ['Parcel boundary and ID', 'TxGIO StratMap Land Parcels, per county, compiled from the county appraisal district (CAD)'],
       ['Appraised value, improvements', 'The county appraisal district roll (for example, improvement value $0 means no buildings on record)'],
       ['Aerial photo', 'TxGIO StratMap orthoimagery (30 cm in our Blanco County example) or USDA NAIP'],
       ...commonUS,
     ],
-    shows: ['The region and the nearest town, so out-of-state buyers can place the land', 'The appraisal district boundary drawn onto lidar terrain', 'Acreage, elevation range and the access road on screen', 'Our Blanco County example: 15.0 acres, 1,520–1,750 ft, frontage on Brushy Ridge Trail, about 6 miles to Blanco'],
+    shows: ['The region and the nearest town, so out-of-state buyers can place the land', 'The appraisal district boundary drawn onto lidar terrain', 'Acreage, elevation range and the access road on screen', 'Our Blanco County example: 15.0 acres, 1,520–1,750 ft, about 730 ft of frontage along Brushy Ridge Trail, about 7 miles by road to Blanco'],
     extra: `<h2>One Texas detail we always mention</h2><p>The appraisal district's GIS acreage can differ from the deed. In our example the GIS outline measures 15.0 acres and the legal description says 16.71 acres. The sheet shows both figures when both are public, and says which one the video draws.</p>`,
   },
   {
-    slug: 'arizona', art: 6, final: 2, name: 'Arizona', // backdrop: dry canyon country (a Texas example: the strip's captions say so)
+    slug: 'arizona', art: 'brewster', final: 'gillespie', name: 'Arizona', // backdrop: dry canyon country (a Texas example: the strip's captions say so)
     desc: 'Drone-free 3D flyover video of Arizona land with USGS lidar, aerial photos and ADWR water facts. No statewide parcel map: we check your county\'s data first, before you pay.',
     h1: 'Arizona land, <i>and its water</i>, from above.',
     lede: 'Desert acreage sells to buyers who have never seen it. A 3D flyover shows the lot, the washes and the road in, and the fact sheet answers the first question every Arizona land buyer asks: what about water?',
@@ -49,7 +51,7 @@ export const STATES = [
     extra: `<h2>Flood zones in the desert</h2><p>Dry washes can flood fast. The FEMA flood zone for the parcel is on the sheet when FEMA has mapped the area; where it has not, the sheet says "not mapped" rather than leaving it out.</p>`,
   },
   {
-    slug: 'tennessee', art: 2, final: 0, name: 'Tennessee', // backdrop: steep hill land (a Texas example)
+    slug: 'tennessee', art: 'watauga', final: 'blanco', name: 'Tennessee', // backdrop: mountain woodland (the North Carolina example)
     desc: 'Drone-free 3D flyover video of Tennessee land on USGS lidar terrain, with flood zone and soil. We check first whether your county\'s own parcel data allows it, before you pay.',
     h1: 'Tennessee land, <i>every ridge and hollow</i>.',
     lede: 'Rolling Middle Tennessee pasture or a steep East Tennessee mountainside: the shape of the ground decides what you can build. A 3D flyover shows it before a buyer drives out.',
@@ -64,23 +66,26 @@ export const STATES = [
     shows: ['The valley or ridge the parcel sits on, with the nearest town', 'The boundary on lidar terrain, so slope and creek bottoms are visible', 'Acreage, elevation range, road frontage and distance to town', 'Flood zone and septic suitability on the sheet, which matter on rural lots without sewer'],
   },
   {
-    slug: 'north-carolina', art: 1, final: 4, name: 'North Carolina', // backdrop: wooded lot (a Texas example)
-    desc: 'Drone-free 3D flyover video of North Carolina land from NC OneMap statewide parcels (all 100 counties), lidar terrain, FEMA and state flood maps. Mountain, Piedmont or coast. Within 24 hours.',
+    slug: 'north-carolina', art: 'watauga', example: 'watauga', final: 'blanco', name: 'North Carolina', // its own example, film and sheet
+    desc: 'Drone-free 3D flyover video of North Carolina land from NC OneMap statewide parcels (all 100 counties), lidar terrain and FEMA flood zones. With a real example: 20.2 acres in Watauga County. Within 24 hours.',
     h1: 'North Carolina land, <i>mountains to coast</i>.',
     lede: 'A mountain lot with a view, Piedmont acreage near a growing town, or land near the sounds: a 3D flyover with the official boundary and the facts, from North Carolina public data.',
-    intro: `<p>North Carolina has one of the most complete public parcel datasets in the country. NC OneMap combines the parcel maps of all 100 counties and the Eastern Band of Cherokee Indians into one statewide layer with standardized attributes. The counties remain the authoritative source, so we check the county record too.</p>
-<p>The state is three landscapes in one. In the mountains the video shows elevation and the view; in the Piedmont the road access and the distance to town; near the coast the flood picture, which the state maps in its own Flood Risk Information System on top of FEMA's maps.</p>`,
+    intro: `<p>North Carolina has one of the most complete public parcel datasets in the country. NC OneMap combines the parcel maps of all 100 counties and the Eastern Band of Cherokee Indians into one statewide layer with standardized attributes. The counties remain the authoritative source, and the sheet names the county behind each figure.</p>
+<p>Our own <a href="#state-example">North Carolina example</a> is a steep, wooded mountainside of 20.2 acres in Watauga County, between 4,200 and 4,750 ft. The film shows about 630 ft of frontage along Meat Camp Road, two mapped streams, and that only about 0.2 acres slope less than 15%.</p>
+<p>The state is three landscapes in one. In the mountains the video shows elevation and slope; in the Piedmont the road access and the distance to town; near the coast the flood zone. The state also runs its own Flood Risk Information System (fris.nc.gov), worth a second look near water.</p>`,
     sources: [
-      ['Parcel boundary and ID', 'NC OneMap NC Parcels (all 100 counties), checked against the county GIS'],
-      ['Tax value', 'The county tax record, public in every county'],
-      ['Flood zone', 'FEMA flood maps and the North Carolina Flood Risk Information System'],
-      ['Aerial photo', 'NC OneMap orthoimagery or USDA NAIP'],
-      ...commonUS.filter(([k]) => k !== 'Flood zone'),
+      ['Parcel boundary and ID', 'NC OneMap parcels (all 100 counties), compiled from the county records'],
+      ['Tax value', 'The county\'s assessed value, via NC OneMap parcels'],
+      ['Streams', 'NC Stream Mapping Program via NC OneMap, for the western counties it covers'],
+      ['Aerial photo', 'USDA NAIP (60 cm, October 2022 in our Watauga County example) or NC OneMap orthoimagery'],
+      ...commonUS.filter(([k]) => k !== 'Roads and distances'),
+      ['Roads and distances', 'State road centerlines (NC 911 Board) via NC OneMap; distance to town on Overture Maps roads'],
     ],
-    shows: ['The region, from the ridgelines to the nearest town', 'The boundary on the terrain, with the slope and the best views visible', 'Acreage, elevation, road access and distance to town on screen', 'Flood, soil and tax facts on the sheet, each with its source'],
+    shows: ['The region, from the ridgelines to the nearest town', 'The boundary on the terrain, with the slope and any mapped streams visible', 'Acreage, elevation, road access and distance to town on screen', 'Flood, soil and tax facts on the sheet, each with its source'],
+    cov: 'we have made one North Carolina parcel so far, the Watauga County example on this page. Orders here are checked first: we look up the county\'s public parcel data for your lot, and you only pay if we can make it.',
   },
   {
-    slug: 'florida', art: 4, final: 3, name: 'Florida', // backdrop: lake waterfront with a flood zone (a Texas example)
+    slug: 'florida', art: 'llano', final: 'gregg', name: 'Florida', // backdrop: lake waterfront with a flood zone (a Texas example)
     desc: 'Drone-free 3D flyover video of Florida land and homes from the statewide parcel map (Florida Department of Revenue via FGIO), FEMA flood zones, wetlands and elevation data. By email within 24 hours.',
     h1: 'Florida land, <i>and its flood picture</i>.',
     lede: 'In Florida the first question about any lot is water: flood zone, wetlands, elevation. A 3D flyover shows the parcel in its surroundings, and the fact sheet puts those answers in one place, with sources.',
@@ -106,7 +111,7 @@ export const LANDINGS = [
     serviceName: 'Land listing video',
     eyebrow: 'Land listing video', h1: 'A land listing that <i>shows the land</i>.',
     lede: 'Photos of vacant land all look the same: grass, a fence, some trees. A flyover shows what a buyer actually wants to know: where the lot is, where its lines run and how the ground lies.',
-    art: 0,
+    art: 'blanco',
     body: `<h2>Why vacant land is hard to list</h2>
 <p>A house has rooms to photograph. A parcel has a boundary nobody can see on the ground, a slope that flattens in photos and a location that only makes sense from above. That is why a land listing with only ground photos leaves questions open, and why a buyer may ask for a drone video before making the drive.</p>
 <p>A drone shoot usually takes days or weeks to schedule: weather, pilot travel and in some places airspace permission. We make the aerial view from official map data instead, so you can have it in your listing within 24 hours.</p>
@@ -115,7 +120,7 @@ export const LANDINGS = [
 <li><strong>The region first</strong>: the nearest town and main roads, so the buyer knows where they are</li>
 <li><strong>The boundary</strong>: the official parcel outline from the county or cadastre, drawn onto the terrain</li>
 <li><strong>The ground</strong>: lidar or national elevation data, so hills, valleys and level building spots are visible</li>
-<li><strong>The facts</strong>: about six cards on screen, such as size, elevation, access road and distance to town</li>
+<li><strong>The facts</strong>: one at a time on screen, such as size, road frontage, elevation and flood zone, each with its source</li>
 </ul>
 <h2>The fact sheet answers the next questions</h2>
 <p>With every video you get a one-page sheet with everything public about the parcel: flood zone, soil and septic suitability, zoning or land use, value and tax where public, and the source of each fact. Attach it to the listing or send it to serious buyers. If a fact is not public, the sheet says so instead of guessing.</p>
@@ -133,7 +138,7 @@ export const LANDINGS = [
     serviceName: 'Drone-free aerial property video',
     eyebrow: 'Drone video alternative', h1: 'The aerial view, <i>without the wait</i>.',
     lede: 'A drone shoot usually takes days or weeks to schedule. If you need the aerial view of a property for a listing this week, a flyover from official map data arrives within 24 hours.',
-    art: 3,
+    art: 'watauga',
     body: `<h2>Why drone shoots take time</h2>
 <p>A drone video needs a pilot on site, so it depends on the pilot's calendar and travel time, especially for rural land. It needs suitable weather: wind and rain move the date. And in some places it needs permission: in the US commercial drone pilots need an FAA Part 107 certificate and some airspace (near airports, for example) needs authorization; in Europe the EASA drone rules and local restrictions apply. None of that is unreasonable, but together it usually means days or weeks before you have footage.</p>
 <h2>How a flyover is different</h2>
@@ -154,7 +159,7 @@ export const LANDINGS = [
     serviceName: 'Vacant land marketing video',
     eyebrow: 'Vacant land marketing', h1: 'Sell land to buyers who <i>never visit</i>.',
     lede: 'Many land buyers purchase from another state, sometimes without ever walking the lot. What they need is a clear view of the parcel and facts they can trust. That is exactly what a flyover and its fact sheet give them.',
-    art: 2,
+    art: 'gillespie',
     body: `<h2>The problem with remote land buyers</h2>
 <p>Land investors and their buyers often work at a distance. Every lot raises the same questions: where exactly is it, can I reach it, is it in a flood zone, will a septic system work, how steep is it? Answering them one by one by phone or email slows every sale.</p>
 <h2>A video and a sheet for every lot</h2>
@@ -171,13 +176,13 @@ export const LANDINGS = [
   {
     slug: 'real-estate-flyover-video', nav: 'Real estate flyover', pkg: 'home',
     title: 'Real estate flyover video for homes and listings, in 24 hours — PlotFlight',
-    desc: 'A 3D neighbourhood flyover for a home listing: the house in its street, the route to town and the key facts, from official map data. ' + money(HOME.price) + ' per home, agency plan and bundles with your logo. By email within 24 hours.',
+    desc: 'A 3D neighbourhood flyover for a home listing: the house in its street and surroundings and the key facts, from official map data. ' + money(HOME.price) + ' per home, agency plan and bundles with your logo. By email within 24 hours.',
     serviceName: 'Real estate neighbourhood flyover video',
     eyebrow: 'Real estate flyover video', h1: 'Show the home <i>in its place</i>.',
     lede: 'Interior photos sell the house. The location sells the address: the street, the green space, the distance to town. A flyover shows that in under a minute.',
-    art: 1, // a lot between houses; the home example (type 'home' in config.mjs) gets its own block on this page
+    art: 'llano', // a lot beside homes on a lake; the home example (type 'home' in config.mjs) gets its own block on this page
     body: `<h2>What a neighbourhood flyover shows</h2>
-<p>The video opens over the area, flies to the home and circles it, with the key facts on screen: lot size, the street, the distance to the town centre and other points buyers care about. The fact sheet adds what the public registers say about the plot, such as flood zone and zoning, each with its source.</p>
+<p>The video opens over the area, moves in on the home and shows it from several sides, with the key facts one at a time: lot size, street frontage, terrain, flood zone and the nearest school. The fact sheet adds what the public registers say about the plot, such as flood zone and zoning, each with its source.</p>
 <h2>For agents: a flyover for every listing</h2>
 <p>Booking a drone for every listing is slow and expensive: a drone shoot usually takes days or weeks to schedule. With a flyover from official map data, the video can be ready before the listing goes live. The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) and bundles of ${PRICING.bundles.map((b) => b.count).join(' and ')} carry your logo; bundles bring the price to ${lowPer}–${highPer} per property.</p>
 <h2>Honest about what it is</h2>

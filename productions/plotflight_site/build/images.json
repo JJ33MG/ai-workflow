@@ -56,7 +56,77 @@
    1920
   ]
  },
- "bastrop": {
+ "llano": {
+  "master": [
+   3200,
+   1800
+  ],
+  "wide": [
+   [
+    640,
+    360
+   ],
+   [
+    960,
+    540
+   ],
+   [
+    1280,
+    720
+   ],
+   [
+    1920,
+    1080
+   ],
+   [
+    2560,
+    1440
+   ]
+  ],
+  "tall": [],
+  "og": "/img/ex/llano-og.jpg",
+  "poster": [
+   "/img/ex/llano-poster.jpg",
+   1920,
+   1080
+  ]
+ },
+ "watauga": {
+  "master": [
+   3200,
+   1800
+  ],
+  "wide": [
+   [
+    640,
+    360
+   ],
+   [
+    960,
+    540
+   ],
+   [
+    1280,
+    720
+   ],
+   [
+    1920,
+    1080
+   ],
+   [
+    2560,
+    1440
+   ]
+  ],
+  "tall": [],
+  "og": "/img/ex/watauga-og.jpg",
+  "poster": [
+   "/img/ex/watauga-poster.jpg",
+   1920,
+   1080
+  ]
+ },
+ "gregg": {
   "master": [
    2560,
    1440
@@ -84,7 +154,12 @@
    ]
   ],
   "tall": [],
-  "og": "/img/ex/bastrop-og.jpg"
+  "og": "/img/ex/gregg-og.jpg",
+  "poster": [
+   "/img/ex/gregg-poster.jpg",
+   1920,
+   1080
+  ]
  },
  "gillespie": {
   "master": [
@@ -116,96 +191,6 @@
   "tall": [],
   "og": "/img/ex/gillespie-og.jpg"
  },
- "hale": {
-  "master": [
-   2560,
-   1440
-  ],
-  "wide": [
-   [
-    640,
-    360
-   ],
-   [
-    960,
-    540
-   ],
-   [
-    1280,
-    720
-   ],
-   [
-    1920,
-    1080
-   ],
-   [
-    2560,
-    1440
-   ]
-  ],
-  "tall": [],
-  "og": "/img/ex/hale-og.jpg"
- },
- "llano": {
-  "master": [
-   3200,
-   1800
-  ],
-  "wide": [
-   [
-    640,
-    360
-   ],
-   [
-    960,
-    540
-   ],
-   [
-    1280,
-    720
-   ],
-   [
-    1920,
-    1080
-   ],
-   [
-    2560,
-    1440
-   ]
-  ],
-  "tall": [],
-  "og": "/img/ex/llano-og.jpg"
- },
- "gregg": {
-  "master": [
-   2560,
-   1440
-  ],
-  "wide": [
-   [
-    640,
-    360
-   ],
-   [
-    960,
-    540
-   ],
-   [
-    1280,
-    720
-   ],
-   [
-    1920,
-    1080
-   ],
-   [
-    2560,
-    1440
-   ]
-  ],
-  "tall": [],
-  "og": "/img/ex/gregg-og.jpg"
- },
  "brewster": {
   "master": [
    3200,
@@ -234,6 +219,11 @@
    ]
   ],
   "tall": [],
-  "og": "/img/ex/brewster-og.jpg"
+  "og": "/img/ex/brewster-og.jpg",
+  "poster": [
+   "/img/ex/brewster-poster.jpg",
+   1920,
+   1080
+  ]
  }
 }

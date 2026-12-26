@@ -15,7 +15,9 @@ import { EXAMPLES, HERO } from './config.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MASTERS = join(HERE, 'masters');
-const OUT = join(HERE, '..', 'site', 'img', 'ex');
+// PF_SITE + PF_ALL_EXAMPLES=1: the site with every example on, in another folder, to look at it before it goes live.
+const SITE_DIR = process.env.PF_SITE || join(HERE, '..', 'site');
+const OUT = join(SITE_DIR, 'img', 'ex');
 const MAX = 350_000;
 const MAX_2560 = 600_000;        // only the 2560 px size (2x laptops) may be heavier
 const MAX_3200 = 900_000;        // the hero only
@@ -66,6 +68,6 @@ for (const e of EXAMPLES) {
     m[key] = [`/img/ex/${e.slug}${suffix}.jpg`, w, Math.round((w * meta.height) / meta.width)];
   }
 }
-writeFileSync(join(HERE, 'images.json'), JSON.stringify(manifest, null, 1) + '\n');
+writeFileSync(process.env.PF_SITE ? join(SITE_DIR, '..', 'images.json') : join(HERE, 'images.json'), JSON.stringify(manifest, null, 1) + '\n');
 const files = readdirSync(OUT);
 console.log(`images: ${files.length} files in site/img/ex, largest ${Math.max(...files.map((f) => statSync(join(OUT, f)).size))} bytes`);

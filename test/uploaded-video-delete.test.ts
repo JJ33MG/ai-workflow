@@ -37,7 +37,7 @@ describe("filesNaming: the built sites", () => {
   });
 
   it("knows a video that is on plotflight.com now", async () => {
-    expect((await filesNaming("cf45c5db246c6786.mp4")).some((f) => f.includes("plotflight_site/site"))).toBe(true);
+    expect((await filesNaming("78f043800f0ad3ee.mp4")).some((f) => f.includes("plotflight_site/site"))).toBe(true);
   });
 });
 

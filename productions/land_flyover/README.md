@@ -230,6 +230,11 @@ North Carolina, checked metre by metre against the road centrelines and the neig
   found. Only a driveway or private lane is mapped here." Road data that does not answer stops the order.
 - Rounded to 10 ft, under 200 ft to 5 ft.
 
+**Customer wording** (26 Dec, `customer_text.py`, `test_customer_wording.py`): a sheet never says why a lookup failed on our
+side (the sample sheets named "the render host"); the wildfire row says "Not included in this sheet; see wildfirerisk.org"
+and `make_sheet.py` refuses internal words. A wording change needs no film: `python3 remake_sheet.py <slug> ...` makes a
+Texas sheet again from facts.json and the kept scene. Hale and Bastrop keep the old sheet until they are made again.
+
 Blanco, Llano, Brewster and Gregg were filmed again with it on 26 Dec (QA PASS). Hale and Bastrop still carry the old
 figure in their film and sheet until they are made again.
 

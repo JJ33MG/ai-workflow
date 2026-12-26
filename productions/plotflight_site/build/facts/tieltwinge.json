@@ -1,0 +1,23 @@
+{
+ "county": "Tielt-Winge",
+ "acres": 0.29314927925009054,
+ "deeded_acres": null,
+ "area_m2": 1186.3,
+ "frontage_m": 26.6,
+ "elev_ft": [
+  "90",
+  "100"
+ ],
+ "slope": {
+  "median_pct": 2.887422800064087,
+  "acres_lt15": 0.2688504173606203,
+  "acres_ge30": 0
+ },
+ "flood": {
+  "status": "sampled",
+  "zones": null,
+  "sfha_share": null
+ },
+ "year_built": null,
+ "town": null
+}

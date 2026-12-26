@@ -1,0 +1,26 @@
+{
+ "county": "Purmerend",
+ "acres": 10.489889012221289,
+ "deeded_acres": null,
+ "area_m2": 42460,
+ "frontage_m": 233.4,
+ "access_roads": [
+  "Hobrederweg"
+ ],
+ "frontage_end": [],
+ "elev_ft": [
+  "-16",
+  "-11"
+ ],
+ "slope": {
+  "median_pct": 0.4772130250930786,
+  "acres_lt15": 10.392501840933464,
+  "acres_ge30": 0
+ },
+ "flood": {
+  "zones": null,
+  "sfha_share": null
+ },
+ "year_built": null,
+ "town": null
+}

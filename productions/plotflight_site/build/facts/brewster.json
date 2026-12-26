@@ -1,0 +1,28 @@
+{
+ "county": "Brewster",
+ "acres": 161.927294373,
+ "deeded_acres": 160,
+ "area_m2": null,
+ "frontage_m": 0,
+ "access_roads": [],
+ "frontage_end": [],
+ "elev_ft": [
+  "3,630",
+  "4,300"
+ ],
+ "slope": {
+  "median_pct": 37.25139617919922,
+  "acres_lt15": 25.21139846695957,
+  "acres_ge30": 101.65140380443108
+ },
+ "flood": {
+  "status": "unmapped",
+  "zones": null,
+  "sfha_share": null
+ },
+ "year_built": null,
+ "town": {
+  "name": "Terlingua",
+  "drive_mi": 15.2
+ }
+}
