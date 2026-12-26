@@ -119,6 +119,11 @@ python3 make_order.py --prop-id <id> --county <county> --out out/<dir>/ --public
   `"public_sample": true`, and `qa.py` fails the run when any card, the title or the credits still contain the road
   name (as in the data, spelled out, or the bare name) or a "$" (`public_sample.py`, `test_public_sample.py`).
 - Without the flag a customer's order is exactly as before.
+- **A home's sample names no place nearby** (26 Dec, all regions): the municipality plus the names of the school and the
+  stream find the house within minutes. The film says "Primary school, 660 m away" and "A 2nd-category watercourse", the
+  labels "School, 660 m" and "Watercourse, 190 m". `public_sample.name_leaks()` fails a film that still shows the name of a
+  school, watercourse, protected area or monument from facts.json, whole or without its generic words ("Vrije Basisschool
+  Dorp" also as "dorp"). Open land may name its brook. The Gregg County home was filmed before this rule and names its school.
 
 ## Photo stills for the site (`hero_photo.py`, `photo_grade.py`, 25 Dec)
 
@@ -162,7 +167,7 @@ property film edited by hand. `--look v1` still makes the old one.
 - Camera (`shots`): 5 shots, one slow continuous move each (a turn of at most 14°, a small push or pull, eased in and
   out but still moving at the cut, plus a slow wander of the aim of under 1% of the frame), joined by 0.4 s dissolves.
   Lens 24° on 16:9 (v1: 38°), 30° square, 40° on 9:16, from 6 to 28 parcel radii away. A the wide opening, B the
-  boundary from almost above with north up, C the relief filmed from the low side, D the other side, E the pull-back.
+  boundary from almost above with north up (really so since 26 Dec), C the relief filmed from the low side, D the other side, E the pull-back.
 - Built-up ground (`built_up`: 5 or more Overture building footprints within 200 m of the outline, or a home; without
   footprints the tax roll decides): every shot at least 55° down and 300 m above the ground. Only open land gets the
   oblique relief shot (34-38°). No shot shows the horizon, and no shot comes closer than the photo is sharp (one screen
@@ -218,11 +223,19 @@ What still looks made by a computer, and what it would take:
   shake in a 46 s film, so it is kept small.
 - No voice. A narrated version (one sentence per moment, the same words) would feel most hand-made of all.
 
-## Measured building heights (`relief3d.py`, trial of 25 Dec, OFF by default)
+## Measured building heights (`relief3d.py`; `--buildings`, off by default)
 
 The question was whether houses and trees, flat in every film, can stand up. Buildings: yes. Trees: tried, rejected.
-No film uses this: `make_order.py`, `be_order.py` and `nl_order.py` do not know the option, and without `&h3d=1`
-`scene_v2.html` gives the same pixels as before (compared file by file).
+Without `--buildings` nothing changes (`scene_v2.html` gives the same pixels, compared file by file). With it
+(`be_order.py`, `nl_order.py`; for homes and parcels in a village), since 26 Dec:
+
+- `relief3d.py` runs once on the kept scene (about 70 s), the scene is rendered with `&h3d=1&aa=1` (stills too).
+- The credits name the source and the flight years (`relief3d.CREDIT`): DHM Vlaanderen II 2013-2015, AHN4 2020-2022.
+  `film_issues()` fails a film where the buildings and that credit disagree.
+- Shots A, C and D look 58-57 degrees down so the walls show, and C and D stand 1.3 times as far off as the photo needs
+  (425 m on 16:9 for a 15 cm photo): at 345 m the plain walls look like a model.
+- Labels are drawn over the picture, so no building can cover one. For the outline the frame check looks in the rendered
+  picture itself, every 2 s in every format (`hiddenOutline` in `scene_v2.html`); one hidden point stops the order.
 
 ```
 python3 relief3d.py <work>/<slug> --region be|nl      # writes build/relief3d.bin, .json, _ao.png next to the scene; fetches ~45-95 s, 75-110 s in all
@@ -251,9 +264,7 @@ python3 test_relief3d.py
   shots; nothing at 74 degrees. At 57 degrees from 500 m a clear gain. At 45 degrees it holds from about 700 m; at 420 m
   the windowless walls and some wavy roof edges look like a model. The 55-degree rule for built-up ground stays.
 - **Cost**: 0.60 s a frame instead of 0.40 (11 s clip: 197 s against 133 s). Trees would make it about 2 s.
-- **To put it in the films**: a `--buildings` switch in be_order.py / nl_order.py that runs relief3d.py after the scene and
-  passes `&h3d=1&aa=1`; a credit "Building heights: DHM Vlaanderen II / AHN"; a look at every order's stills for wavy
-  roofs; and a QA check that no raised house hides the outline's label.
+- Still to look at by eye in every order: wavy roofs, and a wrong height where a house was rebuilt since the flight.
 
 **Places without a surface model (Texas), not built.** An honest estimate would use, per footprint, in this order: a
 height in open data (Overture / OpenStreetMap `height`, or `num_floors` x 3 m), a surface made from the public lidar
@@ -280,6 +291,7 @@ python3 be_order.py --capakey 45027B0059/00B000 --out out/be_zwalm_meadow/      
 python3 be_order.py --lat 50.8807 --lon 3.7258 --out out/be_x/                          # the parcel under a point
 python3 be_order.py --capakey <key> --out out/be_home_<town>/ --public-sample           # a home we publish
 python3 be_order.py --capakey 45027B0059/00B000 --out out/be_zwalm_meadow/ --film       # the full order (videos, QA)
+python3 be_order.py --capakey <key> --out out/be_home_<town>/ --public-sample --buildings --film    # a home, its street raised from laser heights
 python3 hero_photo.py be_zwalm_meadow out/be_zwalm_meadow/hero_3200.jpg --r 7 --pitch 62 --az 205 --fill 0.06
 python3 test_be_flanders.py
 ```
@@ -317,7 +329,7 @@ What Flanders uniquely has, one idea at a time, plain English with the official 
 | D | zoning · bestemming | Farmland of landscape value / Gewestplan: 76% landschappelijk waardevol agrarisch gebied, 23% natuurgebied. (one zone: the Dutch name and one plain line, `ZONES_PLAIN`) | a split lot: both zones in the gewestplan's own colours (yellow, green, red…), each with "76% farmland" |
 | D | protected nature · VEN | 23% lies in the VEN / Vlaams Ecologisch Netwerk: nature comes first on that part. | that part in hatched green |
 | D | voorkooprecht · right of pre-emption | The Flemish Region may buy first / On 23% of the lot, when it is sold, at the agreed price. Theme: … | that part in a violet hatch |
-| D | nearest school (a home) | 660 m away / <school>, in a straight line. | an arrow toward it with "School, 660 m" |
+| D | nearest school (a home) | 660 m away / <school>, in a straight line. (public sample: "Primary school") | an arrow toward it with "School, 660 m" |
 | E | still to request · aan te vragen | Not in open data / Overstromingsrapport (P-score, G-score) · Bodemattest (OVAM) · Stedenbouwkundig uittreksel (gemeente) · a home: EPC and asbestattest (seller) | – |
 | E | closing, then the sources | 2.73 ha in Zwalm, with 315 m of road frontage. | – |
 
@@ -512,23 +524,26 @@ with all of them, the house plans at 66 s without its ditch and Natura 2000 mome
 Rendered 26 Dec. What the first render showed, and what changed:
 - The spring photo came out as a dark, cold blue green (prep.py's stretch is set by the white roofs): `nl_pdok.tone()`
   lifts and warms every tile with one mild curve (`TONE`). A scene built before 26 Dec needs `--rebuild` for it.
-- Shots B and E said "north up" but were south up (`scene_compass.py`, next section); now they match the map on the sheet.
+- Shots B and E said "north up" but were south up (next section); now they match the map on the sheet.
 - White text lay on a farmyard and on a pale field: `--turn "D=45"` films a shot from another side (flat land: any side
   is as good). It counts for the run it is given to, so give it with `--film`.
 - A thin black line ran across the fields 650 m from the lot: the coarse photo was painted black under the near one and the
-  resampling mixed that black in. `photo_tiles.cut_out()` now leaves the ground out instead. `be_flanders.fetch_ortho()`
-  still paints it black: the kept Flemish films may show the same line.
+  resampling mixed that black in. `photo_tiles.cut_out()` now leaves the ground out instead, in all regions (the first
+  Flemish film showed the line too; a Flemish scene built before 26 Dec needs `--rebuild`).
 - `--rebuild` threw away geo.json (the shapes) but kept facts.json, so nothing was drawn on the land: facts are now
   asked again when the shapes are gone.
 
-### The side a shot is filmed from (`scene_compass.py`, 26 Dec)
+### The side a shot is filmed from (26 Dec)
 
-`film_v2.shots()` gives the compass side of the camera, `scene_v2.html` counts that angle from the south and the other way
-round. So in every film made before 26 Dec "north up" is south up, the nearest town of the opening lies behind the camera,
-and the relief is not filmed exactly from its low side. `true_compass()` corrects it for the Netherlands and North Carolina.
-Texas and Flanders still have it the old way: fix it in `film_v2.shots()` (180 - compass) with their next render, and drop
-the wrapper then. On a mountain side it also keeps shot D from going behind the crest
-(30-42 degrees beside shot C, 6 degrees steeper).
+`film_v2.shots()` thinks in compass sides (0 = the camera stands north of the lot, 90 = east); `scene_v2.html` counts from
+the south and the other way round. `film_v2.scene_az()` is the only place where the two meet. Films made before 26 Dec
+(all but the two samples `nl_beemster_polder` and `nc_watauga_mountain`) mixed them up: shots B and E had south up, the way
+to town ran out of the bottom of the opening, and the relief was not filmed from its low side. Nothing those films say
+or draw was false: every arrow, edge and tint is projected from its real coordinates, and no text names a direction.
+Now, in every region: B and E have north up like the map on the sheet, the town lies nearly straight ahead in the opening
+(a long name stands centred past the tip of the arrow on 9:16), and on a mountain side (relief of a fifth of the lot's
+radius or more) shot D stands 30-42 degrees beside shot C, 6 degrees steeper, never behind the crest. `film_v2.TURN`
+(`nl_order.py --turn "D=45"`) films a shot from another side. `hero_photo.py --az` counts from the south too.
 
 ### Sources (checked 25 Dec 2026 with GetCapabilities / the OGC API pages)
 
@@ -574,7 +589,7 @@ parken, wetlands. `api.pdok.nl/index.json` lists every API.
 | `nl_beemster_polder` | BSR00 I 258, Purmerend (Noord-Holland): 4.25 ha of arable land in the Beemster polder, 4.0 m below sea level (−4.1 to −3.8 m NAP), 830 m of boundary along ditches, 235 m on a tree-lined road, Agrarisch, UNESCO World Heritage (Droogmakerij De Beemster), crop 2025 garlic, no building | `hero_photo.py nl_beemster_polder <out> --r 8.5 --pitch 50 --az 215 --fill 0.06 --haze-top 0.10` |
 | `nl_home_vijfheerenlanden` | a detached house of 1975 on 2,253 m² at the foot of the Lek dike in Vijfheerenlanden (Utrecht): 182 m² floor area, about 8 m high, whole lot in beschermingszone A of a primary dike, 77% Wonen + 22% Tuin, building height up to 10 m, Natura 2000 at 255 m, no public road on its boundary in the NWB (the film says: check the right of way). Public sample: the aanduiding, the address and the village are only in its private `facts.json` and sheet (marked PRIVATE) | `hero_photo.py nl_home_vijfheerenlanden <out> --r 16 --pitch 64 --az 170 --fill 0.05 --line 1.2` |
 
-Privacy of a published home (`nl_pdok.sample_leaks`): only the municipality. No street, house number, postcode,
+Privacy of a published home (`nl_pdok.sample_leaks`): only the municipality. No river, protected area or monument by name, no street, house number, postcode,
 village (woonplaats or kadastrale gemeente), kadastrale aanduiding, WOZ or price in any text of the film.
 
 Limits: the photo and AHN stop at the national border (a parcel within ~7 km of Belgium or Germany gets an empty far

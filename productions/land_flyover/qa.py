@@ -2,7 +2,7 @@
 usage: python3 qa.py <orderDir>
 Rules: every video has the expected size, 30 fps and duration; loudness -14 LUFS ±1 and true peak <= -1 dBTP;
 no black frames except the deliberate fades (first 1.0 s, last 1.2 s); the frame checks (parcel inside the safe frame,
-never behind a card, text inside the margins) passed for every format; send copies <= 30 MB; 5 stills 1920x1080;
+never behind a card, text inside the margins, the outline never hidden by a raised building) passed for every format; send copies <= 30 MB; 5 stills 1920x1080;
 a one-page PDF; GIS vs deeded area difference (warn above 10%, fail above 35%); a --public-sample run (overlay.json says so)
 shows no street name and no dollar amount in any card, the title or the credits; a film look v2 order (overlay.json has
 "film") follows the edit rules of film_v2.py: every moment long enough to read (0.3 s a word, at least 2.5 s), one text
@@ -74,7 +74,7 @@ for fmt in ('land', 'port', 'sq'):
     if not os.path.exists(p):
         fails.append(f'checks_{fmt}.json missing'); continue
     res = json.load(open(p))
-    bad = [(r['t'], r['outside'], r['cardHit'], r['textOut']) for r in res if r['outside'] or r['cardHit'] or r['textOut']]
+    bad = [(r['t'], r['outside'], r['cardHit'], r['textOut'], r.get('hidden') or 0) for r in res if r['outside'] or r['cardHit'] or r['textOut'] or r.get('hidden')]
     rep[f'frame_checks_{fmt}'] = {'samples': len(res), 'failed': bad[:10]}
     if bad: fails.append(f'frame checks {fmt}: {len(bad)} samples fail, first {bad[0]}')
 

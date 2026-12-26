@@ -43,6 +43,9 @@ FT = 3.28084
 TYPE = {'land': {'src': 22, 'credit': 21, 'label': 27},
         'port': {'src': 26, 'credit': 26, 'label': 32},
         'sq': {'src': 25, 'credit': 25, 'label': 31}}
+RAISED = None           # a film with raised buildings (--buildings): the credit that names the heights (relief3d.CREDIT)
+RAISED_PITCH = (58, 57) # its slanted shots: flat enough for the walls to show, steep enough for the roofs to stay a photo
+RAISED_BACK = 1.3       # and its close slanted shots stand this much further off than the photo needs: nearer, the plain walls look like a model
 TURN = {}               # {shot: degrees clockwise}: film a shot from another side (a region or an order sets it)
 MOUNTAIN = 0.2          # relief of at least this share of the lot's radius: a mountain side, never filmed from behind its crest
 SPOT = 0.0              # how much the ground far from a small lot between houses is darkened (0 = not at all; Flanders sets it)
@@ -366,7 +369,7 @@ def shots(ms, fmt, radius_m, tex_m, outer_m, built, town_xy=None, low_xy=None, r
     w, h = FORMATS[fmt]
     v = math.radians(FOV[fmt] / 2)
     sharp = 0.85 * tex_m * h / (2 * math.tan(v))            # one screen pixel never shows less than 0.85 photo pixel
-    az_a = (bearing(town_xy) + 180 - 25) % 360 if town_xy else 205.0     # the town lies up and to the right of the opening
+    az_a = (bearing(town_xy) + 180 + 5) % 360 if town_xy else 205.0       # the town nearly straight ahead: its label then fits the 9:16 margins and never changes side
     az_c = bearing(low_xy) if (low_xy and relief_m >= 0.025 * 2 * radius_m and math.hypot(*low_xy) > 0.15 * radius_m) else (az_a + 120) % 360
     az0 = {'A': az_a, 'B': 175.0, 'C': az_c - 7, 'D': az_c + 160, 'E': 186.0}      # B and E: north is up, like a plan
     out = []
@@ -374,12 +377,15 @@ def shots(ms, fmt, radius_m, tex_m, outer_m, built, town_xy=None, low_xy=None, r
         d = SHOTS[s]
         ks = d.get('k_built', d['k']) if built else d['k']
         ps = list(d['built'] if built else d['open'])
+        raised = bool(RAISED and built and s in 'ACD')
+        if raised:
+            ps = list(RAISED_PITCH)
         ends = []
         for k, p in zip(ks, ps):
             p = max(p, FOV[fmt] / 2 + 14)                   # the top of the frame still looks 14° down: no horizon
             if built:
                 p = max(p, STEEP_MIN)
-            r = max(radius_m * k / math.tan(half_angle(fmt)), sharp)
+            r = max(radius_m * k / math.tan(half_angle(fmt)), sharp * (RAISED_BACK if raised else 1))
             if built:
                 r = max(r, HEIGHT_MIN / math.sin(math.radians(p)))
             while far_reach(r, p, fmt) > 0.8 * outer_m and r > sharp:
@@ -442,6 +448,9 @@ def build(f, sc, geo=None, public_sample=False):
           'credit': credits(f, ve, public_sample), 'film': film,
           'title': {k: title[k] for k in ('t0', 'full0', 'full1', 't1', 'shot', 'show', 'labels') if k in title},
           'summary': {k: ms[-1][k] for k in ('t0', 'full0', 'full1', 't1', 'shot')}}
+    if RAISED:
+        ov['film']['raised'] = True
+        ov['credit'][1] += ' · ' + RAISED
     if public_sample:
         ov['public_sample'] = True
     return ov
@@ -540,6 +549,8 @@ def film_issues(ov, f=None):
     credit = ' '.join(ov.get('credit') or [])
     if (film.get('ve', 1) > 1.001) != ('exaggerated' in credit):
         bad.append('the credits and the vertical exaggeration disagree')
+    if bool(film.get('raised')) != ('Building heights:' in credit):
+        bad.append('raised buildings and the credit for the building heights disagree')
     if f is not None:
         bad += fact_check(ov, f)
         if bool(film.get('built_up')) != built_up(f):

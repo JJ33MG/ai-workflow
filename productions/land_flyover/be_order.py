@@ -194,6 +194,17 @@ def film_geo(work, build, sc, base=None):
     return dict(geo, **{k: v for k, v in drawn.items() if k != 'zones_mask'})
 
 
+def raise_buildings(work, build, region):
+    """--buildings: measured building heights in this film (relief3d.py writes them next to the scene, once), the credit
+    that names them, and the slightly flatter camera that goes with them (film_v2.RAISED)."""
+    import make_order, relief3d
+    if not os.path.exists(os.path.join(build, 'relief3d.bin')):
+        print('== building heights (laser, measured)')
+        relief3d.build(work, region)
+    make_order.SCENE_QS = '&h3d=1&aa=1'
+    film_v2_module().RAISED = relief3d.CREDIT[region]
+
+
 def film_overlay(f, sc, geo, public_sample):
     """overlay.json as the film will draw it: the v2 edit when film_v2.py is there (checked against its own rules and
     the privacy rule, without rendering anything), else the six cards."""
@@ -391,6 +402,7 @@ def main():
     ap.add_argument('--film', action='store_true', help='render the full order through make_order.py on the kept scene')
     ap.add_argument('--look', choices=['v2', 'v1'], help='with --film: passed on to make_order.py (its default is the edited film, v2)')
     ap.add_argument('--rebuild', action='store_true'); ap.add_argument('--refresh-facts', action='store_true'); ap.add_argument('--keep-raw', action='store_true')
+    ap.add_argument('--buildings', action='store_true', help='raise the houses from measured laser heights (relief3d.py); for homes and parcels in a village')
     ap.add_argument('--no-sheet', action='store_true')
     ap.add_argument('--view', default='--r 6 --pitch 45 --az 200', help='hero_photo.py camera for the picture on the sheet')
     ap.add_argument('--qa', metavar='ORDER_DIR', help='run qa.py on a finished Flemish order (used by --film)')
@@ -406,6 +418,8 @@ def main():
         key = be.parcel_at(*Transformer.from_crs(4326, be.EPSG_L72, always_xy=True).transform(a.lon, a.lat))
     key = key.strip().upper(); be.parse_capakey(key)
     sc = build_scene(key, out, a.rebuild, a.keep_raw)
+    if a.buildings:
+        raise_buildings(paths(out)[1], paths(out)[3], 'be')
     f, ov = dossier(key, out, sc, a.public_sample, a.refresh_facts)
     if a.film:
         return film(key, out, a.public_sample, a.look)

@@ -91,8 +91,41 @@ def test_wall_tone_is_muted():
 def test_off_by_default():
     s = open(os.path.join(R.HERE, 'scene_v2.html')).read()
     assert "if (P.get('h3d') === '1') {" in s and "P.get('trees') === '1'" in s
-    for f in ('make_order.py', 'be_order.py', 'nl_order.py', 'film_v2.py'):
-        assert 'h3d' not in open(os.path.join(R.HERE, f)).read(), f
+    import be_order, film_v2, make_order
+    assert film_v2.RAISED is None and make_order.SCENE_QS == ''                  # only --buildings turns it on
+    for f in ('be_order.py', 'nl_order.py'):
+        assert "'--buildings', action='store_true'" in open(os.path.join(R.HERE, f)).read(), f
+
+
+def test_raised_buildings_in_a_film():
+    """--buildings (26 Dec): the credits name the height source and its flight years, every slanted shot looks about 57
+    degrees down, never closer than the photo is sharp, and the overlay and the credits cannot disagree."""
+    import copy, film_v2 as F, test_film_v2 as T
+    sc = dict(T.SC, radius_m=30.0, tex_m=0.15)
+    plain = F.build(T.FLOODY, sc, T.GEO)
+    try:
+        F.RAISED = R.CREDIT['be']
+        ov = F.build(T.FLOODY, sc, T.GEO)
+    finally:
+        F.RAISED = None
+    assert ov['film']['raised'] is True and 'raised' not in plain['film']
+    credit = ' '.join(ov['credit'])
+    assert 'Building heights' in credit and '2013' in credit and '2015' in credit and 'Building heights' not in ' '.join(plain['credit'])
+    assert all('Building heights' in c and '20' in c for c in R.CREDIT.values()) and set(R.CREDIT) == set(R.REGION)
+    for fmt, sh in ov['film']['shots'].items():
+        for s, old in zip(sh, plain['film']['shots'][fmt]):
+            for e, o in ((s['a'], old['a']), (s['b'], old['b'])):
+                assert e['pitch'] >= F.STEEP_MIN and e['r'] >= o['r'] - 1 or s['id'] == 'A', (fmt, s['id'], e, o)
+                if s['id'] in 'ACD':
+                    assert 56.5 <= e['pitch'] <= 59, (fmt, s['id'], e)
+    assert F.film_issues(ov, T.FLOODY) == []
+    bad = copy.deepcopy(ov); bad['credit'] = plain['credit']
+    assert any('building heights' in x.lower() for x in F.film_issues(bad, T.FLOODY))
+
+
+def test_the_frame_check_looks_for_a_hidden_outline():
+    s = open(os.path.join(R.HERE, 'scene_v2.html')).read()
+    assert 'out.hidden' in s and "r.get('hidden')" in open(os.path.join(R.HERE, 'qa.py')).read() and "r.get('hidden')" in open(os.path.join(R.HERE, 'make_order.py')).read()
 
 
 if __name__ == '__main__':

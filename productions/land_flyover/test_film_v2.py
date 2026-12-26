@@ -134,7 +134,7 @@ def test_the_camera_stands_where_the_rules_say():
                 for e in (sh[s]['a'], sh[s]['b']):
                     assert abs(off(stands(e['az']), 180)) <= 13, (s, e)          # from the south, looking north: north is up
             for e in (sh['A']['a'], sh['A']['b']):
-                assert 0 <= off(F.bearing(town), stands(e['az']) + 180) <= 30, (town, e)       # the town ahead, a little to the right
+                assert abs(off(F.bearing(town), stands(e['az']) + 180)) <= 12, (town, e)        # the town nearly straight ahead
 
 
 def test_a_shot_can_be_filmed_from_another_side():

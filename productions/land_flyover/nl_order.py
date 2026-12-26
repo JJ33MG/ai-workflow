@@ -23,7 +23,7 @@ import nl_pdok as nl
 import be_order
 
 CACHE = be_order.CACHE
-BE_ORDER_NAMES = ('missing_hooks', 'film_v2_module', 'local_geo', 'flemish_masks', 'film_geo', 'paths', 'CACHE', 'FETCH_HOOKS', 'ORDER_HOOKS', 'FILM_HOOKS')
+BE_ORDER_NAMES = ('missing_hooks', 'film_v2_module', 'local_geo', 'flemish_masks', 'film_geo', 'raise_buildings', 'paths', 'CACHE', 'FETCH_HOOKS', 'ORDER_HOOKS', 'FILM_HOOKS')
 # what film() puts in the place of the Texas (and Flemish) texts
 NL_FILM_NAMES = ('moments', 'credits_v2', 'built_up', 'is_home', 'fact_check', 'pick_total', 'show_for', 'V2_SPOT', 'V2_SHOTS', 'V2_DROP', 'make_cards', 'overlay',
                  'sample_leaks', 'sheet_rows', 'sheet_meta', 'ORTHO', 'utm_epsg')
@@ -272,6 +272,7 @@ def main():
     ap.add_argument('--film', action='store_true', help='render the full order through make_order.py on the kept scene')
     ap.add_argument('--look', choices=['v2', 'v1'], help='with --film: passed on to make_order.py')
     ap.add_argument('--rebuild', action='store_true'); ap.add_argument('--refresh-facts', action='store_true'); ap.add_argument('--keep-raw', action='store_true')
+    ap.add_argument('--buildings', action='store_true', help='raise the houses from measured laser heights (relief3d.py); for homes and parcels in a village')
     ap.add_argument('--no-sheet', action='store_true')
     ap.add_argument('--view', default='--r 6 --pitch 62 --az 200', help='hero_photo.py camera for the picture on the sheet')
     ap.add_argument('--turn', default='', help='film a shot from another side, e.g. "D=45" (degrees clockwise), when its text lies on a farmyard or a pale field')
@@ -289,6 +290,8 @@ def main():
         kad = nl.parcel_at(*Transformer.from_crs(4326, nl.EPSG_RD, always_xy=True).transform(a.lon, a.lat))
     kad = nl.parse_kad(kad)['text']
     sc = build_scene(kad, out, a.rebuild, a.keep_raw)
+    if a.buildings:
+        be_order.raise_buildings(paths(out)[1], paths(out)[3], 'nl')
     f, ov = dossier(kad, out, sc, a.public_sample, a.refresh_facts)
     if a.film:
         return film(kad, out, a.public_sample, a.look)

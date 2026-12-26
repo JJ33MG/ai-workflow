@@ -32,7 +32,7 @@ def missing_hooks():
 
 def use_nc_film(v2):
     """Puts the North Carolina texts in the place of the Texas ones in film_v2 (this process only)."""
-    v2.TURN = {'A': 30}                                      # the town nearly straight ahead: its label then fits the 9:16 margins and never changes side
+    v2.TURN = {}
     v2.moments, v2.credits, v2.fact_check, v2.pick_total, v2.extra_show = nc.moments, nc.credits, nc.fact_check, nc.pick_total, nc.show_for
     v2.SHOT_OF.update(nc.V2_SHOTS)
     v2.DROP_ORDER[:] = nc.V2_DROP

@@ -1,4 +1,4 @@
-"""TRIAL, off by default: measured height for the buildings and trees around a parcel (Flanders and the Netherlands).
+"""Off by default (be_order.py / nl_order.py --buildings): measured height for the buildings around a parcel (Flanders, the Netherlands); trees stay a trial.
 
 usage: python3 relief3d.py <workDir> --region be|nl [--radius 1500] [--no-gate]
        then render scene_v2.html with &h3d=1 (add &aa=1: roof edges need it)
@@ -227,6 +227,9 @@ def fetch_nl(cx, cy, half):
     return cover('dsm_05m'), cover('dtm_05m'), x0, y0 + n, foot, open_, 2022, 'AHN (laser, 0.5 m), BAG'
 
 
+# the credit of a film with raised buildings: where the heights come from and when they were flown (AHN: the WCS says version 4, 2020-2022)
+CREDIT = {'be': 'Building heights: DHM Vlaanderen II, laser flights 2013–2015; newer buildings stay flat',
+          'nl': 'Building heights: AHN4, laser flights 2020–2022; newer buildings stay flat'}
 REGION = {'be': (31370, fetch_be), 'nl': (28992, fetch_nl)}
 
 

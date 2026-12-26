@@ -371,7 +371,7 @@ const mat = new THREE.ShaderMaterial({
     }`,
 });
 mat.extensions = { derivatives: true };
-// ---------- measured heights (trial, relief3d.py; only with &h3d=1): roofs, walls and tree crowns on the ground ----------
+// ---------- measured heights (relief3d.py; only with &h3d=1, be_order.py / nl_order.py --buildings): roofs, walls and tree crowns on the ground ----------
 const RAISED = [];
 if (P.get('h3d') === '1') {
   const rm = await (await fetch('/build/relief3d.json')).json(), rb = await (await fetch('/build/relief3d.bin')).arrayBuffer();
@@ -565,7 +565,15 @@ function layoutGfx(s, t) {
       stroke(o.head, 3);
       const right = e.x < W * 0.62;
       o.label.setAttribute('x', (e.x + (right ? 20 : -20) * U).toFixed(1)); o.label.setAttribute('y', (e.y + 30 * U).toFixed(1));
-      o.label.setAttribute('text-anchor', right ? 'start' : 'end'); o.label.style.opacity = sm((t - o.m.t0 - 0.9) / 0.5);
+      o.label.setAttribute('text-anchor', right ? 'start' : 'end');
+      // a long name on 9:16 has no room beside the arrow: it stands centred past its tip, inside the margins (the whole shot long)
+      const lw = o.label.el.getComputedTextLength();
+      if (lw > 0.42 * W) {
+        const m = 0.06 * W + lw / 2;
+        o.label.setAttribute('x', Math.max(m, Math.min(W - m, e.x)).toFixed(1)); o.label.setAttribute('y', (e.y + (dy < 0 ? -18 : 40) * U).toFixed(1));
+        o.label.setAttribute('text-anchor', 'middle');
+      }
+      o.label.style.opacity = sm((t - o.m.t0 - 0.9) / 0.5);
     } else if (o.kind === 'elev') {
       for (const p of o.pts) {
         const a = proj(p.xy[0], p.xy[1], 1), len = 40 * U * (p.up ? -1 : 1);
@@ -620,12 +628,22 @@ function segHitsRect(a, b, r) {
 function inPoly(pt, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
   if (((pts[i].y > pt.y) !== (pts[j].y > pt.y)) && (pt.x < (pts[j].x - pts[i].x) * (pt.y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x)) c = !c; } return c; }
 const rectOf = e => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect(); };
+// Raised buildings only: how many points of the outline cannot be seen in the picture itself. The line has one colour
+// along the whole lot, so a point where no pixel close by has that colour is covered by a roof or a wall.
+function hiddenOutline(pts) {
+  renderer.render(scene, camera);
+  const gl = renderer.getContext(), R = 3, N = 2 * R + 1, buf = new Uint8Array(4 * N * N), near = [];
+  for (const p of pts) { gl.readPixels(Math.round(p.x) - R, H - 1 - Math.round(p.y) - R, N, N, gl.RGBA, gl.UNSIGNED_BYTE, buf); near.push(buf.slice()); }
+  const mid = [0, 1, 2].map(c => near.map(b => b[4 * (R * N + R) + c]).sort((a, b) => a - b)[near.length >> 1]);
+  return near.filter(b => { for (let i = 0; i < N * N; i++) if ([0, 1, 2].every(c => Math.abs(b[4 * i + c] - mid[c]) < 16)) return false; return true; }).length;
+}
 window.checkAt = (t) => {
   texts(t); hideGfx();
   poseShot(shotAt(t), t);
   const pts = dense.map(v => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, z: p.z }; });
   const out = { t, outside: 0, cardHit: [], textOut: [] };
   for (const p of pts) if (p.z > 1 || p.x < SAFE.l * W || p.x > (1 - SAFE.r) * W || p.y < SAFE.t * H || p.y > (1 - SAFE.b) * H) out.outside++;
+  if (RAISED.length && t % 2 === 0) out.hidden = hiddenOutline(pts);
   if (CLEAN) return out;
   const blocks = [];
   for (const m of MOMENTS) if (parseFloat(m.el.style.opacity) > 0.04) blocks.push([m.id, m.el]);

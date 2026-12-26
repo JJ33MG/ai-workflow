@@ -25,6 +25,7 @@ T_TOTAL = 46
 MUSIC = 'https://assets.mixkit.co/music/184/184.mp3'
 FORMATS = {'land': (1920, 1080), 'port': (1080, 1920), 'sq': (1080, 1080)}
 TIMING = {}
+SCENE_QS = ''                       # more for the scene of a region's film (be_order.py --buildings: raised buildings)
 HERO = (2560, 1440)                 # sharp card-free stills for the site (hero/hero_t*.jpg)
 HERO_T = [11, 14, 17, 20, 23, 26, 29, 32, 35]
 
@@ -602,7 +603,7 @@ def main():
     # frame checks with automatic re-framing
     params = {}
     total = ov['film'].get('total', T_TOTAL) if V2 else T_TOTAL          # film_v2.pick_total: 46 s in Texas
-    VQ = f"&v=2&ve={ov['film']['ve']}&T={total:g}" if V2 else ''
+    VQ = f"&v=2&ve={ov['film']['ve']}&T={total:g}" + SCENE_QS if V2 else ''
     with step('frame checks'):
         def check(fmt):
             w, h = FORMATS[fmt]
@@ -619,6 +620,9 @@ def main():
                 text = sorted({x for r in res for x in r['textOut']})
                 if text:
                     raise SystemExit(f'{fmt}: text outside the margins: {text}')
+                hidden = [r['t'] for r in res if r.get('hidden')]
+                if hidden:
+                    raise SystemExit(f'{fmt}: a raised building hides the outline at {hidden[:6]}')
                 if not outside and not hits:
                     return fmt, dict(p, qs=qs, attempts=attempt + 1)
                 print(f'   {fmt} attempt {attempt + 1}: outside at {outside[:6]} cards hit at {hits[:6]} -> reframe')
