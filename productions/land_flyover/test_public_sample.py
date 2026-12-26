@@ -61,7 +61,7 @@ def test_public_sample_on_land_too():
 def test_customer_orders_unchanged_without_the_flag():
     cards = make_cards(HOME)
     ov = overlay(HOME, cards)
-    assert any(c['k'] == 'Street frontage' and c['s'] == 'on Lone Oak Lane' for c in cards)
+    assert any(c['k'] == 'Street frontage' and c['s'] == 'along Lone Oak Lane' for c in cards)
     assert cards[5]['k'] == 'Market value 2026' and cards[5]['v'] == '$430,290' and '$7,000–$8,000/yr' in cards[5]['s']
     assert 'public_sample' not in ov and 'Parcel & value: Gregg CAD via TxGIO' in ov['credit'][0] and 'Tax is an estimate' in ov['credit'][1]
     assert make_cards(HOME, public_sample=False) == cards

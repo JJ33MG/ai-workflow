@@ -99,7 +99,7 @@ and the audio are the same for both.
 - **6 in imagery** (ETCOG 2024, East Texas): its tiles declare a "(ftUS)" CRS with metre units; `crs_fix.py` repairs it
   (`test_crs_fix.py`). For a small lot the near texture is 8192 px, so a house is not shown from a texture twice as
   coarse as the photo. Tiles are warped as uint8 into their own window only (memory).
-- **Frontage on a house lot** uses a shorter reach from the road centreline (`frontage_reach`), so side lines are not counted.
+- **Frontage on a house lot** uses a shorter reach from the road centreline (`frontage_reach`); side lines are kept out by `us_frontage.py`.
 - **Town** in the title is always a US place (`fetch.pick_town`, `test_town.py`): a border parcel no longer names a Mexican town.
 
 ## Public samples (`--public-sample`, 25 Dec)
@@ -215,10 +215,28 @@ three formats side by side (v1: about 1,700 s). One format alone takes about 12 
 **Development**: `--plan-only` stops after the frame checks and keeps the scene; `--only land` renders one format
 without teaser, sheet or QA.
 
-Open defect, Texas road frontage (found 26 Dec): `make_order.gather_facts()` counts every metre of boundary within 25 m of
-a centreline, so the first metres of the side lines too. Blanco says 820 ft; along the road it is about 730 ft. Llano says
-110 ft at the closed end of a lane that meets the lot's end side. `be_flanders.front_pieces()` (used by Flanders and North
-Carolina) solves the Blanco case, not the Llano one: a road that ends at the lot needs its own rule.
+**Road frontage in US orders** (`us_frontage.py`, tests `test_us_frontage.py`; corrected 26 Dec). Until then every metre of
+boundary within 25 m of a centreline counted, so the first metres of the side lines too. One shared rule for Texas and
+North Carolina, checked metre by metre against the road centrelines and the neighbouring parcels:
+- Along a road: the boundary runs the road's way (within 50 degrees), within reach (25 m; 15 m on a house lot; 30-50 m on
+  the bigger highway classes), and nobody else's parcel lies in between. A corner lot counts both roads. A right of way
+  that is a parcel of its own does not block. An outline drawn to the middle of the road (up to 9 m past it) still counts.
+- At the end of a road (closed lane, turning circle): only the edge that faces the road's last point, within 22 m. It is
+  said as "at the end of <road>", shown from 2 m (a road's own width is the fact), ringed on the land when it is a speck,
+  and left out of the closing line under 10 m.
+- In doubt it does not count: motorways, tracks, unnamed driveways, roads of unknown kind. Only a driveway there: "None
+  found. Only a driveway or private lane is mapped here." Road data that does not answer stops the order.
+- Rounded to 10 ft, under 200 ft to 5 ft.
+
+| Order | Was | Is |
+|---|---|---|
+| blanco | 820 ft | 730 ft along Brushy Ridge Trail |
+| llano_10931 | 110 ft | 15 ft at the end of Thunderbird Lane (the rest was a side line and a neighbour's lot) |
+| brewster_26394, gillespie_32988 | none found | none found |
+| gregg_1572532 | 100 ft | 55 ft |
+| hale_13816 | 1,420 ft | 1,290 ft along County Road 60 |
+| bastrop_72819 | 1,130 ft | 1,050 ft along Timber Court (with its turning circle) and Woodlands Drive |
+| nc_watauga_mountain | 630 ft | 640 ft along Meat Camp Road (the bend was cut short; film kept, 2% off) |
 
 What still looks made by a computer, and what it would take:
 - The ground is a photo draped over the height model: from the oblique shot trees and houses have no height of their

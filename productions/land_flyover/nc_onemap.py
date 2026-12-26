@@ -15,11 +15,12 @@ elevation, flood, septic) are film_v2.py's own; only what is different here is w
 import copy, json, math, os, re, subprocess, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 import film_v2
+import us_frontage
 from photo_tiles import cut_out
-import be_flanders as be                     # tile_grid, front_pieces, pick_total: geometry and timing, no Flemish text
+import be_flanders as be                     # tile_grid, pick_total: geometry and timing, no Flemish text
 
 _BASE_MOMENTS, _BASE_CHECK = film_v2.moments, film_v2.fact_check          # before nc_order.py replaces them
-BE_NAMES = ('tile_grid', 'front_pieces', 'pick_total')
+BE_NAMES = ('tile_grid', 'pick_total')
 ONEMAP = 'https://services.nconemap.gov/secure/rest/services/'
 PARCELS = ONEMAP + 'NC1Map_Parcels/MapServer/1'
 ROADS = ONEMAP + 'NC1Map_Transportation/MapServer/0'
@@ -180,8 +181,6 @@ def moments(f, public_sample=False):
             by['size']['s'] = f"{f['legal_acres']:.2f} acres {rec}, no building on it"
     fr = by['frontage']
     fr['src'] = 'State road centerlines (NC 911 Board, NC OneMap)'
-    if fr['v'] == 'None found':
-        fr['s'] = 'No mapped road touches the boundary. Check legal access.'
     sl = f['slope']
     if steep(f):                            # "0.2 acres of gentle ground" would hide what matters: say how steep it is
         by['gentle'].update(k='Steep ground', v=f"{sl['median_pct']:.0f}% typical slope", s=f"Only {sl['acres_lt15']:.1f} acres slope less than 15%")
@@ -285,8 +284,8 @@ def sheet_rows(f):
     rows.append(base['Elevation'])
     rows.append(base['Slope'])
     fr = f.get('frontage_m') or 0
-    rows.append(('Road frontage', (f"≈ {film_v2.ft(fr)} ft ({fr:.0f} m)" + (' along ' + ' and '.join(f['access_roads']) if f.get('access_roads') else '') + '. A driveway needs a permit from the road\'s authority (NCDOT on a state road).')
-                 if fr >= 10 else 'No mapped road along the boundary; check legal access and easements.', 'NC 911 Board road centerlines via NC OneMap + mapped outline'))
+    rows.append(('Road frontage', (f"≈ {us_frontage.feet(fr)} ft ({fr:.0f} m) {us_frontage.where(f)}. A driveway needs a permit from the road's authority (NCDOT on a state road).")
+                 if us_frontage.shown(f) else 'No mapped road along the boundary; check legal access and easements.', 'NC 911 Board road centerlines via NC OneMap + mapped outline'))
     s = f.get('streams') or {}
     if s.get('status') == 'ok':
         rows.append(('Streams', (f"{s['count']} mapped, ≈ {film_v2.ft(s['length_m'])} ft on the lot" + (f" ({', '.join(s['names'])})" if s.get('names') else ', without a name on the map') + '. Buffers and crossings can need a permit.')
@@ -460,7 +459,6 @@ def gather(P, sc):
     import geopandas as gpd, shapely, numpy as np
     from pyproj import Transformer
     from shapely.geometry import LineString, Point, mapping
-    from shapely.ops import linemerge, unary_union
     import fetch
     a, pll, epsg = P['attrs'], P['poly_ll'], sc['epsg']
     to, back = Transformer.from_crs(4326, epsg, always_xy=True), Transformer.from_crs(epsg, 4326, always_xy=True)
@@ -510,20 +508,15 @@ def gather(P, sc):
     if got['schools']:
         ds = sorted((round(utm(Point(q['geometry']['x'], q['geometry']['y'])).distance(lot) / 1609.34, 1), q['attributes']['school_nam']) for q in got['schools'])
         f['near']['schools'] = [[n, d] for d, n in ds[:3]]
-    f['frontage_m'], f['access_road'], f['access_roads'] = 0.0, None, []
     if got['roads'] is None:
         raise SystemExit('the road centerlines did not answer: frontage unknown, try again')
     others = [utm(_poly(q['geometry']['rings'])).buffer(0) for q in got['others'] or [] if q['attributes'].get('parno') != a['parno'] and q.get('geometry')]
-    pcs = be.front_pieces(lot, [(g, n, None) for g, n in lines(got['roads'], road_name)], 15, others)
-    if pcs:
-        by = {}
-        for g, n in pcs:
-            by[n] = by.get(n, 0) + g.length
-        names = [n for n, L in sorted(by.items(), key=lambda x: -x[1]) if n and L > 10]
-        f['frontage_m'], f['access_road'], f['access_roads'] = round(sum(g.length for g, _ in pcs), 1), names[0] if names else None, names[:2]
-        e = unary_union([g for g, _ in pcs])
-        e = linemerge(e) if e.geom_type == 'MultiLineString' else e
-        shapes['frontage'] = [[list(p) for p in ll(g.simplify(0.5)).coords] for g in getattr(e, 'geoms', [e]) if g.length >= 3]
+    # every NC 911 centreline is a road with addresses; the data gives no class
+    fr = us_frontage.frontage(lot, [(g, n, 'residential') for g, n in lines(got['roads'], road_name)], others)
+    runs = fr.pop('lines')
+    f.update(fr)
+    if runs:
+        shapes['frontage'] = [[list(p) for p in ll(LineString(r)).coords] for r in runs]
     if county not in STREAM_COUNTIES or got['streams'] is None:
         f['streams'] = {'status': 'unmapped'}
     else:

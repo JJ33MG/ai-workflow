@@ -17,9 +17,9 @@ import fetch
 from legal_desc import clean_legal_desc, legal_desc_for_sheet
 from public_sample import private_terms, overlay_texts, sample_leaks, school_kind
 import film_v2
+import us_frontage
 import geopandas as gpd
 from shapely.geometry import mapping, Polygon, shape
-from shapely.ops import linemerge
 
 T_TOTAL = 46
 MUSIC = 'https://assets.mixkit.co/music/184/184.mp3'
@@ -79,8 +79,8 @@ def is_home(f):
 
 
 def frontage_reach(radius_m):
-    """How far from a road centreline a boundary still counts as frontage: 25 m on land, less on a house lot, where
-    25 m would also count the side lines."""
+    """How far from a road centreline a boundary still counts as frontage: 25 m on land, less on a house lot. Side
+    lines are kept out by us_frontage.py, not by this."""
     return max(12, min(25, round(0.3 * radius_m)))
 
 
@@ -155,21 +155,12 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
                 f[k] = None
     roads = f.pop('roads', None)
     geo = {}                            # shapes the film draws on the land (local metres); never written to facts.json
-    f['frontage_m'], f['access_road'] = 0.0, None
-    if roads is not None and len(roads):
-        bad = {'footway', 'path', 'cycleway', 'steps', 'pedestrian', 'bridleway', 'track'}
-        r = roads[~roads['class'].isin(bad)]
-        reach = frontage_reach(sc['radius_m'])
-        near = r[r.distance(poly_utm) < 30]
-        if len(near):
-            edge = poly_utm.exterior.intersection(near.union_all().buffer(reach))
-            f['frontage_m'] = float(edge.length)
-            geo['frontage'] = local_lines(edge, poly_utm.centroid)
-            nn = near.assign(d=near.distance(poly_utm), L=[poly_utm.exterior.intersection(g.buffer(reach)).length for g in near.geometry])
-            nn = nn[nn.name.notna()].groupby('name').L.sum().sort_values(ascending=False)
-            nn = nn[nn > 10]
-            f['access_road'] = nn.index[0] if len(nn) else None
-            f['access_roads'] = list(nn.index[:2])
+    if roads is None:                   # never "None found" because a server did not answer
+        raise SystemExit('the open road data did not answer: frontage unknown, try again')
+    fr = us_frontage.frontage(poly_utm, list(zip(roads.geometry, roads['name'], roads['class'])), fetch.neighbours(fips, poly_ll, epsg, f['prop_id']),
+                              max(15, frontage_reach(sc['radius_m'])))
+    geo['frontage'] = [[[round(x - poly_utm.centroid.x, 1), round(y - poly_utm.centroid.y, 1)] for x, y in l] for l in fr.pop('lines')]
+    f.update(fr)
     try:
         n = bd.result()
         if n is not None and f.get('near') is not None:
@@ -192,16 +183,6 @@ def gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview):
         f['tax_est'] = [round(f['market_value'] * min(rates) / 100, -1), round(f['market_value'] * max(rates) / 100, -1)]
     f['fire'] = {'status': 'not fetched', 'note': 'USFS Wildfire Risk image services (imagery.geoplatform.gov) are not reachable from the render host'}
     return f
-
-
-def local_lines(geom, centre, min_m=3.0):
-    """A (multi)line as lists of [x, y] in metres from the parcel centre: the frontage edge the film highlights."""
-    parts = [g for g in getattr(geom, 'geoms', [geom]) if g.geom_type in ('LineString', 'LinearRing') and g.length > 0]
-    if not parts:
-        return []
-    merged = linemerge(parts) if len(parts) > 1 else parts[0]
-    lines = [g for g in getattr(merged, 'geoms', [merged]) if g.length >= min_m]
-    return [[[round(x - centre.x, 1), round(y - centre.y, 1)] for x, y in g.simplify(0.5).coords] for g in lines]
 
 
 def land_mask(build, sc, sfha):
@@ -279,11 +260,9 @@ def make_cards(f, public_sample=False):
     else:
         cards.append({'k': 'Gentle ground (under 15% slope)', 'v': f"≈ {s['acres_lt15']:.1f} acres", 's': f"Median slope {s['median_pct']:.0f}% · {dem}"})
     fr = f.get('frontage_m') or 0
-    if fr >= 10:
-        rn = [road_name(r) for r in (f.get('access_roads') or [])]
-        cards.append({'k': 'Street frontage' if home else 'Road frontage', 'v': f"≈ {ft(fr)} ft",
-                      's': f"of {'street' if home else 'road'} frontage · open road data" if public_sample
-                      else ('on ' + ' and '.join(rn)) if rn else 'on an unnamed road (open road data)'})
+    if us_frontage.shown(f):
+        cards.append({'k': 'Street frontage' if home else 'Road frontage', 'v': f"≈ {us_frontage.feet(fr)} ft",
+                      's': f"of {'street' if home else 'road'} frontage · open road data" if public_sample else us_frontage.where(f, home=home)})
     else:
         cards.append({'k': 'Road frontage', 'v': 'None found', 's': 'No road in open data along the boundary · check access'})
     fl = f.get('flood') or {}
@@ -390,7 +369,7 @@ def sheet_rows(f):
     s = f['slope']
     rows.append(('Slope', f"Median {s['median_pct']:.0f}% · under 15%: {s['acres_lt15']:.1f} ac · 15–30%: {s['acres_15_30']:.1f} ac · 30%+: {s['acres_ge30']:.1f} ac · largest gentle area {s['largest_lt15_acres']:.1f} ac", 'Computed from USGS 3DEP ' + ('1 m lidar' if f['dem'] == '1m' else '10 m DEM (coarse)')))
     fr = f.get('frontage_m') or 0
-    rows.append(('Road frontage', (f"≈ {ft(fr)} ft ({fr:.0f} m)" + (' on ' + ' and '.join(road_name(r) for r in f.get('access_roads') or []) if f.get('access_roads') else '')) if fr >= 10 else 'No road found along the boundary in open road data; check legal access and easements.', 'Overture Maps transportation (© OpenStreetMap contributors) + GIS outline'))
+    rows.append(('Road frontage', f"≈ {us_frontage.feet(fr)} ft ({fr:.0f} m) {us_frontage.where(f)}, by the GIS outline" if us_frontage.shown(f) else us_frontage.none_found(f) + ' Ask for easements.', 'Overture Maps transportation (© OpenStreetMap contributors) + GIS outline'))
     fl = f.get('flood') or {}
     if fl.get('status') == 'unmapped':
         fv = 'No effective digital FEMA flood map (NFHL) covers this parcel. Not mapped is not the same as no risk; ask the county floodplain administrator.'

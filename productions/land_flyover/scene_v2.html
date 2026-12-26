@@ -542,9 +542,12 @@ function layoutGfx(s, t) {
         const a = proj(raw[i][0], raw[i][1], 1), b = proj(raw[i + 1][0], raw[i + 1][1], 1), len = Math.hypot(b.x - a.x, b.y - a.y);
         if (!best || len > best.len) best = { len, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
       }
+      // an edge only a road's width long (the lot at the end of a lane) is a speck: a ring points at it instead of ticks
+      const tiny = scr.reduce((L, l) => L + l.slice(1).reduce((q, p, i) => q + Math.hypot(p.x - l[i].x, p.y - l[i].y), 0), 0) < 40 * U, rr = 17 * U;
+      if (tiny) ticks = `M${(best.mid.x - rr).toFixed(1)} ${best.mid.y.toFixed(1)} a${rr} ${rr} 0 1 0 ${2 * rr} 0 a${rr} ${rr} 0 1 0 ${-2 * rr} 0`;
       o.ticks.setAttribute('d', ticks); stroke(o.ticks, 3);
       // the label sits just outside the lot, on the side away from its centre
-      const dx = best.mid.x - c0.x, dy = best.mid.y - c0.y, n = Math.hypot(dx, dy) || 1, off = 30 * U;
+      const dx = best.mid.x - c0.x, dy = best.mid.y - c0.y, n = Math.hypot(dx, dy) || 1, off = (tiny ? 42 : 30) * U;
       const lx = best.mid.x + dx / n * off, ly = best.mid.y + dy / n * off;
       o.label.setAttribute('x', lx.toFixed(1)); o.label.setAttribute('y', (ly + 7 * U).toFixed(1));
       o.label.setAttribute('text-anchor', Math.abs(dx / n) < 0.35 ? 'middle' : dx > 0 ? 'start' : 'end');

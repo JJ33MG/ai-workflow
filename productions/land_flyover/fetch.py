@@ -166,6 +166,16 @@ def find_parcel(prop_id=None, fips=None, lon=None, lat=None):
     return df, fips
 
 
+def neighbours(fips, poly_ll, epsg, prop_id, around_m=60):
+    """The outlines of the other parcels around one (metres, epsg): what lies between a lot and a road. Shapes only."""
+    import pyogrio
+    gdb, _ = parcel_layer(fips)
+    crs = pyogrio.read_info(gdb)['crs']
+    box_ = gpd.GeoSeries([poly_ll], crs=4326).to_crs(epsg).buffer(around_m).to_crs(crs).total_bounds
+    df = pyogrio.read_dataframe(gdb, columns=['PROP_ID'], bbox=tuple(box_)).to_crs(epsg)
+    return [g.buffer(0) for g, p in zip(df.geometry, df.PROP_ID) if g is not None and str(p) != str(prop_id)]
+
+
 def utm_epsg(lon):
     return 26900 + int((lon + 180) // 6) + 1  # NAD83 / UTM zone N
 

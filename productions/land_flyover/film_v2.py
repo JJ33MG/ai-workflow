@@ -18,6 +18,8 @@ build() returns the overlay.json the scene draws; film_issues() is the list of b
 import math
 import re
 
+import us_frontage
+
 T_TOTAL = 46.0
 PER_WORD = 0.3          # seconds of full-opacity time per word
 MIN_READ = 2.5
@@ -177,15 +179,11 @@ def moments(f, public_sample=False):
 
     fr = f.get('frontage_m') or 0
     kf = 'Street frontage' if home else 'Road frontage'
-    if fr >= 10:
-        rn = [road_name(r) for r in (f.get('access_roads') or []) if r]
-        if public_sample:
-            s = 'along the street' if home else 'along the road'
-        else:
-            s = ('along ' + ' and '.join(rn)) if rn else 'along an unnamed road'
-        out.append({'id': 'frontage', 'k': kf, 'v': f'≈ {ft(fr)} ft', 's': s, 'src': roads, 'labels': [f'{ft(fr)} ft']})
+    if us_frontage.shown(f):
+        fft = us_frontage.feet(fr)
+        out.append({'id': 'frontage', 'k': kf, 'v': f'≈ {fft} ft', 's': us_frontage.where(f, public_sample, home), 'src': roads, 'labels': [f'{fft} ft']})
     else:
-        out.append({'id': 'frontage', 'k': kf, 'v': 'None found', 's': 'No mapped road touches the boundary. Check legal access.', 'src': roads})
+        out.append({'id': 'frontage', 'k': kf, 'v': 'None found', 's': us_frontage.none_found(f), 'src': roads})
 
     sl = f['slope']
     share = sl['acres_lt15'] / max(f['outline_acres'], 0.01)
@@ -246,7 +244,7 @@ def moments(f, public_sample=False):
     if home:
         line = f'A home on {ac} acres' + where + (f", built in {f['year_built']}" if f.get('year_built') else '')
     else:
-        line = f'{ac} acres' + where + (f', with {ft(fr)} ft of road frontage' if fr >= 10 else '')
+        line = f'{ac} acres' + where + (f', with {us_frontage.feet(fr)} ft of road frontage' if fr >= us_frontage.SHOW_M else '')
     out.append({'id': 'summary', 'k': '', 'v': line + '.', 's': '', 'src': None})
     return out
 
@@ -476,7 +474,7 @@ def fact_check(ov, f):
     ac = acres_txt(f['gis_acres'])
     want('title', ac); want('size', ac); want('summary', ac); want('title', f['county'], 'k')
     fr = f.get('frontage_m') or 0
-    want('frontage', ft(fr) if fr >= 10 else 'None found')
+    want('frontage', f'≈ {us_frontage.feet(fr)} ft' if us_frontage.shown(f) else 'None found')
     town = (f.get('near') or {}).get('town')
     if by['title'].get('labels'):
         lab = by['title']['labels'][0]
