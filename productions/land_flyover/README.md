@@ -149,7 +149,7 @@ python3 test_photo_grade.py
   --haze-top 0.14 --fill 0.06 --line 1.6`; Blanco `--r 5 --pitch 40 --az 225 --fill 0.06`; Llano `--r 11.5 --pitch 66
   --az 270 --tx -60 --fill 0.06 --line 1.2`; Gillespie `--r 7.5 --pitch 32 --az 245 --fill 0.06 --haze-top 0.15`.
   Since 26 Dec also Hale `--r 7 --pitch 33 --az 320 --fill 0.06 --haze-top 0.14 --line 1.2` and a second Gillespie
-  (`hero_3200_b.jpg`, the hill reads better) `--r 8 --pitch 33 --az 215 --tx 30 --ty -110 --fill 0.06 --haze-top 0.15 --line 1.2`.
+  (`hero_3200_b.jpg`, the hill reads better) `--r 6.4 --pitch 34 --az 212 --tx 45 --ty -212 --fill 0.06 --haze-top 0.15 --line 1.2` (no farm building near the camera).
 - Flat woods between houses (Bastrop, tried again 26 Dec from four sides) have no relief to carry a picture: from any angle it stays a map. Not a hero.
 
 ## Film look v2 (`film_v2.py`, `scene_v2.html`; the default since 25 Dec)
@@ -229,6 +229,9 @@ North Carolina, checked metre by metre against the road centrelines and the neig
 - In doubt it does not count: motorways, tracks, unnamed driveways, roads of unknown kind. Only a driveway there: "None
   found. Only a driveway or private lane is mapped here." Road data that does not answer stops the order.
 - Rounded to 10 ft, under 200 ft to 5 ft.
+
+Blanco, Llano, Brewster and Gregg were filmed again with it on 26 Dec (QA PASS). Hale and Bastrop still carry the old
+figure in their film and sheet until they are made again.
 
 | Order | Was | Is |
 |---|---|---|
