@@ -59,7 +59,7 @@ def test_a_fact_that_is_not_in_the_data_is_not_shown():
     assert by['frontage']['v'] == 'None found' and 'Check legal access' in by['frontage']['s']
     assert by['flood']['v'] == 'Not mapped by FEMA' and 'not the same as no flood risk' in by['flood']['s']
     assert by['value']['v'] == 'Not published'
-    assert by['size']['s'] == "by the county's mapped outline, no buildings on the tax roll"
+    assert by['size']['s'] == "measured on the county's parcel map; no building on the tax roll"
     assert by['summary']['v'] == '15.0 acres.'
     ov = F.build(f, SC, {})
     assert 'show' not in ov['title'] and not any(m.get('show', {}).get('kind') == 'frontage' for m in ov['cards'])     # nothing drawn for a missing fact
@@ -105,8 +105,57 @@ def test_three_to_five_shots_one_calm_move_each():
                 assert F.far_reach(e['r'], e['pitch'], fmt) <= 0.8 * SC['outer_m'] + 1
     land = {s['id']: s for s in ov['film']['shots']['land']}
     assert land['C']['a']['pitch'] < 45 and land['B']['a']['pitch'] >= 65      # open land: an oblique relief shot, the boundary from above
-    assert abs(land['C']['a']['az'] - (F.bearing(SC['low_xy']) - 7)) < 0.01      # the relief is filmed from the low side
+    assert abs(off(stands(land['C']['a']['az']), F.bearing(SC['low_xy']) - 7)) < 0.02      # the relief is filmed from the low side
     assert F.film_issues(ov, LANDF) == []
+
+
+def stands(az):
+    """The compass side the camera stands on, from the angle in the overlay, by scene_v2.html's own formula: the camera
+    is at x = r sin(az) (east) and z = r cos(az), and z runs south there."""
+    th = math.radians(az)
+    return F.bearing((math.sin(th), -math.cos(th)))
+
+
+def off(a, b):
+    return (a - b + 180) % 360 - 180
+
+
+def test_the_camera_stands_where_the_rules_say():
+    """26 Dec: shots() gave the compass side of the camera while scene_v2.html counts that angle from the south and the
+    other way round: "north up" was south up, and the way to town ran out of the bottom of the opening shot."""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scene_v2.html')).read()
+    assert 'camera.position.set(target.x + r * Math.cos(ph) * Math.sin(th), target.y + r * Math.sin(ph), target.z + r * Math.cos(ph) * Math.cos(th));' in src
+    assert 'pos[3 * k] = xs[i];' in src and 'pos[3 * k + 2] = -ys[j];' in src          # x = east, z = south
+    ms, _ = F.schedule(F.moments(LANDF))
+    for town in ((3000, 9000), (-700, -7300), (680, 540), (-5000, 100)):
+        for fmt in F.FORMATS:
+            sh = {s['id']: s for s in F.shots(ms, fmt, 245.0, 0.3, 6400.0, False, town, (-150, 60), 10.0)}
+            for s in ('B', 'E'):
+                for e in (sh[s]['a'], sh[s]['b']):
+                    assert abs(off(stands(e['az']), 180)) <= 13, (s, e)          # from the south, looking north: north is up
+            for e in (sh['A']['a'], sh['A']['b']):
+                assert 0 <= off(F.bearing(town), stands(e['az']) + 180) <= 30, (town, e)       # the town ahead, a little to the right
+
+
+def test_a_shot_can_be_filmed_from_another_side():
+    ms, _ = F.schedule(F.moments(LANDF))
+    a = {s['id']: s for s in F.shots(ms, 'land', 245.0, 0.3, 6400.0, False, (3000, 9000))}
+    keep = F.TURN
+    try:
+        F.TURN = {'D': 45}
+        b = {s['id']: s for s in F.shots(ms, 'land', 245.0, 0.3, 6400.0, False, (3000, 9000))}
+    finally:
+        F.TURN = keep
+    assert abs(off(stands(b['D']['a']['az']), stands(a['D']['a']['az'])) - 45) < 0.02      # clockwise on the compass
+    assert all(a[k] == b[k] for k in 'ABCE')
+
+
+def test_a_mountain_side_is_never_filmed_from_behind_its_crest():
+    ms, _ = F.schedule(F.moments(LANDF))
+    for relief, lo, hi in ((60.0, 25, 60), (30.0, 140, 180)):
+        sh = {s['id']: s for s in F.shots(ms, 'land', 245.0, 0.3, 6400.0, False, None, (-150, 60), relief)}
+        d = [abs(off(stands(sh['D'][e]['az']), stands(sh['C']['a']['az']))) for e in 'ab']
+        assert all(lo <= x <= hi for x in d), (relief, d)
 
 
 def test_built_up_ground_is_only_filmed_steeply_and_from_high():
@@ -188,6 +237,10 @@ def test_public_sample_names_no_street_and_no_value():
         assert ov['public_sample'] is True and sample_leaks(ov, f) == []
         assert '$' not in t and 'lone oak' not in t.lower() and 'miller creek' not in t.lower() and 'value' not in t.lower() and 'tax' not in t.lower()
         assert 'value' not in [m['id'] for m in ov['cards']]
+        assert 'spring hill' not in t.lower()                          # 26 Dec: nor the school of a home (next to the town it finds the house)
+        if f is HOME:
+            sch = [m for m in ov['cards'] if m['id'] == 'school'][0]
+            assert sch['v'] == '0.3 miles away' and sch['s'] == 'High school, in a straight line'
         fr = [m for m in ov['cards'] if m['id'] == 'frontage'][0]
         assert fr['v'].startswith('≈ ') and fr['s'] in ('along the street', 'along the road')        # the length stays
         assert F.film_issues(ov, f) == []

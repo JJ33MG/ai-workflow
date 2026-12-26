@@ -415,7 +415,7 @@ for (const g of chunks) scene.add(new THREE.Mesh(g, mat));
 if (RAISED.length) for (const m of scene.children) m.renderOrder = 1;      // the ground last: roofs and crowns hide part of it
 for (const m of RAISED) scene.add(m);
 const ONE = P.get('one') ? Object.assign({}, SHOTS.find(s => s.id === P.get('one')), { m0: 0, m1: +P.get('T') }) : null;      // one whole shot over T seconds, for comparisons
-const POSE = P.get('pose') ? P.get('pose').split(',').map(Number) : null;      // a fixed camera for tests: r,pitch,az[,x,y]
+const POSE = P.get('pose') ? P.get('pose').split(',').map(Number) : null;      // a fixed camera for tests: r,pitch,az[,x,y] (az 0 = from the south)
 const camera = new THREE.PerspectiveCamera(SHOTS[0].fov, W / H, 5, meta.outer_m * 10);
 
 // ---------- timeline ----------
@@ -443,6 +443,7 @@ function poseShot(s, t) {
   const e = ease((t - s.m0) / (s.m1 - s.m0));
   const r = Math.exp(lerp(Math.log(s.a.r), Math.log(s.b.r), e)) * ZM;
   if (POSE) { poseFixed(s, t); return; }
+  // az: 0 = the camera stands south of the lot (north is up), 90 = east, 180 = north (film_v2.scene_az)
   const ph = lerp(s.a.pitch, s.b.pitch, e) * Math.PI / 180, th = lerp(s.a.az, s.b.az, e) * Math.PI / 180;
   // a hand-held aim is never perfectly still: a slow wander of about 1% of the frame
   const k = 0.002 * r, ph0 = SHOTS.indexOf(s) * 1.7;

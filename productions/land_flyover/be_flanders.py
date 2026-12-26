@@ -14,6 +14,9 @@ office that issues it ("aan te vragen bij ..."), and the open flood maps are nev
 import copy, io, json, math, os, re, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+from photo_tiles import cut_out
+from public_sample import name_leaks, school_kind
+
 GEO = 'https://geo.api.vlaanderen.be/'
 MERCATOR = 'https://www.mercator.vlaanderen.be/raadpleegdienstenmercatorpubliek/wfs'
 ORTHO = {'service': 'OMW', 'layer': 'OMWRGB26VL', 'year': 2026, 'res_m': 0.15, 'key': 'omw-2026-15cm',
@@ -397,7 +400,7 @@ def make_cards(f, public_sample=False):
     elev = {'k': 'Elevation', 'v': (f'{e[0]:.0f}' if round(e[0]) == round(e[1]) else f'{e[0]:.0f}–{e[1]:.0f}') + ' m', 's': f'above sea level (TAW) · {_dem(f)}'}
     w = f.get('water') or {}
     if home:
-        cards.append({'k': 'Nearest school', 'v': dist_text(sch[0][1]), 's': f'{sch[0][0]} · straight line'} if sch else elev)
+        cards.append({'k': 'Nearest school', 'v': dist_text(sch[0][1]), 's': f'{school_kind(sch[0]) if public_sample else sch[0][0]} · straight line'} if sch else elev)
     elif f.get('nature'):
         n = sorted(f['nature'], key=lambda x: -x['share'])[0]
         cards.append({'k': 'Protected nature', 'v': NATURE_EN.get(n['kind'], n['kind']), 's': f"{pct(n['share'])} of the parcel · restrictions on use apply"})
@@ -437,12 +440,13 @@ def _norm(s):
 
 
 def sample_leaks(ov, f):
-    """Texts of a public sample that still show the street, the house number, the postcode, the parcel key or a price."""
+    """Texts of a public sample that still show the street, the house number, the postcode, the parcel key or a price,
+    and for a home the name of a school, watercourse or protected area near it."""
     adr = f.get('address') or {}
     streets = {_norm(n) for n in list(f.get('access_roads') or []) + [f.get('access_road'), adr.get('street')] if n}
     key = str(f.get('capakey') or '')
     keys = {k for k in (_norm(key), _norm(key.split('/')[0]), key[:5]) if len(k) >= 5}
-    leaks = []
+    leaks = name_leaks(overlay_texts(ov), f) if is_home(f) else []
     for t in overlay_texts(ov):
         n = _norm(t)
         for s in sorted(streets):
@@ -616,6 +620,10 @@ def moments(f, public_sample=False):
         m = {'id': 'water', 'k': 'Water · waterloop', 'v': w['name'], 's': f"{art}, " + ('on the boundary.' if d <= 5 else f"{dist_text(d)} from the boundary."),
              'src': 'Vlaamse Hydrografische Atlas (GRB)'}
         m['labels'] = [w['name']] if d <= 40 else [f"{w['name']}, {dist_text(d)}"]
+        if home and public_sample:                  # a home we publish: its name plus the municipality would find the house
+            m['v'] = 'On the boundary' if d <= 5 else f'{dist_text(d)} away'
+            m['s'] = f'{art}.'
+            m['labels'] = ['Watercourse'] if d <= 40 else [f'Watercourse, {dist_text(d)}']
         out.append(m)
 
     # --- bestemming
@@ -655,7 +663,7 @@ def moments(f, public_sample=False):
     # --- school (a home)
     sch = ((f.get('near') or {}).get('schools') or [])
     if home and sch:
-        out.append({'id': 'school', 'k': 'Nearest school', 'v': f'{dist_text(sch[0][1])} away', 's': f'{sch[0][0]}, in a straight line.', 'src': 'POI service, Onderwijs Vlaanderen',
+        out.append({'id': 'school', 'k': 'Nearest school', 'v': f'{dist_text(sch[0][1])} away', 's': f'{school_kind(sch[0]) if public_sample else sch[0][0]}, in a straight line.', 'src': 'POI service, Onderwijs Vlaanderen',
                     'labels': [f'School, {dist_text(sch[0][1])}']})
 
     # --- the papers nobody can read from open data: named, with the office
@@ -733,7 +741,7 @@ def fact_check(ov, f):
         if zm['mixed']:
             want('zoning', pct(zm['share']), 's')
     if 'school' in by:
-        want('school', f['near']['schools'][0][0], 's'); want('school', dist_text(f['near']['schools'][0][1]))
+        want('school', school_kind(f['near']['schools'][0]) if ov.get('public_sample') else f['near']['schools'][0][0], 's'); want('school', dist_text(f['near']['schools'][0][1]))
     if 'nature' in by:
         want('nature', pct(sorted(f['nature'], key=lambda x: -x['share'])[0]['share']))
     if 'preempt' in by:
@@ -744,9 +752,11 @@ def fact_check(ov, f):
             if 0 < (f.get('preemption_share') or 0) < 0.95:
                 want('preempt', pct(f['preemption_share']), 's')
     if 'water' in by:
-        want('water', f['water']['name'])
+        private = is_home(f) and ov.get('public_sample')
+        if not private:
+            want('water', f['water']['name'])
         if f['water']['distance_m'] > 5:
-            want('water', dist_text(f['water']['distance_m']), 's')
+            want('water', dist_text(f['water']['distance_m']), 'v' if private else 's')
     if 'request' in by:
         want('request', 'Bodemattest', 's'); want('request', 'P-score', 's')
     for m in ms:
@@ -1208,8 +1218,8 @@ def _write_tif(path, arr, bbox, nodata=None):
 
 def fetch_ortho(plan, raw, log=print):
     """The photo for prep.py: raw/img (native + mid) and raw/img_outer. The files are GeoTIFFs with the name ending
-    prep.py globs for (*.jp2); GDAL reads them by content. Mid tiles are blanked where the native photo lies, so the
-    two never fight over a texture pixel (prep.py treats black as no data)."""
+    prep.py globs for (*.jp2); GDAL reads them by content. The mid tiles leave out the ground of the native photo
+    (photo_tiles.py). Until 26 Dec that ground was painted black, which left a dark hairline round the near photo."""
     import numpy as np
     from PIL import Image
     os.makedirs(os.path.join(raw, 'img'), exist_ok=True); os.makedirs(os.path.join(raw, 'img_outer'), exist_ok=True)
@@ -1226,15 +1236,10 @@ def fetch_ortho(plan, raw, log=print):
         a = np.array(Image.open(io.BytesIO(b)).convert('RGB')).transpose(2, 0, 1)
         if a.shape[1:] != (h, w):
             raise RuntimeError(f'ortho tile {a.shape} is not {h}x{w}')
-        if k == 'mid':
-            res = (bbox[2] - bbox[0]) / w
-            c0, c1 = math.ceil((nb[0] - bbox[0]) / res) + 2, math.floor((nb[2] - bbox[0]) / res) - 2
-            r0, r1 = math.ceil((bbox[3] - nb[3]) / res) + 2, math.floor((bbox[3] - nb[1]) / res) - 2
-            c0, c1, r0, r1 = max(c0, 0), min(c1, w), max(r0, 0), min(r1, h)
-            if c1 > c0 and r1 > r0:
-                a[:, r0:r1, c0:c1] = 0
-        _write_tif(path + '.tmp', a, bbox)
-        os.replace(path + '.tmp', path)
+        for n, (part, box_) in enumerate(cut_out(a, bbox, nb) if k == 'mid' else [(a, bbox)]):
+            q = path if n == 0 else path.replace('.jp2', f'_{n}.jp2')
+            _write_tif(q + '.tmp', part, box_)
+            os.replace(q + '.tmp', q)
     Image.MAX_IMAGE_PIXELS = None
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, jobs))

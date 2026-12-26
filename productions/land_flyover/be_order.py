@@ -266,7 +266,8 @@ def build_scene(key, out, rebuild=False, keep_raw=False):
 def dossier(key, out, sc, public_sample=False, refresh=False):
     slug, work, raw, build = paths(out)
     fj = os.path.join(out, 'facts.json')
-    if os.path.exists(fj) and not refresh and json.load(open(fj)).get('capakey') == key:
+    # facts without their shapes (geo.json goes with the scene on --rebuild) would give a film that draws nothing: ask again
+    if os.path.exists(fj) and os.path.exists(os.path.join(work, 'geo.json')) and not refresh and json.load(open(fj)).get('capakey') == key:
         f = json.load(open(fj))
         print('== facts: kept ones reused', fj)
     else:

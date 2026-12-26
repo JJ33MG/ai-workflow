@@ -30,8 +30,25 @@ def test_public_sample_names_no_street_and_no_value():
     assert ov['loc']['t'] == 'Home on 0.24 acres in Longview' and ov['public_sample'] is True
     assert 'value' not in t.lower() and 'tax is an estimate' not in t.lower()             # credits: no value or tax line either
     assert sample_leaks(ov, HOME) == []
+    assert cards[4] == {'k': 'Nearest school', 'v': '0.3 mi', 's': 'High school · straight line'}      # 26 Dec: what it is, not its name
     # everything else is the customer's card, word for word
-    assert cards[:2] + cards[3:5] == make_cards(HOME)[:2] + make_cards(HOME)[3:5]
+    assert cards[:2] + cards[3:4] == make_cards(HOME)[:2] + make_cards(HOME)[3:4]
+
+
+def test_a_home_sample_names_no_school_or_stream():
+    """26 Dec: the municipality plus the name of the school and of the stream find the house within minutes."""
+    from public_sample import nearby_names, name_leaks, school_kind
+    f = dict(HOME, near=dict(HOME['near'], water={'named': ['Grace Creek', 'river', 0.2]}))
+    assert nearby_names(f) == ['spring hill high school', 'spring hill', 'grace creek', 'grace']
+    ov = overlay(HOME, make_cards(HOME, public_sample=True), public_sample=True)
+    assert sample_leaks(ov, f) == []
+    for text in ('Spring Hill High School, 0.3 miles', 'near SPRING HILL', 'Grace Creek, 0.2 miles'):
+        bad = dict(ov, credit=[text])
+        assert any('nearby' in x for x in sample_leaks(bad, f)), text
+    assert not any('nearby' in x for x in sample_leaks(dict(ov, credit=['Spring Hill']), dict(LAND, near=f['near'])))      # land may name its creek
+    assert name_leaks(['Home in Longview', 'Primary school, 660 m'], dict(f, near={'schools': [['Longview Primary School', 1.0]]})) == []
+    assert [school_kind(s) for s in (['X Junior High School'], ['Y Elementary'], ['VBS Dorp', 600, 'Gewoon lager onderwijs'], ['Z', 1, 'Gewoon secundair onderwijs'], ['Q'])] == \
+        ['Middle school', 'Primary school', 'Primary school', 'Secondary school', 'School']
 
 
 def test_public_sample_on_land_too():

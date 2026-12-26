@@ -5,7 +5,7 @@
 
 --r      camera distance in parcel radii (far + long lens reads as a photo, close + wide as a game)
 --pitch  degrees down: 60-75 over built-up ground (roofs then look like any aerial photo), 20-40 over open relief
---az     compass side the camera stands on (0 = north of the parcel, looking south; 90 = east)
+--az     side the camera stands on, counted from the south (0 = south of the parcel, looking north; 90 = east; 180 = north)
 --fov    vertical lens angle (default 22, the film uses 38)
 --tx/--ty  metres the aim point is moved east / north of the parcel centre
 --ve     vertical exaggeration (default 1.0 = the real relief; the film uses 1.3)

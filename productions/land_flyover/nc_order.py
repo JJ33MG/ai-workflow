@@ -18,7 +18,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import nc_onemap as nc
 import be_order
-from scene_compass import true_compass
 
 CACHE, paths = be_order.CACHE, be_order.paths
 FETCH_NAMES = ('fema', 'soils', 'nearest_things', 'buildings_near', 'drive_distance', 'lidar_projects', 'lidar_tiles', 'dem13_tiles', 'cached_json', 's3_list', 'TNM')
@@ -33,8 +32,7 @@ def missing_hooks():
 
 def use_nc_film(v2):
     """Puts the North Carolina texts in the place of the Texas ones in film_v2 (this process only)."""
-    if not getattr(v2.shots, 'compass', False):
-        v2.shots = true_compass(v2.shots, {'A': 30})         # the town nearly straight ahead: its label then fits the 9:16 margins and never changes side
+    v2.TURN = {'A': 30}                                      # the town nearly straight ahead: its label then fits the 9:16 margins and never changes side
     v2.moments, v2.credits, v2.fact_check, v2.pick_total, v2.extra_show = nc.moments, nc.credits, nc.fact_check, nc.pick_total, nc.show_for
     v2.SHOT_OF.update(nc.V2_SHOTS)
     v2.DROP_ORDER[:] = nc.V2_DROP

@@ -21,7 +21,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import nl_pdok as nl
 import be_order
-from scene_compass import true_compass
 
 CACHE = be_order.CACHE
 BE_ORDER_NAMES = ('missing_hooks', 'film_v2_module', 'local_geo', 'flemish_masks', 'film_geo', 'paths', 'CACHE', 'FETCH_HOOKS', 'ORDER_HOOKS', 'FILM_HOOKS')
@@ -44,8 +43,7 @@ def use_dutch_film(v2):
     """Puts the Dutch texts in the place of the Texas ones in film_v2 (this process only)."""
     v2.moments, v2.credits, v2.built_up, v2.is_home, v2.fact_check = nl.moments, nl.credits_v2, nl.built_up, nl.is_home, nl.fact_check
     v2.pick_total, v2.extra_show = nl.pick_total, nl.show_for
-    if not getattr(v2.shots, 'compass', False):
-        v2.shots = true_compass(v2.shots, TURN)
+    v2.TURN = TURN
     v2.SPOT = nl.V2_SPOT
     v2.SHOT_OF.update(nl.V2_SHOTS)
     v2.DROP_ORDER[:] = nl.V2_DROP

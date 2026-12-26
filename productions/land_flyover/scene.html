@@ -103,7 +103,7 @@ document.body.style.setProperty('--u', PORT ? 1.55 : SQ ? 0.9 : 1.0);
 
 const VE = P.has('ve') ? +P.get('ve') : 1.3;   // vertical exaggeration
 // Photo stills (hero=1): a fixed camera given in the query instead of the film's orbit, a thin outline without glow,
-// no colour lift and real distance haze. hr = distance in parcel radii, hp = degrees down, hth = compass side the camera
+// no colour lift and real distance haze. hr = distance in parcel radii, hp = degrees down, hth = side the camera
 // stands on, hfov = lens, htx/hty = metres the aim point is moved east/north. Used by hero_photo.py.
 const num = (k, d) => P.has(k) ? +P.get(k) : d;
 const HERO = P.get('hero') ? { r: num('hr', 6), p: num('hp', 40), th: num('hth', 0), fov: num('hfov', 24), tx: num('htx', 0), ty: num('hty', 0),

@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fetch
 from legal_desc import clean_legal_desc, legal_desc_for_sheet
-from public_sample import private_terms, overlay_texts, sample_leaks
+from public_sample import private_terms, overlay_texts, sample_leaks, school_kind
 import film_v2
 import geopandas as gpd
 from shapely.geometry import mapping, Polygon, shape
@@ -304,7 +304,7 @@ def make_cards(f, public_sample=False):
     if home:
         # a house on a street: the nearest school says more than a septic rating (the soil facts stay on the sheet)
         if sch:
-            cards.append({'k': 'Nearest school', 'v': f"{sch[0][1]:.1f} mi", 's': f"{sch[0][0]} · straight line"})
+            cards.append({'k': 'Nearest school', 'v': f"{sch[0][1]:.1f} mi", 's': f"{school_kind(sch[0]) if public_sample else sch[0][0]} · straight line"})
         else:
             cards.append({'k': 'Home on the tax roll', 'v': money(f.get('imp_value') or 0), 's': f"Improvements · land {money(f.get('land_value') or 0)}"})
     elif so.get('status') == 'ok' and so.get('septic'):
@@ -351,7 +351,7 @@ def overlay(f, cards, public_sample=False):
     where = f" near {town['name']}" if town else ''
     if home and f.get('city'):          # a house inside a city: say the city of its address, not the nearest small town
         where = f" in {str(f['city']).title()}"
-        sub = [f"{sc[0][0]} {sc[0][1]:.1f} mi"] if sc else []
+        sub = [f"{school_kind(sc[0]) if public_sample else sc[0][0]} {sc[0][1]:.1f} mi"] if sc else []
     ov = {'loc': {'k': f"{f['county']} County, Texas", 't': ('Home on ' if home else '') + f"{acres_txt(f['gis_acres'])} acres" + where,
                     's': ' · '.join(sub) or f"{f['lat']:.4f}° N, {-f['lon']:.4f}° W"},
             'pin': f"{acres_txt(f['gis_acres'])}-acre lot" if home else f"{acres_txt(f['gis_acres'])} acres", 'cards': cards,

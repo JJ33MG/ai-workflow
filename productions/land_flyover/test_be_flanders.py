@@ -211,6 +211,12 @@ def test_public_sample_shows_no_street_number_key_or_price():
     assert 'kerkstraat' not in t and '45027' not in t and '9999' not in t and '€' not in t and '$' not in t
     assert [x for x in c if x['k'] == 'Street frontage'][0]['s'] == 'of street frontage · GRB road data'
     assert be.sample_leaks(ov, f) == []
+    # 26 Dec: a home names no school and no watercourse either (with the municipality they find the house); a customer's film does
+    pub, own2 = be.moments(f, True), be.moments(f)
+    names = ' | '.join(be.overlay_texts({'cards': pub})).lower()
+    assert 'molenbeek' not in names and 'voorbeeld,' not in names and 'primary school, in a straight line' in names and 'a 2nd-category watercourse' in names, names
+    assert sum('nearby' in l for l in be.sample_leaks({'cards': own2}, f)) >= 3
+    assert not any('nearby' in l for l in be.sample_leaks({'cards': be.moments(facts())}, facts()))          # open land may name its brook
     # a customer's own order names the street; the leak check catches each private thing
     own = be.overlay(f, be.make_cards(f))
     assert any('street name' in l for l in be.sample_leaks(own, f))
@@ -320,7 +326,7 @@ def test_v2_moments_are_metric_sourced_and_private():
     assert by['summary']['v'] == '1.85 ha in Voorbeeldgem, with 85 m of road frontage.'
     hm = {m['id']: m for m in be.moments(facts(home=True), public_sample=True)}
     assert hm['zoning']['s'] == 'Gewestplan: woongebied met landelijk karakter. Zoned for housing and for farms.' and hm['zoning']['v'] == 'Rural residential area'
-    assert hm['water']['labels'] == ['Molenbeek, 310 m'] and hm['school']['labels'] == ['School, 1.4 km'] and hm['frontage']['s'] == 'The side of the lot along the street.'
+    assert hm['water']['v'] == '310 m away' and hm['water']['labels'] == ['Watercourse, 310 m'] and hm['school']['labels'] == ['School, 1.4 km'] and hm['frontage']['s'] == 'The side of the lot along the street.'
     cr = be.credits_v2(facts(), 1.3)
     assert len(cr) == 3 and cr[0].startswith('Sources: Digitaal Vlaanderen (orthophoto 2026') and '1.3×' in cr[1] and 'P- or G-score' in cr[1]
     assert be.built_up(facts(home=True)) and not be.built_up(dict(facts(), near={'buildings_200m': 2})) and be.built_up(dict(facts(), near={'buildings_200m': 9}))
@@ -437,6 +443,31 @@ def test_masks_and_local_geo(tmp=None):
     assert px(m2, 0, -20)[0] > 200 and px(m2, 0, 35)[0] < 30 and px(m2, 0, 35)[1] > 200 and px(m2, 0, 35)[2] > 200
     import shutil; shutil.rmtree(d)
     assert be_order.film_geo(d, os.path.join(d, 'build'), sc) == {}                                # no geo.json: nothing to draw, no error
+
+
+def test_the_coarse_photo_never_carries_black_ground():
+    """26 Dec: fetch_ortho() painted the coarse photo black under the near one; the resampling mixed that black in and
+    drew a thin dark line across the fields. The ground is now left out (photo_tiles.py)."""
+    import io, tempfile
+    import numpy as np, rasterio
+    from PIL import Image
+    plan = {'native': {'res': 0.5, 'bbox': (100, 100, 200, 200), 'tiles': [((100, 100, 200, 200), 200, 200)]},
+            'mid': {'res': 1.0, 'tiles': [((0, 0, 300, 300), 300, 300)]}, 'outer': {'res': 3.0, 'tiles': [((-300, -300, 600, 600), 300, 300)]}}
+    def http(url, params=None, **k):
+        b = io.BytesIO(); Image.new('RGB', (params['width'], params['height']), (90, 120, 80)).save(b, 'TIFF'); return b.getvalue()
+    keep, d = be.http, tempfile.mkdtemp()
+    try:
+        be.http = http
+        be.fetch_ortho(plan, d, log=lambda *a: None)
+    finally:
+        be.http = keep
+    seen = np.zeros((300, 300), bool)
+    for n in os.listdir(os.path.join(d, 'img')):
+        with rasterio.open(os.path.join(d, 'img', n)) as r:
+            assert r.read().min() >= 80, n
+            x0, y0, x1, y1 = (int(v) for v in r.bounds)
+            seen[y0:y1, x0:x1] = True
+    assert seen.all()                                        # and no gap between the near photo and the coarse one
 
 
 def test_driver_finds_what_it_replaces():

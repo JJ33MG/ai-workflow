@@ -220,6 +220,19 @@ def test_public_sample_check_sees_every_private_fact():
     assert leaks('928 m² of garden') == [], 'a bare number is not the parcel'
 
 
+def test_a_home_sample_names_no_water_and_no_protected_area():
+    f = dict(facts(True), water={'name': 'Voorbeeldrivier', 'distance_m': 195.0}, nature_near={'name': 'Voorbeeldboezem', 'distance_m': 255.0}, nature=[],
+             heritage=[{'type': 'Rijksmonument', 'name': 'Hoeve Voorbeeld'}])
+    wrap = lambda ms: {'loc': {'k': ms[0]['k'], 't': ms[0]['v'], 's': ''}, 'cards': ms[1:-1], 'end': ms[-1]['v'], 'credit': [], 'public_sample': True}
+    pub = {m['id']: m for m in nl.moments(f, public_sample=True)}
+    assert nl.sample_leaks(wrap(list(pub.values())), f) == []
+    assert pub['water']['v'] == '195 m away' or '200 m away' == pub['water']['v'], pub['water']
+    assert pub['nature']['s'].startswith('A European protected area') and pub['heritage']['v'] == 'Rijksmonument'
+    assert not [x for x in nl.fact_check(wrap(list(pub.values())), f) if x.startswith(('water', 'nature'))]
+    assert sum('nearby' in x for x in nl.sample_leaks(wrap(nl.moments(f)), f)) >= 3
+    assert nl.sample_leaks({'loc': {}, 'cards': nl.make_cards(f, True), 'end': '', 'credit': []}, f) == []
+
+
 def test_cards_and_overlay_v1():
     for home in (False, True):
         f = facts(home)

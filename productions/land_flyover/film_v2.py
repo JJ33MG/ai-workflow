@@ -43,6 +43,8 @@ FT = 3.28084
 TYPE = {'land': {'src': 22, 'credit': 21, 'label': 27},
         'port': {'src': 26, 'credit': 26, 'label': 32},
         'sq': {'src': 25, 'credit': 25, 'label': 31}}
+TURN = {}               # {shot: degrees clockwise}: film a shot from another side (a region or an order sets it)
+MOUNTAIN = 0.2          # relief of at least this share of the lot's radius: a mountain side, never filmed from behind its crest
 SPOT = 0.0              # how much the ground far from a small lot between houses is darkened (0 = not at all; Flanders sets it)
 SPOT_RADIUS_M = 60.0    # a lot smaller than this gets the spot
 PHONE_W = {'land': 844, 'port': 390, 'sq': 390}
@@ -136,6 +138,7 @@ def need(m):
 # ---------------------------------------------------------------- the moments
 def moments(f, public_sample=False):
     """The film's texts in order: one fact each, in the words a careful estate agent would use."""
+    from public_sample import school_kind          # here: public_sample.py imports is_home() from this file
     home = is_home(f)
     near = f.get('near') or {}
     town = near.get('town')
@@ -166,7 +169,7 @@ def moments(f, public_sample=False):
         elif la:
             s = f'{la:.2f} acres on the deed' + vac
         else:
-            s = "by the county's mapped outline" + vac
+            s = "measured on the county's parcel map" + ('; no building on the tax roll' if vac else '')
         out.append({'id': 'size', 'k': 'Size', 'v': f'{ac} acres', 's': s, 'src': cad})
 
     fr = f.get('frontage_m') or 0
@@ -220,7 +223,8 @@ def moments(f, public_sample=False):
     sch = near.get('schools') or []
     if home:
         if sch:
-            out.append({'id': 'school', 'k': 'Nearest school', 'v': f'{miles(sch[0][1])} away', 's': f'{sch[0][0]}, in a straight line', 'src': 'Open places data (Overture Maps)'})
+            name = school_kind(sch[0]) if public_sample else sch[0][0]          # a home we publish: what it is, never its name
+            out.append({'id': 'school', 'k': 'Nearest school', 'v': f'{miles(sch[0][1])} away', 's': f'{name}, in a straight line', 'src': 'Open places data (Overture Maps)'})
     elif so.get('status') == 'ok' and so.get('septic'):
         br = so.get('bedrock_in')
         out.append({'id': 'septic', 'k': 'Soil for septic', 'v': so['septic'],
@@ -338,6 +342,13 @@ def bearing(xy):
     return math.degrees(math.atan2(xy[0], xy[1])) % 360
 
 
+def scene_az(compass):
+    """The compass side the camera stands on (0 = north, 90 = east) in the angle scene_v2.html uses: from the south and
+    the other way round (0 = south, 90 = east, 180 = north). The only place where the two meet (26 Dec: they did not, and
+    "north up" was south up in every film)."""
+    return round(180 - compass, 2)
+
+
 #        k = parcel radius as a share of the half frame is 1/k;   pitch open land;  pitch built-up
 SHOTS = {'A': dict(k=(6.0, 4.8), open=(50, 47), built=(64, 61), turn=5),
          'B': dict(k=(1.75, 1.62), open=(70, 67), built=(74, 71), turn=10),
@@ -347,8 +358,10 @@ SHOTS = {'A': dict(k=(6.0, 4.8), open=(50, 47), built=(64, 61), turn=5),
 
 
 def shots(ms, fmt, radius_m, tex_m, outer_m, built, town_xy=None, low_xy=None, relief_m=0.0, total=T_TOTAL):
-    """One continuous move per shot: start and end of distance r (m), pitch (degrees down) and az (compass side the
-    camera stands on). Rules: far with a long lens; never closer than the photo is sharp; never so far or flat that
+    """One continuous move per shot: start and end of distance r (m), pitch (degrees down) and az, the side the camera
+    stands on in the scene's own angle (scene_az()). Here everything is thought in compass sides. On a mountain side shot
+    D does not go round to the back (from behind the crest the lot hides and the shaded face fills the frame): it stands
+    30-42 degrees beside shot C, a little steeper. Rules: far with a long lens; never closer than the photo is sharp; never so far or flat that
     the edge of the scene shows; built-up: STEEP_MIN and HEIGHT_MIN."""
     w, h = FORMATS[fmt]
     v = math.radians(FOV[fmt] / 2)
@@ -375,6 +388,14 @@ def shots(ms, fmt, radius_m, tex_m, outer_m, built, town_xy=None, low_xy=None, r
         ends[0]['az'] = round(az0[s] % 360, 2); ends[1]['az'] = round(az0[s] % 360 + d['turn'], 2)
         out.append({'id': s, 'c0': c0, 'c1': c1, 'm0': round(max(0.0, c0 - DISSOLVE / 2), 3), 'm1': round(min(total, c1 + DISSOLVE / 2), 3),
                     'a': ends[0], 'b': ends[1], 'fov': FOV[fmt]})
+    by = {s['id']: s for s in out}
+    if relief_m >= MOUNTAIN * radius_m and 'C' in by and 'D' in by:
+        by['D']['a']['az'], by['D']['b']['az'] = by['C']['a']['az'] - 30, by['C']['a']['az'] - 42
+        for e in (by['D']['a'], by['D']['b']):
+            e['pitch'] = round(e['pitch'] + 6, 2)          # keeps most of the shaded valley behind the crest out of the frame
+    for s in out:
+        for e in (s['a'], s['b']):
+            e['az'] = scene_az(e['az'] + TURN.get(s['id'], 0))
     return out
 
 
@@ -464,7 +485,9 @@ def fact_check(ov, f):
     if 'septic' in by:
         want('septic', str((f.get('soil') or {}).get('septic')))
     if 'school' in by:
-        want('school', (f['near']['schools'][0][0]), 's')
+        from public_sample import school_kind
+        s0 = f['near']['schools'][0]
+        want('school', school_kind(s0) if ov.get('public_sample') else s0[0], 's'); want('school', miles(s0[1]))
     if 'value' in by and f.get('market_value'):
         want('value', money(f['market_value']))
     for m in all_moments(ov):

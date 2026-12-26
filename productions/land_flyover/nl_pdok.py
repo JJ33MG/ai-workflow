@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import be_flanders as be
 from photo_tiles import cut_out
+from public_sample import name_leaks
 
 BE_NAMES = ('dist_text', 'pct', 'tile_grid', 'share_by', 'front_pieces', 'sample_points', 'overlay_texts', '_norm', 'IMPERIAL', 'pick_total', '_listed',
             '_soft', 'V2_SPOT', 'V2_TOTAL', 'fix_text', 'frontage_reach')
@@ -393,6 +394,7 @@ def make_cards(f, public_sample=False):
     """The six cards of the old film look (v1): size, elevation (NAP), frontage, water safety, bestemming, then water
     or nature. Metric, English with the Dutch term."""
     home = is_home(f)
+    private = home and public_sample         # a home we publish: what is nearby and how far, never its name
     b = f.get('buildings') or {}
     cards = []
     if home:
@@ -419,10 +421,10 @@ def make_cards(f, public_sample=False):
     if (w.get('ditch_m') or 0) >= 10:
         cards.append({'k': 'Water (sloot)', 'v': f"≈ {dist_text(w['ditch_m'])}", 's': 'of the boundary runs along a ditch · BGT'})
     elif w.get('name') and (w.get('distance_m') or 9e9) <= 1000:
-        cards.append({'k': 'Water nearby', 'v': w['name'], 's': f"{dist_text(w['distance_m'])} away · TOP10NL"})
+        cards.append({'k': 'Water nearby', 'v': 'River or canal' if private else w['name'], 's': f"{dist_text(w['distance_m'])} away · TOP10NL"})
     elif f.get('nature_near'):
         n = f['nature_near']
-        cards.append({'k': 'Natura 2000', 'v': dist_text(n['distance_m']), 's': f"to {n['name']} · RVO"})
+        cards.append({'k': 'Natura 2000', 'v': dist_text(n['distance_m']), 's': 'to the nearest protected area · RVO' if private else f"to {n['name']} · RVO"})
     else:
         cards.append({'k': 'Water board', 'v': (f.get('water_board') or {}).get('name') or 'Not available', 's': 'waterschap · manages water level and dikes'})
     return cards
@@ -430,14 +432,15 @@ def make_cards(f, public_sample=False):
 
 def sample_leaks(ov, f):
     """Texts of a public sample that still show the street, the house number, the postcode, the village (woonplaats
-    or kadastrale gemeente, when it is not the municipality), the kadastrale aanduiding, or a value (WOZ, price)."""
-    adr = f.get('address') or {}
+    or kadastrale gemeente, when it is not the municipality), the kadastrale aanduiding, or a value (WOZ, price),
+    and for a home the name of the water, protected area or monument near it."""
+    adr, home = f.get('address') or {}, is_home(f)
     streets = {_norm(n) for n in list(f.get('access_roads') or []) + [f.get('access_road'), adr.get('street')] if n}
     muni = _norm(f.get('municipality') or '')
     places = {_norm(n) for n in (f.get('woonplaats'), f.get('kad_gemeente'), adr.get('town')) if n and _norm(n) != muni and _norm(n) not in muni.split()}
     sec, num, code = str(f.get('section') or '').lower(), str(f.get('parcel_number') or ''), str(f.get('kad_code') or '').lower()
     pc = re.sub(r'\s+', '', str(adr.get('postcode') or '')).lower()
-    leaks = []
+    leaks = name_leaks(overlay_texts(ov), f) if home else []
     for t in overlay_texts(ov):
         n = _norm(t)
         for s in sorted(streets):
@@ -489,6 +492,7 @@ def moments(f, public_sample=False):
     beside it, each with its source line. What the Netherlands has: the height against NAP, the building year from the
     BAG, the ditches, the dike and its protection zone, the bestemming with its building rules."""
     home = is_home(f)
+    private = home and public_sample         # a home we publish: what is nearby and how far, never its name
     town = f['municipality']
     cad = 'Kadastrale kaart (BRK), Kadaster'
     a = area_text(f['area_m2'])
@@ -540,8 +544,9 @@ def moments(f, public_sample=False):
         out.append({'id': 'water', 'k': 'Water · sloot', 'v': f"≈ {dist_text(w['ditch_m'])} of ditch", 's': 'Boundary that runs along a ditch (sloot).' + (f' Water board: {wb}.' if wb else ''),
                     'src': 'BGT water surfaces (PDOK)', 'labels': ['Ditch (sloot)']})
     elif w.get('name') and (w.get('distance_m') or 9e9) <= 1000:
-        out.append({'id': 'water', 'k': 'Water nearby', 'v': w['name'], 's': f"{dist_text(w['distance_m'])} from the boundary." + (f' Water board: {wb}.' if wb else ''),
-                    'src': 'TOP10NL (Kadaster)', 'labels': [f"{w['name']}, {dist_text(w['distance_m'])}"]})
+        out.append({'id': 'water', 'k': 'Water nearby', 'v': f"{dist_text(w['distance_m'])} away" if private else w['name'],
+                    's': ('A river or canal.' if private else f"{dist_text(w['distance_m'])} from the boundary.") + (f' Water board: {wb}.' if wb else ''),
+                    'src': 'TOP10NL (Kadaster)', 'labels': [f"{'Water' if private else w['name']}, {dist_text(w['distance_m'])}"]})
 
     # --- dikes: what the water boards' register says, never a rating
     ss = safety_summary(f)
@@ -568,13 +573,13 @@ def moments(f, public_sample=False):
     # --- nature and heritage
     if f.get('nature'):
         n = sorted(f['nature'], key=lambda x: -x['share'])[0]
-        out.append({'id': 'nature', 'k': 'Protected nature · Natura 2000', 'v': f"{pct(n['share'])} in Natura 2000", 's': f"{n['name']}: a European protected area.", 'src': 'Natura 2000 (RVO), PDOK'})
+        out.append({'id': 'nature', 'k': 'Protected nature · Natura 2000', 'v': f"{pct(n['share'])} in Natura 2000", 's': 'A European protected area.' if private else f"{n['name']}: a European protected area.", 'src': 'Natura 2000 (RVO), PDOK'})
     elif f.get('nature_near') and f['nature_near']['distance_m'] <= 1000:
         n = f['nature_near']
-        out.append({'id': 'nature', 'k': 'Natura 2000 nearby', 'v': f"{dist_text(n['distance_m'])} away", 's': f"{n['name']}, a European protected area. Matters for a permit (nitrogen).", 'src': 'Natura 2000 (RVO), PDOK'})
+        out.append({'id': 'nature', 'k': 'Natura 2000 nearby', 'v': f"{dist_text(n['distance_m'])} away", 's': ('A' if private else f"{n['name']}, a") + ' European protected area. Matters for a permit (nitrogen).', 'src': 'Natura 2000 (RVO), PDOK'})
     if f.get('heritage'):
         hh = f['heritage'][0]
-        out.append({'id': 'heritage', 'k': 'Heritage · erfgoed', 'v': hh['type'], 's': f"{hh['name']}." if hh.get('name') else 'Registered with the heritage agency.', 'src': 'Rijksdienst voor het Cultureel Erfgoed, PDOK'})
+        out.append({'id': 'heritage', 'k': 'Heritage · erfgoed', 'v': hh['type'], 's': f"{hh['name']}." if hh.get('name') and not private else 'Registered with the heritage agency.', 'src': 'Rijksdienst voor het Cultureel Erfgoed, PDOK'})
 
     # --- crop (land)
     c = f.get('crop')
@@ -681,7 +686,7 @@ def fact_check(ov, f):
                 want('zoning', pct(zm['share']), 's')
     w = f.get('water') or {}
     if 'water' in by:
-        want('water', dist_text(w['ditch_m']) if (w.get('ditch_m') or 0) >= 10 else w.get('name'))
+        want('water', dist_text(w['ditch_m']) if (w.get('ditch_m') or 0) >= 10 else dist_text(w['distance_m']) if ov.get('public_sample') and is_home(f) else w.get('name'))
     if 'built' in by:
         hh = _house(f)
         if not hh:
