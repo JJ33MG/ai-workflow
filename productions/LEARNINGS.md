@@ -462,6 +462,10 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   average = back to 2 a day, decision 29 Dec) and keep titles to ONE question. Night of 25 Dec made ep 61-65 on the
   optimiser's five arms: 61 short <=45 s (gold in one cube), 62 choice ending (every road in one line), 63 opening
   without "What if" (weight of a cloud), 64 disappears (oceans leave their salt), 65 body (body heat vs the Sun).
+- 26 Dec 2026 (stats 00:41 UTC): first day back at 2 a day on fixed hours (25 Dec). 12:45 DNA in one line 481 views after
+  ~13 h, 17:30 Earth as a basketball 158 after ~8 h. Before that, 22 Dec 1,024-1,149 per Short, 23-24 Dec (3-4 a day)
+  206-542 with one 1,012 (12:45). Too early to say the views recover: compare the 48 h numbers of 25-28 Dec on 30 Dec.
+  Both basketball-scale Shorts (Sun 292, Earth 158) are the weakest of their day: no third one. Ep 66 = the <= 45 s test.
 
 ## clipzss
 
