@@ -1,0 +1,25 @@
+{
+ "trip_id": "cmy3w3ed7007gs3ymk31bwrvt",
+ "shots": [
+  {
+   "name": "day1",
+   "day": 1,
+   "targets": {
+    "theDrive": "The drive#0",
+    "driveLine": "72 km#0",
+    "arrive": "Arrive and settle in Doolin#0",
+    "arriveTxt": "Arrive in Doolin, check in#0"
+   }
+  },
+  {
+   "name": "day2",
+   "day": 2,
+   "targets": {
+    "cliffs": "Visit the Cliffs of Moher#0",
+    "cliffsTxt": "Walk the clifftop trails#0",
+    "music": "Traditional Irish music session#0",
+    "musicTxt": "Enjoy live trad music#0"
+   }
+  }
+ ]
+}
