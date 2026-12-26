@@ -337,7 +337,7 @@ def overlay(f, cards, public_sample=False):
     sub = []
     if town:
         d = town.get('drive_mi')
-        sub.append(f"approx. {d:.0f} mi drive to {town['name']}" if d else f"{town['straight_mi']:.0f} mi from {town['name']} (straight line)")
+        sub.append(f"approx. {film_v2.miles(d)} drive to {town['name']}" if d else f"{town['straight_mi']:.0f} mi from {town['name']} (straight line)")
     sc = near.get('schools') or []
     if sc:
         sub.append(f"school ~{max(1, round(sc[0][1]))} mi")
@@ -414,7 +414,7 @@ def sheet_rows(f):
     town = near.get('town')
     tparts = []
     if town:
-        tparts.append(f"{town['name']} ≈ {town['drive_mi']:.0f} mi by road" if town.get('drive_mi') else f"{town['name']} {town['straight_mi']:.0f} mi (straight line)")
+        tparts.append(f"{town['name']} ≈ {film_v2.miles(town['drive_mi'])} by road" if town.get('drive_mi') else f"{town['name']} {town['straight_mi']:.0f} mi (straight line)")
     for n, d in (near.get('schools') or [])[:2]:
         tparts.append(f"{n} {d:.1f} mi")
     if near.get('grocery'):

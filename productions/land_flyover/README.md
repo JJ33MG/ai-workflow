@@ -215,6 +215,11 @@ three formats side by side (v1: about 1,700 s). One format alone takes about 12 
 **Development**: `--plan-only` stops after the frame checks and keeps the scene; `--only land` renders one format
 without teaser, sheet or QA.
 
+Open defect, Texas road frontage (found 26 Dec): `make_order.gather_facts()` counts every metre of boundary within 25 m of
+a centreline, so the first metres of the side lines too. Blanco says 820 ft; along the road it is about 730 ft. Llano says
+110 ft at the closed end of a lane that meets the lot's end side. `be_flanders.front_pieces()` (used by Flanders and North
+Carolina) solves the Blanco case, not the Llano one: a road that ends at the lot needs its own rule.
+
 What still looks made by a computer, and what it would take:
 - The ground is a photo draped over the height model: from the oblique shot trees and houses have no height of their
   own. Real 3D (photogrammetry tiles) is not free for Texas; lidar-derived tree and roof heights could be added.

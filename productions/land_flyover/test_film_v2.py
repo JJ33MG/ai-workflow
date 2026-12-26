@@ -220,6 +220,15 @@ def test_every_figure_is_checked_against_the_facts():
     assert any('together' in x for x in F.film_issues(o, LANDF))
 
 
+def test_the_sheet_and_the_film_round_the_way_to_town_alike():
+    """26 Dec: Blanco lies 6.5 miles away by road: the film said 7, the sheet 6."""
+    import make_order
+    for d, want in ((6.5, '7 miles'), (1.4, '1.4 miles')):
+        f = dict(LANDF, near=dict(LANDF['near'], town=dict(LANDF['near']['town'], drive_mi=d)))
+        row = [r[1] for r in make_order.sheet_rows(f) if r[0] == 'Town & schools'][0]
+        assert f'≈ {want} by road' in row and F.moments(f)[0]['labels'] == [f'Johnson City, {want} by road'], row
+
+
 def test_home_wording():
     by = {m['id']: m for m in F.moments(HOME)}
     assert by['title']['v'] == 'Home on 0.24 acres in Longview' and 'labels' not in by['title'] and 'septic' not in by
