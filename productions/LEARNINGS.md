@@ -139,6 +139,21 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   5 times (bm_lewis: 1 miss), "divers", "ditches", "fins", "funnel" were lost too. Fix that worked: write those
   words out of the spoken script (nest, people diving, lines, tiny streets) and keep them for title and description.
   For a non-native Kokoro voice, test the key noun of the episode first and choose the script's words by the voice.
+- 26 Dec (stats read 26 Dec 00:41 UTC; 3 subscribers, was 2): pufferfish (ep 3, public 25 Dec 17:00 UTC) 22 views and
+  1 like in its first 7.7 hours; zebra (ep 2, public 24 Dec 17:00 UTC) 4 views, 0 likes in 31.7 hours, and only 2 at the
+  same 7.7-hour age. So "I am a tiny fish. I built this." started 11x higher than the horse-coat hook, but on 22 against
+  2 views that is no proof: hook, voice, title and the channel's age all differ, and there is no retention or traffic
+  source yet. The crow (ep 1 remake) is still not posted. Judge hooks only from 3+ Shorts that are 48 h old.
+- **Hook log.** Ep 4 burrowing owl (26 Dec): "My front door is covered in poop." (spoken line 1, 1.9 s); picture: the
+  owl beside its hole with cow dung all around. Candidates: (1) this one; (2) "I am an owl. I decorate my home with cow
+  poop."; (3) "Other owls hunt for dinner. My dinner walks in."; (4) "This owl brings cow poop home. Every beetle knows
+  why."; (5) "Why would an owl put cow poop at its front door?". Picked (1): 7 plain words, first person, a strange
+  picture that asks "why?" (same shape as ep 3).
+- **Spanish voice (26 Dec, ep 4).** em_alex at pitch 1.0, speed 0.88: pocketsphinx got 89% of the final script's words
+  back (most misses are sound-alikes: beetles/Beatles, cow/cal, four/for). It runs "poop around" and "my bait is poop"
+  together (heard "put to the round", "school"): keep "poop" at the end of a phrase or before a clear consonant. ef_dora
+  scored the same 80% on the first draft but blurred "owl" and "beetles".
+- **Bars.** A bar of value 1.0 pushes its number against the header; use at most 0.88 and scale the others with it.
 
 ## The Sticks
 

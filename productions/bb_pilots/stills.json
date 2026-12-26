@@ -172,5 +172,77 @@
   "prompt": "A small spotted brown pufferfish hovering alone above a completely flat, empty, pale sandy sea floor, looking at the empty sand ahead, wide shot, clear blue water, a slightly comic lonely mood.",
   "episode": 3,
   "cents": 2
+ },
+ "wl04_beetle": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-8e571ece148e8756.jpg",
+  "prompt": "Extreme close-up of one shiny black dung beetle standing on a crumbly brown lump of dry dung, strong legs, fan-shaped little antennae raised, facing the viewer, blurred grass behind, warm light.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_carry": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-c3538af17f7b0542.jpg",
+  "prompt": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows walking through short grass carrying one small crumbly brown lump of dry cow dung in its beak, two cows grazing far in the background, warm light, comic determined walk, side view.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_come": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-8417cdbf8e478ad4.jpg",
+  "prompt": "Five shiny black dung beetles walking in a line over pale sand toward the round dark entrance hole of a burrow with crumbly brown dung lumps around it, low macro angle from behind the beetles, warm light.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_door": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-8290fdef88752929.jpg",
+  "prompt": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows standing proudly right beside the round dark entrance hole of its burrow in dry sandy grassland, many crumbly dry brown cow dung lumps scattered on the sand all around the hole, the owl looking straight at the viewer, low camera angle, golden evening light, slightly comic.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_eat": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-6420047ae075015f.jpg",
+  "prompt": "Close-up of a small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows holding one whole shiny black beetle in its beak, happy satisfied look, golden grassland behind.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_field": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-f760bd3aa1059350.jpg",
+  "prompt": "Wide open flat grassland of the South American pampas at golden hour, short dry grass, big sky, one round burrow hole in a low sand mound in the foreground, quiet, no animals.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_fisher": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-e875d1b6beb06106.jpg",
+  "prompt": "A fisherman with a straw hat sitting calmly on a wooden pier holding a fishing rod, the line in a quiet lake, seen from the front side, warm evening light, upper body large in the picture.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_hole": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-22df15f235c04ceb.jpg",
+  "prompt": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows peeking out of a clean round burrow hole in bare pale sand, only its head and shoulders visible, no dung, clean empty sand around the hole, short dry grass, soft morning light.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_owl": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-02781edceb7caf84.jpg",
+  "prompt": "Close-up portrait of a small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows, staring straight at the viewer with a serious, slightly offended funny look, head a little tilted, blurred golden grassland behind.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_smell": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-11a6c1d494be5d6c.jpg",
+  "prompt": "A shiny black dung beetle on sandy ground with raised antennae, thin glowing golden scent ribbons drifting through the air toward it from a brown lump of dung in the background, macro view, dusk light.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_test": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-64bc7692f555c0ea.jpg",
+  "prompt": "A field scientist in a khaki shirt and hat kneeling in dry grassland writing in a notebook, a few metres away a small brown burrowing owl beside its round burrow hole watches the scientist curiously, warm daylight.",
+  "episode": 4,
+  "cents": 2
+ },
+ "wl04_wait": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-ff3e93eeb5e927a6.jpg",
+  "prompt": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows standing very upright and patient on a little mound of sand beside its burrow hole at sunrise, full body with long legs visible, looking down at the ground, wide grassland behind.",
+  "episode": 4,
+  "cents": 2
  }
 }

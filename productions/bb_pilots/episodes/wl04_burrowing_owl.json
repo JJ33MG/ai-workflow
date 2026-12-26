@@ -1,0 +1,497 @@
+{
+ "n": 4,
+ "slug": "burrowing_owl",
+ "title": "Why this owl puts poop at its front door",
+ "checked": "26 Dec 2026 (facts and first-person script)",
+ "ytTitle": "Why is this owl's front door covered in poop? #shorts",
+ "hashtags": [
+  "animals",
+  "science",
+  "owl"
+ ],
+ "tags": "burrowing owl, owl, owls, owl poop, dung beetle, dung beetles, owl uses tools, animal tool use, south america, pampas, animal behavior, animal science, why do animals, wild logic, science",
+ "hooks": [
+  "My front door is covered in poop.",
+  "I am an owl. I decorate my home with cow poop.",
+  "Other owls hunt for dinner. My dinner walks in.",
+  "This owl brings cow poop home. Every beetle knows why.",
+  "Why would an owl put cow poop at its front door?"
+ ],
+ "description": "This owl's front door is covered in poop. A burrowing owl explains it in its own words: what is the poop good for?\n\nBurrowing owls are small owls that live in holes in the ground, in North and South America. They collect animal poop, like cow poop, and drop it around the entrance of their home.\n\nHow it works, step by step:\n1. The poop is at the owl's door.\n2. Dung beetles smell it. A dung beetle is a beetle that eats poop.\n3. The beetles come to the door.\n4. The owl is waiting there, and eats them.\n\nIt is like fishing: the poop brings the beetles, like a worm brings the fish.\n\nDoes it really work? In 2004, scientists compared owl homes with and without poop. With poop, the owls ate about 10 times more dung beetles.",
+ "analogy": "fishing: the poop brings the beetles to the owl, like a worm on a hook brings the fish to the fisherman",
+ "facts": [
+  {
+   "text": "The burrowing owl (Athene cunicularia) is a small owl that nests in burrows (holes in the ground); it lives in North and South America, down to Argentina",
+   "sources": [
+    "BirdLife International, species factsheet Burrowing Owl (Athene cunicularia)",
+    "Journal of Raptor Research: Baladrón et al. 2021, \"Nest Dimensions, Burrow-Lining, and Decoration Behavior of Burrowing Owls in the Pampas\""
+   ]
+  },
+  {
+   "text": "Burrowing owls collect the dung (poop) of mammals such as cows and scatter it around the entrance of their burrow",
+   "sources": [
+    "Nature: Levey, Duncan & Levins 2004, \"Animal behaviour: Use of dung as a tool by burrowing owls\" (doi 10.1038/431039a)",
+    "University of Florida News, \"Scientists: burrowing owls use dung to 'fish' for beetles\" (Sept 2004)",
+    "Animal Behaviour: Smith & Conway 2007, \"Use of mammal manure by nesting burrowing owls: a test of four functional hypotheses\" (USGS)"
+   ]
+  },
+  {
+   "text": "Dung beetles are beetles that eat dung, and most find it by smell",
+   "sources": [
+    "Natural History Museum London, \"How dung beetles keep the world clean\"",
+    "Wikipedia, \"Dung beetle\""
+   ]
+  },
+  {
+   "text": "The dung works as bait: it attracts dung beetles to the burrow, and the owls eat them; the owls sit and wait at the burrow like fishermen. (The researchers do not claim that the owls plan this consciously; the script does not say so either)",
+   "sources": [
+    "Nature: Levey, Duncan & Levins 2004, \"Animal behaviour: Use of dung as a tool by burrowing owls\" (doi 10.1038/431039a)",
+    "University of Florida News, \"Scientists: burrowing owls use dung to 'fish' for beetles\" (Sept 2004)",
+    "Animal Behaviour: Smith & Conway 2007, \"Use of mammal manure by nesting burrowing owls: a test of four functional hypotheses\" (USGS)"
+   ]
+  },
+  {
+   "text": "Field experiment in Florida with real owls (published 2004): when dung was present at the burrows, the owls ate about ten times more dung beetles than when it was not",
+   "sources": [
+    "Nature: Levey, Duncan & Levins 2004, \"Animal behaviour: Use of dung as a tool by burrowing owls\" (doi 10.1038/431039a)",
+    "University of Florida News, \"Scientists: burrowing owls use dung to 'fish' for beetles\" (Sept 2004)",
+    "Scientific American, \"Cunning Owls Bait Beetle Prey\""
+   ]
+  }
+ ],
+ "music": 871,
+ "backdrop": "wl04_field",
+ "images": {
+  "wl04_door": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows standing proudly right beside the round dark entrance hole of its burrow in dry sandy grassland, many crumbly dry brown cow dung lumps scattered on the sand all around the hole, the owl looking straight at the viewer, low camera angle, golden evening light, slightly comic.",
+  "wl04_owl": "Close-up portrait of a small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows, staring straight at the viewer with a serious, slightly offended funny look, head a little tilted, blurred golden grassland behind.",
+  "wl04_hole": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows peeking out of a clean round burrow hole in bare pale sand, only its head and shoulders visible, no dung, clean empty sand around the hole, short dry grass, soft morning light.",
+  "wl04_carry": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows walking through short grass carrying one small crumbly brown lump of dry cow dung in its beak, two cows grazing far in the background, warm light, comic determined walk, side view.",
+  "wl04_beetle": "Extreme close-up of one shiny black dung beetle standing on a crumbly brown lump of dry dung, strong legs, fan-shaped little antennae raised, facing the viewer, blurred grass behind, warm light.",
+  "wl04_smell": "A shiny black dung beetle on sandy ground with raised antennae, thin glowing golden scent ribbons drifting through the air toward it from a brown lump of dung in the background, macro view, dusk light.",
+  "wl04_come": "Five shiny black dung beetles walking in a line over pale sand toward the round dark entrance hole of a burrow with crumbly brown dung lumps around it, low macro angle from behind the beetles, warm light.",
+  "wl04_wait": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows standing very upright and patient on a little mound of sand beside its burrow hole at sunrise, full body with long legs visible, looking down at the ground, wide grassland behind.",
+  "wl04_eat": "Close-up of a small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows holding one whole shiny black beetle in its beak, happy satisfied look, golden grassland behind.",
+  "wl04_test": "A field scientist in a khaki shirt and hat kneeling in dry grassland writing in a notebook, a few metres away a small brown burrowing owl beside its round burrow hole watches the scientist curiously, warm daylight.",
+  "wl04_field": "Wide open flat grassland of the South American pampas at golden hour, short dry grass, big sky, one round burrow hole in a low sand mound in the foreground, quiet, no animals.",
+  "wl04_fisher": "A fisherman with a straw hat sitting calmly on a wooden pier holding a fishing rod, the line in a quiet lake, seen from the front side, warm evening light, upper body large in the picture."
+ },
+ "icons": {
+  "door": [
+   "wl04_door",
+   [
+    100,
+    400,
+    660,
+    960
+   ]
+  ],
+  "smell": [
+   "wl04_smell",
+   [
+    130,
+    500,
+    650,
+    1020
+   ]
+  ],
+  "come": [
+   "wl04_come",
+   [
+    130,
+    330,
+    590,
+    790
+   ]
+  ],
+  "eat": [
+   "wl04_eat",
+   [
+    200,
+    330,
+    560,
+    690
+   ]
+  ],
+  "fisher": [
+   "wl04_fisher",
+   [
+    80,
+    210,
+    620,
+    750
+   ]
+  ],
+  "owl": [
+   "wl04_owl",
+   [
+    140,
+    230,
+    620,
+    710
+   ]
+  ]
+ },
+ "diagrams": {
+  "beetle": {
+   "type": "definition",
+   "term": "DUNG BEETLE",
+   "bg": "wl04_beetle",
+   "rows": [
+    "dung = animal poop",
+    "a beetle that eats poop"
+   ],
+   "result": "and I eat the beetle"
+  },
+  "steps": {
+   "type": "steps",
+   "header": "HOW I GET DINNER",
+   "recapHeader": "POOP BRINGS MY DINNER",
+   "banner": "DINNER COMES TO ME",
+   "steps": [
+    {
+     "icon": "door",
+     "label": "The poop is at my door"
+    },
+    {
+     "icon": "smell",
+     "label": "The beetles smell it"
+    },
+    {
+     "icon": "come",
+     "label": "They come to my door"
+    },
+    {
+     "icon": "eat",
+     "label": "I wait and eat them"
+    }
+   ]
+  },
+  "fishing": {
+   "type": "compare",
+   "header": "IT IS LIKE FISHING",
+   "items": [
+    {
+     "icon": "fisher",
+     "label": "Fisherman",
+     "color": "white",
+     "sub": "worm → fish"
+    },
+    {
+     "icon": "owl",
+     "label": "Me",
+     "color": "gold",
+     "sub": "poop → beetles"
+    }
+   ]
+  },
+  "bars": {
+   "type": "bars",
+   "header": "DUNG BEETLES EATEN",
+   "bars": [
+    {
+     "label": "No poop",
+     "value": 0.088,
+     "big": "1x",
+     "small": "beetles"
+    },
+    {
+     "label": "With poop",
+     "value": 0.88,
+     "big": "10x",
+     "small": "beetles"
+    }
+   ]
+  },
+  "why": {
+   "type": "chain",
+   "header": "WHY IT HELPS ME",
+   "boxes": [
+    [
+     "Poop",
+     "at my door",
+     "gold"
+    ],
+    [
+     "Beetles",
+     "come to me",
+     "white"
+    ],
+    [
+     "I eat more",
+     "free delivery",
+     "green"
+    ]
+   ]
+  }
+ },
+ "lines": [
+  {
+   "say": "My front door is covered in poop.",
+   "cap": "My front door is *covered in poop.*",
+   "shots": [
+    [
+     "img",
+     "wl04_door",
+     {
+      "move": "out"
+     }
+    ]
+   ],
+   "pause": 0.72
+  },
+  {
+   "say": "Gross? Maybe. But it gets me dinner.",
+   "cap": "Gross? Maybe. But it gets me *dinner.*",
+   "shots": [
+    [
+     "img",
+     "wl04_owl",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.77
+  },
+  {
+   "say": "I am a small owl.",
+   "cap": "I am a *small owl.*",
+   "shots": [
+    [
+     "img",
+     "wl04_wait",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.62
+  },
+  {
+   "say": "My home is a hole in the ground.",
+   "cap": "My home is a *hole in the ground.*",
+   "shots": [
+    [
+     "img",
+     "wl04_hole",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.72
+  },
+  {
+   "say": "I collect cow poop, and drop it outside.",
+   "cap": "I collect *cow poop*, and drop it outside.",
+   "shots": [
+    [
+     "img",
+     "wl04_carry",
+     {
+      "move": "left"
+     }
+    ]
+   ],
+   "pause": 0.72
+  },
+  {
+   "say": "Why? Because of this animal: the dung beetle.",
+   "cap": "Why? Because of this animal: the *dung beetle.*",
+   "shots": [
+    [
+     "img",
+     "wl04_beetle",
+     {
+      "move": "in",
+      "flash": 1
+     }
+    ]
+   ],
+   "pause": 0.67
+  },
+  {
+   "say": "A dung beetle is a beetle that eats poop.",
+   "cap": "*Dung beetle* = a beetle that eats poop.",
+   "shots": [
+    [
+     "dia",
+     "beetle",
+     null
+    ]
+   ],
+   "pause": 1.07
+  },
+  {
+   "say": "So how does it work?",
+   "cap": "So *how* does it work?",
+   "shots": [
+    [
+     "img",
+     "wl04_door",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.72
+  },
+  {
+   "say": "One. The poop is at my door.",
+   "cap": "1. The poop is *at my door.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     1
+    ]
+   ],
+   "pause": 0.82
+  },
+  {
+   "say": "Two. The beetles smell it.",
+   "cap": "2. The beetles *smell it.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     2
+    ]
+   ],
+   "pause": 0.87
+  },
+  {
+   "say": "Three. They come to my door.",
+   "cap": "3. They *come to my door.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     3
+    ]
+   ],
+   "pause": 0.87
+  },
+  {
+   "say": "Four. I am waiting, and I eat them.",
+   "cap": "4. I am waiting, and I *eat them.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     4
+    ]
+   ],
+   "pause": 0.92
+  },
+  {
+   "say": "It is like fishing. The beetles are my fish.",
+   "cap": "It is like *fishing.* The beetles are my fish.",
+   "shots": [
+    [
+     "dia",
+     "fishing",
+     null
+    ]
+   ],
+   "pause": 0.97
+  },
+  {
+   "say": "Scientists tested this with real owls.",
+   "cap": "Scientists *tested this* with real owls.",
+   "shots": [
+    [
+     "img",
+     "wl04_test",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.67
+  },
+  {
+   "say": "Some owls had poop at home. Some did not.",
+   "cap": "Some owls *had poop* at home. Some *did not.*",
+   "shots": [
+    [
+     "img",
+     "wl04_door",
+     {
+      "move": "in"
+     }
+    ],
+    [
+     "img",
+     "wl04_hole",
+     {
+      "move": "out"
+     }
+    ]
+   ],
+   "pause": 0.72
+  },
+  {
+   "say": "With poop, we ate ten times more dung beetles.",
+   "cap": "With poop, we ate *10 times more* dung beetles.",
+   "shots": [
+    [
+     "dia",
+     "bars",
+     2
+    ]
+   ],
+   "pause": 1.07
+  },
+  {
+   "say": "So my dinner comes to me. Free delivery.",
+   "cap": "So my dinner *comes to me.* Free delivery.",
+   "shots": [
+    [
+     "dia",
+     "why",
+     null
+    ]
+   ],
+   "pause": 1.27
+  },
+  {
+   "say": "Remember: the smell brings dinner to my door.",
+   "cap": "Remember: the *smell* brings dinner to my door.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     "recap"
+    ],
+    [
+     "img",
+     "wl04_eat",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.77
+  },
+  {
+   "say": "Which animal should talk next?",
+   "cap": "Which animal should talk *next?*",
+   "shots": [
+    [
+     "img",
+     "wl04_owl",
+     {
+      "move": "out"
+     }
+    ]
+   ]
+  }
+ ],
+ "narrator": {
+  "voice": "em_alex",
+  "pitch": 1.0,
+  "speed": 0.88,
+  "accentNote": "Spanish: burrowing owls live across the Americas, down to Argentina, where people speak Spanish. em_alex (male Spanish Kokoro voice), pitch 1.0, speed 0.88."
+ }
+}
