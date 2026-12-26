@@ -414,6 +414,12 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   slot fix of 24 Dec, first upload 25 Dec 12:15), so no YouTube read yet. Tonight's 4 stories (51-54) keep the
   trade-off opening with a surprising comparison of two costs from the trip page, in regions with no RoamGem video:
   Tuscany (Val d'Orcia), Romania (Transfagarasan), Scotland (Glencoe), Czechia (Cesky Krumlov).
+- 26 Dec 2026 (stats 03:48 UTC): the first two story reels on YouTube beat the old formats clearly: "I let an app plan my
+  trip to Cinque Terre. Look what it found." 135 views in 17 h, "Everyone goes to Lago di Braies. 11 km away is this."
+  107 in 9 h, against 5-39 for the vignette/toll shorts of 19-22 Dec. Both openings are about the DISCOVERY, not a price:
+  make more of those two hooks, fewer about petrol, toll and stickers. Ads day 4: story-grindelwald 510 clicks, 0 trips
+  (EUR 16.42); story-dolomites 119 clicks, 3 trips (EUR 9.27): the price hook gets clicks, not planners. 13 stories wait
+  in the library, so 2 a night instead of 4 until fewer than 8 wait.
 
 ## What If
 
