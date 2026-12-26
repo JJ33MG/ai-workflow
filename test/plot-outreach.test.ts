@@ -95,6 +95,11 @@ describe("draft checks", () => {
     ["another site", "See https://example.org/x", /link/],
     ["two links", "https://plotflight.com/pricing and https://plotflight.com/order", /link/],
   ])("refuses %s", (_n, extra, re) => expect(issues({ body: `${BODY}\n\n${extra}` }).join(" | ")).toMatch(re));
+  it("lets a mail say honestly that it is not drone footage, and still refuses the claim that we fly", () => {
+    const about = (line: string) => issues({ body: `${BODY}\n\n${line}` }).filter((x: string) => /drone/.test(x));
+    for (const ok of ["It is not drone footage.", "The picture is not from a drone.", "It was not made with a drone."]) expect(about(ok), ok).toEqual([]);
+    for (const bad of ["Our drone films your land.", "You get drone footage."]) expect(about(bad), bad).toHaveLength(1);
+  });
   it("24 hours only counted from payment", () => {
     expect(issues({ body: BODY.replace("within 24 hours of payment", "within 24 hours") }).join()).toMatch(/24 uur/);
   });

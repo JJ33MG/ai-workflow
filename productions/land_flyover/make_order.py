@@ -3,7 +3,7 @@
 
   python3 make_order.py --prop-id 22548 --county Blanco --out out/22548/
   python3 make_order.py --lat 30.1668 --lon -98.4136 --out out/x/            (county from the point)
-  python3 make_order.py --prop-id 22548 --county 48031 --out out/p/ --still-only   (free preview: 1 watermarked still)
+  python3 make_order.py --prop-id 22548 --county 48031 --out out/p/ --still-only   (free preview: 1 watermarked still, free_still.py)
 
 Outputs in --out: flyover_16x9.mp4, flyover_9x16.mp4, flyover_square.mp4, *_send.mp4 (~25 MB), teaser_9x16.mp4 (15 s),
 stills/still_1..5.jpg, property_sheet.pdf, facts.json, checks_*.json, qa.json, timing.json, contact_sheet.jpg.
@@ -18,6 +18,7 @@ from customer_text import WILDFIRE, UNAVAILABLE
 from legal_desc import clean_legal_desc, legal_desc_for_sheet
 from public_sample import private_terms, overlay_texts, sample_leaks, school_kind
 import film_v2
+import free_still
 import us_frontage
 import geopandas as gpd
 from shapely.geometry import mapping, Polygon, shape
@@ -463,6 +464,7 @@ def main():
     ap.add_argument('--out', required=True); ap.add_argument('--still-only', action='store_true'); ap.add_argument('--keep', action='store_true')
     ap.add_argument('--reuse', action='store_true', help='reuse the scene build of an earlier --keep run (development)')
     ap.add_argument('--public-sample', action='store_true', help='a flyover we publish as a marketing example: no street name and no value or tax in the video (cards, title, credits); the sheet is unchanged and stays private')
+    ap.add_argument('--built-up', action='store_true', help='with --still-only: a home or a lot between houses, filmed steeply')
     ap.add_argument('--hero-zoom', type=float, help='zoom-out of the second hero set (default: from the photo resolution)')
     ap.add_argument('--scene-only', action='store_true', help='build and keep the scene (work/<out>_hero/build) and render nothing; hero_photo.py films it')
     ap.add_argument('--look', choices=['v2', 'v1'], default='v2', help='v2 (default): the edited film, 5 shots, one fact at a time, shown on the land (film_v2.py, scene_v2.html); v1: the old orbit with six cards')
@@ -473,14 +475,15 @@ def main():
     if not (a.prop_id and a.county) and not (a.lat is not None and a.lon is not None):
         ap.error('give --prop-id with --county, or --lat and --lon')
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
+    if a.scene_only or a.still_only:
+        a.hero_only = True
     if a.scene_only:
-        a.hero_only = a.keep = True
-    work = os.path.join(fetch.CACHE, 'work', os.path.basename(out.rstrip('/')) + ('_pv' if a.still_only else '_hero' if a.hero_only and not a.reuse else ''))
+        a.keep = True
+    work = os.path.join(fetch.CACHE, 'work', os.path.basename(out.rstrip('/')) + ('_hero' if a.hero_only and not a.reuse else ''))
     raw, build = os.path.join(work, 'raw'), os.path.join(work, 'build')
     os.makedirs(raw, exist_ok=True); os.makedirs(build, exist_ok=True)
     t_all = time.time()
-    preview = a.still_only
-    V2 = a.look == 'v2' and not preview and not a.hero_only
+    V2 = a.look == 'v2' and not a.hero_only
     only = [x for x in (a.only or '').split(',') if x in FORMATS] or list(FORMATS)
 
     with step('parcel'):
@@ -498,7 +501,7 @@ def main():
         rp = max(math.hypot(x - cu.x, y - cu.y) for x, y in poly_utm.exterior.coords)
         print(f'   parcel {row.get("PROP_ID")} county {fips} {poly_utm.area / 4046.86:.1f} ac radius {rp:.0f} m')
 
-    L1 = max(1500.0, 4.5 * rp); OUTER = L1 * 1.8 if preview else max(6400.0, 10 * rp)
+    L1 = max(1500.0, 4.5 * rp); OUTER = max(6400.0, 10 * rp)
     with step('imagery+dem'):
         plan, imeta = fetch.plan_imagery(lon, lat, L1, OUTER)
         reuse = a.reuse and os.path.exists(os.path.join(build, 'mesh.bin'))
@@ -511,7 +514,7 @@ def main():
         dlon = (OUTER + 800) / (111320 * math.cos(math.radians(lat))); dlat = (OUTER + 800) / 110540
         dem13 = fetch.dem13_tiles(lon - dlon, lat - dlat, lon + dlon, lat + dlat)
         print(f"   imagery {imeta} ({len(plan['fine_tiles'])}+{len(plan.get('outer_tiles', []))} tiles), lidar {len(lidar)} tiles, dem13 {len(dem13)}")
-    order = {'poly_ll': mapping(poly_ll), 'epsg': epsg, 'lidar': lidar, 'dem13': dem13, 'mode': 'preview' if preview else 'full'}
+    order = {'poly_ll': mapping(poly_ll), 'epsg': epsg, 'lidar': lidar, 'dem13': dem13, 'mode': 'full'}
     json.dump(order, open(os.path.join(work, 'order.json'), 'w'))
     with step('prep'):
         if not (a.reuse and os.path.exists(os.path.join(build, 'mesh.bin'))):
@@ -548,6 +551,12 @@ def main():
             shutil.rmtree(raw, ignore_errors=True)      # the downloads are large; the built scene is all a still needs
             print('scene:', build, TIMING)
             return
+        if a.still_only:
+            with step('free still'):
+                free_still.make(build, os.path.join(out, 'preview_still.jpg'), a.built_up)
+            if not a.keep:
+                shutil.rmtree(work, ignore_errors=True)
+            return
         with step('hero stills'):
             heroes()
         if not a.keep:
@@ -556,11 +565,9 @@ def main():
         return
 
     with step('facts'):
-        f = gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, preview)
+        f = gather_facts(row, fips, epsg, poly_utm, poly_ll, lon, lat, sc, False)
         geo = f.pop('_geo', {})
-        if preview:
-            ov = EMPTY_OV
-        elif V2:
+        if V2:
             geo['flood_mask'] = land_mask(build, sc, geo.pop('sfha', None))
             ov = film_v2.build(f, sc, geo, a.public_sample)
             leaks = sample_leaks(ov, f) if a.public_sample else []
@@ -572,21 +579,9 @@ def main():
         else:
             ov = overlay(f, make_cards(f, a.public_sample), a.public_sample)
         json.dump(ov, open(os.path.join(build, 'overlay.json'), 'w'))
-        if not preview:                 # what the video says, kept with the order: qa.py checks a public sample against it
-            json.dump(ov, open(os.path.join(out, 'overlay.json'), 'w'), indent=1, ensure_ascii=False)
+        # what the video says, kept with the order: qa.py checks a public sample against it
+        json.dump(ov, open(os.path.join(out, 'overlay.json'), 'w'), indent=1, ensure_ascii=False)
         json.dump(f, open(os.path.join(out, 'facts.json'), 'w'), indent=1, default=str)
-
-    if preview:
-        with step('preview still'):
-            sd = os.path.join(work, 'st'); os.makedirs(sd, exist_ok=True)
-            run(['node', R, 'stills', '1920', '1080', '22', sd, build, '&clean=1&still=1&wm=1&jpg=1&aa=0'], env=env)
-            shutil.move(os.path.join(sd, 'still_1920x1080_0022.jpg'), os.path.join(out, 'preview_still.jpg'))
-        TIMING['total'] = round(time.time() - t_all, 1)
-        json.dump(TIMING, open(os.path.join(out, 'timing.json'), 'w'), indent=1)
-        if not a.keep:
-            shutil.rmtree(work, ignore_errors=True)
-        print('preview:', os.path.join(out, 'preview_still.jpg'), TIMING)
-        return
 
     # frame checks with automatic re-framing
     params = {}

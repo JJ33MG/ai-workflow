@@ -5,6 +5,12 @@ kalender en in het dashboard, en streep het hier af. Nieuwe ideeën komen ondera
 geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, RoamGem pas live na Jarnes akkoord, niet
 pushen tussen 01:00 en 06:30 (Brain).
 
+## Nu (26 dec, PlotFlight)
+- [x] De drie Europese films in helder Engels live; /free-preview live met een voorbeeldbeeld; het gratis beeld heeft de fotostijl van de site (`free_still.py`: Texas via `make_order.py --still-only`, NC/BE/NL na hun eigen script met `--no-sheet`). Camera steil over vlak of bebouwd land; altijd eerst zelf bekijken.
+- [ ] Eerste mailgroep VS: 29 kantoren op een shortlist (niet geverifieerd), 14 met een adres; begin met info@/office@. Drie tekstvarianten A/B klaar, C afgekeurd (onderwerp lijkt een vraag van een koper). Wacht op toegang tot hun sites (hosts), de mailbox en het postadres.
+- [ ] 10 gratis voorbeeldvideo's voor VS-listings, pas als de listing op de eigen site van het kantoor gelezen is.
+- [ ] Bing-code voor plotflight.com, crashexplainer.com en roamgem.com (Jarne)
+
 ## Nu (24 dec, Jarne 23 dec: "blijf nadenken totdat ze mij op zijn minst 5 ideeën geven die erdoor geraken; stop niet tot dat erdoor is")
 
 - [x] (24 dec nacht) PlotFlight gebouwd: bedrijf in de Brain, site (17 pagina's, stijl "From above", SEO- en staatspagina's) op /plotflight/ en straks plotflight.com, bestelpad met bevestiging, betaallink-mail en levering per mail, dashboardpagina, Jarnes stappen in Mijn to-do. Review: bundelbestellingen werden geweigerd (formulier en server oneens): opgelost + test die het formulier van de site leest; echte voorbeeldfiche op de site. Daarna (Jarne: "voer ze uit"): listing kit +$29, makelaarsplan $149/maand, gratis voorproefje (10 per dag), Texas eerst, grond eerst. Crash Explainer: bevestigings- en leveringsmail aan het kantoor (ontbrak).

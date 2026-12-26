@@ -120,7 +120,7 @@ const CLAIMS: [RegExp, string][] = [
   [/\d\s?(%|percent\b|x (more|faster|as)\b)/i, "percentage of factor"],
   [/survey[- ](accurate|grade|precise|exact|quality)|\b(exact|precise|legal) (boundar|property line)/i, "nauwkeurigheid van een landmeter"],
 ];
-const NO_DRONE = /\b(without (a |any )?|no |not a |drone[- ]free|instead of (a )?)(drone)?( (footage|video|flight|pilot))?/gi;
+const NO_DRONE = /\b(without (a |any )?|no |not (from |made with )?(a )?|drone[- ]free|instead of (a )?)(drone)?( (footage|video|flight|pilot))?/gi;
 const LINKS = /\b(?:https?:\/\/|www\.)[^\s)>"\]]+|\b[a-z0-9-]+\.(?:com|net|org|land|io|co|be|eu)\b[^\s)>"\]]*/gi;
 const NUMBER = /\$?\d[\d,]*(?:\.\d+)?/g;
 const plainNumber = (n: string) => n.replace(/[$,]/g, "").replace(/\.0+$/, "");
