@@ -291,11 +291,44 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
   const mainOf = (h: string) => h.slice(h.indexOf("<main"), h.indexOf("</main>"));
   const fileOf = (u: string) => { const rel = sitePathFor(u.split("#")[0]); return rel ? `${SITE}/${rel}` : null; };
 
-  it("is the 18 pages of the sitemap plus the 404", () => {
+  it("is the 19 pages of the sitemap plus the 404", () => {
     const sm = [...readFileSync(`${SITE}/sitemap.xml`, "utf8").matchAll(/<loc>https:\/\/plotflight\.com([^<]*)<\/loc>/g)].map((m) => (m[1] === "/" ? "/" : m[1]));
-    expect(sm.length).toBeGreaterThanOrEqual(18);
+    expect(sm.length).toBeGreaterThanOrEqual(19);
     expect(Object.keys(pages).filter((p) => p !== "/404.html").sort()).toEqual([...sm].sort());
     expect(readFileSync(`${SITE}/robots.txt`, "utf8")).toContain("Sitemap: https://plotflight.com/sitemap.xml");
+  });
+
+  // The strategist's audit of 26 Dec: 16 descriptions over 160, 8 titles over 65 and 1 under 20, 3 pages without JSON-LD.
+  it("every page passes the audit's basics: title 20-65, description 70-160, both unique, valid JSON-LD; the 404 stays noindex", async () => {
+    const { extractPage } = await import("../src/lib/siteAudit.js");
+    const titles = new Set<string>(), descs = new Set<string>();
+    for (const [path, html] of Object.entries(pages)) {
+      if (path === "/404.html") { expect(html).toContain('content="noindex"'); continue; }
+      const f = extractPage(html, `https://plotflight.com${path}`);
+      expect(f.title!.length, `${path}: ${f.title}`).toBeGreaterThanOrEqual(20);
+      expect(f.title!.length, `${path}: ${f.title}`).toBeLessThanOrEqual(65);
+      expect(f.description!.length, `${path}: ${f.description}`).toBeGreaterThanOrEqual(70);
+      expect(f.description!.length, `${path}: ${f.description}`).toBeLessThanOrEqual(160);
+      expect(f.jsonLd.count, path).toBeGreaterThan(0);
+      expect(f.jsonLd.valid, path).toBe(f.jsonLd.count);
+      titles.add(f.title!); descs.add(f.description!);
+    }
+    expect(titles.size).toBe(Object.keys(pages).length - 1);
+    expect(descs.size).toBe(titles.size);
+  });
+  it("the examples title says US and Europe only while both are on the page", () => {
+    expect(pages["/examples"]).toContain("<title>Land flyover video examples, US and Europe — PlotFlight</title>");
+    expect(cfg.EXAMPLES.some((e) => /Belgium|Netherlands/.test(e.region))).toBe(true);
+    expect(cfg.EXAMPLES.some((e) => /Texas|North Carolina/.test(e.region))).toBe(true);
+  });
+  it("/free-preview promises what a preview order gives: one watermarked still, free, no facts, the server's daily limit", async () => {
+    const { PREVIEWS_PER_DAY } = await import("../src/plotflightHost.js");
+    const main = mainOf(pages["/free-preview"]);
+    expect(main.match(/href="\/order\?package=preview"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(main).toContain(`up to ${PREVIEWS_PER_DAY} free stills a day`);
+    expect(main).toContain("The still has no facts on it and comes without a fact sheet");
+    expect(main).toContain("not a survey");
+    expect(pages["/"]).toContain('href="/free-preview"');
   });
 
   it("every image, poster, srcset entry, stylesheet, script and PDF a page names is a file; images carry their size and an alt", () => {

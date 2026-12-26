@@ -130,7 +130,7 @@ function footer() {
     <div><a class="logo" href="/"><i></i><span>${SITE.name}</span></a>
       <p style="margin-top:14px;max-width:320px">Drone-free 3D flyover videos of land and homes, made from official public map data. Delivered by email within 24 hours.</p>
       <p style="margin-top:14px"><a href="mailto:${SITE.email}">${SITE.email}</a></p></div>
-    <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/examples">Examples</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/faq">FAQ</a></li></ul></div>
+    <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/examples">Examples</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/free-preview">Free preview</a></li><li><a href="/faq">FAQ</a></li></ul></div>
     <div><h4>Uses</h4><ul>${ld}</ul></div>
     <div><h4>US land</h4><ul>${st}</ul></div>
   </div>
@@ -253,7 +253,7 @@ const FAQ = [
   ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the key facts. In the US roofs and trees are flat, because they are part of the photo. For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.${HOME_EX ? ` <a href="/real-estate-flyover-video#home-example">Watch the home example</a>.` : ''}`],
   [`What is the ${KIT.name}?`, `An add-on for single orders (${P.private.map((p) => p.name.toLowerCase()).join(' or ')}) for +${money(KIT.price)}: ${KIT.detail}. Handy for listing photos, ads and feeds that want a square video.`],
   [`How does the ${PLAN.name} work?`, `${money(PLAN.price)} per ${PLAN.per} for ${PLAN.count} videos every ${PLAN.per}, each with its fact sheet and your logo, each delivered within 24 hours of sending the address. Cancel any time; the ${PLAN.per} you paid for stays yours.`],
-  ['Can I see my own parcel before I pay?', `Yes: ask for a free preview still. You get one watermarked still of your parcel by email within 24 hours, free and with no payment. We make up to ${PREV.perDay} a day, so requests are handled in order. <a href="${previewHref}">Get one free still</a>.`],
+  ['Can I see my own parcel before I pay?', `Yes: ask for a free preview still. You get one watermarked still of your parcel by email within 24 hours, free and with no payment. We make up to ${PREV.perDay} a day, so requests are handled in order. <a href="/free-preview">What the free still shows</a>.`],
   ['Is the fact sheet legal or survey advice?', `No. It collects public information with its sources. It does not replace a survey, a title search or the disclosure forms your state or country requires.`],
 ];
 const faqHtml = (items) => items.map(([q, a]) => `<div class="qa"><h3>${q}</h3><p>${a}</p></div>`).join('\n');
@@ -266,14 +266,17 @@ const serviceLd = (name, desc, url) => ({
   offers: { '@type': 'AggregateOffer', priceCurrency: P.currency, lowPrice: Math.min(...P.private.map((p) => p.price)), highPrice: Math.max(...P.bundles.map((b) => b.price)) },
 });
 
+/** A plain page (order form, terms, privacy, free preview) for search engines, with its place on the site. */
+const webPageLd = (path, name, description) => ({ '@context': 'https://schema.org', '@type': 'WebPage', name, description, url: SITE.base + path, inLanguage: 'en', isPartOf: { '@type': 'WebSite', name: SITE.name, url: SITE.base + '/' }, publisher: ORG });
+
 /** An example's film: 16:9 with its poster, and the 9:16 one for the phone frame (its own tall poster when we have one). */
 const filmWide = (e, label = `Flyover video of the ${acresOf(e)} example ${noun(e)} in ${placeOf(e)}, widescreen 16:9`) => { const [src, w, h] = posterOf(e); return `<video data-ex="${e.slug}" controls preload="none" playsinline poster="${src}" width="${w}" height="${h}" aria-label="${esc(label)}"><source src="${e.wide}" type="video/mp4"></video>`; };
 const filmTall = (e) => { const t = posterTallOf(e); return `<video data-ex="${e.slug}" controls preload="none" playsinline${t ? ` poster="${t[0]}" width="${t[1]}" height="${t[2]}"` : ''} aria-label="${esc(`Flyover video of the ${acresOf(e)} example ${noun(e)} in ${placeOf(e)}, vertical 9:16`)}"><source src="${e.tall}" type="video/mp4"></video>`; };
 
 // ---------- HOME ----------
 page('/', {
-  title: `${SITE.name} — 3D flyover videos of land and homes, by email within 24 hours`,
-  desc: `Drone-free 3D flyover videos of land parcels and homes, made from official map data, with a fact sheet that names every source. A drone shoot usually takes days or weeks to schedule; ${SITE.name} emails yours within 24 hours. From ${fromPrice}.`,
+  title: `3D flyover videos of land and homes in 24 hours — ${SITE.name}`,
+  desc: `Drone-free 3D flyover videos of land and homes from official map data, with a fact sheet that names every source. By email within 24 hours, from ${fromPrice}.`,
   priority: 1.0,
   ld: [serviceLd(`${SITE.name} parcel flyover video`, '3D flyover video of a land parcel or home from official public map data, with a one-page fact sheet that lists the source of every fact. Delivered by email within 24 hours.', '/'), { '@context': 'https://schema.org', ...ORG }],
 }, `<div class="hero">
@@ -377,7 +380,7 @@ const offerCatalog = {
 };
 page('/pricing', {
   title: `Pricing — ${SITE.name} parcel and home flyover videos`,
-  desc: `Land parcel video ${money(LAND.price)}, home video ${money(HOME.price)}, ${KIT.name} +${money(KIT.price)}, ${PLAN.name} ${money(PLAN.price)}/${PLAN.per} for ${PLAN.count} videos, bundles of 10 (${money(P.bundles[0].price)}) and 25 (${money(P.bundles[1].price)}). Within 24 hours; pay only after we confirm your parcel.`,
+  desc: `Land video ${money(LAND.price)}, home video ${money(HOME.price)}, ${PLAN.count} videos a ${PLAN.per} for ${money(PLAN.price)}, bundles from ${minPer} per property. Within 24 hours; you pay only after we confirm your parcel.`,
   priority: 0.9, ld: [offerCatalog],
 }, `${phead({ crumbs: [[null, 'Pricing']], eyebrow: 'Pricing', h1: 'One property, or <i>the whole list</i>.', lede: `A drone shoot usually takes days or weeks to schedule. With ${SITE.name} you get the video by email within 24 hours, at a fixed price per property. ${P.launch}`, art: HERO })}
 <section style="padding-top:20px">
@@ -432,7 +435,7 @@ const countries = ['United States', 'Belgium', 'Netherlands', 'France', 'Spain',
 page('/order', {
   title: `Order a flyover video — ${SITE.name}`,
   desc: `Order a drone-free 3D flyover video of your land or home. We check your parcel within a few hours; you only pay once we confirm. Video by email within 24 hours.`,
-  priority: 0.9,
+  priority: 0.9, ld: [webPageLd('/order', 'Order a flyover video', 'Order form for a 3D flyover video of a land parcel or home.'), offerCatalog],
 }, `${phead({ crumbs: [[null, 'Order']], eyebrow: 'Order', h1: 'Tell us which <i>property</i>.', lede: `We check the public data for your parcel and email you within a few hours. You only pay once we confirm we can make it; then the video arrives within 24 hours.`, art: art('watauga') })}
 <section style="padding-top:30px">
   <div class="wrap two">
@@ -467,15 +470,71 @@ page('/order', {
       </ul>
       <p>A drone shoot usually takes days or weeks to schedule. This takes a day.</p>
       <p>${COVERAGE.full}</p>
-      <p>Not sure yet? Choose the free preview: one watermarked still of your parcel within 24 hours.</p>
+      <p>Not sure yet? Choose the <a href="/free-preview">free preview</a>: one watermarked still of your parcel within 24 hours.</p>
     </aside>
   </div>
 </section>`, { scripts: '<script src="/js/order.js" defer></script>' });
 
+// ---------- FREE PREVIEW ----------
+// Exactly what a preview order gives (land_flyover/make_order.py --still-only: one 1920x1080 still with a "PlotFlight
+// preview" watermark and the outline, no facts, no sheet, no video). Never promise more here.
+const PV = art('watauga');
+const previewFaq = [
+  ['Is it really free?', 'Yes. There is no payment, no account and no obligation to order.'],
+  ['Does the still show facts about my parcel?', 'No. It shows your land and its outline. The facts, such as road frontage, slope and flood zone, come with the full video and its one-page fact sheet, each with its source.'],
+  ['Can I put the free still in my listing?', 'No, it carries a watermark and is only for judging whether you want to order. Clean stills come with the Listing kit.'],
+  ['What if my parcel is outside Texas, Flanders and the Netherlands?', 'Send it anyway. We look at the public data for your county or country first, and we email you if we cannot make the still.'],
+  ['What happens to my address and email?', 'We use them for this request only. The <a href="/privacy">privacy notice</a> says how long we keep them.'],
+];
+page('/free-preview', {
+  title: `Free aerial preview of your land, no payment — ${SITE.name}`,
+  desc: `Get one free aerial still of your own parcel by email within 24 hours: your land in 3D with its official outline, watermarked. No payment, no account.`,
+  priority: 0.8, image: IMAGES[PV].og,
+  ld: [webPageLd('/free-preview', 'Free preview still of your parcel', 'One watermarked aerial still of your own parcel by email within 24 hours, free.'), faqLd(previewFaq)],
+}, `${phead({ crumbs: [[null, 'Free preview']], eyebrow: 'Free preview', h1: 'See your own parcel <i>first</i>.', lede: 'Send us the address or parcel number. Within 24 hours you get one aerial still of your land by email, with its official outline drawn on the ground. It is free, and there is nothing to pay later unless you order.', art: PV })}
+<section style="padding-top:30px">
+  <div class="wrap two">
+    <div class="prose">
+      <h2 style="margin-top:0">What you get</h2>
+      <ul>
+        <li><strong>One still image</strong> of your parcel, 1920×1080: the official aerial photo laid over measured terrain</li>
+        <li><strong>The parcel outline</strong> from the county or national parcel map</li>
+        <li><strong>A "${SITE.name} preview" watermark</strong>, so it is for your eyes and not for a listing</li>
+      </ul>
+      <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
+      <h2>What it does not show</h2>
+      <p>The still has no facts on it and comes without a fact sheet. The outline is the official mapped one, not a survey, and the aerial photo is the newest public one, which can be a few years old.</p>
+      <p>The full video adds the flight, the key facts one at a time and a one-page sheet that names the source of every fact. See it in <a href="/examples">the examples</a>, or compare <a href="/pricing">the prices</a>.</p>
+      <h2>How to ask for it</h2>
+      <ol>
+        <li>Open the form. "${PREV.name}" is already chosen.</li>
+        <li>Fill in the address or parcel number and your email. In the US, add the county.</li>
+        <li>We email you the still within 24 hours. If the public data for your parcel is missing, we tell you.</li>
+      </ol>
+      <p>We make up to ${PREV.perDay} free stills a day. When a day is full, the form says so and you can try again the next day.</p>
+      <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
+      <h2>Questions</h2>
+      ${previewFaq.map(([q, a]) => `<h3>${q}</h3><p>${a}</p>`).join('')}
+    </div>
+    <aside class="aside">
+      <h3>The short version</h3>
+      <ul>
+        <li><b>Price</b> · free, no payment details asked</li>
+        <li><b>By email</b> · within 24 hours</li>
+        <li><b>One still</b> · with your parcel's outline and a watermark</li>
+        <li><b>No obligation</b> · order the video only if you like what you see</li>
+      </ul>
+      <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
+      <p>Already sure? <a href="/order?package=land">Order the land video</a> for ${money(LAND.price)}.</p>
+    </aside>
+  </div>
+</section>
+${kinds({ after: PV })}`);
+
 // ---------- EXAMPLE ----------
 page('/example', {
   title: `Example flyover: 15 acres in Blanco County, Texas — ${SITE.name}`,
-  desc: 'Watch a real example: a 46-second drone-free 3D flyover of a 15-acre vacant parcel in the Texas Hill Country, made only from free public data (TxGIO, USGS 3DEP lidar and more). Sources listed.',
+  desc: 'Watch a real example: a 46-second 3D flyover of 15 vacant acres in the Texas Hill Country, made without a drone from free public data. Sources listed.',
   priority: 0.8, image: IMAGES.blanco.og,
   ld: [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: 'Example parcel flyover: 15 acres, Blanco County, Texas', description: 'Drone-free 3D flyover of a 15-acre vacant parcel made from public map data (TxGIO parcels and orthoimagery, USGS 3DEP lidar).', thumbnailUrl: SITE.base + posterOf(EX.blanco)[0], contentUrl: EX.blanco.wide, uploadDate: EX.blanco.made, duration: `PT${EX.blanco.seconds}S` }],
 }, `${phead({ crumbs: [[null, 'Example']], eyebrow: 'Example · real parcel, our own demo', h1: '15 acres of <i>Hill Country</i>.', lede: 'A vacant wooded hillside north of Blanco, Texas, about 7 miles from town by road. We made this flyover ourselves, only from free public data, to show what you get. It is an example, not a customer order.', art: 'blanco' })}
@@ -554,8 +613,8 @@ const exCard = (e, i) => `<section class="ex${i % 2 ? ' alt' : ''}" id="${e.slug
   </div>
 </section>`;
 page('/examples', {
-  title: `Examples: ${EXAMPLES.length} real ${exNoun}, filmed without a drone — ${SITE.name}`,
-  desc: `Watch ${EXAMPLES.length} example flyovers of real ${HOME_EX ? 'land and homes' : 'land'} in ${regionsLine}: ${kindsLine}. Made from public data only, without a site visit.`,
+  title: `Land flyover video examples, US and Europe — ${SITE.name}`,
+  desc: `Watch ${EXAMPLES.length} example flyovers of real ${HOME_EX ? 'land and homes' : 'land'} in ${listOf(uniq(EXAMPLES.map((e) => REGIONS[e.region].name)))}, made without a drone from public data.`,
   priority: 0.8, image: IMAGES[HERO].og,
   ld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: `${SITE.name} example flyovers`, itemListElement: EXAMPLES.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'VideoObject', name: `Example ${noun(e)} flyover: ${acresOf(e)}, ${placeOf(e)}`, description: `Drone-free 3D flyover of a ${sizeAdj(e)} ${noun(e)} in ${placeOf(e)}, made from public map data. ${e.terrain}`, thumbnailUrl: SITE.base + posterOf(e)[0], contentUrl: e.wide, uploadDate: e.made, duration: `PT${e.seconds}S` } })) }],
 }, `${phead({ crumbs: [[null, 'Examples']], eyebrow: `Examples · real ${exNoun}, our own demos`, h1: `${cap(numWord(EXAMPLES.length))} ${exNoun},<br><i>${numWord(EXAMPLES.length)} kinds of ${HOME_EX ? 'place' : 'land'}</i>.`, lede: `${cap(kindsLine)}. We made these ourselves to show what you get: each one came out of the same automated process as a customer order. They are examples, not customer orders.`, art: art('brewster') })}
@@ -579,7 +638,7 @@ ${finalCta(art('watauga'))}`);
 // ---------- HOW IT WORKS ----------
 page('/how-it-works', {
   title: `How it works — ${SITE.name} drone-free parcel videos`,
-  desc: 'From address to finished 3D flyover in 24 hours: we check your parcel, build a dossier from that country\'s own public registers, render the flight and email the video and fact sheet.',
+  desc: 'From address to 3D flyover: we check your parcel, collect the facts from that country\'s public registers, render the flight and email video and fact sheet.',
   priority: 0.8,
   ld: [{ '@context': 'https://schema.org', '@type': 'HowTo', name: `How a ${SITE.name} flyover is made`, totalTime: 'PT24H', step: [
     { '@type': 'HowToStep', name: 'Send the address or parcel number', text: 'Order online with the address or parcel number and the county or region.' },
@@ -659,7 +718,8 @@ ${finalCta(art('gillespie'))}`);
 
 // ---------- LEGAL ----------
 page('/privacy', {
-  title: `Privacy notice — ${SITE.name}`, desc: `How ${SITE.name} handles the personal data you send with an order: what we collect, why, who processes it, how long we keep it, and your rights. No cookies, no trackers.`, priority: 0.3,
+  title: `Privacy notice — ${SITE.name}`, desc: `How ${SITE.name} handles the personal data you send with an order: what we collect, why, how long we keep it, and your rights. No cookies, no trackers.`, priority: 0.3,
+  ld: [webPageLd('/privacy', 'Privacy notice', 'How PlotFlight handles the personal data sent with an order.')],
 }, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated 24 December 2026.', art: art('blanco') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
@@ -685,7 +745,8 @@ page('/privacy', {
 </div></section>`);
 
 page('/terms', {
-  title: `Terms — ${SITE.name}`, desc: `The terms for ordering a ${SITE.name} flyover video: orders and prices, delivery within 24 hours of payment, a redo or your money back, and how you may use the video.`, priority: 0.3,
+  title: `${SITE.name} terms: orders, 24-hour delivery and refunds`, desc: `Orders, prices, delivery within 24 hours of payment, a redo or your money back, and how you may use your ${SITE.name} video.`, priority: 0.3,
+  ld: [webPageLd('/terms', `${SITE.name} terms`, 'The terms for ordering a PlotFlight flyover video.')],
 }, `${phead({ crumbs: [[null, 'Terms']], eyebrow: 'Legal', h1: 'Terms of <i>service</i>.', lede: 'Plain terms for a simple service. Last updated 24 December 2026.', art: art('gillespie') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
@@ -764,7 +825,7 @@ ${finalCta(ring(lArt(l), 2))}`);
 for (const s of STATES) {
   const others = STATES.filter((o) => o.slug !== s.slug).map((o) => `<a href="/land-video/${o.slug}">${o.name}</a>`).join(' · ');
   page('/land-video/' + s.slug, {
-    title: `${s.name} land video: drone-free 3D flyover in 24 hours — ${SITE.name}`,
+    title: `${s.name} land video: 3D flyover, no drone — ${SITE.name}`,
     desc: s.desc, priority: 0.8,
     ld: [serviceLd(`${s.name} land parcel flyover video`, s.desc, '/land-video/' + s.slug)],
   }, `${phead({ crumbs: [[null, 'US land'], [null, s.name]], eyebrow: `${s.name} · land parcel video`, h1: s.h1, lede: s.lede, art: art(s.art) })}

@@ -15,7 +15,7 @@ const commonUS = [
 export const STATES = [
   {
     slug: 'texas', name: 'Texas',
-    desc: 'Drone-free 3D flyover video of Texas land, made from TxGIO parcel maps, the sharpest public aerial photos of the state and USGS lidar. Boundary, terrain, access road and a fact sheet with sources, by email within 24 hours.',
+    desc: 'Drone-free 3D flyover video of Texas land from official parcel maps, sharp public aerial photos and USGS lidar, with a sourced fact sheet. Within 24 hours.',
     h1: 'Texas land, <i>from above</i>, in&nbsp;24&nbsp;hours.',
     lede: 'Ranch land, Hill Country acreage, lots outside the metros: a 3D flyover with the official boundary and the facts a buyer asks about, made from Texas public data without a drone.',
     // `art` = the example whose picture opens the page, `final` = the closing one (a landscape that could be that state,
@@ -34,7 +34,7 @@ export const STATES = [
   },
   {
     slug: 'arizona', art: 'brewster', final: 'gillespie', name: 'Arizona', // backdrop: dry canyon country (a Texas example: the strip's captions say so)
-    desc: 'Drone-free 3D flyover video of Arizona land with USGS lidar, aerial photos and ADWR water facts. No statewide parcel map: we check your county\'s data first, before you pay.',
+    desc: 'Drone-free 3D flyover video of Arizona land with USGS lidar and ADWR water facts. No statewide parcel map: we check your county first, before you pay.',
     h1: 'Arizona land, <i>and its water</i>, from above.',
     lede: 'Desert acreage sells to buyers who have never seen it. A 3D flyover shows the lot, the washes and the road in, and the fact sheet answers the first question every Arizona land buyer asks: what about water?',
     intro: `<p>Arizona has a large market in vacant land, from small desert lots to ranch parcels, much of it bought by people from out of state. Arizona has no statewide parcel map we can build on: parcel data is kept county by county, and each county sets its own terms. So tell us the county when you order. We check first whether that county\'s own data is public and allows this use, and you only pay once we confirm. If it does not, we tell you and you pay nothing.</p>
@@ -52,7 +52,7 @@ export const STATES = [
   },
   {
     slug: 'tennessee', art: 'watauga', final: 'blanco', name: 'Tennessee', // backdrop: mountain woodland (the North Carolina example)
-    desc: 'Drone-free 3D flyover video of Tennessee land on USGS lidar terrain, with flood zone and soil. We check first whether your county\'s own parcel data allows it, before you pay.',
+    desc: 'Drone-free 3D flyover video of Tennessee land on USGS lidar terrain, with flood zone and soil. We check your county\'s parcel data first, before you pay.',
     h1: 'Tennessee land, <i>every ridge and hollow</i>.',
     lede: 'Rolling Middle Tennessee pasture or a steep East Tennessee mountainside: the shape of the ground decides what you can build. A 3D flyover shows it before a buyer drives out.',
     intro: `<p>Tennessee land is rarely flat, and that is exactly what photos from the road fail to show. A flyover on lidar terrain makes the slope, the creek bottom and the level building spot visible in seconds.</p>
@@ -67,7 +67,7 @@ export const STATES = [
   },
   {
     slug: 'north-carolina', art: 'watauga', example: 'watauga', final: 'blanco', name: 'North Carolina', // its own example, film and sheet
-    desc: 'Drone-free 3D flyover video of North Carolina land from NC OneMap statewide parcels (all 100 counties), lidar terrain and FEMA flood zones. With a real example: 20.2 acres in Watauga County. Within 24 hours.',
+    desc: 'Drone-free 3D flyover video of North Carolina land: statewide parcels, lidar terrain and FEMA flood zones. With a real 20.2-acre example in Watauga County.',
     h1: 'North Carolina land, <i>mountains to coast</i>.',
     lede: 'A mountain lot with a view, Piedmont acreage near a growing town, or land near the sounds: a 3D flyover with the official boundary and the facts, from North Carolina public data.',
     intro: `<p>North Carolina has one of the most complete public parcel datasets in the country. NC OneMap combines the parcel maps of all 100 counties and the Eastern Band of Cherokee Indians into one statewide layer with standardized attributes. The counties remain the authoritative source, and the sheet names the county behind each figure.</p>
@@ -86,7 +86,7 @@ export const STATES = [
   },
   {
     slug: 'florida', art: 'llano', final: 'gregg', name: 'Florida', // backdrop: lake waterfront with a flood zone (a Texas example)
-    desc: 'Drone-free 3D flyover video of Florida land and homes from the statewide parcel map (Florida Department of Revenue via FGIO), FEMA flood zones, wetlands and elevation data. By email within 24 hours.',
+    desc: 'Drone-free 3D flyover video of Florida land and homes from the statewide parcel map, FEMA flood zones, wetlands and elevation data. Within 24 hours.',
     h1: 'Florida land, <i>and its flood picture</i>.',
     lede: 'In Florida the first question about any lot is water: flood zone, wetlands, elevation. A 3D flyover shows the parcel in its surroundings, and the fact sheet puts those answers in one place, with sources.',
     intro: `<p>Florida publishes a statewide parcel map. The Florida Department of Revenue collects the county property appraisers' tax rolls, and the Florida Geographic Information Office (FGIO) makes the parcels available on its open data portal. That gives us the boundary and the parcel ID for land anywhere in the state.</p>
@@ -107,7 +107,7 @@ export const LANDINGS = [
   {
     slug: 'land-listing-video', nav: 'Land listing video', pkg: 'land',
     title: 'Land listing video in 24 hours, no drone needed — PlotFlight',
-    desc: 'A 3D flyover video for your land listing: official boundary, terrain, access road and a fact sheet with sources. Made from public map data and emailed within 24 hours. ' + money(LAND.price) + ' per parcel.',
+    desc: 'A 3D flyover video for your land listing: official boundary, terrain, access road and a sourced fact sheet. By email within 24 hours, ' + money(LAND.price) + ' per parcel.',
     serviceName: 'Land listing video',
     eyebrow: 'Land listing video', h1: 'A land listing that <i>shows the land</i>.',
     lede: 'Photos of vacant land all look the same: grass, a fence, some trees. A flyover shows what a buyer actually wants to know: where the lot is, where its lines run and how the ground lies.',
@@ -133,8 +133,8 @@ export const LANDINGS = [
   },
   {
     slug: 'drone-video-alternative', nav: 'Drone video alternative', pkg: 'land',
-    title: 'Drone video alternative for land and homes: 24 hours, no pilot — PlotFlight',
-    desc: 'Need an aerial video but no drone pilot is free? A drone shoot usually takes days or weeks to schedule. PlotFlight makes a 3D flyover from official map data and emails it within 24 hours. Honest comparison.',
+    title: 'Drone video alternative for land and homes — PlotFlight',
+    desc: 'No drone pilot free? PlotFlight makes a 3D flyover of your property from official map data and emails it within 24 hours. With an honest comparison.',
     serviceName: 'Drone-free aerial property video',
     eyebrow: 'Drone video alternative', h1: 'The aerial view, <i>without the wait</i>.',
     lede: 'A drone shoot usually takes days or weeks to schedule. If you need the aerial view of a property for a listing this week, a flyover from official map data arrives within 24 hours.',
@@ -155,7 +155,7 @@ export const LANDINGS = [
   {
     slug: 'vacant-land-marketing-video', nav: 'Vacant land marketing', pkg: 'agency10',
     title: 'Vacant land marketing video for investors and agents — PlotFlight',
-    desc: 'Market vacant land to out-of-state buyers with a 3D flyover video and a sourced fact sheet. Vertical for social, widescreen for listings. Bundles of 10 and 25 with your logo. Within 24 hours.',
+    desc: 'Market vacant land to out-of-state buyers: a 3D flyover video and a sourced fact sheet for every lot. Bundles of 10 and 25 with your logo. Within 24 hours.',
     serviceName: 'Vacant land marketing video',
     eyebrow: 'Vacant land marketing', h1: 'Sell land to buyers who <i>never visit</i>.',
     lede: 'Many land buyers purchase from another state, sometimes without ever walking the lot. What they need is a clear view of the parcel and facts they can trust. That is exactly what a flyover and its fact sheet give them.',
@@ -175,8 +175,8 @@ export const LANDINGS = [
   },
   {
     slug: 'real-estate-flyover-video', nav: 'Real estate flyover', pkg: 'home',
-    title: 'Real estate flyover video for homes and listings, in 24 hours — PlotFlight',
-    desc: 'A 3D neighbourhood flyover for a home listing: the house in its street and surroundings and the key facts, from official map data. ' + money(HOME.price) + ' per home, agency plan and bundles with your logo. By email within 24 hours.',
+    title: 'Real estate flyover video for home listings — PlotFlight',
+    desc: 'A 3D neighbourhood flyover for a home listing: the house in its street and the key facts, from official map data. ' + money(HOME.price) + ' per home, by email within 24 hours.',
     serviceName: 'Real estate neighbourhood flyover video',
     eyebrow: 'Real estate flyover video', h1: 'Show the home <i>in its place</i>.',
     lede: 'Interior photos sell the house. The location sells the address: the street, the green space, the distance to town. A flyover shows that in under a minute.',
