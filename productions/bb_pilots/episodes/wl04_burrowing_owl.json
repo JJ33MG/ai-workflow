@@ -17,7 +17,7 @@
   "This owl brings cow poop home. Every beetle knows why.",
   "Why would an owl put cow poop at its front door?"
  ],
- "description": "This owl's front door is covered in poop. A burrowing owl explains it in its own words: what is the poop good for?\n\nBurrowing owls are small owls that live in holes in the ground, in North and South America. They collect animal poop, like cow poop, and drop it around the entrance of their home.\n\nHow it works, step by step:\n1. The poop is at the owl's door.\n2. Dung beetles smell it. A dung beetle is a beetle that eats poop.\n3. The beetles come to the door.\n4. The owl is waiting there, and eats them.\n\nIt is like fishing: the poop brings the beetles, like a worm brings the fish.\n\nDoes it really work? In 2004, scientists compared owl homes with and without poop. With poop, the owls ate about 10 times more dung beetles. Scientists still discuss it: a later study (2011) found the owls also use other things, like dry grass, just as gladly. So the poop brings food, but we cannot say the owl plans it.",
+ "description": "This owl's front door is covered in poop. A burrowing owl explains it in its own words: what is the poop good for?\n\nBurrowing owls are small owls that live in holes in the ground, in North and South America. They collect animal poop, like cow poop, and drop it around the entrance of their home.\n\nHow it works, step by step:\n1. The poop is at the owl's door.\n2. Dung beetles smell it. A dung beetle is a beetle that eats poop.\n3. The beetles come to the door.\n4. The owl is waiting there, and eats them.\n\nIt is like fishing: the poop brings the beetles, like a worm brings the fish.\n\nDoes it really work? In 2004, scientists compared owl homes with and without poop. With poop, the owls ate about 10 times more dung beetles. A later study (2011) gave owls a choice between manure and grass, and they liked both equally. So the poop brings food, but we do not say the owl plans it.",
  "analogy": "fishing: the poop brings the beetles to the owl, like a worm on a hook brings the fish to the fisherman",
  "facts": [
   {
@@ -56,6 +56,13 @@
     "Nature: Levey, Duncan & Levins 2004, \"Animal behaviour: Use of dung as a tool by burrowing owls\" (doi 10.1038/431039a)",
     "University of Florida News, \"Scientists: burrowing owls use dung to 'fish' for beetles\" (Sept 2004)",
     "Scientific American, \"Cunning Owls Bait Beetle Prey\""
+   ]
+  },
+  {
+   "text": "A later field test (published 2011) offered burrowing owls horse manure and grass at stations near their nests: the owls showed no preference, so the results do not support that they specifically seek out manure",
+   "sources": [
+    "Journal of Raptor Research: Smith & Conway 2011, \"Collection of Mammal Manure and Other Debris by Nesting Burrowing Owls\" (doi 10.3356/JRR-10-63.1)",
+    "USGS Publications Warehouse 70034306 (abstract)"
    ]
   }
  ],
