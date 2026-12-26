@@ -107,7 +107,7 @@ async function render(file: string, [a, b]: [number, number], lines: string[], o
   await sharp(Buffer.from(textSvg(lines))).png().toFile(png);
   // Talk clips (8 Dec): the spoken words burned in under the picture; 15 Dec: a campaign's required logo top right.
   await run("ffmpeg", ["-v", "error", "-y", "-ss", String(a), "-t", String(b - a), "-i", file, "-i", png, ...(logo ? ["-i", logo] : []), "-filter_complex", clipFilter({ srt, logo: !!logo }),
-    "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "21", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "-af", "loudnorm=I=-14:TP=-1.5", out], { maxBuffer: 16 * 1024 * 1024 });
+    "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-crf", "21", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "-af", "loudnorm=I=-14:TP=-2", out], { maxBuffer: 16 * 1024 * 1024 });
 }
 
 const shuffle = <T>(xs: T[]) => xs.map((x) => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);

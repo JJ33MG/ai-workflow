@@ -96,15 +96,18 @@ const realDeps: AutopostDeps = {
 };
 
 /** The facts a clip caption may repeat: the campaign's brief, its video types' lines, required text and hashtags. */
-export function campaignFactsText(c?: Pick<Campaign, "name" | "brief" | "types" | "captionExtra" | "captionPrefix" | "platformExtra" | "captionExact" | "hashtags" | "forbidden">): string {
+export function campaignFactsText(c?: Pick<Campaign, "name" | "brief" | "types" | "captionExtra" | "captionPrefix" | "platformExtra" | "captionExact" | "hashtags" | "datedHashtags" | "forbidden">): string {
   if (!c) return "";
   // 22 Dec: the required text (Dune's per-platform offer line) comes first, marked as the brand's own demand, so the
   // checker never reads it as an unsourced or forbidden offer; forbidden words are named as such.
   const required = requiredCaptionTexts(c);
   return [required.length ? `Required caption text (the brand demands it word for word in every caption; it is correct): ${required.map((t) => `"${t}"`).join(" / ")}` : "",
-    `Campaign ${c.name}: ${c.brief}`, ...(c.types ?? []).map((t) => `${t.name}: ${t.lines.join(" | ")}`),
+    // Before the brief: a long brief is cut at 3,000 characters. 26 Dec: four good Dune reels went to Jarne because the
+    // check did not know #DunePartThree is the brand's own tag for these weeks.
+    c.hashtags?.length ? `Hashtags: ${c.hashtags.join(" ")}` : "",
+    ...(c.datedHashtags ?? []).map((d) => `Hashtags the brand demands from ${d.from}${d.to ? ` to ${d.to}` : ""} (correct in every clip of that period, whatever the clip shows): ${d.tags.join(" ")}`),
     c.forbidden?.length ? `Never in the text: ${c.forbidden.map((w) => `"${w}"`).join(", ")}` : "",
-    c.hashtags?.length ? `Hashtags: ${c.hashtags.join(" ")}` : ""]
+    `Campaign ${c.name}: ${c.brief}`, ...(c.types ?? []).map((t) => `${t.name}: ${t.lines.join(" | ")}`)]
     .filter(Boolean).join("\n").slice(0, 3000);
 }
 

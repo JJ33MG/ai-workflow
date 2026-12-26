@@ -163,4 +163,9 @@ describe("the campaign's required caption text (Dune: 'Now up to 50% off. Blood 
     expect(t).toMatch(/Required caption text.*Now up to 50% off\. Blood and Ice expansion free\./s);
     expect(t).toMatch(/Never in the text: "free to play"/);
   });
+  it("names the brand's temporary hashtags too, also behind a very long brief", () => {
+    const t = campaignFactsText(camp("dune", { brief: "x".repeat(5000), hashtags: ["#DuneAwakening"], datedHashtags: [{ from: "2026-12-16", to: "2026-12-31", tags: ["#DunePartThree"] }] }));
+    expect(t).toContain("#DuneAwakening");
+    expect(t).toMatch(/demands from 2026-12-16 to 2026-12-31.*#DunePartThree/);
+  });
 });
