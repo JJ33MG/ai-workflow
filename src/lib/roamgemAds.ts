@@ -62,6 +62,28 @@ export interface MetaAdRow {
 }
 export interface MetaDayRow { date_start?: string; spend?: string; inline_link_clicks?: string }
 
+/** One part of the campaign (a placement, a country, an age group). */
+export interface SplitLine { key: string; spendEur: number; impressions: number; linkClicks: number; ctrPct: number | null; cpcEur: number | null }
+export interface AdsSplit { placement: SplitLine[]; country: SplitLine[]; age: SplitLine[] }
+/** Meta's `breakdowns` per part; a click there cannot be joined with a trip on RoamGem (no such id in the link). */
+export const SPLITS: Record<keyof AdsSplit, string[]> = { placement: ["publisher_platform", "platform_position"], country: ["country"], age: ["age"] };
+
+export function splitRows(rows: Record<string, string | undefined>[], by: string[]): SplitLine[] {
+  const m = new Map<string, { spend: number; impressions: number; clicks: number }>();
+  for (const r of rows) {
+    const key = by.map((b) => r[b] ?? "?").join(" ");
+    const t = m.get(key) ?? { spend: 0, impressions: 0, clicks: 0 };
+    t.spend += num(r.spend);
+    t.impressions += num(r.impressions);
+    t.clicks += num(r.inline_link_clicks);
+    m.set(key, t);
+  }
+  return [...m].filter(([, t]) => t.impressions > 0).sort((a, b) => b[1].spend - a[1].spend).map(([key, t]) => ({
+    key, spendEur: round2(t.spend), impressions: t.impressions, linkClicks: t.clicks,
+    ctrPct: round2((t.clicks / t.impressions) * 100), cpcEur: t.clicks > 0 ? round2(t.spend / t.clicks) : null,
+  }));
+}
+
 export interface RoamGemCampaignRow {
   source: string;
   medium: string | null;
@@ -252,6 +274,8 @@ export interface AdsState {
   adsets: AdsetLine[];
   /** linkClicks: since 22 Dec (older states have only spend). */
   days: { date: string; spendEur: number; linkClicks?: number }[];
+  /** 26 Dec: where the spend and the clicks went; the last good reading. */
+  split?: AdsSplit;
   findings: Finding[];
   /** Keys already sent with urgent(), so each goes out once. */
   alerted: string[];

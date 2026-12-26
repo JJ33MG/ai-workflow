@@ -236,6 +236,22 @@ export function dayChartModel(days) {
 }
 
 /** The strip at the top of the RoamGem page: where the ads stand in one line, and a jump to the block. */
+const PLACES = {
+  "facebook facebook_reels": "Facebook Reels", "facebook facebook_stories": "Facebook Stories", "facebook feed": "Facebook-tijdlijn",
+  "instagram instagram_reels": "Instagram Reels", "instagram instagram_stories": "Instagram Stories", "instagram feed": "Instagram-tijdlijn",
+};
+const country = (c) => { try { return new Intl.DisplayNames(["nl"], { type: "region" }).of(c) ?? c; } catch { return c; } };
+
+/** Where the spend and the clicks went (26 Dec), per placement, country and age; null before the first reading. */
+export function splitModel(s) {
+  const groups = [["Waar getoond", s?.split?.placement, (k) => PLACES[k] ?? k.replace(/_/g, " ")], ["Land", s?.split?.country, country], ["Leeftijd", s?.split?.age, (k) => k]];
+  const out = groups.filter(([, rows]) => rows?.length).map(([title, rows, name]) => {
+    const total = rows.reduce((n, r) => n + r.spendEur, 0);
+    return { title, rows: rows.map((r) => [name(r.key), `${eur(r.spendEur)} (${total > 0 ? Math.round((r.spendEur / total) * 100) : 0}%)`, nl(r.linkClicks), r.ctrPct == null ? "–" : `${nl(r.ctrPct)}%`, r.cpcEur == null ? "–" : eur(r.cpcEur)]) };
+  });
+  return out.length ? out : null;
+}
+
 export function adsJumpLine(s) {
   const run = runModel(s);
   if (run.running) return `Dag ${run.day ?? "?"} van ${run.days}: ${run.spend.today} vandaag, ${run.spend.total} van ${run.spend.cap} · ${s.results?.trips ?? 0} trips`;
@@ -278,6 +294,12 @@ function previewBlock(pm) {
       ),
     ),
   );
+}
+
+function splitBlock(groups) {
+  return h("section", { class: "ads-split", "aria-labelledby": "ads-split-h" },
+    h("h3", { id: "ads-split-h" }, "Waar de kliks vandaan komen"),
+    groups.map((g) => [h("h4", {}, g.title), table([g.title, "Uitgegeven", "Kliks", "CTR", "CPC"], g.rows.map((r) => h("tr", {}, r.map((t) => h("td", { class: "nowrap" }, t)))))]));
 }
 
 function runBlock(rm) {
@@ -355,6 +377,7 @@ export function adsBlock(s, now = new Date(), f = s?.freshness?.["roamgem-ads"])
     vm ? verifyBlock(vm) : null,
     pm ? previewBlock(pm) : null,
     rm.running ? runBlock(rm) : null,
+    rm.running && splitModel(s) ? splitBlock(splitModel(s)) : null,
     sm.paused.length ? h("div", {}, h("strong", {}, "Zelf uitgezet: "), h("ul", {}, sm.paused.map((t) => h("li", {}, t)))) : null,
     h("details", { class: "ads-rules" }, h("summary", {}, "Stopregels"), h("ul", {}, m.rules.map((r) => h("li", {}, `${r.open === true ? "⚠️ " : r.open === false ? "✓ " : ""}${r.text}`)))),
   );

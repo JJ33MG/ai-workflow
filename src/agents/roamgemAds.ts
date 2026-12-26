@@ -12,8 +12,8 @@ import { metaConnectionFor } from "../integrations/meta.js";
 import { toDigest, urgent, pragueClock } from "../lib/notify.js";
 import { todoLive } from "../lib/todoLive.js";
 import {
-  ADS_SETTINGS_KEY, ADS_STATE_KEY, type AdsSettings, type AdsState, type MetaAdRow, type MetaDayRow, type RoamGemCampaignRow,
-  adsSettings, digestLine, evaluateRules, joinAds, resultsByContent, summarize, testDay, totalBudgetEur,
+  ADS_SETTINGS_KEY, ADS_STATE_KEY, type AdsSettings, type AdsSplit, type AdsState, SPLITS, type MetaAdRow, type MetaDayRow, type RoamGemCampaignRow,
+  adsSettings, digestLine, evaluateRules, joinAds, resultsByContent, splitRows, summarize, testDay, totalBudgetEur,
 } from "../lib/roamgemAds.js";
 import { ADS_SETUP_KEY, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
 import { agentLogger } from "../lib/logger.js";
@@ -154,6 +154,9 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     const filtering = JSON.stringify([{ field: "campaign.name", operator: "CONTAIN", value: settings.campaign }]);
     const since = settings.start ?? daysAgo(today, 36);
     const time_range = JSON.stringify({ since, until: today });
+    // Where the clicks come from (26 Dec); a failed split never stops the watcher, the last good one stays.
+    const splitOf = async (k: keyof AdsSplit) => splitRows(await all<Record<string, string>>(deps, token, `${account}/insights`, { level: "campaign", fields: "spend,impressions,inline_link_clicks", breakdowns: SPLITS[k].join(","), filtering, time_range }), SPLITS[k]);
+    const splitting = Promise.all([splitOf("placement"), splitOf("country"), splitOf("age")]).then(([placement, country, age]) => ({ placement, country, age })).catch(() => prev?.split);
     const [adRows, dayRows, adList] = await Promise.all([
       all<MetaAdRow>(deps, token, `${account}/insights`, { level: "ad", fields: "ad_id,ad_name,adset_id,adset_name,campaign_name,spend,impressions,inline_link_clicks", filtering, time_range }),
       all<MetaDayRow>(deps, token, `${account}/insights`, { level: "campaign", fields: "campaign_name,spend,inline_link_clicks", time_increment: "1", filtering, time_range }),
@@ -202,6 +205,7 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       ads: joined.ads,
       adsets: joined.adsets,
       days,
+      split: await splitting,
       findings,
       alerted: [...alerted],
     };

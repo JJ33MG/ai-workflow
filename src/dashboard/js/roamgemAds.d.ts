@@ -52,3 +52,4 @@ export declare function retargetModel(setup: Record<string, any> | null | undefi
   sizeAt: string | null;
   canBuild: boolean;
 } | null;
+export declare function splitModel(s: Record<string, any> | null | undefined): { title: string; rows: string[][] }[] | null;

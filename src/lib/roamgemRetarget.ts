@@ -223,7 +223,7 @@ export function compareRetarget(e: ExpectedRetarget, live: { campaignOn: boolean
 /** What the build should do with the set now: switch on, keep paused (too small, or the campaign/a rule is off). */
 export function retargetDecision(i: { size: AudienceSize; campaignActive: boolean; ruledOff: boolean }): { on: boolean; status: "active" | "waiting_size" | "paused"; why: string } {
   if (i.ruledOff) return { on: false, status: "paused", why: "door een stopregel of controle uitgezet; blijft uit" };
-  if (!i.size.ready) return { on: false, status: "waiting_size", why: `doelgroep te klein (${sizeWords(i.size)}; Meta wil er minstens ${MIN_AUDIENCE}); klaar en gepauzeerd, de watcher kijkt opnieuw` };
+  if (!i.size.ready) return { on: false, status: "waiting_size", why: `doelgroep nog te klein volgens Meta (Meta noemt nooit minder dan 1.000 mensen, ook als het er veel minder zijn); klaar en gepauzeerd, de watcher kijkt opnieuw` };
   if (!i.campaignActive) return { on: false, status: "paused", why: "de campagne staat op pauze; gaat mee aan bij de volgende start" };
   return { on: true, status: "active", why: `doelgroep ${sizeWords(i.size)}` };
 }
