@@ -148,7 +148,9 @@ python3 test_photo_grade.py
 - Settings of the four masters in `out/<slug>/hero_3200.jpg`: Brewster `--r 6.2 --pitch 33 --az 315 --haze-far 3
   --haze-top 0.14 --fill 0.06 --line 1.6`; Blanco `--r 5 --pitch 40 --az 225 --fill 0.06`; Llano `--r 11.5 --pitch 66
   --az 270 --tx -60 --fill 0.06 --line 1.2`; Gillespie `--r 7.5 --pitch 32 --az 245 --fill 0.06 --haze-top 0.15`.
-- Flat woods between houses (Bastrop) have no relief to carry a picture: from any angle it stays a map. Not a hero.
+  Since 26 Dec also Hale `--r 7 --pitch 33 --az 320 --fill 0.06 --haze-top 0.14 --line 1.2` and a second Gillespie
+  (`hero_3200_b.jpg`, the hill reads better) `--r 8 --pitch 33 --az 215 --tx 30 --ty -110 --fill 0.06 --haze-top 0.15 --line 1.2`.
+- Flat woods between houses (Bastrop, tried again 26 Dec from four sides) have no relief to carry a picture: from any angle it stays a map. Not a hero.
 
 ## Film look v2 (`film_v2.py`, `scene_v2.html`; the default since 25 Dec)
 
@@ -170,7 +172,7 @@ property film edited by hand. `--look v1` still makes the old one.
   boundary from almost above with north up (really so since 26 Dec), C the relief filmed from the low side, D the other side, E the pull-back.
 - Built-up ground (`built_up`: 5 or more Overture building footprints within 200 m of the outline, or a home; without
   footprints the tax roll decides): every shot at least 55° down and 300 m above the ground. Only open land gets the
-  oblique relief shot (34-38°). No shot shows the horizon, and no shot comes closer than the photo is sharp (one screen
+  oblique relief shot (34-38°). No shot shows the horizon or, on a big ranch, the edge of the scene in a corner (`corner_reach`), and no shot comes closer than the photo is sharp (one screen
   pixel shows at least 0.85 photo pixel).
 
 **Information** (`moments`, `schedule`):

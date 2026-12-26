@@ -314,6 +314,23 @@ def test_film_length_is_a_rule_of_the_region():
     assert "get('total', 46)" in qa
 
 
+def test_the_rise_never_contradicts_the_two_heights():
+    f = dict(LANDF, elev_ft=['350', '380'], elev_m=[108.1, 114.4])         # 354.7 and 375.3 ft: a rise of 20, not 30
+    m = [x for x in F.moments(f) if x['id'] == 'elevation'][0]
+    assert m['v'] == '350–380 ft' and '20 ft' not in m['s'], m
+    assert 'a rise of 230 ft' in [x for x in F.moments(LANDF) if x['id'] == 'elevation'][0]['s']
+
+
+def test_a_big_ranch_never_shows_the_edge_of_the_scene():
+    """26 Dec, Brewster County (162 acres, 570 m radius): grey sky in the upper corners of the opening."""
+    ov = F.build(dict(LANDF, gis_acres=161.9, outline_acres=161.9, legal_acres=160.0), dict(SC, radius_m=573.0), GEO)
+    for fmt, sh in ov['film']['shots'].items():
+        for s in sh:
+            for e in (s['a'], s['b']):
+                assert F.corner_reach(e['r'], e['pitch'], fmt) <= 0.95 * SC['outer_m'] + 1, (fmt, s['id'], e)
+                assert e['r'] >= 4 * 573
+
+
 if __name__ == '__main__':
     for k, v in list(globals().items()):
         if k.startswith('test_'):

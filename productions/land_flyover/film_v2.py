@@ -200,7 +200,9 @@ def moments(f, public_sample=False):
     if e[0] == e[1] or rise < 20:
         out.append({'id': 'elevation', 'k': 'Elevation', 'v': f'{e[0]} ft' if e[0] == e[1] else f'{e[0]}–{e[1]} ft', 's': 'above sea level; nearly flat across the lot', 'src': lidar})
     else:
-        out.append({'id': 'elevation', 'k': 'Elevation', 'v': f'{e[0]}–{e[1]} ft', 's': f'a rise of {rise:,.0f} ft across the lot', 'src': lidar,
+        out.append({'id': 'elevation', 'k': 'Elevation', 'v': f'{e[0]}–{e[1]} ft',
+                    # both ends are rounded: 350–380 ft beside "a rise of 20 ft" would read as a mistake
+                    's': f'a rise of {rise:,.0f} ft across the lot' if int(e[1].replace(',', '')) - int(e[0].replace(',', '')) == rise else 'above sea level, from the lowest to the highest point', 'src': lidar,
                     'labels': ['Low point', 'High point']})
 
     fl = f.get('flood') or {}
@@ -338,6 +340,19 @@ def far_reach(r, pitch, fmt):
     return r * math.sin(math.radians(pitch)) / math.tan(top) - r * math.cos(math.radians(pitch))
 
 
+def corner_reach(r, pitch, fmt, shift=0.12):
+    """The same for the upper corner of the frame on the side the picture is shifted away from (the lot stands right of
+    the text, so the left corner looks further out): distance on the ground from the aim point, in metres."""
+    w, h = FORMATS[fmt]
+    p, v = math.radians(pitch), math.tan(math.radians(FOV[fmt] / 2))
+    down = math.sin(p) - v * math.cos(p)
+    if down <= 0.05:
+        return float('inf')
+    t = r * math.sin(p) / down
+    side = v * w / h * (1 + (2 * shift if fmt == 'land' else 0))
+    return math.hypot(t * (math.cos(p) + v * math.sin(p)) - r * math.cos(p), t * side)
+
+
 def bearing(xy):
     """Compass bearing of a local (east, north) point from the parcel centre."""
     return math.degrees(math.atan2(xy[0], xy[1])) % 360
@@ -386,7 +401,7 @@ def shots(ms, fmt, radius_m, tex_m, outer_m, built, town_xy=None, low_xy=None, r
             r = max(radius_m * k / math.tan(half_angle(fmt)), sharp * (RAISED_BACK if raised else 1))
             if built:
                 r = max(r, HEIGHT_MIN / math.sin(math.radians(p)))
-            while far_reach(r, p, fmt) > 0.8 * outer_m and r > sharp:
+            while (far_reach(r, p, fmt) > 0.8 * outer_m or corner_reach(r, p, fmt) > 0.95 * outer_m) and r > sharp:
                 r *= 0.95
             ends.append({'r': round(r, 1), 'pitch': round(p, 2)})
         ends[0]['az'] = round(az0[s] % 360, 2); ends[1]['az'] = round(az0[s] % 360 + d['turn'], 2)
