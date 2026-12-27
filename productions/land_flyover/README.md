@@ -516,6 +516,60 @@ Weak: a straight edge in the opening shot, half a mile east of the lot, where tw
 was tried and changed nothing: it is a difference in leaves and shade); the shaded west face of the ridge is nearly black in the
 photo; trees have no height of their own.
 
+## Florida and Montana (`us_order.py`, `us_open.py`, 27 Dec)
+
+The national sources (NAIP photo, 3DEP terrain, FEMA, USDA soils, Overture) work for any US state; a state adds one entry in
+`us_open.STATES` (parcel service, the fields we may ask for, its office, what its data does not have) and its branch in `record()`.
+The driver is `nc_order.py`'s own, with another state module in place.
+
+```
+python3 us_order.py --state MT --parcel 06121126401010000 --out out/mt_bridger_foothills/ --view "--r 6 --pitch 34 --az 270 --fill 0.06"             # scene + dossier + sheet
+python3 us_order.py --state FL --parcel 30-12-28-0000-0120-0000 --out out/fl_crescent_lake/ --view "--r 7.5 --pitch 58 --az 330 --tx 20 --ty -60 --fill 0.1 --black 0.05"
+python3 us_order.py --state MT --lat 45.9790 --lon -111.0615 --out out/mt_x/                        # the parcel under a point
+python3 us_order.py --state MT --parcel 06121126401010000 --out out/mt_bridger_foothills/ --film    # the full order (add --film to the same command)
+python3 hero_photo.py mt_bridger_foothills out/mt_bridger_foothills/hero_3200.jpg --r 8.5 --pitch 23 --az 272 --fill 0.08 --haze-far 3 --haze-top 0.14
+python3 hero_photo.py fl_crescent_lake out/fl_crescent_lake/hero_3200.jpg --r 7.5 --pitch 58 --az 330 --tx 20 --ty -60 --black 0.05 --fill 0.1 --haze-top 0.12
+python3 test_us_open.py
+```
+
+- **People's names**: both parcel layers carry them. Only `STATES[..]['fields']` is requested (never `*`), `keep_fields()` drops the
+  rest, a legal description is cut to section, township, range and survey number. Tested.
+- **Road frontage**: always `us_frontage.py`. Montana's parcels meet in the middle of the county road (no strip cut out), so there a
+  centreline within 5 m of the outline IS the boundary (`centre=5.0`); everywhere else the strict rule stays. A main road without a
+  name on the open map gets its number (`route_name`: US Highway 17).
+- **Waterfront**: the shore of the mapped lake or river along the lot (`shoreline`), not the lot line. **Streams** and public land:
+  Montana's own maps. **Zone D** on FEMA's map is said as "not studied", never as outside the flood zone. A lot without one septic
+  rating on 60% of it gets both ratings.
+- **Value**: Florida's just value is the appraiser's estimate of market value on January 1. Montana appraises farm, grazing and forest
+  land by what it can produce ($25,432 for 233 acres), so film and sheet say it is no market price. Sale prices are not public in
+  Montana. **No tax figure** in either state: the data has no rate or bill.
+- **Dark lakes**: NAIP shows deep water purple, in strips; `WATER_TONE` takes the colour out of dark blue only (Florida). `nc_onemap.fill_seams`
+  fills the long black lines NAIP has where two flight strips do not quite meet.
+
+| Host | Service · layer | Gives | Terms |
+|---|---|---|---|
+| services9.arcgis.com | `Florida_Statewide_Cadastral/FeatureServer/0` (org `Gh9awoU677aKree0`) | outline, parcel number, use code, just and land value, acres, buildings, last sale; 67 counties, roll of 2026 | copyright text: "Florida's county property appraisers, Florida Department of Revenue Property Tax Oversight"; the service states no licence or limit; records confidential by law are left out by the counties |
+| gisservice.mt.gov | `msdi_cadastral_map_v1/MapServer/1` | outline, parcel number, acres, land classes, state appraisal | "for informational purposes", "do not constitute a legal survey", no warranty; state law MCA 2-6-1017 forbids using it as a mailing list. Credit: Montana State Library, Department of Revenue |
+| | same, layer 2 | public lands (the agency's name is not asked) | same |
+| | `msdi_transportation_map_v1/MapServer/0` | road centerlines | informational, no warranty; Montana State Library |
+| | `msdi_hydrography_map_v1/MapServer/3` | National Hydrography Dataset with flow codes | same; USGS |
+| imagery.nationalmap.gov, prd-tnm.s3.amazonaws.com | NAIP 60 cm; 3DEP 1 m | photo, terrain | public domain (USGS/USDA) |
+| hazards.fema.gov, sdmdataaccess.sc.egov.usda.gov, Overture | as in Texas | flood, soils and septic, town and road distance, buildings, water | as in Texas |
+
+Not reachable from here on 27 Dec, so not read: www.arcgis.com (item pages), geodata.floridagio.gov, floridarevenue.com, msl.mt.gov.
+The terms above are what the services say about themselves. gis.colorado.gov is refused as well.
+
+**Kept samples** (facts in `samples/`, scenes in `$PF_CACHE/work/`):
+
+| Sample | What | Facts |
+|---|---|---|
+| `mt_bridger_foothills` | vacant ranch land under the Bridger Range, Gallatin County | 233.4 acres, 5,550-6,660 ft, typical slope 38%, 2,470 ft on Flathead Pass Road, three part-year streams (6,730 ft), 4,620 ft against public land, FEMA zone D, Belgrade 18 miles by road |
+| `fl_crescent_lake` | vacant commercial land on Crescent Lake, Putnam County | 15.8 acres by the outline (14.6 on the roll), 830 ft of shore, 970 ft on US Highway 17 and South Prospect Street, 6% in zone AE, just value $1,275,000, Crescent City 0.6 miles by road |
+
+Weak: NAIP is 60 cm, so a 3200 px still of the Florida lot shows the photo at about twice its size; there are houses north of that lot, so
+every shot looks 55 degrees or more down; the straight colour edges west of the Montana lot are fences, not seams; its shaded slopes are dark
+because the photo was taken with a low sun. The Florida services answer slowly: ask for small boxes, and try again after an empty reply.
+
 ## Netherlands (`nl_order.py`, `nl_pdok.py`, 25 Dec)
 
 The same product from the Dutch national open data platform PDOK. No keys, two official hosts.

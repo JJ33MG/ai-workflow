@@ -399,6 +399,31 @@ def photo_label(kind, lon, lat):
     return 'NC state orthophoto (6 in)', None
 
 
+def fill_seams(a, most=16, long=100):
+    """Where two flight strips do not quite meet, NAIP has a black line of a few pixels (Crescent Lake, Florida: 1.5 km
+    long). Fill long thin black lines from both sides; a shadow is neither that black nor that straight and long."""
+    import numpy as np
+    from scipy import ndimage
+    lab, n = ndimage.label(a.sum(0) <= 12)
+    out = a
+    for i, sl in enumerate(ndimage.find_objects(lab)):
+        h, w = (s.stop - s.start for s in sl)
+        part = lab[sl] == i + 1
+        if max(h, w) < long or part.sum() / max(h, w) > most:
+            continue
+        tall = h >= w
+        m = ndimage.binary_dilation(lab == i + 1, iterations=2)
+        out = out.copy() if out is a else out
+        for j in np.flatnonzero(m.any(1 if tall else 0)):
+            row, line = (m[j], out[:, j]) if tall else (m[:, j], out[:, :, j])
+            good = np.flatnonzero(~row)
+            if len(good) > 1:
+                bad = np.flatnonzero(row)
+                for b in range(line.shape[0]):
+                    line[b, bad] = np.interp(bad, good, line[b, good])
+    return out
+
+
 def tone(a, photo):
     """prep.py stretches every photo and adds 15% saturation, made for hazy Texas imagery. On October woods that gives a
     painted yellow, and white text no longer reads on it: take that back beforehand (same curve on every tile)."""
@@ -407,6 +432,9 @@ def tone(a, photo):
         return a
     x = (a / 255.0) ** photo['gamma']
     g = x.mean(0, keepdims=True)
+    if photo.get('dark_sat'):                       # deep water is dark purple on this photo, in strips: take the colour out of dark blue only
+        k = np.clip((0.30 - g) / 0.12, 0, 1) * np.clip((x[2:3] - x[0:1]) / 0.03, 0, 1)
+        x = x + (g * np.array([0.90, 1.02, 1.08])[:, None, None] - x) * k * (1 - photo['dark_sat'])
     return np.where(a.sum(0, keepdims=True) > 6, np.clip((g + (x - g) * photo['sat']) * 255 + 0.5, 3, 255), 0).astype(np.uint8)
 
 
@@ -440,7 +468,7 @@ def fetch_photo(photo, plan, raw, epsg):
     def one(job):
         k, i, (bbox, w, h) = job
         path = os.path.join(raw, 'img_outer' if k == 'outer' else 'img', f"{'a' if k == 'native' else 'b' if k == 'mid' else 'c'}_{k}_{i:03d}.jp2")
-        a = tone(photo_tile(photo, bbox, w, h, epsg), photo)
+        a = tone(fill_seams(photo_tile(photo, bbox, w, h, epsg)), photo)
         kw = dict(compress='jpeg', jpeg_quality=94, photometric='ycbcr') if k == 'native' else dict(compress='deflate')
         for n, (part, box_) in enumerate(cut_out(a, bbox, nb) if k == 'mid' else [(a, bbox)]):
             q = path if n == 0 else path.replace('.jp2', f'_{n}.jp2')

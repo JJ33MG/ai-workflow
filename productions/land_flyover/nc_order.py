@@ -20,6 +20,7 @@ import nc_onemap as nc
 import be_order
 
 CACHE, paths = be_order.CACHE, be_order.paths
+STATE, DRIVER = 'NC', os.path.abspath(__file__)            # us_order.py runs this driver for other states: it sets these and `nc`
 FETCH_NAMES = ('fema', 'soils', 'nearest_things', 'buildings_near', 'drive_distance', 'lidar_projects', 'lidar_tiles', 'dem13_tiles', 'cached_json', 's3_list', 'TNM')
 
 
@@ -47,7 +48,13 @@ def build_scene(P, out, kind, rebuild=False, keep_raw=False):
     scj = os.path.join(build, 'scene.json')
     if os.path.exists(os.path.join(build, 'mesh.bin')) and os.path.exists(scj) and not rebuild:
         print('== scene: kept one reused', build)
-        return json.load(open(scj))
+        sc = json.load(open(scj))
+        if 'credit' not in sc['imagery']:                   # a film run that was cut off left make_order.main()'s Texas label here
+            c, photo = P['poly_ll'].centroid, nc.PHOTOS[kind]
+            label, date = nc.photo_label(kind, c.x, c.y)
+            sc['imagery'] = {'fine': photo['key'], 'outer': photo['key'], 'label': label, 'date': date, 'credit': photo['credit']}
+            json.dump(sc, open(scj, 'w'))
+        return sc
     os.makedirs(CACHE, exist_ok=True)
     free = shutil.disk_usage(CACHE).free / 1e9
     if free < 2.5:
@@ -73,7 +80,7 @@ def build_scene(P, out, kind, rebuild=False, keep_raw=False):
     lidar, _ = fetch.lidar_tiles(c.x, c.y, plan['c_half'] + 300)
     dlon = (plan['OUTER'] + 800) / (111320 * math.cos(math.radians(c.y))); dlat = (plan['OUTER'] + 800) / 110540
     order = {'poly_ll': mapping(pll), 'epsg': epsg, 'lidar': lidar, 'dem13': fetch.dem13_tiles(c.x - dlon, c.y - dlat, c.x + dlon, c.y + dlat), 'mode': 'full',
-             'country': 'US', 'state': 'NC', 'parno': P['attrs']['parno']}
+             'country': 'US', 'state': STATE, 'parno': P['attrs']['parno']}
     json.dump(order, open(os.path.join(work, 'order.json'), 'w'))
     print(f"   lidar {[os.path.basename(u) for u in lidar]}")
     r = subprocess.run([sys.executable, os.path.join(HERE, 'prep.py'), os.path.join(work, 'order.json'), raw, build])
@@ -82,7 +89,7 @@ def build_scene(P, out, kind, rebuild=False, keep_raw=False):
     sc = json.load(open(scj))
     sc['poly_shader'] = [list(p) for p in make_order.simplify_ring(Polygon([(x, y) for x, y in sc['poly']])).exterior.coords]
     sc['imagery'] = {'fine': photo['key'], 'outer': photo['key'], 'label': label, 'date': date, 'credit': photo['credit']}
-    sc['state'] = 'NC'
+    sc['state'] = STATE
     json.dump(sc, open(scj, 'w'))
     if not keep_raw:
         shutil.rmtree(raw, ignore_errors=True)
@@ -97,7 +104,7 @@ def dossier(P, out, sc, public_sample=False, refresh=False):
     if f and f.get('prop_id') == P['attrs']['parno']:
         print('== facts: kept ones reused', fj)
     else:
-        print('== facts (NC OneMap, FEMA, USDA, Overture)')
+        print('== facts (state data, FEMA, USDA, Overture)')
         f, geo = nc.gather(P, sc)
         json.dump(nc.public_facts(f), open(fj, 'w'), indent=1, ensure_ascii=False, default=str)
         json.dump(geo, open(gj, 'w'))
@@ -174,7 +181,7 @@ def film(out, public_sample):
 
     def sub_run(cmd, *a, **k):                              # qa.py is its own process: start it with our texts in place
         if isinstance(cmd, (list, tuple)) and any(str(c).endswith('qa.py') for c in cmd):
-            cmd = [sys.executable, os.path.abspath(__file__), '--qa', cmd[-1], '--out', cmd[-1]]
+            cmd = [sys.executable, DRIVER, '--qa', cmd[-1], '--out', cmd[-1]]
         return subprocess.run(cmd, *a, **k)
     sub = types.ModuleType('subprocess'); sub.__dict__.update(subprocess.__dict__); sub.run = sub_run
     make_order.subprocess = sub

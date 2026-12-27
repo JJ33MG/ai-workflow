@@ -1,0 +1,163 @@
+{
+ "country": "US",
+ "state": "MT",
+ "geo_id": "",
+ "outline_acres": 233.39645737292338,
+ "tax_est": null,
+ "land_use": null,
+ "lat": 45.97856492711102,
+ "lon": -111.06155849017924,
+ "elev_ft": [
+  "5,550",
+  "6,660"
+ ],
+ "elev_m": [
+  1691.6336669921875,
+  2029.7890625
+ ],
+ "slope": {
+  "median_pct": 37.90929412841797,
+  "p90_pct": 57.062660217285156,
+  "acres_lt15": 19.883316942024187,
+  "acres_15_30": 62.485976781998886,
+  "acres_ge30": 151.01387248385169,
+  "largest_lt15_acres": 7.888585224099672,
+  "dem": "1m"
+ },
+ "dem": "1m",
+ "imagery": {
+  "fine": "usgs-naip-60cm",
+  "outer": "usgs-naip-60cm",
+  "label": "USGS NAIP aerial photo, September 2021 (60 cm)",
+  "date": "20210930",
+  "credit": "USGS / USDA NAIP"
+ },
+ "prop_id": "06121126401010000",
+ "gis_acres": 233.39645737292338,
+ "land_classes": {
+  "grazing": 172.9,
+  "forest": 58.2
+ },
+ "sale": null,
+ "city": null,
+ "county": "Gallatin",
+ "fips": "30031",
+ "legal_desc": "Section 26, Township 3 N, Range 5 E",
+ "legal_acres": 231.14,
+ "market_value": 25432.0,
+ "land_value": 25432.0,
+ "imp_value": 0.0,
+ "buildings_roll": 0,
+ "parcel_year": "2026",
+ "use_desc": "vacant land",
+ "situs": null,
+ "year_built": null,
+ "flood": {
+  "status": "mapped",
+  "covered_share": 1.0,
+  "panels": [
+   "30031C0400D"
+  ],
+  "zones": {
+   "D": 1.0
+  },
+  "sfha_share": 0
+ },
+ "soil": {
+  "status": "ok",
+  "units": [
+   [
+    "Sawicki-Catgulch complex, 35 to 60 percent slopes, very stony",
+    0.45
+   ],
+   [
+    "Sawicki cobbly loam, 8 to 15 percent slopes, very stony",
+    0.27
+   ],
+   [
+    "Rocko, stony-Copenhaver, extremely stony complex, 35 to 60 percent slopes",
+    0.16
+   ],
+   [
+    "Tolex very channery coarse sandy loam, moist, 45 to 70 percent slopes",
+    0.07
+   ]
+  ],
+  "septic": "Very limited",
+  "septic_share": {
+   "Very limited": 0.85,
+   "Somewhat limited": 0.01
+  },
+  "bedrock_in": [
+   15,
+   19
+  ],
+  "rock_outcrop": true
+ },
+ "near": {
+  "town": {
+   "name": "Belgrade",
+   "straight_mi": 15.0,
+   "xy": [
+    486226.25148441934,
+    5069207.30402978
+   ],
+   "drive_mi": 18.0
+  },
+  "schools": [
+   [
+    "Pass Creek School",
+    1.5
+   ],
+   [
+    "Story Creek Elementary School",
+    13.5
+   ],
+   [
+    "Saddle Peak Elementary",
+    14.1
+   ]
+  ],
+  "grocery": null,
+  "water": {
+   "nearest": [
+    "stream",
+    0.0
+   ],
+   "named": [
+    "Pass Creek",
+    "stream",
+    0.06
+   ]
+  },
+  "buildings_200m": 1
+ },
+ "buildings_on_lot": 0,
+ "frontage_m": 752.8,
+ "access_road": "Flathead Pass Road",
+ "access_roads": [
+  "Flathead Pass Road"
+ ],
+ "frontage_end": [],
+ "service_road": false,
+ "shore": {
+  "status": "ok",
+  "count": 0,
+  "length_m": 0.0,
+  "names": [],
+  "kinds": [],
+  "under_share": 0.0
+ },
+ "streams": {
+  "status": "ok",
+  "count": 3,
+  "length_m": 2051.2,
+  "names": [],
+  "flow": "part of the year"
+ },
+ "public_m": 1406.9,
+ "fire": {
+  "status": "not fetched",
+  "note": ""
+ }
+}

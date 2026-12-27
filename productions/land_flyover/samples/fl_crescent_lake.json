@@ -1,0 +1,155 @@
+{
+ "country": "US",
+ "state": "FL",
+ "geo_id": "",
+ "outline_acres": 15.846078426217579,
+ "tax_est": null,
+ "land_use": null,
+ "lat": 29.420284923722935,
+ "lon": -81.50827521727669,
+ "elev_ft": [
+  "0",
+  "50"
+ ],
+ "elev_m": [
+  -0.18288037180900574,
+  16.115873336791992
+ ],
+ "slope": {
+  "median_pct": 4.868085861206055,
+  "p90_pct": 9.598240852355957,
+  "acres_lt15": 15.006696549917715,
+  "acres_15_30": 0.711662869483995,
+  "acres_ge30": 0.12725915895286716,
+  "largest_lt15_acres": 14.504084648344643,
+  "dem": "1m"
+ },
+ "dem": "1m",
+ "imagery": {
+  "fine": "usgs-naip-60cm",
+  "outer": "usgs-naip-60cm",
+  "label": "USGS NAIP aerial photo, January 2023 (60 cm)",
+  "date": "20230127",
+  "credit": "USGS / USDA NAIP"
+ },
+ "prop_id": "30-12-28-0000-0120-0000",
+ "gis_acres": 15.846078426217579,
+ "land_classes": {},
+ "sale": null,
+ "city": "CRESCENT CITY",
+ "county": "Putnam",
+ "fips": "12107",
+ "legal_desc": "Section 30, Township 12 S, Range 28 E",
+ "legal_acres": 14.6,
+ "market_value": 1275000.0,
+ "land_value": 1275000.0,
+ "imp_value": 0.0,
+ "buildings_roll": 0,
+ "parcel_year": "2026",
+ "use_desc": "vacant commercial",
+ "situs": "2570 S HIGHWAY 17",
+ "year_built": null,
+ "flood": {
+  "status": "mapped",
+  "covered_share": 1.0,
+  "panels": [
+   "12107C0442C"
+  ],
+  "zones": {
+   "AE": 0.06,
+   "X": 0.94
+  },
+  "sfha_share": 0.06
+ },
+ "soil": {
+  "status": "ok",
+  "units": [
+   [
+    "Deland fine sand, 0 to 8 percent slopes",
+    0.48
+   ],
+   [
+    "Candler fine sand, 5 to 8 percent slopes",
+    0.41
+   ],
+   [
+    "Adamsville sand, 0 to 2 percent slopes",
+    0.06
+   ],
+   [
+    "Samsula muck, frequently ponded, 0 to 1 percent slopes",
+    0.05
+   ]
+  ],
+  "septic": "Very limited",
+  "septic_share": {
+   "Very limited": 0.46,
+   "Somewhat limited": 0.43
+  },
+  "bedrock_in": null,
+  "rock_outcrop": false
+ },
+ "near": {
+  "town": {
+   "name": "Crescent City",
+   "straight_mi": 0.7,
+   "xy": [
+    450471.8072524194,
+    3255763.761880837
+   ],
+   "drive_mi": 0.6
+  },
+  "schools": [
+   [
+    "Miller Middle School",
+    0.5
+   ],
+   [
+    "Middleton Burney Elementary",
+    1.5
+   ],
+   [
+    "Middleton-Burney Elementary School",
+    2.1
+   ]
+  ],
+  "grocery": null,
+  "water": {
+   "nearest": [
+    "lake",
+    0.0
+   ],
+   "named": [
+    "Crescent Lake",
+    "lake",
+    0.0
+   ]
+  },
+  "buildings_200m": 19
+ },
+ "buildings_on_lot": 0,
+ "frontage_m": 295.6,
+ "access_road": "US Highway 17",
+ "access_roads": [
+  "US Highway 17",
+  "South Prospect Street"
+ ],
+ "frontage_end": [],
+ "service_road": false,
+ "shore": {
+  "status": "ok",
+  "count": 1,
+  "length_m": 253.3,
+  "names": [
+   "Crescent Lake"
+  ],
+  "kinds": [
+   "lake"
+  ],
+  "under_share": 0.0
+ },
+ "fire": {
+  "status": "not fetched",
+  "note": ""
+ }
+}

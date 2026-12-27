@@ -54,9 +54,11 @@ def _merged(roads):
     return out
 
 
-def pieces(lot, roads, neighbours=(), reach=25.0):
+def pieces(lot, roads, neighbours=(), reach=25.0, centre=0.0):
     """[(LineString, road name or None, 'along' | 'end')] of the outline that counts. roads: (line, name, class) in the
-    same metres as the lot; neighbours: the other parcels around it."""
+    same metres as the lot; neighbours: the other parcels around it. centre: where parcels meet in the middle of the road
+    (no strip cut out for it, as in Montana), a centreline this close to the outline IS the boundary, on whichever side the
+    maps put it; 0 = never."""
     from shapely.geometry import LineString, Point
     from shapely.ops import unary_union
     from shapely.prepared import prep
@@ -75,7 +77,7 @@ def pieces(lot, roads, neighbours=(), reach=25.0):
 
     def clear(m, q, inside):
         way = LineString([m, q])
-        if way.length <= 0.6:
+        if way.length <= max(0.6, centre):
             return True
         way = LineString([way.interpolate(0.3), q])
         return way.intersection(lot).length <= inside and not (hit and hit.intersects(way) and way.intersection(block).length > 0.5)
@@ -105,12 +107,12 @@ def pieces(lot, roads, neighbours=(), reach=25.0):
     return out
 
 
-def frontage(lot, roads, neighbours=(), reach=25.0):
+def frontage(lot, roads, neighbours=(), reach=25.0, centre=0.0):
     """The facts: frontage_m, access_road, access_roads (longest first, at most two), frontage_end (the roads that only
     end at the lot), service_road (True when only a driveway or private lane is mapped here), lines (what the film draws)."""
     from shapely.ops import linemerge
     roads = list(roads)
-    ps = pieces(lot, roads, neighbours, reach)
+    ps = pieces(lot, roads, neighbours, reach, centre)
     runs, total, kinds = [], 0.0, {}
     for key in dict.fromkeys((n, k) for _, n, k in ps):
         parts = [g for g, n, k in ps if (n, k) == key]
