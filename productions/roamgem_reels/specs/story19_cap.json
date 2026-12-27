@@ -1,0 +1,15 @@
+{
+ "trip_id": "cmy5bch3q00lepvohbj4q8lkx",
+ "shots": [
+  {
+   "name": "day1",
+   "day": 1,
+   "targets": {
+    "title": "Dubrovnik to Budva#0",
+    "driveLine": "92 km · 2 h 36#0",
+    "ferry": "This day takes a ferry#0",
+    "arrive": "Arrive and settle in Budva#0"
+   }
+  }
+ ]
+}
