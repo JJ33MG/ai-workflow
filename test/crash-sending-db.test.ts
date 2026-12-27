@@ -154,6 +154,9 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     await approvedLead("info@canada.test", { country: "CA", state: "ON" });       // no evidence
     await approvedLead("info@gone.test");
     await ce.suppress("info@gone.test", "test");
+    // 27 Dec: a blocked address leaves the queue on the dashboard too; the other firms stay in it
+    const gone = await db.crashEmail.findMany({ include: { lead: true } });
+    expect(gone.filter((e) => e.status === "cancelled").map((e) => e.lead.email)).toEqual(["info@gone.test"]);
     expect((await cs.sendTick({ mx: okMx, now: SAT, dryRun: false, transport, notify })).sent).toBe(0);
     expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify })).sent).toBe(0);
     expect(sent).toHaveLength(0);

@@ -75,7 +75,8 @@ export function shortFirmName(name: string): string {
 }
 
 const DEMO_FOR: [string, RegExp][] = [["truck", /lane-change/i], ["rideshare", /rear-end/i], ["motorcycle", /left-turn/i], ["car", /left-turn/i], ["bicycle", /left-turn/i], ["pedestrian", /stop sign|left-turn/i]];
-const plainDemo = (t: string) => t.replace(/^demo\s*\d+\s*[·:\-]\s*/i, "").replace(/\s*\(.*\)\s*$/, "").trim().replace(/^./, (c) => c.toLowerCase());
+// 27 Dec: "Should I send the left-turn failure to yield demo?" stood in 19 mails; nobody writes that.
+const plainDemo = (t: string) => t.replace(/^demo\s*\d+\s*[·:\-]\s*/i, "").replace(/\s*\(.*\)\s*$/, "").replace(/\s*failure to yield$/i, " crash").trim().replace(/^./, (c) => c.toLowerCase());
 /** The demo closest to the firm's crash type, as a plain lower-case title; null without demos. */
 export function demoFor(focus: string | null | undefined, demos: { title: string }[]): string | null {
   if (!demos.length) return null;
@@ -119,7 +120,7 @@ export function draftPrompt(lead: { firmName: string; city: string | null; state
     ...(variant !== "v1" ? [`Greet them as: Hi ${shortFirmName(lead.firmName)} team,`] : []),
     `Where: ${place ? `${place}, ` : ""}${countryName}`,
     `What its own website says it handles: ${lead.focus ? focusPhrase(lead.focus) : "personal-injury / accident cases (no specific crash type found)"}`,
-    ...(variant === "v2" && demo ? [`Demo to offer: ${demo}`] : []),
+    ...(variant === "v2" && demo ? [`Demo to offer: ${demo} (ask it like a person: "Should I send you a short demo of ...?")`] : []),
     `Write the e-mail${lead.country === "US" ? "" : " (British spelling; speeds in the units used there)"}.`,
   ].join("\n");
 }

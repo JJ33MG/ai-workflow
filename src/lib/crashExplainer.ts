@@ -620,7 +620,7 @@ How to write it:
 - Second: what we make from their file, the price and the 72 hours, in one sentence.
 - Third: honest limits in a few words: labelled as an illustration, not an expert reconstruction. You may add the
   studio comparison or the 24-hour still from their own crash, not both.
-- End with ONE yes/no question that offers the named demo, e.g. "Should I send the lane-change demo?". Exactly one
+- End with ONE yes/no question that offers the named demo, e.g. "Should I send you a short demo of a lane-change crash?". Exactly one
   question mark in the whole e-mail.
 - NO links, NO web addresses, no attachments, no phone number.
 - Subject: 2-4 words, under ${V2_SUBJECT_MAX} characters, plain like a colleague would write, about their case type and
@@ -877,6 +877,8 @@ export async function suppress(email: string, reason: string): Promise<void> {
   if (!EMAIL.test(e)) return;
   await db.crashSuppression.upsert({ where: { email: e }, create: { email: e, reason: reason.slice(0, 200) }, update: {} });
   await db.crashLead.updateMany({ where: { email: e }, data: { status: "unsubscribed" } });
+  // 27 Dec: its unsent mails leave the queue too (sending skipped them already, but the dashboard still listed them).
+  await db.crashEmail.updateMany({ where: { lead: { email: e }, status: { in: ["draft", "pf_draft", "in_review", "approved"] }, sentAt: null, claimedAt: null }, data: { status: "cancelled" } });
 }
 
 // ------------------------------------------------------------------ replies (stub, off)

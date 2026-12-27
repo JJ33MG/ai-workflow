@@ -22,6 +22,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [x] Voorbeelden Florida (grond aan water) en Montana (berg- of ranchgrond): databronnen zijn sinds 27 dec bereikbaar, gemaakt, nagekeken en op de site gezet (27 dec), met een eigen pagina per staat.
 - [x] (27 dec) Florida-perceeldata in betaalde video's: rechtspraak (Microdecisions v. Skinner, 2004) zegt dat kaarten van de county openbaar zijn en ook commercieel gebruikt mogen worden. Bron vermelden blijft. Open, laag: de disclaimer-PDF van floridarevenue.com zelf lezen (host niet bereikbaar vanaf hier).
 - [x] (27 dec) clipzss-reels: de controle hield in 2 dagen 9 goede Dune-reels tegen omdat de notitie niet zegt wat er te zien is. Ze krijgt nu 8 beelden uit de clip mee (4 misten een lasergevecht van 2 s), telt alleen wat na het nadenken nog een probleem is, en te hoge geluidspieken worden zelf hersteld (op 48 kHz; de eerste versie maakte ze hoger, nagekeken om 17:50). Nog nakijken na 20:50.
+- [x] (27 dec avond) Crash Explainer, 30 mails voor ma 28 dec gelezen: 19 vroegen "Should I send the left-turn failure to yield demo?" (nu: "a short demo of a left-turn crash"), ook in de bron hersteld; een geblokkeerd adres verdwijnt voortaan uit de wachtrij (de pijnkliniek stond er op het scherm nog in).
 - [ ] 10 gratis voorbeeldvideo's voor VS-listings, pas als de listing op de eigen site van het kantoor gelezen is.
 - [ ] Bing-code voor plotflight.com, crashexplainer.com en roamgem.com (Jarne)
 

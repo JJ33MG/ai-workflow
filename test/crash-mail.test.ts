@@ -125,10 +125,10 @@ describe("demoFor: the demo closest to the cases the firm's site names", () => {
   ];
   it("picks by crash type and gives a plain title", () => {
     expect(demoFor("truck", demos)).toBe("highway lane-change sideswipe");
-    expect(demoFor("motorcycle", demos)).toBe("left-turn failure to yield");
-    expect(demoFor("car", demos)).toBe("left-turn failure to yield");
+    expect(demoFor("motorcycle", demos)).toBe("left-turn crash");
+    expect(demoFor("car", demos)).toBe("left-turn crash");
     expect(demoFor("rideshare", demos)).toBe("rear-end at a red light");
-    expect(demoFor(null, demos)).toBe("left-turn failure to yield");
+    expect(demoFor(null, demos)).toBe("left-turn crash");
     expect(demoFor("truck", [])).toBeNull();
   });
 });
