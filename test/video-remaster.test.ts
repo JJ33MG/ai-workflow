@@ -41,7 +41,7 @@ describe.skipIf(!url)("remaster an approved video's file (14 Dec)", async () => 
     await ff(["-f", "lavfi", "-i", "testsrc=s=1080x1920:r=30:d=6", "-i", F("fixed"), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", F("otherpic")]);
     await ff(["-i", F("fixed"), "-t", "5", "-c", "copy", F("shorter")]);
     await copyFile(F("old"), F("stillloud"));
-  });
+  }, 60_000); // five encodes: 10 s is too short when the machine is busy
 
   beforeEach(async () => {
     await db.approval.deleteMany(); await db.task.deleteMany(); await db.log.deleteMany();
