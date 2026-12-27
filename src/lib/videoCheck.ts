@@ -70,25 +70,24 @@ export async function measureLoudness(file: string): Promise<{ lufs: number; tru
 }
 
 /**
- * (27 Dec) Peaks above the limit (AAC adds up to ~1 dB after loudnorm): the sound is turned down just enough, in place;
- * the picture is copied untouched. Returns true when the file changed.
+ * (27 Dec) Peaks above the limit: a limiter at -3 dBFS, in place, the picture copied untouched. Always 48 kHz: loudnorm
+ * leaves 96 kHz, and AAC at that rate adds several dB of peak (a first version made one reel +2.7 dBTP). The new file is
+ * measured and only kept when its peaks are fine. Returns true when the file changed.
  */
 export async function tamePeaks(file: string): Promise<boolean> {
-  const { lufs, truePeak } = await measureLoudness(file);
-  if (!(truePeak > LIMITS.maxTruePeak)) return false;
-  const down = truePeak - (LIMITS.maxTruePeak - 0.7);
-  if (lufs - down < LIMITS.minLufs) return false;  // would become too quiet: left for the check to report
+  if (!((await measureLoudness(file)).truePeak > LIMITS.maxTruePeak)) return false;
   const tmp = `${file}.tame.mp4`;
   try {
-    await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", `volume=-${down.toFixed(2)}dB`,
+    await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", "alimiter=limit=0.7:level=false:attack=2:release=50", "-ar", "48000",
       "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp], { maxBuffer: 16 * 1024 * 1024 });
+    if ((await measureLoudness(tmp)).truePeak > LIMITS.maxTruePeak) return false;  // left for the check to report
     await rename(tmp, file);
   } finally { await rm(tmp, { force: true }); }
   return true;
 }
 
 /** Stills spread over the video (PNG, 400 px wide), so the text checker sees what the text is about. */
-export async function clipFrames(file: string, duration: number, n = 4): Promise<Buffer[]> {
+export async function clipFrames(file: string, duration: number, n = 8): Promise<Buffer[]> {
   const out: Buffer[] = [];
   for (let i = 0; i < n; i++) {
     const t = (duration * (i + 0.5)) / n;
@@ -285,7 +284,10 @@ const STANDING_FACTS: Record<string, string> = {
 export const standingFacts = (business: string) => STANDING_FACTS[business] ?? "";
 
 const TextVerdict = z.object({
-  problems: z.array(z.string()).describe("each problem in one short Dutch sentence; empty when everything is fine"),
+  remarks: z.array(z.object({
+    text: z.string().describe("one short Dutch sentence: what the text says and what the sources say"),
+    isProblem: z.boolean().describe("true only when, after writing that sentence, this must stop the video; false when it turned out consistent, an opinion or a question"),
+  })).describe("empty when everything is fine"),
 });
 export type AskText = (input: TextInput) => Promise<string[]>;
 
@@ -307,7 +309,7 @@ export const askTextCheck: AskText = async (t) => {
     prompt: `Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\n${standingFacts(t.business) ? `Product facts: ${standingFacts(t.business)}\n` : ""}${t.sources ? `Campaign: ${t.sources}\n` : ""}Note: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
       + `TEXT TO CHECK\n${t.target === "youtube" ? `Title: ${t.ytTitle}\nDescription:\n${t.ytDescription}\nTags: ${t.ytTags ?? ""}` : `Caption:\n${t.caption}`}`,
   });
-  return v.problems.filter((p) => p.trim());
+  return v.remarks.filter((r) => r.isProblem && r.text.trim()).map((r) => r.text);
 };
 
 /** Rules first, then the model; without a note or captions the facts cannot be checked, so it goes to Jarne. */
@@ -366,7 +368,7 @@ export async function checkVideo(videoUrl: string, o: { target?: Target; caption
     ...(o.required?.length ? { required: o.required } : {}),
     ...(target === "youtube" ? { ytTitle: v?.ytTitle, ytDescription: v?.ytDescription, ytTags: v?.ytTags } : { caption: o.caption ?? "" }),
   };
-  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business), ...(text.sources ? [text.sources] : []), ...(text.required?.length ? [text.required] : []), ...(target === "clip" ? ["frames-1"] : [])])).digest("hex").slice(0, 16);
+  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business), ...(text.sources ? [text.sources] : []), ...(text.required?.length ? [text.required] : []), ...(target === "clip" ? ["frames-2"] : [])])).digest("hex").slice(0, 16);
   const key = cacheKey(videoUrl, target);
   const before = (await checkCache())[key];
   if (before && before.sig === sig && !o.force) return before;
