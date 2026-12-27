@@ -431,6 +431,12 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   make more of those two hooks, fewer about petrol, toll and stickers. Ads day 4: story-grindelwald 510 clicks, 0 trips
   (EUR 16.42); story-dolomites 119 clicks, 3 trips (EUR 9.27): the price hook gets clicks, not planners. 13 stories wait
   in the library, so 2 a night instead of 4 until fewer than 8 wait.
+- 27 Dec 2026 (stats 03:41 UTC; the channel has 4 public videos, 1,529 views in all): "Zagreb to Split: the toll-free
+  road is 35 km shorter." 983 views in 17 h, the best RoamGem Short ever; "I let an app plan my trip to Lake Garda. Look
+  what it found." 276 in 9 h; "Everyone goes to Lago di Braies. 11 km away is this." 147 in 33 h; Cinque Terre 136 in
+  41 h (1 new that day). So the split is not "price against discovery": a road video works when the first words name the
+  route and give one useful surprise (shorter AND free); the old "Do you need a vignette in X?" stayed at 5-39. Likes and
+  watched share are still empty, so this is reach, not proof that people stay. 12 stories wait: 2 tonight (56, 57).
 
 ## What If
 
