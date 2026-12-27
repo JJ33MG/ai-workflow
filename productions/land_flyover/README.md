@@ -559,6 +559,12 @@ python3 test_us_open.py
 Not reachable from here on 27 Dec, so not read: www.arcgis.com (item pages), geodata.floridagio.gov, floridarevenue.com, msl.mt.gov.
 The terms above are what the services say about themselves. gis.colorado.gov is refused as well.
 
+**Florida, commercial use** (27 Dec, from search results, the opinion itself not opened): Microdecisions, Inc. v. Skinner (Florida 2nd
+District Court of Appeal, 2004, 2D03-3346) held that a county property appraiser cannot claim copyright on its GIS parcel maps or
+demand a licence for commercial use: they are public records, and a commercial purpose changes nothing; the Florida Supreme Court
+declined review. Still unread: the Department of Revenue's own "GIS Data Download Disclaimer" (PDF on floridarevenue.com, host not
+allowed here) and whether later law changed this. So: paid Florida orders may go ahead with the source credited; read that PDF once.
+
 **Kept samples** (facts in `samples/`, scenes in `$PF_CACHE/work/`):
 
 | Sample | What | Facts |

@@ -285,6 +285,15 @@ describe.skipIf(!url)("autopost", async () => {
     expect(published).toEqual([V("r4"), V("r5"), V("r1")]);
   });
 
+  it("a reel held back only for its peaks gets its sound lowered and is checked again in the same run", async () => {
+    clips = [{ videoUrl: V("pk"), title: "Reel pk", platform: "instagram", at: "2026-12-12T03:00:00Z" }];
+    verdict[V("pk")] = { ...bad("pieken te hoog: -0.8 dBTP (hoogstens -1)", "sig-pk"), target: "clip" };
+    const tamed: string[] = [];
+    await autopostTask({}, { log }, { ...(await deps()), tamePeaks: async (u: string) => { tamed.push(u); verdict[u] = { ...ok("sig-pk2"), target: "clip" }; return true; } }, new Date("2026-12-12T11:50:00Z"));
+    expect(tamed).toEqual([V("pk")]);
+    expect(published).toEqual([V("pk")]);
+  });
+
   it("gives the clip check the campaign brief as a source", async () => {
     const seen: unknown[] = [];
     clips = [{ videoUrl: V("cb"), title: "Reel cb", platform: "instagram", at: "2026-12-12T03:00:00Z", campaignId: "plotsy" } as never];

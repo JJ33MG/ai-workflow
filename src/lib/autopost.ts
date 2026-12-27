@@ -17,7 +17,7 @@ import { isActiveBusiness } from "../businesses.js";
 import { autonomy, isAuto, normBusiness, type Autonomy } from "./autonomy.js";
 import { requiredCaptionTexts, type Campaign } from "./clipping.js";
 import { toDigest } from "./notify.js";
-import { checkVideo, type CheckResult, type Target } from "./videoCheck.js";
+import { checkVideo, localFile, tamePeaks, type CheckResult, type Target } from "./videoCheck.js";
 import { APPROVED_KEY, requestVideoPost, videoLibrary, type ApprovedVideo, type KeptVideo } from "./videoPosts.js";
 import { platformPauses } from "./socialVideo.js";
 import { normTitle, uploadOrder } from "./youtube.js";
@@ -57,6 +57,8 @@ export interface AutopostDeps {
   requestUpload: (videoUrl: string, o: { quiet?: boolean; checkNote?: string; payload?: Record<string, unknown> }) => Promise<{ id: string }>;
   /** Posts a waiting clipzss reel now (agents/clipping.publishInstagramClip). */
   publishClip: (videoUrl: string) => Promise<string>;
+  /** (27 Dec) Turns the sound of a waiting reel down when its peaks are too high; true when the file changed. */
+  tamePeaks?: (videoUrl: string) => Promise<boolean>;
   loadClips: () => Promise<{ videoUrl: string; title: string; platform?: string; liveAt?: string; caption?: string; at: string; campaignId?: string }[]>;
   /** (22 Dec) What a clip's campaign says (brief, discount, game names, required text): the clip check's sources. */
   campaignFacts?: (campaignId: string) => Promise<string>;
@@ -79,6 +81,7 @@ const realDeps: AutopostDeps = {
   },
   requestUpload: async (videoUrl, o) => (await import("../agents/youtubeUpload.js")).requestUpload(videoUrl, o),
   publishClip: async (videoUrl) => (await import("../agents/clipping.js")).publishInstagramClip(videoUrl),
+  tamePeaks: (videoUrl) => tamePeaks(localFile(videoUrl)),
   loadClips: async () => (await import("./clipping.js")).loadPosted(),
   campaignFacts: async (campaignId) => campaignFactsText((await (await import("./clipping.js")).loadCampaigns()).find((c) => c.id === campaignId)),
   campaignRequired: async (campaignId) => {
@@ -334,7 +337,10 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
           sources = facts.get(clip.campaignId)!;
         }
         const required = clip.campaignId && deps.campaignRequired ? await deps.campaignRequired(clip.campaignId).catch(() => [] as string[]) : [];
-        const c = await deps.check(clip.videoUrl, { target: "clip", caption: clip.caption ?? clip.title, ...(sources ? { sources } : {}), ...(required.length ? { required } : {}) });
+        const check = () => deps.check(clip.videoUrl, { target: "clip", caption: clip.caption ?? clip.title, ...(sources ? { sources } : {}), ...(required.length ? { required } : {}) });
+        let c = await check();
+        // Only the peaks are wrong: fixed here instead of asking Jarne, then checked again (the file is a new version).
+        if (!c.ok && c.reasons.every((r) => r.startsWith("pieken te hoog")) && (await deps.tamePeaks?.(clip.videoUrl))) c = await check();
         if (!c.ok && failedSig.get(clip.videoUrl) === c.sig) continue;  // same version failed before: walk on
         fresh++;
         const base = { at: new Date().toISOString(), kind: "clip" as const, business: "clipping", title: clip.title, videoUrl: clip.videoUrl, platforms: ["instagram"], reasons: c.reasons, passed: c.passed, sig: c.sig };

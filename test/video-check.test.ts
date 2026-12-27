@@ -191,6 +191,30 @@ describe("checkVideo: one library video, cached", () => {
     expect(b.ok).toBe(false);
   });
 
+  // 27 Dec (Verbeterlijst check:repeat; 9 Dune reels held back in 2 days): the note of a clip only says "type Combat", so the
+  // checker called true captions ("sparks", "a hangar", "this high") unsourced. It now sees the clip itself.
+  it("shows the checker frames of the clip, and only for a clip", async () => {
+    await keepVideo({ business: "clipping", title: "Dune: fight", videoUrl: url("good.mp4"), note: "Dune Awakening, f1 10-20 s, type Combat" });
+    const ask = vi.fn(async (_t: { frames?: Buffer[] }) => [] as string[]);
+    await vc.checkVideo(url("good.mp4"), { target: "clip", caption: "Sparks everywhere. Would you have run?" }, { ask });
+    const frames = ask.mock.calls[0][0].frames!;
+    expect(frames).toHaveLength(4);
+    for (const b of frames) expect(b.subarray(1, 4).toString()).toBe("PNG");
+    await vc.checkVideo(url("good.mp4"), { target: "social", caption: "Sparks everywhere." }, { ask });
+    expect(ask.mock.calls[1][0].frames).toBeUndefined();
+  });
+
+  it("lowers sound whose peaks are too high, keeps the picture, and leaves good sound alone", async () => {
+    await ff(["-i", f("good.mp4"), "-c:v", "copy", "-af", "volume=6dB,alimiter=limit=0.99:level=false", "-c:a", "aac", f("hot.mp4")]);
+    const before = await vc.measureLoudness(f("hot.mp4"));
+    expect(before.truePeak).toBeGreaterThan(-1);
+    const picture = await vc.videoStreamHash(f("hot.mp4"));
+    expect(await vc.tamePeaks(f("hot.mp4"))).toBe(true);
+    expect((await vc.measureLoudness(f("hot.mp4"))).truePeak).toBeLessThanOrEqual(-1);
+    expect(await vc.videoStreamHash(f("hot.mp4"))).toBe(picture);
+    expect(await vc.tamePeaks(f("good.mp4"))).toBe(false);
+  });
+
   // 21 Dec: a RoamGem video's version B (Instagram/Facebook) is its own file; it is checked itself, against A's note.
   it("checks a video's own Instagram/Facebook file against the note of its library entry", async () => {
     await keepVideo({ business: "routify", title: "RoamGem 60", videoUrl: url("wide.mp4"), note: "Hallstatt; Gosausee 11 km away" });

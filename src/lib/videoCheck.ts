@@ -3,7 +3,7 @@
 // the cheap model whether the title, description and tags match what the video is about (its library note and captions),
 // with a few fixed rules from productions/LEARNINGS.md. A video is checked once; again only when its file or kit changes.
 import { execFile } from "node:child_process";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, rename, rm, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -67,6 +67,36 @@ export async function measureLoudness(file: string): Promise<{ lufs: number; tru
   if (!m) throw new Error("loudness niet te meten");
   const j = JSON.parse(m[0]) as { input_i: string; input_tp: string };
   return { lufs: Number(j.input_i), truePeak: Number(j.input_tp) };
+}
+
+/**
+ * (27 Dec) Peaks above the limit (AAC adds up to ~1 dB after loudnorm): the sound is turned down just enough, in place;
+ * the picture is copied untouched. Returns true when the file changed.
+ */
+export async function tamePeaks(file: string): Promise<boolean> {
+  const { lufs, truePeak } = await measureLoudness(file);
+  if (!(truePeak > LIMITS.maxTruePeak)) return false;
+  const down = truePeak - (LIMITS.maxTruePeak - 0.7);
+  if (lufs - down < LIMITS.minLufs) return false;  // would become too quiet: left for the check to report
+  const tmp = `${file}.tame.mp4`;
+  try {
+    await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", `volume=-${down.toFixed(2)}dB`,
+      "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp], { maxBuffer: 16 * 1024 * 1024 });
+    await rename(tmp, file);
+  } finally { await rm(tmp, { force: true }); }
+  return true;
+}
+
+/** Stills spread over the video (PNG, 400 px wide), so the text checker sees what the text is about. */
+export async function clipFrames(file: string, duration: number, n = 4): Promise<Buffer[]> {
+  const out: Buffer[] = [];
+  for (let i = 0; i < n; i++) {
+    const t = (duration * (i + 0.5)) / n;
+    const { stdout } = await run("ffmpeg", ["-v", "error", "-ss", t.toFixed(2), "-i", file, "-frames:v", "1", "-vf", "scale=400:-2", "-f", "image2pipe", "-vcodec", "png", "-"],
+      { encoding: "buffer", maxBuffer: 32 * 1024 * 1024 }) as unknown as { stdout: Buffer };
+    if (stdout.length) out.push(stdout);
+  }
+  return out;
 }
 
 /** The sound as mono 16 kHz samples (-1..1). */
@@ -208,6 +238,8 @@ export interface TextInput {
   /** (22 Dec) Text the campaign requires word for word in the caption (Dune: "Now up to 50% off. Blood and Ice expansion
    *  free."): taken out of what the model reads, because the model kept calling it a forbidden, unsourced offer. */
   required?: string[];
+  /** (27 Dec) Stills of a clipzss reel: its note only says "type Combat", so what is on screen is a source too. */
+  frames?: Buffer[];
 }
 
 /** The caption without the campaign's required texts (and the blank lines they leave). */
@@ -260,13 +292,16 @@ export type AskText = (input: TextInput) => Promise<string[]>;
 /** The cheap model reads the kit next to the note and captions; it returns the problems it finds (Dutch). */
 export const askTextCheck: AskText = async (t) => {
   const v = await askJson({
-    agentId: "marketing", purpose: "video-tekst controleren", model: config.models.cheap, effort: "low", maxTokens: 1500, schema: TextVerdict,
+    agentId: "marketing", purpose: "video-tekst controleren", model: config.models.cheap, effort: "low", maxTokens: 1500, schema: TextVerdict, ...(t.frames?.length ? { images: t.frames } : {}),
     system: "You are the second checker before a video goes online without a human looking at it. Compare the text that goes with the video "
       + "(title, description, tags or caption) to the SOURCES (the library note and the spoken captions). Report a problem when: the text names a number, "
       + "date, place, airline, flight, person or claim that is not in the sources or contradicts them; the text is about something else than the video; "
       + "the text contains placeholder or unfinished text; "
       + (isBlackBoxShort(t) ? "this is a Black Box Short: its text must never reveal how the story ends (who survived, how it ended); " : "")
       + "Text the SOURCES mark as required caption text is the brand's own demand: never report it. "
+      + (t.frames?.length ? "The images are stills of the video from start to end and are a SOURCE too: what they show may be described. The clip moves between the stills, so report a "
+        + "visual detail only when the stills clearly contradict it. Example lines in the campaign brief are examples: the caption need not match them. A question to the viewer, "
+        + "an opinion or an exaggerated reaction is not a claim. Do report invented numbers, prices, dates, features, names, or a text about another scene. " : "")
       + "Ignore style, channel boilerplate (series name, 'Full story on the channel', 'voice is synthetic', subscribe lines, hashtags, chapters) and links. "
       + "Write each problem as one short sentence in Dutch. If all is fine, return an empty list.",
     prompt: `Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\n${standingFacts(t.business) ? `Product facts: ${standingFacts(t.business)}\n` : ""}${t.sources ? `Campaign: ${t.sources}\n` : ""}Note: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
@@ -331,7 +366,7 @@ export async function checkVideo(videoUrl: string, o: { target?: Target; caption
     ...(o.required?.length ? { required: o.required } : {}),
     ...(target === "youtube" ? { ytTitle: v?.ytTitle, ytDescription: v?.ytDescription, ytTags: v?.ytTags } : { caption: o.caption ?? "" }),
   };
-  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business), ...(text.sources ? [text.sources] : []), ...(text.required?.length ? [text.required] : [])])).digest("hex").slice(0, 16);
+  const sig = createHash("sha1").update(JSON.stringify([fileSig, text.ytTitle, text.ytDescription, text.ytTags, text.caption, text.note, captions.length, standingFacts(text.business), ...(text.sources ? [text.sources] : []), ...(text.required?.length ? [text.required] : []), ...(target === "clip" ? ["frames-1"] : [])])).digest("hex").slice(0, 16);
   const key = cacheKey(videoUrl, target);
   const before = (await checkCache())[key];
   if (before && before.sig === sig && !o.force) return before;
@@ -343,6 +378,7 @@ export async function checkVideo(videoUrl: string, o: { target?: Target; caption
   reasons.push(...tech.reasons); passed.push(...tech.passed);
   // The text is only worth a model call when the file itself is fine.
   if (!tech.reasons.length) {
+    if (target === "clip") text.frames = await clipFrames(file, (await (deps.tech ?? realTech).probe(file)).duration).catch(() => undefined);
     const t = await textCheck(text, deps.ask);
     reasons.push(...t.reasons); passed.push(...t.passed);
   } else {
