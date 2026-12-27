@@ -483,6 +483,11 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   ~13 h, 17:30 Earth as a basketball 158 after ~8 h. Before that, 22 Dec 1,024-1,149 per Short, 23-24 Dec (3-4 a day)
   206-542 with one 1,012 (12:45). Too early to say the views recover: compare the 48 h numbers of 25-28 Dec on 30 Dec.
   Both basketball-scale Shorts (Sun 292, Earth 158) are the weakest of their day: no third one. Ep 66 = the <= 45 s test.
+- 27 Dec 2026 (stats 01:41 UTC; 19,833 views, 12 subscribers): second day back at 2 a day.
+  25 Dec: DNA in one line 542 (38 h), Earth as a basketball 245 (33 h). 26 Dec: Earth as a black hole 272 (14 h), passenger
+  jet to the Sun 754 in only 9 h, the best start since 23 Dec. One good start is no recovery yet; compare at 48 h on 30 Dec.
+  "Jet to the Sun" is again an everyday thing against an enormous distance, like "walk to the Moon" (1,350). 34 Shorts
+  wait (planned to 12 Jan), so one new one tonight: ep 67, a garden hose against the Grand Canyon (<= 45 s test).
 
 ## clipzss
 
