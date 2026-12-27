@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UPLOAD_SLOTS } from "../src/agents/youtubeUpload.js";
+import { compactPlan } from "../src/lib/postSlot.js";
 
 describe("YouTube upload slots", () => {
   it("What If is back to 2 a day at the old fixed hours (Jarne, 25 Dec): 12:45 and 17:30 Prague", () => {
@@ -71,5 +72,22 @@ describe("compactPlan: uploads planned on a slot that no longer exists", () => {
     // a plan that is already on its slots, with a gap before it, still only moves earlier
     const ok = compactPlan([{ videoUrl: "x", at: "2026-12-27T16:30:00.000Z" }], now, slots as never);
     expect(ok[0].at).toBe("2026-12-25T11:45:00.000Z");
+  });
+});
+
+// 27 Dec: What If had uploads planned until 13 Jan, so "the week of 21-27 Dec" would have come online 17 days late.
+describe("a weekly compilation goes first", () => {
+  const slots = [[12, 45], [17, 30]] as const;
+  const now = new Date("2026-12-27T19:30:00Z");
+  const plan = [["a", "2026-12-28T11:45:00.000Z"], ["b", "2026-12-28T16:30:00.000Z"], ["c", "2026-12-29T11:45:00.000Z"], ["week", "2026-12-29T16:30:00.000Z"]].map(([videoUrl, at]) => ({ videoUrl, at }));
+  const times = (l: { videoUrl: string; at: string }[]) => l.map((p) => `${p.videoUrl} ${p.at.slice(5, 16)}`);
+  it("takes the next slot, the others move one slot back in the same order, never two on one slot", () => {
+    const next = compactPlan(plan, now, slots, (p) => p.videoUrl === "week");
+    expect(times(next)).toEqual(["week 12-28T11:45", "a 12-28T16:30", "b 12-29T11:45", "c 12-29T16:30"]);
+    expect(compactPlan(next, now, slots, (p) => p.videoUrl === "week")).toEqual(next);  // the hourly run changes nothing more
+  });
+  it("never takes the slot of an upload that is about to run", () => {
+    const next = compactPlan(plan, new Date("2026-12-28T11:35:00Z"), slots, (p) => p.videoUrl === "week");
+    expect(times(next)).toEqual(["a 12-28T11:45", "week 12-28T16:30", "b 12-29T11:45", "c 12-29T16:30"]);
   });
 });

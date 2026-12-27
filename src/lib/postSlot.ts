@@ -41,10 +41,13 @@ export function nextFreeSlot(now: Date, taken: Date[], slots: SlotPlan = SLOTS):
  * (22 Dec, audit: What If went to 3 a day, but videos planned under the old 2 slots left 20:30 empty from 27 Dec)
  * Planned posts of one channel moved forward into free slots, in the same order. Nothing moves later, and one due
  * within 15 minutes (about to run) keeps its time. Returns the whole list in time order; unchanged when already compact.
+ * 27 Dec: `first` marks uploads that go before the rest (What If's weekly compilation: its week is old news after the
+ * queue of weeks); the others then move one slot back, in the same order. No slot is ever added.
  */
-export function compactPlan<T extends { videoUrl: string; at: string }>(items: T[], now: Date, slots: SlotPlan = SLOTS): T[] {
-  const sorted = [...items].sort((a, b) => a.at.localeCompare(b.at));
+export function compactPlan<T extends { videoUrl: string; at: string }>(items: T[], now: Date, slots: SlotPlan = SLOTS, first: (p: T) => boolean = () => false): T[] {
   const locked = (p: T) => Date.parse(p.at) <= now.getTime() + 15 * 60_000;
+  const rank = (p: T) => (locked(p) ? 0 : first(p) ? 1 : 2);
+  const sorted = [...items].sort((a, b) => rank(a) - rank(b) || a.at.localeCompare(b.at));
   const taken = sorted.filter(locked).map((p) => new Date(p.at));
   // 25 Dec: a time that is no slot of this plan any more (the channel got fewer or other slots), or one an earlier
   // upload just took, is re-slotted even when that is later; an upload on a valid free slot only ever moves earlier.
