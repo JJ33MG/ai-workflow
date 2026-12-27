@@ -244,5 +244,77 @@
   "prompt": "A small brown burrowing owl with white spots, long thin legs, bright yellow eyes and white eyebrows standing very upright and patient on a little mound of sand beside its burrow hole at sunrise, full body with long legs visible, looking down at the ground, wide grassland behind.",
   "episode": 4,
   "cents": 2
+ },
+ "wl05_dam": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-894c382d9c597113.jpg",
+  "prompt": "A massive old stone gravity dam high in the Alps seen from below, its steep face built of rough grey stone blocks, a blue mountain lake behind the crest, snowy peaks, no animals, no people.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_face": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-985b17e8ff668a6b.jpg",
+  "prompt": "Close-up portrait of a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard, looking straight at the viewer with a proud, slightly cheeky look, blurred snowy Alps behind.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_grass": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-6776bb995ea0f0b7.jpg",
+  "prompt": "a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard chewing green grass on an alpine meadow, bored and unimpressed look, flowers around, mountains behind.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_high": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-9e2caae5ae89ce04.jpg",
+  "prompt": "Wide view of a gigantic steep dam wall of grey stone blocks with four tiny wild ibex goats scattered high up on it, seen from the ground, showing how small they are, morning light.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_hoof": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-87873837c9822046.jpg",
+  "prompt": "Close-up side view of one goat hoof with two separate dark toes standing on a small bump of a rough grey stone wall, short grey-brown leg hair, sharp detail.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_lick": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-b46e297373c035fb.jpg",
+  "prompt": "Extreme close-up of the head of a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard, tongue out licking a rough grey stone wall with thin white salt crust in the joints.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_rock": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-1ae55dc60159e390.jpg",
+  "prompt": "a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard standing on a rocky ledge in the Italian Alps at sunrise, full body, snowy peaks and a green valley behind.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_salt": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-7cd5563743b39a2d.jpg",
+  "prompt": "Macro view of rough grey stone blocks in an old dam wall with white salt crust and tiny white crystals in the joints between the stones, low side light, no animals.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_shoe": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-03e021426e0ee8a2.jpg",
+  "prompt": "Close-up of a climber's foot in a red rock climbing shoe standing with the toe edge on a tiny ledge of a grey rock wall.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_toes": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-7b814e2f36b6894d.jpg",
+  "prompt": "Close-up front view of a goat hoof whose two dark toes are spread apart in a V shape, gripping both sides of a small knob of grey rock like a pincer.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_valley": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-32bb62f331c5a7c7.jpg",
+  "prompt": "Wide quiet valley in the Italian Alps at golden hour, green meadow, snowy peaks, big sky, no animals, no people.",
+  "episode": 5,
+  "cents": 2
+ },
+ "wl05_wall": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-3a475ac07b42b7b1.jpg",
+  "prompt": "a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard standing sideways on tiny ledges high on a huge, very steep dam wall built of rough grey stone blocks, licking the stone with its tongue, the wall fills the whole picture, valley far below, dizzying height, bright mountain light.",
+  "episode": 5,
+  "cents": 2
  }
 }

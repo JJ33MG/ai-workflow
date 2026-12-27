@@ -154,6 +154,17 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   together (heard "put to the round", "school"): keep "poop" at the end of a phrase or before a clear consonant. ef_dora
   scored the same 80% on the first draft but blurred "owl" and "beetles".
 - **Bars.** A bar of value 1.0 pushes its number against the header; use at most 0.88 and scale the others with it.
+- 27 Dec (stats read 27 Dec 00:41 UTC): crow (ep 1, public 26 Dec 17:00 UTC) 2 views and 1 like in 7.7 hours; pufferfish
+  (ep 3) 22 views after 31.7 hours, so nothing new after its first hours; zebra (ep 2) 5 views after 55.7 hours, 52%
+  watched (31 of 60 s). YouTube hardly shows the channel yet: with 2-22 views no hook can be judged. The zebra is the
+  first Short with a retention number.
+- **Hook log.** Ep 5 ibex (27 Dec): "I climbed this wall just to lick it." (spoken line 1, 2.1 s); picture: an ibex
+  licking salt off a stone wall, then four tiny ibex high on the dam. Candidates: (1) this one; (2) "This goat is standing
+  on a dam. It came to lick it."; (3) "My favourite snack is a wall."; (4) "This wall is fifty meters high. I eat
+  here."; (5) "Why would a goat climb a dam?". Picked (1): 8 plain words, first person, the picture shows it at once.
+- **Italian voice (27 Dec, ep 5).** im_nicola at pitch 1.0, speed 0.9: pocketsphinx got 76% of the words back, the same as
+  the reference bm_lewis on the same script; if_sara 66%. "an ibex, a wild" and "hoof" came back wrong with every voice:
+  say "I am a wild goat. My name is ibex." and "my foot".
 
 ## The Sticks
 

@@ -1,0 +1,498 @@
+{
+ "n": 5,
+ "slug": "ibex_dam",
+ "title": "Why this goat climbs a dam to lick it",
+ "checked": "27 Dec 2026 (facts and first-person script)",
+ "ytTitle": "Why does this goat climb a dam just to lick it? #shorts",
+ "hashtags": [
+  "animals",
+  "science",
+  "goat"
+ ],
+ "tags": "ibex, alpine ibex, goat climbing dam, goats on a dam, cingino dam, wild goat, mountain goat, salt lick, hooves, how goats climb, italy, alps, animal behavior, animal science, why do animals, wild logic, science",
+ "hooks": [
+  "I climbed this wall just to lick it.",
+  "This goat is standing on a dam. It came to lick it.",
+  "My favourite snack is a wall.",
+  "This wall is fifty meters high. I eat here.",
+  "Why would a goat climb a dam?"
+ ],
+ "description": "This goat climbed a dam just to lick it. An ibex, a wild mountain goat, explains it in its own words: why go up there, and how does it not fall?\n\nAlpine ibex live in the mountains of Europe. At the Cingino Dam in northern Italy, a stone dam about 50 meters high, they climb the steep wall and lick the stones.\n\nWhy? Salt. Animals need salt, and mountain plants often have very little of it. The stones of the dam have salt on them. A place where animals lick salt is called a salt lick.\n\nHow an ibex holds on, step by step:\n1. The hoof has two toes.\n2. The two toes pinch the stone.\n3. The hard edge stands on tiny bumps.\n4. The soft middle grips the stone.\n\nIt is like a climbing shoe: a hard edge and a soft, sticky sole.",
+ "analogy": "a climbing shoe: a hard edge to stand on tiny bumps and a soft, sticky sole that grips",
+ "facts": [
+  {
+   "text": "Alpine ibex, wild mountain goats, climb the steep stone wall of the Cingino Dam in Piedmont, northern Italy",
+   "sources": [
+    "Wikipedia, \"Cingino Dam\" and \"Alpine ibex\"",
+    "Outside Magazine, \"Goats scale dam, world demands to know why\"",
+    "Amusing Planet, \"The Dam-Climbing Alpine Ibex\" (2019)"
+   ]
+  },
+  {
+   "text": "The Cingino Dam is about 50 metres high (given as 46 to 51 m depending on the way of measuring)",
+   "sources": [
+    "Geotechnical News, December 2010 (Cingino Dam, 50 m high)",
+    "Wikipedia, \"Cingino Dam\" and \"Alpine ibex\""
+   ]
+  },
+  {
+   "text": "A female Alpine ibex stands less than one metre tall at the shoulder (about 73-84 cm)",
+   "sources": [
+    "Wikipedia, \"Alpine ibex\"",
+    "Animal Diversity Web, \"Capra ibex\" (about 65-70 cm)"
+   ]
+  },
+  {
+   "text": "They climb it to lick salt off the stones",
+   "sources": [
+    "Wikipedia, \"Cingino Dam\" and \"Alpine ibex\"",
+    "Amusing Planet, \"The Dam-Climbing Alpine Ibex\" (2019)",
+    "Outside Magazine, \"Goats scale dam, world demands to know why\""
+   ]
+  },
+  {
+   "text": "Mountain plants often hold too little salt (sodium) for hoofed animals, so the animals look for it at salt licks (measured for elk, moose, Stone's sheep and mountain goats in Canada; the same reason is given for the ibex)",
+   "sources": [
+    "Journal of Mammalogy 87(5), 2006, \"Chemical composition of lick soils: functions of soil ingestion by four ungulate species\"",
+    "Amusing Planet, \"The Dam-Climbing Alpine Ibex\" (2019)"
+   ]
+  },
+  {
+   "text": "An ibex hoof is split in two toes that work independently and hold a small bump like pincers",
+   "sources": [
+    "BBC Wildlife (discoverwildlife.com), article on how Alpine ibex climb",
+    "A-Z Animals, \"The Alpine Ibex Leaps a Deadly Crevice Like an Olympic Jumper\""
+   ]
+  },
+  {
+   "text": "The outer wall of the hoof is hard with sharp edges and the inner sole is soft and rubbery, which gives grip",
+   "sources": [
+    "BBC Wildlife (discoverwildlife.com), article on how Alpine ibex climb",
+    "Zoo Berlin, \"Geschickte Kletterkünstler\" (skilled climbers: Siberian ibex)"
+   ]
+  }
+ ],
+ "music": 871,
+ "backdrop": "wl05_valley",
+ "images": {
+  "wl05_wall": "a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard standing sideways on tiny ledges high on a huge, very steep dam wall built of rough grey stone blocks, licking the stone with its tongue, the wall fills the whole picture, valley far below, dizzying height, bright mountain light.",
+  "wl05_face": "Close-up portrait of a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard, looking straight at the viewer with a proud, slightly cheeky look, blurred snowy Alps behind.",
+  "wl05_rock": "a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard standing on a rocky ledge in the Italian Alps at sunrise, full body, snowy peaks and a green valley behind.",
+  "wl05_dam": "A massive old stone gravity dam high in the Alps seen from below, its steep face built of rough grey stone blocks, a blue mountain lake behind the crest, snowy peaks, no animals, no people.",
+  "wl05_high": "Wide view of a gigantic steep dam wall of grey stone blocks with four tiny wild ibex goats scattered high up on it, seen from the ground, showing how small they are, morning light.",
+  "wl05_lick": "Extreme close-up of the head of a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard, tongue out licking a rough grey stone wall with thin white salt crust in the joints.",
+  "wl05_grass": "a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard chewing green grass on an alpine meadow, bored and unimpressed look, flowers around, mountains behind.",
+  "wl05_salt": "Macro view of rough grey stone blocks in an old dam wall with white salt crust and tiny white crystals in the joints between the stones, low side light, no animals.",
+  "wl05_hoof": "Close-up side view of one goat hoof with two separate dark toes standing on a small bump of a rough grey stone wall, short grey-brown leg hair, sharp detail.",
+  "wl05_toes": "Close-up front view of a goat hoof whose two dark toes are spread apart in a V shape, gripping both sides of a small knob of grey rock like a pincer.",
+  "wl05_shoe": "Close-up of a climber's foot in a red rock climbing shoe standing with the toe edge on a tiny ledge of a grey rock wall.",
+  "wl05_valley": "Wide quiet valley in the Italian Alps at golden hour, green meadow, snowy peaks, big sky, no animals, no people."
+ },
+ "icons": {
+  "hoof": [
+   "wl05_hoof",
+   [
+    150,
+    430,
+    580,
+    860
+   ]
+  ],
+  "toes": [
+   "wl05_toes",
+   [
+    90,
+    540,
+    620,
+    1070
+   ]
+  ],
+  "edge": [
+   "wl05_hoof",
+   [
+    300,
+    590,
+    560,
+    850
+   ]
+  ],
+  "soft": [
+   "wl05_toes",
+   [
+    230,
+    620,
+    490,
+    880
+   ]
+  ],
+  "shoe": [
+   "wl05_shoe",
+   [
+    200,
+    500,
+    690,
+    990
+   ]
+  ]
+ },
+ "diagrams": {
+  "lick": {
+   "type": "definition",
+   "term": "SALT LICK",
+   "bg": "wl05_salt",
+   "rows": [
+    "a place with salt",
+    "animals go there to lick it"
+   ],
+   "result": "my dam is one"
+  },
+  "steps": {
+   "type": "steps",
+   "header": "HOW I HOLD ON",
+   "recapHeader": "WHY I DO NOT FALL",
+   "banner": "PINCH, STAND, GRIP",
+   "steps": [
+    {
+     "icon": "hoof",
+     "label": "My foot has two toes"
+    },
+    {
+     "icon": "toes",
+     "label": "They pinch the stone"
+    },
+    {
+     "icon": "edge",
+     "label": "Hard edge on tiny bumps"
+    },
+    {
+     "icon": "soft",
+     "label": "Soft middle grips"
+    }
+   ]
+  },
+  "shoe": {
+   "type": "compare",
+   "header": "LIKE A CLIMBING SHOE",
+   "items": [
+    {
+     "icon": "shoe",
+     "label": "Climbing shoe",
+     "color": "white",
+     "sub": "hard edge, soft sole"
+    },
+    {
+     "icon": "hoof",
+     "label": "My hoof",
+     "color": "gold",
+     "sub": "hard edge, soft sole"
+    }
+   ]
+  },
+  "why": {
+   "type": "chain",
+   "header": "WHY I CLIMB",
+   "boxes": [
+    [
+     "Grass",
+     "too little salt",
+     "white"
+    ],
+    [
+     "Dam wall",
+     "salt on the stones",
+     "gold"
+    ],
+    [
+     "I climb",
+     "and lick it off",
+     "green"
+    ]
+   ]
+  },
+  "bars": {
+   "type": "bars",
+   "header": "HOW HIGH IS IT?",
+   "bars": [
+    {
+     "label": "Me",
+     "value": 0.02,
+     "big": "< 1 m",
+     "small": "at the shoulder"
+    },
+    {
+     "label": "The dam",
+     "value": 0.88,
+     "big": "50 m",
+     "small": "about"
+    }
+   ]
+  }
+ },
+ "lines": [
+  {
+   "say": "I climbed this wall just to lick it.",
+   "cap": "I climbed this wall just to *lick it.*",
+   "shots": [
+    [
+     "img",
+     "wl05_lick",
+     {
+      "move": "in"
+     }
+    ],
+    [
+     "img",
+     "wl05_high",
+     {
+      "move": "up"
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "Weird? Maybe. But it tastes great.",
+   "cap": "Weird? Maybe. But it *tastes great.*",
+   "shots": [
+    [
+     "img",
+     "wl05_face",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "I am a wild goat. My name is ibex.",
+   "cap": "I am a wild goat: an *ibex.*",
+   "shots": [
+    [
+     "img",
+     "wl05_rock",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "This wall is a dam in Italy.",
+   "cap": "This wall is a *dam* in Italy.",
+   "shots": [
+    [
+     "img",
+     "wl05_dam",
+     {
+      "move": "up"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "It is about fifty meters high.",
+   "cap": "It is about *50 meters* high.",
+   "shots": [
+    [
+     "dia",
+     "bars",
+     2
+    ]
+   ],
+   "pause": 0.9
+  },
+  {
+   "say": "So why do I go up there? For salt.",
+   "cap": "So *why* do I go up there? For *salt.*",
+   "shots": [
+    [
+     "img",
+     "wl05_wall",
+     {
+      "move": "out"
+     }
+    ],
+    [
+     "img",
+     "wl05_salt",
+     {
+      "move": "in",
+      "flash": 1
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "My body needs salt. Grass has very little.",
+   "cap": "My body needs salt. Grass has *very little.*",
+   "shots": [
+    [
+     "img",
+     "wl05_grass",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "But these stones have salt on them.",
+   "cap": "But these stones have *salt* on them.",
+   "shots": [
+    [
+     "img",
+     "wl05_lick",
+     {
+      "move": "in",
+      "focus": [
+       0.7,
+       0.45
+      ]
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "A place like this is called a salt lick.",
+   "cap": "*Salt lick* = a place where animals lick salt.",
+   "shots": [
+    [
+     "dia",
+     "lick",
+     null
+    ]
+   ],
+   "pause": 1.0
+  },
+  {
+   "say": "But how do I hold on?",
+   "cap": "But *how* do I hold on?",
+   "shots": [
+    [
+     "img",
+     "wl05_hoof",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "One. My foot has two toes.",
+   "cap": "1. My foot has *two toes.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     1
+    ]
+   ],
+   "pause": 0.65
+  },
+  {
+   "say": "Two. The toes pinch the stone.",
+   "cap": "2. The toes *pinch* the stone.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     2
+    ]
+   ],
+   "pause": 0.65
+  },
+  {
+   "say": "Three. The hard edge stands on tiny bumps.",
+   "cap": "3. The *hard edge* stands on tiny bumps.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     3
+    ]
+   ],
+   "pause": 0.65
+  },
+  {
+   "say": "Four. The soft middle grips the stone.",
+   "cap": "4. The *soft middle* grips the stone.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     4
+    ]
+   ],
+   "pause": 0.75
+  },
+  {
+   "say": "It is like a climbing shoe.",
+   "cap": "It is like a *climbing shoe.*",
+   "shots": [
+    [
+     "dia",
+     "shoe",
+     null
+    ]
+   ],
+   "pause": 1.0
+  },
+  {
+   "say": "So I climb, I lick, and I get my salt.",
+   "cap": "So I climb, I lick, and I *get my salt.*",
+   "shots": [
+    [
+     "dia",
+     "why",
+     null
+    ]
+   ],
+   "pause": 1.1
+  },
+  {
+   "say": "Remember: hard edge, soft middle. That is my grip.",
+   "cap": "Remember: *hard edge, soft middle.* That is my grip.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     "recap"
+    ],
+    [
+     "img",
+     "wl05_high",
+     {
+      "move": "up"
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "Which animal should talk next?",
+   "cap": "Which animal should talk *next?*",
+   "shots": [
+    [
+     "img",
+     "wl05_face",
+     {
+      "move": "out"
+     }
+    ]
+   ]
+  }
+ ],
+ "narrator": {
+  "voice": "im_nicola",
+  "pitch": 1.0,
+  "speed": 0.9,
+  "accentNote": "Italian: the ibex climb the Cingino Dam in Piedmont, northern Italy. In a speech-recognition test (pocketsphinx) im_nicola kept 76% of the words, the same as the reference bm_lewis; if_sara 66%."
+ }
+}

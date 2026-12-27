@@ -69,7 +69,7 @@ zodat de mensen intrigued zijn; en met bepaalde accenten voor de ene en de ander
 | Britain / Europe default, Africa (safari narrator), Australia (nearest) | bm_lewis, bm_george, bm_daniel, bm_fable, bf_emma, bf_alice | 1.0 / 0.9-1.0 | WL2 zebra: bm_lewis 1.0, speed 1.15 (legacy; the clarity reference) |
 | Spain, Mexico, South America (Spanish) | em_alex, ef_dora | 1.0 / 0.9-1.0 | (lynx sample) |
 | France | ff_siwis | 1.0 / 0.9-1.0 | (frog sample) |
-| Italy, the Alps | im_nicola, if_sara | 1.0 / 0.9-1.0 | (marmot sample) |
+| Italy, the Alps | im_nicola, if_sara | 1.0 / 0.9-1.0 | WL5 ibex: im_nicola 1.0, speed 0.9 (marmot sample) |
 | Brazil, the Amazon | pm_alex, pf_dora | 1.0 / 0.9-1.0 | (toucan sample) |
 | India | hm_omega, hm_psi, hf_alpha, hf_beta | 1.0 / 0.9-1.0 | |
 | Japan | jm_kumo, jf_alpha, jf_nezumi | 1.0 / 0.9-1.0 | (macaque sample) |
