@@ -243,6 +243,15 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   **S2E9 starts on the scene, S2E10 keeps the card** (no card: 1, 3, 5, 7, 9; card: 2, 4, 6, 8, 10). Sound effects the kit
   lacks (a pan falling, a mug breaking) are made as short bursts of filtered noise with a fast fade, never a tone; the
   video check's tone meter stays at 0.3-0.45 s on both (limit 0.6). Both passed the second agent's check first time.
+- **27 Dec 2026, the opening A/B test is decided: never a title card again.** Views read 27 Dec (each at least 3 days old):
+  no card, scene at 0 s: S2E1 780, S2E3 1,038, S2E5 691, S2E7 361, S2E9 224 (median 691); with the 2 s card: S2E2 57,
+  S2E4 21, S2E6 539, S2E8 18, S2E10 93 (median 57). Four of the five card episodes are below every card-less one. Five
+  against five on different topics is not a proof, but it alternated day by day, so the calendar does not explain it.
+- Best topics of season 2: a small childhood moment with a parent (bike 1,038, balloon 780, gum 691). The "Day 1 of ..."
+  format test (209 views, 66% watched, 2 days) did not beat normal card-less episodes: Scripts 2 and 3 are not made.
+- 27 Dec 2026, the channel stood still for 2 days because the library was empty and no scheduled job makes Sticks
+  episodes. Made: S2E11 first day of school (56 s) and S2E12 the haircut (61 s), both without a card. Pace from now: a
+  new episode every two or three days from the work blocks; the description says "New episodes every week".
 
 ## RoamGem
 
