@@ -437,6 +437,11 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   41 h (1 new that day). So the split is not "price against discovery": a road video works when the first words name the
   route and give one useful surprise (shorter AND free); the old "Do you need a vignette in X?" stayed at 5-39. Likes and
   watched share are still empty, so this is reach, not proof that people stay. 12 stories wait: 2 tonight (56, 57).
+  Hook log: 56 "Everyone goes to Lofoten for this view. Look what's on the way." (Reine, then Ramberg Beach); 57
+  "Dubrovnik to Budva: part of the road is water." (the Kamenari-Lepetane ferry). Making them: Pexels VIDEO pages open
+  with WebFetch and their "More like this" links find a place's clips better than a search; a clip without a place name
+  is proven by its skyline against a named clip and the gem's own Google photo; the trip API's per-leg `ferries`,
+  `roads` and route line are a good source of true surprises about a road.
 
 ## What If
 
