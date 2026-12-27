@@ -4,16 +4,18 @@
 // stay. Refused once any platform has it online, and for any file that changes the picture or the length.
 // Needs the test database (TEST_DATABASE_URL) and ffmpeg.
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, mkdtemp } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
 const dir = await mkdtemp(path.join(tmpdir(), "remaster-"));
 process.env.STORAGE_DIR = dir;
+// 44 MB of test videos per run: without this they filled the disk (27 Dec: 5 GB of them).
+afterAll(() => rm(dir, { recursive: true, force: true }));
 vi.mock("../src/lib/notify.js", async (orig) => ({ ...((await orig()) as object), queueApproval: async () => undefined, toDigest: async () => undefined }));
 
 const run = promisify(execFile);
