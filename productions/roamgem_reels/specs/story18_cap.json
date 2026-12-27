@@ -1,0 +1,26 @@
+{
+ "trip_id": "cmy5bc2rs00ikpvohn445a4vw",
+ "shots": [
+  {
+   "name": "day1",
+   "day": 1,
+   "targets": {
+    "depart": "Depart Svolvær and drive south#0",
+    "departTxt": "Begin the scenic E10 drive#0",
+    "driveLine": "124 km#0"
+   }
+  },
+  {
+   "name": "day2",
+   "day": 2,
+   "targets": {
+    "hike": "Hike to Reinebringen viewpoint#0",
+    "hikeTxt": "Climb the iconic steps#0",
+    "gemsOnWay": "Gems on the way#0",
+    "gemLine": "Ramberg Beach#0",
+    "gemCard": "Ramberg Beach#1",
+    "gemRating": "rated 4.8 by 254#0"
+   }
+  }
+ ]
+}
