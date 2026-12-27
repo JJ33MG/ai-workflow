@@ -198,7 +198,7 @@ export function joinAds(rows: MetaAdRow[], results: Map<string, Results>, status
   return { ads: ads.sort((a, b) => b.spendEur - a.spendEur), adsets: adsets.sort((a, b) => b.spendEur - a.spendEur), unmatched };
 }
 
-export type RuleId = "ad_ctr" | "adset_no_trips" | "test_cost_per_trip" | "day_overspend" | "budget_spent";
+export type RuleId = "ad_ctr" | "adset_no_trips" | "test_cost_per_trip" | "day_overspend" | "budget_spent" | "account";
 export interface Finding {
   /** Stable key: one urgent message per key, ever. */
   key: string;
@@ -276,11 +276,39 @@ export interface AdsState {
   days: { date: string; spendEur: number; linkClicks?: number }[];
   /** 26 Dec: where the spend and the clicks went; the last good reading. */
   split?: AdsSplit;
+  /** (27 Dec) The ad account itself at Meta: the ads can be "active" while the account is stopped. */
+  account?: { status: number | null; spentEur: number | null; capEur: number | null };
   findings: Finding[];
   /** Keys already sent with urgent(), so each goes out once. */
   alerted: string[];
   /** Prague date of the last digest line. */
   digestDay?: string | null;
+}
+
+/** Meta's account_status values that stop or endanger delivery (Marketing API, AdAccount). 1 = active, 201 = any active. */
+const ACCOUNT_STOP: Record<number, string> = {
+  2: "Meta heeft het advertentieaccount uitgeschakeld. Vraag een herziening aan via Accountkwaliteit",
+  3: "een betaling aan Meta is niet gelukt. Betaal het open bedrag of kijk de kaart na bij Facturering en betalingen",
+  7: "Meta controleert het advertentieaccount. Kijk of er een bevestiging gevraagd wordt",
+  8: "er staat een betaling aan Meta open. Kijk de kaart na bij Facturering en betalingen",
+  9: "een betaling aan Meta is te laat (uitstelperiode). Kijk de kaart na bij Facturering en betalingen",
+  100: "het advertentieaccount wordt gesloten",
+  101: "het advertentieaccount is gesloten",
+};
+/** The account as Meta gives it (amounts in cents) → what we keep. A spend_cap of 0 means no cap. */
+export function accountOf(a: { account_status?: number; amount_spent?: string; spend_cap?: string } | null | undefined): AdsState["account"] {
+  if (!a) return undefined;
+  const cents = (v?: string) => { const n = parseFloat(v ?? ""); return Number.isFinite(n) ? round2(n / 100) : null; };
+  return { status: a.account_status ?? null, spentEur: cents(a.amount_spent), capEur: cents(a.spend_cap) || null };
+}
+export function accountFinding(a: AdsState["account"]): Finding | null {
+  if (!a) return null;
+  const why = a.status !== null ? ACCOUNT_STOP[a.status] : undefined;
+  if (why) return { key: `account:${a.status}`, rule: "account", urgent: true, action: `De advertenties staan stil: ${why}.` };
+  if (a.capEur !== null && a.spentEur !== null && a.spentEur >= a.capEur - 0.5) {
+    return { key: "account:cap", rule: "account", urgent: true, action: `De advertenties staan stil: de limiet van het advertentieaccount is bereikt (${eur(a.spentEur)} van ${eur(a.capEur)}).` };
+  }
+  return null;
 }
 
 export function summarize(ads: AdLine[]): Pick<AdsState, "spendEur" | "impressions" | "linkClicks" | "ctrPct" | "cpcEur" | "results" | "costPerTripEur"> {

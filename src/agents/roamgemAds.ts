@@ -13,7 +13,7 @@ import { toDigest, urgent, pragueClock } from "../lib/notify.js";
 import { todoLive } from "../lib/todoLive.js";
 import {
   ADS_SETTINGS_KEY, ADS_STATE_KEY, type AdsSettings, type AdsSplit, type AdsState, SPLITS, type MetaAdRow, type MetaDayRow, type RoamGemCampaignRow,
-  adsSettings, digestLine, evaluateRules, joinAds, resultsByContent, splitRows, summarize, testDay, totalBudgetEur,
+  adsSettings, digestLine, accountFinding, accountOf, evaluateRules, joinAds, resultsByContent, splitRows, summarize, testDay, totalBudgetEur,
 } from "../lib/roamgemAds.js";
 import { ADS_SETUP_KEY, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
 import { agentLogger } from "../lib/logger.js";
@@ -157,6 +157,8 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     // Where the clicks come from (26 Dec); a failed split never stops the watcher, the last good one stays.
     const splitOf = async (k: keyof AdsSplit) => splitRows(await all<Record<string, string>>(deps, token, `${account}/insights`, { level: "campaign", fields: "spend,impressions,inline_link_clicks", breakdowns: SPLITS[k].join(","), filtering, time_range }), SPLITS[k]);
     const splitting = Promise.all([splitOf("placement"), splitOf("country"), splitOf("age")]).then(([placement, country, age]) => ({ placement, country, age })).catch(() => prev?.split);
+    // 27 Dec: a failed payment stops the account while every ad still reads "active"; a failed read keeps the last answer.
+    const accountRead = graph<Parameters<typeof accountOf>[0]>(deps, token, account, { fields: "account_status,amount_spent,spend_cap" }).then(accountOf).catch(() => prev?.account);
     const [adRows, dayRows, adList] = await Promise.all([
       all<MetaAdRow>(deps, token, `${account}/insights`, { level: "ad", fields: "ad_id,ad_name,adset_id,adset_name,campaign_name,spend,impressions,inline_link_clicks", filtering, time_range }),
       all<MetaDayRow>(deps, token, `${account}/insights`, { level: "campaign", fields: "campaign_name,spend,inline_link_clicks", time_increment: "1", filtering, time_range }),
@@ -173,7 +175,11 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     const day = testDay(start, today);
     const allOff = adList.length > 0 && adList.every((a) => a.effective_status && a.effective_status !== "ACTIVE");
     const findings = evaluateRules({ ads: joined.ads, adsets: joined.adsets, days: dayRows, settings, day, campaignOff: allOff });
-    const alerted = new Set(prev?.alerted ?? []);
+    const acct = await accountRead;
+    const stopped = accountFinding(acct);
+    if (stopped) findings.unshift(stopped);
+    // Solved: a next stop of the account is a new message.
+    const alerted = new Set((prev?.alerted ?? []).filter((k) => !k.startsWith("account:") || k === stopped?.key));
     // The Brain built the test itself: it carries out the stop rules (pause only) and tells Jarne in the digest.
     const campaignId = deps.managed && !read ? await deps.managed() : null;
     const actions = campaignId && deps.pause ? pauseActions(findings, joined.ads, joined.adsets, campaignId) : [];
@@ -206,6 +212,7 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
       adsets: joined.adsets,
       days,
       split: await splitting,
+      ...(acct ? { account: acct } : {}),
       findings,
       alerted: [...alerted],
     };

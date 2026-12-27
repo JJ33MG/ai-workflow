@@ -201,6 +201,26 @@ describe.skipIf(!url)("the ads watcher", async () => {
     expect(JSON.stringify(send.mock.calls)).not.toContain(TOKEN);
   });
 
+  it("says so when Meta stopped the ad account itself (27 Dec: ads 'active', but almost nothing was spent all day)", async () => {
+    const send = vi.fn(async (_t: string) => undefined);
+    let account: Record<string, unknown> = { account_status: 3, amount_spent: "1600", spend_cap: "0" };
+    const base = graphFetch([], [ad("1", "app-garda-b", "A", 5, 1000, 100)], [{ date_start: "2026-12-28", spend: "5.00" }]);
+    const fetchFn = (async (u: string | URL) => (new URL(String(u)).pathname.endsWith("/act_555000111") ? new Response(JSON.stringify(account), { status: 200 }) : base(u))) as typeof fetch;
+    const deps = { fetchFn, now: new Date("2026-12-28T13:17:00Z"), token: async () => TOKEN, pixelLive: async () => true, campaignRows: async () => [], send, digest: vi.fn(async () => undefined) };
+    const s = await runAdsWatch({ log }, deps);
+    expect(s.account).toMatchObject({ status: 3 });
+    expect(s.findings.find((f) => f.rule === "account")!.action).toMatch(/betaling/);
+    expect(send).toHaveBeenCalledTimes(1);
+    await runAdsWatch({ log }, deps);
+    expect(send).toHaveBeenCalledTimes(1);
+    // solved, then again: a new message
+    account = { account_status: 1, amount_spent: "1600", spend_cap: "0" };
+    expect((await runAdsWatch({ log }, deps)).findings.filter((f) => f.rule === "account")).toEqual([]);
+    account = { account_status: 1, amount_spent: "5000", spend_cap: "5000" };
+    expect((await runAdsWatch({ log }, deps)).findings.find((f) => f.rule === "account")!.action).toMatch(/limiet van het advertentieaccount/);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("read mode (ads_read, 23 Dec): fresh numbers and findings, but no pause, no message, no digest, no read-back", async () => {
     const calls: string[] = [];
     const send = vi.fn(async (_t: string) => undefined);

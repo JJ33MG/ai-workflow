@@ -23,7 +23,7 @@ const vc = await import("../src/lib/videoCheck.js");
 const { keepVideo, setUploadKit } = await import("../src/lib/videoPosts.js");
 
 const ff = (args: string[]) => run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { maxBuffer: 1 << 24 });
-const pink = "anoisesrc=color=pink:sample_rate=48000:amplitude=0.5:d=8";
+const pink = "anoisesrc=color=pink:sample_rate=48000:amplitude=0.5:seed=5:d=8";
 const vids = path.join(dir, "videos");
 const f = (n: string) => path.join(vids, n);
 
