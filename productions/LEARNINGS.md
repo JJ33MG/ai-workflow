@@ -442,6 +442,8 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   with WebFetch and their "More like this" links find a place's clips better than a search; a clip without a place name
   is proven by its skyline against a named clip and the gem's own Google photo; the trip API's per-leg `ferries`,
   `roads` and route line are a good source of true surprises about a road.
+  Video check: every claim in the YouTube description must also stand in the kit's note with its source, also a small one
+  ("the trail is steep", "124 km on day 1" while the note only gave a trip total): 56 was held twice for that.
 
 ## What If
 
