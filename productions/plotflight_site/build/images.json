@@ -91,6 +91,41 @@
    1080
   ]
  },
+ "crescent": {
+  "master": [
+   3200,
+   1800
+  ],
+  "wide": [
+   [
+    640,
+    360
+   ],
+   [
+    960,
+    540
+   ],
+   [
+    1280,
+    720
+   ],
+   [
+    1920,
+    1080
+   ],
+   [
+    2560,
+    1440
+   ]
+  ],
+  "tall": [],
+  "og": "/img/ex/crescent-og.jpg",
+  "poster": [
+   "/img/ex/crescent-poster.jpg",
+   1920,
+   1080
+  ]
+ },
  "watauga": {
   "master": [
    3200,
@@ -157,6 +192,41 @@
   "og": "/img/ex/beemster-og.jpg",
   "poster": [
    "/img/ex/beemster-poster.jpg",
+   1920,
+   1080
+  ]
+ },
+ "bridger": {
+  "master": [
+   3200,
+   1800
+  ],
+  "wide": [
+   [
+    640,
+    360
+   ],
+   [
+    960,
+    540
+   ],
+   [
+    1280,
+    720
+   ],
+   [
+    1920,
+    1080
+   ],
+   [
+    2560,
+    1440
+   ]
+  ],
+  "tall": [],
+  "og": "/img/ex/bridger-og.jpg",
+  "poster": [
+   "/img/ex/bridger-poster.jpg",
    1920,
    1080
   ]

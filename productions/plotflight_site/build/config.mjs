@@ -41,6 +41,8 @@ export const FEATURED = 'blanco'; // slug of the example whose film and fact she
 export const REGIONS = {
   Texas: { name: 'Texas', outline: "the appraisal district's in Texas" },
   'North Carolina': { name: 'North Carolina', outline: "the county's in North Carolina" },
+  Florida: { name: 'Florida', outline: "the county property appraiser's in Florida" },
+  Montana: { name: 'Montana', outline: "the state cadastral map's in Montana" },
   'Noord-Holland, Netherlands': { name: 'the Netherlands', outline: "the Kadaster's in the Netherlands" },
   'East Flanders, Belgium': { name: 'Flanders', outline: 'the cadastral plan in Flanders' },
   'Flemish Brabant, Belgium': { name: 'Flanders', outline: 'the cadastral plan in Flanders' },
@@ -87,6 +89,18 @@ export const ALL_EXAMPLES = [
     ],
   },
   {
+    slug: 'crescent', live: true, order: 'fl_crescent_lake', type: 'land', kind: 'Lakefront acreage', focus: [0.45, 0.45], where: 'Putnam County', region: 'Florida', acres: 15.8, title: '15.8 acres on <i>Crescent Lake</i>',
+    terrain: 'Vacant, mostly level land on Crescent Lake, about 0.6 miles by road from Crescent City, with a highway on one side and the water on the other. The aerial photo is from January 2023.', // buildings_on_lot 0, slope, near.town.drive_mi 0.6, imagery.date
+    wide: FILM('85731966759b7af2'), tall: FILM('8f9ab3d1d1af96b3'), seconds: 64, made: '2026-12-27',
+    sheet: '/sample-sheet-crescent.pdf',
+    facts: [
+      ['Size', '15.8 acres', 'By the mapped outline; 14.60 acres on the tax roll · Putnam County Property Appraiser via Florida Department of Revenue'], // gis_acres 15.85, legal_acres 14.6
+      ['Shoreline', '≈ 830 ft', 'On Crescent Lake; the water line moves and a survey sets the boundary · Overture Maps (© OpenStreetMap contributors)'], // shore.length_m 253.3
+      ['Road frontage', '≈ 970 ft', `Along US Highway 17 and South Prospect Street · ${SRC.roads}`],           // frontage_m 295.6, access_roads
+      ['Flood zone', '6% in Zone AE', `Special flood hazard area on about 6% of the parcel, the rest Zone X · ${SRC.fema}, panel 12107C0442C`], // flood.zones AE 0.06, X 0.94
+    ],
+  },
+  {
     slug: 'watauga', live: true, order: 'nc_watauga_mountain', type: 'land', kind: 'Mountain woodland', focus: [0.5, 0.47], where: 'Watauga County', region: 'North Carolina', acres: 20.2, title: '20.2 acres of <i>mountainside</i>',
     terrain: 'A vacant, steep and wooded mountainside between 4,200 and 4,750 ft, about 14 miles by road from Boone, with two mapped streams. The aerial photo is from October 2022.', // use_desc, elev_ft, near.town.drive_mi 14.1, streams.count 2, imagery.date
     wide: FILM('078c33b5b086696c'), tall: FILM('5b367cb0a82a9a5f'), seconds: 66, made: '2026-12-26',
@@ -108,6 +122,18 @@ export const ALL_EXAMPLES = [
       ['Elevation', '4.0 m below sea level', 'Between −4.1 and −3.8 m NAP, the Dutch datum · AHN, 0.5 m lidar'], // nap
       ['Road frontage', '≈ 235 m', 'Along Hobrederweg · NWB road register, Rijkswaterstaat'],                  // frontage_m 233.4, access_road
       ['Zoning', 'Agricultural', 'Bestemming Agrarisch on 99% of the lot · Ruimtelijke plannen, Kadaster'],     // zoning.zones
+    ],
+  },
+  {
+    slug: 'bridger', live: true, order: 'mt_bridger_foothills', type: 'land', kind: 'Mountain ranch land', focus: [0.5, 0.49], where: 'Gallatin County', region: 'Montana', acres: 233.4, title: '233.4 acres under the <i>Bridger Range</i>',
+    terrain: 'Vacant grazing and forest land between 5,550 and 6,660 ft, about 18 miles by road from Belgrade, with three mapped streams that run part of the year. The aerial photo is from September 2021.', // land_classes, elev_ft, near.town.drive_mi 18, streams, imagery.date
+    wide: FILM('fbca041b27690085'), tall: FILM('4a40536153f026fd'), seconds: 66, made: '2026-12-27',
+    sheet: '/sample-sheet-bridger.pdf',
+    facts: [
+      ['Size', '233.4 acres', 'By the mapped outline; 231.14 acres on the tax roll · Montana Department of Revenue via Montana State Library'], // gis_acres 233.4, legal_acres 231.14
+      ['Slope', '38% typical', `Steep: about 19.9 acres under 15% slope, 151.0 acres steeper than 30% · ${SRC.lidar}`], // slope.median_pct 37.9, acres_lt15 19.88, acres_ge30 151.0
+      ['Road frontage', '≈ 2,470 ft', 'Along Flathead Pass Road · State road centerlines, Montana State Library'], // frontage_m 752.8, access_road
+      ['Flood zone', 'Zone D', `FEMA has not studied the flood risk here: possible, not determined · ${SRC.fema}, panel 30031C0400D`], // flood.zones D 1.0
     ],
   },
   {

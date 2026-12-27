@@ -49,7 +49,7 @@ function exImg(slug, { sizes = '100vw', alt = '', cls = '', lazy = true, extra =
 const altOf = (e) => `Aerial 3D view of the ${sizeAdj(e)} example ${noun(e)} in ${placeOf(e)}, outlined in pale cream`;
 const posterOf = (e) => { if (!IMAGES[e.slug].poster) throw new Error(`no poster for "${e.slug}": add build/masters/${e.slug}-poster.jpg and run node build/images.mjs`); return IMAGES[e.slug].poster; };
 const posterTallOf = (e) => IMAGES[e.slug].posterTall || null;
-const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen'];
 const numWord = (n) => NUM[n] ?? String(n);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const listOf = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
@@ -63,7 +63,7 @@ const kindsLine = listOf(EXAMPLES.map((e) => e.kind.toLowerCase()));
 /** "Any kind of property": one labelled still per example, linking to its place on /examples. Starts after `after`. */
 function kinds({ after = RING[RING.length - 1], skip = null, eyebrow = 'Any kind of property', text = null } = {}) {
   const order = RING.map((_, i) => ring(after, i + 1)).filter((s) => s !== skip);
-  const n = order.length, cols = n <= 5 ? n : n === 6 ? 3 : n <= 8 ? 4 : 5; // tiles per row on a wide screen; a shorter last row fills the width
+  const n = order.length, cols = n <= 5 ? n : n === 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : 6; // tiles per row on a wide screen; a shorter last row fills the width
   return `<div class="kinds">
   <div class="wrap kh"><div class="eyebrow">${eyebrow}</div><p>${text ?? `${cap(kindsLine)}: ${numWord(EXAMPLES.length)} real properties in ${regionsLine}, each filmed from public data alone.`} <a href="/examples">See all ${numWord(EXAMPLES.length)} examples →</a></p></div>
   <div class="strip" style="--cols:${cols}">
@@ -618,7 +618,7 @@ const exCard = (e, i) => `<section class="ex${i % 2 ? ' alt' : ''}" id="${e.slug
 </section>`;
 page('/examples', {
   title: `Land flyover video examples, US and Europe — ${SITE.name}`,
-  desc: `Watch ${EXAMPLES.length} example flyovers of real ${HOME_EX ? 'land and homes' : 'land'} in ${listOf(uniq(EXAMPLES.map((e) => REGIONS[e.region].name)))}, made without a drone from public data.`,
+  desc: `${EXAMPLES.length} example flyovers of real ${HOME_EX ? 'land and homes' : 'land'} in ${listOf(uniq(EXAMPLES.map((e) => REGIONS[e.region].name)))}, made without a drone from public data.`,
   priority: 0.8, image: IMAGES[HERO].og,
   ld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: `${SITE.name} example flyovers`, itemListElement: EXAMPLES.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'VideoObject', name: `Example ${noun(e)} flyover: ${acresOf(e)}, ${placeOf(e)}`, description: `Drone-free 3D flyover of a ${sizeAdj(e)} ${noun(e)} in ${placeOf(e)}, made from public map data. ${e.terrain}`, thumbnailUrl: SITE.base + posterOf(e)[0], contentUrl: e.wide, uploadDate: e.made, duration: `PT${e.seconds}S` } })) }],
 }, `${phead({ crumbs: [[null, 'Examples']], eyebrow: `Examples · real ${exNoun}, our own demos`, h1: `${cap(numWord(EXAMPLES.length))} ${exNoun},<br><i>${numWord(EXAMPLES.length)} kinds of ${HOME_EX ? 'place' : 'land'}</i>.`, lede: `${cap(kindsLine)}. We made these ourselves to show what you get: each one came out of the same automated process as a customer order. They are examples, not customer orders.`, art: art('brewster') })}

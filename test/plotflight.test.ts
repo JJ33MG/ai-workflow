@@ -227,7 +227,7 @@ describe("the examples gallery on the built site", () => {
     const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
     const videos = main.match(/<video\b[^>]*>/g) ?? [];
     expect(videos.length).toBe((main.match(/<section class="ex\b/g) ?? []).length);
-    expect(videos.length).toBe(10);
+    expect(videos.length).toBe(12);
     for (const v of videos) { expect(v).toMatch(/\bcontrols\b/); expect(v).toMatch(/preload="none"/); expect(v).toMatch(/\bplaysinline\b/); expect(v).toMatch(/poster="\/img\//); }
     const refs = (h: string) => [...h.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => /\.(mp4|jpe?g|png|webp|pdf)(\?|$)/.test(u));
     const media = refs(main);
@@ -395,8 +395,8 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(strip[0], "the first picture under the hero is another property").not.toBe(cfg.HERO);
   });
   it("counts in words match what is shown", () => {
-    expect(cfg.EXAMPLES.length).toBe(10);
-    const n = cfg.EXAMPLES.length, word = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n];
+    expect(cfg.EXAMPLES.length).toBe(12);
+    const n = cfg.EXAMPLES.length, word = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][n];
     const ex = pages["/examples"];
     expect((ex.match(/<section class="ex\b/g) ?? []).length).toBe(n);
     expect(ex.toLowerCase()).toContain(`${word} ${cfg.EXAMPLES.some((e) => e.type === "home") ? "properties" : "parcels"},`);
@@ -447,7 +447,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(card, p).toMatch(/Home neighbourhood video<small>[^<]*<a href="\/real-estate-flyover-video#home-example">see a home example<\/a>/);
     }
     const [, strip] = blocksOf(pages["/"]);
-    expect(strip.slice(0, 4), "the home is in the strip's first row").toContain(h.slug);
+    expect(strip.slice(0, 6), "the home is in the strip's first row").toContain(h.slug);
     const card = pages["/examples"].slice(pages["/examples"].indexOf(`<section class="ex`, pages["/examples"].indexOf(`id="${h.slug}"`) - 40));
     const own = card.slice(0, card.indexOf("</section>"));
     expect(own).not.toMatch(/\.pdf/); expect(own).toMatch(/on request/);
@@ -474,12 +474,12 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       if (f.frontage_end?.length) expect(row[2], e.slug).toMatch(/^At the end of/);
       if (e.live && f.frontage_m >= 2) allowed.add(row[1].replace("≈ ", ""));
     }
-    expect([...allowed].sort()).toEqual(["1,290 ft", "15 ft", "235 m", "25 m", "315 m", "55 ft", "630 ft", "730 ft"]);
+    expect([...allowed].sort()).toEqual(["1,290 ft", "15 ft", "2,470 ft", "235 m", "25 m", "315 m", "55 ft", "630 ft", "730 ft", "970 ft"]);
     let seen = 0;
     for (const [path, html] of Object.entries(pages)) {
       const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
       for (const m of text.matchAll(/frontage\s+≈ ([\d,]+ (?:ft|m))\b|([\d,]+ (?:ft|m)) of (?:road |street )?frontage/gi)) { seen++; expect(allowed.has(m[1] ?? m[2]), `${path}: "${m[0]}"`).toBe(true); }
-      expect(text, path).not.toMatch(/\b(?:820|830|1,130|1,420|110|100) ft\b/);              // the old figures
+      expect(text.replace(/Shoreline ≈ 830 ft|830 ft of shoreline/g, ""), path).not.toMatch(/\b(?:820|830|1,130|1,420|110|100) ft\b/);              // the old figures
     }
     expect(seen).toBeGreaterThanOrEqual(8);
     expect(pages["/land-video/north-carolina"]).toContain("630 ft of frontage along Meat Camp Road");
@@ -496,7 +496,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       const g = e.facts.find((x) => x[0] === "Gentle ground"); if (g) expect(g[1], e.slug).toBe(`≈ ${f.slope.acres_lt15.toFixed(1)} acres`);
       const z = e.facts.find((x) => x[0] === "Flood zone");
       const highRisk = Object.entries(f.flood.zones ?? {}).find(([zone]) => /^A/.test(zone));   // AE, A
-      if (z) expect(z[1], e.slug).toMatch(f.flood.status === "unmapped" ? /^No FEMA map/ : highRisk ? new RegExp(`^${Math.round(highRisk[1] * 100)}% in Zone ${highRisk[0]}$`) : /^Zone X$/);
+      if (z) expect(z[1], e.slug).toMatch(f.flood.status === "unmapped" ? /^No FEMA map/ : highRisk ? new RegExp(`^${Math.round(highRisk[1] * 100)}% in Zone ${highRisk[0]}$`) : f.flood.zones?.D === 1 ? /^Zone D$/ : /^Zone X$/);
       const order = `${ORDERS}/${e.order}/facts.json`;
       if (existsSync(order)) expect(f, `${e.slug}: run node build/facts.mjs`).toEqual(JSON.parse(JSON.stringify(siteFacts(JSON.parse(readFileSync(order, "utf8")), e.type))));
     }
@@ -543,10 +543,10 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       execFileSync(process.execPath, ["productions/plotflight_site/build/build.mjs"], { env: { ...process.env, PF_ALL_EXAMPLES: "1", PF_SITE: out } });
       const read = (p: string) => readFileSync(`${out}${p}/index.html`, "utf8");
       const home = read(""), ex = read("/examples");
-      expect(home).toContain("ten real properties in Texas, Flanders, North Carolina and the Netherlands, each filmed");
-      expect(home).toContain("See all ten examples"); expect(home).toContain('style="--cols:5"');
-      expect(ex.toLowerCase()).toContain("ten properties,"); expect(ex).toContain("example 10 of 10"); expect(ex).toContain("two parcels here have no road");
-      expect(ex).toContain("the county's in North Carolina and the Kadaster's in the Netherlands"); expect(ex).toContain("Purmerend, Noord-Holland, Netherlands");
+      expect(home).toContain("twelve real properties in Texas, Flanders, Florida, North Carolina, the Netherlands and Montana, each filmed");
+      expect(home).toContain("See all twelve examples"); expect(home).toContain('style="--cols:6"');
+      expect(ex.toLowerCase()).toContain("twelve properties,"); expect(ex).toContain("example 12 of 12"); expect(ex).toContain("two parcels here have no road");
+      expect(ex).toContain("the county's in North Carolina, the Kadaster's in the Netherlands and the state cadastral map's in Montana"); expect(ex).toContain("Purmerend, Noord-Holland, Netherlands");
       expect(ex).not.toMatch(/10\.5 acres|undefined|Netherlands County/);
       for (const p of Object.keys(pages).filter((x) => x !== "/404.html" && x !== "/example")) {
         const b = blocksOf(read(p === "/" ? "" : p));
@@ -557,13 +557,17 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(home + ex).not.toMatch(/haldertstraat|houwaart|grote motte|24044B/i);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
-  it("North Carolina shows its own example, with its film and sheet, and says how many we made", () => {
-    const nc = pages["/land-video/north-carolina"];
-    const e = cfg.EXAMPLES.find((x) => x.region === "North Carolina")!;
-    const block = nc.slice(nc.indexOf('id="state-example"'), nc.indexOf("</section>", nc.indexOf('id="state-example"')));
-    expect(block).toContain(e.wide); expect(block).toContain(e.tall); expect(block).toContain(e.sheet!); expect(block).toContain('href="/order?package=land"');
-    expect(nc).not.toMatch(/today we produce Texas parcels/);
-    expect(nc).toMatch(/we have made one North Carolina parcel so far/);
+  it("North Carolina, Florida and Montana each show their own example, with film and sheet, and say how many we made", () => {
+    for (const [path, region] of [["north-carolina", "North Carolina"], ["florida", "Florida"], ["montana", "Montana"]]) {
+      const html = pages[`/land-video/${path}`];
+      const e = cfg.EXAMPLES.find((x) => x.region === region)!;
+      const block = html.slice(html.indexOf('id="state-example"'), html.indexOf("</section>", html.indexOf('id="state-example"')));
+      expect(block).toContain(e.wide); expect(block).toContain(e.tall); expect(block).toContain(e.sheet!); expect(block).toContain('href="/order?package=land"');
+      expect(html).not.toMatch(/today we produce Texas parcels/);
+      expect(html).toContain(`we have made one ${region} parcel so far`);
+    }
+    // Our Florida sheet lists wetlands as still to check, so the page may not promise them.
+    expect(pages["/land-video/florida"]).not.toMatch(/National Wetlands Inventory|any mapped wetlands/);
   });
 
   it("every internal link and anchor leads somewhere; outside links are https", () => {

@@ -85,21 +85,44 @@ export const STATES = [
     cov: 'we have made one North Carolina parcel so far, the Watauga County example on this page. Orders here are checked first: we look up the county\'s public parcel data for your lot, and you only pay if we can make it.',
   },
   {
-    slug: 'florida', art: 'llano', final: 'gregg', name: 'Florida', // backdrop: lake waterfront with a flood zone (a Texas example)
-    desc: 'Drone-free 3D flyover video of Florida land and homes from the statewide parcel map, FEMA flood zones, wetlands and elevation data. Within 24 hours.',
+    slug: 'florida', art: 'crescent', example: 'crescent', final: 'llano', name: 'Florida', // its own example, film and sheet
+    desc: 'Drone-free 3D flyover video of Florida land from the statewide parcel map, FEMA flood zones and lidar. With a real 15.8-acre example on Crescent Lake.',
     h1: 'Florida land, <i>and its flood picture</i>.',
-    lede: 'In Florida the first question about any lot is water: flood zone, wetlands, elevation. A 3D flyover shows the parcel in its surroundings, and the fact sheet puts those answers in one place, with sources.',
-    intro: `<p>Florida publishes a statewide parcel map. The Florida Department of Revenue collects the county property appraisers' tax rolls, and the Florida Geographic Information Office (FGIO) makes the parcels available on its open data portal. That gives us the boundary and the parcel ID for land anywhere in the state.</p>
-<p>Florida is flat, so the flyover puts less weight on relief and more on context: water, roads, neighbouring development and the distance to the coast or town. The elevation is still on the sheet, because a few feet matter here.</p>`,
+    lede: 'In Florida the first question about any lot is water: flood zone, shoreline, elevation. A 3D flyover shows the parcel in its surroundings, and the fact sheet puts those answers in one place, with sources.',
+    intro: `<p>Florida publishes a statewide parcel map. The Florida Department of Revenue brings together the maps and tax rolls of the county property appraisers of all 67 counties. That gives us the boundary, the parcel number and the just value, and the sheet names the county behind each figure.</p>
+<p>Our own <a href="#state-example">Florida example</a> is 15.8 acres of vacant land on Crescent Lake in Putnam County. The film shows about 830 ft of shoreline, about 970 ft of road frontage, and the 6% of the lot that lies in flood zone AE.</p>
+<p>Florida is flat, so the flyover puts less weight on relief and more on context: water, roads, neighbouring development and the distance to town. The elevation is still on the sheet, because a few feet matter here.</p>`,
     sources: [
-      ['Parcel boundary and ID', 'Statewide parcels from the Florida Department of Revenue tax rolls, via the FGIO open data portal'],
-      ['Just value, land use code', 'The county property appraiser\'s roll'],
-      ['Wetlands', 'US Fish and Wildlife Service National Wetlands Inventory'],
-      ['Aerial photo', 'USDA NAIP or county imagery where public'],
+      ['Parcel boundary and ID', 'Statewide parcels of the Florida Department of Revenue, from the county property appraisers'],
+      ['Just value, land use code', 'The county property appraiser\'s roll, via the Florida Department of Revenue'],
+      ['Shoreline', 'Overture Maps (© OpenStreetMap contributors), measured along the mapped water line'],
+      ['Aerial photo', 'USDA NAIP (60 cm, January 2023 in our Putnam County example)'],
       ...commonUS,
     ],
-    shows: ['The parcel in its surroundings: water, roads, neighbouring development', 'The boundary drawn on the aerial photo, with any mapped wetlands', 'Acreage, elevation, flood zone and distance to town on screen', 'All flood-related facts on the sheet, with their sources and dates'],
-    extra: `<h2>Florida's flood disclosure</h2><p>Florida law (section 689.302, Florida Statutes) requires a seller of residential property to give the buyer a flood disclosure at or before the contract. Our fact sheet does not replace that form, but it gathers the public flood facts for the parcel with their sources, which is a useful start.</p>`,
+    shows: ['The parcel in its surroundings: water, roads, neighbouring development', 'The boundary drawn on the aerial photo, with the shoreline where the lot touches water', 'Acreage, elevation, flood zone and distance to town on screen', 'The flood zone, soil and septic facts on the sheet, each with its source'],
+    extra: `<h2>Florida's flood disclosure</h2><p>Florida law (section 689.302, Florida Statutes) requires a seller of residential property to give the buyer a flood disclosure at or before the contract. Our fact sheet does not replace that form, but it gathers the public flood facts for the parcel with their sources, which is a useful start.</p><h2>What the sheet leaves open</h2><p>Wetlands and their buffers, dock rights and zoning are not in the statewide data. The sheet lists them as still to check and names the office to ask.</p>`,
+    cov: 'we have made one Florida parcel so far, the Putnam County example on this page. Orders here are checked first: we look up the public parcel data for your lot, and you only pay if we can make it.',
+  },
+  {
+    slug: 'montana', art: 'bridger', example: 'bridger', final: 'watauga', name: 'Montana', // its own example, film and sheet
+    desc: 'Drone-free 3D flyover video of Montana ranch and mountain land from the state cadastral map and USGS lidar. With a real 233.4-acre example in Gallatin County.',
+    h1: 'Montana land, <i>ridge to road</i>.',
+    lede: 'Ranch ground, foothills or a mountain tract many buyers will first see on a screen: a 3D flyover shows the whole property at once, with the official boundary and the facts, from Montana public data.',
+    intro: `<p>Montana keeps one cadastral map for the whole state. The Montana State Library publishes it with the Department of Revenue's figures: the outline, the acres, how the land is classed and the state appraisal.</p>
+<p>Our own <a href="#state-example">Montana example</a> is 233.4 acres of grazing and forest land under the Bridger Range in Gallatin County, between 5,550 and 6,660 ft. The film shows about 2,470 ft of frontage along Flathead Pass Road, three streams that run part of the year, and about 4,620 ft of boundary shared with public land.</p>
+<p>Big land is hard to photograph from the ground. From above, a buyer sees the open slopes, the timber and the road in one view, and the lidar shows how little or how much of it is gentle ground.</p>`,
+    sources: [
+      ['Parcel boundary and ID', 'Montana cadastral map, Montana State Library and Department of Revenue'],
+      ['State appraisal, land classes', 'Montana Department of Revenue. Farm, grazing and forest land is appraised by what it can produce, not by what it would sell for'],
+      ['Streams', 'National Hydrography Dataset, via the Montana State Library'],
+      ['Public land next door', 'Montana public lands map, Montana State Library'],
+      ['Aerial photo', 'USDA NAIP (60 cm, September 2021 in our Gallatin County example)'],
+      ...commonUS.filter(([k]) => k !== 'Roads and distances'),
+      ['Roads and distances', 'State road centerlines, Montana State Library; distance to town on Overture Maps roads'],
+    ],
+    shows: ['The range or valley the land sits in, with the nearest town', 'The boundary on lidar terrain, with slopes, timber and mapped streams visible', 'Acreage, elevation range, road frontage and any boundary shared with public land', 'Flood, soil and septic facts on the sheet, each with its source'],
+    extra: `<h2>Water, access and public land</h2><p>Water rights and mineral rights are separate from the land in Montana, and a boundary with public land is not a right of way. The sheet says so and lists what is still to check, with the office to ask.</p>`,
+    cov: 'we have made one Montana parcel so far, the Gallatin County example on this page. Orders here are checked first: we look up the public parcel data for your lot, and you only pay if we can make it.',
   },
 ];
 

@@ -1,0 +1,32 @@
+{
+ "county": "Gallatin",
+ "acres": 233.39645737292338,
+ "deeded_acres": 231.14,
+ "area_m2": null,
+ "frontage_m": 752.8,
+ "access_roads": [
+  "Flathead Pass Road"
+ ],
+ "frontage_end": [],
+ "elev_ft": [
+  "5,550",
+  "6,660"
+ ],
+ "slope": {
+  "median_pct": 37.90929412841797,
+  "acres_lt15": 19.883316942024187,
+  "acres_ge30": 151.01387248385169
+ },
+ "flood": {
+  "status": "mapped",
+  "zones": {
+   "D": 1
+  },
+  "sfha_share": 0
+ },
+ "year_built": null,
+ "town": {
+  "name": "Belgrade",
+  "drive_mi": 18
+ }
+}

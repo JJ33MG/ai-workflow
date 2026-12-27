@@ -1,0 +1,34 @@
+{
+ "county": "Putnam",
+ "acres": 15.846078426217579,
+ "deeded_acres": 14.6,
+ "area_m2": null,
+ "frontage_m": 295.6,
+ "access_roads": [
+  "US Highway 17",
+  "South Prospect Street"
+ ],
+ "frontage_end": [],
+ "elev_ft": [
+  "0",
+  "50"
+ ],
+ "slope": {
+  "median_pct": 4.868085861206055,
+  "acres_lt15": 15.006696549917715,
+  "acres_ge30": 0.12725915895286716
+ },
+ "flood": {
+  "status": "mapped",
+  "zones": {
+   "AE": 0.06,
+   "X": 0.94
+  },
+  "sfha_share": 0.06
+ },
+ "year_built": null,
+ "town": {
+  "name": "Crescent City",
+  "drive_mi": 0.6
+ }
+}
