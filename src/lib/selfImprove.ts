@@ -42,6 +42,8 @@ export interface Finding {
   effort: 1 | 2 | 3;
   link?: string | null;
   data?: Record<string, unknown>;
+  /** When each piece of evidence happened, and how many it takes: a fixed item only comes back on that many new ones. */
+  events?: { at: string[]; min: number };
 }
 
 export interface Item extends Finding {
@@ -190,8 +192,9 @@ export interface ProposalInput {
 const KIND_NL: Record<string, string> = { title: "titel", "meta-description": "meta description", h1: "h1", "internal-link": "interne link", "structured-data": "gestructureerde data",
   "new-page": "nieuwe pagina", content: "inhoud", technical: "techniek", "listing-title": "listingtitel", "listing-description": "listingbeschrijving", readme: "README" };
 
-export function proposalFindings(list: ProposalInput[], now: Date): Finding[] {
-  return list.filter((p) => p.status === "approved" && !p.doneAt).map((p) => {
+/** `bingKey` false: a proposal about Bing Webmaster cannot be done yet; setting that key is a step on Jarne's own list. */
+export function proposalFindings(list: ProposalInput[], now: Date, o: { bingKey?: boolean } = {}): Finding[] {
+  return list.filter((p) => p.status === "approved" && !p.doneAt && !(o.bingKey === false && /bing webmaster/i.test(p.proposed))).map((p) => {
     const since = p.approvedAt ?? p.createdAt;
     const age = days(since, now);
     const big = ["new-page", "content", "internal-link"].includes(p.kind);
@@ -455,13 +458,14 @@ export function quietChannelFindings(list: QuietChannelInput[], now: Date): Find
 export interface CheckEventInput { title: string; reasons: string[]; at: string; outcome: string }
 /** The same video-check failure reason three or more times in 7 days: the cause is upstream (a prompt, a source, a setting). */
 export function checkFailureFindings(events: CheckEventInput[], now: Date): Finding[] {
-  const by = new Map<string, { reason: string; titles: string[] }>();
+  const by = new Map<string, { reason: string; titles: string[]; at: string[] }>();
   for (const e of events) {
     if (e.outcome !== "jarne" || hoursSince(e.at, now) > 7 * 24) continue;
     for (const r of e.reasons) {
       const k = reasonKey(r);
-      const g = by.get(k) ?? { reason: r, titles: [] };
+      const g = by.get(k) ?? { reason: r, titles: [], at: [] };
       g.titles.push(e.title);
+      g.at.push(e.at);
       by.set(k, g);
     }
   }
@@ -471,7 +475,7 @@ export function checkFailureFindings(events: CheckEventInput[], now: Date): Find
     problem: cut(`${g.reason} (${[...new Set(g.titles)].slice(0, 4).join("; ")})`, 300),
     fix: "De oorzaak bij de bron oplossen (prompt, bronnen voor de controle, geluidsniveau of instelling van de maker), niet elke video apart",
     autonomy: "zelf" as const, rule: RULES.selfFix, impact: "medium" as const, impactWhy: "elke afgekeurde video is een gemiste upload", effort: 2 as const, link: "#videos",
-    data: { count: g.titles.length },
+    data: { count: g.titles.length }, events: { at: g.at, min: 3 },
   }));
 }
 
@@ -584,9 +588,9 @@ export interface Reconciled { upserts: { key: string; finding: Finding; status: 
 
 /**
  * New findings become open items; findings that are still there refresh their item (a done item that comes back is
- * reopened; a dropped one stays dropped); open or doing items whose finding is gone are closed as done ("auto").
+ * reopened, but one fixed by hand only on new evidence, `rests`; a dropped one stays dropped); open or doing items whose finding is gone are closed as done ("auto").
  */
-export function reconcile(existing: Pick<Item, "key" | "status">[], findings: Finding[]): Reconciled {
+export function reconcile(existing: (Pick<Item, "key" | "status"> & Partial<Pick<Item, "doneAt" | "closedBy">>)[], findings: Finding[], now = new Date()): Reconciled {
   const byKey = new Map(existing.map((e) => [e.key, e]));
   const seen = new Set<string>();
   const upserts: Reconciled["upserts"] = [];
@@ -595,11 +599,19 @@ export function reconcile(existing: Pick<Item, "key" | "status">[], findings: Fi
     seen.add(f.key);
     const e = byKey.get(f.key);
     if (!e) upserts.push({ key: f.key, finding: f, status: "open", reopened: false, isNew: true });
-    else if (e.status === "done") upserts.push({ key: f.key, finding: f, status: "open", reopened: true, isNew: false });
+    else if (e.status === "done" && !rests(e, f, now)) upserts.push({ key: f.key, finding: f, status: "open", reopened: true, isNew: false });
     else upserts.push({ key: f.key, finding: f, status: e.status, reopened: false, isNew: false });
   }
   const closed = existing.filter((e) => (e.status === "open" || e.status === "doing") && !seen.has(e.key)).map((e) => e.key);
   return { upserts, closed };
+}
+
+/** 28 Dec: the evidence stays in the 7-day window after a fix, so what a work block closed came back every scan. */
+function rests(e: Partial<Pick<Item, "doneAt" | "closedBy">>, f: Finding, now: Date): boolean {
+  if (!e.doneAt || !e.closedBy || e.closedBy === "auto") return false;
+  const done = e.doneAt.getTime();
+  if (f.events) return f.events.at.filter((t) => Date.parse(t) > done).length < f.events.min;
+  return f.source === "kpi" && now.getTime() - done < 7 * 86_400_000;
 }
 
 /** Expected revenue impact first, then the smaller effort, then the oldest. */

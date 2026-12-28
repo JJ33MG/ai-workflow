@@ -10,6 +10,7 @@
 //   whatJarneSaid "Wat zei Jarne al?": his dated CLAUDE.md rules, the werklijst, his decisions on approvals, ideas and
 //                 Overleg threads, lessons that cite him and the calendar, scored with BM25 (no paid API).
 // It never spends, never posts, never touches a stopped business, a paused agent or a paused platform.
+import { bingKey } from "../lib/bingWebmaster.js";
 import { isActiveBusiness } from "../businesses.js";
 import { db, getSetting } from "../db.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
@@ -86,7 +87,7 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
   const proposals = await safe("voorstellen", async () => proposalFindings((await Promise.all(sites.map(async (s) => (await loadProposals(s.agentId)).map((p) => ({
     id: p.id, agentId: p.agentId, businessId: p.businessId, business: s.name, kind: p.kind, page: p.page, proposed: p.proposed, status: p.status, autonomy: p.autonomy,
     approvedAt: p.approvedAt, approvedBy: p.approvedBy, createdAt: p.createdAt, doneAt: p.doneAt,
-  }))))).flat(), now), []);
+  }))))).flat(), now, { bingKey: Boolean(bingKey()) }), []);
 
   const experiments = await safe("tests", async () => {
     const rows = await db.learnExperiment.findMany({ where: { status: "approved", paid: true } });
@@ -235,7 +236,7 @@ export async function runSelfImprove(o: { now?: Date; deps?: GatherDeps; loopDep
   await seedLoopLessons(IMPROVER_LOOP);
   const { findings, errors } = await gatherFindings(now, o.deps);
   const existing = await db.improveItem.findMany();
-  const r = reconcile(existing.map((e) => ({ key: e.key, status: e.status as ItemStatus })), findings);
+  const r = reconcile(existing.map((e) => ({ key: e.key, status: e.status as ItemStatus, doneAt: e.doneAt, closedBy: e.closedBy })), findings, now);
   for (const u of r.upserts) {
     const f = u.finding;
     const data = { key: f.key, source: f.source, businessId: f.businessId, title: f.title.slice(0, 300), problem: f.problem.slice(0, 600), fix: f.fix.slice(0, 800), autonomy: f.autonomy, rule: f.rule.slice(0, 400),

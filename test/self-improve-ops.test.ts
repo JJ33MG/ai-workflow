@@ -1,7 +1,7 @@
 // 22 Dec (audit): the Verbeterlijst missed obvious problems the audit found by hand. Six pure finders, each tested here.
 import { describe, expect, it } from "vitest";
 import {
-  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, quietChannelFindings, traderIdleFindings, uploadWarningFindings,
+  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, proposalFindings, quietChannelFindings, reconcile, traderIdleFindings, uploadWarningFindings,
 } from "../src/lib/selfImprove.js";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -96,5 +96,31 @@ describe("Verbeterlijst: nothing from a parked business or a paused agent", () =
     ];
     expect(uploadWarningFindings(logs, NOW).map((f) => f.key)).toEqual([expect.stringMatching(/^upload:warning:uitleg-lukte-niet/)]);
     expect(uploadWarningFindings(fromLiveAgents(logs, agents, active), NOW)).toEqual([]);
+  });
+});
+
+// 28 Dec: items a work block had fixed came back the same day, because their evidence stays in the 7-day window.
+describe("Verbeterlijst: fixed stays fixed until there is new evidence", () => {
+  const done = (key: string, doneAt: string, closedBy = "claude") => [{ key, status: "done" as const, doneAt: new Date(doneAt), closedBy }];
+  const ev = (h: number) => ({ title: `R${h}`, reasons: ["pieken te hoog: -0.8 dBTP"], at: ago(h), outcome: "jarne" });
+
+  it("a repeated check failure only reopens after three new failures", () => {
+    const old = checkFailureFindings([ev(30), ev(31), ev(32), ev(2)], NOW);
+    const key = old[0].key;
+    expect(reconcile(done(key, ago(20)), old, NOW).upserts[0]).toMatchObject({ status: "done", reopened: false });
+    expect(reconcile(done(key, ago(20)), checkFailureFindings([ev(30), ev(3), ev(2), ev(1)], NOW), NOW).upserts[0]).toMatchObject({ status: "open", reopened: true });
+  });
+
+  it("a falling KPI someone looked at rests a week; one that closed by itself comes back at once", () => {
+    const f = [{ key: "kpi:x:y", source: "kpi" as const, businessId: null, title: "", problem: "", fix: "", autonomy: "zelf" as const, rule: "", impact: "low" as const, impactWhy: "", effort: 1 as const }];
+    expect(reconcile(done("kpi:x:y", ago(24 * 6)), f, NOW).upserts[0].status).toBe("done");
+    expect(reconcile(done("kpi:x:y", ago(24 * 8)), f, NOW).upserts[0].status).toBe("open");
+    expect(reconcile(done("kpi:x:y", ago(24), "auto"), f, NOW).upserts[0].status).toBe("open");
+  });
+
+  it("a proposal that needs the Bing key is no work item while Jarne has not set the key (it is his to-do)", () => {
+    const p = { id: "m~1", agentId: "m", businessId: "roadgem", business: "RoamGem", kind: "technical", page: null, proposed: "Add the Bing Webmaster site-verification meta tag", status: "approved", autonomy: "after-check" as const, approvedAt: ago(50), approvedBy: null, createdAt: ago(60), doneAt: null };
+    expect(proposalFindings([p], NOW, { bingKey: false })).toEqual([]);
+    expect(proposalFindings([p], NOW, { bingKey: true })).toHaveLength(1);
   });
 });
