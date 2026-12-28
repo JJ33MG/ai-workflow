@@ -107,6 +107,9 @@ describe("shortFirmName: the name a person would use in a greeting", () => {
     expect(shortFirmName("The Law Offices of Scott Sobol")).toBe("Scott Sobol");
     expect(shortFirmName("Sawko & Burroughs PC")).toBe("Sawko & Burroughs");
     expect(shortFirmName("Mullen & Mullen Law Firm")).toBe("Mullen & Mullen");
+    expect(shortFirmName("Jones, Skelton & Hochuli, P.L.C.")).toBe("Jones, Skelton & Hochuli");
+    expect(shortFirmName("Doe & Roe P.L.L.C.")).toBe("Doe & Roe");
+    expect(shortFirmName("Doe & Roe, L.L.C.")).toBe("Doe & Roe");
     expect(shortFirmName("The Doan Law Firm")).toBe("Doan");
     expect(shortFirmName("Best Law Center")).toBe("Best Law Center");
     expect(shortFirmName("Rod Ponton Attorney At Law - Big Bend Law")).toBe("Rod Ponton");

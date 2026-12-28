@@ -183,3 +183,9 @@ export function sendRisk(lead: { email: string; mailHost?: string | null; addres
 }
 /** High risk waits until the mailbox is fully warmed (its reputation can take a bounce then). */
 export const HIGH_RISK = 3;
+
+/** 29 Dec: a car-crash mail goes first to firms whose own site names a crash type; one that names none (an asbestos or
+ * criminal-defense firm among them) waits until those are done. Follow-ups and the defense stream are not ranked. */
+export function matchRank(e: { kind: string; lead: { source: string; focus?: string | null } }, pfSource?: string): number {
+  return e.kind === "followup" || e.lead.source === pfSource || e.lead.focus ? 0 : 1;
+}

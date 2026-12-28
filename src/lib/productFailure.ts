@@ -15,6 +15,7 @@ import { db, getSetting, setSetting } from "../db.js";
 import { askJson } from "./claude.js";
 import { fetchFirmPages } from "./crashAddress.js";
 import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, PF_SOURCE, complianceIssues, crashSiteUrl, DRAFTS_APPROVE_THEMSELVES, finishEmail, fixableIssues, loadSettings, robotsAllows, usd } from "./crashExplainer.js";
+import { shortFirmName } from "./crashMail.js";
 import { bouncedDomains, checkLead, realMxLookup, type MxLookup } from "./crashVerify.js";
 import { leadGate } from "./crashCountries.js";
 import { PF_DEFAULTS, PF_FOUND_LIST, type PfSettings, firmNameFromHtml, loadPfSettings, pfLeadFromPages } from "./pfLeads.js";
@@ -320,7 +321,7 @@ export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLooku
         firm = page?.ok ? firmNameFromHtml(page.text, siteHost(lead.website)) : null;
         if (firm) await db.crashLead.update({ where: { id: lead.id }, data: { firmName: firm } });
       }
-      const prompt = `Firm name: ${firm ?? "(unknown)"}\nWebsite: ${lead.website}\nGreet them as: ${firm ? `Hi ${firm} team,` : "Hi team,"}\nPut a blank line between the paragraphs.`;
+      const prompt = `Firm name: ${firm ?? "(unknown)"}\nWebsite: ${lead.website}\nGreet them as: ${firm ? `Hi ${shortFirmName(firm)} team,` : "Hi team,"}\nPut a blank line between the paragraphs.`;
       let raw = await ask({ system, prompt });
       let style = pfStyleIssues(raw);
       const finish = () => finishEmail({ subject: raw.subject.slice(0, 200), body: raw.body.slice(0, 4000) }, cs, lead.country);

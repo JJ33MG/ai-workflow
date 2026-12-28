@@ -1,7 +1,7 @@
 // Crash Explainer bounces (Jarne, 22 Dec: "niet elke keer stilvallen"): which bounce means what, when the brake really
 // pulls, which pauses may lift themselves, and which addresses go first. Real provider texts from our own bounces.
 import { describe, expect, it } from "vitest";
-import { autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, hostBounceRate, pauseCheck, sendRisk, sourceKind } from "../src/lib/crashBounces.js";
+import { autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, hostBounceRate, matchRank, pauseCheck, sendRisk, sourceKind } from "../src/lib/crashBounces.js";
 
 describe("classifyBounce: address does not exist vs refused by policy", () => {
   it("our real bounces of 16-22 Dec", () => {
@@ -60,6 +60,12 @@ describe("which pauses lift themselves", () => {
 });
 
 describe("prevention: which addresses go first", () => {
+  it("a firm whose own site names a crash type goes before one that names none; follow-ups and defense firms are never held back", () => {
+    expect(matchRank({ kind: "first", lead: { source: "openstreetmap", focus: "car" } })).toBe(0);
+    expect(matchRank({ kind: "first", lead: { source: "openstreetmap", focus: null } })).toBe(1);
+    expect(matchRank({ kind: "followup", lead: { source: "openstreetmap", focus: null } })).toBe(0);
+    expect(matchRank({ kind: "first", lead: { source: "product-failure", focus: null } }, "product-failure")).toBe(0);
+  });
   it("reads where the address was found", () => {
     expect(sourceKind("mailto-link op /contact")).toBe("mailto");
     expect(sourceKind("mailto-link in de voettekst op /")).toBe("footer-mailto");

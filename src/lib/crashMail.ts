@@ -65,7 +65,7 @@ export function shortFirmName(name: string): string {
   const n = full
     .replace(/\s+[-–—|]\s+.*$/, "")
     .replace(/,?\s+attorneys? at law\b.*$/i, "")
-    .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|pllc|llp|llc|l\.?l\.?p\.?|ltd\.?|inc\.?|esq\.?)\s*$/i, "")
+    .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|p\.?l\.?l?\.?c\.?|llp|l\.?l\.?c\.?|l\.?l\.?p\.?|ltd\.?|inc\.?|esq\.?)\s*$/i, "")
     .replace(/^the\s+/i, "")
     .replace(/^law offices? of\s+/i, "")
     .replace(/\s+law (firm|group|office|offices)$/i, "")
