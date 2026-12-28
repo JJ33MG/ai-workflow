@@ -74,6 +74,14 @@ describe("Bijna gekocht: gedrag op de trippagina (25 dec)", () => {
     ]);
   });
 
+  // 28 Dec: an ad's first screen has the button "Plan my trip to <place>"; its taps decide whether the ads come back.
+  it("adds how often ad visitors tapped the plan button, once RoamGem sends that step", () => {
+    const st = withEngagement(e(160, 48, 20, 9), e(150, 40, 15, 6));
+    (st.funnel.last30d.byChannel.paid as Record<string, number>).ad_plan_tap = 12;
+    expect(engagementModel(st).rows[3]).toEqual({ key: "ad_plan", label: "Knop op de advertentiepagina", views: 12, text: "Tikte op 'Plan mijn reis' 12 keer (gemeten sinds 28 dec)" });
+    expect(funnelLine(st)).toContain("Er tikte via reclame 12 keer op 'Plan mijn reis' (sinds 28 dec)");
+  });
+
   it("gives no percentage for a channel without a view, and never divides by zero", () => {
     const m = engagementModel(withEngagement(e(4, 1, 0, 0), e(4, 1, 0, 0)));
     expect(m.rows[2]).toEqual({ key: "organic", label: "Andere bronnen", views: 0, text: "Trippagina geopend 0" });

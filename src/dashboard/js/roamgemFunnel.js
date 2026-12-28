@@ -80,12 +80,20 @@ export function engagementModel(stats) {
     const parts = views > 0 ? rest.map((x, i) => `${ENGAGEMENT[i + 1][1]} ${x} (${pct(x, views)}%)`) : [];
     return { key, label, views, text: [`${ENGAGEMENT[0][1]} ${views}`, ...parts].join(" · ") };
   };
+  const taps = planTaps(stats);
+  const tapRow = taps === null ? [] : [{ key: "ad_plan", label: "Knop op de advertentiepagina", views: taps, text: `Tikte op 'Plan mijn reis' ${taps} keer (gemeten sinds 28 dec)` }];
   return {
     measured: true,
     text: "Gedrag op de trippagina (30 dagen, gemeten sinds 25 dec): percentages van de geopende trippagina's.",
-    rows: [row("all", "Alle echte bezoekers", w.steps), row("paid", "Via reclame", w.byChannel?.paid), row("organic", "Andere bronnen", w.byChannel?.organic)],
+    rows: [row("all", "Alle echte bezoekers", w.steps), row("paid", "Via reclame", w.byChannel?.paid), row("organic", "Andere bronnen", w.byChannel?.organic), ...tapRow],
   };
 }
+
+/** Taps on "Plan my trip to <place>" on an ad's first screen (RoamGem since 28 Dec); null while the step is not sent. */
+const planTaps = (stats) => {
+  const x = stats?.funnel?.last30d?.byChannel?.paid?.ad_plan_tap;
+  return typeof x === "number" ? x : null;
+};
 
 /** The same numbers as one sentence for the CEO line. */
 function engagementLine(stats) {
@@ -93,7 +101,8 @@ function engagementLine(stats) {
   if (!m.measured) return `Trippagina: ${NOT_MEASURED}.`;
   const [views, s10, s30, half] = engaged(stats.funnel.last30d.steps);
   const paid = engaged(stats.funnel.last30d.byChannel?.paid);
-  return `Trippagina (30 dagen, gemeten sinds 25 dec): ${views} geopend, ${s10} bleef 10 s (${pct(s10, views)}%), ${s30} bleef 30 s (${pct(s30, views)}%), ${half} scrolde tot de helft (${pct(half, views)}%); via reclame ${paid.join("/")}.`;
+  const taps = planTaps(stats);
+  return `Trippagina (30 dagen, gemeten sinds 25 dec): ${views} geopend, ${s10} bleef 10 s (${pct(s10, views)}%), ${s30} bleef 30 s (${pct(s30, views)}%), ${half} scrolde tot de helft (${pct(half, views)}%); via reclame ${paid.join("/")}.${taps === null ? "" : ` Er tikte via reclame ${taps} keer op 'Plan mijn reis' (sinds 28 dec).`}`;
 }
 
 /** One line for the CEO context and digests. */
