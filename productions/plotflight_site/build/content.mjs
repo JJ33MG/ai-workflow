@@ -1,9 +1,11 @@
 // SEO page content: use-case landing pages and US state pages. Facts checked 24 Dec 2026.
 // Prices only from config.mjs.
-import { PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
+import { PRICING, COVERAGE, EXAMPLES, money, perVideo, byId } from './config.mjs';
 const LAND = byId('land'), HOME = byId('home'), PLAN = PRICING.plan;
 const lowPer = perVideo(PRICING.bundles[PRICING.bundles.length - 1]);
 const highPer = perVideo(PRICING.bundles[0]);
+// The US states we have a live example from ('Texas, Florida, North Carolina and Montana'); a European region has a comma.
+const usMade = [...new Set(EXAMPLES.filter((e) => !e.region.includes(',')).map((e) => e.region))].join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 const commonUS = [
   ['Terrain and elevation', 'USGS 3D Elevation Program (3DEP): 1 m lidar where flown, otherwise the 1/3 arc-second (~10 m) model'],
@@ -176,13 +178,14 @@ export const LANDINGS = [
     ],
   },
   {
-    slug: 'vacant-land-marketing-video', nav: 'Vacant land marketing', pkg: 'agency10',
+    slug: 'vacant-land-marketing-video', nav: 'Vacant land marketing',
     title: 'Vacant land marketing video for investors and agents — PlotFlight',
     desc: 'Market vacant land to out-of-state buyers: a 3D flyover video and a sourced fact sheet for every lot. Bundles of 10 and 25 with your logo. Within 24 hours.',
     serviceName: 'Vacant land marketing video',
     eyebrow: 'Vacant land marketing', h1: 'Sell land to buyers who <i>never visit</i>.',
     lede: 'Many land buyers purchase from another state, sometimes without ever walking the lot. What they need is a clear view of the parcel and facts they can trust. That is exactly what a flyover and its fact sheet give them.',
     art: 'hale', // vacant land: never gillespie here, its photo shows a roof inside the outline
+    film: 'blanco', // plays right under the title: the Google ads for a land video open this page (28 Dec)
     body: `<h2>The problem with remote land buyers</h2>
 <p>Land investors and their buyers often work at a distance. Every lot raises the same questions: where exactly is it, can I reach it, is it in a flood zone, will a septic system work, how steep is it? Answering them one by one by phone or email slows every sale.</p>
 <h2>A video and a sheet for every lot</h2>
@@ -192,7 +195,7 @@ export const LANDINGS = [
 <h2>Fast enough for a portfolio</h2>
 <p>A drone shoot usually takes days or weeks to schedule, and for a portfolio of lots spread across counties that quickly becomes the bottleneck. We deliver each video within 24 hours of payment, with no travel and no weather delays. The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) or bundles of ${PRICING.bundles.map((b) => b.count).join(' and ')} bring the price per property to ${lowPer}–${highPer}.</p>`,
     faq: [
-      ['Can you do lots in different states?', `${COVERAGE.texas} ${COVERAGE.rest} Tell us the county for each lot.`],
+      ['Can you do lots in different states?', `${COVERAGE.texas} ${COVERAGE.rest} In the US we have made examples in ${usMade}. Tell us the county for each lot.`],
       ['Can the video carry our brand?', 'Yes, agency and investor bundles carry your logo.'],
     ],
   },

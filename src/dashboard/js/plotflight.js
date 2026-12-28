@@ -2,6 +2,7 @@
 // for this business is visible and usable here. Server text only through h() (text nodes).
 import { api, fill, h, stamp } from "./core.js";
 import { mailsBlock } from "./plotflightMails.js";
+import { sourceText } from "./plotflightSource.js";
 
 const STATE = { new: "Nieuw: perceel nakijken", checked: "Betaallink gemaild", paid: "Betaald: maken (24 u)", delivered: "Geleverd", refused: "Niet te maken" };
 const PACKAGES = { home: "Woning $49", land: "Perceel $99", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149/maand", preview: "Gratis voorproefje", custom: "Op maat" };
@@ -31,10 +32,10 @@ export async function renderPlotflight() {
         h("h2", {}, `Bestellingen (${orders.length})`),
         orders.length
           ? h("table", { class: "table" },
-            h("thead", {}, h("tr", {}, ...["Wanneer", "Klant", "Pakket", "Plaats", "Staat"].map((t) => h("th", {}, t)))),
+            h("thead", {}, h("tr", {}, ...["Wanneer", "Klant", "Pakket", "Plaats", "Bron", "Staat"].map((t) => h("th", {}, t)))),
             h("tbody", {}, ...orders.map((x) => h("tr", {},
               h("td", {}, stamp(x.at)), h("td", {}, `${x.name} · ${x.email}`), h("td", {}, `${PACKAGES[x.package] ?? x.package}${x.kit ? " + kit" : ""}`),
-              h("td", {}, `${x.address}${x.county ? `, ${x.county}` : ""} (${x.country})`), h("td", {}, STATE[x.status] ?? x.status)))))
+              h("td", {}, `${x.address}${x.county ? `, ${x.county}` : ""} (${x.country})`), h("td", {}, sourceText(x.source)), h("td", {}, STATE[x.status] ?? x.status)))))
           : h("p", { class: "flush muted" }, "Nog geen bestellingen. Elke nieuwe bestelling komt hier en als één kort bericht naar jou; Claude kijkt het perceel na en mailt de klant.")),
       mails);
   } catch (err) {

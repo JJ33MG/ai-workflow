@@ -12,11 +12,29 @@ export type Package = (typeof PACKAGES)[number];
 
 export interface PlotOrder {
   name: string; email: string; role: string; country: string; address: string; package: Package;
-  county?: string; listing?: string; notes?: string; kit?: boolean;
+  county?: string; listing?: string; notes?: string; kit?: boolean; source?: OrderSource;
 }
 export type OrderCheck = { ok: true; order: PlotOrder } | { ok: false; error: string; spam?: boolean };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+// Which ad or link the visitor came from (28 Dec, the Google Search test): the utm labels of the page address, which the
+// site carries along in its own links (site/js/source.js) and sends with the form. No cookie, nothing stored in the browser.
+export const SOURCE_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
+export type OrderSource = Partial<Record<(typeof SOURCE_KEYS)[number], string>>;
+
+/** The five labels only, plain characters, at most 100 each; undefined when nothing is left. Never refuses an order. */
+export function orderSource(raw: unknown): OrderSource | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: OrderSource = {};
+  for (const k of SOURCE_KEYS) {
+    if (!Object.hasOwn(raw, k)) continue;
+    const v = str((raw as Record<string, unknown>)[k], 1000).replace(/[^A-Za-z0-9 ._+-]+/g, " ").trim().slice(0, 100).trim();
+    if (v) out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[a-z]{2,}$/i;
 
 /** The form as posted; a filled honeypot field `website` is a bot (dropped without telling it). */
@@ -41,6 +59,8 @@ export function validateOrder(body: unknown): OrderCheck {
   if (/^https?:\/\//i.test(listing)) order.listing = listing;
   if (notes) order.notes = notes;
   if ((b.kit === true || b.kit === "true" || b.kit === "on") && KIT_PACKAGES.includes(pkg)) order.kit = true;
+  const source = orderSource(b.source);
+  if (source) order.source = source;
   return { ok: true, order };
 }
 

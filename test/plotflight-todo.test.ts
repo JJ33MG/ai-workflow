@@ -23,7 +23,7 @@ describe("PlotFlight to-do for Jarne", () => {
   });
   it("keeps the later steps as manual items Jarne ticks", () => {
     const t = plotflightTodo(nothing);
-    for (const id of ["pf-fiverr", "pf-upwork", "pf-legal", "pf-testmail", "pf-tax-advice"]) expect(t.find((i) => i.id === id)?.manual, id).toBe(true);
+    for (const id of ["pf-google-ads", "pf-fiverr", "pf-upwork", "pf-legal", "pf-testmail", "pf-tax-advice"]) expect(t.find((i) => i.id === id)?.manual, id).toBe(true);
   });
   // 25 Dec: hello@plotflight.com has no mailbox (no MX record), so a customer who answers a PlotFlight mail gets a bounce
   // and no outreach can start; and the proof order of 25 Dec went out, only Jarne can see whether its mails arrived.

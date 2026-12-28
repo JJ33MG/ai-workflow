@@ -10,6 +10,9 @@
   // Preselect the package from ?package=
   var q = new URLSearchParams(location.search);
   var pkg = q.get('package');
+  // The labels of the ad or link this visit came from (source.js carries them here); sent with the form, stored nowhere.
+  var source = {};
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) { if (q.get(k)) source[k] = q.get(k); });
   var sel = document.getElementById('f-package');
   if (pkg && sel.querySelector('option[value="' + pkg.replace(/[^a-z0-9_-]/gi, '') + '"]')) sel.value = pkg;
   else if (!pkg) sel.value = 'land';
@@ -90,7 +93,7 @@
       address: val('address'), county: val('county'), listingUrl: listing || null,
       package: val('package'), kit: !kit.disabled && kit.checked, notes: val('notes'), consent: true,
       page: location.pathname + location.search, referrer: document.referrer || null,
-      lang: navigator.language || null,
+      lang: navigator.language || null, source: source,
     };
     btn.disabled = true; btn.textContent = 'Sending…';
     fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) })

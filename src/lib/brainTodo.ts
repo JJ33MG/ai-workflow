@@ -53,9 +53,9 @@ export const DECISIONS: Decision[] = [
 
 /** Asks made in the chat that no state can prove; he ticks them. */
 export const ASKS: (JarneTodoItem & { business: string })[] = [
-  { id: "meta-payment-failed", business: "roadgem", manual: true, priority: "dringend", impact: 2, section: "routify", link: "https://business.facebook.com/billing_hub/",
-    title: "Kijk bij Meta of het openstaande bedrag echt betaald is; Meta meldde op 28 dec om 16:05 nog een mislukte betaling (2 min)",
-    detail: "Je zette de betaling op 28 dec opnieuw op. Staat er nog een bedrag open, druk dan op Nu betalen. De advertenties blijven op pauze: de Brain zet ze uit zodra Meta het account weer vrijgeeft. Druk op Klaar als er niets meer openstaat." },
+  { id: "meta-payment-failed", business: "roadgem", manual: true, priority: "deze-week", impact: 2, section: "routify", link: "https://business.facebook.com/billing_hub/",
+    title: "Stuur Claude een schermafdruk van je betaalpagina bij Meta als het account op 29 dec nog geblokkeerd is (2 min)",
+    detail: "Jij zag op 28 dec niets openstaan en je kaart is afgeschreven, maar Meta noemde het account om 16:17 nog onbetaald. Dat kan nog verwerkt worden. De advertenties blijven op pauze: de Brain zet ze uit zodra Meta het account vrijgeeft en probeert dat elke 5 minuten. Claude zegt het je als de schermafdruk nodig is; druk op Klaar als het in orde is." },
   { id: "bb-wild-logic-3-voice", business: "black-box-files", manual: true, priority: "deze-week", impact: 1, section: "videos", link: `${DASH}#videos`,
     title: "Luister naar Wild Logic 3 (de kogelvis, 0:58) op de Video's-pagina en zeg tegen Claude of de stem duidelijk genoeg is (2 min)",
     detail: "Sinds 24 dec vertelt elk dier zijn eigen Short met een eigen stem; je vond de zebra goed en de kraai onduidelijk. Deze stem is nieuw. Is hij goed, dan volgen de volgende afleveringen dezelfde regels; zo niet, zeg wat stoort. Druk daarna op Klaar." },

@@ -42,7 +42,7 @@ describe.skipIf(!url)("Agency Brain to-do (database)", async () => {
     expect(groups[0]).toMatchObject({ business: COMPANY_ID, name: "Agency Brain", stopped: null, error: null });
     const bb = groups.find((g) => g.business === "black-box-files")!;
     expect(bb.items.map((i) => i.id)).toEqual(["bb-wild-logic-3-voice"]);
-    expect(groups.find((g) => g.business === "roadgem")!.items.map((i) => i.id)).toEqual(["decide-roamgem-ads"]);
+    expect(groups.find((g) => g.business === "roadgem")!.items.map((i) => i.id)).toEqual(["meta-payment-failed", "decide-roamgem-ads"]);
     expect(groups.every((g) => g.error === null)).toBe(true);
   });
 });

@@ -145,6 +145,7 @@ ${header(path)}
 ${body}
 </main>
 ${footer()}
+<script src="/js/source.js" defer></script>
 ${scripts}
 </body>
 </html>
@@ -724,13 +725,14 @@ ${finalCta(art('gillespie'))}`);
 page('/privacy', {
   title: `Privacy notice — ${SITE.name}`, desc: `How ${SITE.name} handles the personal data you send with an order: what we collect, why, how long we keep it, and your rights. No cookies, no trackers.`, priority: 0.3,
   ld: [webPageLd('/privacy', 'Privacy notice', 'How PlotFlight handles the personal data sent with an order.')],
-}, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated 24 December 2026.', art: art('blanco') })}
+}, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated 28 December 2026.', art: art('blanco') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
   <h2>Who is responsible</h2>
   <p>${SITE.name} is operated by ${SITE.operator}, ${SITE.city}. Contact: <span style="user-select:all">${SITE.email}</span>. ${SITE.operator} is the controller of the personal data described here.</p>
   <h2>What we collect</h2>
-  <p>Only what you type into the order form or send us by email: your name, email address, your role (seller, agent, investor), the country, the property address or parcel number, the county or region, an optional listing link, the package and your notes. When you pay, the payment provider processes your payment details; we do not see or store card numbers.</p>
+  <p>What you type into the order form or send us by email: your name, email address, your role (seller, agent, investor), the country, the property address or parcel number, the county or region, an optional listing link, the package and your notes. When you pay, the payment provider processes your payment details; we do not see or store card numbers.</p>
+  <p>If you came here through one of our ads or links, its label (for example the campaign and the keyword) stays in the page address while you look around this site and is sent along with your order or preview request, so we know which ad it came from; nothing is saved on your device for this.</p>
   <p>We also use public data about the property (parcel maps, aerial photos, registers). Some public parcel records contain owner names; we do not copy them into videos or fact sheets.</p>
   <h2>Why, and on what legal basis</h2>
   <ul>
@@ -800,6 +802,7 @@ for (const l of LANDINGS) {
     title: l.title, desc: l.desc, priority: 0.8,
     ld: [serviceLd(l.serviceName, l.desc, '/' + l.slug), ...(l.faq ? [faqLd(l.faq)] : [])],
   }, `${phead({ crumbs: [[null, l.nav]], eyebrow: l.eyebrow, h1: l.h1, lede: l.lede, art: lArt(l) })}
+${l.film ? exampleBlock(EX[l.film], 'film') : ''}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div class="prose">${l.body}${l.faq ? `<h2>Questions</h2>${l.faq.map(([q, a]) => `<h3>${q}</h3><p>${a}</p>`).join('')}` : ''}</div>

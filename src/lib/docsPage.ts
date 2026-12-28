@@ -23,6 +23,9 @@ export const DOCS = [
   { id: "crash-bounces", title: "Onderzoek: waarom de Crash Explainer-mails stilvielen (bounces, dec 2026)", file: "docs/crash-bounces-onderzoek-dec-2026.md" },
   { id: "robo-belegger", title: "Copytrader doorgelicht + ontwerp van een rustige robo-belegger (dec 2026)", file: "docs/robo-belegger-ontwerp-dec-2026.md" },
   { id: "plotflight-mailbox", title: "PlotFlight: mailbox hello@plotflight.com aanmaken (jouw 7 stappen)", file: "docs/plotflight-mailbox-stappen.md" },
+  { id: "plotflight-ads", title: "PlotFlight: plan en teksten voor de proef met Google-advertenties (nog niet gestart)", file: "docs/plotflight-google-ads-dec-2026.md" },
+  { id: "plotflight-fiverr", title: "PlotFlight: tekst voor Fiverr (nog niet geplaatst)", file: "docs/plotflight-fiverr-dec-2026.md" },
+  { id: "dropshipping", title: "AI-dropshipping: kan het en levert het omzet op? (dec 2026)", file: "docs/dropshipping-onderzoek-dec-2026.md" },
 ] as const;
 
 export function docPath(root: string, id: string): string | null {
