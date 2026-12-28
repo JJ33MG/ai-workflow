@@ -53,6 +53,9 @@ export const DECISIONS: Decision[] = [
 
 /** Asks made in the chat that no state can prove; he ticks them. */
 export const ASKS: (JarneTodoItem & { business: string })[] = [
+  { id: "meta-payment-failed", business: "roadgem", manual: true, priority: "dringend", impact: 2, section: "routify", link: "https://business.facebook.com/billing_hub/",
+    title: "Betaal het openstaande bedrag bij Meta en zeg tegen Claude of de RoamGem-advertenties op pauze mogen (5 min)",
+    detail: "Meta kon je kaart sinds 27 dec niet belasten, dus de advertenties staan stil. Na je betaling starten ze vanzelf weer. Advies van Claude: eerst pauzeren, want €35,70 bracht 3 geplande reizen op en geen verkoop. Druk op Klaar als het betaald is." },
   { id: "bb-wild-logic-3-voice", business: "black-box-files", manual: true, priority: "deze-week", impact: 1, section: "videos", link: `${DASH}#videos`,
     title: "Luister naar Wild Logic 3 (de kogelvis, 0:58) op de Video's-pagina en zeg tegen Claude of de stem duidelijk genoeg is (2 min)",
     detail: "Sinds 24 dec vertelt elk dier zijn eigen Short met een eigen stem; je vond de zebra goed en de kraai onduidelijk. Deze stem is nieuw. Is hij goed, dan volgen de volgende afleveringen dezelfde regels; zo niet, zeg wat stoort. Druk daarna op Klaar." },

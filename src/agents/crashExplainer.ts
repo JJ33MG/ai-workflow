@@ -36,7 +36,7 @@ export const crashExplainerAgent: AgentDefinition = {
   name: "Crash Explainer",
   phase: 4,
   businessId: BUSINESS_ID,
-  description: "Illustratieve ongevalsanimaties voor Amerikaanse letselschadekantoren: leads uit openbare bronnen, conceptmails ter controle, bestellingen van de aanbodpagina. Verzendt pas na Jarnes domeinen, mailboxen en akkoord (opwarmen, landentabel, automatische pauze).",
+  description: "Illustratieve ongevalsanimaties voor Amerikaanse letselschadekantoren: zoekt elke nacht kantoren in openbare bronnen, schrijft de mails, laat ze controleren (Claude leest ze na) en verstuurt ze op werkdagen in hun werkuren, rustig opgebouwd en met een automatische pauze bij klachten of foute adressen. Mailt ook kantoren die fabrikanten verdedigen (Failure Exhibit Boards), leest de antwoorden en verwerkt bestellingen.",
   dependsOn: [],
   handlers: {
     // 17 Dec: without an explicit max, the night does what tomorrow's warm-up needs (lib/crashSending.ts nightlyTargets).

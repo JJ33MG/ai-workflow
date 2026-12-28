@@ -217,7 +217,7 @@ export const scoutAgent: AgentDefinition = {
   phase: 1,
   businessId: null,
   description:
-    "Het ideeënlab (15 dec): zoekt elke nacht op het web en op X naar bewijs van ongewone dingen die geld opbrachten, bedenkt elke ochtend ~20 ruwe ideeën, laat een criticus en een rechter met jouw smaak ze aanvallen, debatteert over de besten en pitcht er hoogstens 2. Leert elke dag van jouw stemmen en redenen (lessen: kandidaat, gehouden, vervallen), elke zondag een retro. Max €0,40 per dag.",
+    "Het ideeënlab staat stil sinds 25 dec (Jarne) en kost dan niets. Het draait alleen als je zelf op 'Start één run' drukt (Ideeën-pagina, standaard €1, hoogstens €3): het zoekt problemen waar bedrijven al voor betalen, bedenkt ideeën, laat een criticus ze aanvallen en legt alleen voor wat overblijft. Blijft wel leren van je stemmen, en bekijkt een link of video die je zelf stuurt.",
   dependsOn: ["database", "claude", "telegram"],
   handlers: {
     idea_research: (_p, ctx) => runResearch({ log: ctx.log, taskId: ctx.taskId }),

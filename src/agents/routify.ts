@@ -115,7 +115,7 @@ export const routifyAgent: AgentDefinition = {
   name: "RoamGem",
   phase: 5,
   businessId: "roadgem",
-  description: "Leest elke ochtend de cijfers van de RoamGem-app en maakt de korte video's: wekelijks onderzoek naar wat viraal gaat, en videoplannen die op jouw akkoord wachten.",
+  description: "Leest elke 10 minuten de cijfers van RoamGem, bewaakt of de planner werkt en of het tegoed niet op is, en volgt de advertenties in Meta binnen het budget dat jij gaf (zet een advertentie die niets oplevert zelf uit, verhoogt nooit iets). De verhaalvideo's maakt Claude 's nachts; die gaan na controle vanzelf online.",
   dependsOn: ["routify"],
   handlers: {
     sync_stats: (_p, ctx) => syncRoutifyStats(ctx),
