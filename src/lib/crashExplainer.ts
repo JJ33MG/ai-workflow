@@ -1489,7 +1489,7 @@ export async function crashView() {
   const s = await loadSettings();
   const [byStatus, drafts, orders, suppressed] = await Promise.all([
     db.crashLead.groupBy({ by: ["status"], _count: { _all: true } }),
-    db.crashEmail.findMany({ where: { status: { in: ["draft", "pf_draft", "in_review", "approved", "rejected"] } }, include: { lead: { select: { firmName: true, email: true, sourceUrl: true, country: true, source: true } } }, orderBy: { createdAt: "asc" }, take: 30 }),
+    db.crashEmail.findMany({ where: { status: { in: ["draft", "pf_draft", "in_review", "approved", "rejected"] } }, include: { lead: { select: { firmName: true, email: true, sourceUrl: true, country: true, source: true } } }, orderBy: { createdAt: "asc" }, take: 200 }),
     db.crashOrder.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { cases: { orderBy: { n: "asc" } } } }),
     db.crashSuppression.count(),
   ]);

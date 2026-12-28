@@ -61,6 +61,15 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect(await ce.correctApprovedEmail(mail.id, { subject: "S", text: "Hi team,\n\nA.\n\nB?" })).toMatchObject({ ok: false });
   });
 
+  // 28 Dec: 40 mails waited in the queue, the view gave 30, so ten could leave unread.
+  it("shows every waiting e-mail, also when more than 30 wait", async () => {
+    for (let i = 0; i < 45; i++) {
+      const lead = await db.crashLead.create({ data: { firmName: `F${i}`, email: `info@f${i}.com`, website: `https://f${i}.com`, sourceUrl: `https://f${i}.com/`, source: "test" } });
+      await db.crashEmail.create({ data: { leadId: lead.id, subject: "S", body: "Hi team,\n\nA.\n\nB?", status: "approved" } });
+    }
+    expect((await ce.crashView()).drafts).toHaveLength(45);
+  });
+
   it("releases a held draft only when the corrected text passes every check (Claude's work block)", async () => {
     const lead = await db.crashLead.create({ data: { firmName: "Held Law", email: "info@heldlaw.com", website: "https://heldlaw.com", sourceUrl: "https://heldlaw.com/", source: "test", status: "drafted" } });
     const s = await ce.saveSettings({ postalAddress: "Crash Explainer, Street 1, 140 00 Praha 4, Czech Republic" });
