@@ -1,6 +1,7 @@
 // PlotFlight (Jarne, 24 Dec): the site, the orders and their state, the payment links. "Dashboard first": everything
 // for this business is visible and usable here. Server text only through h() (text nodes).
 import { api, fill, h, stamp } from "./core.js";
+import { openDoc } from "./docs.js";
 import { mailsBlock } from "./plotflightMails.js";
 import { sourceText } from "./plotflightSource.js";
 
@@ -24,6 +25,12 @@ export async function renderPlotflight() {
         h("h2", {}, "De site"),
         h("p", { class: "flush" }, "Voorbeeld op de Brain: ", h("a", { href: "/plotflight/", target: "_blank", rel: "noopener" }, "/plotflight/"),
           " · straks op ", h("a", { href: "https://plotflight.com", target: "_blank", rel: "noopener" }, "plotflight.com"), " (zodra het domein naar de Brain wijst).")),
+      h("div", { class: "panel" },
+        h("h2", {}, "Advertenties en Fiverr"),
+        h("p", { class: "flush" }, "Google-advertenties: €8 per dag, hooguit €168. Nog niet gestart, wacht op jouw akkoord op de teksten."),
+        h("div", { class: "actions" },
+          h("button", { class: "btn btn-sm", onclick: () => openDoc("plotflight-ads") }, "Lees de advertentieteksten"),
+          h("button", { class: "btn btn-sm", onclick: () => openDoc("plotflight-fiverr") }, "Lees de tekst voor Fiverr"))),
       h("div", { class: "panel" },
         h("h2", {}, "Betaallinks (Stripe)"),
         h("p", { class: "flush muted" }, missing.length ? `Nog geen link voor: ${missing.map((k) => LINKS[k]).join(", ")}. Zonder link kan de "we kunnen het maken"-mail niet weg.` : "Alle pakketten hebben een betaallink."),
