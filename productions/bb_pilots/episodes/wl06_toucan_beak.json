@@ -1,0 +1,501 @@
+{
+ "n": 6,
+ "slug": "toucan_beak",
+ "title": "Why a toucan has such a giant beak",
+ "checked": "28 Dec 2026 (facts and first-person script)",
+ "ytTitle": "Why does a toucan have such a giant beak? #shorts",
+ "hashtags": [
+  "animals",
+  "science",
+  "toucan"
+ ],
+ "tags": "toucan, toco toucan, toucan beak, why do toucans have big beaks, bird beak, how birds stay cool, thermal camera, heat camera, infrared, brazil, rainforest animals, animal behavior, animal science, why do animals, wild logic, science",
+ "hooks": [
+  "I cool my body with my giant beak.",
+  "My beak is a radiator. Look at it glow.",
+  "Birds cannot sweat. So I use my nose.",
+  "Scientists pointed a heat camera at my beak. It lit up.",
+  "Why does a toucan have such a giant beak?"
+ ],
+ "description": "A toucan cools its body with its giant beak. The bird explains it in its own words: how can a beak do that?\n\nThe toco toucan lives in South America, for example in Brazil. Its beak is about one third of its total length. Birds cannot sweat, so they need other ways to lose heat.\n\nIn 2009 scientists from Canada and Brazil filmed toucans with a heat camera, a camera that shows warm things bright. When the air got warmer, the beak lit up.\n\nHow it works, step by step:\n1. The toucan gets too hot.\n2. Warm blood flows into the beak.\n3. The air takes the heat away.\n4. The body cools down.\n\nIt is like a radiator at home: warm inside, and the heat goes out. When the toucan is cold, less blood goes to the beak and the heat stays in.\n\nThe beak has other jobs too, such as picking fruit.",
+ "analogy": "a radiator at home: hot water flows in and the heat goes out; in the beak it is warm blood",
+ "facts": [
+  {
+   "text": "The toco toucan's beak is about one third of its total body length, and it is the largest beak relative to body size of all birds",
+   "sources": [
+    "Tattersall, Andrade & Abe, Science 325:468-470 (2009), \"Heat exchange from the toucan bill reveals a controllable vascular thermal radiator\"",
+    "BBC News, \"Hot secret behind toucan's bill\" (2009)",
+    "Wired, \"Toucan Beak Is New Kind of 'Heating Bill'\" (2009)"
+   ]
+  },
+  {
+   "text": "Birds have no sweat glands, so they cannot sweat to cool down",
+   "sources": [
+    "Audubon, \"The Many Ways Birds Beat the Heat\"",
+    "University of Texas at Austin, Biodiversity Center, \"How Birds Keep Cool in the Hot Summers\""
+   ]
+  },
+  {
+   "text": "Researchers from Canada and Brazil (Tattersall, Andrade and Abe) filmed toco toucans with an infrared heat camera while the air in a chamber warmed up; the beaks warmed up too",
+   "sources": [
+    "Tattersall, Andrade & Abe, Science 325:468-470 (2009), \"Heat exchange from the toucan bill reveals a controllable vascular thermal radiator\"",
+    "Science News, \"Toucan's bill gives big chill\" (2009)",
+    "Wired, \"Toucan Beak Is New Kind of 'Heating Bill'\" (2009)"
+   ]
+  },
+  {
+   "text": "The beak is full of blood vessels and has no feathers; a hot toucan sends more blood to it and the heat leaves through the beak",
+   "sources": [
+    "Tattersall, Andrade & Abe, Science 325:468-470 (2009), \"Heat exchange from the toucan bill reveals a controllable vascular thermal radiator\"",
+    "Science News, \"Toucan's bill gives big chill\" (2009)",
+    "Los Angeles Times, \"Toucan's bill keeps it cool, study finds\" (2009)"
+   ]
+  },
+  {
+   "text": "When it is cold, the toucan sends less blood to the beak and keeps its heat",
+   "sources": [
+    "Wired, \"Toucan Beak Is New Kind of 'Heating Bill'\" (2009)",
+    "BBC News, \"Hot secret behind toucan's bill\" (2009)",
+    "Tattersall, Andrade & Abe, Science 325:468-470 (2009), \"Heat exchange from the toucan bill reveals a controllable vascular thermal radiator\""
+   ]
+  },
+  {
+   "text": "The beak has many functions, for example picking tropical fruit",
+   "sources": [
+    "Science News, \"Toucan's bill gives big chill\" (2009)",
+    "Tattersall, Andrade & Abe, Science 325:468-470 (2009), \"Heat exchange from the toucan bill reveals a controllable vascular thermal radiator\""
+   ]
+  },
+  {
+   "text": "The toco toucan lives in South America, including Brazil (two of the three authors work at Sao Paulo State University in Rio Claro)",
+   "sources": [
+    "Science News, \"Toucan's bill gives big chill\" (2009)",
+    "Wikipedia, \"Toco toucan\""
+   ]
+  }
+ ],
+ "music": 871,
+ "backdrop": "wl06_canopy",
+ "images": {
+  "wl06_face": "Close-up portrait of a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, looking at the viewer with a proud, slightly offended look, green rainforest blurred behind.",
+  "wl06_branch": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, full body from the side, perched on a mossy branch in the Brazilian forest, morning light.",
+  "wl06_hot": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, perched on a bare branch in blazing midday sun, beak a little open, looking hot and tired, hazy orange sky with a big sun.",
+  "wl06_fruit": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, holding a small red berry in the very tip of its beak, among leaves and berries.",
+  "wl06_camera": "A scientist seen from behind pointing a handheld heat camera at a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip on a perch in a large aviary; the small camera screen shows the bird as a purple shape with a glowing yellow beak, no text on the screen.",
+  "wl06_air": "Side view of a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip on a branch, soft orange wisps of warm air streaming off its huge beak into a light breeze, leaves moving.",
+  "wl06_cool": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, sitting relaxed with half-closed eyes in cool blue-green shade under big leaves, calm and content.",
+  "wl06_radiator": "An old white cast-iron radiator under a window in a cosy room, soft warm orange air rising from it, no people, no text.",
+  "wl06_cold": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, at night, feathers fluffed up into a ball, resting on a branch, cool blue moonlight, a little mist.",
+  "wl06_canopy": "Quiet green Brazilian rainforest canopy at golden hour with morning mist, tall trees, no animals, no people.",
+  "wl06_thermal": "Finished locally from wl06_heat by wl06_art.py. Infrared heat camera view of a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge beak seen from the side: the whole huge beak glows bright yellow and orange, the bird's body and the background are dark purple and blue, no text, no scale bar.",
+  "wl06_vessels": "Finished locally from wl06_blood by wl06_art.py. Side view of the head of a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip; inside the beak a fine branching network of glowing red blood vessels is visible as if the beak were see-through, clean and gentle, dark green background."
+ },
+ "icons": {
+  "hot": [
+   "wl06_hot",
+   [
+    90,
+    400,
+    690,
+    1000
+   ]
+  ],
+  "blood": [
+   "wl06_vessels",
+   [
+    230,
+    330,
+    700,
+    800
+   ]
+  ],
+  "air": [
+   "wl06_air",
+   [
+    180,
+    250,
+    710,
+    780
+   ]
+  ],
+  "cool": [
+   "wl06_cool",
+   [
+    90,
+    430,
+    640,
+    980
+   ]
+  ],
+  "radiator": [
+   "wl06_radiator",
+   [
+    110,
+    480,
+    590,
+    960
+   ]
+  ]
+ },
+ "diagrams": {
+  "bars": {
+   "type": "bars",
+   "header": "HOW BIG IS MY BEAK?",
+   "bars": [
+    {
+     "label": "All of me",
+     "value": 0.88,
+     "big": "3 parts",
+     "small": "beak to tail"
+    },
+    {
+     "label": "My beak",
+     "value": 0.293,
+     "big": "1 part",
+     "small": "about a third"
+    }
+   ]
+  },
+  "cam": {
+   "type": "definition",
+   "term": "HEAT CAMERA",
+   "bg": "wl06_thermal",
+   "rows": [
+    "warm things look bright",
+    "cool things look dark"
+   ],
+   "result": "my beak was bright"
+  },
+  "steps": {
+   "type": "steps",
+   "header": "HOW I COOL DOWN",
+   "recapHeader": "WHY MY BEAK GLOWS",
+   "banner": "WARM BLOOD IN, HEAT OUT",
+   "steps": [
+    {
+     "icon": "hot",
+     "label": "I get too hot"
+    },
+    {
+     "icon": "blood",
+     "label": "Warm blood to my beak"
+    },
+    {
+     "icon": "air",
+     "label": "Air takes the heat"
+    },
+    {
+     "icon": "cool",
+     "label": "My body cools down"
+    }
+   ]
+  },
+  "rad": {
+   "type": "compare",
+   "header": "LIKE A RADIATOR",
+   "items": [
+    {
+     "icon": "radiator",
+     "label": "Radiator",
+     "color": "white",
+     "sub": "hot water in, heat out"
+    },
+    {
+     "icon": "blood",
+     "label": "My beak",
+     "color": "gold",
+     "sub": "warm blood in, heat out"
+    }
+   ]
+  },
+  "cold": {
+   "type": "chain",
+   "header": "AND WHEN I AM COLD?",
+   "boxes": [
+    [
+     "I am cold",
+     "at night",
+     "white"
+    ],
+    [
+     "Less blood",
+     "goes to my beak",
+     "gold"
+    ],
+    [
+     "Heat stays",
+     "inside my body",
+     "green"
+    ]
+   ]
+  }
+ },
+ "lines": [
+  {
+   "say": "I cool my body with my giant beak.",
+   "cap": "I *cool my body* with my giant beak.",
+   "shots": [
+    [
+     "img",
+     "wl06_thermal",
+     {
+      "move": "in"
+     }
+    ],
+    [
+     "img",
+     "wl06_branch",
+     {
+      "move": "out"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Funny nose? Maybe. But it works.",
+   "cap": "Funny nose? Maybe. But *it works.*",
+   "shots": [
+    [
+     "img",
+     "wl06_face",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "I am a toucan. I live in Brazil.",
+   "cap": "I am a *toucan.* I live in Brazil.",
+   "shots": [
+    [
+     "img",
+     "wl06_branch",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "say": "My beak is a third of my length.",
+   "cap": "My beak is *a third* of my length.",
+   "shots": [
+    [
+     "dia",
+     "bars",
+     2
+    ]
+   ],
+   "pause": 0.9
+  },
+  {
+   "say": "Birds like me cannot sweat.",
+   "cap": "Birds like me *cannot sweat.*",
+   "shots": [
+    [
+     "img",
+     "wl06_hot",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "So how do I lose my heat?",
+   "cap": "So *how* do I lose my heat?",
+   "shots": [
+    [
+     "img",
+     "wl06_hot",
+     {
+      "move": "up"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Scientists filmed me with a heat camera.",
+   "cap": "Scientists filmed me with a *heat camera.*",
+   "shots": [
+    [
+     "img",
+     "wl06_camera",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "It shows warm things as bright colors.",
+   "cap": "*Heat camera* = warm things look bright.",
+   "shots": [
+    [
+     "dia",
+     "cam",
+     null
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "say": "I got hot, and my beak was glowing.",
+   "cap": "I got hot, and my beak was *glowing.*",
+   "shots": [
+    [
+     "img",
+     "wl06_thermal",
+     {
+      "move": "in",
+      "flash": 1
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "One. I get too hot.",
+   "cap": "1. I get *too hot.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     1
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Two. Warm blood flows into my beak.",
+   "cap": "2. *Warm blood* flows into my beak.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     2
+    ]
+   ],
+   "pause": 0.65
+  },
+  {
+   "say": "Three. The air takes the heat away.",
+   "cap": "3. The *air* takes the heat away.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     3
+    ]
+   ],
+   "pause": 0.65
+  },
+  {
+   "say": "Four. My body cools down.",
+   "cap": "4. My body *cools down.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     4
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "It is like a radiator in your house.",
+   "cap": "It is like a *radiator* in your house.",
+   "shots": [
+    [
+     "dia",
+     "rad",
+     null
+    ]
+   ],
+   "pause": 1.0
+  },
+  {
+   "say": "When I am cold, I send less blood.",
+   "cap": "When I am cold, I send *less blood.*",
+   "shots": [
+    [
+     "img",
+     "wl06_cold",
+     {
+      "move": "in"
+     }
+    ],
+    [
+     "dia",
+     "cold",
+     null
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Then the heat stays in my body.",
+   "cap": "Then the heat *stays in* my body.",
+   "shots": [
+    [
+     "dia",
+     "cold",
+     null
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "say": "Remember: warm blood in, heat out.",
+   "cap": "Remember: *warm blood in, heat out.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     "recap"
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "And yes, I also use it to eat.",
+   "cap": "And yes, I also use it *to eat.*",
+   "shots": [
+    [
+     "img",
+     "wl06_fruit",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Which animal should talk next?",
+   "cap": "Which animal should talk *next?*",
+   "shots": [
+    [
+     "img",
+     "wl06_face",
+     {
+      "move": "out"
+     }
+    ]
+   ]
+  }
+ ],
+ "narrator": {
+  "voice": "pm_alex",
+  "pitch": 1.0,
+  "speed": 0.9,
+  "accentNote": "Brazilian: the toco toucan lives in Brazil, where the study was done."
+ }
+}

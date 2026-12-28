@@ -165,6 +165,20 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
 - **Italian voice (27 Dec, ep 5).** im_nicola at pitch 1.0, speed 0.9: pocketsphinx got 76% of the words back, the same as
   the reference bm_lewis on the same script; if_sara 66%. "an ibex, a wild" and "hoof" came back wrong with every voice:
   say "I am a wild goat. My name is ibex." and "my foot".
+- 28 Dec (stats read 28 Dec 00:41 UTC): owl (ep 4, public 27 Dec 17:00 UTC) 7 views and 2 likes in 7.7 hours; crow (ep 1)
+  5 views after 31.7 hours; pufferfish (ep 3) still 22 after 55.7 hours, now with a retention number: 61% watched (35 of 59 s);
+  zebra (ep 2) 5 views, 41% (24 of 60 s). The first-person story holds longer than the zebra's, but on 22 against 5 views.
+  First 7.7 hours so far: 2, 22, 2, 7. The channel is hardly shown yet; the views, not the hooks, are the bottleneck.
+- **Hook log.** Ep 6 toucan (28 Dec): "I cool my body with my giant beak." (spoken line 1, 2.3 s); picture: the toucan
+  through a heat camera, beak glowing yellow, body dark purple. Candidates: (1) this one; (2) "My beak is a radiator. Look at
+  it glow."; (3) "Birds cannot sweat. So I use my nose."; (4) "Scientists pointed a heat camera at my beak. It lit up.";
+  (5) "Why does a toucan have such a giant beak?" (the YouTube title). Picked (1): plain words, first person, strange claim,
+  and the picture proves it at once.
+- **Brazilian voice (28 Dec, ep 6).** pm_alex at pitch 1.0, speed 0.9: pocketsphinx got 76% of the words back, the
+  reference bm_lewis 77% on the same script, pf_dora 74%. "beak" and "toucan" came back wrong with every voice, so the
+  picture and caption must carry them.
+- **Diagram pictures.** Grok paints a "heat camera" view as a normal painting. `wl06_art.py` recolours a still into real
+  heat-camera colours and draws the blood vessels locally, for free. Leave room beside the subject: the hook zoom crops ~8%.
 
 ## The Sticks
 

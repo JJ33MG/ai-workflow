@@ -70,7 +70,7 @@ zodat de mensen intrigued zijn; en met bepaalde accenten voor de ene en de ander
 | Spain, Mexico, South America (Spanish) | em_alex, ef_dora | 1.0 / 0.9-1.0 | (lynx sample) |
 | France | ff_siwis | 1.0 / 0.9-1.0 | (frog sample) |
 | Italy, the Alps | im_nicola, if_sara | 1.0 / 0.9-1.0 | WL5 ibex: im_nicola 1.0, speed 0.9 (marmot sample) |
-| Brazil, the Amazon | pm_alex, pf_dora | 1.0 / 0.9-1.0 | (toucan sample) |
+| Brazil, the Amazon | pm_alex, pf_dora | 1.0 / 0.9-1.0 | WL6 toucan: pm_alex 1.0, speed 0.9 |
 | India | hm_omega, hm_psi, hf_alpha, hf_beta | 1.0 / 0.9-1.0 | |
 | Japan | jm_kumo, jf_alpha, jf_nezumi | 1.0 / 0.9-1.0 | (macaque sample) |
 | China | zm_yunjian, zm_yunxi, zf_xiaoxiao, zf_xiaoyi | 1.0 / 0.9-1.0 | |

@@ -316,5 +316,77 @@
   "prompt": "a female Alpine ibex, a wild grey-brown mountain goat with short slim slightly curved horns, short smooth coat, no beard standing sideways on tiny ledges high on a huge, very steep dam wall built of rough grey stone blocks, licking the stone with its tongue, the wall fills the whole picture, valley far below, dizzying height, bright mountain light.",
   "episode": 5,
   "cents": 2
+ },
+ "wl06_air": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-b5bc301da100ba23.jpg",
+  "prompt": "Side view of a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip on a branch, soft orange wisps of warm air streaming off its huge beak into a light breeze, leaves moving.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_blood": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-d511c3df54d5eca8.jpg",
+  "prompt": "Side view of the head of a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip; inside the beak a fine branching network of glowing red blood vessels is visible as if the beak were see-through, clean and gentle, dark green background.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_branch": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-3c12a56d9bdb2495.jpg",
+  "prompt": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, full body from the side, perched on a mossy branch in the Brazilian forest, morning light.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_camera": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-4d51b819799efe9f.jpg",
+  "prompt": "A scientist seen from behind pointing a handheld heat camera at a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip on a perch in a large aviary; the small camera screen shows the bird as a purple shape with a glowing yellow beak, no text on the screen.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_canopy": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-59cd5d8dfe04b989.jpg",
+  "prompt": "Quiet green Brazilian rainforest canopy at golden hour with morning mist, tall trees, no animals, no people.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_cold": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-95728110fe8990dd.jpg",
+  "prompt": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, at night, feathers fluffed up into a ball, resting on a branch, cool blue moonlight, a little mist.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_cool": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-24a6ae53a612dd06.jpg",
+  "prompt": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, sitting relaxed with half-closed eyes in cool blue-green shade under big leaves, calm and content.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_face": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-d3602b2915eebcc2.jpg",
+  "prompt": "Close-up portrait of a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, looking at the viewer with a proud, slightly offended look, green rainforest blurred behind.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_fruit": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-3b38adf2546b42fd.jpg",
+  "prompt": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, holding a small red berry in the very tip of its beak, among leaves and berries.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_heat": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-0a52551cba775eec.jpg",
+  "prompt": "Infrared heat camera view of a toco toucan, a large black bird with a white throat, blue skin round the eye and a huge beak seen from the side: the whole huge beak glows bright yellow and orange, the bird's body and the background are dark purple and blue, no text, no scale bar.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_hot": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-8aba9f5327237ac4.jpg",
+  "prompt": "A toco toucan, a large black bird with a white throat, blue skin round the eye and a huge orange beak with a black oval spot at the tip, perched on a bare branch in blazing midday sun, beak a little open, looking hot and tired, hazy orange sky with a big sun.",
+  "episode": 6,
+  "cents": 2
+ },
+ "wl06_radiator": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-e8c2dc49477fe262.jpg",
+  "prompt": "An old white cast-iron radiator under a window in a cosy room, soft warm orange air rising from it, no people, no text.",
+  "episode": 6,
+  "cents": 2
  }
 }
