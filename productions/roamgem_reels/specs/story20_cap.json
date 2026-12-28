@@ -1,0 +1,17 @@
+{
+ "trip_id": "cmy6qon630051hhpooum7g9zs",
+ "shots": [
+  {
+   "name": "day1",
+   "day": 1,
+   "targets": {
+    "title": "Copenhagen to Malmö#0",
+    "day": "Day 1, Tuesday#0",
+    "driveLine": "40 km · 48 min#0",
+    "costs": "Costs today#0",
+    "tolls": "not included in Denmark#0",
+    "toll": "bridges are tolled#0"
+   }
+  }
+ ]
+}
