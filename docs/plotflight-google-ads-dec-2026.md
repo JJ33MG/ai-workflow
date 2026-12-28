@@ -1,7 +1,7 @@
 # PlotFlight: kleine proef met Google-zoekadvertenties (28 dec 2026)
 
-**Er loopt nog niets en er is niets uitgegeven.** Dit is het volledige plan met de echte advertentieteksten. Jij leest
-ze eerst; pas na jouw "ja" zetten we iets aan.
+**Er loopt nog niets en er is niets uitgegeven.** Jarne keurde de teksten, €8 per dag
+en het maximum van €168 goed op 28 december. We starten zodra de mailbox en het Google-account klaar zijn.
 
 ## Kort
 
@@ -17,7 +17,7 @@ ze eerst; pas na jouw "ja" zetten we iets aan.
 1. **De mailbox hello@plotflight.com moet werken.** Een klant die op onze mail antwoordt, moet ons bereiken (staat al op je to-do-lijst).
 2. **De Stripe-betaallinks** voor perceel, perceel + kit, 10 en 25 video's moeten ingevuld zijn (PlotFlight → Betaallinks).
 3. **De nieuwe versie van de site** (de bron per bestelling) moet live staan. Wij doen een proefbestelling via een advertentielink en kijken of de bron klopt.
-4. **Jij hebt de teksten hieronder goedgekeurd.**
+4. **Teksten goedgekeurd door Jarne:** gedaan op 28 dec.
 
 ## Instellingen van de campagne
 

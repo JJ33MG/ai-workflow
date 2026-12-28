@@ -51,7 +51,7 @@ export function plotflightTodo(s: PlotState): JarneTodoItem[] {
     // 28 Dec: Jarne approved a Google Search test of €8 a day; the account needs the mailbox (its login, and answers to customers).
     { id: "pf-google-ads", manual: true, priority: s.mailbox?.live ? "dringend" : "later", impact: 3, doc: "plotflight-ads", link: "https://ads.google.com",
       title: `PlotFlight: ${s.mailbox?.live ? "" : "na de mailbox: "}maak samen met Claude het Google Ads-account en zet de proef klaar, nog niet aan (1 uur; €8 per dag, hooguit €168)`,
-      detail: "Doe dit met het account hello@plotflight.com. Kies geen Smart-campagne en vul geen budget in als Google daartoe dwingt: stuur dan een schermafdruk. De instellingen, zoekwoorden en teksten staan onder 'Stappen lezen'. Er loopt niets voordat jij de teksten goedkeurt." },
+      detail: "Doe dit met het account hello@plotflight.com. Kies geen Smart-campagne en vul geen budget in als Google daartoe dwingt: stuur dan een schermafdruk. De instellingen, zoekwoorden en teksten staan onder 'Stappen lezen'. Je keurde de teksten en het bedrag goed op 28 dec. Claude kijkt de instellingen na voor je de campagne aanzet." },
     { id: "pf-fiverr", manual: true, priority: "deze-week", impact: 2, link: "https://www.fiverr.com/start_selling",
       title: "PlotFlight: maak een Fiverr-verkopersaccount \"PlotFlight\" (ID-controle, 20 min); Claude levert de teksten en de voorbeeldvideo",
       detail: "Fiverr vraagt je identiteit te bevestigen, daarom doe jij dit. De gig-titel, beschrijving, prijzen en video zet Claude klaar om over te nemen." },
