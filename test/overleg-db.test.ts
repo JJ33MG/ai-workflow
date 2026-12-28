@@ -57,7 +57,7 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     for (const m of [db.learnEvidence, db.learnExperiment, db.learnLesson, db.learnMetric, db.learnDoc] as unknown as { deleteMany: (x: unknown) => Promise<unknown> }[]) await m.deleteMany({ where: { agentId: { in: [A, B, C] } } });
     await db.cost.deleteMany({ where: { OR: [{ agentId: { in: [A, B, C] } }, { agentId: "ceo", note: { startsWith: "overleg_" } }] } });
     await db.approval.deleteMany({ where: { OR: [{ kind: O.OVERLEG_APPROVAL_KIND }, { agentId: { in: [A, B, C] } }, { kind: "ov-test" }] } });
-    await db.setting.deleteMany({ where: { OR: [{ key: O.OVERLEG_KEY }, { key: { startsWith: "learn.ov-" } }, { key: { startsWith: "tg." } }] } });
+    await db.setting.deleteMany({ where: { OR: [{ key: O.OVERLEG_KEY }, { key: "overleg.turns" }, { key: { startsWith: "learn.ov-" } }, { key: { startsWith: "tg." } }] } });
     for (const id of ["ceo", A, B, C]) await db.agent.upsert({ where: { id }, create: { id, name: id, phase: 4 }, update: {} });
   };
   beforeEach(reset);
@@ -282,6 +282,14 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     const awake = (await O.awakeMembers()).map((m) => m.id);
     expect(awake).toContain(A);
     expect(awake).not.toContain("ov-still");
+  });
+
+  it("the turn to ask goes round, also when an agent had nothing new to ask (28 Dec)", async () => {
+    answers.overleg_ask = [{ ask: false, to: [], topic: "", question: "" }];
+    for (let i = 0; i < 3; i++) await O.runOverlegTick({ now: new Date(NOW.getTime() + i * 1200_000), deps: fake() });
+    const who = calls.filter((c) => c.purpose === "overleg_ask").map((c) => c.system!.split(".")[0]);
+    expect(who).toHaveLength(3);
+    expect(new Set(who).size).toBe(3);
   });
 
   it("a lesson of a parked business is no topic for the night and no note for colleagues (28 Dec)", async () => {

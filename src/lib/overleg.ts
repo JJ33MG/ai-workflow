@@ -18,7 +18,7 @@ import { z } from "zod";
 import { BUSINESSES, isActiveBusiness } from "../businesses.js";
 import { datesPassed, withNextStep } from "./experiments.js";
 import { config } from "../config.js";
-import { db, getSetting, setSetting } from "../db.js";
+import { db, getSetting, setSetting, updateSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
 import { askJson, isClaudeConfigured } from "./claude.js";
@@ -742,14 +742,19 @@ async function askedBefore(agentId: string, now: Date): Promise<Asked[]> {
 /** The same question again (three days in a row until 28 Dec): alike in its title or in its text. */
 export const isRepeat = (q: Asked, before: Asked[]) => before.some((b) => similarity(q.topic, b.topic) >= REPEAT_TOPIC || similarity(q.text, b.text) >= REPEAT_TEXT);
 
-/** The asker of the day: the active agent that asked least in 24 hours (never the CEO agent; it decides). */
+/** When each agent last had its turn to ask (also when it asked nothing or repeated itself): the turn goes round. */
+const TURNS_KEY = "overleg.turns";
+
+/** The asker of the day: the active agent whose turn was longest ago, then the one that asked least in 24 hours (never the CEO agent; it decides). */
 async function nextAsker(now: Date): Promise<CouncilMember | null> {
   const cands = (await awakeMembers()).filter((m) => m.id !== "ceo");
   if (cands.length < 2) return null;
   const since = new Date(now.getTime() - 24 * 3600_000);
   const asked = await db.councilMessage.groupBy({ by: ["author"], where: { role: "question", createdAt: { gte: since } }, _count: { _all: true } });
   const n = (id: string) => asked.find((a) => a.author === id)?._count._all ?? 0;
-  return [...cands].sort((a, b) => n(a.id) - n(b.id) || a.id.localeCompare(b.id))[0] ?? null;
+  const turns = (await getSetting<Record<string, string>>(TURNS_KEY)) ?? {};
+  const turn = (id: string) => Date.parse(turns[id] ?? "") || 0;
+  return [...cands].sort((a, b) => turn(a.id) - turn(b.id) || n(a.id) - n(b.id) || a.id.localeCompare(b.id))[0] ?? null;
 }
 
 /**
@@ -782,6 +787,7 @@ export async function runOverlegTick(o: { now?: Date; deps?: OverlegDeps; log?: 
       const asker = await nextAsker(now);
       if (asker && (await messagesLastHour(asker.id, now)) < s.perAgentHour) {
         await assertCap("een nieuwe vraag", s, now, deps);
+        await updateSetting<Record<string, string>>(TURNS_KEY, (cur) => ({ ...(cur ?? {}), [asker.id]: now.toISOString() }));
         const others = (await awakeMembers()).filter((m) => m.id !== asker.id && m.id !== "ceo");
         const before = await askedBefore(asker.id, now);
         const own = await ownBrief(asker);
