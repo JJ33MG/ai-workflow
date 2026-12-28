@@ -5,7 +5,11 @@
 import type { Express, NextFunction, Request, Response } from "express";
 import { loadAiVisibility } from "./agents/aiVisibility.js";
 import { businessById } from "./businesses.js";
-import { db } from "./db.js";
+import { CRASH_HOSTS } from "./crashHost.js";
+import { db, setSetting } from "./db.js";
+import { connectBingSite } from "./lib/bingConnect.js";
+import { bingKey } from "./lib/bingWebmaster.js";
+import { PLOTFLIGHT_HOSTS } from "./plotflightHost.js";
 import { agentLogger } from "./lib/logger.js";
 import { addCampaign } from "./lib/marketing.js";
 import { approveProposal, markDone, marketingQueue, rejectProposal, siteOf, siteView, sitesList } from "./agents/siteMarketing.js";
@@ -28,6 +32,14 @@ export function marketingRoutes(app: Express, requireAdmin: Mw) {
     const s = siteOf(String(req.params.agentId));
     if (!s) throw new Error("Onbekende marketing-agent");
     return siteView(s);
+  }));
+
+  /** Add, prove and hand over the sitemap of one of the sites the Brain serves itself (28 Dec, lib/bingConnect.ts). */
+  app.post("/api/marketing/bing/:host/connect", requireAdmin, run(async (req) => {
+    const host = String(req.params.host).toLowerCase(), k = bingKey();
+    if (![...CRASH_HOSTS, ...PLOTFLIGHT_HOSTS].includes(host)) throw new Error("Alleen voor de sites die de Brain zelf serveert");
+    if (!k) throw new Error("Geen Bing-sleutel in Railway");
+    return connectBingSite(host, k.key, { save: setSetting });
   }));
 
   /** For the work blocks: approved proposals not implemented yet, oldest first, each with how to finish it. */

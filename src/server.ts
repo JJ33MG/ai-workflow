@@ -8,7 +8,7 @@ import { syncAgents } from "./agents/index.js";
 import { handleCommand } from "./commands.js";
 import { config } from "./config.js";
 import { sendChat } from "./chat.js";
-import { db } from "./db.js";
+import { db, getSetting } from "./db.js";
 import { loadCatalog } from "./lib/catalogSetup.js";
 import { videosDir } from "./lib/videoPosts.js";
 import { cardsDir } from "./lib/approvalCard.js";
@@ -28,8 +28,9 @@ import { overlegRoutes } from "./overlegRoutes.js";
 import { ceoTalkRoutes } from "./ceoTalkRoutes.js";
 import { selfImproveRoutes } from "./selfImproveRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
-import { crashHost } from "./crashHost.js";
-import { plotflightHost, plotflightRoutes } from "./plotflightHost.js";
+import { CRASH_HOSTS, crashHost } from "./crashHost.js";
+import { bingAuthFile } from "./lib/bingConnect.js";
+import { PLOTFLIGHT_HOSTS, plotflightHost, plotflightRoutes } from "./plotflightHost.js";
 import { plotflightOutreachRoutes } from "./plotflightOutreachRoutes.js";
 import { productFailureHost } from "./lib/productFailure.js";
 import { productFailureRoutes } from "./productFailureRoutes.js";
@@ -70,6 +71,8 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 // crashexplainer.com (15 Dec): only the Crash Explainer pages on that host, never the dashboard or the API.
 // Product failure exhibits (Jarne, 21 Dec): its short path, and the sitemap entry only while the page is switched on.
 app.use(productFailureHost());
+// Bing's proof of ownership for our own sites (28 Dec, lib/bingConnect.ts), before the hosts close everything else.
+app.use(bingAuthFile([...CRASH_HOSTS, ...PLOTFLIGHT_HOSTS], (k) => getSetting<string>(k)));
 app.use(crashHost());
 // plotflight.com (Jarne, 24 Dec): only the PlotFlight site, its order route and the example videos on that host.
 app.use(plotflightHost());
