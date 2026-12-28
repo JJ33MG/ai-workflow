@@ -8,6 +8,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 ## Nu (26 dec, RoamGem-advertentiepagina)
 
 - [x] (roadgem 884bba3, live 28 dec) Een gem lag de verkeerde kant op: Kopenhagen → Malmö toonde een trol 15 km ten westen van het vertrek. Een plek vóór het begin of voorbij het einde van de dagrit mag nu hooguit een tiende van die rit weg liggen (minstens 5 km). Live nagekeken met een nieuwe testreis: nu Grundtvigs Kirke in Kopenhagen. Reizen die al gepland waren, houden hun oude gems.
+- [x] (28 dec middag) Verbeterlijst: wat een werkblok oplost, kwam dezelfde dag terug omdat het bewijs 7 dagen in het venster blijft. Nu pas terug bij nieuw bewijs (videocontrole: 3 nieuwe fouten; dalende cijfers: na 7 dagen rust). De drie Bing-voorstellen staan er pas weer op zodra Jarnes sleutel er is.
 - [x] (28 dec) Crash Explainer: het overzicht gaf hooguit 30 wachtende mails, er stonden er 45; de rest kon ongelezen vertrekken. Nu allemaal zichtbaar, alle 45 gelezen, 4 verbeterd. Geen nieuwe fabrikantenkantoren gezocht: er staan er 13 klaar bij 5 per dag; zoeken zodra er minder dan 10 klaarstaan.
 - [x] (roadgem 28205a7, live 26 dec 17:00) Advertentiebezoekers zien binnen 1 s de foto uit de video, de reis, de kosten en één knop. Vóór: 265 trip_view, 22x 10 s, 2x 30 s, 1x half gescrold (betaald, 24-26 dec).
 - [x] 28 dec: vergelijken met de stand van 26 dec 17:00 (de teller begint nu iets vroeger, dus niet één op één). Blijft het onder 15% na 10 s, dan ligt het aan de kliks: Meta laten sturen op geplande trips (vraag staat bij Jarne).
