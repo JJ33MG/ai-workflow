@@ -14,6 +14,10 @@ app-wachtwoord gaat alleen in Railway (stap 7).
 
 ---
 
+**Stand 28 dec, 16:52:** stap 1 is gedaan en Google zette zelf alles in Cloudflare (bevestigingscode, MX, SPF en de
+DKIM-sleutel); wij voegden DMARC toe. Stap 2 vervalt. Nog te doen: nakijken of Gmail aanstaat (stap 3, punt 2) en of
+DKIM gestart is (stap 5, punt 7), daarna stap 6 en 7.
+
 ## A. Wat jij doet
 
 ### Stap 1. Aanmelden bij Google Workspace Business Starter (10 min)
