@@ -47,6 +47,13 @@ interface AskOptions {
   blocks?: Anthropic.ContentBlockParam[];
 }
 
+/**
+ * The model does not know what day it is: without this line agents gave tests an end date in July 2025 (found 28 Dec 2026).
+ * Only the day, so a cached system prompt stays the same all day.
+ */
+export const datedSystem = (system: string, now = new Date()) =>
+  `${system}\n\nToday is ${new Intl.DateTimeFormat("en-CA", { timeZone: config.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now)} (YYYY-MM-DD). A date you plan lies after today.`;
+
 function userContent(opts: AskOptions): Anthropic.MessageParam["content"] {
   if (!opts.images?.length && !opts.blocks?.length) return opts.prompt;
   return [
@@ -93,7 +100,7 @@ async function callOnce(opts: AskOptions, maxTokens: number, format?: Anthropic.
   const params: Anthropic.MessageCreateParamsNonStreaming = {
     model: opts.model ?? config.claude.model,
     max_tokens: maxTokens,
-    system: opts.system,
+    system: datedSystem(opts.system),
     output_config: { effort: opts.effort ?? "medium", ...(format ? { format } : {}) },
     messages: [{ role: "user", content: userContent(opts) }],
   };
@@ -190,7 +197,7 @@ export async function chatWithTools(opts: {
       max_tokens: 16000,
       // Every tool step resends the same conversation: cached, it costs a tenth.
       cache_control: { type: "ephemeral" },
-      system: opts.system,
+      system: datedSystem(opts.system),
       output_config: { effort: opts.effort ?? "medium" },
       tools: opts.tools.map((t) => t.definition),
       messages,
@@ -256,7 +263,7 @@ export async function askResearch(opts: AskOptions & { maxSearches?: number }): 
     const response = await getClient().messages.create({
       model: opts.model ?? config.claude.model,
       max_tokens: opts.maxTokens ?? 16000,
-      system: opts.system,
+      system: datedSystem(opts.system),
       output_config: { effort: opts.effort ?? "medium" },
       tools: [{ type: "web_search_20260209", name: "web_search", max_uses: opts.maxSearches ?? 6 }],
       messages,
@@ -305,7 +312,7 @@ export async function streamText(opts: {
     model: opts.model ?? config.claude.model,
     max_tokens: opts.maxTokens ?? 8000,
     cache_control: { type: "ephemeral" },
-    system: opts.system,
+    system: datedSystem(opts.system),
     output_config: { effort: opts.effort ?? "low" },
     messages: opts.messages,
   });

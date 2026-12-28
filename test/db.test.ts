@@ -13,7 +13,11 @@ describe.skipIf(!url)("with database", async () => {
   const { collectBriefingData } = await import("../src/agents/ceo.js");
   const { BudgetExceededError, assertApiBudget } = await import("../src/lib/budget.js");
 
-  beforeAll(syncAgents);
+  beforeAll(async () => {
+    await syncAgents();
+    // Another test file may have left videos or YouTube numbers in the shared database (depends on the order of the files).
+    await db.setting.deleteMany({ where: { key: { in: ["video.library", "youtube.stats"] } } });
+  });
   beforeEach(async () => {
     for (const t of ["task", "log", "sale", "cost", "approval", "knowledge", "chatMessage", "marketingPlay"] as const) {
       await (db[t] as { deleteMany: () => Promise<unknown> }).deleteMany();
@@ -125,6 +129,18 @@ describe.skipIf(!url)("with database", async () => {
     await expect(start("etsy-pod").run({ agent: "etsy-pod", task: "create_listings" })).rejects.toThrow(/Not allowed/);
     // The CEO works company-wide and may start other agents' jobs.
     await expect(start("ceo").run({ agent: "etsy-pod", task: "sync_sales" })).resolves.toContain("Queued");
+  });
+
+  it("clipzss' Instagram reels count as online videos in the live status (28 Dec)", async () => {
+    const { loadLiveInputs, deriveLive, liveMismatches } = await import("../src/lib/liveStatus.js");
+    const { updatePosted } = await import("../src/lib/clipping.js");
+    const liveAt = new Date(Date.now() - 3600_000).toISOString();
+    await updatePosted(() => [{ campaignId: "c", videoUrl: "https://x/clip.mp4", postedUrl: "https://www.instagram.com/reel/x/", at: liveAt, title: "t", platform: "instagram", liveAt }]);
+    const i = await loadLiveInputs();
+    const live = deriveLive(i);
+    expect(live.clipping.state).toBe("live");
+    expect(liveMismatches(i, live).some((l) => /Clipping/.test(l))).toBe(false);
+    await updatePosted(() => []);
   });
 
   it("saves chat notes to the shared brain", async () => {

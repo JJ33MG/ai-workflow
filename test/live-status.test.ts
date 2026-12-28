@@ -27,6 +27,7 @@ function inputs(over: Partial<LiveInputs> = {}): LiveInputs {
       { id: "routify", businessId: "roadgem", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "clipping", businessId: "clipping", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "crash-explainer", businessId: "crash-explainer", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
+      { id: "plotflight", businessId: "plotflight", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "datawinkel", businessId: "apify-store", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
     ],
     pauses: { "black-box-files:youtube": "Jarne 12 dec: Black Box Shorts even stil", "etsy-pod:instagram": "Etsy uit", "routify:instagram": "Account in beroep" },

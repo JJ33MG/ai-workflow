@@ -306,6 +306,12 @@ export function analyse(rows: ShortRow[], o: { rotation?: Rotation | null; since
 export interface Band { name: string; control: string; candidates: string[]; fixed?: string | null; fixedWhy?: string | null }
 export interface Rotation { round: number; startedOn: string; bands: Band[]; settledOn?: string | null; experimentId?: string | null; audienceNote?: string }
 
+/**
+ * Jarne, 25 Dec: "misschien is het goed om even terug naar het oude upload-ding te gaan": What If uploads at its two fixed
+ * hours and tests no other hour until he says otherwise. No round starts and the running one is closed; true turns it on.
+ */
+export const ROTATION_ON = false;
+
 /** Default candidates per band. Controls are today's slots (Jarne, 21 Dec: 12:45, 17:30, 20:30). */
 export const DEFAULT_BANDS: Band[] = [
   { name: "middag", control: "12:45", candidates: ["11:00", "12:45", "14:00"] },

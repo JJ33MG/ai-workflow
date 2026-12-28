@@ -21,7 +21,7 @@ import { youtubeId } from "../lib/youtube.js";
 import { COACH_CHANNELS, type YtStatsLike, channelOf } from "../lib/youtubeCoach.js";
 import { SNAPS_KEY, STATS_KEY, type Snapshot } from "../lib/youtubeStats.js";
 import {
-  DEFAULT_BANDS, type Engagement, type FactorResult, MIN_N, type Milestones, OPTIMISER_KEY, ROTATION_KEY, type Rotation, type ShortRow, WI_SINCE, analyse,
+  DEFAULT_BANDS, type Engagement, type FactorResult, MIN_N, type Milestones, OPTIMISER_KEY, ROTATION_KEY, ROTATION_ON, type Rotation, type ShortRow, WI_SINCE, analyse,
   briefOf, chooseBands, labelsOf, regionSplit, roundDays, settleBands, slotsForDay, updateMilestones, views48Kpi,
 } from "../lib/whatifOptimiser.js";
 import type { TaskContext } from "./types.js";
@@ -107,7 +107,8 @@ async function closeRound(rot: Rotation, now: Date) {
   await db.learnExperiment.updateMany({ where: { id: rot.experimentId, status: "running" }, data: { status: moved.length ? "kept" : "dropped", measuredAt: now, verdict: verdict.slice(0, 300) } });
 }
 
-export async function runWhatifOptimiser(o: { now?: Date; deps?: OptimiserDeps; log?: TaskContext["log"]; taskId?: string } = {}) {
+export async function runWhatifOptimiser(o: { now?: Date; deps?: OptimiserDeps; log?: TaskContext["log"]; taskId?: string; rotate?: boolean } = {}) {
+  const rotate = o.rotate ?? ROTATION_ON;
   const now = o.now ?? new Date();
   const api = o.deps?.api ?? ytApi;
   const captionsOf = o.deps?.captions ?? readCaptions;
@@ -170,12 +171,16 @@ export async function runWhatifOptimiser(o: { now?: Date; deps?: OptimiserDeps; 
 
   // 4. The rotation: start it, settle bands with a verdict, a new round some weeks after the last one settled.
   const today = localDay(now);
-  if (!rot) {
+  if (!rotate) {
+    // Jarne, 25 Dec: no upload-hour tests. The running round is closed once, without a lesson.
+    if (rot?.experimentId) await db.learnExperiment.updateMany({ where: { id: rot.experimentId, status: "running" }, data: { status: "dropped", measuredAt: now, verdict: "Gestopt door Jarne (25 dec): What If houdt zijn twee vaste uren, 12:45 en 17:30." } });
+    rot = null;
+  } else if (!rot) {
     rot = await startRound(0, audience?.countries ?? null, now);
     await o.log?.info(`What If-optimalisatie: uploaduur-rotatie ronde 1 start ${rot.startedOn} (${rot.audienceNote})`, { bands: rot.bands }, o.taskId);
   }
   let analysis = analyse(rows, { rotation: rot });
-  const s = settleBands(rot, analysis, today);
+  const s = rot ? settleBands(rot, analysis, today) : { rotation: null, settled: [] };
   const signals: { key: string; dir: "support"; rule: string; polarity: "prefer"; why: string }[] = [];
   for (const x of s.settled.filter((y) => y.won)) {
     signals.push({ key: `taste-whatif-slot-${x.band}`, dir: "support", polarity: "prefer", rule: `What If uploadt in de ${x.band} om ${x.slot} (Praag): dat uur wint de rotatietest.`, why: x.why.slice(0, 200) });
@@ -184,12 +189,12 @@ export async function runWhatifOptimiser(o: { now?: Date; deps?: OptimiserDeps; 
     await toDigest("video", `What If-uploaduur: ${s.settled.map((x) => `${x.band} → ${x.slot}${x.won ? "" : " (bleef)"}`).join(", ")}`, { kind: "whatif_optimiser", now }).catch(() => undefined);
   }
   rot = s.rotation;
-  if (rot.settledOn && !s.settled.length && localDay(new Date(Date.parse(`${rot.settledOn}T12:00:00Z`) + NEXT_ROUND_DAYS * 24 * HOUR)) <= today) {
+  if (rot?.settledOn && !s.settled.length && localDay(new Date(Date.parse(`${rot.settledOn}T12:00:00Z`) + NEXT_ROUND_DAYS * 24 * HOUR)) <= today) {
     rot = await startRound(rot.round, audience?.countries ?? null, now);
-  } else if (rot.settledOn && s.settled.length) {
+  } else if (rot?.settledOn && s.settled.length) {
     await closeRound(rot, now);
   }
-  await setSetting(ROTATION_KEY, rot);
+  if (rot) await setSetting(ROTATION_KEY, rot);
   analysis = analyse(rows, { rotation: rot });
 
   // 5. Content winners become lessons too (hook, length, topic, end question), at most once per ISO week each.
@@ -218,24 +223,24 @@ export async function runWhatifOptimiser(o: { now?: Date; deps?: OptimiserDeps; 
     })),
   };
   await setSetting(OPTIMISER_KEY, state);
-  const result = { shorts: rows.length, with48h: rows.filter((r) => r.milestones.h48 != null).length, round: rot.round, today: slotsForDay(rot, today), winners: analysis.filter((x) => x.winner).map((x) => `${x.scope ?? x.factor}: ${x.winner}`), errors };
-  await o.log?.info(`What If-optimalisatie: ${result.with48h}/${result.shorts} Shorts met 48 u-cijfer, ronde ${rot.round}, winnaars: ${result.winners.join(", ") || "nog geen"}`, result, o.taskId);
+  const result = { shorts: rows.length, with48h: rows.filter((r) => r.milestones.h48 != null).length, round: rot?.round ?? null, today: rot ? slotsForDay(rot, today) : "vaste uren 12:45 en 17:30", winners: analysis.filter((x) => x.winner).map((x) => `${x.scope ?? x.factor}: ${x.winner}`), errors };
+  await o.log?.info(`What If-optimalisatie: ${result.with48h}/${result.shorts} Shorts met 48 u-cijfer, ${rot ? `uurtest ronde ${rot.round}` : "geen uurtest"}, winnaars: ${result.winners.join(", ") || "nog geen"}`, result, o.taskId);
   return result;
 }
 
 /** One line for the What If coach's prompts: what the optimiser knows now. */
-export async function optimiserLines(): Promise<string> {
+export async function optimiserLines(rotate = ROTATION_ON): Promise<string> {
   const st = await getSetting<OptimiserState>(OPTIMISER_KEY);
-  const rot = await getSetting<Rotation>(ROTATION_KEY);
+  const rot = rotate ? await getSetting<Rotation>(ROTATION_KEY) : null;
   if (!st) return "";
   const lines = st.analysis.map((r) => `- ${r.label}${r.scope ? "" : ""}: ${r.note}`);
-  return `What If optimiser (views at 48 h per factor; the upload hour is tested by the rotation${rot ? `, round ${rot.round}` : ""}, do not propose upload-hour tests):\n${lines.join("\n")}`;
+  return `What If optimiser (views at 48 h per factor; ${rot ? `the upload hour is tested by the rotation, round ${rot.round}` : "Jarne keeps the two fixed upload hours 12:45 and 17:30"}, do not propose upload-hour tests):\n${lines.join("\n")}`;
 }
 
 /** The dashboard and API view. */
-export async function optimiserView(now = new Date()) {
+export async function optimiserView(now = new Date(), rotate = ROTATION_ON) {
   const st = await getSetting<OptimiserState>(OPTIMISER_KEY);
-  const rot = await getSetting<Rotation>(ROTATION_KEY);
+  const rot = rotate ? await getSetting<Rotation>(ROTATION_KEY) : null;
   const today = localDay(now);
   const tomorrow = localDay(new Date(now.getTime() + 24 * HOUR));
   const hm = (s: [number, number][]) => s.map(([h, m]) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);

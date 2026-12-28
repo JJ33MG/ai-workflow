@@ -142,3 +142,9 @@ describe("room for the answer", () => {
     expect(room("src/agents/ideaLab.ts", '"idea_lab_critic"')).toBeGreaterThanOrEqual(12000);
   });
 });
+
+it("every model call knows today's date (28 Dec: agents planned tests that ended in July 2025)", async () => {
+  const { datedSystem } = await import("../src/lib/claude.js");
+  expect(datedSystem("You are X.", new Date("2026-12-28T23:30:00Z"))).toBe("You are X.\n\nToday is 2026-12-29 (YYYY-MM-DD). A date you plan lies after today.");
+  expect(datedSystem("a", new Date("2026-12-28T08:00:00Z"))).toBe(datedSystem("a", new Date("2026-12-28T20:00:00Z")).replace("x", "x"));
+});

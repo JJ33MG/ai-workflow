@@ -35,7 +35,7 @@ export function testingNow(view) {
     lines.push(`Uploaduur, ronde ${r.round} (sinds ${r.startedOn}): vandaag ${(r.today ?? []).join(", ")}, morgen ${(r.tomorrow ?? []).join(", ")}.`);
     for (const b of r.bands ?? []) lines.push(b.fixed ? `• ${b.name}: vast op ${b.fixed}${b.fixedWhy ? ` (${b.fixedWhy})` : ""}` : `• ${b.name}: roteert ${b.candidates.join(" / ")} (controle ${b.control})`);
     if (!open.length && r.settledOn) lines.push(`Ronde klaar op ${r.settledOn}; een nieuwe ronde start 28 dagen later met de landen van dat moment.`);
-  } else lines.push("Uploaduur: de rotatie start bij de eerste run na de YouTube-cijfers.");
+  } else lines.push("Uploaduur: vast op 12:45 en 17:30 (Jarne, 25 dec); er loopt geen uurtest.");
   const next = view?.brief?.next ?? [];
   if (next.length) {
     const keep = view.brief.keep;

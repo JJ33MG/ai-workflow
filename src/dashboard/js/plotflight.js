@@ -5,7 +5,7 @@ import { openDoc } from "./docs.js";
 import { mailsBlock } from "./plotflightMails.js";
 import { sourceText } from "./plotflightSource.js";
 
-const STATE = { new: "Nieuw: perceel nakijken", checked: "Betaallink gemaild", paid: "Betaald: maken (24 u)", delivered: "Geleverd", refused: "Niet te maken" };
+const STATE = { new: "Nieuw: perceel nakijken", checked: "Betaallink gemaild", paid: "Betaald: maken (24 u)", delivered: "Geleverd", refused: "Niet te maken", test: "Eigen test (telt niet mee)" };
 const PACKAGES = { home: "Woning $49", land: "Perceel $99", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149/maand", preview: "Gratis voorproefje", custom: "Op maat" };
 // The Stripe links Jarne makes once: one per package, and one per single package with the listing kit (+$29).
 const LINKS = { home: "Woning $49", home_kit: "Woning + listing kit $78", land: "Perceel $99", land_kit: "Perceel + listing kit $128", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149 per maand (abonnement)" };

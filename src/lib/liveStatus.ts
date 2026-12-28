@@ -296,6 +296,7 @@ export async function loadLiveInputs(now = new Date(), o: { agents?: LiveAgent[]
   const { autonomy } = await import("./autonomy.js");
   const { videoLibrary } = await import("./videoPosts.js");
   const { gamesOverview } = await import("./games.js");
+  const { loadPosted } = await import("./clipping.js");
   const { agents: registry } = await import("../agents/index.js");
   const businessOf = (agentId: string) => registry.get(agentId)?.businessId ?? null;
   const agents =
@@ -315,7 +316,9 @@ export async function loadLiveInputs(now = new Date(), o: { agents?: LiveAgent[]
     pauses: (await getSetting<Record<string, string>>("social.paused")) ?? {},
     autonomy: await autonomy(),
     channels: (stats?.channels ?? []).map((c) => ({ business: c.business, title: c.title, views: Math.max(c.views ?? 0, (c.list ?? []).reduce((n, v) => n + (v.views ?? 0), 0)), list: (c.list ?? []).map((v) => ({ publishedAt: v.publishedAt, views: v.views })) })),
-    library: (await videoLibrary()).map((v) => ({ business: v.business, postedAt: v.postedAt })),
+    // clipzss' Instagram reels live in its own clip list, not in the video library (28 Dec: "stil sinds 21 dec" while 3 went online).
+    library: [...(await videoLibrary()).map((v) => ({ business: v.business as string, postedAt: v.postedAt })),
+      ...(await loadPosted()).filter((p) => p.platform === "instagram" && p.liveAt).map((p) => ({ business: "clipping", postedAt: p.liveAt }))],
     sales,
     games: games.map((g) => ({ name: g.name, status: g.status, crazygamesId: g.crazygamesId, added: g.added, note: g.note })),
     products: o.products ?? {},

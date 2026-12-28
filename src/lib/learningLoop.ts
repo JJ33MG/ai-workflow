@@ -67,8 +67,19 @@ export const LOOP_HARD_LESSONS: SeedLesson[] = [
 const registry = new Map<string, LoopAgent>();
 export function registerLoopAgent(a: LoopAgent): LoopAgent {
   registry.set(a.id, a);
-  registerCouncilMember({ id: a.id, name: a.name, businessId: a.businessId, roles: a.roles ?? [], about: a.about });
+  registerCouncilMember({ id: a.id, name: a.name, businessId: a.businessId, roles: a.roles ?? [], about: a.about, numbers: () => liveNumbers(a) });
   return a;
+}
+
+/** What the agent measures today and which tests it runs: its own facts in every Overleg conversation (28 Dec). */
+export async function liveNumbers(a: Pick<LoopAgent, "id" | "kpis">, now = new Date()): Promise<string> {
+  const [board, tests] = await Promise.all([
+    scoreboardOf(a, now),
+    db.learnExperiment.findMany({ where: { agentId: a.id, status: "running" }, orderBy: { startedAt: "asc" }, take: 5 }),
+  ]);
+  const n = (v: number | null | undefined) => (v == null ? "no data" : String(Math.round(v * 100) / 100));
+  return `Own live numbers (measured, newest value; average of the last 7 days vs the 7 before):\n${board.map((k) => `- ${k.label}: ${n(k.latest)} (${n(k.last7)} vs ${n(k.prev7)})`).join("\n") || "- none yet"}\n` +
+    `Own tests running now (do not start the same one again):\n${tests.map((t) => `- ${t.title} (until ${t.measureAfter?.toISOString().slice(0, 10) ?? "enough data"})`).join("\n") || "- none"}`;
 }
 export const loopAgent = (id: string) => registry.get(id) ?? null;
 export const loopAgents = () => [...registry.values()];

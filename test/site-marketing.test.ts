@@ -87,7 +87,7 @@ describe("PlotFlight's own numbers (setting plotflight.orders)", () => {
     expect(plotflightNumbers([
       o({}), o({ package: "home", status: "paid" }), o({ package: "bundle10", status: "delivered", at: at(29) }),
       o({ email: "check@example.com" }), o({ email: "Check@EXAMPLE.com", status: "paid" }), o({ package: "preview", email: "e2e@example.com" }),
-      o({ status: "refused" }), o({ at: at(31) }), o({ at: "not a date" }),
+      o({ status: "refused" }), o({ status: "test" }), o({ package: "preview", status: "test" }), o({ at: at(31) }), o({ at: "not a date" }),
       o({ package: "preview" }), o({ package: "preview", at: at(3) }), o({ package: "preview", at: at(40) }),
     ], NOW)).toEqual({ orders_30d: 3, paid_orders_30d: 2, previews_30d: 2 });
   });

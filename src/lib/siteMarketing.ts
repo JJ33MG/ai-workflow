@@ -149,11 +149,11 @@ export function plotflightNumbers(orders: unknown, now: Date): Record<string, nu
     const at = Date.parse(String(o?.at ?? ""));
     return o && Number.isFinite(at) && at <= now.getTime() && now.getTime() - at <= 30 * 86_400_000 && typeof o.email === "string" && !OWN_TEST_MAIL.test(o.email.trim());
   });
-  const bought = real.filter((o) => o.package !== "preview" && o.status !== "refused");
+  const bought = real.filter((o) => o.package !== "preview" && o.status !== "refused" && o.status !== "test");
   return {
     orders_30d: bought.length,
     paid_orders_30d: bought.filter((o) => o.status === "paid" || o.status === "delivered").length,
-    previews_30d: real.filter((o) => o.package === "preview").length,
+    previews_30d: real.filter((o) => o.package === "preview" && o.status !== "test").length,
   };
 }
 

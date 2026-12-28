@@ -241,6 +241,57 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     expect(again.asked).toBeNull(); // the day's one question is used
   });
 
+  it("nobody answers: the thread closes without an invented conclusion and nothing is fed back (28 Dec)", async () => {
+    const q = await O.askColleagues({ from: A, to: [B], topic: "Titels", text: "Welke titels werken bij jullie?", now: NOW });
+    await setSetting(O.OVERLEG_KEY, { questionsPerDay: 0 });
+    answers.overleg_reply = [{ relevant: false, answer: "", cites: [] }];
+    await O.runOverlegTick({ now: NOW, deps: fake() });
+    await O.runOverlegTick({ now: NOW, deps: fake() });
+    const t = await db.councilThread.findUniqueOrThrow({ where: { id: q!.id }, include: { messages: true } });
+    expect(t).toMatchObject({ status: "decided", decision: { category: "none", guidance: "" } });
+    expect(t.messages).toHaveLength(1);
+    expect(calls.some((c) => c.purpose === "overleg_conclude")).toBe(false);
+    expect(await O.colleagueNotes(A, NOW)).toBe("");
+  });
+
+  it("an agent speaks from its live numbers, and a plan never ends in the past (28 Dec)", async () => {
+    await L.recordMetrics(A, { views: 72 }, { now: NOW });
+    await setSetting(O.OVERLEG_KEY, { questionsPerDay: 0 });
+    answers.overleg_conclude = [{ takeaway: "Start nu een test met 2 titels vanaf 2025-07-14, einddatum 2025-07-21, doel 10% meer.", summary: "Test tot 2025-07-21." }];
+    const q = await O.askColleagues({ from: A, to: [B], topic: "Titels", text: "Welke titels werken bij jullie?", now: NOW });
+    await O.runOverlegTick({ now: NOW, deps: fake() });
+    await O.runOverlegTick({ now: NOW, deps: fake() });
+    expect(calls.find((c) => c.purpose === "overleg_conclude")?.prompt).toMatch(/Views: 72/);
+    const d = (await db.councilThread.findUniqueOrThrow({ where: { id: q!.id } })).decision as { guidance: string; summary: string };
+    expect(d.guidance).toBe("Start nu een test met 2 titels vanaf 2026-12-17, einddatum 2026-12-30, doel 10% meer.");
+    expect(d.summary).not.toMatch(/2025/);
+    // Once its dates have passed, the plan is no guidance any more.
+    expect(await O.colleagueNotes(A, NOW)).toMatch(/2 titels/);
+    expect(await O.colleagueNotes(A, new Date("2027-01-02T10:00:00Z"))).not.toMatch(/2 titels/);
+  });
+
+  it("the same question is not asked again, and a member that stands still neither asks nor is asked (28 Dec)", async () => {
+    await O.askColleagues({ from: A, to: [B], topic: "Titels", text: "Welke titels werken bij jou?", now: new Date(NOW.getTime() - 86_400_000 * 2) });
+    await db.councilThread.updateMany({ data: { status: "decided", pendingFor: [] } });
+    const r = await O.runOverlegTick({ now: NOW, deps: fake() });
+    const ask = calls.find((c) => c.purpose === "overleg_ask")!;
+    if (ask.system!.includes("Marketing A")) { expect(ask.prompt).toMatch(/already asked in the last 14 days/); expect(r.asked).toBeNull(); }
+    expect(O.isRepeat({ topic: "Lengte-test ≤66 s versus langere clips", text: "x" }, [{ topic: "Lengtetest: bewijs voor ≤66 s versus langere clips", text: "y" }])).toBe(true);
+    expect(O.isRepeat({ topic: "Prijzen", text: "Welke prijs werkt?" }, [{ topic: "Titels", text: "Welke titels werken bij jou?" }])).toBe(false);
+    O.registerCouncilMember({ id: "ov-still", name: "Still", businessId: null, roles: [], paused: async () => true });
+    const awake = (await O.awakeMembers()).map((m) => m.id);
+    expect(awake).toContain(A);
+    expect(awake).not.toContain("ov-still");
+  });
+
+  it("a lesson of a parked business is no topic for the night and no note for colleagues (28 Dec)", async () => {
+    O.registerCouncilMember({ id: "ov-parked", name: "Geparkeerd", businessId: "copy-trade", roles: ["marketing"] });
+    await O.shareToCouncil({ agentId: "ov-parked", topic: "Les behouden: koop laat", text: "koop laat", importance: 3, dedupeKey: "ov-parked-1", now: NOW, links: [{ type: "lesson", ref: "x", event: "kept" }] as never });
+    expect(await db.councilThread.count({ where: { kind: "share" } })).toBe(1);
+    expect(await O.pickTopics(NOW, 5)).toEqual([]);
+    expect(await O.colleagueNotes(A, NOW)).toBe("");
+  });
+
   it("a pitch goes to the team first; only the revised plan reaches the finisher, with the thread link", async () => {
     const got: { plan: string; fromTeam: boolean; link: string; payload: unknown }[] = [];
     O.registerPitchFinisher("ov-test", async (t, r) => { got.push({ plan: r.plan, fromTeam: r.fromTeam, link: t.link, payload: t.payload }); return "naar Jarne"; });

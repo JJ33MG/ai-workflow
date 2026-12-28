@@ -56,7 +56,7 @@ export interface PlotSettings { payLinks: PayLinks }
 export const PREVIEWS_PER_DAY = 10;
 export async function plotSettings(): Promise<PlotSettings> { return (await getSetting<PlotSettings>(SETTINGS_KEY)) ?? { payLinks: {} }; }
 
-export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused"; deliveredAt?: string; files?: DeliveredFile[] }
+export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused" | "test"; deliveredAt?: string; files?: DeliveredFile[] }
 
 const recent = new Map<string, number[]>();
 /** At most 5 orders per IP per hour (the form is public). */
@@ -87,7 +87,7 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
   app.get("/api/plotflight/orders", requireAdmin, async (_req, res) => { res.json({ orders: (await plotflightOrders()).slice().reverse() }); });
   app.post("/api/plotflight/orders/:id/status", requireAdmin, express.json(), async (req, res) => {
     const status = String((req.body as { status?: string })?.status ?? "");
-    if (!["new", "checked", "paid", "delivered", "refused"].includes(status)) { res.status(400).json({ error: "status: new | checked | paid | delivered | refused" }); return; }
+    if (!["new", "checked", "paid", "delivered", "refused", "test"].includes(status)) { res.status(400).json({ error: "status: new | checked | paid | delivered | refused | test (our own trial order, never counted)" }); return; }
     let found = false;
     await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((o) => (o.id === req.params.id ? ((found = true), { ...o, status: status as StoredOrder["status"] }) : o)));
     res.status(found ? 200 : 404).json({ ok: found });

@@ -57,6 +57,8 @@ import { loadOverlegSettings, openPitch, registerCouncilMember, registerPitchFin
 // Overleg (16 Dec): the idea lab hears the growth and marketing agents (role "growth") and speaks from its own lessons.
 registerCouncilMember({
   id: "scout", name: "Ideeënlab", businessId: null, roles: ["ideas", "growth"],
+  // Jarne, 25 Dec: the lab stands still; then nobody asks it why its runs do not succeed.
+  paused: async () => (await loadLabPause()).paused,
   about: "the idea lab: finds and tests new broad, international online business ideas and pitches at most 2 to Jarne",
   brief: async () => {
     const kept = await db.ideaLesson.findMany({ where: { status: "kept" }, orderBy: { support: "desc" }, take: 8 });

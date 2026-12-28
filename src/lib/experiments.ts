@@ -205,6 +205,19 @@ export function conclusionOk(text: string): boolean {
 export const localDay = (d: Date, timeZone = "Europe/Prague") =>
   new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
+const ISO_DAY = /\b20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/g;
+/** Every full date in the text lies before today (a plan nobody can carry out any more); false without a full date. */
+export function datesPassed(text: string, now: Date, timeZone?: string): boolean {
+  const all = text.match(ISO_DAY) ?? [], today = localDay(now, timeZone);
+  return all.length > 0 && all.every((d) => d < today);
+}
+/** A new plan never carries a date that has passed: the last date becomes 14 days from now, an earlier one tomorrow. */
+export function futureDates(text: string, now: Date, timeZone?: string): string {
+  const today = localDay(now, timeZone), all = [...new Set(text.match(ISO_DAY) ?? [])].sort(), last = all.at(-1);
+  const day = (n: number) => localDay(new Date(now.getTime() + n * 86_400_000), timeZone);
+  return text.replace(ISO_DAY, (d) => (d >= today ? d : d === last ? day(14) : day(1)));
+}
+
 export interface NextStepIn { category: "guidance" | "jarne" | "none"; summary: string; guidance: string }
 
 /**
@@ -214,6 +227,7 @@ export interface NextStepIn { category: "guidance" | "jarne" | "none"; summary: 
  */
 export function withNextStep(d: NextStepIn, o: { now: Date; topic: string; timeZone?: string }): NextStepIn & { fixed: boolean } {
   if (d.category === "jarne") return { ...d, fixed: false };
+  d = { ...d, guidance: futureDates(d.guidance, o.now, o.timeZone), summary: futureDates(d.summary, o.now, o.timeZone) };
   if (conclusionOk(d.guidance)) return { ...d, category: "guidance", fixed: d.category !== "guidance" };
   const start = localDay(new Date(o.now.getTime() + 86_400_000), o.timeZone);
   const end = localDay(new Date(o.now.getTime() + 8 * 86_400_000), o.timeZone);

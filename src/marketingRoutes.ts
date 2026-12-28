@@ -37,7 +37,8 @@ export function marketingRoutes(app: Express, requireAdmin: Mw) {
   /** Add, prove and hand over the sitemap of one of the sites the Brain serves itself (28 Dec, lib/bingConnect.ts). */
   app.post("/api/marketing/bing/:host/connect", requireAdmin, run(async (req) => {
     const host = String(req.params.host).toLowerCase(), k = bingKey();
-    if (![...CRASH_HOSTS, ...PLOTFLIGHT_HOSTS].includes(host)) throw new Error("Alleen voor de sites die de Brain zelf serveert");
+    // roamgem.com runs on its own server, but Bing already has its proof: for it this only sends the sitemap again.
+    if (![...CRASH_HOSTS, ...PLOTFLIGHT_HOSTS, "roamgem.com"].includes(host)) throw new Error("Alleen voor onze eigen sites");
     if (!k) throw new Error("Geen Bing-sleutel in Railway");
     return connectBingSite(host, k.key, { save: setSetting });
   }));

@@ -7,7 +7,7 @@ import { act, ago, api, empty, fill, h, stamp, table, toast } from "./core.js";
 const STATUS_NL = { open: "loopt", decided: "beslist", escalated: "wacht op jou" };
 const KIND_NL = { share: "gedeeld", question: "vraag", pitch: "pitch", debate: "overleg", decision: "besluit" };
 const ROLE_NL = { share: "deelt", question: "vraagt", reply: "antwoordt", pitch: "pitcht", review: "mening", revision: "herzien plan", conclusion: "conclusie", view: "mening", critic: "criticus", ceo: "CEO-agent", jarne: "Jarne", system: "systeem" };
-const CAT_NL = { guidance: "Besluit binnen de regels", jarne: "Naar Jarne", none: "Nog geen besluit" };
+const CAT_NL = { guidance: "Besluit binnen de regels", jarne: "Naar Jarne", none: "Zonder besluit" };
 const NEED_NL = { money: "geld", platform: "nieuw platform", visible: "zichtbare verandering", risk: "risico", disagreement: "onenigheid" };
 
 // Which thread to open: "#overleg?thread=…" (a Telegram approval, a reload) or a tap on a bubble in the village, which

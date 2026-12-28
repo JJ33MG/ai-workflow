@@ -22,7 +22,7 @@ import { toDigest } from "../lib/notify.js";
 import { type PaperStudy, findingSignals, sameStudy } from "../lib/paperStudy.js";
 import { videoLibrary } from "../lib/videoPosts.js";
 import { STATS_KEY } from "../lib/youtubeStats.js";
-import { ROTATION_KEY } from "../lib/whatifOptimiser.js";
+import { ROTATION_KEY, ROTATION_ON } from "../lib/whatifOptimiser.js";
 import { leversFor } from "../lib/experiments.js";
 import {
   COACH_CHANNELS, type CoachChannel, YT_HARD_LESSONS, type YtStatsLike, kpisFor, channelOf, learningsSection, videoLines, waitingVideos, ytMetrics, ytStudy,
@@ -77,9 +77,11 @@ export async function runCoachDaily(c: CoachChannel, o: Opts = {}) {
   // Experiment without asking (Jarne, 22 Dec): always one test running, designed from its own numbers.
   // What If (22 Dec): the optimiser's upload-time rotation is its own running test; the coach keeps one more test of
   // its own on the other levers (never a second upload-hour test next to the rotation).
-  const rotating = c.slug === "whatif" && Boolean(await getSetting(ROTATION_KEY));
+  const rotating = c.slug === "whatif" && ROTATION_ON && Boolean(await getSetting(ROTATION_KEY));
   const experiment = await keepExperimenting(loop, { now, deps: o.deps, context: await context(c, now, o.root), log: o.log, taskId: o.taskId,
-    ...(rotating ? { keep: 2, levers: leversFor(loop.id).filter((l) => l !== "upload_hour") } : {}) });
+    ...(rotating ? { keep: 2 } : {}),
+    // What If never tests an upload hour itself (Jarne, 25 Dec: its two fixed hours stay).
+    ...(c.slug === "whatif" ? { levers: leversFor(loop.id).filter((l) => l !== "upload_hour") } : {}) });
   const research = await runLoopResearch(loop, { now, deps: o.deps, log: o.log, taskId: o.taskId });
   const study = ytStudy(ch, now, config.timezone);
   const prev = await currentDoc<PaperStudy>(loop.id, "study");

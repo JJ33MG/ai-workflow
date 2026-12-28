@@ -16,7 +16,7 @@
 // It never posts, spends or changes a live setting by itself: guidance is advice in the agents' prompts, the rest is Jarne's.
 import { z } from "zod";
 import { BUSINESSES, isActiveBusiness } from "../businesses.js";
-import { withNextStep } from "./experiments.js";
+import { datesPassed, withNextStep } from "./experiments.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
@@ -38,6 +38,10 @@ export interface CouncilMember {
   about?: string;
   /** Its own evidence and lessons as text, when they do not live in the learning loop's tables. */
   brief?: () => Promise<string>;
+  /** Its live numbers (scoreboard, running tests): it speaks from what it measures today, never from memory. */
+  numbers?: () => Promise<string>;
+  /** True while its work stands still (e.g. the idea lab): nobody asks it anything and it asks nothing. */
+  paused?: () => Promise<boolean>;
 }
 
 const members = new Map<string, CouncilMember>();
@@ -58,6 +62,14 @@ export function related(a: Pick<CouncilMember, "id" | "businessId" | "roles">, b
 
 /** A member of a business Jarne stopped or parked takes no part (lib/businessGate.ts). */
 export const activeMember = (m: CouncilMember) => !m.businessId || isActiveBusiness(m.businessId);
+
+/** The members that take part today: business active and not standing still themselves. */
+export async function awakeMembers(): Promise<CouncilMember[]> {
+  const all = councilMembers().filter(activeMember);
+  const still = await Promise.all(all.map((m) => (m.paused ? m.paused().catch(() => false) : false)));
+  return all.filter((_, i) => !still[i]);
+}
+const isAuthorActive = (id: string | undefined) => { const m = id ? members.get(id) : undefined; return !m || activeMember(m); };
 
 /** Who receives what this agent shares. */
 export function audienceOf(agentId: string, all: CouncilMember[] = councilMembers()): string[] {
@@ -207,7 +219,7 @@ export async function colleagueFeed(agentId: string, now = new Date(), limit = 8
   });
   const decided = await db.councilThread.findMany({
     where: { status: "decided", OR: [{ participants: { has: agentId } }, { audience: { has: agentId } }], decidedAt: { gte: new Date(now.getTime() - 30 * 86_400_000), lte: now } },
-    orderBy: { decidedAt: "desc" }, take: 4,
+    orderBy: { decidedAt: "desc" }, take: 12,
   });
   const out: ColleagueNote[] = [];
   for (const d of decided) {
@@ -215,11 +227,15 @@ export async function colleagueFeed(agentId: string, now = new Date(), limit = 8
     if (!dec) continue;
     if (dec.forAgents?.length && !dec.forAgents.includes(agentId) && !d.participants.includes(agentId)) continue;
     const text = dec.category === "jarne" ? (dec.jarne === "approved" ? `Jarne keurde goed: ${dec.guidance || dec.summary}` : dec.jarne === "rejected" ? `Jarne wees af (niet doen): ${dec.summary}` : null) : dec.category === "guidance" ? dec.guidance || dec.summary : null;
+    // A plan whose dates have all passed guides nobody any more; a lesson of a parked colleague neither.
+    if (text && datesPassed(text, now, config.timezone)) continue;
+    if (dec.category === "guidance" && d.participants.some((p) => !isAuthorActive(p))) continue;
+    if (out.length >= 4) break;
     if (text) out.push({ threadId: d.id, from: "ceo", fromName: memberName("ceo"), kind: "decision", text: clip(text, 400), at: d.decidedAt ?? d.updatedAt });
   }
   for (const s of shares) {
     const author = s.participants[0];
-    if (!author || author === agentId) continue;
+    if (!author || author === agentId || !isAuthorActive(author)) continue;
     out.push({ threadId: s.id, from: author, fromName: memberName(author), kind: "share", text: clip(s.messages[0]?.text ?? s.topic, 300), at: s.createdAt });
   }
   return out.slice(0, limit);
@@ -275,7 +291,9 @@ export async function pickTopics(now: Date, max: number): Promise<Topic[]> {
     if (t.lastDebatedAt && now.getTime() - t.lastDebatedAt.getTime() < 20 * 3600_000) continue;
     out.push({ score: 6 + t.importance, topic: t.topic, participants: t.participants, sources: [], importance: t.importance, existing: t.id, why: "nog geen besluit" });
   }
-  const shares = await db.councilThread.findMany({ where: { kind: "share", debatedIn: null, createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000), lte: now } }, orderBy: { createdAt: "asc" } });
+  // Lessons of a parked or stopped business are no topic: the parked trader filled most nights until 28 Dec.
+  const shares = (await db.councilThread.findMany({ where: { kind: "share", debatedIn: null, createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000), lte: now } }, orderBy: { createdAt: "asc" } }))
+    .filter((s) => isAuthorActive(s.participants[0]));
   const used = new Set<string>();
   const author = (s: (typeof shares)[number]) => s.participants[0];
   const ev = (s: (typeof shares)[number]) => linksOf(s)[0];
@@ -309,14 +327,16 @@ export async function pickTopics(now: Date, max: number): Promise<Topic[]> {
 
 /** An agent's own material for its view: lessons and evidence from the loop's tables, or its own brief. */
 async function ownBrief(m: CouncilMember): Promise<{ text: string; cites: Set<string> }> {
-  if (m.brief) { const t = await m.brief(); return { text: t, cites: new Set() }; }
+  const live = m.numbers ? await m.numbers().catch(() => "") : "";
+  const withLive = (t: string) => (live ? `${live}\n\n${t}` : t);
+  if (m.brief) { const t = await m.brief(); return { text: withLive(t), cites: new Set() }; }
   const [lessons, evidence] = await Promise.all([
     db.learnLesson.findMany({ where: { agentId: m.id, status: { in: ["kept", "candidate"] }, kind: { not: "hard" } }, orderBy: [{ status: "desc" }, { support: "desc" }], take: 8 }),
     db.learnEvidence.findMany({ where: { agentId: m.id }, orderBy: { createdAt: "desc" }, take: 6 }),
   ]);
   const cites = new Set([...lessons.map((l) => l.key), ...evidence.map((e) => e.url)]);
   const text = `Own lessons:\n${lessons.map((l) => `- [${l.status}] ${l.key}: ${l.rule}`).join("\n") || "- none yet"}\n\nOwn evidence:\n${evidence.map((e) => `- ${e.claim}${e.numbers ? ` [${e.numbers}]` : ""} ${e.url}`).join("\n") || "- none yet"}`;
-  return { text, cites };
+  return { text: withLive(text), cites };
 }
 
 type Msg = { author: string; role: string; text: string; round: number };
@@ -670,13 +690,21 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
   if (t.kind === "question") {
     // Everyone answered: the asker (or the CEO agent for Jarne's question) takes what it needs; that is fed back as guidance.
     const closer = asker === "jarne" ? "ceo" : asker;
+    // Nobody had anything to say: no invented conclusion and nothing fed back (until 28 Dec the asker answered itself).
+    if (asker !== "jarne" && !msgs.slice(1).some((m) => m.role === "reply")) {
+      const none: Decision = { category: "none", summary: "Geen collega had hier eigen cijfers over; de vraag is gesloten zonder conclusie.", guidance: "", reason: "Niemand antwoordde", needs: [], forAgents: [], changed: "Niets", by: closer, at: now.toISOString() };
+      await db.councilThread.update({ where: { id }, data: { status: "decided", decidedAt: now, decision: none as object } });
+      return "gesloten zonder antwoord";
+    }
     if ((await messagesLastHour(closer, now)) >= s.perAgentHour) return null;
     await assertCap("de conclusie", s, now, deps);
     const m = members.get(closer);
+    const own = m ? (await ownBrief(m)).text : "";
     const r = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_conclude", model: config.models.cheap, effort: "low", schema: ConcludeSchema, maxTokens: 600,
-      system: `You are ${m?.name ?? closer}. ${m?.about ?? ""}\nTake from your colleagues' answers only what is useful to test in your own data; a colleague's claim is not your proven lesson.`,
-      prompt: `Question: ${t.messages[0]?.text ?? t.topic}\n\nAnswers:\n${transcript(msgs.slice(1))}\n\ntakeaway: the experiment or action you start now, with its end date (YYYY-MM-DD) and the number it must move; never "first measure" (without data, the test that makes the data) (Dutch, max 50 words); summary: one Dutch sentence for the dashboard.` });
-    r.takeaway = withNextStep({ category: "guidance", summary: r.summary, guidance: r.takeaway }, { now, topic: t.topic, timeZone: config.timezone }).guidance;
+      system: `You are ${m?.name ?? closer}. ${m?.about ?? ""}\nTake from your colleagues' answers only what is useful to test in your own data; a colleague's claim is not your proven lesson. Your own numbers below say what already runs: never claim something has not started or has no data when they show it has, and never plan more than your job may do (no new budget, no higher volume).`,
+      prompt: `Question: ${t.messages[0]?.text ?? t.topic}\n\nAnswers:\n${transcript(msgs.slice(1)) || "- nobody answered"}\n\n${own ? `Yours:\n${own}\n\n` : ""}takeaway: the experiment or action you start now, with its end date (YYYY-MM-DD) and the number it must move; never "first measure" (without data, the test that makes the data) (Dutch, max 50 words); summary: one Dutch sentence for the dashboard.` });
+    const step = withNextStep({ category: "guidance", summary: r.summary, guidance: r.takeaway }, { now, topic: t.topic, timeZone: config.timezone });
+    r.takeaway = step.guidance; r.summary = step.summary;
     const forAgents = asker === "jarne" ? t.participants : [asker];
     const decision: Decision = { category: "guidance", summary: clip(r.summary, 300), guidance: clip(r.takeaway, 500), reason: asker === "jarne" ? "Antwoord op Jarnes vraag" : "Antwoord van de collega's", needs: [], forAgents,
       changed: `Meegenomen als hypothese in de volgende voorstellen en retro van ${forAgents.map(memberName).join(", ")}`, by: closer, at: now.toISOString() };
@@ -704,9 +732,19 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
   return null;
 }
 
+const REPEAT_TOPIC = 0.34, REPEAT_TEXT = 0.3;
+export interface Asked { topic: string; text: string }
+/** What this agent asked its colleagues in the last 14 days. */
+async function askedBefore(agentId: string, now: Date): Promise<Asked[]> {
+  const rows = await db.councilMessage.findMany({ where: { author: agentId, role: "question", createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000), lte: now } }, orderBy: { createdAt: "desc" }, take: 12, include: { thread: { select: { topic: true } } } });
+  return rows.map((m) => ({ topic: m.thread.topic, text: m.text }));
+}
+/** The same question again (three days in a row until 28 Dec): alike in its title or in its text. */
+export const isRepeat = (q: Asked, before: Asked[]) => before.some((b) => similarity(q.topic, b.topic) >= REPEAT_TOPIC || similarity(q.text, b.text) >= REPEAT_TEXT);
+
 /** The asker of the day: the active agent that asked least in 24 hours (never the CEO agent; it decides). */
 async function nextAsker(now: Date): Promise<CouncilMember | null> {
-  const cands = councilMembers().filter((m) => m.id !== "ceo" && activeMember(m));
+  const cands = (await awakeMembers()).filter((m) => m.id !== "ceo");
   if (cands.length < 2) return null;
   const since = new Date(now.getTime() - 24 * 3600_000);
   const asked = await db.councilMessage.groupBy({ by: ["author"], where: { role: "question", createdAt: { gte: since } }, _count: { _all: true } });
@@ -744,16 +782,18 @@ export async function runOverlegTick(o: { now?: Date; deps?: OverlegDeps; log?: 
       const asker = await nextAsker(now);
       if (asker && (await messagesLastHour(asker.id, now)) < s.perAgentHour) {
         await assertCap("een nieuwe vraag", s, now, deps);
-        const others = councilMembers().filter((m) => m.id !== asker.id && m.id !== "ceo" && activeMember(m));
+        const others = (await awakeMembers()).filter((m) => m.id !== asker.id && m.id !== "ceo");
+        const before = await askedBefore(asker.id, now);
         const own = await ownBrief(asker);
         const feed = await colleagueNotes(asker.id, now);
         const r = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_ask", model: config.models.cheap, effort: "low", schema: AskSchema, maxTokens: 500,
           system: `You are ${asker.name}. ${asker.about ?? ""}\nYou may ask any colleague one question that would help YOUR job measurably (their data, what worked for them, an opinion on your next test). Ask only when it is worth it.`,
           prompt: `${own.text}\n\n${feed || "No colleague notes yet."}\n\nColleagues:\n${others.map((m) => `- ${m.id}: ${m.name} (${m.businessId ?? "company-wide"}; ${clip(m.about ?? "", 140)})`).join("\n")}\n\n` +
+            (before.length ? `You already asked in the last 14 days (never ask one of these again, also not in other words):\n${before.map((q) => `- ${q.topic}: ${clip(q.text, 160)}`).join("\n")}\n\n` : "") +
             "ask: false when nothing is worth asking. to: 1-3 colleague ids from the list. topic: short Dutch title. question: the question in Dutch, max 60 words." });
         out.steps++;
         const to = r.to.filter((id) => others.some((m) => m.id === id));
-        if (r.ask && to.length && r.question.trim()) {
+        if (r.ask && to.length && r.question.trim() && !isRepeat({ topic: r.topic, text: r.question }, before)) {
           const t = await askColleagues({ from: asker.id, to, topic: r.topic || r.question, text: r.question, now });
           out.asked = t?.id ?? null;
         }
