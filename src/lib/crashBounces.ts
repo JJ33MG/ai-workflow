@@ -151,6 +151,18 @@ export function bounceBuckets(rows: { mailHost: string | null; addressSource: st
 /** A bucket our numbers show as bad: at least 5 sent and 20%+ of them bounced as "address". */
 export const LEARNED_MIN = 5;
 export const LEARNED_BAD = 0.2;
+/** A mail provider our numbers prove safe: at least 20 sent, at most 2% bounced (28 Dec: Google 0 of 21). */
+export const PROVEN_MIN = 20;
+export const PROVEN_GOOD = 0.02;
+
+const hostTotals = (mailHost: string | null | undefined, buckets: Bucket[]) =>
+  buckets.filter((b) => b.key.startsWith(`${mailHost || "?"}|`)).reduce((t, b) => ({ sent: t.sent + b.sent, bounced: t.bounced + b.bounced }), { sent: 0, bounced: 0 });
+
+/** Our own bounce rate of one mail provider, pulled towards 10% while we know little; orders addresses of equal risk. */
+export function hostBounceRate(mailHost: string | null | undefined, buckets: Bucket[]): number {
+  const t = hostTotals(mailHost, buckets);
+  return (t.bounced + 1) / (t.sent + 10);
+}
 
 /**
  * Bounce risk of one queued address, 0 (low) to 3 (high). Prior from the research: Microsoft 365 rejects addresses
@@ -165,7 +177,9 @@ export function sendRisk(lead: { email: string; mailHost?: string | null; addres
   if (lead.mailHost === "microsoft" && !linked && isRoleLocal(lead.email)) r += 1;
   const b = buckets.find((x) => x.key === bucketKey(lead.mailHost, kind));
   if (b && b.sent >= LEARNED_MIN && b.bounced / b.sent >= LEARNED_BAD) r += 1;
-  return Math.min(3, r);
+  const h = hostTotals(lead.mailHost, buckets);
+  if (h.sent >= PROVEN_MIN && h.bounced / h.sent <= PROVEN_GOOD) r -= 1;
+  return Math.max(0, Math.min(3, r));
 }
 /** High risk waits until the mailbox is fully warmed (its reputation can take a bounce then). */
 export const HIGH_RISK = 3;

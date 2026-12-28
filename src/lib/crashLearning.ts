@@ -183,7 +183,7 @@ const pctText = (n: number, d: number) => `${d ? Math.round((n / d) * 1000) / 10
 function groupBy(rows: CrashRow[], of: (r: CrashRow) => string) {
   const m = new Map<string, CrashRow[]>();
   for (const r of rows) (m.get(of(r)) ?? m.set(of(r), []).get(of(r))!).push(r);
-  return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
+  return [...m.entries()].sort((a, b) => b[1].length - a[1].length || String(a[0]).localeCompare(String(b[0])));
 }
 
 export function crashStudy(rows: CrashRow[], now: Date): PaperStudy {

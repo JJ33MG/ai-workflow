@@ -18,7 +18,7 @@ import { leadGate, leadTimeZone } from "./crashCountries.js";
 import { PF_SOURCE, REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, DRAFTS_APPROVE_THEMSELVES, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
 import { type DraftVariant, FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail, isOffDay } from "./crashMail.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
-import { type Bucket, CLASS_NL, HIGH_RISK, type Stats, autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, pauseCheck, pauseReason, sendRisk } from "./crashBounces.js";
+import { type Bucket, CLASS_NL, HIGH_RISK, type Stats, autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, hostBounceRate, pauseCheck, pauseReason, sendRisk } from "./crashBounces.js";
 import { loadPfSettings, pfOutreachGate, splitDailyBudget } from "./productFailure.js";
 
 export const SENDING_KEY = "crashExplainer.sending";
@@ -506,7 +506,8 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
   const risk = new Map<string, number>();
   const candidates = (await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 400 }))
     .map((e) => { risk.set(e.id, e.kind === "followup" ? 0 : sendRisk(e.lead, buckets)); return e; })
-    .sort((a, b) => Number(b.kind === "followup") - Number(a.kind === "followup") || risk.get(a.id)! - risk.get(b.id)!);
+    .sort((a, b) => Number(b.kind === "followup") - Number(a.kind === "followup") || risk.get(a.id)! - risk.get(b.id)!
+      || hostBounceRate(a.lead.mailHost, buckets) - hostBounceRate(b.lead.mailHost, buckets));
   const used = new Set<string>();
   const bounced = await bouncedDomains();
   const makeTransport = o.transport ?? ((m: MailboxRow) => smtpTransport(m));

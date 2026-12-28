@@ -1,7 +1,7 @@
 // Crash Explainer bounces (Jarne, 22 Dec: "niet elke keer stilvallen"): which bounce means what, when the brake really
 // pulls, which pauses may lift themselves, and which addresses go first. Real provider texts from our own bounces.
 import { describe, expect, it } from "vitest";
-import { autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, pauseCheck, sendRisk, sourceKind } from "../src/lib/crashBounces.js";
+import { autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, hostBounceRate, pauseCheck, sendRisk, sourceKind } from "../src/lib/crashBounces.js";
 
 describe("classifyBounce: address does not exist vs refused by policy", () => {
   it("our real bounces of 16-22 Dec", () => {
@@ -80,5 +80,16 @@ describe("prevention: which addresses go first", () => {
     expect(b[0]).toEqual({ key: "microsoft|text", sent: 6, bounced: 2 });
     expect(sendRisk({ email: "jane@firm.test", mailHost: "microsoft", addressSource: "zichtbare tekst op /x" }, b)).toBe(2);   // 33% bounced: +1
     expect(sendRisk({ email: "jane@firm.test", mailHost: "google", addressSource: "zichtbare tekst op /x" }, b)).toBe(1);
+  });
+  it("28 Dec: a provider that hardly ever bounced for us goes first (Google 0 of 21, Microsoft 4 of 32)", () => {
+    const rows = [...Array(21)].map((_, i) => ({ mailHost: "google", addressSource: i % 2 ? "JSON-LD (schema.org) op /" : "mailto-link op /", bounced: false }))
+      .concat([...Array(32)].map((_, i) => ({ mailHost: "microsoft", addressSource: "mailto-link op /", bounced: i < 4 })));
+    const b = bounceBuckets(rows);
+    expect(sendRisk({ email: "info@firm.test", mailHost: "google", addressSource: "JSON-LD (schema.org) op /" }, b)).toBe(1); // proven: one step safer
+    expect(sendRisk({ email: "info@firm.test", mailHost: "microsoft", addressSource: "JSON-LD (schema.org) op /" }, b)).toBe(3);
+    expect(hostBounceRate("google", b)).toBeLessThan(hostBounceRate("new-provider.com", b));
+    expect(hostBounceRate("new-provider.com", b)).toBeLessThan(hostBounceRate("microsoft", b));
+    // Too few mails prove nothing.
+    expect(sendRisk({ email: "info@firm.test", mailHost: "google", addressSource: "JSON-LD (schema.org) op /" }, bounceBuckets(rows.slice(0, 10)))).toBe(2);
   });
 });

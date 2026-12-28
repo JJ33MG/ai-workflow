@@ -137,7 +137,7 @@ describe.skipIf(!url)("Crash Explainer learning (DB)", async () => {
       const v = (await (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/learning/${A}`)).json()) as { agent: { name: string }; scoreboard: unknown[]; study: { body: { groups: { rows: string[][] }[] } } };
       expect(v.agent.name).toBe("Crash Explainer");
       expect(v.scoreboard).toHaveLength(7);
-      expect(v.study.body.groups[1].rows.map((r) => r[0])).toEqual(["TX", "OH"]);
+      expect(v.study.body.groups[1].rows.map((r) => r[0])).toEqual(["OH", "TX"]);
     } finally {
       server.close();
     }
