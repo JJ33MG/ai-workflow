@@ -1,7 +1,8 @@
 # PlotFlight: kleine proef met Google-zoekadvertenties (28 dec 2026)
 
-**Er loopt nog niets en er is niets uitgegeven.** Jarne keurde de teksten, €8 per dag
-en het maximum van €168 goed op 28 december. We starten zodra de mailbox en het Google-account klaar zijn.
+**Gestart op 28 december 2026 door Jarne**, na zijn akkoord op de teksten, €8 per dag en hooguit €168. Uiterlijk tot en met
+17 januari. Een script in Google Ads (`productions/plotflight_ads/google_ads_script.js`) zette de woorden, groepen en
+advertenties klaar. Het stopt de campagne rond €160 of na 21 dagen, zolang het op "elk uur" staat (door Jarne te bevestigen).
 
 ## Kort
 

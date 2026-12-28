@@ -27,7 +27,7 @@ export async function renderPlotflight() {
           " · straks op ", h("a", { href: "https://plotflight.com", target: "_blank", rel: "noopener" }, "plotflight.com"), " (zodra het domein naar de Brain wijst).")),
       h("div", { class: "panel" },
         h("h2", {}, "Advertenties en Fiverr"),
-        h("p", { class: "flush" }, "Google-advertenties: €8 per dag, hooguit €168. Teksten goedgekeurd op 28 dec. Nog niet gestart: eerst de mailbox en het Google-account."),
+        h("p", { class: "flush" }, "Google-advertenties: €8 per dag, hooguit €168. Gestart op 28 dec, uiterlijk tot en met 17 januari. Aanvragen via een advertentie zie je hieronder in de kolom Bron."),
         h("div", { class: "actions" },
           h("button", { class: "btn btn-sm", onclick: () => openDoc("plotflight-ads") }, "Lees de advertentieteksten"),
           h("button", { class: "btn btn-sm", onclick: () => openDoc("plotflight-fiverr") }, "Lees de tekst voor Fiverr"))),
