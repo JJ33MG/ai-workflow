@@ -517,7 +517,7 @@ export async function mailboxRound(o: { now?: Date; digest: (t: string) => Promi
 
 // ------------------------------------------------------------------ dashboard
 export async function outreachView(now = new Date()) {
-  const [settings, st, reasons, today, queue, open, stuck, inbox, waiting, suppressed, events, prospects] = await Promise.all([
+  const [settings, st, reasons, today, queue, open, stuck, inbox, waiting, suppressed, events, prospects, known] = await Promise.all([
     loadOutreach(), loadState(), plotGate(now), budget(now),
     db.plotMail.count({ where: { status: "approved" } }),
     db.plotMail.findMany({ where: { status: { in: OPEN } }, include: { prospect: true }, orderBy: { createdAt: "asc" }, take: 60 }),
@@ -527,6 +527,7 @@ export async function outreachView(now = new Date()) {
     db.plotSuppression.count(),
     db.plotSendEvent.groupBy({ by: ["kind"], _count: { _all: true } }),
     db.plotProspect.groupBy({ by: ["status"], _count: { _all: true } }),
+    db.plotProspect.findMany({ select: { name: true, email: true, website: true, status: true }, orderBy: { createdAt: "asc" } }),
   ]);
   const n = (k: string) => events.find((e) => e.kind === k)?._count._all ?? 0;
   const line = (m: (typeof open)[number]) => ({
@@ -538,6 +539,6 @@ export async function outreachView(now = new Date()) {
     reasons: reasons.filter((r) => settings.enabled || r !== "de schakelaar staat uit"),
     settings, mailbox: { address: BOX.address, login: st.login ?? null, dns: st.dns ?? null, inboxReadAt: st.inboxReadAt ?? null, inboxError: st.inboxError ?? null }, paused: st.paused ?? null,
     today, totals: { sent: n("sent"), hardBounces: n("hard_bounce"), softBounces: n("soft_bounce"), complaints: n("complaint"), unsubscribes: n("unsubscribe"), replies: n("reply"), errors: n("error") },
-    queue, suppressed, prospects: Object.fromEntries(prospects.map((p) => [p.status, p._count._all])), mails: open.map(line), unknownResult: stuck.map(line), inbox, waiting, at: now.toISOString(),
+    queue, suppressed, prospects: Object.fromEntries(prospects.map((p) => [p.status, p._count._all])), mails: open.map(line), unknownResult: stuck.map(line), known, inbox, waiting, at: now.toISOString(),
   };
 }

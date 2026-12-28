@@ -172,6 +172,10 @@ describe.skipIf(!url)("PlotFlight outreach (DB)", async () => {
     expect(await status(id)).toBe("sending");
     expect((await tick(min(30))).sent).toBe(0);
     expect((await ps.outreachView(min(40))).unknownResult.map((x) => x.id)).toEqual([id]);
+    // 29 Dec: everyone we already have is listed, also after the mail left, so nobody is looked up twice.
+    const have = await db.plotProspect.findMany({ select: { email: true } });
+    expect(have.length).toBeGreaterThan(0);
+    expect((await ps.outreachView(min(40))).known.map((k) => k.email).sort()).toEqual(have.map((h) => h.email).sort());
     expect((await ps.budget(min(40))).used).toBe(1);
   });
 
