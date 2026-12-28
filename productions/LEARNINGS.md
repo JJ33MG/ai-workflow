@@ -266,6 +266,9 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
 - 27 Dec 2026, the channel stood still for 2 days because the library was empty and no scheduled job makes Sticks
   episodes. Made: S2E11 first day of school (56 s) and S2E12 the haircut (61 s), both without a card. Pace from now: a
   new episode every two or three days from the work blocks; the description says "New episodes every week".
+- 28 Dec 2026, made for New Year: S2E13 "I missed midnight. So my family did it again." (63 s, no card, one repeated countdown
+  as the payoff), planned for 30 Dec 19:45. The first episode tied to a date since S2E6 (Christmas present, 539 with a card):
+  compare after 48 h with the median 691 of the card-less ones.
 
 ## RoamGem
 
