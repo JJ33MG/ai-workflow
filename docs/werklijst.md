@@ -6,6 +6,8 @@ geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, Roa
 pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (26 dec, RoamGem-advertentiepagina)
+
+- [ ] (28 dec, gevonden bij RoamGem 58, zelf) RoamGem: een gem kan de verkeerde kant op liggen. Trip cmy6qon630051hhpooum7g9zs (Kopenhagen → Malmö, 40 km oost) toont als enige gem van dag 1 "Little Tilde" in Vallensbæk, zo'n 15 km ten westen van het vertrek: "op de route" klopt dan niet. Bekijken in backend/src/utils/routeGems.ts of een gem vóór het vertrekpunt of voorbij het einde als omweg telt; eerst een test met deze trip, dan de regel (op korte ritten zwaarder), daarna live nakijken.
 - [x] (roadgem 28205a7, live 26 dec 17:00) Advertentiebezoekers zien binnen 1 s de foto uit de video, de reis, de kosten en één knop. Vóór: 265 trip_view, 22x 10 s, 2x 30 s, 1x half gescrold (betaald, 24-26 dec).
 - [x] 28 dec: vergelijken met de stand van 26 dec 17:00 (de teller begint nu iets vroeger, dus niet één op één). Blijft het onder 15% na 10 s, dan ligt het aan de kliks: Meta laten sturen op geplande trips (vraag staat bij Jarne).
 - [x] (26 dec 19:33) Uitsplitsing van de advertentiekliks (plaatsing, land, leeftijd) staat op de RoamGem-pagina. Uitkomst: geen slechte hoek om uit te zetten; CTR 10-12% en €0,03-0,04 per klik overal gelijk (GB, DE, BE, NL, AT; Facebook en Instagram Reels; alle leeftijden). Het ligt dus aan het soort klik (doel nu: LANDING_PAGE_VIEWS) of aan de pagina, niet aan een land.

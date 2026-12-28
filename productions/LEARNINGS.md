@@ -475,6 +475,11 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   11.5%, 1,160 tracked visits, still 3 trips, 0 sign-ups, 0 purchases; Meta stopped them because a payment failed. Grindelwald has
   803 of the clicks and 0 trips; all 3 trips came from Dolomites (151 visits). 12 stories wait (planned to 2 Jan): 2 tonight,
   58 (a route surprise) and 59 (a discovery).
+  Hook log: 58 "Copenhagen to Malmö: first under the sea, then over it." (tunnel, island, bridge; the crossing is our own drawing,
+  to scale, because no clip names the tunnel); 59 "Everyone goes to Vik for Iceland's black beach. 7.5 km away is this." (The
+  Endless Black Beach, a straight-line distance, said on screen). Making them: a gem's own Google photo on the trip page proves a clip
+  whose page only says "Iceland"; the map at the top of the trip page is a strong app shot when the route is the surprise; a hook
+  that builds over several shots needs hook_secs 99 on every hook beat; text in a drawn clip goes on after the film grade.
 
 ## What If
 
