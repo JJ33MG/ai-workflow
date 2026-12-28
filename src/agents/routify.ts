@@ -13,7 +13,7 @@ import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchP
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig, type RoutifyStats } from "../integrations/routify.js";
 import { runAdsWatch } from "./roamgemAds.js";
 import { runPlannerWatch } from "./plannerWatch.js";
-import { addMissingAds, pauseAdsTest, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
+import { addMissingAds, pauseAdsTest, retryPendingPause, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
 import { buildRetargeting } from "./roamgemRetarget.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -128,7 +128,7 @@ export const routifyAgent: AgentDefinition = {
     ads_start: (p, ctx) => startAdsTest(ctx, undefined, { requestedAt: typeof p.requestedAt === "string" ? p.requestedAt : undefined }),
     ads_pause: (p, ctx) => pauseAdsTest(ctx, undefined, typeof p.reason === "string" && p.reason ? p.reason : undefined),
     // 24 Dec (Jarne: "dit mag echt niet nog eens gebeuren"): the planner/credit watch (agents/plannerWatch.ts). No Claude.
-    planner_watch: (_p, ctx) => runPlannerWatch(ctx),
+    planner_watch: async (_p, ctx) => { await retryPendingPause(ctx); return runPlannerWatch(ctx); },
     // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta, check it against what Jarne approved,
     // pause what differs. After every start, once a day from the watcher, and from the dashboard.
     ads_verify: (_p, ctx) => verifyAdsLive(ctx),

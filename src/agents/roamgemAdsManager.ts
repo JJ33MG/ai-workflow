@@ -44,6 +44,8 @@ export interface AdsSetup {
   links?: Record<string, string>;
   startedAt?: string;
   pausedAt?: string;
+  /** 28 Dec: Meta refused the pause (account locked after a failed payment); retried every 5 minutes until it holds. */
+  pausePending?: { at: string; reason: string };
   /** What the Brain paused itself (stop rules), newest first. */
   paused?: { at: string; level: string; id: string; reason: string }[];
   /** DRY_RUN: the exact calls it would have made (no token). */
@@ -261,7 +263,7 @@ export async function startAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, dep
     if (!adsSettings(raw).start) await setSetting(ADS_SETTINGS_KEY, { ...raw, start: today, adAccountId: account });
     await ctx.log.info(`RoamGem-reclame gestart: campagne ${name}, ${Object.keys(setup.ads).length} advertenties, €${settings.dailyEur}/dag, limiet €${budget.capCents / 100}`, undefined, ctx.taskId);
     await deps.digest(`RoamGem-reclame gestart: ${Object.keys(setup.ads).length} advertenties, €${settings.dailyEur} per dag, harde limiet €${budget.capCents / 100}${missing.length ? ` (ontbreekt: ${missing.join(", ")})` : ""}`);
-    const done = await save({ status: "active", startedAt: setup.startedAt ?? deps.now.toISOString(), note: `loopt sinds ${today}`, pausedAt: undefined });
+    const done = await save({ status: "active", startedAt: setup.startedAt ?? deps.now.toISOString(), note: `loopt sinds ${today}`, pausedAt: undefined, pausePending: undefined });
     // Rule "Ad videos first" (22 Dec): read the live campaign back from Meta right after every start.
     if (deps.afterStart) await deps.afterStart().catch((err) => ctx.log.warn(`RoamGem-reclame: nakijken niet ingepland (${(err as Error).message.slice(0, 160)})`, undefined, ctx.taskId));
     return done;
@@ -500,7 +502,7 @@ export async function pauseObject(id: string, reason: string, ctx: Pick<TaskCont
   await call(deps, token, "POST", id, { status: "PAUSED" });
   const setup = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(deps.now);
   const paused = [{ at: deps.now.toISOString(), level, id, reason: reason.slice(0, 200) }, ...(setup.paused ?? [])].slice(0, 30);
-  await setSetting(ADS_SETUP_KEY, { ...setup, paused, ...(level === "campaign" ? { status: "paused", pausedAt: deps.now.toISOString(), note: reason.slice(0, 200) } : {}), updatedAt: deps.now.toISOString() });
+  await setSetting(ADS_SETUP_KEY, { ...setup, paused, ...(level === "campaign" ? { status: "paused", pausedAt: deps.now.toISOString(), note: reason.slice(0, 200), pausePending: undefined } : {}), updatedAt: deps.now.toISOString() });
   await ctx.log.info(`RoamGem-reclame: ${level} ${id} gepauzeerd (${reason.slice(0, 160)})`, undefined, ctx.taskId);
   return true;
 }
@@ -512,8 +514,21 @@ export async function pauseObject(id: string, reason: string, ctx: Pick<TaskCont
 export async function pauseAdsTest(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps(), reason = "gepauzeerd met de knop op het dashboard"): Promise<AdsSetup> {
   const setup = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? emptySetup(deps.now);
   if (!setup.campaignId) return setup;
-  await pauseObject(setup.campaignId, reason, ctx, deps, "campaign");
+  try {
+    await pauseObject(setup.campaignId, reason, ctx, deps, "campaign");
+  } catch (err) {
+    // 28 Dec: with a failed payment Meta locks the account for changes, yet the ads run again by themselves once it is paid.
+    const cur = (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+    await setSetting(ADS_SETUP_KEY, { ...cur, pausePending: cur.pausePending ?? { at: deps.now.toISOString(), reason }, updatedAt: deps.now.toISOString() });
+    if (!cur.pausePending) await ctx.log.warn(`RoamGem-reclame: Meta weigert de pauze nog (${(err as Error).message.slice(0, 160)}); elke 5 minuten opnieuw tot het lukt`, undefined, ctx.taskId);
+  }
   return (await getSetting<AdsSetup>(ADS_SETUP_KEY)) ?? setup;
+}
+
+/** Every 5 minutes (with the planner watch): a pause Meta refused is tried again until it holds. */
+export async function retryPendingPause(ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<void> {
+  const setup = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+  if (setup?.pausePending) await pauseAdsTest(ctx, deps, setup.pausePending.reason);
 }
 
 /**

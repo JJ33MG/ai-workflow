@@ -78,9 +78,10 @@ export function setupModel(setup) {
     blocked: `Niet gestart: ${setup?.note ?? "onbekende fout"}`,
     dry_run: setup?.note ?? "DRY_RUN: niets naar Meta gestuurd",
   }[st] ?? st;
+  const waiting = setup?.pausePending ? "Jij vroeg om een pauze. Meta neemt die nog niet aan (het account staat op slot door de betaling); de Brain probeert het elke 5 minuten opnieuw." : null;
   return {
     status: st,
-    text,
+    text: waiting ?? text,
     canStart: st !== "active" && st !== "building",
     canPause: st === "active" || st === "building",
     paused: (setup?.paused ?? []).slice(0, 5).map((p) => `${(p.at ?? "").slice(0, 10)}: ${p.reason}`),

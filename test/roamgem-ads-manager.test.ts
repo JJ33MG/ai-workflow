@@ -412,7 +412,7 @@ function fakeGraph(opts: { permissions?: string[]; currency?: string } = {}) {
 
 describe.skipIf(!url)("the ads manager", async () => {
   const { setSetting, getSetting } = await import("../src/db.js");
-  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday, updateAdLinks, addMissingAds } = await import("../src/agents/roamgemAdsManager.js");
+  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday, updateAdLinks, addMissingAds, retryPendingPause } = await import("../src/agents/roamgemAdsManager.js");
   const { runAdsWatch } = await import("../src/agents/roamgemAds.js");
   const { ADS_SETTINGS_KEY, ADS_STATE_KEY } = await import("../src/lib/roamgemAds.js");
   const { ADS_SETUP_KEY } = await import("../src/lib/roamgemAdsPlan.js");
@@ -430,6 +430,28 @@ describe.skipIf(!url)("the ads manager", async () => {
     await setSetting(ADS_SETTINGS_KEY, null);
     await setSetting(ADS_STATE_KEY, null);
     await setSetting(ADS_SETUP_KEY, null);
+  });
+
+  it("a pause Meta refuses (account locked by a failed payment) is retried until it holds; a start clears it (28 Dec)", async () => {
+    const g = fakeGraph();
+    const s = await startAdsTest({ log }, deps(g.fetchFn));
+    let locked = true;
+    const f = (async (u: string | URL, i?: RequestInit) => locked && i?.method === "POST"
+      ? new Response(JSON.stringify({ error: { message: "account status", code: 100 } }), { status: 400 }) : g.fetchFn(u, i)) as typeof fetch;
+    const p = await pauseAdsTest({ log }, deps(f));
+    expect(p).toMatchObject({ status: "active", pausePending: { reason: "gepauzeerd met de knop op het dashboard" } });
+    expect(setupModel({ ...p }).text).toMatch(/elke 5 minuten opnieuw/);
+    await retryPendingPause({ log }, deps(f));
+    expect(logs.filter((l) => /weigert de pauze/.test(l))).toHaveLength(1);
+    locked = false;
+    await retryPendingPause({ log }, deps(f));
+    const done = (await getSetting<{ status: string; pausePending?: unknown }>(ADS_SETUP_KEY))!;
+    expect(done.status).toBe("paused");
+    expect(done.pausePending).toBeUndefined();
+    expect(g.objects.get(s.campaignId!)?.status).toBe("PAUSED");
+    const n = g.calls.length;
+    await retryPendingPause({ log }, deps(f));
+    expect(g.calls.length).toBe(n);
   });
 
   it("DRY_RUN: calls nothing and logs the exact payloads", async () => {
