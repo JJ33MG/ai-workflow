@@ -18,7 +18,10 @@ app-wachtwoord gaat alleen in Railway (stap 7).
 
 ### Stap 1. Aanmelden bij Google Workspace Business Starter (10 min)
 
-1. Open https://workspace.google.com/business/signup/welcome?sku=businessstarter
+1. Open **eerst een incognitovenster** (Ctrl + Shift + N in Chrome). Open daarin
+   https://workspace.google.com/business/signup/welcome?sku=businessstarter
+   Ben je ingelogd met je eigen Gmail, dan toont Google "Upgrade uw Google-account" (gezien op 28 dec). Klik daar niet
+   op de blauwe knop: dat zet je persoonlijke Gmail om, en maakt geen nieuw account hello@plotflight.com.
 2. Scherm **Let's get started**: vul bij **Business name** `PlotFlight` in en kies bij **Region** `Czechia`.
    (Dit scherm is nagekeken.)
 3. De schermen daarna vragen, volgens Google's eigen hulp, het volgende. De precieze knopteksten van deze schermen zijn
