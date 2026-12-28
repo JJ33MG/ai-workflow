@@ -524,6 +524,13 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   jet to the Sun 754 in only 9 h, the best start since 23 Dec. One good start is no recovery yet; compare at 48 h on 30 Dec.
   "Jet to the Sun" is again an everyday thing against an enormous distance, like "walk to the Moon" (1,350). 34 Shorts
   wait (planned to 12 Jan), so one new one tonight: ep 67, a garden hose against the Grand Canyon (<= 45 s test).
+- 28 Dec 2026 (stats 01:41 UTC; 21,090 views, 13 subscribers): third day back at 2 a day on fixed hours.
+  25 Dec: DNA in one line 569 (58% watched), Earth as a basketball 257 (40%). 26 Dec: Earth as a black hole 322, passenger
+  jet to the Sun 921 after 33 h. 27 Dec: dig to the centre with a shovel 418 after 14 h, drink the whole ocean 227 after 9 h.
+  Against 223-545 on 23-24 Dec (3-4 a day; one tunnel at 1,015) and 1,024-1,379 before 23 Dec: a partial recovery at most.
+  The spread is by topic (227-921 on the same two hours), so the hour or the number a day is not the whole story. An
+  everyday thing against an enormous distance wins again; an abstract swap (Earth as a ball or a black hole) does not. Compare at 48 h on 30 Dec.
+  33 Shorts wait, so one new one: ep 68, toy bricks to the Moon (choice ending; planned 13 Jan 17:30).
 
 ## clipzss
 
