@@ -467,6 +467,14 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   `roads` and route line are a good source of true surprises about a road.
   Video check: every claim in the YouTube description must also stand in the kit's note with its source, also a small one
   ("the trail is steep", "124 km on day 1" while the note only gave a trip total): 56 was held twice for that.
+- 28 Dec 2026 (stats 03:41 UTC; 6 public videos, YouTube counts 1,585 views in all but the videos add up to more): "Everyone goes
+  to Hallstatt. 11 km away is this." 583 views and 5 likes on its first day, "Zagreb to Split: the toll-free road is 35 km
+  shorter." 1,000 (stopped growing: +17 in a day), Lake Garda 281, Braies 165, Cinque Terre 140, "Our plan to the Verdon had one
+  stop. It was a road." 84. A famous name or a named route plus a number wins; a vague riddle (Verdon) loses. The same "11 km away
+  is this" shape did 583 and 165, so the place matters as much as the sentence. Ads (read 03:32 UTC): EUR 35.70, 982 clicks, CTR
+  11.5%, 1,160 tracked visits, still 3 trips, 0 sign-ups, 0 purchases; Meta stopped them because a payment failed. Grindelwald has
+  803 of the clicks and 0 trips; all 3 trips came from Dolomites (151 visits). 12 stories wait (planned to 2 Jan): 2 tonight,
+  58 (a route surprise) and 59 (a discovery).
 
 ## What If
 
