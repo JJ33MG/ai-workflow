@@ -2,6 +2,7 @@
 // from Crash Explainer's). It writes nothing itself: Claude enters and reads every draft; this only paces and reads.
 import { urgent, toDigest } from "../lib/notify.js";
 import { mailboxRound, sendPlotTick } from "../lib/plotSending.js";
+import { mailEvents } from "../plotflightHost.js";
 import type { AgentDefinition } from "./types.js";
 
 export const plotflightAgent: AgentDefinition = {
@@ -20,6 +21,8 @@ export const plotflightAgent: AgentDefinition = {
     read_inbox: async (_p, { log }) => {
       const r = await mailboxRound({ digest: (t) => toDigest("focus", t, { kind: "plotflight_inbox" }) });
       if (r.error) await log.warn(`PlotFlight-inbox: ${r.error}`);
+      const m = await mailEvents().catch((e: Error) => ({ checked: 0, problems: [] as string[], reason: e.message }));
+      for (const p of m.problems) { await log.warn(`PlotFlight: klantmail niet aangekomen: ${p}`); await toDigest("focus", `PlotFlight: klantmail niet aangekomen: ${p}`, { kind: "plotflight_mail" }); }
       return r;
     },
   },

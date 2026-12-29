@@ -45,7 +45,9 @@ export function newcomer(c: ChannelProfile, videos: PublicVideo[], foundBy: stri
 export function mergeNewcomers(old: Newcomer[], fresh: Newcomer[], now: Date): Newcomer[] {
   const by = new Map(old.filter((o) => now.getTime() - Date.parse(o.readAt) < 45 * DAY).map((o) => [o.id, o]));
   for (const f of fresh) by.set(f.id, { ...f, foundBy: [...new Set([...(by.get(f.id)?.foundBy ?? []), ...f.foundBy])] });
-  return [...by.values()].sort((a, b) => b.views14 - a.views14).slice(0, 250);
+  // Per format: a Short gets far more views, and one list of 250 threw the long-form channels out (29 Dec: 17 of 250 left).
+  const all = [...by.values()].sort((a, b) => b.views14 - a.views14);
+  return (["long", "short"] as const).flatMap((f) => all.filter((c) => c.format === f).slice(0, 200));
 }
 
 // ---------- every night (29 Dec, Jarne: "dat de YouTube agent constant kan blijven leren over succesvolle kanalen") ----------

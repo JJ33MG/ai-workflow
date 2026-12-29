@@ -98,7 +98,7 @@ describe("PlotFlight customer mail via Resend", () => {
     const { config } = await import("../src/config.js");
     const m = { subject: "s", text: "t", html: "<p>t</p>" };
     const calls: unknown[] = [];
-    const fake = (async (url: string, init: { body: string }) => { calls.push([url, JSON.parse(init.body)]); return { ok: true, status: 200 }; }) as unknown as typeof fetch;
+    const fake = (async (url: string, init: { body: string }) => { calls.push([url, JSON.parse(init.body)]); return { ok: true, status: 200, json: async () => ({ id: "re_1" }) }; }) as unknown as typeof fetch;
     delete process.env.PLOTFLIGHT_RESEND_KEY;
     expect(await sendCustomerMail("a@b.com", m, fake)).toMatchObject({ sent: false });
     process.env.PLOTFLIGHT_RESEND_KEY = "test";
@@ -107,7 +107,7 @@ describe("PlotFlight customer mail via Resend", () => {
       config.dryRun = true;
       expect(await sendCustomerMail("a@b.com", m, fake)).toEqual({ sent: false, reason: "DRY_RUN" });
       config.dryRun = false;
-      expect(await sendCustomerMail("a@b.com", m, fake)).toEqual({ sent: true });
+      expect(await sendCustomerMail("a@b.com", m, fake)).toEqual({ sent: true, id: "re_1" });
       expect(calls[0]).toMatchObject(["https://api.resend.com/emails", { to: ["a@b.com"], subject: "s", reply_to: "hello@plotflight.com" }]);
     } finally { config.dryRun = was; delete process.env.PLOTFLIGHT_RESEND_KEY; }
   });

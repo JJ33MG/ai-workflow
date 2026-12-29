@@ -57,7 +57,9 @@ export interface PlotSettings { payLinks: PayLinks }
 export const PREVIEWS_PER_DAY = 10;
 export async function plotSettings(): Promise<PlotSettings> { return (await getSetting<PlotSettings>(SETTINGS_KEY)) ?? { payLinks: {} }; }
 
-export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused" | "test"; deliveredAt?: string; files?: DeliveredFile[] }
+export interface StoredOrder extends PlotOrder { id: string; at: string; status: "new" | "checked" | "paid" | "delivered" | "refused" | "test"; deliveredAt?: string; files?: DeliveredFile[]; mails?: SentMail[] }
+/** A customer mail as Resend knows it; `event` is where it ended (delivered, bounced, ...), null = not known yet. */
+export interface SentMail { id: string; kind: "received" | "confirm" | "deliver"; at: string; event: string | null }
 
 const recent = new Map<string, number[]>();
 /** At most 5 orders per IP per hour (the form is public). */
@@ -73,7 +75,7 @@ function allow(ip: string, now = Date.now()): boolean {
  * PLOTFLIGHT_RESEND_KEY in Railway and plotflight.com verified in Resend; without it nothing is sent and the order
  * still stands (Claude's work block mails by hand). Respects DRY_RUN.
  */
-export async function sendCustomerMail(to: string, m: MailParts, f: typeof fetch = fetch): Promise<{ sent: boolean; reason?: string }> {
+export async function sendCustomerMail(to: string, m: MailParts, f: typeof fetch = fetch): Promise<{ sent: boolean; reason?: string; id?: string }> {
   const key = process.env.PLOTFLIGHT_RESEND_KEY;
   if (!key) return { sent: false, reason: "PLOTFLIGHT_RESEND_KEY ontbreekt" };
   if (config.dryRun) return { sent: false, reason: "DRY_RUN" };
@@ -81,7 +83,45 @@ export async function sendCustomerMail(to: string, m: MailParts, f: typeof fetch
     method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: process.env.PLOTFLIGHT_FROM ?? "PlotFlight <hello@plotflight.com>", to: [to], reply_to: "hello@plotflight.com", subject: m.subject, text: m.text, html: m.html }),
   });
-  return r.ok ? { sent: true } : { sent: false, reason: `Resend ${r.status}` };
+  if (!r.ok) return { sent: false, reason: `Resend ${r.status}` };
+  return { sent: true, id: ((await r.json().catch(() => ({}))) as { id?: string }).id };
+}
+
+const noteMail = (orderId: string, kind: SentMail["kind"], r: { sent: boolean; id?: string }) => r.sent && r.id
+  ? updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === orderId ? { ...x, mails: [...(x.mails ?? []), { id: r.id!, kind, at: new Date().toISOString(), event: null }].slice(-20) } : x)))
+  : Promise.resolve();
+
+/**
+ * 29 Dec (Jarne never got the test mails while Resend had said "sent"): accepted is not arrived. Asks Resend where each
+ * mail ended. A key that may only send answers 401: then the reason is said, never "arrived".
+ */
+export async function mailEvents(f: typeof fetch = fetch): Promise<{ checked: number; problems: string[]; reason?: string }> {
+  const key = process.env.PLOTFLIGHT_RESEND_KEY, problems: string[] = [];
+  if (!key) return { checked: 0, problems, reason: "PLOTFLIGHT_RESEND_KEY ontbreekt" };
+  const open = (await plotflightOrders()).flatMap((o) => (o.mails ?? []).filter((m) => m.event !== "delivered" && m.event !== "bounced" && m.event !== "complained").map((m) => ({ o, m }))).slice(-20);
+  const seen = new Map<string, string>();
+  for (const { o, m } of open) {
+    const r = await f(`https://api.resend.com/emails/${m.id}`, { headers: { Authorization: `Bearer ${key}` } });
+    if (!r.ok) return { checked: seen.size, problems, reason: r.status === 401 || r.status === 403 ? "de Resend-sleutel mag alleen versturen, niet nakijken" : `Resend ${r.status}` };
+    const event = ((await r.json()) as { last_event?: string }).last_event;
+    if (!event) continue;
+    seen.set(m.id, event);
+    if (["bounced", "complained", "failed", "suppressed"].includes(event)) problems.push(`${o.id} (${m.kind}): ${event}`);
+  }
+  if (seen.size) await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((o) => (o.mails ? { ...o, mails: o.mails.map((m) => ({ ...m, event: seen.get(m.id) ?? m.event })) } : o)));
+  return { checked: seen.size, problems };
+}
+
+/** Links in a delivery mail that do not open as a file (dead, or our own 404 page): never mailed to a customer. */
+export async function deadLinks(files: DeliveredFile[], f: typeof fetch = fetch): Promise<string[]> {
+  const bad = await Promise.all(files.map(async (x) => {
+    try {
+      const r = await f(x.url, { headers: { Range: "bytes=0-0" }, signal: AbortSignal.timeout(15_000) });
+      await r.body?.cancel().catch(() => undefined);
+      return r.ok && !/text\/html/i.test(r.headers.get("content-type") ?? "") ? null : x.label;
+    } catch { return x.label; }
+  }));
+  return bad.filter((x): x is string => x != null);
 }
 
 const beacons = new Map<string, number[]>();
@@ -112,6 +152,7 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
     await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((o) => (o.id === req.params.id ? ((found = true), { ...o, status: status as StoredOrder["status"] }) : o)));
     res.status(found ? 200 : 404).json({ ok: found });
   });
+  app.post("/api/plotflight/mails/check", requireAdmin, async (_req, res) => { res.json(await mailEvents()); });
   // Stripe payment links per package (Jarne makes them once in Stripe; they are public URLs, no secret).
   app.get("/api/plotflight/settings", requireAdmin, async (_req, res) => { res.json(await plotSettings()); });
   app.post("/api/plotflight/settings", requireAdmin, express.json(), async (req, res) => {
@@ -127,7 +168,8 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
     const url = payLinkFor((await plotSettings()).payLinks, o);
     if (!url) { res.status(409).json({ error: `geen Stripe-betaallink voor ${o.package}${o.kit ? " met kit" : ""} (POST /api/plotflight/settings)` }); return; }
     const r = await sendCustomerMail(o.email, confirmEmail(o, url, priceOf(o), String(((req.body ?? {}) as { note?: string }).note ?? "").slice(0, 1000)));
-    if (r.sent) await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === o.id ? { ...x, status: "checked" } : x)));
+    await noteMail(o.id, "confirm", r);
+    if (r.sent && o.status !== "test") await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === o.id ? { ...x, status: "checked" } : x)));
     res.status(r.sent ? 200 : 503).json({ ...r, payUrl: url });
   });
   // The result to the customer's email: download links for the videos and the fact sheet.
@@ -137,8 +179,11 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
     if (!files.length) { res.status(400).json({ error: "files: [{label, url}] (https)" }); return; }
     const o = (await plotflightOrders()).find((x) => x.id === req.params.id);
     if (!o) { res.status(404).json({ error: "onbekende bestelling" }); return; }
+    const dead = await deadLinks(files);
+    if (dead.length) { res.status(409).json({ sent: false, error: `niet verstuurd, deze links werken niet: ${dead.join(", ")}` }); return; }
     const r = await sendCustomerMail(o.email, deliveryEmail(o, files, String(b.note ?? "").slice(0, 1000)));
-    if (r.sent) await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === o.id ? { ...x, status: "delivered", deliveredAt: new Date().toISOString(), files } : x)));
+    await noteMail(o.id, "deliver", r);
+    if (r.sent) await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => (cur ?? []).map((x) => (x.id === o.id ? { ...x, status: o.status === "test" ? "test" : "delivered", deliveredAt: new Date().toISOString(), files } : x)));
     res.status(r.sent ? 200 : 503).json(r);
   });
 
@@ -154,15 +199,19 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
       const today = (await plotflightOrders()).filter((x) => x.package === "preview" && x.at.slice(0, 10) === day && !/@example\.com$/i.test(x.email)).length;
       if (today >= PREVIEWS_PER_DAY) { res.status(429).json({ ok: false, error: "Today's free previews are taken. Please try again tomorrow, or order the video: you only pay once we confirm we can make it." }); return; }
     }
-    const order: StoredOrder = { ...check.order, id: `pf_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), status: "new" };
+    const order: StoredOrder = { ...check.order, id: `pf_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), status: /@plotflight\.com$/i.test(check.order.email) ? "test" : "new" };
     await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => [...(cur ?? []), order].slice(-500));
     // Our own end-to-end checks use an example.com address (reserved, never a customer): stored, but no message to
     // Jarne and no mail.
     if (/@example\.com$/i.test(order.email)) { res.json({ ok: true, id: order.id, test: true }); return; }
-    await agentLogger("marketing").info(`PlotFlight: nieuwe bestelling ${order.id} (${order.package}, ${order.country})`);
-    // A new order is money on its way: one short message to Jarne (no personal details beyond the place and package).
-    await urgent(`PlotFlight: ${order.package === "preview" ? "gratis voorproefje gevraagd" : "nieuwe bestelling"} (${order.package}${order.kit ? " + kit" : ""}, ${order.country}${order.county ? `, ${order.county}` : ""}). Claude controleert het perceel en mailt de klant.`, { kind: "plotflight-order" }).catch(() => undefined);
+    // An order from our own mailbox is our test of the real mails: it really sends, but is no order and no message.
+    if (order.status !== "test") {
+      await agentLogger("marketing").info(`PlotFlight: nieuwe bestelling ${order.id} (${order.package}, ${order.country})`);
+      // A new order is money on its way: one short message to Jarne (no personal details beyond the place and package).
+      await urgent(`PlotFlight: ${order.package === "preview" ? "gratis voorproefje gevraagd" : "nieuwe bestelling"} (${order.package}${order.kit ? " + kit" : ""}, ${order.country}${order.county ? `, ${order.county}` : ""}). Claude controleert het perceel en mailt de klant.`, { kind: "plotflight-order" }).catch(() => undefined);
+    }
     const mail = await sendCustomerMail(order.email, orderReceivedEmail(order)).catch((e: Error) => ({ sent: false, reason: e.message }));
+    await noteMail(order.id, "received", mail);
     if (!mail.sent) await agentLogger("marketing").warn(`PlotFlight: bevestiging ${order.id} niet gemaild (${mail.reason}); Claude mailt de klant`);
     res.json({ ok: true, id: order.id });
   });

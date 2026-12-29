@@ -19,6 +19,13 @@ describe("young channels", () => {
     expect(n).toMatchObject({ views14: 9000, uploads14: 2, format: "long", medianViews: 1000, topShare: 80, ageDays: 30 });
     expect(newcomer(ch("b", 30, 1), [], [], NOW)).toBeNull();
   });
+  it("many busy Shorts channels never push the long-form ones out of the list", () => {
+    const short = Array.from({ length: 260 }, (_, i) => newcomer(ch(`s${i}`, 30, 9e6), [vid("x", 2, 9e6, 30)], ["q"], NOW)!);
+    const long = newcomer(ch("l", 30, 50_000), [vid("y", 2, 20_000)], ["q"], NOW)!;
+    const m = mergeNewcomers(short, [long], NOW);
+    expect(m.some((c) => c.id === "l")).toBe(true);
+    expect(m).toHaveLength(201);
+  });
   it("adds runs together and replaces a channel found again", () => {
     const one = newcomer(ch("a", 30, 100_000), [vid("x", 2, 10)], ["q1"], NOW)!;
     const again = newcomer(ch("a", 31, 200_000), [vid("x", 3, 99)], ["q2"], NOW)!;
