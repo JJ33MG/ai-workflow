@@ -402,6 +402,17 @@ export function spendPanel(sp) {
       table(["Dag", "Claude", "Grok", "Totaal"], (sp.days ?? []).map((d) => h("tr", {}, [dayNl(d.day), eurc(d.claudeCents), eurc(d.grokCents), eurc(d.totalCents)].map((x) => h("td", {}, x)))))));
 }
 
+function appIdeaRow(i) {
+  const why = h("input", { type: "text", placeholder: "Waarom? (mag leeg)", "aria-label": `Waarom vind je ${i.title} goed of slecht?`, value: i.voteWhy ?? "" });
+  const btn = (vote, label) => h("button", { class: `btn btn-sm ${i.vote === vote ? "btn-primary" : ""}`, onclick: (e) => act(e.currentTarget, "/api/app-scout/vote", { title: i.title, vote, why: why.value }) }, label);
+  return h("details", { class: "app-idea" },
+    h("summary", {}, `${i.passed ? "✓ " : ""}${i.title} · ${i.steps} van 5 stappen${i.potential != null ? ` · groeikans ${i.potential}/10` : ""}`),
+    h("p", {}, i.pitch), h("p", {}, h("strong", {}, "Doet één ding: "), i.feature),
+    h("p", {}, h("strong", {}, "Eerste gebruikers: "), i.firstUsers), h("p", {}, h("strong", {}, "Prijs: "), i.price, " · ", link(i.proofUrl, "bewijs dat mensen betalen")),
+    h("p", { class: "muted" }, `${i.failed.length ? `Viel af op: ${i.failed.join("; ")}. ` : ""}Zwakste punt: ${i.why}`),
+    h("div", { class: "idea-actions" }, why, btn("goed", "Goed idee"), btn("slecht", "Niet goed")));
+}
+
 /** App-verkenner (Jarne, 29 Dec): what it reads around the clock and how its ideas did on the five steps. */
 export function appScoutPanel(a) {
   if (!a?.playbook) return null;
@@ -411,8 +422,9 @@ export function appScoutPanel(a) {
     h("p", {}, a.lastReadAt ? `${a.reads} lijsten gelezen · volgt ${a.followed} jonge apps · klachten over ${a.complaints} apps · vandaag ${eurc(a.spentCents)} · bijgewerkt ${ago(a.lastReadAt)}` : "Nog niets gelezen; de eerste keer om :16 of :46."),
     a.lastError ? h("p", { class: "muted" }, `Laatste poging deels mislukt: ${a.lastError}`) : null,
     h("details", {}, h("summary", {}, "De vijf stappen"), h("ol", {}, a.playbook.map((p) => h("li", {}, p)))),
-    a.ideas.length ? h("ul", {}, a.ideas.map((i) => h("li", {}, h("strong", {}, `${i.passed ? "✓" : "✗"} ${i.title}: `), i.pitch,
-      h("span", { class: "muted" }, i.passed ? " · haalde alle stappen" : ` · viel af op: ${i.failed.join("; ")}. ${i.why}`)))) : empty("Nog geen ideeën getoetst; de eerste keer morgenvroeg."),
+    a.progress?.now != null ? h("p", {}, `Wordt hij beter? Gemiddeld ${a.progress.now.toFixed(1).replace(".", ",")} van 5 stappen de laatste 14 dagen${a.progress.before != null ? `, daarvoor ${a.progress.before.toFixed(1).replace(".", ",")}` : " (nog niets om mee te vergelijken)"}.`) : null,
+    a.ideas.length ? a.ideas.map(appIdeaRow) : empty("Nog geen ideeën getoetst; de eerste keer morgenvroeg."),
+    a.lessons?.length ? h("details", {}, h("summary", {}, `Wat hij zelf leerde (${a.lessons.length})`), h("ul", {}, a.lessons.map((l) => h("li", {}, l)))) : null,
     a.risers.length ? h("details", {}, h("summary", {}, "Jonge apps die nu hoog staan"), h("ul", {}, a.risers.map((r) => h("li", {}, link(r.url, r.name),
       h("span", { class: "muted" }, ` · ${r.genre} · sinds ${r.released} · beste plaats ${r.best}${r.grossing ? " (omzetlijst)" : ""}`))))) : null);
 }

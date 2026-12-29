@@ -19,6 +19,8 @@ export const PLAYBOOK: PlaybookStep[] = [
   { id: "paid", nl: "Mensen betalen er al voor, en een gebruiker kost ons weinig", en: "a cited app in the DATA already earns money with something close, and our AI cost per paying user stays under 20% of the price" },
 ];
 export const PASS_SCORE = 7;
+/** The dream it works towards (Jarne, 29 Dec: "dat hij mij een idee geeft voor een app … dat we dat kunnen verkopen voor een paar miljoen"). Ranks the ideas; never replaces a step. */
+export const POTENTIAL = "could it grow into a company someone buys for millions: a large worldwide audience, a reason to come back every day or week, recurring revenue, and something that gets harder to copy the more people use it (own data, habit, community)";
 
 const GENRES: [number, string][] = [[6007, "Productivity"], [6013, "Health & Fitness"], [6012, "Lifestyle"], [6017, "Education"], [6002, "Utilities"],
   [6008, "Photo & Video"], [6003, "Travel"], [6000, "Business"], [6015, "Finance"], [6023, "Food & Drink"]];
@@ -58,13 +60,15 @@ export interface TrackedApp extends Omit<ChartApp, "rank"> { firstSeen: string; 
 export interface Complaint { id: string; name: string; genre: string; url: string; at: string; quotes: string[] }
 export interface AppIdea {
   title: string; pitch: string; feature: string; proofUrl: string; price: string; firstUsers: string;
-  scores: Record<PlaybookStep["id"], number>; why: string; passed: boolean; failed: string[]; at: string;
+  scores: Record<PlaybookStep["id"], number>; potential?: number; vote?: "goed" | "slecht"; voteWhy?: string; why: string; passed: boolean; failed: string[]; at: string;
 }
 export interface ScoutState {
   cursor: number; apps: Record<string, TrackedApp>; complaints: Complaint[]; ideas: AppIdea[];
   reads: number; since: string | null; lastReadAt: string | null; lastError: string | null; lastThinkDay: string | null;
+  /** Rules it made for itself from Jarne's votes, the critic and what really happened to the apps it followed. */
+  lessons: string[]; learnedAt: string | null;
 }
-export const emptyState = (): ScoutState => ({ cursor: 0, apps: {}, complaints: [], ideas: [], reads: 0, since: null, lastReadAt: null, lastError: null, lastThinkDay: null });
+export const emptyState = (): ScoutState => ({ cursor: 0, apps: {}, complaints: [], ideas: [], reads: 0, since: null, lastReadAt: null, lastError: null, lastThinkDay: null, lessons: [], learnedAt: null });
 
 const days = (from: string, now: Date) => (now.getTime() - Date.parse(from)) / 86_400_000;
 
@@ -100,6 +104,28 @@ export function judge(scores: Record<PlaybookStep["id"], number>, proofUrl: stri
   if (!known.has(proofUrl)) failed.push("Het bewijs is geen app die we zelf in de lijsten zagen");
   return { passed: !failed.length, failed };
 }
+export const stepsPassed = (i: Pick<AppIdea, "scores">) => PLAYBOOK.filter((p) => i.scores[p.id] >= PASS_SCORE).length;
+
+/** What really happened: apps followed for 21 days or more that climbed, and those that sank or left the charts. */
+export function outcomes(apps: Record<string, TrackedApp>, now: Date, max = 8): { up: TrackedApp[]; down: TrackedApp[] } {
+  const old = Object.values(apps).filter((a) => days(a.firstSeen, now) >= 21);
+  const gone = (a: TrackedApp) => days(a.lastSeen, now) > 7;
+  const change = (a: TrackedApp) => (gone(a) ? -100 : a.firstRank - a.last);
+  return { up: old.filter((a) => change(a) >= 15).sort((a, b) => change(b) - change(a)).slice(0, max), down: old.filter((a) => change(a) <= -15).sort((a, b) => change(a) - change(b)).slice(0, max) };
+}
+
+/** Is it getting better? Average steps passed (of 5) in the last 14 days against the 14 days before. */
+export function progress(ideas: AppIdea[], now: Date): { now: number | null; before: number | null } {
+  const avg = (from: number, to: number) => { const l = ideas.filter((i) => { const d = days(i.at, now); return d >= from && d < to; }); return l.length ? l.reduce((n, i) => n + stepsPassed(i), 0) / l.length : null; };
+  return { now: avg(-1, 14), before: avg(14, 28) };
+}
+
+/** What the daily thinking carries over: its own lessons and Jarne's votes, his words first. */
+export function memoryForModel(s: ScoutState): string {
+  const votes = s.ideas.filter((i) => i.vote).slice(0, 15).map((i) => `- ${i.vote === "goed" ? "LIKED" : "REJECTED"} "${i.title}" (${i.pitch})${i.voteWhy ? `: "${i.voteWhy}"` : ""}`);
+  return `${votes.length ? `THE FOUNDER'S OWN VOTES (heaviest weight):\n${votes.join("\n")}\n\n` : ""}${s.lessons.length ? `YOUR LESSONS SO FAR:\n${s.lessons.map((l) => `- ${l}`).join("\n")}\n\n` : ""}`;
+}
+
 export const knownUrls = (s: ScoutState) => new Set([...Object.values(s.apps).map((a) => a.url), ...s.complaints.map((c) => c.url)]);
 
 export function dataForModel(s: ScoutState, now: Date): string {

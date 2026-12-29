@@ -1,6 +1,6 @@
 // App-verkenner (Jarne, 29 Dec): "ik wil ook een agent die hierover nadenkt 24/7", on the steps of the Cal AI video.
 import { describe, expect, it } from "vitest";
-import { CHARTS, type TrackedApp, YOUNG_DAYS, canThink, emptyState, judge, nextCharts, nextToRead, parseChart, parseComplaints, risers, track } from "../src/lib/appScout.js";
+import { type AppIdea, CHARTS, type TrackedApp, memoryForModel, outcomes, progress, YOUNG_DAYS, canThink, emptyState, judge, nextCharts, nextToRead, parseChart, parseComplaints, risers, track } from "../src/lib/appScout.js";
 import { SCHEDULE } from "../src/scheduler.js";
 
 const now = new Date("2026-12-29T16:00:00Z");
@@ -19,7 +19,7 @@ describe("App-verkenner: reading", () => {
     const seen = new Set<string>();
     for (let c = 0, i = 0; i < CHARTS.length / 2; i++, c = (c + 2) % CHARTS.length) nextCharts(c).forEach((x) => seen.add(x.key));
     expect(seen.size).toBe(CHARTS.length);
-    expect(SCHEDULE.filter((s) => s.agentId === "app-scout").map((s) => s.cron)).toEqual(["16,46 * * * *", "36 5 * * *"]);
+    expect(SCHEDULE.filter((s) => s.agentId === "app-scout").map((s) => s.cron)).toEqual(["16,46 * * * *", "36 5 * * *", "22 6 * * 0"]);
   });
   it("follows only young apps, keeps the best rank and forgets what is gone for 30 days", () => {
     const f = (id: string, released: string, rank: number) => ({ id, name: id, maker: "", url: `u${id}`, genre: "g", released, rank, about: "" });
@@ -39,6 +39,20 @@ describe("App-verkenner: reading", () => {
     const a = parseChart({ feed: { entry: [entry("1", "A", "x"), entry("2", "B", "x")] } }, chart);
     expect(nextToRead(a, chart, [{ id: "1", name: "A", genre: "g", url: "u", at: "2026-12-28T00:00:00Z", quotes: [] }], now)?.id).toBe("2");
     expect(nextToRead(a, CHARTS.find((c) => c.kind === "free")!, [], now)).toBeNull();
+  });
+});
+
+describe("App-verkenner: getting smarter", () => {
+  const t = (id: string, firstRank: number, last: number, lastSeen = "2026-12-29T00:00:00Z", firstSeen = "2026-12-01T00:00:00Z") => ({ id, name: id, maker: "", url: "", genre: "", released: "2026-11-01", about: "", firstSeen, firstRank, best: 1, last, lastSeen, grossing: true });
+  it("learns from what the apps really did: climbed, sank or vanished", () => {
+    const o = outcomes({ up: t("up", 80, 10), flat: t("flat", 40, 42), sank: t("sank", 10, 90), gone: t("gone", 20, 20, "2026-12-10T00:00:00Z"), fresh: t("fresh", 90, 1, undefined, "2026-12-28T00:00:00Z") }, now);
+    expect([o.up.map((a) => a.id), o.down.map((a) => a.id)]).toEqual([["up"], ["gone", "sank"]]);
+  });
+  it("shows whether its ideas get better, and carries Jarne's votes first", () => {
+    const idea = (at: string, n: number, more = {}) => ({ title: "T", pitch: "p", at, scores: { oneFeature: 8, newWay: n, showable: n, valueFirst: n, paid: n }, ...more }) as unknown as AppIdea;
+    expect(progress([idea("2026-12-28T00:00:00Z", 8), idea("2026-12-10T00:00:00Z", 2)], now)).toEqual({ now: 5, before: 1 });
+    const m = memoryForModel({ ...emptyState(), ideas: [idea("2026-12-28T00:00:00Z", 8, { vote: "slecht", voteWhy: "bestaat al" })], lessons: ["L1"] });
+    expect(m.indexOf("bestaat al")).toBeLessThan(m.indexOf("L1"));
   });
 });
 

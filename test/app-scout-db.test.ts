@@ -5,13 +5,13 @@ if (url) process.env.DATABASE_URL = url;
 
 describe.skipIf(!url)("App-verkenner (database)", async () => {
   const { db, getSetting, setSetting } = await import("../src/db.js");
-  const { APP_STATE_KEY, appScoutView, readCharts, think } = await import("../src/agents/appScout.js");
+  const { APP_STATE_KEY, appScoutView, learn, readCharts, think, voteAppIdea } = await import("../src/agents/appScout.js");
   const now = new Date("2026-12-29T16:16:00Z");
   const entry = (i: number) => ({ "im:name": { label: `App ${i}` }, id: { attributes: { "im:id": String(i) } }, "im:releaseDate": { label: "2026-10-01T00:00:00-07:00" }, summary: { label: "x" } });
   const review = { "im:rating": { label: "1" }, title: { label: "Bad" }, content: { label: "It wants my email before I can see anything at all." } };
   const fake = (async (u: string) => Response.json(String(u).includes("customerreviews") ? { feed: { entry: [review] } } : { feed: { entry: [1, 2, 3, 4, 5, 6].map(entry) } })) as unknown as typeof fetch;
   const idea = { title: "Fridge Glance", pitch: "p", feature: "f", proofUrl: "https://apps.apple.com/us/app/id1", price: "€5", firstUsers: "x" };
-  const good = { title: idea.title, oneFeature: 8, newWay: 8, showable: 8, valueFirst: 8, paid: 8, why: "w" };
+  const good = { title: idea.title, oneFeature: 8, newWay: 8, showable: 8, valueFirst: 8, paid: 8, potential: 6, why: "w" };
   const model = (verdict: object) => vi.fn(async (o: { purpose: string }) => (o.purpose === "app_scout_ideas" ? { ideas: [idea] } : { verdicts: [verdict] })) as never;
 
   beforeEach(async () => { await db.setting.deleteMany({ where: { key: APP_STATE_KEY } }); await db.idea.deleteMany({ where: { origin: "app-scout" } }); await db.cost.deleteMany({ where: { agentId: "app-scout" } }); });
@@ -35,6 +35,15 @@ describe.skipIf(!url)("App-verkenner (database)", async () => {
     await db.cost.delete({ where: { id: cost.id } });
     expect(await think({}, { fetch: fake, json, now })).toMatchObject({ passed: 0, pitched: null });
     expect(await db.idea.count({ where: { origin: "app-scout" } })).toBe(0);
+  });
+  it("remembers a vote with its reason and rewrites its lessons from it", async () => {
+    await readCharts({ fetch: fake, json: model(good), now });
+    await think({}, { fetch: fake, json: model(good), now });
+    await expect(voteAppIdea("Nope", "goed", "")).rejects.toThrow(/staat er niet/);
+    await voteAppIdea("Fridge Glance", "slecht", "bestaat al honderd keer");
+    const json = vi.fn(async (o: { prompt: string }) => { expect(o.prompt).toContain("bestaat al honderd keer"); return { lessons: ["Only what is new"] }; });
+    expect(await learn({ fetch: fake, json: json as never, now })).toEqual({ lessons: 1 });
+    expect((await appScoutView(now)).lessons).toEqual(["Only what is new"]);
   });
   it("a store that refuses is a failure with the old state kept", async () => {
     await setSetting(APP_STATE_KEY, { reads: 7, cursor: 0 });
