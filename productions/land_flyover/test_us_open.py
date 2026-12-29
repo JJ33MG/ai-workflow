@@ -210,6 +210,18 @@ def test_sheet_has_a_source_per_fact_and_names_what_is_missing():
         assert 'mineral rights' in txt and 'Zoning' in {r[0] for r in rows}
 
 
+def test_a_tract_of_several_parcels_is_one_outline_with_all_acres():
+    part = lambda n, x, ac: {'state': 'MT', 'attrs': {'PARCELID': n, 'parno': n, 'CountyName': 'Wheatland', 'TotalAcres': ac, 'GISAcres': ac}, 'poly_ll': box(x, 46, x + .01, 46.01)}
+    t = us.join_tract('MT', [part('1', -109.50, 20.94), part('2', -109.49, 62.29)])
+    assert t['poly_ll'].geom_type == 'Polygon' and abs(t['poly_ll'].area - 2e-4) < 1e-7
+    assert t['attrs']['parno'] == '1+2' and t['attrs']['TotalAcres'] == 83.23 and t['attrs']['CountyName'] == 'Wheatland'
+    try:
+        us.join_tract('MT', [part('1', -109.50, 20), part('2', -109.40, 20)])
+    except SystemExit:
+        return
+    raise AssertionError('parcels apart must be refused')
+
+
 def test_driver_finds_what_it_replaces_and_leaves_north_carolina_alone():
     import nc_onemap, nc_order, us_order
     assert us_order.missing_hooks() == []

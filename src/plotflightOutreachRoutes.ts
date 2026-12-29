@@ -2,7 +2,7 @@
 // the switch) and the public unsubscribe page plotflight.com/u/<token> (plotflightHost maps it to /plotflight/u/).
 import express, { type Express, type RequestHandler, type Response } from "express";
 import {
-  addMail, addProspect, approveMail, dropMail, editMail, mailboxRound, markHandled, outreachView, saveOutreach, setPaused, testMailbox, unsubscribeToken, type Result,
+  addMail, addProspect, approveMail, dropMail, editMail, mailboxRound, markHandled, outreachView, ownStillJpeg, saveOutreach, setOwnStill, setPaused, testMailbox, unsubscribeToken, type Result,
 } from "./lib/plotSending.js";
 import { toDigest } from "./lib/notify.js";
 import { enqueueOnce } from "./lib/tasks.js";
@@ -44,6 +44,15 @@ export function plotflightOutreachRoutes(app: Express, requireAdmin: RequestHand
   app.post(`${at}/mails/:id`, requireAdmin, json, async (req, res) => { reply(res, await editMail(String(req.params.id), body(req))); });
   app.post(`${at}/mails/:id/approve`, requireAdmin, json, async (req, res) => { reply(res, await approveMail(String(req.params.id), body(req).read)); });
   app.post(`${at}/mails/:id/drop`, requireAdmin, async (req, res) => { reply(res, await dropMail(String(req.params.id))); });
+  // A still of their OWN listing for this mail: { jpegBase64, place, listedAcres, officialAcres, parcelIds, proof, placed? }.
+  // The parcel must be proven (lib/plotStills.ts checkOwnStill). The mail then waits to be read again.
+  app.post(`${at}/mails/:id/still`, requireAdmin, express.json({ limit: "400kb" }), async (req, res) => { reply(res, await setOwnStill(String(req.params.id), body(req))); });
+  app.delete(`${at}/mails/:id/still`, requireAdmin, async (req, res) => { reply(res, await setOwnStill(String(req.params.id), null)); });
+  app.get(`${at}/mails/:id/still`, requireAdmin, async (req, res) => {
+    const jpeg = await ownStillJpeg(String(req.params.id));
+    if (!jpeg) { res.status(404).json({ ok: false, error: "geen eigen beeld bij deze mail" }); return; }
+    res.set("cache-control", "no-store").type("jpeg").send(jpeg);
+  });
   app.post(`${at}/inbox/read`, requireAdmin, async (_req, res) => { res.json(await mailboxRound({ digest })); });
   app.post(`${at}/inbox/:id/handled`, requireAdmin, async (req, res) => { const ok = await markHandled(String(req.params.id)); res.status(ok ? 200 : 404).json({ ok }); });
 }

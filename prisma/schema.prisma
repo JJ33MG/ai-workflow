@@ -1538,18 +1538,40 @@ model PlotMail {
   readAt     DateTime?
   checkedAt  DateTime?
   unsubToken String?      @unique
-  /// "still" | "plain": with or without the picture of another property (lib/plotStills.ts), set with the claim. Null = before the test.
+  /// "still" | "plain" | "own": with or without the picture of another property, or with one of their own listing
+  /// (lib/plotStills.ts), set with the claim. Null = before the test.
   variant    String?
   /// The sending day (New York date) it counts for in the warm-up, set with the claim.
   sendDay    String?
   claimedAt  DateTime?
   sentAt     DateTime?
   messageId  String?
+  own        PlotMailStill?
   createdAt  DateTime     @default(now())
 
   @@unique([prospectId, kind])
   @@index([status, createdAt])
   @@index([sendDay])
+}
+
+/// The preview still of the recipient's own listing, for one mail (29 Dec). A table of its own, so that reading mails never
+/// loads the pictures. Only for a proven parcel (lib/plotStills.ts checkOwnStill); never a name of an owner.
+model PlotMailStill {
+  mailId        String   @id
+  mail          PlotMail @relation(fields: [mailId], references: [id], onDelete: Cascade)
+  jpeg          Bytes
+  /// As shown: half the pixels.
+  height        Int
+  /// "34.62 acres on Wakelon Road", for the caption.
+  place         String
+  listedAcres   Float
+  officialAcres Float
+  parcelIds     Json
+  /// tax_id | listing_map | coordinates: what on the listing page proves the parcel.
+  proof         String
+  /// public_map | listing_map: where the outline lies (moved to the listing's own map when the public one is off).
+  placed        String   @default("public_map")
+  createdAt     DateTime @default(now())
 }
 
 /// sent | hard_bounce | soft_bounce | complaint | unsubscribe | reply | error | pause | resume

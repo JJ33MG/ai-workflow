@@ -35,6 +35,7 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--public-sample', action='store_true', help='no road name and no value in the video (a home we publish)')
     ap.add_argument('--film', action='store_true'); ap.add_argument('--rebuild', action='store_true'); ap.add_argument('--refresh-facts', action='store_true'); ap.add_argument('--no-sheet', action='store_true')
+    ap.add_argument('--scene-only', action='store_true', help='build and keep the scene and stop: enough for a still (hero_photo.py, free_still.py), no dossier')
     ap.add_argument('--view', default='--r 7 --pitch 36 --az 80 --fill 0.06', help='hero_photo.py camera for the picture on the sheet')
     ap.add_argument('--qa', metavar='ORDER_DIR', help='run qa.py on a finished order (used by --film)')
     a = ap.parse_args()
@@ -46,6 +47,8 @@ def main():
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
     P = us_open.parcel_by_id(a.state, a.parcel) if a.parcel else us_open.parcel_at(a.state, a.lon, a.lat)
     sc = nc_order.build_scene(P, out, 'naip', a.rebuild)
+    if a.scene_only:
+        return print('scene:', nc_order.paths(out)[3])
     f, _ = nc_order.dossier(P, out, sc, a.public_sample, a.refresh_facts)
     if a.film:
         return nc_order.film(out, a.public_sample)

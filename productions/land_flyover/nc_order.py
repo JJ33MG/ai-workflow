@@ -209,6 +209,7 @@ def main():
     ap.add_argument('--public-sample', action='store_true', help='no road name and no value or tax in the video (a home we publish)')
     ap.add_argument('--film', action='store_true'); ap.add_argument('--rebuild', action='store_true'); ap.add_argument('--refresh-facts', action='store_true')
     ap.add_argument('--keep-raw', action='store_true'); ap.add_argument('--no-sheet', action='store_true')
+    ap.add_argument('--scene-only', action='store_true', help='build and keep the scene and stop: enough for a still (hero_photo.py, free_still.py), no dossier')
     ap.add_argument('--view', default='--r 7 --pitch 36 --az 80 --fill 0.06', help='hero_photo.py camera for the picture on the sheet')
     ap.add_argument('--qa', metavar='ORDER_DIR', help='run qa.py on a finished order (used by --film)')
     a = ap.parse_args()
@@ -222,6 +223,8 @@ def main():
     else:
         ap.error('give --county and --parno, or --lat and --lon')
     sc = build_scene(P, out, a.photo, a.rebuild, a.keep_raw)
+    if a.scene_only:
+        return print('scene:', paths(out)[3])
     f, ov = dossier(P, out, sc, a.public_sample, a.refresh_facts)
     if a.film:
         return film(out, a.public_sample)

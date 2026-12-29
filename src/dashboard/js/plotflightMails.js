@@ -1,6 +1,6 @@
 // PlotFlight → block "Mails" (25 Dec): is the outreach on, what it still waits for, today's budget, the drafts Claude
 // read, and every answer or unknown message from hello@plotflight.com. Mail text is from strangers: only through h().
-import { act, ago, fold, h, stamp, statusPill, table } from "./core.js";
+import { act, ago, fold, h, stamp, state, statusPill, table, toast } from "./core.js";
 
 const API = "/api/plotflight/outreach";
 const MAIL = { draft: "Concept: nog na te lezen", held: "Vastgehouden", approved: "Klaar om te vertrekken" };
@@ -27,6 +27,15 @@ function feedPart(f) {
     h("div", { class: "actions" }, button("🔎 Zoek er nu 10", "find", { max: 10 })));
 }
 
+/** The still of their own land. Through fetch with the admin token: a plain <img> address would not carry it. */
+async function showStill(button, x) {
+  try {
+    const res = await fetch(`${API}/mails/${encodeURIComponent(x.id)}/still`, { headers: { authorization: `Bearer ${state.token}` } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    button.replaceWith(h("img", { src: URL.createObjectURL(await res.blob()), alt: x.caption, style: "display:block;width:100%;max-width:480px;height:auto" }));
+  } catch (err) { toast(`Mislukt: ${err.message}`); }
+}
+
 export function mailsBlock(v) {
   const t = v.totals, m = v.mailbox;
   const inbox = v.inbox.filter((x) => x.kind !== "auto_reply" || !x.handledAt);
@@ -39,7 +48,7 @@ export function mailsBlock(v) {
     table(["Vandaag", "Verstuurd", "Bounces", "Antwoorden", "Afgemeld", "Klachten", "Wachtrij"], [h("tr", {},
       h("td", {}, `${v.today.used} van ${v.today.cap} (opwarmdag ${v.today.day})`), h("td", {}, t.sent), h("td", {}, `${t.hardBounces} hard, ${t.softBounces} zacht`),
       h("td", {}, t.replies), h("td", {}, t.unsubscribes), h("td", {}, t.complaints), h("td", {}, v.queue))]),
-    v.ab ? h("p", { class: "flush muted" }, `Met voorbeeldbeeld: ${half(v.ab.still)} · zonder: ${half(v.ab.plain)}. Dezelfde tekst; pas na honderden mails zegt het verschil iets.`) : null,
+    v.ab ? h("p", { class: "flush muted" }, `Met voorbeeldbeeld: ${half(v.ab.still)} · zonder: ${half(v.ab.plain)}${v.ab.own ? ` · met hun eigen perceel: ${half(v.ab.own)}` : ""}. De eerste twee hebben dezelfde tekst; pas na honderden mails zegt het verschil iets.`) : null,
     h("p", { class: "flush muted" }, `Mailbox: ${m.login ? (m.login.ok ? `inloggen lukt (${ago(m.login.at)} getest)` : `inloggen mislukt: ${m.login.error}`) : "nog niet getest"} · inbox gelezen: ${ago(m.inboxReadAt)}${m.inboxError ? ` (${m.inboxError})` : ""} · postadres: ${v.settings.postalAddress || "ontbreekt"}`),
     h("div", { class: "actions" },
       v.settings.enabled ? button("⏹ Uitzetten", "settings", { enabled: false }) : button("▶ Aanzetten", "settings", { enabled: true }, "Mails aanzetten? Er vertrekt pas iets als er niets meer in de lijst hierboven staat."),
@@ -61,6 +70,7 @@ export function mailsBlock(v) {
         x.issues.length ? h("ul", {}, ...x.issues.map((i) => h("li", {}, i))) : null,
         h("p", { class: "flush" }, h("strong", {}, x.subject)),
         h("p", { class: "flush", style: "white-space:pre-wrap;overflow-wrap:anywhere" }, x.body),
+        x.own ? h("div", { class: "actions" }, h("button", { class: "btn btn-sm", onclick: (e) => showStill(e.currentTarget, x) }, "🖼 Bekijk het beeld van hun perceel")) : null,
         x.variant ? h("p", { class: "flush muted" }, x.caption ? `Met beeld, met dit onderschrift: ${x.caption}` : "Zonder beeld (andere helft van de test)") : null,
         h("ul", {}, ...x.details.map((d) => h("li", {}, `${d.inMail}: `, /^https:\/\//.test(d.sourceUrl) ? h("a", { href: d.sourceUrl, target: "_blank", rel: "noopener noreferrer" }, "bron") : "bron ontbreekt"))),
         h("div", { class: "actions" }, button("Niet versturen", `mails/${encodeURIComponent(x.id)}/drop`, null, "Deze mail schrappen?"))))

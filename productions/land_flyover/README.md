@@ -152,6 +152,21 @@ python3 test_photo_grade.py
   (`hero_3200_b.jpg`, the hill reads better) `--r 6.4 --pitch 34 --az 212 --tx 45 --ty -212 --fill 0.06 --haze-top 0.15 --line 1.2` (no farm building near the camera).
 - Flat woods between houses (Bastrop, tried again 26 Dec from four sides) have no relief to carry a picture: from any angle it stays a map. Not a hero.
 
+## The broker's own listing in a cold mail (`mail_still.py`, 29 Dec)
+
+```
+python3 nc_order.py --county Bertie --parno 6838608632 --photo state --scene-only --out out/own_x/   # scene only, no dossier
+python3 us_order.py ... --scene-only                                                                 # several parcels: id1+id2+id3
+python3 mail_still.py own_x out/own_x/ --r 5.4 --pitch 50 --az 100                                   # full.jpg + mail.jpg (960 px, <= 150 KB)
+```
+
+- Only a parcel proven by the listing page (tax id, map or coordinates) with official acres within 3% of the listed ones;
+  the wrong parcel is worse than no picture. Upload: `POST /api/plotflight/outreach/mails/:id/still` (admin) with
+  `{ jpegBase64, place, listedAcres, officialAcres, parcelIds, proof, placed }`; `DELETE` takes it off again. The mail goes
+  back to unread, so somebody looks at the picture before it leaves.
+- Lay the outline over the listing's own map. Near Shawmut (Wheatland County, Montana) the state parcel layer lies about
+  65 m west of the fence, road and canal on the aerial photo: `--shift=68,-3` and `placed: "listing_map"` (the caption says so).
+
 ## Film look v2 (`film_v2.py`, `scene_v2.html`; the default since 25 Dec)
 
 The owner on the first film: make it look better, explain every fact properly, and it must look as if a person put it
