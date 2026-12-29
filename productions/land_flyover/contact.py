@@ -1,4 +1,4 @@
-"""Contact sheet for one order: 16:9 at 8 moments, 9:16 at 4, square at 3, the 5 stills, the teaser start, the PDF.
+"""Contact sheet for one order: 16:9 at 8 moments, 9:16 at 4 (at every moment when there is no square film), square at 3, the 5 stills, the teaser start, the PDF.
 A film look v2 order (overlay.json has "film") is sampled in the middle of its moments, so every text is on the sheet.
 A public sample (overlay.json says so) gets no PDF on its contact sheet: the sheet is private (address, parcel key).
 usage: python3 contact.py <orderDir>"""
@@ -25,7 +25,12 @@ if os.path.exists(ovp):
 W = 1920; rows = []
 for i in range(0, len(T16), 4):
     rows.append([grab('flyover_16x9.mp4', t, (480, 270)) for t in T16[i:i + 4]])
-rows.append([grab('flyover_9x16.mp4', t, (216, 384)) for t in T9] + [grab('flyover_square.mp4', t, (300, 300)) for t in TSQ] + [grab('teaser_9x16.mp4', 0.5, (216, 384))])
+has = lambda n: os.path.exists(os.path.join(D, n))
+if has('flyover_square.mp4') or not os.path.exists(ovp):
+    rows.append([grab('flyover_9x16.mp4', t, (216, 384)) for t in T9] + [grab('flyover_square.mp4', t, (300, 300)) for t in TSQ] + [grab('teaser_9x16.mp4', 0.5, (216, 384))])
+else:                                   # wide and tall only (--only land,port): every moment in the tall film too
+    for i in range(0, len(T16), 8):
+        rows.append([grab('flyover_9x16.mp4', t, (236, 420)) for t in T16[i:i + 8]])
 st = [Image.open(os.path.join(D, 'stills', f'still_{i}.jpg')).resize((384, 216)) for i in range(1, 6)]
 rows.append(st)
 pdfp = os.path.join(tmp, 'pdf')

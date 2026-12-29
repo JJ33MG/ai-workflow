@@ -4,7 +4,7 @@ sheet.json: {title, sub, hero, map, slope, map_caption, rows: [[label, value, so
              optional: page ("Letter" | "A4"), hero_caption}
 Image paths are absolute. The page is checked to fit on one page (fails otherwise).
 """
-import json, sys, os, subprocess, html, tempfile
+import json, sys, os, subprocess, html, re, tempfile
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -15,7 +15,8 @@ S, OUT = json.load(open(sys.argv[1])), sys.argv[2]
 _bad = internal_words(' | '.join([S['title'], S['sub'], S['disclaimer'], S['map_caption'], S.get('hero_caption') or ''] + [x for r in S['rows'] for x in r]))
 if _bad:
     sys.exit(f'internal wording on a customer sheet: {_bad}')
-_nl = PHRASES.findall(' | '.join(x for r in S['rows'] for x in r))
+NL = S.get('lang') == 'nl'            # a Dutch order (dutch.py)
+_nl = [] if NL else PHRASES.findall(' | '.join(x for r in S['rows'] for x in r))
 if _nl:
     sys.exit(f'Dutch wording on an English sheet: {_nl}')
 work = tempfile.mkdtemp(prefix='pfsheet_')
@@ -23,14 +24,20 @@ hero = os.path.join(work, 'hero.jpg')
 Image.open(S['hero']).convert('RGB').resize((1200, 675)).save(hero, quality=88)
 mp = os.path.join(work, 'map.jpg'); Image.open(S['map']).convert('RGB').resize((900, 900)).save(mp, quality=88)
 sl = os.path.join(work, 'slope.png'); im = Image.open(S['slope']); im.thumbnail((900, 900)); im.save(sl)
-tr = '\n'.join(f"<tr><th>{html.escape(a)}</th><td>{html.escape(b)}<div class='src'>{html.escape(c)}</div></td></tr>" for a, b, c in S['rows'])
+def cell(t):
+    """A Dutch sheet keeps a figure with its unit, and "P-score", on one line."""
+    t = html.escape(t)
+    return re.sub(r'(?<![\w-])[PG]-score|\d (?:m²|ha|km|m)(?!\w)', lambda m: f'<span style="white-space:nowrap">{m[0]}</span>', t) if NL else t
+
+
+tr = '\n'.join(f"<tr><th>{html.escape(a)}</th><td>{cell(b)}<div class='src'>{html.escape(c)}</div></td></tr>" for a, b, c in S['rows'])
 n = len(S['rows'])
 A4 = str(S.get('page') or 'Letter').upper() == 'A4'
 PW, PH, PXW, PXH = ('8.27in', 'A4', 794, 1123) if A4 else ('8.5in', 'Letter', 816, 1056)
-hero_cap = S.get('hero_caption') or '3D view from the flyover (terrain 1.3× exaggerated)'
+hero_cap = S.get('hero_caption') or ('3D-beeld uit de film' if NL else '3D view from the flyover (terrain 1.3× exaggerated)')
 fs = 8.0 if n <= 16 else 7.4
 pad = 3.3 if n <= 16 else 2.6
-page = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+page = f"""<!DOCTYPE html><html{' lang="nl"' if NL else ''}><head><meta charset="utf-8"><style>
 @page {{ size: {PH}; margin: 0; }}
 body {{ margin: 0; font-family: Inter, sans-serif; color: #17191c; width: {PW}; }}
 .wrap {{ padding: 0.38in 0.5in 0.2in; }}
@@ -52,10 +59,10 @@ td {{ padding: {pad}pt 0; border-top: 0.6pt solid #e3e5e8; }}
 <div class="imgs">
 <figure><img src="hero.jpg"><figcaption>{html.escape(hero_cap)}</figcaption></figure>
 <figure><img src="map.jpg"><figcaption>{html.escape(S['map_caption'])}</figcaption></figure>
-<figure><img class="contain" src="slope.png"><figcaption class="key">Slope<i style="background:#78be6e"></i>&lt;15%<i style="background:#f0c85a"></i>15–30%<i style="background:#d76e50"></i>30%+</figcaption></figure>
+<figure><img class="contain" src="slope.png"><figcaption class="key">{"Helling" if NL else "Slope"}<i style="background:#78be6e"></i>&lt;15%<i style="background:#f0c85a"></i>15–30%<i style="background:#d76e50"></i>30%+</figcaption></figure>
 </div>
 <table>{tr}</table>
-<div class="disc"><b>Disclaimers.</b> {html.escape(S['disclaimer'])}</div>
+<div class="disc"><b>{'Voorbehoud.' if NL else 'Disclaimers.'}</b> {cell(S['disclaimer'])}</div>
 </div></body></html>"""
 open(os.path.join(work, 'sheet.html'), 'w').write(page)
 js = f"""const {{chromium}}=require('playwright');(async()=>{{const b=await chromium.launch();const p=await b.newPage({{viewport:{{width:{PXW},height:{PXH}}}}});

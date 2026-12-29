@@ -17,9 +17,12 @@ from public_sample import sample_leaks
 from film_v2 import film_issues
 
 D = sys.argv[1]
+ONLY = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None       # an order of some formats: only those are asked for, checked just as strictly
 fails, warns, rep = [], [], {}
 VIDS = {'flyover_16x9.mp4': (1920, 1080, 46), 'flyover_9x16.mp4': (1080, 1920, 46), 'flyover_square.mp4': (1080, 1080, 46),
         'flyover_16x9_send.mp4': (1920, 1080, 46), 'flyover_9x16_send.mp4': (1080, 1920, 46), 'teaser_9x16.mp4': (1080, 1920, 15)}
+if ONLY:
+    VIDS = {n: v for n, v in VIDS.items() if n.split('_')[1].split('.')[0] in [{'land': '16x9', 'port': '9x16', 'sq': 'square'}[o] for o in ONLY] and not n.startswith('teaser')}
 
 
 def probe(p):
@@ -69,7 +72,7 @@ for name, (w, h, dur) in VIDS.items():
     if name.endswith('_send.mp4') and r['mb'] > 30: fails.append(f'{name}: {r["mb"]} MB > 30')
     rep[name] = r
 
-for fmt in ('land', 'port', 'sq'):
+for fmt in ONLY or ('land', 'port', 'sq'):
     p = os.path.join(D, f'checks_{fmt}.json')
     if not os.path.exists(p):
         fails.append(f'checks_{fmt}.json missing'); continue
@@ -120,6 +123,13 @@ if os.path.exists(ovp):
                              'built_up': ov['film'].get('built_up'), 've': ov['film'].get('ve'), 'broken': bad}
         for b in bad:
             fails.append(f'film rule: {b}')
+    # 29 Dec: a Dutch order: no English word on film or sheet, every figure the same as in the English texts of these facts
+    rep['lang'] = ov.get('lang') or 'en'
+    if rep['lang'] == 'nl' and os.path.exists(pdf):
+        import dutch
+        bad = dutch.sheet_issues(pdf, f, f['country'])
+        rep['dutch'] = {'texts': len(dutch.be.overlay_texts(ov)), 'rows': len({'BE': dutch.be, 'NL': dutch.nl}[f['country']].sheet_rows(f)), 'broken': bad}
+        fails += bad
 
 out = {'pass': not fails, 'fails': fails, 'warnings': warns, 'files': rep}
 json.dump(out, open(os.path.join(D, 'qa.json'), 'w'), indent=1)

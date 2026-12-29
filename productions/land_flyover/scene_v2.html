@@ -28,6 +28,7 @@
   #gfx .case { fill: none; stroke: rgba(0,0,0,.5); stroke-linecap: round; stroke-linejoin: round; }
   #gfx .line { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
   #gfx .front { fill: none; stroke: #ffc94a; stroke-linecap: round; stroke-linejoin: round; }      /* the frontage edge: amber, so it is not the outline */
+  body.gold #gfx .front { stroke: #ff6a13; }      /* a golden outline (query olg): the frontage edge in orange, so the two stay apart */
   #txt { position: absolute; left: var(--ml); bottom: var(--mb); width: var(--tw); }
   .m { position: absolute; left: 0; bottom: 0; width: 100%; opacity: 0; will-change: opacity;
        text-shadow: 0 1px 3px rgba(0,0,0,.5), 0 0 24px rgba(0,0,0,.4); }
@@ -81,6 +82,7 @@ const VE = P.has('ve') ? +P.get('ve') : 1.0;                   // vertical exagg
 document.body.classList.add(FMT);
 if (CLEAN) document.body.classList.add('clean');
 if (P.get('still')) document.body.classList.add('still');
+if (+P.get('olg') > 0) document.body.classList.add('gold');
 document.body.style.setProperty('--w', W + 'px');
 document.body.style.setProperty('--h', H + 'px');
 const U = PORT ? 1.42 : SQ ? 0.92 : 1.0;
@@ -102,7 +104,7 @@ for (const m of MOMENTS) {
   if (m.k) d.appendChild(el('div', 'k', m.k));
   d.appendChild(el('div', 'v' + (m.id === 'summary' ? ' sum' : m.v.length > 26 ? ' xlong' : m.v.length > 13 ? ' long' : ''), m.v));
   if (m.s) d.appendChild(el('div', 's' + (m.s.includes('\n') ? ' list' : ''), m.s));
-  if (m.src) d.appendChild(el('div', 'src', (m.src_plain ? '' : 'Source: ') + m.src));
+  if (m.src) d.appendChild(el('div', 'src', (m.src_plain ? '' : ov.lang === 'nl' ? 'Bron: ' : 'Source: ') + m.src));
   $('txt').appendChild(d); m.el = d;
 }
 ov.credit.forEach((line, i) => { if (i) $('credit').appendChild(document.createElement('br')); $('credit').appendChild(document.createTextNode(line)); });
@@ -195,7 +197,7 @@ const uniforms = {
   lvlHalf: { value: new THREE.Vector3(meta.levels[0].half, meta.levels[1].half, meta.levels[2].half) },
   maskHalf: { value: meta.mask ? meta.mask.half : 1 },
   polyV: { value: polyV }, polyN: { value: NP }, polyR: { value: RP },
-  fill: { value: 0 }, tGentle: { value: 0 }, tFlood: { value: 0 }, lineK: { value: 1 }, spot: { value: CLEAN ? 0 : (film.spot || 0) },
+  fill: { value: 0 }, tGentle: { value: 0 }, tFlood: { value: 0 }, lineK: { value: 1 }, lineGold: { value: +(P.get('olg') || 0) }, spot: { value: CLEAN ? 0 : (film.spot || 0) },
   fogCol: { value: HAZE }, fogNear: { value: 2500 }, fogFar: { value: 9000 },
   sunDir: { value: new THREE.Vector3(-0.45, 0.8, 0.35).normalize() },
 };
@@ -238,7 +240,7 @@ const mat = new THREE.ShaderMaterial({
     uniform sampler2D tex0, tex1, tex2, mask, mask2; uniform vec3 lvlHalf; uniform float maskHalf;
     uniform float tNature, tPre, tZones, spot; uniform vec3 zc0, zc1;
     uniform vec2 polyV[32]; uniform int polyN; uniform float polyR;
-    uniform float fill, tGentle, tFlood, lineK, fogNear, fogFar; uniform vec3 fogCol, sunDir;
+    uniform float fill, tGentle, tFlood, lineK, lineGold, fogNear, fogFar; uniform vec3 fogCol, sunDir;
     varying vec2 vXY; varying vec3 vN; varying float vDist, vPx;
     const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
     #ifdef H3D
@@ -341,7 +343,7 @@ const mat = new THREE.ShaderMaterial({
           if (((a.y > gXY.y) != (b.y > gXY.y)) && (gXY.x < (b.x - a.x) * (gXY.y - a.y) / (b.y - a.y) + a.x)) inside = !inside;
         }
       }
-      float lw = 1.25 * lineK;
+      float lw = 1.25 * lineK * (1.0 + 0.35 * lineGold);
       float core = 1.0 - smoothstep(1.5 * lw * px, 2.6 * lw * px, dmin);
       float rim = (1.0 - smoothstep(2.6 * lw * px, 5.4 * lw * px, dmin)) * 0.38;
       if (inside) {
@@ -365,7 +367,7 @@ const mat = new THREE.ShaderMaterial({
       }
       col *= 1.0 - spot * smoothstep(1.8 * polyR, 5.0 * polyR, rc);      // a small lot between houses: the surroundings step back a little
       col = mix(col, col * 0.32, rim);
-      col = mix(col, vec3(1.0, 0.95, 0.74), core);
+      col = mix(col, mix(vec3(1.0, 0.95, 0.74), vec3(1.0, 0.77, 0.16), lineGold), core);
       float f = smoothstep(fogNear, fogFar, vDist);
       col = mix(col, fogCol, f * 0.55);
       gl_FragColor = vec4(col, cover);

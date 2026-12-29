@@ -182,7 +182,7 @@ def sheet(f, out, sc, view_args, private_mark=False):
     return pdf
 
 
-def film(kad, out, public_sample, look=None):
+def film(kad, out, public_sample, look=None, lang='en', only=None):
     """The full order (three videos, copies, teaser, stills, sheet, QA) through make_order.main(), on the kept scene.
     Replaced for this run only, as in be_order.film(): the Texas parcel lookup, imagery plan and elevation lists
     (the scene is already built, --reuse), the UTM zone, the facts, the film's texts, the masks, the privacy check,
@@ -225,6 +225,8 @@ def film(kad, out, public_sample, look=None):
     v2 = film_v2_module()
     if v2 is not None:
         use_dutch_film(v2)
+    if lang == 'nl':
+        make_order.SCENE_QS += be_order.LINE_NL
     run0 = make_order.run
 
     def run(cmd, **kw):
@@ -248,19 +250,25 @@ def film(kad, out, public_sample, look=None):
             return subprocess.run(cmd, *a, **k)
     make_order.subprocess = Sub()
     sys.argv = (['make_order.py', '--prop-id', f['kad'], '--county', 'NL', '--out', out, '--reuse', '--keep'] + (['--public-sample'] if public_sample else [])
-                + (['--look', look] if look else []))
+                + (['--look', look] if look else []) + (['--only', only] if only else []))
     make_order.main()
+    if only:                                # some formats only: make_order.main() stops after the render, the sheet and the check still follow
+        make_order.run([sys.executable, os.path.join(HERE, 'make_sheet.py'), be_order.order_sheet(nl, f, out, work, build, sc), os.path.join(out, 'property_sheet.pdf')])
+        sys.exit(subprocess.run([sys.executable, os.path.abspath(__file__), '--qa', out, '--out', out, '--only', only]).returncode)
 
 
-def qa(out):
+def qa(out, only=None):
     """qa.py on a Dutch order: the same rules, with the figures checked against the Dutch facts."""
     import runpy
+    if json.load(open(os.path.join(out, 'overlay.json'))).get('lang') == 'nl':        # the order says itself in which language it is
+        import dutch
+        dutch.use('NL')
     v2 = film_v2_module()
     if v2 is not None:
         use_dutch_film(v2)
     import public_sample
     public_sample.sample_leaks = nl.sample_leaks        # qa.py imports it by name
-    sys.argv = ['qa.py', out]
+    sys.argv = ['qa.py', out] + (['--only', only] if only else [])
     runpy.run_path(os.path.join(HERE, 'qa.py'), run_name='__main__')
 
 
@@ -277,9 +285,11 @@ def main():
     ap.add_argument('--view', default='--r 6 --pitch 62 --az 200', help='hero_photo.py camera for the picture on the sheet')
     ap.add_argument('--turn', default='', help='film a shot from another side, e.g. "D=45" (degrees clockwise), when its text lies on a farmyard or a pale field')
     ap.add_argument('--qa', metavar='ORDER_DIR', help='run qa.py on a finished Dutch order (used by --film)')
+    ap.add_argument('--lang', choices=['en', 'nl'], default='en', help='the language of the film and the sheet (dutch.py); overlay.json then says so and qa.py checks it')
+    ap.add_argument('--only', help='with --film: only these formats, e.g. land,port (no square, no teaser); the sheet and the check still follow')
     a = ap.parse_args()
     if a.qa:
-        return qa(os.path.abspath(a.qa))
+        return qa(os.path.abspath(a.qa), a.only)
     TURN.update({k.strip(): float(v) for k, v in (x.split('=') for x in a.turn.split(',') if x)})
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
     kad = a.kad
@@ -290,11 +300,16 @@ def main():
         kad = nl.parcel_at(*Transformer.from_crs(4326, nl.EPSG_RD, always_xy=True).transform(a.lon, a.lat))
     kad = nl.parse_kad(kad)['text']
     sc = build_scene(kad, out, a.rebuild, a.keep_raw)
+    if a.lang == 'nl':
+        import dutch
+        gj = os.path.join(paths(out)[1], 'geo.json')
+        dutch.DATE = os.path.getmtime(gj) if os.path.exists(gj) and not a.refresh_facts else None       # the day the registers were asked, not the day of the render
+        dutch.use('NL')
     if a.buildings:
-        be_order.raise_buildings(paths(out)[1], paths(out)[3], 'nl')
+        be_order.raise_buildings(paths(out)[1], paths(out)[3], 'nl', a.lang)
     f, ov = dossier(kad, out, sc, a.public_sample, a.refresh_facts)
     if a.film:
-        return film(kad, out, a.public_sample, a.look)
+        return film(kad, out, a.public_sample, a.look, a.lang, a.only)
     if not a.no_sheet:
         print('sheet:', sheet(f, out, sc, a.view.split(), a.public_sample and nl.is_home(f)))
     print('scene:', paths(out)[3])

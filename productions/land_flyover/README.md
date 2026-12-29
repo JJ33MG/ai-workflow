@@ -260,6 +260,20 @@ and `nl_pdok.py` is plain English, a kicker is in one language, a Dutch term sta
 can look the thing up with it, and `fact_check()` fails a film (so also `qa.py`) with Dutch outside brackets
 (`film_dutch()`), in any text, label, source line or credit. An unknown zone or crop reads "another zone (<the plan's words>)".
 
+**In Dutch** (29 Dec, `dutch.py`, `test_dutch.py`): `--lang nl` on `be_order.py` and `nl_order.py` writes every word of the film and the
+sheet in Dutch (default `en`, which stays as it was). `dutch.use('BE'|'NL')` puts the Dutch moments, credits, sheet rows, title and
+disclaimer in the place of the English ones for that process; Flanders keeps its own terms (gewestplan, RUP, kadasterplan, bodemattest),
+the Netherlands its own (bestemmingsplan, kadastrale kaart, NAP). `overlay.json` and `sheet.json` say `"lang": "nl"`, so `qa.py` and
+`remake_sheet.py` know it by themselves. `qa.py` then also fails on an English word or number notation on the film or in the PDF, on a row
+that is not printed as the facts give it, and on any figure that differs from the English texts of the same `facts.json`. A Dutch film
+has a thicker golden outline (`&olg=1`, clear beside a pale road) with the road frontage in orange. The flood card still says it is not the
+P-score or G-score, and the sheet that it does not fulfil the seller's information duty. The free still: `free_still.py --lang nl` (Dutch watermark, golden outline).
+`--only land,port` with `--film` makes the wide and tall film, the sheet and the check without the square film and the teaser.
+
+```
+python3 be_order.py --capakey 45027B0059/00B000 --out out/be_zwalm_meadow_nl --film --lang nl --only land,port
+```
+
 Blanco, Llano, Brewster, Gregg, Gillespie and Hale were filmed again with it on 26 Dec (QA PASS). Bastrop still carries
 the old figure in its film and sheet until it is made again.
 
@@ -373,7 +387,7 @@ python3 test_be_flanders.py
   postcode, parcel key, price). `test_be_flanders.py` fails when one of the replaced names is gone.
 - Language and units: English, metric (m², ha, m, km), the official Dutch term beside its English gloss ("Farmland of
   landscape value" / "landschappelijk waardevolle agrarische gebieden"). A zone we have no gloss for is shown in Dutch
-  only. The code has no locale switch; a Dutch film would be a second set of texts in `be_flanders.py`.
+  only. For a film and a sheet in Dutch: `--lang nl` (see "In Dutch" below).
 - Scene: Lambert 72 sources, warped to UTM 31N by `prep.py`. The photo is fetched pixel for pixel at 15 cm for the
   near texture (8192 px over 1.24 km = 15.1 cm a texel), 0.6 m for the middle and ~3 m for the far one. The GeoTIFFs
   carry the name ending `prep.py` globs for (`*.jp2`); GDAL reads them by content.

@@ -31,6 +31,9 @@ def remake(slug):
         import be_flanders, nl_pdok
         m = {'BE': be_flanders, 'NL': nl_pdok}[f['country']]
         s = json.load(open(kept))
+        if s.get('lang') == 'nl':           # a Dutch sheet stays Dutch
+            import dutch
+            dutch.use(f['country'])
         s.update(rows=m.sheet_rows(f), disclaimer=m.sheet_meta(f, 0)['disclaimer'])
         return write(slug, s, out)
     if f.get('country'):
