@@ -56,7 +56,7 @@ export function mergeNewcomers(old: Newcomer[], fresh: Newcomer[], now: Date): N
 export const NICHE_QUERIES: Record<Niche, { format: "short" | "medium" | "long"; queries: string[] }> = {
   whatif: { format: "short", queries: ["what if", "science explained", "simulation", "what would happen if", "how it works animation", "space facts", "physics explained", "earth facts"] },
   "the-sticks": { format: "short", queries: ["animated story", "stick figure animation", "cartoon family story", "story time animation", "funny animation kids", "relatable childhood animation"] },
-  "black-box-files": { format: "long", queries: ["history documentary", "the real reason why", "what happened to", "true story survival", "dark history", "geography explained", "engineering explained", "strange country", "ancient civilization", "ancient battle explained map"] },
+  "black-box-files": { format: "long", queries: ["how every died history", "most evil in history", "history documentary animated", "worst kings in history", "dark history", "how they died history", "most insane stories in history", "downfall of history", "what happened to history", "pirates history explained"] },
   routify: { format: "short", queries: ["road trip europe", "hidden places europe", "travel tips cheap", "van life europe", "places to visit europe", "travel mistakes europe"] },
 };
 export const PER_NICHE = 2;

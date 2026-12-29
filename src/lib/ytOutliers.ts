@@ -12,9 +12,9 @@ import { ytSplits } from "./youtubeCoach.js";
 export const NICHES = ["whatif", "the-sticks", "black-box-files", "routify"] as const;
 export type Niche = (typeof NICHES)[number];
 export const isNiche = (x: unknown): x is Niche => typeof x === "string" && (NICHES as readonly string[]).includes(x);
-export const NICHE_LABEL: Record<Niche, string> = { whatif: "What If", "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem" };
+export const NICHE_LABEL: Record<Niche, string> = { whatif: "What If", "the-sticks": "The Sticks", "black-box-files": "History's Bad Endings", routify: "RoamGem" };
 /** Its section in productions/LEARNINGS.md. */
-export const NICHE_HEADING: Record<Niche, string> = { whatif: "What If", "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem" };
+export const NICHE_HEADING: Record<Niche, string> = { whatif: "What If", "the-sticks": "The Sticks", "black-box-files": "History's Bad Endings", routify: "RoamGem" };
 /** The coach (lib/youtubeCoach.ts slug) that gets this niche's outliers; Black Box has no coach yet. */
 export const COACH_NICHE: Record<string, Niche> = { whatif: "whatif", sticks: "the-sticks", roamgem: "routify" };
 

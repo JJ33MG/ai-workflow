@@ -38,11 +38,11 @@ describe.skipIf(!url)("Agency Brain to-do (database)", async () => {
 
   it("the real providers give the Agency Brain group first, and a ticked decision is gone", async () => {
     const mine = TODO_PROVIDERS.filter((p) => p.module === "brainTodo");
-    const groups = await jarneTodoGroups(mine, { "decide-wild-logic": "done" });
+    const groups = await jarneTodoGroups(mine, { "decide-roamgem-ads": "done" });
     expect(groups[0]).toMatchObject({ business: COMPANY_ID, name: "Agency Brain", stopped: null, error: null });
     const bb = groups.find((g) => g.business === "black-box-files")!;
-    expect(bb.items.map((i) => i.id)).toEqual(["bb-wild-logic-3-voice"]);
-    expect(groups.find((g) => g.business === "roadgem")!.items.map((i) => i.id)).toEqual(["yt-roamgem-profile-link", "decide-roamgem-ads"]);
+    expect(bb.items.map((i) => i.id)).toEqual(["bb-rename"]);
+    expect(groups.find((g) => g.business === "roadgem")!.items.map((i) => i.id)).toEqual(["yt-roamgem-profile-link"]);
     expect(groups.every((g) => g.error === null)).toBe(true);
   });
 });

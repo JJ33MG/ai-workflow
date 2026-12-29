@@ -95,6 +95,6 @@ export async function newcomersNightly(_p: Record<string, unknown>, ctx: Pick<Ta
 const NICHE_ABOUT: Record<Niche, string> = {
   whatif: "short 'what if' science questions, really calculated, shown as simulations",
   "the-sticks": "short, funny, relatable animated family stories told by a child",
-  "black-box-files": "long documentaries (10-30 minutes) that answer one surprising question with maps, archive photos and drawings",
+  "black-box-files": "long animated history videos (10-30 minutes) about how notorious people from history met their end, told in drawn scenes with dry humour",
   routify: "short road trip stories and practical travel tips in Europe",
 };

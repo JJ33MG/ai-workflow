@@ -366,7 +366,7 @@ describe.skipIf(!url)("autopost", async () => {
     await keepVideo({ business: "whatif", title: "What If 3", videoUrl: V("w3"), note: "n" });
     await markPosted(V("w3"), "https://www.youtube.com/watch?v=whatif3");
     const text = await dailyOverviewText(new Date(), [{ videoUrl: V("c9"), title: "Clip 9", platform: "instagram", liveAt: new Date().toISOString() }]);
-    expect(text).toMatch(/The Black Box Files\n• vandaag niets online\n• volgende: YouTube .*Ash over Alaska 6/);
+    expect(text).toMatch(/History's Bad Endings\n• vandaag niets online\n• volgende: YouTube .*Ash over Alaska 6/);
     expect(text).toMatch(/What If\n• online: YouTube: What If 3/);
     expect(text).toMatch(/clipzss\n• online: Instagram: Clip 9/);
     expect(text).toMatch(/1 zelf goedgekeurd, 1 naar jou teruggestuurd/);
@@ -455,7 +455,7 @@ describe.skipIf(!url)("autopost", async () => {
     for (const u of [s13, l13]) await stranded(u);
     await autopostTask({}, { log }, await deps(), AFTERNOON);
     const q = (await uploadQueue(AFTERNOON)).find((c) => c.business === "black-box-files")!;
-    expect(q).toMatchObject({ label: "The Black Box Files", linked: true, slots: ["18:00"], waiting: 3, planned: 2 });
+    expect(q).toMatchObject({ label: "History's Bad Endings", linked: true, slots: ["18:00"], waiting: 3, planned: 2 });
     expect(q.next).toMatchObject({ title: "Flight 13 | long" });
     expect(pragueDay(new Date(q.next!.at))).toBe("2026-12-12, 18:00");
     expect(q.items.map((i) => i.title)).toEqual(["Flight 13 | long", "Flight 13 #shorts", "Flight 16 | long"]);

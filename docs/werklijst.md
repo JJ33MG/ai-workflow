@@ -9,7 +9,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 - [x] (29 dec) Eén keten per bedrijf op Vandaag, gedeeld scorebord in briefing en CEO-gesprek, Overleg eindigt in experiment of "niet doen", één onderwerpenlijst voor YouTube en SEO, Shorts dragen utm_medium=shorts, kostenpagina Zagreb-Split.
 - [x] (29 dec) RoamGem-reclame weer aan met alleen story-split-sorted; 8 oude advertenties uit; stopregels tellen alleen de nieuwe ronde. Eén bedrijf roept om de 6 uur het hele team op, dag en nacht.
-- [ ] Black Box lang: 2 proefjes van 45-60 s naar Jarne (uiterlijk 2 jan); pas na zijn ja en na 14 jan 8 lange video's (docs/youtube-blakeryan-dec-2026.md).
+- [ ] History's Bad Endings (was Black Box): proef keizer Qin (AI-beeld, ook zonder geluid te begrijpen) naar Jarne; na zijn ja de eerste lange video, daarna oude video's op privé en autopost weer aan. Haircut (Sticks, oude stijl) gaat niet meer online.
 - [ ] RoamGem: één lange praktische video van 8-10 min "Zagreb to Split Without Tolls" (elke afslag en prijs nagekeken, link naar de kostenpagina in de beschrijving; kijk eerst of het kanaal klikbare links mag); online 9 jan, minstens 20 bezoeken via de link op 23 jan, anders stoppen.
 - [ ] What If tot 5 jan: geen openingstests, format van 18-22 dec, 2 per dag; doel mediaan na 48 uur boven 800 (was 353 voor 23-27 dec).
 - [ ] 2 jan: proef van 45 s "It never stops" (What If, 3D) naar Jarne; na zijn ja 10 Shorts 5-14 jan, oordeel 17 jan (docs/youtube-doorbraak-dec-2026.md).

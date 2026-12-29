@@ -1,0 +1,89 @@
+# The Sticks: life lessons (season 3)
+
+Jarne, 29 Dec 2026: better-dressed stick figures, text bars on top, slightly 3D, better arms; and life lessons in a family
+instead of a family story line. Anyone may be the one who gets it wrong: Mum, Dad, the child, Grandma, the dog.
+Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry.py` (Mum, the spoon), `s3e2_potato.py` (Dad, the drawing).
+
+## Format
+1. **35-55 seconds**, 1080x1920, 30 fps, 10-13 shots.
+2. **One lesson, one small moment, one object.** The object carries the feeling (a spoon, a phone, a drawing) and comes back
+   at the end with its meaning turned round.
+3. **Somebody we love gets it wrong**, for a reason the viewer sees and the child does not. Nobody is a villain.
+4. **Hook in the first second**: the event, as a concrete line in Finn's words. Write five, pick one, use it as the title.
+   No title card, no logo (LEARNINGS.md: Shorts without a card had a median of 691 views, with one 57).
+5. **Show, then say it once.** The lesson is one plain line of a child, never advice ("I didn't know grown-ups say sorry too").
+   After that line no more explaining: a small joke ends it.
+6. **Mirror ending**: the last shot repeats the first with the roles swapped. It makes the viewer smile and the loop natural.
+7. Lines of at most 8 words, with real pauses. At least two shots without words.
+8. No laugh track and no music (as in the earlier seasons); rain, metal, footsteps, shaped noise.
+9. Our own family, our own stories. Never another channel's characters, script, layout or music.
+
+## Style bible (kit2.py, sets2.py)
+- **Figure**: round shaded head, black limbs, real clothes on top (sleeves with cuffs, folds inside the elbow, pockets,
+  buttons, trousers with a shadow side). Finn yellow shirt with a star, Mum green cardigan, Dad orange, Mia purple.
+- **Arms and legs** are two bones with an elbow or knee, solved to a target. `wLx/wLy` + `wL=1` pins a hand to a spot in
+  the world (floor, table, somebody's shoulder); `Lx/Ly` moves it with the body. `eL/eR` is the side of the elbow and glides.
+- **Movement** is springs, not straight tweens: it starts late, overshoots a little, settles. Body first, arm next, hand last.
+- **Hands**: rest, open, fist, point. A prop belongs to `held`, so it turns with the hand.
+- **Face**: brows carry the feeling, the eyes look at the subject BEFORE the body turns, blinks are automatic
+  (`blink=False` in a fright). Mouths follow the loudness and brightness of the real voice track.
+- **Depth**: wall, furniture, actors and foreground move at different speeds; one light over the whole picture (warm pool, plum
+  shade), soft contact shadows, slight paper grain. Kitchen warm, outside blue, under the table dark with a warm pool.
+- **Camera**: never still, but slow. A spring glide inside a shot, or a hard cut with `cuts=[(t, {...})]`. Never glide past a
+  headless body: cut instead.
+- **Text bar**: cream note, speaker's colour on the left, the speaker's own small head talking along; y 205-420, at most two
+  lines. Nothing important behind it and nothing important below y 1500 (YouTube's title).
+
+- **Together**: `embrace(c, t, big, small)` draws a hug in the order in which arms cross; `kneel(face)` brings a grown-up down to a
+  child. Recipe in s3e2 `s12`: arms wide, two real steps, lean in, a squeeze (`creases`), a few pats. `joy=1` = eyes shut with
+  laughing, `tongue=1` = working hard. Both must be in the actor's `start` to be used in a key.
+- **Holding paper**: elbow DOWN for an arm that reaches sideways (`eL=-1` on the left, `eR=1` on the right), else it covers the paper.
+- **Places**: kitchen, under the table, street, living room (`living`, with `wall=` for frames), hallway (`hallway`). Things: `paper`
+  with a drawing, `paper_ball`, `frame`, `crayon_box`, `basket`, `mug`, `car`, `splash(..., hit=x)` (stops on whoever stands at x).
+
+## Checklist (everything twice)
+- [ ] Hook line is the event, in the first second; five hooks written in the episode's docstring
+- [ ] Contact sheet (1 frame a second) read by somebody who does not know the story: is it clear?
+- [ ] Every shot at full size: spelling, hands holding their prop, bar covers no head, no bun, no prop
+- [ ] At least three rows of 8 consecutive frames at the big gestures: no popping elbow, no loose hand, feet on the floor
+- [ ] A hand on somebody else shows its own sleeve (otherwise it reads as that person's own hand)
+- [ ] No half-closed eyes in a fright
+- [ ] Lip sync measured: mouth area against loudness, best match at lag 0
+- [ ] -18 to -11 LUFS, true peak <= -1 dBTP, no tone of 0.6 s (`longestTone` in src/lib/videoCheck.ts)
+- [ ] Description: exactly 3 hashtags, no link to RoamGem
+
+## Running
+Needs the TTS environment (productions/tts), ffmpeg, `skia-python` and its system library libEGL (`apt-get install libegl1`).
+
+    python s3e1_sorry.py sheet out.jpg 0 1.2 5        # stills at these seconds (3 or fewer = large)
+    python s3e1_sorry.py out.mp4                      # full render, 2 processes; also writes out.srt
+
+A new episode = LINES (voice), one function per shot, SHOTS (order and air). Copy s3e1_sorry.py.
+
+## Twenty ideas (none repeats an episode of season 1 or 2)
+| # | Who gets it wrong | Title (= first line) | Moment | Lesson, shown |
+|---|---|---|---|---|
+| 1 | Dad | Dad said "in a minute" eleven times. | Finn counts them on the fridge; Dad finds the tally, then Finn says "in a minute" back | A minute is long when you are small |
+| 2 | Mum | Mum missed my goal. She was filming it. | The phone shows only grass; next match the phone stays in her bag | Look with your eyes |
+| 3 | Dad | Dad cheated at snakes and ladders. | He lets Finn win, Finn notices and is hurt; they play again for real and Finn loses, happily | Being taken seriously beats winning |
+| 4 | Finn | I told Dad I hated him. | He still cuts the crusts off next morning; Finn puts a note in Dad's lunch | Love does not stop when you are angry |
+| 5 | Grandma | Grandma called me by Dad's name. | Finn corrects her, sees her face, next time he just answers | Sometimes kind is better than right |
+| 6 | Dog | Biscuit ate my homework. Really. | Nobody believes him because of an old fib; the evidence comes out of the dog bed | Trust is slow to earn back |
+| 7 | Mum | Mum threw away my best stone. | To her a stone, to him the day at the sea; she searches the bin with a torch | Small things can be big |
+| 8 | Dad | Dad wouldn't ask for directions. | Forty minutes round the same roundabout; Finn asks a lady with a dog | Asking for help is quick |
+| 9 | Mia | My sister read my diary out loud. | She stops laughing at the page about her; she gives him her own diary to read | You owe the same courage back |
+| 10 | Finn | I broke Grandpa's watch. | He hides it for a week; Grandpa says it had stopped years ago | The secret weighed more than the watch |
+| 11 | Mum | Mum said she was fine. | She says it to the shelf, the bill, the phone; Finn falls and says "I'm fine" in her voice | Children copy how you hide it |
+| 12 | Dad | MADE (s3e2, the drawing is of Dad): Dad laughed at my drawing. | He thought the horse was a potato; the "potato" ends up framed at his work | Ask what it is before you laugh |
+| 13 | Dog | Biscuit growled at me. | Finn pulled him from his basket; next day Finn sits beside it and waits | Everybody has a "no" |
+| 14 | Grandma | Grandma's soup was terrible. | Everyone lies, so she makes it every Sunday; Finn says it kindly and they cook together | Honest can be gentle |
+| 15 | Finn | I didn't invite Leo. | "There wasn't room"; there is an empty chair at the table; they carry him a slice of cake | Leaving someone out is a thing you do |
+| 16 | Mum | Mum did my school project. | It wins; Finn stands beside a prize that isn't his; his own crooked volcano erupts at home | Help is not doing it for them |
+| 17 | Dad | Dad shouted at a man in a car. | The man is Finn's new teacher; Dad walks up at the school gate and says sorry first | You never know who it is |
+| 18 | Mia | Mia said crying is for babies. | Finn holds it in all day; at night he hears her through the wall and brings Biscuit | Everybody cries somewhere |
+| 19 | Finn | I wanted Leo's bike. | He borrows Leo's life for an afternoon: big house, nobody home | You only see the bike |
+| 20 | Everyone | We all said "not me". | Mud on the sofa; one after another they have mud on their shoes, the dog is clean | Say "me" first |
+
+Existing topics, do not repeat: Dad's lost job, dinner, my hero, sleepover, Mum can't sleep, Dad early, five minutes late, crush,
+heartbreak, tooth, Grandma's visit, power cut, balloon, lost in the shop, bike lesson, school play, swallowed gum, Mum's present, sick
+dog, 47 photos, Dad's cake, broken mug, first school day, haircut, missed midnight, Dad at 5 AM.

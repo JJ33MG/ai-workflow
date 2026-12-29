@@ -10,7 +10,7 @@ export type Autonomy = Record<string, Record<string, boolean>>;
 
 /** The rows the dashboard shows: each business with the platforms the Brain posts to itself. */
 export const AUTONOMY_ROWS: { business: string; label: string; platforms: string[] }[] = [
-  { business: "black-box-files", label: "The Black Box Files", platforms: ["youtube"] },
+  { business: "black-box-files", label: "History's Bad Endings", platforms: ["youtube"] },
   { business: "whatif", label: "What If", platforms: ["youtube"] },
   { business: "the-sticks", label: "The Sticks", platforms: ["youtube"] },
   { business: "routify", label: "RoamGem", platforms: ["youtube", "instagram", "facebook"] },

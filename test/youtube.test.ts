@@ -41,6 +41,9 @@ describe("youtube: linking and what is sent", () => {
     const links = { UC1: { title: "The Sticks", refresh: {} }, UC2: { title: "The Black Box Files", refresh: {} } };
     expect(channelFor("the-sticks", links)).toBe("UC1");
     expect(channelFor("black-box-files", links)).toBe("UC2");
+    // 29 Dec: renamed to History's Bad Endings; both names stay ours
+    expect(channelFor("black-box-files", { UC2: { title: "History's Bad Endings" } })).toBe("UC2");
+    expect(businessForChannel("History’s Bad Endings")).toBe("black-box-files");
     // 8 Dec: the fifth channel, What If (any name with "what if" in it), Science & Technology
     expect(channelFor("whatif", { UC5: { title: "What If Lab" } })).toBe("UC5");
     expect(businessForChannel("What If Lab")).toBe("whatif");

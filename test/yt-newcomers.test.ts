@@ -43,11 +43,11 @@ describe("young channels", () => {
   });
 });
 
-const steady = (id: string, views = 9000, q = "history documentary") => newcomer(ch(id, 30, 100_000), [1, 4, 8, 12, 20].map((d) => vid(`${id}${d}`, d, views, 1500)), [q], NOW)!;
+const steady = (id: string, views = 9000, q = "dark history") => newcomer(ch(id, 30, 100_000), [1, 4, 8, 12, 20].map((d) => vid(`${id}${d}`, d, views, 1500)), [q], NOW)!;
 
 describe("examples for our own channels", () => {
   it("steadily watched, active, right format and niche; one lucky hit is no example", () => {
-    const hit = newcomer(ch("hit", 30, 100_000), [vid("h", 1, 90_000), ...[2, 3, 4, 5].map((d) => vid(`p${d}`, d, 5000))], ["history documentary"], NOW)!;
+    const hit = newcomer(ch("hit", 30, 100_000), [vid("h", 1, 90_000), ...[2, 3, 4, 5].map((d) => vid(`p${d}`, d, 5000))], ["dark history"], NOW)!;
     const l = [steady("ok"), steady("weak", 140), steady("other", 9000, "cooking"), hit];
     expect(examplesFor("black-box-files", l).map((c) => c.id)).toEqual(["ok"]);
     expect(examplesFor("whatif", l)).toEqual([]);

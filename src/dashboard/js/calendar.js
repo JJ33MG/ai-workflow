@@ -3,7 +3,7 @@
 import { api, empty, fill, h } from "./core.js";
 
 const BIZ = {
-  "black-box-files": ["✈️", "Black Box Files"], whatif: ["🔴", "What If"], "cartoon-content": ["🎨", "The Sticks"],
+  "black-box-files": ["👑", "History's Bad Endings"], whatif: ["🔴", "What If"], "cartoon-content": ["🎨", "The Sticks"],
   clipping: ["🎬", "Clipping"], games: ["🎮", "Games"], roadgem: ["🧭", "RoamGem"], "etsy-pod": ["🛍️", "Etsy"],
   "kdp-coloring": ["🖍️", "Kleurboeken"], "copy-trade": ["📈", "Copy-trade"], beleggen: ["💶", "Beleggen"],
   dropshipping: ["📦", "Dropshipping"], company: ["🧠", "Brain"],
@@ -11,7 +11,7 @@ const BIZ = {
 // What runs every night by itself (Prague time).
 const NIGHTLY = [
   ["01:11–06:11", "🎬", "Clips maken: elk uur 1 voor YouTube clipzss (max 5 per dag), 01:41–03:41 3 voor Instagram"],
-  ["—", "✈️", "Black Box: geen nieuwe afleveringen (Jarne, 21 dec): eerst de voorraad uploaden, oudste eerst (wachtrij op Video's)"],
+  ["—", "👑", "History's Bad Endings (was Black Box): eerst een proef, na Jarnes ja lange video's (29 dec)"],
   ["03:23", "🔴", "What If: 3 nieuwe Shorts; online na de controle van de tweede agent · elke week één lange compilatie (21 dec)"],
   ["04:47", "🧭", "RoamGem: 2 nieuwe reels"],
   ["06:47", "📅", "Kalender bijwerken met wat er die nacht gemaakt is"],

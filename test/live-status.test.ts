@@ -197,6 +197,6 @@ describe("daily check against reality", () => {
 
   it("flags a paused channel that still posted", () => {
     const i = inputs({ library: [{ business: "black-box-files", postedAt: day("2026-12-15") }] });
-    expect(liveMismatches(i, deriveLive(i)).some((l) => /Black Box/.test(l) && /gepauzeerd/.test(l))).toBe(true);
+    expect(liveMismatches(i, deriveLive(i)).some((l) => /Bad Endings/.test(l) && /gepauzeerd/.test(l))).toBe(true);
   });
 });

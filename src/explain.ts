@@ -192,11 +192,11 @@ export const NODES: BrainNode[] = [
   {
     id: "biz:black-box-files",
     kind: "business",
-    label: "The Black Box Files",
+    label: "History's Bad Endings",
     explain: {
-      what: "YouTube-kanaal met documentaires van 10 à 12 minuten over vliegtuigincidenten waarbij iedereen het overleefde.",
-      how: ["Feiten uit de officiële onderzoeksrapporten; bij elke video een Short als lokker.", "Lange video's brengen de kijkuren voor YouTube-inkomsten."],
-      where: "Bedrijven → The Black Box Files (YouTube), en Video's.",
+      what: "YouTube-kanaal met lange, getekende video's over hoe beruchte mensen uit de geschiedenis aan hun einde kwamen (sinds 29 dec; daarvoor The Black Box Files).",
+      how: ["Elk feit uit minstens twee bronnen; het beeld vertelt het verhaal ook zonder geluid.", "Lange video's brengen de kijkuren voor YouTube-inkomsten."],
+      where: "Bedrijven → History's Bad Endings (YouTube), en Video's.",
     },
   },
   {
@@ -442,7 +442,7 @@ export const PLAN: PlanItem[] = [
   { id: "scout", phase: "Groei", title: "Scout: elke dag ideeën, trends en Brain-verbeteringen", detail: "Elke ochtend 08:00 drie ideeën met bronnen via Telegram (Bouwen / Later / Nee), elke zondag een Brain-review, en /idee <onderwerp> op vraag. Leert van je stemmen. Staat onder Ideeën.", owner: "systeem", status: "done" },
   { id: "routing", phase: "Groei", title: "Problemen doorgeven tussen agents", detail: "De CEO wijst een probleem toe aan de agent die het best kan oplossen.", owner: "systeem", status: "todo" },
   { id: "dropshipping", phase: "Dropshipping", title: "Dropshipping-agent en eerste winkel", detail: "Fase 3; vraagt advertentiebudget met harde limiet.", owner: "systeem", status: "todo" },
-  { id: "cartoon", phase: "YouTube", title: "The Sticks en The Black Box Files", detail: "Live sinds 1 dec: de Brain maakt de video's, Jarne uploadt ze (Video's in het dashboard).", owner: "systeem", status: "done" },
+  { id: "cartoon", phase: "YouTube", title: "The Sticks en History's Bad Endings", detail: "Live sinds 1 dec: de Brain maakt de video's, Jarne uploadt ze (Video's in het dashboard).", owner: "systeem", status: "done" },
   { id: "invest", phase: "Groei", title: "Beleggingsradar", detail: "Live sinds 1 dec: elke zondag een scan van de grote beursbedrijven (VS en Europa) met uitleg en risico's, stortingen volgens je plan, dagelijkse waarschuwingen. Staat onder Beleggen.", owner: "systeem", status: "done", node: "biz:beleggen" },
   { id: "roadgem", phase: "RoamGem", title: "RoamGem-agent", detail: "Leest elke ochtend de cijfers van de RoamGem-app voor het dashboard en de briefing.", owner: "systeem", status: "done" },
 ];

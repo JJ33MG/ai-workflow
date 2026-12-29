@@ -377,7 +377,7 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
 
 // ---------- the daily overview (20:55 Prague, into the evening digest) ----------
 
-const LABEL: Record<string, string> = { "black-box-files": "The Black Box Files", whatif: "What If", "the-sticks": "The Sticks", routify: "RoamGem", "etsy-pod": "All You Can Wish", clipping: "clipzss" };
+const LABEL: Record<string, string> = { "black-box-files": "History's Bad Endings", whatif: "What If", "the-sticks": "The Sticks", routify: "RoamGem", "etsy-pod": "All You Can Wish", clipping: "clipzss" };
 const PLATFORM: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 const day = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Europe/Prague" });
 const hhmm = (d: Date | string) => new Date(d).toLocaleTimeString("nl-BE", { timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit" });

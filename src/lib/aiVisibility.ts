@@ -20,7 +20,7 @@ export interface Run {
 /** How each business shows up in an answer: its name in the text, or a link to it among the sources. */
 export const BRANDS: Record<Business, { label: string; names: RegExp[]; links: RegExp[] }> = {
   roamgem: { label: "RoamGem", names: [/roamgem/i], links: [/roamgem\.com/i] },
-  "black-box-files": { label: "The Black Box Files", names: [/black box files/i], links: [/youtube\.com\/@?theblackboxfiles/i, /UC5DYxiXGSOJ3KqFKuWqyUrg/] },
+  "black-box-files": { label: "History's Bad Endings", names: [/black box files/i, /history['’]s bad endings/i], links: [/youtube\.com\/@?historysbadendings/i, /youtube\.com\/@?theblackboxfiles/i, /UC5DYxiXGSOJ3KqFKuWqyUrg/] },
   // Case-sensitive: "out in the sticks" is an everyday phrase.
   "the-sticks": { label: "The Sticks", names: [/\bThe Sticks\b/, /thesticksuk/i], links: [/youtube\.com\/@?thesticksuk/i, /UCJInDOOC0A7ca9JiuvqsNgQ/] },
   etsy: { label: "All You Can Wish (Etsy)", names: [/allyouwishdesigns/i, /all you can wish/i], links: [/etsy\.com\/shop\/allyouwishdesigns/i] },

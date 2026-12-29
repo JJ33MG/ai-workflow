@@ -27,7 +27,7 @@ describe("Agency Brain: what belongs to no single business", () => {
 
 describe("Dated decisions and one-off asks", () => {
   it("every decision names its date, belongs to an active business and is a manual step", () => {
-    expect(DECISIONS.map((d) => d.date)).toEqual(["2027-01-12", "2027-01-14", "2027-01-15", "2027-02-17"]);
+    expect(DECISIONS.map((d) => d.date)).toEqual(["2027-01-12", "2027-01-15", "2027-02-17"]);
     for (const d of DECISIONS) {
       const b = BUSINESSES.find((x) => x.id === d.business);
       expect(b && (b.status ?? "active"), d.id).toBe("active");
@@ -39,9 +39,9 @@ describe("Dated decisions and one-off asks", () => {
     }
   });
   it("a decision moves to 'deze week' in its last 7 days and stays there until ticked", () => {
-    const at = (day: string) => decisionTodo("black-box-files", day).find((i) => i.id === "decide-wild-logic")!.priority;
-    expect(at("2027-01-06")).toBe("later");
-    expect(at("2027-01-07")).toBe("deze-week");
+    const at = (day: string) => decisionTodo("crash-explainer", day).find((i) => i.id === "decide-crash-mailboxes")!.priority;
+    expect(at("2027-01-07")).toBe("later");
+    expect(at("2027-01-08")).toBe("deze-week");
     expect(at("2027-01-20")).toBe("deze-week");
   });
   it("one-off asks are manual, concrete and never about his personal accounts", () => {
@@ -99,7 +99,7 @@ describe("Mijn to-do page renders the new steps", () => {
     const all7 = { home: "x", home_kit: "x", land: "x", land_kit: "x", bundle10: "x", bundle25: "x", plan5: "x" };
     const jarneTodo = await jarneTodoGroups([
       { module: "brainTodo", business: COMPANY_ID, jarneTodo: async () => companyTodo({ creditSet: false, openPitches: 7 }) },
-      { module: "brainTodo", business: "black-box-files", jarneTodo: async () => decisionTodo("black-box-files", "2026-12-25") },
+      { module: "brainTodo", business: "crash-explainer", jarneTodo: async () => decisionTodo("crash-explainer", "2026-12-25") },
       { module: "plotflightTodo", business: "plotflight", jarneTodo: async () => plotflightTodo({ domainLive: true, payLinks: all7, resendKey: true }) },
     ], {});
     const d = { jarneTodo, routify: { items: [] } };
@@ -116,7 +116,7 @@ describe("Mijn to-do page renders the new steps", () => {
     expect(text(panels[1])).toMatch(/Agency Brain/);
     expect(text(panels[1])).toMatch(/Beantwoord de 7 open voorstellen/);
     expect(text(panels[1])).toMatch(/Anthropic-saldo/);
-    expect(text(panels[2])).toMatch(/Beslis op 14 jan 2027/);
+    expect(text(panels[2])).toMatch(/Beslis op 15 jan 2027/);
     expect(nodes["todo-count"].textContent).toBe(String(mod.openTodos(d).length));
     // a derived step has no Klaar button; a manual one has
     const lines = all(body).filter((n) => n.className === "plan-line status-todo");

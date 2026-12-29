@@ -40,9 +40,7 @@ export const DECISIONS: Decision[] = [
   { id: "decide-roamgem-ads", business: "roadgem", date: "2027-01-12", section: "routify", impact: 2,
     title: "Beslis rond 12 jan 2027 of de RoamGem-reclame doorgaat na de test van 21 dagen, en met welk budget (10 min)",
     detail: "De test op Instagram en Facebook loopt sinds 22 dec: €8 per dag, 21 dagen, hard plafond €168. Zonder nieuw bedrag van jou stopt de reclame vanzelf aan dat plafond; de Brain verhoogt nooit zelf een budget. De cijfers (kliks, geplande trips, aanmeldingen, aankopen per advertentie) staan op de RoamGem-pagina in het blok van de reclametest; Claude zet ze vooraf voor je op een rij." },
-  { id: "decide-wild-logic", business: "black-box-files", date: "2027-01-14", section: "youtube", impact: 1,
-    title: "Beslis op 14 jan 2027 of het Black Box-kanaal verdergaat met Wild Logic (dieren-Shorts) na de proef van 3 weken (10 min)",
-    detail: "Je zei op 23 dec: 'we geven het 3 weken'. De weergaven per Short staan op de YouTube-pagina van de Brain; Claude stuurt je op die dag de vergelijking met de oude luchtvaartvideo's. Doorgaan, een ander thema of het kanaal stoppen is jouw keuze." },
+  // 29 Dec: decide-wild-logic retired; Jarne stopped the animal Shorts and chose History's Bad Endings.
   { id: "decide-crash-mailboxes", business: "crash-explainer", date: "2027-01-15", section: "crash", impact: 2,
     title: "Beslis op 15 jan 2027 over 1 extra domein en 2 Google Workspace-mailboxen voor Crash Explainer (ongeveer €15 per maand; 5 min)",
     detail: "Afgesproken op 22 dec ('laten we wachten'): alleen als er dan 1 of meer antwoorden per 100 koude mails zijn, stelt de Brain dit voor (ongeveer 130 mails per dag in plaats van 50). De antwoordcijfers staan op de Crash Explainer-pagina. Geld uitgeven blijft jouw beslissing." },
@@ -58,9 +56,10 @@ export const ASKS: (JarneTodoItem & { business: string })[] = [
   { id: "yt-roamgem-profile-link", business: "roadgem", manual: true, priority: "deze-week", impact: 2, section: "youtube", link: "https://studio.youtube.com",
     title: "Zet de link naar roamgem.com op het profiel van het YouTube-kanaal roamgem via YouTube Studio → Personalisatie → Profiel → Links (3 min)",
     detail: "In Shorts zijn links in de beschrijving en de reacties niet klikbaar; de link op het kanaalprofiel is dat wel. Titel: Plan your road trip. URL: https://roamgem.com/plan?utm_source=youtube&utm_medium=profile&utm_campaign=launch. Staat er al een link, vervang hem dan door deze. Zorg dat je in het kanaal roamgem zit, niet in een ander kanaal. Druk daarna op Klaar." },
-  { id: "bb-wild-logic-3-voice", business: "black-box-files", manual: true, priority: "deze-week", impact: 1, section: "videos", link: `${DASH}#videos`,
-    title: "Luister naar Wild Logic 3 (de kogelvis, 0:58) op de Video's-pagina en zeg tegen Claude of de stem duidelijk genoeg is (2 min)",
-    detail: "Sinds 24 dec vertelt elk dier zijn eigen Short met een eigen stem; je vond de zebra goed en de kraai onduidelijk. Deze stem is nieuw. Is hij goed, dan volgen de volgende afleveringen dezelfde regels; zo niet, zeg wat stoort. Druk daarna op Klaar." },
+  // 29 Dec: bb-wild-logic-3-voice retired with the animal Shorts.
+  { id: "bb-rename", business: "black-box-files", manual: true, priority: "deze-week", impact: 1, section: "youtube", link: "https://studio.youtube.com/channel/UC5DYxiXGSOJ3KqFKuWqyUrg",
+    title: "Geef het Black Box-kanaal zijn nieuwe naam, foto en banner in YouTube Studio → Personalisatie → Profiel (5 min)",
+    detail: "Naam: History's Bad Endings. Gebruikersnaam: @HistorysBadEndings (bezet? neem @BadEndingsHistory). De profielfoto en de banner kreeg je op 29 dec in de chat. Klik rechtsboven op Publiceren en druk daarna hier op Klaar." },
 ];
 
 const NL_MONTH = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
