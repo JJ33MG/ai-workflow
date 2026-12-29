@@ -43,6 +43,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] Voor de reclame terugkomt: 3 video's met een concrete besparing als opening (Zagreb-Split zonder tol, 35 km korter), eerst naar Jarne; link van rt-story-dolomites herstellen (`routify:ads_links`); nagaan of Meta op geplande reizen kan sturen.
 
 ## Nu (26 dec, PlotFlight)
+- [ ] (30 dec 01:00) Huisfilm-product staat gebouwd en UIT (src/data/plotflightHouse.json). Aanzetten: stappen bovenaan productions/plotflight_site/build/config.mjs, na Jarnes ja op de film. Dan ook: eerste beeld van de huispagina = het open 3D-huis (scherp), niet het donkere meer; proefbestelling met echte iPhone-foto's.
 - [ ] (30 dec 00:15) Mailtest "signaal eerst" voor PlotFlight: advertenties die lang te koop staan, in prijs zakten of weinig foto's hebben eerst mailen, het signaal per mail bewaren, en antwoorden per groep vergelijken (minstens 40 mails per groep, anders geen uitspraak; einde 31 jan).
 - [ ] (30 dec 00:15) Advertentie voor vastgoed: plan en script worden gemaakt (worktree wt-ad); het filmpje pas na de huisfilm; tekst, filmpje en budget eerst naar Jarne.
 - [ ] (30 dec 00:15) Films sneller: gemeten minuten per stap van de huisfilm nemen, daarna dezelfde aanpak op Crash Explainer (welke stap kost de tijd, welk handwerk wordt een gereedschap).
