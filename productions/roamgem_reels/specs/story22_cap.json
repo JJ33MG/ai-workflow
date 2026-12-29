@@ -1,0 +1,30 @@
+{
+ "trip_id": "cmy864ylh004k4jhfemgbofhg",
+ "shots": [
+  {
+   "name": "day1",
+   "day": 1,
+   "targets": {
+    "title": "Thessaloniki to Kalabaka#0",
+    "km": "227 km#0",
+    "costs": "Costs today#0",
+    "petrol": "Petrol#0",
+    "tolls": "Tolls#0",
+    "total": "Day total#0",
+    "gem": "Viewpoint Meteora#0",
+    "gem1": "Viewpoint Meteora#1",
+    "rating": "150 Google reviewers#0"
+   }
+  },
+  {
+   "name": "day2",
+   "day": 2,
+   "targets": {
+    "mon": "Explore the Meteora Monasteries#0",
+    "hike": "Hike the Meteora Scenic Trails#0",
+    "dinner": "Dinner in Kalabaka town center#0",
+    "costs": "Costs today#0"
+   }
+  }
+ ]
+}

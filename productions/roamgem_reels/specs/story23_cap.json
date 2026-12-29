@@ -1,0 +1,18 @@
+{
+ "trip_id": "cmy864z8c007o4jhf1nai2lih",
+ "shots": [
+  {
+   "name": "day1",
+   "day": 1,
+   "targets": {
+    "costs": "Costs today#0",
+    "total": "Day total#0",
+    "gem": "L'Œil du Panda#0",
+    "gem1": "L'Œil du Panda#1",
+    "rating": "800 Google reviewers#0",
+    "rouen": "Explore Rouen#0",
+    "arrive": "Arrive in Étretat#0"
+   }
+  }
+ ]
+}

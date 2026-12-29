@@ -494,6 +494,21 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   Endless Black Beach, a straight-line distance, said on screen). Making them: a gem's own Google photo on the trip page proves a clip
   whose page only says "Iceland"; the map at the top of the trip page is a strong app shot when the route is the surprise; a hook
   that builds over several shots needs hook_secs 99 on every hook beat; text in a drawn clip goes on after the film grade.
+- 29 Dec 2026 (stats 03:41 UTC; 2,351 views, 1 subscriber): "Zagreb to Split" 1,066 (52% watched), "Everyone goes to Hallstatt. 11 km
+  away is this." 626 (6 likes), Lake Garda 294 (39%), "An hour from Vienna, a castle once held a king. Our plan said: climb it." 191 in
+  9 h, Braies 163 (43%), Cinque Terre 141 (45%), Verdon 111, "Ronda" 19 in 16 h. Same picture as yesterday, now with watched share: the
+  winner is also the one people watch longest, and it names its route and a number in the first words. Vague or slow openings stay
+  under 200. Ads: nothing new, Meta still holds the account for a failed payment (EUR 35.70, 982 clicks, 3 trips, 0 purchases).
+  12 stories wait (planned to 3 Jan), so 2 tonight: 60 and 61.
+  Hook log: 60 "Everyone goes to Santorini. 2.5 hours from Thessaloniki is this." (Meteora); 61 "Everyone goes to Paris. 207 km away
+  is this." (Étretat). Both show the costs with the night AND the plan by the hour (Jarne, 28 Dec: not only tolls). Of the
+  last seven stories five open with "Everyone goes to" (55, 56, 59, 60, 61): the next two take another shape (a named route plus a
+  surprise), or the format wears out.
+  Making them: footage now comes from Pixabay through the Brain's own API (POST /api/stock/videos), its tags name the place. Look at the
+  reveal in the real 9:16 crop first: roofs do not say "on top of a rock", so the monastery runs whole ("fit" 0.72); flat drone
+  clips need their shadows opened; gold text on white chalk needs the highlights brought down.
+  Check a gem before telling people to go there: the Étretat trip offered "L'Œil du Panda", a cave in a cliff edge the town closed in
+  2025. It is out of the story, and RoamGem no longer offers it (gemFilter.ts, OFF_LIMITS).
 
 ## What If
 
