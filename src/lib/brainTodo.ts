@@ -53,9 +53,9 @@ export const DECISIONS: Decision[] = [
 
 /** Asks made in the chat that no state can prove; he ticks them. */
 export const ASKS: (JarneTodoItem & { business: string })[] = [
-  { id: "meta-payment-failed", business: "roadgem", manual: true, priority: "deze-week", impact: 2, section: "routify", link: "https://business.facebook.com/billing_hub/",
-    title: "Stuur Claude een schermafdruk van je betaalpagina bij Meta als het account op 29 dec nog geblokkeerd is (2 min)",
-    detail: "Jij zag op 28 dec niets openstaan en je kaart is afgeschreven, maar Meta noemde het account om 16:17 nog onbetaald. Dat kan nog verwerkt worden. De advertenties blijven op pauze: de Brain zet ze uit zodra Meta het account vrijgeeft en probeert dat elke 5 minuten. Claude zegt het je als de schermafdruk nodig is; druk op Klaar als het in orde is." },
+  { id: "meta-payment-failed", business: "roadgem", manual: true, priority: "deze-week", impact: 2, section: "routify", link: "https://business.facebook.com/billing_hub/payment_settings",
+    title: "Betaal het open bedrag bij Meta (€12,53 op 29 dec) voor het account RoamGem ads (3 min)",
+    detail: "Elk advertentieaccount heeft bij Meta zijn eigen betaalpagina. Staat er dat je niets hoeft te doen, dan kijk je naar een ander account: kies in de keuzelijst met accounts 'RoamGem ads' (nummer 1033751252532194, bedrijf roamgem) en betaal daar. De advertenties blijven daarna op pauze tot jij ja zegt op de nieuwe video. Druk op Klaar als er betaald is." },
   { id: "bb-wild-logic-3-voice", business: "black-box-files", manual: true, priority: "deze-week", impact: 1, section: "videos", link: `${DASH}#videos`,
     title: "Luister naar Wild Logic 3 (de kogelvis, 0:58) op de Video's-pagina en zeg tegen Claude of de stem duidelijk genoeg is (2 min)",
     detail: "Sinds 24 dec vertelt elk dier zijn eigen Short met een eigen stem; je vond de zebra goed en de kraai onduidelijk. Deze stem is nieuw. Is hij goed, dan volgen de volgende afleveringen dezelfde regels; zo niet, zeg wat stoort. Druk daarna op Klaar." },
