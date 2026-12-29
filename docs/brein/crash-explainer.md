@@ -3,6 +3,8 @@ title: "Crash Explainer: mails en verkoop"
 business: [crash-explainer]
 tags: [crash explainer, mails]
 updated: 2026-12-29
+vervangen:
+  - "Crash Explainer mails stop until => Two cold-mail streams every day"
 ---
 
 # Crash Explainer: mails en verkoop
