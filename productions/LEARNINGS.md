@@ -282,6 +282,10 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   compare after 48 h with the median 691 of the card-less ones.
 
 ## RoamGem
+- RULE from 29 Dec 2026 (Jarne: "niet alleen naar de tolls kijken, maar gewoon alles"; "dat moet ook consistent blijven gebeuren"): two uploads a day stay
+  (12:15 and 19:45). Of every 4 new stories at most ONE is about tolls or costs; the others lead with another reason: the day-by-day plan, a hidden place near a
+  famous one, where you sleep, help on the road, what goes wrong without a plan. Each story shows at least two reasons to use RoamGem, by something that happens.
+  First line = a famous name or route plus one concrete surprise. When the all-benefits proof of 29 Dec has Jarne's yes, one of the 4 uses that format.
 
 - 8 Dec: on YouTube the short scenic Alps intro (33 s) leads with 231 views; the Christmas markets trip 86; Garda
   costs 41. On Instagram it is the other way round: the cost question ("What does a drive to Lake Garda really cost?")
