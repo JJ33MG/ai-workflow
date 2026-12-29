@@ -99,6 +99,37 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect((await ce.releaseHeldDraft(mail.id, {})).ok).toBe(false);
   });
 
+  // 29 Dec (Jarne: always the maximum number of mails): of 14 firms found in a night most had to wait for their mail
+  // provider, so the target counts only firms we may write to now, several sites at once, one bad site never stops it.
+  it("goes on past firms whose mail provider has to wait until enough may be written to", async () => {
+    const hist = [...Array(30)].map((_, i) => ({ h: "google", e: `info@g${i}.test`, bad: false })).concat([...Array(30)].map((_, i) => ({ h: "microsoft", e: `info@m${i}.test`, bad: i < 6 })));
+    await db.crashLead.createMany({ data: hist.map((x) => ({ firmName: x.e, email: x.e, website: `https://${x.e.slice(5)}`, sourceUrl: "https://x.test", source: "test", status: "sent", mailHost: x.h })) });
+    await db.crashSendEvent.deleteMany();
+    await db.crashSendEvent.createMany({ data: hist.flatMap((x) => [{ kind: "sent", mailbox: "a@b.test", domain: "b.test", recipient: x.e }, ...(x.bad ? [{ kind: "hard_bounce", mailbox: "a@b.test", domain: "b.test", recipient: x.e, detail: "5.1.1 no such user" }] : [])]) });
+    let open = 0, most = 0, bytes = 0;
+    const names = [...Array(60)].map((_, i) => `${i % 3 === 0 ? "goog" : "micro"}firm${i}.com`);
+    const d = {
+      sleep: async () => undefined,
+      mx: async (dom: string) => [{ exchange: dom.startsWith("goog") ? "aspmx.l.google.com" : "x.mail.protection.outlook.com", priority: 1 }],
+      fetchText: async (u: string, init?: { maxBytes?: number }) => {
+        if (u.includes("overpass")) { bytes = init?.maxBytes ?? 0; return { ok: true, status: 200, text: JSON.stringify({ elements: names.map((n, i) => ({ tags: { name: n, [i % 2 ? "website" : "contact:website"]: `https://${n}` } })) }) }; }
+        if (u.includes("microfirm1.com")) throw new Error("socket hang up");
+        most = Math.max(most, ++open); await new Promise((r) => setTimeout(r, 2)); open--;
+        const n = new URL(u).hostname;
+        return new URL(u).pathname === "/" ? { ok: true, status: 200, text: `Car accident and personal injury lawyers. <a href="mailto:info@${n}">info@${n}</a>` } : { ok: false, status: 404, text: "" };
+      },
+    };
+    await ce.gatherLeads({ states: ["TX"], deps: d, max: 8, pf: false });
+    const got = await db.crashLead.findMany({ where: { source: "openstreetmap" } });
+    const google = got.filter((l) => l.mailHost === "google").length;
+    expect(google).toBeGreaterThanOrEqual(8);
+    expect(google).toBeLessThan(14);
+    expect(got.length).toBeGreaterThan(google);   // the others are kept for later
+    expect(most).toBeGreaterThan(1);
+    expect(bytes).toBeGreaterThan(5_000_000);
+    await db.crashSendEvent.deleteMany();
+  });
+
   it("keeps only injury firms with a published role address, respects robots.txt, and is safe to re-run", async () => {
     const r = await ce.gatherLeads({ states: ["TX"], deps });
     expect(r.added).toBe(2);

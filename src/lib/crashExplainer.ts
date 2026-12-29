@@ -269,20 +269,24 @@ export function medicalPracticeWhy(o: { name?: string | null; tags?: Record<stri
 }
 
 /** Overpass (OpenStreetMap) query: law offices with a website in one US state. */
+/** 29 Dec: was 400 per state, so most firms of the big states were never seen. */
+export const OSM_MAX = 6000;
+/** A big state is several MB; cut at the 600 kB of a normal page it is no JSON any more and the whole state is lost. */
+export const OSM_MAX_BYTES = 20_000_000;
 export function overpassQuery(state: string): string {
   if (!/^[A-Z]{2}$/.test(state)) throw new Error(`Geen staatcode: ${state}`);
-  return `[out:json][timeout:60];area["ISO3166-2"="US-${state}"]->.a;nwr["office"="lawyer"]["website"](area.a);out tags center 400;`;
+  return `[out:json][timeout:60];area["ISO3166-2"="US-${state}"]->.a;(nwr["office"="lawyer"]["website"](area.a);nwr["office"="lawyer"]["contact:website"](area.a););out tags center ${OSM_MAX};`;
 }
 
 /** Overpass query for an area outside the US: a whole country ("GB", "IE") or a region ("CA-ON"). */
 export function overpassAreaQuery(area: string): string {
   if (!/^[A-Z]{2}(-[A-Z0-9]{1,3})?$/.test(area)) throw new Error(`Geen ISO-gebied: ${area}`);
   const sel = area.includes("-") ? `area["ISO3166-2"="${area}"]` : `area["ISO3166-1"="${area}"][admin_level=2]`;
-  return `[out:json][timeout:90];${sel}->.a;nwr["office"="lawyer"]["website"](area.a);out tags center 400;`;
+  return `[out:json][timeout:90];${sel}->.a;(nwr["office"="lawyer"]["website"](area.a);nwr["office"="lawyer"]["contact:website"](area.a););out tags center ${OSM_MAX};`;
 }
 
 export interface LeadDeps {
-  fetchText: (url: string, init?: { method?: string; body?: string; headers?: Record<string, string>; timeoutMs?: number }) => Promise<{ ok: boolean; status: number; text: string }>;
+  fetchText: (url: string, init?: { method?: string; body?: string; headers?: Record<string, string>; timeoutMs?: number; maxBytes?: number }) => Promise<{ ok: boolean; status: number; text: string }>;
   sleep: (ms: number) => Promise<void>;
   /** DNS MX lookup for the address found (17 Dec). Left out (tests with a faked web), the check runs at drafting. */
   mx?: MxLookup;
@@ -291,8 +295,9 @@ const UA = "CrashExplainerBot/0.1 (+business contact lookup; respects robots.txt
 export const realLeadDeps: LeadDeps = {
   fetchText: async (url, init) => {
     // Review (16 Dec): the firm's URL comes from outside, so https only, max 3 checked redirects, no internal address,
-    // and at most 600 kB read (lib/safeFetch.ts).
-    const r = await safeFetch(url, { ...init, headers: { "user-agent": UA, ...(init?.headers ?? {}) }, maxBytes: 600_000, truncate: true });
+    // and at most 600 kB read (lib/safeFetch.ts). A caller that needs a whole answer (Overpass) names its own limit and
+    // gets an error instead of a cut answer.
+    const r = await safeFetch(url, { ...init, headers: { "user-agent": UA, ...(init?.headers ?? {}) }, maxBytes: init?.maxBytes ?? 600_000, truncate: !init?.maxBytes });
     return { ok: r.ok, status: r.status, text: r.ok ? r.body.toString("utf8") : "" };
   },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -306,6 +311,8 @@ interface SiteCtx {
   skip: (why: string) => void;
   /** Product failure outreach on (22 Dec): a defense firm the search looks at becomes a PF lead (lib/pfLeads.ts). */
   pf: boolean;
+  /** Told of every new lead stored, with the provider that takes its mail. */
+  onLead?: (mailHost: string | null) => void;
 }
 
 /** checkSite outcomes for a firm that is not an injury firm (crashCheckedSite.outcome). */
@@ -387,6 +394,7 @@ async function checkSite(site: string, o: { name?: string; tags?: Record<string,
     focus: practiceFocus(pages.map((x) => x.text).join(" "), o.name ?? ""),
   } });
   await done("lead");
+  ctx.onLead?.(verified?.mailHost ?? null);
   return "lead";
 }
 
@@ -448,7 +456,7 @@ export async function overpassFetch(
     for (const url of OVERPASS_SERVERS) {
       let r: { ok: boolean; status: number; text: string };
       try {
-        r = await fetchText(url, { method: "POST", body: `data=${encodeURIComponent(query)}`, headers: { "content-type": "application/x-www-form-urlencoded" }, timeoutMs: 120_000 });
+        r = await fetchText(url, { method: "POST", body: `data=${encodeURIComponent(query)}`, headers: { "content-type": "application/x-www-form-urlencoded" }, timeoutMs: 120_000, maxBytes: OSM_MAX_BYTES });
       } catch (err) {
         reason = `netwerk: ${(err as Error).message.slice(0, 60)}`;
         continue;
@@ -475,23 +483,34 @@ export async function overpassFetch(
 type OsmJob = { query: string; country: string; region: string | null };
 type GatherResult = { added: number; pfAdded: number; checked: number; skipped: Record<string, number> };
 
+export const SITES_AT_ONCE = 6;
+/** Runs `job` over the items, at most `limit` at once, until the list or `stop` ends it. */
+async function eachLimit<T>(items: T[], limit: number, stop: () => boolean, job: (x: T) => Promise<void>): Promise<void> {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length && !stop()) await job(items[i++]);
+  }));
+}
+
 /** Walks OpenStreetMap law offices job by job (Overpass with fallback) and checks each new site (checkSite). */
-async function walkOsm(jobs: OsmJob[], ctx: SiteCtx, done: (r: GatherResult) => boolean, maxChecked: number, r: GatherResult): Promise<GatherResult> {
+async function walkOsm(jobs: OsmJob[], ctx: SiteCtx, done: (r: GatherResult) => boolean, maxChecked: number, r: GatherResult, atOnce = 1): Promise<GatherResult> {
   for (const job of jobs) {
     if (done(r)) break;
     const res = await overpassFetch(job.query, ctx.deps.fetchText, ctx.deps.sleep);
     if (!res.ok) { ctx.skip(res.reason); continue; }
-    for (const el of res.elements) {
-      if (done(r) || r.checked >= maxChecked) break;
+    // 29 Dec: several firms side by side (each its own site), so a night reaches enough of them for the full mail cap.
+    await eachLimit(res.elements, atOnce, () => done(r) || r.checked >= maxChecked, async (el) => {
       const t = el.tags ?? {};
-      const site = /^https?:\/\//i.test(t.website ?? "") ? t.website! : t.website ? `https://${t.website}` : "";
-      if (!hostOf(site) || ctx.known.has(hostOf(site))) { ctx.skip("bekend of geen site"); continue; }
+      const web = (t.website ?? t["contact:website"] ?? "").trim();
+      const site = !web || /^https?:\/\//i.test(web) ? web : `https://${web}`;
+      if (!hostOf(site) || ctx.known.has(hostOf(site))) { ctx.skip("bekend of geen site"); return; }
       r.checked++;
       const region = job.country === "US" ? job.region : (t["addr:province"] ?? t["addr:state"] ?? job.region);
-      const out = await checkSite(site, { name: t.name, tags: t, city: t["addr:city"] ?? null, country: job.country, region, source: "openstreetmap" }, ctx);
+      const out = await checkSite(site, { name: t.name, tags: t, city: t["addr:city"] ?? null, country: job.country, region, source: "openstreetmap" }, ctx)
+        .catch((): false => { ctx.skip("fout bij het nakijken"); return false; });
       if (out === "lead") r.added++;
       if (out === "pf") r.pfAdded++;
-    }
+    });
   }
   return r;
 }
@@ -515,7 +534,12 @@ export async function gatherLeads(o: { max?: number; states?: string[]; areas?: 
     ...states.map((st) => ({ query: overpassQuery(st), country: "US", region: st as string | null })),
     ...areas.map((a) => ({ query: overpassAreaQuery(a), country: a.split("-")[0], region: a.split("-")[1] ?? null })),
   ];
-  return walkOsm(jobs, ctx, (r) => r.added >= max, max * 8, { added: 0, pfAdded: 0, checked: 0, skipped });
+  // 29 Dec (Jarne: always the maximum number of mails): `max` counts firms we may write to now; one whose mail provider
+  // has to wait (holdForHost) is stored for later and does not fill the night's target.
+  const buckets = await (await import("./crashSending.js")).bounceHistory();
+  let ready = 0;
+  ctx.onLead = (mailHost) => { if (!holdForHost(mailHost, buckets)) ready++; };
+  return walkOsm(jobs, ctx, () => ready >= max, max * 25, { added: 0, pfAdded: 0, checked: 0, skipped }, SITES_AT_ONCE);
 }
 
 /**

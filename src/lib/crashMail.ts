@@ -64,6 +64,7 @@ export function shortFirmName(name: string): string {
   const full = name.trim().replace(/\s*[•·]\s*/g, " ").replace(/\s+/g, " ");
   const n = full
     .replace(/\s+[-–—|]\s+.*$/, "")
+    .replace(/:\s+.*$/, "")
     .replace(/,?\s+attorneys? at law\b.*$/i, "")
     .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|p\.?l\.?l?\.?c\.?|llp|l\.?l\.?c\.?|l\.?l\.?p\.?|a\.?p\.?l\.?c\.?|s\.?c\.?|ltd\.?|inc\.?|esq\.?)\s*$/i, "")
     .replace(/^the\s+/i, "")
@@ -73,6 +74,9 @@ export function shortFirmName(name: string): string {
     .trim();
   return n.length >= 2 && !/^(law|firm|group|offices?|attorneys?|lawyers?|\s)+$/i.test(n) ? n : full;
 }
+
+/** The greeting of a mail: "Hi Doan team,"; a firm known only by its web address is greeted "Hi team,". */
+export const firmGreeting = (name: string): string => /^\S+\.[a-z]{2,}$/i.test(name.trim()) ? "Hi team," : `Hi ${shortFirmName(name)} team,`;
 
 const DEMO_FOR: [string, RegExp][] = [["truck", /lane-change/i], ["rideshare", /rear-end/i], ["motorcycle", /left-turn/i], ["car", /left-turn/i], ["bicycle", /left-turn/i], ["pedestrian", /stop sign|left-turn/i]];
 // 27 Dec: "Should I send the left-turn failure to yield demo?" stood in 19 mails; nobody writes that.
@@ -153,7 +157,8 @@ export function draftStyleIssues(e: { subject: string; body: string }, variant: 
   const isNew = variant === "v4" || variant === "v4p";
   const maxWords = variant === "v1" || isNew ? FIRST_MAX_WORDS : V2_MAX_WORDS;
   const subjectMax = variant === "v1" ? SUBJECT_MAX : V2_SUBJECT_MAX;
-  if (wordCount(body) > maxWords) out.push(`longer than ${maxWords} words`);
+  // 29 Dec: the new mail's words are fixed; four partners' names in the greeting do not make it a long mail.
+  if (wordCount(isNew ? body.replace(/^Hi [^\n]*\n/, "") : body) > maxWords) out.push(`longer than ${maxWords} words`);
   if (!isNew && LINK.test(body)) out.push("has a link (none in the first e-mail)");
   const last = body.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
   const questions = body.match(/\?/g)?.length ?? 0;

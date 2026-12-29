@@ -14,7 +14,7 @@
 // Honesty: the demo is named as an invented scenario, ours is an illustration, never a reconstruction, a result or a client.
 import { readFileSync } from "node:fs";
 import type { CrashSettings } from "./crashExplainer.js";
-import { draftVariant, shortFirmName } from "./crashMail.js";
+import { draftVariant, firmGreeting } from "./crashMail.js";
 import type { PfSettings } from "./pfLeads.js";
 
 export const NEW_MAIL_MAX_WORDS = 90;
@@ -33,7 +33,7 @@ const price = (s: CrashSettings) => `$${(s.packages[0].priceUsdCents / 100).toLo
 export function firstMail(lead: Lead, s: CrashSettings): Mail {
   const lists = lead.focus && LISTS[lead.focus] ? `Your website lists ${LISTS[lead.focus]} cases. ` : "";
   return { subject: "Crash animation for a demand package", body: [
-    `Hi ${shortFirmName(lead.firmName)} team,`,
+    firmGreeting(lead.firmName),
     `${lists}When fault is disputed, words and a police sketch leave the adjuster to picture the crash. An animation shows it.`,
     `Our 43-second demo (invented scenario): ${DEMO_LINK}`,
     `We make yours from the police report, diagram and photos: ${price(s)}, first draft within 72 hours of payment. It is marked as an illustration, not an expert reconstruction.`,
@@ -44,7 +44,7 @@ export function firstMail(lead: Lead, s: CrashSettings): Mail {
 /** The one follow-up, plain text; it stands on its own, so firms that got an older first mail can get it too. */
 export function followUpMail(lead: Lead, subject: string, s: CrashSettings): Mail {
   return { subject, body: [
-    `Hi ${shortFirmName(lead.firmName)} team,`,
+    firmGreeting(lead.firmName),
     "A short follow-up: you can judge our crash animations on your own case before you pay.",
     `For your first case, we send one free still of your crash within 24 hours. The full video is ${price(s)}, marked as an illustration.`,
     `The 43-second demo (invented scenario) and the short request form: ${DEMO_LINK}`,
@@ -56,7 +56,7 @@ export function followUpMail(lead: Lead, subject: string, s: CrashSettings): Mai
 export function pfFirstMail(firm: string | null, s: Pick<PfSettings, "priceFromUsd" | "priceToUsd">): Mail {
   const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
   return { subject: "Exhibit boards for product defense", body: [
-    firm ? `Hi ${shortFirmName(firm)} team,` : "Hi team,",
+    firm ? firmGreeting(firm) : "Hi team,",
     "Your website lists product liability defense. When a case turns on how a part failed, your expert's findings have to be clear to people who never held the part.",
     `A sample exhibit (fictional product): ${PF_SAMPLE_LINK}`,
     `We draw the boards and a short fly-through from your expert's report, drawings and photos. Every callout names its source. ${usd(s.priceFromUsd)} to ${usd(s.priceToUsd)} per set, fixed quote first. Illustrative, not an engineering opinion.`,

@@ -110,3 +110,21 @@ describe("the message with a still", () => {
     expect(raw.length).toBeLessThan(120_000);
   });
 });
+
+// 29 Dec: four good firms were held: long partner names pushed the fixed text over 80 words, and a firm known only by
+// its web address got "Hi valegalservices.com team,".
+describe("greeting and length of the new mail with real firm names", () => {
+  const set = crashSettings({ postalAddress: "1 Main St, Austin, TX 78701", newMail: true, demos: [{ title: "Demo 1 · Left-turn failure to yield (T-bone)", url: "https://x.test/a.mp4" }] });
+  const cases: [string, string][] = [
+    ["Law Offices of Overbey, Hawkins, Wright, and Vance, PLLC", "Hi Overbey, Hawkins, Wright, and Vance team,"],
+    ["Garrett Walker Aycoth & Olson", "Hi Garrett Walker Aycoth & Olson team,"],
+    ["TED Law: Accident and Injury Firm", "Hi TED Law team,"],
+    ["valegalservices.com", "Hi team,"],
+  ];
+  it.each(cases)("%s", (firmName, greeting) => {
+    const m = firstMail({ firmName, focus: "motorcycle" }, set);
+    expect(m.body.split("\n")[0]).toBe(greeting);
+    expect(draftStyleIssues(m, "v4")).toEqual([]);
+    expect(complianceIssues(finishEmail(m, set, "US"), set, "US")).toEqual([]);
+  });
+});

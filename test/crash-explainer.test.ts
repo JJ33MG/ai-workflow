@@ -3,7 +3,7 @@
 // until Jarne has a sending domain and DRY_RUN is off, and orders from the public page validated and escaped.
 import { describe, expect, it } from "vitest";
 import {
-  canSend, complianceIssues, crashSettings, finishEmail, looksLikePiFirm, medicalPracticeWhy, overpassQuery, quickReplyLabel, renderOfferPage,
+  canSend, complianceIssues, crashSettings, finishEmail, looksLikePiFirm, medicalPracticeWhy, overpassAreaQuery, overpassQuery, quickReplyLabel, renderOfferPage,
   renderLegalPage, robotsAllows, roleEmail, TERMS_VERSION, validateOrder,
 } from "../src/lib/crashExplainer.js";
 
@@ -95,6 +95,13 @@ describe("overpassQuery", () => {
     expect(q).toContain('"ISO3166-2"="US-TX"');
     expect(q).toContain('"office"="lawyer"');
     expect(q).toContain('"website"');
+  });
+  // 29 Dec: 400 per state hid most firms of California, Texas and Florida; some firms only carry contact:website.
+  it("asks for every law office of a big state, also those with only contact:website", () => {
+    for (const q of [overpassQuery("CA"), overpassAreaQuery("GB")]) {
+      expect(q).toContain('"contact:website"');
+      expect(Number(/out tags center (\d+)/.exec(q)?.[1])).toBeGreaterThanOrEqual(5000);
+    }
   });
   it("rejects anything but a two-letter state code", () => {
     expect(() => overpassQuery('TX"];out;')).toThrow();
