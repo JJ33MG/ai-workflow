@@ -141,7 +141,26 @@ def parcel_layer(fips):
     raise SystemExit(f'no parcel file for county {fips}')
 
 
+def join_parcels(parts):
+    """Several cadastral parcels sold as one tract: one outline, the deeded acres added up; parcels apart are refused."""
+    d = parts[0].copy()
+    # a gap of under a metre between two mapped outlines is a drawing difference, not land
+    g = gpd.GeoSeries([p.geometry.iloc[0].buffer(5e-6) for p in parts], crs=parts[0].crs).union_all().buffer(-5e-6)
+    # a sliver narrower than about 4 m in the county's drawing would show as a loose line
+    g = g.buffer(-2e-5, join_style='mitre').buffer(2e-5, join_style='mitre')
+    if g.geom_type != 'Polygon':
+        raise SystemExit('these parcels do not touch each other')
+    d['geometry'] = [g]
+    d['PROP_ID'] = '+'.join(str(p.PROP_ID.iloc[0]) for p in parts)
+    if 'LEGAL_AREA' in d:
+        d['LEGAL_AREA'] = str(round(sum(float(p.LEGAL_AREA.iloc[0]) for p in parts), 2))
+    return d
+
+
 def find_parcel(prop_id=None, fips=None, lon=None, lat=None):
+    if prop_id is not None and '+' in str(prop_id):
+        found = [find_parcel(prop_id=i, fips=fips) for i in str(prop_id).split('+')]
+        return join_parcels([f[0] for f in found]), found[0][1]
     if fips is None:
         fips = county_of_point(lon, lat)
     gdb, year = parcel_layer(fips)

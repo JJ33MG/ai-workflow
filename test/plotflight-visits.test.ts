@@ -41,6 +41,7 @@ describe("addVisit and visitSummary", () => {
   it("only a paid label counts as an ad", () => {
     const s = visitSummary(addVisit(null, { step: "visit", source: { utm_source: "fiverr", utm_medium: "social" } }, now));
     expect(s.ads.visit).toBe(0); expect(s.other.visit).toBe(1);
+    expect(s.byLink).toEqual([{ link: "fiverr", steps: expect.objectContaining({ visit: 1 }) }]);
   });
   it("stays small: at most 100 sources a day, the rest together, and 90 days", () => {
     let log: VisitLog | null = addVisit(null, { step: "visit" }, new Date("2026-01-01T00:00:00Z"));

@@ -31,6 +31,7 @@ export async function renderPlotflight() {
         h("p", { class: "flush" }, "Google-advertenties: €8 per dag, hooguit €168. Gestart op 28 dec, uiterlijk tot en met 17 januari. Aanvragen via een advertentie zie je hieronder in de kolom Bron."),
         ...(visits ? [
           h("p", { class: "flush" }, visitLine(visits, "ads")), h("p", { class: "flush muted" }, visitLine(visits, "other")),
+          ...(visits.byLink ?? []).map((l) => h("p", { class: "flush muted" }, `Via ${l.link}: ${l.steps.visit} keer geopend, ${l.steps.order_open} naar het bestelformulier`)),
           h("p", { class: "flush muted" }, `${visits.since ? `Geteld sinds ${stamp(visits.since)}, zonder cookies. ` : ""}Zelf de site openen telt ook mee.`),
           ...(visits.byKeyword.length ? [h("table", { class: "table" },
             h("thead", {}, h("tr", {}, ...["Zoekwoord", "Geopend", "10 seconden", "Film", "Formulier", "Begon"].map((t) => h("th", {}, t)))),

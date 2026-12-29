@@ -472,6 +472,8 @@ def main():
     ap.add_argument('--plan-only', action='store_true', help='development: stop after the frame checks and keep the scene (stills can then be made with render.cjs)')
     ap.add_argument('--hero-only', action='store_true', help='only the sharp 2560x1440 card-free stills (hero/hero_t*.jpg) from the full scene; facts.json is not touched')
     a = ap.parse_args()
+    if '+' in str(a.prop_id or '') and not a.still_only:
+        raise SystemExit('several parcels (a+b) only with --still-only: the facts and the sheet are per parcel')
     if not (a.prop_id and a.county) and not (a.lat is not None and a.lon is not None):
         ap.error('give --prop-id with --county, or --lat and --lon')
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)

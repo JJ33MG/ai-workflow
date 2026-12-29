@@ -1,5 +1,6 @@
 // Generates the static PlotFlight site into ../site (clean URLs: /pricing -> site/pricing/index.html).
 // Run: node build/build.mjs   (no dependencies). Prices etc. live in config.mjs.
+import { PREVIEWS } from './previews.mjs';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -871,6 +872,26 @@ for (const s of STATES) {
 ${kinds(s.example ? { after: art(s.art), skip: s.example, eyebrow: 'Other kinds of property', text: `Not only ${s.name}: ${listOf(EXAMPLES.filter((e) => e.slug !== s.example).map((e) => e.kind.toLowerCase()))}.` } : { after: art(s.art) })}
 ${s.example ? exampleBlock(EX[art(s.example)], 'state-example') : ''}
 ${finalCta(art(s.final), `Your ${s.name} land,<br><i>from above</i>.`)}`);
+}
+
+// ---------- PREVIEWS MADE AHEAD (previews.mjs) ----------
+for (const p of PREVIEWS) {
+  const img = `/img/for/${p.slug}.jpg`;
+  page(`/for/${p.slug}`, { title: `${p.name}, from above — ${SITE.name}`, desc: `A free preview still of ${p.name} in ${p.place}, made from public map data.`, noindex: true, ld: [webPageLd(`/for/${p.slug}`, `${p.name}, from above`, `A free preview still of ${p.name}.`)] },
+    `${phead({ eyebrow: 'A free preview, made for you', h1: `${esc(p.name)}, <i>from above</i>.`, lede: `${p.acres} acres in ${p.place}, made without a drone and without visiting the land.` })}
+<section style="padding-top:20px"><div class="wrap">
+  <figure style="margin:0">
+    <img src="${img}" width="1920" height="1080" style="width:100%;height:auto;display:block" alt="${esc(`Aerial preview of ${p.name}, ${p.acres} acres in ${p.place}, with its outline and a watermark`)}">
+    <figcaption style="margin-top:10px;font-size:14px;opacity:.75">Outline: ${p.parcels}, from the county parcel map. Aerial photo from ${p.photo}, so newer work on the land does not show. This is not a survey.</figcaption>
+  </figure>
+  <div class="prose" style="margin-top:34px">
+    <h2 style="margin-top:0">This still is free. The video does more.</h2>
+    <p>The full video flies in from the region to the land, draws this outline on the ground and explains one fact at a time: road frontage, slope, water and flood zone. It comes with a one-page fact sheet that names the source of every fact.</p>
+    <p>It costs $${P.private.find((x) => x.id === 'land').price}, and you have it within 24 hours of payment. You only pay after we confirm we can make it.</p>
+    <div class="btns"><a class="btn" href="/order?package=land">Order the video</a><a class="btn ghost" href="/examples">See finished examples</a></div>
+    <p style="margin-top:26px">Is the outline not right, or should this page come down? Reply to our email and we fix or remove it the same day.</p>
+  </div>
+</div></section>`);
 }
 
 // ---------- 404 ----------

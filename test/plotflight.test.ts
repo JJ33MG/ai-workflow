@@ -294,7 +294,8 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
   it("is the 19 pages of the sitemap plus the 404", () => {
     const sm = [...readFileSync(`${SITE}/sitemap.xml`, "utf8").matchAll(/<loc>https:\/\/plotflight\.com([^<]*)<\/loc>/g)].map((m) => (m[1] === "/" ? "/" : m[1]));
     expect(sm.length).toBeGreaterThanOrEqual(19);
-    expect(Object.keys(pages).filter((p) => p !== "/404.html").sort()).toEqual([...sm].sort());
+    // 29 Dec: previews made ahead for one office (/for/...) are reachable by link only (plotflight-previews.test.ts)
+    expect(Object.keys(pages).filter((p) => p !== "/404.html" && !p.startsWith("/for/")).sort()).toEqual([...sm].sort());
     expect(readFileSync(`${SITE}/robots.txt`, "utf8")).toContain("Sitemap: https://plotflight.com/sitemap.xml");
   });
 
@@ -303,7 +304,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     const { extractPage } = await import("../src/lib/siteAudit.js");
     const titles = new Set<string>(), descs = new Set<string>();
     for (const [path, html] of Object.entries(pages)) {
-      if (path === "/404.html") { expect(html).toContain('content="noindex"'); continue; }
+      if (path === "/404.html" || path.startsWith("/for/")) { expect(html).toContain('content="noindex"'); continue; }
       const f = extractPage(html, `https://plotflight.com${path}`);
       expect(f.title!.length, `${path}: ${f.title}`).toBeGreaterThanOrEqual(20);
       expect(f.title!.length, `${path}: ${f.title}`).toBeLessThanOrEqual(65);
@@ -313,7 +314,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(f.jsonLd.valid, path).toBe(f.jsonLd.count);
       titles.add(f.title!); descs.add(f.description!);
     }
-    expect(titles.size).toBe(Object.keys(pages).length - 1);
+    expect(titles.size).toBe(Object.keys(pages).filter((p) => p !== "/404.html" && !p.startsWith("/for/")).length);
     expect(descs.size).toBe(titles.size);
   });
   it("the examples title says US and Europe only while both are on the page", () => {
@@ -548,7 +549,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(ex.toLowerCase()).toContain("twelve properties,"); expect(ex).toContain("example 12 of 12"); expect(ex).toContain("two parcels here have no road");
       expect(ex).toContain("the county's in North Carolina, the Kadaster's in the Netherlands and the state cadastral map's in Montana"); expect(ex).toContain("Purmerend, Noord-Holland, Netherlands");
       expect(ex).not.toMatch(/10\.5 acres|undefined|Netherlands County/);
-      for (const p of Object.keys(pages).filter((x) => x !== "/404.html" && x !== "/example")) {
+      for (const p of Object.keys(pages).filter((x) => x !== "/404.html" && x !== "/example" && !x.startsWith("/for/"))) {
         const b = blocksOf(read(p === "/" ? "" : p));
         b.forEach((x, i) => { if (i) expect(x[0], `${p}: block ${i}`).not.toBe(b[i - 1][b[i - 1].length - 1]); });
       }
@@ -601,7 +602,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
       expect(titles.has(title), `${path}: title used twice`).toBe(false); titles.add(title);
       expect(descs.has(desc), `${path}: description used twice`).toBe(false); descs.add(desc);
       expect((html.match(/<h1\b/g) ?? []).length, path).toBe(1);
-      if (path !== "/404.html") { expect(html, path).toContain(`<link rel="canonical" href="https://plotflight.com${path === "/" ? "/" : path}">`); expect(desc.length, path).toBeGreaterThan(50); }
+      if (path !== "/404.html" && !path.startsWith("/for/")) { expect(html, path).toContain(`<link rel="canonical" href="https://plotflight.com${path === "/" ? "/" : path}">`); expect(desc.length, path).toBeGreaterThan(50); }
       const og = /<meta property="og:image" content="https:\/\/plotflight\.com([^"]+)"/.exec(html)?.[1];
       expect(og && existsSync(fileOf(og)!), `${path}: og:image`).toBe(true);
       for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) expect(() => JSON.parse(m[1]), path).not.toThrow();

@@ -40,16 +40,22 @@ export function addVisit(log: VisitLog | null, v: Visit, now: Date): VisitLog {
 }
 
 export function visitSummary(log: VisitLog | null) {
-  const ads = zero(), other = zero(), words = new Map<string, Steps>();
+  const ads = zero(), other = zero(), words = new Map<string, Steps>(), links = new Map<string, Steps>();
   for (const rows of Object.values(log?.days ?? {})) for (const r of Object.values(rows)) {
     const into = [isAd(r.source) ? ads : other];
     if (isAd(r.source)) {
       const k = r.source?.utm_term ?? "zonder zoekwoord";
       if (!words.has(k)) words.set(k, zero());
       into.push(words.get(k)!);
+    } else if (r.source) {
+      // our own mails and profiles (29 Dec): per kind of link, never per person
+      const k = [r.source.utm_source, r.source.utm_campaign].filter(Boolean).join(" · ");
+      if (k && !links.has(k)) links.set(k, zero());
+      if (k) into.push(links.get(k)!);
     }
     for (const t of into) for (const s of VISIT_STEPS) t[s] += r.steps[s] ?? 0;
   }
   const byKeyword = [...words].map(([keyword, steps]) => ({ keyword, steps })).sort((a, b) => b.steps.visit - a.steps.visit);
-  return { since: log?.since ?? null, ads, other, byKeyword };
+  const byLink = [...links].map(([link, steps]) => ({ link, steps })).sort((a, b) => b.steps.visit - a.steps.visit);
+  return { since: log?.since ?? null, ads, other, byKeyword, byLink };
 }
