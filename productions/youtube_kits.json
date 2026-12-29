@@ -1172,5 +1172,12 @@
   "ytDescription": "Gravity is off for five seconds. If you stood still you barely leave the ground. If you had just jumped, you end up five storeys high, and then gravity comes back.\n\nHow we worked it out: gravity off everywhere on Earth at once, you at the equator. Straight on at 465 m/s for 5 s is 2.3 km, but the ground turns with you, so you hang 42 cm up. A 40 cm jump leaves the ground at 2.8 m/s: 14 m up after 5 s, and about 60 km/h when you land (air drag included). At 10 to 12 km up, air no longer held down gets 123 m higher. The Moon misses its curve by 3.4 cm.\n\nSources: WGS 84, IERS Conventions 2010, US Standard Atmosphere 1976, NASA Moon Fact Sheet, US National Park Service (Statue of Liberty, 93 m).\n\n#whatif #gravity #space",
   "ytTags": "what if, gravity, no gravity, gravity switched off, five seconds, physics, earth rotation, moon, space, science",
   "captions": "whatif/captions/whatif-zwaartekracht-uit-nieuw.srt"
+ },
+ {
+  "match": "What If 54 nieuwe stijl:",
+  "ytTitle": "What if all the air on Earth disappeared? #shorts",
+  "ytDescription": "At noon the sky turns black. Sound stops. Your tongue starts to boil at body temperature, and so does the sea. And then the oceans begin to make a new sky.\n\nHow we worked it out: the air above you weighs about 10 tonnes per square metre, as much as 10 metres of water. Without it, the Sun is about 36% stronger at the ground, and water boils below body temperature. You stay conscious for roughly 10 seconds. If the sea stays at 15 °C, it only has to lose 24 cm before its own vapour stops the boiling. That new sky is about 60 times thinner than the old one.\n\nSources: Trenberth & Smith (2005), US Standard Atmosphere 1976, IAU 2015 Resolution B3, ASTM G173-03, IAPWS, NIST Chemistry WebBook, FAA AC 61-107B, NOAA.\n\n#whatif #earth #science",
+  "ytTags": "what if, no air, no atmosphere, air disappeared, oceans boil, black sky, vacuum, earth, physics, science",
+  "captions": "whatif/captions/whatif-lucht-weg-nieuw.srt"
  }
 ]
