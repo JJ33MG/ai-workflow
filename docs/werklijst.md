@@ -19,7 +19,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] 2 jan: proef van 45 s "It never stops" (What If, 3D) naar Jarne; na zijn ja 10 Shorts 5-14 jan, oordeel 17 jan (docs/youtube-doorbraak-dec-2026.md).
 - [ ] Dagelijks t/m 18 jan: kijken of de studie `youtube_odds` liep (docs/youtube-slaagkans-studie.md; niets aan de regels veranderen). Na ronde 1: hoeveel kanalen per onderwerp? ~10 jan 100 beoordelingen met de hand nakijken. 18 feb uitslag.
 - [ ] Elke maandag: weekcompilatie What If én The Sticks (Jarne, 29 dec); na maken nakijken of hij echt online staat.
-- [ ] Hallstatt haalde 630 weergaven: kostenpagina's Munich en Vienna naar Hallstatt, kilometers eerst nakijken bij een routedienst (niet geschat).
+- [x] (30 dec 00:52, live) Hallstatt haalde 630 weergaven: kostenpagina's Munich en Vienna naar Hallstatt, kilometers eerst nakijken bij een routedienst (niet geschat).
 - [ ] 5 jan: met de CEO-agent en Jarne de 3 bedrijven kiezen (cijfers uit /api/money-chain).
 
 ## Nu (26 dec, RoamGem-advertentiepagina)
