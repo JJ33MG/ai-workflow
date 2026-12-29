@@ -139,7 +139,7 @@ function footer() {
     <div><a class="logo" href="/"><i></i><span>${SITE.name}</span></a>
       <p style="margin-top:14px;max-width:320px">Drone-free 3D flyover videos of land and homes, made from official public map data. Delivered by email within 24 hours.</p>
       <p style="margin-top:14px"><a href="mailto:${SITE.email}">${SITE.email}</a></p></div>
-    <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/examples">Examples</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/free-preview">Free preview</a></li><li><a href="/faq">FAQ</a></li></ul></div>
+    <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/examples">Examples</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/free-preview">Free preview</a></li><li><a href="/faq">FAQ</a></li><li><a href="/about">About us</a></li></ul></div>
     <div><h4>Uses</h4><ul>${ld}</ul></div>
     <div><h4>US land</h4><ul>${st}</ul></div>
   </div>
@@ -242,7 +242,7 @@ const sourcesTrust = `<section class="trust">
         <li><span>Hazards</span>FEMA flood maps; national flood and hazard maps</li>
         <li><span>Soil</span>USDA NRCS Web Soil Survey; national soil data</li>
       </ul>
-      <div class="promise"><p>We are new, so we show our work instead of testimonials.</p><small>The films on this site are our own examples on real parcels. They are not drone videos and not surveys: the boundary is the official GIS outline, and every fact on the sheet names its source. If something is not public, the sheet says so. If your video is not right, you get your money back.</small></div>
+      <div class="promise"><p>We are new, so we show our work instead of testimonials. <a href="/about" style="color:var(--gold)">How to check us</a>.</p><small>The films on this site are our own examples on real parcels. They are not drone videos and not surveys: the boundary is the official GIS outline, and every fact on the sheet names its source. If something is not public, the sheet says so. If your video is not right, you get your money back.</small></div>
     </div>
   </div>
 </section>`;
@@ -727,6 +727,48 @@ page('/faq', {
   <div class="wrap faqgrid">
     <div><div class="eyebrow">Questions</div><p style="color:var(--sand-2);margin-top:14px;max-width:320px">The short version: within 24 hours, from official data, every fact with its source, pay only after we confirm, and a redo or your money back.</p><div class="btns"><a class="btn" href="/order?package=land">Order a land video</a>${previewBtn}</div></div>
     <div>${faqHtml(FAQ)}</div>
+  </div>
+</section>
+${finalCta(art('gillespie'))}`);
+
+// ---------- ABOUT (29 Dec, Jarne: "zou ik zo niet echt zeker weten of dat een scam is of niet") ----------
+page('/about', {
+  title: `About ${SITE.name}: who we are and how to check us`,
+  desc: `Got an email from ${SITE.name}? Who sends it, how to check us before you spend anything, and what we will never ask for.`,
+  priority: 0.7, ld: [webPageLd('/about', `About ${SITE.name}`, 'Who runs PlotFlight and how to check us.')],
+}, `${phead({ crumbs: [[null, 'About']], eyebrow: 'About us', h1: 'Got an email from us? <i>Check us first.</i>', lede: `Brokers get a lot of unwanted email. Here is who we are, and how to see for yourself that this is real before you spend anything.`, art: art('blanco') })}
+<section style="padding-top:30px">
+  <div class="wrap">
+    <div class="steps four">
+      <div class="step"><div class="n">1</div><h3>Look at the sender</h3><p>Our emails come from ${SITE.email} and from no other address. When we write to you first, our postal address and a one-click unsubscribe link are in it.</p></div>
+      <div class="step"><div class="n">2</div><h3>Ask for a free still</h3><p>Send us a parcel you know well. You get a picture of it with its outline, free. No card and no account.</p></div>
+      <div class="step"><div class="n">3</div><h3>Check our facts</h3><p>Open a <a href="/sample-fact-sheet.pdf">sample fact sheet</a> and compare it with the county's own website. Every fact names its source.</p></div>
+      <div class="step"><div class="n">4</div><h3>Pay after the check</h3><p>We first confirm that we can make your video. Only then do you get a payment link, on Stripe's own checkout page.</p></div>
+    </div>
+  </div>
+</section>
+<section class="alt">
+  <div class="wrap two">
+    <div class="prose">
+      <h2>Who we <i>are</i>.</h2>
+      <p>${SITE.name} is a small, new business in ${SITE.city}, operated by ${SITE.operator}. Our emails are signed by Jarne, who runs it. We make one thing: short 3D flyover videos of land and homes, from official maps and aerial photos.</p>
+      <p>We are new, so we have no praise from customers to show yet, and we will not invent any. What you can judge is the work: <a href="/examples">the films on this site</a> are real parcels that we made ourselves.</p>
+      <h2>Why you got <i>our email</i>.</h2>
+      <p>We write to brokers who have land for sale on their own website. We look at one listing and write about that listing. If you do not want our email, use the link at the bottom of it, and we will not write again.</p>
+      <h2>If it is <i>not right</i>.</h2>
+      <p>Tell us within 14 days what is wrong. We redo the video, or you get your money back. The <a href="/terms">terms</a> say the same.</p>
+    </div>
+    <aside class="aside">
+      <h3>We never ask for</h3>
+      <ul>
+        <li>Your password or a login to your listing system</li>
+        <li>Card details by email</li>
+        <li>A bank transfer, gift card or crypto</li>
+        <li>Money before we have confirmed your order</li>
+      </ul>
+      <p>Unsure about an email? Write to <span style="user-select:all">${SITE.email}</span> yourself and ask if it was us.</p>
+      <div class="btns">${previewBtn}</div>
+    </aside>
   </div>
 </section>
 ${finalCta(art('gillespie'))}`);
