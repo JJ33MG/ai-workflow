@@ -11,6 +11,7 @@ import { classifyInbound } from "./crashIntake.js";
 import type { OutgoingMessage } from "./crashSending.js";
 import { wordCount } from "./crashMail.js";
 import { BASE_PRICE, KIT_PACKAGES, KIT_PRICE } from "./plotflight.js";
+import { plotHtml, stillFor, withCaption } from "./plotStills.js";
 
 export const SITE_URL = "https://plotflight.com";
 export const UNSUB = "{{UNSUBSCRIBE_URL}}";
@@ -188,14 +189,21 @@ const FOOTER: Record<string, { ad: string; out: string }> = {
 };
 export const unsubscribeUrl = (token: string) => `${SITE_URL}/u/${encodeURIComponent(token)}`;
 
-/** The complete message: text with footer, and the RFC 8058 one-click opt-out on plotflight.com's own address. */
-export function buildPlotMessage(o: { to: string; from: string; subject: string; body: string; token: string; mailId: string; language: string; s: OutreachSettings }): OutgoingMessage {
+/**
+ * The complete message: text with footer, and the RFC 8058 one-click opt-out on plotflight.com's own address. With a
+ * `variant` (lib/plotStills.ts) also an HTML part of the same words; "still" adds one picture of another property with
+ * its caption, in both parts. The caption comes in here, after the checks on the draft, because its figures are ours.
+ */
+export function buildPlotMessage(o: { to: string; from: string; subject: string; body: string; token: string; mailId: string; language: string; region?: string | null; variant?: string | null; s: OutreachSettings }): OutgoingMessage {
   const f = FOOTER[o.language] ?? FOOTER.en, url = unsubscribeUrl(o.token);
+  const body = o.body.trim().replace(/\n{3,}/g, "\n\n"), slug = o.variant === "still" && o.language === "en" ? stillFor(o.region, `${o.subject}\n${body}`) : null;
+  const text = `${slug ? withCaption(body, slug) : body}\n\n--\n${o.s.senderName}\n${o.s.postalAddress}\n\n${f.ad}\n${f.out.replace(UNSUB, url)}\n`;
   return {
     from: `"${o.s.senderName.replace(/["\r\n]/g, "")}" <${o.from}>`,
     to: o.to,
     subject: o.subject.replace(/[\r\n]+/g, " ").trim(),
-    text: `${o.body.trim().replace(/\n{3,}/g, "\n\n")}\n\n--\n${o.s.senderName}\n${o.s.postalAddress}\n\n${f.ad}\n${f.out.replace(UNSUB, url)}\n`,
+    text,
+    ...(o.variant ? plotHtml(text, slug) : {}),
     headers: {
       "List-Unsubscribe": `<mailto:${o.from}?subject=${encodeURIComponent(`unsubscribe ${o.token}`)}>, <${url}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

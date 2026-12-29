@@ -38,6 +38,13 @@ describe("PlotFlight mails block", () => {
     expect(all(b).some((n) => n.tag === "img")).toBe(false);
     expect(all(b).some((n) => n.tag === "a" && !/^https:/.test(n.attrs.href))).toBe(false);
   });
+  it("shows the half with and without the picture, and the caption that goes along", () => {
+    const v = view({ ab: { still: { sent: 6, replies: 1 }, plain: { sent: 5, replies: 0 } } }) as { mails: object[] };
+    v.mails = v.mails.map((m) => ({ ...m, variant: "still", caption: "Example of another property: 15 acres in Blanco County, Texas." }));
+    const t = mailsBlock(v).textContent;
+    expect(t).toMatch(/Met voorbeeldbeeld: 6 verstuurd, 1 antwoord.*zonder: 5 verstuurd, 0 antwoorden/s);
+    expect(t).toMatch(/Met beeld.*Example of another property: 15 acres/s);
+  });
   it("off and on read differently", () => {
     expect(mailsBlock(view({ status: "off", settings: { enabled: false, postalAddress: "" } })).textContent).toMatch(/Uit.*Staat uit\. Ook nodig/s);
     expect(mailsBlock(view({ status: "on", reasons: [] })).textContent).toMatch(/Niets blokkeert/);

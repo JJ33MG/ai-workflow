@@ -1538,6 +1538,8 @@ model PlotMail {
   readAt     DateTime?
   checkedAt  DateTime?
   unsubToken String?      @unique
+  /// "still" | "plain": with or without the picture of another property (lib/plotStills.ts), set with the claim. Null = before the test.
+  variant    String?
   /// The sending day (New York date) it counts for in the warm-up, set with the claim.
   sendDay    String?
   claimedAt  DateTime?

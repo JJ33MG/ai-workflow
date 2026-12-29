@@ -13,6 +13,8 @@ function status(v) {
   return statusPill("off", "Uit");
 }
 
+const half = (x) => `${x.sent} verstuurd, ${x.replies} ${x.replies === 1 ? "antwoord" : "antwoorden"}`;
+
 export function mailsBlock(v) {
   const t = v.totals, m = v.mailbox;
   const inbox = v.inbox.filter((x) => x.kind !== "auto_reply" || !x.handledAt);
@@ -25,6 +27,7 @@ export function mailsBlock(v) {
     table(["Vandaag", "Verstuurd", "Bounces", "Antwoorden", "Afgemeld", "Klachten", "Wachtrij"], [h("tr", {},
       h("td", {}, `${v.today.used} van ${v.today.cap} (opwarmdag ${v.today.day})`), h("td", {}, t.sent), h("td", {}, `${t.hardBounces} hard, ${t.softBounces} zacht`),
       h("td", {}, t.replies), h("td", {}, t.unsubscribes), h("td", {}, t.complaints), h("td", {}, v.queue))]),
+    v.ab ? h("p", { class: "flush muted" }, `Met voorbeeldbeeld: ${half(v.ab.still)} · zonder: ${half(v.ab.plain)}. Dezelfde tekst; pas na honderden mails zegt het verschil iets.`) : null,
     h("p", { class: "flush muted" }, `Mailbox: ${m.login ? (m.login.ok ? `inloggen lukt (${ago(m.login.at)} getest)` : `inloggen mislukt: ${m.login.error}`) : "nog niet getest"} · inbox gelezen: ${ago(m.inboxReadAt)}${m.inboxError ? ` (${m.inboxError})` : ""} · postadres: ${v.settings.postalAddress || "ontbreekt"}`),
     h("div", { class: "actions" },
       v.settings.enabled ? button("⏹ Uitzetten", "settings", { enabled: false }) : button("▶ Aanzetten", "settings", { enabled: true }, "Mails aanzetten? Er vertrekt pas iets als er niets meer in de lijst hierboven staat."),
@@ -45,6 +48,7 @@ export function mailsBlock(v) {
         x.issues.length ? h("ul", {}, ...x.issues.map((i) => h("li", {}, i))) : null,
         h("p", { class: "flush" }, h("strong", {}, x.subject)),
         h("p", { class: "flush", style: "white-space:pre-wrap;overflow-wrap:anywhere" }, x.body),
+        x.variant ? h("p", { class: "flush muted" }, x.caption ? `Met beeld, met dit onderschrift: ${x.caption}` : "Zonder beeld (andere helft van de test)") : null,
         h("ul", {}, ...x.details.map((d) => h("li", {}, `${d.inMail}: `, /^https:\/\//.test(d.sourceUrl) ? h("a", { href: d.sourceUrl, target: "_blank", rel: "noopener noreferrer" }, "bron") : "bron ontbreekt"))),
         h("div", { class: "actions" }, button("Niet versturen", `mails/${encodeURIComponent(x.id)}/drop`, null, "Deze mail schrappen?"))))
         : [h("p", { class: "flush muted" }, "Nog geen concepten.")])),

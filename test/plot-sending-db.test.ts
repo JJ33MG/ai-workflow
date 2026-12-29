@@ -94,6 +94,29 @@ describe.skipIf(!url)("PlotFlight outreach (DB)", async () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("stores per mail whether it went with the still, and counts answers per half", async () => {
+    await open();
+    const ids = [await approved("v1"), await approved("v2")], all = await db.plotMail.findMany({ where: { id: { in: ids } } });
+    expect(all.every((m) => m.variant === null)).toBe(true);
+    for (const m of (await ps.outreachView(TUE)).mails) {
+      expect(m.variant).toMatch(/^(still|plain)$/);
+      expect(m.caption === null).toBe(m.variant === "plain");
+    }
+    // one of each, whatever the ids hash to
+    const { plotVariant } = await import("../src/lib/plotStills.js");
+    await tick();
+    const first = await db.plotMail.findFirstOrThrow({ where: { status: "sent" } });
+    expect(first.variant).toBe(plotVariant(first.prospectId));
+    const m = sent[0] as unknown as { html: string; text: string; attachments?: unknown[] };
+    expect(m.html).toContain("max-width:560px");
+    expect(m.attachments?.length ?? 0).toBe(first.variant === "still" ? 1 : 0);
+    expect(m.text.includes("Example of another property")).toBe(first.variant === "still");
+    await db.plotSendEvent.create({ data: { kind: "reply", mailId: first.id, recipient: "x", detail: "", at: TUE } });
+    const ab = (await ps.outreachView(TUE)).ab;
+    expect(ab[first.variant as "still" | "plain"]).toEqual({ sent: 1, replies: 1 });
+    expect(ab[first.variant === "still" ? "plain" : "still"]).toEqual({ sent: 0, replies: 0 });
+  });
+
   it("a login that fails or was made with another user does not count; missing DKIM blocks", async () => {
     Object.assign(process.env, ENV);
     await ps.testMailbox({ now: TUE, dns, verify: async () => { throw new Error("Invalid login: 535"); } });

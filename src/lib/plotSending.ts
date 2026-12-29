@@ -16,6 +16,7 @@ import {
   type DraftMail, GAP, HOURS, KINDS, type OutreachSettings, buildPlotMessage, cleanDetails, countryGate, mailIssues, outreachSettings,
   postalAddressIssue, prospectZone, quoteOnPage, readInbound, sendingDay, visibleText, warmupCap, warmupDay,
 } from "./plotOutreach.js";
+import { NOUNS, caption, plotVariant, standardText, stillFor } from "./plotStills.js";
 import { safeFetch } from "./safeFetch.js";
 
 export const OUTREACH_KEY = "plotflight.outreach";
@@ -333,6 +334,9 @@ export function certainlyNotSent(e: unknown): boolean {
   return ["EAUTH", "EDNS", "ETLS", "EENVELOPE", "EMESSAGE", "ECONFIG"].includes(x.code ?? "") || x.command === "CONN" || (x.responseCode ?? 0) >= 400;
 }
 
+/** With or without the still: half each, stable per prospect, stored with the claim. Only English has a caption, so only English mails are in the test. */
+const variantOf = (m: WithProspect) => (m.prospect.language === "en" ? plotVariant(m.prospectId) : null);
+
 export interface TickDeps extends CheckDeps { now?: Date; dryRun?: boolean; transport?: () => Promise<Transport>; notify: (t: string) => Promise<void>; rand?: () => number }
 /** One pass (every 5 minutes): at most one mail. */
 export async function sendPlotTick(o: TickDeps): Promise<{ sent: number; reasons: string[] }> {
@@ -367,13 +371,13 @@ export async function sendPlotTick(o: TickDeps): Promise<{ sent: number; reasons
   }
   if (!pick) return stop(queue.length ? "niemand in werkuren (9 tot 17 uur bij de ontvanger, werkdagen)" : "geen goedgekeurde mails in de wachtrij");
 
-  const m = pick, token = m.unsubToken ?? randomBytes(18).toString("base64url");
+  const m = pick, variant = variantOf(m), token = m.unsubToken ?? randomBytes(18).toString("base64url");
   let claimed = false;
   await updateSetting<OutreachState>(STATE_KEY, async (cur) => {
     const c = cur ?? {};
     // Everything that may have changed since the gate, under the lock: the pause, the switch, the gap and the budget.
     if (c.paused || (c.nextSendAt && Date.parse(c.nextSendAt) > now.getTime()) || !(await loadOutreach()).enabled || (await budget(now)).left <= 0) return c;
-    claimed = (await db.plotMail.updateMany({ where: { id: m.id, status: "approved", subject: m.subject, body: m.body }, data: { status: "sending", claimedAt: now, sendDay: sendingDay(now), unsubToken: token } })).count === 1;
+    claimed = (await db.plotMail.updateMany({ where: { id: m.id, status: "approved", subject: m.subject, body: m.body }, data: { status: "sending", claimedAt: now, sendDay: sendingDay(now), unsubToken: token, variant } })).count === 1;
     return claimed ? { ...c, nextSendAt: new Date(now.getTime() + nextGapMs(GAP, o.rand)).toISOString() } : c;
   });
   if (!claimed) return stop("een andere ronde was eerder");
@@ -386,7 +390,7 @@ export async function sendPlotTick(o: TickDeps): Promise<{ sent: number; reasons
   try { t = await (o.transport ?? (() => smtpTransport(BOX)))(); } catch (e) { return back(String((e as Error).message)); }
   let messageId: string | null;
   try {
-    messageId = (await deliver(t, buildPlotMessage({ to: m.prospect.email, from: BOX.address, subject: m.subject, body: m.body, token, mailId: m.id, language: m.prospect.language, s }), dryRun)).messageId ?? null;
+    messageId = (await deliver(t, buildPlotMessage({ to: m.prospect.email, from: BOX.address, subject: m.subject, body: m.body, token, mailId: m.id, language: m.prospect.language, region: m.prospect.region, variant, s }), dryRun)).messageId ?? null;
   } catch (e) {
     const why = String((e as Error).message);
     if (certainlyNotSent(e)) return back(why);
@@ -517,7 +521,7 @@ export async function mailboxRound(o: { now?: Date; digest: (t: string) => Promi
 
 // ------------------------------------------------------------------ dashboard
 export async function outreachView(now = new Date()) {
-  const [settings, st, reasons, today, queue, open, stuck, inbox, waiting, suppressed, events, prospects, known] = await Promise.all([
+  const [settings, st, reasons, today, queue, open, stuck, inbox, waiting, suppressed, events, prospects, known, tested, answers] = await Promise.all([
     loadOutreach(), loadState(), plotGate(now), budget(now),
     db.plotMail.count({ where: { status: "approved" } }),
     db.plotMail.findMany({ where: { status: { in: OPEN } }, include: { prospect: true }, orderBy: { createdAt: "asc" }, take: 60 }),
@@ -528,17 +532,25 @@ export async function outreachView(now = new Date()) {
     db.plotSendEvent.groupBy({ by: ["kind"], _count: { _all: true } }),
     db.plotProspect.groupBy({ by: ["status"], _count: { _all: true } }),
     db.plotProspect.findMany({ select: { name: true, email: true, website: true, status: true }, orderBy: { createdAt: "asc" } }),
+    db.plotMail.findMany({ where: { sentAt: { not: null }, variant: { not: null } }, select: { id: true, variant: true } }),
+    db.plotSendEvent.findMany({ where: { kind: "reply", mailId: { not: null } }, select: { mailId: true } }),
   ]);
+  const answered = new Set(answers.map((e) => e.mailId));
+  const half = (v: string) => { const x = tested.filter((m) => m.variant === v); return { sent: x.length, replies: x.filter((m) => answered.has(m.id)).length }; };
   const n = (k: string) => events.find((e) => e.kind === k)?._count._all ?? 0;
   const line = (m: (typeof open)[number]) => ({
     id: m.id, status: m.status, to: m.prospect.email, name: m.prospect.name, country: m.prospect.country, local: localClock(now, m.prospect.timeZone).label, workingNow: inWorkingHours(now, m.prospect.timeZone, HOURS),
     subject: m.subject, body: m.body, details: cleanDetails(m.details), issues: m.issues as string[], read: !!m.readAt,
+    // What the recipient gets besides these words: Claude reads the caption with the draft.
+    variant: m.variant ?? variantOf(m), caption: (m.variant ?? variantOf(m)) === "still" ? caption(stillFor(m.prospect.region, `${m.subject}\n${m.body}`)) : null,
   });
   return {
     status: !settings.enabled ? "off" : reasons.length ? "waiting" : "on",
     reasons: reasons.filter((r) => settings.enabled || r !== "de schakelaar staat uit"),
     settings, mailbox: { address: BOX.address, login: st.login ?? null, dns: st.dns ?? null, inboxReadAt: st.inboxReadAt ?? null, inboxError: st.inboxError ?? null }, paused: st.paused ?? null,
     today, totals: { sent: n("sent"), hardBounces: n("hard_bounce"), softBounces: n("soft_bounce"), complaints: n("complaint"), unsubscribes: n("unsubscribe"), replies: n("reply"), errors: n("error") },
-    queue, suppressed, prospects: Object.fromEntries(prospects.map((p) => [p.status, p._count._all])), mails: open.map(line), unknownResult: stuck.map(line), known, inbox, waiting, at: now.toISOString(),
+    queue, suppressed, prospects: Object.fromEntries(prospects.map((p) => [p.status, p._count._all])), mails: open.map(line), unknownResult: stuck.map(line), known, inbox, waiting,
+    /** The test with and without the picture, and the standard paragraphs for the next drafts. */
+    ab: { still: half("still"), plain: half("plain") }, standard: Object.fromEntries(NOUNS.map((x) => [x, standardText(x)])), at: now.toISOString(),
   };
 }
