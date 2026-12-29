@@ -120,12 +120,12 @@ export async function videoStats(accessToken: string, ids: string[], fetchImpl: 
 }
 
 /** The linked channel's subscribers, total views and number of videos. */
-export async function channelStats(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<{ subscribers: number; views: number; videos: number }> {
-  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true", { headers: { authorization: `Bearer ${accessToken}` } });
-  const j = (await res.json().catch(() => ({}))) as { items?: { statistics?: Record<string, string> }[] };
-  const s = j.items?.[0]?.statistics;
+export async function channelStats(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<{ subscribers: number; views: number; videos: number; title?: string }> {
+  const res = await fetchImpl("https://www.googleapis.com/youtube/v3/channels?part=statistics,snippet&mine=true", { headers: { authorization: `Bearer ${accessToken}` } });
+  const j = (await res.json().catch(() => ({}))) as { items?: { statistics?: Record<string, string>; snippet?: { title?: string } }[] };
+  const s = j.items?.[0]?.statistics, title = j.items?.[0]?.snippet?.title;
   if (!res.ok || !s) throw new Error(`Kon de cijfers van het kanaal niet lezen (HTTP ${res.status}).`);
-  return { subscribers: +(s.subscriberCount ?? 0), views: +(s.viewCount ?? 0), videos: +(s.videoCount ?? 0) };
+  return { subscribers: +(s.subscriberCount ?? 0), views: +(s.viewCount ?? 0), videos: +(s.videoCount ?? 0), ...(title ? { title } : {}) };
 }
 
 /** Clips (7 Dec): make a private video public. Content Rewards' 30 minutes start now. */

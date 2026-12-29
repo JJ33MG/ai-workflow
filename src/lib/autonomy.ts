@@ -9,17 +9,19 @@ export const AUTONOMY_KEY = "autonomy";
 export type Autonomy = Record<string, Record<string, boolean>>;
 
 /** The rows the dashboard shows: each business with the platforms the Brain posts to itself. */
-export const AUTONOMY_ROWS: { business: string; label: string; platforms: string[] }[] = [
+export const AUTONOMY_ROWS: { business: string; label: string; platforms: string[]; startsOff?: boolean }[] = [
   { business: "black-box-files", label: "History's Bad Endings", platforms: ["youtube"] },
   { business: "whatif", label: "What If", platforms: ["youtube"] },
   { business: "the-sticks", label: "The Sticks", platforms: ["youtube"] },
   { business: "routify", label: "RoamGem", platforms: ["youtube", "instagram", "facebook"] },
   { business: "etsy-pod", label: "All You Can Wish", platforms: ["instagram", "facebook"] },
   { business: "clipping", label: "clipzss", platforms: ["instagram"] },
+  // 30 Dec: off until the channel carries PlotFlight's name and pictures and the old clips are private; then switched on once.
+  { business: "plotflight", label: "PlotFlight", platforms: ["youtube"], startsOff: true },
 ];
 
-/** Jarne's decision of 12 Dec: every row above may go on its own. */
-export const DEFAULT_AUTONOMY: Autonomy = Object.fromEntries(AUTONOMY_ROWS.map((r) => [r.business, Object.fromEntries(r.platforms.map((p) => [p, true]))]));
+/** Jarne's decision of 12 Dec: every row above may go on its own (a new channel starts off until it is ready). */
+export const DEFAULT_AUTONOMY: Autonomy = Object.fromEntries(AUTONOMY_ROWS.map((r) => [r.business, Object.fromEntries(r.platforms.map((p) => [p, !r.startsOff]))]));
 
 /** RoamGem is called "roadgem" in older records. */
 export const normBusiness = (b: string) => (b === "roadgem" ? "routify" : b);

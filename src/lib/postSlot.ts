@@ -16,7 +16,7 @@ function pragueOffset(at: Date): number {
 export function nextPostSlot(now: Date = new Date(), slots: SlotPlan = SLOTS): Date {
   const earliest = now.getTime() + 5 * 60_000;
   const local = new Date(now.getTime() + pragueOffset(now) * 60_000);  // Prague wall clock, read with UTC getters
-  for (let day = 0; day < 3; day++) {
+  for (let day = 0; day < 8; day++) {
     const date = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + day)).toISOString().slice(0, 10);
     for (const [h, m] of typeof slots === "function" ? slots(date) : slots) {
       const wall = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + day, h, m);

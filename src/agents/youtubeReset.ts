@@ -34,6 +34,8 @@ export const isWildLogic = (title: string) => /^\s*wild logic\b/i.test(title);
 export const RESET_CHANNELS: Record<string, { business: string; label: string; libraryBusinesses: string[]; isNew: (title: string) => boolean }> = {
   roamgem: { business: "routify", label: "RoamGem", libraryBusinesses: ["routify", "roadgem"], isNew: isNewFormat },
   "black-box-files": { business: "black-box-files", label: "Black Box", libraryBusinesses: ["black-box-files"], isNew: isWildLogic },
+  // PlotFlight took over the old clips channel (Jarne, 30 Dec): every clip goes private, PlotFlight's own library rows stay.
+  plotflight: { business: "plotflight", label: "PlotFlight", libraryBusinesses: ["plotflight"], isNew: () => true },
 };
 /** videos.update costs 50 quota units; at most this many per run (5,000 of the 10,000 units a day). */
 export const UNITS_PER_UPDATE = 50;

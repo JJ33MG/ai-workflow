@@ -5,10 +5,10 @@ import { $, ago, api, empty, fill, h } from "./core.js";
 import { renderOutliers } from "./outliers.js";
 import { resetSummary } from "./roamgemReset.js";
 
-const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", roadgem: "RoamGem", clipping: "clipzss", whatif: "What If", "etsy-pod": "All You Can Wish" };
+const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", roadgem: "RoamGem", clipping: "clipzss", whatif: "What If", plotflight: "PlotFlight", "etsy-pod": "All You Can Wish" };
 let loaded = 0;
 // Which channel belongs to which business (same rule as the server's channelFor), and the channels linked so far.
-const CHANNEL = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i, whatif: /what\s*if/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i };
+const CHANNEL = { "the-sticks": /sticks/i, "black-box-files": /black\s*box/i, whatif: /what\s*if/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i, plotflight: /plot\s*flight/i };
 // The check per video and whether it goes on its own (GET /api/videos/checks), filled by renderVideos.
 let statuses = {};
 let linked = [];

@@ -18,8 +18,8 @@ export function authUrl(clientId: string, redirectUri: string, state: string): s
   return u.toString();
 }
 
-/** YouTube category per channel: Film & Animation (1) for The Sticks, Science & Technology (28) for The Black Box Files. */
-const CATEGORY: Record<string, string> = { routify: "19", roadgem: "19", "the-sticks": "1", "black-box-files": "28", whatif: "28" };
+/** YouTube category per channel: Film & Animation (1) for The Sticks, Science & Technology (28) for The Black Box Files, Education (27) for PlotFlight (what public records say about a piece of land). */
+const CATEGORY: Record<string, string> = { routify: "19", roadgem: "19", "the-sticks": "1", "black-box-files": "28", whatif: "28", plotflight: "27" };
 
 export function videoResource(v: { business: string; ytTitle: string; ytDescription: string; ytTags: string }) {
   return {
@@ -37,19 +37,45 @@ export function videoResource(v: { business: string; ytTitle: string; ytDescript
   };
 }
 
-const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box|wild\s*logic|bad endings/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i, clipping: /clip/i, whatif: /what\s*if/i };
+const CHANNEL_NAME: Record<string, RegExp> = { "the-sticks": /sticks/i, "black-box-files": /black\s*box|wild\s*logic|bad endings/i, routify: /roam\s*gem/i, roadgem: /roam\s*gem/i, clipping: /clip/i, whatif: /what\s*if/i, plotflight: /plot\s*flight/i };
 
-/** The business a linked channel belongs to, by its name (null if none). */
-export function businessForChannel(title: string): string | null {
-  for (const biz of ["the-sticks", "black-box-files", "routify", "clipping", "whatif"]) if (CHANNEL_NAME[biz].test(title)) return biz;
+/** (Jarne, 30 Dec) PlotFlight took over the old clips channel. A channel id never changes, a name does: the id decides. */
+export const PLOTFLIGHT_CHANNEL = "UCxCvZrFRBi13gXM5iwEUnvg";
+const CHANNEL_ID: Record<string, string> = { [PLOTFLIGHT_CHANNEL]: "plotflight" };
+/** What is older than this on a taken-over channel belongs to its previous business (28 public and 25 private clips, the last of 21 Dec). */
+const CHANNEL_START: Record<string, string> = { [PLOTFLIGHT_CHANNEL]: "2026-12-30T00:00:00Z" };
+
+/** Why nothing may go up on this channel yet: it still carries the previous business's name. Null when it is fine. */
+export function renamePending(channelId: string, title: string): string | null {
+  return CHANNEL_ID[channelId] === "plotflight" && !CHANNEL_NAME.plotflight.test(title)
+    ? `Het kanaal heeft nog de naam "${title}": eerst de naam PlotFlight zetten in YouTube Studio → Personalisatie → Profiel (Mijn to-do); de Brain leest de nieuwe naam bij de volgende cijferronde, elk uur.` : null;
+}
+
+interface OwnChannel { id: string; views?: number; videos?: number; list?: { publishedAt: string; views?: number | null; privacy?: string }[]; old?: { videos: number; public: number; views: number } }
+/** A taken-over channel's numbers without the previous business's videos: list, views and count are its own; the rest is `old`. */
+export function ownVideos<T extends OwnChannel>(c: T): T {
+  const start = CHANNEL_START[c.id];
+  if (!start) return c;
+  const sum = (l: { views?: number | null }[]) => l.reduce((n, v) => n + (v.views ?? 0), 0);
+  const all = c.list ?? [], own = all.filter((v) => v.publishedAt >= start), old = all.filter((v) => v.publishedAt < start);
+  return { ...c, list: own, views: sum(own), videos: own.length,
+    old: old.length || !c.old ? { videos: old.length, public: old.filter((v) => v.privacy === "public").length, views: sum(old) } : c.old };
+}
+
+/** The business a linked channel belongs to: by its id when that is fixed, else by its name (null if none). */
+export function businessForChannel(title: string, id?: string): string | null {
+  if (id && CHANNEL_ID[id]) return CHANNEL_ID[id];
+  for (const biz of ["the-sticks", "black-box-files", "routify", "clipping", "whatif", "plotflight"]) if (CHANNEL_NAME[biz].test(title)) return biz;
   return null;
 }
 
-/** The linked channel for a business, by name. */
+/** The linked channel for a business: by id when it has a fixed one, else by name, never another business's fixed channel. */
 export function channelFor(business: string, links: Record<string, { title: string }>): string | null {
+  const fixed = Object.keys(CHANNEL_ID).find((id) => CHANNEL_ID[id] === business);
+  if (fixed) return links[fixed] ? fixed : null;
   const re = CHANNEL_NAME[business];
   if (!re) return null;
-  return Object.entries(links).find(([, l]) => re.test(l.title))?.[0] ?? null;
+  return Object.entries(links).find(([id, l]) => !CHANNEL_ID[id] && re.test(l.title))?.[0] ?? null;
 }
 
 /** The YouTube video id in a watch, Shorts or youtu.be link. */
