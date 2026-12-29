@@ -144,6 +144,7 @@ async function buildBase(now: Date): Promise<BaseContext> {
     })),
     money: { revenueMonthCents: d.money.revenueMonth, costsMonthCents: Math.round(d.money.costsMonth), profitMonthCents: Math.round(d.money.netMonth) },
     waitingOnJarne: d.approvals.length,
+    firstEuro: await (await import("./moneyChain.js")).moneyChain(now).then((m) => [m.headline, ...m.chains.map((c) => `${c.line}${c.leakLine ? `. ${c.leakLine}` : ""}`)]).catch(() => []),
     // RoamGem's paid test and real visitors per channel (23 Dec: the CEO did not know the Meta test ran).
     roamgem: roamgemLines(d.routify.stats, d.routify.ads as unknown as AdsFacts, d.routify.ads.setup?.status ?? null, now, config.timezone),
     health: {

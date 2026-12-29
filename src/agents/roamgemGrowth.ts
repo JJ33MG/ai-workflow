@@ -73,6 +73,7 @@ async function context(now: Date, yt: YoutubeStatsLike | null) {
     `Top RoamGem videos:\n${topVideos(yt).map((l) => `- ${l}`).join("\n") || "- none"}`,
     `Our own learnings (LEARNINGS.md):\n${(await ownLearnings()).slice(-1800) || "-"}`,
     strat ? `Current strategy (v${strat.version}): ${strat.body.summary}` : "",
+    await (await import("../moneyChain.js")).topicBlock(GROWTH_BUSINESS, now),
   ].filter(Boolean).join("\n\n");
 }
 

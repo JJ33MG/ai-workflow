@@ -281,6 +281,8 @@ async function context(s: SiteBusiness, now: Date) {
       (audit.broken.length ? `\nBroken links: ${audit.broken.slice(0, 8).map((b) => `${b.url} (${b.status}, from ${b.from})`).join("; ")}` : "")
       : "No SEO check yet.",
     bingLines(await bingOf(s)),
+    // 29 Dec: the same topic list as the RoamGem YouTube coach (a route that scores there gets a cost page).
+    await (await import("../moneyChain.js")).topicBlock(s.businessId, now),
     dwFixes ? `The Datawinkel agent's weekly post-mortem against the Store leaders:\n${dwFixes}` : "",
     done.length ? `Implemented proposals and what they did:\n${done.map((p) => `- [${p.status}] ${KIND_NL[p.kind] ?? p.kind} ${p.page ?? ""}: ${p.proposed.slice(0, 100)}${p.verdict ? ` (${p.verdict})` : ""}`).join("\n")}` : "",
   ].filter(Boolean).join("\n\n");

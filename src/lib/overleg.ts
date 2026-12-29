@@ -16,7 +16,7 @@
 // It never posts, spends or changes a live setting by itself: guidance is advice in the agents' prompts, the rest is Jarne's.
 import { z } from "zod";
 import { BUSINESSES, isActiveBusiness } from "../businesses.js";
-import { datesPassed, withNextStep } from "./experiments.js";
+import { type Outcome, datesPassed, isWaiting, localDay, outcomeOf } from "./experiments.js";
 import { config } from "../config.js";
 import { db, getSetting, setSetting, updateSetting } from "../db.js";
 import type { TaskContext } from "../agents/types.js";
@@ -133,6 +133,8 @@ export interface Decision {
   summary: string; guidance: string; reason: string; needs: string[];
   forAgents: string[]; changed: string; by: string; at: string;
   jarne?: "approved" | "rejected";
+  /** How it ended (29 Dec): an experiment with its KPI and end date, or "niet doen" with the reason. */
+  outcome?: Outcome;
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -261,6 +263,7 @@ export const NEEDS = ["money", "platform", "visible", "risk", "disagreement"] as
 const CeoSchema = z.object({
   category: z.enum(["guidance", "jarne", "none"]), summary: z.string(), guidance: z.string(), reason: z.string(),
   needs: z.array(z.enum(NEEDS)), forAgents: z.array(z.string()),
+  metric: z.string(), until: z.string(),
 });
 
 /** Money, a new platform, ads, a visible site change or an account risk is never the CEO agent's call alone. */
@@ -268,11 +271,45 @@ const CeoSchema = z.object({
 const FOR_JARNE = /€|\beur\b|budget|betaal|spend|paid|\bads?\b|advert|prijs|price/i;
 
 /** The CEO's answer through the hard rules in code: anything that needs Jarne goes to Jarne. */
-export function gateDecision(d: z.infer<typeof CeoSchema>): { category: Decision["category"]; needs: string[] } {
+export function gateDecision(d: Omit<z.infer<typeof CeoSchema>, "metric" | "until">): { category: Decision["category"]; needs: string[] } {
   const needs = [...new Set(d.needs)];
   if (d.category === "guidance" && FOR_JARNE.test(`${d.guidance} ${d.summary}`) && !needs.includes("money")) needs.push("risk");
   if (d.category !== "none" && needs.length) return { category: "jarne", needs };
   return { category: d.category, needs };
+}
+
+/** The agents that can measure an outcome, with their KPIs (the loop registry; imported late: the loop imports this file). */
+async function measurable(ids: string[]) {
+  const { loopAgent } = await import("./learningLoop.js");
+  return [...new Set(ids)].map((id) => ({ id, kpis: (loopAgent(id)?.kpis ?? []).map((k) => ({ key: k.key, label: k.label })) }));
+}
+const kpiList = (xs: Awaited<ReturnType<typeof measurable>>) => xs.flatMap((a) => a.kpis.map((k) => `${k.key} (${k.label}, ${a.id})`)).join(", ") || "-";
+/** The KPI's average over the 7 days before the test: what the result is compared with. */
+async function withBaseline(out: Outcome, now: Date): Promise<Outcome> {
+  if (out.type !== "experiment" || !out.agentId || !out.metric) return out;
+  const { metricAverage } = await import("./learningLoop.js");
+  return { ...out, baseline: await metricAverage(out.agentId, out.metric, new Date(now.getTime() - 7 * 86_400_000), new Date(now.getTime() + 86_400_000)) };
+}
+
+/** Every experiment whose end date has passed gets its result from the scoreboard, once; no model call. */
+export async function settleOutcomes(now = new Date()): Promise<number> {
+  const today = localDay(now, config.timezone);
+  const rows = await db.councilThread.findMany({ where: { status: "decided", decidedAt: { gte: new Date(now.getTime() - 90 * 86_400_000) } }, select: { id: true, decision: true, decidedAt: true } });
+  let n = 0;
+  for (const t of rows) {
+    const d = t.decision as unknown as Decision | null, x = d?.outcome;
+    if (!d || x?.type !== "experiment" || x.verdict || !x.until || x.until >= today || !x.agentId || !x.metric) continue;
+    const { loopAgent, metricAverage, verdictOf } = await import("./learningLoop.js");
+    const better = loopAgent(x.agentId)?.kpis.find((k) => k.key === x.metric)?.better ?? "up";
+    const result = await metricAverage(x.agentId, x.metric, t.decidedAt ?? now, new Date(Date.parse(`${x.until}T00:00:00Z`) + 86_400_000));
+    const v = verdictOf({ baseline: x.baseline ?? null, result, better, minLiftPct: 10 });
+    const verdict: Outcome["verdict"] = result === null ? "geen meting" : v.verdict === "kept" ? "gelukt" : "niet gelukt";
+    const text = `Uitslag op ${x.until}: ${verdict}. ${x.metricLabel ?? x.metric}: ${result ?? "geen cijfer"} tegen ${x.baseline ?? "geen basislijn"} ervoor (${v.why}). ${verdict === "gelukt" ? "Volgende stap: houden en herhalen." : "Volgende stap: niet meer doen."}`;
+    await db.councilMessage.create({ data: { threadId: t.id, author: "system", role: "system", text, createdAt: now } });
+    await db.councilThread.update({ where: { id: t.id }, data: { decision: { ...d, outcome: { ...x, result, verdict } } as object } });
+    n++;
+  }
+  return n;
 }
 
 interface Topic { score: number; topic: string; participants: string[]; sources: string[]; importance: number; existing?: string; why: string }
@@ -392,25 +429,29 @@ async function debate(threadId: string, s: OverlegSettings, now: Date, deps: Ove
     round = Math.min(round, s.maxRounds);
     await assertCap("het besluit van de CEO", s, now, deps);
     const names = t.participants.map((p) => `${p} (${memberName(p)})`).join(", ");
+    const kpis = await measurable(t.participants);
     const d = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_ceo", model: config.models.mid, effort: "medium", schema: CeoSchema, maxTokens: 1200,
       system: "You are the CEO agent of a small set of AI-run online businesses. Summarise the meeting and decide.\n" +
         "category guidance: a small step within the existing rules (organic tests, wording, priorities, what each agent should test next in its own data); it is only advice in the agents' prompts.\n" +
         "category jarne: anything with money, a new platform or account, a visible site change, an account risk, or a disagreement you cannot settle; list those in needs.\n" +
-        "category none: not enough evidence yet.\nNever decide to spend, post or change a live setting yourself.\n" +
+        "category none: do NOT do this; reason says why in one plain sentence. Missing data is never a reason: then the experiment that makes the data is the decision.\nNever decide to spend, post or change a live setting yourself.\n" +
         "Experiment without asking (Jarne, 22 Dec): guidance ENDS in an experiment or an action with a date (YYYY-MM-DD): who tests what, on which number, until when. " +
-        "Never 'first measure' alone: without data, the action is the experiment that produces the data.",
-      prompt: `Topic: ${t.topic}\nParticipants: ${names}\n\nConversation:\n${transcript(msgs)}\n\nGive category, summary (one Dutch sentence), guidance (Dutch, what the agents do now; empty for none), reason (one Dutch sentence), needs, forAgents (participant ids the guidance is for).` });
+        "Never 'first measure', never 'we wait': without data, the action is the experiment that produces the data.",
+      prompt: `Topic: ${t.topic}\nParticipants: ${names}\n\nConversation:\n${transcript(msgs)}\n\nGive category, summary (one Dutch sentence), guidance (Dutch, what the agents do now; empty for none), reason (one Dutch sentence), needs, forAgents (participant ids the guidance is for), metric (the one number that must move, a key from: ${kpiList(kpis)}), until (end date YYYY-MM-DD, at most 60 days away).` });
     const g0 = gateDecision(d);
-    // A conclusion ends in an experiment or a dated action, never in "first measure" (lib/experiments.ts withNextStep).
-    const step = withNextStep({ category: g0.category, summary: d.summary, guidance: d.guidance }, { now, topic: t.topic, timeZone: config.timezone });
-    const g = { ...g0, category: step.category };
-    d.guidance = step.guidance;
+    // It ends in an experiment with a number and an end date, or in "niet doen" with a reason (lib/experiments.ts outcomeOf).
+    let outcome: Outcome | undefined;
+    if (g0.category !== "jarne") {
+      const end = outcomeOf({ summary: d.summary, guidance: d.guidance, metric: d.metric, until: d.until, stop: g0.category === "none" && !isWaiting(`${d.reason} ${d.summary}`), stopReason: d.reason }, { agents: kpis, now, topic: t.topic, timeZone: config.timezone });
+      outcome = await withBaseline(end.outcome, now); d.summary = end.summary; d.guidance = end.guidance;
+    }
+    const g: { category: Decision["category"]; needs: string[] } = { ...g0, category: g0.category === "jarne" ? "jarne" : outcome!.type === "experiment" ? "guidance" : "none" };
     const forAgents = d.forAgents.filter((a) => t.participants.includes(a) || t.audience.includes(a));
     const changed = g.category === "guidance" ? `Richtlijn in de volgende voorstellen en retro van ${(forAgents.length ? forAgents : t.participants).map(memberName).join(", ")}` :
-      g.category === "jarne" ? `Wacht op Jarne (${g.needs.join(", ")}); er verandert niets tot hij beslist` : "Niets: blijft open voor een volgende nacht";
-    const decision: Decision = { category: g.category, summary: clip(d.summary, 300), guidance: clip(d.guidance, 500), reason: clip(d.reason, 300), needs: g.needs, forAgents, changed, by: "ceo", at: now.toISOString() };
-    await say({ author: "ceo", role: "ceo", text: `${decision.summary}${decision.guidance ? ` Richtlijn: ${decision.guidance}` : ""} (${g.category === "guidance" ? "besluit binnen de regels" : g.category === "jarne" ? "naar Jarne" : "nog geen besluit"})`, round: base + round });
-    const status = g.category === "guidance" ? "decided" : g.category === "jarne" ? "escalated" : "open";
+      g.category === "jarne" ? `Wacht op Jarne (${g.needs.join(", ")}); er verandert niets tot hij beslist` : "Niets: besloten om het niet te doen";
+    const decision: Decision = { category: g.category, summary: clip(d.summary, 300), guidance: clip(d.guidance, 500), reason: clip(d.reason, 300), needs: g.needs, forAgents, changed, by: "ceo", at: now.toISOString(), ...(outcome ? { outcome } : {}) };
+    await say({ author: "ceo", role: "ceo", text: `${decision.summary}${decision.guidance ? ` Richtlijn: ${decision.guidance}` : ""} (${g.category === "guidance" ? "besluit binnen de regels" : g.category === "jarne" ? "naar Jarne" : "niet doen"})`, round: base + round });
+    const status = g.category === "jarne" ? "escalated" : "decided";
     let approvalId = t.approvalId;
     if (g.category === "jarne" && !approvalId) {
       // One approval per thread, never two (a re-run finds approvalId).
@@ -628,7 +669,7 @@ export async function openPitch(p: { from: string; topic: string; plan: string; 
 
 const ReplySchema = z.object({ relevant: z.boolean(), answer: z.string(), cites: z.array(z.string()) });
 const ReviewSchema = z.object({ relevant: z.boolean(), opinion: z.string(), improvements: z.array(z.string()), verdict: z.enum(["support", "doubt", "against"]) });
-const ConcludeSchema = z.object({ takeaway: z.string(), summary: z.string() });
+const ConcludeSchema = z.object({ takeaway: z.string(), summary: z.string(), metric: z.string(), until: z.string(), stop: z.boolean(), stopReason: z.string() });
 const ReviseSchema = z.object({ plan: z.string(), changes: z.string(), summary: z.string() });
 const AskSchema = z.object({ ask: z.boolean(), to: z.array(z.string()), topic: z.string(), question: z.string() });
 
@@ -692,7 +733,8 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
     const closer = asker === "jarne" ? "ceo" : asker;
     // Nobody had anything to say: no invented conclusion and nothing fed back (until 28 Dec the asker answered itself).
     if (asker !== "jarne" && !msgs.slice(1).some((m) => m.role === "reply")) {
-      const none: Decision = { category: "none", summary: "Geen collega had hier eigen cijfers over; de vraag is gesloten zonder conclusie.", guidance: "", reason: "Niemand antwoordde", needs: [], forAgents: [], changed: "Niets", by: closer, at: now.toISOString() };
+      const reason = "geen enkele collega heeft hier eigen cijfers over; de vrager test het zelf op zijn eigen kanaal of laat het vallen.";
+      const none: Decision = { category: "none", summary: `Niet doen: ${reason}`, guidance: "", reason: "Niemand antwoordde", needs: [], forAgents: [], changed: "Niets", by: closer, at: now.toISOString(), outcome: { type: "niet-doen", reason } };
       await db.councilThread.update({ where: { id }, data: { status: "decided", decidedAt: now, decision: none as object } });
       return "gesloten zonder antwoord";
     }
@@ -700,14 +742,16 @@ async function advanceThread(id: string, s: OverlegSettings, now: Date, deps: Ov
     await assertCap("de conclusie", s, now, deps);
     const m = members.get(closer);
     const own = m ? (await ownBrief(m)).text : "";
+    const kpis = await measurable(asker === "jarne" ? t.participants : [asker, ...t.participants]);
     const r = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_conclude", model: config.models.cheap, effort: "low", schema: ConcludeSchema, maxTokens: 600,
       system: `You are ${m?.name ?? closer}. ${m?.about ?? ""}\nTake from your colleagues' answers only what is useful to test in your own data; a colleague's claim is not your proven lesson. Your own numbers below say what already runs: never claim something has not started or has no data when they show it has, and never plan more than your job may do (no new budget, no higher volume).`,
-      prompt: `Question: ${t.messages[0]?.text ?? t.topic}\n\nAnswers:\n${transcript(msgs.slice(1)) || "- nobody answered"}\n\n${own ? `Yours:\n${own}\n\n` : ""}takeaway: the experiment or action you start now, with its end date (YYYY-MM-DD) and the number it must move; never "first measure" (without data, the test that makes the data) (Dutch, max 50 words); summary: one Dutch sentence for the dashboard.` });
-    const step = withNextStep({ category: "guidance", summary: r.summary, guidance: r.takeaway }, { now, topic: t.topic, timeZone: config.timezone });
-    r.takeaway = step.guidance; r.summary = step.summary;
+      prompt: `Question: ${t.messages[0]?.text ?? t.topic}\n\nAnswers:\n${transcript(msgs.slice(1)) || "- nobody answered"}\n\n${own ? `Yours:\n${own}\n\n` : ""}takeaway: the experiment or action you start now, with its end date (YYYY-MM-DD) and the number it must move; never "first measure" (without data, the test that makes the data), never that you wait (Dutch, max 50 words); summary: one Dutch sentence for the dashboard; metric: the one number that must move, a key from: ${kpiList(kpis)}; until: its end date (YYYY-MM-DD, at most 60 days away); stop: true only when this should NOT be done, with stopReason in one Dutch sentence (missing data is no reason), else false and "".` });
     const forAgents = asker === "jarne" ? t.participants : [asker];
-    const decision: Decision = { category: "guidance", summary: clip(r.summary, 300), guidance: clip(r.takeaway, 500), reason: asker === "jarne" ? "Antwoord op Jarnes vraag" : "Antwoord van de collega's", needs: [], forAgents,
-      changed: `Meegenomen als hypothese in de volgende voorstellen en retro van ${forAgents.map(memberName).join(", ")}`, by: closer, at: now.toISOString() };
+    const end = outcomeOf({ summary: r.summary, guidance: r.takeaway, metric: r.metric, until: r.until, stop: r.stop, stopReason: r.stopReason }, { agents: kpis, now, topic: t.topic, timeZone: config.timezone });
+    r.takeaway = end.guidance || end.summary; r.summary = end.summary;
+    const outcome = await withBaseline(end.outcome, now);
+    const decision: Decision = { outcome, category: outcome.type === "experiment" ? "guidance" : "none", summary: clip(r.summary, 300), guidance: clip(end.guidance, 500), reason: asker === "jarne" ? "Antwoord op Jarnes vraag" : "Antwoord van de collega's", needs: [], forAgents,
+      changed: outcome.type === "experiment" ? `Meegenomen als hypothese in de volgende voorstellen en retro van ${forAgents.map(memberName).join(", ")}` : "Niets: besloten om het niet te doen", by: closer, at: now.toISOString() };
     await db.councilMessage.create({ data: { threadId: id, author: closer, role: "conclusion", text: clip(r.takeaway, 1200), createdAt: at } });
     await db.councilThread.update({ where: { id }, data: { status: "decided", decidedAt: now, decision: decision as object } });
     return "conclusie";
@@ -773,6 +817,7 @@ export async function runOverlegTick(o: { now?: Date; deps?: OverlegDeps; log?: 
     await finishPitch(t, { plan: t.messages[0]?.text ?? "", changes: "", summary: t.topic, fromTeam: false }, now);
     out.stale++;
   }
+  const settled = await settleOutcomes(now);
   const open = await db.councilThread.findMany({ where: { kind: { in: ["question", "pitch"] }, status: "open" }, orderBy: [{ importance: "desc" }, { updatedAt: "asc" }], take: 30, select: { id: true } });
   try {
     for (const t of open) {
@@ -809,7 +854,7 @@ export async function runOverlegTick(o: { now?: Date; deps?: OverlegDeps; log?: 
     if (!(err instanceof OverlegCapReached)) throw err;
     out.capped = err.message;
   }
-  if (out.steps || out.stale) await o.log?.info(`Overleg overdag: ${out.steps} stap(pen)${out.done.length ? ` (${out.done.join(", ")})` : ""}${out.asked ? ", een nieuwe vraag" : ""}${out.stale ? `, ${out.stale} pitch(es) zonder team door` : ""}${out.capped ? `; ${out.capped}` : ""}`, out, o.taskId);
+  if (out.steps || out.stale || settled) await o.log?.info(`Overleg overdag: ${out.steps} stap(pen)${settled ? `, ${settled} test(s) afgerekend` : ""}${out.done.length ? ` (${out.done.join(", ")})` : ""}${out.asked ? ", een nieuwe vraag" : ""}${out.stale ? `, ${out.stale} pitch(es) zonder team door` : ""}${out.capped ? `; ${out.capped}` : ""}`, out, o.taskId);
   return out;
 }
 

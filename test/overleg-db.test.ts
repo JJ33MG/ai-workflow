@@ -177,16 +177,38 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     await O.runOverleg({ now: NOW, deps: fake() });
     const t = await db.councilThread.findFirstOrThrow({ where: { kind: "decision" }, include: { messages: true } });
     expect(t.status).toBe("decided");
-    const d = t.decision as { category: string; guidance: string };
+    const d = t.decision as { category: string; guidance: string; outcome: { type: string; metric: string; until: string; agentId: string } };
     expect(d.category).toBe("guidance");
-    expect(d.guidance).toMatch(/start uiterlijk \d{4}-\d\d-\d\d zelf een test van 7 dagen/);
-    expect(d.guidance).toMatch(/uitslag en volgende stap op \d{4}-\d\d-\d\d/);
+    expect(d.outcome).toMatchObject({ type: "experiment", metric: "views", until: "2026-12-30" });
+    expect(d.guidance).toMatch(/^Experiment: test één verandering .* Meet: Views, tot 2026-12-30\.$/);
     expect(d.guidance).not.toMatch(/Eerst meten/);
     expect(t.messages.find((m) => m.role === "ceo")?.text).toMatch(/Experiment:/);
     // The CEO is told the rule in its prompt.
-    expect(calls.find((c) => c.purpose === "overleg_ceo")?.system).toMatch(/Never 'first measure' alone/);
+    expect(calls.find((c) => c.purpose === "overleg_ceo")?.system).toMatch(/Never 'first measure', never 'we wait'/);
   });
 
+
+  it("a question nobody answers ends in 'niet doen' with the reason, and a due experiment gets its result (29 Dec)", async () => {
+    await setSetting(O.OVERLEG_KEY, { questionsPerDay: 0 });
+    answers.overleg_reply = [{ relevant: false, answer: "", cites: [] }];
+    const q = await O.askColleagues({ from: A, to: [B], topic: "Titels", text: "Welke titels werken bij jullie?", now: NOW });
+    for (let i = 0; i < 3; i++) await O.runOverlegTick({ now: NOW, deps: fake() });
+    const silent = await db.councilThread.findUniqueOrThrow({ where: { id: q!.id } });
+    expect(silent.status).toBe("decided");
+    expect(silent.decision).toMatchObject({ category: "none", outcome: { type: "niet-doen" } });
+    expect((silent.decision as { summary: string }).summary).toMatch(/^Niet doen: /);
+
+    const end = new Date("2026-12-25T10:00:00Z");
+    await L.recordMetrics(A, { views: 100 }, { now: new Date("2026-12-18T10:00:00Z") });
+    const t = await db.councilThread.create({ data: { topic: "Korte titels", kind: "question", status: "decided", participants: [A, B], businessIds: [], audience: [], decidedAt: NOW,
+      decision: { category: "guidance", summary: "s", guidance: "Test korte titels.", reason: "", needs: [], forAgents: [A], changed: "", by: A, at: NOW.toISOString(), outcome: { type: "experiment", agentId: A, metric: "views", metricLabel: "Views", until: "2026-12-23", baseline: 50 } } } });
+    expect(await O.settleOutcomes(new Date("2026-12-23T10:00:00Z"))).toBe(0); // still running
+    expect(await O.settleOutcomes(end)).toBe(1);
+    expect(await O.settleOutcomes(end)).toBe(0); // once
+    const after = await db.councilThread.findUniqueOrThrow({ where: { id: t.id }, include: { messages: true } });
+    expect(after.decision).toMatchObject({ outcome: { verdict: "gelukt", result: 100, baseline: 50 } });
+    expect(after.messages.at(-1)!.text).toMatch(/^Uitslag op 2026-12-23: gelukt\. Views: 100 tegen 50 ervoor/);
+  });
 
   it("stops at the daily cap without a decision", async () => {
     await keepLesson(A);
@@ -263,7 +285,7 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     await O.runOverlegTick({ now: NOW, deps: fake() });
     expect(calls.find((c) => c.purpose === "overleg_conclude")?.prompt).toMatch(/Views: 72/);
     const d = (await db.councilThread.findUniqueOrThrow({ where: { id: q!.id } })).decision as { guidance: string; summary: string };
-    expect(d.guidance).toBe("Start nu een test met 2 titels vanaf 2026-12-17, einddatum 2026-12-30, doel 10% meer.");
+    expect(d.guidance).toBe("Start nu een test met 2 titels vanaf 2026-12-17, einddatum 2026-12-30, doel 10% meer. Meet: Views.");
     expect(d.summary).not.toMatch(/2025/);
     // Once its dates have passed, the plan is no guidance any more.
     expect(await O.colleagueNotes(A, NOW)).toMatch(/2 titels/);

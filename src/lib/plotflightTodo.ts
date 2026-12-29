@@ -53,7 +53,7 @@ export function plotflightTodo(s: PlotState): JarneTodoItem[] {
     { id: "pf-google-ads", manual: true, priority: "deze-week", impact: 3, doc: "plotflight-ads", link: "https://ads.google.com/aw/campaigns",
       title: "PlotFlight: stuur Claude op donderdag 31 december één schermafdruk van je Google-campagne (2 min)",
       detail: "De proef loopt sinds 28 dec: €8 per dag, hooguit €168, uiterlijk tot en met 17 januari. De aanvragen ziet de Brain zelf, de klikken en kosten niet. Vraagt Google om je identiteit te bevestigen, doe dat dan meteen: anders kunnen de advertenties stilvallen." },
-    { id: "pf-fiverr", manual: true, priority: "deze-week", impact: 2, link: "https://www.fiverr.com/start_selling",
+    { id: "pf-fiverr", manual: true, priority: "deze-week", impact: 3, link: "https://www.fiverr.com/start_selling",
       title: "PlotFlight: maak een Fiverr-verkopersaccount \"PlotFlight\" (ID-controle, 20 min); Claude levert de teksten en de voorbeeldvideo",
       detail: "Fiverr vraagt je identiteit te bevestigen, daarom doe jij dit. De gig-titel, beschrijving, prijzen en video zet Claude klaar om over te nemen." },
     { id: "pf-upwork", manual: true, priority: "deze-week", impact: 1, link: "https://www.upwork.com/nx/signup/",

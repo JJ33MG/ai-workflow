@@ -59,6 +59,8 @@ async function context(c: CoachChannel, now: Date, root?: string) {
     `Paper study on our own videos (${study.sample}):\n${study.findings.map((f) => `- ${f.question} ${f.a} ${f.valueA ?? "?"} vs ${f.b} ${f.valueB ?? "?"} (n ${f.nA}/${f.nB}): ${f.why}`).join("\n")}`,
     `Ready in the library, not online yet (candidates for the next uploads):\n${ready.map((t) => `- ${t}`).join("\n") || "- none"}`,
     ...(outliers ? [outliers] : []),
+    // 29 Dec: the same topic list as the SEO strategist (a cost page people search for gets a Short, and the other way round).
+    ...[await (await import("../moneyChain.js")).topicBlock(c.businessId, now)].filter(Boolean),
     ...(c.slug === "whatif" ? [await (await import("./whatifOptimiser.js")).optimiserLines()].filter(Boolean) : []),
     `Our own learnings (LEARNINGS.md):\n${(await ownLearnings(c, root)) || "-"}`,
     "Every experiment is a concrete choice for the next 3-7 videos of this channel (title style, first second/thumbnail, length, topic, upload time). " +

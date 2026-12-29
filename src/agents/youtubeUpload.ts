@@ -22,7 +22,7 @@ import { askJson } from "../lib/claude.js";
 import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
 import { compactPlan, dropStale, nextFreeSlot, type SlotPlan, type Slots } from "../lib/postSlot.js";
 import { ROTATION_KEY, type Rotation, slotsForDay } from "../lib/whatifOptimiser.js";
-import { roamgemLinks } from "../lib/roamgemUtm.js";
+import { isShortTitle, roamgemLinks } from "../lib/roamgemUtm.js";
 import { localDay, shiftedSlots } from "../lib/experiments.js";
 import { COACH_CHANNELS } from "../lib/youtubeCoach.js";
 import { growth, HISTORY_KEY, remember, STATS_KEY, TRAFFIC_KEY, trafficToAsk, type History, type TrafficCache } from "../lib/youtubeStats.js";
@@ -509,7 +509,7 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
   const isShort = /\(Short/.test(v.title);
   const longUrl = key && isShort ? lib.find((x) => x.title.startsWith(key) && !/\(Short/.test(x.title) && x.postedUrl)?.postedUrl : undefined;
   // 22 Dec (audit): RoamGem links carry the YouTube UTM, so its visits count for YouTube (lib/roamgemUtm.ts).
-  const description = roamgemLinks(longUrl ? fullStoryLink(v.ytDescription ?? "", longUrl) : v.ytDescription ?? "", { business: v.business, platform: "youtube", short: isShort || /\(Short/i.test(v.title), slug: v.ytTitle ?? v.title });
+  const description = roamgemLinks(longUrl ? fullStoryLink(v.ytDescription ?? "", longUrl) : v.ytDescription ?? "", { business: v.business, platform: "youtube", short: isShortTitle(v.title), slug: v.ytTitle ?? v.title });
   let resource: object = videoResource({ business: v.business, ytTitle: v.ytTitle ?? v.title, ytDescription: description, ytTags: v.ytTags ?? "" });
   let langs = "";
   if (api.translate && v.business !== "clipping") {  // clips stay private for Content Rewards; no need

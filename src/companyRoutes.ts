@@ -46,6 +46,13 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     const [data, freshness] = await Promise.all([buildDashboard(), freshnessView()]);
     res.json({ ...data, freshness });
   });
+  // Visitor to euro (Jarne, 29 Dec): the chain per business, the shared scoreboard per agent, the topics YouTube and SEO share.
+  app.get("/api/money-chain", requireAdmin, async (_req, res) => {
+    const { moneyChain, readTopics } = await import("./moneyChain.js");
+    const [chain, topics] = await Promise.all([moneyChain(), readTopics().catch(() => [])]);
+    res.json({ ...chain, topics });
+  });
+
   // Vandaag (Jarne, 16 Dec): the few money signals the start page needs beyond /api/dashboard (read-only counts).
   app.get("/api/today", requireAdmin, async (_req, res) => {
     kickRefresh(["youtube"]);

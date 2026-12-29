@@ -218,22 +218,43 @@ export function futureDates(text: string, now: Date, timeZone?: string): string 
   return text.replace(ISO_DAY, (d) => (d >= today ? d : d === last ? day(14) : day(1)));
 }
 
-export interface NextStepIn { category: "guidance" | "jarne" | "none"; summary: string; guidance: string }
+// ---------- the Overleg's outcome (Jarne, 29 Dec: "elke Overleg-vraag eindigt verplicht in een experiment met metric en
+// einddatum, of in 'niet doen' met een reden. 'Geen data, we wachten' mag niet meer als eindpunt") ----------
+
+export interface Outcome {
+  type: "experiment" | "niet-doen";
+  /** experiment: whose scoreboard, which KPI, until when; filled in by the check on the end date. */
+  agentId?: string; metric?: string; metricLabel?: string; until?: string;
+  baseline?: number | null; result?: number | null; verdict?: "gelukt" | "niet gelukt" | "geen meting";
+  reason?: string;
+}
+export interface OutcomeIn {
+  summary: string; guidance: string;
+  metric?: string | null; until?: string | null;
+  /** The model's own "do not do this", with its reason. */
+  stop?: boolean; stopReason?: string | null;
+}
+const WAITING = /\bwacht(en|t)?\b|blijft open|geen conclusie|nog niet (worden )?vastgelegd|\bnog geen (eigen )?(data|cijfers|meting|gegevens)\b/i;
+export const isWaiting = (s: string) => WAITING.test(s) || MEASURE_ONLY.test(s);
+const MAX_TEST_DAYS = 60;
 
 /**
- * A conclusion that does not end in a dated experiment or action gets one: without data, the action is the experiment
- * that makes the data (each agent of the thread starts a 7-day test on its own scoreboard, the result on a date).
- * "jarne" stays as it is (it waits for his decision). "none" becomes guidance with that experiment.
+ * The one way an Overleg thread may end: an experiment on a KPI of one agent with an end date, or "niet doen" with a
+ * reason. The model proposes; this decides, so "we wait for data" can never be stored as an end.
  */
-export function withNextStep(d: NextStepIn, o: { now: Date; topic: string; timeZone?: string }): NextStepIn & { fixed: boolean } {
-  if (d.category === "jarne") return { ...d, fixed: false };
-  d = { ...d, guidance: futureDates(d.guidance, o.now, o.timeZone), summary: futureDates(d.summary, o.now, o.timeZone) };
-  if (conclusionOk(d.guidance)) return { ...d, category: "guidance", fixed: d.category !== "guidance" };
-  const start = localDay(new Date(o.now.getTime() + 86_400_000), o.timeZone);
-  const end = localDay(new Date(o.now.getTime() + 8 * 86_400_000), o.timeZone);
-  const kept = d.guidance.trim().replace(MEASURE_ONLY, "").replace(/\s{2,}/g, " ").trim();
-  const step = `Experiment: elke betrokken agent start uiterlijk ${start} zelf een test van 7 dagen die de ontbrekende cijfers maakt over "${o.topic.slice(0, 80)}" ` +
-    `(één variabele, eigen KPI, basislijn = de 7 dagen ervoor); uitslag en volgende stap op ${end}.`;
-  const lead = kept && !measureOnly(kept) ? `${kept.replace(/[.\s]+$/, "").slice(0, Math.max(0, 495 - step.length))}. ` : "";
-  return { category: "guidance", summary: d.summary, guidance: `${lead}${step}`, fixed: true };
+export function outcomeOf(d: OutcomeIn, o: { agents: { id: string; kpis: { key: string; label: string }[] }[]; now: Date; topic: string; timeZone?: string }): { outcome: Outcome; summary: string; guidance: string } {
+  const no = (reason: string) => ({ outcome: { type: "niet-doen" as const, reason }, summary: `Niet doen: ${reason}`, guidance: "" });
+  if (d.stop) return no((d.stopReason ?? "").trim() && !isWaiting(d.stopReason!) ? d.stopReason!.trim().slice(0, 240) : "het levert geen stap naar omzet op die we kunnen meten.");
+  const measured = o.agents.filter((a) => a.kpis.length);
+  if (!measured.length) return no("geen van de betrokken agents heeft een getal waarop dit te meten is.");
+  const owner = measured.find((a) => a.kpis.some((k) => k.key === d.metric)) ?? measured[0];
+  const kpi = owner.kpis.find((k) => k.key === d.metric) ?? owner.kpis[0];
+  const day = (n: number) => localDay(new Date(o.now.getTime() + n * 86_400_000), o.timeZone);
+  const today = day(0), max = day(MAX_TEST_DAYS);
+  const guidance = futureDates(d.guidance.trim(), o.now, o.timeZone);
+  const until = [d.until ?? "", ...(guidance.match(ISO_DAY) ?? []).sort().reverse()].find((x) => /^20\d\d-\d\d-\d\d$/.test(x) && x > today && x <= max) ?? day(14);
+  const action = guidance && hasAction(guidance) && !isWaiting(guidance) ? guidance.replace(/[.\s]+$/, "") : `Experiment: test één verandering over "${o.topic.slice(0, 80)}", al het andere gelijk`;
+  const text = `${action.slice(0, 400)}. Meet: ${kpi.label}${action.includes(until) ? "" : `, tot ${until}`}.`;
+  return { outcome: { type: "experiment", agentId: owner.id, metric: kpi.key, metricLabel: kpi.label, until }, guidance: text,
+    summary: d.summary.trim() && !isWaiting(d.summary) ? futureDates(d.summary.trim(), o.now, o.timeZone) : `Test tot ${until} op ${kpi.label}: ${action.replace(/^Experiment: /, "").slice(0, 160)}.` };
 }

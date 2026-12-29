@@ -194,7 +194,7 @@ describe("YouTube: verify the channel when thumbnails come back 403", () => {
   const ago = (h: number) => new Date(now.getTime() - h * 3600_000).toISOString();
   const up = (ch: string, extra: string) => `Op YouTube (${ch}): Title → https://www.youtube.com/watch?v=x${extra}.`;
   const no = " (thumbnail lukte niet: Thumbnail weigerde (HTTP 403): forbidden; zet hem met de hand in Studio)";
-  it("opens one dringend item per channel with a 403 in the last 48 hours", () => {
+  it("opens one item per channel with a 403 in the last 48 hours", () => {
     const logs = [
       { message: up("RoamGem", no), at: ago(5) },
       { message: up("What If", no), at: ago(30) },
@@ -206,7 +206,7 @@ describe("YouTube: verify the channel when thumbnails come back 403", () => {
     expect(blocks.map((b) => b.business).sort()).toEqual(["roadgem", "whatif"]);
     expect(blocks.find((b) => b.business === "whatif")!.count).toBe(2);
     const [item] = verifyTodo(blocks, "roadgem");
-    expect(item).toMatchObject({ id: "yt-verify-roadgem", priority: "dringend", link: "https://www.youtube.com/verify", section: "videos" });
+    expect(item).toMatchObject({ id: "yt-verify-roadgem", priority: "deze-week", link: "https://www.youtube.com/verify", section: "videos" });
     expect(verifyTodo(blocks, "black-box-files")).toEqual([]);
   });
   it("closes after a later upload set its thumbnail, or 48 hours without a 403", () => {

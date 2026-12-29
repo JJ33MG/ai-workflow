@@ -42,7 +42,7 @@ describe("overleg settings and the CEO's rules", () => {
     expect(overlegSettings({ capCents: "abc" }).capCents).toBe(50);
   });
   it("sends money, platforms, visible changes and risk to Jarne, whatever the model said", () => {
-    const base = { summary: "s", reason: "r", forAgents: [] };
+    const base = { summary: "s", reason: "r", forAgents: [] as string[] };
     expect(gateDecision({ ...base, category: "guidance", guidance: "Test korte titels organisch", needs: [] })).toEqual({ category: "guidance", needs: [] });
     expect(gateDecision({ ...base, category: "guidance", guidance: "Zet €5 per dag op Meta-advertenties", needs: [] }).category).toBe("jarne");
     expect(gateDecision({ ...base, category: "guidance", guidance: "x", needs: ["platform"] })).toEqual({ category: "jarne", needs: ["platform"] });

@@ -210,6 +210,8 @@ export interface CeoContext {
   openPlan: { owner: string; title: string; status: string }[];
   agents: { id: string; name: string; jobs: string[]; loopKpis: string[] }[];
   waitingOnJarne: number;
+  /** Visitor to euro (29 Dec): per business the break in the chain and whether it came closer to the first euro. */
+  firstEuro?: string[];
   /** RoamGem's paid-ads test and real-visitor numbers, as lines (`roamgemLines`); absent in old tests. */
   roamgem?: string[];
   /** The Brain's own state: headline, tasks that need Jarne or keep failing, decisions waiting on him (titles). */
@@ -290,6 +292,7 @@ export function formatContext(c: CeoContext): string {
   const sec = (title: string, src: string, lines: string[]) => (lines.length ? [`## ${title} (bron: ${src})`, ...lines.map((l) => `- ${l}`)].join("\n") : `## ${title} (bron: ${src})\n- (niets)`);
   return [
     `Nu: ${c.now} (Praag).`,
+    ...(c.firstEuro?.length ? [sec("Van bezoeker naar euro, per bedrijf (begin hier)", "Vandaag, blok Dichter bij de eerste euro", c.firstEuro)] : []),
     sec("Bedrijven, live", "Overzicht/dashboard, deze maand", c.businesses.map((b) =>
       `${b.name}: ${b.state}. ${clip(b.detail, 160)}. Omzet ${eur(b.revenueMonthCents)}, kosten ${eur(b.costsMonthCents)}, ${b.salesMonth} verkopen${b.openProblems ? `, ${b.openProblems} problemen` : ""}${b.facts?.length ? ` | ${clip(b.facts.join("; "), 140)}` : ""}`)),
     ...(c.health ? [sec("De Brain zelf", "Overzicht", [c.health.headline, ...c.health.problems.map((p) => `probleem: ${clip(p, 140)}`), ...c.health.approvals.map((a) => `wacht op Jarne: ${clip(a, 120)}`)])] : []),

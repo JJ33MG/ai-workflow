@@ -7,7 +7,7 @@ import { act, ago, api, empty, fill, h, stamp, table, toast } from "./core.js";
 const STATUS_NL = { open: "loopt", decided: "beslist", escalated: "wacht op jou" };
 const KIND_NL = { share: "gedeeld", question: "vraag", pitch: "pitch", debate: "overleg", decision: "besluit" };
 const ROLE_NL = { share: "deelt", question: "vraagt", reply: "antwoordt", pitch: "pitcht", review: "mening", revision: "herzien plan", conclusion: "conclusie", view: "mening", critic: "criticus", ceo: "CEO-agent", jarne: "Jarne", system: "systeem" };
-const CAT_NL = { guidance: "Besluit binnen de regels", jarne: "Naar Jarne", none: "Zonder besluit" };
+const CAT_NL = { guidance: "Besluit binnen de regels", jarne: "Naar Jarne", none: "Niet doen" };
 const NEED_NL = { money: "geld", platform: "nieuw platform", visible: "zichtbare verandering", risk: "risico", disagreement: "onenigheid" };
 
 // Which thread to open: "#overleg?thread=…" (a Telegram approval, a reload) or a tap on a bubble in the village, which
@@ -77,6 +77,7 @@ function decisionBox(d) {
     h("h3", {}, CAT_NL[d.category] ?? d.category, verdict ? ` · ${verdict}` : ""),
     d.summary ? h("p", {}, d.summary) : null,
     d.guidance ? h("p", {}, h("strong", {}, "Richtlijn: "), d.guidance) : null,
+    d.outcome?.type === "experiment" ? h("p", {}, h("strong", {}, "Test: "), `${d.outcome.metricLabel ?? d.outcome.metric}, tot ${d.outcome.until}`, d.outcome.verdict ? `. Uitslag: ${d.outcome.verdict} (${d.outcome.result ?? "geen cijfer"} tegen ${d.outcome.baseline ?? "geen basislijn"})` : ". Loopt nog.") : null,
     d.reason ? h("p", { class: "muted" }, h("strong", {}, "Waarom: "), d.reason) : null,
     d.needs?.length ? h("p", { class: "muted" }, h("strong", {}, "Waarom naar jou: "), d.needs.map((n) => NEED_NL[n] ?? n).join(", ")) : null,
     d.changed ? h("p", {}, h("strong", {}, "Wat er verandert: "), d.changed) : null,

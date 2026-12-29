@@ -5,6 +5,12 @@ kalender en in het dashboard, en streep het hier af. Nieuwe ideeën komen ondera
 geen geld uitgeven, niets posten zonder Approve, niets wat een ban riskeert, RoamGem pas live na Jarnes akkoord, niet
 pushen tussen 01:00 en 06:30 (Brain).
 
+## Nu (29 dec, van bezoeker naar euro)
+
+- [x] (29 dec) Eén keten per bedrijf op Vandaag, gedeeld scorebord in briefing en CEO-gesprek, Overleg eindigt in experiment of "niet doen", één onderwerpenlijst voor YouTube en SEO, Shorts dragen utm_medium=shorts, kostenpagina Zagreb-Split.
+- [ ] Hallstatt haalde 630 weergaven: kostenpagina's Munich en Vienna naar Hallstatt, kilometers eerst nakijken bij een routedienst (niet geschat).
+- [ ] 5 jan: met de CEO-agent en Jarne de 3 bedrijven kiezen (cijfers uit /api/money-chain).
+
 ## Nu (26 dec, RoamGem-advertentiepagina)
 
 - [x] (roadgem 884bba3, live 28 dec) Een gem lag de verkeerde kant op: Kopenhagen → Malmö toonde een trol 15 km ten westen van het vertrek. Een plek vóór het begin of voorbij het einde van de dagrit mag nu hooguit een tiende van die rit weg liggen (minstens 5 km). Live nagekeken met een nieuwe testreis: nu Grundtvigs Kirke in Kopenhagen. Reizen die al gepland waren, houden hun oude gems.

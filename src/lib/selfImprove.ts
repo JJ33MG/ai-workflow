@@ -22,7 +22,7 @@ export type Autonomy = "zelf" | "jarne";
 export type Impact = "high" | "medium" | "low";
 export type ItemStatus = "open" | "doing" | "done" | "dropped";
 export const ITEM_STATUSES: ItemStatus[] = ["open", "doing", "done", "dropped"];
-export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader";
+export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader" | "topic";
 
 export interface Finding {
   /** Stable dedupe key, e.g. "seo:mkt-roadgem:h1-missing". */
@@ -253,6 +253,20 @@ export function manualLeverFindings(list: ManualLeverInput[], now: Date): Findin
     autonomy: "zelf" as const, rule: "Experiment without asking (Jarne, 22 Dec): agents testen zelf; een werkblok voert uit wat de code niet kan",
     impact: e.businessId ? ("medium" as const) : ("low" as const), impactWhy: "een test die niet loopt levert geen les en geen groei op",
     effort: (e.lever === "page_text" || e.lever === "schedule" ? 2 : 1) as 1 | 2, link: null, data: { experimentId: e.id, agentId: e.agentId, lever: e.lever },
+  }));
+}
+
+// ---------- one topic list for YouTube and SEO (29 Dec) ----------
+
+/** An open topic signal (lib/topicSignals.ts): a work block makes the page or the Short; it closes once that exists. */
+export function topicFindings(list: { key: string; topic: string; want: "cost-page" | "short"; why: string; url?: string }[], max = 4): Finding[] {
+  return list.slice(0, max).map((t) => ({
+    key: `topic:${t.key}`, source: "topic" as const, businessId: "roadgem",
+    title: t.want === "cost-page" ? `Kostenpagina maken voor ${cut(t.topic, 60)}` : `Short maken over ${cut(t.topic, 60)}`,
+    problem: `${t.why}.`,
+    fix: t.want === "cost-page" ? "Route in roadgem backend/src/seo/costRoutes.ts met nagerekende kilometers per land, tests groen, live nagekeken; daarna staat de link in de beschrijving van de video."
+      : "De nachtelijke verhaalproductie neemt deze route als eerste; feiten van de kostenpagina en een echte trip.",
+    autonomy: "zelf" as const, rule: RULES.roamgemSeo, impact: "medium" as const, impactWhy: "een onderwerp dat op het ene kanaal al werkt, brengt ook bezoek op het andere", effort: 2 as const, link: t.url ?? null,
   }));
 }
 

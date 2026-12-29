@@ -12,6 +12,12 @@ const LINK = /(?<![@\w.-])(?:https?:\/\/)?(?:www\.)?roamgem\.com(\/[^\s)<>"']*)?
 export const videoSlug = (title: string) =>
   title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "");
 
+/** "(0:34)" in a library title: up to 3 minutes is a Short (until 29 Dec they were tagged utm_medium=video). */
+export function isShortTitle(title: string): boolean {
+  const m = /\((\d+):(\d\d)\)/.exec(title);
+  return /\(Short/i.test(title) || (m !== null && Number(m[1]) * 60 + Number(m[2]) <= 180);
+}
+
 export function roamgemLinks(text: string, o: { business: string; platform: string; short?: boolean; slug: string }): string {
   if (!ROAMGEM.has(o.business) || (o.platform !== "youtube" && o.platform !== "facebook")) return text;
   const medium = o.platform === "facebook" ? "social" : o.short ? "shorts" : "video";

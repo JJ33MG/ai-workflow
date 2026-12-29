@@ -3,7 +3,7 @@
 // mail A/B arm) and the Overleg rule that a conclusion ends in an experiment or action with a date, never in "first measure".
 import { describe, expect, it } from "vitest";
 import {
-  LEVERS, armOf, conclusionOk, kpiStuck, hasDate, leverIssues, leversFor, mailVariantLine, measureOnly, needsJarne, shiftedSlots, variantIssues, withNextStep,
+  LEVERS, armOf, conclusionOk, kpiStuck, hasDate, leverIssues, leversFor, mailVariantLine, measureOnly, needsJarne, shiftedSlots, variantIssues, outcomeOf,
 } from "../src/lib/experiments.js";
 
 const ctx = { approvalLimitCents: 2000 };
@@ -131,23 +131,28 @@ describe("Overleg: a conclusion ends in an experiment or an action with a date",
     expect(conclusionOk("Test korte titels.")).toBe(false);
   });
 
-  it("'first measure' alone becomes the experiment that makes the data, with a start and a result date", () => {
-    const r = withNextStep({ category: "none", summary: "Te vroeg.", guidance: "Eerst meten, geen eigen data." }, { now, topic: "Korte titels" });
-    expect(r.fixed).toBe(true);
-    expect(r.category).toBe("guidance");
-    expect(r.guidance).toMatch(/start uiterlijk 2026-12-23 zelf een test van 7 dagen/);
-    expect(r.guidance).toMatch(/uitslag en volgende stap op 2026-12-30/);
-    expect(r.guidance).not.toMatch(/Eerst meten/);
+  const agents = [{ id: "x", kpis: [] }, { id: "yt", kpis: [{ key: "views", label: "Views per dag" }, { key: "subs", label: "Abonnees" }] }];
+  const o = { agents, now, topic: "Korte titels", timeZone: "Europe/Prague" };
+
+  it("'no data, we wait' becomes an experiment on a KPI with an end date (Jarne, 29 Dec)", () => {
+    const r = outcomeOf({ summary: "Ik wacht op de uitkomst.", guidance: "Eerst meten, geen eigen data.", metric: "", until: "" }, o);
+    expect(r.outcome).toEqual({ type: "experiment", agentId: "yt", metric: "views", metricLabel: "Views per dag", until: "2027-01-05" });
+    expect(r.guidance).toMatch(/^Experiment: test één verandering over "Korte titels".* Meet: Views per dag, tot 2027-01-05\.$/);
+    expect(r.summary).not.toMatch(/wacht/);
     expect(conclusionOk(r.guidance)).toBe(true);
   });
 
-  it("a dated action stays as it is; an undated one gets the date; Jarne's escalations are untouched", () => {
-    const ok = withNextStep({ category: "guidance", summary: "s", guidance: "Test korte titels tot 2026-12-29." }, { now, topic: "t" });
-    expect(ok).toMatchObject({ fixed: false, guidance: "Test korte titels tot 2026-12-29." });
-    const undated = withNextStep({ category: "guidance", summary: "s", guidance: "Test korte titels organisch." }, { now, topic: "t" });
-    expect(undated.guidance).toMatch(/^Test korte titels organisch\. Experiment:/);
-    expect(undated.guidance.length).toBeLessThanOrEqual(500);
-    const j = withNextStep({ category: "jarne", summary: "s", guidance: "TikTok openen." }, { now, topic: "t" });
-    expect(j).toMatchObject({ category: "jarne", guidance: "TikTok openen.", fixed: false });
+  it("keeps the model's own number and date when they hold; a past or far date is replaced", () => {
+    const r = outcomeOf({ summary: "Korte titels.", guidance: "Test korte titels.", metric: "subs", until: "2026-12-29" }, o);
+    expect(r.outcome).toMatchObject({ metric: "subs", until: "2026-12-29" });
+    expect(r.summary).toBe("Korte titels.");
+    expect(outcomeOf({ summary: "s", guidance: "Test korte titels.", metric: "bestaat-niet", until: "2025-07-31" }, o).outcome).toMatchObject({ metric: "views", until: "2027-01-05" });
+    expect(outcomeOf({ summary: "s", guidance: "Test korte titels.", until: "2027-12-01" }, o).outcome.until).toBe("2027-01-05");
+  });
+
+  it("the only other end is 'niet doen' with a reason, and 'no data' is no reason", () => {
+    expect(outcomeOf({ summary: "s", guidance: "", stop: true, stopReason: "Dit kost meer dan het kan opbrengen." }, o)).toMatchObject({ outcome: { type: "niet-doen", reason: "Dit kost meer dan het kan opbrengen." }, guidance: "" });
+    expect(outcomeOf({ summary: "s", guidance: "", stop: true, stopReason: "We wachten op data." }, o).outcome.reason).not.toMatch(/wacht/);
+    expect(outcomeOf({ summary: "s", guidance: "Test iets." }, { ...o, agents: [agents[0]] }).outcome.type).toBe("niet-doen");
   });
 });

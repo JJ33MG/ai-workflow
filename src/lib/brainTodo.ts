@@ -53,9 +53,13 @@ export const DECISIONS: Decision[] = [
 
 /** Asks made in the chat that no state can prove; he ticks them. */
 export const ASKS: (JarneTodoItem & { business: string })[] = [
-  { id: "meta-payment-failed", business: "roadgem", manual: true, priority: "deze-week", impact: 2, section: "routify", link: "https://business.facebook.com/billing_hub/payment_settings",
-    title: "Betaal het open bedrag bij Meta (€12,53 op 29 dec) voor het account RoamGem ads (3 min)",
-    detail: "Elk advertentieaccount heeft bij Meta zijn eigen betaalpagina. Staat er dat je niets hoeft te doen, dan kijk je naar een ander account: kies in de keuzelijst met accounts 'RoamGem ads' (nummer 1033751252532194, bedrijf roamgem) en betaal daar. De advertenties blijven daarna op pauze tot jij ja zegt op de nieuwe video. Druk op Klaar als er betaald is." },
+  // 29 Dec: meta-payment-failed retired; Meta reports the account as active again (account_status 1, 13:17 Prague).
+  { id: "roamgem-ad2-verdict", business: "roadgem", manual: true, priority: "dringend", impact: 3, section: "routify",
+    title: "Bekijk de nieuwe RoamGem-advertentie (de video in de chat van 29 dec) en zeg ja of nee tegen Claude (2 min)",
+    detail: "De reclame staat stil tot jij ja zegt op deze video; het Meta-account is sinds 29 dec weer open. Na je ja maakt Claude er de advertentie van, zet de campagne aan (zelfde €8 per dag, zelfde maximum van €168) en leest ze meteen terug bij Meta. Druk daarna op Klaar." },
+  { id: "yt-roamgem-profile-link", business: "roadgem", manual: true, priority: "deze-week", impact: 2, section: "youtube", link: "https://studio.youtube.com",
+    title: "Zet de link naar roamgem.com op het profiel van het YouTube-kanaal roamgem via YouTube Studio → Personalisatie → Profiel → Links (3 min)",
+    detail: "In Shorts zijn links in de beschrijving en de reacties niet klikbaar; de link op het kanaalprofiel is dat wel. Titel: Plan your road trip. URL: https://roamgem.com/plan?utm_source=youtube&utm_medium=profile&utm_campaign=launch. Staat er al een link, vervang hem dan door deze. Zorg dat je in het kanaal roamgem zit, niet in een ander kanaal. Druk daarna op Klaar." },
   { id: "bb-wild-logic-3-voice", business: "black-box-files", manual: true, priority: "deze-week", impact: 1, section: "videos", link: `${DASH}#videos`,
     title: "Luister naar Wild Logic 3 (de kogelvis, 0:58) op de Video's-pagina en zeg tegen Claude of de stem duidelijk genoeg is (2 min)",
     detail: "Sinds 24 dec vertelt elk dier zijn eigen Short met een eigen stem; je vond de zebra goed en de kraai onduidelijk. Deze stem is nieuw. Is hij goed, dan volgen de volgende afleveringen dezelfde regels; zo niet, zeg wat stoort. Druk daarna op Klaar." },

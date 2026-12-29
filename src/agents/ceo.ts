@@ -28,6 +28,8 @@ export interface BriefingData {
   /** The latest numbers the Routify agent read from the app; null until it has run once. */
   routify: RoutifyStats | null;
   /** Revenue watchdog (29 Nov review): days since the last sale (or since the first cost), and what they cost. */
+  /** The shared scoreboard (29 Dec): closer to the first euro or not, per business; on top of the briefing. */
+  firstEuro?: { headline: string; lines: string[] };
   daysWithoutRevenue?: number;
   costSinceRevenueCents?: number;
   /** Real search data (22 Dec): Bing Webmaster Tools per website, when its key is set (lib/bingWebmaster.ts). */
@@ -107,6 +109,7 @@ export async function collectBriefingData(now = new Date()): Promise<BriefingDat
     routify: await getSetting<RoutifyStats>("routify.stats"),
     overleg: await overlegOverview(now),
     search: await searchNumbers(),
+    firstEuro: await (await import("../moneyChain.js")).moneyChain(now).then((m) => ({ headline: m.headline, lines: m.chains.filter((c) => !c.noEuro).map((c) => c.line) })).catch(() => undefined),
     ...(await revenueWatch(now)),
   };
 }
@@ -142,6 +145,7 @@ export function formatBriefing(d: BriefingData, focus?: string): string {
   const lines = [
     `☀️ Ochtendbriefing — ${d.date}`,
     "",
+    ...(d.firstEuro ? ["🎯 Dichter bij de eerste euro?", d.firstEuro.headline, ...d.firstEuro.lines.map((l) => `• ${l}`), ""] : []),
     "💰 Geld",
     `Omzet: ${formatEur(d.revenue.yesterday)} gisteren · ${formatEur(d.revenue.monthToDate)} deze maand`,
     `Kosten: ${formatEur(d.costs.yesterday)} gisteren · ${formatEur(d.costs.monthToDate)} deze maand`,
@@ -205,6 +209,7 @@ async function briefing(_payload: Record<string, unknown>, { log, taskId }: Task
       await log.warn(`CEO focus skipped: ${(err as Error).message}`, undefined, taskId);
     }
   }
+  if (data.firstEuro) await toDigest("focus", data.firstEuro.headline, { kind: "first_euro", key: "first-euro" });
   const line = focus?.replace(/^[•\-\s]+/, "").split("\n")[0].trim();
   if (line) await toDigest("focus", line, { kind: "ceo_focus", key: "ceo-focus" });
   if (data.daysWithoutRevenue && data.daysWithoutRevenue >= 7) {

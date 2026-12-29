@@ -24,7 +24,7 @@ import { type DoneRun, type TaskLike, incidentsOf } from "../lib/opsLearning.js"
 import {
   type CheckInput, type CrashInput, type Finding, IMPROVER_KPIS, type Item, type ItemStatus, ITEM_STATUSES, type JarneDoc, type Precedent, checkFindings, crashFindings, cut,
   calibrationFindings, digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
-  manualLeverFindings, precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings,
+  manualLeverFindings, precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings, topicFindings,
   checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, quietChannelFindings, traderIdleFindings, uploadWarningFindings,
 } from "../lib/selfImprove.js";
 import { enqueueOnce } from "../lib/tasks.js";
@@ -161,7 +161,10 @@ export async function gatherFindings(now = new Date(), deps: GatherDeps = {}): P
   // paper trader and Crash Explainer's lead stock and held drafts.
   const ops = await safe("plaatsen", () => opsFindings(now), []);
 
-  const findings = [...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash, ...ops].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
+  // 29 Dec: a topic that works on YouTube without a cost page, or the other way round.
+  const topics = await safe("onderwerpen", async () => topicFindings(await (await import("../moneyChain.js")).readTopics(now)), []);
+
+  const findings = [...topics, ...seo, ...proposals, ...experiments, ...levers, ...failures, ...checks, ...live, ...kpis, ...ideas, ...calibration, ...crash, ...ops].filter((f) => !f.businessId || isActiveBusiness(f.businessId));
   return { findings, errors };
 }
 

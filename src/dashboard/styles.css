@@ -4871,3 +4871,23 @@ details > summary::marker {
     scroll-margin-top: 104px;
   }
 }
+
+/* Dichter bij de eerste euro (29 Dec): the shared scoreboard on top of Vandaag. */
+.today-euro { margin-bottom: 16px; }
+.euro-headline { margin: 0 0 10px; font-weight: 600; }
+.euro-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 8px; }
+.today-euro .euro-list .today-signal { display: block; height: 100%; text-align: left; }
+.today-euro .euro-list .today-signal > span { display: block; }
+.today-euro .euro-list .today-signal .today-signal-line { margin-top: 4px; }
+.euro-tag { margin-left: 8px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.euro-tag.yes { border-color: currentColor; color: var(--good, #1a7f4b); }
+.euro-fix { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.today-euro details { margin-top: 12px; }
+.today-euro summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+.euro-detail { padding: 10px 0; border-top: 1px solid var(--border); }
+.euro-detail h3 { margin: 0 0 4px; }
+.euro-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
+.euro-steps li { padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; }
+.euro-steps li.is-break { border: 2px solid var(--bad, #c0392b); }
+.euro-agents { margin: 0; padding-left: 18px; }
+.euro-agents li { margin: 4px 0; overflow-wrap: anywhere; }

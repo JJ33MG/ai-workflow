@@ -52,8 +52,9 @@ export function verifyTodo(blocks: ThumbBlock[], businessId: string): TodoItem[]
       "Verdwijnt vanzelf zodra een upload van dit kanaal zijn thumbnail kreeg of 48 uur geen 403 meer kwam.",
     link: "https://www.youtube.com/verify",
     section: "videos",
-    priority: "dringend" as const,
-    impact: 2,
+    // 29 Dec: ranked by revenue; our channels run on Shorts, where a custom thumbnail hardly shows.
+    priority: "deze-week" as const,
+    impact: 1,
   }));
 }
 
