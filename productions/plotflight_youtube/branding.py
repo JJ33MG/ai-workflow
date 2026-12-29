@@ -38,7 +38,7 @@ def banner():
     img = Image.composite(Image.new("RGB", (W, H), NIGHT), img, wash.filter(ImageFilter.GaussianBlur(120)))
     d = ImageDraw.Draw(img); x = sx + 850
     d.text((x - 6, sy + 40), "PlotFlight", font=serif(150), fill=SAND)
-    d.text((x, sy + 222), "Real land, seen from above.", font=sans(43), fill=SAND)
+    d.text((x, sy + 222), "Real land and homes, from above.", font=sans(43), fill=SAND)
     d.text((x, sy + 278), "Every fact with its source.", font=sans(43), fill=SAND)
     d.text((x, sy + 344), "plotflight.com", font=sans(38, 600), fill=GOLD)
     return img
