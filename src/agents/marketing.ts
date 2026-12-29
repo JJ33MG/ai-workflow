@@ -34,6 +34,7 @@ import { autopostTask, dailyOverviewTask } from "../lib/autopost.js";
 import { checkVideo, type Target } from "../lib/videoCheck.js";
 import { runCheck } from "./aiVisibility.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
+import { newcomersTask } from "./ytNewcomers.js";
 import { outlierScanTask } from "./ytOutliers.js";
 
 // The Etsy shop's own marketing (title/tag rewrites, the Etsy plays, Pinterest pins, Facebook/Instagram posts of its
@@ -276,6 +277,7 @@ export const marketingAgent: AgentDefinition = {
     social_stats: "Om de 2 uur: volgers en per post de likes, reacties en weergaven op Instagram en Facebook ophalen voor het dashboard (alleen lezen)",
     youtube_link_shorts: "Na elke sync: elke Black Box-Short die online staat, krijgt de link van zijn lange video in de beschrijving (één keer per Short)",
     youtube_outliers: "Elke nacht om 03:33: de referentiekanalen per niche lezen (officiële YouTube-API, alleen lezen), per video views ÷ kanaalmediaan, de top-uitschieters per niche bewaren en de bewezen aan de YouTube-coaches geven",
+    youtube_newcomers: "Jonge YouTube-kanalen zoeken die nu veel bekeken worden (officiële YouTube-API, alleen lezen; op vraag van Claude)",
     youtube_stats: "Elk uur: de cijfers van de gekoppelde YouTube-kanalen en elke video ophalen voor het dashboard (alleen lezen); groei per 24 u en 7 dagen gemeten tegen de meting van precies toen",
     video_publish: "Een goedgekeurde video online zetten: Instagram Reel en Facebook Reel op de eigen pagina van het bedrijf, YouTube Short op het eigen kanaal (alleen na Jarnes Approve, op het ingeplande uur)",
     youtube_upload: "Een video uit de bibliotheek op YouTube zetten met titel, beschrijving, tags en thumbnail (alleen na Jarnes Approve op Telegram)",
@@ -283,7 +285,7 @@ export const marketingAgent: AgentDefinition = {
     video_autopost: "Elk uur om :50 (niet 01:00-06:30): video's van kanalen die zelf mogen plaatsen controleren; goed = ingepland zoals na Jarnes Approve, niet goed = naar Jarne met de redenen",
     video_overview: "Elke dag om 20:55: wat vandaag zelf online ging en wat de controle naar Jarne terugstuurde, als regels in het avondoverzicht (21:05)",
   },
-  handlers: { marketing_review: marketingReview, run_play: runPlay, measure_plays: measurePlays, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: async (p, ctx) => { const r = await statsTask(p, ctx); const growth = await refreshYoutubeGrowth(); await enqueueOnce("yt-whatif", "whatif_optimiser", {}, { maxAttempts: 1 }).catch(() => undefined); return { ...r, growth }; }, youtube_outliers: (p, ctx) => outlierScanTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
+  handlers: { marketing_review: marketingReview, youtube_newcomers: (p, ctx) => newcomersTask(p, ctx), run_play: runPlay, measure_plays: measurePlays, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: async (p, ctx) => { const r = await statsTask(p, ctx); const growth = await refreshYoutubeGrowth(); await enqueueOnce("yt-whatif", "whatif_optimiser", {}, { maxAttempts: 1 }).catch(() => undefined); return { ...r, growth }; }, youtube_outliers: (p, ctx) => outlierScanTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
     video_autopost: (p, ctx) => autopostTask(p, ctx), video_overview: (p, ctx) => dailyOverviewTask(p, ctx),
     video_check: async (p, { log, taskId }) => {
       const r = await checkVideo(String(p.videoUrl ?? ""), { target: (p.target as Target) ?? "youtube", caption: typeof p.caption === "string" ? p.caption : undefined, force: p.force === true });

@@ -305,3 +305,27 @@ export async function publicVideos(auth: YtAuth, ids: string[], fetchImpl: typeo
   }
   return out;
 }
+
+// ---------- Young channels that take off (29 Dec, lib/ytNewcomers.ts): search is 100 quota units per call ----------
+
+/** Channel ids behind the most viewed recent videos for a search. 100 units. */
+export async function searchChannelIds(auth: YtAuth, q: string, after: Date, length: "short" | "medium" | "long" | null, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+  const j = await ytGet<{ items?: { snippet?: { channelId?: string } }[] }>(auth, "search",
+    { part: "snippet", type: "video", order: "viewCount", maxResults: "50", relevanceLanguage: "en", publishedAfter: after.toISOString(), q, ...(length ? { videoDuration: length } : {}) }, fetchImpl);
+  return [...new Set((j.items ?? []).map((i) => i.snippet?.channelId).filter((x): x is string => !!x))];
+}
+
+export interface ChannelProfile extends PublicChannel { createdAt: string; views: number; country: string | null; about: string }
+/** Creation date and totals of channels, 50 per call (1 unit each). */
+export async function channelProfiles(auth: YtAuth, ids: string[], fetchImpl: typeof fetch = fetch): Promise<ChannelProfile[]> {
+  const out: ChannelProfile[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const j = await ytGet<{ items?: (ChannelItem & { snippet?: { publishedAt?: string; country?: string; description?: string } })[] }>(
+      auth, "channels", { part: "snippet,contentDetails,statistics", maxResults: "50", id: ids.slice(i, i + 50).join(",") }, fetchImpl);
+    for (const it of j.items ?? []) {
+      const c = toChannel(it);
+      if (c && it.snippet?.publishedAt) out.push({ ...c, createdAt: it.snippet.publishedAt, views: +(it.statistics?.viewCount ?? 0), country: it.snippet.country ?? null, about: (it.snippet.description ?? "").slice(0, 300) });
+    }
+  }
+  return out;
+}

@@ -21,6 +21,7 @@ import { outliersView, saveRefs, scoreHooks } from "./agents/ytOutliers.js";
 import { optimiserView } from "./agents/whatifOptimiser.js";
 import { dropLibraryVideo, privatizeChannel, privatizeStatus, unprivatizeChannel } from "./agents/youtubeReset.js";
 import { deleteUploadedVideo } from "./lib/uploadedVideos.js";
+import { NEWCOMERS_KEY } from "./lib/ytNewcomers.js";
 import { isNiche } from "./lib/ytOutliers.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
@@ -158,6 +159,15 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
     if (!isNiche(b.niche)) { res.status(400).json({ error: "Onbekende niche" }); return; }
     try { res.json(await saveRefs(b.niche, String(b.channels ?? "").slice(0, 4000))); }
     catch (err) { res.status(400).json({ error: (err as Error).message }); }
+  });
+
+  // Young channels that take off (29 Dec, agents/ytNewcomers.ts): what we found so far, and one more search.
+  app.get("/api/youtube/newcomers", requireAdmin, async (_req, res) => { res.json((await getSetting(NEWCOMERS_KEY)) ?? { channels: [] }); });
+  app.post("/api/youtube/newcomers/scan", requireAdmin, async (req, res) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    if (!Array.isArray(b.queries) || !b.queries.length) { res.status(400).json({ error: "queries: [zoekterm] is verplicht" }); return; }
+    await enqueue("marketing", "youtube_newcomers", { queries: b.queries, format: b.format, days: b.days, maxAgeDays: b.maxAgeDays }, { maxAttempts: 1 });
+    res.json({ message: "Ik zoek de jonge kanalen nu; dat duurt een paar minuten." });
   });
 
   // Read the reference channels now (normally every night at 03:33); a channel read in the last 20 hours costs nothing.

@@ -1,0 +1,35 @@
+// Young channels that take off (29 Dec): who counts, the numbers per channel, and the merge of several runs.
+import { describe, expect, it } from "vitest";
+import { mergeNewcomers, newcomer, youngOnes } from "../src/lib/ytNewcomers.js";
+import { channelProfiles, searchChannelIds } from "../src/integrations/youtube.js";
+
+const NOW = new Date("2026-12-29T14:00:00Z");
+const ago = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
+const ch = (id: string, age: number, views: number, videos = 10) => ({ id, title: id, uploads: `UU${id}`, subscribers: 100, videos, createdAt: ago(age), views, country: null, about: "" });
+const vid = (id: string, d: number, views: number, seconds = 600) => ({ id, title: id, publishedAt: ago(d), seconds, views });
+
+describe("young channels", () => {
+  it("only young channels that people already watch, fastest first", () => {
+    expect(youngOnes([ch("old", 400, 9e6), ch("slow", 100, 50_000), ch("fast", 10, 40_000), ch("unseen", 10, 500), ch("one", 5, 90_000, 1)], NOW).map((c) => c.id)).toEqual(["fast", "slow"]);
+  });
+  it("counts the last 14 days, the format, the median and how much hangs on one hit", () => {
+    const n = newcomer(ch("a", 30, 100_000), [vid("x", 2, 8000), vid("y", 10, 1000), vid("z", 20, 1000, 30)], ["q"], NOW)!;
+    expect(n).toMatchObject({ views14: 9000, uploads14: 2, format: "long", medianViews: 1000, topShare: 80, ageDays: 30 });
+    expect(newcomer(ch("b", 30, 1), [], [], NOW)).toBeNull();
+  });
+  it("adds runs together and replaces a channel found again", () => {
+    const one = newcomer(ch("a", 30, 100_000), [vid("x", 2, 10)], ["q1"], NOW)!;
+    const again = newcomer(ch("a", 31, 200_000), [vid("x", 3, 99)], ["q2"], NOW)!;
+    const m = mergeNewcomers([one, { ...one, id: "gone", readAt: ago(60) }], [again], NOW);
+    expect(m).toHaveLength(1);
+    expect(m[0]).toMatchObject({ views14: 99, foundBy: ["q1", "q2"] });
+  });
+  it("asks the official API: most viewed since the date, each channel once", async () => {
+    const urls: string[] = [];
+    const f = (async (u: string) => { urls.push(u); return new Response(JSON.stringify(u.includes("/search") ? { items: [{ snippet: { channelId: "A" } }, { snippet: { channelId: "A" } }] }
+      : { items: [{ id: "A", snippet: { title: "A", publishedAt: ago(9) }, contentDetails: { relatedPlaylists: { uploads: "UUA" } }, statistics: { viewCount: "7" } }] })); }) as unknown as typeof fetch;
+    expect(await searchChannelIds({ key: "k" }, "maps", new Date(ago(14)), "medium", f)).toEqual(["A"]);
+    expect(urls[0]).toMatch(/order=viewCount.*publishedAfter=2026-12-15.*videoDuration=medium/);
+    expect((await channelProfiles({ key: "k" }, ["A"], f))[0]).toMatchObject({ id: "A", views: 7, createdAt: ago(9) });
+  });
+});
