@@ -739,7 +739,12 @@ export function planAutoStart(
 
 // ---------- "Wat zei Jarne al?" ----------
 
-export interface JarneDoc { source: "claude.md" | "werklijst" | "approval" | "idea" | "lesson" | "calendar" | "overleg"; date: string | null; quote: string; ref?: string | null }
+export interface JarneDoc {
+  source: "claude.md" | "werklijst" | "approval" | "idea" | "lesson" | "calendar" | "overleg";
+  date: string | null; quote: string; ref?: string | null;
+  /** 29 Dec: the note a rule stands in ("CLAUDE.md" = for every task) and whether a newer rule replaces it in so many words. */
+  note?: string; replaced?: boolean;
+}
 export interface Precedent extends JarneDoc { score: number }
 
 const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, maa: 3, mrt: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12 };
@@ -780,7 +785,7 @@ export function rulePassages(body: string, max = PASSAGE_MAX): string[] {
 }
 
 /**
- * CLAUDE.md: every bullet that carries "(Jarne, <day>" or "Jarne, <day>:", one doc per passage (rulePassages), each
+ * CLAUDE.md and the notes in docs/brein: every bullet that carries "(Jarne, <day>" or "Jarne, <day>:", one doc per passage (rulePassages), each
  * starting with the rule's name and date ("Autonomy (Jarne, 12 Dec): ...") so the best-matching passage of a long rule
  * wins on its own words and its quote holds them.
  */
@@ -794,7 +799,9 @@ export function parseClaudeRules(md: string, now: Date): JarneDoc[] {
     const dayText = /Jarne,?\s+(\d{1,2}\s+[A-Za-z]{3,})/.exec(body)?.[1] ?? "";
     const date = parseDay(dayText, now);
     const prefix = name ? `${name} (Jarne, ${dayText})` : `Jarne, ${dayText}`;
-    for (const s of rulePassages(body)) out.push({ source: "claude.md", date, quote: cut(name && s.startsWith(name) ? s : `${prefix}: ${s}`, 400), ref: name });
+    // A passage that names its own later day ("... (Jarne, 25 Dec: ...") carries that day.
+    const own = (x: string) => [...x.matchAll(/Jarne,?\s+(\d{1,2}\s+[A-Za-z]{3,})/g)].map((m) => parseDay(m[1], now)).filter((d): d is string => !!d).sort().pop() ?? date;
+    for (const s of rulePassages(body)) out.push({ source: "claude.md", date: own(s), quote: cut(name && s.startsWith(name) ? s : `${prefix}: ${s}`, 400), ref: name });
   }
   return out;
 }

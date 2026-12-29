@@ -11,7 +11,8 @@
     "agent:run": "tsx src/cli.ts",
     "printful:catalog": "tsx src/scripts/printfulCatalog.ts",
     "launch-pack": "tsx src/scripts/exportLaunchPack.ts",
-    "book-pack": "tsx src/scripts/exportBookPack.ts"
+    "book-pack": "tsx src/scripts/exportBookPack.ts",
+    "brein": "tsx src/scripts/brein.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

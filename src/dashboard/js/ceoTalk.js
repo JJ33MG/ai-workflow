@@ -127,7 +127,7 @@ function planBlock(tasks, messageId) {
 }
 
 function ruleBlock(r) {
-  const statusText = { voorstel: "Voorstel voor een vaste regel", bevestigd: "Bevestigd: Claude zet het in CLAUDE.md", toegevoegd: "Staat in CLAUDE.md", geschrapt: "Niet als regel" }[r.status] ?? r.status;
+  const statusText = { voorstel: "Voorstel voor een vaste regel", bevestigd: "Bevestigd: Claude zet het bij je vaste regels", toegevoegd: "Staat bij je vaste regels", geschrapt: "Niet als regel" }[r.status] ?? r.status;
   return h("div", { class: `ceo-rule r-${r.status}` },
     h("div", { class: "ceo-plan-label" }, statusText),
     h("div", { class: "ceo-rule-text" }, r.rule),
