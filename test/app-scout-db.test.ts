@@ -38,6 +38,22 @@ describe.skipIf(!url)("App-verkenner (database)", async () => {
     expect(await think({}, { fetch: fake, json, now })).toMatchObject({ passed: 0, pitched: null });
     expect(await db.idea.count({ where: { origin: "app-scout" } })).toBe(0);
   });
+  it("does not stop at a weak first try: the critic's words go into one second round, still under the cap", async () => {
+    const better = { ...idea, title: "Second Try" };
+    const prompts: string[] = [];
+    const json = vi.fn(async (o: { purpose: string; prompt: string }) => {
+      prompts.push(o.prompt);
+      const second = prompts.length > 2;
+      return o.purpose === "app_scout_ideas" ? { ideas: [second ? better : idea] } : { verdicts: [second ? { ...good, title: better.title } : { ...good, newWay: 2, why: "Bestaat al" }] };
+    }) as never;
+    await readCharts({ fetch: fake, json, now });
+    expect(await think({}, { fetch: fake, json, now })).toMatchObject({ made: 2, passed: 1, pitched: "Second Try" });
+    expect(prompts).toHaveLength(4);
+    expect(prompts[2]).toContain("Bestaat al");
+    // the next day starts from why the earlier ones fell
+    const { memoryForModel } = await import("../src/lib/appScout.js");
+    expect(memoryForModel((await db.setting.findUniqueOrThrow({ where: { key: APP_STATE_KEY } })).value as never)).toContain("Bestaat al");
+  });
   it("remembers a vote with its reason and rewrites its lessons from it", async () => {
     await readCharts({ fetch: fake, json: model(good), now });
     await think({}, { fetch: fake, json: model(good), now });

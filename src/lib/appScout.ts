@@ -7,7 +7,11 @@
 export const APP_CAP_CENTS = 15;
 /** The dear call only starts with this much of the cap left, so its worst case (an answer asked twice) stays under it. */
 export const DEAR_CALL_CENTS = 13;
+/** The same for the second try of a day, whose answer may be shorter. */
+export const SECOND_TRY_CENTS = 11;
 export const YOUNG_DAYS = 540;
+/** What its first ideas were (29 Dec): shapes the stores are full of. */
+export const CROWDED = "translators, recipes or meal planning from a photo, language practice, habit, mood or budget trackers, subscription finders, note summarisers, generic assistants, photo filters, workout plans";
 
 export interface PlaybookStep { id: "oneFeature" | "newWay" | "showable" | "valueFirst" | "paid"; nl: string; en: string }
 /** Steps 1-4 from the video Jarne sent, step 5 ours. The order is the order on the dashboard. */
@@ -123,7 +127,8 @@ export function progress(ideas: AppIdea[], now: Date): { now: number | null; bef
 /** What the daily thinking carries over: its own lessons and Jarne's votes, his words first. */
 export function memoryForModel(s: ScoutState): string {
   const votes = s.ideas.filter((i) => i.vote).slice(0, 15).map((i) => `- ${i.vote === "goed" ? "LIKED" : "REJECTED"} "${i.title}" (${i.pitch})${i.voteWhy ? `: "${i.voteWhy}"` : ""}`);
-  return `${votes.length ? `THE FOUNDER'S OWN VOTES (heaviest weight):\n${votes.join("\n")}\n\n` : ""}${s.lessons.length ? `YOUR LESSONS SO FAR:\n${s.lessons.map((l) => `- ${l}`).join("\n")}\n\n` : ""}`;
+  const fell = s.ideas.filter((i) => !i.passed && !i.vote).slice(0, 9).map((i) => `- ${i.title}: ${i.why}`);
+  return `${votes.length ? `THE FOUNDER'S OWN VOTES (heaviest weight):\n${votes.join("\n")}\n\n` : ""}${s.lessons.length ? `YOUR LESSONS SO FAR:\n${s.lessons.map((l) => `- ${l}`).join("\n")}\n\n` : ""}${fell.length ? `WHY YOUR LATEST IDEAS FELL (do not make these mistakes again):\n${fell.join("\n")}\n\n` : ""}`;
 }
 
 export const knownUrls = (s: ScoutState) => new Set([...Object.values(s.apps).map((a) => a.url), ...s.complaints.map((c) => c.url)]);
