@@ -107,7 +107,9 @@ SPEC = {
     "lena": dict(r=96, legs=(170, 166), torso=262, sh=66, hem=82, arm=(122, 112), shirt=(84, 152, 112), pants=(74, 84, 130), shoe=(150, 82, 70), sleeve=1.62, shorts=False, w=28),
     "rob": dict(r=98, legs=(178, 172), torso=284, sh=80, hem=90, arm=(128, 118), shirt=(240, 128, 46), pants=(96, 82, 72), shoe=(74, 62, 66), sleeve=1.62, shorts=False, w=30),
     "mia": dict(r=94, legs=(146, 142), torso=232, sh=60, hem=74, arm=(106, 98), shirt=(146, 100, 196), pants=(60, 58, 84), shoe=(244, 240, 232), sleeve=1.7, shorts=False, w=27),
+    "grandpa": dict(r=96, legs=(160, 154), torso=258, sh=72, hem=88, arm=(120, 110), shirt=(168, 74, 78), pants=(112, 106, 118), shoe=(96, 122, 120), sleeve=1.62, shorts=False, w=29),
 }
+WHITE_HAIR = (246, 243, 250)
 HAIR = (50, 38, 46)
 SKIN, SKIN2 = (255, 252, 246), (222, 206, 214)
 
@@ -135,7 +137,7 @@ class Actor:
     def pose(self, t):
         i = max(0, min(len(self.st) - 1, int(round(t * FPS)))); p = dict(self.st[i]); p["sway"] = self.sway[i]
         p["breath"] = math.sin((t + self.phase) * 2 * math.pi * .32)
-        p["lean"] += .5 * math.sin((t + self.phase) * 1.3); p["tilt"] += .7 * math.sin((t + self.phase) * 1.7 + 1)
+        p["lean"] += .5 * math.sin((t + self.phase) * 1.3) + (9 * clamp(p["turn"] * 2.5, -1, 1) if self.who == "grandpa" else 0); p["tilt"] += .7 * math.sin((t + self.phase) * 1.7 + 1)
         if self.blink:
             for b in self.blinks:
                 if 0 <= t - b < .17: p["lid"] = max(p["lid"], 1 - abs((t - b) - .08) / .09)
@@ -162,13 +164,13 @@ FINGERS = {  # capsules in the hand's axes: x = along the forearm. (x0,y0,x1,y1,
     "open": [(2, -8, 27, -20, 10), (4, 0, 32, -1, 10), (2, 8, 27, 17, 10), (-2, -10, 8, -27, 10)],
     "fist": [(4, -7, 14, -7, 13), (4, 2, 16, 2, 13), (3, 9, 13, 9, 12), (4, -12, 15, -12, 10)],
     "point": [(4, -8, 37, -9, 10), (4, 2, 14, 3, 13), (3, 9, 12, 10, 12), (4, 0, 14, -1, 9)]}
-def hand(c, pt, ang, mode, side, prop=None, k=1.0):
+def hand(c, pt, ang, mode, side, prop=None, k=1.0, ol=OL):       # a big hand in an insert: ol ~ 10 / k keeps the line normal
     c.save(); c.translate(*pt); c.rotate(math.degrees(ang)); c.scale(k, k)
     if prop: prop(c)
     if side < 0: c.scale(1, -1)
     caps = FINGERS[mode]
-    c.drawCircle(4, 0, 15 + OL * .8, fill(INK))
-    for x0, y0, x1, y1, w in caps: c.drawLine(x0, y0, x1, y1, pen(w + OL * 1.7))
+    c.drawCircle(4, 0, 15 + ol * .8, fill(INK))
+    for x0, y0, x1, y1, w in caps: c.drawLine(x0, y0, x1, y1, pen(w + ol * 1.7))
     c.drawCircle(4, 0, 15, fill(SKIN))
     for x0, y0, x1, y1, w in caps: c.drawLine(x0, y0, x1, y1, pen(w, SKIN))
     c.drawArc(skia.Rect.MakeLTRB(-9, -13, 19, 13), 60, 90, False, pen(4, SKIN2))
@@ -226,6 +228,7 @@ def draw_person(c, A, p, t, defer=None):
     # --- hair behind the body
     hcx, hcy = body(0, -tor); r = s["r"]
     hc = (hcx + math.sin(ln) * r * .5 + T * 7, hcy - r * .93 + p["nod"]); tilt = p["tilt"] + p["lean"] * .35
+    if who == "grandpa": hc = (hc[0] + 16 * clamp(T * 2.5, -1, 1), hc[1] + 12); tilt = p["tilt"] + (p["lean"] - 9 * clamp(T * 2.5, -1, 1)) * .35       # head forward, chin up
     def head_axes(): c.save(); c.translate(*hc); c.translate(0, r * .8); c.rotate(tilt); c.translate(0, -r * .8); c.scale(r / 100, r / 100)
     if who == "mia":
         head_axes(); sw = p["sway"]
@@ -301,6 +304,14 @@ def clothes(c, who, s, tor, hem, m, coat, shirt):
         c.drawLine(m - 9, top, m - 9, 40, pen(3.5)); c.drawLine(m + 11, top, m + 11, 40, pen(3.5))
         for y in (.72, .52, .32, .12): c.drawCircle(m + 1, -tor * y, 4.6, fill((255, 246, 230)))
         for sd in (-1, 1): shape(c, poly([(m, top + 30), (m + sd * 42, top + 30), (m + sd * 36, top - 8), (m, top + 4)]), shirt, ol=4)
+    elif who == "grandpa":                      # open cardigan, light shirt, bow tie, a pocket on each side
+        c.drawPath(poly([(m - 40, top - 6), (m + 40, top - 6), (m + 26, -tor * .34), (m + 26, 60), (m - 26, 60), (m - 26, -tor * .34)]), fill((226, 234, 246)))
+        for x in (-22, 0, 22): c.drawLine(m + x, top, m + x, 60, pen(3, (168, 190, 222)))
+        for y in (.60, .42, .24): c.drawCircle(m, -tor * y, 4.4, fill((255, 252, 246))); c.drawCircle(m, -tor * y, 4.4, pen(2.4))
+        for sd in (-1, 1): c.drawPath(curve([(m + sd * 42, top - 6), (m + sd * 25, -tor * .44), (m + sd * 27, 60)]), pen(17)); c.drawPath(curve([(m + sd * 42, top - 6), (m + sd * 25, -tor * .44), (m + sd * 27, 60)]), pen(8, dark(shirt, .32)))
+        for sd in (-1, 1): shape(c, curve([(m, top + 26), (m + sd * 30, top + 10), (m + sd * 33, top + 42)], True), (62, 92, 140), ol=4)
+        c.drawCircle(m, top + 26, 7, fill((62, 92, 140))); c.drawCircle(m, top + 26, 7, pen(3.6))
+        for sd in (-1, 1): x = m * .5 + sd * 58; c.drawPath(curve([(x - 19, -tor * .20), (x - 19, -tor * .04), (x + 19, -tor * .04), (x + 19, -tor * .20)]), pen(3.6)); c.drawLine(x - 21, -tor * .20, x + 21, -tor * .20, pen(6, dark(shirt, .35)))
     elif who == "mia":                          # hoodie: strings and a pouch
         c.drawPath(curve([(m - 44, top - 2), (m, top + 34), (m + 44, top - 2)]), pen(20, dark(shirt, .3))); c.drawPath(curve([(m - 44, top + 8), (m, top + 44), (m + 44, top + 8)]), pen(4))
         for sd in (-1, 1): c.drawLine(m + sd * 15, top + 38, m + sd * 17, top + 88, pen(5, (246, 240, 250)))
@@ -351,8 +362,19 @@ def draw_head(c, who, p, t=0.0):
             if who == "finn": c.drawRect(skia.Rect.MakeLTRB(mx + 3, up - 12, mx + 14, up + 6 + hh * .16), fill((112, 30, 48)))   # the lost tooth of S1E10
         c.restore(); c.drawPath(lip, pen(5.8))
     hair_front(c, who, T, sw, p)
+    if who == "grandpa":                                     # moustache (rides up a little when he talks) and round glasses
+        ay = my - 15 - 5 * clamp(p["open"]); L_ = lambda sd: curve([(mx, ay - 9), (mx + sd * 22, ay - 13), (mx + sd * 44, ay - 1), (mx + sd * 55, ay + 7), (mx + sd * 34, ay + 11), (mx + sd * 12, ay + 7), (mx, ay + 3)], True)
+        for sd in (-1, 1): shape(c, L_(sd), WHITE_HAIR, ol=4.6, shade=.12)
+        gx = lambda sd: fx + sd * 35 * q
+        for sd in (-1, 1):
+            c.drawPath(oval(gx(sd), 0, 29 * (1 - .12 * max(0, sd * T)), 28), fill((214, 236, 250), 60)); c.drawPath(oval(gx(sd), 0, 29 * (1 - .12 * max(0, sd * T)), 28), pen(6.4, (92, 66, 58)))
+            c.drawLine(gx(sd) - 17, -8, gx(sd) - 9, -18, pen(4, (255, 255, 255), 210))
+            if sd * T < .5: c.drawLine(gx(sd) + sd * 29, -3, sd * 94 - T * 14, -6, pen(5.6, (92, 66, 58)))
+        c.drawPath(curve([(gx(-1) + 28, -4), (fx, -9), (gx(1) - 28, -4)]), pen(6, (92, 66, 58)))
     for sd in (-1, 1):                                       # brows over the hair, so a fringe never hides the expression
         ex = fx + sd * 33 * q; br = -36 + ly * .3; a, b = (ex + sd * 21, br - p["bo"] * 15), (ex - sd * 14, br - p["bi"] * 15)
+        
+        if who == "grandpa": a, b = (a[0] + sd * 3, a[1] - 5), (b[0], b[1] - 5); c.drawPath(curve([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 6), b]), pen(19)); c.drawPath(curve([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 6), b]), pen(11, WHITE_HAIR)); continue
         c.drawPath(curve([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 5), b]), pen(8, HAIR))
 
 def hair_front(c, who, T, sw, p):
@@ -378,6 +400,12 @@ def hair_front(c, who, T, sw, p):
         sd = 1 if T >= 0 else -1; x = T * 60; shape(c, curve([(x - 74, -38), (x + sd * 20, -30), (x + sd * 104, -30), (x + sd * 118, -40), (x + sd * 96, -54), (x, -62), (x - 74, -48)], True), (214, 104, 34))
         c.drawCircle(0, -119, 8, fill((214, 104, 34))); c.drawCircle(0, -119, 8, pen(4)); c.drawPath(curve([(T * 30, -116), (T * 46, -90), (T * 48, -58)]), pen(3.4, (190, 84, 24)))
         for i in range(9): c.drawCircle(T * 36 - 44 + i * 11, 76 + (i * 7 % 9) - abs(i - 4) * 2.4, 2, fill((150, 130, 140)))
+    elif who == "grandpa":                                 # bald on top, white tufts over the ears, three hairs that never lie down
+        for sd in (-1, 1):
+            o = -T * 14; k = 1 - .35 * max(0, sd * T); shape(c, curve([(sd * 84 + o, -62), (sd * (84 + 26 * k) + o, -58), (sd * (84 + 42 * k) + o, -30), (sd * (84 + 34 * k) + o, -8), (sd * (84 + 38 * k) + o, 14), (sd * (84 + 14 * k) + o, 24), (sd * 86 + o, 4), (sd * 88 + o, -30)], True), WHITE_HAIR, ol=5, shade=.14)
+        for x, h, b in ((-16, 26, -10), (2, 34, 4), (20, 24, 14)): c.drawPath(curve([(x + T * 14, -98), (x + b * .4 + T * 14 + sw * .4, -98 - h * .6), (x + b + T * 14 + sw, -98 - h)]), pen(9)); c.drawPath(curve([(x + T * 14, -96), (x + b * .4 + T * 14 + sw * .4, -98 - h * .6), (x + b + T * 14 + sw, -98 - h)]), pen(4, WHITE_HAIR))
+        c.drawPath(curve([(-52 + T * 10, -66), (-34 + T * 10, -78), (-10 + T * 10, -82)]), pen(7, (255, 255, 255), 230))
+        for y, w in ((-62, 26), (-52, 34)): c.drawPath(curve([(T * 30 - w, y), (T * 30, y - 5), (T * 30 + w, y)]), pen(3, (196, 170, 186), 170))
     elif who == "mia":
         f = T * 26; shape(c, curve([(-104, 20), (-106, -46), (-60, -100), (0, -112), (60, -100), (106, -46), (104, 20), (90, 6), (84, -34), (50 + f, -30), (10 + f, -40), (-34 + f, -26), (-84, -30), (-90, 6)], True), HAIR, hi=.1, ol=5.5)
         c.drawPath(curve([(-62, -80), (-24, -96), (20, -98)]), pen(5, hl)); c.drawCircle(74, -70, 11, fill((250, 200, 60))); c.drawCircle(74, -70, 11, pen(4))
@@ -386,6 +414,12 @@ def hair_front(c, who, T, sw, p):
 def kneel(face, w=0):
     """Pose for a grown-up on both knees (face 1 = looks right), as low as a child: knees on the floor, feet behind."""
     return dict(hip=178, hx=-6 * face, fLx=-face * 142 - 12, fRx=-face * 142 + 18, kL=-face, kR=-face)
+def walk(p, x0, stride=84, lift=26):
+    """Post helper: real steps for somebody whose x moves. The standing foot stays put on the floor, the other one swings past."""
+    d = p["x"] - x0; s = 1 if d >= 0 else -1; u = abs(d) / (2 * stride)
+    for q, o in (("R", .25), ("L", .75)):
+        f = (u + o) % 1; st = f < .5; k = f * 2 if st else (f - .5) * 2
+        p["f" + q + "x"] += s * (stride / 2 - stride * k if st else -stride / 2 + stride * ease(k)); p["f" + q + "y"] -= 0 if st else lift * math.sin(math.pi * k)
 def embrace(c, t, big, small, hold=1.0):
     """A hug between two actors who face each other. Drawn in the order in which arms really cross: the big one (with the far
     arm, whose hand comes out behind the small one's back), the small one, then the small one's near arm round the big one's
@@ -474,7 +508,7 @@ def wrap(s, size, width):
     if len(out) == 2:                                       # balance two lines
         ws = s.split(); out = list(min(((" ".join(ws[:i]), " ".join(ws[i:])) for i in range(1, len(ws))), key=lambda q: max(text_w(f, q[0]), text_w(f, q[1]))))
     return out
-TAB = {"finn": (250, 200, 52), "lena": (84, 152, 112), "rob": (240, 128, 46), "mia": (146, 100, 196)}
+TAB = {"finn": (250, 200, 52), "lena": (84, 152, 112), "rob": (240, 128, 46), "mia": (146, 100, 196), "grandpa": (168, 74, 78)}
 def text_bar(c, s, who, age, left, mouth=(0, 0)):
     """The bar on top: a cream note with the speaker's own head on the corner, talking along. y 205-420, clear of YouTube's
     top row, the buttons on the right (from y ~900) and the title at the bottom (from y ~1500)."""

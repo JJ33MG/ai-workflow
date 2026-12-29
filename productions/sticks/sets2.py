@@ -350,3 +350,104 @@ def hallway(c, cam, t, actors, warm=.7, front=None, seat=True):
     layer(c, cam, 1.0, actors)
     if front: layer(c, cam, 1.3, front)
     grade(c, tint=(255, 246, 230), amb=mix((140, 118, 166), (188, 160, 170), warm), pool=(540, 800), glow=.12 * warm)
+
+# ---------- Grandpa's watch ----------
+def watch(c, x, y, ang=0, k=1.0, crack=0.0, plaster=0.0, spring=0.0, strap=1, t=0.0, dial=0):
+    """A wrist watch, dial radius 60 at k 1. It always says twelve. crack 0-1, plaster 0-1 (a star plaster over the crack),
+    spring 0-1 = the coil that jumped out. strap: 1 = lying open, 2 = round a wrist (ends run away behind the arm)."""
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k); L, L2 = (150, 88, 58), (112, 62, 46)
+    if strap == 1:
+        for sd in (-1, 1): q = curve([(-28, sd * 50), (-26, sd * 104), (-20, sd * 168), (20, sd * 168), (26, sd * 104), (28, sd * 50)]); shape(c, q, L); [c.drawCircle(0, sd * h, 4.4, fill(INK)) for h in ((96, 116, 136) if sd > 0 else ())]
+        shape(c, rrect(-28, -186, 28, -160, 6), (240, 206, 120), ol=5)
+    elif strap == 2: shape(c, rrect(-30, -84, 30, 84, 12), L)
+    if spring > .02:
+        q = [(40 + (i * 7.5 + 16 * math.cos(i * 1.45)) * spring, -40 - (i * 9 + 15 * math.sin(i * 1.45)) * spring + 5 * math.sin(t * 24 + i * .4) * math.exp(-t * 2.2) * i * .22) for i in range(17)]; c.drawPath(curve(q), pen(11)); c.drawPath(curve(q), pen(4.6, (206, 214, 230)))
+    shape(c, rrect(56, -10, 74, 10, 4), (240, 206, 120), ol=5); shape(c, oval(0, 0, 62, 62), (240, 206, 120)); shape(c, oval(0, 0, 49, 49), (255, 253, 244), ol=4.5, shade=.08)
+    c.rotate(dial)
+    for i in range(12): a = i * math.pi / 6; c.drawLine(43 * math.sin(a), -43 * math.cos(a), 38 * math.sin(a), -38 * math.cos(a), pen(3)) if i else None
+    text(c, "12", 0, -26, 25)
+    c.drawLine(0, 6, 0, -14, pen(9)); c.drawLine(0, 6, 0, -21, pen(4.4)); c.drawCircle(0, 0, 5.5, fill((214, 70, 60))); c.drawCircle(0, 0, 5.5, pen(2.6))
+    c.drawPath(poly([(-40, -14), (-14, -42), (-2, -44), (-44, 2)]), fill((255, 255, 255), 110))
+    if crack > .02:
+        r = random.Random(4)
+        for a, l in ((-58, 60), (6, 40), (62, 38), (128, 52), (178, 58), (232, 44)):
+            pts = [(18, 12)]; q = math.radians(a)
+            for j in range(1, 4): pts.append((18 + math.cos(q) * l * crack * j / 3 + r.uniform(-5, 5), 12 + math.sin(q) * l * crack * j / 3 + r.uniform(-5, 5)))
+            c.save(); c.clipPath(oval(0, 0, 49, 49), doAntiAlias=True); c.drawPath(poly(pts, False), pen(3.6, (70, 84, 120))); c.translate(2, 2); c.drawPath(poly(pts, False), pen(1.8, (255, 255, 255), 200)); c.restore()
+    if plaster > .02: plaster_strip(c, 14, 24, -20, plaster)
+    c.restore()
+def plaster_strip(c, x, y, ang=0, k=1.0):
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k); shape(c, rrect(-46, -15, 46, 15, 14), (246, 186, 150), ol=4.5); shape(c, rrect(-17, -15, 17, 15, 2), (255, 226, 200), ol=3)
+    c.drawPath(poly([((11 if i % 2 == 0 else 5) * math.cos(-math.pi / 2 + i * math.pi / 5), (11 if i % 2 == 0 else 5) * math.sin(-math.pi / 2 + i * math.pi / 5)) for i in range(10)]), fill((224, 82, 62)))
+    for sx in (-34, -27, 27, 34): [c.drawCircle(sx, sy, 1.9, fill((190, 120, 96))) for sy in (-6, 0, 6)]
+    c.restore()
+def pocket(c, a, b, k=1.0, col=(72, 104, 168), t=0.0, tug=0.0):
+    """Finn's trouser pocket pulled long by what is in it. a = where it is sewn on, b = where the weight hangs (or lies)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy) or 1; u = (dx / L, dy / L); n = (-u[1], u[0]); at = lambda f, w: (a[0] + dx * f + n[0] * w, a[1] + dy * f + n[1] * w); w0, w1, w2 = 27, max(11, 23 - L * .035), 40 * k
+    q = curve([at(-.02, w0), at(.35, w1), at(max(.4, 1 - 52 * k / L), w1 + 5), at(1, w2), at(1 + 34 * k / L, w2 * .55), at(1 + 34 * k / L, -w2 * .55), at(1, -w2), at(max(.4, 1 - 52 * k / L), -w1 - 5), at(.35, -w1), at(-.02, -w0)], True)
+    shape(c, q, lite(col, .08)); c.save(); c.translate(b[0], b[1]); c.scale(k, k); c.drawPath(oval(-2, 0, 25, 25), pen(3.6, dark(col, .5))); c.drawPath(curve([(-16, -10), (-8, -18), (4, -20)]), pen(4.4, lite(col, .5))); c.restore()
+    for o in (-.45, .1, .5): c.drawPath(curve([at(.06, w0 * o), at(.4, w1 * o * .8), at(max(.42, 1 - 62 * k / L), w1 * o)]), pen(3, dark(col, .5), 170))
+    c.drawLine(*at(-.02, w0 + 3), *at(-.02, -w0 - 3), pen(11)); c.drawLine(*at(-.02, w0), *at(-.02, -w0), pen(4.6, lite(col, .4)))
+
+# ---------- Grandpa's workshop ----------
+def birdhouse(c, x, y, k, col, roof=(214, 92, 80)):
+    c.save(); c.translate(x, y); c.scale(k, k); shape(c, poly([(-48, 0), (-48, -92), (0, -136), (48, -92), (48, 0)]), col); c.drawPath(poly([(-64, -86), (0, -146), (64, -86)], False), pen(25)); c.drawPath(poly([(-64, -86), (0, -146), (64, -86)], False), pen(13, roof))
+    c.drawCircle(0, -66, 17, fill(INK)); c.drawLine(0, -34, 0, -22, pen(12)); c.drawLine(0, -34, 0, -22, pen(5, WOOD)); c.restore()
+def _shop(c):
+    p = skia.Paint(); p.setShader(lin((-200, 0), (1280, 900), [rgb((222, 176, 124)), rgb((204, 154, 106)), rgb((172, 120, 88))])); c.drawRect(skia.Rect.MakeLTRB(-500, -400, 1700, 1200), p); r = random.Random(7)
+    for x in range(-480, 1700, 108):
+        c.drawLine(x, -400, x, 1200, pen(4.4, (142, 96, 70)))
+        for _ in range(3): y = r.randint(-200, 1100); c.drawPath(curve([(x + 34, y), (x + 40, y + 60), (x + 36, y + 130)]), pen(3, (170, 118, 84)))
+    # pegboard with tools, right
+    shape(c, rrect(560, 500, 1130, 850, 8), (240, 222, 188))
+    for i in range(18): [c.drawCircle(582 + i * 32, 522 + j * 32, 3, fill((190, 164, 130))) for j in range(11)]
+    H_ = (214, 92, 80); M_ = (196, 204, 220)
+    c.drawLine(630, 560, 630, 740, pen(23)); c.drawLine(630, 580, 630, 740, pen(11, WOOD)); shape(c, rrect(588, 540, 676, 584, 8), M_)                                      # hammer
+    shape(c, poly([(724, 560), (744, 560), (800, 780), (724, 780)]), M_); shape(c, rrect(712, 520, 764, 572, 12), (240, 178, 74)); [c.drawLine(726 + i * 9, 780, 731 + i * 9, 790, pen(4)) for i in range(8)]   # saw
+    for x, col, h in ((848, H_, 110), (900, (92, 142, 150), 84), (950, (240, 178, 74), 120)): c.drawLine(x, 620, x, 620 + h, pen(13)); c.drawLine(x, 620, x, 620 + h, pen(5, M_)); shape(c, rrect(x - 15, 552, x + 15, 628, 11), col, ol=5)   # screwdrivers
+    c.drawCircle(1040, 600, 34, pen(24)); c.drawCircle(1040, 600, 34, pen(12, M_)); c.drawLine(1040, 640, 1040, 770, pen(24)); c.drawLine(1040, 640, 1040, 770, pen(12, M_))      # spanner
+    # shelf with bird houses, left of the board
+    shape(c, rrect(-60, 452, 480, 476, 5), WOOD2); birdhouse(c, 30, 452, .82, (92, 142, 150)); birdhouse(c, 400, 452, .9, (246, 214, 150), (92, 142, 150))
+def _shopfloor(c):
+    c.drawRect(skia.Rect.MakeLTRB(-700, 1190, 1800, 2500), fill((158, 120, 104))); p = skia.Paint(); p.setShader(lin((0, 1190), (0, 1700), [rgb((70, 44, 62), 170), rgb((70, 44, 62), 0)])); c.drawRect(skia.Rect.MakeLTRB(-700, 1190, 1800, 1700), p)
+    for i in range(-14, 24): x = (i - 4) * 96; c.drawLine(540 + x, 1190, 540 + x * 2.5, 2400, pen(4, (118, 84, 78)))
+    c.drawLine(-700, 1190, 1800, 1190, pen(5))
+    for x, y, a in ((180, 1600, 20), (260, 1650, 80), (820, 1610, -30), (900, 1680, 50), (560, 1720, 10), (700, 1450, 70), (120, 1450, 130)):
+        c.save(); c.translate(x, y); c.rotate(a); c.drawPath(curve([(-16, 0), (-6, -11), (6, -4), (0, 6), (-7, 1)]), pen(9)); c.drawPath(curve([(-16, 0), (-6, -11), (6, -4), (0, 6), (-7, 1)]), pen(4, (244, 208, 150))); c.restore()      # wood shavings
+def _bench2(c):
+    c.drawOval(skia.Rect.MakeLTRB(330, 1330, 1160, 1392), soft((44, 22, 50), 150, 13))
+    for x in (380, 1050): shape(c, rrect(x, 1040, x + 52, 1366, 4), WOOD2)
+    shape(c, rrect(400, 1210, 1080, 1246, 4), WOOD2); shape(c, rrect(330, 990, 1170, 1056, 8), (206, 150, 100)); [c.drawLine(350 + i * 170, 1016 + (i % 2) * 14, 450 + i * 170, 1018 + (i % 2) * 14, pen(3.4, (156, 104, 72))) for i in range(5)]
+    birdhouse(c, 940, 990, 1.05, (250, 236, 208), (240, 178, 74)); shape(c, rrect(1040, 930, 1110, 990, 6), (92, 142, 150), ol=5); [c.drawLine(1056 + i * 13, 930, 1050 + i * 17, 880, pen(9)) for i in range(4)]; [c.drawLine(1056 + i * 13, 930, 1050 + i * 17, 882, pen(3.6, q)) for i, q in enumerate(((250, 206, 84), (214, 92, 80), (92, 160, 92), (128, 100, 160)))]
+    for x, w in ((520, 70), (606, 46)): shape(c, rrect(x, 966, x + w, 990, 3), (236, 190, 130), ol=5)
+def night_window(c, x0, y0, x1, y1):
+    r = rrect(x0, y0, x1, y1, 10); p = skia.Paint(); p.setShader(lin((0, y0), (0, y1), [rgb((24, 30, 72)), rgb((62, 66, 122))])); c.drawPath(r, p); c.save(); c.clipPath(r, doAntiAlias=True)
+    c.drawCircle((x0 + x1) / 2 + 66, y0 + 96, 74, soft((255, 240, 190), 120, 22)); c.drawCircle((x0 + x1) / 2 + 66, y0 + 96, 47, fill((255, 246, 206))); c.drawCircle((x0 + x1) / 2 + 86, y0 + 84, 42, fill((34, 40, 86)))
+    for i in range(13):
+        if math.hypot(x0 + (i * 83 % int(x1 - x0)) - (x0 + x1) / 2 - 70, y0 + 20 + (i * 61 % 220) - y0 - 92) > 66: c.drawCircle(x0 + (i * 83 % int(x1 - x0)), y0 + 20 + (i * 61 % 220), 3 + i % 3, fill((255, 250, 226)))
+    c.drawPath(curve([(x0 - 20, y1 - 40), (x0 + 90, y1 - 90), (x1 - 90, y1 - 50), (x1 + 20, y1 - 80), (x1 + 20, y1 + 20), (x0 - 20, y1 + 20)], True), fill((30, 34, 66))); c.restore()
+    m = (x0 + x1) / 2; c.drawPath(r, pen(24)); c.drawPath(r, pen(13, CREAM)); c.drawLine(m, y0, m, y1, pen(18)); c.drawLine(m, y0, m, y1, pen(8, CREAM)); shape(c, rrect(x0 - 26, y1 + 4, x1 + 26, y1 + 28, 6), CREAM)
+def workshop(c, cam, t, actors, night=False, front=None, bench_=True, warm=1.0):
+    layer(c, cam, .72, lambda c: (c.drawPicture(_cached(_shop)), night_window(c, 60, 540, 440, 860) if night else window(c, t, 60, 540, 440, 860, False)))
+    layer(c, cam, .86, lambda c: c.drawPicture(_cached(_shopfloor)))
+    if bench_: layer(c, cam, .93, lambda c: c.drawPicture(_cached(_bench2)))
+    layer(c, cam, 1.0, actors)
+    if front: layer(c, cam, 1.3, front)
+    if night: grade(c, tint=(255, 236, 200), amb=(92, 92, 158), pool=(560, 900), rad_=960, glow=.16, vig=.55)
+    else: grade(c, tint=(255, 246, 228), amb=mix((140, 118, 166), (190, 162, 168), warm), pool=(500, 800), glow=.14 * warm)
+def floor_watch(c, x, y, ang=0, k=1.0, sq=.62, **kw): c.save(); c.translate(x, y); c.scale(1, sq); c.drawCircle(4, 10, 74 * k, soft((30, 14, 40), 120, 9)); watch(c, 0, 0, ang, k, **kw); c.restore()
+def torch(c, x, y, ang, k=1.0, L=330):
+    """A torch with its beam; the light starts at x, y and goes along ang."""
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k); p = skia.Paint(AntiAlias=True); p.setShader(lin((0, 0), (L, 0), [rgb((255, 240, 160), 190), rgb((255, 240, 160), 0)])); c.drawPath(poly([(6, -20), (L, -120), (L, 120), (6, 20)]), p)
+    shape(c, rrect(-84, -15, -20, 15, 6), (92, 142, 150), ol=5); shape(c, poly([(-24, -14), (4, -26), (4, 26), (-24, 14)]), (240, 178, 74), ol=5); c.restore()
+def cake_plate(c, x, y, k=1.0, t=0.0):
+    """What is left of a cake: crumbs, a smear of cream, one candle lying down."""
+    c.save(); c.translate(x, y); c.scale(k, k); shape(c, oval(0, 0, 104, 30), (250, 250, 252)); c.drawPath(oval(0, -4, 74, 18), pen(3.4, (190, 196, 214))); shape(c, curve([(-50, -8), (-26, -17), (6, -12), (-8, 0), (-36, 1)], True), (255, 214, 220), ol=4)
+    for x_, y_, r_ in ((22, -8, 7), (40, -2, 5), (4, 4, 5), (-20, 8, 4), (34, 8, 6)): c.drawCircle(x_, y_, r_ + 2.4, fill(INK)); c.drawCircle(x_, y_, r_, fill((176, 118, 74)))
+    c.drawLine(14, -16, 58, -20, pen(13)); c.drawLine(14, -16, 58, -20, pen(6, (92, 142, 150))); c.restore()
+def cream(c, h, who, tilt=0):
+    """Cake on somebody's face: h = the dict draw() returns. A blob on the cheek and crumbs round the mouth."""
+    p, r = h["pose"], h["r"] / 100; c.save(); c.translate(*h["head"]); c.translate(0, r * 80); c.rotate(p["tilt"] + (p["lean"] - (9 * clamp(p["turn"] * 2.5, -1, 1) if who == "grandpa" else 0)) * .35); c.translate(0, -r * 80); c.scale(r, r); f = p["turn"] * 38; s = 1 if p["turn"] >= 0 else -1
+    shape(c, curve([(f + s * 38, 46), (f + s * 58, 36), (f + s * 70, 50), (f + s * 60, 66), (f + s * 42, 62)], True), (255, 214, 220), ol=4.2)
+    for x_, y_ in ((-36, 58), (-26, 72), (-46, 46), (24, 82)): c.drawCircle(f + s * x_, y_, 5.4, fill(INK)); c.drawCircle(f + s * x_, y_, 3.4, fill((196, 134, 84)))
+    c.restore()

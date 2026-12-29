@@ -2,7 +2,8 @@
 
 Jarne, 29 Dec 2026: better-dressed stick figures, text bars on top, slightly 3D, better arms; and life lessons in a family
 instead of a family story line. Anyone may be the one who gets it wrong: Mum, Dad, the child, Grandma, the dog.
-Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry.py` (Mum, the spoon), `s3e2_potato.py` (Dad, the drawing).
+Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry.py` (Mum, the spoon), `s3e2_potato.py` (Dad, the drawing),
+`s3e3_watch.py` (Finn, Grandpa's watch).
 
 ## Format
 1. **35-55 seconds**, 1080x1920, 30 fps, 10-13 shots.
@@ -38,8 +39,14 @@ Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry
   child. Recipe in s3e2 `s12`: arms wide, two real steps, lean in, a squeeze (`creases`), a few pats. `joy=1` = eyes shut with
   laughing, `tongue=1` = working hard. Both must be in the actor's `start` to be used in a key.
 - **Holding paper**: elbow DOWN for an arm that reaches sideways (`eL=-1` on the left, `eR=1` on the right), else it covers the paper.
-- **Places**: kitchen, under the table, street, living room (`living`, with `wall=` for frames), hallway (`hallway`). Things: `paper`
-  with a drawing, `paper_ball`, `frame`, `crayon_box`, `basket`, `mug`, `car`, `splash(..., hit=x)` (stops on whoever stands at x).
+- **Grandpa** (`"grandpa"`, Mum's dad): burgundy cardigan, bow tie, round glasses, white tufts and moustache, a stoop that follows
+  `turn`. Voice `("bm_lewis", 1.0, .97)`, lines at .90-.94: the only one of five free voices whose five test lines were all
+  recognised word for word by an offline speech recogniser. Sitting on the sofa: `sofa_gr` in s3e3.
+- **Steps**: `walk(p, x0, stride)` as `post` gives real steps to anybody whose `x` moves. A big hand in an insert: `hand(..., k, ol)`
+  with ol ~ 10 / k. A worn thing goes well up the forearm (`worn` in s3e3), or the fist covers it. Hold a watch by its strap.
+- **Places**: Grandpa's workshop by day and night (`workshop(..., night=True)`), kitchen, under the table, street, living room (`living`, with `wall=` for frames), hallway (`hallway`). Things: `paper`
+  with a drawing, `paper_ball`, `frame`, `crayon_box`, `basket`, `mug`, `car`, `watch`, `floor_watch`, `pocket` (stretches with its weight),
+  `torch`, `cake_plate`, `cream` (cake on a face), `birdhouse`, `splash(..., hit=x)` (stops on whoever stands at x).
 
 ## Checklist (everything twice)
 - [ ] Hook line is the event, in the first second; five hooks written in the episode's docstring
@@ -72,7 +79,7 @@ A new episode = LINES (voice), one function per shot, SHOTS (order and air). Cop
 | 7 | Mum | Mum threw away my best stone. | To her a stone, to him the day at the sea; she searches the bin with a torch | Small things can be big |
 | 8 | Dad | Dad wouldn't ask for directions. | Forty minutes round the same roundabout; Finn asks a lady with a dog | Asking for help is quick |
 | 9 | Mia | My sister read my diary out loud. | She stops laughing at the page about her; she gives him her own diary to read | You owe the same courage back |
-| 10 | Finn | I broke Grandpa's watch. | He hides it for a week; Grandpa says it had stopped years ago | The secret weighed more than the watch |
+| 10 | Finn | I broke Grandpa's watch. (MADE, s3e3) | He hides it for a week; Grandpa says it had stopped years ago | The secret weighed more than the watch |
 | 11 | Mum | Mum said she was fine. | She says it to the shelf, the bill, the phone; Finn falls and says "I'm fine" in her voice | Children copy how you hide it |
 | 12 | Dad | MADE (s3e2, the drawing is of Dad): Dad laughed at my drawing. | He thought the horse was a potato; the "potato" ends up framed at his work | Ask what it is before you laugh |
 | 13 | Dog | Biscuit growled at me. | Finn pulled him from his basket; next day Finn sits beside it and waits | Everybody has a "no" |
