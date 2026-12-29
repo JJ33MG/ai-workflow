@@ -42,7 +42,7 @@ export const TOP_N = 20;
 // ---------- the reference channels ----------
 
 /** One reference channel as Jarne typed it; id/title/uploads once the API resolved it. */
-export interface RefChannel { input: string; id?: string; title?: string; uploads?: string; verifiedAt?: string; error?: string }
+export interface RefChannel { input: string; id?: string; title?: string; uploads?: string; verifiedAt?: string; error?: string; /** Found by the nightly newcomers search (29 Dec), renewed by it. */ auto?: string }
 export type RefChannels = Record<Niche, RefChannel[]>;
 
 export const emptyRefs = (): RefChannels => Object.fromEntries(NICHES.map((n) => [n, []])) as unknown as RefChannels;

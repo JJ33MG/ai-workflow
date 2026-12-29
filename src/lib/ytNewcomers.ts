@@ -1,7 +1,7 @@
 // Young channels that take off (Jarne, 29 Dec: "onderzoek doen naar nieuwe kanalen die de laatste 14 dagen zoveel
 // duizenden views hebben gehaald … wat doen zij anders dan ons"). Pure parts: which channels count, and their numbers.
 import type { ChannelProfile, PublicVideo } from "../integrations/youtube.js";
-import { formatOf } from "./ytOutliers.js";
+import { formatOf, MAX_CHANNELS_PER_NICHE, type Niche, type RefChannel } from "./ytOutliers.js";
 
 export const NEWCOMERS_KEY = "youtube.newcomers";
 export const MAX_QUERIES = 20;       // 100 quota units each, of a project's 10,000 a day
@@ -46,4 +46,41 @@ export function mergeNewcomers(old: Newcomer[], fresh: Newcomer[], now: Date): N
   const by = new Map(old.filter((o) => now.getTime() - Date.parse(o.readAt) < 45 * DAY).map((o) => [o.id, o]));
   for (const f of fresh) by.set(f.id, { ...f, foundBy: [...new Set([...(by.get(f.id)?.foundBy ?? []), ...f.foundBy])] });
   return [...by.values()].sort((a, b) => b.views14 - a.views14).slice(0, 250);
+}
+
+// ---------- every night (29 Dec, Jarne: "dat de YouTube agent constant kan blijven leren over succesvolle kanalen") ----------
+
+/** What we search per channel of ours, two a night in turn; Black Box looks for long documentaries (its new direction). */
+export const NICHE_QUERIES: Record<Niche, { format: "short" | "medium" | "long"; queries: string[] }> = {
+  whatif: { format: "short", queries: ["what if", "science explained", "simulation", "what would happen if", "how it works animation", "space facts", "physics explained", "earth facts"] },
+  "the-sticks": { format: "short", queries: ["animated story", "stick figure animation", "cartoon family story", "story time animation", "funny animation kids", "relatable childhood animation"] },
+  "black-box-files": { format: "long", queries: ["history documentary", "the real reason why", "what happened to", "true story survival", "dark history", "geography explained", "engineering explained", "strange country", "ancient civilization", "ancient battle explained map"] },
+  routify: { format: "short", queries: ["road trip europe", "hidden places europe", "travel tips cheap", "van life europe", "places to visit europe", "travel mistakes europe"] },
+};
+export const PER_NICHE = 2;
+export const AUTO_REFS = 8;
+export const MIN_MEDIAN = 5000;
+
+export const nightQueries = (n: Niche, now: Date): string[] => {
+  const q = NICHE_QUERIES[n].queries;
+  const day = Math.floor(now.getTime() / DAY);
+  return Array.from({ length: PER_NICHE }, (_, i) => q[(day * PER_NICHE + i) % q.length]);
+};
+
+/** Examples worth learning from: found for this niche, several videos, steadily watched (not one lucky hit), still active. */
+export function examplesFor(n: Niche, list: Newcomer[]): Newcomer[] {
+  const qs = NICHE_QUERIES[n].queries;
+  const kind = NICHE_QUERIES[n].format === "short" ? "short" : "long";
+  return list.filter((c) => c.format === kind && c.recent.length >= 4 && c.uploads14 > 0 && c.medianViews >= MIN_MEDIAN && c.topShare <= 70 && c.foundBy.some((f) => qs.includes(f)))
+    .sort((a, b) => b.medianViews - a.medianViews);
+}
+
+/** Jarne's own channels stay first; the automatic ones are renewed, at most 8 and never above the niche's maximum. */
+export function withAutoRefs(cur: RefChannel[], picks: Newcomer[], now: Date): RefChannel[] {
+  const own = cur.filter((r) => !r.auto);
+  const known = new Map(cur.map((r) => [r.id ?? r.input, r]));
+  const room = Math.min(AUTO_REFS, MAX_CHANNELS_PER_NICHE - own.length);
+  const auto = picks.filter((p) => !own.some((r) => r.id === p.id || r.input === p.id)).slice(0, Math.max(0, room))
+    .map((p) => known.get(p.id) ?? { input: p.id, title: p.title, auto: now.toISOString() });
+  return [...own, ...auto];
 }

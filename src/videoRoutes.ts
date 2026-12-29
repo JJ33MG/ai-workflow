@@ -170,6 +170,12 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
     res.json({ message: "Ik zoek de jonge kanalen nu; dat duurt een paar minuten." });
   });
 
+  // The nightly learning step now: search, choose the examples, renew the reference channels.
+  app.post("/api/youtube/newcomers/learn", requireAdmin, async (_req, res) => {
+    await enqueue("marketing", "youtube_learn", {}, { maxAttempts: 1 });
+    res.json({ message: "Ik zoek nieuwe voorbeeldkanalen voor de YouTube-agents; dat duurt een paar minuten." });
+  });
+
   // Read the reference channels now (normally every night at 03:33); a channel read in the last 20 hours costs nothing.
   app.post("/api/youtube/outliers/scan", requireAdmin, async (_req, res) => {
     await enqueue("marketing", "youtube_outliers", {}, { maxAttempts: 1 });
