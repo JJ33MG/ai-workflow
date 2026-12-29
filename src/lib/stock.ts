@@ -1,6 +1,6 @@
 // Free stock footage for the videos (Jarne, 5 Dec): Pixabay clips (Pixabay Content License: free for commercial use, no
 // credit needed), searched with the Brain's own key and kept on our storage, so the video kit downloads them from us.
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { config } from "../config.js";
 
@@ -10,6 +10,9 @@ export interface StockClip { id: number; url: string; width: number; height: num
 
 export const stockDir = () => path.resolve(config.storageDir, "stock");
 const MAX_BYTES = 80 * 1024 * 1024;
+/** 29 Dec: broad searches filled the volume. Footage never takes the last GBs: uploads, thumbnails and captions need them. */
+export const KEEP_FREE_BYTES = 5 * 1024 ** 3;
+const freeBytes = async (dir: string) => { const s = await statfs(dir); return s.bavail * s.bsize; };
 
 /** The best size for a 1080p edit: 1920 wide when Pixabay has it, else the largest smaller one. */
 export function pickRendition(h: Pick<Hit, "videos">): Rendition | null {
@@ -18,7 +21,7 @@ export function pickRendition(h: Pick<Hit, "videos">): Rendition | null {
 }
 
 export async function fetchStock(query: string, count: number,
-  o: { key?: string; dir?: string; publicUrl?: string; fetchImpl?: typeof fetch } = {}): Promise<StockClip[]> {
+  o: { key?: string; dir?: string; publicUrl?: string; fetchImpl?: typeof fetch; save?: boolean; ids?: number[]; free?: (dir: string) => Promise<number> } = {}): Promise<StockClip[]> {
   const key = o.key ?? process.env.PIXABAY_API_KEY ?? "";
   if (!key) throw new Error("PIXABAY_API_KEY staat niet in Railway.");
   const f = o.fetchImpl ?? fetch;
@@ -32,19 +35,23 @@ export async function fetchStock(query: string, count: number,
   await mkdir(dir, { recursive: true });
   const out: StockClip[] = [];
   for (const h of hits.slice(0, n)) {
+    if (o.ids && !o.ids.includes(Number(h.id))) continue;
     const r = pickRendition(h);
     if (!r || (r.size && r.size > MAX_BYTES)) continue;
     const name = `pixabay-${Number(h.id)}.mp4`;
     const file = path.join(dir, name);
-    const have = await access(file).then(() => true, () => false);
-    if (!have) {
+    // A file cut off by a full disk is smaller than Pixabay says: fetch it again.
+    const have = await stat(file).then((s) => s.size > 0 && s.size >= (r.size || 0) * 0.98, () => false);
+    if (!have && o.save !== false) {
+      if ((await (o.free ?? freeBytes)(dir)) < KEEP_FREE_BYTES) throw new Error("De opslag is bijna vol: er worden geen nieuwe beelden meer bewaard.");
       const v = await f(r.url);
       if (!v.ok) continue;
       const buf = Buffer.from(await v.arrayBuffer());
       if (buf.length > MAX_BYTES) continue;
-      await writeFile(file, buf);
+      const part = `${file}.part`;
+      try { await writeFile(part, buf); await rename(part, file); } catch (err) { await rm(part, { force: true }); throw err; }
     }
-    out.push({ id: h.id, url: `${base}/files/stock/${name}`, width: r.width, height: r.height, duration: h.duration, tags: h.tags,
+    out.push({ id: h.id, url: have || o.save !== false ? `${base}/files/stock/${name}` : r.url, width: r.width, height: r.height, duration: h.duration, tags: h.tags,
       source: h.pageURL, author: h.user, license: "Pixabay Content License" });
   }
   return out;

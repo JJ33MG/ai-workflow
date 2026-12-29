@@ -109,11 +109,12 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
   });
 
   // Stock footage for the videos (5 Dec): searches Pixabay with the Brain's key, keeps the clips, returns where they are.
+  // Look first with { save: false } (links at Pixabay, nothing stored), then keep only the chosen ones with { ids: [...] }.
   app.post("/api/stock/videos", requireAdmin, async (req, res) => {
-    const b = req.body as { query?: string; count?: number };
+    const b = req.body as { query?: string; count?: number; save?: boolean; ids?: number[] };
     if (!b.query) { res.status(400).json({ error: "query ontbreekt" }); return; }
     try {
-      res.json(await fetchStock(String(b.query), Number(b.count ?? 5)));
+      res.json(await fetchStock(String(b.query), Number(b.count ?? 5), { save: b.save, ids: b.ids }));
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
     }

@@ -25,7 +25,7 @@ function inputs(over: Partial<LiveInputs> = {}): LiveInputs {
       { id: "invest", businessId: "beleggen", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "etsy-pod", businessId: "etsy-pod", enabled: false, health: "paused", lastRunAt: day("2026-12-14") },
       { id: "routify", businessId: "roadgem", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
-      { id: "clipping", businessId: "clipping", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
+      { id: "clipping", businessId: "clipping", enabled: false, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "crash-explainer", businessId: "crash-explainer", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "plotflight", businessId: "plotflight", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
       { id: "datawinkel", businessId: "apify-store", enabled: true, health: "ok", lastRunAt: day("2026-12-15") },
@@ -78,7 +78,7 @@ describe("derived business status", () => {
     expect(live.whatif.detail).toMatch(/15 dec/);
     expect(live.whatif.note).toMatchObject({ date: "2026-12-08", stale: true });
     expect(live["cartoon-content"]).toMatchObject({ state: "live" });
-    expect(live.clipping).toMatchObject({ state: "live" });
+    expect(live.clipping).toMatchObject({ state: "stopped" }) // Jarne 29 dec;
   });
 
   // 21 Dec: a video that is on YouTube and in the library ("posted") is one video, not two (The Sticks showed 14 for 7).
@@ -134,8 +134,8 @@ describe("derived business status", () => {
   });
 
   it("earns when there were sales in 30 days", () => {
-    const l = deriveLive(inputs({ sales: [{ businessId: "clipping", at: day("2026-12-10") }] }));
-    expect(l.clipping).toMatchObject({ state: "earning", label: "Verdient" });
+    const l = deriveLive(inputs({ sales: [{ businessId: "whatif", at: day("2026-12-10") }] }));
+    expect(l.whatif).toMatchObject({ state: "earning", label: "Verdient" });
   });
 });
 

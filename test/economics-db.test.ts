@@ -28,7 +28,7 @@ describe.skipIf(!url)("economics (lib/economics.ts) with database", async () => 
 
   it("sums recorded costs and sales per business through the agent's businessId, company-wide agents under 'algemeen'", async () => {
     for (const d of WEDNESDAYS) {
-      await db.cost.create({ data: { agentId: "clipping", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
+      await db.cost.create({ data: { agentId: "scout", businessId: "games", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
       await db.cost.create({ data: { agentId: "marketing", category: "grok_imagine", amountCents: 10, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
     }
     await db.cost.create({ data: { agentId: "etsy-pod", category: "etsy_fee", amountCents: 18, currency: "EUR", occurredAt: new Date("2026-12-09T12:00:00Z") } });
@@ -37,9 +37,9 @@ describe.skipIf(!url)("economics (lib/economics.ts) with database", async () => 
     const e = await loadEconomics(NOW, 8);
     expect(e.weeks).toHaveLength(8);
     const by = Object.fromEntries(e.businesses.map((b) => [b.id, b]));
-    expect(by.clipping.verdict).toBe("stopkandidaat");
-    expect(by.clipping.last4.costs).toBe(320);
-    expect(by.clipping.totals.costs).toBe(400);
+    expect(by.games.verdict).toBe("stopkandidaat");
+    expect(by.games.last4.costs).toBe(320);
+    expect(by.games.totals.costs).toBe(400);
     expect(by["etsy-pod"].verdict).toBe("gestopt"); // stopped by Jarne (15 Dec): no verdict to decide on, numbers stay
     const w50 = by["etsy-pod"].weeks.find((w) => w.week === "2026-W50")!;
     expect(w50).toMatchObject({ revenue: 2500, net: 2482, costs: { other: 18, total: 18 } });
@@ -83,12 +83,12 @@ describe.skipIf(!url)("economics (lib/economics.ts) with database", async () => 
   });
 
   it("the weekly task puts one line per stop candidate in the digest, once per week, and stops nothing", async () => {
-    for (const d of WEDNESDAYS) await db.cost.create({ data: { agentId: "clipping", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
-    const enabledBefore = (await db.agent.findUnique({ where: { id: "clipping" } }))!.enabled;
+    for (const d of WEDNESDAYS) await db.cost.create({ data: { agentId: "scout", businessId: "games", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
+    const enabledBefore = (await db.agent.findUnique({ where: { id: "crash-explainer" } }))!.enabled;
 
     const first = await weeklyEconomicsTask(NOW);
-    expect(first).toMatchObject({ week: "2026-W50", stopCandidates: ["clipping"], queued: ["clipping"] });
-    expect(await digestLines()).toEqual(["Stopkandidaat: Clipping (Content Rewards) kostte €3,20 in 4 weken, €0 opbrengst"]);
+    expect(first).toMatchObject({ week: "2026-W50", stopCandidates: ["games"], queued: ["games"] });
+    expect(await digestLines()).toEqual(["Stopkandidaat: Browsergames (CrazyGames) kostte €3,20 in 4 weken, €0 opbrengst"]);
 
     // Re-run before the digest: still one line.
     expect((await weeklyEconomicsTask(NOW)).queued).toEqual([]);
@@ -100,15 +100,15 @@ describe.skipIf(!url)("economics (lib/economics.ts) with database", async () => 
     expect(await digestLines()).toEqual([]);
 
     // Next Monday it is a new week and the line comes back.
-    await db.cost.create({ data: { agentId: "clipping", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date("2026-12-16T12:00:00Z") } });
+    await db.cost.create({ data: { agentId: "scout", businessId: "games", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date("2026-12-16T12:00:00Z") } });
     expect((await weeklyEconomicsTask(new Date("2026-12-21T07:40:00Z"))).week).toBe("2026-W51");
     expect(await digestLines()).toHaveLength(1);
 
-    expect((await db.agent.findUnique({ where: { id: "clipping" } }))!.enabled).toBe(enabledBefore);
+    expect((await db.agent.findUnique({ where: { id: "crash-explainer" } }))!.enabled).toBe(enabledBefore);
   });
 
   it("the dashboard page shows the table in Dutch, from the server's report, without undefined or NaN", async () => {
-    for (const d of WEDNESDAYS) await db.cost.create({ data: { agentId: "clipping", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
+    for (const d of WEDNESDAYS) await db.cost.create({ data: { agentId: "scout", businessId: "games", category: "claude_api", amountCents: 80, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
     await db.sale.create({ data: { agentId: "etsy-pod", source: "etsy", externalId: "r2", amountCents: 2500, currency: "EUR", occurredAt: new Date("2026-12-10T12:00:00Z") } });
     const report = JSON.parse(JSON.stringify(await loadEconomics(NOW, 8)));
     class FakeNode {
@@ -128,7 +128,7 @@ describe.skipIf(!url)("economics (lib/economics.ts) with database", async () => 
       const { economicsView } = await import("../src/dashboard/js/economics.js");
       const text = (economicsView(report) as FakeNode[]).map((n) => n.textContent).join(" ");
       expect(text).toContain("Stopkandidaat");
-      expect(text).toContain("Clipping (Content Rewards)");
+      expect(text).toContain("Browsergames (CrazyGames)");
       expect(text).toContain("Verdient");
       expect(text).toContain("Claude API");
       expect(text).toContain("wk 50");

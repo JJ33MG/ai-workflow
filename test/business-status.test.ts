@@ -15,19 +15,20 @@ import { splitBusinesses } from "../src/dashboard/js/core.js";
 const gate = (agentId: string, type: string) => blockedReason(agents.get(agentId), agentId, type);
 
 describe("business status (Jarne 15 dec)", () => {
-  it("stops Etsy, dropshipping and eBay, parks Kleurboeken, and keeps the rest active", () => {
+  it("stops Etsy, dropshipping, eBay and clipping, parks Kleurboeken, and keeps the rest active", () => {
     expect(statusOf("etsy-pod")).toBe("stopped");
     expect(statusOf("dropshipping")).toBe("stopped");
     expect(statusOf("ebay")).toBe("stopped");
+    expect(statusOf("clipping")).toBe("stopped"); // Jarne 29 dec
     expect(statusOf("kdp-coloring")).toBe("parked");
     expect(statusOf("copy-trade")).toBe("parked"); // Jarne 22 dec: parked as money manager, the robo-investor replaces it
-    for (const id of ["roadgem", "beleggen", "cartoon-content", "black-box-files", "whatif", "clipping", "games"]) {
+    for (const id of ["roadgem", "beleggen", "cartoon-content", "black-box-files", "whatif", "games"]) {
       expect(isActiveBusiness(id), id).toBe(true);
     }
     expect(isActiveBusiness(null)).toBe(true); // company-wide work
     for (const b of BUSINESSES.filter((x) => x.status && x.status !== "active")) {
       expect(b.statusSince, b.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(b.statusReason, b.id).toMatch(/^Jarne (1[25]|22) dec: /);
+      expect(b.statusReason, b.id).toMatch(/^Jarne (1[25]|2[29]) dec: /);
     }
   });
 
@@ -40,7 +41,7 @@ describe("business status (Jarne 15 dec)", () => {
 
 describe("what may still run", () => {
   it("pauses the agents of the shop, the coloring books and the parked copytrader, never the investor, the videos or RoamGem", () => {
-    expect(inactiveAgentIds(agents.values()).sort()).toEqual(["copytrade", "etsy-digital", "etsy-pod", "kdp-coloring", "learner", "swing"]);
+    expect(inactiveAgentIds(agents.values()).sort()).toEqual(["clipping", "copytrade", "etsy-digital", "etsy-pod", "kdp-coloring", "learner", "swing"]);
   });
 
   it("parks the memecoin/Hyperliquid copytrader but keeps the emergency stop, the advice review and the investor (Jarne 22 dec)", () => {
@@ -68,23 +69,24 @@ describe("what may still run", () => {
     for (const t of ["marketing_review", "measure_plays", "run_play", "youtube_sync", "video_autopost", "ai_visibility", "social_stats", "video_publish"]) {
       expect(gate("marketing", t), t).toBeNull();
     }
-    for (const [a, t] of [["invest", "radar_scan"], ["routify", "sync_stats"], ["clipping", "clip_make"], ["ceo", "briefing"]]) {
+    for (const [a, t] of [["invest", "radar_scan"], ["routify", "sync_stats"], ["ceo", "briefing"]]) {
       expect(gate(a, t), `${a}:${t}`).toBeNull();
     }
+    expect(gate("clipping", "clip_make")).toMatch(/Gestopt sinds 29 dec/);
   });
 
   it("leaves the stopped jobs out of the schedule", () => {
     const jobs = activeSchedule().map((s) => `${s.agentId}:${s.type}`);
-    for (const j of ["etsy-pod:maintenance", "etsy-pod:sync_listings", "marketing:seo_rewrite_all", "marketing:meta_posts"]) expect(jobs).not.toContain(j);
+    for (const j of ["etsy-pod:maintenance", "etsy-pod:sync_listings", "marketing:seo_rewrite_all", "marketing:meta_posts", "clipping:clip_make", "clipping:clip_scout", "clipping:learn_daily"]) expect(jobs).not.toContain(j);
     for (const j of ["copytrade:wallet_poll", "copytrade:hl_poll", "copytrade:sources_refresh", "learner:levers"]) expect(jobs).not.toContain(j);
-    for (const j of ["etsy-pod:sync_sales", "etsy-pod:sync_shipments", "learner:advice_review", "invest:crypto_daily", "marketing:video_autopost", "marketing:marketing_review", "clipping:clip_make"]) {
+    for (const j of ["etsy-pod:sync_sales", "etsy-pod:sync_shipments", "learner:advice_review", "invest:crypto_daily", "marketing:video_autopost", "marketing:marketing_review"]) {
       expect(jobs).toContain(j);
     }
   });
 
   it("no longer plans marketing for the shop or asks the AIs about it", () => {
     const ids = marketedBusinesses(["etsy-pod", "kdp-coloring", "roadgem", "clipping"]).map((b) => b.id);
-    expect(ids).toEqual(["clipping", "roadgem"]);
+    expect(ids).toEqual(["roadgem"]);
     const q = activeQuestions();
     expect(q.some((x) => x.business === "etsy")).toBe(false);
     expect(q.some((x) => x.business === "roamgem")).toBe(true);

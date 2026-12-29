@@ -82,10 +82,10 @@ describe.skipIf(!url)("with database", async () => {
     expect(d.costs.monthToDate).toBe(50);
     // Other branches' agents can leave rows in the shared test database; check ours are all there and eBay is gone.
     const ids = d.agents.map((a) => a.id);
-    expect(ids).toEqual(expect.arrayContaining(["ceo", "clipping", "debug", "invest", "marketing", "routify", "scout"]));
+    expect(ids).toEqual(expect.arrayContaining(["ceo", "debug", "invest", "marketing", "routify", "scout"]));
     expect(ids).not.toContain("ebay");
     // Jarne, 15 Dec: the stopped shop and the parked coloring books are left out of the briefing.
-    for (const id of ["etsy-pod", "etsy-digital", "kdp-coloring"]) expect(ids).not.toContain(id);
+    for (const id of ["etsy-pod", "etsy-digital", "kdp-coloring", "clipping"]) expect(ids).not.toContain(id);
   });
 
   it("shows an escalated task on the dashboard with its fix", async () => {
@@ -129,18 +129,6 @@ describe.skipIf(!url)("with database", async () => {
     await expect(start("etsy-pod").run({ agent: "etsy-pod", task: "create_listings" })).rejects.toThrow(/Not allowed/);
     // The CEO works company-wide and may start other agents' jobs.
     await expect(start("ceo").run({ agent: "etsy-pod", task: "sync_sales" })).resolves.toContain("Queued");
-  });
-
-  it("clipzss' Instagram reels count as online videos in the live status (28 Dec)", async () => {
-    const { loadLiveInputs, deriveLive, liveMismatches } = await import("../src/lib/liveStatus.js");
-    const { updatePosted } = await import("../src/lib/clipping.js");
-    const liveAt = new Date(Date.now() - 3600_000).toISOString();
-    await updatePosted(() => [{ campaignId: "c", videoUrl: "https://x/clip.mp4", postedUrl: "https://www.instagram.com/reel/x/", at: liveAt, title: "t", platform: "instagram", liveAt }]);
-    const i = await loadLiveInputs();
-    const live = deriveLive(i);
-    expect(live.clipping.state).toBe("live");
-    expect(liveMismatches(i, live).some((l) => /Clipping/.test(l))).toBe(false);
-    await updatePosted(() => []);
   });
 
   it("saves chat notes to the shared brain", async () => {

@@ -26,8 +26,8 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
   it("pauses the shop's and the books' agents at every start, idempotently, and leaves the rest running", async () => {
     await syncAgents();
     const rows = Object.fromEntries((await db.agent.findMany()).map((a) => [a.id, a.enabled]));
-    expect(rows).toMatchObject({ "etsy-pod": false, "etsy-digital": false, "kdp-coloring": false, copytrade: false, learner: false, swing: false });
-    for (const id of ["invest", "marketing", "routify", "clipping", "ceo", "scout", "debug"]) expect(rows[id], id).toBe(true);
+    expect(rows).toMatchObject({ "etsy-pod": false, clipping: false, "etsy-digital": false, "kdp-coloring": false, copytrade: false, learner: false, swing: false });
+    for (const id of ["invest", "marketing", "routify", "ceo", "scout", "debug"]) expect(rows[id], id).toBe(true);
     const { pauseInactiveAgents } = await import("../src/lib/businessGate.js");
     expect(await pauseInactiveAgents(agents)).toEqual({ paused: [], dismissed: 0 });
   });
@@ -116,14 +116,14 @@ describe.skipIf(!url)("stopped and parked businesses (database)", async () => {
     const NOW = new Date("2026-12-14T07:40:00Z");
     for (const d of ["2026-11-11", "2026-11-18", "2026-11-25", "2026-12-02", "2026-12-09"]) {
       await db.cost.create({ data: { agentId: "etsy-pod", category: "claude_api", amountCents: 60, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
-      await db.cost.create({ data: { agentId: "clipping", category: "claude_api", amountCents: 60, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
+      await db.cost.create({ data: { agentId: "scout", businessId: "games", category: "claude_api", amountCents: 60, currency: "EUR", occurredAt: new Date(`${d}T12:00:00Z`) } });
     }
     const e = await loadEconomics(NOW, 4);
     const by = Object.fromEntries(e.businesses.map((b) => [b.id, b]));
     expect(by["etsy-pod"]).toMatchObject({ verdict: "gestopt", last4: { costs: 240 } });
-    expect(by.clipping.verdict).toBe("stopkandidaat");
+    expect(by.games.verdict).toBe("stopkandidaat");
     const r = await weeklyEconomicsTask(NOW);
-    expect(r.stopCandidates).toEqual(["clipping"]);
+    expect(r.stopCandidates).toEqual(["games"]);
     const lines = (await db.setting.findMany({ where: { key: { startsWith: "tg.dig." } } })).map((s) => JSON.stringify(s.value));
     expect(lines.some((l) => l.includes("Etsy"))).toBe(false);
   });

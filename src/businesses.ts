@@ -291,6 +291,10 @@ export const BUSINESSES: BusinessDefinition[] = [
     channels: ["YouTube Shorts (clipzss)", "Instagram Reels (clipssz83, sinds 9 dec)"],
     targetCents: [0, 5000],
     plan: "21 dec: elke nacht YouTube-clips (privé geüpload) en Instagram-reels, elke clip een ander moment met eigen tekst, binnen de regels van de campagne; welke campagnes nu lopen staat op Clips indienen. Jarne zet een YouTube-clip openbaar en dient hem in binnen 30 minuten; de reels gaan na de controle vanzelf online om 12:50, 17:50 en 20:50 (Praag). Aparte accounts, nooit RoamGem of de YouTube-kanalen.",
+    // Jarne, 29 Dec ("Ja, houdt gewoon vrij voor een nieuw onderwerp"): no new clips, reels or submissions; the channel waits.
+    status: "stopped",
+    statusSince: "2026-12-29",
+    statusReason: "Jarne 29 dec: clipping gestopt. 868 YouTube-weergaven, 0 abonnees, geen inkomsten, en het campagnemateriaal was op. Het kanaal clipzss blijft vrij voor een nieuw onderwerp dat nog gekozen moet worden.",
   },
   {
     // Jarne, 9 Dec: browser games built with Claude, published on CrazyGames (ad revenue share after Full Launch).

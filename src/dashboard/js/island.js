@@ -36,7 +36,7 @@ export function footprints(model) {
 
 // Name tags: an estimate of their size on the canvas (canvas pixels), so no two tags overlap. A tag is the name, plus
 // "GESLOTEN" / "GEPARKEERD" / "GEPAUZEERD" for a closed business.
-const TAG_TEXT = { hall: "Stadhuis", jij: "Jij", whatif: "What If", roamgem: "RoamGem", books: "Kleurboeken", sticks: "The Sticks", games: "Games", clips: "Clipping", blackbox: "Black Box", copy: "Copy-trade", bank: "Beleggen", depot: "Dropshipping", ebay: "eBay", etsy: "Etsy-winkel" };
+const TAG_TEXT = { hall: "Stadhuis", jij: "Jij", whatif: "What If", roamgem: "RoamGem", books: "Kleurboeken", sticks: "The Sticks", games: "Games", clips: "Clipping", blackbox: "Bad Endings", copy: "Copy-trade", bank: "Beleggen", depot: "Dropshipping", ebay: "eBay", etsy: "Etsy-winkel" };
 const CH = 5, TAG_PAD = 16, TAG_H = 13;
 export function tagBox([x, y], text, closed, up) {
   const w = text.length * CH + TAG_PAD + (closed ? closed.length * 4.6 + 8 : 0);
@@ -60,9 +60,10 @@ export function layoutIsland(model) {
     depot: [[iso(19.5, 2, 30), true], [iso(21, 1.5, 30), true], [cornerOf(FOOTPRINT.depot), false]],
     roamgem: [[cornerOf(FOOTPRINT.roamgem), false]], books: [[cornerOf(FOOTPRINT.books), false]], sticks: [[cornerOf(FOOTPRINT.sticks), false]],
     games: [[[cornerOf(FOOTPRINT.games)[0] - 4, cornerOf(FOOTPRINT.games)[1]], false]],
-    clips: [[cornerOf(FOOTPRINT.clips), false]], blackbox: [[cornerOf(FOOTPRINT.blackbox, 2), false]], // Games a little left, clear of Clipping
+    // Clipping (stopped 29 Dec) has the longer tag of a closed business: then a little right, clear of Games.
+    clips: [[cornerOf(FOOTPRINT.clips), false], [[cornerOf(FOOTPRINT.clips)[0] + 24, cornerOf(FOOTPRINT.clips)[1]], false]], blackbox: [[cornerOf(FOOTPRINT.blackbox, 2), false]], // Games a little left, clear of Clipping
     // Copy-trade a little right; parked (22 Dec) its tag is longer: then above its roof, or further right.
-    copy: [[[cornerOf(FOOTPRINT.copy)[0] + 7, cornerOf(FOOTPRINT.copy)[1]], false], [topOf(FOOTPRINT.copy, 26), true], [[cornerOf(FOOTPRINT.copy)[0] + 36, cornerOf(FOOTPRINT.copy)[1]], false]],
+    copy: [[[cornerOf(FOOTPRINT.copy)[0] + 7, cornerOf(FOOTPRINT.copy)[1]], false], [[cornerOf(FOOTPRINT.copy)[0] + 7, cornerOf(FOOTPRINT.copy)[1] - 10], false], [topOf(FOOTPRINT.copy, 26), true], [[cornerOf(FOOTPRINT.copy)[0] + 36, cornerOf(FOOTPRINT.copy)[1]], false]],
     bank: [[cornerOf(FOOTPRINT.bank), false], [topOf(FOOTPRINT.bank, 26), true]],
   };
   const place = (k, text, cands) => {

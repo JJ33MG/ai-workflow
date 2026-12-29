@@ -26,7 +26,7 @@ describe("overleg relevance", () => {
   it("derives the audience from the metadata and leaves out a stopped business", () => {
     expect(audienceOf("mkt-roam", all)).toEqual(["mkt-crash"]); // etsy-pod is stopped (15 Dec)
     expect(audienceOf("crash", all)).toEqual(["mkt-crash"]);
-    expect(audienceOf("yt-a", all).sort()).toEqual(["clips", "yt-b"]);
+    expect(audienceOf("yt-a", all).sort()).toEqual(["yt-b"]);
     expect(audienceOf("invest", all)).toEqual([]); // the learner's copy-trade is parked (Jarne 22 dec)
     expect(audienceOf("lone", all)).toEqual([]);
     expect(audienceOf("nobody", all)).toEqual([]);
