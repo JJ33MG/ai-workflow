@@ -294,7 +294,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     // Jarne, 29 Dec ("Ja, houdt gewoon vrij voor een nieuw onderwerp"): no new clips, reels or submissions; the channel waits.
     status: "stopped",
     statusSince: "2026-12-29",
-    statusReason: "Jarne 29 dec: clipping gestopt. 868 YouTube-weergaven, 0 abonnees, geen inkomsten, en het campagnemateriaal was op. Het kanaal clipzss blijft vrij voor een nieuw onderwerp dat nog gekozen moet worden.",
+    statusReason: "Jarne 29 dec: clipping gestopt. 868 YouTube-weergaven, 0 abonnees, geen inkomsten, en het campagnemateriaal was op. Het YouTube-kanaal clipzss gaat sinds 30 dec naar PlotFlight; de oude clips tellen daar niet mee.",
   },
   {
     // Jarne, 9 Dec: browser games built with Claude, published on CrazyGames (ad revenue share after Full Launch).
@@ -349,7 +349,7 @@ export const BUSINESSES: BusinessDefinition[] = [
     description: "3D-flyovervideo's van percelen en woningen zonder drone, gemaakt uit officiële open kaartdata (kadaster, lidar-hoogte, luchtfoto's), met een fiche van 1 pagina met per feit de bron (overstromingszone, bebouwbaar deel, wegfront, bodem, waarde en belasting, voorzieningen). Per land de eigen bronnen en regels. Bundels voor makelaars en grondbeleggers, per woning of perceel voor particulieren.",
     phase: 3,
     site: { kind: "website", url: "https://plotflight.com", moneyPaths: ["/order"] },
-    channels: ["plotflight.com (live sinds 25 dec)", "Google Ads voor grond in 4 Amerikaanse staten (sinds 28 dec, €8 per dag, hoogstens €168)", "Koude e-mail naar kleine grondkantoren vanuit hello@plotflight.com (sinds 28 dec, 5 per dag)", "Fiverr (gig live sinds 29 dec), Upwork later", "SEO (land listing video, drone video for land, per staat en per land)", "Meta- en YouTube-reclame binnen een budget van Jarne"],
+    channels: ["plotflight.com (live sinds 25 dec)", "Google Ads voor grond in 4 Amerikaanse staten (sinds 28 dec, €8 per dag, hoogstens €168)", "Koude e-mail naar kleine grondkantoren vanuit hello@plotflight.com (sinds 28 dec, 5 per dag)", "Fiverr (gig live sinds 29 dec), Upwork later", "SEO (land listing video, drone video for land, per staat en per land)", "YouTube-kanaal PlotFlight (het vroegere kanaal clipzss; start zodra Jarne het een nieuwe naam gaf)", "Meta- en YouTube-reclame binnen een budget van Jarne"],
     targetCents: [0, 150_000],
     liveSince: "2026-12-25",
     plan: "Proefvideo Blanco County (Texas) goedgekeurd als basis (24 dec); v2 met extra perceelinfo en fiche in de maak. Daarna: site (Jarne kiest uit 3 stijlen), Stripe-betaallinks, bestelformulier, voorbeeldgalerij, SEO-pagina's; Fiverr/Upwork-gigs; koude mail; per bestelling een volledig dossier volgens de regels van dat land (CLAUDE.md, Parcel videos).",

@@ -19,7 +19,7 @@ import { agentLogger } from "../lib/logger.js";
 import { platformPauses } from "../lib/socialVideo.js";
 import { z } from "zod";
 import { askJson } from "../lib/claude.js";
-import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
+import { authUrl, businessForChannel, channelFor, episodeKey, fullStoryLink, LANGUAGES, ownVideos, renamePending, type Localizations, matchUploads, videoResource, withLocalizations, youtubeId } from "../lib/youtube.js";
 import { compactPlan, dropStale, goesFirst, nextFreeSlot, type SlotPlan, type Slots } from "../lib/postSlot.js";
 import { ROTATION_KEY, type Rotation, slotsForDay } from "../lib/whatifOptimiser.js";
 import { isShortTitle, roamgemLinks } from "../lib/roamgemUtm.js";
@@ -106,6 +106,8 @@ export async function requestUpload(videoUrl: string, o: { quiet?: boolean; chec
   const all = await links();
   const channelId = channelFor(v.business, all);
   if (!channelId) throw new Error("Koppel eerst het YouTube-kanaal van dit bedrijf (Video's → YouTube koppelen).");
+  const rename = renamePending(channelId, all[channelId].title);
+  if (rename) throw new Error(rename);
   if (await db.approval.count({ where: { kind: "youtube_upload", status: { in: ["pending", "approved"] }, payload: { path: ["videoUrl"], equals: videoUrl } } })) {
     throw new Error("Voor deze video staat al een upload klaar (wacht op de controle of op jouw akkoord).");
   }
@@ -119,7 +121,7 @@ export async function requestUpload(videoUrl: string, o: { quiet?: boolean; chec
       (o.checkNote ? `${o.checkNote}\n\n` : "") +
       `${(v.ytDescription ?? "").slice(0, 400)}\n\nTags: ${v.ytTags ?? "–"}\n` +
       `Na Approve zet de Brain deze video op ${all[channelId].title}, met titel, beschrijving, tags${v.thumbUrl ? ", thumbnail" : ""} en "niet voor kinderen", ` +
-      "op het volgende vrije moment van dat kanaal (The Sticks 1 per dag om 19:45, Black Box 1 per dag om 18:00, What If 2 per dag).",
+      "op het volgende vrije moment van dat kanaal (The Sticks 1 per dag om 19:45, Black Box 1 per dag om 18:00, What If 2 per dag, PlotFlight 1 per werkdag om 16:00).",
     payload: { videoUrl, channelId, ...(quiet ? { quiet: true } : {}), ...(o.payload ?? {}) },
   });
 }
@@ -148,10 +150,18 @@ export const UPLOAD_SLOTS: Record<string, Slots> = {
   // Jarne, 12 Dec: 2 a day; 21 Dec: 3 a day; 25 Dec: back to 2 a day at the old fixed hours (views fell from ~1,000 to
   // 150-470 per Short after the third upload and the rotating hours started on 23 Dec).
   whatif: [[12, 45], [17, 30]],
+  // 30 Dec: 10:00 in New York and 9:00 in Texas, when US land agents are at their desk; at least 30 minutes from every other channel's slot.
+  plotflight: [[16, 0]],
 };
+/** Estate agents watch at work: nothing goes up on a Saturday or Sunday. */
+const WEEKDAYS_ONLY = new Set(["plotflight"]);
+const weekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay());
 export type Planned = { videoUrl: string; channelId: string; at: string };
 const DEFAULT_SLOTS: Slots = [[12, 15], [19, 45]];
-export const slotsOf = (business: string): Slots => UPLOAD_SLOTS[business] ?? DEFAULT_SLOTS;
+export const slotsOf = (business: string): SlotPlan => {
+  const slots = UPLOAD_SLOTS[business] ?? DEFAULT_SLOTS;
+  return WEEKDAYS_ONLY.has(business) ? (day) => (weekend(day) ? [] : slots) : slots;
+};
 
 /**
  * Experiment without asking (Jarne, 22 Dec): a running upload-hour test of the channel's coach (yt-*) moves the slot
@@ -165,7 +175,7 @@ export async function slotsNow(business: string): Promise<{ slots: SlotPlan; exp
   // hour tests no longer move What If's slots; it keeps its two fixed hours until Jarne says otherwise.
   if (business === "whatif") return { slots: base, experimentId: null };
   const coach = COACH_CHANNELS.find((c) => (c.channelKeys as string[]).includes(business));
-  if (!coach) return { slots: base, experimentId: null };
+  if (!coach || typeof base === "function") return { slots: base, experimentId: null };
   let t: { id: string; variants: unknown } | null = null;
   try {
     t = await db.learnExperiment.findFirst({ where: { agentId: coach.agentId, status: "running", lever: "upload_hour" }, orderBy: { startedAt: "desc" }, select: { id: true, variants: true } });
@@ -302,7 +312,8 @@ export async function uploadQueue(now = new Date()): Promise<ChannelQueue[]> {
     const channelId = channelFor(r.business, all) ?? channelFor(mine[0]?.business ?? r.business, all);
     const biz = mine[0]?.business ?? r.business;
     const slots: SlotPlan = biz === "whatif" ? wiPlan : slotsOf(biz);
-    const shown = typeof slots === "function" ? slots(localDay(now)) : slots;
+    const today = typeof slots === "function" ? slots(localDay(now)) : slots;
+    const shown = today.length ? today : UPLOAD_SLOTS[biz] ?? [];  // a weekend without uploads still shows the channel's hour
     const taken = plan.filter((p) => p.channelId === channelId).map((p) => new Date(p.at));
     return {
       business: r.business, label: r.label, linked: Boolean(channelId), slots: shown.map(hm),
@@ -499,6 +510,8 @@ export async function uploadTask(payload: Record<string, unknown>, { log, taskId
     }
   }
   const link = (await links())[channelId];
+  const rename = link && renamePending(channelId, link.title);
+  if (rename) return { skipped: rename };
   const secret = sealSecret();
   if (!link || !secret) throw new Error("Het kanaal is niet (meer) gekoppeld: koppel het opnieuw in Video's.");
   const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
@@ -699,10 +712,16 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
   const before = stored?.channels ?? [];
   const channels = [];
   for (const [id, link] of Object.entries(all)) {
-    const base = { id, title: link.title, business: businessForChannel(link.title) };
+    const base = { id, title: link.title, business: businessForChannel(link.title, id) };
     try {
       const access = await api.refreshAccess(openSealed(link.refresh, secret), clientFor(link).id, clientFor(link).secret);
       const ch = await api.channelStats(access);
+      // 30 Dec: a channel renamed in Studio is known under its new name from the next round on.
+      if (ch.title && ch.title !== link.title) {
+        await updateSetting<Record<string, Link>>(LINKS_KEY, (cur) => (cur?.[id] ? { ...cur, [id]: { ...cur[id], title: ch.title! } } : cur ?? {}));
+        base.title = ch.title;
+        base.business = businessForChannel(ch.title, id);
+      }
       const uploads = await api.channelUploads(access);
       const vids = await api.videoStats(access, uploads.map((u) => u.id));
       const views = Object.fromEntries(vids.map((v) => [v.id, v.views]));
@@ -724,11 +743,11 @@ export async function statsTask(_payload: Record<string, unknown>, { log, taskId
       const list = vids.map((v) => ({ ...v, url: `https://www.youtube.com/watch?v=${v.id}`, day: g[v.id].day, week: g[v.id].week, ...(watch?.[v.id] ?? {}),
         ...(traffic[v.id] ? { traffic: traffic[v.id].sources, trafficAt: traffic[v.id].at } : {}) }))
         .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-      channels.push({ ...base, at: now.toISOString(), ...ch, analytics: watch != null, traffic: list.some((v) => v.traffic), ...(analyticsError ? { analyticsError } : {}), ...(trafficError ? { trafficError } : {}), list });
+      channels.push(ownVideos({ ...base, at: now.toISOString(), subscribers: ch.subscribers, views: ch.views, videos: ch.videos, analytics: watch != null, traffic: list.some((v) => v.traffic), ...(analyticsError ? { analyticsError } : {}), ...(trafficError ? { trafficError } : {}), list }));
     } catch (err) {
       const msg = (err as Error).message;
       const prev = before.find((c) => c.id === id);
-      channels.push(keepLastGood(prev ? { ...prev, at: prev.at ?? stored?.at } : null, msg.slice(0, 300), now.toISOString()) ?? { ...base, error: msg, list: [] });
+      channels.push(keepLastGood(prev ? ownVideos({ ...prev, business: base.business, at: prev.at ?? stored?.at }) : null, msg.slice(0, 300), now.toISOString()) ?? { ...base, error: msg, list: [] });
     }
   }
   await setSetting(HISTORY_KEY, history);

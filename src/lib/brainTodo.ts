@@ -60,6 +60,19 @@ export const ASKS: (JarneTodoItem & { business: string })[] = [
   { id: "bb-rename", business: "black-box-files", manual: true, priority: "deze-week", impact: 1, section: "youtube", link: "https://studio.youtube.com/channel/UC5DYxiXGSOJ3KqFKuWqyUrg",
     title: "Geef het Black Box-kanaal zijn nieuwe naam, foto en banner in YouTube Studio → Personalisatie → Profiel (5 min)",
     detail: "Naam: History's Bad Endings. Gebruikersnaam: @HistorysBadEndings (bezet? neem @BadEndingsHistory). De profielfoto en de banner kreeg je op 29 dec in de chat. Klik rechtsboven op Publiceren en druk daarna hier op Klaar." },
+  // 30 Dec (Jarne: the empty clipzss channel for PlotFlight). Screens checked in YouTube Help on 30 Dec. Nothing is uploaded before the name is changed (renamePending, lib/youtube.ts).
+  { id: "pf-yt-rename", business: "plotflight", manual: true, priority: "deze-week", impact: 1, section: "youtube", link: "https://studio.youtube.com/channel/UCxCvZrFRBi13gXM5iwEUnvg/editing/profile",
+    title: "Maak van het YouTube-kanaal clipzss het kanaal PlotFlight in YouTube Studio → Personalisatie → Profiel (10 min)",
+    detail: "1. Open de link. Kom je ergens anders uit: ga naar studio.youtube.com, klik rechtsboven op je foto → Ander account → clipzss, en kies links Personalisatie → Profiel. Staat er niet clipzss, stop dan: je zit in een ander kanaal. "
+      + "2. Naam: PlotFlight. "
+      + "3. Gebruikersnaam (handle): @PlotFlight. Bezet? Neem @PlotFlightVideo, en anders @PlotFlightFilms. Je kunt de naam en de gebruikersnaam elk maar 2 keer in 14 dagen wijzigen, dus kijk ze goed na. "
+      + "4. Beschrijving: plak deze tekst: “Real pieces of land and homes, seen from above, with the facts the listing photos don't show: how steep it is, where the flood zone runs, whether a road reaches it. Every fact comes from public records, and every video names its sources.\n\nPlotFlight makes these flyover films for estate agents and owners, from official maps and aerial photos, without a drone. The land on this channel is shown as an example and is not for sale. See your own land from above at plotflight.com.” "
+      + "5. Links → Link toevoegen, twee keer. Eerst titel: See your own land from above, URL: https://plotflight.com/?utm_source=youtube&utm_medium=profile&utm_campaign=channel. Dan titel: Who we are and how to check us, URL: https://plotflight.com/about/?utm_source=youtube&utm_medium=profile&utm_campaign=channel. "
+      + "6. Contactgegevens, e-mail: hello@plotflight.com. "
+      + "7. Foto → Wijzigen: avatar.jpg. Bannerafbeelding → Wijzigen: banner.jpg. Je krijgt beide bestanden in de chat. "
+      + "8. Klik rechtsboven op Publiceren. De nieuwe naam kan een paar dagen nodig hebben om overal te verschijnen. "
+      + "9. Open youtube.com/verify in hetzelfde kanaal en bevestig je telefoonnummer als YouTube erom vraagt; zonder dat kan een video geen eigen thumbnail krijgen. "
+      + "Druk daarna hier op Klaar." },
 ];
 
 const NL_MONTH = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];

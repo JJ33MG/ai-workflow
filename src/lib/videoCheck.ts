@@ -194,6 +194,9 @@ export interface TechDeps {
 }
 const realTech: TechDeps = { probe: probeFile, loudness: measureLoudness, samples: (f) => decodeMono(f) };
 
+/** What the library title says about the shape: "(Short" = standing, "(16:9)" = lying however short it is, else null = by its length. */
+export const wantsShort = (title: string): boolean | null => (/\(Short/i.test(title) ? true : /\(16:9\)/.test(title) ? false : null);
+
 /** The technical checks on one local file. `short`: null = decide from the file (up to 3 minutes is a Short). */
 export async function technicalCheck(file: string, o: { short?: boolean | null } = {}, deps: TechDeps = realTech): Promise<{ reasons: string[]; passed: string[] }> {
   const reasons: string[] = [], passed: string[] = [];
@@ -267,6 +270,16 @@ export function textRules(t: TextInput): string[] {
   if (isBlackBoxShort(t) && REVEALS_ENDING.test(`${t.ytTitle ?? ""}\n${t.ytDescription ?? ""}\n${t.caption ?? ""}`)) {
     r.push(`de Short verraadt het einde ("${REVEALS_ENDING.exec(`${t.ytTitle ?? ""}\n${t.ytDescription ?? ""}\n${t.caption ?? ""}`)![0]}")`);
   }
+  if (t.business === "plotflight") r.push(...landRules(t));
+  return r;
+}
+
+const NOT_FOR_SALE = /\bnot for sale\b|\bniet te koop\b/gi;
+/** PlotFlight shows somebody's land as an example: the text says so and never offers it (30 Dec). */
+function landRules(t: TextInput): string[] {
+  const text = [t.ytTitle, t.ytDescription, t.caption].filter(Boolean).join("\n"), r: string[] = [];
+  if (!new RegExp(NOT_FOR_SALE, "i").test(text)) r.push('de tekst zegt niet dat het een voorbeeld is dat niet te koop is ("example, not for sale")');
+  if (/\b(for sale|te koop)\b/i.test(text.replace(NOT_FOR_SALE, ""))) r.push("de tekst doet alsof het perceel te koop is");
   return r;
 }
 
@@ -276,6 +289,9 @@ export function textRules(t: TextInput): string[] {
  * so true boilerplate like "Plan yours free" is not sent to Jarne as unsourced (22 Dec: 8 of 13 approvals were only that).
  */
 const STANDING_FACTS: Record<string, string> = {
+  plotflight: "PlotFlight (plotflight.com) makes flyover videos of land and homes from official maps, elevation data and aerial photos, without a drone, "
+    + "with a fact sheet that names the source of every fact; $99 for land, $49 for a home; one free preview picture. "
+    + "The parcels in its public films are examples, not listings and not customers' orders.",
   roadgem: "RoamGem (roamgem.com) has a free plan: plan a whole trip for free (days, a place to sleep every night, the route), "
     + "with the real costs for every day (fuel, tolls, vignettes), the best checked gem of each day, editing the plan, and the route in Google Maps; "
     + "Plus is the paid plan. RoamGem's cost table (fuel, tolls, vignettes per country) holds prices of 22 Nov 2026. "
@@ -378,7 +394,7 @@ export async function checkVideo(videoUrl: string, o: { target?: Target; caption
 
   const reasons: string[] = [], passed: string[] = [];
   if (!v) reasons.push("staat niet in de videobibliotheek");
-  const short = target === "youtube" ? (/\(Short/i.test(v?.title ?? "") ? true : null) : true;
+  const short = target === "youtube" ? wantsShort(v?.title ?? "") : true;
   const tech = await technicalCheck(file, { short }, deps.tech);
   reasons.push(...tech.reasons); passed.push(...tech.passed);
   // The text is only worth a model call when the file itself is fine.

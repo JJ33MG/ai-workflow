@@ -5,7 +5,7 @@ import { api, empty, fill, h, kpi, table, toast } from "./core.js";
 import { failNote, freshLine, updatedAt } from "./freshness.js";
 import { analyticsLine, bestCombination, sweetSpotRows, testingNow } from "./whatifModel.js";
 
-const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", clipping: "Clipping (clipzss)", whatif: "What If" };
+const BUSINESS = { "the-sticks": "The Sticks", "black-box-files": "The Black Box Files", routify: "RoamGem", clipping: "Clipping (clipzss)", whatif: "What If", plotflight: "PlotFlight" };
 const PRIVACY = { public: "Openbaar", private: "Privé", unlisted: "Niet vermeld" };
 const SORTS = { new: "Nieuwste eerst", views: "Meeste weergaven", day: "Meeste groei (24 u)" };
 let loaded = 0;
@@ -61,6 +61,8 @@ function channelPanel(c) {
   return h("div", { class: "panel" },
     h("h2", { class: "flush" }, name),
     kept,
+    // 30 Dec: PlotFlight took over the clips channel; the old clips are never counted as its own.
+    c.old?.videos ? h("p", { class: "muted" }, `Zonder de ${n(c.old.videos)} oude clips van clipzss (${n(c.old.views)} weergaven)${c.old.public ? `; ${n(c.old.public)} daarvan staan nog openbaar en gaan privé voor de start` : ", allemaal privé"}.`) : null,
     h("div", { class: "kpis" },
       kpi("Abonnees", n(c.subscribers)),
       kpi("Weergaven", n(total), "alles samen"),

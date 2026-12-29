@@ -76,8 +76,10 @@ const realDeps: AutopostDeps = {
   check: (videoUrl, o) => checkVideo(videoUrl, o),
   youtubeChannel: async (business) => {
     const { linkedChannels } = await import("../agents/youtubeUpload.js");
-    const { channelFor } = await import("./youtube.js");
-    return channelFor(business, Object.fromEntries((await linkedChannels()).map((c) => [c.id, c])));
+    const { channelFor, renamePending } = await import("./youtube.js");
+    const all = Object.fromEntries((await linkedChannels()).map((c) => [c.id, c]));
+    const id = channelFor(business, all);
+    return id && !renamePending(id, all[id].title) ? id : null;
   },
   requestUpload: async (videoUrl, o) => (await import("../agents/youtubeUpload.js")).requestUpload(videoUrl, o),
   publishClip: async (videoUrl) => (await import("../agents/clipping.js")).publishInstagramClip(videoUrl),
@@ -377,7 +379,7 @@ export async function autopostTask(payload: Record<string, unknown>, { log, task
 
 // ---------- the daily overview (20:55 Prague, into the evening digest) ----------
 
-const LABEL: Record<string, string> = { "black-box-files": "History's Bad Endings", whatif: "What If", "the-sticks": "The Sticks", routify: "RoamGem", "etsy-pod": "All You Can Wish", clipping: "clipzss" };
+const LABEL: Record<string, string> = { "black-box-files": "History's Bad Endings", whatif: "What If", "the-sticks": "The Sticks", routify: "RoamGem", "etsy-pod": "All You Can Wish", clipping: "clipzss", plotflight: "PlotFlight" };
 const PLATFORM: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 const day = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Europe/Prague" });
 const hhmm = (d: Date | string) => new Date(d).toLocaleTimeString("nl-BE", { timeZone: "Europe/Prague", hour: "2-digit", minute: "2-digit" });
