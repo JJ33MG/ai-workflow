@@ -113,3 +113,30 @@ export const chainLine = (c: Chain, h: ChainHistory | null | undefined, today: s
   const x = closerOf(c, h, today);
   return `${c.name}: dichter bij de eerste euro: ${x.closer ? "ja" : "nee"}, ${x.what}${c.fixLine ? `. Nu: ${c.fixLine}` : ""}`;
 };
+
+/** One business gets the whole team every 6 hours, in turn (Jarne, 29 Dec: "één groot spinnenweb ... bedrijf per bedrijf beter"). */
+export const CALL_HOURS = 6;
+export interface ChainCall { key: string; businessId: string; from: string; to: string[]; topic: string; text: string }
+
+/**
+ * The call a business's chain sends through the web: the agent that owns the broken step asks colleagues of its own and
+ * of other businesses what they can do for exactly that step. Money and ops agents are left alone. Pure, no model.
+ */
+export function chainCall(chains: Chain[], members: { id: string; businessId: string | null; roles: string[] }[], now: Date): ChainCall | null {
+  const open = chains.filter((c) => !c.noEuro && c.breakAt).sort((a, b) => a.businessId.localeCompare(b.businessId));
+  if (!open.length) return null;
+  const slot = Math.floor(now.getTime() / (CALL_HOURS * 3600_000));
+  const c = open[slot % open.length];
+  const makers = members.filter((m) => m.id !== "ceo" && !m.roles.some((r) => r === "markets" || r === "ops")).sort((a, b) => a.id.localeCompare(b.id));
+  const own = makers.filter((m) => m.businessId === c.businessId);
+  const from = own.find((m) => AGENT_STEP[m.id] === c.breakAt)?.id ?? own[0]?.id ?? "ceo";
+  const mine = own.filter((m) => m.id !== from).slice(0, 2);
+  const others = makers.filter((m) => m.businessId !== c.businessId);
+  const at = others.length ? (Math.floor(slot / open.length) * 2 + slot) % others.length : 0;
+  const to = [...mine, ...others.slice(at), ...others.slice(0, at)].slice(0, 4).map((m) => m.id);
+  if (!to.length) return null;
+  return {
+    key: `chain:${c.businessId}:${slot}`, businessId: c.businessId, from, to, topic: `${c.name}: hoe openen we "${c.steps.find((s) => s.key === c.breakAt)!.label}"?`,
+    text: `${c.name}. ${c.breakLine}.${c.leakLine ? ` ${c.leakLine}.` : ""}${c.fixLine ? ` Nu bezig: ${c.fixLine}.` : ""} Wat kun jij vanuit jouw werk, cijfers of lessen deze week concreet bijdragen om precies deze stap te openen? Kanalen van andere bedrijven linken nooit naar RoamGem.`,
+  };
+}

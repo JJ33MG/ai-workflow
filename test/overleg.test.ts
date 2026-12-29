@@ -65,12 +65,9 @@ describe("overleg schedule", () => {
     expect(nightTimes(night.cron), night.cron).toBe(true);
     expect(clashes(night, SCHEDULE)).toEqual([]);
   });
-  it("ticks during the day only (07:00-22:59, never in the quiet night), at most every 20 minutes", () => {
-    const tick = mine.find((s) => s.type === "overleg_tick")!;
-    const [mm, hh] = tick.cron.split(" ");
-    const hours = [...expand(hh, 0, 23)];
-    expect(Math.min(...hours)).toBeGreaterThanOrEqual(7);
-    expect(Math.max(...hours)).toBeLessThanOrEqual(22);
+  it("ticks day and night (Jarne, 29 Dec: 24/7), at most every 20 minutes", () => {
+    const [mm, hh] = mine.find((s) => s.type === "overleg_tick")!.cron.split(" ");
+    expect(expand(hh, 0, 23).size).toBe(24);
     expect(expand(mm, 0, 59).size).toBeLessThanOrEqual(3);
   });
 });

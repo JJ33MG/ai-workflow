@@ -263,6 +263,20 @@ describe.skipIf(!url)("overleg (DB)", async () => {
     expect(again.asked).toBeNull(); // the day's one question is used
   });
 
+  it("29 Dec: a business's broken step reaches the team once per 6 hours, and is answered in the same tick", async () => {
+    await setSetting(O.OVERLEG_KEY, { questionsPerDay: 0 });
+    const chain = { businessId: "ov-biz-a", name: "Biz A", source: "", landing: "", next: "", euro: "", fix: {}, steps: [{ key: "visits", label: "bezoeken", value: 9 }, { key: "paid", label: "betaald", value: 0 }], breakAt: "paid", breakLine: "Breekt bij betaald", fixLine: "", leakLine: null };
+    const d = { ...fake(), chains: async () => [chain] };
+    await O.runOverlegTick({ now: NOW, deps: d });
+    await O.runOverlegTick({ now: new Date(NOW.getTime() + 60_000), deps: d });
+    const t = await db.councilThread.findMany({ where: { dedupeKey: { startsWith: "chain:" } }, include: { messages: true } });
+    expect(t).toHaveLength(1);
+    expect(t[0].participants[0]).toBe(A);
+    expect(t[0].messages.some((x) => x.role === "reply")).toBe(true);
+    // A chain that cannot be read never stops the tick.
+    expect((await O.runOverlegTick({ now: NOW, deps: { ...fake(), chains: async () => { throw new Error("weg"); } } })).capped).toBeNull();
+  });
+
   it("nobody answers: the thread closes without an invented conclusion and nothing is fed back (28 Dec)", async () => {
     const q = await O.askColleagues({ from: A, to: [B], topic: "Titels", text: "Welke titels werken bij jullie?", now: NOW });
     await setSetting(O.OVERLEG_KEY, { questionsPerDay: 0 });

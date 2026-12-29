@@ -54,9 +54,7 @@ export const DECISIONS: Decision[] = [
 /** Asks made in the chat that no state can prove; he ticks them. */
 export const ASKS: (JarneTodoItem & { business: string })[] = [
   // 29 Dec: meta-payment-failed retired; Meta reports the account as active again (account_status 1, 13:17 Prague).
-  { id: "roamgem-ad2-verdict", business: "roadgem", manual: true, priority: "dringend", impact: 3, section: "routify",
-    title: "Bekijk de nieuwe RoamGem-advertentie (de video in de chat van 29 dec) en zeg ja of nee tegen Claude (2 min)",
-    detail: "De reclame staat stil tot jij ja zegt op deze video; het Meta-account is sinds 29 dec weer open. Na je ja maakt Claude er de advertentie van, zet de campagne aan (zelfde €8 per dag, zelfde maximum van €168) en leest ze meteen terug bij Meta. Druk daarna op Klaar." },
+  // 29 Dec: roamgem-ad2-verdict retired; Jarne said yes in the chat ("zet de reclame dingen weer aan met de nieuwe video").
   { id: "yt-roamgem-profile-link", business: "roadgem", manual: true, priority: "deze-week", impact: 2, section: "youtube", link: "https://studio.youtube.com",
     title: "Zet de link naar roamgem.com op het profiel van het YouTube-kanaal roamgem via YouTube Studio → Personalisatie → Profiel → Links (3 min)",
     detail: "In Shorts zijn links in de beschrijving en de reacties niet klikbaar; de link op het kanaalprofiel is dat wel. Titel: Plan your road trip. URL: https://roamgem.com/plan?utm_source=youtube&utm_medium=profile&utm_campaign=launch. Staat er al een link, vervang hem dan door deze. Zorg dat je in het kanaal roamgem zit, niet in een ander kanaal. Druk daarna op Klaar." },

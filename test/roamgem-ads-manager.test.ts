@@ -412,7 +412,7 @@ function fakeGraph(opts: { permissions?: string[]; currency?: string } = {}) {
 
 describe.skipIf(!url)("the ads manager", async () => {
   const { setSetting, getSetting } = await import("../src/db.js");
-  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday, updateAdLinks, addMissingAds, retryPendingPause } = await import("../src/agents/roamgemAdsManager.js");
+  const { startAdsTest, pauseAdsTest, verifyAdsLive, verifyDueToday, updateAdLinks, addMissingAds, retryPendingPause, onlyTheseAds } = await import("../src/agents/roamgemAdsManager.js");
   const { runAdsWatch } = await import("../src/agents/roamgemAds.js");
   const { ADS_SETTINGS_KEY, ADS_STATE_KEY } = await import("../src/lib/roamgemAds.js");
   const { ADS_SETUP_KEY } = await import("../src/lib/roamgemAdsPlan.js");
@@ -816,6 +816,26 @@ describe.skipIf(!url)("the ads manager", async () => {
     expect(s.status).toBe("paused");
   });
 
+  it("29 Dec: only the named ad runs after the next start; the others are paused and stay off, and can come back by name", async () => {
+    const g = fakeGraph();
+    await startAdsTest({ log }, deps(g.fetchFn));
+    await pauseAdsTest({ log }, deps(g.fetchFn));
+    const { ads, campaignId } = (await getSetting<{ ads: Record<string, string>; campaignId: string }>(ADS_SETUP_KEY))!;
+    await expect(onlyTheseAds(["nope"], { log }, deps(g.fetchFn))).rejects.toThrow(/nope/);
+    expect(await onlyTheseAds(["rg40-garda"], { log }, deps(g.fetchFn))).toHaveLength(4);
+    expect(await onlyTheseAds(["rg40-garda"], { log }, deps(g.fetchFn))).toEqual([]);
+    expect(g.objects.get(campaignId)?.status).toBe("PAUSED");
+    const later = { now: new Date("2026-12-23T10:00:00Z") };
+    await startAdsTest({ log }, deps(g.fetchFn, later), { requestedAt: "2026-12-23T10:00:00Z" });
+    const on = () => Object.keys(ads).filter((n) => g.objects.get(ads[n])?.status === "ACTIVE");
+    expect(on()).toEqual(["rg40-garda"]);
+    expect(g.objects.get(campaignId)?.status).toBe("ACTIVE");
+    expect((await verifyAdsLive({ log }, deps(g.fetchFn, later))).ok).toBe(true);
+    expect((await getSetting<{ round: unknown }>(ADS_SETTINGS_KEY))?.round).toEqual({ start: "2026-12-23", ads: ["rg40-garda"] });
+    await onlyTheseAds(["rg41-croatia"], { log }, deps(g.fetchFn, later));
+    await startAdsTest({ log }, deps(g.fetchFn, later), { requestedAt: "2026-12-23T10:00:00Z" });
+    expect(on()).toEqual(["rg41-croatia"]);
+  });
   it("24 Dec: without a running campaign it adds nothing", async () => {
     const fetchFn = vi.fn();
     const s = await addMissingAds({ log }, deps(fetchFn as never));

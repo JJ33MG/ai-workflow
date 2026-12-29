@@ -491,6 +491,30 @@ export async function addMissingAds(ctx: Pick<TaskContext, "log" | "taskId">, de
   return done;
 }
 
+const REPLACED = "vervangen door: ";
+/**
+ * Only these ads run (29 Dec, Jarne: "zet de reclame dingen weer aan met de nieuwe video"): every other ad of the main ad
+ * set is paused and stays off at the next Start; the trip rules judge the new round only. Never switches anything on. An
+ * ad replaced earlier and named now may run again at the next Start (one a stop rule paused may not).
+ */
+export async function onlyTheseAds(names: string[], ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps()): Promise<string[]> {
+  const setup = await getSetting<AdsSetup>(ADS_SETUP_KEY);
+  const unknown = names.filter((n) => !setup?.ads?.[n]);
+  if (!setup || !names.length || unknown.length) throw new Error(`geen advertentie met deze naam: ${unknown.join(", ") || "(leeg)"}`);
+  const back = new Set(names.map((n) => setup.ads[n]));
+  const kept = (setup.paused ?? []).filter((p) => !(back.has(p.id) && p.reason.startsWith(REPLACED)));
+  await setSetting(ADS_SETUP_KEY, { ...setup, paused: kept });
+  const off = new Set(kept.filter((p) => p.level !== "campaign").map((p) => p.id));
+  const done: string[] = [];
+  for (const [name, id] of Object.entries(setup.ads)) {
+    if (back.has(id) || off.has(id)) continue;
+    if (await pauseObject(id, `${REPLACED}${names.join(", ")}`, ctx, deps, "ad")) done.push(name);
+  }
+  const raw = (await getSetting<Record<string, unknown>>(ADS_SETTINGS_KEY)) ?? {};
+  await setSetting(ADS_SETTINGS_KEY, { ...raw, round: { start: pragueClock(deps.now).day, ads: names } });
+  return done;
+}
+
 /** Pause one object (stop rule or Jarne's pause button). Only ever sets PAUSED. DRY_RUN logs instead. */
 export async function pauseObject(id: string, reason: string, ctx: Pick<TaskContext, "log" | "taskId">, deps: ManagerDeps = realManagerDeps(), level = "ad"): Promise<boolean> {
   if (deps.dryRun) {

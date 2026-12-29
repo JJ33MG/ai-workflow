@@ -65,6 +65,13 @@ describe("stop rules (docs/roamgem-reset-en-ads-dec-2026.md)", () => {
     const f = evaluateRules({ ads, adsets, days: [], settings, day: 5 });
     expect(f.map((x) => x.key)).toEqual(["adset_no_trips:A"]);
   });
+  it("29 Dec: replaced ads never stop a new video; the running round has its own €40 and day 10", () => {
+    const s = { ...adsSettings({ start: "2026-12-22", round: { start: "2026-12-29", ads: ["new"] } }) };
+    const at = (spend: number, day: number) => { const j = joinAds([ad("1", "old", "A", 35, 9000, 900), ad("2", "new", "A", spend, 1000, 30)], resultsByContent([row({ content: "old", trips: 3 })]), { "1": "PAUSED", "2": "ACTIVE" }); return evaluateRules({ ...j, days: [], settings: s, day }).map((f) => f.rule); };
+    expect(at(10, 10)).toEqual([]); // the campaign's day 10 is the round's day 3
+    expect(at(41, 12)).toEqual(["adset_no_trips"]);
+    expect(at(30, 17)).toEqual(["test_cost_per_trip"]);
+  });
   it("the whole test pauses from day 10 when a trip costs more than €6; a day above 1.75 × €8 is an alert", () => {
     const { ads, adsets } = joinAds([ad("3", "good", "B", 30, 3000, 60)], results); // €10 per trip
     expect(evaluateRules({ ads, adsets, days: [], settings, day: 9 }).map((f) => f.rule)).toEqual([]);

@@ -248,7 +248,7 @@ async function overleg(_payload: Record<string, unknown>, { log, taskId }: TaskC
 }
 
 /**
- * Every 20 minutes from 07:04 to 22:44 (Overleg, Jarne 16 Dec: "iedereen moet constant met elkaar aan het praten zijn"):
+ * Every 20 minutes, day and night since 29 Dec (Overleg, Jarne 16 Dec: "iedereen moet constant met elkaar aan het praten zijn"):
  * open questions and pitches one step each, and one new question between the agents when there is room. Capped.
  */
 async function overlegTick(_payload: Record<string, unknown>, { log, taskId }: TaskContext) {
@@ -286,7 +286,7 @@ export const ceoAgent: AgentDefinition = {
     economics_weekly: "Elke maandag om 08:40: kosten vs. opbrengst per bedrijf over de laatste 4 weken; elke stopkandidaat als één regel in het ochtendoverzicht (stopt zelf niets, Jarne beslist)",
     live_check: "Elke ochtend om 08:31: klopt wat het dashboard toont nog met de werkelijkheid (kanaal live maar 7 dagen geen video, agent aan voor een gestopt bedrijf, 14 dagen geen activiteit)? Eén regel per verschil in het ochtendoverzicht",
     overleg: "Elke nacht om 05:29: de agents bespreken de belangrijkste gedeelde onderwerpen (hoogstens 3, 2 rondes, een criticus), de CEO-agent beslist binnen de regels of legt het aan Jarne voor; max €0,50 per dag (samen met overdag), post, betaalt en verandert zelf niets",
-    overleg_tick: "Elke 20 minuten van 07:04 tot 22:44: de agents beantwoorden elkaars vragen en pitches (een stap per gesprek, hoogstens 4 per keer, hoogstens 4 berichten per agent per uur) en één agent stelt een nieuwe vraag aan collega's; binnen dezelfde daglimiet",
+    overleg_tick: "Elke 20 minuten, dag en nacht: om de 6 uur legt één bedrijf zijn kapotte stap naar de eerste euro voor aan het team, ook aan agents van andere bedrijven; de agents beantwoorden elkaars vragen en pitches (een stap per gesprek, hoogstens 4 per keer, hoogstens 4 berichten per agent per uur) en één agent stelt een nieuwe vraag aan collega's; binnen dezelfde daglimiet",
     learn_daily: "Elke nacht om 03:38: KPI's uit het Telegram-logboek en de goedkeuringen (berichten per dag tegen de limiet, beantwoord, uren tot antwoord), tests bijwerken, post-mortem met één lesvoorstel per herhaald patroon; woensdag één onderzoeksvraag met bronnen.",
     learn_propose: "Maandag en donderdag om 03:44: hoogstens één interne test (volgorde van het overzicht, bundelen, drempels; criticus eerst), max 2 per week, naar jou ter goedkeuring. Verandert zelf niets en stuurt niets extra.",
     learn_retro: "Elke zondag om 03:48: retro, richtlijnen bijwerken, één regel in het overzicht.",

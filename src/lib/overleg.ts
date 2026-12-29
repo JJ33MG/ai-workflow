@@ -23,6 +23,7 @@ import type { TaskContext } from "../agents/types.js";
 import { registerApprovalExecutor, requestApproval } from "./approvals.js";
 import { askJson, isClaudeConfigured } from "./claude.js";
 import { similarity } from "./ideaLab.js";
+import { type Chain, chainCall } from "./moneyChain.js";
 import { startOfDay } from "./money.js";
 import { toDigest } from "./notify.js";
 
@@ -254,8 +255,8 @@ export async function colleagueNotes(agentId: string, now = new Date()): Promise
 
 // ---------- the nightly debate ----------
 
-export interface OverlegDeps { json: typeof askJson }
-export const realOverlegDeps: OverlegDeps = { json: askJson };
+export interface OverlegDeps { json: typeof askJson; /** The visitor-to-euro chains; without them no business calls the team. */ chains?: (now: Date) => Promise<Chain[]> }
+export const realOverlegDeps: OverlegDeps = { json: askJson, chains: async (now) => (await import("../moneyChain.js")).readChains(now) };
 
 const ViewSchema = z.object({ relevant: z.boolean(), view: z.string(), stance: z.enum(["agree", "disagree", "unsure"]), cites: z.array(z.string()) });
 const CriticSchema = z.object({ attack: z.string(), settled: z.boolean() });
@@ -551,7 +552,7 @@ export async function runOverleg(o: { now?: Date; deps?: OverlegDeps; log?: Task
 
 // ---------- during the day: questions, pitches and the tick ----------
 // Every agent can address every agent (Jarne, 16 Dec: "elke agent tegen elke agent kan praten"). A question or a pitch
-// lists who still owes an answer (pendingFor); the day tick (every 20 minutes, 07:00-22:59 Prague) advances open threads
+// lists who still owes an answer (pendingFor); the tick (every 20 minutes, day and night since 29 Dec) advances open threads
 // one step each: one reply, the asker's conclusion, or the pitcher's revision. Bounded by steps per tick, messages per
 // agent per hour, new questions per day and the one daily cap.
 
@@ -802,7 +803,7 @@ async function nextAsker(now: Date): Promise<CouncilMember | null> {
 }
 
 /**
- * The day tick (every 20 minutes, 07:00-22:59 Prague): open questions and pitches one step each (most important and
+ * The tick (every 20 minutes, day and night since 29 Dec): open questions and pitches one step each (most important and
  * longest waiting first), stale pitches sent on without the team, then one new question when there is room. Never more
  * than tickSteps model calls; stops at the daily cap.
  */
@@ -818,6 +819,12 @@ export async function runOverlegTick(o: { now?: Date; deps?: OverlegDeps; log?: 
     out.stale++;
   }
   const settled = await settleOutcomes(now);
+  // Every 6 hours one business puts its broken step to the team, also to agents of other businesses (29 Dec).
+  let called: string | null = null;
+  try {
+    const call = deps.chains ? chainCall(await deps.chains(now), await awakeMembers(), now) : null;
+    if (call && (await askColleagues({ ...call, importance: 4, dedupeKey: call.key, now }))) called = call.topic;
+  } catch (err) { await o.log?.warn(`Overleg: de oproep van een bedrijf lukte niet (${(err as Error).message.slice(0, 160)})`, undefined, o.taskId); }
   const open = await db.councilThread.findMany({ where: { kind: { in: ["question", "pitch"] }, status: "open" }, orderBy: [{ importance: "desc" }, { updatedAt: "asc" }], take: 30, select: { id: true } });
   try {
     for (const t of open) {
@@ -854,7 +861,7 @@ export async function runOverlegTick(o: { now?: Date; deps?: OverlegDeps; log?: 
     if (!(err instanceof OverlegCapReached)) throw err;
     out.capped = err.message;
   }
-  if (out.steps || out.stale || settled) await o.log?.info(`Overleg overdag: ${out.steps} stap(pen)${settled ? `, ${settled} test(s) afgerekend` : ""}${out.done.length ? ` (${out.done.join(", ")})` : ""}${out.asked ? ", een nieuwe vraag" : ""}${out.stale ? `, ${out.stale} pitch(es) zonder team door` : ""}${out.capped ? `; ${out.capped}` : ""}`, out, o.taskId);
+  if (out.steps || out.stale || settled || called) await o.log?.info(`Overleg overdag: ${out.steps} stap(pen)${settled ? `, ${settled} test(s) afgerekend` : ""}${out.done.length ? ` (${out.done.join(", ")})` : ""}${called ? `, oproep aan het team: ${called}` : ""}${out.asked ? ", een nieuwe vraag" : ""}${out.stale ? `, ${out.stale} pitch(es) zonder team door` : ""}${out.capped ? `; ${out.capped}` : ""}`, out, o.taskId);
   return out;
 }
 

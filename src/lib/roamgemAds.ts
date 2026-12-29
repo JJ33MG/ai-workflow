@@ -22,6 +22,8 @@ export interface AdsSettings {
   /** The ad account (act_…); null = found by name ("RoamGem") among the accounts the token sees. */
   adAccountId?: string | null;
   campaign?: string;
+  /** 29 Dec: the ads that run now and since when. The trip rules judge only these, so replaced ads never stop a new video. */
+  round?: { start: string; ads: string[] };
 }
 export const DEFAULT_ADS: AdsSettings = { dailyEur: 8, days: 21, start: null, adAccountId: null, campaign: ADS_CAMPAIGN };
 
@@ -39,7 +41,8 @@ export function adsSettings(raw: Partial<AdsSettings> | null | undefined): AdsSe
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : d);
   const start = typeof raw?.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.start) ? raw.start : null;
   const acct = typeof raw?.adAccountId === "string" && /^(act_)?\d{5,20}$/.test(raw.adAccountId) ? (raw.adAccountId.startsWith("act_") ? raw.adAccountId : `act_${raw.adAccountId}`) : null;
-  return { dailyEur: n(raw?.dailyEur, DEFAULT_ADS.dailyEur), days: Math.round(n(raw?.days, DEFAULT_ADS.days)), start, adAccountId: acct, campaign: typeof raw?.campaign === "string" && raw.campaign.trim() ? raw.campaign.trim() : ADS_CAMPAIGN };
+  return { dailyEur: n(raw?.dailyEur, DEFAULT_ADS.dailyEur), days: Math.round(n(raw?.days, DEFAULT_ADS.days)), start, adAccountId: acct, campaign: typeof raw?.campaign === "string" && raw.campaign.trim() ? raw.campaign.trim() : ADS_CAMPAIGN,
+    ...(raw?.round && /^\d{4}-\d{2}-\d{2}$/.test(raw.round.start) && raw.round.ads?.length ? { round: { start: raw.round.start, ads: raw.round.ads } } : {}) };
 }
 export const totalBudgetEur = (s: AdsSettings) => Math.round(s.dailyEur * s.days * 100) / 100;
 
@@ -222,6 +225,10 @@ export function testDay(start: string | null, today: string): number | null {
 /** The stop rules, on the numbers of the whole test so far. */
 export function evaluateRules(i: { ads: AdLine[]; adsets: AdsetLine[]; days: MetaDayRow[]; settings: AdsSettings; day: number | null; campaignOff?: boolean }): Finding[] {
   const out: Finding[] = [];
+  // The trip rules on the running round only (29 Dec); the daily and total spend always count every ad.
+  const round = i.settings.round;
+  const now = round ? i.ads.filter((a) => round.ads.includes(a.name)) : i.ads;
+  const day = round && i.day !== null ? i.day - Math.round((Date.parse(round.start) - Date.parse(i.settings.start ?? round.start)) / 86_400_000) : i.day;
   const adsetOff = (id: string) => i.ads.filter((a) => a.adsetId === id).every((a) => isOff(a.status));
   for (const a of i.ads) {
     if (isOff(a.status)) continue;
@@ -229,16 +236,19 @@ export function evaluateRules(i: { ads: AdLine[]; adsets: AdsetLine[]; days: Met
       out.push({ key: `ad_ctr:${a.id}`, rule: "ad_ctr", urgent: true, action: `Zet advertentie "${a.name}" uit (set "${a.adsetName}"): ${eur(a.spendEur)} uitgegeven, link-CTR ${a.ctrPct ?? 0}% (onder ${RULES.adMinCtrPct}%). Zet de volgende video erin.` });
     }
   }
-  for (const s of i.adsets) {
-    if (adsetOff(s.id)) continue;
+  for (const set of i.adsets) {
+    if (adsetOff(set.id)) continue;
+    const mine = now.filter((a) => a.adsetId === set.id);
+    const s = round ? { ...set, spendEur: round2(mine.reduce((n, a) => n + a.spendEur, 0)), trips: mine.reduce((n, a) => n + a.trips, 0) } : set;
     if (s.spendEur >= RULES.adsetSpendEur && s.trips === 0) {
       out.push({ key: `adset_no_trips:${s.id}`, rule: "adset_no_trips", urgent: true, action: `Zet advertentieset "${s.name}" uit: ${eur(s.spendEur)} uitgegeven en 0 trips.` });
     }
   }
   const spend = round2(i.ads.reduce((n, a) => n + a.spendEur, 0));
-  const trips = i.ads.reduce((n, a) => n + a.trips, 0);
-  if (!i.campaignOff && i.day !== null && i.day >= RULES.testDay && spend > 0 && (trips === 0 || spend / trips > RULES.maxCostPerTripEur)) {
-    out.push({ key: "test_cost_per_trip", rule: "test_cost_per_trip", urgent: true, action: `Pauzeer de hele campagne ${i.settings.campaign}: dag ${i.day}, ${trips ? `${eur(spend / trips)} per trip` : `${eur(spend)} en 0 trips`} (grens ${eur(RULES.maxCostPerTripEur)}). Eerst de pagina bekijken.` });
+  const trips = now.reduce((n, a) => n + a.trips, 0);
+  const cost = round2(now.reduce((n, a) => n + a.spendEur, 0));
+  if (!i.campaignOff && day !== null && day >= RULES.testDay && cost > 0 && (trips === 0 || cost / trips > RULES.maxCostPerTripEur)) {
+    out.push({ key: "test_cost_per_trip", rule: "test_cost_per_trip", urgent: true, action: `Pauzeer de hele campagne ${i.settings.campaign}: dag ${day}, ${trips ? `${eur(cost / trips)} per trip` : `${eur(cost)} en 0 trips`} (grens ${eur(RULES.maxCostPerTripEur)}). Eerst de pagina bekijken.` });
   }
   const limit = i.settings.dailyEur * RULES.dayOverspend;
   for (const d of i.days) {

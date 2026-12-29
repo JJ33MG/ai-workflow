@@ -228,6 +228,13 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     await enqueueOnce("routify", "ads_add", {}, { maxAttempts: 3 });
     res.json({ message: "De nieuwe advertenties worden toegevoegd aan de lopende test (zelfde budget en limiet; daarna nagekeken in Meta)" });
   });
+  // 29 Dec: only these ads ({ names }) run from now on; the others are paused. Then POST /api/roamgem/ads/start.
+  app.post("/api/roamgem/ads/only", requireAdmin, async (req, res) => {
+    const names = (req.body as { names?: unknown })?.names;
+    if (!Array.isArray(names) || !names.length || !names.every((n) => typeof n === "string")) { res.status(400).json({ error: "names: [advertentienaam] is verplicht" }); return; }
+    await enqueueOnce("routify", "ads_only", { names }, { maxAttempts: 3 });
+    res.json({ message: `Alleen ${names.join(", ")} blijft over; de andere advertenties gaan op pauze` });
+  });
   // 24 Dec (Jarne: "doe alles maar ja", marketing point 1): add each ad's ready trip (plans { name: { from, to, days,
   // vehicle, tripId } }) to the approved videos; the text and video stay as approved. Then POST /api/roamgem/ads/links.
   app.post("/api/roamgem/ads/plans", requireAdmin, async (req, res) => {

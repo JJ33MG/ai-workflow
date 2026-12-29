@@ -13,7 +13,7 @@ import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchP
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig, type RoutifyStats } from "../integrations/routify.js";
 import { runAdsWatch } from "./roamgemAds.js";
 import { runPlannerWatch } from "./plannerWatch.js";
-import { addMissingAds, pauseAdsTest, retryPendingPause, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
+import { addMissingAds, onlyTheseAds, pauseAdsTest, retryPendingPause, startAdsTest, updateAdLinks, verifyAdsLive } from "./roamgemAdsManager.js";
 import { buildRetargeting } from "./roamgemRetarget.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 
@@ -136,6 +136,7 @@ export const routifyAgent: AgentDefinition = {
     ads_links: (_p, ctx) => updateAdLinks(ctx),
     // 24 Dec (Jarne: "Ja, dat is goed. Doe maar."): RoamGem 48-50 join the running test, same €8/day and €168.
     ads_add: (_p, ctx) => addMissingAds(ctx),
+    ads_only: (p, ctx) => onlyTheseAds(Array.isArray(p.names) ? p.names.map(String) : [], ctx),
     // 24 Dec (Jarne: "doe alles maar ja", marketing point 4): retargeting inside the same campaign and the same €168.
     ads_retarget: (_p, ctx) => buildRetargeting(ctx),
     viral_research: (_p, ctx) => viralResearch(ctx),
@@ -154,6 +155,7 @@ export const routifyAgent: AgentDefinition = {
     ads_pause: "Pauzeert de hele reclametest (knop op het dashboard, of de planner-wacht als het Anthropic-tegoed op is)",
     planner_watch: "Elke 5 minuten en na elke cijferronde: plant RoamGem nog trips en heeft Claude tegoed? Bij een storing 1 dringend bericht, reclame zelf op pauze, en na herstel weer aan (alleen als deze wacht ze pauzeerde); waarschuwt ook als het geschatte tegoed onder 3 dagen zakt",
     ads_links: "Geeft de lopende advertenties hun eigen link: de kant-en-klare trip uit hun video (/trips/<id>?from_ad=<naam>, 24 dec), anders de planner met de route van hun video ingevuld (nieuwe creative per gewijzigde advertentie, Meta keurt opnieuw); zet niets aan of uit, raakt budget en doelgroep niet",
+    ads_only: "Laat alleen de genoemde advertenties over (29 dec): de andere gaan op pauze en blijven uit bij een nieuwe start; de stopregels voor trips tellen alleen de nieuwe ronde. Zet zelf niets aan.",
     ads_add: "Voegt goedgekeurde video's die nog geen advertentie hebben toe aan de lopende test (zelfde advertentieset, €8 per dag en €168): video, creative met de trip uit de video, advertentie; zet alleen die nieuwe aan als de test loopt; raakt campagne, budget, doelgroep en de bestaande advertenties niet; daarna nakijken in Meta",
     ads_retarget: "Retargeting binnen dezelfde campagne en dezelfde €168: bezoekers van roamgem.com (14 dagen) zonder geplande trip zien story-dolomites opnieuw; max €2 van de €8 per dag; gaat pas aan als Meta de doelgroep groot genoeg vindt (~100 mensen)",
     ads_verify: "Na elke start en 1× per dag: leest de live campagne terug bij Meta (plaatsingen, landen, leeftijd, budget, limiet, teksten, knop, link, UTM, pixel) en vergelijkt met wat Jarne goedkeurde; pauzeert wat afwijkt, zet nooit iets aan",
@@ -162,7 +164,7 @@ export const routifyAgent: AgentDefinition = {
     community_prize: "De 1e van de maand: de beste ontdekker van vorige maand; met jouw Goedkeuren krijgt die een jaar Plus",
   },
   chatTasks: ["sync_stats", "ads_watch", "viral_research", "video_plans"],
-  maxAttempts: { planner_watch: 2, viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2, ads_links: 3, ads_add: 3, ads_retarget: 3 },
+  maxAttempts: { planner_watch: 2, viral_research: 2, video_plans: 2, ads_start: 4, ads_pause: 3, ads_verify: 2, ads_links: 3, ads_add: 3, ads_only: 3, ads_retarget: 3 },
 };
 
 /** An approved script is kept for making; the finished video comes back to Jarne on its own, with sound, to approve. */

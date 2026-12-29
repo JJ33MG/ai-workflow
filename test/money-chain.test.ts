@@ -1,7 +1,7 @@
 // Visitor to euro (Jarne, 29 Dec): where a business's chain breaks, whether it came closer to the first euro, and the
 // one topic list YouTube and SEO share. Pure functions on plain data.
 import { describe, expect, it } from "vitest";
-import { type ChainInput, agentLines, buildChain, chainLine, closerOf, compareDay, headline, remember, valuesOf } from "../src/lib/moneyChain.js";
+import { type ChainInput, agentLines, buildChain, chainCall, chainLine, closerOf, compareDay, headline, remember, valuesOf } from "../src/lib/moneyChain.js";
 import { topicLines, topicOf, topicSignals } from "../src/lib/topicSignals.js";
 import { topicFindings } from "../src/lib/selfImprove.js";
 import { isShortTitle } from "../src/lib/roamgemUtm.js";
@@ -74,5 +74,29 @@ describe("one topic list for YouTube and SEO", () => {
   });
   it("a library title with its length up to 3 minutes is a Short", () => {
     expect([isShortTitle("RoamGem 61: Paris (0:34)"), isShortTitle("Weekly (4:10)"), isShortTitle("Pay the toll (Short 3)"), isShortTitle("X")]).toEqual([true, false, true, false]);
+  });
+});
+
+describe("one business calls the whole team (29 Dec, the web)", () => {
+  const stay = buildChain(input([1428, 433, 50, 14, 0, 0]));
+  const other = buildChain({ ...input([5, 0, 0, 0, 0, 0]), businessId: "whatif", name: "What If" });
+  const paper = buildChain({ ...input([]), businessId: "beleggen", name: "B", steps: [], noEuro: "op papier" });
+  const m = (id: string, businessId: string | null, roles: string[]) => ({ id, businessId, roles });
+  const team = [m("ceo", null, []), m("mkt-roadgem", "roadgem", ["seo"]), m("yt-roamgem", "roadgem", ["youtube"]), m("yt-whatif", "whatif", ["youtube"]), m("mkt-plotflight", "plotflight", ["seo"]), m("crash-explainer", "crash-explainer", ["sales"]), m("robo", "beleggen", ["markets"]), m("debug", null, ["ops"])];
+  const at = (h: number) => new Date(Date.parse("2026-12-29T00:00:00Z") + h * 3600_000);
+  it("every business gets its turn, always with colleagues of other businesses, never money or ops agents", () => {
+    const calls = [0, 6, 12, 18].map((h) => chainCall([stay, other, paper], team, at(h))!);
+    expect(new Set(calls.map((c) => c.businessId))).toEqual(new Set(["roadgem", "whatif"]));
+    for (const c of calls) {
+      expect(c.to).not.toContain(c.from);
+      expect(c.to.some((id) => team.find((t) => t.id === id)!.businessId !== c.businessId)).toBe(true);
+      expect([c.from, ...c.to].some((id) => ["robo", "debug"].includes(id))).toBe(false);
+    }
+    expect(calls.find((c) => c.businessId === "roadgem")!.text).toMatch(/Breekt bij/);
+  });
+  it("one key per 6 hours; nothing when no chain is broken", () => {
+    expect(chainCall([stay], team, at(1))!.key).toBe(chainCall([stay], team, at(5))!.key);
+    expect(chainCall([stay], team, at(7))!.key).not.toBe(chainCall([stay], team, at(5))!.key);
+    expect(chainCall([paper, buildChain(input([6, 5, 4, 3, 2, 1]))], team, at(1))).toBeNull();
   });
 });
