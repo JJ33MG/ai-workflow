@@ -233,9 +233,11 @@ export function readableText(raw: string, depth = 0): string {
   const text = enc === "base64" ? decodeBytes(Buffer.from(body, "base64"), cs) : enc === "quoted-printable" ? decodeBytes(qp(body), cs) : body;
   return (/text\/html/i.test(type) ? visibleText(text).replace(/\u0000/g, "") : text).replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").trim();
 }
+/** Our own footer line (29 Dec): a mail program that quotes without "> " still never makes an answer look like an opt-out. */
+const OUR_OPT_OUT = /(Unsubscribe with one click|Afmelden met één klik)[\s\S]{0,400}?(e-mail you again|dan niet meer)\.?/gi;
 /** What they wrote themselves, above or below the quoted mail (which holds our own word "unsubscribe"). */
 export function ownWords(text: string): string {
-  const lines = text.split("\n"), out: string[] = [];
+  const lines = text.replace(OUR_OPT_OUT, "").split("\n"), out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (/^\s*>/.test(l)) continue;

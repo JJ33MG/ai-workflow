@@ -9,10 +9,12 @@ import type { MailboxRow } from "./crashSending.js";
 import { readInbound } from "./plotOutreach.js";
 
 export const POST_KEY = "crash.post";
-export interface PostItem { key: string; at: string; folder: string; from: string; subject: string; text: string; kind: "person" | "auto_reply" | "service" }
-export interface Report { org: string; day: string; count: number; pass: number }
-export interface PostState { readAt: string | null; folders: Record<string, number>; known: string[]; items: PostItem[]; reports: Report[]; counts: Record<string, number> }
-const empty = (): PostState => ({ readAt: null, folders: {}, known: [], items: [], reports: [], counts: {} });
+export interface PostItem { key: string; at: string; folder: string; from: string; subject: string; text: string; kind: "person" | "auto_reply" | "service" | "unsubscribe" }
+export interface Report { org: string; day: string; count: number; pass: number; failed?: string[] }
+export interface PostState { readAt: string | null; folders: Record<string, number>; known: string[]; items: PostItem[]; reports: Report[]; counts: Record<string, number>; v?: number }
+/** Raised when the reader itself was wrong: the last 30 days are then read once more. */
+export const READER_VERSION = 2;
+const empty = (): PostState => ({ readAt: null, folders: {}, known: [], items: [], reports: [], counts: {}, v: READER_VERSION });
 export interface RawPost { key: string; raw: string; at: Date; folder: string; seen: boolean }
 
 const SERVICE = /(^|[._-])(no-?reply|do-?not-?reply|notifications?|mailer|postmaster|mailer-daemon)([._+-]|@)|@([\w-]+\.)*(google|cloudflare|stripe|railway)\.(com|app)$/i;
@@ -28,12 +30,14 @@ export function parseDmarc(raw: string): Report | null {
       if (!xml.includes("<feedback")) continue;
       const tag = (s: string, t: string) => new RegExp(`<${t}>\\s*([^<]*?)\\s*</${t}>`, "i").exec(s)?.[1] ?? "";
       let count = 0, pass = 0;
+      const failed: string[] = [];
       for (const [rec] of xml.matchAll(/<record>[\s\S]*?<\/record>/gi)) {
         const n = Number(tag(rec, "count")) || 0, ev = /<policy_evaluated>[\s\S]*?<\/policy_evaluated>/i.exec(rec)?.[0] ?? "";
         count += n;
         if (tag(ev, "dkim") === "pass" || tag(ev, "spf") === "pass") pass += n;
+        else failed.push(`${n}x ${tag(rec, "source_ip")} dkim ${tag(ev, "dkim")} spf ${tag(ev, "spf")} · ${/<auth_results>[\s\S]*?<\/auth_results>/i.exec(rec)?.[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) ?? ""}`);
       }
-      return { org: tag(xml, "org_name").slice(0, 60), day: new Date(Number(tag(xml, "begin")) * 1000).toISOString().slice(0, 10), count, pass };
+      return { org: tag(xml, "org_name").slice(0, 60), day: new Date(Number(tag(xml, "begin")) * 1000).toISOString().slice(0, 10), count, pass, ...(failed.length ? { failed } : {}) };
     } catch { /* another part of the message */ }
   }
   return null;
@@ -41,15 +45,16 @@ export function parseDmarc(raw: string): Report | null {
 
 /** Files what was read and returns the raw messages the bounce/reply numbers still have to see. Pure. */
 export function filePost(state: PostState, posts: RawPost[], now: Date, folders: Record<string, number>): { state: PostState; fresh: string[] } {
+  if (state.v !== READER_VERSION) state = empty();
   const s: PostState = { ...empty(), ...structuredClone(state), folders, readAt: now.toISOString() }, first = !state.readAt, fresh: string[] = [];
   for (const p of posts) {
     if (s.known.includes(p.key)) continue;
     s.known.push(p.key);
     const m = readInbound(p.raw);
-    const kind = m.kind === "reply" && isService(m.from) ? "service" : m.kind === "reply" ? "person" : m.kind;
+    const kind = (m.kind === "reply" || m.kind === "unsubscribe" || m.kind === "auto_reply") && isService(m.from) && !m.token ? "service" : m.kind === "reply" ? "person" : m.kind;
     s.counts[kind] = (s.counts[kind] ?? 0) + 1;
     if (kind === "report") { const r = parseDmarc(p.raw); if (r) s.reports.push(r); continue; }
-    if (kind === "person" || kind === "auto_reply" || kind === "service") s.items.push({ key: p.key, at: p.at.toISOString(), folder: p.folder, from: m.from, subject: m.subject.slice(0, 200), text: m.text.slice(0, 1500), kind });
+    if (kind === "person" || kind === "auto_reply" || kind === "service" || kind === "unsubscribe") s.items.push({ key: p.key, at: p.at.toISOString(), folder: p.folder, from: m.from, subject: m.subject.slice(0, 200), text: m.text.slice(0, 1500), kind });
     if (kind === "service") continue;
     // The first round also meets mail the old reader already counted; a counted bounce must not count twice.
     if (first && p.seen && kind !== "person" && kind !== "unsubscribe") continue;
@@ -93,16 +98,17 @@ export const imapPost: PostReader = async (m, known) => {
 };
 
 export async function readPost(box: MailboxRow, reader: PostReader = imapPost, now = new Date()): Promise<string[]> {
-  const before = { ...empty(), ...((await getSetting<PostState>(POST_KEY)) ?? {}) };
-  const r = await reader(box, new Set(before.known));
+  const before = (await getSetting<PostState>(POST_KEY)) ?? empty();
+  const r = await reader(box, new Set(before.v === READER_VERSION ? before.known : []));
   let fresh: string[] = [];
-  await updateSetting<PostState>(POST_KEY, (cur) => { const f = filePost({ ...empty(), ...(cur ?? {}) }, r.posts, now, r.folders); fresh = f.fresh; return f.state; });
+  await updateSetting<PostState>(POST_KEY, (cur) => { const f = filePost(cur ?? empty(), r.posts, now, r.folders); fresh = f.fresh; return f.state; });
   return fresh;
 }
 
 export async function postView() {
   const s = { ...empty(), ...((await getSetting<PostState>(POST_KEY)) ?? {}) };
+  const failed = s.reports.flatMap((r) => (r.failed ?? []).map((f) => `${r.day} ${r.org}: ${f}`));
   const orgs = new Map<string, { org: string; count: number; pass: number }>();
   for (const r of s.reports) { const o = orgs.get(r.org) ?? { org: r.org, count: 0, pass: 0 }; o.count += r.count; o.pass += r.pass; orgs.set(r.org, o); }
-  return { readAt: s.readAt, folders: s.folders, counts: s.counts, items: s.items, received: [...orgs.values()].sort((a, b) => b.count - a.count) };
+  return { readAt: s.readAt, folders: s.folders, counts: s.counts, items: s.items, received: [...orgs.values()].sort((a, b) => b.count - a.count), failed };
 }

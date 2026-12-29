@@ -7,6 +7,7 @@ import { db } from "../db.js";
 import { TONE_PREFIX, replyTone } from "./crashAb.js";
 import { firmKey, handleReply, quickReplyLabel, suppress } from "./crashExplainer.js";
 import { envStatus, markInboxRead, type MailboxRow } from "./crashSending.js";
+import { ownWords, readableText } from "./plotOutreach.js";
 
 export type InboundKind = "hard_bounce" | "soft_bounce" | "complaint" | "reply" | "unsubscribe" | "other";
 export interface Inbound { kind: InboundKind; recipient: string | null; emailId: string | null; token: string | null; from: string | null; text: string; subject?: string; detail?: string; refs?: string[] }
@@ -46,7 +47,9 @@ export function classifyInbound(raw: string): Inbound {
     const kind: InboundKind = status === "4" ? "soft_bounce" : status === "2" ? "other" : "hard_bounce";
     return { kind, recipient: addr(rcpt), emailId, token, from, text: "", detail: bounceDetail(raw) };
   }
-  const body = raw.split(/\r?\n\r?\n/).slice(1).join("\n\n").slice(0, 4000);
+  // 29 Dec: only their own words. Every answer quotes our mail, whose opt-out line holds the word "unsubscribe": until
+  // now that made each quoting answer an opt-out, silently.
+  const body = ownWords(readableText(raw)).slice(0, 4000);
   if (token || quickReplyLabel(`${subject}\n${body}`) === "unsubscribe") return { kind: "unsubscribe", recipient: null, emailId, token, from, text: body };
   // 17 Dec: the Message-IDs it answers (In-Reply-To, References), so a reply from a colleague's own address still finds
   // our e-mail (and stops the follow-up).
