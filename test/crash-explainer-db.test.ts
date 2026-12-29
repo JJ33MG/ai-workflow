@@ -57,6 +57,10 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     expect(after.subject).toBe("Visuals for experts");
     expect(after.body).toBe(`Hi X Law team,\n\nFirst part, illustrative only.\n\nWould a sample help?${footer}`);
     expect(after.status).toBe("approved");
+    // 29 Dec: text sent back with its footer, on a mail that already had two, leaves one opt-out.
+    await db.crashEmail.update({ where: { id: mail.id }, data: { body: `Hi.${footer}${footer}` } });
+    expect(await ce.correctApprovedEmail(mail.id, { subject: "S", text: `Hi X.${footer}` })).toMatchObject({ ok: true });
+    expect((await db.crashEmail.findUniqueOrThrow({ where: { id: mail.id } })).body).toBe(`Hi X.${footer}`);
     await db.crashEmail.update({ where: { id: mail.id }, data: { status: "sent", sentAt: new Date() } });
     expect(await ce.correctApprovedEmail(mail.id, { subject: "S", text: "Hi team,\n\nA.\n\nB?" })).toMatchObject({ ok: false });
   });

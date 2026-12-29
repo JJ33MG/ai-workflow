@@ -1533,11 +1533,12 @@ export async function correctApprovedEmail(id: string, o: { subject: string; tex
   const mail = await db.crashEmail.findUnique({ where: { id } });
   if (!mail) return { ok: false, error: "e-mail niet gevonden" };
   if (mail.status !== "approved" || mail.sentAt || mail.claimedAt) return { ok: false, error: `status ${mail.status}: alleen een goedgekeurde, nog niet verstuurde e-mail` };
-  const text = o.text.trim().replace(/\n{3,}/g, "\n\n");
+  // 29 Dec: a text sent back with its footer, or a mail that already had two, once left two opt-outs: keep exactly one.
+  const text = o.text.split("\n--\n")[0].trim().replace(/\n{3,}/g, "\n\n");
   const subject = o.subject.trim();
   if (!text || !subject || subject.length > 200) return { ok: false, error: "onderwerp en tekst zijn nodig" };
   if (/https?:\/\/|\bwww\./i.test(text)) return { ok: false, error: "geen links in de tekst" };
-  const cut = mail.body.indexOf("\n--\n");
+  const cut = mail.body.lastIndexOf("\n--\n");
   const footer = cut >= 0 ? mail.body.slice(cut).replace(/^\n+/, "\n\n") : "";
   await db.crashEmail.update({ where: { id }, data: { subject, body: `${text}${footer}` } });
   return { ok: true };
