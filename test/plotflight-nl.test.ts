@@ -165,7 +165,7 @@ describe("the Dutch pages", () => {
     const E = pf.BASE_PRICE, per = (n: number, c: number) => (Number.isInteger(n / c) ? String(n / c) : (n / c).toFixed(2).replace(".", ","));
     const known = new Set([...Object.values(E).map(String), String(pf.KIT_PRICE), per(E.bundle10!, 10), per(E.bundle25!, 25)]);
     let n = 0;
-    expect(textOf(pages["/nl"])).toContain("Uw grond of woning, van boven. Binnen 24 uur per mail.");
+    expect(textOf(pages["/nl"])).toContain("Uw grond of woning van boven. Binnen 24 uur per mail.");
     for (const [p, h] of Object.entries(pages)) {
       expect(textOf(h), p).not.toMatch(/nbsp|undefined|NaN|\$\{/);
       const amounts = [...h.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/\$\s?(\d+(?:[.,]\d+)?)/g)];

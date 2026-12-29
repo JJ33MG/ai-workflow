@@ -23,6 +23,12 @@
 //  7. node build/facts.mjs (the figures the test compares the pages with), then node build/images.mjs && node build/build.mjs, then run the tests (test/plotflight.test.ts) and look at the pages.
 // The first entry with type 'home' is shown wherever the site sells the home video (pricing, /real-estate-flyover-video).
 // HERO (below) names the example on the home page's first screen; FEATURED the one whose film plays on the home page.
+//
+// HOW TO SWITCH THE HOUSE FILM ON (page, form, prices, photo upload, mails; Jarne has to approve the film first):
+//  1. Upload the 16:9 and the 9:16 film (step 3 above); poster = a sharp full frame, 1920x1080, under 350 KB, in site/img/house/.
+//  2. Fill HOUSE_FILM below (wide, tall, poster, seconds, made, credit); one still with the roof off and one of a room are optional.
+//  3. src/data/plotflightHouse.json: live true (the price is there too). node build/build.mjs refuses while HOUSE_FILM is incomplete.
+//  4. test/plotflight-house-site.test.ts has one block for "while the house film is off": change it on purpose, run all tests.
 
 import { readFileSync } from 'node:fs';
 

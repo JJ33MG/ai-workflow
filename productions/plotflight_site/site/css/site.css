@@ -321,6 +321,10 @@ footer .legal{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);
 .hfbox{border:1px solid var(--line);background:var(--earth);padding:20px}
 .hfbox h3{font:400 28px/1.1 var(--serif)}
 .hfbox p{color:var(--sand-2);font-size:15px;margin:10px 0}
+.hfbox.err{border-color:#e0806b}
+.hfbox #f-house-err{color:#f0a894;margin:10px 0 0}
+.hfbox #f-house-err:empty{display:none}
+.hfpart p a{color:var(--gold)}
 .hfbox .check{margin-top:16px!important}
 .status.hfhead{border-color:var(--line)}
 .hfpart{padding:30px 0;border-top:1px solid var(--line)}
@@ -341,6 +345,9 @@ footer .legal{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);
 .hfpic{aspect-ratio:4/3;background:var(--night);display:flex;align-items:center;justify-content:center;color:var(--sand-2);font-size:14px;overflow:hidden}
 .hfpic img{width:100%;height:100%;object-fit:cover;display:block}
 .hft.new .hfpic img,.hft.prep .hfpic img,.hft.ready .hfpic img,.hft.up .hfpic img{opacity:.55}
+.hft.open{grid-column:1/-1}
+.hft.open .hfpic{aspect-ratio:auto;height:180px}
+.hft.open .hfpic img{object-fit:contain}
 .hfbar{height:4px;background:var(--night)}
 .hfbar[hidden]{display:none}
 .hfbar i{display:block;height:4px;width:0;background:var(--gold)}

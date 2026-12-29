@@ -138,7 +138,7 @@ export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG
   </picture>
   <div class="tag"><b>Voorbeeld</b>${EXNL[HERO_NL].place}<br>${EXNL[HERO_NL].size}</div>
   <div class="copy"><div class="wrap">
-    <h1>Uw grond of woning, van boven.<br><i>Binnen&nbsp;24&nbsp;uur per&nbsp;mail.</i></h1>
+    <h1>Uw grond of woning<br>van boven.<br><i>Binnen&nbsp;24&nbsp;uur per&nbsp;mail.</i></h1>
     <div class="side"><span class="fast">Geen drone · geen plaatsbezoek</span>Een foto vanaf de straat toont gras. Onze 3D-video toont waar de grens loopt, hoe het terrein ligt en welke weg erlangs gaat. Met een feitenfiche waarop bij elk feit de bron staat.
       <div class="btns">${landBtn}${previewBtn}</div>
       <p class="sub">Vlaanderen en Nederland · u betaalt pas na onze controle · prijs in Amerikaanse dollar${IF(`<br>Verkoopt u een huis? <a href="${HOUSE_PAGES.nl}">Wij tonen het ook van binnen</a>, met uw foto's`)}</p></div>
@@ -421,7 +421,7 @@ ${finalCta('zwalm')}`);
     page(HOUSE_PAGES.nl, { title: `Woningfilm: perceel, huis en kamers in één video — ${SITE.name}`, desc, priority: 0.9, image: IMAGES.zwalm.og,
       ld: [service(HOUSE_PAGES.nl, 'Woningfilm, buiten en binnen', desc), houseVideoLd(true), faqLd(houseFaq(true))],
     }, `${phead({ crumb: 'Woningfilm', eyebrow: 'Woningfilm · voor huizen met grond, en elke woning', h1: 'Het perceel, het huis<br><i>en de kamers</i>.', lede: 'Verkoopt u een hoeve, een villa met tuin of een huis met grond? Foto\'s tonen de kamers, een kaart toont het perceel. Deze film toont allebei: eerst het perceel van boven met zijn grens en feiten, dan het huis in 3D, dan van binnen. Gemaakt met uw eigen foto\'s, dus er komt niemand langs.', art: 'zwalm' })}
-<section class="tight"><div class="wrap"><div class="btns">${houseBtn(true)}${previewBtn}</div></div></section>
+<section style="padding:0 0 40px"><div class="wrap"><div class="btns">${houseBtn(true)}${previewBtn}</div></div></section>
 ${houseBody(true, { rest: `<section id="alleen-buiten">
   <div class="wrap prose">
     <div class="eyebrow">Alleen buiten · ${money(HOME)}</div>

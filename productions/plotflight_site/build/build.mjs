@@ -300,7 +300,7 @@ page('/', {
   </picture>
   <div class="tag"><b>Example flyover</b>${placeOf(EX[HERO])}<br>${acresOf(EX[HERO])}</div>
   <div class="copy"><div class="wrap">
-    <h1>Your land or home, from above.<br><i>In your inbox within&nbsp;24&nbsp;hours.</i></h1>
+    <h1>Your land or home<br>from above.<br><i>In your inbox within&nbsp;24&nbsp;hours.</i></h1>
     <div class="side"><span class="fast">No drone · no site visit</span>A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We make a cinematic 3D flyover of your land or home from official map data and email it within 24 hours, with the fact sheet a buyer asks for: every fact with its source.
       <div class="btns"><a class="btn" href="/order?package=land">Order a land video · ${money(LAND.price)}</a>${previewBtn}</div>
       <p class="sub"><a href="/examples">Watch the examples</a> · ${COVERAGE.texas.replace(/:.*/, '')}; elsewhere on request${IF(`<br>Selling a house? <a href="${HOUSE_PAGES.en}">We also film it inside</a>, from your photos`)}</p></div>
@@ -862,7 +862,7 @@ function housePage(l) {
     title: `Real estate video: land, house and rooms in one film — ${SITE.name}`, desc, priority: 0.9, image: IMAGES[lArt(l)].og, date: HOUSE_DATE,
     ld: [serviceLd('House film, outside and inside', desc, HOUSE_PAGES.en), houseVideoLd(false), faqLd(houseFaq(false, COVERAGE.full))],
   }, `${phead({ crumbs: [[null, 'House film']], eyebrow: 'House film · for listings with land, and any home', h1: 'The land, the house<br><i>and the rooms</i>.', lede: `Selling a farmhouse, a ranch or a house on acreage? Photos show the rooms, a map shows the land. This film shows both: the property from above with its boundary and facts, then the house in 3D, then inside. Built from your own photos, so nobody has to visit. It works for a home in town too.`, art: lArt(l) })}
-<section class="tight"><div class="wrap"><div class="btns">${houseBtn(false)}${previewBtn}</div></div></section>
+<section style="padding:0 0 40px"><div class="wrap"><div class="btns">${houseBtn(false)}${previewBtn}</div></div></section>
 ${houseBody(false, { coverage: COVERAGE.full, rest: `<section id="outside-only">
   <div class="wrap two">
     <div class="prose">

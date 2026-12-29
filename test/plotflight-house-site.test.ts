@@ -30,7 +30,7 @@ describe("while the house film is off", () => {
     const h = textOf(readFileSync(`${SITE}/real-estate-flyover-video/index.html`, "utf8")), f = textOf(readFileSync(`${SITE}/free-preview/index.html`, "utf8")), nl = textOf(readFileSync(`${SITE}/nl/gratis-beeld/index.html`, "utf8"));
     expect(h).toContain("It does not go inside"); expect(h).not.toContain("not its architecture up close");
     expect(f).toContain("your land or home from above"); expect(f).toContain("not the inside"); expect(nl).toContain("uw grond of woning van boven");
-    expect(textOf(readFileSync(`${SITE}/index.html`, "utf8"))).toContain("Your land or home, from above.");
+    expect(textOf(readFileSync(`${SITE}/index.html`, "utf8"))).toContain("Your land or home from above.");
   });
 });
 

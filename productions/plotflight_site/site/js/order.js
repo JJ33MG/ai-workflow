@@ -80,6 +80,7 @@
   }
   sel.addEventListener('change', update);
   kit.addEventListener('change', update);
+  if (house) form.elements.photoRights.addEventListener('change', function () { house.classList.remove('err'); document.getElementById('f-house-err').textContent = ''; });
   update();
 
   function show(kind, title, text, withMail, steps) {
@@ -120,7 +121,9 @@
       return;
     }
     if (isHouse() && !form.elements.photoRights.checked) {
-      show('err', T.almost, hd.tick, false);
+      // Said next to the tick itself: it is far below the box on top.
+      house.classList.add('err'); document.getElementById('f-house-err').textContent = hd.tick;
+      house.scrollIntoView({ behavior: 'smooth', block: 'center' });
       form.elements.photoRights.focus({ preventScroll: true });
       return;
     }

@@ -36,7 +36,7 @@ const orderHref = (nl) => `${nl ? '/nl/bestellen' : '/order'}?package=home_insid
 export const houseBtn = (nl, ghost = false) => `<a class="btn${ghost ? ' ghost' : ''}" href="${orderHref(nl)}">${nl ? 'Bestel een woningfilm' : 'Order a house film'} · ${PRICE()}</a>`;
 
 const film = (nl) => { const p = picture(F.poster); return `<video controls preload="none" playsinline poster="${p.src}" width="${p.w}" height="${p.h}" aria-label="${nl ? 'Voorbeeld van een woningfilm: een museumhuis van buiten en binnen, liggend 16:9' : 'Example house film: a museum house, outside and inside, widescreen 16:9'}"><source src="${F.wide}" type="video/mp4"></video>`; };
-const label = (nl) => (nl ? 'Voorbeeld · museumhuis, geen aanbod' : 'Example · a museum house, not a listing');
+const label = (nl) => (nl ? 'Voorbeeld · museumhuis' : 'Example · museum house');
 export const houseVideoLd = (nl) => ({ '@context': 'https://schema.org', '@type': 'VideoObject', name: nl ? 'Voorbeeld van een woningfilm: buiten en binnen' : 'Example house film: outside and inside', description: F.about[nl ? 'nl' : 'en'], thumbnailUrl: SITE.base + F.poster, contentUrl: F.wide, uploadDate: F.made, duration: `PT${F.seconds}S` });
 
 /** The film with what it is and its credits: on the home page, the examples and the house page. */
@@ -203,6 +203,7 @@ export function houseFields(nl) {
           <p>${nl ? 'U hebt nodig: foto\'s van elke kamer en van het huis van buiten. Een plattegrond met maten is niet verplicht.' : 'You need photos of each room and of the house outside. A floor plan with sizes is optional.'}</p>
           <p>${nl ? 'Staan ze al online? Zet dan hierboven de link naar uw advertentie of map.' : 'Already online? Put the link to your listing or cloud folder in the field above.'}</p>
           <label class="check" for="f-rights"><input id="f-rights" name="photoRights" type="checkbox" value="1"><span>${nl ? 'Ik mag deze foto\'s en dit plan gebruiken, en de verkoper gaat akkoord met deze film.' : 'I may use these photos and this plan, and the seller agrees to this film.'}</span></label>
+          <p id="f-house-err" role="alert"></p>
         </div>`;
 }
 
@@ -231,7 +232,7 @@ export function sendBody(nl) {
   };
   const part = (kind, n, h, p, b, accept, many) => `<section class="hfpart" data-kind="${kind}">
           <h2><b>${n}</b>${h}${kind === 'plan' ? ` <small>${t.opt}</small>` : ''}</h2>
-          <p>${p}</p>
+          <p>${p}${kind === 'room' ? ` <a href="#tips">${t.tips}</a>.` : ''}</p>
           <label class="btn${kind === 'plan' ? ' ghost' : ''} hfpick">${b}<input type="file" accept="${accept}"${many ? ' multiple' : ''}></label>
           <div class="hftiles"></div>
         </section>`;
@@ -249,7 +250,7 @@ export function sendBody(nl) {
       </div>
     </div>
     <aside class="aside">
-      <h3>${t.tips}</h3>
+      <h3 id="tips">${t.tips}</h3>
       ${tips(nl)}
       <p>${t.priv} <a href="${nl ? '/nl/privacy' : '/privacy'}">${t.privL}</a></p>
     </aside>

@@ -63,12 +63,12 @@
   }
   function draw(it) {
     var s = it.state;
-    it.box.className = 'hft ' + s;
+    it.box.className = 'hft ' + s + (it.names.hidden ? '' : ' open');
     it.track.hidden = s !== 'up';
     it.line.textContent = s === 'ok' ? T.ok : s === 'up' ? (it.note || T.up(it.pct || 0)) : s === 'prep' ? T.prep : s === 'bad' || s === 'fail' ? it.note : s === 'gone' ? T.removing : T.wait;
     it.acts.textContent = '';
     if (it.kind === 'room' && s !== 'bad' && s !== 'gone') {
-      var b = button('hfroom', it.room || T.name, function () { it.names.hidden = !it.names.hidden; b.setAttribute('aria-expanded', String(!it.names.hidden)); if (!it.names.hidden) chips(it); });
+      var b = button('hfroom', it.room || T.name, function () { it.names.hidden = !it.names.hidden; it.box.classList.toggle('open', !it.names.hidden); b.setAttribute('aria-expanded', String(!it.names.hidden)); if (!it.names.hidden) chips(it); });
       b.setAttribute('aria-expanded', String(!it.names.hidden)); it.acts.appendChild(b);
     }
     if (s === 'fail') it.acts.appendChild(button('hfretry', T.retry, function () { it.tries = 0; it.state = it.blob ? 'ready' : 'new'; draw(it); pump(); }));
