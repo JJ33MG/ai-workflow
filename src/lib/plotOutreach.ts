@@ -185,8 +185,9 @@ const squash = (s: string) => s.replace(/\u0000/g, "").replace(/[\u2018\u2019]/g
 export const quoteOnPage = (quote: string, html: string): boolean => quote.trim().length > 0 && squash(visibleText(html)).includes(squash(quote));
 
 // ------------------------------------------------------------------ the message
-const FOOTER: Record<string, { ad: string; out: string }> = {
-  en: { ad: "This is a commercial message (advertisement).", out: `Unsubscribe with one click: ${UNSUB} or reply "unsubscribe"; we will not e-mail you again.` },
+/** `about`: the page that says who we are and how a stranger can check that (only where it exists in that language). */
+const FOOTER: Record<string, { ad: string; out: string; about?: string }> = {
+  en: { about: `Who we are and how to check us: ${SITE_URL}/about`, ad: "This is a commercial message (advertisement).", out: `Unsubscribe with one click: ${UNSUB} or reply "unsubscribe"; we will not e-mail you again.` },
   nl: { ad: "Dit is een commercieel bericht (reclame).", out: `Afmelden met één klik: ${UNSUB} of antwoord "unsubscribe"; we mailen je dan niet meer.` },
 };
 export const unsubscribeUrl = (token: string) => `${SITE_URL}/u/${encodeURIComponent(token)}`;
@@ -201,7 +202,7 @@ export function buildPlotMessage(o: { to: string; from: string; subject: string;
   const body = o.body.trim().replace(/\n{3,}/g, "\n\n");
   if (o.variant === "own" && !o.own) throw new Error("het eigen beeld van deze mail ontbreekt");   // its words speak of the picture
   const picture = o.variant === "own" ? ownPicture(o.own!, o.mailId) : o.variant === "still" && o.language === "en" ? examplePicture(stillFor(o.region, `${o.subject}\n${body}`)) : null;
-  const text = `${picture ? withCaption(body, picture.caption) : body}\n\n--\n${o.s.senderName}\n${o.s.postalAddress}\n\n${f.ad}\n${f.out.replace(UNSUB, url)}\n`;
+  const text = `${picture ? withCaption(body, picture.caption) : body}\n\n--\n${o.s.senderName}\n${o.s.postalAddress}${f.about ? `\n${f.about}` : ""}\n\n${f.ad}\n${f.out.replace(UNSUB, url)}\n`;
   return {
     from: `"${o.s.senderName.replace(/["\r\n]/g, "")}" <${o.from}>`,
     to: o.to,

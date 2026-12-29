@@ -120,6 +120,7 @@ describe("the message", () => {
     expect(m.subject).not.toMatch(/[\r\n]/);
     expect(m.text).toContain(ADDR);
     expect(m.text).toContain("This is a commercial message (advertisement).");
+    expect(m.text).toContain("Who we are and how to check us: https://plotflight.com/about");   // (Jarne, 29 Dec: it must not look like a scam)
     expect(m.text).toContain("https://plotflight.com/u/tok_1234567890");
     expect(m.text).not.toContain("{{");
     expect(m.headers["List-Unsubscribe"]).toBe("<mailto:hello@plotflight.com?subject=unsubscribe%20tok_1234567890>, <https://plotflight.com/u/tok_1234567890>");

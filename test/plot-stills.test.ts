@@ -83,7 +83,7 @@ describe("the message with the still", () => {
     expect(html.match(/<img/g)).toHaveLength(1);
     expect(html).toMatch(/<img src="cid:bridger@plotflight\.com" width="480" height="270" alt="[^"]+"/);
     expect(html).not.toMatch(/src="http|utm_|<script|<style|background/i);
-    expect([...html.matchAll(/href="([^"]+)"/g)].map((x) => x[1])).toEqual(["https://plotflight.com", "https://plotflight.com/u/tok_1234567890"]);
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((x) => x[1])).toEqual(["https://plotflight.com", "https://plotflight.com/about", "https://plotflight.com/u/tok_1234567890"]);
     expect(m.attachments).toHaveLength(1);
     expect(m.attachments![0]).toMatchObject({ filename: "example-bridger.jpg", cid: "bridger@plotflight.com", contentType: "image/jpeg", contentDisposition: "inline" });
   });
