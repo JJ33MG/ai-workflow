@@ -130,6 +130,25 @@ describe.skipIf(!url)("crash explainer (DB)", async () => {
     await db.crashSendEvent.deleteMany();
   });
 
+  // 29 Dec: OpenStreetMap's law offices ran out; the open list of injury firms comes first, through the same checks.
+  it("takes firms of the open list first, each with its own state, and only after the check of its own site", async () => {
+    const r = await ce.gatherLeads({ states: ["GA", "TX"], deps, max: 1, pf: false, firms: [
+      ["Wills & Trusts PLLC", "willsandtrusts.com", "Dallas", "TX"],
+      ["Elsewhere Injury", "elsewhere.com", "Miami", "FL"],
+      ["Smith Injury Law", "www.smithinjury.com", "Austin", "TX"],
+    ] });
+    expect(r.added).toBe(1);
+    expect(await db.crashLead.findMany()).toMatchObject([{ email: "intake@smithinjury.com", state: "TX", city: "Austin", source: ce.FIRMS_SOURCE, firmName: "Smith Injury Law", timeZone: "America/Chicago" }]);
+    expect(fetched.some((u) => u.includes("elsewhere.com") || u.includes("overpass"))).toBe(false);
+  });
+  it("has a list of thousands of US firms: own sites, a state each, no e-mail address or phone number", () => {
+    const list = ce.usInjuryFirms();
+    expect(list.length).toBeGreaterThan(3000);
+    expect(new Set(list.map((f) => f[1].replace(/^www\./, ""))).size).toBe(list.length);
+    for (const f of list) { expect(f).toHaveLength(4); expect(f[3]).toMatch(/^[A-Z]{2}$/); expect(f[1]).not.toMatch(/(^|\.)(facebook|justia|findlaw|yelp|avvo)\.|@/); }
+    expect(new Set(list.slice(0, 300).map((f) => f[3])).size).toBeGreaterThan(20);
+  });
+
   it("keeps only injury firms with a published role address, respects robots.txt, and is safe to re-run", async () => {
     const r = await ce.gatherLeads({ states: ["TX"], deps });
     expect(r.added).toBe(2);

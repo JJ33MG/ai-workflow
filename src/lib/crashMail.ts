@@ -66,13 +66,17 @@ export function shortFirmName(name: string): string {
     .replace(/\s+[-–—|]\s+.*$/, "")
     .replace(/:\s+.*$/, "")
     .replace(/,?\s+attorneys? at law\b.*$/i, "")
-    .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|p\.?l\.?l?\.?c\.?|llp|l\.?l\.?c\.?|l\.?l\.?p\.?|a\.?p\.?l\.?c\.?|s\.?c\.?|ltd\.?|inc\.?|esq\.?)\s*$/i, "")
+    .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|p\.?l\.?l?\.?c\.?|llp|l\.?l\.?c\.?|l\.?l\.?p\.?|a\.?p\.?l\.?c\.?|s\.?c\.?|ltd\.?|inc\.?|esq\.?|llo)\s*$/i, "")
+    .replace(/,?\s+(a\.?p\.?c\.?|p\.?c\.?|p\.?a\.?)\s*$/i, "")
     .replace(/^the\s+/i, "")
+    // 29 Dec: nobody writes "Hi Facchetti Accident & Injury Lawyers of Burbank team".
+    .replace(/[,\s]+(?:(?:car|auto|truck|motorcycle|wreck|crash|accident|personal|injury|&|and)\s+)+(?:lawyers?|attorneys?|law(?: firm| group)?)\b.*$/i, "")
     .replace(/^law offices? of\s+/i, "")
     .replace(/\s+law (firm|group|office|offices)$/i, "")
+    .replace(/,\s*attorneys?$/i, "")
     .replace(/[,\s]+$/, "")
     .trim();
-  return n.length >= 2 && !/^(law|firm|group|offices?|attorneys?|lawyers?|\s)+$/i.test(n) ? n : full;
+  return n.length >= 2 && !/^(law|firm|group|offices?|attorneys?|lawyers?|injury|accident|personal|car|&|\s)+$/i.test(n) ? n : full;
 }
 
 /** The greeting of a mail: "Hi Doan team,"; a firm known only by its web address is greeted "Hi team,". */

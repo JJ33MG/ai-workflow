@@ -120,6 +120,15 @@ describe("greeting and length of the new mail with real firm names", () => {
     ["Garrett Walker Aycoth & Olson", "Hi Garrett Walker Aycoth & Olson team,"],
     ["TED Law: Accident and Injury Firm", "Hi TED Law team,"],
     ["valegalservices.com", "Hi team,"],
+    ["Facchetti Accident & Injury Lawyers of Burbank", "Hi Facchetti team,"],
+    ["Roman Austin Personal Injury Lawyers", "Hi Roman Austin team,"],
+    ["Mausner Group Injury Lawyers", "Hi Mausner Group team,"],
+    ["Sodoro Daly Shomaker PC LLO", "Hi Sodoro Daly Shomaker team,"],
+    ["Hutzler Law Personal Injury & Car Accident Lawyer Phoenix", "Hi Hutzler Law team,"],
+    ["Aulsbrook Car & Truck Wreck Lawyers", "Hi Aulsbrook team,"],
+    ["Irwin J. Prince, Attorney", "Hi Irwin J. Prince team,"],
+    ["The Le Firm APC", "Hi Le Firm team,"],
+    ["The Injury Law Firm", "Hi The Injury Law Firm team,"],
   ];
   it.each(cases)("%s", (firmName, greeting) => {
     const m = firstMail({ firmName, focus: "motorcycle" }, set);

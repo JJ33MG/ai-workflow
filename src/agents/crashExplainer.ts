@@ -2,7 +2,7 @@
 // data, role addresses only), drafts e-mails (each passes every check, or is rewritten once and else held for Claude's
 // work block; since 22 Dec no review card to Jarne, rule "Autonomy widened"), and sends in small warm-up steps. Nothing leaves while DRY_RUN is on or the send gate is closed (lib/crashSending.ts).
 import { registerApprovalExecutor } from "../lib/approvals.js";
-import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, pfGatherOsmTick, realLeadDeps } from "../lib/crashExplainer.js";
+import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, REVIEW_KIND, approveReviewed, draftEmails, gatherFromSites, gatherLeads, pfGatherOsmTick, realLeadDeps, usInjuryFirms } from "../lib/crashExplainer.js";
 import { tickSampleAb } from "../lib/crashAbTest.js";
 import { draftPfEmails, gatherPfLeads, loadPfSettings } from "../lib/productFailure.js";
 import { db } from "../db.js";
@@ -42,7 +42,7 @@ export const crashExplainerAgent: AgentDefinition = {
     // 17 Dec: without an explicit max, the night does what tomorrow's warm-up needs (lib/crashSending.ts nightlyTargets).
     gather_leads: async (p, { log }) => {
       const max = Number(p.max) || (await nightlyTargets()).gather;
-      const r = await gatherLeads({ max });
+      const r = await gatherLeads({ max, firms: usInjuryFirms() });
       await log.info(`Leads: ${r.added} nieuw${r.pfAdded ? ` (+${r.pfAdded} product failure-verdediger(s))` : ""}, ${r.checked} sites bekeken (doel ${max})`, r);
       return r;
     },

@@ -10,6 +10,8 @@
 //  - orders from the public offer page /crash-explainer, stored and shown on the dashboard, each with the firm's three
 //    confirmations (authorised to share, medical records and needless personal data removed, our terms accepted with
 //    their version); the case files themselves are handled in lib/crashFiles.ts (encrypted, logged, purged).
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { holdForHost } from "./crashBounces.js";
 import { safeFetch } from "./safeFetch.js";
 import { z } from "zod";
@@ -480,7 +482,7 @@ export async function overpassFetch(
   return { ok: false, reason };
 }
 
-type OsmJob = { query: string; country: string; region: string | null };
+type OsmJob = { query: string; country: string; region: string | null; elements?: OsmElement[]; source?: string };
 type GatherResult = { added: number; pfAdded: number; checked: number; skipped: Record<string, number> };
 
 export const SITES_AT_ONCE = 6;
@@ -492,11 +494,21 @@ async function eachLimit<T>(items: T[], limit: number, stop: () => boolean, job:
   }));
 }
 
+/** One firm of the open list: name, website, city, state. */
+export type Firm = [name: string, website: string, city: string, state: string];
+export const FIRMS_SOURCE = "overture";
+/**
+ * US injury firms with a website from Overture Maps Places (29 Dec; open data, CDLA-Permissive 2.0, release 2026-12-16):
+ * OpenStreetMap's law offices were all looked at. A list of sites to look at, nothing more: every firm still passes
+ * checkSite on its own pages before it becomes a lead. Made by src/scripts/crashFirmsBuild.py.
+ */
+export const usInjuryFirms = (): Firm[] => JSON.parse(gunzipSync(readFileSync(new URL("../data/usInjuryFirms.json.gz", import.meta.url))).toString("utf8")) as Firm[];
+
 /** Walks OpenStreetMap law offices job by job (Overpass with fallback) and checks each new site (checkSite). */
 async function walkOsm(jobs: OsmJob[], ctx: SiteCtx, done: (r: GatherResult) => boolean, maxChecked: number, r: GatherResult, atOnce = 1): Promise<GatherResult> {
   for (const job of jobs) {
     if (done(r)) break;
-    const res = await overpassFetch(job.query, ctx.deps.fetchText, ctx.deps.sleep);
+    const res = job.elements ? { ok: true as const, elements: job.elements } : await overpassFetch(job.query, ctx.deps.fetchText, ctx.deps.sleep);
     if (!res.ok) { ctx.skip(res.reason); continue; }
     // 29 Dec: several firms side by side (each its own site), so a night reaches enough of them for the full mail cap.
     await eachLimit(res.elements, atOnce, () => done(r) || r.checked >= maxChecked, async (el) => {
@@ -505,8 +517,8 @@ async function walkOsm(jobs: OsmJob[], ctx: SiteCtx, done: (r: GatherResult) => 
       const site = !web || /^https?:\/\//i.test(web) ? web : `https://${web}`;
       if (!hostOf(site) || ctx.known.has(hostOf(site))) { ctx.skip("bekend of geen site"); return; }
       r.checked++;
-      const region = job.country === "US" ? job.region : (t["addr:province"] ?? t["addr:state"] ?? job.region);
-      const out = await checkSite(site, { name: t.name, tags: t, city: t["addr:city"] ?? null, country: job.country, region, source: "openstreetmap" }, ctx)
+      const region = job.country === "US" ? job.region ?? t["addr:state"] ?? null : (t["addr:province"] ?? t["addr:state"] ?? job.region);
+      const out = await checkSite(site, { name: t.name, tags: t, city: t["addr:city"] ?? null, country: job.country, region, source: job.source ?? "openstreetmap" }, ctx)
         .catch((): false => { ctx.skip("fout bij het nakijken"); return false; });
       if (out === "lead") r.added++;
       if (out === "pf") r.pfAdded++;
@@ -516,12 +528,12 @@ async function walkOsm(jobs: OsmJob[], ctx: SiteCtx, done: (r: GatherResult) => 
 }
 
 /**
- * Finds up to `max` new leads: firms from OpenStreetMap with a website (US states, plus areas in other countries the
+ * Finds up to `max` new leads: first `firms` (usInjuryFirms), then firms from OpenStreetMap with a website (US states, plus areas in other countries the
  * country table allows), checked on their own site (checkSite). Skips firms already stored and addresses that opted
  * out. Safe to re-run. With product failure outreach on (22 Dec), a defense firm among them becomes a PF lead
  * (`pfAdded`, not counted in `added`). `pf` overrides the setting (tests).
  */
-export async function gatherLeads(o: { max?: number; states?: string[]; areas?: string[]; deps?: LeadDeps; pf?: boolean } = {}): Promise<GatherResult> {
+export async function gatherLeads(o: { max?: number; states?: string[]; areas?: string[]; deps?: LeadDeps; pf?: boolean; firms?: Firm[] } = {}): Promise<GatherResult> {
   const deps = o.deps ?? realLeadDeps;
   const max = Math.max(1, Math.min(100, o.max ?? 25));
   const settings = o.states && !o.areas ? null : await loadSettings();
@@ -530,7 +542,9 @@ export async function gatherLeads(o: { max?: number; states?: string[]; areas?: 
   const skipped: Record<string, number> = {};
   const skip = (why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
   const ctx = await siteContext(deps, skip, { pf: o.pf ?? (await pfOn()) });
+  const listed = (o.firms ?? []).filter((f) => states.includes(f[3])).map(([name, website, city, st]) => ({ tags: { name, website, "addr:city": city, "addr:state": st } }));
   const jobs: OsmJob[] = [
+    ...(listed.length ? [{ query: "", country: "US", region: null, elements: listed, source: FIRMS_SOURCE }] : []),
     ...states.map((st) => ({ query: overpassQuery(st), country: "US", region: st as string | null })),
     ...areas.map((a) => ({ query: overpassAreaQuery(a), country: a.split("-")[0], region: a.split("-")[1] ?? null })),
   ];
