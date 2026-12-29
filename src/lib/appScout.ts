@@ -60,7 +60,7 @@ export interface TrackedApp extends Omit<ChartApp, "rank"> { firstSeen: string; 
 export interface Complaint { id: string; name: string; genre: string; url: string; at: string; quotes: string[] }
 export interface AppIdea {
   title: string; pitch: string; feature: string; proofUrl: string; price: string; firstUsers: string;
-  scores: Record<PlaybookStep["id"], number>; potential?: number; vote?: "goed" | "slecht"; voteWhy?: string; why: string; passed: boolean; failed: string[]; at: string;
+  scores: Record<PlaybookStep["id"], number>; potential?: number; /** facts in its text the data does not show */ unconfirmed?: string[]; vote?: "goed" | "slecht"; voteWhy?: string; why: string; passed: boolean; failed: string[]; at: string;
 }
 export interface ScoutState {
   cursor: number; apps: Record<string, TrackedApp>; complaints: Complaint[]; ideas: AppIdea[];

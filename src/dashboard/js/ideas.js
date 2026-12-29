@@ -410,6 +410,7 @@ function appIdeaRow(i) {
     h("p", {}, i.pitch), h("p", {}, h("strong", {}, "Doet één ding: "), i.feature),
     h("p", {}, h("strong", {}, "Eerste gebruikers: "), i.firstUsers), h("p", {}, h("strong", {}, "Prijs: "), i.price, " · ", link(i.proofUrl, "bewijs dat mensen betalen")),
     h("p", { class: "muted" }, `${i.failed.length ? `Viel af op: ${i.failed.join("; ")}. ` : ""}Zwakste punt: ${i.why}`),
+    i.unconfirmed?.length ? h("p", { class: "muted" }, h("strong", {}, "Niet bevestigd: "), i.unconfirmed.join("; ")) : null,
     h("div", { class: "idea-actions" }, why, btn("goed", "Goed idee"), btn("slecht", "Niet goed")));
 }
 

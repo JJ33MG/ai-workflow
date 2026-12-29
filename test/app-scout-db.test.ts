@@ -11,7 +11,7 @@ describe.skipIf(!url)("App-verkenner (database)", async () => {
   const review = { "im:rating": { label: "1" }, title: { label: "Bad" }, content: { label: "It wants my email before I can see anything at all." } };
   const fake = (async (u: string) => Response.json(String(u).includes("customerreviews") ? { feed: { entry: [review] } } : { feed: { entry: [1, 2, 3, 4, 5, 6].map(entry) } })) as unknown as typeof fetch;
   const idea = { title: "Fridge Glance", pitch: "p", feature: "f", proofUrl: "https://apps.apple.com/us/app/id1", price: "€5", firstUsers: "x" };
-  const good = { title: idea.title, oneFeature: 8, newWay: 8, showable: 8, valueFirst: 8, paid: 8, potential: 6, why: "w" };
+  const good = { title: idea.title, oneFeature: 8, newWay: 8, showable: 8, valueFirst: 8, paid: 8, potential: 6, unconfirmed: ["Miljoenen mensen doen dit"], why: "w" };
   const model = (verdict: object) => vi.fn(async (o: { purpose: string }) => (o.purpose === "app_scout_ideas" ? { ideas: [idea] } : { verdicts: [verdict] })) as never;
 
   beforeEach(async () => { await db.setting.deleteMany({ where: { key: APP_STATE_KEY } }); await db.idea.deleteMany({ where: { origin: "app-scout" } }); await db.cost.deleteMany({ where: { agentId: "app-scout" } }); });
@@ -25,6 +25,8 @@ describe.skipIf(!url)("App-verkenner (database)", async () => {
     expect(await think({}, { fetch: fake, json, now })).toEqual({ skipped: "vandaag al nagedacht" });
     expect(json).toHaveBeenCalledTimes(2);
     expect((await appScoutView(now)).ideas[0].passed).toBe(true);
+    // 29 Dec (Jarne: "er mogen nooit fouten gemaakt worden"): what the data does not show is named, never told as fact.
+    expect((await db.idea.findFirstOrThrow({ where: { origin: "app-scout" } })).risks).toContain("Niet bevestigd: Miljoenen mensen doen dit");
   });
   it("stays silent when a step fails, and stops at the cap", async () => {
     const json = model({ ...good, newWay: 3 });
