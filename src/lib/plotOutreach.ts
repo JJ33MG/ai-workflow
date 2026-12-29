@@ -123,12 +123,13 @@ const CLAIMS: [RegExp, string][] = [
 ];
 const NO_DRONE = /\b(without (a |any )?|no |not (from |made with )?(a )?|drone[- ]free|instead of (a )?)(drone)?( (footage|video|flight|pilot))?/gi;
 const LINKS = /\b(?:https?:\/\/|www\.)[^\s)>"\]]+|\b[a-z0-9-]+\.(?:com|net|org|land|io|co|be|eu)\b[^\s)>"\]]*/gi;
-const NUMBER = /\$?\d[\d,]*(?:\.\d+)?/g;
-const plainNumber = (n: string) => n.replace(/[$,]/g, "").replace(/\.0+$/, "");
+export const NUMBER = /\$?\d[\d,]*(?:\.\d+)?/g;
+export const plainNumber = (n: string) => n.replace(/[$,]/g, "").replace(/\.0+$/, "");
 /** Numbers that are ours: the prices, the 24 hours, the kit and the sizes of the bundles and the plan. */
 const PRICES = new Set([...Object.values(BASE_PRICE).map(String), String(KIT_PRICE), ...KIT_PACKAGES.map((k) => String((BASE_PRICE[k] ?? 0) + KIT_PRICE))]);
 const OWN_NUMBERS = new Set(["10", "15", "24", "25"]);
-const words = (s: string) => new Set((s.toLowerCase().match(/\d[\d,.]*\d|\d|[a-zà-ÿ]{4,}/g) ?? []).map((w) => w.replace(/,/g, "")));
+/** The words and numbers a quote must share with the detail it proves. */
+export const words = (s: string) => new Set((s.toLowerCase().match(/\d[\d,.]*\d|\d|[a-zà-ÿ]{4,}/g) ?? []).map((w) => w.replace(/,/g, "")));
 
 /** Everything wrong with a draft (Dutch); empty = its text may be approved. The source pages and the address are checked apart. */
 export function mailIssues(m: { subject: string; body: string; details: unknown }, p: { name: string; country: string; language: string }, s: OutreachSettings): string[] {

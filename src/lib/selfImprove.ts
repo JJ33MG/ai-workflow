@@ -22,7 +22,7 @@ export type Autonomy = "zelf" | "jarne";
 export type Impact = "high" | "medium" | "low";
 export type ItemStatus = "open" | "doing" | "done" | "dropped";
 export const ITEM_STATUSES: ItemStatus[] = ["open", "doing", "done", "dropped"];
-export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader" | "topic";
+export type Source = "seo" | "proposal" | "experiment" | "failure" | "check" | "live" | "kpi" | "idealab" | "crash" | "posting" | "trader" | "topic" | "plotflight";
 
 export interface Finding {
   /** Stable dedupe key, e.g. "seo:mkt-roadgem:h1-missing". */
@@ -612,6 +612,29 @@ export function crashPipelineFindings(c: { dailyBudget: number; approvedWaiting:
     autonomy: "zelf", rule: "Autonomy widened (Jarne, 22 Dec): mailen naar een nieuwe doelgroep zonder hem; Claude leest elk concept",
     impact: "medium", impactWhy: "vastgehouden concepten zijn leads die niet gemaild worden", effort: 1, link: null,
     data: { held: c.heldDrafts },
+  });
+  return out;
+}
+
+/** PlotFlight's mails (Jarne, 29 Dec: always the most a day that is allowed): drafts Claude still has to read, and too few read ones. */
+export function plotflightMailFindings(p: { enabled: boolean; cap: number; approved: number; drafts: number }): Finding[] {
+  const out: Finding[] = [];
+  const common = { source: "plotflight" as const, businessId: "plotflight", autonomy: "zelf" as const, effort: 1 as const, link: null };
+  if (p.drafts > 0) out.push({
+    ...common, key: "plotflight:read-drafts",
+    title: p.drafts === 1 ? "1 PlotFlight-mail wacht op nalezen" : `${p.drafts} PlotFlight-mails wachten op nalezen`,
+    problem: `${p.drafts} concept(en) van de nachtelijke zoeker zijn nog niet gelezen; er vertrekt niets zonder dat`,
+    fix: "In het werkblok elk concept naast de kavelpagina lezen, dan goedkeuren (mails/:id/approve met read: true), verbeteren of schrappen",
+    rule: "Autonomy widened (Jarne, 22 Dec): mailen zonder hem, Claude leest elk concept",
+    impact: "high", impactWhy: "ongelezen concepten zijn mails die vandaag niet vertrekken", data: { drafts: p.drafts },
+  });
+  if (p.enabled && p.approved < p.cap) out.push({
+    ...common, key: "plotflight:drafts-low",
+    title: "PlotFlight: te weinig nagelezen mails voor de volgende verzenddag",
+    problem: `${p.approved} klaar om te vertrekken, ${p.cap} mogen er op de volgende verzenddag weg (${p.drafts} nog te lezen)`,
+    fix: "Eerst de concepten nalezen; zijn er te weinig, de zoeker nog eens starten (POST /api/plotflight/outreach/find { max }) en kijken waarom kantoren afvallen; nooit een controle versoepelen",
+    rule: "Jarne, 29 Dec: altijd het maximaal aantal mails per dag dat mag, gratis",
+    impact: "high", impactWhy: "ongebruikte ruimte in de opwarming komt niet terug", data: { approved: p.approved, cap: p.cap },
   });
   return out;
 }

@@ -1,7 +1,7 @@
-"""Builds src/data/usInjuryFirms.json.gz: US injury firms with a website, from Overture Maps Places (open data,
+"""Builds src/data/usInjuryFirms.json.gz (injury firms) and src/data/usLandFirms.json.gz (land and ranch brokers): US firms with a website, from Overture Maps Places (open data,
 CDLA-Permissive 2.0, https://docs.overturemaps.org). Reads the parquet files over HTTP ranges, nothing large on disk.
 Usage: python3 crashFirmsBuild.py scan <release> <file 0-15> <part> <parts> <outdir>   (several side by side)
-       python3 crashFirmsBuild.py merge <outdir> <out.json.gz>
+       python3 crashFirmsBuild.py merge <outdir> <out.json.gz> [law | land]
 Only the firm's name, website, town and state are kept; no phone, address line, e-mail or person."""
 import collections, glob, gzip, io, json, random, re, sys, time, urllib.request
 from urllib.parse import urlparse
@@ -31,6 +31,16 @@ class Ranges(io.RawIOBase):
     def readinto(self, b): d = self.read(len(b)); b[:len(d)] = d; return len(d)
 
 
+LAND = re.compile(r'\b(land|lands|ranch|ranches|farm|farms|acreage|timber|rural)\b', re.I)
+SELLS = re.compile(r'\b(brokers?|brokerage|realty|real estate|realtors?|propert(y|ies)|land (co|company|group|sales|partners|investments?|holdings|source|store|pros?|team|for sale)|(ranch|farm|acreage) (sales|group|team|company)|auctions?|auctioneers?)\b', re.I)
+NOT = re.compile(r'\b(survey\w*|title|builders?|homes|apartments?|village|estates|community|hoa|engineer\w*|parking|management|storage|law|insurance|mobile|rv)\b', re.I)
+
+
+def wanted(kind, x):
+    if kind == 'land': return x['k'] == 'land' and LAND.search(x['n']) and SELLS.search(x['n']) and not NOT.search(x['n'])
+    return x['k'] == 'law' and ('personal_injury' in x['c'] or re.search(r'injury|accident', x['n'], re.I))
+
+
 def scan(release, i, part, parts, out):
     import pyarrow.parquet as pq
     xml = urllib.request.urlopen(f'{B}?list-type=2&prefix=release/{release}/theme=places/type=place/', timeout=60).read().decode()
@@ -46,20 +56,21 @@ def scan(release, i, part, parts, out):
                 a = (x['addresses'] or [{}])[0]
                 t = x['taxonomy'] or {}
                 cat = ' '.join([x['basic_category'] or '', t.get('primary') or '', *(t.get('alternates') or [])])
-                if x['websites'] and a.get('country') == 'US' and re.search('attorney|_law|legal_service', cat):
-                    f.write(json.dumps(dict(k='law', n=(x['names'] or {}).get('primary') or '', w=x['websites'][0], c=cat, r=a.get('region'), l=a.get('locality'), o=x['operating_status'], f=x['confidence'] or 0)) + '\n')
+                name = (x['names'] or {}).get('primary') or ''
+                kind = 'law' if re.search('attorney|_law|legal_service', cat) else 'land' if 'real_estate' in cat and LAND.search(name) else None
+                if x['websites'] and a.get('country') == 'US' and kind:
+                    f.write(json.dumps(dict(k=kind, n=name, w=x['websites'][0], c=cat, r=a.get('region'), l=a.get('locality'), o=x['operating_status'], f=x['confidence'] or 0)) + '\n')
 
 
 def host(w): return re.sub(r'^www\.', '', (urlparse(w if '://' in w else 'https://' + w).hostname or '').lower())
 
 
-def merge(src, out):
+def merge(src, out, kind='law'):
     rows, seen = {}, collections.Counter()
     for f in sorted(glob.glob(f'{src}/o*.jsonl')):
         for line in open(f):
             x = json.loads(line)
-            if x['k'] != 'law' or 'closed' in (x['o'] or '') or x['f'] < .5: continue
-            if 'personal_injury' not in x['c'] and not re.search(r'injury|accident', x['n'], re.I): continue
+            if 'closed' in (x['o'] or '') or x['f'] < .5 or not wanted(kind, x): continue
             h, st = host(x['w']), (x['r'] or '').replace('US-', '')
             if not re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,}', h) or SHARED.search(h) or not re.fullmatch('[A-Z]{2}', st): continue
             seen[h] += 1
@@ -72,4 +83,4 @@ def merge(src, out):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'scan': scan(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), sys.argv[6])
-    else: merge(sys.argv[2], sys.argv[3])
+    else: merge(*sys.argv[2:5])

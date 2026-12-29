@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } f
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { EXAMPLES, HERO } from './config.mjs';
+import { EXAMPLES, HERO, HERO_NL } from './config.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MASTERS = join(HERE, 'masters');
@@ -23,6 +23,7 @@ const MAX_2560 = 600_000;        // only the 2560 px size (2x laptops) may be he
 const MAX_3200 = 900_000;        // the hero only
 const WIDE = [640, 960, 1280, 1920, 2560];
 const HERO_WIDE = 3200;
+const HEROES = [HERO, HERO_NL];     // the first pictures of / and /nl
 const TALL = [585, 780, 1170];      // phone hero: 390 css px at 1.5x, 2x, 3x
 const TALL_RATIO = 39 / 46;         // the phone hero box (see .hero picture in site.css)
 mkdirSync(OUT, { recursive: true });
@@ -42,9 +43,9 @@ for (const e of EXAMPLES) {
   if (!existsSync(src)) throw new Error(`missing master ${src} for example "${e.slug}"`);
   const { width: W, height: H } = await sharp(src).metadata();
   if (W < 1920 || Math.abs(W / H - 16 / 9) > 0.01) throw new Error(`${src}: a master is 16:9 and at least 1920 wide (is ${W}x${H})`);
-  if (e.slug === HERO && W < HERO_WIDE) throw new Error(`${src}: the hero's master must be ${HERO_WIDE} wide (is ${W}), or a 2x laptop enlarges it`);
+  if (HEROES.includes(e.slug) && W < HERO_WIDE) throw new Error(`${src}: the hero's master must be ${HERO_WIDE} wide (is ${W}), or a 2x laptop enlarges it`);
   const m = (manifest[e.slug] = { master: [W, H], wide: [], tall: [], og: `/img/ex/${e.slug}-og.jpg` });
-  for (const w of [...WIDE, ...(e.slug === HERO ? [HERO_WIDE] : [])].filter((x) => x <= W)) {
+  for (const w of [...WIDE, ...(HEROES.includes(e.slug) ? [HERO_WIDE] : [])].filter((x) => x <= W)) {
     await save(sharp(src).resize({ width: w }), join(OUT, `${e.slug}-${w}.jpg`), w >= 3200 ? MAX_3200 : w >= 2560 ? MAX_2560 : MAX);
     m.wide.push([w, Math.round((w * H) / W)]);
   }
@@ -52,8 +53,8 @@ for (const e of EXAMPLES) {
   const cw = Math.round(H * TALL_RATIO), fx = e.focus?.[0] ?? 0.5;
   const left = Math.max(0, Math.min(W - cw, Math.round(fx * W - cw / 2)));
   const crop = () => sharp(src).extract({ left, top: 0, width: cw, height: H });
-  // only the hero is shown as a portrait (phone home page)
-  for (const w of e.slug !== HERO ? [] : [...new Set([...TALL.filter((x) => x < cw), Math.min(cw, TALL[TALL.length - 1])])]) {
+  // only a hero is shown as a portrait (phone home page)
+  for (const w of !HEROES.includes(e.slug) ? [] : [...new Set([...TALL.filter((x) => x < cw), Math.min(cw, TALL[TALL.length - 1])])]) {
     const buf = await crop().toBuffer();
     await save(sharp(buf).resize({ width: w }), join(OUT, `${e.slug}-p${w}.jpg`));
     m.tall.push([w, Math.round(w / TALL_RATIO)]);

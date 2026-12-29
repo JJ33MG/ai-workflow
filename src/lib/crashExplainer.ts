@@ -487,7 +487,7 @@ type GatherResult = { added: number; pfAdded: number; checked: number; skipped: 
 
 export const SITES_AT_ONCE = 6;
 /** Runs `job` over the items, at most `limit` at once, until the list or `stop` ends it. */
-async function eachLimit<T>(items: T[], limit: number, stop: () => boolean, job: (x: T) => Promise<void>): Promise<void> {
+export async function eachLimit<T>(items: T[], limit: number, stop: () => boolean, job: (x: T) => Promise<void>): Promise<void> {
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (i < items.length && !stop()) await job(items[i++]);

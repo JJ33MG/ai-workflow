@@ -41,7 +41,10 @@ h2 i,h1 i{color:var(--gold)}
 .menu[open] .drop{display:flex}
 .menu .drop{position:absolute;right:0;top:44px;flex-direction:column;background:var(--earth);border:1px solid var(--line);min-width:220px;padding:8px 0;display:none}
 .menu .drop a{padding:12px 18px;font-size:15px}
+.site-head nav .lang{color:var(--sand);font-size:12px;letter-spacing:.08em;padding:12px 4px}
 @media(max-width:820px){.site-head nav .nl{display:none}.menu{display:block}.site-head nav{gap:14px}}
+@media(max-width:374px){.site-head nav{gap:7px}}
+@media(max-width:350px){.site-head .logo span{display:none}}
 
 /* home hero */
 .hero{position:relative;height:100vh;min-height:660px;max-height:980px;overflow:hidden}
@@ -212,6 +215,7 @@ a.card:hover{border-color:var(--gold)}
 .prose ul,.prose ol{margin:12px 0 0 22px}
 .prose li{margin:6px 0}
 .prose strong{color:var(--sand);font-weight:600}
+.two>*{min-width:0}
 .two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:clamp(30px,5vw,80px);align-items:start}
 .aside{position:sticky;top:24px;border:1px solid var(--line);padding:24px;background:var(--earth)}
 .aside h3{font:400 30px/1.1 var(--serif)}

@@ -280,7 +280,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
   const SITE = "productions/plotflight_site/site";
   interface Example { slug: string; live: boolean; kind: string; where: string; region: string; acres: number; size?: string; type: string; title: string; terrain: string; seconds: number; sheet: string | null; wide: string; tall: string; facts: string[][] }
   const cfg = (await import(/* @vite-ignore */ pathToFileURL(resolve("productions/plotflight_site/build/config.mjs")).href)) as {
-    EXAMPLES: Example[]; ALL_EXAMPLES: Example[]; HERO: string; FEATURED: string;
+    EXAMPLES: Example[]; ALL_EXAMPLES: Example[]; HERO: string; HERO_NL: string; FEATURED: string;
     PRICING: { private: { id: string; price: number }[]; kit: { price: number; for: string[] }; plan: { id: string; price: number; count: number }; bundles: { id: string; price: number; count: number }[]; preview: { perDay: number } };
   };
   const pages: Record<string, string> = {};
@@ -346,7 +346,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     const sharp = (await import("sharp")).default;
     const dir = `${SITE}/img/ex`;
     for (const f of readdirSync(dir)) expect(statSync(`${dir}/${f}`).size, f).toBeLessThanOrEqual(/-3200\.jpg$/.test(f) ? 900_000 : /-2560\.jpg$/.test(f) ? 600_000 : 350_000);
-    expect(readdirSync(dir).filter((f) => /-3200\.jpg$/.test(f))).toEqual([`${cfg.HERO}-3200.jpg`]);
+    expect(readdirSync(dir).filter((f) => /-3200\.jpg$/.test(f))).toEqual([cfg.HERO, cfg.HERO_NL].sort().map((s) => `${s}-3200.jpg`));   // the first pictures of / and of /nl
     for (const e of cfg.EXAMPLES) expect((await sharp(`${dir}/${e.slug}-2560.jpg`).metadata()).width, e.slug).toBe(2560);
     const home = pages["/"];
     const hero = home.slice(home.indexOf('<div class="hero">'), home.indexOf('<div class="tag">'));
@@ -583,16 +583,16 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
         expect(f && existsSync(f), `${path} -> ${u}`).toBe(true);
         if (hash) expect(readFileSync(f!, "utf8"), `${path} -> ${u}`).toContain(`id="${hash}"`);
         const pkg = /[?&]package=([a-z0-9]+)/.exec(u)?.[1];
-        if (pkg) expect(pages["/order"], `${path} -> ${u}`).toContain(`<option value="${pkg}"`);
+        if (pkg) expect(pages[path.startsWith("/nl") ? "/nl/bestellen" : "/order"], `${path} -> ${u}`).toContain(`<option value="${pkg}"`);
       }
     }
   });
-  it("header, menu and footer are the same on every page", () => {
+  it("header, menu and footer are the same on every English page (the Dutch ones: plotflight-nl.test.ts)", () => {
     const part = (h: string, tag: string) => h.slice(h.indexOf(`<${tag}`), h.indexOf(`</${tag}>`)).replace(/ aria-current="page"/g, "");
     const head = part(pages["/"], "header"), foot = part(pages["/"], "footer");
     for (const p of ["/how-it-works", "/examples", "/pricing", "/faq", "/order"]) { expect(head).toContain(`href="${p}"`); expect(foot).toContain(`href="${p}"`); }
     expect(foot).toContain('href="/terms"'); expect(foot).toContain('href="/privacy"');
-    for (const [path, html] of Object.entries(pages)) { expect(part(html, "header"), path).toBe(head); expect(part(html, "footer"), path).toBe(foot); }
+    for (const [path, html] of Object.entries(pages).filter(([p]) => !/^\/nl(\/|$)/.test(p))) { expect(part(html, "header"), path).toBe(head); expect(part(html, "footer"), path).toBe(foot); }
   });
   it("every page has its own title and description, one h1, a canonical on plotflight.com and valid JSON-LD", () => {
     const titles = new Set<string>(), descs = new Set<string>();
@@ -642,7 +642,7 @@ describe("the whole built site: variety, sharp images, links, prices (Jarne, 25 
     expect(offers.map((o) => o.price).sort((a, b) => a - b)).toEqual([P.kit.price, ...P.private.map((p) => p.price), P.plan.price, ...P.bundles.map((b) => b.price)].sort((a, b) => a - b));
     // every dollar amount printed on a page is one we can account for (prices, per-video prices, kit sums, the example's value and tax)
     const known = new Set<string>([...P.private, P.plan, ...P.bundles].map((p) => String(p.price)).concat([String(P.kit.price), ...P.bundles.map((b) => String(Math.round((b.price / b.count) * 100) / 100).replace(/\.(\d)$/, ".$10")), "0", "465,650", "5,350", "5,760"]));
-    for (const [path, html] of Object.entries(pages)) for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/\$(\d{1,3}(?:,\d{3})+|\d+(?:\.\d\d)?)/g)) expect(known.has(m[1]), `${path}: $${m[1]}`).toBe(true);
+    for (const [path, html] of Object.entries(pages)) for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/^[\s\S]*$/, (h) => (/^\/nl(\/|$)/.test(path) ? h.replace(/(\$\d+),(\d\d)\b/g, "$1.$2") : h)).matchAll(/\$(\d{1,3}(?:,\d{3})+|\d+(?:\.\d\d)?)/g)) expect(known.has(m[1]), `${path}: $${m[1]}`).toBe(true);
   });
   it("the form's limits fit the server's, and every country it offers is accepted", () => {
     const order = pages["/order"];

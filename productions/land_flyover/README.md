@@ -341,7 +341,7 @@ python3 be_order.py --lat 50.8807 --lon 3.7258 --out out/be_x/                  
 python3 be_order.py --capakey <key> --out out/be_home_<town>/ --public-sample           # a home we publish
 python3 be_order.py --capakey 45027B0059/00B000 --out out/be_zwalm_meadow/ --film       # the full order (videos, QA)
 python3 be_order.py --capakey <key> --out out/be_home_<town>/ --public-sample --buildings --film    # a home, its street raised from laser heights
-python3 hero_photo.py be_zwalm_meadow out/be_zwalm_meadow/hero_3200.jpg --r 7 --pitch 62 --az 205 --fill 0.06
+python3 hero_photo.py be_zwalm_meadow out/be_zwalm_meadow/hero_3200.jpg --r 7 --pitch 62 --az 205 --fill 0.1 --line 2.5 --rim 0.6 --line-gold 1   # 29 Dec, Jarne: clearer line
 python3 test_be_flanders.py
 ```
 

@@ -51,7 +51,7 @@ export async function renderPlotflight() {
           ? h("table", { class: "table" },
             h("thead", {}, h("tr", {}, ...["Wanneer", "Klant", "Pakket", "Plaats", "Bron", "Staat"].map((t) => h("th", {}, t)))),
             h("tbody", {}, ...orders.map((x) => h("tr", {},
-              h("td", {}, stamp(x.at)), h("td", {}, `${x.name} · ${x.email}`), h("td", {}, `${PACKAGES[x.package] ?? x.package}${x.kit ? " + kit" : ""}`),
+              h("td", {}, stamp(x.at)), h("td", {}, `${x.name} · ${x.email}`), h("td", {}, `${PACKAGES[x.package] ?? x.package}${x.kit ? " + kit" : ""}${x.lang === "nl" ? " · Nederlandse site" : ""}`),
               h("td", {}, `${x.address}${x.county ? `, ${x.county}` : ""} (${x.country})`), h("td", {}, sourceText(x.source)), h("td", {}, STATE[x.status] ?? x.status)))))
           : h("p", { class: "flush muted" }, "Nog geen bestellingen. Elke nieuwe bestelling komt hier en als één kort bericht naar jou; Claude kijkt het perceel na en mailt de klant.")),
       mails);

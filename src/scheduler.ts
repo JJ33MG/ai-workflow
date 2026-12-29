@@ -82,6 +82,8 @@ const BEFORE_MARKETING: ScheduleEntry[] = [
   // other ticks already use, so the site strategists keep their free night minutes.
   { cron: "10-59/20 * * * *", agentId: "plotflight", type: "read_inbox", label: "Elke 20 minuten: mailbox hello@plotflight.com testen, bounces, afmeldingen en antwoorden lezen", staleAfterMin: 90 },
   { cron: "1-59/5 * * * *", agentId: "plotflight", type: "send_tick", label: "Elke 5 minuten: PlotFlight-mails volgens de eigen opwarmcurve (werkdagen, werkuren van de ontvanger)", staleAfterMin: 30 },
+  // Jarne, 29 Dec: always the most mails a day that are allowed. An hour before Crash Explainer's search, never at the same time.
+  { cron: "23 1 * * 1-5", agentId: "plotflight", type: "find_prospects", label: "Werkdagen om 01:23: PlotFlight zoekt grondmakelaars met een kavel zonder video en zet concepten klaar (Claude leest elk concept)", staleAfterMin: 4 * 24 * 60 },
   // Every agent learns (Jarne, 15 Dec): the RoamGem growth strategist on the shared learning loop; proposes, never spends or posts.
   { cron: "23 5 * * *", agentId: "roamgem-growth", type: "growth_daily", label: "Elke dag om 05:23: RoamGem-KPI's, tests bijwerken, onderzoek met bronnen, strategie bijwerken", staleAfterMin: 26 * 60 },
   { cron: "13 6 * * 1,4", agentId: "roamgem-growth", type: "growth_propose", label: "Maandag en donderdag om 06:13: hoogstens één groeitest voorstellen (max 2 per week)", staleAfterMin: 5 * 24 * 60 },

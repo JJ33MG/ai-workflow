@@ -1,7 +1,7 @@
 // 22 Dec (audit): the Verbeterlijst missed obvious problems the audit found by hand. Six pure finders, each tested here.
 import { describe, expect, it } from "vitest";
 import {
-  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, proposalFindings, quietChannelFindings, reconcile, traderIdleFindings, uploadWarningFindings, vanishedUploadFindings,
+  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, plotflightMailFindings, proposalFindings, quietChannelFindings, reconcile, traderIdleFindings, uploadWarningFindings, vanishedUploadFindings,
 } from "../src/lib/selfImprove.js";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -70,6 +70,15 @@ describe("Verbeterlijst: trader and Crash Explainer", () => {
     expect(f[0].problem).toMatch(/25/);
     expect(crashPipelineFindings({ dailyBudget: 20, approvedWaiting: 30, newLeads: 20, heldDrafts: 0 })).toEqual([]);
     expect(crashPipelineFindings({ dailyBudget: 0, approvedWaiting: 0, newLeads: 0, heldDrafts: 0 })).toEqual([]);
+  });
+
+  it("PlotFlight drafts that wait for Claude, and fewer checked mails than the next sending day may send", () => {
+    const f = plotflightMailFindings({ enabled: true, cap: 8, approved: 3, drafts: 5 });
+    expect(f.map((x) => x.key)).toEqual(["plotflight:read-drafts", "plotflight:drafts-low"]);
+    expect(f[0]).toMatchObject({ title: "5 PlotFlight-mails wachten op nalezen", autonomy: "zelf", businessId: "plotflight" });
+    expect(f[1].problem).toMatch(/3.*8/);
+    expect(plotflightMailFindings({ enabled: true, cap: 8, approved: 8, drafts: 0 })).toEqual([]);
+    expect(plotflightMailFindings({ enabled: false, cap: 8, approved: 0, drafts: 1 }).map((x) => x.key)).toEqual(["plotflight:read-drafts"]);
   });
 });
 

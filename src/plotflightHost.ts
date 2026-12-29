@@ -10,7 +10,7 @@ import { agentLogger } from "./lib/logger.js";
 import { urgent } from "./lib/notify.js";
 import { config } from "./config.js";
 import { VISITS_KEY, type VisitLog, addVisit, readVisit, visitSummary } from "./lib/plotflightVisits.js";
-import { type DeliveredFile, type MailParts, type PayLinks, PAY_LINK_KEYS, confirmEmail, deliveryEmail, orderReceivedEmail, payLinkFor, priceOf, sitePathFor, validateOrder, type PlotOrder } from "./lib/plotflight.js";
+import { type DeliveredFile, type MailParts, type PayLinks, PAY_LINK_KEYS, confirmEmail, deliveryEmail, isDutchForm, orderReceivedEmail, payLinkFor, priceOf, sitePathFor, validateOrder, type PlotOrder } from "./lib/plotflight.js";
 
 export const PLOTFLIGHT_HOSTS = (process.env.PLOTFLIGHT_HOSTS ?? "plotflight.com").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 export const SITE_DIR = path.resolve("productions/plotflight_site/site");
@@ -191,13 +191,13 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
   app.get(/^\/plotflight(\/.*)?$/, (req, res, next) => sendSite(req.path.replace(/^\/plotflight/, "") || "/", res, next, true));
 
   app.post("/api/plotflight/orders", express.json({ limit: "20kb" }), async (req, res) => {
-    const check = validateOrder(req.body);
+    const check = validateOrder(req.body), nl = isDutchForm(req.body);
     if (!check.ok) { if (check.spam) { res.json({ ok: true }); return; } res.status(400).json({ ok: false, error: check.error }); return; }
-    if (!allow(req.ip ?? "?")) { res.status(429).json({ ok: false, error: "Too many orders from here; please email hello@plotflight.com." }); return; }
+    if (!allow(req.ip ?? "?")) { res.status(429).json({ ok: false, error: nl ? "Er komen te veel aanvragen vanaf dit adres. Mail ons op hello@plotflight.com." : "Too many orders from here; please email hello@plotflight.com." }); return; }
     if (check.order.package === "preview") {
       const day = new Date().toISOString().slice(0, 10);
       const today = (await plotflightOrders()).filter((x) => x.package === "preview" && x.at.slice(0, 10) === day && !/@example\.com$/i.test(x.email)).length;
-      if (today >= PREVIEWS_PER_DAY) { res.status(429).json({ ok: false, error: "Today's free previews are taken. Please try again tomorrow, or order the video: you only pay once we confirm we can make it." }); return; }
+      if (today >= PREVIEWS_PER_DAY) { res.status(429).json({ ok: false, error: nl ? "De gratis beelden van vandaag zijn op. Probeer het morgen opnieuw, of bestel de video: u betaalt pas nadat we bevestigd hebben dat we hem kunnen maken." : "Today's free previews are taken. Please try again tomorrow, or order the video: you only pay once we confirm we can make it." }); return; }
     }
     const order: StoredOrder = { ...check.order, id: `pf_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), status: /@plotflight\.com$/i.test(check.order.email) ? "test" : "new" };
     await updateSetting<StoredOrder[]>(ORDERS_KEY, (cur) => [...(cur ?? []), order].slice(-500));
@@ -208,7 +208,7 @@ export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
     if (order.status !== "test") {
       await agentLogger("marketing").info(`PlotFlight: nieuwe bestelling ${order.id} (${order.package}, ${order.country})`);
       // A new order is money on its way: one short message to Jarne (no personal details beyond the place and package).
-      await urgent(`PlotFlight: ${order.package === "preview" ? "gratis voorproefje gevraagd" : "nieuwe bestelling"} (${order.package}${order.kit ? " + kit" : ""}, ${order.country}${order.county ? `, ${order.county}` : ""}). Claude controleert het perceel en mailt de klant.`, { kind: "plotflight-order" }).catch(() => undefined);
+      await urgent(`PlotFlight: ${order.package === "preview" ? "gratis voorproefje gevraagd" : "nieuwe bestelling"} (${order.package}${order.kit ? " + kit" : ""}, ${order.country}${order.county ? `, ${order.county}` : ""}). Claude controleert het perceel en mailt de klant${nl ? " in het Nederlands" : ""}.`, { kind: "plotflight-order" }).catch(() => undefined);
     }
     const mail = await sendCustomerMail(order.email, orderReceivedEmail(order)).catch((e: Error) => ({ sent: false, reason: e.message }));
     await noteMail(order.id, "received", mail);

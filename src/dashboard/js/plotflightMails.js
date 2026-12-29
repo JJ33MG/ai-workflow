@@ -15,12 +15,24 @@ function status(v) {
 
 const half = (x) => `${x.sent} verstuurd, ${x.replies} ${x.replies === 1 ? "antwoord" : "antwoorden"}`;
 
+/** What the nightly finder did last (lib/plotFeed.ts) and why the other firms fell off. */
+function feedPart(f) {
+  const drops = Object.entries(f?.drops ?? {}).sort((a, b) => b[1] - a[1]);
+  return h("div", {},
+    h("h3", { style: "margin-top:18px" }, "Gevonden vannacht"),
+    h("p", { class: "flush" }, f
+      ? `${f.added} van ${f.target} gezochte concepten klaargezet, ${f.checked} sites bekeken, €${(f.costCents / 100).toFixed(3)} · ${stamp(f.at)}${f.stopped ? ` · gestopt: ${f.stopped}` : ""}`
+      : "Er is nog niet gezocht. Dat gebeurt op werkdagen om 01:23."),
+    drops.length ? fold("pf-feed", `Waarom ${drops.reduce((n, [, x]) => n + x, 0)} andere kantoren afvielen`, "", h("ul", {}, ...drops.map(([why, n]) => h("li", {}, `${why}: ${n}`)))) : null,
+    h("div", { class: "actions" }, button("🔎 Zoek er nu 10", "find", { max: 10 })));
+}
+
 export function mailsBlock(v) {
   const t = v.totals, m = v.mailbox;
   const inbox = v.inbox.filter((x) => x.kind !== "auto_reply" || !x.handledAt);
   return h("div", { class: "panel" },
     h("h2", {}, "Mails ", status(v)),
-    h("p", { class: "flush muted" }, `Koude mails van ${m.address} naar grondmakelaars en makelaars in de VS. Claude schrijft en leest elke mail; er vertrekt er hoogstens één per ronde, in hun werkuren.`),
+    h("p", { class: "flush muted" }, `Koude mails van ${m.address} naar grondmakelaars en makelaars in de VS. Claude leest elke mail voor ze vertrekt; er vertrekt er hoogstens één per ronde, in hun werkuren.`),
     v.reasons.length
       ? h("div", {}, h("p", { class: "flush" }, v.status === "off" ? "Staat uit. Ook nodig voor de eerste mail:" : "Wacht op:"), h("ul", {}, ...v.reasons.map((r) => h("li", {}, r))))
       : h("p", { class: "flush" }, v.status === "off" ? "Alles is klaar; alleen de schakelaar staat uit." : "Niets blokkeert het verzenden."),
@@ -42,7 +54,8 @@ export function mailsBlock(v) {
         h("p", { class: "flush", style: "white-space:pre-wrap;overflow-wrap:anywhere" }, x.text || "(geen leesbare tekst: open de mail in Gmail)"),
         x.handledAt ? h("p", { class: "flush muted" }, `Afgehandeld ${ago(x.handledAt)}`) : h("div", { class: "actions" }, button("✓ Afgehandeld", `inbox/${encodeURIComponent(x.id)}/handled`)))))
       : h("p", { class: "flush muted" }, "Nog geen antwoorden. Elk bericht dat de Brain niet herkent, komt hier ook en blijft ongelezen in Gmail."),
-    fold("pf-mails", `Concepten en wachtrij (${v.mails.length})`, "wat Claude schreef, met de bron van elk detail",
+    feedPart(v.feed),
+    fold("pf-mails", `Concepten en wachtrij (${v.mails.length})`, "de tekst, met de bron van elk detail",
       ...(v.mails.length ? v.mails.map((x) => h("div", { class: "card" },
         h("p", { class: "flush" }, h("strong", {}, MAIL[x.status] ?? x.status), ` · ${x.name} · ${x.to} · bij hen ${x.local}`),
         x.issues.length ? h("ul", {}, ...x.issues.map((i) => h("li", {}, i))) : null,

@@ -25,7 +25,7 @@ import {
   type CheckInput, type CrashInput, type Finding, IMPROVER_KPIS, type Item, type ItemStatus, ITEM_STATUSES, type JarneDoc, type Precedent, checkFindings, crashFindings, cut,
   calibrationFindings, digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
   manualLeverFindings, precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings, topicFindings,
-  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, quietChannelFindings, traderIdleFindings, uploadWarningFindings, vanishedUploadFindings,
+  checkFailureFindings, crashPipelineFindings, plotflightMailFindings, cutOffJsonFindings, fromLiveAgents, quietChannelFindings, traderIdleFindings, uploadWarningFindings, vanishedUploadFindings,
 } from "../lib/selfImprove.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { SITES, type Audit, loadProposals } from "./siteMarketing.js";
@@ -221,6 +221,10 @@ async function opsFindings(now: Date): Promise<Finding[]> {
       db.crashEmail.count({ where: { status: { in: ["draft", "pf_draft"] } } }),
     ]);
     out.push(...crashPipelineFindings({ dailyBudget: budget.total, approvedWaiting, newLeads, heldDrafts }));
+  }
+  if (isActiveBusiness("plotflight")) {
+    const { loadOutreach, sendingStock } = await import("../lib/plotSending.js");
+    out.push(...plotflightMailFindings({ enabled: (await loadOutreach()).enabled, ...await sendingStock(now) }));
   }
   return out;
 }

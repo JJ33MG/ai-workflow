@@ -38,6 +38,14 @@ describe("PlotFlight mails block", () => {
     expect(all(b).some((n) => n.tag === "img")).toBe(false);
     expect(all(b).some((n) => n.tag === "a" && !/^https:/.test(n.attrs.href))).toBe(false);
   });
+  it("shows what the finder did last night and why the others fell off", () => {
+    const feed = { at: new Date().toISOString(), target: 12, added: 7, checked: 80, calls: 9, costCents: 0.9, drops: { "heeft al een video": 21, "site niet bereikbaar": 30 }, stopped: "tijd op na 45 minuten" };
+    const t = mailsBlock(view({ feed })).textContent;
+    expect(t).toMatch(/Gevonden vannacht/);
+    expect(t).toMatch(/7 van 12.*80 sites.*tijd op na 45 minuten/s);
+    expect(t).toMatch(/site niet bereikbaar: 30.*heeft al een video: 21/s);
+    expect(mailsBlock(view()).textContent).toMatch(/nog niet gezocht/);
+  });
   it("shows the half with and without the picture, and the caption that goes along", () => {
     const v = view({ ab: { still: { sent: 6, replies: 1 }, plain: { sent: 5, replies: 0 } } }) as { mails: object[] };
     v.mails = v.mails.map((m) => ({ ...m, variant: "still", caption: "Example of another property: 15 acres in Blanco County, Texas." }));

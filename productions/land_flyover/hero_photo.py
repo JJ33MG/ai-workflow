@@ -34,7 +34,7 @@ def build_dir(scene):
 
 def query(a):
     q = dict(fmt='land', clean=1, still=1, hero=1, aa=1, an=16, hr=a.r, hp=a.pitch, hth=a.az, hfov=a.fov, htx=a.tx, hty=a.ty, ve=a.ve,
-             og=a.glow, ow=a.line, oe=a.rim, of=a.fill, sh=a.shade, hz=a.haze, hzn=a.haze_near, hzf=a.haze_far)
+             og=a.glow, ow=a.line, oe=a.rim, of=a.fill, olg=a.line_gold, sh=a.shade, hz=a.haze, hzn=a.haze_near, hzf=a.haze_far)
     return ''.join(f'&{k}={v}' for k, v in q.items())
 
 
@@ -46,6 +46,7 @@ def main():
     ap.add_argument('--fov', type=float, default=22); ap.add_argument('--tx', type=float, default=0); ap.add_argument('--ty', type=float, default=0)
     ap.add_argument('--ve', type=float, default=1.0)
     ap.add_argument('--line', type=float, default=1.4, help='outline width (1 = the film)'); ap.add_argument('--glow', type=float, default=0.1)
+    ap.add_argument('--line-gold', type=float, default=0, help='0 = the cream line, 1 = golden yellow (next to pale roads)')
     ap.add_argument('--rim', type=float, default=0.35, help='dark rim beside the line'); ap.add_argument('--fill', type=float, default=0.1)
     ap.add_argument('--shade', type=float, default=0.5, help='relief shading from the height model (0 = only the photo)')
     ap.add_argument('--haze', type=float, default=0.55, help='distance haze at full strength'); ap.add_argument('--haze-near', type=float, default=1.0)

@@ -4,8 +4,9 @@ import { PREVIEWS } from './previews.mjs';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, EXAMPLES, REGIONS, HERO, FEATURED, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
+import { SITE, EXAMPLES, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
+import { buildNl } from './nl.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.PF_SITE || join(HERE, '..', 'site'); // PF_SITE: see images.mjs
@@ -80,20 +81,27 @@ const NAV = [
   ['/faq', 'FAQ'],
 ];
 
+// The pages that exist in English and in Dutch (nl.mjs): each names the other for search engines.
+const TWINS = [['/', '/nl'], ['/order', '/nl/bestellen'], ['/free-preview', '/nl/gratis-beeld'], ['/terms', '/nl/voorwaarden'], ['/privacy', '/nl/privacy']];
+const hreflang = (path) => {
+  const t = TWINS.find((x) => x.includes(path));
+  return t ? [['en', t[0]], ['nl', t[1]], ['x-default', t[0]]].map(([l, p]) => `<link rel="alternate" hreflang="${l}" href="${SITE.base}${p}">\n`).join('') : '';
+};
+
 const ORG = { '@type': 'Organization', name: SITE.name, url: SITE.base + '/', email: SITE.email };
 
-function head({ title, desc, path, ld = [], image = IMAGES[HERO].og, noindex = false }) {
+function head({ title, desc, path, ld = [], image = IMAGES[HERO].og, noindex = false, lang = 'en' }) {
   const url = SITE.base + (path === '/' ? '/' : path);
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="${SITE.name}">
+${noindex ? '' : hreflang(path)}<meta property="og:type" content="website">
+${lang === 'nl' ? '<meta property="og:locale" content="nl_BE">\n' : ''}<meta property="og:site_name" content="${SITE.name}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}">
@@ -110,7 +118,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 ${ld.map(jsonld).join('\n')}
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>`;
+<a class="skip" href="#main">${lang === 'nl' ? 'Naar de inhoud' : 'Skip to content'}</a>`;
 }
 
 function header(path) {
@@ -118,7 +126,7 @@ function header(path) {
   const drop = [['/', 'Home'], ...NAV, ['/order', 'Order']].map(([h, t]) => `<a href="${h}">${t}</a>`).join('');
   return `<header class="site-head"><div class="wrap">
   <a class="logo" href="/" aria-label="${SITE.name} home"><i></i><span>${SITE.name}</span></a>
-  <nav aria-label="Main">${links}<a class="order" href="/order"${path === '/order' ? ' aria-current="page"' : ''}>Order</a>
+  <nav aria-label="Main">${links}<a class="lang" href="/nl" hreflang="nl" lang="nl" aria-label="Nederlands">NL</a><a class="order" href="/order"${path === '/order' ? ' aria-current="page"' : ''}>Order</a>
   <details class="menu"><summary>Menu</summary><div class="drop">${drop}</div></details></nav>
 </div></header>`;
 }
@@ -141,11 +149,11 @@ function footer() {
 
 function page(path, meta, body, { scripts = '' } = {}) {
   const html = `${head({ ...meta, path })}
-${header(path)}
+${(meta.header ?? header)(path)}
 <main id="main">
 ${body}
 </main>
-${footer()}
+${(meta.footer ?? footer)()}
 <script src="/js/source.js" defer></script>
 <script src="/js/count.js" defer></script>
 ${scripts}
@@ -155,7 +163,7 @@ ${scripts}
   const file = path === '/' ? join(ROOT, 'index.html') : path.endsWith('.html') ? join(ROOT, path) : join(ROOT, path, 'index.html');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
-  if (!meta.noindex) pages.push({ path, priority: meta.priority ?? 0.7 });
+  if (!meta.noindex) pages.push({ path, priority: meta.priority ?? 0.7, date: meta.date });
 }
 
 const phead = ({ crumbs = [], eyebrow, h1, lede, art = RING[0] }) => `<div class="phead">
@@ -898,11 +906,14 @@ for (const p of PREVIEWS) {
 page('/404.html', { title: `Page not found — ${SITE.name}`, desc: 'This page does not exist.', noindex: true }, `${phead({ eyebrow: '404', h1: 'Off the <i>map</i>.', lede: 'This page does not exist. Try the home page, the example videos or the order form.', art: art('watauga') })}
 <section class="tight"><div class="wrap"><div class="btns"><a class="btn" href="/">Home</a><a class="btn ghost" href="/examples">Examples</a><a class="btn ghost" href="/order">Order</a></div></div></section>`);
 
+// ---------- the Dutch pages ----------
+buildNl({ page, exImg, tallSet, posterOf, IMAGES, EX, faqLd, ORG });
+
 // ---------- sitemap, robots, favicon ----------
 const today = '2026-12-26';
 writeFileSync(join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${pages.map((p) => `  <url><loc>${SITE.base}${p.path === '/' ? '/' : p.path}</loc><lastmod>${today}</lastmod><priority>${p.priority.toFixed(1)}</priority></url>`).join('\n')}
+${pages.map((p) => `  <url><loc>${SITE.base}${p.path === '/' ? '/' : p.path}</loc><lastmod>${p.date ?? today}</lastmod><priority>${p.priority.toFixed(1)}</priority></url>`).join('\n')}
 </urlset>
 `);
 // the sample sheets: only those of the examples that are on (build/sheets/<slug>.pdf holds them all)

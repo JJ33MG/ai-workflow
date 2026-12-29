@@ -21,6 +21,8 @@ import { safeFetch } from "./safeFetch.js";
 
 export const OUTREACH_KEY = "plotflight.outreach";
 export const STATE_KEY = "plotflight.outreachState";
+/** What the nightly finder (lib/plotFeed.ts) did last and which sites it has seen. */
+export const FEED_KEY = "plotflight.feed";
 const ORDERS_KEY = "plotflight.orders";
 const DAY = 86_400_000;
 export const INBOX_MAX_AGE_MS = 3 * 3_600_000;
@@ -182,7 +184,7 @@ export async function addProspect(b: Record<string, unknown>): Promise<Result<{ 
   return { ok: true, id: row.id };
 }
 
-const isSuppressed = async (email: string) =>
+export const isSuppressed = async (email: string) =>
   // Read-only look at Crash Explainer's list too: someone who asked us to stop means us, whatever the business.
   Boolean((await db.plotSuppression.findUnique({ where: { email } })) ?? (await db.crashSuppression.findUnique({ where: { email } })));
 const customerOrder = async (email: string) =>
@@ -218,7 +220,7 @@ export async function dropMail(id: string): Promise<Result<object>> {
 
 // ---- the checks with a network
 export type PageFetch = (url: string) => Promise<string | null>;
-const UA = "PlotFlightBot/0.1 (+https://plotflight.com; respects robots.txt)";
+export const UA = "PlotFlightBot/0.1 (+https://plotflight.com; respects robots.txt)";
 /** One public page, only where robots.txt allows it; null when it cannot be read. */
 export const realPage: PageFetch = async (url) => {
   const get = async (u: string, maxBytes: number) => { const r = await safeFetch(u, { headers: { "user-agent": UA }, maxBytes, truncate: true }); return { ok: r.ok, status: r.status, body: r.body.toString("utf8") }; };
@@ -231,17 +233,24 @@ export const realPage: PageFetch = async (url) => {
 };
 export interface CheckDeps { mx?: MxLookup; page?: PageFetch }
 
+/** Domains that hard-bounced a mail of ours: never tried again. */
+export const plotBouncedDomains = async () =>
+  new Set((await db.plotSendEvent.findMany({ where: { kind: "hard_bounce", recipient: { not: null } }, select: { recipient: true } })).map((r) => domainOfEmail(r.recipient!)));
+/** Is this address really shown (not hidden) on this page of their own site, and may we use it? Null = yes. */
+export function publishedIssue(html: string, url: string, email: string): string | null {
+  const seen = addressesOnPage(html, url).find((a) => a.email === email);
+  if (!seen || scoreAddress([{ where: seen.where, contactPage: /contact/i.test(url) }]) < ADDRESS_MIN_SCORE) return "het adres staat niet zichtbaar op de opgegeven pagina van hun eigen site";
+  return hasNoSolicitNotice(visibleText(html)) ? "hun pagina vraagt om geen ongevraagde mails te sturen" : null;
+}
+
 /** The address: syntax, MX, no bounced domain, and really published (not hidden) on their own page. Null = fine. */
 async function addressCheck(p: WithProspect["prospect"], o: CheckDeps, now: Date): Promise<string | null> {
-  const bounced = new Set((await db.plotSendEvent.findMany({ where: { kind: "hard_bounce", recipient: { not: null } }, select: { recipient: true } })).map((r) => domainOfEmail(r.recipient!)));
-  const v = await verifyAddress(p, { mx: o.mx, bouncedDomains: bounced });
+  const v = await verifyAddress(p, { mx: o.mx, bouncedDomains: await plotBouncedDomains() });
   let why = v.ok ? null : v.reason;
   if (v.ok) {
     const html = await (o.page ?? realPage)(p.sourceUrl);
     if (html === null) return "de pagina met het adres is nu niet te lezen (site of robots.txt)";
-    const seen = addressesOnPage(html, p.sourceUrl).find((a) => a.email === p.email);
-    if (!seen || scoreAddress([{ where: seen.where, contactPage: /contact/i.test(p.sourceUrl) }]) < ADDRESS_MIN_SCORE) why = "het adres staat niet zichtbaar op de opgegeven pagina van hun eigen site";
-    else if (hasNoSolicitNotice(visibleText(html))) why = "hun pagina vraagt om geen ongevraagde mails te sturen";
+    why = publishedIssue(html, p.sourceUrl, p.email);
   } else if (!v.permanent) return v.reason;
   await db.plotProspect.update({ where: { id: p.id }, data: { verifiedAt: now, verifyNote: why ?? "ok", ...(v.ok && v.mailHost ? { mailHost: v.mailHost } : {}) } });
   return why;
@@ -326,6 +335,15 @@ export async function budget(now = new Date()): Promise<{ day: number; cap: numb
   ]);
   const day = warmupDay(past.map((r) => r._count._all)), cap = warmupCap(day);
   return { day, cap, used, left: Math.max(0, cap - used) };
+}
+
+/** What the finder works for: the cap of the next sending day (today when nothing left yet), and the mails that wait for it. */
+export async function sendingStock(now = new Date()): Promise<{ cap: number; approved: number; drafts: number }> {
+  const [days, approved, drafts] = await Promise.all([
+    db.plotMail.groupBy({ by: ["sendDay"], where: { sentAt: { not: null }, sendDay: { lte: sendingDay(now) } }, _count: { _all: true }, orderBy: { sendDay: "asc" } }),
+    db.plotMail.count({ where: { status: "approved" } }), db.plotMail.count({ where: { status: "draft" } }),
+  ]);
+  return { cap: warmupCap(warmupDay(days.map((r) => r._count._all))), approved, drafts };
 }
 
 /** Did the mail certainly not leave? Only then may it go back in the queue; a connection lost mid-message may have sent it. */
@@ -521,7 +539,7 @@ export async function mailboxRound(o: { now?: Date; digest: (t: string) => Promi
 
 // ------------------------------------------------------------------ dashboard
 export async function outreachView(now = new Date()) {
-  const [settings, st, reasons, today, queue, open, stuck, inbox, waiting, suppressed, events, prospects, known, tested, answers] = await Promise.all([
+  const [settings, st, reasons, today, queue, open, stuck, inbox, waiting, suppressed, events, prospects, known, tested, answers, feed] = await Promise.all([
     loadOutreach(), loadState(), plotGate(now), budget(now),
     db.plotMail.count({ where: { status: "approved" } }),
     db.plotMail.findMany({ where: { status: { in: OPEN } }, include: { prospect: true }, orderBy: { createdAt: "asc" }, take: 60 }),
@@ -534,6 +552,7 @@ export async function outreachView(now = new Date()) {
     db.plotProspect.findMany({ select: { name: true, email: true, website: true, status: true }, orderBy: { createdAt: "asc" } }),
     db.plotMail.findMany({ where: { sentAt: { not: null }, variant: { not: null } }, select: { id: true, variant: true } }),
     db.plotSendEvent.findMany({ where: { kind: "reply", mailId: { not: null } }, select: { mailId: true } }),
+    getSetting<{ last?: object }>(FEED_KEY),
   ]);
   const answered = new Set(answers.map((e) => e.mailId));
   const half = (v: string) => { const x = tested.filter((m) => m.variant === v); return { sent: x.length, replies: x.filter((m) => answered.has(m.id)).length }; };
@@ -549,7 +568,7 @@ export async function outreachView(now = new Date()) {
     reasons: reasons.filter((r) => settings.enabled || r !== "de schakelaar staat uit"),
     settings, mailbox: { address: BOX.address, login: st.login ?? null, dns: st.dns ?? null, inboxReadAt: st.inboxReadAt ?? null, inboxError: st.inboxError ?? null }, paused: st.paused ?? null,
     today, totals: { sent: n("sent"), hardBounces: n("hard_bounce"), softBounces: n("soft_bounce"), complaints: n("complaint"), unsubscribes: n("unsubscribe"), replies: n("reply"), errors: n("error") },
-    queue, suppressed, prospects: Object.fromEntries(prospects.map((p) => [p.status, p._count._all])), mails: open.map(line), unknownResult: stuck.map(line), known, inbox, waiting,
+    queue, suppressed, prospects: Object.fromEntries(prospects.map((p) => [p.status, p._count._all])), mails: open.map(line), unknownResult: stuck.map(line), known, inbox, waiting, feed: feed?.last ?? null,
     /** The test with and without the picture, and the standard paragraphs for the next drafts. */
     ab: { still: half("still"), plain: half("plain") }, standard: Object.fromEntries(NOUNS.map((x) => [x, standardText(x)])), at: now.toISOString(),
   };

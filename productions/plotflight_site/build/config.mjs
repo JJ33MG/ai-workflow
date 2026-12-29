@@ -35,6 +35,7 @@ export const SITE = {
 
 const FILM = (name) => `https://ai-workflow-production-4c95.up.railway.app/files/videos/${name}.mp4`;
 export const HERO = 'blanco';     // slug of the example on the first screen of the home page; its master is 3200 px wide
+export const HERO_NL = 'zwalm';   // the first picture of /nl: also gets the 3200 px and the phone sizes (images.mjs)
 export const FEATURED = 'blanco'; // slug of the example whose film and fact sheet the home page walks through
 
 // Per region: how it reads in a list ("in Texas and North Carolina") and whose outline the boundary is.

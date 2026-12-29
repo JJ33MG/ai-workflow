@@ -13,7 +13,7 @@
   }
   var arrived = document.referrer.indexOf(location.origin + '/') !== 0;
   if (arrived) count('visit');
-  if (/^\/order\/?$/.test(location.pathname)) count('order_open');
+  if (/^\/(order|nl\/bestellen)\/?$/.test(location.pathname)) count('order_open');
   if (arrived) {
     var seen = 0;
     var timer = setInterval(function () {

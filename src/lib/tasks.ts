@@ -78,6 +78,7 @@ export const TASK_TIMEOUT_MIN: Record<string, number> = {
   "datawinkel:store_snapshot": 60,
   "marketing:youtube_upload": 30,
   "marketing:video_publish": 30,
+  "plotflight:find_prospects": 60,
   "scout:idea_until": 120,
 };
 /** 23 Dec: long crawls and renders (an hour or more) run in a lane of their own, so a 2.5-hour lead crawl never holds up

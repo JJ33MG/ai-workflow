@@ -24,6 +24,7 @@ export const DOCS = [
   { id: "robo-belegger", title: "Copytrader doorgelicht + ontwerp van een rustige robo-belegger (dec 2026)", file: "docs/robo-belegger-ontwerp-dec-2026.md" },
   { id: "plotflight-mailbox", title: "PlotFlight: mailbox hello@plotflight.com aanmaken (jouw 7 stappen)", file: "docs/plotflight-mailbox-stappen.md" },
   { id: "plotflight-ads", title: "PlotFlight: plan en teksten voor de proef met Google-advertenties (nog niet gestart)", file: "docs/plotflight-google-ads-dec-2026.md" },
+  { id: "plotflight-ads-nl", title: "PlotFlight: voorstel voor Google-advertenties in Vlaanderen en Nederland (teksten om na te lezen)", file: "docs/plotflight-google-ads-nl-dec-2026.md" },
   { id: "plotflight-fiverr", title: "PlotFlight: tekst van de gig op Fiverr (live sinds 29 dec)", file: "docs/plotflight-fiverr-dec-2026.md" },
   { id: "dropshipping", title: "AI-dropshipping: kan het en levert het omzet op? (dec 2026)", file: "docs/dropshipping-onderzoek-dec-2026.md" },
 ] as const;

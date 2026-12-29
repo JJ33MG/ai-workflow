@@ -67,7 +67,7 @@ function decodeEntities(s: string): string {
 }
 
 /** Cloudflare-protected links and spans become plain mailto links and text (only what the site itself publishes). */
-function unprotect(html: string): string {
+export function unprotect(html: string): string {
   return html
     .replace(/<(\w+)\b[^>]*\bdata-cfemail\s*=\s*["']([0-9a-f]+)["'][^>]*>[\s\S]*?<\/\1>/gi, (m, _t, hex) => decodeCfEmail(hex) ?? m)
     .replace(/href\s*=\s*["'][^"']*\/cdn-cgi\/l\/email-protection#([0-9a-f]+)["']/gi, (m, hex) => { const e = decodeCfEmail(hex); return e ? `href="mailto:${e}"` : m; });

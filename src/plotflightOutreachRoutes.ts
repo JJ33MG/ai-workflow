@@ -5,6 +5,7 @@ import {
   addMail, addProspect, approveMail, dropMail, editMail, mailboxRound, markHandled, outreachView, saveOutreach, setPaused, testMailbox, unsubscribeToken, type Result,
 } from "./lib/plotSending.js";
 import { toDigest } from "./lib/notify.js";
+import { enqueueOnce } from "./lib/tasks.js";
 
 const page = (title: string, text: string, button = "") => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title} · PlotFlight</title>
 <style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f4ee;color:#1d2420;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}
@@ -33,6 +34,12 @@ export function plotflightOutreachRoutes(app: Express, requireAdmin: RequestHand
   app.post(`${at}/pause`, requireAdmin, json, async (req, res) => { await setPaused(`door Jarne of Claude: ${String(body(req).note ?? "geen reden gegeven").slice(0, 200)}`); res.json({ ok: true }); });
   app.post(`${at}/resume`, requireAdmin, json, async (req, res) => { await setPaused(null, new Date(), String(body(req).by ?? "Jarne of Claude").slice(0, 60)); res.json({ ok: true }); });
   app.post(`${at}/prospects`, requireAdmin, json, async (req, res) => { reply(res, await addProspect(body(req))); });
+  // One run of the finder now, up to `max` new drafts (default 10); the result stands in GET …/outreach under `feed`.
+  app.post(`${at}/find`, requireAdmin, json, async (req, res) => {
+    const max = Math.min(100, Math.max(1, Math.floor(Number(body(req).max)) || 10));
+    await enqueueOnce("plotflight", "find_prospects", { max }, { maxAttempts: 1 });
+    res.json({ ok: true, max });
+  });
   app.post(`${at}/mails`, requireAdmin, json, async (req, res) => { reply(res, await addMail(body(req))); });
   app.post(`${at}/mails/:id`, requireAdmin, json, async (req, res) => { reply(res, await editMail(String(req.params.id), body(req))); });
   app.post(`${at}/mails/:id/approve`, requireAdmin, json, async (req, res) => { reply(res, await approveMail(String(req.params.id), body(req).read)); });
