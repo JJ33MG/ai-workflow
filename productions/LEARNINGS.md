@@ -179,6 +179,17 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   picture and caption must carry them.
 - **Diagram pictures.** Grok paints a "heat camera" view as a normal painting. `wl06_art.py` recolours a still into real
   heat-camera colours and draws the blood vessels locally, for free. Leave room beside the subject: the hook zoom crops ~8%.
+- 29 Dec (stats read 29 Dec 00:41 UTC): pufferfish 22 views (61% watched), crow 8 (108% watched, on 5 Shorts-feed views),
+  owl 8, zebra 5 (35% watched), ibex 1 after 7.7 h. The two Shorts of 24-25 Dec stopped growing after day one; the feed
+  hardly shows the channel yet, so the numbers judge distribution, not hooks. What little there is favours a short
+  first-person line that contradicts the picture ("I am a tiny fish. I built this."); the zebra, a third-person hook with
+  the fastest voice, was left soonest.
+- **Hook log.** Ep 7 opossum (29 Dec): "I am not dead. I am just scared." (spoken line 1, 2.0 s); picture: an opossum
+  flat on its back, tongue out. Candidates: (1) this one; (2) "My body is off. My brain is wide awake."; (3) "I play
+  dead, and I cannot stop it."; (4) "A dog found me. My body switched itself off."; (5) "Why do opossums play dead?".
+  Picked (1): 8 words, first person, and it contradicts the picture. Voice af_heart 1.0 / 0.9, the first female voice.
+- Stills: "lying on its side playing dead" gave an animal that looked awake (and once two tails); "flat on its back,
+  belly up, paws limp in the air, exactly one tail" worked at once.
 
 ## The Sticks
 

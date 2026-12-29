@@ -388,5 +388,77 @@
   "prompt": "An old white cast-iron radiator under a window in a cosy room, soft warm orange air rising from it, no people, no text.",
   "episode": 6,
   "cents": 2
+ },
+ "wl07_brain": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-abd05f7e8124270c.jpg",
+  "prompt": "Close-up side view of the head of a Virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail lying on autumn leaves, eyes half open; inside the head a softly glowing golden brain is visible as if see-through, clean and gentle, dark blue night.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_dog": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-c799035792229fa7.jpg",
+  "prompt": "A large curious brown dog standing over a Virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail; the opossum stands small and frightened on autumn leaves, night, porch light behind, no fighting.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_face": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-c7c1a65b6a3a6696.jpg",
+  "prompt": "Close-up portrait of a Virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, looking straight at the viewer with big dark shiny eyes and an innocent, slightly nervous look, dark forest blurred behind.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_forest": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-44106d5c5128d46b.jpg",
+  "prompt": "Quiet North American autumn forest at night with moonlight and light mist, fallen leaves on the ground, no animals, no people.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_leave": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-c9e4d182d52a3e12.jpg",
+  "prompt": "A large brown dog seen from behind, walking away bored along a path in a moonlit autumn forest, no other animals.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_phone": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-604eab7567b9f1ae.jpg",
+  "prompt": "A smartphone lying flat on a wooden bedside table at night with a completely black dark screen, one tiny green light glowing on its edge, no text, no logo.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_sniff": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-2f3544f5fbdbd7a9.jpg",
+  "prompt": "A large brown dog carefully sniffing a Virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail which lies still on its side on autumn leaves with its tongue out, night, the dog looks puzzled, no wounds, no blood.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_teeth": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-aa80a9af4fd5d76a.jpg",
+  "prompt": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, standing and facing the viewer with its mouth wide open showing many small teeth, back arched, trying to look dangerous, night forest.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_up": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-02fae151a8642ad6.jpg",
+  "prompt": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, just getting up from autumn leaves and looking around carefully with one paw raised, first morning light in the forest, a leaf on its head.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_walk": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-195822bf38311481.jpg",
+  "prompt": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, full body from the side, walking along a fallen mossy log in a north american forest at night, moonlight.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_dead": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-042b12ad8a04df66.jpg",
+  "prompt": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, playing dead: it lies flat on its back on autumn leaves, belly up, all four little paws limp in the air, mouth open, pink tongue hanging out, eyes closed, exactly one tail, night forest, soft moonlight, gentle and funny, no wounds, no blood.",
+  "episode": 7,
+  "cents": 2
+ },
+ "wl07_smell": {
+  "url": "https://ai-workflow-production-4c95.up.railway.app/files/videos/imagine-d80a5acf159205ca.jpg",
+  "prompt": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, lying limp on its back on autumn leaves, belly up, paws in the air, tongue out, eyes closed, exactly one single tail, soft green wisps of bad smell rising from its body, night forest, slightly funny, no wounds.",
+  "episode": 7,
+  "cents": 2
  }
 }

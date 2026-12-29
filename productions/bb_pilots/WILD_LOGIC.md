@@ -65,7 +65,7 @@ zodat de mensen intrigued zijn; en met bepaalde accenten voor de ene en de ander
 | --- | --- | --- | --- |
 | where the animal lives | voices (Kokoro), clearest first | pitch / speed | used |
 | --- | --- | --- | --- |
-| North America | am_liam, am_adam, am_eric, am_michael, am_fenrir, af_heart, af_bella, af_nicole | 1.0 / 0.9 | WL1 crow (remake 24 Dec): am_liam 1.0, speed 0.9. Not am_puck pitched 1.12: unclear (Jarne) |
+| North America | am_liam, am_adam, am_eric, am_michael, am_fenrir, af_heart, af_bella, af_nicole | 1.0 / 0.9 | WL1 crow (remake 24 Dec): am_liam 1.0, speed 0.9. Not am_puck pitched 1.12: unclear (Jarne). WL7 opossum: af_heart 1.0, speed 0.9 |
 | Britain / Europe default, Africa (safari narrator), Australia (nearest) | bm_lewis, bm_george, bm_daniel, bm_fable, bf_emma, bf_alice | 1.0 / 0.9-1.0 | WL2 zebra: bm_lewis 1.0, speed 1.15 (legacy; the clarity reference) |
 | Spain, Mexico, South America (Spanish) | em_alex, ef_dora | 1.0 / 0.9-1.0 | (lynx sample) |
 | France | ff_siwis | 1.0 / 0.9-1.0 | (frog sample) |

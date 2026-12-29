@@ -1,0 +1,516 @@
+{
+ "n": 7,
+ "slug": "opossum_plays_dead",
+ "title": "Why an opossum plays dead",
+ "checked": "29 Dec 2026 (facts and first-person script)",
+ "ytTitle": "This opossum is not dead. So what is it doing? #shorts",
+ "hashtags": [
+  "animals",
+  "science",
+  "opossum"
+ ],
+ "tags": "opossum, possum, playing dead, playing possum, why do opossums play dead, thanatosis, virginia opossum, animal defense, animal behavior, north american animals, animal science, why do animals, wild logic, science",
+ "hooks": [
+  "I am not dead. I am just scared.",
+  "My body is off. My brain is wide awake.",
+  "I play dead, and I cannot stop it.",
+  "A dog found me. My body switched itself off.",
+  "Why do opossums play dead?"
+ ],
+ "description": "An opossum is not dead when it falls over. It is scared. The animal explains it in its own words: why does it play dead?\n\nThe Virginia opossum lives in North America. First it shows its teeth. If the danger stays, its body falls over and stops moving. It does not choose this. It happens by itself, a bit like fainting.\n\nHow it works, step by step:\n1. The opossum gets very scared.\n2. Its body falls and stops moving.\n3. It starts to smell bad.\n4. The hunter may lose interest and leave.\n\nIn 1985 researchers measured opossums while they played dead. The heart slowed from about 222 to about 120 beats a minute, but the animals were still awake.\n\nIt is like a phone with a dark screen: it looks off, but it is still on.\n\nWhy it helps: most hunters look for food that moves. An animal that lies still and smells rotten does not look like a good meal.",
+ "analogy": "a phone with a dark screen: it looks off but it is still on, like the opossum's still body and awake brain",
+ "facts": [
+  {
+   "text": "Playing dead is not a choice: it is an involuntary reaction, compared to fainting",
+   "sources": [
+    "Missouri Department of Conservation, \"Animal Tricksters\" and opossum pages",
+    "San Diego Zoo Wildlife Alliance, \"Opossum\"",
+    "Nebraskaland Magazine (Nebraska Game and Parks), opossum article"
+   ]
+  },
+  {
+   "text": "An opossum usually shows its teeth, hisses or growls first; playing dead is the last resort",
+   "sources": [
+    "Forest Preserve District of Will County, \"Nature curiosity: Why do opossums play dead?\"",
+    "Sciencing, \"If You've Ever Wondered Why Opossums Play Dead, Here's The Answer\""
+   ]
+  },
+  {
+   "text": "While it plays dead the opossum lies still, with an open mouth and drool, and gives off a foul-smelling fluid",
+   "sources": [
+    "Missouri Department of Conservation, \"Animal Tricksters\" and opossum pages",
+    "San Diego Zoo Wildlife Alliance, \"Opossum\"",
+    "Sciencing, \"If You've Ever Wondered Why Opossums Play Dead, Here's The Answer\""
+   ]
+  },
+  {
+   "text": "During death feigning the heart rate fell by 46%, from about 222 to about 120 beats per minute, so to about half",
+   "sources": [
+    "Gabrielsen & Smith, Acta Physiologica Scandinavica 123:393-398 (1985), \"Physiological responses associated with feigned death in the American opossum\"",
+    "Sciencing, \"If You've Ever Wondered Why Opossums Play Dead, Here's The Answer\""
+   ]
+  },
+  {
+   "text": "The animal stays awake while it plays dead: the 1985 study called it fully conscious (its heart reacted when the dog came back), and in a 1964 laboratory study the brain activity showed alertness",
+   "sources": [
+    "Gabrielsen & Smith, Acta Physiologica Scandinavica 123:393-398 (1985), \"Physiological responses associated with feigned death in the American opossum\"",
+    "Encyclopedia.com, \"Thanatomimesis\" (on the 1964 laboratory study by Norton, Beran and Misrahy, Nature)"
+   ]
+  },
+  {
+   "text": "Most predators look for live, moving prey; an animal that lies still and smells rotten can make them lose interest",
+   "sources": [
+    "Missouri Department of Conservation, \"Animal Tricksters\" and opossum pages",
+    "Sciencing, \"If You've Ever Wondered Why Opossums Play Dead, Here's The Answer\"",
+    "National Geographic, \"Many animals play dead, and not just to avoid predators\""
+   ]
+  },
+  {
+   "text": "The Virginia opossum lives in North America",
+   "sources": [
+    "Missouri Department of Conservation, \"Animal Tricksters\" and opossum pages",
+    "San Diego Zoo Wildlife Alliance, \"Opossum\""
+   ]
+  }
+ ],
+ "music": 871,
+ "backdrop": "wl07_forest",
+ "images": {
+  "wl07_dead": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, playing dead: it lies flat on its back on autumn leaves, belly up, all four little paws limp in the air, mouth open, pink tongue hanging out, eyes closed, exactly one tail, night forest, soft moonlight, gentle and funny, no wounds, no blood.",
+  "wl07_face": "Close-up portrait of a Virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, looking straight at the viewer with big dark shiny eyes and an innocent, slightly nervous look, dark forest blurred behind.",
+  "wl07_walk": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, full body from the side, walking along a fallen mossy log in a north american forest at night, moonlight.",
+  "wl07_teeth": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, standing and facing the viewer with its mouth wide open showing many small teeth, back arched, trying to look dangerous, night forest.",
+  "wl07_dog": "A large curious brown dog standing over a Virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail; the opossum stands small and frightened on autumn leaves, night, porch light behind, no fighting.",
+  "wl07_sniff": "A large brown dog carefully sniffing a Virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail which lies still on its side on autumn leaves with its tongue out, night, the dog looks puzzled, no wounds, no blood.",
+  "wl07_smell": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, lying limp on its back on autumn leaves, belly up, paws in the air, tongue out, eyes closed, exactly one single tail, soft green wisps of bad smell rising from its body, night forest, slightly funny, no wounds.",
+  "wl07_leave": "A large brown dog seen from behind, walking away bored along a path in a moonlit autumn forest, no other animals.",
+  "wl07_brain": "Close-up side view of the head of a Virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail lying on autumn leaves, eyes half open; inside the head a softly glowing golden brain is visible as if see-through, clean and gentle, dark blue night.",
+  "wl07_phone": "A smartphone lying flat on a wooden bedside table at night with a completely black dark screen, one tiny green light glowing on its edge, no text, no logo.",
+  "wl07_up": "A virginia opossum, a cat-sized grey furry animal with a white pointed face, black round ears, a pink nose and a long bare tail, just getting up from autumn leaves and looking around carefully with one paw raised, first morning light in the forest, a leaf on its head.",
+  "wl07_forest": "Quiet North American autumn forest at night with moonlight and light mist, fallen leaves on the ground, no animals, no people."
+ },
+ "icons": {
+  "scared": [
+   "wl07_dog",
+   [
+    110,
+    700,
+    490,
+    1080
+   ]
+  ],
+  "fall": [
+   "wl07_dead",
+   [
+    130,
+    430,
+    670,
+    970
+   ]
+  ],
+  "smell": [
+   "wl07_smell",
+   [
+    130,
+    370,
+    650,
+    890
+   ]
+  ],
+  "gone": [
+   "wl07_leave",
+   [
+    200,
+    610,
+    560,
+    970
+   ]
+  ],
+  "phone": [
+   "wl07_phone",
+   [
+    190,
+    505,
+    650,
+    965
+   ]
+  ],
+  "brain": [
+   "wl07_brain",
+   [
+    70,
+    330,
+    590,
+    850
+   ]
+  ]
+ },
+ "diagrams": {
+  "play": {
+   "type": "definition",
+   "term": "PLAYING DEAD",
+   "bg": "wl07_dead",
+   "rows": [
+    "my body stops",
+    "it happens by itself"
+   ],
+   "result": "I do not choose it"
+  },
+  "steps": {
+   "type": "steps",
+   "header": "HOW I PLAY DEAD",
+   "recapHeader": "WHY IT WORKS",
+   "banner": "BODY OFF, BRAIN ON",
+   "steps": [
+    {
+     "icon": "scared",
+     "label": "I get very scared"
+    },
+    {
+     "icon": "fall",
+     "label": "My body falls down"
+    },
+    {
+     "icon": "smell",
+     "label": "I smell very bad"
+    },
+    {
+     "icon": "gone",
+     "label": "The dog walks away"
+    }
+   ]
+  },
+  "heart": {
+   "type": "bars",
+   "header": "HOW FAST IS MY HEART?",
+   "bars": [
+    {
+     "label": "Before",
+     "value": 0.88,
+     "big": "222",
+     "small": "beats a minute"
+    },
+    {
+     "label": "Playing dead",
+     "value": 0.476,
+     "big": "120",
+     "small": "beats a minute"
+    }
+   ]
+  },
+  "phone": {
+   "type": "compare",
+   "header": "LIKE A DARK PHONE",
+   "items": [
+    {
+     "icon": "phone",
+     "label": "Phone",
+     "color": "white",
+     "sub": "dark screen, still on"
+    },
+    {
+     "icon": "brain",
+     "label": "Me",
+     "color": "gold",
+     "sub": "still body, brain awake"
+    }
+   ]
+  },
+  "why": {
+   "type": "chain",
+   "header": "WHY DOES IT HELP?",
+   "boxes": [
+    [
+     "I lie still",
+     "no moving food",
+     "white"
+    ],
+    [
+     "I smell rotten",
+     "like old meat",
+     "gold"
+    ],
+    [
+     "Hunter leaves",
+     "I am safe",
+     "green"
+    ]
+   ]
+  }
+ },
+ "lines": [
+  {
+   "say": "I am not dead. I am just scared.",
+   "cap": "I am *not dead.* I am just scared.",
+   "shots": [
+    [
+     "img",
+     "wl07_dead",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Okay. Very scared.",
+   "cap": "Okay. *Very* scared.",
+   "shots": [
+    [
+     "img",
+     "wl07_face",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "I am an opossum from North America.",
+   "cap": "I am an *opossum* from North America.",
+   "shots": [
+    [
+     "img",
+     "wl07_walk",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "A dog finds me. I show my teeth.",
+   "cap": "A dog finds me. I show my *teeth.*",
+   "shots": [
+    [
+     "img",
+     "wl07_dog",
+     {
+      "move": "in"
+     }
+    ],
+    [
+     "img",
+     "wl07_teeth",
+     {
+      "move": "in",
+      "flash": 1
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "He stays. So I fall over.",
+   "cap": "He stays. So I *fall over.*",
+   "shots": [
+    [
+     "img",
+     "wl07_sniff",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "I do not choose this.",
+   "cap": "I do *not choose* this.",
+   "shots": [
+    [
+     "img",
+     "wl07_dead",
+     {
+      "move": "up"
+     }
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "Playing dead means my body stops by itself.",
+   "cap": "*Playing dead* = my body stops by itself.",
+   "shots": [
+    [
+     "dia",
+     "play",
+     null
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "say": "One. I get very scared.",
+   "cap": "1. I get *very scared.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     1
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Two. My body falls down.",
+   "cap": "2. My body *falls down.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     2
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Three. I smell very bad. Sorry.",
+   "cap": "3. I smell *very bad.* Sorry.",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     3
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Four. The dog walks away.",
+   "cap": "4. The dog *walks away.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     4
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "My heart slows down to about half.",
+   "cap": "My heart slows down to *about half.*",
+   "shots": [
+    [
+     "dia",
+     "heart",
+     2
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "say": "But my brain stays awake.",
+   "cap": "But my brain *stays awake.*",
+   "shots": [
+    [
+     "img",
+     "wl07_brain",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "I am like a phone with a dark screen.",
+   "cap": "I am like a *phone* with a dark screen.",
+   "shots": [
+    [
+     "dia",
+     "phone",
+     null
+    ]
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "It looks off, but it is still on.",
+   "cap": "It looks off, but it is *still on.*",
+   "shots": [
+    [
+     "dia",
+     "phone",
+     null
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "say": "Why does it help? Hunters want moving food.",
+   "cap": "Why does it help? Hunters want *moving* food.",
+   "shots": [
+    [
+     "img",
+     "wl07_sniff",
+     {
+      "move": "out"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "I lie still, and I smell rotten.",
+   "cap": "I lie *still,* and I smell *rotten.*",
+   "shots": [
+    [
+     "dia",
+     "why",
+     null
+    ]
+   ],
+   "pause": 0.8
+  },
+  {
+   "say": "Remember: body off, brain on.",
+   "cap": "Remember: *body off, brain on.*",
+   "shots": [
+    [
+     "dia",
+     "steps",
+     "recap"
+    ]
+   ],
+   "pause": 0.7
+  },
+  {
+   "say": "Then I get up and walk home.",
+   "cap": "Then I *get up* and walk home.",
+   "shots": [
+    [
+     "img",
+     "wl07_up",
+     {
+      "move": "in"
+     }
+    ]
+   ],
+   "pause": 0.6
+  },
+  {
+   "say": "Which animal should talk next?",
+   "cap": "Which animal should talk *next?*",
+   "shots": [
+    [
+     "img",
+     "wl07_face",
+     {
+      "move": "out"
+     }
+    ]
+   ]
+  }
+ ],
+ "narrator": {
+  "voice": "af_heart",
+  "pitch": 1.0,
+  "speed": 0.9,
+  "accentNote": "American: the Virginia opossum lives in North America. af_heart, a clear female American Kokoro voice, not used before in this series."
+ }
+}
