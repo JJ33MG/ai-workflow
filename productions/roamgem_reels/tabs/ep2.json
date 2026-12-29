@@ -1,0 +1,18 @@
+{"title": "Tom read 31 tabs about Mont-Saint-Michel. Not one about the tide.",
+ "voice": [
+  ["h1", "Tom read thirty-one tabs about Mont-Saint-Michel.", "build", 0.2, 1.06, "Tom read thirty-one tabs about Mon San Mishell."],
+  ["h2", "Not one about the tide.", "dry", 0.55, 1.0],
+  ["n1", "Nina read one page.", "plain", 0.25, 1.0],
+  ["p1", "Paris to the coast, three days, hour by hour.", "plain", 0.25, 1.06],
+  ["g1", "Day one, a castle on the way.", "build", 0.15, 1.04],
+  ["g2", "Four point eight stars.", "punch", 0.3, 1.0],
+  ["r1", "Tom's day one: a roundabout.", "plain", 0.25, 1.04],
+  ["r2", "Five times.", "dry", 0.4, 1.0],
+  ["d1", "Day three, a walk on the old walls.", "hush", 0.3, 1.02],
+  ["t1", "And the tide? She looked that up herself.", "plain", 0.35, 1.04],
+  ["d2", "On the biggest tides, it's an island again.", "build", 0.5, 1.04],
+  ["d3", "So is Tom.", "dry", 0.7, 1.0],
+  ["e1", "Tom closes the laptop.", "hush", 1.45, 1.04],
+  ["e3", "Don't, Tom.", "dry", 0.5, 1.0],
+  ["z1", "Plan yours free, at roam gem dot com.", "plain", 1.3, 1.02]
+ ]}

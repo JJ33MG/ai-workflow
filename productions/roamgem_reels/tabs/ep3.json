@@ -1,0 +1,18 @@
+{"title": "Tom is at Neuschwanstein. His ticket is in tab 23.",
+ "voice": [
+  ["h1", "Tom is at Neuschwanstein.", "build", 0.2, 1.04, "Tom is at Noyshvanstyne."],
+  ["h2", "His ticket is in tab twenty-three.", "dry", 0.35, 1.04],
+  ["r1", "So he joins the queue.", "plain", 0.3, 1.04],
+  ["r2", "It's for the toilets.", "dry", 0.5, 1.0],
+  ["n1", "Nina's plan says nine a.m., castle.", "plain", 0.15, 1.04],
+  ["n2", "With a link for the tickets.", "punch", 0.35, 1.0],
+  ["o1", "And the day before, a village with painted walls.", "build", 0.3, 1.05],
+  ["g1", "Every day has a gem. This one is a waterfall walk.", "hush", 0.2, 1.02],
+  ["g2", "Four point eight stars.", "punch", 0.35, 1.0],
+  ["w1", "Tom found running water, too.", "dry", 0.75, 1.0],
+  ["s1", "Her nights? Three places to choose from.", "plain", 0.3, 1.06],
+  ["s2", "His night? Tab twenty-four.", "dry", 0.45, 1.0],
+  ["e1", "Tom closes the laptop.", "hush", 1.45, 1.04],
+  ["e3", "Don't, Tom.", "dry", 0.5, 1.0],
+  ["z1", "Plan yours free, at roam gem dot com.", "plain", 1.3, 1.02]
+ ]}
