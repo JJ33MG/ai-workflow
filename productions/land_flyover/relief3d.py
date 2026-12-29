@@ -230,6 +230,8 @@ def fetch_nl(cx, cy, half):
 # the credit of a film with raised buildings: where the heights come from and when they were flown (AHN: the WCS says version 4, 2020-2022)
 CREDIT = {'be': 'Building heights: DHM Vlaanderen II, laser flights 2013–2015; newer buildings stay flat',
           'nl': 'Building heights: AHN4, laser flights 2020–2022; newer buildings stay flat'}
+CREDIT_NL = {'be': 'Gebouwhoogtes: DHM Vlaanderen II, laservluchten 2013–2015; nieuwere gebouwen blijven vlak',
+             'nl': 'Gebouwhoogtes: AHN4, laservluchten 2020–2022; nieuwere gebouwen blijven vlak'}
 REGION = {'be': (31370, fetch_be), 'nl': (28992, fetch_nl)}
 
 

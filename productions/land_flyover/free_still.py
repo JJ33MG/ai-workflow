@@ -24,6 +24,8 @@ import hero_photo  # noqa: E402
 RELIEF = 0.08       # rise over the parcel's width from which open land reads as hills
 SHARP_M = 320       # closest camera distance at which the photo is still sharp at 1920 px
 TEXT, TAG = 'PlotFlight preview', 'PlotFlight preview · not for publication'
+LINE = {'en': (), 'nl': ('--line', '1.5', '--rim', '0.6', '--line-gold', '1')}       # Dutch pictures: the golden outline of the Dutch films (clear beside a pale road)
+MARK = {'en': (TEXT, TAG), 'nl': ('PlotFlight voorbeeld', 'PlotFlight voorbeeld · niet voor publicatie')}
 
 
 def camera(sc, built_up=False):
@@ -42,8 +44,9 @@ def font(size):
     return ImageFont.load_default(size)
 
 
-def watermark(im):
+def watermark(im, lang='en'):
     """The name in rows across the whole picture, light enough to judge the land, plus a line in the corner."""
+    TEXT, TAG = MARK[lang]
     w, h = im.size
     big, small = font(round(h * 0.042)), font(round(h * 0.02))
     layer = Image.new('RGBA', (2 * w, 2 * h), (0, 0, 0, 0))
@@ -57,13 +60,13 @@ def watermark(im):
     return Image.alpha_composite(im.convert('RGBA'), layer).convert('RGB')
 
 
-def make(scene, out, built_up=False, extra=()):
+def make(scene, out, built_up=False, extra=(), lang='en'):
     build = hero_photo.build_dir(scene)
     cam = camera(json.load(open(os.path.join(build, 'scene.json'))), built_up)
     clean = os.path.splitext(out)[0] + '_clean.jpg'
     subprocess.run([sys.executable, os.path.join(HERE, 'hero_photo.py'), build, clean, '--size', '1920x1080',
-                    '--pitch', str(cam['pitch']), '--r', str(cam['r']), *extra], check=True)
-    watermark(Image.open(clean)).save(out, quality=88)
+                    '--pitch', str(cam['pitch']), '--r', str(cam['r']), *LINE[lang], *extra], check=True)
+    watermark(Image.open(clean), lang).save(out, quality=88)
     os.remove(clean)            # only the marked picture stays, so the clean one is never mailed by mistake
     print('free still:', out, cam)
 
@@ -71,5 +74,6 @@ def make(scene, out, built_up=False, extra=()):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('scene'); ap.add_argument('out'); ap.add_argument('--built-up', action='store_true')
+    ap.add_argument('--lang', choices=['en', 'nl'], default='en', help='the language of the watermark')
     a, extra = ap.parse_known_args()
-    make(a.scene, os.path.abspath(a.out), a.built_up, extra)
+    make(a.scene, os.path.abspath(a.out), a.built_up, extra, a.lang)

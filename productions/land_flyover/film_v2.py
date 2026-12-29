@@ -47,6 +47,8 @@ TYPE = {'land': {'src': 22, 'credit': 21, 'label': 27},
         'port': {'src': 26, 'credit': 26, 'label': 32},
         'sq': {'src': 25, 'credit': 25, 'label': 31}}
 RAISED = None           # a film with raised buildings (--buildings): the credit that names the heights (relief3d.CREDIT)
+LANG = None             # the film's language when it is not English (dutch.use() sets 'nl'); overlay.json then says so
+CREDIT_WORDS = {'en': ('exaggerated', 'Building heights:'), 'nl': ('vergroot', 'Gebouwhoogtes:')}     # what film_issues() looks for in the credits
 RAISED_PITCH = (58, 57) # its slanted shots: flat enough for the walls to show, steep enough for the roofs to stay a photo
 RAISED_BACK = 1.3       # and its close slanted shots stand this much further off than the photo needs: nearer, the plain walls look like a model
 TURN = {}               # {shot: degrees clockwise}: film a shot from another side (a region or an order sets it)
@@ -469,6 +471,8 @@ def build(f, sc, geo=None, public_sample=False):
         ov['credit'][1] += ' · ' + RAISED
     if public_sample:
         ov['public_sample'] = True
+    if LANG:
+        ov['lang'] = LANG
     return ov
 
 
@@ -563,9 +567,10 @@ def film_issues(ov, f=None):
     if film.get('type'):
         bad += type_issues(film['type'])
     credit = ' '.join(ov.get('credit') or [])
-    if (film.get('ve', 1) > 1.001) != ('exaggerated' in credit):
+    higher, raised = CREDIT_WORDS[ov.get('lang') or 'en']
+    if (film.get('ve', 1) > 1.001) != (higher in credit):
         bad.append('the credits and the vertical exaggeration disagree')
-    if bool(film.get('raised')) != ('Building heights:' in credit):
+    if bool(film.get('raised')) != (raised in credit):
         bad.append('raised buildings and the credit for the building heights disagree')
     if f is not None:
         bad += fact_check(ov, f)
