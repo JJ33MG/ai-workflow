@@ -4,7 +4,7 @@ import { PREVIEWS } from './previews.mjs';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, EXAMPLES, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
 import { buildNl } from './nl.mjs';
 
@@ -949,7 +949,7 @@ page('/404.html', { title: `Page not found — ${SITE.name}`, desc: 'This page d
 <section class="tight"><div class="wrap"><div class="btns"><a class="btn" href="/">Home</a><a class="btn ghost" href="/examples">Examples</a><a class="btn ghost" href="/order">Order</a></div></div></section>`);
 
 // ---------- the Dutch pages ----------
-buildNl({ page, exImg, tallSet, posterOf, IMAGES, EX, faqLd, ORG });
+buildNl({ page, exImg, tallSet, IMAGES, EX, faqLd, ORG });
 
 // ---------- sitemap, robots, favicon ----------
 const today = '2026-12-26';
@@ -963,6 +963,10 @@ for (const f of readdirSync(ROOT)) if (/^sample-.*\.pdf$/.test(f)) rmSync(join(R
 for (const e of EXAMPLES) if (e.sheet) {
   if (e.type === 'home') throw new Error(`${e.slug}: a home's sheet names its address and never goes on the site`);
   copyFileSync(join(HERE, 'sheets', `${e.slug}.pdf`), join(ROOT, e.sheet));
+}
+for (const [slug, e] of Object.entries(EXAMPLES_NL)) if (e.sheet) {      // the same in Dutch, for /nl (build/sheets/<slug>-nl.pdf)
+  if (EX[slug].type === 'home') throw new Error(`${slug}: a home's sheet names its address and never goes on the site`);
+  copyFileSync(join(HERE, 'sheets', `${slug}-nl.pdf`), join(ROOT, e.sheet));
 }
 writeFileSync(join(ROOT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE.base}/sitemap.xml\n`);
 writeFileSync(join(ROOT, 'favicon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0d0f0c"/><path d="M9 11 L22 8 L24 21 L11 24 Z" fill="none" stroke="#f2cf63" stroke-width="3" stroke-linejoin="round"/></svg>\n`);

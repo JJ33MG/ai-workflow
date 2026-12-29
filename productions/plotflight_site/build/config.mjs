@@ -34,6 +34,14 @@ export const SITE = {
 };
 
 const FILM = (name) => `https://ai-workflow-production-4c95.up.railway.app/files/videos/${name}.mp4`;
+// The same three parcels with every word in Dutch (land_flyover --lang nl), only for /nl; the English pages keep EXAMPLES.
+// wide and tall: the library's file names after the upload, as in FILM(). While one is empty the site does not build.
+// Their posters: build/masters/<slug>-poster-nl.jpg; their sheets: build/sheets/<slug>-nl.pdf. A home has no sheet here either.
+export const EXAMPLES_NL = {
+  zwalm: { order: 'be_zwalm_meadow_nl', wide: FILM('d3c18b75fab260e2'), tall: FILM('eb58f9a911e8a5b9'), seconds: 61, made: '2026-12-29', sheet: '/sample-sheet-zwalm-nl.pdf' },
+  tieltwinge: { order: 'be_home_tieltwinge_nl', wide: FILM('20661b7a2e3b3c01'), tall: FILM('26bf10bf6ab102a5'), seconds: 53, made: '2026-12-29', sheet: null },
+  beemster: { order: 'nl_beemster_polder_nl', wide: FILM('23b42f47e1604f38'), tall: FILM('45d5f5a440c397a1'), seconds: 60, made: '2026-12-29', sheet: '/sample-sheet-beemster-nl.pdf' },
+};
 export const HERO = 'blanco';     // slug of the example on the first screen of the home page; its master is 3200 px wide
 export const HERO_NL = 'zwalm';   // the first picture of /nl: also gets the 3200 px and the phone sizes (images.mjs)
 export const FEATURED = 'blanco'; // slug of the example whose film and fact sheet the home page walks through

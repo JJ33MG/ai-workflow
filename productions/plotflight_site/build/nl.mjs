@@ -1,9 +1,9 @@
 // The Dutch pages of plotflight.com, under /nl (29 Dec 2026): for estate agents, notaries and owners in Flanders and the
-// Netherlands. Same design, same films, same prices and Stripe links as the English site (PRICING in config.mjs is the only
+// Netherlands. Same design, the same parcels in their Dutch films and sheets (EXAMPLES_NL in config.mjs), same prices and Stripe links as the English site (PRICING in config.mjs is the only
 // place with numbers; here only their Dutch names). build.mjs calls buildNl() with its own helpers.
 // What may be said here comes from what be_flanders.py and nl_pdok.py really put on a sheet
 // (docs/plotflight-regios-dec-2026.md, parts 2C, 2D and 5): never a P- or G-score, never "the information duty is done".
-import { SITE, EXAMPLES, HERO_NL, PRICING as P, byId } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, byId } from './config.mjs';
 
 const DATE = '2026-12-29';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -17,7 +17,7 @@ const KIT_NAME = 'Beeldpakket', KIT_TEXT = '5 beelden zonder tekst, een teaser v
 const CITY = 'Praag, Tsjechië';
 
 const DOLLAR = 'Alle prijzen zijn in Amerikaanse dollar; uw bank rekent het bedrag om naar euro.';
-const ENGLISH = 'De tekst in de film en op de fiche is vandaag in het Engels, met de officiële Nederlandse vakterm erbij.';
+const LANGUAGE = 'De tekst in de film en op de fiche is in het Nederlands.';
 const COVER = 'Vandaag maken we video\'s van percelen in Vlaanderen en in heel Nederland. Wallonië en Brussel kunnen we nog niet maken.';
 const DUTY = 'De fiche vervult de informatieplicht niet. De P-score en de G-score staan er niet op: die haalt u uit het gratis overstromingsrapport op waterinfo.vlaanderen.be. Ook het bodemattest (OVAM), het stedenbouwkundig uittreksel (gemeente) en het EPC vraagt u zelf aan.';
 const LIMIT = 'De grens op het beeld komt van het officiële kadasterplan en is geen opmeting door een landmeter.';
@@ -49,7 +49,7 @@ const ELSEWHERE = { crescent: ['Grond aan een meer', 'Putnam County, Florida'], 
 const FAQ = [
   ['Hoe snel heb ik de video?', 'Binnen 24 uur na uw betaling, per mail. U betaalt pas nadat we uw perceel nagekeken hebben; dat duurt enkele uren. Een drone laten komen duurt meestal dagen of weken, door het weer, de afspraak met de piloot en soms een toelating om te vliegen.'],
   ['Is dit met een drone gefilmd?', 'Nee. We bouwen het terrein na in 3D met de officiële hoogtemetingen en leggen de officiële luchtfoto erop. Bomen en meestal ook huizen zijn een vlak deel van die foto. We verkopen het nooit als dronebeeld.'],
-  ['In welke taal zijn de film en de fiche?', `${ENGLISH} Deze site, het bestelformulier en onze mails zijn wel in het Nederlands. Is Engels voor uw verkoop een probleem, bestel dan nog niet, of vraag eerst een gratis beeld: daar staat geen uitleg op.`],
+  ['In welke taal zijn de film en de fiche?', `In het Nederlands, voor elk perceel in Vlaanderen en Nederland. Hebt u een Engelse versie nodig, bijvoorbeeld voor een koper uit het buitenland? Zeg het bij de opmerkingen.`],
   ['Wat staat er op de feitenfiche?', 'In Vlaanderen: de oppervlakte volgens het kadasterplan, hoogte en helling, de breedte aan de weg, de bestemming (gewestplan en RUP), de open overstromingskaarten, natuur, erfgoed, voorkooprecht en waterlopen. In Nederland: de oppervlakte volgens het Kadaster, de hoogte ten opzichte van NAP, het bestemmingsplan, sloten en dijken, Natura 2000, erfgoed en de bodemkaart. Bij elk feit staat de bron.'],
   ['Is de informatieplicht daarmee in orde?', `Nee. ${DUTY}`],
   ['Hoe juist is de perceelgrens?', `${LIMIT} De oppervlakte in de akte kan anders zijn.`],
@@ -77,13 +77,15 @@ const footer = () => `<footer><div class="wrap">
   <div class="legal"><span>© 2026 ${SITE.name} · uitgebaat door ${SITE.operator}, ${CITY}</span><span><a href="/nl/voorwaarden">Voorwaarden</a> · <a href="/nl/privacy">Privacy</a></span></div>
 </div></footer>`;
 
-export function buildNl({ page: basePage, exImg, tallSet, posterOf, IMAGES, EX, faqLd, ORG }) {
+for (const [s, e] of Object.entries(FNL)) for (const k of ['wide', 'tall']) if (!/\/\w+\.mp4$/.test(e[k])) throw new Error(`EXAMPLES_NL.${s}.${k} in config.mjs has no file name yet: upload the Dutch film first`);
+
+export function buildNl({ page: basePage, exImg, tallSet, IMAGES, EX, faqLd, ORG }) {
   const page = (path, meta, body, opts) => basePage(path, { image: IMAGES[HERO_NL].og, ...meta, lang: 'nl', header, footer, date: DATE }, body, opts);
   const order = (pkg) => `/nl/bestellen?package=${pkg}`;
   const previewBtn = `<a class="btn ghost" href="${order('preview')}">Vraag één gratis beeld</a>`;
   const landBtn = `<a class="btn" href="${order('land')}">Bestel een video · ${money(LAND)}</a>`;
   const altOf = (s) => `Luchtbeeld in 3D van ${EXNL[s].noun}, met de perceelgrens als lichte lijn`;
-  const film = (s, key = 'wide') => { const e = EX[s], [src, w, h] = posterOf(e); return `<video data-ex="${s}" controls preload="none" playsinline poster="${src}" width="${w}" height="${h}" aria-label="${esc(`Video van ${EXNL[s].noun}, liggend 16:9`)}"><source src="${e[key]}" type="video/mp4"></video>`; };
+  const film = (s, key = 'wide') => { const [src, w, h] = IMAGES[s].posterNl; return `<video data-ex="${s}" controls preload="none" playsinline poster="${src}" width="${w}" height="${h}" aria-label="${esc(`Video van ${EXNL[s].noun}, liggend 16:9`)}"><source src="${FNL[s][key]}" type="video/mp4"></video>`; };
   const facts = (s) => `<div class="facts">${EXNL[s].facts.map(([k, v, d]) => `<div class="fact"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${d}</div></div>`).join('')}</div>`;
   const phead = ({ crumb, eyebrow, h1, lede, art }) => `<div class="phead">
   ${exImg(art, { cls: 'bg', lazy: false })}
@@ -104,7 +106,7 @@ export function buildNl({ page: basePage, exImg, tallSet, posterOf, IMAGES, EX, 
     <div class="exgrid">
       <div>
         <div class="cinema">${film(s)}<span class="lbl">Voorbeeld · ${EXNL[s].size}</span></div>
-        <div class="btns">${EX[s].sheet ? `<a class="btn" href="${EX[s].sheet}">Open de fiche (PDF, Engels)</a>` : `<a class="btn" href="${order('home')}">Bestel een woningvideo · ${money(HOME)}</a>`}<a class="btn ghost" href="${EX[s].tall}">Staande versie 9:16</a></div>${EX[s].sheet ? '' : '<p class="onreq">De fiche van deze woning staat hier niet: ze noemt het adres. We tonen van een woning alleen de gemeente.</p>'}
+        <div class="btns">${FNL[s].sheet ? `<a class="btn" href="${FNL[s].sheet}">Open de fiche (PDF)</a>` : `<a class="btn" href="${order('home')}">Bestel een woningvideo · ${money(HOME)}</a>`}<a class="btn ghost" href="${FNL[s].tall}">Staande versie 9:16</a></div>${FNL[s].sheet ? '' : '<p class="onreq">De fiche van deze woning staat hier niet: ze noemt het adres. We tonen van een woning alleen de gemeente.</p>'}
       </div>
       <div>${facts(s)}</div>
     </div>
@@ -162,15 +164,15 @@ export function buildNl({ page: basePage, exImg, tallSet, posterOf, IMAGES, EX, 
 <section class="tight" id="voorbeelden">
   <div class="wrap">
     <div class="eyebrow">Voorbeelden uit Vlaanderen en Nederland</div><h2 class="mt">Kijk <i>zelf</i>.</h2>
-    <p class="limit" style="max-width:820px;margin-top:24px;color:var(--sand-2);font-size:18px">Deze films maakten we zelf, van openbare gegevens en zonder plaatsbezoek. Het zijn geen opdrachten van klanten. ${ENGLISH} ${LIMIT}</p>
+    <p class="limit" style="max-width:820px;margin-top:24px;color:var(--sand-2);font-size:18px">Deze films maakten we zelf, van openbare gegevens en zonder plaatsbezoek. Het zijn geen opdrachten van klanten. ${LIMIT}</p>
   </div>
 </section>
 ${['zwalm', 'tieltwinge', 'beemster'].map((s, i) => exSection(s, i)).join('\n')}
 
 <section id="fiche">
   <div class="wrap split">
-    <div class="intro"><div class="eyebrow">De feitenfiche</div><h2 class="mt">Bij elk feit<br><i>de bron</i>.</h2><p>Eén pagina bij elke video. Oppervlakte, hoogte en helling, breedte aan de weg, bestemming, water, natuur en erfgoed. Staat iets niet in open data, dan zegt de fiche dat, en waar u het opvraagt.</p><p>${DUTY}</p><div class="btns"><a class="btn" href="${EX.zwalm.sheet}">Bekijk de fiche van Zwalm (PDF, Engels)</a></div></div>
-    <a href="${EX.zwalm.sheet}" aria-label="Open de fiche van het voorbeeld in Zwalm als pdf" style="display:block;background:#fff;padding:10px;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.45);max-width:460px;justify-self:end"><img src="/img/fiche-zwalm.jpg" alt="De feitenfiche van het perceel in Zwalm: één pagina met een kaart, de hellingen en de bron van elk feit" loading="lazy" width="935" height="1210" style="display:block;width:100%;height:auto"></a>
+    <div class="intro"><div class="eyebrow">De feitenfiche</div><h2 class="mt">Bij elk feit<br><i>de bron</i>.</h2><p>Eén pagina bij elke video. Oppervlakte, hoogte en helling, breedte aan de weg, bestemming, water, natuur en erfgoed. Staat iets niet in open data, dan zegt de fiche dat, en waar u het opvraagt.</p><p>${DUTY}</p><div class="btns"><a class="btn" href="${FNL.zwalm.sheet}">Bekijk de fiche van Zwalm (PDF)</a></div></div>
+    <a href="${FNL.zwalm.sheet}" aria-label="Open de fiche van het voorbeeld in Zwalm als pdf" style="display:block;background:#fff;padding:10px;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.45);max-width:460px;justify-self:end"><img src="/img/fiche-zwalm.jpg" alt="De feitenfiche van het perceel in Zwalm: één pagina met een kaart, de hellingen en de bron van elk feit" loading="lazy" width="911" height="1288" style="display:block;width:100%;height:auto"></a>
   </div>
 </section>
 
@@ -224,7 +226,7 @@ ${finalCta('zwalm')}`);
         <li><b>${KIT_NAME}</b> · +${money(KIT)}: ${KIT_TEXT}</li>
         <li><b>Snel</b> · binnen 24 uur na uw betaling per mail</li>
         <li><b>Zonder risico</b> · u betaalt pas na onze controle; niet goed is opnieuw of geld terug</li>
-        <li><b>Taal</b> · ${ENGLISH}</li>
+        <li><b>Taal</b> · ${LANGUAGE}</li>
       </ul>
       <div class="btns">${landBtn}${previewBtn}</div>
     </aside>`;
@@ -347,7 +349,6 @@ ${exSection('beemster', 1)}`,
         <li><b>Binnen 24 uur na betaling</b> · de video in twee formaten en de feitenfiche in uw mailbox</li>
         <li><b>Niet goed?</b> · opnieuw, of uw geld terug</li>
       </ul>
-      <p>${ENGLISH}</p>
       <p>${COVER}</p>
       <p>Twijfelt u nog? Vraag eerst een <a href="/nl/gratis-beeld">gratis beeld</a>.</p>
       <p>Lees ook onze <a href="/nl/voorwaarden">voorwaarden</a>.</p>

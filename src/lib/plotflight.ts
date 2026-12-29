@@ -175,7 +175,8 @@ export function confirmEmail(o: OrderLike, payUrl: string, price: string, note =
 const NL_LABEL: Record<Package, string> = { home: "Video van een woning en haar buurt", land: "Video van een perceel grond", bundle10: "Bundel van 10 video's", bundle25: "Bundel van 25 video's", plan5: "Kantoorplan (5 video's per maand)", preview: "Gratis beeld", custom: "Aanvraag op maat" };
 const NL_KIT = "het beeldpakket (5 beelden, een teaser van 15 seconden en een vierkante versie)";
 const NL_COUNTRY: Record<string, string> = { Belgium: "België", Netherlands: "Nederland", "Other (tell us in the notes)": "ander land" };
-const NL_ENGLISH = "De tekst in de film en op de fiche is op dit moment in het Engels, met de officiële Nederlandse vakterm erbij.";
+// The film and the sheet are in Dutch for a parcel in Flanders or the Netherlands (land_flyover --lang nl); elsewhere there is no Dutch text yet, and that is said before paying.
+const nlEnglish = (o: PlotOrder) => o.country === "Belgium" || o.country === "Netherlands" ? [] : ["Voor een perceel in een ander land is de tekst in de film en op de fiche in het Engels."];
 const NL_DOLLAR = "De prijs is in Amerikaanse dollar; uw bank rekent het bedrag om naar euro.";
 const nlLabel = (o: PlotOrder) => NL_LABEL[o.package] + (o.kit ? " met " + NL_KIT : "");
 const nlSign = "PlotFlight · video van grond en woningen zonder drone · hello@plotflight.com";
@@ -201,7 +202,7 @@ function nlReceived(o: OrderLike): MailParts {
     : custom
       ? ["Wat er nu gebeurt: we bekijken uw aanvraag en mailen u binnen enkele uren een prijsvoorstel. Er wordt nu niets aangerekend."]
       : ["Wat er nu gebeurt: we kijken eerst na of de officiële gegevens van dit perceel (kadasterplan, hoogtemetingen, luchtfoto) goed genoeg zijn voor een video. U betaalt pas nadat we bevestigd hebben dat we hem kunnen maken. We mailen u binnen enkele uren, met de betaallink erbij.",
-        `${nlWhen(o)} ${NL_ENGLISH}`];
+        nlWhen(o), ...nlEnglish(o)];
   return nlMail(preview ? `Uw gratis beeld van PlotFlight (${o.id})` : `Uw ${custom ? "aanvraag" : "bestelling"} bij PlotFlight (${o.id}): we kijken uw perceel na`, [
     `Beste ${o.name},`, `Bedankt voor uw ${preview || custom ? "aanvraag" : "bestelling"}. Dit hebben we ontvangen: ${what}. Uw nummer is ${o.id}.`, ...next, "Hebt u een vraag? Antwoord gewoon op deze mail."]);
 }
@@ -215,7 +216,7 @@ function nlConfirm(o: OrderLike, payUrl: string, price: string, note: string): M
     o.package === "plan5"
       ? "Met het kantoorplan krijgt u 5 video's per maand, elk met een feitenfiche en met uw logo. Stuur de adressen als antwoord op deze mail. Elke video komt binnen 24 uur nadat we het adres kregen. U kunt op elk moment opzeggen; de betaalde maand blijft van u."
       : `${nlWhen(o)} Klopt er iets niet, dan maken we de video opnieuw of krijgt u uw geld terug.`,
-    NL_ENGLISH,
+    ...nlEnglish(o),
     "Bestelt u als consument? Door te betalen vraagt u ons om meteen te beginnen. Het herroepingsrecht van 14 dagen vervalt dan zodra we geleverd hebben. Onze voorwaarden: https://plotflight.com/nl/voorwaarden",
   ]);
 }

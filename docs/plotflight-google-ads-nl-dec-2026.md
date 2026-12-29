@@ -82,7 +82,7 @@ Bestemming en breedte op film
 Een 3D-video van uw bouwgrond met de officiële perceelgrens. Prijs in Amerikaanse dollar.
 Wij gebruiken officiële kaartgegevens. Stuur het adres of het perceelnummer, meer niet.
 We kijken uw perceel eerst na. Is de video niet goed? Dan opnieuw, of uw geld terug.
-Liggende en staande video en een fiche van één pagina. De tekst erop is in het Engels.
+Liggende en staande video en een fiche van één pagina, met de tekst in het Nederlands.
 ```
 
 ## Groep 2 · Landbouwgrond
@@ -124,7 +124,7 @@ Bekijk ons voorbeeld in Zwalm
 Toon kopers de vorm, de hectares en het water van uw grond. Prijs in Amerikaanse dollar.
 Gemaakt van het kadasterplan, de hoogtemeting en de nieuwste openbare luchtfoto.
 Bekijk de film van 2,73 ha in Zwalm, een voorbeeld dat we zelf maakten van open data.
-Liggende en staande video en een fiche van één pagina. De tekst erop is in het Engels.
+Liggende en staande video en een fiche van één pagina, met de tekst in het Nederlands.
 ```
 
 ## Groep 3 · Perceel en grond te koop
@@ -268,4 +268,4 @@ maakt de lege campagne met de instellingen hierboven en zet haar zelf aan.
 1. **Jarne keurt de teksten goed**, kiest A of B en de dag.
 2. De Nederlandse pagina's staan live en een proefbestelling via een advertentielink toont de juiste bron.
 3. Keyword Planner bekeken voor Vlaanderen: zoekvolume en klikprijs.
-4. De film en de fiche zijn nog in het Engels. We zeggen het in de advertentie en op de pagina, maar het kan bestellingen kosten. Een Nederlandse versie van film en fiche vóór de start is beter.
+4. De Nederlandse films en fiches staan op de Nederlandse pagina's (gemaakt op 29 december). De advertenties starten pas als dat live nagekeken is.

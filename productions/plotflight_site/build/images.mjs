@@ -5,7 +5,7 @@
 // size only for HERO, whose first screen on a 1440x900 laptop at 2x is 3200 px wide),
 // <slug>-p<w>.jpg (portrait crop for the phone hero, around the example's `focus`; only for HERO), <slug>-og.jpg
 // (1200x630, the share image), and for
-// a master named <slug>-poster.jpg / <slug>-poster-tall.jpg the video posters. The sizes that exist are written to
+// a master named <slug>-poster.jpg / <slug>-poster-tall.jpg / <slug>-poster-nl.jpg (the Dutch film) the video posters. The sizes that exist are written to
 // build/images.json, which build.mjs reads for srcset and width/height. No file is larger than MAX bytes (the 2560 size: MAX_2560, the hero's 3200: MAX_3200).
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -60,7 +60,7 @@ for (const e of EXAMPLES) {
     m.tall.push([w, Math.round(w / TALL_RATIO)]);
   }
   await save(sharp(src).resize({ width: 1200, height: 630, fit: 'cover' }), join(OUT, `${e.slug}-og.jpg`));
-  for (const [suffix, key, width] of [['-poster', 'poster', 1920], ['-poster-tall', 'posterTall', 1080]]) {
+  for (const [suffix, key, width] of [['-poster', 'poster', 1920], ['-poster-tall', 'posterTall', 1080], ['-poster-nl', 'posterNl', 1920]]) {
     const p = join(MASTERS, `${e.slug}${suffix}.jpg`);
     if (!existsSync(p)) continue;
     const meta = await sharp(p).metadata();

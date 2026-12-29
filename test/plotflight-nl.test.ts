@@ -76,10 +76,11 @@ describe("the Dutch mails", () => {
       expect(own).toMatch(/Beste Jan Peeters/);
     }
   });
-  it("carry the promises: pay after the check, 24 hours from payment, English texts said before paying, a redo or money back", () => {
+  it("carry the promises: pay after the check, 24 hours from payment, English texts said before paying only where the film is English, a redo or money back", () => {
     const [got, pay, done] = mails(order({ kit: true }));
     expect(got.text).toMatch(/u betaalt pas/i); expect(got.text).toMatch(/binnen 24 uur na uw betaling/i); expect(got.text).toContain("België"); expect(got.text).toContain("pf_nl1");
-    expect(pay.text).toContain("$128"); expect(pay.text).toMatch(/Amerikaanse dollar; uw bank rekent het bedrag om naar euro/); expect(pay.text).toContain("https://buy.stripe.com/usd_lk"); expect(pay.text).toMatch(/in het Engels/);
+    expect(pay.text).toContain("$128"); expect(pay.text).toMatch(/Amerikaanse dollar; uw bank rekent het bedrag om naar euro/); expect(pay.text).toContain("https://buy.stripe.com/usd_lk"); for (const c of ["Belgium", "Netherlands"]) for (const m of mails(order({ country: c }))) expect(m.text).not.toMatch(/Engels/);
+    for (const m of mails(order({ country: "Other (tell us in the notes)" })).slice(0, 2)) expect(m.text).toMatch(/ander land is de tekst in de film en op de fiche in het Engels/);
     expect(done.text).toContain("https://x.be/a.mp4"); expect(done.text).toMatch(/geen opmeting/); expect(done.text).toMatch(/geld terug/); expect(done.text).toMatch(/informatieplicht/);
     const nlDone = pf.deliveryEmail(order({ country: "Netherlands" }), [{ label: "V", url: "https://x.be/a.mp4" }]);
     expect(nlDone.text).not.toMatch(/informatieplicht/);                                 // a Flemish duty, not a Dutch one
@@ -213,18 +214,30 @@ describe("the Dutch pages", () => {
     expect(textOf(pages["/nl/bouwgrond-video"])).toMatch(/nog geen eigen voorbeeld van een bouwgrond/);
     for (const m of textOf(pages["/nl"]).matchAll(/(\d[\d.,]*) (ha|m²)/g)) expect(["2,73 ha", "4,25 ha", "1.186 m²", "27.342 m²", "42.460 m²", "143 m²"], m[0]).toContain(m[0]);
   });
+  it("plays the Dutch films and opens the Dutch sheets, and the English pages keep the English ones", async () => {
+    const { EXAMPLES, EXAMPLES_NL } = (await import(/* @vite-ignore */ pathToFileURL(resolve("productions/plotflight_site/build/config.mjs")).href)) as unknown as { EXAMPLES: { slug: string; wide: string; tall: string; sheet: string | null; facts: string[][] }[]; EXAMPLES_NL: Record<string, { wide: string; tall: string; sheet: string | null }> };
+    const files = (list: { wide: string; tall: string; sheet: string | null }[]) => list.flatMap((e) => [e.wide, e.tall, e.sheet]).filter((x): x is string => !!x);
+    const english = files(EXAMPLES), dutch = files(Object.values(EXAMPLES_NL)), all = Object.values(pages).join("\n");
+    expect(new Set([...english, ...dutch]).size).toBe(english.length + dutch.length);
+    for (const u of dutch) { expect(all, u).toContain(u); if (u.endsWith(".pdf")) expect(existsSync(SITE + u), u).toBe(true); }
+    for (const u of english) expect(all, u).not.toContain(u);
+    for (const p of ["/", "/examples"]) { const h = read0(p)!; for (const u of dutch) expect(h, `${p} ${u}`).not.toContain(u); expect(h).not.toContain("-poster-nl.jpg"); }
+    for (const m of all.matchAll(/poster="([^"]+)"/g)) expect(m[1]).toMatch(/-poster-nl\.jpg$/);
+    expect(EXAMPLES_NL.tieltwinge.sheet).toBeNull();                                      // a home's sheet names its address
+  });
   it("the home gives its municipality only", () => {
     const PRIVATE = /haldertstraat|24044B|houwaart|grote motte|50\.937|4\.866|sample-sheet-tieltwinge/i;
     for (const [p, h] of Object.entries(pages)) expect(h, p).not.toMatch(PRIVATE);
     expect(readFileSync(`${SITE}/js/order.js`, "utf8")).not.toMatch(PRIVATE);
   });
-  it("promises only what the data gives: no P- or G-score, no information duty fulfilled, no soil certificate, English texts said out loud, no word about VAT", () => {
+  it("promises only what the data gives: no P- or G-score, no information duty fulfilled, no soil certificate, film and sheet in Dutch, no word about VAT", () => {
     for (const p of ["/nl", "/nl/bouwgrond-video", "/nl/landbouwgrond-video"]) {
       const t = textOf(pages[p]);
       expect(t, p).toMatch(/vervult de informatieplicht niet/); expect(t, p).toMatch(/P-score/); expect(t, p).toMatch(/bodemattest/); expect(t, p).toMatch(/geen opmeting/);
       for (const m of t.matchAll(/[^.]*\b[PG]-score[^.]*\./g)) expect(m[0], p).toMatch(/\b(niet|geen|nooit|gratis overstromingsrapport)\b/);
     }
-    for (const p of ["/nl", "/nl/bouwgrond-video", "/nl/landbouwgrond-video", "/nl/bestellen"]) expect(textOf(pages[p]), p).toMatch(/in het Engels/);
+    for (const p of ["/nl", "/nl/bouwgrond-video", "/nl/landbouwgrond-video", "/nl/bestellen"]) expect(textOf(pages[p]), p).not.toMatch(/in het Engels|PDF, Engels/);
+    expect(textOf(pages["/nl"])).toMatch(/In het Nederlands, voor elk perceel in Vlaanderen en Nederland/);
     for (const [p, h] of Object.entries(pages)) expect(textOf(h), p).not.toMatch(/\bbtw\b/i);
     expect(textOf(pages["/nl"])).toMatch(/Wallonië en Brussel/);
   });
