@@ -98,7 +98,8 @@
   "272f415abe0bcdc2": "Own security check (Jarne, 29 Dec, on a video about the Claude-BugHunter kit: \"gebruik een deel van wat hij he",
   "f5a838c3ae13bac5": "YouTube channels (Jarne, 17 Dec): The Sticks, Black Box and the RoamGem channel keep running for about two mor",
   "f18a56958bc22e24": "Corrections become rules (Jarne, 17 Dec: \"when I correct you, you need to add the fix to this file\"; one note ",
-  "f1758f6fa5176028": "Privacy (Jarne, 29 Dec: \"Ik wil niet dat je mijn huis gebruikt\"; full rule in [[plotflight-product]]): never J"
+  "f1758f6fa5176028": "Privacy (Jarne, 29 Dec: \"Ik wil niet dat je mijn huis gebruikt\"; full rule in [[plotflight-product]]): never J",
+  "dda4667062543141": "Second brain (Jarne, 29 Dec, on Obsidian: \"gewoon het agency brain aanpassen aan sommige regels van Obsidian\";"
  },
  "vervallen": [
   {
@@ -106,6 +107,12 @@
    "regel": "Corrections become rules (Jarne, 17 Dec: \"when I correct you, you need to add the fix to this file\"): whenever",
    "datum": "2026-12-29",
    "reden": "Zelfde regel, nieuwe tekst: een correctie gaat naar de notitie waar ze bij hoort (rule \"Second brain\", 29 Dec)"
+  },
+  {
+   "hash": "4c2a556304218cba",
+   "regel": "Second brain (Jarne, 29 Dec, on Obsidian: \"gewoon het agency brain aanpassen aan sommige regels van Obsidian\";",
+   "datum": "2026-12-29",
+   "reden": "How it works toegevoegd aan de regel Second brain"
   }
  ]
 }

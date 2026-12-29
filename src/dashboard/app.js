@@ -37,6 +37,7 @@ import { loadToday, renderToday } from "./js/today.js";
 import { renderOverleg } from "./js/overleg.js";
 import { renderVillage } from "./js/village.js";
 import { renderCeoTalk, renderCeoToday } from "./js/ceoTalk.js";
+import { renderBrein } from "./js/brein.js";
 
 const TOKEN_KEY = "agency-brain-token";
 const REFRESH_MS = 30_000;
@@ -163,6 +164,7 @@ window.addEventListener("section", (e) => {
   if (active === "chat") renderChat(state.data);
   if (active === "today") { loadToday(); renderCeoToday("today-ceo"); }
   if (active === "ceo") renderCeoTalk();
+  if (active === "brein") renderBrein();
   // Back from the CEO page (no refresh ran there): fresh numbers at once.
   if (active !== "ceo" && state.data && Date.now() - Date.parse(state.data.generatedAt) > REFRESH_MS) load();
   if (active === "copytrade") renderCopyTrade();

@@ -6,6 +6,7 @@
 //               newest first), then what fits the moment (the question, his recent thoughts, lessons and outcomes)
 //   ask         "Vraag het": the best matching rules and decisions, one answer per rule
 import { BUSINESSES } from "../businesses.js";
+import { config } from "../config.js";
 import { type BreinNote, CORE, ruleDocs, ruleHash, ruleLines } from "./breinNotes.js";
 import { type Hit, searchDocs } from "./breinSearch.js";
 import { type JarneDoc, parseDay, ruleSentences } from "./selfImprove.js";
@@ -14,7 +15,7 @@ export type BreinKind = "regel" | "besluit" | "les" | "test" | "gedachte" | "taa
 /** Anything the brein can find again. `said`: Jarne's own word (a rule, a decision, a thought); else an agent's work. */
 export interface BreinDoc extends JarneDoc { id: string; kind: BreinKind; business: string[]; said: boolean; agentId?: string | null; status?: string | null; link: string }
 
-export interface RuleItem { id: string; note: string; name: string; date: string; business: string[]; text: string; replaced: boolean; hard: boolean }
+export interface RuleItem { id: string; note: string; name: string; date: string; business: string[]; text: string; quote: string | null; replaced: boolean; hard: boolean }
 
 // ---------- which business ----------
 
@@ -35,8 +36,8 @@ const WORDS: Record<string, RegExp> = {
   ebay: /\bebay\b/i,
   games: /\bgames?\b/i,
 };
-/** The businesses a text names. Free keyword matching, no guess: nothing named = none. */
-export const businessesIn = (text: string): string[] => BUSINESSES.map((b) => b.id).filter((id) => WORDS[id]?.test(text));
+/** The businesses a text names, first mentioned first. Free keyword matching, no guess: nothing named = none. */
+export const businessesIn = (text: string): string[] => BUSINESSES.map((b) => ({ id: b.id, at: WORDS[b.id] ? text.search(WORDS[b.id]) : -1 })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.id);
 
 /** Words too common to file a thought on by themselves, but good enough next to a business's own notes. */
 export const businessName = (id: string | null | undefined) => (id === "black-box-files" ? "Bad Endings (Black Box)" : id === "beleggen" ? "Beleggen" : BUSINESSES.find((b) => b.id === id)?.name ?? "Alles samen");
@@ -91,19 +92,23 @@ export function ruleItems(notes: BreinNote[], now: Date, max = 280): RuleItem[] 
       const name = (/^(.{2,100}?)\s*\((?=[^)]*?Jarne)/.exec(line)?.[1] ?? clause(line, 60)).trim();
       const business = businessOf(n, name);
       const replaced = [...n.replaced.keys()].some((r) => line.startsWith(r));
-      const parts: { date: string; text: string[]; closed: boolean }[] = [];
+      const parts: { date: string; text: string[]; raw: string[]; closed: boolean }[] = [];
       for (const s of splitSentences(line.slice(name.length))) {
         const d = DATED.exec(s) ? parseDay(DATED.exec(s)![1], now) : null;
-        if (d || !parts.length) parts.push({ date: d ?? parseDay(day, now) ?? "", text: [], closed: false });
+        if (d || !parts.length) parts.push({ date: d ?? parseDay(day, now) ?? "", text: [], raw: [], closed: false });
         const cur = parts[parts.length - 1];
+        cur.raw.push(s);
         if (HOW.test(s)) cur.closed = true;
         // A sentence about our own files or addresses in the code says nothing to an agent.
         if (!cur.closed && !/\bsrc\/|\/api\//.test(s.replace(/\([^()]*\)/g, ""))) cur.text.push(s);
       }
-      parts.forEach((p, i) => {
+      // Added to the same rule on the same day: the last addition is the newest.
+      parts.map((p, i) => ({ p, i })).reverse().forEach(({ p, i }) => {
         const text = clause(plainRule(p.text.join(" ")).replace(/^[\s:;,.]+/, ""), max);
         if (text.length < 25) return;
-        out.push({ id: `${ruleHash(line)}-${i}`, note: n.slug, name, date: p.date, business, text, replaced, hard: hard.has(line) });
+        // His own words behind this decision, when the rule quotes them.
+        const quote = /Jarne,?\s+\d{1,2}\s+[A-Za-z]{3}[^"()]*"([^"]{8,})"/.exec(p.raw.join(" "))?.[1] ?? null;
+        out.push({ id: `${ruleHash(line)}-${i}`, note: n.slug, name, date: p.date, business, text, quote, replaced, hard: hard.has(line) });
       });
     }
   }
@@ -179,8 +184,10 @@ export function breinFor(i: BreinIn): Brein {
     blocks.push(`${title}\n${t.text}`);
     rest -= t.used + title.length + 2;
   };
-  const today = i.now.toISOString().slice(0, 10);
-  const since = (days: number) => new Date(i.now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+  // The day here, as the dates of the items are: on the UTC day everything new was hidden between midnight and 1 or 2 at night.
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: config.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const today = day(i.now);
+  const since = (days: number) => day(new Date(i.now.getTime() - days * 86_400_000));
   if (i.question) {
     const found = ask(i.question, i.docs, { k: 6, businessId: i.businessId, now: i.now }).filter((a) => !stable.includes(plainRule(a.quotes[0]).slice(0, 60)));
     add("Fits this question:", found.map((a) => line(a.date, `[${a.said ? "Jarne" : a.kind}] ${a.kind === "regel" ? `${a.title}: ` : ""}${clause(plainRule(a.quotes[0]), 300)}`)), 0.24);
@@ -218,10 +225,12 @@ export function ask(question: string, docs: BreinDoc[], o: { k?: number; busines
     // A rule that speaks about it more than once is more likely the answer than one that names it in passing.
     const score = best.score + hits.slice(1, 5).reduce((s, h) => s + h.score * 0.2, 0);
     const prefix = new RegExp(`^${escape(best.doc.ref ?? "\u0000")}[^:]*?\\(Jarne, [^)"]*\\):\\s*`);
+    // Of the two passages shown the newest goes first: that is what counts now.
+    const shown = hits.slice(0, 2).sort((a, b) => (b.doc.date ?? "").localeCompare(a.doc.date ?? ""));
     return {
-      id: best.doc.id, kind: best.doc.kind, source: best.doc.source, said: best.doc.said, date: best.doc.date, business: best.doc.business, link: best.doc.link, note: best.doc.note ?? null, replaced: Boolean(best.doc.replaced), score,
+      id: best.doc.id, kind: best.doc.kind, source: best.doc.source, said: best.doc.said, date: shown[0].doc.date, business: best.doc.business, link: best.doc.link, note: best.doc.note ?? null, replaced: Boolean(best.doc.replaced), score,
       title: best.doc.kind === "regel" ? best.doc.ref ?? "Regel" : TITLES[best.doc.source] ?? "Notitie",
-      quotes: hits.slice(0, 2).map((h) => h.doc.quote.replace(prefix, "")),
+      quotes: shown.map((h) => h.doc.quote.replace(prefix, "")),
     };
   }).sort((a, b) => b.score - a.score).slice(0, o.k ?? 5);
 }

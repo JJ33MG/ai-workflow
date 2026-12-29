@@ -38,6 +38,11 @@ describe.skipIf(!url)("second brain data", async () => {
     expect(other).not.toMatch(/gok zonder bewijs/);
     expect((await breinText({ agentId: A, own: false })).moment).not.toMatch(/Vulkaanvragen/);
   });
+  it("also just after midnight here, when the UTC day is still yesterday", async () => {
+    const { breinFor } = await import("../src/lib/brein.js");
+    const doc = { id: "x", source: "gedachte" as const, kind: "gedachte" as const, said: true, business: ["whatif"], date: "2026-12-30", quote: "meer vulkanen", link: "#brein" };
+    expect(breinFor({ agentId: null, businessId: "whatif", now: new Date("2026-12-29T23:30:00Z"), items: [], docs: [doc] }).moment).toMatch(/meer vulkanen/);
+  });
   it("reaches the generator and the critic of a loop agent", async () => {
     const g = await L.loopGuidance(B);
     expect(g.generator).toMatch(/WHAT JARNE DECIDED[\s\S]*no third slot/);
