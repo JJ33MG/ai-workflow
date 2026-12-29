@@ -558,6 +558,14 @@ Animal "why" Shorts on the Black Box channel (3-week test until 14 Jan 2027).
   The spread is by topic (227-921 on the same two hours), so the hour or the number a day is not the whole story. An
   everyday thing against an enormous distance wins again; an abstract swap (Earth as a ball or a black hole) does not. Compare at 48 h on 30 Dec.
   33 Shorts wait, so one new one: ep 68, toy bricks to the Moon (choice ending; planned 13 Jan 17:30).
+- 29 Dec 2026 (stats 01:41 UTC; 21,938 views, 13 subscribers): fourth day back at 2 a day on fixed hours. The seven Shorts
+  since 25 Dec: DNA 572 (86 h), Earth basketball 257 (81 h), black hole 335 (62 h), jet to the Sun 940 (57 h), dig to the
+  centre 494 (38 h), drink the ocean 256 (33 h), one-hour day 135 (9 h). The four past 48 h average 526, against 446 for the
+  seven of 23-24 Dec (3-4 a day) and 1,010-1,379 before that: hardly a recovery. They stop growing after a day and a half,
+  so the feed tests each one once and stops. Holiday week (US audience) still mixed in: judge again after 5 Jan.
+  33 Shorts wait, so one new one: ep 69, the empty space in your body disappears (test topic=verdwijnt; the two
+  "disappears" Shorts have the best watched share, Moon 113% and Sun 95%).
+  Rendering: a killed Pool leaves a half-written jpg that KEEP=1 then skips; delete frames without the FFD9 end first.
 
 ## clipzss
 
