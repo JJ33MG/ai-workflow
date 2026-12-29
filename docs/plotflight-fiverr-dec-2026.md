@@ -1,6 +1,6 @@
 # PlotFlight op Fiverr: de volledige tekst van de gig (28 dec 2026)
 
-**Er is nog geen account en geen gig.** Dit is de tekst die erin gaat. Fiverr verbiedt kopers weg te leiden, dus nergens
+**Live sinds 29 dec 2026:** https://www.fiverr.com/plotflight/create-a-3d-flyover-video-of-your-land-parcel-from-map-data (gemaakt door Jarne; titel, prijzen en tekst nagelezen via de Fiverr-koppeling). Dit is de tekst die erin staat. Fiverr verbiedt kopers weg te leiden, dus nergens
 staat onze site, ons mailadres of onze merknaam.
 
 ## Kort

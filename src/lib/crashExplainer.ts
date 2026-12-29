@@ -10,6 +10,7 @@
 //  - orders from the public offer page /crash-explainer, stored and shown on the dashboard, each with the firm's three
 //    confirmations (authorised to share, medical records and needless personal data removed, our terms accepted with
 //    their version); the case files themselves are handled in lib/crashFiles.ts (encrypted, logged, purged).
+import { holdForHost } from "./crashBounces.js";
 import { safeFetch } from "./safeFetch.js";
 import { z } from "zod";
 import { config } from "../config.js";
@@ -739,7 +740,10 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
   const s = await loadSettings();
   const auto = DRAFTS_APPROVE_THEMSELVES || (await firstReviewApproved());
   if (s.newMail) await requeueOldDrafts();
-  const leads = await db.crashLead.findMany({ where: { status: "new", emails: { none: {} } }, orderBy: { createdAt: "asc" }, take: Math.max(1, Math.min(50, o.max ?? 10)) });
+  // 29 Dec: no draft for a firm whose mail provider sent too many of ours back (holdForHost); it stays "new" for later.
+  const buckets = await (await import("./crashSending.js")).bounceHistory();
+  const leads = (await db.crashLead.findMany({ where: { status: "new", emails: { none: {} } }, orderBy: { createdAt: "asc" } }))
+    .filter((l) => !holdForHost(l.mailHost, buckets)).slice(0, Math.max(1, Math.min(50, o.max ?? 10)));
   let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, held = 0, invalid = 0, unchecked = 0;
   const bounced = await bouncedDomains();
   // Experiment without asking (Jarne, 22 Dec): a running subject/copy test of the learning agent splits the new leads

@@ -19,7 +19,7 @@ import { PF_SOURCE, REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, DRAFTS
 import { type InlineStill, followUpMail, isNewMail, stillParts } from "./crashNewMail.js";
 import { type DraftVariant, FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail, isOffDay } from "./crashMail.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
-import { type Bucket, CLASS_NL, HIGH_RISK, type Stats, autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, hostBounceRate, matchRank, pauseCheck, pauseReason, sendRisk } from "./crashBounces.js";
+import { type Bucket, CLASS_NL, HIGH_RISK, type Stats, autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, HOLD_NL, holdForHost, hostBounceRate, matchRank, pauseCheck, pauseReason, sendRisk } from "./crashBounces.js";
 import { loadPfSettings, pfOutreachGate, splitDailyBudget } from "./productFailure.js";
 
 export const SENDING_KEY = "crashExplainer.sending";
@@ -315,7 +315,14 @@ export async function nightlyTargets(now = new Date()): Promise<{ need: number; 
   while (!isWeekdayUtc(t)) t += DAY;
   const plan = dailyPlan(boxes.map((m) => ({ address: m.address, warmupStart: m.warmupStart, active: m.enabled && !!m.warmupStart })), new Date(t + 12 * 3600_000), c);
   const need = Object.values(plan).reduce((a, b) => a + b, 0);
-  const [approved, fresh] = await Promise.all([db.crashEmail.count({ where: { status: "approved", lead: { source: { not: PF_SOURCE } } } }), db.crashLead.count({ where: { status: "new" } })]);
+  // 29 Dec: an address that has to wait (holdForHost) fills no place in the queue, else nobody new would be written to.
+  const buckets = await bounceHistory(now);
+  const free = (mailHost: string | null) => !holdForHost(mailHost, buckets);
+  const [queued, waiting] = await Promise.all([
+    db.crashEmail.findMany({ where: { status: "approved", lead: { source: { not: PF_SOURCE } } }, select: { kind: true, lead: { select: { mailHost: true } } } }),
+    db.crashLead.findMany({ where: { status: "new" }, select: { mailHost: true } }),
+  ]);
+  const approved = queued.filter((e) => e.kind === "followup" || free(e.lead.mailHost)).length, fresh = waiting.filter((l) => free(l.mailHost)).length;
   const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(n)));
   return { need, draft: clamp(need * 1.3 - approved, 10, 50), gather: clamp(need * 1.5 - fresh, 25, 100) };
 }
@@ -531,6 +538,7 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     const warmed = warmupDay(m.warmupStart, now) >= c.rampDays;
     for (const e of candidates) {
       if (used.has(e.id) || suppressed.has(e.lead.email) || !leadGate(e.lead).ok) continue;
+      if (e.kind !== "followup" && holdForHost(e.lead.mailHost, buckets)) { skip(HOLD_NL); continue; }
       if (!warmed && risk.get(e.id)! >= HIGH_RISK) { skip("adres met hoog bounce-risico wacht tot de mailbox opgewarmd is"); continue; }
       const isPf = e.lead.source === PF_SOURCE;
       if (isPf ? !pfGate.ok || pfLeft <= 0 : injuryLeft <= 0) continue;
@@ -685,10 +693,11 @@ export async function sendingView(now = new Date()) {
   });
   // Today's queue: approved e-mails, whether their country allows them and whether it is working time there now.
   const approved = await db.crashEmail.findMany({ where: { status: "approved" }, include: { lead: true }, orderBy: { createdAt: "asc" }, take: 200 });
+  const buckets = await bounceHistory(now);
   const queue = approved.map((e) => {
     const tz = e.lead.timeZone ?? leadTimeZone(e.lead.country, e.lead.state);
     const g = leadGate(e.lead);
-    return { id: e.id, kind: e.kind, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: g.ok ? null : g.reason, check: e.lead.verifyNote ?? null, address: e.lead.addressSource ?? null };
+    return { id: e.id, kind: e.kind, firm: e.lead.firmName, to: e.lead.email, country: e.lead.country, timeZone: tz, local: localClock(now, tz).label, workingNow: inWorkingHours(now, tz, c), blocked: !g.ok ? g.reason : e.kind !== "followup" && holdForHost(e.lead.mailHost, buckets) ? HOLD_NL : null, check: e.lead.verifyNote ?? null, address: e.lead.addressSource ?? null };
   });
   const sentTodayTotal = chart.find((x) => x.today)?.sent ?? 0;
   const plannedToday = chart.find((x) => x.today)?.planned ?? 0;

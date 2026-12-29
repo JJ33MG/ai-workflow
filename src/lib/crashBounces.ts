@@ -181,6 +181,22 @@ export function sendRisk(lead: { email: string; mailHost?: string | null; addres
   if (h.sent >= PROVEN_MIN && h.bounced / h.sent <= PROVEN_GOOD) r -= 1;
   return Math.max(0, Math.min(3, r));
 }
+/**
+ * 29 Dec: 12 of our first 92 mails came back, nearly all from Microsoft 365 and small mail hosts, none of 21 from Google.
+ * While more than 5% of what we sent (90 days, from 50 mails on) turned out not to exist, a first mail goes only to a
+ * provider where ours really arrive: at least 5 sent, at most 2% bounced. The others wait in the queue until the total
+ * is back under 5%.
+ */
+export const HOLD_MIN = 50;
+export const HOLD_RATE = 0.05;
+export const HOLD_NL = "wacht: bij deze mailprovider kwamen te veel mails terug";
+export function holdForHost(mailHost: string | null | undefined, buckets: Bucket[]): boolean {
+  const all = buckets.reduce((t, b) => ({ sent: t.sent + b.sent, bounced: t.bounced + b.bounced }), { sent: 0, bounced: 0 });
+  if (all.sent < HOLD_MIN || all.bounced / all.sent <= HOLD_RATE) return false;
+  const h = hostTotals(mailHost, buckets);
+  return !(mailHost && h.sent >= LEARNED_MIN && h.bounced / h.sent <= PROVEN_GOOD);
+}
+
 /** High risk waits until the mailbox is fully warmed (its reputation can take a bounce then). */
 export const HIGH_RISK = 3;
 

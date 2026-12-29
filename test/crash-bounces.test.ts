@@ -1,7 +1,7 @@
 // Crash Explainer bounces (Jarne, 22 Dec: "niet elke keer stilvallen"): which bounce means what, when the brake really
 // pulls, which pauses may lift themselves, and which addresses go first. Real provider texts from our own bounces.
 import { describe, expect, it } from "vitest";
-import { autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, hostBounceRate, matchRank, pauseCheck, sendRisk, sourceKind } from "../src/lib/crashBounces.js";
+import { autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, holdForHost, hostBounceRate, matchRank, pauseCheck, sendRisk, sourceKind } from "../src/lib/crashBounces.js";
 
 describe("classifyBounce: address does not exist vs refused by policy", () => {
   it("our real bounces of 16-22 Dec", () => {
@@ -97,5 +97,16 @@ describe("prevention: which addresses go first", () => {
     expect(hostBounceRate("new-provider.com", b)).toBeLessThan(hostBounceRate("microsoft", b));
     // Too few mails prove nothing.
     expect(sendRisk({ email: "info@firm.test", mailHost: "google", addressSource: "JSON-LD (schema.org) op /" }, bounceBuckets(rows.slice(0, 10)))).toBe(2);
+  });
+  it("29 Dec (12 of 92 came back): while too many bounce, only providers where our mails really arrive get one", () => {
+    const rows = (host: string, sent: number, bad: number) => [...Array(sent)].map((_, i) => ({ mailHost: host, addressSource: "mailto-link op /", bounced: i < bad }));
+    const now = bounceBuckets([...rows("google", 21, 0), ...rows("ppe-hosted.com", 6, 0), ...rows("microsoft", 32, 4), ...rows("mimecast.com", 5, 1), ...rows("tigertech.net", 1, 0), ...rows("secureserver.net", 5, 1)]);
+    expect(holdForHost("google", now)).toBe(false);
+    expect(holdForHost("ppe-hosted.com", now)).toBe(false);           // 6 of 6 arrived
+    for (const h of ["microsoft", "mimecast.com", "secureserver.net", "tigertech.net", "never-seen.com", null]) expect(holdForHost(h, now), String(h)).toBe(true);
+    // Once the total is down to 5% again, everyone may get mail again (risk order and the pause rules stay).
+    expect(holdForHost("microsoft", bounceBuckets([...rows("google", 130, 0), ...rows("microsoft", 32, 4)]))).toBe(false);
+    // A few mails prove nothing: the rule needs 50 sent.
+    expect(holdForHost("microsoft", bounceBuckets(rows("microsoft", 20, 3)))).toBe(false);
   });
 });

@@ -37,6 +37,7 @@ export async function renderPlotflight() {
             h("thead", {}, h("tr", {}, ...["Zoekwoord", "Geopend", "10 seconden", "Film", "Formulier", "Begon"].map((t) => h("th", {}, t)))),
             h("tbody", {}, ...visitRows(visits).map((r) => h("tr", {}, ...r.map((c) => h("td", {}, String(c)))))))] : []),
         ] : [h("p", { class: "flush muted" }, "Bezoekcijfers laden mislukte.")]),
+        h("p", { class: "flush" }, "Fiverr: ", h("a", { href: "https://www.fiverr.com/plotflight/create-a-3d-flyover-video-of-your-land-parcel-from-map-data", target: "_blank", rel: "noopener" }, "de gig staat live sinds 29 dec"), " ($120, $155 of $485 voor tien percelen). Bestellingen daar ziet de Brain niet: Fiverr mailt en meldt ze aan jou."),
         h("div", { class: "actions" },
           h("button", { class: "btn btn-sm", onclick: () => openDoc("plotflight-ads") }, "Lees de advertentieteksten"),
           h("button", { class: "btn btn-sm", onclick: () => openDoc("plotflight-fiverr") }, "Lees de tekst voor Fiverr"))),

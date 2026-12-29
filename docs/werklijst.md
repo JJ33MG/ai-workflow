@@ -7,6 +7,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 
 ## Nu (29 dec, van bezoeker naar euro)
 
+- [ ] ELK werkblok: Fiverr-inbox van PlotFlight lezen (koppeling "Fiverr", `list_conversations` met filter unread, dan `get_conversation`). De gig staat live sinds 29 dec. Oplichters sturen "I placed an order" met een .html-bestand of link: nooit openen of downloaden, nooit antwoorden, Jarne alleen kort zeggen dat hij ze meldt en blokkeert (de 6 van 29 dec zijn gemeld). Een echte koper noemt grond, plaats of perceelnummer: meteen aan Jarne melden met een antwoord klaar; pas versturen na zijn ja. Nooit onze site, mail of betaling buiten Fiverr noemen.
 - [x] (29 dec) Eén keten per bedrijf op Vandaag, gedeeld scorebord in briefing en CEO-gesprek, Overleg eindigt in experiment of "niet doen", één onderwerpenlijst voor YouTube en SEO, Shorts dragen utm_medium=shorts, kostenpagina Zagreb-Split.
 - [x] (29 dec) RoamGem-reclame weer aan met alleen story-split-sorted; 8 oude advertenties uit; stopregels tellen alleen de nieuwe ronde. Eén bedrijf roept om de 6 uur het hele team op, dag en nacht.
 - [ ] History's Bad Endings (was Black Box): proef keizer Qin (AI-beeld, ook zonder geluid te begrijpen) naar Jarne; na zijn ja de eerste lange video, daarna oude video's op privé en autopost weer aan. Haircut (Sticks, oude stijl) gaat niet meer online.

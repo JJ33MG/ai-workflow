@@ -2,6 +2,7 @@
 // nothing leaves under DRY_RUN or a closed gate; with the gate open it paces one e-mail per mailbox per tick inside the
 // warm-up cap, only to allowed countries in the recipient's working hours; bad numbers pause (one urgent line);
 // one-click opt-out and bounces are recorded; the offer page blocks orders from countries we do not serve.
+import { HOLD_NL } from "../src/lib/crashBounces.js";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -553,6 +554,34 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     const r3 = await cs.sendTick({ mx: okMx, now: new Date(WED.getTime() + 120_000), dryRun: false, transport, notify });
     expect(r3.sent).toBe(1);
     expect(sent[1].to).toBe("info@risky-law.test");
+  });
+
+  it("29 Dec: while too many mails come back, a Microsoft firm waits (queue, night target, drafts) and a Google firm gets its mail", async () => {
+    await ready({ boxes: 1 });
+    await cs.markInboxRead(WED);
+    const box = await db.crashMailbox.findFirstOrThrow();
+    const old = new Date(WED.getTime() - 20 * 86_400_000);
+    for (let i = 0; i < 55; i++) {
+      const ms = i >= 25, email = `info@old${i}-law.test`;
+      await db.crashLead.create({ data: { firmName: `Old ${i}`, email, website: `https://old${i}-law.test`, sourceUrl: `https://old${i}-law.test/`, source: "test", status: "sent", mailHost: ms ? "microsoft" : "google", addressSource: "mailto-link op /contact" } });
+      await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: email, kind: "sent", at: old } });
+      if (i >= 50) await db.crashSendEvent.create({ data: { mailbox: box.address, domain: box.domain, recipient: email, kind: "hard_bounce", detail: "5.1.1 does not exist", at: old } });
+    }
+    await approvedLead("info@ms-law.test", { mailHost: "microsoft", addressSource: "mailto-link op /contact" });
+    expect((await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify }))).toMatchObject({ sent: 0, skipped: { [HOLD_NL]: 1 } });
+    expect((await cs.sendingView(WED)).queue[0].blocked).toBe(HOLD_NL);
+    const before = (await cs.nightlyTargets(WED)).draft;
+    await approvedLead("info@go-law.test", { mailHost: "google", addressSource: "mailto-link op /contact" });
+    expect((await cs.nightlyTargets(WED)).draft).toBeLessThanOrEqual(before);
+    const r = await cs.sendTick({ mx: okMx, now: WED, dryRun: false, transport, notify });
+    expect(r.sent).toBe(1);
+    expect(sent.at(-1)!.to).toBe("info@go-law.test");
+    // No draft is written for a firm that has to wait.
+    await db.crashLead.create({ data: { firmName: "MS new", email: "info@msnew-law.test", website: "https://msnew-law.test", sourceUrl: "https://msnew-law.test/contact", source: "test", status: "new", state: "TX", mailHost: "microsoft" } });
+    let asked = 0;
+    await ce.draftEmails({ mx: okMx, ask: (async () => { asked++; throw new Error("no"); }) as never });
+    expect(asked).toBe(0);
+    expect((await db.crashLead.findFirstOrThrow({ where: { email: "info@msnew-law.test" } })).status).toBe("new");
   });
 
   it("the night does what tomorrow's warm-up needs: more leads and drafts as the curve rises", async () => {
