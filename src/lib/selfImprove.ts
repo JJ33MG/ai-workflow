@@ -740,7 +740,7 @@ export function planAutoStart(
 // ---------- "Wat zei Jarne al?" ----------
 
 export interface JarneDoc {
-  source: "claude.md" | "werklijst" | "approval" | "idea" | "lesson" | "calendar" | "overleg";
+  source: "claude.md" | "werklijst" | "approval" | "idea" | "lesson" | "calendar" | "overleg" | "test" | "gedachte";
   date: string | null; quote: string; ref?: string | null;
   /** 29 Dec: the note a rule stands in ("CLAUDE.md" = for every task) and whether a newer rule replaces it in so many words. */
   note?: string; replaced?: boolean;
@@ -780,9 +780,13 @@ function pack(text: string, max: number, seps: RegExp[]): string[] {
 
 /** A rule's text as sentence-sized passages: sentences, then clauses after ";", then after "," or ":", then words. */
 export function rulePassages(body: string, max = PASSAGE_MAX): string[] {
-  const sentences = body.split(/(?<=[.!?])\s+(?=[A-Z`"])/).map((x) => x.trim()).filter((x) => x.length > 20);
-  return (sentences.length ? sentences : [body.trim()]).flatMap((x) => pack(x, max, [/(?<=;)\s+/, /(?<=[,:])\s+/]));
+  return ruleSentences(body).flatMap((x) => piecesOf(x, max));
 }
+export const ruleSentences = (body: string) => {
+  const sentences = body.split(/(?<=[.!?])\s+(?=[A-Z`"])/).map((x) => x.trim()).filter((x) => x.length > 20);
+  return sentences.length ? sentences : [body.trim()];
+};
+const piecesOf = (sentence: string, max = PASSAGE_MAX) => pack(sentence, max, [/(?<=;)\s+/, /(?<=[,:])\s+/]);
 
 /**
  * CLAUDE.md and the notes in docs/brein: every bullet that carries "(Jarne, <day>" or "Jarne, <day>:", one doc per passage (rulePassages), each
@@ -795,13 +799,20 @@ export function parseClaudeRules(md: string, now: Date): JarneDoc[] {
     const line = raw.trim();
     if (!line.startsWith("- ") || !/Jarne,?\s+\d{1,2}\s+[A-Za-z]{3}/.test(line)) continue;
     const body = line.slice(2);
-    const name = /^([^(:]{2,60})\(/.exec(body)?.[1].trim() ?? null;
+    // The name runs up to "(Jarne, ...", also when it holds a colon or brackets are far away.
+    const name = /^(.{2,100}?)\s*\((?=[^)]*?Jarne)/.exec(body)?.[1].trim() ?? null;
     const dayText = /Jarne,?\s+(\d{1,2}\s+[A-Za-z]{3,})/.exec(body)?.[1] ?? "";
     const date = parseDay(dayText, now);
     const prefix = name ? `${name} (Jarne, ${dayText})` : `Jarne, ${dayText}`;
-    // A passage that names its own later day ("... (Jarne, 25 Dec: ...") carries that day.
-    const own = (x: string) => [...x.matchAll(/Jarne,?\s+(\d{1,2}\s+[A-Za-z]{3,})/g)].map((m) => parseDay(m[1], now)).filter((d): d is string => !!d).sort().pop() ?? date;
-    for (const s of rulePassages(body)) out.push({ source: "claude.md", date: own(s), quote: cut(name && s.startsWith(name) ? s : `${prefix}: ${s}`, 400), ref: name });
+    for (const sentence of ruleSentences(body)) {
+      // A sentence that names its own later day ("... (Jarne, 25 Dec: ...") carries that day from there on.
+      let day = date;
+      for (const s of piecesOf(sentence)) {
+        const own = [...s.matchAll(/Jarne,?\s+(\d{1,2}\s+[A-Za-z]{3,})/g)].map((m) => parseDay(m[1], now)).filter((d): d is string => !!d).sort().pop();
+        if (own && (!day || own > day)) day = own;
+        out.push({ source: "claude.md", date: day, quote: cut(name && s.startsWith(name) ? s : `${prefix}: ${s}`, 400), ref: name });
+      }
+    }
   }
   return out;
 }
@@ -818,7 +829,7 @@ const STOP = new Set(("the and for with that this from are was not but have has 
 
 export function tokens(text: string): string[] {
   return String(text ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/)
-    .filter((t) => t.length >= 3 && !STOP.has(t) && !/^\d+$/.test(t))
+    .filter((t) => (t.length >= 3 || /^\dd$/.test(t)) && !STOP.has(t) && !/^\d+$/.test(t))
     .map((t) => (t.length > 6 && t.endsWith("en") ? t.slice(0, -2) : t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t));
 }
 

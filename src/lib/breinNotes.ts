@@ -74,8 +74,8 @@ export function readNotes(root = path.resolve(".")): BreinNote[] {
 }
 
 /** His dated rules of CLAUDE.md and every note, each passage with the note it stands in. */
-export function ruleDocs(now: Date, root?: string): JarneDoc[] {
-  return readNotes(root).flatMap((n) => parseClaudeRules(n.text, now).map((d) => ({
+export function ruleDocs(now: Date, notes: BreinNote[] = readNotes()): JarneDoc[] {
+  return notes.flatMap((n) => parseClaudeRules(n.text, now).map((d) => ({
     ...d, note: n.slug, ...([...n.replaced.keys()].some((name) => d.quote.startsWith(name)) ? { replaced: true } : {}),
   })));
 }

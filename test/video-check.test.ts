@@ -16,7 +16,7 @@ vi.mock("../src/db.js", () => ({
   updateSetting: async (k: string, fn: (c: unknown) => unknown) => { const v = await fn(structuredClone(settings.get(k) ?? null)); settings.set(k, structuredClone(v)); return v; },
 }));
 const askJson = vi.fn(async (_o: unknown): Promise<unknown> => { throw new Error("no real Claude in tests"); });
-vi.mock("../src/lib/claude.js", () => ({ askJson }));
+vi.mock("../src/lib/claude.js", () => ({ askJson, askResearch: vi.fn() }));
 const run = promisify(execFile);
 const dir = await mkdtemp(path.join(tmpdir(), "vcheck-"));
 process.env.STORAGE_DIR = dir;

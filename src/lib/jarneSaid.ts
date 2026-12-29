@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { db, getSetting } from "../db.js";
-import { ruleDocs } from "./breinNotes.js";
+import { readNotes, ruleDocs } from "./breinNotes.js";
 import type { CalendarEntry } from "./calendar.js";
 import { dayKey } from "./learningLoop.js";
 import { type JarneDoc, type Precedent, cut, parseWerklijst, precedentLine, searchPrecedents, tokens } from "./selfImprove.js";
@@ -36,7 +36,7 @@ export async function jarneCorpus(now = new Date(), o: { root?: string; fresh?: 
   const day = (d: Date | null | undefined) => (d ? dayKey(d) : null);
   const NL: Record<string, string> = { approved: "keurde goed", executed: "keurde goed", failed: "keurde goed (mislukt)", rejected: "wees af" };
   const docs: JarneDoc[] = [
-    ...ruleDocs(now, o.root),
+    ...ruleDocs(now, readNotes(root)),
     ...parseWerklijst(werk, now),
     // Auto-approved after the check is the Brain's own decision, not Jarne's.
     ...approvals.filter((a) => !(a.payload as Record<string, unknown> | null)?.autoCheck).map((a) => ({ source: "approval" as const, date: day(a.decidedAt), quote: cut(`Jarne ${NL[a.status] ?? a.status}: ${a.title}. ${a.details}`, 400), ref: a.id })),

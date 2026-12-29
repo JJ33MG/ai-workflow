@@ -21,7 +21,7 @@ describe.skipIf(!url)("praat met de CEO (DB)", async () => {
   const seen: { system: string; messages: unknown[]; model?: string; effort?: string }[] = [];
   let reply = "";
   let spent = 0;
-  const ctx = { now: "nu", businesses: [], money: null, todos: [], improve: [], experiments: [], lessons: [], werklijst: [], calendar: [], overleg: [], rules: [], earlier: [], openPlan: [], agents: [], waitingOnJarne: 0 };
+  const ctx = { now: "nu", businesses: [], money: null, todos: [], improve: [], experiments: [], lessons: [], werklijst: [], calendar: [], overleg: [], rules: "", earlier: [], openPlan: [], agents: [], waitingOnJarne: 0 };
   const deps: Deps = {
     stream: (async (o: { system: string; messages: unknown[]; model?: string; effort?: string; onText: (d: string) => void }) => {
       seen.push({ system: o.system, messages: o.messages, model: o.model, effort: o.effort });
