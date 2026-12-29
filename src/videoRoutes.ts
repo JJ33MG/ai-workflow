@@ -22,7 +22,7 @@ import { optimiserView } from "./agents/whatifOptimiser.js";
 import { dropLibraryVideo, privatizeChannel, privatizeStatus, unprivatizeChannel } from "./agents/youtubeReset.js";
 import { deleteUploadedVideo } from "./lib/uploadedVideos.js";
 import { NEWCOMERS_KEY } from "./lib/ytNewcomers.js";
-import { ODDS_KEY, type OddsState, oddsView } from "./lib/ytOdds.js";
+import { ODDS_KEY, type OddsState, oddsView, QUICK_KEY, quickResults, type QuickState } from "./lib/ytOdds.js";
 import { isNiche } from "./lib/ytOutliers.js";
 
 type Mw = (req: Request, res: Response, next: NextFunction) => void;
@@ -173,6 +173,9 @@ export function videoRoutes(app: Express, requireAdmin: Mw) {
 
   // The study behind Black Box's new subject: counts only while it runs, rates and the verdict after its fixed end.
   app.get("/api/youtube/odds", requireAdmin, async (_req, res) => { res.json(oddsView(await getSetting<OddsState>(ODDS_KEY), new Date())); });
+
+  app.get("/api/youtube/odds/quick", requireAdmin, async (_req, res) => { const s = await getSetting<QuickState>(QUICK_KEY); res.json({ ...(s ?? {}), results: quickResults(s?.channels ?? []) }); });
+  app.post("/api/youtube/odds/quick", requireAdmin, async (_req, res) => { await enqueue("marketing", "youtube_odds_quick", {}, { maxAttempts: 1 }); res.json({ message: "Ik neem de snelle steekproef nu; dat duurt een paar minuten." }); });
 
   // The nightly learning step now: search, choose the examples, renew the reference channels.
   app.post("/api/youtube/newcomers/learn", requireAdmin, async (_req, res) => {

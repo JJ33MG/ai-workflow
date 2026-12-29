@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { due, END, enrol, type Enrolled, follow, lengthFor, maybeYoung, nextTopics, oddsView, rate, results, TOPICS, verdict, window } from "../src/lib/ytOdds.js";
+import { due, END, enrol, type Enrolled, follow, lengthFor, maybeYoung, nextTopics, oddsView, type QuickChannel, quickChannel, quickMedian, quickResults, rate, results, TOPICS, verdict, window } from "../src/lib/ytOdds.js";
 
 const NOW = new Date("2026-12-30T08:24:00Z"), AFTER = new Date(`${END}T09:00:00Z`);
 const ago = (d: number, from = NOW) => new Date(from.getTime() - d * 86_400_000).toISOString();
@@ -65,5 +65,20 @@ describe("the verdict", () => {
   it("leaves unfit and doubtful channels out of the score, but counts the doubtful ones", () => {
     const r = results([en("a", "maps", 9000), en("b", "maps", 1, { fits: null }), en("c", "maps", 1, { fits: false })]).find((x) => x.id === "maps")!;
     expect(r).toMatchObject({ enrolled: 1, unclear: 1, pct: 100 });
+  });
+});
+
+describe("the quick look", () => {
+  const q = (id: string, topic: string, views: number[], fits: boolean | null = true): QuickChannel => ({ id, topic, title: id, subscribers: 1, startAt: ago(60), startKnown: true, fits, videos: views.map((v, i) => ({ title: "t", days: 20 + i, seconds: 900, views: v })) });
+  it("keeps young channels whatever their views, and judges settled videos only", () => {
+    const c = quickChannel(prof(900), "heists", [vid("a", 3, 900, 9e6), vid("b", 20, 900, 4), vid("c", 30, 900, 8), vid("d", 40, 900, 6), vid("s", 20, 50, 1e6)], true, NOW)!;
+    expect(c.videos).toHaveLength(4);
+    expect(quickMedian(c)).toBe(6);
+    expect(quickMedian({ ...c, videos: c.videos.slice(1) })).toBeNull();
+    expect(quickChannel(prof(900), "heists", [vid("a", 3), vid("z", 300)], true, NOW)).toBeNull();
+  });
+  it("counts who works out of who could be judged", () => {
+    const r = quickResults([q("a", "heists", [9000, 9000, 1]), q("b", "heists", [1, 2, 3]), q("c", "heists", [9000, 9000, 9000], null), q("d", "heists", [9000])]).find((x) => x.id === "heists")!;
+    expect(r).toMatchObject({ found: 4, fits: 3, n: 2, works: 1, pct: 50 });
   });
 });

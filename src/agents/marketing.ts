@@ -35,7 +35,7 @@ import { checkVideo, type Target } from "../lib/videoCheck.js";
 import { runCheck } from "./aiVisibility.js";
 import type { AgentDefinition, TaskContext } from "./types.js";
 import { newcomersNightly, newcomersTask } from "./ytNewcomers.js";
-import { oddsTask } from "./ytOdds.js";
+import { oddsQuickTask, oddsTask } from "./ytOdds.js";
 import { outlierScanTask } from "./ytOutliers.js";
 
 // The Etsy shop's own marketing (title/tag rewrites, the Etsy plays, Pinterest pins, Facebook/Instagram posts of its
@@ -288,7 +288,7 @@ export const marketingAgent: AgentDefinition = {
     video_autopost: "Elk uur om :50 (niet 01:00-06:30): video's van kanalen die zelf mogen plaatsen controleren; goed = ingepland zoals na Jarnes Approve, niet goed = naar Jarne met de redenen",
     video_overview: "Elke dag om 20:55: wat vandaag zelf online ging en wat de controle naar Jarne terugstuurde, als regels in het avondoverzicht (21:05)",
   },
-  handlers: { marketing_review: marketingReview, youtube_newcomers: (p, ctx) => newcomersTask(p, ctx), youtube_learn: (p, ctx) => newcomersNightly(p, ctx), youtube_odds: (p, ctx) => oddsTask(p, ctx), run_play: runPlay, measure_plays: measurePlays, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: async (p, ctx) => { const r = await statsTask(p, ctx); const growth = await refreshYoutubeGrowth(); await enqueueOnce("yt-whatif", "whatif_optimiser", {}, { maxAttempts: 1 }).catch(() => undefined); return { ...r, growth }; }, youtube_outliers: (p, ctx) => outlierScanTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
+  handlers: { marketing_review: marketingReview, youtube_newcomers: (p, ctx) => newcomersTask(p, ctx), youtube_learn: (p, ctx) => newcomersNightly(p, ctx), youtube_odds: (p, ctx) => oddsTask(p, ctx), youtube_odds_quick: (p, ctx) => oddsQuickTask(p, ctx), run_play: runPlay, measure_plays: measurePlays, youtube_upload: (p, ctx) => uploadTask(p, ctx), ai_visibility: (_p, ctx) => runCheck(ctx), youtube_captions: (p, ctx) => captionsTask(p, ctx), youtube_sync: (p, ctx) => syncPostedTask(p, ctx), video_publish: (p, ctx) => publishVideoTask(p, ctx), youtube_stats: async (p, ctx) => { const r = await statsTask(p, ctx); const growth = await refreshYoutubeGrowth(); await enqueueOnce("yt-whatif", "whatif_optimiser", {}, { maxAttempts: 1 }).catch(() => undefined); return { ...r, growth }; }, youtube_outliers: (p, ctx) => outlierScanTask(p, ctx), youtube_link_shorts: (p, ctx) => linkShortsTask(p, ctx), social_stats: (p, ctx) => socialStatsTask(p, ctx),
     video_autopost: (p, ctx) => autopostTask(p, ctx), video_overview: (p, ctx) => dailyOverviewTask(p, ctx),
     video_check: async (p, { log, taskId }) => {
       const r = await checkVideo(String(p.videoUrl ?? ""), { target: (p.target as Target) ?? "youtube", caption: typeof p.caption === "string" ? p.caption : undefined, force: p.force === true });

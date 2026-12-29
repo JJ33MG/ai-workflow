@@ -41,4 +41,15 @@ describe.skipIf(!url)("the subject study (DB)", async () => {
     await expect(oddsTask({}, ctx, { api: api({ sample: async () => { throw new Error("quota exceeded"); } }), json, now: D0 })).rejects.toThrow(/quota/);
     expect(await getSetting("youtube.odds")).toBeNull();
   });
+  it("the quick look stores its own data, stays within its budget and leaves the study alone", async () => {
+    const { oddsQuickTask } = await import("../src/agents/ytOdds.js");
+    const many = Array.from({ length: 900 }, (_, i) => `c${i}`);
+    Object.assign(views, Object.fromEntries(many.map((m) => [m, 7])));
+    let i = 0;
+    const r = await oddsQuickTask({}, ctx, { api: api({ sample: async () => many.slice(i, (i += 75)) }), json: (async () => ({ channels: [] })) as never, now: D0 });
+    expect(r.units).toBeLessThanOrEqual(1700);
+    expect(await getSetting("youtube.odds")).toBeNull();
+    const kept = (await getSetting<{ channels: { topic: string }[] }>("youtube.odds.quick"))!.channels, per = [...new Set(kept.map((c) => c.topic))].map((t) => kept.filter((c) => c.topic === t).length);
+    expect(Math.max(...per) - Math.min(...per)).toBeLessThanOrEqual(1);
+  });
 });

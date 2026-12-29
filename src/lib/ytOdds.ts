@@ -124,3 +124,29 @@ export function oddsView(s: OddsState | null, now: Date) {
   return { at: s?.at ?? null, end: END, enrolUntil: ENROL_UNTIL, state: v.state, winners: v.ids.map((id) => TOPICS.find((t) => t.id === id)!.label), minimum: MIN_N,
     topics: open ? TOPICS.map((t) => { const r = rows.find((x) => x.id === t.id)!; return { id: t.id, label: t.label, enrolled: r.enrolled, unclear: r.unclear }; }) : rows };
 }
+
+// ---------- The quick look (29 Dec, Jarne: "ik wil dat die studie vandaag gebeurt"), apart from the study above ----------
+// Channels are found through uploads of 2-9 days old, never through their views; the outcome is what their long videos of
+// 14-120 days old reached. Weaker than the study: channels that already stopped are missing and video ages differ.
+export const QUICK_KEY = "youtube.odds.quick";
+export const QUICK_TOPICS = ["heists", "escapes", "battles", "survival", "mysteries", "engineering"];
+export const QUICK_MAX_START = 180;
+export const QUICK_UNITS = 1700;
+export interface QuickChannel { id: string; topic: string; title: string; subscribers: number | null; startAt: string; startKnown: boolean; fits: boolean | null; videos: { title: string; days: number; seconds: number; views: number }[] }
+export interface QuickState { at: string; units: number; errors: string[]; channels: QuickChannel[] }
+
+export function quickChannel(c: ChannelProfile, topic: string, videos: PublicVideo[], complete: boolean, now: Date): QuickChannel | null {
+  const long = videos.filter((v) => v.seconds >= LONG).sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
+  if (!long.length) return null;
+  const startAt = complete ? long[0].publishedAt : c.createdAt;
+  if (now.getTime() - Date.parse(startAt) > QUICK_MAX_START * DAY) return null;
+  return { id: c.id, topic, title: c.title, subscribers: c.subscribers, startAt, startKnown: complete, fits: null,
+    videos: long.map((v) => ({ title: v.title.slice(0, 120), days: Math.round(((now.getTime() - Date.parse(v.publishedAt)) / DAY) * 10) / 10, seconds: v.seconds, views: v.views })) };
+}
+export const quickMedian = (c: QuickChannel) => { const v = c.videos.filter((x) => x.days >= 14 && x.days <= 120).map((x) => x.views); return v.length >= 3 ? median(v) : null; };
+export function quickResults(list: QuickChannel[]) {
+  return QUICK_TOPICS.map((id) => {
+    const all = list.filter((c) => c.topic === id), m = all.filter((c) => c.fits === true).map(quickMedian).filter((x): x is number => x != null), k = m.filter((x) => x >= WORKS).length, [lo, hi] = wilson(m.length ? k / m.length : 0, m.length);
+    return { id, label: TOPICS.find((t) => t.id === id)!.label, found: all.length, fits: all.filter((c) => c.fits === true).length, n: m.length, works: k, pct: m.length ? pct(k / m.length) : 0, low: pct(lo), high: pct(hi), median: m.length ? median(m) : null };
+  }).sort((a, b) => b.low - a.low);
+}

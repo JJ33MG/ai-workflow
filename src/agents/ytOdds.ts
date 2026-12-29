@@ -5,7 +5,7 @@ import { config } from "../config.js";
 import { getSetting, setSetting } from "../db.js";
 import * as ytApi from "../integrations/youtube.js";
 import { askJson } from "../lib/claude.js";
-import { DAY_UNITS, due, END, ENROL_UNTIL, enrol, type Enrolled, follow, lengthFor, maybeYoung, nextTopics, ODDS_KEY, type OddsState, TOPICS, window } from "../lib/ytOdds.js";
+import { DAY_UNITS, QUICK_KEY, QUICK_TOPICS, QUICK_UNITS, type QuickChannel, quickChannel, quickResults, type QuickState, due, END, ENROL_UNTIL, enrol, type Enrolled, follow, lengthFor, maybeYoung, nextTopics, ODDS_KEY, type OddsState, TOPICS, window } from "../lib/ytOdds.js";
 import { readAccess } from "./youtubeUpload.js";
 import type { TaskContext } from "./types.js";
 
@@ -85,4 +85,44 @@ export async function oddsTask(_p: Record<string, unknown>, ctx: Pick<TaskContex
   await (failed.length ? ctx.log.warn(`${line}; mislukt: ${failed[0]}`, { failed }, ctx.taskId) : ctx.log.info(line, undefined, ctx.taskId));
   if (failed.length && !added.length && !open.length) throw new Error(failed[0]);
   return { added: added.length, followed: open.length, units, failed: failed.length, topics: TOPICS.length };
+}
+
+/** One quick look at six subjects, on demand; it never touches the study's own data. */
+export async function oddsQuickTask(_p: Record<string, unknown>, ctx: Pick<TaskContext, "log" | "taskId">, o: { api?: OddsApi; json?: typeof askJson; now?: Date } = {}) {
+  const api = o.api ?? realApi, json = o.json ?? askJson, now = o.now ?? new Date();
+  const a = await api.access();
+  if (!a) throw new Error("geen YouTube-toegang om andere kanalen te lezen");
+  const w = window(now), found = new Map<string, string>(), errors: string[] = [], channels: QuickChannel[] = [];
+  let units = 0;
+  for (const id of QUICK_TOPICS) for (const i of [0, 1]) {
+    const t = TOPICS.find((x) => x.id === id)!;
+    units += 100;
+    for (const c of await api.sample(a.auth, t.queries[i], w.after, w.before, i ? "long" : "medium")) if (!found.has(c)) found.set(c, id);
+  }
+  units += Math.ceil(found.size / 50);
+  const cards = new Map<string, Card>();
+  // Taken in turn per subject, so a short budget thins every subject alike.
+  const young = maybeYoung(await api.profiles(a.auth, [...found.keys()]), now), queue = QUICK_TOPICS.map((id) => young.filter((c) => found.get(c.id) === id));
+  while (queue.some((q) => q.length)) for (const q of queue) {
+    const c = q.shift();
+    if (!c) continue;
+    if (units + 2 > QUICK_UNITS) { errors.push(`dagbudget op: ${c.title} niet gelezen`); continue; }
+    units += 2;
+    try {
+      const up = await api.uploads(a.auth, c.uploads, 50);
+      if (!up.length) continue;
+      const vs = await api.videos(a.auth, up), x = quickChannel(c, found.get(c.id)!, vs, up.length < 50, now);
+      if (x) { channels.push(x); cards.set(c.id, { id: c.id, title: c.title, titles: vs.filter((v) => v.seconds >= 240).slice(0, 10).map((v) => v.title.slice(0, 100)) }); }
+    } catch (err) { errors.push(`${c.title}: ${(err as Error).message}`.slice(0, 160)); }
+  }
+  await setSetting(QUICK_KEY, { at: now.toISOString(), units, errors, channels } satisfies QuickState);     // the quota is spent: keep it whatever the judges do
+  for (const id of QUICK_TOPICS) {
+    const mine = channels.filter((c) => c.topic === id), cs = mine.map((c) => cards.get(c.id)!), about = TOPICS.find((t) => t.id === id)!.about;
+    if (!cs.length) continue;
+    const one = await judge(json, config.models.cheap, about, cs), two = await judge(json, config.models.mid, about, cs);
+    for (const c of mine) c.fits = one.has(c.id) && one.get(c.id) === two.get(c.id) ? one.get(c.id)! : null;
+  }
+  await setSetting(QUICK_KEY, { at: now.toISOString(), units, errors, channels } satisfies QuickState);
+  await ctx.log.info(`Snelle onderwerpmeting: ${channels.length} jonge kanalen (${units} quota-eenheden via ${a.via})`, { errors: errors.slice(0, 20) }, ctx.taskId);
+  return { channels: channels.length, units, errors: errors.length, results: quickResults(channels) };
 }
