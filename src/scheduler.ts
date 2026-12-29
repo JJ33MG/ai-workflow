@@ -49,6 +49,9 @@ const BEFORE_MARKETING: ScheduleEntry[] = [
   { cron: "37 6 * * *", agentId: "scout", type: "idea_lab", label: "Dagelijks om 06:37: ideeënlab (kandidaten, criticus, debat, hoogstens 2 pitches)", staleAfterMin: 26 * 60 },
   { cron: "23 5 * * 0", agentId: "scout", type: "idea_retro", label: "Elke zondag om 05:23: retro van het ideeënlab (lessen, scorebord)", staleAfterMin: 8 * 24 * 60 },
   { cron: "53 5 * * 0", agentId: "scout", type: "idea_calibrate", label: "Elke zondag om 05:53: ijking van de criticus (goedgekeurde ideeën moeten slagen, afgewezen falen)", staleAfterMin: 8 * 24 * 60 },
+  // App-verkenner (Jarne, 29 Dec: "ik wil ook een agent die hierover nadenkt 24/7"): free reading day and night, one capped thought a day.
+  { cron: "16,46 * * * *", agentId: "app-scout", type: "read_charts", label: "Elk half uur om :16 en :46: App Store-lijsten en klachten lezen (gratis)", staleAfterMin: 130 },
+  { cron: "36 5 * * *", agentId: "app-scout", type: "think", label: "Dagelijks om 05:36: hoogstens 3 app-ideeën tegen de vijf stappen (max €0,15)", staleAfterMin: 26 * 60 },
   // Datawinkel (Jarne, 15 Dec): the whole Apify Store read every Monday night (read only), proposals after it, a Sunday retro.
   { cron: "37 4 * * 1", agentId: "datawinkel", type: "store_snapshot", label: "Elke maandag om 04:37: de hele Apify Store lezen, marktkaart, onze Actors tegen de leiders", staleAfterMin: 8 * 24 * 60 },
   { cron: "47 6 * * 1", agentId: "datawinkel", type: "datawinkel_lab", label: "Elke maandag om 06:47: kandidaat-Actors, poorten en criticus, hoogstens 2 voorstellen", staleAfterMin: 8 * 24 * 60 },

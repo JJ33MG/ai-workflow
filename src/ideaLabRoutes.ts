@@ -1,6 +1,7 @@
 // The idea lab on the dashboard's Ideeën page (Jarne, 15 Dec): its view, its settings (cap and pitches a day, within
 // bounds), undoing a guidance version, and linking a built idea to the business it became (for its outcome).
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import { appScoutView } from "./agents/appScout.js";
 import { addInboxLink, addInboxVideo, inboxView } from "./agents/ideaInbox.js";
 import { MAX_UPLOAD_BYTES, extractUrl } from "./lib/ideaInbox.js";
 import { enqueue, enqueueOnce } from "./lib/tasks.js";
@@ -18,6 +19,11 @@ type Mw = (req: Request, res: Response, next: NextFunction) => void;
 export function ideaLabRoutes(app: Express, requireAdmin: Mw) {
   app.get("/api/idea-lab", requireAdmin, async (_req, res) => {
     res.json(await labView());
+  });
+
+  // App-verkenner (Jarne, 29 Dec): what it read, the rising apps and its ideas against the five steps.
+  app.get("/api/app-scout", requireAdmin, async (_req, res) => {
+    res.json(await appScoutView());
   });
 
   app.post("/api/idea-lab/settings", requireAdmin, async (req, res) => {

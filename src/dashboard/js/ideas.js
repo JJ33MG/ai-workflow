@@ -402,17 +402,34 @@ export function spendPanel(sp) {
       table(["Dag", "Claude", "Grok", "Totaal"], (sp.days ?? []).map((d) => h("tr", {}, [dayNl(d.day), eurc(d.claudeCents), eurc(d.grokCents), eurc(d.totalCents)].map((x) => h("td", {}, x)))))));
 }
 
+/** App-verkenner (Jarne, 29 Dec): what it reads around the clock and how its ideas did on the five steps. */
+export function appScoutPanel(a) {
+  if (!a?.playbook) return null;
+  return h("div", { class: "panel", id: "app-scout" },
+    h("h2", { class: "flush" }, "App-verkenner"),
+    h("p", { class: "muted" }, `Leest dag en nacht gratis welke jonge apps stijgen en waarover mensen klagen. Bedenkt elke dag een paar app-ideeën, voor hoogstens ${eurc(a.capCents)}. Wat alle vijf stappen haalt, wordt een voorstel.`),
+    h("p", {}, a.lastReadAt ? `${a.reads} lijsten gelezen · volgt ${a.followed} jonge apps · klachten over ${a.complaints} apps · vandaag ${eurc(a.spentCents)} · bijgewerkt ${ago(a.lastReadAt)}` : "Nog niets gelezen; de eerste keer om :16 of :46."),
+    a.lastError ? h("p", { class: "muted" }, `Laatste poging deels mislukt: ${a.lastError}`) : null,
+    h("details", {}, h("summary", {}, "De vijf stappen"), h("ol", {}, a.playbook.map((p) => h("li", {}, p)))),
+    a.ideas.length ? h("ul", {}, a.ideas.map((i) => h("li", {}, h("strong", {}, `${i.passed ? "✓" : "✗"} ${i.title}: `), i.pitch,
+      h("span", { class: "muted" }, i.passed ? " · haalde alle stappen" : ` · viel af op: ${i.failed.join("; ")}. ${i.why}`)))) : empty("Nog geen ideeën getoetst; de eerste keer morgenvroeg."),
+    a.risers.length ? h("details", {}, h("summary", {}, "Jonge apps die nu hoog staan"), h("ul", {}, a.risers.map((r) => h("li", {}, link(r.url, r.name),
+      h("span", { class: "muted" }, ` · ${r.genre} · sinds ${r.released} · beste plaats ${r.best}${r.grossing ? " (omzetlijst)" : ""}`))))) : null);
+}
+
 export async function renderIdeaLab() {
   const box = globalThis.document?.getElementById("idea-lab");
   if (!box) return;
   let v;
   try { v = await api("/api/idea-lab"); } catch (err) { fill(box, empty(`Ideeënlab niet geladen: ${err.message}`)); return null; }
+  const scout = await api("/api/app-scout").catch(() => null);
   const sb = v.scoreboard ?? { weeks: [] };
   const run = v.lastRun;
   const fb = v.feedback ?? { general: [], steer: null };
   const paused = !!v.pause?.paused;
   fill(box,
     pausePanel(v),
+    appScoutPanel(scout),
     h("div", { class: "panel" },
       h("h2", { class: "flush" }, "Wat voor ideeën wil je meer of minder?"),
       h("p", { class: "muted" }, `Zeg het in je eigen woorden, getypt of ingesproken. ${STEERS} Bij elk idee hieronder kan het ook apart.`),
