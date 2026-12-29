@@ -24,6 +24,8 @@
 // The first entry with type 'home' is shown wherever the site sells the home video (pricing, /real-estate-flyover-video).
 // HERO (below) names the example on the home page's first screen; FEATURED the one whose film plays on the home page.
 
+import { readFileSync } from 'node:fs';
+
 export const SITE = {
   name: 'PlotFlight',
   base: 'https://plotflight.com', // canonical host (served by the Brain on this host)
@@ -225,6 +227,39 @@ export const ALL_EXAMPLES = [
 // PF_ALL_EXAMPLES=1 builds with every example on, to look at it before it goes live (with PF_SITE, never into site/).
 export const EXAMPLES = ALL_EXAMPLES.filter((e) => e.live || process.env.PF_ALL_EXAMPLES === '1');
 
+// ---------- THE HOUSE FILM (outside, the land and its facts, the house in 3D, the rooms inside) ----------
+// The switch and the price are in src/data/plotflightHouse.json, because the server reads the same file.
+// While `live` is false nothing of the house film is on the site: no page, no price, no option on the form.
+// TO PUT IT LIVE: (1) fill in HOUSE_FILM, (2) set live to true in that file, (3) node build/build.mjs. The build stops
+// with an error when it is live and one of its first six values is empty. Never point it at a customer's film without their yes.
+export const HOUSE_FILM = {
+  wide: '',      // https://ai-workflow-production-4c95.up.railway.app/files/videos/<name>.mp4 (1920x1080)
+  tall: '',      // the 1080x1920 version, same place
+  poster: '',    // a sharp full frame of the wide film as a JPEG under site/, e.g. '/img/house/poster.jpg', at least 1600 px wide, at most 350 KB
+  seconds: 0,    // length of the wide film
+  made: '',      // the day it was uploaded, '2027-01-02' (search engines ask for it)
+  credit: '',    // the credits exactly as on the film: drawings, photos, aerial photo
+  // Optional: the open house and one room, same rules as the poster: [{ src, alt, altNl, what: 'plan' | 'room' }]
+  stills: [],
+  // What the example is. Checked against the film's own first card (Roberts Ranch, main house, 1926, Immokalee, Collier County, Florida).
+  about: {
+    en: 'The main house of Roberts Ranch in Immokalee, Florida: a family home from 1926, today a museum house. We chose it because its drawings and photos are public. It is our own example, not a customer\'s listing.',
+    nl: 'Het hoofdhuis van Roberts Ranch in Immokalee, Florida: een gezinswoning uit 1926, vandaag een museumhuis. We kozen het omdat de tekeningen en foto\'s openbaar zijn. Het is ons eigen voorbeeld, geen pand van een klant. De tekst in deze film is in het Engels.',
+  },
+};
+// Only for tests and a look beforehand, and only into another folder than site/ (PF_SITE): PF_HOUSE_LIVE=1 switches it
+// on there, with the film from PF_HOUSE_FILM (JSON).
+const TRY = Boolean(process.env.PF_SITE) && process.env.PF_HOUSE_LIVE === '1';
+if (TRY && process.env.PF_HOUSE_FILM) Object.assign(HOUSE_FILM, JSON.parse(process.env.PF_HOUSE_FILM));
+export const HOUSE = JSON.parse(readFileSync(new URL('../../../src/data/plotflightHouse.json', import.meta.url), 'utf8'));
+/** Where the house film lives on the site; the server mails the two send pages (sendLink in src/lib/plotHouse.ts). */
+export const HOUSE_PAGES = { en: '/real-estate-flyover-video', nl: '/nl/woningvideo', send: '/send-photos', sendNl: '/nl/fotos-sturen' };
+export const houseLive = HOUSE.live === true || TRY;
+if (houseLive) {
+  const empty = ['wide', 'tall', 'poster', 'seconds', 'made', 'credit'].filter((k) => !HOUSE_FILM[k]);
+  if (empty.length) throw new Error(`The house film is live, but HOUSE_FILM in config.mjs has no ${empty.join(', ')}. Fill it in, or set live to false in src/data/plotflightHouse.json.`);
+}
+
 export const PRICING = {
   currency: 'USD',
   symbol: '$',
@@ -233,6 +268,7 @@ export const PRICING = {
   private: [
     { id: 'land', name: 'Land parcel video', price: 99, detail: 'Official boundary on lidar terrain, access road, with the full fact sheet' },
     { id: 'home', name: 'Home neighbourhood video', price: 49, detail: 'Your home in its street and surroundings from the aerial photo, with the fact sheet' },
+    ...(houseLive ? [{ id: 'home_inside', name: 'House film, outside and inside', price: HOUSE.price, detail: `The land and its facts from above, the house in 3D, then up to ${HOUSE.maxRooms} rooms from your own photos. Within ${HOUSE.hours} hours of payment, once all photos are in` }] : []),
   ],
   // Add-on for single orders only (home, land).
   kit: { name: 'Listing kit', price: 29, for: ['home', 'land'], detail: '5 clean stills, a 15-second teaser and a square version, from the same flight' },
@@ -242,7 +278,7 @@ export const PRICING = {
     { id: 'agency25', name: '25 videos', price: 790, count: 25 },
   ],
   custom: { id: 'custom', name: 'More than 25 videos', detail: 'Custom price for agencies and portfolios' },
-  preview: { id: 'preview', name: 'Free preview still', price: 0, perDay: 10, detail: 'One watermarked still of your parcel by email within 24 hours. Free, no payment.' },
+  preview: { id: 'preview', name: 'Free preview still', price: 0, perDay: 10, detail: 'One watermarked still of your property from above, by email within 24 hours. Free, no payment.' },
 };
 
 // Honest coverage (Texas first). Use these strings wherever coverage is described.

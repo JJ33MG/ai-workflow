@@ -21,7 +21,7 @@ export const LINK_DAYS = 30, UNFINISHED_HOURS = 48, KEEP_DAYS = 60;
 
 export const KINDS = ["room", "outside", "plan"] as const;
 export type Kind = (typeof KINDS)[number];
-export interface HouseFile { id: string; kind: Kind; room?: string; type: "jpg" | "pdf"; bytes: number; w?: number; h?: number; at: string }
+export interface HouseFile { id: string; kind: Kind; room?: string; type: "jpg" | "pdf"; bytes: number; sum?: string; w?: number; h?: number; at: string }
 export interface HousePhotos { nonce: string; files: HouseFile[]; doneAt?: string; mails?: number; deletedAt?: string }
 /** The part of a stored order these rules read. */
 export interface HouseOrder { id: string; at: string; status: string; package: string; listing?: string; deliveredAt?: string; house?: HousePhotos }

@@ -4,9 +4,10 @@ import { PREVIEWS } from './previews.mjs';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, money, perVideo, byId } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, HOUSE, HOUSE_PAGES, houseLive, money, perVideo, byId } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
 import { buildNl } from './nl.mjs';
+import { houseBlock, houseBody, houseBtn, houseFaq, houseFields, houseVideoLd, sendBody } from './house.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.PF_SITE || join(HERE, '..', 'site'); // PF_SITE: see images.mjs
@@ -22,8 +23,10 @@ const KIT = P.kit;
 const PLAN = P.plan;
 const PREV = P.preview;
 const minPer = perVideo(P.bundles[P.bundles.length - 1]);
+const INSIDE = byId('home_inside'); // only while houseLive
+const IF = (html) => (houseLive ? html : ''); // the house film: on the site only while it is live
 const previewHref = `/order?package=${PREV.id}`;
-const previewBtn = `<a class="btn ghost" href="${previewHref}">Get one free still of your parcel</a>`;
+const previewBtn = `<a class="btn ghost" href="${previewHref}">Get one free still of your property</a>`;
 const plainLine = 'Plain map flyovers exist elsewhere, but they come without the sourced fact sheet a buyer asks for.';
 
 // ---------- examples and their images ----------
@@ -82,7 +85,7 @@ const NAV = [
 ];
 
 // The pages that exist in English and in Dutch (nl.mjs): each names the other for search engines.
-const TWINS = [['/', '/nl'], ['/order', '/nl/bestellen'], ['/free-preview', '/nl/gratis-beeld'], ['/terms', '/nl/voorwaarden'], ['/privacy', '/nl/privacy']];
+const TWINS = [['/', '/nl'], ['/order', '/nl/bestellen'], ['/free-preview', '/nl/gratis-beeld'], ['/terms', '/nl/voorwaarden'], ['/privacy', '/nl/privacy'], ...(houseLive ? [[HOUSE_PAGES.en, HOUSE_PAGES.nl]] : [])];
 const hreflang = (path) => {
   const t = TWINS.find((x) => x.includes(path));
   return t ? [['en', t[0]], ['nl', t[1]], ['x-default', t[0]]].map(([l, p]) => `<link rel="alternate" hreflang="${l}" href="${SITE.base}${p}">\n`).join('') : '';
@@ -137,7 +140,7 @@ function footer() {
   return `<footer><div class="wrap">
   <div class="fgrid">
     <div><a class="logo" href="/"><i></i><span>${SITE.name}</span></a>
-      <p style="margin-top:14px;max-width:320px">Drone-free 3D flyover videos of land and homes, made from official public map data. Delivered by email within 24 hours.</p>
+      <p style="margin-top:14px;max-width:320px">Drone-free 3D flyover videos of land and homes, made from official public map data. Delivered by email within 24 hours.${IF(' Homes also inside, from your own photos.')}</p>
       <p style="margin-top:14px"><a href="mailto:${SITE.email}">${SITE.email}</a></p></div>
     <div><h4>Product</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/examples">Examples</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/order">Order</a></li><li><a href="/free-preview">Free preview</a></li><li><a href="/faq">FAQ</a></li><li><a href="/about">About us</a></li></ul></div>
     <div><h4>Uses</h4><ul>${ld}</ul></div>
@@ -218,9 +221,9 @@ const CARD_A = HOME_EX ? HOME_EX.slug : RING[1];
 const CARD_B = RING.find((s) => ![CARD_A, HERO, FEATURED].includes(s)) || ring(CARD_A, 1);
 const priceCols = (withLinks = true) => `<div class="cols">
   <div class="pc dense">${exImg(CARD_A, { sizes: '(max-width:860px) 100vw, 50vw' })}
-    <h3>Private sellers</h3><div class="who">Selling your own land or home · one property, one price</div>
-    ${P.private.map((p) => `<div class="pr"><span>${p.name}<small>${p.detail}${p.id === 'home' && HOME_EX ? ` · <a href="/real-estate-flyover-video#home-example">see a home example</a>` : ''}</small></span><span class="p"><b>${money(p.price)}</b>${withLinks ? `<a class="go" href="/order?package=${p.id}">Order</a>` : ''}</span></div>`).join('')}
-    <div class="pr addon"><span>+ ${KIT.name}<small>${KIT.detail} · add it to a single order</small></span><span class="p"><b>+${money(KIT.price)}</b></span></div>
+    <h3>${houseLive ? 'One property' : 'Private sellers'}</h3><div class="who">${houseLive ? 'For owners and for agents · one property, one price' : 'Selling your own land or home · one property, one price'}</div>
+    ${P.private.map((p) => `<div class="pr"><span>${p.name}<small>${p.detail}${p.id === 'home' && HOME_EX ? ` · <a href="/real-estate-flyover-video#home-example">see a home example</a>` : ''}${p.id === 'home_inside' ? ` · <a href="${HOUSE_PAGES.en}">watch the example</a>` : ''}</small></span><span class="p"><b>${money(p.price)}</b>${withLinks ? `<a class="go" href="/order?package=${p.id}">Order</a>` : ''}</span></div>`).join('')}
+    <div class="pr addon"><span>+ ${KIT.name}<small>${KIT.detail} · add it to a single ${houseLive ? 'land or home neighbourhood video' : 'order'}</small></span><span class="p"><b>+${money(KIT.price)}</b></span></div>
   </div>
   <div class="pc dense">${exImg(CARD_B, { sizes: '(max-width:860px) 100vw, 50vw' })}
     <h3>Agencies &amp; investors</h3><div class="who">Estate agencies, land brokers, investors · your logo on every video</div>
@@ -229,7 +232,7 @@ const priceCols = (withLinks = true) => `<div class="cols">
     <div class="pr custom"><span>${P.custom.name}<small>${P.custom.detail}</small></span><span class="p"><b>Ask us</b>${withLinks ? `<a class="go" href="/order?package=${P.custom.id}">Ask</a>` : ''}</span></div>
   </div>
 </div>
-<div class="notes3"><div><b>Within 24 hours</b>A drone shoot usually takes days or weeks to schedule. Your video and sheet arrive by email within 24 hours of payment, and you pay only once we confirm your parcel.</div><div><b>Launch price</b>${P.launch} Prices in ${P.currency}. ${COVERAGE.texas}</div><div><b>Money back</b>Video not right? We redo it, or you get your money back. Not sure yet? <a href="${previewHref}" style="color:var(--gold)">Get one free still of your parcel</a>.</div></div>`;
+<div class="notes3"><div><b>Within 24 hours</b>A drone shoot usually takes days or weeks to schedule. Your video and sheet arrive by email within 24 hours of payment, and you pay only once we confirm your parcel.${IF(` The house film with the inside takes up to ${HOUSE.hours} hours, once all photos are in.`)}</div><div><b>Launch price</b>${P.launch} Prices in ${P.currency}. ${COVERAGE.texas}</div><div><b>Money back</b>Video not right? We redo it, or you get your money back. Not sure yet? <a href="${previewHref}" style="color:var(--gold)">Get one free still of your property</a>.</div></div>`;
 
 const sourcesTrust = `<section class="trust">
   <div class="wrap">
@@ -250,7 +253,7 @@ const sourcesTrust = `<section class="trust">
 // ---------- FAQ ----------
 const FAQ = [
   ['How fast do I get the video?', `Within 24 hours of payment, by email. You pay only after we have checked your parcel, which takes a few hours. A drone shoot usually takes days or weeks to schedule because of weather, pilot travel and permits. We need none of that: the flyover is built from official map data.`],
-  ['Is it filmed with a drone?', `No. It is rendered in 3D from lidar or national elevation data and official aerial photos. Trees and houses are part of the photo, so it looks like a smooth Google Earth style flight rather than drone footage. We never sell it as drone footage.`],
+  ['Is it filmed with a drone?', `No. It is rendered in 3D from lidar or national elevation data and official aerial photos. Trees and houses are part of the photo, so it looks like a smooth Google Earth style flight rather than drone footage. We never sell it as drone footage.${IF(' In the house film the house itself is a 3D model, built from your photos and floor plan.')}`],
   ['What exactly do I get?', `A video of ${secs} seconds, as long as its facts need, in two formats, widescreen 1920×1080 for listings and websites and vertical 1080×1920 for Reels, Shorts and TikTok, with licensed music, plus a one-page fact sheet (PDF) with the source of every fact. ${plainLine} Add the ${KIT.name} (+${money(KIT.price)}) for stills, a teaser and a square version.`],
   ['What is on the fact sheet?', `Everything we can find in that country's public registers: size, boundary, elevation and slope, road access and frontage, nearest towns, flood zone, soil (septic suitability in the US), zoning or land-use designation, heritage or protected areas, and value or tax data where it is public. The video shows the key facts, one at a time, so it stays readable.`],
   ['What if a fact is not public?', `Then the sheet says it is missing. We never guess or invent a number. Each fact carries its source and date so a buyer can check it.`],
@@ -260,11 +263,11 @@ const FAQ = [
   ['When do I pay?', `After we have checked that we can make your video. You send the order, we reply within a few hours, and you only pay once we confirm.`],
   ['What if the video is not right?', `Tell us what is wrong. We redo it, or you get your money back.`],
   ['Can I use the video in ads and listings?', `Yes: on listing sites, your own website, social media and in ads for that property. Agency videos carry your logo.`],
-  ['Do you need access to the property?', `No. Nobody visits the land and nothing flies over it. We only need the address or the parcel number (APN, cadastral number) and the county or region.`],
-  ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the key facts. In the US roofs and trees are flat, because they are part of the photo. For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.${HOME_EX ? ` <a href="/real-estate-flyover-video#home-example">Watch the home example</a>.` : ''}`],
-  [`What is the ${KIT.name}?`, `An add-on for single orders (${P.private.map((p) => p.name.toLowerCase()).join(' or ')}) for +${money(KIT.price)}: ${KIT.detail}. Handy for listing photos, ads and feeds that want a square video.`],
+  ['Do you need access to the property?', `No. Nobody visits the land and nothing flies over it. We only need the address or the parcel number (APN, cadastral number) and the county or region.${IF(' For the inside of a home you send us photos.')}`],
+  ['Does it work for a home, not just land?', `Yes, but be clear on what it is: your home in its street and surroundings from the aerial photo, with the key facts. In the US roofs and trees are flat, because they are part of the photo. ${houseLive ? `Want the house itself and the rooms too? That is the <a href="${HOUSE_PAGES.en}">house film</a>, built from your own photos for ${money(INSIDE.price)}.` : 'For the house itself (architecture, interior) a photographer or drone still adds something. Land is where the flyover shows the most.'}${HOME_EX ? ` <a href="/real-estate-flyover-video#home-example">Watch the home example</a>.` : ''}`],
+  [`What is the ${KIT.name}?`, `An add-on for single orders (${P.private.filter((p) => KIT.for.includes(p.id)).map((p) => p.name.toLowerCase()).join(' or ')}) for +${money(KIT.price)}: ${KIT.detail}. Handy for listing photos, ads and feeds that want a square video.`],
   [`How does the ${PLAN.name} work?`, `${money(PLAN.price)} per ${PLAN.per} for ${PLAN.count} videos every ${PLAN.per}, each with its fact sheet and your logo, each delivered within 24 hours of sending the address. Cancel any time; the ${PLAN.per} you paid for stays yours.`],
-  ['Can I see my own parcel before I pay?', `Yes: ask for a free preview still. You get one watermarked still of your parcel by email within 24 hours, free and with no payment. We make up to ${PREV.perDay} a day, so requests are handled in order. <a href="/free-preview">What the free still shows</a>.`],
+  ['Can I see my own property before I pay?', `Yes: ask for a free preview still. You get one watermarked still of your land or home from above by email within 24 hours, free and with no payment. We make up to ${PREV.perDay} a day, so requests are handled in order. <a href="/free-preview">What the free still shows</a>.`],
   ['Is the fact sheet legal or survey advice?', `No. It collects public information with its sources. It does not replace a survey, a title search or the disclosure forms your state or country requires.`],
 ];
 const faqHtml = (items) => items.map(([q, a]) => `<div class="qa"><h3>${q}</h3><p>${a}</p></div>`).join('\n');
@@ -297,15 +300,15 @@ page('/', {
   </picture>
   <div class="tag"><b>Example flyover</b>${placeOf(EX[HERO])}<br>${acresOf(EX[HERO])}</div>
   <div class="copy"><div class="wrap">
-    <h1>Your land from above.<br><i>In your inbox within&nbsp;24&nbsp;hours.</i></h1>
-    <div class="side"><span class="fast">No drone · no site visit</span>A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We make a cinematic 3D flyover of your land from official map data and email it within 24 hours, with the fact sheet a buyer asks for: every fact with its source.
+    <h1>Your land or home, from above.<br><i>In your inbox within&nbsp;24&nbsp;hours.</i></h1>
+    <div class="side"><span class="fast">No drone · no site visit</span>A drone shoot usually takes days or weeks to schedule: weather, pilot travel, permits. We make a cinematic 3D flyover of your land or home from official map data and email it within 24 hours, with the fact sheet a buyer asks for: every fact with its source.
       <div class="btns"><a class="btn" href="/order?package=land">Order a land video · ${money(LAND.price)}</a>${previewBtn}</div>
-      <p class="sub"><a href="/examples">Watch the examples</a> · ${COVERAGE.texas.replace(/:.*/, '')}; elsewhere on request</p></div>
+      <p class="sub"><a href="/examples">Watch the examples</a> · ${COVERAGE.texas.replace(/:.*/, '')}; elsewhere on request${IF(`<br>Selling a house? <a href="${HOUSE_PAGES.en}">We also film it inside</a>, from your photos`)}</p></div>
   </div></div>
 </div>
 
 ${kinds({ after: ring(HERO, 1) })}
-
+${IF(houseLive && houseBlock(false))}
 ${versus()}
 
 <section class="alt" id="how">
@@ -358,10 +361,10 @@ ${sourcesTrust}
 
 <section id="who">
   <div class="wrap">
-    <div class="head2"><div><div class="eyebrow">Who it is for</div><h2 class="mt">Made for <i>selling land</i>.</h2></div><p>Anyone who needs a buyer to understand a property before they drive out to it.</p></div>
+    <div class="head2"><div><div class="eyebrow">Who it is for</div><h2 class="mt">Made for <i>selling land and homes</i>.</h2></div><p>Anyone who needs a buyer to understand a property before they drive out to it.</p></div>
     <div class="cards">
       <a class="card" href="/land-listing-video"><h3>Land sellers</h3><p>A listing video that shows the boundary, the slope and the road, not just grass from the gate.</p><span class="more">Land listing video →</span></a>
-      <a class="card" href="/real-estate-flyover-video"><h3>Estate agents</h3><p>A flyover for every listing in a day, with your logo: ${PLAN.count} a ${PLAN.per} on the ${PLAN.name}, or a bundle.</p><span class="more">Real estate flyover →</span></a>
+      <a class="card" href="/real-estate-flyover-video"><h3>Estate agents</h3><p>${houseLive ? 'A farmhouse, a ranch or a house on acreage: the land, the house and the rooms in one film. Or a flyover for every listing, with your logo.' : `A flyover for every listing in a day, with your logo: ${PLAN.count} a ${PLAN.per} on the ${PLAN.name}, or a bundle.`}</p><span class="more">${houseLive ? 'House film' : 'Real estate flyover'} →</span></a>
       <a class="card" href="/vacant-land-marketing-video"><h3>Land investors</h3><p>Out-of-state buyers see the lot and its facts before they make an offer.</p><span class="more">Vacant land marketing →</span></a>
       <a class="card" href="/drone-video-alternative"><h3>Anyone on a deadline</h3><p>Listing goes live tomorrow and no drone pilot is free this week.</p><span class="more">Drone video alternative →</span></a>
     </div>
@@ -391,7 +394,7 @@ const offerCatalog = {
 };
 page('/pricing', {
   title: `Pricing — ${SITE.name} parcel and home flyover videos`,
-  desc: `Land video ${money(LAND.price)}, home video ${money(HOME.price)}, ${PLAN.count} videos a ${PLAN.per} for ${money(PLAN.price)}, bundles from ${minPer} per property. Within 24 hours; you pay only after we confirm your parcel.`,
+  desc: houseLive ? `Land video ${money(LAND.price)}, home video ${money(HOME.price)}, house film with the inside ${money(INSIDE.price)}, bundles from ${minPer} per property. You pay only after our check.` : `Land video ${money(LAND.price)}, home video ${money(HOME.price)}, ${PLAN.count} videos a ${PLAN.per} for ${money(PLAN.price)}, bundles from ${minPer} per property. Within 24 hours; you pay only after we confirm your parcel.`,
   priority: 0.9, ld: [offerCatalog],
 }, `${phead({ crumbs: [[null, 'Pricing']], eyebrow: 'Pricing', h1: 'One property, or <i>the whole list</i>.', lede: `A drone shoot usually takes days or weeks to schedule. With ${SITE.name} you get the video by email within 24 hours, at a fixed price per property. ${P.launch}`, art: HERO })}
 <section style="padding-top:20px">
@@ -411,7 +414,8 @@ page('/pricing', {
         <li><strong>Delivery by email within 24 hours</strong> of payment</li>
         <li><strong>A redo or your money back</strong> if the video is not right</li>
         <li><strong>Optional ${KIT.name}</strong> (+${money(KIT.price)}, single orders): ${KIT.detail}</li>
-      </ul>
+      </ul>${IF(`
+      <p><strong>The house film</strong> adds the house in 3D and up to ${HOUSE.maxRooms} rooms from your photos, plus a version without our name in it for the MLS. It arrives within ${HOUSE.hours} hours of payment, once all photos are in. <a href="${HOUSE_PAGES.en}">What you get and what you send</a>.</p>`)}
     </div>
   </div>
 </section>
@@ -426,7 +430,7 @@ ${versus('Why book a drone <i>and wait</i>?')}
       <div class="qa"><h3>What if it is not right?</h3><p>Tell us what is wrong. We redo the video, or you get your money back.</p></div>
       <div class="qa"><h3>What is the ${KIT.name}?</h3><p>+${money(KIT.price)} on a single ${LAND.name.toLowerCase()} or ${HOME.name.toLowerCase()}: ${KIT.detail}.</p></div>
       <div class="qa"><h3>How does the ${PLAN.name} work?</h3><p>${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos, each with its fact sheet and your logo, each within 24 hours of sending the address. Cancel any time; the ${PLAN.per} you paid for stays yours.</p></div>
-      <div class="qa"><h3>Can I try it first?</h3><p>Yes. <a href="${previewHref}">Ask for a free preview still</a> of your parcel: one watermarked still by email within 24 hours, free, no payment.</p></div>
+      <div class="qa"><h3>Can I try it first?</h3><p>Yes. <a href="${previewHref}">Ask for a free preview still</a> of your parcel: one watermarked still from above by email within 24 hours, free, no payment.</p></div>
       <div class="qa"><h3>More than 25 properties?</h3><p>Ask us for a custom price with the number of properties and the countries. <a href="/order?package=custom">Send a request</a>.</p></div>
     </div>
   </div>
@@ -459,10 +463,10 @@ page('/order', {
         <div><label for="f-country">Country</label><select id="f-country" name="country" required><option value="">Choose…</option>${countries.map((c) => `<option>${c}</option>`).join('')}</select></div>
         <div class="full"><label for="f-address">Address or parcel number <small>(APN, cadastral number)</small></label><input id="f-address" name="address" required maxlength="300" placeholder="e.g. 123 Ranch Rd, or APN 12-345-678"></div>
         <div><label for="f-county">County / region</label><input id="f-county" name="county" maxlength="120" placeholder="e.g. Blanco County, TX"><div class="hint">In the US the county tells us where the parcel map is.</div></div>
-        <div><label for="f-listing">Listing link <small>(optional)</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
+        <div><label for="f-listing">Listing link <small>(optional${IF(', or a folder with photos')})</small></label><input id="f-listing" name="listingUrl" type="url" maxlength="500" placeholder="https://"></div>
         <div class="full"><label for="f-package">Package</label><select id="f-package" name="package" required>${pkgOptions.map(([v, t, pr, u]) => `<option value="${v}" data-price="${pr}" data-unit="${u}">${t}</option>`).join('')}</select>
           <div class="hint" id="f-preview-note" hidden>${PREV.detail} Limited to ${PREV.perDay} a day.</div></div>
-        <div class="full" id="f-kit-row"><label class="check" for="f-kit"><input id="f-kit" name="kit" type="checkbox" value="1" data-price="${KIT.price}" data-for="${KIT.for.join(' ')}"><span><strong style="color:var(--sand)">Add the ${KIT.name}, +${money(KIT.price)}</strong>: ${KIT.detail}.</span></label></div>
+${IF(`        ${houseLive && houseFields(false)}\n`)}        <div class="full" id="f-kit-row"><label class="check" for="f-kit"><input id="f-kit" name="kit" type="checkbox" value="1" data-price="${KIT.price}" data-for="${KIT.for.join(' ')}"><span><strong style="color:var(--sand)">Add the ${KIT.name}, +${money(KIT.price)}</strong>: ${KIT.detail}.</span></label></div>
         <div class="full"><label for="f-notes">Notes <small>(optional)</small></label><textarea id="f-notes" name="notes" maxlength="2000" placeholder="Anything we should know: the selling points, the access road, your logo for agency videos, more addresses…"></textarea></div>
         <div class="hp" aria-hidden="true"><label for="f-web">Leave empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="full"><label class="check" for="f-consent"><input id="f-consent" name="consent" type="checkbox" required><span>You may contact me by email about this order. (We use your details only for this order; see the <a href="/privacy" style="color:var(--gold)">privacy notice</a>.)</span></label></div>
@@ -477,11 +481,11 @@ page('/order', {
         <li><b>Within a few hours</b> · we check that your parcel's public data exists and email you</li>
         <li><b>You pay</b> · only once we confirm we can make it, through the payment link in that email</li>
         <li><b>Within 24 hours of payment</b> · the video in two formats and the fact sheet in your inbox</li>
-        <li><b>Not right?</b> · we redo it, or you get your money back</li>
+${IF(`        <li><b>House film with the inside</b> · you add your photos in the next step; it arrives within ${HOUSE.hours} hours of payment, once all photos are in</li>\n`)}        <li><b>Not right?</b> · we redo it, or you get your money back</li>
       </ul>
       <p>A drone shoot usually takes days or weeks to schedule. This takes a day.</p>
       <p>${COVERAGE.full}</p>
-      <p>Not sure yet? Choose the <a href="/free-preview">free preview</a>: one watermarked still of your parcel within 24 hours.</p>
+      <p>Not sure yet? Choose the <a href="/free-preview">free preview</a>: one watermarked still of your property from above within 24 hours.</p>
     </aside>
   </div>
 </section>`, { scripts: '<script src="/js/order.js" defer></script>' });
@@ -492,17 +496,18 @@ page('/order', {
 const PV = art('watauga');
 const previewFaq = [
   ['Is it really free?', 'Yes. There is no payment, no account and no obligation to order.'],
-  ['Does the still show facts about my parcel?', 'No. It shows your land and its outline. The facts, such as road frontage, slope and flood zone, come with the full video and its one-page fact sheet, each with its source.'],
+  ['Does the still show facts about my property?', 'No. It shows the property from above and its outline. The facts, such as road frontage, slope and flood zone, come with the full video and its one-page fact sheet, each with its source.'],
+  ['Does it work for a home?', 'Yes. You see the home from above, on its land, with the outline of the property. Roofs and trees are part of the aerial photo, and the still does not show the inside.'],
   ['Can I put the free still in my listing?', 'No, it carries a watermark and is only for judging whether you want to order. Clean stills come with the Listing kit.'],
-  ['What if my parcel is outside Texas, Flanders and the Netherlands?', 'Send it anyway. We look at the public data for your county or country first, and we email you if we cannot make the still.'],
+  ['What if my property is outside Texas, Flanders and the Netherlands?', 'Send it anyway. We look at the public data for your county or country first, and we email you if we cannot make the still.'],
   ['What happens to my address and email?', 'We use them for this request only. The <a href="/privacy">privacy notice</a> says how long we keep them.'],
 ];
 page('/free-preview', {
-  title: `Free aerial preview of your land, no payment — ${SITE.name}`,
-  desc: `Get one free aerial still of your own parcel by email within 24 hours: your land in 3D with its official outline, watermarked. No payment, no account.`,
+  title: `Free aerial preview of your land or home — ${SITE.name}`,
+  desc: `One free aerial still of your own land or home by email within 24 hours: the property from above with its official outline, watermarked. No payment.`,
   priority: 0.8, image: IMAGES[PV].og,
-  ld: [webPageLd('/free-preview', 'Free preview still of your parcel', 'One watermarked aerial still of your own parcel by email within 24 hours, free.'), faqLd(previewFaq)],
-}, `${phead({ crumbs: [[null, 'Free preview']], eyebrow: 'Free preview', h1: 'See your own parcel <i>first</i>.', lede: 'Send us the address or parcel number. Within 24 hours you get one aerial still of your land by email, with its official outline drawn on the ground. It is free, and there is nothing to pay later unless you order.', art: PV })}
+  ld: [webPageLd('/free-preview', 'Free preview still of your property', 'One watermarked aerial still of your own land or home by email within 24 hours, free.'), faqLd(previewFaq)],
+}, `${phead({ crumbs: [[null, 'Free preview']], eyebrow: 'Free preview', h1: 'See your own property <i>first</i>.', lede: 'Land or a home: send us the address or parcel number. Within 24 hours you get one still of the property from above by email, with its official outline drawn on the ground. It is free, and there is nothing to pay later unless you order.', art: PV })}
 <section style="padding-top:30px">
   <div class="wrap two">
     <div class="prose">
@@ -512,19 +517,19 @@ page('/free-preview', {
       </figure>
       <h2 style="margin-top:0">What you get</h2>
       <ul>
-        <li><strong>One still image</strong> of your parcel, 1920×1080: the official aerial photo laid over measured terrain</li>
-        <li><strong>The parcel outline</strong> from the county or national parcel map</li>
+        <li><strong>One still image</strong> of your land or home from above, 1920×1080: the official aerial photo laid over measured terrain</li>
+        <li><strong>The outline of the property</strong> from the county or national parcel map</li>
         <li><strong>A "${SITE.name} preview" watermark</strong>, so it is for your eyes and not for a listing</li>
       </ul>
       <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
       <h2>What it does not show</h2>
-      <p>The still has no facts on it and comes without a fact sheet. The outline is the official mapped one, not a survey, and the aerial photo is the newest public one, which can be a few years old.</p>
+      <p>The still has no facts on it and comes without a fact sheet. For a home it shows the roof and the land around it, not the house up close and not the inside. The outline is the official mapped one, not a survey, and the aerial photo is the newest public one, which can be a few years old.</p>
       <p>The full video adds the flight, the key facts one at a time and a one-page sheet that names the source of every fact. See it in <a href="/examples">the examples</a>, or compare <a href="/pricing">the prices</a>.</p>
       <h2>How to ask for it</h2>
       <ol>
         <li>Open the form. "${PREV.name}" is already chosen.</li>
         <li>Fill in the address or parcel number and your email. In the US, add the county.</li>
-        <li>We email you the still within 24 hours. If the public data for your parcel is missing, we tell you.</li>
+        <li>We email you the still within 24 hours. If the public data for your property is missing, we tell you.</li>
       </ol>
       <p>We make up to ${PREV.perDay} free stills a day. When a day is full, the form says so and you can try again the next day.</p>
       <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
@@ -536,11 +541,11 @@ page('/free-preview', {
       <ul>
         <li><b>Price</b> · free, no payment details asked</li>
         <li><b>By email</b> · within 24 hours</li>
-        <li><b>One still</b> · with your parcel's outline and a watermark</li>
+        <li><b>One still</b> · from above, with the outline of your property and a watermark</li>
         <li><b>No obligation</b> · order the video only if you like what you see</li>
       </ul>
       <div class="btns"><a class="btn" href="${previewHref}">Get my free still</a></div>
-      <p>Already sure? <a href="/order?package=land">Order the land video</a> for ${money(LAND.price)}.</p>
+      <p>Already sure? <a href="/order?package=land">Order the land video</a> for ${money(LAND.price)} or <a href="/order?package=home">the home video</a> for ${money(HOME.price)}.</p>
     </aside>
   </div>
 </section>
@@ -639,6 +644,7 @@ page('/examples', {
     <nav class="exnav" aria-label="Examples on this page"${EXAMPLES.length > 7 ? ` style="--ncols:${EXAMPLES.length % 3 ? Math.ceil(EXAMPLES.length / 2) : 3}"` : ''}>${EXAMPLES.map((e) => `<a href="#${e.slug}"><b>${sizeShort(e)}</b>${e.kind} · ${placeOf(e)}</a>`).join('')}</nav>
   </div>
 </section>
+${IF(houseLive && houseBlock(false, { alt: false }))}
 ${EXAMPLES.map(exCard).join('\n')}
 <section>
   <div class="wrap prose">
@@ -783,10 +789,10 @@ page('/privacy', {
   <h2>Who is responsible</h2>
   <p>${SITE.name} is operated by ${SITE.operator}, ${SITE.city}. Contact: <span style="user-select:all">${SITE.email}</span>. ${SITE.operator} is the controller of the personal data described here.</p>
   <h2>What we collect</h2>
-  <p>What you type into the order form or send us by email: your name, email address, your role (seller, agent, investor), the country, the property address or parcel number, the county or region, an optional listing link, the package and your notes. When you pay, the payment provider processes your payment details; we do not see or store card numbers.</p>
+  <p>What you type into the order form or send us by email: your name, email address, your role (seller, agent, investor), the country, the property address or parcel number, the county or region, an optional listing link, the package and your notes${IF(', and for a house film your photos and floor plan')}. When you pay, the payment provider processes your payment details; we do not see or store card numbers.</p>
   <p>If you came here through one of our ads or links, its label (for example the campaign and the keyword) stays in the page address while you look around this site and is sent along with your order or preview request, so we know which ad it came from; nothing is saved on your device for this.</p>
   <p>We also use public data about the property (parcel maps, aerial photos, registers). Some public parcel records contain owner names; we do not copy them into videos or fact sheets.</p>
-  <h2>Why, and on what legal basis</h2>
+${IF(`  <h2>Photos for a house film</h2>\n  <p>For a house film you send photos of the rooms and the outside, and a floor plan if you like, or a link to them. We use them only to make and correct that film. Your browser makes the photos smaller and removes the location from them before they are sent; a floor plan in PDF is sent as it is. We store them encrypted, only we can open them, and they are never shown on this site. We delete them 60 days after delivery. If you do not finish sending them, we delete what came in after 48 hours; if the order does not go ahead, after 60 days. You can remove a photo yourself through your link, or ask us by email. Please send no pictures of people and no papers with personal details on them.</p>\n`)}  <h2>Why, and on what legal basis</h2>
   <ul>
     <li><strong>To check, make and deliver your order</strong> and to reply to you (performance of a contract, GDPR Art. 6(1)(b)). Your consent tick on the form confirms you want us to contact you about this order.</li>
     <li><strong>To keep invoices and accounting records</strong> as the law requires (legal obligation, Art. 6(1)(c)).</li>
@@ -803,7 +809,7 @@ page('/privacy', {
 </div></section>`);
 
 page('/terms', {
-  title: `${SITE.name} terms: orders, 24-hour delivery and refunds`, desc: `Orders, prices, delivery within 24 hours of payment, a redo or your money back, and how you may use your ${SITE.name} video.`, priority: 0.3,
+  title: `${SITE.name} terms: orders, 24-hour delivery and refunds`, desc: `Orders, prices, delivery${houseLive ? '' : ' within 24 hours of payment'}, a redo or your money back, and how you may use your ${SITE.name} video.`, priority: 0.3,
   ld: [webPageLd('/terms', `${SITE.name} terms`, 'The terms for ordering a PlotFlight flyover video.')],
 }, `${phead({ crumbs: [[null, 'Terms']], eyebrow: 'Legal', h1: 'Terms of <i>service</i>.', lede: 'Plain terms for a simple service. Last updated 24 December 2026.', art: art('gillespie') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
@@ -812,14 +818,14 @@ page('/terms', {
   <p>${SITE.name} is operated by ${SITE.operator}, ${SITE.city} ("we"). Contact: <span style="user-select:all">${SITE.email}</span>.</p>
   <h2>2. The service</h2>
   <p>We make a computer-rendered 3D flyover video of a land parcel or home and a one-page fact sheet, using public map data and public registers. The video is not drone footage. The boundary shown is the official GIS outline published by the county or national cadastre; it is not a legal survey. The fact sheet collects public information with its sources; it is not legal, survey, valuation, tax or environmental advice, and it does not replace any disclosure the law requires from a seller.</p>
-  <h2>3. Orders and prices</h2>
+${IF(`  <h2>2a. House film</h2>\n  <p>The house film adds a 3D model of the house and up to ${HOUSE.maxRooms} rooms. We build it from the photos and the floor plan you send. With a floor plan the film shows the layout, and the room sizes your plan gives; without one it shows the house from outside and the rooms from your photos, with no layout and no sizes. Furniture is simplified and colours are close, not exact. It is not a survey, an appraisal or a virtual tour. You also get a version without our name in it.</p>\n`)}  <h2>3. Orders and prices</h2>
   <p>You send an order through the form. We check whether the public data for the property is available and reply by email. A contract is made only when we confirm the order and you pay. Prices are those shown on the pricing page when you order, in US dollars; launch prices apply to our first 20 customers. Bundle videos can be used for any properties you choose, one video per property. The ${KIT.name} is an add-on for single orders only.</p>
   <h2>3a. ${PLAN.name}</h2>
   <p>The ${PLAN.name} costs ${money(PLAN.price)} per ${PLAN.per}, billed in advance, and gives ${PLAN.count} videos per paid ${PLAN.per}, each with its fact sheet and your logo, each delivered within 24 hours of you sending the address (after our parcel check). You can cancel any time; the cancellation takes effect at the end of the ${PLAN.per} already paid, which stays yours to use. No refund is due for a ${PLAN.per} already started, except under section 5.</p>
   <h2>3b. Free preview still</h2>
   <p>A free preview is one watermarked still image of your parcel, sent by email within 24 hours. It costs nothing and creates no obligation. We make a limited number each day (${PREV.perDay}), and may decline a request if the public data is missing. The watermarked still may be used only to judge whether you want to order.</p>
   <h2>4. Delivery</h2>
-  <p>We deliver the videos and the fact sheet by email (or a download link) within 24 hours of confirming your order and receiving payment. If something outside our control delays a delivery, we tell you straight away, and you can cancel for a full refund.</p>
+  <p>We deliver the videos and the fact sheet by email (or a download link) within 24 hours of confirming your order and receiving payment.${IF(` A house film with the inside follows within ${HOUSE.hours} hours of payment, once all photos are in.`)} If something outside our control delays a delivery, we tell you straight away, and you can cancel for a full refund.</p>
   <h2>5. Redo or money back</h2>
   <p>If the video is not right (a wrong parcel, a wrong fact, a technical fault, or it simply does not show what we promised), tell us within 14 days of delivery. We redo it, or, if you prefer, you get your money back.</p>
   <h2>6. Consumers in the EU</h2>
@@ -827,7 +833,7 @@ page('/terms', {
   <h2>7. Using the video</h2>
   <p>You may use the video and fact sheet to market the property it shows: on listing sites, your website, social media, ads and printed material. The music is licensed for this use. Please do not sell the files on, or present the video as drone footage or the sheet as a survey. Agency videos may carry your logo, which you confirm you are allowed to use.</p>
   <h2>8. Your information</h2>
-  <p>Please give a correct address or parcel number. If the property you send is not the one you meant, we redo the video for the right one once at no charge.</p>
+  <p>Please give a correct address or parcel number. If the property you send is not the one you meant, we redo the video for the right one once at no charge.${IF(' For a house film you confirm that you may use the photos and the floor plan, that they show the house as it is now, and that the seller agrees to the film. You allow us to use them to make it, and for nothing else.')}</p>
   <h2>9. Liability</h2>
   <p>We take care that every fact is correctly copied from its source and dated, but public data can be out of date or wrong. Our liability is limited to the price paid for the order concerned, except where the law does not allow a limit (for example for intent or gross negligence, or a consumer's mandatory rights).</p>
   <h2>10. Law</h2>
@@ -848,8 +854,37 @@ const exampleBlock = (e, id) => `<section class="alt ex" id="${id}">
     </div>
   </div>
 </section>`;
+const homeBlock = (id) => (HOME_EX ? exampleBlock(HOME_EX, id) : '');
+// The page for homes while the house film is live: that film first, then what the page already had (outside only).
+function housePage(l) {
+  const desc = `A film of the land, the house in 3D and the rooms inside, built from your own photos. No drone, no visit. ${money(INSIDE.price)}, within ${HOUSE.hours} hours of payment.`;
+  page(HOUSE_PAGES.en, {
+    title: `Real estate video: land, house and rooms in one film — ${SITE.name}`, desc, priority: 0.9, image: IMAGES[lArt(l)].og, date: HOUSE_DATE,
+    ld: [serviceLd('House film, outside and inside', desc, HOUSE_PAGES.en), houseVideoLd(false), faqLd(houseFaq(false, COVERAGE.full))],
+  }, `${phead({ crumbs: [[null, 'House film']], eyebrow: 'House film · for listings with land, and any home', h1: 'The land, the house<br><i>and the rooms</i>.', lede: `Selling a farmhouse, a ranch or a house on acreage? Photos show the rooms, a map shows the land. This film shows both: the property from above with its boundary and facts, then the house in 3D, then inside. Built from your own photos, so nobody has to visit. It works for a home in town too.`, art: lArt(l) })}
+<section class="tight"><div class="wrap"><div class="btns">${houseBtn(false)}${previewBtn}</div></div></section>
+${houseBody(false, { coverage: COVERAGE.full, rest: `<section id="outside-only">
+  <div class="wrap two">
+    <div class="prose">
+      <div class="eyebrow">Outside only · ${money(HOME.price)}</div>
+      <h2 class="mt">Just the home <i>in its place</i>?</h2>
+      <p>The neighbourhood video shows the home in its street and surroundings from the aerial photo, with the key facts one at a time: lot size, street frontage, terrain, flood zone and the nearest school. We need no photos from you, and it arrives within 24 hours of payment. It does not show the house up close and does not go inside.</p>
+      <h3>For agents with many listings</h3>
+      <p>The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) and the bundles of ${P.bundles.map((b) => b.count).join(' and ')} are for land videos and this neighbourhood video, with your logo. House films are ordered one by one.</p>
+    </div>
+    <aside class="aside"><h3>Which one?</h3><ul><li><b>Outside only</b> · ${money(HOME.price)}, no photos needed, within 24 hours of payment</li><li><b>Outside and inside</b> · ${money(INSIDE.price)}, from your photos, within ${HOUSE.hours} hours of payment</li><li><b>Only land?</b> · <a href="/land-listing-video">the land video</a>, ${money(LAND.price)}</li></ul><div class="btns"><a class="btn ghost" href="/order?package=home">Order outside only</a></div></aside>
+  </div>
+</section>
+${homeBlock('home-example')}` })}
+<div class="final">
+  ${exImg(ring(lArt(l), 2), { sizes: '(max-width:760px) 230vw, 100vw' })}
+  <div class="wrap"><h2>Your listing,<br><i>outside and in</i>.</h2><p>Send the address and the photos. We check both, and you only pay once we confirm we can make the film.</p><div class="btns">${houseBtn(false)}${previewBtn}</div></div>
+</div>`);
+}
+const HOUSE_DATE = '2026-12-30';
 const lArt = (l) => art(l.art ?? 'blanco'); // a landing's backdrop
 for (const l of LANDINGS) {
+  if (houseLive && '/' + l.slug === HOUSE_PAGES.en) { housePage(l); continue; }
   page('/' + l.slug, {
     title: l.title, desc: l.desc, priority: 0.8,
     ld: [serviceLd(l.serviceName, l.desc, '/' + l.slug), ...(l.faq ? [faqLd(l.faq)] : [])],
@@ -942,6 +977,16 @@ for (const p of PREVIEWS) {
     <p style="margin-top:26px">Is the outline not right, or should this page come down? Reply to our email and we fix or remove it the same day.</p>
   </div>
 </div></section>`);
+}
+
+// ---------- SENDING THE PHOTOS (the personal link of a house order) ----------
+// Off: the pages and their script are not on the site at all, also not when an earlier build was live.
+for (const f of [join(ROOT, HOUSE_PAGES.send), join(ROOT, HOUSE_PAGES.sendNl), join(ROOT, HOUSE_PAGES.nl), join(ROOT, 'js/house.js')]) if (!houseLive) rmSync(f, { recursive: true, force: true });
+if (houseLive) {
+  mkdirSync(join(ROOT, 'js'), { recursive: true });
+  copyFileSync(join(HERE, 'house.js'), join(ROOT, 'js/house.js'));
+  page(HOUSE_PAGES.send, { title: `Send the photos for your house film — ${SITE.name}`, desc: 'Add the photos of the rooms, the outside and the floor plan for your PlotFlight house film. Works from a phone, with the link in our email.', noindex: true },
+    `${phead({ eyebrow: 'House film', h1: 'Your <i>photos</i>.', lede: 'The rooms, the outside, and the floor plan if you have one.', art: art('llano') })}\n${sendBody(false)}`, { scripts: '<script src="/js/house.js" defer></script>' });
 }
 
 // ---------- 404 ----------

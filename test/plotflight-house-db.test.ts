@@ -156,13 +156,26 @@ describe.skipIf(!url)("house film photos (DB)", () => {
       const o = await order();
       const fake = Array.from({ length: LIMITS.orderFiles - 2 }, (_, i) => ({ id: `f_${String(i).padStart(16, "0")}`, kind: "room", type: "jpg", bytes: 10, at: new Date().toISOString() }));
       await updateSetting<any[]>("plotflight.orders", (cur) => cur!.map((x) => (x.id === o.id ? { ...x, house: { ...x.house, files: fake } } : x)));
-      const r = await Promise.all(Array.from({ length: 5 }, () => send(o, webp)));
+      const five = await Promise.all([1, 2, 3, 4, 5].map((n) => sharp({ create: { width: 400 + n, height: 300, channels: 3, background: "#777" } }).jpeg().toBuffer()));
+      const r = await Promise.all(five.map((x) => send(o, x)));
       expect(r.filter((x) => x.status === 200)).toHaveLength(2);
       expect((await stored(o.id)).house!.files).toHaveLength(LIMITS.orderFiles);
       expect(onDisk(o.id)).toHaveLength(2);
     });
     await site(async ({ order, send }) => { const o = await order(); expect((await send(o, webp)).j.code).toBe("disk"); expect(onDisk(o.id)).toEqual([]); }, { free: async () => 5 * GB });
     await site(async ({ order, send }) => { const o = await order(); expect([(await send(o, webp)).status, (await send(o, webp)).status, (await send(o, webp)).status]).toEqual([200, 200, 429]); }, { visitorPerHour: 2 });
+  });
+
+  it("stores a photo once when it is sent again after a dropped line, also side by side", async () => {
+    await site(async ({ order, send, call }) => {
+      const o = await order(), first = (await send(o, webp)).j.file;
+      expect((await send(o, webp)).j.file).toBe(first);
+      const both = await Promise.all([send(o, webp, "kind=outside"), send(o, webp, "kind=outside")]);
+      expect(both[0].j.file).toBe(both[1].j.file);
+      expect((await stored(o.id)).house!.files).toHaveLength(2); expect(onDisk(o.id)).toHaveLength(2);
+      await call("DELETE", `/${o.id}/photos/${first}`, o.upload!);
+      expect((await send(o, webp)).j.file).not.toBe(first);
+    });
   });
 
   it("lets the customer sort and take back until we checked, not after", async () => {

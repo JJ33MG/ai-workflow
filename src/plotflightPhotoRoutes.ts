@@ -1,6 +1,7 @@
 // The customer's photos and floor plan for a house film (29 Dec). Public routes, but only with the secret of that one
 // order (lib/plotHouse.ts: uploadToken); the photos can only be read back by the admin. Everything a stranger sends is
 // checked before it is read into memory: the token, the visitor's pace, the number of uploads at once, the free disk.
+import { createHash } from "node:crypto";
 import express, { type Express, type RequestHandler, type Response } from "express";
 import { updateSetting } from "./db.js";
 import { agentLogger } from "./lib/logger.js";
@@ -99,19 +100,26 @@ export function plotflightPhotoRoutes(app: Express, requireAdmin: RequestHandler
     const c = await checkFile(data, kind === "plan");
     if (!c.ok) return no(res, c.why, nl);
     const room = kind === "room" ? roomName(req.query.room) : "";
-    const file: HouseFile = { id: newFileId(), kind, ...(room ? { room } : {}), type: c.type, bytes: c.data.length, ...(c.w ? { w: c.w, h: c.h } : {}), at: new Date().toISOString() };
+    // The same picture once more (the answer got lost on a bad line, and the page sent it again): it is already here.
+    const sum = createHash("sha256").update(c.data).digest("hex").slice(0, 16);
+    const have = (o: StoredOrder) => o.house!.files.find((f) => f.sum === sum && f.kind === kind)?.id;
+    const old = have(order);
+    if (old) { res.json({ ...view(order), file: old }); return; }
+    const file: HouseFile = { id: newFileId(), kind, ...(room ? { room } : {}), type: c.type, bytes: c.data.length, sum, ...(c.w ? { w: c.w, h: c.h } : {}), at: new Date().toISOString() };
     try { await storePhoto(order.id, file.id, c.data); } catch (e) {
       await agentLogger("marketing").warn(`PlotFlight: foto van ${order.id} niet bewaard (${(e as Error).message})`);
       return no(res, "disk", nl);
     }
     // The limits once more under the lock: files sent side by side must not pass them together.
-    let why: Code | null = "gone";
+    let why: Code | null = "gone", twin: string | undefined;
     const now = await change(order.id, (o, all) => {
       why = uploadOpen(o) ? full(o, file.bytes, all) : "closed";
-      return why ? o : { ...o, house: { ...o.house!, files: [...o.house!.files, file] } };
+      twin = have(o);
+      return why || twin ? o : { ...o, house: { ...o.house!, files: [...o.house!.files, file] } };
     });
     if (why || !now) { await removePhoto(order.id, file.id); return no(res, why ?? "gone", nl); }
-    res.json({ ...view(now), file: file.id });
+    if (twin) await removePhoto(order.id, file.id);
+    res.json({ ...view(now), file: twin ?? file.id });
   });
 
   // "That is everything": the confirmation mail says what we have. Sent twice at most: now, and once the rest came in.

@@ -313,3 +313,49 @@ footer .legal{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);
 @media(max-width:980px){.exgrid{grid-template-columns:1fr}}
 @media(min-width:761px){.exnav[style]{grid-template-columns:repeat(var(--ncols),1fr)}}
 @media(max-width:640px){.exnav{grid-template-columns:1fr 1fr}.exnav a:last-child:nth-child(odd){grid-column:1/-1}.ex .btns .btn{flex:1 1 100%;text-align:center}}
+
+/* a package's own block on the form, and sending photos */
+.hfnote{color:var(--sand-2);font-size:15px;margin-top:16px;max-width:900px}
+.hfnote span{display:block;font-size:13px;margin-top:6px}
+.hfvs img{width:100%;height:auto;margin-bottom:22px}
+.hfbox{border:1px solid var(--line);background:var(--earth);padding:20px}
+.hfbox h3{font:400 28px/1.1 var(--serif)}
+.hfbox p{color:var(--sand-2);font-size:15px;margin:10px 0}
+.hfbox .check{margin-top:16px!important}
+.status.hfhead{border-color:var(--line)}
+.hfpart{padding:30px 0;border-top:1px solid var(--line)}
+#hf-form{margin-top:26px}
+#hf-form[hidden]{display:none}
+.hfpart h2{font:400 34px/1.1 var(--serif)}
+.hfpart h2 b{color:var(--gold);font-weight:400;margin-right:12px}
+.hfpart h2 small{font:600 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--sand-2);margin-left:8px}
+.hfpart p{color:var(--sand-2);font-size:16px;margin:10px 0 16px;max-width:620px}
+.hfpick{position:relative;display:inline-block;cursor:pointer}
+.hfpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.hfpick:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+.hftiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:20px;align-items:start}
+.hftiles:empty{display:none}
+.hft{border:1px solid var(--line);background:var(--earth);min-width:0}
+.hft.ok{border-color:rgba(242,207,99,.5)}
+.hft.bad,.hft.fail{border-color:#e0806b}
+.hfpic{aspect-ratio:4/3;background:var(--night);display:flex;align-items:center;justify-content:center;color:var(--sand-2);font-size:14px;overflow:hidden}
+.hfpic img{width:100%;height:100%;object-fit:cover;display:block}
+.hft.new .hfpic img,.hft.prep .hfpic img,.hft.ready .hfpic img,.hft.up .hfpic img{opacity:.55}
+.hfbar{height:4px;background:var(--night)}
+.hfbar[hidden]{display:none}
+.hfbar i{display:block;height:4px;width:0;background:var(--gold)}
+.hfline{font-size:13px;line-height:1.4;color:var(--sand-2);padding:8px 10px 0;overflow-wrap:anywhere}
+.hft.ok .hfline{color:var(--gold)}
+.hft.bad .hfline,.hft.fail .hfline{color:#f0a894}
+.hfacts{display:flex;flex-wrap:wrap;gap:0 14px;padding:0 10px 4px}
+.hfacts button{background:none;border:0;color:var(--sand);font:600 13px/1.2 var(--sans);padding:14px 0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.hfacts .hfrm{color:var(--sand-2);font-weight:400;margin-left:auto}
+.hfnames{display:flex;flex-wrap:wrap;gap:8px;padding:4px 10px 12px}
+.hfnames[hidden]{display:none}
+.chip{background:none;border:1px solid rgba(236,228,210,.32);color:var(--sand);font:500 13px/1 var(--sans);padding:0 12px;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#18150a}
+.hfnames input{width:100%;background:var(--night);border:1px solid rgba(236,228,210,.32);color:var(--sand);font:16px/1.3 var(--sans);padding:10px;border-radius:0}
+.hfdone{border-top:1px solid var(--line);padding-top:24px}
+.hfdone p{margin-bottom:12px}
+.hfdone .hflack{color:var(--gold)}
+.btn:disabled{opacity:.45;cursor:default}

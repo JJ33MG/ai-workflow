@@ -212,7 +212,8 @@ export const LANDINGS = [
 <h2>For agents: a flyover for every listing</h2>
 <p>Booking a drone for every listing is slow and expensive: a drone shoot usually takes days or weeks to schedule. With a flyover from official map data, the video can be ready before the listing goes live. The ${PLAN.name} (${money(PLAN.price)} a ${PLAN.per} for ${PLAN.count} videos) and bundles of ${PRICING.bundles.map((b) => b.count).join(' and ')} carry your logo; bundles bring the price to ${lowPer}–${highPer} per property.</p>
 <h2>Honest about what it is</h2>
-<p>The flyover shows your home in its street and surroundings from the aerial photo. In the US roofs and trees are flat, because they are part of that photo. So it shows the home in its setting, not its architecture up close. For the house itself, your photos and a drone or videographer still add something; the flyover adds the location, fast.</p>
+<p>The flyover shows your home in its street and surroundings from the aerial photo. In the US roofs and trees are flat, because they are part of that photo. It shows the home from above on its land: the plot, the street and what is around it. It does not go inside; that is what your photos are for.</p>
+<p>Want to see your own listing first? The <a href="/free-preview">free still</a> shows the property from above with its outline.</p>
 <h2>Where it works</h2>
 <p>${COVERAGE.full}</p>
 <p>For land, the flyover shows the most: the boundary, the slope and the road. See the <a href="/land-listing-video">land listing video</a>.</p>`,

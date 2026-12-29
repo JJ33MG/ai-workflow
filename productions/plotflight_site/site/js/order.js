@@ -52,18 +52,22 @@
   var total = document.getElementById('f-total');
   var prevNote = document.getElementById('f-preview-note');
   var payNote = document.getElementById('f-paynote');
+  // A package may have its own block on the form, with one more tick and a next page.
+  var house = document.getElementById('f-house'), hd = house ? house.dataset : {};
+  function isHouse() { return !!house && sel.value === hd.package; }
   var sym = total.getAttribute('data-symbol') || '$';
   var kitFor = (kit.getAttribute('data-for') || '').split(' ');
   function fmt(n) { return sym + (Math.round(n) === n ? String(n) : n.toFixed(2)); }
   function isPreview() { return sel.value === 'preview'; }
-  function btnText() { return isPreview() ? T.btnPreview : sel.value === 'custom' ? T.btnCustom : T.btnOrder; }
+  function btnText() { return isHouse() ? hd.btn : isPreview() ? T.btnPreview : sel.value === 'custom' ? T.btnCustom : T.btnOrder; }
   function update() {
     var opt = sel.options[sel.selectedIndex];
     var kitOk = kitFor.indexOf(sel.value) !== -1;
     kitRow.hidden = !kitOk; kit.disabled = !kitOk;
     if (!kitOk) kit.checked = false;
+    if (house) { house.hidden = !isHouse(); form.elements.photoRights.disabled = !isHouse(); }
     prevNote.hidden = !isPreview();
-    payNote.textContent = isPreview() ? T.notePreview : T.noteOrder;
+    payNote.textContent = isHouse() ? hd.note : isPreview() ? T.notePreview : T.noteOrder;
     if (!btn.disabled) btn.textContent = btnText();
     var price = opt.getAttribute('data-price');
     total.textContent = '';
@@ -115,6 +119,11 @@
       (bad[0] || form.elements.consent).focus();
       return;
     }
+    if (isHouse() && !form.elements.photoRights.checked) {
+      show('err', T.almost, hd.tick, false);
+      form.elements.photoRights.focus({ preventScroll: true });
+      return;
+    }
     if (val('website')) { show('ok', T.thanks, T.gotIt, false); return; } // honeypot
 
     var payload = {
@@ -124,12 +133,15 @@
       page: location.pathname + location.search, referrer: document.referrer || null,
       lang: navigator.language || null, source: source,
     };
+    if (isHouse()) payload.photoRights = true;
     if (nl) payload.site = 'nl'; // the server then answers and mails in Dutch
     btn.disabled = true; btn.textContent = T.sending;
     fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.j || res.j.ok !== true) { var e = new Error('failed'); e.user = res.j && typeof res.j.error === 'string' ? res.j.error : ''; throw e; }
+        // The secret of this one order travels after "#": never to a server, never in a log.
+        if (payload.package === hd.package && res.j.upload) { location.href = hd.next + '#' + res.j.id + '.' + res.j.upload; return; }
         form.hidden = true;
         var no = res.j.id ? ' · ' + String(res.j.id) : '', many = T.stepsMany && /^(agency|plan)/.test(payload.package);
         if (res.j.payUrl && /^https:\/\//.test(res.j.payUrl)) {
@@ -140,7 +152,7 @@
         } else if (payload.package === 'custom') {
           show('ok', T.request + no, T.next, false, [T.confirm(payload.email)].concat(T.custom));
         } else {
-          show('ok', T.order + no, T.next, false, [T.confirm(payload.email)].concat(many ? T.stepsMany : T.steps));
+          show('ok', T.order + no, T.next, false, [T.confirm(payload.email)].concat(payload.package === hd.package ? JSON.parse(hd.steps) : many ? T.stepsMany : T.steps));
         }
       })
       .catch(function (err) {
