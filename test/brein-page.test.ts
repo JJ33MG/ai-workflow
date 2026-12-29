@@ -121,6 +121,7 @@ describe.skipIf(!url)("the routes", async () => {
     const fake = (async (o: { prompt: string }) => { calls++; prompt = o.prompt; return "Kort antwoord"; }) as unknown as Parameters<typeof summarise>[1];
     expect(await summarise("plattegrond niet verplicht", fake)).toMatchObject({ text: "Kort antwoord" });
     expect(prompt).toMatch(/plattegrond met maten is niet verplicht/);
+    expect(prompt).toMatch(/VANDAAG: \d{4}-\d\d-\d\d/);
     await summarise("hoe laat vertrekt de trein naar Oostende", fake);
     expect(calls).toBe(1);
   });
