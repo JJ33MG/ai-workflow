@@ -180,7 +180,7 @@ export const followUpDue = (sentAt: Date, now: Date, timeZone: string) => localD
  * In-Reply-To, never a fake "Re:"), no link, one easy yes/no question. finishEmail adds the footer and opt-out.
  */
 export function followUpEmail(first: { subject: string; sentAt: Date }, lead: { firmName: string; focus?: string | null; country: string }, timeZone: string, variant: DraftVariant | null = null): { subject: string; body: string } {
-  const day = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long" }).format(first.sentAt);
+  // 29 Dec: no weekday any more ("my note from Friday"): a paused mailbox sends the draft days later, and then it is wrong.
   const what = lead.focus ? focusPhrase(lead.focus).replace(/ cases$/, " case") : "crash case";
   // 24 Dec (Claude's mail read): "how the crash case happened" read wrong; the plain follow-up says "how the crash happened".
   const how = lead.focus ? what : "crash";
@@ -188,14 +188,14 @@ export function followUpEmail(first: { subject: string; sentAt: Date }, lead: { 
   if (variant === "v3") return { subject: first.subject, body: [
     `Hi ${shortFirmName(lead.firmName)} team,`,
     "",
-    `A short follow-up on my note from ${day}. The offer stands: for your first ${what}, send the police report and diagram through our order form, and within 24 hours you get a free still from it. You pay $390 only if you want the full video, labelled as an illustration.`,
+    `A short follow-up on my earlier note. The offer stands: for your first ${what}, send the police report and diagram through our order form, and within 24 hours you get a free still from it. You pay $390 only if you want the full video, labelled as an illustration.`,
     "",
     "Should I send the link?",
   ].join("\n") };
   const body = [
     `Hi ${shortFirmName(lead.firmName)} team,`,
     "",
-    `A short follow-up on my note from ${day}. Where firms use these most: a demand package or mediation, so the other side sees how the ${how} happened instead of reading it. Built only from your facts, labelled as an illustration.`,
+    `A short follow-up on my earlier note. Where firms use these most: a demand package or mediation, so the other side sees how the ${how} happened instead of reading it. Built only from your facts, labelled as an illustration.`,
     "",
     "Should I send the short demo, or is this not a fit right now?",
   ].join("\n");

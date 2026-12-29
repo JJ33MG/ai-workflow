@@ -642,7 +642,7 @@ describe.skipIf(!url)("crash explainer sending (DB)", async () => {
     const f = await db.crashEmail.findFirstOrThrow({ where: { kind: "followup" }, include: { lead: true } });
     expect(f).toMatchObject({ followsId: quiet.id, status: "approved", subject: "Buffalo crash cases" });
     expect(f.lead.email).toBe("intake@quiet-law.test");
-    expect(f.body).toMatch(/Monday/);
+    expect(f.body).toMatch(/my earlier note/);   // 29 Dec: no weekday, a paused mailbox sends it later
     expect(f.body).toMatch(/Unsubscribe/);
     expect(f.body).not.toMatch(/https?:\/\/(?!.*UNSUBSCRIBE)/);
     expect(await cs.draftFollowUps({ now: FRI })).toMatchObject({ drafted: 0 });   // never a second one

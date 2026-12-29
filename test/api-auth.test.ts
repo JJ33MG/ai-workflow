@@ -12,6 +12,7 @@ const PUBLIC = new Set([
   "GET /api/instagram/callback",      // Meta OAuth: state checked (instagramClips.finishClipsLink)
   "POST /api/routify/event",          // RoamGem events: its own token (routifyTokenOk)
   "POST /api/plotflight/orders",      // PlotFlight order form: validated, honeypot, 5 per IP per hour (plotflightHost)
+  "POST /api/plotflight/visit",       // PlotFlight visit counter: five fixed steps, counts only, 60 per IP per hour, always an empty 204
 ]);
 
 type Layer = { route?: { path: string | string[]; methods: Record<string, boolean> }; name?: string; handle?: { stack?: Layer[] } };

@@ -3,7 +3,7 @@
 import { api, fill, h, stamp } from "./core.js";
 import { openDoc } from "./docs.js";
 import { mailsBlock } from "./plotflightMails.js";
-import { sourceText } from "./plotflightSource.js";
+import { sourceText, visitLine, visitRows } from "./plotflightSource.js";
 
 const STATE = { new: "Nieuw: perceel nakijken", checked: "Betaallink gemaild", paid: "Betaald: maken (24 u)", delivered: "Geleverd", refused: "Niet te maken", test: "Eigen test (telt niet mee)" };
 const PACKAGES = { home: "Woning $49", land: "Perceel $99", bundle10: "10 video's $390", bundle25: "25 video's $790", plan5: "Makelaarsplan $149/maand", preview: "Gratis voorproefje", custom: "Op maat" };
@@ -15,8 +15,9 @@ export async function renderPlotflight() {
   if (!root) return;
   try {
     // The mails may fail on their own: the orders are always shown.
-    const [o, s, mails] = await Promise.all([api("/api/plotflight/orders"), api("/api/plotflight/settings"),
-      api("/api/plotflight/outreach").then(mailsBlock, (err) => h("div", { class: "panel" }, h("h2", {}, "Mails"), h("p", { class: "flush" }, `Laden mislukte: ${err.message}`)))]);
+    const [o, s, mails, visits] = await Promise.all([api("/api/plotflight/orders"), api("/api/plotflight/settings"),
+      api("/api/plotflight/outreach").then(mailsBlock, (err) => h("div", { class: "panel" }, h("h2", {}, "Mails"), h("p", { class: "flush" }, `Laden mislukte: ${err.message}`))),
+      api("/api/plotflight/visits").catch(() => null)]);
     const orders = o.orders ?? [];
     const links = s.payLinks ?? {};
     const missing = Object.keys(LINKS).filter((k) => !links[k]);
@@ -28,6 +29,13 @@ export async function renderPlotflight() {
       h("div", { class: "panel" },
         h("h2", {}, "Advertenties en Fiverr"),
         h("p", { class: "flush" }, "Google-advertenties: €8 per dag, hooguit €168. Gestart op 28 dec, uiterlijk tot en met 17 januari. Aanvragen via een advertentie zie je hieronder in de kolom Bron."),
+        ...(visits ? [
+          h("p", { class: "flush" }, visitLine(visits, "ads")), h("p", { class: "flush muted" }, visitLine(visits, "other")),
+          h("p", { class: "flush muted" }, `${visits.since ? `Geteld sinds ${stamp(visits.since)}, zonder cookies. ` : ""}Zelf de site openen telt ook mee.`),
+          ...(visits.byKeyword.length ? [h("table", { class: "table" },
+            h("thead", {}, h("tr", {}, ...["Zoekwoord", "Geopend", "10 seconden", "Film", "Formulier", "Begon"].map((t) => h("th", {}, t)))),
+            h("tbody", {}, ...visitRows(visits).map((r) => h("tr", {}, ...r.map((c) => h("td", {}, String(c)))))))] : []),
+        ] : [h("p", { class: "flush muted" }, "Bezoekcijfers laden mislukte.")]),
         h("div", { class: "actions" },
           h("button", { class: "btn btn-sm", onclick: () => openDoc("plotflight-ads") }, "Lees de advertentieteksten"),
           h("button", { class: "btn btn-sm", onclick: () => openDoc("plotflight-fiverr") }, "Lees de tekst voor Fiverr"))),

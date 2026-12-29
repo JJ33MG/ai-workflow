@@ -76,7 +76,8 @@ describe("follow-up after 4 business days (in the recipient's time zone)", () =>
     const f = followUpEmail({ subject: "Tampa motorcycle crash cases", sentAt: new Date("2026-12-14T15:00:00Z") }, { firmName: "Hill & Ray", focus: "motorcycle", country: "US" }, "America/New_York");
     expect(f.subject).toBe("Tampa motorcycle crash cases");
     expect(f.body).toMatch(/^Hi Hill & Ray team,/);
-    expect(f.body).toMatch(/Monday/);
+    // 29 Dec: no weekday: a paused mailbox sends it days later
+    expect(f.body).not.toMatch(/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/);
     expect(f.body).toMatch(/illustrat/i);
     expect(wordCount(f.body)).toBeLessThanOrEqual(70);
     expect(draftStyleIssues(f)).toEqual([]);

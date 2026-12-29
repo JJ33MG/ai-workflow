@@ -9,6 +9,7 @@ import { getSetting, updateSetting } from "./db.js";
 import { agentLogger } from "./lib/logger.js";
 import { urgent } from "./lib/notify.js";
 import { config } from "./config.js";
+import { VISITS_KEY, type VisitLog, addVisit, readVisit, visitSummary } from "./lib/plotflightVisits.js";
 import { type DeliveredFile, type MailParts, type PayLinks, PAY_LINK_KEYS, confirmEmail, deliveryEmail, orderReceivedEmail, payLinkFor, priceOf, sitePathFor, validateOrder, type PlotOrder } from "./lib/plotflight.js";
 
 export const PLOTFLIGHT_HOSTS = (process.env.PLOTFLIGHT_HOSTS ?? "plotflight.com").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
@@ -42,7 +43,7 @@ export function plotflightHost(hosts: string[] = PLOTFLIGHT_HOSTS): RequestHandl
     if (host.startsWith("www.") && set.has(host.slice(4))) { res.redirect(301, `https://${host.slice(4)}${req.originalUrl}`); return; }
     if (!set.has(host)) return next();
     const p = req.path;
-    if (p === "/api/plotflight/orders" || p.startsWith("/files/videos/")) return next();
+    if (p === "/api/plotflight/orders" || (p === "/api/plotflight/visit" && req.method === "POST") || p.startsWith("/files/videos/")) return next();
     // 25 Dec: the opt-out link of our mails (GET shows a button, POST opts out; plotflightOutreachRoutes.ts).
     if (/^\/u\/[A-Za-z0-9_-]{10,64}$/.test(p)) { req.url = `/plotflight${p}`; next(); return; }
     if (req.method !== "GET" && req.method !== "HEAD") { res.status(404).type("text/plain").send("Not found"); return; }
@@ -83,7 +84,26 @@ export async function sendCustomerMail(to: string, m: MailParts, f: typeof fetch
   return r.ok ? { sent: true } : { sent: false, reason: `Resend ${r.status}` };
 }
 
+const beacons = new Map<string, number[]>();
+/** At most 60 counted steps per IP per hour; the address stays in memory only, for that hour. */
+function allowBeacon(ip: string, now = Date.now()): boolean {
+  if (beacons.size > 5000) beacons.clear();
+  const list = (beacons.get(ip) ?? []).filter((t) => now - t < 3_600_000);
+  if (list.length < 60) list.push(now); else return false;
+  beacons.set(ip, list);
+  return true;
+}
+
 export function plotflightRoutes(app: Express, requireAdmin: RequestHandler) {
+  // 29 Dec: what visitors do between the click and an order (lib/plotflightVisits.ts). Always 204: the page never waits.
+  app.post("/api/plotflight/visit", express.text({ type: "*/*", limit: "2kb" }), async (req, res) => {
+    res.status(204).end();
+    try {
+      const v = readVisit(JSON.parse(String(req.body)), req.headers["user-agent"]);
+      if (v && allowBeacon(req.ip ?? "?")) await updateSetting<VisitLog>(VISITS_KEY, (cur) => addVisit(cur, v, new Date()));
+    } catch { /* a broken beacon is not worth a message */ }
+  });
+  app.get("/api/plotflight/visits", requireAdmin, async (_req, res) => { res.json(visitSummary(await getSetting<VisitLog>(VISITS_KEY))); });
   app.get("/api/plotflight/orders", requireAdmin, async (_req, res) => { res.json({ orders: (await plotflightOrders()).slice().reverse() }); });
   app.post("/api/plotflight/orders/:id/status", requireAdmin, express.json(), async (req, res) => {
     const status = String((req.body as { status?: string })?.status ?? "");

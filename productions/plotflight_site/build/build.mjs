@@ -146,6 +146,7 @@ ${body}
 </main>
 ${footer()}
 <script src="/js/source.js" defer></script>
+<script src="/js/count.js" defer></script>
 ${scripts}
 </body>
 </html>
@@ -723,9 +724,9 @@ ${finalCta(art('gillespie'))}`);
 
 // ---------- LEGAL ----------
 page('/privacy', {
-  title: `Privacy notice — ${SITE.name}`, desc: `How ${SITE.name} handles the personal data you send with an order: what we collect, why, how long we keep it, and your rights. No cookies, no trackers.`, priority: 0.3,
+  title: `Privacy notice — ${SITE.name}`, desc: `How ${SITE.name} handles the personal data you send with an order: what we collect, why, how long we keep it, and your rights. No cookies.`, priority: 0.3,
   ld: [webPageLd('/privacy', 'Privacy notice', 'How PlotFlight handles the personal data sent with an order.')],
-}, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated 28 December 2026.', art: art('blanco') })}
+}, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated 29 December 2026.', art: art('blanco') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
   <h2>Who is responsible</h2>
@@ -745,7 +746,7 @@ page('/privacy', {
   <h2>How long we keep it</h2>
   <p>Order details are kept while we work on the order and answer follow-up questions, and invoices for as long as Czech accounting and tax law requires. Order requests that never became an order are deleted within 12 months.</p>
   <h2>Cookies and tracking</h2>
-  <p>This site sets no cookies and uses no analytics or advertising trackers. Fonts are loaded from Google Fonts, which means your browser connects to Google's servers and shares your IP address with them when a page loads.</p>
+  <p>This site sets no cookies, stores nothing in your browser and has no advertising trackers. We count how often pages are opened, whether a visitor stays ten seconds, starts a film or opens or starts the order form, and which of our ads or links they came from. These are totals only, kept on our own server: no name, no visitor number, no IP address. To stop abuse, our server holds the IP address of such a count in memory for about an hour and never saves it. Fonts are loaded from Google Fonts, which means your browser connects to Google's servers and shares your IP address with them when a page loads.</p>
   <h2>Your rights</h2>
   <p>You can ask for a copy of your data, a correction, deletion, restriction, or to take your data elsewhere, and you can object to processing. Email <span style="user-select:all">${SITE.email}</span>. You may also complain to the Czech data protection authority (Úřad pro ochranu osobních údajů, uoou.gov.cz) or the authority in your own EU country.</p>
 </div></section>`);
