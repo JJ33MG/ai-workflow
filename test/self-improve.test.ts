@@ -1,9 +1,9 @@
 // The Verbeterlijst, pure parts (Jarne, 17 Dec: "improve yourself, don't ask"): findings from every store with numbers, a
 // fix, the autonomy class and its rule, the revenue impact; dedupe, auto-close and reopen; ranking by revenue then effort;
 // the auto-start plan (re-run only what passes by itself, never posting/sending/paid jobs, never a blocked agent, Jarne's
-// items only once); "Wat zei Jarne al?" over the real CLAUDE.md; the night and evening slots.
-import { readFileSync } from "node:fs";
+// items only once); "Wat zei Jarne al?" over the real rules (CLAUDE.md and docs/brein); the night and evening slots.
 import { describe, expect, it } from "vitest";
+import { ruleDocs } from "../src/lib/breinNotes.js";
 import { SCHEDULE } from "../src/scheduler.js";
 import type { Incident } from "../src/lib/opsLearning.js";
 import {
@@ -184,10 +184,9 @@ describe("Verbeterlijst: auto-start", () => {
 });
 
 describe("Wat zei Jarne al?", () => {
-  const md = readFileSync("CLAUDE.md", "utf8");
-  const docs = parseClaudeRules(md, NOW);
+  const docs = ruleDocs(NOW);
 
-  it("parses the dated rules of the real CLAUDE.md, one doc per sentence, with the rule's name", () => {
+  it("parses the dated rules of CLAUDE.md and the notes, one doc per sentence, with the rule's name", () => {
     expect(parseDay("Jarne, 12 Dec", NOW)).toBe("2026-12-12");
     expect(parseDay("akkoord Jarne 9 dec", NOW)).toBe("2026-12-09");
     expect(parseDay("geen datum", NOW)).toBeNull();

@@ -1,0 +1,36 @@
+/* Tweede brein (Jarne, 29 Dec): phone first, on the dashboard's own custom properties. */
+.brein .panel > h2 { margin-bottom: 8px; }
+.brein-top { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.brein-top > * { min-width: 0; }
+.brein textarea { width: 100%; resize: vertical; font-size: 16px; line-height: 1.45; padding: 10px 12px; }
+.brein-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.brein .btn { min-height: 40px; }
+.brein-listening:empty { display: none; }
+.brein-thought, .brein-answer { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); display: grid; gap: 8px; overflow-wrap: anywhere; }
+.brein-thought.is-new { border-color: var(--edge-hot); }
+.brein-answer { border-left: 3px solid var(--accent); }
+.brein-answer.by-agent { border-left-color: var(--series-3); }
+.brein-answer h3 { font-size: 14.5px; }
+.brein-words { font-size: 15px; white-space: pre-wrap; }
+.brein-from { color: var(--text-2); font-size: 12.5px; }
+.brein-file { display: flex; align-items: center; gap: 8px; }
+.brein-file select { flex: 1; min-height: 40px; font-size: 16px; min-width: 0; }
+.brein-links, .brein-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; overflow-wrap: anywhere; }
+.brein-list > li { padding-left: 12px; border-left: 2px solid var(--border); display: grid; gap: 4px; justify-items: start; }
+.brein-list > li.is-old { opacity: 0.6; }
+.brein-list details, .brein-answer details { width: 100%; }
+.brein details > summary { cursor: pointer; color: var(--accent); padding: 8px 0; }
+.brein-full { white-space: pre-wrap; color: var(--text-2); }
+.brein-part { margin: 6px 0 10px; }
+.brein-summary { margin: 8px 0 0; padding: 12px; border-radius: var(--radius-sm); background: var(--accent-soft); white-space: pre-wrap; }
+.brein-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+.brein-tile { display: grid; gap: 2px; align-content: start; text-align: left; min-height: 56px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.brein-tile .muted { font-weight: 400; font-size: 12px; }
+.brein-tile:hover, .brein-tile:focus-visible { border-color: var(--edge-hot); }
+.brein-tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+#brein-about { scroll-margin-top: 110px; }
+#brein-about:not(:empty) { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.brein-group { margin-top: 18px; }
+#brein-about-title:focus { outline: none; }
+/* Eight items in the phone's bar since this page: a little less air, so "Meer" stays in view. */
+@media (max-width: 430px) { .nav .nav-top { padding-inline: 3px; font-size: 11.5px; letter-spacing: -0.01em; } }

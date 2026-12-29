@@ -1,13 +1,14 @@
 // "Wat zei Jarne al?" (Jarne, 17 Dec: "als ze niet weten wat mijn mening is, alles van vroeger teruglezen en opzoeken"):
 // everything Jarne decided or said that the Brain stores, as dated quotes, searched with BM25 (lib/selfImprove.ts; no paid
-// API): his dated CLAUDE.md rules, docs/werklijst.md, his decisions on approvals (not the ones auto-approved after the
+// API): his dated rules (CLAUDE.md and the notes in docs/brein, lib/breinNotes.ts), docs/werklijst.md, his decisions on approvals (not the ones auto-approved after the
 // check), ideas with his status or feedback, lessons that cite him, Overleg decisions and his own Overleg words, the calendar, his feedback on the idea lab (22 Dec).
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { db, getSetting } from "../db.js";
+import { readNotes, ruleDocs } from "./breinNotes.js";
 import type { CalendarEntry } from "./calendar.js";
 import { dayKey } from "./learningLoop.js";
-import { type JarneDoc, type Precedent, cut, parseClaudeRules, parseWerklijst, precedentLine, searchPrecedents, tokens } from "./selfImprove.js";
+import { type JarneDoc, type Precedent, cut, parseWerklijst, precedentLine, searchPrecedents, tokens } from "./selfImprove.js";
 
 const DAY = 86_400_000;
 let corpusCache: { at: number; docs: JarneDoc[] } | null = null;
@@ -19,8 +20,8 @@ export async function jarneCorpus(now = new Date(), o: { root?: string; fresh?: 
   const root = o.root ?? ROOT;
   const read = (f: string) => readFile(path.join(root, f), "utf8").catch(() => "");
   const since = new Date(now.getTime() - 120 * DAY);
-  const [claude, werk, approvals, ideas, lessons, ideaLessons, threads, msgs, calendar, feedback] = await Promise.all([
-    read("CLAUDE.md"), read("docs/werklijst.md"),
+  const [werk, approvals, ideas, lessons, ideaLessons, threads, msgs, calendar, feedback] = await Promise.all([
+    read("docs/werklijst.md"),
     db.approval.findMany({ where: { status: { in: ["approved", "executed", "rejected", "failed"] }, decidedAt: { gte: since } }, orderBy: { decidedAt: "desc" }, take: 400, select: { id: true, title: true, details: true, status: true, decidedAt: true, payload: true } }),
     db.idea.findMany({ where: { OR: [{ feedback: { not: null } }, { status: { in: ["build", "later", "no", "done"] } }] }, orderBy: { createdAt: "desc" }, take: 300, select: { id: true, title: true, status: true, feedback: true, decidedAt: true, createdAt: true } }),
     db.learnLesson.findMany({ where: { why: { contains: "Jarne", mode: "insensitive" }, status: { not: "dropped" }, kind: { not: "hard" } }, take: 300, select: { agentId: true, rule: true, why: true, createdAt: true } }),
@@ -35,7 +36,7 @@ export async function jarneCorpus(now = new Date(), o: { root?: string; fresh?: 
   const day = (d: Date | null | undefined) => (d ? dayKey(d) : null);
   const NL: Record<string, string> = { approved: "keurde goed", executed: "keurde goed", failed: "keurde goed (mislukt)", rejected: "wees af" };
   const docs: JarneDoc[] = [
-    ...parseClaudeRules(claude, now),
+    ...ruleDocs(now, readNotes(root)),
     ...parseWerklijst(werk, now),
     // Auto-approved after the check is the Brain's own decision, not Jarne's.
     ...approvals.filter((a) => !(a.payload as Record<string, unknown> | null)?.autoCheck).map((a) => ({ source: "approval" as const, date: day(a.decidedAt), quote: cut(`Jarne ${NL[a.status] ?? a.status}: ${a.title}. ${a.details}`, 400), ref: a.id })),
@@ -79,5 +80,5 @@ export async function precedentFor(title: string, details: string, now = new Dat
   }
 }
 
-/** Forget the cached corpus (tests, or after CLAUDE.md changed). */
+/** Forget the cached corpus (tests, or after a rule changed). */
 export const resetJarneCorpus = () => { corpusCache = null; };

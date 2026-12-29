@@ -363,10 +363,15 @@ export async function pickTopics(now: Date, max: number): Promise<Topic[]> {
   return out.filter((t) => t.participants.every((p) => members.has(p))).sort((a, b) => b.score - a.score).slice(0, Math.max(0, max));
 }
 
+/** What Jarne decided about a business (the second brain, 29 Dec), imported late like the loop: that file imports this one. */
+const jarneRules = async (agentId: string, businessId: string | null, question: string | undefined, maxChars: number) =>
+  (await (await import("./breinData.js")).breinText({ agentId, businessId, question, own: false, maxChars })).text;
+
 /** An agent's own material for its view: lessons and evidence from the loop's tables, or its own brief. */
 async function ownBrief(m: CouncilMember): Promise<{ text: string; cites: Set<string> }> {
   const live = m.numbers ? await m.numbers().catch(() => "") : "";
-  const withLive = (t: string) => (live ? `${live}\n\n${t}` : t);
+  const brein = await jarneRules(m.id, m.businessId, undefined, 2200);
+  const withLive = (t: string) => [brein, live, t].filter(Boolean).join("\n\n");
   if (m.brief) { const t = await m.brief(); return { text: withLive(t), cites: new Set() }; }
   const [lessons, evidence] = await Promise.all([
     db.learnLesson.findMany({ where: { agentId: m.id, status: { in: ["kept", "candidate"] }, kind: { not: "hard" } }, orderBy: [{ status: "desc" }, { support: "desc" }], take: 8 }),
@@ -431,6 +436,7 @@ async function debate(threadId: string, s: OverlegSettings, now: Date, deps: Ove
     await assertCap("het besluit van de CEO", s, now, deps);
     const names = t.participants.map((p) => `${p} (${memberName(p)})`).join(", ");
     const kpis = await measurable(t.participants);
+    const rules = await jarneRules("ceo", t.businessIds.length === 1 ? t.businessIds[0] : null, t.topic, 3000);
     const d = await deps.json({ agentId: OVERLEG_AGENT, purpose: "overleg_ceo", model: config.models.mid, effort: "medium", schema: CeoSchema, maxTokens: 1200,
       system: "You are the CEO agent of a small set of AI-run online businesses. Summarise the meeting and decide.\n" +
         "category guidance: a small step within the existing rules (organic tests, wording, priorities, what each agent should test next in its own data); it is only advice in the agents' prompts.\n" +
@@ -438,7 +444,7 @@ async function debate(threadId: string, s: OverlegSettings, now: Date, deps: Ove
         "category none: do NOT do this; reason says why in one plain sentence. Missing data is never a reason: then the experiment that makes the data is the decision.\nNever decide to spend, post or change a live setting yourself.\n" +
         "Experiment without asking (Jarne, 22 Dec): guidance ENDS in an experiment or an action with a date (YYYY-MM-DD): who tests what, on which number, until when. " +
         "Never 'first measure', never 'we wait': without data, the action is the experiment that produces the data.",
-      prompt: `Topic: ${t.topic}\nParticipants: ${names}\n\nConversation:\n${transcript(msgs)}\n\nGive category, summary (one Dutch sentence), guidance (Dutch, what the agents do now; empty for none), reason (one Dutch sentence), needs, forAgents (participant ids the guidance is for), metric (the one number that must move, a key from: ${kpiList(kpis)}), until (end date YYYY-MM-DD, at most 60 days away).` });
+      prompt: `${rules ? `${rules}\n\n` : ""}Topic: ${t.topic}\nParticipants: ${names}\n\nConversation:\n${transcript(msgs)}\n\nGive category, summary (one Dutch sentence), guidance (Dutch, what the agents do now; empty for none), reason (one Dutch sentence), needs, forAgents (participant ids the guidance is for), metric (the one number that must move, a key from: ${kpiList(kpis)}), until (end date YYYY-MM-DD, at most 60 days away).` });
     const g0 = gateDecision(d);
     // It ends in an experiment with a number and an end date, or in "niet doen" with a reason (lib/experiments.ts outcomeOf).
     let outcome: Outcome | undefined;

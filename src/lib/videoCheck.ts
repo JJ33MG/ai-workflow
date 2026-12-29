@@ -293,6 +293,8 @@ export type AskText = (input: TextInput) => Promise<string[]>;
 
 /** The cheap model reads the kit next to the note and captions; it returns the problems it finds (Dutch). */
 export const askTextCheck: AskText = async (t) => {
+  // His rules for this channel (the second brain, 29 Dec). Not part of the cache key: a new rule never re-checks every waiting video.
+  const house = (await (await import("./breinData.js")).breinText({ agentId: null, businessId: t.business, own: false, maxChars: 2400 })).stable;
   const v = await askJson({
     agentId: "marketing", purpose: "video-tekst controleren", model: config.models.cheap, effort: "low", maxTokens: 1500, schema: TextVerdict, ...(t.frames?.length ? { images: t.frames } : {}),
     system: "You are the second checker before a video goes online without a human looking at it. Compare the text that goes with the video "
@@ -305,8 +307,9 @@ export const askTextCheck: AskText = async (t) => {
         + "visual detail only when the stills clearly contradict it. Example lines in the campaign brief are examples: the caption need not match them. A question to the viewer, "
         + "an opinion or an exaggerated reaction is not a claim. Do report invented numbers, prices, dates, features, names, or a text about another scene. " : "")
       + "Ignore style, channel boilerplate (series name, 'Full story on the channel', 'voice is synthetic', subscribe lines, hashtags, chapters) and links. "
+      + (house ? "HOUSE RULES are the owner's decisions about this channel. Most are about making or planning videos: ignore those. Report one only when the TEXT TO CHECK itself clearly breaks it (for example a link it forbids). " : "")
       + "Write each problem as one short sentence in Dutch. If all is fine, return an empty list.",
-    prompt: `Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\n${standingFacts(t.business) ? `Product facts: ${standingFacts(t.business)}\n` : ""}${t.sources ? `Campaign: ${t.sources}\n` : ""}Note: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
+    prompt: `${house ? `HOUSE RULES\n${house}\n\n` : ""}Channel/business: ${t.business}\nLibrary title: ${t.title}\n\nSOURCES\n${standingFacts(t.business) ? `Product facts: ${standingFacts(t.business)}\n` : ""}${t.sources ? `Campaign: ${t.sources}\n` : ""}Note: ${t.note || "(none)"}\nCaptions: ${(t.captions || "(none)").slice(0, 6000)}\n\n`
       + `TEXT TO CHECK\n${t.target === "youtube" ? `Title: ${t.ytTitle}\nDescription:\n${t.ytDescription}\nTags: ${t.ytTags ?? ""}` : `Caption:\n${t.caption}`}`,
   });
   return v.remarks.filter((r) => r.isProblem && r.text.trim()).map((r) => r.text);

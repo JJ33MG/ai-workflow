@@ -205,7 +205,8 @@ export interface CeoContext {
   /** What changed in the last 7 days (kalender, done), newest first. */
   changes?: { date: string; business: string; text: string }[];
   overleg: { date: string; topic: string; summary: string }[];
-  rules: { date: string | null; source: string; quote: string }[];
+  /** His rules and decisions that fit the question (lib/brein.ts). */
+  rules: string;
   earlier: { title: string; summary: string }[];
   openPlan: { owner: string; title: string; status: string }[];
   agents: { id: string; name: string; jobs: string[]; loopKpis: string[] }[];
@@ -306,7 +307,7 @@ export function formatContext(c: CeoContext): string {
     sec("Wat er de laatste 7 dagen veranderde (nieuwste eerst; dit gaat voor oudere kennis)", "Kalender", (c.changes ?? []).map((e) => `${e.date} ${e.business}: ${clip(e.text, 180)}`)),
     sec("Beslismomenten in de kalender", "Kalender", c.calendar.map((e) => `${e.date} ${e.business}: ${clip(e.text, 140)}`)),
     sec("Recente besluiten in het Overleg", "Overleg", c.overleg.map((o) => `${o.date} ${clip(o.topic, 80)}: ${clip(o.summary, 160)}`)),
-    sec("Wat Jarne zelf al zei (passend bij deze vraag)", "CLAUDE.md, werklijst, goedkeuringen", c.rules.map((r) => `${r.date ?? "?"} [${r.source}] ${clip(r.quote, 280)}`)),
+    `## Wat Jarne besliste en zelf al zei (bron: Tweede brein)\n${c.rules || "- (niets)"}`,
     sec("Eerdere gesprekken met Jarne", "Praat met de CEO", c.earlier.map((e) => `${clip(e.title, 60)}: ${clip(e.summary, 240)}`)),
     sec("Lopende plannen uit deze gesprekken", "Praat met de CEO", c.openPlan.map((p) => `${p.owner}: ${clip(p.title, 100)} (${p.status})`)),
     sec("Agents en wat je vanuit het gesprek kunt starten", "Agents", c.agents.map((a) => `${a.id} (${a.name})${a.jobs.length ? `: jobs ${a.jobs.join(", ")}` : ""}${a.loopKpis.length ? `; meetgetallen ${a.loopKpis.join(", ")}` : ""}`)),
@@ -327,7 +328,7 @@ export function ceoSystemPrompt(contextText: string, o: { correctionHint?: boole
     o.correctionHint
       ? "Jarnes bericht lijkt een correctie ('nee, het moet zo'). Erken het kort, pas je aan, en stel de correctie voor als vaste regel in 'regel' (in Jarnes eigen woorden, met de datum " + o.today + ")."
       : "Als Jarne je corrigeert ('nee, het moet zo'), stel de correctie voor als vaste regel in 'regel'.",
-    `Antwoordvorm: eerst je antwoord als gewone tekst. Daarna, alleen als je bronnen, een plan of een regel hebt, op een nieuwe regel exact ${PLAN_MARK} en dan één JSON-object: {"sources":[{"label":"wat","from":"bron"}],"plan":[{"owner":"agent-id|claude|jarne","kind":"taak|experiment|overleg|kalender|werklijst|advies","title":"kort","what":"wat precies","due":"YYYY-MM-DD","metric":"getal dat moet bewegen","task":"jobnaam bij taak"}],"regel":{"rule":"de regel","quote":"Jarnes woorden","section":"waar in CLAUDE.md"}}. Laat weg wat je niet hebt. Schrijf de JSON nooit in je antwoordtekst zelf en verwijs er niet naar. Vandaag is ${o.today}.`,
+    `Antwoordvorm: eerst je antwoord als gewone tekst. Daarna, alleen als je bronnen, een plan of een regel hebt, op een nieuwe regel exact ${PLAN_MARK} en dan één JSON-object: {"sources":[{"label":"wat","from":"bron"}],"plan":[{"owner":"agent-id|claude|jarne","kind":"taak|experiment|overleg|kalender|werklijst|advies","title":"kort","what":"wat precies","due":"YYYY-MM-DD","metric":"getal dat moet bewegen","task":"jobnaam bij taak"}],"regel":{"rule":"de regel","quote":"Jarnes woorden","section":"over welk bedrijf of onderwerp"}}. Laat weg wat je niet hebt. Schrijf de JSON nooit in je antwoordtekst zelf en verwijs er niet naar. Vandaag is ${o.today}.`,
     `# Context (live, net opgehaald)\n${contextText}`,
   ].join("\n\n");
 }

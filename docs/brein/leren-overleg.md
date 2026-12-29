@@ -1,0 +1,18 @@
+---
+title: "Leren, marketing per bedrijf en Overleg"
+business: []
+tags: [leren, overleg, marketing, seo]
+updated: 2026-12-29
+---
+
+# Leren, marketing per bedrijf en Overleg
+
+Zie ook: [[ceo]], [[kosten-planner]]
+
+## Regels
+
+- Every agent learns (Jarne, 15 Dec): all agents work like the learning trader: every day they gather new evidence for their job, form hypotheses, test them (on paper or small, within the existing approval and spending rules), let a critic argue against them, keep or drop lessons from real results, and get measurably better. Shared machinery lives in `src/lib/learningLoop.ts`; each agent shows its scoreboard, lessons and cost on the dashboard. Learning never spends money or posts by itself: it proposes, Jarne approves.
+- Marketing and SEO per business (Jarne, 15 Dec: "really important for all my businesses"): every business with a site or storefront has its own marketing strategy, written for that business (RoamGem is not marketed like Crash Explainer or an Apify listing), and a marketing + SEO strategist on the learning loop that keeps improving that site and its search ranking: nightly technical SEO checks of its own pages, proposals with exact texts, lessons kept only from real results. It never spends by itself; since 22 Dec visible site changes may go live without Jarne under the "Autonomy widened" conditions (flawless, tested, checked live, rolled back at once if anything breaks). A new business with a site gets its strategist without extra edits (derived from `src/businesses.ts`).
+- Optimise what exists (Jarne, 22 Dec: "we moeten alle dingen verbeteren"; "het is nu nog allemaal niet geoptimaliseerd, en dat is denk ik de reden waarom we geen tractie hebben"): improving the existing businesses in their own speciality comes before building new things; for each channel, find out with its own numbers why something works or does not (e.g. why What If Shorts get views and the Black Box air-crash Shorts do not) and build on what works.
+- Experiment without asking (Jarne, 22 Dec: "eigenlijk wil ik dat die agents constant zelf aan het experimenteren zijn; ze moeten mij daarvoor geen toestemming vragen"): every learning agent keeps running small, measured experiments on its own, all the time, without an approval per test (titles, hooks, thumbnails, upload hours, mail subject lines and copy, page texts, prompts, sources, schedules), each with a hypothesis, an end date and the number that must move, recorded on its scoreboard; an Overleg conclusion ends in an experiment or action with a date, never in "first measure". Only what the "ask Jarne" checklist (sent 22 Dec, his answer decides which items stay) reserves for him still waits; until he answers, that list is the current CLAUDE.md rules. Jarne's spoken or typed feedback on a pitch steers the Ideeënlab directly.
+- One web, day and night (Jarne, 29 Dec: "je moet het agency brain voorstellen als een groot spinnenweb waar de elektriciteit op staat… alle bedrijven, en van elk hun agents… constant schokken naar elkaar… allemaal samen aan het werken, om zo bedrijf per bedrijf beter te maken; dat moet constant 24/7 gebeuren"): agents of different businesses work on one business's problem at a time. How it works: every 6 hours `chainCall` (`src/lib/moneyChain.ts`) lets one business put its broken step towards the first euro to 4 colleagues, always some of other businesses, in turn; the Overleg tick runs every 20 minutes day and night (was 07:04-22:44) and the answer ends in an experiment with metric and end date or "niet doen". Same cap of €0.50 a day; it never spends, posts or links other channels to RoamGem.
