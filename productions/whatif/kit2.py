@@ -255,7 +255,7 @@ class Puff:
             g = 1 - math.exp(-2.6 * u); x, y = s.x + vx * g, vy * g * (1.1 - .18 * u) + 8
             px, py, k = cam.at(x, y, s.z + dz); rr = r * k * (.35 + g * 1.1); al = 255 * a * clamp(u * 9) * math.exp(-.95 * u)
             c.drawCircle(px, py, rr, shade(rad((px, py), rr, [rgb(s.col, al), rgb(s.col, al * .55), rgb(s.col, 0)], [0, .45, 1])))
-_grain = None
+_grain = None; _vig = {}; LINEAR = skia.SamplingOptions(skia.FilterMode.kLinear)
 def finish(surf, i, bloom=.55, vig=.42, grain=.035, tint=None):
     """Bloom, a soft vignette and fine grain over the whole frame."""
     global _grain
@@ -266,10 +266,12 @@ def finish(surf, i, bloom=.55, vig=.42, grain=.035, tint=None):
         m.drawImageRect(im, skia.Rect.MakeWH(w, h), skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kNearest),
                         skia.Paint(ColorFilter=skia.ColorFilters.Matrix([k, 0, 0, 0, o, 0, k, 0, 0, o, 0, 0, k, 0, o, 0, 0, 0, 1, 0])))
         g = s.makeImageSnapshot()
-        for sg, al in ((3.0, .5), (13.0, .6)):
-            b = skia.Surface.MakeRasterN32Premul(w, h); b.getCanvas().drawImage(g, 0, 0, skia.SamplingOptions(), skia.Paint(ImageFilter=skia.ImageFilters.Blur(sg, sg)))
-            c.drawImageRect(b.makeImageSnapshot(), skia.Rect.MakeWH(W, H), MIP, skia.Paint(BlendMode=skia.BlendMode.kScreen, Alphaf=min(1, bloom * al)))
-    if vig: c.drawPaint(shade(rad((W / 2, H * .46), H * .66, [rgb((0, 0, 0), 0), rgb((2, 4, 16), 0), rgb((2, 4, 16), 255 * vig)], [0, .52, 1])))
+        b = skia.Surface.MakeRasterN32Premul(w, h); bc = b.getCanvas(); bc.clear(0)
+        for sg, al in ((3.0, .5), (13.0, .6)): bc.drawImage(g, 0, 0, skia.SamplingOptions(), skia.Paint(ImageFilter=skia.ImageFilters.Blur(sg, sg), BlendMode=skia.BlendMode.kScreen, Alphaf=min(1, bloom * al)))
+        c.drawImageRect(b.makeImageSnapshot(), skia.Rect.MakeWH(W, H), LINEAR, skia.Paint(BlendMode=skia.BlendMode.kScreen))
+    if vig:                                                                 # made once, small, then stretched
+        if vig not in _vig: v = skia.Surface.MakeRasterN32Premul(W // 4, H // 4); m = v.getCanvas(); m.scale(.25, .25); m.drawPaint(shade(rad((W / 2, H * .46), H * .66, [rgb((0, 0, 0), 0), rgb((2, 4, 16), 0), rgb((2, 4, 16), 255 * vig)], [0, .52, 1]))); _vig[vig] = v.makeImageSnapshot()
+        c.drawImageRect(_vig[vig], skia.Rect.MakeWH(W, H), LINEAR, skia.Paint())
     if grain:
         if _grain is None:
             r = np.random.default_rng(1).normal(128, 46, (512, 512)).clip(0, 255).astype(np.uint8)
