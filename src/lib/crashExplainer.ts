@@ -20,6 +20,7 @@ import { filesKeyStatus, listCaseFiles, purgeDueAt } from "./crashFiles.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, realMxLookup, verifyAddress } from "./crashVerify.js";
 import { ROLES, bestAddress, fetchFirmPages } from "./crashAddress.js";
 import { SAMPLE_AB, sampleChoice } from "./crashAb.js";
+import { demoMissing, firstMail, isNewMail, newVariant, withoutOwnLinks } from "./crashNewMail.js";
 import { sampleAbRow, sampleAbView } from "./crashAbTest.js";
 import { PF_FOUND_LIST, PF_FOUND_OSM, PF_NOT_DEFENSE, PF_SOURCE, loadPfSettings, looksLikePlaintiff, pfLeadFromPages, pfProof, pfSearchOn, type PfSettings } from "./pfLeads.js";
 import { armOf, mailVariantLine } from "./experiments.js";
@@ -92,12 +93,14 @@ export interface CrashSettings {
   areas: string[];
   /** The AI reply step (classify replies, draft answers for Jarne). Off until the first replies were read by Jarne. */
   aiReplies: boolean;
+  /** 29 Dec: the new first mail with the demo still (lib/crashNewMail.ts). Off until Jarne approved it. */
+  newMail: boolean;
 }
 
 const DEFAULTS: CrashSettings = {
   sending: false, dailyLimit: 20, senderName: "Jarne, Crash Explainer", fromEmail: "", postalAddress: "", paymentLink: "",
   paymentLinkSingle: "", paymentLinkPack3: "", paymentLinkPack5: "", packages: DEFAULT_PACKAGES, stripeCheckedAt: "",
-  demos: [], states: ["TX", "FL", "GA", "AZ", "CO"], areas: [], aiReplies: false,
+  demos: [], states: ["TX", "FL", "GA", "AZ", "CO"], areas: [], aiReplies: false, newMail: false,
 };
 
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -151,6 +154,7 @@ export function crashSettings(raw: Record<string, unknown> | null | undefined): 
     stripeCheckedAt: typeof r.stripeCheckedAt === "string" && !Number.isNaN(Date.parse(r.stripeCheckedAt)) ? new Date(r.stripeCheckedAt).toISOString() : "",
     demos, states: states.length ? states : DEFAULTS.states, areas,
     aiReplies: r.aiReplies === true,
+    newMail: r.newMail === true,
   };
 }
 
@@ -734,6 +738,7 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
   const ask = o.ask ?? realAskDraft;
   const s = await loadSettings();
   const auto = DRAFTS_APPROVE_THEMSELVES || (await firstReviewApproved());
+  if (s.newMail) await requeueOldDrafts();
   const leads = await db.crashLead.findMany({ where: { status: "new", emails: { none: {} } }, orderBy: { createdAt: "asc" }, take: Math.max(1, Math.min(50, o.max ?? 10)) });
   let drafted = 0, failed = 0, blocked = 0, autoApproved = 0, held = 0, invalid = 0, unchecked = 0;
   const bounced = await bouncedDomains();
@@ -760,6 +765,16 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
     // 17 Dec: only an address that passes the free check is drafted (and so can be approved); no model cost for the rest.
     const v = await checkLead(lead, { mx: o.mx ?? realMxLookup, bounced });
     if (!v.ok) { if (v.permanent) invalid++; else unchecked++; continue; }
+    // 29 Dec: the new mail has fixed words (no model): only the firm's name and the crash type on its own site differ.
+    if (s.newMail) {
+      const variant = newVariant(lead.id), raw = firstMail(lead, s), e = finishEmail(raw, s, lead.country);
+      const ok = auto && !demoMissing(s) && draftStyleIssues(raw, variant).length === 0 && complianceIssues(e, s, lead.country).length === 0;
+      await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "draft", variant } });
+      await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "drafted" } });
+      drafted++;
+      if (ok) autoApproved++; else held++;
+      continue;
+    }
     try {
       const rule = countryRule(lead.country) ?? COUNTRIES.US;
       // 21 Dec: half the leads get version 2 of the first e-mail (A/B, lib/crashMail.ts); the variant is stored per mail.
@@ -791,6 +806,21 @@ export async function draftEmails(o: { max?: number; ask?: AskDraft; mx?: MxLook
     }
   }
   return { drafted, failed, blocked, autoApproved, held, invalid, unchecked };
+}
+
+/**
+ * 29 Dec: with the new mail on, every draft with an older text that has not left is deleted and its lead goes back to its
+ * own drafting round (a follow-up is simply drafted again). Sent or claimed mails, reviews and closed leads stay as they are.
+ */
+async function requeueOldDrafts(): Promise<void> {
+  const open = await db.crashEmail.findMany({ where: { status: { in: ["approved", "draft", "pf_draft"] }, sentAt: null, claimedAt: null }, include: { lead: true } });
+  for (const e of open) {
+    if (isNewMail(e.body)) continue;
+    const gone = await db.crashEmail.deleteMany({ where: { id: e.id, status: e.status, sentAt: null, claimedAt: null } });
+    if (gone.count && e.kind === "first" && ["approved", "drafted", "pf_drafted"].includes(e.lead.status)) {
+      await db.crashLead.update({ where: { id: e.leadId }, data: { status: e.lead.source === PF_SOURCE ? "pf_new" : "new" } });
+    }
+  }
 }
 
 type Ask = (a: { agentId: string; kind: string; title: string; details: string; payload: Record<string, unknown> }) => Promise<{ id: string }>;
@@ -941,7 +971,7 @@ export function readCases(b: Record<string, unknown>, max: number): { ok: true; 
 
 /** The three separate confirmations, each with its own message (Jarne, 15 Dec: protected and allowed). */
 function confirmations(b: Record<string, unknown>): string | null {
-  if (!ticked(b.confirmAuthorised)) return "Please confirm that your firm is authorised to share these materials with us for this purpose (with your client's consent where required).";
+  if (!ticked(b.confirmAuthorised)) return "Please confirm that your firm is authorized to share these materials with us for this purpose (with your client's consent where required).";
   if (!ticked(b.confirmMinimised)) return "Please confirm that you removed medical records and personal data we do not need (client names, ID numbers, dates of birth).";
   if (!ticked(b.confirmTerms)) return "Please accept our Terms of Service and our Confidentiality & Data Processing Terms.";
   return null;
@@ -1028,7 +1058,7 @@ export function payOrigins(s: CrashSettings): string[] {
   return [...out];
 }
 
-export const PREVIEW_REPEAT_ERROR = "The free preview is for a firm's first order, and your firm has ordered before. Please untick \"Send me a free preview first\" to continue to payment.";
+export const PREVIEW_REPEAT_ERROR = "The free preview is for a firm's first order, and your firm has ordered before. You can order on our home page: leave \"Send me a free preview first\" unticked to continue to payment.";
 
 type OrderResult =
   | { ok: true; id: string; package: PackageId; credits: number; casesSent: number; addUrl: string | null; payUrl: string | null; preview: boolean }
@@ -1289,6 +1319,30 @@ export function renderOfferPage(template: string, s: CrashSettings, o: { assets?
     .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
 }
 
+// ------------------------------------------------------------------ the demo page (29 Dec)
+/** Where the first mail lands: the left-turn demo playing at once, price and term, and a preview request. */
+export const DEMO_PATH = "/demo";
+/** The film's title card fills its first 3 seconds; the page starts where the cars move ("Play with sound" shows it all). */
+const DEMO_START = 3;
+/** Fills the demo page; null when the left-turn demo is not in the settings. The form posts to the normal order route
+ *  as a preview request (package single, wantPreview), with the order form's own required fields. */
+export function renderDemoPage(template: string, s: CrashSettings, o: { assets?: string; root?: string } = {}): string | null {
+  const d = s.demos.find((x) => /left-turn/i.test(x.title));
+  if (!d) return null;
+  // Our own storage is served on this host too: no second host for the visitor's browser.
+  const film = d.url.replace(/^https:\/\/[^/]+(?=\/files\/videos\/)/, "");
+  const countries = servedCountries().map((c) => `<option value="${esc(c.code)}"${c.code === "US" ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+  return template
+    .replaceAll("{{HOME}}", esc(o.root || "/"))
+    .replaceAll("{{FILM}}", esc(`${film}#t=${DEMO_START}`))
+    .replaceAll("{{POSTER}}", esc(`${o.assets ?? ""}/media/${posterOf(d)}`))
+    .replaceAll("{{PRICE}}", esc(usd(s.packages[0].priceUsdCents)))
+    .replaceAll("{{DELIVERY_HOURS}}", String(DELIVERY_HOURS))
+    .replaceAll("{{COUNTRIES}}", countries)
+    .replaceAll("{{ADDRESS}}", esc(s.postalAddress || "Business address to follow"))
+    .replaceAll("{{ASSETS}}", esc(o.assets ?? ""));
+}
+
 // ------------------------------------------------------------------ the demonstrative evidence page
 // Proposal mkt-crash-explainer~74704c8f (Jarne approved 16 Dec): a real guide for US injury firms on using an
 // illustrative crash animation at trial, then our offer. General information only (no legal advice), the rules as they
@@ -1537,7 +1591,7 @@ export async function correctApprovedEmail(id: string, o: { subject: string; tex
   const text = o.text.split("\n--\n")[0].trim().replace(/\n{3,}/g, "\n\n");
   const subject = o.subject.trim();
   if (!text || !subject || subject.length > 200) return { ok: false, error: "onderwerp en tekst zijn nodig" };
-  if (/https?:\/\/|\bwww\./i.test(text)) return { ok: false, error: "geen links in de tekst" };
+  if (/https?:\/\/|\bwww\./i.test(isNewMail(mail.body) ? withoutOwnLinks(text) : text)) return { ok: false, error: "geen links in de tekst" };
   const cut = mail.body.lastIndexOf("\n--\n");
   const footer = cut >= 0 ? mail.body.slice(cut).replace(/^\n+/, "\n\n") : "";
   await db.crashEmail.update({ where: { id }, data: { subject, body: `${text}${footer}` } });
@@ -1560,7 +1614,7 @@ export async function releaseHeldDraft(id: string, o: { subject?: string; text?:
   const subject = (o.subject ?? mail.subject).trim();
   const body = `${text}${footer}`;
   const s = await loadSettings();
-  const variant = (mail.variant === "v2" || mail.variant === "v3" ? mail.variant : "v1") as DraftVariant;
+  const variant = (["v2", "v3", "v4", "v4p"].includes(mail.variant ?? "") ? mail.variant : "v1") as DraftVariant;
   const issues = [...draftStyleIssues({ subject, body: text }, variant), ...complianceIssues({ subject, body }, s, mail.lead.country)];
   if (issues.length) return { ok: false, issues };
   await db.crashEmail.update({ where: { id }, data: { subject, body, status: "approved" } });

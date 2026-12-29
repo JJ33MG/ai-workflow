@@ -62,6 +62,19 @@ describe.skipIf(!url)("crash explainer pay first (DB)", async () => {
     expect(await db.crashOrder.findFirstOrThrow()).toMatchObject({ previewRequested: true, paidAt: null });
   });
 
+  it("/demo's short form: exactly its fields give a stored preview request, and the page itself is noindex", async () => {
+    await setSetting(ce.SETTINGS_KEY, { demos: [{ title: "Demo 1 · Left-turn failure to yield (T-bone)", url: "https://x.test/files/videos/a.mp4" }] });
+    const p = await fetch(`${base}/crash-explainer/demo`), html = await p.text();
+    expect(p.status).toBe(200);
+    expect(p.headers.get("x-robots-tag")).toBe("noindex");
+    const names = new Set([...(/<form[\s\S]*<\/form>/.exec(html)![0]).matchAll(/name="(\w+)"/g)].map((m) => m[1]));
+    const body = Object.fromEntries(Object.entries({ ...order, package: "single", wantPreview: "on", website: "" }).filter(([k]) => names.has(k)));
+    expect(await (await post(body)).text()).toContain("we'll send you a free preview");
+    expect(await db.crashOrder.findFirstOrThrow()).toMatchObject({ previewRequested: true, package: "single", paidAt: null });
+    await setSetting(ce.SETTINGS_KEY, {});
+    expect((await fetch(`${base}/crash-explainer/demo`, { redirect: "manual" })).headers.get("location")).toBe("/crash-explainer#demos");
+  });
+
   it("a repeat firm (same domain, another address) gets no free preview and nothing is stored; without the box it pays", async () => {
     expect((await post(order)).status).toBe(303);
     const again = { ...order, email: "partner@smithinjury.test", wantPreview: "on" };

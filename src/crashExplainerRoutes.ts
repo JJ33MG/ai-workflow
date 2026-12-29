@@ -13,7 +13,7 @@ import { db, updateSetting } from "./db.js";
 import { postView } from "./lib/crashPost.js";
 import { CRASH_MAILS_KEY } from "./customers.js";
 import { loadPfSettings } from "./lib/productFailure.js";
-import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
+import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, DEMO_PATH, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderDemoPage, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
 import { assetsBase, siteAssets, siteCsp } from "./lib/crashSite.js";
 import { processInbound } from "./lib/crashIntake.js";
@@ -28,6 +28,7 @@ type Mw = (req: Request, res: Response, next: NextFunction) => void;
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "crashExplainer");
 const PAGE = path.join(DIR, "offer.html");
 const CLASSIC = path.join(DIR, "classic.html");
+const DEMO = path.join(DIR, "demo.html");
 const GUIDE = path.join(DIR, "demonstrative.html");
 const PROCESS = path.join(DIR, "how-it-works.html");
 /** "" on crashexplainer.com (crashHost maps "/" to /crash-explainer), "/crash-explainer" when the page was opened under
@@ -62,7 +63,7 @@ function addCasePage(token: string, found: NonNullable<Awaited<ReturnType<typeof
       <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <fieldset>
         <legend>Please confirm each of these for this case</legend>
-        <label class="check"><input type="checkbox" name="confirmAuthorised" required> <span>My firm is authorised to share these materials with Crash Explainer for the sole purpose of making this animation, including the client's informed consent where our rules or the law require it.</span></label>
+        <label class="check"><input type="checkbox" name="confirmAuthorised" required> <span>My firm is authorized to share these materials with Crash Explainer for the sole purpose of making this animation, including the client's informed consent where our rules or the law require it.</span></label>
         <label class="check"><input type="checkbox" name="confirmMinimised" required> <span>We have removed medical records and personal data the animation does not need (client names, dates of birth, ID, license and policy numbers).</span></label>
         <label class="check"><input type="checkbox" name="confirmTerms" required> <span>I accept the <a href="/crash-explainer/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/crash-explainer/confidentiality" target="_blank" rel="noopener">Confidentiality &amp; Data Processing Terms</a>, and I understand the result is an illustrative animation of the facts we supply, not an expert reconstruction.</span></label>
       </fieldset>
@@ -84,6 +85,14 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     const s = await loadSettings();
     const html = renderOfferPage(await readFile(PAGE, "utf8"), s, { assets: await assetsBase(), package: req.query.package, root: rootOf(req), productFailure: (await loadPfSettings()).page });
     res.set({ "content-security-policy": siteCsp(html, payOrigins(s)), "cache-control": "no-cache" });
+    res.type("html").send(html);
+  });
+  // The page the first mail links to (29 Dec); on crashexplainer.com at /demo. Not for search engines.
+  app.get(`/crash-explainer${DEMO_PATH}`, async (req, res) => {
+    const root = rootOf(req), html = renderDemoPage(await readFile(DEMO, "utf8"), await loadSettings(), { assets: await assetsBase(), root });
+    res.set({ "x-robots-tag": "noindex", "cache-control": "no-cache" });
+    if (!html) { res.redirect(302, `${root || "/"}#demos`); return; }
+    res.set("content-security-policy", siteCsp(html));
     res.type("html").send(html);
   });
   // The demonstrative evidence guide (SEO proposal mkt-crash-explainer~74704c8f, Jarne approved 16 Dec); on

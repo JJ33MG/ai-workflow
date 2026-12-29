@@ -49,7 +49,7 @@ export const V2_MAX_WORDS = 80;         // v2 asks 45-75
 export const V2_SUBJECT_MAX = 40;
 
 // ------------------------------------------------------------------ the A/B of the first e-mail (21 Dec)
-export type DraftVariant = "v1" | "v2" | "v3";
+export type DraftVariant = "v1" | "v2" | "v3" | "v4" | "v4p";   // v4/v4p: lib/crashNewMail.ts (29 Dec)
 /** The 21 Dec split (v1 against v2). v3 (22 Dec, the free preview up front) runs against v2 in lib/crashAb.ts. */
 export const DRAFT_VARIANTS: DraftVariant[] = ["v1", "v2"];
 /** Stable per lead (FNV-1a of its id): the same lead always gets the same version; about half get each. */
@@ -61,11 +61,11 @@ export function draftVariant(leadId: string): DraftVariant {
 
 /** The firm's name as a person would say it in a greeting ("Hi Doan team"); never empty. */
 export function shortFirmName(name: string): string {
-  const full = name.trim().replace(/\s+/g, " ");
+  const full = name.trim().replace(/\s*[•·]\s*/g, " ").replace(/\s+/g, " ");
   const n = full
     .replace(/\s+[-–—|]\s+.*$/, "")
     .replace(/,?\s+attorneys? at law\b.*$/i, "")
-    .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|p\.?l\.?l?\.?c\.?|llp|l\.?l\.?c\.?|l\.?l\.?p\.?|ltd\.?|inc\.?|esq\.?)\s*$/i, "")
+    .replace(/,?\s+(p\.?\s?a\.?|p\.?\s?c\.?|p\.?l\.?l?\.?c\.?|llp|l\.?l\.?c\.?|l\.?l\.?p\.?|a\.?p\.?l\.?c\.?|s\.?c\.?|ltd\.?|inc\.?|esq\.?)\s*$/i, "")
     .replace(/^the\s+/i, "")
     .replace(/^law offices? of\s+/i, "")
     .replace(/\s+law (firm|group|office|offices)$/i, "")
@@ -132,12 +132,20 @@ const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|law|legal|
 export function draftStyleIssues(e: { subject: string; body: string }, variant: DraftVariant = "v1"): string[] {
   const out: string[] = [];
   const body = e.body.trim();
-  const maxWords = variant === "v1" ? FIRST_MAX_WORDS : V2_MAX_WORDS;
+  const isNew = variant === "v4" || variant === "v4p";
+  const maxWords = variant === "v1" || isNew ? FIRST_MAX_WORDS : V2_MAX_WORDS;
   const subjectMax = variant === "v1" ? SUBJECT_MAX : V2_SUBJECT_MAX;
   if (wordCount(body) > maxWords) out.push(`longer than ${maxWords} words`);
-  if (LINK.test(body)) out.push("has a link (none in the first e-mail)");
+  if (!isNew && LINK.test(body)) out.push("has a link (none in the first e-mail)");
   const last = body.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";
-  if ((body.match(/\?/g)?.length ?? 0) !== 1 || !last.endsWith("?")) out.push("must end with exactly one question");
+  const questions = body.match(/\?/g)?.length ?? 0;
+  if (isNew ? questions > 1 : questions !== 1 || !last.endsWith("?")) out.push(isNew ? "more than one question" : "must end with exactly one question");
+  // 29 Dec: the new mail carries one link, to our own demo, named as an invented scenario.
+  if (isNew) {
+    if ((body.match(/https?:\/\/|\bwww\./gi)?.length ?? 0) !== 1 || !/https:\/\/crashexplainer\.com\/demo(?![\w\/#?-])/.test(body)) out.push("must have exactly one link, to our own demo");
+    if (!/invented scenario/i.test(body)) out.push("does not say the demo is an invented scenario");
+    if (!/illustration/i.test(body)) out.push("does not say it is an illustration");
+  }
   if (e.subject.trim().length > subjectMax || e.subject.trim().length < 3) out.push(`subject over ${subjectMax} characters`);
   // 21 Dec: an illustration is never promised as evidence a court will take
   if (/\b(admissible|court[- ]ready|court[- ]approved)\b/i.test(body)) out.push("claims court use (admissible, court-ready)");

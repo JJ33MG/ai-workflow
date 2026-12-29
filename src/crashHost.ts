@@ -17,6 +17,8 @@ const SHORT: Record<string, string> = {
   "/demonstrative-evidence-accident-animation": "/crash-explainer/demonstrative-evidence-accident-animation",
   // The process page (proposal mkt-crash-explainer~cf17b8cf, Jarne approved 21 Dec).
   "/how-it-works": "/crash-explainer/how-it-works",
+  // 29 Dec: the page the first mail links to; noindex and not in the sitemap.
+  "/demo": "/crash-explainer/demo",
 };
 /** The indexable pages, in the sitemap; the legal pages are noindex (15 Dec SEO check). */
 export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation", "/how-it-works"];
@@ -25,7 +27,7 @@ export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation",
  * when a page changes, never to "today" on every request: search engines ignore a lastmod that is not true.
  */
 export const PAGE_CHANGED: Record<string, string> = {
-  "/": "2026-12-26",
+  "/": "2026-12-29",
   "/demonstrative-evidence-accident-animation": "2026-12-21",
   "/how-it-works": "2026-12-21",
   "/product-failure-exhibits": "2026-12-21",

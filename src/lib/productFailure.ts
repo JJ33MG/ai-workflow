@@ -16,6 +16,7 @@ import { askJson } from "./claude.js";
 import { fetchFirmPages } from "./crashAddress.js";
 import { AGENT_ID, BUSINESS_ID, PF_REVIEW_KIND, PF_SOURCE, complianceIssues, crashSiteUrl, DRAFTS_APPROVE_THEMSELVES, finishEmail, fixableIssues, loadSettings, robotsAllows, usd } from "./crashExplainer.js";
 import { shortFirmName } from "./crashMail.js";
+import { PF_SAMPLE_LINK, pfFirstMail } from "./crashNewMail.js";
 import { bouncedDomains, checkLead, realMxLookup, type MxLookup } from "./crashVerify.js";
 import { leadGate } from "./crashCountries.js";
 import { PF_DEFAULTS, PF_FOUND_LIST, type PfSettings, firmNameFromHtml, loadPfSettings, pfLeadFromPages } from "./pfLeads.js";
@@ -188,14 +189,15 @@ export function splitDailyBudget(o: { total: number; dailyLimit: number; pfOn: b
 }
 
 /** What is off in a PF draft against its brief (English, like the injury checks); empty = it may approve itself. */
-export function pfStyleIssues(d: { subject: string; body: string }): string[] {
+/** `ownLink`: the new mail (29 Dec, lib/crashNewMail.ts) carries one link, to our sample exhibit. */
+export function pfStyleIssues(d: { subject: string; body: string }, ownLink = false): string[] {
   const out: string[] = [];
   const body = d.body.trim();
   const words = body.split(/\s+/).filter(Boolean).length;
   if (words > 95) out.push("body too long");
   if (words < 25) out.push("body too short");
   if ((body.match(/\?/g) ?? []).length !== 1) out.push("not exactly one question");
-  if (/https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|net|org|law|legal|io)\b/i.test(body)) out.push("contains a link");
+  if (/https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|net|org|law|legal|io)\b/i.test(ownLink ? body.replace(PF_SAMPLE_LINK, "") : body)) out.push("contains a link");
   const all = `${d.subject} ${body}`;
   if (/\b(admissible|court-ready|guarantee[ds]?|verdicts?|settlement amounts?|clients say)\b/i.test(all) || /\bAI\b/.test(all)) out.push("forbidden word");
   if (!/illustrat|not an? (engineering )?opinion/i.test(body)) out.push("does not say it is illustrative");
@@ -320,6 +322,15 @@ export async function draftPfEmails(o: { ask?: PfAsk; max?: number; mx?: MxLooku
         const page = await o.fetchText(lead.evidenceUrl).catch(() => null);
         firm = page?.ok ? firmNameFromHtml(page.text, siteHost(lead.website)) : null;
         if (firm) await db.crashLead.update({ where: { id: lead.id }, data: { firmName: firm } });
+      }
+      if (cs.newMail) {
+        const raw = pfFirstMail(firm, s), e = finishEmail(raw, cs, lead.country);
+        const ok = auto && pfStyleIssues(raw, true).length === 0 && complianceIssues(e, cs, lead.country).length === 0;
+        await db.crashEmail.create({ data: { leadId: lead.id, subject: e.subject, body: e.body, status: ok ? "approved" : "pf_draft", variant: "pf4" } });
+        await db.crashLead.update({ where: { id: lead.id }, data: { status: ok ? "approved" : "pf_drafted" } });
+        drafted++;
+        if (ok) autoApproved++; else held++;
+        continue;
       }
       const prompt = `Firm name: ${firm ?? "(unknown)"}\nWebsite: ${lead.website}\nGreet them as: ${firm ? `Hi ${shortFirmName(firm)} team,` : "Hi team,"}\nPut a blank line between the paragraphs.`;
       let raw = await ask({ system, prompt });

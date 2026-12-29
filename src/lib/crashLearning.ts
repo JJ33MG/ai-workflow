@@ -166,6 +166,9 @@ export const CRASH_SPLITS: SplitDef<CrashRow>[] = [
   { key: "draft-variant", question: "Nieuwe e-mail (v2) of de vorige (v1)?", a: "v2", b: "v1", side: (r) => (r.variant === "v2" ? "a" : r.variant === "v1" ? "b" : null),
     ruleA: "De nieuwe e-mail (v2: hun moment bij de adjuster, de demo die bij hun zaken past, korter) krijgt meer antwoorden: alleen nog v2 schrijven.",
     ruleB: "De vorige e-mail (v1) krijgt meer antwoorden dan v2: v2 stoppen." },
+  // 29 Dec: the new first mail (lib/crashNewMail.ts), the same words with and without the demo still.
+  { key: "mail-still", question: "Nieuwe e-mail met beeld (v4) of zonder (v4p)?", a: "met beeld", b: "zonder beeld", side: (r) => (r.variant === "v4" ? "a" : r.variant === "v4p" ? "b" : null),
+    ruleA: "Een still uit onze demo in de eerste mail geeft meer antwoorden dan dezelfde tekst zonder beeld.", ruleB: "De eerste mail zonder beeld geeft meer antwoorden dan met de still: de still eruit." },
   { key: "firm-solo", question: "Eenmanskantoor of groter kantoor?", a: "eenmanskantoor", b: "groter kantoor", side: (r) => (r.firmType === "solo" ? "a" : r.firmType === "group" ? "b" : null),
     ruleA: "Eenmanskantoren antwoorden vaker dan grotere kantoren.", ruleB: "Grotere kantoren (groep, partners) antwoorden vaker dan eenmanskantoren." },
   { key: "morning", question: "Verstuurd vóór 12:00 bij de ontvanger?", a: "ochtend", b: "middag", side: (r) => (r.sendHour < 12 ? "a" : "b"),

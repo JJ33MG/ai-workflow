@@ -16,6 +16,7 @@ import { config } from "../config.js";
 import { db, getSetting, setSetting } from "../db.js";
 import { leadGate, leadTimeZone } from "./crashCountries.js";
 import { PF_SOURCE, REVIEW_KIND, canSend, complianceIssues, crashSiteUrl, DRAFTS_APPROVE_THEMSELVES, finishEmail, firstReviewApproved, leadPages, loadSettings, suppress } from "./crashExplainer.js";
+import { type InlineStill, followUpMail, isNewMail, stillParts } from "./crashNewMail.js";
 import { type DraftVariant, FOLLOW_UP_BUSINESS_DAYS, followUpDue, followUpEmail, isOffDay } from "./crashMail.js";
 import { type LeadPages, type MxLookup, bouncedDomains, checkLead, recheckQueue } from "./crashVerify.js";
 import { type Bucket, CLASS_NL, HIGH_RISK, type Stats, autoResumable, bounceBuckets, classifyBounce, globalAutoResumable, globalPauseReason, hostBounceRate, matchRank, pauseCheck, pauseReason, sendRisk } from "./crashBounces.js";
@@ -158,17 +159,21 @@ export function renderForSend(body: string, url: string): string {
 export interface OutgoingMessage {
   from: string; to: string; subject: string; text: string;
   headers: Record<string, string>;
+  /** Only the new first mail with its still (29 Dec, lib/crashNewMail.ts); every other mail stays plain text. */
+  html?: string; attachments?: InlineStill[];
 }
 
-export function buildMessage(o: { mailbox: { address: string; displayName: string }; to: string; subject: string; body: string; token: string; emailId: string; base?: string; inReplyTo?: string | null }): OutgoingMessage {
+export function buildMessage(o: { mailbox: { address: string; displayName: string }; to: string; subject: string; body: string; token: string; emailId: string; base?: string; inReplyTo?: string | null; variant?: string | null }): OutgoingMessage {
   const name = o.mailbox.displayName.replace(/["\r\n]/g, "").trim();
   // 17 Dec: a follow-up is threaded under the first e-mail (In-Reply-To/References), never given a fake "Re:".
   const thread = o.inReplyTo ? o.inReplyTo.replace(/[\r\n]+/g, "").trim() : "";
+  const text = renderForSend(o.body, unsubscribeUrl(o.token, o.base));
   return {
     from: `"${name}" <${o.mailbox.address}>`,
     to: o.to,
     subject: o.subject.replace(/[\r\n]+/g, " "),
-    text: renderForSend(o.body, unsubscribeUrl(o.token, o.base)),
+    text,
+    ...stillParts(o.variant, text),
     headers: { ...listUnsubscribeHeaders(o.mailbox.address, o.token, o.base), "X-Crash-Email-Id": o.emailId, ...(thread ? { "In-Reply-To": thread, References: thread } : {}) },
   };
 }
@@ -510,6 +515,8 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
       || matchRank(a, PF_SOURCE) - matchRank(b, PF_SOURCE) || risk.get(a.id)! - risk.get(b.id)!
       || hostBounceRate(a.lead.mailHost, buckets) - hostBounceRate(b.lead.mailHost, buckets));
   const used = new Set<string>();
+  // 29 Dec: once the new mail is on, an old text never leaves any more; the next drafting round writes it again.
+  if ((await loadSettings()).newMail) for (const e of candidates) if (!isNewMail(e.body)) { used.add(e.id); skip("oude tekst, wordt herschreven"); }
   const bounced = await bouncedDomains();
   const makeTransport = o.transport ?? ((m: MailboxRow) => smtpTransport(m));
   let sent = 0;
@@ -545,7 +552,7 @@ export async function sendTick(o: { now?: Date; dryRun?: boolean; transport?: (m
     const claimed = await db.crashEmail.updateMany({ where: { id: pick.id, status: "approved" }, data: { status: "sending", mailbox: m.address, unsubToken: token, claimedAt: now } });
     if (!claimed.count) continue;
     const first = pick.followsId ? await db.crashEmail.findUnique({ where: { id: pick.followsId }, select: { messageId: true } }) : null;
-    const msg = buildMessage({ mailbox: m, to: pick.lead.email, subject: pick.subject, body: pick.body, token, emailId: pick.id, base: o.base, inReplyTo: first?.messageId ?? null });
+    const msg = buildMessage({ mailbox: m, to: pick.lead.email, subject: pick.subject, body: pick.body, token, emailId: pick.id, base: o.base, inReplyTo: first?.messageId ?? null, variant: pick.variant });
     let r: { messageId?: string | null };
     try {
       r = await deliver(await makeTransport(m), msg, dryRun);
@@ -614,7 +621,7 @@ export async function draftFollowUps(o: { now?: Date; max?: number } = {}): Prom
     if (!leadGate(e.lead).ok) { skip("landregel"); continue; }
     const why = await followUpStop(e.lead, suppressed, bounced);
     if (why) { skip(why.split(" op ")[0]); continue; }
-    const mail = finishEmail(followUpEmail({ subject: e.subject, sentAt: e.sentAt }, e.lead, tz, e.variant as DraftVariant | null), s, e.lead.country);
+    const mail = finishEmail(s.newMail ? followUpMail(e.lead, e.subject, s) : followUpEmail({ subject: e.subject, sentAt: e.sentAt }, e.lead, tz, e.variant as DraftVariant | null), s, e.lead.country);
     const ok = auto && complianceIssues(mail, s, e.lead.country).length === 0;
     await db.crashEmail.create({ data: { leadId: e.leadId, kind: "followup", followsId: e.id, subject: mail.subject, body: mail.body, status: ok ? "approved" : "draft" } });
     drafted++;
