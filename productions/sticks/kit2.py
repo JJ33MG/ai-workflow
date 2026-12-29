@@ -119,6 +119,16 @@ def defaults(who):
                 Lx=-s["sh"] - 22, Ly=reach * .93, Rx=s["sh"] + 22, Ry=reach * .93, wLx=0, wLy=0, wRx=0, wRy=0, wL=0, wR=0,
                 fLx=-s["hem"] * .42, fLy=0, fRx=s["hem"] * .42, fRy=0, eL=1, eR=-1, kL=0, kR=0, sit=0, gL="rest", gR="rest")
 
+_QUIET = []                 # (from, to) of every spoken line in the shot that is being made; plan() fills it
+def calm(ts, seconds, spans=None):
+    """Blinks (.17 s each) that never fall on a spoken line: one that would is moved to just after it, or left out at a cut."""
+    out = []
+    for b in ts:
+        for q0, q1 in (_QUIET if spans is None else spans):
+            if b + .17 > q0 - .06 and b < q1 + .06: b = q1 + .08
+        if b + .17 <= seconds - .05 and (not out or b - out[-1] > .5): out.append(b)
+    return out
+
 class Actor:
     """who, keys, the spoken audio (envelope), props in the hands: held={"R": fn(c)} drawn in the hand's own axes."""
     def __init__(self, who, keys, start=None, held=None, post=None, phase=0.0, scale=1.0, blink=True, spring=None, coat=None, wet=False):
@@ -128,6 +138,7 @@ class Actor:
         self.st = simulate(self.d0, self.keys, seconds, self.spring); rnd = random.Random(self.who + str(self.phase)); self.blinks = []
         t = rnd.uniform(.5, 1.6)
         while t < seconds: self.blinks.append(t); t += rnd.uniform(1.7, 3.6)
+        self.blinks = calm(self.blinks, seconds)
         n = len(self.st); self.sway = [0.0] * n; v = y = 0.0   # hair follows the head late (a loose spring on the head's x)
         hx = [p["x"] + p["hx"] + math.sin(math.radians(p["lean"])) * 300 + p["turn"] * 40 for p in self.st]
         for i in range(1, n):
@@ -432,7 +443,33 @@ def creases(c, x, y, face=1, al=170, col=INK):
 
 # ---------- Biscuit ----------
 DOG, DOG2, DOG3 = (204, 156, 100), (150, 104, 66), (246, 226, 196)
-def dog(c, x, y, t, k=1.0, face=1, look=(0, 0), tilt=0.0, wag=0.0, sad=0.0, tongue=False, lift=0.0, blinks=(1.1, 3.4, 5.9)):
+def _dog_head(c, t, x, y, br, look, tilt, sad, tongue, bl, chew=0.0, hold=None, face=1, puff=0.0, shut=False):
+    """The head (origin between the ears' roots and the chin). chew 0-1 = how wide the jaw works, puff = a full cheek, hold(c) = something
+    between the teeth, drawn upright and never mirrored; shut = asleep."""
+    c.save(); c.translate(x, y); c.rotate(tilt); c.drawPath(curve([(-50, 42), (0, 62), (50, 40)]), pen(24)); c.drawPath(curve([(-50, 42), (0, 62), (50, 40)]), pen(14, (214, 70, 60))); c.drawCircle(14, 70, 12, fill((250, 206, 84))); c.drawCircle(14, 70, 12, pen(4))
+    e = br * 2 + tilt * .5
+    def ear(sx, s): c.save(); c.translate(sx, -66); c.rotate(s * (-8 + 10 * sad) + e); shape(c, curve([(-20, -4), (16 * -s, -14), (26, 6), (24, 66), (0, 92), (-24, 64)], True), DOG2); c.restore()
+    ear(72, 1)
+    shape(c, curve([(-74, -10), (-60, -70), (0, -92), (56, -76), (78, -20), (84, 22), (50, 52), (-34, 50), (-66, 28)], True), DOG)    # head
+    c.drawPath(curve([(6, -90), (22, -60), (14, -30), (34, -14)]), pen(26, DOG3))
+    j_ = chew * (.5 + .5 * math.sin(t * 17)); gr = 5 * chew * math.sin(t * 8.5)                                                      # jaw goes down and a little sideways
+    if chew or hold:
+        jaw = curve([(20, 40), (30 + gr, 56 + 24 * j_), (56 + gr, 66 + 26 * j_), (84 + gr, 54 + 24 * j_), (94, 34)], True); shape(c, jaw, DOG3, ol=5)
+        if j_ > .15: c.drawPath(curve([(30, 44), (58 + gr, 50 + 20 * j_), (88, 40)], True), fill((112, 30, 48)))
+    if hold: c.save(); c.translate(66 + gr, 48 + 7 * j_); c.scale(face, 1); c.rotate(-tilt * face); hold(c); c.restore()
+    shape(c, curve([(6, 10), (40, -8), (92, -2), (102, 26), (70, 52), (22, 50)], True), DOG3, ol=5)
+    if puff: q = puff * (.8 + .2 * math.sin(t * 17)); ck = oval(20 - 3 * gr, 26, 27 + 7 * q, 23 + 7 * q); c.drawPath(ck, fill(lite(DOG, .10))); c.drawArc(ck.getBounds(), 20, 170, False, pen(5)); c.drawArc(ck.getBounds(), 215, 40, False, pen(4, (255, 236, 206)))
+    if tongue: shape(c, curve([(50, 46), (74, 44), (72, 78), (60, 84), (50, 74)], True), (238, 118, 124), ol=5)
+    if not (chew or hold): c.drawPath(curve([(62, 26), (64, 40), (46, 46), (30, 40)]), pen(5)); c.drawPath(curve([(64, 38), (80, 42), (92, 32)]), pen(5))
+    shape(c, oval(78, 6, 19, 14), INK, ol=0); c.drawOval(skia.Rect.MakeLTRB(68, -4, 80, 3), fill((255, 255, 255), 170))
+    for ex in (-12, 42):
+        if shut: c.drawPath(curve([(ex - 11, -28), (ex, -21), (ex + 11, -28)]), pen(6))
+        elif bl: c.drawLine(ex - 10, -26, ex + 10, -26, pen(6))
+        else: c.drawOval(skia.Rect.MakeLTRB(ex - 9 + look[0] * 5, -40 + look[1] * 5, ex + 9 + look[0] * 5, -14 + look[1] * 5), fill(INK)); c.drawCircle(ex - 3 + look[0] * 7, -32 + look[1] * 6, 3.4, fill((255, 255, 255)))
+        s = 1 if ex > 15 else -1; c.drawLine(ex + s * 13, -56 + 10 * sad, ex - s * 8, -58 - 6 * sad, pen(6, DOG2))
+    ear(-62, -1)
+    c.restore()
+def dog(c, x, y, t, k=1.0, face=1, look=(0, 0), tilt=0.0, wag=0.0, sad=0.0, tongue=False, lift=0.0, blinks=(1.1, 3.4, 5.9), chew=0.0, hold=None, puff=0.0, shut=False):
     """Biscuit sitting (three-quarter). face = 1 looks right. wag 0-1, sad 0-1 (ears and brows down)."""
     c.save(); c.translate(x, y); c.scale(k * face, k); br = math.sin(t * 2.4)
     c.drawOval(skia.Rect.MakeLTRB(-130, -14, 120, 22), soft((44, 22, 50), 110, 11))
@@ -441,23 +478,44 @@ def dog(c, x, y, t, k=1.0, face=1, look=(0, 0), tilt=0.0, wag=0.0, sad=0.0, tong
     shape(c, curve([(10, -150), (54, -140), (64, -84), (44, -34), (14, -60)], True), DOG3, ol=0, shade=.1)
     shape(c, curve([(-104, -4), (-116, -50), (-78, -88), (-34, -62), (-30, -4)], True), DOG); shape(c, curve([(-70, 2), (-66, -20), (-16, -22), (-4, 2)], True), DOG3, ol=5)    # haunch, paw
     for px in (14, 52): p = curve([(px, -84), (px + 2, -14)]); c.drawPath(p, pen(38)); c.drawPath(p, pen(26, DOG)); shape(c, curve([(px - 18, 2), (px - 14, -20), (px + 18, -22), (px + 30, 0)], True), DOG3, ol=5)
-    c.save(); c.translate(34, -196 + br * 1.6 - lift); c.rotate(tilt); c.drawPath(curve([(-50, 42), (0, 62), (50, 40)]), pen(24)); c.drawPath(curve([(-50, 42), (0, 62), (50, 40)]), pen(14, (214, 70, 60))); c.drawCircle(14, 70, 12, fill((250, 206, 84))); c.drawCircle(14, 70, 12, pen(4))
-    e = br * 2 + tilt * .5
-    def ear(sx, s): c.save(); c.translate(sx, -66); c.rotate(s * (-8 + 10 * sad) + e); shape(c, curve([(-20, -4), (16 * -s, -14), (26, 6), (24, 66), (0, 92), (-24, 64)], True), DOG2); c.restore()
-    ear(72, 1)
-    shape(c, curve([(-74, -10), (-60, -70), (0, -92), (56, -76), (78, -20), (84, 22), (50, 52), (-34, 50), (-66, 28)], True), DOG)    # head
-    c.drawPath(curve([(6, -90), (22, -60), (14, -30), (34, -14)]), pen(26, DOG3))
-    shape(c, curve([(6, 10), (40, -8), (92, -2), (102, 26), (70, 52), (22, 50)], True), DOG3, ol=5)                                        # muzzle
-    if tongue: shape(c, curve([(50, 46), (74, 44), (72, 78), (60, 84), (50, 74)], True), (238, 118, 124), ol=5)
-    c.drawPath(curve([(62, 26), (64, 40), (46, 46), (30, 40)]), pen(5)); c.drawPath(curve([(64, 38), (80, 42), (92, 32)]), pen(5))
-    shape(c, oval(78, 6, 19, 14), INK, ol=0); c.drawOval(skia.Rect.MakeLTRB(68, -4, 80, 3), fill((255, 255, 255), 170))
-    bl = any(0 <= (t % 7) - b < .15 for b in blinks)
-    for ex in (-12, 42):
-        if bl: c.drawLine(ex - 10, -26, ex + 10, -26, pen(6))
-        else: c.drawOval(skia.Rect.MakeLTRB(ex - 9 + look[0] * 5, -40 + look[1] * 5, ex + 9 + look[0] * 5, -14 + look[1] * 5), fill(INK)); c.drawCircle(ex - 3 + look[0] * 7, -32 + look[1] * 6, 3.4, fill((255, 255, 255)))
-        s = 1 if ex > 15 else -1; c.drawLine(ex + s * 13, -56 + 10 * sad, ex - s * 8, -58 - 6 * sad, pen(6, DOG2))
-    ear(-62, -1)
-    c.restore(); c.restore()
+    _dog_head(c, t, 34, -196 + br * 1.6 - lift, br, look, tilt, sad, tongue, any(0 <= (t % 7) - b < .15 for b in blinks), chew, hold, face, puff, shut)
+    c.restore()
+
+def dog_blinks(seconds, seed=1): r = random.Random(seed); return calm([.7 + i * 2.3 + r.uniform(0, .9) for i in range(int(seconds / 2.3) + 1)], seconds)
+def dog_stand(c, x, y, t, k=1.0, face=1, moved=0.0, go=0.0, head=0.0, look=(0, 0), tilt=0.0, wag=0.0, sad=0.0, tongue=False, blinks=(), chew=0.0, hold=None, puff=0.0, crouch=0.0, stretch=0.0):
+    """Biscuit on four legs, side view. x moves with the walk: moved = the distance covered so far, go 0-1 = walking (feet lift and stay
+    put on the floor in turn). head 0 = up, 1 = nose near the floor. crouch 0-1 = front down; stretch = neck forward (px). Returns the mouth."""
+    c.save(); c.translate(x, y); c.scale(k * face, k); br = math.sin(t * 2.4); S = 62; u = moved / (2 * S * k); bob = go * 5 * abs(math.sin(u * 2 * math.pi)); cr = 34 * crouch
+    c.drawOval(skia.Rect.MakeLTRB(-178, -14, 120, 20), soft((44, 22, 50), 110, 11))
+    def leg(x0, o, back, col):
+        f = (u + o) % 1; st = f < .5; w = f * 2 if st else (f - .5) * 2; fx = x0 + go * (S * .62 * (1 - 2 * w) if st else S * .62 * (2 * ease(w) - 1)); fy = 0 if st else -go * 24 * math.sin(math.pi * w)
+        top = (x0 + (-6 if back else 4), -118 - bob + (0 if back else cr)); kn = ((top[0] + fx) / 2 + (-20 if back else 9) - (6 if fy else 0), -58 + fy * .8 + (0 if back else cr * .5)); p = curve([top, kn, (fx, -14 + fy)])
+        c.drawOval(skia.Rect.MakeLTRB(fx - 28, -6, fx + 38, 10), soft((36, 18, 42), 90 * (1 + fy / 40), 5)); c.drawPath(p, pen(41 if back else 38)); c.drawPath(p, pen(28 if back else 26, col))
+        c.save(); c.translate(fx, fy); c.rotate(-fy * .5); shape(c, curve([(-18, 2), (-15, -20), (16, -22), (32, 0)], True), DOG3 if col == DOG else dark(DOG3, .2), ol=5); c.restore()
+    leg(-88, .5, True, dark(DOG, .22)); leg(52, .75, False, dark(DOG, .22))
+    a = math.sin(t * 13) * 24 * wag; c.save(); c.translate(-134, -168 - bob); c.rotate(a - 14 - 96 * clamp(sad - .35) * (1 - wag)); tail = curve([(0, 0), (-34, -16), (-52, -48), (-46, -76)]); c.drawPath(tail, pen(34)); c.drawPath(tail, pen(22, DOG)); c.restore()
+    hx, hy = 92 + 34 * head + stretch, -246 + 116 * head + br * 1.6 - bob * 1.4 + cr; n = curve([(44, -158 + cr), ((44 + hx) / 2 - 8, (hy - 118) / 2 + 2 + cr * .5), (hx - 18, hy + 26)]); c.drawPath(n, pen(92))
+    c.save(); c.translate(0, -bob); c.rotate(cr * .16)
+    shape(c, curve([(-146, -110), (-150, -166), (-104, -200), (-30, -198 - br), (44, -204), (84, -172), (78, -112), (30, -86), (-40, -92 + br), (-104, -84)], True), DOG)
+    c.drawPath(curve([(-92, -98), (-40, -104 + br), (24, -100)]), pen(13, DOG3)); c.restore()
+    leg(-112, 0, True, DOG)
+    c.drawPath(n, pen(78, DOG)); leg(30, .25, False, DOG); c.drawPath(curve([(28, -140 + cr), (32, -116 + cr)]), pen(26, DOG))      # neck and body are one shape: the neck's outline lies behind the body
+    _dog_head(c, t, hx, hy, br, look, tilt, sad, tongue, any(0 <= t - b < .15 for b in blinks), chew, hold, face, puff); c.restore()
+    r = math.radians(tilt); return x + face * k * (hx + 66 * math.cos(r) - 48 * math.sin(r)), y + k * (hy + 66 * math.sin(r) + 48 * math.cos(r))
+def dog_bed(c, x, y, k=1.0, front=False, col=(92, 142, 150)):
+    """His basket: once behind him, once with front=True."""
+    c.save(); c.translate(x, y); c.scale(k, k)
+    if not front: c.drawOval(skia.Rect.MakeLTRB(-196, -16, 204, 24), soft((44, 22, 50), 130, 11)); shape(c, oval(0, -58, 184, 56), dark(col, .2)); c.drawPath(oval(0, -46, 150, 38), fill((250, 232, 204)))
+    else:
+        p = curve([(-186, -66), (-150, -34), (0, -22), (150, -34), (186, -66), (178, -14), (120, 4), (0, 8), (-120, 4), (-178, -14)], True); shape(c, p, col); c.drawPath(curve([(-150, -14), (0, -4), (150, -14)]), pen(4, dark(col, .4)))
+        for q in (-1, 0, 1): c.drawCircle(q * 74, -10 - 3 * abs(q), 7, fill((250, 232, 204)))
+    c.restore()
+def dog_sleep(c, x, y, t, k=1.0, face=1, sad=.5):
+    """Asleep, curled up, chin on the edge (fits in dog_bed: draw between the two halves). Three z's float up."""
+    c.save(); c.translate(x, y); c.scale(k * face, k); br = math.sin(t * 2.0)
+    shape(c, curve([(-146, -30), (-152, -84), (-96, -126 - 3 * br), (-10, -130 - 4 * br), (62, -96), (70, -34), (0, -18), (-90, -18)], True), DOG); c.drawPath(curve([(-120, -34), (-126, -74), (-84, -88), (-52, -58)]), pen(5, DOG2))
+    tail = curve([(-128, -40), (-84, -26), (-30, -30), (4, -44)]); c.drawPath(tail, pen(34)); c.drawPath(tail, pen(22, DOG)); c.save(); c.translate(0, 0); c.scale(.92, .92); _dog_head(c, t, 72, -98, br, (0, 0), 4 + br, sad, False, False, shut=True); c.restore(); c.restore()
+    for i in range(3): u = (t * .42 + i / 3) % 1; text(c, "z", x + face * k * (120 + 34 * math.sin(u * 5 + i)), y - k * (190 + 130 * u), 44 + 34 * u, (255, 250, 232), a=250 * math.sin(math.pi * u))
 
 # ---------- camera, light, text bar ----------
 class Camera:
@@ -588,6 +646,7 @@ def plan(d, lines, shots, voices, faces):
             cur += marks[-1][1] + s.gap
         b = (cur - s.gap if s.keys else cur) + s.post; b = round(b * FPS) / FPS; times["end"] = b - a
         voice = lambda k, a=a: (lambda tt: vc[k](tt + a))
+        _QUIET[:] = [m for k in s.keys for m in times[k + "#"]]
         cam, draw, sfx = s.make(times, b - a, voice); cam.prepare(b - a); plan_.append(dict(a=a, b=b, draw=draw, cam=cam)); audio += [(a + q, x, v) for q, x, v in sfx]; t = b
     if bars[0][0] < .5: bars[0][0] = 0.0
     for a, b in zip(bars, bars[1:]): a[1] = min(a[1], b[0])

@@ -97,8 +97,8 @@ def table(c, t=0.0, under=None):
     if under: under(c)
     shape(c, poly([(-20, 1050), (470, 1050), (540, 1116), (-60, 1116)]), (255, 246, 230)); cloth(c, -60, 540, 1112, 1216, t, 6)
     plate(c, 120, 1080); spoon(c, 236, 1086, -8, .62, "fork"); shape(c, curve([(338, 1096), (330, 1030), (390, 1030), (382, 1096)], True), (170, 206, 222))
-def kitchen(c, cam, t, actors, front=None, pot_on=True, tbl=True, under=None, warm=1.0):
-    layer(c, cam, .72, lambda c: (c.drawPicture(_cached(_wall)), window(c, t)))
+def kitchen(c, cam, t, actors, front=None, pot_on=True, tbl=True, under=None, warm=1.0, rainy=True):
+    layer(c, cam, .72, lambda c: (c.drawPicture(_cached(_wall)), window(c, t, rainy=rainy)))
     layer(c, cam, .86, lambda c: (c.drawPicture(_cached(_counter)), pot(c, 930, 952, t, pot_on)))
     if tbl: layer(c, cam, .95, lambda c: table(c, t, under))
     layer(c, cam, 1.0, actors)
@@ -450,4 +450,42 @@ def cream(c, h, who, tilt=0):
     p, r = h["pose"], h["r"] / 100; c.save(); c.translate(*h["head"]); c.translate(0, r * 80); c.rotate(p["tilt"] + (p["lean"] - (9 * clamp(p["turn"] * 2.5, -1, 1) if who == "grandpa" else 0)) * .35); c.translate(0, -r * 80); c.scale(r, r); f = p["turn"] * 38; s = 1 if p["turn"] >= 0 else -1
     shape(c, curve([(f + s * 38, 46), (f + s * 58, 36), (f + s * 70, 50), (f + s * 60, 66), (f + s * 42, 62)], True), (255, 214, 220), ol=4.2)
     for x_, y_ in ((-36, 58), (-26, 72), (-46, 46), (24, 82)): c.drawCircle(f + s * x_, y_, 5.4, fill(INK)); c.drawCircle(f + s * x_, y_, 3.4, fill((196, 134, 84)))
+    c.restore()
+
+# ---------- homework, the list, and what a dog does with them ----------
+def star(c, x, y, r, col=(250, 196, 50), ol=4.5): shape(c, poly([(x + (r if i % 2 == 0 else r * .46) * math.sin(i * math.pi / 5), y - (r if i % 2 == 0 else r * .46) * math.cos(i * math.pi / 5)) for i in range(10)]), col, ol=ol)
+def _sums(c, a):
+    for i, (q, r, col) in enumerate((("2+3=", "5", (62, 104, 186)), ("4+4=", "8", (206, 74, 66)), ("6-1=", "5", (66, 140, 88)))):
+        y = -76 + i * 62; c.drawLine(-100, y + 12, 100, y + 12, pen(2.6, (176, 196, 222))); text(c, q, -88, y, 58, (70, 62, 84), False)
+        if a: text(c, r, 50, y, 58, col, False)
+def sheet_home(c): _sums(c, True); text(c, "Finn", -92, 122, 54, (120, 84, 176), False); star(c, 72, 104, 32)      # done, with his name and a star: the last bit to be eaten
+def sheet_blank(c): _sums(c, False); c.drawLine(-92, 122, 20, 122, pen(3.4, (150, 140, 160)))                      # nobody has done anything yet
+def sheet_list(c):
+    text(c, "DAD", 0, -78, 74, (226, 104, 34))
+    for i, q in enumerate(("bins", "lamp", "sink")): y = -20 + i * 62; c.drawRect(skia.Rect.MakeLTRB(-90, y - 34, -54, y + 2), pen(5.5)); text(c, q, -34, y, 52, (70, 62, 84), False)
+def mouth_sheet(c, t, what, gone=0.0, k=.62, swing=0.0):
+    """A sheet hanging out of a mouth (origin = the lips): gathered at the teeth, full width below. gone 0-1 slides it in."""
+    c.save(); c.rotate(swing + 2.5 * math.sin(t * 8.5)); c.scale(k, k); y0 = -30 - 290 * gone; w = 115
+    p = poly([(-w, y0), (w, y0), (w, y0 + 232), (w - 16, y0 + 244), (w - 4, y0 + 262), (w - 8, y0 + 290), (-w, y0 + 290)]); g = 74 - 66 * gone; f = poly([(-22, -24), (22, -24), (w + 2, g), (w + 2, 420), (-w - 2, 420), (-w - 2, g)]); q = skia.Op(p, f, skia.kIntersect_PathOp)
+    if y0 + 290 > -10:
+        c.save(); c.translate(5, 9); c.drawPath(q, soft((40, 20, 50), 80, 6)); c.restore(); pa = fill((255, 253, 246)); pa.setShader(lin((-w, 0), (w, 280), [rgb((255, 255, 252)), rgb((255, 252, 243)), rgb((232, 222, 226))], [0, .6, 1])); c.drawPath(q, pa)
+        c.save(); c.clipPath(q, doAntiAlias=True); c.save(); c.translate(0, y0 + 145); what(c); c.restore()
+        for a in (-58, -30, 0, 30, 58): c.drawLine(a * .24, -24, a, g - 12, pen(3.6, (160, 144, 168), 190))
+        c.restore(); c.drawPath(q, pen(5 / k))
+    c.restore()
+def scrap(c, x, y, ang=0, k=1.0, what=sheet_home):
+    """What came back: the bottom strip with the name and the star, a row of tooth marks along the top."""
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k); c.translate(0, -106)
+    p = poly([(-115, 82), (-98, 62), (-80, 78), (-60, 58), (-42, 76), (-20, 56), (0, 74), (22, 54), (42, 72), (62, 52), (84, 70), (100, 54), (115, 72), (115, 145), (-115, 145)]); c.save(); c.translate(5, 9); c.drawPath(p, soft((40, 20, 50), 90, 6)); c.restore()
+    c.drawPath(p, fill((255, 252, 240))); c.save(); c.clipPath(p, doAntiAlias=True); what(c); c.restore(); c.drawPath(p, pen(5 / k ** .5)); c.restore()
+def paper_hat(c, h, what=sheet_blank):
+    """The homework folded into a hat; h = the dict draw() returns."""
+    p, r = h["pose"], h["r"] / 100; c.save(); c.translate(*h["head"]); c.translate(0, r * 80); c.rotate(p["tilt"] + p["lean"] * .35 - 4); c.translate(p["turn"] * 16, -r * 80); c.scale(r, r)
+    q = poly([(-132, -58), (-4, -196), (132, -62), (120, -44), (-122, -40)]); shape(c, q, (255, 253, 246), shade=.14); c.save(); c.clipPath(q, doAntiAlias=True); c.save(); c.translate(6, -76); c.scale(.8, .8); text(c, "2+3=", 0, 8, 62, (70, 62, 84)); c.restore(); c.restore()
+    c.drawPath(poly([(-126, -62), (0, -78), (126, -66)], False), pen(4, (170, 154, 176))); c.restore()
+def memory(c, day):
+    """A look back: a cream photo edge round the whole picture and the day on a leaf of the calendar. Draw it last, on the screen itself."""
+    o = skia.Path(); o.addRect(skia.Rect.MakeWH(W, H)); q = skia.Op(o, rrect(30, 30, W - 30, H - 30, 60), skia.kDifference_PathOp); c.drawPaint(fill((255, 214, 150), 34)); c.drawPath(q, fill((255, 246, 228))); c.drawPath(rrect(30, 30, W - 30, H - 30, 60), pen(7))
+    c.save(); c.translate(872, 580); c.rotate(5); c.drawPath(rrect(-104, -84, 112, 96, 16), soft((30, 14, 40), 120, 9)); shape(c, rrect(-104, -90, 104, 86, 16), (255, 253, 246)); c.save(); c.clipPath(rrect(-104, -90, 104, 86, 16), doAntiAlias=True); c.drawRect(skia.Rect.MakeLTRB(-104, -90, 104, -44), fill((214, 70, 60))); c.restore(); c.drawLine(-104, -44, 104, -44, pen(5)); c.drawPath(rrect(-104, -90, 104, 86, 16), pen(OL)); text(c, day, 0, 48, 86)
+    for q in (-52, 52): c.drawLine(q, -104, q, -74, pen(12))
     c.restore()

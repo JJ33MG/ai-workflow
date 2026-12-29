@@ -3,7 +3,7 @@
 Jarne, 29 Dec 2026: better-dressed stick figures, text bars on top, slightly 3D, better arms; and life lessons in a family
 instead of a family story line. Anyone may be the one who gets it wrong: Mum, Dad, the child, Grandma, the dog.
 Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry.py` (Mum, the spoon), `s3e2_potato.py` (Dad, the drawing),
-`s3e3_watch.py` (Finn, Grandpa's watch).
+`s3e3_watch.py` (Finn, Grandpa's watch), `s3e4_homework.py` (Biscuit, and Finn's old fibs).
 
 ## Format
 1. **35-55 seconds**, 1080x1920, 30 fps, 10-13 shots.
@@ -44,9 +44,13 @@ Approved by Jarne on 29 Dec 2026 ("this is the style I want"). Made: `s3e1_sorry
   recognised word for word by an offline speech recogniser. Sitting on the sofa: `sofa_gr` in s3e3.
 - **Steps**: `walk(p, x0, stride)` as `post` gives real steps to anybody whose `x` moves. A big hand in an insert: `hand(..., k, ol)`
   with ol ~ 10 / k. A worn thing goes well up the forearm (`worn` in s3e3), or the fist covers it. Hold a watch by its strap.
+- **Biscuit**: `dog` sits, `dog_stand` stands and walks (`moved` = distance so far, `go` 0-1, `head` 0-1 down, `stretch`), `dog_sleep` in a
+  `dog_bed`. All of them chew (`chew`, `puff`) and hold something in the teeth: `hold=lambda c: mouth_sheet(c, t, sheet_home, gone)`.
+- **Blinks** never fall on a spoken line: `calm` moves them to just after it (automatic for everybody; the dog: `blinks=dog_blinks(T)`).
+- **A look back**: `memory(c, "MON")` last in `draw`: cream photo edge and a leaf of the calendar, readable without sound.
 - **Places**: Grandpa's workshop by day and night (`workshop(..., night=True)`), kitchen, under the table, street, living room (`living`, with `wall=` for frames), hallway (`hallway`). Things: `paper`
   with a drawing, `paper_ball`, `frame`, `crayon_box`, `basket`, `mug`, `car`, `watch`, `floor_watch`, `pocket` (stretches with its weight),
-  `torch`, `cake_plate`, `cream` (cake on a face), `birdhouse`, `splash(..., hit=x)` (stops on whoever stands at x).
+  `torch`, homework (`sheet_home`, `sheet_blank`, `scrap`, `paper_hat`), Dad's `sheet_list`, `cake_plate`, `cream` (cake on a face), `birdhouse`, `splash(..., hit=x)` (stops on whoever stands at x).
 
 ## Checklist (everything twice)
 - [ ] Hook line is the event, in the first second; five hooks written in the episode's docstring
@@ -75,7 +79,7 @@ A new episode = LINES (voice), one function per shot, SHOTS (order and air). Cop
 | 3 | Dad | Dad cheated at snakes and ladders. | He lets Finn win, Finn notices and is hurt; they play again for real and Finn loses, happily | Being taken seriously beats winning |
 | 4 | Finn | I told Dad I hated him. | He still cuts the crusts off next morning; Finn puts a note in Dad's lunch | Love does not stop when you are angry |
 | 5 | Grandma | Grandma called me by Dad's name. | Finn corrects her, sees her face, next time he just answers | Sometimes kind is better than right |
-| 6 | Dog | Biscuit ate my homework. Really. | Nobody believes him because of an old fib; the evidence comes out of the dog bed | Trust is slow to earn back |
+| 6 | Dog | Biscuit ate my homework. Really. (MADE, s3e4) | Nobody believes him because of an old fib; the evidence comes out of the dog bed | Trust is slow to earn back |
 | 7 | Mum | Mum threw away my best stone. | To her a stone, to him the day at the sea; she searches the bin with a torch | Small things can be big |
 | 8 | Dad | Dad wouldn't ask for directions. | Forty minutes round the same roundabout; Finn asks a lady with a dog | Asking for help is quick |
 | 9 | Mia | My sister read my diary out loud. | She stops laughing at the page about her; she gives him her own diary to read | You owe the same courage back |
