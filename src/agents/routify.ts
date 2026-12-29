@@ -7,7 +7,8 @@ import { runPrizeRound } from "./routifyPrize.js";
 import { askJson, askResearch } from "../lib/claude.js";
 import { askGrok, isGrokConfigured } from "../lib/grok.js";
 import { registerApprovalExecutor, requestApproval } from "../lib/approvals.js";
-import { toDigest } from "../lib/notify.js";
+import { toDigest, urgent } from "../lib/notify.js";
+import { syncCustomers } from "../customers.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { PLAYBOOK_KEY, PlaybookSchema, VideoPlanSchema, formatVideoPlan, launchPhase, type Playbook } from "../lib/routifyVideos.js";
 import { fetchRoutifyStats, isRoutifyConfigured, routifyLine, type RoutifyConfig, type RoutifyStats } from "../integrations/routify.js";
@@ -26,6 +27,7 @@ export async function syncRoutifyStats({ log }: Pick<TaskContext, "log">, c: Rou
   const before = await getSetting<RoutifyStats>(ROUTIFY_STATS_KEY);
   await setSetting(ROUTIFY_STATS_KEY, stats);
   // 24 Dec: the planner/credit watch looks at the fresh `planner` block right away (no wait for its 5-minute round).
+  await enqueueOnce("routify", "customers", {}, { maxAttempts: 3 }).catch(() => undefined);
   await enqueueOnce("routify", "planner_watch", {}, { maxAttempts: 2 }).catch(() => undefined);
   // hourly since 21 Dec: log only when the line changed (the briefing reads the log)
   if (!before || routifyLine(before) !== routifyLine(stats)) await log.info(routifyLine(stats));
@@ -119,6 +121,8 @@ export const routifyAgent: AgentDefinition = {
   dependsOn: ["routify"],
   handlers: {
     sync_stats: (_p, ctx) => syncRoutifyStats(ctx),
+    // 29 Dec (Jarne: a message for every customer): payments, orders, a check per step; Telegram on a new one.
+    customers: () => syncCustomers({ send: (text) => urgent(text, { kind: "customer" }) }),
     // 22 Dec: the paid traction test (€8/day, 21 days): Meta's numbers + RoamGem's, stop rules, read-only.
     ads_watch: (_p, ctx) => runAdsWatch(ctx),
     // 23 Dec (Jarne: "zo goed als elke refresh nieuwe gegevens"): the same numbers every 30 minutes and when Jarne looks,
@@ -148,6 +152,7 @@ export const routifyAgent: AgentDefinition = {
     },
   },
   taskInfo: {
+    customers: "Na elke cijferronde en meteen na een betaling: klanten van RoamGem, Crash Explainer en PlotFlight nakijken (gratis); een nieuwe betaling of een fout gaat meteen naar jou.",
     sync_stats: "Elke 10 minuten en als je kijkt: de cijfers van RoamGem ophalen (eigen API, gratis).",
     ads_watch: "3× per dag: de reclametest (€8 per dag, 21 dagen, €168): uitgaven en klikken bij Meta naast trips, aanmeldingen en aankopen bij RoamGem; past de stopregels zelf toe (zet een verliezende advertentie uit; verhoogt nooit budget of limiet)",
     ads_read: "Elke 30 minuten en als je kijkt: dezelfde reclamecijfers bij Meta ophalen voor het dashboard (alleen lezen: zet niets uit, stuurt niets, geen regel in het overzicht)",

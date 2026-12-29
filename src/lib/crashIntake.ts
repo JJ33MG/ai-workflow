@@ -81,7 +81,15 @@ export async function processInbound(raws: string[], mailbox: { address: string;
       : m.kind === "reply" ? await replyTarget(m)
       : await db.crashEmail.findFirst({ where: { lead: { email: (m.recipient ?? m.from ?? "").toLowerCase() } }, include: { lead: true }, orderBy: { createdAt: "desc" } });
     const recipient = email?.lead.email ?? m.recipient ?? m.from;
-    if (!recipient || (!email && m.kind === "reply")) { counts.other++; continue; }   // not about our outreach
+    if (!recipient || (!email && m.kind === "reply")) {
+      counts.other++;
+      // 29 Dec: a person we never wrote to (a new customer, or an answer from another address) also goes to Jarne.
+      if (m.kind === "reply" && m.from && onReply) {
+        const { readInbound } = await import("./plotOutreach.js"), { isService } = await import("./crashPost.js"), full = readInbound(raw);
+        if (full.kind === "reply" && !isService(m.from)) await onReply({ firm: "een onbekende afzender", email: m.from, subject: full.subject, text: full.text, mailbox: mailbox.address }).catch((err: Error) => console.warn(`[crash] reply alert failed: ${err.message}`));
+      }
+      continue;
+    }
     const kind = m.kind === "other" ? null : m.kind;
     if (!kind) { counts.other++; continue; }
     if (email && (await db.crashSendEvent.findFirst({ where: { emailId: email.id, kind } }))) continue;
@@ -106,31 +114,8 @@ export async function processInbound(raws: string[], mailbox: { address: string;
 
 export interface ImapReader { read: (m: MailboxRow) => Promise<string[]> }
 
-/** Reads unseen INBOX messages over IMAP (imapflow), marks them seen. Only called when the credentials exist. */
-export const realImapReader: ImapReader = {
-  read: async (m) => {
-    const { ImapFlow } = await import("imapflow");
-    const env = process.env;
-    const client = new ImapFlow({ host: env[m.imapHostEnv!]!, port: 993, secure: true, auth: { user: env[m.imapUserEnv!]!, pass: env[m.imapPassEnv!]! }, logger: false });
-    await client.connect();
-    const out: string[] = [];
-    const lock = await client.getMailboxLock("INBOX");
-    try {
-      const since = new Date(Date.now() - 14 * 86_400_000);
-      // Only the messages that were really fetched are marked seen: one that arrives meanwhile waits for the next round.
-      const uids: number[] = [];
-      for await (const msg of client.fetch({ seen: false, since }, { source: true, uid: true })) {
-        if (msg.source) { out.push(msg.source.toString("utf8").slice(0, 200_000)); uids.push(msg.uid); }
-        if (out.length >= 300) break;
-      }
-      if (uids.length) await client.messageFlagsAdd(uids.join(","), ["\\Seen"], { uid: true });
-    } finally {
-      lock.release();
-      await client.logout().catch(() => undefined);
-    }
-    return out;
-  },
-};
+/** Everything new in the inbox and the spam folder (29 Dec, lib/crashPost.ts), which also keeps what people wrote. */
+export const realImapReader: ImapReader = { read: async (m) => (await import("./crashPost.js")).readPost(m) };
 
 /** The dashboard button: every mailbox with IMAP credentials is read; the others are listed as skipped. */
 export async function processInboxes(o: { reader?: ImapReader; now?: Date; onReply?: OnReply } = {}): Promise<{ read: Record<string, Record<InboundKind, number>>; skipped: string[] }> {

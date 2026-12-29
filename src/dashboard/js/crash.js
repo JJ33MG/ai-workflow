@@ -93,6 +93,18 @@ function stoppedBlock(sd) {
 
 // 22 Dec (prevention): which address sources bounce, per mail provider, from our own mails of the last 90 days.
 const SOURCE_NL = { mailto: "mailto-link", "footer-mailto": "mailto in voettekst", text: "zichtbare tekst", jsonld: "JSON-LD", "footer-text": "voettekst-tekst", hidden: "verborgen", unknown: "onbekend" };
+/** 29 Dec: what really came in (inbox and spam) and what the receivers say they took in. */
+function postPanel(p) {
+  if (!p) return null;
+  const people = p.items.filter((i) => i.kind === "person"), auto = p.items.filter((i) => i.kind === "auto_reply"), n = p.received.reduce((a, r) => a + r.count, 0), ok = p.received.reduce((a, r) => a + r.pass, 0);
+  const line = (i) => h("details", {}, h("summary", {}, `${stamp(i.at)} · ${i.from} · ${i.subject || "(geen onderwerp)"}${i.folder === "spam" ? " · in de spammap" : ""}`), h("p", { style: "white-space:pre-wrap;overflow-wrap:anywhere" }, i.text));
+  return h("div", { class: "panel" }, h("h2", { class: "flush" }, "Postvak: wie schreef ons?"),
+    h("p", { class: "muted" }, p.readAt ? `Alles van de laatste 30 dagen, gelezen of niet: ${p.folders.inbox ?? 0} in de inbox, ${p.folders.spam ?? 0} in de spammap. ${updatedAt(p.readAt)}` : "Nog niet gelezen met de nieuwe controle."),
+    people.length ? [h("h3", {}, `Van mensen (${people.length})`), people.map(line)] : h("p", {}, "Geen enkel bericht van een mens."),
+    auto.length ? h("details", {}, h("summary", {}, `Automatische antwoorden (${auto.length}): onze mail kwam daar aan`), auto.map(line)) : null,
+    p.received.length ? h("p", {}, `Ontvangende mailservers melden zelf ${n} mails van ons, ${ok} daarvan bewezen echt van ons: ${p.received.map((r) => `${r.org} ${r.count}`).join(", ")}. Niet elke server stuurt zo'n verslag.`) : null);
+}
+
 function bounceSourcesBlock(rows) {
   if (!rows?.length) return null;
   return h("div", {},
@@ -433,6 +445,7 @@ export async function renderCrash() {
     abPanel(v.ab),
     ...(v.drafts.length ? v.drafts.map(draftCard) : [empty("Nog geen conceptmails.")]),
     pf ? productFailurePanel(pf) : null,
+    postPanel(v.post),
     v.sending ? sendingPanel(v) : null,
     v.countries ? countriesPanel(v.countries) : null,
     v.waitlist ? waitlistPanel(v.waitlist) : null,

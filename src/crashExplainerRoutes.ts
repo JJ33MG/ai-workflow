@@ -9,7 +9,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
-import { db } from "./db.js";
+import { db, updateSetting } from "./db.js";
+import { postView } from "./lib/crashPost.js";
+import { CRASH_MAILS_KEY } from "./customers.js";
 import { loadPfSettings } from "./lib/productFailure.js";
 import { addCases, correctApprovedEmail, releaseHeldDraft, AGENT_ID, CASE_STATUSES, createOrder, crashView, DELIVERY_HOURS, GUIDE_PATH, PROCESS_PATH, leadPages, leaveWaitlist, loadSettings, orderByToken, payOrigins, redraftRejected, renderGuidePage, renderLegalPage, renderOfferPage, renderProcessPage, saveSettings, setCaseStatus, setOrderPaid, setOrderStatus, suppress } from "./lib/crashExplainer.js";
 import { COUNTRIES, servedCountries } from "./lib/crashCountries.js";
@@ -133,7 +135,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     // 24 Dec (Jarne: the customer gets an e-mail): one confirmation, never blocking the way to payment.
     { const body = (req.body ?? {}) as Record<string, unknown>;
       const info = { id: r.id, firmName: String(body.firmName ?? "").trim().slice(0, 200), email: String(body.email ?? "").trim().toLowerCase(), credits: r.credits, preview: Boolean(r.preview), addUrl: r.addUrl ?? null };
-      void sendCrashCustomerMail(info.email, crashOrderReceivedMail(info)).then((m) => { if (!m.sent) void agentLogger("crash-explainer").warn(`Bevestiging bestelling ${r.id} niet gemaild: ${m.reason}`); }); }
+      void sendCrashCustomerMail(info.email, crashOrderReceivedMail(info)).then(async (m) => { await updateSetting<Record<string, { sent: boolean; reason?: string }>>(CRASH_MAILS_KEY, (cur) => ({ ...(cur ?? {}), [r.id]: m })); if (!m.sent) void agentLogger("crash-explainer").warn(`Bevestiging bestelling ${r.id} niet gemaild: ${m.reason}`); }); }
     res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer" });
     // Pay first (Jarne, 16 Dec): straight on to the package's Stripe payment link, tied to this order.
     if (r.payUrl) { res.redirect(303, r.payUrl); return; }
@@ -197,10 +199,10 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
   });
 
   app.get("/api/crash-explainer", requireAdmin, async (_req, res) => {
-    const [view, sending, waitlist] = await Promise.all([crashView(), sendingView(), db.crashWaitlist.findMany({ orderBy: { createdAt: "desc" }, take: 100 })]);
+    const [view, sending, post, waitlist] = await Promise.all([crashView(), sendingView(), postView(), db.crashWaitlist.findMany({ orderBy: { createdAt: "desc" }, take: 100 })]);
     const served = servedCountries();
     res.json({
-      ...view, sending, waitlist,
+      ...view, sending, post, waitlist,
       countries: Object.values(COUNTRIES).map((c) => ({ ...c, served: served.some((x) => x.code === c.code) })),
     });
   });
@@ -245,6 +247,14 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     } else if (b.globalPause === false) patch.globalPauseReason = null;
     const c = await saveSendingConfig(patch);
     res.json({ message: c.globalPause ? "Verzendinstellingen bewaard (alles staat op pauze)" : "Verzendinstellingen bewaard", config: c });
+  });
+
+  // 29 Dec: the customer's confirmation mail to an address of ours, to see with our own eyes that it arrives.
+  app.post("/api/crash-explainer/test-mail", requireAdmin, async (req, res) => {
+    const to = String((req.body as { to?: unknown } | undefined)?.to ?? "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { res.status(400).json({ error: "to: een e-mailadres" }); return; }
+    const m = await sendCrashCustomerMail(to, crashOrderReceivedMail({ id: "TEST", firmName: "Test firm", email: to, credits: 1, preview: false, addUrl: null }));
+    res.status(m.sent ? 200 : 503).json(m);
   });
 
   // Bounces and replies: with pasted raw messages they are processed at once; without, every mailbox with IMAP

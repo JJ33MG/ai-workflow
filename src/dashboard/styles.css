@@ -4888,6 +4888,16 @@ details > summary::marker {
 .euro-detail h3 { margin: 0 0 4px; }
 .euro-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
 .euro-steps li { padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; }
-.euro-steps li.is-break { border: 2px solid var(--bad, #c0392b); }
+.euro-steps li.is-break { border: 2px solid var(--critical, #ff7b7b); }
 .euro-agents { margin: 0; padding-left: 18px; }
 .euro-agents li { margin: 4px 0; overflow-wrap: anywhere; }
+
+/* Klanten (29 Dec): one line per customer, its steps under it. */
+.today-customers { margin-bottom: 16px; }
+.customer-list, .customer-steps { margin: 0; padding: 0; list-style: none; }
+.customer { border-top: 1px solid var(--border); }
+.customer summary { cursor: pointer; padding: 10px 0; overflow-wrap: anywhere; }
+.customer-steps { padding: 0 0 10px 18px; }
+.customer-steps li { margin: 4px 0; }
+.customer-state.is-goed, .customer-steps .is-goed { color: var(--good, #1a7f4b); }
+.customer-state.is-fout, .customer-steps .is-fout { color: var(--critical, #ff7b7b); font-weight: 600; }

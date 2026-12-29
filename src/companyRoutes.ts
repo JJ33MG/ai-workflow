@@ -1,6 +1,7 @@
 // The company's own dashboard API (split out of server.ts, 16 Dec): the overview, a business, the agents (chat, tasks,
 // pause), approvals, logs, Jarne's plan and ideas, money, the calendar, Telegram, docs, games, and RoamGem's launch list
 // and events.
+import { customersView } from "./customers.js";
 import { todayFigures } from "./lib/today.js";
 import type { Express, NextFunction, Request, Response } from "express";
 import { toEurCents } from "./lib/money.js";
@@ -52,6 +53,9 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
     const [chain, topics] = await Promise.all([moneyChain(), readTopics().catch(() => [])]);
     res.json({ ...chain, topics });
   });
+
+  // Klanten (Jarne, 29 Dec): every buyer and order with a check per step.
+  app.get("/api/customers", requireAdmin, async (_req, res) => { res.json(await customersView()); });
 
   // Vandaag (Jarne, 16 Dec): the few money signals the start page needs beyond /api/dashboard (read-only counts).
   app.get("/api/today", requireAdmin, async (_req, res) => {
@@ -285,6 +289,12 @@ export function companyRoutes(app: Express, requireAdmin: Mw) {
   app.post("/api/routify/event", async (req, res) => {
     if (!routifyTokenOk(req.headers["x-stats-token"], config.routify.statsToken)) {
       res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    // 29 Dec: somebody paid: read the payments now instead of at the next 10-minute round.
+    if ((req.body as { kind?: unknown } | undefined)?.kind === "payment") {
+      await enqueueOnce("routify", "customers", {}, { maxAttempts: 3 });
+      res.json({ ok: true });
       return;
     }
     const text = routifyEventMessage((req.body ?? {}) as Record<string, unknown>);

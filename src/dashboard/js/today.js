@@ -5,6 +5,7 @@ import { $, ago, api, eur, fill, h, money, openSection, state } from "./core.js"
 import { openBusiness } from "./businesses.js";
 import { adsTodayLine, moneySignals, waitingFor, wentWrong } from "./todayModel.js";
 import { freshLine } from "./freshness.js";
+import { customersBlock, loadCustomers } from "./customers.js";
 import { euroBlock, loadEuro } from "./euroChain.js";
 import { PRIORITY_LABEL } from "./todoPriority.js";
 
@@ -16,6 +17,7 @@ const FRESH_MS = 2 * 60_000;
 /** Fetches /api/today (at most every 2 minutes) and redraws. */
 export function loadToday(force = false) {
   if (!state.token && !window.AGENCY_PREVIEW) return null;
+  loadCustomers(() => state.data && renderToday(state.data), force);
   loadEuro(() => state.data && renderToday(state.data), force);
   if (loading || (!force && Date.now() - figuresAt < FRESH_MS)) return loading;
   loading = api("/api/today")
@@ -177,6 +179,7 @@ export function renderToday(d) {
       h("p", { class: "today-date" }, dayTitle()),
       h("p", { class: `today-status s-${d.overall?.status ?? "off"}` }, d.overall?.headline ?? ""),
     ),
+    customersBlock(),
     euroBlock(),
     h("div", { class: "today-grid" }, moneyBlock(d), h("div", { class: "today-side" }, waitBlock(d), wrongBlock(d))),
   );
