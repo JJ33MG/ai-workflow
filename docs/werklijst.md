@@ -12,6 +12,7 @@ pushen tussen 01:00 en 06:30 (Brain).
 - [ ] Black Box lang: 2 proefjes van 45-60 s naar Jarne (uiterlijk 2 jan); pas na zijn ja en na 14 jan 8 lange video's (docs/youtube-blakeryan-dec-2026.md).
 - [ ] RoamGem: één lange praktische video van 8-10 min "Zagreb to Split Without Tolls" (elke afslag en prijs nagekeken, link naar de kostenpagina in de beschrijving; kijk eerst of het kanaal klikbare links mag); online 9 jan, minstens 20 bezoeken via de link op 23 jan, anders stoppen.
 - [ ] What If tot 5 jan: geen openingstests, format van 18-22 dec, 2 per dag; doel mediaan na 48 uur boven 800 (was 353 voor 23-27 dec).
+- [ ] 2 jan: proef van 45 s "It never stops" (What If, 3D) naar Jarne; na zijn ja 10 Shorts 5-14 jan, oordeel 17 jan (docs/youtube-doorbraak-dec-2026.md).
 - [ ] Elke maandag: weekcompilatie What If én The Sticks (Jarne, 29 dec); na maken nakijken of hij echt online staat.
 - [ ] Hallstatt haalde 630 weergaven: kostenpagina's Munich en Vienna naar Hallstatt, kilometers eerst nakijken bij een routedienst (niet geschat).
 - [ ] 5 jan: met de CEO-agent en Jarne de 3 bedrijven kiezen (cijfers uit /api/money-chain).

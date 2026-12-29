@@ -209,9 +209,11 @@ describe("YouTube: verify the channel when thumbnails come back 403", () => {
     expect(item).toMatchObject({ id: "yt-verify-roadgem", priority: "deze-week", link: "https://www.youtube.com/verify", section: "videos" });
     expect(verifyTodo(blocks, "black-box-files")).toEqual([]);
   });
-  it("closes after a later upload set its thumbnail, or 48 hours without a 403", () => {
+  it("closes after a later upload set its thumbnail, or a week without a 403", () => {
     expect(thumbnailBlocks([{ message: up("RoamGem", no), at: ago(10) }, { message: up("RoamGem", ", met thumbnail"), at: ago(3) }], now)).toEqual([]);
-    expect(thumbnailBlocks([{ message: up("RoamGem", no), at: ago(49) }], now)).toEqual([]);
+    expect(thumbnailBlocks([{ message: up("RoamGem", no), at: ago(49) }], now)).toHaveLength(1);
+    expect(thumbnailBlocks([{ message: up("RoamGem", no), at: ago(8 * 24) }], now)).toEqual([]);
+    expect(verifyTodo(thumbnailBlocks([{ message: up("What If", no), at: ago(30) }], now), "whatif")[0]).toMatchObject({ priority: "dringend" });
   });
 });
 

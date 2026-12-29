@@ -239,19 +239,32 @@ def live_episodes(kits, stats):
     return out
 
 
-def best_by_views(eps):
-    """The episode whose Short has the most YouTube views, or None when none of them is on YouTube yet."""
+def views_by_ep(eps):
+    """YouTube views per episode; -1 when it is not on YouTube or the numbers cannot be read."""
     try:
         stats = call("/api/youtube/stats")
     except Exception:
-        return None
+        return {e["ep"]: -1 for e in eps}
     views = {}
     for ch in stats.get("channels", []):
         if ch.get("business") != "whatif": continue
         for v in ch.get("list", []): views[question_of(v.get("title", "")).lower()] = v.get("views", 0)
-    scored = [(views.get(e["question"].lower(), -1), e["ep"]) for e in eps]
-    top = max(scored)
-    return top[1] if top[0] >= 0 else None
+    return {e["ep"]: views.get(e["question"].lower(), -1) for e in eps}
+
+
+def best_by_views(eps):
+    """The episode whose Short has the most YouTube views, or None when none of them is on YouTube yet."""
+    score, ep = max((v, k) for k, v in views_by_ep(eps).items())
+    return ep if score >= 0 else None
+
+
+def fit_minutes(eps, durs, views, best, limit, cards=25.0):
+    """Drop the Shorts with the fewest views (never the best one) until they and the two cards fit in `limit` seconds."""
+    kept, dropped = list(eps), []
+    while len(kept) > 2 and sum(durs[e["ep"]] for e in kept) + cards > limit:
+        worst = min((e for e in kept if e["ep"] != best), key=lambda e: (views.get(e["ep"], -1), -durs[e["ep"]]))
+        kept.remove(worst); dropped.append(worst["ep"])
+    return kept, dropped
 
 # ---------------------------------------------------------------- media ----------------------------------------------------
 
@@ -516,6 +529,7 @@ def main(argv):
                     help="which date counts: the day it went on YouTube (default) or the day it was saved; unposted Shorts are always left out")
     ap.add_argument("--best", type=int)
     ap.add_argument("--min", type=int, default=8, help="fewer Shorts than this in the week -> every Short on YouTube so far")
+    ap.add_argument("--max-minutes", type=float, default=14.5, help="29 Dec: YouTube refused the 19:36 one (channel not phone-verified, limit 15 min); 0 = no limit")
     ap.add_argument("--work", default=None)
     ap.add_argument("--upload", action="store_true")
     a = ap.parse_args(argv)
@@ -557,6 +571,9 @@ def main(argv):
                     "sources": sources_of(kit.get("ytDescription", ""), e.get("note", "")), "title": e["title"],
                     "tags": kit.get("ytTags", "")})
     best = a.best or best_by_views(eps) or eps[0]["ep"]
+    if a.max_minutes:
+        eps, dropped = fit_minutes(eps, {e["ep"]: duration(e["file"]) for e in eps}, views_by_ep(eps), best, a.max_minutes * 60)
+        if dropped: print(f"left out to stay under {a.max_minutes} min (fewest views): {dropped}", flush=True)
     print(f"{len(eps)} Shorts ({label}): {[e['ep'] for e in eps]}, best {best}", flush=True)
 
     out = f"{work}/whatif_compilation_{start.isoformat()}.mp4"

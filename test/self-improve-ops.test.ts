@@ -1,7 +1,7 @@
 // 22 Dec (audit): the Verbeterlijst missed obvious problems the audit found by hand. Six pure finders, each tested here.
 import { describe, expect, it } from "vitest";
 import {
-  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, proposalFindings, quietChannelFindings, reconcile, traderIdleFindings, uploadWarningFindings,
+  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, proposalFindings, quietChannelFindings, reconcile, traderIdleFindings, uploadWarningFindings, vanishedUploadFindings,
 } from "../src/lib/selfImprove.js";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -122,5 +122,13 @@ describe("Verbeterlijst: fixed stays fixed until there is new evidence", () => {
     const p = { id: "m~1", agentId: "m", businessId: "roadgem", business: "RoamGem", kind: "technical", page: null, proposed: "Add the Bing Webmaster site-verification meta tag", status: "approved", autonomy: "after-check" as const, approvedAt: ago(50), approvedBy: null, createdAt: ago(60), doneAt: null };
     expect(proposalFindings([p], NOW, { bingKey: false })).toEqual([]);
     expect(proposalFindings([p], NOW, { bingKey: true })).toHaveLength(1);
+  });
+});
+
+describe("a video that never reached YouTube (29 Dec)", () => {
+  const v = (id: string, hours: number, business = "whatif") => ({ title: id, business, postedUrl: `https://www.youtube.com/watch?v=${id}`, postedAt: new Date(NOW.getTime() - hours * 3_600_000).toISOString() });
+  it("names it after 3 hours; not a fresh one, a present one, an old one or a channel we could not read", () => {
+    const f = vanishedUploadFindings([v("50RjN06DWZY", 26), v("aaaaaaaaaaa", 26), v("bbbbbbbbbbb", 1), v("ccccccccccc", 24 * 20), v("ddddddddddd", 26, "routify")], [{ business: "whatif", ids: ["aaaaaaaaaaa"] }, { business: "routify", ids: [] }], NOW);
+    expect(f.map((x) => x.key)).toEqual(["upload:vanished:50RjN06DWZY"]);
   });
 });

@@ -589,3 +589,18 @@ fixed hours. Goal: median above 800 after 48 hours. Then test one thing at a tim
 ## clipzss
 
 - (To fill in: which campaigns and openings get views. 7 Dec: first clips 66-174 views in a day.)
+
+## Thumbnails (29 Dec 2026, for every long video, every channel)
+From 20 real thumbnails of young channels that took off (2-3 elements, 0-5 words, dark ground with a bright subject); what they do, not proof of cause. Mark an AI-made or metaphorical picture as such in the kit note.
+1. One idea a stranger gets in one second.
+2. One subject, about 40-60% of the picture.
+3. 0-3 words, huge; try it without words first.
+4. The title says the topic, the image shows the consequence or the absurd part; no repeated words.
+5. Subject lighter or more colourful than its background, with a clear edge.
+6. At most three main colours, one accent for the word or object that matters.
+7. A face with a clear emotion or gaze, or an object that is plainly "wrong".
+8. Bottom-right corner free for the duration.
+9. Look at it at 168x94 between 8 competitors; not readable = redo.
+10. Look at it at 100%: hands, edges, ears, letters, flags, maps.
+11. Everything shown or claimed is in the video, preferably in the first minute; two sources per fact.
+12. Real person = real, openly licensed photo with credit; make 2-3 clearly different versions and compare them.

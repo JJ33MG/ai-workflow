@@ -2,7 +2,7 @@
 import os, sys, unittest
 from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from compilation import (answer_of, is_posted, live_episodes, build_note, chapters, clock, episode_no, format_srt, lead_question, parse_srt,
+from compilation import (answer_of, fit_minutes, is_posted, live_episodes, build_note, chapters, clock, episode_no, format_srt, lead_question, parse_srt,
                          pick_episodes, question_of, segment_starts, shift_cues, source_names, sources_of, week_label, week_of)
 
 
@@ -136,6 +136,13 @@ class Text(unittest.TestCase):
         self.assertEqual(note.count("Answer (spoken): " + "y" * 250), 21)
         small = build_note("h", items[:2], limit=8000)
         self.assertIn("Source number 39", small)
+
+    def test_fit_minutes(self):
+        eps = [{"ep": i} for i in (1, 2, 3, 4)]
+        durs = {1: 60, 2: 60, 3: 60, 4: 60}
+        kept, dropped = fit_minutes(eps, durs, {1: 5, 2: 900, 3: 10, 4: 50}, best=1, limit=150)
+        self.assertEqual(([e["ep"] for e in kept], dropped), ([1, 2], [3, 4]))   # fewest views go, the lead stays
+        self.assertEqual(fit_minutes(eps, durs, {}, best=1, limit=1000)[1], [])
 
 
 if __name__ == "__main__":

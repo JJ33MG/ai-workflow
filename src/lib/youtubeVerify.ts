@@ -1,8 +1,8 @@
 // Jarne's to-do for YouTube channels (22 Dec): a channel that is not phone-verified may not set custom thumbnails, so
 // YouTube answers the thumbnail call with HTTP 403 ("Thumbnail weigerde"). Derived from the upload log lines
 // (agents/youtubeUpload.ts: "Op YouTube (<channel>): … (thumbnail lukte niet: Thumbnail weigerde (HTTP 403) …"): the
-// item is open while a channel's latest thumbnail attempt of the last 7 days was a 403 within the last 48 hours, and it
-// disappears once a later upload of that channel set its thumbnail (", met thumbnail") or no 403 came for 48 hours.
+// item is open while a channel's latest thumbnail attempt of the last 7 days was a 403 (29 Dec: was 48 hours, so
+// What If's weekly long video lost its item), and it disappears once a later upload set its thumbnail (", met thumbnail").
 import { db } from "../db.js";
 import type { TodoPriority } from "../dashboard/js/todoPriority.js";
 import { businessForChannel } from "./youtube.js";
@@ -35,7 +35,7 @@ export function thumbnailBlocks(logs: { message: string; at: string }[], now: Da
   }
   const out: ThumbBlock[] = [];
   for (const g of by.values()) {
-    if (!g.last403 || g.lastOk > g.last403 || now.getTime() - g.last403 > 48 * 3600_000) continue;
+    if (!g.last403 || g.lastOk > g.last403 ) continue;
     const biz = businessForChannel(g.channel);
     if (!biz) continue;
     out.push({ business: BUSINESS_OF_CHANNEL[biz] ?? biz, channel: g.channel, last403: new Date(g.last403).toISOString(), count: g.count });
@@ -46,15 +46,17 @@ export function thumbnailBlocks(logs: { message: string; at: string }[], now: Da
 export function verifyTodo(blocks: ThumbBlock[], businessId: string): TodoItem[] {
   return blocks.filter((b) => b.business === businessId).map((b) => ({
     id: `yt-verify-${businessId}`,
-    title: `YouTube-kanaal ${b.channel} verifiëren met je telefoon, zodat eigen thumbnails werken (2 min)`,
+    title: b.business === "whatif" ? `YouTube-kanaal ${b.channel} verifiëren met je telefoon: zonder dat weigert YouTube video's boven 15 minuten en onze thumbnails (2 min)`
+      : `YouTube-kanaal ${b.channel} verifiëren met je telefoon, zodat eigen thumbnails werken (2 min)`,
     detail: `YouTube weigerde ${b.count}x in 7 dagen de thumbnail (HTTP 403 "Thumbnail weigerde"), laatst op ${b.last403.slice(0, 16).replace("T", " ")} UTC. ` +
       "Open youtube.com/verify terwijl je in het juiste kanaal zit (kanaal wisselen: youtube.com/channel_switcher), kies sms of oproep en typ de code. " +
-      "Verdwijnt vanzelf zodra een upload van dit kanaal zijn thumbnail kreeg of 48 uur geen 403 meer kwam.",
+      "Verdwijnt vanzelf zodra een upload van dit kanaal zijn thumbnail kreeg; klaar? Zeg het tegen Claude.",
     link: "https://www.youtube.com/verify",
     section: "videos",
     // 29 Dec: ranked by revenue; our channels run on Shorts, where a custom thumbnail hardly shows.
-    priority: "deze-week" as const,
-    impact: 1,
+    // What If is the exception: its weekly long video (19:36) was refused on 28 Dec.
+    priority: b.business === "whatif" ? "dringend" as const : "deze-week" as const,
+    impact: b.business === "whatif" ? 2 : 1,
   }));
 }
 

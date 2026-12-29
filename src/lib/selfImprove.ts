@@ -496,6 +496,26 @@ export function checkFailureFindings(events: CheckEventInput[], now: Date): Find
 /** Warnings an upload result carries in brackets ("thumbnail lukte niet: …", "vertalen lukte niet; …"). */
 const UPLOAD_WARNING = /\(?(thumbnail lukte niet|vertalen lukte niet|ondertitels? lukte(?:n)? niet|[a-z ]{3,30} lukte niet)[:;]?\s*([^;)]*\)?[^;)]*)/gi;
 /** The same warning in two or more upload results within 7 days. A thumbnail refused with HTTP 403 needs a verified channel: Jarne's phone. */
+/**
+ * A video we marked as online that YouTube does not have (29 Dec: What If's 19:36 compilation was refused after the upload,
+ * and the Brain kept saying it was live). Three hours for processing; only channels whose list we could read.
+ */
+export function vanishedUploadFindings(lib: { title: string; business: string; postedUrl?: string; postedAt?: string }[], channels: { business: string; ids: string[] }[], now: Date): Finding[] {
+  const by = new Map(channels.filter((c) => c.ids.length).map((c) => [c.business, new Set(c.ids)]));
+  return lib.flatMap((v) => {
+    const id = /youtube\.com\/watch\?v=([\w-]{11})|youtu\.be\/([\w-]{11})/.exec(v.postedUrl ?? "")?.slice(1).find(Boolean);
+    const h = v.postedAt ? hoursSince(v.postedAt, now) : 0;
+    const ids = by.get(v.business);
+    if (!id || !ids || ids.has(id) || h < 3 || h > 14 * 24) return [];
+    return [{
+      key: `upload:vanished:${id}`, source: "posting" as const, businessId: null, title: `Staat niet op YouTube: ${cut(v.title, 80)}`,
+      problem: "De upload leek gelukt, maar de video staat niet op het kanaal.",
+      fix: "Oorzaak zoeken (langer dan 15 minuten op een niet-geverifieerd kanaal, claim of verwijderd), herstellen en opnieuw plaatsen", autonomy: "zelf" as const, rule: RULES.selfFix,
+      impact: "high" as const, impactWhy: "een video die niemand kan zien levert niets op, terwijl wij denken dat hij loopt", effort: 1 as const, link: "#videos",
+    }];
+  });
+}
+
 export function uploadWarningFindings(logs: { message: string; at: string }[], now: Date): Finding[] {
   const by = new Map<string, { what: string; detail: string; n: number }>();
   for (const l of logs) {

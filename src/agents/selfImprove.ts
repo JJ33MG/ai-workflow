@@ -25,7 +25,7 @@ import {
   type CheckInput, type CrashInput, type Finding, IMPROVER_KPIS, type Item, type ItemStatus, ITEM_STATUSES, type JarneDoc, type Precedent, checkFindings, crashFindings, cut,
   calibrationFindings, digestLine, experimentFindings, failureFindings, ideaLabFindings, improverMetrics, kpiFindings, liveFindings, parseClaudeRules, parseWerklijst, planAutoStart,
   manualLeverFindings, precedentLine, proposalFindings, rankItems, reconcile, searchPrecedents, seoFindings, topicFindings,
-  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, quietChannelFindings, traderIdleFindings, uploadWarningFindings,
+  checkFailureFindings, crashPipelineFindings, cutOffJsonFindings, fromLiveAgents, quietChannelFindings, traderIdleFindings, uploadWarningFindings, vanishedUploadFindings,
 } from "../lib/selfImprove.js";
 import { enqueueOnce } from "../lib/tasks.js";
 import { SITES, type Audit, loadProposals } from "./siteMarketing.js";
@@ -194,6 +194,8 @@ async function opsFindings(now: Date): Promise<Finding[]> {
     }
   }
   out.push(...quietChannelFindings(channels, now));
+  const yt = (await getSetting<{ channels: { business: string; list?: { id: string }[]; fetchError?: string }[] }>("youtube.stats"))?.channels ?? [];
+  out.push(...vanishedUploadFindings(lib.map((v) => ({ ...v, business: normBusiness(v.business) })), yt.filter((c) => !c.fetchError).map((c) => ({ business: normBusiness(c.business), ids: (c.list ?? []).map((v) => v.id) })), now));
   out.push(...checkFailureFindings((await autopostLog()).map((e) => ({ title: e.title, reasons: e.reasons, at: e.at, outcome: e.outcome })), now));
   // 22 Dec: nothing from a paused agent or a stopped/parked business (copy-trade's "AI-uitleg lukte niet", its idle trader).
   const defs = await agentDefs();
