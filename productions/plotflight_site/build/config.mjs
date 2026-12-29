@@ -260,6 +260,8 @@ if (TRY && process.env.PF_HOUSE_FILM) Object.assign(HOUSE_FILM, JSON.parse(proce
 export const HOUSE = JSON.parse(readFileSync(new URL('../../../src/data/plotflightHouse.json', import.meta.url), 'utf8'));
 /** Where the house film lives on the site; the server mails the two send pages (sendLink in src/lib/plotHouse.ts). */
 export const HOUSE_PAGES = { en: '/real-estate-flyover-video', nl: '/nl/woningvideo', send: '/send-photos', sendNl: '/nl/fotos-sturen' };
+// The legal pages change on the day the house film goes online, so they show that day.
+export const legalDate = (before, lang = 'en-US') => houseLive ? new Date(`${HOUSE_FILM.made}T12:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^(\w+) (\d+), /, '$2 $1 ') : before;
 export const houseLive = HOUSE.live === true || TRY;
 if (houseLive) {
   const empty = ['wide', 'tall', 'poster', 'seconds', 'made', 'credit'].filter((k) => !HOUSE_FILM[k]);

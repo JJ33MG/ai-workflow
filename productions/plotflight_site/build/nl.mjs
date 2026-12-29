@@ -3,7 +3,7 @@
 // place with numbers; here only their Dutch names). build.mjs calls buildNl() with its own helpers.
 // What may be said here comes from what be_flanders.py and nl_pdok.py really put on a sheet
 // (docs/plotflight-regios-dec-2026.md, parts 2C, 2D and 5): never a P- or G-score, never "the information duty is done".
-import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, byId } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL as FNL, HERO_NL, PRICING as P, HOUSE, HOUSE_PAGES, houseLive, legalDate, byId } from './config.mjs';
 import { houseBlock, houseBody, houseBtn, houseFaq, houseFields, houseVideoLd, sendBody } from './house.mjs';
 
 const DATE = '2026-12-29';
@@ -443,7 +443,7 @@ ${finalCta('beemster')}`);
 ${body}
 </div></section>`);
   const mail = `<span style="user-select:all">${SITE.email}</span>`;
-  legal('/nl/voorwaarden', 'Voorwaarden', 'Onze <i>voorwaarden</i>.', 'Duidelijke afspraken voor een eenvoudige dienst. Laatst bijgewerkt op 29 december 2026.', 'beemster',
+  legal('/nl/voorwaarden', 'Voorwaarden', 'Onze <i>voorwaarden</i>.', 'Duidelijke afspraken voor een eenvoudige dienst. Laatst bijgewerkt op ' + legalDate('29 december 2026', 'nl-BE') + '.', 'beemster',
     `Voorwaarden: bestellen, levering en geld terug — ${SITE.name}`, 'Bestellen, prijzen in dollar, levering binnen 24 uur na betaling, opnieuw of geld terug, en wat u met uw video van PlotFlight mag doen.', `  <h2>1. Wie we zijn</h2>
   <p>${SITE.name} wordt uitgebaat door ${SITE.operator}, ${CITY} ("wij"). Contact: ${mail}.</p>
   <h2>2. De dienst</h2>
@@ -468,7 +468,7 @@ ${IF(`  <h2>2a. Woningfilm</h2>\n  <p>De woningfilm voegt een 3D-model van het h
   <p>We zorgen dat elk feit juist uit de bron is overgenomen, met de datum. Openbare gegevens kunnen verouderd of fout zijn. Onze aansprakelijkheid is beperkt tot de prijs van de bestelling, behalve waar de wet geen beperking toelaat (bijvoorbeeld bij opzet of grove nalatigheid, of voor de dwingende rechten van een consument).</p>
   <h2>10. Recht</h2>
   <p>Op deze voorwaarden is het Tsjechische recht van toepassing. Bent u consument, dan houdt u de bescherming van de dwingende regels van het land waar u woont. Voor hulp bij een klacht kunt u ook terecht bij het Europees Centrum voor de Consument in uw land.</p>`);
-  legal('/nl/privacy', 'Privacy', 'Uw <i>privacy</i>.', 'Kort en duidelijk. Laatst bijgewerkt op 29 december 2026.', 'zwalm',
+  legal('/nl/privacy', 'Privacy', 'Uw <i>privacy</i>.', 'Kort en duidelijk. Laatst bijgewerkt op ' + legalDate('29 december 2026', 'nl-BE') + '.', 'zwalm',
     `Privacyverklaring: wat we bewaren en hoelang — ${SITE.name}`, 'Welke gegevens PlotFlight bij een bestelling vraagt, waarom, hoelang we ze bewaren en welke rechten u hebt. De site plaatst geen cookies.', `  <h2>Wie is verantwoordelijk</h2>
   <p>${SITE.name} wordt uitgebaat door ${SITE.operator}, ${CITY}. Contact: ${mail}. ${SITE.operator} is de verwerkingsverantwoordelijke voor de persoonsgegevens hieronder.</p>
   <h2>Wat we verzamelen</h2>

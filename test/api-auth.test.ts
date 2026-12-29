@@ -13,6 +13,10 @@ const PUBLIC = new Set([
   "POST /api/routify/event",          // RoamGem events: its own token (routifyTokenOk)
   "POST /api/plotflight/orders",      // PlotFlight order form: validated, honeypot, 5 per IP per hour (plotflightHost)
   "POST /api/plotflight/visit",       // PlotFlight visit counter: five fixed steps, counts only, 60 per IP per hour, always an empty 204
+  // House film photos: only with that one order's upload token (x-upload-token); a wrong or missing one, or an unknown order, gets 403;
+  // 404 while the house film is off (plotflightPhotoRoutes, tested in plotflight-house-db.test.ts).
+  "GET /api/plotflight/orders/:id/photos", "POST /api/plotflight/orders/:id/photos", "POST /api/plotflight/orders/:id/photos/done",
+  "POST /api/plotflight/orders/:id/photos/:fid", "DELETE /api/plotflight/orders/:id/photos/:fid",
 ]);
 
 type Layer = { route?: { path: string | string[]; methods: Record<string, boolean> }; name?: string; handle?: { stack?: Layer[] } };

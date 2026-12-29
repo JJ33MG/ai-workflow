@@ -4,7 +4,7 @@ import { PREVIEWS } from './previews.mjs';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, HOUSE, HOUSE_PAGES, houseLive, money, perVideo, byId } from './config.mjs';
+import { SITE, EXAMPLES, EXAMPLES_NL, REGIONS, HERO, HERO_NL, FEATURED, PRICING, COVERAGE, HOUSE, HOUSE_PAGES, houseLive, HOUSE_FILM, legalDate, money, perVideo, byId } from './config.mjs';
 import { STATES, LANDINGS } from './content.mjs';
 import { buildNl } from './nl.mjs';
 import { houseBlock, houseBody, houseBtn, houseFaq, houseFields, houseVideoLd, sendBody } from './house.mjs';
@@ -612,7 +612,7 @@ ${finalCta(ring('blanco', 2))}`);
 
 // ---------- EXAMPLES (gallery) ----------
 // Every example. Facts, media and sheets come from EXAMPLES in config.mjs (copied from each parcel's facts.json).
-const exLimit = `Every example on this page was made from public data only, without a site visit. The boundary is the official mapped outline (${outlinesLine}), not a survey.`;
+const exLimit = `${houseLive ? 'Every flyover example below' : 'Every example on this page'} was made from public data only, without a site visit. The boundary is the official mapped outline (${outlinesLine}), not a survey.`;
 const exNoun = HOME_EX ? 'properties' : 'parcels';
 const sheetBtn = (e) => (e.sheet ? `<a class="btn" href="${e.sheet}">Open its fact sheet (PDF)</a>` : '');
 const sheetNote = (e) => (e.sheet ? '' : `<p class="onreq">Its fact sheet is not linked here: a home's sheet names the address, so we send this one on request only.</p>`);
@@ -783,7 +783,7 @@ ${finalCta(art('gillespie'))}`);
 page('/privacy', {
   title: `Privacy notice — ${SITE.name}`, desc: `How ${SITE.name} handles the personal data you send with an order: what we collect, why, how long we keep it, and your rights. No cookies.`, priority: 0.3,
   ld: [webPageLd('/privacy', 'Privacy notice', 'How PlotFlight handles the personal data sent with an order.')],
-}, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated 29 December 2026.', art: art('blanco') })}
+}, `${phead({ crumbs: [[null, 'Privacy']], eyebrow: 'Legal', h1: 'Privacy <i>notice</i>.', lede: 'Short and plain. Last updated ' + legalDate('29 December 2026') + '.', art: art('blanco') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
   <h2>Who is responsible</h2>
@@ -811,7 +811,7 @@ ${IF(`  <h2>Photos for a house film</h2>\n  <p>For a house film you send photos 
 page('/terms', {
   title: `${SITE.name} terms: orders, 24-hour delivery and refunds`, desc: `Orders, prices, delivery${houseLive ? '' : ' within 24 hours of payment'}, a redo or your money back, and how you may use your ${SITE.name} video.`, priority: 0.3,
   ld: [webPageLd('/terms', `${SITE.name} terms`, 'The terms for ordering a PlotFlight flyover video.')],
-}, `${phead({ crumbs: [[null, 'Terms']], eyebrow: 'Legal', h1: 'Terms of <i>service</i>.', lede: 'Plain terms for a simple service. Last updated 24 December 2026.', art: art('gillespie') })}
+}, `${phead({ crumbs: [[null, 'Terms']], eyebrow: 'Legal', h1: 'Terms of <i>service</i>.', lede: 'Plain terms for a simple service. Last updated ' + legalDate('24 December 2026') + '.', art: art('gillespie') })}
 <!-- TODO: add the operator's street address (virtual office, Prague) and company ID (IČO) once registered. -->
 <section style="padding-top:20px"><div class="wrap prose">
   <h2>1. Who we are</h2>
@@ -881,7 +881,7 @@ ${homeBlock('home-example')}` })}
   <div class="wrap"><h2>Your listing,<br><i>outside and in</i>.</h2><p>Send the address and the photos. We check both, and you only pay once we confirm we can make the film.</p><div class="btns">${houseBtn(false)}${previewBtn}</div></div>
 </div>`);
 }
-const HOUSE_DATE = '2026-12-30';
+const HOUSE_DATE = HOUSE_FILM.made;
 const lArt = (l) => art(l.art ?? 'blanco'); // a landing's backdrop
 for (const l of LANDINGS) {
   if (houseLive && '/' + l.slug === HOUSE_PAGES.en) { housePage(l); continue; }
