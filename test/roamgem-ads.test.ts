@@ -203,12 +203,13 @@ describe.skipIf(!url)("the ads watcher", async () => {
 
   it("says so when Meta stopped the ad account itself (27 Dec: ads 'active', but almost nothing was spent all day)", async () => {
     const send = vi.fn(async (_t: string) => undefined);
-    let account: Record<string, unknown> = { account_status: 3, amount_spent: "1600", spend_cap: "0" };
+    let account: Record<string, unknown> = { account_status: 3, amount_spent: "1600", spend_cap: "0", balance: "870", name: "RoamGem ads", business: { id: "77", name: "RoamGem" }, funding_source_details: { display_string: "Visa *1111" } };
     const base = graphFetch([], [ad("1", "app-garda-b", "A", 5, 1000, 100)], [{ date_start: "2026-12-28", spend: "5.00" }]);
     const fetchFn = (async (u: string | URL) => (new URL(String(u)).pathname.endsWith("/act_555000111") ? new Response(JSON.stringify(account), { status: 200 }) : base(u))) as typeof fetch;
     const deps = { fetchFn, now: new Date("2026-12-28T13:17:00Z"), token: async () => TOKEN, pixelLive: async () => true, campaignRows: async () => [], send, digest: vi.fn(async () => undefined) };
     const s = await runAdsWatch({ log }, deps);
-    expect(s.account).toMatchObject({ status: 3 });
+    // 29 Dec: which account, what is open and which card, so Jarne is sent to the right page
+    expect(s.account).toMatchObject({ status: 3, detail: { id: "555000111", name: "RoamGem ads", business: "RoamGem", businessId: "77", openEur: 8.7, card: "Visa *1111" } });
     expect(s.findings.find((f) => f.rule === "account")!.action).toMatch(/betaling/);
     expect(send).toHaveBeenCalledTimes(1);
     await runAdsWatch({ log }, deps);

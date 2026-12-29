@@ -277,7 +277,7 @@ export interface AdsState {
   /** 26 Dec: where the spend and the clicks went; the last good reading. */
   split?: AdsSplit;
   /** (27 Dec) The ad account itself at Meta: the ads can be "active" while the account is stopped. */
-  account?: { status: number | null; spentEur: number | null; capEur: number | null };
+  account?: { status: number | null; spentEur: number | null; capEur: number | null; detail?: AccountDetail | null };
   findings: Finding[];
   /** Keys already sent with urgent(), so each goes out once. */
   alerted: string[];
@@ -300,6 +300,17 @@ export function accountOf(a: { account_status?: number; amount_spent?: string; s
   if (!a) return undefined;
   const cents = (v?: string) => { const n = parseFloat(v ?? ""); return Number.isFinite(n) ? round2(n / 100) : null; };
   return { status: a.account_status ?? null, spentEur: cents(a.amount_spent), capEur: cents(a.spend_cap) || null };
+}
+/** 29 Dec (Jarne: "elke keer staat er dat ik niks moet doen"): which account it is, what it owes and which card it uses. */
+export interface AccountDetail { id: string; name: string | null; business: string | null; businessId: string | null; openEur: number | null; card: string | null; reason: number | null; prepaid: boolean | null }
+export function accountDetailOf(a: { id?: string; name?: string; balance?: string; disable_reason?: number; is_prepay_account?: boolean; business?: { id?: string; name?: string }; funding_source_details?: { display_string?: string } } | null | undefined): AccountDetail | null {
+  if (!a?.id) return null;
+  const n = parseFloat(a.balance ?? "");
+  return {
+    id: a.id.replace(/^act_/, ""), name: a.name ?? null, business: a.business?.name ?? null, businessId: a.business?.id ?? null,
+    openEur: Number.isFinite(n) ? round2(n / 100) : null, card: a.funding_source_details?.display_string ?? null,
+    reason: a.disable_reason ?? null, prepaid: a.is_prepay_account ?? null,
+  };
 }
 export function accountFinding(a: AdsState["account"]): Finding | null {
   if (!a) return null;

@@ -13,7 +13,7 @@ import { toDigest, urgent, pragueClock } from "../lib/notify.js";
 import { todoLive } from "../lib/todoLive.js";
 import {
   ADS_SETTINGS_KEY, ADS_STATE_KEY, type AdsSettings, type AdsSplit, type AdsState, SPLITS, type MetaAdRow, type MetaDayRow, type RoamGemCampaignRow,
-  adsSettings, digestLine, accountFinding, accountOf, evaluateRules, joinAds, resultsByContent, splitRows, summarize, testDay, totalBudgetEur,
+  adsSettings, digestLine, accountFinding, accountDetailOf, accountOf, evaluateRules, joinAds, resultsByContent, splitRows, summarize, testDay, totalBudgetEur,
 } from "../lib/roamgemAds.js";
 import { ADS_SETUP_KEY, pauseActions, type PauseAction } from "../lib/roamgemAdsPlan.js";
 import { agentLogger } from "../lib/logger.js";
@@ -159,6 +159,12 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     const splitting = Promise.all([splitOf("placement"), splitOf("country"), splitOf("age")]).then(([placement, country, age]) => ({ placement, country, age })).catch(() => prev?.split);
     // 27 Dec: a failed payment stops the account while every ad still reads "active"; a failed read keeps the last answer.
     const accountRead = graph<Parameters<typeof accountOf>[0]>(deps, token, account, { fields: "account_status,amount_spent,spend_cap" }).then(accountOf).catch(() => prev?.account);
+    // While it is stopped: each field on its own, since one refused field fails a whole request.
+    const detailRead = accountRead.then(async (a) => {
+      if (!a || !accountFinding(a)) return null;
+      const parts = await Promise.all(["name", "balance", "disable_reason", "is_prepay_account", "business", "funding_source_details"].map((fields) => graph<Parameters<typeof accountDetailOf>[0]>(deps, token, account!, { fields }).catch(() => ({}))));
+      return accountDetailOf(Object.assign({ id: account }, ...parts, { id: account }));
+    });
     const [adRows, dayRows, adList] = await Promise.all([
       all<MetaAdRow>(deps, token, `${account}/insights`, { level: "ad", fields: "ad_id,ad_name,adset_id,adset_name,campaign_name,spend,impressions,inline_link_clicks", filtering, time_range }),
       all<MetaDayRow>(deps, token, `${account}/insights`, { level: "campaign", fields: "campaign_name,spend,inline_link_clicks", time_increment: "1", filtering, time_range }),
@@ -175,7 +181,8 @@ export async function runAdsWatch(ctx: Pick<TaskContext, "log" | "taskId">, deps
     const day = testDay(start, today);
     const allOff = adList.length > 0 && adList.every((a) => a.effective_status && a.effective_status !== "ACTIVE");
     const findings = evaluateRules({ ads: joined.ads, adsets: joined.adsets, days: dayRows, settings, day, campaignOff: allOff });
-    const acct = await accountRead;
+    const detail = await detailRead, read1 = await accountRead;
+    const acct = read1 && { status: read1.status, spentEur: read1.spentEur, capEur: read1.capEur, ...(detail ? { detail } : {}) };
     const stopped = accountFinding(acct);
     if (stopped) findings.unshift(stopped);
     // Solved: a next stop of the account is a new message.
