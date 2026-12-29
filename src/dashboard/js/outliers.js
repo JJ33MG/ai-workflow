@@ -90,15 +90,33 @@ function nichePanel(niche, refs, s, hooks) {
     h("details", {}, h("summary", {}, "Een onderwerp laten scoren"), scoreForm(niche.id)));
 }
 
+const dmy = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("nl-BE", { day: "numeric", month: "long", year: "numeric" });
+/** 29 Dec: the study behind Black Box's new subject (GET /api/youtube/odds). No scores while it runs. */
+export function oddsPanel(o) {
+  const done = o && o.state !== "loopt";
+  return h("div", { class: "panel" },
+    h("h2", { class: "flush" }, "Welk onderwerp heeft de beste kans?"),
+    h("p", { class: "muted" }, "Studie voor het nieuwe onderwerp van Black Box. Elke dag volgen we jonge kanalen met lange video's vanaf het begin, ook die niemand bekijkt. " +
+      "Na 30 dagen lezen we precies dezelfde video's opnieuw. Verdwenen video's tellen als mislukt. Lukt = de helft haalt 5.000 views."),
+    !o ? empty("Kon de studie niet laden.") : !o.at ? empty("De eerste kanalen komen erbij bij de eerstvolgende ronde (elke dag om 09:24).") : [
+      h("p", {}, done
+        ? (o.state === "winnaar" ? `Uitslag: ${o.winners[0]} wint duidelijk.` : o.state === "gelijkspel" ? `Uitslag: geen duidelijke winnaar. Dicht bij elkaar: ${o.winners.join(", ")}.` : `Uitslag: te weinig kanalen bij ${o.winners.join(", ")}.`)
+        : `Loopt tot ${dmy(o.end)}. Tussenstanden tonen we bewust niet: die wijzen snel een toevalswinnaar aan.`),
+      h("p", { class: "muted" }, `Bijgewerkt ${ago(o.at)}. Nieuwe kanalen tot ${dmy(o.enrolUntil)}; minstens ${o.minimum} per onderwerp nodig.`),
+      h("ul", {}, o.topics.map((t) => h("li", {}, h("strong", {}, t.label), done
+        ? `: ${t.pct}% lukt (tussen ${t.low}% en ${t.high}%), ${t.n} kanalen; ${t.also.map((x) => `${x.pct}% haalt ${x.bar.toLocaleString("nl-BE")}`).join(", ")}`
+        : `: ${t.enrolled} kanalen gevolgd${t.unclear ? `, ${t.unclear} twijfelgevallen` : ""}`)))]);
+}
+
 export async function renderOutliers(force = false) {
   if (!$("videos-outliers")) return;
   if (!force && Date.now() - loaded < 60_000) return;
   loaded = Date.now();
   try {
-    const v = await api("/api/youtube/outliers");
+    const [v, odds] = await Promise.all([api("/api/youtube/outliers"), api("/api/youtube/odds").catch(() => null)]);
     const body = v.study?.body;
     const scan = h("button", { class: "btn btn-sm", onclick: (e) => send(e.currentTarget, "/api/youtube/outliers/scan", {}) }, "Nu lezen");
-    fill("videos-outliers",
+    fill("videos-outliers", oddsPanel(odds),
       h("div", { class: "panel" },
         h("h2", { class: "flush" }, "Uitschieters bij anderen"),
         h("p", { class: "muted" }, "Per niche de video's van andere kanalen die ver boven de mediaan van hun eigen kanaal scoren (views ÷ mediaan): een bewezen onderwerp of verpakking. " +

@@ -1,0 +1,41 @@
+"""Narration of the two long-form proofs (Black Box, 29 Dec 2026). Key -> sentence. One idea per sentence."""
+VOICE, SPEED, LANG = "bm_george", 1.0, "en-gb"
+# say = what Kokoro reads; pause = silence after the line (s)
+BOLIVIA = [
+ ("a1", "Bolivia has a navy, but no sea.", .4),
+ ("a3", "Its sailors patrol a lake, high in the Andes.", .4),
+ ("b2", "The usual answer: it had a coast once, and Chile took it in a war.", .3),
+ ("b3", "True. But look at the dates.", .25),
+ ("b4", "Chile took the coast in eighteen seventy-nine.", .2),
+ ("b5", "This navy was founded in nineteen sixty-three.", .2),
+ ("b6", "Eighty-four years later.", .4),
+ ("c1", "In January nineteen sixty-three, President Víctor Paz Estenssoro signed a decree.", .2),
+ ("c2", "It created a naval force, without a sea.", .35),
+ ("d1", "The story starts with a tax of ten cents.", .3),
+ ("d2", "In eighteen seventy-eight, Bolivia taxed the nitrate from its desert.", .2),
+ ("d3", "The company digging it was Chilean, and refused to pay.", .25),
+ ("d5", "Bolivia seized the company, and set an auction for the fourteenth of February.", .25),
+ ("d6", "That same day, Chilean soldiers landed.", .5),
+ ("e1", "How did ten cents cost a country its coast?", .25),
+ ("e2", "And why, a lifetime later, did it still want sailors?", .8),
+]
+TURKMENISTAN = [
+ ("a1", "This man renamed the months of the year.", .22),
+ ("a2", "January, he named after himself.", .2),
+ ("a3", "April, he named after his mother.", .4),
+ ("a4", "Saparmurat Niyazov, the dictator of Turkmenistan.", .25),
+ ("b1", "The easy answer is ego, and he had plenty.", .15),
+ ("b2", "He put a golden statue of himself on a tower.", .15),
+ ("b3", "It turned, to face the sun.", .25),
+ ("b4", "But ego does not explain the other months.", .35),
+ ("c1", "February was named after the flag.", .15),
+ ("c2", "May, after a poet.", .2),
+ ("c3", "August and November, after medieval sultans.", .45),
+ ("d1", "Why put a history lesson in a calendar?", .15),
+ ("d2", "Because until nineteen ninety-one, this was a Soviet republic, and Niyazov ran its Communist Party.", .3),
+ ("d4", "Then the Soviet Union fell apart, and he had a new country to explain.", .3),
+ ("e1", "In August two thousand and two, he asked his People's Council.", .15),
+ ("e2", "They said yes.", .4),
+ ("f1", "So was this madness, or a plan?", .2),
+ ("f2", "And what happened to the people who said no?", .9),
+]

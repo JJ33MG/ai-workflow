@@ -405,23 +405,23 @@ async function flushOutbox(now: Date, p: Policy, t: Transport, res: TickResult) 
     if ((await db.setting.deleteMany({ where: { key: o.key } })).count === 1) approvalIds.push(o.value.refId);
   }
   if (approvalIds.length) {
-    const sent = (await getSetting<Record<string, string>>(SENT_SIGS)) ?? {};
-    const fresh: Record<string, string> = Object.fromEntries(Object.entries(sent).filter(([, at]) => now.getTime() - Date.parse(at) < 12 * 3600_000));
-    const seen = new Set<string>();
-    const list = ((await db.approval.findMany({ where: { id: { in: approvalIds }, status: "pending" }, orderBy: { createdAt: "asc" } })) as ApprovalRow[]).filter((a) => {
-      const sig = approvalSig(a);
-      if (seen.has(sig) || fresh[sig]) return false;
-      seen.add(sig);
-      return true;
+    // 29 Dec: chosen and remembered under the setting's lock. Two ticks that each claimed one of two equal requests both
+    // read the old list before either wrote it, and sent the same batch twice.
+    const rowsNow = (await db.approval.findMany({ where: { id: { in: approvalIds }, status: "pending" }, orderBy: { createdAt: "asc" } })) as ApprovalRow[];
+    let list: ApprovalRow[] = [];
+    await updateSetting<Record<string, string>>(SENT_SIGS, (cur) => {
+      const fresh = Object.fromEntries(Object.entries(cur ?? {}).filter(([, at]) => now.getTime() - Date.parse(at) < 12 * 3600_000));
+      const seen = new Set<string>();
+      list = rowsNow.filter((r) => { const sig = approvalSig(r); if (seen.has(sig) || fresh[sig]) return false; seen.add(sig); return true; });
+      if (left > 0) for (const sig of seen) fresh[sig] = now.toISOString();
+      return fresh;
     });
     if (list.length && left > 0) {
-      for (const a of list) fresh[approvalSig(a)] = now.toISOString();
-      await setSetting(SENT_SIGS, fresh);
       let n: number;
       try { n = await sendApprovals(list, t); } catch (err) {
         // Not sent: back in the outbox for the next tick, and not remembered as sent.
-        for (const a of list) { await queueApproval(a.id, now); delete fresh[approvalSig(a)]; }
-        await setSetting(SENT_SIGS, fresh);
+        for (const a of list) await queueApproval(a.id, now);
+        await updateSetting<Record<string, string>>(SENT_SIGS, (cur) => { const c = { ...(cur ?? {}) }; for (const a of list) delete c[approvalSig(a)]; return c; });
         throw err;
       }
       for (let i = 0; i < n; i++) await record({ category: "approval", kind: list[0].kind, text: n === 1 && list.length === 1 ? approvalLines(list[0]).what : `${list.length} om te keuren`, status: "sent" }, now);

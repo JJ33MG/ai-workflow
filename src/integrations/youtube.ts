@@ -315,6 +315,13 @@ export async function searchChannelIds(auth: YtAuth, q: string, after: Date, len
   return [...new Set((j.items ?? []).map((i) => i.snippet?.channelId).filter((x): x is string => !!x))];
 }
 
+/** Channels behind uploads in a window, by date and never by views: a sample that also holds what fails (100 units). Google: date order can be incomplete. */
+export async function sampleChannelIds(auth: YtAuth, q: string, after: Date, before: Date, length: "medium" | "long", fetchImpl: typeof fetch = fetch): Promise<string[]> {
+  const j = await ytGet<{ items?: { snippet?: { channelId?: string } }[] }>(auth, "search",
+    { part: "snippet", type: "video", order: "date", maxResults: "50", relevanceLanguage: "en", publishedAfter: after.toISOString(), publishedBefore: before.toISOString(), q, videoDuration: length }, fetchImpl);
+  return [...new Set((j.items ?? []).map((i) => i.snippet?.channelId).filter((x): x is string => !!x))];
+}
+
 export interface ChannelProfile extends PublicChannel { createdAt: string; views: number; country: string | null; about: string }
 /** Creation date and totals of channels, 50 per call (1 unit each). */
 export async function channelProfiles(auth: YtAuth, ids: string[], fetchImpl: typeof fetch = fetch): Promise<ChannelProfile[]> {

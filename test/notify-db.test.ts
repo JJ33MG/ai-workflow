@@ -107,6 +107,16 @@ describe.skipIf(!url)("Telegram policy (lib/notify.ts)", async () => {
     expect(out).toEqual([]);
   });
 
+  it("stays one message however the two ticks interleave (29 Dec: a rare double)", async () => {
+    for (let i = 0; i < 12; i++) {
+      out.length = 0;
+      for (const ids of [[`r${i}`, "x"], ["x", `r${i}`]]) await n.queueApproval((await db.approval.create({ data: { agentId: "crash-explainer", kind: "crash_email_review", title: "t", details: "d", payload: { emailIds: ids } } })).id);
+      const when = new Date(prague("13:00").getTime() + i * 86_400_000);
+      const r = await Promise.all([n.telegramTick(when, t), n.telegramTick(when, t)]);
+      expect(r[0].approvals + r[1].approvals).toBe(1);
+    }
+  });
+
   // 22 Dec (Jarne: "er is geen logica dat je het mij op Telegram stuurt als ik op het agency brain moet reageren"):
   // a pitch is never a Telegram message; it waits on the dashboard's Ideeën page, with one digest line and the link.
   it("ideas never go out as a Telegram message: one digest line each, pointing to the dashboard", async () => {
