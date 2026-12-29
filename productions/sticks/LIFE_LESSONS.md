@@ -98,3 +98,5 @@ A new episode = LINES (voice), one function per shot, SHOTS (order and air). Cop
 Existing topics, do not repeat: Dad's lost job, dinner, my hero, sleepover, Mum can't sleep, Dad early, five minutes late, crush,
 heartbreak, tooth, Grandma's visit, power cut, balloon, lost in the shop, bike lesson, school play, swallowed gum, Mum's present, sick
 dog, 47 photos, Dad's cake, broken mug, first school day, haircut, missed midnight, Dad at 5 AM.
+
+**The family (fixed, 29 Dec):** Finn is six and tells every story; Mia is his older sister; Mum; Dad (Rob); Grandpa; Biscuit the dog.
