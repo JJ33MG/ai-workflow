@@ -86,7 +86,7 @@ export function ceoTalkRoutes(app: Express, requireAdmin: Mw, opts: { pingMs?: n
   app.get("/api/ceo/rules", requireAdmin, run(async (req) => ({ rules: await listRules(typeof req.query.status === "string" ? req.query.status : undefined) })));
   app.post("/api/ceo/rules/:id", requireAdmin, run(async (req) => {
     const r = await setRuleStatus(id(req), String(body(req).status ?? ""), typeof body(req).note === "string" ? String(body(req).note) : undefined);
-    return { rule: r, message: r.status === "bevestigd" ? "Bevestigd: Claude zet de regel in CLAUDE.md" : `Regel: ${r.status}` };
+    return { rule: r, message: r.status === "bevestigd" ? "Bevestigd: Claude zet de regel bij je vaste regels" : `Regel: ${r.status}` };
   }));
 
   app.get("/api/ceo/inbox", requireAdmin, run(async (req) => {

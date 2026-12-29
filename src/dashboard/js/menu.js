@@ -1,4 +1,4 @@
-// The menu (Jarne, 16 Dec: from ~20 items to 6). Pure: which page sits under which top item. Every section of
+// The menu (Jarne, 16 Dec: from ~20 items to a handful). Pure: which page sits under which top item. Every section of
 // index.html stays reachable (and keeps its #hash link, e.g. #decisions from Telegram); a section added later that is
 // not listed here lands in "Meer" on its own, with the label the page gives itself.
 
@@ -6,6 +6,7 @@
 export const LABEL = {
   today: "Mijn dashboard",
   ceo: "Praat met de CEO",
+  brein: "Tweede brein",
   crash: "Crash Explainer",
   routify: "RoamGem",
   videos: "Video's",
@@ -48,6 +49,8 @@ const GROUPS = [
   { id: "today", label: "Mijn dashboard", short: "Dashboard", pages: ["today"] },
   // Praat met de CEO (Jarne, 22 Dec: "een agent waar ik echt gesprekken mee kan hebben"): his thinking partner, one tap away.
   { id: "ceo", label: "Praat met de CEO", short: "CEO", pages: ["ceo"] },
+  // Tweede brein (Jarne, 29 Dec): say what you think, look up what you decided, see what belongs together.
+  { id: "brein", label: "Tweede brein", short: "Brein", pages: ["brein"] },
   { id: "crash", label: "Crash Explainer", short: "Crash", pages: ["crash"] },
   { id: "routify", label: "RoamGem", short: "RoamGem", pages: ["routify"] },
   { id: "video", label: "Video's", short: "Video's", pages: ["videos", "youtube", "clips"] },

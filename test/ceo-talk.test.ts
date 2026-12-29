@@ -111,7 +111,7 @@ describe("context and persona", () => {
     todos: [{ title: "Zet het IČO op de juridische pagina", priority: "dringend", business: "RoamGem" }],
     improve: [], experiments: [{ agent: "What If-coach", title: "Upload om 17:00", metric: "views", until: "2027-01-05" }],
     lessons: [], werklijst: ["Rustige belegger: concreet portefeuilleplan"], calendar: [{ date: "2027-01-15", business: "crash-explainer", text: "Beslis over extra mailboxen" }],
-    overleg: [], rules: [{ date: "2026-12-22", source: "claude.md", quote: "Paid ads only after RoamGem is really live" }],
+    overleg: [], rules: "- 2026-12-22 Paid ads only after RoamGem is really live",
     earlier: [{ title: "Black Box", summary: "Nieuw thema gezocht" }], openPlan: [], agents: [{ id: "scout", name: "Scout", jobs: ["think_about"], loopKpis: [] }], waitingOnJarne: 2,
   };
   it("names the source of every section and gives the numbers in euro", () => {
@@ -179,7 +179,7 @@ describe("RoamGem in the CEO's context (23 Dec)", () => {
     expect(roamgemLines(stats, { ...waiting, status: "ok", spendEur: 30 }, "paused", NOW)[0]).toMatch(/^Reclametest Meta: GEPAUZEERD/);
   });
   it("puts RoamGem and the Brain's own state into the prompt, with their source", () => {
-    const text = formatContext({ now: "nu", businesses: [], money: null, todos: [], improve: [], experiments: [], lessons: [], werklijst: [], calendar: [], overleg: [], rules: [], earlier: [], openPlan: [], agents: [], waitingOnJarne: 0,
+    const text = formatContext({ now: "nu", businesses: [], money: null, todos: [], improve: [], experiments: [], lessons: [], werklijst: [], calendar: [], overleg: [], rules: "", earlier: [], openPlan: [], agents: [], waitingOnJarne: 0,
       roamgem: roamgemLines(stats, null, null, NOW), health: { headline: "Draait, met waarschuwingen", problems: ["mail-agent send (wacht op Jarne): bounce"], approvals: ["Video RoamGem 44"] } });
     expect(text).toContain("## RoamGem: reclametest en echte bezoekers (bron: RoamGem-pagina, /api/stats en Meta Ads)");
     expect(text).toContain("- Per kanaal, 7 dagen: direct 7 trips");

@@ -7,6 +7,7 @@ import { BUSINESSES, businessById, isActiveBusiness, statusLine } from "./busine
 import { buildDashboard } from "./dashboard.js";
 import { db, getSetting } from "./db.js";
 import { eurosForModel } from "./lib/adSpendCosts.js";
+import { breinText } from "./lib/breinData.js";
 import { dayOf, recentChanges, type CalendarEntry } from "./lib/calendar.js";
 import { chatWithTools, isClaudeConfigured, type ChatTool } from "./lib/claude.js";
 import { agentLogger } from "./lib/logger.js";
@@ -291,7 +292,10 @@ export async function sendChat(agentId: string, text: string, opts: { voice?: bo
     else messages.push({ role, content: m.content });
   }
   if (messages[0]?.role === "assistant") messages.shift();
-  const current = `Live data snapshot:\n${JSON.stringify(eurosForModel(await snapshot(agentId)))}\n\nJarne: ${question}`;
+  // The second brain (29 Dec): his rules for this business in the system prompt (the same all day, so it stays cached),
+  // what fits this question next to the live numbers.
+  const brein = await breinText({ agentId, businessId: agents.get(agentId)!.businessId, question });
+  const current = `${brein.moment ? `${brein.moment}\n\n` : ""}Live data snapshot:\n${JSON.stringify(eurosForModel(await snapshot(agentId)))}\n\nJarne: ${question}`;
   const last = messages[messages.length - 1];
   if (files.length) {
     // Screenshots and PDFs go with this turn only (history keeps just their names).
@@ -306,7 +310,7 @@ export async function sendChat(agentId: string, text: string, opts: { voice?: bo
       agentId,
       purpose: "chat",
       model: chatModelFor(question, files.length > 0, { top: config.claude.model, chat: config.models.chat }),
-      system: systemPrompt(agentId, opts.voice),
+      system: [systemPrompt(agentId, opts.voice), brein.stable].filter(Boolean).join("\n\n"),
       messages,
       tools: toolsFor(agentId),
     });

@@ -23,7 +23,8 @@ import { agentLogger } from "./lib/logger.js";
 import { toEurCents } from "./lib/money.js";
 import { openQuestion } from "./lib/overleg.js";
 import { cut, parseWerklijst } from "./lib/selfImprove.js";
-import { whatJarneSaid } from "./lib/jarneSaid.js";
+import { businessesIn } from "./lib/brein.js";
+import { breinText } from "./lib/breinData.js";
 import { enqueue } from "./lib/tasks.js";
 import { rankTodos } from "./dashboard/js/todoPriority.js";
 
@@ -165,7 +166,7 @@ async function buildBase(now: Date): Promise<BaseContext> {
       id: a.id, name: a.name, jobs: a.chatTasks.filter((t) => !blockedReason(a, a.id, t)), loopKpis: loopAgent(a.id)?.kpis.map((k) => k.key) ?? [],
     })).concat(loopAgents().filter((l) => !agents.has(l.id)).slice(0, 25).map((l) => ({ id: l.id, name: l.name, jobs: [], loopKpis: l.kpis.map((k) => k.key) }))),
   };
-  contextCache.set("base", { at: now.getTime(), ctx: { ...base, rules: [], earlier: [], openPlan: [] } });
+  contextCache.set("base", { at: now.getTime(), ctx: { ...base, rules: "", earlier: [], openPlan: [] } });
   return base;
 }
 
@@ -173,14 +174,14 @@ async function buildBase(now: Date): Promise<BaseContext> {
 export async function gatherContext(threadId: string, question: string, now: Date): Promise<CeoContext> {
   const base = await baseContext(now);
   const [rules, earlier, openPlan] = await Promise.all([
-    whatJarneSaid(question, { now, k: 6 }).catch(() => []),
+    breinText({ agentId: CEO, businessId: businessesIn(question)[0] ?? null, question, now, maxChars: 3800 }),
     db.ceoThread.findMany({ where: { id: { not: threadId } }, orderBy: { lastMessageAt: "desc" }, take: 4,
       include: { messages: { where: { author: "ceo" }, orderBy: { createdAt: "desc" }, take: 1 } } }),
     db.ceoTask.findMany({ where: { status: { in: ["voorstel", "bezig"] } }, orderBy: { createdAt: "desc" }, take: 10 }),
   ]);
   return {
     ...base,
-    rules: rules.map((r) => ({ date: r.date, source: r.source, quote: r.quote })),
+    rules: rules.text,
     earlier: earlier.map((t) => ({ title: t.title, summary: t.summary ?? t.messages[0]?.text ?? "" })).filter((e) => e.summary),
     openPlan: openPlan.map((p) => ({ owner: p.owner, title: p.title, status: p.status })),
   };

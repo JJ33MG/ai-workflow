@@ -1485,6 +1485,25 @@ model CeoRule {
   @@index([status])
 }
 
+/// A thought of Jarne on the page "Tweede brein" (29 Dec): filed by itself on a business (lib/brein.ts), read by that
+/// business's agents. Never an order by itself: `status` open -> regel (became a CeoRule) | taak (became work for Claude) | weg.
+model BreinNote {
+  id         String   @id @default(cuid())
+  text       String
+  businessId String?
+  tags       String[] @default([])
+  /// [{ title, quote, date, link }]: what it belongs with, found when he wrote it.
+  links      Json     @default("[]")
+  status     String   @default("open")
+  /// The CeoRule or CeoTask it became.
+  ref        String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([businessId, createdAt])
+  @@index([createdAt])
+}
+
 /// PlotFlight outreach (25 Dec, lib/plotSending.ts): its own stream, apart from Crash Explainer's (CrashLead, CrashEmail,
 /// CrashMailbox): own mailbox hello@plotflight.com, warm-up, health numbers, suppression list and unsubscribe route.
 model PlotProspect {

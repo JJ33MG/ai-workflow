@@ -24,6 +24,7 @@ import { askJson, askResearch, isClaudeConfigured } from "./claude.js";
 import { LEVERS, type LeverKey, isLever, kpiStuck, leverIssues, leversFor, needsJarne, variantIssues } from "./experiments.js";
 import { type LessonLike, type Signal, applySignals, buildGuidance, guardRetroLesson, normalizeUrl, similarity } from "./ideaLab.js";
 import { startOfDay } from "./money.js";
+import { breinText } from "./breinData.js";
 import { colleagueFeed, colleagueNotes, onPitchApproval, openPitch, pitchesToTeam, registerCouncilMember, shareEvidence, shareLessonChange, shareProposal } from "./overleg.js";
 
 // ---------- the agent's definition ----------
@@ -238,6 +239,9 @@ export async function loopGuidance(agentId: string) {
   // A running "prompt" experiment: its variant is an extra coach note while it runs (lib/experiments.ts).
   const t = await activeExperiment(agentId, ["prompt"]);
   const v = t ? String((t.variants as string[])[0] ?? "").trim() : "";
+  // The second brain (Jarne, 29 Dec): his rules for this business and what its other agents learned; the critic gets the short one.
+  const [gb, cb] = await Promise.all([breinText({ agentId, own: false }), breinText({ agentId, own: false, maxChars: 2600 })]);
+  if (gb.text) { base.generator = `${gb.text}\n\n${base.generator}`; base.critic = `${cb.text}\nFail a candidate that goes against one of these rules.\n\n${base.critic}`; }
   return v ? { ...base, generator: `${base.generator}\n\nExperiment "${t!.title}" (until ${t!.measureAfter?.toISOString().slice(0, 10) ?? "?"}): ${v}`, critic: `${base.critic}\n\nExperiment running: ${v}` } : base;
 }
 
@@ -667,11 +671,12 @@ export async function keepExperimenting(agent: LoopAgent, o: {
     const busy = new Set(runningRows.map((r) => r.metric));
     const metricsOk = agent.kpis.filter((k) => !stuck.has(k.key) && !busy.has(k.key)).map((k) => k.key);
     const ask = Math.max(3, need + 1);
+    const brein = await breinText({ agentId: agent.id, businessId: agent.businessId, own: false, now, maxChars: 3600 });
     const r = await deps.json({ agentId: agent.id, ...(agent.businessId ? { businessId: agent.businessId } : {}), purpose: `${agent.id}_design`, model: config.models.cheap, effort: "low", schema: DesignSchema, maxTokens: JSON_ROOM.small,
       system: `You design the next small, measured experiment for: ${agent.about}\nOne variable at a time, organic (€0), started today by the agent itself. ` +
         "If there is no data yet, the experiment IS the step that produces the data (never 'measure first'). Only these levers, carried out " +
         "by code (auto) or by a work block (manual); prefer auto:\n" + levers.map((l) => `- ${l} (${LEVERS[l].execution}): ${LEVERS[l].how}`).join("\n") +
-        "\nNever: spending, paid ads, stopping a business or channel, real-money trading, or anything a platform's terms forbid (bought followers/reviews/lists, spam, repeat posting).",
+        "\nNever: spending, paid ads, stopping a business or channel, real-money trading, or anything a platform's terms forbid (bought followers/reviews/lists, spam, repeat posting)." + (brein.text ? `\n\n${brein.text}` : ""),
       prompt: `${o.context ? `${o.context.slice(0, 5000)}\n\n` : ""}Scoreboard (last 7 days vs the 7 before):\n${board.map((k) => `- ${k.key} (${k.label}): ${k.last7 ?? "no data"} vs ${k.prev7 ?? "no data"}${stuck.has(k.key) ? " [at its limit: cannot move]" : ""}${busy.has(k.key) ? " [already in a running test]" : ""}`).join("\n")}\n\n` +
         `Lessons:\n${lessons.filter((l) => l.status !== "dropped").map((l) => `- [${l.kind}] ${l.rule}`).join("\n") || "- none"}\n\n` +
         `Evidence:\n${bank.map((b) => `- ${b.claim}${b.numbers ? ` [${b.numbers}]` : ""}`).join("\n") || "- empty"}\n\n${colleagues ? `${colleagues}\n\n` : ""}` +

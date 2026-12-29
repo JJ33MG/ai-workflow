@@ -26,6 +26,7 @@ import { learningRoutes } from "./learningRoutes.js";
 import { marketingRoutes } from "./marketingRoutes.js";
 import { overlegRoutes } from "./overlegRoutes.js";
 import { ceoTalkRoutes } from "./ceoTalkRoutes.js";
+import { breinRoutes } from "./breinRoutes.js";
 import { selfImproveRoutes } from "./selfImproveRoutes.js";
 import { crashExplainerRoutes } from "./crashExplainerRoutes.js";
 import { CRASH_HOSTS, crashHost } from "./crashHost.js";
@@ -123,6 +124,8 @@ overlegRoutes(app, requireAdmin);
 ceoTalkRoutes(app, requireAdmin);
 // The Verbeterlijst (Jarne, 17 Dec): what the Brain found about itself, ranked by revenue; the work blocks read it first.
 selfImproveRoutes(app, requireAdmin);
+// Tweede brein (Jarne, 29 Dec): his thoughts filed by themselves, questions answered from his own rules, all per business.
+breinRoutes(app, requireAdmin);
 // Crash Explainer (Jarne, 15 Dec): the public offer page /crash-explainer with its order form, and the dashboard API.
 crashExplainerRoutes(app, requireAdmin);
 // Before the site preview under /plotflight/: it holds the unsubscribe page /plotflight/u/<token> (25 Dec).
