@@ -29,7 +29,7 @@ def left_turn():
     v1.desc, v1.tag_offset, v1.tag3d = "Northbound · green · straight", (26, 10), (20, -10)
     v2.desc, v2.tag_offset, v2.tag3d = "Southbound · green ball · left turn", (-190, -60), (-200, -80)
     return {
-        "title_lines": ["Left-turn failure to yield"], "subtitle": "Demo 1 · T-bone at a signalised intersection",
+        "title_lines": ["Left-turn failure to yield"], "subtitle": "Demo 1 · T-bone at a signalized intersection",
         "cars": [v1, v2], "contact": (x1, front_y), "scale": 13.0, "center": (2.0, -8.0),
         "t_start": -5.0, "t_end": 2.5, "replay": (-2.5, 1.5), "obl": (-3.5, 2.5),
         "camera": ((-20.0, -27.0, 13.0), (2.5, -1.0, 0.0), 1450),
@@ -71,7 +71,7 @@ def rear_end():
         "events": [(-5.0, "V2 stopped at the stop bar (NB signal red); V1 approaching at 40 mph"),
                    (-1.1, "V1 driver brakes"),
                    (0.0, f"Contact: V1 front into V2 rear, V1 at {round(v1.v_impact / MPH)} mph"),
-                   (1.0, "V2 pushed about 3 m forward; both at rest")],
+                   (1.0, "V2 pushed about 9 ft forward; both at rest")],
         "facts": ["V2: hatchback, stopped at red signal (northbound)", "V1: pickup, northbound, 40 mph",
                   "V1 brakes 1.1 s before contact", "Dry road, daylight · cross traffic on green"],
     }
@@ -124,7 +124,7 @@ def sideswipe():
                  post={"v": (-1.2, 30.5), "spin": 4, "T": 4.4})
     v2.cabin = (0.12, 0.42)
     t_lc = next(t for t, s, _ in v2.tab if p2.at(s)[0] > x2 + 0.05)
-    v1.desc, v1.tag_offset, v1.tag3d = "Northbound · centre lane", (60, 10), (40, 10)
+    v1.desc, v1.tag_offset, v1.tag3d = "Northbound · center lane", (60, 10), (40, 10)
     v2.desc, v2.tag_offset, v2.tag3d = "Northbound · left lane, moving right", (-190, -60), (-200, -60)
     follow = lambda t: v1.state(min(t, 4.0))[1]
     return {
@@ -135,12 +135,12 @@ def sideswipe():
         "prims": highway_prims(), "big": 900,
         "streets": [(f"HIGHWAY · NORTHBOUND", (16.5, y), 90) for y in range(-160, 200, 45)],
         "signals": [],
-        "events": [(-5.0, "V1 in the centre lane at 65 mph; V2 in the left lane at 70 mph, passing"),
-                   (round(t_lc, 1), "V2 starts moving into the centre lane, no turn signal"),
+        "events": [(-5.0, "V1 in the center lane at 65 mph; V2 in the left lane at 70 mph, passing"),
+                   (round(t_lc, 1), "V2 starts moving into the center lane, no turn signal"),
                    (-0.5, "V1 driver brakes"),
                    (0.0, f"Contact: V2 right rear into V1 left front, V1 at {round(v1.v_impact / MPH)} mph"),
                    (4.0, "Both vehicles stopped, V1 on the right shoulder")],
-        "facts": ["V1: sedan, centre lane, 65 mph (cruise control)", "V2: pickup, left lane, 70 mph, no turn signal (witness)",
+        "facts": ["V1: sedan, center lane, 65 mph (cruise control)", "V2: pickup, left lane, 70 mph, no turn signal (witness)",
                   "V1 brakes 0.5 s before contact", "Dry road, daylight · positions from the (invented) police report"],
     }
 
@@ -193,7 +193,7 @@ def stop_sign():
     v1.desc, v1.tag_offset, v1.tag3d = "Eastbound · County road", (-60, 30), (-180, 0)
     v2.desc, v2.tag_offset, v2.tag3d = "Northbound · stop sign · left turn", (30, 10), (40, -50)
     return {
-        "title_lines": ["Rolling through a stop sign"], "subtitle": "Demo 4 · Left turn out of a T-junction",
+        "title_lines": ["Rolling through a stop sign"], "subtitle": "Demo 4 · Left turn out of a T-intersection",
         "cars": [v1, v2], "contact": (cx_, y1), "scale": 16.0, "center": (-12.0, -7.0),
         "t_start": -5.0, "t_end": 2.5, "replay": (-2.5, 1.5), "obl": (-3.0, 2.5),
         "camera": ((-13.0, -33.0, 12.0), (-1.0, -1.0, 0.0), 1700),

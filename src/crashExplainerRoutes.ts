@@ -173,7 +173,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
   app.get("/crash-explainer/add/:token", async (req, res) => {
     res.set({ "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex", "content-security-policy": CSP });
     const found = await orderByToken(String(req.params.token));
-    if (!found) { res.status(404).type("html").send(notice("Link not recognised", "This link to add a case is not valid. Please reply to our e-mail instead.")); return; }
+    if (!found) { res.status(404).type("html").send(notice("Link not recognized", "This link to add a case is not valid. Please reply to our e-mail instead.")); return; }
     res.type("html").send(addCasePage(String(req.params.token), found, await assetsBase()));
   });
   app.post("/crash-explainer/add/:token", perVisitor("crash-add", limits.addsPerHour ?? 20, 3_600_000), express.urlencoded({ extended: false, limit: "40kb" }), async (req, res) => {
@@ -196,7 +196,7 @@ export function crashExplainerRoutes(app: Express, requireAdmin: Mw, limits: { o
     const r = await unsubscribeByToken(String(req.params.token));
     res.status(r.ok ? 200 : 404).type("html").send(r.ok
       ? notice("You are unsubscribed", "We will not e-mail this address again.")
-      : notice("Link not recognised", "Please reply \"unsubscribe\" to our e-mail instead, and we will remove your address."));
+      : notice("Link not recognized", "Please reply \"unsubscribe\" to our e-mail instead, and we will remove your address."));
   });
 
   app.get("/crash-explainer/waitlist/remove/:token", (req, res) => {

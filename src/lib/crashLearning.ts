@@ -9,7 +9,7 @@ import { type GroupTable, PAPER_PREFIX, type PaperStudy, type SplitDef, runSplit
 
 export const CRASH_ABOUT =
   "Crash Explainer: illustrative 2D/3D crash animations for English-speaking personal-injury law firms (US first; UK, Ireland, Canada only where our " +
-  "country table allows), USD 390 per video within 72 hours, packs of 3 and 5 cheaper; always labelled 'Illustrative animation' and built only from the " +
+  "country table allows), USD 390 per video within 72 hours, packs of 3 and 5 cheaper; always labeled 'Illustrative animation' and built only from the " +
   "firm's facts. Found through short cold e-mails to role addresses the firms publish (info@, intake@), sent in a warm-up from 10 to 150 a day over 3 " +
   "mailboxes on 2 domains, with automatic pauses on bounces and complaints. Solo founder; the AI drafts, Jarne approves the rules.";
 

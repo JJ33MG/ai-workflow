@@ -584,7 +584,7 @@ const SYSTEM = `You write short, plain-text B2B cold e-mails for "Crash Explaine
 animations of traffic accidents for personal-injury law firms. Facts you may use, and nothing else:
 - $${PRICE_USD_CENTS / 100} per animation, first draft within 72 hours of payment.
 - Built only from the facts the firm supplies (police report, diagram, photos, client statement); the firm checks the facts.
-- Every video is labelled "Illustrative animation - not to scale"; it is not an expert reconstruction.
+- Every video is labeled "Illustrative animation - not to scale"; it is not an expert reconstruction.
 - Typical use: demand packages, mediation and settlement talks.
 - Short demo animations exist; we send one when they ask.
 How to write it:
@@ -611,7 +611,7 @@ Facts you may use, and nothing else:
 - $${PRICE_USD_CENTS / 100} per animation, first draft within 72 hours of payment, one round of fact corrections included.
 - Built only from what the firm supplies: police report, crash diagram, photos, client statement. The firm checks the facts.
 - What they get: a clean top-down view of the crash, a timeline of the key moments with speeds, and a 3D replay.
-- Every video is labelled "Illustrative animation - not to scale". It is an illustration, not an expert reconstruction.
+- Every video is labeled "Illustrative animation - not to scale". It is an illustration, not an expert reconstruction.
 - Firms use it in demand packages and mediation, so the adjuster or mediator sees the sequence instead of reading it.
 - Studio animations for law firms usually start in the thousands and take weeks. Say it only in those words, if at all.
 - On a first order we can send a still from the firm's own crash within 24 hours, before they pay anything.
@@ -623,7 +623,7 @@ How to write it:
   if given), the adjuster gets the crash as text and a police sketch. Say it as a general situation; never claim you
   know their cases, clients or any specific accident.
 - Second: what we make from their file, the price and the 72 hours, in one sentence.
-- Third: honest limits in a few words: labelled as an illustration, not an expert reconstruction. You may add the
+- Third: honest limits in a few words: labeled as an illustration, not an expert reconstruction. You may add the
   studio comparison or the 24-hour still from their own crash, not both.
 - End with ONE yes/no question that offers the named demo, e.g. "Should I send you a short demo of a lane-change crash?". Exactly one
   question mark in the whole e-mail.
@@ -649,7 +649,7 @@ Facts you may use, and nothing else:
 - The full video: a clean top-down view of the crash, a timeline of the key moments with speeds, and a 3D replay;
   $${PRICE_USD_CENTS / 100}, first draft within 72 hours of payment, one round of fact corrections included.
 - Built only from what the firm supplies; the firm checks the facts.
-- Every video is labelled "Illustrative animation - not to scale". It is an illustration, not an expert reconstruction.
+- Every video is labeled "Illustrative animation - not to scale". It is an illustration, not an expert reconstruction.
 - Firms use it in demand packages and mediation, so the adjuster or mediator sees the sequence instead of reading it.
 How to write it:
 - 55-70 words in the body (the hard line is ${V2_MAX_WORDS}: longer drafts are never sent), three short paragraphs,
@@ -660,8 +660,8 @@ How to write it:
   it; they pay nothing unless they want the full video. Say "first case" in those words. Never claim you know their
   cases, clients or any specific accident.
 - Second paragraph, ONE short sentence of at most 20 words: the full video's price, the 72 hours, and that it is
-  labelled as an illustration, not an expert reconstruction (e.g. "The full video is $390, first draft in 72 hours,
-  labelled as an illustration, not an expert reconstruction."). Do not list what the video contains.
+  labeled as an illustration, not an expert reconstruction (e.g. "The full video is $390, first draft in 72 hours,
+  labeled as an illustration, not an expert reconstruction."). Do not list what the video contains.
 - End with ONE yes/no question asking whether to send the link, e.g. "Want the link to send one case?". Exactly one
   question mark in the whole e-mail.
 - Never ask them to attach or e-mail files: files only go through the order form we send after they reply.
@@ -1364,7 +1364,7 @@ export function guideFaq(s: CrashSettings): { q: string; a: string }[] {
     { q: "Is an accident animation demonstrative evidence or an illustrative aid?",
       a: "It depends on how it is offered. Under Federal Rule of Evidence 107 (in force since December 1, 2024), an animation used only to help the jury understand a witness's testimony or a party's argument is an illustrative aid and is not itself evidence. An animation offered to prove how the crash happened is substantive evidence and must meet the ordinary rules of evidence. State courts have their own rules, so check the rules where your case is pending." },
     { q: "Will the court allow my animation?",
-      a: "That is for the judge, and nobody can promise it. What helps is an animation that fairly shows the facts a witness or your expert will testify to, clearly labelled as an illustration, with nothing added. That is how we make ours; the foundation in court is laid by your witness or expert, not by us." },
+      a: "That is for the judge, and nobody can promise it. What helps is an animation that fairly shows the facts a witness or your expert will testify to, clearly labeled as an illustration, with nothing added. That is how we make ours; the foundation in court is laid by your witness or expert, not by us." },
     { q: "Can you calculate the speeds or decide who was at fault?",
       a: "No. We show the speeds, positions and signal states you give us, for example from the police report, the vehicle's event data recorder or your reconstruction expert. If a number is missing, we ask you; we never invent one." },
     { q: "Do you testify about the animation?",
@@ -1389,7 +1389,7 @@ export function guideSeoHead(s: CrashSettings): string {
         { "@type": "ListItem", position: 2, name: "Demonstrative evidence", item: url },
       ] },
       { "@type": "Service", name: "Illustrative accident animation for personal-injury firms", serviceType: "Illustrative crash animation", url,
-        description: "Illustrative 2D/3D animations of traffic crashes for personal-injury law firms, built only from the firm's case facts and labelled as illustrations.",
+        description: "Illustrative 2D/3D animations of traffic crashes for personal-injury law firms, built only from the firm's case facts and labeled as illustrations.",
         provider: { "@type": "Organization", name: "Crash Explainer", url: home }, areaServed: ["US", "GB", "IE", "CA"],
         offers: s.packages.map((p) => ({ "@type": "Offer", name: p.name, price: (p.priceUsdCents / 100).toFixed(2), priceCurrency: "USD", url: `${home}?package=${p.id}#order` })) },
       { "@type": "FAQPage", mainEntity: guideFaq(s).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
@@ -1443,7 +1443,7 @@ export function processFaq(s: CrashSettings): { q: string; a: string }[] {
   const packs = s.packages.slice(1).map((p) => `${usd(p.priceUsdCents)} for ${p.cases}`).join(" and ");
   return [
     { q: "Is an accident recreation video the same as an accident reconstruction?",
-      a: "No. A reconstruction is an expert's analysis of the physical evidence, with calculated speeds and an opinion the expert can give in court. Our video is an illustration of the facts your firm supplies, labelled \"Illustrative animation - not to scale\". We do not calculate speeds, decide who was at fault or testify." },
+      a: "No. A reconstruction is an expert's analysis of the physical evidence, with calculated speeds and an opinion the expert can give in court. Our video is an illustration of the facts your firm supplies, labeled \"Illustrative animation - not to scale\". We do not calculate speeds, decide who was at fault or testify." },
     { q: "What do you need from my firm to start?",
       a: "A short summary of what happened and a secure share link with only what the animation needs: the police report, the crash diagram if there is one, photos, and the speeds, positions and signal states you want shown. Please leave out medical records and client names." },
     { q: "How long does it take?",
@@ -1472,7 +1472,7 @@ export function processSeoHead(s: CrashSettings): string {
         { "@type": "ListItem", position: 2, name: "How it works", item: url },
       ] },
       { "@type": "Service", name: "Illustrative accident animation for personal-injury firms", serviceType: "Illustrative crash animation", url,
-        description: "How Crash Explainer makes an illustrative 2D/3D animation of a traffic crash for a personal-injury law firm, built only from the firm's case facts and labelled as an illustration.",
+        description: "How Crash Explainer makes an illustrative 2D/3D animation of a traffic crash for a personal-injury law firm, built only from the firm's case facts and labeled as an illustration.",
         provider: { "@type": "Organization", name: "Crash Explainer", url: home }, areaServed: ["US", "GB", "IE", "CA"],
         offers: s.packages.map((p) => ({ "@type": "Offer", name: p.name, price: (p.priceUsdCents / 100).toFixed(2), priceCurrency: "USD", url: `${home}?package=${p.id}#order` })) },
       { "@type": "FAQPage", mainEntity: processFaq(s).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },

@@ -32,7 +32,7 @@ export function crashDeliveredMail(o: CrashOrderInfo & { caseN: number }, files:
     `The animation for case ${o.caseN} of order ${o.id} (${o.firmName}) is ready:`,
     files.map((f) => `${f.label}: ${f.url}`).join("\n"),
     ...(note ? [note] : []),
-    'It is labelled "Illustrative animation" and built only from the facts you gave us. If anything should change, reply and we revise it.',
+    'It is labeled "Illustrative animation" and built only from the facts you gave us. If anything should change, reply and we revise it.',
     "As promised, the case files we copied are deleted 30 days after this delivery, or sooner if you ask.",
   ];
   return { subject: `Crash Explainer: your animation is ready (order ${o.id})`, text: [...lines, "", SIGN].join("\n\n") };

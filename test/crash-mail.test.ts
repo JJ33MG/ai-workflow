@@ -154,7 +154,7 @@ describe("draftPrompt v2: adds the greeting name and the demo; v1 stays as it wa
 describe("draftStyleIssues v2: tighter shape, says it is an illustration, no court claims", () => {
   const v2 = {
     subject: "Houston truck cases",
-    body: "Hi Doan Law Firm team,\n\nWhen fault is disputed on a truck case in Houston, the adjuster usually gets the crash as text and a police sketch.\n\nWe turn the report, diagram and photos into a short top-down animation for the demand package: $390, first draft in 72 hours. It is labelled as an illustration, not an expert reconstruction.\n\nShould I send our lane-change demo?",
+    body: "Hi Doan Law Firm team,\n\nWhen fault is disputed on a truck case in Houston, the adjuster usually gets the crash as text and a police sketch.\n\nWe turn the report, diagram and photos into a short top-down animation for the demand package: $390, first draft in 72 hours. It is labeled as an illustration, not an expert reconstruction.\n\nShould I send our lane-change demo?",
   };
   it("a good v2 passes", () => {
     expect(wordCount(v2.body)).toBeLessThanOrEqual(V2_MAX_WORDS);
@@ -164,8 +164,8 @@ describe("draftStyleIssues v2: tighter shape, says it is an illustration, no cou
     expect(draftStyleIssues({ ...v2, subject: "Houston disputed-fault truck crash case files" }, "v2")).toContain(`subject over ${V2_SUBJECT_MAX} characters`);
     expect(draftStyleIssues({ ...v2, body: v2.body.replace("Should", `${"word ".repeat(30)}Should`) }, "v2")).toContain(`longer than ${V2_MAX_WORDS} words`);
     expect(draftStyleIssues({ ...v2, body: v2.body.replace("as an illustration", "clearly") }, "v2")).toContain("does not say it is an illustration");
-    expect(draftStyleIssues({ ...v2, body: v2.body.replace("It is labelled", "Court-ready and labelled") }, "v2")).toContain("claims court use (admissible, court-ready)");
-    expect(draftStyleIssues({ ...v2, body: v2.body.replace("It is labelled", "Admissible and labelled") })).toContain("claims court use (admissible, court-ready)");
+    expect(draftStyleIssues({ ...v2, body: v2.body.replace("It is labeled", "Court-ready and labeled") }, "v2")).toContain("claims court use (admissible, court-ready)");
+    expect(draftStyleIssues({ ...v2, body: v2.body.replace("It is labeled", "Admissible and labeled") })).toContain("claims court use (admissible, court-ready)");
   });
 });
 

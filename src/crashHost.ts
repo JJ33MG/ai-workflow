@@ -28,9 +28,9 @@ export const SITEMAP_PATHS = ["/", "/demonstrative-evidence-accident-animation",
  */
 export const PAGE_CHANGED: Record<string, string> = {
   "/": "2026-12-29",
-  "/demonstrative-evidence-accident-animation": "2026-12-21",
-  "/how-it-works": "2026-12-21",
-  "/product-failure-exhibits": "2026-12-21",
+  "/demonstrative-evidence-accident-animation": "2026-12-29",
+  "/how-it-works": "2026-12-29",
+  "/product-failure-exhibits": "2026-12-29",
 };
 /** The sitemap of these pages on this host. */
 export function crashSitemap(host: string, paths: string[] = SITEMAP_PATHS): string {

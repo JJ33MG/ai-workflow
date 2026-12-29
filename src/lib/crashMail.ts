@@ -196,14 +196,14 @@ export function followUpEmail(first: { subject: string; sentAt: Date }, lead: { 
   if (variant === "v3") return { subject: first.subject, body: [
     `Hi ${shortFirmName(lead.firmName)} team,`,
     "",
-    `A short follow-up on my earlier note. The offer stands: for your first ${what}, send the police report and diagram through our order form, and within 24 hours you get a free still from it. You pay $390 only if you want the full video, labelled as an illustration.`,
+    `A short follow-up on my earlier note. The offer stands: for your first ${what}, send the police report and diagram through our order form, and within 24 hours you get a free still from it. You pay $390 only if you want the full video, labeled as an illustration.`,
     "",
     "Should I send the link?",
   ].join("\n") };
   const body = [
     `Hi ${shortFirmName(lead.firmName)} team,`,
     "",
-    `A short follow-up on my earlier note. Where firms use these most: a demand package or mediation, so the other side sees how the ${how} happened instead of reading it. Built only from your facts, labelled as an illustration.`,
+    `A short follow-up on my earlier note. Where firms use these most: a demand package or mediation, so the other side sees how the ${how} happened instead of reading it. Built only from your facts, labeled as an illustration.`,
     "",
     "Should I send the short demo, or is this not a fit right now?",
   ].join("\n");

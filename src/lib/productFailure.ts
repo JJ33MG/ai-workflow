@@ -230,7 +230,7 @@ represent manufacturers. It goes to the firm's general inbox. Facts you may use,
 - One exhibit set (up to four boards and a 15-30 second fly-through): ${range(s)}, fixed written quote before work starts.
 - Built only from the files the firm supplies: CAD files or drawings, photos of the part, the expert's report, the spec sheet.
 - Every callout names the document it comes from; the firm and its expert check the drafts; two rounds of corrections.
-- It is illustrative and not an engineering opinion or a failure analysis: the firm's expert gives the opinion, we visualise it.
+- It is illustrative and not an engineering opinion or a failure analysis: the firm's expert gives the opinion, we visualize it.
 - We sign the firm's NDA and follow its protective order.
 - A sample exists for a fictional product (a bracket with a fatigue crack); we send it when they reply.
 How to write it:

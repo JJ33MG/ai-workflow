@@ -10,8 +10,8 @@ const okMx = async () => [{ exchange: "mx.test", priority: 10 }];
 const NOW = new Date("2027-01-20T15:00:00Z");
 const DAY = 86_400_000;
 
-const A = { subject: "Houston truck cases", body: "Hi Doan team,\n\nWhen fault is disputed on a truck case in Houston, the adjuster usually gets the crash as text and a police sketch.\n\nWe turn the report, diagram and photos into a short top-down animation for the demand package: $390, first draft in 72 hours. It is labelled as an illustration, not an expert reconstruction.\n\nShould I send our lane-change demo?" };
-const B = { subject: "Houston truck crash preview", body: "Hi Doan team,\n\nFor your first disputed-fault truck case in Houston, send us the police report and diagram, and within 24 hours we e-mail you a free still from an illustrative animation of it. You pay nothing unless you want the full video.\n\nThe full video is a top-down replay with a timeline: $390, first draft in 72 hours, labelled as an illustration, not an expert reconstruction.\n\nWant the link to send one case?" };
+const A = { subject: "Houston truck cases", body: "Hi Doan team,\n\nWhen fault is disputed on a truck case in Houston, the adjuster usually gets the crash as text and a police sketch.\n\nWe turn the report, diagram and photos into a short top-down animation for the demand package: $390, first draft in 72 hours. It is labeled as an illustration, not an expert reconstruction.\n\nShould I send our lane-change demo?" };
+const B = { subject: "Houston truck crash preview", body: "Hi Doan team,\n\nFor your first disputed-fault truck case in Houston, send us the police report and diagram, and within 24 hours we e-mail you a free still from an illustrative animation of it. You pay nothing unless you want the full video.\n\nThe full video is a top-down replay with a timeline: $390, first draft in 72 hours, labeled as an illustration, not an expert reconstruction.\n\nWant the link to send one case?" };
 
 describe.skipIf(!url)("crash explainer first-e-mail A/B (DB)", async () => {
   const { db, setSetting } = await import("../src/db.js");
